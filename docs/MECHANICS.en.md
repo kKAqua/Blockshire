@@ -2,9 +2,9 @@
 
 [简体中文](MECHANICS.zh-CN.md) · English · [Project overview](PROJECT.en.md)
 
-**v0.7  /  2026-12-15  /  Local contract edition**
+**v0.8  /  2026-12-15  /  Local contract edition**
 
-[Source snapshot](https://github.com/kKAqua/Blockshire/tree/6990f791863b26c1f26a17ad0beda658e6add3ac/contracts) · [New mechanics](#s38) · [Contents](#s02)
+[Source snapshot](https://github.com/kKAqua/Blockshire/tree/0636d7d686be8e77116a45841e4b8dec3ef11a8a/contracts) · [New mechanics](#s44) · [Contents](#s02)
 
 <a id="s01"></a>
 
@@ -26,11 +26,11 @@ Blockshire places characters, houses, farms and pets in player wallets. Each cyc
 | Encounters bring players back | Players save crops and return to feed | Most encounters expire |
 | Portable game state | A script reconstructs the same farm | A private API is required |
 
-> Local tests cover admission, farming, ranching, taming and buybacks. Sections 32–43 provide parameters and reproduction steps. Demand and retention remain unmeasured.
+> Local tests cover growing, taming, buybacks and regional trades. Sections 32–48 give results and reproduction steps. Demand, liquidity and retention remain unmeasured.
 
 ### Scope of the pilot
 
-The proposed pilot adds cross-region trade to the tested admission and farming loop. The second planting decision is particularly revealing. Once a player has harvested, stock on hand, scarce ingredients and offers from other farmers can influence what they plant next.
+In a local replay a Plains grower buys frost flowers from a Highlands grower, tames Gaia Dragon and sells it to the same grower. This tests settlement. A public pilot must establish whether players choose to trade repeatedly.
 
 <a id="s02"></a>
 
@@ -83,10 +83,15 @@ Players can start with the first session and use the catalogues to plan crops. I
 - [41　Pet reservations and delivery](#s41)
 - [42　A two-wallet Gaia Dragon replay](#s42)
 - [43　Integration and verification](#s43)
+- [44　Trading and receiving assets](#s44)
+- [45　Order states and cancellation](#s45)
+- [46　Partial fills and reconciliation](#s46)
+- [47　Trading frost flowers and Gaia Dragon](#s47)
+- [48　Trading without a frontend](#s48)
 
 ### Status of rules and values
 
-Design commitments describe intended product rules. Tables and formulas marked proposed or illustrative are inputs for balance testing. Open decisions require calibration. Sections 32–43 identify tested functions and conditions.
+Design commitments describe intended product rules. Tables and formulas marked proposed or illustrative are inputs for balance testing. Open decisions require calibration. Sections 32–48 identify tested functions and conditions.
 
 > Base Sepolia is the target test network. All test payments use mock assets. Blocks are the unit of game time. Minute conversions assume two seconds per block for illustration.
 
@@ -293,7 +298,7 @@ All Genesis farms have nine plots and three pens. Climate affects production per
 
 ### How a cross-region order forms
 
-A Plains player has stored 50 clover. A single Gaia Dragon attempt still requires ten frost flowers, available only in the Highlands. The proposed market would let players list surplus crops in advance to fund the imported flowers.
+One Gaia Dragon meal requires 50 clover and ten frost flowers grown only in the Highlands. A player can buy the missing materials on the market. Section 47 traces the SEED balances.
 
 > With 13 independent farm draws, a given 33% region has a 0.67¹³ chance of being absent, about 0.55%. Test whether actual producers and high-tier materials are available.
 
@@ -628,7 +633,7 @@ Two Legendary redemptions exhaust this pool. If crop buybacks already cost 1,000
 
 [简体中文](MECHANICS.zh-CN.md#s22)
 
-Proposed fixed-price orders carry the asset contract, ID, quantity, unit price, expiry and approval. Buyers specify quantity, maximum payment and recipient. Sellers can cancel an unfilled balance before execution.
+Local orders have a fixed SEED unit price. Sellers approve the market and specify collection, token ID, quantity, price and expiry. Buyers set quantity, payment cap and recipient. Sellers can cancel the unfilled balance.
 
 ```mermaid
 flowchart TD
@@ -645,17 +650,17 @@ flowchart TD
     N2 -->|No| N5
 ```
 
-### Worked partial fill
+### Partial wheat sale in the local replay
 
-A seller lists 100 wheat at 3 SEED each. A buyer pays 120 for 40. At an illustrative 2% fee, the seller receives 117.6 and the protocol 2.4. The remaining order is 60. Fee precision and rounding remain open.
+A seller lists 100 wheat at 3 SEED each. A buyer pays 120 SEED for 40. At the local 2% rate, 117.6 goes to the seller and 2.4 to the treasury. The order has 60 left.
 
-At the proposed official price the same 40 wheat return 80 SEED. A buyer must value the goods enough to sustain the 37.6 premium. Revoked approval, transfer, expiry or full pet slots revert settlement.
+The same 40 wheat redeem for 80 SEED at the local buyback price. The seller earned 37.6 more in the simulation. Whether players would accept that price remains open.
 
-> ERC-721 orders settle one unit. ERC-1155 orders may fill partially. Proposed non-custodial listings recheck ownership and balances at execution.
+> ERC-721 orders sell one asset. ERC-1155 allows partial fills. Assets stay with sellers. Settlement checks ownership, approval, farm locks and the recipient’s pet slots.
 
 ### Order history
 
-Record order ID, counterparties, filled units, payment, fee and remaining quantity. The client can reload current status by order ID after a restart.
+Filled records the order ID, counterparties, recipient, quantity, payment, fee and remainder. Orders support on-chain pagination.
 
 <a id="s23"></a>
 
@@ -721,7 +726,7 @@ The design requires players to finish the game using a network, contract address
 | Shop / Buybacks | Supply and redeem | Prices, reserves |
 | Marketplace | List, settle, cancel | Fills, fees, status |
 
-> These are proposed responsibilities. Deployment may combine modules. Paginated asset and order reads preserve discovery during indexer outages.
+> Marketplace supports lookup by ID and on-chain pagination. Players can read orders, quotes and balances and submit transactions with the website and indexer offline.
 
 <a id="s26"></a>
 
@@ -799,7 +804,7 @@ The active scenario generates only 200 SEED of fees against 12,000 of payouts. F
 
 [简体中文](MECHANICS.zh-CN.md#s29)
 
-Local contracts cover admission, equipment, farming, ranching, taming and both buybacks. The original roadmap uses separate numbering from the white paper. See sections 32–43 for local results.
+The local build covers admission, equipment, production, taming, buybacks and player trades. Roadmap numbers are independent of the white paper. See sections 32–48 for tested scope.
 
 | Stage | Scope | Evidence |
 |---|---|---|
@@ -811,7 +816,7 @@ Local contracts cover admission, equipment, farming, ranching, taming and both b
 
 ### Decisions before public testing
 
-Finalize randomness and outage recovery. Calibrate crop prices, ranch cycles, encounter rates and weather. Test cross-region trades and budget replenishment.
+Integrate verifiable randomness and test outage recovery. Calibrate costs, spawn rates and fees. Confirm reserve funding and publish addresses, ABIs, permissions and failure records.
 
 ### Further exploration
 
@@ -875,7 +880,7 @@ Six talents are live locally for Aster, Elowen, Flint, Marina, Fenrir and Void. 
 
 [简体中文](MECHANICS.zh-CN.md#s32)
 
-This edition tracks GitHub commit 6990f79. Two local wallets activate, draw, equip assets and buy seeds. One player then grows, harvests and redeems wheat. The fixtures use mock tokens and controlled random values.
+This edition tracks GitHub commit 0636d7d. Two local wallets activate, draw, equip assets and buy seeds. One player then grows, harvests and redeems wheat. The fixtures use mock tokens and controlled random values.
 
 | Module | Implemented locally | Open work |
 |---|---|---|
@@ -884,13 +889,13 @@ This edition tracks GitHub commit 6990f79. Two local wallets activate, draw, equ
 | Equipment | Series, shared slots, transfer checks | House interiors |
 | Farms | 16 crops, 11 animals | Product uses |
 | Races and pets | Six talents, 15 species, three slots | Seven talents pending |
-| Economy | Shop, inventory, both buybacks | Peer market |
+| Economy | Shop, both buybacks and market | Liquidity and fees |
 
 ### What local verification means
 
 Solidity executes all state changes. The test script calls contracts directly. Local state disappears when the simulation exits. Public addresses, receipts and independent usage data are pending.
 
-> Sections 38–43 detail this release. Direct transfers have been tested. Peer marketplace settlement remains open.
+> Sections 38–43 cover livestock and pets. Sections 44–48 cover the market. All reported runs are local simulations.
 
 <a id="s33"></a>
 
@@ -980,7 +985,7 @@ Total supply stays at 2,000 SEED. Insufficient reserves revert redemption and pr
 
 The cases are baseline, Aster alone, and both care actions at planting with no character bonus.
 
-> 49 Solidity tests and three JavaScript checks passed. Three fuzz tests ran 256 inputs each. See section 42 for the Mythic replay.
+> 72 Solidity tests and three JavaScript checks passed. Four fuzz tests ran 256 inputs each. Sections 46–48 cover market replays.
 
 <a id="s37"></a>
 
@@ -1030,7 +1035,7 @@ Continued from section 35. Add the crop ID to 3000 for seeds and 4000 for harves
 
 Gaia Dragon needs 50 Plains clover and 10 Highlands frost flowers per meal. Leviathan Cub needs Plains clover and Glacial Dragon needs Coast coconuts. No single climate supplies a complete Mythic recipe.
 
-> Prices, periods and yields are local test settings. Players can transfer ERC-1155 materials directly. Marketplace execution is pending.
+> These prices, periods and yields are local test settings. Players may gift ERC-1155 goods or trade them for SEED on the market.
 
 <a id="s39"></a>
 
@@ -1145,4 +1150,123 @@ Homestead funds crop buybacks and Wildlife funds pet buybacks from separate rese
 
     npm test                 npm run demo                 npm run demo:mythic
 
-> 49 Solidity tests, three JavaScript tests and both local replays passed. The Mythic replay spans many actions. Peer trading, the client and public deployment remain pending.
+> Section 42 uses gifts. Section 47 trades both ingredients and the pet under the same farming and taming conditions. Both replays use controlled randomness.
+
+<a id="s44"></a>
+
+## 44　Trading and receiving assets
+
+[简体中文](MECHANICS.zh-CN.md#s44)
+
+Sellers and payers must be active. A buyer can receive the asset or name another wallet. The seller cannot pay for or receive the same order. Receipt grants no admission. Buyers equip a house or character separately.
+
+| Asset | Approval | Checks at delivery |
+|---|---|---|
+| Character | ERC-721 | One ID. Settle growth at the old rate and clear the equipped slot. |
+| Pet | ERC-721 | Recipient needs a slot after reservations. Settle both farms first. |
+| Property | ERC-1155 | Partial fills. Keep the last active farm while crops, livestock or unresolved visits lock it. |
+| Inventory | ERC-1155 | Deliver seeds, crops, animals, products and items by ID and quantity. |
+
+### Listings leave assets in the wallet
+
+One live listing per seller, collection and ID. ERC-721 supports approval for a single ID. ERC-1155 operator approval covers the collection. Buyers approve the required SEED to Marketplace.
+
+> Delivery enforces the same pet and property rules as a transfer. Sellers may use listed assets, but spending or transferring them invalidates the remainder.
+
+<a id="s45"></a>
+
+## 45　Order states and cancellation
+
+[简体中文](MECHANICS.zh-CN.md#s45)
+
+IDs begin at one. Price and expiry are fixed. Cancel and relist to change a price. The expiry block is excluded. The order of execution on-chain determines whether a cancellation or purchase lands first.
+
+| Status | Meaning and action |
+|---|---|
+| Unknown | This ID has never been assigned. |
+| Open | Quotable. Funds, approvals, locks and delivery still matter. |
+| Filled | No units remain. The order cannot fill again. |
+| Cancelled | The seller cancelled the remainder. Earlier fills stand. |
+| Expired | The deadline was reached. Unfilled units remain in the record. |
+| Moved | An external departure, use or burn invalidated the order. Restocking cannot revive it. |
+| Unapproved | Approval is missing. Renewal can resume trading. The seller can still cancel. |
+
+### When a remainder becomes invalid
+
+A counter tracks departures per wallet and ID. Partial fills advance the corresponding order. Deposits, transfers to self and zero amounts leave it intact. Even spending surplus units of the same ID invalidates the remainder.
+
+> Call cancel to withdraw a listing permanently. Renewing an approval cannot revive a cancelled order.
+
+<a id="s46"></a>
+
+## 46　Partial fills and reconciliation
+
+[简体中文](MECHANICS.zh-CN.md#s46)
+
+A Plains grower spends 170 SEED on 34 seeds and harvests 102 wheat. The seller lists 100 at 3 SEED per unit. The buyer takes 40 and the seller cancels the rest. Amounts are in SEED.
+
+| Step | Seller | Buyer | Treasury | Open units |
+|---|---|---|---|---|
+| Start | 1,000 | 1,000 | 0 | 0 |
+| Listed | 830 | 1,000 | 170 | 100 |
+| Filled 40 | 947.6 | 880 | 172.4 | 60 |
+| Cancelled | 947.6 | 880 | 172.4 | 0 |
+
+The seller keeps 62 units, including 60 from the cancelled remainder and two never listed. The buyer holds 40. Marketplace retains no wheat or payment. The 2.4 SEED treasury fee does not automatically fund either buyback pool.
+
+### Rounding across an order
+
+    F(x) = floor(x × 200 / 10,000)        fee = F(G + q × p) − F(G)
+
+G is prior gross volume on this order, q is the new quantity and p is unit price. Rounding uses whole base units with 10¹⁸ units per SEED. Net proceeds equal gross payment minus the incremental fee.
+
+> The local rate is fixed at 2%. Splitting one order into fills leaves its total fee unchanged. Separate orders round independently.
+
+<a id="s47"></a>
+
+## 47　Trading frost flowers and Gaia Dragon
+
+[简体中文](MECHANICS.zh-CN.md#s47)
+
+The Highlands grower from section 42 raises ten frost flowers. In this replay the grower sells them to the Plains player and later buys the tamed pet. The ledger starts after farming and ends before the next seed purchase.
+
+| SEED ledger | Plains | Highlands | Treasury |
+|---|---|---|---|
+| Before trade | 485 | 920 | 595 |
+| Flower sale | 305 | 1,096.4 | 598.6 |
+| Dragon sale | 795 | 596.4 | 608.6 |
+
+### First trade · ingredients
+
+Plains pays 180 SEED for ten flowers at 18 each. Highlands receives 176.4 and the treasury takes 3.6. Plains feeds ten flowers and 50 clover. The test uses a successful taming result.
+
+### Second trade · pet
+
+Highlands buys Gaia Dragon for 500 SEED. Plains receives 490 and frees a pet slot. The treasury takes 10. With Void equipped, the new owner earns 127.5 growth points over 100 blocks.
+
+> Total volume is 680 SEED and fees are 13.6. Scripted prices and controlled randomness test settlement. They provide no evidence of market value or realized revenue.
+
+<a id="s48"></a>
+
+## 48　Trading without a frontend
+
+[简体中文](MECHANICS.zh-CN.md#s48)
+
+Deploy Marketplace(genesis) after linking Wildlife in section 43. It reads the treasury, SEED and four asset addresses from the game. It exposes no administrator price editing or withdrawal function.
+
+| Call | Purpose |
+|---|---|
+| list | Set collection, ID, quantity, unit price and expiry block. |
+| orderCount / page | Start at ID one. Read up to 50 records including history. |
+| order / latest / status | Look up the record by ID or seller and asset, then check status. |
+| quote | Read payment, fee and seller proceeds. |
+| buy | Set order ID, units, maximum payment and recipient. |
+| cancel | The seller permanently cancels unfilled units. |
+
+### Replay in the contracts directory
+
+    npm run demo:market                          npm run demo:trade
+
+Tests cover insufficient allowance, expiry, locked farms, rejected delivery and full pet slots. Payment, fee, delivery and the order update all revert together on failure.
+
+> 72 Solidity tests, three JavaScript checks and four local replays passed. Public deployment, verifiable randomness and outage recovery are pending.
