@@ -6,11 +6,12 @@ import {SafeERC20, IERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeE
 import {IRandomSource} from "./Genesis.sol";
 import {Homestead} from "./Homestead.sol";
 import {Bestiary} from "./Bestiary.sol";
+import {Outflow} from "./Outflow.sol";
 import {Ranch} from "./Ranch.sol";
 
 /// @notice A wallet reserves one pet slot from scouting until loss, expiry, or successful claim.
 /// @dev An adapter must key requests by consumer and id. Replays must serve the SAME random word.
-contract Wildlife is Ranch, ERC721 {
+contract Wildlife is Ranch, ERC721, Outflow {
     using SafeERC20 for IERC20;
 
     enum Stage {
@@ -276,6 +277,7 @@ contract Wildlife is Ranch, ERC721 {
             if (to != address(0) && slotsUsed(to) >= 3) revert NoSlot();
             uint256 amount = pets[id].bonus;
             if (from != address(0)) {
+                ++outflow[from][id];
                 home.checkpointPets(from);
                 boost[from] -= amount;
             }

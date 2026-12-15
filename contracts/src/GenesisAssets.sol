@@ -6,6 +6,8 @@ import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import {ERC1155} from "@openzeppelin/contracts/token/ERC1155/ERC1155.sol";
 
+import {Outflow, Tracked1155} from "./Outflow.sol";
+
 interface IEquipmentHooks {
     function characterDeparted(address from, uint256 tokenId) external;
     function propertiesDeparted(address from) external;
@@ -32,7 +34,7 @@ contract Seed is ERC20, GenesisIssued {
     }
 }
 
-contract GenesisCharacters is ERC721, GenesisIssued {
+contract GenesisCharacters is ERC721, GenesisIssued, Outflow {
     struct Identity {
         uint32 generation;
         uint8 race;
@@ -65,11 +67,14 @@ contract GenesisCharacters is ERC721, GenesisIssued {
 
     function _update(address to, uint256 id, address auth) internal override returns (address from) {
         from = super._update(to, id, auth);
-        if (from != address(0) && from != to) IEquipmentHooks(issuer).characterDeparted(from, id);
+        if (from != address(0) && from != to) {
+            ++outflow[from][id];
+            IEquipmentHooks(issuer).characterDeparted(from, id);
+        }
     }
 }
 
-contract GenesisProperties is ERC1155, GenesisIssued {
+contract GenesisProperties is Tracked1155, GenesisIssued {
     constructor() ERC1155("") {}
 
     function mint(address player, uint256 id) external onlyIssuer {
@@ -83,7 +88,7 @@ contract GenesisProperties is ERC1155, GenesisIssued {
     }
 }
 
-contract FarmItems is ERC1155, GenesisIssued {
+contract FarmItems is Tracked1155, GenesisIssued {
     constructor() ERC1155("") {}
 
     function issue(address player, uint256 id, uint256 amount) external onlyIssuer {
