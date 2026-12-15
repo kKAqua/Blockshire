@@ -36,7 +36,7 @@ test('invalid pools never silently fall back to a different collection', () => {
   }
 })
 
-import {lobby, booster, sleeve} from '../web/src/pack/markup.mjs'
+import {lobby, booster, sleeve, shell, back} from '../web/src/pack/markup.mjs'
 import {wheelMarkup,packPose} from '../web/src/pack/wheel.mjs'
 import {previewTraits} from '../web/src/pack/preview.mjs'
 
@@ -86,4 +86,13 @@ test('spokes share one circular axis, with only the display position pivoting fa
     close(centered.reveal,1)
   }
   assert.ok(packPose(0).shade<packPose(3).shade)
+})
+
+test('the header uses the same sprout as the card back in both modes',()=>{
+  const sprout=back(catalog.get(0)).match(/<img src="([^"]+)"/)[1]
+  assert.ok(sprout.endsWith('/crops/sprout.png'))
+  for(const demo of [true,false]){
+    const header=shell(demo).split('</header>')[0]
+    assert.ok(header.includes('class="sprout-logo" src="'+sprout+'"'))
+  }
 })

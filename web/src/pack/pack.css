@@ -67,8 +67,8 @@ h2,p { margin:0 }
   .scene{--top:max(100px,env(safe-area-inset-top) + 91px);--bottom:max(140px,env(safe-area-inset-bottom) + 121px)}
   .brand-area {gap:6px;position:relative}
   .brand-area strong{font-size:23px}
-  .brand-area .seal{width:22px;height:28px}
-  .brand-area span{position:absolute;left:27px;top:29px;margin:0;padding:0;border:0;font-size:12px;white-space:nowrap}
+  .brand-area .sprout-logo{width:24px;height:24px}
+  .brand-area span{position:absolute;left:30px;top:29px;margin:0;padding:0;border:0;font-size:12px;white-space:nowrap}
   header{padding:0 4vw;top:max(env(safe-area-inset-top),14px)}
   nav {gap:7px}
   .control{min-width:40px;height:40px}

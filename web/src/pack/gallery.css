@@ -42,7 +42,6 @@
   radial-gradient(ellipse 15% 70% at 50% -12%,#ffd79a15,transparent),
   radial-gradient(ellipse 36% 38% at 50% 52%,#ffdc8833,transparent 93%)}
 .scene:not(.day) .sky .spark{color:#ffde98;opacity:.65}
-.scene:not(.day) .brand-area .seal{color:#efd496}
 .scene:not(.day) .display{filter:drop-shadow(0 13px 12px #01080591) drop-shadow(0 0 16px #f6e7c020)}
 .scene:not(.day) .pool:before,.scene:not(.day) .wheel:before{background:radial-gradient(ellipse,#010303cd,transparent 65%)}
 .scene:not(.day) .lightpool{background:radial-gradient(ellipse,#ffc75a55,#ffefb21c 36%,transparent 69%)}
@@ -55,7 +54,7 @@
 header,.brand-area,nav,.control,.hint,.actions,.primary>span,.album-head,.go-back{display:flex;align-items:center}
 header{position:absolute;z-index:4;top:max(env(safe-area-inset-top),clamp(15px,3.5dvh,36px));width:100%;padding:0 clamp(20px,3.8vw,74px);justify-content:space-between}
 .brand-area {gap:10px}
-.brand-area .seal{width:30px;height:36px}
+.brand-area .sprout-logo{width:32px;height:32px;image-rendering:pixelated;flex:none}
 .brand-area strong{font:600 clamp(24px,2.35vw,34px)/1 var(--type);letter-spacing:-.048em}
 .brand-area span{margin-left:9px;padding-left:18px;border-left:1px solid color-mix(in srgb,var(--muted),transparent 63%);font-size:13px;color:var(--muted);letter-spacing:.045em}
 nav{gap:12px}

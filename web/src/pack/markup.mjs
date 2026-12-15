@@ -22,11 +22,11 @@ export const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24" fill="n
 const glimmer='<i class="spark"></i>'
 const corners='<i class="ornament"></i>'.repeat(4)
 const sprout=item('crops/sprout')
-const seal='<svg class="seal" aria-hidden="true" viewBox="0 0 42 48" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2 40 15V32L21 46 2 32V15Z M21 42V24Q20 11 34 13Q34 25 21 24M21 32Q20 18 8 20Q8 32 21 32 M21 7V13M18 10H24"/></svg>'
+const logo='<img class="sprout-logo" src="'+sprout+'" width="32" height="32" alt="">'
 export function shell(demo) {
   return '<section class="scene">'+
     '<div class="land"></div><div class="vignette"></div><div class="sky" aria-hidden="true"></div>'+
-    '<header><div class="brand-area">'+seal+'<strong>BlockShire</strong>'+
+    '<header><div class="brand-area">'+logo+'<strong>BlockShire</strong>'+
     (demo?'<span>QA-002 Demo</span>':'')+'</div><nav>'+
     (demo?'<button class="album-btn control" data-op="album">'+icon('book')+'<span>Album</span><b></b></button>':'')+
     '<button class="control" data-op="light"></button><button class="control" data-op="audio"></button>'+
