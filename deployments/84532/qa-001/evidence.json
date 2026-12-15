@@ -1,0 +1,163 @@
+{
+  "chainId": 84532,
+  "tag": "qa-001",
+  "block": 72037525,
+  "blockHash": "0x62f3d5339776a1a17efd1d8d1e56ff9bb45b7238d2f9b547bc080ef23b22910d",
+  "observedAt": "2026-12-15T10:09:33.000Z",
+  "status": "11/11",
+  "gasUsed": 18129335,
+  "executionFeeWei": "104085081944065",
+  "l1FeeWei": "5220055102",
+  "outerTransactionFeesWei": "104090301999167",
+  "relayBalanceWei": "1000000000000000",
+  "stats": {
+    "Genesis_admitted": "0",
+    "Genesis_seatsLeft": "13",
+    "Genesis_CAPACITY": "13",
+    "Genesis_requestCount": "0",
+    "Homestead_PLOTS": "9",
+    "Wildlife_issued": "0",
+    "Wildlife_requestCount": "0",
+    "Wildlife_generation": "1",
+    "RoundRandomness_CALLBACK_GAS": "350000",
+    "RoundRandomness_CONFIRMATIONS": "3",
+    "Marketplace_FEE_BPS": "200",
+    "Marketplace_orderCount": "0",
+    "Seed_totalSupply": "0",
+    "Seed_STARTER_GRANT": "1000000000000000000000",
+    "Seed_Homestead": "0",
+    "Seed_Wildlife": "0",
+    "Seed_Treasury": "0"
+  },
+  "gas": [
+    {
+      "n": 1,
+      "gas": 995989,
+      "price": "5970000",
+      "l1": "361862718"
+    },
+    {
+      "n": 2,
+      "gas": 505924,
+      "price": "5100000",
+      "l1": "215974262"
+    },
+    {
+      "n": 3,
+      "gas": 505924,
+      "price": "5970000",
+      "l1": "215865573"
+    },
+    {
+      "n": 4,
+      "gas": 9129728,
+      "price": "5970000",
+      "l1": "2648878551"
+    },
+    {
+      "n": 5,
+      "gas": 4299560,
+      "price": "5100000",
+      "l1": "1232820585"
+    },
+    {
+      "n": 6,
+      "gas": 223328,
+      "price": "6000001",
+      "l1": "64951486"
+    },
+    {
+      "n": 7,
+      "gas": 240514,
+      "price": "6000001",
+      "l1": "43182261"
+    },
+    {
+      "n": 8,
+      "gas": 1568145,
+      "price": "5970000",
+      "l1": "330485317"
+    },
+    {
+      "n": 9,
+      "gas": 190070,
+      "price": "6000001",
+      "l1": "34253442"
+    },
+    {
+      "n": 10,
+      "gas": 235152,
+      "price": "6000001",
+      "l1": "36508947"
+    },
+    {
+      "n": 11,
+      "gas": 235001,
+      "price": "6000001",
+      "l1": "35271960"
+    }
+  ],
+  "sourceCommit": "3b43a649923b267494284aa636d60abc937f8cb2",
+  "quotes": {
+    "MockUSDC": {
+      "decimals": 6,
+      "price": "1000000",
+      "version": 1
+    },
+    "MockUSDT": {
+      "decimals": 6,
+      "price": "1000000",
+      "version": 1
+    }
+  },
+  "simulations": [
+    {
+      "method": "eth_simulateV1",
+      "parentBlock": 72037525,
+      "broadcast": false,
+      "token": "MockUSDC",
+      "gasPriceWei": "6000000",
+      "active": true,
+      "starterSeedBaseUnits": "1000000000000000000000",
+      "treasuryTokenBaseUnits": "1000000",
+      "drawLocalIds": [
+        1,
+        2,
+        3
+      ],
+      "requestCount": 3,
+      "seatsLeft": 12,
+      "duplicateReverted": true,
+      "relayQuotesWei": [
+        "4678241871008",
+        "4678241871008",
+        "4678241871008"
+      ],
+      "callbackTested": false
+    },
+    {
+      "method": "eth_simulateV1",
+      "parentBlock": 72037525,
+      "broadcast": false,
+      "token": "MockUSDT",
+      "gasPriceWei": "6000000",
+      "active": true,
+      "starterSeedBaseUnits": "1000000000000000000000",
+      "treasuryTokenBaseUnits": "1000000",
+      "drawLocalIds": [
+        1,
+        2,
+        3
+      ],
+      "requestCount": 3,
+      "seatsLeft": 12,
+      "duplicateReverted": true,
+      "relayQuotesWei": [
+        "4678241871008",
+        "4678241871008",
+        "4678241871008"
+      ],
+      "callbackTested": false
+    }
+  ]
+}
