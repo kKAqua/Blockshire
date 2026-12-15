@@ -71,3 +71,46 @@ test('storage failure does not prevent viewing and claiming a result', t => {
   packState(ctx, farm).reveal()
   assert.equal(packState(ctx, farm).visible, true)
 })
+
+const qa2 = {registry:{chainId:84532,roundId:'mint-round',tag:'qa-002'},account:'0xaBc',verified:true}
+
+test('QA-002 assignment does not expose a pack, even if the assigned ID is known', () => {
+  for(const status of [1,2,3]){
+    assert.deepEqual(packState(qa2,{...draw,status}),{visible:false})
+  }
+  assert.deepEqual(packState({...qa2,verified:false},{...draw,status:4,owned:true}),{visible:false})
+})
+
+test('QA-002 first opens a verified minted pack, then allows manual reopening', () => {
+  const minted={...draw,status:4,owned:true}
+  const first=packState(qa2,minted)
+  assert.ok(first.key)
+  assert.equal(first.auto,true)
+  assert.equal(first.visible,false)
+  first.shown()
+  const closed=packState(qa2,minted)
+  assert.equal(closed.key,first.key)
+  assert.equal(closed.auto,false)
+  assert.equal(closed.visible,false)
+  closed.reveal()
+  const revealed=packState(qa2,minted)
+  assert.equal(revealed.visible,true)
+  assert.equal(revealed.auto,false)
+  assert.deepEqual(packState(qa2,draw),{visible:false})
+  assert.equal(packState({...qa2,account:'0x456'},minted).auto,true)
+})
+
+test('QA-002 does not autoplay transferred tokens or draws with unknown ownership', () => {
+  for(const owned of [false,undefined]){
+    const state=packState(qa2,{...draw,status:4,local:200n,owned})
+    assert.equal(state.auto,false)
+    assert.equal(state.visible,false)
+  }
+})
+
+test('QA-001 keeps pre-claim opening and the existing minted card display',()=>{
+  const archived={...ctx,registry:{...ctx.registry,tag:'qa-001',roundId:'archive'}}
+  assert.equal(packState(archived,draw).auto,true)
+  assert.equal(packState(archived,{...draw,status:4,owned:true}).visible,true)
+  assert.equal(packState(archived,{...draw,status:4,owned:true}).auto,false)
+})

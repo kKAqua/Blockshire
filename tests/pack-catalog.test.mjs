@@ -15,7 +15,7 @@ test('card faces reuse the exact 19 archived NFT images, token IDs and standards
     const c=catalog.get(e.id)
     const asset=manifest.runtime[e.image]||manifest.extras[e.image]||manifest.genesis[e.id]
     assert.equal(c.url,new URL(asset.path,manifestURL).href)
-    assert.equal(c.name,e.nameZh)
+    assert.equal(c.name,e.name)
     assert.equal(c.standard,e.standard)
     const bytes=readFileSync(new URL(c.url))
     const sha=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')

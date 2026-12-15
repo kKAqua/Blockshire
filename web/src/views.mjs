@@ -39,7 +39,55 @@ export function admissionView(ctx,d,ui){
     '<small>仅使用本轮测试币。激活会占用一个席位，每一步都需要你在钱包确认。</small>'+
     (allowance?ui.action('清除 '+token+' 授权',token,'approve',[a.Genesis,0n],{className:'secondary',detail:'撤销入场授权。'}):'')+'</div>'
 }
+// In QA-002 only the pack viewer resolves artwork, after a confirmed mint.
+function mintDrawView(ctx,{draws,budget},ui){
+  const {chosen,next}=selectDraw(draws,ui.get('draw'))
+  const {i,key,local}=chosen
+  const names=['Characters','Cottages','Farms']
+  const labels={requestDraw:'Available',pending:'Pending',queue:'In queue',settleCharacters:'Ready to settle',
+    deliver:'Ready to deliver',claim:'Ready to mint',owned:'Minted',moved:'Transferred'}
+  const state=packState(ctx,chosen)
+  const earlier=draws.slice(0,i).find(v=>v.status!==4)
+  let description='',act=''
+  if(chosen.next==='requestDraw'){
+    if(earlier){
+      description='Finish the previous collection first.'
+      act=ui.choose('Back to '+names[earlier.i],'draw',earlier.i)
+    }else if(!budget)description='The round needs more VRF funding before you can draw.'
+    else{
+      description='Each wallet has one draw per collection.'
+      act=ui.action('Request Draw','Genesis','requestDraw',[i],{detail:'Use your '+names[i]+' draw. The round covers VRF costs. You pay testnet gas.'})
+    }
+  }else if(chosen.next==='pending')description='Waiting for Chainlink VRF. You can leave and return to the same draw.'
+  else if(chosen.next==='queue')description='Earlier character draws must settle first.'
+  else if(chosen.next==='deliver'){
+    description='Your original random result is ready for delivery.'
+    act=ui.action('Retry Delivery','RoundRandomness','deliver',[key],{detail:'Deliver the existing result without drawing again.'})
+  }else if(chosen.next==='settleCharacters'){
+    description='Settle the character queue before minting.'
+    act=ui.action('Settle Characters','Genesis','settleCharacters',[],{detail:'Settle character draws in order. You will confirm the mint separately.'})
+  }else if(chosen.status===3&&chosen.next==='claim'){
+    description='Your draw is settled. Confirm the mint to open your pack.'
+    act=ui.action('Claim and Mint','Genesis','claim',[i],{detail:'Mint the assigned NFT to your connected wallet.'})
+  }else if(state.key){
+    description=chosen.owned?'Mint confirmed in your wallet.':'This NFT was transferred out of your wallet.'
+    act='<button data-do="openPack">'+(state.visible||!chosen.owned?'Replay Pack':'Open Pack')+'</button>'+
+      (draws.some(v=>v.status!==4)?ui.choose('Continue to '+names[next],'draw',next):go('View Gear','gear'))
+  }
+  const cards=draws.map(v=>{
+    const selected=i===v.i
+    const target=selected&&state.key?'data-do="openPack"':'data-key="draw" data-value="'+v.i+'"'
+    return '<button class="collectible '+(selected?'selected ':'')+(v.status===4?'sealed':'')+'" '+target+'>'+
+      icon(backIcons[v.i])+'<span>'+names[v.i]+'</span><small>'+labels[v.next]+'</small></button>'
+  }).join('')
+  return {stage:'<h2>Genesis Collection</h2><div class="deal draws">'+cards+'</div>',
+    panel:'<div class="stack">'+line('Minted',draws.filter(v=>v.status===4).length+' / 3')+
+      '<div class="box stack">'+line(names[i],labels[chosen.next])+'<p>'+description+'</p>'+act+'</div>'+
+      (local?'<details><summary>Request #'+local+' · '+['','Pending','Cached','Delivered'][chosen.relay]+'</summary>VRF ID<div class="code">'+key+'</div></details>':'')+
+      '<small>Shared VRF balance · '+money(budget)+' test ETH</small></div>'}
+}
 export function drawView(ctx,d,ui,art){
+  if(ctx.registry.tag==='qa-002')return mintDrawView(ctx,d,ui)
   const {draws,budget}=d
   const {chosen,next}=selectDraw(draws,ui.get('draw'))
   const {i,id,key,local}=chosen

@@ -246,6 +246,7 @@ async function presentPack(mode='auto'){
   if(pack&&pack.key!==state?.key)stopPack()
   if(!state?.key||modal||sending||document.hidden)return
   if(mode==='skipPack'){
+    if(ctx.registry.tag==='qa-002')return
     stopPack()
     state.reveal()
     render()
@@ -254,11 +255,16 @@ async function presentPack(mode='auto'){
   if(pack||(mode==='auto'&&!state.auto))return
   const active=pack={key:state.key}
   try{
-    const {openPack}=await import('./pack/show.mjs')
+    const verifiedRound=ctx
+    const legacy=verifiedRound.registry.tag==='qa-001'
+    const [{openPack},reader]=await Promise.all([
+      import('./pack/show.mjs'),legacy?import('./pack/preview.mjs'):import('./pack/metadata.mjs')
+    ])
     if(pack!==active)return
     if(modal||sending||document.hidden){stopPack();return}
     active.stop=openPack({
       ids:[draw.id],
+      loadMetadata:legacy?reader.archiveMetadata:(id,options)=>reader.readTokenMetadata(verifiedRound,id,options),
       onReveal(){if(pack===active)state.reveal()},
       onExit(){
         if(pack!==active)return
@@ -271,6 +277,7 @@ async function presentPack(mode='auto'){
     if(pack!==active)return
     pack=null
     state.shown()
+    if(ctx?.registry.tag==='qa-002')return notify('Could not open this pack. Try again.')
     notify(state.visible?'拆包动画暂时无法加载。':'拆包动画暂时无法加载。可跳过动画查看结果。')
   }
 }
@@ -294,7 +301,7 @@ function render(){
   if(tab==='draw'||tab==='gear'){
     const v=tab==='draw'?drawView(ctx,data,ui,art):gearView(ctx,data,ui,art)
     main=v.stage;side=v.panel
-    if(tab==='draw')hint='点击卡片查看抽取和领取进度。'
+    if(tab==='draw')hint=ctx.registry.tag==='qa-002'?'Choose a collection to view its draw and mint status.':'点击卡片查看抽取和领取进度。'
   }
   if(tab==='market'){
     main=crew(art)+'<h2>方块郡集市</h2>';side=renderMarket(ctx,data,ui)
@@ -389,7 +396,10 @@ async function submit(){
     const hash=await sendAction(c,a,()=>s===session)
     record(c,a,hash)
     if(s!==session)return
-    if(a.method==='claim')choices.delete('draw')
+    if(a.method==='claim'){
+      if(a.name==='Genesis'&&c.registry.tag==='qa-002')choices.set('draw',String(a.args[0]))
+      else choices.delete('draw')
+    }
     if(a.method==='buy'&&a.name==='Homestead'&&Number(a.args[0])!==7000){
       choices.set('sow',String(Number(a.args[0])-3000));choices.set('farmView','field')
     }

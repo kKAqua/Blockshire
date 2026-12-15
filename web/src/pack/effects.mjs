@@ -30,6 +30,7 @@ export function soundBank(enabled) {
       return enabled
     },
     tick(n){tone(410+n*42,.055,.035,0,190,'triangle')},
+    pick(){tone(270,.16,.04,0,760);tone(660,.32,.049,.06);tone(990,.53,.03,.15)},
     tear(){
       for(let n=0;n<15;n++)tone(750+Math.random()*520,.055,.035,n*.013,160,'triangle')
       tone(440,.32,.055,.13,880);tone(1320,.6,.04,.23)

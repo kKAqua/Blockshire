@@ -6,8 +6,11 @@ export function selectDraw(draws, pick) {
   return {chosen: draws[pick] ?? next, next: next.i}
 }
 
-export function packState({registry, account}, draw) {
+export function packState({registry, account, verified}, draw) {
   if (draw.status !== 3 && draw.status !== 4) return {visible: false}
+  // A settled draw can already have an ID. It is not proof of a mint.
+  const afterMint = registry.tag === 'qa-002'
+  if (afterMint && (verified !== true || draw.status !== 4)) return {visible: false}
   const {chainId, roundId} = registry
   const key = ['blockshire', 'pack', chainId, roundId, account.toLowerCase(),
     draw.i, draw.local, draw.id].join(':')
@@ -24,8 +27,8 @@ export function packState({registry, account}, draw) {
   const flag = read()
   return {
     key,
-    auto: draw.status === 3 && !flag,
-    visible: draw.status === 4 || flag === 'revealed',
+    auto: !flag && (afterMint ? draw.owned === true : draw.status === 3),
+    visible: (!afterMint && draw.status === 4) || flag === 'revealed',
     shown() { if (!read()) save('shown') },
     reveal() { save('revealed') }
   }
