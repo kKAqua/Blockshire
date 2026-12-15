@@ -1,0 +1,137 @@
+.fm-panel {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 12px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.fm-panel small { display: block; color: var(--muted); font-size: 12px; line-height: 1.55; }
+.fm-panel b { color: var(--gold); font-size: 13px; }
+.fm-panel img { display: block; image-rendering: pixelated; flex-shrink: 0; }
+.fm-panel button { min-width: 0; margin: 0; font-size: 14px; }
+.fm-panel button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.fm-panel .fm-options, .fm-panel .fm-row, .fm-panel .fm-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fm-panel .fm-row { justify-content: space-between; flex-wrap: wrap; }
+.fm-panel .fm-options { gap: 6px; }
+.fm-panel .fm-options button { flex: 1 1 0; padding-inline: 5px; font-size: 13px; }
+.fm-panel .fm-row .fm-options button { flex: 0 0 auto; padding: 5px 10px; min-height: 34px; }
+.fm-panel .fm-options button[aria-pressed="false"],
+.fm-panel .fm-field button[aria-pressed="false"],
+.fm-panel .fm-tile:not(.current) button {
+  color: var(--ink);
+  background: #ffffff09;
+  border: 1px solid var(--line);
+  box-shadow: none;
+  text-shadow: none;
+}
+.fm-panel .fm-options button[aria-pressed="true"],
+.fm-panel .fm-field button[aria-pressed="true"] {
+  background: var(--gold);
+  color: #362913;
+  border-color: var(--gold);
+  text-shadow: none;
+}
+.fm-panel .fm-card {
+  display: grid;
+  gap: 12px;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #031d1b49;
+}
+.fm-panel .fm-info > div { flex: 1; }
+.fm-panel .fm-info > b { white-space: nowrap; }
+.fm-panel .fm-info > img { width: 42px; height: 42px; }
+.fm-panel .fm-cta { display: grid; gap: 5px; text-align:center; }
+.fm-panel .fm-field, .fm-panel .fm-picker { display: grid; gap: 6px; }
+.fm-panel .fm-field { grid-template-columns: repeat(9,minmax(0,1fr)); gap: 4px; }
+.fm-panel .fm-field button {
+  position: relative;
+  width: 100%;
+  min-height: 36px;
+  padding: 1px 0 4px;
+  border-radius: 5px;
+  font-size: 13px;
+}
+.fm-panel .fm-field :is(.ripe,.growing) button::after {
+  content: "";
+  position: absolute;
+  left: 28%;
+  bottom: 3px;
+  right: 28%;
+  height: 3px;
+  background: #75cc8e;
+  border-radius: 1px;
+}
+.fm-panel .fm-field .ripe button::after { background: #ffb74b; box-shadow: 0 0 0 1px #97521c; }
+.fm-panel .fm-picker { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.fm-panel .fm-stock {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(140px,100%),1fr));
+  gap: 8px;
+  font-size: 12px;
+}
+.fm-panel .fm-stock > div { display: flex; gap: 6px; align-items: center; overflow-wrap: anywhere; }
+.fm-panel .fm-stock img { width: 30px; height: 30px; }
+.fm-panel .fm-tile { position: relative; min-width: 0; }
+.fm-panel .fm-tile button {
+  width: 100%;
+  padding: 41px 1px 5px;
+  font-size: 12px;
+  line-height: 1.35;
+  box-sizing: border-box;
+  border-radius: 7px;
+  min-height: 64px;
+}
+.fm-panel .fm-tile.current button {
+  background: #e9b9511c;
+  color: var(--gold);
+  border: 1px solid var(--gold);
+  box-shadow: inset 0 0 0 1px var(--gold);
+  text-shadow: none;
+}
+.fm-panel .fm-tile > img, .fm-panel .fm-tile > small {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+}
+.fm-panel .fm-tile > img { top: 5px; left: calc(50% - 18px); width: 36px; height: 36px; }
+.fm-panel .fm-tile > small {
+  top: 2px;
+  right: 2px;
+  padding-inline: 4px;
+  border-radius: 4px;
+  color: var(--gold);
+  background: #102c24ed;
+  font-size: 11px;
+  max-width: calc(100% - 4px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fm-panel progress {
+  appearance: none;
+  width: 100%;
+  height: 10px;
+  background: #0e2924;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  accent-color: #90cf6d;
+}
+.fm-panel progress::-webkit-progress-bar { background: #0e2924; }
+.fm-panel progress::-webkit-progress-value { background: #90cf6d; }
+.fm-panel progress::-moz-progress-bar { background: #90cf6d; }
+@media (hover:hover) {
+  .fm-panel button:not(:disabled):hover { border-color: var(--gold); filter: brightness(1.1); }
+}
+@media (max-width:380px) {
+  .fm-panel .fm-options button, .fm-panel .fm-info > b { font-size: 12px; }
+  .fm-panel .fm-info > img { width: 32px; height: 32px; }
+  .fm-panel .fm-card { padding: 10px; }
+}
