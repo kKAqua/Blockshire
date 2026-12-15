@@ -2,7 +2,7 @@
 
 简体中文 · [English](PROJECT.en.md)
 
-**[阅读完整白皮书 · 31 节游戏规则、流程图、图鉴与经济模型](MECHANICS.zh-CN.md)**
+**[阅读完整白皮书 · 37 节游戏规则、流程图、图鉴与经济模型](MECHANICS.zh-CN.md)**
 
 ## 项目概览
 
@@ -41,4 +41,8 @@ Blockshire 是一款像素风全链农场养成游戏。玩家拥有角色、小
 
 ## 当前状态与待定项
 
-已提交区块生长 JavaScript 原型及测试。运行 `node --test growth.test.mjs`。合约、完整客户端及测试网部署尚待实现。种族与角色名称、美术、抽卡概率、随机数方案、回收价格及预算、作物动物参数和后续世代供给仍待定。
+[白皮书 v0.6 第 32–37 节](MECHANICS.zh-CN.md#s32) · [合约与复现命令](https://github.com/kKAqua/Blockshire/tree/45e032e278e535c6adc0ee5d78fcb33c7fa9598c/contracts) · [开发记录](https://github.com/kKAqua/Blockshire/pull/1)
+
+本地已验证 M1 准入、金库与抽卡，M2 跨世代发行及装配，M3 九块田中的种植、浇水、施肥和采摘，以及 M5 中的商店和作物回收。七种作物在三种气候下共 21 组成熟时间，四项种族天赋生效。27 项 Solidity 测试与 3 项 JavaScript 测试通过。双钱包脚本使用模拟支付币和指定随机结果。
+
+Genesis 角色限量 13 名。本地版另将创世房屋与农场的各类总量暂设为 13 份，肥料暂设每份 1 SEED。其余作物、牧场、驯服、宠物持有与回收、玩家市场和客户端仍待实现。公开测试前还需接入可验证随机源、解决回调超时并验证权限和预算。尚未部署至 Base Sepolia。
