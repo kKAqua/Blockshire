@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.30;
+
+import {Genesis} from "../src/Genesis.sol";
+import {Homestead} from "../src/Homestead.sol";
+import {AssetRegistry} from "../src/AssetRegistry.sol";
+import {MockDollar, MockSource} from "./Fixtures.sol";
+
+interface FarmVM {
+    function roll(uint256) external;
+    function startPrank(address) external;
+    function stopPrank() external;
+    function expectRevert(bytes4) external;
+    function expectRevert() external;
+    function deployCode(string calldata artifact, bytes calldata args) external returns (address);
+}
+
+/// @dev All inputs come from normal admission, seed purchases and timed harvests.
+abstract contract FarmScenario {
+    FarmVM internal constant vm = FarmVM(address(uint160(uint256(keccak256("hevm cheat code")))));
+    address internal constant ALICE = address(0xA11CE);
+    address internal constant BOB = address(0xB0B);
+    address internal constant CAROL = address(0xCA001);
+    Genesis internal game;
+    Homestead internal home;
+    MockDollar internal dollar;
+    MockSource internal source;
+
+    function setUp() public virtual {
+        source = new MockSource();
+        game = Genesis(vm.deployCode("Genesis.sol:Genesis", abi.encode(address(this), source)));
+        home = game.homestead();
+        dollar = new MockDollar("MockUSDC");
+        game.setPrice(dollar, 1e6);
+        _join(ALICE, 0);
+        _join(BOB, 99);
+        _join(CAROL, 50);
+        vm.roll(1000);
+    }
+
+    function _join(address player, uint256 roll) internal {
+        dollar.faucet(player, 1e6);
+        vm.startPrank(player);
+        dollar.approve(address(game), 1e6);
+        game.activate(dollar, 1e6, 1);
+        uint256 id = game.requestDraw(Genesis.Category.Farm);
+        source.deliver(game, id, roll);
+        game.claim(Genesis.Category.Farm);
+        home.equip(AssetRegistry.Kind.Farm, roll == 0 ? 2000 : roll == 99 ? 2002 : 2001);
+        game.seed().approve(address(home), type(uint256).max);
+        vm.stopPrank();
+    }
+
+    function _wheat(address player, uint256 count) internal {
+        vm.startPrank(player);
+        home.buy(3000, count);
+        for (uint256 i; i < count; ++i) {
+            home.plant(0, 0);
+            vm.roll(block.number + 225);
+            home.harvest(0);
+        }
+        vm.stopPrank();
+    }
+
+    function _sow(address player, uint8 plot, uint8 crop) internal {
+        vm.startPrank(player);
+        home.buy(3000 + uint256(crop), 1);
+        home.plant(plot, crop);
+        vm.stopPrank();
+    }
+}
