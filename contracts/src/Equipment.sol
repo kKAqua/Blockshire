@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.30;
+
+import {AssetRegistry} from "./AssetRegistry.sol";
+import {IEquipmentHooks} from "./GenesisAssets.sol";
+
+abstract contract Equipment is AssetRegistry, IEquipmentHooks {
+    struct Loadout {
+        bool hasCharacter;
+        uint256 character;
+        uint256 house;
+        uint256 farm;
+    }
+
+    mapping(address => Loadout) public equipped;
+    mapping(address => uint8) public planted;
+
+    error Inactive();
+    error MissingAsset();
+    error FarmInUse();
+    error InvalidHook();
+
+    event SlotChanged(address indexed player, Kind indexed kind, bool occupied, uint256 id);
+
+    modifier onlyPlayer() {
+        if (!admission.active(msg.sender)) revert Inactive();
+        _;
+    }
+
+    function equip(Kind kind, uint256 id) external onlyPlayer nonReentrant {
+        Loadout storage current = equipped[msg.sender];
+        if (kind == Kind.Character) {
+            if (characters.ownerOf(id) != msg.sender) revert MissingAsset();
+            _checkpoint(msg.sender);
+            current.hasCharacter = true;
+            current.character = id;
+        } else {
+            if (propertyInfo[id].kind != kind || properties.balanceOf(msg.sender, id) == 0) revert MissingAsset();
+            if (kind == Kind.House) {
+                current.house = id;
+            } else {
+                if (planted[msg.sender] != 0 && current.farm != id) revert FarmInUse();
+                current.farm = id;
+            }
+        }
+        emit SlotChanged(msg.sender, kind, true, id);
+    }
+
+    function unequip(Kind kind) external onlyPlayer nonReentrant {
+        _clear(msg.sender, kind);
+    }
+
+    function _clear(address player, Kind kind) private {
+        Loadout storage current = equipped[player];
+        if (kind == Kind.Character) {
+            _checkpoint(player);
+            current.hasCharacter = false;
+            delete current.character;
+        } else if (kind == Kind.House) {
+            delete current.house;
+        } else {
+            if (planted[player] != 0) revert FarmInUse();
+            delete current.farm;
+        }
+        emit SlotChanged(player, kind, false, 0);
+    }
+
+    function characterDeparted(address from, uint256 id) external {
+        if (msg.sender != address(characters)) revert InvalidHook();
+        Loadout storage current = equipped[from];
+        if (current.hasCharacter && current.character == id) _clear(from, Kind.Character);
+    }
+
+    function propertiesDeparted(address from) external {
+        if (msg.sender != address(properties)) revert InvalidHook();
+        Loadout storage current = equipped[from];
+        if (current.house != 0 && properties.balanceOf(from, current.house) == 0) _clear(from, Kind.House);
+        if (current.farm != 0 && properties.balanceOf(from, current.farm) == 0) _clear(from, Kind.Farm);
+    }
+
+    function _checkpoint(address player) internal virtual;
+}

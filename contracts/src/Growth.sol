@@ -19,12 +19,20 @@ library Growth {
         pure
         returns (Plot memory next, bool mature)
     {
-        if (atBlock < prior.lastBlock || prior.duration == 0) revert InvalidInterval();
         if (petBoostsBps.length > 3) revert TooManyPets();
         uint256 rate = SCALE;
         for (uint256 i; i < petBoostsBps.length; i++) {
             rate += petBoostsBps[i];
         }
+        return atRate(prior, atBlock, rate);
+    }
+
+    function atRate(Plot memory prior, uint64 atBlock, uint256 rate)
+        internal
+        pure
+        returns (Plot memory next, bool mature)
+    {
+        if (atBlock < prior.lastBlock || prior.duration == 0 || rate < SCALE) revert InvalidInterval();
         uint256 target = uint256(prior.duration) * SCALE;
         uint256 gain = uint256(atBlock - prior.lastBlock) * rate;
         mature = prior.progress >= target || gain >= target - prior.progress;

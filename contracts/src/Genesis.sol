@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {Homestead} from "./Homestead.sol";
 import {Admission} from "./Admission.sol";
 import {GenesisCharacters, GenesisProperties} from "./GenesisAssets.sol";
 
@@ -32,6 +33,7 @@ contract Genesis is Admission {
         uint256 tokenId;
     }
 
+    Homestead public immutable homestead;
     IRandomSource public immutable source;
     GenesisCharacters public immutable characters;
     GenesisProperties public immutable properties;
@@ -57,8 +59,9 @@ contract Genesis is Admission {
     constructor(address admin, IRandomSource randomSource) Admission(admin) {
         require(address(randomSource).code.length > 0, "Missing random source");
         source = randomSource;
-        characters = new GenesisCharacters();
-        properties = new GenesisProperties();
+        homestead = new Homestead(admin, seed, address(treasury));
+        characters = homestead.characters();
+        properties = homestead.properties();
         for (uint8 i; i < CAPACITY; ++i) {
             pool[i] = i;
         }
@@ -129,9 +132,9 @@ contract Genesis is Admission {
         if (draw.state != State.Fulfilled) revert NotReady();
         draw.state = State.Minted;
         if (category == Category.Character) {
-            characters.mint(msg.sender, draw.tokenId);
+            homestead.issueFounder(msg.sender, draw.tokenId);
         } else {
-            properties.mint(msg.sender, draw.tokenId);
+            homestead.issueProperty(msg.sender, draw.tokenId);
         }
         emit Claimed(id, msg.sender, draw.tokenId);
     }

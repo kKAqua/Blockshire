@@ -73,11 +73,11 @@ abstract contract Admission is Ownable2Step, ReentrancyGuard {
         if (quote.price == 0) revert UnsupportedToken();
         if (quote.price != expectedPrice || quote.version != expectedVersion) revert StaleQuote();
 
-        active[msg.sender] = true;
         admitted++;
         uint256 beforePayment = token.balanceOf(address(treasury));
         token.safeTransferFrom(msg.sender, address(treasury), quote.price);
         if (token.balanceOf(address(treasury)) != beforePayment + quote.price) revert IncorrectReceipt();
+        active[msg.sender] = true;
         seed.grant(msg.sender);
         emit Activated(msg.sender, token, quote.price, quote.version);
     }

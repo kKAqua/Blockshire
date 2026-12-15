@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import {ERC1155} from "@openzeppelin/contracts/token/ERC1155/ERC1155.sol";
 
-/// @dev The deploying Genesis contract is the sole issuer of its assets.
+interface IEquipmentHooks {
+    function characterDeparted(address from, uint256 tokenId) external;
+    function propertiesDeparted(address from) external;
+}
+
+/// @dev The deploying game module is the sole issuer of each asset contract.
 abstract contract GenesisIssued {
     address public immutable issuer = msg.sender;
     error NotIssuer();
@@ -27,26 +33,64 @@ contract Seed is ERC20, GenesisIssued {
 }
 
 contract GenesisCharacters is ERC721, GenesisIssued {
-    constructor() ERC721("Blockshire Genesis", "BSG") {}
+    struct Identity {
+        uint32 generation;
+        uint8 race;
+    }
+
+    mapping(uint256 => Identity) private identities;
+    uint256 public nextCharacter = 13;
+    error InvalidIdentity();
+
+    constructor() ERC721("Blockshire Characters", "BSG") {}
 
     function mint(address player, uint256 tokenId) external onlyIssuer {
-        require(tokenId < 13, "Invalid Genesis ID");
+        if (tokenId >= 13) revert InvalidIdentity();
+        identities[tokenId] = Identity(1, SafeCast.toUint8(tokenId));
         _safeMint(player, tokenId);
     }
 
-    /// @notice Genesis race IDs correspond to founder token IDs.
+    function mintLater(address player, uint32 generation, uint8 race) external onlyIssuer returns (uint256 id) {
+        if (generation < 2 || race >= 13) revert InvalidIdentity();
+        id = nextCharacter++;
+        identities[id] = Identity(generation, race);
+        _safeMint(player, id);
+    }
+
     function identity(uint256 tokenId) external view returns (uint256 generation, uint256 raceId) {
         _requireOwned(tokenId);
-        return (1, tokenId);
+        Identity memory info = identities[tokenId];
+        return (info.generation, info.race);
+    }
+
+    function _update(address to, uint256 id, address auth) internal override returns (address from) {
+        from = super._update(to, id, auth);
+        if (from != address(0) && from != to) IEquipmentHooks(issuer).characterDeparted(from, id);
     }
 }
 
 contract GenesisProperties is ERC1155, GenesisIssued {
-    // Metadata is intentionally empty until the artwork manifest is finalized.
     constructor() ERC1155("") {}
 
     function mint(address player, uint256 id) external onlyIssuer {
-        require((id >= 1000 && id <= 1002) || (id >= 2000 && id <= 2002), "Invalid property");
         _mint(player, id, 1, "");
+    }
+
+    // Inspect the final balance once, including when a batch contains repeated IDs.
+    function _update(address from, address to, uint256[] memory ids, uint256[] memory amounts) internal override {
+        super._update(from, to, ids, amounts);
+        if (from != address(0) && from != to) IEquipmentHooks(issuer).propertiesDeparted(from);
+    }
+}
+
+contract FarmItems is ERC1155, GenesisIssued {
+    constructor() ERC1155("") {}
+
+    function issue(address player, uint256 id, uint256 amount) external onlyIssuer {
+        _mint(player, id, amount, "");
+    }
+
+    function consume(address player, uint256 id, uint256 amount) external onlyIssuer {
+        _burn(player, id, amount);
     }
 }
