@@ -1,3 +1,6 @@
+import { kitData } from './browser-kit.mjs'
+import {session,unpack,guardedWallet,actions} from './browser/wallet.mjs'
+import {wrapper} from './deploy-core.mjs'
 import { prepare } from './prepare.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -11,7 +14,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { Contract, JsonRpcProvider, parseEther } from 'ethers'
 import { deployRound, selectRound, directory, json, network } from './rounds.mjs'
 
-async function setup(t) {
+async function setup(t, rehearsal = false) {
   const root = mkdtempSync(join(tmpdir(), 'bs-rounds-'))
   t.after(() => rmSync(root, {recursive: true, force: true}))
   const server = createServer()
@@ -20,7 +23,7 @@ async function setup(t) {
   const { port } = server.address()
   server.close()
   await once(server,'close')
-  const node = spawn('anvil', ['--silent','--host','127.0.0.1','--port', String(port), '--chain-id','31337'])
+  const node = spawn('anvil', ['--silent','--host','127.0.0.1','--port', String(port), '--chain-id',rehearsal ? '84532' : '31337'])
   let failed
   node.on('error', err => { failed = err })
   const url = 'http://127.0.0.1:' + port
@@ -31,7 +34,7 @@ async function setup(t) {
     try {
       const r = await fetch(url, {method:'POST', headers:{'content-type':'application/json'},
         body: JSON.stringify({jsonrpc:'2.0',method:'eth_chainId',params:[],id:1})})
-      if ((await r.json()).result === '0x7a69') {
+      if ((await r.json()).result === (rehearsal ? '0x14a34' : '0x7a69')) {
         const provider = new JsonRpcProvider(url, undefined, {batchMaxCount:1, cacheTimeout:-1, pollingInterval:40})
         t.after(() => provider.destroy())
         return {provider, root}
@@ -163,4 +166,63 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   assert.equal(await at('FarmItems').balanceOf(grower,4000),2n)
   assert.equal(await at('Seed').balanceOf(grower),parseEther('981.94'))
   assert.equal(await at('Seed').balanceOf(a.Treasury),parseEther('21.06'))
+})
+
+test('browser deployment, eleven transactions on an isolated Anvil chain with a read-only wrapper double', {timeout:120000}, async t => {
+  const {provider} = await setup(t,true)
+  assert.match(await provider.send('web3_clientVersion',[]),/anvil/i)
+  const admin = await provider.getSigner(0)
+  const code = json('out/RehearsalWrapper.sol/RehearsalWrapper.json').deployedBytecode.object
+  await provider.send('anvil_setCode',[wrapper,code])
+  const {plan,abiText} = kitData('browser-check',admin.address)
+  assert.throws(() => unpack(plan,'{}'), /ABI file/)
+  const artifacts = unpack(plan, abiText)
+  const sent = []
+  const wallet = {request:async ({method,params}) => {
+    const result = await provider.send(method,params || [])
+    if(method === 'eth_sendTransaction') {
+      sent.push(params[0])
+      await provider.send('anvil_mine',['0x1'])
+    }
+    return result
+  }}
+  const logs=[]
+  const app = session(wallet, plan, {interval:50,save:m=>logs.push(structuredClone(m))})
+  t.after(()=>app.provider.destroy())
+  await assert.rejects(app.deploy(artifacts,'1','0.1'), /预算/)
+  await assert.rejects(app.deploy(artifacts,'0.001','0.0000000001'), /报价/)
+  await provider.send('anvil_setBalance',[admin.address,'0x1'])
+  await assert.rejects(app.deploy(artifacts,'0.001','0.0001'), /测试 ETH/)
+  assert.equal(sent.length,0)
+  await provider.send('anvil_setBalance',[admin.address,'0xde0b6b3a7640000'])
+  const m = await app.deploy(artifacts,'0.001','0.0001')
+  assert.equal(sent.length,11)
+  assert.deepEqual(m.receipts.map(r=>r.action),actions)
+  assert(m.receipts.every(r=>r.block && r.gas))
+  assert.equal(logs.length,22)
+  assert.equal(sent.filter(tx=>BigInt(tx.value || 0)>0n).length,1)
+  assert.equal(await provider.getBalance(m.addresses.RoundRandomness),parseEther('0.001'))
+  assert(sent.every(tx=>tx.chainId==='0x14a34'))
+  await assert.rejects(app.deploy(artifacts,'0.001','0.0001'),/already started/)
+  t.diagnostic('11 transactions, gas '+m.receipts.reduce((a,r)=>a+BigInt(r.gas),0n))
+})
+
+test('browser wallet blocks wrong account, chain, target, transfer and signature method', async () => {
+  const user = '0x0000000000000000000000000000000000000001'
+  const other = '0x0000000000000000000000000000000000000002'
+  let account = other, chain = '0x14a34'
+  const wallet = {request:async ({method})=>{
+    if (method==='eth_accounts') return [account]
+    if (method==='eth_chainId') return chain
+    assert.fail('Never forward an invalid request')
+  }}
+  const w = guardedWallet(wallet,{deployer:user,receipts:[],addresses:{}})
+  const send = fields=>w.request({method:'eth_sendTransaction',params:[{from:user,data:'0xabcdef',...fields}]})
+  await assert.rejects(send({}),/指定的部署地址/)
+  account = user
+  chain = '0x1'
+  await assert.rejects(send({}),/84532/)
+  await assert.rejects(send({to:other}),/destination/)
+  await assert.rejects(send({value:'0x1'}),/transfer amount/)
+  await assert.rejects(w.request({method:'personal_sign'}),/Unsupported/)
 })

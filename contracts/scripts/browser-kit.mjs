@@ -1,0 +1,43 @@
+// Build from the same compiler output used by the regular deployment CLI.
+import {copyFileSync,mkdirSync,writeFileSync,readFileSync} from 'node:fs'
+import {resolve,join} from 'node:path'
+import {pathToFileURL} from 'node:url'
+import {getAddress,sha256,toUtf8Bytes,ZeroAddress} from 'ethers'
+import {catalog,directory} from './rounds.mjs'
+
+const digest = text => sha256(toUtf8Bytes(text)).slice(2)
+export function kitData(tag,account) {
+  directory('sepolia',tag)
+  const deployer = getAddress(account)
+  if (deployer === ZeroAddress) throw Error('Expected a nonzero public address')
+  const artifacts = Object.entries(catalog(false))
+  const abiText = JSON.stringify(Object.fromEntries(artifacts.map(([k,v]) => [k,v.abi])),null,2) + '\n'
+  const bytecode = Object.fromEntries(artifacts.map(([k,v]) => [k,v.bytecode.object]))
+  const plan = {schema:1,chainId:84532,profile:'sepolia',tag,deployer,randomness:'chainlink-v2.5-native',
+    buildSha256:digest(JSON.stringify(Object.entries(bytecode))),abiSha256:digest(abiText),
+    abiPath:tag + '/abi.json',bytecode}
+  return {abiText,plan}
+}
+if (import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const [tag,account] = process.argv.slice(2)
+  if (!/^0x[0-9a-fA-F]{40}$/.test(account)) throw Error('Provide a public address only')
+  const {abiText,plan} = kitData(tag,account)
+  const base = 'deployments/browser'
+  mkdirSync(base,{recursive:true})
+  const out = join(base,tag)
+  mkdirSync(out)
+  mkdirSync(join(out,'browser'))
+  writeFileSync(join(out,'abi.json'),abiText)
+  writeFileSync(join(out,'plan.json'),JSON.stringify(plan))
+  for (const file of ['deploy-core.mjs','browser/wallet.mjs','browser/page.mjs','browser/index.html','browser/serve.py']) {
+    const dest = file.endsWith('.mjs') ? file : file.split('/').at(-1)
+    if (file.endsWith('.mjs')) {
+      const ethers = dest.startsWith('browser/') ? '../ethers.min.js' : './ethers.min.js'
+      writeFileSync(join(out,dest),readFileSync('scripts/'+file,'utf8').replace("from 'ethers'", "from '" + ethers + "'"))
+    } else copyFileSync('scripts/' + file,join(out,dest))
+  }
+  copyFileSync('node_modules/ethers/dist/ethers.min.js',join(out,'ethers.min.js'))
+  copyFileSync('node_modules/ethers/LICENSE.md',join(out,'ethers-LICENSE.md'))
+  console.log(out,plan.deployer,plan.buildSha256)
+}
+

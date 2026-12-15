@@ -13,7 +13,8 @@
     "pretest": "node scripts/vrf-deps.mjs",
     "chain": "mkdir -p .anvil && anvil --silent --host 127.0.0.1 --chain-id 31337 --state .anvil/state.json --state-interval 10",
     "round": "node scripts/round.mjs",
-    "test:rounds": "npm run build && node --test scripts/rounds.test.mjs"
+    "test:rounds": "npm run build && node --test scripts/rounds.test.mjs",
+    "kit": "node scripts/browser-kit.mjs"
   },
   "dependencies": {
     "@openzeppelin/contracts": "5.4.0"
