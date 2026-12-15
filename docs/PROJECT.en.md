@@ -2,6 +2,8 @@
 
 [简体中文](PROJECT.zh-CN.md) · English
 
+**[Read the full white paper · 31 sections covering gameplay, diagrams, catalogues and economics](MECHANICS.en.md)**
+
 ## Overview
 
 Blockshire is a pixel-art, fully on-chain farming game. Players own characters, houses and farms, grow crops, raise animals, tame monsters and trade with other players.
