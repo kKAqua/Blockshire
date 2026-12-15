@@ -256,3 +256,73 @@ test('wallet detection keeps EIP-6963 choices distinct and read-only checks neve
   await assert.rejects(authorize({request:()=>new Promise(()=>{})},false,5),/钱包尚未回应/)
   await assert.rejects(authorize({request:async()=>[]},true),/没有向此页面开放账户/)
 })
+
+test('verify six real receipts on Anvil, accept relayed effects, resume with exactly five sends', {timeout:120000},async t=>{
+  const {provider}=await setup(t,true)
+  assert.match(await provider.send('web3_clientVersion',[]),/anvil/i)
+  await provider.send('anvil_setCode',[wrapper,json('out/RehearsalWrapper.sol/RehearsalWrapper.json').deployedBytecode.object])
+  const admin=await provider.getSigner(0)
+  const relaySender=(await provider.getSigner(2)).address
+  const {plan,abiText}=kitData('resume-check',admin.address)
+  const artifacts=unpack(plan,abiText)
+  const sent=[]
+  let stopAt=6,omitEvent=false,substitute=false
+  const wallet={request:async({method,params})=>{
+    if(method==='eth_sendTransaction' && sent.length===stopAt) throw Object.assign(Error('Paused'),{code:4001})
+    const result=await provider.send(method,params || [])
+    if(method==='eth_sendTransaction'){
+      sent.push({hash:result,tx:params[0]})
+      await provider.send('anvil_mine',['0x1'])
+    }
+    // Model a different outer sender for each successful administrative call.
+    if (method==='eth_getTransactionReceipt' && result && result.to) {
+      result.from=relaySender
+      if(omitEvent) result.logs=[]
+      if(substitute) for (const log of result.logs) log.address=relaySender
+    }
+    return result
+  }}
+  const start=(spec,save=()=>{})=>{
+    const client=session(wallet,spec,{interval:40,save})
+    t.after(()=>client.provider.destroy())
+    return client
+  }
+  let saved
+  const first=start(plan,m=>{saved=structuredClone(m)})
+  await assert.rejects(first.deploy(artifacts,'0.001','0.0001'))
+  assert.equal(saved.receipts.length,6)
+  assert.equal(saved.receipts[5].sender,relaySender)
+  // Emulate a v2 interruption after broadcast but before saving the receipt.
+  saved.receipts[5]={action:'linkWildlife',hash:sent[5].hash}
+  const spec={...plan,checkpoint:saved}
+  await assert.rejects(start(spec).deploy(artifacts,'0.001','0.0001'),/Recovery package/)
+  const altered=structuredClone(saved)
+  altered.addresses.Genesis=relaySender
+  await assert.rejects(start(spec).review(artifacts,altered),/Unexpected checkpoint address/)
+  omitEvent=true
+  await assert.rejects(start(spec).review(artifacts,saved),/WildlifeLinked/)
+  omitEvent=false
+  substitute=true
+  await assert.rejects(start(spec).review(artifacts,saved),/WildlifeLinked/)
+  substitute=false
+  const next=start(spec)
+  const prefix=await next.review(artifacts,saved)
+  assert.equal(prefix.receipts[5].sender,relaySender)
+  assert.equal(sent.length,6)
+  stopAt=99
+  const finished=await next.resume(artifacts)
+  assert.equal(sent.length,11)
+  assert.equal(sent[6].tx.to.toLowerCase(),saved.addresses.RoundRandomness.toLowerCase())
+  assert(!sent[7].tx.to)
+  assert.equal(BigInt(sent[8].tx.value),parseEther('0.001'))
+  assert.equal(sent.filter(r=>BigInt(r.tx.value||0)>0n).length,1)
+  assert.deepEqual(finished.receipts.map(r=>r.action),actions)
+  assert(finished.receipts.every(r=>r.block))
+  await assert.rejects(start(spec).review(artifacts,saved),/绑定已经完成/)
+  const beforeFunding=structuredClone(finished)
+  beforeFunding.receipts=finished.receipts.slice(0,8)
+  await assert.rejects(start(spec).review(artifacts,beforeFunding),/已有余额/)
+  const last=await start(spec).review(artifacts,finished)
+  assert.equal(last.receipts.length,11)
+  assert.equal(sent.length,11)
+})

@@ -18,13 +18,24 @@ export function kitData(tag,account) {
     abiPath:tag + '/abi.json',bytecode}
   return {abiText,plan}
 }
-if (import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const [tag,account] = process.argv.slice(2)
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const [tag,account,progress] = process.argv.slice(2)
   if (!/^0x[0-9a-fA-F]{40}$/.test(account)) throw Error('Provide a public address only')
   const {abiText,plan} = kitData(tag,account)
+  if(progress) {
+    const prior=JSON.parse(readFileSync(progress,'utf8'))
+    for(const k of ['schema','profile','chainId','tag','deployer','buildSha256','abiSha256']) {
+      if (plan[k]!==prior[k]) throw Error('Mismatched progress '+k)
+    }
+    if (!Array.isArray(prior.receipts) || prior.receipts.length<6 || prior.receipts.length>11)
+      throw Error('Recovery requires 6–11 transaction hashes')
+    const {roundId,created,addresses,budgetWei,maxFeeWei,receipts}=prior
+    const {bytecode,...meta}=plan
+    plan.checkpoint={...meta,roundId,created,addresses,budgetWei,maxFeeWei,receipts}
+  }
   const base = 'deployments/browser'
   mkdirSync(base,{recursive:true})
-  const out = join(base,tag)
+  const out = join(base,progress ? tag+'-resume' : tag)
   mkdirSync(out)
   mkdirSync(join(out,'browser'))
   writeFileSync(join(out,'abi.json'),abiText)

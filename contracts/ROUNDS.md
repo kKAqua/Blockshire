@@ -60,7 +60,7 @@ npm run round -- deploy sepolia qa-001
 
 ### 在 Chrome 钱包中签名
 
-v2 通过 EIP-6963 列出钱包，并兼容旧版注入方式。选择扩展后，「检查已有连接」只读取授权账户。尚未授权时点一次「连接钱包并检查」。若 25 秒后没有回应，检查钱包里是否有待处理请求，或在 Chrome 扩展详情中核对本地站点权限。网络预检另有 30 秒超时。连接和预检不会发起交易。
+v3 通过 EIP-6963 列出钱包，并兼容旧版注入方式。选择扩展后，「检查已有连接」只读取授权账户。尚未授权时点一次「连接钱包并检查」。若 25 秒后没有回应，检查钱包里是否有待处理请求，或在 Chrome 扩展详情中核对本地站点权限。网络预检另有 30 秒超时。连接和预检不会发起交易。
 
 在 contracts 目录运行 `npm ci --ignore-scripts` 与 `npm run build`，然后用 `npm run kit -- qa-001 0x…` 将最后一个参数替换为部署钱包完整公开地址。输出目录为 `deployments/browser/qa-001`。地址仅用于本地绑定，切勿在命令、页面或仓库里填私钥。
 
@@ -71,6 +71,16 @@ v2 通过 EIP-6963 列出钱包，并兼容旧版注入方式。选择扩展后�
 5. 中断时下载 `progress.json`，并与钱包交易记录逐笔核对。当前浏览器保存已发出的交易记录，不支持自动续发。已广播交易可能延后确认。请勿同时开多个部署窗口，或在另一台设备上重复发送。每一轮使用全新的名称。
 
 测试环境在独立 Anvil 节点模拟 84532，使用只读 Wrapper 替身验证部署流程。该替身不打入分发包，测试没有调用公链随机数服务。
+
+#### 从第 6 笔及以后的交易记录继续
+
+若页面在「已发出」后停止，先下载 `progress.json`。不要清空浏览器数据或重新部署。钱包可能使用其他地址代为提交调用。v3 逐项检查目标合约的事件、绑定和报价。新建合约仍需由部署者直接创建，恢复时同时比对初始化代码、构造参数和收据。若发行方或合约地址不匹配，页面会停止。
+
+在同一浏览器中，v3 可读取本轮的本地记录。也可以在相同源码和编译参数下，用 `npm run kit -- qa-001 0x… /path/to/progress.json` 制作恢复包，替换轮次、公开地址和进度文件路径。运行输出目录 `deployments/browser/qa-001-resume` 中的 `python3 serve.py`。该包只能接续原轮次。
+
+1. 连接原部署地址，选择 Base Sepolia。先核对交易，不会自动签名。未确认或失败的交易需先独立核对。
+2. 页面显示下一笔动作后，核对交易记录与预算再点继续。已绑定的合约、已有余额的未拨款步骤或已开启的币种与记录不一致时会停止。多个窗口不可同时发送。同一钱包不要在其他设备并行操作。
+3. 依次确认后续请求。第 9 笔为单独拨付的随机数预算。完成后保存 `manifest.json` 和 `abi.json`。缺失交易哈希的情况不能靠清单自动推断，先核实钱包历史。
 
 <a id="en"></a>
 
@@ -109,7 +119,7 @@ One native-funded word per request, three confirmations and 350,000 callback gas
 
 ### Sign in Chrome
 
-The v2 page lists EIP-6963 providers and supports legacy injection. Pick the intended extension. The existing-connection check only reads authorized accounts. Request access once if needed. After 25 seconds without a response, check pending requests and the extension’s site access for this local origin. The network preflight has a separate 30-second timeout. Neither connection nor preflight requests transactions.
+The v3 page lists EIP-6963 providers and supports legacy injection. Pick the intended extension. The existing-connection check only reads authorized accounts. Request access once if needed. After 25 seconds without a response, check pending requests and the extension’s site access for this local origin. The network preflight has a separate 30-second timeout. Neither connection nor preflight requests transactions.
 
 After the build, run `npm run kit -- qa-001 0x…` in contracts with the full deployer public address. Run `python3 serve.py` inside `deployments/browser/qa-001`. The read-only server binds to loopback. On macOS it tries to launch Chrome. Otherwise open `http://127.0.0.1:18765/` in Chrome. Do not put a secret in the command, webpage or repository.
 
@@ -119,3 +129,9 @@ After the build, run `npm run kit -- qa-001 0x…` in contracts with the full de
 4. On interruption download `progress.json` and reconcile against the wallet before taking further action. Broadcast transactions may confirm later. Browser storage preserves the local record. There is no automatic resume. Avoid concurrent tabs and duplicate submissions on other devices. Use a fresh tag for a fresh round.
 
 An isolated Anvil rehearsal uses chain ID 84532 and a read-only wrapper double. The double is excluded from the distributed kit. Live oracle delivery remains unverified.
+
+#### Recovering a deployment with at least six transaction hashes
+
+Save `progress.json` before closing the page. Keep browser data. The wallet may submit an administrative call through a relayer. v3 verifies events from the target contract, bindings and quotes. Contract creation still requires the original sender and matching initialization code, parameters, address and receipt.
+
+Use the same browser profile with its local progress, or rebuild the original source and run `npm run kit -- qa-001 0x… /path/to/progress.json` with the tag, full public address and progress file. Run `python3 serve.py` in `deployments/browser/qa-001-resume`. The recovery kit cannot start a new deployment. Connect the original account on Base Sepolia, check the verified prefix and explicitly sign the remaining transactions. The relay funding is transaction nine. Download the completed manifest and ABI. Missing hashes, pending or failed receipts and state discrepancies require reconciliation before proceeding. Avoid parallel sessions across tabs or devices.

@@ -1,8 +1,7 @@
 import {BrowserProvider, Contract, getAddress, hexlify, parseEther, randomBytes, sha256, toUtf8Bytes} from 'ethers'
-import {check, deployContracts, network, wrapper} from '../deploy-core.mjs'
+import {check, deployContracts, network, wrapper, restorePrefix, publicActions} from '../deploy-core.mjs'
 
-export const actions = ['RoundRandomness','MockUSDC','MockUSDT','Genesis','Wildlife',
-  'linkWildlife','bind','Marketplace','fund','open MockUSDC','open MockUSDT']
+export const actions = publicActions
 const destinations = {linkWildlife:'Homestead', bind:'RoundRandomness', fund:'RoundRandomness',
   'open MockUSDC':'Genesis','open MockUSDT':'Genesis'}
 const digest = text => sha256(toUtf8Bytes(text)).slice(2)
@@ -46,7 +45,7 @@ export function guardedWallet(wallet, m, beforeSend) {
 }
 
 export function session(wallet, plan, hooks = {}) {
-  const {bytecode, ...meta} = plan
+  const {bytecode, checkpoint, ...meta} = plan
   const m = {...meta, created:new Date().toISOString(), roundId:hexlify(randomBytes(32)),
     addresses:{},receipts:[]}
   check(m.chainId === 84532 && m.profile === 'sepolia', 'Base Sepolia only')
@@ -64,7 +63,28 @@ export function session(wallet, plan, hooks = {}) {
     const indicativeGas = price * 22000000n
     return {balance,word,price,indicativeGas}
   }
-  return {m,provider,quote,async deploy(artifacts,budgetETH,capETH) {
+  let reviewed=false
+  return {m,provider,quote,async review(artifacts,prior) {
+    check(!m.receipts.length,'Session already in use')
+    await identity(wallet,m.deployer)
+    if(checkpoint) {
+      check(prior.roundId===checkpoint.roundId && prior.budgetWei===checkpoint.budgetWei &&
+        prior.maxFeeWei===checkpoint.maxFeeWei && checkpoint.receipts.every((r,i)=>r.hash===prior.receipts[i]?.hash),
+        '进度与恢复包不一致，请先核对交易。')
+    }
+    const live=await restorePrefix(provider,artifacts,meta,prior,hooks.onCheck)
+    Object.assign(m,live)
+    reviewed=true
+    return m
+  },async resume(artifacts) {
+    check(reviewed && m.receipts.length>=6 && m.receipts.length<11,'Verify progress before resuming')
+    reviewed=false
+    check(BigInt(m.budgetWei)<=parseEther('0.01'),'Invalid relay budget')
+    await identity(wallet,m.deployer)
+    const signer=await provider.getSigner(m.deployer)
+    return deployContracts(signer,artifacts,m,{save:hooks.save,verifiedResume:true})
+  },async deploy(artifacts,budgetETH,capETH) {
+    check(!checkpoint,'Recovery package cannot start another round')
     check(!m.receipts.length, 'Round already started')
     const budget = parseEther(budgetETH), cap = parseEther(capETH)
     check(budget >= cap && cap > 0n && budget <= parseEther('0.01'), '预算需为正且最多 0.01 测试 ETH，单次限额不能超过总预算')
