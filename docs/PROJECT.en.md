@@ -14,7 +14,7 @@ Contracts are authoritative for rules and saves. Admission, inventory, ownership
 
 ## Admission and draws
 
-Pay 1 USDT or 1 USDC into the official treasury contract. Accepted tokens and prices are configurable. Each activated wallet receives 1,000 SEED and one character, house and farm draw each. Reserve character capacity before accepting payment and close Genesis admissions when capacity is exhausted. Store draw outcomes on-chain and mint assets directly to player wallets. Prevent duplicate grants, duplicate mints and rerolls. Use mock payment tokens on testnet.
+The proposed production price is 1 USDT or 1 USDC, payable to the treasury. Round qa-001 accepts only 1 MockUSDC or 1 MockUSDT. Accepted tokens and prices are configurable. Each activated wallet receives 1,000 SEED and one character, house and farm draw each. Reserve character capacity before accepting payment and close Genesis admissions when capacity is exhausted. Store draw outcomes on-chain and mint assets directly to player wallets. Prevent duplicate grants, duplicate mints and rerolls. Use mock payment tokens on testnet.
 
 ## Genesis and later generations
 
@@ -26,7 +26,7 @@ Houses and farms are ERC-1155 assets. Players may equip one house and one farm a
 
 ## Farming and trading
 
-Planting, watering, fertilizing and harvesting are on-chain transactions. Crops advance based on elapsed blocks and growth modifiers without per-block transactions. When pets change, settle prior progress before applying the new rate to future blocks. Harvested crops enter inventory and can be sold to the official buyback contract or listed on the player market. The local market supports non-custodial listings, purchases, cancellations and on-chain pagination. ERC-1155 allows partial fills. ERC-721 sells one unit per order. Payment and delivery settle atomically.
+Planting, watering, fertilizing and harvesting are on-chain transactions. Crops advance based on elapsed blocks and growth modifiers without per-block transactions. When pets change, settle prior progress before applying the new rate to future blocks. Harvested crops enter inventory and can be sold to the official buyback contract or listed on the player market. The market supports non-custodial listings, purchases, cancellations and on-chain pagination. ERC-1155 allows partial fills. ERC-721 sells one unit per order. Payment and delivery settle atomically.
 
 ## Wild monsters and pets
 
@@ -34,11 +34,11 @@ Wild encounters are possible only in compatible climates after strict farming co
 
 ## Progress and acceptance
 
-[White paper v0.9, sections 32–52](MECHANICS.en.md#s32) · [Contracts and reproduction](https://github.com/kKAqua/Blockshire/tree/684f6cc6169407cee14206d6675d1af57e8d26d3/contracts) · [Development record](https://github.com/kKAqua/Blockshire/pull/1)
+[White paper v0.10, sections 32–56](MECHANICS.en.md#s32) · [Contracts and reproduction](https://github.com/kKAqua/Blockshire/tree/3b43a649923b267494284aa636d60abc937f8cb2/contracts) · [Development record](https://github.com/kKAqua/Blockshire/pull/1)
 
 1. M1–M3 cover local admission, draws, cross-generation equipment and 16 crops across 48 crop and climate pairs.
 2. M4 covers 11 breeds, 15 monster species, timed taming, three slots, transfer checkpoints and buybacks. Six race effects are active. The Mythic replay covers 2,000 wheat harvests, cross-region gifts, M005 taming and transfer.
-3. M5 covers the shop, both buybacks and the player market. The local fee is 2% of cumulative order volume. See [sections 44–48](MECHANICS.en.md#s44) for two-wallet settlement.
-4. M6 covers [repeat deployments, wallet reuse and local fixtures](MECHANICS.en.md#s49). The relay passed simulated callback tests. Base Sepolia checks were read-only. Public deployment, live fulfillment, fee measurement and the client remain pending.
+3. M5 covers the shop, both buybacks and the player market. The test fee is 2% of cumulative order volume. See [sections 44–48](MECHANICS.en.md#s44) for two-wallet settlement.
+4. M6 covers [repeat deployments and local fixtures](MECHANICS.en.md#s49). All 11 setup transactions for [Base Sepolia qa-001](../deployments/84532/qa-001/README.md) succeeded. Simulations passed for both mock tokens through draw requests. Live callbacks, claims and client integration remain open. See [sections 53–56](MECHANICS.en.md#s53).
 
-80 Solidity tests, three growth checks and two Anvil integration tests passed locally with mock assets and chosen random values. The 13-unit house and farm caps, 1 SEED fertilizer, new crop and breed prices, weather and spawn rates are test settings. Missing random responses can still lock a farm and a pet slot.
+80 Solidity tests, three growth checks and six deployment and wallet tests passed locally with mock assets and chosen random values. The 13-unit house and farm caps, 1 SEED fertilizer, new crop and breed prices, weather and spawn rates are test settings. Missing random responses can still lock a farm and a pet slot.
