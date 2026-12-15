@@ -2,9 +2,9 @@
 
 [简体中文](MECHANICS.zh-CN.md) · English · [Project overview](PROJECT.en.md)
 
-**v0.8  /  2026-12-15  /  Local contract edition**
+**v0.9  /  2026-12-15  /  Local contract edition**
 
-[Source snapshot](https://github.com/kKAqua/Blockshire/tree/0636d7d686be8e77116a45841e4b8dec3ef11a8a/contracts) · [New mechanics](#s44) · [Contents](#s02)
+[Source snapshot](https://github.com/kKAqua/Blockshire/tree/684f6cc6169407cee14206d6675d1af57e8d26d3/contracts) · [New mechanics](#s49) · [Contents](#s02)
 
 <a id="s01"></a>
 
@@ -26,7 +26,7 @@ Blockshire places characters, houses, farms and pets in player wallets. Each cyc
 | Encounters bring players back | Players save crops and return to feed | Most encounters expire |
 | Portable game state | A script reconstructs the same farm | A private API is required |
 
-> Local tests cover growing, taming, buybacks and regional trades. Sections 32–48 give results and reproduction steps. Demand, liquidity and retention remain unmeasured.
+> Local tests cover growing, taming, buybacks and regional trades. Sections 32–52 give results and reproduction steps. Demand, liquidity and retention remain unmeasured.
 
 ### Scope of the pilot
 
@@ -88,10 +88,14 @@ Players can start with the first session and use the catalogues to plan crops. I
 - [46　Partial fills and reconciliation](#s46)
 - [47　Trading frost flowers and Gaia Dragon](#s47)
 - [48　Trading without a frontend](#s48)
+- [49　When to start a fresh farm](#s49)
+- [50　Finding the right farm](#s50)
+- [51　Randomness for draws and taming](#s51)
+- [52　Two rounds with the same wallet](#s52)
 
 ### Status of rules and values
 
-Design commitments describe intended product rules. Tables and formulas marked proposed or illustrative are inputs for balance testing. Open decisions require calibration. Sections 32–48 identify tested functions and conditions.
+Design commitments describe intended product rules. Tables and formulas marked proposed or illustrative are inputs for balance testing. Open decisions require calibration. Sections 32–52 identify tested functions and conditions.
 
 > Base Sepolia is the target test network. All test payments use mock assets. Blocks are the unit of game time. Minute conversions assume two seconds per block for illustration.
 
@@ -176,7 +180,7 @@ Draw a character uniformly from the remaining set without replacement. A specifi
 
 Allocate concurrent requests in submission order to prevent callback ordering from selecting outcomes. Retain a fixed result when a wallet rejects delivery. Timeout recovery, maximum wait and provider outage handling still require validation.
 
-> VRF is a candidate source of randomness. Asynchronous fulfillment depends on provider availability. Retries must resume the same request.
+> The testnet adapter uses Chainlink VRF v2.5. Section 51 covers delivery and retries. Live fulfillment still needs validation.
 
 <a id="s06"></a>
 
@@ -726,7 +730,7 @@ The design requires players to finish the game using a network, contract address
 | Shop / Buybacks | Supply and redeem | Prices, reserves |
 | Marketplace | List, settle, cancel | Fills, fees, status |
 
-> Marketplace supports lookup by ID and on-chain pagination. Players can read orders, quotes and balances and submit transactions with the website and indexer offline.
+> With the client and indexer offline, use the addresses and ABIs of the selected round. The market supports on-chain pagination. See section 50 for identity checks.
 
 <a id="s26"></a>
 
@@ -804,7 +808,7 @@ The active scenario generates only 200 SEED of fees against 12,000 of payouts. F
 
 [简体中文](MECHANICS.zh-CN.md#s29)
 
-The local build covers admission, equipment, production, taming, buybacks and player trades. Roadmap numbers are independent of the white paper. See sections 32–48 for tested scope.
+The local build covers admission, equipment, production, taming, buybacks and player trades. Roadmap numbers are independent of the white paper. See sections 32–52 for tested scope.
 
 | Stage | Scope | Evidence |
 |---|---|---|
@@ -816,7 +820,7 @@ The local build covers admission, equipment, production, taming, buybacks and pl
 
 ### Decisions before public testing
 
-Integrate verifiable randomness and test outage recovery. Calibrate costs, spawn rates and fees. Confirm reserve funding and publish addresses, ABIs, permissions and failure records.
+Local tests cover redeployment and the randomness adapter. Next, measure fulfillment, fees and outages on Base Sepolia. Publish addresses, permissions, transactions, failures and reserve funding.
 
 ### Further exploration
 
@@ -880,12 +884,12 @@ Six talents are live locally for Aster, Elowen, Flint, Marina, Fenrir and Void. 
 
 [简体中文](MECHANICS.zh-CN.md#s32)
 
-This edition tracks GitHub commit 0636d7d. Two local wallets activate, draw, equip assets and buy seeds. One player then grows, harvests and redeems wheat. The fixtures use mock tokens and controlled random values.
+This edition tracks GitHub commit 684f6cc. Two local wallets activate, draw, equip assets and buy seeds. One player then grows, harvests and redeems wheat. The fixtures use mock tokens and controlled random values.
 
 | Module | Implemented locally | Open work |
 |---|---|---|
 | Admission | Token quotes, exact receipt, 13 seats | Later admission rounds |
-| Issuance | Three grants, unique founders, claim retry | Provider and timeout |
+| Issuance | Three grants, unique founders, claim retry | Live callback and outage risk |
 | Equipment | Series, shared slots, transfer checks | House interiors |
 | Farms | 16 crops, 11 animals | Product uses |
 | Races and pets | Six talents, 15 species, three slots | Seven talents pending |
@@ -893,9 +897,9 @@ This edition tracks GitHub commit 0636d7d. Two local wallets activate, draw, equ
 
 ### What local verification means
 
-Solidity executes all state changes. The test script calls contracts directly. Local state disappears when the simulation exits. Public addresses, receipts and independent usage data are pending.
+Solidity executes the rules. Standalone demos are ephemeral. A persistent node can retain multiple rounds as described in section 49. Public deployment and independent player data remain pending.
 
-> Sections 38–43 cover livestock and pets. Sections 44–48 cover the market. All reported runs are local simulations.
+> Sections 38–43 cover ranching and pets, 44–48 cover the market and 49–52 cover test rounds and acceptance.
 
 <a id="s33"></a>
 
@@ -916,7 +920,7 @@ One mock payment token is 1,000,000 base units with six decimals. SEED uses 18 d
 | settleCharacters | Anyone can settle requests in order up to the first missing response. |
 | claim | The requesting wallet claims the fixed result. Rejected delivery remains retryable. |
 
-> If an earlier character response is missing, later allocations wait. Public operation needs verifiable randomness and recovery that preserves the original request.
+> An earlier missing callback can block later founders. The relay can redeliver a stored result. It cannot supply a missing one.
 
 <a id="s34"></a>
 
@@ -985,7 +989,7 @@ Total supply stays at 2,000 SEED. Insufficient reserves revert redemption and pr
 
 The cases are baseline, Aster alone, and both care actions at planting with no character bonus.
 
-> 72 Solidity tests and three JavaScript checks passed. Four fuzz tests ran 256 inputs each. Sections 46–48 cover market replays.
+> 80 Solidity tests, three growth checks and two Anvil integration tests passed. Four fuzz tests ran 256 inputs each.
 
 <a id="s37"></a>
 
@@ -1007,7 +1011,7 @@ The local build uses Foundry 1.7.1, Solidity 0.8.30 and OpenZeppelin Contracts 5
 | water / fertilize | Check maturity, usage limits and items. |
 | harvest / redeem | Issue ERC-1155 goods and redeem against funded SEED. |
 
-The three roles start at one address with independent two-step transfers. Tests cover payment rollback, reverse callbacks for 13 founders, delivery retries, repeated batch IDs, 48 crop and climate pairs and reserve failure.
+The three listed roles start with one address and allow separate two-step transfers. Section 51 covers relay permissions. Tests include reverse callbacks, receiver retries, repeated batch IDs and 48 crop and climate pairs.
 
 > Contract code and test notes  ·  github.com/kKAqua/Blockshire/pull/1
 
@@ -1102,9 +1106,9 @@ A wallet has three slots. Scouting reserves one through random delivery and clai
 
 ### Late delivery
 
-A timely meal may settle after expiry. After 600 unanswered blocks anyone can request redelivery with retry using the same ID and no new food. An edition change affects future scouts only.
+A feed accepted before expiry may settle later. After 600 blocks, retry signals the original request state without taking more food or buying another word. Generation changes affect future encounters.
 
-> The mock accepts chosen results. A public provider must bind a single result to each consumer and ID. A permanent outage can still lock the farm and its reserved slot.
+> Anyone can call deliver if the game failed to accept a stored result. A missing oracle response may keep the farm and pet slot locked indefinitely.
 
 <a id="s42"></a>
 
@@ -1269,4 +1273,107 @@ Deploy Marketplace(genesis) after linking Wildlife in section 43. It reads the t
 
 Tests cover insufficient allowance, expiry, locked farms, rejected delivery and full pet slots. Payment, fee, delivery and the order update all revert together on failure.
 
-> 72 Solidity tests, three JavaScript checks and four local replays passed. Public deployment, verifiable randomness and outage recovery are pending.
+> All four local replays passed. Section 52 covers wallet, inventory, order and request checks across local deployments.
+
+<a id="s49"></a>
+
+## 49　When to start a fresh farm
+
+[简体中文](MECHANICS.zh-CN.md#s49)
+
+One tester wants to repeat the opening draw while another waits for wheat. A second deployment lets the first start over while the second keeps playing. Each round has its own 13 founder seats.
+
+| What changes | Action | Player impact |
+|---|---|---|
+| Art or translation | Keep the round | Keep inventory and approvals. |
+| First session | Deploy a round | Same wallet can activate again. |
+| Contract logic | Build and deploy | New addresses run the revision. |
+| Prior issue | Verify and select | Read its current state. |
+
+### Test rounds and asset generations
+
+First-edition characters, houses, farms and pets remain Genesis in each round. Switching environments does not issue a new generation. The 13-seat limit applies per deployment. Test assets carry no migration promise.
+
+> Rounds on one chain share its block height. Wheat keeps growing and orders and feeding windows expire. Restoring a local farm requires saved chain state as well as its addresses.
+
+<a id="s50"></a>
+
+## 50　Finding the right farm
+
+[简体中文](MECHANICS.zh-CN.md#s50)
+
+A wallet and contract address can point to different farms after a local reset. Replaying deployment nonces can reproduce addresses. A fresh 32-byte identifier is stored on-chain for each round.
+
+```mermaid
+flowchart TD
+    N0["Pick round"]
+    N1["Read manifest"]
+    N2["Checks pass?"]
+    N3["Keep prior config"]
+    N4["Stop switch"]
+    N5["Load farm"]
+    N0 --> N1
+    N1 --> N2
+    N2 -->|Yes| N5
+    N2 -->|No| N4
+    N4 --> N3
+```
+
+| Check | What to compare |
+|---|---|
+| chainId / roundId | Match the wallet network and on-chain roundId() to the manifest. |
+| abiPath / abiSha256 | Keep and verify the ABI file for that round. |
+| addresses / codeHashes | Check runtime bytecode and links between contracts. |
+| receipts | Record transaction hashes, blocks and gas used. |
+
+Selection updates a local manifest. Clients should separate balances by chain, round and wallet and discard stale subscriptions and unsigned transactions. Players can also use the round ABI directly.
+
+> An interruption preserves the old selection and a transaction log. Confirmed actions stand. Checksums verify consistency. Obtain the manifest from a trusted source.
+
+<a id="s51"></a>
+
+## 51　Randomness for draws and taming
+
+[简体中文](MECHANICS.zh-CN.md#s51)
+
+Draws and encounters can both use local ID 1. The relay pairs the calling contract with its ID to find the provider request. Only the bound Genesis and Wildlife contracts can request a word. Only the configured wrapper can return it.
+
+| State | Meaning | Next step |
+|---|---|---|
+| Pending | No word yet. | Wait with the slot reserved. |
+| Ready | Stored but not delivered. | Anyone can deliver the same word. |
+| Delivered | Game accepted the word. | Settle founders in order. Claim eligible rewards. |
+
+### Funding each round
+
+The Base Sepolia configuration uses Chainlink VRF v2.5 with native test ETH. It requests one word, three confirmations and a callback limit of 350,000 gas. Each round sets initial funding and a per-request cap. An excessive quote or shortfall reverts the action.
+
+Anyone may top up the relay. Its owner may withdraw unused test ETH and cannot edit an outcome. The two buyback pools hold SEED separately.
+
+> After 600 blocks, retry only signals the existing request. Missing results can block a founder queue, farm or pet slot indefinitely. Live fulfillment and costs remain unverified.
+
+<a id="s52"></a>
+
+## 52　Two rounds with the same wallet
+
+[简体中文](MECHANICS.zh-CN.md#s52)
+
+On local Anvil, round A left one draw pending. The same wallet activated in round B and finished its draw first. The local simulator supplied both words.
+
+| Observation | ui-001 · A | ui-002 · B |
+|---|---|---|
+| Setup transactions | 12 | 12 |
+| Admission | 1 MockUSDC | 1 MockUSDT |
+| Starter grant | 1,000 SEED | 1,000 SEED |
+| Founder ID | 0 | 12 |
+| Wheat after A harvest | 3 | 0 |
+
+### A separate two-wallet fixture
+
+A farmer spends 21 SEED on four seeds and one fertilizer, then lists three wheat. Another wallet buys one for 3 SEED. The farmer goes from 979 to 981.94 SEED. The treasury receives a 0.06 SEED fee. Two wheat remain for sale.
+
+    npm run test:rounds
+
+Tests rejected duplicate tags, incomplete deployments, corrupted ABIs, changed runtime code and reused addresses after a reset. Each rejection preserved the active selection.
+
+> Evidence covers local transactions and read-only Base Sepolia checks. Public payments, oracle callbacks and gas costs need a separate test wallet. These runs measure neither revenue nor retention.

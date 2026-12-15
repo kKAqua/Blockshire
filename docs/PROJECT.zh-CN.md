@@ -34,11 +34,11 @@ Blockshire 是一款像素风全链农场养成游戏。玩家拥有角色、小
 
 ## 当前进度与验收
 
-[白皮书 v0.8 第 32–48 节](MECHANICS.zh-CN.md#s32) · [合约与复现命令](https://github.com/kKAqua/Blockshire/tree/0636d7d686be8e77116a45841e4b8dec3ef11a8a/contracts) · [开发记录](https://github.com/kKAqua/Blockshire/pull/1)
+[白皮书 v0.9 第 32–52 节](MECHANICS.zh-CN.md#s32) · [合约与复现命令](https://github.com/kKAqua/Blockshire/tree/684f6cc6169407cee14206d6675d1af57e8d26d3/contracts) · [开发记录](https://github.com/kKAqua/Blockshire/pull/1)
 
 1. M1–M3 已完成本地准入、抽卡、跨代装配与 16 种作物。三个气候共 48 组种植条件。
 2. M4 接入 11 种动物、15 种野生怪物、限时投喂、三槽校验、转让加成和回收。六项种族天赋已生效。神话演示完成 2,000 次小麦采摘、跨区转赠、M005 驯服与转让。
 3. M5 已实现商店、两类回收与玩家市场。按订单累计成交额计算 2% 测试费。双钱包本地复现见[第 44–48 节](MECHANICS.zh-CN.md#s44)。
-4. M6 接入可验证随机源和中断恢复，验证权限与预算，再向 Base Sepolia 发布地址、ABI 和回放脚本。客户端与公开部署待完成。
+4. M6 已完成[多轮部署、钱包复用与本地试玩](MECHANICS.zh-CN.md#s49)。随机数适配器已通过模拟回调测试。Base Sepolia 已完成只读检查，正式广播、真实回调、费用测量与客户端仍待完成。
 
-本地 72 项 Solidity 测试和 3 项 JavaScript 测试通过。使用模拟币和可控随机结果。房屋、农场各 13 份、肥料 1 SEED、新增作物和动物价格、天气周期及刷新概率均为测试参数。未返回的随机请求仍可能锁定农场和宠物槽。
+本地 80 项 Solidity 测试、3 项生长计算检查和 2 项 Anvil 集成测试通过。使用模拟币和可控随机结果。房屋、农场各 13 份、肥料 1 SEED、新增作物和动物价格、天气周期及刷新概率均为测试参数。未返回的随机请求仍可能锁定农场和宠物槽。
