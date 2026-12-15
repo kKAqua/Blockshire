@@ -37,7 +37,7 @@ npm run test:rounds
 | M3 · 16 种作物本地已实现 | 背包、种子、气候、照料和采摘 | 合约从真实持有状态取得加成。无角色加成的平原小麦在浇水施肥后用 84 个区块成熟，只能采摘一次。 |
 | M4 · 本地已实现 | 牧场、遭遇、宠物与回收 | 限时投喂、失败扣料、回调恢复、三槽预留和宠物转移前后分段结算。 |
 | M5 · 本地已实现 | 市场和预算策略 | 双钱包完成部分成交、撤单和回收。预算不足或授权撤回时原子回滚。 |
-| M6 · 进行中 | [多轮部署和 VRF 适配器](ROUNDS.md#cn)已在本地验证 | Base Sepolia 待用测试钱包实测回调、权限和成本，公开地址与交易哈希。 |
+| M6 · 测试网已部署 | [qa-001 地址、ABI 与交易记录](../deployments/84532/qa-001/README.md) · [多轮部署和 VRF 适配器](ROUNDS.md#cn) | 11 笔交易确认。只读模拟覆盖两种入场币和三类请求。真实回调、领取与回收仍待验收。 |
 
 ## 接口与测试边界
 
@@ -89,7 +89,7 @@ Run the commands above from the repository root. The demo uses an ephemeral EVM 
 | M3 · local | Connect the tested growth math to inventory, climate, watering, fertilizer and single-use harvest. |
 | M4 · local | Eleven ranch animals, fifteen encounters, taming, three reserved slots, pet transfers and buybacks. |
 | M5 · local | Settle two-wallet trades, partial fills, cancellations and funded buybacks. |
-| M6 · in progress | [Repeatable deployments and VRF adapter](ROUNDS.md#en) tested locally. Base Sepolia signing, live callbacks, fees and public replay remain open. |
+| M6 · testnet | All 11 transactions for [Base Sepolia qa-001](../deployments/84532/qa-001/README.md) succeeded. Read-only simulations cover both tokens and all three draw requests. Live callbacks, claims and buybacks remain open. [Rounds](ROUNDS.md#en) |
 
 Genesis deploys its own treasury, SEED and two NFT collections. Pricing and treasury ownership can transfer separately. Read quotes, approve the exact amount and activate. Use requestDraw with category 0, 1 or 2 for a character, house or farm. After fulfillment, anyone can settle the character queue. The original player claims the fixed result. The local source accepts arbitrary test values. An unresolved earlier character request blocks later ones until fulfillment. The testnet adapter stores a single result per request. Recovery from a missing oracle response is unresolved. The growth library computes intervals in basis points. Homestead reads real crop, climate and pet states. Six race effects are active across farming and taming.
 
