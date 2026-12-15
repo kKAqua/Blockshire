@@ -11,7 +11,7 @@ import {loadFarm,renderFarm} from './farm.mjs'
 import {loadWildlife,renderWildlife} from './wildlife.mjs'
 import {loadMarket,renderMarket} from './market.mjs'
 import {createWorld} from './world.mjs'
-import {selectDraw,packState} from './draw-state.mjs'
+import {selectDraw,packState,collectionsComplete,gameView} from './draw-state.mjs'
 
 const $=id=>document.getElementById(id)
 const dialog=$('dialog'),panel=$('panel'),stage=$('stage'),map=$('world')
@@ -28,7 +28,8 @@ const ui={
     return '<button data-action="'+id+'" class="'+esc(opt.className||'')+'" '+(opt.disabled||blocked()?'disabled':'')+'>'+esc(label)+'</button>'
   }
 }
-function blocked(){return !ctx?.verified||!ctx.eth||dirty||sending||entries(ctx.account).some(e=>e.state==='pending')}
+function locked(){return ctx?.registry.tag==='qa-002'&&ctx.active&&!collectionsComplete(ctx,ctx.genesisDraws)}
+function blocked(){return !ctx?.verified||!ctx.eth||dirty||sending||(tab!=='draw'&&locked())||entries(ctx.account).some(e=>e.state==='pending')}
 function notify(t){
   clearTimeout(toastTimer);$('toast').textContent=t;$('toast').hidden=false
   toastTimer=setTimeout(()=>$('toast').hidden=true,5200)
@@ -241,7 +242,7 @@ function stopPack(){
   active?.stop?.()
 }
 async function presentPack(mode='auto'){
-  const draw=tab==='draw'&&ctx?.verified&&!dirty&&selectDraw(data.draws,ui.get('draw')).chosen
+  const draw=tab==='draw'&&ctx?.verified&&!dirty&&selectDraw(data.draws,ui.get('draw'),ctx).chosen
   const state=draw&&packState(ctx,draw)
   if(pack&&pack.key!==state?.key)stopPack()
   if(!state?.key||modal||sending||document.hidden)return
@@ -264,6 +265,7 @@ async function presentPack(mode='auto'){
     if(modal||sending||document.hidden){stopPack();return}
     active.stop=openPack({
       ids:[draw.id],
+      review:!legacy&&state.visible,
       loadMetadata:legacy?reader.archiveMetadata:(id,options)=>reader.readTokenMetadata(verifiedRound,id,options),
       onReveal(){if(pack===active)state.reveal()},
       onExit(){
@@ -285,12 +287,14 @@ function render(){
   if(!ctx||!data)return
   actions=[]
   const {equipment:e,account,block,active}=ctx
-  const tabs=active?['draw','gear','farm','ranch','scout','market']:['join']
-  $('tabs').innerHTML=tabs.map(k=>'<button class="'+(tab===k?'':'secondary')+'" aria-pressed="'+(tab===k)+'" data-tab="'+k+'">'+icon(navs[k][1])+navs[k][0]+'</button>').join('')
+  $('game').classList.toggle('genesis-draw',ctx.registry.tag==='qa-002'&&tab==='draw')
+  const tabs=!active?['join']:locked()?['draw']:['draw','gear','farm','ranch','scout','market']
+  const title=k=>ctx.registry.tag==='qa-002'&&k==='draw'?'Genesis Packs':navs[k][0]
+  $('tabs').innerHTML=tabs.map(k=>'<button class="'+(tab===k?'':'secondary')+'" aria-pressed="'+(tab===k)+'" data-tab="'+k+'">'+icon(navs[k][1])+title(k)+'</button>').join('')
   $('coins').innerHTML=icon('seed-coin')+money(ctx.seed)+' SEED'
   $('account').textContent=short(account)
   $('height').textContent='已同步区块 #'+block.toLocaleString('en-US')
-  $('heading').textContent=navs[tab][0]
+  $('heading').textContent=title(tab)
   const records=entries(account),pending=records.find(r=>r.state==='pending')
   $('latest').innerHTML=records.slice(0,2).map(r=>'<div>'+entryText(r)+'</div>').join('')
   const banner=sending?(session.save?'正在处理本次测试网操作…':'请在钱包中核对交易详情…'):pending?'交易已提交，正在等待链上确认。 '+link('tx',pending.hash)+' <button class="text" data-do="journal">查看记录</button>':
@@ -342,9 +346,13 @@ async function refresh(want=tab,quiet=false){
     if(n!==seq)return
     await timeout(reconcile(next),18000,'读取交易回执超时，请重试。')
     if(n!==seq)return
-    let view=next.active?want:'join'
-    if(!view||view==='join'&&next.active)view=next.equipment.farm?'farm':'draw'
-    const loads={join:()=>admission(next,ui.get('token','MockUSDC')),draw:()=>drawRoom(next),gear:()=>wardrobe(next),
+    // All routes, including reload and a previously equipped farm, use this
+    // snapshot's verified mint records before any gameplay data is loaded.
+    const room=next.active&&next.registry.tag==='qa-002'?await drawRoom(next):null
+    if(n!==seq)return
+    if(room)next.genesisDraws=room.draws
+    const view=gameView(next,want,next.genesisDraws)
+    const loads={join:()=>admission(next,ui.get('token','MockUSDC')),draw:()=>room??drawRoom(next),gear:()=>wardrobe(next),
       farm:()=>loadFarm(next),ranch:()=>loadWildlife(next,view),scout:()=>loadWildlife(next,view),market:()=>loadMarket(next,ui)}
     const result=await loads[view]()
     if(modal==='review')return
@@ -466,7 +474,7 @@ async function click(e){
     case 'connect':case 'rescan':scan();walletList();break
     case 'recover':close();await refresh();break
     case 'refresh':await refresh();break
-    case 'door':indoor?world.exitHouse():world.enterHouse();break
+    case 'door':if(!locked()){indoor?world.exitHouse():world.enterHouse()}break
     case 'approveTx':await submit();break
     case 'journal':if(ctx)show('journal','交易记录',history(ctx));break
     case 'export':if(ctx)download(ctx);break

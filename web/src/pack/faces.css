@@ -42,7 +42,7 @@
 .front .edition{top:73%;font:600 3.55cqw/1.2 var(--type);letter-spacing:.82cqw;padding-left:.82cqw}
 .front .card-name{top:77.5%;height:10.3%;font:500 8.35cqw/1 var(--type);letter-spacing:-.23cqw;white-space:nowrap;color:#fff8e9}
 .front.k0 .card-name{font-size:10.5cqw}
-.front .id{left:9%;right:9%;height:7.2%;bottom:4.2%;justify-content:space-between;font:500 3.45cqw/1 system-ui,sans-serif;letter-spacing:.27cqw;font-variant-numeric:tabular-nums}
+.front .id{left:9%;right:9%;height:7.2%;bottom:4.2%;justify-content:space-between;font:500 3.45cqw/1 var(--type);letter-spacing:.27cqw;font-variant-numeric:tabular-nums}
 .front .id:before{position:absolute;content:'';height:.26cqw;top:0;left:0;right:0;background:linear-gradient(90deg,transparent,var(--edge),transparent)}
 .front .id i{position:absolute;left:50%;--n:3cqw;transform:translateX(-50%)}
 .front .id i:before,.front .id i:after{content:none}

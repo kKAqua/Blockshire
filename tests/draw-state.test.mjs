@@ -114,3 +114,62 @@ test('QA-001 keeps pre-claim opening and the existing minted card display',()=>{
   assert.equal(packState(archived,{...draw,status:4,owned:true}).visible,true)
   assert.equal(packState(archived,{...draw,status:4,owned:true}).auto,false)
 })
+
+import {collectionsComplete,gameView} from '../web/src/draw-state.mjs'
+
+const mintRecords=[0,1000,2000].map((id,i)=>({id,i,status:4,owned:true,local:BigInt(i+1)}))
+const playCtx={...qa2,active:true,equipment:{farm:2000}}
+const targets=['gear','farm','ranch','scout','market']
+test('each pool can be chosen first and all six reveal orders unlock only after the third card',()=>{
+  for(const order of [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]]){
+    const player={...playCtx,account:'order-'+order.join('')}
+    const draws=mintRecords.map(({i})=>({i,status:1}))
+    for(const i of order){
+      assert.equal(selectDraw(draws,String(i),player).chosen.i,i)
+      draws[i]=mintRecords[i]
+      assert.equal(selectDraw(draws,'',player).chosen.i,i)
+      const pack=packState(player,draws[i])
+      pack.shown()
+      assert.equal(collectionsComplete(player,draws),false)
+      for(const target of targets)assert.equal(gameView(player,target,draws),'draw')
+      assert.equal(gameView(player,'',draws),'draw')
+      pack.reveal()
+    }
+    assert.equal(collectionsComplete(player,draws),true)
+    for(const target of targets)assert.equal(gameView(player,target,draws),target)
+    assert.equal(gameView(player,'',draws),'farm')
+  }
+})
+
+test('refresh validates all three mint records against wallet, round and per-token reveal receipts',async t=>{
+  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  const store=new Map()
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)
+  }})
+  t.after(()=>original?Object.defineProperty(globalThis,'localStorage',original):delete globalThis.localStorage)
+  const player={...playCtx,account:'reloaded'}
+  mintRecords.forEach(d=>packState(player,d).reveal())
+  const {gameView:route}=await import('../web/src/draw-state.mjs?reconnect')
+  assert.equal(route(player,'market',mintRecords),'market')
+  for(const change of [{account:'other'},{verified:false},{registry:{...player.registry,roundId:'new'}}]){
+    assert.equal(route({...player,...change},'market',mintRecords),'draw')
+  }
+  for(const change of [{i:0},{id:1002},{local:234n},{status:3}]){
+    const altered=mintRecords.map(d=>d.i===1?{...d,...change}:d)
+    assert.equal(route(player,'gear',altered),'draw')
+  }
+  assert.equal(route(player,'farm',mintRecords.slice(1)),'draw')
+  assert.equal(route(player,'market',undefined),'draw')
+  assert.equal(route({...player,active:false},'farm',mintRecords),'join')
+  assert.equal(route(player,'gear',mintRecords.map(d=>({...d,owned:false}))),'gear')
+  store.clear()
+  assert.equal(route(player,'farm',mintRecords),'draw')
+})
+
+test('QA-001 routes remain independent of pack receipts',()=>{
+  const original={...playCtx,registry:{...playCtx.registry,tag:'qa-001'}}
+  assert.equal(gameView(original,''),'farm')
+  for(const target of targets)assert.equal(gameView(original,target),target)
+  assert.equal(gameView({...original,active:false},'gear'),'join')
+})

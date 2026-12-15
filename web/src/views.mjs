@@ -1,7 +1,7 @@
 import {formatUnits} from '../public/ethers.min.js'
 import {explorer} from './chain.mjs'
 import {labels} from './progress.mjs'
-import {selectDraw,packState} from './draw-state.mjs'
+import {selectDraw,packState,collectionsComplete} from './draw-state.mjs'
 
 export const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
 export const short=s=>s.slice(0,6)+'…'+s.slice(-4)
@@ -41,21 +41,20 @@ export function admissionView(ctx,d,ui){
 }
 // In QA-002 only the pack viewer resolves artwork, after a confirmed mint.
 function mintDrawView(ctx,{draws,budget},ui){
-  const {chosen,next}=selectDraw(draws,ui.get('draw'))
+  const {chosen}=selectDraw(draws,ui.get('draw'),ctx)
   const {i,key,local}=chosen
   const names=['Characters','Cottages','Farms']
   const labels={requestDraw:'Available',pending:'Pending',queue:'In queue',settleCharacters:'Ready to settle',
     deliver:'Ready to deliver',claim:'Ready to mint',owned:'Minted',moved:'Transferred'}
   const state=packState(ctx,chosen)
-  const earlier=draws.slice(0,i).find(v=>v.status!==4)
+  const opened=draws.filter(v=>packState(ctx,v).visible).length
+  const complete=collectionsComplete(ctx,draws)
+  const caption=v=>packState(ctx,v).visible?'Opened':labels[v.next]
   let description='',act=''
   if(chosen.next==='requestDraw'){
-    if(earlier){
-      description='Finish the previous collection first.'
-      act=ui.choose('Back to '+names[earlier.i],'draw',earlier.i)
-    }else if(!budget)description='The round needs more VRF funding before you can draw.'
+    if(!budget)description='The round needs more VRF funding before you can draw.'
     else{
-      description='Each wallet has one draw per collection.'
+      description='Pick any collection. Each pack contains one NFT.'
       act=ui.action('Request Draw','Genesis','requestDraw',[i],{detail:'Use your '+names[i]+' draw. The round covers VRF costs. You pay testnet gas.'})
     }
   }else if(chosen.next==='pending')description='Waiting for Chainlink VRF. You can leave and return to the same draw.'
@@ -71,18 +70,20 @@ function mintDrawView(ctx,{draws,budget},ui){
     act=ui.action('Claim and Mint','Genesis','claim',[i],{detail:'Mint the assigned NFT to your connected wallet.'})
   }else if(state.key){
     description=chosen.owned?'Mint confirmed in your wallet.':'This NFT was transferred out of your wallet.'
-    act='<button data-do="openPack">'+(state.visible||!chosen.owned?'Replay Pack':'Open Pack')+'</button>'+
-      (draws.some(v=>v.status!==4)?ui.choose('Continue to '+names[next],'draw',next):go('View Gear','gear'))
+    act='<button data-do="openPack">'+(state.visible?'View Card':'Open Pack')+'</button>'
+    if(complete)act+=go('View Gear','gear')
   }
   const cards=draws.map(v=>{
     const selected=i===v.i
+    const opened=packState(ctx,v).visible
     const target=selected&&state.key?'data-do="openPack"':'data-key="draw" data-value="'+v.i+'"'
-    return '<button class="collectible '+(selected?'selected ':'')+(v.status===4?'sealed':'')+'" '+target+'>'+
-      icon(backIcons[v.i])+'<span>'+names[v.i]+'</span><small>'+labels[v.next]+'</small></button>'
+    return '<button class="collectible '+(selected?'selected ':'')+(opened?'revealed':v.status===4?'sealed':'')+'" '+target+'>'+
+      icon(backIcons[v.i])+'<span>'+names[v.i]+'</span><small>'+caption(v)+'</small></button>'
   }).join('')
   return {stage:'<h2>Genesis Collection</h2><div class="deal draws">'+cards+'</div>',
-    panel:'<div class="stack">'+line('Minted',draws.filter(v=>v.status===4).length+' / 3')+
-      '<div class="box stack">'+line(names[i],labels[chosen.next])+'<p>'+description+'</p>'+act+'</div>'+
+    panel:'<div class="stack">'+line('Packs opened',opened+' / 3')+
+      (complete?'':'<p>Open all three packs in any order to unlock the game.</p>')+
+      '<div class="box stack">'+line(names[i],caption(chosen))+'<p>'+description+'</p>'+act+'</div>'+
       (local?'<details><summary>Request #'+local+' · '+['','Pending','Cached','Delivered'][chosen.relay]+'</summary>VRF ID<div class="code">'+key+'</div></details>':'')+
       '<small>Shared VRF balance · '+money(budget)+' test ETH</small></div>'}
 }

@@ -1,7 +1,7 @@
 @import "./cards.css";
 @import "./gallery.css";
 /* Standalone and in-game reveals share one shadow root stylesheet. */
-:host { color-scheme:dark; font:16px/1.45 system-ui,sans-serif; color:#fff; }
+:host { --type:"Pixelify Sans",monospace; color-scheme:dark; font:16px/1.45 var(--type); color:#fff; }
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent }
 button { cursor:pointer; font:inherit; color:inherit; background:none; border:0; padding:0; touch-action:manipulation }
 button:disabled {cursor:default}
@@ -21,7 +21,7 @@ h2,p { margin:0 }
 .lightpool {position:absolute; width:min(125cqh,97vw);height:120%;background:radial-gradient(ellipse,#fff2ce6b, #e3f5ff30 35%,transparent 69%);pointer-events:none }
 .lightpool:before {content:'';position:absolute;inset:0;background:repeating-conic-gradient(from 10deg,#fff6e334 0deg,transparent 6deg,transparent 21deg);mask:radial-gradient(ellipse,black 0%,transparent 67%);animation:orbit 75s linear infinite}
 @keyframes orbit{to{rotate:1turn}}
-.float {position:absolute;height:min(88cqh,109cqw,650px);aspect-ratio:26/45;perspective:1240px;animation:bob 5.3s ease-in-out infinite;filter:drop-shadow(0 19px 16px #03122338) drop-shadow(0 0 19px #ffe09535)}
+.float {position:absolute;width:min(50.85cqh,63cqw,376px);aspect-ratio:var(--pack-ratio);perspective:1240px;animation:bob 5.3s ease-in-out infinite;filter:drop-shadow(0 19px 16px #03122338) drop-shadow(0 0 19px #ffe09535)}
 @keyframes bob{0%,100%{translate:0 -1%}50%{translate:0 1%}}
 .booster { position:absolute;inset:0;cursor:grab;touch-action:none;container-type:inline-size;transform:rotateX(var(--tilt-x,0deg)) rotateY(var(--tilt-y,0deg)) rotateZ(-1.5deg);transition:transform .26s ease-out;--cut:0%;--lift:0deg }
 .booster.held { cursor:grabbing;transition-duration:.08s }
@@ -81,7 +81,7 @@ h2,p { margin:0 }
   .album-head h2 {font-size:20px}
   .bottom{gap:14px}
   .hint{font-size:15px}
-  .float{height:min(86cqh,126cqw)}
+  .float{width:min(49.7cqh,72.8cqw)}
   .return{top:70px;left:4vw}
   .go-back{font-size:14px;gap:6px}
   .scene[data-phase=lobby],.scene[data-phase=wheel]{--ht:max(126px,16dvh);--top:max(205px,27dvh)}
@@ -94,9 +94,6 @@ h2,p { margin:0 }
   .collection {grid-template-columns:repeat(3,1fr)}
   .collection small {font-size:13px}
   .album-btn span {display:none}
-  .spread:not(.single) {display:grid;grid-template-columns:repeat(2,auto);align-content:center;gap:15.5cqh 7vw;padding-bottom:14cqh}
-  .spread:not(.single) .slot:nth-child(n) {width:min(40vw,23cqh);--fan:0deg;--drop:0%;--offset:0%}
-  .spread:not(.single) .slot:last-child {grid-column:1/-1;justify-self:center;--fan:0deg;--drop:0%;--offset:0%}
   .slot.new:after {padding:1px 5px;right:-1%;top:-4%}
 }
 
@@ -157,11 +154,9 @@ h2,p { margin:0 }
   .pool{--w:min(20vw,43cqh)}
   .pool-label{margin-top:4.5cqh;font-size:18px}
   .varieties{margin-top:1px;font-size:13px}
-  .spread:not(.single){display:flex;gap:3vw}
-  .spread:not(.single) .slot:nth-child(n){width:min(26vw,44cqh);--fan:0deg;--drop:0%;--offset:0%}
   .bottom{padding-top:0;gap:3px}
   .primary{height:40px}
-  .float{height:89cqh}
+  .float{width:51.4cqh}
   .knob{width:29px}
   .album-btn span{display:none}
   [data-phase=lobby] .bottom{padding:0}
@@ -195,16 +190,14 @@ h2,p { margin:0 }
 @media(max-width:760px),(max-height:715px){
   .slot .tags{font-size:12px;gap:4px;top:calc(100% + 2.1cqh)}
   .slot .tag{gap:5px;padding:4px 7px}
-  .slot .tag small{display:none}
 }
 @media(max-width:590px) and (orientation:portrait){
-  .slot .tags{left:-6%;width:112%;top:calc(100% + 1.3cqh);gap:3px}
+  .slot .tags{top:calc(100% + 1.3cqh);gap:4px}
   .slot .tag{padding:3px 6px}
-  .spread:not(.single) .slot .tag:nth-child(n+4){display:none}
 }
 @media(max-height:600px){
   .slot .tag{padding:2px 5px}
-  .slot .tag:nth-child(n+4){display:none}
+  .slot .tag small{display:none}
   .slot .tags{top:calc(100% + 6px);font-size:12px;gap:3px}
   .zoom .control{top:-39px}
   .zoom .tags{margin-top:7px}
@@ -215,27 +208,54 @@ h2,p { margin:0 }
  .zoom .tags{width:34vw;max-height:60dvh;flex-direction:row;justify-content:start}
  .zoom p{display:none}
 }
-.compact-count{display:none}
 @media(min-width:761px){
   .scene[data-phase=cards] .return{left:50%;transform:translateX(-50%);top:clamp(15px,3.5dvh,36px)}
 }
 @media(min-width:761px) and (max-width:980px){
   .scene[data-phase=cards] .brand-area span{display:none}
   .scene[data-phase=cards] .album-btn span{display:none}
-  .slot .tag small{display:none}
 }
-@media(max-width:590px) and (max-height:749px) and (orientation:portrait){
-  .spread:not(.single) .slot .tag:nth-child(n+3){display:none}
-  .spread:not(.single) .slot .tag.compact-count{display:flex;padding:2px 4px}
-  .spread:not(.single) .slot .tag:nth-child(2){max-width:calc(100% - 33px)}
-  .spread:not(.single) .slot .tag{padding:2px 5px}
-}
+
 @media(prefers-reduced-motion:reduce) {
   *,*:before,*:after {animation:none!important;transition:none!important}
   .zoom p {visibility:hidden}
 }
 
 @media(max-height:630px) and (orientation:portrait){
-  .scene[data-phase=cards]{--top:96px}
   .return{top:46px}
+}
+
+/* A round ends with the three actual pulls shown in their original places. */
+.pool.opened .display{--angle:0deg;cursor:zoom-in}
+.collected{display:block;position:absolute;width:100%;aspect-ratio:.707;bottom:0;container-type:inline-size}
+.pool.opened .varieties,.pool.saved .varieties,.tally{color:var(--accent)}
+.pool.opened .varieties{display:flex;align-items:center;gap:.3em}
+.pool.opened .varieties svg{width:1em;height:1em}
+.scene.complete[data-phase=lobby]{--bottom:max(15dvh,84px)}
+.complete .collected{bottom:5%}
+.complete .pool-label{margin-top:min(3.5cqh,24px)}
+.tally{font-variant-numeric:tabular-nums;border-right:1px solid var(--stroke);padding-right:12px}
+@media(max-width:590px){
+  .overline{letter-spacing:.15em;gap:9px}
+  .scene.complete[data-phase=lobby]{--bottom:max(12dvh,72px)}
+  .complete .bottom{padding-bottom:env(safe-area-inset-bottom)}
+  .scene[data-phase=cards]{--top:max(120px,env(safe-area-inset-top) + 105px)}
+  .hint:has(.tally) svg{display:none}
+  .hint:has(.tally){gap:7px}
+  .tally{padding-right:8px}
+}
+@media(max-height:700px) and (orientation:portrait){
+  .slot .tag small{display:none}
+}
+@media(max-height:630px) and (orientation:portrait){
+  .brand-area strong{font-size:20px}
+  .scene[data-phase=cards]{--top:96px}
+  .hint:has(.tally){font-size:13px}
+  .complete .pool{--w:min(28vw,18cqh)}
+}
+@media(max-height:630px) and (orientation:landscape){
+  .scene[data-phase=cards]{--top:48px}
+  .scene.complete[data-phase=lobby]{--bottom:max(15dvh,54px)}
+  .slot .tags{width:85vw}
+  .complete .bottom{padding-bottom:0}
 }

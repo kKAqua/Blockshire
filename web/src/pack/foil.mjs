@@ -1,7 +1,7 @@
 // The wrapper is drawn at print resolution once per finish. No NFT pixels are
 // used or modified here. The front and the tear strip share the same texture.
 import {pools} from './pools.mjs'
-const width=520,height=900
+const width=520,height=780
 const finishes=[
   ['21150b','633109','935014','ae6821','ce8f36','eab54d','f9d87e','fff0ab','fff7d5','ffffff'],
   ['151c2a','38435a','606b7e','8390a5','aab6c6','c1cad7','dce3ec','f2f6fb','fffeff','ffffff'],
@@ -104,17 +104,17 @@ function die(ctx,kind){
     ctx.lineWidth=w;ctx.stroke(new Path2D(d))
   }
   const label=(text,y,size,spacing)=>{
-    ctx.font=size+'px Georgia, "Times New Roman", serif'
+    ctx.font='500 '+size+'px "Pixelify Sans", monospace'
     const span=Array.from(text,c=>ctx.measureText(c).width)
     let x=-(span.reduce((a,b)=>a+b,0)+spacing*(text.length-1))/2
     Array.from(text).forEach((c,i)=>{ctx.fillText(c,x,y);x+=spacing+span[i]})
   }
   ctx.lineJoin='round';ctx.lineCap='round'
-  label('BlockShire',-226,68,-2.1)
-  label('GENESIS',-181,20,10)
-  path('M-138 -188H-96M96 -188H138M-152 211H-45L-31 220H-18M152 211H45L31 220H18',1.7)
-  star(0,219,12)
-  label(pools[kind].en,279,26,7)
+  label('BlockShire',-216,68,-2.1)
+  label('GENESIS',-174,20,10)
+  path('M-138 -181H-96M96 -181H138M-152 202H-45L-31 211H-18M152 202H45L31 211H18',1.7)
+  star(0,210,12)
+  label(pools[kind].en,260,26,7)
   ctx.translate(0,14)
   for(let n=0;n<4;n++){
     ctx.rotate(PI/2)
@@ -142,7 +142,7 @@ function die(ctx,kind){
 function print(kind){
   const finish=kind
   const c=sheet(finish),ctx=c.getContext('2d')
-  const ink=ctx.createLinearGradient(55,195,430,790)
+  const ink=ctx.createLinearGradient(55,155,430,680)
   const stops=[
     ['#6b390a','#472005','#a8651d','#51280b','#7a430c'],
     ['#3c506e','#192c4c','#76879b','#2f4059','#162b4c'],
@@ -158,7 +158,11 @@ function print(kind){
   }
   return c
 }
-export function paint(root){
+// The first wrapper is cached. Wait for its lettering before rasterizing it.
+let lettering
+export async function paint(root){
+  lettering??=document.fonts.load('500 68px "Pixelify Sans"').catch(()=>{})
+  await lettering
   for(const c of root.querySelectorAll('canvas[data-foil]')){
     const kind=Number(c.dataset.foil)
     if(!cache.has(kind))cache.set(kind,print(kind))

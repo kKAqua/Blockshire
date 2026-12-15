@@ -9,10 +9,10 @@ export const pools = [
   ids: [...catalog.values()].filter(card => card.kind === kind).map(card => card.id)
 }))
 
-// Preview only. Each slot is sampled independently, so duplicates are possible.
+// Preview only. Draw one card per pack, independently of previous packs.
 export function drawExamples(kind, random = Math.random) {
   const pool = pools.find(pool => pool.kind === kind)
   if (!pool) throw new RangeError('Invalid collection')
   const { ids } = pool
-  return Array.from({ length: 3 }, () => ids[Math.floor(random() * ids.length)])
+  return [ids[Math.floor(random() * ids.length)]]
 }

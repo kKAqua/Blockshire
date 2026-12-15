@@ -1,0 +1,11 @@
+/* Pixelify Sans, SIL Open Font License 1.1. See OFL.txt beside this file. */
+@font-face {
+  font-family:"Pixelify Sans";
+  src:url("./pixelify-sans.ttf") format("truetype");
+  font-style:normal;
+  font-weight:400 700;
+  font-display:swap;
+}
+#game.genesis-draw,#game.genesis-draw * {
+  font-family:"Pixelify Sans",monospace;
+}

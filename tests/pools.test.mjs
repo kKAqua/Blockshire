@@ -13,13 +13,20 @@ test('three pools cover the original NFT catalog exactly once', () => {
   }
 })
 
-test('each preview pack contains three independent draws from the chosen pool', () => {
+test('each preview pack makes exactly one random draw from the chosen pool', () => {
   for (const {kind, ids} of pools) {
-    const samples = [0, 0.5, 1-Number.EPSILON]
-    assert.deepEqual(drawExamples(kind, () => samples.shift()), [
-      ids[0], ids[Math.floor(ids.length/2)], ids.at(-1)
-    ])
-    assert.deepEqual(drawExamples(kind, () => 0), [ids[0], ids[0], ids[0]])
+    const samples = [
+      [0, ids[0]],
+      [0.5, ids[Math.floor(ids.length/2)]],
+      [1-Number.EPSILON, ids.at(-1)],
+      [0, ids[0]] // The same card can be drawn again.
+    ]
+    for (const [sample,expected] of samples) {
+      let calls = 0
+      const pack = drawExamples(kind, () => { calls++; return sample })
+      assert.equal(calls, 1)
+      assert.deepEqual(pack, [expected])
+    }
   }
 })
 

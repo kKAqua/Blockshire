@@ -3,15 +3,10 @@
 .k0 { --glow:#ffca47;--ink:#613519;--dark:#863c0b;--matte:#ffcf5b;--light:#fff2b8;--base:#3b2640 }
 .k1 { --glow:#cadfff;--ink:#422363;--dark:#603583;--matte:#c59afa;--light:#f3e1ff;--base:#282050 }
 .k2 { --glow:#8dd9ff;--ink:#174732;--dark:#11796b;--matte:#63dfc5;--light:#dbffe9;--base:#093b43 }
-.spread { position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:min(3vw,6cqh) }
-.slot { position:relative;flex:none; width:min(26vw,48cqh,365px);aspect-ratio:.707;perspective:1250px;
-  transform:rotate(var(--fan,0deg)) translateY(var(--drop,0%));transition:transform .2s;
-  animation:deal .65s var(--delay,0s) cubic-bezier(.17,.87,.32,1.12) backwards }
-.spread.single .slot {width:min(72vw,51cqh,392px)}
-.spread:not(.single) .slot:first-child {--fan:-3deg;--drop:2%;--offset:110%}
-.spread:not(.single) .slot:nth-child(2) {--delay:.09s}
-.spread:not(.single) .slot:last-child {--fan:3deg;--drop:2%;--offset:-110%;--delay:.18s}
-@keyframes deal {from{transform:translate(var(--offset,0),18%) rotateY(64deg) scale(.6);opacity:0}45%{opacity:1}}
+.spread {position:absolute;inset:0;display:grid;place-items:center;padding-bottom:min(20cqh,124px)}
+.slot {position:relative;width:min(72vw,51cqh,392px);aspect-ratio:.707;perspective:1250px;
+  transition:transform .2s;animation:deal .65s cubic-bezier(.17,.87,.32,1.12) backwards}
+@keyframes deal {from{transform:translateY(18%) rotateY(64deg) scale(.6);opacity:0}45%{opacity:1}}
 .tiltable,.turn,.face,.result {display:block;position:absolute;inset:0}
 .tiltable { container-type:inline-size;transform:rotateX(var(--tilt-x,0deg)) rotateY(var(--tilt-y,0deg));transition:transform .15s ease-out;pointer-events:none }
 .turn {transform-style:preserve-3d;transition:transform .63s cubic-bezier(.22,.62,.21,1)}
@@ -34,7 +29,7 @@
 .bigcard .foil,.slot:hover .foil {opacity:.39}
 .slot.shown .foil {animation:flash .84s .11s ease-out}
 @keyframes flash{0%{background-position:100% center;opacity:.85}to{background-position:0% center;opacity:.18}}
-.slot.new:after {content:'NEW';position:absolute;top:-3%;right:-4%;color:white;font:bold clamp(12px,1.08vw,17px) monospace;letter-spacing:.06em;background:#14352e;border:1px solid #ffdc94;border-radius:6px;box-shadow:0 2px 5px #2e1a2270;rotate:6deg; padding:3px 9px;animation:pop .36s .39s backwards }
+.slot.new:after {content:'NEW';position:absolute;top:-3%;right:-4%;color:white;font:bold clamp(12px,1.08vw,17px) var(--type);letter-spacing:.06em;background:#14352e;border:1px solid #ffdc94;border-radius:6px;box-shadow:0 2px 5px #2e1a2270;rotate:6deg; padding:3px 9px;animation:pop .36s .39s backwards }
 @keyframes pop {from{scale:0}65%{scale:1.15}to{scale:1}}
 @media(hover:hover){
   .slot:hover {transform:translateY(-3%) scale(1.055);z-index:2}
@@ -59,9 +54,8 @@ dialog::backdrop {background:#041124c9;backdrop-filter:blur(9px)}
 .zoom p{margin-top:14px;color:#ffefc5;font-size:15px;text-shadow:0 1px 4px #0d1729}
 
 /* Trait chips sit outside the holographic surface so glare cannot hide text. */
-.spread{padding-bottom:min(20cqh,124px)}
-.tags{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-content:flex-start;font:500 13px/1.2 system-ui,sans-serif;letter-spacing:0}
-.slot .tags{position:absolute;top:calc(100% + 2.9cqh);left:-4%;width:108%;transform:rotate(calc(-1*var(--fan,0deg)));color:var(--muted)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-content:flex-start;font:500 13px/1.2 var(--type);letter-spacing:0}
+.slot .tags{position:absolute;top:calc(100% + 2.9cqh);left:50%;width:min(90vw,540px);transform:translateX(-50%);color:var(--muted)}
 .slot:not(.shown) .tags{display:none}
 .slot.shown .tags{animation:rise .34s .28s both}
 .tag{display:flex;align-items:center;gap:7px;padding:6px 10px;max-width:100%;min-width:0;white-space:nowrap;border-radius:99px;

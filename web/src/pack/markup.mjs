@@ -1,4 +1,4 @@
-import {item} from './catalog.mjs'
+import {item,catalog} from './catalog.mjs'
 import {pools} from './pools.mjs'
 import {marks} from './foil.mjs'
 
@@ -37,20 +37,29 @@ export function shell(demo) {
     '<span class="spoken" role="status"></span>'+
     '<dialog class="album" aria-label="Demo album"></dialog><dialog class="zoom" aria-label="Card details"></dialog></section>'
 }
-export function heading(text){
-  return '<div class="overline"><i></i>GENESIS COLLECTION<i></i></div><h1>'+text+'</h1>'
+export function heading(text,opened){
+  const progress=opened==null?'':' · '+opened+' / '+pools.length
+  return '<div class="overline"><i></i>GENESIS COLLECTION'+progress+'<i></i></div><h1>'+text+'</h1>'
 }
 // A pool has exactly one foil design, from selection through tearing.
 export function sleeve(kind){
   return '<span class="wrap" aria-hidden="true"><canvas data-foil="'+kind+
     '"></canvas><span class="shine"></span></span>'
 }
-export function lobby(){
+export function lobby(progress){
   return '<div class="pools">'+[1,0,2].map(kind=>{
     const {name,ids}=pools[kind]
-    return '<button class="pool" data-op="pool" data-kind="'+kind+'" aria-label="'+name+' collection, '+ids.length+' designs">'+
-      '<span class="display">'+sleeve(kind)+'</span>'+
-      '<span class="pool-label">'+name+'</span><span class="varieties">'+ids.length+' designs</span></button>'
+    const pick=progress?.get(kind)
+    const opened=pick?.revealed
+    const card=opened?catalog.get(pick.id):null
+    const status=opened?'Opened':pick?'Resume Pack':ids.length+' designs'
+    const label=opened?name+' opened, inspect '+card.name:name+' collection, '+status
+    const art=opened?'<span class="collected k'+kind+'">'+front(card)+'</span>':sleeve(kind)
+    return '<button class="pool'+(opened?' opened':pick?' saved':'')+'" data-op="'+(opened?'inspect':'pool')+
+      '" data-kind="'+kind+'" aria-label="'+label+'">'+
+      '<span class="display">'+art+'</span>'+
+      '<span class="pool-label">'+name+'</span><span class="varieties">'+
+      (opened?'<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m2.5 8 3.5 3.5 7.5-7.5"/></svg>':'')+status+'</span></button>'
   }).join('')+'</div>'
 }
 export function booster(kind) {
@@ -86,10 +95,9 @@ export function back(card) {
     '<span class="emblem"><img src="'+sprout+'" alt=""></span>'+
     '<span class="type-label">'+glimmer+card.category+glimmer+'</span><span class="foil"></span></span>'
 }
-export function deal(cards){
-  return '<div class="spread'+(cards.length===1?' single':'')+'">'+cards.map((card,i)=>
-    '<button data-op="flip" data-index="'+i+'" class="slot k'+card.kind+'" aria-label="Reveal '+card.category+'">'+
-      '<span class="tiltable"><span class="turn">'+back(card)+'<span class="result"></span></span></span>'+
-    '<span class="tags" aria-live="polite"></span></button>').join('')+'</div>'
+export function deal(card){
+  return '<div class="spread"><button data-op="flip" class="slot k'+card.kind+'" aria-label="Reveal '+card.category+'">'+
+    '<span class="tiltable"><span class="turn">'+back(card)+'<span class="result"></span></span></span>'+
+    '<span class="tags" aria-live="polite"></span></button></div>'
 }
 export const action=(op,label)=>'<button class="primary" data-op="'+op+'"><span>'+glimmer+label+glimmer+'</span></button>'

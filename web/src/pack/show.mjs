@@ -1,5 +1,6 @@
 import { paint } from './foil.mjs'
 import { wheel } from './wheel.mjs'
+import { createDemoRound, singleId } from './round.mjs'
 import { pools } from './pools.mjs'
 import { catalog } from './catalog.mjs'
 import { resolveCard } from './resolve.mjs'
@@ -14,20 +15,19 @@ function write(key,value){
   try{localStorage.setItem(prefs+key,JSON.stringify(value))}catch{ /* storage is optional */ }
 }
 const css=new URL('./pack.css',import.meta.url).href
-function validateIds(ids,count){
-  if(!Array.isArray(ids)||ids.length!==count||ids.some(id=>!catalog.has(id)))throw Error('Invalid pack')
-  return ids.slice()
-}
-
 // Only the standalone demo supplies nextDemo. Neither interface can change a mint.
-export function openPack({ids,onReveal,onExit,nextDemo,loadMetadata}){
+export function openPack({ids,onReveal,onExit,nextDemo,loadMetadata,review=false}){
   const demo=typeof nextDemo==='function'
-  let tokens=demo?[]:validateIds(ids,1),cards=[]
-  let pool=demo?null:catalog.get(tokens[0]).kind,stopWheel
+  const restore=()=>createDemoRound({
+    read:()=>read('demo-round',null),write:data=>write('demo-round',data),draw:nextDemo
+  })
+  let progress=demo?restore():null
+  let tokenId=demo?null:singleId(ids),card
+  let pool=demo?null:catalog.get(tokenId).kind,stopWheel
   const host=document.createElement('div'), root=host.attachShadow({mode:'open'})
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   const controller=new AbortController(), timeouts=new Set()
-  let disposed=false, round=0, phase, flipped, drag, auto=false
+  let disposed=false, round=0, phase, flipped=false, drag
   let audio=read('audio',true), day=read('day-v3',false)
   const sounds=soundBank(audio)
   const albumIds=new Set()
@@ -90,7 +90,14 @@ export function openPack({ids,onReveal,onExit,nextDemo,loadMetadata}){
     if(Array.isArray(records))for(const id of records)if(catalog.has(id))albumIds.add(id)
     count()
   }
-  if(demo)on(window,'storage',e=>{if(e.key===prefs+'demo-album')mergeAlbum()})
+  if(demo)on(window,'storage',e=>{
+    if(e.key===prefs+'demo-album')mergeAlbum()
+    if(e.key===prefs+'demo-round'){
+      progress=restore()
+      if(zoom.open)zoom.close()
+      choosePool()
+    }
+  })
   function showAlbum(){
     mergeAlbum()
     album.innerHTML='<div class="album-head">'+icon('book')+'<h2>Genesis album</h2><b>'+albumIds.size+' / '+catalog.size+'</b>'+
@@ -137,12 +144,6 @@ export function openPack({ids,onReveal,onExit,nextDemo,loadMetadata}){
       chip.append(key,val)
       el.append(chip)
     }
-    if(!detail&&traits.length>2){
-      const compact=document.createElement('span')
-      compact.className='tag compact-count'
-      compact.textContent='+'+(traits.length-2)
-      el.append(compact)
-    }
     if(limit<traits.length){
       const more=document.createElement('span')
       more.className='tag'
@@ -160,12 +161,12 @@ export function openPack({ids,onReveal,onExit,nextDemo,loadMetadata}){
   function setPhase(name){
     phase=scene.dataset.phase=name
     $('.return').innerHTML=demo&&name!=='lobby'&&name!=='opening'?
-      '<button class="go-back" data-op="back">'+icon('return')+(name==='sealed'?'Back to packs':'Change collection')+'</button>':''
+      '<button class="go-back" data-op="back">'+icon('return')+(progress.count()===pools.length?'View Results':'Collections')+'</button>':''
   }
   function reset(name){
     stopWheel?.()
     stopWheel=null
-    round++;drag=null;auto=false;flipped=new Set()
+    round++;drag=null;flipped=false;card=null
     for(const id of timeouts)clearTimeout(id)
     timeouts.clear()
     spoken.textContent=''
@@ -176,34 +177,50 @@ export function openPack({ids,onReveal,onExit,nextDemo,loadMetadata}){
   }
   function choosePool(){
     reset('lobby')
-    $('.heading').innerHTML=heading('Choose a Collection')
-    main.innerHTML=lobby()
+    const opened=progress.count(),complete=opened===pools.length
+    scene.classList.toggle('complete',complete)
+    $('.heading').innerHTML=heading(complete?'Round Complete':'Choose a Collection',opened)
+    main.innerHTML=lobby(progress)
     paint(main)
-    if(pool!==null)main.querySelector('[data-kind="'+pool+'"]').focus({preventScroll:true})
-    hint.innerHTML=icon('hand')+'<span>Select a pack to enter</span>'
-    cards=[]
+    if(complete)actions.innerHTML=action('restart','New Demo Round')
+    else hint.innerHTML=icon('hand')+'<span>'+(opened?'Choose a remaining collection':'Open one pack from each collection')+'</span>'
+    if(pool!==null){
+      const next=main.querySelector('[data-op="pool"][data-kind="'+pool+'"]')||op('pool')||op('restart')
+      next?.focus({preventScroll:true})
+    }
+    spoken.textContent=complete?'Round complete. All three cards revealed.':opened+' of '+pools.length+' collections opened.'
+  }
+  function enter(kind){
+    if(!demo||phase!=='lobby')return
+    const saved=progress.get(kind)
+    if(saved?.revealed){
+      cardFor(saved.id).then(c=>{if(c&&!disposed&&phase==='lobby'&&!zoom.open)enlarge(c)})
+      return
+    }
+    sounds.tick(5)
+    if(!saved)return spin(kind)
+    pool=kind
+    tokenId=saved.id
+    main.replaceChildren()
+    pack()
   }
   function spin(kind){
     pool=kind
     reset('wheel')
-    $('.heading').innerHTML=heading(pools[kind].name)
+    $('.heading').innerHTML=heading(pools[kind].name,progress?.count())
     hint.innerHTML=icon('swipe')+'<span>Swipe to rotate. Tap a pack to select it.</span>'
     spoken.textContent=pools[kind].name+'. Use the left and right arrow keys to pick a pack, then press Enter.'
     stopWheel=wheel({main,pool,actions,reduced,tick:sounds.tick,blocked:()=>album.open||zoom.open,
       select:from=>{
         if(phase!=='wheel')return
-        if(demo){
-          tokens=validateIds(nextDemo(pool),3)
-          if(tokens.some(id=>catalog.get(id).kind!==pool))throw Error('Wrong collection')
-        }
+        if(demo)tokenId=progress.pick(pool)
         sounds.ready();sounds.pick()
         pack(from)
       }})
   }
   function back(){
     if(!demo||phase==='opening'||phase==='lobby')return
-    if(phase==='sealed')spin(pool)
-    else choosePool()
+    choosePool()
   }
   function pack(from){
     const old=main.querySelector('.wheel')
@@ -231,7 +248,7 @@ export function openPack({ids,onReveal,onExit,nextDemo,loadMetadata}){
     }else old?.remove()
     hint.innerHTML=icon('hand')+'<span>Swipe along the seam to tear it open</span>'
     actions.innerHTML=action('open','Open Pack')
-    tokens.forEach(cardFor)
+    cardFor(tokenId)
     const body=$('.booster')
     let suppress=false
     body.onpointerdown=e=>{
@@ -305,41 +322,33 @@ export function openPack({ids,onReveal,onExit,nextDemo,loadMetadata}){
     setPhase('resolving')
     hint.textContent='Reading NFT metadata…'
     actions.replaceChildren()
-    const matched=await Promise.all(tokens.map(cardFor))
+    const matched=await cardFor(tokenId)
     if(disposed||token!==round||phase!=='resolving')return
-    if(matched.some(c=>!c)){
+    if(!matched){
       setPhase('unavailable')
       main.replaceChildren()
-      for(const id of tokens)metadata.delete(id)
-      main.innerHTML='<div class="unavailable">'+icon('book')+'<h2>Card details unavailable</h2><p>Token #'+tokens.join(', #')+'</p></div>'
+      metadata.delete(tokenId)
+      main.innerHTML='<div class="unavailable">'+icon('book')+'<h2>Card details unavailable</h2><p>Token #'+tokenId+'</p></div>'
       hint.textContent='Retry to load the same token.'
       actions.innerHTML=action('retry','Retry')
       return
     }
-    cards=matched
+    card=matched
     setPhase('cards')
-    main.insertAdjacentHTML('beforeend',deal(cards))
-    refresh()
+    main.insertAdjacentHTML('beforeend',deal(card))
+    if(review&&!demo)flip(true)
+    else{
+      hint.innerHTML=icon('hand')+'<span>Tap the card to reveal it</span>'
+      actions.innerHTML=action('reveal','Reveal Card')
+    }
     if(!album.open)op('flip').focus({preventScroll:true})
     later(510,()=>{main.querySelector('.float')?.remove();main.querySelector('.lightpool')?.remove()})
   }
-  function refresh(){
-    const left=cards.length-flipped.size
-    if(left){
-      hint.innerHTML=icon('hand')+'<span>Tap a card to reveal it'+(demo?'  '+flipped.size+' / '+cards.length:'')+'</span>'
-      actions.innerHTML=action('all',demo?'Reveal All':'Reveal Card')
-      op('all').disabled=auto
-    }else{
-      hint.innerHTML=icon('zoom')+'<span>Tap a card for details</span>'
-      actions.innerHTML=demo?action('more','Pick Another Pack'):action('exit','Back to Draw')
-      spoken.textContent='Cards revealed. '+cards.map(c=>c.name).join(', ')
-    }
-  }
-  function flip(index){
-    if(phase!=='cards'||flipped.has(index))return
-    const card=cards[index]
-    const slot=main.querySelector('[data-index="'+index+'"]')
-    flipped.add(index)
+  function flip(viewOnly=false){
+    if(phase!=='cards'||flipped||!card)return
+    const slot=op('flip')
+    if(demo)progress.reveal(pool,tokenId)
+    flipped=true
     slot.querySelector('.result').innerHTML=front(card)
     slot.classList.add('shown')
     showTags(slot.querySelector('.tags'),card.traits)
@@ -350,37 +359,41 @@ export function openPack({ids,onReveal,onExit,nextDemo,loadMetadata}){
       albumIds.add(card.id)
       write('demo-album',[...albumIds]);count()
     }
-    sounds.flip(card.kind)
-    later(245,()=>{
-      const r=slot.getBoundingClientRect()
-      fx.burst(r.left+r.width*.5,r.top+r.height*.45,36,.73)
-    })
-    spoken.textContent=card.category+', '+card.name
-    if(flipped.size===cards.length){
+    if(!viewOnly){
+      sounds.flip(card.kind)
+      later(245,()=>{
+        const r=slot.getBoundingClientRect()
+        fx.burst(r.left+r.width*.5,r.top+r.height*.45,36,.73)
+      })
       onReveal?.()
-      auto=false
     }
-    refresh()
-  }
-  function revealAll(){
-    if(auto||phase!=='cards')return
-    auto=true
-    let offset=0
-    cards.forEach((_,i)=>{if(!flipped.has(i))later(215*offset++,()=>flip(i))})
+    const complete=demo&&progress.count()===pools.length
+    hint.innerHTML=icon('zoom')+'<span>Tap the card for details</span>'
+    actions.innerHTML=demo?action('next',complete?'View Results':'Next Collection'):action('exit','Back to Draw')
+    if(demo){
+      const status=progress.count()+' / '+pools.length+' opened'
+      hint.insertAdjacentHTML('afterbegin','<span class="tally">'+status+'</span>')
+      if(complete)$('.return').replaceChildren()
+    }
+    spoken.textContent=card.category+', '+card.name+(demo?'. '+progress.count()+' of '+pools.length+' collections opened.':'')
   }
   function interact(e){
     const b=e.target.closest('button')
     if(!b||b.disabled||disposed)return
-    const {op:which,index,id}=b.dataset
+    const {op:which,id}=b.dataset
     sounds.ready()
     switch(which){
       case 'audio':audio=sounds.toggle();write('audio',audio);updatePrefs();break
       case 'light':day=!day;write('day-v3',day);updatePrefs();break
       case 'open':tear();break
-      case 'flip':if(flipped.has(+index))enlarge(cards[+index]);else flip(+index);break
-      case 'all':revealAll();break
-      case 'pool':if(demo&&phase==='lobby'){sounds.tick(5);spin(Number(b.dataset.kind))}break
-      case 'more':if(demo)spin(pool);break
+      case 'flip':if(flipped)enlarge(card);else flip();break
+      case 'reveal':flip();break
+      case 'inspect':
+      case 'pool':enter(Number(b.dataset.kind));break
+      case 'next':if(demo&&phase==='cards'&&flipped)choosePool();break
+      case 'restart':if(demo&&phase==='lobby'&&progress.count()===pools.length){
+        progress.reset();pool=null;tokenId=null;choosePool()
+      }break
       case 'back':back();break
       case 'exit':exit();break
       case 'album':showAlbum();break
@@ -414,7 +427,8 @@ export function openPack({ids,onReveal,onExit,nextDemo,loadMetadata}){
     '<i class="spark" style="left:'+(i*37%99)+'%;top:'+(i*73%94)+'%;--n:'+(3+i%5*2)+'px;animation-delay:-'+(i%17)*.32+'s"></i>').join('')
   updatePrefs()
   if(demo){mergeAlbum();choosePool()}
-  else {tokens.forEach(cardFor);spin(pool)}
+  else if(review)displayMint()
+  else {cardFor(tokenId);spin(pool)}
   document.body.append(host)
   return dispose
 }
