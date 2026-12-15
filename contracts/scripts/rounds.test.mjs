@@ -1,0 +1,166 @@
+import { prepare } from './prepare.mjs'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { createServer } from 'node:net'
+import { setTimeout as delay } from 'node:timers/promises'
+import { Contract, JsonRpcProvider, parseEther } from 'ethers'
+import { deployRound, selectRound, directory, json, network } from './rounds.mjs'
+
+async function setup(t) {
+  const root = mkdtempSync(join(tmpdir(), 'bs-rounds-'))
+  t.after(() => rmSync(root, {recursive: true, force: true}))
+  const server = createServer()
+  server.listen(0, '127.0.0.1')
+  await once(server,'listening')
+  const { port } = server.address()
+  server.close()
+  await once(server,'close')
+  const node = spawn('anvil', ['--silent','--host','127.0.0.1','--port', String(port), '--chain-id','31337'])
+  let failed
+  node.on('error', err => { failed = err })
+  const url = 'http://127.0.0.1:' + port
+  t.after(() => node.kill())
+  for (let i = 0; i < 100; ++i) {
+    if (failed) throw failed
+    if (node.exitCode !== null) throw Error('Anvil startup failed')
+    try {
+      const r = await fetch(url, {method:'POST', headers:{'content-type':'application/json'},
+        body: JSON.stringify({jsonrpc:'2.0',method:'eth_chainId',params:[],id:1})})
+      if ((await r.json()).result === '0x7a69') {
+        const provider = new JsonRpcProvider(url, undefined, {batchMaxCount:1, cacheTimeout:-1, pollingInterval:40})
+        t.after(() => provider.destroy())
+        return {provider, root}
+      }
+    } catch {}
+    await delay(40)
+  }
+  throw Error('Anvil did not start')
+}
+
+test('two full deployments, same wallet, old pending request, rewards and crop isolated', {timeout:120000}, async t => {
+  const {provider, root} = await setup(t)
+  const admin = await provider.getSigner(0)
+  const player = await provider.getSigner(1)
+  const who = await player.getAddress()
+  await assert.rejects(network(provider,'sepolia'), /Wrong chain/)
+  assert.throws(() => directory('local','../path', root), /Invalid round/)
+  const send = async promise => assert.equal((await (await promise).wait()).status, 1)
+  async function fresh(tag, token) {
+    const m = await deployRound(admin, 'local', tag, {root})
+    const path = directory('local', tag, root)
+    const abi = json(join(path.dir,'abi.json'))
+    const a = m.addresses
+    const c = Object.fromEntries(Object.keys(a).map(k =>
+      [k,new Contract(a[k], abi[k], k==='Wrapper' ? admin : player)]))
+    assert.equal(json(path.active).roundId, m.roundId)
+    assert.equal(await c.Genesis.seatsLeft(),13n)
+    assert.equal(await c.Genesis.active(who),false)
+    assert.equal(await c.Seed.balanceOf(who),0n)
+    assert.equal(await c.FarmItems.balanceOf(who,4000),0n)
+    await send(c[token].faucet())
+    const [price,version] = await c.Genesis.quotes(a[token])
+    await send(c[token].approve(a.Genesis,price))
+    await send(c.Genesis.activate(a[token],price,version))
+    assert.equal(await c[token].balanceOf(a.Treasury),1000000n)
+    assert.equal(await c.Seed.balanceOf(who),parseEther('1000'))
+    await send(c.Genesis.requestDraw(0))
+    assert.equal(await c.RoundRandomness.vrfId(a.Genesis,1),1n)
+    t.diagnostic(tag + ' ' + m.receipts.length + ' deployment tx, gas ' +
+      m.receipts.reduce((sum,r) => sum + BigInt(r.gas), 0n))
+    return {m,c,path}
+  }
+  async function resolve(c,id,word,kind) {
+    await send(c.Wrapper.answer(id,word, {gasLimit:500000}))
+    assert.equal((await c.RoundRandomness.requests(id)).state,3n)
+    if (kind===0) await send(c.Genesis.settleCharacters())
+    await send(c.Genesis.claim(kind))
+  }
+  const a = await fresh('ui-001','MockUSDC')
+  const snapshot = await provider.send('evm_snapshot',[])
+  const b = await fresh('ui-002','MockUSDT')
+  assert.notEqual(a.m.roundId,b.m.roundId)
+  for (const key of Object.keys(a.m.addresses)) assert.notEqual(a.m.addresses[key],b.m.addresses[key])
+  await resolve(b.c,1,12,0)
+  assert.equal(await b.c.GenesisCharacters.ownerOf(12),who)
+  assert.equal((await a.c.RoundRandomness.requests(1)).state,1n)
+  await resolve(a.c,1,0,0)
+  assert.equal(await a.c.GenesisCharacters.ownerOf(0),who)
+  await send(a.c.Genesis.requestDraw(1))
+  await resolve(a.c,2,95,1)
+  assert.equal(await a.c.GenesisProperties.balanceOf(who,1002),1n)
+  await send(a.c.Genesis.requestDraw(2))
+  await resolve(a.c,3,0,2)
+  await send(a.c.Homestead.equip(2,2000))
+  await send(a.c.Seed.approve(a.m.addresses.Homestead,parseEther('5')))
+  await send(a.c.Homestead.buy(3000,1))
+  await send(a.c.Homestead.plant(0,0))
+  await provider.send('anvil_mine',['0x78'])
+  await send(a.c.Homestead.harvest(0))
+  assert.equal(await a.c.FarmItems.balanceOf(who,4000),3n)
+  assert.equal(await b.c.FarmItems.balanceOf(who,4000),0n)
+  assert.equal(await b.c.Seed.balanceOf(who),parseEther('1000'))
+  const use = (tag,activate=true) => selectRound(provider,'local',tag,activate,root)
+  const before = await provider.getTransactionCount(admin.address)
+  await assert.rejects(deployRound(admin,'local','ui-001',{root}), /already reserved/)
+  await use('ui-001',false)
+  assert.equal(json(a.path.active).roundId,b.m.roundId)
+  await use('ui-001')
+  assert.equal(json(a.path.active).roundId,a.m.roundId)
+  assert.equal(await provider.getTransactionCount(admin.address),before)
+  mkdirSync(directory('local','unfinished',root).dir)
+  await assert.rejects(use('unfinished'), /incomplete/)
+  const abiPath = join(b.path.dir,'abi.json')
+  const saved = readFileSync(abiPath)
+  writeFileSync(abiPath, '{}')
+  await assert.rejects(use('ui-002'),/ABI checksum/)
+  writeFileSync(abiPath,saved)
+  writeFileSync(b.path.manifest,JSON.stringify({...b.m,roundId:a.m.roundId}))
+  await assert.rejects(use('ui-002'),/Stale round/)
+  writeFileSync(b.path.manifest,JSON.stringify(b.m))
+  await provider.send('anvil_setCode',[b.m.addresses.Marketplace,'0x6000'])
+  await assert.rejects(use('ui-002'),/Runtime code changed/)
+  assert.equal(json(a.path.active).roundId,a.m.roundId)
+  // Simulate resetting Anvil and reusing nonces. Addresses repeat but roundId must differ.
+  assert.equal(await provider.send('evm_revert',[snapshot]),true)
+  const replacement = await deployRound(admin,'local','reset',{root})
+  assert.equal(replacement.addresses.Genesis,b.m.addresses.Genesis)
+  await assert.rejects(use('ui-002'),/Stale round/)
+  assert.equal(json(a.path.active).roundId,replacement.roundId)
+  await use('ui-001')
+  assert.equal((await a.c.RoundRandomness.requests(1)).state,1n)
+})
+
+
+test('prepare a playable local farm once, then fill one unit from a second wallet', {timeout:90000}, async t => {
+  const {provider, root} = await setup(t)
+  const admin = await provider.getSigner(0)
+  const buyer = await provider.getSigner(2)
+  const m = await deployRound(admin,'local','preview',{root})
+  const a = m.addresses
+  const abi = json(join(directory('local','preview',root).dir,'abi.json'))
+  const at = name => new Contract(a[name],abi[name],buyer)
+  await assert.rejects(prepare(provider,'sepolia','preview',root), /local Anvil/)
+  const {grower} = await prepare(provider,'local','preview',root)
+  await assert.rejects(prepare(provider,'local','preview',root), /fresh local/)
+  assert.equal(await at('Genesis').admitted(),2n)
+  assert.equal(await at('Seed').balanceOf(grower),parseEther('979'))
+  assert.equal(await at('GenesisCharacters').ownerOf(0),grower)
+  const home = at('Homestead')
+  assert.equal((await home.inspect(grower,1)).mature,true)
+  const tended = await home.inspect(grower,2)
+  assert.equal(tended.mature,false)
+  assert(tended.bed.watered && tended.bed.fertilized)
+  assert.equal((await home.inspect(grower,3)).bed.watered,false)
+  assert.equal(await at('Marketplace').status(1),1n)
+  await (await at('Seed').approve(a.Marketplace,parseEther('3'))).wait()
+  await (await at('Marketplace').buy(1,1,parseEther('3'),buyer.address)).wait()
+  assert.equal(await at('FarmItems').balanceOf(buyer.address,4000),1n)
+  assert.equal(await at('FarmItems').balanceOf(grower,4000),2n)
+  assert.equal(await at('Seed').balanceOf(grower),parseEther('981.94'))
+  assert.equal(await at('Seed').balanceOf(a.Treasury),parseEther('21.06'))
+})

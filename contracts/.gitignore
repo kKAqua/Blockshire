@@ -3,3 +3,9 @@ cache/
 out/
 broadcast/
 .env*
+deployments/
+.anvil/
+*.keystore
+keystores/
+*.env
+*.log
