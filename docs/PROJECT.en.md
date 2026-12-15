@@ -34,11 +34,11 @@ Wild encounters are possible only in compatible climates after strict farming co
 
 ## Progress and acceptance
 
-[White paper v0.8, sections 32–48](MECHANICS.en.md#s32) · [Contracts and reproduction](https://github.com/kKAqua/Blockshire/tree/0636d7d686be8e77116a45841e4b8dec3ef11a8a/contracts) · [Development record](https://github.com/kKAqua/Blockshire/pull/1)
+[White paper v0.9, sections 32–52](MECHANICS.en.md#s32) · [Contracts and reproduction](https://github.com/kKAqua/Blockshire/tree/684f6cc6169407cee14206d6675d1af57e8d26d3/contracts) · [Development record](https://github.com/kKAqua/Blockshire/pull/1)
 
 1. M1–M3 cover local admission, draws, cross-generation equipment and 16 crops across 48 crop and climate pairs.
 2. M4 covers 11 breeds, 15 monster species, timed taming, three slots, transfer checkpoints and buybacks. Six race effects are active. The Mythic replay covers 2,000 wheat harvests, cross-region gifts, M005 taming and transfer.
 3. M5 covers the shop, both buybacks and the player market. The local fee is 2% of cumulative order volume. See [sections 44–48](MECHANICS.en.md#s44) for two-wallet settlement.
-4. M6 will integrate verifiable randomness and outage recovery, verify permissions and reserves, and publish Base Sepolia addresses, ABIs and replay scripts. The client and public deployment are pending.
+4. M6 covers [repeat deployments, wallet reuse and local fixtures](MECHANICS.en.md#s49). The relay passed simulated callback tests. Base Sepolia checks were read-only. Public deployment, live fulfillment, fee measurement and the client remain pending.
 
-72 Solidity tests and three JavaScript checks passed locally with mock assets and chosen random values. The 13-unit house and farm caps, 1 SEED fertilizer, new crop and breed prices, weather and spawn rates are test settings. Missing random responses can still lock a farm and a pet slot.
+80 Solidity tests, three growth checks and two Anvil integration tests passed locally with mock assets and chosen random values. The 13-unit house and farm caps, 1 SEED fertilizer, new crop and breed prices, weather and spawn rates are test settings. Missing random responses can still lock a farm and a pet slot.
