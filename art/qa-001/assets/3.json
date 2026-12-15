@@ -1,0 +1,27 @@
+{
+  "name": "Blockshire #3 - Luna",
+  "description": "Blockshire Genesis character. Off-chain artwork for Base Sepolia qa-001.",
+  "image": "ipfs://bafkreidukmjtu4gylbevony3hbgc6daxjryasaj5cknpwuglqb52uszh7u",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": 1
+    },
+    {
+      "trait_type": "Race ID",
+      "value": 3
+    },
+    {
+      "trait_type": "Race",
+      "value": "Lunari"
+    },
+    {
+      "trait_type": "Character",
+      "value": "Luna"
+    },
+    {
+      "trait_type": "Gender",
+      "value": "Female"
+    }
+  ]
+}

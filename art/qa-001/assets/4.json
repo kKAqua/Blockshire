@@ -1,0 +1,27 @@
+{
+  "name": "Blockshire #4 - Orion",
+  "description": "Blockshire Genesis character. Off-chain artwork for Base Sepolia qa-001.",
+  "image": "ipfs://bafkreigkxaswb34xfzzkcf6kouwtxn4hny7zzo7dfzxt25wcqqh6habqiq",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": 1
+    },
+    {
+      "trait_type": "Race ID",
+      "value": 4
+    },
+    {
+      "trait_type": "Race",
+      "value": "Astravian"
+    },
+    {
+      "trait_type": "Character",
+      "value": "Orion"
+    },
+    {
+      "trait_type": "Gender",
+      "value": "Male"
+    }
+  ]
+}

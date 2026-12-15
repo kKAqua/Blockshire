@@ -1,0 +1,27 @@
+{
+  "name": "Blockshire #1 - Elowen",
+  "description": "Blockshire Genesis character. Off-chain artwork for Base Sepolia qa-001.",
+  "image": "ipfs://bafkreict7jjoh7z6x3whnmcgmwydgnvyn75xpquh4dffmvfspixx7uduoe",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": 1
+    },
+    {
+      "trait_type": "Race ID",
+      "value": 1
+    },
+    {
+      "trait_type": "Race",
+      "value": "Sylvan"
+    },
+    {
+      "trait_type": "Character",
+      "value": "Elowen"
+    },
+    {
+      "trait_type": "Gender",
+      "value": "Female"
+    }
+  ]
+}

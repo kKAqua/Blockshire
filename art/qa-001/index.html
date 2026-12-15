@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blockshire · 十三位始祖</title>
+<style>
+*{box-sizing:border-box}
+body{background:#181523;color:#f8edd9;margin:0;font:15px/1.5 system-ui,sans-serif}
+main{max-width:1120px;margin:auto;padding:32px 5vw 48px}
+header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+header{padding-bottom:15px;border-bottom:1px solid #40394e}
+b,small,code,em{font:600 12px/1.6 ui-monospace,monospace;color:#d4c4ec;letter-spacing:.06em}
+header b{color:#ffcb74;font:bold 20px/1.3 Georgia,serif;letter-spacing:.13em}
+h1{font-size:clamp(26px,4vw,42px);margin:26px 0 4px}
+p{color:#cac1d7;margin:0 0 20px}
+button,a{color:inherit;font:inherit;cursor:pointer}
+button{background:#2c253e;border:1px solid #574966;border-radius:6px;padding:7px 13px}
+button:hover,button:focus-visible,a:focus-visible{outline:2px solid #ffcc76;outline-offset:2px}
+#grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;margin:20px 0 30px}
+#grid button{position:relative;padding:0 0 12px;border:1px solid #433854;overflow:hidden;background:#292136}
+img{width:100%;aspect-ratio:1;object-fit:contain;display:block;image-rendering:pixelated}
+#grid img{padding:5% 6% 1%}
+#grid strong{font:700 19px/1.4 Georgia,serif;display:block;letter-spacing:.01em}
+#grid span{color:#c9bdd8;font-size:13px}
+#grid small{color:#f6c979}
+#grid button:nth-child(11){grid-column:2}
+em{font-style:normal;color:#aee4c2}
+footer{border-top:1px solid #40394e;padding-top:20px;color:#c9bdd8;font-size:13px}
+dialog{background:#292136;border:1px solid #756095;border-radius:10px;color:inherit;padding:20px;width:min(400px,94vw)}
+dialog::backdrop{background:#100c19d9}
+dialog h2{margin:0 0 3px}
+dialog img{max-width:260px;margin:auto}
+dialog code{display:block;overflow-wrap:anywhere;font-weight:400;letter-spacing:0;padding:6px 0 16px}
+dialog p{margin-bottom:6px}
+a{color:#ffce76}
+@media(max-width:760px){#grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}#grid button:nth-child(11){grid-column:auto}#grid button:last-child{grid-column:2}}
+@media(max-width:490px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding-top:18px}#grid button:last-child{grid-column:auto}header{gap:5px}}
+</style>
+<main>
+<header><b>BLOCKSHIRE</b><small>BASE SEPOLIA &nbsp; / &nbsp; QA-001</small></header>
+<h1>十三位始祖</h1>
+<p>选择角色查看种族和 IPFS 地址。图鉴展示全部设计，不代表已经铸造。</p>
+<nav><em id="state" aria-live="polite">本地预览 · 13 张</em><button id="check">通过 IPFS 核对图片</button></nav>
+<section id="grid" aria-label="创世人物"></section>
+<footer><span>第一代 · 角色编号 0–12</span><a id="chain" target="_blank" rel="noopener noreferrer">在 BaseScan 查看合约 ↗</a></footer>
+</main>
+<dialog id="info" aria-labelledby="name">
+<nav><h2 id="name"></h2><button id="close" aria-label="关闭">关闭</button></nav>
+<img id="portrait" alt="">
+<p id="identity"></p>
+<small>IPFS · PNG</small><code id="ipfs"></code>
+<nav><a id="png">保存 PNG</a><a id="json">保存 JSON</a></nav>
+</dialog>
+<script src="founders.js"></script>
+<script>
+const api = window.BlockshireGenesis
+const byId = id => document.getElementById(id)
+const context = id => ({...api.deployment, tokenId:id})
+byId('chain').href = 'https://sepolia.basescan.org/address/' + api.deployment.contract
+const images = api.characters.map(({id}) => {
+  const person = api.lookup(context(id))
+  const btn = document.createElement('button')
+  const img = document.createElement('img')
+  img.src = './assets/' + id + '.png'
+  img.alt = person.name
+  const name = document.createElement('strong')
+  name.textContent = person.name
+  const label = document.createElement('span')
+  label.textContent = ' · ' + person.zh
+  const num = document.createElement('small')
+  num.textContent = '#' + String(id).padStart(2,'0')
+  btn.append(img,name,num,label)
+  btn.onclick = () => {
+    byId('name').textContent = '#' + id + ' ' + person.name
+    byId('portrait').src = img.src
+    byId('portrait').alt = person.name
+    byId('identity').textContent = person.zh + ' · ' + person.race + ' · ' + (person.sex === 'Male' ? '男' : '女')
+    byId('ipfs').textContent = person.image
+    for (const ext of ['png','json']) {
+      byId(ext).href = './assets/' + id + '.' + ext
+      byId(ext).download = id + '.' + ext
+    }
+    byId('info').showModal()
+  }
+  byId('grid').append(btn)
+  return img
+})
+byId('close').onclick = () => byId('info').close()
+byId('check').onclick = async () => {
+  byId('check').disabled = true
+  let hits = 0
+  byId('state').textContent = '正在通过 ipfs.io 检查 13 张图片…'
+  try {
+    await Promise.all(images.map(async (img,id) => {
+      const result = await api.loadImage(context(id), {gateway:'https://ipfs.io',timeout:9500})
+      const old = img.src
+      img.src = result.src
+      if (result.source === 'ipfs') hits++
+      if (old.startsWith('blob:')) URL.revokeObjectURL(old)
+    }))
+    byId('state').textContent = 'IPFS 校验通过 ' + hits + ' / 13 · 使用本地副本 ' + (13-hits) + ' 张'
+  } finally { byId('check').disabled = false }
+}
+</script>
+</html>
