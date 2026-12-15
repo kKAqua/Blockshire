@@ -8,6 +8,7 @@ import {MockDollar, MockSource} from "./Fixtures.sol";
 
 interface FarmVM {
     function roll(uint256) external;
+    function getBlockNumber() external view returns (uint256);
     function startPrank(address) external;
     function stopPrank() external;
     function expectRevert(bytes4) external;
@@ -56,7 +57,7 @@ abstract contract FarmScenario {
         home.buy(3000, count);
         for (uint256 i; i < count; ++i) {
             home.plant(0, 0);
-            vm.roll(block.number + 225);
+            vm.roll(vm.getBlockNumber() + 225);
             home.harvest(0);
         }
         vm.stopPrank();
