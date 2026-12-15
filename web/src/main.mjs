@@ -11,6 +11,7 @@ import {loadFarm,renderFarm} from './farm.mjs'
 import {loadWildlife,renderWildlife} from './wildlife.mjs'
 import {loadMarket,renderMarket} from './market.mjs'
 import {createWorld} from './world.mjs'
+import {selectDraw,packState} from './draw-state.mjs'
 
 const $=id=>document.getElementById(id)
 const dialog=$('dialog'),panel=$('panel'),stage=$('stage'),map=$('world')
@@ -172,6 +173,7 @@ setInterval(()=>{
 window.addEventListener('pagehide',()=>{if(session?.wallet.localGame)reset()})
 
 function reset(){
+  stopPack()
   unlisten();unlisten=()=>{}
   if(session?.wallet.localGame)session.wallet.lock()
   seq++;login++;session?.provider.destroy();ctx=session=data=null;tab='';actions=[];choices.clear();review=null
@@ -231,6 +233,47 @@ function zone(){
   $('zone').innerHTML=(indoor?art.nft('house',ctx.equipment.house).nameZh:regionNames[tab][f-2000])+
     (tab==='farm'&&ctx.equipment.house?'<button data-do="door" class="text">'+(indoor?'返回农场':'进入小屋')+'</button>':'')
 }
+// The pack only presents a verified draw. Wallet actions still go through preview/submit.
+let pack=null
+function stopPack(){
+  const active=pack
+  pack=null
+  active?.stop?.()
+}
+async function presentPack(mode='auto'){
+  const draw=tab==='draw'&&ctx?.verified&&!dirty&&selectDraw(data.draws,ui.get('draw')).chosen
+  const state=draw&&packState(ctx,draw)
+  if(pack&&pack.key!==state?.key)stopPack()
+  if(!state?.key||modal||sending||document.hidden)return
+  if(mode==='skipPack'){
+    stopPack()
+    state.reveal()
+    render()
+    return
+  }
+  if(pack||(mode==='auto'&&!state.auto))return
+  const active=pack={key:state.key}
+  try{
+    const {openPack}=await import('./pack/show.mjs')
+    if(pack!==active)return
+    if(modal||sending||document.hidden){stopPack();return}
+    active.stop=openPack({
+      ids:[draw.id],
+      onReveal(){if(pack===active)state.reveal()},
+      onExit(){
+        if(pack!==active)return
+        pack=null
+        render()
+      }
+    })
+    state.shown()
+  }catch{
+    if(pack!==active)return
+    pack=null
+    state.shown()
+    notify(state.visible?'拆包动画暂时无法加载。':'拆包动画暂时无法加载。可跳过动画查看结果。')
+  }
+}
 function render(){
   if(!ctx||!data)return
   actions=[]
@@ -278,6 +321,7 @@ function render(){
   $('hint').textContent=hint
   if(side!==panel.dataset.last){panel.innerHTML=side;panel.dataset.last=side}
   panel.setAttribute('aria-busy','false')
+  if(tab==='draw'||pack)presentPack()
 }
 async function refresh(want=tab,quiet=false){
   if(!session||sending)return
@@ -308,6 +352,7 @@ async function refresh(want=tab,quiet=false){
     if(modal==='journal')show('journal','交易记录',history(ctx))
   }catch(e){
     if(n!==seq)return
+    stopPack()
     dirty=true;actions=[]
     if(!map.hidden)world.pause()
     map.hidden=true;$('zone').hidden=true;stage.hidden=false;stage.dataset.last='';stage.innerHTML='<h2>等待读取领地</h2>'
@@ -359,6 +404,7 @@ async function submit(){
   }
 }
 async function click(e){
+  if(pack?.stop)return
   const b=e.target.closest('button')
   if(!b||b.disabled)return
   const d=b.dataset
@@ -370,6 +416,7 @@ async function click(e){
     return
   }
   if(!registry)return
+  if(d.do==='openPack'||d.do==='skipPack')return presentPack(d.do)
   if(d.player)return playerSubmit(b)
   if('wallet'in d)return connect(Number(d.wallet))
   if('switch'in d)return connect(Number(d.switch),true)
@@ -419,7 +466,7 @@ document.addEventListener('click',e=>click(e).catch(e=>fail(e)))
 document.addEventListener('change',e=>{if(e.target.dataset.choiceKey)select(e.target.dataset.choiceKey,e.target.value)})
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input[data-choice-key]'))e.target.blur();if(e.key==='Enter'&&e.target.matches('input[type=password]'))$('body').querySelector('[data-player]')?.click()})
 function poll(){
-  if(document.hidden||!session||reading||sending||dirty||modal&&modal!=='journal'||document.activeElement.matches('[data-choice-key]'))return
+  if(document.hidden||!session||reading||sending||dirty||pack?.stop||modal&&modal!=='journal'||document.activeElement.matches('[data-choice-key]'))return
   const delay=entries(session.account).some(r=>r.state==='pending')?2200:tab==='draw'?6500:15000
   if(Date.now()-lastRead>delay)refresh(tab,true)
 }

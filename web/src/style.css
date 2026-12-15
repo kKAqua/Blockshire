@@ -101,6 +101,12 @@ aside{overflow:auto;scrollbar-width:thin;scrollbar-color:#64816a transparent;max
 .deal .collectible{display:flex;flex-direction:column;width:29%;aspect-ratio:3/4;padding:1.5%;background:linear-gradient(135deg,#336650,#153e37);border:3px solid #8f7147;box-shadow:0 0 0 3px #32251b,inset 0 0 0 3px #416d4e,0 6px #362e1f;color:#ffe4a1;font-size:clamp(11px,1.32vw,20px);gap:.25em}
 .deal .collectible.selected{border-color:#ffdf78;box-shadow:0 0 0 3px #66371f,inset 0 0 0 3px #e99536,0 0 22px #ffed8899;transform:translateY(-5px)}
 .deal .revealed{animation:reveal .5s ease-out}
+.draws .collectible{transition:transform .18s ease,filter .18s ease}
+.draws .collectible.sealed{background:radial-gradient(ellipse at 50% 40%,#946b31,#303c32 66%);border-color:var(--gold)}
+.draws .sealed img{animation:bob 2.4s ease-in-out infinite;filter:drop-shadow(0 0 9px #ffc4519e)}
+.draws .sealed small{color:var(--gold)}
+.draws .revealed{animation:none}
+@media(hover:hover){.draws .collectible:hover:enabled{transform:translateY(-7px)}}
 .collectible img{width:92%;height:64%;max-height:15vw;object-fit:contain;image-rendering:pixelated}
 .collectible small{font-size:.73em;color:#f7f1cc}
 @keyframes reveal{from{transform:scaleX(.1)}}
@@ -130,6 +136,8 @@ summary{cursor:pointer}
 details[open] summary{margin-bottom:7px}
 .code{font:12px/1.65 ui-monospace,monospace;overflow-wrap:anywhere;user-select:all}
 @media(max-width:960px){
+  .deck:has(.draws) #latest{order:5}
+  .screen:has(.draws){min-height:194px}
   .deck{grid-template-columns:1fr}.left{display:contents}.screen{order:1}.meta{order:2;margin:0}aside{order:4;max-height:none;min-height:0}#latest{order:3}#latest:empty{display:none}
   #game{max-width:790px}.deck{gap:13px}.collectible img{max-height:22vw} .deal .collectible{font-size:clamp(12px,2.5vw,17px)}.welcome h1{width:81vw}.menu{margin-bottom:27svh}
 }

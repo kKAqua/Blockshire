@@ -11,7 +11,7 @@ const font={
  r:['11011','11111','11000','11000','11000','11000'],
  e:['011110','110011','111111','110000','110011','011110']
 }
-function lettering(canvas){
+export function lettering(canvas){
   const ctx=canvas.getContext('2d')
   const cells=[]
   let x0=0,sprout

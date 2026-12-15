@@ -1,6 +1,7 @@
 import {formatUnits} from '../public/ethers.min.js'
 import {explorer} from './chain.mjs'
 import {labels} from './progress.mjs'
+import {selectDraw,packState} from './draw-state.mjs'
 
 export const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
 export const short=s=>s.slice(0,6)+'…'+s.slice(-4)
@@ -40,10 +41,11 @@ export function admissionView(ctx,d,ui){
 }
 export function drawView(ctx,d,ui,art){
   const {draws,budget}=d
-  const next=draws.find(v=>v.status!==4)?.i??2
-  const chosen=draws[Number(ui.get('draw',String(next)))]||draws[next]
-  const {i,status,id,key,local}=chosen
-  const label=labels[i],focus=status>=3?asset(art,i,id):null
+  const {chosen,next}=selectDraw(draws,ui.get('draw'))
+  const {i,id,key,local}=chosen
+  const faces=draws.map(v=>packState(ctx,v).visible?asset(art,v.i,v.id):null)
+  const label=labels[i],focus=faces[i]
+  const caption=v=>v.status===3&&!faces[v.i]?'待拆包':stateNames[v.next]
   let act=''
   const earlier=draws.slice(0,i).find(v=>v.status!==4)
   let description=['从未分配的创世角色中抽取一位，每个编号只有一份。','随机获得小木屋、洋房或神秘树屋。','抽取农场，决定可种作物、牧场和秘境。'][i]
@@ -59,6 +61,9 @@ export function drawView(ctx,d,ui,art){
   }else if(chosen.next==='settleCharacters'){
     description='结果已送达，结算后可以翻开角色卡。'
     act=ui.action('结算创世角色','Genesis','settleCharacters',[],{detail:'按请求顺序结算已经收到结果的角色，结算后还需领取。'})
+  }else if(chosen.next==='claim'&&!focus){
+    description='链上结果已确定。拆包无需签名，查看后再领取。'
+    act='<button data-do="openPack">拆开'+label+'卡包</button><button class="secondary" data-do="skipPack">跳过动画，查看结果</button>'
   }else if(chosen.next==='claim'){
     description='抽取完成。领取后会把这份资产铸造到当前钱包。'
     act=ui.action('领取'+focus.nameZh,'Genesis','claim',[i],{detail:'领取 '+focus.nameZh+' #'+id+' 到已连接的钱包。'})
@@ -66,14 +71,16 @@ export function drawView(ctx,d,ui,art){
     description=chosen.owned?'已在当前钱包核对到这份资产。':'此资产领取过，当前钱包未持有。'
     act=draws.some(v=>v.status!==4)?ui.choose('继续 · '+labels[next],'draw',next):go('前往装配','gear')
   }
+  if(focus)act+='<button class="secondary" data-do="openPack">重播拆包</button>'
   const cards=draws.map(v=>{
-    const a=v.status>=3?asset(art,v.i,v.id):null
-    return '<button class="collectible '+(i===v.i?'selected ':'')+(a?'revealed':'')+'" data-key="draw" data-value="'+v.i+'">'+
-      (a?pict(a):icon(backIcons[v.i]))+'<span>'+(a?esc(a.nameZh):labels[v.i])+'</span><small>'+stateNames[v.next]+'</small></button>'
+    const a=faces[v.i],sealed=v.status===3&&!a,selected=i===v.i
+    const target=selected&&sealed?'data-do="openPack"':'data-key="draw" data-value="'+v.i+'"'
+    return '<button class="collectible '+(selected?'selected ':'')+(a?'revealed':sealed?'sealed':'')+'" '+target+'>'+
+      (a?pict(a):icon(backIcons[v.i]))+'<span>'+(a?esc(a.nameZh):labels[v.i])+'</span><small>'+caption(v)+'</small></button>'
   }).join('')
-  return {stage:'<h2>创世之礼</h2><div class="deal">'+cards+'</div>',
+  return {stage:'<h2>创世之礼</h2><div class="deal draws">'+cards+'</div>',
     panel:'<div class="stack">'+line('已领取',draws.filter(v=>v.status===4).length+' / 3')+
-      '<div class="box stack">'+line(label,focus?esc(focus.nameZh)+' #'+id:stateNames[chosen.next])+'<p>'+description+'</p>'+act+'</div>'+
+      '<div class="box stack">'+line(label,focus?esc(focus.nameZh)+' #'+id:caption(chosen))+'<p>'+description+'</p>'+act+'</div>'+
       (local?'<details><summary>抽卡请求 #'+local+' · '+['','等待回调','结果缓存','已送达'][chosen.relay]+'</summary>VRF 编号<div class="code">'+key+'</div></details>':'')+
       '<small>共享随机数余额 '+money(budget)+' 测试 ETH。请求会消耗本轮预算，等待期间无需再次签名。</small></div>'}
 }
@@ -111,7 +118,7 @@ export function atlas(art,kind){
 }
 export const help='<div class="stack"><h3>01　创建或连接测试账户</h3><p>在浏览器里创建测试账户并保存加密备份，或连接已有钱包。点击账户复制地址，领取少量 Base Sepolia（84532）测试 ETH 支付 Gas。切勿使用真实资金或输入私钥、助记词。</p>'+gasGuide+
 '<h3>02　领取入场币并激活</h3><p>选 MockUSDC 或 MockUSDT，领币、授权 1 枚并激活。钱包获得 1,000 SEED，永久使用本轮的一个席位。只需选择一种币。</p>'+
-'<h3>03　抽取三件创世资产</h3><p>从角色开始，等随机结果送达后结算并领取。再分别抽取和领取小屋、农场。若提示等待回调，可以关闭游戏，稍后用同一个钱包继续。</p>'+
+'<h3>03　抽取三件创世资产</h3><p>先抽取角色并在结果送达后结算，再拆包查看并领取。随后分别抽取和领取小屋、农场。拆包、跳过和重播都不会重新抽取。等待回调时可随时离开，用同一个钱包继续。</p>'+
 '<h3>04　种下第一粒小麦</h3><p>前往「我的装配」，依次装上角色、小屋和农场。选一块空地，授权 5 SEED 后购买小麦种子，再点播种。区块推进时作物会生长，采摘后可在背包查看收获。</p>'+
 '<h3>05　走进牧场和秘境</h3><p>点地图行走、进屋或选地。点过地图后也能用 WASD 移动，E 互动，Esc 出屋。牧场可用作物喂养动物，秘境可驯服宠物，集市支持玩家之间交易。</p>'+
 '<small>本轮使用测试资产，回收取决于池内余额。操作记录保存在当前浏览器，游戏进度以合约为准。</small></div>'
