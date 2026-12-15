@@ -72,7 +72,16 @@ export function bindAssets(manifest,manifestURL) {
       room:structuredClone(room)
     }
   }
-  return {get,house,nft,url:key=>get(key).url,keys:()=>[...table.keys()]}
+  // Resolve all three spaces with one contract farm ID. No ownership is inferred here.
+  function region(farmId){
+    if(!['number','string','bigint'].includes(typeof farmId))throw RangeError('Unknown farm ID')
+    const record=manifest.regions?.farms.find(f=>String(f.farmId)===String(farmId))
+    if(!record)throw RangeError('Unknown farm ID')
+    const {farm,ranch,encounter,...layout}=record
+    return {...structuredClone(layout),world:[...manifest.regions.world],
+      farm:get(farm),ranch:get(ranch),encounter:get(encounter)}
+  }
+  return {get,house,nft,region,url:key=>get(key).url,keys:()=>[...table.keys()]}
 }
 export async function loadAssets(location=new URL('./manifest.json',import.meta.url)){
   const url=new URL(location,import.meta.url)

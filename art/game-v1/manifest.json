@@ -982,8 +982,9 @@
   "extras": {
     "preview.game": {
       "path": "preview/Blockshire-Dragons.html",
-      "name": "离线试玩",
-      "sha": "4ae989bad463fc2db860b6943b0343ffc91328ab"
+      "name": "离线试玩 · 农场装配、牧场与秘境",
+      "sha": "91793ff988e631b647e539ca70c5124cf5892c70",
+      "sourceAndPreviewHash": "1d46b48b3aa439c6ad8d7a82bd5f2a31f51ed9852fd81a7a9eccd9ad74fb8c09"
     },
     "preview.characters": {
       "name": "13 位角色朝向图",
@@ -1642,6 +1643,34 @@
       "sha": "790b36ce21b754a8c5be0a282971a7e964096b72",
       "width": 1714,
       "height": 1032
+    },
+    "ranch.green-plains": {
+      "name": "风车牧场",
+      "path": "scenes/ranches/green-plains.webp",
+      "width": 1600,
+      "height": 900,
+      "sha": "36e21612c5552e9ae0885836115518afc0046cbf"
+    },
+    "ranch.sunny-coast": {
+      "name": "椰风牧场",
+      "path": "scenes/ranches/sunny-coast.webp",
+      "width": 1600,
+      "height": 900,
+      "sha": "7db5614a5b61a89a56f8bb84828420bf1b98f8fd"
+    },
+    "ranch.frost-highlands": {
+      "name": "雪松牧场",
+      "path": "scenes/ranches/frost-highlands.webp",
+      "width": 1600,
+      "height": 900,
+      "sha": "bf3564ed56fcc0f18aa3e5b20eab2e538f62b2d7"
+    },
+    "preview.ranches": {
+      "name": "牧场与归属农场、秘境",
+      "path": "preview/Ranch-Views.webp",
+      "width": 1994,
+      "height": 2292,
+      "sha": "8390da3a913ada9c6a7a8160f251571c940bd568"
     }
   },
   "catalog": {
@@ -3944,5 +3973,401 @@
       }
     ],
     "carRoot": "bafybeifovhcmqw2aluvzpjyckcvsuceiqqo6vhyaitwewprxg3naju6cfq"
+  },
+  "regions": {
+    "world": [
+      1280,
+      720
+    ],
+    "farms": [
+      {
+        "name": "风车牧场",
+        "slug": "green-plains",
+        "animals": [
+          2,
+          1,
+          0
+        ],
+        "pens": [
+          [
+            162,
+            262,
+            434,
+            482
+          ],
+          [
+            494,
+            262,
+            758,
+            482
+          ],
+          [
+            819,
+            262,
+            1080,
+            482
+          ]
+        ],
+        "land": [
+          [
+            80,
+            208,
+            1128,
+            578
+          ],
+          [
+            128,
+            187,
+            280,
+            262
+          ],
+          [
+            456,
+            155,
+            842,
+            227
+          ],
+          [
+            560,
+            526,
+            664,
+            674
+          ]
+        ],
+        "farmId": 2000,
+        "climate": 1,
+        "farm": "scene.green-plains",
+        "ranch": "ranch.green-plains",
+        "encounter": "scene.firefly-forest",
+        "gates": [
+          [
+            298,
+            549
+          ],
+          [
+            626,
+            549
+          ],
+          [
+            950,
+            549
+          ]
+        ]
+      },
+      {
+        "name": "椰风牧场",
+        "slug": "sunny-coast",
+        "animals": [
+          6,
+          7,
+          4
+        ],
+        "pens": [
+          [
+            154,
+            234,
+            422,
+            454
+          ],
+          [
+            496,
+            234,
+            768,
+            454
+          ],
+          [
+            842,
+            234,
+            1110,
+            454
+          ]
+        ],
+        "land": [
+          [
+            88,
+            190,
+            1144,
+            539
+          ],
+          [
+            462,
+            133,
+            763,
+            238
+          ],
+          [
+            568,
+            507,
+            651,
+            659
+          ]
+        ],
+        "farmId": 2001,
+        "climate": 2,
+        "farm": "scene.sunny-coast",
+        "ranch": "ranch.sunny-coast",
+        "encounter": "scene.tidal-cavern",
+        "gates": [
+          [
+            288,
+            521
+          ],
+          [
+            632,
+            521
+          ],
+          [
+            976,
+            521
+          ]
+        ]
+      },
+      {
+        "name": "雪松牧场",
+        "slug": "frost-highlands",
+        "animals": [
+          8,
+          9,
+          10
+        ],
+        "pens": [
+          [
+            165,
+            248,
+            443,
+            466
+          ],
+          [
+            501,
+            248,
+            776,
+            466
+          ],
+          [
+            834,
+            248,
+            1110,
+            466
+          ]
+        ],
+        "land": [
+          [
+            122,
+            194,
+            1155,
+            566
+          ],
+          [
+            626,
+            163,
+            978,
+            237
+          ],
+          [
+            566,
+            531,
+            683,
+            678
+          ]
+        ],
+        "farmId": 2002,
+        "climate": 3,
+        "farm": "scene.frost-highlands",
+        "ranch": "ranch.frost-highlands",
+        "encounter": "scene.aurora-ruins",
+        "gates": [
+          [
+            304,
+            533
+          ],
+          [
+            639,
+            533
+          ],
+          [
+            972,
+            533
+          ]
+        ]
+      }
+    ],
+    "breeds": [
+      {
+        "id": 0,
+        "name": "鸡",
+        "product": "鸡蛋",
+        "food": "小麦",
+        "price": 20,
+        "blocks": 300,
+        "crop": 0,
+        "qty": 1,
+        "rates": [
+          8,
+          8,
+          10
+        ],
+        "scale": 88
+      },
+      {
+        "id": 1,
+        "name": "奶牛",
+        "product": "牛奶",
+        "food": "玉米",
+        "price": 60,
+        "blocks": 900,
+        "crop": 4,
+        "qty": 2,
+        "rates": [
+          8,
+          10,
+          10
+        ],
+        "scale": 154
+      },
+      {
+        "id": 2,
+        "name": "绵羊",
+        "product": "羊毛",
+        "food": "小麦",
+        "price": 45,
+        "blocks": 750,
+        "crop": 0,
+        "qty": 2,
+        "rates": [
+          10,
+          15,
+          8
+        ],
+        "scale": 123
+      },
+      {
+        "id": 3,
+        "name": "猪",
+        "product": "松露",
+        "food": "土豆",
+        "price": 40,
+        "blocks": 600,
+        "crop": 2,
+        "qty": 2,
+        "rates": [
+          8,
+          10,
+          15
+        ],
+        "scale": 115
+      },
+      {
+        "id": 4,
+        "name": "鸭",
+        "product": "鸭蛋",
+        "food": "小麦",
+        "price": 25,
+        "blocks": 300,
+        "crop": 0,
+        "qty": 1,
+        "rates": [
+          10,
+          8,
+          15
+        ],
+        "scale": 90
+      },
+      {
+        "id": 5,
+        "name": "蜜蜂",
+        "product": "蜂蜜",
+        "food": "草莓",
+        "price": 35,
+        "blocks": 600,
+        "crop": 6,
+        "qty": 1,
+        "rates": [
+          8,
+          10,
+          0
+        ],
+        "scale": 71
+      },
+      {
+        "id": 6,
+        "name": "孔雀",
+        "product": "彩羽",
+        "food": "玉米",
+        "price": 50,
+        "blocks": 900,
+        "crop": 4,
+        "qty": 2,
+        "rates": [
+          15,
+          8,
+          0
+        ],
+        "scale": 128
+      },
+      {
+        "id": 7,
+        "name": "水牛",
+        "product": "水牛奶",
+        "food": "甘蔗",
+        "price": 70,
+        "blocks": 1200,
+        "crop": 7,
+        "qty": 2,
+        "rates": [
+          10,
+          8,
+          0
+        ],
+        "scale": 160
+      },
+      {
+        "id": 8,
+        "name": "羊驼",
+        "product": "羊驼毛",
+        "food": "胡萝卜",
+        "price": 55,
+        "blocks": 900,
+        "crop": 1,
+        "qty": 2,
+        "rates": [
+          10,
+          0,
+          8
+        ],
+        "scale": 119
+      },
+      {
+        "id": 9,
+        "name": "牦牛",
+        "product": "牦牛奶",
+        "food": "土豆",
+        "price": 80,
+        "blocks": 1200,
+        "crop": 2,
+        "qty": 2,
+        "rates": [
+          0,
+          0,
+          8
+        ],
+        "scale": 161
+      },
+      {
+        "id": 10,
+        "name": "驯鹿",
+        "product": "鹿角",
+        "food": "蓝莓",
+        "price": 90,
+        "blocks": 1500,
+        "crop": 12,
+        "qty": 2,
+        "rates": [
+          0,
+          0,
+          8
+        ],
+        "scale": 136
+      }
+    ]
   }
 }

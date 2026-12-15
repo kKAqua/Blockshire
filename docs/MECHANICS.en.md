@@ -200,7 +200,7 @@ Characters and pets move as individual identities. Houses, farms, crops and item
 | SEED | ERC-20 | Starter, sales, trades | Settlement |
 | Character | ERC-721 | Character draw | Identity, talent |
 | House | ERC-1155 | House draw | Interior, storage |
-| Farm | ERC-1155 | Farm draw | Climate, ranch |
+| Farm | ERC-1155 | Farm draw | Climate, ranch and scouting area |
 | Pet | ERC-721 | Claim after a successful tame | Growth boost |
 | Seeds, items | ERC-1155 | Shop or market | Plant, tend |
 | Crops | ERC-1155 | Harvest | Trade, feed |
@@ -219,7 +219,7 @@ SEED is the currency. Seeds and harvested goods use distinct IDs. A wild monster
 
 The [catalog and metadata](../art/game-v1/nft/) distinguish IDs by chain, deployment round and contract. A catalog entry describes an asset type or species template and makes no ownership claim. The test contracts do not point to these IPFS images. The game resolves them through its asset manifest.
 
-> Proposed save keying uses wallet and scene type. Selling a farm transfers one unit. Harvest history, room layout and orders stay with the seller.
+> The game tracks harvests by wallet and farm ID and assigns ranch pens by wallet. Selling a farm transfers one unit. Harvest history, room layout and orders stay with the seller.
 
 <a id="s07"></a>
 
@@ -314,6 +314,20 @@ Players equip a house and a farm separately. All three house types fit every far
 
 Characters keep their outdoor size and walking speed. Click the floor to walk around beds, chairs and shelves. In the manor and treehouse, the camera follows the character, and clicking the minimap sets a destination. The balcony and spiral stairs are decorative for now. Layouts for the remaining scenes are open.
 
+### One equipped farm determines three scenes
+
+The game shows only the equipped farm and its associated ranch and scouting area. All three use the same farm NFT. A player who owns both the Plains and the Highlands and equips 2002 sees only Frostpeak Highlands, Snowpine Ranch and Aurora Ruins.
+
+| Equipped farm ID | Farm | Ranch | Scouting area |
+|---|---|---|---|
+| 2000 | Emerald Plains | Windmill Ranch | Firefly Forest |
+| 2001 | Sunshore Coast | Palm Breeze Ranch | Tidal Cavern |
+| 2002 | Frostpeak Highlands | Snowpine Ranch | Aurora Ruins |
+
+To equip a farm, the player calls [`Homestead.equip(2, farmId)`](https://github.com/kKAqua/Blockshire/blob/3b43a649923b267494284aa636d60abc937f8cb2/contracts/src/Equipment.sol#L30-L47). The contract checks wallet activation, the farm asset type and a positive balance for that ID. Switching farms also requires the [current farm to be free](#s34).
+
+The client reads `Homestead.equipped(player).farm` on entry, on a wallet change, after an equipment transaction confirms and on a `SlotChanged` event for the current wallet’s farm slot. A zero value closes all three entrances and prompts the player to equip a farm. A failed read keeps them closed until a retry succeeds. Scene selection requires no inventory scan.
+
 ### Transfer and switching rules · proposed
 
 | Action | Outcome |
@@ -331,7 +345,7 @@ Characters keep their outdoor size and walking speed. Click the floor to walk ar
 
 [简体中文](MECHANICS.zh-CN.md#s10)
 
-All Genesis farms have nine plots and three pens. Climate affects production periods and eligible animals. The local draws use the weights below.
+Equipping any Genesis farm gives the player access to nine plots and three ranch pens. Climate affects production periods and eligible animals. The local draws use the weights below.
 
 | Attribute | Emerald Plains | Sunshore Coast | Frostpeak Highlands |
 |---|---|---|---|
@@ -487,7 +501,15 @@ Plant Plains wheat at block 1,000 with a target of 120. The character has no spe
 
 [简体中文](MECHANICS.zh-CN.md#s15)
 
-Each farm has three pens. A, B and C indicate high, medium and low suitability. A dash excludes a breed. Section 39 lists feed, prices and cycles.
+Each wallet shares three ranch pens across all farm IDs and copies. The [equipped farm’s climate](#s09) determines which animals can enter a pen and how long production takes after feeding.
+
+![Three ranches alongside their farms and scouting areas in the offline demo](../art/game-v1/preview/Ranch-Views.webp)
+
+[View all three ranches](../art/game-v1/preview/Ranch-Views.webp) · From top to bottom, the rows show Snowpine Ranch, Windmill Ranch and Palm Breeze Ranch. Each row illustrates a separate equipment choice, with the ranch on the left, the farm at upper right and the scouting area at lower right.
+
+### Animal suitability by climate
+
+A, B and C indicate high, medium and low suitability. A dash excludes a breed. [Section 39](#s39) lists feed, prices and cycles.
 
 | Animal | Plains | Coast | Highlands | Output |
 |---|---|---|---|---|
@@ -538,7 +560,7 @@ First check for a free pet slot, an active farm and an existing encounter. Evalu
 
 ### Trigger and expiry
 
-Players may scout once per period. Each wallet has one active visit at a time. The window starts on the arrival callback and excludes the deadline block.
+Movement in the scouting area requires no transaction. A player can call `Wildlife.scout()` at most once per period. The contract uses the equipped farm to determine the region and checks eligibility, cooldown and available pet slots. Each wallet has one active visit at a time. The window starts on the arrival callback and excludes the deadline block.
 
 > Each period lasts 300 blocks. Weather follows the simulated phases in section 40. Refreshes and transfers cannot reset cooldown.
 
@@ -767,11 +789,13 @@ NPC orders can require timed deliveries. Housing and plot upgrades consume SEED 
 
 The proposed top-down pixel farm uses arrow keys or WASD for movement and a pointer for tools and plots. Houses, trees, bridges and water define walkable areas. Local movement responds immediately. Production actions request wallet confirmation.
 
-Select a farm and a house in the [offline demo](../art/game-v1/preview/Blockshire-Dragons.html). Open “NFT 图鉴” to browse complete houses, farms, inventory items, characters and pet species. Click the house or press E at the door to enter. Walk with WASD or the arrow keys, or click the floor. Press E at the south exit or Esc anywhere to return to the front door. Fields, inventory and pets retain their state through the visit. The demo sends no transactions.
+Simulate equipping a farm and choose a house in the [offline demo](../art/game-v1/preview/Blockshire-Dragons.html). Open “NFT 图鉴” to browse complete houses, farms, inventory items, characters and pet species. Click the house or press E at the door to enter. Walk with WASD or the arrow keys, or click the floor. Press E at the south exit or Esc anywhere to return to the front door. Fields, inventory and pets retain their state through the visit. The demo sends no transactions.
+
+Enter the [ranch](#s15) from the farm. Click a fence or press 1, 2 or 3 to walk to its gate. Press E to stable an animal, feed it or collect a product, B to inspect inventory and Esc to return to the farm. On-chain actions enforce pen, feed, climate and production requirements.
 
 ![Three farms on the left and their scouting areas on the right, shown in the offline preview](../art/game-v1/preview/Scene-Overview.webp)
 
-[View all six scenes](../art/game-v1/preview/Scene-Overview.webp) · Each row pairs a farm on the left with its scouting area on the right. These screenshots from the Chinese-language offline preview show a mythic encounter in each region for illustration. Actual encounters follow the [rules in §16](#s16).
+[Compare farms and scouting areas](../art/game-v1/preview/Scene-Overview.webp) · Each row pairs a farm on the left with its scouting area on the right. These screenshots from the Chinese-language offline preview show a mythic encounter in each region for illustration. Actual encounters follow the [rules in §16](#s16).
 
 | View | Visible information | Player action |
 |---|---|---|
@@ -779,6 +803,7 @@ Select a farm and a house in the [offline demo](../art/game-v1/preview/Blockshir
 | Draws | Card, chest and map reveal | Inspect or claim |
 | Home | Regional exterior, floor plan and exit | Enter, move around and return to the farm |
 | Field | Stage, blocks left, boosts | Plant, tend, harvest |
+| Ranch | Three pens, livestock, feed and blocks remaining | Stable, feed, collect or remove |
 | Toolbar | Seed, fertilizer, balance | Select tool or inventory |
 | Encounter | Species, deadline, cost, odds | Feed and check result |
 | Pet profile | Series, birth block, tamer | Inspect, list or redeem |
@@ -1014,7 +1039,7 @@ A separate occupancy flag makes character #0 selectable. Later characters begin 
 |---|---|
 | Transfer active character | Settle up to nine plots at the old rate, then clear the slot. |
 | Transfer one duplicate | Keep the slot and production if another identical unit remains. |
-| Send final active unit | Revert while planted. Release after harvest. |
+| Switch farms, unequip or transfer the last equipped unit | Crops in the field, occupied pens and visits in Scouting, Visiting or Feeding block the change. A Won encounter awaiting claim leaves the farm unlocked. |
 | Send last idle property | Clear that slot. The recipient can equip it separately. |
 | Operator batch transfer | Check final balances even for repeated IDs in the batch. |
 
@@ -1182,6 +1207,8 @@ A wallet has three slots. Scouting reserves one through random delivery and clai
 | Feeding | fulfill | Food spent. Retry a loss only within both limits. |
 | Won | claimPet | The original wallet can retry rejected delivery. |
 
+The original wallet retains the right to claim the pet. The client keeps a separate `claimPet()` entry outside the farm scenes, even after the player switches farms or transfers the last farm unit.
+
 ### Late delivery
 
 A feed accepted before expiry may settle later. After 600 blocks, retry signals the original request state without taking more food or buying another word. Generation changes affect future encounters.
@@ -1240,7 +1267,7 @@ Homestead funds crop buybacks and Wildlife funds pet buybacks from separate rese
 
 [简体中文](MECHANICS.zh-CN.md#s44)
 
-Sellers and payers must be active. A buyer can receive the asset or name another wallet. The seller cannot pay for or receive the same order. Receipt grants no admission. Buyers equip a house or character separately.
+Sellers and payers must be active. A buyer can receive the asset or name another wallet. The seller cannot pay for or receive the same order. Receipt grants no admission. Buyers equip a house, farm or character separately.
 
 | Asset | Approval | Checks at delivery |
 |---|---|---|

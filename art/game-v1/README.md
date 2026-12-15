@@ -2,7 +2,7 @@
 
 [创世全身图](characters/genesis/) · [玩家角色](characters/) · [怪物](monsters/) · [道具](items/) · [场景](scenes/) · [房屋](houses/) · [素材索引](manifest.json) · [离线试玩](preview/Blockshire-Dragons.html)
 
-共 143 张游戏图片和 73 张独立资产图，另附[角色](preview/Genesis-Views.png)、[怪物](preview/Monster-Views.png)、[道具](preview/Item-Icons.png)、[农场](preview/Farm-Maps.webp)、[秘境](preview/Encounter-Maps.webp)、[场景对照](preview/Scene-Overview.webp)、[房屋外观](preview/House-Views.webp)、[室内地图](preview/House-Interiors.webp)、[房屋比例与 NFT 全貌](preview/House-Scale.webp)九张总览图和离线试玩。下载试玩 HTML 后可直接在浏览器打开。素材已经嵌入，试玩使用本地模拟数据，宠物状态保存在浏览器中。
+共 146 张游戏图片和 73 张独立资产图，另附[角色](preview/Genesis-Views.png)、[怪物](preview/Monster-Views.png)、[道具](preview/Item-Icons.png)、[农场](preview/Farm-Maps.webp)、[秘境](preview/Encounter-Maps.webp)、[场景对照](preview/Scene-Overview.webp)、[房屋外观](preview/House-Views.webp)、[室内地图](preview/House-Interiors.webp)、[房屋比例与 NFT 全貌](preview/House-Scale.webp)、[牧场与对应领地](preview/Ranch-Views.webp)十张总览图和离线试玩。下载试玩 HTML 后可直接在浏览器打开。素材已经嵌入，试玩使用本地模拟数据，宠物状态保存在浏览器中。
 
 | 分类 | 图片数 | 说明 |
 |---|---:|---|
@@ -10,7 +10,7 @@
 | 人物 | 42 | 13 人各有 3 张 40×40 朝向图，另有 3 张试玩头像 |
 | 怪物与宠物 | 45 | 15 种，每种三个朝向，24×24 |
 | 道具 | 25 | 作物、工具、农产品与界面图标，16×16 |
-| 场景 | 6 | 三张无房屋农场底图与三处侦查秘境 |
+| 场景 | 9 | 三张无房屋农场底图、三处牧场与三处侦查秘境 |
 | 房屋 | 12 | 九张透明外观 PNG 与三张室内地图 |
 | [资产图鉴](nft/) | 73 | 三张房屋全貌、55 张库存资产图和 15 张宠物物种图，农场与创世角色复用原图 |
 
@@ -22,13 +22,17 @@
 
 ## 场景与角色
 
-[农场地图与特产](preview/Farm-Maps.webp) · [秘境地图与怪物](preview/Encounter-Maps.webp) · [六场景试玩对照](preview/Scene-Overview.webp)
+[农场地图与特产](preview/Farm-Maps.webp) · [秘境地图与怪物](preview/Encounter-Maps.webp) · [农场和秘境对照](preview/Scene-Overview.webp)
 
-| 农场 | 侦查秘境 | 角色 |
-|---|---|---|
-| [翠绿平原](scenes/farms/green-plains.webp) | [萤火古林](scenes/encounters/firefly-forest.webp) | [aster](characters/aster/) |
-| [阳光海岸](scenes/farms/sunny-coast.webp) | [落潮秘窟](scenes/encounters/tidal-cavern.webp) | [marina](characters/marina/) |
-| [霜雪高地](scenes/farms/frost-highlands.webp) | [极光遗迹](scenes/encounters/aurora-ruins.webp) | [yuki](characters/yuki/) |
+[牧场地图与接入说明](RANCHES.md) · [当前装配读取模块](equipped.mjs)
+
+![三种装配结果对应的牧场、农场和秘境](preview/Ranch-Views.webp)
+
+| 装配 ID | 农场 | 牧场 | 侦查秘境 | 角色 |
+|---|---|---|---|---|
+| 2000 | [翠绿平原](scenes/farms/green-plains.webp) | [风车牧场](scenes/ranches/green-plains.webp) | [萤火古林](scenes/encounters/firefly-forest.webp) | [aster](characters/aster/) |
+| 2001 | [阳光海岸](scenes/farms/sunny-coast.webp) | [椰风牧场](scenes/ranches/sunny-coast.webp) | [落潮秘窟](scenes/encounters/tidal-cavern.webp) | [marina](characters/marina/) |
+| 2002 | [霜雪高地](scenes/farms/frost-highlands.webp) | [雪松牧场](scenes/ranches/frost-highlands.webp) | [极光遗迹](scenes/encounters/aurora-ruins.webp) | [yuki](characters/yuki/) |
 
 ## NFT 图鉴
 
@@ -115,6 +119,8 @@ art.url('preview.characters')
 art.url('preview.monsters')
 art.url('preview.items')
 art.url('preview.farms')
+art.url('preview.ranches')
+art.region(2002n).ranch.url  // 雪松牧场
 art.url('preview.encounters')
 art.url('preview.scenes')
 art.url('preview.houses')
@@ -145,8 +151,8 @@ art.house(1001, 2001, 'main') // 与省略第三个参数时相同
 
 内部编号从 0 开始，沿用原有 runtime 键，例如 m4 是 M005 的侧面。角色与怪物均可用 front、side、back、left、right，左右方向使用 get 方法返回的 flipX。人物的 genesis 取创世原图，portrait 仅供已有独立头像的 0、7、11 号使用。其他角色可用 front。可调用 art.keys() 枚举所有键，未知键会报错。
 
-在仓库根目录执行 `node art/game-v1/verify.mjs` 检查路径、Git 哈希、PNG 尺寸、方向和试玩内嵌资源。新增素材时同步更新清单与分类计数。离线试玩保留原有三位可操作人物。
+在仓库根目录执行 `node art/game-v1/verify.mjs` 检查路径、Git 哈希、PNG 尺寸、方向和试玩内嵌资源。运行 `node --test art/game-v1/equipped.test.mjs` 检查装配读取和事件处理。新增素材时同步更新清单与分类计数。离线试玩保留原有三位可操作人物。
 
 manifest.json 中的 runtime 以试玩版资源键为索引，记录显示名称、相对路径、宽高和 Git blob SHA。genesis 按创世种族编号排列。更新独立图片后需同步重建离线 HTML 内嵌资源。
 
-使用 WASD 或方向键移动，Shift 加速，E 互动，B 查看背包。点击宠物可以放养或召回。选择房型后，点击房屋或在门口按 E 进入样板场景。点击室内地板可绕过家具，走到下方出口按 E 或随时按 Esc 返回农场。洋房和树屋还可点击小地图移动。试玩中的切换不改变链上装配。
+使用 WASD 或方向键移动，Shift 加速，E 互动，B 查看背包。点击宠物可以放养或召回。选择房型后，点击房屋或在门口按 E 进入样板场景。点击室内地板可绕过家具，走到下方出口按 E 或随时按 Esc 返回农场。洋房和树屋还可点击小地图移动。通过「模拟装配」切换农场，选择「未装配」时关闭三个场景入口。牧场中按 1、2、3 前往栏门，E 互动，B 查看库存。试玩中的切换不改变链上装配。

@@ -3,6 +3,7 @@ import {readFileSync,readdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {rawCID} from './nft/car.mjs'
 import {bindAssets} from './assets.mjs'
+import {equippedRegion} from './equipped.mjs'
 const dir=new URL('./',import.meta.url)
 const m=JSON.parse(readFileSync(new URL('manifest.json',dir)))
 const files=[...m.genesis,...Object.values(m.runtime),...Object.values(m.extras)]
@@ -150,26 +151,55 @@ for(const id of [0,7,11])assert(m.runtime[m.catalog.character[id].portrait])
 assert.equal(m.genesis.length,13)
 for(let i=0;i<13;i++)assert.equal(m.genesis[i].id,i)
 const api=bindAssets(m,'https://example.org/static/v1/manifest.json')
-for(const name of ['characters','monsters','items','farms','encounters','scenes','houses','interiors','scale']){
+for(const name of ['characters','monsters','items','farms','encounters','scenes','houses','interiors','scale','ranches']){
   const chart=api.get('preview.'+name)
   assert(/\.(png|webp)$/.test(chart.path) && tracked.has(chart.path), name)
 }
-const index=new Set(api.keys().filter(k=>/^(character|item|scene|monster|preview|house|interior|nft)\./.test(k)).map(k=>api.get(k).path))
+const index=new Set(api.keys().filter(k=>/^(character|item|scene|monster|preview|house|interior|nft|ranch)\./.test(k)).map(k=>api.get(k).path))
 assert.deepEqual(index,tracked)
 const html=readFileSync(new URL(m.extras['preview.game'].path,dir),'utf8')
+assert.deepEqual(JSON.parse(html.match(/^const regions=(\{.*\})$/m)[1]),m.regions)
+assert.equal(m.regions.breeds.length,11)
+assert.equal(m.regions.farms.length,3)
+assert.equal(equippedRegion(0),null)
+for(const v of [2000,2001,2002].map(equippedRegion)){
+  const bundle=api.region(v.id)
+  assert.deepEqual(bundle,api.region(BigInt(v.id)))
+  assert.deepEqual(bundle,api.region(String(v.id)))
+  assert.equal(bundle.climate,v.climate)
+  assert.deepEqual(bundle.farm,api.get('bg'+(v.climate-1)))
+  assert.deepEqual(bundle.encounter,api.get('bg'+(v.climate+2)))
+  for(const [slot,key] of Object.entries(v.scenes))assert.equal(bundle[slot],api.get(key))
+  assert.equal(bundle.ranch.path,'scenes/ranches/'+bundle.slug+'.webp')
+  assert.equal(bundle.gates.length,3)
+  assert.equal(bundle.pens.length,3)
+  for(const [i,[x,y]] of bundle.gates.entries()){
+    const inBox=([l,t,r,b])=>l<=x&&x<=r&&t<=y&&y<=b
+    assert(bundle.land.some(inBox) && !bundle.pens.some(inBox))
+    assert(m.regions.breeds[bundle.animals[i]].rates[v.climate-1]>0)
+  }
+}
+for(const bad of [1000,2003,0,null,'2002x',{},[2002]])assert.throws(()=>api.region(bad),RangeError)
 const inlineHousing=html.match(/^\s*const housing\s*=\s*(\{.*\})\s*;?\s*$/m)
 assert(inlineHousing,'Missing embedded housing data')
 assert.deepEqual(JSON.parse(inlineHousing[1]),housing,'Outdated housing data in the demo')
-const embedded=JSON.parse(html.match(/const source=(.*)/)[1])
-for(const key of Object.keys(m.runtime))assert(Object.hasOwn(embedded,key),'Missing embedded asset '+key)
-for(const key of Object.keys(m.extras).filter(k=>/^(house|interior)\./.test(k))){
+const embedded=JSON.parse(html.match(/const source=(\{[\s\S]*?\n\})\nconst el=/)[1].replace(/"\+\n"/g,''))
+for(const key of Object.keys(m.runtime).filter(k=>!k.startsWith('actor')))assert(Object.hasOwn(embedded,key),'Missing embedded asset '+key)
+for(const key of Object.keys(m.extras).filter(k=>/^(house|interior|ranch)\./.test(k))){
   assert(Object.hasOwn(embedded,key),'Missing embedded asset '+key)
 }
+// The offline HTML carries smaller variants of the originals. Bind each
+// preview and its master hash to the same key without executing HTML code.
+const pairs=createHash('sha256')
 for(const [key,value] of Object.entries(embedded)){
   const asset=m.runtime[key]??m.extras[key]??(key.startsWith('genesis.')?m.genesis[Number(key.slice(8))]:null)
   assert(asset,'Unknown embedded asset '+key)
-  assert(readFileSync(new URL(asset.path,dir)).equals(Buffer.from(value.split(',')[1],'base64')),key)
+  assert.match(value,/^data:image\/(webp|png);base64,[a-zA-Z0-9+/]+=*$/)
+  pairs.update(key+'\0'+asset.sha+'\0'+value+'\0')
 }
+assert.equal(pairs.digest('hex'),m.extras['preview.game'].sourceAndPreviewHash)
+assert(!html.includes('balanceOfBatch') && !html.includes('canBrowse'))
+assert(html.includes('function equippedRegion(') && html.includes('id="farm-slot"'))
 const range=(start,n)=>Array.from({length:n},(_,i)=>i+start)
 const formats={
   house:['GenesisProperties','ERC-1155',range(1000,3)],
@@ -210,4 +240,4 @@ for(const [kind,[contract,standard,ids]] of Object.entries(formats)){
 assert.throws(()=>api.nft('pet',0),RangeError)
 assert.throws(()=>api.nft('item',15),RangeError)
 assert.throws(()=>api.nft('house',2001),RangeError)
-console.log('All catalog entries resolved, embedded assets match the standalone demo.')
+console.log('All catalog entries resolved, verified optimized offline assets and farm slot mapping.')

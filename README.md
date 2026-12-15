@@ -17,6 +17,14 @@ Deployed on 15 December 2026. At block 72,037,525, runtime hashes and links matc
 
 [简体中文](docs/MECHANICS.zh-CN.md) · [English](docs/MECHANICS.en.md) · [首轮部署与验收](docs/MECHANICS.zh-CN.md#s53) · [Deployment and checks](docs/MECHANICS.en.md#s53)
 
+## 游戏素材与试玩 · Game art and demo
+
+[素材库 · Asset library](art/game-v1/) · [牧场总览 · Ranch overview](art/game-v1/preview/Ranch-Views.webp) · [装配与场景 · Equipped farm](art/game-v1/RANCHES.md) · [离线试玩 · Offline demo](art/game-v1/preview/Blockshire-Dragons.html)
+
+下载 HTML 后用浏览器打开。通过「模拟装配」选择农场，牧场与秘境随当前装配切换。试玩不连接钱包。
+
+Download the HTML and open it in a browser. The simulated farm slot selects one farm, ranch and scouting area. No wallet is required.
+
 ## 项目概览 · Project overview
 
 [简体中文](docs/PROJECT.zh-CN.md) · [English](docs/PROJECT.en.md)
@@ -29,7 +37,7 @@ Deployed on 15 December 2026. At block 72,037,525, runtime hashes and links matc
 
 [市场合约 · Marketplace](https://github.com/kKAqua/Blockshire/blob/contracts/genesis-local-v1/contracts/src/Marketplace.sol) · [部分成交账本](docs/MECHANICS.zh-CN.md#s46) · [Partial fills](docs/MECHANICS.en.md#s46)
 
-本地 EVM 已验证准入、抽卡、装配、16 种作物、11 种动物、15 种怪物的投喂配方、宠物 NFT、两类回收和玩家市场。挂单资产留在卖家钱包中，成交时用 SEED 结算。已通过 80 项 Solidity 测试、3 项生长计算检查和 6 项部署与钱包测试。测试使用模拟支付币、可控随机数和 2% 测试费率。客户端尚待开发。
+本地 EVM 已验证准入、抽卡、装配、16 种作物、11 种动物、15 种怪物的投喂配方、宠物 NFT、两类回收和玩家市场。挂单资产留在卖家钱包中，成交时用 SEED 结算。已通过 80 项 Solidity 测试、3 项生长计算检查和 6 项部署与钱包测试。测试使用模拟支付币、可控随机数和 2% 测试费率。离线试玩已开放，完整客户端仍待接入。
 
 Local EVM tests cover admission, draws, equipment, 16 crops, 11 ranch animals, 15 monster recipes, pet NFTs, both buybacks and player trades. Listed assets stay with sellers until SEED settlement. All 80 Solidity tests, three growth checks and six deployment and wallet tests passed with mock payments, controlled random values and a local 2% fee. Client integration is pending.
 
