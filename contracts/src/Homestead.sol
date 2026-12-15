@@ -8,7 +8,51 @@ import {Growth} from "./Growth.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
 import {Equipment} from "./Equipment.sol";
 
+interface IWildlife {
+    function home() external view returns (address);
+    function locked(address player) external view returns (bool);
+    function boost(address player) external view returns (uint256);
+}
+
 contract Homestead is Equipment {
+    IWildlife public wildlife;
+    mapping(address => mapping(uint256 => uint256)) public harvests;
+    event WildlifeLinked(address indexed module);
+    error WrongClimate();
+    error InvalidModule();
+
+    modifier onlyWildlife() {
+        if (msg.sender != address(wildlife)) revert InvalidModule();
+        _;
+    }
+
+    /// @dev One immutable integration per deployment. Verify the module before linking it.
+    function linkWildlife(IWildlife module) external onlyOwner {
+        if (address(wildlife) != address(0) || address(module).code.length == 0 || module.home() != address(this)) {
+            revert InvalidModule();
+        }
+        wildlife = module;
+        emit WildlifeLinked(address(module));
+    }
+
+    function _inUse(address player) internal view override returns (bool) {
+        return planted[player] != 0 || (address(wildlife) != address(0) && wildlife.locked(player));
+    }
+
+    function checkpointPets(address player) external onlyWildlife {
+        _checkpoint(player);
+    }
+
+    function takeItem(address player, uint256 id, uint256 units) external onlyWildlife {
+        if (!((id >= 4000 && id <= 4015) || (id >= 5000 && id <= 5010))) revert InvalidModule();
+        items.consume(player, id, units);
+    }
+
+    function giveItem(address player, uint256 id) external onlyWildlife {
+        if (!((id >= 5000 && id <= 5010) || (id >= 6000 && id <= 6010))) revert InvalidModule();
+        items.issue(player, id, 1);
+    }
+
     using SafeERC20 for IERC20;
     using SafeCast for uint256;
 
@@ -67,6 +111,16 @@ contract Homestead is Equipment {
         crops[4] = Crop(5400, 100, 35, 5, 8, 10, 15); // Corn
         crops[5] = Crop(10800, 200, 120, 3, 10, 15, 8); // Pumpkin
         crops[6] = Crop(21600, 400, 100, 8, 10, 10, 8); // Strawberry
+        // Local balance fixtures. A zero climate factor forbids planting.
+        crops[7] = Crop(300, 8, 3, 4, 10, 8, 0); // Sugarcane
+        crops[8] = Crop(600, 12, 5, 4, 15, 8, 0); // Banana
+        crops[9] = Crop(1200, 24, 9, 4, 15, 8, 0); // Pineapple
+        crops[10] = Crop(2400, 40, 14, 5, 0, 8, 0); // Coconut
+        crops[11] = Crop(3600, 60, 20, 5, 15, 8, 0); // Coffee
+        crops[12] = Crop(600, 12, 5, 4, 10, 15, 8); // Blueberry
+        crops[13] = Crop(1200, 24, 9, 4, 15, 0, 8); // Cranberry
+        crops[14] = Crop(2400, 40, 14, 5, 0, 0, 8); // Frostbloom
+        crops[15] = Crop(2400, 40, 14, 5, 8, 0, 0); // Clover
     }
 
     function buy(uint256 item, uint256 units) external onlyPlayer nonReentrant {
@@ -75,7 +129,7 @@ contract Homestead is Equipment {
         if (item == FERTILIZER) {
             price = FERTILIZER_PRICE;
         } else {
-            if (item < 3000 || item > 3006) revert InvalidCrop();
+            if (item < 3000 || item > 3015) revert InvalidCrop();
             price = uint256(crops[(item - 3000).toUint8()].seedCost) * 1 ether;
         }
         uint256 cost = price * units;
@@ -90,6 +144,7 @@ contract Homestead is Equipment {
         if (climate == Climate.None) revert NoFarm();
         uint256 factor =
             climate == Climate.Plains ? spec.plains : (climate == Climate.Coast ? spec.coast : spec.highlands);
+        if (factor == 0) revert WrongClimate();
         return ((uint256(spec.baseBlocks) * factor + 9) / 10).toUint64();
     }
 
@@ -105,7 +160,7 @@ contract Homestead is Equipment {
         emit Planted(msg.sender, plot, crop, target);
     }
 
-    function _race(address player) private view returns (uint256) {
+    function raceOf(address player) public view returns (uint256) {
         Loadout storage current = equipped[player];
         if (!current.hasCharacter) return type(uint256).max;
         (, uint256 race) = characters.identity(current.character);
@@ -113,10 +168,12 @@ contract Homestead is Equipment {
     }
 
     function _rate(address player) private view returns (uint256) {
-        uint256 race = _race(player);
-        if (race == 0) return 10_500;
-        if (race == 7 && propertyInfo[equipped[player].farm].climate == Climate.Coast) return 11_200;
-        return Growth.SCALE;
+        uint256 race = raceOf(player);
+        uint256 bonus = address(wildlife) == address(0) ? 0 : wildlife.boost(player);
+        if (race == 12) bonus = bonus * 110 / 100;
+        if (race == 0) bonus += 500;
+        if (race == 7 && propertyInfo[equipped[player].farm].climate == Climate.Coast) bonus += 1200;
+        return Growth.SCALE + bonus;
     }
 
     // Settle under the prior character before its slot changes. Work is bounded by nine plots.
@@ -151,7 +208,7 @@ contract Homestead is Equipment {
         (Bed memory bed, bool mature) = inspect(msg.sender, plot);
         if (bed.clock.duration == 0) revert InvalidPlot();
         if (mature) revert AlreadyMature();
-        uint256 race = _race(msg.sender);
+        uint256 race = raceOf(msg.sender);
         uint256 bonus;
         if (fertilizer) {
             if (bed.fertilized) revert AlreadyTended();
@@ -177,6 +234,7 @@ contract Homestead is Equipment {
         uint256 units = crops[bed.crop].units;
         delete beds[msg.sender][plot];
         planted[msg.sender]--;
+        harvests[msg.sender][equipped[msg.sender].farm]++;
         items.issue(msg.sender, 4000 + uint256(bed.crop), units);
         emit Harvested(msg.sender, plot, bed.crop, units);
     }

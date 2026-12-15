@@ -267,7 +267,7 @@ contract HomesteadTest {
         vm.expectRevert(Homestead.InvalidPlot.selector);
         home.plant(9, 0);
         vm.expectRevert(Homestead.InvalidCrop.selector);
-        home.plant(0, 7);
+        home.plant(0, 16);
         home.plant(0, 0);
         vm.expectRevert(Homestead.Occupied.selector);
         home.plant(0, 0);
@@ -330,6 +330,51 @@ contract HomesteadTest {
             assert(items.balanceOf(ALICE, 4000 + uint256(i)) == expected[i]);
         }
         assert(home.planted(ALICE) == 0);
+        vm.stopPrank();
+    }
+
+    function testNineNewCropsAndEveryClimateExclusion() public {
+        uint16[9] memory plains = [uint16(300), 900, 1800, 0, 5400, 600, 1800, 0, 1920];
+        uint16[9] memory coast = [uint16(240), 480, 960, 1920, 2880, 900, 0, 0, 0];
+        uint16[9] memory highlands = [uint16(0), 0, 0, 0, 0, 480, 960, 1920, 0];
+        for (uint8 i; i < 9; i++) {
+            _duration(i + 7, AssetRegistry.Climate.Plains, plains[i]);
+            _duration(i + 7, AssetRegistry.Climate.Coast, coast[i]);
+            _duration(i + 7, AssetRegistry.Climate.Highlands, highlands[i]);
+        }
+    }
+
+    function _duration(uint8 crop, AssetRegistry.Climate climate, uint16 expected) private {
+        if (expected == 0) {
+            vm.expectRevert(Homestead.WrongClimate.selector);
+            home.duration(crop, climate);
+        } else {
+            assert(home.duration(crop, climate) == expected);
+        }
+    }
+
+    function testRegionalFeedFarmingAndTrade() public {
+        vm.startPrank(ALICE);
+        home.equip(FARM, 2000);
+        home.buy(3014, 1);
+        vm.expectRevert(Homestead.WrongClimate.selector);
+        home.plant(0, 14);
+        assert(items.balanceOf(ALICE, 3014) == 1);
+        items.safeTransferFrom(ALICE, BOB, 3014, 1, "");
+        home.buy(3015, 1);
+        home.plant(0, 15);
+        vm.stopPrank();
+        vm.startPrank(BOB);
+        home.equip(FARM, 2002);
+        home.plant(0, 14);
+        vm.roll(block.number + 1920);
+        home.harvest(0);
+        items.safeTransferFrom(BOB, ALICE, 4014, 5, "");
+        vm.stopPrank();
+        vm.startPrank(ALICE);
+        home.harvest(0);
+        assert(items.balanceOf(ALICE, 4014) == 5 && items.balanceOf(ALICE, 4015) == 5);
+        assert(home.harvests(ALICE, 2000) == 1 && home.harvests(BOB, 2002) == 1 && home.harvests(ALICE, 2002) == 0);
         vm.stopPrank();
     }
 }

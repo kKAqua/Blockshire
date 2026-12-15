@@ -39,7 +39,7 @@ abstract contract Equipment is AssetRegistry, IEquipmentHooks {
             if (kind == Kind.House) {
                 current.house = id;
             } else {
-                if (planted[msg.sender] != 0 && current.farm != id) revert FarmInUse();
+                if (current.farm != id && _inUse(msg.sender)) revert FarmInUse();
                 current.farm = id;
             }
         }
@@ -59,7 +59,7 @@ abstract contract Equipment is AssetRegistry, IEquipmentHooks {
         } else if (kind == Kind.House) {
             delete current.house;
         } else {
-            if (planted[player] != 0) revert FarmInUse();
+            if (_inUse(player)) revert FarmInUse();
             delete current.farm;
         }
         emit SlotChanged(player, kind, false, 0);
@@ -78,5 +78,6 @@ abstract contract Equipment is AssetRegistry, IEquipmentHooks {
         if (current.farm != 0 && properties.balanceOf(from, current.farm) == 0) _clear(from, Kind.Farm);
     }
 
+    function _inUse(address player) internal view virtual returns (bool);
     function _checkpoint(address player) internal virtual;
 }
