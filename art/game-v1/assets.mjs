@@ -37,7 +37,27 @@ export function bindAssets(manifest,manifestURL) {
     if(!asset)throw new Error('Unknown Blockshire asset '+key)
     return asset
   }
-  return {get,url:key=>get(key).url,keys:()=>[...table.keys()]}
+  // Contract IDs may come from a select element (string) or a wallet (bigint).
+  function byId(list,id) {
+    if(!['number','string','bigint'].includes(typeof id))return
+    return list.find(item=>String(item.id)===String(id))
+  }
+  function house(houseId,farmId) {
+    const housing=manifest.housing
+    if(!housing)throw Error('Housing data missing from asset manifest')
+    const model=byId(housing.houses,houseId)
+    const farm=byId(housing.farms,farmId)
+    if(!model || !farm)throw RangeError('Unknown house or farm ID')
+    const key='house.'+model.id+'.'+farm.id
+    const placement=housing.placements[key]
+    if(!placement)throw Error('Missing placement for '+key)
+    return {
+      base:get(farm.key), exterior:get(key), interior:get(model.interior),
+      rect:[...placement.rect], collision:[...placement.collision],
+      door:[...(placement.door??farm.door)], world:[...housing.world], grid:model.grid
+    }
+  }
+  return {get,house,url:key=>get(key).url,keys:()=>[...table.keys()]}
 }
 export async function loadAssets(location=new URL('./manifest.json',import.meta.url)){
   const url=new URL(location,import.meta.url)

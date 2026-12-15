@@ -21,8 +21,48 @@ for(const f of files){
   if(f.path.endsWith('.png'))assert.deepEqual([b.readUInt32BE(16),b.readUInt32BE(20)],[f.width,f.height],f.path)
 }
 check('')
+const {housing}=m
+assert.deepEqual(housing.world,[1600,900])
+assert.equal(housing.houses.length,3)
+assert.equal(housing.farms.length,3)
+assert.equal(Object.keys(housing.placements).length,9)
+function checkBox([x,y,w,h],key){
+  assert([x,y,w,h].every(Number.isFinite),key)
+  assert(x>=0 && y>=0 && w>0 && h>0 && x+w<=housing.world[0] && y+h<=housing.world[1],key)
+}
 for(const prefix of ['https://example.org/','https://example.org/games/blockshire/art/game-v1/']){
   const api=bindAssets(m,prefix+'manifest.json')
+  for(const houseId of [1000,1001,1002])for(const farmId of [2000,2001,2002]){
+    const key='house.'+houseId+'.'+farmId
+    const layout=housing.placements[key],farm=housing.farms.find(f=>f.id===farmId)
+    const bundle=api.house(houseId,farmId)
+    assert.deepEqual(bundle,api.house(String(houseId),BigInt(farmId)))
+    assert.equal(bundle.base,api.get('bg'+(farmId-2000)))
+    assert.equal(bundle.exterior,api.get(key))
+    assert.equal(bundle.interior,api.get('interior.'+houseId))
+    for(const layer of [bundle.base,bundle.exterior,bundle.interior]){
+      assert.equal(layer.url,prefix+layer.path+'?v='+layer.sha.slice(0,12))
+    }
+    assert.deepEqual(bundle.world,housing.world)
+    assert.equal(bundle.grid,[8,12,16][houseId-1000])
+    assert.deepEqual(bundle.door,layout.door??farm.door)
+    assert.equal(bundle.door.length,2)
+    assert(bundle.door.every((n,i)=>Number.isFinite(n)&&n>=0&&n<housing.world[i]),key)
+    const [x,y,w,h]=bundle.collision
+    const [dx,dy]=bundle.door
+    assert(dx<x || dx>=x+w || dy<y || dy>=y+h,'Blocked door '+key)
+    assert.match(bundle.exterior.path,/^houses\/.*\.png$/)
+    const png=readFileSync(new URL(bundle.exterior.path,dir))
+    assert([4,6].includes(png[25]) || png.includes(Buffer.from('tRNS')),'Missing transparency '+key)
+    for(const name of ['rect','collision']){
+      assert.deepEqual(bundle[name],layout[name])
+      assert.equal(bundle[name].length,4)
+      checkBox(bundle[name],key)
+    }
+  }
+  for(const pair of [[1003,2000],[1000,2003],[2000,1000],[1000,null],['1000x',2000]]){
+    assert.throws(()=>api.house(...pair),RangeError)
+  }
   const used=new Set()
   for(const [kind,count] of Object.entries({character:13,monster:15,item:25,scene:6})){
     assert.equal(m.catalog[kind].length,count)
@@ -61,15 +101,21 @@ for(const id of [0,7,11])assert(m.runtime[m.catalog.character[id].portrait])
 assert.equal(m.genesis.length,13)
 for(let i=0;i<13;i++)assert.equal(m.genesis[i].id,i)
 const api=bindAssets(m,'https://example.org/static/v1/manifest.json')
-for(const name of ['characters','monsters','items','farms','encounters','scenes']){
+for(const name of ['characters','monsters','items','farms','encounters','scenes','houses','interiors']){
   const chart=api.get('preview.'+name)
   assert(/\.(png|webp)$/.test(chart.path) && tracked.has(chart.path), name)
 }
-const index=new Set(api.keys().filter(k=>/^(character|item|scene|monster|preview)\./.test(k)).map(k=>api.get(k).path))
+const index=new Set(api.keys().filter(k=>/^(character|item|scene|monster|preview|house|interior)\./.test(k)).map(k=>api.get(k).path))
 assert.deepEqual(index,tracked)
 const html=readFileSync(new URL(m.extras['preview.game'].path,dir),'utf8')
 const embedded=JSON.parse(html.match(/const source=(.*)/)[1])
+for(const key of Object.keys(m.runtime))assert(Object.hasOwn(embedded,key),'Missing embedded asset '+key)
+for(const key of Object.keys(m.extras).filter(k=>/^(house|interior)\./.test(k))){
+  assert(Object.hasOwn(embedded,key),'Missing embedded asset '+key)
+}
 for(const [key,value] of Object.entries(embedded)){
-  assert(readFileSync(new URL(m.runtime[key].path,dir)).equals(Buffer.from(value.split(',')[1],'base64')),key)
+  const asset=m.runtime[key]??m.extras[key]
+  assert(asset,'Unknown embedded asset '+key)
+  assert(readFileSync(new URL(asset.path,dir)).equals(Buffer.from(value.split(',')[1],'base64')),key)
 }
 console.log('All catalog entries resolved, embedded assets match the standalone demo.')

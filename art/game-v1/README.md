@@ -1,8 +1,8 @@
 # Blockshire 游戏美术 · v1
 
-[创世全身图](characters/genesis/) · [玩家角色](characters/) · [怪物](monsters/) · [道具](items/) · [场景](scenes/) · [素材索引](manifest.json) · [离线试玩](preview/Blockshire-Dragons.html)
+[创世全身图](characters/genesis/) · [玩家角色](characters/) · [怪物](monsters/) · [道具](items/) · [场景](scenes/) · [房屋](houses/) · [素材索引](manifest.json) · [离线试玩](preview/Blockshire-Dragons.html)
 
-共 131 张游戏图片，另附[角色](preview/Genesis-Views.png)、[怪物](preview/Monster-Views.png)、[道具](preview/Item-Icons.png)、[农场](preview/Farm-Maps.webp)、[秘境](preview/Encounter-Maps.webp)、[场景对照](preview/Scene-Overview.webp)六张总览图和离线试玩。下载试玩 HTML 后可直接在浏览器打开。素材已经嵌入，试玩使用本地模拟数据，宠物状态保存在浏览器中。
+共 143 张游戏图片，另附[角色](preview/Genesis-Views.png)、[怪物](preview/Monster-Views.png)、[道具](preview/Item-Icons.png)、[农场](preview/Farm-Maps.webp)、[秘境](preview/Encounter-Maps.webp)、[场景对照](preview/Scene-Overview.webp)、[房屋外观](preview/House-Views.webp)、[室内概念](preview/House-Interiors.webp)八张总览图和离线试玩。下载试玩 HTML 后可直接在浏览器打开。素材已经嵌入，试玩使用本地模拟数据，宠物状态保存在浏览器中。
 
 | 分类 | 图片数 | 说明 |
 |---|---:|---|
@@ -10,7 +10,8 @@
 | 人物 | 42 | 13 人各有 3 张 40×40 朝向图，另有 3 张试玩头像 |
 | 怪物与宠物 | 45 | 15 种，每种三个朝向，24×24 |
 | 道具 | 25 | 作物、工具、农产品与界面图标，16×16 |
-| 场景 | 6 | 三座农场与三处侦查秘境 |
+| 场景 | 6 | 三张无房屋农场底图与三处侦查秘境 |
+| 房屋 | 12 | 九张透明外观 PNG 与三张室内概念图 |
 
 ## 创世角色朝向
 
@@ -27,6 +28,22 @@
 | [翠绿平原](scenes/farms/green-plains.webp) | [萤火古林](scenes/encounters/firefly-forest.webp) | [aster](characters/aster/) |
 | [阳光海岸](scenes/farms/sunny-coast.webp) | [落潮秘窟](scenes/encounters/tidal-cavern.webp) | [marina](characters/marina/) |
 | [霜雪高地](scenes/farms/frost-highlands.webp) | [极光遗迹](scenes/encounters/aurora-ruins.webp) | [yuki](characters/yuki/) |
+
+## 房屋与农场分层
+
+![三种房型在三种气候下的外观](preview/House-Views.webp)
+
+| 房型 ID | 翠绿平原 2000 | 阳光海岸 2001 | 霜雪高地 2002 | 室内概念图 |
+|---|---|---|---|---|
+| 小木屋 1000 | [house.1000.2000](houses/wooden-cottage/green-plains.png) | [house.1000.2001](houses/wooden-cottage/sunny-coast.png) | [house.1000.2002](houses/wooden-cottage/frost-highlands.png) | [interior.1000](houses/wooden-cottage/interior.webp) |
+| 洋房 1001 | [house.1001.2000](houses/country-manor/green-plains.png) | [house.1001.2001](houses/country-manor/sunny-coast.png) | [house.1001.2002](houses/country-manor/frost-highlands.png) | [interior.1001](houses/country-manor/interior.webp) |
+| 神秘树屋 1002 | [house.1002.2000](houses/mystic-treehouse/green-plains.png) | [house.1002.2001](houses/mystic-treehouse/sunny-coast.png) | [house.1002.2002](houses/mystic-treehouse/frost-highlands.png) | [interior.1002](houses/mystic-treehouse/interior.webp) |
+
+[三种室内概念](preview/House-Interiors.webp) · [白皮书第 9 节](../../docs/MECHANICS.zh-CN.md#s09)
+
+`scene.green-plains`、`scene.sunny-coast`、`scene.frost-highlands` 沿用原路径，内容已改为空地。前端应先画底图，再按房屋 ID 和农场 ID 叠加透明外观。切换房型时，从底图重绘，再加载对应的碰撞范围。白皮书和 preview 目录中的合成图仅供展示。
+
+清单的 `housing` 字段记录三个房型、三个农场和九种放置方式。坐标以 1600 × 900 的地图左上角为原点，`rect` 和 `collision` 均按 [x, y, 宽, 高] 排列。前者用于绘制，后者按人物或宠物脚底位置判断通行。`door` 是可互动的门口坐标 [x, y]。缩放时将图层和交互坐标一起转换。
 
 ## 怪物图鉴
 
@@ -70,7 +87,17 @@ art.url('preview.items')
 art.url('preview.farms')
 art.url('preview.encounters')
 art.url('preview.scenes')
+art.url('preview.houses')
+art.url('preview.interiors')
 art.url('preview.game')
+
+// 洋房 × 阳光海岸
+const home = art.house(1001, 2001)
+home.base.url      // scenes/farms/sunny-coast.webp
+home.exterior.url  // houses/country-manor/sunny-coast.png
+home.interior.url  // houses/country-manor/interior.webp
+// 图片解码后使用 ctx.drawImage(baseImage, 0, 0, ...home.world)
+// 再用 ctx.drawImage(houseImage, ...home.rect) 叠加房屋
 ```
 
 怪物索引与[英文白皮书第 18 节](../../docs/MECHANICS.en.md#s18)一致。建议使用英文短名和朝向，例如 `monster.gaia-dragon.front`。也支持 `monster.M005.front` 和 `monster.Gaia Dragon.front`。中文仅供显示，界面可读取 `art.get('monster.gaia-dragon.front').nameZh`。所有类别的查找键只使用 ASCII 字符。
@@ -83,4 +110,4 @@ art.url('preview.game')
 
 manifest.json 中的 runtime 以试玩版资源键为索引，记录显示名称、相对路径、宽高和 Git blob SHA。genesis 按创世种族编号排列。更新独立图片后需同步重建离线 HTML 内嵌资源。
 
-使用 WASD 或方向键移动，Shift 加速，E 互动，B 查看背包。点击宠物可以放养或召回。
+使用 WASD 或方向键移动，Shift 加速，E 互动，B 查看背包。点击宠物可以放养或召回。选择房型后，点击房屋或在门口按 E 打开室内概念图，按 Esc 返回。试玩中的切换不改变链上装配。

@@ -279,6 +279,20 @@ A house draw sets the interior and starting space. Each type has its own furnish
 
 The cottage features timber and a fireplace, the manor a kitchen and balcony, and the treehouse a spiral stair and loft. Proposed storage slots organize displays and shortcuts. Wallet holdings are read from on-chain balances.
 
+### One house across three climates
+
+Players equip a house and a farm separately. All three house types fit every farm. The Wooden Cottage has orange tiles and flower boxes on the Plains, a thatched roof and tropical plants on the Coast, and snow-covered eaves in the Highlands. Changing houses leaves fields, paths and shorelines in place. Moving the same house to another climate preserves its interior size and storage capacity.
+
+![Rows show the Wooden Cottage, Country Manor and Mystic Treehouse. Columns show Emerald Plains, Sunshore Coast and Frostpeak Highlands.](../art/game-v1/preview/House-Views.webp)
+
+[View all nine exteriors](../art/game-v1/preview/House-Views.webp) · Each row follows one house across the three farms. All nine combinations use the three house IDs above. Regional appearances require no additional draw.
+
+### Interior concepts
+
+![From top to bottom, the cottage fireplace, the manor kitchen and balcony, and the treehouse spiral staircase and loft](../art/game-v1/preview/House-Interiors.webp)
+
+[View the three interiors](../art/game-v1/preview/House-Interiors.webp) · The illustrations show the character of each room. Furniture placement is illustrative. The table above gives the proposed grid sizes and storage capacities.
+
 ### Transfer and switching rules · proposed
 
 | Action | Outcome |
@@ -311,6 +325,8 @@ All Genesis farms have nine plots and three pens. Climate affects production per
 ![Emerald Plains, Sunshore Coast and Frostpeak Highlands with their regional crops](../art/game-v1/preview/Farm-Maps.webp)
 
 [View farm maps](../art/game-v1/preview/Farm-Maps.webp) · From left to right, the river valley grows clover, the palm-lined coast grows coconuts and the snowy highlands grow frost flowers.
+
+The examples pair the Plains with a cottage, the Coast with a manor and the Highlands with a treehouse. Each farm supports all three [house types in §9](#s09).
 
 ### How a cross-region order forms
 
@@ -730,6 +746,8 @@ NPC orders can require timed deliveries. Housing and plot upgrades consume SEED 
 
 The proposed top-down pixel farm uses arrow keys or WASD for movement and a pointer for tools and plots. Houses, trees, bridges and water define walkable areas. Local movement responds immediately. Production actions request wallet confirmation.
 
+The [offline preview](../art/game-v1/preview/Blockshire-Dragons.html) lets players select a farm and a house independently. Click the building or press E at the door to view its interior concept. Press Esc to return to the farm. Preview changes stay local and send no equipment transactions.
+
 ![Three farms on the left and their scouting areas on the right, shown in the offline preview](../art/game-v1/preview/Scene-Overview.webp)
 
 [View all six scenes](../art/game-v1/preview/Scene-Overview.webp) · Each row pairs a farm on the left with its scouting area on the right. These screenshots from the Chinese-language offline preview show a mythic encounter in each region for illustration. Actual encounters follow the [rules in §16](#s16).
@@ -738,6 +756,7 @@ The proposed top-down pixel farm uses arrow keys or WASD for movement and a poin
 |---|---|---|
 | Entry | Network, quote, seats | Connect, approve, activate |
 | Draws | Card, chest and map reveal | Inspect or claim |
+| Home preview | Selected house, regional exterior and interior concept | Select a house, then click it or press E at the door |
 | Field | Stage, blocks left, boosts | Plant, tend, harvest |
 | Toolbar | Seed, fertilizer, balance | Select tool or inventory |
 | Encounter | Species, deadline, cost, odds | Feed and check result |

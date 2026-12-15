@@ -131,23 +131,23 @@
     "bg0": {
       "name": "翠绿平原",
       "path": "scenes/farms/green-plains.webp",
+      "sha": "cf6b3748c95942454493b6e43bb26110b56d7208",
       "width": 965,
-      "height": 536,
-      "sha": "0eb2aabb51d3120f7767f446bb3280a97c815fd4"
+      "height": 536
     },
     "bg1": {
       "name": "阳光海岸",
       "path": "scenes/farms/sunny-coast.webp",
+      "sha": "40465e62013a1e3fb8f700d13a0ff36fb783024e",
       "width": 1280,
-      "height": 720,
-      "sha": "ffbdb652725c83055b21a6b12ec99346ff657df7"
+      "height": 720
     },
     "bg2": {
       "name": "霜雪高地",
       "path": "scenes/farms/frost-highlands.webp",
+      "sha": "0adb04b807e16c76063e18bc00f3f7990315d713",
       "width": 965,
-      "height": 536,
-      "sha": "78236f259950f99777469c4d1b1a054c76d8f474"
+      "height": 536
     },
     "bg3": {
       "name": "萤火古林",
@@ -983,7 +983,7 @@
     "preview.game": {
       "path": "preview/Blockshire-Dragons.html",
       "name": "离线试玩",
-      "sha": "65f27b414424977a1e21ddacdaedae599c36e22f"
+      "sha": "630cd1027e5395e0ca2386c16bbacd4ecc56d50a"
     },
     "preview.characters": {
       "name": "13 位角色朝向图",
@@ -1009,7 +1009,7 @@
     "preview.farms": {
       "name": "Farm regions and specialty crops",
       "path": "preview/Farm-Maps.webp",
-      "sha": "c7049d975b3a8ee276a504dc364ea00fb1bc5e97",
+      "sha": "3175d157c6d63710af1d615d0e5b3366b1606e7f",
       "width": 1552,
       "height": 518
     },
@@ -1023,9 +1023,107 @@
     "preview.scenes": {
       "name": "Farm and encounter views",
       "path": "preview/Scene-Overview.webp",
-      "sha": "a4442587f5bf3c12eae0b8f0d9c589d78dc5c4e2",
+      "sha": "c4a07eef1072d2cfe26f81506c16efe3f140378e",
       "width": 1520,
       "height": 1574
+    },
+    "interior.1000": {
+      "name": "Wooden Cottage interior",
+      "path": "houses/wooden-cottage/interior.webp",
+      "sha": "f16fb546057d7030eb42dad06e42651d4455480d",
+      "width": 1024,
+      "height": 440
+    },
+    "house.1000.2000": {
+      "name": "Wooden Cottage / Emerald Plains",
+      "path": "houses/wooden-cottage/green-plains.png",
+      "sha": "56d4c23ad0166af1717f9b7d6fb72d5815a4a860",
+      "width": 342,
+      "height": 314
+    },
+    "house.1000.2001": {
+      "name": "Wooden Cottage / Sunshore Coast",
+      "path": "houses/wooden-cottage/sunny-coast.png",
+      "sha": "84c5b3051e1706528276c5a450dc4084544bfd1a",
+      "width": 350,
+      "height": 308
+    },
+    "house.1000.2002": {
+      "name": "Wooden Cottage / Frostpeak Highlands",
+      "path": "houses/wooden-cottage/frost-highlands.png",
+      "sha": "186e50ddeffb97bc700b843c48605178138882a8",
+      "width": 353,
+      "height": 301
+    },
+    "interior.1001": {
+      "name": "Country Manor interior",
+      "path": "houses/country-manor/interior.webp",
+      "sha": "76f74acef0dc3a50e5b049cbea9f0be764cfd478",
+      "width": 1024,
+      "height": 514
+    },
+    "house.1001.2000": {
+      "name": "Country Manor / Emerald Plains",
+      "path": "houses/country-manor/green-plains.png",
+      "sha": "386785313c36c1df0f00f0261c74495f5e0b7705",
+      "width": 386,
+      "height": 378
+    },
+    "house.1001.2001": {
+      "name": "Country Manor / Sunshore Coast",
+      "path": "houses/country-manor/sunny-coast.png",
+      "sha": "c7d3e8b5964af53d54cf6f99983e4b02a13dfe23",
+      "width": 400,
+      "height": 379
+    },
+    "house.1001.2002": {
+      "name": "Country Manor / Frostpeak Highlands",
+      "path": "houses/country-manor/frost-highlands.png",
+      "sha": "d316ec5cbae72b960908c3616e4f1be6d35b9b49",
+      "width": 397,
+      "height": 378
+    },
+    "interior.1002": {
+      "name": "Mystic Treehouse interior",
+      "path": "houses/mystic-treehouse/interior.webp",
+      "sha": "5294287063880a260579b8c2c56555dd0969511e",
+      "width": 1024,
+      "height": 582
+    },
+    "house.1002.2000": {
+      "name": "Mystic Treehouse / Emerald Plains",
+      "path": "houses/mystic-treehouse/green-plains.png",
+      "sha": "ebed7249eb5246fcad001bb36c094687a2c41cd6",
+      "width": 403,
+      "height": 441
+    },
+    "house.1002.2001": {
+      "name": "Mystic Treehouse / Sunshore Coast",
+      "path": "houses/mystic-treehouse/sunny-coast.png",
+      "sha": "a8435c0452c5140ab8b1117f1843144e0f39e764",
+      "width": 400,
+      "height": 436
+    },
+    "house.1002.2002": {
+      "name": "Mystic Treehouse / Frostpeak Highlands",
+      "path": "houses/mystic-treehouse/frost-highlands.png",
+      "sha": "8d9bda2227987bcdfee3663359c873796bb79400",
+      "width": 402,
+      "height": 443
+    },
+    "preview.houses": {
+      "name": "House exteriors by farm climate",
+      "path": "preview/House-Views.webp",
+      "sha": "1d4f5eaf6741fc36133fc2e79194792573a11f42",
+      "width": 1552,
+      "height": 1258
+    },
+    "preview.interiors": {
+      "name": "House interior concepts",
+      "path": "preview/House-Interiors.webp",
+      "sha": "ea8cd09eac05057ef2e0dcf6925b6fede4e24bc2",
+      "width": 1120,
+      "height": 1964
     }
   },
   "catalog": {
@@ -1589,5 +1687,194 @@
         "key": "bg5"
       }
     ]
+  },
+  "housing": {
+    "world": [
+      1600,
+      900
+    ],
+    "farms": [
+      {
+        "id": 2000,
+        "name": "Emerald Plains",
+        "key": "bg0",
+        "door": [
+          320,
+          280
+        ]
+      },
+      {
+        "id": 2001,
+        "name": "Sunshore Coast",
+        "key": "bg1",
+        "door": [
+          320,
+          280
+        ]
+      },
+      {
+        "id": 2002,
+        "name": "Frostpeak Highlands",
+        "key": "bg2",
+        "door": [
+          320,
+          280
+        ]
+      }
+    ],
+    "houses": [
+      {
+        "id": 1000,
+        "slug": "wooden-cottage",
+        "name": "Wooden Cottage",
+        "nameZh": "小木屋",
+        "grid": 8,
+        "interior": "interior.1000"
+      },
+      {
+        "id": 1001,
+        "slug": "country-manor",
+        "name": "Country Manor",
+        "nameZh": "洋房",
+        "grid": 12,
+        "interior": "interior.1001"
+      },
+      {
+        "id": 1002,
+        "slug": "mystic-treehouse",
+        "name": "Mystic Treehouse",
+        "nameZh": "神秘树屋",
+        "grid": 16,
+        "interior": "interior.1002"
+      }
+    ],
+    "placements": {
+      "house.1000.2000": {
+        "rect": [
+          197,
+          54,
+          245,
+          225
+        ],
+        "collision": [
+          231,
+          194,
+          177,
+          73
+        ]
+      },
+      "house.1000.2001": {
+        "rect": [
+          192,
+          54,
+          256,
+          225
+        ],
+        "collision": [
+          228,
+          194,
+          184,
+          73
+        ]
+      },
+      "house.1000.2002": {
+        "rect": [
+          188,
+          54,
+          264,
+          225
+        ],
+        "collision": [
+          225,
+          194,
+          190,
+          73
+        ]
+      },
+      "house.1001.2000": {
+        "rect": [
+          192,
+          28,
+          256,
+          251
+        ],
+        "collision": [
+          212,
+          178,
+          216,
+          89
+        ]
+      },
+      "house.1001.2001": {
+        "rect": [
+          187,
+          28,
+          265,
+          251
+        ],
+        "collision": [
+          208,
+          178,
+          223,
+          89
+        ]
+      },
+      "house.1001.2002": {
+        "rect": [
+          188,
+          28,
+          264,
+          251
+        ],
+        "collision": [
+          209,
+          178,
+          222,
+          89
+        ]
+      },
+      "house.1002.2000": {
+        "rect": [
+          164,
+          9,
+          247,
+          270
+        ],
+        "collision": [
+          204,
+          202,
+          167,
+          65
+        ]
+      },
+      "house.1002.2001": {
+        "rect": [
+          164,
+          9,
+          248,
+          270
+        ],
+        "collision": [
+          204,
+          202,
+          168,
+          65
+        ]
+      },
+      "house.1002.2002": {
+        "rect": [
+          166,
+          9,
+          245,
+          270
+        ],
+        "collision": [
+          205,
+          202,
+          167,
+          65
+        ]
+      }
+    }
   }
 }
