@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.30;
+
+import {Admission} from "./Admission.sol";
+import {GenesisCharacters, GenesisProperties} from "./GenesisAssets.sol";
+
+/// @dev Adapter must return the result asynchronously to the caller's fulfill method.
+interface IRandomSource {
+    function request(uint256 requestId) external;
+}
+
+contract Genesis is Admission {
+    enum Category {
+        Character,
+        House,
+        Farm
+    }
+    enum State {
+        Locked,
+        Available,
+        Pending,
+        Fulfilled,
+        Minted
+    }
+
+    struct Draw {
+        address player;
+        Category category;
+        State state;
+        bool received;
+        uint256 word;
+        uint256 tokenId;
+    }
+
+    IRandomSource public immutable source;
+    GenesisCharacters public immutable characters;
+    GenesisProperties public immutable properties;
+
+    mapping(address => mapping(Category => uint256)) public requestOf;
+    mapping(uint256 => Draw) public draws;
+    uint256 public requestCount;
+    uint256 public assigned;
+    uint256[13] private characterQueue;
+    uint256 private queued;
+    uint8[13] private pool;
+
+    error Unavailable();
+    error UnauthorizedSource();
+    error InvalidCallback();
+    error NotReady();
+
+    event Requested(address indexed player, Category indexed category, uint256 indexed requestId);
+    event Received(uint256 indexed requestId);
+    event Resolved(uint256 indexed requestId, uint256 tokenId);
+    event Claimed(uint256 indexed requestId, address indexed player, uint256 tokenId);
+
+    constructor(address admin, IRandomSource randomSource) Admission(admin) {
+        require(address(randomSource).code.length > 0, "Missing random source");
+        source = randomSource;
+        characters = new GenesisCharacters();
+        properties = new GenesisProperties();
+        for (uint8 i; i < CAPACITY; ++i) {
+            pool[i] = i;
+        }
+    }
+
+    function status(address player, Category category) public view returns (State) {
+        if (!active[player]) return State.Locked;
+        uint256 id = requestOf[player][category];
+        return id == 0 ? State.Available : draws[id].state;
+    }
+
+    function requestDraw(Category category) external nonReentrant returns (uint256 id) {
+        if (status(msg.sender, category) != State.Available) revert Unavailable();
+        id = ++requestCount;
+        requestOf[msg.sender][category] = id;
+        draws[id] = Draw(msg.sender, category, State.Pending, false, 0, 0);
+        if (category == Category.Character) characterQueue[queued++] = id;
+        emit Requested(msg.sender, category, id);
+        source.request(id);
+    }
+
+    /// @notice Store randomness separately from all ERC receiver calls.
+    function fulfill(uint256 id, uint256 word) external nonReentrant {
+        if (msg.sender != address(source)) revert UnauthorizedSource();
+        Draw storage draw = draws[id];
+        if (draw.state != State.Pending || draw.received) revert InvalidCallback();
+        draw.received = true;
+        emit Received(id);
+        if (draw.category == Category.Character) {
+            draw.word = word;
+            return;
+        }
+        uint256 roll = word % 100;
+        uint256 propertyId;
+        if (draw.category == Category.House) {
+            propertyId = roll < 70 ? 1000 : (roll < 95 ? 1001 : 1002);
+        } else {
+            propertyId = roll < 34 ? 2000 : (roll < 67 ? 2001 : 2002);
+        }
+        _resolve(id, propertyId);
+    }
+
+    /// @notice Permissionless, bounded to 13 entries, strictly in request order.
+    function settleCharacters() external nonReentrant {
+        while (assigned < queued) {
+            uint256 id = characterQueue[assigned];
+            Draw storage draw = draws[id];
+            if (!draw.received) break;
+            uint256 remaining = CAPACITY - assigned;
+            uint256 index = draw.word % remaining;
+            uint256 founder = pool[index];
+            pool[index] = pool[remaining - 1];
+            assigned++;
+            _resolve(id, founder);
+        }
+    }
+
+    function _resolve(uint256 id, uint256 tokenId) private {
+        Draw storage draw = draws[id];
+        draw.tokenId = tokenId;
+        draw.state = State.Fulfilled;
+        emit Resolved(id, tokenId);
+    }
+
+    function claim(Category category) external nonReentrant {
+        uint256 id = requestOf[msg.sender][category];
+        Draw storage draw = draws[id];
+        if (draw.state != State.Fulfilled) revert NotReady();
+        draw.state = State.Minted;
+        if (category == Category.Character) {
+            characters.mint(msg.sender, draw.tokenId);
+        } else {
+            properties.mint(msg.sender, draw.tokenId);
+        }
+        emit Claimed(id, msg.sender, draw.tokenId);
+    }
+}

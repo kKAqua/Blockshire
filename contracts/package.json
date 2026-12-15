@@ -1,0 +1,12 @@
+{
+  "name": "blockshire-contracts",
+  "private": true,
+  "scripts": {
+    "build": "forge build",
+    "test": "forge test -vv",
+    "demo": "forge script script/GenesisDemo.s.sol:GenesisDemo -vvv"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "5.4.0"
+  }
+}
