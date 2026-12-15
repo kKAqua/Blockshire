@@ -308,6 +308,10 @@ All Genesis farms have nine plots and three pens. Climate affects production per
 | Mythic species | Gaia Dragon | Leviathan Cub | Glacial Dragon |
 | Imported feed | Frost flower | Clover | Coconut |
 
+![Emerald Plains, Sunshore Coast and Frostpeak Highlands with their regional crops](../art/game-v1/preview/Farm-Maps.webp)
+
+[View farm maps](../art/game-v1/preview/Farm-Maps.webp) · From left to right, the river valley grows clover, the palm-lined coast grows coconuts and the snowy highlands grow frost flowers.
+
 ### How a cross-region order forms
 
 One Gaia Dragon meal requires 50 clover and ten frost flowers grown only in the Highlands. A player can buy the missing materials on the market. Section 47 traces the SEED balances.
@@ -488,6 +492,12 @@ First check for a free pet slot, an active farm and an existing encounter. Evalu
 | Window blocks | 900 | 600 | 450 | 300 | 150 |
 | Minutes | 30 | 20 | 15 | 10 | 5 |
 | Feed limit | 3 | 3 | 3 | 3 | 3 |
+
+### Where to scout
+
+![Firefly Forest, Tidal Cavern and Aurora Ruins with five local species per area](../art/game-v1/preview/Encounter-Maps.webp)
+
+[View scouting areas](../art/game-v1/preview/Encounter-Maps.webp) · In the game preview, players scout Firefly Forest from Emerald Plains, Tidal Cavern from Sunshore Coast and Aurora Ruins from Frostpeak Highlands. Each map shows the five local species listed in the [bestiary](#s18).
 
 ### Trigger and expiry
 
@@ -719,6 +729,10 @@ NPC orders can require timed deliveries. Housing and plot upgrades consume SEED 
 [简体中文](MECHANICS.zh-CN.md#s24)
 
 The proposed top-down pixel farm uses arrow keys or WASD for movement and a pointer for tools and plots. Houses, trees, bridges and water define walkable areas. Local movement responds immediately. Production actions request wallet confirmation.
+
+![Three farms on the left and their scouting areas on the right, shown in the offline preview](../art/game-v1/preview/Scene-Overview.webp)
+
+[View all six scenes](../art/game-v1/preview/Scene-Overview.webp) · Each row pairs a farm on the left with its scouting area on the right. These screenshots from the Chinese-language offline preview show a mythic encounter in each region for illustration. Actual encounters follow the [rules in §16](#s16).
 
 | View | Visible information | Player action |
 |---|---|---|

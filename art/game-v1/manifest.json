@@ -1005,6 +1005,27 @@
       "sha": "beb51684dd4d1f4f9b148363df9aa6db54af600c",
       "width": 1236,
       "height": 1272
+    },
+    "preview.farms": {
+      "name": "Farm regions and specialty crops",
+      "path": "preview/Farm-Maps.webp",
+      "sha": "c7049d975b3a8ee276a504dc364ea00fb1bc5e97",
+      "width": 1552,
+      "height": 518
+    },
+    "preview.encounters": {
+      "name": "Scouting areas and local monsters",
+      "path": "preview/Encounter-Maps.webp",
+      "sha": "20feb26ed5d4be0d8ace61cd460b36f46b8ab01e",
+      "width": 1552,
+      "height": 518
+    },
+    "preview.scenes": {
+      "name": "Farm and encounter views",
+      "path": "preview/Scene-Overview.webp",
+      "sha": "a4442587f5bf3c12eae0b8f0d9c589d78dc5c4e2",
+      "width": 1520,
+      "height": 1574
     }
   },
   "catalog": {

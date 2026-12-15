@@ -61,9 +61,9 @@ for(const id of [0,7,11])assert(m.runtime[m.catalog.character[id].portrait])
 assert.equal(m.genesis.length,13)
 for(let i=0;i<13;i++)assert.equal(m.genesis[i].id,i)
 const api=bindAssets(m,'https://example.org/static/v1/manifest.json')
-for(const name of ['characters','monsters','items']){
+for(const name of ['characters','monsters','items','farms','encounters','scenes']){
   const chart=api.get('preview.'+name)
-  assert(chart.path.endsWith('.png') && tracked.has(chart.path), name)
+  assert(/\.(png|webp)$/.test(chart.path) && tracked.has(chart.path), name)
 }
 const index=new Set(api.keys().filter(k=>/^(character|item|scene|monster|preview)\./.test(k)).map(k=>api.get(k).path))
 assert.deepEqual(index,tracked)

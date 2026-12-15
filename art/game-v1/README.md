@@ -2,7 +2,7 @@
 
 [创世全身图](characters/genesis/) · [玩家角色](characters/) · [怪物](monsters/) · [道具](items/) · [场景](scenes/) · [素材索引](manifest.json) · [离线试玩](preview/Blockshire-Dragons.html)
 
-共 131 张游戏图片，另附[角色](preview/Genesis-Views.png)、[怪物](preview/Monster-Views.png)、[道具](preview/Item-Icons.png)三张总览图和离线试玩。下载试玩 HTML 后可直接在浏览器打开。素材已经嵌入，试玩使用本地模拟数据，宠物状态保存在浏览器中。
+共 131 张游戏图片，另附[角色](preview/Genesis-Views.png)、[怪物](preview/Monster-Views.png)、[道具](preview/Item-Icons.png)、[农场](preview/Farm-Maps.webp)、[秘境](preview/Encounter-Maps.webp)、[场景对照](preview/Scene-Overview.webp)六张总览图和离线试玩。下载试玩 HTML 后可直接在浏览器打开。素材已经嵌入，试玩使用本地模拟数据，宠物状态保存在浏览器中。
 
 | 分类 | 图片数 | 说明 |
 |---|---:|---|
@@ -19,6 +19,8 @@
 [0 Aster](characters/aster/) · [1 Elowen](characters/elowen/) · [2 Kael](characters/kael/) · [3 Luna](characters/luna/) · [4 Orion](characters/orion/) · [5 Nyx](characters/nyx/) · [6 Flint](characters/flint/) · [7 Marina](characters/marina/) · [8 Fenrir](characters/fenrir/) · [9 Flora](characters/flora/) · [10 Zero](characters/zero/) · [11 Yuki](characters/yuki/) · [12 Void](characters/void/)
 
 ## 场景与角色
+
+[农场地图与特产](preview/Farm-Maps.webp) · [秘境地图与怪物](preview/Encounter-Maps.webp) · [六场景试玩对照](preview/Scene-Overview.webp)
 
 | 农场 | 侦查秘境 | 角色 |
 |---|---|---|
@@ -65,6 +67,9 @@ art.url('scene.tidal-cavern')
 art.url('preview.characters')
 art.url('preview.monsters')
 art.url('preview.items')
+art.url('preview.farms')
+art.url('preview.encounters')
+art.url('preview.scenes')
 art.url('preview.game')
 ```
 
