@@ -2,6 +2,8 @@
 
 Base Sepolia / qa-001 / [角色合约](https://sepolia.basescan.org/address/0xf2be27d1C09dB979c2e3529B08408e9e06e4e900) · [中文设定](../../docs/MECHANICS.zh-CN.md#s08) · [部署记录](../../deployments/84532/qa-001/)
 
+第二版保留 13 位始祖各自的发型、配饰和全身站姿，背景统一为深蓝灰色。
+
 本目录提供原创的全身像素角色、展示元数据和前端取图代码。编号来自创世角色的种族顺序。图鉴展示所有设计，不代表代币已铸造。代币的所有权、世代、种族和天赋结算由合约决定。这里没有更改合约、部署地址或链上 `tokenURI()`，也不会让钱包或交易市场自动显示这些图片。
 
 | #0 Aster | #1 Elowen | #2 Kael | #3 Luna | #4 Orion |
@@ -27,10 +29,10 @@ Base Sepolia / qa-001 / [角色合约](https://sepolia.basescan.org/address/0xf2
 
 ## IPFS 托管
 
-目录 CID 为 `bafybeih2mljqrxud5e2yhyhprthzndo3uko3dspotdxojrurl5ovvw7bfy`。这是内容的计算结果。发布以及网关能否取回需分别确认。
+目录 CID 为 `bafybeiaj2pfo3zmswyicmx7nxenzipcyonfr6d66vosogtabjo4fzfulp4`。这是内容的计算结果。发布以及网关能否取回需分别确认。
 
 - 使用 Pinata 时，在 Public IPFS 上传整个 `assets` 文件夹，选择 CIDv1。只包含 13 个 PNG 和 13 个 JSON，排除隐藏文件。这里选择普通文件夹上传。核对返回的目录 CID，若不同先核查目录层级、文件和导入设置。
-- 使用 Kubo 时，运行 `ipfs dag import blockshire-qa-001.car`，再用 `ipfs pin ls --type=recursive bafybeih2mljqrxud5e2yhyhprthzndo3uko3dspotdxojrurl5ovvw7bfy` 核对。保持节点在线或使用持续托管服务。
+- 使用 Kubo 时，运行 `ipfs dag import blockshire-qa-001.car`，再用 `ipfs pin ls --type=recursive bafybeiaj2pfo3zmswyicmx7nxenzipcyonfr6d66vosogtabjo4fzfulp4` 核对。保持节点在线或使用持续托管服务。
 - 目录内的路径为 `<tokenId>.png` 和 `<tokenId>.json`，编号不补零。JSON 中的 `image` 直接引用各自 PNG 的原始 CID。修改任意文件后，请重新生成相应的 CID 和清单。
 
 ## 接入游戏
