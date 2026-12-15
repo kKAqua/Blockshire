@@ -2,7 +2,7 @@
 
 [创世全身图](characters/genesis/) · [玩家角色](characters/) · [怪物](monsters/) · [道具](items/) · [场景](scenes/) · [素材索引](manifest.json) · [离线试玩](preview/Blockshire-Dragons.html)
 
-共 131 张游戏图片，另附角色对照图和离线试玩。下载试玩 HTML 后可直接在浏览器打开。素材已经嵌入，试玩使用本地模拟数据，宠物状态保存在浏览器中。
+共 131 张游戏图片，另附[角色](preview/Genesis-Views.png)、[怪物](preview/Monster-Views.png)、[道具](preview/Item-Icons.png)三张总览图和离线试玩。下载试玩 HTML 后可直接在浏览器打开。素材已经嵌入，试玩使用本地模拟数据，宠物状态保存在浏览器中。
 
 | 分类 | 图片数 | 说明 |
 |---|---:|---|
@@ -63,6 +63,8 @@ art.url('item.wheat')
 art.url('scene.sunny-coast')
 art.url('scene.tidal-cavern')
 art.url('preview.characters')
+art.url('preview.monsters')
+art.url('preview.items')
 art.url('preview.game')
 ```
 

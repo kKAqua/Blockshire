@@ -991,6 +991,20 @@
       "sha": "84d61634dabf507a118219ab8cbe4538c139a750",
       "width": 1032,
       "height": 1310
+    },
+    "preview.monsters": {
+      "name": "Monster views",
+      "path": "preview/Monster-Views.png",
+      "sha": "92ef64eefb974cde517d0eecd131c11980ec164b",
+      "width": 1236,
+      "height": 1242
+    },
+    "preview.items": {
+      "name": "Item icons",
+      "path": "preview/Item-Icons.png",
+      "sha": "beb51684dd4d1f4f9b148363df9aa6db54af600c",
+      "width": 1236,
+      "height": 1272
     }
   },
   "catalog": {

@@ -343,6 +343,8 @@ Multiply base blocks by the climate factor and round up. A factor of 0.8 is favo
 
 > A wheat crop takes 150 base blocks. Plains take 120, Coast 150 and Highlands 225. Highland wheat occupies a plot for 1.875 times as long as Plains wheat.
 
+[View crop icons in §13](#s13-icons)
+
 <a id="s12"></a>
 
 ## 12　Seed costs and harvest quotes
@@ -385,6 +387,14 @@ Local rules snapshot crop and climate at planting. Each intervention settles ela
 | Fertilizer | One fertilizer | +20% of target | Flint → 24% |
 | Durable tools | Base wear d | Track durability | Zero → 0.8d |
 | Feed crops | Species recipe | One attempt | Fenrir → 1.15p |
+
+<a id="s13-icons"></a>
+
+### Item icons
+
+![25 game icons for crops, tools, supplies, currency, exploration and ranch products](../art/game-v1/preview/Item-Icons.png)
+
+[Open the full-size item chart](../art/game-v1/preview/Item-Icons.png) · The 25 icons are grouped by use. Each original sprite measures 16 × 16 pixels. Labels `i0` through `i24` identify graphics in the frontend. On-chain token IDs follow a separate numbering scheme.
 
 ### Local calculation order
 
@@ -458,6 +468,8 @@ Stable an animal and provide feed. Collect its output once at maturity before st
 
 > Ranch pens hold production animals. Companion pets use their own three slots. The two capacities are independent.
 
+[View ranch product icons in §13](#s13-icons)
+
 <a id="s16"></a>
 
 ## 16　When monsters appear
@@ -526,6 +538,10 @@ Weights assume an encounter has triggered and all tiers qualify. If only Common 
 [简体中文](MECHANICS.zh-CN.md#s18)
 
 The local roster covers 15 species, one per tier in each region. Each row gives the cost per meal. Only successful taming enables a pet NFT claim.
+
+![Front, left profile and back views of all 15 Genesis monsters, grouped by region](../art/game-v1/preview/Monster-Views.png)
+
+[Open the full-size bestiary](../art/game-v1/preview/Monster-Views.png) · The three columns correspond to the regions below. Each monster appears from the front, left side and back. The 24 × 24 sprites share the species IDs M001–M015 used in the feeding tables.
 
 ### Emerald Plains
 
