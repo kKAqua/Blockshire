@@ -1,6 +1,6 @@
 # Blockshire · GDD v0.4
 
-> 本页保留早期设计。最新规则和本地验证范围见白皮书 v0.6 [简体中文](MECHANICS.zh-CN.md) · [English](MECHANICS.en.md)。
+> 本页保留早期设计。最新规则和本地验证范围见白皮书 v0.7 [简体中文](MECHANICS.zh-CN.md) · [English](MECHANICS.en.md)。
 
 像素风链上农场经营游戏。以下为设计目标，尚未部署。测试阶段仅使用模拟资产。
 
@@ -22,4 +22,4 @@
 
 ## 验证入口
 
-仓库根目录的 `node --test growth.test.mjs` 用于复核 JavaScript 生长原型。Solidity 合约、双钱包脚本和测试命令见[本地合约快照](https://github.com/kKAqua/Blockshire/tree/45e032e278e535c6adc0ee5d78fcb33c7fa9598c/contracts)。已验证范围和待开发功能见[第 32–37 节](MECHANICS.zh-CN.md#s32)。
+仓库根目录的 `node --test growth.test.mjs` 用于复核 JavaScript 生长原型。Solidity 合约、双钱包脚本和测试命令见[本地合约快照](https://github.com/kKAqua/Blockshire/tree/6990f791863b26c1f26a17ad0beda658e6add3ac/contracts)。已验证范围和待开发功能见[第 32–43 节](MECHANICS.zh-CN.md#s32)。

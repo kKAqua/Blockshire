@@ -2,9 +2,9 @@
 
 [简体中文](MECHANICS.zh-CN.md) · English · [Project overview](PROJECT.en.md)
 
-**v0.6  /  2026-12-15  /  Local contract edition**
+**v0.7  /  2026-12-15  /  Local contract edition**
 
-[Source snapshot](https://github.com/kKAqua/Blockshire/tree/45e032e278e535c6adc0ee5d78fcb33c7fa9598c/contracts) · [Tested scope](#s32) · [Contents](#s02)
+[Source snapshot](https://github.com/kKAqua/Blockshire/tree/6990f791863b26c1f26a17ad0beda658e6add3ac/contracts) · [New mechanics](#s38) · [Contents](#s02)
 
 <a id="s01"></a>
 
@@ -26,7 +26,7 @@ Blockshire places characters, houses, farms and pets in player wallets. Each cyc
 | Encounters bring players back | Players save crops and return to feed | Most encounters expire |
 | Portable game state | A script reconstructs the same farm | A private API is required |
 
-> Local contracts cover activation through harvest and buyback. Sections 32–37 document tested features and reproduction. Payment and retention remain unmeasured.
+> Local tests cover admission, farming, ranching, taming and buybacks. Sections 32–43 provide parameters and reproduction steps. Demand and retention remain unmeasured.
 
 ### Scope of the pilot
 
@@ -74,13 +74,19 @@ Players can start with the first session and use the catalogues to plan crops. I
 - [32　What the local contracts do](#s32)
 - [33　From payment to three assets](#s33)
 - [34　Cross-generation equipment](#s34)
-- [35　Seven crops in the local build](#s35)
+- [35　The first seven crops](#s35)
 - [36　Two-wallet replay and results](#s36)
 - [37　Permissions and reproduction](#s37)
+- [38　Nine additional regional crops](#s38)
+- [39　Ranch costs and production](#s39)
+- [40　Encounter timing and rarity](#s40)
+- [41　Pet reservations and delivery](#s41)
+- [42　A two-wallet Gaia Dragon replay](#s42)
+- [43　Integration and verification](#s43)
 
 ### Status of rules and values
 
-Design commitments describe intended product rules. Tables and formulas marked proposed or illustrative are inputs for balance testing. Open decisions require calibration. Sections 32–37 identify tested functions and conditions.
+Design commitments describe intended product rules. Tables and formulas marked proposed or illustrative are inputs for balance testing. Open decisions require calibration. Sections 32–43 identify tested functions and conditions.
 
 > Base Sepolia is the target test network. All test payments use mock assets. Blocks are the unit of game time. Minute conversions assume two seconds per block for illustration.
 
@@ -182,12 +188,12 @@ Characters and pets move as individual identities. Houses, farms, crops and item
 | Character | ERC-721 | Character draw | Identity, talent |
 | House | ERC-1155 | House draw | Interior, storage |
 | Farm | ERC-1155 | Farm draw | Climate, ranch |
-| Pet | ERC-721* | First taming | Growth boost |
+| Pet | ERC-721 | First taming | Growth boost |
 | Seeds, items | ERC-1155 | Shop or market | Plant, tend |
 | Crops | ERC-1155 | Harvest | Trade, feed |
-| Livestock, goods | ERC-1155* | Ranch system | Produce, craft |
+| Livestock, goods | ERC-1155 | Ranch system | Produce, craft |
 
-An asterisk denotes a proposed implementation. SEED is the settlement token. Planting seeds use item type IDs. The interface distinguishes the units. A wild monster is an encounter record until tamed.
+SEED is the currency. Seeds and harvested goods use distinct IDs. A wild monster exists as an encounter record until tamed.
 
 > Proposed save keying uses wallet and scene type. Selling a farm transfers one unit. Harvest history, room layout and orders stay with the seller.
 
@@ -210,7 +216,7 @@ Genesis names the first generation of characters, houses, farms and pets. Each c
 
 Proposed ERC-1155 type ranges cover seeds 3000–3999, crops 4000–4999, animals 5000–5999, ranch goods 6000–6999, tools 7000–7999, furniture 8000–8999 and events 9000–9999. Ranges aid lookup. A registry allocates unused IDs as catalogues expand.
 
-Genesis characters have a lifetime cap of 13, one per race. The local house and farm series each permit 13 units across three types. The proposed 15 pet types have an open supply policy. Later series register distributors and caps independently.
+The 13 Genesis characters represent one race each. Local houses and farms each share 13 units across three forms. The 15 pet species originate only from taming, with no global supply cap.
 
 > One loadout could mix Genesis #2, a second-generation house, Genesis Plains and three pets of different generations. Awakening, Odyssey and Eternity are working names.
 
@@ -261,7 +267,7 @@ The cottage features timber and a fireplace, the manor a kitchen and balcony, an
 | Action | Outcome |
 |---|---|
 | Change house | Save the layout and load displays up to the new capacity. |
-| Switch farms | Harvest all crops first. Livestock and encounter migration are pending. |
+| Switch farms | Harvest, empty all pens and settle or clear the visit. |
 | Send final unit | Lock the last active farm unit during production. Unequip it when transferred idle. |
 | Transfer a booster | Settle prior progress on both sides before changing future rates. |
 
@@ -273,7 +279,7 @@ The cottage features timber and a fireplace, the manor a kitchen and balcony, an
 
 [简体中文](MECHANICS.zh-CN.md#s10)
 
-Genesis farms share a starting layout. Climate changes production times and available species. Local contracts use these weights and nine plots. Ranch spaces remain proposed.
+All Genesis farms have nine plots and three pens. Climate affects production periods and eligible animals. The local draws use the weights below.
 
 | Attribute | Emerald Plains | Sunshore Coast | Frostpeak Highlands |
 |---|---|---|---|
@@ -287,7 +293,7 @@ Genesis farms share a starting layout. Climate changes production times and avai
 
 ### How a cross-region order forms
 
-A Plains player has stored 50 clover. A single Gaia Dragon attempt still requires ten frost flowers, available only in the Highlands. The player can list surplus crops in advance to fund the imported flowers.
+A Plains player has stored 50 clover. A single Gaia Dragon attempt still requires ten frost flowers, available only in the Highlands. The proposed market would let players list surplus crops in advance to fund the imported flowers.
 
 > With 13 independent farm draws, a given 33% region has a 0.67¹³ chance of being absent, about 0.55%. Test whether actual producers and high-tier materials are available.
 
@@ -297,7 +303,7 @@ A Plains player has stored 50 clover. A single Gaia Dragon attempt still require
 
 [简体中文](MECHANICS.zh-CN.md#s11)
 
-Proposed multipliers apply to base maturity blocks, rounded up. A factor of 0.8 is favorable, 1.0 neutral and 1.5 adverse. A dash marks an incompatible crop.
+Multiply base blocks by the climate factor and round up. A factor of 0.8 is favorable, 1.0 neutral and 1.5 adverse. A dash excludes planting.
 
 | Crop | Plains | Coast | Highlands |
 |---|---|---|---|
@@ -339,7 +345,7 @@ The first seven crops are active locally. Grape remains a candidate. Prices use 
 | Strawberry | 21,600 | 12 h | 400 | 8 | 100 | 400 |
 | Grape | 43,200 | 24 h | 800 | 10 | 180 | 1,000 |
 
-¹ Net deducts seed cost only. Grape comes from the early pricing table and is outside the 16-crop climate catalogue. Keep it as a candidate until assigned a climate. Nine climate-listed crops still need cost, duration, yield and buyback pricing.
+¹ Margin deducts only seed cost. Grapes remain an earlier pricing example. Section 38 lists the other nine playable crops.
 
 ### Comparing the use of one plot
 
@@ -363,13 +369,13 @@ Local rules snapshot crop and climate at planting. Each intervention settles ela
 | Durable tools | Base wear d | Track durability | Zero → 0.8d |
 | Feed crops | Species recipe | One attempt | Fenrir → 1.15p |
 
-### Calculation order · proposed
+### Local calculation order
 
     D = ceil(B × C)      v = 1 + R + P      T = ceil(max(0, D − X) / v)
 
 B is base blocks, C climate and D the maturity target. R is the applicable character speed bonus and P the total pet bonus. X includes elapsed intervals times their rates and care credits based on D. T estimates remaining blocks at the current rate.
 
-> Local care uses climate-adjusted D and basis-point progress. The pet example that follows is a design scenario. Section 36 reports local tests.
+> Care uses climate-adjusted duration D. Pet transfers and burns settle prior growth at the old speed first.
 
 <a id="s14"></a>
 
@@ -413,7 +419,7 @@ Plant Plains wheat at block 1,000 with a target of 120. The character has no spe
 
 [简体中文](MECHANICS.zh-CN.md#s15)
 
-A farm includes a ranch with three proposed starting pens. Check habitat before placing an animal. A, B and C indicate high, medium and low suitability. A dash excludes the animal. Production multipliers require separate calibration.
+Each farm has three pens. A, B and C indicate high, medium and low suitability. A dash excludes a breed. Section 39 lists feed, prices and cycles.
 
 | Animal | Plains | Coast | Highlands | Output |
 |---|---|---|---|---|
@@ -429,9 +435,9 @@ A farm includes a ranch with three proposed starting pens. Check habitat before 
 | Yak | — | — | A | Yak milk |
 | Reindeer | — | — | A | Antler |
 
-### A production cycle · proposed
+### A production cycle
 
-Place an animal in a free pen, submit feed and record start and target blocks. Claim output once at maturity and clear the cycle. Resolve pending cycles before transfer. Animal acquisition, feed recipes, durations and yields remain open.
+Stable an animal and provide feed. Collect its output once at maturity before starting another cycle or removing the animal.
 
 > Ranch pens hold production animals. Companion pets use their own three slots. The two capacities are independent.
 
@@ -443,7 +449,7 @@ Place an animal in a free pen, submit feed and record start and target blocks. C
 
 First check for a free pet slot, an active farm and an existing encounter. Evaluate climate, level, cumulative harvests, crop diversity, time and weather. Passing these checks makes the farm eligible for an encounter roll.
 
-| Proposed gate | Common | Rare | Epic | Legend | Mythic |
+| Local gate | Common | Rare | Epic | Legend | Mythic |
 |---|---|---|---|---|---|
 | Farm level | 1 | 3 | 5 | 10 | 15 |
 | Harvests | 10 | 50 | 200 | 500 | 2,000 |
@@ -454,11 +460,11 @@ First check for a free pet slot, an active farm and an existing encounter. Evalu
 | Minutes | 30 | 20 | 15 | 10 | 5 |
 | Feed limit | 3 | 3 | 3 | 3 | 3 |
 
-### Triggers and expiry · proposed
+### Trigger and expiry
 
-Allow one check per eligible farming period. A player or third party may trigger evaluation against the fixed period state. Only one encounter may be active per farm. The window opens at encounter resolution and closes immediately before the deadline block. Escape or taming starts a cooldown.
+Players may scout once per period. Each wallet has one active visit at a time. The window starts on the arrival callback and excludes the deadline block.
 
-> XP progression, base spawn chance, period length, cooldown and weather generation remain open. Refreshing a client or transferring an asset must preserve the player cooldown.
+> Each period lasts 300 blocks. Weather follows the simulated phases in section 40. Refreshes and transfers cannot reset cooldown.
 
 <a id="s17"></a>
 
@@ -471,7 +477,7 @@ flowchart TD
     N0["Encounter"]
     N1["Feed in time"]
     N2["Success?"]
-    N3["Mint and equip"]
+    N3["Claim and apply"]
     N4["Can retry?"]
     N5["Escape, cooldown"]
     N0 --> N1
@@ -502,7 +508,7 @@ Weights assume an encounter has triggered and all tiers qualify. If only Common 
 
 [简体中文](MECHANICS.zh-CN.md#s18)
 
-Proposed roster of 15 species. Each region has one species per tier, from Common to Mythic. Recipes are per attempt. A pet NFT is created on successful taming.
+The local roster covers 15 species, one per tier in each region. Each row gives the cost per meal. Only successful taming enables a pet NFT claim.
 
 ### Emerald Plains
 
@@ -596,9 +602,9 @@ flowchart TD
 
 [简体中文](MECHANICS.zh-CN.md#s21)
 
-Bind trades to a quote version, quantity and minimum proceeds. Revert stale quotes, insufficient inventory or insufficient budget. A redeemed pet is burned, its slot released and its taming provenance retained in historical events.
+Local buybacks use fixed prices and revert on insufficient funds. Pet redemption burns the NFT, releases the slot and retains provenance. Versioned quotes and minimum proceeds are proposed.
 
-| Pet tier | Proposed SEED | Starter grants equivalent |
+| Pet tier | Test SEED | Starter grants equivalent |
 |---|---|---|
 | Common | 100 | 0.1 |
 | Rare | 500 | 0.5 |
@@ -793,7 +799,7 @@ The active scenario generates only 200 SEED of fees against 12,000 of payouts. F
 
 [简体中文](MECHANICS.zh-CN.md#s29)
 
-Local contracts now cover admission, issuance, equipment, crops and redemption. Roadmap numbers are independent of document versions. Sections 32–37 give actual coverage and test evidence.
+Local contracts cover admission, equipment, farming, ranching, taming and both buybacks. The original roadmap uses separate numbering from the white paper. See sections 32–43 for local results.
 
 | Stage | Scope | Evidence |
 |---|---|---|
@@ -805,7 +811,7 @@ Local contracts now cover admission, issuance, equipment, crops and redemption. 
 
 ### Decisions before public testing
 
-Settle randomness, timeout recovery and upgrade authority. Complete crop prices, animal yields and weather periods. Verify Mythic ingredient availability in every climate. Define SEED funding, treasury authority, budget periods, fee precision and transaction-cost limits.
+Finalize randomness and outage recovery. Calibrate crop prices, ranch cycles, encounter rates and weather. Test cross-region trades and budget replenishment.
 
 ### Further exploration
 
@@ -843,7 +849,7 @@ The local build uses Solidity and Foundry. The proposed client uses Phaser, Type
 
 [简体中文](MECHANICS.zh-CN.md#s31)
 
-Aster, Elowen, Flint and Marina are wired into local farming. The other nine talents remain proposals.
+Six talents are live locally for Aster, Elowen, Flint, Marina, Fenrir and Void. The other seven remain proposals.
 
 | Character | Talent | Proposed scope |
 |---|---|---|
@@ -869,22 +875,22 @@ Aster, Elowen, Flint and Marina are wired into local farming. The other nine tal
 
 [简体中文](MECHANICS.zh-CN.md#s32)
 
-This edition tracks GitHub commit 45e032e. Two local wallets activate, draw, equip assets and buy seeds. One player then grows, harvests and redeems wheat. The fixtures use mock tokens and controlled random values.
+This edition tracks GitHub commit 6990f79. Two local wallets activate, draw, equip assets and buy seeds. One player then grows, harvests and redeems wheat. The fixtures use mock tokens and controlled random values.
 
 | Module | Implemented locally | Open work |
 |---|---|---|
 | Admission | Token quotes, exact receipt, 13 seats | Later admission rounds |
 | Issuance | Three grants, unique founders, claim retry | Provider and timeout |
-| Equipment | Series, shared slots, transfer checks | Interiors and pet slots |
-| Farm | Nine plots, seven crops, three climates | Other crops and livestock |
-| Races | 13 race IDs, four effects | Nine other talents |
-| Economy | Shop, items, funded crop buybacks | Peer market, pet buyback |
+| Equipment | Series, shared slots, transfer checks | House interiors |
+| Farms | 16 crops, 11 animals | Product uses |
+| Races and pets | Six talents, 15 species, three slots | Seven talents pending |
+| Economy | Shop, inventory, both buybacks | Peer market |
 
 ### What local verification means
 
 Solidity executes all state changes. The test script calls contracts directly. Local state disappears when the simulation exits. Public addresses, receipts and independent usage data are pending.
 
-> Growth tests cover arithmetic for up to three pet bonuses. Pet ownership, taming and live farm bonuses are pending.
+> Sections 38–43 detail this release. Direct transfers have been tested. Peer marketplace settlement remains open.
 
 <a id="s33"></a>
 
@@ -929,7 +935,7 @@ A separate occupancy flag makes character #0 selectable. Later characters begin 
 
 <a id="s35"></a>
 
-## 35　Seven crops in the local build
+## 35　The first seven crops
 
 [简体中文](MECHANICS.zh-CN.md#s35)
 
@@ -974,7 +980,7 @@ Total supply stays at 2,000 SEED. Insufficient reserves revert redemption and pr
 
 The cases are baseline, Aster alone, and both care actions at planting with no character bonus.
 
-> 27 Solidity tests and three JavaScript checks passed locally. Two fuzz tests ran 256 inputs each. See contracts/README.md at 45e032e for reproduction.
+> 49 Solidity tests and three JavaScript checks passed. Three fuzz tests ran 256 inputs each. See section 42 for the Mythic replay.
 
 <a id="s37"></a>
 
@@ -996,6 +1002,147 @@ The local build uses Foundry 1.7.1, Solidity 0.8.30 and OpenZeppelin Contracts 5
 | water / fertilize | Check maturity, usage limits and items. |
 | harvest / redeem | Issue ERC-1155 goods and redeem against funded SEED. |
 
-The three roles start at one address with independent two-step transfers. Tests cover payment rollback, reverse callbacks for 13 founders, delivery retries, repeated batch IDs, 21 crop durations and reserve failure.
+The three roles start at one address with independent two-step transfers. Tests cover payment rollback, reverse callbacks for 13 founders, delivery retries, repeated batch IDs, 48 crop and climate pairs and reserve failure.
 
 > Contract code and test notes  ·  github.com/kKAqua/Blockshire/pull/1
+
+<a id="s38"></a>
+
+## 38　Nine additional regional crops
+
+[简体中文](MECHANICS.zh-CN.md#s38)
+
+Continued from section 35. Add the crop ID to 3000 for seeds and 4000 for harvested stock. Durations cover Plains, Coast and Highlands in that order. A dash excludes planting. All prices use SEED.
+
+| ID and crop | Base | Regional blocks | Cost / yield / price |
+|---|---|---|---|
+| 7 Sugarcane | 300 | 300 / 240 / — | 8 / 4 / 3 |
+| 8 Banana | 600 | 900 / 480 / — | 12 / 4 / 5 |
+| 9 Pineapple | 1,200 | 1,800 / 960 / — | 24 / 4 / 9 |
+| 10 Coconut | 2,400 | — / 1,920 / — | 40 / 5 / 14 |
+| 11 Coffee | 3,600 | 5,400 / 2,880 / — | 60 / 5 / 20 |
+| 12 Blueberry | 600 | 600 / 900 / 480 | 12 / 4 / 5 |
+| 13 Cranberry | 1,200 | 1,800 / — / 960 | 24 / 4 / 9 |
+| 14 Frost flower | 2,400 | — / — / 1,920 | 40 / 5 / 14 |
+| 15 Clover | 2,400 | 1,920 / — / — | 40 / 5 / 14 |
+
+### Why growers need other regions
+
+Gaia Dragon needs 50 Plains clover and 10 Highlands frost flowers per meal. Leviathan Cub needs Plains clover and Glacial Dragon needs Coast coconuts. No single climate supplies a complete Mythic recipe.
+
+> Prices, periods and yields are local test settings. Players can transfer ERC-1155 materials directly. Marketplace execution is pending.
+
+<a id="s39"></a>
+
+## 39　Ranch costs and production
+
+[简体中文](MECHANICS.zh-CN.md#s39)
+
+Local settings. Add the breed number to 5000 for animals or 6000 for products. Each cycle yields one unit. Multiply base blocks by 0.8, 1.0 or 1.5 for A, B or C in section 15 and round up.
+
+| ID and breed | SEED | Feed | Units | Blocks |
+|---|---|---|---|---|
+| 0 Chicken | 20 | Wheat | 1 | 300 |
+| 1 Cow | 60 | Corn | 2 | 900 |
+| 2 Sheep | 45 | Wheat | 2 | 750 |
+| 3 Pig | 40 | Potato | 2 | 600 |
+| 4 Duck | 25 | Wheat | 1 | 300 |
+| 5 Bee | 35 | Strawberry | 1 | 600 |
+| 6 Peacock | 50 | Corn | 2 | 900 |
+| 7 Buffalo | 70 | Sugarcane | 2 | 1,200 |
+| 8 Alpaca | 55 | Carrot | 2 | 900 |
+| 9 Yak | 80 | Potato | 2 | 1,200 |
+| 10 Reindeer | 90 | Blueberry | 2 | 1,500 |
+
+Approve Wildlife to buy livestock. Stabling removes one unit from inventory and removal returns it. Feed is consumed up front. A Plains chicken consumes one wheat and yields an egg after 240 blocks.
+
+> Collect before feeding again or removing an animal. Empty all pens before switching farms. Pet slots are separate.
+
+<a id="s40"></a>
+
+## 40　Encounter timing and rarity
+
+[简体中文](MECHANICS.zh-CN.md#s40)
+
+An activated wallet calls scout. Each plot harvest adds one to that wallet and farm type ID. Level starts at one and increases every 25 harvests up to 15. Distinct planted varieties count, including ripe crops left in place.
+
+    period = floor(block.number / 300)       phase = period mod 12
+
+| Tier | Phase | Additional gate |
+|---|---|---|
+| Common, Rare | 0–11 | Harvest and diversity gates in section 16 |
+| Epic | 0–2 | Morning |
+| Legendary | 0–1 | Early morning |
+| Mythic | 0 | Clearing dawn, ripe regional specialty |
+
+One scout per wallet per period. Eligible scouts have a 20% encounter chance, then draw among eligible weights. With all tiers open a Mythic appears on 0.2% of scouts. If only Common and Rare qualify, Rare appears on about 5.88% of scouts.
+
+> Timing, levels, weather and odds are test settings. Phase zero simulates clearing rain. A miss, escape, expiry cleanup or taming starts a 300-block cooldown.
+
+<a id="s41"></a>
+
+## 41　Pet reservations and delivery
+
+[简体中文](MECHANICS.zh-CN.md#s41)
+
+A wallet has three slots. Scouting reserves one through random delivery and claim. Transfers by owners and approved operators check the recipient’s remaining capacity.
+
+| Stage | Call | Effect and constraint |
+|---|---|---|
+| Idle | scout | Freeze region, eligible tier and edition. |
+| Scouting | fulfill | Release on a miss or start the visit timer. |
+| Visiting | feed / expire | Feed before expiry. Anyone may clear an expired visit. |
+| Feeding | fulfill | Food spent. Retry a loss only within both limits. |
+| Won | claimPet | The original wallet can retry rejected delivery. |
+
+### Late delivery
+
+A timely meal may settle after expiry. After 600 unanswered blocks anyone can request redelivery with retry using the same ID and no new food. An edition change affects future scouts only.
+
+> The mock accepts chosen results. A public provider must bind a single result to each consumer and ID. A permanent outage can still lock the farm and its reserved slot.
+
+<a id="s42"></a>
+
+## 42　A two-wallet Gaia Dragon replay
+
+[简体中文](MECHANICS.zh-CN.md#s42)
+
+The Plains grower equips Fenrir and the Highlands grower equips Void. The test buys, plants and harvests through normal interfaces without editing counters or balances.
+
+| Step | Verified outcome |
+|---|---|
+| Grow | Twenty batches of 100 wheat harvests cost 500 SEED per batch. |
+| Fund | The treasury funds 500 SEED per batch to redeem 250 wheat. |
+| Qualify | Harvest clover ten times. Keep five crops planted, including ripe clover. |
+| Shortfall | Missing ten frost flowers leaves all 50 clover and attempts intact. |
+| Feed | Highlands sends ten frost flowers. The meal locks a 5.75% chance. |
+| Transfer | Claim the pet of species M005 and transfer it to Highlands. |
+
+    Fenrir   5% × 1.15 = 5.75%        Void   25% × 1.10 = 27.5%
+
+Highlands wheat reaches 127.5 of 225 after 100 blocks. The sender loses the bonus. The recipient gains it only from receipt onward.
+
+> A chosen successful random input exercises the full path. This run cannot estimate live taming frequency.
+
+<a id="s43"></a>
+
+## 43　Integration and verification
+
+[简体中文](MECHANICS.zh-CN.md#s43)
+
+Deploy Genesis, read homestead(), then deploy Wildlife and verify its farm and random source. The Homestead owner links Wildlife once. This module can consume crops and livestock, issue animals and products, and check transfers.
+
+| Calls | Purpose |
+|---|---|
+| buyAnimal / stableAnimal | Buy and stable livestock outside pet slots. |
+| feedAnimal / collect / removeAnimal | Feed, collect and return livestock to inventory. |
+| conditions / encounter | Read eligibility, request and deadline. |
+| recipe / stats / slotsUsed | Check ingredients, odds, price and capacity. |
+| recycle | Burn an owned pet for SEED. A shortfall reverts the transaction. |
+| nextGeneration | The owner advances the edition with the same roster. |
+
+Homestead funds crop buybacks and Wildlife funds pet buybacks from separate reserves. Public testing still needs randomness, outage recovery, permission and budget checks.
+
+    npm test                 npm run demo                 npm run demo:mythic
+
+> 49 Solidity tests, three JavaScript tests and both local replays passed. The Mythic replay spans many actions. Peer trading, the client and public deployment remain pending.

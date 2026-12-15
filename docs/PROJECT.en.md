@@ -2,7 +2,7 @@
 
 [简体中文](PROJECT.zh-CN.md) · English
 
-**[Read the full white paper · 37 sections covering gameplay, diagrams, catalogues and economics](MECHANICS.en.md)**
+**[Read the full white paper · 43 sections covering gameplay, diagrams, catalogues and economics](MECHANICS.en.md)**
 
 ## Overview
 
@@ -30,19 +30,15 @@ Planting, watering, fertilizing and harvesting are on-chain transactions. Crops 
 
 ## Wild monsters and pets
 
-Wild encounters are possible only in compatible climates after strict farming conditions are met. Players feed specified crops within a deadline for a chance to tame the monster. Pets originate through player taming. The official game does not sell pets. Farm mascots boost crop growth, with higher rarity providing larger bonuses. Each player can keep up to three pets. A sale or official buyback frees a slot. The proposed testnet implementation enforces the cap per wallet and reserves slots during pending taming requests.
+Wild encounters are possible only in compatible climates after strict farming conditions are met. Players feed specified crops within a deadline for a chance to tame the monster. Pets originate through player taming. The official game does not sell pets. Farm mascots boost crop growth, with higher rarity providing larger bonuses. Each player can keep up to three pets. A sale or official buyback frees a slot. The local build enforces the wallet cap and reserves a slot from scouting through claim.
 
-## Roadmap and acceptance
+## Progress and acceptance
 
-1. Implement and test the treasury, admission, generation registry, draws and equipment.
-2. Implement farming, inventory, official buybacks and the player market.
-3. Implement climates, encounters, taming and growth settlement, then connect the pixel-art client.
-4. Publish contract addresses, ABIs and scripts on Base Sepolia. With the official client closed, use scripts and two wallets to activate, draw, equip, plant through harvest, tame, redeem and trade. Reconstruct player state from the chain.
+[White paper v0.7, sections 32–43](MECHANICS.en.md#s32) · [Contracts and reproduction](https://github.com/kKAqua/Blockshire/tree/6990f791863b26c1f26a17ad0beda658e6add3ac/contracts) · [Development record](https://github.com/kKAqua/Blockshire/pull/1)
 
-## Status and open decisions
+1. M1–M3 cover local admission, draws, cross-generation equipment and 16 crops across 48 crop and climate pairs.
+2. M4 covers 11 breeds, 15 monster species, timed taming, three slots, transfer checkpoints and buybacks. Six race effects are active. The Mythic replay covers 2,000 wheat harvests, cross-region gifts, M005 taming and transfer.
+3. M5 includes a shop and both buybacks. Listings, partial fills, cancellation and peer settlement are pending.
+4. M6 will integrate verifiable randomness and outage recovery, verify permissions and reserves, and publish Base Sepolia addresses, ABIs and replay scripts. The client and public deployment are pending.
 
-[White paper v0.6, sections 32–37](MECHANICS.en.md#s32) · [Contracts and reproduction](https://github.com/kKAqua/Blockshire/tree/45e032e278e535c6adc0ee5d78fcb33c7fa9598c/contracts) · [Development record](https://github.com/kKAqua/Blockshire/pull/1)
-
-Local tests cover M1 admission, treasury and draws, M2 series issuance and equipment, M3 planting, watering, fertilizing and harvesting across nine plots, plus the shop and crop buybacks from M5. The build covers 21 durations across seven crops and three climates, with four race effects. All 27 Solidity tests and three JavaScript tests passed. The two-wallet demo uses mock tokens and controlled random values.
-
-The Genesis character cap is 13. The local build also assumes 13 houses and 13 farms across their respective types, with fertilizer at 1 SEED per unit. Additional crops, livestock, taming, pet ownership and buybacks, peer trading and the client are pending. Public testing requires verifiable randomness, callback recovery and permission and budget checks. Base Sepolia deployment is pending.
+49 Solidity tests and three JavaScript checks passed locally with mock assets and chosen random values. The 13-unit house and farm caps, 1 SEED fertilizer, new crop and breed prices, weather and spawn rates are test settings. Missing random responses can still lock a farm and a pet slot.
