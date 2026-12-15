@@ -2,9 +2,9 @@
 
 [简体中文](MECHANICS.zh-CN.md) · English · [Project overview](PROJECT.en.md)
 
-**v0.9  /  2026-12-15  /  Local contract edition**
+**v0.10  /  2026-12-15  /  Base Sepolia testnet edition**
 
-[Source snapshot](https://github.com/kKAqua/Blockshire/tree/684f6cc6169407cee14206d6675d1af57e8d26d3/contracts) · [New mechanics](#s49) · [Contents](#s02)
+[Source snapshot](https://github.com/kKAqua/Blockshire/tree/3b43a649923b267494284aa636d60abc937f8cb2/contracts) · [Deployment and checks](#s53) · [qa-001](../deployments/84532/qa-001/README.md) · [Contents](#s02)
 
 <a id="s01"></a>
 
@@ -26,7 +26,7 @@ Blockshire places characters, houses, farms and pets in player wallets. Each cyc
 | Encounters bring players back | Players save crops and return to feed | Most encounters expire |
 | Portable game state | A script reconstructs the same farm | A private API is required |
 
-> Local tests cover growing, taming, buybacks and regional trades. Sections 32–52 give results and reproduction steps. Demand, liquidity and retention remain unmeasured.
+> Round qa-001 is deployed on Base Sepolia. Sections 53–56 distinguish on-chain results, simulations and open playtests. Demand, liquidity and retention remain unmeasured.
 
 ### Scope of the pilot
 
@@ -92,12 +92,16 @@ Players can start with the first session and use the catalogues to plan crops. I
 - [50　Finding the right farm](#s50)
 - [51　Randomness for draws and taming](#s51)
 - [52　Two rounds with the same wallet](#s52)
+- [53　What the first deployment proves](#s53)
+- [54　Which contracts belong to this round](#s54)
+- [55　Deployment costs and reserves](#s55)
+- [56　The first player test](#s56)
 
 ### Status of rules and values
 
-Design commitments describe intended product rules. Tables and formulas marked proposed or illustrative are inputs for balance testing. Open decisions require calibration. Sections 32–52 identify tested functions and conditions.
+Design commitments describe intended product rules. Tables and formulas marked proposed or illustrative are inputs for balance testing. Open decisions require calibration. Sections 32–56 identify tested functions and conditions.
 
-> Base Sepolia is the target test network. All test payments use mock assets. Blocks are the unit of game time. Minute conversions assume two seconds per block for illustration.
+> Base Sepolia uses mock admission tokens. Timing estimates assume two seconds per block. The contracts use block numbers.
 
 <a id="s03"></a>
 
@@ -808,7 +812,7 @@ The active scenario generates only 200 SEED of fees against 12,000 of payouts. F
 
 [简体中文](MECHANICS.zh-CN.md#s29)
 
-The local build covers admission, equipment, production, taming, buybacks and player trades. Roadmap numbers are independent of the white paper. See sections 32–52 for tested scope.
+Local tests cover admission, equipment, farming, taming, buybacks and trade. The first deployment is on Base Sepolia. Milestone numbers are independent of document versions.
 
 | Stage | Scope | Evidence |
 |---|---|---|
@@ -818,9 +822,9 @@ The local build covers admission, equipment, production, taming, buybacks and pl
 | v0.8–0.9 | Buybacks and market | Trade and stress tests |
 | v1.0 | Public testnet | Addresses, ABIs, replay |
 
-### Decisions before public testing
+### Before inviting more players
 
-Local tests cover redeployment and the randomness adapter. Next, measure fulfillment, fees and outages on Base Sepolia. Publish addresses, permissions, transactions, failures and reserve funding.
+Addresses, ABIs and deployment receipts are public. Verify one player can receive all three assets. Measure callback time and cost. Fund each buyback reserve, then test settlement with a second wallet.
 
 ### Further exploration
 
@@ -884,7 +888,7 @@ Six talents are live locally for Aster, Elowen, Flint, Marina, Fenrir and Void. 
 
 [简体中文](MECHANICS.zh-CN.md#s32)
 
-This edition tracks GitHub commit 684f6cc. Two local wallets activate, draw, equip assets and buy seeds. One player then grows, harvests and redeems wheat. The fixtures use mock tokens and controlled random values.
+This edition tracks GitHub commit 3b43a64. Two local wallets activate, draw, equip assets and buy seeds. One player then grows, harvests and redeems wheat. The fixtures use mock tokens and controlled random values.
 
 | Module | Implemented locally | Open work |
 |---|---|---|
@@ -897,9 +901,9 @@ This edition tracks GitHub commit 684f6cc. Two local wallets activate, draw, equ
 
 ### What local verification means
 
-Solidity executes the rules. Standalone demos are ephemeral. A persistent node can retain multiple rounds as described in section 49. Public deployment and independent player data remain pending.
+These are local runs. One-off demos discard state, while persistent nodes retain farms across rounds. Sections 53–56 cover the public deployment and simulations.
 
-> Sections 38–43 cover ranching and pets, 44–48 cover the market and 49–52 cover test rounds and acceptance.
+> See §§38–43 for ranching and pets, §§44–48 for trading and §§49–52 for test rounds.
 
 <a id="s33"></a>
 
@@ -989,7 +993,7 @@ Total supply stays at 2,000 SEED. Insufficient reserves revert redemption and pr
 
 The cases are baseline, Aster alone, and both care actions at planting with no character bonus.
 
-> 80 Solidity tests, three growth checks and two Anvil integration tests passed. Four fuzz tests ran 256 inputs each.
+> Local results cover 80 Solidity tests, three growth checks and six deployment and wallet tests. Four fuzz tests ran 256 inputs each.
 
 <a id="s37"></a>
 
@@ -1376,4 +1380,105 @@ A farmer spends 21 SEED on four seeds and one fertilizer, then lists three wheat
 
 Tests rejected duplicate tags, incomplete deployments, corrupted ABIs, changed runtime code and reused addresses after a reset. Each rejection preserved the active selection.
 
-> Evidence covers local transactions and read-only Base Sepolia checks. Public payments, oracle callbacks and gas costs need a separate test wallet. These runs measure neither revenue nor retention.
+> Both fixtures ran locally. The next section covers the 11 confirmed Base Sepolia setup transactions. Revenue and retention remain unmeasured.
+
+<a id="s53"></a>
+
+## 53　What the first deployment proves
+
+[简体中文](MECHANICS.zh-CN.md#s53)
+
+Blockshire deployed qa-001 on Base Sepolia on 15 December 2026. Setup spanned blocks 72,032,833 to 72,037,210. The snapshot below uses block 72,037,525 at 10:09:33 UTC.
+
+| Check | Observed on-chain |
+|---|---|
+| Setup | All six deployments and five configuration calls succeeded. |
+| Admission | 13 of 13 seats available, zero activations. |
+| Price | 1 MockUSDC or 1 MockUSDT, both at version 1. |
+| Randomness | Zero draw and wildlife requests. |
+| Economy | Zero SEED supply, orders and buyback reserves. |
+
+### Simulating the first minute
+
+Two independent simulations started from the same snapshot. Each claimed a faucet token, approved the exact price and activated. Treasury received one token. The player received 1,000 SEED and requested three draws. A second activation reverted.
+
+> Each simulation reduced seats to 12 in temporary state only. No transactions were sent. Live randomness, NFT claims and the first trade remain open.
+
+<a id="s54"></a>
+
+## 54　Which contracts belong to this round
+
+[简体中文](MECHANICS.zh-CN.md#s54)
+
+Chain ID 84532, source commit 3b43a64. These are the 12 project contracts and one external wrapper. Use full addresses and the ABI from the registry for calls.
+
+| Contract | Address | Role |
+|---|---|---|
+| Genesis | 0x2108f4…5c0fFE | Admission and draws |
+| Seed | 0x34db85…134437 | SEED currency |
+| Treasury | 0x1B0c2f…DCaC91 | Payments and fees |
+| GenesisCharacters | 0xf2be27…e4e900 | Founder NFTs |
+| GenesisProperties | 0x54fD07…CC8f87 | Houses and farms |
+| Homestead | 0x927639…3b2176 | Farming and buybacks |
+| FarmItems | 0x69Cb80…92D0E9 | Items and produce |
+| Wildlife | 0xD27f9F…dA1DC9 | Ranch and pets |
+| Marketplace | 0xB4eE67…6a642C | Listings and trades |
+| MockUSDC | 0xFa5b7C…5c8864 | Test faucet |
+| MockUSDT | 0xe0b04D…53B583 | Test faucet |
+| RoundRandomness | 0x80B06a…d95F7E | Request routing |
+| Wrapper | 0x7a1BaC…A5ebed | External VRF service |
+
+### Public evidence
+
+    github.com/kKAqua/Blockshire/tree/master/deployments/84532/qa-001
+
+> Runtime hashes and contract links matched the deployment record. An independent audit and explorer source verification are separate checks.
+
+<a id="s55"></a>
+
+## 55　Deployment costs and reserves
+
+[简体中文](MECHANICS.zh-CN.md#s55)
+
+The 11 outer transactions used 18,129,335 gas. Gas measures work. The figures below separate setup charges in test ETH from resources available to run the game.
+
+| Steps | Action | Gas |
+|---|---|---|
+| 1–5 | Relay, faucets, Genesis and Wildlife | 15,437,125 |
+| 6–8 | Bind modules and deploy market | 2,031,987 |
+| 9 | Fund the relay | 190,070 |
+| 10–11 | Open both quotes | 470,153 |
+
+### Checking the receipts
+
+    Σ (gasUsed × effectiveGasPrice + l1Fee) = 104,090,301,999,167 wei
+
+The receipt fields total about 0.00010409 test ETH. Relayed calls may have different payers. The relay separately holds 0.001 test ETH with a cap of 0.0001 per request.
+
+### Who funds buybacks
+
+Homestead pays for crops and Wildlife pays for pets. Both held 0 SEED. Transfer existing SEED to each reserve separately and compare its balance with the quoted payout for the quantity offered.
+
+> Request quotes vary. Live callback costs and player spending need separate measurements during play.
+
+<a id="s56"></a>
+
+## 56　The first player test
+
+[简体中文](MECHANICS.zh-CN.md#s56)
+
+Start with one test wallet. Verify claims before inviting a second wallet to trade. Each activation consumes one seat. Use the round’s mock tokens and record transaction hashes, blocks and balances.
+
+| Stage | Action and evidence |
+|---|---|
+| 01  Activate | Use one faucet. Read seats and quote. Approve the exact amount for Genesis, activate, then check active and 1,000 SEED. |
+| 02  Founder | Call requestDraw(0). Record the local ID and the matching VRF key. |
+| 03  Delivery | Wait while Pending. If Ready, use deliver for the same word. After Delivered, call settleCharacters. |
+| 04  Claim | Claim when Fulfilled. Verify ownership. Request and claim the house and farm separately using categories 1 and 2. |
+| 05  Harvest | Equip, buy seed, plant and harvest. Check the maturity block and inventory. Trade with a second wallet. |
+
+### If a draw stalls
+
+Inspect the original request. If a callback is missing, log both IDs and the elapsed blocks. Pause further founder requests because later assignments wait for the earlier result.
+
+> Run python3 replay.py for a read-only check without signing or taking a seat. For live testing, follow the registry in §54.
