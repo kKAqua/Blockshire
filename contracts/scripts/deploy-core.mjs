@@ -1,0 +1,269 @@
+import { Contract, ContractFactory, keccak256, ZeroAddress } from 'ethers'
+
+export const chains = { local: 31337, sepolia: 84532 }
+export const wrapper = '0x7a1BaC17Ccc5b313516C5E16fb24f7659aA5ebed'
+export const files = {
+  RoundRandomness: 'RoundRandomness', Genesis: 'Genesis', Homestead: 'Homestead',
+  Wildlife: 'Wildlife', Marketplace: 'Marketplace', Seed: 'GenesisAssets',
+  GenesisCharacters: 'GenesisAssets', GenesisProperties: 'GenesisAssets',
+  FarmItems: 'GenesisAssets', Treasury: 'Admission', MockUSDC: 'TestDollar', MockUSDT: 'TestDollar'
+}
+export function check(ok, message) { if (!ok) throw Error(message) }
+export async function network(provider, profile) {
+  const chain = Number(await provider.send('eth_chainId', []))
+  check(chain === chains[profile], 'Wrong chain for ' + profile)
+  if (profile === 'local') {
+    check(/anvil/i.test(await provider.send('web3_clientVersion', [])), 'Local requires Anvil')
+  } else {
+    check(await provider.getCode(wrapper) !== '0x', 'Missing Base Sepolia VRF wrapper')
+    const vrf = new Contract(wrapper, ['function typeAndVersion() view returns (string)'], provider)
+    check((await vrf.typeAndVersion()).startsWith('VRFV2PlusWrapper '), 'Unexpected wrapper version')
+  }
+}
+
+const links = {
+  Genesis: { source: 'RoundRandomness', homestead: 'Homestead', characters: 'GenesisCharacters',
+    properties: 'GenesisProperties', treasury: 'Treasury', seed: 'Seed' },
+  Homestead: { admission: 'Genesis', wildlife: 'Wildlife', items: 'FarmItems', currency: 'Seed',
+    characters: 'GenesisCharacters', properties: 'GenesisProperties', shop: 'Treasury' },
+  Wildlife: { home: 'Homestead', source: 'RoundRandomness' },
+  RoundRandomness: { genesis: 'Genesis', wildlife: 'Wildlife', i_vrfV2PlusWrapper: 'Wrapper' },
+  Marketplace: { game: 'Genesis', pets: 'Wildlife', items: 'FarmItems', seed: 'Seed',
+    treasury: 'Treasury', characters: 'GenesisCharacters', properties: 'GenesisProperties' },
+  Seed: { issuer: 'Genesis' }, FarmItems: { issuer: 'Homestead' },
+  GenesisProperties: { issuer: 'Homestead' }, GenesisCharacters: { issuer: 'Homestead' }
+}
+
+async function codeHashes(provider, addresses) {
+  const result = {}
+  for (const name of [...Object.keys(files), 'Wrapper']) {
+    const code = await provider.getCode(addresses[name])
+    check(code !== '0x', 'No deployed code for ' + name)
+    result[name] = keccak256(code)
+  }
+  return result
+}
+
+export async function verifyLive(provider, profile, m, abis) {
+  const a = m.addresses
+  check(profile === 'local' || a.Wrapper === wrapper, 'Wrong Base Sepolia wrapper')
+  const contract = name => new Contract(a[name], abis[name], provider)
+  check(await contract('RoundRandomness').roundId() === m.roundId, 'Stale round ID')
+  const hashes = await codeHashes(provider, a)
+  for (const [name, digest] of Object.entries(hashes)) {
+    check(digest === m.codeHashes[name], 'Runtime code changed at ' + name)
+  }
+  for (const [name, pairs] of Object.entries(links)) {
+    const client = contract(name)
+    for (const [getter, target] of Object.entries(pairs)) {
+      check(await client[getter]() === a[target], name + '.' + getter + ' mismatch')
+    }
+  }
+  check(await contract('MockUSDC').symbol() === 'MockUSDC' &&
+    await contract('MockUSDT').symbol() === 'MockUSDT' && a.MockUSDC !== a.MockUSDT, 'Invalid faucets')
+  check(await contract('RoundRandomness').maxFee() === BigInt(m.maxFeeWei), 'Fee cap mismatch')
+  return m
+}
+
+export const publicActions = ['RoundRandomness','MockUSDC','MockUSDT','Genesis','Wildlife',
+  'linkWildlife','bind','Marketplace','fund','open MockUSDC','open MockUSDT']
+
+// A wallet can relay administrative calls. Authenticate the expected contract's
+// event and postcondition instead of treating a bundler as the player.
+export async function verifyEffect(action, receipt, m, clients) {
+  const {addresses:a,roundId,deployer} = m
+  const {game,home,relay} = clients
+  function event(target, name, args) {
+    const expected = target.interface.encodeEventLog(target.interface.getEvent(name),args)
+    const ok = receipt.logs.some(log => log.address.toLowerCase() === target.target.toLowerCase()
+      && log.data === expected.data && log.topics.length === expected.topics.length
+      && expected.topics.every((topic,i)=>topic === log.topics[i]))
+    check(ok,'Missing or incorrect '+name+' event')
+  }
+  switch (action) {
+    case 'linkWildlife':
+      event(home,'WildlifeLinked',[a.Wildlife])
+      check(await home.wildlife() === a.Wildlife,'Wildlife binding mismatch')
+      break
+    case 'bind':
+      event(relay,'Bound',[roundId,a.Genesis,a.Wildlife])
+      check(await relay.genesis() === a.Genesis && await relay.wildlife() === a.Wildlife,'Relay binding mismatch')
+      break
+    case 'fund':
+      event(relay,'Funded',[deployer,BigInt(m.budgetWei)])
+      break
+    case 'open MockUSDC':
+    case 'open MockUSDT': {
+      const token = a[action.slice(5)]
+      event(game,'QuoteChanged',[token,1000000n,1n])
+      const [price,version] = await game.quotes(token)
+      check(price===1000000n && version===1n,'Unexpected opening quote')
+      break
+    }
+    default: throw Error('Unexpected non-creation action')
+  }
+}
+
+function confirmed(rec, mined) {
+  check(mined?.status===1 && mined.hash===rec.hash,'Invalid receipt for '+rec.action)
+  if (rec.blockHash) check(rec.blockHash===mined.blockHash,'Receipt block changed')
+  return {action:rec.action,hash:rec.hash,block:mined.blockNumber,blockHash:mined.blockHash,
+    gas:mined.gasUsed.toString(),sender:mined.from}
+}
+
+async function gameAddresses(a, game, homeAbi, runner) {
+  Object.assign(a,{Homestead:await game.homestead(), Seed:await game.seed(),
+    Treasury:await game.treasury(), GenesisCharacters:await game.characters(),
+    GenesisProperties:await game.properties()})
+  const home = new Contract(a.Homestead,homeAbi,runner)
+  a.FarmItems=await home.items()
+  return home
+}
+
+// Rebuild a prefix using canonical receipts and exact constructor inputs.
+// Imported addresses are never used to construct a transaction.
+export async function restorePrefix(provider, artifacts, meta, prior, notify=()=>{}) {
+  const records=prior.receipts
+  check(meta.profile==='sepolia' && meta.chainId===84532,'Base Sepolia only')
+  for (const k of ['schema','chainId','profile','deployer','tag','buildSha256','abiSha256']) {
+    check(prior[k]===meta[k],'Wrong checkpoint '+k)
+  }
+  check(Array.isArray(records) && records.length>=6 && records.length<=11,'Expected 6–11 receipts')
+  check(/^0x[0-9a-f]{64}$/.test(prior.roundId),'Invalid round ID')
+  check(BigInt(prior.maxFeeWei)>0n && BigInt(prior.budgetWei)>=BigInt(prior.maxFeeWei),'Invalid fee settings')
+  await network(provider,'sepolia')
+  const {roundId,budgetWei,maxFeeWei,created}=prior
+  const m={...meta,roundId,budgetWei,maxFeeWei,created,addresses:{Wrapper:wrapper},receipts:[]}
+  const a=m.addresses
+  const clients={}
+  const tip=await provider.getBlockNumber()
+  for (const [i,rec] of records.entries()) {
+    const action=publicActions[i]
+    notify(action,i)
+    check(rec.action===action && /^0x[0-9a-f]{64}$/.test(rec.hash),'Invalid checkpoint sequence')
+    const mined=await provider.getTransactionReceipt(rec.hash)
+    check(mined && tip>mined.blockNumber,'等待原交易确认，禁止重复发出 '+action)
+    const verified=confirmed(rec,mined)
+    if (i<5 || action==='Marketplace') {
+      check(mined.from===m.deployer && mined.to===null && mined.contractAddress,'Invalid creation '+action)
+      const params={
+        RoundRandomness:[wrapper,roundId,BigInt(maxFeeWei)], MockUSDC:[true], MockUSDT:[false],
+        Genesis:[m.deployer,a.RoundRandomness],Wildlife:[a.Homestead,a.RoundRandomness],Marketplace:[a.Genesis]
+      }[action]
+      const artifact=artifacts[action]
+      const expected=await new ContractFactory(artifact.abi,artifact.bytecode.object).getDeployTransaction(...params)
+      const tx=await provider.getTransaction(rec.hash)
+      check(tx && tx.hash===rec.hash && tx.data===expected.data && tx.value===0n &&
+        tx.from===m.deployer && tx.to===null && tx.blockHash===mined.blockHash,'Unexpected creation input '+action)
+      a[action]=mined.contractAddress
+      if (action==='RoundRandomness') clients.relay=new Contract(a[action],artifact.abi,provider)
+      if (action==='Genesis') {
+        clients.game=new Contract(a.Genesis,artifact.abi,provider)
+        clients.home=await gameAddresses(a,clients.game,artifacts.Homestead.abi,provider)
+      }
+    } else await verifyEffect(action,mined,m,clients)
+    m.receipts.push(verified)
+  }
+  for (const [name,address] of Object.entries(a)) {
+    check(prior.addresses[name]===address,'Unexpected checkpoint address '+name)
+  }
+  const {relay,game,home}=clients
+  check(await relay.roundId()===roundId && await relay.maxFee()===BigInt(maxFeeWei),'Wrong relay round')
+  const pets=new Contract(a.Wildlife,artifacts.Wildlife.abi,provider)
+  check(await game.source()===a.RoundRandomness && await pets.source()===a.RoundRandomness
+    && await pets.home()===a.Homestead && await home.admission()===a.Genesis,'Wrong game wiring')
+  for(const c of [game,home,relay]) check(await c.owner()===m.deployer,'Unexpected owner')
+  await checkRemaining(provider,m,clients)
+  if (records.length===11) {
+    m.codeHashes=await codeHashes(provider,a)
+    await verifyLive(provider,'sepolia',m,Object.fromEntries(Object.entries(artifacts).map(([k,v])=>[k,v.abi])))
+  }
+  return m
+}
+
+async function checkRemaining(provider,m,{game,relay}) {
+  const n=m.receipts.length
+  if (n===6) check(await relay.genesis()===ZeroAddress && await relay.wildlife()===ZeroAddress,
+    '绑定已经完成，请使用更新的进度记录。')
+  if (n<9) check(await provider.getBalance(m.addresses.RoundRandomness)===0n,'随机数合约已有余额，停止重复拨款。')
+  for (const [i,name] of ['MockUSDC','MockUSDT'].entries()) {
+    if (n<10+i) check((await game.quotes(m.addresses[name]))[1]===0n,'报价已设置，请使用更新的进度记录。')
+  }
+}
+
+
+// Shared executor for Anvil, encrypted test keystores and browser wallets.
+// The caller saves each transaction hash before waiting for confirmations.
+export async function deployContracts(signer, artifacts, m, options) {
+  const provider = signer.provider
+  const { profile, roundId, deployer, addresses: a, receipts } = m
+  const local = profile === 'local'
+  const budget = BigInt(m.budgetWei)
+  const maxFee = BigInt(m.maxFeeWei)
+  check(budget >= maxFee && maxFee > 0n, 'Invalid funding')
+  const resumed = !local && options.verifiedResume===true
+  const prefix=receipts.length
+  check(m.chainId===chains[profile] && (resumed ? prefix>=6 && prefix<11 : prefix===0),'Unexpected deployment state')
+  const clients={}
+  check(await signer.getAddress() === deployer, 'Wrong deployer')
+  await network(provider, profile)
+  const abis = Object.fromEntries(Object.entries(artifacts).map(([k,v]) => [k,v.abi]))
+  async function record(action, tx) {
+    const rec = { action, hash: tx.hash }
+    receipts.push(rec)
+    options.save(m)
+    options.log?.(action + ' ' + tx.hash)
+    const mined = await tx.wait(local ? 1 : 2, local ? 30000 : 180000)
+    const fields=confirmed(rec,mined)
+    if (Object.hasOwn(a,action)) {
+      check(mined.from===deployer && mined.contractAddress===a[action],'Unexpected creation receipt')
+    } else await verifyEffect(action,mined,m,clients)
+    Object.assign(rec,fields)
+    options.save(m)
+  }
+  async function create(name, ...args) {
+    const artifact = artifacts[name]
+    const factory = new ContractFactory(artifact.abi, artifact.bytecode.object, signer)
+    const contract = await factory.deploy(...args)
+    a[name] = await contract.getAddress()
+    await record(name, contract.deploymentTransaction())
+    return contract
+  }
+  if (!resumed) {
+    if (local) await create('Wrapper')
+    else a.Wrapper = wrapper
+    clients.relay=await create('RoundRandomness',a.Wrapper,roundId,maxFee)
+    await create('MockUSDC',true)
+    await create('MockUSDT',false)
+    clients.game=await create('Genesis',deployer,a.RoundRandomness)
+    clients.home=await gameAddresses(a,clients.game,artifacts.Homestead.abi,signer)
+    await create('Wildlife',a.Homestead,a.RoundRandomness)
+    await record('linkWildlife',await clients.home.linkWildlife(a.Wildlife))
+  } else {
+    clients.relay=new Contract(a.RoundRandomness,abis.RoundRandomness,signer)
+    clients.game=new Contract(a.Genesis,abis.Genesis,signer)
+    clients.home=new Contract(a.Homestead,abis.Homestead,signer)
+    await checkRemaining(provider,m,clients)
+  }
+  const {relay,game}=clients
+  if (prefix<7) await record('bind',await relay.bind(a.Genesis,a.Wildlife))
+  if (prefix<8) await create('Marketplace',a.Genesis)
+  for (const name of ['Genesis', 'Homestead', 'Treasury', 'RoundRandomness']) {
+    const owner = await new Contract(a[name], artifacts[name].abi, provider).owner()
+    check(owner === deployer, name + ' unexpected initial owner')
+  }
+  m.codeHashes = await codeHashes(provider, a)
+  await verifyLive(provider, profile, m, abis)
+  if (prefix<9) {
+    if (resumed) check(await provider.getBalance(a.RoundRandomness)===0n,'Relay already funded')
+    await record('fund',await signer.sendTransaction({to:a.RoundRandomness,value:budget}))
+  }
+  for (const [i,name] of ['MockUSDC','MockUSDT'].entries()) {
+    if (prefix<10+i) {
+      if (resumed) check((await game.quotes(a[name]))[1]===0n,'Admission already open')
+      await record('open '+name,await game.setPrice(a[name],1000000n))
+    }
+  }
+  await verifyLive(provider, profile, m, abis)
+  return m
+}
