@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {Marketplace} from "../src/Marketplace.sol";
 import {FarmScenario} from "./FarmScenario.sol";
 import {Wildlife} from "../src/Wildlife.sol";
 import {Homestead, IWildlife} from "../src/Homestead.sol";
@@ -10,6 +11,7 @@ import {AssetRegistry} from "../src/AssetRegistry.sol";
 /// @notice Full local replay. No storage edits, test-only item issuance or forged progression.
 contract MythicTest is FarmScenario {
     Wildlife private wild;
+    Marketplace private market;
     event log_named_uint(string key, uint256 val);
 
     function _founder(address player, uint256 word, uint256 expected) private {
@@ -60,8 +62,49 @@ contract MythicTest is FarmScenario {
     }
 
     function testGaiaDragonFromTwoThousandHarvestsToVoidBoost() public {
+        _replay(false);
+    }
+
+    function testMarketFromFrostFlowersToDragonSettlement() public {
+        _replay(true);
+    }
+
+    function _sourceFlowers() private {
+        vm.startPrank(BOB);
+        home.items().setApprovalForAll(address(market), true);
+        uint256 id = market.list(address(home.items()), 4014, 10, 18 ether, uint64(vm.getBlockNumber() + 150));
+        vm.stopPrank();
+        vm.startPrank(ALICE);
+        game.seed().approve(address(market), 180 ether);
+        market.buy(id, 10, 180 ether, ALICE);
+        vm.stopPrank();
+        assert(game.seed().balanceOf(ALICE) == 305 ether && game.seed().balanceOf(BOB) == 1096.4 ether);
+        emit log_named_uint("Frost flowers delivered", home.items().balanceOf(ALICE, 4014));
+    }
+
+    function _tradeDragon(uint256 pet) private {
+        vm.startPrank(ALICE);
+        wild.approve(address(market), pet);
+        uint256 id = market.list(address(wild), pet, 1, 500 ether, uint64(vm.getBlockNumber() + 150));
+        vm.stopPrank();
+        vm.startPrank(BOB);
+        game.seed().approve(address(market), 500 ether);
+        market.buy(id, 1, 500 ether, BOB);
+        vm.stopPrank();
+        assert(game.seed().balanceOf(ALICE) == 795 ether && game.seed().balanceOf(BOB) == 596.4 ether);
+        assert(wild.ownerOf(pet) == BOB && wild.slotsUsed(ALICE) == 0 && wild.slotsUsed(BOB) == 1);
+        assert(game.seed().balanceOf(address(game.treasury())) == 608.6 ether);
+        assert(game.seed().balanceOf(address(market)) == 0 && market.orderCount() == 2);
+        emit log_named_uint(
+            "Frost flower and dragon fees (milli-SEED)",
+            (game.seed().balanceOf(address(game.treasury())) - 595 ether) / 1e15
+        );
+    }
+
+    function _replay(bool trade) private {
         wild = Wildlife(vm.deployCode("Wildlife.sol:Wildlife", abi.encode(home, source)));
         home.linkWildlife(IWildlife(address(wild)));
+        if (trade) market = Marketplace(vm.deployCode("Marketplace.sol:Marketplace", abi.encode(game)));
         _founder(ALICE, 8, 8); // Fenrir
         _founder(BOB, 8, 12); // Void moved into pool entry 8
         _progress();
@@ -76,9 +119,13 @@ contract MythicTest is FarmScenario {
         wild.feed();
         assert(home.items().balanceOf(ALICE, 4015) == 50 && wild.encounter(ALICE).attempts == 0);
         vm.stopPrank();
-        vm.startPrank(BOB);
-        home.items().safeTransferFrom(BOB, ALICE, 4014, 10, "");
-        vm.stopPrank();
+        if (trade) {
+            _sourceFlowers();
+        } else {
+            vm.startPrank(BOB);
+            home.items().safeTransferFrom(BOB, ALICE, 4014, 10, "");
+            vm.stopPrank();
+        }
         vm.startPrank(ALICE);
         uint256 meal = wild.feed();
         assert(home.items().balanceOf(ALICE, 4015) == 0 && home.items().balanceOf(ALICE, 4014) == 0);
@@ -88,8 +135,9 @@ contract MythicTest is FarmScenario {
         source.answer(address(wild), meal, 574);
         uint256 pet = wild.claimPet();
         assert(wild.boost(ALICE) == 2500);
-        wild.transferFrom(ALICE, BOB, pet);
+        if (!trade) wild.transferFrom(ALICE, BOB, pet);
         vm.stopPrank();
+        if (trade) _tradeDragon(pet);
         _sow(BOB, 0, 0);
         vm.roll(vm.getBlockNumber() + 100);
         (Homestead.Bed memory bed,) = home.inspect(BOB, 0);

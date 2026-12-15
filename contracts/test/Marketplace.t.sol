@@ -233,4 +233,34 @@ contract MarketplaceTest is MarketScenario {
         assert(seed.balanceOf(BOB) == 1000 ether - total);
         assert(seed.balanceOf(address(market)) == 0 && market.status(id) == Marketplace.Status.Filled);
     }
+
+    function testFeeRoundingAtOneSmallestSeedUnit() public {
+        _wheat(ALICE, 17);
+        uint256 id = _offer(4000, 51, 1);
+        _allow(BOB, 51);
+        vm.startPrank(BOB);
+        market.buy(id, 49, 49, BOB);
+        (uint256 cost, uint256 fee, uint256 net) = market.quote(id, 1);
+        assert(cost == 1 && fee == 1 && net == 0);
+        market.buy(id, 1, 1, BOB);
+        (, fee, net) = market.quote(id, 1);
+        assert(fee == 0 && net == 1);
+        market.buy(id, 1, 1, BOB);
+        vm.stopPrank();
+        assert(seed.balanceOf(treasury) == 85 ether + 1 && seed.balanceOf(ALICE) == 915 ether + 50);
+        assert(seed.balanceOf(BOB) == 1000 ether - 51 && market.status(id) == Marketplace.Status.Filled);
+    }
+
+    function testRevocationIsAPauseUnlessSellerCancels() public {
+        _wheat(ALICE, 1);
+        uint256 id = _offer(4000, 3, 2 ether);
+        vm.startPrank(ALICE);
+        items.setApprovalForAll(address(market), false);
+        assert(market.status(id) == Marketplace.Status.Unapproved);
+        items.setApprovalForAll(address(market), true);
+        assert(market.status(id) == Marketplace.Status.Open);
+        market.cancel(id);
+        vm.stopPrank();
+        assert(market.status(id) == Marketplace.Status.Cancelled);
+    }
 }
