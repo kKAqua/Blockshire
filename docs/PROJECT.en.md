@@ -2,7 +2,7 @@
 
 [简体中文](PROJECT.zh-CN.md) · English
 
-**[Read the full white paper · 43 sections covering gameplay, diagrams, catalogues and economics](MECHANICS.en.md)**
+**[Read the full white paper · 48 sections covering gameplay, diagrams, catalogues and economics](MECHANICS.en.md)**
 
 ## Overview
 
@@ -26,7 +26,7 @@ Houses and farms are ERC-1155 assets. Players may equip one house and one farm a
 
 ## Farming and trading
 
-Planting, watering, fertilizing and harvesting are on-chain transactions. Crops advance based on elapsed blocks and growth modifiers without per-block transactions. When pets change, settle prior progress before applying the new rate to future blocks. Harvested crops enter inventory and can be sold to the official buyback contract or listed on the player market. The market needs listing, purchase and cancellation, with atomic payment and delivery.
+Planting, watering, fertilizing and harvesting are on-chain transactions. Crops advance based on elapsed blocks and growth modifiers without per-block transactions. When pets change, settle prior progress before applying the new rate to future blocks. Harvested crops enter inventory and can be sold to the official buyback contract or listed on the player market. The local market supports non-custodial listings, purchases, cancellations and on-chain pagination. ERC-1155 allows partial fills. ERC-721 sells one unit per order. Payment and delivery settle atomically.
 
 ## Wild monsters and pets
 
@@ -34,11 +34,11 @@ Wild encounters are possible only in compatible climates after strict farming co
 
 ## Progress and acceptance
 
-[White paper v0.7, sections 32–43](MECHANICS.en.md#s32) · [Contracts and reproduction](https://github.com/kKAqua/Blockshire/tree/6990f791863b26c1f26a17ad0beda658e6add3ac/contracts) · [Development record](https://github.com/kKAqua/Blockshire/pull/1)
+[White paper v0.8, sections 32–48](MECHANICS.en.md#s32) · [Contracts and reproduction](https://github.com/kKAqua/Blockshire/tree/0636d7d686be8e77116a45841e4b8dec3ef11a8a/contracts) · [Development record](https://github.com/kKAqua/Blockshire/pull/1)
 
 1. M1–M3 cover local admission, draws, cross-generation equipment and 16 crops across 48 crop and climate pairs.
 2. M4 covers 11 breeds, 15 monster species, timed taming, three slots, transfer checkpoints and buybacks. Six race effects are active. The Mythic replay covers 2,000 wheat harvests, cross-region gifts, M005 taming and transfer.
-3. M5 includes a shop and both buybacks. Listings, partial fills, cancellation and peer settlement are pending.
+3. M5 covers the shop, both buybacks and the player market. The local fee is 2% of cumulative order volume. See [sections 44–48](MECHANICS.en.md#s44) for two-wallet settlement.
 4. M6 will integrate verifiable randomness and outage recovery, verify permissions and reserves, and publish Base Sepolia addresses, ABIs and replay scripts. The client and public deployment are pending.
 
-49 Solidity tests and three JavaScript checks passed locally with mock assets and chosen random values. The 13-unit house and farm caps, 1 SEED fertilizer, new crop and breed prices, weather and spawn rates are test settings. Missing random responses can still lock a farm and a pet slot.
+72 Solidity tests and three JavaScript checks passed locally with mock assets and chosen random values. The 13-unit house and farm caps, 1 SEED fertilizer, new crop and breed prices, weather and spawn rates are test settings. Missing random responses can still lock a farm and a pet slot.
