@@ -346,109 +346,124 @@
       "sha": "bb884bc2985d217dbb7d06ba956ce150cc5d6c54"
     },
     "m0": {
-      "name": "萌芽史莱姆",
+      "name": "Sprout Slime",
       "path": "monsters/green-plains/sprout-slime/side.png",
       "width": 24,
       "height": 24,
-      "sha": "2d3e977b567deecb2ee370251255edab28df2bb1"
+      "sha": "2d3e977b567deecb2ee370251255edab28df2bb1",
+      "nameZh": "萌芽史莱姆"
     },
     "m1": {
-      "name": "四叶兔",
+      "name": "Clover Bunny",
       "path": "monsters/green-plains/clover-rabbit/side.png",
       "width": 24,
       "height": 24,
-      "sha": "b2d32226f491f8d085bcaa6d8023b41f402a892f"
+      "sha": "b2d32226f491f8d085bcaa6d8023b41f402a892f",
+      "nameZh": "四叶兔"
     },
     "m10": {
-      "name": "雪团子",
+      "name": "Snow Puff",
       "path": "monsters/frost-highlands/snow-puff/side.png",
       "width": 24,
       "height": 24,
-      "sha": "7e8fd34cb8a49805fb7bc4c6d580c363a1902830"
+      "sha": "7e8fd34cb8a49805fb7bc4c6d580c363a1902830",
+      "nameZh": "雪团子"
     },
     "m11": {
-      "name": "霜雪狐",
+      "name": "Frost Fox",
       "path": "monsters/frost-highlands/frost-fox/side.png",
       "width": 24,
       "height": 24,
-      "sha": "685898e5f4a8893d878a8be3e44e45cb703cc2f1"
+      "sha": "685898e5f4a8893d878a8be3e44e45cb703cc2f1",
+      "nameZh": "霜雪狐"
     },
     "m12": {
-      "name": "极光猫头鹰",
+      "name": "Aurora Owl",
       "path": "monsters/frost-highlands/aurora-owl/side.png",
       "width": 24,
       "height": 24,
-      "sha": "e95c0ffd87715b595fde8a4e0b053bbe64d16051"
+      "sha": "e95c0ffd87715b595fde8a4e0b053bbe64d16051",
+      "nameZh": "极光猫头鹰"
     },
     "m13": {
-      "name": "水晶狼",
+      "name": "Crystal Wolf",
       "path": "monsters/frost-highlands/crystal-wolf/side.png",
       "width": 24,
       "height": 24,
-      "sha": "9eb820d10c4359951849e358142e416b49d71a03"
+      "sha": "9eb820d10c4359951849e358142e416b49d71a03",
+      "nameZh": "水晶狼"
     },
     "m14": {
-      "name": "极寒幼龙",
+      "name": "Glacial Dragon",
       "path": "monsters/frost-highlands/ice-dragon/side.png",
       "width": 24,
       "height": 24,
-      "sha": "b9aa37fc0f1d91ba3c960d791a8c6a514edeab50"
+      "sha": "b9aa37fc0f1d91ba3c960d791a8c6a514edeab50",
+      "nameZh": "极寒幼龙"
     },
     "m2": {
-      "name": "蜜糖熊",
+      "name": "Honey Bear",
       "path": "monsters/green-plains/honey-bear/side.png",
       "width": 24,
       "height": 24,
-      "sha": "e43715434037efeecab512feab0dbea738f94c8b"
+      "sha": "e43715434037efeecab512feab0dbea738f94c8b",
+      "nameZh": "蜜糖熊"
     },
     "m3": {
-      "name": "翡翠神鹿",
+      "name": "Emerald Stag",
       "path": "monsters/green-plains/emerald-stag/side.png",
       "width": 24,
       "height": 24,
-      "sha": "a3f5ff329655bff2265dcde288444023b2c33a77"
+      "sha": "a3f5ff329655bff2265dcde288444023b2c33a77",
+      "nameZh": "翡翠神鹿"
     },
     "m4": {
-      "name": "大地幼龙",
+      "name": "Gaia Dragon",
       "path": "monsters/green-plains/earth-dragon/side.png",
       "width": 24,
       "height": 24,
-      "sha": "d44c3ab14fea93ce3c551db7c8f80d408daac1ce"
+      "sha": "d44c3ab14fea93ce3c551db7c8f80d408daac1ce",
+      "nameZh": "大地幼龙"
     },
     "m5": {
-      "name": "椰子蟹",
+      "name": "Coconut Crab",
       "path": "monsters/sunny-coast/coconut-crab/side.png",
       "width": 24,
       "height": 24,
-      "sha": "7dc7cb51026a0f54213c3d30a1485baacd8664ec"
+      "sha": "7dc7cb51026a0f54213c3d30a1485baacd8664ec",
+      "nameZh": "椰子蟹"
     },
     "m6": {
-      "name": "芒果鹦鹉",
+      "name": "Mango Parrot",
       "path": "monsters/sunny-coast/mango-parrot/side.png",
       "width": 24,
       "height": 24,
-      "sha": "c18768e4133dedf0d2f85d8bc1c74ab48e7c3229"
+      "sha": "c18768e4133dedf0d2f85d8bc1c74ab48e7c3229",
+      "nameZh": "芒果鹦鹉"
     },
     "m7": {
-      "name": "泡泡龟",
+      "name": "Bubble Turtle",
       "path": "monsters/sunny-coast/bubble-turtle/side.png",
       "width": 24,
       "height": 24,
-      "sha": "ecf775f757dd292204ae20973c61a6c868b60d42"
+      "sha": "ecf775f757dd292204ae20973c61a6c868b60d42",
+      "nameZh": "泡泡龟"
     },
     "m8": {
-      "name": "珊瑚凤凰",
+      "name": "Coral Phoenix",
       "path": "monsters/sunny-coast/coral-phoenix/side.png",
       "width": 24,
       "height": 24,
-      "sha": "206a94c08c0ca249caf7d75869d65424b6a907ca"
+      "sha": "206a94c08c0ca249caf7d75869d65424b6a907ca",
+      "nameZh": "珊瑚凤凰"
     },
     "m9": {
-      "name": "利维坦幼兽",
+      "name": "Leviathan Cub",
       "path": "monsters/sunny-coast/leviathan/side.png",
       "width": 24,
       "height": 24,
-      "sha": "90672877c8563a4b23c2a06f5cc4488d618c36ac"
+      "sha": "90672877c8563a4b23c2a06f5cc4488d618c36ac",
+      "nameZh": "利维坦幼兽"
     },
     "p0": {
       "name": "aster",
@@ -514,214 +529,244 @@
       "sha": "27d77ac58fef02516e600739fbd56ff68e67d822"
     },
     "f0": {
-      "name": "萌芽史莱姆",
+      "name": "Sprout Slime",
       "path": "monsters/green-plains/sprout-slime/front.png",
       "width": 24,
       "height": 24,
-      "sha": "9cfe74cc5ab2ecf4539ad22c2a690a95a9180ff8"
+      "sha": "9cfe74cc5ab2ecf4539ad22c2a690a95a9180ff8",
+      "nameZh": "萌芽史莱姆"
     },
     "f1": {
-      "name": "四叶兔",
+      "name": "Clover Bunny",
       "path": "monsters/green-plains/clover-rabbit/front.png",
       "width": 24,
       "height": 24,
-      "sha": "0163e642b86588d61c7e9091343078c65778d5f9"
+      "sha": "0163e642b86588d61c7e9091343078c65778d5f9",
+      "nameZh": "四叶兔"
     },
     "f2": {
-      "name": "蜜糖熊",
+      "name": "Honey Bear",
       "path": "monsters/green-plains/honey-bear/front.png",
       "width": 24,
       "height": 24,
-      "sha": "d6cc1f3bfe7c6921f63ed3af58f461ab3603a8a5"
+      "sha": "d6cc1f3bfe7c6921f63ed3af58f461ab3603a8a5",
+      "nameZh": "蜜糖熊"
     },
     "f3": {
-      "name": "翡翠神鹿",
+      "name": "Emerald Stag",
       "path": "monsters/green-plains/emerald-stag/front.png",
       "width": 24,
       "height": 24,
-      "sha": "ff429353337f1fc290a8b7bb7a89b396ab30db2a"
+      "sha": "ff429353337f1fc290a8b7bb7a89b396ab30db2a",
+      "nameZh": "翡翠神鹿"
     },
     "f4": {
-      "name": "大地幼龙",
+      "name": "Gaia Dragon",
       "path": "monsters/green-plains/earth-dragon/front.png",
       "width": 24,
       "height": 24,
-      "sha": "265a8bf34e23b762c7c922c6ed072fa99be47e80"
+      "sha": "265a8bf34e23b762c7c922c6ed072fa99be47e80",
+      "nameZh": "大地幼龙"
     },
     "r0": {
-      "name": "萌芽史莱姆",
+      "name": "Sprout Slime",
       "path": "monsters/green-plains/sprout-slime/back.png",
       "width": 24,
       "height": 24,
-      "sha": "09e8a41e16be58aaf01a77911e25ed4bceef012a"
+      "sha": "09e8a41e16be58aaf01a77911e25ed4bceef012a",
+      "nameZh": "萌芽史莱姆"
     },
     "r1": {
-      "name": "四叶兔",
+      "name": "Clover Bunny",
       "path": "monsters/green-plains/clover-rabbit/back.png",
       "width": 24,
       "height": 24,
-      "sha": "1165ebf35c97d907750a433bf4181d01820c77b1"
+      "sha": "1165ebf35c97d907750a433bf4181d01820c77b1",
+      "nameZh": "四叶兔"
     },
     "r2": {
-      "name": "蜜糖熊",
+      "name": "Honey Bear",
       "path": "monsters/green-plains/honey-bear/back.png",
       "width": 24,
       "height": 24,
-      "sha": "1d45a7f22c78103ca7157616bef6ff7500f05337"
+      "sha": "1d45a7f22c78103ca7157616bef6ff7500f05337",
+      "nameZh": "蜜糖熊"
     },
     "r3": {
-      "name": "翡翠神鹿",
+      "name": "Emerald Stag",
       "path": "monsters/green-plains/emerald-stag/back.png",
       "width": 24,
       "height": 24,
-      "sha": "ee5fb8eb28b15e4ef14057279ccfcd409db1677e"
+      "sha": "ee5fb8eb28b15e4ef14057279ccfcd409db1677e",
+      "nameZh": "翡翠神鹿"
     },
     "r4": {
-      "name": "大地幼龙",
+      "name": "Gaia Dragon",
       "path": "monsters/green-plains/earth-dragon/back.png",
       "width": 24,
       "height": 24,
-      "sha": "7a444f9939b57fb0160c4903665bbe7bcf50e130"
+      "sha": "7a444f9939b57fb0160c4903665bbe7bcf50e130",
+      "nameZh": "大地幼龙"
     },
     "f5": {
-      "name": "椰子蟹",
+      "name": "Coconut Crab",
       "path": "monsters/sunny-coast/coconut-crab/front.png",
       "width": 24,
       "height": 24,
-      "sha": "dc88f4b6447477cac62c3d74116daab82a9fc2d5"
+      "sha": "dc88f4b6447477cac62c3d74116daab82a9fc2d5",
+      "nameZh": "椰子蟹"
     },
     "f6": {
-      "name": "芒果鹦鹉",
+      "name": "Mango Parrot",
       "path": "monsters/sunny-coast/mango-parrot/front.png",
       "width": 24,
       "height": 24,
-      "sha": "add64e87c7e44662c1e5a985ebd6f565e80cfdd5"
+      "sha": "add64e87c7e44662c1e5a985ebd6f565e80cfdd5",
+      "nameZh": "芒果鹦鹉"
     },
     "f7": {
-      "name": "泡泡龟",
+      "name": "Bubble Turtle",
       "path": "monsters/sunny-coast/bubble-turtle/front.png",
       "width": 24,
       "height": 24,
-      "sha": "cae8ed328aa04d644bbbdfa04b5ace14189ea974"
+      "sha": "cae8ed328aa04d644bbbdfa04b5ace14189ea974",
+      "nameZh": "泡泡龟"
     },
     "f8": {
-      "name": "珊瑚凤凰",
+      "name": "Coral Phoenix",
       "path": "monsters/sunny-coast/coral-phoenix/front.png",
       "width": 24,
       "height": 24,
-      "sha": "91a213dd5320844b78778270d0ae3baac91846bc"
+      "sha": "91a213dd5320844b78778270d0ae3baac91846bc",
+      "nameZh": "珊瑚凤凰"
     },
     "f9": {
-      "name": "利维坦幼兽",
+      "name": "Leviathan Cub",
       "path": "monsters/sunny-coast/leviathan/front.png",
       "width": 24,
       "height": 24,
-      "sha": "83a4c2e48ed8298b1b43d0ca76086c92962f3ec5"
+      "sha": "83a4c2e48ed8298b1b43d0ca76086c92962f3ec5",
+      "nameZh": "利维坦幼兽"
     },
     "r5": {
-      "name": "椰子蟹",
+      "name": "Coconut Crab",
       "path": "monsters/sunny-coast/coconut-crab/back.png",
       "width": 24,
       "height": 24,
-      "sha": "07ee80723f21de71880ad586676cc094e4e51714"
+      "sha": "07ee80723f21de71880ad586676cc094e4e51714",
+      "nameZh": "椰子蟹"
     },
     "r6": {
-      "name": "芒果鹦鹉",
+      "name": "Mango Parrot",
       "path": "monsters/sunny-coast/mango-parrot/back.png",
       "width": 24,
       "height": 24,
-      "sha": "9e7e5e8f07978e2f4974f13cedd58f04bc3c415d"
+      "sha": "9e7e5e8f07978e2f4974f13cedd58f04bc3c415d",
+      "nameZh": "芒果鹦鹉"
     },
     "r7": {
-      "name": "泡泡龟",
+      "name": "Bubble Turtle",
       "path": "monsters/sunny-coast/bubble-turtle/back.png",
       "width": 24,
       "height": 24,
-      "sha": "9096491f9783b44d95efa209da6bef0167e62833"
+      "sha": "9096491f9783b44d95efa209da6bef0167e62833",
+      "nameZh": "泡泡龟"
     },
     "r8": {
-      "name": "珊瑚凤凰",
+      "name": "Coral Phoenix",
       "path": "monsters/sunny-coast/coral-phoenix/back.png",
       "width": 24,
       "height": 24,
-      "sha": "bec6bb55a240993e6bfeef9c46fa0d75471d02a3"
+      "sha": "bec6bb55a240993e6bfeef9c46fa0d75471d02a3",
+      "nameZh": "珊瑚凤凰"
     },
     "r9": {
-      "name": "利维坦幼兽",
+      "name": "Leviathan Cub",
       "path": "monsters/sunny-coast/leviathan/back.png",
       "width": 24,
       "height": 24,
-      "sha": "ddbb42c834634449715dd792e4a03079210e7d6f"
+      "sha": "ddbb42c834634449715dd792e4a03079210e7d6f",
+      "nameZh": "利维坦幼兽"
     },
     "f10": {
-      "name": "雪团子",
+      "name": "Snow Puff",
       "path": "monsters/frost-highlands/snow-puff/front.png",
       "width": 24,
       "height": 24,
-      "sha": "e95fb82b1d39c39ee82bdc6d05682aeaf6e1d92a"
+      "sha": "e95fb82b1d39c39ee82bdc6d05682aeaf6e1d92a",
+      "nameZh": "雪团子"
     },
     "f11": {
-      "name": "霜雪狐",
+      "name": "Frost Fox",
       "path": "monsters/frost-highlands/frost-fox/front.png",
       "width": 24,
       "height": 24,
-      "sha": "85b6985d5ddccbded41fb3917945d8167a553766"
+      "sha": "85b6985d5ddccbded41fb3917945d8167a553766",
+      "nameZh": "霜雪狐"
     },
     "f12": {
-      "name": "极光猫头鹰",
+      "name": "Aurora Owl",
       "path": "monsters/frost-highlands/aurora-owl/front.png",
       "width": 24,
       "height": 24,
-      "sha": "4cc88d76947619b903e3f0429b0fdfb76a56e6de"
+      "sha": "4cc88d76947619b903e3f0429b0fdfb76a56e6de",
+      "nameZh": "极光猫头鹰"
     },
     "f13": {
-      "name": "水晶狼",
+      "name": "Crystal Wolf",
       "path": "monsters/frost-highlands/crystal-wolf/front.png",
       "width": 24,
       "height": 24,
-      "sha": "3e180ff2e969f037e41956b905cd4d12b23b1267"
+      "sha": "3e180ff2e969f037e41956b905cd4d12b23b1267",
+      "nameZh": "水晶狼"
     },
     "f14": {
-      "name": "极寒幼龙",
+      "name": "Glacial Dragon",
       "path": "monsters/frost-highlands/ice-dragon/front.png",
       "width": 24,
       "height": 24,
-      "sha": "befc5cdd57ebd1a57120c842dd4f1e62233a91cb"
+      "sha": "befc5cdd57ebd1a57120c842dd4f1e62233a91cb",
+      "nameZh": "极寒幼龙"
     },
     "r10": {
-      "name": "雪团子",
+      "name": "Snow Puff",
       "path": "monsters/frost-highlands/snow-puff/back.png",
       "width": 24,
       "height": 24,
-      "sha": "6a77386d1a7cff9018ed6f52f6804fa00e44f593"
+      "sha": "6a77386d1a7cff9018ed6f52f6804fa00e44f593",
+      "nameZh": "雪团子"
     },
     "r11": {
-      "name": "霜雪狐",
+      "name": "Frost Fox",
       "path": "monsters/frost-highlands/frost-fox/back.png",
       "width": 24,
       "height": 24,
-      "sha": "b2fcf0b9c4bb6a1074d288dfc3f19a8425d55d5c"
+      "sha": "b2fcf0b9c4bb6a1074d288dfc3f19a8425d55d5c",
+      "nameZh": "霜雪狐"
     },
     "r12": {
-      "name": "极光猫头鹰",
+      "name": "Aurora Owl",
       "path": "monsters/frost-highlands/aurora-owl/back.png",
       "width": 24,
       "height": 24,
-      "sha": "47ce1a581b82a8c33bba4f5bf2b488401b5139d1"
+      "sha": "47ce1a581b82a8c33bba4f5bf2b488401b5139d1",
+      "nameZh": "极光猫头鹰"
     },
     "r13": {
-      "name": "水晶狼",
+      "name": "Crystal Wolf",
       "path": "monsters/frost-highlands/crystal-wolf/back.png",
       "width": 24,
       "height": 24,
-      "sha": "67f3783228115806a1ce096da2a7d9bde69c37bc"
+      "sha": "67f3783228115806a1ce096da2a7d9bde69c37bc",
+      "nameZh": "水晶狼"
     },
     "r14": {
-      "name": "极寒幼龙",
+      "name": "Glacial Dragon",
       "path": "monsters/frost-highlands/ice-dragon/back.png",
       "width": 24,
       "height": 24,
-      "sha": "e46fa6cd0dc32a087b67a2baae2c9a01da47e032"
+      "sha": "e46fa6cd0dc32a087b67a2baae2c9a01da47e032",
+      "nameZh": "极寒幼龙"
     },
     "actor1_front": {
       "name": "elowen",
@@ -1112,7 +1157,7 @@
     ],
     "monster": [
       {
-        "name": "萌芽史莱姆",
+        "name": "Sprout Slime",
         "id": 0,
         "slug": "sprout-slime",
         "views": {
@@ -1120,21 +1165,28 @@
           "side": "m0",
           "back": "r0"
         },
-        "sideFaces": "left"
+        "sideFaces": "left",
+        "code": "M001",
+        "nameZh": "萌芽史莱姆"
       },
       {
-        "name": "四叶兔",
+        "name": "Clover Bunny",
         "id": 1,
-        "slug": "clover-rabbit",
+        "slug": "clover-bunny",
         "views": {
           "front": "f1",
           "side": "m1",
           "back": "r1"
         },
-        "sideFaces": "left"
+        "sideFaces": "left",
+        "code": "M002",
+        "nameZh": "四叶兔",
+        "aliases": [
+          "clover-rabbit"
+        ]
       },
       {
-        "name": "蜜糖熊",
+        "name": "Honey Bear",
         "id": 2,
         "slug": "honey-bear",
         "views": {
@@ -1142,10 +1194,12 @@
           "side": "m2",
           "back": "r2"
         },
-        "sideFaces": "left"
+        "sideFaces": "left",
+        "code": "M003",
+        "nameZh": "蜜糖熊"
       },
       {
-        "name": "翡翠神鹿",
+        "name": "Emerald Stag",
         "id": 3,
         "slug": "emerald-stag",
         "views": {
@@ -1153,21 +1207,28 @@
           "side": "m3",
           "back": "r3"
         },
-        "sideFaces": "left"
+        "sideFaces": "left",
+        "code": "M004",
+        "nameZh": "翡翠神鹿"
       },
       {
-        "name": "大地幼龙",
+        "name": "Gaia Dragon",
         "id": 4,
-        "slug": "earth-dragon",
+        "slug": "gaia-dragon",
         "views": {
           "front": "f4",
           "side": "m4",
           "back": "r4"
         },
-        "sideFaces": "left"
+        "sideFaces": "left",
+        "code": "M005",
+        "nameZh": "大地幼龙",
+        "aliases": [
+          "earth-dragon"
+        ]
       },
       {
-        "name": "椰子蟹",
+        "name": "Coconut Crab",
         "id": 5,
         "slug": "coconut-crab",
         "views": {
@@ -1175,10 +1236,12 @@
           "side": "m5",
           "back": "r5"
         },
-        "sideFaces": "left"
+        "sideFaces": "left",
+        "code": "M006",
+        "nameZh": "椰子蟹"
       },
       {
-        "name": "芒果鹦鹉",
+        "name": "Mango Parrot",
         "id": 6,
         "slug": "mango-parrot",
         "views": {
@@ -1186,10 +1249,12 @@
           "side": "m6",
           "back": "r6"
         },
-        "sideFaces": "left"
+        "sideFaces": "left",
+        "code": "M007",
+        "nameZh": "芒果鹦鹉"
       },
       {
-        "name": "泡泡龟",
+        "name": "Bubble Turtle",
         "id": 7,
         "slug": "bubble-turtle",
         "views": {
@@ -1197,10 +1262,12 @@
           "side": "m7",
           "back": "r7"
         },
-        "sideFaces": "left"
+        "sideFaces": "left",
+        "code": "M008",
+        "nameZh": "泡泡龟"
       },
       {
-        "name": "珊瑚凤凰",
+        "name": "Coral Phoenix",
         "id": 8,
         "slug": "coral-phoenix",
         "views": {
@@ -1208,21 +1275,28 @@
           "side": "m8",
           "back": "r8"
         },
-        "sideFaces": "left"
+        "sideFaces": "left",
+        "code": "M009",
+        "nameZh": "珊瑚凤凰"
       },
       {
-        "name": "利维坦幼兽",
+        "name": "Leviathan Cub",
         "id": 9,
-        "slug": "leviathan",
+        "slug": "leviathan-cub",
         "views": {
           "front": "f9",
           "side": "m9",
           "back": "r9"
         },
-        "sideFaces": "left"
+        "sideFaces": "left",
+        "code": "M010",
+        "nameZh": "利维坦幼兽",
+        "aliases": [
+          "leviathan"
+        ]
       },
       {
-        "name": "雪团子",
+        "name": "Snow Puff",
         "id": 10,
         "slug": "snow-puff",
         "views": {
@@ -1230,10 +1304,12 @@
           "side": "m10",
           "back": "r10"
         },
-        "sideFaces": "left"
+        "sideFaces": "left",
+        "code": "M011",
+        "nameZh": "雪团子"
       },
       {
-        "name": "霜雪狐",
+        "name": "Frost Fox",
         "id": 11,
         "slug": "frost-fox",
         "views": {
@@ -1241,10 +1317,12 @@
           "side": "m11",
           "back": "r11"
         },
-        "sideFaces": "left"
+        "sideFaces": "left",
+        "code": "M012",
+        "nameZh": "霜雪狐"
       },
       {
-        "name": "极光猫头鹰",
+        "name": "Aurora Owl",
         "id": 12,
         "slug": "aurora-owl",
         "views": {
@@ -1252,10 +1330,12 @@
           "side": "m12",
           "back": "r12"
         },
-        "sideFaces": "left"
+        "sideFaces": "left",
+        "code": "M013",
+        "nameZh": "极光猫头鹰"
       },
       {
-        "name": "水晶狼",
+        "name": "Crystal Wolf",
         "id": 13,
         "slug": "crystal-wolf",
         "views": {
@@ -1263,18 +1343,25 @@
           "side": "m13",
           "back": "r13"
         },
-        "sideFaces": "left"
+        "sideFaces": "left",
+        "code": "M014",
+        "nameZh": "水晶狼"
       },
       {
-        "name": "极寒幼龙",
+        "name": "Glacial Dragon",
         "id": 14,
-        "slug": "ice-dragon",
+        "slug": "glacial-dragon",
         "views": {
           "front": "f14",
           "side": "m14",
           "back": "r14"
         },
-        "sideFaces": "left"
+        "sideFaces": "left",
+        "code": "M015",
+        "nameZh": "极寒幼龙",
+        "aliases": [
+          "ice-dragon"
+        ]
       }
     ],
     "item": [

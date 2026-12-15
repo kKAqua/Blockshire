@@ -7,6 +7,7 @@ export function bindAssets(manifest,manifestURL) {
   function register(key,entry,flipX=false) {
     if(!entry || !entry.path || !/^[a-z0-9_-]+(?:\/[a-z0-9_-]+)*\.(png|webp|html)$/i.test(entry.path))
       throw Error('Invalid path for '+key)
+    if(!/^[A-Za-z0-9 ._-]+$/.test(key))throw Error('Invalid asset key '+key)
     const id=key.toLowerCase()
     if(table.has(id))throw Error('Duplicate asset '+key)
     const url=new URL(entry.path,root)
@@ -16,7 +17,10 @@ export function bindAssets(manifest,manifestURL) {
   for(const [key,item] of Object.entries(entries))register(key,item)
   for(const [kind,group] of Object.entries(manifest.catalog)){
     for(const item of group){
-      const labels=new Set([String(item.id),item.slug,item.name].map(v=>v.toLowerCase()))
+      // Localized labels are display data, never lookup keys.
+      const ids = [String(item.id),item.slug]
+      if(kind==='monster')ids.push(item.code,item.name,...(item.aliases??[]))
+      const labels = new Set(ids.map(v=>v.toLowerCase()))
       for(const label of labels){
         const key=kind+'.'+label
         if(item.genesis)register(key+".genesis",entries[item.genesis])

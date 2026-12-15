@@ -259,6 +259,10 @@ The founding roster has seven male and six female characters. Names, art directi
 
 > Apply relative modifiers multiplicatively. Fenrir raises a 5% taming chance to 5.75%. Void turns a combined 34% pet boost into 37.4%.
 
+![Front, right-side and back views of all 13 Genesis founders, IDs 0–12](../art/game-v1/preview/Genesis-Views.png)
+
+[Open the full-size roster](../art/game-v1/preview/Genesis-Views.png) · The numbers match the race IDs in the table above. Each founder appears from the front, the right side and the back, in that order. Each in-game sprite measures 40 × 40 pixels.
+
 <a id="s09"></a>
 
 ## 09　Houses and equipment changes

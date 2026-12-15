@@ -32,14 +32,28 @@ for(const prefix of ['https://example.org/','https://example.org/games/blockshir
       for(const suffix of item.views?['.front','.back','.side','.left','.right']:['']){
         const a=api.get(kind+'.'+id+suffix)
         assert.equal(a.url,api.url(kind+'.'+item.slug+suffix))
-        assert.equal(a.url,api.url(kind+'.'+item.name+suffix))
+        if(kind==='monster'){
+          assert.equal(item.code,'M'+String(id+1).padStart(3,'0'))
+          assert.match(item.name,/^[A-Za-z]+(?: [A-Za-z]+)*$/)
+          assert.equal(item.slug,item.name.toLowerCase().replaceAll(' ','-'))
+          assert.equal(a.name,item.name)
+          assert.equal(a.nameZh,item.nameZh)
+          assert.match(item.nameZh,/\p{Script=Han}/u)
+          for(const alias of [item.code,item.name,...(item.aliases??[])]){
+            assert.deepEqual(api.get('monster.'+alias+suffix),a)
+          }
+          assert.throws(()=>api.get('monster.'+item.nameZh+suffix),/Unknown Blockshire asset/)
+        }
         assert(a.url.startsWith(prefix+a.path+'?v='))
         used.add(a.path)
       }
       if(item.views)assert.notEqual(api.get(kind+'.'+id+'.left').flipX,api.get(kind+'.'+id+'.right').flipX)
     }
   }
-  for(const key of api.keys())assert(tracked.has(api.get(key).path))
+  for(const key of api.keys()){
+    assert.match(key,/^[a-z0-9 ._-]+$/)
+    assert(tracked.has(api.get(key).path))
+  }
   assert.equal(used.size,115)
 }
 console.log('OK',tracked.size,'files, hashes and paths verified')
