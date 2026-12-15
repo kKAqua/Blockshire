@@ -2,15 +2,21 @@
 
 [创世全身图](characters/genesis/) · [玩家角色](characters/) · [怪物](monsters/) · [道具](items/) · [场景](scenes/) · [素材索引](manifest.json) · [离线试玩](preview/Blockshire-Dragons.html)
 
-共 101 张图片。下载试玩 HTML 后可直接在浏览器打开。素材已经嵌入，试玩使用本地模拟数据，宠物状态保存在浏览器中。
+共 131 张游戏图片，另附角色对照图和离线试玩。下载试玩 HTML 后可直接在浏览器打开。素材已经嵌入，试玩使用本地模拟数据，宠物状态保存在浏览器中。
 
 | 分类 | 图片数 | 说明 |
 |---|---:|---|
 | 创世角色 | 13 | 原图沿用 [qa-001 美术版本](https://github.com/kKAqua/Blockshire/tree/afe8bcc0dd1dd113ceb5818e37a9f5a444660c11/art/qa-001)，该版本同时保存 IPFS 元数据 |
-| 可操作角色 | 12 | Aster、Marina、Yuki 各有一张头像和三个方向的全身图 |
+| 人物 | 42 | 13 人各有 3 张 40×40 朝向图，另有 3 张试玩头像 |
 | 怪物与宠物 | 45 | 15 种，每种三个朝向，24×24 |
 | 道具 | 25 | 作物、工具、农产品与界面图标，16×16 |
 | 场景 | 6 | 三座农场与三处侦查秘境 |
+
+## 创世角色朝向
+
+![全部 13 人的正面、右侧与背面](preview/Genesis-Views.png)
+
+[0 Aster](characters/aster/) · [1 Elowen](characters/elowen/) · [2 Kael](characters/kael/) · [3 Luna](characters/luna/) · [4 Orion](characters/orion/) · [5 Nyx](characters/nyx/) · [6 Flint](characters/flint/) · [7 Marina](characters/marina/) · [8 Fenrir](characters/fenrir/) · [9 Flora](characters/flora/) · [10 Zero](characters/zero/) · [11 Yuki](characters/yuki/) · [12 Void](characters/void/)
 
 ## 场景与角色
 
@@ -43,6 +49,26 @@
 | M015 | [极寒幼龙](monsters/frost-highlands/ice-dragon/) | ![f14](monsters/frost-highlands/ice-dragon/front.png) | ![m14](monsters/frost-highlands/ice-dragon/side.png) | ![r14](monsters/frost-highlands/ice-dragon/back.png) |
 
 ## 前端使用
+
+将整个 `art/game-v1/` 目录按原结构发布到静态站点或 CDN。通过 [assets.mjs](assets.mjs) 加载 [manifest.json](manifest.json)，默认相对于模块地址解析。支持传入完整清单 URL。跨域部署时需允许前端读取清单并提供正确的模块 MIME 类型。文件 URL 带哈希版本参数，先上传文件再更新清单。
+
+```js
+import {loadAssets} from './assets.mjs'
+const art = await loadAssets()
+art.url('character.kael.front')
+art.url('character.2.genesis')
+art.url('character.0.portrait')
+art.get('monster.大地幼龙.right') // url 和 flipX
+art.url('item.wheat')
+art.url('scene.sunny-coast')
+art.url('scene.落潮秘窟')
+art.url('preview.characters')
+art.url('preview.game')
+```
+
+编号从 0 开始，沿用原有 runtime 键，例如 m4 是 M005 的侧面。角色与怪物均可用 front、side、back、left、right，左右方向使用 get 方法返回的 flipX。人物的 genesis 取创世原图，portrait 仅供已有独立头像的 0、7、11 号使用。其他角色可用 front。可调用 art.keys() 枚举所有键，未知键会报错。
+
+在仓库根目录执行 `node art/game-v1/verify.mjs` 检查路径、Git 哈希、PNG 尺寸、方向和试玩内嵌资源。新增素材时同步更新清单与分类计数。离线试玩保留原有三位可操作人物。
 
 manifest.json 中的 runtime 以试玩版资源键为索引，记录中文或角色名称、相对路径、宽高和 Git blob SHA。genesis 按创世种族编号排列。更新独立图片后需同步重建离线 HTML 内嵌资源。
 

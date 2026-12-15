@@ -5,79 +5,105 @@
       "id": 0,
       "name": "Aster",
       "path": "characters/genesis/00-aster.png",
-      "sha": "88b12d0cd83b4d02a912fece463a6f102ef67b69"
+      "sha": "88b12d0cd83b4d02a912fece463a6f102ef67b69",
+      "width": 320,
+      "height": 320
     },
     {
       "id": 1,
       "name": "Elowen",
       "path": "characters/genesis/01-elowen.png",
-      "sha": "4644e7da2eae6e2c6dcda2cac536eb101a7e22b5"
+      "sha": "4644e7da2eae6e2c6dcda2cac536eb101a7e22b5",
+      "width": 320,
+      "height": 320
     },
     {
       "id": 2,
       "name": "Kael",
       "path": "characters/genesis/02-kael.png",
-      "sha": "af49c5e9f04595162877387d7358c8fe4fd50f35"
+      "sha": "af49c5e9f04595162877387d7358c8fe4fd50f35",
+      "width": 320,
+      "height": 320
     },
     {
       "id": 3,
       "name": "Luna",
       "path": "characters/genesis/03-luna.png",
-      "sha": "ede9e0d74b13c752027b34d89731def46df986d0"
+      "sha": "ede9e0d74b13c752027b34d89731def46df986d0",
+      "width": 320,
+      "height": 320
     },
     {
       "id": 4,
       "name": "Orion",
       "path": "characters/genesis/04-orion.png",
-      "sha": "c15998be9b0f7417668ebb8155f4072f3bd52b75"
+      "sha": "c15998be9b0f7417668ebb8155f4072f3bd52b75",
+      "width": 320,
+      "height": 320
     },
     {
       "id": 5,
       "name": "Nyx",
       "path": "characters/genesis/05-nyx.png",
-      "sha": "8b0ef2d96992237ac5cf145e9c1100c460ac7112"
+      "sha": "8b0ef2d96992237ac5cf145e9c1100c460ac7112",
+      "width": 320,
+      "height": 320
     },
     {
       "id": 6,
       "name": "Flint",
       "path": "characters/genesis/06-flint.png",
-      "sha": "bf57c8f02215f4b691d3d6f87ca6a06daf0ff14e"
+      "sha": "bf57c8f02215f4b691d3d6f87ca6a06daf0ff14e",
+      "width": 320,
+      "height": 320
     },
     {
       "id": 7,
       "name": "Marina",
       "path": "characters/genesis/07-marina.png",
-      "sha": "f43d3abd0505cf9875eb5f4d7f8bd35016557468"
+      "sha": "f43d3abd0505cf9875eb5f4d7f8bd35016557468",
+      "width": 320,
+      "height": 320
     },
     {
       "id": 8,
       "name": "Fenrir",
       "path": "characters/genesis/08-fenrir.png",
-      "sha": "a61bae7968589920bede6a9244cfc804d6531b7d"
+      "sha": "a61bae7968589920bede6a9244cfc804d6531b7d",
+      "width": 320,
+      "height": 320
     },
     {
       "id": 9,
       "name": "Flora",
       "path": "characters/genesis/09-flora.png",
-      "sha": "73ea5952d4b8c9aa2bff3c4bae8b7fe0b3c525d6"
+      "sha": "73ea5952d4b8c9aa2bff3c4bae8b7fe0b3c525d6",
+      "width": 320,
+      "height": 320
     },
     {
       "id": 10,
       "name": "Zero",
       "path": "characters/genesis/10-zero.png",
-      "sha": "c772f4abb9de294e492cdb53025f706d3c8d3037"
+      "sha": "c772f4abb9de294e492cdb53025f706d3c8d3037",
+      "width": 320,
+      "height": 320
     },
     {
       "id": 11,
       "name": "Yuki",
       "path": "characters/genesis/11-yuki.png",
-      "sha": "14288b728545dd0057293c7709025efd79b4fe45"
+      "sha": "14288b728545dd0057293c7709025efd79b4fe45",
+      "width": 320,
+      "height": 320
     },
     {
       "id": 12,
       "name": "Void",
       "path": "characters/genesis/12-void.png",
-      "sha": "477ae29815727ebc92937807394a46bcc40b5832"
+      "sha": "477ae29815727ebc92937807394a46bcc40b5832",
+      "width": 320,
+      "height": 320
     }
   ],
   "runtime": {
@@ -696,6 +722,750 @@
       "width": 24,
       "height": 24,
       "sha": "e46fa6cd0dc32a087b67a2baae2c9a01da47e032"
+    },
+    "actor1_front": {
+      "name": "elowen",
+      "path": "characters/elowen/front.png",
+      "sha": "cfca2b24d443ab48e4fff145ba4d5bfa8825e0fc",
+      "width": 40,
+      "height": 40
+    },
+    "actor1_side": {
+      "name": "elowen",
+      "path": "characters/elowen/side.png",
+      "sha": "bea8971e47951bbfa35faa115b56e1b7324b5e55",
+      "width": 40,
+      "height": 40
+    },
+    "actor1_back": {
+      "name": "elowen",
+      "path": "characters/elowen/back.png",
+      "sha": "4b98e1aa52b95c0155d5eca1dc137bedce014d96",
+      "width": 40,
+      "height": 40
+    },
+    "actor2_front": {
+      "name": "kael",
+      "path": "characters/kael/front.png",
+      "sha": "f3b0dc68393bd1968a02be64277bc001ce17a9c4",
+      "width": 40,
+      "height": 40
+    },
+    "actor2_side": {
+      "name": "kael",
+      "path": "characters/kael/side.png",
+      "sha": "aafe24b5ef61b83eec0401d09311de622c276d38",
+      "width": 40,
+      "height": 40
+    },
+    "actor2_back": {
+      "name": "kael",
+      "path": "characters/kael/back.png",
+      "sha": "f97e17166db39882ea659bd6c6fe4d1cd842bcd0",
+      "width": 40,
+      "height": 40
+    },
+    "actor3_front": {
+      "name": "luna",
+      "path": "characters/luna/front.png",
+      "sha": "d2f880c423e8a44da2a0d9df325872918ed4cf35",
+      "width": 40,
+      "height": 40
+    },
+    "actor3_side": {
+      "name": "luna",
+      "path": "characters/luna/side.png",
+      "sha": "9a89a8ed3a90c0d972cd1cce89a94bc947b0e844",
+      "width": 40,
+      "height": 40
+    },
+    "actor3_back": {
+      "name": "luna",
+      "path": "characters/luna/back.png",
+      "sha": "8ce1acbe40c210ee54f580a34e94dec56b9ac07a",
+      "width": 40,
+      "height": 40
+    },
+    "actor4_front": {
+      "name": "orion",
+      "path": "characters/orion/front.png",
+      "sha": "3d5af3017905723671cef4218b775a6ed1a8202f",
+      "width": 40,
+      "height": 40
+    },
+    "actor4_side": {
+      "name": "orion",
+      "path": "characters/orion/side.png",
+      "sha": "5077fe9fdd259105ba6cede9621b03047d8a96f6",
+      "width": 40,
+      "height": 40
+    },
+    "actor4_back": {
+      "name": "orion",
+      "path": "characters/orion/back.png",
+      "sha": "42eeebf4f0e1c864ae6881fd8c874681c08d4202",
+      "width": 40,
+      "height": 40
+    },
+    "actor5_front": {
+      "name": "nyx",
+      "path": "characters/nyx/front.png",
+      "sha": "3399f0abfb6285932bb1f7df30f90e8961d39a37",
+      "width": 40,
+      "height": 40
+    },
+    "actor5_side": {
+      "name": "nyx",
+      "path": "characters/nyx/side.png",
+      "sha": "998451b63b5d58c9a88f2be2b8a66950ddcc5efe",
+      "width": 40,
+      "height": 40
+    },
+    "actor5_back": {
+      "name": "nyx",
+      "path": "characters/nyx/back.png",
+      "sha": "61229f868f7700f668d1cd01ba00db7e834dff3d",
+      "width": 40,
+      "height": 40
+    },
+    "actor6_front": {
+      "name": "flint",
+      "path": "characters/flint/front.png",
+      "sha": "fc6c93792a04a37b03c3b18cfc89818d53a142de",
+      "width": 40,
+      "height": 40
+    },
+    "actor6_side": {
+      "name": "flint",
+      "path": "characters/flint/side.png",
+      "sha": "0a7fb66a5b119c1ca044650ecd6bc13d4025a9fc",
+      "width": 40,
+      "height": 40
+    },
+    "actor6_back": {
+      "name": "flint",
+      "path": "characters/flint/back.png",
+      "sha": "2f6eb19106f47488636816f6194b13f547b3c803",
+      "width": 40,
+      "height": 40
+    },
+    "actor8_front": {
+      "name": "fenrir",
+      "path": "characters/fenrir/front.png",
+      "sha": "33c124265722757642d3a5ada23d107984ab8154",
+      "width": 40,
+      "height": 40
+    },
+    "actor8_side": {
+      "name": "fenrir",
+      "path": "characters/fenrir/side.png",
+      "sha": "c58aae9eab9bbec14fb26e9bb091b00211c584b5",
+      "width": 40,
+      "height": 40
+    },
+    "actor8_back": {
+      "name": "fenrir",
+      "path": "characters/fenrir/back.png",
+      "sha": "1ffb77596d3ac81773dcdca28dcc99a68471ac63",
+      "width": 40,
+      "height": 40
+    },
+    "actor9_front": {
+      "name": "flora",
+      "path": "characters/flora/front.png",
+      "sha": "2f5aa39aaf489cf11d1ede39a8bc3d204bb4da68",
+      "width": 40,
+      "height": 40
+    },
+    "actor9_side": {
+      "name": "flora",
+      "path": "characters/flora/side.png",
+      "sha": "d621e7857a439cb419213c48cb793aab8faa4626",
+      "width": 40,
+      "height": 40
+    },
+    "actor9_back": {
+      "name": "flora",
+      "path": "characters/flora/back.png",
+      "sha": "4637af8a2c2213def803ac828394c01f122dcdff",
+      "width": 40,
+      "height": 40
+    },
+    "actor10_front": {
+      "name": "zero",
+      "path": "characters/zero/front.png",
+      "sha": "b315ffe4bd0740ef4b0afe4cf0c23c1b86245597",
+      "width": 40,
+      "height": 40
+    },
+    "actor10_side": {
+      "name": "zero",
+      "path": "characters/zero/side.png",
+      "sha": "17ae9dbdb2996c92a75f1ccf63bd0daba00a9ec2",
+      "width": 40,
+      "height": 40
+    },
+    "actor10_back": {
+      "name": "zero",
+      "path": "characters/zero/back.png",
+      "sha": "f8e8918b7dbd50935892a728c9995337b7928c08",
+      "width": 40,
+      "height": 40
+    },
+    "actor12_front": {
+      "name": "void",
+      "path": "characters/void/front.png",
+      "sha": "a0146b3f0f5441a79b79bf56892464c749a86422",
+      "width": 40,
+      "height": 40
+    },
+    "actor12_side": {
+      "name": "void",
+      "path": "characters/void/side.png",
+      "sha": "84ea8a185d96c7dbed76dca814e9131436d7906e",
+      "width": 40,
+      "height": 40
+    },
+    "actor12_back": {
+      "name": "void",
+      "path": "characters/void/back.png",
+      "sha": "fa39fe1d8c85b92613d2511d568ff495bce565aa",
+      "width": 40,
+      "height": 40
     }
+  },
+  "extras": {
+    "preview.game": {
+      "path": "preview/Blockshire-Dragons.html",
+      "name": "离线试玩",
+      "sha": "65f27b414424977a1e21ddacdaedae599c36e22f"
+    },
+    "preview.characters": {
+      "name": "13 位角色朝向图",
+      "path": "preview/Genesis-Views.png",
+      "sha": "84d61634dabf507a118219ab8cbe4538c139a750",
+      "width": 1032,
+      "height": 1310
+    }
+  },
+  "catalog": {
+    "character": [
+      {
+        "name": "Aster",
+        "id": 0,
+        "slug": "aster",
+        "views": {
+          "front": "p0",
+          "side": "p3",
+          "back": "p6"
+        },
+        "sideFaces": "right",
+        "genesis": "genesis.0",
+        "portrait": "a0"
+      },
+      {
+        "name": "Elowen",
+        "id": 1,
+        "slug": "elowen",
+        "views": {
+          "front": "actor1_front",
+          "side": "actor1_side",
+          "back": "actor1_back"
+        },
+        "sideFaces": "right",
+        "genesis": "genesis.1"
+      },
+      {
+        "name": "Kael",
+        "id": 2,
+        "slug": "kael",
+        "views": {
+          "front": "actor2_front",
+          "side": "actor2_side",
+          "back": "actor2_back"
+        },
+        "sideFaces": "right",
+        "genesis": "genesis.2"
+      },
+      {
+        "name": "Luna",
+        "id": 3,
+        "slug": "luna",
+        "views": {
+          "front": "actor3_front",
+          "side": "actor3_side",
+          "back": "actor3_back"
+        },
+        "sideFaces": "right",
+        "genesis": "genesis.3"
+      },
+      {
+        "name": "Orion",
+        "id": 4,
+        "slug": "orion",
+        "views": {
+          "front": "actor4_front",
+          "side": "actor4_side",
+          "back": "actor4_back"
+        },
+        "sideFaces": "right",
+        "genesis": "genesis.4"
+      },
+      {
+        "name": "Nyx",
+        "id": 5,
+        "slug": "nyx",
+        "views": {
+          "front": "actor5_front",
+          "side": "actor5_side",
+          "back": "actor5_back"
+        },
+        "sideFaces": "right",
+        "genesis": "genesis.5"
+      },
+      {
+        "name": "Flint",
+        "id": 6,
+        "slug": "flint",
+        "views": {
+          "front": "actor6_front",
+          "side": "actor6_side",
+          "back": "actor6_back"
+        },
+        "sideFaces": "right",
+        "genesis": "genesis.6"
+      },
+      {
+        "name": "Marina",
+        "id": 7,
+        "slug": "marina",
+        "views": {
+          "front": "p1",
+          "side": "p4",
+          "back": "p7"
+        },
+        "sideFaces": "right",
+        "genesis": "genesis.7",
+        "portrait": "a7"
+      },
+      {
+        "name": "Fenrir",
+        "id": 8,
+        "slug": "fenrir",
+        "views": {
+          "front": "actor8_front",
+          "side": "actor8_side",
+          "back": "actor8_back"
+        },
+        "sideFaces": "right",
+        "genesis": "genesis.8"
+      },
+      {
+        "name": "Flora",
+        "id": 9,
+        "slug": "flora",
+        "views": {
+          "front": "actor9_front",
+          "side": "actor9_side",
+          "back": "actor9_back"
+        },
+        "sideFaces": "right",
+        "genesis": "genesis.9"
+      },
+      {
+        "name": "Zero",
+        "id": 10,
+        "slug": "zero",
+        "views": {
+          "front": "actor10_front",
+          "side": "actor10_side",
+          "back": "actor10_back"
+        },
+        "sideFaces": "right",
+        "genesis": "genesis.10"
+      },
+      {
+        "name": "Yuki",
+        "id": 11,
+        "slug": "yuki",
+        "views": {
+          "front": "p2",
+          "side": "p5",
+          "back": "p8"
+        },
+        "sideFaces": "right",
+        "genesis": "genesis.11",
+        "portrait": "a11"
+      },
+      {
+        "name": "Void",
+        "id": 12,
+        "slug": "void",
+        "views": {
+          "front": "actor12_front",
+          "side": "actor12_side",
+          "back": "actor12_back"
+        },
+        "sideFaces": "right",
+        "genesis": "genesis.12"
+      }
+    ],
+    "monster": [
+      {
+        "name": "萌芽史莱姆",
+        "id": 0,
+        "slug": "sprout-slime",
+        "views": {
+          "front": "f0",
+          "side": "m0",
+          "back": "r0"
+        },
+        "sideFaces": "left"
+      },
+      {
+        "name": "四叶兔",
+        "id": 1,
+        "slug": "clover-rabbit",
+        "views": {
+          "front": "f1",
+          "side": "m1",
+          "back": "r1"
+        },
+        "sideFaces": "left"
+      },
+      {
+        "name": "蜜糖熊",
+        "id": 2,
+        "slug": "honey-bear",
+        "views": {
+          "front": "f2",
+          "side": "m2",
+          "back": "r2"
+        },
+        "sideFaces": "left"
+      },
+      {
+        "name": "翡翠神鹿",
+        "id": 3,
+        "slug": "emerald-stag",
+        "views": {
+          "front": "f3",
+          "side": "m3",
+          "back": "r3"
+        },
+        "sideFaces": "left"
+      },
+      {
+        "name": "大地幼龙",
+        "id": 4,
+        "slug": "earth-dragon",
+        "views": {
+          "front": "f4",
+          "side": "m4",
+          "back": "r4"
+        },
+        "sideFaces": "left"
+      },
+      {
+        "name": "椰子蟹",
+        "id": 5,
+        "slug": "coconut-crab",
+        "views": {
+          "front": "f5",
+          "side": "m5",
+          "back": "r5"
+        },
+        "sideFaces": "left"
+      },
+      {
+        "name": "芒果鹦鹉",
+        "id": 6,
+        "slug": "mango-parrot",
+        "views": {
+          "front": "f6",
+          "side": "m6",
+          "back": "r6"
+        },
+        "sideFaces": "left"
+      },
+      {
+        "name": "泡泡龟",
+        "id": 7,
+        "slug": "bubble-turtle",
+        "views": {
+          "front": "f7",
+          "side": "m7",
+          "back": "r7"
+        },
+        "sideFaces": "left"
+      },
+      {
+        "name": "珊瑚凤凰",
+        "id": 8,
+        "slug": "coral-phoenix",
+        "views": {
+          "front": "f8",
+          "side": "m8",
+          "back": "r8"
+        },
+        "sideFaces": "left"
+      },
+      {
+        "name": "利维坦幼兽",
+        "id": 9,
+        "slug": "leviathan",
+        "views": {
+          "front": "f9",
+          "side": "m9",
+          "back": "r9"
+        },
+        "sideFaces": "left"
+      },
+      {
+        "name": "雪团子",
+        "id": 10,
+        "slug": "snow-puff",
+        "views": {
+          "front": "f10",
+          "side": "m10",
+          "back": "r10"
+        },
+        "sideFaces": "left"
+      },
+      {
+        "name": "霜雪狐",
+        "id": 11,
+        "slug": "frost-fox",
+        "views": {
+          "front": "f11",
+          "side": "m11",
+          "back": "r11"
+        },
+        "sideFaces": "left"
+      },
+      {
+        "name": "极光猫头鹰",
+        "id": 12,
+        "slug": "aurora-owl",
+        "views": {
+          "front": "f12",
+          "side": "m12",
+          "back": "r12"
+        },
+        "sideFaces": "left"
+      },
+      {
+        "name": "水晶狼",
+        "id": 13,
+        "slug": "crystal-wolf",
+        "views": {
+          "front": "f13",
+          "side": "m13",
+          "back": "r13"
+        },
+        "sideFaces": "left"
+      },
+      {
+        "name": "极寒幼龙",
+        "id": 14,
+        "slug": "ice-dragon",
+        "views": {
+          "front": "f14",
+          "side": "m14",
+          "back": "r14"
+        },
+        "sideFaces": "left"
+      }
+    ],
+    "item": [
+      {
+        "name": "小麦",
+        "id": 0,
+        "slug": "wheat",
+        "key": "i0"
+      },
+      {
+        "name": "胡萝卜",
+        "id": 1,
+        "slug": "carrot",
+        "key": "i1"
+      },
+      {
+        "name": "番茄",
+        "id": 2,
+        "slug": "tomato",
+        "key": "i2"
+      },
+      {
+        "name": "南瓜",
+        "id": 3,
+        "slug": "pumpkin",
+        "key": "i3"
+      },
+      {
+        "name": "四叶草",
+        "id": 4,
+        "slug": "clover",
+        "key": "i4"
+      },
+      {
+        "name": "椰子",
+        "id": 5,
+        "slug": "coconut",
+        "key": "i5"
+      },
+      {
+        "name": "冰晶花",
+        "id": 6,
+        "slug": "ice-flower",
+        "key": "i6"
+      },
+      {
+        "name": "草莓",
+        "id": 7,
+        "slug": "strawberry",
+        "key": "i7"
+      },
+      {
+        "name": "玉米",
+        "id": 8,
+        "slug": "corn",
+        "key": "i8"
+      },
+      {
+        "name": "嫩芽",
+        "id": 9,
+        "slug": "sprout",
+        "key": "i9"
+      },
+      {
+        "name": "种子袋",
+        "id": 10,
+        "slug": "seed-bag",
+        "key": "i10"
+      },
+      {
+        "name": "浇水壶",
+        "id": 11,
+        "slug": "watering-can",
+        "key": "i11"
+      },
+      {
+        "name": "肥料",
+        "id": 12,
+        "slug": "fertilizer",
+        "key": "i12"
+      },
+      {
+        "name": "镰刀",
+        "id": 13,
+        "slug": "sickle",
+        "key": "i13"
+      },
+      {
+        "name": "背包",
+        "id": 14,
+        "slug": "backpack",
+        "key": "i14"
+      },
+      {
+        "name": "SEED",
+        "id": 15,
+        "slug": "seed-coin",
+        "key": "i15"
+      },
+      {
+        "name": "小屋钥匙",
+        "id": 16,
+        "slug": "cottage-key",
+        "key": "i16"
+      },
+      {
+        "name": "地图",
+        "id": 17,
+        "slug": "map",
+        "key": "i17"
+      },
+      {
+        "name": "宝箱",
+        "id": 18,
+        "slug": "chest",
+        "key": "i18"
+      },
+      {
+        "name": "小木屋",
+        "id": 19,
+        "slug": "cottage",
+        "key": "i19"
+      },
+      {
+        "name": "鸡蛋",
+        "id": 20,
+        "slug": "egg",
+        "key": "i20"
+      },
+      {
+        "name": "牛奶",
+        "id": 21,
+        "slug": "milk",
+        "key": "i21"
+      },
+      {
+        "name": "羊毛",
+        "id": 22,
+        "slug": "wool",
+        "key": "i22"
+      },
+      {
+        "name": "集市",
+        "id": 23,
+        "slug": "market",
+        "key": "i23"
+      },
+      {
+        "name": "龙蛋",
+        "id": 24,
+        "slug": "dragon-egg",
+        "key": "i24"
+      }
+    ],
+    "scene": [
+      {
+        "name": "翠绿平原",
+        "id": 0,
+        "slug": "green-plains",
+        "key": "bg0"
+      },
+      {
+        "name": "阳光海岸",
+        "id": 1,
+        "slug": "sunny-coast",
+        "key": "bg1"
+      },
+      {
+        "name": "霜雪高地",
+        "id": 2,
+        "slug": "frost-highlands",
+        "key": "bg2"
+      },
+      {
+        "name": "萤火古林",
+        "id": 3,
+        "slug": "firefly-forest",
+        "key": "bg3"
+      },
+      {
+        "name": "落潮秘窟",
+        "id": 4,
+        "slug": "tidal-cavern",
+        "key": "bg4"
+      },
+      {
+        "name": "极光遗迹",
+        "id": 5,
+        "slug": "aurora-ruins",
+        "key": "bg5"
+      }
+    ]
   }
 }

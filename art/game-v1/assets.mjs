@@ -1,0 +1,43 @@
+// Serve this module with manifest.json and its sibling folders.
+export function bindAssets(manifest,manifestURL) {
+  const root = new URL(manifestURL,import.meta.url)
+  const table = new Map()
+  const entries = {...manifest.runtime,...manifest.extras}
+  for(const g of manifest.genesis) entries['genesis.'+g.id] = g
+  function register(key,entry,flipX=false) {
+    if(!entry || !entry.path || !/^[a-z0-9_-]+(?:\/[a-z0-9_-]+)*\.(png|webp|html)$/i.test(entry.path))
+      throw Error('Invalid path for '+key)
+    const id=key.toLowerCase()
+    if(table.has(id))throw Error('Duplicate asset '+key)
+    const url=new URL(entry.path,root)
+    url.searchParams.set('v',entry.sha.slice(0,12))
+    table.set(id,Object.freeze({...entry,url:url.href,flipX}))
+  }
+  for(const [key,item] of Object.entries(entries))register(key,item)
+  for(const [kind,group] of Object.entries(manifest.catalog)){
+    for(const item of group){
+      const labels=new Set([String(item.id),item.slug,item.name].map(v=>v.toLowerCase()))
+      for(const label of labels){
+        const key=kind+'.'+label
+        if(item.genesis)register(key+".genesis",entries[item.genesis])
+        if(item.portrait)register(key+".portrait",entries[item.portrait])
+        if(item.views){
+          for(const [view,code] of Object.entries(item.views))register(key+'.'+view,entries[code])
+          for(const side of ['left','right'])register(key+'.'+side,entries[item.views.side],side!==item.sideFaces)
+        }else register(key,entries[item.key])
+      }
+    }
+  }
+  function get(key) {
+    const asset=table.get(key.toLowerCase())
+    if(!asset)throw new Error('Unknown Blockshire asset '+key)
+    return asset
+  }
+  return {get,url:key=>get(key).url,keys:()=>[...table.keys()]}
+}
+export async function loadAssets(location=new URL('./manifest.json',import.meta.url)){
+  const url=new URL(location,import.meta.url)
+  const response=await fetch(url,{cache:'no-cache'})
+  if(!response.ok)throw Error('Asset manifest HTTP '+response.status)
+  return bindAssets(await response.json(),response.url||url)
+}
