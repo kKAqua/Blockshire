@@ -2,7 +2,7 @@
 
 [简体中文](PROJECT.zh-CN.md) · English
 
-**[Read the full white paper · 31 sections covering gameplay, diagrams, catalogues and economics](MECHANICS.en.md)**
+**[Read the full white paper · 37 sections covering gameplay, diagrams, catalogues and economics](MECHANICS.en.md)**
 
 ## Overview
 
@@ -41,4 +41,8 @@ Wild encounters are possible only in compatible climates after strict farming co
 
 ## Status and open decisions
 
-The JavaScript crop growth prototype and tests are in the repository. Run `node --test growth.test.mjs`. Contracts, the full client and testnet deployment are pending. Race and character names, artwork, draw odds, randomness provider, buyback prices and budgets, crop and animal parameters, and future generation supply remain open.
+[White paper v0.6, sections 32–37](MECHANICS.en.md#s32) · [Contracts and reproduction](https://github.com/kKAqua/Blockshire/tree/45e032e278e535c6adc0ee5d78fcb33c7fa9598c/contracts) · [Development record](https://github.com/kKAqua/Blockshire/pull/1)
+
+Local tests cover M1 admission, treasury and draws, M2 series issuance and equipment, M3 planting, watering, fertilizing and harvesting across nine plots, plus the shop and crop buybacks from M5. The build covers 21 durations across seven crops and three climates, with four race effects. All 27 Solidity tests and three JavaScript tests passed. The two-wallet demo uses mock tokens and controlled random values.
+
+The Genesis character cap is 13. The local build also assumes 13 houses and 13 farms across their respective types, with fertilizer at 1 SEED per unit. Additional crops, livestock, taming, pet ownership and buybacks, peer trading and the client are pending. Public testing requires verifiable randomness, callback recovery and permission and budget checks. Base Sepolia deployment is pending.

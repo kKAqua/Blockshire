@@ -2,7 +2,9 @@
 
 [简体中文](MECHANICS.zh-CN.md) · English · [Project overview](PROJECT.en.md)
 
-**v0.5  /  2026-12-15  /  Design draft · Testnet plan**
+**v0.6  /  2026-12-15  /  Local contract edition**
+
+[Source snapshot](https://github.com/kKAqua/Blockshire/tree/45e032e278e535c6adc0ee5d78fcb33c7fa9598c/contracts) · [Tested scope](#s32) · [Contents](#s02)
 
 <a id="s01"></a>
 
@@ -24,11 +26,11 @@ Blockshire places characters, houses, farms and pets in player wallets. Each cyc
 | Encounters bring players back | Players save crops and return to feed | Most encounters expire |
 | Portable game state | A script reconstructs the same farm | A private API is required |
 
-> The project is at the design and growth-prototype stage. Thirteen Genesis characters bound the first admission cohort. Conversion, retention, revenue and on-chain sales await validation.
+> Local contracts cover activation through harvest and buyback. Sections 32–37 document tested features and reproduction. Payment and retention remain unmeasured.
 
 ### Scope of the pilot
 
-The pilot connects admission, production and cross-region trading in one reproducible journey. The second planting decision is particularly revealing. Once a player has harvested, stock on hand, scarce ingredients and offers from other farmers can influence what they plant next.
+The proposed pilot adds cross-region trade to the tested admission and farming loop. The second planting decision is particularly revealing. Once a player has harvested, stock on hand, scarce ingredients and offers from other farmers can influence what they plant next.
 
 <a id="s02"></a>
 
@@ -69,10 +71,16 @@ Players can start with the first session and use the catalogues to plan crops. I
 - [29　Delivery gates and open questions](#s29)
 - [30　Implementation reference](#s30)
 - [31　Talent names and effect boundaries](#s31)
+- [32　What the local contracts do](#s32)
+- [33　From payment to three assets](#s33)
+- [34　Cross-generation equipment](#s34)
+- [35　Seven crops in the local build](#s35)
+- [36　Two-wallet replay and results](#s36)
+- [37　Permissions and reproduction](#s37)
 
 ### Status of rules and values
 
-Design commitments describe intended product rules. Tables and formulas marked proposed or illustrative are inputs for balance testing. Open decisions require calibration. Prototype evidence applies only to the calculations already implemented.
+Design commitments describe intended product rules. Tables and formulas marked proposed or illustrative are inputs for balance testing. Open decisions require calibration. Sections 32–37 identify tested functions and conditions.
 
 > Base Sepolia is the target test network. All test payments use mock assets. Blocks are the unit of game time. Minute conversions assume two seconds per block for illustration.
 
@@ -100,7 +108,7 @@ flowchart TD
     N2 --> N5
 ```
 
-### Example first session
+### First session without a talent bonus
 
 Equip the character, house and Plains farm. Buy wheat seed for 5 SEED and plant on an empty plot. Favorable climate reduces the 150-block base to 120. With no other effects, harvest three wheat. At 2 SEED each, the wallet moves from 1,000 to 995 to 1,001.
 
@@ -132,7 +140,7 @@ Count assigned characters and paid reservations together. If two wallets approve
 
     assigned + reserved ≤ 13
 
-> Future thresholds can vary by token. Register addresses, base-unit prices and effective blocks. Account for treasury receipts separately from in-game buyback budgets.
+> Each payment token has its own versioned price. The treasury and crop reserve maintain separate balances.
 
 <a id="s05"></a>
 
@@ -151,7 +159,7 @@ Each draw issues one asset. A card reveal, a chest opening and an unfolding map 
 
 ### How the pools allocate assets
 
-Draw a character uniformly from the remaining set without replacement. A specific character starts at 1/13 and has a 1/5 chance if still available among five. House and farm weights permit repeated types across wallets. Their total supply caps remain open.
+Draw a character uniformly from the remaining set without replacement. A specific character starts at 1/13 and has a 1/5 chance if still available among five. House and farm weights permit repeated types across wallets. Each local series is capped at 13 units.
 
 ### Proposed recovery policy
 
@@ -170,13 +178,13 @@ Characters and pets move as individual identities. Houses, farms, crops and item
 | Asset | Standard | Origin | Primary use |
 |---|---|---|---|
 | Access | Wallet state | Activation | Play access |
-| SEED | ERC-20* | Starter, sales, trades | Settlement |
+| SEED | ERC-20 | Starter, sales, trades | Settlement |
 | Character | ERC-721 | Character draw | Identity, talent |
 | House | ERC-1155 | House draw | Interior, storage |
 | Farm | ERC-1155 | Farm draw | Climate, ranch |
 | Pet | ERC-721* | First taming | Growth boost |
-| Seeds, items | ERC-1155* | Shop or market | Plant, tend |
-| Crops | ERC-1155* | Harvest | Trade, feed |
+| Seeds, items | ERC-1155 | Shop or market | Plant, tend |
+| Crops | ERC-1155 | Harvest | Trade, feed |
 | Livestock, goods | ERC-1155* | Ranch system | Produce, craft |
 
 An asterisk denotes a proposed implementation. SEED is the settlement token. Planting seeds use item type IDs. The interface distinguishes the units. A wild monster is an encounter record until tamed.
@@ -202,7 +210,7 @@ Genesis names the first generation of characters, houses, farms and pets. Each c
 
 Proposed ERC-1155 type ranges cover seeds 3000–3999, crops 4000–4999, animals 5000–5999, ranch goods 6000–6999, tools 7000–7999, furniture 8000–8999 and events 9000–9999. Ranges aid lookup. A registry allocates unused IDs as catalogues expand.
 
-Register a series, set caps and weights, activate, close and freeze it. Lifetime Genesis character issuance is capped at 13, one founder per race, even after burns. The planned 3 house, 3 farm and 15 pet types have separate supply decisions.
+Genesis characters have a lifetime cap of 13, one per race. The local house and farm series each permit 13 units across three types. The proposed 15 pet types have an open supply policy. Later series register distributors and caps independently.
 
 > One loadout could mix Genesis #2, a second-generation house, Genesis Plains and three pets of different generations. Awakening, Odyssey and Eternity are working names.
 
@@ -253,7 +261,7 @@ The cottage features timber and a fireplace, the manor a kitchen and balcony, an
 | Action | Outcome |
 |---|---|
 | Change house | Save the layout and load displays up to the new capacity. |
-| Switch farms | Harvest or abandon crops, relocate livestock and resolve encounters. |
+| Switch farms | Harvest all crops first. Livestock and encounter migration are pending. |
 | Send final unit | Lock the last active farm unit during production. Unequip it when transferred idle. |
 | Transfer a booster | Settle prior progress on both sides before changing future rates. |
 
@@ -265,7 +273,7 @@ The cottage features timber and a fireplace, the manor a kitchen and balcony, an
 
 [简体中文](MECHANICS.zh-CN.md#s10)
 
-Genesis farms share a starting layout. Climate changes production times and available species. Draw weights, nine plots and three ranch spaces are proposed.
+Genesis farms share a starting layout. Climate changes production times and available species. Local contracts use these weights and nine plots. Ranch spaces remain proposed.
 
 | Attribute | Emerald Plains | Sunshore Coast | Frostpeak Highlands |
 |---|---|---|---|
@@ -318,7 +326,7 @@ Proposed multipliers apply to base maturity blocks, rounded up. A factor of 0.8 
 
 [简体中文](MECHANICS.zh-CN.md#s12)
 
-These eight crops use the initial proposed prices in SEED. The spread is harvest quantity times buyback price less seed cost. Network fees, fertilizer, tools and failed attempts are additional costs.
+The first seven crops are active locally. Grape remains a candidate. Prices use SEED. The spread is harvest quantity times buyback price less seed cost. Network fees, fertilizer, tools and failed attempts are additional costs.
 
 | Crop | Blocks | Time | Seed | Units | Price | Net¹ |
 |---|---|---|---|---|---|---|
@@ -345,7 +353,7 @@ Plains wheat leaves 1 per 120 blocks. Plains tomatoes leave 30 per 1,440. Twelve
 
 [简体中文](MECHANICS.zh-CN.md#s13)
 
-Proposed rules snapshot crop and climate at planting. Each intervention settles elapsed progress and checks that the crop is still growing. Allow one watering and one fertilizer application per cycle for the first test. Revert excess uses.
+Local rules snapshot crop and climate at planting. Each intervention settles elapsed progress and checks that the crop is still growing. Each cycle permits one watering and one fertilizer use. Revert excess uses.
 
 | Item | Cost per use | Base effect | Talent |
 |---|---|---|---|
@@ -361,7 +369,7 @@ Proposed rules snapshot crop and climate at planting. Each intervention settles 
 
 B is base blocks, C climate and D the maturity target. R is the applicable character speed bonus and P the total pet bonus. X includes elapsed intervals times their rates and care credits based on D. T estimates remaining blocks at the current rate.
 
-> The proposed care denominator is climate-adjusted D. Use basis points and round up at maturity. The prototype supports integer percentage boosts.
+> Local care uses climate-adjusted D and basis-point progress. The pet example that follows is a design scenario. Section 36 reports local tests.
 
 <a id="s14"></a>
 
@@ -384,7 +392,7 @@ flowchart TD
     N4 --> N5
 ```
 
-### Three changes on a wheat plot
+### Design scenario with a new pet
 
 Plant Plains wheat at block 1,000 with a target of 120. The character has no speed modifier. Start with no pet and acquire a +25% pet after 40 elapsed blocks.
 
@@ -574,13 +582,13 @@ flowchart TD
 
 | Route | Player balance | System effect |
 |---|---|---|
-| Starter grant | +1,000 SEED | Track grants, funding TBD |
-| Shop | Spend SEED, acquire items | Collect payments, burn TBD |
+| Starter grant | +1,000 SEED | Mint on local activation |
+| Shop | Spend SEED, acquire items | Full payment to treasury locally |
 | Buyback | Sell assets for SEED | Spend finite reserves |
 | Peer trade | Swap assets between players | Transfer balances and fees |
 | Taming, craft | Consume ingredients | Reduce material supply |
 
-> Thirteen activations distribute 13,000 SEED. Each wallet pays one admission-token unit, accounted for by token. SEED supply limits, funding sources and external conversion policy remain open.
+> The local build mints 1,000 SEED per activation, up to 13,000 for Genesis. Buybacks use funded balances. Future issuance and exchange policies remain open.
 
 <a id="s21"></a>
 
@@ -785,7 +793,7 @@ The active scenario generates only 200 SEED of fees against 12,000 of payouts. F
 
 [简体中文](MECHANICS.zh-CN.md#s29)
 
-The repository contains growth.mjs and growth.test.mjs. The prototype settles intervals with integer percentage boosts. Tests cover maturity, mid-cycle acquisition, the three-slot limit and reversed blocks. The full game remains in design.
+Local contracts now cover admission, issuance, equipment, crops and redemption. Roadmap numbers are independent of document versions. Sections 32–37 give actual coverage and test evidence.
 
 | Stage | Scope | Evidence |
 |---|---|---|
@@ -825,9 +833,9 @@ The proposed module names below describe boundaries. Published source, deploymen
 | Pet / TamingManager / PetRecycle | Taming-only origin, capacity, burn events |
 | Shop / Marketplace / Crafting | Quotes, settlement, inventory and recipes |
 
-The proposed stack uses Solidity and Foundry, Phaser with TypeScript and Next.js, and wallet access through Wagmi, Viem and RainbowKit. Optional Ponder and PostgreSQL support indexing. GitHub hosts development.
+The local build uses Solidity and Foundry. The proposed client uses Phaser, TypeScript, Next.js, Wagmi, Viem and RainbowKit. Optional Ponder and PostgreSQL support indexing. GitHub hosts development.
 
-> Prototype verification  ·  node --test growth.test.mjs
+> Growth check from the repository root  ·  node --test growth.test.mjs
 
 <a id="s31"></a>
 
@@ -835,7 +843,7 @@ The proposed stack uses Solidity and Foundry, Phaser with TypeScript and Next.js
 
 [简体中文](MECHANICS.zh-CN.md#s31)
 
-This companion to section 08 specifies proposed talent boundaries for testing. Settle prior intervals before character changes to prevent duplicated benefits.
+Aster, Elowen, Flint and Marina are wired into local farming. The other nine talents remain proposals.
 
 | Character | Talent | Proposed scope |
 |---|---|---|
@@ -854,3 +862,140 @@ This companion to section 08 specifies proposed talent boundaries for testing. S
 | Void | Resonance | Combined pet bonus ×1.10 |
 
 > Track crop tags separately from farm climates. Activate each talent only when its conditions are met. Publish the tags and live parameter version in the registry.
+
+<a id="s32"></a>
+
+## 32　What the local contracts do
+
+[简体中文](MECHANICS.zh-CN.md#s32)
+
+This edition tracks GitHub commit 45e032e. Two local wallets activate, draw, equip assets and buy seeds. One player then grows, harvests and redeems wheat. The fixtures use mock tokens and controlled random values.
+
+| Module | Implemented locally | Open work |
+|---|---|---|
+| Admission | Token quotes, exact receipt, 13 seats | Later admission rounds |
+| Issuance | Three grants, unique founders, claim retry | Provider and timeout |
+| Equipment | Series, shared slots, transfer checks | Interiors and pet slots |
+| Farm | Nine plots, seven crops, three climates | Other crops and livestock |
+| Races | 13 race IDs, four effects | Nine other talents |
+| Economy | Shop, items, funded crop buybacks | Peer market, pet buyback |
+
+### What local verification means
+
+Solidity executes all state changes. The test script calls contracts directly. Local state disappears when the simulation exits. Public addresses, receipts and independent usage data are pending.
+
+> Growth tests cover arithmetic for up to three pet bonuses. Pet ownership, taming and live farm bonuses are pending.
+
+<a id="s33"></a>
+
+## 33　From payment to three assets
+
+[简体中文](MECHANICS.zh-CN.md#s33)
+
+### Admission is atomic
+
+Read quotes for token, price in base units and version. Approve and call activate. A zero price disables the token. Every update increments the version, so restoring a prior price still invalidates old quotes. The contract checks the actual treasury balance change.
+
+One mock payment token is 1,000,000 base units with six decimals. SEED uses 18 decimals. A successful payment grants 1,000 SEED and three entitlements once. Missing or short payments, duplicate admission and exhausted capacity cannot yield extra grants.
+
+| Call | State change |
+|---|---|
+| requestDraw | Lock one entitlement for character 0, house 1 or farm 2. |
+| fulfill | Only the configured source can fulfill. House weights are 70/25/5 and farm weights 34/33/33. |
+| settleCharacters | Anyone can settle requests in order up to the first missing response. |
+| claim | The requesting wallet claims the fixed result. Rejected delivery remains retryable. |
+
+> If an earlier character response is missing, later allocations wait. Public operation needs verifiable randomness and recovery that preserves the original request.
+
+<a id="s34"></a>
+
+## 34　Cross-generation equipment
+
+[简体中文](MECHANICS.zh-CN.md#s34)
+
+Characters, houses and farms advance independently. Each category has 13 Genesis units in the local build. The three house types share one cap and the three farm types another. Later series have an administrator-selected distributor and a fixed cap. Closing a series permanently stops issuance.
+
+A separate occupancy flag makes character #0 selectable. Later characters begin at #13 and use race IDs 0–12. The mixed-series test replaces Genesis house 1000 with second-generation house 1100 while retaining the character and farm.
+
+| Player action | Outcome |
+|---|---|
+| Transfer active character | Settle up to nine plots at the old rate, then clear the slot. |
+| Transfer one duplicate | Keep the slot and production if another identical unit remains. |
+| Send final active unit | Revert while planted. Release after harvest. |
+| Send last idle property | Clear that slot. The recipient can equip it separately. |
+| Operator batch transfer | Check final balances even for repeated IDs in the batch. |
+
+> Issuance and admission are separate. A later asset series does not automatically expand the Genesis player cohort.
+
+<a id="s35"></a>
+
+## 35　Seven crops in the local build
+
+[简体中文](MECHANICS.zh-CN.md#s35)
+
+Plot indices run from 0 to 8. Approve SEED to Homestead and call buy for seeds and fertilizer. The duration column gives block counts for Plains, Coast and Highlands in that order.
+
+| Crop | Seed / item ID | Climate durations | Cost / units / price |
+|---|---|---|---|
+| 0 Wheat | 3000 / 4000 | 120 / 150 / 225 | 5 / 3 / 2 |
+| 1 Carrot | 3001 / 4001 | 360 / 675 / 450 | 10 / 3 / 5 |
+| 2 Potato | 3002 / 4002 | 900 / 1350 / 720 | 20 / 4 / 8 |
+| 3 Tomato | 3003 / 4003 | 1440 / 1800 / 2700 | 40 / 5 / 14 |
+| 4 Corn | 3004 / 4004 | 4320 / 5400 / 8100 | 100 / 5 / 35 |
+| 5 Pumpkin | 3005 / 4005 | 10800 / 16200 / 8640 | 200 / 3 / 120 |
+| 6 Strawberry | 3006 / 4006 | 21600 / 21600 / 17280 | 400 / 8 / 100 |
+
+### When modifiers apply
+
+Aster adds 5% speed. Marina adds 12% only on the Coast. Each applies during equipped intervals. Elowen raises watering credit from 10% to 12%, and Flint raises fertilizer from 20% to 24%. Care reads the current race at use, so both effects can apply in one cycle by changing characters.
+
+> Each crop allows one watering and one fertilizer application. Water is free. Item 7000 costs 1 SEED in the local test. Credits stop at maturity.
+
+<a id="s36"></a>
+
+## 36　Two-wallet replay and results
+
+[简体中文](MECHANICS.zh-CN.md#s36)
+
+Two wallets activate with different mock tokens, claim and equip three NFTs each and spend 5 SEED each on wheat seed. The treasury sends 6 SEED to Homestead. Alice equips Aster on the Plains, waits 115 blocks and redeems three wheat.
+
+| SEED ledger | Alice | Bob | Treasury | Reserve |
+|---|---|---|---|---|
+| Activated | 1,000 | 1,000 | 0 | 0 |
+| Seeds bought | 995 | 995 | 10 | 0 |
+| Reserve funded | 995 | 995 | 4 | 6 |
+| Redeemed | 1,001 | 995 | 4 | 0 |
+
+Total supply stays at 2,000 SEED. Insufficient reserves revert redemption and preserve the crops. The script advances blocks locally in Foundry.
+
+### Three timelines for Plains wheat
+
+    120 / 1.00 = 120       ceil(120 / 1.05) = 115       120 × (1 − 0.10 − 0.20) = 84
+
+The cases are baseline, Aster alone, and both care actions at planting with no character bonus.
+
+> 27 Solidity tests and three JavaScript checks passed locally. Two fuzz tests ran 256 inputs each. See contracts/README.md at 45e032e for reproduction.
+
+<a id="s37"></a>
+
+## 37　Permissions and reproduction
+
+[简体中文](MECHANICS.zh-CN.md#s37)
+
+The local build uses Foundry 1.7.1, Solidity 0.8.30 and OpenZeppelin Contracts 5.4.0. Run the commands in the contracts directory of the code snapshot. The script simulates block progression on chain 31337 without private keys.
+
+    npm ci --ignore-scripts     →     npm test     →     npm run demo
+
+| Actor or interface | Scope |
+|---|---|
+| Genesis | The owner sets quotes. Players activate, request draws and claim. |
+| Treasury | The owner can withdraw tokens and fund the reserve. |
+| Homestead | The owner registers future distributors, caps, property types and climates. |
+| equip / equipped | Equip or inspect character, house and farm slots. |
+| plant / inspect | Plant or query the plot at the current block. |
+| water / fertilize | Check maturity, usage limits and items. |
+| harvest / redeem | Issue ERC-1155 goods and redeem against funded SEED. |
+
+The three roles start at one address with independent two-step transfers. Tests cover payment rollback, reverse callbacks for 13 founders, delivery retries, repeated batch IDs, 21 crop durations and reserve failure.
+
+> Contract code and test notes  ·  github.com/kKAqua/Blockshire/pull/1

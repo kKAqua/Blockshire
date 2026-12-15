@@ -1,5 +1,7 @@
 # Blockshire · GDD v0.4
 
+> 本页保留早期设计。最新规则和本地验证范围见白皮书 v0.6 [简体中文](MECHANICS.zh-CN.md) · [English](MECHANICS.en.md)。
+
 像素风链上农场经营游戏。以下为设计目标，尚未部署。测试阶段仅使用模拟资产。
 
 ## 创世与世代
@@ -18,6 +20,6 @@
 
 满足严格的气候及经营条件后，野生怪物有机会出现。玩家须在限定时间内投喂指定作物，按概率驯服。官方不发售宠物。每人最多三只，越稀有的吉祥物提供越高的生长速度加成。出售或由官方合约回收后释放位置。
 
-## 原型验证
+## 验证入口
 
-在仓库根目录执行 `node --test growth.test.mjs`。原型使用整数百分比加速，宠物变动前先按原加成结算。测试中的加成数值仅作示例。准入、铸造、钱包和市场仍待实现。
+仓库根目录的 `node --test growth.test.mjs` 用于复核 JavaScript 生长原型。Solidity 合约、双钱包脚本和测试命令见[本地合约快照](https://github.com/kKAqua/Blockshire/tree/45e032e278e535c6adc0ee5d78fcb33c7fa9598c/contracts)。已验证范围和待开发功能见[第 32–37 节](MECHANICS.zh-CN.md#s32)。
