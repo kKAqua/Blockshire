@@ -269,29 +269,33 @@ The founding roster has seven male and six female characters. Names, art directi
 
 [简体中文](MECHANICS.zh-CN.md#s09)
 
-A house draw sets the interior and starting space. Each type has its own furnishing layout. The following dimensions, capacities and draw weights are proposed for the first test.
+A draw determines the house type. The Wooden Cottage has one interior scene. The full plan calls for at least three scenes in the Country Manor and at least five in the Mystic Treehouse. **The current demo opens one walkable sample scene per house type.** Grid sizes refer to that sample alone. Draw weights and storage capacities are first-test proposals.
 
-| House | ID | Weight | Interior | Storage slots |
-|---|---|---|---|---|
-| Wooden Cottage | 1000 | 70% | 8 × 8 | 30 |
-| Country Manor | 1001 | 25% | 12 × 12 | 60 |
-| Mystic Treehouse | 1002 | 5% | 16 × 16 | 120 |
+| House | ID | Weight | Planned scenes | Playable now | Sample grid | Storage slots |
+|---|---|---|---|---|---|---|
+| Wooden Cottage | 1000 | 70% | 1 | 1 | 8 × 8 | 30 |
+| Country Manor | 1001 | 25% | At least 3 | 1 | 12 × 12 | 60 |
+| Mystic Treehouse | 1002 | 5% | At least 5 | 1 | 16 × 16 | 120 |
 
-The cottage features timber and a fireplace, the manor a kitchen and balcony, and the treehouse a spiral stair and loft. Proposed storage slots organize displays and shortcuts. Wallet holdings are read from on-chain balances.
+Larger houses occupy more ground on the farm. The timber cottage has a single storey. The manor spreads out into two wings with arched windows, balconies and broad steps. The treehouse has the widest canopy, with several lodges surrounding a glowing crystal and spiral stairs. The approach to the front door, the fields and the bridges stay in place.
+
+Proposed storage slots organize displays and shortcuts. Wallet holdings are read from on-chain balances.
 
 ### One house across three climates
 
-Players equip a house and a farm separately. All three house types fit every farm. The Wooden Cottage has orange tiles and flower boxes on the Plains, a thatched roof and tropical plants on the Coast, and snow-covered eaves in the Highlands. Changing houses leaves fields, paths and shorelines in place. Moving the same house to another climate preserves its interior size and storage capacity.
+Players equip a house and a farm separately. All three house types fit every farm. The Wooden Cottage has orange tiles and flower boxes on the Plains, a thatched roof and tropical plants on the Coast, and snow-covered eaves in the Highlands. Moving the same house to another climate preserves its interior scenes and storage capacity.
 
 ![Rows show the Wooden Cottage, Country Manor and Mystic Treehouse. Columns show Emerald Plains, Sunshore Coast and Frostpeak Highlands.](../art/game-v1/preview/House-Views.webp)
 
 [View all nine exteriors](../art/game-v1/preview/House-Views.webp) · Each row follows one house across the three farms. All nine combinations use the three house IDs above. Regional appearances require no additional draw.
 
-### Interior concepts
+### Walkable sample interiors
 
-![From top to bottom, the cottage fireplace, the manor kitchen and balcony, and the treehouse spiral staircase and loft](../art/game-v1/preview/House-Interiors.webp)
+![The Wooden Cottage, Country Manor and Mystic Treehouse at the same scale, with 8 × 8, 12 × 12 and 16 × 16 grids](../art/game-v1/preview/House-Interiors.webp)
 
-[View the three interiors](../art/game-v1/preview/House-Interiors.webp) · The illustrations show the character of each room. Furniture placement is illustrative. The table above gives the proposed grid sizes and storage capacities.
+[View the full floor plans](../art/game-v1/preview/House-Interiors.webp) · From left to right, the cottage living room centres on a fireplace, the manor combines a dining hall and kitchen, and the treehouse study features a celestial compass. All three views use the same character and floor scale.
+
+Characters keep their outdoor size and walking speed. Click the floor to walk around beds, chairs and shelves. In the manor and treehouse, the camera follows the character, and clicking the minimap sets a destination. The balcony and spiral stairs are decorative for now. Layouts for the remaining scenes are open.
 
 ### Transfer and switching rules · proposed
 
@@ -746,7 +750,7 @@ NPC orders can require timed deliveries. Housing and plot upgrades consume SEED 
 
 The proposed top-down pixel farm uses arrow keys or WASD for movement and a pointer for tools and plots. Houses, trees, bridges and water define walkable areas. Local movement responds immediately. Production actions request wallet confirmation.
 
-The [offline preview](../art/game-v1/preview/Blockshire-Dragons.html) lets players select a farm and a house independently. Click the building or press E at the door to view its interior concept. Press Esc to return to the farm. Preview changes stay local and send no equipment transactions.
+Select a farm and a house in the [offline demo](../art/game-v1/preview/Blockshire-Dragons.html). Click the house or press E at the door to enter. Walk with WASD or the arrow keys, or click the floor. Press E at the south exit or Esc anywhere to return to the front door. Fields, inventory and pets retain their state through the visit. The demo sends no transactions.
 
 ![Three farms on the left and their scouting areas on the right, shown in the offline preview](../art/game-v1/preview/Scene-Overview.webp)
 
@@ -756,7 +760,7 @@ The [offline preview](../art/game-v1/preview/Blockshire-Dragons.html) lets playe
 |---|---|---|
 | Entry | Network, quote, seats | Connect, approve, activate |
 | Draws | Card, chest and map reveal | Inspect or claim |
-| Home preview | Selected house, regional exterior and interior concept | Select a house, then click it or press E at the door |
+| Home | Regional exterior, floor plan and exit | Enter, move around and return to the farm |
 | Field | Stage, blocks left, boosts | Plant, tend, harvest |
 | Toolbar | Seed, fertilizer, balance | Select tool or inventory |
 | Encounter | Species, deadline, cost, odds | Feed and check result |

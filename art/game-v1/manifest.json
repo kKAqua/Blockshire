@@ -983,7 +983,7 @@
     "preview.game": {
       "path": "preview/Blockshire-Dragons.html",
       "name": "离线试玩",
-      "sha": "630cd1027e5395e0ca2386c16bbacd4ecc56d50a"
+      "sha": "23c83c1ed48ae863bff964bf30ccbe8af1e58efd"
     },
     "preview.characters": {
       "name": "13 位角色朝向图",
@@ -1009,7 +1009,7 @@
     "preview.farms": {
       "name": "Farm regions and specialty crops",
       "path": "preview/Farm-Maps.webp",
-      "sha": "3175d157c6d63710af1d615d0e5b3366b1606e7f",
+      "sha": "e710a5ff448f08fe14c61098a6c66c363911dbd2",
       "width": 1552,
       "height": 518
     },
@@ -1023,16 +1023,16 @@
     "preview.scenes": {
       "name": "Farm and encounter views",
       "path": "preview/Scene-Overview.webp",
-      "sha": "c4a07eef1072d2cfe26f81506c16efe3f140378e",
+      "sha": "bafcd4c193018e61e7b85a99c34878a7a9373614",
       "width": 1520,
       "height": 1574
     },
     "interior.1000": {
-      "name": "Wooden Cottage interior",
+      "name": "Wooden Cottage floor map",
       "path": "houses/wooden-cottage/interior.webp",
-      "sha": "f16fb546057d7030eb42dad06e42651d4455480d",
-      "width": 1024,
-      "height": 440
+      "sha": "d6c3771edd6d3369cd1a46cb3f49f534a155318a",
+      "width": 640,
+      "height": 640
     },
     "house.1000.2000": {
       "name": "Wooden Cottage / Emerald Plains",
@@ -1056,74 +1056,74 @@
       "height": 301
     },
     "interior.1001": {
-      "name": "Country Manor interior",
+      "name": "Country Manor floor map",
       "path": "houses/country-manor/interior.webp",
-      "sha": "76f74acef0dc3a50e5b049cbea9f0be764cfd478",
-      "width": 1024,
-      "height": 514
+      "sha": "9c84c4d9c79247d436677b5eba3725b0ce85d39d",
+      "width": 960,
+      "height": 960
     },
     "house.1001.2000": {
       "name": "Country Manor / Emerald Plains",
       "path": "houses/country-manor/green-plains.png",
-      "sha": "386785313c36c1df0f00f0261c74495f5e0b7705",
-      "width": 386,
-      "height": 378
+      "sha": "d8481a17c688e71ed38a5f8e6946fdaebe31f497",
+      "width": 502,
+      "height": 348
     },
     "house.1001.2001": {
       "name": "Country Manor / Sunshore Coast",
       "path": "houses/country-manor/sunny-coast.png",
-      "sha": "c7d3e8b5964af53d54cf6f99983e4b02a13dfe23",
-      "width": 400,
-      "height": 379
+      "sha": "35853ee454c3d23778a438dd688eca7e84da7891",
+      "width": 491,
+      "height": 348
     },
     "house.1001.2002": {
       "name": "Country Manor / Frostpeak Highlands",
       "path": "houses/country-manor/frost-highlands.png",
-      "sha": "d316ec5cbae72b960908c3616e4f1be6d35b9b49",
-      "width": 397,
-      "height": 378
+      "sha": "81110437c673a1e991b4b37fc1fa7a38ae2fd2b5",
+      "width": 503,
+      "height": 368
     },
     "interior.1002": {
-      "name": "Mystic Treehouse interior",
+      "name": "Mystic Treehouse floor map",
       "path": "houses/mystic-treehouse/interior.webp",
-      "sha": "5294287063880a260579b8c2c56555dd0969511e",
-      "width": 1024,
-      "height": 582
+      "sha": "c1078b8b1fdd7593368d3f676a9353850794b923",
+      "width": 1280,
+      "height": 1280
     },
     "house.1002.2000": {
       "name": "Mystic Treehouse / Emerald Plains",
       "path": "houses/mystic-treehouse/green-plains.png",
-      "sha": "ebed7249eb5246fcad001bb36c094687a2c41cd6",
-      "width": 403,
-      "height": 441
+      "sha": "15da132b632378af52b21d9d72078f22005fde26",
+      "width": 501,
+      "height": 449
     },
     "house.1002.2001": {
       "name": "Mystic Treehouse / Sunshore Coast",
       "path": "houses/mystic-treehouse/sunny-coast.png",
-      "sha": "a8435c0452c5140ab8b1117f1843144e0f39e764",
-      "width": 400,
-      "height": 436
+      "sha": "2d4caee10b71a21ae9f11b5ea03776f750bf7e25",
+      "width": 504,
+      "height": 451
     },
     "house.1002.2002": {
       "name": "Mystic Treehouse / Frostpeak Highlands",
       "path": "houses/mystic-treehouse/frost-highlands.png",
-      "sha": "8d9bda2227987bcdfee3663359c873796bb79400",
-      "width": 402,
-      "height": 443
+      "sha": "c1f1ab64f8c3478024eea748fabe61f45b475408",
+      "width": 500,
+      "height": 459
     },
     "preview.houses": {
       "name": "House exteriors by farm climate",
       "path": "preview/House-Views.webp",
-      "sha": "1d4f5eaf6741fc36133fc2e79194792573a11f42",
+      "sha": "91fdff6b22accab39b4bda517789d0d949cbb353",
       "width": 1552,
       "height": 1258
     },
     "preview.interiors": {
-      "name": "House interior concepts",
+      "name": "Walkable floor plans at the same scale",
       "path": "preview/House-Interiors.webp",
-      "sha": "ea8cd09eac05057ef2e0dcf6925b6fede4e24bc2",
-      "width": 1120,
-      "height": 1964
+      "sha": "2d1d36f5b9724ca6d803960c29e979254fd4bbee",
+      "width": 1816,
+      "height": 952
     }
   },
   "catalog": {
@@ -1729,7 +1729,117 @@
         "name": "Wooden Cottage",
         "nameZh": "小木屋",
         "grid": 8,
-        "interior": "interior.1000"
+        "interior": "interior.1000",
+        "plannedScenes": {
+          "minimum": 1,
+          "maximum": 1
+        },
+        "entryRoom": "main",
+        "rooms": {
+          "main": {
+            "world": [
+              640,
+              640
+            ],
+            "spawn": [
+              320,
+              480
+            ],
+            "exit": [
+              320,
+              596
+            ],
+            "bounds": [
+              41,
+              153,
+              556,
+              452
+            ],
+            "obstacles": [
+              [
+                29,
+                123,
+                109,
+                156
+              ],
+              [
+                24,
+                264,
+                91,
+                84
+              ],
+              [
+                235,
+                129,
+                223,
+                48
+              ],
+              [
+                493,
+                113,
+                115,
+                80
+              ],
+              [
+                535,
+                287,
+                75,
+                163
+              ],
+              [
+                504,
+                331,
+                61,
+                101
+              ],
+              [
+                13,
+                504,
+                95,
+                104
+              ]
+            ],
+            "lights": [
+              [
+                320,
+                120,
+                80,
+                "#ff8f28"
+              ],
+              [
+                228,
+                69,
+                51,
+                "#ffc452"
+              ],
+              [
+                411,
+                69,
+                51,
+                "#ffc452"
+              ],
+              [
+                599,
+                312,
+                41,
+                "#ffc452"
+              ],
+              [
+                51,
+                288,
+                44,
+                "#ffc452"
+              ]
+            ],
+            "asset": "interior.1000",
+            "threshold": [
+              279,
+              619,
+              82,
+              21
+            ]
+          }
+        }
       },
       {
         "id": 1001,
@@ -1737,7 +1847,147 @@
         "name": "Country Manor",
         "nameZh": "洋房",
         "grid": 12,
-        "interior": "interior.1001"
+        "interior": "interior.1001",
+        "plannedScenes": {
+          "minimum": 3,
+          "maximum": null
+        },
+        "entryRoom": "main",
+        "rooms": {
+          "main": {
+            "world": [
+              960,
+              960
+            ],
+            "spawn": [
+              480,
+              780
+            ],
+            "exit": [
+              480,
+              892
+            ],
+            "bounds": [
+              50,
+              202,
+              836,
+              692
+            ],
+            "obstacles": [
+              [
+                16,
+                144,
+                122,
+                184
+              ],
+              [
+                116,
+                136,
+                120,
+                96
+              ],
+              [
+                298,
+                136,
+                80,
+                96
+              ],
+              [
+                586,
+                132,
+                74,
+                92
+              ],
+              [
+                644,
+                120,
+                300,
+                114
+              ],
+              [
+                824,
+                202,
+                122,
+                144
+              ],
+              [
+                0,
+                354,
+                202,
+                314
+              ],
+              [
+                0,
+                658,
+                100,
+                150
+              ],
+              [
+                0,
+                796,
+                132,
+                116
+              ],
+              [
+                738,
+                386,
+                202,
+                196
+              ],
+              [
+                806,
+                618,
+                148,
+                284
+              ]
+            ],
+            "lights": [
+              [
+                62,
+                506,
+                100,
+                "#ff9935"
+              ],
+              [
+                164,
+                120,
+                62,
+                "#ffce75"
+              ],
+              [
+                828,
+                418,
+                56,
+                "#ffba51"
+              ],
+              [
+                898,
+                612,
+                50,
+                "#ffb957"
+              ],
+              [
+                318,
+                92,
+                52,
+                "#ffc62f"
+              ],
+              [
+                640,
+                92,
+                52,
+                "#ffc62f"
+              ]
+            ],
+            "asset": "interior.1001",
+            "threshold": [
+              410,
+              925,
+              140,
+              35
+            ]
+          }
+        }
       },
       {
         "id": 1002,
@@ -1745,134 +1995,298 @@
         "name": "Mystic Treehouse",
         "nameZh": "神秘树屋",
         "grid": 16,
-        "interior": "interior.1002"
+        "interior": "interior.1002",
+        "plannedScenes": {
+          "minimum": 5,
+          "maximum": null
+        },
+        "entryRoom": "main",
+        "rooms": {
+          "main": {
+            "world": [
+              1280,
+              1280
+            ],
+            "spawn": [
+              640,
+              990
+            ],
+            "exit": [
+              640,
+              1115
+            ],
+            "bounds": [
+              88,
+              301,
+              1075,
+              824
+            ],
+            "obstacles": [
+              [
+                40,
+                203,
+                229,
+                304
+              ],
+              [
+                0,
+                443,
+                163,
+                203
+              ],
+              [
+                0,
+                563,
+                189,
+                248
+              ],
+              [
+                0,
+                776,
+                208,
+                216
+              ],
+              [
+                0,
+                947,
+                165,
+                128
+              ],
+              [
+                0,
+                1045,
+                267,
+                67
+              ],
+              [
+                0,
+                1101,
+                565,
+                133
+              ],
+              [
+                933,
+                240,
+                293,
+                160
+              ],
+              [
+                1019,
+                352,
+                229,
+                91
+              ],
+              [
+                1107,
+                381,
+                157,
+                203
+              ],
+              [
+                1051,
+                539,
+                219,
+                219
+              ],
+              [
+                1008,
+                749,
+                227,
+                197
+              ],
+              [
+                1099,
+                925,
+                147,
+                139
+              ],
+              [
+                1035,
+                1048,
+                229,
+                69
+              ],
+              [
+                717,
+                1104,
+                493,
+                120
+              ]
+            ],
+            "lights": [
+              [
+                101,
+                605,
+                104,
+                "#16dae6"
+              ],
+              [
+                117,
+                816,
+                107,
+                "#827afe"
+              ],
+              [
+                637,
+                131,
+                160,
+                "#ffbf40"
+              ],
+              [
+                1128,
+                571,
+                77,
+                "#ffce54"
+              ],
+              [
+                1184,
+                947,
+                88,
+                "#aa71ee"
+              ],
+              [
+                235,
+                352,
+                64,
+                "#ff9c39"
+              ]
+            ],
+            "asset": "interior.1002",
+            "threshold": [
+              542,
+              1142,
+              196,
+              138
+            ]
+          }
+        }
       }
     ],
     "placements": {
       "house.1000.2000": {
         "rect": [
-          197,
-          54,
-          245,
-          225
+          220,
+          101,
+          200,
+          178
         ],
         "collision": [
-          231,
-          194,
-          177,
-          73
+          249,
+          214,
+          142,
+          54
         ]
       },
       "house.1000.2001": {
         "rect": [
-          192,
-          54,
-          256,
-          225
+          220,
+          101,
+          200,
+          178
         ],
         "collision": [
-          228,
-          194,
-          184,
-          73
+          249,
+          214,
+          142,
+          54
         ]
       },
       "house.1000.2002": {
         "rect": [
-          188,
-          54,
-          264,
-          225
+          220,
+          101,
+          200,
+          178
         ],
         "collision": [
-          225,
-          194,
-          190,
-          73
+          249,
+          214,
+          142,
+          54
         ]
       },
       "house.1001.2000": {
         "rect": [
-          192,
-          28,
-          256,
-          251
+          167,
+          59,
+          306,
+          220
         ],
         "collision": [
-          212,
-          178,
-          216,
-          89
+          207,
+          186,
+          226,
+          82
         ]
       },
       "house.1001.2001": {
         "rect": [
-          187,
-          28,
-          265,
-          251
+          167,
+          59,
+          306,
+          220
         ],
         "collision": [
-          208,
-          178,
-          223,
-          89
+          207,
+          186,
+          226,
+          82
         ]
       },
       "house.1001.2002": {
         "rect": [
-          188,
-          28,
-          264,
-          251
+          167,
+          59,
+          306,
+          220
         ],
         "collision": [
-          209,
-          178,
-          222,
-          89
+          207,
+          186,
+          226,
+          82
         ]
       },
       "house.1002.2000": {
         "rect": [
-          164,
+          123,
           9,
-          247,
+          394,
           270
         ],
         "collision": [
-          204,
-          202,
-          167,
-          65
+          174,
+          162,
+          292,
+          106
         ]
       },
       "house.1002.2001": {
         "rect": [
-          164,
+          123,
           9,
-          248,
+          394,
           270
         ],
         "collision": [
-          204,
-          202,
-          168,
-          65
+          174,
+          162,
+          292,
+          106
         ]
       },
       "house.1002.2002": {
         "rect": [
-          166,
+          123,
           9,
-          245,
+          394,
           270
         ],
         "collision": [
-          205,
-          202,
-          167,
-          65
+          174,
+          162,
+          292,
+          106
         ]
       }
     }

@@ -42,7 +42,7 @@ export function bindAssets(manifest,manifestURL) {
     if(!['number','string','bigint'].includes(typeof id))return
     return list.find(item=>String(item.id)===String(id))
   }
-  function house(houseId,farmId) {
+  function house(houseId,farmId,roomId) {
     const housing=manifest.housing
     if(!housing)throw Error('Housing data missing from asset manifest')
     const model=byId(housing.houses,houseId)
@@ -51,10 +51,15 @@ export function bindAssets(manifest,manifestURL) {
     const key='house.'+model.id+'.'+farm.id
     const placement=housing.placements[key]
     if(!placement)throw Error('Missing placement for '+key)
+    const id=roomId??model.entryRoom
+    if(typeof id!=='string'||!Object.hasOwn(model.rooms,id))throw RangeError('Unknown room for '+key)
+    const room=model.rooms[id]
     return {
-      base:get(farm.key), exterior:get(key), interior:get(model.interior),
+      base:get(farm.key), exterior:get(key), interior:get(room.asset),
       rect:[...placement.rect], collision:[...placement.collision],
-      door:[...(placement.door??farm.door)], world:[...housing.world], grid:model.grid
+      door:[...(placement.door??farm.door)], world:[...housing.world], grid:model.grid,
+      roomId:id, roomIds:Object.keys(model.rooms), plannedScenes:{...model.plannedScenes},
+      room:structuredClone(room)
     }
   }
   return {get,house,url:key=>get(key).url,keys:()=>[...table.keys()]}

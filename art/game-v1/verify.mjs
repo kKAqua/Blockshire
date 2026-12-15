@@ -26,9 +26,33 @@ assert.deepEqual(housing.world,[1600,900])
 assert.equal(housing.houses.length,3)
 assert.equal(housing.farms.length,3)
 assert.equal(Object.keys(housing.placements).length,9)
-function checkBox([x,y,w,h],key){
-  assert([x,y,w,h].every(Number.isFinite),key)
-  assert(x>=0 && y>=0 && w>0 && h>0 && x+w<=housing.world[0] && y+h<=housing.world[1],key)
+function checkBox(box,key,world=housing.world){
+  assert(Array.isArray(box) && box.length===4 && box.every(Number.isFinite),key)
+  const [x,y,w,h]=box
+  assert(x>=0 && y>=0 && w>0 && h>0 && x+w<=world[0] && y+h<=world[1],key)
+}
+function contains([x,y,w,h],[px,py]){
+  return px>=x && px<x+w && py>=y && py<y+h
+}
+function checkRoom(bundle,model){
+  const {room,grid}=bundle,key=room.asset,entry=model.rooms[bundle.roomId]
+  assert.match(bundle.interior.path,/^houses\/.*\.webp$/)
+  assert.deepEqual(room,entry,key)
+  assert.notEqual(room,entry,key)
+  assert.deepEqual(room.world,[grid*80,grid*80],key)
+  checkBox(room.threshold,key+' threshold',room.world)
+  checkBox(room.bounds,key+' bounds',room.world)
+  assert(Array.isArray(room.obstacles) && room.obstacles.length>0,key)
+  for(const [i,box] of room.obstacles.entries()){
+    checkBox(box,key+' obstacle '+i,room.world)
+    assert.notEqual(box,entry.obstacles[i],key)
+  }
+  for(const name of ['spawn','exit']){
+    const p=room[name]
+    assert(Array.isArray(p) && p.length===2 && p.every(Number.isFinite),key+' '+name)
+    assert(contains(room.bounds,p),key+' '+name+' is outside the floor')
+    assert(!room.obstacles.some(box=>contains(box,p)),key+' '+name+' is blocked')
+  }
 }
 for(const prefix of ['https://example.org/','https://example.org/games/blockshire/art/game-v1/']){
   const api=bindAssets(m,prefix+'manifest.json')
@@ -45,20 +69,36 @@ for(const prefix of ['https://example.org/','https://example.org/games/blockshir
     }
     assert.deepEqual(bundle.world,housing.world)
     assert.equal(bundle.grid,[8,12,16][houseId-1000])
+    const model=housing.houses.find(h=>h.id===houseId)
+    assert.equal(model.entryRoom,bundle.roomId)
+    assert.equal(model.interior,bundle.room.asset)
+    assert.deepEqual(bundle.roomIds,Object.keys(model.rooms))
+    assert.deepEqual(bundle.plannedScenes,{minimum:[1,3,5][houseId-1000],maximum:houseId===1000?1:null})
+    assert.equal(model.rooms.main.asset,model.interior)
+    for(const id of bundle.roomIds){
+      assert.match(id,/^[a-z0-9-]+$/)
+      const view=api.house(houseId,farmId,id)
+      assert.equal(view.interior,api.get(model.rooms[id].asset))
+      checkRoom(view,model)
+    }
+    assert.throws(()=>api.house(houseId,farmId,'__proto__'),RangeError)
+    assert.throws(()=>api.house(houseId,farmId,'missing'),RangeError)
     assert.deepEqual(bundle.door,layout.door??farm.door)
     assert.equal(bundle.door.length,2)
     assert(bundle.door.every((n,i)=>Number.isFinite(n)&&n>=0&&n<housing.world[i]),key)
-    const [x,y,w,h]=bundle.collision
-    const [dx,dy]=bundle.door
-    assert(dx<x || dx>=x+w || dy<y || dy>=y+h,'Blocked door '+key)
+    assert(!contains(bundle.collision,bundle.door),'Blocked door '+key)
     assert.match(bundle.exterior.path,/^houses\/.*\.png$/)
     const png=readFileSync(new URL(bundle.exterior.path,dir))
     assert([4,6].includes(png[25]) || png.includes(Buffer.from('tRNS')),'Missing transparency '+key)
     for(const name of ['rect','collision']){
       assert.deepEqual(bundle[name],layout[name])
-      assert.equal(bundle[name].length,4)
       checkBox(bundle[name],key)
+      if(houseId>1000){
+        const smaller=api.house(houseId-1,farmId)[name]
+        assert(bundle[name][2]>smaller[2] && bundle[name][3]>smaller[3],key+' '+name+' must grow on both axes')
+      }
     }
+    assert(bundle.collision[2]<=bundle.rect[2] && bundle.collision[3]<=bundle.rect[3],key+' footprint')
   }
   for(const pair of [[1003,2000],[1000,2003],[2000,1000],[1000,null],['1000x',2000]]){
     assert.throws(()=>api.house(...pair),RangeError)
@@ -108,6 +148,9 @@ for(const name of ['characters','monsters','items','farms','encounters','scenes'
 const index=new Set(api.keys().filter(k=>/^(character|item|scene|monster|preview|house|interior)\./.test(k)).map(k=>api.get(k).path))
 assert.deepEqual(index,tracked)
 const html=readFileSync(new URL(m.extras['preview.game'].path,dir),'utf8')
+const inlineHousing=html.match(/^\s*const housing\s*=\s*(\{.*\})\s*;?\s*$/m)
+assert(inlineHousing,'Missing embedded housing data')
+assert.deepEqual(JSON.parse(inlineHousing[1]),housing,'Outdated housing data in the demo')
 const embedded=JSON.parse(html.match(/const source=(.*)/)[1])
 for(const key of Object.keys(m.runtime))assert(Object.hasOwn(embedded,key),'Missing embedded asset '+key)
 for(const key of Object.keys(m.extras).filter(k=>/^(house|interior)\./.test(k))){
