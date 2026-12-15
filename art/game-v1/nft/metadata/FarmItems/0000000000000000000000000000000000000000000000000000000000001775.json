@@ -1,0 +1,15 @@
+{
+  "name": "Honey",
+  "description": "Blockshire · Honey · 蜂蜜",
+  "image": "ipfs://bafkreiaod2oibtdm33wzqlvdoq5azjq3iwylnk5c2e5wxkvfag7evs277q",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

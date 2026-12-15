@@ -1,0 +1,15 @@
+{
+  "name": "Sheep",
+  "description": "Blockshire · Sheep · 绵羊",
+  "image": "ipfs://bafkreih7t4t4vnyxwbpxohiyiec6dew2rnja3nefy27xtufpibtfkxx4nm",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

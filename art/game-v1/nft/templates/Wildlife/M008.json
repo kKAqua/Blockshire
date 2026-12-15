@@ -1,0 +1,19 @@
+{
+  "name": "Bubble Turtle",
+  "description": "Blockshire pet species M008. Artwork template for claimed pets.",
+  "image": "ipfs://bafkreia5klilzbgbzmbnkaccpnmd2pnon37s6ootxsaq3mphfqeoscssxy",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "pet"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-721"
+    },
+    {
+      "trait_type": "Species",
+      "value": "M008"
+    }
+  ]
+}

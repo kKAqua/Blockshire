@@ -1,0 +1,15 @@
+{
+  "name": "Sunshore Coast",
+  "description": "Blockshire · Sunshore Coast · 阳光海岸",
+  "image": "ipfs://bafkreibkbez4jfghs2dhrjjhhhndifkqawosxsut3wxboxbohnvmnkcpam",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "farm"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

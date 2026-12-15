@@ -1,0 +1,19 @@
+{
+  "name": "Aurora Owl",
+  "description": "Blockshire pet species M013. Artwork template for claimed pets.",
+  "image": "ipfs://bafkreicg3rhwvmgrejg6ixonacaiynlpu6bjoy7cwpqd5cixirdegvalrq",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "pet"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-721"
+    },
+    {
+      "trait_type": "Species",
+      "value": "M013"
+    }
+  ]
+}

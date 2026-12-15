@@ -1,0 +1,15 @@
+{
+  "name": "Peacock Plume",
+  "description": "Blockshire · Peacock Plume · 彩羽",
+  "image": "ipfs://bafkreiawk4pzfqpwl5up7n4mgvl7l647ppnk7a4bpkeo6krmd5wufm54mq",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

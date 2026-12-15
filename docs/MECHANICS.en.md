@@ -201,12 +201,23 @@ Characters and pets move as individual identities. Houses, farms, crops and item
 | Character | ERC-721 | Character draw | Identity, talent |
 | House | ERC-1155 | House draw | Interior, storage |
 | Farm | ERC-1155 | Farm draw | Climate, ranch |
-| Pet | ERC-721 | First taming | Growth boost |
+| Pet | ERC-721 | Claim after a successful tame | Growth boost |
 | Seeds, items | ERC-1155 | Shop or market | Plant, tend |
 | Crops | ERC-1155 | Harvest | Trade, feed |
 | Livestock, goods | ERC-1155 | Ranch system | Produce, craft |
 
-SEED is the currency. Seeds and harvested goods use distinct IDs. A wild monster exists as an encounter record until tamed.
+SEED is the currency. Seeds and harvested goods use distinct IDs. A wild monster starts as an encounter record. Successful feeding reserves a claim. Only a successful [claimPet() transaction in §41](#s41) mints the pet. Two Gaia Dragons can share species M005 while having separate token IDs.
+
+### Asset IDs and gallery art
+
+| Contract | IDs in this round | Gallery view |
+|---|---|---|
+| GenesisCharacters · ERC-721 | 0–12 | Full-length portraits of the 13 founders |
+| GenesisProperties · ERC-1155 | Houses 1000–1002, farms 2000–2002 | Full buildings and independent landscapes |
+| FarmItems · ERC-1155 | Seeds 3000–3015, crops 4000–4015, livestock 5000–5010, products 6000–6010, fertilizer 7000 | 55 inventory types with quantity balances |
+| Wildlife · ERC-721 | Sequential from 1 at claim | Species selects the artwork. Token ID identifies the individual. |
+
+The [catalog and metadata](../art/game-v1/nft/) distinguish IDs by chain, deployment round and contract. A catalog entry describes an asset type or species template and makes no ownership claim. The test contracts do not point to these IPFS images. The game resolves them through its asset manifest.
 
 > Proposed save keying uses wallet and scene type. Selling a farm transfers one unit. Harvest history, room layout and orders stay with the seller.
 
@@ -277,7 +288,13 @@ A draw determines the house type. The Wooden Cottage has one interior scene. The
 | Country Manor | 1001 | 25% | At least 3 | 1 | 12 × 12 | 60 |
 | Mystic Treehouse | 1002 | 5% | At least 5 | 1 | 16 × 16 | 120 |
 
-Larger houses occupy more ground on the farm. The timber cottage has a single storey. The manor spreads out into two wings with arched windows, balconies and broad steps. The treehouse has the widest canopy, with several lodges surrounding a glowing crystal and spiral stairs. The approach to the front door, the fields and the bridges stay in place.
+### Farm scale and complete NFT views
+
+Doorways, steps and floors follow the character’s height. The cottage roof fits in the farm view. The manor has a wide entrance between two arched windows, with its balcony at the top of the frame. Only the treehouse roots, lower trunk and doorway fit on screen. The spiral stairs climb to the canopy above the frame. All three entrances meet the same path.
+
+![Aster at each entrance at one camera scale, with full house art below](../art/game-v1/preview/House-Scale.webp)
+
+[Compare the farm and NFT views](../art/game-v1/preview/House-Scale.webp) · The top row keeps Aster and the camera in the same position. The bottom row shows each building in full. Each house type has a fixed portrait independent of farm climate.
 
 Proposed storage slots organize displays and shortcuts. Wallet holdings are read from on-chain balances.
 
@@ -750,7 +767,7 @@ NPC orders can require timed deliveries. Housing and plot upgrades consume SEED 
 
 The proposed top-down pixel farm uses arrow keys or WASD for movement and a pointer for tools and plots. Houses, trees, bridges and water define walkable areas. Local movement responds immediately. Production actions request wallet confirmation.
 
-Select a farm and a house in the [offline demo](../art/game-v1/preview/Blockshire-Dragons.html). Click the house or press E at the door to enter. Walk with WASD or the arrow keys, or click the floor. Press E at the south exit or Esc anywhere to return to the front door. Fields, inventory and pets retain their state through the visit. The demo sends no transactions.
+Select a farm and a house in the [offline demo](../art/game-v1/preview/Blockshire-Dragons.html). Open “NFT 图鉴” to browse complete houses, farms, inventory items, characters and pet species. Click the house or press E at the door to enter. Walk with WASD or the arrow keys, or click the floor. Press E at the south exit or Esc anywhere to return to the front door. Fields, inventory and pets retain their state through the visit. The demo sends no transactions.
 
 ![Three farms on the left and their scouting areas on the right, shown in the offline preview](../art/game-v1/preview/Scene-Overview.webp)
 

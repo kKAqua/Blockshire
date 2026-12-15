@@ -1,0 +1,15 @@
+{
+  "name": "Strawberry Seeds",
+  "description": "Blockshire · Strawberry Seeds · 草莓种子",
+  "image": "ipfs://bafkreih3htimyiqn5u6wkbxwpc75gdo2khxkqprxpe2qf3invnalm2uena",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

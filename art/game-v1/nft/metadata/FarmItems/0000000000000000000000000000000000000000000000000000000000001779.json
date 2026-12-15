@@ -1,0 +1,15 @@
+{
+  "name": "Yak Milk",
+  "description": "Blockshire · Yak Milk · 牦牛奶",
+  "image": "ipfs://bafkreicxfzkcaxy64gkwxt7fr4jonxg3qd6imjjdim3krgcsbnnzhvejr4",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

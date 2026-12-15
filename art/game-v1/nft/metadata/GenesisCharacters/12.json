@@ -1,0 +1,15 @@
+{
+  "name": "Void",
+  "description": "Blockshire · Void · Void",
+  "image": "ipfs://bafkreibukta7vj662kxopk46kz4dyoyqe2xo7czjy5sd72pjzqmgejbutu",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "character"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-721"
+    }
+  ]
+}

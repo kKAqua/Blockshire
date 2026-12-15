@@ -1,0 +1,15 @@
+{
+  "name": "Yak",
+  "description": "Blockshire · Yak · 牦牛",
+  "image": "ipfs://bafkreicdccgfoguiatcmi76hlpyikp46n2ksgfpqko7qspojm3dhukufii",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "Buffalo Milk",
+  "description": "Blockshire · Buffalo Milk · 水牛奶",
+  "image": "ipfs://bafkreifrpafunbode2evzzxzhmcapfijfn5rtwvebua27ncmnh6cfq4vy4",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

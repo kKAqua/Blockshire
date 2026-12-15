@@ -1,0 +1,15 @@
+{
+  "name": "Coconut Seeds",
+  "description": "Blockshire · Coconut Seeds · 椰子种子",
+  "image": "ipfs://bafkreiatsqnejgk7hb2ijjgzjemlnamslcvwharfinvvepp6fl2u3wvkza",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

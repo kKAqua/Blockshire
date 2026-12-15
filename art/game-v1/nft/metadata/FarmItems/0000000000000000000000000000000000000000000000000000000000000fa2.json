@@ -1,0 +1,15 @@
+{
+  "name": "Potato",
+  "description": "Blockshire · Potato · 土豆",
+  "image": "ipfs://bafkreia4kygsmi6fyzktgly5o3pj3wwssuh4cm6e25ubjg3ima5ypkzf24",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

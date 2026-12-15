@@ -1,0 +1,15 @@
+{
+  "name": "Chicken",
+  "description": "Blockshire · Chicken · 鸡",
+  "image": "ipfs://bafkreifd4nmmj4jqb2nc5o3u6zdn2xnuee3av2cc45qf7vqirh2xywoqku",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

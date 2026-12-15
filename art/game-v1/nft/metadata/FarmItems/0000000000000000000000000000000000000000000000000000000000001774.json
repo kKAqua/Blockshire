@@ -1,0 +1,15 @@
+{
+  "name": "Duck Egg",
+  "description": "Blockshire · Duck Egg · 鸭蛋",
+  "image": "ipfs://bafkreibzdrrpugz6v55zw6fh27ycbhlupvj4eahscdire2dqb5pfj42v4u",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

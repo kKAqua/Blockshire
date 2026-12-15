@@ -1,0 +1,15 @@
+{
+  "name": "Banana",
+  "description": "Blockshire · Banana · 香蕉",
+  "image": "ipfs://bafkreih7wykf5mj7evp7nmdsmjm3mc6m4t64ishoyusup7dq3z6g5bkh2m",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

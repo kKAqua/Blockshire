@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
+import {rawCID} from './nft/car.mjs'
 import {bindAssets} from './assets.mjs'
 const dir=new URL('./',import.meta.url)
 const m=JSON.parse(readFileSync(new URL('manifest.json',dir)))
@@ -92,7 +93,15 @@ for(const prefix of ['https://example.org/','https://example.org/games/blockshir
     assert([4,6].includes(png[25]) || png.includes(Buffer.from('tRNS')),'Missing transparency '+key)
     for(const name of ['rect','collision']){
       assert.deepEqual(bundle[name],layout[name])
-      checkBox(bundle[name],key)
+      if(name==='rect'){
+        const [x,y,w,h]=bundle.rect
+        assert([x,y,w,h].every(Number.isFinite) && x>=0 && x+w<=1600 && w>0 && h>0 && y+h===279,key)
+        assert.equal(y<0,houseId!==1000)
+        assert.deepEqual(bundle.visibleRect,[x,Math.max(0,y),w,Math.min(y+h,h)])
+        checkBox(bundle.visibleRect,key)
+        assert.equal(bundle.portrait,api.nft('house',houseId).image)
+        assert.notEqual(bundle.portrait.path,bundle.exterior.path)
+      }else checkBox(bundle[name],key)
       if(houseId>1000){
         const smaller=api.house(houseId-1,farmId)[name]
         assert(bundle[name][2]>smaller[2] && bundle[name][3]>smaller[3],key+' '+name+' must grow on both axes')
@@ -141,11 +150,11 @@ for(const id of [0,7,11])assert(m.runtime[m.catalog.character[id].portrait])
 assert.equal(m.genesis.length,13)
 for(let i=0;i<13;i++)assert.equal(m.genesis[i].id,i)
 const api=bindAssets(m,'https://example.org/static/v1/manifest.json')
-for(const name of ['characters','monsters','items','farms','encounters','scenes','houses','interiors']){
+for(const name of ['characters','monsters','items','farms','encounters','scenes','houses','interiors','scale']){
   const chart=api.get('preview.'+name)
   assert(/\.(png|webp)$/.test(chart.path) && tracked.has(chart.path), name)
 }
-const index=new Set(api.keys().filter(k=>/^(character|item|scene|monster|preview|house|interior)\./.test(k)).map(k=>api.get(k).path))
+const index=new Set(api.keys().filter(k=>/^(character|item|scene|monster|preview|house|interior|nft)\./.test(k)).map(k=>api.get(k).path))
 assert.deepEqual(index,tracked)
 const html=readFileSync(new URL(m.extras['preview.game'].path,dir),'utf8')
 const inlineHousing=html.match(/^\s*const housing\s*=\s*(\{.*\})\s*;?\s*$/m)
@@ -157,8 +166,48 @@ for(const key of Object.keys(m.extras).filter(k=>/^(house|interior)\./.test(k)))
   assert(Object.hasOwn(embedded,key),'Missing embedded asset '+key)
 }
 for(const [key,value] of Object.entries(embedded)){
-  const asset=m.runtime[key]??m.extras[key]
+  const asset=m.runtime[key]??m.extras[key]??(key.startsWith('genesis.')?m.genesis[Number(key.slice(8))]:null)
   assert(asset,'Unknown embedded asset '+key)
   assert(readFileSync(new URL(asset.path,dir)).equals(Buffer.from(value.split(',')[1],'base64')),key)
 }
+const range=(start,n)=>Array.from({length:n},(_,i)=>i+start)
+const formats={
+  house:['GenesisProperties','ERC-1155',range(1000,3)],
+  farm:['GenesisProperties','ERC-1155',range(2000,3)],
+  item:['FarmItems','ERC-1155',[...range(3000,16),...range(4000,16),...range(5000,11),...range(6000,11),7000]],
+  pet:['Wildlife','ERC-721',range(1,15)],
+  character:['GenesisCharacters','ERC-721',range(0,13)]
+}
+assert.equal(m.nft.entries.length,89)
+const inlineCatalog=JSON.parse(html.match(/  const entries=(\[.*\])/)[1])
+assert.deepEqual(inlineCatalog,m.nft.entries.map(({metadata,metadataCID,imageCID,...entry})=>entry))
+for(const entry of m.nft.entries){
+  const img=api.get(entry.image)
+  const meta=readFileSync(new URL(entry.metadata,dir))
+  const data=JSON.parse(meta)
+  assert.equal(data.name,entry.name)
+  assert.equal(rawCID(meta),entry.metadataCID)
+  assert.equal(rawCID(readFileSync(new URL(img.path,dir))),entry.imageCID)
+  assert.equal(data.image,'ipfs://'+entry.imageCID)
+  assert.equal(entry.metadata.startsWith('nft/templates/'),entry.kind==='pet')
+  if(entry.standard==='ERC-1155')assert(entry.metadata.endsWith('/'+entry.id.toString(16).padStart(64,'0')+'.json'))
+}
+for(const [kind,[contract,standard,ids]] of Object.entries(formats)){
+  for(const id of ids){
+    const record=api.nft(kind,id)
+    assert.equal(record.contract,contract)
+    assert.equal(record.standard,standard)
+    assert.match(record.address,/^0x[a-fA-F0-9]{40}$/)
+    assert.equal(record.chainId,84532)
+    assert.equal(record.roundId,m.nft.roundId)
+    assert(Object.hasOwn(embedded,m.nft.entries.find(e=>e.kind===kind&&e.id===id).image))
+    if(kind==='pet'){
+      assert(record.template && record.species===id && !('tokenId' in record))
+      assert.equal(record.name,m.catalog.monster[id-1].name)
+    }else assert.equal(record.tokenId,id)
+  }
+}
+assert.throws(()=>api.nft('pet',0),RangeError)
+assert.throws(()=>api.nft('item',15),RangeError)
+assert.throws(()=>api.nft('house',2001),RangeError)
 console.log('All catalog entries resolved, embedded assets match the standalone demo.')

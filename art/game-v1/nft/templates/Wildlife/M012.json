@@ -1,0 +1,19 @@
+{
+  "name": "Frost Fox",
+  "description": "Blockshire pet species M012. Artwork template for claimed pets.",
+  "image": "ipfs://bafkreib7o5ic6rodkywx5ybit3g6yghjurqxt5y54xkko553zdjfixrysm",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "pet"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-721"
+    },
+    {
+      "trait_type": "Species",
+      "value": "M012"
+    }
+  ]
+}

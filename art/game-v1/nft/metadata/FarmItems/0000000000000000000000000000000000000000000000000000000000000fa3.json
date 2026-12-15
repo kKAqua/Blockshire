@@ -1,0 +1,15 @@
+{
+  "name": "Tomato",
+  "description": "Blockshire · Tomato · 番茄",
+  "image": "ipfs://bafkreiaitjeokptmsng225j6zbmziqezq254kwovx2lex2zlmlndsn4ndy",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

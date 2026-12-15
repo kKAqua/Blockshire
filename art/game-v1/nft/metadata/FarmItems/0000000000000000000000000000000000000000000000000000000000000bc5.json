@@ -1,0 +1,15 @@
+{
+  "name": "Cranberry Seeds",
+  "description": "Blockshire · Cranberry Seeds · 蔓越莓种子",
+  "image": "ipfs://bafkreifyz6dhm5hjv7kvix7uzh4ipb63wq4qgrfqj54oznpaawykkdbbw4",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

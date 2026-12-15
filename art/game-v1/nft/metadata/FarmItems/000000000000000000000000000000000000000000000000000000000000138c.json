@@ -1,0 +1,15 @@
+{
+  "name": "Duck",
+  "description": "Blockshire · Duck · 鸭",
+  "image": "ipfs://bafkreihkl33i7bxywginpqwj7bwe3tpr2skijecxisweigid6nh6rpnnr4",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "Pineapple Seeds",
+  "description": "Blockshire · Pineapple Seeds · 菠萝种子",
+  "image": "ipfs://bafkreigpwbsxlgy7qrfyxjdytygxci4m2mlovsyq3aud27tmgiqf25uwne",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

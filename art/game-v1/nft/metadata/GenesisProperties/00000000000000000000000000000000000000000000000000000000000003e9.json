@@ -1,0 +1,15 @@
+{
+  "name": "Country Manor",
+  "description": "Blockshire · Country Manor · 洋房",
+  "image": "ipfs://bafkreia5rgmth43snfzpvx3dhow72kq6hytw6cnoaflf75ityrj3yzcuca",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "house"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

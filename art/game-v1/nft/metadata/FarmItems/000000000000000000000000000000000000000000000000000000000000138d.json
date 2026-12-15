@@ -1,0 +1,15 @@
+{
+  "name": "Bee",
+  "description": "Blockshire · Bee · 蜜蜂",
+  "image": "ipfs://bafkreicitunq3gjmstx7jh7kgt3rjfi5hcfmy57tvxlgwpyhymghq476am",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

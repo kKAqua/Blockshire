@@ -1,0 +1,15 @@
+{
+  "name": "Clover",
+  "description": "Blockshire · Clover · 四叶草",
+  "image": "ipfs://bafkreifu4svesl7abmcybev6s5teyoqtolmfxr33zczomljvbqvuxqsvde",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

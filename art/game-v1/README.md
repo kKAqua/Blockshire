@@ -2,7 +2,7 @@
 
 [创世全身图](characters/genesis/) · [玩家角色](characters/) · [怪物](monsters/) · [道具](items/) · [场景](scenes/) · [房屋](houses/) · [素材索引](manifest.json) · [离线试玩](preview/Blockshire-Dragons.html)
 
-共 143 张游戏图片，另附[角色](preview/Genesis-Views.png)、[怪物](preview/Monster-Views.png)、[道具](preview/Item-Icons.png)、[农场](preview/Farm-Maps.webp)、[秘境](preview/Encounter-Maps.webp)、[场景对照](preview/Scene-Overview.webp)、[房屋外观](preview/House-Views.webp)、[室内地图](preview/House-Interiors.webp)八张总览图和离线试玩。下载试玩 HTML 后可直接在浏览器打开。素材已经嵌入，试玩使用本地模拟数据，宠物状态保存在浏览器中。
+共 143 张游戏图片和 73 张独立资产图，另附[角色](preview/Genesis-Views.png)、[怪物](preview/Monster-Views.png)、[道具](preview/Item-Icons.png)、[农场](preview/Farm-Maps.webp)、[秘境](preview/Encounter-Maps.webp)、[场景对照](preview/Scene-Overview.webp)、[房屋外观](preview/House-Views.webp)、[室内地图](preview/House-Interiors.webp)、[房屋比例与 NFT 全貌](preview/House-Scale.webp)九张总览图和离线试玩。下载试玩 HTML 后可直接在浏览器打开。素材已经嵌入，试玩使用本地模拟数据，宠物状态保存在浏览器中。
 
 | 分类 | 图片数 | 说明 |
 |---|---:|---|
@@ -12,6 +12,7 @@
 | 道具 | 25 | 作物、工具、农产品与界面图标，16×16 |
 | 场景 | 6 | 三张无房屋农场底图与三处侦查秘境 |
 | 房屋 | 12 | 九张透明外观 PNG 与三张室内地图 |
+| [资产图鉴](nft/) | 73 | 三张房屋全貌、55 张库存资产图和 15 张宠物物种图，农场与创世角色复用原图 |
 
 ## 创世角色朝向
 
@@ -28,6 +29,21 @@
 | [翠绿平原](scenes/farms/green-plains.webp) | [萤火古林](scenes/encounters/firefly-forest.webp) | [aster](characters/aster/) |
 | [阳光海岸](scenes/farms/sunny-coast.webp) | [落潮秘窟](scenes/encounters/tidal-cavern.webp) | [marina](characters/marina/) |
 | [霜雪高地](scenes/farms/frost-highlands.webp) | [极光遗迹](scenes/encounters/aurora-ruins.webp) | [yuki](characters/yuki/) |
+
+## NFT 图鉴
+
+![上排固定人物和相机，下排展示同一房型的独立全貌图](preview/House-Scale.webp)
+
+[可复现的 IPFS 导出方法](nft/README.md) · [房屋与农场](nft/metadata/GenesisProperties/) · [农场库存](nft/metadata/FarmItems/) · [角色](nft/metadata/GenesisCharacters/) · [宠物物种模板](nft/templates/Wildlife/)
+
+清单的 `nft` 记录 Base Sepolia、qa-001 轮次、合约地址、图片键、元数据路径和离线生成的 CID。使用 `kind` 加编号查找，不要用试玩的 `i0` 或角色贴图序号猜 tokenId。图鉴只展示资产类型。正式钱包视图还要检查当前轮次的所有权和余额。现有合约未设置这套图片 URI，离线导出也不会上传或固定文件。
+
+| 查询类别 | 类型 | 编号 |
+|---|---|---|
+| house / farm | GenesisProperties · ERC-1155 | 1000–1002 / 2000–2002 |
+| item | FarmItems · ERC-1155 | 3000–3015、4000–4015、5000–5010、6000–6010、7000 |
+| character | GenesisCharacters · ERC-721 | 创世角色 0–12 |
+| pet | Wildlife · ERC-721 | 传入 `pets(tokenId).species` 的 1–15 查询模板，个体 ID 取自实际领取记录 |
 
 ## 房屋与农场分层
 
@@ -47,13 +63,13 @@
 
 ### 场景数量和坐标
 
-| 房型 | 农场绘制尺寸 | 地面碰撞范围 | 规划场景数 | 已开放 | 样板地图尺寸 |
+| 房型 | 建筑完整绘制尺寸 | 地面碰撞范围 | 规划场景数 | 已开放 | 样板地图尺寸 |
 |---|---|---|---|---|---|
-| 小木屋 | 200 × 178 | 142 × 54 | 1 | main | 640 × 640 |
-| 洋房 | 306 × 220 | 226 × 82 | 至少 3 | main | 960 × 960 |
-| 神秘树屋 | 394 × 270 | 292 × 106 | 至少 5 | main | 1280 × 1280 |
+| 小木屋 | 292 × 274 | 188 × 66 | 1 | main | 640 × 640 |
+| 洋房 | 526 × 520 | 455 × 121 | 至少 3 | main | 960 × 960 |
+| 神秘树屋 | 600 × 1200 | 538 × 164 | 至少 5 | main | 1280 × 1280 |
 
-尺寸以游戏世界像素计，每格 80 像素。三种房型的入口都对准农场坐标 [320, 280]。房屋记录中的 `plannedScenes` 只描述规划数量，界面按 `roomIds` 列出当前可用场景。`entryRoom` 指向默认房间 `main`，三个气候共用同一房型的室内地图。
+尺寸以游戏世界像素计，每格 80 像素。人物贴图始终按 80 × 80 绘制。洋房和树屋的 `rect` 允许负的 y 坐标，直接按原尺寸绘制，画布在地图上沿自然裁切。点击判断可用 `visibleRect`，行走碰撞用 `collision`。不可把整栋建筑缩放进 `visibleRect`。图鉴直接使用独立的 `portrait`。三种房型的入口都对准农场坐标 [320, 280]。房屋记录中的 `plannedScenes` 只描述规划数量，界面按 `roomIds` 列出当前可用场景。`entryRoom` 指向默认房间 `main`，三个气候共用同一房型的室内地图。
 
 室内的坐标原点是该房间左上角。`world` 是地图尺寸，`spawn` 是人物初始脚底坐标，`exit` 是交互出口。`bounds` 限定可行走区域，`obstacles` 为家具碰撞矩形，`threshold` 为门槛绘制区域。`lights` 记录光源位置、半径和颜色。
 
@@ -102,11 +118,16 @@ art.url('preview.farms')
 art.url('preview.encounters')
 art.url('preview.scenes')
 art.url('preview.houses')
+art.url('preview.scale')
+art.nft('item', 7000).metadataURL
+art.nft('pet', 5).image.url // M005 物种样板
+art.nft('house', 1001).metadataURI
 art.url('preview.interiors')
 art.url('preview.game')
 
 // 洋房 × 阳光海岸
 const home = art.house(1001, 2001)
+home.portrait.url  // nft/houses/country-manor.png
 home.base.url      // scenes/farms/sunny-coast.webp
 home.exterior.url  // houses/country-manor/sunny-coast.png
 home.interior.url  // houses/country-manor/interior.webp

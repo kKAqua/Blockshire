@@ -1,0 +1,15 @@
+{
+  "name": "Flora",
+  "description": "Blockshire · Flora · Flora",
+  "image": "ipfs://bafkreiarguwolwrelaw4dh6lvwbxarkpc2pwm2juc3lduzt623uvevx4em",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "character"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-721"
+    }
+  ]
+}

@@ -42,6 +42,16 @@ export function bindAssets(manifest,manifestURL) {
     if(!['number','string','bigint'].includes(typeof id))return
     return list.find(item=>String(item.id)===String(id))
   }
+  // These describe the catalog. Actual pet token IDs must be resolved from Wildlife.pets(tokenId).
+  function nft(kind,id) {
+    if(!manifest.nft)throw Error('NFT catalog missing')
+    const e=byId(manifest.nft.entries.filter(a=>a.kind===kind),id)
+    if(!e)throw RangeError('Unknown NFT catalog entry')
+    const {chainId,roundId,addresses}=manifest.nft
+    return {...e, chainId, roundId, address:addresses[e.contract], image:get(e.image),
+      metadataURL:new URL(e.metadata,root).href, metadataURI:"ipfs://"+e.metadataCID,
+      ...(kind==='pet'?{species:e.id,template:true}:{tokenId:e.id})}
+  }
   function house(houseId,farmId,roomId) {
     const housing=manifest.housing
     if(!housing)throw Error('Housing data missing from asset manifest')
@@ -56,13 +66,13 @@ export function bindAssets(manifest,manifestURL) {
     const room=model.rooms[id]
     return {
       base:get(farm.key), exterior:get(key), interior:get(room.asset),
-      rect:[...placement.rect], collision:[...placement.collision],
+      rect:[...placement.rect], visibleRect:[...placement.visibleRect], portrait:nft("house",model.id).image, collision:[...placement.collision],
       door:[...(placement.door??farm.door)], world:[...housing.world], grid:model.grid,
       roomId:id, roomIds:Object.keys(model.rooms), plannedScenes:{...model.plannedScenes},
       room:structuredClone(room)
     }
   }
-  return {get,house,url:key=>get(key).url,keys:()=>[...table.keys()]}
+  return {get,house,nft,url:key=>get(key).url,keys:()=>[...table.keys()]}
 }
 export async function loadAssets(location=new URL('./manifest.json',import.meta.url)){
   const url=new URL(location,import.meta.url)

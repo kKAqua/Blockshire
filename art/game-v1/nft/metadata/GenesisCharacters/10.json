@@ -1,0 +1,15 @@
+{
+  "name": "Zero",
+  "description": "Blockshire · Zero · Zero",
+  "image": "ipfs://bafkreigat5xw2daxgwb674dpdomcgmgkl44v6dntaunb6qyzaat77uoyp4",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "character"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-721"
+    }
+  ]
+}

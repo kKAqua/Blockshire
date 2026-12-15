@@ -1,0 +1,15 @@
+{
+  "name": "Pineapple",
+  "description": "Blockshire · Pineapple · 菠萝",
+  "image": "ipfs://bafkreidddvt42tqppmbckggeu5x4hxunjsc6qg2p6swkhekyrzwbidasxe",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

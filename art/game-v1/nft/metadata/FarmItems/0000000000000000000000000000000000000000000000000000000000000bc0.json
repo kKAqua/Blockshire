@@ -1,0 +1,15 @@
+{
+  "name": "Banana Seeds",
+  "description": "Blockshire · Banana Seeds · 香蕉种子",
+  "image": "ipfs://bafkreieeck2wrwan57k3ohcul5bxmlis3zjvfapysuve3ps7427voxzc3e",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

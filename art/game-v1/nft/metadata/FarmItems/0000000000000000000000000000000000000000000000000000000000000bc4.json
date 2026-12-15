@@ -1,0 +1,15 @@
+{
+  "name": "Blueberry Seeds",
+  "description": "Blockshire · Blueberry Seeds · 蓝莓种子",
+  "image": "ipfs://bafkreif7hwa3n5y2dkiwlbdxei3p3yc7wu5sb2o2bkj6rnrac4xkcy33je",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

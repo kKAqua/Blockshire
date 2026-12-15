@@ -1,0 +1,15 @@
+{
+  "name": "Elowen",
+  "description": "Blockshire · Elowen · Elowen",
+  "image": "ipfs://bafkreidjnlsfkvuzb7mwih6mqohdm5pddi3whuxpmuje3mntnafoqytwde",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "character"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-721"
+    }
+  ]
+}

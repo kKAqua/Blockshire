@@ -1,0 +1,15 @@
+{
+  "name": "Wooden Cottage",
+  "description": "Blockshire · Wooden Cottage · 小木屋",
+  "image": "ipfs://bafkreia5gnfkfobus4zyonmxef2naihsoytjcb3f6sp3vnqssdi6rirvtm",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "house"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "Cow",
+  "description": "Blockshire · Cow · 奶牛",
+  "image": "ipfs://bafkreid5omb4vuc5dtqz4zece3unz2q6sg7xiyg6upiynia4263upal2za",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

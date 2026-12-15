@@ -1,0 +1,15 @@
+{
+  "name": "Pumpkin",
+  "description": "Blockshire · Pumpkin · 南瓜",
+  "image": "ipfs://bafkreiglhvmkvyzwvdmghofaka5iaceqmwhewhhvmkaeyg35m4g7h53m34",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

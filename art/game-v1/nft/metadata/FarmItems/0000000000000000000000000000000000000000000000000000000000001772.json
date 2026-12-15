@@ -1,0 +1,15 @@
+{
+  "name": "Wool",
+  "description": "Blockshire · Wool · 羊毛",
+  "image": "ipfs://bafkreiffak6z6rhds6iewbgu6svdhqixbjmrmoh4spr2kp7vj5ve55mo5q",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "Sugarcane",
+  "description": "Blockshire · Sugarcane · 甘蔗",
+  "image": "ipfs://bafkreigzn6qdzlmqefxhwxcqi2hr2xaci56o4o4ovb5hzjxthknye5deg4",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

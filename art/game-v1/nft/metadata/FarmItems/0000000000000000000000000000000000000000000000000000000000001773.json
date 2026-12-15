@@ -1,0 +1,15 @@
+{
+  "name": "Truffle",
+  "description": "Blockshire · Truffle · 松露",
+  "image": "ipfs://bafkreih6t4tn5gn2e2cvtub4vbt3q35i24wva6o5fgczloke4pad2s5hpi",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

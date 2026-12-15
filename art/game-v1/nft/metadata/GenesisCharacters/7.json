@@ -1,0 +1,15 @@
+{
+  "name": "Marina",
+  "description": "Blockshire · Marina · Marina",
+  "image": "ipfs://bafkreiaz54l4yzsjn2ixzlufz4c7see2oo3hx5gtqwp5miwndhezhnza24",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "character"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-721"
+    }
+  ]
+}

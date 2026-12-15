@@ -1,0 +1,15 @@
+{
+  "name": "Alpaca",
+  "description": "Blockshire · Alpaca · 羊驼",
+  "image": "ipfs://bafkreicicf7rnewyn5pn3c3dfdfbpijgbsxwspigwvl2ouj27cqnfkafla",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

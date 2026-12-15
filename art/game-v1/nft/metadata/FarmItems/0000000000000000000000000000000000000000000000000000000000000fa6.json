@@ -1,0 +1,15 @@
+{
+  "name": "Strawberry",
+  "description": "Blockshire · Strawberry · 草莓",
+  "image": "ipfs://bafkreie5rrvtgltu5w5klutiipcu362aytlzwxrbjkd2rwcpeq6pv2jwta",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "name": "Mango Parrot",
+  "description": "Blockshire pet species M007. Artwork template for claimed pets.",
+  "image": "ipfs://bafkreifrysiidedhgg3esvxlrsk7sf66ks2c5r3lvkz5f5soli2w4n4rju",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "pet"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-721"
+    },
+    {
+      "trait_type": "Species",
+      "value": "M007"
+    }
+  ]
+}

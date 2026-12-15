@@ -1,0 +1,15 @@
+{
+  "name": "Peacock",
+  "description": "Blockshire · Peacock · 孔雀",
+  "image": "ipfs://bafkreibm5hyralrihbubvrt2iehb6ff36w6azf2ywd7nckatp4sucrbafi",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

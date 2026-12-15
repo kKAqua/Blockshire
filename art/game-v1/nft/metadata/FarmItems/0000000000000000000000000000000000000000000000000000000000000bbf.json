@@ -1,0 +1,15 @@
+{
+  "name": "Sugarcane Seeds",
+  "description": "Blockshire · Sugarcane Seeds · 甘蔗种子",
+  "image": "ipfs://bafkreiboeyzaoxtgakismk32p3goblnzzxc55hq5w2ddllsg26rccpdunq",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

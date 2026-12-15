@@ -1,0 +1,15 @@
+{
+  "name": "Fertilizer",
+  "description": "Blockshire · Fertilizer · 肥料",
+  "image": "ipfs://bafkreieepkihevrro6zizxxu3niigjuwaua2qxbyfss5q4alipz26nam7q",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

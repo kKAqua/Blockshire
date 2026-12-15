@@ -1,0 +1,15 @@
+{
+  "name": "Frost Flower Seeds",
+  "description": "Blockshire · Frost Flower Seeds · 冰晶花种子",
+  "image": "ipfs://bafkreibpqoihralkk7tewdhvxatkoy5hqfe362rle5bkvdvwpop7a2whfa",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

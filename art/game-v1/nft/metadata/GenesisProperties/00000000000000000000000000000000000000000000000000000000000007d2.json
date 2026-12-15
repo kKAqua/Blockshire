@@ -1,0 +1,15 @@
+{
+  "name": "Frostpeak Highlands",
+  "description": "Blockshire · Frostpeak Highlands · 霜雪高地",
+  "image": "ipfs://bafkreihqlkqjqrm2huocf5rlvv5zcses2j74rjnw6ef7dtq7rfxsajcpzq",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "farm"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

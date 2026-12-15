@@ -1,0 +1,15 @@
+{
+  "name": "Tomato Seeds",
+  "description": "Blockshire · Tomato Seeds · 番茄种子",
+  "image": "ipfs://bafkreibyenwdfxmpsb7xk7ssrwnpddvip2xpaeinprimpjle7rp6wtgtqu",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

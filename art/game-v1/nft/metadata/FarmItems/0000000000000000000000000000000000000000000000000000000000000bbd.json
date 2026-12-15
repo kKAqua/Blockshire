@@ -1,0 +1,15 @@
+{
+  "name": "Pumpkin Seeds",
+  "description": "Blockshire · Pumpkin Seeds · 南瓜种子",
+  "image": "ipfs://bafkreigw7o5vavmpt4rsg5yfa5zqtckbcawnkzfny7hkfaspsca4suzktu",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "item"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}
