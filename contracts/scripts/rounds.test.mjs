@@ -226,3 +226,33 @@ test('browser wallet blocks wrong account, chain, target, transfer and signature
   await assert.rejects(send({value:'0x1'}),/transfer amount/)
   await assert.rejects(w.request({method:'personal_sign'}),/Unsupported/)
 })
+
+test('wallet detection keeps EIP-6963 choices distinct and read-only checks never prompt', async () => {
+  const {authorize,discover} = await import('./browser/connect.mjs')
+  const host = new EventTarget()
+  const calls = []
+  const provider = {request:async ({method})=>{
+    calls.push(method)
+    if(method==='eth_requestAccounts') throw Object.assign(Error('pending'),{code:-32002})
+    return ['0x0000000000000000000000000000000000000001']
+  }}
+  host.ethereum = {request:async()=>assert.fail('Wrong provider')}
+  let choices=[]
+  const scan = discover(host,entries=>{choices=entries})
+  assert.equal(choices[0].provider,host.ethereum)
+  host.addEventListener('eip6963:requestProvider',()=>{
+    for(const [rdns,wallet] of [['org.example',host.ethereum],['io.metamask',provider]]) {
+      host.dispatchEvent(new CustomEvent('eip6963:announceProvider',
+        {detail:{info:{uuid:rdns,name:rdns,rdns},provider:wallet}}))
+    }
+  })
+  scan()
+  scan()
+  assert.equal(choices.length,2)
+  assert.equal(choices[0].provider,provider)
+  await assert.rejects(authorize(provider,false),/已有连接请求/)
+  assert.equal((await authorize(provider,true)).length,1)
+  assert.deepEqual(calls,['eth_requestAccounts','eth_accounts'])
+  await assert.rejects(authorize({request:()=>new Promise(()=>{})},false,5),/钱包尚未回应/)
+  await assert.rejects(authorize({request:async()=>[]},true),/没有向此页面开放账户/)
+})

@@ -8,7 +8,7 @@ BASE = Path(__file__).resolve().parent
 ADDRESS = "127.0.0.1"
 PORT = 18765
 ORIGIN = f"{ADDRESS}:{PORT}"
-FILES = {"index.html", "deploy-core.mjs", "browser/page.mjs", "browser/wallet.mjs",
+FILES = {"index.html", "deploy-core.mjs", "browser/page.mjs", "browser/wallet.mjs", "browser/connect.mjs",
          "abi.json", "plan.json", "ethers.min.js", "ethers-LICENSE.md"}
 
 

@@ -29,7 +29,7 @@ if (import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   mkdirSync(join(out,'browser'))
   writeFileSync(join(out,'abi.json'),abiText)
   writeFileSync(join(out,'plan.json'),JSON.stringify(plan))
-  for (const file of ['deploy-core.mjs','browser/wallet.mjs','browser/page.mjs','browser/index.html','browser/serve.py']) {
+  for (const file of ['deploy-core.mjs','browser/wallet.mjs', 'browser/connect.mjs','browser/page.mjs','browser/index.html','browser/serve.py']) {
     const dest = file.endsWith('.mjs') ? file : file.split('/').at(-1)
     if (file.endsWith('.mjs')) {
       const ethers = dest.startsWith('browser/') ? '../ethers.min.js' : './ethers.min.js'

@@ -1,3 +1,4 @@
+import {authorize,discover,timeout} from './connect.mjs'
 import {formatEther,parseEther} from 'ethers'
 import {actions,session,unpack} from './wallet.mjs'
 
@@ -40,7 +41,7 @@ async function main() {
   let record=JSON.parse(localStorage.getItem(key) || 'null')
   let app,quote,busy=false
   function lock() {
-    $('connect').disabled=$('start').disabled=$('budget').disabled=$('cap').disabled=true
+    for (const id of ['connect','recheck','scan','wallet','start','budget','cap']) $(id).disabled=true
   }
   function save(m,complete=false) {
     record={m,complete}
@@ -75,35 +76,86 @@ async function main() {
     tell('检查通过。请核对预算，点击开始后在钱包里逐笔确认。')
   }
   for(const field of ['budget','cap']) $(field).oninput=()=>{try{update()}catch(e){tell(message(e),true)}}
-  $('connect').disabled=false
-  tell('请在 Chrome 中选择 Base Sepolia 和上方地址。连接操作不会发出交易。')
-  $('connect').onclick=async()=>{
-    if(busy)return
-    $('connect').disabled=$('start').disabled=true
+  const picker=$('wallet')
+  const missing='没有检测到钱包扩展。请在当前 Chrome 窗口检查 MetaMask 是否已启用并允许访问此站点，然后点「重新检测」。'
+  let choices=[], selected, chosen=false, checking=false, refreshPending=false
+  function enable() {
+    const available=Boolean(choices.length)
+    $('scan').disabled=checking || busy
+    for(const id of ['connect','recheck','wallet']) $(id).disabled=checking || busy || !available
+  }
+  function reset() {
     quote=null
+    app?.provider.destroy()
+    app=null
+    $('start').disabled=true
+    $('metrics').textContent='连接后检查地址、网络、余额和 Chainlink VRF 报价。'
+  }
+  function render(entries) {
+    if (busy) return
+    if (checking) { refreshPending=entries; return }
+    choices=entries
+    const old=selected
+    const match=chosen && entries.find(v=>v.provider===old)
+    selected=(match || entries[0])?.provider
+    picker.replaceChildren(...(entries.length ? entries.map((v,i)=>new Option(v.name,String(i))) :
+      [new Option('未检测到钱包','')]))
+    picker.selectedIndex=Math.max(0,entries.findIndex(v=>v.provider===selected))
+    enable()
+    if(old===selected && selected) return
+    reset()
+    tell(selected ? '请确认上方钱包。已授权过的网站可点「检查已有连接」，无需等待弹窗。':missing,!selected)
+  }
+  picker.onchange=()=>{
+    chosen=true
+    selected=choices[picker.selectedIndex]?.provider
+    reset()
+    tell('请连接所选钱包，或检查已有连接。')
+  }
+  render([])
+  const scan=discover(window,render)
+  $('scan').onclick=()=>{
+    scan()
+    tell(choices.length ? '已检测到 '+choices.length+' 个钱包。请选择钱包后连接。':missing,!choices.length)
+  }
+  async function connect(readOnly) {
+    if(busy || checking)return
+    const wallet=selected
+    if(!wallet) return tell(missing,true)
+    chosen=true
+    checking=true
+    enable()
+    reset()
+    const name=picker.selectedOptions[0].textContent
+    tell(readOnly ? '正在读取已授权账户，此操作不会弹出签名窗口…' :
+      '已向 '+name+' 请求连接。请点击 Chrome 右上角的钱包扩展查看待处理请求。')
     try {
-      const wallet=window.ethereum
-      if (!wallet?.request) throw Error('没有检测到钱包扩展。请在已安装钱包的 Chrome 中打开。')
-      await wallet.request({method:'eth_requestAccounts'})
-      app?.provider.destroy()
+      await authorize(wallet,readOnly)
       app=session(wallet,plan,{save,beforeSend:action=>{
         const i=actions.indexOf(action)
         rows[i].className='current'
         rows[i].querySelector('span').textContent='待钱包确认'
         tell('第 '+(i+1)+' / 11 笔 · '+titles[i]+'。签名后请等待两个区块确认。')
       }})
-      tell('正在检查网络、账户、余额和 VRF 合约…')
-      quote=await app.quote()
+      tell('账户授权成功。正在检查网络、部署地址、余额和 VRF 合约…')
+      quote=await timeout(app.quote(),30000,'钱包已连接，网络预检超时。请确认 Base Sepolia 可用，再点「检查已有连接」。')
       $('metrics').textContent='余额 '+formatEther(quote.balance)+' ETH  ·  单次随机数参考价 '+formatEther(quote.word)+' ETH'
       update()
     } catch(e) {tell(message(e),true)}
-    finally { $('connect').disabled=false }
+    finally {
+      checking=false
+      if(refreshPending) {const entries=refreshPending;refreshPending=false;render(entries)}
+      enable()
+    }
   }
+  $('connect').onclick=()=>connect(false)
+  $('recheck').onclick=()=>connect(true)
   window.addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnValue=true}})
   $('start').onclick=async()=>{
     if(!quote || busy || $('start').disabled)return
     busy=true
     lock()
+    tell('正在再次检查钱包和费用。请等待第一笔交易的签名提示。')
     try {
       if (localStorage.getItem(key)) throw Error('本轮已有本地记录，请刷新核对。')
       const m=await app.deploy(artifacts,$('budget').value,$('cap').value)

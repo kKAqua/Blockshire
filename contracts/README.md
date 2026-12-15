@@ -62,7 +62,7 @@ npm run test:rounds
 - 向 Wildlife 授权购买动物所需的 SEED。依次调用 buyAnimal、stableAnimal、feedAnimal、collect、removeAnimal。动物 ID 为 5000 加品种编号，产物为 6000 加品种编号。出栏前先领取产物。三个栏位和三个宠物槽独立。
 - 用 conditions 读取资格。scout 发起一次判定，未命中也有冷却。通过 encounter、recipe、stats 查阅状态。命中后须在截止区块前调用 feed，成功后由原钱包 claimPet。expire 可清理已到期且未在等待随机结果的遭遇。recycle 只能从 Wildlife 已持有的 SEED 付款，余额不足则保留宠物。宠物无官方购买或直接铸造入口。
 - 随机请求以调用合约和请求编号区分。测试模拟器可以指定结果。600 块后调用 retry 沿用原编号，RoundRandomness 不会重复购买随机数。结果已存储时可调用 deliver。随机源永久失联仍会占用槽位并锁定农场，真实随机源接入和恢复策略是公开测试前置工作。管理员可用 nextGeneration 递增后续遭遇的宠物世代，当前沿用同一图鉴。
-- npm run demo:mythic 通过 Foundry 测试本地重放 2,000 次小麦采摘、跨气候材料转让、M005 驯服与转赠。循环运行在测试环境，无法作为一笔链上交易发送。80 个 Solidity 测试中含四项各 256 组输入的模糊测试。另有三项 JavaScript 生长检查和四项轮次与浏览器钱包测试。
+- npm run demo:mythic 通过 Foundry 测试本地重放 2,000 次小麦采摘、跨气候材料转让、M005 驯服与转赠。循环运行在测试环境，无法作为一笔链上交易发送。80 个 Solidity 测试中含四项各 256 组输入的模糊测试。另有三项 JavaScript 生长检查和五项轮次与浏览器钱包测试。
 
 ## M5 链上市场
 
@@ -103,7 +103,7 @@ Call Genesis.homestead() to find the active module. Equip slots 0–2, approve S
 - Approve Wildlife for the animal price in SEED. Use buyAnimal, stableAnimal, feedAnimal, collect and removeAnimal. Animal and product IDs start at 5000 and 6000. Clear the current cycle before removing an animal. Three pens are independent of the three pet slots.
 - Read conditions and call scout. Even a miss incurs cooldown. Read encounter, recipe and stats. Feed before the deadline with feed, then claimPet on success. Anyone may call expire on a lapsed visit without a pending feed. Only the owner can recycle a pet against the actual Wildlife reserve. There is no pet sale or direct mint function for the operator.
 - Requests are keyed by consumer and ID. Mock values are caller-controlled. After 600 blocks retry reuses the same ID. RoundRandomness only emits a reminder. Use deliver for a cached result. An indefinite outage can keep a slot reserved and a farm locked. Resolve availability and recovery before public testing. The Homestead owner can advance the edition of future encounters via nextGeneration. The roster stays the same.
-- npm run demo:mythic is a local Foundry replay of 2,000 wheat harvests, cross-region materials, M005 taming and transfer. It simulates many actions and cannot be sent as a single transaction. The suite includes 80 Solidity tests with four fuzz tests of 256 inputs each, plus three growth checks and four round and wallet tests.
+- npm run demo:mythic is a local Foundry replay of 2,000 wheat harvests, cross-region materials, M005 taming and transfer. It simulates many actions and cannot be sent as a single transaction. The suite includes 80 Solidity tests with four fuzz tests of 256 inputs each, plus three growth checks and five round and wallet tests.
 
 ## M5 on-chain marketplace
 
