@@ -1,0 +1,90 @@
+# Blockshire · 测试轮次与试玩 / Test rounds and playable fixtures
+
+[简体中文](#cn) · [English](#en) · [合约说明 / Contracts](README.md)
+
+<a id="cn"></a>
+
+## 什么时候需要重新部署
+
+修改像素画面、交互、动画或多语言文案可以复用原轮次。换合约代码、验证全新玩家流程、重新分配 13 个创世席位时，使用新名称部署。每轮重新创建游戏、金库、市场、代币和随机数适配器。轮次与资产世代独立，测试轮次 B 的初代资产仍叫 Genesis。
+
+同一链上各轮共享区块高度。跨轮切换仅改本地配置。旧合约继续运行，作物会成熟，订单和遭遇会过期。资产、授权、余额和挂单各自独立。切换无法撤销已发送交易，也不会迁移 NFT。重置 Anvil 会丢失未保存的链状态，清单无法恢复存档。
+
+### 本地操作
+
+需要 Node 22+、npm、Foundry 和 tar。进入 `contracts/`，执行 `npm ci --ignore-scripts` 和 `npm run build`。构建脚本验证 Chainlink 2.0.0 源文件的 SHA-256。合约改动后重新构建。终端一运行 `npm run chain`，使用回环端口 8545，每 10 秒及正常退出时保存 `.anvil/state.json`。终端二执行以下命令。
+
+```sh
+npm run round -- check local
+npm run round -- deploy local ui-001
+npm run round -- prepare local ui-001
+npm run round -- deploy local ui-002
+npm run round -- list local
+npm run round -- verify local ui-001
+npm run round -- use local ui-001
+```
+
+| 命令 | 效果 |
+| --- | --- |
+| check / list | 检查节点或离线列出已记录的轮次。星号表示当前选择。 |
+| deploy | 占用一个全新名称，广播交易，验证后切换。名称为 1–40 个小写字母、数字、下划线或短横线，开头为字母或数字。 |
+| prepare | 仅限当前全新本地轮次。消耗两个测试席位，用第 2、3 个 Anvil 钱包创建农户与买家。整条本地链额外前进 120 块。 |
+| verify / use | 核验链 ID、轮次 ID、ABI 校验和、合约代码和依赖地址。use 校验后替换当前清单。均不签名。 |
+| npm run test:rounds | 自动启动隔离的临时 Anvil，验证重复部署、旧请求、重置后地址复用、损坏清单和双钱包部分成交。退出时清理。 |
+
+试玩农户装配角色 0、小木屋 1000 和平原 2000。地块 0 已收割，1 待收割，2 已浇水施肥，3 刚播种。农户持有 979 SEED，挂出 3 份小麦，每份 3 SEED。买家持有 1,000 SEED。Anvil 默认按交易出块，后续测试可用 `cast rpc --rpc-url http://127.0.0.1:8545 anvil_mine 0x78` 手动推进。仅限本地，运营钱包可调用 Wrapper.answer(key,word) 传入指定随机值。测试钱包不可用于公链。
+
+### UI 读取约定
+
+以 `deployments/<chainId>/current.json` 为入口，相对其目录解析 `abiPath`。每轮保留 `<tag>/abi.json` 和 `<tag>/manifest.json`。清单包含合约地址、运行时代码哈希、构建指纹、费用参数和逐笔交易收据。界面读写前校验钱包链 ID、RoundRandomness.roundId() 和 ABI 哈希。用链 ID、轮次 ID、账户区分缓存。切换时清掉旧的授权提示、待签交易和事件订阅，重新读取报价与余额。以可信渠道分发清单，文件哈希只用于检查一致性。
+
+如果部署中断，检查该目录的 `progress.json` 和链上收据。已确认的部署与划款仍有效。上一份当前清单不变，失败名称保留。确认未决交易、检查已开启的报价及剩余预算，再决定是否另起一轮。管理员可将单个币种的 setPrice 设为 0 关闭新准入，可用 refund 提走适配器未花费的测试 ETH。停止充值会影响新请求。两类回收池还需单独转入 SEED。
+
+### Base Sepolia 公开测试准备
+
+目标链 84532。`npm run round -- check sepolia` 只读检查链和 [Chainlink Wrapper](https://docs.chain.link/vrf/v2-5/supported-networks)。公开部署尚未执行。每个公开轮次使用独立的适配器与模拟币，复用同一官方 Wrapper。模拟币没有价值，每个钱包每币种每轮可调用一次 faucet() 领取 1 单位，入场仍限一次。未设置邀请名单，13 个名额可能被其他地址占用。
+
+仅在自己的电脑上使用有测试 ETH 的独立加密钱包。未有钱包时可用 `cast wallet new "$HOME/.foundry/keystores" blockshire-test` 交互创建，路径应在仓库外。禁止在聊天、命令参数、清单和仓库中放入密钥或口令。下面的投入额与单次上限均需自行填写，单位为测试 ETH，部署 Gas 另计。只有最后一行广播部署。
+
+```sh
+npm run round -- check sepolia
+export BLOCKSHIRE_KEYSTORE="$HOME/.foundry/keystores/blockshire-test"
+export VRF_BUDGET_ETH='<round-budget>'
+export VRF_MAX_FEE_ETH='<per-request-cap>'
+npm run round -- deploy sepolia qa-001
+```
+
+使用原生币按次付费，单次请求 1 个随机数，3 次确认，回调上限 350,000 Gas。以 `vrfId(consumer,localId)` 定位请求。Pending 表示尚未收到结果。Ready 表示已保存，可由任何人调用 `deliver(key)` 重新投递。Delivered 表示游戏已接收，角色仍须按顺序结算后领取。Wildlife.retry 在 600 块后沿用原编号，无法让服务商重抽。若结果永远未抵达，角色队列、宠物槽或农场可能持续等待。真实回调、费用和中断恢复仍需公开网验收。
+
+<a id="en"></a>
+
+## Reusing a round or starting fresh
+
+Keep a round for art, animation, localization and interaction changes. Deploy a new tag after a contract change or for another set of 13 founder seats. Each round creates a separate treasury, game, market, relay and assets. A test round does not advance the Genesis generation.
+
+All contracts on one chain share block height. Switching changes a local file. Old crops keep growing and orders and visits can expire. Balances, allowances, inventory and listings stay with the original contracts. Switching does not reverse transactions. A manifest cannot restore lost Anvil state.
+
+### Local replay
+
+Use Node 22+, npm, Foundry and tar. In `contracts/` run `npm ci --ignore-scripts` then `npm run build`. The build verifies SHA-256 pins for the Chainlink 2.0.0 sources. Rebuild after edits. Run `npm run chain` in one terminal to persist the loopback chain on port 8545 to `.anvil/state.json` every ten seconds and on graceful exit. Run the first command block above in another terminal.
+
+- `check` checks the RPC. `list` reads local records, marking the active tag with an asterisk.
+- `deploy` reserves a fresh tag, sends transactions and activates only after validation. Use 1–40 lowercase letters, digits, underscores or hyphens, starting with a letter or digit.
+- `prepare` spends two seats in the active fresh local round. It uses Anvil accounts 1 and 2, counting from zero, and advances the whole chain by 120 extra blocks. The farmer equips founder 0, cottage 1000 and Plains 2000. Plots 0–3 show a harvested plot, ripe wheat, tended wheat and fresh planting. The farmer has 979 SEED and lists three wheat at 3 SEED each. The buyer has 1,000 SEED. Anvil mines on demand. Advance with `cast rpc --rpc-url http://127.0.0.1:8545 anvil_mine 0x78`. The local operator supplies deterministic values via Wrapper.answer(key,word). Never use these accounts on public networks.
+- `verify` checks chain, round ID, ABI checksum, bytecode hashes and contract wiring. `use` also replaces the current manifest. Both are read-only on-chain.
+- `npm run test:rounds` starts and cleans up temporary Anvil instances. Tests cover isolation, pending requests, address reuse after reset, invalid manifests and a partial fill.
+
+### UI and operations
+
+Start at `deployments/<chainId>/current.json` and resolve `abiPath` relative to that directory. Each `<tag>/` keeps its own `abi.json` and `manifest.json` with addresses, code hashes, build fingerprint, fee settings and transaction receipts. Check the wallet chain, RoundRandomness.roundId() and ABI hash before use. Scope caches by chain, round ID and account. Drop stale subscriptions and unsigned transactions on switches. Re-read allowances, balances and quotes. Distribute trusted manifests. Checksums alone cannot authenticate a publisher.
+
+After interruption inspect `progress.json` and receipts. Confirmed transactions persist, even if activation failed. The old pointer stays in place and the failed tag stays reserved. Check pending transactions, live prices and remaining funds before starting a fresh tag. The owner can disable a token with setPrice(token,0) and withdraw unused test ETH via refund. Depleting the relay can stop new requests. Fund crop and pet buybacks separately in SEED.
+
+### Public testing on Base Sepolia
+
+The second command block above targets chain 84532. Only the last line sends deployment transactions. No public deployment has been made. The read-only check verifies the network and [wrapper](https://docs.chain.link/vrf/v2-5/supported-networks). Each round gets a new relay and mock tokens with the official wrapper shared across rounds. Each faucet gives one valueless token per address per round. Admission remains once per wallet. Other wallets can take the 13 open seats.
+
+Keep a funded test-only encrypted keystore outside the repo. Create one locally if needed with `cast wallet new "$HOME/.foundry/keystores" blockshire-test`. Never put secrets in chat, command arguments or project files. Replace the two amount placeholders with a round budget and a per-request cap in test ETH. Allow separately for gas. Set `BASE_SEPOLIA_RPC_URL` to override the HTTPS endpoint.
+
+One native-funded word per request, three confirmations and 350,000 callback gas. Look up `vrfId(consumer,localId)`. Pending awaits a result. In Ready, anyone can call `deliver(key)` to relay the cached word. Delivered means the consumer accepted it. Character settlement and claiming remain separate. Wildlife.retry after 600 blocks reuses the same ID without a fresh oracle request. A missing result can indefinitely block the character queue, farm or pet slot. Live fees, fulfillment and outage recovery still need public validation.
+

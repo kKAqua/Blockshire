@@ -6,6 +6,8 @@
 
 ## 本地复现
 
+[多轮部署、试玩与 UI 地址清单](ROUNDS.md#cn) · [Round deployment guide](ROUNDS.md#en)
+
 使用 Foundry 1.7.1、Solidity 0.8.30 和 npm。由仓库根目录执行下列命令。首次编译时 Forge 会获取指定版本的 solc。
 
 ```sh
@@ -19,6 +21,7 @@ npm run demo
 npm run demo:mythic
 npm run demo:market
 npm run demo:trade
+npm run test:rounds
 ```
 
 演示只在链 ID 31337 的本地 EVM 执行。两个模拟钱包各自授权 1 个六位精度的 MockUSDT 或 MockUSDC，一次激活后按角色、房屋、农场顺序各抽一次。脚本校验两种金库余额、两个钱包的全部奖励及角色数量。最终合计 2 个席位、2 个角色、2,000 SEED（18 位精度）。两个钱包各花 5 SEED 买种。Aster 在平原种小麦，115 块成熟，3 份作物回收 6 SEED，余额 1,001。每次运行使用独立的临时状态。
@@ -32,7 +35,7 @@ npm run demo:trade
 | M3 · 16 种作物本地已实现 | 背包、种子、气候、照料和采摘 | 合约从真实持有状态取得加成。无角色加成的平原小麦在浇水施肥后用 84 个区块成熟，只能采摘一次。 |
 | M4 · 本地已实现 | 牧场、遭遇、宠物与回收 | 限时投喂、失败扣料、回调恢复、三槽预留和宠物转移前后分段结算。 |
 | M5 · 本地已实现 | 市场和预算策略 | 双钱包完成部分成交、撤单和回收。预算不足或授权撤回时原子回滚。 |
-| M6 | 随机数适配器、集成与 Base Sepolia | 验证超时恢复、权限与成本。公开地址、ABI、版本和交易哈希，用两个钱包脱离前端完成全流程。 |
+| M6 · 进行中 | [多轮部署和 VRF 适配器](ROUNDS.md#cn)已在本地验证 | Base Sepolia 待用测试钱包实测回调、权限和成本，公开地址与交易哈希。 |
 
 ## 接口与测试边界
 
@@ -56,8 +59,8 @@ npm run demo:trade
 - 新作物 7–15 依次为甘蔗、香蕉、菠萝、椰子、咖啡豆、蓝莓、蔓越莓、冰晶花、四叶草。种子及收获物分别为 3000 和 4000 加作物编号。不适宜播种的组合返回 WrongClimate。
 - 向 Wildlife 授权购买动物所需的 SEED。依次调用 buyAnimal、stableAnimal、feedAnimal、collect、removeAnimal。动物 ID 为 5000 加品种编号，产物为 6000 加品种编号。出栏前先领取产物。三个栏位和三个宠物槽独立。
 - 用 conditions 读取资格。scout 发起一次判定，未命中也有冷却。通过 encounter、recipe、stats 查阅状态。命中后须在截止区块前调用 feed，成功后由原钱包 claimPet。expire 可清理已到期且未在等待随机结果的遭遇。recycle 只能从 Wildlife 已持有的 SEED 付款，余额不足则保留宠物。宠物无官方购买或直接铸造入口。
-- 随机请求以调用合约和请求编号区分。测试模拟器可以指定结果。600 块后可调用 retry 重发原编号，生产适配器须保证同一请求只能对应一个结果。随机源永久失联仍会占用槽位并锁定农场，真实随机源接入和恢复策略是公开测试前置工作。管理员可用 nextGeneration 递增后续遭遇的宠物世代，当前沿用同一图鉴。
-- npm run demo:mythic 通过 Foundry 测试本地重放 2,000 次小麦采摘、跨气候材料转让、M005 驯服与转赠。循环运行在测试环境，无法作为一笔链上交易发送。72 个 Solidity 测试中含四项各 256 组输入的模糊测试。另有三项 JavaScript 检查。
+- 随机请求以调用合约和请求编号区分。测试模拟器可以指定结果。600 块后调用 retry 沿用原编号，RoundRandomness 不会重复购买随机数。结果已存储时可调用 deliver。随机源永久失联仍会占用槽位并锁定农场，真实随机源接入和恢复策略是公开测试前置工作。管理员可用 nextGeneration 递增后续遭遇的宠物世代，当前沿用同一图鉴。
+- npm run demo:mythic 通过 Foundry 测试本地重放 2,000 次小麦采摘、跨气候材料转让、M005 驯服与转赠。循环运行在测试环境，无法作为一笔链上交易发送。80 个 Solidity 测试中含四项各 256 组输入的模糊测试。另有三项 JavaScript 生长检查和两项 Anvil 集成测试。
 
 ## M5 链上市场
 
@@ -84,9 +87,9 @@ Run the commands above from the repository root. The demo uses an ephemeral EVM 
 | M3 · local | Connect the tested growth math to inventory, climate, watering, fertilizer and single-use harvest. |
 | M4 · local | Eleven ranch animals, fifteen encounters, taming, three reserved slots, pet transfers and buybacks. |
 | M5 · local | Settle two-wallet trades, partial fills, cancellations and funded buybacks. |
-| M6 | Integrate verifiable randomness and recovery. Publish Base Sepolia addresses, ABIs, versions and a client-independent replay. |
+| M6 · in progress | [Repeatable deployments and VRF adapter](ROUNDS.md#en) tested locally. Base Sepolia signing, live callbacks, fees and public replay remain open. |
 
-Genesis deploys its own treasury, SEED and two NFT collections. Pricing and treasury ownership can transfer separately. Read quotes, approve the exact amount and activate. Use requestDraw with category 0, 1 or 2 for a character, house or farm. After fulfillment, anyone can settle the character queue. The original player claims the fixed result. The local source accepts arbitrary test values. An unresolved earlier character request blocks later ones until fulfillment. A production provider and timeout recovery are pending. The growth library computes intervals in basis points. Homestead reads real crop, climate and pet states. Six race effects are active across farming and taming.
+Genesis deploys its own treasury, SEED and two NFT collections. Pricing and treasury ownership can transfer separately. Read quotes, approve the exact amount and activate. Use requestDraw with category 0, 1 or 2 for a character, house or farm. After fulfillment, anyone can settle the character queue. The original player claims the fixed result. The local source accepts arbitrary test values. An unresolved earlier character request blocks later ones until fulfillment. The testnet adapter stores a single result per request. Recovery from a missing oracle response is unresolved. The growth library computes intervals in basis points. Homestead reads real crop, climate and pet states. Six race effects are active across farming and taming.
 
 
 Call Genesis.homestead() to find the active module. Equip slots 0–2, approve SEED to Homestead and buy a seed. Seed IDs 3000–3006 correspond to wheat, carrot, potato, tomato, corn, pumpkin and strawberry. Harvest IDs 4000–4006 follow the same order. Test fertilizer 7000 costs 1 SEED. Use plant, inspect, water, fertilize, harvest and redeem. Shop proceeds go to Treasury. Only SEED held by Homestead funds crop redemption. The demo checks that Plains wheat with Aster matures after 115 blocks and that redeeming three units leaves Alice with 1,001 SEED.
@@ -97,8 +100,8 @@ Call Genesis.homestead() to find the active module. Equip slots 0–2, approve S
 - Crops 7–15 are sugarcane, banana, pineapple, coconut, coffee, blueberry, cranberry, frost flower and clover. Add 3000 for seeds and 4000 for harvested items. Excluded regions revert with WrongClimate.
 - Approve Wildlife for the animal price in SEED. Use buyAnimal, stableAnimal, feedAnimal, collect and removeAnimal. Animal and product IDs start at 5000 and 6000. Clear the current cycle before removing an animal. Three pens are independent of the three pet slots.
 - Read conditions and call scout. Even a miss incurs cooldown. Read encounter, recipe and stats. Feed before the deadline with feed, then claimPet on success. Anyone may call expire on a lapsed visit without a pending feed. Only the owner can recycle a pet against the actual Wildlife reserve. There is no pet sale or direct mint function for the operator.
-- Requests are keyed by consumer and ID. Mock values are caller-controlled. After 600 blocks retry asks for the same ID. A real provider must bind one result per request. An indefinite outage can keep a slot reserved and a farm locked. Resolve availability and recovery before public testing. The Homestead owner can advance the edition of future encounters via nextGeneration. The roster stays the same.
-- npm run demo:mythic is a local Foundry replay of 2,000 wheat harvests, cross-region materials, M005 taming and transfer. It simulates many actions and cannot be sent as a single transaction. The suite includes 72 Solidity tests with four fuzz tests of 256 inputs each, plus three JavaScript checks.
+- Requests are keyed by consumer and ID. Mock values are caller-controlled. After 600 blocks retry reuses the same ID. RoundRandomness only emits a reminder. Use deliver for a cached result. An indefinite outage can keep a slot reserved and a farm locked. Resolve availability and recovery before public testing. The Homestead owner can advance the edition of future encounters via nextGeneration. The roster stays the same.
+- npm run demo:mythic is a local Foundry replay of 2,000 wheat harvests, cross-region materials, M005 taming and transfer. It simulates many actions and cannot be sent as a single transaction. The suite includes 80 Solidity tests with four fuzz tests of 256 inputs each, plus three growth checks and two Anvil integration tests.
 
 ## M5 on-chain marketplace
 
