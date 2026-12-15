@@ -50,7 +50,8 @@ contract MythicTest is FarmScenario {
         }
         _sow(BOB, 0, 14);
         _sow(BOB, 1, 14);
-        uint256 dawn = ((vm.getBlockNumber() + 1920 + 3599) / 3600) * 3600;
+        uint256 earliest = vm.getBlockNumber() + 1920;
+        uint256 dawn = earliest + (3600 - earliest % 3600) % 3600;
         vm.roll(dawn);
         vm.startPrank(BOB);
         home.harvest(0);

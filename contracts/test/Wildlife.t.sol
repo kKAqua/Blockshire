@@ -2,12 +2,24 @@
 pragma solidity 0.8.30;
 
 import {Wildlife} from "../src/Wildlife.sol";
-import {Bestiary} from "../src/Bestiary.sol";
+import {ERC1155Holder} from "@openzeppelin/contracts/token/ERC1155/utils/ERC1155Holder.sol";
 import {Homestead, IWildlife} from "../src/Homestead.sol";
 import {AssetRegistry} from "../src/AssetRegistry.sol";
 import {Equipment} from "../src/Equipment.sol";
-import {Genesis} from "../src/Genesis.sol";
+
 import {FarmScenario} from "./FarmScenario.sol";
+
+contract SelectiveReceiver is ERC1155Holder {
+    bool public accepts;
+
+    function allow() external {
+        accepts = true;
+    }
+
+    function onERC721Received(address, address, uint256, bytes calldata) external view returns (bytes4) {
+        return accepts ? this.onERC721Received.selector : bytes4(0);
+    }
+}
 
 contract WildlifeTest is FarmScenario {
     Wildlife private wild;
@@ -214,5 +226,64 @@ contract WildlifeTest is FarmScenario {
         (, uint32 gen2,,,) = wild.pets(two);
         assert(gen1 == 1 && gen2 == 2);
     }
-}
 
+    function testRejectingReceiverRetainsWinAndCannotDuplicate() public {
+        SelectiveReceiver wallet = new SelectiveReceiver();
+        address player = address(wallet);
+        _join(player, 0);
+        _wheat(player, 10);
+        _sow(player, 0, 0);
+        _scout(player, 0);
+        vm.startPrank(player);
+        uint256 id = wild.feed();
+        source.answer(address(wild), id, 0);
+        vm.expectRevert();
+        wild.claimPet();
+        assert(wild.encounter(player).stage == Wildlife.Stage.Won && wild.slotsUsed(player) == 1);
+        assert(wild.issued() == 0 && wild.boost(player) == 0);
+        wallet.allow();
+        uint256 pet = wild.claimPet();
+        assert(wild.ownerOf(pet) == player && wild.issued() == 1 && wild.boost(player) == 300);
+        vm.expectRevert(Wildlife.NotWon.selector);
+        wild.claimPet();
+        vm.stopPrank();
+    }
+
+    function testLateFailureReleasesReservationAndDoesNotRefundFood() public {
+        _scout(ALICE, 0);
+        vm.startPrank(ALICE);
+        uint256 id = wild.feed();
+        vm.stopPrank();
+        vm.roll(wild.encounter(ALICE).deadline);
+        source.answer(address(wild), id, 8000);
+        assert(wild.slotsUsed(ALICE) == 0 && wild.issued() == 0 && home.items().balanceOf(ALICE, 4000) == 25);
+        assert(wild.cooldown(ALICE) == vm.getBlockNumber() + 300);
+    }
+
+    function testLiveRanchAndPetSlotsAreIndependent() public {
+        vm.startPrank(ALICE);
+        game.seed().approve(address(wild), 60 ether);
+        for (uint8 i; i < 3; ++i) {
+            wild.buyAnimal(0);
+            wild.stableAnimal(i, 0);
+        }
+        wild.feedAnimal(1);
+        vm.stopPrank();
+        for (uint8 i; i < 3; ++i) {
+            _tame();
+            vm.roll(vm.getBlockNumber() + 300);
+        }
+        vm.startPrank(ALICE);
+        wild.collect(1);
+        assert(home.items().balanceOf(ALICE, 6000) == 1 && wild.slotsUsed(ALICE) == 3 && wild.occupiedPens(ALICE) == 3);
+        home.harvest(0);
+        vm.expectRevert(Equipment.FarmInUse.selector);
+        home.unequip(AssetRegistry.Kind.Farm);
+        for (uint8 i; i < 3; ++i) {
+            wild.removeAnimal(i);
+        }
+        home.unequip(AssetRegistry.Kind.Farm);
+        assert(wild.boost(ALICE) == 900);
+        vm.stopPrank();
+    }
+}
