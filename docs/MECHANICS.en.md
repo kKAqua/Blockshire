@@ -1,4 +1,4 @@
-# Blockshire · Gameplay and Economy White Paper
+# <img src="../art/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> Blockshire · Gameplay and Economy White Paper
 
 [简体中文](MECHANICS.zh-CN.md) · English · [Project overview](PROJECT.en.md)
 

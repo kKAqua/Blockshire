@@ -1,4 +1,4 @@
-# Blockshire · 游戏机制与经济设计白皮书
+# <img src="../art/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> Blockshire · 游戏机制与经济设计白皮书
 
 简体中文 · [English](MECHANICS.en.md) · [项目总览](PROJECT.zh-CN.md)
 

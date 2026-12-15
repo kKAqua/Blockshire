@@ -1,6 +1,6 @@
 # Blockshire 游戏美术 · v1
 
-[创世全身图](characters/genesis/) · [玩家角色](characters/) · [怪物](monsters/) · [道具](items/) · [场景](scenes/) · [房屋](houses/) · [素材索引](manifest.json) · [离线试玩](preview/Blockshire-Dragons.html)
+[项目标志 · Logo](../brand/) · [创世全身图](characters/genesis/) · [玩家角色](characters/) · [怪物](monsters/) · [道具](items/) · [场景](scenes/) · [房屋](houses/) · [素材索引](manifest.json) · [离线试玩](preview/Blockshire-Dragons.html)
 
 共 146 张游戏图片和 73 张独立资产图，另附[角色](preview/Genesis-Views.png)、[怪物](preview/Monster-Views.png)、[道具](preview/Item-Icons.png)、[农场](preview/Farm-Maps.webp)、[秘境](preview/Encounter-Maps.webp)、[场景对照](preview/Scene-Overview.webp)、[房屋外观](preview/House-Views.webp)、[室内地图](preview/House-Interiors.webp)、[房屋比例与 NFT 全貌](preview/House-Scale.webp)、[牧场与对应领地](preview/Ranch-Views.webp)十张总览图和离线试玩。下载试玩 HTML 后可直接在浏览器打开。素材已经嵌入，试玩使用本地模拟数据，宠物状态保存在浏览器中。
 

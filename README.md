@@ -1,4 +1,4 @@
-# Blockshire
+# <img src="art/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> Blockshire
 
 像素风全链农场养成游戏。  
 A pixel-art, fully on-chain farming game.
@@ -19,7 +19,7 @@ Deployed on 15 December 2026. At block 72,037,525, runtime hashes and links matc
 
 ## 游戏素材与试玩 · Game art and demo
 
-[素材库 · Asset library](art/game-v1/) · [牧场总览 · Ranch overview](art/game-v1/preview/Ranch-Views.webp) · [装配与场景 · Equipped farm](art/game-v1/RANCHES.md) · [离线试玩 · Offline demo](art/game-v1/preview/Blockshire-Dragons.html)
+[项目标志 · Logo](art/brand/) · [素材库 · Asset library](art/game-v1/) · [牧场总览 · Ranch overview](art/game-v1/preview/Ranch-Views.webp) · [装配与场景 · Equipped farm](art/game-v1/RANCHES.md) · [离线试玩 · Offline demo](art/game-v1/preview/Blockshire-Dragons.html)
 
 下载 HTML 后用浏览器打开。通过「模拟装配」选择农场，牧场与秘境随当前装配切换。试玩不连接钱包。
 
