@@ -3,7 +3,7 @@ src = "src"
 test = "test"
 script = "script"
 libs = ["node_modules"]
-remappings = ["@openzeppelin/=node_modules/@openzeppelin/"]
+remappings = ["@openzeppelin/=node_modules/@openzeppelin/", "chainlink/=node_modules/@chainlink/contracts/src/v0.8/"]
 solc_version = "0.8.30"
 evm_version = "cancun"
 optimizer = true

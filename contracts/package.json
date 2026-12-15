@@ -7,9 +7,15 @@
     "demo": "forge script script/GenesisDemo.s.sol:GenesisDemo -vvv",
     "demo:mythic": "forge test --match-test testGaiaDragonFromTwoThousandHarvestsToVoidBoost -vv",
     "demo:market": "forge test --match-test testWhitePaperWheatTrade -vv",
-    "demo:trade": "forge test --match-test testMarketFromFrostFlowersToDragonSettlement -vv"
+    "demo:trade": "forge test --match-test testMarketFromFrostFlowersToDragonSettlement -vv",
+    "deps:vrf": "node scripts/vrf-deps.mjs",
+    "prebuild": "node scripts/vrf-deps.mjs",
+    "pretest": "node scripts/vrf-deps.mjs"
   },
   "dependencies": {
     "@openzeppelin/contracts": "5.4.0"
+  },
+  "devDependencies": {
+    "ethers": "6.17.0"
   }
 }
