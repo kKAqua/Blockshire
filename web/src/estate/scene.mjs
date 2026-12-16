@@ -1,7 +1,10 @@
-import {ground,oakDetails,canopy} from './grove.mjs'
+import {roomSurface} from './layout.mjs'
+import {ground,gardenDetails,canopy,spriteBehind} from './grove.mjs'
+import {foreground} from './foreground.mjs'
+import {drawPassages} from './passage.mjs'
 import {nature} from './nature.mjs'
 import {roomFor,roomCell} from './rooms.mjs'
-import {actors,fields,footprint,furniture,terrains,dist,clamp,gate} from './geometry.mjs'
+import {actors,fields,footprint,furniture,terrains} from './geometry.mjs'
 import {drawBed,drawCrop,drawProduce} from './field.mjs'
 import {drawProp} from './props.mjs'
 import {ambient,flow} from './ambient.mjs'
@@ -18,7 +21,7 @@ export function imageFor(path){
 }
 export async function loadScene(region,character,load=imageFor,house=0){
   const [bg,homes,leaves,...sprite]=await Promise.all([
-    load('estate/'+terrains[region]+'.webp'),house<0?null:load(house===2?'estate/oak.webp':'estate/homes-'+region+'.webp'),
+    load('estate/'+terrains[region]+'.webp'),house<0?null:load(house===2?'estate/oak.webp':house===1?'estate/villa.webp':'estate/homes-'+region+'.webp'),
     house===2?load('estate/canopy.webp'):null,
     ...['front','side','back'].map(side=>character<0?null:load('characters/'+actors[character].toLowerCase()+'/'+side+'.png'))
   ])
@@ -52,17 +55,18 @@ export function drawBuilding(c,src,id,t,hidden=false,region=0){
   const {x,y,w,h,sw,sh,sx,sy}=p
   c.save()
   const root=id===2
-  if(root)ground(c,src,p,region)
+  if(id>0)ground(c,src,p,region)
   else{
     oval(c,x+w*.5,y+h-19,w*.49,21,'#28162d22')
     oval(c,x+w*.5,y+h-16,w*.429,16,'#26162833')
   }
-  if(hidden)c.globalAlpha=.45
+  if(hidden&&id===0)c.globalAlpha=.45
   c.imageSmoothingEnabled=false
   // Blocks in the tree atlas are ordered by climate. Crop just at the cell
   // boundary and keep the continuing bole above the world even at y = 0.
-  c.drawImage(src,root?region*sw:sx,sy,sw,sh,x,y,w,h)
-  if(root)oakDetails(c,src,p,region,t||0)
+  if(id>0&&hidden)spriteBehind(c,src,region,p,hidden)
+  else c.drawImage(src,id>0?region*sw:sx,sy,sw,sh,x,y,w,h)
+  if(id>0)gardenDetails(c,src,p,region,t||0,root)
   c.restore()
   if(t!=null&&p.chimney)smoke(c,...p.chimney,t,1)
 }
@@ -149,7 +153,7 @@ function hearth(c,x,y,t){
 }
 function indoor(c,s,v,t){
   const room=roomFor(s)
-  c.drawImage(s.art.rooms,...roomCell(room),0,0,836,470)
+  c.drawImage(roomSurface(s.art.rooms,room,roomCell(room)),0,0,836,470)
   for(const [x,y,r,type] of room.lights){
     const cold=type==='blue'||type==='moon'
     const pulse=.85+.09*Math.sin(t*(cold?1.6:5.2)+x)+.065*Math.sin(t*(cold?2:13)+y)
@@ -168,10 +172,9 @@ function indoor(c,s,v,t){
     c.fillRect(Math.round(80+(i*113)%680+Math.cos(t*.86+a)*12),Math.round(39+((i*71-8*t%240+240)%240)),1.5,1.5)
   }
   c.globalAlpha=1
+  drawPassages(c,s,v,t)
   marker(c,s.route.at(-1),t)
-  if(s.hover?.kind==='exit'||(s.actor&&dist(s.actor,gate)<65))glow(c,435,449,44,'#ffbd5574')
-  if(s.hover?.kind==='stairs'&&room.stairs)glow(c,room.stairs.at.x,room.stairs.at.y-11,46,'#ffd57b73')
-  hero(c,s,s.actorScale??1.75)
+  hero(c,s,s.actorScale??2)
 }
 export function render(ctx,s,v){
   const {region:r,house:id,actor:a,art,night,weather}=s,t=s.reduced?0:s.time
@@ -188,7 +191,7 @@ export function render(ctx,s,v){
   const add=(y,draw)=>depth.push({y,draw})
   if(id>=0){
     const p=footprint(id)
-    const behind=a&&a.y<184&&a.x>p.x+7&&a.x<p.x+p.w-6
+    const behind=a&&a.y<192&&a.x>p.x-16&&a.x<p.x+p.w+16?a:null
     add(192,()=>drawBuilding(ctx,art.homes,id,t,behind,r))
   }
   trail(ctx,s)
@@ -205,6 +208,7 @@ export function render(ctx,s,v){
   marker(ctx,s.route?.at(-1),t)
   if(a)add(a.y,()=>hero(ctx,s))
   depth.sort((a,b)=>a.y-b.y).forEach(p=>p.draw())
+  if(id>=1)foreground(ctx,s,v)
   if(id===2)canopy(ctx,art.leaves,footprint(id),r,t,v,a,s.reduced)
   if(night){
     ctx.fillStyle='#0e164d8c';ctx.fillRect(0,0,768,512)

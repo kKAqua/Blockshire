@@ -1,5 +1,6 @@
-// 836 x 470 game coordinates. Full-screen rooms share one doorway on the
-// front edge. Floor areas and stair landings follow the furniture of each room.
+import {arrange} from './layout.mjs'
+// 836 x 470 game coordinates. Floor areas and stair landings follow the
+// furniture of each room, including the open side of the cutaway wall.
 const room=(name,floor,sheet,index,x,y,lights,walk,stairs=null)=>({
   name,floor,sheet,index,spawn:{x,y},lights,walk,stairs
 })
@@ -17,14 +18,14 @@ export const homes=[
     room('Canopy Suite',2,'manor',2,442,321,
     [[35,169,50],[710,64,53],[712,128,30,'wax'],[134,347,37,'wax'],[805,175,25,'wax']],
     [[298,235],[376,193],[524,189],[616,222],[683,244],[685,318],[717,338],[658,420],[529,439],[364,438],[222,428],[180,360],[284,273]])],
-  [room('Root Hall',1,'manor',3,452,354,
+  [room('Root Hall',1,'manor',3,430,350,
     [[101,89,46],[202,109,38,'blue'],[283,163,58],[611,108,47],[128,323,35,'wax'],[740,240,34,'wax']],
     [[87,292],[210,258],[378,244],[542,240],[614,275],[627,306],[728,356],[662,409],[566,435],[300,438],[231,417],[193,379],[170,344],[105,340]],
     {rect:[640,44,820,333],at:{x:666,y:348},to:1}),
     room('Alchemy Study',2,'boughs',0,451,347,
     [[740,201,110,'fire'],[493,61,35,'blue'],[90,101,51],[272,244,33,'wax'],[127,311,32,'wax'],[227,276,40]],
-    [[209,371],[315,311],[316,268],[448,218],[579,245],[640,249],[760,272],[744,324],[680,405],[590,439],[274,439],[220,419]],
-    {rect:[478,18,625,218],at:{x:525,y:254},to:3}),
+    [[209,371],[315,311],[316,268],[448,218],[473,205],[567,230],[640,249],[760,272],[744,324],[680,405],[590,439],[274,439],[220,419]],
+    {rect:[478,18,625,218],at:{x:525,y:229},to:3}),
     room('Garden Loft',2,'boughs',1,440,319,
     [[85,103,56],[493,5,52],[98,209,31,'wax'],[728,98,37,'blue']],
     [[165,322],[223,287],[301,222],[485,215],[557,235],[704,280],[695,340],[614,436],[281,437],[220,404],[166,409]]),
@@ -37,6 +38,36 @@ export const homes=[
 ]
 export function roomFor(s){return homes[s.house]?.[s.room??0]||homes[s.house]?.[0]}
 export function address(r){return r.floor+'F · '+r.name}
+// Each path has an actual threshold, its clickable artwork and a safe spot
+// just inside the room for an actor arriving from the opposite direction.
+// The original room positions remain the spawn points for direct previews.
+function opening(style,to,x,y,rect,landingX,landingY,face){
+  return {style,to,at:{x,y},rect,landing:{x:landingX,y:landingY,face}}
+}
+const front=to=>opening('front',to,435,446,[379,404,492,470],435,371,'back')
+const side=(to,x)=>opening('side',to,x,437,[x-50,389,x+50,470],x,365,'back')
+const curtain=opening('curtain',2,139,279,[94,124,184,305],222,303,'right')
+const doors=[
+  [[front(-1)]],
+  [[front(-1),side(1,622)],[front(0)],[front(0)]],
+  [[front(-1),curtain],[front(0),side(2,584)],[front(0),side(1,308)],
+    [front(1),side(4,584)],[front(3)]]
+]
+for(const [house,list] of homes.entries())for(const [index,r] of list.entries()){
+  const paths=doors[house][index]
+  if(r.stairs){
+    const {to,rect,at:{x,y}}=r.stairs
+    paths.push(opening('stair',to,x,y,rect,x-48,y+44,'front'))
+  }
+  for(const path of paths){
+    path.destination=path.to<0?'Farm':address(list[path.to])
+    path.kind=path.to<0?'exit':path.style==='stair'?'stairs':'passage'
+  }
+  r.paths=paths
+  arrange(r)
+  // The front and side landings extend several steps beyond the floor polygon.
+  r.thresholds=paths.filter(p=>p.style==='front'||p.style==='side')
+}
 export function downstairs(s){
   const r=roomFor(s)
   if(!r||r.floor===1)return -1

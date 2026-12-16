@@ -1,3 +1,5 @@
+import {portraitURL} from './portraits.mjs'
+import {roomSurface} from './layout.mjs'
 import {homes,roomFor,roomCell,address,downstairs} from './rooms.mjs'
 import {imageFor} from './scene.mjs'
 import {createEstate} from './controller.mjs'
@@ -37,6 +39,7 @@ function say(message){
   timer=setTimeout(()=>notice.hidden=true,1850)
 }
 function desc(hit){
+  if(hit.destination)return hit.destination
   if(hit.kind==='stairs')return address(homes[s.house][hit.to])
   if(hit.kind==='exit'&&downstairs(s)>=0)return 'Down to '+address(homes[s.house][downstairs(s)])
   if(hit.kind!=='plot')return labels[hit.kind]
@@ -66,7 +69,7 @@ const game=createEstate(canvas,{
   },
   onIdle:()=>say('Move closer to a crop or the door.'),
   onHover(hit,e){
-    tip.hidden=!hit||!e
+    tip.hidden=!hit||!e||s.hideControls===true
     if(!tip.hidden){
       tip.textContent=desc(hit)
       tip.style.left=Math.max(5,Math.min(e.clientX+13,innerWidth-tip.offsetWidth-7))+'px'
@@ -135,6 +138,7 @@ async function load(region,house,character){
     if(!ok)return
     if(next){seed=seedLists[region][0];tool='auto'}
     else s.weather=prior
+    s.hideControls=false
     current={region,house,character}
     updateURL()
     hud()
@@ -161,7 +165,7 @@ panel.addEventListener('click',e=>{
   if(e.clientX<b.left||e.clientY<b.top||e.clientX>b.right||e.clientY>b.bottom)close()
 })
 const link=(key,name,primary=false)=>'<button class="link'+(primary?' gold':'')+'" data-act="'+key+'">'+name+'</button>'
-const picture=id=>'./art/estate/'+id+'.webp'
+const picture=portraitURL
 const assets=[1000,1001,1002,2000,2001,2002]
 function gallery(list,group,base,selected){
   return '<div class="farms '+(base===1000?'homes':'')+'">'+list.map((name,i)=>'<button data-group="'+group+'" data-act="select" data-i="'+i+'" aria-pressed="'+(i===selected)+'"><img src="'+picture(base+i)+'" alt=""><small>'+name+'</small></button>').join('')+'</div>'
@@ -198,13 +202,13 @@ function open(which,id){
     html+='<p>Produce stays here until you reload the preview.</p><div class="links">'+link('close','Back to farm',true)+'</div>'
   }else{
     heading='Field guide'
-    html='<dl><dt>Walk</dt><dd>Tap, drag, WASD or arrows</dd><dt>Run</dt><dd>Hold Shift while walking</dd><dt>Tend a plot</dt><dd>Tap a crop or press E nearby</dd><dt>Enter or leave</dt><dd>Tap the house or the steps</dd><dt>Rooms</dt><dd>R or 1–5 while inside</dd><dt>Face a direction</dt><dd>Move the mouse</dd><dt>Tools</dt><dd>1–4 · Tend, seed, water, harvest</dd><dt>Map / Backpack</dt><dd>M / B</dd><dt>Hide controls</dt><dd>H</dd></dl><p>Tend picks the right tool for each plot. Choose a seed in the seed bag, then tap bare soil. Water seedlings to speed up growth.</p><p>QA-002 · Local preview. Weather is cosmetic. No wallet or transactions. Crops and produce reset on reload.</p><div class="links"><a class="link" href="./draw.html">Genesis packs</a>'+link('art','NFT artwork')+link('close','Resume',true)+'</div>'
+    html='<dl><dt>Walk</dt><dd>Tap, drag, WASD or arrows</dd><dt>Run</dt><dd>Hold Shift while walking</dd><dt>Tend a plot</dt><dd>Tap a crop or press E nearby</dd><dt>Enter or leave</dt><dd>Walk to the door or tap the steps</dd><dt>Rooms</dt><dd>Walk to a gold marker, or use R or 1–5</dd><dt>Face a direction</dt><dd>Move the mouse</dd><dt>Tools</dt><dd>1–4 · Tend, seed, water, harvest</dd><dt>Map / Backpack</dt><dd>M / B</dd><dt>Hide controls</dt><dd>H</dd></dl><p>Tend picks the right tool for each plot. Choose a seed in the seed bag, then tap bare soil. Water seedlings to speed up growth.</p><p>QA-002 · Local preview. Weather is cosmetic. No wallet or transactions. Crops and produce reset on reload.</p><div class="links"><a class="link" href="./draw.html">Genesis packs</a>'+link('art','NFT artwork')+link('close','Resume',true)+'</div>'
   }
   $('#title').textContent=heading;section.innerHTML=html
   for(const c of section.querySelectorAll('[data-room-index]')){
     const r=homes[s.house][+c.dataset.roomIndex]
     imageFor('estate/'+r.sheet+'.webp').then(pic=>{
-      if(c.isConnected)c.getContext('2d').drawImage(pic,...roomCell(r),0,0,c.width,c.height)
+      if(c.isConnected)c.getContext('2d').drawImage(roomSurface(pic,r,roomCell(r)),0,0,c.width,c.height)
     }).catch(()=>{c.hidden=true})
   }
   for(const c of section.querySelectorAll('canvas[data-kind]'))drawProduce(c.getContext('2d'),8,8,c.dataset.kind)
@@ -242,6 +246,7 @@ function run(op,b){
     s.weather=weather[n];hud();say(weatherName[n])
   }else if(op==='hide'){
     const hide=!$('#hud').hidden
+    s.hideControls=hide;tip.hidden=true
     $('#hud').hidden=hide;$('#show').hidden=!hide;notice.hidden=true
   }
 }
@@ -271,4 +276,5 @@ load(index('farm',2000,3),index('house',1000,3),index('character',0,13)).then(as
   if(Number.isInteger(room)&&homes[s.house][room])await game.enterHouse(room)
   else if(args.get('view')==='shore'&&s.region===1)game.previewAt({x:600,y:250})
   if(args.get('hud')==='0')run('hide')
+  if(['1001','1002'].includes(args.get('art')))open('art',+args.get('art'))
 })

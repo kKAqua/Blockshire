@@ -15,8 +15,8 @@ export const gate={x:435,y:446}
 // independent of the sprite's canopy / roof height and camera size.
 const home=[
   {sx:60,sy:119,sw:610,sh:587,dx:456,dy:630,scale:.324,flue:[337,151],lights:[[532,508],[198,475],[357,548]]},
-  {sx:704,sy:0,sw:732,sh:724,dx:1172,dy:665,scale:.408,flue:[890,37],lights:[[1104,559],[1257,534],[1191,352],[1049,403],[898,556],[1269,225]]},
-  {sx:0,sy:0,sw:724,sh:724,dx:424,dy:685,scale:.475,scaleY:.35,lights:[[355,557],[498,552],[126,362],[539,403],[114,111],[621,94]]}
+  {sx:0,sy:0,sw:724,sh:724,dx:513,dy:686,scale:.448,scaleY:.312,flue:[595,33],lights:[[439,561],[594,530],[523,363],[144,354],[166,546],[346,562]]},
+  {sx:0,sy:0,sw:724,sh:724,dx:416,dy:699,scale:.4945,scaleY:.337,lights:[[330,571],[508,571],[120,378],[614,373],[151,170],[572,126],[502,422]]}
 ]
 export function footprint(id){
   const h=home[id],x=247-Math.round((h.dx-h.sx)*h.scale),ys=h.scaleY||h.scale,y=221-Math.round((h.dy-h.sy)*ys)
@@ -35,8 +35,8 @@ export function furniture(region,house=0){
 const edge=[[72,210],[115,177],[155,160],[175,150],[255,105],[322,98],[375,91],[470,88],[575,137],[644,172],[650,214],[631,283],[629,305],[703,309],[703,324],[633,327],[600,348],[546,365],[441,424],[367,450],[374,508],[340,508],[319,450],[165,411],[148,380],[100,334],[90,293],[68,259]]
 const bases=[
  [[126,184],[195,148],[302,155],[308,201],[217,244],[132,232]],
- [[69,156],[184,104],[314,133],[333,189],[197,239],[97,226],[72,198]],
- [[55,204],[85,152],[157,87],[300,91],[330,133],[374,170],[381,208],[344,220],[316,221],[280,223],[190,231],[98,225]]
+ [[55,174],[163,89],[288,100],[321,140],[329,191],[316,214],[245,227],[180,232],[109,231],[52,213]],
+ [[53,204],[85,155],[157,87],[300,91],[346,133],[389,169],[394,208],[365,218],[337,220],[280,227],[190,230],[98,225]]
 ]
 export function contains(poly,x,y){
   let inside=false
@@ -48,8 +48,8 @@ export function contains(poly,x,y){
 }
 export function walkable({indoor,region,house,room=0}){
   if(indoor){
-    const poly=roomFor({house,room}).walk
-    return (x,y)=>contains(poly,x,y)||(x>=388&&x<=483&&y>=411&&y<=460)
+    const {walk,thresholds}=roomFor({house,room})
+    return (x,y)=>contains(walk,x,y)||(y>=397&&y<=460&&thresholds.some(p=>Math.abs(x-p.at.x)<=43))
   }
   const obstacles=furniture(region,house)
   return (x,y)=>{
@@ -123,7 +123,7 @@ export function frameFor(actor,aspect,indoor,house,zoom,prev,dt){
   const maxW=indoor?836:768,maxH=indoor?470:512
   let w,h
   if(indoor){
-    w=Math.round(Math.min(836,470*aspect,462*aspect/zoom))
+    w=Math.round(Math.min(836,470*aspect,470*aspect/zoom))
     h=Math.min(470,Math.round(w/aspect))
   }else{
     const k=house===0||house<0?1:1.09
@@ -131,8 +131,13 @@ export function frameFor(actor,aspect,indoor,house,zoom,prev,dt){
     h=Math.min(512,Math.round(w/aspect))
   }
   const follow=(p,to,bound)=>bound<0?bound/2:clamp(p==null?to:p+(to-p)*(1-Math.exp(-dt*9.5)),0,bound)
-  const x=follow(prev?.x,actor.x-w*(house===2&&!indoor ? .546 : .512),maxW-w)
-  const offset=indoor ? .682 : house===2 ? .666 : aspect<.91 ? .525 : .587
+  // Give both wings of a wide house room at the initial farm entrance.
+  // Release this framing as the player heads towards crops or the shore.
+  const near=!indoor&&house>0 ? clamp((w-310)/195,0,1)*
+    clamp((554-actor.x)/145,0,1)*clamp((367-actor.y)/129,0,1) : 0
+  const framing=.512+near*(house===2 ? .20 : .125)
+  const x=follow(prev?.x,actor.x-w*framing,maxW-w)
+  const offset=indoor ? .669 : house===2 ? .666 : house===1 ? .657 : aspect<.91 ? .525 : .587
   const y=follow(prev?.y,actor.y-h*offset,maxH-h)
   return {x,y,w,h}
 }

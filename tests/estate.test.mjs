@@ -7,7 +7,7 @@ import {
 import {newBeds, seedLists, farmWork, grow, confirmedBeds} from '../web/src/estate/demo-state.mjs'
 import {homes, roomFor, downstairs, insideStairs} from '../web/src/estate/rooms.mjs'
 
-const outdoorStarts=[spawn,{x:351,y:224},{x:391,y:222}]
+const outdoorStarts=[spawn,{x:351,y:224},{x:404,y:220}]
 const roomWidth=836,roomHeight=470
 
 function expectRoute(plan, free, start, end){
@@ -225,4 +225,16 @@ test('confirmed views only reflect supplied snapshots, never demo time, actions 
   assert.notEqual(view[0],confirmedBeds(source)[0])
   assert.deepEqual(confirmedBeds(source),original)
   assert.equal(confirmedBeds(kinds.map((_,crop)=>({crop}))).length,9)
+})
+
+test('desktop spawns frame the new left facades, door and player together',()=>{
+  for(const house of [1,2]){
+    const front=footprint(house),start=outdoorStarts[house]
+    for(const aspect of [1.45,16/9,16/10]){
+      const v=frameFor(start,aspect,false,house,1,null,0)
+      assert.ok(v.x<front.x&&v.x+v.w>front.x+front.w)
+      assert.ok(v.x+v.w>start.x+32&&v.y+v.h>door.y+12)
+      assert.ok(v.y<=Math.max(front.y,0))
+    }
+  }
 })

@@ -39,22 +39,24 @@ function contact(src,p,region){
     let mean=0,count=0
     for(let j=Math.max(0,x-25);j<=Math.min(w-1,x+25);j++)if(profile[j]){mean+=profile[j];count++}
     const fall=Math.sin(local*Math.PI)**.55
-    const gap=Math.abs(local-.591)<.066
+    const gap=Math.abs(local-p.dx/p.sw)<.085
     const canopy=Math.round(13*fall+6*Math.sin(15*local)+3*Math.cos(132*local)+1.5*Math.sin(311*local))
     const base=Math.round(mean/count)-top
     const hue=winter?'#344f91':coast?'#4a3833':'#2c2135'
     // Each pair of columns has a single projection. Jitter on horizontal
     // offsets would leave gaps and duplicate opacity at the same time.
     const edge=base+Math.round(4*fall+canopy)
+    const tip=Math.min(1,count/48)
     g.fillStyle=hue+'1d'
-    g.fillRect(u+12,base-17,2,Math.max(1,edge-base+17))
+    const height=Math.max(1,Math.round((edge-base+17)*tip*tip))
+    g.fillRect(u+12,base-6-Math.round(11*tip),2,height)
     g.fillStyle=hue+'27'
     g.fillRect(u+4,base-11,2,Math.round(14+canopy*.42))
     g.fillStyle=hue+'55'
     g.fillRect(u+2,v-14,2,16+Math.round(4*rand()))
     g.fillStyle=hue+'56'
     g.fillRect(u,v-5,2,7)
-    if(rand()<.22){
+    if(tip>.9&&rand()<.22){
       g.fillStyle=hue+'1b'
       g.fillRect(u+12,edge+Math.floor(rand()*4),3+Math.floor(rand()*8),2)
     }
@@ -97,13 +99,15 @@ export function ground(ctx,src,p,region){
   const v=cached(src,p,region)
   if(v)ctx.drawImage(v.shadows,v.x,v.y,v.shadows.width/2,v.shadows.height/2)
 }
-export function oakDetails(ctx,src,p,region,t){
+export function gardenDetails(ctx,src,p,region,t,root=true){
   const v=cached(src,p,region)
   if(v)ctx.drawImage(v.rim,v.x,v.y,v.rim.width/2,v.rim.height/2)
   // The outer leaves and clusters below each deck catch different gusts.
   // Each region samples only its own cell. Keep posts, windows and branches fixed.
   const sx=p.w/724,sy=p.h/724
-  for(const [a,b,r] of [[51,244,23],[651,259,25],[634,309,16],[216,271,20],[431,272,16],[372,432,15],[169,421,16],[608,506,17],[98,475,18]]){
+  const tufts=root?[[47,237,23],[642,266,22],[571,339,18],[274,309,16],[433,461,16],[332,485,15],[112,407,16],[624,522,21],[103,482,18]]:
+    [[50,383,18],[114,397,15],[180,423,13],[60,476,15],[242,583,16],[386,652,17],[653,568,18],[167,665,16]]
+  for(const [a,b,r] of tufts){
     const x=p.x+a*sx,y=p.y+b*sy
     const wind=Math.sin(t*2.18+a*.016)+Math.sin(t*3.2+b*.036)*.36
     const dx=snap(.93*wind),dy=snap(.48*Math.cos(b+t*1.87))
@@ -124,7 +128,7 @@ export function canopy(ctx,leaves,p,region,t,v,actor,reduced){
   const near=actor?Math.max(0,Math.min(1,(203-actor.y)/94))*Math.max(0,Math.min(1,(252-Math.abs(actor.x-218))/62)):0
   const shift=reduced?0:(v.x-38)*.093
   const w=p.w+171,h=w*.349
-  const x=snap(p.x-81-shift),y=snap(-66-near*54-v.y*.067)
+  const x=snap(p.x-81-shift),y=snap(-93-near*50-v.y*.067)
   ctx.save()
   ctx.globalAlpha=1-near*.48
   ctx.imageSmoothingEnabled=false
@@ -137,4 +141,27 @@ export function canopy(ctx,leaves,p,region,t,v,actor,reduced){
     ctx.drawImage(leaves,l,row*region,r-l,row,x+u,y+sway+snap(Math.sin(i*.107)*6),z-u,h)
   }
   ctx.restore()
+}
+
+// At the back corner of a house, reveal just the walker's position.
+// Compositing here leaves the roof, gardens and cast shadow opaque.
+let cover
+export function spriteBehind(c,src,region,p,a){
+  const w=p.w*2,h=p.h*2
+  if(!cover||cover.width!==w||cover.height!==h)cover=raster(w,h)
+  if(!cover)return
+  const ctx=cover.getContext('2d')
+  ctx.save()
+  ctx.imageSmoothingEnabled=false
+  ctx.clearRect(0,0,w,h)
+  ctx.drawImage(src,region*p.sw,0,p.sw,p.sh,0,0,w,h)
+  const x=(a.x-p.x)*2,y=(a.y-20-p.y)*2
+  const hole=ctx.createRadialGradient(x,y,36,x,y,78)
+  hole.addColorStop(0,'#000a')
+  hole.addColorStop(1,'#0000')
+  ctx.globalCompositeOperation='destination-out'
+  ctx.fillStyle=hole
+  ctx.fillRect(x-80,y-80,160,160)
+  ctx.restore()
+  c.drawImage(cover,p.x,p.y,p.w,p.h)
 }
