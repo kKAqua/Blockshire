@@ -280,6 +280,26 @@ Genesis 角色终身最多 13 名，每个种族一名。本地版房屋和农�
 
 [English](MECHANICS.en.md#s09)
 
+### QA-002 · 从开包到农场
+
+在浏览器试玩中，玩家按任意顺序从人物、小屋和农场三个卡池各开一包，每包得到一张卡。翻完三张后，在结果页选择 **Visit Farm**。例如，抽到 Luna、1000 号小木屋和 2001 号海岸农场，进入场景时就能看到 Luna 站在海岸的小木屋旁。
+
+画面采用斜俯视角，可以同时看到屋顶和两面外墙。九块田沿两条斜轴排列。点击地面或用方向键、WASD 移动，镜头跟随人物，到地图边缘停下。点击房屋，人物会走到门前进入室内。点击田块，人物会走近并按所选工具操作。
+
+农场 ID 2000–2002 决定地貌，小屋 ID 1000–1002 决定房型。三种房型与三种地貌可组成九种外观。例如，同一间小木屋在平原有苔青色屋顶，到了海岸换成茅草顶，在高地则覆有积雪。变换外观不会新增资产编号。晴雨、飘雪和昼夜只改变画面，作物适种范围仍见[第 11 节](#s11)。
+
+**试玩范围**　下图为 QA-002 的展示图。农场图中的小屋和作物用于展示构图，实际房型由单独的小屋卡决定。试玩使用本地生长计时，刷新后清空本次种植和收获记录。此版本未修改 QA-001 的合约、NFT 元数据、链上成熟时间或产量。
+
+| 平原 | 海岸 | 高地 |
+|---|---|---|
+| ![平原](https://raw.githubusercontent.com/kKAqua/Blockshire/f6da94adf57d8de1b2aa0670305aa04f331129cc/web/art/estate/2000.webp) | ![海岸](https://raw.githubusercontent.com/kKAqua/Blockshire/f6da94adf57d8de1b2aa0670305aa04f331129cc/web/art/estate/2001.webp) | ![高地](https://raw.githubusercontent.com/kKAqua/Blockshire/f6da94adf57d8de1b2aa0670305aa04f331129cc/web/art/estate/2002.webp) |
+
+| 小木屋 | 洋房 | 神秘树屋 |
+|---|---|---|
+| ![小木屋](https://raw.githubusercontent.com/kKAqua/Blockshire/f6da94adf57d8de1b2aa0670305aa04f331129cc/web/art/estate/1000.webp) | ![洋房](https://raw.githubusercontent.com/kKAqua/Blockshire/f6da94adf57d8de1b2aa0670305aa04f331129cc/web/art/estate/1001.webp) | ![神秘树屋](https://raw.githubusercontent.com/kKAqua/Blockshire/f6da94adf57d8de1b2aa0670305aa04f331129cc/web/art/estate/1002.webp) |
+
+### QA-001 · 房屋规格与原版场景
+
 房屋抽卡决定房型。小木屋只有一个室内场景，洋房规划至少三个，神秘树屋规划至少五个。**当前试玩版每种房型开放一个可自由行走的样板场景。** 表中的格数对应这一个场景，抽取权重和储物格数仍为首轮测试提案。
 
 | 房型 | ID | 权重 | 规划室内场景 | 当前开放 | 样板场景 | 储物格 |
