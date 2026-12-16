@@ -33,6 +33,22 @@ contract RanchTest is FarmScenario {
         vm.stopPrank();
     }
 
+    function _add(uint8 slot, uint8 animal) private {
+        ranch.buyAnimal(animal);
+        ranch.stableAnimal(slot, animal);
+    }
+
+    function _checkPen(address owner, uint8 slot, uint8 breed, uint8 count, uint256 ready) private view {
+        (uint8 animal, bool occupied, uint256 due) = ranch.pens(owner, slot);
+        assert(animal == breed && occupied == (count != 0) && due == ready);
+        assert(ranch.penCount(owner, slot) == count);
+    }
+
+    function _checkPosition(uint8 position, uint8 breed, bool occupied, uint256 ready) private view {
+        (uint8 animal, bool present, uint256 due) = ranch.animalAt(ALICE, 0, position);
+        assert(animal == breed && present == occupied && due == ready);
+    }
+
     function testBoundModuleAndInventoryAccess() public {
         vm.expectRevert(Homestead.InvalidModule.selector);
         home.linkWildlife(IWildlife(address(ranch)));
@@ -64,7 +80,7 @@ contract RanchTest is FarmScenario {
         ranch.feedAnimal(0);
         vm.expectRevert(Ranch.CyclePending.selector);
         ranch.removeAnimal(0);
-        uint256 start = block.number;
+        uint256 start = vm.getBlockNumber();
         vm.roll(start + 239);
         vm.expectRevert(Ranch.NotReady.selector);
         ranch.collect(0);
@@ -79,24 +95,222 @@ contract RanchTest is FarmScenario {
         vm.stopPrank();
     }
 
-    function testRanchLimitsAndFailedFeed() public {
+    function testRanchLimitsAndEmptyPositions() public {
         vm.startPrank(ALICE);
         ranch.buyAnimal(9);
         vm.expectRevert(Ranch.WrongHabitat.selector);
-        ranch.stableAnimal(0, 9);
+        ranch.stableAnimalAt(0, 0, 9);
         assert(home.items().balanceOf(ALICE, 5009) == 1);
-        for (uint8 i; i < 3; ++i) {
-            ranch.buyAnimal(i);
-            ranch.stableAnimal(i, i);
-        }
+        vm.expectRevert(Ranch.PenUnavailable.selector);
+        ranch.feedAnimal(0);
+        vm.expectRevert(Ranch.PenUnavailable.selector);
+        ranch.collect(0);
+        vm.expectRevert(Ranch.PenUnavailable.selector);
+        ranch.removeAnimal(0);
+        _add(0, 0);
+        _checkPosition(0, 0, true, 0);
+        _checkPosition(1, 0, false, 0);
+        vm.expectRevert(Ranch.PenUnavailable.selector);
+        ranch.feedAnimalAt(0, 1);
+        vm.expectRevert(Ranch.PenUnavailable.selector);
+        ranch.collectAt(0, 1);
+        vm.expectRevert(Ranch.PenUnavailable.selector);
+        ranch.removeAnimalAt(0, 1);
+        ranch.buyAnimal(0);
         vm.expectRevert(Ranch.PenUnavailable.selector);
         ranch.stableAnimal(3, 0);
         vm.expectRevert(Ranch.PenUnavailable.selector);
+        ranch.stableAnimalAt(0, 3, 0);
+        vm.expectRevert(Ranch.PenUnavailable.selector);
+        ranch.stableAnimalAt(0, 0, 0);
+        vm.expectRevert(Ranch.PenUnavailable.selector);
+        ranch.animalAt(ALICE, 0, 3);
+        vm.expectRevert(Ranch.PenUnavailable.selector);
+        ranch.penCount(ALICE, 3);
+        _checkPen(ALICE, 0, 0, 1, 0);
+        assert(home.items().balanceOf(ALICE, 5000) == 1);
+        vm.stopPrank();
+    }
+
+    function testOnlyLastRemovalUnlocksBreedAndFarm() public {
+        vm.startPrank(ALICE);
+        ranch.buyAnimal(0);
+        _add(0, 2);
+        vm.expectRevert(Ranch.BreedMismatch.selector);
+        ranch.stableAnimalAt(0, 2, 0);
+        _add(0, 2);
+        _add(0, 2);
+        ranch.buyAnimal(2);
+        vm.expectRevert(Ranch.PenUnavailable.selector);
+        ranch.stableAnimal(0, 2);
+        _checkPen(ALICE, 0, 2, 3, 0);
+        for (uint8 left = 2; left > 0; --left) {
+            ranch.removeAnimalAt(0, left);
+            _checkPen(ALICE, 0, 2, left, 0);
+            assert(ranch.occupiedPens(ALICE) == 1);
+            vm.expectRevert(Ranch.BreedMismatch.selector);
+            ranch.stableAnimal(0, 0);
+            vm.expectRevert(Equipment.FarmInUse.selector);
+            home.unequip(AssetRegistry.Kind.Farm);
+        }
+        ranch.removeAnimal(0);
+        _checkPen(ALICE, 0, 0, 0, 0);
+        assert(home.items().balanceOf(ALICE, 5002) == 4 && ranch.occupiedPens(ALICE) == 0);
         ranch.stableAnimal(0, 0);
-        vm.expectRevert();
+        _checkPen(ALICE, 0, 0, 1, 0);
+        vm.expectRevert(Ranch.BreedMismatch.selector);
+        ranch.stableAnimal(0, 2);
+        ranch.removeAnimal(0);
+        home.unequip(AssetRegistry.Kind.Farm);
+        vm.stopPrank();
+    }
+
+    function testThreeSheepHaveIndependentFeedAndCollectionBlocks() public {
+        _wheat(ALICE, 3);
+        vm.startPrank(ALICE);
+        for (uint8 i; i < 3; ++i) {
+            _add(0, 2);
+        }
+        uint256 start = vm.getBlockNumber();
+        for (uint8 i; i < 3; ++i) {
+            vm.roll(start + 10 * i);
+            ranch.feedAnimalAt(0, i);
+            _checkPosition(i, 2, true, start + 750 + 10 * i);
+            _checkPen(ALICE, 0, 2, 3, 0);
+            assert(home.items().balanceOf(ALICE, 4000) == 7 - 2 * i);
+            vm.expectRevert(Ranch.CyclePending.selector);
+            ranch.feedAnimalAt(0, i);
+            vm.expectRevert(Ranch.CyclePending.selector);
+            ranch.removeAnimalAt(0, i);
+        }
+        for (uint8 i; i < 3; ++i) {
+            uint256 due = start + 750 + 10 * i;
+            vm.roll(due - 1);
+            vm.expectRevert(Ranch.NotReady.selector);
+            ranch.collectAt(0, i);
+            vm.roll(due);
+            vm.expectRevert(Ranch.CyclePending.selector);
+            ranch.removeAnimalAt(0, i);
+            ranch.collectAt(0, i);
+            _checkPosition(i, 2, true, 0);
+            vm.expectRevert(Ranch.NotReady.selector);
+            ranch.collectAt(0, i);
+            assert(home.items().balanceOf(ALICE, 6002) == i + 1);
+        }
+        vm.stopPrank();
+    }
+
+    function testRefillingMiddlePositionDoesNotShiftOrInheritProgress() public {
+        _wheat(ALICE, 2);
+        vm.startPrank(ALICE);
+        _add(0, 2);
+        _add(0, 2);
+        _add(0, 2);
+        uint256 start = vm.getBlockNumber();
+        ranch.feedAnimalAt(0, 0);
+        vm.roll(start + 10);
+        ranch.feedAnimalAt(0, 2);
+        ranch.removeAnimalAt(0, 1);
+        _checkPen(ALICE, 0, 2, 2, 0);
+        _checkPosition(1, 0, false, 0);
+        _checkPosition(2, 2, true, start + 760);
+        assert(home.items().balanceOf(ALICE, 5002) == 1);
+        vm.roll(start + 750);
+        ranch.stableAnimal(0, 2);
+        _checkPen(ALICE, 0, 2, 3, 0);
+        _checkPosition(0, 2, true, start + 750);
+        _checkPosition(1, 2, true, 0);
+        _checkPosition(2, 2, true, start + 760);
+        assert(home.items().balanceOf(ALICE, 5002) == 0);
+        vm.expectRevert(Ranch.NotReady.selector);
+        ranch.collectAt(0, 1);
+        ranch.feedAnimalAt(0, 1);
+        ranch.collectAt(0, 0);
+        vm.roll(start + 760);
+        ranch.collectAt(0, 2);
+        _checkPosition(1, 2, true, start + 1500);
+        assert(home.items().balanceOf(ALICE, 6002) == 2);
+        vm.stopPrank();
+    }
+
+    function testLegacyCallsFindSoleOccupantAndRejectAmbiguousPens() public {
+        _wheat(ALICE, 1);
+        vm.startPrank(ALICE);
+        ranch.buyAnimal(2);
+        ranch.stableAnimalAt(0, 2, 2);
         ranch.feedAnimal(0);
-        (,, uint256 ready) = ranch.pens(ALICE, 0);
-        assert(ready == 0 && ranch.occupiedPens(ALICE) == 3);
+        uint256 due = vm.getBlockNumber() + 750;
+        _checkPen(ALICE, 0, 2, 1, due);
+        _checkPosition(2, 2, true, due);
+        _add(0, 2);
+        _checkPen(ALICE, 0, 2, 2, 0);
+        _checkPosition(0, 2, true, 0);
+        vm.roll(due);
+        vm.expectRevert(Ranch.PositionRequired.selector);
+        ranch.feedAnimal(0);
+        vm.expectRevert(Ranch.PositionRequired.selector);
+        ranch.collect(0);
+        vm.expectRevert(Ranch.PositionRequired.selector);
+        ranch.removeAnimal(0);
+        ranch.removeAnimalAt(0, 0);
+        _checkPen(ALICE, 0, 2, 1, due);
+        ranch.collect(0);
+        ranch.removeAnimal(0);
+        _checkPen(ALICE, 0, 0, 0, 0);
+        assert(home.items().balanceOf(ALICE, 6002) == 1 && home.items().balanceOf(ALICE, 5002) == 2);
+        vm.stopPrank();
+    }
+
+    function testShortInventoryLeavesPositionsUnchanged() public {
+        _wheat(ALICE, 1);
+        vm.startPrank(ALICE);
+        _add(0, 2);
+        vm.expectRevert();
+        ranch.stableAnimalAt(0, 1, 2);
+        _checkPen(ALICE, 0, 2, 1, 0);
+        _checkPosition(1, 0, false, 0);
+        _add(0, 2);
+        ranch.feedAnimalAt(0, 0);
+        vm.expectRevert();
+        ranch.feedAnimalAt(0, 1);
+        _checkPosition(0, 2, true, vm.getBlockNumber() + 750);
+        _checkPosition(1, 2, true, 0);
+        assert(home.items().balanceOf(ALICE, 4000) == 1);
+        vm.stopPrank();
+    }
+
+    function testNineAnimalsAndIndependentWallets() public {
+        _wheat(ALICE, 3);
+        vm.startPrank(ALICE);
+        uint256 due = vm.getBlockNumber() + 240;
+        for (uint8 i; i < 3; ++i) {
+            for (uint8 j; j < 3; ++j) {
+                _add(i, 0);
+                ranch.feedAnimalAt(i, j);
+            }
+            _checkPen(ALICE, i, 0, 3, 0);
+        }
+        assert(ranch.occupiedPens(ALICE) == 3 && home.items().balanceOf(ALICE, 4000) == 0);
+        vm.stopPrank();
+        vm.startPrank(BOB);
+        game.seed().approve(address(ranch), 80 ether);
+        _add(0, 9);
+        _checkPen(BOB, 0, 9, 1, 0);
+        assert(ranch.occupiedPens(BOB) == 1);
+        vm.roll(due);
+        vm.expectRevert(Ranch.NotReady.selector);
+        ranch.collectAt(0, 0);
+        vm.stopPrank();
+        vm.startPrank(ALICE);
+        for (uint8 i; i < 3; ++i) {
+            for (uint8 j; j < 3; ++j) {
+                ranch.collectAt(i, j);
+                ranch.removeAnimalAt(i, j);
+            }
+            assert(ranch.occupiedPens(ALICE) == 2 - i);
+        }
+        assert(home.items().balanceOf(ALICE, 5000) == 9 && home.items().balanceOf(ALICE, 6000) == 9);
+        _checkPen(BOB, 0, 9, 1, 0);
         vm.stopPrank();
     }
 

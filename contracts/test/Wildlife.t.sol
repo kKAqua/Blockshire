@@ -260,6 +260,39 @@ contract WildlifeTest is FarmScenario {
         assert(wild.cooldown(ALICE) == vm.getBlockNumber() + 300);
     }
 
+    function testNineCropsNineAnimalsAndThreePetsCoexist() public {
+        // The fixture has already planted plot zero and harvested 30 wheat.
+        vm.startPrank(ALICE);
+        home.buy(3000, 8);
+        game.seed().approve(address(wild), 180 ether);
+        for (uint8 i; i < 9; ++i) {
+            if (i != 0) home.plant(i, 0);
+            wild.buyAnimal(0);
+            wild.stableAnimalAt(i / 3, i % 3, 0);
+            wild.feedAnimalAt(i / 3, i % 3);
+        }
+        vm.stopPrank();
+        for (uint8 i; i < 3; ++i) {
+            _tame();
+            vm.roll(vm.getBlockNumber() + 300);
+        }
+        assert(home.planted(ALICE) == 9 && wild.slotsUsed(ALICE) == 3 && wild.occupiedPens(ALICE) == 3);
+        vm.startPrank(ALICE);
+        for (uint8 i; i < 9; ++i) {
+            home.harvest(i);
+            wild.collectAt(i / 3, i % 3);
+            if (i == 8) {
+                vm.expectRevert(Equipment.FarmInUse.selector);
+                home.unequip(AssetRegistry.Kind.Farm);
+            }
+            wild.removeAnimalAt(i / 3, i % 3);
+        }
+        assert(home.items().balanceOf(ALICE, 5000) == 9 && home.items().balanceOf(ALICE, 6000) == 9);
+        assert(home.planted(ALICE) == 0 && wild.occupiedPens(ALICE) == 0 && wild.slotsUsed(ALICE) == 3);
+        home.unequip(AssetRegistry.Kind.Farm);
+        vm.stopPrank();
+    }
+
     function testLiveRanchAndPetSlotsAreIndependent() public {
         vm.startPrank(ALICE);
         game.seed().approve(address(wild), 60 ether);

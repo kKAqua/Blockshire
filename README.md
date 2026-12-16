@@ -3,7 +3,9 @@
 像素风全链农场养成游戏。  
 A pixel-art, fully on-chain farming game.
 
-[最新合约代码 · Contracts](https://github.com/kKAqua/Blockshire/tree/contracts/genesis-local-v1/contracts/src) · [测试与复现 · Tests](https://github.com/kKAqua/Blockshire/tree/contracts/genesis-local-v1/contracts) · [PR #1](https://github.com/kKAqua/Blockshire/pull/1)
+[QA-002 牧场合约 · Ranch](contracts/src/Ranch.sol) · [接口与验证 · Integration](contracts/QA-002.md) · [QA-002 测试 · Tests](contracts/test/Ranch.t.sol)
+
+[QA-001 合约基线 · Baseline](https://github.com/kKAqua/Blockshire/tree/contracts/genesis-local-v1/contracts/src) · [QA-001 测试 · Tests](https://github.com/kKAqua/Blockshire/tree/contracts/genesis-local-v1/contracts) · [PR #1](https://github.com/kKAqua/Blockshire/pull/1)
 
 ## Base Sepolia · qa-001
 
@@ -15,7 +17,7 @@ Deployed on 15 December 2026. At block 72,037,525, runtime hashes and links matc
 
 ## 游戏机制与经济设计白皮书 · White paper v0.10
 
-[简体中文](docs/MECHANICS.zh-CN.md) · [English](docs/MECHANICS.en.md) · [首轮部署与验收](docs/MECHANICS.zh-CN.md#s53) · [Deployment and checks](docs/MECHANICS.en.md#s53)
+[简体中文](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md) · [English](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.en.md) · [首轮部署与验收](docs/MECHANICS.zh-CN.md#s53) · [Deployment and checks](docs/MECHANICS.en.md#s53)
 
 ## 项目概览 · Project overview
 
