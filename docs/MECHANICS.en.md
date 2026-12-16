@@ -6,6 +6,8 @@
 
 **QA-002 · Visual design approved 16 December 2026**　[Packs](#s05) · [NFT art and traits](#s06) · [Homes and rooms](#s09) · [Farms](#s10) · [Controls](#s24) · [Art library](../art/qa-002/README.md)
 
+**QA-002 · Ranch rules, 16 December 2026**　[Three animals per pen](#s15) · [Staggered feeding](#s39) · [Contract calls](#s43) · [Source and tests](https://github.com/kKAqua/Blockshire/blob/732a49b2290f82f4587dcc773847277c89b1c077/contracts/QA-002.md)
+
 [Source snapshot](https://github.com/kKAqua/Blockshire/tree/3b43a649923b267494284aa636d60abc937f8cb2/contracts) · [Deployment and checks](#s53) · [qa-001](../deployments/84532/qa-001/README.md) · [Contents](#s02)
 
 <a id="s01"></a>
@@ -363,14 +365,15 @@ The client reads `Homestead.equipped(player).farm` on entry, on a wallet change,
 
 [简体中文](MECHANICS.zh-CN.md#s10)
 
-Equipping any Genesis farm gives the player access to nine plots and three ranch pens. Climate affects production periods and eligible animals. The table gives the weights used in the first local contract tests. The QA-002 browser preview samples the three farms equally.
+In QA-002, equipping any Genesis farm gives each wallet **nine crop plots and nine livestock slots**. The ranch has [three pens with three positions each](#s15). Climate affects production periods and eligible animals. The table gives the weights used in the first local contract tests. The QA-002 browser preview samples the three farms equally.
 
 | Attribute | Emerald Plains | Sunshore Coast | Frostpeak Highlands |
 |---|---|---|---|
 | Type ID | 2000 | 2001 | 2002 |
 | Weight | 34% | 33% | 33% |
 | Landscape | Woodland valley | Palms and coves | Snow and pines |
-| Plots / pens | 9 / 3 | 9 / 3 | 9 / 3 |
+| Crop plots | 9 | 9 | 9 |
+| Livestock slots (QA-002) | 3 pens × 3 | 3 pens × 3 | 3 pens × 3 |
 | Specialty | Clover | Coconut | Frost flower |
 | Mythic species | Gaia Dragon | Leviathan Cub | Glacial Dragon |
 | Imported feed | Frost flower | Clover | Coconut |
@@ -521,7 +524,11 @@ Plant Plains wheat at block 1,000 with a target of 120. The character has no spe
 
 [简体中文](MECHANICS.zh-CN.md#s15)
 
-Each wallet shares three ranch pens across all farm IDs and copies. The [equipped farm’s climate](#s09) determines which animals can enter a pen and how long production takes after feeding.
+**In QA-002 each wallet has three pens with three independent positions each, for up to nine animals.** Owning more farms or copies leaves this capacity unchanged. The [equipped farm’s climate](#s09) determines which animals can enter a pen and how long production takes after feeding.
+
+The first animal sets the breed for its pen. A pen with one sheep can take two more sheep. To switch breeds, remove every sheep first. Different pens can hold the same breed or different breeds.
+
+> The QA-002 contract has passed local tests and awaits deployment. The deployed QA-001 round keeps one animal per pen. The image below shows the v1 offline demo.
 
 ![Three ranches alongside their farms and scouting areas in the offline demo](../art/game-v1/preview/Ranch-Views.webp)
 
@@ -545,11 +552,13 @@ A, B and C indicate high, medium and low suitability. A dash excludes a breed. [
 | Yak | — | — | A | Yak milk |
 | Reindeer | — | — | A | Antler |
 
-### A production cycle
+### Each animal has its own cycle
 
-Stable an animal and provide feed. Collect its output once at maturity before starting another cycle or removing the animal.
+Each animal tracks its progress independently, just like a crop plot. Feeding an animal consumes only its ration. Once its product is ready, collect it once to feed that animal again or return it to inventory. All other timers keep running.
 
-> Ranch pens hold production animals. Companion pets use their own three slots. The two capacities are independent.
+One pen can contain an idle animal, one still producing and one ready for collection. Removing an idle animal leaves a vacancy. A new animal of the same breed starts unfed in that position. Other animals keep their positions and progress.
+
+> The nine crop plots, nine livestock positions and three companion pet slots can all be in use at the same time.
 
 [View ranch product icons in §13](#s13-icons)
 
@@ -836,7 +845,7 @@ Enter the [ranch](#s15) from the farm. Click a fence or press 1, 2 or 3 to walk 
 | Draws | Three collections, progress, cards and traits | Check requests, claim, reveal or review |
 | Home | Regional exterior, rooms, floors and exits | Enter, use arches and stairs, return to the farm |
 | Field | Stage, blocks left, boosts | Plant, tend, harvest |
-| Ranch | Three pens, livestock, feed and blocks remaining | Stable, feed, collect or remove |
+| Ranch (QA-002) | Three pens with three positions each. Show breed, feed, state and blocks remaining for each animal. | Select a pen and position to stable, feed, collect or remove one animal. |
 | Toolbar | Seed, fertilizer, balance | Select tool or inventory |
 | Encounter | Species, deadline, cost, odds | Feed and check result |
 | Pet profile | Series, birth block, tamer | Inspect, list or redeem |
@@ -1183,7 +1192,7 @@ Gaia Dragon needs 50 Plains clover and 10 Highlands frost flowers per meal. Levi
 
 [简体中文](MECHANICS.zh-CN.md#s39)
 
-Local settings. Add the breed number to 5000 for animals or 6000 for products. Each cycle yields one unit. Multiply base blocks by 0.8, 1.0 or 1.5 for A, B or C in section 15 and round up.
+Prices, rations and cycles apply to one animal. Add the breed number to 5000 for animals or 6000 for products. Each animal yields one unit per cycle. Multiply base blocks by 0.8, 1.0 or 1.5 for A, B or C in section 15 and round up.
 
 | ID and breed | SEED | Feed | Units | Blocks |
 |---|---|---|---|---|
@@ -1201,7 +1210,19 @@ Local settings. Add the breed number to 5000 for animals or 6000 for products. E
 
 Approve Wildlife to buy livestock. Stabling removes one unit from inventory and removal returns it. Feed is consumed up front. A Plains chicken consumes one wheat and yields an egg after 240 blocks.
 
-> Collect before feeding again or removing an animal. Empty all pens before switching farms. Pet slots are separate.
+### QA-002 · Three sheep in one pen
+
+On Emerald Plains, each sheep consumes two wheat and produces one wool after 750 blocks. The first sheep is fed at block N.
+
+| Position in pen | Fed at block | First collection block | State at N+750 |
+|---|---|---|---|
+| 1 | N | N+750 | One wool ready |
+| 2 | N+10 | N+760 | 10 blocks remaining |
+| 3 | N+20 | N+770 | 20 blocks remaining |
+
+The first sheep can be fed again immediately after collection. The other two collection blocks stay the same.
+
+> Collect the selected animal’s output before feeding it again or removing it. Empty all three pens before switching farms.
 
 <a id="s40"></a>
 
@@ -1281,12 +1302,16 @@ Deploy Genesis, read homestead(), then deploy Wildlife and verify its farm and r
 
 | Calls | Purpose |
 |---|---|
-| buyAnimal / stableAnimal | Buy and stable livestock outside pet slots. |
-| feedAnimal / collect / removeAnimal | Feed, collect and return livestock to inventory. |
+| buyAnimal / stableAnimal | Buy an animal or place it in the first vacant position of the selected pen. |
+| feedAnimal / collect / removeAnimal | QA-001 actions. QA-002 accepts these calls only when the pen holds exactly one animal. |
+| penCount / animalAt (QA-002) | Read the pen count or the breed, occupancy and ready block of a specific position. |
+| stableAnimalAt / feedAnimalAt / collectAt / removeAnimalAt (QA-002) | Select a pen and position to act on one animal. |
 | conditions / encounter | Read eligibility, request and deadline. |
 | recipe / stats / slotsUsed | Check ingredients, odds, price and capacity. |
 | recycle | Burn an owned pet for SEED. A shortfall reverts the transaction. |
 | nextGeneration | The owner advances the edition with the same roster. |
+
+**QA-002 integration**　Pen and position indices both run from 0 to 2. Read each position with `animalAt` and refresh it on `AnimalSlotChanged`. Check occupancy before reading the breed and timer. Breed 0 means chicken. With multiple animals, the legacy `pens` getter returns a zero ready block regardless of individual progress. See the [contract calls and tests](https://github.com/kKAqua/Blockshire/blob/732a49b2290f82f4587dcc773847277c89b1c077/contracts/QA-002.md).
 
 Homestead funds crop buybacks and Wildlife funds pet buybacks from separate reserves. Public testing still needs randomness, outage recovery, permission and budget checks.
 
