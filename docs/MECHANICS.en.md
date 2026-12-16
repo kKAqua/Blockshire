@@ -4,11 +4,13 @@
 
 **v0.10  /  2026-12-15  /  Base Sepolia testnet edition**
 
+**QA-002 · Mechanics supplement, 17 December 2026 (tested locally, deployment pending)**　[On-chain traits](#onchain-traits) · [Day, night and seasons](#world-clock) · [Regional weather](#regional-weather) · [Crop cycles](#s11) · [Watering](#watering) · [Yield and mortality](#production) · [Feeding](#feeding) · [Scouting](#s40) · [Test results](#qa002-tests)
+
 **QA-002 · Visual design approved 16 December 2026**　[Packs](#s05) · [NFT art and traits](#s06) · [Homes and rooms](#s09) · [Farms](#s10) · [Ranch entrance](#ranch-gate) · [Controls](#s24) · [Art library](../art/qa-002/README.md)
 
 **QA-002 · Ranch rules, 16 December 2026**　[Three animals per pen](#s15) · [Staggered feeding](#s39) · [Contract calls](#s43) · [Source and tests](https://github.com/kKAqua/Blockshire/blob/732a49b2290f82f4587dcc773847277c89b1c077/contracts/QA-002.md)
 
-[Source snapshot](https://github.com/kKAqua/Blockshire/tree/3b43a649923b267494284aa636d60abc937f8cb2/contracts) · [Deployment and checks](#s53) · [qa-001](../deployments/84532/qa-001/README.md) · [Contents](#s02)
+[First-round source](https://github.com/kKAqua/Blockshire/tree/3b43a649923b267494284aa636d60abc937f8cb2/contracts) · [Deployment and checks](#s53) · [qa-001](../deployments/84532/qa-001/README.md) · [Contents](#s02)
 
 <a id="s01"></a>
 
@@ -53,7 +55,7 @@ Players can start with the first session and use the catalogues to plan crops. I
 - [07　Genesis and future generations](#s07)
 - [08　The thirteen founders and talents](#s08)
 - [09　Houses and equipment changes](#s09)
-- [10　Three climates and regional trade](#s10)
+- [10　Farm climates, world time and weather](#s10)
 - [11　Crop catalogue and climate factors](#s11)
 - [12　Seed costs and harvest quotes](#s12)
 - [13　Tools and growth settlement](#s13)
@@ -105,6 +107,8 @@ Players can start with the first session and use the catalogues to plan crops. I
 
 Design commitments describe intended product rules. Tables and formulas marked proposed or illustrative are inputs for balance testing. Open decisions require calibration. Sections 32–56 identify tested functions and conditions.
 
+**Scope**　Production, care and scouting follow [QA-002 commit 2c2a88d](https://github.com/kKAqua/Blockshire/tree/2c2a88d6efafbe93e07907ace5d5c7052ae7c591/contracts/src). The browser preview uses local timers and sample assets. The deployed QA-001 round continues under its original contracts, documented in [§§53–56](#s53). The [previous white paper](https://github.com/kKAqua/Blockshire/blob/44f4e2bd2272e05474af19202722dbff4d1bc206/docs/MECHANICS.en.md) preserves the original timings, quotes and examples.
+
 > Base Sepolia uses mock admission tokens. Timing estimates assume two seconds per block. The contracts use block numbers.
 
 <a id="s03"></a>
@@ -131,15 +135,17 @@ flowchart TD
     N2 --> N5
 ```
 
-### First session without a talent bonus
+### QA-002 · The first wheat crop
 
-Equip the character, house and Plains farm. Buy wheat seed for 5 SEED and plant on an empty plot. Favorable climate reduces the 150-block base to 120. With no other effects, harvest three wheat. At 2 SEED each, the wallet moves from 1,000 to 995 to 1,001.
+Spend 5 SEED to sow wheat on Emerald Plains. The balance falls from 1,000 to 995. With no boosts or tools, the Plains reduce the 99,000-block base to **79,200 blocks, about 44 hours**. Wheat starts hydrated. Its first drought threshold is 72 hours of effective dryness, so even without rain or manual watering this crop matures before drought can damage it.
 
-> This example uses proposed test prices and assumes sufficient buyback budget. Network fees are paid separately.
+A clear finish yields three units. Redeeming them at 2 SEED each leaves 1,001 SEED. A rainy finish yields three or four units, leaving 1,001 or 1,003. The reserve must cover the redemption. Network fees are separate. See [weather settlement in §13](#production).
 
 ### On the next visit
 
 Read the equipped assets, remaining blocks per plot, available inventory and pending draws. If a crop is growing, use its maturity block to decide whether to wait offline or spend fertilizer now.
+
+In QA-002, care timers keep running while you are away. Check [crop moisture](#watering) and [animal hunger](#feeding) on return. Ripe crops can wait. Animals with a product ready can still starve.
 
 <a id="s04"></a>
 
@@ -233,6 +239,21 @@ The [preview manifest](../art/qa-002/manifest.json) lists portraits for 13 Genes
 
 Once the QA-002 contracts are connected, the client will verify the mint and Token ID before reading metadata. Characters use `GenesisCharacters.tokenURI(tokenId)`. Houses and farms use `GenesisProperties.uri(tokenId)`. The client matches `image` to the art library, falls back to the English name if the field is absent, and checks the ID. Each entry in `attributes` becomes a tag below the card, in the original order. If the lookup fails, **Retry** reads the same ID again without another mint.
 
+<a id="onchain-traits"></a>
+
+### QA-002 · Which traits affect play?
+
+**The contracts settle gameplay from on-chain records.** A card can describe a night bonus, but progress changes only if the contract implements that talent. A player can still look up and use assets by ID while IPFS is unavailable.
+
+| Attribute | On-chain source |
+|---|---|
+| Character identity, generation, race and loadout | `GenesisCharacters.identity`, `Homestead.raceName`, `equipped` and `raceOf`. The 13 races have [six active talents](#s31). |
+| House or farm, generation and climate | `Homestead.propertyInfo`. Farm climate determines crop and breed eligibility. |
+| Seed price, maturity, water interval, feed and production cycle | `Homestead.crops`, `duration`, `waterInterval`, and `Wildlife.breeds`, `cycle`, `feedInterval`. |
+| Pet species, generation, original tamer and bonus | `Wildlife.pets` and the wallet’s aggregate `boost`. |
+
+Images and tags are for display. Contracts never use IPFS, JSON or `attributes` for settlement. Only the Homestead owner can change display paths through `setDisplayURI`. The four collections are 0 characters, 1 properties, 2 items and 3 pets. All paths start empty. Once configured, ERC-721 appends a decimal ID to the prefix. ERC-1155 clients replace `{id}` with a 64-digit lowercase hexadecimal ID. This build includes no preset CID.
+
 > The game tracks harvests by wallet and farm ID and assigns ranch pens by wallet. Selling a farm transfers one unit. Harvest history, room layout and orders stay with the seller.
 
 <a id="s07"></a>
@@ -264,18 +285,18 @@ The 13 Genesis characters represent one race each. Local houses and farms each s
 
 [简体中文](MECHANICS.zh-CN.md#s08)
 
-The founding roster has seven male and six female characters. Names, art direction and talents below are proposed. Each founder ID also identifies the corresponding race.
+The seven male and six female founders use their race IDs as character IDs. The table shows the full design. QA-002 implements the talents of Aster, Elowen, Flint, Marina, Fenrir and Void. [Seven remain proposals](#s31).
 
 | ID | Founder | Race | Visual cue | Talent effect |
 |---|---|---|---|---|
 | 0 | Aster · M | Human | Straw hat | All crops +5% speed |
-| 1 | Elowen · F | Sylvan | Vines | Water effect +20% |
+| 1 | Elowen · F | Sylvan | Vines | First watering credit +20% |
 | 2 | Kael · M | Drakari | Red horns | Tropical crops +15% |
 | 3 | Luna · F | Lunari | Moon crest | 5% extra yield chance |
 | 4 | Orion · M | Astravian | Star wings | Encounter weight +10% |
 | 5 | Nyx · F | Noctari | Violet horns | Night speed +15% |
 | 6 | Flint · M | Terran | Crystals | Fertilizer effect +20% |
-| 7 | Marina · F | Maridian | Pearls | Coast output rate +12% |
+| 7 | Marina · F | Maridian | Pearls | Coastal crop speed +12% |
 | 8 | Fenrir · M | Wildkin | Wolf ears | Chance ×1.15 |
 | 9 | Flora · F | Floralis | Petal skirt | Flowers +20% speed |
 | 10 | Zero · M | Automata | Lit core | Tool wear −20% |
@@ -361,7 +382,7 @@ The client reads `Homestead.equipped(player).farm` on entry, on a wallet change,
 
 <a id="s10"></a>
 
-## 10　Three climates and regional trade
+## 10　Farm climates, world time and weather
 
 [简体中文](MECHANICS.zh-CN.md#s10)
 
@@ -394,9 +415,42 @@ Follow the water along the right edge of the farm. Walk through the wooden gate 
 |---|---|---|
 | [![Emerald Plains riverside gate and woodland path](../art/qa-002/preview/gate-2000.webp)](../art/qa-002/preview/gate-2000.webp) | [![Sunshore Coast riverside gate and woodland path](../art/qa-002/preview/gate-2001.webp)](../art/qa-002/preview/gate-2001.webp) | [![Frostpeak Highlands riverside gate and woodland path](../art/qa-002/preview/gate-2002.webp)](../art/qa-002/preview/gate-2002.webp) |
 
-Tap the well to the right of the house to water all seedlings that need it. The well moves with the house. The gate stays in the same place for all three homes.
+In the browser preview, tap the well to the right of the house to water all thirsty seedlings. The well moves with the house and the gate stays in place. The QA-002 contract handles one plot per [`water(plot)`](#watering) call.
 
-**Climate and weather**　The farm ID determines [which crops a region supports](#s11). The preview starts with clear skies on the Plains and Coast and snow in the Highlands. Sun, rain, snow and day or night lighting have no effect on growth times or yields.
+**Preview and contracts**　The preview starts clear on the Plains and Coast and snowy in the Highlands. Its weather and lighting changes are visual only. In QA-002 contracts, climate sets [crop eligibility](#s11) and seasons set the weather distribution. Weather affects moisture, yield, survival and Mythic encounters. Seasons add no planting restrictions or direct speed changes.
+
+<a id="world-clock"></a>
+
+### QA-002 · The day starts at 06:00
+
+All players in a round share one calendar. Homestead’s deployment block, `epochBlock`, marks 06:00 on spring day 1 of year 1. The date and weather change together at 06:00. Going offline, changing wallets or refreshing the page leaves the calendar running. A halt in block production pauses both the calendar and care timers.
+
+| Unit | In-game duration | Blocks | Approximate real time |
+|---|---|---:|---:|
+| Phase | 2 hours | 75 | 2 min 30 sec |
+| Daylight / night | 12 hours each | 450 each | 15 min each |
+| Day | 12 phases | 900 | 30 min |
+| Season | 90 days | 81,000 | 45 hours |
+| Year | 360 days across spring, summer, autumn and winter | 324,000 | 7.5 days |
+
+Divide `block.number − epochBlock` by 900. The integer quotient is the zero-based day index. The remainder is the block within the day. Blocks 0–449 are daylight and 450–899 are night. Offset 450 marks 18:00 and offset 900 starts the next day at 06:00. Years, days of the year and days of the season start at 1.
+
+<a id="regional-weather"></a>
+
+### QA-002 · Daily weather by farm
+
+Each climate has one weather state per day, shared by every farm in that climate. Each row sums to 100%. Farm NFT draw weights are separate.
+
+| Farm | Season | Clear | Rain | Thunderstorm | Snow |
+|---|---|---:|---:|---:|---:|
+| 2000 Emerald Plains | Spring, autumn | 80% | 20% | 0% | 0% |
+| 2000 Emerald Plains | Summer | 70% | 20% | 10% | 0% |
+| 2000 Emerald Plains | Winter | 55% | 20% | 0% | 25% |
+| 2001 Sunshore Coast | Spring, autumn, winter | 80% | 20% | 0% | 0% |
+| 2001 Sunshore Coast | Summer | 70% | 20% | 10% | 0% |
+| 2002 Frostpeak Highlands | All seasons | 50% | 20% | 0% | 30% |
+
+The [world clock](https://github.com/kKAqua/Blockshire/blob/2c2a88d6efafbe93e07907ace5d5c7052ae7c591/contracts/src/WorldClock.sol) computes `keccak256(abi.encode(address(this), block.chainid, climate, dayIndex)) % 100` and assigns ranges in the order rain, thunderstorm, snow and clear. Players can check the forecast in advance. Moisture updates at [dawn](#watering), production uses the [finish block](#production) and scouting checks for [clear skies after rain](#s40).
 
 ### How a cross-region order forms
 
@@ -410,28 +464,28 @@ One Gaia Dragon meal requires 50 clover and ten frost flowers grown only in the 
 
 [简体中文](MECHANICS.zh-CN.md#s11)
 
-Multiply base blocks by the climate factor and round up. A factor of 0.8 is favorable, 1.0 neutral and 1.5 adverse. A dash excludes planting.
+QA-002 uses real crop cycles as a guide for base game days, with first harvest as the reference for perennials. Frost flower is fictional. **Base blocks = game days × 900**. Multiply by the climate factor and round up for the unboosted target. A factor of 0.8 is favorable, 1.0 neutral and 1.5 adverse. A dash excludes planting.
 
-| Crop | Plains | Coast | Highlands |
-|---|---|---|---|
-| Wheat | 0.8 | 1.0 | 1.5 |
-| Corn | 0.8 | 1.0 | 1.5 |
-| Carrot | 0.8 | 1.5 | 1.0 |
-| Tomato | 0.8 | 1.0 | 1.5 |
-| Strawberry | 1.0 | 1.0 | 0.8 |
-| Potato | 1.0 | 1.5 | 0.8 |
-| Pumpkin | 1.0 | 1.5 | 0.8 |
-| Sugarcane | 1.0 | 0.8 | — |
-| Banana | 1.5 | 0.8 | — |
-| Pineapple | 1.5 | 0.8 | — |
-| Coconut | — | 0.8 | — |
-| Coffee bean | 1.5 | 0.8 | — |
-| Blueberry | 1.0 | 1.5 | 0.8 |
-| Cranberry | 1.5 | — | 0.8 |
-| Frost flower | — | — | 0.8 |
-| Clover | 0.8 | — | — |
+| ID and crop | Base game days | Base blocks | Plains | Coast | Highlands |
+| --- | --- | --- | --- | --- | --- |
+| 0 Wheat | 110 | 99,000 | 0.8 | 1.0 | 1.5 |
+| 1 Carrot | 65 | 58,500 | 0.8 | 1.5 | 1.0 |
+| 2 Potato | 90 | 81,000 | 1.0 | 1.5 | 0.8 |
+| 3 Tomato | 100 | 90,000 | 0.8 | 1.0 | 1.5 |
+| 4 Corn | 80 | 72,000 | 0.8 | 1.0 | 1.5 |
+| 5 Pumpkin | 100 | 90,000 | 1.0 | 1.5 | 0.8 |
+| 6 Strawberry | 120 | 108,000 | 1.0 | 1.0 | 0.8 |
+| 7 Sugarcane | 360 | 324,000 | 1.0 | 0.8 | — |
+| 8 Banana | 360 | 324,000 | 1.5 | 0.8 | — |
+| 9 Pineapple | 480 | 432,000 | 1.5 | 0.8 | — |
+| 10 Coconut | 1,800 | 1,620,000 | — | 0.8 | — |
+| 11 Coffee | 1,080 | 972,000 | 1.5 | 0.8 | — |
+| 12 Blueberry | 720 | 648,000 | 1.0 | 1.5 | 0.8 |
+| 13 Cranberry | 720 | 648,000 | 1.5 | — | 0.8 |
+| 14 Frost flower | 60 | 54,000 | — | — | 0.8 |
+| 15 Clover | 60 | 54,000 | 0.8 | — | — |
 
-> A wheat crop takes 150 base blocks. Plains take 120, Coast 150 and Highlands 225. Highland wheat occupies a plot for 1.875 times as long as Plains wheat.
+> Wheat takes 79,200 blocks on the Plains (about 44 hours), 99,000 on the Coast (55 hours) and 148,500 in the Highlands (82.5 hours). Highland wheat takes 1.875 times as long as Plains wheat. For all regional targets see [§35](#s35) and [§38](#s38).
 
 [View crop icons in §13](#s13-icons)
 
@@ -441,24 +495,23 @@ Multiply base blocks by the climate factor and round up. A factor of 0.8 is favo
 
 [简体中文](MECHANICS.zh-CN.md#s12)
 
-The first seven crops are active locally. Grape remains a candidate. Prices use SEED. The spread is harvest quantity times buyback price less seed cost. Network fees, fertilizer, tools and failed attempts are additional costs.
+The table uses QA-002 base durations before climate adjustments and assumes a clear finish with no drought damage. Prices are in SEED. Actual margin equals [settled units](#production) times the buyback price minus seed cost. Network fees and fertilizer are extra.
 
-| Crop | Blocks | Time | Seed | Units | Price | Net¹ |
-|---|---|---|---|---|---|---|
-| Wheat | 150 | 5 min | 5 | 3 | 2 | 1 |
-| Carrot | 450 | 15 min | 10 | 3 | 5 | 5 |
-| Potato | 900 | 30 min | 20 | 4 | 8 | 12 |
-| Tomato | 1,800 | 1 h | 40 | 5 | 14 | 30 |
-| Corn | 5,400 | 3 h | 100 | 5 | 35 | 75 |
-| Pumpkin | 10,800 | 6 h | 200 | 3 | 120 | 160 |
-| Strawberry | 21,600 | 12 h | 400 | 8 | 100 | 400 |
-| Grape | 43,200 | 24 h | 800 | 10 | 180 | 1,000 |
+| Crop | Base blocks | Real time (approx.) | Seed | Base units | Unit price | Base margin |
+| --- | --- | --- | --- | --- | --- | --- |
+| Wheat | 99,000 | 55 h | 5 | 3 | 2 | 1 |
+| Carrot | 58,500 | 32.5 h | 10 | 3 | 5 | 5 |
+| Potato | 81,000 | 45 h | 20 | 4 | 8 | 12 |
+| Tomato | 90,000 | 50 h | 40 | 5 | 14 | 30 |
+| Corn | 72,000 | 40 h | 100 | 5 | 35 | 75 |
+| Pumpkin | 90,000 | 50 h | 200 | 3 | 120 | 160 |
+| Strawberry | 108,000 | 60 h | 400 | 8 | 100 | 400 |
 
-¹ Margin deducts only seed cost. Grapes remain an earlier pricing example. Section 38 lists the other nine playable crops.
+See [§38](#s38) for the other nine crops. Grapes remain an [early pricing example](https://github.com/kKAqua/Blockshire/blob/44f4e2bd2272e05474af19202722dbff4d1bc206/docs/MECHANICS.en.md#s12) and cannot be planted.
 
 ### Comparing the use of one plot
 
-Plains wheat leaves 1 per 120 blocks. Plains tomatoes leave 30 per 1,440. Twelve wheat cycles in the same window leave 12. Without additional tomato constraints, wheat needs demand from feed or orders.
+Plains tomatoes mature in about 40 hours (72,000 blocks) with a base margin of 30 SEED. Plains wheat takes about 44 hours and leaves 1 SEED. Wheat costs only 5 SEED to plant and can feed chickens or sheep directly. Compare plot time, seed cost and feed needs together.
 
 > The next balance pass should compare output per 1,000 blocks, transactions per cycle and working capital.
 
@@ -468,14 +521,14 @@ Plains wheat leaves 1 per 120 blocks. Plains tomatoes leave 30 per 1,440. Twelve
 
 [简体中文](MECHANICS.zh-CN.md#s13)
 
-Local rules snapshot crop and climate at planting. Each intervention settles elapsed progress and checks that the crop is still growing. Each cycle permits one watering and one fertilizer use. Revert excess uses.
+QA-002 locks the crop and climate target at planting. Each care action first settles growth and moisture. A living, growing crop can be watered repeatedly. Only the first watering adds progress. Fertilizer is limited to one use per cycle.
 
 | Item | Cost per use | Base effect | Talent |
 |---|---|---|---|
 | Seed | One matching seed | Fills an empty plot | Check climate |
-| Watering can | One use, wear TBD | +10% of target | Elowen → 12% |
+| Water | Free of SEED cost | Refill moisture, plus 10% of target on first use | Elowen → 12% |
 | Fertilizer | One fertilizer | +20% of target | Flint → 24% |
-| Durable tools | Base wear d | Track durability | Zero → 0.8d |
+| Durable tools (proposal) | Base wear d | Track remaining durability | Zero → 0.8d |
 | Feed crops | Species recipe | One attempt | Fenrir → 1.15p |
 
 <a id="s13-icons"></a>
@@ -494,6 +547,44 @@ B is base blocks, C climate and D the maturity target. R is the applicable chara
 
 > Care uses climate-adjusted duration D. Pet transfers and burns settle prior growth at the old speed first.
 
+<a id="watering"></a>
+
+### QA-002 · When to water
+
+Growth uses game days. Care uses blocks calibrated to real time. One real hour is about 1,800 blocks. One real day is 43,200 blocks, or 48 game days. Both thresholds below take effect as soon as **effective time without water** reaches the stated value.
+
+| Crops | Damage after | Blocks | Death after | Blocks |
+|---|---:|---:|---:|---:|
+| Carrot, tomato, strawberry, banana | 2 days | 86,400 | 4 days | 172,800 |
+| Wheat, potato, corn, pumpkin, sugarcane, blueberry, cranberry | 3 days | 129,600 | 6 days | 259,200 |
+| Coffee, frost flower, clover | 4 days | 172,800 | 8 days | 345,600 |
+| Pineapple, coconut | 7 days | 302,400 | 14 days | 604,800 |
+
+- **Planting and watering**　Crops start fully hydrated. Watering sets `hydratedAt` to the current block. Repeated watering in that block reverts. Later watering only refills moisture. Fertilizer adds no water.
+- **At dawn**　At each 06:00 boundary after planting, the contract checks the gap since `hydratedAt` before applying precipitation. Rain offsets 1,800 blocks of dryness and thunderstorms offset 3,600, capped at full hydration at dawn. Clear skies and snow add no moisture.
+- **Damage and death**　One interval locks in a yield penalty for the cycle. Water can prevent further drying but cannot reverse damage. At two intervals the crop dies permanently, even if rain or watering follows. Moisture accounting stops at first maturity.
+
+For example, unboosted Highland wheat takes 82.5 hours. Without rain, watering before hour 72 avoids drought damage. At exactly hour 72, the contract records damage before applying water.
+
+<a id="production"></a>
+
+### QA-002 · How weather affects crops and livestock
+
+**Crops use the first maturity block `matureAt`. Animals use the first collection block `ready`.** Each cycle samples weather once at that block. Accelerating growth can change the finish weather. Waiting for clear skies to collect cannot change it. Animals remain subject to [hunger](#feeding) while waiting.
+
+| Conditions at completion | Yield multiplier if alive | Weather mortality |
+|---|---:|---:|
+| Clear | 100% | 0% |
+| Rain | 120% | 0% |
+| Thunderstorm | 70% | 5% |
+| Highland snow, favorable (factor 0.8) | 120% | 0% |
+| Highland snow, other eligible varieties or breeds | 75% | 3% |
+| Winter snow on the Plains | 60% | 8% |
+
+The contract checks mortality first. For survivors, **expected units = base units × weather multiplier × care factor**. The care factor is 1 normally and 0.75 with drought damage or hunger. The integer portion is paid in full. The fraction gives the chance of one extra unit. Rainy wheat yields 3 × 1.2 = 3.6, giving four units 60% of the time and three otherwise. A well-fed chicken that survives a thunderstorm still has a 30% chance of yielding no egg.
+
+The wallet, position, crop or breed and planting or feeding block determine a cycle key. Separate hash tags govern mortality and rounding. Both outcomes are reproducible without a VRF request. Death clears only the affected position, pays no product and returns no dead animal. Clearing a crop killed by drought or weather with `harvest` adds no harvest credit.
+
 <a id="s14"></a>
 
 ## 14　From planting to harvest
@@ -507,28 +598,33 @@ flowchart TD
     N2["Keep seed, revert"]
     N3["Plant and grow"]
     N4["Tend or wait"]
-    N5["Harvest once"]
+    N5["Check maturity and survival"]
+    N6["Collect settled yield"]
+    N7["Clear dead crop"]
     N0 --> N1
     N1 -->|No| N2
     N1 -->|Yes| N3
     N3 --> N4
     N4 --> N5
+    N5 -->|Growing| N4
+    N5 -->|Ripe and alive| N6
+    N5 -->|Dead| N7
 ```
 
-### Design scenario with a new pet
+### QA-002 · A pet joins mid-cycle
 
-Plant Plains wheat at block 1,000 with a target of 120. The character has no speed modifier. Start with no pet and acquire a +25% pet after 40 elapsed blocks.
+Plant Plains wheat at block N with a target of 79,200 points. Start without a character bonus or pet. All offsets below count from planting.
 
-| Block | Event | Calculation | Total |
-|---|---|---|---|
-| 1,000 | Plant | 0 | 0 |
-| 1,020 | Water | 20 + 120 × 0.10 | 32 |
-| 1,040 | Pet arrives | 32 + 20 | 52 |
-| 1,060 | Fertilize | 52 + 20 × 1.25 + 24 | 101 |
-| 1,075 | Check | 101 + 15 × 1.25 | 119.75 |
-| 1,076 | Harvest | min(120, 101 + 16 × 1.25) | 120 |
+| Block | Event | Calculation | Progress |
+|---|---|---|---:|
+| N | Plant | 0 | 0 |
+| N+7,200 | First water | 7,200 + 79,200 × 10% | 15,120 |
+| N+14,400 | Gain a +25% pet | 15,120 + 7,200 | 22,320 |
+| N+21,600 | Fertilize | 22,320 + 7,200 × 1.25 + 79,200 × 20% | 47,160 |
+| N+47,231 | Still growing | 47,160 + 25,631 × 1.25 | 79,198.75 |
+| N+47,232 | First maturity | 47,160 + 25,632 × 1.25 | 79,200 |
 
-> An attempt at 1,075 reverts. At 1,076 the plot clears and inventory gains three wheat. A second harvest of that crop fails.
+Harvesting one block early reverts. If it rains at N+47,232, the crop still yields three or four wheat even if collected on a clear day. Settlement clears the plot and prevents a second claim.
 
 <a id="s15"></a>
 
@@ -572,11 +668,28 @@ A, B and C indicate high, medium and low suitability. A dash excludes a breed. [
 
 ### Each animal has its own cycle
 
-Each animal tracks its progress independently, just like a crop plot. Feeding an animal consumes only its ration. Once its product is ready, collect it once to feed that animal again or return it to inventory. All other timers keep running.
+Each animal has its own timer and consumes only its own ration. Settle the cycle when due. A surviving animal can then be fed again or removed. Other positions are unaffected.
 
 One pen can contain an idle animal, one still producing and one ready for collection. Removing an idle animal leaves a vacancy. A new animal of the same breed starts unfed in that position. Other animals keep their positions and progress.
 
 > The nine crop plots, nine livestock positions and three companion pet slots can all be in use at the same time.
+
+<a id="feeding"></a>
+
+### QA-002 · Feeding intervals and hunger
+
+The [production cycle](#s39) determines when collection opens. The feeding interval determines when hunger begins. Both run from feeding. For an animal that has never been fed, the hunger timer starts at placement. Animals in inventory have no timer.
+
+| Animals | Hungry after (real time) | Blocks | Death after (real time) | Blocks |
+|---|---:|---:|---:|---:|
+| Chicken, cow, sheep, pig, duck, peacock, buffalo, alpaca, yak, reindeer | 24 hours | 43,200 | 72 hours | 129,600 |
+| Bee | 48 hours | 86,400 | 144 hours | 259,200 |
+
+- **Idle**　Feeding after one interval resets the timer but flags the new cycle as underfed. Multiply the [weather rate](#production) by 0.75.
+- **Awaiting collection**　Collection leaves the feeding clock running. Hunger at collection also reduces that cycle’s yield. Hunger at both feeding and collection applies the 0.75 factor only once per cycle.
+- **Three intervals**　The animal dies of starvation even when idle or awaiting collection. Feeding, collecting or removing it then clears only that position and returns neither livestock nor goods. Weather deaths settle on collection.
+
+A Plains chicken eats one wheat and is ready after 240 blocks (about eight minutes). With rain at completion and timely care, its expected yield is 1.2 eggs, an 80% chance of one and a 20% chance of two. Waiting 24 hours from feeding to collect reduces the expected yield to 0.9 eggs.
 
 [View ranch product icons in §13](#s13-icons)
 
@@ -586,18 +699,20 @@ One pen can contain an idle animal, one still producing and one ready for collec
 
 [简体中文](MECHANICS.zh-CN.md#s16)
 
-First check for a free pet slot, an active farm and an existing encounter. Evaluate climate, level, cumulative harvests, crop diversity, time and weather. Passing these checks makes the farm eligible for an encounter roll.
+An activated wallet needs an equipped farm, a free pet slot and no open encounter. At scouting, the contract checks the farm’s harvest count, distinct living crops, phase and weather. The table shows when each tier enters the draw.
 
-| Local gate | Common | Rare | Epic | Legend | Mythic |
+| QA-002 gate | Common | Rare | Epic | Legendary | Mythic |
 |---|---|---|---|---|---|
-| Farm level | 1 | 3 | 5 | 10 | 15 |
+| Level at minimum harvest count | 1 | 3 | 9 | 15 | 15 |
 | Harvests | 10 | 50 | 200 | 500 | 2,000 |
 | Crop types | 1 | 2 | 3 | 4 | 5 |
-| Weather | — | — | Yes | Yes | Yes |
-| Time gate | — | — | Yes | Yes | Yes |
+| Weather | Any | Any | Any | Any | Clear after rain or a thunderstorm |
+| Game time (end excluded) | All day | All day | 06:00–12:00 | 06:00–10:00 | 06:00–08:00 |
 | Window blocks | 900 | 600 | 450 | 300 | 150 |
 | Minutes | 30 | 20 | 15 | 10 | 5 |
 | Feed limit | 3 | 3 | 3 | 3 | 3 |
+
+Level follows from harvest count without a separate level check. Mythic also requires a living, ripe, unharvested regional specialty. See [§40](#s40).
 
 ### Where to scout
 
@@ -609,7 +724,7 @@ First check for a free pet slot, an active farm and an existing encounter. Evalu
 
 Movement in the scouting area requires no transaction. A player can call `Wildlife.scout()` at most once per period. The contract uses the equipped farm to determine the region and checks eligibility, cooldown and available pet slots. Each wallet has one active visit at a time. The window starts on the arrival callback and excludes the deadline block.
 
-> Each period lasts 300 blocks. Weather follows the simulated phases in section 40. Refreshes and transfers cannot reset cooldown.
+> Scouting periods last 300 blocks. Phases advance every 75 blocks and weather updates every 900. Refreshing the page or transferring assets cannot reset the cooldown.
 
 <a id="s17"></a>
 
@@ -695,7 +810,7 @@ The local roster covers 15 species, one per tier in each region. Each row gives 
 
 [简体中文](MECHANICS.zh-CN.md#s19)
 
-Example M005 encounter. Reach level 15 on the Plains with 2,000 harvests and at least five crops growing, including mature clover. A clear morning after rain makes the farm eligible for a random encounter check.
+For M005, record at least 2,000 successful Plains harvests and keep five or more distinct living crops in the field, including ripe clover. To have a chance of finding Gaia Dragon, scout from 06:00 until just before 08:00 on a clear day following rain or a thunderstorm.
 
 Within 150 blocks, feed up to three times. Three failures consume 150 clover and 30 frost flowers. With a 5% chance each time, all three fail 85.7375% of the time. Record species, generation, birth block, boost and original tamer permanently.
 
@@ -865,8 +980,9 @@ Enter the [ranch](#s15) from the farm. Click a fence or press 1, 2 or 3 to walk 
 | Entry | Network, quote, seats | Connect, approve, activate |
 | Draws | Three collections, progress, cards and traits | Check requests, claim, reveal or review |
 | Home | Regional exterior, rooms, floors and exits | Enter, use arches and stairs, return to the farm |
-| Field | Stage, blocks left, boosts | Plant, tend, harvest |
-| Ranch (QA-002) | Three pens with three positions each. Show breed, feed, state and blocks remaining for each animal. | Select a pen and position to stable, feed, collect or remove one animal. |
+| World time (QA-002) | Year, season, day of season, clock, daylight and current weather | Check forecasts and scouting windows |
+| Field | Progress, moisture, drought damage, maturity block and settled yield | Plant, water, fertilize, harvest or clear |
+| Ranch (QA-002) | Three pens × three positions. Show breed, ration, ready block, hunger and survival for each animal. | Select a position to stable, feed, collect or remove |
 | Toolbar | Seed, fertilizer, balance | Select tool or inventory |
 | Encounter | Species, deadline, cost, odds | Feed and check result |
 | Pet profile | Series, birth block, tamer | Inspect, list or redeem |
@@ -891,7 +1007,7 @@ The design requires players to finish the game using a network, contract address
 | Gacha / Randomness | Lock request and result | Claims, callbacks |
 | Equipment / Growth | Equip and settle rates | Loadout, blocks left |
 | Farm / Ranch | Plant, tend, produce | Plots, animal cycles |
-| Weather / Encounters | Weather and rolls | Eligibility, deadline |
+| WorldClock / Encounters | Derive calendar and weather from block height, snapshot eligibility at scouting | Season, daylight, weather, eligible tiers and deadline |
 | Taming / Pets | Feed and tame | Slots, origin, boosts |
 | Shop / Buybacks | Supply and redeem | Prices, reserves |
 | Marketplace | List, settle, cancel | Fills, fees, status |
@@ -918,6 +1034,8 @@ Use two fresh wallets on Base Sepolia with public addresses, ABIs and scripts. F
 | 08 | Redeem, cancel, exhaust budget | Failed operations are atomic |
 | 09 | Repeat reads without indexer | Rebuild the same state on-chain |
 
+**Additional QA-002 checks**　Compare two farms in one climate across nightfall, season boundaries and the new year. Check first versus later watering and delayed crop harvest versus delayed livestock collection. After changing display paths, verify that identity, growth target and weather stay the same.
+
 > Publish chain ID, addresses, source version, ABIs, receipts, before/after balances and failure reasons. Document randomness dependencies and admin privileges.
 
 <a id="s27"></a>
@@ -938,6 +1056,8 @@ The Genesis pilot covers at most 13 activated wallets. Track each point of aband
 | Network cost | Median transactions and gas to first harvest | Need for batching |
 | Coverage | Budget / daily payouts | Runway |
 
+**Reading QA-002 results**　The 24-hour first-harvest metric belongs to the original pilot. Unboosted Plains wheat takes about 44 hours. For QA-002, separate time to maturity, delay from maturity to harvest and mortality by crop and climate to distinguish growth time from player drop-off.
+
 > Report empty denominators as unavailable. Separate self-trades, scripted tests and operator wallets. There are no reported adoption, revenue, funding or trading results in this edition.
 
 <a id="s28"></a>
@@ -947,6 +1067,8 @@ The Genesis pilot covers at most 13 activated wallets. Track each point of aband
 [简体中文](MECHANICS.zh-CN.md#s28)
 
 Track the two initial flows in their native units. Admission uses the selected payment token, while in-game settlement uses SEED. Peer trading volume is the base for a possible fee. Only the fee portion would accrue to the protocol.
+
+**Production pace in QA-002**　Consider the 2,000 harvests required for Mythic eligibility. Nine plots growing only unboosted Plains wheat take 223 cycles, about 409 real days, assuming every crop survives and replanting is immediate. Other crops, care and pets change this estimate. Feed supply and the Mythic threshold need fresh balance testing.
 
 ### Illustrative scenarios for one test period
 
@@ -1029,18 +1151,20 @@ Six talents are live locally for Aster, Elowen, Flint, Marina, Fenrir and Void. 
 | Character | Talent | Proposed scope |
 |---|---|---|
 | Aster | Diligence | +5% speed for planted crops |
-| Elowen | Forest Blessing | Multiply watering credit by 1.20 |
+| Elowen | Forest Blessing | Multiply the first watering credit by 1.20. The water interval stays unchanged. |
 | Kael | Dragon’s Breath | +15% for tropical crop tags |
 | Luna | Lucky Harvest | 5% chance of one extra unit |
 | Orion | Celestial Light | Encounter weight ×1.10, cap open |
 | Nyx | Night Whisper | +15% during night blocks |
 | Flint | Fertile Earth | Multiply fertilizer credit by 1.20 |
-| Marina | Ocean’s Gift | +12% for coastal production |
+| Marina | Ocean’s Gift | +12% growth speed for coastal crops only |
 | Fenrir | Beast Master | Chance ×1.15, capped at 100% |
 | Flora | Bloom | +20% for flower tags |
 | Zero | Automation | Wear ×0.80, retain fractional wear |
 | Yuki | Frost Blessing | +15% for cold crop tags |
 | Void | Resonance | Combined pet bonus ×1.10 |
+
+QA-002 implements day, night and weather settlement. Nyx’s night bonus and Luna’s extra harvest remain proposals. Weather bonuses are independent of those talents.
 
 > Track crop tags separately from farm climates. Activate each talent only when its conditions are met. Publish the tags and live parameter version in the registry.
 
@@ -1050,7 +1174,7 @@ Six talents are live locally for Aster, Elowen, Flint, Marina, Fenrir and Void. 
 
 [简体中文](MECHANICS.zh-CN.md#s32)
 
-This edition tracks GitHub commit 3b43a64. Two local wallets activate, draw, equip assets and buy seeds. One player then grows, harvests and redeems wheat. The fixtures use mock tokens and controlled random values.
+The original local replay used GitHub commit 3b43a64. Two wallets activated, drew and equipped assets and bought seeds. One player then grew, harvested and redeemed wheat. The tests used mock tokens and controlled random values.
 
 | Module | Implemented locally | Open work |
 |---|---|---|
@@ -1066,6 +1190,20 @@ This edition tracks GitHub commit 3b43a64. Two local wallets activate, draw, equ
 These are local runs. One-off demos discard state, while persistent nodes retain farms across rounds. Sections 53–56 cover the public deployment and simulations.
 
 > See §§38–43 for ranching and pets, §§44–48 for trading and §§49–52 for test rounds.
+
+<a id="qa002-tests"></a>
+
+### QA-002 · Contract tests and scope
+
+[Commit 2c2a88d](https://github.com/kKAqua/Blockshire/tree/2c2a88d6efafbe93e07907ace5d5c7052ae7c591/contracts) passed 97 Solidity tests in 14 local suites and three JavaScript growth checks. The tests use different conditions.
+
+| Coverage | Method |
+|---|---|
+| [World time and metadata](https://github.com/kKAqua/Blockshire/blob/2c2a88d6efafbe93e07907ace5d5c7052ae7c591/contracts/test/WorldClock.t.sol) | Check nightfall, seasons, year rollover, regional weights, shared weather and unchanged identity, weather and growth parameters after display path updates. |
+| [Weather and care](https://github.com/kKAqua/Blockshire/blob/2c2a88d6efafbe93e07907ace5d5c7052ae7c591/contracts/test/ProductionWeather.t.sol) | Use the contract calendar for rain credits, yield changes, storm mortality, delayed harvest and hunger. A separate dry scenario checks drought boundaries. |
+| [Ranch](https://github.com/kKAqua/Blockshire/blob/2c2a88d6efafbe93e07907ace5d5c7052ae7c591/contracts/test/Ranch.t.sol) and [Mythic encounters](https://github.com/kKAqua/Blockshire/blob/2c2a88d6efafbe93e07907ace5d5c7052ae7c591/contracts/test/Mythic.t.sol) | Check individual positions, ingredient costs and the clearing-after-rain gate. Some accounting tests use [fixed yields and alternating clear and rainy days](https://github.com/kKAqua/Blockshire/blob/2c2a88d6efafbe93e07907ace5d5c7052ae7c591/contracts/test/Fixtures.sol) to isolate weather effects. |
+
+These results cover local contract logic. QA-002 awaits Base Sepolia deployment, live client integration, real callbacks and long-term balance testing.
 
 <a id="s33"></a>
 
@@ -1106,6 +1244,8 @@ A separate occupancy flag makes character #0 selectable. Later characters begin 
 | Send last idle property | Clear that slot. The recipient can equip it separately. |
 | Operator batch transfer | Check final balances even for repeated IDs in the batch. |
 
+In QA-002, reading a death result leaves the position occupied. Settle dead crops and animals by transaction and check all positions before switching farms.
+
 > Issuance and admission are separate. A later asset series does not automatically expand the Genesis player cohort.
 
 <a id="s35"></a>
@@ -1114,29 +1254,31 @@ A separate occupancy flag makes character #0 selectable. Later characters begin 
 
 [简体中文](MECHANICS.zh-CN.md#s35)
 
-Plot indices run from 0 to 8. Approve SEED to Homestead and call buy for seeds and fertilizer. The duration column gives block counts for Plains, Coast and Highlands in that order.
+QA-002 plot indices run from 0 to 8. Approve SEED to Homestead and use `buy` for seeds and fertilizer. This table and [§38](#s38) show unboosted blocks to maturity. Seed costs and buyback prices use SEED. Units are the baseline before [weather and care](#production).
 
-| Crop | Seed / item ID | Climate durations | Cost / units / price |
-|---|---|---|---|
-| 0 Wheat | 3000 / 4000 | 120 / 150 / 225 | 5 / 3 / 2 |
-| 1 Carrot | 3001 / 4001 | 360 / 675 / 450 | 10 / 3 / 5 |
-| 2 Potato | 3002 / 4002 | 900 / 1350 / 720 | 20 / 4 / 8 |
-| 3 Tomato | 3003 / 4003 | 1440 / 1800 / 2700 | 40 / 5 / 14 |
-| 4 Corn | 3004 / 4004 | 4320 / 5400 / 8100 | 100 / 5 / 35 |
-| 5 Pumpkin | 3005 / 4005 | 10800 / 16200 / 8640 | 200 / 3 / 120 |
-| 6 Strawberry | 3006 / 4006 | 21600 / 21600 / 17280 | 400 / 8 / 100 |
+| ID and crop | Seed / item ID | Plains | Coast | Highlands | Seed cost / base units / buyback |
+| --- | --- | --- | --- | --- | --- |
+| 0 Wheat | 3000 / 4000 | 79,200 | 99,000 | 148,500 | 5 / 3 / 2 |
+| 1 Carrot | 3001 / 4001 | 46,800 | 87,750 | 58,500 | 10 / 3 / 5 |
+| 2 Potato | 3002 / 4002 | 81,000 | 121,500 | 64,800 | 20 / 4 / 8 |
+| 3 Tomato | 3003 / 4003 | 72,000 | 90,000 | 135,000 | 40 / 5 / 14 |
+| 4 Corn | 3004 / 4004 | 57,600 | 72,000 | 108,000 | 100 / 5 / 35 |
+| 5 Pumpkin | 3005 / 4005 | 90,000 | 135,000 | 72,000 | 200 / 3 / 120 |
+| 6 Strawberry | 3006 / 4006 | 108,000 | 108,000 | 86,400 | 400 / 8 / 100 |
 
 ### When modifiers apply
 
 Aster adds 5% speed. Marina adds 12% only on the Coast. Each applies during equipped intervals. Elowen raises watering credit from 10% to 12%, and Flint raises fertilizer from 20% to 24%. Care reads the current race at use, so both effects can apply in one cycle by changing characters.
 
-> Each crop allows one watering and one fertilizer application. Water is free. Item 7000 costs 1 SEED in the local test. Credits stop at maturity.
+> Water costs no SEED. Only the first application adds progress. Fertilizer 7000 costs 1 SEED and can be applied once per cycle. Both credits stop at maturity. See [moisture and death thresholds](#watering).
 
 <a id="s36"></a>
 
 ## 36　Two-wallet replay and results
 
 [简体中文](MECHANICS.zh-CN.md#s36)
+
+**Original local replay**　The following ledger preserves the earlier 120-block target. QA-002 durations appear at the end of this section.
 
 Two wallets activate with different mock tokens, claim and equip three NFTs each and spend 5 SEED each on wheat seed. The treasury sends 6 SEED to Homestead. Alice equips Aster on the Plains, waits 115 blocks and redeems three wheat.
 
@@ -1155,7 +1297,17 @@ Total supply stays at 2,000 SEED. Insufficient reserves revert redemption and pr
 
 The cases are baseline, Aster alone, and both care actions at planting with no character bonus.
 
-> Local results cover 80 Solidity tests, three growth checks and six deployment and wallet tests. Four fuzz tests ran 256 inputs each.
+> The original local results cover 80 Solidity tests, three growth checks and six deployment and wallet tests. Four fuzz tests ran 256 inputs each.
+
+### QA-002 · The same actions under the new calendar
+
+| Plains wheat | Original blocks | QA-002 blocks | Approximate QA-002 real time |
+|---|---:|---:|---:|
+| No boosts | 120 | 79,200 | 44 hours |
+| Aster equipped throughout | 115 | 75,429 | 41 h 54 min |
+| Water and fertilize at planting, no character bonus | 84 | 55,440 | 30 h 48 min |
+
+The rows use the full target, the target divided by 1.05 rounded up and 70% of the target, respectively. Each crop settles using weather at its own first maturity block.
 
 <a id="s37"></a>
 
@@ -1171,11 +1323,11 @@ The local build uses Foundry 1.7.1, Solidity 0.8.30 and OpenZeppelin Contracts 5
 |---|---|
 | Genesis | The owner sets quotes. Players activate, request draws and claim. |
 | Treasury | The owner can withdraw tokens and fund the reserve. |
-| Homestead | The owner registers future distributors, caps, property types and climates. |
+| Homestead | The owner registers distributors, caps, property types and climates. QA-002 also allows [display path updates](#onchain-traits). |
 | equip / equipped | Equip or inspect character, house and farm slots. |
-| plant / inspect | Plant or query the plot at the current block. |
-| water / fertilize | Check maturity, usage limits and items. |
-| harvest / redeem | Issue ERC-1155 goods and redeem against funded SEED. |
+| plant / inspect / cropOutcome | In QA-002, read progress, hydration block, damage and death. Check `resolved` in `cropOutcome` before using the weather, quantity and death result. |
+| water / fertilize | Water refills moisture and accelerates growth on first use. Fertilizer checks usage and inventory. |
+| harvest / redeem | Issue the settled ERC-1155 quantity or clear a dead crop. Redeem atomically against funded SEED. |
 
 The three listed roles start with one address and allow separate two-step transfers. Section 51 covers relay permissions. Tests include reverse callbacks, receiver retries, repeated batch IDs and 48 crop and climate pairs.
 
@@ -1187,19 +1339,19 @@ The three listed roles start with one address and allow separate two-step transf
 
 [简体中文](MECHANICS.zh-CN.md#s38)
 
-Continued from section 35. Add the crop ID to 3000 for seeds and 4000 for harvested stock. Durations cover Plains, Coast and Highlands in that order. A dash excludes planting. All prices use SEED.
+Continued from [§35](#s35). QA-002 adds the crop ID to 3000 for seeds and 4000 for harvested stock. Regional columns show blocks. A dash excludes planting. See [§11](#s11) for base game days and blocks.
 
-| ID and crop | Base | Regional blocks | Cost / yield / price |
-|---|---|---|---|
-| 7 Sugarcane | 300 | 300 / 240 / — | 8 / 4 / 3 |
-| 8 Banana | 600 | 900 / 480 / — | 12 / 4 / 5 |
-| 9 Pineapple | 1,200 | 1,800 / 960 / — | 24 / 4 / 9 |
-| 10 Coconut | 2,400 | — / 1,920 / — | 40 / 5 / 14 |
-| 11 Coffee | 3,600 | 5,400 / 2,880 / — | 60 / 5 / 20 |
-| 12 Blueberry | 600 | 600 / 900 / 480 | 12 / 4 / 5 |
-| 13 Cranberry | 1,200 | 1,800 / — / 960 | 24 / 4 / 9 |
-| 14 Frost flower | 2,400 | — / — / 1,920 | 40 / 5 / 14 |
-| 15 Clover | 2,400 | 1,920 / — / — | 40 / 5 / 14 |
+| ID and crop | Seed / item ID | Plains | Coast | Highlands | Seed cost / base units / buyback |
+| --- | --- | --- | --- | --- | --- |
+| 7 Sugarcane | 3007 / 4007 | 324,000 | 259,200 | — | 8 / 4 / 3 |
+| 8 Banana | 3008 / 4008 | 486,000 | 259,200 | — | 12 / 4 / 5 |
+| 9 Pineapple | 3009 / 4009 | 648,000 | 345,600 | — | 24 / 4 / 9 |
+| 10 Coconut | 3010 / 4010 | — | 1,296,000 | — | 40 / 5 / 14 |
+| 11 Coffee | 3011 / 4011 | 1,458,000 | 777,600 | — | 60 / 5 / 20 |
+| 12 Blueberry | 3012 / 4012 | 648,000 | 972,000 | 518,400 | 12 / 4 / 5 |
+| 13 Cranberry | 3013 / 4013 | 972,000 | — | 518,400 | 24 / 4 / 9 |
+| 14 Frost flower | 3014 / 4014 | — | — | 43,200 | 40 / 5 / 14 |
+| 15 Clover | 3015 / 4015 | 43,200 | — | — | 40 / 5 / 14 |
 
 ### Why growers need other regions
 
@@ -1213,7 +1365,7 @@ Gaia Dragon needs 50 Plains clover and 10 Highlands frost flowers per meal. Levi
 
 [简体中文](MECHANICS.zh-CN.md#s39)
 
-Prices, rations and cycles apply to one animal. Add the breed number to 5000 for animals or 6000 for products. Each animal yields one unit per cycle. Multiply base blocks by 0.8, 1.0 or 1.5 for A, B or C in section 15 and round up.
+Prices, rations and cycles apply to one animal. Add the breed number to 5000 for animals or 6000 for products. Multiply base blocks by 0.8, 1.0 or 1.5 for A, B or C in §15 and round up. In QA-002 the base is one unit. [Weather](#production) and [hunger](#feeding) determine the actual zero, one or two units.
 
 | ID and breed | SEED | Feed | Units | Blocks |
 |---|---|---|---|---|
@@ -1229,11 +1381,11 @@ Prices, rations and cycles apply to one animal. Add the breed number to 5000 for
 | 9 Yak | 80 | Potato | 2 | 1,200 |
 | 10 Reindeer | 90 | Blueberry | 2 | 1,500 |
 
-Approve Wildlife to buy livestock. Stabling removes one unit from inventory and removal returns it. Feed is consumed up front. A Plains chicken consumes one wheat and yields an egg after 240 blocks.
+Approve Wildlife to buy livestock. Placement consumes one inventory unit. Removing a living animal returns it. A Plains chicken eats one wheat up front and is ready after 240 blocks. Clear weather at completion and no hunger penalty yield one egg.
 
 ### QA-002 · Three sheep in one pen
 
-On Emerald Plains, each sheep consumes two wheat and produces one wool after 750 blocks. The first sheep is fed at block N.
+Assume clear weather at each finish and no hunger penalty. Each Plains sheep eats two wheat and yields one wool after 750 blocks. The first sheep is fed at block N.
 
 | Position in pen | Fed at block | First collection block | State at N+750 |
 |---|---|---|---|
@@ -1243,7 +1395,7 @@ On Emerald Plains, each sheep consumes two wheat and produces one wool after 750
 
 The first sheep can be fed again immediately after collection. The other two collection blocks stay the same.
 
-> Collect the selected animal’s output before feeding it again or removing it. Empty all three pens before switching farms.
+> If the animals finish on different game days, each uses the weather on its own finish day. Empty all three pens before switching farms.
 
 <a id="s40"></a>
 
@@ -1251,20 +1403,25 @@ The first sheep can be fed again immediately after collection. The other two col
 
 [简体中文](MECHANICS.zh-CN.md#s40)
 
-An activated wallet calls scout. Each plot harvest adds one to that wallet and farm type ID. Level starts at one and increases every 25 harvests up to 15. Distinct planted varieties count, including ripe crops left in place.
+QA-002 records one successful harvest per living plot collected, keyed by wallet and farm type ID. Level is `min(15, 1 + floor(harvests / 25))`. `Wildlife.conditions` counts distinct living crops, including ripe ones left standing. Crops killed by drought or weather are excluded.
 
-    period = floor(block.number / 300)       phase = period mod 12
+**Scouting periods and game phases use separate clocks.** Periods follow absolute block height. Phases start at dawn on the round’s [world clock](#world-clock).
 
-| Tier | Phase | Additional gate |
-|---|---|---|
-| Common, Rare | 0–11 | Harvest and diversity gates in section 16 |
-| Epic | 0–2 | Morning |
-| Legendary | 0–1 | Early morning |
-| Mythic | 0 | Clearing dawn, ripe regional specialty |
+- `period = floor(block.number / 300)`
+- `phase = floor(((block.number − epochBlock) mod 900) / 75)`
+
+| Highest tier | Eligible phases | Block within day | Additional conditions |
+|---|---|---|---|
+| Common, Rare | 0–11 | 0–899 | Harvest and diversity gates in [§16](#s16) |
+| Epic | 0–2 | 0–224 | Any weather |
+| Legendary | 0–1 | 0–149 | Any weather |
+| Mythic | 0 | 0–74 | Clear today, rain or thunderstorm yesterday, ripe local specialty present |
+
+Day one cannot qualify as clear after rain because it has no preceding day. The ripe specialty must be Plains clover, coastal coconut or Highland frost flower. Each qualifying dawn gives about two minutes and 30 seconds to scout with Mythic eligibility. Encounter and taming outcomes still require separate random draws.
 
 One scout per wallet per period. Eligible scouts have a 20% encounter chance, then draw among eligible weights. With all tiers open a Mythic appears on 0.2% of scouts. If only Common and Rare qualify, Rare appears on about 5.88% of scouts.
 
-> Timing, levels, weather and odds are test settings. Phase zero simulates clearing rain. A miss, escape, expiry cleanup or taming starts a 300-block cooldown.
+> Scouting locks the region, highest eligible tier and generation when the transaction is included. A miss, escape, expiry cleanup or successful tame starts a 300-block cooldown.
 
 <a id="s41"></a>
 
@@ -1296,6 +1453,8 @@ A feed accepted before expiry may settle later. After 600 blocks, retry signals 
 
 [简体中文](MECHANICS.zh-CN.md#s42)
 
+**Replay conditions**　The original script used the earlier durations. The [QA-002 test](https://github.com/kKAqua/Blockshire/blob/2c2a88d6efafbe93e07907ace5d5c7052ae7c591/contracts/test/Mythic.t.sol) advances blocks using the new durations and finds a clear dawn after rain under alternating weather and fixed yields. The quantities below check the ledger. The number of plantings can vary under regional weather.
+
 The Plains grower equips Fenrir and the Highlands grower equips Void. The test buys, plants and harvests through normal interfaces without editing counters or balances.
 
 | Step | Verified outcome |
@@ -1309,7 +1468,7 @@ The Plains grower equips Fenrir and the Highlands grower equips Void. The test b
 
     Fenrir   5% × 1.15 = 5.75%        Void   25% × 1.10 = 27.5%
 
-Highlands wheat reaches 127.5 of 225 after 100 blocks. The sender loses the bonus. The recipient gains it only from receipt onward.
+Highland wheat gains 127.5 points over 100 blocks. The original target was 225 and the QA-002 target is 148,500. The sender loses the bonus and the recipient gains it from the transfer block onward.
 
 > A chosen successful random input exercises the full path. This run cannot estimate live taming frequency.
 
@@ -1319,7 +1478,7 @@ Highlands wheat reaches 127.5 of 225 after 100 blocks. The sender loses the bonu
 
 [简体中文](MECHANICS.zh-CN.md#s43)
 
-Deploy Genesis, read homestead(), then deploy Wildlife and verify its farm and random source. The Homestead owner links Wildlife once. This module can consume crops and livestock, issue animals and products, and check transfers.
+In the first round, Genesis created Homestead. QA-002 creates them separately. The Genesis owner calls `linkHomestead` once to verify and bind the farm, SEED, treasury and owner. The Homestead owner links the matching Wildlife once through `linkWildlife`. Each new round needs its own addresses and ABI.
 
 | Calls | Purpose |
 |---|---|
@@ -1332,7 +1491,18 @@ Deploy Genesis, read homestead(), then deploy Wildlife and verify its farm and r
 | recycle | Burn an owned pet for SEED. A shortfall reverts the transaction. |
 | nextGeneration | The owner advances the edition with the same roster. |
 
-**QA-002 integration**　Pen and position indices both run from 0 to 2. Read each position with `animalAt` and refresh it on `AnimalSlotChanged`. Check occupancy before reading the breed and timer. Breed 0 means chicken. With multiple animals, the legacy `pens` getter returns a zero ready block regardless of individual progress. See the [contract calls and tests](https://github.com/kKAqua/Blockshire/blob/732a49b2290f82f4587dcc773847277c89b1c077/contracts/QA-002.md).
+**QA-002 integration**　Pen and position indices both run from 0 to 2. Read each position with `animalAt` and refresh it on `AnimalSlotChanged`. Check occupancy before reading the breed and timer. Breed 0 means chicken. With multiple animals, the legacy `pens` getter returns a zero ready block regardless of individual progress. See the [contract calls and tests](https://github.com/kKAqua/Blockshire/blob/2c2a88d6efafbe93e07907ace5d5c7052ae7c591/contracts/QA-002.md).
+
+### QA-002 · Reading the world and production results
+
+| Query | Calls and interpretation |
+|---|---|
+| World time | `Homestead.epochBlock()` gives the origin and `calendarAt(height)` gives the calendar. `currentWorld(farmId)` and `worldAt(farmId,height)` include weather and the clearing-after-rain flag. |
+| Weather | `weatherWeights(climate,season)` and `weatherForDay(climate,dayIndex)`. Climates 1–3 are Plains, Coast and Highlands. Seasons 0–3 run from spring to winter. Weather 0–3 is clear, rain, thunderstorm and snow. |
+| Crops | In [`Homestead`](https://github.com/kKAqua/Blockshire/blob/2c2a88d6efafbe93e07907ace5d5c7052ae7c591/contracts/src/Homestead.sol), `inspect` returns growth, moisture and maturity. `cropOutcome` and `CropResolved` report death and actual units. |
+| Livestock | In the [ranch interface inherited by `Wildlife`](https://github.com/kKAqua/Blockshire/blob/2c2a88d6efafbe93e07907ace5d5c7052ae7c591/contracts/src/Ranch.sol), `feedInterval` gives the care interval. `animalOutcome(player,slot,position)` returns the last feeding or placement block, hunger, resolution, weather, units and death. Confirm settlement with `AnimalResolved`. |
+
+Read calls leave balances unchanged. While `resolved` is false, weather and quantity are placeholders. Use `harvest` for crops and `collectAt` for livestock to settle a cycle. The clear-weather code also serves as a placeholder for fatal drought or starvation. No per-block transaction is required.
 
 Homestead funds crop buybacks and Wildlife funds pet buybacks from separate reserves. Public testing still needs randomness, outage recovery, permission and budget checks.
 
@@ -1392,6 +1562,8 @@ A counter tracks departures per wallet and ID. Partial fills advance the corresp
 [简体中文](MECHANICS.zh-CN.md#s46)
 
 A Plains grower spends 170 SEED on 34 seeds and harvests 102 wheat. The seller lists 100 at 3 SEED per unit. The buyer takes 40 and the seller cancels the rest. Amounts are in SEED.
+
+This example assumes three units per harvest. In QA-002, check the actual inventory balance before listing.
 
 | Step | Seller | Buyer | Treasury | Open units |
 |---|---|---|---|---|
@@ -1480,6 +1652,8 @@ First-edition characters, houses, farms and pets remain Genesis in each round. S
 
 > Rounds on one chain share its block height. Wheat keeps growing and orders and feeding windows expire. Restoring a local farm requires saved chain state as well as its addresses.
 
+Each QA-002 round starts its calendar at its own `epochBlock`. The same height may correspond to different seasons and weather in different rounds. Switching rounds leaves drought and hunger timers running on the original farm.
+
 <a id="s50"></a>
 
 ## 50　Finding the right farm
@@ -1522,6 +1696,8 @@ Selection updates a local manifest. Clients should separate balances by chain, r
 
 Draws and encounters can both use local ID 1. The relay pairs the calling contract with its ID to find the provider request. Only the bound Genesis and Wildlife contracts can request a word. Only the configured wrapper can return it.
 
+QA-002 computes daily weather, production deaths and fractional rounding through [on-chain rules](#production). They consume no relay requests and are unaffected by callback retries.
+
 | State | Meaning | Next step |
 |---|---|---|
 | Pending | No word yet. | Wait with the slot reserved. |
@@ -1541,6 +1717,8 @@ Anyone may top up the relay. Its owner may withdraw unused test ETH and cannot e
 ## 52　Two rounds with the same wallet
 
 [简体中文](MECHANICS.zh-CN.md#s52)
+
+**Historical record**　The following counts and balances belong to the original multi-round script. For QA-002’s separate contract creation steps see the [round notes](https://github.com/kKAqua/Blockshire/blob/2c2a88d6efafbe93e07907ace5d5c7052ae7c591/contracts/QA-002.md#deployment-bootstrap) and [test scope in §32](#qa002-tests).
 
 On local Anvil, round A left one draw pending. The same wallet activated in round B and finished its draw first. The local simulator supplied both words.
 
