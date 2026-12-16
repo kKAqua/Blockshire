@@ -8,6 +8,14 @@
       "value": "Genesis"
     },
     {
+      "trait_type": "Generation ID",
+      "value": 1
+    },
+    {
+      "trait_type": "Design ID",
+      "value": "3005"
+    },
+    {
       "trait_type": "Category",
       "value": "Seed"
     },

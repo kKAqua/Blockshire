@@ -4,7 +4,7 @@
 
 **v0.10  /  2026-12-15  /  Base Sepolia 测试网部署版**
 
-**QA-002 · 2026-12-17 机制增补（本地验证，尚未部署）**　[五个系列](#collections) · [世代标签](#generation) · [链上属性](#onchain-traits) · [日夜与四季](#world-clock) · [区域天气](#regional-weather) · [作物周期](#s11) · [浇水](#watering) · [产量与死亡](#production) · [喂食](#feeding) · [侦察](#s40) · [验证记录](#qa002-tests)
+**QA-002 · 2026-12-17 机制增补（本地验证，尚未部署）**　[五个系列](#collections) · [世代与首铸](#generation) · [限量抽取](#draw-coverage) · [链上属性](#onchain-traits) · [日夜与四季](#world-clock) · [区域天气](#regional-weather) · [作物周期](#s11) · [浇水](#watering) · [产量与死亡](#production) · [喂食](#feeding) · [侦察](#s40) · [验证记录](#qa002-tests)
 
 **QA-002 · 2026-12-16 视觉定稿**　[卡包](#s05) · [NFT 图像与属性](#s06) · [房屋与室内](#s09) · [农场](#s10) · [牧场入口](#ranch-gate) · [操作](#s24) · [素材库](../art/qa-002/README.md)
 
@@ -107,7 +107,7 @@ Blockshire 把角色、小屋、农场和宠物放进玩家的钱包。每个种
 
 已定规则指项目已选定的产品约束。标有“提案”或“示例”的整张表及公式用于测试平衡，发布前可调整。尚缺参数的功能以“待定”标明。第 32–56 节列明已验证的功能与测试条件。
 
-**增补范围**　资产、生产、照料与侦察按 [QA-002 合约 b965cd2](https://github.com/kKAqua/Blockshire/tree/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/src) 说明。浏览器试玩使用本地计时和示例资产。已部署的 QA-001 仍按原合约运行，见[第 53–56 节](#s53)。[增补前的白皮书](https://github.com/kKAqua/Blockshire/blob/44f4e2bd2272e05474af19202722dbff4d1bc206/docs/MECHANICS.zh-CN.md)保留原周期、报价和全部算例。
+**增补范围**　资产、生产、照料与侦察按 [QA-002 合约 655680d](https://github.com/kKAqua/Blockshire/tree/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/src) 说明。浏览器试玩使用本地计时和示例资产。已部署的 QA-001 仍按原合约运行，见[第 53–56 节](#s53)。[增补前的白皮书](https://github.com/kKAqua/Blockshire/blob/44f4e2bd2272e05474af19202722dbff4d1bc206/docs/MECHANICS.zh-CN.md)保留原周期、报价和全部算例。
 
 > 测试网络为 Base Sepolia，入场使用模拟币。分钟数按每块 2 秒估算，结算以区块为准。
 
@@ -165,7 +165,7 @@ flowchart TD
 
 ### 第十三个名额归谁
 
-合约同时核算已分配角色和已付费待抽取名额。剩最后一席时，两名玩家即使同时授权，也只有链上先成功激活者占位。另一笔激活回滚。新世代开启前暂停新收费。
+合约同时核算已分配角色和已付费待抽取名额。剩最后一席时，两名玩家即使同时授权，也只有链上先成功激活者占位。另一笔激活回滚。创世席位用完即停止本轮新激活。新增资产世代不会增加激活名额。
 
     assigned + reserved ≤ 13
 
@@ -192,7 +192,7 @@ flowchart TD
 
 ### 三种卡池如何分配
 
-角色从剩余集合均匀无放回抽取。初始指定角色概率为 1/13，剩五名时，若目标仍在池中则为 1/5。房屋与农场按类型权重抽取，允许不同玩家获得相同类型。本地版两类资产各设 13 份额度。
+角色从剩余集合均匀无放回抽取。初始指定角色概率为 1/13，剩五名时，若目标仍在池中则为 1/5。房屋与农场按类型权重抽取，允许不同玩家获得相同类型。两类创世资产各限 13 份。剩余抽数等于未出款数时，只抽未出款，详见[各代限量抽取](#draw-coverage)。
 
 ### 异常恢复提案
 
@@ -232,11 +232,11 @@ SEED 是结算币。种子与收获物使用不同的道具 ID。野生怪物是
 | Houses · ERC-1155 | 0–2 | 小木屋、洋房、神秘树屋 |
 | Farms · ERC-1155 | 0–2 | 翠绿平原、阳光海岸、霜雪高地 |
 | FarmItems · ERC-1155 | 种子 3000–3015，收获物 4000–4015，牧场动物 5000–5010，畜产品 6000–6010，肥料 7000 | 55 种按类型和数量管理的库存资产 |
-| Wildlife · ERC-721 | 领取时从 1 递增 | 以物种查找图像，以 tokenId 区分个体 |
+| Wildlife · ERC-721 | 领取时从 1 递增 | 以世代和款式 ID 查找图像，以 tokenId 区分个体 |
 
 在指定链与轮次内，用 **Collection 合约地址和 Token ID** 确认资产。例子中，`Houses #0` 是小木屋，`Farms #0` 是翠绿平原。二者独立记录余额、授权和挂单。对房屋市场的授权不会同时授权农场。
 
-[QA-002 素材库](../art/qa-002/nft/)收录 89 份展示文件，包括 15 份按物种共用的宠物说明。图鉴不代表已铸造或持有。[QA-001 旧图鉴](../art/game-v1/nft/)保留原编号，首轮合约没有配置这些 IPFS 地址。
+[QA-002 素材库](../art/qa-002/nft/)收录 89 份展示文件，包括 15 份按款式共用的创世宠物说明。图鉴不代表已铸造或持有。[QA-001 旧图鉴](../art/game-v1/nft/)保留原编号，首轮合约没有配置这些 IPFS 地址。
 
 ### QA-002 · 卡面如何读取属性
 
@@ -248,22 +248,22 @@ SEED 是结算币。种子与收获物使用不同的道具 ID。野生怪物是
 
 ### QA-002 · 哪些属性决定游戏结果
 
-**单件资产有哪些加成？** 调用该系列的 `traits(tokenId)`，或统一调用 `Genesis.assetTraits(collection, tokenId)`。返回类别、世代号、世代标签、类型或物种、气候、效果和加成基点。1,000 基点等于 10%。未铸造或已销毁的 ERC-721 查询会回滚。已登记的 ERC-1155 类型即使流通量为零也能查。
+**单件资产有哪些加成？** 调用该系列的 `traits(tokenId)`，或统一调用 `Genesis.assetTraits(collection, tokenId)`。返回类别、世代号、世代标签、款式 ID、类型或物种与气候。完整加成见 `bonuses`，包括生长、首次浇水、施肥、海岸生长、驯服与宠物增幅。对角色、房屋、农场和宠物，`effect` 与 `bonusBps` 只预览首个非零效果。1,000 基点等于 10%。未铸造或已销毁的 ERC-721 查询会回滚。已登记的 ERC-1155 类型即使流通量为零也能查。
 
-**当前玩家实际生效多少？** 调用 `Homestead.activeEffects(player)`，依次获得生长倍率、已计入生长倍率的宠物贡献、首次浇水进度、施肥进度和驯服倍率，单位均为基点。生长和驯服倍率包含 10,000 的基数。单块田地能否继续照料须结合 `inspect` 判断。例如，Marina 固有海岸生长加成为 1,200 基点。无宠物时，在平原装配她的生长倍率为 10,000，换到海岸则为 11,200。
+**当前玩家实际生效多少？** 调用 `Homestead.activeEffects(player)`，依次获得生长倍率、已计入生长倍率的宠物贡献、首次浇水进度、施肥进度和驯服倍率，单位均为基点。生长和驯服倍率包含 10,000 的基数。单块田地能否继续照料须结合 `inspect` 判断。例如，Marina 固有海岸生长加成为 1,200 基点。无宠物和其他加成时，在平原装配她的生长倍率为 10,000，换到海岸则为 11,200。
 
 | 需要确认的属性 | 链上依据 |
 |---|---|
-| 角色身份、世代、种族、当前装配 | `GenesisCharacters.identity`、`Homestead.raceName`、`equipped` 与 `raceOf`。13 个种族中已有 [6 项天赋](#s31)生效。 |
+| 角色身份、世代、种族、当前装配 | `GenesisCharacters.identity`、`Homestead.raceName`、`equipped` 与 `raceOf`。13 位创世角色中已有 [6 项天赋](#s31)生效。 |
 | 房屋或农场、世代、气候 | `Homestead.propertyInfo(kind, id)`。农场气候决定适种与适养范围。 |
 | 种价、成熟期、补水间隔、饲料与周期 | `Homestead.crops`、`duration`、`waterInterval` 及 `Wildlife.breeds`、`cycle`、`feedInterval`。 |
-| 宠物物种、世代、初始驯服者及增益 | `Wildlife.pets` 与钱包合计增益 `boost`。 |
+| 宠物物种、世代、初始驯服者及增益 | `AttributeRegistry.petDesignOf(id)`、`Wildlife.pets` 与钱包合计增益 `boost`。 |
 
 ### JSON 里的加成如何理解
 
-[角色 Aster](../art/qa-002/nft/metadata/GenesisCharacters/0.json)的 `Effect` 为 `Growth`，`Bonus (bps)` 为 500，装配后作物生长速度增加 5%。[Elowen](../art/qa-002/nft/metadata/GenesisCharacters/1.json) 的 2,000 基点作用于首次浇水的进度增量，使 10% 变为 12%。[大地幼龙](../art/qa-002/nft/metadata/Wildlife/1/5.json)持有时贡献 25%，若装配 Void，该贡献变为 27.5%。JSON 只记录大地幼龙自身的 25%。无已实装加成的角色和房屋显示 `None` 与 0。农场记录气候，作物种子和动物另列各气候下的周期。
+[角色 Aster](../art/qa-002/nft/metadata/GenesisCharacters/0.json)的 `Effect` 为 `Growth`，`Bonus (bps)` 为 500，装配后作物生长速度增加 5%。[Elowen](../art/qa-002/nft/metadata/GenesisCharacters/1.json) 的 2,000 基点作用于首次浇水的进度增量，使 10% 变为 12%。[大地幼龙](../art/qa-002/nft/metadata/Wildlife/1/5.json)持有时贡献 25%，若装配 Void，该贡献变为 27.5%。JSON 只记录大地幼龙自身的 25%。尚无加成的创世角色和创世房屋显示 `None` 与 0。农场记录气候，作物种子和动物另列各气候下的周期。
 
-Genesis 所有者可用 `setBaseURI(collection, uri)` 单独更新一个系列的展示目录。角色文件按十进制 ID 命名，宠物按世代和物种取文件，ERC-1155 按 64 位小写十六进制 ID 命名。初始路径为空，合约直接返回链上生成的 JSON。清空路径可恢复该模式。**外部文件被改写或离线时，钱包展示可能错误或缺失，合约仍使用链上记录结算。**
+Genesis 所有者可用 `setBaseURI(collection, uri)` 单独更新一个系列的展示目录。角色文件按十进制 ID 命名，宠物按世代和款式 ID取文件，ERC-1155 按 64 位小写十六进制 ID 命名。初始路径为空，合约直接返回链上生成的 JSON。清空路径可恢复该模式。**外部文件被改写或离线时，钱包展示可能错误或缺失，合约仍使用链上记录结算。**
 
 > 累计采摘按钱包和农场 ID 记录，牧场栏位按钱包管理。出售一座同型号农场只转移资产份额，历史收获、装饰布局和订单继续归原玩家。
 
@@ -275,24 +275,53 @@ Genesis 所有者可用 `setBaseURI(collection, uri)` 单独更新一个系列�
 
 <a id="generation"></a>
 
-每个系列沿用自己的合约。链上世代号决定 `Generation` 标签。第一代显示 **Genesis**，第二代显示 **2nd Gen**，第三代显示 **3rd Gen**。转让、换装和更换图片都不改变链上世代。首次发行的 55 种库存也标为 Genesis。
+### 世代身份与链上权益
 
-角色在铸造时确定世代和种族，房屋与农场在登记类型时确定世代，宠物在发起侦察时锁定世代。即使领取时已开放下一代，宠物仍属于侦察时的世代。
+每个系列沿用自己的合约。核对网络和部署轮次后，用合约地址与 Token ID 查询 `Genesis.generationOf(collection,id)`，返回永久的世代号和展示标签。链上的 `uint32 generation` 从 1 开始。转让、换装、替换图片、修改 BaseURI 和开启下一代都不会改写已发行 NFT 的世代。
 
-| 类别 | Genesis | 下一代 | 约束 |
-|---|---|---|---|
-| 角色 | #0–12 | #13 起 | 种族 ID 0–12 |
-| 房屋 | #0–2 | 从 #3 继续 | 装配 1 栋 |
-| 农场 | #0–2 | 从 #3 继续 | 装配 1 座 |
-| 宠物 | 独立递增 | 延续编号 | 共用 3 槽 |
+| 链上世代号和 JSON 的 `Generation ID` | 钱包与前端的 `Generation` |
+|---:|---|
+| 1 | Genesis |
+| 2 | 2 |
+| 3 | 3 |
+| 4 及以上 | 原数字的十进制字符串 |
 
-### 房型数量与发行额度
+前端展示标签，权益判断使用数值。比如，要核验当前持有人是否持有指定的创世房屋，调用 `Genesis.holdsGeneration(player,houses,id,1)`。ERC-721 核对当前所有者，ERC-1155 核对余额是否大于零。已登记但没有持有量的房型也能查到属性。实际发放权益时还要限定符合条件的系列，另行记录领取情况。55 种首发库存也显示 Genesis，但不参与分代计数。
 
-房屋和农场通过 `registerProperty(kind, generation, climate)` 各自分配下一个类型编号，无需预留号段。如果新增 200 种房屋，可依次取得 Houses #3–202。下一种农场仍为 Farms #3。登记款式不消耗发行额度，实际发行时由 `issueProperty` 扣减该类别、该世代的剩余额度。
+### 每代先定数量，首铸完成后换代
 
-本轮创世激活名额为 13 席，每席可各领取一名角色、一栋房屋和一座农场，因此三个类别各自最多发行 13 份。角色每个种族一名，房屋三款合计 13 份，农场三款合计 13 份。后续世代单独设置额度。15 种宠物通过驯服获得，无全局供应上限。
+角色、房屋、农场和宠物自 Genesis 起独立推进。每代的数量一经确认就锁定。**登记、抽中、铸造是三个不同的步骤。** 只有成功铸造才增加完成数。交易回滚不计数，转让和回收也不会释放已用名额。
 
-> 示例装配为 Genesis #2、第二代房屋、Genesis 平原农场和三只不同世代宠物。未来系列名称 Awakening、Odyssey 和 Eternity 仅供讨论。
+| 系列 | Genesis 数量 | 何时计入完成数 | 编号规则 |
+|---|---:|---|---|
+| 角色 | 13 个 | 每铸造一个新个体计 1 个，同款也计 | #0–12，后续从 #13 起 |
+| 房屋 | 3 款 | 每款首次铸造计 1 款，同款增发不计 | #0–2，后续从 #3 起 |
+| 农场 | 3 款 | 每款首次铸造计 1 款，同款增发不计 | #0–2，后续从 #3 起 |
+| 宠物 | 15 款 | 每款首次成功领取计 1 款，同款驯服不重复计 | 个体 ID 连续，每代的款式 ID 从 1 起 |
+
+1. 在同一区块读取 `AttributeRegistry.latest(category)` 和 `edition(category,generation)`。若完成数小于本代数量，新登记的款式仍属于本代。款式已经登满但尚未全部首铸时，只能继续完成铸造。
+2. 达标后，下一次新增必须重新输入本代数量，合约自动把世代号加 1。数量须为正整数，不能提前开代、跳号或扩充旧代。最后一次首铸仍归原代。[前端辅助函数](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/scripts/generations.mjs)用 `needsQuantity` 标明何时应提示输入。
+3. 房屋与农场各自连续分配编号。例如二代房屋新增 200 款，获得 Houses #3–202，下一款农场仍可为 Farms #3。旧款按原代的发行规则继续发放，独立于新款。
+
+<a id="draw-coverage"></a>
+
+### 各代限量抽取如何避免漏款
+
+**款式数 N 决定何时可以换代，总抽数 M 决定最多发行多少份。** 每个限量随机发行的房屋或农场世代分别设置 N、M 和各款正权重。M 至少为 N，所有款式的权重均已登记才能开抽。Genesis 有 13 个激活席位，房屋和农场各自为 3 款、13 份，初始权重分别是 70/25/5 和 34/33/33。后续各代可自行设置这三个参数。
+
+- 剩余抽数大于未出款数时，在全部款式中按权重抽取，允许重复。
+- **剩余抽数等于未出款数时，只在未出款中按原相对权重抽取。** 若总抽数等于款式数，从第一抽开始就不会重复。
+- 抽中的结果占用一份，领取时消耗该款预留份额。若全部款式已首铸，余下的重复份额可以在下一代开启后继续按原代领取。
+
+例如二代设 5 款、8 份。如果前 4 抽都中了 A，剩下 4 抽就一定分别抽到 B、C、D、E，顺序由随机数决定。若 E 无人领取，此时已抽到 5 款，首铸进度却只有 4/5，仍不能开三代。三代可以重新设置款式数、份数和权重。示例数字不代表发行计划。
+
+这条规则保证抽满后覆盖所有款式。它无法代替玩家领取。直接发行和宠物驯服没有固定的最后一抽，仍需每款实际首铸。后续限量发行合约负责验证随机来源、绑定领取人并防止重复请求。详见[发行流程与接口](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/GENERATIONS.md#draw-coverage)。
+
+### 新款如何增加固有属性
+
+管理者在 `AttributeRegistry` 按类别、世代和款式 ID 追加登记。每条记录只能写入一次。例如，Genesis 的 Aster 保留 500 基点生长加成。后代同种族的新角色可以单独登记 800 基点生长和 1,500 基点施肥加成，旧角色的权益保持不变。`GameEngine` 读取链上记录结算。已有加成可以重新组合。新结算逻辑需要另外实现和验证，登记只读扩展不会改写现有结算。
+
+> 装配可跨代组合，例如 Genesis 角色 #2、二代房屋、Genesis 平原农场和三只不同世代的宠物。
 
 <a id="s08"></a>
 
@@ -342,7 +371,7 @@ Genesis 所有者可用 `setBaseURI(collection, uri)` 单独更新一个系列�
 
 ### 三种房型，九个可进入的房间
 
-| 房型 | ID | 楼层 | 房间数 | 首轮权重提案 | 储物格提案 |
+| 房型 | ID | 楼层 | 房间数 | 创世初始权重 | 储物格提案 |
 |---|---|---:|---:|---:|---:|
 | [小木屋](../art/qa-002/estate/1000.webp) | #0 | 1 | 1 | 70% | 30 |
 | [洋房](../art/qa-002/estate/1001.webp) | #1 | 2 | 3 | 25% | 60 |
@@ -382,7 +411,7 @@ Genesis 所有者可用 `setBaseURI(collection, uri)` 单独更新一个系列�
 | #1 | 阳光海岸 | 椰风牧场 | 落潮秘窟 |
 | #2 | 霜雪高地 | 雪松牧场 | 极光遗迹 |
 
-玩家调用 [`Homestead.equip(2, farmId)`](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/src/Equipment.sol) 装配农场。合约检查钱包是否已激活、资产类型是否为农场、该 ID 的余额是否大于零。更换农场还要通过[占用检查](#s34)。
+玩家调用 [`Homestead.equip(2, farmId)`](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/src/Equipment.sol) 装配农场。合约检查钱包是否已激活、资产类型是否为农场、该 ID 的余额是否大于零。更换农场还要通过[占用检查](#s34)。
 
 进入游戏、切换钱包、装配确认或收到当前钱包的 `SlotChanged(player, kind, occupied, id)` 时，读取 `Homestead.equipped(player)`。先检查 `hasFarm`，为真时再读取 `farm`。编号 0 代表翠绿平原。未装配时关闭三个入口，读取失败时提示重试。
 
@@ -403,7 +432,7 @@ Genesis 所有者可用 `setBaseURI(collection, uri)` 单独更新一个系列�
 
 [English](MECHANICS.en.md#s10)
 
-QA-002 中，每个钱包装配任一创世农场后，都有 **9 个作物槽和 9 个动物槽**。动物槽分成 [3 个围栏，每栏 3 个位置](#s15)。气候影响生产周期和适养动物。表中权重用于首轮本地合约测试。QA-002 浏览器试玩对三座农场等概率取样。
+QA-002 中，每个钱包装配任一创世农场后，都有 **9 个作物槽和 9 个动物槽**。动物槽分成 [3 个围栏，每栏 3 个位置](#s15)。气候影响生产周期和适养动物。表中是本地合约创世抽取的初始权重。QA-002 浏览器试玩对三座农场等概率取样。
 
 | 属性 | 翠绿平原 | 阳光海岸 | 霜雪高地 |
 |---|---|---|---|
@@ -467,13 +496,13 @@ QA-002 中，每个钱包装配任一创世农场后，都有 **9 个作物槽�
 | #1 阳光海岸 | 夏 | 70% | 20% | 10% | 0% |
 | #2 霜雪高地 | 四季 | 50% | 20% | 0% | 30% |
 
-[世界时钟](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/src/WorldClock.sol)以合约地址、链 ID、气候和日序号计算 `keccak256(abi.encode(address(this), block.chainid, climate, dayIndex)) % 100`，依次按雨、雷雨、雪、晴划分区间。玩家可提前查询天气。降水按[每日清晨](#watering)补水，产出按[完成区块](#production)结算，侦察另查[雨后转晴](#s40)。
+[世界时钟](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/src/WorldClock.sol)以合约地址、链 ID、气候和日序号计算 `keccak256(abi.encode(address(this), block.chainid, climate, dayIndex)) % 100`，依次按雨、雷雨、雪、晴划分区间。玩家可提前查询天气。降水按[每日清晨](#watering)补水，产出按[完成区块](#production)结算，侦察另查[雨后转晴](#s40)。
 
 ### 一个跨区订单如何形成
 
 大地幼龙一次投喂需要 50 份四叶草与 10 份只能在高地种出的冰晶花。玩家可通过市场购买缺少的材料。第 47 节列出双方的 SEED 账本。
 
-> 13 次独立农场抽取下，某一个 33% 气候完全缺席的概率为 0.67¹³，约 0.55%。测试应观察区域是否实际有人生产，以及高门槛材料能否取得。
+> QA-002 创世农场按[限量抽取规则](#draw-coverage)完成 13 抽后，三个气候一定都已抽到。若有人尚未领取或尚未开始生产，某个区域的材料仍可能短缺。
 
 <a id="s11"></a>
 
@@ -1144,7 +1173,8 @@ NPC 订单要求限期交付指定作物。房屋升级和土地扩建消耗 SEE
 | 模块提案 | 责任及长期约束 |
 |---|---|
 | AccessManager / Treasury | 币种配置、准入、预留名额、实收记录 |
-| GenerationRegistry / Character | 分类与供应冻结、种族、世代和唯一身份 |
+| AttributeRegistry / DrawPool | 独立世代、不可覆盖的属性、首铸进度、各代限量抽取 |
+| GameEngine / GenesisCharacters | 读取链上属性结算、绑定角色身份与款式 |
 | SeedToken / GameAssets | SEED 余额、多份同类资产、批量清点 |
 | GachaManager / RandomnessProvider | 请求编号、结果锁定与重试 |
 | EquipmentManager / Housing | 装配上限、布局、转让校验 |
@@ -1163,7 +1193,7 @@ NPC 订单要求限期交付指定作物。房屋升级和土地扩建消耗 SEE
 
 [English](MECHANICS.en.md#s31)
 
-Aster、Elowen、Flint、Marina、Fenrir、Void 六项天赋已接入本地合约。其余七项为提案。
+Aster、Elowen、Flint、Marina、Fenrir、Void 六项天赋已接入本地合约。其余七项为提案。 后代角色可单独登记属性。角色、房屋和农场同类加成先相加，再对基数应用一次。海岸加成仅在海岸生效。宠物增幅作用于持有宠物的生长加成总和。单次浇水与施肥进度、最终驯服概率均不超过 100%。
 
 | 角色 | 天赋 | 提案作用范围 |
 |---|---|---|
@@ -1212,14 +1242,16 @@ QA-002 已有昼夜和天气结算。Nyx 的夜间加速、Luna 的额外收获�
 
 ### QA-002 · 合约与测试范围
 
-[提交 b965cd2](https://github.com/kKAqua/Blockshire/tree/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts) 在本地通过 15 组共 102 项 Solidity 测试，另有 3 项 JavaScript 生长计算检查通过。下列测试分别验证不同条件。
+[提交 655680d](https://github.com/kKAqua/Blockshire/tree/655680d363783293aa83adbbeb3a0ca6a516c254/contracts) 在本地通过 19 组共 118 项 Solidity 测试、3 项 JavaScript 生长计算检查和 7 项部署、钱包及图鉴集成测试。下列测试分别验证不同条件。
 
 | 核对内容 | 验证方式 |
 |---|---|
-| [五个系列](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/test/Collections.t.sol)与[展示文件](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/scripts/rounds.test.mjs) | 验证同号隔离、200 种新房型和跨代装配。把 Aster 的 JSON 加成从 500 改为 9,999 基点，链上仍返回 500。相同起点经过 100 个区块，两次进度均相当于 105 个普通区块。 |
-| [世界时间与元数据](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/test/WorldClock.t.sol) | 检查日夜、跨季、跨年、三地天气权重、同区一致性，以及修改展示路径后角色、天气和生长参数是否保持不变。 |
-| [天气与照料](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/test/ProductionWeather.t.sol) | 用合约日历检查雨水、增减产、雷雨死亡、延迟采摘和动物饥饿。无雨测试单独验证缺水临界点。 |
-| [牧场](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/test/Ranch.t.sol)与[神话遭遇](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/test/Mythic.t.sol) | 验证逐只操作、材料消耗和雨后转晴门槛。部分账本测试用[固定产量与交替晴雨](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/test/Fixtures.sol)隔离天气变化。 |
+| [五个系列](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/test/Collections.t.sol)与[展示文件](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/scripts/rounds.test.mjs) | 验证同号隔离、200 种新房型和跨代装配。把 Aster 的 JSON 加成从 500 改为 9,999 基点，链上仍返回 500。相同起点经过 100 个区块，两次进度均相当于 105 个普通区块。 |
+| [独立分代](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/test/Editions.t.sol)与[限量抽取](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/test/EditionDraws.t.sol) | 验证二代 5 款 8 份、三代 2 款 2 份、200 款 250 抽、未领取与跨代补领。另用 256 组随机输入对照逐款累加的抽取结果。 |
+| [身份与属性](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/test/Generations.t.sol)及[宠物](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/test/Wildlife.t.sol) | 检查标签、持有状态和多项加成。宠物换代测试先模拟授权合约对 15 款首铸的通知，再在本地执行侦察、驯服和领取。 |
+| [世界时间与元数据](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/test/WorldClock.t.sol) | 检查日夜、跨季、跨年、三地天气权重、同区一致性，以及修改展示路径后角色、天气和生长参数是否保持不变。 |
+| [天气与照料](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/test/ProductionWeather.t.sol) | 用合约日历检查雨水、增减产、雷雨死亡、延迟采摘和动物饥饿。无雨测试单独验证缺水临界点。 |
+| [牧场](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/test/Ranch.t.sol)与[神话遭遇](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/test/Mythic.t.sol) | 验证逐只操作、材料消耗和雨后转晴门槛。部分账本测试用[固定产量与交替晴雨](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/test/Fixtures.sol)隔离天气变化。 |
 
 上述结果只覆盖本地合约逻辑。QA-002 尚未部署到 Base Sepolia，前端链上联调、真实回调和长期供需仍待验证。
 
@@ -1238,7 +1270,7 @@ QA-002 已有昼夜和天气结算。Nyx 的夜间加速、Luna 的额外收获�
 | 调用 | 链上结果 |
 |---|---|
 | requestDraw | 类别 0 角色、1 小屋、2 农场。锁定一次资格。 |
-| fulfill | 仅由指定随机源回调。小屋权重 70/25/5，农场 34/33/33。 |
+| fulfill | 仅指定随机源可回调。房屋和农场按[本代抽取规则](#draw-coverage)分配结果，创世初始权重分别为 70/25/5 与 34/33/33。 |
 | settleCharacters | 任何人可按请求顺序处理已回调的连续角色请求。 |
 | claim | 原钱包领取已锁定的结果。拒收时保留资格与结果。 |
 
@@ -1250,7 +1282,7 @@ QA-002 已有昼夜和天气结算。Nyx 的夜间加速、Luna 的额外收获�
 
 [English](MECHANICS.en.md#s34)
 
-角色、房屋、农场分别维护自己的发行世代。每一类的本地创世发行额度均为 13 份，房屋与农场额度分别由三种形态共享。后代系列由管理者指定发行合约及固定额度，关闭后无法再次发行。
+角色、房屋、农场、宠物按[各自的首铸进度](#generation)换代。创世角色、房屋、农场各有 13 份。后续角色和直接发行的房屋、农场由管理者通过 `Homestead.openSeries` 开代。限量随机发行走 `AttributeRegistry.openDrawSeries`。第二代起，这三类在达标后可以永久关闭该代发行。限量抽取还须全部领取。
 
 角色、房屋、农场的 #0 均可装配。每个槽位分别用 `hasCharacter`、`hasHouse`、`hasFarm` 记录占用状态。后代角色从 #13 递增，种族编号为 0–12。用第二代 Houses #3 替换 Genesis Houses #0 时，角色和农场继续生效。
 
@@ -1439,7 +1471,7 @@ QA-002 按钱包和农场类型 ID 记录成功采摘，每块存活作物收完
 
 每周期最多发起一次。先按 20% 判定遭遇，再按已开放档位权重抽取。五档全开时，单次遇到神话的概率为 20% × 1% = 0.2%。仅普通与稀有开放时，遇到稀有的概率约为 5.88%。
 
-> 侦察交易确认时锁定地区、最高可遇档位和世代。未命中、逃离、清理过期遭遇或驯服成功后冷却 300 块。
+> 侦察交易确认时锁定地区、最高可遇档位和当前图鉴版本。未命中、逃离、清理过期遭遇或驯服成功后冷却 300 块。
 
 <a id="s41"></a>
 
@@ -1451,7 +1483,7 @@ QA-002 按钱包和农场类型 ID 记录成功采摘，每块存活作物收完
 
 | 状态 | 操作 | 结果与限制 |
 |---|---|---|
-| Idle | scout | 锁定地区、最高档、世代。 |
+| Idle | scout | 锁定地区、最高档、当前图鉴版本。 |
 | Scouting | fulfill | 未命中则释放，命中开始倒计时。 |
 | Visiting | feed / expire | 到期前可投喂，到期后任何人可清理。 |
 | Feeding | fulfill | 食物已扣。失败后仅在还有次数和时间时可再喂。 |
@@ -1461,7 +1493,7 @@ QA-002 按钱包和农场类型 ID 记录成功采摘，每块存活作物收完
 
 ### 随机回调迟到时
 
-到期前提交并被合约接受的投喂可在到期后结算。600 块后可调用 retry，适配器记录原请求状态，不再扣料或购买随机数。世代切换只影响新遭遇。
+到期前提交并被合约接受的投喂可在到期后结算。600 块后可调用 retry，适配器记录原请求状态，不再扣料或购买随机数。新代款式全部登记后才启用新图鉴。侦察使用发起时的图鉴。同种多款共享该物种的出现概率，未新增款式的物种沿用旧款和对应世代。领取时绑定实际款式与世代。
 
 > 结果已到达但游戏接收失败时，任何人可用 deliver 重送。若服务始终未返回结果，农场与宠物槽可能持续锁定。
 
@@ -1471,7 +1503,7 @@ QA-002 按钱包和农场类型 ID 记录成功采摘，每块存活作物收完
 
 [English](MECHANICS.en.md#s42)
 
-**复现条件**　首轮脚本采用旧周期。QA-002 的[同一测试](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/test/Mythic.t.sol)按新周期推进区块，在晴雨交替、产量固定的测试环境中寻找雨后转晴的清晨。下列材料数量用于核对账本，实际天气下所需播种次数会变化。
+**复现条件**　首轮脚本采用旧周期。QA-002 的[同一测试](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/test/Mythic.t.sol)按新周期推进区块，在晴雨交替、产量固定的测试环境中寻找雨后转晴的清晨。下列材料数量用于核对账本，实际天气下所需播种次数会变化。
 
 平原玩家装备 Fenrir，高地玩家装备 Void。脚本按正常合约入口购买、种植和采摘，没有直接写入采摘计数或背包余额。
 
@@ -1496,7 +1528,7 @@ QA-002 按钱包和农场类型 ID 记录成功采摘，每块存活作物收完
 
 [English](MECHANICS.en.md#s43)
 
-首轮由 Genesis 创建 Homestead。QA-002 将两者分开创建，Genesis 所有者通过 `linkHomestead` 一次性核验并绑定本轮农场、SEED、金库和所有者。Homestead 所有者再通过 `linkWildlife` 一次性绑定对应的 Wildlife。新轮次须使用独立地址和 ABI。
+首轮由 Genesis 创建 Homestead。QA-002 由 Genesis 创建 AttributeRegistry 与 GameEngine，另行部署 Homestead，Genesis 所有者通过 `linkHomestead` 一次性核验并绑定本轮农场、SEED、金库和所有者。Homestead 所有者再通过 `linkWildlife` 一次性绑定对应的 Wildlife。新轮次须使用独立地址和 ABI。
 
 | 调用 | 用途 |
 |---|---|
@@ -1507,20 +1539,22 @@ QA-002 按钱包和农场类型 ID 记录成功采摘，每块存活作物收完
 | conditions / encounter | 读取刷新资格、请求和截止区块。 |
 | recipe / stats / slotsUsed | 确认投喂材料、概率、报价和占用。 |
 | recycle | 销毁持有的宠物并获得 SEED。资金不足则整笔回滚。 |
-| nextGeneration | 管理者递增后续宠物世代，沿用相同图鉴。 |
+| AttributeRegistry.openPetSeries / registerPet | 由 Homestead 所有者在本代完成后确认新代款式数，并逐款登记物种和生长加成。 |
 
-**QA-002 接入**　围栏编号和栏内位置均为 0–2。用 `animalAt` 读取每个位置，按 `AnimalSlotChanged` 事件刷新。先判断是否有动物，再读取品种和进度。编号 0 代表鸡。旧接口 `pens` 在栏内有多只动物时返回的时间值为 0，无法据此判断单只进度。详见[合约接口与测试](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/QA-002.md)。
+**QA-002 接入**　围栏编号和栏内位置均为 0–2。用 `animalAt` 读取每个位置，按 `AnimalSlotChanged` 事件刷新。先判断是否有动物，再读取品种和进度。编号 0 代表鸡。旧接口 `pens` 在栏内有多只动物时返回的时间值为 0，无法据此判断单只进度。详见[合约接口与测试](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/QA-002.md)。
 
 ### QA-002 · 查询世界和生产结果
 
 | 读取目标 | 接口与判读 |
 |---|---|
 | NFT 固有属性 | `Genesis.assetTraits(collection,id)` 或 `traits(id)`。世代与加成的解释见[第 6 节](#onchain-traits)。 |
+| 世代与持有 | `Genesis.generationOf` 与 `holdsGeneration`，见[第 7 节](#generation)。 |
+| 发行进度 | `AttributeRegistry.latest` 与 `edition` 分别查询最新代号和额度、已登记数、已完成数、累计铸造份数。`drawState` 查抽取进度，`drawPrize` 查每款权重、抽中与领取数。 |
 | 玩家生效值 | `Homestead.activeEffects(player)`。合计生长倍率已经包含宠物贡献。 |
 | 世界时间 | `Homestead.epochBlock()` 与 `calendarAt(height)` 返回时间起点与日历。`currentWorld(farmId)` 和 `worldAt(farmId,height)` 同时提供天气和雨后转晴标志。 |
 | 天气 | `weatherWeights(climate,season)` 与 `weatherForDay(climate,dayIndex)`。气候 1–3 依次为平原、海岸、高地。季节 0–3 为春夏秋冬，天气 0–3 为晴、雨、雷雨、雪。 |
-| 作物 | [`Homestead`](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/src/Homestead.sol) 的 `inspect` 返回生长、水分和成熟状态，`cropOutcome` 和 `CropResolved` 给出是否死亡及实际数量。 |
-| 动物 | [`Wildlife` 继承的牧场接口](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/src/Ranch.sol)中，`feedInterval` 给出照料间隔，`animalOutcome(player,slot,position)` 返回上次投喂或入栏区块、饥饿、能否结算、天气、数量和死亡状态。按 `AnimalResolved` 核对实际结算。 |
+| 作物 | [`Homestead`](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/src/Homestead.sol) 的 `inspect` 返回生长、水分和成熟状态，`cropOutcome` 和 `CropResolved` 给出是否死亡及实际数量。 |
+| 动物 | [`Wildlife` 继承的牧场接口](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/src/Ranch.sol)中，`feedInterval` 给出照料间隔，`animalOutcome(player,slot,position)` 返回上次投喂或入栏区块、饥饿、能否结算、天气、数量和死亡状态。按 `AnimalResolved` 核对实际结算。 |
 
 只读查询不会改写余额。`resolved` 为假时，天气与数量只是占位值。作物用 `harvest`，动物用 `collectAt` 完成本轮结算。严重缺水或饿死时返回的晴天枚举也是占位值。无需每块发送交易。
 
@@ -1738,7 +1772,7 @@ Base Sepolia 方案采用 Chainlink VRF v2.5，原生测试 ETH 按次支付。�
 
 [English](MECHANICS.en.md#s52)
 
-**历史记录**　下表保留首轮多轮测试脚本的交易数与余额。QA-002 拆分合约创建后的流程见[本轮说明](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/QA-002.md#deployment-bootstrap)，验证范围见[第 32 节](#qa002-tests)。
+**历史记录**　下表保留首轮多轮测试脚本的交易数与余额。QA-002 拆分合约创建后的流程见[本轮说明](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/QA-002.md#deployment-bootstrap)，验证范围见[第 32 节](#qa002-tests)。
 
 本地 Anvil 上先开 A 轮，留下一个未结算的角色请求，再开 B 轮。两轮都让同一钱包激活。先处理 B 轮，再回到 A 轮。随机值由本地模拟器指定。
 

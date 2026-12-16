@@ -4,7 +4,7 @@
 
 **v0.10  /  2026-12-15  /  Base Sepolia testnet edition**
 
-**QA-002 · Mechanics supplement, 17 December 2026 (tested locally, deployment pending)**　[Five collections](#collections) · [Generations](#generation) · [On-chain traits](#onchain-traits) · [Day, night and seasons](#world-clock) · [Regional weather](#regional-weather) · [Crop cycles](#s11) · [Watering](#watering) · [Yield and mortality](#production) · [Feeding](#feeding) · [Scouting](#s40) · [Test results](#qa002-tests)
+**QA-002 · Mechanics supplement, 17 December 2026 (tested locally, deployment pending)**　[Five collections](#collections) · [Generations](#generation) · [Finite draws](#draw-coverage) · [On-chain traits](#onchain-traits) · [Day, night and seasons](#world-clock) · [Regional weather](#regional-weather) · [Crop cycles](#s11) · [Watering](#watering) · [Yield and mortality](#production) · [Feeding](#feeding) · [Scouting](#s40) · [Test results](#qa002-tests)
 
 **QA-002 · Visual design approved 16 December 2026**　[Packs](#s05) · [NFT art and traits](#s06) · [Homes and rooms](#s09) · [Farms](#s10) · [Ranch entrance](#ranch-gate) · [Controls](#s24) · [Art library](../art/qa-002/README.md)
 
@@ -107,7 +107,7 @@ Players can start with the first session and use the catalogues to plan crops. I
 
 Design commitments describe intended product rules. Tables and formulas marked proposed or illustrative are inputs for balance testing. Open decisions require calibration. Sections 32–56 identify tested functions and conditions.
 
-**Scope**　Assets, production, care and scouting follow [QA-002 commit b965cd2](https://github.com/kKAqua/Blockshire/tree/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/src). The browser preview uses local timers and sample assets. The deployed QA-001 round continues under its original contracts, documented in [§§53–56](#s53). The [previous white paper](https://github.com/kKAqua/Blockshire/blob/44f4e2bd2272e05474af19202722dbff4d1bc206/docs/MECHANICS.en.md) preserves the original timings, quotes and examples.
+**Scope**　Assets, production, care and scouting follow [QA-002 commit 655680d](https://github.com/kKAqua/Blockshire/tree/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/src). The browser preview uses local timers and sample assets. The deployed QA-001 round continues under its original contracts, documented in [§§53–56](#s53). The [previous white paper](https://github.com/kKAqua/Blockshire/blob/44f4e2bd2272e05474af19202722dbff4d1bc206/docs/MECHANICS.en.md) preserves the original timings, quotes and examples.
 
 > Base Sepolia uses mock admission tokens. Timing estimates assume two seconds per block. The contracts use block numbers.
 
@@ -165,7 +165,7 @@ Each wallet pays 1 USDT or 1 USDC initially. Access stays with the wallet. After
 
 ### Who gets the last place?
 
-Count assigned characters and paid reservations together. If two wallets approve the last seat, only the first successfully executed activation secures it. The other activation reverts. Close new admissions until another generation opens.
+Count assigned characters and paid reservations together. If two wallets approve the last seat, only the first successfully executed activation secures it. The other activation reverts. Once the Genesis seats are taken, new admissions stop for this round. New asset generations do not add seats.
 
     assigned + reserved ≤ 13
 
@@ -192,7 +192,7 @@ Selecting a pack locks the result for that collection. Swipe across the seal or 
 
 ### How the pools allocate assets
 
-Draw a character uniformly from the remaining set without replacement. A specific character starts at 1/13 and has a 1/5 chance if still available among five. House and farm weights permit repeated types across wallets. Each local series is capped at 13 units.
+Draw a character uniformly from the remaining set without replacement. A specific character starts at 1/13 and has a 1/5 chance if still available among five. House and farm weights permit repeated types across wallets. Each Genesis pool has 13 draws. Once remaining draws equal unseen designs, only unseen designs participate. See [finite draws](#draw-coverage).
 
 ### Proposed recovery policy
 
@@ -232,11 +232,11 @@ SEED is the currency. Seeds and harvested goods use distinct IDs. A wild monster
 | Houses · ERC-1155 | 0–2 | Wooden Cottage, Country Manor, Mystic Treehouse |
 | Farms · ERC-1155 | 0–2 | Emerald Plains, Sunshore Coast, Frostpeak Highlands |
 | FarmItems · ERC-1155 | Seeds 3000–3015, crops 4000–4015, livestock 5000–5010, products 6000–6010, fertilizer 7000 | 55 inventory types with quantity balances |
-| Wildlife · ERC-721 | Sequential from 1 at claim | Species selects the artwork. Token ID identifies the individual. |
+| Wildlife · ERC-721 | Sequential from 1 at claim | Generation and design ID select the artwork. Token ID identifies the individual. |
 
 Within a chain and round, identify an asset by **collection address and token ID**. Houses #0 is a Wooden Cottage. Farms #0 is Emerald Plains. They have independent balances, approvals and listings. Approving the market for houses grants no access to farms.
 
-The [QA-002 catalog](../art/qa-002/nft/) has 89 display files, including 15 descriptions shared by pet species. An entry makes no claim about ownership or issuance. The [QA-001 archive](../art/game-v1/nft/) keeps the earlier IDs. Its IPFS paths were never set on the first deployment.
+The [QA-002 catalog](../art/qa-002/nft/) has 89 display files, including 15 shared descriptions for Genesis pet designs. An entry makes no claim about ownership or issuance. The [QA-001 archive](../art/game-v1/nft/) keeps the earlier IDs. Its IPFS paths were never set on the first deployment.
 
 ### QA-002 · How a card gets its traits
 
@@ -248,22 +248,22 @@ After integration, verify the round addresses and mint result. Read `tokenURI(id
 
 ### QA-002 · Which traits affect play?
 
-**What does this asset grant?** Call `traits(tokenId)` on its collection or `Genesis.assetTraits(collection, tokenId)` on the game. The result contains category, generation number and label, variant, climate, effect and bonus in basis points. 1,000 bps equals 10%. Unminted or burned ERC-721 IDs revert. Registered ERC-1155 types remain queryable at zero supply.
+**What does this asset grant?** Call `traits(tokenId)` on its collection or `Genesis.assetTraits(collection, tokenId)` on the game. The result contains category, generation number and label, design ID, variant and climate. Read `bonuses` for growth, first watering, fertilizing, coastal growth, taming and pet amplification. For characters, houses, farms and pets, `effect` and `bonusBps` preview the first nonzero effect. 1,000 bps equals 10%. Unminted or burned ERC-721 IDs revert. Registered ERC-1155 types remain queryable at zero supply.
 
-**What is active for this player?** `Homestead.activeEffects(player)` returns growth rate, the pet contribution already included in it, first watering credit, fertilizer credit and taming multiplier in basis points. Growth and taming include the 10,000 baseline. Check `inspect` for individual plot eligibility. Marina has a 1,200 bps coastal growth bonus. Without pets, equipping her gives 10,000 on the Plains and 11,200 on the Coast.
+**What is active for this player?** `Homestead.activeEffects(player)` returns growth rate, the pet contribution already included in it, first watering credit, fertilizer credit and taming multiplier in basis points. Growth and taming include the 10,000 baseline. Check `inspect` for individual plot eligibility. Marina has a 1,200 bps coastal growth bonus. Without pets or other modifiers, equipping her gives 10,000 on the Plains and 11,200 on the Coast.
 
 | Attribute | On-chain source |
 |---|---|
-| Character identity, generation, race and loadout | `GenesisCharacters.identity`, `Homestead.raceName`, `equipped` and `raceOf`. The 13 races have [six active talents](#s31). |
+| Character identity, generation, race and loadout | `GenesisCharacters.identity`, `Homestead.raceName`, `equipped` and `raceOf`. The 13 Genesis characters have [six active talents](#s31). |
 | House or farm, generation and climate | `Homestead.propertyInfo(kind, id)`. Farm climate determines crop and breed eligibility. |
 | Seed price, maturity, water interval, feed and production cycle | `Homestead.crops`, `duration`, `waterInterval`, and `Wildlife.breeds`, `cycle`, `feedInterval`. |
-| Pet species, generation, original tamer and bonus | `Wildlife.pets` and the wallet’s aggregate `boost`. |
+| Pet species, generation, original tamer and bonus | `AttributeRegistry.petDesignOf(id)`, `Wildlife.pets` and the wallet’s aggregate `boost`. |
 
 ### Reading bonuses in JSON
 
-[Aster](../art/qa-002/nft/metadata/GenesisCharacters/0.json) shows `Growth` and 500 under `Bonus (bps)`, adding 5% to crop growth while equipped. [Elowen](../art/qa-002/nft/metadata/GenesisCharacters/1.json) adds 2,000 bps relative to the first watering credit, taking it from 10% to 12%. A held [Gaia Dragon](../art/qa-002/nft/metadata/Wildlife/1/5.json) contributes 25%. Equipping Void raises that contribution to 27.5%. The dragon’s file keeps its intrinsic 25%. Characters without an implemented talent and houses display None and 0. Farms carry a climate. Seeds and livestock list durations by climate.
+[Aster](../art/qa-002/nft/metadata/GenesisCharacters/0.json) shows `Growth` and 500 under `Bonus (bps)`, adding 5% to crop growth while equipped. [Elowen](../art/qa-002/nft/metadata/GenesisCharacters/1.json) adds 2,000 bps relative to the first watering credit, taking it from 10% to 12%. A held [Gaia Dragon](../art/qa-002/nft/metadata/Wildlife/1/5.json) contributes 25%. Equipping Void raises that contribution to 27.5%. The dragon’s file keeps its intrinsic 25%. Genesis characters without an implemented talent and Genesis houses display None and 0. Farms carry a climate. Seeds and livestock list durations by climate.
 
-The Genesis owner can use `setBaseURI(collection, uri)` to update one display directory at a time. Characters use decimal IDs, pets use generation and species, and ERC-1155 files use 64 lowercase hexadecimal digits. An empty path gives on-chain JSON by default. Clearing a path restores it. **A changed or unavailable file can mislead a wallet or hide a card. Settlement continues to use the on-chain records.**
+The Genesis owner can use `setBaseURI(collection, uri)` to update one display directory at a time. Characters use decimal IDs, pets use generation and design ID, and ERC-1155 files use 64 lowercase hexadecimal digits. An empty path gives on-chain JSON by default. Clearing a path restores it. **A changed or unavailable file can mislead a wallet or hide a card. Settlement continues to use the on-chain records.**
 
 > The game tracks harvests by wallet and farm ID and assigns ranch pens by wallet. Selling a farm transfers one unit. Harvest history, room layout and orders stay with the seller.
 
@@ -275,24 +275,53 @@ The Genesis owner can use `setBaseURI(collection, uri)` to update one display di
 
 <a id="generation"></a>
 
-Each collection keeps its contract across generations. The on-chain generation determines the `Generation` label. Generation 1 displays **Genesis**, generation 2 **2nd Gen** and generation 3 **3rd Gen**. Transfers, equipment changes and artwork updates preserve the on-chain generation. All 55 initial inventory types also carry the Genesis label.
+### Generation identity and eligibility
 
-Characters receive their generation and race at mint. House and farm types receive a generation at registration. Pets take the generation recorded when scouting began, even if a later generation opens before the claim.
+Each collection keeps its contract across generations. Verify the chain and deployment round, then read `Genesis.generationOf(collection,id)` for the permanent generation number and display label. The on-chain `uint32 generation` starts at 1. Transfers, equipment changes, new artwork, BaseURI edits and later releases preserve this identity.
 
-| Category | Genesis | Next series | Invariant |
-|---|---|---|---|
-| Characters | #0–12 | From #13 | Race IDs 0–12 |
-| Houses | #0–2 | Continue from #3 | Equip one |
-| Farms | #0–2 | Continue from #3 | Equip one |
-| Pets | Serial IDs | Continue IDs | Three slots total |
+| On-chain number and JSON `Generation ID` | Wallet and client `Generation` label |
+|---:|---|
+| 1 | Genesis |
+| 2 | 2 |
+| 3 | 3 |
+| 4 and above | Decimal string of the number |
 
-### Designs and issuance caps
+Display the label and use the number for eligibility. To check current ownership of a particular Genesis house, call `Genesis.holdsGeneration(player,houses,id,1)`. ERC-721 checks the current owner and ERC-1155 checks for a positive balance. Registered house designs can have readable traits at zero supply. Any benefit must specify eligible collections and track claims separately. All 55 initial inventory types also carry the Genesis label and are outside the quota system.
 
-`registerProperty(kind, generation, climate)` allocates the next type ID independently for houses and farms. Adding 200 designs assigns Houses #3–202. The next farm remains Farms #3. Registration consumes no supply. `issueProperty` counts each unit against its category and generation cap.
+### Set the quantity before issuance and advance after minting
 
-Each of the 13 Genesis seats can claim one character, one house and one farm. This caps each category at 13 units for the round. There is one character per race. The three house designs share 13 units, and the three farm designs share a separate 13. Later generations have separate caps. The 15 pet species enter through taming with no global supply cap.
+Characters, houses, farms and pets progress independently from Genesis onward. The quantity is fixed when a generation opens. **Registration, drawing and minting are separate steps.** Only successful mints advance progress. Reverted transactions do not count. Transfers and recycling never restore quota.
 
-> One loadout could mix Genesis #2, a second-generation house, Genesis Plains and three pets of different generations. Awakening, Odyssey and Eternity are working names.
+| Collection | Genesis quantity | What advances completion | IDs |
+|---|---:|---|---|
+| Characters | 13 individuals | Each new individual counts once, even with a shared design | #0–12, then #13 onward |
+| Houses | 3 designs | First mint of each design, once only | #0–2, then #3 onward |
+| Farms | 3 designs | First mint of each design, once only | #0–2, then #3 onward |
+| Pets | 15 designs | First successful claim of each design, once only | Continuous individual IDs, design IDs from 1 per generation |
+
+1. Read `AttributeRegistry.latest(category)` and `edition(category,generation)` at the same block. While completion is below the declared quantity, new designs belong to this generation. Once all slots are registered, finish the outstanding mints.
+2. After completion, the next release requires a fresh positive quantity. The contract increments the generation by 1. It prevents early openings, skipped generations and increases to earlier quotas. The final first mint belongs to the original generation. The [client helper](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/scripts/generations.mjs) exposes `needsQuantity` for prompting.
+3. House and farm IDs advance independently. For example, 200 new house designs in generation 2 receive Houses #3–202 while the next farm can still be Farms #3. Later copies of older designs retain the original issuance rules.
+
+<a id="draw-coverage"></a>
+
+### Coverage for finite draws in any generation
+
+**The design count N determines when a new generation can open. The draw limit M caps the number of copies.** Each finite house or farm generation has its own N, M and positive design weights. M must be at least N. Every design needs a weight before drawing begins. Genesis has 13 seats. Houses and farms each have 3 designs and 13 draws, initially weighted 70/25/5 and 34/33/33 respectively. Each later generation sets its own parameters.
+
+- While the remaining draws exceed the unseen designs, draw from the full weighted pool with replacement.
+- **When the remaining draws equal the unseen designs, draw only from the unseen designs in proportion to their original weights.** If M equals N, every draw is distinct from the start.
+- Each result reserves one copy, consumed at claim. Once each design has been minted, outstanding repeats may still be claimed under the original generation after the next opens.
+
+For example, generation 2 might offer 5 designs across 8 draws. If the first 4 results are A, the last 4 must be B, C, D and E in random order. If E remains unclaimed, all 5 designs have been drawn but first-mint progress is only 4/5. Generation 3 must wait. It can then set fresh quantities and weights. These numbers illustrate the rule and carry no release commitment.
+
+Full allocation covers every design. Players still need to claim. Direct issuance and pet taming have no last draw, so each design still needs its first successful mint. Later distributors must verify randomness, bind results to recipients and prevent replay. See the [issuance guide](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/GENERATIONS.md#draw-coverage).
+
+### Adding intrinsic traits
+
+The administrator appends a profile in `AttributeRegistry` by category, generation and design ID. Each entry can be written once. Genesis Aster keeps 500 bps of growth. A later character of the same race could carry 800 bps of growth and 1,500 bps of fertilizing. `GameEngine` reads these on-chain profiles. Existing modifiers can be combined. New settlement rules require separate implementation and validation. Read-only extensions leave current settlement unchanged.
+
+> A player can equip Genesis character #2, a generation 2 house, a Genesis Plains farm and three pets from different generations.
 
 <a id="s08"></a>
 
@@ -342,7 +371,7 @@ The house card determines the building and its floor plan. The farm card sets th
 
 ### Three homes and nine walkable rooms
 
-| House | ID | Floors | Rooms | Proposed first-test weight | Proposed storage slots |
+| House | ID | Floors | Rooms | Genesis starting weight | Proposed storage slots |
 |---|---|---:|---:|---:|---:|
 | [Wooden Cottage](../art/qa-002/estate/1000.webp) | #0 | 1 | 1 | 70% | 30 |
 | [Country Manor](../art/qa-002/estate/1001.webp) | #1 | 2 | 3 | 25% | 60 |
@@ -382,7 +411,7 @@ The game shows only the equipped farm and its associated ranch and scouting area
 | #1 | Sunshore Coast | Palm Breeze Ranch | Tidal Cavern |
 | #2 | Frostpeak Highlands | Snowpine Ranch | Aurora Ruins |
 
-To equip a farm, the player calls [`Homestead.equip(2, farmId)`](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/src/Equipment.sol). The contract checks wallet activation, the farm asset type and a positive balance for that ID. Switching farms also requires the [current farm to be free](#s34).
+To equip a farm, the player calls [`Homestead.equip(2, farmId)`](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/src/Equipment.sol). The contract checks wallet activation, the farm asset type and a positive balance for that ID. Switching farms also requires the [current farm to be free](#s34).
 
 On entry, wallet change, confirmation or a `SlotChanged(player, kind, occupied, id)` event for this wallet, read `Homestead.equipped(player)`. Check `hasFarm` before reading `farm`. ID 0 selects Emerald Plains. Close all three entrances if the slot is empty. Offer a retry if the read fails.
 
@@ -403,7 +432,7 @@ On entry, wallet change, confirmation or a `SlotChanged(player, kind, occupied, 
 
 [简体中文](MECHANICS.zh-CN.md#s10)
 
-In QA-002, equipping any Genesis farm gives each wallet **nine crop plots and nine livestock slots**. The ranch has [three pens with three positions each](#s15). Climate affects production periods and eligible animals. The table gives the weights used in the first local contract tests. The QA-002 browser preview samples the three farms equally.
+In QA-002, equipping any Genesis farm gives each wallet **nine crop plots and nine livestock slots**. The ranch has [three pens with three positions each](#s15). Climate affects production periods and eligible animals. The table gives the starting weights of the local Genesis draws. The QA-002 browser preview samples the three farms equally.
 
 | Attribute | Emerald Plains | Sunshore Coast | Frostpeak Highlands |
 |---|---|---|---|
@@ -467,13 +496,13 @@ Each climate has one weather state per day, shared by every farm in that climate
 | #1 Sunshore Coast | Summer | 70% | 20% | 10% | 0% |
 | #2 Frostpeak Highlands | All seasons | 50% | 20% | 0% | 30% |
 
-The [world clock](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/src/WorldClock.sol) computes `keccak256(abi.encode(address(this), block.chainid, climate, dayIndex)) % 100` and assigns ranges in the order rain, thunderstorm, snow and clear. Players can check the forecast in advance. Moisture updates at [dawn](#watering), production uses the [finish block](#production) and scouting checks for [clear skies after rain](#s40).
+The [world clock](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/src/WorldClock.sol) computes `keccak256(abi.encode(address(this), block.chainid, climate, dayIndex)) % 100` and assigns ranges in the order rain, thunderstorm, snow and clear. Players can check the forecast in advance. Moisture updates at [dawn](#watering), production uses the [finish block](#production) and scouting checks for [clear skies after rain](#s40).
 
 ### How a cross-region order forms
 
 One Gaia Dragon meal requires 50 clover and ten frost flowers grown only in the Highlands. A player can buy the missing materials on the market. Section 47 traces the SEED balances.
 
-> With 13 independent farm draws, a given 33% region has a 0.67¹³ chance of being absent, about 0.55%. Test whether actual producers and high-tier materials are available.
+> After all 13 QA-002 Genesis farm draws, the [coverage rule](#draw-coverage) ensures all three climates have been drawn. Regional materials can still be scarce if players have yet to claim or start production.
 
 <a id="s11"></a>
 
@@ -1144,7 +1173,8 @@ The proposed module names below describe boundaries. Published source, deploymen
 | Candidate components | Responsibilities and constraints |
 |---|---|
 | AccessManager / Treasury | Token configuration, access, reservations, receipts |
-| GenerationRegistry / Character | Frozen supply, race, series and identity |
+| AttributeRegistry / DrawPool | Independent generations, immutable profiles, first mints and finite draws |
+| GameEngine / GenesisCharacters | Settle on-chain modifiers and bind character identities to designs |
 | SeedToken / GameAssets | SEED, fungible item units, batch reads |
 | GachaManager / RandomnessProvider | Request IDs, immutable results, retries |
 | EquipmentManager / Housing | Slot limits, layouts, transfers |
@@ -1163,7 +1193,7 @@ The local build uses Solidity and Foundry. The proposed client uses Phaser, Type
 
 [简体中文](MECHANICS.zh-CN.md#s31)
 
-Six talents are live locally for Aster, Elowen, Flint, Marina, Fenrir and Void. The other seven remain proposals.
+Six talents are live locally for Aster, Elowen, Flint, Marina, Fenrir and Void. The other seven remain proposals. Later characters can have their own profiles. Sum matching modifiers across the character, house and farm before applying them once. Coastal growth applies only on the Coast. Pet amplification scales the combined growth bonus of held pets. Watering credit, fertilizer credit and final taming chance each cap at 100%.
 
 | Character | Talent | Proposed scope |
 |---|---|---|
@@ -1212,14 +1242,16 @@ These are local runs. One-off demos discard state, while persistent nodes retain
 
 ### QA-002 · Contract tests and scope
 
-[Commit b965cd2](https://github.com/kKAqua/Blockshire/tree/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts) passed 102 Solidity tests in 15 local suites and three JavaScript growth checks. The tests use different conditions.
+[Commit 655680d](https://github.com/kKAqua/Blockshire/tree/655680d363783293aa83adbbeb3a0ca6a516c254/contracts) passed 118 Solidity tests across 19 local suites, three JavaScript growth checks and seven deployment, wallet and catalog integration tests. The tests use different conditions.
 
 | Coverage | Method |
 |---|---|
-| [Collections](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/test/Collections.t.sol) and [display files](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/scripts/rounds.test.mjs) | Tests cover independent identical IDs, 200 new designs and equipment across generations. Changing Aster’s JSON bonus from 500 to 9,999 bps leaves the contract at 500. From identical starting states both trials yield 105 normal blocks of progress after 100 blocks. |
-| [World time and metadata](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/test/WorldClock.t.sol) | Check nightfall, seasons, year rollover, regional weights, shared weather and unchanged identity, weather and growth parameters after display path updates. |
-| [Weather and care](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/test/ProductionWeather.t.sol) | Use the contract calendar for rain credits, yield changes, storm mortality, delayed harvest and hunger. A separate dry scenario checks drought boundaries. |
-| [Ranch](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/test/Ranch.t.sol) and [Mythic encounters](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/test/Mythic.t.sol) | Check individual positions, ingredient costs and the clearing-after-rain gate. Some accounting tests use [fixed yields and alternating clear and rainy days](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/test/Fixtures.sol) to isolate weather effects. |
+| [Collections](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/test/Collections.t.sol) and [display files](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/scripts/rounds.test.mjs) | Tests cover independent identical IDs, 200 new designs and equipment across generations. Changing Aster’s JSON bonus from 500 to 9,999 bps leaves the contract at 500. From identical starting states both trials yield 105 normal blocks of progress after 100 blocks. |
+| [Independent generations](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/test/Editions.t.sol) and [finite draws](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/test/EditionDraws.t.sol) | Checks cover 5 designs in 8 draws, then 2 in 2, plus 200 in 250, unclaimed results and late claims. Another 256 randomized cases compare weighted choices to a linear reference. |
+| [Identity and profiles](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/test/Generations.t.sol) and [pets](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/test/Wildlife.t.sol) | Checks cover labels, ownership and combined modifiers. Pet rollover simulates authorized first-mint notifications for 15 designs before local scouting, taming and claims. |
+| [World time and metadata](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/test/WorldClock.t.sol) | Check nightfall, seasons, year rollover, regional weights, shared weather and unchanged identity, weather and growth parameters after display path updates. |
+| [Weather and care](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/test/ProductionWeather.t.sol) | Use the contract calendar for rain credits, yield changes, storm mortality, delayed harvest and hunger. A separate dry scenario checks drought boundaries. |
+| [Ranch](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/test/Ranch.t.sol) and [Mythic encounters](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/test/Mythic.t.sol) | Check individual positions, ingredient costs and the clearing-after-rain gate. Some accounting tests use [fixed yields and alternating clear and rainy days](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/test/Fixtures.sol) to isolate weather effects. |
 
 These results cover local contract logic. QA-002 awaits Base Sepolia deployment, live client integration, real callbacks and long-term balance testing.
 
@@ -1238,7 +1270,7 @@ One mock payment token is 1,000,000 base units with six decimals. SEED uses 18 d
 | Call | State change |
 |---|---|
 | requestDraw | Lock one entitlement for character 0, house 1 or farm 2. |
-| fulfill | Only the configured source can fulfill. House weights are 70/25/5 and farm weights 34/33/33. |
+| fulfill | Only the configured source can fulfill. Houses and farms use the [coverage rule](#draw-coverage), starting at 70/25/5 and 34/33/33 in Genesis. |
 | settleCharacters | Anyone can settle requests in order up to the first missing response. |
 | claim | The requesting wallet claims the fixed result. Rejected delivery remains retryable. |
 
@@ -1250,7 +1282,7 @@ One mock payment token is 1,000,000 base units with six decimals. SEED uses 18 d
 
 [简体中文](MECHANICS.zh-CN.md#s34)
 
-Characters, houses and farms advance independently. Each category has 13 Genesis units in the local build. The three house types share one cap and the three farm types another. Later series have an administrator-selected distributor and a fixed cap. Closing a series permanently stops issuance.
+Characters, houses, farms and pets advance on [independent mint counts](#generation). Genesis characters, houses and farms each have 13 units. For later characters or directly issued properties, the administrator calls `Homestead.openSeries`. Finite property draws use `AttributeRegistry.openDrawSeries`. From generation 2, these three categories can close permanently after completion. Finite draws additionally require every copy to be claimed.
 
 Each slot accepts #0. Check `hasCharacter`, `hasHouse` and `hasFarm` for occupancy. Later characters start at #13 and use race IDs 0–12. Replacing Genesis Houses #0 with second-generation Houses #3 leaves the character and farm equipped.
 
@@ -1439,7 +1471,7 @@ Day one cannot qualify as clear after rain because it has no preceding day. The 
 
 One scout per wallet per period. Eligible scouts have a 20% encounter chance, then draw among eligible weights. With all tiers open a Mythic appears on 0.2% of scouts. If only Common and Rare qualify, Rare appears on about 5.88% of scouts.
 
-> Scouting locks the region, highest eligible tier and generation when the transaction is included. A miss, escape, expiry cleanup or successful tame starts a 300-block cooldown.
+> Scouting locks the region, highest eligible tier and active roster when the transaction is included. A miss, escape, expiry cleanup or successful tame starts a 300-block cooldown.
 
 <a id="s41"></a>
 
@@ -1451,7 +1483,7 @@ A wallet has three slots. Scouting reserves one through random delivery and clai
 
 | Stage | Call | Effect and constraint |
 |---|---|---|
-| Idle | scout | Freeze region, eligible tier and edition. |
+| Idle | scout | Freeze region, eligible tier and active roster. |
 | Scouting | fulfill | Release on a miss or start the visit timer. |
 | Visiting | feed / expire | Feed before expiry. Anyone may clear an expired visit. |
 | Feeding | fulfill | Food spent. Retry a loss only within both limits. |
@@ -1461,7 +1493,7 @@ The original wallet retains the right to claim the pet. The client keeps a separ
 
 ### Late delivery
 
-A feed accepted before expiry may settle later. After 600 blocks, retry signals the original request state without taking more food or buying another word. Generation changes affect future encounters.
+A feed accepted before expiry may settle later. After 600 blocks, retry signals the original request state without taking more food or buying another word. A new roster activates only when fully registered. A scout uses the roster active at its start. Designs for one species share its encounter probability. Species without new designs retain earlier designs and generations. The claim binds the resolved design and generation.
 
 > Anyone can call deliver if the game failed to accept a stored result. A missing oracle response may keep the farm and pet slot locked indefinitely.
 
@@ -1471,7 +1503,7 @@ A feed accepted before expiry may settle later. After 600 blocks, retry signals 
 
 [简体中文](MECHANICS.zh-CN.md#s42)
 
-**Replay conditions**　The original script used the earlier durations. The [QA-002 test](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/test/Mythic.t.sol) advances blocks using the new durations and finds a clear dawn after rain under alternating weather and fixed yields. The quantities below check the ledger. The number of plantings can vary under regional weather.
+**Replay conditions**　The original script used the earlier durations. The [QA-002 test](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/test/Mythic.t.sol) advances blocks using the new durations and finds a clear dawn after rain under alternating weather and fixed yields. The quantities below check the ledger. The number of plantings can vary under regional weather.
 
 The Plains grower equips Fenrir and the Highlands grower equips Void. The test buys, plants and harvests through normal interfaces without editing counters or balances.
 
@@ -1496,7 +1528,7 @@ Highland wheat gains 127.5 points over 100 blocks. The original target was 225 a
 
 [简体中文](MECHANICS.zh-CN.md#s43)
 
-In the first round, Genesis created Homestead. QA-002 creates them separately. The Genesis owner calls `linkHomestead` once to verify and bind the farm, SEED, treasury and owner. The Homestead owner links the matching Wildlife once through `linkWildlife`. Each new round needs its own addresses and ABI.
+In the first round, Genesis created Homestead. In QA-002, Genesis creates AttributeRegistry and GameEngine. Homestead deploys separately. The Genesis owner calls `linkHomestead` once to verify and bind the farm, SEED, treasury and owner. The Homestead owner links the matching Wildlife once through `linkWildlife`. Each new round needs its own addresses and ABI.
 
 | Calls | Purpose |
 |---|---|
@@ -1507,20 +1539,22 @@ In the first round, Genesis created Homestead. QA-002 creates them separately. T
 | conditions / encounter | Read eligibility, request and deadline. |
 | recipe / stats / slotsUsed | Check ingredients, odds, price and capacity. |
 | recycle | Burn an owned pet for SEED. A shortfall reverts the transaction. |
-| nextGeneration | The owner advances the edition with the same roster. |
+| AttributeRegistry.openPetSeries / registerPet | After completion, the Homestead owner sets the new design count and registers each species and growth bonus. |
 
-**QA-002 integration**　Pen and position indices both run from 0 to 2. Read each position with `animalAt` and refresh it on `AnimalSlotChanged`. Check occupancy before reading the breed and timer. Breed 0 means chicken. With multiple animals, the legacy `pens` getter returns a zero ready block regardless of individual progress. See the [contract calls and tests](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/QA-002.md).
+**QA-002 integration**　Pen and position indices both run from 0 to 2. Read each position with `animalAt` and refresh it on `AnimalSlotChanged`. Check occupancy before reading the breed and timer. Breed 0 means chicken. With multiple animals, the legacy `pens` getter returns a zero ready block regardless of individual progress. See the [contract calls and tests](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/QA-002.md).
 
 ### QA-002 · Reading the world and production results
 
 | Query | Calls and interpretation |
 |---|---|
 | Intrinsic traits | `Genesis.assetTraits(collection,id)` or `traits(id)`. See [section 6](#onchain-traits). |
+| Generation and ownership | `Genesis.generationOf` and `holdsGeneration`. See [section 7](#generation). |
+| Issuance | `AttributeRegistry.latest` and `edition` report the generation, quota, registered designs, completion and total mints. `drawState` reports draw progress. `drawPrize` gives weight, draws and claims for one design. |
 | Active effects | `Homestead.activeEffects(player)`. Growth already includes the pet contribution. |
 | World time | `Homestead.epochBlock()` gives the origin and `calendarAt(height)` gives the calendar. `currentWorld(farmId)` and `worldAt(farmId,height)` include weather and the clearing-after-rain flag. |
 | Weather | `weatherWeights(climate,season)` and `weatherForDay(climate,dayIndex)`. Climates 1–3 are Plains, Coast and Highlands. Seasons 0–3 run from spring to winter. Weather 0–3 is clear, rain, thunderstorm and snow. |
-| Crops | In [`Homestead`](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/src/Homestead.sol), `inspect` returns growth, moisture and maturity. `cropOutcome` and `CropResolved` report death and actual units. |
-| Livestock | In the [ranch interface inherited by `Wildlife`](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/src/Ranch.sol), `feedInterval` gives the care interval. `animalOutcome(player,slot,position)` returns the last feeding or placement block, hunger, resolution, weather, units and death. Confirm settlement with `AnimalResolved`. |
+| Crops | In [`Homestead`](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/src/Homestead.sol), `inspect` returns growth, moisture and maturity. `cropOutcome` and `CropResolved` report death and actual units. |
+| Livestock | In the [ranch interface inherited by `Wildlife`](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/src/Ranch.sol), `feedInterval` gives the care interval. `animalOutcome(player,slot,position)` returns the last feeding or placement block, hunger, resolution, weather, units and death. Confirm settlement with `AnimalResolved`. |
 
 Read calls leave balances unchanged. While `resolved` is false, weather and quantity are placeholders. Use `harvest` for crops and `collectAt` for livestock to settle a cycle. The clear-weather code also serves as a placeholder for fatal drought or starvation. No per-block transaction is required.
 
@@ -1738,7 +1772,7 @@ Anyone may top up the relay. Its owner may withdraw unused test ETH and cannot e
 
 [简体中文](MECHANICS.zh-CN.md#s52)
 
-**Historical record**　The following counts and balances belong to the original multi-round script. For QA-002’s separate contract creation steps see the [round notes](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/QA-002.md#deployment-bootstrap) and [test scope in §32](#qa002-tests).
+**Historical record**　The following counts and balances belong to the original multi-round script. For QA-002’s separate contract creation steps see the [round notes](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/QA-002.md#deployment-bootstrap) and [test scope in §32](#qa002-tests).
 
 On local Anvil, round A left one draw pending. The same wallet activated in round B and finished its draw first. The local simulator supplied both words.
 

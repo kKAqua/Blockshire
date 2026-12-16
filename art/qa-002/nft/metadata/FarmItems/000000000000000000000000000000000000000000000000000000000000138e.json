@@ -8,6 +8,14 @@
       "value": "Genesis"
     },
     {
+      "trait_type": "Generation ID",
+      "value": 1
+    },
+    {
+      "trait_type": "Design ID",
+      "value": "5006"
+    },
+    {
       "trait_type": "Category",
       "value": "Livestock"
     },
