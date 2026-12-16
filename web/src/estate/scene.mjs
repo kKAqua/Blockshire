@@ -1,8 +1,7 @@
 import {landscape} from './architecture.mjs'
-import {roomSurface} from './layout.mjs'
 import {drawPassages} from './passage.mjs'
 import {nature} from './nature.mjs'
-import {roomFor,roomCell} from './rooms.mjs'
+import {roomFor} from './rooms.mjs'
 import {actors,fields,footprint,furniture,terrains} from './geometry.mjs'
 import {drawBed,drawCrop,drawProduce} from './field.mjs'
 import {drawProp} from './props.mjs'
@@ -13,7 +12,9 @@ const assetRoot=new URL('../../art/',import.meta.url)
 export function imageFor(path){
   if(!cache.has(path)){
     const img=new Image()
-    img.src=new URL(path,assetRoot).href
+    const url=new URL(path,assetRoot)
+    if(path.startsWith('estate/hall-'))url.searchParams.set('v','10')
+    img.src=url.href
     cache.set(path,img.decode().then(()=>img).catch(e=>{cache.delete(path);throw e}))
   }
   return cache.get(path)
@@ -134,13 +135,13 @@ function hearth(c,x,y,t){
   for(let i=0;i<9;i++){
     const phase=t*5.2+i*8,q=(Math.sin(phase)+1)*.5
     const height=3+Math.round(q*7+Math.sin(t*7.2+i*2.2)*2)
-    const u=x-16+i*4,v=y+5+Math.round(Math.cos(i*2)*3)
+    const u=x-12+i*3,v=y+5+Math.round(Math.cos(i*2)*3)
     c.fillStyle=i%3?'#ff932c':'#ff7025'
     c.globalAlpha=.66
-    c.fillRect(u,v-height,5,height+4)
+    c.fillRect(u,v-height,4,height+4)
     c.fillRect(u+Math.round(Math.sin(phase)*2),v-height-3,3,4)
     c.fillStyle='#ffda4d';c.globalAlpha=.88
-    c.fillRect(u,v-Math.round(height*.58),4,Math.round(height*.58)+1)
+    c.fillRect(u,v-Math.round(height*.58),3,Math.round(height*.58)+1)
   }
   for(let i=0;i<8;i++){
     const life=(t*(.51+i*.037)+i*.421)%1
@@ -152,7 +153,7 @@ function hearth(c,x,y,t){
 }
 function indoor(c,s,v,t){
   const room=roomFor(s)
-  c.drawImage(roomSurface(s.art.rooms,room,roomCell(room)),0,0,836,470)
+  c.drawImage(s.art.rooms,0,0,836,470)
   for(const [x,y,r,type] of room.lights){
     const cold=type==='blue'||type==='moon'
     const pulse=.85+.09*Math.sin(t*(cold?1.6:5.2)+x)+.065*Math.sin(t*(cold?2:13)+y)
@@ -189,10 +190,7 @@ export function render(ctx,s,v){
   flow(ctx,t,r)
   const depth=[]
   const add=(y,draw)=>depth.push({y,draw})
-  if(home?.chimney){
-    smoke(ctx,...home.chimney,t,1)
-    if(home.kitchenFlue)smoke(ctx,...home.kitchenFlue,t+.63,.8)
-  }
+  if(home?.chimney)smoke(ctx,...home.chimney,t,1)
   trail(ctx,s)
   fields.forEach(({x,y},i)=>{
     const b=s.beds?.[i]

@@ -12,7 +12,6 @@ export const fields=plots(461,258)
 export const door=doorstep
 export const spawn={x:337,y:221}
 export const startFor=house=>house===1?{x:359,y:225}:house===2?{x:340,y:228}:spawn
-export const gate={x:435,y:446}
 // Artwork is authored on a 2:1 texture grid. All anchors below are in
 // 768 x 512 walkable world coordinates, not on the square NFT portraits.
 // The climate paintings share the same foundation, doors and stair treads.
@@ -21,11 +20,11 @@ const cottage=[
   {x:112,y:72,w:203,h:189,chimney:[212,78],glows:[[281,188],[157,190],[214,212]]},
   {x:123,y:58,w:192,h:184,chimney:[212,66],glows:[[279,183],[166,170],[216,195]]}
 ]
-const manor=[
-  {x:62,y:8,w:314,h:235,chimney:[131,43],kitchenFlue:[343,89],glows:[[244,183],[301,166],[272,113],[208,199],[347,164]]},
-  {x:63,y:21,w:313,h:222,chimney:[130,40],kitchenFlue:[342,84],glows:[[247,173],[303,155],[270,105],[210,185],[349,146]]},
-  {x:57,y:32,w:312,h:205,chimney:[131,55],kitchenFlue:[332,96],glows:[[238,178],[292,162],[260,117],[201,188],[338,158]]}
-]
+const timberManor={
+  x:53,y:10,w:280,h:243,chimney:[179,16],
+  glows:[[277,192],[115,129],[240,119],[150,183],[202,203]]
+}
+const manor=[timberManor,timberManor,timberManor]
 const tree={
   x:8,y:0,w:332,h:268,
   glows:[[281,112,true],[251,131,true],[180,184],[147,185],[214,164],[264,160],[141,94],[180,87],[116,84],[270,21]],
@@ -40,16 +39,18 @@ const tree={
 const coast=[[54,35,16,9,8],[32,53,18,9,-12],[18,112,17,12,6],[26,191,20,10,12],[29,224,14,11,15]]
 const forest=[[21,21,18,11,-6],[40,76,16,8,8],[22,118,18,9,-9],[22,184,19,13,9],[44,202,11,8,8]]
 const homes=[cottage,manor,[tree,tree,tree]].map((list,id)=>list.map((h,r)=>{
-  const {dx,dy,stone}=landing(id,r)
-  const x=h.x+dx,y=h.y+dy,right=x+h.w,bottom=y+h.h
+  const {dx,dy,stone,scale}=landing(id,r)
+  const x=h.x*scale+dx,y=h.y*scale+dy,w=h.w*scale,height=h.h*scale
+  const right=x+w,bottom=y+height
   const base=h.base||(id===0?
     [[x,164+dy],[164+dx,130+dy],[272+dx,102+dy],[right,154+dy],[right,209+dy],[door.x,door.y],[196+dx,bottom+4],[x-3,bottom-15]]:
-    [[40+dx,73+dy],[192+dx,28+dy],[320+dx,28+dy],[right+3,130+dy],[right,180+dy],[329+dx,202+dy],[door.x,door.y],[176+dx,bottom+9],[87+dx,220+dy],[51+dx,189+dy]])
+    [[53,124],[100,70],[249,14],[333,108],[316,196],[295,206],[247,231],[178,258],[134,240],[77,202]]
+      .map(([u,v])=>[u*scale+dx,v*scale+dy]))
   const garden=h.garden||(id===0?
     [[73,137,16,9,5],[122,24,13,10,-7],[161,49,11,9,6],[72,215,11,8,-4],[110,190,9,8,6]]:
-    [[79,92,6,10,4],[117,161,4,8,5],[173,191,4,7,-4],[274,132,10,3,4],[352,180,9,4,4]])
-  const fit=pin=>pin&&[pin[0]+dx,level(id,r,...pin)+dy,...pin.slice(2)]
-  return {...h,x,y,base,door,stone,chimney:fit(h.chimney),kitchenFlue:fit(h.kitchenFlue),glows:h.glows.map(fit),
+    [[75,49,9,6,4],[123,23,8,6,5],[164,245,5,4,-4],[95,217,8,4,4],[324,78,7,5,4]])
+  const fit=pin=>pin&&[pin[0]*scale+dx,level(id,r,...pin)*scale+dy,...pin.slice(2)]
+  return {...h,x,y,w,h:height,base,door,stone,chimney:fit(h.chimney),glows:h.glows.map(fit),
     garden:[...garden.map(fit),...(id===2?[]:r===1?coast:forest),[388,60,11,8,7]]}
 }))
 export const footprint=(house,region=0)=>homes[house]?.[region]
@@ -96,8 +97,8 @@ export function contains(poly,x,y){
 }
 export function walkable({indoor,region,house,room=0}){
   if(indoor){
-    const {walk,thresholds}=roomFor({house,room})
-    return (x,y)=>contains(walk,x,y)||(y>=397&&y<=460&&thresholds.some(p=>Math.abs(x-p.at.x)<=43))
+    const {walk}=roomFor({house,room})
+    return (x,y)=>contains(walk,x,y)
   }
   const obstacles=furniture(region,house),home=footprint(house,region)
   const gates=entrances({house,region})

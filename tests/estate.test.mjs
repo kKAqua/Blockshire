@@ -1,11 +1,14 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  names, houses, kinds, fields, door, gate, spawn, footprint, furniture,
+  names, houses, kinds, fields, door, spawn, footprint, furniture,
   doorFor, startFor, pickHome, entrances, frameFor, walkable, routePlanner, pickField
 } from '../web/src/estate/geometry.mjs'
 import {newBeds, seedLists, farmWork, grow, confirmedBeds} from '../web/src/estate/demo-state.mjs'
 import {homes, roomFor, downstairs, insideStairs} from '../web/src/estate/rooms.mjs'
+
+import {courses,level,rise} from '../web/src/estate/architecture.mjs'
+import {readFileSync} from 'node:fs'
 
 const roomWidth=836,roomHeight=470
 
@@ -68,21 +71,32 @@ for(const [region,terrain] of names.entries()){
 test('the cottage, manor and treehouse have one, three and five playable rooms',()=>{
   assert.deepEqual(homes.map(rooms=>rooms.length),[1,3,5])
   assert.deepEqual(homes.map(rooms=>[...new Set(rooms.map(r=>r.floor))]),[[1],[1,2],[1,2,3]])
-  assert.equal(new Set(homes.flat().map(r=>r.sheet+'/'+r.index)).size,9)
-  assert.deepEqual(gate,{x:435,y:446})
+  assert.equal(new Set(homes.flat().map(r=>r.sheet)).size,9)
+  for(const r of homes.flat()){
+    const art=readFileSync(new URL('../web/art/estate/'+r.sheet+'.webp',import.meta.url))
+    assert.equal(art.toString('ascii',8,16),'WEBPVP8L')
+    const wh=art.readUInt32LE(21)
+    assert.ok(Math.abs((wh&16383)+1-2*roomWidth)<=1,r.name)
+    assert.ok(Math.abs(((wh>>>14)&16383)+1-2*roomHeight)<=1,r.name)
+  }
 })
 
 test('each upper floor can be reached by taking the stairs from the entrance',()=>{
   for(const [house,rooms] of homes.entries()){
     let room=0
     for(let floor=1;floor<=house;floor++){
+      if(!rooms[room].stairs){
+        const link=rooms[room].paths.find(p=>rooms[p.to]?.floor===floor&&rooms[p.to].stairs)
+        assert.ok(link,'an adjoining room must lead to the stairs')
+        room=link.to
+      }
       const state={house,room,indoor:true}
       const stairs=roomFor(state).stairs
       assert.ok(stairs,houses[house]+' floor '+floor+' needs a staircase')
       const [l,t,r,b]=stairs.rect
       assert.ok(l>=0&&t>=0&&l<r&&t<b&&r<=roomWidth&&b<=roomHeight)
       assert.ok(insideStairs(state,(l+r)/2,(t+b)/2))
-      assert.equal(insideStairs(state,gate.x,gate.y),false)
+      assert.equal(insideStairs(state,rooms[room].spawn.x,rooms[room].spawn.y),false)
       assert.equal(rooms[stairs.to]?.floor,floor+1)
       room=stairs.to
     }
@@ -95,15 +109,16 @@ for(const [house,rooms] of homes.entries()){
       const state={house,room,indoor:true}
       assert.equal(roomFor(state),record)
       const {spawn:start,stairs,floor}=record
+      const threshold=record.paths[0].at
       const free=walkable(state),plan=routePlanner(state)
-      assert.ok(!free(0,0)&&!free(gate.x,roomHeight+1))
-      assert.ok(free(start.x,start.y)&&free(gate.x,gate.y))
-      expectRoute(plan,free,start,gate)
-      expectRoute(plan,free,gate,start)
+      assert.ok(!free(0,0)&&!free(threshold.x,roomHeight+1))
+      assert.ok(free(start.x,start.y)&&free(threshold.x,threshold.y))
+      expectRoute(plan,free,start,threshold)
+      expectRoute(plan,free,threshold,start)
       if(stairs){
         assert.equal(rooms[stairs.to]?.floor,floor+1)
         expectRoute(plan,free,start,stairs.at)
-        expectRoute(plan,free,stairs.at,gate)
+        expectRoute(plan,free,stairs.at,threshold)
       }
       const lower=downstairs(state)
       if(floor===1)assert.equal(lower,-1)
@@ -146,8 +161,8 @@ test('phone and wide camera frames stay within each outdoor and indoor painting'
         assert.ok(w>0 && h>0 && x>=0 && y>=0 && x+w<=768 && y+h<=512)
         assert.ok(actor.x>=x && actor.x<=x+w && actor.y>=y && actor.y<=y+h)
       }
-      const targets=homes[house].flatMap(room=>room.stairs?[room.spawn,room.stairs.at]:[room.spawn])
-      for(const target of [gate,...targets]){
+      const targets=homes[house].flatMap(r=>[r.spawn,...r.paths.flatMap(p=>[p.at,p.landing])])
+      for(const target of targets){
         const {x,y,w,h}=frameFor(target,aspect,true,house,zoom,null,0)
         assert.ok(w>0 && h>0 && x>=0 && y>=0 && x+w<=roomWidth && y+h<=roomHeight)
         assert.ok(target.x>=x && target.x<x+w && target.y>=y && target.y<y+h)
@@ -285,4 +300,18 @@ test('each terrain reuses its own path texture across three distinct house scene
   }
   assert.equal(paths.size,names.length)
   assert.equal(boards.size,names.length*houses.length)
+})
+
+test('all timber manor elevations share the cottage angle and fit between the cottage and treehouse',()=>{
+  for(const region of names.keys()){
+    const [cottage,manor,tree]=houses.map((_,i)=>footprint(i,region))
+    for(const measure of ['w','h']){
+      assert.ok(cottage[measure]<manor[measure]&&manor[measure]<tree[measure])
+    }
+    assert.ok(manor.chimney[1]>10,'chimney clears the top of the frame')
+    for(const [a,b,c,d] of courses(1,region)){
+      const delta=2*(level(1,region,a/2,b/2)-level(1,region,c/2,d/2))
+      assert.ok(Math.abs(delta-(c-a)*rise)<1.5,'the beams and eaves must remain parallel')
+    }
+  }
 })

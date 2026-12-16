@@ -1,6 +1,5 @@
 import {portraitURL} from './portraits.mjs'
-import {roomSurface} from './layout.mjs'
-import {homes,roomFor,roomCell,address,downstairs} from './rooms.mjs'
+import {homes,roomFor,address,downstairs} from './rooms.mjs'
 import {imageFor} from './scene.mjs'
 import {createEstate} from './controller.mjs'
 import {names,houses,actors} from './geometry.mjs'
@@ -208,7 +207,7 @@ function open(which,id){
   for(const c of section.querySelectorAll('[data-room-index]')){
     const r=homes[s.house][+c.dataset.roomIndex]
     imageFor('estate/'+r.sheet+'.webp').then(pic=>{
-      if(c.isConnected)c.getContext('2d').drawImage(roomSurface(pic,r,roomCell(r)),0,0,c.width,c.height)
+      if(c.isConnected)c.getContext('2d').drawImage(pic,0,0,c.width,c.height)
     }).catch(()=>{c.hidden=true})
   }
   for(const c of section.querySelectorAll('canvas[data-kind]'))drawProduce(c.getContext('2d'),8,8,c.dataset.kind)

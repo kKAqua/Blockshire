@@ -85,9 +85,15 @@ export function createEstate(canvas,hooks={}){
     }
     s.indoor=inside;s.room=inside?index:0
     if(s.actor){
-      const room=inside?roomFor(s):null
-      const landing=room?.paths.find(path=>path.to===from)?.landing
-      s.actor=makeActor(inside?landing||room.spawn:footprint(s.house,s.region).stone)
+      if(inside){
+        const room=roomFor(s)
+        s.actor=makeActor(room.paths.find(path=>path.to===from)?.landing??room.spawn)
+      }else{
+        // The upper exterior doorway leads back to the foot of its own
+        // stairs. Ground doors, Esc and Leave house use the garden path.
+        const stairs=entrances(s).find(h=>h.kind==='stairs'&&h.to===from)
+        s.actor=makeActor(stairs?.at??footprint(s.house,s.region).stone)
+      }
     }
     build();paint(0)
     hooks.onIndoor?.(inside,s.room)
@@ -122,10 +128,10 @@ export function createEstate(canvas,hooks={}){
   }
   function execute(hit){
     if(!hit)return
-    if(s.indoor)return hit.to===-1?switchRoom(false):switchRoom(true,hit.to,s.room)
+    if(s.indoor)return switchRoom(hit.to>=0,hit.to,s.room)
     if(hit.kind==='door')return switchRoom(true)
     if(hit.kind==='stairs'){
-      if(!s.actor||s.reduced)return switchRoom(true,hit.to)
+      if(!s.actor||s.reduced)return switchRoom(true,hit.to,-1)
       // The upper doorway is reachable only by following the curved planks.
       // Restore the ground position on cancellation or a failed sheet load.
       stop()
@@ -135,7 +141,7 @@ export function createEstate(canvas,hooks={}){
       arrival={kind:'landing',to:hit.to}
       return
     }
-    if(hit.kind==='landing')return switchRoom(true,hit.to)
+    if(hit.kind==='landing')return switchRoom(true,hit.to,-1)
     hooks.onAction?.(hit,s)
   }
   function go(p,hit){
@@ -265,7 +271,7 @@ export function createEstate(canvas,hooks={}){
     const ratio=clamp(w/h,.3,4.5)
     frame=frameFor(s.actor||spawn,ratio,s.indoor,s.house,s.zoom,s.reduced?null:frame,dt)
     s.actorScale=frame.actorScale??1
-    view={...frame,x:Math.round(frame.x*2)/2,y:Math.round(frame.y*2)/2}
+    view={...frame,x:Math.round(frame.x*2)/2,y:Math.round(frame.y*2)/2,cssWidth:w,cssHeight:h}
     facing.update(s,view)
     const dpr=Math.min(3,window.devicePixelRatio||1)
     const dw=Math.round(w*dpr),dh=Math.round(h*dpr)
@@ -307,5 +313,8 @@ export function createEstate(canvas,hooks={}){
     canvas.style.cursor=''
   }
   return {state,load,pause,dispose,previewAt,enterHouse:(index=0)=>switchRoom(true,index),exitHouse:()=>switchRoom(false),
-    approachDoor:()=>{if(!s.indoor&&s.house>=0)go(doorFor(s),entrances(s)[0])},interact}
+    approachDoor:()=>{
+      const entry=!s.indoor&&entrances(s)[0]
+      if(entry)go(entry.at,entry)
+    },interact}
 }

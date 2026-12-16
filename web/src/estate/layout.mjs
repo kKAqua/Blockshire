@@ -1,85 +1,71 @@
-// Fixed room layout in world units. Keep the walls and furniture at the
-// perimeter, reserving more width and depth for the walkable centre.
-// The same coordinates drive the floor texture, collision mesh and lights.
-const rows=[[0,0],[186,155],[397,397],[470,470]]
-const cols=[[0,0],[231,194],[435,435],[610,645],[836,836]]
-function map(stops,q,back=false){
-  const a=back?1:0,b=1-a
-  for(let i=1;i<stops.length;i++){
-    const l=stops[i-1],r=stops[i]
-    if(q<=r[a])return l[b]+(q-l[a])*(r[b]-l[b])/(r[a]-l[a])
+// Floor plans use the same 836 x 470 coordinates as the camera and walker.
+// Boundary vertices follow the accessible side of the furniture. All lights
+// and portals are registered directly against the full-size room paintings.
+export const plans={
+  'hearth-room':{
+    lights:[[161,108,48],[399,18,46],[744,175,88,'fire'],[646,156,38],[124,296,36],
+      [223,185,26,'wax'],[695,301,25,'wax'],[736,69,23,'wax'],[725,76,18,'wax']],
+    walk:[[105,267],[187,248],[248,227],[284,220],[331,184],[371,173],[591,177],
+      [652,202],[744,228],[795,247],[791,297],[733,281],[665,278],[627,306],[627,360],
+      [679,390],[586,446],[489,456],[480,421],[454,421],[454,462],[368,462],[368,420],
+      [329,425],[228,454],[131,447],[90,426],[178,367],[178,317]]
+  },
+  'great-room':{
+    lights:[[92,237,91,'fire'],[156,103,49],[401,9,48],[777,134,56],[782,312,40],
+      [231,163,23,'wax'],[86,155,23,'wax'],[96,160,22,'wax'],[735,371,22,'wax']],
+    walk:[[62,305],[155,265],[202,240],[263,215],[280,194],[314,198],[342,230],[392,205],
+      [464,198],[543,190],[605,190],[655,211],[675,194],[731,198],[746,232],[780,253],
+      [708,276],[699,304],[649,325],[637,404],[603,439],[508,457],[502,418],[460,415],
+      [460,461],[352,461],[352,414],[307,416],[227,445],[197,396],[184,347],[126,320]]
+  },
+  'harvest-kitchen':{
+    lights:[[110,91,52],[697,183,58],[615,158,30],[86,268,33,'wax'],[702,284,33,'wax']],
+    walk:[[116,289],[157,251],[159,222],[187,210],[227,228],[286,221],[374,215],[476,211],
+      [562,197],[641,210],[717,230],[751,241],[751,270],[688,282],[631,307],[631,372],
+      [689,411],[671,450],[331,460],[141,443],[168,386],[168,318]]
+  },
+  'canopy-suite':{
+    lights:[[315,56,54],[536,56,48],[619,87,65,'blue'],[456,119,29,'wax'],
+      [143,196,32,'wax'],[109,322,32,'wax'],[808,187,27,'wax']],
+    walk:[[91,300],[148,256],[193,263],[267,252],[286,231],[263,176],[357,176],
+      [387,193],[452,192],[514,176],[621,218],[690,203],[756,236],[783,276],
+      [702,315],[645,338],[584,398],[616,452],[350,460],[343,350],[305,340],[290,385],
+      [210,385],[193,340],[139,395],[141,342]]
+  },
+  'root-hall':{
+    lights:[[185,86,60],[456,85,35,'wax'],[465,97,19,'wax'],[725,352,38,'wax'],[204,166,29,'blue'],
+      [531,75,31,'blue'],[790,245,29,'blue'],[67,262,28,'blue']],
+    walk:[[105,294],[126,259],[180,238],[216,234],[245,211],[342,170],[424,168],[506,157],
+      [565,166],[551,204],[603,237],[713,246],[733,287],[669,361],[666,415],
+      [567,449],[492,417],[458,412],[458,460],[364,460],[364,417],[337,412],
+      [240,458],[130,431],[176,374],[156,337]]
+  },
+  'alchemy-study':{
+    lights:[[102,115,54],[681,88,36],[776,115,54],[356,107,33,'wax'],[367,115,21,'wax'],
+      [711,241,28,'wax'],[232,174,37],[70,38,24,'blue'],[807,44,28,'blue']],
+    walk:[[111,311],[175,269],[255,241],[327,211],[384,181],[448,149],[520,174],[604,201],
+      [636,173],[670,168],[685,218],[705,226],[670,262],[686,318],[757,340],[731,373],
+      [661,419],[650,444],[546,451],[495,409],[461,408],[461,460],[373,460],[373,410],
+      [328,430],[232,455],[169,428],[215,390],[194,333],[163,359],[122,355]]
+  },
+  'garden-loft':{
+    lights:[[82,135,56],[800,152,55],[159,146,26,'wax'],[165,152,18,'wax'],[754,242,25,'blue']],
+    walk:[[72,288],[111,259],[122,221],[160,211],[186,232],[248,225],[317,188],[430,163],
+      [535,188],[605,206],[636,229],[657,222],[690,233],[705,262],[775,288],[719,358],
+      [638,400],[573,451],[286,454],[205,406],[129,368]]
+  },
+  'bough-bedroom':{
+    lights:[[109,142,52],[404,36,48],[713,118,47],[701,345,47],
+      [145,247,27,'wax'],[397,114,27,'wax'],[608,65,26,'wax'],[84,38,27,'blue']],
+    walk:[[105,319],[165,268],[177,211],[192,189],[221,176],[258,198],[340,178],[471,162],
+      [555,169],[599,167],[654,192],[698,187],[791,222],[777,321],[678,360],[648,344],
+      [630,377],[598,384],[580,356],[559,377],[558,444],[509,461],[201,458],[148,408],[114,388],[142,355]]
+  },
+  observatory:{
+    lights:[[57,138,48],[224,46,47],[722,102,42],[108,427,42],[731,423,42],
+      [83,243,32,'wax'],[202,140,28,'wax'],[674,311,23,'wax'],[155,56,124,'moon']],
+    walk:[[88,215],[141,193],[302,169],[402,159],[520,160],[602,165],[648,142],[685,143],
+      [700,172],[758,201],[800,219],[781,262],[714,285],[661,317],[618,379],[643,407],
+      [573,440],[484,458],[266,444],[115,405],[52,355],[121,319],[119,270]]
   }
-  return q
-}
-const X=x=>Math.round(map(cols,x))
-const Y=y=>Math.round(map(rows,y))
-const coords=({x,y,...rest})=>({x:X(x),y:Y(y),...rest})
-const rect=([x,y,u,v])=>[X(x),Y(y),X(u),Y(v)]
-
-export function arrange(r){
-  r.spawn=coords(r.spawn)
-  r.lights=r.lights.map(([x,y,r,...args])=>[X(x),Y(y),r,...args])
-  // Split edges at layout boundaries to retain clearance around obstacles.
-  const poly=[]
-  for(let i=0;i<r.walk.length;i++){
-    const [x,y]=r.walk[i],[a,b]=r.walk[(i+1)%r.walk.length]
-    const stops=[0,...cols.map(([u])=>(u-x)/(a-x)),...rows.map(([v])=>(v-y)/(b-y))]
-    for(const f of stops.filter(f=>f>=0&&f<1).sort((a,b)=>a-b)){
-      const u=X(x+f*(a-x)),v=Y(y+f*(b-y))
-      if(u!==poly.at(-1)?.[0]||v!==poly.at(-1)?.[1])poly.push([u,v])
-    }
-  }
-  r.walk=poly
-  for(const path of r.paths){
-    path.at=coords(path.at)
-    path.landing=coords(path.landing)
-    path.rect=rect(path.rect)
-    if(path.style==='stair')r.stairs={at:path.at,to:path.to,rect:path.rect}
-  }
-}
-
-const cache=new Map()
-function raster(w,h){
-  if(typeof OffscreenCanvas==='function')return new OffscreenCanvas(w,h)
-  const el=document.createElement('canvas')
-  el.width=w;el.height=h
-  return el
-}
-// Directly sample each source texel into the double-density display grid.
-// One modest luminance detail pass compensates for soft transitions in
-// the source paint without blurring pixel edges or changing palette hues.
-export function roomSurface(sheet,room,cell){
-  const hit=cache.get(room)
-  if(hit?.sheet===sheet)return hit.tile
-  const [sx,sy,w,h]=cell,width=1672,height=940
-  const src=raster(w,h).getContext('2d',{willReadFrequently:true})
-  src.imageSmoothingEnabled=false
-  src.drawImage(sheet,sx,sy,w,h,0,0,w,h)
-  const input=src.getImageData(0,0,w,h).data
-  const tile=raster(width,height),c=tile.getContext('2d')
-  const patch=c.createImageData(width,height),out=patch.data
-  const tone=new Uint8Array(w*h)
-  for(let i=0;i<tone.length;i++){
-    const k=i*4
-    tone[i]=(input[k]*3+input[k+1]*4+input[k+2])>>3
-  }
-  const detail=new Int8Array(w*h)
-  const gap=w>1000?3:2,j=gap*w
-  for(let y=gap;y<h-gap;y++)for(let i=y*w+gap;i<(y+1)*w-gap;i++){
-    const avg=(tone[i-gap]+tone[i+gap]+tone[i-j]+tone[i+j])/4
-    detail[i]=Math.max(-16,Math.min(16,(tone[i]-avg)*.52))
-  }
-  const xs=Uint16Array.from({length:width},(_,x)=>Math.floor(map(cols,(x+.5)/2,true)*w/836))
-  let dst=0
-  for(let y=0;y<height;y++){
-    const row=w*Math.floor(map(rows,(y+.5)/2,true)*h/470)
-    for(let x=0;x<width;x++){
-      const i=row+xs[x],k=i*4,d=detail[i]
-      out[dst++]=input[k]+d;out[dst++]=input[k+1]+d;out[dst++]=input[k+2]+d;out[dst++]=255
-    }
-  }
-  c.putImageData(patch,0,0)
-  if(cache.size>=3)cache.delete(cache.keys().next().value)
-  cache.set(room,{sheet,tile})
-  return tile
 }

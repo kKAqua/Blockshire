@@ -2,7 +2,7 @@
 // the farm gallery resolve the same art by token ID.
 export function portraitURL(id){
   const image=new URL('../../art/estate/'+id+'.webp',import.meta.url)
-  if(+id>=1000&&+id<=1002)image.searchParams.set('v','8')
+  if(+id>=1000&&+id<=1002)image.searchParams.set('v',+id===1001?'10':'8')
   return image.href
 }
 
