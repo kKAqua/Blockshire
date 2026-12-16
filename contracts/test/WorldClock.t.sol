@@ -104,12 +104,12 @@ contract WorldClockTest is FarmScenario {
         game.setImageURI(actor, 0, "ipfs://example/0.png");
         game.setImageURI(address(game.houses()), 0, "ipfs://houses/0.png");
         game.setImageURI(address(game.farms()), 0, "ipfs://farms/0.png");
-        game.setImageURI(address(home.items()), 3000, "ipfs://items/3000.png");
+        game.setImageURI(address(home.farmGoods()), 3000, "ipfs://items/3000.png");
         vm.expectRevert(Metadata.UnknownCollection.selector);
         game.setImageURI(address(this), 0, "ipfs://invalid/");
         assert(keccak256(bytes(game.imageURI(actor, 0))) == keccak256("ipfs://example/0.png"));
         assert(keccak256(bytes(game.farms().uri(0))) != keccak256(bytes(game.houses().uri(0))));
-        assert(bytes(home.items().uri(3000)).length > 30);
+        assert(bytes(home.farmGoods().uri(3000)).length > 30);
         (uint256 edition, uint256 race) = game.characters().identity(0);
         assert(edition == 1 && race == 0 && home.raceOf(ALICE) == 0);
         (,, AssetRegistry.Climate climate) = home.propertyInfo(AssetRegistry.Kind.Farm, 0);

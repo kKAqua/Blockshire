@@ -6,7 +6,7 @@
 
 [合约快照](https://github.com/kKAqua/Blockshire/tree/3b43a649923b267494284aa636d60abc937f8cb2/contracts) · [部署与首次验收](#s53) · [qa-001](../deployments/84532/qa-001/README.md) · [目录](#s02)
 
-> [世代与属性 / Generations](../contracts/GENERATIONS.md) · **QA-002 · 本地验证，尚未部署**　[最新版白皮书与链上属性](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#onchain-traits) · [五个系列、独立编号和展示文件](../contracts/QA-002.md#collections) · [时间与生产](../contracts/QA-002.md#world-clock)。下文保留 QA-001 的编号、参数和验收记录。
+> [水井与合成 / Inventory](../contracts/INVENTORY.md) · [世代与属性 / Generations](../contracts/GENERATIONS.md) · **QA-002 · 本地验证，尚未部署**　[最新版白皮书与链上属性](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#onchain-traits) · [六个系列、独立编号和展示文件](../contracts/QA-002.md#collections) · [时间与生产](../contracts/QA-002.md#world-clock)。下文保留 QA-001 的编号、参数和验收记录。
 
 <a id="s01"></a>
 

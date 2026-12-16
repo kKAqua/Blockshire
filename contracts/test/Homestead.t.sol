@@ -8,7 +8,7 @@ import {Genesis} from "../src/Genesis.sol";
 import {AssetRegistry} from "../src/AssetRegistry.sol";
 import {Equipment} from "../src/Equipment.sol";
 import {Homestead} from "../src/Homestead.sol";
-import {GenesisCharacters, PropertyCollection, FarmItems} from "../src/GenesisAssets.sol";
+import {GenesisCharacters, PropertyCollection, Inventory} from "../src/GenesisAssets.sol";
 import {MockDollar, MockSource} from "./Fixtures.sol";
 
 interface TestVM {
@@ -34,10 +34,10 @@ contract HomesteadTest {
     GenesisCharacters private characters;
     PropertyCollection private houses;
     PropertyCollection private farms;
-    FarmItems private items;
+    Inventory private items;
 
     function setUp() public {
-        source = new MockSource();
+        source = MockSource(vm.deployCode("Fixtures.sol:MockSource", ""));
         game = Genesis(vm.deployCode("Fixtures.sol:FixtureGenesis", abi.encode(address(this), source)));
         home = Homestead(
             vm.deployCode(
@@ -50,7 +50,7 @@ contract HomesteadTest {
         characters = game.characters();
         houses = game.houses();
         farms = game.farms();
-        items = home.items();
+        items = home.farmGoods();
         _join(ALICE, 0);
         _join(BOB, 99);
         vm.roll(1000);
@@ -223,10 +223,15 @@ contract HomesteadTest {
     function testCareAndHarvestOnce() public {
         _startWheat();
         vm.startPrank(ALICE);
-        home.buy(7000, 1);
+        vm.stopPrank();
+        // Isolated growth math fixture. Bound rounds produce fertilizer only through Workshop.
+        vm.startPrank(address(home));
+        home.items().issue(ALICE, 7000, 1, Inventory.Route.Craft);
+        vm.stopPrank();
+        vm.startPrank(ALICE);
         home.water(0);
         home.fertilize(0);
-        assert(items.balanceOf(ALICE, 7000) == 0);
+        assert(home.items().balanceOf(ALICE, 7000) == 0);
         vm.expectRevert(Homestead.AlreadyTended.selector);
         home.water(0);
         vm.expectRevert(Homestead.AlreadyTended.selector);
@@ -262,7 +267,12 @@ contract HomesteadTest {
         (Homestead.Bed memory bed,) = home.inspect(ALICE, 0);
         assert(!bed.fertilized && bed.clock.progress == uint256(home.duration(0, AssetRegistry.Climate.Plains)) * 1200);
         home.equip(CHARACTER, 14);
-        home.buy(7000, 1);
+        vm.stopPrank();
+        // Isolated growth math fixture. Bound rounds produce fertilizer only through Workshop.
+        vm.startPrank(address(home));
+        home.items().issue(ALICE, 7000, 1, Inventory.Route.Craft);
+        vm.stopPrank();
+        vm.startPrank(ALICE);
         home.fertilize(0);
         (bed,) = home.inspect(ALICE, 0);
         assert(bed.clock.progress == uint256(home.duration(0, AssetRegistry.Climate.Plains)) * 3600);

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
+import {Inventory} from "../src/GenesisAssets.sol";
 
 import {FarmScenario} from "./FarmScenario.sol";
 import {AssetRegistry} from "../src/AssetRegistry.sol";
@@ -88,7 +89,12 @@ contract GenerationsTest is FarmScenario {
         (bed,) = home.inspect(ALICE, 0);
         assert(bed.clock.progress == 213000 + uint256(bed.clock.duration) * 1300);
         home.equip(CHARACTER, second);
-        home.buy(7000, 1);
+        vm.stopPrank();
+        // Isolated growth math fixture. Bound rounds produce fertilizer only through Workshop.
+        vm.startPrank(address(home));
+        home.items().issue(ALICE, 7000, 1, Inventory.Route.Craft);
+        vm.stopPrank();
+        vm.startPrank(ALICE);
         home.fertilize(0);
         (bed,) = home.inspect(ALICE, 0);
         assert(bed.clock.progress == 213000 + uint256(bed.clock.duration) * 3600);

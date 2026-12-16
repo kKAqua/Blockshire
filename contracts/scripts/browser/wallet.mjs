@@ -60,7 +60,7 @@ export function session(wallet, plan, hooks = {}) {
     const word = await vrf.estimateRequestPriceNative(2250000,1,price)
     const balance = await provider.getBalance(m.deployer)
     // Conservative local gas envelope. Base L1 data charges are variable and excluded.
-    const indicativeGas = price * 50000000n
+    const indicativeGas = price * 58000000n
     return {balance,word,price,indicativeGas}
   }
   let reviewed=false

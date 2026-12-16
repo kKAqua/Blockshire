@@ -19,7 +19,7 @@ contract GenesisDemo {
 
     function run() external returns (uint256 players, uint256 founders, uint256 seedSupply, uint256 aliceBalance) {
         require(block.chainid == 31337, "Local chain only");
-        MockSource source = new MockSource();
+        MockSource source = MockSource(vm.deployCode("Fixtures.sol:MockSource", ""));
         address admin = address(0xAD01);
         Genesis game = Genesis(vm.deployCode("Fixtures.sol:FixtureGenesis", abi.encode(admin, source)));
         MockDollar usdt = new MockDollar("MockUSDT");
@@ -60,9 +60,9 @@ contract GenesisDemo {
         vm.roll(start + due);
         vm.startPrank(alice);
         farm.harvest(0);
-        require(farm.items().balanceOf(alice, 4000) == 3);
+        require(farm.farmGoods().balanceOf(alice, 4000) == 3);
         farm.redeem(0, 3);
-        require(farm.items().balanceOf(alice, 4000) == 0);
+        require(farm.farmGoods().balanceOf(alice, 4000) == 0);
         require(game.seed().balanceOf(alice) == 1_001 ether);
         vm.stopPrank();
     }

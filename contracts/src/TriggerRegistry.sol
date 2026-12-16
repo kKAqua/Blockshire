@@ -39,6 +39,7 @@ contract TriggerRegistry {
         uint64 minPets;
         uint32 petGeneration;
         uint256 petToken; // ERC-721 IDs start at one
+        address inventory;
         uint256 item;
         uint128 minUnits;
     }
@@ -62,7 +63,10 @@ contract TriggerRegistry {
                 || (r.endBlock != 0 && (r.endBlock < r.startBlock || r.endBlock < block.number))
                 || (r.petGeneration != 0 && r.petToken == 0)
         ) revert InvalidRule();
-        if (r.minUnits != 0) game.assetTraits(address(home.items()), r.item);
+        if (r.minUnits != 0) {
+            if (r.inventory != address(home.farmGoods()) && r.inventory != address(home.items())) revert InvalidRule();
+            game.assetTraits(r.inventory, r.item);
+        }
         rules[key] = r;
     }
 
@@ -121,7 +125,7 @@ contract TriggerRegistry {
             ) return false;
         }
         if (r.minSeed != 0 && game.seed().balanceOf(player) < r.minSeed) return false;
-        if (r.minUnits != 0 && home.items().balanceOf(player, r.item) < r.minUnits) return false;
+        if (r.minUnits != 0 && IERC1155(r.inventory).balanceOf(player, r.item) < r.minUnits) return false;
         if (r.minPets != 0 && pets.balanceOf(player) < r.minPets) return false;
         if (r.petToken != 0) {
             try pets.ownerOf(r.petToken) returns (address holder) {

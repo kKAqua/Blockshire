@@ -46,6 +46,7 @@ contract Marketplace is ReentrancyGuard {
     address public immutable pets;
     address public immutable houses;
     address public immutable farms;
+    address public immutable farmGoods;
     address public immutable items;
 
     uint256 public orderCount;
@@ -98,6 +99,7 @@ contract Marketplace is ReentrancyGuard {
         pets = wildlife;
         houses = address(genesis.houses());
         farms = address(genesis.farms());
+        farmGoods = address(home.farmGoods());
         items = address(home.items());
     }
 
@@ -108,7 +110,7 @@ contract Marketplace is ReentrancyGuard {
 
     function _is721(address asset) private view returns (bool) {
         if (asset == characters || asset == pets) return true;
-        if (asset == houses || asset == farms || asset == items) return false;
+        if (asset == houses || asset == farms || asset == farmGoods || asset == items) return false;
         revert UnknownAsset();
     }
 

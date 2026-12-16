@@ -122,16 +122,78 @@ contract PropertyCollection is Tracked1155, GenesisIssued, ReadableAsset {
     }
 }
 
-contract FarmItems is Tracked1155, GenesisIssued, ReadableAsset {
-    string public constant name = "BlockShire Items";
-    string public constant symbol = "BSI";
-    constructor(address game) ERC1155("") ReadableAsset(game) {}
+interface IInventoryGame {
+    function homestead() external view returns (address);
+}
+
+/// @notice Separate ERC-1155 deployments for Farm production and Items supplies.
+/// Both recognize only the round's permanently linked Homestead as their issuer.
+contract Inventory is Tracked1155, ReadableAsset {
+    bool public immutable tools;
+    error NotIssuer();
+    error InvalidInventory();
+
+    constructor(address game, bool isTools) ERC1155("") ReadableAsset(game) {
+        tools = isTools;
+    }
+
+    function name() external view returns (string memory) {
+        return tools ? "BlockShire Items" : "BlockShire Farm";
+    }
+
+    function symbol() external view returns (string memory) {
+        return tools ? "BSI" : "BSFG";
+    }
+
+    function issuer() public view returns (address) {
+        return IInventoryGame(address(reader)).homestead();
+    }
+    modifier onlyIssuer() {
+        if (msg.sender != issuer()) revert NotIssuer();
+        _;
+    }
 
     function uri(uint256 id) public view override returns (string memory) {
         return _metadata(id);
     }
 
-    function issue(address player, uint256 id, uint256 amount) external onlyIssuer {
+    enum Route {
+        SeedShop,
+        Harvest,
+        AnimalShopOrReturn,
+        Collect,
+        Craft,
+        ToolClaim,
+        LaterItem
+    }
+    event IssuedBy(address indexed player, uint256 indexed id, Route indexed route, uint256 units);
+    mapping(uint256 => uint256) public issued;
+    uint256 public genesisMints;
+    uint256 public genesisDesignsMinted;
+
+    /// @notice This same ID-to-route mapping guards minting and powers the client.
+    function mintRoute(uint256 id) public view returns (Route) {
+        if (!tools) {
+            if (id >= 3000 && id <= 3015) return Route.SeedShop;
+            if (id >= 4000 && id <= 4015) return Route.Harvest;
+            if (id >= 5000 && id <= 5010) return Route.AnimalShopOrReturn;
+            if (id >= 6000 && id <= 6010) return Route.Collect;
+        } else {
+            if (id == 7000 || id == 7001) return Route.Craft;
+            if (id == 7002 || id == 7003) return Route.ToolClaim;
+            if (id > 7003 && reader.assetTraits(address(this), id).generation > 1) return Route.LaterItem;
+        }
+        revert InvalidInventory();
+    }
+
+    function issue(address player, uint256 id, uint256 amount, Route source) external onlyIssuer {
+        if (amount == 0 || mintRoute(id) != source) revert InvalidInventory();
+        if (source != Route.LaterItem) {
+            if (issued[id] == 0) ++genesisDesignsMinted;
+            genesisMints += amount;
+        }
+        issued[id] += amount;
+        emit IssuedBy(player, id, source, amount);
         _mint(player, id, amount, "");
     }
 

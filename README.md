@@ -3,7 +3,7 @@
 像素风全链农场养成游戏。  
 A pixel-art, fully on-chain farming game.
 
-[Genesis 限量与自动铸造 · Automatic minting](contracts/GENERATIONS.md#draw-coverage) · [世代与商城 · Generations and store](contracts/GENERATIONS.md) · [五个系列与链上加成 · Collections](contracts/QA-002.md#collections) · [NFT 素材库 · Metadata](https://github.com/kKAqua/Blockshire/tree/master/art/qa-002/nft) · [中文白皮书](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#onchain-traits) · [English](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.en.md#onchain-traits)
+[Genesis 限量与自动铸造 · Automatic minting](contracts/GENERATIONS.md#draw-coverage) · [世代与商城 · Generations and store](contracts/GENERATIONS.md) · [水井、合成与铸造来源 · Inventory](contracts/INVENTORY.md) · [六个系列与链上加成 · Collections](contracts/QA-002.md#collections) · [NFT 素材库 · Metadata](https://github.com/kKAqua/Blockshire/tree/master/art/qa-002/nft) · [中文白皮书](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#onchain-traits) · [English](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.en.md#onchain-traits)
 
 [QA-002 牧场合约 · Ranch](contracts/src/Ranch.sol) · [接口与验证 · Integration](contracts/QA-002.md) · [QA-002 测试 · Tests](contracts/test/Ranch.t.sol)
 

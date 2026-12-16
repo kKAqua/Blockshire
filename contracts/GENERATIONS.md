@@ -55,20 +55,20 @@ The callback saves the outcome before attempting safe delivery. A receiver rejec
 ## 后续世代 / Later generations
 
 1. Homestead 所有者分别管理角色、房屋、农场、宠物、自定义道具（类别 0、1、2、3、9）。`setGeneration(c,g)` 只接受更大的世代号。每代初始可登记 0 款，`setDesignCapacity(c,n)` 不得低于已登记数。登记占款式名额，首铸锁定加成。同款增发不占新款名额。满额不会自动换代，也无需等上一代卖完。
-2. 按下表登记，首铸前可用 `setBonuses` 修改当前代装备加成，默认全零。创世属性固定。新增道具从 #7001 开始。既有 55 种生产物品按游戏路径产出。创世宠物仍按探索、投喂和驯服规则获得。
+2. 按下表登记，首铸前可用 `setBonuses` 修改当前代装备加成，默认全零。创世属性固定。新增道具从 #7004 开始。[Farm 的 54 款和 Items 的 4 款](INVENTORY.md)按各自的创世来源发行，管理员也不能用 mintStock 增发这些物资。创世宠物仍按探索、投喂和驯服规则获得。
 3. 用 [MintController.configure](src/MintController.sol) 按类别、代数和款式配置总量、单钱包上限、发布状态、总量冻结、SEED 去向、触发条件和单份配方。默认关闭公开铸造，两个数量上限为零均表示不限，空配方免费。冻结只锁总量。玩家调用 `mint(c,g,id,expectedVersion)`，配置变更后旧版本回滚。管理员 `mintStock` 跳过个人门槛，只发到官方库存，计入累计供应。
 4. [TriggerRegistry](src/TriggerRegistry.sol) 检查起止区块、世界日、激活时长、冷却、季节、昼夜、时段、气候、天气、雨后、种族、装备世代、收获数、种植种类、动物、指定宠物、道具与 SEED 余额。未启用项放行，已启用项全部通过，同一掩码内任一选项可匹配。
 5. 配方最多 16 项，调用者先授权对应资产。例如一份二代农场支付 100 SEED、25 小麦（#4000）、25 羊毛（#6002），统一进入农场配方金库。管理员可将 SEED 转入回购池、将 NFT 转至商城库存。也可配置 SEED 直接进入回购池。任何一项失败均整笔回滚。
 
 The Homestead owner advances each collection independently. The new generation starts with zero design capacity. Registration uses capacity, first issuance locks bonuses, and repeat mints use supply. The owner can advance before sellout. Existing managed recipes remain available until disabled. There is no automatic rollover. See [read-only helpers](scripts/generations.mjs) for block-pinned reads and a two-call plan.
 
-Public minting starts disabled. Zero lifetime or wallet limits mean unlimited. All enabled checks must pass, with OR within a single mask. The versioned recipe accepts up to 16 distinct assets, including SEED and round NFTs. The collection vault holds payments unless SEED is routed directly to the reserve. Admin stock bypasses player checks, consumes supply and goes to the store. Legacy distributor and series functions are unavailable after binding.
+Public minting starts disabled. Zero lifetime or wallet limits mean unlimited. All enabled checks must pass, with OR within a single mask. The versioned recipe accepts up to 16 distinct assets, including SEED and round NFTs. The collection vault holds payments unless SEED is routed directly to the reserve. For eligible designs, admin stock bypasses player checks, consumes supply and goes to the store. [Genesis Farm and Items](INVENTORY.md) have fixed issuance routes. Always specify the inventory contract address as well as the ID for balance checks. Legacy distributor and series functions are unavailable after binding.
 
 ## 官方市场 / Official market
 
-[OfficialStore](src/OfficialStore.sol) 与 [玩家市场](src/Marketplace.sol) 分开。只有 Homestead 所有者能上架现有库存。官方成交收入 100% 进入独立回购金库。普通款初始售价和回购价各 1 SEED，创世作物、宠物沿用旧报价。回购默认关闭。管理员设置两种价格、开关、单款每日件数和金额、类别每日金额。回购价不得高于售价。按 UTC 日重置，受金库余额限制。道具回购销毁，其他 NFT 回到库存，均不恢复铸造额度。
+[OfficialStore](src/OfficialStore.sol) 与 [玩家市场](src/Marketplace.sol) 分开。只有 Homestead 所有者能上架现有库存。官方成交收入 100% 进入独立回购金库。普通款初始售价和回购价各 1 SEED，创世作物、宠物沿用旧报价。回购默认关闭。管理员设置两种价格、开关、单款每日件数和金额、类别每日金额。回购价不得高于售价。按 UTC 日重置，受金库余额限制。Farm 与 Items 回购销毁，其他 NFT 回到库存，均不恢复铸造额度。
 
-Only the Homestead owner can list existing stock. Read `quote`, then pass the price version and a maximum purchase cost or minimum sale payout. Every official sale funds the separate SEED reserve. Buybacks start disabled. Both price fields default to 1 SEED except legacy crop and Genesis pet quotes. A buyback requires sufficient funding, per-design unit and value limits, and a category budget. Bought-back items burn. Other NFTs return to unlisted inventory. The player market retains its 2% fee.
+Only the Homestead owner can list existing stock. Read `quote`, then pass the price version and a maximum purchase cost or minimum sale payout. Every official sale funds the separate SEED reserve. Buybacks start disabled. Both price fields default to 1 SEED except legacy crop and Genesis pet quotes. A buyback requires sufficient funding, per-design unit and value limits, and a category budget. Buybacks burn Farm and Items units. Other NFTs return to unlisted inventory. The player market retains its 2% fee.
 
 ## 属性登记与结算 / Attribute registration and settlement
 
@@ -101,4 +101,4 @@ New pet designs reference one of 15 species. The managed round keeps Genesis sco
 
 [Economy and automatic delivery](test/Economy.t.sol) · [Round and catalog integration](scripts/rounds.test.mjs) · [Traits](test/Generations.t.sol) · [Pet transfers](test/Wildlife.t.sol)
 
-The production bootstrap binds the economy before enabling either token. Unbound fixtures in older tests exercise isolated compatibility paths. The Genesis exporter covers 89 display files. Future designs require additional art and JSON. Never read economic rules or eligibility from those files.
+The production bootstrap binds the economy before enabling either token. Unbound fixtures in older tests exercise isolated compatibility paths. The Genesis exporter covers 92 display files. Future designs require additional art and JSON. Never read economic rules or eligibility from those files.

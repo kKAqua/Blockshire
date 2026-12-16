@@ -119,12 +119,12 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         return balanceOf(player) + (visits[player].stage == Stage.Idle ? 0 : 1);
     }
 
-    function recipe(uint8 species) external pure returns (Bestiary.Recipe memory) {
-        return Bestiary.recipe(species);
+    function recipe(uint8 species) public view returns (Bestiary.Recipe memory) {
+        return habitat.recipe(species);
     }
 
-    function stats(uint8 tier) external pure returns (uint16 window, uint16 chance, uint16 bonus, uint256 price) {
-        return Bestiary.stats(tier);
+    function stats(uint8 tier) public view returns (uint16 window, uint16 chance, uint16 bonus, uint256 price) {
+        return habitat.stats(tier);
     }
 
     function _tier(uint8 species) private pure returns (uint8) {
@@ -173,10 +173,10 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         if (visit.stage != Stage.Visiting || block.number >= visit.deadline || visit.attempts >= 3) {
             revert OutsideWindow();
         }
-        Bestiary.Recipe memory food = Bestiary.recipe(visit.species);
+        Bestiary.Recipe memory food = recipe(visit.species);
         home.takeItem(msg.sender, 4000 + uint256(food.crop), food.units);
         if (food.extraUnits != 0) home.takeItem(msg.sender, 4000 + uint256(food.extra), food.extraUnits);
-        (, uint16 chance,,) = Bestiary.stats(_tier(visit.species));
+        (, uint16 chance,,) = stats(_tier(visit.species));
         visit.chance = engine.tamingChance(msg.sender, chance);
         visit.stage = Stage.Feeding;
         emit Fed(msg.sender, visit.species, ++visit.attempts, visit.chance);
@@ -279,7 +279,7 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
     /// @notice Pet reserves are held here, separately from the crop buyback budget.
     function recycle(uint256 id) external admitted nonReentrant {
         if (attributes.controller() != address(0) || ownerOf(id) != msg.sender) revert NotOwner();
-        (,,, uint256 price) = Bestiary.stats(_tier(pets[id].species));
+        (,,, uint256 price) = stats(_tier(pets[id].species));
         IERC20 seed = home.currency();
         if (seed.balanceOf(address(this)) < price) revert Unfunded();
         _burn(id);
@@ -310,6 +310,14 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
 
 /// @notice Read-only crop and region checks kept outside the pet token's runtime.
 contract Habitat {
+    function recipe(uint8 species) external pure returns (Bestiary.Recipe memory) {
+        return Bestiary.recipe(species);
+    }
+
+    function stats(uint8 tier) external pure returns (uint16 window, uint16 chance, uint16 bonus, uint256 price) {
+        return Bestiary.stats(tier);
+    }
+
     function scan(Homestead home, address player, uint256 farmId, uint8 region)
         external
         view

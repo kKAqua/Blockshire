@@ -91,7 +91,7 @@ contract ProductionWeatherTest is FarmScenario {
         (bool later, WorldClock.Weather laterWeather, uint256 laterUnits, bool laterDead) = home.cropOutcome(ALICE, 0);
         assert(later && laterWeather == weather && laterUnits == units && laterDead == dead);
         home.harvest(0);
-        assert(home.items().balanceOf(ALICE, 4000) == units && home.harvests(ALICE, 0) == 1);
+        assert(home.farmGoods().balanceOf(ALICE, 4000) == units && home.harvests(ALICE, 0) == 1);
         vm.stopPrank();
     }
 
@@ -108,7 +108,7 @@ contract ProductionWeatherTest is FarmScenario {
         vm.roll(due);
         vm.startPrank(ALICE);
         home.harvest(0);
-        assert(home.items().balanceOf(ALICE, 4000) == 3);
+        assert(home.farmGoods().balanceOf(ALICE, 4000) == 3);
         game.seed().approve(address(wild), 20 ether);
         wild.buyAnimal(0);
         uint256 rainDay = _day(plains, WorldClock.Weather.Rain, wheatDay + 1);
@@ -121,7 +121,7 @@ contract ProductionWeatherTest is FarmScenario {
         (,, bool done, WorldClock.Weather w, uint256 units, bool dead) = wild.animalOutcome(ALICE, 0, 0);
         assert(done && w == WorldClock.Weather.Rain && units == 2 && !dead);
         wild.collectAt(0, 0);
-        assert(home.items().balanceOf(ALICE, 6000) == 2);
+        assert(home.farmGoods().balanceOf(ALICE, 6000) == 2);
         wild.removeAnimalAt(0, 0);
         uint256 stormFeed = _findFeed(epoch + stormDay * 900, true);
         vm.roll(stormFeed);
@@ -131,8 +131,8 @@ contract ProductionWeatherTest is FarmScenario {
         (,, done, w, units, dead) = wild.animalOutcome(ALICE, 0, 0);
         assert(done && w == WorldClock.Weather.Thunderstorm && units == 0 && dead);
         wild.collectAt(0, 0);
-        assert(wild.penCount(ALICE, 0) == 0 && home.items().balanceOf(ALICE, 5000) == 0);
-        assert(home.items().balanceOf(ALICE, 6000) == 2);
+        assert(wild.penCount(ALICE, 0) == 0 && home.farmGoods().balanceOf(ALICE, 5000) == 0);
+        assert(home.farmGoods().balanceOf(ALICE, 6000) == 2);
         vm.stopPrank();
     }
 
@@ -167,9 +167,9 @@ contract ProductionWeatherTest is FarmScenario {
         assert(hungry && resolved && dead);
         wild.feedAnimalAt(0, 0); // Cannot revive even without food; settles only the dead animal.
         (, bool occupied,) = wild.animalAt(ALICE, 0, 0);
-        assert(!occupied && wild.penCount(ALICE, 0) == 1 && home.items().balanceOf(ALICE, 5000) == 0);
+        assert(!occupied && wild.penCount(ALICE, 0) == 1 && home.farmGoods().balanceOf(ALICE, 5000) == 0);
         wild.removeAnimalAt(0, 1);
-        assert(wild.penCount(ALICE, 0) == 0 && home.items().balanceOf(ALICE, 5000) == 1);
+        assert(wild.penCount(ALICE, 0) == 0 && home.farmGoods().balanceOf(ALICE, 5000) == 1);
         vm.stopPrank();
     }
 }
@@ -198,7 +198,7 @@ contract DroughtProductionTest is FarmScenario {
         vm.expectRevert(Homestead.CropDead.selector);
         home.water(0);
         home.harvest(0);
-        assert(home.planted(ALICE) == 0 && home.items().balanceOf(ALICE, 4011) == 0 && home.harvests(ALICE, 0) == 0);
+        assert(home.planted(ALICE) == 0 && home.farmGoods().balanceOf(ALICE, 4011) == 0 && home.harvests(ALICE, 0) == 0);
         vm.stopPrank();
     }
 }

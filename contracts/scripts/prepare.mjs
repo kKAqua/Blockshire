@@ -58,22 +58,42 @@ export async function prepare(provider, profile, tag, root) {
     if (await game.status(grower.address,kind)!==4n) throw Error('Automatic delivery did not settle')
     await send(home.equip(kind,(await game.draws(id)).tokenId))
   }
-  await send(at('Seed').approve(a.Homestead,parseEther('21')))
-  await send(home.buy(3000,4))
-  await send(home.buy(7000,1))
+  await send(at('Seed').approve(a.Homestead,parseEther('25')))
+  await send(home.buy(3000,5))
+  const craft=at('Workshop'), ranch=at('Wildlife')
+  for (const id of [7002,7003]) {
+    await send(craft.claimTool(id))
+    await send(craft.drawWater(id))
+  }
+  await send(craft.fillTrough(0))
   const duration=await home.duration(0,1)
   await alignClearMaturity(provider,home,(duration*100n+104n)/105n)
   await send(home.plant(0,0))
   await send(home.plant(1,0))
+  await send(home.plant(4,0))
   // This advances the entire shared local chain, including older rounds.
   await provider.send('anvil_mine',['0x' + (await home.duration(0,1)).toString(16)])
   await send(home.harvest(0))
+  await send(home.harvest(4))
+  await send(at('Seed').approve(a.Wildlife,parseEther('40')))
+  for (const pos of [0,1]) {
+    await send(ranch.buyAnimal(0))
+    await send(ranch.stableAnimalAt(0,pos,0))
+  }
+  // Top up immediately before production after the long wheat cycle.
+  await alignClearMaturity(provider,home,240n)
+  await send(craft.drawWater(7003))
+  await send(craft.fillTrough(0))
+  for (const pos of [0,1]) await send(ranch.feedAnimalAt(0,pos))
+  await provider.send('anvil_mine',['0xf0'])
+  for (const pos of [0,1]) await send(ranch.collectAt(0,pos))
+  await send(craft.craft(6000))
   await send(home.plant(2,0))
   await send(home.water(2))
   await send(home.fertilize(2))
   await send(home.plant(3,0))
-  await send(at('FarmItems').setApprovalForAll(a.Marketplace,true))
-  await send(market.list(a.FarmItems,4000,3,parseEther('3'),(await provider.getBlockNumber())+50000))
+  await send(at('Farm').setApprovalForAll(a.Marketplace,true))
+  await send(market.list(a.Farm,4000,3,parseEther('3'),(await provider.getBlockNumber())+50000))
   return {round:tag,grower:grower.address,buyer:buyer.address,listing:(await market.orderCount()).toString()}
 }
 

@@ -1,12 +1,23 @@
+import { Contract } from 'ethers'
 // Read-only helpers for an already verified round. No wallet, signing or HTTP metadata.
-const categories = Object.freeze({GenesisCharacters:0, Houses:1, Farms:2, Wildlife:3, FarmItems:9})
+const categories = Object.freeze({GenesisCharacters:0, Houses:1, Farms:2, Wildlife:3, Items:9})
 
 export async function issuanceState(registry, collection, blockTag) {
   if (!Object.hasOwn(categories,collection)) throw Error('This collection does not use generation quotas')
   const category = categories[collection]
   const at = {blockTag:blockTag ?? await registry.runner.provider.getBlockNumber()}
   const generation = await registry.latest(category,at)
-  const {quantity,registered,completed,totalMints} = await registry.edition(category,generation,at)
+  let {quantity,registered,completed,totalMints} = await registry.edition(category,generation,at)
+  if(collection==='Items' && generation===1n) {
+    // Claim and craft bypass the later-series mint controller.
+    const reader = (address,abi) => new Contract(address,abi,registry.runner)
+    const game=reader(await registry.game(at),['function homestead() view returns(address)'])
+    const home=reader(await game.homestead(at),['function items() view returns(address)'])
+    const items=reader(await home.items(at),['function genesisMints() view returns(uint256)',
+      'function genesisDesignsMinted() view returns(uint256)'])
+    completed=await items.genesisDesignsMinted(at)
+    totalMints=await items.genesisMints(at)
+  }
   const {drawLimit,configured,resolved,distinct} = await registry.drawState(category,generation,at)
   const supply=(category===1 || category===2) ? await registry.genesisAvailability(category,at) : null
   const draws = configured===0n ? null : {drawLimit,configured,resolved,distinct,

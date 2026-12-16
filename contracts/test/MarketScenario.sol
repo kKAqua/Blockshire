@@ -4,7 +4,7 @@ pragma solidity 0.8.30;
 import {FarmScenario} from "./FarmScenario.sol";
 import {IWildlife} from "../src/Homestead.sol";
 import {Genesis} from "../src/Genesis.sol";
-import {Seed, FarmItems, PropertyCollection, GenesisCharacters} from "../src/GenesisAssets.sol";
+import {Seed, Inventory, PropertyCollection, GenesisCharacters} from "../src/GenesisAssets.sol";
 import {Marketplace} from "../src/Marketplace.sol";
 import {Wildlife} from "../src/Wildlife.sol";
 
@@ -12,7 +12,7 @@ abstract contract MarketScenario is FarmScenario {
     Marketplace internal market;
     Wildlife internal pets;
     Seed internal seed;
-    FarmItems internal items;
+    Inventory internal items;
     PropertyCollection internal houses;
     PropertyCollection internal farms;
     GenesisCharacters internal actors;
@@ -25,7 +25,7 @@ abstract contract MarketScenario is FarmScenario {
         market = Marketplace(vm.deployCode("Marketplace.sol:Marketplace", abi.encode(game)));
         seed = game.seed();
         treasury = address(game.treasury());
-        items = home.items();
+        items = home.farmGoods();
         houses = game.houses();
         farms = game.farms();
         actors = game.characters();

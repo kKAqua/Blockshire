@@ -34,7 +34,7 @@ npm run round -- use local ui-001
 | verify / use | 核验链 ID、轮次 ID、ABI 校验和、合约代码和依赖地址。use 校验后替换当前清单。均不签名。 |
 | npm run test:rounds | 自动启动隔离的临时 Anvil，验证重复部署、旧请求、重置后地址复用、损坏清单和双钱包部分成交。退出时清理。 |
 
-试玩农户装配角色 #0、小木屋 #0 和平原 #0。地块 0 已收割，1 待收割，2 已浇水施肥，3 刚播种。农户持有 979 SEED，挂出 3 份小麦，每份 3 SEED。买家持有 1,000 SEED。Anvil 默认按交易出块，后续测试可用 `cast rpc --rpc-url http://127.0.0.1:8545 anvil_mine 0x78` 手动推进。仅限本地，运营钱包可调用 Wrapper.answer(key,word) 传入指定随机值。测试钱包不可用于公链。
+试玩农户装配角色 #0、小木屋 #0 和平原 #0。地块 0、4 已收割，1 待收割，2 已浇水施肥，3 刚播种。农户花 25 SEED 购买 5 份小麦种子、40 SEED 购买 2 只鸡，向第 0 栏补水，喂鸡收蛋并合成肥料。余额 935 SEED，挂出 3 份小麦，每份 3 SEED。买家持有 1,000 SEED。Anvil 默认按交易出块，后续测试可用 `cast rpc --rpc-url http://127.0.0.1:8545 anvil_mine 0x78` 手动推进。仅限本地，运营钱包可调用 Wrapper.answer(key,word) 传入指定随机值。测试钱包不可用于公链。
 
 ### UI 读取约定
 
@@ -72,7 +72,7 @@ v3 通过 EIP-6963 列出钱包，并兼容旧版注入方式。选择扩展后�
 
 1. 在输出目录运行 `python3 serve.py`，或直接运行已生成包中的同名文件。只监听 127.0.0.1。macOS 会尝试使用 Google Chrome 打开 `http://127.0.0.1:18765/`。其他平台请在 Chrome 手动打开该地址。
 2. 在钱包中选择 Base Sepolia（84532），核对完整公开地址。连接只触发只读检查。部署者初始持有游戏、金库、农场和随机数适配器的管理权限。该地址应由你控制。
-3. 预算默认 0.001 测试 ETH，单次 VRF 请求上限 0.0001。部署 Gas 另付。预检按当前 Gas 单价和 5,000 万 Gas 粗估执行费用，未包含浮动的 L1 数据费。确认后钱包逐笔请求签名，合约创建和管理操作共 15 笔，只有第 13 笔向新建适配器拨款，最后两笔开放测试入场。
+3. 预算默认 0.001 测试 ETH，单次 VRF 请求上限 0.0001。部署 Gas 另付。预检按当前 Gas 单价和 5,800 万 Gas 粗估执行费用，未包含浮动的 L1 数据费。确认后钱包逐笔请求签名，合约创建和管理操作共 15 笔，只有第 13 笔向新建适配器拨款，最后两笔开放测试入场。
 4. 完成后下载 `manifest.json` 和 `abi.json`，保存在 `deployments/84532/qa-002/`，使用 `npm run round -- verify sepolia qa-002` 独立核验。终端按 Ctrl+C 关闭服务。
 5. 中断时下载 `progress.json`，并与钱包交易记录逐笔核对。当前浏览器保存已发出的交易记录，不支持自动续发。已广播交易可能延后确认。请勿同时开多个部署窗口，或在另一台设备上重复发送。每一轮使用全新的名称。
 
@@ -102,7 +102,7 @@ Use Node 22+, npm, Foundry and tar. In `contracts/` run `npm ci --ignore-scripts
 
 - `check` checks the RPC. `list` reads local records, marking the active tag with an asterisk.
 - `deploy` reserves a fresh tag, sends transactions and activates only after validation. Use 1–40 lowercase letters, digits, underscores or hyphens, starting with a letter or digit.
-- `prepare` spends two seats in the active fresh local round. It uses Anvil accounts 1 and 2, counting from zero, and advances the whole chain by this round’s Plains wheat duration. The farmer equips founder #0, cottage #0 and Plains #0. Plots 0–3 show a harvested plot, ripe wheat, tended wheat and fresh planting. The farmer has 979 SEED and lists three wheat at 3 SEED each. The buyer has 1,000 SEED. Anvil mines on demand. Advance with `cast rpc --rpc-url http://127.0.0.1:8545 anvil_mine 0x78`. The local operator supplies deterministic values via Wrapper.answer(key,word). Never use these accounts on public networks.
+- `prepare` spends two seats in the active fresh local round. It uses Anvil accounts 1 and 2, counting from zero, and advances the whole chain by this round’s Plains wheat duration. The farmer equips founder #0, cottage #0 and Plains #0. Plots 0–3 show a harvested plot, ripe wheat, tended wheat and fresh planting. Plot 4 has also been harvested. The farmer bought five seeds and two chickens, filled pen 0, fed the chickens and crafted fertilizer from two eggs. The farmer has 935 SEED and lists three wheat at 3 SEED each. The buyer has 1,000 SEED. Anvil mines on demand. Advance with `cast rpc --rpc-url http://127.0.0.1:8545 anvil_mine 0x78`. The local operator supplies deterministic values via Wrapper.answer(key,word). Never use these accounts on public networks.
 - `verify` checks chain, round ID, ABI checksum, bytecode hashes and contract wiring. `use` also replaces the current manifest. Both are read-only on-chain.
 - `npm run test:rounds` starts and cleans up temporary Anvil instances. Tests cover isolation, pending requests, address reuse after reset, invalid manifests and a partial fill.
 
@@ -134,7 +134,7 @@ The v3 page lists EIP-6963 providers and supports legacy injection. Pick the int
 After the build, run `npm run kit -- qa-002 0x…` in contracts with the full deployer public address. Run `python3 serve.py` inside `deployments/browser/qa-002`. The read-only server binds to loopback. On macOS it tries to launch Chrome. Otherwise open `http://127.0.0.1:18765/` in Chrome. Do not put a secret in the command, webpage or repository.
 
 1. Select Base Sepolia (84532) in your wallet. Check the complete address before connecting. This address initially controls the game, treasury, homestead and relay. Connection only performs read checks.
-2. Review the defaults of 0.001 test ETH for the pool and 0.0001 per VRF request. Gas is separate. The balance check uses 50 million gas at the current price and excludes variable L1 fees. Review each of 15 transactions. Only number thirteen sends test ETH to the new relay. The last two enable public mock-token admission.
+2. Review the defaults of 0.001 test ETH for the pool and 0.0001 per VRF request. Gas is separate. The balance check uses 58 million gas at the current price and excludes variable L1 fees. Review each of 15 transactions. Only number thirteen sends test ETH to the new relay. The last two enable public mock-token admission.
 3. Save `manifest.json` and `abi.json` under `deployments/84532/qa-002/` and run `npm run round -- verify sepolia qa-002`. Stop the server with Ctrl+C.
 4. On interruption download `progress.json` and reconcile against the wallet before taking further action. Broadcast transactions may confirm later. Browser storage preserves the local record. There is no automatic resume. Avoid concurrent tabs and duplicate submissions on other devices. Use a fresh tag for a fresh round.
 

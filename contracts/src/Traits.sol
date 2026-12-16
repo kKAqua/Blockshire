@@ -14,7 +14,10 @@ library Traits {
         Livestock,
         Product,
         Fertilizer,
-        Item
+        Item,
+        Feed,
+        WateringCan,
+        Bucket
     }
     enum Effect {
         None,
@@ -24,7 +27,8 @@ library Traits {
         CoastGrowth,
         Taming,
         PetAmplifier,
-        FertilizerCredit
+        FertilizerCredit,
+        FeedCredit
     }
 
     /// @notice Independent modifiers in bps. Each field is optional and can be combined.
@@ -47,6 +51,10 @@ library Traits {
         uint16 bonusBps;
         uint256 typeId;
         Bonuses bonuses;
+        uint32 waterCapacity;
+        uint16 waterPerBlock;
+        uint16 wellCostBps;
+        uint8 usesPerFill;
     }
 
     uint256 internal constant BASE = 10_000;
@@ -76,6 +84,7 @@ library Traits {
 }
 
 interface IGameEngine {
+    function factory() external view returns (address);
     function tamingChance(address player, uint16 chance) external view returns (uint16);
     function activeEffects(address player) external view returns (uint256, uint256, uint256, uint256, uint256);
 }

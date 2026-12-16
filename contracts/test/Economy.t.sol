@@ -3,7 +3,7 @@ pragma solidity 0.8.30;
 
 import {Genesis} from "../src/Genesis.sol";
 import {Admission} from "../src/Admission.sol";
-import {Seed, FarmItems} from "../src/GenesisAssets.sol";
+import {Seed, Inventory} from "../src/GenesisAssets.sol";
 import {Homestead, IWildlife} from "../src/Homestead.sol";
 import {Wildlife} from "../src/Wildlife.sol";
 import {AttributeRegistry} from "../src/AttributeRegistry.sol";
@@ -35,11 +35,11 @@ abstract contract EconomyFixture {
     Seed seed;
     MintController ctrl;
     OfficialStore shop;
-    FarmItems items;
+    Inventory items;
     address reserve;
 
     function setUp() public {
-        source = new MockSource();
+        source = MockSource(vm.deployCode("Fixtures.sol:MockSource", ""));
         usdc = new MockDollar("MockUSDC");
         usdt = new MockDollar("MockUSDT");
         game = Genesis(vm.deployCode("Genesis.sol:Genesis", abi.encode(address(this), source)));
@@ -50,7 +50,7 @@ abstract contract EconomyFixture {
         reg = game.attributes();
         wild = Wildlife(vm.deployCode("Wildlife.sol:Wildlife", abi.encode(home, source)));
         home.linkWildlife(IWildlife(address(wild)));
-        items = home.items();
+        items = home.farmGoods();
         ctrl = MintController(vm.deployCode("MintController.sol:MintController", abi.encode(game)));
         shop = ctrl.store();
         reserve = address(shop.pool());
@@ -324,9 +324,10 @@ contract CommerceTest is EconomyFixture {
     }
 
     function _buyItem(uint256 id, Traits.Category category, uint256 n) private {
-        for (uint256 i; i < n; ++i) {
-            ctrl.mintStock(category, 1, id);
-        }
+        // Seed only this isolated commerce fixture with pre-existing inventory.
+        vm.startPrank(address(home));
+        items.issue(address(shop), id, n, items.mintRoute(id));
+        vm.stopPrank();
         shop.list(address(items), id, n);
         shop.setPrice(category, 1, id, 1 ether, 1 ether, false, 0, 0);
         (,, OfficialStore.Price memory p) = shop.quote(address(items), id);
@@ -435,8 +436,8 @@ contract ManagedDesignsTest is EconomyFixture {
         uint256 one = ctrl.mint(CHARACTER, 2, 55, 1);
         uint256 two = ctrl.mint(CHARACTER, 2, 55, 1);
         vm.stopPrank();
-        assert(one == 13 && two == 14 && items.balanceOf(ALICE, newItem) == 1);
-        assert(items.traits(newItem).generation == 2 && items.traits(newItem).category == ITEM);
+        assert(one == 13 && two == 14 && home.items().balanceOf(ALICE, newItem) == 1);
+        assert(home.items().traits(newItem).generation == 2 && home.items().traits(newItem).category == ITEM);
         assert(home.characters().traits(one).typeId == 55);
         assert(reg.edition(CHARACTER, 2).completed == 1 && reg.edition(CHARACTER, 2).totalMints == 2);
     }

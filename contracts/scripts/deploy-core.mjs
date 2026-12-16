@@ -3,7 +3,7 @@ import { Contract, ContractFactory, keccak256, ZeroAddress } from 'ethers'
 export const chains = { local: 31337, sepolia: 84532 }
 export const wrapper = '0x7a1BaC17Ccc5b313516C5E16fb24f7659aA5ebed'
 const managedFiles = { MintController:'MintController', OfficialStore:'OfficialStore',
-  BuybackTreasury:'OfficialStore',TriggerRegistry:'TriggerRegistry', Habitat:'Wildlife',
+  BuybackTreasury:'OfficialStore',TriggerRegistry:'TriggerRegistry', Habitat:'Wildlife',Workshop:'Workshop',
   ItemVault:'MintController',CharacterVault:'MintController',HouseVault:'MintController',FarmVault:'MintController',PetVault:'MintController' }
 const vaults=['CharacterVault','HouseVault','FarmVault','PetVault']
 export const files = {
@@ -12,7 +12,7 @@ export const files = {
   RoundRandomness: 'RoundRandomness', Genesis: 'Genesis', Homestead: 'Homestead',
   Wildlife: 'Wildlife', Marketplace: 'Marketplace', Seed: 'GenesisAssets',
   GenesisCharacters: 'GenesisAssets', Houses: 'GenesisAssets', Farms: 'GenesisAssets',
-  FarmItems: 'GenesisAssets', Treasury: 'Admission', MockUSDC: 'TestDollar', MockUSDT: 'TestDollar'
+  Farm:'GenesisAssets', Items:'GenesisAssets', Treasury: 'Admission', MockUSDC: 'TestDollar', MockUSDT: 'TestDollar'
 }
 export function check(ok, message) { if (!ok) throw Error(message) }
 export async function network(provider, profile) {
@@ -41,7 +41,7 @@ const collectionLinks = {
   GenesisCharacters: { issuer: 'Homestead', reader: 'Genesis' }
 }
 
-const links = {
+const priorLinks = {
   ...collectionLinks,
   Genesis: {...collectionLinks.Genesis, attributes:'AttributeRegistry', engine:'GameEngine'},
   Homestead: {...collectionLinks.Homestead, attributes:'AttributeRegistry', engine:'GameEngine'},
@@ -49,8 +49,15 @@ const links = {
   GameEngine: {attributes:'AttributeRegistry'}
 }
 
+const links = JSON.parse(JSON.stringify(priorLinks))
+delete links.FarmItems
+for(const mod of ['Homestead','Marketplace']) Object.assign(links[mod],{farmGoods:'Farm',items:'Items'})
+for(const name of ['Farm','Items']) links[name]={issuer:'Homestead',reader:'Genesis'}
+links.Wildlife.workshop='Workshop'
+links.Workshop={home:'Homestead',ranch:'Wildlife'}
+
 // Older, already deployed manifests keep their original addresses and ABI.
-// Only a read-only selection may use this path. All new builds require five collections.
+// Only a read-only selection may use this path. All new builds require six collections.
 function oldLinks() {
   const old = JSON.parse(JSON.stringify(collectionLinks))
   delete old.Houses
@@ -68,6 +75,10 @@ function oldLinks() {
 async function codeHashes(provider, addresses, legacy = false, prior = false) {
   const result = {}
   const keys = Object.keys(files).filter(k=>addresses.MintController || !(k in managedFiles)).filter(n => !prior || !['AttributeRegistry','GameEngine'].includes(n))
+  if (!addresses.Items) {
+    for (const k of ['Items','Farm','Workshop']) if(keys.includes(k)) keys.splice(keys.indexOf(k),1)
+    keys.push('FarmItems')
+  }
   const names = legacy ? [...keys.filter(n => n !== 'Houses' && n !== 'Farms'), 'GenesisProperties'] : keys
   for (const name of [...names, 'Wrapper']) {
     const code = await provider.getCode(addresses[name])
@@ -101,10 +112,16 @@ export async function verifyLive(provider, profile, m, abis) {
     for(const [i,name] of vaults.entries())check(await controller.vault(i)===a[name] &&
       await contract(name).store()===a.OfficialStore,'Recipe vault mismatch')
   }
+  const split = !!abis.Homestead.some(e=>e.name==='farmGoods')
+  check(split===!!a.Farm && split===!!a.Items && split===!!a.Workshop && split!==!!a.FarmItems, 'Inconsistent inventory layout')
+  if(split){
+    check(!(await contract('Farm').tools()) && await contract('Items').tools(), 'Inventory kinds swapped')
+    check(await contract('GameEngine').factory()===a.RoundRandomness,'Inventory factory mismatch')
+  }
   const hashes = await codeHashes(provider, a, legacy, prior)
   if (!legacy) {
-    const collections = ['GenesisCharacters', 'Houses', 'Farms', 'Wildlife', 'FarmItems']
-    check(new Set(collections.map(name => a[name].toLowerCase())).size === 5, 'Collections must be distinct')
+    const collections = ['GenesisCharacters', 'Houses', 'Farms', 'Wildlife', ...(split?['Farm','Items']:['FarmItems'])]
+    check(new Set(collections.map(name => a[name].toLowerCase())).size === collections.length, 'Collections must be distinct')
     check(!(await contract('Houses').isFarm()) && await contract('Farms').isFarm(), 'Collection kind mismatch')
     for (const name of collections) {
       const standard = ['GenesisCharacters', 'Wildlife'].includes(name) ? '0x80ac58cd' : '0xd9b67a26'
@@ -114,7 +131,7 @@ export async function verifyLive(provider, profile, m, abis) {
   for (const [name, digest] of Object.entries(hashes)) {
     check(digest === m.codeHashes[name], 'Runtime code changed at ' + name)
   }
-  for (const [name, pairs] of Object.entries(legacy ? oldLinks() : prior ? collectionLinks : links)) {
+  for (const [name, pairs] of Object.entries(legacy ? oldLinks() : prior ? collectionLinks : split ? links : priorLinks)) {
     const client = contract(name)
     for (const [getter, target] of Object.entries(pairs)) {
       check(await client[getter]() === a[target], name + '.' + getter + ' mismatch')
@@ -189,11 +206,13 @@ async function economyAddresses(a,controller,artifacts,provider) {
   a.ItemVault=await controller.vault(9)
   a.TriggerRegistry=await controller.triggers()
   a.BuybackTreasury=await new Contract(a.OfficialStore,artifacts.OfficialStore.abi,provider).pool()
-  a.Habitat=await new Contract(a.Wildlife,artifacts.Wildlife.abi,provider).habitat()
+  const pets=new Contract(a.Wildlife,artifacts.Wildlife.abi,provider)
+  a.Habitat=await pets.habitat()
+  a.Workshop=await pets.workshop()
   for(const [i,name] of vaults.entries())a[name]=await controller.vault(i)
 }
 async function homeAddresses(a, home) {
-  Object.assign(a,{FarmItems:await home.items(),GenesisCharacters:await home.characters(),
+  Object.assign(a,{Farm:await home.farmGoods(),Items:await home.items(),GenesisCharacters:await home.characters(),
     Houses:await home.houses(),Farms:await home.farms()})
 }
 

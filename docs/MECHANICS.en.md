@@ -6,7 +6,7 @@
 
 [Source snapshot](https://github.com/kKAqua/Blockshire/tree/3b43a649923b267494284aa636d60abc937f8cb2/contracts) · [Deployment and checks](#s53) · [qa-001](../deployments/84532/qa-001/README.md) · [Contents](#s02)
 
-> [世代与属性 / Generations](../contracts/GENERATIONS.md) · **QA-002 · Local tests only**　[Current white paper and on-chain traits](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.en.md#onchain-traits) · [Five collections, IDs and metadata](../contracts/QA-002.md#collections) · [Time and production](../contracts/QA-002.md#world-clock). The text below preserves the QA-001 IDs, parameters and replay records.
+> [水井与合成 / Inventory](../contracts/INVENTORY.md) · [世代与属性 / Generations](../contracts/GENERATIONS.md) · **QA-002 · Local tests only**　[Current white paper and on-chain traits](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.en.md#onchain-traits) · [Six collections, IDs and metadata](../contracts/QA-002.md#collections) · [Time and production](../contracts/QA-002.md#world-clock). The text below preserves the QA-001 IDs, parameters and replay records.
 
 <a id="s01"></a>
 

@@ -174,6 +174,7 @@ contract MintController is ReentrancyGuard {
     }
 
     function mintStock(Traits.Category c, uint32 g, uint256 design) external admin nonReentrant returns (uint256) {
+        if (g == 1 && c > Traits.Category.Pet) revert Unavailable();
         return _issue(c, g, design, store.keyOf(c, g, design), true);
     }
 

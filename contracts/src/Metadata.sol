@@ -16,7 +16,7 @@ interface IPetRecords {
     function pets(uint256 id) external view returns (address, uint32, uint8, uint16, uint256);
 }
 
-/// @notice One authoritative reader on Genesis for all five collections in this round.
+/// @notice One authoritative reader on Genesis for all six collections in this round.
 /// Editors can change display paths only. No external JSON or player-supplied trait controls settlement.
 abstract contract Metadata is ITraitReader {
     using Strings for uint256;
@@ -50,30 +50,6 @@ abstract contract Metadata is ITraitReader {
         return uint256(generation).toString();
     }
 
-    /// @dev Legacy inventory numbers are the 55 concrete recipes in this build, not reserved ID bands.
-    function _item(uint256 id) private pure returns (Traits.Data memory t) {
-        t.generation = 1;
-        if (id >= 3000 && id <= 3015) {
-            t.category = Traits.Category.Seed;
-            t.variant = id - 3000;
-        } else if (id >= 4000 && id <= 4015) {
-            t.category = Traits.Category.Crop;
-            t.variant = id - 4000;
-        } else if (id >= 5000 && id <= 5010) {
-            t.category = Traits.Category.Livestock;
-            t.variant = id - 5000;
-        } else if (id >= 6000 && id <= 6010) {
-            t.category = Traits.Category.Product;
-            t.variant = id - 6000;
-        } else if (id == 7000) {
-            t.category = Traits.Category.Fertilizer;
-            t.effect = Traits.Effect.FertilizerCredit;
-            t.bonusBps = Traits.FERTILIZER;
-        } else {
-            revert UnknownType();
-        }
-    }
-
     /// @notice ERC-1155 reads describe registered types even at zero supply.
     /// ERC-721 reads require a minted, unburned token, including for archived pets.
     function assetTraits(address collection, uint256 id) public view returns (Traits.Data memory t) {
@@ -105,16 +81,8 @@ abstract contract Metadata is ITraitReader {
             t.variant = species;
             t.typeId = attributes.petDesignOf(id);
             t.bonuses.growth = bonus;
-        } else if (collection == address(home.items())) {
-            if (id > 7000) {
-                t.generation = attributes.itemGeneration(id);
-                if (t.generation == 0) revert UnknownType();
-                t.category = Traits.Category.Item;
-                t.variant = id;
-            } else {
-                t = _item(id);
-            }
-            t.typeId = id;
+        } else if (collection == address(home.farmGoods()) || collection == address(home.items())) {
+            t = engine.inventoryTraits(collection == address(home.items()), id);
         } else {
             revert UnknownCollection();
         }
@@ -166,7 +134,8 @@ abstract contract Metadata is ITraitReader {
                     && collection != address(home.houses())
                     && collection != address(home.farms())
                     && collection != address(home.wildlife())
-                    && collection != address(home.items()))
+                    && collection != address(home.items())
+                    && collection != address(home.farmGoods()))
         ) revert UnknownCollection();
         _validate(uri);
         bytes calldata path = bytes(uri);
@@ -211,9 +180,22 @@ abstract contract Metadata is ITraitReader {
             }
             return string.concat(base, string(filename), ".json");
         }
-        string[10] memory names =
-            ["Character", "House", "Farm", "Pet", "Seed", "Crop", "Livestock", "Product", "Fertilizer", "Item"];
-        string[8] memory effects = [
+        string[13] memory names = [
+            "Character",
+            "House",
+            "Farm",
+            "Pet",
+            "Seed",
+            "Crop",
+            "Livestock",
+            "Product",
+            "Fertilizer",
+            "Item",
+            "Feed",
+            "Watering can",
+            "Bucket"
+        ];
+        string[9] memory effects = [
             "None",
             "Growth",
             "First watering",
@@ -221,7 +203,8 @@ abstract contract Metadata is ITraitReader {
             "Coastal growth",
             "Taming",
             "Pet amplifier",
-            "Fertilizer credit"
+            "Fertilizer credit",
+            "Feed credit"
         ];
         string memory category = names[uint8(t.category)];
         string memory attrs = string.concat(
@@ -261,6 +244,11 @@ abstract contract Metadata is ITraitReader {
                     attrs, ',{"trait_type":"', effects[i + 1], ' (bps)","value":', uint256(modifiers[i]).toString(), "}"
                 );
             }
+        }
+        if (t.waterCapacity != 0 || t.wellCostBps != 0) {
+            attrs = string.concat(
+                attrs, engine.resourceAttributes(t.waterCapacity, t.waterPerBlock, t.wellCostBps, t.usesPerFill)
+            );
         }
         string memory art = imageURI[collection][id];
         string memory image = bytes(art).length == 0 ? "" : string.concat(',"image":"', art, '"');

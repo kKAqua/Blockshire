@@ -5,6 +5,7 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 import {SafeERC20, IERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {Homestead} from "./Homestead.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
+import {Workshop} from "./Workshop.sol";
 import {WorldClock} from "./WorldClock.sol";
 
 /// @notice Ranch inventory is ERC-1155. An animal in a pen cannot simultaneously circulate.
@@ -12,6 +13,7 @@ abstract contract Ranch is ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     Homestead public immutable home;
+    Workshop public immutable workshop;
     uint8 public constant PEN_CAPACITY = 3;
     uint8 public constant PEN_SLOTS = 3;
     uint256 public constant REAL_HOUR_BLOCKS = 1_800;
@@ -73,6 +75,7 @@ abstract contract Ranch is ReentrancyGuard {
 
     constructor(Homestead farm) {
         home = farm;
+        workshop = new Workshop(farm);
         // Price, cycle, crop, amount and habitat duration multipliers in tenths. Zero excludes a region.
         breeds[0] = Breed(20, 300, 0, 1, 8, 8, 10, 24); // Chicken
         breeds[1] = Breed(60, 900, 4, 2, 8, 10, 10, 24); // Cow
@@ -109,7 +112,7 @@ abstract contract Ranch is ReentrancyGuard {
     }
 
     function cycle(uint8 animal, uint8 region) public view returns (uint256) {
-        Breed memory spec = breeds[animal];
+        Breed storage spec = breeds[animal];
         if (spec.cost == 0) revert InvalidAnimal();
         if (region < 1 || region > 3) revert WrongHabitat();
         uint256 factor = region == 1 ? spec.plains : (region == 2 ? spec.coast : spec.highlands);
@@ -188,6 +191,7 @@ abstract contract Ranch is ReentrancyGuard {
             ++occupiedPens[msg.sender];
         }
         ++pen.count;
+        workshop.resize(msg.sender, slot, animal, pen.count);
         pen.animals[position].occupied = true;
         pen.animals[position].lastFed = block.number;
         emit PenChanged(msg.sender, slot, animal, true);
@@ -217,6 +221,7 @@ abstract contract Ranch is ReentrancyGuard {
         uint8 animal = pen.animal;
         delete pen.animals[position];
         --pen.count;
+        workshop.resize(msg.sender, slot, animal, pen.count);
         if (pen.count == 0) {
             pen.animal = 0;
             --occupiedPens[msg.sender];
@@ -244,14 +249,18 @@ abstract contract Ranch is ReentrancyGuard {
     }
 
     function feedAnimal(uint8 slot) external admitted nonReentrant {
-        _feedAnimal(slot, _singlePosition(slot, _pens[msg.sender][slot]));
+        _feedAnimal(slot, _singlePosition(slot, _pens[msg.sender][slot]), false);
     }
 
     function feedAnimalAt(uint8 slot, uint8 position) external admitted nonReentrant {
-        _feedAnimal(slot, position);
+        _feedAnimal(slot, position, false);
     }
 
-    function _feedAnimal(uint8 slot, uint8 position) private {
+    function feedAcceleratedAt(uint8 slot, uint8 position) external admitted nonReentrant {
+        _feedAnimal(slot, position, true);
+    }
+
+    function _feedAnimal(uint8 slot, uint8 position, bool boost) private {
         AnimalSlot storage entry = _occupied(slot, position);
         if (_starved(entry, _pens[msg.sender][slot].animal)) {
             _starve(slot, position);
@@ -262,9 +271,10 @@ abstract contract Ranch is ReentrancyGuard {
         entry.lastFed = block.number;
         (, uint8 region) = _farm(msg.sender);
         uint8 animal = _pens[msg.sender][slot].animal;
-        Breed memory spec = breeds[animal];
+        Breed storage spec = breeds[animal];
         home.takeItem(msg.sender, 4000 + uint256(spec.food), spec.amount);
-        entry.ready = block.number + cycle(animal, region);
+        entry.ready =
+            block.number + workshop.production(msg.sender, slot, position, animal, cycle(animal, region), boost);
         emit AnimalFed(msg.sender, slot, entry.ready);
         emit AnimalSlotChanged(msg.sender, slot, position, animal, true, entry.ready);
     }
@@ -308,7 +318,7 @@ abstract contract Ranch is ReentrancyGuard {
         bool hungry
     ) private view returns (WorldClock.Weather, uint256, bool) {
         (, uint8 region) = _farm(player);
-        Breed memory spec = breeds[pen.animal];
+        Breed storage spec = breeds[pen.animal];
         uint8 factor = region == 1 ? spec.plains : region == 2 ? spec.coast : spec.highlands;
         return home.productionResult(
             AssetRegistry.Climate(region),

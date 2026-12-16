@@ -106,7 +106,12 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         if (c <= Traits.Category.Pet) {
             home.attributes().profile(c, gen, design);
         } else {
-            Traits.Data memory t = game.assetTraits(address(home.items()), design);
+            Traits.Data memory t = game.assetTraits(
+                c >= Traits.Category.Seed && c <= Traits.Category.Product
+                    ? address(home.farmGoods())
+                    : address(home.items()),
+                design
+            );
             if (t.category != c || gen != t.generation) revert InvalidTerms();
         }
         return keccak256(abi.encode(c, gen, design));
@@ -219,6 +224,7 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         _charge(categoryUsage[c], units, amount, categoryBudget[c]);
         _move(asset, msg.sender, address(this), id, units);
         if (asset == address(home.items())) home.items().burnHeld(id, units);
+        else if (asset == address(home.farmGoods())) home.farmGoods().burnHeld(id, units);
         pool.pay(msg.sender, amount);
         emit Settled(msg.sender, asset, id, true, units, amount, version);
     }

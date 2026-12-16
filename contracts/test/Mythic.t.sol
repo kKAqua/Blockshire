@@ -82,15 +82,15 @@ contract MythicTest is FarmScenario {
 
     function _sourceFlowers() private {
         vm.startPrank(BOB);
-        home.items().setApprovalForAll(address(market), true);
-        uint256 id = market.list(address(home.items()), 4014, 10, 18 ether, uint64(vm.getBlockNumber() + 150));
+        home.farmGoods().setApprovalForAll(address(market), true);
+        uint256 id = market.list(address(home.farmGoods()), 4014, 10, 18 ether, uint64(vm.getBlockNumber() + 150));
         vm.stopPrank();
         vm.startPrank(ALICE);
         game.seed().approve(address(market), 180 ether);
         market.buy(id, 10, 180 ether, ALICE);
         vm.stopPrank();
         assert(game.seed().balanceOf(ALICE) == 305 ether && game.seed().balanceOf(BOB) == 1096.4 ether);
-        emit log_named_uint("Frost flowers delivered", home.items().balanceOf(ALICE, 4014));
+        emit log_named_uint("Frost flowers delivered", home.farmGoods().balanceOf(ALICE, 4014));
     }
 
     function _tradeDragon(uint256 pet) private {
@@ -128,18 +128,18 @@ contract MythicTest is FarmScenario {
         assert(wild.encounter(ALICE).species == 5);
         vm.expectRevert();
         wild.feed();
-        assert(home.items().balanceOf(ALICE, 4015) == 50 && wild.encounter(ALICE).attempts == 0);
+        assert(home.farmGoods().balanceOf(ALICE, 4015) == 50 && wild.encounter(ALICE).attempts == 0);
         vm.stopPrank();
         if (trade) {
             _sourceFlowers();
         } else {
             vm.startPrank(BOB);
-            home.items().safeTransferFrom(BOB, ALICE, 4014, 10, "");
+            home.farmGoods().safeTransferFrom(BOB, ALICE, 4014, 10, "");
             vm.stopPrank();
         }
         vm.startPrank(ALICE);
         uint256 meal = wild.feed();
-        assert(home.items().balanceOf(ALICE, 4015) == 0 && home.items().balanceOf(ALICE, 4014) == 0);
+        assert(home.farmGoods().balanceOf(ALICE, 4015) == 0 && home.farmGoods().balanceOf(ALICE, 4014) == 0);
         assert(wild.encounter(ALICE).chance == 575);
         emit log_named_uint("Fenrir chance in basis points", wild.encounter(ALICE).chance);
         home.unequip(AssetRegistry.Kind.Character);

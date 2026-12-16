@@ -69,13 +69,13 @@ contract RanchTest is FarmScenario {
         ranch.buyAnimal(0);
         assert(game.seed().balanceOf(address(game.treasury())) == 25 ether);
         ranch.stableAnimal(0, 0);
-        assert(home.items().balanceOf(ALICE, 5000) == 0 && ranch.occupiedPens(ALICE) == 1);
+        assert(home.farmGoods().balanceOf(ALICE, 5000) == 0 && ranch.occupiedPens(ALICE) == 1);
         vm.expectRevert(Equipment.FarmInUse.selector);
         home.unequip(AssetRegistry.Kind.Farm);
         vm.expectRevert(Equipment.FarmInUse.selector);
         properties.safeTransferFrom(ALICE, BOB, 0, 1, "");
         ranch.feedAnimal(0);
-        assert(home.items().balanceOf(ALICE, 4000) == 2);
+        assert(home.farmGoods().balanceOf(ALICE, 4000) == 2);
         vm.expectRevert(Ranch.CyclePending.selector);
         ranch.feedAnimal(0);
         vm.expectRevert(Ranch.CyclePending.selector);
@@ -88,9 +88,9 @@ contract RanchTest is FarmScenario {
         ranch.collect(0);
         vm.expectRevert(Ranch.NotReady.selector);
         ranch.collect(0);
-        assert(home.items().balanceOf(ALICE, 6000) == 1);
+        assert(home.farmGoods().balanceOf(ALICE, 6000) == 1);
         ranch.removeAnimal(0);
-        assert(home.items().balanceOf(ALICE, 5000) == 1);
+        assert(home.farmGoods().balanceOf(ALICE, 5000) == 1);
         home.unequip(AssetRegistry.Kind.Farm);
         vm.stopPrank();
     }
@@ -100,7 +100,7 @@ contract RanchTest is FarmScenario {
         ranch.buyAnimal(9);
         vm.expectRevert(Ranch.WrongHabitat.selector);
         ranch.stableAnimalAt(0, 0, 9);
-        assert(home.items().balanceOf(ALICE, 5009) == 1);
+        assert(home.farmGoods().balanceOf(ALICE, 5009) == 1);
         vm.expectRevert(Ranch.PenUnavailable.selector);
         ranch.feedAnimal(0);
         vm.expectRevert(Ranch.PenUnavailable.selector);
@@ -128,7 +128,7 @@ contract RanchTest is FarmScenario {
         vm.expectRevert(Ranch.PenUnavailable.selector);
         ranch.penCount(ALICE, 3);
         _checkPen(ALICE, 0, 0, 1, 0);
-        assert(home.items().balanceOf(ALICE, 5000) == 1);
+        assert(home.farmGoods().balanceOf(ALICE, 5000) == 1);
         vm.stopPrank();
     }
 
@@ -155,7 +155,7 @@ contract RanchTest is FarmScenario {
         }
         ranch.removeAnimal(0);
         _checkPen(ALICE, 0, 0, 0, 0);
-        assert(home.items().balanceOf(ALICE, 5002) == 4 && ranch.occupiedPens(ALICE) == 0);
+        assert(home.farmGoods().balanceOf(ALICE, 5002) == 4 && ranch.occupiedPens(ALICE) == 0);
         ranch.stableAnimal(0, 0);
         _checkPen(ALICE, 0, 0, 1, 0);
         vm.expectRevert(Ranch.BreedMismatch.selector);
@@ -177,7 +177,7 @@ contract RanchTest is FarmScenario {
             ranch.feedAnimalAt(0, i);
             _checkPosition(i, 2, true, start + 750 + 10 * i);
             _checkPen(ALICE, 0, 2, 3, 0);
-            assert(home.items().balanceOf(ALICE, 4000) == 7 - 2 * i);
+            assert(home.farmGoods().balanceOf(ALICE, 4000) == 7 - 2 * i);
             vm.expectRevert(Ranch.CyclePending.selector);
             ranch.feedAnimalAt(0, i);
             vm.expectRevert(Ranch.CyclePending.selector);
@@ -195,7 +195,7 @@ contract RanchTest is FarmScenario {
             _checkPosition(i, 2, true, 0);
             vm.expectRevert(Ranch.NotReady.selector);
             ranch.collectAt(0, i);
-            assert(home.items().balanceOf(ALICE, 6002) == i + 1);
+            assert(home.farmGoods().balanceOf(ALICE, 6002) == i + 1);
         }
         vm.stopPrank();
     }
@@ -214,14 +214,14 @@ contract RanchTest is FarmScenario {
         _checkPen(ALICE, 0, 2, 2, 0);
         _checkPosition(1, 0, false, 0);
         _checkPosition(2, 2, true, start + 760);
-        assert(home.items().balanceOf(ALICE, 5002) == 1);
+        assert(home.farmGoods().balanceOf(ALICE, 5002) == 1);
         vm.roll(start + 750);
         ranch.stableAnimal(0, 2);
         _checkPen(ALICE, 0, 2, 3, 0);
         _checkPosition(0, 2, true, start + 750);
         _checkPosition(1, 2, true, 0);
         _checkPosition(2, 2, true, start + 760);
-        assert(home.items().balanceOf(ALICE, 5002) == 0);
+        assert(home.farmGoods().balanceOf(ALICE, 5002) == 0);
         vm.expectRevert(Ranch.NotReady.selector);
         ranch.collectAt(0, 1);
         ranch.feedAnimalAt(0, 1);
@@ -229,7 +229,7 @@ contract RanchTest is FarmScenario {
         vm.roll(start + 760);
         ranch.collectAt(0, 2);
         _checkPosition(1, 2, true, start + 1500);
-        assert(home.items().balanceOf(ALICE, 6002) == 2);
+        assert(home.farmGoods().balanceOf(ALICE, 6002) == 2);
         vm.stopPrank();
     }
 
@@ -257,7 +257,7 @@ contract RanchTest is FarmScenario {
         ranch.collect(0);
         ranch.removeAnimal(0);
         _checkPen(ALICE, 0, 0, 0, 0);
-        assert(home.items().balanceOf(ALICE, 6002) == 1 && home.items().balanceOf(ALICE, 5002) == 2);
+        assert(home.farmGoods().balanceOf(ALICE, 6002) == 1 && home.farmGoods().balanceOf(ALICE, 5002) == 2);
         vm.stopPrank();
     }
 
@@ -275,7 +275,7 @@ contract RanchTest is FarmScenario {
         ranch.feedAnimalAt(0, 1);
         _checkPosition(0, 2, true, vm.getBlockNumber() + 750);
         _checkPosition(1, 2, true, 0);
-        assert(home.items().balanceOf(ALICE, 4000) == 1);
+        assert(home.farmGoods().balanceOf(ALICE, 4000) == 1);
         vm.stopPrank();
     }
 
@@ -290,7 +290,7 @@ contract RanchTest is FarmScenario {
             }
             _checkPen(ALICE, i, 0, 3, 0);
         }
-        assert(ranch.occupiedPens(ALICE) == 3 && home.items().balanceOf(ALICE, 4000) == 0);
+        assert(ranch.occupiedPens(ALICE) == 3 && home.farmGoods().balanceOf(ALICE, 4000) == 0);
         vm.stopPrank();
         vm.startPrank(BOB);
         game.seed().approve(address(ranch), 80 ether);
@@ -309,7 +309,7 @@ contract RanchTest is FarmScenario {
             }
             assert(ranch.occupiedPens(ALICE) == 2 - i);
         }
-        assert(home.items().balanceOf(ALICE, 5000) == 9 && home.items().balanceOf(ALICE, 6000) == 9);
+        assert(home.farmGoods().balanceOf(ALICE, 5000) == 9 && home.farmGoods().balanceOf(ALICE, 6000) == 9);
         _checkPen(BOB, 0, 9, 1, 0);
         vm.stopPrank();
     }

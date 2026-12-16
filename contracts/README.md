@@ -4,6 +4,8 @@
 
 [简体中文](#cn) · [English](#en) · [游戏规则](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#s15) · [White paper](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.en.md#s15)
 
+[Genesis 生产、合成与水井 / Farm and Items](INVENTORY.md)
+
 **[QA-002 · 牧场接口与验证 / Ranch integration](QA-002.md)** · 3 栏 × 3 个独立位置，每栏限一种动物。仅本地验证。 / Three pens with three independent positions each. One breed per pen. Local tests only.
 
 <a id="cn"></a>
@@ -55,15 +57,15 @@ npm run test:rounds
 ## 合约调用顺序
 
 1. 查询 Genesis.homestead()，使用该地址的 equip(kind, id) 分别装配角色、房屋、农场。三个槽均可装配 #0，分别使用 hasCharacter、hasHouse、hasFarm 判断占用。
-2. 使用 SEED 授权 Homestead，调用 buy(3000, 1) 购买小麦种子。种子和作物分别从 3000、4000 开始，依次是小麦、胡萝卜、土豆、番茄、玉米、南瓜、草莓。7000 是测试肥料，单价暂设 1 SEED。
-3. 用 plant、inspect、water、fertilize 和 harvest 管理作物。已绑定轮次由 OfficialStore.sell 处理回购，默认关闭。旧版 redeem 和 recycle 仅用于隔离测试。
+2. 使用 SEED 授权 Homestead，调用 buy(3000, 1) 购买小麦种子。种子和作物分别从 3000、4000 开始，依次是小麦、胡萝卜、土豆、番茄、玉米、南瓜、草莓。肥料 #7000 只可用 2 枚鸡蛋或 1 份牛奶合成。
+3. 激活后在 Workshop 各领一次水壶和水桶，装配齐全后用 drawWater 取水。用 plant、inspect、water、fertilize 和 harvest 管理作物。已绑定轮次由 OfficialStore.sell 处理回购，默认关闭。旧版 redeem 和 recycle 仅用于隔离测试。
 4. 测试环境中可由金库管理者把商店归集的 SEED 转入 Homestead。审批对象、付款对象和资金池分别为 Homestead、Treasury 和 Homestead。
 
 ## M4 牧场与驯服
 
 - 使用仓库中的 via IR 编译配置。绑定 Homestead 后，从 Genesis.homestead() 取出农场地址。另部署 Wildlife(home, source)，由 Homestead 管理者核实两端地址后调用一次 linkWildlife。该地址永久绑定，能消耗指定范围的作物和动物，发放动物和产物，并参与转让校验。部署前需审查绑定合约。部署命令未广播至公开网络。
 - 新作物 7–15 依次为甘蔗、香蕉、菠萝、椰子、咖啡豆、蓝莓、蔓越莓、冰晶花、四叶草。种子及收获物分别为 3000 和 4000 加作物编号。不适宜播种的组合返回 WrongClimate。
-- 向 Wildlife 授权购买动物所需的 SEED。通过 buyAnimal 购买。QA-002 用 animalAt 查询单只状态，按围栏和位置调用 stableAnimalAt、feedAnimalAt、collectAt、removeAnimalAt。动物 ID 为 5000 加品种编号，产物为 6000 加品种编号。每只动物单独计时，出栏前先领完该只的产物。九个动物槽和三个宠物槽独立。
+- 向 Wildlife 授权购买动物所需的 SEED。通过 buyAnimal 购买。投喂前用装水的水桶为该栏 fillTrough。需要加速时用 feedAcceleratedAt 额外消耗一份 #7001。QA-002 用 animalAt 查询单只状态，按围栏和位置调用 stableAnimalAt、feedAnimalAt、collectAt、removeAnimalAt。动物 ID 为 5000 加品种编号，产物为 6000 加品种编号。每只动物单独计时，出栏前先领完该只的产物。九个动物槽和三个宠物槽独立。
 - 用 conditions 读取资格。scout 发起一次判定，未命中也有冷却。通过 encounter、recipe、stats 查阅状态。命中后须在截止区块前调用 feed，成功后由原钱包 claimPet。expire 可清理已到期且未在等待随机结果的遭遇。recycle 只能从 Wildlife 已持有的 SEED 付款，余额不足则保留宠物。宠物无官方购买或直接铸造入口。
 - 随机请求以调用合约和请求编号区分。测试模拟器可以指定结果。600 块后调用 retry 沿用原编号，RoundRandomness 不会重复购买随机数。结果已存储时可调用 deliver。随机源永久失联仍会占用槽位并锁定农场，真实随机源接入和恢复策略是公开测试前置工作。管理员可用 nextGeneration 递增后续遭遇的宠物世代，当前沿用同一图鉴。
 - npm run demo:mythic 通过 Foundry 测试本地重放 2,000 次小麦采摘、跨气候材料转让、M005 驯服与转赠。循环运行在测试环境，无法作为一笔链上交易发送。Solidity 测试包含五项各 256 组输入的模糊测试。另有三项 JavaScript 生长检查和七项轮次、钱包与图鉴测试。
@@ -98,7 +100,7 @@ Run the commands above from the repository root. The demo uses an ephemeral EVM 
 Follow the [bootstrap](QA-002.md#deployment-bootstrap) before enabling admission. Request each of the three Genesis categories once. The callback attempts automatic delivery. A missing word can block later character requests. See [generations, triggers, recipes and the official store](GENERATIONS.md). The local demo scripts use isolated fixtures with manual claims and legacy redemption. The bound production path disables these redemption methods.
 
 
-Read Genesis.homestead(), equip slots 0–2 and approve SEED before buying seeds. Use plant, inspect, water, fertilize and harvest. Use OfficialStore.sell for enabled buybacks with available funding.
+Read Genesis.homestead(), equip slots 0–2 and approve SEED before buying seeds. Claim the tools at Workshop and draw water before watering or filling a pen. Use plant, inspect, water, fertilize and harvest. Craft fertilizer from eggs or milk. Use OfficialStore.sell for enabled buybacks with available funding.
 
 ## M4 ranch and taming
 
@@ -111,7 +113,7 @@ Read Genesis.homestead(), equip slots 0–2 and approve SEED before buying seeds
 
 ## M5 on-chain marketplace
 
-Bind Genesis and Homestead, deploy Wildlife, call Homestead.linkWildlife and deploy Marketplace(genesis). The market reads SEED, the treasury and five collection addresses from this game. No administrator can change prices, withdraw funds or register other tokens.
+Bind Genesis and Homestead, deploy Wildlife, call Homestead.linkWildlife and deploy Marketplace(genesis). The market reads SEED, the treasury and six collection addresses from this game. No administrator can change prices, withdraw funds or register other tokens.
 
 1. Sellers and payers must be active. Approve a specific ERC-721 or use setApprovalForAll for ERC-1155. Call list(asset, tokenId, quantity, unitPrice, expiry). Price uses base units of SEED with 18 decimals. The expiry block is excluded.
 2. Read page(firstId, limit) from ID 1, at most 50 consecutive orders including history. Read orderCount, order, status and latest without an indexer. Open indicates a quote is available. Settlement still checks balances, permissions, farm locks, pet capacity and receiver acceptance.

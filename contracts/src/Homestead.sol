@@ -3,12 +3,21 @@ pragma solidity 0.8.30;
 
 import {SafeERC20, IERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
-import {Seed, FarmItems} from "./GenesisAssets.sol";
+import {Seed, Inventory} from "./GenesisAssets.sol";
 import {Growth} from "./Growth.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
 import {WorldClock} from "./WorldClock.sol";
 
+interface IInventoryFactory {
+    function createInventories(address game) external returns (Inventory goods, Inventory tools);
+}
+
+interface ICare {
+    function spendWater(address player) external;
+}
+
 interface IWildlife {
+    function workshop() external view returns (ICare);
     function home() external view returns (address);
     function locked(address player) external view returns (bool);
     function boost(address player) external view returns (uint256);
@@ -45,12 +54,12 @@ contract Homestead is WorldClock {
 
     function takeItem(address player, uint256 id, uint256 units) external onlyWildlife {
         if (!((id >= 4000 && id <= 4015) || (id >= 5000 && id <= 5010))) revert InvalidModule();
-        items.consume(player, id, units);
+        farmGoods.consume(player, id, units);
     }
 
     function giveItem(address player, uint256 id) external onlyWildlife {
         if (!((id >= 5000 && id <= 5010) || (id >= 6000 && id <= 6010))) revert InvalidModule();
-        items.issue(player, id, 1);
+        farmGoods.issue(player, id, 1, id < 6000 ? Inventory.Route.AnimalShopOrReturn : Inventory.Route.Collect);
     }
 
     using SafeERC20 for IERC20;
@@ -60,10 +69,11 @@ contract Homestead is WorldClock {
     uint32 public constant RAIN_MOISTURE_BLOCKS = REAL_HOUR_BLOCKS;
     uint32 public constant STORM_MOISTURE_BLOCKS = 2 * REAL_HOUR_BLOCKS;
     uint256 public constant FERTILIZER = 7000;
-    uint256 public constant FERTILIZER_PRICE = 1 ether;
+
     IERC20 public immutable currency;
     address public immutable shop;
-    FarmItems public immutable items;
+    Inventory public immutable farmGoods;
+    Inventory public immutable items;
 
     struct Crop {
         uint32 baseBlocks;
@@ -116,7 +126,7 @@ contract Homestead is WorldClock {
     constructor(address admin, Seed token, address shopTreasury, address game) AssetRegistry(admin, game) {
         currency = token;
         shop = shopTreasury;
-        items = new FarmItems(game);
+        (farmGoods, items) = IInventoryFactory(engine.factory()).createInventories(game);
         // Base game days × the shared calendar, seed price, redemption, yield, climate multipliers.
         crops[0] = Crop(110 * BLOCKS_PER_DAY, 5, 2, 3, 8, 10, 15, 3); // Wheat
         crops[1] = Crop(65 * BLOCKS_PER_DAY, 10, 5, 3, 8, 15, 10, 2); // Carrot
@@ -147,23 +157,33 @@ contract Homestead is WorldClock {
         _;
     }
 
+    /// @dev The linked Workshop authenticates the caller and selects the recipe.
+    /// Minted quantities are fixed to one. No wildcard admin path for Genesis inventory.
+    function makeSupply(address player, uint256 output, uint256 input, uint256 amount) external nonReentrant {
+        if (msg.sender != address(wildlife.workshop()) || output < 7000 || output > 7003 || !admission.active(player)) {
+            revert InvalidModule();
+        }
+        if (amount != 0) farmGoods.consume(player, input, amount);
+        items.issue(player, output, 1, amount == 0 ? Inventory.Route.ToolClaim : Inventory.Route.Craft);
+    }
+
+    function consumeFeed(address player) external {
+        if (msg.sender != address(wildlife.workshop())) revert InvalidModule();
+        items.consume(player, 7001, 1);
+    }
+
     function controllerItem(address recipient, uint256 id) external nonReentrant {
-        if (msg.sender != attributes.controller()) revert InvalidModule();
-        items.issue(recipient, id, 1);
+        if (msg.sender != attributes.controller() || attributes.itemGeneration(id) < 2) revert InvalidModule();
+        items.issue(recipient, id, 1, Inventory.Route.LaterItem);
     }
 
     function buy(uint256 item, uint256 units) external playing nonReentrant {
         if (units == 0) revert InvalidQuantity();
-        uint256 price;
-        if (item == FERTILIZER) {
-            price = FERTILIZER_PRICE;
-        } else {
-            if (item < 3000 || item > 3015) revert InvalidCrop();
-            price = uint256(crops[(item - 3000).toUint8()].seedCost) * 1 ether;
-        }
+        if (item < 3000 || item > 3015) revert InvalidCrop();
+        uint256 price = uint256(crops[(item - 3000).toUint8()].seedCost) * 1 ether;
         uint256 cost = price * units;
         currency.safeTransferFrom(msg.sender, shop, cost);
-        items.issue(msg.sender, item, units);
+        farmGoods.issue(msg.sender, item, units, Inventory.Route.SeedShop);
         emit Purchased(msg.sender, item, units, cost);
     }
 
@@ -182,7 +202,7 @@ contract Homestead is WorldClock {
         Bed storage bed = beds[msg.sender][plot];
         if (bed.clock.duration != 0) revert Occupied();
         uint64 target = duration(crop, _climate(msg.sender));
-        items.consume(msg.sender, 3000 + uint256(crop), 1);
+        farmGoods.consume(msg.sender, 3000 + uint256(crop), 1);
         bed.clock = Growth.Plot(block.number.toUint64(), target, 0);
         bed.crop = crop;
         bed.plantedAt = bed.hydratedAt = bed.checkedAt = block.number.toUint64();
@@ -319,6 +339,14 @@ contract Homestead is WorldClock {
         _tend(plot, false);
     }
 
+    /// @notice One can holds at most three plot uses. Invalid batches revert atomically.
+    function waterPlots(uint8[] calldata plots) external playing nonReentrant {
+        if (plots.length == 0 || plots.length > 3) revert InvalidQuantity();
+        for (uint256 i; i < plots.length; ++i) {
+            _tend(plots[i], false);
+        }
+    }
+
     function fertilize(uint8 plot) external playing nonReentrant {
         _tend(plot, true);
     }
@@ -337,6 +365,7 @@ contract Homestead is WorldClock {
             bonus = fertilizerCredit;
         } else {
             if (bed.watered && bed.hydratedAt == block.number) revert AlreadyTended();
+            if (attributes.controller() != address(0)) wildlife.workshop().spendWater(msg.sender);
             if (!bed.watered) bonus = waterCredit;
             bed.watered = true;
             bed.hydratedAt = block.number.toUint64();
@@ -359,7 +388,7 @@ contract Homestead is WorldClock {
         emit CropResolved(msg.sender, plot, bed.crop, weather, units, dead);
         if (!dead) {
             harvests[msg.sender][equipped[msg.sender].farm]++;
-            if (units != 0) items.issue(msg.sender, 4000 + uint256(bed.crop), units);
+            if (units != 0) farmGoods.issue(msg.sender, 4000 + uint256(bed.crop), units, Inventory.Route.Harvest);
             emit Harvested(msg.sender, plot, bed.crop, units);
         }
     }
@@ -372,7 +401,7 @@ contract Homestead is WorldClock {
         if (units == 0) revert InvalidQuantity();
         uint256 proceeds = price * units * 1 ether;
         if (currency.balanceOf(address(this)) < proceeds) revert BudgetExhausted();
-        items.consume(msg.sender, 4000 + uint256(crop), units);
+        farmGoods.consume(msg.sender, 4000 + uint256(crop), units);
         currency.safeTransfer(msg.sender, proceeds);
         emit Redeemed(msg.sender, crop, units, proceeds);
     }

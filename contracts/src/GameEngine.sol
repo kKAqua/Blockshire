@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {Inventory} from "./GenesisAssets.sol";
+import {FarmRules} from "./FarmRules.sol";
+import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {AttributeRegistry} from "./AttributeRegistry.sol";
 import {Traits, IGameEngine} from "./Traits.sol";
 import {Homestead} from "./Homestead.sol";
@@ -33,8 +36,79 @@ contract GameEngine is IGameEngine {
     error InvalidModule();
     error Unauthorized();
 
+    address public immutable factory = msg.sender;
+    error UnknownType();
+
     constructor(AttributeRegistry registry) {
         attributes = registry;
+    }
+
+    function inventoryTraits(bool tools, uint256 id) external view returns (Traits.Data memory t) {
+        t.typeId = id;
+        t.generation = 1;
+        if (!tools) {
+            if (id >= 3000 && id <= 3015) {
+                t.category = Traits.Category.Seed;
+                t.variant = id - 3000;
+                t.waterCapacity = FarmRules.CROP_CAPACITY;
+                t.waterPerBlock = uint16(t.waterCapacity / _home().waterInterval(uint8(t.variant)));
+            } else if (id >= 4000 && id <= 4015) {
+                t.category = Traits.Category.Crop;
+                t.variant = id - 4000;
+            } else if (id >= 5000 && id <= 5010) {
+                t.category = Traits.Category.Livestock;
+                t.variant = id - 5000;
+                t.waterCapacity = FarmRules.TROUGH_CAPACITY;
+                t.waterPerBlock = FarmRules.thirst(uint8(t.variant));
+            } else if (id >= 6000 && id <= 6010) {
+                t.category = Traits.Category.Product;
+                t.variant = id - 6000;
+            } else {
+                revert UnknownType();
+            }
+        } else if (id == 7000) {
+            t.category = Traits.Category.Fertilizer;
+            t.effect = Traits.Effect.FertilizerCredit;
+            t.bonusBps = Traits.FERTILIZER;
+        } else if (id == 7001) {
+            t.category = Traits.Category.Feed;
+            t.effect = Traits.Effect.FeedCredit;
+            t.bonusBps = FarmRules.FEED_BPS;
+        } else if (id == 7002 || id == 7003) {
+            t.category = id == 7002 ? Traits.Category.WateringCan : Traits.Category.Bucket;
+            (t.wellCostBps, t.usesPerFill) = FarmRules.fill(id);
+        } else {
+            t.generation = attributes.itemGeneration(id);
+            if (t.generation == 0) revert UnknownType();
+            t.category = Traits.Category.Item;
+            t.variant = id;
+        }
+    }
+
+    function resourceAttributes(uint32 cap, uint16 rate, uint16 cost, uint8 uses)
+        external
+        pure
+        returns (string memory)
+    {
+        if (cap != 0) {
+            return string.concat(
+                ',{"trait_type":"Water capacity","value":',
+                Strings.toString(cap),
+                '},{"trait_type":"Water per block","value":',
+                Strings.toString(rate),
+                "}"
+            );
+        }
+        if (cost != 0) {
+            return string.concat(
+                ',{"trait_type":"Well cost (bps)","value":',
+                Strings.toString(cost),
+                '},{"trait_type":"Uses per fill","value":',
+                Strings.toString(uses),
+                "}"
+            );
+        }
+        return "";
     }
 
     function _home() private view returns (Homestead) {
@@ -117,6 +191,13 @@ contract GameEngine is IGameEngine {
 /// @dev The round bootstrap deploys the fixed engine bytecode in a separate creation frame.
 /// It receives no permissions on the new engine or its registry.
 abstract contract EngineFactory {
+    /// @dev Only the immutable pair returned to the linked Homestead is recognized.
+    /// The factory cannot register another pair or issue any assets.
+    function createInventories(address game) external returns (Inventory goods, Inventory tools) {
+        goods = new Inventory(game, false);
+        tools = new Inventory(game, true);
+    }
+
     function createEngine(AttributeRegistry attributes) external returns (GameEngine) {
         require(address(attributes.game()) == msg.sender);
         return new GameEngine(attributes);

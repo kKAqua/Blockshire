@@ -55,7 +55,7 @@ contract GenesisTest {
     Genesis.Category private constant FARM = Genesis.Category.Farm;
 
     function setUp() public {
-        source = new MockSource();
+        source = MockSource(vm.deployCode("Fixtures.sol:MockSource", ""));
         game = Genesis(vm.deployCode("Fixtures.sol:FixtureGenesis", abi.encode(address(this), source)));
         Homestead home = Homestead(
             vm.deployCode("Homestead.sol:Homestead", abi.encode(address(this), game.seed(), game.treasury(), game))

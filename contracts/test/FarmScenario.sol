@@ -32,7 +32,7 @@ abstract contract FarmScenario {
     }
 
     function setUp() public virtual {
-        source = new MockSource();
+        source = MockSource(vm.deployCode("Fixtures.sol:MockSource", ""));
         game = Genesis(vm.deployCode("Fixtures.sol:FixtureGenesis", abi.encode(address(this), source)));
         home = Homestead(vm.deployCode(_homeArtifact(), abi.encode(address(this), game.seed(), game.treasury(), game)));
         game.linkHomestead(home);

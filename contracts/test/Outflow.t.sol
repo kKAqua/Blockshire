@@ -3,12 +3,12 @@ pragma solidity 0.8.30;
 
 import {FarmScenario} from "./FarmScenario.sol";
 import {Genesis} from "../src/Genesis.sol";
-import {GenesisCharacters, PropertyCollection, FarmItems} from "../src/GenesisAssets.sol";
+import {GenesisCharacters, PropertyCollection, Inventory} from "../src/GenesisAssets.sol";
 import {Equipment} from "../src/Equipment.sol";
 
 contract OutflowTest is FarmScenario {
     function testSeparatePerOwnerAndIdIgnoreInboundSelfAndZero() public {
-        FarmItems items = home.items();
+        Inventory items = home.farmGoods();
         _wheat(ALICE, 1);
         assert(items.outflow(ALICE, 3000) == 1 && items.outflow(ALICE, 4000) == 0);
         vm.startPrank(ALICE);

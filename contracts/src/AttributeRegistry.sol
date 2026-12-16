@@ -25,7 +25,7 @@ contract AttributeRegistry {
     address public controller;
     address public inventory;
     mapping(uint256 => uint32) public itemGeneration;
-    uint256 public nextItem = 7001;
+    uint256 public nextItem = 7004;
 
     function registerItem(uint32 generation) external returns (uint256 id) {
         _adminHome();
@@ -111,7 +111,10 @@ contract AttributeRegistry {
             if (latest[Traits.Category(i)] != 1) revert InvalidSeries();
         }
         latest[Traits.Category.Item] = 1;
-        editions[Traits.Category.Item][1] = Edition(address(game.homestead()), false, 55, 55, 0, 0);
+        editions[Traits.Category.Item][1] = Edition(address(game.homestead()), false, 4, 4, 0, 0);
+        for (uint256 id = 7000; id <= 7003; ++id) {
+            itemGeneration[id] = 1;
+        }
         genesisSupply[Traits.Category.House].limits = [uint64(8), 4, 1];
         genesisSupply[Traits.Category.Farm].limits = [uint64(5), 4, 4];
         controller = next;

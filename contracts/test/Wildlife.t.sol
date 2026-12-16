@@ -94,7 +94,7 @@ contract WildlifeTest is FarmScenario {
         wild.expire(ALICE);
         wild.retry(id);
         assert(source.deliveriesRequested(address(wild), id) == 2 && wild.requestCount() == 2);
-        assert(home.items().balanceOf(ALICE, 4000) == 25 && wild.slotsUsed(ALICE) == 1);
+        assert(home.farmGoods().balanceOf(ALICE, 4000) == 25 && wild.slotsUsed(ALICE) == 1);
         source.answer(address(wild), id, 7999);
         vm.expectRevert(Wildlife.InvalidRequest.selector);
         source.answer(address(wild), id, 9000);
@@ -115,7 +115,7 @@ contract WildlifeTest is FarmScenario {
             uint256 id = wild.feed();
             source.answer(address(wild), id, 8000);
         }
-        assert(wild.slotsUsed(ALICE) == 0 && wild.issued() == 0 && home.items().balanceOf(ALICE, 4000) == 15);
+        assert(wild.slotsUsed(ALICE) == 0 && wild.issued() == 0 && home.farmGoods().balanceOf(ALICE, 4000) == 15);
         vm.expectRevert(Wildlife.OutsideWindow.selector);
         wild.feed();
         vm.expectRevert(Wildlife.Busy.selector);
@@ -131,7 +131,7 @@ contract WildlifeTest is FarmScenario {
         wild.feed();
         vm.stopPrank();
         wild.expire(ALICE);
-        assert(wild.slotsUsed(ALICE) == 0 && home.items().balanceOf(ALICE, 4000) == 30);
+        assert(wild.slotsUsed(ALICE) == 0 && home.farmGoods().balanceOf(ALICE, 4000) == 30);
     }
 
     function testRegionalVisitorsAndWrongFood() public {
@@ -145,7 +145,7 @@ contract WildlifeTest is FarmScenario {
         vm.startPrank(CAROL);
         vm.expectRevert();
         wild.feed();
-        assert(wild.encounter(CAROL).attempts == 0 && home.items().balanceOf(CAROL, 4000) == 30);
+        assert(wild.encounter(CAROL).attempts == 0 && home.farmGoods().balanceOf(CAROL, 4000) == 30);
         vm.stopPrank();
     }
 
@@ -330,7 +330,7 @@ contract WildlifeTest is FarmScenario {
         vm.stopPrank();
         vm.roll(wild.encounter(ALICE).deadline);
         source.answer(address(wild), id, 8000);
-        assert(wild.slotsUsed(ALICE) == 0 && wild.issued() == 0 && home.items().balanceOf(ALICE, 4000) == 25);
+        assert(wild.slotsUsed(ALICE) == 0 && wild.issued() == 0 && home.farmGoods().balanceOf(ALICE, 4000) == 25);
         assert(wild.cooldown(ALICE) == vm.getBlockNumber() + 300);
     }
 
@@ -356,7 +356,7 @@ contract WildlifeTest is FarmScenario {
             wild.collectAt(i / 3, i % 3);
             wild.removeAnimalAt(i / 3, i % 3);
         }
-        assert(home.items().balanceOf(ALICE, 5000) == 9 && home.items().balanceOf(ALICE, 6000) == 9);
+        assert(home.farmGoods().balanceOf(ALICE, 5000) == 9 && home.farmGoods().balanceOf(ALICE, 6000) == 9);
         vm.expectRevert(Equipment.FarmInUse.selector);
         home.unequip(AssetRegistry.Kind.Farm);
         vm.roll(vm.getBlockNumber() + home.duration(0, AssetRegistry.Climate.Plains));
@@ -383,7 +383,9 @@ contract WildlifeTest is FarmScenario {
         }
         vm.startPrank(ALICE);
         wild.collect(1);
-        assert(home.items().balanceOf(ALICE, 6000) == 1 && wild.slotsUsed(ALICE) == 3 && wild.occupiedPens(ALICE) == 3);
+        assert(
+            home.farmGoods().balanceOf(ALICE, 6000) == 1 && wild.slotsUsed(ALICE) == 3 && wild.occupiedPens(ALICE) == 3
+        );
         vm.expectRevert(Equipment.FarmInUse.selector);
         home.unequip(AssetRegistry.Kind.Farm);
         for (uint8 i; i < 3; ++i) {
