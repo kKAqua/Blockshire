@@ -6,11 +6,11 @@
 
 ## NFT 元数据 · NFT metadata
 
-[五个系列的 JSON 与 BaseURI 说明](nft/) · [Index](nft/index.json) · [Aster](nft/metadata/GenesisCharacters/0.json) · [大地幼龙 / Gaia Dragon](nft/metadata/Wildlife/1/5.json)
+[六个系列的 JSON 与 BaseURI 说明](nft/) · [Index](nft/index.json) · [生产物资 / Farm](nft/metadata/Farm/) · [道具 / Items](nft/metadata/Items/) · [Aster](nft/metadata/GenesisCharacters/0.json) · [大地幼龙 / Gaia Dragon](nft/metadata/Wildlife/1/5.json)
 
 下方的 1000–1002、2000–2002 是试玩素材键。新合约中，房屋和农场分别使用 #0–2。卡面图片沿用原路径。NFT 元数据和试玩布局清单分开维护，游戏按合约中的属性结算。
 
-Preview art keys 1000–1002 and 2000–2002 map to #0–2 in Houses and Farms respectively. The 89 display files are separate from the preview layout manifest. On-chain traits determine gameplay.
+Preview art keys 1000–1002 and 2000–2002 map to #0–2 in Houses and Farms respectively. The 92 display files are separate from the preview layout manifest. On-chain traits determine gameplay.
 
 <a id="exteriors"></a>
 

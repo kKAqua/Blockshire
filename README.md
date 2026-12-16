@@ -19,9 +19,11 @@ Deployed on 15 December 2026. At block 72,037,525, runtime hashes and links matc
 
 ## QA-002 · NFT 属性与素材 · Traits and metadata
 
-[世代与发行](docs/MECHANICS.zh-CN.md#generation) · [Genesis 限量与自动铸造](docs/MECHANICS.zh-CN.md#draw-coverage) · [Genesis caps and delivery](docs/MECHANICS.en.md#draw-coverage) · [发行与身份接口 / Issuance and eligibility](https://github.com/kKAqua/Blockshire/blob/0f8a2267355323256194555a70afe5ffdbebac78/contracts/GENERATIONS.md)
+[生产物资与道具](docs/MECHANICS.zh-CN.md#genesis-inventory) · [水井与工具](docs/MECHANICS.zh-CN.md#well) · [牧场水槽](docs/MECHANICS.zh-CN.md#troughs) · [Farm and Items](docs/MECHANICS.en.md#genesis-inventory) · [Workshop API](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/INVENTORY.md)
 
-[五个系列与世代标签](docs/MECHANICS.zh-CN.md#collections) · [On-chain traits](docs/MECHANICS.en.md#onchain-traits) · [89 份展示文件 · Metadata](art/qa-002/nft/) · [索引 · Index](art/qa-002/nft/index.json) · [合约接口 · ABI guide](https://github.com/kKAqua/Blockshire/blob/0f8a2267355323256194555a70afe5ffdbebac78/contracts/QA-002.md#collections)
+[世代与发行](docs/MECHANICS.zh-CN.md#generation) · [Genesis 限量与自动铸造](docs/MECHANICS.zh-CN.md#draw-coverage) · [Genesis caps and delivery](docs/MECHANICS.en.md#draw-coverage) · [发行与身份接口 / Issuance and eligibility](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/GENERATIONS.md)
+
+[六个系列与世代标签](docs/MECHANICS.zh-CN.md#collections) · [On-chain traits](docs/MECHANICS.en.md#onchain-traits) · [92 份展示文件 · Metadata](art/qa-002/nft/) · [索引 · Index](art/qa-002/nft/index.json) · [合约接口 · ABI guide](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/QA-002.md#collections)
 
 每个激活钱包可免费抽取人物、房屋和农场各一次，不可加抽。按类各限 13 份，回调自动尝试铸造。[激活](docs/MECHANICS.zh-CN.md#s04) · [官方商城与回购](docs/MECHANICS.zh-CN.md#s21)
 
@@ -55,9 +57,9 @@ Download the HTML and open it in a browser. The simulated farm slot selects one 
 
 ## 合约开发与验证 · Contracts and tests
 
-[QA-002 · 0f8a226](https://github.com/kKAqua/Blockshire/tree/0f8a2267355323256194555a70afe5ffdbebac78/contracts) · [跨区成交复现](docs/MECHANICS.zh-CN.md#s47) · [Regional trade replay](docs/MECHANICS.en.md#s47)
+[QA-002 · 892f1ac](https://github.com/kKAqua/Blockshire/tree/892f1ac7e79130c99daefadf0319ec6887c38571/contracts) · [跨区成交复现](docs/MECHANICS.zh-CN.md#s47) · [Regional trade replay](docs/MECHANICS.en.md#s47)
 
-[多轮部署与试玩 · Deployment guide](https://github.com/kKAqua/Blockshire/blob/0f8a2267355323256194555a70afe5ffdbebac78/contracts/ROUNDS.md) · [轮次实测](docs/MECHANICS.zh-CN.md#s52) · [Round replay](docs/MECHANICS.en.md#s52)
+[多轮部署与试玩 · Deployment guide](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/ROUNDS.md) · [轮次实测](docs/MECHANICS.zh-CN.md#s52) · [Round replay](docs/MECHANICS.en.md#s52)
 
 [市场合约 · Marketplace](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/Marketplace.sol) · [部分成交账本](docs/MECHANICS.zh-CN.md#s46) · [Partial fills](docs/MECHANICS.en.md#s46)
 

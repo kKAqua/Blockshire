@@ -1,8 +1,8 @@
 # BlockShire · QA-002 NFT metadata
 
-[中文白皮书](../../../docs/MECHANICS.zh-CN.md#onchain-traits) · [English white paper](../../../docs/MECHANICS.en.md#onchain-traits) · [图鉴索引 / Index](index.json) · [原画 / Art](../README.md) · [合约与重建说明 / Contracts and rebuild](https://github.com/kKAqua/Blockshire/blob/0f8a2267355323256194555a70afe5ffdbebac78/contracts/QA-002.md#collections)
+[中文白皮书](../../../docs/MECHANICS.zh-CN.md#onchain-traits) · [English white paper](../../../docs/MECHANICS.en.md#onchain-traits) · [图鉴索引 / Index](index.json) · [原画 / Art](../README.md) · [合约与重建说明 / Contracts and rebuild](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/QA-002.md#collections)
 
-**本轮已生成 89 份展示文件。** 每个系列有独立目录，支持分别发布和切换 BaseURI。下表的名称对应新轮次部署清单的地址键。这里没有使用 QA-001 的合约地址，也没有发布到 IPFS 或更改线上配置。
+**本轮已生成 92 份展示文件。** 每个系列有独立目录，支持分别发布和切换 BaseURI。下表的名称对应新轮次部署清单的地址键。这里没有使用 QA-001 的合约地址，也没有发布到 IPFS 或更改线上配置。
 
 Each collection has a separate directory. The names below match the QA-002 deployment keys. These files are ready for review. No live BaseURI or IPFS publication is implied.
 
@@ -12,11 +12,27 @@ Each collection has a separate directory. The names below match the QA-002 deplo
 | [Houses](metadata/Houses/) | ERC-1155 | 3 | 64 位小写十六进制 ID / 64 lowercase hex digits | [小木屋 / Cottage #0](metadata/Houses/0000000000000000000000000000000000000000000000000000000000000000.json) |
 | [Farms](metadata/Farms/) | ERC-1155 | 3 | 64 位小写十六进制 ID / 64 lowercase hex digits | [平原 / Plains #0](metadata/Farms/0000000000000000000000000000000000000000000000000000000000000000.json) |
 | [Wildlife](metadata/Wildlife/) | ERC-721 | 15 | 世代号 / 款式 ID · Generation / design ID | [大地幼龙 / Gaia Dragon M005](metadata/Wildlife/1/5.json) |
-| [FarmItems](metadata/FarmItems/) | ERC-1155 | 55 | 64 位小写十六进制 ID / 64 lowercase hex digits | [肥料 / Fertilizer #7000](metadata/FarmItems/0000000000000000000000000000000000000000000000000000000000001b58.json) |
+| [Farm](metadata/Farm/) | ERC-1155 | 54 | 64 位小写十六进制 ID / 64 lowercase hex digits | [小麦种子 / Wheat seed #3000](metadata/Farm/0000000000000000000000000000000000000000000000000000000000000bb8.json) |
+| [Items](metadata/Items/) | ERC-1155 | 4 | 64 位小写十六进制 ID / 64 lowercase hex digits | [肥料 / Fertilizer #7000](metadata/Items/0000000000000000000000000000000000000000000000000000000000001b58.json) |
 
 所有文件以 `.json` 结尾。房屋和农场的 #0、#1、#2 分别对应试玩图集的 1000–1002 和 2000–2002。文件名以合约 ID 为准。宠物文件 `1/5.json` 对应第一代 M005。Genesis 的款式 ID 与物种号一致。两只同代同款宠物可以共享图片和加成说明，各自拥有独立的 ERC-721 ID、驯服者和持有人。
 
 All paths end in `.json`. The preview’s art keys 1000–1002 and 2000–2002 map to #0–2 in Houses and Farms respectively. A pet’s token ID identifies the individual. Generation and design ID select shared artwork and traits. Genesis design IDs match species IDs. The file `1/5.json` describes generation 1, species M005.
+
+## 生产物资和道具 · Farm and Items
+
+可装配的农场地产仍使用 `Farms`。生产物资 `Farm` 和道具 `Items` 各自设置 BaseURI。目录与合约地址须一一对应。用 `traits(id)` 和 `mintRoute(id)` 核验固有属性与发行路径，实时余量另读 [Workshop](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/INVENTORY.md)。工具的领取记录和装水状态不会写入公共 JSON。
+
+`Farms` holds land. Use separate BaseURIs for `Farm` and `Items`. The display fields mirror the issuance route, water capacity and rate, crafting inputs or tool cost and charges. Read live wallet state directly from the contracts.
+
+| ID | Genesis | 每份配方或装水效果 / Recipe or fill |
+|---|---|---|
+| [7000](metadata/Items/0000000000000000000000000000000000000000000000000000000000001b58.json) | 肥料 / Fertilizer | 鸡蛋 ×2 或牛奶 ×1 / 2 eggs or 1 milk |
+| [7001](metadata/Items/0000000000000000000000000000000000000000000000000000000000001b59.json) | 饲料 / Feed | 小麦 ×2 或玉米 ×1 / 2 wheat or 1 corn |
+| [7002](metadata/Items/0000000000000000000000000000000000000000000000000000000000001b5a.json) | 水壶 / Watering can | 10% → 3 格 / plots |
+| [7003](metadata/Items/0000000000000000000000000000000000000000000000000000000000001b5b.json) | 水桶 / Bucket | 20% → 1 槽 / trough |
+
+[水井和配方](../../../docs/MECHANICS.zh-CN.md#well) · [Crafting and water](../../../docs/MECHANICS.en.md#genesis-inventory) · [饲料 / Feed](icons/7001.png) · [水桶 / Bucket](icons/7003.png)
 
 ## 加成与条件 · Effects and conditions
 
@@ -42,7 +58,7 @@ Use `traits(id)` for the individual asset and `activeEffects(player)` for the cu
 
 ## 后续发布 · Publishing a collection later
 
-1. 使用[导出脚本](https://github.com/kKAqua/Blockshire/blob/0f8a2267355323256194555a70afe5ffdbebac78/contracts/scripts/nft-catalog.mjs)和本地合约对照 Genesis 文件。素材图片固定引用已核对的 Git 提交。新增世代时按 `traits(id).bonuses` 列出全部非零加成及生效条件，再补齐新文件，并保留已发行资产的旧路径。
+1. 使用[导出脚本](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/scripts/nft-catalog.mjs)和本地合约对照 Genesis 文件。素材图片固定引用已核对的 Git 提交。新增世代时按 `traits(id).bonuses` 列出全部非零加成及生效条件，再补齐新文件，并保留已发行资产的旧路径。
 2. 发布需要更新的目录。以 IPFS 为例，若发布整个 `metadata` 目录，房屋根路径为 `ipfs://<CID>/Houses/`。若单独发布 `Houses` 内的文件，根路径为 `ipfs://<CID>/`。末尾保留斜杠。
 3. 由对应轮次的 Genesis 所有者调用 `setBaseURI(collection, uri)`。先读取 `baseURI(collection)` 保留旧值，再核对链、轮次、合约地址与文件内容。更新后抽查 `tokenURI(id)` 或 `uri(id)`，并与链上属性对照。
 4. 清空该系列的 BaseURI 即恢复合约直接生成的 JSON。外部文件不可用时需要修复路径或手动清空。钱包和市场可能缓存旧展示。
