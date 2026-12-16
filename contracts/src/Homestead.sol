@@ -137,7 +137,22 @@ contract Homestead is WorldClock {
         crops[15] = Crop(60 * BLOCKS_PER_DAY, 40, 14, 5, 8, 0, 0, 4); // Clover
     }
 
-    function buy(uint256 item, uint256 units) external onlyPlayer nonReentrant {
+    function canPlay(address player) public view returns (bool) {
+        Loadout storage gear = equipped[player];
+        return admission.active(player)
+            && (attributes.controller() == address(0) || (gear.hasCharacter && gear.hasHouse && gear.hasFarm));
+    }
+    modifier playing() {
+        if (!canPlay(msg.sender)) revert Inactive();
+        _;
+    }
+
+    function controllerItem(address recipient, uint256 id) external nonReentrant {
+        if (msg.sender != attributes.controller()) revert InvalidModule();
+        items.issue(recipient, id, 1);
+    }
+
+    function buy(uint256 item, uint256 units) external playing nonReentrant {
         if (units == 0) revert InvalidQuantity();
         uint256 price;
         if (item == FERTILIZER) {
@@ -162,7 +177,7 @@ contract Homestead is WorldClock {
         return ((uint256(spec.baseBlocks) * factor + 9) / 10).toUint64();
     }
 
-    function plant(uint8 plot, uint8 crop) external onlyPlayer nonReentrant {
+    function plant(uint8 plot, uint8 crop) external playing nonReentrant {
         if (plot >= PLOTS) revert InvalidPlot();
         Bed storage bed = beds[msg.sender][plot];
         if (bed.clock.duration != 0) revert Occupied();
@@ -300,11 +315,11 @@ contract Homestead is WorldClock {
         return (true, weather, units, dead);
     }
 
-    function water(uint8 plot) external onlyPlayer nonReentrant {
+    function water(uint8 plot) external playing nonReentrant {
         _tend(plot, false);
     }
 
-    function fertilize(uint8 plot) external onlyPlayer nonReentrant {
+    function fertilize(uint8 plot) external playing nonReentrant {
         _tend(plot, true);
     }
 
@@ -335,7 +350,7 @@ contract Homestead is WorldClock {
         emit Tended(msg.sender, plot, fertilizer, credit);
     }
 
-    function harvest(uint8 plot) external onlyPlayer nonReentrant {
+    function harvest(uint8 plot) external playing nonReentrant {
         (Bed memory bed, bool mature) = inspect(msg.sender, plot);
         if (!mature && !bed.dead) revert NotMature();
         (Weather weather, uint256 units, bool dead) = _cropResult(msg.sender, plot, bed);
@@ -350,7 +365,8 @@ contract Homestead is WorldClock {
     }
 
     /// @notice Reserve consists solely of SEED explicitly transferred to this module.
-    function redeem(uint8 crop, uint256 units) external onlyPlayer nonReentrant {
+    function redeem(uint8 crop, uint256 units) external playing nonReentrant {
+        if (attributes.controller() != address(0)) revert InvalidCrop();
         uint256 price = crops[crop].buyback;
         if (price == 0) revert InvalidCrop();
         if (units == 0) revert InvalidQuantity();

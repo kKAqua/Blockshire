@@ -21,7 +21,7 @@ contract GenesisDemo {
         require(block.chainid == 31337, "Local chain only");
         MockSource source = new MockSource();
         address admin = address(0xAD01);
-        Genesis game = Genesis(vm.deployCode("Genesis.sol:Genesis", abi.encode(admin, source)));
+        Genesis game = Genesis(vm.deployCode("Fixtures.sol:FixtureGenesis", abi.encode(admin, source)));
         MockDollar usdt = new MockDollar("MockUSDT");
         MockDollar usdc = new MockDollar("MockUSDC");
         Homestead home = Homestead(

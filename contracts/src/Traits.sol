@@ -13,7 +13,8 @@ library Traits {
         Crop,
         Livestock,
         Product,
-        Fertilizer
+        Fertilizer,
+        Item
     }
     enum Effect {
         None,

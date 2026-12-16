@@ -14,6 +14,10 @@ import {WorldClock} from "./WorldClock.sol";
 
 /// @notice A wallet reserves one pet slot from scouting until loss, expiry, or successful claim.
 /// @dev An adapter must key requests by consumer and id. Replays must serve the SAME random word.
+interface ICustody {
+    function custody(address wallet) external view returns (bool);
+}
+
 contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
     using SafeERC20 for IERC20;
 
@@ -50,6 +54,7 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
 
     uint256 public constant PERIOD = 300;
     uint256 public constant RETRY_DELAY = 600;
+    Habitat public immutable habitat = new Habitat();
     IRandomSource public immutable source;
     AttributeRegistry private immutable attributes;
     IGameEngine private immutable engine;
@@ -141,22 +146,7 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         )
     {
         (farmId, region) = _farm(player);
-        harvests = home.harvests(player, farmId);
-        level = harvests >= 350 ? 15 : 1 + harvests / 25;
-        uint8 local = region == 1 ? 15 : region == 2 ? 10 : 14;
-        uint256 seen;
-        for (uint8 i; i < 9; ++i) {
-            (Homestead.Bed memory bed, bool mature) = home.inspect(player, i);
-            if (bed.clock.duration == 0 || bed.dead || bed.weatherDead) continue;
-            uint256 bit = uint256(1) << bed.crop;
-            if ((seen & bit) == 0) {
-                ++kinds;
-                seen |= bit;
-            }
-            if (mature && bed.crop == local) matureLocal = true;
-        }
-        (WorldClock.Calendar memory calendar,, bool clearedAfterRain) = home.worldAt(farmId, block.number);
-        eligible = Bestiary.ceiling(harvests, kinds, matureLocal, calendar.phase, clearedAfterRain);
+        return habitat.scan(home, player, farmId, region);
     }
 
     function scout() external admitted nonReentrant returns (uint256) {
@@ -266,15 +256,29 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         if (visit.stage != Stage.Won) revert NotWon();
         delete visits[msg.sender];
         id = ++issued;
-        uint16 bonus = attributes.recordPet(visit.generation, visit.design, id, visit.species);
-        pets[id] = Pet(msg.sender, visit.generation, visit.species, bonus, visit.wonAt);
-        _safeMint(msg.sender, id);
-        emit Tamed(msg.sender, id, visit.species, visit.generation);
+        _deliver(msg.sender, id, visit.generation, visit.design, visit.species, visit.wonAt);
+    }
+
+    function issueCompanion(address player, uint32 gen, uint64 design, uint8 species)
+        external
+        nonReentrant
+        returns (uint256 id)
+    {
+        if (msg.sender != attributes.controller()) revert NotOwner();
+        id = ++issued;
+        _deliver(player, id, gen, design, species, block.number);
+    }
+
+    function _deliver(address player, uint256 id, uint32 gen, uint64 design, uint8 species, uint256 born) private {
+        uint16 bonus = attributes.recordPet(gen, design, id, species);
+        pets[id] = Pet(player, gen, species, bonus, born);
+        _safeMint(player, id);
+        emit Tamed(player, id, species, gen);
     }
 
     /// @notice Pet reserves are held here, separately from the crop buyback budget.
     function recycle(uint256 id) external admitted nonReentrant {
-        if (ownerOf(id) != msg.sender) revert NotOwner();
+        if (attributes.controller() != address(0) || ownerOf(id) != msg.sender) revert NotOwner();
         (,,, uint256 price) = Bestiary.stats(_tier(pets[id].species));
         IERC20 seed = home.currency();
         if (seed.balanceOf(address(this)) < price) revert Unfunded();
@@ -287,18 +291,46 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
     function _update(address to, uint256 id, address auth) internal override returns (address from) {
         from = _ownerOf(id);
         if (from != to) {
-            if (to != address(0) && slotsUsed(to) >= 3) revert NoSlot();
+            address control = attributes.controller();
             uint256 amount = pets[id].bonus;
-            if (from != address(0)) {
+            if (from != address(0) && (control == address(0) || !ICustody(control).custody(from))) {
                 ++outflow[from][id];
                 home.checkpointPets(from);
                 boost[from] -= amount;
             }
-            if (to != address(0)) {
+            if (to != address(0) && (control == address(0) || !ICustody(control).custody(to))) {
+                if (slotsUsed(to) >= 3) revert NoSlot();
                 home.checkpointPets(to);
                 boost[to] += amount;
             }
         }
         return super._update(to, id, auth);
+    }
+}
+
+/// @notice Read-only crop and region checks kept outside the pet token's runtime.
+contract Habitat {
+    function scan(Homestead home, address player, uint256 farmId, uint8 region)
+        external
+        view
+        returns (uint256, uint8, uint256 harvests, uint256 level, uint8 kinds, bool matureLocal, uint8 eligible)
+    {
+        harvests = home.harvests(player, farmId);
+        level = harvests >= 350 ? 15 : 1 + harvests / 25;
+        uint8 local = region == 1 ? 15 : region == 2 ? 10 : 14;
+        uint256 seen;
+        for (uint8 i; i < 9; ++i) {
+            (Homestead.Bed memory bed, bool mature) = home.inspect(player, i);
+            if (bed.clock.duration == 0 || bed.dead || bed.weatherDead) continue;
+            uint256 bit = uint256(1) << bed.crop;
+            if ((seen & bit) == 0) {
+                ++kinds;
+                seen |= bit;
+            }
+            if (mature && bed.crop == local) matureLocal = true;
+        }
+        (WorldClock.Calendar memory calendar,, bool clearedAfterRain) = home.worldAt(farmId, block.number);
+        eligible = Bestiary.ceiling(harvests, kinds, matureLocal, calendar.phase, clearedAfterRain);
+        return (farmId, region, harvests, level, kinds, matureLocal, eligible);
     }
 }

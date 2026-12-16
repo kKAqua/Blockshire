@@ -11,6 +11,7 @@ import {GenesisCharacters, PropertyCollection} from "./GenesisAssets.sol";
 /// @dev Adapter must return the result asynchronously to the caller's fulfill method.
 interface IRandomSource {
     function request(uint256 requestId) external;
+    function requestFounder(uint256 requestId) external;
 }
 
 contract Genesis is Admission, Metadata {
@@ -62,7 +63,7 @@ contract Genesis is Admission, Metadata {
     event Resolved(uint256 indexed requestId, uint256 tokenId);
     event Claimed(uint256 indexed requestId, address indexed player, uint256 tokenId);
 
-    constructor(address admin, IRandomSource randomSource) Admission(admin) {
+    constructor(address admin, IRandomSource randomSource) Admission(admin) Metadata(address(randomSource)) {
         require(address(randomSource).code.length > 0, "Missing random source");
         source = randomSource;
         for (uint8 i; i < CAPACITY; ++i) {
@@ -92,20 +93,59 @@ contract Genesis is Admission, Metadata {
         _checkOwner();
     }
 
+    function _requireSetup() internal view virtual override {
+        if (attributes.controller() == address(0)) revert InvalidHomestead();
+    }
+    uint256 public administrativeFounders;
+
+    function seatsLeft() public view returns (uint256) {
+        return CAPACITY - queued - administrativeFounders;
+    }
+
+    /// @dev No administrator can take a pending or already assigned result.
+    function issueStockFounder(uint256 id) external nonReentrant {
+        if (msg.sender != attributes.controller() || assigned != queued || id >= CAPACITY) revert Unavailable();
+        uint256 n = seatsLeft();
+        for (uint256 i; i < n; ++i) {
+            if (pool[i] == id) {
+                pool[i] = pool[n - 1];
+                ++administrativeFounders;
+                homestead.issueFounder(attributes.inventory(), id);
+                return;
+            }
+        }
+        revert Unavailable();
+    }
+
     function status(address player, Category category) public view returns (State) {
         if (!active[player]) return State.Locked;
         uint256 id = requestOf[player][category];
-        return id == 0 ? State.Available : draws[id].state;
+        if (id != 0) return draws[id].state;
+        if (category == Category.Character) {
+            if (seatsLeft() == 0) return State.Locked;
+        } else if (attributes.controller() != address(0)) {
+            (,, uint256 available) = attributes.genesisAvailability(Traits.Category(uint8(category)));
+            if (available == 0) return State.Locked;
+        }
+        return State.Available;
     }
 
     function requestDraw(Category category) external nonReentrant returns (uint256 id) {
         if (address(homestead) == address(0) || status(msg.sender, category) != State.Available) revert Unavailable();
+        return _request(category);
+    }
+
+    function _request(Category category) private returns (uint256 id) {
+        if (category != Category.Character && attributes.controller() != address(0)) {
+            attributes.book(Traits.Category(uint8(category)));
+        }
         id = ++requestCount;
         requestOf[msg.sender][category] = id;
         draws[id] = Draw(msg.sender, category, State.Pending, false, 0, 0);
         if (category == Category.Character) characterQueue[queued++] = id;
         emit Requested(msg.sender, category, id);
-        source.request(id);
+        if (category == Category.Character) source.requestFounder(id);
+        else source.request(id);
     }
 
     /// @notice Store randomness separately from all ERC receiver calls.
@@ -117,6 +157,7 @@ contract Genesis is Admission, Metadata {
         emit Received(id);
         if (draw.category == Category.Character) {
             draw.word = word;
+            if (attributes.controller() != address(0)) _settleCharacters();
             return;
         }
         uint256 propertyId = attributes.reserveDraw(Traits.Category(uint8(draw.category)), 1, word);
@@ -125,11 +166,15 @@ contract Genesis is Admission, Metadata {
 
     /// @notice Permissionless, bounded to 13 entries, strictly in request order.
     function settleCharacters() external nonReentrant {
+        _settleCharacters();
+    }
+
+    function _settleCharacters() private {
         while (assigned < queued) {
             uint256 id = characterQueue[assigned];
             Draw storage draw = draws[id];
             if (!draw.received) break;
-            uint256 remaining = CAPACITY - assigned;
+            uint256 remaining = CAPACITY - assigned - administrativeFounders;
             uint256 index = draw.word % remaining;
             uint256 founder = pool[index];
             pool[index] = pool[remaining - 1];
@@ -143,18 +188,45 @@ contract Genesis is Admission, Metadata {
         draw.tokenId = tokenId;
         draw.state = State.Fulfilled;
         emit Resolved(id, tokenId);
+        if (attributes.controller() == address(0)) return;
+        // Keep enough gas to lock every remaining result even on reverse callbacks.
+        uint256 reserve = draw.category == Category.Character ? (queued - assigned) * 42_000 + 40_000 : 40_000;
+        if (gasleft() > reserve + 140_000) {
+            uint256 stipend = gasleft() - reserve - 8000;
+            if (stipend > 290_000) stipend = 290_000;
+            try this.deliverAutomatic{gas: stipend}(draw.player, draw.category) {
+                return;
+            } catch {}
+        }
+        emit DeliveryDeferred(id, draw.player);
+    }
+    event DeliveryDeferred(uint256 indexed requestId, address indexed player);
+
+    /// @dev A receiver rejection undoes only the isolated mint, never the recorded draw.
+    function deliverAutomatic(address player, Category category) external {
+        if (msg.sender != address(this)) revert UnauthorizedSource();
+        _deliver(player, category);
     }
 
     function claim(Category category) external nonReentrant {
-        uint256 id = requestOf[msg.sender][category];
+        _deliver(msg.sender, category);
+    }
+
+    /// @notice Finish a fulfilled but unclaimed result for the original applicant only.
+    function deliverReserved(address player, Category category) external onlyOwner nonReentrant {
+        _deliver(player, category);
+    }
+
+    function _deliver(address player, Category category) private {
+        uint256 id = requestOf[player][category];
         Draw storage draw = draws[id];
         if (draw.state != State.Fulfilled) revert NotReady();
         draw.state = State.Minted;
         if (category == Category.Character) {
-            homestead.issueFounder(msg.sender, draw.tokenId);
+            homestead.issueFounder(player, draw.tokenId);
         } else {
-            homestead.issueProperty(msg.sender, AssetRegistry.Kind(uint8(category)), draw.tokenId);
+            homestead.issueProperty(player, AssetRegistry.Kind(uint8(category)), draw.tokenId);
         }
-        emit Claimed(id, msg.sender, draw.tokenId);
+        emit Claimed(id, player, draw.tokenId);
     }
 }

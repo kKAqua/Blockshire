@@ -2,7 +2,7 @@
 pragma solidity 0.8.30;
 
 import {AttributeRegistry} from "./AttributeRegistry.sol";
-import {GameEngine} from "./GameEngine.sol";
+import {GameEngine, EngineFactory} from "./GameEngine.sol";
 import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
 import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
 import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
@@ -24,9 +24,11 @@ abstract contract Metadata is ITraitReader {
     AttributeRegistry public immutable attributes;
     GameEngine public immutable engine;
 
-    constructor() {
+    constructor(address factory) {
         attributes = new AttributeRegistry();
-        engine = new GameEngine(attributes);
+        attributes.bootstrap();
+        engine = EngineFactory(factory).createEngine(attributes);
+        require(engine.attributes() == attributes);
     }
 
     error UnknownCollection();
@@ -104,7 +106,14 @@ abstract contract Metadata is ITraitReader {
             t.typeId = attributes.petDesignOf(id);
             t.bonuses.growth = bonus;
         } else if (collection == address(home.items())) {
-            t = _item(id);
+            if (id > 7000) {
+                t.generation = attributes.itemGeneration(id);
+                if (t.generation == 0) revert UnknownType();
+                t.category = Traits.Category.Item;
+                t.variant = id;
+            } else {
+                t = _item(id);
+            }
             t.typeId = id;
         } else {
             revert UnknownCollection();
@@ -202,8 +211,8 @@ abstract contract Metadata is ITraitReader {
             }
             return string.concat(base, string(filename), ".json");
         }
-        string[9] memory names =
-            ["Character", "House", "Farm", "Pet", "Seed", "Crop", "Livestock", "Product", "Fertilizer"];
+        string[10] memory names =
+            ["Character", "House", "Farm", "Pet", "Seed", "Crop", "Livestock", "Product", "Fertilizer", "Item"];
         string[8] memory effects = [
             "None",
             "Growth",

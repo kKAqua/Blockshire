@@ -88,7 +88,7 @@ abstract contract Ranch is ReentrancyGuard {
     }
 
     modifier admitted() {
-        if (!home.admission().active(msg.sender)) revert NotAdmitted();
+        if (!home.canPlay(msg.sender)) revert NotAdmitted();
         _;
     }
 

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
-import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import {ERC1155} from "@openzeppelin/contracts/token/ERC1155/ERC1155.sol";
@@ -54,7 +53,7 @@ contract GenesisCharacters is ERC721, GenesisIssued, Outflow, ReadableAsset {
 
     function mint(address player, uint256 tokenId) external onlyIssuer {
         if (tokenId >= 13) revert InvalidIdentity();
-        identities[tokenId] = Identity(1, SafeCast.toUint8(tokenId), tokenId);
+        // Founder identity is fully determined by its permanent ID. Avoid two writes in the VRF callback.
         _safeMint(player, tokenId);
     }
 
@@ -71,12 +70,14 @@ contract GenesisCharacters is ERC721, GenesisIssued, Outflow, ReadableAsset {
 
     function designOf(uint256 tokenId) external view returns (uint32 generation, uint256 typeId) {
         _requireOwned(tokenId);
+        if (tokenId < 13) return (1, tokenId);
         Identity storage info = identities[tokenId];
         return (info.generation, info.typeId);
     }
 
     function identity(uint256 tokenId) external view returns (uint256 generation, uint256 raceId) {
         _requireOwned(tokenId);
+        if (tokenId < 13) return (1, tokenId);
         Identity memory info = identities[tokenId];
         return (info.generation, info.race);
     }
@@ -132,6 +133,10 @@ contract FarmItems is Tracked1155, GenesisIssued, ReadableAsset {
 
     function issue(address player, uint256 id, uint256 amount) external onlyIssuer {
         _mint(player, id, amount, "");
+    }
+
+    function burnHeld(uint256 id, uint256 amount) external {
+        _burn(msg.sender, id, amount);
     }
 
     function consume(address player, uint256 id, uint256 amount) external onlyIssuer {

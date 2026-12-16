@@ -5,6 +5,11 @@ import {Traits} from "./Traits.sol";
 import {DrawPool} from "./DrawPool.sol";
 import {Bestiary} from "./Bestiary.sol";
 
+interface IController {
+    function registry() external view returns (address);
+    function store() external view returns (address);
+}
+
 interface IRegistryHome {
     function owner() external view returns (address);
     function wildlife() external view returns (address);
@@ -14,9 +19,141 @@ interface IRegistryGame {
     function homestead() external view returns (IRegistryHome);
 }
 
-/// @notice One write per (category, generation, design). No replacement or deletion.
+/// @notice Permanent design identity. Managed bonuses lock at first mint.
 /// Genesis creates this registry once. The owner of its bound Homestead manages later designs.
 contract AttributeRegistry {
+    address public controller;
+    address public inventory;
+    mapping(uint256 => uint32) public itemGeneration;
+    uint256 public nextItem = 7001;
+
+    function registerItem(uint32 generation) external returns (uint256 id) {
+        _adminHome();
+        if (controller == address(0) || generation < 2) revert InvalidGeneration();
+        id = nextItem++;
+        itemGeneration[id] = generation;
+        Traits.Bonuses memory empty;
+        _write(Traits.Category.Item, generation, id, 0, empty);
+    }
+
+    function recordItem(uint32 generation, uint256 id) external {
+        if (msg.sender != controller) revert Unauthorized();
+        _record(Traits.Category.Item, generation, id);
+    }
+
+    struct Supply {
+        uint64[3] limits;
+        uint64[3] stock;
+        uint64 pending;
+    }
+    mapping(Traits.Category => Supply) private genesisSupply;
+    error SoldOut();
+    error LockedSupply();
+
+    /// @notice Genesis caps are fixed at binding, without an administrative setter.
+    function genesisAvailability(Traits.Category c)
+        public
+        view
+        returns (Supply memory s, uint64[3] memory free, uint256 available)
+    {
+        s = genesisSupply[c];
+        for (uint256 i; i < 3; ++i) {
+            free[i] = s.limits[i] - s.stock[i] - pools[c][1].prizes[i].drawn;
+            available += free[i];
+        }
+        available -= s.pending;
+    }
+
+    /// @dev Reserve a slot before submitting randomness. Claims never spend a second slot.
+    function book(Traits.Category c) external {
+        if (msg.sender != address(game)) revert Unauthorized();
+        (,, uint256 available) = genesisAvailability(c);
+        if (available == 0) revert SoldOut();
+        ++genesisSupply[c].pending;
+    }
+
+    function _pick(Traits.Category c, uint256 word, DrawPool.Pool storage p) private returns (uint256 id) {
+        Supply storage s = genesisSupply[c];
+        --s.pending;
+        uint256[3] memory weights;
+        uint256 total;
+        for (uint256 i; i < 3; ++i) {
+            DrawPool.Prize storage q = p.prizes[i];
+            if (q.drawn + s.stock[i] < s.limits[i]) {
+                weights[i] = q.weight;
+                total += q.weight;
+            }
+        }
+        uint256 ticket = word % total;
+        while (ticket >= weights[id]) {
+            ticket -= weights[id];
+            ++id;
+        }
+        if (p.prizes[id].drawn++ == 0) ++p.distinct;
+        ++p.resolved;
+    }
+
+    event EconomyBound(address indexed controller, address indexed inventory);
+    event DesignCapacity(Traits.Category indexed category, uint32 indexed generation, uint64 capacity);
+    event ProfileChanged(
+        Traits.Category indexed category, uint32 indexed generation, uint256 indexed id, Traits.Bonuses bonuses
+    );
+
+    /// @dev One irreversible transition. A round with external distributors cannot enter managed mode.
+    function bindEconomy(address next) external {
+        if (
+            _adminHome().wildlife() == address(0) || controller != address(0)
+                || IController(next).registry() != address(this)
+        ) {
+            revert InvalidSeries();
+        }
+        for (uint8 i; i < 4; ++i) {
+            if (latest[Traits.Category(i)] != 1) revert InvalidSeries();
+        }
+        latest[Traits.Category.Item] = 1;
+        editions[Traits.Category.Item][1] = Edition(address(game.homestead()), false, 55, 55, 0, 0);
+        genesisSupply[Traits.Category.House].limits = [uint64(8), 4, 1];
+        genesisSupply[Traits.Category.Farm].limits = [uint64(5), 4, 4];
+        controller = next;
+        inventory = IController(next).store();
+        if (inventory.code.length == 0) revert InvalidSeries();
+        emit EconomyBound(next, inventory);
+    }
+
+    function setGeneration(Traits.Category c, uint32 generation) external {
+        _adminHome();
+        if (
+            controller == address(0) || (c > Traits.Category.Pet && c != Traits.Category.Item)
+                || generation <= latest[c]
+        ) revert InvalidGeneration();
+        latest[c] = generation;
+        editions[c][generation].distributor = controller;
+        emit EditionOpened(c, generation, 0);
+    }
+
+    function setDesignCapacity(Traits.Category c, uint64 capacity) external {
+        _adminHome();
+        uint32 g = latest[c];
+        Edition storage e = editions[c][g];
+        if (controller == address(0) || g < 2 || capacity < e.registered) revert DesignLimit();
+        e.quantity = capacity;
+        emit DesignCapacity(c, g, capacity);
+    }
+
+    function setBonuses(Traits.Category c, uint32 g, uint256 id, Traits.Bonuses calldata b) external {
+        _adminHome();
+        if (c > Traits.Category.Pet) revert InvalidCategory();
+        Profile storage p = profiles[c][g][id];
+        if (controller == address(0) || g < 2 || g != latest[c] || !p.registered || minted[c][g][id]) {
+            revert InvalidSeries();
+        }
+        if (c == Traits.Category.Pet && (b.firstWater | b.fertilize | b.coastGrowth | b.taming | b.petAmplifier) != 0) {
+            revert InvalidCategory();
+        }
+        p.bonuses = b;
+        emit ProfileChanged(c, g, id, b);
+    }
+
     using DrawPool for DrawPool.Pool;
     mapping(Traits.Category => mapping(uint32 => DrawPool.Pool)) private pools;
     event DrawPoolOpened(Traits.Category indexed category, uint32 indexed generation, uint64 drawLimit);
@@ -82,6 +219,10 @@ contract AttributeRegistry {
 
     constructor() {
         game = IRegistryGame(msg.sender);
+    }
+
+    function bootstrap() external {
+        if (msg.sender != address(game) || latest[Traits.Category.Character] != 0) revert Unauthorized();
         _begin(Traits.Category.Character, msg.sender, 13);
         _beginDraw(Traits.Category.House, msg.sender, 3, 13);
         _beginDraw(Traits.Category.Farm, msg.sender, 3, 13);
@@ -138,14 +279,17 @@ contract AttributeRegistry {
 
     function edition(Traits.Category category, uint32 generation) external view returns (Edition memory e) {
         e = editions[category][generation];
-        if (e.quantity == 0) revert InvalidGeneration();
-        if (category == Traits.Category.Pet) e.distributor = game.homestead().wildlife();
+        if (e.quantity == 0 && e.distributor == address(0)) revert InvalidGeneration();
+        if (category == Traits.Category.Pet && (generation == 1 || controller == address(0))) {
+            e.distributor = game.homestead().wildlife();
+        }
     }
 
     function _begin(Traits.Category category, address distributor, uint64 quantity)
         private
         returns (uint32 generation)
     {
+        if (controller != address(0)) revert InvalidSeries();
         if (quantity == 0) revert QuantityRequired();
         uint32 prior = latest[category];
         Edition storage last = editions[category][prior];
@@ -212,7 +356,7 @@ contract AttributeRegistry {
         if (msg.sender != e.distributor) revert NotDistributor();
         if (e.closed) revert SeriesUnavailable();
         DrawPool.Pool storage p = pools[category][generation];
-        typeId = p.reserve(e.quantity, word);
+        typeId = controller == address(0) ? p.reserve(e.quantity, word) : _pick(category, word, p);
         emit Reserved(category, generation, typeId, p.resolved);
     }
 
@@ -227,7 +371,11 @@ contract AttributeRegistry {
 
     function closeSeries(Traits.Category category, uint32 generation) external onlyHome {
         Edition storage e = editions[category][generation];
-        if (generation < 2 || e.quantity == 0 || e.closed || category > Traits.Category.Farm) revert InvalidSeries();
+        if (
+            controller != address(0) || generation < 2 || e.quantity == 0 || e.closed || category > Traits.Category.Farm
+        ) {
+            revert InvalidSeries();
+        }
         if (e.completed != e.quantity) revert IncompleteGeneration();
         if (pools[category][generation].drawLimit > e.totalMints) revert IncompleteGeneration();
         e.closed = true;
@@ -248,6 +396,15 @@ contract AttributeRegistry {
     /// @dev Called in the mint transaction before safe delivery. Any receiver revert undoes all counters.
     function _record(Traits.Category category, uint32 generation, uint256 typeId) private returns (Profile memory p) {
         Edition storage e = editions[category][generation];
+        if (controller != address(0) && generation > 1) {
+            p = profile(category, generation, typeId);
+            ++e.totalMints;
+            if (!minted[category][generation][typeId]) {
+                minted[category][generation][typeId] = true;
+                emit Counted(category, generation, typeId, ++e.completed);
+            }
+            return p;
+        }
         if (e.closed || (category == Traits.Category.Character && e.completed >= e.quantity)) {
             revert SeriesUnavailable();
         }
@@ -266,11 +423,23 @@ contract AttributeRegistry {
         onlyHome
         returns (uint8)
     {
+        if (
+            generation == 1 && controller != address(0) && issuer == controller
+                && (category == Traits.Category.House || category == Traits.Category.Farm)
+        ) {
+            Supply storage supply = genesisSupply[category];
+            if (supply.pending != 0) revert LockedSupply();
+            if (supply.stock[typeId] + pools[category][1].prizes[typeId].drawn >= supply.limits[typeId]) {
+                revert SoldOut();
+            }
+            ++supply.stock[typeId];
+            return _record(category, generation, typeId).variant;
+        }
         if (category > Traits.Category.Farm || editions[category][generation].distributor != issuer) {
             revert NotDistributor();
         }
         DrawPool.Pool storage p = pools[category][generation];
-        if (p.drawLimit != 0) p.consume(typeId);
+        if (p.configured != 0) p.consume(typeId);
         return _record(category, generation, typeId).variant;
     }
 
@@ -312,6 +481,8 @@ contract AttributeRegistry {
         Traits.Bonuses memory b;
         b.growth = growth;
         _write(Traits.Category.Pet, generation, typeId, species, b);
+        // Managed companions are minted through recipes. Scouting preserves the Genesis roster.
+        if (controller != address(0)) return typeId;
         petDesigns[generation][species].push(typeId);
         if (e.registered == e.quantity) {
             for (uint8 i = 1; i <= 15; ++i) {

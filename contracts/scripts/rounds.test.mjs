@@ -82,10 +82,9 @@ test('two full deployments, same wallet, old pending request, rewards and crop i
     return {m,c,path}
   }
   async function resolve(c,id,word,kind) {
-    await send(c.Wrapper.answer(id,word, {gasLimit:500000}))
+    await send(c.Wrapper.answer(id,word, {gasLimit:2700000}))
     assert.equal((await c.RoundRandomness.requests(id)).state,3n)
-    if (kind===0) await send(c.Genesis.settleCharacters())
-    await send(c.Genesis.claim(kind))
+    assert.equal(await c.Genesis.status(who,kind),4n)
   }
   const a = await fresh('ui-001','MockUSDC')
   const snapshot = await provider.send('evm_snapshot',[])
@@ -112,6 +111,9 @@ test('two full deployments, same wallet, old pending request, rewards and crop i
   assert.equal((await a.c.GenesisCharacters.traits(0)).bonusBps,500n)
   assert.equal((await a.c.Homestead.activeEffects(who)).growthBps,10000n)
   await send(a.c.Seed.approve(a.m.addresses.Homestead,parseEther('5')))
+  await assert.rejects(a.c.Homestead.buy.staticCall(3000,1))
+  await send(a.c.Homestead.equip(1,2))
+  await send(a.c.Homestead.equip(0,0))
   await send(a.c.Homestead.buy(3000,1))
   // Run the same crop twice, changing only the display file as a wallet would see it.
   const chars = a.m.addresses.GenesisCharacters
@@ -148,7 +150,7 @@ test('two full deployments, same wallet, old pending request, rewards and crop i
   const again = await provider.send('evm_snapshot',[])
   assert.equal(await trial(9999),1050000n)
   assert.equal(await provider.send('evm_revert',[again]),true)
-  await alignClearMaturity(provider,a.c.Homestead,await a.c.Homestead.duration(0,1))
+  await alignClearMaturity(provider,a.c.Homestead,((await a.c.Homestead.duration(0,1))*100n+104n)/105n)
   await send(a.c.Homestead.plant(0,0))
   await provider.send('anvil_mine',['0x' + (await a.c.Homestead.duration(0,1)).toString(16)])
   await send(a.c.Homestead.harvest(0))
@@ -216,7 +218,7 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   assert.equal(await at('Seed').balanceOf(a.Treasury),parseEther('21.06'))
 })
 
-test('browser deployment, thirteen transactions on an isolated Anvil chain with a read-only wrapper double', {timeout:120000}, async t => {
+test('browser deployment, fifteen transactions on an isolated Anvil chain with a read-only wrapper double', {timeout:120000}, async t => {
   const {provider} = await setup(t,true)
   assert.match(await provider.send('web3_clientVersion',[]),/anvil/i)
   const admin = await provider.getSigner(0)
@@ -244,15 +246,15 @@ test('browser deployment, thirteen transactions on an isolated Anvil chain with 
   assert.equal(sent.length,0)
   await provider.send('anvil_setBalance',[admin.address,'0xde0b6b3a7640000'])
   const m = await app.deploy(artifacts,'0.001','0.0001')
-  assert.equal(sent.length,13)
+  assert.equal(sent.length,15)
   assert.deepEqual(m.receipts.map(r=>r.action),actions)
   assert(m.receipts.every(r=>r.block && r.gas))
-  assert.equal(logs.length,26)
+  assert.equal(logs.length,31) // two per receipt plus discovery of the controller children
   assert.equal(sent.filter(tx=>BigInt(tx.value || 0)>0n).length,1)
   assert.equal(await provider.getBalance(m.addresses.RoundRandomness),parseEther('0.001'))
   assert(sent.every(tx=>tx.chainId==='0x14a34'))
   await assert.rejects(app.deploy(artifacts,'0.001','0.0001'),/already started/)
-  t.diagnostic('13 transactions, gas '+m.receipts.reduce((a,r)=>a+BigInt(r.gas),0n))
+  t.diagnostic('15 transactions, gas '+m.receipts.reduce((a,r)=>a+BigInt(r.gas),0n))
 })
 
 test('browser wallet blocks wrong account, chain, target, transfer and signature method', async () => {
@@ -305,7 +307,7 @@ test('wallet detection keeps EIP-6963 choices distinct and read-only checks neve
   await assert.rejects(authorize({request:async()=>[]},true),/没有向此页面开放账户/)
 })
 
-test('verify eight real receipts on Anvil, accept relayed effects, resume with exactly five sends', {timeout:120000},async t=>{
+test('verify eight real receipts on Anvil, accept relayed effects, resume with exactly seven sends', {timeout:120000},async t=>{
   const {provider}=await setup(t,true)
   assert.match(await provider.send('web3_clientVersion',[]),/anvil/i)
   await provider.send('anvil_setCode',[wrapper,json('out/RehearsalWrapper.sol/RehearsalWrapper.json').deployedBytecode.object])
@@ -359,20 +361,20 @@ test('verify eight real receipts on Anvil, accept relayed effects, resume with e
   assert.equal(sent.length,8)
   stopAt=99
   const finished=await next.resume(artifacts)
-  assert.equal(sent.length,13)
+  assert.equal(sent.length,15)
   assert.equal(sent[8].tx.to.toLowerCase(),saved.addresses.RoundRandomness.toLowerCase())
   assert(!sent[9].tx.to)
-  assert.equal(BigInt(sent[10].tx.value),parseEther('0.001'))
+  assert.equal(BigInt(sent[12].tx.value),parseEther('0.001'))
   assert.equal(sent.filter(r=>BigInt(r.tx.value||0)>0n).length,1)
   assert.deepEqual(finished.receipts.map(r=>r.action),actions)
   assert(finished.receipts.every(r=>r.block))
   await assert.rejects(start(spec).review(artifacts,saved),/绑定已经完成/)
   const beforeFunding=structuredClone(finished)
-  beforeFunding.receipts=finished.receipts.slice(0,10)
+  beforeFunding.receipts=finished.receipts.slice(0,12)
   await assert.rejects(start(spec).review(artifacts,beforeFunding),/已有余额/)
   const last=await start(spec).review(artifacts,finished)
-  assert.equal(last.receipts.length,13)
-  assert.equal(sent.length,13)
+  assert.equal(last.receipts.length,15)
+  assert.equal(sent.length,15)
 })
 
 
@@ -392,51 +394,51 @@ test('NFT catalog mirrors all Genesis traits and production intervals', {timeout
     await send(token.approve(a.Genesis,price))
     await send(game.activate(a.MockUSDC,price,version))
     await send(game.requestDraw(0))
-    await send(c.Wrapper.answer(i,0,{gasLimit:500000}))
-    await send(game.settleCharacters())
-    await send(game.claim(0))
+  }
+  for(let i=13;i>=1;i--) await send(c.Wrapper.answer(i,0,{gasLimit:2700000}))
+  for(let i=1;i<=13;i++){
+    assert.equal(await c.Genesis.status((await provider.getSigner(i)).address,0),4n)
   }
   await catalog(c,a,process.env.BLOCKSHIRE_ART,process.env.BLOCKSHIRE_NFT_OUT)
-  // Thirteen identical random words must still cover all three house designs.
   const reg = c.AttributeRegistry
-  const pending = await issuanceState(reg,'Houses')
-  assert.deepEqual(pending.draws,{drawLimit:13n,configured:3n,resolved:0n,distinct:0n,remaining:13n,missing:3n,forced:false})
-  assert.equal(pending.completed,0n)
-  assert.equal(pending.needsQuantity,false)
-  assert.equal(pending.canRegister,false)
-  assert.throws(()=>planNextSeries(pending,5n,a.Genesis),/Finish/)
-  await assert.rejects(issuanceState(reg,'FarmItems'),/quotas/)
+  const pending=await issuanceState(reg,'Houses')
+  assert.equal(pending.draws.remaining,13n)
+  assert.equal(await c.Genesis.seatsLeft(),0n)
+  assert.equal((await issuanceState(reg,'FarmItems')).registered,55n)
   await assert.rejects(c.Homestead.openSeries.staticCall(1,a.Genesis,2))
-  for (let i=1;i<=13;i++) {
-    const user = await provider.getSigner(i)
-    const game = c.Genesis.connect(user)
-    await send(game.requestDraw(1))
-    await send(c.Wrapper.answer(13+i,0,{gasLimit:500000}))
-    if (i===11) assert.equal((await issuanceState(reg,'Houses')).draws.forced,true)
-    if (i===13) {
-      assert.equal((await reg.edition(1,1)).completed,2n)
-      await assert.rejects(c.Homestead.openSeries.staticCall(1,a.Genesis,1))
+  for(let i=1;i<=14;i++){
+    if(i===12||i===13)continue
+    const user=await provider.getSigner(i)
+    const game=c.Genesis.connect(user)
+    if(i===14){
+      await send(c.MockUSDC.connect(user).faucet())
+      await send(c.MockUSDC.connect(user).approve(a.Genesis,price))
+      await send(game.activate(a.MockUSDC,price,version))
+      await assert.rejects(game.requestDraw.staticCall(0))
+      assert.equal(await c.Seed.balanceOf(user.address),parseEther('1000'))
     }
-    await send(game.claim(1))
+    await send(game.requestDraw(1))
+    await send(c.Wrapper.answer(i===14?25:13+i,0,{gasLimit:2700000}))
+    assert.equal(await game.status(user.address,1),4n)
   }
-  const genesis = await reg.edition(1,1)
-  assert.equal(genesis.completed,3n)
-  assert.equal(genesis.totalMints,13n)
-  const test = json('out/LocalDistributor.sol/LocalDistributor.json')
-  const distributor = await new ContractFactory(test.abi,test.bytecode.object,admin).deploy()
-  await distributor.waitForDeployment()
-  // Verify the frontend ABI and Base64 renderer for two later editions.
-  for (const generation of [2,3]) {
-    const state = await issuanceState(reg,'Houses')
-    assert.equal(state.nextGeneration,BigInt(generation))
-    assert.equal(state.needsQuantity,true)
-    assert.throws(()=>planNextSeries(state),/quantity/)
-    assert.throws(()=>planNextSeries(state,0),/quantity/)
-    assert.throws(()=>planNextSeries(state,5,a.Genesis,4),/draw limit/)
-    assert.deepEqual(planNextSeries(state,5,a.Genesis,8),{
-      contract:'AttributeRegistry',method:'openDrawSeries',args:[1,a.Genesis,5n,8n]})
-    const action = planNextSeries(state,1,await distributor.getAddress())
-    await send(c[action.contract][action.method](...action.args))
+  assert.equal((await reg.edition(1,1)).totalMints,12n)
+  assert.equal((await reg.edition(1,1)).completed,2n)
+  const first=await provider.getSigner(1)
+  await assert.rejects(c.Genesis.connect(first).requestDraw.staticCall(1))
+  const last=await provider.getSigner(12)
+  await send(c.Genesis.connect(last).requestDraw(1))
+  await send(c.Wrapper.answer(26,70,{gasLimit:2700000}))
+  assert.equal(await c.Genesis.status(last.address,1),4n)
+  assert.equal(await c.Seed.balanceOf(a.BuybackTreasury),0n)
+  assert.equal(await c.Houses.balanceOf(last.address,2),1n)
+  assert.equal((await reg.genesisAvailability(1)).available,0n)
+  assert.equal((await reg.edition(1,1)).totalMints,13n)
+  for(const [i,n] of [8n,4n,1n].entries())assert.equal((await reg.drawPrize(1,1,i)).claimed,n)
+  await assert.rejects(c.Genesis.connect(await provider.getSigner(13)).requestDraw.staticCall(1))
+  for(const generation of [2,3]){
+    const state=await issuanceState(reg,'Houses')
+    assert.throws(()=>planNextSeries(state,1),/higher/)
+    for(const action of planNextSeries(state,generation,2)) await send(c[action.contract][action.method](...action.args))
     await send(c.Homestead.registerPropertyWithBonuses(1,generation,0,[800,0,1500,0,0,0]))
     const id = generation + 1
     const [number,label] = await c.Genesis.generationOf(a.Houses,id)
@@ -454,11 +456,11 @@ test('NFT catalog mirrors all Genesis traits and production intervals', {timeout
     assert.equal(read('Growth (bps)'),800)
     assert.equal(read('Fertilizing (bps)'),1500)
     assert.equal((await reg.edition(1,generation)).completed,0n)
-    await send(distributor.issueHouse(a.Homestead,id))
-    await send(distributor.issueHouse(a.Homestead,id))
+    await send(c.MintController.mintStock(1,generation,id))
+    await send(c.MintController.mintStock(1,generation,id))
     assert.equal((await reg.edition(1,generation)).completed,1n)
     assert.equal((await reg.edition(1,generation)).totalMints,2n)
-    const identity = await readGeneration(c.Genesis,a.Houses,id,admin.address)
+    const identity = await readGeneration(c.Genesis,a.Houses,id,a.OfficialStore)
     assert.equal(identity.generation,number)
     assert.equal(identity.label,label)
     assert.equal(identity.held,true)

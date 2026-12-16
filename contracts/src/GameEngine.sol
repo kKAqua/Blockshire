@@ -113,3 +113,12 @@ contract GameEngine is IGameEngine {
         return IGameplayModule(m.implementation).evaluate(address(attributes.game()), player, context);
     }
 }
+
+/// @dev The round bootstrap deploys the fixed engine bytecode in a separate creation frame.
+/// It receives no permissions on the new engine or its registry.
+abstract contract EngineFactory {
+    function createEngine(AttributeRegistry attributes) external returns (GameEngine) {
+        require(address(attributes.game()) == msg.sender);
+        return new GameEngine(attributes);
+    }
+}

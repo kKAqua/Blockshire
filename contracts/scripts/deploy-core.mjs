@@ -2,7 +2,12 @@ import { Contract, ContractFactory, keccak256, ZeroAddress } from 'ethers'
 
 export const chains = { local: 31337, sepolia: 84532 }
 export const wrapper = '0x7a1BaC17Ccc5b313516C5E16fb24f7659aA5ebed'
+const managedFiles = { MintController:'MintController', OfficialStore:'OfficialStore',
+  BuybackTreasury:'OfficialStore',TriggerRegistry:'TriggerRegistry', Habitat:'Wildlife',
+  ItemVault:'MintController',CharacterVault:'MintController',HouseVault:'MintController',FarmVault:'MintController',PetVault:'MintController' }
+const vaults=['CharacterVault','HouseVault','FarmVault','PetVault']
 export const files = {
+  ...managedFiles,
   AttributeRegistry: 'AttributeRegistry', GameEngine: 'GameEngine',
   RoundRandomness: 'RoundRandomness', Genesis: 'Genesis', Homestead: 'Homestead',
   Wildlife: 'Wildlife', Marketplace: 'Marketplace', Seed: 'GenesisAssets',
@@ -62,7 +67,7 @@ function oldLinks() {
 
 async function codeHashes(provider, addresses, legacy = false, prior = false) {
   const result = {}
-  const keys = Object.keys(files).filter(n => !prior || !['AttributeRegistry','GameEngine'].includes(n))
+  const keys = Object.keys(files).filter(k=>addresses.MintController || !(k in managedFiles)).filter(n => !prior || !['AttributeRegistry','GameEngine'].includes(n))
   const names = legacy ? [...keys.filter(n => n !== 'Houses' && n !== 'Farms'), 'GenesisProperties'] : keys
   for (const name of [...names, 'Wrapper']) {
     const code = await provider.getCode(addresses[name])
@@ -81,6 +86,21 @@ export async function verifyLive(provider, profile, m, abis) {
   const prior = !a.GameEngine && !a.AttributeRegistry && !abis.GameEngine && !abis.AttributeRegistry &&
     !abis.Genesis.some(e=>e.type==='function' && e.name==='engine')
   check(!legacy || prior,'Inconsistent collection layout')
+  const managed=abis.AttributeRegistry?.some(e=>e.name==='bindEconomy')
+  check(!!managed===!!a.MintController,'Missing or unexpected economy')
+  if(managed){
+    const reg=contract('AttributeRegistry'), controller=contract('MintController'), store=contract('OfficialStore')
+    check(await reg.controller()===a.MintController && await controller.game()===a.Genesis &&
+      await controller.registry()===a.AttributeRegistry && await controller.triggers()===a.TriggerRegistry &&
+      await contract('TriggerRegistry').controller()===a.MintController &&
+      await reg.inventory()===a.OfficialStore && await controller.store()===a.OfficialStore &&
+      await store.game()===a.Genesis && await store.pool()===a.BuybackTreasury &&
+      await contract('BuybackTreasury').store()===a.OfficialStore && await contract('BuybackTreasury').seed()===a.Seed &&
+      await contract('Wildlife').habitat()===a.Habitat,'Economy binding mismatch')
+    check(await controller.vault(9)===a.ItemVault && await contract('ItemVault').store()===a.OfficialStore,'Item vault mismatch')
+    for(const [i,name] of vaults.entries())check(await controller.vault(i)===a[name] &&
+      await contract(name).store()===a.OfficialStore,'Recipe vault mismatch')
+  }
   const hashes = await codeHashes(provider, a, legacy, prior)
   if (!legacy) {
     const collections = ['GenesisCharacters', 'Houses', 'Farms', 'Wildlife', 'FarmItems']
@@ -107,7 +127,7 @@ export async function verifyLive(provider, profile, m, abis) {
 }
 
 export const publicActions = ['RoundRandomness','MockUSDC','MockUSDT','Genesis','Homestead','linkHomestead','Wildlife',
-  'linkWildlife','bind','Marketplace','fund','open MockUSDC','open MockUSDT']
+  'linkWildlife','bind','Marketplace','MintController','bindEconomy','fund','open MockUSDC','open MockUSDT']
 
 // A wallet can relay administrative calls. Authenticate the expected contract's
 // event and postcondition instead of treating a bundler as the player.
@@ -133,6 +153,10 @@ export async function verifyEffect(action, receipt, m, clients) {
     case 'bind':
       event(relay,'Bound',[roundId,a.Genesis,a.Wildlife])
       check(await relay.genesis() === a.Genesis && await relay.wildlife() === a.Wildlife,'Relay binding mismatch')
+      break
+    case 'bindEconomy':
+      event(clients.registry,'EconomyBound',[a.MintController,a.OfficialStore])
+      check(await clients.registry.controller()===a.MintController,'Wrong controller')
       break
     case 'fund':
       event(relay,'Funded',[deployer,BigInt(m.budgetWei)])
@@ -160,6 +184,14 @@ async function gameAddresses(a, game) {
   Object.assign(a,{Seed:await game.seed(),Treasury:await game.treasury(),
     AttributeRegistry:await game.attributes(),GameEngine:await game.engine()})
 }
+async function economyAddresses(a,controller,artifacts,provider) {
+  a.OfficialStore=await controller.store()
+  a.ItemVault=await controller.vault(9)
+  a.TriggerRegistry=await controller.triggers()
+  a.BuybackTreasury=await new Contract(a.OfficialStore,artifacts.OfficialStore.abi,provider).pool()
+  a.Habitat=await new Contract(a.Wildlife,artifacts.Wildlife.abi,provider).habitat()
+  for(const [i,name] of vaults.entries())a[name]=await controller.vault(i)
+}
 async function homeAddresses(a, home) {
   Object.assign(a,{FarmItems:await home.items(),GenesisCharacters:await home.characters(),
     Houses:await home.houses(),Farms:await home.farms()})
@@ -173,7 +205,7 @@ export async function restorePrefix(provider, artifacts, meta, prior, notify=()=
   for (const k of ['schema','chainId','profile','deployer','tag','buildSha256','abiSha256']) {
     check(prior[k]===meta[k],'Wrong checkpoint '+k)
   }
-  check(Array.isArray(records) && records.length>=8 && records.length<=13,'Expected 8–13 receipts')
+  check(Array.isArray(records) && records.length>=8 && records.length<=15,'Expected 8–15 receipts')
   check(/^0x[0-9a-f]{64}$/.test(prior.roundId),'Invalid round ID')
   check(BigInt(prior.maxFeeWei)>0n && BigInt(prior.budgetWei)>=BigInt(prior.maxFeeWei),'Invalid fee settings')
   await network(provider,'sepolia')
@@ -189,11 +221,11 @@ export async function restorePrefix(provider, artifacts, meta, prior, notify=()=
     const mined=await provider.getTransactionReceipt(rec.hash)
     check(mined && tip>mined.blockNumber,'等待原交易确认，禁止重复发出 '+action)
     const verified=confirmed(rec,mined)
-    if (['RoundRandomness','MockUSDC','MockUSDT','Genesis','Homestead','Wildlife','Marketplace'].includes(action)) {
+    if (['RoundRandomness','MockUSDC','MockUSDT','Genesis','Homestead','Wildlife','Marketplace','MintController'].includes(action)) {
       check(mined.from===m.deployer && mined.to===null && mined.contractAddress,'Invalid creation '+action)
       const params={
         RoundRandomness:[wrapper,roundId,BigInt(maxFeeWei)], MockUSDC:[true], MockUSDT:[false],
-        Genesis:[m.deployer,a.RoundRandomness],Homestead:[m.deployer,a.Seed,a.Treasury,a.Genesis],Wildlife:[a.Homestead,a.RoundRandomness],Marketplace:[a.Genesis]
+        Genesis:[m.deployer,a.RoundRandomness],Homestead:[m.deployer,a.Seed,a.Treasury,a.Genesis],Wildlife:[a.Homestead,a.RoundRandomness],Marketplace:[a.Genesis],MintController:[a.Genesis]
       }[action]
       const artifact=artifacts[action]
       const expected=await new ContractFactory(artifact.abi,artifact.bytecode.object).getDeployTransaction(...params)
@@ -205,6 +237,10 @@ export async function restorePrefix(provider, artifacts, meta, prior, notify=()=
       if (action==='Genesis') {
         clients.game=new Contract(a.Genesis,artifact.abi,provider)
         await gameAddresses(a,clients.game)
+        clients.registry=new Contract(a.AttributeRegistry,artifacts.AttributeRegistry.abi,provider)
+      }
+      if(action==='MintController') {
+        await economyAddresses(a,new Contract(a.MintController,artifact.abi,provider),artifacts,provider)
       }
       if (action==='Homestead') {
         clients.home=new Contract(a.Homestead,artifact.abi,provider)
@@ -214,6 +250,7 @@ export async function restorePrefix(provider, artifacts, meta, prior, notify=()=
     m.receipts.push(verified)
   }
   for (const [name,address] of Object.entries(a)) {
+    if(records.length===11 && !prior.addresses[name] && name in managedFiles && name!=='MintController') continue
     check(prior.addresses[name]===address,'Unexpected checkpoint address '+name)
   }
   const {relay,game,home}=clients
@@ -223,7 +260,7 @@ export async function restorePrefix(provider, artifacts, meta, prior, notify=()=
     && await pets.home()===a.Homestead && await home.admission()===a.Genesis,'Wrong game wiring')
   for(const c of [game,home,relay]) check(await c.owner()===m.deployer,'Unexpected owner')
   await checkRemaining(provider,m,clients)
-  if (records.length===13) {
+  if (records.length===15) {
     m.codeHashes=await codeHashes(provider,a)
     await verifyLive(provider,'sepolia',m,Object.fromEntries(Object.entries(artifacts).map(([k,v])=>[k,v.abi])))
   }
@@ -234,9 +271,9 @@ async function checkRemaining(provider,m,{game,relay}) {
   const n=m.receipts.length
   if (n===8) check(await relay.genesis()===ZeroAddress && await relay.wildlife()===ZeroAddress,
     '绑定已经完成，请使用更新的进度记录。')
-  if (n<11) check(await provider.getBalance(m.addresses.RoundRandomness)===0n,'随机数合约已有余额，停止重复拨款。')
+  if (n<13) check(await provider.getBalance(m.addresses.RoundRandomness)===0n,'随机数合约已有余额，停止重复拨款。')
   for (const [i,name] of ['MockUSDC','MockUSDT'].entries()) {
-    if (n<12+i) check((await game.quotes(m.addresses[name]))[1]===0n,'报价已设置，请使用更新的进度记录。')
+    if (n<14+i) check((await game.quotes(m.addresses[name]))[1]===0n,'报价已设置，请使用更新的进度记录。')
   }
 }
 
@@ -252,7 +289,7 @@ export async function deployContracts(signer, artifacts, m, options) {
   check(budget >= maxFee && maxFee > 0n, 'Invalid funding')
   const resumed = !local && options.verifiedResume===true
   const prefix=receipts.length
-  check(m.chainId===chains[profile] && (resumed ? prefix>=8 && prefix<13 : prefix===0),'Unexpected deployment state')
+  check(m.chainId===chains[profile] && (resumed ? prefix>=8 && prefix<15 : prefix===0),'Unexpected deployment state')
   const clients={}
   check(await signer.getAddress() === deployer, 'Wrong deployer')
   await network(provider, profile)
@@ -300,18 +337,25 @@ export async function deployContracts(signer, artifacts, m, options) {
   const {relay,game}=clients
   if (prefix<9) await record('bind',await relay.bind(a.Genesis,a.Wildlife))
   if (prefix<10) await create('Marketplace',a.Genesis)
+  clients.registry=new Contract(a.AttributeRegistry,abis.AttributeRegistry,signer)
+  if(prefix<11){
+    const controller=await create('MintController',a.Genesis)
+    await economyAddresses(a,controller,artifacts,provider)
+    options.save(m)
+  }
+  if(prefix<12) await record('bindEconomy',await clients.registry.bindEconomy(a.MintController))
   for (const name of ['Genesis', 'Homestead', 'Treasury', 'RoundRandomness']) {
     const owner = await new Contract(a[name], artifacts[name].abi, provider).owner()
     check(owner === deployer, name + ' unexpected initial owner')
   }
   m.codeHashes = await codeHashes(provider, a)
   await verifyLive(provider, profile, m, abis)
-  if (prefix<11) {
+  if (prefix<13) {
     if (resumed) check(await provider.getBalance(a.RoundRandomness)===0n,'Relay already funded')
     await record('fund',await signer.sendTransaction({to:a.RoundRandomness,value:budget}))
   }
   for (const [i,name] of ['MockUSDC','MockUSDT'].entries()) {
-    if (prefix<12+i) {
+    if (prefix<14+i) {
       if (resumed) check((await game.quotes(a[name]))[1]===0n,'Admission already open')
       await record('open '+name,await game.setPrice(a[name],1000000n))
     }

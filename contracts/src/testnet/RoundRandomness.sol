@@ -6,6 +6,7 @@ import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {VRFV2PlusWrapperConsumerBase} from "chainlink/vrf/VRFV2PlusWrapperConsumerBase.sol";
 import {VRFV2PlusClient} from "chainlink/vrf/libraries/VRFV2PlusClient.sol";
+import {EngineFactory} from "../GameEngine.sol";
 import {IRandomSource} from "../Genesis.sol";
 
 interface IRoundConsumer {
@@ -15,7 +16,7 @@ interface IRoundConsumer {
 
 /// @notice One native-funded VRF v2.5 relay per test round. No operator can supply a result.
 /// @dev A local ID is unique within its consumer only. A retry never buys another word.
-contract RoundRandomness is VRFV2PlusWrapperConsumerBase, IRandomSource, Ownable2Step, ReentrancyGuard {
+contract RoundRandomness is EngineFactory, VRFV2PlusWrapperConsumerBase, IRandomSource, Ownable2Step, ReentrancyGuard {
     enum State {
         Unknown,
         Pending,
@@ -31,9 +32,10 @@ contract RoundRandomness is VRFV2PlusWrapperConsumerBase, IRandomSource, Ownable
     }
 
     address public constant BASE_SEPOLIA_WRAPPER = 0x7a1BaC17Ccc5b313516C5E16fb24f7659aA5ebed;
-    uint32 public constant CALLBACK_GAS = 350_000;
+    uint32 public constant CALLBACK_GAS = 700_000;
+    uint32 public constant FOUNDER_GAS = 2_250_000;
+    uint32 public constant ENCOUNTER_GAS = 350_000;
     uint16 public constant CONFIRMATIONS = 3;
-    uint256 private constant DELIVERY_GAS = 210_000;
 
     bytes32 public immutable roundId;
     uint256 public immutable maxFee;
@@ -90,17 +92,26 @@ contract RoundRandomness is VRFV2PlusWrapperConsumerBase, IRandomSource, Ownable
         emit Refunded(msg.sender, amount);
     }
 
+    function requestFounder(uint256 id) external nonReentrant {
+        if (msg.sender != genesis) revert UnknownConsumer();
+        _request(id, FOUNDER_GAS);
+    }
+
     function request(uint256 id) external nonReentrant {
+        _request(id, msg.sender == wildlife ? ENCOUNTER_GAS : CALLBACK_GAS);
+    }
+
+    function _request(uint256 id, uint32 callbackLimit) private {
         if (msg.sender != genesis && msg.sender != wildlife) revert UnknownConsumer();
         uint256 prior = vrfId[msg.sender][id];
         if (prior != 0) {
             emit ExistingRequest(prior, requests[prior].state);
             return;
         }
-        uint256 price = i_vrfV2PlusWrapper.calculateRequestPriceNative(CALLBACK_GAS, 1);
+        uint256 price = i_vrfV2PlusWrapper.calculateRequestPriceNative(callbackLimit, 1);
         if (price > maxFee || price > address(this).balance) revert OverBudget();
         bytes memory args = VRFV2PlusClient._argsToBytes(VRFV2PlusClient.ExtraArgsV1({nativePayment: true}));
-        (uint256 key, uint256 paid) = requestRandomnessPayInNative(CALLBACK_GAS, CONFIRMATIONS, 1, args);
+        (uint256 key, uint256 paid) = requestRandomnessPayInNative(callbackLimit, CONFIRMATIONS, 1, args);
         if (paid != price || key == 0 || requests[key].state != State.Unknown) revert InvalidSetup();
         vrfId[msg.sender][id] = key;
         requests[key] = Request(msg.sender, State.Pending, id, 0);
@@ -115,7 +126,7 @@ contract RoundRandomness is VRFV2PlusWrapperConsumerBase, IRandomSource, Ownable
         r.word = words[0];
         r.state = State.Ready;
         emit Stored(key);
-        if (gasleft() > DELIVERY_GAS + 55_000) _deliver(key, r);
+        if (gasleft() > 125_000) _deliver(key, r);
     }
 
     /// @notice Anyone can deliver a cached word. No fee or oracle request is made here.
@@ -127,7 +138,9 @@ contract RoundRandomness is VRFV2PlusWrapperConsumerBase, IRandomSource, Ownable
 
     function _deliver(uint256 key, Request storage r) private returns (bool) {
         r.state = State.Delivered;
-        try IRoundConsumer(r.consumer).fulfill{gas: DELIVERY_GAS}(r.localId, r.word) {
+        uint256 stipend = gasleft() > 60_000 ? gasleft() - 55_000 : 0;
+        if (stipend > FOUNDER_GAS) stipend = FOUNDER_GAS;
+        try IRoundConsumer(r.consumer).fulfill{gas: stipend}(r.localId, r.word) {
             emit Delivery(key, true);
             return true;
         } catch {

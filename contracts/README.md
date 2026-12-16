@@ -28,7 +28,7 @@ npm run demo:trade
 npm run test:rounds
 ```
 
-演示只在链 ID 31337 的本地 EVM 执行。两个模拟钱包各自授权 1 个六位精度的 MockUSDT 或 MockUSDC，一次激活后按角色、房屋、农场顺序各抽一次。脚本校验两种金库余额、两个钱包的全部奖励及角色数量。最终合计 2 个席位、2 个角色、2,000 SEED（18 位精度）。两个钱包各花 5 SEED 买种。Aster 在平原种小麦，115 块成熟，3 份作物回收 6 SEED，余额 1,001。每次运行使用独立的临时状态。
+旧演示使用隔离测试合约，保留手动领取和旧回收流程。新轮次以 [QA-002 发行与商城规则](GENERATIONS.md) 为准。演示只在链 ID 31337 的本地 EVM 执行。两个模拟钱包各自授权 1 个六位精度的 MockUSDT 或 MockUSDC，一次激活后按角色、房屋、农场顺序各抽一次。脚本校验两种金库余额、两个钱包的全部奖励及角色数量。最终合计 2 个席位、2 个角色、2,000 SEED（18 位精度）。两个钱包各花 5 SEED 买种。Aster 在平原种小麦，115 块成熟，3 份作物回收 6 SEED，余额 1,001。每次运行使用独立的临时状态。
 
 [Chrome 钱包部署步骤](ROUNDS.md#chrome) · [Browser wallet](ROUNDS.md#chrome-en)
 
@@ -36,19 +36,19 @@ npm run test:rounds
 
 | 里程碑 | 工作内容 | 可复现的验收条件 |
 | --- | --- | --- |
-| M1 · 本地已实现 | 报价、激活、金库、SEED、抽卡和 NFT | 未付款不能抽卡。过期报价、少收和第 14 席全部回滚。乱序回调仍按请求顺序结算 13 个独立身份。钱包拒收后可重试原结果。 |
+| M1 · 本地已实现 | 准入、金库、SEED、自动铸造 | 激活无人数上限。创世三类各 13 份，钱包每类仅一次。角色按请求顺序分配，拒收后保留原结果。 |
 | M2 · 本地已实现 | 世代注册、装配与持有权 | 固定十三种族。跨代共用一个角色、一个房屋和一个农场槽。转出最后一份时处理活跃生产与权限失效。 |
-| M3 · 16 种作物本地已实现 | 背包、种子、气候、照料和采摘 | 合约从真实持有状态取得加成。无角色加成的平原小麦在浇水施肥后用 84 个区块成熟，只能采摘一次。 |
+| M3 · 16 种作物本地已实现 | 背包、种子、气候、照料和采摘 | 合约从真实持有状态取得加成。无加成的平原小麦目标为 79,200 块，实际成熟时间受浇水和施肥影响。 |
 | M4 · 本地已实现 | 牧场、遭遇、宠物与回收 | 限时投喂、失败扣料、回调恢复、三槽预留和宠物转移前后分段结算。 |
 | M5 · 本地已实现 | 市场和预算策略 | 双钱包完成部分成交、撤单和回收。预算不足或授权撤回时原子回滚。 |
 | M6 · 测试网已部署 | [qa-001 地址、ABI 与交易记录](../deployments/84532/qa-001/README.md) · [多轮部署和 VRF 适配器](ROUNDS.md#cn) | 11 笔交易确认。只读模拟覆盖两种入场币和三类请求。真实回调、领取与回收仍待验收。 |
 
 ## 接口与测试边界
 
-- Genesis 创建 Treasury 与 Seed。单独部署 Homestead，再调用 Genesis.linkHomestead。Homestead 创建角色、房屋、农场和道具合约。准入管理者控制价格，金库管理者控制提款。两个角色初始为同一地址，可分别两步交接。
-- 调用 quotes(token) 后按最小单位授权 Genesis，再调用 activate(token, expectedPrice, expectedVersion)。每钱包一次。setPrice 的零价格关闭币种。仅配置已验证的支付资产。
-- 通过 status(player, category) 读取资格。类别 0、1、2 分别是角色、房屋、农场。requestDraw 提交请求，外部适配器异步调用 fulfill。任何人可调用 settleCharacters，随后原钱包通过 claim 领取。角色编号 0 有效。
-- [五个系列](QA-002.md#collections)独立管理。房屋与农场各自从 #0、#1、#2 起步。初始权重为房屋 70/25/5 和农场 34/33/33，剩余次数等于未出款数时只抽未出款。四类世代独立计数，详见[世代与属性](GENERATIONS.md)。已装配资产转出时执行持有检查。展示文件由 Genesis 按合约地址设置 BaseURI。新世代销售流程待接入。
+- Genesis 创建 Treasury 与 Seed。单独部署 Homestead，再调用 Genesis.linkHomestead。Homestead 创建角色、房屋、农场和道具合约。准入管理者开关两种支付币，金库管理者控制提款。两个角色初始为同一地址，可分别两步交接。
+- 先部署并绑定 [QA-002 经济合约](QA-002.md#deployment-bootstrap)。通过 quotes(token) 读取报价，授权后激活。每个钱包仅一次，支付 1 USDC 或 1 USDT 获得 1,000 SEED。价格设为零关闭币种。
+- 读取 status(player,category)。requestDraw 提交申请并预留名额，类别 0、1、2 分别是角色、房屋、农场。每类一次免费，无加抽。随机回调自动尝试铸造。原钱包 claim 或管理员 deliverReserved 可补发至原钱包。
+- [独立编号](QA-002.md#collections)的房屋与农场分别限 8/4/1、5/4/4。满额款退出，剩余按原相对权重抽取。详见[世代、触发条件、配方和官方商城](GENERATIONS.md)。
 - MockSource 允许指定随机值，仅用于本地重放。顺序队列中前一个角色请求长期缺少回调会阻塞后续分配。上线前需验证真实随机数来源和同请求恢复机制，禁止选择性重抽。
 - Growth 独立计算经过区块与最多三项宠物加成，使用万分位保留小数。调用方应先结算旧区间，再变更加成。当前 Homestead 读取链上区块、农场气候与角色效果。Wildlife 负责宠物持有、加成、转让、回收和驯服。
 
@@ -56,7 +56,7 @@ npm run test:rounds
 
 1. 查询 Genesis.homestead()，使用该地址的 equip(kind, id) 分别装配角色、房屋、农场。三个槽均可装配 #0，分别使用 hasCharacter、hasHouse、hasFarm 判断占用。
 2. 使用 SEED 授权 Homestead，调用 buy(3000, 1) 购买小麦种子。种子和作物分别从 3000、4000 开始，依次是小麦、胡萝卜、土豆、番茄、玉米、南瓜、草莓。7000 是测试肥料，单价暂设 1 SEED。
-3. plant(0, 0) 播种，inspect(player, 0) 查看进度。water(0) 和 fertilize(0) 每轮各一次。成熟后 harvest(0)，redeem(0, 3) 回收。回收资金取自 Homestead 地址实际收到的 SEED。
+3. 用 plant、inspect、water、fertilize 和 harvest 管理作物。已绑定轮次由 OfficialStore.sell 处理回购，默认关闭。旧版 redeem 和 recycle 仅用于隔离测试。
 4. 测试环境中可由金库管理者把商店归集的 SEED 转入 Homestead。审批对象、付款对象和资金池分别为 Homestead、Treasury 和 Homestead。
 
 ## M4 牧场与驯服
@@ -75,7 +75,7 @@ npm run test:rounds
 1. 卖家和付款钱包须激活。ERC-721 可单独 approve，ERC-1155 使用 setApprovalForAll。卖家调用 list(asset, tokenId, quantity, unitPrice, expiry)。单价按 SEED 最小单位，1 SEED 等于 10^18。到达 expiry 区块后禁止成交。
 2. 从 1 开始调用 page(firstId, limit) 查询连续订单及状态，每页最多 50 条，含历史订单。orderCount、order、status、latest 无需索引器。Open 表示订单可报价，最终交割还要通过余额、授权、农场锁、宠物槽及接收合约校验。
 3. 买家读取 quote(id, units) 获取应付、手续费和卖家净额，再向市场授权 SEED，调用 buy(id, units, maxPayment, recipient)。买家和收货方可不同，均不可为卖家。订单、两笔 SEED 转账和资产交割同一笔交易结算，失败一起回滚。
-4. 费率固定为本地测试值 200 bps。按一张订单累计成交额乘 2% 向下取整到最小单位，本次只收累计手续费的差额。费用进入 Treasury，作物和宠物回收池仍须另行拨款。
+4. 费率固定为本地测试值 200 bps。按一张订单累计成交额乘 2% 向下取整到最小单位，本次只收累计手续费的差额。费用进入 Treasury，官方商城销售款全额进入独立回购金库。
 5. 每名卖家同一合约与编号最多一张有效单。撤销授权会暂停，重新授权可能恢复。要永久撤销请调用 cancel(id)。外部转出、消耗或销毁同编号的任意正数量会使余单失效，补货不会恢复。入账、自转和零数量转移不影响订单。已取消或过期订单保留未成交量用于查账。
 
 通过 npm run demo:market 复现 100 份小麦挂单、40 份成交和撤销剩余 60 份。npm run demo:trade 复现购买 10 份冰晶花、驯服大地幼龙并卖给高地玩家。两笔模拟成交额共 680 SEED，手续费合计 13.6 SEED。使用本地模拟资产与指定随机数。
@@ -88,17 +88,17 @@ Run the commands above from the repository root. The demo uses an ephemeral EVM 
 
 | Stage | Scope and acceptance |
 | --- | --- |
-| M1 · local | Versioned payments, treasury, starter grant, three draws and NFT claims. Test 13 seats, stale quotes, short payments, out-of-order callbacks and receiver retries. |
+| M1 · local | One activation per wallet, uncapped admissions, 13 slots per Genesis category. One free draw each, automatic minting and retries of fixed outcomes. |
 | M2 · local | Register generations, enforce the thirteen races and check equipment across transfers. |
 | M3 · local | Connect the tested growth math to inventory, climate, watering, fertilizer and single-use harvest. |
 | M4 · local | Eleven ranch animals, fifteen encounters, taming, three reserved slots, pet transfers and buybacks. |
 | M5 · local | Settle two-wallet trades, partial fills, cancellations and funded buybacks. |
 | M6 · testnet | All 11 transactions for [Base Sepolia qa-001](../deployments/84532/qa-001/README.md) succeeded. Read-only simulations cover both tokens and all three draw requests. Live callbacks, claims and buybacks remain open. [Rounds](ROUNDS.md#en) |
 
-Genesis deploys its own treasury and SEED. Deploy Homestead separately and bind it through Genesis.linkHomestead. [Five collections](QA-002.md#collections) expose traits(id). Pricing and treasury ownership can transfer separately. Read quotes, approve the exact amount and activate. Use requestDraw with category 0, 1 or 2 for a character, house or farm. After fulfillment, anyone can settle the character queue. The original player claims the fixed result. The local source accepts arbitrary test values. An unresolved earlier character request blocks later ones until fulfillment. The testnet adapter stores a single result per request. Recovery from a missing oracle response is unresolved. The growth library computes intervals in basis points. Homestead reads real crop, climate and pet states. Six Genesis talents are active. Later designs can combine effects. See [Generations and attributes](GENERATIONS.md).
+Follow the [bootstrap](QA-002.md#deployment-bootstrap) before enabling admission. Request each of the three Genesis categories once. The callback attempts automatic delivery. A missing word can block later character requests. See [generations, triggers, recipes and the official store](GENERATIONS.md). The local demo scripts use isolated fixtures with manual claims and legacy redemption. The bound production path disables these redemption methods.
 
 
-Call Genesis.homestead() to find the active module. Equip slots 0–2, approve SEED to Homestead and buy a seed. Seed IDs 3000–3006 correspond to wheat, carrot, potato, tomato, corn, pumpkin and strawberry. Harvest IDs 4000–4006 follow the same order. Test fertilizer 7000 costs 1 SEED. Use plant, inspect, water, fertilize, harvest and redeem. Shop proceeds go to Treasury. Only SEED held by Homestead funds crop redemption. The demo checks that Plains wheat with Aster matures after 115 blocks and that redeeming three units leaves Alice with 1,001 SEED.
+Read Genesis.homestead(), equip slots 0–2 and approve SEED before buying seeds. Use plant, inspect, water, fertilize and harvest. Use OfficialStore.sell for enabled buybacks with available funding.
 
 ## M4 ranch and taming
 
@@ -116,7 +116,7 @@ Bind Genesis and Homestead, deploy Wildlife, call Homestead.linkWildlife and dep
 1. Sellers and payers must be active. Approve a specific ERC-721 or use setApprovalForAll for ERC-1155. Call list(asset, tokenId, quantity, unitPrice, expiry). Price uses base units of SEED with 18 decimals. The expiry block is excluded.
 2. Read page(firstId, limit) from ID 1, at most 50 consecutive orders including history. Read orderCount, order, status and latest without an indexer. Open indicates a quote is available. Settlement still checks balances, permissions, farm locks, pet capacity and receiver acceptance.
 3. Read quote(id, units) for gross payment, fee and proceeds. Approve SEED to the market and call buy(id, units, maxPayment, recipient). Payer and recipient may differ. Neither may be the seller. Both payments, order changes and delivery revert together on failure.
-4. The local fee is fixed at 200 bps. Floor the cumulative fee per order to the smallest SEED unit and collect only the increase. Treasury receives fees. Crop and pet reserves require separate funding.
+4. The local fee is fixed at 200 bps. Floor the cumulative fee per order to the smallest SEED unit and collect only the increase. Treasury receives fees. Official store proceeds flow in full to the separate buyback treasury.
 5. Each seller can have one active listing per collection and token ID. Revoking approval pauses trading. Approving again may resume it. Call cancel(id) to permanently withdraw a listing. Any positive external departure, consumption or burn of this ID invalidates the remainder permanently. Inbound transfers, self-transfers and zero amounts do not. Cancelled and expired records retain the unfilled quantity for reconciliation.
 
 Run npm run demo:market for a 100-unit wheat order, 40-unit fill and cancellation of 60 units. Run npm run demo:trade for a purchase of ten frost flowers followed by taming and selling Gaia Dragon. The two simulated trades total 680 SEED with 13.6 SEED in fees. These tests use local assets and controlled randomness.

@@ -53,8 +53,10 @@ library DrawPool {
     }
 
     function reserve(Pool storage self, uint64 quantity, uint256 word) internal returns (uint256 typeId) {
-        if (self.configured != quantity || self.resolved >= self.drawLimit) revert PoolUnavailable();
-        bool forced = self.drawLimit - self.resolved == quantity - self.distinct;
+        if (quantity == 0 || self.configured != quantity || (self.drawLimit != 0 && self.resolved >= self.drawLimit)) {
+            revert PoolUnavailable();
+        }
+        bool forced = self.drawLimit != 0 && self.drawLimit - self.resolved == quantity - self.distinct;
         uint256 target = word % (forced ? self.totals.missing : self.totals.all);
         uint256 cursor;
         uint256 step = 1;

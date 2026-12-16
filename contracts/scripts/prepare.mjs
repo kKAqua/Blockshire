@@ -54,9 +54,8 @@ export async function prepare(provider, profile, tag, root) {
     await send(game.requestDraw(kind))
     const id = await game.requestOf(grower.address,kind)
     const key = await at('RoundRandomness').vrfId(a.Genesis,id)
-    await send(at('Wrapper',admin).answer(key,0,{gasLimit:500000}))
-    if (kind===0) await send(game.settleCharacters())
-    await send(game.claim(kind))
+    await send(at('Wrapper',admin).answer(key,0,{gasLimit:2700000}))
+    if (await game.status(grower.address,kind)!==4n) throw Error('Automatic delivery did not settle')
     await send(home.equip(kind,(await game.draws(id)).tokenId))
   }
   await send(at('Seed').approve(a.Homestead,parseEther('21')))

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
+import {EngineFactory} from "../src/GameEngine.sol";
 import {Homestead} from "../src/Homestead.sol";
 import {Seed} from "../src/GenesisAssets.sol";
 
@@ -23,10 +24,15 @@ contract MockDollar is ERC20 {
 }
 
 /// @dev Local fixture only. Tests choose exact values for boundary coverage.
-contract MockSource is IRandomSource {
+contract MockSource is EngineFactory, IRandomSource {
     mapping(address => mapping(uint256 => bool)) public requested;
 
     mapping(address => mapping(uint256 => uint256)) public deliveriesRequested;
+
+    function requestFounder(uint256 id) external {
+        ++deliveriesRequested[msg.sender][id];
+        requested[msg.sender][id] = true;
+    }
 
     function request(uint256 id) external {
         ++deliveriesRequested[msg.sender][id];
@@ -70,4 +76,11 @@ contract DryHomestead is Homestead {
     function weatherForDay(Climate, uint256) public pure override returns (Weather) {
         return Weather.Clear;
     }
+}
+
+/// @dev Isolate the previous distributor and local reserve tests without the policy layer.
+/// Production Genesis requires binding the economy before the first quote can open.
+contract FixtureGenesis is Genesis {
+    constructor(address admin, IRandomSource randomSource) Genesis(admin, randomSource) {}
+    function _requireSetup() internal pure override {}
 }

@@ -23,51 +23,61 @@ const isFounder = await genesis.holdsGeneration(player, collection, tokenId, 1)
 
 `holdsGeneration` checks a specific token at the time of the call. ERC-721 requires the current owner, ERC-1155 a positive balance. Unknown collections, unregistered IDs and unminted or burned ERC-721s revert. A registered ERC-1155 type can have readable traits at zero supply. Scope every benefit to its intended collections. Inventory also has a Genesis label. Any future one-time claim needs separate eligibility and replay tracking. These reads create no rewards or historical snapshots.
 
-## 首铸计数 / First-mint accounting
-
-| Key | Category | Genesis quantity | What advances completed |
-|---|---:|---:|---|
-| GenesisCharacters | 0 | 13 | Every new individual, including two using the same design |
-| Houses | 1 | 3 | First successful mint of each house type |
-| Farms | 2 | 3 | First successful mint of each farm type |
-| Wildlife | 3 | 15 | First successful claim of each pet design |
-| FarmItems | — | — | 55 fixed inventory recipes, outside the rollover system |
-
-四个系列从 Genesis 起独立管理。分代额度、激活席位和实际发行份数分别统计。注册占用设计位置，只有成功铸造推进完成进度。同款重复发放房屋、农场和宠物会增加总铸造数，世代进度保持不变。角色按每个新个体计数。同款转让、回收与交易不会重置计数。接收方拒收会回滚整笔交易。
-
-Read `AttributeRegistry.latest(category)` and `edition(category,generation)` at the same block. The edition records distributor, closure, immutable quantity, registered designs, completed quota and lifetime totalMints. Use `minted(category,generation,typeId)` for a specific design. Index `EditionOpened`, `Registered`, `Counted`, `EditionCompleted` and token transfer events. Treat registration, first mint and later copies as separate actions.
-
-1. 若 `completed < quantity`，继续本代。若已登记全部款式，只能继续完成铸造，无权提前关闭、跳代或扩容。
-2. 若 `completed == quantity`，下一次新增必须输入新的正整数数量。后端或前端调用 [issuanceState](scripts/generations.mjs)，用 `needsQuantity` 显示数量输入框。调用 `planNextSeries` 生成操作参数。合约自行将代号加一，不能直接指定新代号或沿用默认数量。
-3. 角色和直接发行的房屋、农场使用 `Homestead.openSeries(kind,distributor,quantity)`。宠物使用 `AttributeRegistry.openPetSeries(quantity)`。输入范围为 1 至 2⁶⁴−1。各函数均由本轮 Homestead 的所有者控制。发行方须为合约。限量抽取的房屋和农场另走下方的抽取接口。旧款房屋、农场仍由原发行合约按原世代的规则发放。第二代起，达标且已领完限量份额的系列可以永久关闭。
-4. 发行前复核类别、发行方和数量。不能修改已经确认的数量。若发行合约失效、玩家一直未领取或特定宠物始终没有成功驯服，该系列会停在本代。无管理员强制跳过入口。
-
-The contract assigns exactly the next number when a positive quantity is submitted after completion. The last mint remains in its original generation. No transaction runs automatically between mints. The helper prepares arguments only. It never sends transactions. Old property copies continue to use the original generation and distributor until closure.
-
 <a id="draw-coverage"></a>
 
-## 各代限量抽取 / Finite draws across generations
+## Genesis · 每个已激活钱包每类一次 / One draw per category per activated wallet
 
-Genesis 的房屋和农场各有 3 款、13 份，初始权重分别为 70/25/5 和 34/33/33。后续各代可配置不同的款式数、份数和权重。房屋与农场均使用 [DrawPool](src/DrawPool.sol)，按系列和世代分别保存进度。
+在已绑定的 QA-002 轮次，支付 1 USDC 或 1 USDT 到准入金库，成功激活一次即获 1,000 SEED。跨币种共用一个激活标记。激活没有人数上限，不占抽取名额。领取资格与库存分开，前端应在激活前展示各池余量。已激活钱包可以交易，经营还需同时装配人物、房屋和农场。
 
-1. 开代时由 Homestead 所有者调用 `AttributeRegistry.openDrawSeries(category,distributor,quantity,drawLimit)`。类别 1 为房屋，2 为农场。款式数 N 和总抽数 M 均为正整数，M ≥ N。每代只确认一次。客户端使用 `planNextSeries(state,N,distributor,M)` 构建参数。省略 M 则为直接发行。
-2. 用下方接口逐款登记，再用 `addDrawWeight(category,generation,typeId,weight)` 为每款写入一次正整数权重。权重为相对值，合计无需等于 100。全 N 款均有权重后才能开抽。
-3. 指定发行合约用已验证的随机数调用 `reserveDraw(category,generation,word)`。当 **剩余抽数 = 从未抽到的款式数**，只在未出款中按原相对权重抽取。其他时候全池可重复。5 款共 8 抽，即使前 4 抽全是同款，最后 4 抽也各出一款。M = N 时从第一抽起就不重复。
-4. 抽中后预留一份，领取时用 `issueProperty` 消耗对应的预留。合约拒绝超抽、挪用其他款式的份额和无预留铸造。仅成功铸造推进世代。全部款式完成首铸即可开启下一代，未领的重复份额保留原代。已完成全部抽取仍可能有人未领，缺少首铸时仍不能换代。
-5. 通过 `drawState` 查询总抽数、已设权重数、已抽数和已出款数。通过 `drawPrize` 查询某款的权重、抽中数与成功领取数。`issuanceState` 的 `draws` 字段给出当前代的剩余抽数、未出款数和是否触发保底。直接发行不设抽数上限，宠物驯服也没有最后一抽。
+| 类别 / Category | #0 | #1 | #2 | 累计 / Lifetime | 初始权重 / Starting weights |
+|---|---|---|---|---|---|
+| 0 · 人物 Characters | #0–12 各一名 | — | — | 13 | 剩余人物等概率 / Uniform without replacement |
+| 1 · 房屋 Houses | 小木屋 ×8 | 洋房 ×4 | 神秘树屋 ×1 | 13 | 70 / 25 / 5 |
+| 2 · 农场 Farms | 翠绿平原 ×5 | 阳光海岸 ×4 | 霜雪高地 ×4 | 13 | 34 / 33 / 33 |
 
-For each finite house or farm edition, lock the number of designs N and total allocations M ≥ N. Repeats are possible until the remaining draws equal the number of unseen designs. Then sample only unseen designs, preserving their relative weights. Two cumulative weight trees keep each selection logarithmic in N. Full allocation covers every design. Only first successful mints unlock the next generation. The original distributor may finish old copies up to M even after a new generation starts.
+- `Genesis.requestDraw(category)` 只接受一次。没有付费加抽，转出、出售或回购都不重置次数。申请成功时预留一份，售罄不能再申请。角色按申请顺序分配，房屋、农场按回调顺序从未满额款式中按原相对权重抽取。库存写入合约，无法改额。管理员发到官方库存的份额也受上限限制，不能挪用待分配或已锁定的结果。
+- 每次申请独立。正常流程只需玩家发起一笔抽取交易。随机数异步返回后先锁定结果，再自动安全铸给原钱包。接收失败或可用 Gas 不足时，检查 `status` 和 `DeliveryDeferred`。原钱包可 `claim(category)`，Genesis 所有者可 `deliverReserved(player,category)`，都只向原钱包交付。不能重抽。若随机数本身未到，补领也无法跳过等待。
+- 这三类最多 39 份。所有份额完成铸造时，各款数量与表格相同。只要仍有无人申请、等待随机数或未成功交付的份额，实际铸造数就可能更少。
 
-Genesis uses 13 seats and one draw per wallet per category. The later distributor is a **trusted contract**. It must authenticate the random source, prevent replay, bind each result to the original recipient and handle callbacks and claims. The registry tracks allocations by design, not recipient. Later sales, random-source integration and payment rules are separate from this common mechanism. Unlimited direct issuance and pet taming have no final draw.
+In a bound QA-002 round, one payment of 1 USDC or 1 USDT grants permanent activation and 1,000 SEED. Switching payment tokens cannot repeat it. Activation is uncapped and reserves no stock. Show availability before payment. Trading is available to activated wallets. Production also needs all three slots equipped.
+
+Each category allows one free request per wallet for life. No paid repeats. A successful request reserves one slot. Admin stock shares the fixed caps. Characters settle in request order, properties in fulfillment order with sold-out designs excluded and the remaining weights preserved. A full 39 successful mints exhaust all designs in the proportions above. Participation and delivery are not guaranteed.
+
+| Read | Meaning |
+|---|---|
+| `Genesis.seatsLeft()` | Unreserved character slots only |
+| `AttributeRegistry.genesisAvailability(category)` | Fixed limits, cumulative administrative issues, unresolved reservations, per-design capacity before unresolved allocations and net available slots |
+| `drawPrize(category,1,id)` | Player draws and successful deliveries for the design. Admin issues are counted separately. |
+| `Genesis.status(player,category)` | 0 locked, 1 available, 2 pending, 3 result fixed but undelivered, 4 minted. Transferring an NFT never restores eligibility. |
+
+The callback saves the outcome before attempting safe delivery. A receiver rejection preserves that outcome. The player can call `claim` or the Genesis owner can call `deliverReserved` for the original player only. Use `RoundRandomness.deliver` for a cached relay result and `settleCharacters` to process received words in order. Neither requests a new word. A missing oracle response may stall the queue.
+
+## 后续世代 / Later generations
+
+1. Homestead 所有者分别管理角色、房屋、农场、宠物、自定义道具（类别 0、1、2、3、9）。`setGeneration(c,g)` 只接受更大的世代号。每代初始可登记 0 款，`setDesignCapacity(c,n)` 不得低于已登记数。登记占款式名额，首铸锁定加成。同款增发不占新款名额。满额不会自动换代，也无需等上一代卖完。
+2. 按下表登记，首铸前可用 `setBonuses` 修改当前代装备加成，默认全零。创世属性固定。新增道具从 #7001 开始。既有 55 种生产物品按游戏路径产出。创世宠物仍按探索、投喂和驯服规则获得。
+3. 用 [MintController.configure](src/MintController.sol) 按类别、代数和款式配置总量、单钱包上限、发布状态、总量冻结、SEED 去向、触发条件和单份配方。默认关闭公开铸造，两个数量上限为零均表示不限，空配方免费。冻结只锁总量。玩家调用 `mint(c,g,id,expectedVersion)`，配置变更后旧版本回滚。管理员 `mintStock` 跳过个人门槛，只发到官方库存，计入累计供应。
+4. [TriggerRegistry](src/TriggerRegistry.sol) 检查起止区块、世界日、激活时长、冷却、季节、昼夜、时段、气候、天气、雨后、种族、装备世代、收获数、种植种类、动物、指定宠物、道具与 SEED 余额。未启用项放行，已启用项全部通过，同一掩码内任一选项可匹配。
+5. 配方最多 16 项，调用者先授权对应资产。例如一份二代农场支付 100 SEED、25 小麦（#4000）、25 羊毛（#6002），统一进入农场配方金库。管理员可将 SEED 转入回购池、将 NFT 转至商城库存。也可配置 SEED 直接进入回购池。任何一项失败均整笔回滚。
+
+The Homestead owner advances each collection independently. The new generation starts with zero design capacity. Registration uses capacity, first issuance locks bonuses, and repeat mints use supply. The owner can advance before sellout. Existing managed recipes remain available until disabled. There is no automatic rollover. See [read-only helpers](scripts/generations.mjs) for block-pinned reads and a two-call plan.
+
+Public minting starts disabled. Zero lifetime or wallet limits mean unlimited. All enabled checks must pass, with OR within a single mask. The versioned recipe accepts up to 16 distinct assets, including SEED and round NFTs. The collection vault holds payments unless SEED is routed directly to the reserve. Admin stock bypasses player checks, consumes supply and goes to the store. Legacy distributor and series functions are unavailable after binding.
+
+## 官方市场 / Official market
+
+[OfficialStore](src/OfficialStore.sol) 与 [玩家市场](src/Marketplace.sol) 分开。只有 Homestead 所有者能上架现有库存。官方成交收入 100% 进入独立回购金库。普通款初始售价和回购价各 1 SEED，创世作物、宠物沿用旧报价。回购默认关闭。管理员设置两种价格、开关、单款每日件数和金额、类别每日金额。回购价不得高于售价。按 UTC 日重置，受金库余额限制。道具回购销毁，其他 NFT 回到库存，均不恢复铸造额度。
+
+Only the Homestead owner can list existing stock. Read `quote`, then pass the price version and a maximum purchase cost or minimum sale payout. Every official sale funds the separate SEED reserve. Buybacks start disabled. Both price fields default to 1 SEED except legacy crop and Genesis pet quotes. A buyback requires sufficient funding, per-design unit and value limits, and a category budget. Bought-back items burn. Other NFTs return to unlisted inventory. The player market retains its 2% fee.
 
 ## 属性登记与结算 / Attribute registration and settlement
 
-[AttributeRegistry](src/AttributeRegistry.sol) stores one immutable profile per category, generation and design. [GameEngine](src/GameEngine.sol) reads the actual loadout and held pet bonus. Genesis deploys both contracts and Homestead uses those same addresses. No external JSON is consulted. No upgrade or profile replacement path is provided.
+[AttributeRegistry](src/AttributeRegistry.sol) stores one profile locked on first mint per category, generation and design. [GameEngine](src/GameEngine.sol) reads the actual loadout and held pet bonus. Genesis creates the registry and requests the engine from the round factory and Homestead uses those same addresses. No external JSON is consulted. No upgrade or profile replacement path is provided.
 
 | Collection | Registration | Binding |
 |---|---|---|
-| Characters | `registerCharacter(generation,typeId,race,bonuses)` | The authorized distributor calls `Homestead.issueCharacter(player,generation,typeId)`. The final argument identifies the design. Read `designOf(tokenId)` for the binding. |
-| Houses / Farms | `Homestead.registerPropertyWithBonuses(kind,generation,climate,bonuses)` or `registerProperty` for zero bonuses | The contract allocates the type ID and binds climate and profile atomically. The distributor calls `issueProperty(player,kind,id)`. |
+| Characters | `registerCharacter(generation,typeId,race,bonuses)` | MintController calls `Homestead.issueCharacter(player,generation,typeId)`. The final argument identifies the design. Read `designOf(tokenId)` for the binding. |
+| Houses / Farms | `Homestead.registerPropertyWithBonuses(kind,generation,climate,bonuses)` or `registerProperty` for zero bonuses | The contract allocates the type ID and binds climate and profile atomically. MintController calls `issueProperty(player,kind,id)`. |
 | Pets | `registerPet(generation,species,growth)` on the registry | The registry assigns design IDs from 1 within the generation. Read `petDesignOf(tokenId)` and `Wildlife.pets(tokenId)`. |
 
 `bonuses` contains six unsigned 16-bit basis-point fields in order. A hypothetical human with 8% growth and 15% stronger fertilizer uses `[800,0,1500,0,0,0]`. This example is a test case, not a scheduled release.
@@ -83,12 +93,12 @@ Genesis uses 13 seats and one draw per wallet per category. The later distributo
 
 装备槽之间同类加成先相加，再对相应基数应用一次。水肥进度最多为目标的 100%，实际抵扣受剩余进度限制。角色、房屋和宠物变化时按旧速率结算此前区块。农场在生产期间仍受切换限制。界面读取 `traits(id).bonuses` 展示完整加成列表，兼容字段 `effect` 和 `bonusBps` 仅概括首个非零效果。库存肥料单独使用基础进度字段。
 
-Pet designs reuse one of 15 encounter species, each retaining its habitat, tier, recipe and recycle rules. A new roster activates only after all designs have been registered. Existing scouts use the roster captured when they started. A species with no new design continues to use its previous designs and generations. Multiple designs for a species share its encounter probability. The original 15 designs have IDs matching their species. Later files use `<generation>/<designId>.json`. Read `petBonus(generation,typeId)` for the registered growth bonus. The original tier table describes the Genesis defaults.
+New pet designs reference one of 15 species. The managed round keeps Genesis scouting and taming intact. Later pets use MintController. The official store and recipe vaults confer no pet bonus.
 
 `registerModule(key,implementation)` permanently records a unique key and code hash for an optional read-only extension. `moduleValue` calls that module explicitly. Core settlement never invokes it. A new mechanic that changes existing settlement requires an explicit implementation and review. External module state or proxy behavior can change independently of the code hash.
 
 ## 验证 / Verification
 
-[Edition tests](test/Editions.t.sol) · [Weighted draws, 200 designs and randomized checks](test/EditionDraws.t.sol) · [Traits and identity](test/Generations.t.sol) · [200 designs](test/Collections.t.sol) · [Pet claims and transfers](test/Wildlife.t.sol) · [Catalog and browser integration](scripts/rounds.test.mjs)
+[Economy and automatic delivery](test/Economy.t.sol) · [Round and catalog integration](scripts/rounds.test.mjs) · [Traits](test/Generations.t.sol) · [Pet transfers](test/Wildlife.t.sol)
 
-The pet rollover tests simulate prior species notifications from the authorized test contract, then exercise real local scouting, feeding and claims. The Genesis JSON exporter handles the initial catalog only. New releases need artwork and display files for their registered designs. No public network transaction is part of these tests.
+The production bootstrap binds the economy before enabling either token. Unbound fixtures in older tests exercise isolated compatibility paths. The Genesis exporter covers 89 display files. Future designs require additional art and JSON. Never read economic rules or eligibility from those files.

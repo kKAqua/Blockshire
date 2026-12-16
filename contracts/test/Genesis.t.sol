@@ -56,7 +56,7 @@ contract GenesisTest {
 
     function setUp() public {
         source = new MockSource();
-        game = new Genesis(address(this), source);
+        game = Genesis(vm.deployCode("Fixtures.sol:FixtureGenesis", abi.encode(address(this), source)));
         Homestead home = Homestead(
             vm.deployCode("Homestead.sol:Homestead", abi.encode(address(this), game.seed(), game.treasury(), game))
         );
@@ -87,7 +87,7 @@ contract GenesisTest {
     function testActivationGrantsExactlyOnce() public {
         assert(game.status(ALICE, CHARACTER) == Genesis.State.Locked);
         _join(ALICE);
-        assert(game.active(ALICE) && game.seatsLeft() == 12);
+        assert(game.active(ALICE) && game.seatsLeft() == 13);
         for (uint8 i; i < 3; ++i) {
             assert(game.status(ALICE, Genesis.Category(i)) == Genesis.State.Available);
         }
@@ -105,16 +105,17 @@ contract GenesisTest {
             _join(address(i));
         }
         _approve(ALICE, dollar);
-        assert(game.seatsLeft() == 1);
+        assert(game.seatsLeft() == 13);
         _join(address(112));
         vm.startPrank(ALICE);
-        vm.expectRevert(Admission.SoldOut.selector);
+
         game.activate(dollar, 1e6, 1);
         vm.stopPrank();
-        assert(!game.active(ALICE) && seed.balanceOf(ALICE) == 0);
-        assert(dollar.balanceOf(ALICE) == 2e6);
-        assert(game.assigned() == 0 && game.seatsLeft() == 0);
-        assert(seed.totalSupply() == 13_000 ether);
+        assert(game.active(ALICE) && seed.balanceOf(ALICE) == 1000 ether);
+        assert(game.status(ALICE, CHARACTER) == Genesis.State.Available);
+        assert(dollar.balanceOf(ALICE) == 1e6);
+        assert(game.assigned() == 0 && game.seatsLeft() == 13);
+        assert(seed.totalSupply() == 14_000 ether);
     }
 
     function testStaleQuoteAndDisabledToken() public {

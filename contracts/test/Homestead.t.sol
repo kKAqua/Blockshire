@@ -38,7 +38,7 @@ contract HomesteadTest {
 
     function setUp() public {
         source = new MockSource();
-        game = Genesis(vm.deployCode("Genesis.sol:Genesis", abi.encode(address(this), source)));
+        game = Genesis(vm.deployCode("Fixtures.sol:FixtureGenesis", abi.encode(address(this), source)));
         home = Homestead(
             vm.deployCode(
                 "Fixtures.sol:BaselineHomestead", abi.encode(address(this), game.seed(), game.treasury(), game)

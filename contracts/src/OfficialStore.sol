@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.30;
+
+import {IERC20, SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
+import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
+import {ERC721Holder} from "@openzeppelin/contracts/token/ERC721/utils/ERC721Holder.sol";
+import {ERC1155Holder} from "@openzeppelin/contracts/token/ERC1155/utils/ERC1155Holder.sol";
+import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {Bestiary} from "./Bestiary.sol";
+import {Genesis} from "./Genesis.sol";
+import {Homestead} from "./Homestead.sol";
+import {Traits} from "./Traits.sol";
+
+/// @dev No allowance, withdrawal or mint authority. Only settled buybacks spend reserves.
+contract BuybackTreasury {
+    using SafeERC20 for IERC20;
+    address public immutable store = msg.sender;
+    IERC20 public immutable seed;
+
+    constructor(IERC20 currency) {
+        seed = currency;
+    }
+
+    function pay(address seller, uint256 amount) external {
+        require(msg.sender == store && seller != store && amount <= seed.balanceOf(address(this)));
+        seed.safeTransfer(seller, amount);
+    }
+}
+
+/// @notice Stock held here is not player equipment. Listings identify actual tokens.
+/// Prices and budgets are shared by every individual of the same registered design.
+contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
+    using SafeERC20 for IERC20;
+    Genesis public immutable game;
+    Homestead public immutable home;
+    BuybackTreasury public immutable pool;
+    IERC20 public immutable seed;
+
+    struct Price {
+        uint128 sale;
+        uint128 buyback;
+        uint64 dailyUnits;
+        uint128 dailyBudget;
+        bool enabled;
+        uint64 version;
+    }
+
+    struct Usage {
+        uint256 day;
+        uint256 units;
+        uint256 spent;
+    }
+    mapping(bytes32 => Price) private prices;
+    mapping(bytes32 => Usage) public usage;
+    mapping(address => mapping(uint256 => uint256)) public listed;
+    mapping(Traits.Category => uint256) public categoryBudget;
+    mapping(Traits.Category => Usage) public categoryUsage;
+    event Priced(bytes32 indexed key, Price terms);
+    event Listed(address indexed asset, uint256 indexed id, uint256 units);
+    event Budget(Traits.Category indexed category, uint256 daily);
+    event Settled(
+        address indexed player,
+        address indexed asset,
+        uint256 indexed id,
+        bool repurchase,
+        uint256 units,
+        uint256 amount,
+        uint64 version
+    );
+    error Unauthorized();
+    error InvalidTerms();
+    error Limit();
+    error Unavailable();
+
+    constructor(Genesis g) {
+        game = g;
+        home = g.homestead();
+        seed = g.seed();
+        pool = new BuybackTreasury(seed);
+        for (uint8 i = 0; i < 16; ++i) {
+            (,, uint16 value,,,,,) = home.crops(i);
+            _default(Traits.Category.Crop, 4000 + i, uint128(value) * 1 ether);
+            if (i != 0) {
+                (,,, uint256 amount) = Bestiary.stats((i - 1) % 5 + 1);
+                _default(Traits.Category.Pet, i, uint128(amount));
+            }
+        }
+    }
+
+    function _default(Traits.Category c, uint256 id, uint128 amount) private {
+        prices[keccak256(abi.encode(c, uint32(1), id))] = Price(amount, amount, 0, 0, false, 1);
+    }
+    modifier admin() {
+        if (msg.sender != home.owner()) revert Unauthorized();
+        _;
+    }
+    modifier player() {
+        if (!game.active(msg.sender) || msg.sender == address(this) || home.attributes().inventory() != address(this)) {
+            revert Unauthorized();
+        }
+        _;
+    }
+
+    function keyOf(Traits.Category c, uint32 gen, uint256 design) public view returns (bytes32) {
+        if (c <= Traits.Category.Pet) {
+            home.attributes().profile(c, gen, design);
+        } else {
+            Traits.Data memory t = game.assetTraits(address(home.items()), design);
+            if (t.category != c || gen != t.generation) revert InvalidTerms();
+        }
+        return keccak256(abi.encode(c, gen, design));
+    }
+
+    function price(bytes32 key) public view returns (Price memory p) {
+        p = prices[key];
+        if (p.version == 0) {
+            p.sale = 1 ether;
+            p.buyback = 1 ether;
+        }
+    }
+
+    function setCategoryBudget(Traits.Category category, uint256 daily) external admin {
+        categoryBudget[category] = daily;
+        emit Budget(category, daily);
+    }
+
+    function setPrice(
+        Traits.Category c,
+        uint32 gen,
+        uint256 design,
+        uint128 sale,
+        uint128 buyback,
+        bool enabled,
+        uint64 units,
+        uint128 budget
+    ) external admin {
+        bytes32 key = keyOf(c, gen, design);
+        if (sale == 0 || buyback == 0 || buyback > sale || (enabled && (units == 0 || budget < buyback))) {
+            revert InvalidTerms();
+        }
+        prices[key] = Price(sale, buyback, units, budget, enabled, prices[key].version + 1);
+        emit Priced(key, prices[key]);
+    }
+
+    function quote(address asset, uint256 id)
+        public
+        view
+        returns (bytes32 key, Traits.Category category, Price memory terms)
+    {
+        Traits.Data memory t = game.assetTraits(asset, id);
+        category = t.category;
+        key = keccak256(abi.encode(category, t.generation, t.typeId));
+        terms = price(key);
+    }
+
+    function unique(address asset) private view returns (bool) {
+        return asset == address(home.characters()) || asset == address(home.wildlife());
+    }
+
+    function list(address asset, uint256 id, uint256 units) external admin nonReentrant {
+        if (units != 0) {
+            quote(asset, id);
+            if (unique(asset)) {
+                if (units != 1 || IERC721(asset).ownerOf(id) != address(this)) revert Unavailable();
+            } else if (IERC1155(asset).balanceOf(address(this), id) < units) {
+                revert Unavailable();
+            }
+        }
+        listed[asset][id] = units;
+        emit Listed(asset, id, units);
+    }
+
+    function _move(address asset, address from, address to, uint256 id, uint256 units) private {
+        if (unique(asset)) {
+            if (units != 1) revert InvalidTerms();
+            IERC721(asset).safeTransferFrom(from, to, id);
+        } else {
+            IERC1155(asset).safeTransferFrom(from, to, id, units, "");
+        }
+    }
+
+    function buy(address asset, uint256 id, uint256 units, uint256 maxPayment, uint64 version)
+        external
+        nonReentrant
+        player
+    {
+        (,, Price memory p) = quote(asset, id);
+        uint256 cost = units * p.sale;
+        if (units == 0 || units > listed[asset][id] || cost > maxPayment || p.version != version) revert Unavailable();
+        listed[asset][id] -= units;
+        seed.safeTransferFrom(msg.sender, address(pool), cost);
+        _move(asset, address(this), msg.sender, id, units);
+        emit Settled(msg.sender, asset, id, false, units, cost, version);
+    }
+
+    function _charge(Usage storage u, uint256 units, uint256 cost, uint256 budget) private {
+        uint256 today = block.timestamp / 1 days;
+        if (u.day != today) {
+            u.day = today;
+            u.spent = 0;
+            u.units = 0;
+        }
+        u.units += units;
+        u.spent += cost;
+        if (u.spent > budget) revert Limit();
+    }
+
+    function sell(address asset, uint256 id, uint256 units, uint256 minPayment, uint64 version)
+        external
+        nonReentrant
+        player
+    {
+        (bytes32 key, Traits.Category c, Price memory p) = quote(asset, id);
+        uint256 amount = units * p.buyback;
+        if (!p.enabled || units == 0 || p.version != version || amount < minPayment) revert Unavailable();
+        _charge(usage[key], units, amount, p.dailyBudget);
+        if (usage[key].units > p.dailyUnits) revert Limit();
+        _charge(categoryUsage[c], units, amount, categoryBudget[c]);
+        _move(asset, msg.sender, address(this), id, units);
+        if (asset == address(home.items())) home.items().burnHeld(id, units);
+        pool.pay(msg.sender, amount);
+        emit Settled(msg.sender, asset, id, true, units, amount, version);
+    }
+}
