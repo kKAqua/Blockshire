@@ -4,6 +4,8 @@
 
 **v0.10  /  2026-12-15  /  Base Sepolia testnet edition**
 
+**QA-002 · River Market**　[Buildings and NPCs](#river-market) · [Daily tavern requests](#tavern-requests) · [SEED issuance](#s20) · [Regular buyback budgets](#s21) · [Player market](#s22) · [Recipes](#genesis-inventory) · [Companions](#s19)
+
 **QA-002 · Mechanics supplement, 17 December 2026 (tested locally, deployment pending)**　[Farm and Items](#genesis-inventory) · [Well](#well) · [Six collections](#collections) · [Generations](#generation) · [Finite draws](#draw-coverage) · [On-chain traits](#onchain-traits) · [Day, night and seasons](#world-clock) · [Regional weather](#regional-weather) · [Crop cycles](#s11) · [Watering](#watering) · [Yield and mortality](#production) · [Feeding](#feeding) · [Scouting](#s40) · [Test results](#qa002-tests) · [Official store and buybacks](#s21)
 
 **QA-002 · Visual design approved 16 December 2026**　[Packs](#s05) · [NFT art and traits](#s06) · [Homes and rooms](#s09) · [Farms](#s10) · [Ranch entrance](#ranch-gate) · [Controls](#s24) · [Art library](../art/qa-002/README.md)
@@ -18,7 +20,7 @@
 
 [简体中文](MECHANICS.zh-CN.md#s01)
 
-A player harvests wheat on Emerald Plains. When buybacks are enabled and funded, a sale to the store helps finance another planting. Feeding a visiting Sprout Slime could unlock a lasting growth bonus. Listing the wheat invites an entirely different question. Will a coastal farmer pay more for the ingredients?
+A player harvests wheat on Emerald Plains. To exchange wheat for SEED, first check [today’s requests](#tavern-requests), then compare the [regular buyback](#s21) quote and available budget. Feeding a visiting Sprout Slime could unlock a lasting growth bonus. Listing the wheat invites an entirely different question. Will a coastal farmer pay more for the ingredients?
 
 ### How players run a farm
 
@@ -68,7 +70,7 @@ Players can start with the first session and use the catalogues to plan crops. I
 - [20　How SEED moves](#s20)
 - [21　Buybacks and budget pressure](#s21)
 - [22　How the player market settles](#s22)
-- [23　Crafting, orders and demand](#s23)
+- [23　River Market, daily requests and crafting](#s23)
 - [24　What players see](#s24)
 - [25　How the protocol runs independently](#s25)
 - [26　Client-independent acceptance test](#s26)
@@ -107,7 +109,7 @@ Players can start with the first session and use the catalogues to plan crops. I
 
 Design commitments describe intended product rules. Tables and formulas marked proposed or illustrative are inputs for balance testing. Open decisions require calibration. Sections 32–56 identify tested functions and conditions.
 
-**Scope**　Activation, minting, assets, production, care, scouting and the official store follow [QA-002 commit 892f1ac](https://github.com/kKAqua/Blockshire/tree/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/src). The browser preview uses local timers and sample assets. The deployed QA-001 round continues under its original contracts, documented in [§§53–56](#s53). The [previous white paper](https://github.com/kKAqua/Blockshire/blob/44f4e2bd2272e05474af19202722dbff4d1bc206/docs/MECHANICS.en.md) preserves the original timings, quotes and examples.
+**Scope**　Activation, NFT issuance, assets, production, care and scouting follow [QA-002 commit 892f1ac](https://github.com/kKAqua/Blockshire/tree/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/src). [Tavern requests](#tavern-requests) and SEED issuance follow the [updated QA-002 contract](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/GenesisAssets.sol). The browser preview uses local timers and sample assets. The deployed QA-001 round continues under its original contracts, documented in [§§53–56](#s53). The [previous white paper](https://github.com/kKAqua/Blockshire/blob/44f4e2bd2272e05474af19202722dbff4d1bc206/docs/MECHANICS.en.md) preserves the original timings, quotes and examples.
 
 > Base Sepolia uses mock admission tokens. Timing estimates assume two seconds per block. The contracts use block numbers.
 
@@ -211,13 +213,13 @@ Characters and pets move as individual identities. Houses, farms, crops and item
 | Asset | Standard | Origin | Primary use |
 |---|---|---|---|
 | Admission | Wallet record | Activation | Minting and trading. Farming also requires three equipped assets. |
-| SEED | ERC-20 | Starter, sales, trades | Settlement |
+| SEED | ERC-20 | Minted on activation and tavern delivery, transferred on buybacks and trades | [Settlement](#s20) |
 | Character | ERC-721 | Genesis draw, later mint or trade | Identity, talent |
 | House | ERC-1155 | Genesis draw, later mint or trade | Interior, storage |
 | Farm | ERC-1155 | Genesis draw, later mint or trade | Climate, ranch and scouting area |
 | Pet | ERC-721 | Genesis taming, later mint or trade | Growth boost |
 | Seeds and livestock | Farm · ERC-1155 | Purchase or live animal return | Consume on planting or stabling. Track each plot or animal position separately. |
-| Crops and animal products | Farm · ERC-1155 | Harvest or collect | Trade, provide base food or craft from eligible inputs |
+| Crops and animal products | Farm · ERC-1155 | Harvest or collect | Trade, fill [tavern requests](#tavern-requests), feed animals or craft from eligible inputs |
 | Fertilizer and feed | Items · ERC-1155 | Craft only | Consume once per cycle to accelerate production |
 | Watering can and bucket | Items · ERC-1155 | One free claim each after activation | Refill at the well to water plots or top up a trough. Reusable. |
 
@@ -291,7 +293,7 @@ Each collection keeps its contract across generations. Verify the chain and depl
 | 3 | 3 |
 | 4 and above | Decimal string of the number |
 
-Display the label and use the number for eligibility. To check current ownership of a particular Genesis house, call `Genesis.holdsGeneration(player,houses,id,1)`. ERC-721 checks the current owner and ERC-1155 checks for a positive balance. Registered house designs can have readable traits at zero supply. Any benefit must specify eligible collections and track claims separately. All 55 initial inventory types also carry the Genesis label and are outside the quota system.
+Display the label and use the number for eligibility. To check current ownership of a particular Genesis house, call `Genesis.holdsGeneration(player,houses,id,1)`. ERC-721 checks the current owner and ERC-1155 checks for a positive balance. Registered house designs can have readable traits at zero supply. Any benefit must specify eligible collections and track claims separately. The [54 Farm and 4 Items designs](#genesis-inventory) also carry the Genesis label. Each first becomes eligible for [tavern requests](#tavern-requests) when minted.
 
 ### Independent generations
 
@@ -481,7 +483,7 @@ The browser demo waters all thirsty seedlings with one click. In the QA-002 cont
 
 ### QA-002 · The day starts at 06:00
 
-All players in a round share one calendar. Homestead’s deployment block, `epochBlock`, marks 06:00 on spring day 1 of year 1. The date and weather change together at 06:00. Going offline, changing wallets or refreshing the page leaves the calendar running. A halt in block production pauses both the calendar and care timers.
+All players in a round share one calendar. Homestead’s deployment block, `epochBlock`, marks 06:00 on spring day 1 of year 1. The date, weather and [tavern requests](#tavern-requests) change together at 06:00. Going offline, changing wallets or refreshing the page leaves the calendar running. A halt in block production pauses both the calendar and care timers.
 
 | Unit | In-game duration | Blocks | Approximate real time |
 |---|---|---:|---:|
@@ -945,13 +947,15 @@ The table assumes a 1,000-block target, continuous ownership and no other effect
 
 > Enforce held pets plus reserved claims ≤ 3 per wallet on transfers, purchases and taming. Release a slot at settlement or redemption. One person can own several wallets.
 
+[Caravan Camp](#river-market) changes the visible companion only. The same pets stay in the wallet and their combined contribution stays unchanged. Check [`Homestead.activeEffects(player)`](#onchain-traits) for the active bonus.
+
 <a id="s20"></a>
 
 ## 20　How SEED moves
 
 [简体中文](MECHANICS.zh-CN.md#s20)
 
-Activation sends stablecoins to the admission treasury and grants SEED to the player. The farm shop, player marketplace and official NFT store account separately. Official NFT sales automatically send all proceeds to the buyback reserve.
+**QA-002 mints SEED in two ways.** On activation the treasury receives the payment token and the player gets a one-time grant of 1,000 SEED. At [tavern delivery](#tavern-requests), one transaction burns the requested goods and mints the full reward to the caller. Regular buybacks, shop sales and peer trades transfer existing balances.
 
 ```mermaid
 flowchart TD
@@ -961,23 +965,26 @@ flowchart TD
     N3["Buyback if enabled and funded"]
     N4["Player market"]
     N5["Feed and craft"]
+    N6["Deliver goods, burn them and mint SEED"]
     N0 --> N1
     N1 --> N2
     N2 --> N3
     N2 --> N4
     N2 --> N5
+    N2 --> N6
 ```
 
 | Route | Player balance | System effect |
 |---|---|---|
-| Starter grant | +1,000 SEED | Mint on local activation |
+| Starter grant | +1,000 SEED | Mint on first activation of each wallet |
+| Tavern delivery | Exchange the required Farm or Items units for the full reward | Burn goods and mint SEED. The reserve stays unchanged. |
 | Farm shop | Spend SEED on supplies | Operations treasury |
 | Official NFT store | Spend SEED on listed inventory | 100% to buyback reserve |
-| Buyback | Sell assets for SEED | Spend finite reserves |
+| Regular buyback | Sell at the posted buyback price | Pay from the reserve. SEED supply stays unchanged. |
 | Peer trade | Swap assets between players | Transfer balances and fees |
 | Taming, craft | Consume ingredients | Reduce material supply |
 
-> Each activation grants 1,000 SEED. Total grants grow with activations, independently of the 13-copy Genesis caps. Buybacks can spend only funded balances.
+> Starting from zero, **SEED supply = 1,000 × activated wallets + all successful tavern rewards**. The 13-copy Genesis caps apply only to their respective NFTs. Tavern deliveries consume goods and increase SEED supply.
 
 <a id="s21"></a>
 
@@ -989,9 +996,19 @@ flowchart TD
 
 Only the administrator can list or delist official inventory. Buyers submit a price version and maximum payment. All proceeds flow to `BuybackTreasury`. Peer trades continue on the separate player market with a 2% fee.
 
-Sale and buyback prices are managed by category, generation and design. Both default to 1 SEED except for the existing Genesis crop and pet quotes. The administrator may update both prices. Buybacks cannot exceed the sale price. **All buybacks start disabled.** Enabling them requires per-design daily units and spending limits plus a daily category budget. Days follow UTC.
+Sale and buyback prices are managed by category, generation and design. Both default to 1 SEED except for the existing Genesis crop and pet quotes. The administrator may update both prices. Regular buyback quotes cannot exceed the sale price. **Regular buybacks start disabled.** Enabling them requires per-design daily units and spending limits plus a daily category budget. Days follow UTC.
 
-Sellers read `OfficialStore.quote` and submit a version and minimum payout. Stale terms, exhausted limits or insufficient funds revert the transaction. The store burns purchased Farm and Items units on buyback. Characters, houses, farms and pets return to unlisted inventory. Pets free a player slot on transfer and official inventory provides no boosts.
+For regular buybacks, sellers read `OfficialStore.quote` and submit a version and minimum payout. Stale terms, exhausted limits or insufficient funds revert the transaction. The store burns purchased Farm and Items units on buyback. Characters, houses, farms and pets return to unlisted inventory. Pets free a player slot on transfer and official inventory provides no boosts.
+
+### The two official counters
+
+The [Harvest Stall and tavern](#river-market) use one `OfficialStore`. The stall handles Farm #4000–4015 (harvested crops) and the tavern counter handles Farm #6000–6010 (ranch products). Both sell only listed stock. Selling out creates no new supply. Seeds and live animals retain their [production issuance routes](#genesis-inventory). Selling harvested crops or ranch products to the store burns them without restocking either counter.
+
+Regular buybacks pay `quantity × buyback price`, subject to design and category limits that reset at 00:00 UTC. They fail if disabled or underfunded.
+
+[Tavern requests](#tavern-requests) refresh at 06:00 in game time. They mint rewards independently and work even when regular buybacks are off or the reserve is empty. Changes in posted prices or available stock leave existing requests intact.
+
+### Pet buyback prices
 
 | Pet tier | Test SEED | Starter grants equivalent |
 |---|---|---|
@@ -1038,7 +1055,7 @@ flowchart TD
 
 A seller lists 100 wheat at 3 SEED each. A buyer pays 120 SEED for 40. At the local 2% rate, 117.6 goes to the seller and 2.4 to the treasury. The order has 60 left.
 
-The same 40 wheat redeem for 80 SEED at the local buyback price. The seller earned 37.6 more in the simulation. Whether players would accept that price remains open.
+If wheat buybacks are enabled and funded, those 40 wheat redeem for 80 SEED at the standard price of 2 SEED each. The seller earned 37.6 more in the simulation. Whether players would accept that price remains open.
 
 > ERC-721 orders sell one asset. ERC-1155 allows partial fills. Assets stay with sellers. Settlement checks ownership, approval, farm locks and the recipient’s pet slots.
 
@@ -1048,9 +1065,86 @@ Filled records the order ID, counterparties, recipient, quantity, payment, fee a
 
 <a id="s23"></a>
 
-## 23　Crafting, orders and demand
+## 23　River Market, daily requests and crafting
 
 [简体中文](MECHANICS.zh-CN.md#s23)
+
+<a id="river-market"></a>
+
+### QA-002 · River Market
+
+Select a building or its NPC to walk over and talk. If you have milk, compare the tavern’s request board and its regular buyback quote before deciding whether to keep the milk for fertilizer. All three actions draw on the same inventory.
+
+![River Market with the blue-roofed tavern, produce stall, player market, workshop and riverside camp](../art/qa-002/plaza/plaza.png)
+
+| Stop and resident | What you can do |
+|---|---|
+| The Blue Lantern · Marina | Read three [daily requests](#tavern-requests) and deliver complete orders. A separate counter buys and sells the 11 ranch products, including eggs, milk and wool. |
+| Harvest Stall · Fenrir | Buy any of the 16 harvested crops from [official stock](#s21) when listed or sell at the buyback quote. Seeds have a separate shop. |
+| Player Market · Void | Browse offers, list at a fixed unit price, buy or cancel the remainder under the [market rules](#s22). |
+| Workshop · Flint | Check recipes, make feed from wheat or corn, or make fertilizer from eggs or milk. |
+| Caravan Camp · Aster | Pick one equipped pet from the three slots to follow the character. Empty slots, reservations and unequipped species in the catalogue are ineligible. |
+| Homestead · Elowen | Return to the [farm](#s10) and take the riverside gate to the [ranch](#s15). |
+
+The preview starts with three equipped pets. When connected, the client must also verify current ownership of the equipped token. Switching companions at camp requires no transfer and leaves ownership, slots and [growth bonuses](#s19) unchanged.
+
+The [preview client](https://github.com/kKAqua/Blockshire/blob/qa-002/draw-ui/web/market.html) starts with simulated stock, orders and blocks. A separate simulated buyer can test fills on the player market. The contract rules apply to QA-002 rounds using the updated SEED contract. The deployed QA-001 round is unchanged.
+
+<a id="tavern-requests"></a>
+
+### Three daily requests drawn from minted items
+
+**When the board refreshes.** At 06:00 each game day, the tavern draws three distinct targets from the round’s shared issuance history. Everyone in that round sees the same board. Each activated wallet may deliver each slot once per game day. Other players’ deliveries leave your attempts intact. Unfilled requests expire at the next dawn. Lighting changes, reloads and character switches leave the board unchanged.
+
+**Eligible items.** The contract records each `(collection address, item ID)` in first-mint order. Only previously minted [Farm goods and Items](#genesis-inventory) enter the draw. Later issues increase the cumulative quantity without adding a second entry. Designs with only registrations or metadata remain ineligible. Even when all copies burn, the design keeps its issuance history. A requested item may temporarily have no holders.
+
+| Collection | Eligible goods | Before delivery |
+|---|---|---|
+| Farm | Seeds #3000–3015, harvested crops #4000–4015, livestock #5000–5010 and ranch products #6000–6010 | Only available wallet balances count. Planted seeds, stabled animals and unclaimed output are unavailable. |
+| Items | Fertilizer #7000, feed #7001, watering cans #7002, buckets #7003 and minted items from later generations | Delivering a tool clears its stored water uses. A spent [free claim](#well) stays spent. If you deliver your last tool, you will need to obtain another. |
+
+#### Dawn snapshot and vacant slots
+
+The [world clock](#world-clock) computes `day = floor((block.number − epochBlock) / 900)`. Dawn is block `H = epochBlock + 900 × day`. The next refresh is at `H + 900`. Let n be the number of distinct IDs first minted before H, in first-mint order. Slots run from 0 to 2.
+
+- **At least three IDs.** Each slot draws from the remaining IDs without replacement. New IDs join the next day’s draw.
+- **Fewer than three IDs.** Draw the existing IDs first. Fill vacant slots in order of first mint during the day. Existing requests stay fixed. Empty slots cannot be delivered.
+- **Quantity snapshot.** Existing IDs use the cumulative quantity issued before dawn. A new ID filling a vacancy uses the quantity in its first mint. Further mints that day leave posted rewards unchanged. Lifetime issuance includes returned live animals. Burns leave the count intact.
+
+The [selection logic](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/Tavern.sol) computes `r = uint256(keccak256(abi.encode(block.chainid, address(seed), uint256(H), uint8(slot))))` for each slot. If `slot < n`, remove previously drawn IDs in the original list and select zero-based index `r % (n − slot)` among those remaining. Other slots follow first-mint order. The current block determines the dawn block, keeping posted prices fixed throughout the game day. This public pseudorandom schedule is predictable for a given issuance history. Draws and taming continue to use [randomness callbacks](#s51).
+
+#### Difficulty, rarity and total reward
+
+The base difficulty B reflects production inputs, growth time and regional restrictions. Values in each row follow ascending ID order. The rarity factor R uses cumulative issuance at the snapshot. Current circulating stock can differ sharply. For instance, minting 100 units and burning 99 leaves one in circulation, but R still uses 100. Together they give the request score `S = B × R`.
+
+| Item | Base difficulty B |
+|---|---|
+| Seeds and livestock | Original in-game purchase price divided by 5, rounded down |
+| Harvested crops #4000–4015 | 3, 6, 9, 15, 36, 120, 100, 8, 12, 16, 55, 36, 17, 23, 26, 26 |
+| Ranch products #6000–6010 | 3, 18, 5, 14, 4, 105, 18, 16, 13, 45, 60 |
+| Items #7000–7003 | 8, 6, 15, 24 |
+| Later-generation items | `25 + 5 × min(generation, 15)` |
+
+| Units ever minted | 1 | 2–9 | 10–99 | ≥100 |
+|---|---:|---:|---:|---:|
+| Rarity factor R | 4 | 3 | 2 | 1 |
+
+- **Required units.** The quantity limit K is 4 for S below 20, 2 for scores of 20 to 99, and 1 for scores of 100 or more. The request takes `1 + ((r >> 64) % min(5 − R, K))` units.
+- **Total reward.** `S + ((r >> 128) % 100) / 100` SEED. The block-derived fraction ranges from 0 to 0.99 SEED. A higher score always earns more. The displayed amount covers the entire request, regardless of quantity.
+
+**Preview example.** The initial simulation has issued 47 units of fertilizer, Items #7000. Its base is 8, its rarity factor is 2 and the score is 16. The first game day asks for 1 unit and adds a block-derived fraction of 0.15. Delivery adds **16.15 SEED** to both the player’s balance and total supply. The regular buyback reserve stays unchanged. Once issuance reaches 100 units before dawn, future fertilizer requests will pay 8 to 8.99 SEED.
+
+#### Delivery and verification
+
+1. Call the round’s [`Seed.tavernBoard(account)`](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/GenesisAssets.sol) for the day index, refresh block, wallet completion mask and three requests. An empty slot has zeroes in every field. A valid request includes the collection address `asset`, item ID `item`, quantity `units` and total `reward`. Divide base units by `10^18` for display.
+2. Check the collection, ID and quantity. The delivering wallet calls `Seed.deliver(expectedDay, slot)`. The player supplies only the day and slot. The contract recomputes the target, quantity and reward. Delivery requires no ERC-1155 operator approval. Neither players nor administrators can specify a custom mint amount.
+3. The contract burns the full quantity from the caller, mints SEED directly to that wallet, sets the slot’s bit in `completedMask` and records `Delivered`. Check the goods burn, the SEED transfer from the zero address and the change in `totalSupply()`. Inactive wallets, stale days, repeats, empty slots and insufficient stock all revert.
+
+### Workshop and player listings
+
+The [workshop](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/Workshop.sol) uses the [four recipes in §13](#genesis-inventory). Each craft consumes one type of ingredient and yields one unit. The player must be active and have a character, house and farm equipped. Sellers retain listed assets. Spending the same item ID on crafting, a request or a store buyback [invalidates the unfilled listing](#s45), even if the seller later replenishes it.
+
+### Proposed recipes
 
 These recipes illustrate demand for imported products. Ingredient quantities, processing times, utility and failure rules still require calibration. Test whether the combinations cause real market demand.
 
@@ -1064,7 +1158,7 @@ These recipes illustrate demand for imported products. Ingredient quantities, pr
 
 ### Demand mechanisms to test
 
-NPC orders can require timed deliveries. Housing and plot upgrades consume SEED and materials. Animal feed can use wheat or corn. Seed breeding, seasonal collections and furniture can absorb excess stock. Define utility first and observe repeat purchases.
+Compare how often players restock for requests and recipes. Measure the shares supplied by inventory, official purchases and player trades. Home upgrades, land expansion, seed breeding, seasonal collections and furniture remain proposals.
 
 > If buybacks consistently dominate player sales, inspect buyer utility, ingredient availability and quoted prices. Repeat purchases provide stronger evidence than transaction counts alone.
 
@@ -1073,6 +1167,12 @@ NPC orders can require timed deliveries. Housing and plot upgrades consume SEED 
 ## 24　What players see
 
 [简体中文](MECHANICS.zh-CN.md#s24)
+
+### QA-002 · Visiting River Market
+
+In [River Market](#river-market), press **M** to pick a destination on the map, **E** to talk to a nearby NPC or **B** to check inventory. Press **P** to go straight to camp and **F** to return home. **N** changes the lighting without affecting the [world clock](#world-clock).
+
+In the preview, visit the tavern, open **Requests** and expand **Where do rewards come from?** to check the math. Choose **Deliver** to review the goods that will burn, then **Confirm delivery**. Select **Next demo day** under Help to preview a refresh in this tab.
 
 ### QA-002 · Exploring the farm, rooms and ranch
 
@@ -1111,9 +1211,11 @@ Enter the [ranch](#s15) from the farm. Click a fence or press 1, 2 or 3 to walk 
 | Toolbar and well | Well level, can and bucket charges, seeds, fertilizer, feed and balance | Claim, refill, craft, water and fertilize |
 | Encounter | Species, deadline, cost, odds | Feed and check result |
 | Pet profile | Series, birth block, tamer | Inspect, list or redeem |
-| Market | Player orders, store inventory, price versions, buyback status and budgets | Trade, cancel or sell to the store |
+| Tavern requests | Collection, item ID, units, SEED reward, refresh block and completion status | Deliver a complete request to burn goods and receive newly minted SEED |
+| Tavern and stall counters | Store stock, price versions, buyback switch and budget | Buy or sell ranch products and harvested crops |
+| Player market | Price, expiry, remaining quantity, order status and fee | List, buy, fill partially or cancel |
 
-Pet animations may include following, roaming, sleeping and click responses. Common pets use base sprites, Rare a blue glow, Epic a violet trail, Legendary a gold halo and Mythic an ambient effect.
+A pet can already follow the player in River Market. Future animations may include roaming, sleeping and click responses. Common pets use base sprites, Rare a blue glow, Epic a violet trail, Legendary a gold halo and Mythic an ambient effect.
 
 > Keep the current view if a signature is declined. Show the hash after broadcast and restore state from the chain on return.
 
@@ -1134,7 +1236,9 @@ The design requires players to finish the game using a network, contract address
 | Farm / Ranch | Plant, tend, produce | Plots, animal cycles |
 | WorldClock / Encounters | Derive calendar and weather from block height, snapshot eligibility at scouting | Season, daylight, weather, eligible tiers and deadline |
 | Taming / Pets | Feed and tame | Slots, origin, boosts |
-| OfficialStore / BuybackTreasury | List, sell, buy back and process inventory | Price version, budgets, reserve |
+| OfficialStore / BuybackTreasury | List, sell and settle regular buybacks | Price version, budgets and reserve |
+| Seed / Farm / Items | Track first mints and issuance, burn delivered goods and mint SEED | Candidates, day, three requests, completion mask and total supply |
+| Workshop | Craft feed and fertilizer, claim tools and draw water | Recipes, claims, charges, well and trough levels |
 | Marketplace | List, settle, cancel | Fills, fees, status |
 
 > With the client and indexer offline, use the addresses and ABIs of the selected round. The market supports on-chain pagination. See section 50 for identity checks.
@@ -1152,12 +1256,14 @@ Use two fresh wallets on Base Sepolia with public addresses, ABIs and scripts. F
 | 01 | Activate A and B using mocks | Three grants and 1,000 SEED each |
 | 02 | Interrupt and resume draws | Fixed results and unique characters |
 | 03 | Equip, buy seed and plant | One seed consumed, start recorded |
-| 04 | Water, fertilize, change pet | Apply boosts prospectively |
+| 04 | Water, fertilize, receive or transfer a pet | Apply boosts prospectively |
 | 05 | Early, valid, repeated harvest | Only one credited harvest |
 | 06 | Feed, fail and tame | Deduct feed, enforce three slots |
 | 07 | A lists, B purchases | Balances, title and fills agree |
 | 08 | Redeem, cancel, exhaust budget | Failed operations are atomic |
 | 09 | Repeat reads without indexer | Rebuild the same state on-chain |
+
+**QA-002 market checks**　Check first mints on Farm and Items. Read the same day’s board with two wallets. With regular buybacks disabled and the reserve empty, have A deliver. A’s inventory must fall, and A’s SEED balance and total SEED supply must rise equally. The reserve and B’s completion mask stay unchanged. Test inactive wallets, stale days, duplicates, empty slots and missing inventory. All failures must leave goods, completion and supply intact.
 
 **Additional QA-002 checks**　Compare two farms in one climate across nightfall, season boundaries and the new year. Check first versus later watering and delayed crop harvest versus delayed livestock collection. After changing display paths, verify that identity, growth target and weather stay the same.
 
@@ -1179,7 +1285,8 @@ Activation is uncapped. Track activation, requests, delivery, equipment and firs
 | Peer share | Peer crop value / all crop sale value | Buyback reliance |
 | Feeding rate | Fed encounters / closed encounters | Window and feed |
 | Network cost | Median transactions and gas to first harvest | Need for batching |
-| Coverage | Budget / daily payouts | Runway |
+| Regular buyback coverage | Available balance / daily regular buyback payments | Runway in days |
+| Tavern issuance share | Tavern SEED minted / total SEED minted in the period | Contribution of requests to supply growth |
 
 **Reading QA-002 results**　The 24-hour first-harvest metric belongs to the original pilot. Unboosted Plains wheat takes about 44 hours. For QA-002, separate time to maturity, delay from maturity to harvest and mortality by crop and climate to distinguish growth time from player drop-off.
 
@@ -1195,6 +1302,14 @@ Track the two initial flows in their native units. Admission uses the selected p
 
 **Production pace in QA-002**　Consider the 2,000 harvests required for Mythic eligibility. Nine plots growing only unboosted Plains wheat take 223 cycles, about 409 real days, assuming every crop survives and replanting is immediate. Other crops, care and pets change this estimate. Feed supply and the Mythic threshold need fresh balance testing.
 
+### How tavern deliveries affect SEED supply
+
+If 10 wallets each deliver the [fertilizer request](#tavern-requests) for 16.15 SEED, they burn 10 units of fertilizer and add 161.50 SEED to supply. An enabled, funded regular buyback of those goods would pay from the reserve and leave supply unchanged. Track goods burned, rewards minted and regular buyback spending separately.
+
+**Price differences and supply growth.** Request rewards are independent of official prices and player offers. A player can earn the difference if the full basket costs less than the posted reward. A store purchase sends existing SEED to the reserve. A subsequent delivery mints new SEED. Both the reserve balance and total supply can rise across these two transactions.
+
+Each wallet can finish at most three requests per game day. There is no separate round-wide cap on request issuance. One player may control several wallets. Balance tests should track concentrated deliveries, inter-wallet transfers, immediate delivery after purchase and growth in issuance relative to goods supplied.
+
 ### Illustrative scenarios for one test period
 
 | Variable | Early | Middle | Active |
@@ -1204,10 +1319,10 @@ Track the two initial flows in their native units. Admission uses the selected p
 | Peer volume¹ | 0 | 2,500 | 10,000 |
 | Example fee | 2% | 2% | 2% |
 | Fees in SEED | 0 | 50 | 200 |
-| Buybacks | 800 | 4,000 | 12,000 |
+| Regular buybacks | 800 | 4,000 | 12,000 |
 | Fee coverage | 0% | 1.25% | 1.67% |
 
-¹ Volume is measured in SEED. All activation, volume and payout inputs are hypothetical. Coverage divides fees by buybacks, assuming fees are fully available to that pool. Separate budgets require explicit replenishment authority and timing.
+¹ The figures use SEED and model only regular buybacks. Fee coverage divides fees by regular buyback spending. Track newly minted tavern rewards separately.
 
 ### Decision for the next generation
 
@@ -1261,7 +1376,7 @@ The proposed module names below describe boundaries. Published source, deploymen
 | Farming / GrowthCalculator / Livestock | Crops, interval rates and ranch output |
 | MonsterRegistry / WeatherSystem / EncounterManager | Species, weather, gates and deadlines |
 | Wildlife / OfficialStore | Pet provenance, capacity, inventory and buybacks |
-| Shop / Marketplace / Crafting | Quotes, settlement, inventory and recipes |
+| Seed / OfficialStore / Marketplace / Workshop | Tavern mints, regular buybacks, player trades and crafting |
 
 The local build uses Solidity and Foundry. The proposed client uses Phaser, TypeScript, Next.js, Wagmi, Viem and RainbowKit. Optional Ponder and PostgreSQL support indexing. GitHub hosts development.
 
@@ -1321,6 +1436,8 @@ These are local runs. One-off demos discard state, while persistent nodes retain
 <a id="qa002-tests"></a>
 
 ### QA-002 · Contract tests and scope
+
+**River Market revision**　QA-002 passed 153 local Solidity tests across 27 suites. Nine tavern tests cover first mints, vacant slots, the 58 Genesis inventory designs, later items, rarity thresholds, late and duplicate deliveries, permissions, rollback, tool consumption and a harvest listed before delivery. The daily board test ran 256 randomized inputs. Run `forge test --match-path test/Tavern.t.sol` in the `contracts` directory on branch `qa-002/contracts` for the [tavern tests](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/test/Tavern.t.sol). The counts below refer to the earlier snapshot.
 
 [Commit 892f1ac](https://github.com/kKAqua/Blockshire/tree/892f1ac7e79130c99daefadf0319ec6887c38571/contracts) passed 144 Solidity tests across 26 suites, 3 growth checks and 7 deployment, wallet and catalog integration tests locally. Isolated fixtures retain historical behavior. Tests with the economy bound cover current issuance and buybacks.
 
@@ -1420,7 +1537,7 @@ Two wallets activate with different mock tokens, claim and equip three NFTs each
 | Reserve funded | 995 | 995 | 4 | 6 |
 | Redeemed | 1,001 | 995 | 4 | 0 |
 
-Total supply stays at 2,000 SEED. Insufficient reserves revert redemption and preserve the crops. The script advances blocks locally in Foundry.
+This first-round replay uses only activation grants and transfers, so supply stays at 2,000 SEED. QA-002 also counts [minted tavern rewards](#s20). Insufficient reserves revert redemption and preserve the crops. The script advances blocks locally in Foundry.
 
 ### Three timelines for Plains wheat
 
@@ -1609,7 +1726,7 @@ Highland wheat gains 127.5 points over 100 blocks. The original target was 225 a
 
 [简体中文](MECHANICS.zh-CN.md#s43)
 
-QA-002 Genesis creates AttributeRegistry and obtains GameEngine from the round factory. Deploy and link Homestead, Wildlife and the relay. Deploy MintController and call `bindEconomy` once to bind the store, reserve, triggers and recipe vaults before enabling payment tokens. The browser path uses 15 transactions, or 16 locally including the mock wrapper.
+QA-002 Genesis creates AttributeRegistry and obtains GameEngine and the tavern-enabled Seed contract from the round factory. Deploy and link Homestead, Wildlife and the relay. Deploy MintController and call `bindEconomy` once to bind the store, reserve, triggers and recipe vaults before enabling payment tokens. The browser path uses 15 transactions, or 16 locally including the mock wrapper. To access the tavern, resolve the round’s `Genesis.seed()` address and check it against the deployment manifest and ABI.
 
 | Calls | Purpose |
 |---|---|
@@ -1619,7 +1736,9 @@ QA-002 Genesis creates AttributeRegistry and obtains GameEngine from the round f
 | stableAnimalAt / feedAnimalAt / collectAt / removeAnimalAt (QA-002) | Select a pen and position to act on one animal. |
 | conditions / encounter | Read eligibility, request and deadline. |
 | recipe / stats / slotsUsed | Check materials, odds and pet slots. Read official prices from OfficialStore.quote. |
-| OfficialStore.sell | Transfer the pet to official inventory for SEED. Bound rounds disable legacy redemption. |
+| OfficialStore.quote / listed / buy / sell | Read terms and stock and trade at the quoted version. Buybacks return pets to inventory and burn harvested crops and ranch products. Bound rounds disable legacy redemption. |
+| Seed.tavernBoard / deliver | Read [requests](#tavern-requests) and completion flags. Deliver by day and slot. Check the caller’s balance and SEED supply changes. |
+| Seed.candidateCount / candidates / candidateIndex | Enumerate first mints. `candidates(i)` starts at 0. `candidateIndex(asset, id)` starts at 1 and returns 0 for an unknown item. |
 | setGeneration / setDesignCapacity / registerPet | Select a generation, design capacity, species and growth bonus. |
 
 **QA-002 integration**　Pen and position indices both run from 0 to 2. Read each position with `animalAt` and refresh it on `AnimalSlotChanged`. Check occupancy before reading the breed and timer. Breed 0 means chicken. With multiple animals, the legacy `pens` getter returns a zero ready block regardless of individual progress. See the [contract calls and tests](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/QA-002.md).
@@ -1642,7 +1761,7 @@ QA-002 Genesis creates AttributeRegistry and obtains GameEngine from the round f
 
 Read calls leave balances unchanged. While `resolved` is false, weather and quantity are placeholders. Use `harvest` for crops and `collectAt` for livestock to settle a cycle. The clear-weather code also serves as a placeholder for fatal drought or starvation. No per-block transaction is required.
 
-Homestead funds crop buybacks and Wildlife funds pet buybacks from separate reserves. Public testing still needs randomness, outage recovery, permission and budget checks.
+QA-001 uses separate crop and pet reserves in Homestead and Wildlife. Bound QA-002 rounds settle regular buybacks through OfficialStore and BuybackTreasury. Seed independently mints the reward for a tavern delivery. Public testing still needs randomness, outage recovery, permission and budget checks.
 
     npm test                 npm run demo                 npm run demo:mythic
 
@@ -1859,6 +1978,8 @@ Anyone can fund the relay. The admin can recover unused test ETH but cannot chan
 **Historical record**　The following counts and balances belong to the original multi-round script. For QA-002’s separate contract creation steps see the [round notes](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/QA-002.md#deployment-bootstrap) and [test scope in §32](#qa002-tests).
 
 **QA-002 local replay**　The grower spends 25 SEED on 5 wheat seeds and 40 SEED on 2 chickens, leaving 935 SEED. After filling the trough, the grower feeds both chickens, collects 2 eggs, crafts fertilizer and applies it. Of 3 wheat listed, 1 sells. The grower holds 937.94 SEED and the treasury has received 65.06 SEED including a 0.06 SEED fee.
+
+The [tavern replay](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/scripts/rounds.test.mjs) continues after that fill with regular buybacks off and the reserve empty. Harvest again to reach 6 wheat and advance the local chain to a day with a wheat request. If it takes Q wheat and pays P SEED, delivery should leave `6 − Q` wheat and a wallet balance of `937.94 + P`. SEED supply rises by P, the reserve remains empty and a second delivery must fail.
 
 On local Anvil, round A left one draw pending. The same wallet activated in round B and finished its draw first. The local simulator supplied both words.
 
