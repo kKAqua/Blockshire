@@ -4,6 +4,8 @@
 
 **v0.10  /  2026-12-15  /  Base Sepolia testnet edition**
 
+**QA-002 · Visual design approved 16 December 2026**　[Packs](#s05) · [NFT art and traits](#s06) · [Homes and rooms](#s09) · [Farms](#s10) · [Controls](#s24) · [Art library](../art/qa-002/README.md)
+
 [Source snapshot](https://github.com/kKAqua/Blockshire/tree/3b43a649923b267494284aa636d60abc937f8cb2/contracts) · [Deployment and checks](#s53) · [qa-001](../deployments/84532/qa-001/README.md) · [Contents](#s02)
 
 <a id="s01"></a>
@@ -167,7 +169,11 @@ Count assigned characters and paid reservations together. If two wallets approve
 
 [简体中文](MECHANICS.zh-CN.md#s05)
 
-Each draw issues one asset. A card reveal, a chest opening and an unfolding map show the recorded character, house and farm outcomes. Delivery is bound to the original activated wallet.
+Each on-chain draw issues one asset to the original activated wallet. The table below tracks the contract states from request to mint.
+
+**QA-002 browser preview**　Characters use gold packs, Cottages silver and Farms blue. Start with any collection. Sixteen matching packs turn in a circle, slowing over the first two seconds and then moving at a steady pace. Each pack turns to face the player as it reaches the centre. Drag or pause the carousel to choose a pack.
+
+Selecting a pack locks the result for that collection. Swipe across the seal or select **Open Pack**, then tap the card back or **Reveal Card**. Only a revealed card counts towards progress. Viewing it again keeps the same result. Reveal one card from each collection to [visit the farm](#s09). The preview samples IDs uniformly within each collection and uses no on-chain entitlement. It mints no NFTs.
 
 | State | Recorded state | Next action |
 |---|---|---|
@@ -217,7 +223,13 @@ SEED is the currency. Seeds and harvested goods use distinct IDs. A wild monster
 | FarmItems · ERC-1155 | Seeds 3000–3015, crops 4000–4015, livestock 5000–5010, products 6000–6010, fertilizer 7000 | 55 inventory types with quantity balances |
 | Wildlife · ERC-721 | Sequential from 1 at claim | Species selects the artwork. Token ID identifies the individual. |
 
-The [catalog and metadata](../art/game-v1/nft/) distinguish IDs by chain, deployment round and contract. A catalog entry describes an asset type or species template and makes no ownership claim. The test contracts do not point to these IPFS images. The game resolves them through its asset manifest.
+The [catalog and metadata](../art/game-v1/nft/) distinguish IDs by chain, deployment round and contract. A catalog entry describes an asset type or species template and makes no ownership claim. The QA-001 contracts do not point to these IPFS images. The game resolves them through its asset manifest.
+
+### QA-002 · How a card gets its traits
+
+The [preview manifest](../art/qa-002/manifest.json) lists portraits for 13 Genesis characters, three houses and three farms. The preview uses local examples for the tags below each card.
+
+Once the QA-002 contracts are connected, the client will verify the mint and Token ID before reading metadata. Characters use `GenesisCharacters.tokenURI(tokenId)`. Houses and farms use `GenesisProperties.uri(tokenId)`. The client matches `image` to the art library, falls back to the English name if the field is absent, and checks the ID. Each entry in `attributes` becomes a tag below the card, in the original order. If the lookup fails, **Retry** reads the same ID again without another mint.
 
 > The game tracks harvests by wallet and farm ID and assigns ranch pens by wallet. Selling a farm transfers one unit. Harvest history, room layout and orders stay with the seller.
 
@@ -282,59 +294,45 @@ The founding roster has seven male and six female characters. Names, art directi
 
 ### QA-002 · From packs to the farm
 
-In the browser preview, open one pack each from Characters, Cottages and Farms in any order. Each pack reveals one card. Once all three are revealed, choose **Visit Farm** on the results screen. For example, a draw of Luna, Wooden Cottage 1000 and Sunshore Coast 2001 places Luna beside a cottage on the coast.
+**Open one pack in each collection, in any order. Each pack gives you one card.** Once you have revealed a character, a house and a farm, select **Visit Farm** on the results screen. Drawing Flora (9), the Country Manor (1001) and Emerald Plains (2000) puts you beside the stone path below.
 
-A three-quarter view shows the roof and two walls. Nine plots follow two diagonal axes. Tap the ground or use WASD or the arrow keys to walk. The camera follows the character and stops at the map boundary. Tap the house to walk to the door and enter, or a plot to approach it and use the selected tool.
+![Flora between the two-storey Country Manor and nine plots on Emerald Plains. Vines trail from the balcony and a striped awning shelters supplies.](../art/qa-002/preview/1001-2000.webp)
 
-Farm IDs 2000–2002 select the terrain and house IDs 1000–1002 select the building. Together they produce nine appearances. The same cottage has a mossy roof on the plains, thatch on the coast and snow in the highlands. These variants share the original house ID. Clear skies, rain, snow and night lighting affect only the visuals. [Section 11](#s11) lists the crops each region supports.
+The house card determines the building and its floor plan. The farm card sets the landscape. Three houses and three farms give [nine exterior views](../art/qa-002/README.md#exteriors). On each farm, the path stays in place and every front door meets it. Moving a house to a different farm changes the vegetation, lighting and snow cover while preserving its rooms and storage capacity.
 
-**Preview scope**　The images below show the QA-002 artwork. Each farm illustration includes a sample cottage and crops. The separate house card determines which building appears in play. The preview uses a local growth timer and clears crops and produce on reload. QA-001 contracts, NFT metadata, on-chain growth times and yields remain unchanged.
+### Three homes and nine walkable rooms
 
-| Emerald Plains | Sunshore Coast | Frostpeak Highlands |
+| House | ID | Floors | Rooms | Proposed first-test weight | Proposed storage slots |
+|---|---|---:|---:|---:|---:|
+| [Wooden Cottage](../art/qa-002/estate/1000.webp) | 1000 | 1 | 1 | 70% | 30 |
+| [Country Manor](../art/qa-002/estate/1001.webp) | 1001 | 2 | 3 | 25% | 60 |
+| [Mystic Treehouse](../art/qa-002/estate/1002.webp) | 1002 | 3 | 5 | 5% | 120 |
+
+**Wooden Cottage**　The front door opens into the Hearth Room. Leave through the same door to return to the stone path.
+
+**Country Manor**　The red door opens into the Grand Hall on 1F. The right arch leads to the Harvest Kitchen. The stairs in the hall lead to the Canopy Suite on 2F. To go upstairs from the kitchen, walk back through the hall.
+
+**Mystic Treehouse**　Enter the Root Hall on 1F through the front door. Both the indoor stairs and the wooden steps along the root outside lead to the Alchemy Study on 2F. Walk through the arch to the Garden Loft, then climb to the Bough Bedroom on 3F. The Observatory is next door. The study’s exterior door takes you back to the foot of the root steps.
+
+| Cottage · Hearth Room | Manor · Grand Hall | Treehouse · Observatory |
 |---|---|---|
-| ![Emerald Plains](https://raw.githubusercontent.com/kKAqua/Blockshire/f6da94adf57d8de1b2aa0670305aa04f331129cc/web/art/estate/2000.webp) | ![Sunshore Coast](https://raw.githubusercontent.com/kKAqua/Blockshire/f6da94adf57d8de1b2aa0670305aa04f331129cc/web/art/estate/2001.webp) | ![Frostpeak Highlands](https://raw.githubusercontent.com/kKAqua/Blockshire/f6da94adf57d8de1b2aa0670305aa04f331129cc/web/art/estate/2002.webp) |
+| ![Hearth Room](../art/qa-002/estate/hearth-room.webp) | ![Grand Hall](../art/qa-002/estate/great-room.webp) | ![Observatory](../art/qa-002/estate/observatory.webp) |
 
-| Wooden Cottage | Country Manor | Mystic Treehouse |
+[All nine rooms and their connections](../art/qa-002/README.md#rooms) · Walk to a gold marker at a door or stairway to change rooms. Characters keep the same on-screen height indoors and outdoors. At default zoom on a typical widescreen display, about 80% of the room is visible on entry. The camera follows the character to reveal the rest.
+
+The preview draws all three house types with equal probability. Storage slots are a proposal for organising displays and shortcuts. On-chain balances determine wallet holdings. The [original sample rooms](../art/game-v1/preview/House-Interiors.webp) remain in the v1 library.
+
+### House cards and farm views
+
+| 1000 · Wooden Cottage | 1001 · Country Manor | 1002 · Mystic Treehouse |
 |---|---|---|
-| ![Wooden Cottage](https://raw.githubusercontent.com/kKAqua/Blockshire/f6da94adf57d8de1b2aa0670305aa04f331129cc/web/art/estate/1000.webp) | ![Country Manor](https://raw.githubusercontent.com/kKAqua/Blockshire/f6da94adf57d8de1b2aa0670305aa04f331129cc/web/art/estate/1001.webp) | ![Mystic Treehouse](https://raw.githubusercontent.com/kKAqua/Blockshire/f6da94adf57d8de1b2aa0670305aa04f331129cc/web/art/estate/1002.webp) |
+| ![Wooden Cottage portrait](../art/qa-002/estate/1000.webp) | ![Country Manor portrait](../art/qa-002/estate/1001.webp) | ![Mystic Treehouse portrait](../art/qa-002/estate/1002.webp) |
 
-### QA-001 · House specifications and original scenes
+The album and farm gallery share dedicated portraits of each building. Farm scenes use the same angle and scale doors, steps and storeys to the character. The cottage’s blue-grey roof fits in the frame. Vines spill over the manor balcony. Two trunks surround the treehouse landing and the canopy extends beyond the screen. Each house retains one asset ID across all three landscapes.
 
-A draw determines the house type. The Wooden Cottage has one interior scene. The full plan calls for at least three scenes in the Country Manor and at least five in the Mystic Treehouse. **The current demo opens one walkable sample scene per house type.** Grid sizes refer to that sample alone. Draw weights and storage capacities are first-test proposals.
+**Preview scope**　The browser preview runs a local growth timer. Reloading clears crops and harvested produce. The preview uses no wallet and sends none of the equipment transactions described below. QA-001 contracts, NFT metadata, growth times and yields remain unchanged.
 
-| House | ID | Weight | Planned scenes | Playable now | Sample grid | Storage slots |
-|---|---|---|---|---|---|---|
-| Wooden Cottage | 1000 | 70% | 1 | 1 | 8 × 8 | 30 |
-| Country Manor | 1001 | 25% | At least 3 | 1 | 12 × 12 | 60 |
-| Mystic Treehouse | 1002 | 5% | At least 5 | 1 | 16 × 16 | 120 |
-
-### Farm scale and complete NFT views
-
-Doorways, steps and floors follow the character’s height. The cottage roof fits in the farm view. The manor has a wide entrance between two arched windows, with its balcony at the top of the frame. Only the treehouse roots, lower trunk and doorway fit on screen. The spiral stairs climb to the canopy above the frame. All three entrances meet the same path.
-
-![Aster at each entrance at one camera scale, with full house art below](../art/game-v1/preview/House-Scale.webp)
-
-[Compare the farm and NFT views](../art/game-v1/preview/House-Scale.webp) · The top row keeps Aster and the camera in the same position. The bottom row shows each building in full. Each house type has a fixed portrait independent of farm climate.
-
-Proposed storage slots organize displays and shortcuts. Wallet holdings are read from on-chain balances.
-
-### One house across three climates
-
-Players equip a house and a farm separately. All three house types fit every farm. The Wooden Cottage has orange tiles and flower boxes on the Plains, a thatched roof and tropical plants on the Coast, and snow-covered eaves in the Highlands. Moving the same house to another climate preserves its interior scenes and storage capacity.
-
-![Rows show the Wooden Cottage, Country Manor and Mystic Treehouse. Columns show Emerald Plains, Sunshore Coast and Frostpeak Highlands.](../art/game-v1/preview/House-Views.webp)
-
-[View all nine exteriors](../art/game-v1/preview/House-Views.webp) · Each row follows one house across the three farms. All nine combinations use the three house IDs above. Regional appearances require no additional draw.
-
-### Walkable sample interiors
-
-![The Wooden Cottage, Country Manor and Mystic Treehouse at the same scale, with 8 × 8, 12 × 12 and 16 × 16 grids](../art/game-v1/preview/House-Interiors.webp)
-
-[View the full floor plans](../art/game-v1/preview/House-Interiors.webp) · From left to right, the cottage living room centres on a fireplace, the manor combines a dining hall and kitchen, and the treehouse study features a celestial compass. All three views use the same character and floor scale.
-
-Characters keep their outdoor size and walking speed. Click the floor to walk around beds, chairs and shelves. In the manor and treehouse, the camera follows the character, and clicking the minimap sets a destination. The balcony and spiral stairs are decorative for now. Layouts for the remaining scenes are open.
-
-### One equipped farm determines three scenes
+### On-chain equipment · One farm determines three scenes
 
 The game shows only the equipped farm and its associated ranch and scouting area. All three use the same farm NFT. A player who owns both the Plains and the Highlands and equips 2002 sees only Frostpeak Highlands, Snowpine Ranch and Aurora Ruins.
 
@@ -365,7 +363,7 @@ The client reads `Homestead.equipped(player).farm` on entry, on a wallet change,
 
 [简体中文](MECHANICS.zh-CN.md#s10)
 
-Equipping any Genesis farm gives the player access to nine plots and three ranch pens. Climate affects production periods and eligible animals. The local draws use the weights below.
+Equipping any Genesis farm gives the player access to nine plots and three ranch pens. Climate affects production periods and eligible animals. The table gives the weights used in the first local contract tests. The QA-002 browser preview samples the three farms equally.
 
 | Attribute | Emerald Plains | Sunshore Coast | Frostpeak Highlands |
 |---|---|---|---|
@@ -377,11 +375,13 @@ Equipping any Genesis farm gives the player access to nine plots and three ranch
 | Mythic species | Gaia Dragon | Leviathan Cub | Glacial Dragon |
 | Imported feed | Frost flower | Clover | Coconut |
 
-![Emerald Plains, Sunshore Coast and Frostpeak Highlands with their regional crops](../art/game-v1/preview/Farm-Maps.webp)
+| 2000 · Emerald Plains | 2001 · Sunshore Coast | 2002 · Frostpeak Highlands |
+|---|---|---|
+| ![Cottage on the Plains](../art/qa-002/preview/1000-2000.webp) | ![Manor on the Coast](../art/qa-002/preview/1001-2001.webp) | ![Treehouse in the Highlands](../art/qa-002/preview/1002-2002.webp) |
 
-[View farm maps](../art/game-v1/preview/Farm-Maps.webp) · From left to right, the river valley grows clover, the palm-lined coast grows coconuts and the snowy highlands grow frost flowers.
+These QA-002 scenes show one combination per farm. Each farm supports [all three houses](#s09). Buildings and crops in the [farm portraits](../art/qa-002/README.md#portraits) illustrate the setting. The house card determines the building in play.
 
-The examples pair the Plains with a cottage, the Coast with a manor and the Highlands with a treehouse. Each farm supports all three [house types in §9](#s09).
+**Climate and weather**　The farm ID determines [which crops a region supports](#s11). The preview starts with clear skies on the Plains and Coast and snow in the Highlands. Sun, rain, snow and day or night lighting have no effect on growth times or yields.
 
 ### How a cross-region order forms
 
@@ -807,7 +807,18 @@ NPC orders can require timed deliveries. Housing and plot upgrades consume SEED 
 
 [简体中文](MECHANICS.zh-CN.md#s24)
 
-The proposed top-down pixel farm uses arrow keys or WASD for movement and a pointer for tools and plots. Houses, trees, bridges and water define walkable areas. Local movement responds immediately. Production actions request wallet confirmation.
+### QA-002 · Exploring the farm and rooms
+
+The preview uses English labels, pixel fonts and a three-quarter view. The camera follows the character and stops at the map edge. Move the pointer to turn the character. Leaves and shrubs sway and waves break along the shore.
+
+| Goal | Controls |
+|---|---|
+| Move | Tap, drag, use WASD or the arrow keys. Hold Shift to run. |
+| Work the nine plots | Tap a plot to approach it and use the selected tool. Keys 1–4 select Tend, Seed, Water and Harvest. |
+| Enter and change rooms | Tap the steps or walk to an entrance. Follow gold markers indoors. In the manor and treehouse, R also opens **Rooms**. |
+| Return to the farm | Walk to an exit, or use Esc or **Leave house** to return to the front door. |
+
+### v1 offline demo and ranch controls
 
 Simulate equipping a farm and choose a house in the [offline demo](../art/game-v1/preview/Blockshire-Dragons.html). Open “NFT 图鉴” to browse complete houses, farms, inventory items, characters and pet species. Click the house or press E at the door to enter. Walk with WASD or the arrow keys, or click the floor. Press E at the south exit or Esc anywhere to return to the front door. Fields, inventory and pets retain their state through the visit. The demo sends no transactions.
 
@@ -817,11 +828,13 @@ Enter the [ranch](#s15) from the farm. Click a fence or press 1, 2 or 3 to walk 
 
 [Compare farms and scouting areas](../art/game-v1/preview/Scene-Overview.webp) · Each row pairs a farm on the left with its scouting area on the right. These screenshots from the Chinese-language offline preview show a mythic encounter in each region for illustration. Actual encounters follow the [rules in §16](#s16).
 
+### Planned game screens and on-chain actions
+
 | View | Visible information | Player action |
 |---|---|---|
 | Entry | Network, quote, seats | Connect, approve, activate |
-| Draws | Card, chest and map reveal | Inspect or claim |
-| Home | Regional exterior, floor plan and exit | Enter, move around and return to the farm |
+| Draws | Three collections, progress, cards and traits | Check requests, claim, reveal or review |
+| Home | Regional exterior, rooms, floors and exits | Enter, use arches and stairs, return to the farm |
 | Field | Stage, blocks left, boosts | Plant, tend, harvest |
 | Ranch | Three pens, livestock, feed and blocks remaining | Stable, feed, collect or remove |
 | Toolbar | Seed, fertilizer, balance | Select tool or inventory |

@@ -17,7 +17,17 @@ Deployed on 15 December 2026. At block 72,037,525, runtime hashes and links matc
 
 [简体中文](docs/MECHANICS.zh-CN.md) · [English](docs/MECHANICS.en.md) · [首轮部署与验收](docs/MECHANICS.zh-CN.md#s53) · [Deployment and checks](docs/MECHANICS.en.md#s53)
 
-## 游戏素材与试玩 · Game art and demo
+## QA-002 · 家园与卡面定稿 · Homes and cards
+
+[素材库 · Art library](art/qa-002/README.md) · [九种外景 · Exteriors](art/qa-002/README.md#exteriors) · [九个房间 · Rooms](art/qa-002/README.md#rooms) · [NFT 卡面 · Portraits](art/qa-002/README.md#portraits) · [素材清单 · Manifest](art/qa-002/manifest.json)
+
+[![翠绿平原的洋房 · Country Manor on Emerald Plains](art/qa-002/preview/1001-2000.webp)](art/qa-002/README.md#exteriors)
+
+2026-12-16 · [白皮书第 9 节](docs/MECHANICS.zh-CN.md#s09)展示三种房型与三座农场的搭配，以及各房间的通行路线。浏览器试玩使用本地数据，QA-001 的部署和资产记录保持不变。
+
+16 December 2026 · [White paper §9](docs/MECHANICS.en.md#s09) covers the three homes, the three farms and the routes through each house. The browser preview uses local data. The QA-001 deployment and asset records remain unchanged.
+
+## v1 · 原版素材与离线试玩 · Original art and offline demo
 
 [项目标志 · Logo](art/brand/) · [素材库 · Asset library](art/game-v1/) · [牧场总览 · Ranch overview](art/game-v1/preview/Ranch-Views.webp) · [装配与场景 · Equipped farm](art/game-v1/RANCHES.md) · [离线试玩 · Offline demo](art/game-v1/preview/Blockshire-Dragons.html)
 
