@@ -1,3 +1,5 @@
+> QA-002: [World time and weather, crop timing, real-time care, shared production/weather and display-only NFT URI integration](QA-002.md). QA-001 addresses and ABI remain unchanged.
+
 # Blockshire contracts · 合约开发与测试
 
 [简体中文](#cn) · [English](#en) · [游戏规则](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#s15) · [White paper](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.en.md#s15)

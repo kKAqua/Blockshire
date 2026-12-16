@@ -8,6 +8,10 @@ import {ERC1155} from "@openzeppelin/contracts/token/ERC1155/ERC1155.sol";
 
 import {Outflow, Tracked1155} from "./Outflow.sol";
 
+interface IDisplayRegistry {
+    function displayURI(uint8 collection) external view returns (string memory);
+}
+
 interface IEquipmentHooks {
     function characterDeparted(address from, uint256 tokenId) external;
     function propertiesDeparted(address from) external;
@@ -17,7 +21,6 @@ interface IEquipmentHooks {
 abstract contract GenesisIssued {
     address public immutable issuer = msg.sender;
     error NotIssuer();
-
     modifier onlyIssuer() {
         if (msg.sender != issuer) revert NotIssuer();
         _;
@@ -45,6 +48,10 @@ contract GenesisCharacters is ERC721, GenesisIssued, Outflow {
     error InvalidIdentity();
 
     constructor() ERC721("Blockshire Characters", "BSG") {}
+
+    function _baseURI() internal view override returns (string memory) {
+        return IDisplayRegistry(issuer).displayURI(0);
+    }
 
     function mint(address player, uint256 tokenId) external onlyIssuer {
         if (tokenId >= 13) revert InvalidIdentity();
@@ -77,6 +84,10 @@ contract GenesisCharacters is ERC721, GenesisIssued, Outflow {
 contract GenesisProperties is Tracked1155, GenesisIssued {
     constructor() ERC1155("") {}
 
+    function uri(uint256) public view override returns (string memory) {
+        return IDisplayRegistry(issuer).displayURI(1);
+    }
+
     function mint(address player, uint256 id) external onlyIssuer {
         _mint(player, id, 1, "");
     }
@@ -90,6 +101,10 @@ contract GenesisProperties is Tracked1155, GenesisIssued {
 
 contract FarmItems is Tracked1155, GenesisIssued {
     constructor() ERC1155("") {}
+
+    function uri(uint256) public view override returns (string memory) {
+        return IDisplayRegistry(issuer).displayURI(2);
+    }
 
     function issue(address player, uint256 id, uint256 amount) external onlyIssuer {
         _mint(player, id, amount, "");

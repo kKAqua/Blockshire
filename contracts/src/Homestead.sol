@@ -6,7 +6,7 @@ import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 import {Seed, FarmItems} from "./GenesisAssets.sol";
 import {Growth} from "./Growth.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
-import {Equipment} from "./Equipment.sol";
+import {WorldClock} from "./WorldClock.sol";
 
 interface IWildlife {
     function home() external view returns (address);
@@ -14,9 +14,20 @@ interface IWildlife {
     function boost(address player) external view returns (uint256);
 }
 
-contract Homestead is Equipment {
+contract Homestead is WorldClock {
     IWildlife public wildlife;
     mapping(address => mapping(uint256 => uint256)) public harvests;
+    /// @dev 0 characters, 1 properties, 2 farm items, 3 pets. No authority over gameplay.
+    mapping(uint8 => string) public displayURI;
+    event DisplayURIChanged(uint8 indexed collection, string value);
+    error InvalidCollection();
+
+    function setDisplayURI(uint8 collection, string calldata value) external onlyOwner {
+        if (collection > 3) revert InvalidCollection();
+        displayURI[collection] = value;
+        emit DisplayURIChanged(collection, value);
+    }
+
     event WildlifeLinked(address indexed module);
     error WrongClimate();
     error InvalidModule();
@@ -57,6 +68,8 @@ contract Homestead is Equipment {
     using SafeCast for uint256;
 
     uint8 public constant PLOTS = 9;
+    uint32 public constant RAIN_MOISTURE_BLOCKS = REAL_HOUR_BLOCKS;
+    uint32 public constant STORM_MOISTURE_BLOCKS = 2 * REAL_HOUR_BLOCKS;
     uint256 public constant FERTILIZER = 7000;
     uint256 public constant FERTILIZER_PRICE = 1 ether;
     IERC20 public immutable currency;
@@ -64,13 +77,14 @@ contract Homestead is Equipment {
     FarmItems public immutable items;
 
     struct Crop {
-        uint16 baseBlocks;
+        uint32 baseBlocks;
         uint16 seedCost;
         uint16 buyback;
         uint8 units;
         uint8 plains;
         uint8 coast;
         uint8 highlands;
+        uint8 waterDays; // real-world days between required watering
     }
 
     struct Bed {
@@ -78,6 +92,13 @@ contract Homestead is Equipment {
         uint8 crop;
         bool watered;
         bool fertilized;
+        uint64 plantedAt;
+        uint64 matureAt;
+        uint64 hydratedAt;
+        uint64 checkedAt;
+        bool droughtDamaged;
+        bool dead;
+        bool weatherDead;
     }
 
     mapping(uint8 => Crop) public crops;
@@ -90,37 +111,41 @@ contract Homestead is Equipment {
     error NoFarm();
     error NotMature();
     error AlreadyMature();
+    error CropDead();
     error AlreadyTended();
     error BudgetExhausted();
 
     event Purchased(address indexed player, uint256 indexed item, uint256 units, uint256 cost);
     event Planted(address indexed player, uint8 indexed plot, uint8 crop, uint64 duration);
     event Tended(address indexed player, uint8 indexed plot, bool fertilizer, uint256 credit);
+    event CropResolved(
+        address indexed player, uint8 indexed plot, uint8 crop, Weather weather, uint256 units, bool dead
+    );
     event Harvested(address indexed player, uint8 indexed plot, uint8 crop, uint256 units);
     event Redeemed(address indexed player, uint8 indexed crop, uint256 units, uint256 proceeds);
 
-    constructor(address admin, Seed token, address shopTreasury) AssetRegistry(admin) {
+    constructor(address admin, Seed token, address shopTreasury, address game) AssetRegistry(admin, game) {
         currency = token;
         shop = shopTreasury;
         items = new FarmItems();
-        // Duration, seed price, redemption per unit, yield, then climate multipliers in tenths.
-        crops[0] = Crop(150, 5, 2, 3, 8, 10, 15); // Wheat
-        crops[1] = Crop(450, 10, 5, 3, 8, 15, 10); // Carrot
-        crops[2] = Crop(900, 20, 8, 4, 10, 15, 8); // Potato
-        crops[3] = Crop(1800, 40, 14, 5, 8, 10, 15); // Tomato
-        crops[4] = Crop(5400, 100, 35, 5, 8, 10, 15); // Corn
-        crops[5] = Crop(10800, 200, 120, 3, 10, 15, 8); // Pumpkin
-        crops[6] = Crop(21600, 400, 100, 8, 10, 10, 8); // Strawberry
-        // Local balance fixtures. A zero climate factor forbids planting.
-        crops[7] = Crop(300, 8, 3, 4, 10, 8, 0); // Sugarcane
-        crops[8] = Crop(600, 12, 5, 4, 15, 8, 0); // Banana
-        crops[9] = Crop(1200, 24, 9, 4, 15, 8, 0); // Pineapple
-        crops[10] = Crop(2400, 40, 14, 5, 0, 8, 0); // Coconut
-        crops[11] = Crop(3600, 60, 20, 5, 15, 8, 0); // Coffee
-        crops[12] = Crop(600, 12, 5, 4, 10, 15, 8); // Blueberry
-        crops[13] = Crop(1200, 24, 9, 4, 15, 0, 8); // Cranberry
-        crops[14] = Crop(2400, 40, 14, 5, 0, 0, 8); // Frostbloom
-        crops[15] = Crop(2400, 40, 14, 5, 8, 0, 0); // Clover
+        // Base game days × the shared calendar, seed price, redemption, yield, climate multipliers.
+        crops[0] = Crop(110 * BLOCKS_PER_DAY, 5, 2, 3, 8, 10, 15, 3); // Wheat
+        crops[1] = Crop(65 * BLOCKS_PER_DAY, 10, 5, 3, 8, 15, 10, 2); // Carrot
+        crops[2] = Crop(90 * BLOCKS_PER_DAY, 20, 8, 4, 10, 15, 8, 3); // Potato
+        crops[3] = Crop(100 * BLOCKS_PER_DAY, 40, 14, 5, 8, 10, 15, 2); // Tomato
+        crops[4] = Crop(80 * BLOCKS_PER_DAY, 100, 35, 5, 8, 10, 15, 3); // Corn
+        crops[5] = Crop(100 * BLOCKS_PER_DAY, 200, 120, 3, 10, 15, 8, 3); // Pumpkin
+        crops[6] = Crop(120 * BLOCKS_PER_DAY, 400, 100, 8, 10, 10, 8, 2); // Strawberry
+        // Perennial crops use representative first-harvest game days; fantasy crops are balance values.
+        crops[7] = Crop(360 * BLOCKS_PER_DAY, 8, 3, 4, 10, 8, 0, 3); // Sugarcane
+        crops[8] = Crop(360 * BLOCKS_PER_DAY, 12, 5, 4, 15, 8, 0, 2); // Banana
+        crops[9] = Crop(480 * BLOCKS_PER_DAY, 24, 9, 4, 15, 8, 0, 7); // Pineapple
+        crops[10] = Crop(1800 * BLOCKS_PER_DAY, 40, 14, 5, 0, 8, 0, 7); // Coconut
+        crops[11] = Crop(1080 * BLOCKS_PER_DAY, 60, 20, 5, 15, 8, 0, 4); // Coffee
+        crops[12] = Crop(720 * BLOCKS_PER_DAY, 12, 5, 4, 10, 15, 8, 3); // Blueberry
+        crops[13] = Crop(720 * BLOCKS_PER_DAY, 24, 9, 4, 15, 0, 8, 3); // Cranberry
+        crops[14] = Crop(60 * BLOCKS_PER_DAY, 40, 14, 5, 0, 0, 8, 4); // Frostbloom
+        crops[15] = Crop(60 * BLOCKS_PER_DAY, 40, 14, 5, 8, 0, 0, 4); // Clover
     }
 
     function buy(uint256 item, uint256 units) external onlyPlayer nonReentrant {
@@ -156,6 +181,7 @@ contract Homestead is Equipment {
         items.consume(msg.sender, 3000 + uint256(crop), 1);
         bed.clock = Growth.Plot(block.number.toUint64(), target, 0);
         bed.crop = crop;
+        bed.plantedAt = bed.hydratedAt = bed.checkedAt = block.number.toUint64();
         planted[msg.sender]++;
         emit Planted(msg.sender, plot, crop, target);
     }
@@ -176,24 +202,103 @@ contract Homestead is Equipment {
         return Growth.SCALE + bonus;
     }
 
+    // Lock the first maturity block exactly, including when the interval is settled late.
+    function _settleBed(Bed memory bed, uint64 height, uint256 rate) private pure returns (Bed memory, bool mature) {
+        if (bed.clock.duration == 0) return (bed, false);
+        Growth.Plot memory prior = bed.clock;
+        (bed.clock, mature) = Growth.atRate(prior, height, rate);
+        if (mature && bed.matureAt == 0) {
+            uint256 remaining = uint256(prior.duration) * Growth.SCALE - prior.progress;
+            bed.matureAt = (uint256(prior.lastBlock) + (remaining + rate - 1) / rate).toUint64();
+        }
+        return (bed, mature);
+    }
+
     // Settle under the prior character before its slot changes. Work is bounded by nine plots.
+    // Hydration is independent of equipment and is evaluated during inspection/care/harvest.
     function _checkpoint(address player) internal override {
         if (planted[player] == 0) return;
         uint256 rate = _rate(player);
         for (uint8 i; i < PLOTS; ++i) {
-            Bed storage bed = beds[player][i];
-            if (bed.clock.duration != 0) {
-                (bed.clock,) = Growth.atRate(bed.clock, block.number.toUint64(), rate);
+            if (beds[player][i].clock.duration != 0) {
+                (beds[player][i],) = _settleBed(beds[player][i], block.number.toUint64(), rate);
             }
         }
+    }
+
+    function waterInterval(uint8 crop) public view returns (uint256) {
+        uint256 days_ = crops[crop].waterDays;
+        if (days_ == 0) revert InvalidCrop();
+        return days_ * REAL_DAY_BLOCKS;
+    }
+
+    function _dry(Bed memory bed, uint64 height, uint256 interval) private pure {
+        uint256 gap = height - bed.hydratedAt;
+        if (gap >= interval) bed.droughtDamaged = true;
+        if (gap >= 2 * interval) bed.dead = true;
+    }
+
+    // Scan only complete day boundaries during this finite crop cycle, never the
+    // entire lifetime of a wallet or an indefinitely neglected ripe crop.
+    function _hydrate(Bed memory bed, Climate climate, uint64 until) private view {
+        if (bed.dead) return;
+        uint256 interval = waterInterval(bed.crop);
+        uint256 day = (uint256(bed.checkedAt) - epochBlock) / BLOCKS_PER_DAY + 1;
+        uint256 last = (uint256(until) - epochBlock) / BLOCKS_PER_DAY;
+        for (; day <= last; ++day) {
+            uint64 dawn = (epochBlock + day * BLOCKS_PER_DAY).toUint64();
+            _dry(bed, dawn, interval);
+            if (bed.dead) break;
+            Weather w = weatherForDay(climate, day);
+            uint256 credit =
+                w == Weather.Rain ? RAIN_MOISTURE_BLOCKS : w == Weather.Thunderstorm ? STORM_MOISTURE_BLOCKS : 0;
+            uint256 hydrated = uint256(bed.hydratedAt) + credit;
+            bed.hydratedAt = hydrated > dawn ? dawn : hydrated.toUint64();
+        }
+        if (!bed.dead) _dry(bed, until, interval);
+        bed.checkedAt = until;
     }
 
     function inspect(address player, uint8 plot) public view returns (Bed memory bed, bool mature) {
         if (plot >= PLOTS) revert InvalidPlot();
         bed = beds[player][plot];
         if (bed.clock.duration != 0) {
-            (bed.clock, mature) = Growth.atRate(bed.clock, block.number.toUint64(), _rate(player));
+            (bed, mature) = _settleBed(bed, block.number.toUint64(), _rate(player));
+            uint64 until = mature ? bed.matureAt : block.number.toUint64();
+            _hydrate(bed, propertyInfo[equipped[player].farm].climate, until);
+            if (bed.dead) mature = false;
+            else if (mature) (,, bed.weatherDead) = _cropResult(player, plot, bed);
         }
+    }
+
+    function _cropResult(address player, uint8 plot, Bed memory bed)
+        private
+        view
+        returns (Weather weather, uint256 units, bool dead)
+    {
+        if (bed.dead) return (Weather.Clear, 0, true);
+        Climate climate = propertyInfo[equipped[player].farm].climate;
+        Crop memory crop = crops[bed.crop];
+        uint8 factor = climate == Climate.Plains ? crop.plains : climate == Climate.Coast ? crop.coast : crop.highlands;
+        return productionResult(
+            climate,
+            factor,
+            bed.matureAt,
+            keccak256(abi.encode(player, plot, bed.crop, bed.plantedAt)),
+            crop.units,
+            bed.droughtDamaged
+        );
+    }
+
+    function cropOutcome(address player, uint8 plot)
+        external
+        view
+        returns (bool resolved, Weather weather, uint256 units, bool dead)
+    {
+        (Bed memory bed, bool mature) = inspect(player, plot);
+        if (!mature && !bed.dead) return (false, Weather.Clear, 0, false);
+        (weather, units, dead) = _cropResult(player, plot, bed);
+        return (true, weather, units, dead);
     }
 
     function water(uint8 plot) external onlyPlayer nonReentrant {
@@ -207,6 +312,7 @@ contract Homestead is Equipment {
     function _tend(uint8 plot, bool fertilizer) private {
         (Bed memory bed, bool mature) = inspect(msg.sender, plot);
         if (bed.clock.duration == 0) revert InvalidPlot();
+        if (bed.dead) revert CropDead();
         if (mature) revert AlreadyMature();
         uint256 race = raceOf(msg.sender);
         uint256 bonus;
@@ -216,27 +322,32 @@ contract Homestead is Equipment {
             bed.fertilized = true;
             bonus = race == 6 ? 2400 : 2000;
         } else {
-            if (bed.watered) revert AlreadyTended();
+            if (bed.watered && bed.hydratedAt == block.number) revert AlreadyTended();
+            if (!bed.watered) bonus = race == 1 ? 1200 : 1000;
             bed.watered = true;
-            bonus = race == 1 ? 1200 : 1000;
+            bed.hydratedAt = block.number.toUint64();
         }
         uint256 target = uint256(bed.clock.duration) * Growth.SCALE;
         uint256 credit = uint256(bed.clock.duration) * bonus;
         if (credit > target - bed.clock.progress) credit = target - bed.clock.progress;
         bed.clock.progress += credit;
+        if (bed.clock.progress == target) bed.matureAt = block.number.toUint64();
         beds[msg.sender][plot] = bed;
         emit Tended(msg.sender, plot, fertilizer, credit);
     }
 
     function harvest(uint8 plot) external onlyPlayer nonReentrant {
         (Bed memory bed, bool mature) = inspect(msg.sender, plot);
-        if (!mature) revert NotMature();
-        uint256 units = crops[bed.crop].units;
+        if (!mature && !bed.dead) revert NotMature();
+        (Weather weather, uint256 units, bool dead) = _cropResult(msg.sender, plot, bed);
         delete beds[msg.sender][plot];
         planted[msg.sender]--;
-        harvests[msg.sender][equipped[msg.sender].farm]++;
-        items.issue(msg.sender, 4000 + uint256(bed.crop), units);
-        emit Harvested(msg.sender, plot, bed.crop, units);
+        emit CropResolved(msg.sender, plot, bed.crop, weather, units, dead);
+        if (!dead) {
+            harvests[msg.sender][equipped[msg.sender].farm]++;
+            if (units != 0) items.issue(msg.sender, 4000 + uint256(bed.crop), units);
+            emit Harvested(msg.sender, plot, bed.crop, units);
+        }
     }
 
     /// @notice Reserve consists solely of SEED explicitly transferred to this module.

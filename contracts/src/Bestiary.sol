@@ -24,13 +24,17 @@ library Bestiary {
         }
     }
 
-    function ceiling(uint256 count, uint8 kinds, bool matureLocal, uint256 phase) internal pure returns (uint8) {
+    function ceiling(uint256 count, uint8 kinds, bool matureLocal, uint256 phase, bool clearedAfterRain)
+        internal
+        pure
+        returns (uint8)
+    {
         // Level 1 + one step per 25 harvests, capped at 15. Thresholds imply each required level.
         if (count < 10 || kinds < 1) return 0;
         if (count < 50 || kinds < 2) return 1;
         if (count < 200 || kinds < 3 || phase > 2) return 2;
         if (count < 500 || kinds < 4 || phase > 1) return 3;
-        if (count < 2000 || kinds < 5 || phase != 0 || !matureLocal) return 4;
+        if (count < 2000 || kinds < 5 || phase != 0 || !matureLocal || !clearedAfterRain) return 4;
         return 5;
     }
 

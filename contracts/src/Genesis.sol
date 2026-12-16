@@ -33,10 +33,10 @@ contract Genesis is Admission {
         uint256 tokenId;
     }
 
-    Homestead public immutable homestead;
+    Homestead public homestead;
     IRandomSource public immutable source;
-    GenesisCharacters public immutable characters;
-    GenesisProperties public immutable properties;
+    GenesisCharacters public characters;
+    GenesisProperties public properties;
 
     mapping(address => mapping(Category => uint256)) public requestOf;
     mapping(uint256 => Draw) public draws;
@@ -47,6 +47,8 @@ contract Genesis is Admission {
     uint8[13] private pool;
 
     error Unavailable();
+    error InvalidHomestead();
+    event HomesteadLinked(address indexed home);
     error UnauthorizedSource();
     error InvalidCallback();
     error NotReady();
@@ -59,12 +61,22 @@ contract Genesis is Admission {
     constructor(address admin, IRandomSource randomSource) Admission(admin) {
         require(address(randomSource).code.length > 0, "Missing random source");
         source = randomSource;
-        homestead = new Homestead(admin, seed, address(treasury));
-        characters = homestead.characters();
-        properties = homestead.properties();
         for (uint8 i; i < CAPACITY; ++i) {
             pool[i] = i;
         }
+    }
+
+    /// @notice Split creation keeps both initcodes within the EVM limit. One immutable link per round.
+    function linkHomestead(Homestead home) external onlyOwner {
+        if (
+            address(homestead) != address(0) || address(home).code.length == 0
+                || address(home.admission()) != address(this) || address(home.currency()) != address(seed)
+                || home.shop() != address(treasury) || home.owner() != owner()
+        ) revert InvalidHomestead();
+        homestead = home;
+        characters = home.characters();
+        properties = home.properties();
+        emit HomesteadLinked(address(home));
     }
 
     function status(address player, Category category) public view returns (State) {
@@ -74,7 +86,7 @@ contract Genesis is Admission {
     }
 
     function requestDraw(Category category) external nonReentrant returns (uint256 id) {
-        if (status(msg.sender, category) != State.Available) revert Unavailable();
+        if (address(homestead) == address(0) || status(msg.sender, category) != State.Available) revert Unavailable();
         id = ++requestCount;
         requestOf[msg.sender][category] = id;
         draws[id] = Draw(msg.sender, category, State.Pending, false, 0, 0);

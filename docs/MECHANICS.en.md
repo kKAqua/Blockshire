@@ -6,6 +6,8 @@
 
 [Source snapshot](https://github.com/kKAqua/Blockshire/tree/3b43a649923b267494284aa636d60abc937f8cb2/contracts) · [Deployment and checks](#s53) · [qa-001](../deployments/84532/qa-001/README.md) · [Contents](#s02)
 
+> **QA-002 contract addendum (2026-12-17, not deployed):** [World calendar, day/night, seasons, weather, updated crop timings, real-time care, production gains/losses/mortality and NFT metadata boundary](../contracts/QA-002.md#world-clock). The original QA-001 crop periods, phase-only simulated weather, and replay examples below remain historical, not QA-002 parameters.
+
 <a id="s01"></a>
 
 ## 01　Three choices for one harvest

@@ -65,7 +65,7 @@ export async function verifyLive(provider, profile, m, abis) {
   return m
 }
 
-export const publicActions = ['RoundRandomness','MockUSDC','MockUSDT','Genesis','Wildlife',
+export const publicActions = ['RoundRandomness','MockUSDC','MockUSDT','Genesis','Homestead','linkHomestead','Wildlife',
   'linkWildlife','bind','Marketplace','fund','open MockUSDC','open MockUSDT']
 
 // A wallet can relay administrative calls. Authenticate the expected contract's
@@ -81,6 +81,10 @@ export async function verifyEffect(action, receipt, m, clients) {
     check(ok,'Missing or incorrect '+name+' event')
   }
   switch (action) {
+    case 'linkHomestead':
+      event(game,'HomesteadLinked',[a.Homestead])
+      check(await game.homestead() === a.Homestead,'Homestead binding mismatch')
+      break
     case 'linkWildlife':
       event(home,'WildlifeLinked',[a.Wildlife])
       check(await home.wildlife() === a.Wildlife,'Wildlife binding mismatch')
@@ -111,13 +115,12 @@ function confirmed(rec, mined) {
     gas:mined.gasUsed.toString(),sender:mined.from}
 }
 
-async function gameAddresses(a, game, homeAbi, runner) {
-  Object.assign(a,{Homestead:await game.homestead(), Seed:await game.seed(),
-    Treasury:await game.treasury(), GenesisCharacters:await game.characters(),
-    GenesisProperties:await game.properties()})
-  const home = new Contract(a.Homestead,homeAbi,runner)
-  a.FarmItems=await home.items()
-  return home
+async function gameAddresses(a, game) {
+  Object.assign(a,{Seed:await game.seed(),Treasury:await game.treasury()})
+}
+async function homeAddresses(a, home) {
+  Object.assign(a,{FarmItems:await home.items(),GenesisCharacters:await home.characters(),
+    GenesisProperties:await home.properties()})
 }
 
 // Rebuild a prefix using canonical receipts and exact constructor inputs.
@@ -128,7 +131,7 @@ export async function restorePrefix(provider, artifacts, meta, prior, notify=()=
   for (const k of ['schema','chainId','profile','deployer','tag','buildSha256','abiSha256']) {
     check(prior[k]===meta[k],'Wrong checkpoint '+k)
   }
-  check(Array.isArray(records) && records.length>=6 && records.length<=11,'Expected 6–11 receipts')
+  check(Array.isArray(records) && records.length>=8 && records.length<=13,'Expected 8–13 receipts')
   check(/^0x[0-9a-f]{64}$/.test(prior.roundId),'Invalid round ID')
   check(BigInt(prior.maxFeeWei)>0n && BigInt(prior.budgetWei)>=BigInt(prior.maxFeeWei),'Invalid fee settings')
   await network(provider,'sepolia')
@@ -144,11 +147,11 @@ export async function restorePrefix(provider, artifacts, meta, prior, notify=()=
     const mined=await provider.getTransactionReceipt(rec.hash)
     check(mined && tip>mined.blockNumber,'等待原交易确认，禁止重复发出 '+action)
     const verified=confirmed(rec,mined)
-    if (i<5 || action==='Marketplace') {
+    if (['RoundRandomness','MockUSDC','MockUSDT','Genesis','Homestead','Wildlife','Marketplace'].includes(action)) {
       check(mined.from===m.deployer && mined.to===null && mined.contractAddress,'Invalid creation '+action)
       const params={
         RoundRandomness:[wrapper,roundId,BigInt(maxFeeWei)], MockUSDC:[true], MockUSDT:[false],
-        Genesis:[m.deployer,a.RoundRandomness],Wildlife:[a.Homestead,a.RoundRandomness],Marketplace:[a.Genesis]
+        Genesis:[m.deployer,a.RoundRandomness],Homestead:[m.deployer,a.Seed,a.Treasury,a.Genesis],Wildlife:[a.Homestead,a.RoundRandomness],Marketplace:[a.Genesis]
       }[action]
       const artifact=artifacts[action]
       const expected=await new ContractFactory(artifact.abi,artifact.bytecode.object).getDeployTransaction(...params)
@@ -159,7 +162,11 @@ export async function restorePrefix(provider, artifacts, meta, prior, notify=()=
       if (action==='RoundRandomness') clients.relay=new Contract(a[action],artifact.abi,provider)
       if (action==='Genesis') {
         clients.game=new Contract(a.Genesis,artifact.abi,provider)
-        clients.home=await gameAddresses(a,clients.game,artifacts.Homestead.abi,provider)
+        await gameAddresses(a,clients.game)
+      }
+      if (action==='Homestead') {
+        clients.home=new Contract(a.Homestead,artifact.abi,provider)
+        await homeAddresses(a,clients.home)
       }
     } else await verifyEffect(action,mined,m,clients)
     m.receipts.push(verified)
@@ -174,7 +181,7 @@ export async function restorePrefix(provider, artifacts, meta, prior, notify=()=
     && await pets.home()===a.Homestead && await home.admission()===a.Genesis,'Wrong game wiring')
   for(const c of [game,home,relay]) check(await c.owner()===m.deployer,'Unexpected owner')
   await checkRemaining(provider,m,clients)
-  if (records.length===11) {
+  if (records.length===13) {
     m.codeHashes=await codeHashes(provider,a)
     await verifyLive(provider,'sepolia',m,Object.fromEntries(Object.entries(artifacts).map(([k,v])=>[k,v.abi])))
   }
@@ -183,11 +190,11 @@ export async function restorePrefix(provider, artifacts, meta, prior, notify=()=
 
 async function checkRemaining(provider,m,{game,relay}) {
   const n=m.receipts.length
-  if (n===6) check(await relay.genesis()===ZeroAddress && await relay.wildlife()===ZeroAddress,
+  if (n===8) check(await relay.genesis()===ZeroAddress && await relay.wildlife()===ZeroAddress,
     '绑定已经完成，请使用更新的进度记录。')
-  if (n<9) check(await provider.getBalance(m.addresses.RoundRandomness)===0n,'随机数合约已有余额，停止重复拨款。')
+  if (n<11) check(await provider.getBalance(m.addresses.RoundRandomness)===0n,'随机数合约已有余额，停止重复拨款。')
   for (const [i,name] of ['MockUSDC','MockUSDT'].entries()) {
-    if (n<10+i) check((await game.quotes(m.addresses[name]))[1]===0n,'报价已设置，请使用更新的进度记录。')
+    if (n<12+i) check((await game.quotes(m.addresses[name]))[1]===0n,'报价已设置，请使用更新的进度记录。')
   }
 }
 
@@ -203,7 +210,7 @@ export async function deployContracts(signer, artifacts, m, options) {
   check(budget >= maxFee && maxFee > 0n, 'Invalid funding')
   const resumed = !local && options.verifiedResume===true
   const prefix=receipts.length
-  check(m.chainId===chains[profile] && (resumed ? prefix>=6 && prefix<11 : prefix===0),'Unexpected deployment state')
+  check(m.chainId===chains[profile] && (resumed ? prefix>=8 && prefix<13 : prefix===0),'Unexpected deployment state')
   const clients={}
   check(await signer.getAddress() === deployer, 'Wrong deployer')
   await network(provider, profile)
@@ -236,7 +243,10 @@ export async function deployContracts(signer, artifacts, m, options) {
     await create('MockUSDC',true)
     await create('MockUSDT',false)
     clients.game=await create('Genesis',deployer,a.RoundRandomness)
-    clients.home=await gameAddresses(a,clients.game,artifacts.Homestead.abi,signer)
+    await gameAddresses(a,clients.game)
+    clients.home=await create('Homestead',deployer,a.Seed,a.Treasury,a.Genesis)
+    await homeAddresses(a,clients.home)
+    await record('linkHomestead',await clients.game.linkHomestead(a.Homestead))
     await create('Wildlife',a.Homestead,a.RoundRandomness)
     await record('linkWildlife',await clients.home.linkWildlife(a.Wildlife))
   } else {
@@ -246,20 +256,20 @@ export async function deployContracts(signer, artifacts, m, options) {
     await checkRemaining(provider,m,clients)
   }
   const {relay,game}=clients
-  if (prefix<7) await record('bind',await relay.bind(a.Genesis,a.Wildlife))
-  if (prefix<8) await create('Marketplace',a.Genesis)
+  if (prefix<9) await record('bind',await relay.bind(a.Genesis,a.Wildlife))
+  if (prefix<10) await create('Marketplace',a.Genesis)
   for (const name of ['Genesis', 'Homestead', 'Treasury', 'RoundRandomness']) {
     const owner = await new Contract(a[name], artifacts[name].abi, provider).owner()
     check(owner === deployer, name + ' unexpected initial owner')
   }
   m.codeHashes = await codeHashes(provider, a)
   await verifyLive(provider, profile, m, abis)
-  if (prefix<9) {
+  if (prefix<11) {
     if (resumed) check(await provider.getBalance(a.RoundRandomness)===0n,'Relay already funded')
     await record('fund',await signer.sendTransaction({to:a.RoundRandomness,value:budget}))
   }
   for (const [i,name] of ['MockUSDC','MockUSDT'].entries()) {
-    if (prefix<10+i) {
+    if (prefix<12+i) {
       if (resumed) check((await game.quotes(a[name]))[1]===0n,'Admission already open')
       await record('open '+name,await game.setPrice(a[name],1000000n))
     }

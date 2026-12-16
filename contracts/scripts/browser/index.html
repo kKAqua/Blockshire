@@ -22,7 +22,7 @@ li.done span{color:#12764a}li.current{color:#9c4614;font-weight:600}li.current s
 <main>
 <header><b>Blockshire</b><span class="chip">Base Sepolia · 84532 · v3</span></header>
 <h1 id="heading">部署测试轮次 <span id="tag"></span></h1>
-<p class="muted" id="summary">11 笔交易，由 Chrome 钱包逐笔确认。这个页面不接收私钥、助记词或密码。</p>
+<p class="muted" id="summary">13 笔交易，由 Chrome 钱包逐笔确认。这个页面不接收私钥、助记词或密码。</p>
 <section class="card">
 <h2>部署钱包与初始管理权限</h2>
 <code id="owner"></code>
@@ -31,11 +31,11 @@ li.done span{color:#12764a}li.current{color:#9c4614;font-weight:600}li.current s
 <div class="row"><button id="connect" disabled>连接钱包并检查</button><button id="recheck" disabled>检查已有连接</button><a class="link" href="abi.json" download>下载 ABI</a></div>
 <div class="row" id="fund"><label>随机数预算（测试 ETH）<input id="budget" inputmode="decimal" value="0.001"></label>
 <label>单次请求上限（测试 ETH）<input id="cap" inputmode="decimal" value="0.0001"></label></div>
-<p class="sub muted">交易 Gas 另计。仅第 9 笔向本轮随机数合约拨款。最后两笔开放模拟币入场，共 13 席，任何人均可领取测试币。</p>
+<p class="sub muted">交易 Gas 另计。仅第 11 笔向本轮随机数合约拨款。最后两笔开放模拟币入场，共 13 席，任何人均可领取测试币。</p>
 <div class="row"><button id="start" disabled>开始逐笔签名</button><button id="save" disabled>下载进度</button></div>
 </section>
 <p role="status" id="status">正在检查本地部署包… 若此提示一直不变，请用 Chrome 打开 http://127.0.0.1:18765/ ，并确认本地服务仍在运行。</p>
-<section class="card"><div class="row"><h2>交易记录</h2><small id="count">0 / 11</small></div><ol id="steps"></ol></section>
+<section class="card"><div class="row"><h2>交易记录</h2><small id="count">0 / 13</small></div><ol id="steps"></ol></section>
 <p class="sub muted">签名期间请保持页面开启，勿切换账户或发送其他交易。已确认的交易不会因关闭页面而撤销。部署后保存清单，合约地址和交易哈希可用于链上核验。</p>
 <small>构建指纹 SHA-256</small><br><code id="build"></code>
 </main>

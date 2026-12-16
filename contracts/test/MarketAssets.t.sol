@@ -58,7 +58,13 @@ contract MarketAssetsTest is MarketScenario {
         _sow(ALICE, 0, 0);
         vm.startPrank(ALICE);
         property.setApprovalForAll(address(market), true);
-        uint256 id = market.list(address(property), 2000, 2, 100 ether, _expiry());
+        uint256 id = market.list(
+            address(property),
+            2000,
+            2,
+            100 ether,
+            uint64(vm.getBlockNumber() + home.duration(0, AssetRegistry.Climate.Plains) + 1000)
+        );
         vm.stopPrank();
         _allow(BOB, 200 ether);
         vm.startPrank(BOB);
@@ -70,7 +76,7 @@ contract MarketAssetsTest is MarketScenario {
         assert(current == 2000 && property.balanceOf(ALICE, 2000) == 1);
         assert(seed.balanceOf(BOB) == 900 ether && seed.balanceOf(treasury) == 7 ether);
         assert(market.order(id).remaining == 1 && seed.allowance(BOB, address(market)) == 100 ether);
-        vm.roll(vm.getBlockNumber() + 120);
+        vm.roll(vm.getBlockNumber() + home.duration(0, AssetRegistry.Climate.Plains));
         vm.startPrank(ALICE);
         home.harvest(0);
         vm.stopPrank();

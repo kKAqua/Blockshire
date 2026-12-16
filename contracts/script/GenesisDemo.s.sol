@@ -24,7 +24,11 @@ contract GenesisDemo {
         Genesis game = Genesis(vm.deployCode("Genesis.sol:Genesis", abi.encode(admin, source)));
         MockDollar usdt = new MockDollar("MockUSDT");
         MockDollar usdc = new MockDollar("MockUSDC");
+        Homestead home = Homestead(
+            vm.deployCode("Fixtures.sol:BaselineHomestead", abi.encode(admin, game.seed(), game.treasury(), game))
+        );
         vm.startPrank(admin);
+        game.linkHomestead(home);
         game.setPrice(usdt, 1e6);
         game.setPrice(usdc, 1e6);
         vm.stopPrank();
@@ -47,12 +51,13 @@ contract GenesisDemo {
         game.treasury().withdraw(game.seed(), address(farm), 6 ether);
         vm.stopPrank();
 
-        // Aster gives +5% on Plains wheat. 114 blocks = 119.7, 115 blocks reaches 120.
+        // Aster gives +5% on Plains wheat; calculate the exact maturity boundary.
         uint256 start = block.number;
-        vm.roll(start + 114);
+        uint256 due = (uint256(farm.duration(0, AssetRegistry.Climate.Plains)) * 100 + 104) / 105;
+        vm.roll(start + due - 1);
         (, bool ready) = farm.inspect(alice, 0);
         require(!ready);
-        vm.roll(start + 115);
+        vm.roll(start + due);
         vm.startPrank(alice);
         farm.harvest(0);
         require(farm.items().balanceOf(alice, 4000) == 3);

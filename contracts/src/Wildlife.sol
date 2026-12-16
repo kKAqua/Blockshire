@@ -8,6 +8,7 @@ import {Homestead} from "./Homestead.sol";
 import {Bestiary} from "./Bestiary.sol";
 import {Outflow} from "./Outflow.sol";
 import {Ranch} from "./Ranch.sol";
+import {WorldClock} from "./WorldClock.sol";
 
 /// @notice A wallet reserves one pet slot from scouting until loss, expiry, or successful claim.
 /// @dev An adapter must key requests by consumer and id. Replays must serve the SAME random word.
@@ -83,6 +84,10 @@ contract Wildlife is Ranch, ERC721, Outflow {
         source = randomSource;
     }
 
+    function _baseURI() internal view override returns (string memory) {
+        return home.displayURI(3);
+    }
+
     /// @notice Future editions keep the roster and rules. A visit snapshots its edition before the roll.
     function nextGeneration() external {
         if (msg.sender != home.owner()) revert NotOwner();
@@ -114,7 +119,7 @@ contract Wildlife is Ranch, ERC721, Outflow {
         return (species - 1) % 5 + 1;
     }
 
-    /// @notice Derived from real crops and harvests. Each 12-period day begins with clearing rain at dawn.
+    /// @notice Derived from on-chain crops, harvests and the shared farm calendar.
     function conditions(address player)
         public
         view
@@ -135,7 +140,7 @@ contract Wildlife is Ranch, ERC721, Outflow {
         uint256 seen;
         for (uint8 i; i < 9; ++i) {
             (Homestead.Bed memory bed, bool mature) = home.inspect(player, i);
-            if (bed.clock.duration == 0) continue;
+            if (bed.clock.duration == 0 || bed.dead || bed.weatherDead) continue;
             uint256 bit = uint256(1) << bed.crop;
             if ((seen & bit) == 0) {
                 ++kinds;
@@ -143,7 +148,8 @@ contract Wildlife is Ranch, ERC721, Outflow {
             }
             if (mature && bed.crop == local) matureLocal = true;
         }
-        eligible = Bestiary.ceiling(harvests, kinds, matureLocal, block.number / PERIOD % 12);
+        (WorldClock.Calendar memory calendar,, bool clearedAfterRain) = home.worldAt(farmId, block.number);
+        eligible = Bestiary.ceiling(harvests, kinds, matureLocal, calendar.phase, clearedAfterRain);
     }
 
     function scout() external admitted nonReentrant returns (uint256) {

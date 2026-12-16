@@ -3,7 +3,7 @@ import {formatEther,parseEther} from 'ethers'
 import {actions,session,unpack} from './wallet.mjs'
 
 const $ = id=>document.getElementById(id)
-const titles = ['部署随机数适配器','部署 MockUSDC','部署 MockUSDT','部署 Genesis 与资产合约',
+const titles = ['部署随机数适配器','部署 MockUSDC','部署 MockUSDT','部署 Genesis 与 SEED/金库','部署 Homestead 与 NFT','绑定 Genesis 与 Homestead',
   '部署牧场与宠物合约','绑定农场与牧场','绑定随机数调用方','部署玩家市场','拨付随机数预算',
   '开启 MockUSDC 入场','开启 MockUSDT 入场']
 const rows = titles.map(title=>{
@@ -18,7 +18,7 @@ function tell(message,error=false) {
   $('status').textContent=message
 }
 function show(m) {
-  $('count').textContent=m.receipts.filter(r=>r.block).length+' / 11'
+  $('count').textContent=m.receipts.filter(r=>r.block).length+' / 13'
   rows.forEach((row,i)=>{
     const r=m.receipts[i]
     row.className=r?.block ? 'done' : r ? 'current':''
@@ -80,9 +80,9 @@ async function main() {
     show(m)
     $('save').disabled=false
     $('save').textContent=record.complete ? '下载 manifest.json':'下载进度'
-    if (record.complete || m.receipts.length<6) {
+    if (record.complete || m.receipts.length<8) {
       lock()
-      tell(record.complete ? '本轮已完成。请保存合约清单和 ABI。':'未到第 6 笔，请保存进度并核对交易。不会重复发送。')
+      tell(record.complete ? '本轮已完成。请保存合约清单和 ABI。':'未到第 8 笔，请保存进度并核对交易。不会重复发送。')
       return
     }
     $('heading').textContent='恢复部署 · '+plan.tag
@@ -97,7 +97,7 @@ async function main() {
     $('start').disabled=true
     if(!quote || busy || (recovering && !reviewed)) return
     const n=recovering ? record.m.receipts.length : 0
-    if(n===11) return
+    if(n===13) return
     const budget=parseEther($('budget').value),cap=parseEther($('cap').value)
     if(cap<=0n || cap>budget || budget>parseEther('0.01')) throw Error('单次限额应大于零且不高于总预算。总预算最多 0.01 测试 ETH。')
     if(n<9 && cap<quote.word) throw Error('单次限额低于当前随机数报价。')
@@ -105,7 +105,7 @@ async function main() {
     $('start').disabled=false
     if (recovering) {
       $('start').textContent='从第 '+(n+1)+' 笔继续签名'
-      tell('链上已确认 '+n+' / 11。下一笔为「'+titles[n]+'」。请核对后点击继续。')
+      tell('链上已确认 '+n+' / 13。下一笔为「'+titles[n]+'」。请核对后点击继续。')
     } else tell('检查通过。请核对预算，点击开始后在钱包里逐笔确认。')
   }
   for(const field of ['budget','cap']) $(field).oninput=()=>{try{update()}catch(e){tell(message(e),true)}}
@@ -173,7 +173,7 @@ async function main() {
         const i=actions.indexOf(action)
         rows[i].className='current'
         rows[i].querySelector('span').textContent='待钱包确认'
-        tell('第 '+(i+1)+' / 11 笔 · '+titles[i]+'。签名后请等待两个区块确认。')
+        tell('第 '+(i+1)+' / 13 笔 · '+titles[i]+'。签名后请等待两个区块确认。')
       }})
       tell('账户授权成功。正在检查网络、部署地址、余额和 VRF 合约…')
       quote=await timeout(app.quote(),30000,'钱包已连接，网络预检超时。请确认 Base Sepolia 可用，再点「检查已有连接」。')
@@ -181,12 +181,12 @@ async function main() {
         unchanged()
         tell('正在核对本轮收据、合约地址和部署参数…')
         const verified=await timeout(app.review(artifacts,record.m),180000,'核对超时，请重新检查已有连接。未发出交易。')
-        const complete=verified.receipts.length===11
+        const complete=verified.receipts.length===13
         save(verified,complete)
         if(complete) {
           finished=true
           lock()
-          tell('11 笔均已核实，请下载 manifest.json 和 ABI。')
+          tell('13 笔均已核实，请下载 manifest.json 和 ABI。')
           return
         }
         reviewed=true
@@ -219,7 +219,7 @@ async function main() {
       const m=await navigator.locks.request(key,{ifAvailable:true},execute)
       save(m,true)
       finished=true
-      tell('11 笔交易已确认，链上校验通过。请下载 manifest.json 和 ABI。')
+      tell('13 笔交易已确认，链上校验通过。请下载 manifest.json 和 ABI。')
     } catch(e) {
       const suffix=record?.m?.receipts?.length ? '请保存进度，先核对已发送的交易。':'请核对钱包交易记录后刷新。'
       tell(message(e)+' '+suffix,true)

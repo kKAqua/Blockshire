@@ -57,7 +57,7 @@ contract WildlifeTest is FarmScenario {
         uint256 id = wild.scout();
         vm.expectRevert(Wildlife.Busy.selector);
         wild.scout();
-        vm.roll(vm.getBlockNumber() + 120);
+        vm.roll(vm.getBlockNumber() + home.duration(0, AssetRegistry.Climate.Plains));
         home.harvest(0);
         vm.expectRevert(Equipment.FarmInUse.selector);
         home.unequip(AssetRegistry.Kind.Farm);
@@ -279,15 +279,16 @@ contract WildlifeTest is FarmScenario {
         assert(home.planted(ALICE) == 9 && wild.slotsUsed(ALICE) == 3 && wild.occupiedPens(ALICE) == 3);
         vm.startPrank(ALICE);
         for (uint8 i; i < 9; ++i) {
-            home.harvest(i);
             wild.collectAt(i / 3, i % 3);
-            if (i == 8) {
-                vm.expectRevert(Equipment.FarmInUse.selector);
-                home.unequip(AssetRegistry.Kind.Farm);
-            }
             wild.removeAnimalAt(i / 3, i % 3);
         }
         assert(home.items().balanceOf(ALICE, 5000) == 9 && home.items().balanceOf(ALICE, 6000) == 9);
+        vm.expectRevert(Equipment.FarmInUse.selector);
+        home.unequip(AssetRegistry.Kind.Farm);
+        vm.roll(vm.getBlockNumber() + home.duration(0, AssetRegistry.Climate.Plains));
+        for (uint8 i; i < 9; ++i) {
+            home.harvest(i);
+        }
         assert(home.planted(ALICE) == 0 && wild.occupiedPens(ALICE) == 0 && wild.slotsUsed(ALICE) == 3);
         home.unequip(AssetRegistry.Kind.Farm);
         vm.stopPrank();
@@ -309,12 +310,13 @@ contract WildlifeTest is FarmScenario {
         vm.startPrank(ALICE);
         wild.collect(1);
         assert(home.items().balanceOf(ALICE, 6000) == 1 && wild.slotsUsed(ALICE) == 3 && wild.occupiedPens(ALICE) == 3);
-        home.harvest(0);
         vm.expectRevert(Equipment.FarmInUse.selector);
         home.unequip(AssetRegistry.Kind.Farm);
         for (uint8 i; i < 3; ++i) {
             wild.removeAnimal(i);
         }
+        vm.roll(vm.getBlockNumber() + home.duration(0, AssetRegistry.Climate.Plains));
+        home.harvest(0);
         home.unequip(AssetRegistry.Kind.Farm);
         assert(wild.boost(ALICE) == 900);
         vm.stopPrank();

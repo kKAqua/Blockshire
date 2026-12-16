@@ -319,7 +319,7 @@ contract RanchTest is FarmScenario {
         uint8[11] memory b = [uint8(8), 10, 15, 10, 8, 10, 8, 8, 0, 0, 0];
         uint8[11] memory c = [uint8(10), 10, 8, 15, 15, 0, 0, 0, 8, 8, 8];
         for (uint8 i; i < 11; ++i) {
-            (, uint16 period,,,,,) = ranch.breeds(i);
+            (, uint16 period,,,,,,) = ranch.breeds(i);
             for (uint8 j = 1; j <= 3; ++j) {
                 uint256 factor = j == 1 ? a[i] : j == 2 ? b[i] : c[i];
                 if (factor == 0) {

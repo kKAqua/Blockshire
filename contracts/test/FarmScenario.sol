@@ -27,10 +27,15 @@ abstract contract FarmScenario {
     MockDollar internal dollar;
     MockSource internal source;
 
+    function _homeArtifact() internal pure virtual returns (string memory) {
+        return "Fixtures.sol:BaselineHomestead";
+    }
+
     function setUp() public virtual {
         source = new MockSource();
         game = Genesis(vm.deployCode("Genesis.sol:Genesis", abi.encode(address(this), source)));
-        home = game.homestead();
+        home = Homestead(vm.deployCode(_homeArtifact(), abi.encode(address(this), game.seed(), game.treasury(), game)));
+        game.linkHomestead(home);
         dollar = new MockDollar("MockUSDC");
         game.setPrice(dollar, 1e6);
         _join(ALICE, 0);
@@ -57,7 +62,9 @@ abstract contract FarmScenario {
         home.buy(3000, count);
         for (uint256 i; i < count; ++i) {
             home.plant(0, 0);
-            vm.roll(vm.getBlockNumber() + 225);
+            (,,, uint256 farm) = home.equipped(player);
+            (,, AssetRegistry.Climate climate) = home.propertyInfo(farm);
+            vm.roll(vm.getBlockNumber() + home.duration(0, climate));
             home.harvest(0);
         }
         vm.stopPrank();

@@ -27,8 +27,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     for(const k of ['schema','profile','chainId','tag','deployer','buildSha256','abiSha256']) {
       if (plan[k]!==prior[k]) throw Error('Mismatched progress '+k)
     }
-    if (!Array.isArray(prior.receipts) || prior.receipts.length<6 || prior.receipts.length>11)
-      throw Error('Recovery requires 6–11 transaction hashes')
+    if (!Array.isArray(prior.receipts) || prior.receipts.length<8 || prior.receipts.length>13)
+      throw Error('Recovery requires 8–13 transaction hashes')
     const {roundId,created,addresses,budgetWei,maxFeeWei,receipts}=prior
     const {bytecode,...meta}=plan
     plan.checkpoint={...meta,roundId,created,addresses,budgetWei,maxFeeWei,receipts}

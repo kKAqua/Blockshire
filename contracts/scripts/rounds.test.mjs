@@ -1,7 +1,7 @@
 import { kitData } from './browser-kit.mjs'
 import {session,unpack,guardedWallet,actions} from './browser/wallet.mjs'
 import {wrapper} from './deploy-core.mjs'
-import { prepare } from './prepare.mjs'
+import { prepare, alignClearMaturity } from './prepare.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs'
@@ -23,7 +23,7 @@ async function setup(t, rehearsal = false) {
   const { port } = server.address()
   server.close()
   await once(server,'close')
-  const node = spawn('anvil', ['--silent','--host','127.0.0.1','--port', String(port), '--chain-id',rehearsal ? '84532' : '31337'])
+  const node = spawn('anvil', ['--silent','--prune-history','64','--host','127.0.0.1','--port', String(port), '--chain-id',rehearsal ? '84532' : '31337'])
   let failed
   node.on('error', err => { failed = err })
   const url = 'http://127.0.0.1:' + port
@@ -45,7 +45,7 @@ async function setup(t, rehearsal = false) {
   throw Error('Anvil did not start')
 }
 
-test('two full deployments, same wallet, old pending request, rewards and crop isolated', {timeout:120000}, async t => {
+test('two full deployments, same wallet, old pending request, rewards and crop isolated', {timeout:900000}, async t => {
   const {provider, root} = await setup(t)
   const admin = await provider.getSigner(0)
   const player = await provider.getSigner(1)
@@ -101,8 +101,9 @@ test('two full deployments, same wallet, old pending request, rewards and crop i
   await send(a.c.Homestead.equip(2,2000))
   await send(a.c.Seed.approve(a.m.addresses.Homestead,parseEther('5')))
   await send(a.c.Homestead.buy(3000,1))
+  await alignClearMaturity(provider,a.c.Homestead,await a.c.Homestead.duration(0,1))
   await send(a.c.Homestead.plant(0,0))
-  await provider.send('anvil_mine',['0x78'])
+  await provider.send('anvil_mine',['0x' + (await a.c.Homestead.duration(0,1)).toString(16)])
   await send(a.c.Homestead.harvest(0))
   assert.equal(await a.c.FarmItems.balanceOf(who,4000),3n)
   assert.equal(await b.c.FarmItems.balanceOf(who,4000),0n)
@@ -139,7 +140,7 @@ test('two full deployments, same wallet, old pending request, rewards and crop i
 })
 
 
-test('prepare a playable local farm once, then fill one unit from a second wallet', {timeout:90000}, async t => {
+test('prepare a playable local farm once, then fill one unit from a second wallet', {timeout:900000}, async t => {
   const {provider, root} = await setup(t)
   const admin = await provider.getSigner(0)
   const buyer = await provider.getSigner(2)
@@ -168,7 +169,7 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   assert.equal(await at('Seed').balanceOf(a.Treasury),parseEther('21.06'))
 })
 
-test('browser deployment, eleven transactions on an isolated Anvil chain with a read-only wrapper double', {timeout:120000}, async t => {
+test('browser deployment, thirteen transactions on an isolated Anvil chain with a read-only wrapper double', {timeout:120000}, async t => {
   const {provider} = await setup(t,true)
   assert.match(await provider.send('web3_clientVersion',[]),/anvil/i)
   const admin = await provider.getSigner(0)
@@ -196,15 +197,15 @@ test('browser deployment, eleven transactions on an isolated Anvil chain with a 
   assert.equal(sent.length,0)
   await provider.send('anvil_setBalance',[admin.address,'0xde0b6b3a7640000'])
   const m = await app.deploy(artifacts,'0.001','0.0001')
-  assert.equal(sent.length,11)
+  assert.equal(sent.length,13)
   assert.deepEqual(m.receipts.map(r=>r.action),actions)
   assert(m.receipts.every(r=>r.block && r.gas))
-  assert.equal(logs.length,22)
+  assert.equal(logs.length,26)
   assert.equal(sent.filter(tx=>BigInt(tx.value || 0)>0n).length,1)
   assert.equal(await provider.getBalance(m.addresses.RoundRandomness),parseEther('0.001'))
   assert(sent.every(tx=>tx.chainId==='0x14a34'))
   await assert.rejects(app.deploy(artifacts,'0.001','0.0001'),/already started/)
-  t.diagnostic('11 transactions, gas '+m.receipts.reduce((a,r)=>a+BigInt(r.gas),0n))
+  t.diagnostic('13 transactions, gas '+m.receipts.reduce((a,r)=>a+BigInt(r.gas),0n))
 })
 
 test('browser wallet blocks wrong account, chain, target, transfer and signature method', async () => {
@@ -257,7 +258,7 @@ test('wallet detection keeps EIP-6963 choices distinct and read-only checks neve
   await assert.rejects(authorize({request:async()=>[]},true),/没有向此页面开放账户/)
 })
 
-test('verify six real receipts on Anvil, accept relayed effects, resume with exactly five sends', {timeout:120000},async t=>{
+test('verify eight real receipts on Anvil, accept relayed effects, resume with exactly five sends', {timeout:120000},async t=>{
   const {provider}=await setup(t,true)
   assert.match(await provider.send('web3_clientVersion',[]),/anvil/i)
   await provider.send('anvil_setCode',[wrapper,json('out/RehearsalWrapper.sol/RehearsalWrapper.json').deployedBytecode.object])
@@ -266,7 +267,7 @@ test('verify six real receipts on Anvil, accept relayed effects, resume with exa
   const {plan,abiText}=kitData('resume-check',admin.address)
   const artifacts=unpack(plan,abiText)
   const sent=[]
-  let stopAt=6,omitEvent=false,substitute=false
+  let stopAt=8,omitEvent=false,substitute=false
   const wallet={request:async({method,params})=>{
     if(method==='eth_sendTransaction' && sent.length===stopAt) throw Object.assign(Error('Paused'),{code:4001})
     const result=await provider.send(method,params || [])
@@ -290,39 +291,39 @@ test('verify six real receipts on Anvil, accept relayed effects, resume with exa
   let saved
   const first=start(plan,m=>{saved=structuredClone(m)})
   await assert.rejects(first.deploy(artifacts,'0.001','0.0001'))
-  assert.equal(saved.receipts.length,6)
-  assert.equal(saved.receipts[5].sender,relaySender)
+  assert.equal(saved.receipts.length,8)
+  assert.equal(saved.receipts[7].sender,relaySender)
   // Emulate a v2 interruption after broadcast but before saving the receipt.
-  saved.receipts[5]={action:'linkWildlife',hash:sent[5].hash}
+  saved.receipts[7]={action:'linkWildlife',hash:sent[7].hash}
   const spec={...plan,checkpoint:saved}
   await assert.rejects(start(spec).deploy(artifacts,'0.001','0.0001'),/Recovery package/)
   const altered=structuredClone(saved)
   altered.addresses.Genesis=relaySender
   await assert.rejects(start(spec).review(artifacts,altered),/Unexpected checkpoint address/)
   omitEvent=true
-  await assert.rejects(start(spec).review(artifacts,saved),/WildlifeLinked/)
+  await assert.rejects(start(spec).review(artifacts,saved),/HomesteadLinked|WildlifeLinked/)
   omitEvent=false
   substitute=true
-  await assert.rejects(start(spec).review(artifacts,saved),/WildlifeLinked/)
+  await assert.rejects(start(spec).review(artifacts,saved),/HomesteadLinked|WildlifeLinked/)
   substitute=false
   const next=start(spec)
   const prefix=await next.review(artifacts,saved)
-  assert.equal(prefix.receipts[5].sender,relaySender)
-  assert.equal(sent.length,6)
+  assert.equal(prefix.receipts[7].sender,relaySender)
+  assert.equal(sent.length,8)
   stopAt=99
   const finished=await next.resume(artifacts)
-  assert.equal(sent.length,11)
-  assert.equal(sent[6].tx.to.toLowerCase(),saved.addresses.RoundRandomness.toLowerCase())
-  assert(!sent[7].tx.to)
-  assert.equal(BigInt(sent[8].tx.value),parseEther('0.001'))
+  assert.equal(sent.length,13)
+  assert.equal(sent[8].tx.to.toLowerCase(),saved.addresses.RoundRandomness.toLowerCase())
+  assert(!sent[9].tx.to)
+  assert.equal(BigInt(sent[10].tx.value),parseEther('0.001'))
   assert.equal(sent.filter(r=>BigInt(r.tx.value||0)>0n).length,1)
   assert.deepEqual(finished.receipts.map(r=>r.action),actions)
   assert(finished.receipts.every(r=>r.block))
   await assert.rejects(start(spec).review(artifacts,saved),/绑定已经完成/)
   const beforeFunding=structuredClone(finished)
-  beforeFunding.receipts=finished.receipts.slice(0,8)
+  beforeFunding.receipts=finished.receipts.slice(0,10)
   await assert.rejects(start(spec).review(artifacts,beforeFunding),/已有余额/)
   const last=await start(spec).review(artifacts,finished)
-  assert.equal(last.receipts.length,11)
-  assert.equal(sent.length,11)
+  assert.equal(last.receipts.length,13)
+  assert.equal(sent.length,13)
 })

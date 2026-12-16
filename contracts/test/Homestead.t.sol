@@ -35,7 +35,12 @@ contract HomesteadTest {
     function setUp() public {
         source = new MockSource();
         game = Genesis(vm.deployCode("Genesis.sol:Genesis", abi.encode(address(this), source)));
-        home = game.homestead();
+        home = Homestead(
+            vm.deployCode(
+                "Fixtures.sol:BaselineHomestead", abi.encode(address(this), game.seed(), game.treasury(), game)
+            )
+        );
+        game.linkHomestead(home);
         dollar = new MockDollar("TestDollar");
         game.setPrice(dollar, 1e6);
         characters = game.characters();
@@ -167,7 +172,7 @@ contract HomesteadTest {
         properties.safeTransferFrom(ALICE, BOB, 2100, 1, "");
         vm.stopPrank();
         assert(properties.balanceOf(ALICE, 2100) == 1);
-        vm.roll(1150);
+        vm.roll(1000 + home.duration(0, AssetRegistry.Climate.Coast));
         vm.startPrank(ALICE);
         home.harvest(0);
         properties.safeTransferFrom(ALICE, BOB, 2100, 1, "");
@@ -186,10 +191,11 @@ contract HomesteadTest {
         vm.roll(1060);
         characters.transferFrom(ALICE, BOB, 0);
         vm.stopPrank();
-        vm.roll(1117);
+        uint256 target = home.duration(0, AssetRegistry.Climate.Plains);
+        vm.roll(1000 + target - 3);
         (Homestead.Bed memory bed, bool ready) = home.inspect(ALICE, 0);
-        assert(!ready && bed.clock.progress == 119 * 10_000);
-        vm.roll(1118);
+        assert(!ready && bed.clock.progress == (target - 1) * 10_000);
+        vm.roll(1000 + target - 2);
         (, ready) = home.inspect(ALICE, 8);
         assert(ready);
     }
@@ -205,10 +211,11 @@ contract HomesteadTest {
         home.water(0);
         vm.expectRevert(Homestead.AlreadyTended.selector);
         home.fertilize(0);
-        vm.roll(1083);
+        uint256 target = home.duration(0, AssetRegistry.Climate.Plains);
+        vm.roll(1000 + target * 7 / 10 - 1);
         vm.expectRevert(Homestead.NotMature.selector);
         home.harvest(0);
-        vm.roll(1084);
+        vm.roll(1000 + target * 7 / 10);
         vm.expectRevert(Homestead.AlreadyMature.selector);
         home.water(0);
         home.harvest(0);
@@ -230,18 +237,18 @@ contract HomesteadTest {
             revert("Missing fertilizer accepted");
         } catch {}
         (Homestead.Bed memory bed,) = home.inspect(ALICE, 0);
-        assert(!bed.fertilized && bed.clock.progress == 120 * 1200);
+        assert(!bed.fertilized && bed.clock.progress == uint256(home.duration(0, AssetRegistry.Climate.Plains)) * 1200);
         home.equip(CHARACTER, 14);
         home.buy(7000, 1);
         home.fertilize(0);
         (bed,) = home.inspect(ALICE, 0);
-        assert(bed.clock.progress == 120 * 3600);
+        assert(bed.clock.progress == uint256(home.duration(0, AssetRegistry.Climate.Plains)) * 3600);
         vm.stopPrank();
     }
 
     function testBuybackOnlyUsesFundedBalance() public {
         _startWheat();
-        vm.roll(1120);
+        vm.roll(1000 + home.duration(0, AssetRegistry.Climate.Plains));
         vm.startPrank(ALICE);
         home.harvest(0);
         vm.expectRevert(Homestead.BudgetExhausted.selector);
@@ -276,9 +283,9 @@ contract HomesteadTest {
     }
 
     function testSevenCropsInThreeClimates() public view {
-        uint64[7] memory plains = [uint64(120), 360, 900, 1440, 4320, 10800, 21600];
-        uint64[7] memory coast = [uint64(150), 675, 1350, 1800, 5400, 16200, 21600];
-        uint64[7] memory highlands = [uint64(225), 450, 720, 2700, 8100, 8640, 17280];
+        uint64[7] memory plains = [uint64(79200), 46800, 81000, 72000, 57600, 90000, 108000];
+        uint64[7] memory coast = [uint64(99000), 87750, 121500, 90000, 72000, 135000, 108000];
+        uint64[7] memory highlands = [uint64(148500), 58500, 64800, 135000, 108000, 72000, 86400];
         for (uint8 i; i < 7; i++) {
             assert(home.duration(i, AssetRegistry.Climate.Plains) == plains[i]);
             assert(home.duration(i, AssetRegistry.Climate.Coast) == coast[i]);
@@ -300,14 +307,15 @@ contract HomesteadTest {
         vm.roll(1108);
         (Homestead.Bed memory bed, bool mature) = home.inspect(ALICE, 0);
         assert(!mature && bed.clock.progress == 108 * 10000);
-        vm.roll(1120);
+        vm.roll(1000 + home.duration(0, AssetRegistry.Climate.Plains));
         home.harvest(0);
         home.equip(FARM, 2100);
         home.plant(0, 0);
-        vm.roll(1253);
+        uint256 due = block.number + (uint256(home.duration(0, AssetRegistry.Climate.Coast)) * 100 + 111) / 112;
+        vm.roll(due - 1);
         (, mature) = home.inspect(ALICE, 0);
         assert(!mature);
-        vm.roll(1254);
+        vm.roll(due);
         home.harvest(0);
         assert(items.balanceOf(ALICE, 4000) == 6);
         vm.stopPrank();
@@ -324,7 +332,7 @@ contract HomesteadTest {
             assert(items.balanceOf(ALICE, seedId) == 0);
         }
         assert(game.seed().balanceOf(ALICE) == 225 ether);
-        vm.roll(22600);
+        vm.roll(1000 + 120 * 900);
         for (uint8 i; i < 7; ++i) {
             home.harvest(i);
             assert(items.balanceOf(ALICE, 4000 + uint256(i)) == expected[i]);
@@ -334,9 +342,9 @@ contract HomesteadTest {
     }
 
     function testNineNewCropsAndEveryClimateExclusion() public {
-        uint16[9] memory plains = [uint16(300), 900, 1800, 0, 5400, 600, 1800, 0, 1920];
-        uint16[9] memory coast = [uint16(240), 480, 960, 1920, 2880, 900, 0, 0, 0];
-        uint16[9] memory highlands = [uint16(0), 0, 0, 0, 0, 480, 960, 1920, 0];
+        uint64[9] memory plains = [uint64(324000), 486000, 648000, 0, 1458000, 648000, 972000, 0, 43200];
+        uint64[9] memory coast = [uint64(259200), 259200, 345600, 1296000, 777600, 972000, 0, 0, 0];
+        uint64[9] memory highlands = [uint64(0), 0, 0, 0, 0, 518400, 518400, 43200, 0];
         for (uint8 i; i < 9; i++) {
             _duration(i + 7, AssetRegistry.Climate.Plains, plains[i]);
             _duration(i + 7, AssetRegistry.Climate.Coast, coast[i]);
@@ -344,7 +352,7 @@ contract HomesteadTest {
         }
     }
 
-    function _duration(uint8 crop, AssetRegistry.Climate climate, uint16 expected) private {
+    function _duration(uint8 crop, AssetRegistry.Climate climate, uint64 expected) private {
         if (expected == 0) {
             vm.expectRevert(Homestead.WrongClimate.selector);
             home.duration(crop, climate);
@@ -367,7 +375,7 @@ contract HomesteadTest {
         vm.startPrank(BOB);
         home.equip(FARM, 2002);
         home.plant(0, 14);
-        vm.roll(block.number + 1920);
+        vm.roll(block.number + home.duration(14, AssetRegistry.Climate.Highlands));
         home.harvest(0);
         items.safeTransferFrom(BOB, ALICE, 4014, 5, "");
         vm.stopPrank();

@@ -55,13 +55,13 @@ abstract contract AssetRegistry is Ownable2Step, ReentrancyGuard {
     event PropertyRegistered(uint256 indexed id, Kind kind, uint32 generation, Climate climate);
     event Issued(address indexed player, Kind indexed kind, uint32 indexed generation, uint256 id);
 
-    constructor(address admin) Ownable(admin) {
-        admission = IAdmission(msg.sender);
+    constructor(address admin, address game) Ownable(admin) {
+        admission = IAdmission(game);
         characters = new GenesisCharacters();
         properties = new GenesisProperties();
-        _open(Kind.Character, msg.sender, 13);
-        _open(Kind.House, msg.sender, 13);
-        _open(Kind.Farm, msg.sender, 13);
+        _open(Kind.Character, game, 13);
+        _open(Kind.House, game, 13);
+        _open(Kind.Farm, game, 13);
         for (uint256 i; i < 3; ++i) {
             _register(1000 + i, Kind.House, 1, Climate.None);
             _register(2000 + i, Kind.Farm, 1, Climate(i + 1));

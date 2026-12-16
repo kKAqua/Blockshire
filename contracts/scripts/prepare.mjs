@@ -3,6 +3,22 @@ import { Contract, parseEther } from 'ethers'
 import { join } from 'node:path'
 import { directory, json, selectRound } from './rounds.mjs'
 
+// On a fresh local chain, choose a clear forecast at the first maturity block
+// so the tutorial always has the advertised three wheat without modifying state.
+export async function alignClearMaturity(provider,home,duration) {
+  const tip=BigInt(await provider.send('eth_blockNumber',[]))
+  const epoch=await home.epochBlock()
+  const first=(tip+duration-epoch)/900n+1n
+  for(let day=first;day<first+360n;day++) {
+    if(await home.weatherForDay(1,day)!==0n) continue
+    const start=epoch+day*900n+100n-duration
+    const delta=start-tip-1n
+    if(delta>0n) await provider.send('anvil_mine',['0x'+delta.toString(16)])
+    return
+  }
+  throw Error('No clear forecast found')
+}
+
 export async function prepare(provider, profile, tag, root) {
   if (profile !== 'local') throw Error('Fixtures require local Anvil')
   const m = await selectRound(provider,profile,tag,false,root)
@@ -46,10 +62,12 @@ export async function prepare(provider, profile, tag, root) {
   await send(at('Seed').approve(a.Homestead,parseEther('21')))
   await send(home.buy(3000,4))
   await send(home.buy(7000,1))
+  const duration=await home.duration(0,1)
+  await alignClearMaturity(provider,home,(duration*100n+104n)/105n)
   await send(home.plant(0,0))
   await send(home.plant(1,0))
   // This advances the entire shared local chain, including older rounds.
-  await provider.send('anvil_mine',['0x78'])
+  await provider.send('anvil_mine',['0x' + (await home.duration(0,1)).toString(16)])
   await send(home.harvest(0))
   await send(home.plant(2,0))
   await send(home.water(2))

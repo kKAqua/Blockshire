@@ -6,6 +6,8 @@
 
 [合约快照](https://github.com/kKAqua/Blockshire/tree/3b43a649923b267494284aa636d60abc937f8cb2/contracts) · [部署与首次验收](#s53) · [qa-001](../deployments/84532/qa-001/README.md) · [目录](#s02)
 
+> **QA-002 合约增补（2026-12-17，未部署）：** [时间、日夜、四季、区域天气、16 种作物新成熟区块、真实时间照料、增减产/死亡及 NFT 元数据边界](../contracts/QA-002.md#world-clock)。下文原 QA-001 周期、成熟时间、模拟天气及实测算例仅保留作历史，不是 QA-002 参数。
+
 <a id="s01"></a>
 
 ## 01　一块农田的三种选择

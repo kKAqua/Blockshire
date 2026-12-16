@@ -15,17 +15,18 @@ contract BestiaryTest {
     }
 
     function testEveryTierAndWeatherBoundary() public pure {
-        assert(Bestiary.ceiling(9, 5, true, 0) == 0);
-        assert(Bestiary.ceiling(10, 1, false, 11) == 1);
-        assert(Bestiary.ceiling(50, 2, false, 11) == 2);
-        assert(Bestiary.ceiling(200, 3, false, 2) == 3);
-        assert(Bestiary.ceiling(500, 4, false, 1) == 4);
-        assert(Bestiary.ceiling(2000, 5, false, 0) == 4);
-        assert(Bestiary.ceiling(2000, 5, true, 0) == 5);
-        assert(Bestiary.ceiling(2000, 5, true, 1) == 4);
-        assert(Bestiary.ceiling(2000, 5, true, 2) == 3);
-        assert(Bestiary.ceiling(2000, 5, true, 3) == 2);
-        assert(Bestiary.ceiling(2000, 1, true, 0) == 1);
+        assert(Bestiary.ceiling(9, 5, true, 0, true) == 0);
+        assert(Bestiary.ceiling(10, 1, false, 11, true) == 1);
+        assert(Bestiary.ceiling(50, 2, false, 11, true) == 2);
+        assert(Bestiary.ceiling(200, 3, false, 2, true) == 3);
+        assert(Bestiary.ceiling(500, 4, false, 1, true) == 4);
+        assert(Bestiary.ceiling(2000, 5, false, 0, true) == 4);
+        assert(Bestiary.ceiling(2000, 5, true, 0, true) == 5);
+        assert(Bestiary.ceiling(2000, 5, true, 0, false) == 4);
+        assert(Bestiary.ceiling(2000, 5, true, 1, true) == 4);
+        assert(Bestiary.ceiling(2000, 5, true, 2, true) == 3);
+        assert(Bestiary.ceiling(2000, 5, true, 3, true) == 2);
+        assert(Bestiary.ceiling(2000, 1, true, 0, true) == 1);
     }
 
     function testFiveWeightDistributionsAndAllChanceBoundaries() public pure {

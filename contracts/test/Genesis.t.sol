@@ -5,11 +5,13 @@ import {IERC721Receiver} from "@openzeppelin/contracts/token/ERC721/IERC721Recei
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {IERC20Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 import {Genesis} from "../src/Genesis.sol";
+import {Homestead} from "../src/Homestead.sol";
 import {Admission, Treasury} from "../src/Admission.sol";
 import {GenesisIssued, GenesisCharacters, GenesisProperties, Seed} from "../src/GenesisAssets.sol";
 import {MockDollar, MockSource} from "./Fixtures.sol";
 
 interface Vm {
+    function deployCode(string calldata artifact, bytes calldata args) external returns (address);
     function startPrank(address) external;
     function stopPrank() external;
     function expectRevert(bytes4) external;
@@ -54,6 +56,10 @@ contract GenesisTest {
     function setUp() public {
         source = new MockSource();
         game = new Genesis(address(this), source);
+        Homestead home = Homestead(
+            vm.deployCode("Homestead.sol:Homestead", abi.encode(address(this), game.seed(), game.treasury(), game))
+        );
+        game.linkHomestead(home);
         dollar = new MockDollar("MockUSDC");
         game.setPrice(dollar, 1e6);
         treasury = game.treasury();

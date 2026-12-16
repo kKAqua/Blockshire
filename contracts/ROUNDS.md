@@ -28,7 +28,7 @@ npm run round -- use local ui-001
 | --- | --- |
 | check / list | 检查节点或离线列出已记录的轮次。星号表示当前选择。 |
 | deploy | 占用一个全新名称，广播交易，验证后切换。名称为 1–40 个小写字母、数字、下划线或短横线，开头为字母或数字。 |
-| prepare | 仅限当前全新本地轮次。消耗两个测试席位，用第 2、3 个 Anvil 钱包创建农户与买家。整条本地链额外前进 120 块。 |
+| prepare | 仅限当前全新本地轮次。消耗两个测试席位，用第 2、3 个 Anvil 钱包创建农户与买家。整条本地链额外前进本轮平原小麦的成熟区块数。 |
 | verify / use | 核验链 ID、轮次 ID、ABI 校验和、合约代码和依赖地址。use 校验后替换当前清单。均不签名。 |
 | npm run test:rounds | 自动启动隔离的临时 Anvil，验证重复部署、旧请求、重置后地址复用、损坏清单和双钱包部分成交。退出时清理。 |
 
@@ -70,13 +70,13 @@ v3 通过 EIP-6963 列出钱包，并兼容旧版注入方式。选择扩展后�
 
 1. 在输出目录运行 `python3 serve.py`，或直接运行已生成包中的同名文件。只监听 127.0.0.1。macOS 会尝试使用 Google Chrome 打开 `http://127.0.0.1:18765/`。其他平台请在 Chrome 手动打开该地址。
 2. 在钱包中选择 Base Sepolia（84532），核对完整公开地址。连接只触发只读检查。部署者初始持有游戏、金库、农场和随机数适配器的管理权限。该地址应由你控制。
-3. 预算默认 0.001 测试 ETH，单次 VRF 请求上限 0.0001。部署 Gas 另付。预检按当前 Gas 单价和 2,200 万 Gas 粗估执行费用，未包含浮动的 L1 数据费。确认后钱包逐笔请求签名，合约创建和管理操作共 11 笔，只有第 9 笔向新建适配器拨款，最后两笔开放测试入场。
+3. 预算默认 0.001 测试 ETH，单次 VRF 请求上限 0.0001。部署 Gas 另付。预检按当前 Gas 单价和 3,000 万 Gas 粗估执行费用，未包含浮动的 L1 数据费。确认后钱包逐笔请求签名，合约创建和管理操作共 13 笔，只有第 11 笔向新建适配器拨款，最后两笔开放测试入场。
 4. 完成后下载 `manifest.json` 和 `abi.json`，保存在 `deployments/84532/qa-002/`，使用 `npm run round -- verify sepolia qa-002` 独立核验。终端按 Ctrl+C 关闭服务。
 5. 中断时下载 `progress.json`，并与钱包交易记录逐笔核对。当前浏览器保存已发出的交易记录，不支持自动续发。已广播交易可能延后确认。请勿同时开多个部署窗口，或在另一台设备上重复发送。每一轮使用全新的名称。
 
 测试环境在独立 Anvil 节点模拟 84532，使用只读 Wrapper 替身验证部署流程。该替身不打入分发包，测试没有调用公链随机数服务。
 
-#### 从第 6 笔及以后的交易记录继续
+#### 从第 8 笔及以后的交易记录继续
 
 若页面在「已发出」后停止，先下载 `progress.json`。不要清空浏览器数据或重新部署。钱包可能使用其他地址代为提交调用。v3 逐项检查目标合约的事件、绑定和报价。新建合约仍需由部署者直接创建，恢复时同时比对初始化代码、构造参数和收据。若发行方或合约地址不匹配，页面会停止。
 
@@ -84,7 +84,7 @@ v3 通过 EIP-6963 列出钱包，并兼容旧版注入方式。选择扩展后�
 
 1. 连接原部署地址，选择 Base Sepolia。先核对交易，不会自动签名。未确认或失败的交易需先独立核对。
 2. 页面显示下一笔动作后，核对交易记录与预算再点继续。已绑定的合约、已有余额的未拨款步骤或已开启的币种与记录不一致时会停止。多个窗口不可同时发送。同一钱包不要在其他设备并行操作。
-3. 依次确认后续请求。第 9 笔为单独拨付的随机数预算。完成后保存 `manifest.json` 和 `abi.json`。缺失交易哈希的情况不能靠清单自动推断，先核实钱包历史。
+3. 依次确认后续请求。第 11 笔为单独拨付的随机数预算。完成后保存 `manifest.json` 和 `abi.json`。缺失交易哈希的情况不能靠清单自动推断，先核实钱包历史。
 
 <a id="en"></a>
 
@@ -100,7 +100,7 @@ Use Node 22+, npm, Foundry and tar. In `contracts/` run `npm ci --ignore-scripts
 
 - `check` checks the RPC. `list` reads local records, marking the active tag with an asterisk.
 - `deploy` reserves a fresh tag, sends transactions and activates only after validation. Use 1–40 lowercase letters, digits, underscores or hyphens, starting with a letter or digit.
-- `prepare` spends two seats in the active fresh local round. It uses Anvil accounts 1 and 2, counting from zero, and advances the whole chain by 120 extra blocks. The farmer equips founder 0, cottage 1000 and Plains 2000. Plots 0–3 show a harvested plot, ripe wheat, tended wheat and fresh planting. The farmer has 979 SEED and lists three wheat at 3 SEED each. The buyer has 1,000 SEED. Anvil mines on demand. Advance with `cast rpc --rpc-url http://127.0.0.1:8545 anvil_mine 0x78`. The local operator supplies deterministic values via Wrapper.answer(key,word). Never use these accounts on public networks.
+- `prepare` spends two seats in the active fresh local round. It uses Anvil accounts 1 and 2, counting from zero, and advances the whole chain by this round’s Plains wheat duration. The farmer equips founder 0, cottage 1000 and Plains 2000. Plots 0–3 show a harvested plot, ripe wheat, tended wheat and fresh planting. The farmer has 979 SEED and lists three wheat at 3 SEED each. The buyer has 1,000 SEED. Anvil mines on demand. Advance with `cast rpc --rpc-url http://127.0.0.1:8545 anvil_mine 0x78`. The local operator supplies deterministic values via Wrapper.answer(key,word). Never use these accounts on public networks.
 - `verify` checks chain, round ID, ABI checksum, bytecode hashes and contract wiring. `use` also replaces the current manifest. Both are read-only on-chain.
 - `npm run test:rounds` starts and cleans up temporary Anvil instances. Tests cover isolation, pending requests, address reuse after reset, invalid manifests and a partial fill.
 
@@ -132,14 +132,14 @@ The v3 page lists EIP-6963 providers and supports legacy injection. Pick the int
 After the build, run `npm run kit -- qa-002 0x…` in contracts with the full deployer public address. Run `python3 serve.py` inside `deployments/browser/qa-002`. The read-only server binds to loopback. On macOS it tries to launch Chrome. Otherwise open `http://127.0.0.1:18765/` in Chrome. Do not put a secret in the command, webpage or repository.
 
 1. Select Base Sepolia (84532) in your wallet. Check the complete address before connecting. This address initially controls the game, treasury, homestead and relay. Connection only performs read checks.
-2. Review the defaults of 0.001 test ETH for the pool and 0.0001 per VRF request. Gas is separate. The balance check uses 22 million gas at the current price and excludes variable L1 fees. Review each of 11 transactions. Only number nine sends test ETH to the new relay. The last two enable public mock-token admission.
+2. Review the defaults of 0.001 test ETH for the pool and 0.0001 per VRF request. Gas is separate. The balance check uses 30 million gas at the current price and excludes variable L1 fees. Review each of 13 transactions. Only number eleven sends test ETH to the new relay. The last two enable public mock-token admission.
 3. Save `manifest.json` and `abi.json` under `deployments/84532/qa-002/` and run `npm run round -- verify sepolia qa-002`. Stop the server with Ctrl+C.
 4. On interruption download `progress.json` and reconcile against the wallet before taking further action. Broadcast transactions may confirm later. Browser storage preserves the local record. There is no automatic resume. Avoid concurrent tabs and duplicate submissions on other devices. Use a fresh tag for a fresh round.
 
 An isolated Anvil rehearsal uses chain ID 84532 and a read-only wrapper double. The double is excluded from the distributed kit. Live oracle delivery remains unverified.
 
-#### Recovering a deployment with at least six transaction hashes
+#### Recovering a deployment with at least eight transaction hashes
 
 Save `progress.json` before closing the page. Keep browser data. The wallet may submit an administrative call through a relayer. v3 verifies events from the target contract, bindings and quotes. Contract creation still requires the original sender and matching initialization code, parameters, address and receipt.
 
-Use the same browser profile with its local progress, or rebuild the original source and run `npm run kit -- qa-002 0x… /path/to/progress.json` with the tag, full public address and progress file. Run `python3 serve.py` in `deployments/browser/qa-002-resume`. The recovery kit cannot start a new deployment. Connect the original account on Base Sepolia, check the verified prefix and explicitly sign the remaining transactions. The relay funding is transaction nine. Download the completed manifest and ABI. Missing hashes, pending or failed receipts and state discrepancies require reconciliation before proceeding. Avoid parallel sessions across tabs or devices.
+Use the same browser profile with its local progress, or rebuild the original source and run `npm run kit -- qa-002 0x… /path/to/progress.json` with the tag, full public address and progress file. Run `python3 serve.py` in `deployments/browser/qa-002-resume`. The recovery kit cannot start a new deployment. Connect the original account on Base Sepolia, check the verified prefix and explicitly sign the remaining transactions. The relay funding is transaction eleven. Download the completed manifest and ABI. Missing hashes, pending or failed receipts and state discrepancies require reconciliation before proceeding. Avoid parallel sessions across tabs or devices.

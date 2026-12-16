@@ -6,6 +6,7 @@ import {FarmScenario} from "./FarmScenario.sol";
 import {Wildlife} from "../src/Wildlife.sol";
 import {Homestead, IWildlife} from "../src/Homestead.sol";
 import {Genesis} from "../src/Genesis.sol";
+import {WorldClock} from "../src/WorldClock.sol";
 import {AssetRegistry} from "../src/AssetRegistry.sol";
 
 /// @notice Full local replay. No storage edits, test-only item issuance or forged progression.
@@ -42,7 +43,7 @@ contract MythicTest is FarmScenario {
         home.buy(3015, 11);
         for (uint8 i; i < 10; ++i) {
             home.plant(0, 15);
-            vm.roll(vm.getBlockNumber() + 1920);
+            vm.roll(vm.getBlockNumber() + home.duration(15, AssetRegistry.Climate.Plains));
             home.harvest(0);
         }
         home.plant(0, 15);
@@ -52,9 +53,19 @@ contract MythicTest is FarmScenario {
         }
         _sow(BOB, 0, 14);
         _sow(BOB, 1, 14);
-        uint256 earliest = vm.getBlockNumber() + 1920;
-        uint256 dawn = earliest + (3600 - earliest % 3600) % 3600;
-        vm.roll(dawn);
+        uint256 earliest = vm.getBlockNumber() + home.duration(14, AssetRegistry.Climate.Highlands);
+        uint256 epoch = home.epochBlock();
+        uint256 day = (earliest - epoch + 899) / 900;
+        bool found;
+        for (uint256 i; i < 360; ++i) {
+            (,, bool afterRain) = home.worldAt(2000, epoch + (day + i) * 900);
+            if (afterRain) {
+                vm.roll(epoch + (day + i) * 900);
+                found = true;
+                break;
+            }
+        }
+        assert(found);
         vm.startPrank(BOB);
         home.harvest(0);
         home.harvest(1);
