@@ -17,15 +17,15 @@ Deployed on 15 December 2026. At block 72,037,525, runtime hashes and links matc
 
 [简体中文](docs/MECHANICS.zh-CN.md) · [English](docs/MECHANICS.en.md) · [首轮部署与验收](docs/MECHANICS.zh-CN.md#s53) · [Deployment and checks](docs/MECHANICS.en.md#s53)
 
-## QA-002 · 家园与卡面定稿 · Homes and cards
+## QA-002 · 家园、牧场与卡面 · Homes, ranches and cards
 
-[素材库 · Art library](art/qa-002/README.md) · [九种外景 · Exteriors](art/qa-002/README.md#exteriors) · [九个房间 · Rooms](art/qa-002/README.md#rooms) · [NFT 卡面 · Portraits](art/qa-002/README.md#portraits) · [素材清单 · Manifest](art/qa-002/manifest.json)
+[素材库 · Art library](art/qa-002/README.md) · [九种外景 · Exteriors](art/qa-002/README.md#exteriors) · [河边入口与牧场 · Gates and ranches](art/qa-002/README.md#ranches) · [九个房间 · Rooms](art/qa-002/README.md#rooms) · [NFT 卡面 · Portraits](art/qa-002/README.md#portraits) · [素材清单 · Manifest](art/qa-002/manifest.json)
 
 [![翠绿平原的洋房 · Country Manor on Emerald Plains](art/qa-002/preview/1001-2000.webp)](art/qa-002/README.md#exteriors)
 
-2026-12-16 · [白皮书第 9 节](docs/MECHANICS.zh-CN.md#s09)展示三种房型与三座农场的搭配，以及各房间的通行路线。浏览器试玩使用本地数据，QA-001 的部署和资产记录保持不变。
+2026-12-16 · [白皮书第 9 节](docs/MECHANICS.zh-CN.md#s09)展示三种房型与三座农场的搭配，以及各房间的通行路线。穿过[河边小门](docs/MECHANICS.zh-CN.md#ranch-gate)可进入[对应的牧场](docs/MECHANICS.zh-CN.md#s15)。浏览器试玩使用本地数据，QA-001 的部署和资产记录保持不变。
 
-16 December 2026 · [White paper §9](docs/MECHANICS.en.md#s09) covers the three homes, the three farms and the routes through each house. The browser preview uses local data. The QA-001 deployment and asset records remain unchanged.
+16 December 2026 · [White paper §9](docs/MECHANICS.en.md#s09) covers the three homes, the three farms and the routes through each house. Follow the [riverside path](docs/MECHANICS.en.md#ranch-gate) to [each farm’s ranch](docs/MECHANICS.en.md#s15). The browser preview uses local data. The QA-001 deployment and asset records remain unchanged.
 
 ## v1 · 原版素材与离线试玩 · Original art and offline demo
 

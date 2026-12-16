@@ -1,8 +1,8 @@
 # BlockShire · QA-002 家园素材库 · Homestead art
 
-**2026-12-16** · [实景 / Exteriors](#exteriors) · [室内 / Rooms](#rooms) · [卡面 / Portraits](#portraits) · [人物 / Characters](#characters) · [清单 / Manifest](manifest.json)
+**2026-12-16** · [实景 / Exteriors](#exteriors) · [牧场 / Ranches](#ranches) · [室内 / Rooms](#rooms) · [卡面 / Portraits](#portraits) · [人物 / Characters](#characters) · [清单 / Manifest](manifest.json)
 
-[中文白皮书 §9](../../docs/MECHANICS.zh-CN.md#s09) · [English white paper §9](../../docs/MECHANICS.en.md#s09) · [试玩源码 / Preview source](https://github.com/kKAqua/Blockshire/tree/377ffb95ca517207eb0c05437b78f8ccbda0f1cb/web) · [v1 素材库 / Original art](../game-v1/README.md)
+[中文白皮书 §9](../../docs/MECHANICS.zh-CN.md#s09) · [English white paper §9](../../docs/MECHANICS.en.md#s09) · [家园初版源码 / Original homestead source](https://github.com/kKAqua/Blockshire/tree/377ffb95ca517207eb0c05437b78f8ccbda0f1cb/web) · [v1 素材库 / Original art](../game-v1/README.md)
 
 <a id="exteriors"></a>
 
@@ -22,6 +22,25 @@ Read across to follow one home through the three regions, or down to compare bui
 The stone path belongs to the terrain. The game aligns each building and entrance with the ground, then draws the character, plots and weather.
 
 [翠绿平原 / Plains](estate/plains.webp) · [阳光海岸 / Coast](estate/coast.webp) · [霜雪高地 / Highlands](estate/highlands.webp) · [场景定位 / Alignment](https://github.com/kKAqua/Blockshire/tree/377ffb95ca517207eb0c05437b78f8ccbda0f1cb/web/src/estate/architecture.mjs)
+
+<a id="ranches"></a>
+
+## 河边小门与牧场 · Riverside gates and ranches
+
+上排是从牧场返回时看到的农场入口，下排是穿过小门后抵达的牧场。点击图片查看大图。换房不改变入口，换农场才会改变目的地。
+
+The top row shows each gate from the farm side on the return trip. Below it is the ranch reached through that gate. Select a view to enlarge it. The farm determines the destination for all three houses.
+
+| 2000 · 翠绿平原<br>Emerald Plains | 2001 · 阳光海岸<br>Sunshore Coast | 2002 · 霜雪高地<br>Frostpeak Highlands |
+|---|---|---|
+| [![Emerald Plains riverside gate](preview/gate-2000.webp)](preview/gate-2000.webp)<br>[农场底图 / Farm background](estate/plains.webp) | [![Sunshore Coast riverside gate](preview/gate-2001.webp)](preview/gate-2001.webp)<br>[农场底图 / Farm background](estate/coast.webp) | [![Frostpeak Highlands riverside gate](preview/gate-2002.webp)](preview/gate-2002.webp)<br>[农场底图 / Farm background](estate/highlands.webp) |
+| [![Windmill Ranch](preview/ranch-2000.webp)](preview/ranch-2000.webp)<br>**风车牧场 · Windmill Ranch**<br>[牧场底图 / Ranch background](estate/ranch-windmill.webp) | [![Palm Breeze Ranch](preview/ranch-2001.webp)](preview/ranch-2001.webp)<br>**椰风牧场 · Palm Breeze Ranch**<br>[牧场底图 / Ranch background](estate/ranch-palm.webp) | [![Snowpine Ranch](preview/ranch-2002.webp)](preview/ranch-2002.webp)<br>**雪松牧场 · Snowpine Ranch**<br>[牧场底图 / Ranch background](estate/ranch-snowpine.webp) |
+
+小门和沿河小路画在农场底图里。水井由游戏绘制在房屋右侧，人物与动物也由游戏单独绘制。牧场底图可直接查看围栏、南侧出口与水岸的相对位置。
+
+The farm background includes the open gate and the path into the woods. The game draws the well to the right of the house and adds the character and animals separately. The ranch backgrounds show how the pens, south exit and waterline fit together.
+
+[往返路线](../../docs/MECHANICS.zh-CN.md#ranch-gate) · [围栏规则](../../docs/MECHANICS.zh-CN.md#s15) · [Route](../../docs/MECHANICS.en.md#ranch-gate) · [Pen rules](../../docs/MECHANICS.en.md#s15)
 
 <a id="rooms"></a>
 
@@ -95,10 +114,14 @@ Select a name for the original portrait. The game mirrors the side sprite to fac
 | 方向精灵 / Directional sprites | 39 | 40 × 40 |
 | 房屋卡面 / House portraits | 3 | 768 × 768 |
 | 农场卡面 / Farm portraits | 3 | 768 × 512 |
-| 地形底图 / Terrain | 3 | 1536 × 1024 |
+| 农场底图 / Farm backgrounds | 3 | 1536 × 1024 |
+| 牧场底图 / Ranch backgrounds | 3 | 1536 × 1024 |
 | 外景原图 / Exterior scenes | 9 | 1536 × 1024 |
 | 室内原图 / Interiors | 9 | 1671–1672 × 941 |
-| 实景预览 / Rendered views | 9 | 1184 × 666 |
+| 农场实景 / Farm views | 9 | 1184 × 666 |
+| 小门近景 / Gate views | 3 | 928 × 522 |
+| 牧场实景 / Ranch views | 3 | 1464 × 824 |
 
-[manifest.json](manifest.json) 记录 79 份游戏素材与 9 张实景预览的相对路径、尺寸和 SHA-256 校验值。游戏素材沿用[定稿版本](https://github.com/kKAqua/Blockshire/tree/377ffb95ca517207eb0c05437b78f8ccbda0f1cb/web/art)的文件名和目录结构。`preview/` 仅用于对照。  
-The manifest records relative paths, dimensions and SHA-256 hashes for 79 game assets and nine rendered views. Game files retain their [source paths](https://github.com/kKAqua/Blockshire/tree/377ffb95ca517207eb0c05437b78f8ccbda0f1cb/web/art). The `preview/` directory holds documentation images only.
+[manifest.json](manifest.json) 收录 82 份游戏素材和 15 张实景预览，列出相对路径、尺寸、文件大小、SHA-256 和 Git 对象编号。按农场 ID 可找到入口、对应牧场与返回位置。
+
+The [manifest](manifest.json) lists 82 game assets and 15 rendered views with paths, dimensions, byte counts, SHA-256 hashes and Git blob IDs. Look up a farm ID to find its gate, ranch and return point.

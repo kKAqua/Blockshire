@@ -4,7 +4,7 @@
 
 **v0.10  /  2026-12-15  /  Base Sepolia testnet edition**
 
-**QA-002 · Visual design approved 16 December 2026**　[Packs](#s05) · [NFT art and traits](#s06) · [Homes and rooms](#s09) · [Farms](#s10) · [Controls](#s24) · [Art library](../art/qa-002/README.md)
+**QA-002 · Visual design approved 16 December 2026**　[Packs](#s05) · [NFT art and traits](#s06) · [Homes and rooms](#s09) · [Farms](#s10) · [Ranch entrance](#ranch-gate) · [Controls](#s24) · [Art library](../art/qa-002/README.md)
 
 **QA-002 · Ranch rules, 16 December 2026**　[Three animals per pen](#s15) · [Staggered feeding](#s39) · [Contract calls](#s43) · [Source and tests](https://github.com/kKAqua/Blockshire/blob/732a49b2290f82f4587dcc773847277c89b1c077/contracts/QA-002.md)
 
@@ -384,6 +384,18 @@ In QA-002, equipping any Genesis farm gives each wallet **nine crop plots and ni
 
 These QA-002 scenes show one combination per farm. Each farm supports [all three houses](#s09). Buildings and crops in the [farm portraits](../art/qa-002/README.md#portraits) illustrate the setting. The house card determines the building in play.
 
+<a id="ranch-gate"></a>
+
+### From farm to ranch
+
+Follow the water along the right edge of the farm. Walk through the wooden gate in the upper right to reach [the ranch for that farm](#s15). Beyond the gate, a narrow path follows the bank and fades into the trees. Tap the gate or the path to walk there automatically.
+
+| Emerald Plains | Sunshore Coast | Frostpeak Highlands |
+|---|---|---|
+| [![Emerald Plains riverside gate and woodland path](../art/qa-002/preview/gate-2000.webp)](../art/qa-002/preview/gate-2000.webp) | [![Sunshore Coast riverside gate and woodland path](../art/qa-002/preview/gate-2001.webp)](../art/qa-002/preview/gate-2001.webp) | [![Frostpeak Highlands riverside gate and woodland path](../art/qa-002/preview/gate-2002.webp)](../art/qa-002/preview/gate-2002.webp) |
+
+Tap the well to the right of the house to water all seedlings that need it. The well moves with the house. The gate stays in the same place for all three homes.
+
 **Climate and weather**　The farm ID determines [which crops a region supports](#s11). The preview starts with clear skies on the Plains and Coast and snow in the Highlands. Sun, rain, snow and day or night lighting have no effect on growth times or yields.
 
 ### How a cross-region order forms
@@ -528,11 +540,17 @@ Plant Plains wheat at block 1,000 with a target of 120. The character has no spe
 
 The first animal sets the breed for its pen. A pen with one sheep can take two more sheep. To switch breeds, remove every sheep first. Different pens can hold the same breed or different breeds.
 
-> The QA-002 contract has passed local tests and awaits deployment. The deployed QA-001 round keeps one animal per pen. The image below shows the v1 offline demo.
+> The QA-002 contract has passed local tests and awaits deployment. The deployed QA-001 round keeps one animal per pen.
 
-![Three ranches alongside their farms and scouting areas in the offline demo](../art/game-v1/preview/Ranch-Views.webp)
+### QA-002 · The three ranches
 
-[View all three ranches](../art/game-v1/preview/Ranch-Views.webp) · From top to bottom, the rows show Snowpine Ranch, Windmill Ranch and Palm Breeze Ranch. Each row illustrates a separate equipment choice, with the ranch on the left, the farm at upper right and the scouting area at lower right.
+| 2000 · Emerald Plains → Windmill Ranch | 2001 · Sunshore Coast → Palm Breeze Ranch | 2002 · Frostpeak Highlands → Snowpine Ranch |
+|---|---|---|
+| [![Windmill Ranch](../art/qa-002/preview/ranch-2000.webp)](../art/qa-002/preview/ranch-2000.webp) | [![Palm Breeze Ranch](../art/qa-002/preview/ranch-2001.webp)](../art/qa-002/preview/ranch-2001.webp) | [![Snowpine Ranch](../art/qa-002/preview/ranch-2002.webp)](../art/qa-002/preview/ranch-2002.webp) |
+
+Each pen in the preview shows one animal to illustrate its breed and product. The QA-002 rules allow three animals of the same breed per pen, each with its own timer. Enter through the [riverside gate](#ranch-gate) and take the south path back. The character returns to the farm side of the gate.
+
+[Entrances, ranch views and backgrounds](../art/qa-002/README.md#ranches) · [v1 offline demo for comparison](../art/game-v1/preview/Ranch-Views.webp)
 
 ### Animal suitability by climate
 
@@ -816,7 +834,7 @@ NPC orders can require timed deliveries. Housing and plot upgrades consume SEED 
 
 [简体中文](MECHANICS.zh-CN.md#s24)
 
-### QA-002 · Exploring the farm and rooms
+### QA-002 · Exploring the farm, rooms and ranch
 
 The preview uses English labels, pixel fonts and a three-quarter view. The camera follows the character and stops at the map edge. Move the pointer to turn the character. Leaves and shrubs sway and waves break along the shore.
 
@@ -825,7 +843,10 @@ The preview uses English labels, pixel fonts and a three-quarter view. The camer
 | Move | Tap, drag, use WASD or the arrow keys. Hold Shift to run. |
 | Work the nine plots | Tap a plot to approach it and use the selected tool. Keys 1–4 select Tend, Seed, Water and Harvest. |
 | Enter and change rooms | Tap the steps or walk to an entrance. Follow gold markers indoors. In the manor and treehouse, R also opens **Rooms**. |
-| Return to the farm | Walk to an exit, or use Esc or **Leave house** to return to the front door. |
+| Leave the house | Walk to the exit, press Esc or select **Leave house** to return to the front door. |
+| Visit the ranch | Walk through the [riverside gate](#ranch-gate) in the upper right, or tap the gate or woodland path. |
+| Inspect a pen | Tap a pen, choose one under **Pens** or press 1–3. The animal and its product appear when the character reaches the pen. |
+| Leave the ranch | Walk south along the path, press Esc or select **Back to farm** to return to the farm side of the gate. |
 
 ### v1 offline demo and ranch controls
 

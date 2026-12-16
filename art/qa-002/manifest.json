@@ -4,10 +4,17 @@
   "scope": "Browser preview artwork. No token metadata or wallet state.",
   "source": {
     "repository": "kKAqua/Blockshire",
-    "commit": "377ffb95ca517207eb0c05437b78f8ccbda0f1cb",
-    "art": "web/art/",
-    "renderer": "web/src/estate/scene.mjs",
-    "layout": "web/src/estate/rooms.mjs"
+    "commit": "9afefe875272e120925e1d2b57adefe3e79f8b6e",
+    "art": "art/qa-002/",
+    "homesteadBase": {
+      "repository": "kKAqua/Blockshire",
+      "commit": "377ffb95ca517207eb0c05437b78f8ccbda0f1cb",
+      "art": "web/art/",
+      "renderer": "web/src/estate/scene.mjs",
+      "layout": "web/src/estate/rooms.mjs"
+    },
+    "previewRevision": "b550d01dd3eb5e936db7236d6cc940aeaae8afe2",
+    "coordinates": "World units from the upper left. Each 1536 × 1024 background covers 768 × 512 world units."
   },
   "characters": [
     {
@@ -257,19 +264,61 @@
       "id": 2000,
       "name": "Emerald Plains",
       "portrait": "estate/2000.webp",
-      "ground": "estate/plains.webp"
+      "ground": "estate/plains.webp",
+      "wellByHouse": {
+        "1000": {
+          "x": 337,
+          "y": 108
+        },
+        "1001": {
+          "x": 359,
+          "y": 108
+        },
+        "1002": {
+          "x": 340,
+          "y": 108
+        }
+      }
     },
     {
       "id": 2001,
       "name": "Sunshore Coast",
       "portrait": "estate/2001.webp",
-      "ground": "estate/coast.webp"
+      "ground": "estate/coast.webp",
+      "wellByHouse": {
+        "1000": {
+          "x": 337,
+          "y": 108
+        },
+        "1001": {
+          "x": 359,
+          "y": 108
+        },
+        "1002": {
+          "x": 340,
+          "y": 108
+        }
+      }
     },
     {
       "id": 2002,
       "name": "Frostpeak Highlands",
       "portrait": "estate/2002.webp",
-      "ground": "estate/highlands.webp"
+      "ground": "estate/highlands.webp",
+      "wellByHouse": {
+        "1000": {
+          "x": 337,
+          "y": 108
+        },
+        "1001": {
+          "x": 359,
+          "y": 108
+        },
+        "1002": {
+          "x": 340,
+          "y": 108
+        }
+      }
     }
   ],
   "exteriors": [
@@ -344,6 +393,86 @@
       "preview": "preview/1002-2002.webp",
       "character": 9,
       "weather": "snow"
+    }
+  ],
+  "ranches": [
+    {
+      "farm": 2000,
+      "name": "Windmill Ranch",
+      "ground": "estate/ranch-windmill.webp",
+      "preview": "preview/ranch-2000.webp",
+      "gatePreview": "preview/gate-2000.webp",
+      "gatePreviewHouse": 1001,
+      "character": 9,
+      "weather": "fair",
+      "farmGate": {
+        "x": 584,
+        "y": 123
+      },
+      "farmReturn": {
+        "x": 566,
+        "y": 161
+      },
+      "ranchArrival": {
+        "x": 357,
+        "y": 296
+      },
+      "ranchExit": {
+        "x": 358,
+        "y": 485
+      }
+    },
+    {
+      "farm": 2001,
+      "name": "Palm Breeze Ranch",
+      "ground": "estate/ranch-palm.webp",
+      "preview": "preview/ranch-2001.webp",
+      "gatePreview": "preview/gate-2001.webp",
+      "gatePreviewHouse": 1001,
+      "character": 9,
+      "weather": "fair",
+      "farmGate": {
+        "x": 584,
+        "y": 123
+      },
+      "farmReturn": {
+        "x": 566,
+        "y": 161
+      },
+      "ranchArrival": {
+        "x": 357,
+        "y": 296
+      },
+      "ranchExit": {
+        "x": 358,
+        "y": 485
+      }
+    },
+    {
+      "farm": 2002,
+      "name": "Snowpine Ranch",
+      "ground": "estate/ranch-snowpine.webp",
+      "preview": "preview/ranch-2002.webp",
+      "gatePreview": "preview/gate-2002.webp",
+      "gatePreviewHouse": 1001,
+      "character": 9,
+      "weather": "snow",
+      "farmGate": {
+        "x": 584,
+        "y": 123
+      },
+      "farmReturn": {
+        "x": 566,
+        "y": 161
+      },
+      "ranchArrival": {
+        "x": 357,
+        "y": 296
+      },
+      "ranchExit": {
+        "x": 358,
+        "y": 485
+      }
     }
   ],
   "files": {
@@ -805,9 +934,9 @@
     "estate/plains.webp": {
       "width": 1536,
       "height": 1024,
-      "bytes": 1902812,
-      "sha256": "efaa5ebc625ebc4048e59b2c2536d29b046d8039811127ef330d09727da8feeb",
-      "gitBlob": "d6fb31d3073a7f3a051922c61bd0a0a1379b1dfb"
+      "bytes": 1909276,
+      "sha256": "676ce203b07b6a3a347ee506ee3d202e144fd3ea22183c4f7d8472912254a33b",
+      "gitBlob": "59460ef6740d3fd46440d70c23bb584ea43ea98e"
     },
     "estate/2001.webp": {
       "width": 768,
@@ -819,9 +948,9 @@
     "estate/coast.webp": {
       "width": 1536,
       "height": 1024,
-      "bytes": 2527448,
-      "sha256": "98856bfc2f859ebb70113b9709bd1da7b465d595bd7c2e3e775c5fe42fcd014c",
-      "gitBlob": "cfe97a754a66e15af6aeff6e9b4fc3d7bf7691e2"
+      "bytes": 2538828,
+      "sha256": "2ab86c502a7bf5b07ba418af1e36952c8d667b28164cde1e286d51316784c0e8",
+      "gitBlob": "bca66dba2e0e7cfd72a603c35311782257058adc"
     },
     "estate/2002.webp": {
       "width": 768,
@@ -833,9 +962,9 @@
     "estate/highlands.webp": {
       "width": 1536,
       "height": 1024,
-      "bytes": 1975590,
-      "sha256": "7698f497ea30ea2c1ae36fca1e1d8f108f7e9545a81ad40fd1da20d5f81423b2",
-      "gitBlob": "f5446ecd87642b5faf034b5e522009d449dc4d40"
+      "bytes": 1989064,
+      "sha256": "3f8f0397a23e0739911349045228bd1897f61a2f297ddd211d55bce709920a54",
+      "gitBlob": "0a5554692f66560ec89315d3abb57980259461aa"
     },
     "estate/cabin-plains.webp": {
       "width": 1536,
@@ -847,9 +976,9 @@
     "preview/1000-2000.webp": {
       "width": 1184,
       "height": 666,
-      "bytes": 262766,
-      "sha256": "9c7c6c8cdd1f760c2a8f5a4619fd601ffa4bcc7d670281643caf0b7696284404",
-      "gitBlob": "ec1c9e7dba2a150235e01af95cbea62348e7ccbb"
+      "bytes": 888922,
+      "sha256": "3631d8a90774aeb0f5579df72885e7afaf687c5dab721fd8b93c91eef6806091",
+      "gitBlob": "076076dd976cc813051ffd5626bed0f54be54539"
     },
     "estate/cabin-coast.webp": {
       "width": 1536,
@@ -861,9 +990,9 @@
     "preview/1000-2001.webp": {
       "width": 1184,
       "height": 666,
-      "bytes": 379248,
-      "sha256": "080e849b86f1a3f36b63f92e83d55a2337bca72f2efbe0d30297b2a4220e7942",
-      "gitBlob": "92fc6261a23e6b3ac9e38c61e6b5ebbd43b5e489"
+      "bytes": 1140998,
+      "sha256": "ecbab00dbf079817462e90cfe95a8112e214a0c544277c67ea70d2eac72d726d",
+      "gitBlob": "d3de073baca8a2363a828959ea80a8a1703c9e5c"
     },
     "estate/cabin-highlands.webp": {
       "width": 1536,
@@ -875,9 +1004,9 @@
     "preview/1000-2002.webp": {
       "width": 1184,
       "height": 666,
-      "bytes": 275922,
-      "sha256": "2a3df28115cc85d2ea66eb4ed697f4dbbc17f61484210f528a3700a8394f7c99",
-      "gitBlob": "62a012fc2eb34bb59e67732fe6db762f84b4cc6c"
+      "bytes": 909382,
+      "sha256": "4f412693fab47cfce6e3ab50ba044b40dd1b84f6a5448492000ac9a91988e1eb",
+      "gitBlob": "126c294345a3db24ba2c3c20c5d1fe62ccf67760"
     },
     "estate/hall-plains.webp": {
       "width": 1536,
@@ -889,9 +1018,9 @@
     "preview/1001-2000.webp": {
       "width": 1184,
       "height": 666,
-      "bytes": 278660,
-      "sha256": "c38cb749e8243b31ee14fce3bbeba4ba5ea690a815428957a613e4e1e8cf4b9b",
-      "gitBlob": "be361cc6a19cf78f077e30a1f643a175d2301511"
+      "bytes": 932404,
+      "sha256": "66270d141eda7810dffe3a15018b18f30db7ba7417ba056d0534e7405c1755b8",
+      "gitBlob": "b1f0d1f9d99e030d07769c54bf1935adb4f1f138"
     },
     "estate/hall-coast.webp": {
       "width": 1536,
@@ -903,9 +1032,9 @@
     "preview/1001-2001.webp": {
       "width": 1184,
       "height": 666,
-      "bytes": 395722,
-      "sha256": "69c778b4bd2d7bb0714bb3917689ffe61115f56032cc070b02a5199bfb5b7d00",
-      "gitBlob": "3dda88363df83a6a7839f0c403871a78502a3191"
+      "bytes": 1181402,
+      "sha256": "859c5ca0029329d54fc38790194ca056dff56ebc01570e601303761fa47c80e8",
+      "gitBlob": "822939058d2d43f41f92c03b431c80911941647a"
     },
     "estate/hall-highlands.webp": {
       "width": 1536,
@@ -917,9 +1046,9 @@
     "preview/1001-2002.webp": {
       "width": 1184,
       "height": 666,
-      "bytes": 298478,
-      "sha256": "4626f14aed9419bb4dbdc9f8c01e2ab0d1cf07cdbc58bcdee784d130d349646a",
-      "gitBlob": "f883d6ffad4cbf310c9d19d0525c0d0e4499c497"
+      "bytes": 973602,
+      "sha256": "d81f6035edc9c512c30247d085a1890c1cb26d5732e6dac03654eec7e0fb9fbd",
+      "gitBlob": "f17dcf282cd888e1ec6af736734dbc4f3a7415a8"
     },
     "estate/tree-plains.webp": {
       "width": 1536,
@@ -931,9 +1060,9 @@
     "preview/1002-2000.webp": {
       "width": 1184,
       "height": 666,
-      "bytes": 320516,
-      "sha256": "3f384cba0deafe8af05882764ba9aa919dd10bf4b600cd4b11219cab0a25c8b5",
-      "gitBlob": "0719573bb533fb5517efcfc82b0080ab92b99874"
+      "bytes": 1013966,
+      "sha256": "3db3cfac0ec4c11d7ff975f675085c7ce2230b6995631d1f7c8d4b418361cad8",
+      "gitBlob": "c354fd125431cec43ba2d67af77a21879b291774"
     },
     "estate/tree-coast.webp": {
       "width": 1536,
@@ -945,9 +1074,9 @@
     "preview/1002-2001.webp": {
       "width": 1184,
       "height": 666,
-      "bytes": 420802,
-      "sha256": "187d223669c1cb49c0675be10eedbd7ff84099d3d2db3b4878e8458e60caea19",
-      "gitBlob": "90c5b170e60df66db3a24c962468ab2510ba4d15"
+      "bytes": 1197442,
+      "sha256": "67f9d3c1acfd3fd4c921332b73a3dd3fe7d855afa8875194889dbac1b6e7e482",
+      "gitBlob": "7f1da02e90ca9cb0b82c6fb2917f837235632b89"
     },
     "estate/tree-highlands.webp": {
       "width": 1536,
@@ -959,9 +1088,72 @@
     "preview/1002-2002.webp": {
       "width": 1184,
       "height": 666,
-      "bytes": 300614,
-      "sha256": "d683b888f6fa3ad14963bcbe591291f1b3931324f013fd5e4cd53738a281b481",
-      "gitBlob": "77b7f55e02624d1c8a3065ed44beb01e835a9161"
+      "bytes": 979094,
+      "sha256": "31cf086db22ec4f63cece44f8e938d4055504c4d933fd152b8c87e6a7541da34",
+      "gitBlob": "a25e6657d0460558e28042771cf70420eac012a2"
+    },
+    "estate/ranch-windmill.webp": {
+      "width": 1536,
+      "height": 1024,
+      "bytes": 2233040,
+      "sha256": "d3601dc4ce083ba503244baa7d62dbe78e62f50b33ce17aaab673bc1059d23c8",
+      "gitBlob": "b348c8621cfa0a5b137a2d088d1d13ddccbc1337"
+    },
+    "preview/ranch-2000.webp": {
+      "width": 1464,
+      "height": 824,
+      "bytes": 1763740,
+      "sha256": "96f5ad0b43cb8e537592723a81c598e73f548ecb1e981add65391acfadcc8a4a",
+      "gitBlob": "b02e78fe534f36bb0913e248c051d87054c143fe"
+    },
+    "preview/gate-2000.webp": {
+      "width": 928,
+      "height": 522,
+      "bytes": 568570,
+      "sha256": "564604543c21adb5e8355e3ee5854f1d67aa98d862f26af2b00cd65035a39b47",
+      "gitBlob": "7652da16561f2c413f2eff68b6a54c4312362858"
+    },
+    "estate/ranch-palm.webp": {
+      "width": 1536,
+      "height": 1024,
+      "bytes": 2676790,
+      "sha256": "2f3b65d870e3b010c90c8e486516445a032b72f1b21f517534791a88d0471307",
+      "gitBlob": "31ce31f60f607839af07f19902146aea3262eb5c"
+    },
+    "preview/ranch-2001.webp": {
+      "width": 1464,
+      "height": 824,
+      "bytes": 2059632,
+      "sha256": "ad6c0de2457777cb0a53f0299a9888fb8790bd77031ecb78c7638bf6153cc1ef",
+      "gitBlob": "00fcc68eb321dda97c5acf9c75539eec90f4b54c"
+    },
+    "preview/gate-2001.webp": {
+      "width": 928,
+      "height": 522,
+      "bytes": 726302,
+      "sha256": "f4458ee41fc695f9ac06bc07afdbe7885ecc193be717cf0ce4881a08cb679ccc",
+      "gitBlob": "a48bfcd2aff716afa2c92d98d62f29923d584b42"
+    },
+    "estate/ranch-snowpine.webp": {
+      "width": 1536,
+      "height": 1024,
+      "bytes": 2647586,
+      "sha256": "62ac5dc9ce023f43921bb9934998077c2a055622e297ddc992ed2a9c1d759d5d",
+      "gitBlob": "71b41727c3c37b6ea260d34f6cd374309a712c1b"
+    },
+    "preview/ranch-2002.webp": {
+      "width": 1464,
+      "height": 824,
+      "bytes": 2037732,
+      "sha256": "52dd9facc088678d463837f539846d07b4378b2112bfc4410e6635c6fb3c10b0",
+      "gitBlob": "e176f5003181672830c7d5fa3d33c5f093d1d3cd"
+    },
+    "preview/gate-2002.webp": {
+      "width": 928,
+      "height": 522,
+      "bytes": 585722,
+      "sha256": "ae26aaf6150f32532d42d98ecbef56ac17bd3031a76a460d554cd6c2e2c47f09",
+      "gitBlob": "95e728f358cd0366f6ee3d3e5e83de0e8b743c17"
     }
   }
 }
