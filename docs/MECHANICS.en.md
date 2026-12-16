@@ -280,6 +280,26 @@ The founding roster has seven male and six female characters. Names, art directi
 
 [简体中文](MECHANICS.zh-CN.md#s09)
 
+### QA-002 · From packs to the farm
+
+In the browser preview, open one pack each from Characters, Cottages and Farms in any order. Each pack reveals one card. Once all three are revealed, choose **Visit Farm** on the results screen. For example, a draw of Luna, Wooden Cottage 1000 and Sunshore Coast 2001 places Luna beside a cottage on the coast.
+
+A three-quarter view shows the roof and two walls. Nine plots follow two diagonal axes. Tap the ground or use WASD or the arrow keys to walk. The camera follows the character and stops at the map boundary. Tap the house to walk to the door and enter, or a plot to approach it and use the selected tool.
+
+Farm IDs 2000–2002 select the terrain and house IDs 1000–1002 select the building. Together they produce nine appearances. The same cottage has a mossy roof on the plains, thatch on the coast and snow in the highlands. These variants share the original house ID. Clear skies, rain, snow and night lighting affect only the visuals. [Section 11](#s11) lists the crops each region supports.
+
+**Preview scope**　The images below show the QA-002 artwork. Each farm illustration includes a sample cottage and crops. The separate house card determines which building appears in play. The preview uses a local growth timer and clears crops and produce on reload. QA-001 contracts, NFT metadata, on-chain growth times and yields remain unchanged.
+
+| Emerald Plains | Sunshore Coast | Frostpeak Highlands |
+|---|---|---|
+| ![Emerald Plains](../web/art/estate/2000.webp) | ![Sunshore Coast](../web/art/estate/2001.webp) | ![Frostpeak Highlands](../web/art/estate/2002.webp) |
+
+| Wooden Cottage | Country Manor | Mystic Treehouse |
+|---|---|---|
+| ![Wooden Cottage](../web/art/estate/1000.webp) | ![Country Manor](../web/art/estate/1001.webp) | ![Mystic Treehouse](../web/art/estate/1002.webp) |
+
+### QA-001 · House specifications and original scenes
+
 A draw determines the house type. The Wooden Cottage has one interior scene. The full plan calls for at least three scenes in the Country Manor and at least five in the Mystic Treehouse. **The current demo opens one walkable sample scene per house type.** Grid sizes refer to that sample alone. Draw weights and storage capacities are first-test proposals.
 
 | House | ID | Weight | Planned scenes | Playable now | Sample grid | Storage slots |

@@ -182,10 +182,12 @@ export function openPack({ids,onReveal,onExit,nextDemo,loadMetadata,review=false
     $('.heading').innerHTML=heading(complete?'Round Complete':'Choose a Collection',opened)
     main.innerHTML=lobby(progress)
     paint(main)
-    if(complete)actions.innerHTML=action('restart','New Demo Round')
+    if(complete){
+      actions.innerHTML=action('visit','Visit Farm')+'<button class="go-back" style="margin-left:14px;max-width:26vw" data-op="restart">New Demo Round</button>'
+    }
     else hint.innerHTML=icon('hand')+'<span>'+(opened?'Choose a remaining collection':'Open one pack from each collection')+'</span>'
     if(pool!==null){
-      const next=main.querySelector('[data-op="pool"][data-kind="'+pool+'"]')||op('pool')||op('restart')
+      const next=main.querySelector('[data-op="pool"][data-kind="'+pool+'"]')||op('pool')||op('visit')
       next?.focus({preventScroll:true})
     }
     spoken.textContent=complete?'Round complete. All three cards revealed.':opened+' of '+pools.length+' collections opened.'
@@ -391,6 +393,12 @@ export function openPack({ids,onReveal,onExit,nextDemo,loadMetadata,review=false
       case 'inspect':
       case 'pool':enter(Number(b.dataset.kind));break
       case 'next':if(demo&&phase==='cards'&&flipped)choosePool();break
+      case 'visit':
+        if(demo&&phase==='lobby'&&progress.count()===pools.length){
+          const [character,house,farm]=pools.map(p=>progress.get(p.kind).id)
+          location.assign('./farm.html?'+new URLSearchParams({farm,house,character}))
+        }
+        break
       case 'restart':if(demo&&phase==='lobby'&&progress.count()===pools.length){
         progress.reset();pool=null;tokenId=null;choosePool()
       }break
