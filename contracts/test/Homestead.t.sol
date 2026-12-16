@@ -5,7 +5,7 @@ import {Genesis} from "../src/Genesis.sol";
 import {AssetRegistry} from "../src/AssetRegistry.sol";
 import {Equipment} from "../src/Equipment.sol";
 import {Homestead} from "../src/Homestead.sol";
-import {GenesisCharacters, GenesisProperties, FarmItems} from "../src/GenesisAssets.sol";
+import {GenesisCharacters, PropertyCollection, FarmItems} from "../src/GenesisAssets.sol";
 import {MockDollar, MockSource} from "./Fixtures.sol";
 
 interface TestVM {
@@ -29,7 +29,8 @@ contract HomesteadTest {
     MockDollar private dollar;
     MockSource private source;
     GenesisCharacters private characters;
-    GenesisProperties private properties;
+    PropertyCollection private houses;
+    PropertyCollection private farms;
     FarmItems private items;
 
     function setUp() public {
@@ -44,7 +45,8 @@ contract HomesteadTest {
         dollar = new MockDollar("TestDollar");
         game.setPrice(dollar, 1e6);
         characters = game.characters();
-        properties = game.properties();
+        houses = game.houses();
+        farms = game.farms();
         items = home.items();
         _join(ALICE, 0);
         _join(BOB, 99);
@@ -69,7 +71,7 @@ contract HomesteadTest {
 
     function _startWheat() private {
         vm.startPrank(ALICE);
-        home.equip(FARM, 2000);
+        home.equip(FARM, 0);
         home.buy(3000, 1);
         home.plant(0, 0);
         vm.stopPrank();
@@ -77,20 +79,20 @@ contract HomesteadTest {
 
     function testMixedSeriesAndFounderZero() public {
         assert(home.openSeries(HOUSE, address(this), 1) == 2);
-        home.registerProperty(1100, HOUSE, 2, AssetRegistry.Climate.None);
-        home.issueProperty(ALICE, 1100);
+        home.registerProperty(HOUSE, 2, AssetRegistry.Climate.None);
+        home.issueProperty(ALICE, HOUSE, 3);
         assert(home.latest(FARM) == 1 && home.latest(CHARACTER) == 1);
         vm.startPrank(ALICE);
         home.equip(CHARACTER, 0);
-        home.equip(HOUSE, 1000);
-        home.equip(HOUSE, 1100);
-        home.equip(FARM, 2000);
-        (bool occupied, uint256 id, uint256 house, uint256 farm) = home.equipped(ALICE);
-        assert(occupied && id == 0 && house == 1100 && farm == 2000);
-        properties.safeTransferFrom(ALICE, BOB, 1100, 1, "");
+        home.equip(HOUSE, 0);
+        home.equip(HOUSE, 3);
+        home.equip(FARM, 0);
+        (bool occupied, uint256 id, uint256 house, uint256 farm, bool hasHouse, bool hasFarm) = home.equipped(ALICE);
+        assert(hasHouse && hasFarm && occupied && id == 0 && house == 3 && farm == 0);
+        houses.safeTransferFrom(ALICE, BOB, 3, 1, "");
         characters.transferFrom(ALICE, BOB, 0);
-        (occupied,, house, farm) = home.equipped(ALICE);
-        assert(!occupied && house == 0 && farm == 2000);
+        (occupied,, house, farm, hasHouse, hasFarm) = home.equipped(ALICE);
+        assert(!hasHouse && hasFarm && !occupied && house == 0 && farm == 0);
         vm.stopPrank();
     }
 
@@ -114,32 +116,32 @@ contract HomesteadTest {
 
     function testTypeBindingAndPermanentClosure() public {
         home.openSeries(FARM, address(this), 3);
+        vm.expectRevert(AssetRegistry.InvalidSeries.selector);
+        home.registerProperty(FARM, 1, AssetRegistry.Climate.Coast);
         vm.expectRevert(AssetRegistry.InvalidProperty.selector);
-        home.registerProperty(2000, FARM, 2, AssetRegistry.Climate.Coast);
-        vm.expectRevert(AssetRegistry.InvalidProperty.selector);
-        home.registerProperty(2100, FARM, 2, AssetRegistry.Climate.None);
-        home.registerProperty(2100, FARM, 2, AssetRegistry.Climate.Coast);
+        home.registerProperty(FARM, 2, AssetRegistry.Climate.None);
+        home.registerProperty(FARM, 2, AssetRegistry.Climate.Coast);
         vm.startPrank(ALICE);
         vm.expectRevert(AssetRegistry.NotDistributor.selector);
-        home.issueProperty(ALICE, 2100);
+        home.issueProperty(ALICE, FARM, 3);
         vm.stopPrank();
         home.closeSeries(FARM, 2);
         vm.expectRevert(AssetRegistry.SeriesUnavailable.selector);
-        home.issueProperty(ALICE, 2100);
+        home.issueProperty(ALICE, FARM, 3);
     }
 
     function testUnauthorizedEquipment() public {
         vm.startPrank(address(12345));
         vm.expectRevert(Equipment.Inactive.selector);
-        home.equip(FARM, 2000);
+        home.equip(FARM, 0);
         vm.stopPrank();
         vm.startPrank(ALICE);
         vm.expectRevert(Equipment.MissingAsset.selector);
         home.equip(CHARACTER, 3);
         vm.expectRevert(Equipment.MissingAsset.selector);
-        home.equip(HOUSE, 2000);
+        home.equip(HOUSE, 1);
         vm.expectRevert(Equipment.MissingAsset.selector);
-        home.equip(FARM, 2002);
+        home.equip(FARM, 2);
         vm.expectRevert(Equipment.InvalidHook.selector);
         home.propertiesDeparted(BOB);
         vm.stopPrank();
@@ -147,37 +149,37 @@ contract HomesteadTest {
 
     function testLastUnitLockedEvenThroughBatchAndOperator() public {
         home.openSeries(FARM, address(this), 2);
-        home.registerProperty(2100, FARM, 2, AssetRegistry.Climate.Coast);
-        home.issueProperty(ALICE, 2100);
-        home.issueProperty(ALICE, 2100);
+        home.registerProperty(FARM, 2, AssetRegistry.Climate.Coast);
+        home.issueProperty(ALICE, FARM, 3);
+        home.issueProperty(ALICE, FARM, 3);
         vm.startPrank(ALICE);
-        home.equip(FARM, 2100);
+        home.equip(FARM, 3);
         home.buy(3000, 1);
         home.plant(0, 0);
         vm.expectRevert(Equipment.FarmInUse.selector);
-        home.equip(FARM, 2000);
+        home.equip(FARM, 0);
         vm.expectRevert(Equipment.FarmInUse.selector);
         home.unequip(FARM);
-        properties.setApprovalForAll(BOB, true);
+        farms.setApprovalForAll(BOB, true);
         vm.stopPrank();
         uint256[] memory ids = new uint256[](2);
         uint256[] memory amounts = new uint256[](2);
-        ids[0] = ids[1] = 2100;
+        ids[0] = ids[1] = 3;
         amounts[0] = amounts[1] = 1;
         vm.startPrank(BOB);
         vm.expectRevert(Equipment.FarmInUse.selector);
-        properties.safeBatchTransferFrom(ALICE, BOB, ids, amounts, "");
-        properties.safeTransferFrom(ALICE, BOB, 2100, 1, "");
+        farms.safeBatchTransferFrom(ALICE, BOB, ids, amounts, "");
+        farms.safeTransferFrom(ALICE, BOB, 3, 1, "");
         vm.expectRevert(Equipment.FarmInUse.selector);
-        properties.safeTransferFrom(ALICE, BOB, 2100, 1, "");
+        farms.safeTransferFrom(ALICE, BOB, 3, 1, "");
         vm.stopPrank();
-        assert(properties.balanceOf(ALICE, 2100) == 1);
+        assert(farms.balanceOf(ALICE, 3) == 1);
         vm.roll(1000 + home.duration(0, AssetRegistry.Climate.Coast));
         vm.startPrank(ALICE);
         home.harvest(0);
-        properties.safeTransferFrom(ALICE, BOB, 2100, 1, "");
-        (,,, uint256 farm) = home.equipped(ALICE);
-        assert(farm == 0 && items.balanceOf(ALICE, 4000) == 3);
+        farms.safeTransferFrom(ALICE, BOB, 3, 1, "");
+        (,,, uint256 farm,, bool mounted) = home.equipped(ALICE);
+        assert(!mounted && farm == 0 && items.balanceOf(ALICE, 4000) == 3);
         vm.stopPrank();
     }
 
@@ -270,7 +272,7 @@ contract HomesteadTest {
         home.buy(3000, 2);
         vm.expectRevert(Homestead.NoFarm.selector);
         home.plant(0, 0);
-        home.equip(FARM, 2000);
+        home.equip(FARM, 0);
         vm.expectRevert(Homestead.InvalidPlot.selector);
         home.plant(9, 0);
         vm.expectRevert(Homestead.InvalidCrop.selector);
@@ -297,11 +299,11 @@ contract HomesteadTest {
         home.openSeries(CHARACTER, address(this), 1);
         home.issueCharacter(ALICE, 2, 7);
         home.openSeries(FARM, address(this), 1);
-        home.registerProperty(2100, FARM, 2, AssetRegistry.Climate.Coast);
-        home.issueProperty(ALICE, 2100);
+        home.registerProperty(FARM, 2, AssetRegistry.Climate.Coast);
+        home.issueProperty(ALICE, FARM, 3);
         vm.startPrank(ALICE);
         home.equip(CHARACTER, 13);
-        home.equip(FARM, 2000);
+        home.equip(FARM, 0);
         home.buy(3000, 2);
         home.plant(0, 0);
         vm.roll(1108);
@@ -309,7 +311,7 @@ contract HomesteadTest {
         assert(!mature && bed.clock.progress == 108 * 10000);
         vm.roll(1000 + home.duration(0, AssetRegistry.Climate.Plains));
         home.harvest(0);
-        home.equip(FARM, 2100);
+        home.equip(FARM, 3);
         home.plant(0, 0);
         uint256 due = block.number + (uint256(home.duration(0, AssetRegistry.Climate.Coast)) * 100 + 111) / 112;
         vm.roll(due - 1);
@@ -324,7 +326,7 @@ contract HomesteadTest {
     function testAllCropsSpendSeedsAndReturnExpectedUnits() public {
         uint256[7] memory expected = [uint256(3), 3, 4, 5, 5, 3, 8];
         vm.startPrank(ALICE);
-        home.equip(FARM, 2000);
+        home.equip(FARM, 0);
         for (uint8 i; i < 7; ++i) {
             uint256 seedId = 3000 + uint256(i);
             home.buy(seedId, 1);
@@ -363,7 +365,7 @@ contract HomesteadTest {
 
     function testRegionalFeedFarmingAndTrade() public {
         vm.startPrank(ALICE);
-        home.equip(FARM, 2000);
+        home.equip(FARM, 0);
         home.buy(3014, 1);
         vm.expectRevert(Homestead.WrongClimate.selector);
         home.plant(0, 14);
@@ -373,7 +375,7 @@ contract HomesteadTest {
         home.plant(0, 15);
         vm.stopPrank();
         vm.startPrank(BOB);
-        home.equip(FARM, 2002);
+        home.equip(FARM, 2);
         home.plant(0, 14);
         vm.roll(block.number + home.duration(14, AssetRegistry.Climate.Highlands));
         home.harvest(0);
@@ -382,7 +384,7 @@ contract HomesteadTest {
         vm.startPrank(ALICE);
         home.harvest(0);
         assert(items.balanceOf(ALICE, 4014) == 5 && items.balanceOf(ALICE, 4015) == 5);
-        assert(home.harvests(ALICE, 2000) == 1 && home.harvests(BOB, 2002) == 1 && home.harvests(ALICE, 2002) == 0);
+        assert(home.harvests(ALICE, 0) == 1 && home.harvests(BOB, 2) == 1 && home.harvests(ALICE, 2) == 0);
         vm.stopPrank();
     }
 }

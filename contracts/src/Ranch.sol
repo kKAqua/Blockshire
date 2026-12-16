@@ -93,9 +93,10 @@ abstract contract Ranch is ReentrancyGuard {
     }
 
     function _farm(address player) internal view returns (uint256 id, uint8 region) {
-        (,,, id) = home.equipped(player);
-        if (id == 0) revert NoActiveFarm();
-        (,, AssetRegistry.Climate climate) = home.propertyInfo(id);
+        bool occupied;
+        (,,, id,, occupied) = home.equipped(player);
+        if (!occupied) revert NoActiveFarm();
+        (,, AssetRegistry.Climate climate) = home.propertyInfo(AssetRegistry.Kind.Farm, id);
         region = uint8(climate);
     }
 

@@ -91,7 +91,7 @@ contract ProductionWeatherTest is FarmScenario {
         (bool later, WorldClock.Weather laterWeather, uint256 laterUnits, bool laterDead) = home.cropOutcome(ALICE, 0);
         assert(later && laterWeather == weather && laterUnits == units && laterDead == dead);
         home.harvest(0);
-        assert(home.items().balanceOf(ALICE, 4000) == units && home.harvests(ALICE, 2000) == 1);
+        assert(home.items().balanceOf(ALICE, 4000) == units && home.harvests(ALICE, 0) == 1);
         vm.stopPrank();
     }
 
@@ -198,7 +198,7 @@ contract DroughtProductionTest is FarmScenario {
         vm.expectRevert(Homestead.CropDead.selector);
         home.water(0);
         home.harvest(0);
-        assert(home.planted(ALICE) == 0 && home.items().balanceOf(ALICE, 4011) == 0 && home.harvests(ALICE, 2000) == 0);
+        assert(home.planted(ALICE) == 0 && home.items().balanceOf(ALICE, 4011) == 0 && home.harvests(ALICE, 0) == 0);
         vm.stopPrank();
     }
 }

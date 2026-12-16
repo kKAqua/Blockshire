@@ -7,7 +7,7 @@ import {IERC20Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.so
 import {Genesis} from "../src/Genesis.sol";
 import {Homestead} from "../src/Homestead.sol";
 import {Admission, Treasury} from "../src/Admission.sol";
-import {GenesisIssued, GenesisCharacters, GenesisProperties, Seed} from "../src/GenesisAssets.sol";
+import {GenesisIssued, GenesisCharacters, PropertyCollection, Seed} from "../src/GenesisAssets.sol";
 import {MockDollar, MockSource} from "./Fixtures.sol";
 
 interface Vm {
@@ -47,7 +47,8 @@ contract GenesisTest {
     Treasury private treasury;
     Seed private seed;
     GenesisCharacters private characters;
-    GenesisProperties private properties;
+    PropertyCollection private houses;
+    PropertyCollection private farms;
     address private constant ALICE = address(0xA11CE);
     Genesis.Category private constant CHARACTER = Genesis.Category.Character;
     Genesis.Category private constant HOUSE = Genesis.Category.House;
@@ -65,7 +66,8 @@ contract GenesisTest {
         treasury = game.treasury();
         seed = game.seed();
         characters = game.characters();
-        properties = game.properties();
+        houses = game.houses();
+        farms = game.farms();
     }
 
     function _approve(address player, MockDollar token) private {
@@ -168,7 +170,7 @@ contract GenesisTest {
         vm.expectRevert(GenesisIssued.NotIssuer.selector);
         characters.mint(ALICE, 0);
         vm.expectRevert(GenesisIssued.NotIssuer.selector);
-        properties.mint(ALICE, 1000);
+        houses.mint(ALICE, 0);
         vm.stopPrank();
         treasury.withdraw(dollar, ALICE, 1e6);
         assert(dollar.balanceOf(ALICE) == 2e6);
@@ -195,7 +197,7 @@ contract GenesisTest {
         vm.expectRevert(Genesis.NotReady.selector);
         game.claim(HOUSE);
         vm.stopPrank();
-        assert(properties.balanceOf(ALICE, 1002) == 1);
+        assert(houses.balanceOf(ALICE, 2) == 1);
     }
 
     function testReceiverRetryKeepsFounderZero() public {
@@ -256,8 +258,8 @@ contract GenesisTest {
             game.claim(HOUSE);
             game.claim(FARM);
             vm.stopPrank();
-            assert(properties.balanceOf(player, i < 6 ? 1000 : (i < 8 ? 1001 : 1002)) == 1);
-            assert(properties.balanceOf(player, i < 2 ? 2000 : (i < 4 ? 2001 : 2002)) == 1);
+            assert(houses.balanceOf(player, i < 6 ? 0 : (i < 8 ? 1 : 2)) == 1);
+            assert(farms.balanceOf(player, i < 2 ? 0 : (i < 4 ? 1 : 2)) == 1);
         }
     }
 }

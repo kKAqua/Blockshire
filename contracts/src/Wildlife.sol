@@ -7,12 +7,13 @@ import {IRandomSource} from "./Genesis.sol";
 import {Homestead} from "./Homestead.sol";
 import {Bestiary} from "./Bestiary.sol";
 import {Outflow} from "./Outflow.sol";
+import {Traits, ReadableAsset} from "./Traits.sol";
 import {Ranch} from "./Ranch.sol";
 import {WorldClock} from "./WorldClock.sol";
 
 /// @notice A wallet reserves one pet slot from scouting until loss, expiry, or successful claim.
 /// @dev An adapter must key requests by consumer and id. Replays must serve the SAME random word.
-contract Wildlife is Ranch, ERC721, Outflow {
+contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
     using SafeERC20 for IERC20;
 
     enum Stage {
@@ -79,13 +80,17 @@ contract Wildlife is Ranch, ERC721, Outflow {
     event Tamed(address indexed player, uint256 indexed tokenId, uint8 species, uint32 generation);
     event Recycled(address indexed player, uint256 indexed tokenId, uint256 amount);
 
-    constructor(Homestead farm, IRandomSource randomSource) Ranch(farm) ERC721("Blockshire Pets", "BSP") {
+    constructor(Homestead farm, IRandomSource randomSource)
+        Ranch(farm)
+        ERC721("BlockShire Pets", "BSP")
+        ReadableAsset(address(farm.admission()))
+    {
         if (address(randomSource).code.length == 0) revert WrongSource();
         source = randomSource;
     }
 
-    function _baseURI() internal view override returns (string memory) {
-        return home.displayURI(3);
+    function tokenURI(uint256 id) public view override returns (string memory) {
+        return _metadata(id);
     }
 
     /// @notice Future editions keep the roster and rules. A visit snapshots its edition before the roll.
@@ -180,7 +185,8 @@ contract Wildlife is Ranch, ERC721, Outflow {
         home.takeItem(msg.sender, 4000 + uint256(food.crop), food.units);
         if (food.extraUnits != 0) home.takeItem(msg.sender, 4000 + uint256(food.extra), food.extraUnits);
         (, uint16 chance,,) = Bestiary.stats(_tier(visit.species));
-        visit.chance = home.raceOf(msg.sender) == 8 ? uint16(uint256(chance) * 115 / 100) : chance;
+        visit.chance =
+            uint16(uint256(chance) * Traits.multiplier(home.raceOf(msg.sender), Traits.Effect.Taming) / Traits.BASE);
         visit.stage = Stage.Feeding;
         emit Fed(msg.sender, visit.species, ++visit.attempts, visit.chance);
         return _request(visit);

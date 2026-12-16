@@ -82,13 +82,13 @@ contract GenesisDemo {
         }
         require(game.seed().balanceOf(player) == 1_000 ether);
         require(game.characters().balanceOf(player) == 1);
-        require(game.properties().balanceOf(player, word == 0 ? 1000 : 1002) == 1);
-        require(game.properties().balanceOf(player, word == 0 ? 2000 : 2002) == 1);
+        require(game.houses().balanceOf(player, word == 0 ? 0 : 2) == 1);
+        require(game.farms().balanceOf(player, word == 0 ? 0 : 2) == 1);
         Homestead farm = game.homestead();
         (,,,,, uint256 founder) = game.draws(game.requestOf(player, Genesis.Category.Character));
         farm.equip(AssetRegistry.Kind.Character, founder);
-        farm.equip(AssetRegistry.Kind.House, word == 0 ? 1000 : 1002);
-        farm.equip(AssetRegistry.Kind.Farm, word == 0 ? 2000 : 2002);
+        farm.equip(AssetRegistry.Kind.House, word == 0 ? 0 : 2);
+        farm.equip(AssetRegistry.Kind.Farm, word == 0 ? 0 : 2);
         game.seed().approve(address(farm), 5 ether);
         farm.buy(3000, 1);
         vm.stopPrank();

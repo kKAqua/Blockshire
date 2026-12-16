@@ -34,8 +34,8 @@ contract MythicTest is FarmScenario {
             home.redeem(0, 250);
             vm.stopPrank();
         }
-        assert(home.harvests(ALICE, 2000) == 2000 && game.seed().balanceOf(ALICE) == 1000 ether);
-        emit log_named_uint("Wheat harvests", home.harvests(ALICE, 2000));
+        assert(home.harvests(ALICE, 0) == 2000 && game.seed().balanceOf(ALICE) == 1000 ether);
+        emit log_named_uint("Wheat harvests", home.harvests(ALICE, 0));
     }
 
     function _produce() private {
@@ -58,7 +58,7 @@ contract MythicTest is FarmScenario {
         uint256 day = (earliest - epoch + 899) / 900;
         bool found;
         for (uint256 i; i < 360; ++i) {
-            (,, bool afterRain) = home.worldAt(2000, epoch + (day + i) * 900);
+            (,, bool afterRain) = home.worldAt(0, epoch + (day + i) * 900);
             if (afterRain) {
                 vm.roll(epoch + (day + i) * 900);
                 found = true;
@@ -152,6 +152,8 @@ contract MythicTest is FarmScenario {
         _sow(BOB, 0, 0);
         vm.roll(vm.getBlockNumber() + 100);
         (Homestead.Bed memory bed,) = home.inspect(BOB, 0);
+        (uint256 rate, uint256 pets,,,) = home.activeEffects(BOB);
+        assert(rate == 12750 && pets == 2750 && wild.traits(pet).bonusBps == 2500);
         assert(bed.clock.progress == 1275000 && wild.boost(ALICE) == 0);
         emit log_named_uint("Void progress after 100 blocks in ten-thousandths", bed.clock.progress);
     }

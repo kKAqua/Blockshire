@@ -32,7 +32,7 @@ npm run round -- use local ui-001
 | verify / use | 核验链 ID、轮次 ID、ABI 校验和、合约代码和依赖地址。use 校验后替换当前清单。均不签名。 |
 | npm run test:rounds | 自动启动隔离的临时 Anvil，验证重复部署、旧请求、重置后地址复用、损坏清单和双钱包部分成交。退出时清理。 |
 
-试玩农户装配角色 0、小木屋 1000 和平原 2000。地块 0 已收割，1 待收割，2 已浇水施肥，3 刚播种。农户持有 979 SEED，挂出 3 份小麦，每份 3 SEED。买家持有 1,000 SEED。Anvil 默认按交易出块，后续测试可用 `cast rpc --rpc-url http://127.0.0.1:8545 anvil_mine 0x78` 手动推进。仅限本地，运营钱包可调用 Wrapper.answer(key,word) 传入指定随机值。测试钱包不可用于公链。
+试玩农户装配角色 #0、小木屋 #0 和平原 #0。地块 0 已收割，1 待收割，2 已浇水施肥，3 刚播种。农户持有 979 SEED，挂出 3 份小麦，每份 3 SEED。买家持有 1,000 SEED。Anvil 默认按交易出块，后续测试可用 `cast rpc --rpc-url http://127.0.0.1:8545 anvil_mine 0x78` 手动推进。仅限本地，运营钱包可调用 Wrapper.answer(key,word) 传入指定随机值。测试钱包不可用于公链。
 
 ### UI 读取约定
 
@@ -100,7 +100,7 @@ Use Node 22+, npm, Foundry and tar. In `contracts/` run `npm ci --ignore-scripts
 
 - `check` checks the RPC. `list` reads local records, marking the active tag with an asterisk.
 - `deploy` reserves a fresh tag, sends transactions and activates only after validation. Use 1–40 lowercase letters, digits, underscores or hyphens, starting with a letter or digit.
-- `prepare` spends two seats in the active fresh local round. It uses Anvil accounts 1 and 2, counting from zero, and advances the whole chain by this round’s Plains wheat duration. The farmer equips founder 0, cottage 1000 and Plains 2000. Plots 0–3 show a harvested plot, ripe wheat, tended wheat and fresh planting. The farmer has 979 SEED and lists three wheat at 3 SEED each. The buyer has 1,000 SEED. Anvil mines on demand. Advance with `cast rpc --rpc-url http://127.0.0.1:8545 anvil_mine 0x78`. The local operator supplies deterministic values via Wrapper.answer(key,word). Never use these accounts on public networks.
+- `prepare` spends two seats in the active fresh local round. It uses Anvil accounts 1 and 2, counting from zero, and advances the whole chain by this round’s Plains wheat duration. The farmer equips founder #0, cottage #0 and Plains #0. Plots 0–3 show a harvested plot, ripe wheat, tended wheat and fresh planting. The farmer has 979 SEED and lists three wheat at 3 SEED each. The buyer has 1,000 SEED. Anvil mines on demand. Advance with `cast rpc --rpc-url http://127.0.0.1:8545 anvil_mine 0x78`. The local operator supplies deterministic values via Wrapper.answer(key,word). Never use these accounts on public networks.
 - `verify` checks chain, round ID, ABI checksum, bytecode hashes and contract wiring. `use` also replaces the current manifest. Both are read-only on-chain.
 - `npm run test:rounds` starts and cleans up temporary Anvil instances. Tests cover isolation, pending requests, address reuse after reset, invalid manifests and a partial fill.
 

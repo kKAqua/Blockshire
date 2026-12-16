@@ -5,6 +5,7 @@ import {FarmScenario} from "./FarmScenario.sol";
 import {WorldClock} from "../src/WorldClock.sol";
 import {AssetRegistry} from "../src/AssetRegistry.sol";
 import {Homestead} from "../src/Homestead.sol";
+import {Metadata} from "../src/Metadata.sol";
 import {Genesis} from "../src/Genesis.sol";
 
 contract WorldClockTest is FarmScenario {
@@ -59,11 +60,11 @@ contract WorldClockTest is FarmScenario {
 
     function testWeatherStableThroughDayAndAcrossSameClimate() public {
         home.openSeries(AssetRegistry.Kind.Farm, address(this), 1);
-        home.registerProperty(2100, AssetRegistry.Kind.Farm, 2, AssetRegistry.Climate.Plains);
+        home.registerProperty(AssetRegistry.Kind.Farm, 2, AssetRegistry.Climate.Plains);
         uint256 start = home.epochBlock();
         for (uint256 d; d < 360; ++d) {
-            (WorldClock.Calendar memory c, WorldClock.Weather w, bool afterRain) = home.worldAt(2000, start + d * 900);
-            (, WorldClock.Weather later, bool laterAfterRain) = home.worldAt(2100, start + d * 900 + 899);
+            (WorldClock.Calendar memory c, WorldClock.Weather w, bool afterRain) = home.worldAt(0, start + d * 900);
+            (, WorldClock.Weather later, bool laterAfterRain) = home.worldAt(3, start + d * 900 + 899);
             assert(c.dayIndex == d && w == later && afterRain == laterAfterRain);
             if (d == 0) {
                 assert(!afterRain);
@@ -81,7 +82,7 @@ contract WorldClockTest is FarmScenario {
         vm.expectRevert(AssetRegistry.InvalidProperty.selector);
         home.worldAt(9999, start);
         vm.roll(start + 450);
-        (WorldClock.Calendar memory night,,) = home.currentWorld(2000);
+        (WorldClock.Calendar memory night,,) = home.currentWorld(0);
         assert(night.night);
     }
 
@@ -94,25 +95,26 @@ contract WorldClockTest is FarmScenario {
         home.equip(AssetRegistry.Kind.Character, 0);
         home.buy(3000, 1);
         home.plant(0, 0);
+        address actor = address(game.characters());
         vm.expectRevert();
-        home.setDisplayURI(0, "ipfs://unauthorized/");
+        game.setImageURI(actor, 0, "ipfs://unauthorized/");
         vm.stopPrank();
         (Homestead.Bed memory before,) = home.inspect(ALICE, 0);
-        (, WorldClock.Weather wBefore,) = home.currentWorld(2000);
-        home.setDisplayURI(0, "ipfs://example/");
-        home.setDisplayURI(1, "ipfs://example/{id}.json");
-        home.setDisplayURI(2, "ipfs://items/{id}.json");
-        home.setDisplayURI(3, "ipfs://pets/");
-        vm.expectRevert(Homestead.InvalidCollection.selector);
-        home.setDisplayURI(4, "ipfs://invalid/");
-        assert(keccak256(bytes(game.characters().tokenURI(0))) == keccak256("ipfs://example/0"));
-        assert(keccak256(bytes(game.properties().uri(2000))) == keccak256("ipfs://example/{id}.json"));
-        assert(keccak256(bytes(home.items().uri(3000))) == keccak256("ipfs://items/{id}.json"));
+        (, WorldClock.Weather wBefore,) = home.currentWorld(0);
+        game.setImageURI(actor, 0, "ipfs://example/0.png");
+        game.setImageURI(address(game.houses()), 0, "ipfs://houses/0.png");
+        game.setImageURI(address(game.farms()), 0, "ipfs://farms/0.png");
+        game.setImageURI(address(home.items()), 3000, "ipfs://items/3000.png");
+        vm.expectRevert(Metadata.UnknownCollection.selector);
+        game.setImageURI(address(this), 0, "ipfs://invalid/");
+        assert(keccak256(bytes(game.imageURI(actor, 0))) == keccak256("ipfs://example/0.png"));
+        assert(keccak256(bytes(game.farms().uri(0))) != keccak256(bytes(game.houses().uri(0))));
+        assert(bytes(home.items().uri(3000)).length > 30);
         (uint256 edition, uint256 race) = game.characters().identity(0);
         assert(edition == 1 && race == 0 && home.raceOf(ALICE) == 0);
-        (,, AssetRegistry.Climate climate) = home.propertyInfo(2000);
+        (,, AssetRegistry.Climate climate) = home.propertyInfo(AssetRegistry.Kind.Farm, 0);
         assert(climate == AssetRegistry.Climate.Plains && home.duration(0, climate) == 79_200);
-        (, WorldClock.Weather wAfter,) = home.currentWorld(2000);
+        (, WorldClock.Weather wAfter,) = home.currentWorld(0);
         assert(wBefore == wAfter);
         vm.roll(vm.getBlockNumber() + 100);
         (Homestead.Bed memory afterUpdate,) = home.inspect(ALICE, 0);

@@ -5,7 +5,7 @@ export const wrapper = '0x7a1BaC17Ccc5b313516C5E16fb24f7659aA5ebed'
 export const files = {
   RoundRandomness: 'RoundRandomness', Genesis: 'Genesis', Homestead: 'Homestead',
   Wildlife: 'Wildlife', Marketplace: 'Marketplace', Seed: 'GenesisAssets',
-  GenesisCharacters: 'GenesisAssets', GenesisProperties: 'GenesisAssets',
+  GenesisCharacters: 'GenesisAssets', Houses: 'GenesisAssets', Farms: 'GenesisAssets',
   FarmItems: 'GenesisAssets', Treasury: 'Admission', MockUSDC: 'TestDollar', MockUSDT: 'TestDollar'
 }
 export function check(ok, message) { if (!ok) throw Error(message) }
@@ -23,20 +23,39 @@ export async function network(provider, profile) {
 
 const links = {
   Genesis: { source: 'RoundRandomness', homestead: 'Homestead', characters: 'GenesisCharacters',
-    properties: 'GenesisProperties', treasury: 'Treasury', seed: 'Seed' },
+    houses: 'Houses', farms: 'Farms', treasury: 'Treasury', seed: 'Seed' },
   Homestead: { admission: 'Genesis', wildlife: 'Wildlife', items: 'FarmItems', currency: 'Seed',
-    characters: 'GenesisCharacters', properties: 'GenesisProperties', shop: 'Treasury' },
-  Wildlife: { home: 'Homestead', source: 'RoundRandomness' },
+    characters: 'GenesisCharacters', houses: 'Houses', farms: 'Farms', shop: 'Treasury' },
+  Wildlife: { home: 'Homestead', source: 'RoundRandomness', reader: 'Genesis' },
   RoundRandomness: { genesis: 'Genesis', wildlife: 'Wildlife', i_vrfV2PlusWrapper: 'Wrapper' },
   Marketplace: { game: 'Genesis', pets: 'Wildlife', items: 'FarmItems', seed: 'Seed',
-    treasury: 'Treasury', characters: 'GenesisCharacters', properties: 'GenesisProperties' },
-  Seed: { issuer: 'Genesis' }, FarmItems: { issuer: 'Homestead' },
-  GenesisProperties: { issuer: 'Homestead' }, GenesisCharacters: { issuer: 'Homestead' }
+    treasury: 'Treasury', characters: 'GenesisCharacters', houses: 'Houses', farms: 'Farms' },
+  Seed: { issuer: 'Genesis' }, FarmItems: { issuer: 'Homestead', reader: 'Genesis' },
+  Houses: { issuer: 'Homestead', reader: 'Genesis' }, Farms: { issuer: 'Homestead', reader: 'Genesis' },
+  GenesisCharacters: { issuer: 'Homestead', reader: 'Genesis' }
 }
 
-async function codeHashes(provider, addresses) {
+// Older, already deployed manifests keep their original addresses and ABI.
+// Only a read-only selection may use this path. All new builds require five collections.
+function oldLinks() {
+  const old = JSON.parse(JSON.stringify(links))
+  delete old.Houses
+  delete old.Farms
+  old.GenesisProperties = { issuer: 'Homestead' }
+  for (const key of ['GenesisCharacters', 'FarmItems', 'Wildlife']) delete old[key].reader
+  for (const key of ['Genesis', 'Homestead', 'Marketplace']) {
+    delete old[key].houses
+    delete old[key].farms
+    old[key].properties = 'GenesisProperties'
+  }
+  return old
+}
+
+async function codeHashes(provider, addresses, legacy = false) {
   const result = {}
-  for (const name of [...Object.keys(files), 'Wrapper']) {
+  const keys = Object.keys(files)
+  const names = legacy ? [...keys.filter(n => n !== 'Houses' && n !== 'Farms'), 'GenesisProperties'] : keys
+  for (const name of [...names, 'Wrapper']) {
     const code = await provider.getCode(addresses[name])
     check(code !== '0x', 'No deployed code for ' + name)
     result[name] = keccak256(code)
@@ -49,11 +68,21 @@ export async function verifyLive(provider, profile, m, abis) {
   check(profile === 'local' || a.Wrapper === wrapper, 'Wrong Base Sepolia wrapper')
   const contract = name => new Contract(a[name], abis[name], provider)
   check(await contract('RoundRandomness').roundId() === m.roundId, 'Stale round ID')
-  const hashes = await codeHashes(provider, a)
+  const legacy = !!a.GenesisProperties && !a.Houses && !a.Farms && !!abis.GenesisProperties
+  const hashes = await codeHashes(provider, a, legacy)
+  if (!legacy) {
+    const collections = ['GenesisCharacters', 'Houses', 'Farms', 'Wildlife', 'FarmItems']
+    check(new Set(collections.map(name => a[name].toLowerCase())).size === 5, 'Collections must be distinct')
+    check(!(await contract('Houses').isFarm()) && await contract('Farms').isFarm(), 'Collection kind mismatch')
+    for (const name of collections) {
+      const standard = ['GenesisCharacters', 'Wildlife'].includes(name) ? '0x80ac58cd' : '0xd9b67a26'
+      check(await contract(name).supportsInterface(standard), 'Unexpected token standard for ' + name)
+    }
+  }
   for (const [name, digest] of Object.entries(hashes)) {
     check(digest === m.codeHashes[name], 'Runtime code changed at ' + name)
   }
-  for (const [name, pairs] of Object.entries(links)) {
+  for (const [name, pairs] of Object.entries(legacy ? oldLinks() : links)) {
     const client = contract(name)
     for (const [getter, target] of Object.entries(pairs)) {
       check(await client[getter]() === a[target], name + '.' + getter + ' mismatch')
@@ -120,7 +149,7 @@ async function gameAddresses(a, game) {
 }
 async function homeAddresses(a, home) {
   Object.assign(a,{FarmItems:await home.items(),GenesisCharacters:await home.characters(),
-    GenesisProperties:await home.properties()})
+    Houses:await home.houses(),Farms:await home.farms()})
 }
 
 // Rebuild a prefix using canonical receipts and exact constructor inputs.

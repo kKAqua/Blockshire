@@ -8,9 +8,7 @@ import {ERC1155} from "@openzeppelin/contracts/token/ERC1155/ERC1155.sol";
 
 import {Outflow, Tracked1155} from "./Outflow.sol";
 
-interface IDisplayRegistry {
-    function displayURI(uint8 collection) external view returns (string memory);
-}
+import {ReadableAsset} from "./Traits.sol";
 
 interface IEquipmentHooks {
     function characterDeparted(address from, uint256 tokenId) external;
@@ -37,7 +35,7 @@ contract Seed is ERC20, GenesisIssued {
     }
 }
 
-contract GenesisCharacters is ERC721, GenesisIssued, Outflow {
+contract GenesisCharacters is ERC721, GenesisIssued, Outflow, ReadableAsset {
     struct Identity {
         uint32 generation;
         uint8 race;
@@ -47,10 +45,10 @@ contract GenesisCharacters is ERC721, GenesisIssued, Outflow {
     uint256 public nextCharacter = 13;
     error InvalidIdentity();
 
-    constructor() ERC721("Blockshire Characters", "BSG") {}
+    constructor(address game) ERC721("BlockShire Characters", "BSG") ReadableAsset(game) {}
 
-    function _baseURI() internal view override returns (string memory) {
-        return IDisplayRegistry(issuer).displayURI(0);
+    function tokenURI(uint256 id) public view override returns (string memory) {
+        return _metadata(id);
     }
 
     function mint(address player, uint256 tokenId) external onlyIssuer {
@@ -81,11 +79,24 @@ contract GenesisCharacters is ERC721, GenesisIssued, Outflow {
     }
 }
 
-contract GenesisProperties is Tracked1155, GenesisIssued {
-    constructor() ERC1155("") {}
+/// @notice Two deployments, each with its own balances, approvals, metadata and outflow versions.
+contract PropertyCollection is Tracked1155, GenesisIssued, ReadableAsset {
+    bool public immutable isFarm;
 
-    function uri(uint256) public view override returns (string memory) {
-        return IDisplayRegistry(issuer).displayURI(1);
+    constructor(address game, bool farm) ERC1155("") ReadableAsset(game) {
+        isFarm = farm;
+    }
+
+    function name() external view returns (string memory) {
+        return isFarm ? "BlockShire Farms" : "BlockShire Houses";
+    }
+
+    function symbol() external view returns (string memory) {
+        return isFarm ? "BSF" : "BSH";
+    }
+
+    function uri(uint256 id) public view override returns (string memory) {
+        return _metadata(id);
     }
 
     function mint(address player, uint256 id) external onlyIssuer {
@@ -99,11 +110,13 @@ contract GenesisProperties is Tracked1155, GenesisIssued {
     }
 }
 
-contract FarmItems is Tracked1155, GenesisIssued {
-    constructor() ERC1155("") {}
+contract FarmItems is Tracked1155, GenesisIssued, ReadableAsset {
+    string public constant name = "BlockShire Items";
+    string public constant symbol = "BSI";
+    constructor(address game) ERC1155("") ReadableAsset(game) {}
 
-    function uri(uint256) public view override returns (string memory) {
-        return IDisplayRegistry(issuer).displayURI(2);
+    function uri(uint256 id) public view override returns (string memory) {
+        return _metadata(id);
     }
 
     function issue(address player, uint256 id, uint256 amount) external onlyIssuer {

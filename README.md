@@ -3,6 +3,8 @@
 像素风全链农场养成游戏。  
 A pixel-art, fully on-chain farming game.
 
+[五个系列与链上加成 · Collections](contracts/QA-002.md#collections) · [NFT 素材库 · Metadata](https://github.com/kKAqua/Blockshire/tree/master/art/qa-002/nft) · [中文白皮书](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#onchain-traits) · [English](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.en.md#onchain-traits)
+
 [QA-002 牧场合约 · Ranch](contracts/src/Ranch.sol) · [接口与验证 · Integration](contracts/QA-002.md) · [QA-002 测试 · Tests](contracts/test/Ranch.t.sol)
 
 [QA-001 合约基线 · Baseline](https://github.com/kKAqua/Blockshire/tree/contracts/genesis-local-v1/contracts/src) · [QA-001 测试 · Tests](https://github.com/kKAqua/Blockshire/tree/contracts/genesis-local-v1/contracts) · [PR #1](https://github.com/kKAqua/Blockshire/pull/1)

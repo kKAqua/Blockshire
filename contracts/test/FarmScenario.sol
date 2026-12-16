@@ -52,7 +52,7 @@ abstract contract FarmScenario {
         uint256 id = game.requestDraw(Genesis.Category.Farm);
         source.deliver(game, id, roll);
         game.claim(Genesis.Category.Farm);
-        home.equip(AssetRegistry.Kind.Farm, roll == 0 ? 2000 : roll == 99 ? 2002 : 2001);
+        home.equip(AssetRegistry.Kind.Farm, roll == 0 ? 0 : roll == 99 ? 2 : 1);
         game.seed().approve(address(home), type(uint256).max);
         vm.stopPrank();
     }
@@ -62,8 +62,8 @@ abstract contract FarmScenario {
         home.buy(3000, count);
         for (uint256 i; i < count; ++i) {
             home.plant(0, 0);
-            (,,, uint256 farm) = home.equipped(player);
-            (,, AssetRegistry.Climate climate) = home.propertyInfo(farm);
+            (,,, uint256 farm,,) = home.equipped(player);
+            (,, AssetRegistry.Climate climate) = home.propertyInfo(AssetRegistry.Kind.Farm, farm);
             vm.roll(vm.getBlockNumber() + home.duration(0, climate));
             home.harvest(0);
         }

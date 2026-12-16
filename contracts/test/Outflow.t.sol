@@ -3,7 +3,7 @@ pragma solidity 0.8.30;
 
 import {FarmScenario} from "./FarmScenario.sol";
 import {Genesis} from "../src/Genesis.sol";
-import {GenesisCharacters, GenesisProperties, FarmItems} from "../src/GenesisAssets.sol";
+import {GenesisCharacters, PropertyCollection, FarmItems} from "../src/GenesisAssets.sol";
 import {Equipment} from "../src/Equipment.sol";
 
 contract OutflowTest is FarmScenario {
@@ -31,13 +31,13 @@ contract OutflowTest is FarmScenario {
     }
 
     function testRejectedFarmTransferDoesNotChangeVersion() public {
-        GenesisProperties property = game.properties();
+        PropertyCollection property = game.farms();
         _sow(ALICE, 0, 0);
         vm.startPrank(ALICE);
         vm.expectRevert(Equipment.FarmInUse.selector);
-        property.safeTransferFrom(ALICE, BOB, 2000, 1, "");
+        property.safeTransferFrom(ALICE, BOB, 0, 1, "");
         vm.stopPrank();
-        assert(property.outflow(ALICE, 2000) == 0);
+        assert(property.outflow(ALICE, 0) == 0);
     }
 
     function testFounderZeroTransferOutAndBack() public {

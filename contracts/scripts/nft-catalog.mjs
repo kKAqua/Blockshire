@@ -1,0 +1,141 @@
+// Build display files from the actual QA-002 game running in an isolated test round.
+// Inputs from the art repository provide only names and image paths.
+import assert from 'node:assert/strict'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+
+const artRevision = 'ca273b212751c7f9ff7480c5053c60289d517b92'
+const categories = ['Character','House','Farm','Pet','Seed','Crop','Livestock','Product','Fertilizer']
+const effects = ['None','Growth','First watering','Fertilizing','Coastal growth','Taming','Pet amplifier','Fertilizer credit']
+const conditions = [
+  'No active bonus',
+  'Added to crop growth rate while equipped',
+  'Relative increase to the first watering credit while equipped',
+  'Relative increase to the fertilizer credit while equipped',
+  'Added to crop growth rate while equipped on a Coast farm',
+  'Relative increase to taming chance at feeding while equipped',
+  'Relative increase to the sum of held pet bonuses while equipped',
+  'Base progress credit on use'
+]
+const climates = ['Plains','Coast','Highlands']
+const range = n => Array.from({length:n},(_,i)=>i)
+const padded = id => id.toString(16).padStart(64,'0')
+const json = path => JSON.parse(readFileSync(path,'utf8'))
+const bytes = v => JSON.stringify(v,null,2)+'\n'
+
+export async function catalog(c,addresses,artDir,out) {
+  const records = []
+  const {Genesis:game,Homestead:home,Wildlife:wild} = c
+  const types = {
+    GenesisCharacters:range(13), Houses:range(3), Farms:range(3),
+    FarmItems:[...range(16).flatMap(i=>[3000+i,4000+i]),...range(11).flatMap(i=>[5000+i,6000+i]),7000].sort((a,b)=>a-b),
+    Wildlife:range(15).map(i=>i+1)
+  }
+  for (const [collection,ids] of Object.entries(types)) {
+    for (const id of ids) {
+      const pet = collection==='Wildlife'
+      const standard = pet || collection==='GenesisCharacters' ? 'ERC-721' : 'ERC-1155'
+      const attributes = []
+      const add = (trait_type,value) => {
+        assert.notEqual(value,undefined,trait_type)
+        attributes.push({trait_type,value:typeof value==='bigint' ? Number(value) : value})
+      }
+      let category,variant,gen,climate,effect,bonus
+      const tier = (id-1)%5+1
+      if (pet) {
+        // These are species, never hypothetical ERC-721 IDs.
+        category = 'Pet'
+        variant = id
+        gen = await wild.generation()
+        climate = 0
+        effect = 1
+        bonus = (await wild.stats(tier)).bonus
+      } else {
+        const t = await game.assetTraits(addresses[collection],id)
+        assert.deepEqual([...t],[...await c[collection].traits(id)])
+        category = categories[Number(t.category)]
+        variant = Number(t.variant)
+        gen = t.generation
+        climate = Number(t.climate)
+        effect = Number(t.effect)
+        bonus = t.bonusBps
+        const uri = await c[collection][standard==='ERC-721'?'tokenURI':'uri'](id)
+        assert.ok(uri.startsWith('data:application/json;base64,'))
+        const doc = JSON.parse(Buffer.from(uri.split(',')[1],'base64'))
+        const value = k => doc.attributes.find(a=>a.trait_type===k)?.value
+        assert.equal(value('Generation'),t.generationLabel)
+        assert.equal(value('Effect') ?? 'None',effects[effect])
+        assert.equal(value('Bonus (bps)') ?? 0,Number(bonus))
+      }
+      assert.equal(gen,1n)
+      add('Generation',await game.generationLabel(gen))
+      add('Category',category)
+      add('Variant',String(variant))
+      add('Standard',standard)
+      if (category==='Character') add('Race',await home.raceName(variant))
+      if (climate) add('Climate',climates[climate-1])
+      if (pet) {
+        add('Species','M'+String(id).padStart(3,'0'))
+        add('Origin',climates[Math.floor((id-1)/5)])
+        add('Rarity',['Common','Rare','Epic','Legendary','Mythic'][tier-1])
+      }
+      add('Effect',effects[effect])
+      add('Bonus (bps)',bonus)
+      add('Condition',pet ? 'Added to crop growth rate while held' : conditions[effect])
+      if (category==='Seed' || category==='Livestock') {
+        const seed = category==='Seed'
+        const spec = seed ? await home.crops(variant) : await wild.breeds(variant)
+        add('Base duration (blocks)',seed ? spec.baseBlocks : spec.blocks)
+        if (seed) {
+          add('Base harvest (units)',spec.units)
+          add('Water interval (blocks)',await home.waterInterval(variant))
+        } else {
+          add('Feed item ID',4000+Number(spec.food))
+          add('Feed units',spec.amount)
+          add('Feed interval (blocks)',await wild.feedInterval(variant))
+        }
+        for (const [i,region] of climates.entries()) {
+          const factor = spec[region.toLowerCase()]
+          const blocks = factor===0n ? 'Unavailable' : seed ? await home.duration(variant,i+1) : await wild.cycle(variant,i+1)
+          add(region+' duration (blocks)',blocks)
+        }
+      }
+      const file = pet ? gen+'/'+id : standard==='ERC-721' ? String(id) : padded(id)
+      records.push({collection,id,category,standard,attributes,path:'metadata/'+collection+'/'+file+'.json'})
+    }
+  }
+  assert.equal(new Set(records.map(r=>r.path)).size,89)
+  if (!artDir) {
+    assert.ok(!out,'Set BLOCKSHIRE_ART to the master checkout art directory')
+    return
+  }
+  const art = json(join(artDir,'qa-002/manifest.json'))
+  const legacy = json(join(artDir,'game-v1/manifest.json'))
+  const images = {...legacy.runtime,...legacy.extras}
+  const files = new Map()
+  const index = {round:'QA-002',generation:1,artRevision,entries:[]}
+  for (const {collection,id,category,standard,attributes,path} of records) {
+    const kind = {GenesisCharacters:'character',Houses:'house',Farms:'farm',Wildlife:'pet',FarmItems:'item'}[collection]
+    const artId = id + (kind==='house' ? 1000 : kind==='farm' ? 2000 : 0)
+    const entry = legacy.nft.entries.find(e=>e.kind===kind && e.id===artId)
+    assert.ok(entry,collection+' '+id)
+    const {name,nameZh} = entry
+    const imagePath = (kind==='item'||kind==='pet') ? 'game-v1/'+images[entry.image].path
+      : 'qa-002/'+art[kind+'s'].find(e=>e.id===artId).portrait
+    assert.match(imagePath,/^[a-z0-9_/-]+\.(webp|png)$/i)
+    const image = 'https://raw.githubusercontent.com/kKAqua/Blockshire/'+artRevision+'/art/'+imagePath
+    const description = name===nameZh ? 'BlockShire · Genesis · '+name : 'BlockShire · '+name+' · '+nameZh
+    files.set(path,bytes({name,description,image,attributes}))
+    index.entries.push({collection,standard,...(kind==='pet'?{species:id}:{tokenId:id}),category,name,nameZh,path,imagePath})
+  }
+  files.set('index.json',bytes(index))
+  if (out) mkdirSync(out)
+  for (const [rel,data] of files) {
+    if (out) {
+      mkdirSync(dirname(join(out,rel)),{recursive:true})
+      writeFileSync(join(out,rel),data,{flag:'wx'})
+    } else {
+      assert.equal(readFileSync(join(artDir,'qa-002/nft',rel),'utf8'),data,rel)
+    }
+  }
+}

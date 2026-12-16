@@ -87,7 +87,7 @@ abstract contract WorldClock is Equipment {
         view
         returns (Calendar memory calendar, Weather weather, bool clearedAfterRain)
     {
-        Property memory farm = propertyInfo[farmId];
+        Property memory farm = propertyInfo[Kind.Farm][farmId];
         if (farm.kind != Kind.Farm || farm.generation == 0) revert InvalidProperty();
         calendar = calendarAt(height);
         weather = weatherForDay(farm.climate, calendar.dayIndex);

@@ -10,6 +10,8 @@ abstract contract Equipment is AssetRegistry, IEquipmentHooks {
         uint256 character;
         uint256 house;
         uint256 farm;
+        bool hasHouse;
+        bool hasFarm;
     }
 
     mapping(address => Loadout) public equipped;
@@ -35,11 +37,16 @@ abstract contract Equipment is AssetRegistry, IEquipmentHooks {
             current.hasCharacter = true;
             current.character = id;
         } else {
-            if (propertyInfo[id].kind != kind || properties.balanceOf(msg.sender, id) == 0) revert MissingAsset();
+            if (
+                propertyInfo[kind][id].generation == 0
+                    || (kind == Kind.House ? houses : farms).balanceOf(msg.sender, id) == 0
+            ) revert MissingAsset();
             if (kind == Kind.House) {
+                current.hasHouse = true;
                 current.house = id;
             } else {
                 if (current.farm != id && _inUse(msg.sender)) revert FarmInUse();
+                current.hasFarm = true;
                 current.farm = id;
             }
         }
@@ -57,9 +64,11 @@ abstract contract Equipment is AssetRegistry, IEquipmentHooks {
             current.hasCharacter = false;
             delete current.character;
         } else if (kind == Kind.House) {
+            current.hasHouse = false;
             delete current.house;
         } else {
             if (_inUse(player)) revert FarmInUse();
+            current.hasFarm = false;
             delete current.farm;
         }
         emit SlotChanged(player, kind, false, 0);
@@ -72,10 +81,19 @@ abstract contract Equipment is AssetRegistry, IEquipmentHooks {
     }
 
     function propertiesDeparted(address from) external {
-        if (msg.sender != address(properties)) revert InvalidHook();
         Loadout storage current = equipped[from];
-        if (current.house != 0 && properties.balanceOf(from, current.house) == 0) _clear(from, Kind.House);
-        if (current.farm != 0 && properties.balanceOf(from, current.farm) == 0) _clear(from, Kind.Farm);
+        if (msg.sender == address(houses)) {
+            if (current.hasHouse && houses.balanceOf(from, current.house) == 0) _clear(from, Kind.House);
+        } else if (msg.sender == address(farms)) {
+            if (current.hasFarm && farms.balanceOf(from, current.farm) == 0) _clear(from, Kind.Farm);
+        } else {
+            revert InvalidHook();
+        }
+    }
+
+    function _climate(address player) internal view returns (Climate) {
+        Loadout storage current = equipped[player];
+        return current.hasFarm ? propertyInfo[Kind.Farm][current.farm].climate : Climate.None;
     }
 
     function _inUse(address player) internal view virtual returns (bool);

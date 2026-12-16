@@ -14,7 +14,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { Contract, JsonRpcProvider, parseEther } from 'ethers'
 import { deployRound, selectRound, directory, json, network } from './rounds.mjs'
 
-async function setup(t, rehearsal = false) {
+async function setup(t, rehearsal = false, accounts = 10) {
   const root = mkdtempSync(join(tmpdir(), 'bs-rounds-'))
   t.after(() => rmSync(root, {recursive: true, force: true}))
   const server = createServer()
@@ -23,7 +23,7 @@ async function setup(t, rehearsal = false) {
   const { port } = server.address()
   server.close()
   await once(server,'close')
-  const node = spawn('anvil', ['--silent','--prune-history','64','--host','127.0.0.1','--port', String(port), '--chain-id',rehearsal ? '84532' : '31337'])
+  const node = spawn('anvil', ['--silent','--accounts',String(accounts),'--hardfork','cancun','--transaction-block-keeper','64','--prune-history','64','--host','127.0.0.1','--port', String(port), '--chain-id',rehearsal ? '84532' : '31337'])
   let failed
   node.on('error', err => { failed = err })
   const url = 'http://127.0.0.1:' + port
@@ -95,12 +95,48 @@ test('two full deployments, same wallet, old pending request, rewards and crop i
   assert.equal(await a.c.GenesisCharacters.ownerOf(0),who)
   await send(a.c.Genesis.requestDraw(1))
   await resolve(a.c,2,95,1)
-  assert.equal(await a.c.GenesisProperties.balanceOf(who,1002),1n)
+  assert.equal(await a.c.Houses.balanceOf(who,2),1n)
   await send(a.c.Genesis.requestDraw(2))
   await resolve(a.c,3,0,2)
-  await send(a.c.Homestead.equip(2,2000))
+  assert.equal(await a.c.Farms.balanceOf(who,0),1n)
+  assert.equal((await a.c.Homestead.equipped(who)).hasFarm,false)
+  await send(a.c.Homestead.equip(2,0))
+  const equipped = await a.c.Homestead.equipped(who)
+  assert.equal(equipped.hasFarm,true)
+  assert.equal(equipped.farm,0n)
+  assert.equal(equipped.hasHouse,false)
+  assert.equal((await a.c.GenesisCharacters.traits(0)).bonusBps,500n)
+  assert.equal((await a.c.Homestead.activeEffects(who)).growthBps,10000n)
   await send(a.c.Seed.approve(a.m.addresses.Homestead,parseEther('5')))
   await send(a.c.Homestead.buy(3000,1))
+  // Run the same crop twice, changing only the display file as a wallet would see it.
+  const chars = a.m.addresses.GenesisCharacters
+  const data = await a.c.GenesisCharacters.tokenURI(0)
+  assert.ok(data.startsWith('data:application/json;base64,'))
+  const display = JSON.parse(Buffer.from(data.split(',')[1],'base64').toString())
+  const attr = (doc,key) => doc.attributes.find(x => x.trait_type === key)
+  assert.equal(attr(display,'Generation').value,'Genesis')
+  assert.equal(attr(display,'Bonus (bps)').value,500)
+  await send(a.c.Genesis.connect(admin).setBaseURI(chars,'https://example.invalid/characters/'))
+  assert.equal(await a.c.GenesisCharacters.tokenURI(0),'https://example.invalid/characters/0.json')
+  const file = join(root,'0.json')
+  const trial = async bonus => {
+    attr(display,'Bonus (bps)').value = bonus
+    writeFileSync(file,JSON.stringify(display))
+    assert.equal(attr(json(file),'Bonus (bps)').value,bonus)
+    await send(a.c.Homestead.equip(0,0))
+    assert.equal((await a.c.Genesis.assetTraits(chars,0)).bonusBps,500n)
+    assert.equal((await a.c.Homestead.activeEffects(who)).growthBps,10500n)
+    await send(a.c.Homestead.plant(0,0))
+    await provider.send('anvil_mine',['0x64'])
+    return (await a.c.Homestead.inspect(who,0))[0].clock.progress
+  }
+  const checkpoint = await provider.send('evm_snapshot',[])
+  assert.equal(await trial(500),1050000n)
+  assert.equal(await provider.send('evm_revert',[checkpoint]),true)
+  const again = await provider.send('evm_snapshot',[])
+  assert.equal(await trial(9999),1050000n)
+  assert.equal(await provider.send('evm_revert',[again]),true)
   await alignClearMaturity(provider,a.c.Homestead,await a.c.Homestead.duration(0,1))
   await send(a.c.Homestead.plant(0,0))
   await provider.send('anvil_mine',['0x' + (await a.c.Homestead.duration(0,1)).toString(16)])
@@ -326,4 +362,28 @@ test('verify eight real receipts on Anvil, accept relayed effects, resume with e
   const last=await start(spec).review(artifacts,finished)
   assert.equal(last.receipts.length,13)
   assert.equal(sent.length,13)
+})
+
+
+test('NFT catalog mirrors all Genesis traits and production intervals', {timeout:120000}, async t => {
+  const {catalog} = await import('./nft-catalog.mjs')
+  const {provider,root} = await setup(t,false,15)
+  const admin = await provider.getSigner(0)
+  const {addresses:a} = await deployRound(admin,'local','catalog',{root})
+  const abi = json(join(directory('local','catalog',root).dir,'abi.json'))
+  const c = Object.fromEntries(Object.keys(a).map(k=>[k,new Contract(a[k],abi[k],admin)]))
+  const send = async tx => assert.equal((await (await tx).wait()).status,1)
+  const [price,version] = await c.Genesis.quotes(a.MockUSDC)
+  for (let i=1;i<=13;i++) {
+    const user = await provider.getSigner(i)
+    const token = c.MockUSDC.connect(user), game = c.Genesis.connect(user)
+    await send(token.faucet())
+    await send(token.approve(a.Genesis,price))
+    await send(game.activate(a.MockUSDC,price,version))
+    await send(game.requestDraw(0))
+    await send(c.Wrapper.answer(i,0,{gasLimit:500000}))
+    await send(game.settleCharacters())
+    await send(game.claim(0))
+  }
+  await catalog(c,a,process.env.BLOCKSHIRE_ART,process.env.BLOCKSHIRE_NFT_OUT)
 })

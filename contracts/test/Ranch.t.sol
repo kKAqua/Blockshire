@@ -6,7 +6,7 @@ import {Homestead, IWildlife} from "../src/Homestead.sol";
 import {Equipment} from "../src/Equipment.sol";
 import {AssetRegistry} from "../src/AssetRegistry.sol";
 import {FarmScenario} from "./FarmScenario.sol";
-import {GenesisProperties} from "../src/GenesisAssets.sol";
+import {PropertyCollection} from "../src/GenesisAssets.sol";
 
 /// @dev Isolate ranch inventory from encounter and pet state.
 contract RanchFixture is Ranch {
@@ -63,7 +63,7 @@ contract RanchTest is FarmScenario {
     }
 
     function testAnimalAndProduceOnlyCirculateOnce() public {
-        GenesisProperties properties = game.properties();
+        PropertyCollection properties = game.farms();
         _wheat(ALICE, 1);
         vm.startPrank(ALICE);
         ranch.buyAnimal(0);
@@ -73,7 +73,7 @@ contract RanchTest is FarmScenario {
         vm.expectRevert(Equipment.FarmInUse.selector);
         home.unequip(AssetRegistry.Kind.Farm);
         vm.expectRevert(Equipment.FarmInUse.selector);
-        properties.safeTransferFrom(ALICE, BOB, 2000, 1, "");
+        properties.safeTransferFrom(ALICE, BOB, 0, 1, "");
         ranch.feedAnimal(0);
         assert(home.items().balanceOf(ALICE, 4000) == 2);
         vm.expectRevert(Ranch.CyclePending.selector);

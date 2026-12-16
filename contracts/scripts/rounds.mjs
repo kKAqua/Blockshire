@@ -8,7 +8,8 @@ export { chains, network }
 export function catalog(local) {
   const names = { ...files, Wrapper: local ? 'LocalWrapper' : 'IVRFV2PlusWrapper' }
   return Object.fromEntries(Object.entries(names).map(([name, file]) => {
-    const symbol = name === 'Wrapper' || name.startsWith('Mock') ? file : name
+    const symbol = ['Houses', 'Farms'].includes(name) ? 'PropertyCollection' :
+      name === 'Wrapper' || name.startsWith('Mock') ? file : name
     return [name, json(join('out', file + '.sol', symbol + '.json'))]
   }))
 }

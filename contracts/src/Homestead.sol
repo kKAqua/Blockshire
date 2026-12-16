@@ -4,6 +4,7 @@ pragma solidity 0.8.30;
 import {SafeERC20, IERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 import {Seed, FarmItems} from "./GenesisAssets.sol";
+import {Traits} from "./Traits.sol";
 import {Growth} from "./Growth.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
 import {WorldClock} from "./WorldClock.sol";
@@ -17,17 +18,6 @@ interface IWildlife {
 contract Homestead is WorldClock {
     IWildlife public wildlife;
     mapping(address => mapping(uint256 => uint256)) public harvests;
-    /// @dev 0 characters, 1 properties, 2 farm items, 3 pets. No authority over gameplay.
-    mapping(uint8 => string) public displayURI;
-    event DisplayURIChanged(uint8 indexed collection, string value);
-    error InvalidCollection();
-
-    function setDisplayURI(uint8 collection, string calldata value) external onlyOwner {
-        if (collection > 3) revert InvalidCollection();
-        displayURI[collection] = value;
-        emit DisplayURIChanged(collection, value);
-    }
-
     event WildlifeLinked(address indexed module);
     error WrongClimate();
     error InvalidModule();
@@ -127,7 +117,7 @@ contract Homestead is WorldClock {
     constructor(address admin, Seed token, address shopTreasury, address game) AssetRegistry(admin, game) {
         currency = token;
         shop = shopTreasury;
-        items = new FarmItems();
+        items = new FarmItems(game);
         // Base game days × the shared calendar, seed price, redemption, yield, climate multipliers.
         crops[0] = Crop(110 * BLOCKS_PER_DAY, 5, 2, 3, 8, 10, 15, 3); // Wheat
         crops[1] = Crop(65 * BLOCKS_PER_DAY, 10, 5, 3, 8, 15, 10, 2); // Carrot
@@ -177,7 +167,7 @@ contract Homestead is WorldClock {
         if (plot >= PLOTS) revert InvalidPlot();
         Bed storage bed = beds[msg.sender][plot];
         if (bed.clock.duration != 0) revert Occupied();
-        uint64 target = duration(crop, propertyInfo[equipped[msg.sender].farm].climate);
+        uint64 target = duration(crop, _climate(msg.sender));
         items.consume(msg.sender, 3000 + uint256(crop), 1);
         bed.clock = Growth.Plot(block.number.toUint64(), target, 0);
         bed.crop = crop;
@@ -193,13 +183,45 @@ contract Homestead is WorldClock {
         return race;
     }
 
-    function _rate(address player) private view returns (uint256) {
+    function _careCredit(uint256 race, bool fertilizer) private pure returns (uint256) {
+        if (fertilizer) return Traits.FERTILIZER * Traits.multiplier(race, Traits.Effect.Fertilize) / Traits.BASE;
+        return Traits.WATER * Traits.multiplier(race, Traits.Effect.FirstWater) / Traits.BASE;
+    }
+
+    function _growth(address player, uint256 race) private view returns (uint256 rate, uint256 petsBps) {
+        petsBps = address(wildlife) == address(0) ? 0 : wildlife.boost(player);
+        petsBps = petsBps * Traits.multiplier(race, Traits.Effect.PetAmplifier) / Traits.BASE;
+        (Traits.Effect effect, uint16 bonus) = Traits.talent(race);
+        rate = Growth.SCALE + petsBps;
+        if (
+            effect == Traits.Effect.Growth || (effect == Traits.Effect.CoastGrowth && _climate(player) == Climate.Coast)
+        ) {
+            rate += bonus;
+        }
+    }
+
+    function _rate(address player) private view returns (uint256 rate) {
+        (rate,) = _growth(player, raceOf(player));
+    }
+
+    /// @notice Player rates, in basis points. Growth and taming include the 10,000 baseline.
+    /// Pet contribution is already included in growth. Per-plot eligibility is checked by inspect.
+    function activeEffects(address player)
+        external
+        view
+        returns (
+            uint256 growthBps,
+            uint256 petBps,
+            uint256 firstWaterBps,
+            uint256 fertilizerBps,
+            uint256 tamingMultiplierBps
+        )
+    {
         uint256 race = raceOf(player);
-        uint256 bonus = address(wildlife) == address(0) ? 0 : wildlife.boost(player);
-        if (race == 12) bonus = bonus * 110 / 100;
-        if (race == 0) bonus += 500;
-        if (race == 7 && propertyInfo[equipped[player].farm].climate == Climate.Coast) bonus += 1200;
-        return Growth.SCALE + bonus;
+        (growthBps, petBps) = _growth(player, race);
+        firstWaterBps = _careCredit(race, false);
+        fertilizerBps = _careCredit(race, true);
+        tamingMultiplierBps = Traits.multiplier(race, Traits.Effect.Taming);
     }
 
     // Lock the first maturity block exactly, including when the interval is settled late.
@@ -265,7 +287,7 @@ contract Homestead is WorldClock {
         if (bed.clock.duration != 0) {
             (bed, mature) = _settleBed(bed, block.number.toUint64(), _rate(player));
             uint64 until = mature ? bed.matureAt : block.number.toUint64();
-            _hydrate(bed, propertyInfo[equipped[player].farm].climate, until);
+            _hydrate(bed, _climate(player), until);
             if (bed.dead) mature = false;
             else if (mature) (,, bed.weatherDead) = _cropResult(player, plot, bed);
         }
@@ -277,7 +299,7 @@ contract Homestead is WorldClock {
         returns (Weather weather, uint256 units, bool dead)
     {
         if (bed.dead) return (Weather.Clear, 0, true);
-        Climate climate = propertyInfo[equipped[player].farm].climate;
+        Climate climate = _climate(player);
         Crop memory crop = crops[bed.crop];
         uint8 factor = climate == Climate.Plains ? crop.plains : climate == Climate.Coast ? crop.coast : crop.highlands;
         return productionResult(
@@ -320,10 +342,10 @@ contract Homestead is WorldClock {
             if (bed.fertilized) revert AlreadyTended();
             items.consume(msg.sender, FERTILIZER, 1);
             bed.fertilized = true;
-            bonus = race == 6 ? 2400 : 2000;
+            bonus = _careCredit(race, true);
         } else {
             if (bed.watered && bed.hydratedAt == block.number) revert AlreadyTended();
-            if (!bed.watered) bonus = race == 1 ? 1200 : 1000;
+            if (!bed.watered) bonus = _careCredit(race, false);
             bed.watered = true;
             bed.hydratedAt = block.number.toUint64();
         }

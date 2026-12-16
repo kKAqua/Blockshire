@@ -64,7 +64,7 @@ contract WildlifeTest is FarmScenario {
         source.answer(address(wild), id, 20);
         assert(wild.slotsUsed(ALICE) == 0);
         home.unequip(AssetRegistry.Kind.Farm);
-        home.equip(AssetRegistry.Kind.Farm, 2000);
+        home.equip(AssetRegistry.Kind.Farm, 0);
         vm.expectRevert(Wildlife.Busy.selector);
         wild.scout();
         vm.stopPrank();
@@ -177,6 +177,10 @@ contract WildlifeTest is FarmScenario {
         assert(b.clock.progress == 906000);
         (address tamer,,,,) = wild.pets(pet);
         assert(tamer == ALICE);
+        vm.expectRevert();
+        wild.traits(pet);
+        vm.expectRevert();
+        wild.tokenURI(pet);
     }
 
     function testSlotsIncludePendingAttemptAndFullWalletRejectsFourth() public {
@@ -225,6 +229,11 @@ contract WildlifeTest is FarmScenario {
         (, uint32 gen1,,,) = wild.pets(one);
         (, uint32 gen2,,,) = wild.pets(two);
         assert(gen1 == 1 && gen2 == 2);
+        game.setBaseURI(address(wild), "ipfs://pets/");
+        assert(keccak256(bytes(wild.tokenURI(one))) == keccak256("ipfs://pets/1/1.json"));
+        assert(keccak256(bytes(wild.tokenURI(two))) == keccak256("ipfs://pets/2/1.json"));
+        assert(wild.traits(one).bonusBps == 300);
+        assert(keccak256(bytes(wild.traits(two).generationLabel)) == keccak256("2nd Gen"));
     }
 
     function testRejectingReceiverRetainsWinAndCannotDuplicate() public {

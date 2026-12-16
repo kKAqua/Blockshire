@@ -10,7 +10,7 @@ import {Genesis} from "./Genesis.sol";
 import {Homestead} from "./Homestead.sol";
 import {Outflow} from "./Outflow.sol";
 
-/// @notice Non-custodial fixed-price SEED orders. The four collections and treasury come
+/// @notice Non-custodial fixed-price SEED orders. The five collections and treasury come
 /// from one Genesis deployment. The market cannot mint assets, change prices or withdraw.
 contract Marketplace is ReentrancyGuard {
     using SafeERC20 for IERC20;
@@ -44,7 +44,8 @@ contract Marketplace is ReentrancyGuard {
     address public immutable treasury;
     address public immutable characters;
     address public immutable pets;
-    address public immutable properties;
+    address public immutable houses;
+    address public immutable farms;
     address public immutable items;
 
     uint256 public orderCount;
@@ -95,7 +96,8 @@ contract Marketplace is ReentrancyGuard {
         treasury = address(genesis.treasury());
         characters = address(genesis.characters());
         pets = wildlife;
-        properties = address(genesis.properties());
+        houses = address(genesis.houses());
+        farms = address(genesis.farms());
         items = address(home.items());
     }
 
@@ -106,7 +108,7 @@ contract Marketplace is ReentrancyGuard {
 
     function _is721(address asset) private view returns (bool) {
         if (asset == characters || asset == pets) return true;
-        if (asset == properties || asset == items) return false;
+        if (asset == houses || asset == farms || asset == items) return false;
         revert UnknownAsset();
     }
 

@@ -3,14 +3,16 @@ pragma solidity 0.8.30;
 
 import {Homestead} from "./Homestead.sol";
 import {Admission} from "./Admission.sol";
-import {GenesisCharacters, GenesisProperties} from "./GenesisAssets.sol";
+import {AssetRegistry} from "./AssetRegistry.sol";
+import {Metadata} from "./Metadata.sol";
+import {GenesisCharacters, PropertyCollection} from "./GenesisAssets.sol";
 
 /// @dev Adapter must return the result asynchronously to the caller's fulfill method.
 interface IRandomSource {
     function request(uint256 requestId) external;
 }
 
-contract Genesis is Admission {
+contract Genesis is Admission, Metadata {
     enum Category {
         Character,
         House,
@@ -36,7 +38,8 @@ contract Genesis is Admission {
     Homestead public homestead;
     IRandomSource public immutable source;
     GenesisCharacters public characters;
-    GenesisProperties public properties;
+    PropertyCollection public houses;
+    PropertyCollection public farms;
 
     mapping(address => mapping(Category => uint256)) public requestOf;
     mapping(uint256 => Draw) public draws;
@@ -75,8 +78,17 @@ contract Genesis is Admission {
         ) revert InvalidHomestead();
         homestead = home;
         characters = home.characters();
-        properties = home.properties();
+        houses = home.houses();
+        farms = home.farms();
         emit HomesteadLinked(address(home));
+    }
+
+    function _registry() internal view override returns (Homestead) {
+        return homestead;
+    }
+
+    function _checkEditor() internal view override {
+        _checkOwner();
     }
 
     function status(address player, Category category) public view returns (State) {
@@ -109,9 +121,9 @@ contract Genesis is Admission {
         uint256 roll = word % 100;
         uint256 propertyId;
         if (draw.category == Category.House) {
-            propertyId = roll < 70 ? 1000 : (roll < 95 ? 1001 : 1002);
+            propertyId = roll < 70 ? 0 : (roll < 95 ? 1 : 2);
         } else {
-            propertyId = roll < 34 ? 2000 : (roll < 67 ? 2001 : 2002);
+            propertyId = roll < 34 ? 0 : (roll < 67 ? 1 : 2);
         }
         _resolve(id, propertyId);
     }
@@ -146,7 +158,7 @@ contract Genesis is Admission {
         if (category == Category.Character) {
             homestead.issueFounder(msg.sender, draw.tokenId);
         } else {
-            homestead.issueProperty(msg.sender, draw.tokenId);
+            homestead.issueProperty(msg.sender, AssetRegistry.Kind(uint8(category)), draw.tokenId);
         }
         emit Claimed(id, msg.sender, draw.tokenId);
     }

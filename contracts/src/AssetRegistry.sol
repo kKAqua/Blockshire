@@ -4,7 +4,7 @@ pragma solidity 0.8.30;
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
-import {GenesisCharacters, GenesisProperties} from "./GenesisAssets.sol";
+import {GenesisCharacters, PropertyCollection} from "./GenesisAssets.sol";
 
 interface IAdmission {
     function active(address wallet) external view returns (bool);
@@ -39,10 +39,12 @@ abstract contract AssetRegistry is Ownable2Step, ReentrancyGuard {
 
     IAdmission public immutable admission;
     GenesisCharacters public immutable characters;
-    GenesisProperties public immutable properties;
+    PropertyCollection public immutable houses;
+    PropertyCollection public immutable farms;
+    mapping(Kind => uint256) public nextPropertyId;
     mapping(Kind => uint32) public latest;
     mapping(Kind => mapping(uint32 => Series)) public series;
-    mapping(uint256 => Property) public propertyInfo;
+    mapping(Kind => mapping(uint256 => Property)) public propertyInfo;
 
     error InvalidSeries();
     error InvalidProperty();
@@ -57,14 +59,15 @@ abstract contract AssetRegistry is Ownable2Step, ReentrancyGuard {
 
     constructor(address admin, address game) Ownable(admin) {
         admission = IAdmission(game);
-        characters = new GenesisCharacters();
-        properties = new GenesisProperties();
+        characters = new GenesisCharacters(game);
+        houses = new PropertyCollection(game, false);
+        farms = new PropertyCollection(game, true);
         _open(Kind.Character, game, 13);
         _open(Kind.House, game, 13);
         _open(Kind.Farm, game, 13);
         for (uint256 i; i < 3; ++i) {
-            _register(1000 + i, Kind.House, 1, Climate.None);
-            _register(2000 + i, Kind.Farm, 1, Climate(i + 1));
+            _register(Kind.House, 1, Climate.None);
+            _register(Kind.Farm, 1, Climate(i + 1));
         }
     }
 
@@ -108,16 +111,17 @@ abstract contract AssetRegistry is Ownable2Step, ReentrancyGuard {
         emit SeriesClosed(kind, generation);
     }
 
-    function registerProperty(uint256 id, Kind kind, uint32 generation, Climate climate) external onlyOwner {
+    /// @notice Each collection allocates its own consecutive type IDs, across all generations.
+    function registerProperty(Kind kind, uint32 generation, Climate climate) external onlyOwner returns (uint256) {
         Series storage target = series[kind][generation];
         if (generation < 2 || target.distributor == address(0) || target.closed) revert InvalidSeries();
-        _register(id, kind, generation, climate);
+        return _register(kind, generation, climate);
     }
 
-    function _register(uint256 id, Kind kind, uint32 generation, Climate climate) private {
-        if (id == 0 || propertyInfo[id].generation != 0 || kind == Kind.Character) revert InvalidProperty();
-        if ((kind == Kind.House) != (climate == Climate.None)) revert InvalidProperty();
-        propertyInfo[id] = Property(kind, generation, climate);
+    function _register(Kind kind, uint32 generation, Climate climate) private returns (uint256 id) {
+        if (kind == Kind.Character || (kind == Kind.House) != (climate == Climate.None)) revert InvalidProperty();
+        id = nextPropertyId[kind]++;
+        propertyInfo[kind][id] = Property(kind, generation, climate);
         emit PropertyRegistered(id, kind, generation, climate);
     }
 
@@ -142,11 +146,11 @@ abstract contract AssetRegistry is Ownable2Step, ReentrancyGuard {
         emit Issued(player, Kind.Character, generation, id);
     }
 
-    function issueProperty(address player, uint256 id) external nonReentrant {
-        Property memory info = propertyInfo[id];
+    function issueProperty(address player, Kind kind, uint256 id) external nonReentrant {
+        Property memory info = propertyInfo[kind][id];
         if (info.generation == 0) revert InvalidProperty();
         _reserve(info.kind, info.generation);
-        properties.mint(player, id);
+        (kind == Kind.House ? houses : farms).mint(player, id);
         emit Issued(player, info.kind, info.generation, id);
     }
 }
