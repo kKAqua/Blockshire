@@ -13,7 +13,7 @@ export function imageFor(path){
   if(!cache.has(path)){
     const img=new Image()
     const url=new URL(path,assetRoot)
-    if(path.startsWith('estate/hall-'))url.searchParams.set('v','10')
+    if(path.startsWith('estate/hall-'))url.searchParams.set('v','11')
     img.src=url.href
     cache.set(path,img.decode().then(()=>img).catch(e=>{cache.delete(path);throw e}))
   }

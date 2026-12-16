@@ -22,6 +22,9 @@ const cottage=[
 ]
 const timberManor={
   x:53,y:10,w:280,h:243,chimney:[179,16],
+  // This open-sided storage bay is scenery, separate from the door hit area.
+  awning:[[311,140],[323,126],[353,147],[352,188],[339,198],[307,202]],
+  ivy:[[225,172,5,8,-4],[237,179,3,5,4],[272,160,4,6,3]],
   glows:[[277,192],[115,129],[240,119],[150,183],[202,203]]
 }
 const manor=[timberManor,timberManor,timberManor]
@@ -50,8 +53,9 @@ const homes=[cottage,manor,[tree,tree,tree]].map((list,id)=>list.map((h,r)=>{
     [[73,137,16,9,5],[122,24,13,10,-7],[161,49,11,9,6],[72,215,11,8,-4],[110,190,9,8,6]]:
     [[75,49,9,6,4],[123,23,8,6,5],[164,245,5,4,-4],[95,217,8,4,4],[324,78,7,5,4]])
   const fit=pin=>pin&&[pin[0]*scale+dx,level(id,r,...pin)*scale+dy,...pin.slice(2)]
-  return {...h,x,y,w,h:height,base,door,stone,chimney:fit(h.chimney),glows:h.glows.map(fit),
-    garden:[...garden.map(fit),...(id===2?[]:r===1?coast:forest),[388,60,11,8,7]]}
+  const awning=h.awning?.map(fit)
+  return {...h,x,y,w,h:height,base,awning,door,stone,chimney:fit(h.chimney),glows:h.glows.map(fit),
+    garden:[...garden.map(fit),...(h.ivy||[]).map(fit),...(id===2?[]:r===1?coast:forest),[388,60,11,8,7]]}
 }))
 export const footprint=(house,region=0)=>homes[house]?.[region]
 export const doorFor=({house,region})=>footprint(house,region)?.door
@@ -64,7 +68,7 @@ export function entrances({house,region}){
 }
 export function pickHome(state,{x,y}){
   const home=footprint(state.house,state.region)
-  if(!home)return
+  if(!home||home.awning&&contains(home.awning,x,y))return
   const [entry,stairs]=entrances(state)
   if(stairs&&(home.flight.some(p=>Math.hypot(x-p.x,y-p.y)<18)||
       (x>=81&&x<217&&y>33&&y<135)))return stairs
@@ -104,6 +108,7 @@ export function walkable({indoor,region,house,room=0}){
   const gates=entrances({house,region})
   return (x,y)=>{
     if(!contains(edge,x,y))return false
+    if(home?.awning&&contains(home.awning,x,y))return false
     if(home&&contains(home.base,x,y)&&!gates.some(({at})=>Math.abs(x-at.x)<17&&y>=at.y-8))return false
     return !obstacles.some(([,u,v,w,h])=>((x-u)/w)**2+((y-v+2)/h)**2<=1)
   }

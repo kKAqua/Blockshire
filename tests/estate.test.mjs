@@ -315,3 +315,20 @@ test('all timber manor elevations share the cottage angle and fit between the co
     }
   }
 })
+
+test('manor stores stay clear of the player, the timber door and the farm path',()=>{
+  for(const region of names.keys()){
+    const state={house:1,region,indoor:false}
+    const {door,stone}=footprint(1,region)
+    const plan=routePlanner(state),free=walkable(state)
+    for(const [x,y] of [[314,133],[331,144],[331,175],[322,182]]){
+      assert.ok(!free(x,y),'the player cannot walk onto the canopy or sacks')
+      assert.equal(pickHome(state,{x,y}),undefined,'storage is not an entrance')
+    }
+    const start=startFor(1)
+    for(const at of [start,{x:341,y:168},{x:324,y:197},stone,door])assert.ok(free(at.x,at.y))
+    assert.deepEqual(plan(start,stone),[stone])
+    expectRoute(plan,free,{x:341,y:168},stone)
+    expectRoute(plan,free,stone,door)
+  }
+})
