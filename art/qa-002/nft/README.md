@@ -1,6 +1,6 @@
 # BlockShire · QA-002 NFT metadata
 
-[中文白皮书](../../../docs/MECHANICS.zh-CN.md#onchain-traits) · [English white paper](../../../docs/MECHANICS.en.md#onchain-traits) · [图鉴索引 / Index](index.json) · [原画 / Art](../README.md) · [合约与重建说明 / Contracts and rebuild](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/QA-002.md#collections)
+[中文白皮书](../../../docs/MECHANICS.zh-CN.md#onchain-traits) · [English white paper](../../../docs/MECHANICS.en.md#onchain-traits) · [图鉴索引 / Index](index.json) · [原画 / Art](../README.md) · [合约与重建说明 / Contracts and rebuild](https://github.com/kKAqua/Blockshire/blob/0f8a2267355323256194555a70afe5ffdbebac78/contracts/QA-002.md#collections)
 
 **本轮已生成 89 份展示文件。** 每个系列有独立目录，支持分别发布和切换 BaseURI。下表的名称对应新轮次部署清单的地址键。这里没有使用 QA-001 的合约地址，也没有发布到 IPFS 或更改线上配置。
 
@@ -42,7 +42,7 @@ Use `traits(id)` for the individual asset and `activeEffects(player)` for the cu
 
 ## 后续发布 · Publishing a collection later
 
-1. 使用[导出脚本](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/scripts/nft-catalog.mjs)和本地合约对照 Genesis 文件。素材图片固定引用已核对的 Git 提交。新增世代时按 `traits(id).bonuses` 列出全部非零加成及生效条件，再补齐新文件，并保留已发行资产的旧路径。
+1. 使用[导出脚本](https://github.com/kKAqua/Blockshire/blob/0f8a2267355323256194555a70afe5ffdbebac78/contracts/scripts/nft-catalog.mjs)和本地合约对照 Genesis 文件。素材图片固定引用已核对的 Git 提交。新增世代时按 `traits(id).bonuses` 列出全部非零加成及生效条件，再补齐新文件，并保留已发行资产的旧路径。
 2. 发布需要更新的目录。以 IPFS 为例，若发布整个 `metadata` 目录，房屋根路径为 `ipfs://<CID>/Houses/`。若单独发布 `Houses` 内的文件，根路径为 `ipfs://<CID>/`。末尾保留斜杠。
 3. 由对应轮次的 Genesis 所有者调用 `setBaseURI(collection, uri)`。先读取 `baseURI(collection)` 保留旧值，再核对链、轮次、合约地址与文件内容。更新后抽查 `tokenURI(id)` 或 `uri(id)`，并与链上属性对照。
 4. 清空该系列的 BaseURI 即恢复合约直接生成的 JSON。外部文件不可用时需要修复路径或手动清空。钱包和市场可能缓存旧展示。

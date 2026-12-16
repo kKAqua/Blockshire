@@ -19,9 +19,13 @@ Deployed on 15 December 2026. At block 72,037,525, runtime hashes and links matc
 
 ## QA-002 · NFT 属性与素材 · Traits and metadata
 
-[世代与首铸](docs/MECHANICS.zh-CN.md#generation) · [各代限量抽取](docs/MECHANICS.zh-CN.md#draw-coverage) · [Finite draws](docs/MECHANICS.en.md#draw-coverage) · [发行与身份接口 / Issuance and eligibility](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/GENERATIONS.md)
+[世代与发行](docs/MECHANICS.zh-CN.md#generation) · [Genesis 限量与自动铸造](docs/MECHANICS.zh-CN.md#draw-coverage) · [Genesis caps and delivery](docs/MECHANICS.en.md#draw-coverage) · [发行与身份接口 / Issuance and eligibility](https://github.com/kKAqua/Blockshire/blob/0f8a2267355323256194555a70afe5ffdbebac78/contracts/GENERATIONS.md)
 
-[五个系列与世代标签](docs/MECHANICS.zh-CN.md#collections) · [On-chain traits](docs/MECHANICS.en.md#onchain-traits) · [89 份展示文件 · Metadata](art/qa-002/nft/) · [索引 · Index](art/qa-002/nft/index.json) · [合约接口 · ABI guide](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/QA-002.md#collections)
+[五个系列与世代标签](docs/MECHANICS.zh-CN.md#collections) · [On-chain traits](docs/MECHANICS.en.md#onchain-traits) · [89 份展示文件 · Metadata](art/qa-002/nft/) · [索引 · Index](art/qa-002/nft/index.json) · [合约接口 · ABI guide](https://github.com/kKAqua/Blockshire/blob/0f8a2267355323256194555a70afe5ffdbebac78/contracts/QA-002.md#collections)
+
+每个激活钱包可免费抽取人物、房屋和农场各一次，不可加抽。按类各限 13 份，回调自动尝试铸造。[激活](docs/MECHANICS.zh-CN.md#s04) · [官方商城与回购](docs/MECHANICS.zh-CN.md#s21)
+
+Each activated wallet gets one free request per category, without repeats. Each of the three categories has 13 copies and attempts automatic minting. [Activation](docs/MECHANICS.en.md#s04) · [Official store and buybacks](docs/MECHANICS.en.md#s21)
 
 房屋与农场分别从 #0 编号，角色与宠物采用 ERC-721。每个系列独立设置展示目录。查询固有属性用 `traits(id)`，查询玩家当前生效值用 `Homestead.activeEffects(player)`。本轮仅在本地验证，Base Sepolia 仍运行 QA-001。
 
@@ -51,15 +55,15 @@ Download the HTML and open it in a browser. The simulated farm slot selects one 
 
 ## 合约开发与验证 · Contracts and tests
 
-[QA-002 · 655680d](https://github.com/kKAqua/Blockshire/tree/655680d363783293aa83adbbeb3a0ca6a516c254/contracts) · [跨区成交复现](docs/MECHANICS.zh-CN.md#s47) · [Regional trade replay](docs/MECHANICS.en.md#s47)
+[QA-002 · 0f8a226](https://github.com/kKAqua/Blockshire/tree/0f8a2267355323256194555a70afe5ffdbebac78/contracts) · [跨区成交复现](docs/MECHANICS.zh-CN.md#s47) · [Regional trade replay](docs/MECHANICS.en.md#s47)
 
-[多轮部署与试玩 · Deployment guide](https://github.com/kKAqua/Blockshire/blob/655680d363783293aa83adbbeb3a0ca6a516c254/contracts/ROUNDS.md) · [轮次实测](docs/MECHANICS.zh-CN.md#s52) · [Round replay](docs/MECHANICS.en.md#s52)
+[多轮部署与试玩 · Deployment guide](https://github.com/kKAqua/Blockshire/blob/0f8a2267355323256194555a70afe5ffdbebac78/contracts/ROUNDS.md) · [轮次实测](docs/MECHANICS.zh-CN.md#s52) · [Round replay](docs/MECHANICS.en.md#s52)
 
 [市场合约 · Marketplace](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/Marketplace.sol) · [部分成交账本](docs/MECHANICS.zh-CN.md#s46) · [Partial fills](docs/MECHANICS.en.md#s46)
 
-本地 EVM 已验证准入、抽卡、装配、16 种作物、11 种动物、15 种怪物的投喂配方、宠物 NFT、两类回收和玩家市场。挂单资产留在卖家钱包中，成交时用 SEED 结算。QA-002 已通过 118 项 Solidity 测试、3 项生长计算检查和 7 项部署、钱包与图鉴测试。测试使用模拟支付币、可控随机数和 2% 测试费率。离线试玩已开放，完整客户端仍待接入。
+本地 EVM 已验证准入、抽卡、装配、16 种作物、11 种动物、15 种怪物的投喂配方、宠物 NFT、官方商城、回购和玩家市场。挂单资产留在卖家钱包中，成交时用 SEED 结算。QA-002 已通过 134 项 Solidity 测试、3 项生长计算检查和 7 项部署、钱包与图鉴测试。测试使用模拟支付币、可控随机数和 2% 测试费率。离线试玩已开放，完整客户端仍待接入。
 
-Local EVM tests cover admission, draws, equipment, 16 crops, 11 ranch animals, 15 monster recipes, pet NFTs, both buybacks and player trades. Listed assets stay with sellers until SEED settlement. All 118 QA-002 Solidity tests, three growth checks and seven deployment, wallet and catalog tests passed with mock payments, controlled random values and a local 2% fee. Client integration is pending.
+Local EVM tests cover admission, draws, equipment, 16 crops, 11 ranch animals, 15 monster recipes, pet NFTs, the official store, buybacks and player trades. Listed assets stay with sellers until SEED settlement. All 134 QA-002 Solidity tests, three growth checks and seven deployment, wallet and catalog tests passed with mock payments, controlled random values and a local 2% fee. Client integration is pending.
 
 同一钱包可参加多轮本地测试。每轮独立记录合约地址和 ABI，切换时校验链、轮次和合约绑定。使用 `npm run test:rounds` 复现。测试轮次与资产世代相互独立。
 
