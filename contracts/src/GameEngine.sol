@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
-import {Inventory} from "./GenesisAssets.sol";
+import {Inventory, Seed, SeedFactory} from "./GenesisAssets.sol";
 import {FarmRules} from "./FarmRules.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {AttributeRegistry} from "./AttributeRegistry.sol";
@@ -191,6 +191,12 @@ contract GameEngine is IGameEngine {
 /// @dev The round bootstrap deploys the fixed engine bytecode in a separate creation frame.
 /// It receives no permissions on the new engine or its registry.
 abstract contract EngineFactory {
+    SeedFactory private immutable seedFactory = new SeedFactory();
+
+    function createSeed() external returns (Seed) {
+        return seedFactory.create(msg.sender);
+    }
+
     /// @dev Only the immutable pair returned to the linked Homestead is recognized.
     /// The factory cannot register another pair or issue any assets.
     function createInventories(address game) external returns (Inventory goods, Inventory tools) {

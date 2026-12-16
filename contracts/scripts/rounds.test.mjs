@@ -1,4 +1,5 @@
 import {issuanceState,planNextSeries,readGeneration} from './generations.mjs'
+import { storePlan } from './store-plan.mjs'
 import { kitData } from './browser-kit.mjs'
 import {session,unpack,guardedWallet,actions} from './browser/wallet.mjs'
 import {wrapper} from './deploy-core.mjs'
@@ -220,6 +221,52 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   assert.equal(await at('Farm').balanceOf(grower,4000),3n)
   assert.equal(await at('Seed').balanceOf(grower),parseEther('937.94'))
   assert.equal(await at('Seed').balanceOf(a.Treasury),parseEther('65.06'))
+
+  // Use an actual harvested Farm balance while buybacks are off and the treasury is empty.
+  const seller = await provider.getSigner(1)
+  const token = at('Seed').connect(seller)
+  const store = at('OfficialStore').connect(seller)
+  assert.equal((await store.quote(a.Farm,4000)).terms.enabled,false)
+  assert.equal(await token.balanceOf(a.BuybackTreasury),0n)
+  await (await home.connect(seller).harvest(1)).wait()
+  assert.equal(await at('Farm').balanceOf(grower,4000),6n)
+  assert.equal(await token.candidateCount(),7n)
+  assert.equal((await token.candidates(0)).item,3000n)
+  assert.equal((await token.candidates(1)).asset,a.Items)
+  const supply = await token.totalSupply()
+  let board = await token.tavernBoard(grower)
+  const wheat = x => x.item === 4000n && x.asset === a.Farm
+  for (let n=0; n<64 && (!board.requests.some(wheat) ||
+      board.refreshBlock<=BigInt(await provider.getBlockNumber())+1n); n++) {
+    const gap=board.refreshBlock-BigInt(await provider.getBlockNumber())
+    await provider.send('anvil_mine', ['0x'+gap.toString(16)])
+    board = await token.tavernBoard(grower)
+  }
+  const slot=board.requests.findIndex(wheat)
+  assert.ok(slot >= 0)
+  const request=board.requests[slot]
+  assert.equal(board.completedMask,0n)
+  await (await token.deliver(board.day,slot)).wait()
+  assert.equal((await token.tavernBoard(grower)).completedMask,1n<<BigInt(slot))
+  assert.equal(await at('Farm').balanceOf(grower,4000),6n-request.units)
+  assert.equal(await token.balanceOf(grower),parseEther('937.94')+request.reward)
+  assert.equal(await token.totalSupply(),supply+request.reward)
+  assert.equal(await token.balanceOf(a.BuybackTreasury),0n)
+  await assert.rejects(token.deliver.staticCall(board.day,slot))
+
+  // Validate the exported ABI and opt-in economics on the isolated Anvil fixture.
+  const adminNonce = await provider.getTransactionCount(admin.address)
+  const plan = await storePlan(provider, 'preview', root)
+  assert.equal(await provider.getTransactionCount(admin.address),adminNonce)
+  assert.equal(plan.store,a.OfficialStore)
+  assert.equal(plan.calls.length,29)
+  for (const {to,data} of plan.calls) {
+    assert.equal(to, a.OfficialStore)
+    assert.equal((await (await admin.sendTransaction({to,data})).wait()).status,1)
+  }
+  assert.equal((await store.quote(a.Farm,4000)).terms.sale,parseEther('7'))
+  assert.equal((await store.quote(a.Farm,6001)).terms.buyback,parseEther('18'))
+  assert.equal(await store.categoryBudget(7),parseEther('20000'))
 })
 
 test('browser deployment, fifteen transactions on an isolated Anvil chain with a read-only wrapper double', {timeout:120000}, async t => {

@@ -9,6 +9,14 @@ A pixel-art, fully on-chain farming game.
 
 [QA-001 合约基线 · Baseline](https://github.com/kKAqua/Blockshire/tree/contracts/genesis-local-v1/contracts/src) · [QA-001 测试 · Tests](https://github.com/kKAqua/Blockshire/tree/contracts/genesis-local-v1/contracts) · [PR #1](https://github.com/kKAqua/Blockshire/pull/1)
 
+## QA-002 · 酒馆与广场 / River Market
+
+[委托规则与调用](contracts/GENERATIONS.md#tavern) · [Tavern.sol](contracts/src/Tavern.sol) · [Seed](contracts/src/GenesisAssets.sol) · [合约测试](contracts/test/Tavern.t.sol) · [前端](https://github.com/kKAqua/Blockshire/blob/qa-002/draw-ui/web/market.html) · [中文白皮书](https://github.com/kKAqua/Blockshire/blob/qa-002/river-market/docs/MECHANICS.zh-CN.md#tavern-requests) · [English](https://github.com/kKAqua/Blockshire/blob/qa-002/river-market/docs/MECHANICS.en.md#tavern-requests)
+
+仅供新轮次。每 900 块从 Farm 与 Items 的首铸记录抽取三种物品。成功交付销毁物品并直接铸造 SEED。普通官方回购仍使用回购金库。新版已通过本地测试，未改动旧部署。
+
+For fresh QA-002 rounds only. Every 900 blocks the board draws up to three distinct designs from Farm and Items issuance history. Delivery burns the goods and mints SEED directly to the player. Ordinary buybacks still spend reserves. The new contracts have been tested locally and are not deployed on a public network.
+
 ## Base Sepolia · qa-001
 
 [合约地址和 11 笔交易 · Deployment registry](deployments/84532/qa-001/README.md) · [当前轮次 · Current round](deployments/84532/current.json) · [ABI](deployments/84532/qa-001/abi.json) · [只读复测 · Read-only replay](deployments/84532/qa-001/replay.py)

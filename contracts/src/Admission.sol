@@ -8,6 +8,10 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 import {Seed} from "./GenesisAssets.sol";
 
+interface ISeedFactory {
+    function createSeed() external returns (Seed);
+}
+
 contract Treasury is Ownable2Step {
     using SafeERC20 for IERC20;
 
@@ -52,8 +56,9 @@ abstract contract Admission is Ownable2Step, ReentrancyGuard {
     event QuoteChanged(IERC20 indexed token, uint256 price, uint256 version);
     event Activated(address indexed player, IERC20 indexed token, uint256 price, uint256 version);
 
-    constructor(address admin) Ownable(admin) {
-        seed = new Seed();
+    constructor(address admin, address factory) Ownable(admin) {
+        seed = ISeedFactory(factory).createSeed();
+        require(seed.issuer() == address(this));
         treasury = new Treasury(admin);
     }
 

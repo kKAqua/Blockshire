@@ -7,6 +7,7 @@ import {ERC1155} from "@openzeppelin/contracts/token/ERC1155/ERC1155.sol";
 
 import {Outflow, Tracked1155} from "./Outflow.sol";
 
+import {Tavern} from "./Tavern.sol";
 import {ReadableAsset} from "./Traits.sol";
 
 interface IEquipmentHooks {
@@ -24,13 +25,26 @@ abstract contract GenesisIssued {
     }
 }
 
-contract Seed is ERC20, GenesisIssued {
+contract Seed is ERC20, Tavern {
+    error NotIssuer();
     uint256 public constant STARTER_GRANT = 1_000 ether;
 
-    constructor() ERC20("Blockshire Seed", "SEED") {}
+    constructor(address game) ERC20("Blockshire Seed", "SEED") Tavern(game) {}
 
-    function grant(address player) external onlyIssuer {
+    function grant(address player) external {
+        if (msg.sender != issuer) revert NotIssuer();
         _mint(player, STARTER_GRANT);
+    }
+
+    function _reward(address player, uint256 amount) internal override {
+        _mint(player, amount);
+    }
+}
+
+/// @dev An independent creation frame keeps Genesis below the EVM initcode limit.
+contract SeedFactory {
+    function create(address game) external returns (Seed) {
+        return new Seed(game);
     }
 }
 
@@ -123,6 +137,7 @@ contract PropertyCollection is Tracked1155, GenesisIssued, ReadableAsset {
 }
 
 interface IInventoryGame {
+    function seed() external view returns (Seed);
     function homestead() external view returns (address);
 }
 
@@ -192,9 +207,21 @@ contract Inventory is Tracked1155, ReadableAsset {
             if (issued[id] == 0) ++genesisDesignsMinted;
             genesisMints += amount;
         }
-        issued[id] += amount;
+        uint256 before = issued[id];
+        uint256 total = before + amount;
+        issued[id] = total;
+        if (before == 0 || (before < 2 && total >= 2) || (before < 10 && total >= 10) || (before < 100 && total >= 100))
+        {
+            IInventoryGame(address(reader)).seed().recordIssue(id, total);
+        }
         emit IssuedBy(player, id, source, amount);
         _mint(player, id, amount, "");
+    }
+
+    /// @dev Only the linked SEED's fixed deliver(day,slot) path can burn a request.
+    function burnForTavern(address player, uint256 id, uint256 units) external {
+        if (msg.sender != address(IInventoryGame(address(reader)).seed())) revert NotIssuer();
+        _burn(player, id, units);
     }
 
     function burnHeld(uint256 id, uint256 amount) external {

@@ -47,7 +47,8 @@ npm run test:rounds
 
 ## 接口与测试边界
 
-- Genesis 创建 Treasury 与 Seed。单独部署 Homestead，再调用 Genesis.linkHomestead。Homestead 创建角色、房屋、农场和道具合约。准入管理者开关两种支付币，金库管理者控制提款。两个角色初始为同一地址，可分别两步交接。
+- Genesis 创建 Treasury，并通过本轮工厂创建 Seed，后者的 issuer 固定为 Genesis。单独部署 Homestead，再调用 Genesis.linkHomestead。Homestead 创建角色、房屋、农场和道具合约。准入管理者开关两种支付币，金库管理者控制提款。两个角色初始为同一地址，可分别两步交接。
+- [酒馆委托](GENERATIONS.md#tavern)由 Seed 读取本轮 Farm 和 Items 的实际首铸记录。交付销毁本人库存并直接铸造 SEED，普通商店回购仍从回购池支付。
 - 先部署并绑定 [QA-002 经济合约](QA-002.md#deployment-bootstrap)。通过 quotes(token) 读取报价，授权后激活。每个钱包仅一次，支付 1 USDC 或 1 USDT 获得 1,000 SEED。价格设为零关闭币种。
 - 读取 status(player,category)。requestDraw 提交申请并预留名额，类别 0、1、2 分别是角色、房屋、农场。每类一次免费，无加抽。随机回调自动尝试铸造。原钱包 claim 或管理员 deliverReserved 可补发至原钱包。
 - [独立编号](QA-002.md#collections)的房屋与农场分别限 8/4/1、5/4/4。满额款退出，剩余按原相对权重抽取。详见[世代、触发条件、配方和官方商城](GENERATIONS.md)。
@@ -100,7 +101,7 @@ Run the commands above from the repository root. The demo uses an ephemeral EVM 
 Follow the [bootstrap](QA-002.md#deployment-bootstrap) before enabling admission. Request each of the three Genesis categories once. The callback attempts automatic delivery. A missing word can block later character requests. See [generations, triggers, recipes and the official store](GENERATIONS.md). The local demo scripts use isolated fixtures with manual claims and legacy redemption. The bound production path disables these redemption methods.
 
 
-Read Genesis.homestead(), equip slots 0–2 and approve SEED before buying seeds. Claim the tools at Workshop and draw water before watering or filling a pen. Use plant, inspect, water, fertilize and harvest. Craft fertilizer from eggs or milk. Use OfficialStore.sell for enabled buybacks with available funding.
+Read Genesis.homestead(), equip slots 0–2 and approve SEED before buying seeds. Claim the tools at Workshop and draw water before watering or filling a pen. Use plant, inspect, water, fertilize and harvest. Craft fertilizer from eggs or milk. Use OfficialStore.sell for enabled buybacks with available funding. For [tavern requests](GENERATIONS.md#tavern) read Seed.tavernBoard(player). Seed.deliver(day, slot) burns the caller’s goods and mints the quoted SEED directly.
 
 ## M4 ranch and taming
 

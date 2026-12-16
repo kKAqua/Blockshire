@@ -63,7 +63,10 @@ contract Genesis is Admission, Metadata {
     event Resolved(uint256 indexed requestId, uint256 tokenId);
     event Claimed(uint256 indexed requestId, address indexed player, uint256 tokenId);
 
-    constructor(address admin, IRandomSource randomSource) Admission(admin) Metadata(address(randomSource)) {
+    constructor(address admin, IRandomSource randomSource)
+        Admission(admin, address(randomSource))
+        Metadata(address(randomSource))
+    {
         require(address(randomSource).code.length > 0, "Missing random source");
         source = randomSource;
         for (uint8 i; i < CAPACITY; ++i) {

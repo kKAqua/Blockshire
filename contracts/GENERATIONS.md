@@ -70,6 +70,46 @@ Public minting starts disabled. Zero lifetime or wallet limits mean unlimited. A
 
 Only the Homestead owner can list existing stock. Read `quote`, then pass the price version and a maximum purchase cost or minimum sale payout. Every official sale funds the separate SEED reserve. Buybacks start disabled. Both price fields default to 1 SEED except legacy crop and Genesis pet quotes. A buyback requires sufficient funding, per-design unit and value limits, and a category budget. Buybacks burn Farm and Items units. Other NFTs return to unlisted inventory. The player market retains its 2% fee.
 
+酒馆买卖畜产品 `Farm #6000–6010`，果蔬摊买卖收获物 `Farm #4000–4015`。种子和活体的原始购买入口仍为 `Homestead.buy` 与 `Wildlife.buyAnimal`。
+
+**Local store example** — In `contracts/`, select a fresh QA-002 Anvil round and run `node scripts/store-plan.mjs <local-round-tag>`. The [planner](scripts/store-plan.mjs) verifies the active local round and prints 27 sample `setPrice` calls and two `setCategoryBudget` calls. Limits per UTC day are 100 units and 5,000 SEED per design and 20,000 SEED per category. The planner never signs, sends, funds or lists stock. Only the Homestead owner can apply configuration. These settings affect ordinary commerce only.
+
+<a id="tavern"></a>
+
+### 酒馆委托 / Tavern requests
+
+每个游戏日 900 块，同一轮次共用三张委托。每个已激活钱包每槽每天可整单交付一次，无需装配。交易由本人直接调用 [Seed](src/GenesisAssets.sol) 的 [酒馆逻辑](src/Tavern.sol)。合约销毁调用者的指定物资，随后按当天该槽整单报价向本人铸造 SEED。失败整笔回滚。没有商店授权步骤、回购预算扣款或管理员指定的铸币金额。普通回购仍按上节结算。
+
+**候选池**　合约按首铸顺序记录 `(asset, item)`。两份 [Inventory](INVENTORY.md) 合约中的任何实铸款式均有资格，包括后续世代。仅登记、持有转入、重复铸造或销毁都不会新增候选。已全部销毁的款式仍保留历史资格。使用 `candidateCount()` 遍历 `candidates(i)`，数组下标从 0 开始。`candidateIndex(asset,item)` 返回下标加一，0 表示从未铸造。首次铸造和累计铸量首次达到 2、10、100 的区块决定稀有度。三个阈值各只写一次，标记值为区块高度加一，0 表示尚未达到。
+
+**轮换**　设 `H = Homestead.epochBlock() + day × 900`，`day` 从 0 开始。二分查找 H 前首铸的款式数 n。各槽依次取 `r = uint256(keccak256(abi.encode(block.chainid, address(seed), uint256(H), uint8(slot))))`。若 `slot < n`，在按首铸顺序保留的剩余款式中选下标 `r % (n - slot)`，移除该项再抽下一槽。若 `n < 3`，剩余空槽按当天新款首铸顺序补齐，未补齐的槽不可交付。补位按首笔铸造数量定价，后续增发或新增款式都不会重刷已有委托。公开的高度哈希可提前推算。
+
+**定价**　基础难度 B 反映生产投入、时间和气候限制。稀有系数 R 按日首前累计铸量 1、2–9、10–99、至少 100 分别为 4、3、2、1。补位使用同一分档。令 `S = B × R`，整单报酬为 `S + ((r >> 128) % 100) / 100` SEED，式中小数精确到百分之一。S 越高整单奖励越高。提交量上限为 `min(5 - R, S >= 100 ? 1 : S >= 20 ? 2 : 4)`，实际提交量为 `1 + ((r >> 64) % 上限)`。
+
+| Collection | IDs | Base difficulty B, in ascending ID order |
+|---|---|---|
+| Farm | 3000–3015, 5000–5010 | Floor of the original seed or live animal price divided by five |
+| Farm | 4000–4015 | 3, 6, 9, 15, 36, 120, 100, 8, 12, 16, 55, 36, 17, 23, 26, 26 |
+| Farm | 6000–6010 | 3, 18, 5, 14, 4, 105, 18, 16, 13, 45, 60 |
+| Items | 7000–7003 | 8, 6, 15, 24 |
+| Items | ≥7004 | 25 + 5 × min(generation, 15) |
+
+```js
+// Read a verified new round at one block. slot is 0, 1 or 2.
+const blockTag = await provider.getBlockNumber()
+const board = await seed.tavernBoard(player, {blockTag})
+const {asset, item, units, reward} = board.requests[slot]
+const done = (board.completedMask & (1n << BigInt(slot))) !== 0n
+```
+
+The board samples without replacement from the complete first-mint log of Farm and Items as of dawn. A new round can show zero to two orders until enough distinct designs have been issued. A zero asset marks a vacant slot. The first issue of another design can fill a vacancy immediately. Later mints leave existing orders intact until the next 900-block boundary. The rotation is predictable. Cumulative issuance measures historical rarity even if all copies have since been burned.
+
+Inspect the actual balance in the returned collection. Simulate `seed.connect(playerSigner).deliver.staticCall(board.day, slot)` before submitting the same arguments. At `refreshBlock`, reload the board. The caller cannot specify a different recipient, item, amount or price. Each activated wallet may deliver once per slot per day. No operator approval is needed. Burning a tool clears its water uses and preserves the original claim record. Any remaining player listing of the same balance becomes stale.
+
+The whole-order reward is denominated in SEED base units with 18 decimals. A successful `Delivered` event corresponds to one inventory burn and one SEED mint. The player's balance and total supply increase together. Buyback controls, treasury balances and UTC limits apply only to ordinary store buybacks. Under the current weights one request pays at most 480.99 SEED. Aggregate issuance grows with participating wallets. Market purchases and free or cheap recipes can cost less than a request pays. Model that supply growth and monitor the spread before opening a round.
+
+[Solidity tests](test/Tavern.t.sol) cover availability, price bands, calendar rollover, replay protection, later generations and real gameplay. The [Anvil integration](scripts/rounds.test.mjs) delivers harvested wheat with ordinary buybacks disabled and an empty reserve, then checks the wallet, inventory and supply.
+
 ## 属性登记与结算 / Attribute registration and settlement
 
 [AttributeRegistry](src/AttributeRegistry.sol) stores one profile locked on first mint per category, generation and design. [GameEngine](src/GameEngine.sol) reads the actual loadout and held pet bonus. Genesis creates the registry and requests the engine from the round factory and Homestead uses those same addresses. No external JSON is consulted. No upgrade or profile replacement path is provided.
