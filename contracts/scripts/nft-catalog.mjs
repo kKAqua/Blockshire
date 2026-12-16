@@ -49,10 +49,11 @@ export async function catalog(c,addresses,artDir,out) {
         gen = await wild.generation()
         climate = 0
         effect = 1
-        bonus = (await wild.stats(tier)).bonus
+        bonus = await c.AttributeRegistry.petBonus(gen,id)
+        assert.equal(bonus,(await wild.stats(tier)).bonus)
       } else {
         const t = await game.assetTraits(addresses[collection],id)
-        assert.deepEqual([...t],[...await c[collection].traits(id)])
+        assert.deepEqual(t.toArray(true),(await c[collection].traits(id)).toArray(true))
         category = categories[Number(t.category)]
         variant = Number(t.variant)
         gen = t.generation
@@ -64,11 +65,19 @@ export async function catalog(c,addresses,artDir,out) {
         const doc = JSON.parse(Buffer.from(uri.split(',')[1],'base64'))
         const value = k => doc.attributes.find(a=>a.trait_type===k)?.value
         assert.equal(value('Generation'),t.generationLabel)
+        assert.equal(value('Generation ID'),Number(gen))
+        assert.equal(value('Design ID'),String(t.typeId))
+        const [number,label] = await game.generationOf(addresses[collection],id)
+        assert.equal(number,gen)
+        assert.equal(label,t.generationLabel)
+        assert.equal(t.typeId,BigInt(id))
         assert.equal(value('Effect') ?? 'None',effects[effect])
         assert.equal(value('Bonus (bps)') ?? 0,Number(bonus))
       }
       assert.equal(gen,1n)
       add('Generation',await game.generationLabel(gen))
+      add('Generation ID',gen)
+      add('Design ID',String(id))
       add('Category',category)
       add('Variant',String(variant))
       add('Standard',standard)

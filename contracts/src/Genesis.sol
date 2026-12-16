@@ -4,6 +4,7 @@ pragma solidity 0.8.30;
 import {Homestead} from "./Homestead.sol";
 import {Admission} from "./Admission.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
+import {Traits} from "./Traits.sol";
 import {Metadata} from "./Metadata.sol";
 import {GenesisCharacters, PropertyCollection} from "./GenesisAssets.sol";
 
@@ -118,13 +119,7 @@ contract Genesis is Admission, Metadata {
             draw.word = word;
             return;
         }
-        uint256 roll = word % 100;
-        uint256 propertyId;
-        if (draw.category == Category.House) {
-            propertyId = roll < 70 ? 0 : (roll < 95 ? 1 : 2);
-        } else {
-            propertyId = roll < 34 ? 0 : (roll < 67 ? 1 : 2);
-        }
+        uint256 propertyId = attributes.reserveDraw(Traits.Category(uint8(draw.category)), 1, word);
         _resolve(id, propertyId);
     }
 

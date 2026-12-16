@@ -4,7 +4,6 @@ pragma solidity 0.8.30;
 import {SafeERC20, IERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 import {Seed, FarmItems} from "./GenesisAssets.sol";
-import {Traits} from "./Traits.sol";
 import {Growth} from "./Growth.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
 import {WorldClock} from "./WorldClock.sol";
@@ -183,29 +182,11 @@ contract Homestead is WorldClock {
         return race;
     }
 
-    function _careCredit(uint256 race, bool fertilizer) private pure returns (uint256) {
-        if (fertilizer) return Traits.FERTILIZER * Traits.multiplier(race, Traits.Effect.Fertilize) / Traits.BASE;
-        return Traits.WATER * Traits.multiplier(race, Traits.Effect.FirstWater) / Traits.BASE;
-    }
-
-    function _growth(address player, uint256 race) private view returns (uint256 rate, uint256 petsBps) {
-        petsBps = address(wildlife) == address(0) ? 0 : wildlife.boost(player);
-        petsBps = petsBps * Traits.multiplier(race, Traits.Effect.PetAmplifier) / Traits.BASE;
-        (Traits.Effect effect, uint16 bonus) = Traits.talent(race);
-        rate = Growth.SCALE + petsBps;
-        if (
-            effect == Traits.Effect.Growth || (effect == Traits.Effect.CoastGrowth && _climate(player) == Climate.Coast)
-        ) {
-            rate += bonus;
-        }
-    }
-
     function _rate(address player) private view returns (uint256 rate) {
-        (rate,) = _growth(player, raceOf(player));
+        (rate,,,,) = engine.activeEffects(player);
     }
 
-    /// @notice Player rates, in basis points. Growth and taming include the 10,000 baseline.
-    /// Pet contribution is already included in growth. Per-plot eligibility is checked by inspect.
+    /// @notice Player rates, in basis points. Growth already includes the pet contribution.
     function activeEffects(address player)
         external
         view
@@ -217,11 +198,7 @@ contract Homestead is WorldClock {
             uint256 tamingMultiplierBps
         )
     {
-        uint256 race = raceOf(player);
-        (growthBps, petBps) = _growth(player, race);
-        firstWaterBps = _careCredit(race, false);
-        fertilizerBps = _careCredit(race, true);
-        tamingMultiplierBps = Traits.multiplier(race, Traits.Effect.Taming);
+        return engine.activeEffects(player);
     }
 
     // Lock the first maturity block exactly, including when the interval is settled late.
@@ -336,16 +313,16 @@ contract Homestead is WorldClock {
         if (bed.clock.duration == 0) revert InvalidPlot();
         if (bed.dead) revert CropDead();
         if (mature) revert AlreadyMature();
-        uint256 race = raceOf(msg.sender);
+        (,, uint256 waterCredit, uint256 fertilizerCredit,) = engine.activeEffects(msg.sender);
         uint256 bonus;
         if (fertilizer) {
             if (bed.fertilized) revert AlreadyTended();
             items.consume(msg.sender, FERTILIZER, 1);
             bed.fertilized = true;
-            bonus = _careCredit(race, true);
+            bonus = fertilizerCredit;
         } else {
             if (bed.watered && bed.hydratedAt == block.number) revert AlreadyTended();
-            if (!bed.watered) bonus = _careCredit(race, false);
+            if (!bed.watered) bonus = waterCredit;
             bed.watered = true;
             bed.hydratedAt = block.number.toUint64();
         }

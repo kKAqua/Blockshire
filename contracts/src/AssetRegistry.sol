@@ -6,7 +6,12 @@ import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {GenesisCharacters, PropertyCollection} from "./GenesisAssets.sol";
 
+import {AttributeRegistry} from "./AttributeRegistry.sol";
+import {Traits, IGameEngine} from "./Traits.sol";
+
 interface IAdmission {
+    function attributes() external view returns (AttributeRegistry);
+    function engine() external view returns (IGameEngine);
     function active(address wallet) external view returns (bool);
 }
 
@@ -24,13 +29,6 @@ abstract contract AssetRegistry is Ownable2Step, ReentrancyGuard {
         Highlands
     }
 
-    struct Series {
-        address distributor;
-        uint64 cap;
-        uint64 issued;
-        bool closed;
-    }
-
     struct Property {
         Kind kind;
         uint32 generation;
@@ -38,12 +36,12 @@ abstract contract AssetRegistry is Ownable2Step, ReentrancyGuard {
     }
 
     IAdmission public immutable admission;
+    AttributeRegistry public immutable attributes;
+    IGameEngine public immutable engine;
     GenesisCharacters public immutable characters;
     PropertyCollection public immutable houses;
     PropertyCollection public immutable farms;
     mapping(Kind => uint256) public nextPropertyId;
-    mapping(Kind => uint32) public latest;
-    mapping(Kind => mapping(uint32 => Series)) public series;
     mapping(Kind => mapping(uint256 => Property)) public propertyInfo;
 
     error InvalidSeries();
@@ -51,6 +49,7 @@ abstract contract AssetRegistry is Ownable2Step, ReentrancyGuard {
     error NotDistributor();
     error SeriesUnavailable();
     error InvalidRace();
+    event CharacterBound(uint256 indexed id, uint32 indexed generation, uint256 indexed typeId);
 
     event SeriesOpened(Kind indexed kind, uint32 indexed generation, address distributor, uint64 cap);
     event SeriesClosed(Kind indexed kind, uint32 indexed generation);
@@ -59,63 +58,69 @@ abstract contract AssetRegistry is Ownable2Step, ReentrancyGuard {
 
     constructor(address admin, address game) Ownable(admin) {
         admission = IAdmission(game);
+        attributes = admission.attributes();
+        engine = admission.engine();
         characters = new GenesisCharacters(game);
         houses = new PropertyCollection(game, false);
         farms = new PropertyCollection(game, true);
-        _open(Kind.Character, game, 13);
-        _open(Kind.House, game, 13);
-        _open(Kind.Farm, game, 13);
         for (uint256 i; i < 3; ++i) {
             _register(Kind.House, 1, Climate.None);
             _register(Kind.Farm, 1, Climate(i + 1));
         }
     }
 
-    /// @notice Immutable race ordering shared by all character generations.
-    function raceName(uint8 race) external pure returns (string memory) {
-        if (race >= 13) revert InvalidRace();
-        string[13] memory names = [
-            "Human",
-            "Sylvan",
-            "Drakari",
-            "Lunari",
-            "Astravian",
-            "Noctari",
-            "Terran",
-            "Maridian",
-            "Wildkin",
-            "Floralis",
-            "Automata",
-            "Nivara",
-            "Aetherborn"
-        ];
-        return names[race];
+    function raceName(uint8 race) external view returns (string memory) {
+        return attributes.raceName(race);
     }
 
-    function openSeries(Kind kind, address distributor, uint64 cap) external onlyOwner returns (uint32) {
-        if (distributor.code.length == 0 || cap == 0) revert InvalidSeries();
-        return _open(kind, distributor, cap);
+    function latest(Kind kind) external view returns (uint32) {
+        return attributes.latest(Traits.Category(uint8(kind)));
     }
 
-    function _open(Kind kind, address distributor, uint64 cap) private returns (uint32 generation) {
-        generation = ++latest[kind];
-        series[kind][generation] = Series(distributor, cap, 0, false);
-        emit SeriesOpened(kind, generation, distributor, cap);
+    function series(Kind kind, uint32 generation)
+        external
+        view
+        returns (address distributor, uint64 cap, uint64 issued, bool closed)
+    {
+        AttributeRegistry.Edition memory e = attributes.edition(Traits.Category(uint8(kind)), generation);
+        return (e.distributor, e.quantity, e.completed, e.closed);
     }
 
-    /// @notice Genesis reservations must remain redeemable even after later releases.
+    function openSeries(Kind kind, address distributor, uint64 quantity)
+        external
+        onlyOwner
+        returns (uint32 generation)
+    {
+        generation = attributes.openSeries(Traits.Category(uint8(kind)), distributor, quantity);
+        emit SeriesOpened(kind, generation, distributor, quantity);
+    }
+
     function closeSeries(Kind kind, uint32 generation) external onlyOwner {
-        Series storage target = series[kind][generation];
-        if (generation < 2 || target.distributor == address(0) || target.closed) revert InvalidSeries();
-        target.closed = true;
+        attributes.closeSeries(Traits.Category(uint8(kind)), generation);
         emit SeriesClosed(kind, generation);
     }
 
     /// @notice Each collection allocates its own consecutive type IDs, across all generations.
     function registerProperty(Kind kind, uint32 generation, Climate climate) external onlyOwner returns (uint256) {
-        Series storage target = series[kind][generation];
-        if (generation < 2 || target.distributor == address(0) || target.closed) revert InvalidSeries();
-        return _register(kind, generation, climate);
+        Traits.Bonuses memory empty;
+        return _registerLater(kind, generation, climate, empty);
+    }
+
+    function registerPropertyWithBonuses(Kind kind, uint32 generation, Climate climate, Traits.Bonuses calldata bonuses)
+        external
+        onlyOwner
+        returns (uint256)
+    {
+        return _registerLater(kind, generation, climate, bonuses);
+    }
+
+    function _registerLater(Kind kind, uint32 generation, Climate climate, Traits.Bonuses memory bonuses)
+        private
+        returns (uint256 id)
+    {
+        if (generation < 2) revert InvalidSeries();
+        id = _register(kind, generation, climate);
+        attributes.registerProperty(Traits.Category(uint8(kind)), generation, id, bonuses);
     }
 
     function _register(Kind kind, uint32 generation, Climate climate) private returns (uint256 id) {
@@ -125,31 +130,29 @@ abstract contract AssetRegistry is Ownable2Step, ReentrancyGuard {
         emit PropertyRegistered(id, kind, generation, climate);
     }
 
-    function _reserve(Kind kind, uint32 generation) private {
-        Series storage target = series[kind][generation];
-        if (msg.sender != target.distributor) revert NotDistributor();
-        if (target.closed || target.issued >= target.cap) revert SeriesUnavailable();
-        ++target.issued;
-    }
-
     function issueFounder(address player, uint256 id) external nonReentrant {
-        _reserve(Kind.Character, 1);
+        attributes.recordMint(Traits.Category.Character, 1, id, msg.sender);
         characters.mint(player, id);
+        emit CharacterBound(id, 1, id);
         emit Issued(player, Kind.Character, 1, id);
     }
 
-    function issueCharacter(address player, uint32 generation, uint8 race) external nonReentrant returns (uint256 id) {
+    function issueCharacter(address player, uint32 generation, uint256 typeId)
+        external
+        nonReentrant
+        returns (uint256 id)
+    {
         if (generation < 2) revert InvalidSeries();
-        if (race >= 13) revert InvalidRace();
-        _reserve(Kind.Character, generation);
-        id = characters.mintLater(player, generation, race);
+        uint8 race = attributes.recordMint(Traits.Category.Character, generation, typeId, msg.sender);
+        id = characters.mintLater(player, generation, race, typeId);
+        emit CharacterBound(id, generation, typeId);
         emit Issued(player, Kind.Character, generation, id);
     }
 
     function issueProperty(address player, Kind kind, uint256 id) external nonReentrant {
         Property memory info = propertyInfo[kind][id];
         if (info.generation == 0) revert InvalidProperty();
-        _reserve(info.kind, info.generation);
+        attributes.recordMint(Traits.Category(uint8(kind)), info.generation, id, msg.sender);
         (kind == Kind.House ? houses : farms).mint(player, id);
         emit Issued(player, info.kind, info.generation, id);
     }

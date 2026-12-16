@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {Traits} from "../src/Traits.sol";
+import {AttributeRegistry} from "../src/AttributeRegistry.sol";
+
 import {Wildlife} from "../src/Wildlife.sol";
 import {ERC1155Holder} from "@openzeppelin/contracts/token/ERC1155/utils/ERC1155Holder.sol";
 import {Homestead, IWildlife} from "../src/Homestead.sol";
@@ -171,6 +174,7 @@ contract WildlifeTest is FarmScenario {
         vm.startPrank(BOB);
         wild.recycle(pet);
         vm.stopPrank();
+        assert(game.attributes().edition(Traits.Category.Pet, 1).completed == 1);
         assert(game.seed().balanceOf(BOB) == prior + 100 ether && wild.slotsUsed(BOB) == 0 && wild.boost(BOB) == 0);
         vm.roll(start + 90);
         (b,) = home.inspect(BOB, 0);
@@ -181,6 +185,8 @@ contract WildlifeTest is FarmScenario {
         wild.traits(pet);
         vm.expectRevert();
         wild.tokenURI(pet);
+        vm.expectRevert();
+        game.holdsGeneration(BOB, address(wild), pet, 1);
     }
 
     function testSlotsIncludePendingAttemptAndFullWalletRejectsFourth() public {
@@ -214,12 +220,58 @@ contract WildlifeTest is FarmScenario {
         vm.stopPrank();
     }
 
+    function testRepeatPetDesignCountsOnceAndUnlimitedRosterSize() public {
+        AttributeRegistry reg = game.attributes();
+        _tame();
+        vm.roll(vm.getBlockNumber() + 300);
+        _tame();
+        assert(reg.edition(Traits.Category.Pet, 1).completed == 1);
+        assert(reg.edition(Traits.Category.Pet, 1).totalMints == 2);
+        vm.expectRevert(AttributeRegistry.Unauthorized.selector);
+        reg.recordPet(1, 2, 500, 2);
+        // Populate the other 14 first-mint notifications via the authorized test double.
+        vm.startPrank(address(wild));
+        for (uint8 i = 2; i <= 15; ++i) {
+            reg.recordPet(1, i, 1000 + i, i);
+        }
+        vm.stopPrank();
+        vm.expectRevert(AttributeRegistry.QuantityRequired.selector);
+        reg.openPetSeries(0);
+        reg.openPetSeries(20);
+        for (uint8 i = 1; i <= 20; ++i) {
+            reg.registerPet(2, 1, 500 + i);
+        }
+        assert(wild.generation() == 2);
+        (uint8 species,, uint32 g, uint64 design) = reg.resolvePet(2, 1, 1, 0);
+        assert(species == 1 && g == 2 && design > 0 && design <= 20);
+        (species,, g, design) = reg.resolvePet(2, 2, 1, 0);
+        assert(species == 6 && g == 1 && design == 6);
+        assert(reg.edition(Traits.Category.Pet, 2).completed == 0);
+    }
+
     function testGenerationCapturedAtScout() public {
         _scout(ALICE, 0);
-        wild.nextGeneration();
+        AttributeRegistry reg = game.attributes();
+        vm.expectRevert(AttributeRegistry.IncompleteGeneration.selector);
+        reg.openPetSeries(2);
+        // Simulate 15 prior successful notifications from this fixture's authorized Wildlife.
+        vm.startPrank(address(wild));
+        for (uint8 i = 1; i <= 15; ++i) {
+            reg.recordPet(1, i, 1000 + i, i);
+        }
+        vm.stopPrank();
         vm.startPrank(ALICE);
-        vm.expectRevert(Wildlife.NotOwner.selector);
-        wild.nextGeneration();
+        vm.expectRevert(AttributeRegistry.Unauthorized.selector);
+        reg.openPetSeries(2);
+        vm.stopPrank();
+        assert(reg.openPetSeries(2) == 2);
+        reg.registerPet(2, 1, 800);
+        assert(wild.generation() == 1);
+        reg.registerPet(2, 2, 900);
+        assert(wild.generation() == 2);
+        vm.expectRevert(AttributeRegistry.DesignLimit.selector);
+        reg.registerPet(2, 3, 1000);
+        vm.startPrank(ALICE);
         uint256 meal = wild.feed();
         source.answer(address(wild), meal, 0);
         uint256 one = wild.claimPet();
@@ -232,8 +284,20 @@ contract WildlifeTest is FarmScenario {
         game.setBaseURI(address(wild), "ipfs://pets/");
         assert(keccak256(bytes(wild.tokenURI(one))) == keccak256("ipfs://pets/1/1.json"));
         assert(keccak256(bytes(wild.tokenURI(two))) == keccak256("ipfs://pets/2/1.json"));
-        assert(wild.traits(one).bonusBps == 300);
-        assert(keccak256(bytes(wild.traits(two).generationLabel)) == keccak256("2nd Gen"));
+        assert(wild.traits(one).bonusBps == 300 && wild.traits(two).bonusBps == 800);
+        assert(wild.boost(ALICE) == 1100);
+        assert(reg.edition(Traits.Category.Pet, 2).completed == 1);
+        vm.expectRevert(AttributeRegistry.IncompleteGeneration.selector);
+        reg.openPetSeries(1);
+        assert(game.holdsGeneration(ALICE, address(wild), one, 1));
+        assert(game.holdsGeneration(ALICE, address(wild), two, 2));
+        vm.startPrank(ALICE);
+        wild.transferFrom(ALICE, BOB, two);
+        vm.stopPrank();
+        assert(!game.holdsGeneration(ALICE, address(wild), two, 2));
+        assert(game.holdsGeneration(BOB, address(wild), two, 2));
+        assert(wild.boost(ALICE) == 300 && wild.boost(BOB) == 800);
+        assert(keccak256(bytes(wild.traits(two).generationLabel)) == keccak256("2"));
     }
 
     function testRejectingReceiverRetainsWinAndCannotDuplicate() public {
@@ -250,6 +314,7 @@ contract WildlifeTest is FarmScenario {
         wild.claimPet();
         assert(wild.encounter(player).stage == Wildlife.Stage.Won && wild.slotsUsed(player) == 1);
         assert(wild.issued() == 0 && wild.boost(player) == 0);
+        assert(game.attributes().edition(Traits.Category.Pet, 1).completed == 0);
         wallet.allow();
         uint256 pet = wild.claimPet();
         assert(wild.ownerOf(pet) == player && wild.issued() == 1 && wild.boost(player) == 300);

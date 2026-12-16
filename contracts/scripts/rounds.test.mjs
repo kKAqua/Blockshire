@@ -1,3 +1,4 @@
+import {issuanceState,planNextSeries,readGeneration} from './generations.mjs'
 import { kitData } from './browser-kit.mjs'
 import {session,unpack,guardedWallet,actions} from './browser/wallet.mjs'
 import {wrapper} from './deploy-core.mjs'
@@ -11,7 +12,7 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createServer } from 'node:net'
 import { setTimeout as delay } from 'node:timers/promises'
-import { Contract, JsonRpcProvider, parseEther } from 'ethers'
+import { Contract, ContractFactory, JsonRpcProvider, parseEther } from 'ethers'
 import { deployRound, selectRound, directory, json, network } from './rounds.mjs'
 
 async function setup(t, rehearsal = false, accounts = 10) {
@@ -62,6 +63,9 @@ test('two full deployments, same wallet, old pending request, rewards and crop i
       [k,new Contract(a[k], abi[k], k==='Wrapper' ? admin : player)]))
     assert.equal(json(path.active).roundId, m.roundId)
     assert.equal(await c.Genesis.seatsLeft(),13n)
+    assert.equal(await c.Homestead.engine(),a.GameEngine)
+    assert.equal(await c.GameEngine.attributes(),a.AttributeRegistry)
+    assert.equal(await c.AttributeRegistry.game(),a.Genesis)
     assert.equal(await c.Genesis.active(who),false)
     assert.equal(await c.Seed.balanceOf(who),0n)
     assert.equal(await c.FarmItems.balanceOf(who,4000),0n)
@@ -116,14 +120,21 @@ test('two full deployments, same wallet, old pending request, rewards and crop i
   const display = JSON.parse(Buffer.from(data.split(',')[1],'base64').toString())
   const attr = (doc,key) => doc.attributes.find(x => x.trait_type === key)
   assert.equal(attr(display,'Generation').value,'Genesis')
+  assert.equal(attr(display,'Generation ID').value,1)
+  assert.equal(attr(display,'Design ID').value,'0')
   assert.equal(attr(display,'Bonus (bps)').value,500)
   await send(a.c.Genesis.connect(admin).setBaseURI(chars,'https://example.invalid/characters/'))
   assert.equal(await a.c.GenesisCharacters.tokenURI(0),'https://example.invalid/characters/0.json')
   const file = join(root,'0.json')
   const trial = async bonus => {
     attr(display,'Bonus (bps)').value = bonus
+    attr(display,'Generation').value = bonus===500 ? 'Genesis' : '99'
+    attr(display,'Generation ID').value = bonus===500 ? 1 : 99
     writeFileSync(file,JSON.stringify(display))
     assert.equal(attr(json(file),'Bonus (bps)').value,bonus)
+    assert.equal(attr(json(file),'Generation ID').value,bonus===500 ? 1 : 99)
+    assert.equal(await a.c.Genesis.holdsGeneration(who,chars,0,1),true)
+    assert.equal(await a.c.Genesis.holdsGeneration(who,chars,0,99),false)
     await send(a.c.Homestead.equip(0,0))
     assert.equal((await a.c.Genesis.assetTraits(chars,0)).bonusBps,500n)
     assert.equal((await a.c.Homestead.activeEffects(who)).growthBps,10500n)
@@ -386,4 +397,70 @@ test('NFT catalog mirrors all Genesis traits and production intervals', {timeout
     await send(game.claim(0))
   }
   await catalog(c,a,process.env.BLOCKSHIRE_ART,process.env.BLOCKSHIRE_NFT_OUT)
+  // Thirteen identical random words must still cover all three house designs.
+  const reg = c.AttributeRegistry
+  const pending = await issuanceState(reg,'Houses')
+  assert.deepEqual(pending.draws,{drawLimit:13n,configured:3n,resolved:0n,distinct:0n,remaining:13n,missing:3n,forced:false})
+  assert.equal(pending.completed,0n)
+  assert.equal(pending.needsQuantity,false)
+  assert.equal(pending.canRegister,false)
+  assert.throws(()=>planNextSeries(pending,5n,a.Genesis),/Finish/)
+  await assert.rejects(issuanceState(reg,'FarmItems'),/quotas/)
+  await assert.rejects(c.Homestead.openSeries.staticCall(1,a.Genesis,2))
+  for (let i=1;i<=13;i++) {
+    const user = await provider.getSigner(i)
+    const game = c.Genesis.connect(user)
+    await send(game.requestDraw(1))
+    await send(c.Wrapper.answer(13+i,0,{gasLimit:500000}))
+    if (i===11) assert.equal((await issuanceState(reg,'Houses')).draws.forced,true)
+    if (i===13) {
+      assert.equal((await reg.edition(1,1)).completed,2n)
+      await assert.rejects(c.Homestead.openSeries.staticCall(1,a.Genesis,1))
+    }
+    await send(game.claim(1))
+  }
+  const genesis = await reg.edition(1,1)
+  assert.equal(genesis.completed,3n)
+  assert.equal(genesis.totalMints,13n)
+  const test = json('out/LocalDistributor.sol/LocalDistributor.json')
+  const distributor = await new ContractFactory(test.abi,test.bytecode.object,admin).deploy()
+  await distributor.waitForDeployment()
+  // Verify the frontend ABI and Base64 renderer for two later editions.
+  for (const generation of [2,3]) {
+    const state = await issuanceState(reg,'Houses')
+    assert.equal(state.nextGeneration,BigInt(generation))
+    assert.equal(state.needsQuantity,true)
+    assert.throws(()=>planNextSeries(state),/quantity/)
+    assert.throws(()=>planNextSeries(state,0),/quantity/)
+    assert.throws(()=>planNextSeries(state,5,a.Genesis,4),/draw limit/)
+    assert.deepEqual(planNextSeries(state,5,a.Genesis,8),{
+      contract:'AttributeRegistry',method:'openDrawSeries',args:[1,a.Genesis,5n,8n]})
+    const action = planNextSeries(state,1,await distributor.getAddress())
+    await send(c[action.contract][action.method](...action.args))
+    await send(c.Homestead.registerPropertyWithBonuses(1,generation,0,[800,0,1500,0,0,0]))
+    const id = generation + 1
+    const [number,label] = await c.Genesis.generationOf(a.Houses,id)
+    assert.equal(number,BigInt(generation))
+    assert.equal(label,String(generation))
+    const house = await c.Houses.traits(id)
+    assert.equal(house.generationLabel,label)
+    assert.equal(house.bonuses.growth,800n)
+    assert.equal(house.bonuses.fertilize,1500n)
+    const data = await c.Houses.uri(id)
+    const {attributes} = JSON.parse(Buffer.from(data.split(',')[1],'base64'))
+    const read = key => attributes.find(x=>x.trait_type===key).value
+    assert.equal(read('Generation ID'),generation)
+    assert.equal(read('Generation'),label)
+    assert.equal(read('Growth (bps)'),800)
+    assert.equal(read('Fertilizing (bps)'),1500)
+    assert.equal((await reg.edition(1,generation)).completed,0n)
+    await send(distributor.issueHouse(a.Homestead,id))
+    await send(distributor.issueHouse(a.Homestead,id))
+    assert.equal((await reg.edition(1,generation)).completed,1n)
+    assert.equal((await reg.edition(1,generation)).totalMints,2n)
+    const identity = await readGeneration(c.Genesis,a.Houses,id,admin.address)
+    assert.equal(identity.generation,number)
+    assert.equal(identity.label,label)
+    assert.equal(identity.held,true)
+  }
 })

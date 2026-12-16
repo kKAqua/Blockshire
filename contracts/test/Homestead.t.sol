@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {AttributeRegistry} from "../src/AttributeRegistry.sol";
+import {Traits} from "../src/Traits.sol";
+
 import {Genesis} from "../src/Genesis.sol";
 import {AssetRegistry} from "../src/AssetRegistry.sol";
 import {Equipment} from "../src/Equipment.sol";
@@ -69,6 +72,12 @@ contract HomesteadTest {
         vm.stopPrank();
     }
 
+    function _fillGenesis() private {
+        for (uint160 i = 2; i < 13; ++i) {
+            _join(address(100 + i), i == 2 ? 50 : 75);
+        }
+    }
+
     function _startWheat() private {
         vm.startPrank(ALICE);
         home.equip(FARM, 0);
@@ -78,6 +87,7 @@ contract HomesteadTest {
     }
 
     function testMixedSeriesAndFounderZero() public {
+        _fillGenesis();
         assert(home.openSeries(HOUSE, address(this), 1) == 2);
         home.registerProperty(HOUSE, 2, AssetRegistry.Climate.None);
         home.issueProperty(ALICE, HOUSE, 3);
@@ -97,9 +107,12 @@ contract HomesteadTest {
     }
 
     function testRaceDomainAndSupplyCap() public {
+        _fillGenesis();
         home.openSeries(CHARACTER, address(this), 1);
-        vm.expectRevert(AssetRegistry.InvalidRace.selector);
-        home.issueCharacter(ALICE, 2, 13);
+        AttributeRegistry reg = game.attributes();
+        vm.expectRevert(AttributeRegistry.InvalidRace.selector);
+        reg.registerCharacter(2, 13, 13, Traits.genesis(0));
+        reg.registerCharacter(2, 12, 12, Traits.genesis(12));
         assert(home.issueCharacter(ALICE, 2, 12) == 13);
         (uint256 generation, uint256 race) = characters.identity(13);
         assert(generation == 2 && race == 12);
@@ -115,7 +128,8 @@ contract HomesteadTest {
     }
 
     function testTypeBindingAndPermanentClosure() public {
-        home.openSeries(FARM, address(this), 3);
+        _fillGenesis();
+        home.openSeries(FARM, address(this), 1);
         vm.expectRevert(AssetRegistry.InvalidSeries.selector);
         home.registerProperty(FARM, 1, AssetRegistry.Climate.Coast);
         vm.expectRevert(AssetRegistry.InvalidProperty.selector);
@@ -125,6 +139,9 @@ contract HomesteadTest {
         vm.expectRevert(AssetRegistry.NotDistributor.selector);
         home.issueProperty(ALICE, FARM, 3);
         vm.stopPrank();
+        vm.expectRevert(AttributeRegistry.IncompleteGeneration.selector);
+        home.closeSeries(FARM, 2);
+        home.issueProperty(ALICE, FARM, 3);
         home.closeSeries(FARM, 2);
         vm.expectRevert(AssetRegistry.SeriesUnavailable.selector);
         home.issueProperty(ALICE, FARM, 3);
@@ -148,6 +165,7 @@ contract HomesteadTest {
     }
 
     function testLastUnitLockedEvenThroughBatchAndOperator() public {
+        _fillGenesis();
         home.openSeries(FARM, address(this), 2);
         home.registerProperty(FARM, 2, AssetRegistry.Climate.Coast);
         home.issueProperty(ALICE, FARM, 3);
@@ -228,7 +246,10 @@ contract HomesteadTest {
     }
 
     function testCareTalentsAndFailedFertilizerUse() public {
+        _fillGenesis();
         home.openSeries(CHARACTER, address(this), 2);
+        game.attributes().registerCharacter(2, 1, 1, Traits.genesis(1));
+        game.attributes().registerCharacter(2, 6, 6, Traits.genesis(6));
         home.issueCharacter(ALICE, 2, 1);
         home.issueCharacter(ALICE, 2, 6);
         _startWheat();
@@ -296,7 +317,9 @@ contract HomesteadTest {
     }
 
     function testMarinaAppliesOnlyOnCoast() public {
+        _fillGenesis();
         home.openSeries(CHARACTER, address(this), 1);
+        game.attributes().registerCharacter(2, 7, 7, Traits.genesis(7));
         home.issueCharacter(ALICE, 2, 7);
         home.openSeries(FARM, address(this), 1);
         home.registerProperty(FARM, 2, AssetRegistry.Climate.Coast);

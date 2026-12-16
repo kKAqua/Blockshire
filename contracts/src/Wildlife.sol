@@ -7,7 +7,8 @@ import {IRandomSource} from "./Genesis.sol";
 import {Homestead} from "./Homestead.sol";
 import {Bestiary} from "./Bestiary.sol";
 import {Outflow} from "./Outflow.sol";
-import {Traits, ReadableAsset} from "./Traits.sol";
+import {AttributeRegistry} from "./AttributeRegistry.sol";
+import {IGameEngine, ReadableAsset} from "./Traits.sol";
 import {Ranch} from "./Ranch.sol";
 import {WorldClock} from "./WorldClock.sol";
 
@@ -32,6 +33,7 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         uint8 attempts;
         uint16 chance;
         uint32 generation;
+        uint64 design;
         uint256 deadline;
         uint256 request;
         uint256 requestedAt;
@@ -49,7 +51,8 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
     uint256 public constant PERIOD = 300;
     uint256 public constant RETRY_DELAY = 600;
     IRandomSource public immutable source;
-    uint32 public generation = 1;
+    AttributeRegistry private immutable attributes;
+    IGameEngine private immutable engine;
     uint256 public requestCount;
     uint256 public issued;
     mapping(address => Encounter) private visits;
@@ -69,7 +72,6 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
     error NotOwner();
     error Unfunded();
 
-    event GenerationOpened(uint32 indexed generation);
     event Scouted(address indexed player, uint256 indexed farm, uint8 eligible, uint256 period);
     event Requested(address indexed player, uint256 indexed id, Stage stage);
     event Retried(uint256 indexed id);
@@ -87,16 +89,16 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
     {
         if (address(randomSource).code.length == 0) revert WrongSource();
         source = randomSource;
+        attributes = farm.attributes();
+        engine = farm.engine();
     }
 
     function tokenURI(uint256 id) public view override returns (string memory) {
         return _metadata(id);
     }
 
-    /// @notice Future editions keep the roster and rules. A visit snapshots its edition before the roll.
-    function nextGeneration() external {
-        if (msg.sender != home.owner()) revert NotOwner();
-        emit GenerationOpened(++generation);
+    function generation() public view returns (uint32) {
+        return attributes.activePetGeneration();
     }
 
     function encounter(address player) external view returns (Encounter memory) {
@@ -168,7 +170,7 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         if (eligible == 0) revert Ineligible();
         Encounter storage visit = visits[msg.sender];
         visit.stage = Stage.Scouting;
-        visit.generation = generation;
+        visit.generation = generation();
         visit.region = region;
         visit.eligible = eligible;
         nextPeriod[msg.sender] = period + 1;
@@ -185,8 +187,7 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         home.takeItem(msg.sender, 4000 + uint256(food.crop), food.units);
         if (food.extraUnits != 0) home.takeItem(msg.sender, 4000 + uint256(food.extra), food.extraUnits);
         (, uint16 chance,,) = Bestiary.stats(_tier(visit.species));
-        visit.chance =
-            uint16(uint256(chance) * Traits.multiplier(home.raceOf(msg.sender), Traits.Effect.Taming) / Traits.BASE);
+        visit.chance = engine.tamingChance(msg.sender, chance);
         visit.stage = Stage.Feeding;
         emit Fed(msg.sender, visit.species, ++visit.attempts, visit.chance);
         return _request(visit);
@@ -221,13 +222,13 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         delete requester[id];
         visit.request = 0;
         if (visit.stage == Stage.Scouting) {
-            uint8 tier = Bestiary.pick(word, visit.eligible);
-            if (tier == 0) {
+            uint16 window;
+            (visit.species, window, visit.generation, visit.design) =
+                attributes.resolvePet(visit.generation, visit.region, visit.eligible, word);
+            if (visit.species == 0) {
                 _end(player);
                 return;
             }
-            visit.species = (visit.region - 1) * 5 + tier;
-            (uint16 window,,,) = Bestiary.stats(tier);
             visit.stage = Stage.Visiting;
             visit.deadline = block.number + window;
             emit Arrived(player, visit.species, visit.deadline);
@@ -264,8 +265,8 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         Encounter memory visit = visits[msg.sender];
         if (visit.stage != Stage.Won) revert NotWon();
         delete visits[msg.sender];
-        (,, uint16 bonus,) = Bestiary.stats(_tier(visit.species));
         id = ++issued;
+        uint16 bonus = attributes.recordPet(visit.generation, visit.design, id, visit.species);
         pets[id] = Pet(msg.sender, visit.generation, visit.species, bonus, visit.wonAt);
         _safeMint(msg.sender, id);
         emit Tamed(msg.sender, id, visit.species, visit.generation);

@@ -3,6 +3,7 @@ import { Contract, ContractFactory, keccak256, ZeroAddress } from 'ethers'
 export const chains = { local: 31337, sepolia: 84532 }
 export const wrapper = '0x7a1BaC17Ccc5b313516C5E16fb24f7659aA5ebed'
 export const files = {
+  AttributeRegistry: 'AttributeRegistry', GameEngine: 'GameEngine',
   RoundRandomness: 'RoundRandomness', Genesis: 'Genesis', Homestead: 'Homestead',
   Wildlife: 'Wildlife', Marketplace: 'Marketplace', Seed: 'GenesisAssets',
   GenesisCharacters: 'GenesisAssets', Houses: 'GenesisAssets', Farms: 'GenesisAssets',
@@ -21,7 +22,7 @@ export async function network(provider, profile) {
   }
 }
 
-const links = {
+const collectionLinks = {
   Genesis: { source: 'RoundRandomness', homestead: 'Homestead', characters: 'GenesisCharacters',
     houses: 'Houses', farms: 'Farms', treasury: 'Treasury', seed: 'Seed' },
   Homestead: { admission: 'Genesis', wildlife: 'Wildlife', items: 'FarmItems', currency: 'Seed',
@@ -35,10 +36,18 @@ const links = {
   GenesisCharacters: { issuer: 'Homestead', reader: 'Genesis' }
 }
 
+const links = {
+  ...collectionLinks,
+  Genesis: {...collectionLinks.Genesis, attributes:'AttributeRegistry', engine:'GameEngine'},
+  Homestead: {...collectionLinks.Homestead, attributes:'AttributeRegistry', engine:'GameEngine'},
+  AttributeRegistry: {game:'Genesis'},
+  GameEngine: {attributes:'AttributeRegistry'}
+}
+
 // Older, already deployed manifests keep their original addresses and ABI.
 // Only a read-only selection may use this path. All new builds require five collections.
 function oldLinks() {
-  const old = JSON.parse(JSON.stringify(links))
+  const old = JSON.parse(JSON.stringify(collectionLinks))
   delete old.Houses
   delete old.Farms
   old.GenesisProperties = { issuer: 'Homestead' }
@@ -51,9 +60,9 @@ function oldLinks() {
   return old
 }
 
-async function codeHashes(provider, addresses, legacy = false) {
+async function codeHashes(provider, addresses, legacy = false, prior = false) {
   const result = {}
-  const keys = Object.keys(files)
+  const keys = Object.keys(files).filter(n => !prior || !['AttributeRegistry','GameEngine'].includes(n))
   const names = legacy ? [...keys.filter(n => n !== 'Houses' && n !== 'Farms'), 'GenesisProperties'] : keys
   for (const name of [...names, 'Wrapper']) {
     const code = await provider.getCode(addresses[name])
@@ -69,7 +78,10 @@ export async function verifyLive(provider, profile, m, abis) {
   const contract = name => new Contract(a[name], abis[name], provider)
   check(await contract('RoundRandomness').roundId() === m.roundId, 'Stale round ID')
   const legacy = !!a.GenesisProperties && !a.Houses && !a.Farms && !!abis.GenesisProperties
-  const hashes = await codeHashes(provider, a, legacy)
+  const prior = !a.GameEngine && !a.AttributeRegistry && !abis.GameEngine && !abis.AttributeRegistry &&
+    !abis.Genesis.some(e=>e.type==='function' && e.name==='engine')
+  check(!legacy || prior,'Inconsistent collection layout')
+  const hashes = await codeHashes(provider, a, legacy, prior)
   if (!legacy) {
     const collections = ['GenesisCharacters', 'Houses', 'Farms', 'Wildlife', 'FarmItems']
     check(new Set(collections.map(name => a[name].toLowerCase())).size === 5, 'Collections must be distinct')
@@ -82,7 +94,7 @@ export async function verifyLive(provider, profile, m, abis) {
   for (const [name, digest] of Object.entries(hashes)) {
     check(digest === m.codeHashes[name], 'Runtime code changed at ' + name)
   }
-  for (const [name, pairs] of Object.entries(legacy ? oldLinks() : links)) {
+  for (const [name, pairs] of Object.entries(legacy ? oldLinks() : prior ? collectionLinks : links)) {
     const client = contract(name)
     for (const [getter, target] of Object.entries(pairs)) {
       check(await client[getter]() === a[target], name + '.' + getter + ' mismatch')
@@ -145,7 +157,8 @@ function confirmed(rec, mined) {
 }
 
 async function gameAddresses(a, game) {
-  Object.assign(a,{Seed:await game.seed(),Treasury:await game.treasury()})
+  Object.assign(a,{Seed:await game.seed(),Treasury:await game.treasury(),
+    AttributeRegistry:await game.attributes(),GameEngine:await game.engine()})
 }
 async function homeAddresses(a, home) {
   Object.assign(a,{FarmItems:await home.items(),GenesisCharacters:await home.characters(),

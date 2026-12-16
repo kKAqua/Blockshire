@@ -26,6 +26,16 @@ library Traits {
         FertilizerCredit
     }
 
+    /// @notice Independent modifiers in bps. Each field is optional and can be combined.
+    struct Bonuses {
+        uint16 growth;
+        uint16 firstWater;
+        uint16 fertilize;
+        uint16 coastGrowth;
+        uint16 taming;
+        uint16 petAmplifier;
+    }
+
     struct Data {
         Category category;
         uint32 generation;
@@ -34,27 +44,39 @@ library Traits {
         uint8 climate;
         Effect effect;
         uint16 bonusBps;
+        uint256 typeId;
+        Bonuses bonuses;
     }
 
     uint256 internal constant BASE = 10_000;
     uint16 internal constant WATER = 1000;
     uint16 internal constant FERTILIZER = 2000;
 
-    /// @dev Shared by settlement and metadata. The seven proposed talents grant no bonus.
-    function talent(uint256 race) internal pure returns (Effect, uint16) {
-        if (race == 0) return (Effect.Growth, 500);
-        if (race == 1) return (Effect.FirstWater, 2000);
-        if (race == 6) return (Effect.Fertilize, 2000);
-        if (race == 7) return (Effect.CoastGrowth, 1200);
-        if (race == 8) return (Effect.Taming, 1500);
-        if (race == 12) return (Effect.PetAmplifier, 1000);
-        return (Effect.None, 0);
+    /// @dev Used only to initialize the original designs in AttributeRegistry.
+    function genesis(uint8 race) internal pure returns (Bonuses memory b) {
+        if (race == 0) b.growth = 500;
+        if (race == 1) b.firstWater = 2000;
+        if (race == 6) b.fertilize = 2000;
+        if (race == 7) b.coastGrowth = 1200;
+        if (race == 8) b.taming = 1500;
+        if (race == 12) b.petAmplifier = 1000;
     }
 
-    function multiplier(uint256 race, Effect target) internal pure returns (uint256) {
-        (Effect effect, uint16 bps) = talent(race);
-        return BASE + (effect == target ? bps : 0);
+    /// @dev Preserve the single-effect preview. All calculations use the full vector.
+    function primary(Bonuses memory b) internal pure returns (Effect, uint16) {
+        if (b.growth != 0) return (Effect.Growth, b.growth);
+        if (b.firstWater != 0) return (Effect.FirstWater, b.firstWater);
+        if (b.fertilize != 0) return (Effect.Fertilize, b.fertilize);
+        if (b.coastGrowth != 0) return (Effect.CoastGrowth, b.coastGrowth);
+        if (b.taming != 0) return (Effect.Taming, b.taming);
+        if (b.petAmplifier != 0) return (Effect.PetAmplifier, b.petAmplifier);
+        return (Effect.None, 0);
     }
+}
+
+interface IGameEngine {
+    function tamingChance(address player, uint16 chance) external view returns (uint16);
+    function activeEffects(address player) external view returns (uint256, uint256, uint256, uint256, uint256);
 }
 
 interface ITraitReader {

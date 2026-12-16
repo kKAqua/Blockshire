@@ -39,6 +39,7 @@ contract GenesisCharacters is ERC721, GenesisIssued, Outflow, ReadableAsset {
     struct Identity {
         uint32 generation;
         uint8 race;
+        uint256 typeId;
     }
 
     mapping(uint256 => Identity) private identities;
@@ -53,15 +54,25 @@ contract GenesisCharacters is ERC721, GenesisIssued, Outflow, ReadableAsset {
 
     function mint(address player, uint256 tokenId) external onlyIssuer {
         if (tokenId >= 13) revert InvalidIdentity();
-        identities[tokenId] = Identity(1, SafeCast.toUint8(tokenId));
+        identities[tokenId] = Identity(1, SafeCast.toUint8(tokenId), tokenId);
         _safeMint(player, tokenId);
     }
 
-    function mintLater(address player, uint32 generation, uint8 race) external onlyIssuer returns (uint256 id) {
+    function mintLater(address player, uint32 generation, uint8 race, uint256 typeId)
+        external
+        onlyIssuer
+        returns (uint256 id)
+    {
         if (generation < 2 || race >= 13) revert InvalidIdentity();
         id = nextCharacter++;
-        identities[id] = Identity(generation, race);
+        identities[id] = Identity(generation, race, typeId);
         _safeMint(player, id);
+    }
+
+    function designOf(uint256 tokenId) external view returns (uint32 generation, uint256 typeId) {
+        _requireOwned(tokenId);
+        Identity storage info = identities[tokenId];
+        return (info.generation, info.typeId);
     }
 
     function identity(uint256 tokenId) external view returns (uint256 generation, uint256 raceId) {

@@ -57,6 +57,31 @@ abstract contract FarmScenario {
         vm.stopPrank();
     }
 
+    function _founders() internal {
+        for (uint160 i = 0; i < 13; ++i) {
+            address player = i == 0 ? ALICE : i == 1 ? BOB : i == 2 ? CAROL : address(100 + i);
+            if (i >= 3) _join(player, 0);
+            if (game.status(player, Genesis.Category.Character) == Genesis.State.Minted) continue;
+            vm.startPrank(player);
+            uint256 request = game.requestDraw(Genesis.Category.Character);
+            source.deliver(game, request, 0);
+            game.settleCharacters();
+            game.claim(Genesis.Category.Character);
+            vm.stopPrank();
+        }
+    }
+
+    function _houses() internal {
+        for (uint160 i = 0; i < 3; ++i) {
+            address player = i == 0 ? ALICE : i == 1 ? BOB : CAROL;
+            vm.startPrank(player);
+            uint256 request = game.requestDraw(Genesis.Category.House);
+            source.deliver(game, request, i == 0 ? 0 : i == 1 ? 80 : 99);
+            game.claim(Genesis.Category.House);
+            vm.stopPrank();
+        }
+    }
+
     function _wheat(address player, uint256 count) internal {
         vm.startPrank(player);
         home.buy(3000, count);

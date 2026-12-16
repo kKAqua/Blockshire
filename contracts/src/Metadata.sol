@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {AttributeRegistry} from "./AttributeRegistry.sol";
+import {GameEngine} from "./GameEngine.sol";
+import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
+import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
 import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {Homestead} from "./Homestead.sol";
@@ -16,6 +20,14 @@ interface IPetRecords {
 /// Editors can change display paths only. No external JSON or player-supplied trait controls settlement.
 abstract contract Metadata is ITraitReader {
     using Strings for uint256;
+
+    AttributeRegistry public immutable attributes;
+    GameEngine public immutable engine;
+
+    constructor() {
+        attributes = new AttributeRegistry();
+        engine = new GameEngine(attributes);
+    }
 
     error UnknownCollection();
     error UnknownType();
@@ -33,15 +45,7 @@ abstract contract Metadata is ITraitReader {
     function generationLabel(uint32 generation) public pure returns (string memory) {
         if (generation == 0) revert MissingGeneration();
         if (generation == 1) return "Genesis";
-        uint256 lastTwo = generation % 100;
-        uint256 last = generation % 10;
-        string memory suffix = "th Gen";
-        if (lastTwo < 11 || lastTwo > 13) {
-            if (last == 1) suffix = "st Gen";
-            else if (last == 2) suffix = "nd Gen";
-            else if (last == 3) suffix = "rd Gen";
-        }
-        return string.concat(uint256(generation).toString(), suffix);
+        return uint256(generation).toString();
     }
 
     /// @dev Legacy inventory numbers are the 55 concrete recipes in this build, not reserved ID bands.
@@ -74,11 +78,11 @@ abstract contract Metadata is ITraitReader {
         Homestead home = _registry();
         if (collection == address(0) || address(home) == address(0)) revert UnknownCollection();
         if (collection == address(home.characters())) {
-            (uint256 gen, uint256 race) = home.characters().identity(id);
-            t.generation = uint32(gen);
+            (t.generation, t.typeId) = home.characters().designOf(id);
             t.category = Traits.Category.Character;
-            t.variant = race;
-            (t.effect, t.bonusBps) = Traits.talent(race);
+            AttributeRegistry.Profile memory design = attributes.profile(t.category, t.generation, t.typeId);
+            t.variant = design.variant;
+            t.bonuses = design.bonuses;
         } else if (collection == address(home.houses()) || collection == address(home.farms())) {
             bool farm = collection == address(home.farms());
             t.category = farm ? Traits.Category.Farm : Traits.Category.House;
@@ -88,6 +92,8 @@ abstract contract Metadata is ITraitReader {
             t.generation = gen;
             t.variant = id;
             t.climate = uint8(climate);
+            t.typeId = id;
+            t.bonuses = attributes.profile(t.category, gen, id).bonuses;
         } else if (collection == address(home.wildlife())) {
             IPetRecords pet = IPetRecords(collection);
             pet.ownerOf(id);
@@ -95,14 +101,41 @@ abstract contract Metadata is ITraitReader {
             t.category = Traits.Category.Pet;
             t.generation = gen;
             t.variant = species;
-            t.effect = Traits.Effect.Growth;
-            t.bonusBps = bonus;
+            t.typeId = attributes.petDesignOf(id);
+            t.bonuses.growth = bonus;
         } else if (collection == address(home.items())) {
             t = _item(id);
+            t.typeId = id;
         } else {
             revert UnknownCollection();
         }
+        if (t.category <= Traits.Category.Pet) (t.effect, t.bonusBps) = Traits.primary(t.bonuses);
         t.generationLabel = generationLabel(t.generation);
+    }
+
+    /// @notice Stable numeric identity and the canonical display label. No URI lookup.
+    function generationOf(address collection, uint256 id)
+        external
+        view
+        returns (uint32 generation, string memory label)
+    {
+        Traits.Data memory t = assetTraits(collection, id);
+        return (t.generation, t.generationLabel);
+    }
+
+    /// @notice Current ownership check for one specified token, not a redemption or a historical snapshot.
+    /// Unknown collections, unregistered IDs and nonexistent ERC-721s revert like assetTraits.
+    function holdsGeneration(address player, address collection, uint256 id, uint32 expected)
+        external
+        view
+        returns (bool)
+    {
+        Traits.Data memory t = assetTraits(collection, id);
+        if (player == address(0) || expected != t.generation) return false;
+        if (t.category == Traits.Category.Character || t.category == Traits.Category.Pet) {
+            return IERC721(collection).ownerOf(id) == player;
+        }
+        return IERC1155(collection).balanceOf(player, id) != 0;
     }
 
     /// @notice Optional IPFS or HTTPS artwork for one existing token or registered type.
@@ -157,9 +190,9 @@ abstract contract Metadata is ITraitReader {
         if (bytes(base).length != 0) {
             if (t.category == Traits.Category.Character) return string.concat(base, id.toString(), ".json");
             if (t.category == Traits.Category.Pet) {
-                // A pet ID is assigned at tame time. Every member of a species in a generation
+                // A pet ID is assigned at tame time. Every instance of a design in a generation
                 // shares its static description, never its ownership or equipment state.
-                return string.concat(base, uint256(t.generation).toString(), "/", t.variant.toString(), ".json");
+                return string.concat(base, uint256(t.generation).toString(), "/", t.typeId.toString(), ".json");
             }
             // Resolve the ERC-1155 {id} convention here, including the leading zeros.
             bytes memory hexId = bytes(id.toHexString(32));
@@ -184,6 +217,11 @@ abstract contract Metadata is ITraitReader {
         string memory category = names[uint8(t.category)];
         string memory attrs = string.concat(
             _attribute("Generation", t.generationLabel),
+            ',{"trait_type":"Generation ID","value":',
+            uint256(t.generation).toString(),
+            "}",
+            ",",
+            _attribute("Design ID", t.typeId.toString()),
             ",",
             _attribute("Category", category),
             ",",
@@ -205,6 +243,15 @@ abstract contract Metadata is ITraitReader {
                 uint256(t.bonusBps).toString(),
                 "}"
             );
+        }
+        Traits.Bonuses memory b = t.bonuses;
+        uint16[6] memory modifiers = [b.growth, b.firstWater, b.fertilize, b.coastGrowth, b.taming, b.petAmplifier];
+        for (uint256 i; i < modifiers.length; ++i) {
+            if (modifiers[i] != 0) {
+                attrs = string.concat(
+                    attrs, ',{"trait_type":"', effects[i + 1], ' (bps)","value":', uint256(modifiers[i]).toString(), "}"
+                );
+            }
         }
         string memory art = imageURI[collection][id];
         string memory image = bytes(art).length == 0 ? "" : string.concat(',"image":"', art, '"');

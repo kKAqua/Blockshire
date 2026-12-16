@@ -42,6 +42,7 @@ abstract contract Equipment is AssetRegistry, IEquipmentHooks {
                     || (kind == Kind.House ? houses : farms).balanceOf(msg.sender, id) == 0
             ) revert MissingAsset();
             if (kind == Kind.House) {
+                _checkpoint(msg.sender);
                 current.hasHouse = true;
                 current.house = id;
             } else {
@@ -64,6 +65,7 @@ abstract contract Equipment is AssetRegistry, IEquipmentHooks {
             current.hasCharacter = false;
             delete current.character;
         } else if (kind == Kind.House) {
+            _checkpoint(player);
             current.hasHouse = false;
             delete current.house;
         } else {
