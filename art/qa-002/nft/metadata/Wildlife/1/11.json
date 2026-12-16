@@ -1,0 +1,47 @@
+{
+  "name": "Snow Puff",
+  "description": "BlockShire · Snow Puff · 雪团子",
+  "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ca273b212751c7f9ff7480c5053c60289d517b92/art/game-v1/nft/pets/snow-puff.png",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": "Genesis"
+    },
+    {
+      "trait_type": "Category",
+      "value": "Pet"
+    },
+    {
+      "trait_type": "Variant",
+      "value": "11"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-721"
+    },
+    {
+      "trait_type": "Species",
+      "value": "M011"
+    },
+    {
+      "trait_type": "Origin",
+      "value": "Highlands"
+    },
+    {
+      "trait_type": "Rarity",
+      "value": "Common"
+    },
+    {
+      "trait_type": "Effect",
+      "value": "Growth"
+    },
+    {
+      "trait_type": "Bonus (bps)",
+      "value": 300
+    },
+    {
+      "trait_type": "Condition",
+      "value": "Added to crop growth rate while held"
+    }
+  ]
+}

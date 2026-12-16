@@ -1,0 +1,39 @@
+{
+  "name": "Void",
+  "description": "BlockShire · Genesis · Void",
+  "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ca273b212751c7f9ff7480c5053c60289d517b92/art/qa-002/characters/genesis/12-void.png",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": "Genesis"
+    },
+    {
+      "trait_type": "Category",
+      "value": "Character"
+    },
+    {
+      "trait_type": "Variant",
+      "value": "12"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-721"
+    },
+    {
+      "trait_type": "Race",
+      "value": "Aetherborn"
+    },
+    {
+      "trait_type": "Effect",
+      "value": "Pet amplifier"
+    },
+    {
+      "trait_type": "Bonus (bps)",
+      "value": 1000
+    },
+    {
+      "trait_type": "Condition",
+      "value": "Relative increase to the sum of held pet bonuses while equipped"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "name": "Elowen",
+  "description": "BlockShire · Genesis · Elowen",
+  "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ca273b212751c7f9ff7480c5053c60289d517b92/art/qa-002/characters/genesis/01-elowen.png",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": "Genesis"
+    },
+    {
+      "trait_type": "Category",
+      "value": "Character"
+    },
+    {
+      "trait_type": "Variant",
+      "value": "1"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-721"
+    },
+    {
+      "trait_type": "Race",
+      "value": "Sylvan"
+    },
+    {
+      "trait_type": "Effect",
+      "value": "First watering"
+    },
+    {
+      "trait_type": "Bonus (bps)",
+      "value": 2000
+    },
+    {
+      "trait_type": "Condition",
+      "value": "Relative increase to the first watering credit while equipped"
+    }
+  ]
+}

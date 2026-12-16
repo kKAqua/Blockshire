@@ -1,0 +1,39 @@
+{
+  "name": "Luna",
+  "description": "BlockShire · Genesis · Luna",
+  "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ca273b212751c7f9ff7480c5053c60289d517b92/art/qa-002/characters/genesis/03-luna.png",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": "Genesis"
+    },
+    {
+      "trait_type": "Category",
+      "value": "Character"
+    },
+    {
+      "trait_type": "Variant",
+      "value": "3"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-721"
+    },
+    {
+      "trait_type": "Race",
+      "value": "Lunari"
+    },
+    {
+      "trait_type": "Effect",
+      "value": "None"
+    },
+    {
+      "trait_type": "Bonus (bps)",
+      "value": 0
+    },
+    {
+      "trait_type": "Condition",
+      "value": "No active bonus"
+    }
+  ]
+}

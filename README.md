@@ -3,7 +3,7 @@
 像素风全链农场养成游戏。  
 A pixel-art, fully on-chain farming game.
 
-[最新合约代码 · Contracts](https://github.com/kKAqua/Blockshire/tree/contracts/genesis-local-v1/contracts/src) · [测试与复现 · Tests](https://github.com/kKAqua/Blockshire/tree/contracts/genesis-local-v1/contracts) · [PR #1](https://github.com/kKAqua/Blockshire/pull/1)
+[最新合约代码 · Contracts](https://github.com/kKAqua/Blockshire/tree/qa-002/contracts/contracts/src) · [测试与复现 · Tests](https://github.com/kKAqua/Blockshire/tree/qa-002/contracts/contracts) · [QA-001 · PR #1](https://github.com/kKAqua/Blockshire/pull/1)
 
 ## Base Sepolia · qa-001
 
@@ -16,6 +16,14 @@ Deployed on 15 December 2026. At block 72,037,525, runtime hashes and links matc
 ## 游戏机制与经济设计白皮书 · White paper v0.10
 
 [简体中文](docs/MECHANICS.zh-CN.md) · [English](docs/MECHANICS.en.md) · [首轮部署与验收](docs/MECHANICS.zh-CN.md#s53) · [Deployment and checks](docs/MECHANICS.en.md#s53)
+
+## QA-002 · NFT 属性与素材 · Traits and metadata
+
+[五个系列与世代标签](docs/MECHANICS.zh-CN.md#collections) · [On-chain traits](docs/MECHANICS.en.md#onchain-traits) · [89 份展示文件 · Metadata](art/qa-002/nft/) · [索引 · Index](art/qa-002/nft/index.json) · [合约接口 · ABI guide](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/QA-002.md#collections)
+
+房屋与农场分别从 #0 编号，角色与宠物采用 ERC-721。每个系列独立设置展示目录。查询固有属性用 `traits(id)`，查询玩家当前生效值用 `Homestead.activeEffects(player)`。本轮仅在本地验证，Base Sepolia 仍运行 QA-001。
+
+Houses and Farms have independent IDs starting at #0. Characters and pets use ERC-721. Each collection has its own display directory. Gameplay reads on-chain records. QA-002 runs locally. Base Sepolia remains on QA-001.
 
 ## QA-002 · 家园、牧场与卡面 · Homes, ranches and cards
 
@@ -41,15 +49,15 @@ Download the HTML and open it in a browser. The simulated farm slot selects one 
 
 ## 合约开发与验证 · Contracts and tests
 
-[版本快照 · 3b43a64](https://github.com/kKAqua/Blockshire/tree/3b43a649923b267494284aa636d60abc937f8cb2/contracts) · [跨区成交复现](docs/MECHANICS.zh-CN.md#s47) · [Regional trade replay](docs/MECHANICS.en.md#s47)
+[QA-002 · b965cd2](https://github.com/kKAqua/Blockshire/tree/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts) · [跨区成交复现](docs/MECHANICS.zh-CN.md#s47) · [Regional trade replay](docs/MECHANICS.en.md#s47)
 
-[多轮部署与试玩 · Deployment guide](https://github.com/kKAqua/Blockshire/blob/3b43a649923b267494284aa636d60abc937f8cb2/contracts/ROUNDS.md) · [轮次实测](docs/MECHANICS.zh-CN.md#s52) · [Round replay](docs/MECHANICS.en.md#s52)
+[多轮部署与试玩 · Deployment guide](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/ROUNDS.md) · [轮次实测](docs/MECHANICS.zh-CN.md#s52) · [Round replay](docs/MECHANICS.en.md#s52)
 
-[市场合约 · Marketplace](https://github.com/kKAqua/Blockshire/blob/contracts/genesis-local-v1/contracts/src/Marketplace.sol) · [部分成交账本](docs/MECHANICS.zh-CN.md#s46) · [Partial fills](docs/MECHANICS.en.md#s46)
+[市场合约 · Marketplace](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/Marketplace.sol) · [部分成交账本](docs/MECHANICS.zh-CN.md#s46) · [Partial fills](docs/MECHANICS.en.md#s46)
 
-本地 EVM 已验证准入、抽卡、装配、16 种作物、11 种动物、15 种怪物的投喂配方、宠物 NFT、两类回收和玩家市场。挂单资产留在卖家钱包中，成交时用 SEED 结算。已通过 80 项 Solidity 测试、3 项生长计算检查和 6 项部署与钱包测试。测试使用模拟支付币、可控随机数和 2% 测试费率。离线试玩已开放，完整客户端仍待接入。
+本地 EVM 已验证准入、抽卡、装配、16 种作物、11 种动物、15 种怪物的投喂配方、宠物 NFT、两类回收和玩家市场。挂单资产留在卖家钱包中，成交时用 SEED 结算。QA-002 已通过 102 项 Solidity 测试、3 项生长计算检查和 7 项部署、钱包与图鉴测试。测试使用模拟支付币、可控随机数和 2% 测试费率。离线试玩已开放，完整客户端仍待接入。
 
-Local EVM tests cover admission, draws, equipment, 16 crops, 11 ranch animals, 15 monster recipes, pet NFTs, both buybacks and player trades. Listed assets stay with sellers until SEED settlement. All 80 Solidity tests, three growth checks and six deployment and wallet tests passed with mock payments, controlled random values and a local 2% fee. Client integration is pending.
+Local EVM tests cover admission, draws, equipment, 16 crops, 11 ranch animals, 15 monster recipes, pet NFTs, both buybacks and player trades. Listed assets stay with sellers until SEED settlement. All 102 QA-002 Solidity tests, three growth checks and seven deployment, wallet and catalog tests passed with mock payments, controlled random values and a local 2% fee. Client integration is pending.
 
 同一钱包可参加多轮本地测试。每轮独立记录合约地址和 ABI，切换时校验链、轮次和合约绑定。使用 `npm run test:rounds` 复现。测试轮次与资产世代相互独立。
 

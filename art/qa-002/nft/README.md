@@ -1,0 +1,46 @@
+# BlockShire · QA-002 NFT metadata
+
+[中文白皮书](../../../docs/MECHANICS.zh-CN.md#onchain-traits) · [English white paper](../../../docs/MECHANICS.en.md#onchain-traits) · [图鉴索引 / Index](index.json) · [原画 / Art](../README.md) · [合约与重建说明 / Contracts and rebuild](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/QA-002.md#collections)
+
+**本轮已生成 89 份展示文件。** 每个系列有独立目录，支持分别发布和切换 BaseURI。下表的名称对应新轮次部署清单的地址键。这里没有使用 QA-001 的合约地址，也没有发布到 IPFS 或更改线上配置。
+
+Each collection has a separate directory. The names below match the QA-002 deployment keys. These files are ready for review. No live BaseURI or IPFS publication is implied.
+
+| Collection | 标准 / Standard | 文件数 / Files | 相对路径规则 / Path from collection root | 示例 / Example |
+|---|---|---:|---|---|
+| [GenesisCharacters](metadata/GenesisCharacters/) | ERC-721 | 13 | 十进制 ID / Decimal ID | [Aster #0](metadata/GenesisCharacters/0.json) |
+| [Houses](metadata/Houses/) | ERC-1155 | 3 | 64 位小写十六进制 ID / 64 lowercase hex digits | [小木屋 / Cottage #0](metadata/Houses/0000000000000000000000000000000000000000000000000000000000000000.json) |
+| [Farms](metadata/Farms/) | ERC-1155 | 3 | 64 位小写十六进制 ID / 64 lowercase hex digits | [平原 / Plains #0](metadata/Farms/0000000000000000000000000000000000000000000000000000000000000000.json) |
+| [Wildlife](metadata/Wildlife/) | ERC-721 | 15 | 世代号 / 物种号 · Generation / species | [大地幼龙 / Gaia Dragon M005](metadata/Wildlife/1/5.json) |
+| [FarmItems](metadata/FarmItems/) | ERC-1155 | 55 | 64 位小写十六进制 ID / 64 lowercase hex digits | [肥料 / Fertilizer #7000](metadata/FarmItems/0000000000000000000000000000000000000000000000000000000000001b58.json) |
+
+所有文件以 `.json` 结尾。房屋和农场的 #0、#1、#2 分别对应试玩图集的 1000–1002 和 2000–2002。文件名以合约 ID 为准。宠物文件 `1/5.json` 对应第一代 M005。两只同代同种宠物可以共享图片和加成说明，各自拥有独立的 ERC-721 ID、驯服者和持有人。
+
+All paths end in `.json`. The preview’s art keys 1000–1002 and 2000–2002 map to #0–2 in Houses and Farms respectively. A pet’s token ID identifies the individual. Generation and species select shared artwork and traits. The file `1/5.json` describes generation 1, species M005.
+
+## 加成与条件 · Effects and conditions
+
+`Generation` 显示 Genesis、2nd Gen、3rd Gen 等标签。`Effect`、`Bonus (bps)` 和 `Condition` 分别给出效果、基点数与生效条件。10,000 基点等于 100%。尚未实现的角色天赋和没有数值加成的房屋显示 None 与 0。农场由气候影响适种和适养范围，种子与动物文件另列分区周期。
+
+| 示例 / Example | JSON | 生效方式 / Application |
+|---|---|---|
+| [Aster](metadata/GenesisCharacters/0.json) | Growth · 500 | 装配后生长速度 +5% / +5% growth while equipped |
+| [Elowen](metadata/GenesisCharacters/1.json) | First watering · 2,000 | 首次浇水进度 10% → 12% / Relative increase to first watering |
+| [Flint](metadata/GenesisCharacters/6.json) | Fertilizing · 2,000 | 施肥进度 20% → 24% / Relative increase to fertilizer credit |
+| [Marina](metadata/GenesisCharacters/7.json) | Coastal growth · 1,200 | 仅在海岸生效 / +12% growth on the Coast |
+| [Fenrir](metadata/GenesisCharacters/8.json) | Taming · 1,500 | 驯服机会 5% → 5.75% / Relative increase to taming chance |
+| [Void](metadata/GenesisCharacters/12.json) | Pet amplifier · 1,000 | 对宠物合计加成再增 10% / +10% relative to the combined pet contribution |
+| [Gaia Dragon](metadata/Wildlife/1/5.json) | Growth · 2,500 | 持有时生长速度 +25% / +25% growth while held |
+
+**结算与展示分离。** 通过本轮的 `Genesis.assetTraits(collection,id)` 或系列的 `traits(id)` 查询固有属性，实际组合效果用 `Homestead.activeEffects(player)` 查询。外部 JSON 损坏、离线或显示错误都不会改变合约结算。钱包展示仍可能受影响。
+
+Use `traits(id)` for the individual asset and `activeEffects(player)` for the current combined effect. The displayed numbers are intrinsic. Growth already includes the pet contribution. Gameplay uses on-chain records even if a file is missing or modified.
+
+## 后续发布 · Publishing a collection later
+
+1. 使用[导出脚本](https://github.com/kKAqua/Blockshire/blob/b965cd2ec2ac7abac40d434e2b0c372ccde12ce7/contracts/scripts/nft-catalog.mjs)和本地合约对照 Genesis 文件。素材图片固定引用已核对的 Git 提交。新增世代时先补齐新文件，并保留已发行资产的旧路径。
+2. 发布需要更新的目录。以 IPFS 为例，若发布整个 `metadata` 目录，房屋根路径为 `ipfs://<CID>/Houses/`。若单独发布 `Houses` 内的文件，根路径为 `ipfs://<CID>/`。末尾保留斜杠。
+3. 由对应轮次的 Genesis 所有者调用 `setBaseURI(collection, uri)`。先读取 `baseURI(collection)` 保留旧值，再核对链、轮次、合约地址与文件内容。更新后抽查 `tokenURI(id)` 或 `uri(id)`，并与链上属性对照。
+4. 清空该系列的 BaseURI 即恢复合约直接生成的 JSON。外部文件不可用时需要修复路径或手动清空。钱包和市场可能缓存旧展示。
+
+Verify Genesis data against a local deployment, publish the intended directory, then have the Genesis owner set its trailing-slash IPFS or HTTPS prefix. Retain all previously issued paths when adding generations. Save the prior value and check sample reads after each update. An empty prefix restores on-chain JSON. Wallets may cache the previous display.

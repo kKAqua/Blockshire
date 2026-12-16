@@ -1,0 +1,47 @@
+{
+  "name": "Gaia Dragon",
+  "description": "BlockShire · Gaia Dragon · 大地幼龙",
+  "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ca273b212751c7f9ff7480c5053c60289d517b92/art/game-v1/nft/pets/gaia-dragon.png",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": "Genesis"
+    },
+    {
+      "trait_type": "Category",
+      "value": "Pet"
+    },
+    {
+      "trait_type": "Variant",
+      "value": "5"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-721"
+    },
+    {
+      "trait_type": "Species",
+      "value": "M005"
+    },
+    {
+      "trait_type": "Origin",
+      "value": "Plains"
+    },
+    {
+      "trait_type": "Rarity",
+      "value": "Mythic"
+    },
+    {
+      "trait_type": "Effect",
+      "value": "Growth"
+    },
+    {
+      "trait_type": "Bonus (bps)",
+      "value": 2500
+    },
+    {
+      "trait_type": "Condition",
+      "value": "Added to crop growth rate while held"
+    }
+  ]
+}

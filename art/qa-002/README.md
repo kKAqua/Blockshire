@@ -4,6 +4,14 @@
 
 [中文白皮书 §9](../../docs/MECHANICS.zh-CN.md#s09) · [English white paper §9](../../docs/MECHANICS.en.md#s09) · [家园初版源码 / Original homestead source](https://github.com/kKAqua/Blockshire/tree/377ffb95ca517207eb0c05437b78f8ccbda0f1cb/web) · [v1 素材库 / Original art](../game-v1/README.md)
 
+## NFT 元数据 · NFT metadata
+
+[五个系列的 JSON 与 BaseURI 说明](nft/) · [Index](nft/index.json) · [Aster](nft/metadata/GenesisCharacters/0.json) · [大地幼龙 / Gaia Dragon](nft/metadata/Wildlife/1/5.json)
+
+下方的 1000–1002、2000–2002 是试玩素材键。新合约中，房屋和农场分别使用 #0–2。卡面图片沿用原路径。NFT 元数据和试玩布局清单分开维护，游戏按合约中的属性结算。
+
+Preview art keys 1000–1002 and 2000–2002 map to #0–2 in Houses and Farms respectively. The 89 display files are separate from the preview layout manifest. On-chain traits determine gameplay.
+
 <a id="exteriors"></a>
 
 ## 三座农场，九种外景 · Nine farm views
