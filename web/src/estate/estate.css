@@ -122,3 +122,17 @@ dt{color:#ffce81}dd{margin:0}
   .place strong{font-size:12px}
   .place small{font-size:11px}
 }
+#tools.indoors{left:max(var(--pad),env(safe-area-inset-left));transform:none}
+#tools.indoors button{font-size:16px;height:46px;padding:0 13px;gap:7px}
+#tools.indoors button img{width:28px;height:28px}
+.floorplan{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px 16px}
+.floorplan h2{margin:0;padding:4px;font-size:21px;color:#ffd590}
+.floorplan .farms{grid-template-columns:repeat(2,minmax(0,1fr))}
+.floorplan canvas{width:100%;height:min(16dvh,134px);object-fit:cover;background:#201528;image-rendering:auto}
+@media(max-width:570px),(max-height:490px){
+ #tools.indoors button{font-size:14px;height:36px;padding:0 9px}
+ #tools.indoors button img{width:22px;height:22px}
+ .floorplan{gap:9px 6px}
+ .floorplan h2{font-size:16px}
+ .floorplan canvas{height:min(17dvh,24vw)}
+}

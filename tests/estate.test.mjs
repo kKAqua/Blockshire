@@ -5,6 +5,10 @@ import {
   frameFor, walkable, routePlanner, pickField
 } from '../web/src/estate/geometry.mjs'
 import {newBeds, seedLists, farmWork, grow, confirmedBeds} from '../web/src/estate/demo-state.mjs'
+import {homes, roomFor, downstairs, insideStairs} from '../web/src/estate/rooms.mjs'
+
+const outdoorStarts=[spawn,{x:351,y:224},{x:391,y:222}]
+const roomWidth=836,roomHeight=470
 
 function expectRoute(plan, free, start, end){
   const route=plan(start,end)
@@ -36,24 +40,71 @@ test('nine diamond centres and their interiors resolve to the correct plot',()=>
 
 for(const [region,terrain] of names.entries()){
   for(const [house,model] of houses.entries()){
-    test(terrain+' / '+model+' reaches all beds, the registered door and the room exit',()=>{
+    test(terrain+' / '+model+' reaches the door and every plot from old and current starts',()=>{
       const outdoors={region,house,indoor:false}
       const free=walkable(outdoors), plan=routePlanner(outdoors)
       const home=footprint(house)
       assert.ok(door.x>home.x && door.x<home.x+home.w)
       assert.equal(free(door.x,door.y-42),false,'the building blocks movement')
       assert.equal(free(-1,-1),false)
-      for(const [prop,x,y] of furniture(region))assert.ok(!free(x,y-2),prop)
-      expectRoute(plan,free,spawn,door)
-      for(const field of fields)expectRoute(plan,free,spawn,field)
-      const indoors={region,house,indoor:true}
-      const floor=walkable(indoors), inside=routePlanner(indoors)
-      assert.ok(!floor(0,0) && !floor(gate.x,gate.y+50))
-      const centre={x:360,y:510}, left={x:232,y:466}, right={x:531,y:494}
-      expectRoute(inside,floor,gate,centre)
-      expectRoute(inside,floor,centre,left)
-      expectRoute(inside,floor,left,right)
-      expectRoute(inside,floor,right,gate)
+      for(const [prop,x,y] of furniture(region,house))assert.ok(!free(x,y-2),prop)
+      for(const start of new Set([spawn,outdoorStarts[house]])){
+        assert.ok(free(start.x,start.y),'spawn must clear the house and its roots')
+        expectRoute(plan,free,start,door)
+        expectRoute(plan,free,door,start)
+        for(const field of fields){
+          expectRoute(plan,free,start,field)
+          // The controller approaches a plot from its near edge.
+          expectRoute(plan,free,start,{x:field.x,y:field.y+14})
+        }
+      }
+    })
+  }
+}
+
+test('the cottage, manor and treehouse have one, three and five playable rooms',()=>{
+  assert.deepEqual(homes.map(rooms=>rooms.length),[1,3,5])
+  assert.deepEqual(homes.map(rooms=>[...new Set(rooms.map(r=>r.floor))]),[[1],[1,2],[1,2,3]])
+  assert.equal(new Set(homes.flat().map(r=>r.sheet+'/'+r.index)).size,9)
+  assert.deepEqual(gate,{x:435,y:446})
+})
+
+test('each upper floor can be reached by taking the stairs from the entrance',()=>{
+  for(const [house,rooms] of homes.entries()){
+    let room=0
+    for(let floor=1;floor<=house;floor++){
+      const state={house,room,indoor:true}
+      const stairs=roomFor(state).stairs
+      assert.ok(stairs,houses[house]+' floor '+floor+' needs a staircase')
+      const [l,t,r,b]=stairs.rect
+      assert.ok(l>=0&&t>=0&&l<r&&t<b&&r<=roomWidth&&b<=roomHeight)
+      assert.ok(insideStairs(state,(l+r)/2,(t+b)/2))
+      assert.equal(insideStairs(state,gate.x,gate.y),false)
+      assert.equal(rooms[stairs.to]?.floor,floor+1)
+      room=stairs.to
+    }
+  }
+})
+
+for(const [house,rooms] of homes.entries()){
+  for(const [room,record] of rooms.entries()){
+    test(houses[house]+' / '+record.name+' has safe paths to its entrance and stairs',()=>{
+      const state={house,room,indoor:true}
+      assert.equal(roomFor(state),record)
+      const {spawn:start,stairs,floor}=record
+      const free=walkable(state),plan=routePlanner(state)
+      assert.ok(!free(0,0)&&!free(gate.x,roomHeight+1))
+      assert.ok(free(start.x,start.y)&&free(gate.x,gate.y))
+      expectRoute(plan,free,start,gate)
+      expectRoute(plan,free,gate,start)
+      if(stairs){
+        assert.equal(rooms[stairs.to]?.floor,floor+1)
+        expectRoute(plan,free,start,stairs.at)
+        expectRoute(plan,free,stairs.at,gate)
+      }
+      const lower=downstairs(state)
+      if(floor===1)assert.equal(lower,-1)
+      else assert.equal(rooms[lower]?.floor,floor-1)
     })
   }
 }
@@ -61,7 +112,7 @@ for(const [region,terrain] of names.entries()){
 test('clicks on a blocked prop stop on nearby open ground',()=>{
   const state={region:0,house:0,indoor:false}
   const free=walkable(state),plan=routePlanner(state)
-  const [,x,y,w]=furniture(0).find(([type])=>type==='well')
+  const [,x,y,w]=furniture(0,0).find(([type])=>type==='well')
   const target={x,y:y-2}
   const end=plan(spawn,target).at(-1)
   assert.ok(!free(target.x,target.y) && free(end.x,end.y))
@@ -84,7 +135,7 @@ test('the camera eases toward the actor at the same rate on different displays',
   }
 })
 
-test('phone and wide camera frames stay within the painting or centre oversized rooms',()=>{
+test('phone and wide camera frames stay within each outdoor and indoor painting',()=>{
   for(const house of [0,1,2])for(const aspect of [.48,390/844,1,16/9,21/9]){
     for(const zoom of [.85,1,1.5]){
       for(const actor of [{x:0,y:0},spawn,...fields,{x:768,y:512}]){
@@ -92,11 +143,12 @@ test('phone and wide camera frames stay within the painting or centre oversized 
         assert.ok(w>0 && h>0 && x>=0 && y>=0 && x+w<=768 && y+h<=512)
         assert.ok(actor.x>=x && actor.x<=x+w && actor.y>=y && actor.y<=y+h)
       }
-      const {x,y,w,h}=frameFor(gate,aspect,true,house,zoom,null,0)
-      if(w>724)assert.equal(x,(724-w)/2)
-      else assert.ok(x>=0 && x+w<=724)
-      assert.ok(y>=0 && y+h<=724)
-      assert.ok(gate.x>=x && gate.x<x+w && gate.y>=y && gate.y<y+h)
+      const targets=homes[house].flatMap(room=>room.stairs?[room.spawn,room.stairs.at]:[room.spawn])
+      for(const target of [gate,...targets]){
+        const {x,y,w,h}=frameFor(target,aspect,true,house,zoom,null,0)
+        assert.ok(w>0 && h>0 && x>=0 && y>=0 && x+w<=roomWidth && y+h<=roomHeight)
+        assert.ok(target.x>=x && target.x<x+w && target.y>=y && target.y<y+h)
+      }
     }
   }
 })

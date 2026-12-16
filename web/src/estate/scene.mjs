@@ -1,3 +1,6 @@
+import {ground,oakDetails,canopy} from './grove.mjs'
+import {nature} from './nature.mjs'
+import {roomFor,roomCell} from './rooms.mjs'
 import {actors,fields,footprint,furniture,terrains,dist,clamp,gate} from './geometry.mjs'
 import {drawBed,drawCrop,drawProduce} from './field.mjs'
 import {drawProp} from './props.mjs'
@@ -13,12 +16,13 @@ export function imageFor(path){
   }
   return cache.get(path)
 }
-export async function loadScene(region,character,load=imageFor){
-  const [bg,homes,rooms,...sprite]=await Promise.all([
-    load('estate/'+terrains[region]+'.webp'),load('estate/homes-'+region+'.webp'),load('estate/rooms.webp'),
+export async function loadScene(region,character,load=imageFor,house=0){
+  const [bg,homes,leaves,...sprite]=await Promise.all([
+    load('estate/'+terrains[region]+'.webp'),house<0?null:load(house===2?'estate/oak.webp':'estate/homes-'+region+'.webp'),
+    house===2?load('estate/canopy.webp'):null,
     ...['front','side','back'].map(side=>character<0?null:load('characters/'+actors[character].toLowerCase()+'/'+side+'.png'))
   ])
-  return {bg,homes,rooms,sprite}
+  return {bg,homes,leaves,rooms:null,sprite}
 }
 export function oval(c,x,y,w,h,color){
   c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,2*Math.PI);c.fill()
@@ -43,18 +47,24 @@ function smoke(c,x,y,t,wind){
   }
   c.restore()
 }
-export function drawBuilding(c,src,id,t,hidden=false){
+export function drawBuilding(c,src,id,t,hidden=false,region=0){
   const p=footprint(id)
   const {x,y,w,h,sw,sh,sx,sy}=p
   c.save()
-  oval(c,x+w*.52,y+h-19,w*.54,21,'#28162d29')
-  oval(c,x+w*.48,y+h-16,w*.45,16,'#26162852')
+  const root=id===2
+  if(root)ground(c,src,p,region)
+  else{
+    oval(c,x+w*.5,y+h-19,w*.49,21,'#28162d22')
+    oval(c,x+w*.5,y+h-16,w*.429,16,'#26162833')
+  }
   if(hidden)c.globalAlpha=.45
-  c.imageSmoothingEnabled=true
-  c.imageSmoothingQuality='high'
-  c.drawImage(src,sx/2,sy/2,sw/2,sh/2,x,y,w,h)
+  c.imageSmoothingEnabled=false
+  // Blocks in the tree atlas are ordered by climate. Crop just at the cell
+  // boundary and keep the continuing bole above the world even at y = 0.
+  c.drawImage(src,root?region*sw:sx,sy,sw,sh,x,y,w,h)
+  if(root)oakDetails(c,src,p,region,t||0)
   c.restore()
-  if(t!=null)smoke(c,...p.chimney,t,1)
+  if(t!=null&&p.chimney)smoke(c,...p.chimney,t,1)
 }
 function hero(ctx,s,scale=1){
   const a=s.actor
@@ -115,22 +125,53 @@ function burst(ctx,s){
     ctx.restore()
   }
 }
-function indoor(c,s,v,t){
-  const {house:id}=s
-  c.fillStyle='#191222';c.fillRect(v.x,v.y,v.w,v.h)
+function hearth(c,x,y,t){
+  // Tiny stepping tongues over the lit centre of the fire, with drifting sparks.
   c.save()
-  c.imageSmoothingEnabled=true
-  c.drawImage(s.art.rooms,id*484,0,484,484,0,0,724,724)
-  c.restore()
-  const lights=[[[367,308,84],[262,293,45],[613,290,46]],[[380,151,48],[652,264,60],[193,256,92]],[[449,202,64],[91,310,44],[640,324,57]]]
-  for (const [x,y,r] of lights[id])glow(c,x,y,r,'#ffad3870',.75+.16*Math.sin(t*4+x)+.05*Math.cos(t*11))
-  for(let i=0;i<34;i++){
-    const x=130+(i*79)%460+Math.cos(t+i)*8,y=140+(i*67-9*t%330+330)%330
-    sparkle(c,Math.round(x),Math.round(y),t*.33,i)
+  for(let i=0;i<9;i++){
+    const phase=t*5.2+i*8,q=(Math.sin(phase)+1)*.5
+    const height=3+Math.round(q*7+Math.sin(t*7.2+i*2.2)*2)
+    const u=x-16+i*4,v=y+5+Math.round(Math.cos(i*2)*3)
+    c.fillStyle=i%3?'#ff932c':'#ff7025'
+    c.globalAlpha=.66
+    c.fillRect(u,v-height,5,height+4)
+    c.fillRect(u+Math.round(Math.sin(phase)*2),v-height-3,3,4)
+    c.fillStyle='#ffda4d';c.globalAlpha=.88
+    c.fillRect(u,v-Math.round(height*.58),4,Math.round(height*.58)+1)
   }
+  for(let i=0;i<8;i++){
+    const life=(t*(.51+i*.037)+i*.421)%1
+    c.globalAlpha=Math.sin(life*Math.PI)*.86
+    c.fillStyle='#ffd263'
+    c.fillRect(Math.round(x-12+i*3+Math.sin(t*4+i)*5),Math.round(y-5-life*38),1.5,2)
+  }
+  c.restore()
+}
+function indoor(c,s,v,t){
+  const room=roomFor(s)
+  c.drawImage(s.art.rooms,...roomCell(room),0,0,836,470)
+  for(const [x,y,r,type] of room.lights){
+    const cold=type==='blue'||type==='moon'
+    const pulse=.85+.09*Math.sin(t*(cold?1.6:5.2)+x)+.065*Math.sin(t*(cold?2:13)+y)
+    if(type==='fire')hearth(c,x,y,t)
+    if(type==='wax'){
+      c.fillStyle='#ffe785'
+      c.fillRect(x,y-2-Math.round(Math.sin(t*6+x)),2,4)
+    }
+    glow(c,x,y,r,cold?'#74d5ff60':type==='fire'?'#ff812682':'#ffaf4457',pulse)
+    if(type==='fire')glow(c,x-9,y+41,108,'#ff8c4037',pulse)
+  }
+  if(!s.reduced)for(let i=0;i<26;i++){
+    const a=i*7.3
+    c.fillStyle='#fee4ad'
+    c.globalAlpha=.23+.22*Math.sin(t*2+a)
+    c.fillRect(Math.round(80+(i*113)%680+Math.cos(t*.86+a)*12),Math.round(39+((i*71-8*t%240+240)%240)),1.5,1.5)
+  }
+  c.globalAlpha=1
   marker(c,s.route.at(-1),t)
-  if(s.hover?.kind==='exit'||(s.actor&&dist(s.actor,gate)<105))glow(c,362,626,58,'#ffd68488')
-  hero(c,s,[1.83,1.53,1.39][id])
+  if(s.hover?.kind==='exit'||(s.actor&&dist(s.actor,gate)<65))glow(c,435,449,44,'#ffbd5574')
+  if(s.hover?.kind==='stairs'&&room.stairs)glow(c,room.stairs.at.x,room.stairs.at.y-11,46,'#ffd57b73')
+  hero(c,s,s.actorScale??1.75)
 }
 export function render(ctx,s,v){
   const {region:r,house:id,actor:a,art,night,weather}=s,t=s.reduced?0:s.time
@@ -138,19 +179,18 @@ export function render(ctx,s,v){
   ctx.imageSmoothingEnabled=false
   ctx.translate(-v.x,-v.y)
   if(s.indoor){indoor(ctx,s,v,t);ctx.restore();return}
-  ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high'
-  // Resample once per region, retaining exact world-pixel registration while panning.
-  if(!art.terrain && typeof OffscreenCanvas==='function'){
-    art.terrain=new OffscreenCanvas(768,512)
-    const ground=art.terrain.getContext('2d')
-    ground.imageSmoothingQuality='high'
-    ground.drawImage(art.bg,0,0,768,512)
-  }
-  ctx.drawImage(art.terrain||art.bg,0,0,768,512);ctx.restore()
+  // The lossless board is exactly 2 source pixels per world unit. Never
+  // flatten it into the older single-density, interpolated background.
+  ctx.drawImage(art.bg,0,0,768,512)
+  if(!s.reduced)nature(ctx,{region:r,t,view:v,bg:art.bg,weather,night})
   flow(ctx,t,r)
   const depth=[]
   const add=(y,draw)=>depth.push({y,draw})
-  if(id>=0)add(192,()=>drawBuilding(ctx,art.homes,id,t,a&&a.y<182&&a.x>107&&a.x<305))
+  if(id>=0){
+    const p=footprint(id)
+    const behind=a&&a.y<184&&a.x>p.x+7&&a.x<p.x+p.w-6
+    add(192,()=>drawBuilding(ctx,art.homes,id,t,behind,r))
+  }
   trail(ctx,s)
   fields.forEach(({x,y},i)=>{
     const b=s.beds?.[i]
@@ -161,10 +201,11 @@ export function render(ctx,s,v){
       if(b.phase===3&&s.fx)sparkle(ctx,x+10,y-29,t*.52,i*2.7)
     })
   })
-  for(const [type,x,y] of furniture(r))add(y,()=>drawProp(ctx,type,x,y,r,t))
+  for(const [type,x,y] of furniture(r,id))add(y,()=>drawProp(ctx,type,x,y,r,t))
   marker(ctx,s.route?.at(-1),t)
   if(a)add(a.y,()=>hero(ctx,s))
   depth.sort((a,b)=>a.y-b.y).forEach(p=>p.draw())
+  if(id===2)canopy(ctx,art.leaves,footprint(id),r,t,v,a,s.reduced)
   if(night){
     ctx.fillStyle='#0e164d8c';ctx.fillRect(0,0,768,512)
     glow(ctx,590,60,78,'#60ecfa85')
@@ -172,7 +213,7 @@ export function render(ctx,s,v){
   }
   if(id>=0){
     for(const [index,[x,y]] of footprint(id).glows.entries()){
-      const crystal=id===2&&index>=4
+      const crystal=id===2&&index>=2&&index<=3
       const tint=crystal?'#75e5ff':'#ffb842'
       glow(ctx,x,y,night?26:13,tint+(night?'90':'47'),.89+.11*Math.sin(4*t+x))
       if(night)glow(ctx,x,y,7,crystal?'#c5fbffc9':'#ffe896cb')
@@ -183,4 +224,3 @@ export function render(ctx,s,v){
   if(!s.reduced)burst(ctx,s)
   ctx.restore()
 }
-

@@ -1,5 +1,7 @@
+import {bindFacing} from './facing.mjs'
+import {homes,roomFor,insideStairs,downstairs} from './rooms.mjs'
 import {clamp,dist,door,spawn,gate,fields,footprint,furniture,walkable,pickField,routePlanner,frameFor} from './geometry.mjs'
-import {loadScene,render} from './scene.mjs'
+import {loadScene,render,imageFor} from './scene.mjs'
 
 const moves=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD','ShiftLeft','ShiftRight']
 const propH={well:60,stump:26,cart:41,lantern:52,snowman:48,scarecrow:46,mailbox:32,sign:27}
@@ -8,18 +10,24 @@ export function createEstate(canvas,hooks={}){
   const ctx=canvas.getContext('2d',{alpha:false})
   const signaler=new AbortController(), held=new Set()
   const on=(el,key,fn)=>el.addEventListener(key,fn,{signal:signaler.signal})
-  const state={region:0,house:0,character:0,art:null,actor:null,indoor:false,time:0,
+  const facing=bindFacing(canvas,signaler.signal)
+  // Keep the artwork and each half-pixel leaf on one native 2x world grid.
+  // The copy to the display buffer uses nearest-neighbour even at fractional DPR.
+  const buffer=document.createElement('canvas')
+  const layer=buffer.getContext('2d',{alpha:false})
+  const state={room:0,region:0,house:0,character:0,art:null,actor:null,indoor:false,time:0,
     reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,hover:null,selected:null,
     night:false,weather:'fair',route:[],tracks:[],fx:[],beds:[],zoom:1}
   const s=state
-  let frame,view,nav,free,raf,last,generation=0,dead=false,paused=false,arrival,drag,cursor,loading=false
-  const blocked=()=>dead||paused||loading||!s.art
+  let roomRequest=0,entering=false,frame,view,nav,free,raf,last,generation=0,dead=false,paused=false,arrival,drag,cursor,loading=false
+  const blocked=()=>dead||paused||loading||entering||!s.art
   const stop=()=>{
     held.clear();drag=null;arrival=null;s.route=[]
     if(s.actor)s.actor.walk=false
   }
   function build(){
     stop()
+    facing.reset()
     frame=view=null
     s.hover=cursor=null
     canvas.style.cursor=''
@@ -29,11 +37,11 @@ export function createEstate(canvas,hooks={}){
   }
   async function load(region,house,character,beds){
     const token=++generation
-    loading=true;stop()
+    roomRequest++;entering=false;loading=true;stop()
     try{
-      const art=await loadScene(region,character)
+      const art=await loadScene(region,character,imageFor,house)
       if(dead||token!==generation)return false
-      Object.assign(s,{region,house,character,beds,art,indoor:false,actor:character<0?null:makeActor(spawn),
+      Object.assign(s,{region,house,character,beds,art,room:0,indoor:false,actorScale:1,actor:character<0?null:makeActor(house===2?{x:391,y:222}:house===1?{x:351,y:224}:spawn),
         selected:null,weather:region===2?'snow':'fair'})
       build()
       loading=false
@@ -48,27 +56,64 @@ export function createEstate(canvas,hooks={}){
       return false
     }
   }
-  function switchRoom(inside){
-    if(blocked()||inside===s.indoor||s.house<0)return
-    s.indoor=inside
-    if(s.actor)s.actor=makeActor(inside?{x:362,y:506}:{x:248,y:235})
+  async function switchRoom(inside,index=0){
+    if(dead||paused||loading||!s.art||s.house<0)return false
+    if(inside&&!homes[s.house]?.[index])return false
+    const req=++roomRequest
+    entering=false
+    if(inside===s.indoor&&(!inside||s.room===index)){hooks.onLoading?.(false);return false}
+    stop()
+    if(inside){
+      entering=true
+      hooks.onLoading?.(true)
+      try{
+        const sheet=await imageFor('estate/'+homes[s.house][index].sheet+'.webp')
+        if(dead||req!==roomRequest)return false
+        s.art.rooms=sheet
+      }catch(e){
+        if(!dead&&req===roomRequest)hooks.onRoomError?.(e)
+        return false
+      }finally{
+        if(!dead&&req===roomRequest){entering=false;hooks.onLoading?.(false)}
+      }
+    }
+    s.indoor=inside;s.room=inside?index:0;s.actorScale=inside?1.75:1
+    if(s.actor)s.actor=makeActor(inside?roomFor(s).spawn:{x:248,y:235})
     build();paint(0)
-    hooks.onIndoor?.(inside)
+    hooks.onIndoor?.(inside,s.room)
+    return true
+  }
+  function back(){
+    const target=downstairs(s)
+    return target===-1?switchRoom(false):switchRoom(true,target)
+  }
+  function previewAt(point){
+    if(blocked()||s.indoor||!s.actor||!free(point.x,point.y))return false
+    stop();Object.assign(s.actor,point);frame=null;paint(0)
+    return true
   }
   function pick(p){
     const {x,y}=p
-    if(s.indoor)return Math.abs(x-362)<60&&y>579?{kind:'exit',at:gate}:null
+    if(s.indoor){
+      if(insideStairs(s,x,y))return {kind:'stairs',...roomFor(s).stairs}
+      return Math.abs(x-gate.x)<75&&y>414?{kind:'exit',at:gate}:null
+    }
     let plot=pickField(p)
     if(plot<0){
       const above=pickField({x,y:y+14})
       if(above>=0&&s.beds[above]?.phase>=2)plot=above
     }
     if(plot!==-1)return {kind:'plot',plot,at:fields[plot]}
-    for(const [kind,u,v,w] of furniture(s.region)){
+    for(const [kind,u,v,w] of furniture(s.region,s.house)){
       if(Math.abs(x-u)<=Math.max(w+4,11)&&y<=v+3&&y>=v-propH[kind])return {kind,at:{x:u,y:v}}
     }
     if(s.house>=0){
       const h=footprint(s.house)
+      if(s.house===2&&x>h.x+28&&x<h.x+h.w-50){
+        const lx=x-h.x,ly=y-h.y
+        if((lx>75&&lx<147&&ly>138&&ly<185)||(lx>96&&lx<270&&Math.abs(ly+lx*.39-203)<21))
+          return {kind:'stairs',at:door,to:1}
+      }
       if((Math.abs(x-door.x)<24&&Math.abs(y-door.y)<39)||
           (x>h.x+11&&x<h.x+h.w-15&&y>h.y+h.h*.22&&y<h.y+h.h-18))return {kind:'door',at:door}
     }
@@ -76,23 +121,28 @@ export function createEstate(canvas,hooks={}){
   }
   function nearby(){
     if(!s.actor)return
-    if(s.indoor)return dist(s.actor,gate)<145?{kind:'exit',at:gate}:null
+    if(s.indoor){
+      const stair=roomFor(s).stairs
+      if(stair&&dist(s.actor,stair.at)<95)return {kind:'stairs',...stair}
+      return dist(s.actor,gate)<90?{kind:'exit',at:gate}:null
+    }
     const all=fields.map((at,plot)=>({kind:'plot',at,plot}))
     if(s.house>=0)all.push({kind:'door',at:door})
-    for(const [kind,x,y] of furniture(s.region))all.push({kind,at:{x,y}})
+    for(const [kind,x,y] of furniture(s.region,s.house))all.push({kind,at:{x,y}})
     return all.filter(h=>dist(h.at,s.actor)<47).sort((a,b)=>dist(a.at,s.actor)-dist(b.at,s.actor))[0]
   }
   function execute(hit){
     if(!hit)return
     if(hit.kind==='door')return switchRoom(true)
-    if(hit.kind==='exit')return switchRoom(false)
+    if(hit.kind==='stairs')return switchRoom(true,hit.to)
+    if(hit.kind==='exit')return back()
     hooks.onAction?.(hit,s)
   }
   function go(p,hit){
     if(blocked())return
     if(!s.actor)return execute(hit)
     const b=hit?{...hit.at}:{...p}
-    if(hit&&hit.kind!=='door'&&hit.kind!=='exit')b.y+=hit.kind==='plot'?14:16
+    if(hit&&!['door','exit','stairs'].includes(hit.kind))b.y+=hit.kind==='plot'?14:16
     s.route=nav(s.actor,b)
     arrival=hit&&s.route.length&&dist(s.route.at(-1),b)<10?hit:null
     canvas.style.cursor=''
@@ -193,18 +243,28 @@ export function createEstate(canvas,hooks={}){
       const hit=arrival
       arrival=null;a.walk=false;a.face='back'
       execute(hit)
-    }else if(s.indoor&&a.y>=624)switchRoom(false)
+    }else if(s.indoor&&a.y>=451)back()
   }
   function paint(dt){
     const w=canvas.clientWidth,h=canvas.clientHeight
     if(!w||!h||!s.art)return
     const ratio=clamp(w/h,.3,4.5)
     frame=frameFor(s.actor||spawn,ratio,s.indoor,s.house,s.zoom,s.reduced?null:frame,dt)
-    view={...frame,x:Math.round(frame.x),y:Math.round(frame.y)}
-    if(canvas.width!==view.w||canvas.height!==view.h){
-      canvas.width=view.w;canvas.height=view.h
+    view={...frame,x:Math.round(frame.x*2)/2,y:Math.round(frame.y*2)/2}
+    facing.update(s,view)
+    const dpr=Math.min(3,window.devicePixelRatio||1)
+    const dw=Math.round(w*dpr),dh=Math.round(h*dpr)
+    if(canvas.width!==dw||canvas.height!==dh){
+      canvas.width=dw;canvas.height=dh
+      ctx.imageSmoothingEnabled=false
     }
-    render(ctx,s,view)
+    if(buffer.width!==view.w*2||buffer.height!==view.h*2){
+      buffer.width=view.w*2;buffer.height=view.h*2
+    }
+    layer.setTransform(2,0,0,2,0,0)
+    render(layer,s,view)
+    ctx.imageSmoothingEnabled=false
+    ctx.drawImage(buffer,0,0,dw,dh)
   }
   function loop(now){
     if(dead)return
@@ -220,16 +280,17 @@ export function createEstate(canvas,hooks={}){
   }
   raf=requestAnimationFrame(loop)
   function pause(value=true){
-    paused=!!value
+    paused=!!value;facing.reset()
+    if(paused&&entering){roomRequest++;entering=false;hooks.onLoading?.(false)}
     stop();hooks.onStick?.(null)
     if(paused){s.hover=cursor=null;hooks.onHover?.(null)}
     last=null
   }
   function dispose(){
-    dead=true;generation++;stop()
+    dead=true;generation++;roomRequest++;stop()
     cancelAnimationFrame(raf);signaler.abort()
     canvas.style.cursor=''
   }
-  return {state,load,pause,dispose,enterHouse:()=>switchRoom(true),exitHouse:()=>switchRoom(false),
+  return {state,load,pause,dispose,previewAt,enterHouse:(index=0)=>switchRoom(true,index),exitHouse:()=>switchRoom(false),
     approachDoor:()=>go(door,{kind:'door',at:door}),interact}
 }
