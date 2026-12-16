@@ -6,6 +6,7 @@ import {actors,fields,footprint,furniture,terrains} from './geometry.mjs'
 import {drawBed,drawCrop,drawProduce} from './field.mjs'
 import {drawProp} from './props.mjs'
 import {ambient,flow} from './ambient.mjs'
+import {paintRanch} from './ranch-scene.mjs'
 
 const cache=new Map()
 const assetRoot=new URL('../../art/',import.meta.url)
@@ -14,6 +15,7 @@ export function imageFor(path){
     const img=new Image()
     const url=new URL(path,assetRoot)
     if(path.startsWith('estate/hall-'))url.searchParams.set('v','11')
+    if(terrains.some(name=>path==='estate/'+name+'.webp'))url.searchParams.set('v','12')
     img.src=url.href
     cache.set(path,img.decode().then(()=>img).catch(e=>{cache.delete(path);throw e}))
   }
@@ -182,6 +184,10 @@ export function render(ctx,s,v){
   ctx.imageSmoothingEnabled=false
   ctx.translate(-v.x,-v.y)
   if(s.indoor){indoor(ctx,s,v,t);ctx.restore();return}
+  if(s.ranch){
+    paintRanch(ctx,s,v,t,{hero,trail,glow,marker,ambient})
+    ctx.restore();return
+  }
   // The lossless board is exactly 2 source pixels per world unit. Never
   // flatten it into the older single-density, interpolated background.
   ctx.drawImage(art.bg,0,0,768,512)
@@ -208,7 +214,6 @@ export function render(ctx,s,v){
   rail(ctx,s)
   if(night){
     ctx.fillStyle='#0e164d8c';ctx.fillRect(0,0,768,512)
-    glow(ctx,590,60,78,'#60ecfa85')
     if(a)glow(ctx,a.x,a.y-12,46,'#ffce694d')
   }
   if(id>=0){

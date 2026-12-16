@@ -76,12 +76,13 @@ export function pickHome(state,{x,y}){
   if(x>home.x&&x<home.x+home.w&&y>=home.y&&contains(home.base,x,y))return entry
 }
 export const props=[
- ['mailbox',287,273,11,7],['well',536,161,22,10],['cart',147,340,25,10],
+ ['mailbox',287,273,11,7],['well',spawn.x,108,22,10],['cart',147,340,25,10],
  ['scarecrow',556,222,6,4],['sign',363,348,9,6],['lantern',618,306,7,5],
  ['stump',360,165,11,6],['lantern',191,395,7,4]
 ]
 export function furniture(region,house=0){
   if(house>=0)return props.map(p=>{
+    if(p[0]==='well')return ['well',startFor(house).x,p[2],p[3],p[4]]
     if(p[0]==='mailbox')return house===2?['mailbox',302,290,11,7]:['mailbox',298,283,11,7]
     if(p[0]==='cart'&&house===2)return ['cart',143,342,25,10]
     if(p[0]!=='stump')return p
@@ -89,6 +90,12 @@ export function furniture(region,house=0){
     return region===2?['snowman',x,157,14,6]:['stump',x,163,11,6]
   })
   return region===2?props.map(p=>p[0]==='stump'?['snowman',365,158,14,6]:p):props
+}
+// The opening between the two original riverside posts. All three climates
+// share its location. The short walkable neck stops just beyond the sill.
+export const riverGate={
+  at:{x:584,y:123},approach:{x:574,y:146},landing:{x:566,y:161},
+  neck:[[565,142],[574,123],[580,116],[594,122],[594,149],[580,153]]
 }
 const edge=[[72,210],[115,177],[155,160],[175,150],[255,105],[322,98],[375,91],[470,88],[575,137],[644,172],[650,214],[631,283],[629,305],[703,309],[703,324],[633,327],[600,348],[546,365],[441,424],[367,450],[374,508],[340,508],[319,450],[165,411],[148,380],[100,334],[90,293],[68,259]]
 export function contains(poly,x,y){
@@ -107,7 +114,7 @@ export function walkable({indoor,region,house,room=0}){
   const obstacles=furniture(region,house),home=footprint(house,region)
   const gates=entrances({house,region})
   return (x,y)=>{
-    if(!contains(edge,x,y))return false
+    if(!contains(edge,x,y)&&!(home&&contains(riverGate.neck,x,y)))return false
     if(home?.awning&&contains(home.awning,x,y))return false
     if(home&&contains(home.base,x,y)&&!gates.some(({at})=>Math.abs(x-at.x)<17&&y>=at.y-8))return false
     return !obstacles.some(([,u,v,w,h])=>((x-u)/w)**2+((y-v+2)/h)**2<=1)
@@ -118,8 +125,8 @@ export function pickField({x,y}){
 }
 // Clear line first. On blocked paths use a bounded grid search, prohibit
 // corner cutting, then string-pull to remove unnecessary turns.
-export function routePlanner(state){
-  const free=walkable(state),step=state.indoor?8:5
+export function routePlanner(state,free=walkable(state)){
+  const step=state.indoor?8:5
   const cols=Math.ceil((state.indoor?836:768)/step),rows=Math.ceil((state.indoor?470:512)/step),n=rows*cols
   const point=k=>({x:(k%cols)*step,y:Math.floor(k/cols)*step})
   const valid=Uint8Array.from({length:n},(_,i)=>{const p=point(i);return +free(p.x,p.y)})

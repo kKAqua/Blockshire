@@ -58,7 +58,7 @@ function tuft(bg,x,y,w,h){
   }
   return tile
 }
-function foliage(ctx,bg,region,t,v,power,garden){
+export function foliage(ctx,bg,region,t,v,power,garden){
   let sprites=masks.get(bg)
   if(!sprites)masks.set(bg,sprites=new Map())
   // Replace the old forest pins with leaves surveyed on this exact board.
@@ -84,6 +84,8 @@ function foliage(ctx,bg,region,t,v,power,garden){
       ctx.restore()
     }
   }
+  // A different board may provide all its own pins.
+  if(region==null)return
   if(region===1){
     for(const tuft of hibiscus)swing(tuft,.83)
     for(const [x,y,z] of palms){

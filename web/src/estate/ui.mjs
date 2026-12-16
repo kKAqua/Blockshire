@@ -1,18 +1,83 @@
+import {catalog,products as produceKeys,tools,animals,normalizePlayer,blockAt,produce,spend} from '../goods.mjs'
+import {drawAnimal} from './ranch-animals.mjs'
+import {ranches} from './ranch.mjs'
 import {portraitURL} from './portraits.mjs'
 import {homes,roomFor,address,downstairs} from './rooms.mjs'
 import {imageFor} from './scene.mjs'
 import {createEstate} from './controller.mjs'
-import {names,houses,actors} from './geometry.mjs'
+import {names,houses,actors,kinds} from './geometry.mjs'
 import {newBeds,seedLists,grow,farmWork} from './demo-state.mjs'
 import {drawProduce} from './field.mjs'
 
 const $=s=>document.querySelector(s)
 const canvas=$('#farm'),panel=$('dialog'),section=$('section'),notice=$('#notice'),tip=$('#tip')
-const regions=names.map((_,i)=>newBeds(i)),bag=new Map()
+// Keep this preview in the current tab. Read the latest market state before
+// applying each delta, including after a visit restored from browser history.
+const playerKey='bs.plaza1',bedsKey='bs.beds1'
+const memory=new Map()
+let temporary=false
+const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)
+const count=n=>Number.isSafeInteger(n)&&n>0?n:0
+function read(key){
+  if(!temporary){
+    let raw
+    try{raw=sessionStorage.getItem(key)}catch{temporary=true}
+    if(!temporary){
+      try{return JSON.parse(raw)}catch{return null}
+    }
+  }
+  return memory.get(key)
+}
+function write(key,data){
+  memory.set(key,data)
+  if(!temporary)try{sessionStorage.setItem(key,JSON.stringify(data))}catch{temporary=true}
+}
+function player(){
+  const data=read(playerKey)
+  const p=record(data)?data:{}
+  if(!record(p.bag))p.bag={}
+  memory.set(playerKey,p)
+  return p
+}
+function restoreBeds(){
+  const saved=read(bedsKey)
+  return names.map((_,i)=>{
+    const beds=saved?.[i]
+    if(!Array.isArray(beds)||beds.length!==9)return newBeds(i)
+    return beds.map((b,j)=>{
+      if(!record(b)||!Number.isInteger(b.phase)||b.phase<0||b.phase>3||
+        !Number.isFinite(b.age)||b.age<0||typeof b.wet!=='boolean'||
+        (b.phase?!seedLists[i].includes(b.kind):b.kind!==null))return newBeds(i)[j]
+      return {kind:b.kind,phase:b.phase,age:b.age,wet:b.wet}
+    })
+  })
+}
+const regions=restoreBeds()
+function saveBeds(){write(bedsKey,regions)}
+function syncPlayer(){
+  const p=player()
+  Object.assign(p,{region:s.region,house:s.house,hero:s.character,night:s.night})
+  write(playerKey,p)
+}
+function market(){
+  syncPlayer()
+  saveBeds()
+  location.assign('./market.html')
+}
+function updateBag(result){
+  const p=player()
+  const k=result.kind||'seed-'+seed
+  const n=count(p.bag[k])
+  normalizePlayer(p)
+  if(result.kind)produce(p,k,1,blockAt(p))
+  else if(result.op==='seed'&&n)spend(p,k,1)
+  else return
+  write(playerKey,p)
+}
 const modes=['auto','seed','water','harvest']
 const weather=['fair','rain','snow']
 const weatherName=['Clear','Rain','Snow']
-const labels={auto:'Tend',seed:'Plant',water:'Water',harvest:'Harvest',map:'Change homestead',bag:'Backpack',exit:'Leave house',door:'Enter house',mailbox:'Read mail',cart:'Backpack',sign:'Change homestead',well:'Water all seedlings',lantern:'Switch light',scarecrow:'Check crops',snowman:'Snowman',stump:'Songbird'}
+const labels={auto:'Tend',seed:'Plant',water:'Water',harvest:'Harvest',map:'Change homestead',bag:'Backpack',exit:'Leave house',door:'Enter house',mailbox:'Read mail',cart:'Visit the market (G)',sign:'Change homestead',well:'Water all seedlings',lantern:'Switch light',scarecrow:'Check crops',snowman:'Snowman',stump:'Songbird'}
 const image=path=>'<img alt="" src="./art/items/'+path+'.png">'
 const title=k=>k==='iceflower'?'Ice Flower':k==='sugarcane'?'Sugar Cane':k.charAt(0).toUpperCase()+k.slice(1)
 const paths={
@@ -50,23 +115,27 @@ let roomTimer
 function updateURL(){
   const query=new URLSearchParams({farm:s.region+2000,house:s.house+1000,character:s.character})
   if(s.indoor)query.set('room',s.room+1)
+  if(s.ranch)query.set('view','ranch')
   try{history.replaceState(null,'',location.pathname+'?'+query)}catch{}
 }
+function changeScene(){
+  hud();updateURL()
+  if(!s.reduced)canvas.animate([{opacity:.32},{opacity:1}],{duration:350})
+  notice.hidden=true
+}
 const game=createEstate(canvas,{
-  onLoading(active){
+  onLoading(active,destination='room'){
     clearTimeout(roomTimer)
-    if(active)roomTimer=setTimeout(()=>say('Opening room...'),240)
-    else if(notice.textContent==='Opening room...')notice.hidden=true
+    if(active)roomTimer=setTimeout(()=>say('Opening '+destination+'...'),240)
+    else if(notice.textContent.startsWith('Opening '))notice.hidden=true
   },
   onRoomError(){say('Room unavailable. Try again.')},
   onAction:act,
   onTick(dt){for(const beds of regions)grow(beds,dt)},
-  onIndoor(inside){
-    hud();updateURL()
-    if(!s.reduced)canvas.animate([{opacity:.32},{opacity:1}],{duration:350})
-    notice.hidden=true
-  },
-  onIdle:()=>say('Move closer to a crop or the door.'),
+  onIndoor:changeScene,
+  onRanch:changeScene,
+  onRanchError:()=>say('The ranch could not load. Walk back to try again.'),
+  onIdle:()=>say(s.ranch?'Walk closer to a gate or tap an animal.':'Move closer to a crop or the door.'),
   onHover(hit,e){
     tip.hidden=!hit||!e||s.hideControls===true
     if(!tip.hidden){
@@ -85,23 +154,42 @@ const game=createEstate(canvas,{
   }
 })
 const s=game.state
+const initial=player()
+s.night=initial.night===true
+window.addEventListener('pagehide',saveBeds)
+window.addEventListener('pageshow',e=>{
+  if(!e.persisted)return
+  // The controller retains a reference to its region's array.
+  restoreBeds().forEach((beds,i)=>regions[i].splice(0,regions[i].length,...beds))
+  if(panel.open)close()
+  s.night=player().night===true
+  if(s.art)hud()
+})
 function act(hit){
   const {kind,at}=hit
+  if(kind==='pen'){
+    const pen=ranches[s.region].pens[hit.pen]
+    return say(pen.label+' · '+pen.product)
+  }
   if(kind==='plot'){
     const b=s.beds[hit.plot],result=farmWork(b,tool,seed)
     if(result.note)return say(result.note)
-    if(result.kind)bag.set(result.kind,(bag.get(result.kind)||0)+1)
+    updateBag(result)
+    saveBeds()
     s.fx.push({...at,time:s.time,kind:result.kind,wet:result.op==='water'})
     return say(result.kind?'+1 '+title(result.kind):title(b.kind)+(result.op==='seed'?' planted':' watered'))
   }
   if(kind==='well'){
     const growing=s.beds.filter(b=>b.phase>0&&b.phase<3&&!b.wet)
     for(const b of growing)farmWork(b,'water',seed)
-    if(growing.length)s.fx.push({...at,time:s.time,wet:true})
+    if(growing.length){
+      saveBeds()
+      s.fx.push({...at,time:s.time,wet:true})
+    }
     say(growing.length?'Seedlings watered':'No seedlings need water.')
   }
   if(kind==='mailbox')open('help')
-  if(kind==='cart')open('bag')
+  if(kind==='cart')return market()
   if(kind==='sign')open('map')
   if(kind==='lantern')night()
   if(kind==='scarecrow')say(s.beds.filter(b=>b.phase===3).length+' of 9 plots ready to harvest')
@@ -114,11 +202,20 @@ function control(op,label,content,extra=''){
   return '<button class="tip" data-act="'+op+'" aria-label="'+label+'" '+extra+'>'+content+'</button>'
 }
 function hud(){
-  $('#region').textContent=s.indoor?houses[s.house]:names[s.region]
-  $('#house').textContent=s.indoor?address(roomFor(s)):houses[s.house]
-  $('#tools').classList.toggle('indoors',s.indoor)
+  const ranch=s.ranch?ranches[s.region]:null
+  $('#region').textContent=ranch?ranch.name:s.indoor?houses[s.house]:names[s.region]
+  $('#house').textContent=ranch?names[s.region]:s.indoor?address(roomFor(s)):houses[s.house]
+  $('#tools').classList.toggle('indoors',s.indoor||s.ranch)
+  $('#tools').setAttribute('aria-label',ranch?'Ranch controls':s.indoor?'Room controls':'Farm tools')
+  canvas.setAttribute('aria-label',ranch?ranch.name+'. Tap a pen to visit. Walk south or press Escape to return.':
+    s.indoor?address(roomFor(s))+'. Walk to a door or press Escape to leave.':
+    'Farm. Tap to walk, use WASD or the arrow keys. Walk through the gate by the water in the upper right to visit the ranch.')
   const climate=weather.indexOf(s.weather)
   $('#sky').innerHTML=(s.indoor?'':control('sky','Weather · '+weatherName[climate],svg(['sun','rain','snow'][climate]))+control('night',s.night?'Switch to day':'Switch to night',svg(s.night?'sun':'moon')))+control('help','Field guide',svg('help'))
+  if(ranch){
+    $('#tools').innerHTML='<button class="out" data-act="pens" title="Visit a pen (1–3)">'+image('icons/map')+'Pens</button><button class="out" data-act="return" title="Back to farm (Esc)">'+image('icons/cottage')+'Back to farm</button>'
+    return
+  }
   const tools=[['map','icons/map'],['auto','crops/sprout'],['seed','tools/seed-bag'],['water','tools/watering-can'],['harvest','tools/sickle'],['bag','icons/backpack']]
   const inside=(s.house?'<button class="out" data-act="rooms" title="Choose room (R)">'+image('icons/map')+'Rooms</button>':'')+'<button class="out" data-act="leave" title="Return to farm (Esc)">'+image('icons/cottage')+'Leave house</button>'
   $('#tools').innerHTML=s.indoor?inside:tools.map(([key,img],i)=>{
@@ -139,6 +236,7 @@ async function load(region,house,character){
     else s.weather=prior
     s.hideControls=false
     current={region,house,character}
+    syncPlayer()
     updateURL()
     hud()
     $('#loading').hidden=true;$('#hud').hidden=false;$('#show').hidden=true
@@ -150,7 +248,7 @@ async function load(region,house,character){
   }finally{loading=false}
 }
 function night(){
-  s.night=!s.night;hud();say(s.night?'Nightfall':'Daylight')
+  s.night=!s.night;syncPlayer();hud();say(s.night?'Nightfall':'Daylight')
 }
 function close(){
   editing=null
@@ -169,16 +267,38 @@ const assets=[1000,1001,1002,2000,2001,2002]
 function gallery(list,group,base,selected){
   return '<div class="farms '+(base===1000?'homes':'')+'">'+list.map((name,i)=>'<button data-group="'+group+'" data-act="select" data-i="'+i+'" aria-pressed="'+(i===selected)+'"><img src="'+picture(base+i)+'" alt=""><small>'+name+'</small></button>').join('')+'</div>'
 }
-function products(keys,select){
+function products(keys,bag,seeds=false,select=false){
   return '<div class="cells">'+keys.map(k=>{
     const id=select?'button':'div'
-    return '<'+id+(select?' data-act="plant" data-seed="'+k+'" aria-pressed="'+(seed===k)+'"':'')+'><canvas data-kind="'+k+'" width="16" height="16"></canvas><small>'+title(k)+(select?'':' × '+bag.get(k))+'</small></'+id+'>'
+    const n=count(bag[seeds?'seed-'+k:k])
+    return '<'+id+(select?' data-act="plant" data-seed="'+k+'" aria-pressed="'+(seed===k)+'"':'')+'><canvas data-kind="'+k+'" width="16" height="16"></canvas><small>'+title(k)+(n?' × '+n:'')+'</small></'+id+'>'
   }).join('')+'</div>'
+}
+const seedNote='<p>Planting uses purchased seeds first. Once they run out, you can keep planting for free in this preview.</p>'
+function backpack(){
+  const bag=player().bag
+  const crops=kinds.filter(k=>count(bag[k]))
+  const seeds=kinds.filter(k=>count(bag['seed-'+k]))
+  const goods=[...produceKeys,...tools,...animals].filter(k=>count(bag[k]))
+  let html=''
+  if(crops.length)html+='<h2>Harvest</h2>'+products(crops,bag)
+  if(seeds.length)html+='<h2>Seeds</h2>'+products(seeds,bag,true)
+  if(goods.length)html+='<h2>Supplies</h2><div class="cells">'+goods.map(k=>{
+    const art=tools.includes(k)?image('tools/'+k):'<img alt="" src="./art/nft/items/'+catalog[k].id+'.png">'
+    return '<div>'+art+'<small>'+catalog[k].en+' × '+count(bag[k])+'</small></div>'
+  }).join('')+'</div>'
+  if(!html)html='<p>Tap a ripe crop to start filling your backpack.</p>'
+  return html+(temporary?'<p>Storage is unavailable. Items stay on this page only.</p>':
+    '<p>Your farm and the market share this backpack in the current tab.</p>')+seedNote
 }
 function open(which,id){
   game.pause(true);notice.hidden=true
   let html='',heading=''
-  if(which==='rooms'){
+  if(which==='pens'){
+    const ranch=ranches[s.region]
+    heading=ranch.name
+    html='<div class="farms">'+ranch.pens.map((p,i)=>'<button data-act="visit" data-i="'+i+'"><canvas data-animal="'+i+'" width="168" height="98"></canvas><small>'+(i+1)+' · '+p.label+'</small></button>').join('')+'</div><p>Choose an animal to walk to its gate. Return along the southern path.</p>'
+  }else if(which==='rooms'){
     heading=houses[s.house]
     const rooms=homes[s.house]
     const floors=[...new Set(rooms.map(r=>r.floor))]
@@ -194,16 +314,22 @@ function open(which,id){
     heading=(n<3?houses[n]:names[n-3])+' · #'+assets[n]
     html='<img class="art" src="'+picture(assets[n])+'" alt="Token artwork preview"><p>QA-002 artwork preview · '+(n+1)+' / 6</p><div class="links">'+link('map','Homestead')+link('art'+assets[(n+5)%6],'Previous')+link('art'+assets[(n+1)%6],'Next',true)+'</div>'
   }else if(which==='seed'){
-    heading='Choose seeds';html=products(seedLists[s.region],true)
+    heading='Choose seeds';html=products(seedLists[s.region],player().bag,true,true)+seedNote
   }else if(which==='bag'){
     heading='Backpack'
-    html=bag.size?products([...bag.keys()],false):'<p>Your backpack is empty. Tap a ripe crop to harvest it.</p>'
-    html+='<p>Produce stays here until you reload the preview.</p><div class="links">'+link('close','Back to farm',true)+'</div>'
+    html=backpack()+'<div class="links">'+link('market','Market')+link('close',s.ranch?'Back to ranch':s.indoor?'Back to room':'Back to farm',true)+'</div>'
   }else{
     heading='Field guide'
-    html='<dl><dt>Walk</dt><dd>Tap, drag, WASD or arrows</dd><dt>Run</dt><dd>Hold Shift while walking</dd><dt>Tend a plot</dt><dd>Tap a crop or press E nearby</dd><dt>Enter or leave</dt><dd>Walk to the door or tap the steps</dd><dt>Rooms</dt><dd>Walk to a gold marker, or use R or 1–5</dd><dt>Face a direction</dt><dd>Move the mouse</dd><dt>Tools</dt><dd>1–4 · Tend, seed, water, harvest</dd><dt>Map / Backpack</dt><dd>M / B</dd><dt>Hide controls</dt><dd>H</dd></dl><p>Tend picks the right tool for each plot. Choose a seed in the seed bag, then tap bare soil. Water seedlings to speed up growth.</p><p>QA-002 · Local preview. Weather is cosmetic. No wallet or transactions. Crops and produce reset on reload.</p><div class="links"><a class="link" href="./draw.html">Genesis packs</a>'+link('art','NFT artwork')+link('close','Resume',true)+'</div>'
+    html='<dl><dt>Walk</dt><dd>Tap, drag, WASD or arrows</dd><dt>Run</dt><dd>Hold Shift while walking</dd><dt>Tend a plot</dt><dd>Tap a crop or press E nearby</dd><dt>Enter or leave</dt><dd>Walk to the door or tap the steps</dd><dt>Ranch</dt><dd>Walk through the gate by the water in the upper right, or tap the woodland path. Tap a pen or press 1–3 to visit. Walk south or press Esc to return.</dd><dt>Rooms</dt><dd>Walk to a gold marker, or use R or 1–5</dd><dt>Face a direction</dt><dd>Move the mouse</dd><dt>Tools</dt><dd>1–4 · Tend, seed, water, harvest</dd><dt>Map / Backpack</dt><dd>M / B</dd><dt>Market</dt><dd>Tap the striped cart or press G</dd><dt>Hide controls</dt><dd>H</dd></dl><p>Tend picks the right tool for each plot. Choose a seed in the seed bag, then tap bare soil. Water seedlings to speed up growth.</p><p>QA-002 · Local preview. Weather is cosmetic. No wallet or transactions. Harvests and market purchases share one backpack in this tab.</p>'+seedNote+'<div class="links"><a class="link" href="./draw.html">Genesis packs</a>'+link('art','NFT artwork')+link('close','Resume',true)+'</div>'
   }
   $('#title').textContent=heading;section.innerHTML=html
+  for(const c of section.querySelectorAll('[data-animal]')){
+    const pen=ranches[s.region].pens[+c.dataset.animal]
+    const ctx=c.getContext('2d')
+    ctx.imageSmoothingEnabled=false
+    ctx.scale(2,2)
+    drawAnimal(ctx,pen.species,42,41,0,{left:true})
+  }
   for(const c of section.querySelectorAll('[data-room-index]')){
     const r=homes[s.house][+c.dataset.roomIndex]
     imageFor('estate/'+r.sheet+'.webp').then(pic=>{
@@ -217,7 +343,11 @@ function open(which,id){
 function run(op,b){
   if(op==='retry'){location.reload();return}
   if(loading)return
+  if(op==='market')return market()
   if(op==='close'){editing=null;return close()}
+  if(op==='return')return game.exitRanch()
+  if(op==='pens')return open('pens')
+  if(op==='visit'){close();return game.approachPen(+b.dataset.i)}
   if(op==='rooms')return open('rooms')
   if(op==='room'){close();return game.enterHouse(+b.dataset.room)}
   if(op==='select'){
@@ -255,24 +385,29 @@ document.addEventListener('click',e=>{
 })
 window.addEventListener('keydown',e=>{
   if(panel.open||e.repeat||e.metaKey||e.altKey||e.ctrlKey||loading)return
+  if(s.ranch&&/^Digit[1-3]$/.test(e.code)){
+    e.preventDefault();game.approachPen(+e.code.slice(-1)-1);return
+  }
   if(s.indoor&&e.code==='KeyR'&&s.house>0){e.preventDefault();return open('rooms')}
   if(s.indoor&&/^Digit[1-5]$/.test(e.code)){
     const i=+e.code.slice(-1)-1
     if(homes[s.house][i])game.enterHouse(i)
     return
   }
-  const op={KeyH:'hide',KeyM:'map',KeyB:'bag',Slash:'help',Digit1:'auto',Digit2:'seed',Digit3:'water',Digit4:'harvest'}[e.code]
-  if(op&&(!s.indoor||!modes.includes(op))){e.preventDefault();run(op)}
+  const op={KeyH:'hide',KeyM:'map',KeyB:'bag',KeyG:'market',Slash:'help',Digit1:'auto',Digit2:'seed',Digit3:'water',Digit4:'harvest'}[e.code]
+  if(op&&(!(s.indoor||s.ranch)||!modes.includes(op))){e.preventDefault();run(op)}
 })
 const args=new URLSearchParams(location.search)
-function index(key,min,count){
+function index(key,min,count,saved){
+  if(!args.has(key)&&Number.isInteger(saved)&&saved>=0&&saved<count)return saved
   const n=Number(args.get(key))-min
   return Number.isInteger(n)&&n>=0&&n<count?n:0
 }
-load(index('farm',2000,3),index('house',1000,3),index('character',0,13)).then(async()=>{
+load(index('farm',2000,3,initial.region),index('house',1000,3,initial.house),index('character',0,13,initial.hero)).then(async()=>{
   if(!s.art)return
   const room=Number(args.get('room'))-1
   if(Number.isInteger(room)&&homes[s.house][room])await game.enterHouse(room)
+  else if(args.get('view')==='ranch')await game.enterRanch()
   else if(args.get('view')==='shore'&&s.region===1)game.previewAt({x:600,y:250})
   if(args.get('hud')==='0')run('hide')
   if(['1001','1002'].includes(args.get('art')))open('art',+args.get('art'))

@@ -1,0 +1,33 @@
+.order-book{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.order-book .sub{margin:9px 0}
+.order-book .sub:last-child{margin:12px 0 0}
+.ob-tabs,.ob-fields{display:grid;gap:7px;grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0}
+.ob-tabs .link,.ob-buttons .link{padding:8px}
+.ob-meta,.ob-buttons,.ob-totals>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ob-meta,.ob-buttons small,.ob-fields label{font-size:15px;color:#efccaa}
+.ob-meta .link{font-size:15px;min-height:33px;padding:4px 12px}
+.ob-fields label{display:grid;grid-template-rows:1fr auto;align-items:end;gap:6px;min-width:0;font-weight:600}
+.ob-fields label:only-child{grid-column:1/-1}
+.ob-fields input,.ob-fields select{font:inherit;font-size:17px;min-width:0;width:100%;min-height:44px;padding:6px 7px;border-radius:5px;border:2px solid #261622;background:#291b28;color:#ffe5ae;box-shadow:inset 0 2px #160f1c;user-select:text;color-scheme:dark}
+.ob-fields input:focus,.ob-fields select:focus{outline:2px solid #ffcb69;outline-offset:1px}
+.ob-ticket>.link{width:100%;margin:12px 0 2px}
+.ob-totals{background:#311e2c;border:2px solid var(--stroke);border-radius:5px;padding:8px 11px;display:grid;gap:6px;font-size:16px;color:#f0d1b8}
+.ob-totals strong{color:var(--fg);text-align:right}
+.ob-totals>div:last-child{border-top:2px dashed #6a423e;padding-top:7px}
+.ob-totals>div:last-child strong,.ob-status{color:var(--gold)}
+.ob-status{font-size:15px;max-width:33%;text-align:right}
+.ob-error{margin-top:9px;color:#ffae90;font-size:15px}
+.ob-record{margin:10px 0;padding-bottom:10px;border-bottom:2px solid #6f4744}
+.ob-buttons{flex-wrap:wrap;gap:6px}
+.ob-buttons small{margin-right:auto}
+.order-book .merchant .entry{min-width:0}
+@media(max-width:500px){
+ .ob-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ob-fields label:last-child{grid-column:1/-1}
+ .ob-tabs{grid-template-columns:1fr 1fr 1.4fr;gap:5px}
+ .ob-tabs .link,.ob-buttons .link{font-size:15px;padding:7px 5px}
+ .ob-buttons small{width:100%}
+ .ob-buttons .link{flex:1}
+ .ob-totals,.ob-status,.ob-fields label{font-size:14px}
+ .order-book .merchant .link{min-width:56px;max-width:31%}
+}

@@ -55,15 +55,6 @@ export function flow(ctx,t,region){
       if(a>.48)ctx.fillRect(x-2,y+1,2,1)
     }
   }
-  const pulse=.5+.5*sin(t*1.85)
-  light(ctx,598,62,17+pulse*8,'#58efff',.36+pulse*.26)
-  glint(ctx,598,62,'#f2ffff',pulse)
-  ctx.fillStyle='#bbfaff'
-  for(let i=0;i<9;i++){
-    const d=dust[i],f=frac(d.v+t*(.18+.07*d.a))
-    ctx.globalAlpha=.84*sin(f*Math.PI)
-    ctx.fillRect(598+round(7*sin(d.p+f*5)),60-round(f*57),1,1+i%2)
-  }
   ctx.restore()
 }
 

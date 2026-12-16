@@ -3,6 +3,7 @@ import {homes,roomFor} from './rooms.mjs'
 import {pickPassage,nearestPassage,thresholdAt} from './passage.mjs'
 import {clamp,dist,entrances,pickHome,spawn,startFor,fields,footprint,furniture,walkable,pickField,routePlanner,frameFor} from './geometry.mjs'
 import {loadScene,render,imageFor} from './scene.mjs'
+import {ranches,backGate,gateHit,onTrail,ranchWalkable,pickRanch,atRanchExit,ranchFrame,nearestPen} from './ranch.mjs'
 
 const moves=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD','ShiftLeft','ShiftRight']
 const propH={well:60,stump:26,cart:41,lantern:52,snowman:48,scarecrow:46,mailbox:32,sign:27}
@@ -16,7 +17,7 @@ export function createEstate(canvas,hooks={}){
   // The copy to the display buffer uses nearest-neighbour even at fractional DPR.
   const buffer=document.createElement('canvas')
   const layer=buffer.getContext('2d',{alpha:false})
-  const state={room:0,region:0,house:0,character:0,art:null,actor:null,indoor:false,time:0,
+  const state={room:0,region:0,house:0,character:0,art:null,actor:null,indoor:false,ranch:false,time:0,
     reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,hover:null,selected:null,
     night:false,weather:'fair',route:[],tracks:[],fx:[],beds:[],zoom:1}
   const s=state
@@ -38,7 +39,8 @@ export function createEstate(canvas,hooks={}){
     s.hover=cursor=null
     canvas.style.cursor=''
     s.fx=[];s.tracks=[]
-    nav=routePlanner(s);free=walkable(s)
+    free=s.ranch?ranchWalkable(s.region):walkable(s)
+    nav=routePlanner(s,free)
     hooks.onHover?.(null)
   }
   async function load(region,house,character,beds){
@@ -47,7 +49,7 @@ export function createEstate(canvas,hooks={}){
     try{
       const art=await loadScene(region,character,imageFor,house)
       if(dead||token!==generation)return false
-      Object.assign(s,{region,house,character,beds,art,room:0,indoor:false,actorScale:1,actor:character<0?null:makeActor(startFor(house)),
+      Object.assign(s,{region,house,character,beds,art,room:0,indoor:false,ranch:false,actorScale:1,actor:character<0?null:makeActor(startFor(house)),
         selected:null,weather:region===2?'snow':'fair'})
       build()
       loading=false
@@ -63,7 +65,7 @@ export function createEstate(canvas,hooks={}){
     }
   }
   async function switchRoom(inside,index=0,from=null){
-    if(dead||paused||loading||!s.art||s.house<0)return false
+    if(dead||paused||loading||!s.art||s.house<0||s.ranch)return false
     if(inside&&!homes[s.house]?.[index])return false
     const req=++roomRequest
     entering=false
@@ -99,14 +101,43 @@ export function createEstate(canvas,hooks={}){
     hooks.onIndoor?.(inside,s.room)
     return true
   }
+  // The preview alone owns the ranch controls. A chain-backed farm that
+  // shares this renderer keeps its existing navigation and equipment rules.
+  const canVisit=()=>!!(hooks.onRanch&&s.actor&&s.house>=0&&!s.indoor&&!s.climbing)
+  async function visitRanch(enter){
+    if(blocked()||!canVisit()||s.ranch===enter)return false
+    const spec=ranches[s.region],req=++roomRequest
+    stop()
+    if(enter){
+      entering=true
+      hooks.onLoading?.(true,spec.name)
+      try{
+        const sheet=await imageFor('estate/'+spec.file)
+        if(dead||req!==roomRequest)return false
+        s.art.ranch=sheet
+      }catch{
+        if(!dead&&req===roomRequest)hooks.onRanchError?.()
+        return false
+      }finally{
+        if(!dead&&req===roomRequest){entering=false;hooks.onLoading?.(false)}
+      }
+    }
+    s.ranch=enter
+    s.actor=makeActor(enter?{...spec.start,face:'back'}:backGate(s).landing)
+    build();paint(0)
+    hooks.onRanch(enter)
+    return true
+  }
   function previewAt(point){
-    if(blocked()||s.indoor||!s.actor||!free(point.x,point.y))return false
+    if(blocked()||s.indoor||s.ranch||!s.actor||!free(point.x,point.y))return false
     stop();Object.assign(s.actor,point);frame=null;paint(0)
     return true
   }
   function pick(p){
     const {x,y}=p
     if(s.indoor)return pickPassage(s,p,view)
+    if(s.ranch)return pickRanch(s,p)
+    if(canVisit()&&gateHit(s,p))return backGate(s)
     let plot=pickField(p)
     if(plot<0){
       const above=pickField({x,y:y+14})
@@ -121,6 +152,7 @@ export function createEstate(canvas,hooks={}){
   function nearby(){
     if(!s.actor)return
     if(s.indoor)return nearestPassage(s)
+    if(s.ranch)return nearestPen(s)
     const all=fields.map((at,plot)=>({kind:'plot',at,plot}))
     all.push(...entrances(s))
     for(const [kind,x,y] of furniture(s.region,s.house))all.push({kind,at:{x,y}})
@@ -129,6 +161,14 @@ export function createEstate(canvas,hooks={}){
   function execute(hit){
     if(!hit)return
     if(s.indoor)return switchRoom(hit.to>=0,hit.to,s.room)
+    if(hit.kind==='ranch'||hit.kind==='farm')return visitRanch(hit.kind==='ranch')
+    if(s.ranch){
+      if(hit.kind==='pen'){
+        s.fx.push({pen:hit.pen,time:s.time})
+        hooks.onAction?.(hit,s)
+      }
+      return
+    }
     if(hit.kind==='door')return switchRoom(true)
     if(hit.kind==='stairs'){
       if(!s.actor||s.reduced)return switchRoom(true,hit.to,-1)
@@ -148,8 +188,9 @@ export function createEstate(canvas,hooks={}){
     if(blocked()||s.climbing)return
     if(!s.actor)return execute(hit)
     const b=hit?{...hit.at}:{...p}
-    if(!s.indoor&&hit&&!['door','stairs'].includes(hit.kind))b.y+=hit.kind==='plot'?14:16
-    const approach=!s.indoor&&hit?.kind==='door'&&footprint(s.house,s.region)?.stone
+    if(!s.indoor&&!s.ranch&&hit&&!['door','stairs','ranch'].includes(hit.kind))b.y+=hit.kind==='plot'?14:16
+    const approach=hit?.kind==='ranch'&&s.actor.y>hit.approach.y?hit.approach:
+      !s.indoor&&hit?.kind==='door'&&footprint(s.house,s.region)?.stone
     s.route=nav(s.actor,approach||b)
     if(approach&&s.route.length&&dist(approach,s.route.at(-1))<1)s.route.push(b)
     arrival=hit&&s.route.length&&dist(s.route.at(-1),b)<10?hit:null
@@ -218,6 +259,7 @@ export function createEstate(canvas,hooks={}){
       e.preventDefault()
       if(!interact())hooks.onIdle?.()
     }else if(e.code==='Escape'&&s.indoor)switchRoom(false)
+    else if(e.code==='Escape'&&s.ranch)visitRanch(false)
   })
   on(window,'keyup',e=>held.delete(e.code))
   function walk(dt){
@@ -259,6 +301,10 @@ export function createEstate(canvas,hooks={}){
       execute(hit)
     }else if(a.walk&&!arrival&&(manual||!s.route.length)){
       if(s.indoor)execute(thresholdAt(s,a))
+      else if(s.ranch){
+        if(atRanchExit(s,a))visitRanch(false)
+      }
+      else if(canVisit()&&onTrail(s,a))visitRanch(true)
       else if(s.house>=0&&dy<0){
         const entry=entrances(s).find(({at})=>Math.abs(a.x-at.x)<16&&a.y<=at.y&&a.y>at.y-10)
         if(entry)execute(entry)
@@ -269,7 +315,8 @@ export function createEstate(canvas,hooks={}){
     const w=canvas.clientWidth,h=canvas.clientHeight
     if(!w||!h||!s.art)return
     const ratio=clamp(w/h,.3,4.5)
-    frame=frameFor(s.actor||spawn,ratio,s.indoor,s.house,s.zoom,s.reduced?null:frame,dt)
+    frame=s.ranch?ranchFrame(s,ratio,s.reduced?null:frame,dt):
+      frameFor(s.actor||spawn,ratio,s.indoor,s.house,s.zoom,s.reduced?null:frame,dt)
     s.actorScale=frame.actorScale??1
     view={...frame,x:Math.round(frame.x*2)/2,y:Math.round(frame.y*2)/2,cssWidth:w,cssHeight:h}
     facing.update(s,view)
@@ -295,7 +342,7 @@ export function createEstate(canvas,hooks={}){
     if(blocked()||document.hidden)return
     s.time+=dt
     while(s.tracks.length&&s.time-s.tracks[0].time>4)s.tracks.shift()
-    while(s.fx.length&&s.time-s.fx[0].time>1)s.fx.shift()
+    while(s.fx.length&&s.time-s.fx[0].time>(s.ranch?2.4:1))s.fx.shift()
     walk(dt);hooks.onTick?.(dt,s)
     if(!dead)paint(dt)
   }
@@ -313,8 +360,13 @@ export function createEstate(canvas,hooks={}){
     canvas.style.cursor=''
   }
   return {state,load,pause,dispose,previewAt,enterHouse:(index=0)=>switchRoom(true,index),exitHouse:()=>switchRoom(false),
+    enterRanch:()=>visitRanch(true),exitRanch:()=>visitRanch(false),
+    approachPen:i=>{
+      const pen=s.ranch&&ranches[s.region].pens[i]
+      if(pen)go(pen.at,{kind:'pen',pen:i,at:pen.at})
+    },
     approachDoor:()=>{
-      const entry=!s.indoor&&entrances(s)[0]
+      const entry=!s.indoor&&!s.ranch&&entrances(s)[0]
       if(entry)go(entry.at,entry)
     },interact}
 }

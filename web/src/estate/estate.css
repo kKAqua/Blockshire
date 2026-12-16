@@ -29,6 +29,9 @@ header{display:flex;justify-content:space-between;align-items:flex-start;gap:10p
 .place strong{font-size:19px;color:#fff3cb;font-weight:650}
 .place small{display:block;font-size:14px;color:#ffd180}
 .place b{width:11px;height:7px;background:#ffd98c;clip-path:polygon(0 0,100% 0,100% 33%,75% 33%,75% 66%,60% 66%,60% 100%,40% 100%,40% 66%,25% 66%,25% 33%,0 33%);margin:0 3px}
+#market{margin:7px 0 0 max(var(--pad),env(safe-area-inset-left));padding:7px 14px 8px 10px;gap:6px;font-size:16px;font-weight:650;text-shadow:0 2px #291724}
+#market img{width:27px;height:27px}
+@media(max-height:490px),(max-width:650px){#market{padding:7px 11px 7px 9px;gap:4px;font-size:14px}#market img{width:21px;height:21px}}
 #sky button,#tools button,#show,#hide,dialog header button,.cell{
   width:var(--button);height:var(--button);position:relative;
   display:grid;place-items:center;border:2px solid #39202a;border-radius:5px;
@@ -81,7 +84,7 @@ p{color:#efcba2;font-size:16px;margin:7px 0;line-height:1.42}
 .link.gold{color:var(--ink);background:#f7be70;font-weight:650;box-shadow:inset 0 2px #ffde97,inset 0 -3px #c57945}
 .cells{grid-template-columns:repeat(4,1fr)}
 .cells>*{display:flex;flex-direction:column;align-items:center;padding-top:4px}
-.cells canvas{width:40px;height:40px}
+.cells canvas,.cells img{width:40px;height:40px;object-fit:contain}
 .art{display:block;max-width:100%;width:100%;height:min(50vh,415px);object-fit:contain;background:#281725;border:2px solid var(--ink);border-radius:5px;image-rendering:auto}
 dl{display:grid;grid-template-columns:1fr 1.3fr;gap:10px;margin:0 0 20px}
 dt{color:#ffce81}dd{margin:0}
@@ -136,3 +139,4 @@ dt{color:#ffce81}dd{margin:0}
  .floorplan h2{font-size:16px}
  .floorplan canvas{height:min(17dvh,24vw)}
 }
+.farms canvas[data-animal]{display:block;min-width:0;width:100%;height:auto;max-height:18dvh;object-fit:contain;background:#47302c}
