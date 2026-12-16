@@ -31,7 +31,7 @@ export function bindFacing(canvas,signal){
     const u=(pointer.x-box.left)/box.width,v=(pointer.y-box.top)/box.height
     // Pointer capture can deliver drag events past the edge of the canvas.
     if(!(u>=0&&u<1&&v>=0&&v<1))return reset()
-    const scale=state.actorScale??(state.indoor?roomScale[state.house]??1:1)
+    const scale=state.actorScale??view.actorScale??(state.indoor?roomScale[state.house]??1:1)
     const dx=view.x+u*view.w-a.x,dy=view.y+v*view.h-a.y+20*scale
     const x=Math.abs(dx),y=Math.abs(dy)
     if(x*x+y*y>16*scale*scale){

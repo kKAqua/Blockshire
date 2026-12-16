@@ -58,10 +58,14 @@ function tuft(bg,x,y,w,h){
   }
   return tile
 }
-function foliage(ctx,bg,region,t,v,power){
+function foliage(ctx,bg,region,t,v,power,garden){
   let sprites=masks.get(bg)
   if(!sprites)masks.set(bg,sprites=new Map())
-  function swing([x,y,w,h,arm],spring,seed=0){
+  // Replace the old forest pins with leaves surveyed on this exact board.
+  // Never displace a roof, lantern, or railing with the surrounding foliage.
+  if(garden)for(const tuft of garden)swing(tuft,.86,0,true)
+  function swing([x,y,w,h,arm],spring,seed=0,local=false){
+    if(garden&&!local&&x-w<416&&y-h<265)return
     if(!visible(v,x-w-4,y-h-4,w*2+8,h*2+8))return
     const wave=wind(t+seed,x,y)*power*spring
     // Translation of the center of the branch around the joint, in pixels.
@@ -130,8 +134,9 @@ function growBlades(c,x,y,h,region,pose){
     }
   }
 }
-function stalks(c,region,t,v,power){
+function stalks(c,region,t,v,power,garden){
   for(const [x,y,h] of region===1?ferns:reeds){
+    if(garden&&x<416&&y<265)continue
     if(!visible(v,x-20,y-34,40,36))continue
     const pose=round(6*power*wind(t,x,y))
     const key=((region*512+y)*768+x)*32+pose
@@ -246,15 +251,14 @@ function surf(ctx,t,v,rain){
   ctx.globalAlpha=1
 }
 
-export function nature(ctx,{region,t,view=bounds,bg,weather}){
+export function nature(ctx,{region,t,view=bounds,bg,weather,garden}){
   if(!bg||!Number.isFinite(t))return
   ctx.save()
   ctx.imageSmoothingEnabled=false
   const power=weather==='rain' ? 1.28 : weather==='snow' ? .91 : 1
   // Weather modulates the force on the plants without changing the terrain.
   if(region===1)surf(ctx,t,view,weather==='rain')
-  foliage(ctx,bg,region,t,view,power)
-  stalks(ctx,region,t,view,power)
+  foliage(ctx,bg,region,t,view,power,garden)
+  stalks(ctx,region,t,view,power,garden)
   ctx.restore()
 }
-

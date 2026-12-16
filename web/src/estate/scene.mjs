@@ -1,6 +1,5 @@
+import {landscape} from './architecture.mjs'
 import {roomSurface} from './layout.mjs'
-import {ground,gardenDetails,canopy,spriteBehind} from './grove.mjs'
-import {foreground} from './foreground.mjs'
 import {drawPassages} from './passage.mjs'
 import {nature} from './nature.mjs'
 import {roomFor,roomCell} from './rooms.mjs'
@@ -20,12 +19,15 @@ export function imageFor(path){
   return cache.get(path)
 }
 export async function loadScene(region,character,load=imageFor,house=0){
-  const [bg,homes,leaves,...sprite]=await Promise.all([
-    load('estate/'+terrains[region]+'.webp'),house<0?null:load(house===2?'estate/oak.webp':house===1?'estate/villa.webp':'estate/homes-'+region+'.webp'),
-    house===2?load('estate/canopy.webp'):null,
+  // The path belongs to the terrain, even on an unbuilt farm.
+  const ground='estate/'+terrains[region]+'.webp'
+  const board=['cabin-','hall-','tree-'][house]
+  const [terrain,home,...sprite]=await Promise.all([
+    load(ground),
+    board?load('estate/'+board+terrains[region]+'.webp'):null,
     ...['front','side','back'].map(side=>character<0?null:load('characters/'+actors[character].toLowerCase()+'/'+side+'.png'))
   ])
-  return {bg,homes,leaves,rooms:null,sprite}
+  return {bg:home?landscape(home,house,region,terrain):terrain,rooms:null,sprite}
 }
 export function oval(c,x,y,w,h,color){
   c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,2*Math.PI);c.fill()
@@ -50,26 +52,6 @@ function smoke(c,x,y,t,wind){
   }
   c.restore()
 }
-export function drawBuilding(c,src,id,t,hidden=false,region=0){
-  const p=footprint(id)
-  const {x,y,w,h,sw,sh,sx,sy}=p
-  c.save()
-  const root=id===2
-  if(id>0)ground(c,src,p,region)
-  else{
-    oval(c,x+w*.5,y+h-19,w*.49,21,'#28162d22')
-    oval(c,x+w*.5,y+h-16,w*.429,16,'#26162833')
-  }
-  if(hidden&&id===0)c.globalAlpha=.45
-  c.imageSmoothingEnabled=false
-  // Blocks in the tree atlas are ordered by climate. Crop just at the cell
-  // boundary and keep the continuing bole above the world even at y = 0.
-  if(id>0&&hidden)spriteBehind(c,src,region,p,hidden)
-  else c.drawImage(src,id>0?region*sw:sx,sy,sw,sh,x,y,w,h)
-  if(id>0)gardenDetails(c,src,p,region,t||0,root)
-  c.restore()
-  if(t!=null&&p.chimney)smoke(c,...p.chimney,t,1)
-}
 function hero(ctx,s,scale=1){
   const a=s.actor
   if(!a||!s.art.sprite[0])return
@@ -88,6 +70,23 @@ function hero(ctx,s,scale=1){
     }else{leg(0,0,Math.min(0,step));leg(20,0,Math.min(0,-step))}
     ctx.drawImage(im,0,0,40,35,-20,-40-bob,40,35)
   }else ctx.drawImage(im,-20,-40,40,40)
+  ctx.restore()
+}
+// The front rail is painted into the scene. Restore its silhouette only
+// while the player is on the balcony, so the boots stay behind the rail.
+function rail(ctx,s){
+  if(!s.climbing||s.actor.y>144||s.actor.x<77)return
+  ctx.save()
+  ctx.beginPath()
+  ctx.moveTo(92,127)
+  ctx.lineTo(123,127)
+  ctx.lineTo(213,89)
+  ctx.lineTo(214,113)
+  ctx.lineTo(123,154)
+  ctx.lineTo(92,147)
+  ctx.closePath()
+  ctx.clip()
+  ctx.drawImage(s.art.bg,0,0,768,512)
   ctx.restore()
 }
 function marker(ctx,p,t){
@@ -174,7 +173,7 @@ function indoor(c,s,v,t){
   c.globalAlpha=1
   drawPassages(c,s,v,t)
   marker(c,s.route.at(-1),t)
-  hero(c,s,s.actorScale??2)
+  hero(c,s,v.actorScale??s.actorScale??1)
 }
 export function render(ctx,s,v){
   const {region:r,house:id,actor:a,art,night,weather}=s,t=s.reduced?0:s.time
@@ -185,14 +184,14 @@ export function render(ctx,s,v){
   // The lossless board is exactly 2 source pixels per world unit. Never
   // flatten it into the older single-density, interpolated background.
   ctx.drawImage(art.bg,0,0,768,512)
-  if(!s.reduced)nature(ctx,{region:r,t,view:v,bg:art.bg,weather,night})
+  const home=id>=0?footprint(id,r):null
+  if(!s.reduced)nature(ctx,{region:r,t,view:v,bg:art.bg,weather,garden:home?.garden})
   flow(ctx,t,r)
   const depth=[]
   const add=(y,draw)=>depth.push({y,draw})
-  if(id>=0){
-    const p=footprint(id)
-    const behind=a&&a.y<192&&a.x>p.x-16&&a.x<p.x+p.w+16?a:null
-    add(192,()=>drawBuilding(ctx,art.homes,id,t,behind,r))
+  if(home?.chimney){
+    smoke(ctx,...home.chimney,t,1)
+    if(home.kitchenFlue)smoke(ctx,...home.kitchenFlue,t+.63,.8)
   }
   trail(ctx,s)
   fields.forEach(({x,y},i)=>{
@@ -205,19 +204,17 @@ export function render(ctx,s,v){
     })
   })
   for(const [type,x,y] of furniture(r,id))add(y,()=>drawProp(ctx,type,x,y,r,t))
-  marker(ctx,s.route?.at(-1),t)
+  if(!s.climbing)marker(ctx,s.route?.at(-1),t)
   if(a)add(a.y,()=>hero(ctx,s))
   depth.sort((a,b)=>a.y-b.y).forEach(p=>p.draw())
-  if(id>=1)foreground(ctx,s,v)
-  if(id===2)canopy(ctx,art.leaves,footprint(id),r,t,v,a,s.reduced)
+  rail(ctx,s)
   if(night){
     ctx.fillStyle='#0e164d8c';ctx.fillRect(0,0,768,512)
     glow(ctx,590,60,78,'#60ecfa85')
     if(a)glow(ctx,a.x,a.y-12,46,'#ffce694d')
   }
   if(id>=0){
-    for(const [index,[x,y]] of footprint(id).glows.entries()){
-      const crystal=id===2&&index>=2&&index<=3
+    for(const [x,y,crystal] of home.glows){
       const tint=crystal?'#75e5ff':'#ffb842'
       glow(ctx,x,y,night?26:13,tint+(night?'90':'47'),.89+.11*Math.sin(4*t+x))
       if(night)glow(ctx,x,y,7,crystal?'#c5fbffc9':'#ffe896cb')

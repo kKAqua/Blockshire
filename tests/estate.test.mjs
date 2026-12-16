@@ -2,12 +2,11 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {
   names, houses, kinds, fields, door, gate, spawn, footprint, furniture,
-  frameFor, walkable, routePlanner, pickField
+  doorFor, startFor, pickHome, entrances, frameFor, walkable, routePlanner, pickField
 } from '../web/src/estate/geometry.mjs'
 import {newBeds, seedLists, farmWork, grow, confirmedBeds} from '../web/src/estate/demo-state.mjs'
 import {homes, roomFor, downstairs, insideStairs} from '../web/src/estate/rooms.mjs'
 
-const outdoorStarts=[spawn,{x:351,y:224},{x:404,y:220}]
 const roomWidth=836,roomHeight=470
 
 function expectRoute(plan, free, start, end){
@@ -40,19 +39,23 @@ test('nine diamond centres and their interiors resolve to the correct plot',()=>
 
 for(const [region,terrain] of names.entries()){
   for(const [house,model] of houses.entries()){
-    test(terrain+' / '+model+' reaches the door and every plot from old and current starts',()=>{
+    test(terrain+' / '+model+' reaches every exterior entrance and plot from spawn and the south path',()=>{
       const outdoors={region,house,indoor:false}
       const free=walkable(outdoors), plan=routePlanner(outdoors)
-      const home=footprint(house)
+      const home=footprint(house,region),door=doorFor(outdoors)
       assert.ok(door.x>home.x && door.x<home.x+home.w)
       assert.equal(free(door.x,door.y-42),false,'the building blocks movement')
       assert.equal(free(-1,-1),false)
       for(const [prop,x,y] of furniture(region,house))assert.ok(!free(x,y-2),prop)
-      for(const start of new Set([spawn,outdoorStarts[house]])){
+      for(const start of [startFor(house),{x:337,y:259},{x:350,y:443}]){
         assert.ok(free(start.x,start.y),'spawn must clear the house and its roots')
-        expectRoute(plan,free,start,door)
-        expectRoute(plan,free,door,start)
-        for(const field of fields){
+        for(const entry of entrances(outdoors)){
+          assert.deepEqual(pickHome(outdoors,entry.at),entry)
+          expectRoute(plan,free,start,entry.at)
+          expectRoute(plan,free,entry.at,start)
+        }
+        for(const [index,field] of fields.entries()){
+          assert.equal(pickField(field),index)
           expectRoute(plan,free,start,field)
           // The controller approaches a plot from its near edge.
           expectRoute(plan,free,start,{x:field.x,y:field.y+14})
@@ -229,7 +232,7 @@ test('confirmed views only reflect supplied snapshots, never demo time, actions 
 
 test('desktop spawns frame the new left facades, door and player together',()=>{
   for(const house of [1,2]){
-    const front=footprint(house),start=outdoorStarts[house]
+    const front=footprint(house),start=startFor(house),door=front.door
     for(const aspect of [1.45,16/9,16/10]){
       const v=frameFor(start,aspect,false,house,1,null,0)
       assert.ok(v.x<front.x&&v.x+v.w>front.x+front.w)
@@ -237,4 +240,49 @@ test('desktop spawns frame the new left facades, door and player together',()=>{
       assert.ok(v.y<=Math.max(front.y,0))
     }
   }
+})
+
+for(const [region,terrain] of names.entries()){
+  test(terrain+' keeps one walkable stone landing in front of all three doors',()=>{
+    const landing=footprint(0,region).stone
+    assert.ok(landing)
+    for(const [house,model] of houses.entries()){
+      const {stone,door}=footprint(house,region)
+      assert.deepEqual(stone,landing,model)
+      const dx=door.x-stone.x,dy=door.y-stone.y,distance=Math.hypot(dx,dy)
+      assert.ok(distance>8&&distance<19,model+' must meet the head of the path')
+      const free=walkable({region,house,indoor:false})
+      const steps=Math.ceil(4*distance)
+      for(let i=0;i<=steps;i++){
+        assert.ok(free(stone.x+dx*i/steps,stone.y+dy*i/steps),model+' blocks the approach')
+      }
+      // Sample the trail from the next slabs through the first bend.
+      for(const [x,y] of [[251,245],[275,254],[268,276],[249,296],[234,317]]){
+        assert.ok(free(x,y),model+' obstructs the trail at '+x+', '+y)
+      }
+    }
+  })
+}
+
+test('each terrain reuses its own path texture across three distinct house scenes',async()=>{
+  const {loadScene}=await import('../web/src/estate/scene.mjs')
+  const paths=new Set(),boards=new Set()
+  for(const [region,terrain] of names.entries()){
+    const scenes=[]
+    for(const house of houses.keys()){
+      const images=new Set()
+      await loadScene(region,-1,path=>{
+        if(/^estate\/.*\.webp$/.test(path))images.add(path)
+        return {}
+      },house)
+      assert.equal(images.size,2,terrain+' needs separate house and path artwork')
+      scenes.push([...images])
+    }
+    const shared=scenes[0].filter(path=>scenes.every(scene=>scene.includes(path)))
+    assert.equal(shared.length,1,terrain+' needs exactly one shared ground layer')
+    paths.add(shared[0])
+    for(const scene of scenes)boards.add(scene.find(path=>path!==shared[0]))
+  }
+  assert.equal(paths.size,names.length)
+  assert.equal(boards.size,names.length*houses.length)
 })

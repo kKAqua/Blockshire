@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createEstate} from '../web/src/estate/controller.mjs'
 import {homes} from '../web/src/estate/rooms.mjs'
-import {door,frameFor,routePlanner,walkable} from '../web/src/estate/geometry.mjs'
+import {doorFor,footprint,frameFor,routePlanner,walkable} from '../web/src/estate/geometry.mjs'
 import {drawPassages,nearestPassage,pickPassage,thresholdAt} from '../web/src/estate/passage.mjs'
 
 for(const [house,list] of homes.entries()){
@@ -82,6 +82,7 @@ test('walking onto all thresholds changes scenes once, including both farm direc
   const s=engine.state
   for(const [house,list] of homes.entries()){
     await engine.load(0,house,0,[])
+    const door=doorFor(s)
     assert.ok(engine.previewAt({x:door.x,y:door.y+10}))
     key('KeyW');await advance(12)
     assert.ok(s.indoor)
@@ -111,5 +112,24 @@ test('walking onto all thresholds changes scenes once, including both farm direc
       assert.deepEqual([s.actor.x,s.actor.y],[ax,ay])
       win.dispatchEvent(Object.assign(new Event('keyup'),{code}))
     }
+  }
+  for(const region of [0,1,2]){
+    await engine.load(region,2,0,[])
+    const [base,...steps]=footprint(2,region).flight
+    s.reduced=false
+    assert.ok(engine.previewAt({x:base.x,y:base.y+8}))
+    key('KeyW');await advance(4)
+    assert.equal(s.climbing,base)
+    assert.ok(!s.indoor)
+    const climbed=[]
+    for(let f=0;f<75&&!s.indoor;f++){
+      climbed.push({...s.actor})
+      await advance(1)
+    }
+    for(const p of steps)assert.ok(climbed.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<5))
+    assert.ok(s.indoor)
+    assert.equal(s.room,1,'the outdoor stairs arrive in the Alchemy Study')
+    await engine.exitHouse()
+    assert.ok(walkable(s)(s.actor.x,s.actor.y))
   }
 })

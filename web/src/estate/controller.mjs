@@ -1,7 +1,7 @@
 import {bindFacing} from './facing.mjs'
 import {homes,roomFor} from './rooms.mjs'
 import {pickPassage,nearestPassage,thresholdAt} from './passage.mjs'
-import {clamp,dist,door,spawn,fields,footprint,furniture,walkable,pickField,routePlanner,frameFor} from './geometry.mjs'
+import {clamp,dist,entrances,pickHome,spawn,startFor,fields,footprint,furniture,walkable,pickField,routePlanner,frameFor} from './geometry.mjs'
 import {loadScene,render,imageFor} from './scene.mjs'
 
 const moves=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD','ShiftLeft','ShiftRight']
@@ -25,6 +25,10 @@ export function createEstate(canvas,hooks={}){
   const stop=()=>{
     if(drag?.active)hooks.onStick?.(null)
     held.clear();drag=null;arrival=null;s.route=[]
+    if(s.climbing){
+      Object.assign(s.actor,s.climbing)
+      s.climbing=null
+    }
     if(s.actor)s.actor.walk=false
   }
   function build(){
@@ -43,7 +47,7 @@ export function createEstate(canvas,hooks={}){
     try{
       const art=await loadScene(region,character,imageFor,house)
       if(dead||token!==generation)return false
-      Object.assign(s,{region,house,character,beds,art,room:0,indoor:false,actorScale:1,actor:character<0?null:makeActor(house===2?{x:404,y:220}:house===1?{x:351,y:224}:spawn),
+      Object.assign(s,{region,house,character,beds,art,room:0,indoor:false,actorScale:1,actor:character<0?null:makeActor(startFor(house)),
         selected:null,weather:region===2?'snow':'fair'})
       build()
       loading=false
@@ -79,11 +83,11 @@ export function createEstate(canvas,hooks={}){
         if(!dead&&req===roomRequest){entering=false;hooks.onLoading?.(false)}
       }
     }
-    s.indoor=inside;s.room=inside?index:0;s.actorScale=inside?2:1
+    s.indoor=inside;s.room=inside?index:0
     if(s.actor){
       const room=inside?roomFor(s):null
       const landing=room?.paths.find(path=>path.to===from)?.landing
-      s.actor=makeActor(inside?landing||room.spawn:{x:door.x,y:door.y+11})
+      s.actor=makeActor(inside?landing||room.spawn:footprint(s.house,s.region).stone)
     }
     build();paint(0)
     hooks.onIndoor?.(inside,s.room)
@@ -106,23 +110,13 @@ export function createEstate(canvas,hooks={}){
     for(const [kind,u,v,w] of furniture(s.region,s.house)){
       if(Math.abs(x-u)<=Math.max(w+4,11)&&y<=v+3&&y>=v-propH[kind])return {kind,at:{x:u,y:v}}
     }
-    if(s.house>=0){
-      const h=footprint(s.house)
-      if(s.house===2&&x>h.x+28&&x<h.x+h.w-50){
-        const lx=x-h.x,ly=y-h.y
-        if((lx>74&&lx<152&&ly>145&&ly<202)||(lx>94&&lx<247&&Math.abs(ly+lx*.409-207)<19))
-          return {kind:'stairs',at:door,to:1}
-      }
-      if((Math.abs(x-door.x)<24&&Math.abs(y-door.y)<39)||
-          (x>h.x+11&&x<h.x+h.w-15&&y>h.y+h.h*.22&&y<h.y+h.h-18))return {kind:'door',at:door}
-    }
-    return null
+    return pickHome(s,p)??null
   }
   function nearby(){
     if(!s.actor)return
     if(s.indoor)return nearestPassage(s)
     const all=fields.map((at,plot)=>({kind:'plot',at,plot}))
-    if(s.house>=0)all.push({kind:'door',at:door})
+    all.push(...entrances(s))
     for(const [kind,x,y] of furniture(s.region,s.house))all.push({kind,at:{x,y}})
     return all.filter(h=>dist(h.at,s.actor)<47).sort((a,b)=>dist(a.at,s.actor)-dist(b.at,s.actor))[0]
   }
@@ -130,24 +124,40 @@ export function createEstate(canvas,hooks={}){
     if(!hit)return
     if(s.indoor)return hit.to===-1?switchRoom(false):switchRoom(true,hit.to,s.room)
     if(hit.kind==='door')return switchRoom(true)
-    if(hit.kind==='stairs')return switchRoom(true,hit.to)
+    if(hit.kind==='stairs'){
+      if(!s.actor||s.reduced)return switchRoom(true,hit.to)
+      // The upper doorway is reachable only by following the curved planks.
+      // Restore the ground position on cancellation or a failed sheet load.
+      stop()
+      const flight=footprint(s.house,s.region).flight
+      s.climbing=flight[0]
+      s.route=flight.slice()
+      arrival={kind:'landing',to:hit.to}
+      return
+    }
+    if(hit.kind==='landing')return switchRoom(true,hit.to)
     hooks.onAction?.(hit,s)
   }
   function go(p,hit){
-    if(blocked())return
+    if(blocked()||s.climbing)return
     if(!s.actor)return execute(hit)
     const b=hit?{...hit.at}:{...p}
     if(!s.indoor&&hit&&!['door','stairs'].includes(hit.kind))b.y+=hit.kind==='plot'?14:16
-    s.route=nav(s.actor,b)
+    const approach=!s.indoor&&hit?.kind==='door'&&footprint(s.house,s.region)?.stone
+    s.route=nav(s.actor,approach||b)
+    if(approach&&s.route.length&&dist(approach,s.route.at(-1))<1)s.route.push(b)
     arrival=hit&&s.route.length&&dist(s.route.at(-1),b)<10?hit:null
     canvas.style.cursor=''
     s.hover=null;hooks.onHover?.(null)
     cursor=null
   }
   function interact(){
+    if(s.climbing)return true
     const h=nearby()
     if(!h)return false
-    stop();execute(h)
+    stop()
+    if(h.kind==='stairs'&&!s.indoor)go(h.at,h)
+    else execute(h)
     return true
   }
   const proj=({clientX,clientY})=>{
@@ -155,7 +165,7 @@ export function createEstate(canvas,hooks={}){
     return {x:(clientX-b.left)*view.w/b.width+view.x,y:(clientY-b.top)*view.h/b.height+view.y}
   }
   function hover(e){
-    if(!view||blocked())return
+    if(!view||s.climbing||blocked())return
     cursor=e
     const h=e?pick(proj(e)):null
     s.hover=h
@@ -163,13 +173,13 @@ export function createEstate(canvas,hooks={}){
     hooks.onHover?.(h,e)
   }
   on(canvas,'pointerdown',e=>{
-    if(!view||blocked()||e.button!==0||!e.isPrimary)return
+    if(!view||s.climbing||blocked()||e.button!==0||!e.isPrimary)return
     canvas.focus({preventScroll:true})
     canvas.setPointerCapture(e.pointerId)
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:proj(e)}
   })
   on(canvas,'pointermove',e=>{
-    if(!view||blocked()||!e.isPrimary)return
+    if(!view||s.climbing||blocked()||!e.isPrimary)return
     if(drag&&drag.id===e.pointerId){
       const dx=e.clientX-drag.x,dy=e.clientY-drag.y
       if(drag.active||Math.hypot(dx,dy)>12){
@@ -189,7 +199,7 @@ export function createEstate(canvas,hooks={}){
   on(canvas,'pointercancel',()=>{stop();hooks.onStick?.(null)})
   on(window,'blur',()=>{stop();hover(null);hooks.onStick?.(null)})
   on(window,'keydown',e=>{
-    if(blocked()||e.altKey||e.metaKey||e.ctrlKey||e.defaultPrevented||e.target.closest?.('input,textarea,select,[contenteditable=true],dialog'))return
+    if(blocked()||s.climbing||e.altKey||e.metaKey||e.ctrlKey||e.defaultPrevented||e.target.closest?.('input,textarea,select,[contenteditable=true],dialog'))return
     if(moves.includes(e.code)){
       e.preventDefault()
       // A transition clears movement. Ignore repeats from the same held
@@ -233,7 +243,7 @@ export function createEstate(canvas,hooks={}){
       a.face=Math.abs(dx)>Math.abs(dy)?dx<0?'left':'right':dy<0?'back':'front'
       const old=a.stride
       a.stride+=distance/(s.indoor?1.46:1)
-      if(!s.indoor&&!s.reduced&&Math.floor(a.stride/9)!==Math.floor(old/9)){
+      if(!s.indoor&&!s.climbing&&!s.reduced&&Math.floor(a.stride/9)!==Math.floor(old/9)){
         s.tracks.push({x:Math.round(a.x)+(Math.floor(a.stride/9)%2?3:-3),y:Math.round(a.y),time:s.time})
       }
     }
@@ -243,7 +253,10 @@ export function createEstate(canvas,hooks={}){
       execute(hit)
     }else if(a.walk&&!arrival&&(manual||!s.route.length)){
       if(s.indoor)execute(thresholdAt(s,a))
-      else if(s.house>=0&&dy<0&&Math.abs(a.x-door.x)<16&&a.y<=door.y&&a.y>door.y-10)switchRoom(true)
+      else if(s.house>=0&&dy<0){
+        const entry=entrances(s).find(({at})=>Math.abs(a.x-at.x)<16&&a.y<=at.y&&a.y>at.y-10)
+        if(entry)execute(entry)
+      }
     }
   }
   function paint(dt){
@@ -251,6 +264,7 @@ export function createEstate(canvas,hooks={}){
     if(!w||!h||!s.art)return
     const ratio=clamp(w/h,.3,4.5)
     frame=frameFor(s.actor||spawn,ratio,s.indoor,s.house,s.zoom,s.reduced?null:frame,dt)
+    s.actorScale=frame.actorScale??1
     view={...frame,x:Math.round(frame.x*2)/2,y:Math.round(frame.y*2)/2}
     facing.update(s,view)
     const dpr=Math.min(3,window.devicePixelRatio||1)
@@ -293,5 +307,5 @@ export function createEstate(canvas,hooks={}){
     canvas.style.cursor=''
   }
   return {state,load,pause,dispose,previewAt,enterHouse:(index=0)=>switchRoom(true,index),exitHouse:()=>switchRoom(false),
-    approachDoor:()=>go(door,{kind:'door',at:door}),interact}
+    approachDoor:()=>{if(!s.indoor&&s.house>=0)go(doorFor(s),entrances(s)[0])},interact}
 }

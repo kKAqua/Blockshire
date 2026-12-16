@@ -27,7 +27,7 @@ function pin(p,v){
   const y=p.at.y-(up?43:27)
   const side=x<v.x+16?-1:x>v.x+v.w-16?1:0
   // Keep the marker clear of the Leave house button on small screens.
-  const bottom=side?(p.style==='side'?128:84):x-v.x<v.w*.34?75:42
+  const bottom=side?(p.style==='side'?128:84):x-v.x<v.w*.34?75:25
   return {
     x:side?Math.round(v.x+(side<0?17:v.w-17)):x,
     y:Math.round(Math.min(v.y+v.h-bottom,Math.max(v.y+56,y))),
@@ -137,7 +137,7 @@ function caption(c,s,v,p,point){
   c.textAlign='center'
   const w=Math.min(v.w-6,Math.ceil(c.measureText(p.destination).width/2)*2+16)
   const x=Math.round(Math.max(v.x+w/2+3,Math.min(v.x+v.w-w/2-3,point.x)))
-  const above=s.actor.y-(s.actorScale||2)*40-16
+  const above=s.actor.y-(s.actorScale??v.actorScale??1)*40-16
   const y=Math.round(Math.max(v.y+17,Math.min(point.y-23,above)))
   paint(c,'#27182ceb',x-w/2,y-9,w,18)
   paint(c,'#ad6c45',x-w/2+1,y-9,w-2,1)
