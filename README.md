@@ -17,6 +17,22 @@ Deployed on 15 December 2026. At block 72,037,525, runtime hashes and links matc
 
 [简体中文](docs/MECHANICS.zh-CN.md) · [English](docs/MECHANICS.en.md) · [首轮部署与验收](docs/MECHANICS.zh-CN.md#s53) · [Deployment and checks](docs/MECHANICS.en.md#s53)
 
+## QA-002 · 河畔交易广场 · River Market
+
+[广场指南](docs/MECHANICS.zh-CN.md#river-market) · [每日委托](docs/MECHANICS.zh-CN.md#tavern-requests) · [SEED 发行](docs/MECHANICS.zh-CN.md#s20) · [普通回购](docs/MECHANICS.zh-CN.md#s21) · [Market guide](docs/MECHANICS.en.md#river-market) · [Daily requests](docs/MECHANICS.en.md#tavern-requests) · [SEED issuance](docs/MECHANICS.en.md#s20) · [Regular buybacks](docs/MECHANICS.en.md#s21)
+
+[![河畔交易广场 · River Market](art/qa-002/plaza/plaza.png)](docs/MECHANICS.zh-CN.md#river-market)
+
+每天游戏时间 06:00，酒馆从本轮 Farm 与 Items 已铸造的 ID 中抽取三种不同物品。品种不足时，首次铸造的新品会补上空位。每个激活钱包每张每天限交一次。报酬取决于获取难度、历史铸造量和当日区块高度。交付销毁指定物品，直接向玩家铸造对应数量的 SEED。酒馆和果蔬摊的普通回收仍由回购金库支付。
+
+At 06:00 each game day, the tavern draws three distinct IDs minted in this round’s Farm and Items collections. Newly minted designs fill vacancies. Each activated wallet may complete each request once per game day. Difficulty, lifetime issuance and the dawn block determine rewards. Delivery burns the requested goods and mints SEED directly to the player. Regular buybacks at the tavern and Harvest Stall still draw on the reserve.
+
+[前端入口 · Client](https://github.com/kKAqua/Blockshire/blob/qa-002/draw-ui/web/market.html) · [随机委托 · Tavern](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/Tavern.sol) · [委托铸币 · SEED](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/GenesisAssets.sol) · [普通回购 · Store](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/OfficialStore.sol) · [委托测试 · Tests](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/test/Tavern.t.sol) · [玩家市场 · Marketplace](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/Marketplace.sol) · [加工铺 · Workshop](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/Workshop.sol)
+
+浏览器试玩默认使用模拟数据。QA-002 合约尚未部署到 Base Sepolia，首轮 QA-001 保持不变。
+
+The preview defaults to simulated data. QA-002 contracts await deployment to Base Sepolia. The QA-001 round is unchanged.
+
 ## QA-002 · NFT 属性与素材 · Traits and metadata
 
 [生产物资与道具](docs/MECHANICS.zh-CN.md#genesis-inventory) · [水井与工具](docs/MECHANICS.zh-CN.md#well) · [牧场水槽](docs/MECHANICS.zh-CN.md#troughs) · [Farm and Items](docs/MECHANICS.en.md#genesis-inventory) · [Workshop API](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/INVENTORY.md)
@@ -63,9 +79,9 @@ Download the HTML and open it in a browser. The simulated farm slot selects one 
 
 [市场合约 · Marketplace](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/Marketplace.sol) · [部分成交账本](docs/MECHANICS.zh-CN.md#s46) · [Partial fills](docs/MECHANICS.en.md#s46)
 
-本地 EVM 已验证准入、抽卡、装配、16 种作物、11 种动物、15 种怪物的投喂配方、宠物 NFT、官方商城、回购和玩家市场。挂单资产留在卖家钱包中，成交时用 SEED 结算。QA-002 已通过 134 项 Solidity 测试、3 项生长计算检查和 7 项部署、钱包与图鉴测试。测试使用模拟支付币、可控随机数和 2% 测试费率。离线试玩已开放，完整客户端仍待接入。
+本地 EVM 已验证准入、抽卡、装配、16 种作物、11 种动物、15 种怪物的投喂配方、宠物 NFT、官方商城、回购和玩家市场。挂单资产留在卖家钱包中，成交时用 SEED 结算。[验证记录](docs/MECHANICS.zh-CN.md#qa002-tests)按版本区分历史测试和新增委托测试。测试使用模拟支付币、可控随机数和 2% 测试费率。离线试玩已开放，完整客户端仍待接入。
 
-Local EVM tests cover admission, draws, equipment, 16 crops, 11 ranch animals, 15 monster recipes, pet NFTs, the official store, buybacks and player trades. Listed assets stay with sellers until SEED settlement. All 134 QA-002 Solidity tests, three growth checks and seven deployment, wallet and catalog tests passed with mock payments, controlled random values and a local 2% fee. Client integration is pending.
+Local EVM tests cover admission, draws, equipment, 16 crops, 11 ranch animals, 15 monster recipes, pet NFTs, the official store, buybacks and player trades. Listed assets stay with sellers until SEED settlement. The [verification log](docs/MECHANICS.en.md#qa002-tests) distinguishes historical results from the new tavern tests. The local setup uses mock payments, controlled random values and a 2% trading fee. Live client integration is pending.
 
 同一钱包可参加多轮本地测试。每轮独立记录合约地址和 ABI，切换时校验链、轮次和合约绑定。使用 `npm run test:rounds` 复现。测试轮次与资产世代相互独立。
 
