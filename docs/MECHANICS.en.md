@@ -347,7 +347,7 @@ The seven male and six female founders use their race IDs as character IDs. The 
 | ID | Founder | Race | Visual cue | Talent effect |
 |---|---|---|---|---|
 | 0 | Aster · M | Human | Straw hat | All crops +5% speed |
-| 1 | Elowen · F | Sylvan | Vines | First watering credit +20% |
+| 1 | Elowen · F | Elf | Vines | First watering credit +20% |
 | 2 | Kael · M | Drakari | Red horns | Tropical crops +15% |
 | 3 | Luna · F | Lunari | Moon crest | 5% extra yield chance |
 | 4 | Orion · M | Astravian | Star wings | Encounter weight +10% |
