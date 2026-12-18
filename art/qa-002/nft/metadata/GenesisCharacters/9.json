@@ -1,7 +1,7 @@
 {
   "name": "Flora",
   "description": "BlockShire · Genesis · Flora",
-  "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ca273b212751c7f9ff7480c5053c60289d517b92/art/qa-002/characters/genesis/09-flora.png",
+  "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ec1002489f5327c3061aca77a6c19e638c1705f7/art/qa-002/characters/genesis/09-flora.png",
   "attributes": [
     {
       "trait_type": "Generation",
@@ -28,8 +28,52 @@
       "value": "ERC-721"
     },
     {
+      "trait_type": "Background Color",
+      "value": "#244639"
+    },
+    {
       "trait_type": "Race",
       "value": "Floralis"
+    },
+    {
+      "trait_type": "Gender",
+      "value": "Female"
+    },
+    {
+      "trait_type": "Skin Tone",
+      "value": "Petal"
+    },
+    {
+      "trait_type": "Hairstyle",
+      "value": "Short Bob"
+    },
+    {
+      "trait_type": "Hair Color",
+      "value": "Jade"
+    },
+    {
+      "trait_type": "Hair Color Hex",
+      "value": "#57ae86"
+    },
+    {
+      "trait_type": "Eyes",
+      "value": "Cute"
+    },
+    {
+      "trait_type": "Mouth",
+      "value": "Drool"
+    },
+    {
+      "trait_type": "Eye Color",
+      "value": "Emerald"
+    },
+    {
+      "trait_type": "Outfit",
+      "value": "Leaf Dress"
+    },
+    {
+      "trait_type": "Headwear",
+      "value": "Flower Crown"
     },
     {
       "trait_type": "Effect",
@@ -43,5 +87,58 @@
       "trait_type": "Condition",
       "value": "No active bonus"
     }
-  ]
+  ],
+  "background_color": "244639",
+  "sprite_sheet": "https://raw.githubusercontent.com/kKAqua/Blockshire/ec1002489f5327c3061aca77a6c19e638c1705f7/art/qa-002/characters/flora/9-sheet.png",
+  "motion": "https://raw.githubusercontent.com/kKAqua/Blockshire/ec1002489f5327c3061aca77a6c19e638c1705f7/art/qa-002/characters/flora/9-motion.json",
+  "components": {
+    "race": {
+      "code": "RACE-10",
+      "name": "Floralis"
+    },
+    "gender": {
+      "code": "GENDER-02",
+      "name": "Female"
+    },
+    "skin": {
+      "code": "SKIN-03",
+      "name": "Petal"
+    },
+    "hair": {
+      "code": "HAIR-06",
+      "name": "Short Bob"
+    },
+    "dye": {
+      "code": "DYE-06",
+      "name": "Jade",
+      "hex": "#57ae86"
+    },
+    "eyes": {
+      "code": "EYES-03",
+      "name": "Cute"
+    },
+    "mouth": {
+      "code": "MOUTH-05",
+      "name": "Drool"
+    },
+    "iris": {
+      "code": "EYE-04",
+      "name": "Emerald"
+    },
+    "outfit": {
+      "code": "OUTFIT-10",
+      "name": "Leaf Dress"
+    },
+    "hat": {
+      "code": "HAT-05",
+      "name": "Flower Crown"
+    }
+  },
+  "studio": {
+    "generation": 1,
+    "tokenId": 9,
+    "revision": 1,
+    "catalogVersion": 28,
+    "fixed": false
+  }
 }

@@ -1,7 +1,7 @@
 {
-  "name": "Aster",
-  "description": "BlockShire · Genesis · Aster",
-  "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ca273b212751c7f9ff7480c5053c60289d517b92/art/qa-002/characters/genesis/00-aster.png",
+  "name": "Aqua",
+  "description": "BlockShire · Genesis · Aqua",
+  "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ec1002489f5327c3061aca77a6c19e638c1705f7/art/qa-002/characters/genesis/00-aqua.png",
   "attributes": [
     {
       "trait_type": "Generation",
@@ -28,8 +28,52 @@
       "value": "ERC-721"
     },
     {
+      "trait_type": "Background Color",
+      "value": "#3c5776"
+    },
+    {
       "trait_type": "Race",
       "value": "Human"
+    },
+    {
+      "trait_type": "Gender",
+      "value": "Male"
+    },
+    {
+      "trait_type": "Skin Tone",
+      "value": "Petal"
+    },
+    {
+      "trait_type": "Hairstyle",
+      "value": "Side Bangs"
+    },
+    {
+      "trait_type": "Hair Color",
+      "value": "Chestnut"
+    },
+    {
+      "trait_type": "Hair Color Hex",
+      "value": "#8d4d36"
+    },
+    {
+      "trait_type": "Eyes",
+      "value": "Blank"
+    },
+    {
+      "trait_type": "Mouth",
+      "value": "Flat"
+    },
+    {
+      "trait_type": "Eye Color",
+      "value": "Midnight"
+    },
+    {
+      "trait_type": "Outfit",
+      "value": "Farmer"
+    },
+    {
+      "trait_type": "Headwear",
+      "value": "None"
     },
     {
       "trait_type": "Effect",
@@ -43,5 +87,54 @@
       "trait_type": "Condition",
       "value": "Added to crop growth rate while equipped"
     }
-  ]
+  ],
+  "background_color": "3c5776",
+  "sprite_sheet": "https://raw.githubusercontent.com/kKAqua/Blockshire/ec1002489f5327c3061aca77a6c19e638c1705f7/art/qa-002/characters/aqua/0-sheet.png",
+  "motion": "https://raw.githubusercontent.com/kKAqua/Blockshire/ec1002489f5327c3061aca77a6c19e638c1705f7/art/qa-002/characters/aqua/0-motion.json",
+  "components": {
+    "race": {
+      "code": "RACE-01",
+      "name": "Human"
+    },
+    "gender": {
+      "code": "GENDER-01",
+      "name": "Male"
+    },
+    "skin": {
+      "code": "SKIN-03",
+      "name": "Petal"
+    },
+    "hair": {
+      "code": "HAIR-03",
+      "name": "Side Bangs"
+    },
+    "dye": {
+      "code": "DYE-03",
+      "name": "Chestnut",
+      "hex": "#8d4d36"
+    },
+    "eyes": {
+      "code": "EYES-01",
+      "name": "Blank"
+    },
+    "mouth": {
+      "code": "MOUTH-01",
+      "name": "Flat"
+    },
+    "iris": {
+      "code": "EYE-01",
+      "name": "Midnight"
+    },
+    "outfit": {
+      "code": "OUTFIT-03",
+      "name": "Farmer"
+    }
+  },
+  "studio": {
+    "generation": 1,
+    "tokenId": 0,
+    "revision": 2,
+    "catalogVersion": 9,
+    "fixed": false
+  }
 }

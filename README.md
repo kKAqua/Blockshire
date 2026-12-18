@@ -17,6 +17,12 @@ Deployed on 15 December 2026. At block 72,037,525, runtime hashes and links matc
 
 [简体中文](docs/MECHANICS.zh-CN.md) · [English](docs/MECHANICS.en.md) · [首轮部署与验收](docs/MECHANICS.zh-CN.md#s53) · [Deployment and checks](docs/MECHANICS.en.md#s53)
 
+## Genesis · 13 位创世角色
+
+[中文设定与属性](docs/MECHANICS.zh-CN.md#s08) · [English traits](docs/MECHANICS.en.md#s08) · [定稿卡面与动作 · Artwork and motion](art/qa-002/characters/genesis/) · [NFT metadata](art/qa-002/nft/metadata/GenesisCharacters/)
+
+[![Genesis #0–12 · BlockShire](art/qa-002/characters/genesis/Genesis-Portraits.png)](art/qa-002/characters/genesis/)
+
 ## QA-002 · 河畔交易广场 · River Market
 
 [广场指南](docs/MECHANICS.zh-CN.md#river-market) · [每日委托](docs/MECHANICS.zh-CN.md#tavern-requests) · [SEED 发行](docs/MECHANICS.zh-CN.md#s20) · [普通回购](docs/MECHANICS.zh-CN.md#s21) · [Market guide](docs/MECHANICS.en.md#river-market) · [Daily requests](docs/MECHANICS.en.md#tavern-requests) · [SEED issuance](docs/MECHANICS.en.md#s20) · [Regular buybacks](docs/MECHANICS.en.md#s21)

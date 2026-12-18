@@ -1,7 +1,7 @@
 {
   "name": "Orion",
   "description": "BlockShire · Genesis · Orion",
-  "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ca273b212751c7f9ff7480c5053c60289d517b92/art/qa-002/characters/genesis/04-orion.png",
+  "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ec1002489f5327c3061aca77a6c19e638c1705f7/art/qa-002/characters/genesis/04-orion.png",
   "attributes": [
     {
       "trait_type": "Generation",
@@ -28,8 +28,52 @@
       "value": "ERC-721"
     },
     {
+      "trait_type": "Background Color",
+      "value": "#f4b8b8"
+    },
+    {
       "trait_type": "Race",
-      "value": "Astravian"
+      "value": "Flugel"
+    },
+    {
+      "trait_type": "Gender",
+      "value": "Female"
+    },
+    {
+      "trait_type": "Skin Tone",
+      "value": "Petal"
+    },
+    {
+      "trait_type": "Hairstyle",
+      "value": "Long Blunt Bangs"
+    },
+    {
+      "trait_type": "Hair Color",
+      "value": "Custom"
+    },
+    {
+      "trait_type": "Hair Color Hex",
+      "value": "#ed8cbd"
+    },
+    {
+      "trait_type": "Eyes",
+      "value": "Cute"
+    },
+    {
+      "trait_type": "Mouth",
+      "value": "Dot"
+    },
+    {
+      "trait_type": "Eye Color",
+      "value": "Ruby"
+    },
+    {
+      "trait_type": "Outfit",
+      "value": "Moon Silk"
+    },
+    {
+      "trait_type": "Headwear",
+      "value": "Halo"
     },
     {
       "trait_type": "Effect",
@@ -43,5 +87,58 @@
       "trait_type": "Condition",
       "value": "No active bonus"
     }
-  ]
+  ],
+  "background_color": "f4b8b8",
+  "sprite_sheet": "https://raw.githubusercontent.com/kKAqua/Blockshire/ec1002489f5327c3061aca77a6c19e638c1705f7/art/qa-002/characters/orion/4-sheet.png",
+  "motion": "https://raw.githubusercontent.com/kKAqua/Blockshire/ec1002489f5327c3061aca77a6c19e638c1705f7/art/qa-002/characters/orion/4-motion.json",
+  "components": {
+    "race": {
+      "code": "RACE-05",
+      "name": "Flugel"
+    },
+    "gender": {
+      "code": "GENDER-02",
+      "name": "Female"
+    },
+    "skin": {
+      "code": "SKIN-03",
+      "name": "Petal"
+    },
+    "hair": {
+      "code": "HAIR-07",
+      "name": "Long Blunt Bangs"
+    },
+    "dye": {
+      "code": "DYE-09",
+      "name": "Custom",
+      "hex": "#ed8cbd"
+    },
+    "eyes": {
+      "code": "EYES-03",
+      "name": "Cute"
+    },
+    "mouth": {
+      "code": "MOUTH-02",
+      "name": "Dot"
+    },
+    "iris": {
+      "code": "EYE-06",
+      "name": "Ruby"
+    },
+    "outfit": {
+      "code": "OUTFIT-07",
+      "name": "Moon Silk"
+    },
+    "hat": {
+      "code": "HAT-04",
+      "name": "Halo"
+    }
+  },
+  "studio": {
+    "generation": 1,
+    "tokenId": 4,
+    "revision": 2,
+    "catalogVersion": 20,
+    "fixed": false
+  }
 }

@@ -1,7 +1,7 @@
 {
   "name": "Marina",
   "description": "BlockShire · Genesis · Marina",
-  "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ca273b212751c7f9ff7480c5053c60289d517b92/art/qa-002/characters/genesis/07-marina.png",
+  "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ec1002489f5327c3061aca77a6c19e638c1705f7/art/qa-002/characters/genesis/07-marina.png",
   "attributes": [
     {
       "trait_type": "Generation",
@@ -28,8 +28,52 @@
       "value": "ERC-721"
     },
     {
+      "trait_type": "Background Color",
+      "value": "#8ac1ce"
+    },
+    {
       "trait_type": "Race",
       "value": "Maridian"
+    },
+    {
+      "trait_type": "Gender",
+      "value": "Female"
+    },
+    {
+      "trait_type": "Skin Tone",
+      "value": "Petal"
+    },
+    {
+      "trait_type": "Hairstyle",
+      "value": "Long Curls"
+    },
+    {
+      "trait_type": "Hair Color",
+      "value": "Custom"
+    },
+    {
+      "trait_type": "Hair Color Hex",
+      "value": "#d96771"
+    },
+    {
+      "trait_type": "Eyes",
+      "value": "Cute"
+    },
+    {
+      "trait_type": "Mouth",
+      "value": "Dot"
+    },
+    {
+      "trait_type": "Eye Color",
+      "value": "Emerald"
+    },
+    {
+      "trait_type": "Outfit",
+      "value": "Shell Bikini"
+    },
+    {
+      "trait_type": "Headwear",
+      "value": "None"
     },
     {
       "trait_type": "Effect",
@@ -43,5 +87,54 @@
       "trait_type": "Condition",
       "value": "Added to crop growth rate while equipped on a Coast farm"
     }
-  ]
+  ],
+  "background_color": "8ac1ce",
+  "sprite_sheet": "https://raw.githubusercontent.com/kKAqua/Blockshire/ec1002489f5327c3061aca77a6c19e638c1705f7/art/qa-002/characters/marina/7-sheet.png",
+  "motion": "https://raw.githubusercontent.com/kKAqua/Blockshire/ec1002489f5327c3061aca77a6c19e638c1705f7/art/qa-002/characters/marina/7-motion.json",
+  "components": {
+    "race": {
+      "code": "RACE-08",
+      "name": "Maridian"
+    },
+    "gender": {
+      "code": "GENDER-02",
+      "name": "Female"
+    },
+    "skin": {
+      "code": "SKIN-03",
+      "name": "Petal"
+    },
+    "hair": {
+      "code": "HAIR-10",
+      "name": "Long Curls"
+    },
+    "dye": {
+      "code": "DYE-09",
+      "name": "Custom",
+      "hex": "#d96771"
+    },
+    "eyes": {
+      "code": "EYES-03",
+      "name": "Cute"
+    },
+    "mouth": {
+      "code": "MOUTH-02",
+      "name": "Dot"
+    },
+    "iris": {
+      "code": "EYE-04",
+      "name": "Emerald"
+    },
+    "outfit": {
+      "code": "OUTFIT-09",
+      "name": "Shell Bikini"
+    }
+  },
+  "studio": {
+    "generation": 1,
+    "tokenId": 7,
+    "revision": 5,
+    "catalogVersion": 27,
+    "fixed": false
+  }
 }

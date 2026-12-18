@@ -4,6 +4,8 @@
 
 **v0.10  /  2026-12-15  /  Base Sepolia 测试网部署版**
 
+**QA-002 · 2026-12-19 创世角色定稿**　[13 位始祖](#s08) · [发型与五官](#genesis-appearance) · [服饰、头饰与背景色](#genesis-equipment) · [卡面与动作素材](../art/qa-002/characters/genesis/README.md)
+
 **QA-002 · 河畔交易广场**　[建筑与 NPC](#river-market) · [酒馆每日委托](#tavern-requests) · [SEED 发行](#s20) · [普通回收与预算](#s21) · [玩家市场](#s22) · [加工铺配方](#genesis-inventory) · [随行宠物](#s19)
 
 **QA-002 · 2026-12-17 机制增补（本地验证，尚未部署）**　[生产物资与道具](#genesis-inventory) · [水井](#well) · [六个系列](#collections) · [世代与发行](#generation) · [创世限量与自动铸造](#draw-coverage) · [链上属性](#onchain-traits) · [日夜与四季](#world-clock) · [区域天气](#regional-weather) · [作物周期](#s11) · [浇水](#watering) · [产量与死亡](#production) · [喂食](#feeding) · [侦察](#s40) · [验证记录](#qa002-tests) · [官方商城与回购](#s21)
@@ -231,7 +233,7 @@ SEED 是结算币。种子与收获物使用不同的道具 ID。野生怪物是
 
 | 资产合约 | 本轮编号 | 在图鉴中的展示 |
 |---|---|---|
-| GenesisCharacters · ERC-721 | 0–12 | 13 位创世角色的全身像 |
+| GenesisCharacters · ERC-721 | 0–12 | [13 位创世角色的卡面与属性](#s08) |
 | Houses · ERC-1155 | 0–2 | 小木屋、洋房、神秘树屋 |
 | Farms · ERC-1155 | 0–2 | 翠绿平原、阳光海岸、霜雪高地 |
 | [Farm · ERC-1155](#genesis-inventory) | 种子 3000–3015，农作物 4000–4015，牧场动物 5000–5010，畜产品 6000–6010 | 54 款生产物资 |
@@ -246,7 +248,7 @@ SEED 是结算币。种子与收获物使用不同的道具 ID。野生怪物是
 
 ### QA-002 · 卡面如何读取属性
 
-试玩的[素材清单](../art/qa-002/manifest.json)收录 13 位创世角色、3 种房屋和 3 座农场的卡面。试玩用本地示例属性展示卡牌下方的标签。
+创世角色的[定稿卡面与属性](#s08)来自 Character Studio。[素材清单](../art/qa-002/manifest.json)还列出 3 种房屋和 3 座农场的卡面。试玩中的本地示例标签仅供展示。更新素材文件不会触发铸造，也不会更改链上的展示路径或加成。
 
 接入合约后，先核对本轮地址和铸造结果。角色和宠物调用 `tokenURI(id)`，房屋、农场与库存调用 `uri(id)`。卡面可按 JSON 的 `image` 和 `attributes` 显示图片与标签。图片或描述加载失败时，保留原地址和编号，允许重试。涉及交易、装配和收益判断时，直接查询下列链上接口。
 
@@ -268,7 +270,7 @@ SEED 是结算币。种子与收获物使用不同的道具 ID。野生怪物是
 
 ### JSON 里的加成如何理解
 
-[角色 Aster](../art/qa-002/nft/metadata/GenesisCharacters/0.json)的 `Effect` 为 `Growth`，`Bonus (bps)` 为 500，装配后作物生长速度增加 5%。[Elowen](../art/qa-002/nft/metadata/GenesisCharacters/1.json) 的 2,000 基点作用于首次浇水的进度增量，使 10% 变为 12%。[大地幼龙](../art/qa-002/nft/metadata/Wildlife/1/5.json)持有时贡献 25%，若装配 Void，该贡献变为 27.5%。JSON 只记录大地幼龙自身的 25%。尚无加成的创世角色和创世房屋显示 `None` 与 0。农场记录气候，作物种子和动物另列各气候下的周期。
+[角色 Aqua](../art/qa-002/nft/metadata/GenesisCharacters/0.json)的 `Effect` 为 `Growth`，`Bonus (bps)` 为 500，装配后作物生长速度增加 5%。[Elowen](../art/qa-002/nft/metadata/GenesisCharacters/1.json) 的 2,000 基点作用于首次浇水的进度增量，使 10% 变为 12%。[大地幼龙](../art/qa-002/nft/metadata/Wildlife/1/5.json)持有时贡献 25%，若装配 Void，该贡献变为 27.5%。JSON 只记录大地幼龙自身的 25%。尚无加成的创世角色和创世房屋显示 `None` 与 0。农场记录气候，作物种子和动物另列各气候下的周期。
 
 Genesis 所有者可用 `setBaseURI(collection, uri)` 单独更新一个系列的展示目录。角色文件按十进制 ID 命名，宠物按世代和款式 ID取文件，ERC-1155 按 64 位小写十六进制 ID 命名。初始路径为空，合约直接返回链上生成的 JSON。清空路径可恢复该模式。**外部文件被改写或离线时，钱包展示可能错误或缺失，合约仍使用链上记录结算。**
 
@@ -342,29 +344,81 @@ Genesis 所有者可用 `setBaseURI(collection, uri)` 单独更新一个系列�
 
 [English](MECHANICS.en.md#s08)
 
-创世角色固定 7 男 6 女，编号对应种族 ID。下表列出完整设计，QA-002 已实现 Aster、Elowen、Flint、Marina、Fenrir 和 Void 的天赋，[其余七项仍为提案](#s31)。
+Genesis 共有 13 位始祖，其中 5 位男性，6 位女性，另有中性的 Void 和机巧族 Zero。Zero 仅有 Automata 种族组件，不设性别。点击下表中的角色名可查看该角色的 NFT 元数据。
 
-| ID | 角色 | 种族 | 视觉特征 | 天赋效果 |
-|---|---|---|---|---|
-| 0 | Aster · 男 | 人类 | 草帽、棕发 | 全作物速度 +5% |
-| 1 | Elowen · 女 | 精灵 | 尖耳、藤蔓 | 首次浇水进度增量 +20% |
-| 2 | Kael · 男 | 龙裔 | 赤角、龙尾 | 热带作物速度 +15% |
-| 3 | Luna · 女 | 月兔 | 兔耳、月饰 | 额外收获机会 5% |
-| 4 | Orion · 男 | 星翼 | 星翼、金瞳 | 遭遇权重 +10% |
-| 5 | Nyx · 女 | 夜魅 | 紫角、暗翼 | 夜间速度 +15% |
-| 6 | Flint · 男 | 岩灵 | 矿石结晶 | 施肥效果 +20% |
-| 7 | Marina · 女 | 海妖 | 鱼鳍、珍珠 | 海岸作物速度 +12% |
-| 8 | Fenrir · 男 | 兽人 | 狼耳、银发 | 驯服率相对 +15% |
-| 9 | Flora · 女 | 花精 | 花裙、蝶翼 | 花卉生长速度 +20% |
-| 10 | Zero · 男 | 机巧 | 发光核心 | 耐久消耗 −20% |
-| 11 | Yuki · 女 | 雪灵 | 冰瞳、雪花 | 寒带作物速度 +15% |
-| 12 | Void · 男 | 虚空 | 星空、符文 | 宠物效果 +10% |
+![Genesis 角色 #0 至 #12 的定稿卡面及各自背景色](../art/qa-002/characters/genesis/Genesis-Portraits.png)
+
+[卡面原图](../art/qa-002/characters/genesis/Genesis-Portraits.png) · [四向全身图](../art/qa-002/characters/genesis/Genesis-Views.png) · [角色素材与动作](../art/qa-002/characters/genesis/README.md)
+
+### 身份与天赋
+
+这 13 个角色均属 `GenesisCharacters` 系列，采用 ERC-721 标准。`Generation` 为 `Genesis`，`Generation ID` 为 `1`，`Category` 为 `Character`。每个角色的 `Design ID` 和 `Variant` 都与下表编号相同。Studio 种族组件另有编号，例如 Aqua 的角色编号是 0，Human 组件编号是 `RACE-01`。
+
+| ID | 角色 | 种族 | 性别 | 肤色 | 天赋效果 | QA-002 |
+|---|---|---|---|---|---|---|
+| 0 | [Aqua](../art/qa-002/nft/metadata/GenesisCharacters/0.json) | Human | Male | Petal | 全作物速度 +5% | 已实现 |
+| 1 | [Elowen](../art/qa-002/nft/metadata/GenesisCharacters/1.json) | Elf | Female | Petal | 首次浇水进度增量 +20% | 已实现 |
+| 2 | [Kael](../art/qa-002/nft/metadata/GenesisCharacters/2.json) | Drakari | Male | Ember | 热带作物速度 +15% | 提案 |
+| 3 | [Luna](../art/qa-002/nft/metadata/GenesisCharacters/3.json) | Lunari | Female | Petal | 5% 概率额外收获 1 份 | 提案 |
+| 4 | [Orion](../art/qa-002/nft/metadata/GenesisCharacters/4.json) | Flugel | Female | Petal | 遭遇权重 +10% | 提案 |
+| 5 | [Nyx](../art/qa-002/nft/metadata/GenesisCharacters/5.json) | Vampire | Male | Petal | 夜间速度 +15% | 提案 |
+| 6 | [Flint](../art/qa-002/nft/metadata/GenesisCharacters/6.json) | Dwarf | Male | Peach bloom | 施肥效果 +20% | 已实现 |
+| 7 | [Marina](../art/qa-002/nft/metadata/GenesisCharacters/7.json) | Maridian | Female | Petal | 海岸农场作物生长速度 +12% | 已实现 |
+| 8 | [Fenrir](../art/qa-002/nft/metadata/GenesisCharacters/8.json) | Wildkin | Male | Dusty rose | 驯服率相对 +15% | 已实现 |
+| 9 | [Flora](../art/qa-002/nft/metadata/GenesisCharacters/9.json) | Floralis | Female | Petal | 花卉生长速度 +20% | 提案 |
+| 10 | [Zero](../art/qa-002/nft/metadata/GenesisCharacters/10.json) | Automata | — | — | 耐久消耗 −20% | 提案 |
+| 11 | [Yuki](../art/qa-002/nft/metadata/GenesisCharacters/11.json) | Nivara | Female | Petal | 寒带作物速度 +15% | 提案 |
+| 12 | [Void](../art/qa-002/nft/metadata/GenesisCharacters/12.json) | Aetherborn | Neutral | Pure Black | 宠物效果 +10% | 已实现 |
+
+QA-002 本地合约已实现表中 6 项天赋。其余 7 项为提案，对应的元数据中 `Effect` 为 `None`，`Bonus (bps)` 为 0。[第 31 节](#s31)列出天赋名称和适用条件。
 
 > 相对增幅和百分点分开结算。Fenrir 将 5% 驯服概率提高至 5.75%。Void 将合计 34% 的宠物效果提高到 37.4%。
 
-![十三位创世角色的正面、右侧面和背面全身像素图，编号 0 至 12](../art/game-v1/preview/Genesis-Views.png)
+<a id="genesis-appearance"></a>
 
-[查看角色总览原图](../art/game-v1/preview/Genesis-Views.png) · 编号与上表的种族 ID 一致。每位角色从左到右依次展示正面、右侧面和背面，每张游戏精灵图为 40 × 40 像素。
+### 发型、发色与五官
+
+以下各表保留 Character Studio 的英文属性值，方便逐项核对。眼神、瞳色和嘴形分别记录。`Custom` 表示自定义发色，具体颜色由色值确定。Void 的光头造型仍保留发色记录。
+
+| ID | 角色 | 发型 | 发色 | 发色值 | 眼神 | 瞳色 | 嘴形 |
+|---|---|---|---|---|---|---|---|
+| 0 | Aqua | Side Bangs | Chestnut | `#8d4d36` | Blank | Midnight | Flat |
+| 1 | Elowen | Long Blunt Bangs | Gold | `#f2c05b` | Cute | Emerald | Dot |
+| 2 | Kael | Buzz Cut | Pewter | `#817895` | Angry | Amber | Wicked |
+| 3 | Luna | Short Bob | Orchid | `#ac79c6` | Cute | Violet | Bunny Teeth |
+| 4 | Orion | Long Blunt Bangs | Custom | `#ed8cbd` | Cute | Ruby | Dot |
+| 5 | Nyx | Side Bangs | Custom | `#713c64` | Angry | Ruby | Twin Fangs |
+| 6 | Flint | Full Beard | Silver White | `#e5e4e0` | Blank | Olive | Flat |
+| 7 | Marina | Long Curls | Custom | `#d96771` | Cute | Emerald | Dot |
+| 8 | Fenrir | Side Bangs | Silver White | `#e5e4e0` | Cute | Midnight | Dot |
+| 9 | Flora | Short Bob | Jade | `#57ae86` | Cute | Emerald | Drool |
+| 10 | Zero | — | — | — | — | — | — |
+| 11 | Yuki | Short Bob | Frost | `#d4f6ff` | Cute | Sapphire | Dot |
+| 12 | Void | Bald | Black plum | `#372944` | Glowing Eyes | Violet | Dot |
+
+<a id="genesis-equipment"></a>
+
+### 服饰、头饰与背景色
+
+服饰和头饰可单独卸下。`None` 表示该栏未装备，破折号表示角色没有这一栏。Zero 的背景色随卡面保存。定稿版本标明每个角色在 Studio 中采用的存档。13 个角色均属于第 1 代。
+
+| ID | 角色 | 服饰 | 头饰 | 背景色 | 定稿版本 |
+|---|---|---|---|---|---|
+| 0 | Aqua | Farmer | None | `#3c5776` | 2 |
+| 1 | Elowen | Fairy Dress | None | `#8ba589` | 1 |
+| 2 | Kael | Dragonscale Armor | None | `#cd7774` | 1 |
+| 3 | Luna | Maid Dress | Crescent | `#a88aba` | 2 |
+| 4 | Orion | Moon Silk | Halo | `#f4b8b8` | 2 |
+| 5 | Nyx | High Collar Cloak | None | `#352d4d` | 2 |
+| 6 | Flint | Overalls | None | `#233d4a` | 1 |
+| 7 | Marina | Shell Bikini | None | `#8ac1ce` | 5 |
+| 8 | Fenrir | Overalls | None | `#e4e8da` | 2 |
+| 9 | Flora | Leaf Dress | Flower Crown | `#244639` | 1 |
+| 10 | Zero | — | — | `#212641` | 2 |
+| 11 | Yuki | Snow Robe | Snowflake | `#a6e3e1` | 1 |
+| 12 | Void | Grand Robe | None | `#332e4b` | 2 |
+
+角色的种族特征随种族组件保存。例如，Yuki 的尖耳属于 Nivara，雪花属于独立头饰。卡面和动作图使用同一套定稿组件。外观不改变[合约计算的加成](#onchain-traits)。
 
 <a id="s09"></a>
 
@@ -1083,7 +1137,7 @@ Filled 事件记录订单号、交易双方、收货方、数量、实付、手�
 | 果蔬摊 · Fenrir | 从[官方库存](#s21)购买 16 种收获物，或按回收报价出售。购种走独立的种子商店。 |
 | 玩家市场 · Void | 浏览其他玩家的报价，按固定单价挂单、成交或撤销余单。适用[玩家市场规则](#s22)。 |
 | 加工铺 · Flint | 查看配方，以小麦或玉米制作饲料，以鸡蛋或牛奶制作肥料。 |
-| 商队营地 · Aster | 在三个槽位中选择一只已装配的宠物随行。空位、预留位和未装配的图鉴物种均不可选。 |
+| 商队营地 · Aqua | 在三个槽位中选择一只已装配的宠物随行。空位、预留位和未装配的图鉴物种均不可选。 |
 | 返回家园 · Elowen | 回到[农场](#s10)，从河边小门前往[牧场](#s15)。 |
 
 试玩预设三只已装配的宠物。接入链上资产时，还要核对玩家当前是否持有对应宠物。选择随行不发起转账，不改变宠物所有权、槽位或[生长加成](#s19)。
@@ -1388,11 +1442,11 @@ Filled 事件记录订单号、交易双方、收货方、数量、实付、手�
 
 [English](MECHANICS.en.md#s31)
 
-Aster、Elowen、Flint、Marina、Fenrir、Void 六项天赋已接入本地合约。其余七项为提案。 后代角色可单独登记属性。角色、房屋和农场同类加成先相加，再对基数应用一次。海岸加成仅在海岸生效。宠物增幅作用于持有宠物的生长加成总和。单次浇水与施肥进度、最终驯服概率均不超过 100%。
+Aqua、Elowen、Flint、Marina、Fenrir、Void 六项天赋已接入本地合约。其余七项为提案。后代角色可单独登记属性。角色、房屋和农场同类加成先相加，再对基数应用一次。海岸加成仅在海岸生效。宠物增幅作用于持有宠物的生长加成总和。单次浇水与施肥进度、最终驯服概率均不超过 100%。
 
-| 角色 | 天赋 | 提案作用范围 |
+| 角色 | 天赋 | 适用范围 |
 |---|---|---|
-| Aster | Diligence | 所有在田作物速度 +5% |
+| Aqua | Diligence | 所有在田作物速度 +5% |
 | Elowen | Forest Blessing | 仅首次浇水的进度增量乘 1.20，不延长补水间隔 |
 | Kael | Dragon’s Breath | 热带标签作物速度 +15% |
 | Luna | Lucky Harvest | 采摘时 5% 概率额外一份 |
@@ -1443,7 +1497,7 @@ QA-002 已有昼夜和天气结算。Nyx 的夜间加速、Luna 的额外收获�
 
 | 核对内容 | 验证方式 |
 |---|---|
-| [六个系列](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Collections.t.sol)与[展示文件](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/scripts/rounds.test.mjs) | 验证同号隔离、200 种新房型和跨代装配。把 Aster 的 JSON 加成从 500 改为 9,999 基点，链上仍返回 500。相同起点经过 100 个区块，两次进度均相当于 105 个普通区块。 |
+| [六个系列](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Collections.t.sol)与[展示文件](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/scripts/rounds.test.mjs) | 验证同号隔离、200 种新房型和跨代装配。把 角色 #0 的 JSON 加成从 500 改为 9,999 基点，链上仍返回 500。相同起点经过 100 个区块，两次进度均相当于 105 个普通区块。 |
 | [生产物资与道具](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Workshop.t.sol) | 验证 58 款身份、领用与合成、满井恢复、转账清空余量、批量浇水回滚、同栏耗水、一次加速、回购与跨系列限制。 |
 | [激活、发行和回购](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Economy.t.sol) | 超过 13 个钱包激活，三类共 39 份同值抽取，13 个角色逆序回调，转卖后不可重抽，拒收补领，库存共用上限，配方和回购失败回滚。 |
 | [身份与属性](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Generations.t.sol)及[新代发行](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Economy.t.sol) | 检查链上标签、持有状态、加成、独立换代、首铸锁定与宠物库存隔离。 |
@@ -1516,7 +1570,7 @@ QA-002 地块编号为 0–8。向 Homestead 授权 SEED 后，用 `buy` 购买�
 
 ### 何时生效
 
-Aster 提高 5% 速度，Marina 仅在海岸提高 12%。两者按持有并装配的区间结算。Elowen 把浇水进度从 10% 提至 12%，Flint 把施肥进度从 20% 提至 24%。照料按操作当时的种族计算，所以一轮可以先用 Elowen 浇水再换 Flint 施肥。
+Aqua 提高 5% 速度，Marina 仅在海岸提高 12%。两者按持有并装配的区间结算。Elowen 把浇水进度从 10% 提至 12%，Flint 把施肥进度从 20% 提至 24%。照料按操作当时的种族计算，所以一轮可以先用 Elowen 浇水再换 Flint 施肥。
 
 > 手动浇水消耗水壶 1 次余量，仅首次增加进度。每轮可施肥一次，消耗 Items #7000 一份。两项增量均以成熟为上限。[查看补水和枯死阈值](#watering)。
 
@@ -1528,7 +1582,7 @@ Aster 提高 5% 速度，Marina 仅在海岸提高 12%。两者按持有并装�
 
 **首轮本地复现记录**　以下保留旧版 120 块目标及其账本，QA-002 的时长对照见本节末尾。
 
-两位玩家各用一种模拟币激活，分别领取三个 NFT 并装配。各花 5 SEED 买一份小麦种子。金库将 6 SEED 转给 Homestead 作为回收预算。Alice 在平原装配 Aster，等待 115 个区块，采摘并回收三份小麦。
+两位玩家各用一种模拟币激活，分别领取三个 NFT 并装配。各花 5 SEED 买一份小麦种子。金库将 6 SEED 转给 Homestead 作为回收预算。Alice 在平原装配角色 #0（首轮名为 Aster，现为 Aqua），等待 115 个区块，采摘并回收三份小麦。
 
 | SEED 账本 | Alice | Bob | 金库 | 回收池 |
 |---|---|---|---|---|
@@ -1543,7 +1597,7 @@ Aster 提高 5% 速度，Marina 仅在海岸提高 12%。两者按持有并装�
 
     120 / 1.00 = 120       ceil(120 / 1.05) = 115       120 × (1 − 0.10 − 0.20) = 84
 
-依次对应无加成、仅装配 Aster、无角色且各照料一次。第三种情形在播种时立即照料。
+依次对应无加成、仅装配 角色 #0、无角色且各照料一次。第三种情形在播种时立即照料。
 
 > 首轮本地通过 80 项 Solidity 测试、3 项生长计算检查、6 项部署与钱包测试。4 项模糊测试各运行 256 组输入。
 
@@ -1552,7 +1606,7 @@ Aster 提高 5% 速度，Marina 仅在海岸提高 12%。两者按持有并装�
 | 平原小麦 | 首轮区块 | QA-002 区块 | QA-002 现实时间估算 |
 |---|---:|---:|---:|
 | 无加成 | 120 | 79,200 | 44 小时 |
-| 全程装配 Aster | 115 | 75,429 | 41 小时 54 分 |
+| 全程装配 Aqua | 115 | 75,429 | 41 小时 54 分 |
 | 播种即浇水和施肥，无角色加成 | 84 | 55,440 | 30 小时 48 分 |
 
 三行依次按目标值、目标值 ÷ 1.05 向上取整、目标值 × 70% 计算。结算数量取决于各自首次成熟时的天气。

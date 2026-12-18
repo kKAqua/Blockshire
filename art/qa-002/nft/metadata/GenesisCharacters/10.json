@@ -1,7 +1,7 @@
 {
   "name": "Zero",
   "description": "BlockShire · Genesis · Zero",
-  "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ca273b212751c7f9ff7480c5053c60289d517b92/art/qa-002/characters/genesis/10-zero.png",
+  "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ec1002489f5327c3061aca77a6c19e638c1705f7/art/qa-002/characters/genesis/10-zero.png",
   "attributes": [
     {
       "trait_type": "Generation",
@@ -28,6 +28,10 @@
       "value": "ERC-721"
     },
     {
+      "trait_type": "Background Color",
+      "value": "#212641"
+    },
+    {
       "trait_type": "Race",
       "value": "Automata"
     },
@@ -43,5 +47,21 @@
       "trait_type": "Condition",
       "value": "No active bonus"
     }
-  ]
+  ],
+  "background_color": "212641",
+  "sprite_sheet": "https://raw.githubusercontent.com/kKAqua/Blockshire/ec1002489f5327c3061aca77a6c19e638c1705f7/art/qa-002/characters/zero/10-sheet.png",
+  "motion": "https://raw.githubusercontent.com/kKAqua/Blockshire/ec1002489f5327c3061aca77a6c19e638c1705f7/art/qa-002/characters/zero/10-motion.json",
+  "components": {
+    "race": {
+      "code": "RACE-11",
+      "name": "Automata"
+    }
+  },
+  "studio": {
+    "generation": 1,
+    "tokenId": 10,
+    "revision": 2,
+    "catalogVersion": null,
+    "fixed": true
+  }
 }

@@ -1,12 +1,12 @@
 # BlockShire · QA-002 家园素材库 · Homestead art
 
-**2026-12-16** · [实景 / Exteriors](#exteriors) · [牧场 / Ranches](#ranches) · [室内 / Rooms](#rooms) · [卡面 / Portraits](#portraits) · [人物 / Characters](#characters) · [清单 / Manifest](manifest.json)
+**2026-12-19** · [实景 / Exteriors](#exteriors) · [牧场 / Ranches](#ranches) · [室内 / Rooms](#rooms) · [卡面 / Portraits](#portraits) · [人物 / Characters](#characters) · [清单 / Manifest](manifest.json)
 
 [中文白皮书 §9](../../docs/MECHANICS.zh-CN.md#s09) · [English white paper §9](../../docs/MECHANICS.en.md#s09) · [家园初版源码 / Original homestead source](https://github.com/kKAqua/Blockshire/tree/377ffb95ca517207eb0c05437b78f8ccbda0f1cb/web) · [v1 素材库 / Original art](../game-v1/README.md)
 
 ## NFT 元数据 · NFT metadata
 
-[六个系列的 JSON 与 BaseURI 说明](nft/) · [Index](nft/index.json) · [生产物资 / Farm](nft/metadata/Farm/) · [道具 / Items](nft/metadata/Items/) · [Aster](nft/metadata/GenesisCharacters/0.json) · [大地幼龙 / Gaia Dragon](nft/metadata/Wildlife/1/5.json)
+[六个系列的 JSON 与 BaseURI 说明](nft/) · [Index](nft/index.json) · [生产物资 / Farm](nft/metadata/Farm/) · [道具 / Items](nft/metadata/Items/) · [Aqua](nft/metadata/GenesisCharacters/0.json) · [大地幼龙 / Gaia Dragon](nft/metadata/Wildlife/1/5.json)
 
 下方的 1000–1002、2000–2002 是试玩素材键。新合约中，房屋和农场分别使用 #0–2。卡面图片沿用原路径。NFT 元数据和试玩布局清单分开维护，游戏按合约中的属性结算。
 
@@ -95,31 +95,35 @@ The album and farm gallery use these six portraits by ID. The house card selects
 
 ## 创世人物 · Genesis characters
 
-点击名字查看原始卡面。游戏用同一张侧面图表现左右朝向。  
-Select a name for the original portrait. The game mirrors the side sprite to face left or right.
+[13 位角色定稿 · Genesis gallery](characters/genesis/) · [四向对照 · Four directions](characters/genesis/Genesis-Views.png) · [组件库 · Component library](characters/genesis/Genesis-Components-v29.zip)
 
-| ID | 角色 · Character | 正面 · Front | 侧面 · Side | 背面 · Back |
-| --- | --- | --- | --- | --- |
-| 0 | [Aster](characters/genesis/00-aster.png) | [![Aster front](characters/aster/front.png)](characters/aster/front.png) | [![Aster side](characters/aster/side.png)](characters/aster/side.png) | [![Aster back](characters/aster/back.png)](characters/aster/back.png) |
-| 1 | [Elowen](characters/genesis/01-elowen.png) | [![Elowen front](characters/elowen/front.png)](characters/elowen/front.png) | [![Elowen side](characters/elowen/side.png)](characters/elowen/side.png) | [![Elowen back](characters/elowen/back.png)](characters/elowen/back.png) |
-| 2 | [Kael](characters/genesis/02-kael.png) | [![Kael front](characters/kael/front.png)](characters/kael/front.png) | [![Kael side](characters/kael/side.png)](characters/kael/side.png) | [![Kael back](characters/kael/back.png)](characters/kael/back.png) |
-| 3 | [Luna](characters/genesis/03-luna.png) | [![Luna front](characters/luna/front.png)](characters/luna/front.png) | [![Luna side](characters/luna/side.png)](characters/luna/side.png) | [![Luna back](characters/luna/back.png)](characters/luna/back.png) |
-| 4 | [Orion](characters/genesis/04-orion.png) | [![Orion front](characters/orion/front.png)](characters/orion/front.png) | [![Orion side](characters/orion/side.png)](characters/orion/side.png) | [![Orion back](characters/orion/back.png)](characters/orion/back.png) |
-| 5 | [Nyx](characters/genesis/05-nyx.png) | [![Nyx front](characters/nyx/front.png)](characters/nyx/front.png) | [![Nyx side](characters/nyx/side.png)](characters/nyx/side.png) | [![Nyx back](characters/nyx/back.png)](characters/nyx/back.png) |
-| 6 | [Flint](characters/genesis/06-flint.png) | [![Flint front](characters/flint/front.png)](characters/flint/front.png) | [![Flint side](characters/flint/side.png)](characters/flint/side.png) | [![Flint back](characters/flint/back.png)](characters/flint/back.png) |
-| 7 | [Marina](characters/genesis/07-marina.png) | [![Marina front](characters/marina/front.png)](characters/marina/front.png) | [![Marina side](characters/marina/side.png)](characters/marina/side.png) | [![Marina back](characters/marina/back.png)](characters/marina/back.png) |
-| 8 | [Fenrir](characters/genesis/08-fenrir.png) | [![Fenrir front](characters/fenrir/front.png)](characters/fenrir/front.png) | [![Fenrir side](characters/fenrir/side.png)](characters/fenrir/side.png) | [![Fenrir back](characters/fenrir/back.png)](characters/fenrir/back.png) |
-| 9 | [Flora](characters/genesis/09-flora.png) | [![Flora front](characters/flora/front.png)](characters/flora/front.png) | [![Flora side](characters/flora/side.png)](characters/flora/side.png) | [![Flora back](characters/flora/back.png)](characters/flora/back.png) |
-| 10 | [Zero](characters/genesis/10-zero.png) | [![Zero front](characters/zero/front.png)](characters/zero/front.png) | [![Zero side](characters/zero/side.png)](characters/zero/side.png) | [![Zero back](characters/zero/back.png)](characters/zero/back.png) |
-| 11 | [Yuki](characters/genesis/11-yuki.png) | [![Yuki front](characters/yuki/front.png)](characters/yuki/front.png) | [![Yuki side](characters/yuki/side.png)](characters/yuki/side.png) | [![Yuki back](characters/yuki/back.png)](characters/yuki/back.png) |
-| 12 | [Void](characters/genesis/12-void.png) | [![Void front](characters/void/front.png)](characters/void/front.png) | [![Void side](characters/void/side.png)](characters/void/side.png) | [![Void back](characters/void/back.png)](characters/void/back.png) |
+点击名字查看定稿卡面。每个方向使用该角色动作图中的第一帧待机图。  
+Select a name for the portrait. Each direction shows its first idle frame.
+
+| ID | 角色 · Character | 正面 · Front | 右侧 · Right | 背面 · Back | 左侧 · Left | 动作 · Motion |
+|---|---|---|---|---|---|---|
+| 0 | [Aqua](characters/genesis/00-aqua.png) | [![Aqua front](characters/aqua/front.png)](characters/aqua/front.png) | [![Aqua side](characters/aqua/side.png)](characters/aqua/side.png) | [![Aqua back](characters/aqua/back.png)](characters/aqua/back.png) | [![Aqua left](characters/aqua/left.png)](characters/aqua/left.png) | [Sheet](characters/aqua/0-sheet.png) · [JSON](characters/aqua/0-motion.json) |
+| 1 | [Elowen](characters/genesis/01-elowen.png) | [![Elowen front](characters/elowen/front.png)](characters/elowen/front.png) | [![Elowen side](characters/elowen/side.png)](characters/elowen/side.png) | [![Elowen back](characters/elowen/back.png)](characters/elowen/back.png) | [![Elowen left](characters/elowen/left.png)](characters/elowen/left.png) | [Sheet](characters/elowen/1-sheet.png) · [JSON](characters/elowen/1-motion.json) |
+| 2 | [Kael](characters/genesis/02-kael.png) | [![Kael front](characters/kael/front.png)](characters/kael/front.png) | [![Kael side](characters/kael/side.png)](characters/kael/side.png) | [![Kael back](characters/kael/back.png)](characters/kael/back.png) | [![Kael left](characters/kael/left.png)](characters/kael/left.png) | [Sheet](characters/kael/2-sheet.png) · [JSON](characters/kael/2-motion.json) |
+| 3 | [Luna](characters/genesis/03-luna.png) | [![Luna front](characters/luna/front.png)](characters/luna/front.png) | [![Luna side](characters/luna/side.png)](characters/luna/side.png) | [![Luna back](characters/luna/back.png)](characters/luna/back.png) | [![Luna left](characters/luna/left.png)](characters/luna/left.png) | [Sheet](characters/luna/3-sheet.png) · [JSON](characters/luna/3-motion.json) |
+| 4 | [Orion](characters/genesis/04-orion.png) | [![Orion front](characters/orion/front.png)](characters/orion/front.png) | [![Orion side](characters/orion/side.png)](characters/orion/side.png) | [![Orion back](characters/orion/back.png)](characters/orion/back.png) | [![Orion left](characters/orion/left.png)](characters/orion/left.png) | [Sheet](characters/orion/4-sheet.png) · [JSON](characters/orion/4-motion.json) |
+| 5 | [Nyx](characters/genesis/05-nyx.png) | [![Nyx front](characters/nyx/front.png)](characters/nyx/front.png) | [![Nyx side](characters/nyx/side.png)](characters/nyx/side.png) | [![Nyx back](characters/nyx/back.png)](characters/nyx/back.png) | [![Nyx left](characters/nyx/left.png)](characters/nyx/left.png) | [Sheet](characters/nyx/5-sheet.png) · [JSON](characters/nyx/5-motion.json) |
+| 6 | [Flint](characters/genesis/06-flint.png) | [![Flint front](characters/flint/front.png)](characters/flint/front.png) | [![Flint side](characters/flint/side.png)](characters/flint/side.png) | [![Flint back](characters/flint/back.png)](characters/flint/back.png) | [![Flint left](characters/flint/left.png)](characters/flint/left.png) | [Sheet](characters/flint/6-sheet.png) · [JSON](characters/flint/6-motion.json) |
+| 7 | [Marina](characters/genesis/07-marina.png) | [![Marina front](characters/marina/front.png)](characters/marina/front.png) | [![Marina side](characters/marina/side.png)](characters/marina/side.png) | [![Marina back](characters/marina/back.png)](characters/marina/back.png) | [![Marina left](characters/marina/left.png)](characters/marina/left.png) | [Sheet](characters/marina/7-sheet.png) · [JSON](characters/marina/7-motion.json) |
+| 8 | [Fenrir](characters/genesis/08-fenrir.png) | [![Fenrir front](characters/fenrir/front.png)](characters/fenrir/front.png) | [![Fenrir side](characters/fenrir/side.png)](characters/fenrir/side.png) | [![Fenrir back](characters/fenrir/back.png)](characters/fenrir/back.png) | [![Fenrir left](characters/fenrir/left.png)](characters/fenrir/left.png) | [Sheet](characters/fenrir/8-sheet.png) · [JSON](characters/fenrir/8-motion.json) |
+| 9 | [Flora](characters/genesis/09-flora.png) | [![Flora front](characters/flora/front.png)](characters/flora/front.png) | [![Flora side](characters/flora/side.png)](characters/flora/side.png) | [![Flora back](characters/flora/back.png)](characters/flora/back.png) | [![Flora left](characters/flora/left.png)](characters/flora/left.png) | [Sheet](characters/flora/9-sheet.png) · [JSON](characters/flora/9-motion.json) |
+| 10 | [Zero](characters/genesis/10-zero.png) | [![Zero front](characters/zero/front.png)](characters/zero/front.png) | [![Zero side](characters/zero/side.png)](characters/zero/side.png) | [![Zero back](characters/zero/back.png)](characters/zero/back.png) | [![Zero left](characters/zero/left.png)](characters/zero/left.png) | [Sheet](characters/zero/10-sheet.png) · [JSON](characters/zero/10-motion.json) |
+| 11 | [Yuki](characters/genesis/11-yuki.png) | [![Yuki front](characters/yuki/front.png)](characters/yuki/front.png) | [![Yuki side](characters/yuki/side.png)](characters/yuki/side.png) | [![Yuki back](characters/yuki/back.png)](characters/yuki/back.png) | [![Yuki left](characters/yuki/left.png)](characters/yuki/left.png) | [Sheet](characters/yuki/11-sheet.png) · [JSON](characters/yuki/11-motion.json) |
+| 12 | [Void](characters/genesis/12-void.png) | [![Void front](characters/void/front.png)](characters/void/front.png) | [![Void side](characters/void/side.png)](characters/void/side.png) | [![Void back](characters/void/back.png)](characters/void/back.png) | [![Void left](characters/void/left.png)](characters/void/left.png) | [Sheet](characters/void/12-sheet.png) · [JSON](characters/void/12-motion.json) |
 
 ## 文件清单 · Files
 
 | 内容 · Contents | 数量 · Count | 像素 · Pixels |
 |---|---:|---|
-| 角色原图 / Character portraits | 13 | 320 × 320 |
-| 方向精灵 / Directional sprites | 39 | 40 × 40 |
+| 角色原图 / Character portraits | 13 | 1024 × 1024 |
+| 方向精灵 / Directional sprites | 52 | 32 × 42 · Zero 40 × 58 |
+| 动作图 / Motion sheets | 14 | 320 × 294 · Zero 400 × 232 + 320 × 294 |
+| 角色总览 / Character charts | 2 | 1800 × 772 · 1240 × 2846 |
 | 房屋卡面 / House portraits | 3 | 768 × 768 |
 | 农场卡面 / Farm portraits | 3 | 768 × 512 |
 | 农场底图 / Farm backgrounds | 3 | 1536 × 1024 |
@@ -130,6 +134,6 @@ Select a name for the original portrait. The game mirrors the side sprite to fac
 | 小门近景 / Gate views | 3 | 928 × 522 |
 | 牧场实景 / Ranch views | 3 | 1464 × 824 |
 
-[manifest.json](manifest.json) 收录 82 份游戏素材和 15 张实景预览，列出相对路径、尺寸、文件大小、SHA-256 和 Git 对象编号。按农场 ID 可找到入口、对应牧场与返回位置。
+[manifest.json](manifest.json) 收录 角色定稿文件、组件包、场景素材和 15 张实景预览，列出相对路径、尺寸、文件大小、SHA-256 和 Git 对象编号。按农场 ID 可找到入口、对应牧场与返回位置。
 
-The [manifest](manifest.json) lists 82 game assets and 15 rendered views with paths, dimensions, byte counts, SHA-256 hashes and Git blob IDs. Look up a farm ID to find its gate, ranch and return point.
+The [manifest](manifest.json) lists character files, the component archive, scene assets and 15 rendered views with paths, dimensions, byte counts, SHA-256 hashes and Git blob IDs. Look up a farm ID to find its gate, ranch and return point.

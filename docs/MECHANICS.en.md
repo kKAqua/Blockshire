@@ -4,6 +4,8 @@
 
 **v0.10  /  2026-12-15  /  Base Sepolia testnet edition**
 
+**QA-002 · Genesis character designs, 19 December 2026**　[All 13 founders](#s08) · [Hair and face](#genesis-appearance) · [Equipment and backgrounds](#genesis-equipment) · [Portraits and motion assets](../art/qa-002/characters/genesis/README.md)
+
 **QA-002 · River Market**　[Buildings and NPCs](#river-market) · [Daily tavern requests](#tavern-requests) · [SEED issuance](#s20) · [Regular buyback budgets](#s21) · [Player market](#s22) · [Recipes](#genesis-inventory) · [Companions](#s19)
 
 **QA-002 · Mechanics supplement, 17 December 2026 (tested locally, deployment pending)**　[Farm and Items](#genesis-inventory) · [Well](#well) · [Six collections](#collections) · [Generations](#generation) · [Finite draws](#draw-coverage) · [On-chain traits](#onchain-traits) · [Day, night and seasons](#world-clock) · [Regional weather](#regional-weather) · [Crop cycles](#s11) · [Watering](#watering) · [Yield and mortality](#production) · [Feeding](#feeding) · [Scouting](#s40) · [Test results](#qa002-tests) · [Official store and buybacks](#s21)
@@ -231,7 +233,7 @@ SEED is the currency. Seeds and harvested goods use distinct IDs. A wild monster
 
 | Contract | IDs in this round | Gallery view |
 |---|---|---|
-| GenesisCharacters · ERC-721 | 0–12 | Full-length portraits of the 13 founders |
+| GenesisCharacters · ERC-721 | 0–12 | [Portraits and traits of all 13 founders](#s08) |
 | Houses · ERC-1155 | 0–2 | Wooden Cottage, Country Manor, Mystic Treehouse |
 | Farms · ERC-1155 | 0–2 | Emerald Plains, Sunshore Coast, Frostpeak Highlands |
 | [Farm · ERC-1155](#genesis-inventory) | Seeds 3000–3015, crops 4000–4015, livestock 5000–5010, products 6000–6010 | 54 production designs |
@@ -246,7 +248,7 @@ The [QA-002 catalog](../art/qa-002/nft/) has 92 display files, including 15 shar
 
 ### QA-002 · How a card gets its traits
 
-The [preview manifest](../art/qa-002/manifest.json) lists portraits for 13 Genesis characters, three houses and three farms. The preview uses local examples for the tags below each card.
+Character Studio supplies the [final portraits and traits](#s08) for all 13 founders. The [art manifest](../art/qa-002/manifest.json) also lists portraits of three houses and three farms. The preview uses local examples for its card labels. Updating the files leaves minting, on-chain display paths and gameplay bonuses unchanged.
 
 After integration, verify the round addresses and mint result. Read `tokenURI(id)` for characters and pets or `uri(id)` for houses, farms and inventory. Cards can show the JSON image and attribute list. If loading fails, retain the address and ID and let the player retry. Use the on-chain queries below for trading, equipment and yield decisions.
 
@@ -268,7 +270,7 @@ After integration, verify the round addresses and mint result. Read `tokenURI(id
 
 ### Reading bonuses in JSON
 
-[Aster](../art/qa-002/nft/metadata/GenesisCharacters/0.json) shows `Growth` and 500 under `Bonus (bps)`, adding 5% to crop growth while equipped. [Elowen](../art/qa-002/nft/metadata/GenesisCharacters/1.json) adds 2,000 bps relative to the first watering credit, taking it from 10% to 12%. A held [Gaia Dragon](../art/qa-002/nft/metadata/Wildlife/1/5.json) contributes 25%. Equipping Void raises that contribution to 27.5%. The dragon’s file keeps its intrinsic 25%. Genesis characters without an implemented talent and Genesis houses display None and 0. Farms carry a climate. Seeds and livestock list durations by climate.
+[Aqua](../art/qa-002/nft/metadata/GenesisCharacters/0.json) shows `Growth` and 500 under `Bonus (bps)`, adding 5% to crop growth while equipped. [Elowen](../art/qa-002/nft/metadata/GenesisCharacters/1.json) adds 2,000 bps relative to the first watering credit, taking it from 10% to 12%. A held [Gaia Dragon](../art/qa-002/nft/metadata/Wildlife/1/5.json) contributes 25%. Equipping Void raises that contribution to 27.5%. The dragon’s file keeps its intrinsic 25%. Genesis characters without an implemented talent and Genesis houses display None and 0. Farms carry a climate. Seeds and livestock list durations by climate.
 
 The Genesis owner can use `setBaseURI(collection, uri)` to update one display directory at a time. Characters use decimal IDs, pets use generation and design ID, and ERC-1155 files use 64 lowercase hexadecimal digits. An empty path gives on-chain JSON by default. Clearing a path restores it. **A changed or unavailable file can mislead a wallet or hide a card. Settlement continues to use the on-chain records.**
 
@@ -342,29 +344,81 @@ An inventory condition includes a collection address, ID and minimum quantity. F
 
 [简体中文](MECHANICS.zh-CN.md#s08)
 
-The seven male and six female founders use their race IDs as character IDs. The table shows the full design. QA-002 implements the talents of Aster, Elowen, Flint, Marina, Fenrir and Void. [Seven remain proposals](#s31).
+The 13 founders include five men, six women, Void and Zero. Void has the Neutral gender trait. Zero uses only the Automata race component and has no gender field. Select a founder’s name to open their NFT metadata.
 
-| ID | Founder | Race | Visual cue | Talent effect |
-|---|---|---|---|---|
-| 0 | Aster · M | Human | Straw hat | All crops +5% speed |
-| 1 | Elowen · F | Elf | Vines | First watering credit +20% |
-| 2 | Kael · M | Drakari | Red horns | Tropical crops +15% |
-| 3 | Luna · F | Lunari | Moon crest | 5% extra yield chance |
-| 4 | Orion · M | Astravian | Star wings | Encounter weight +10% |
-| 5 | Nyx · F | Noctari | Violet horns | Night speed +15% |
-| 6 | Flint · M | Terran | Crystals | Fertilizer effect +20% |
-| 7 | Marina · F | Maridian | Pearls | Coastal crop speed +12% |
-| 8 | Fenrir · M | Wildkin | Wolf ears | Chance ×1.15 |
-| 9 | Flora · F | Floralis | Petal skirt | Flowers +20% speed |
-| 10 | Zero · M | Automata | Lit core | Tool wear −20% |
-| 11 | Yuki · F | Nivara | Snowflake | Cold crops +15% |
-| 12 | Void · M | Aetherborn | Runes | Pet effects ×1.10 |
+![Final portraits of Genesis characters #0–12 with their chosen backgrounds](../art/qa-002/characters/genesis/Genesis-Portraits.png)
+
+[Full-size portraits](../art/qa-002/characters/genesis/Genesis-Portraits.png) · [Four directions](../art/qa-002/characters/genesis/Genesis-Views.png) · [Character assets and motion](../art/qa-002/characters/genesis/README.md)
+
+### Identity and talents
+
+All 13 characters belong to the `GenesisCharacters` ERC-721 collection. They share `Genesis` as their `Generation`, `1` as their `Generation ID` and `Character` as their `Category`. Each character’s `Design ID` and `Variant` match the ID below. Studio numbers race components separately. For example, Aqua is character #0 and Human is component `RACE-01`.
+
+| ID | Founder | Race | Gender | Skin Tone | Talent effect | QA-002 |
+|---|---|---|---|---|---|---|
+| 0 | [Aqua](../art/qa-002/nft/metadata/GenesisCharacters/0.json) | Human | Male | Petal | All crops +5% speed | Implemented |
+| 1 | [Elowen](../art/qa-002/nft/metadata/GenesisCharacters/1.json) | Elf | Female | Petal | First watering credit +20% | Implemented |
+| 2 | [Kael](../art/qa-002/nft/metadata/GenesisCharacters/2.json) | Drakari | Male | Ember | Tropical crops +15% | Proposed |
+| 3 | [Luna](../art/qa-002/nft/metadata/GenesisCharacters/3.json) | Lunari | Female | Petal | 5% chance of one extra unit | Proposed |
+| 4 | [Orion](../art/qa-002/nft/metadata/GenesisCharacters/4.json) | Flugel | Female | Petal | Encounter weight +10% | Proposed |
+| 5 | [Nyx](../art/qa-002/nft/metadata/GenesisCharacters/5.json) | Vampire | Male | Petal | Night speed +15% | Proposed |
+| 6 | [Flint](../art/qa-002/nft/metadata/GenesisCharacters/6.json) | Dwarf | Male | Peach bloom | Fertilizer effect +20% | Implemented |
+| 7 | [Marina](../art/qa-002/nft/metadata/GenesisCharacters/7.json) | Maridian | Female | Petal | Crop growth +12% on the Coast only | Implemented |
+| 8 | [Fenrir](../art/qa-002/nft/metadata/GenesisCharacters/8.json) | Wildkin | Male | Dusty rose | Taming chance ×1.15 | Implemented |
+| 9 | [Flora](../art/qa-002/nft/metadata/GenesisCharacters/9.json) | Floralis | Female | Petal | Flowers +20% speed | Proposed |
+| 10 | [Zero](../art/qa-002/nft/metadata/GenesisCharacters/10.json) | Automata | — | — | Tool wear −20% | Proposed |
+| 11 | [Yuki](../art/qa-002/nft/metadata/GenesisCharacters/11.json) | Nivara | Female | Petal | Cold crops +15% | Proposed |
+| 12 | [Void](../art/qa-002/nft/metadata/GenesisCharacters/12.json) | Aetherborn | Neutral | Pure Black | Pet effects ×1.10 | Implemented |
+
+The local QA-002 contracts implement six talents. The other seven are proposals and carry `None` for `Effect` and 0 for `Bonus (bps)` in the metadata. [Section 31](#s31) lists the names and conditions of these talents.
 
 > Apply relative modifiers multiplicatively. Fenrir raises a 5% taming chance to 5.75%. Void turns a combined 34% pet boost into 37.4%.
 
-![Front, right-side and back views of all 13 Genesis founders, IDs 0–12](../art/game-v1/preview/Genesis-Views.png)
+<a id="genesis-appearance"></a>
 
-[Open the full-size roster](../art/game-v1/preview/Genesis-Views.png) · The numbers match the race IDs in the table above. Each founder appears from the front, the right side and the back, in that order. Each in-game sprite measures 40 × 40 pixels.
+### Hair and face
+
+The tables use the exact values saved in Character Studio. Eyes, eye color and mouth are separate traits. For a `Custom` hair color, the hex value gives the chosen shade. Void retains a saved color even with the Bald hairstyle.
+
+| ID | Founder | Hairstyle | Hair Color | Hair Color Hex | Eyes | Eye Color | Mouth |
+|---|---|---|---|---|---|---|---|
+| 0 | Aqua | Side Bangs | Chestnut | `#8d4d36` | Blank | Midnight | Flat |
+| 1 | Elowen | Long Blunt Bangs | Gold | `#f2c05b` | Cute | Emerald | Dot |
+| 2 | Kael | Buzz Cut | Pewter | `#817895` | Angry | Amber | Wicked |
+| 3 | Luna | Short Bob | Orchid | `#ac79c6` | Cute | Violet | Bunny Teeth |
+| 4 | Orion | Long Blunt Bangs | Custom | `#ed8cbd` | Cute | Ruby | Dot |
+| 5 | Nyx | Side Bangs | Custom | `#713c64` | Angry | Ruby | Twin Fangs |
+| 6 | Flint | Full Beard | Silver White | `#e5e4e0` | Blank | Olive | Flat |
+| 7 | Marina | Long Curls | Custom | `#d96771` | Cute | Emerald | Dot |
+| 8 | Fenrir | Side Bangs | Silver White | `#e5e4e0` | Cute | Midnight | Dot |
+| 9 | Flora | Short Bob | Jade | `#57ae86` | Cute | Emerald | Drool |
+| 10 | Zero | — | — | — | — | — | — |
+| 11 | Yuki | Short Bob | Frost | `#d4f6ff` | Cute | Sapphire | Dot |
+| 12 | Void | Bald | Black plum | `#372944` | Glowing Eyes | Violet | Dot |
+
+<a id="genesis-equipment"></a>
+
+### Equipment and background colors
+
+Outfit and Headwear can each be removed. `None` means the slot is empty. A dash means the character has no such slot. Zero still has a portrait background color. The Studio revision identifies the saved design for each character. All 13 belong to generation 1.
+
+| ID | Founder | Outfit | Headwear | Background Color | Studio revision |
+|---|---|---|---|---|---|
+| 0 | Aqua | Farmer | None | `#3c5776` | 2 |
+| 1 | Elowen | Fairy Dress | None | `#8ba589` | 1 |
+| 2 | Kael | Dragonscale Armor | None | `#cd7774` | 1 |
+| 3 | Luna | Maid Dress | Crescent | `#a88aba` | 2 |
+| 4 | Orion | Moon Silk | Halo | `#f4b8b8` | 2 |
+| 5 | Nyx | High Collar Cloak | None | `#352d4d` | 2 |
+| 6 | Flint | Overalls | None | `#233d4a` | 1 |
+| 7 | Marina | Shell Bikini | None | `#8ac1ce` | 5 |
+| 8 | Fenrir | Overalls | None | `#e4e8da` | 2 |
+| 9 | Flora | Leaf Dress | Flower Crown | `#244639` | 1 |
+| 10 | Zero | — | — | `#212641` | 2 |
+| 11 | Yuki | Snow Robe | Snowflake | `#a6e3e1` | 1 |
+| 12 | Void | Grand Robe | None | `#332e4b` | 2 |
+
+The race component carries each species’ defining features. For instance, Yuki’s pointed ears belong to Nivara. Her snowflake is removable headwear. Portraits and motion sheets use the same finalized components. Appearance has no effect on [gameplay bonuses](#onchain-traits).
 
 <a id="s09"></a>
 
@@ -1083,7 +1137,7 @@ Select a building or its NPC to walk over and talk. If you have milk, compare th
 | Harvest Stall · Fenrir | Buy any of the 16 harvested crops from [official stock](#s21) when listed or sell at the buyback quote. Seeds have a separate shop. |
 | Player Market · Void | Browse offers, list at a fixed unit price, buy or cancel the remainder under the [market rules](#s22). |
 | Workshop · Flint | Check recipes, make feed from wheat or corn, or make fertilizer from eggs or milk. |
-| Caravan Camp · Aster | Pick one equipped pet from the three slots to follow the character. Empty slots, reservations and unequipped species in the catalogue are ineligible. |
+| Caravan Camp · Aqua | Pick one equipped pet from the three slots to follow the character. Empty slots, reservations and unequipped species in the catalogue are ineligible. |
 | Homestead · Elowen | Return to the [farm](#s10) and take the riverside gate to the [ranch](#s15). |
 
 The preview starts with three equipped pets. When connected, the client must also verify current ownership of the equipped token. Switching companions at camp requires no transfer and leaves ownership, slots and [growth bonuses](#s19) unchanged.
@@ -1388,18 +1442,18 @@ The local build uses Solidity and Foundry. The proposed client uses Phaser, Type
 
 [简体中文](MECHANICS.zh-CN.md#s31)
 
-Six talents are live locally for Aster, Elowen, Flint, Marina, Fenrir and Void. The other seven remain proposals. Later characters can have their own profiles. Sum matching modifiers across the character, house and farm before applying them once. Coastal growth applies only on the Coast. Pet amplification scales the combined growth bonus of held pets. Watering credit, fertilizer credit and final taming chance each cap at 100%.
+Six talents are live locally for Aqua, Elowen, Flint, Marina, Fenrir and Void. The other seven remain proposals. Later characters can have their own profiles. Sum matching modifiers across the character, house and farm before applying them once. Coastal growth applies only on the Coast. Pet amplification scales the combined growth bonus of held pets. Watering credit, fertilizer credit and final taming chance each cap at 100%.
 
-| Character | Talent | Proposed scope |
+| Character | Talent | Scope |
 |---|---|---|
-| Aster | Diligence | +5% speed for planted crops |
+| Aqua | Diligence | +5% speed for planted crops |
 | Elowen | Forest Blessing | Multiply the first watering credit by 1.20. The water interval stays unchanged. |
 | Kael | Dragon’s Breath | +15% for tropical crop tags |
 | Luna | Lucky Harvest | 5% chance of one extra unit |
 | Orion | Celestial Light | Encounter weight ×1.10, cap open |
 | Nyx | Night Whisper | +15% during night blocks |
 | Flint | Fertile Earth | Multiply fertilizer credit by 1.20 |
-| Marina | Ocean’s Gift | +12% growth speed for coastal crops only |
+| Marina | Ocean’s Gift | +12% growth speed on the Coast only |
 | Fenrir | Beast Master | Chance ×1.15, capped at 100% |
 | Flora | Bloom | +20% for flower tags |
 | Zero | Automation | Wear ×0.80, retain fractional wear |
@@ -1443,7 +1497,7 @@ These are local runs. One-off demos discard state, while persistent nodes retain
 
 | Coverage | Method |
 |---|---|
-| [Six collections](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Collections.t.sol) and [display files](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/scripts/rounds.test.mjs) | Tests cover independent identical IDs, 200 new designs and equipment across generations. Changing Aster’s JSON bonus from 500 to 9,999 bps leaves the contract at 500. From identical starting states both trials yield 105 normal blocks of progress after 100 blocks. |
+| [Six collections](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Collections.t.sol) and [display files](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/scripts/rounds.test.mjs) | Tests cover independent identical IDs, 200 new designs and equipment across generations. Changing the JSON bonus for character #0 from 500 to 9,999 bps leaves the contract at 500. From identical starting states both trials yield 105 normal blocks of progress after 100 blocks. |
 | [Farm and Items](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Workshop.t.sol) | Tests cover 58 designs, claims, recipes, recharge, transfers, atomic watering, shared drain, one boost per cycle, buyback and collection limits. |
 | [Activation, issuance and commerce](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Economy.t.sol) | More than 13 activations, 39 identical random words, 13 reversed character callbacks, no redraw after transfer, rejected delivery, shared stock, recipe and buyback rollback. |
 | [Identity and traits](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Generations.t.sol) and [issuance](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Economy.t.sol) | Labels, ownership, bonuses, manual generations, first-mint locks and isolated pet inventory. |
@@ -1516,7 +1570,7 @@ QA-002 plot indices run from 0 to 8. Approve SEED to Homestead and use `buy` for
 
 ### When modifiers apply
 
-Aster adds 5% speed. Marina adds 12% only on the Coast. Each applies during equipped intervals. Elowen raises watering credit from 10% to 12%, and Flint raises fertilizer from 20% to 24%. Care reads the current race at use, so both effects can apply in one cycle by changing characters.
+Aqua adds 5% speed. Marina adds 12% only on the Coast. Each applies during equipped intervals. Elowen raises watering credit from 10% to 12%, and Flint raises fertilizer from 20% to 24%. Care reads the current race at use, so both effects can apply in one cycle by changing characters.
 
 > Manual watering spends 1 watering can charge. Only the first watering adds progress. Fertilizing spends one Items #7000 per planting. Progress stops at maturity. See [moisture and drought](#watering).
 
@@ -1528,7 +1582,7 @@ Aster adds 5% speed. Marina adds 12% only on the Coast. Each applies during equi
 
 **Original local replay**　The following ledger preserves the earlier 120-block target. QA-002 durations appear at the end of this section.
 
-Two wallets activate with different mock tokens, claim and equip three NFTs each and spend 5 SEED each on wheat seed. The treasury sends 6 SEED to Homestead. Alice equips Aster on the Plains, waits 115 blocks and redeems three wheat.
+Two wallets activate with different mock tokens, claim and equip three NFTs each and spend 5 SEED each on wheat seed. The treasury sends 6 SEED to Homestead. Alice equips character #0 (originally Aster, now Aqua) on the Plains, waits 115 blocks and redeems three wheat.
 
 | SEED ledger | Alice | Bob | Treasury | Reserve |
 |---|---|---|---|---|
@@ -1543,7 +1597,7 @@ This first-round replay uses only activation grants and transfers, so supply sta
 
     120 / 1.00 = 120       ceil(120 / 1.05) = 115       120 × (1 − 0.10 − 0.20) = 84
 
-The cases are baseline, Aster alone, and both care actions at planting with no character bonus.
+The cases are baseline, character #0 alone, and both care actions at planting with no character bonus.
 
 > The original local results cover 80 Solidity tests, three growth checks and six deployment and wallet tests. Four fuzz tests ran 256 inputs each.
 
@@ -1552,7 +1606,7 @@ The cases are baseline, Aster alone, and both care actions at planting with no c
 | Plains wheat | Original blocks | QA-002 blocks | Approximate QA-002 real time |
 |---|---:|---:|---:|
 | No boosts | 120 | 79,200 | 44 hours |
-| Aster equipped throughout | 115 | 75,429 | 41 h 54 min |
+| Aqua equipped throughout | 115 | 75,429 | 41 h 54 min |
 | Water and fertilize at planting, no character bonus | 84 | 55,440 | 30 h 48 min |
 
 The rows use the full target, the target divided by 1.05 rounded up and 70% of the target, respectively. Each crop settles using weather at its own first maturity block.

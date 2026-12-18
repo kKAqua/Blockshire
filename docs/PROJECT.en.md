@@ -18,7 +18,7 @@ The proposed production price is 1 USDT or 1 USDC, payable to the treasury. Roun
 
 ## Genesis and later generations
 
-The first generation of characters, houses, farms and pets is called Genesis. Each asset category can release generations independently, with permanent generation identities. Genesis has 13 unique ERC-721 characters with IDs 0–12, seven male and six female, one for each original race. All future characters belong to these same 13 races. Cross-generation equipment and trading are design targets.
+The first generation of characters, houses, farms and pets is called Genesis. Each asset category can release generations independently, with permanent generation identities. Genesis has 13 unique ERC-721 characters with IDs 0–12, one for each original race. The [final roster](MECHANICS.en.md#s08) includes five male and six female characters, Void with neutral gender and Zero with only a race component. All future characters belong to these same 13 races. Cross-generation equipment and trading are design targets.
 
 ## Houses, farms and ranches
 

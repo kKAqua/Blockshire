@@ -9,10 +9,14 @@
       "standard": "ERC-721",
       "tokenId": 0,
       "category": "Character",
-      "name": "Aster",
-      "nameZh": "Aster",
+      "name": "Aqua",
+      "nameZh": "Aqua",
       "path": "metadata/GenesisCharacters/0.json",
-      "imagePath": "qa-002/characters/genesis/00-aster.png"
+      "imagePath": "qa-002/characters/genesis/00-aqua.png",
+      "race": "Human",
+      "revision": 2,
+      "sheetPath": "qa-002/characters/aqua/0-sheet.png",
+      "motionPath": "qa-002/characters/aqua/0-motion.json"
     },
     {
       "collection": "GenesisCharacters",
@@ -22,7 +26,11 @@
       "name": "Elowen",
       "nameZh": "Elowen",
       "path": "metadata/GenesisCharacters/1.json",
-      "imagePath": "qa-002/characters/genesis/01-elowen.png"
+      "imagePath": "qa-002/characters/genesis/01-elowen.png",
+      "race": "Elf",
+      "revision": 1,
+      "sheetPath": "qa-002/characters/elowen/1-sheet.png",
+      "motionPath": "qa-002/characters/elowen/1-motion.json"
     },
     {
       "collection": "GenesisCharacters",
@@ -32,7 +40,11 @@
       "name": "Kael",
       "nameZh": "Kael",
       "path": "metadata/GenesisCharacters/2.json",
-      "imagePath": "qa-002/characters/genesis/02-kael.png"
+      "imagePath": "qa-002/characters/genesis/02-kael.png",
+      "race": "Drakari",
+      "revision": 1,
+      "sheetPath": "qa-002/characters/kael/2-sheet.png",
+      "motionPath": "qa-002/characters/kael/2-motion.json"
     },
     {
       "collection": "GenesisCharacters",
@@ -42,7 +54,11 @@
       "name": "Luna",
       "nameZh": "Luna",
       "path": "metadata/GenesisCharacters/3.json",
-      "imagePath": "qa-002/characters/genesis/03-luna.png"
+      "imagePath": "qa-002/characters/genesis/03-luna.png",
+      "race": "Lunari",
+      "revision": 2,
+      "sheetPath": "qa-002/characters/luna/3-sheet.png",
+      "motionPath": "qa-002/characters/luna/3-motion.json"
     },
     {
       "collection": "GenesisCharacters",
@@ -52,7 +68,11 @@
       "name": "Orion",
       "nameZh": "Orion",
       "path": "metadata/GenesisCharacters/4.json",
-      "imagePath": "qa-002/characters/genesis/04-orion.png"
+      "imagePath": "qa-002/characters/genesis/04-orion.png",
+      "race": "Flugel",
+      "revision": 2,
+      "sheetPath": "qa-002/characters/orion/4-sheet.png",
+      "motionPath": "qa-002/characters/orion/4-motion.json"
     },
     {
       "collection": "GenesisCharacters",
@@ -62,7 +82,11 @@
       "name": "Nyx",
       "nameZh": "Nyx",
       "path": "metadata/GenesisCharacters/5.json",
-      "imagePath": "qa-002/characters/genesis/05-nyx.png"
+      "imagePath": "qa-002/characters/genesis/05-nyx.png",
+      "race": "Vampire",
+      "revision": 2,
+      "sheetPath": "qa-002/characters/nyx/5-sheet.png",
+      "motionPath": "qa-002/characters/nyx/5-motion.json"
     },
     {
       "collection": "GenesisCharacters",
@@ -72,7 +96,11 @@
       "name": "Flint",
       "nameZh": "Flint",
       "path": "metadata/GenesisCharacters/6.json",
-      "imagePath": "qa-002/characters/genesis/06-flint.png"
+      "imagePath": "qa-002/characters/genesis/06-flint.png",
+      "race": "Dwarf",
+      "revision": 1,
+      "sheetPath": "qa-002/characters/flint/6-sheet.png",
+      "motionPath": "qa-002/characters/flint/6-motion.json"
     },
     {
       "collection": "GenesisCharacters",
@@ -82,7 +110,11 @@
       "name": "Marina",
       "nameZh": "Marina",
       "path": "metadata/GenesisCharacters/7.json",
-      "imagePath": "qa-002/characters/genesis/07-marina.png"
+      "imagePath": "qa-002/characters/genesis/07-marina.png",
+      "race": "Maridian",
+      "revision": 5,
+      "sheetPath": "qa-002/characters/marina/7-sheet.png",
+      "motionPath": "qa-002/characters/marina/7-motion.json"
     },
     {
       "collection": "GenesisCharacters",
@@ -92,7 +124,11 @@
       "name": "Fenrir",
       "nameZh": "Fenrir",
       "path": "metadata/GenesisCharacters/8.json",
-      "imagePath": "qa-002/characters/genesis/08-fenrir.png"
+      "imagePath": "qa-002/characters/genesis/08-fenrir.png",
+      "race": "Wildkin",
+      "revision": 2,
+      "sheetPath": "qa-002/characters/fenrir/8-sheet.png",
+      "motionPath": "qa-002/characters/fenrir/8-motion.json"
     },
     {
       "collection": "GenesisCharacters",
@@ -102,7 +138,11 @@
       "name": "Flora",
       "nameZh": "Flora",
       "path": "metadata/GenesisCharacters/9.json",
-      "imagePath": "qa-002/characters/genesis/09-flora.png"
+      "imagePath": "qa-002/characters/genesis/09-flora.png",
+      "race": "Floralis",
+      "revision": 1,
+      "sheetPath": "qa-002/characters/flora/9-sheet.png",
+      "motionPath": "qa-002/characters/flora/9-motion.json"
     },
     {
       "collection": "GenesisCharacters",
@@ -112,7 +152,11 @@
       "name": "Zero",
       "nameZh": "Zero",
       "path": "metadata/GenesisCharacters/10.json",
-      "imagePath": "qa-002/characters/genesis/10-zero.png"
+      "imagePath": "qa-002/characters/genesis/10-zero.png",
+      "race": "Automata",
+      "revision": 2,
+      "sheetPath": "qa-002/characters/zero/10-sheet.png",
+      "motionPath": "qa-002/characters/zero/10-motion.json"
     },
     {
       "collection": "GenesisCharacters",
@@ -122,7 +166,11 @@
       "name": "Yuki",
       "nameZh": "Yuki",
       "path": "metadata/GenesisCharacters/11.json",
-      "imagePath": "qa-002/characters/genesis/11-yuki.png"
+      "imagePath": "qa-002/characters/genesis/11-yuki.png",
+      "race": "Nivara",
+      "revision": 1,
+      "sheetPath": "qa-002/characters/yuki/11-sheet.png",
+      "motionPath": "qa-002/characters/yuki/11-motion.json"
     },
     {
       "collection": "GenesisCharacters",
@@ -132,7 +180,11 @@
       "name": "Void",
       "nameZh": "Void",
       "path": "metadata/GenesisCharacters/12.json",
-      "imagePath": "qa-002/characters/genesis/12-void.png"
+      "imagePath": "qa-002/characters/genesis/12-void.png",
+      "race": "Aetherborn",
+      "revision": 2,
+      "sheetPath": "qa-002/characters/void/12-sheet.png",
+      "motionPath": "qa-002/characters/void/12-motion.json"
     },
     {
       "collection": "Houses",
@@ -927,5 +979,6 @@
       "path": "metadata/Wildlife/1/15.json",
       "imagePath": "game-v1/nft/pets/glacial-dragon.png"
     }
-  ]
+  ],
+  "characterArtRevision": "ec1002489f5327c3061aca77a6c19e638c1705f7"
 }

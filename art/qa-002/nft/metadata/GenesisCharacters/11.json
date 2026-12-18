@@ -1,7 +1,7 @@
 {
   "name": "Yuki",
   "description": "BlockShire · Genesis · Yuki",
-  "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ca273b212751c7f9ff7480c5053c60289d517b92/art/qa-002/characters/genesis/11-yuki.png",
+  "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ec1002489f5327c3061aca77a6c19e638c1705f7/art/qa-002/characters/genesis/11-yuki.png",
   "attributes": [
     {
       "trait_type": "Generation",
@@ -28,8 +28,52 @@
       "value": "ERC-721"
     },
     {
+      "trait_type": "Background Color",
+      "value": "#a6e3e1"
+    },
+    {
       "trait_type": "Race",
       "value": "Nivara"
+    },
+    {
+      "trait_type": "Gender",
+      "value": "Female"
+    },
+    {
+      "trait_type": "Skin Tone",
+      "value": "Petal"
+    },
+    {
+      "trait_type": "Hairstyle",
+      "value": "Short Bob"
+    },
+    {
+      "trait_type": "Hair Color",
+      "value": "Frost"
+    },
+    {
+      "trait_type": "Hair Color Hex",
+      "value": "#d4f6ff"
+    },
+    {
+      "trait_type": "Eyes",
+      "value": "Cute"
+    },
+    {
+      "trait_type": "Mouth",
+      "value": "Dot"
+    },
+    {
+      "trait_type": "Eye Color",
+      "value": "Sapphire"
+    },
+    {
+      "trait_type": "Outfit",
+      "value": "Snow Robe"
+    },
+    {
+      "trait_type": "Headwear",
+      "value": "Snowflake"
     },
     {
       "trait_type": "Effect",
@@ -43,5 +87,58 @@
       "trait_type": "Condition",
       "value": "No active bonus"
     }
-  ]
+  ],
+  "background_color": "a6e3e1",
+  "sprite_sheet": "https://raw.githubusercontent.com/kKAqua/Blockshire/ec1002489f5327c3061aca77a6c19e638c1705f7/art/qa-002/characters/yuki/11-sheet.png",
+  "motion": "https://raw.githubusercontent.com/kKAqua/Blockshire/ec1002489f5327c3061aca77a6c19e638c1705f7/art/qa-002/characters/yuki/11-motion.json",
+  "components": {
+    "race": {
+      "code": "RACE-12",
+      "name": "Nivara"
+    },
+    "gender": {
+      "code": "GENDER-02",
+      "name": "Female"
+    },
+    "skin": {
+      "code": "SKIN-03",
+      "name": "Petal"
+    },
+    "hair": {
+      "code": "HAIR-06",
+      "name": "Short Bob"
+    },
+    "dye": {
+      "code": "DYE-12",
+      "name": "Frost",
+      "hex": "#d4f6ff"
+    },
+    "eyes": {
+      "code": "EYES-03",
+      "name": "Cute"
+    },
+    "mouth": {
+      "code": "MOUTH-02",
+      "name": "Dot"
+    },
+    "iris": {
+      "code": "EYE-03",
+      "name": "Sapphire"
+    },
+    "outfit": {
+      "code": "OUTFIT-11",
+      "name": "Snow Robe"
+    },
+    "hat": {
+      "code": "HAT-02",
+      "name": "Snowflake"
+    }
+  },
+  "studio": {
+    "generation": 1,
+    "tokenId": 11,
+    "revision": 1,
+    "catalogVersion": 29,
+    "fixed": false
+  }
 }

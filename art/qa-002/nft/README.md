@@ -8,7 +8,7 @@ Each collection has a separate directory. The names below match the QA-002 deplo
 
 | Collection | 标准 / Standard | 文件数 / Files | 相对路径规则 / Path from collection root | 示例 / Example |
 |---|---|---:|---|---|
-| [GenesisCharacters](metadata/GenesisCharacters/) | ERC-721 | 13 | 十进制 ID / Decimal ID | [Aster #0](metadata/GenesisCharacters/0.json) |
+| [GenesisCharacters](metadata/GenesisCharacters/) | ERC-721 | 13 | 十进制 ID / Decimal ID | [Aqua #0](metadata/GenesisCharacters/0.json) |
 | [Houses](metadata/Houses/) | ERC-1155 | 3 | 64 位小写十六进制 ID / 64 lowercase hex digits | [小木屋 / Cottage #0](metadata/Houses/0000000000000000000000000000000000000000000000000000000000000000.json) |
 | [Farms](metadata/Farms/) | ERC-1155 | 3 | 64 位小写十六进制 ID / 64 lowercase hex digits | [平原 / Plains #0](metadata/Farms/0000000000000000000000000000000000000000000000000000000000000000.json) |
 | [Wildlife](metadata/Wildlife/) | ERC-721 | 15 | 世代号 / 款式 ID · Generation / design ID | [大地幼龙 / Gaia Dragon M005](metadata/Wildlife/1/5.json) |
@@ -18,6 +18,14 @@ Each collection has a separate directory. The names below match the QA-002 deplo
 所有文件以 `.json` 结尾。房屋和农场的 #0、#1、#2 分别对应试玩图集的 1000–1002 和 2000–2002。文件名以合约 ID 为准。宠物文件 `1/5.json` 对应第一代 M005。Genesis 的款式 ID 与物种号一致。两只同代同款宠物可以共享图片和加成说明，各自拥有独立的 ERC-721 ID、驯服者和持有人。
 
 All paths end in `.json`. The preview’s art keys 1000–1002 and 2000–2002 map to #0–2 in Houses and Farms respectively. A pet’s token ID identifies the individual. Generation and design ID select shared artwork and traits. Genesis design IDs match species IDs. The file `1/5.json` describes generation 1, species M005.
+
+## 创世角色 · Genesis characters
+
+[定稿素材 · Artwork](../characters/genesis/) · [角色属性表](../../../docs/MECHANICS.zh-CN.md#s08) · [Trait tables](../../../docs/MECHANICS.en.md#s08)
+
+13 份角色 JSON 保留游戏数值，加入 Studio 外观、组件编号、背景色和定稿版本。角色图片、动作图和动画参数固定引用索引中的 `characterArtRevision`。重新导出合约数据时保留这些字段，仅按合约核对游戏加成。
+
+Each character file combines the saved appearance with its QA-002 gameplay attributes. Pin portraits, sprite sheets and motion files to `characterArtRevision`. Keep the Studio fields when regenerating contract data. The other collections keep their existing art revisions.
 
 ## 生产物资和道具 · Farm and Items
 
@@ -44,7 +52,7 @@ All paths end in `.json`. The preview’s art keys 1000–1002 and 2000–2002 m
 
 | 示例 / Example | JSON | 生效方式 / Application |
 |---|---|---|
-| [Aster](metadata/GenesisCharacters/0.json) | Growth · 500 | 装配后生长速度 +5% / +5% growth while equipped |
+| [Aqua](metadata/GenesisCharacters/0.json) | Growth · 500 | 装配后生长速度 +5% / +5% growth while equipped |
 | [Elowen](metadata/GenesisCharacters/1.json) | First watering · 2,000 | 首次浇水进度 10% → 12% / Relative increase to first watering |
 | [Flint](metadata/GenesisCharacters/6.json) | Fertilizing · 2,000 | 施肥进度 20% → 24% / Relative increase to fertilizer credit |
 | [Marina](metadata/GenesisCharacters/7.json) | Coastal growth · 1,200 | 仅在海岸生效 / +12% growth on the Coast |
