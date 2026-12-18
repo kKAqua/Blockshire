@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
+import {TalentBook} from "./TalentBook.sol";
 
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import {SafeERC20, IERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
@@ -327,6 +328,12 @@ contract Habitat {
 
     constructor(AttributeRegistry r) {
         registry = r;
+    }
+
+    /// Split deployment bytecode across creation frames. The registry binds
+    /// only the book returned by the owner-selected controller. No binding here.
+    function createTalentBook() external returns (TalentBook) {
+        return new TalentBook(address(registry), address(Wildlife(wildlife).home()), msg.sender);
     }
 
     function current(uint256 id, uint32 gen) external view returns (uint16) {

@@ -1,0 +1,56 @@
+// Run after forge build. Only public ABI and display material are included.
+import { mkdirSync, readFileSync, writeFileSync, copyFileSync, existsSync } from 'node:fs'
+import { resolve, dirname, join } from 'node:path'
+import { catalog, json } from '../scripts/rounds.mjs'
+const out = resolve(process.argv[2] || 'deployments/admin')
+const art = process.env.BLOCKSHIRE_ART || '../art'
+const rev = '10c7be47a11dcaf853370f17e585a2aa2db29e86'
+const raw = 'https://raw.githubusercontent.com/kKAqua/Blockshire/' + rev + '/art/'
+const write = (p, x) => {
+  mkdirSync(dirname(join(out, p)), { recursive: true })
+  writeFileSync(join(out, p), x)
+}
+function material(path) {
+  if (!existsSync(join(art, path))) return raw + path
+  write('art/' + path, readFileSync(join(art, path)))
+  return './art/' + path
+}
+const rows = json('admin/catalog.json').map(([collection, id, category, name, zh, image, path]) => ({
+  collection,
+  id: String(id),
+  category,
+  name,
+  zh,
+  image: material(image),
+  path,
+  metadata: material('qa-002/nft/' + path),
+}))
+const data = {
+  rows,
+  logo: material('brand/BlockShire-sprout.svg'),
+  scene: material('qa-002/preview/1000-2000.webp'),
+  plan: json('config/genesis.example.json'),
+  abi: Object.fromEntries(Object.entries(catalog(true)).map(([n, a]) => [n, a.abi])),
+}
+write('data.json', JSON.stringify(data))
+for (const f of [
+  'index.html',
+  'style.css',
+  'app.mjs',
+  'model.mjs',
+  'chain.mjs',
+  'icons.mjs',
+  '../scripts/talents.mjs',
+  '../scripts/deploy-core.mjs',
+]) {
+  const text = readFileSync('admin/' + f, 'utf8')
+    .replaceAll("from 'ethers'", "from './ethers.min.js'")
+    .replaceAll("from '../scripts/", "from './")
+  write(f.split('/').pop(), text)
+}
+for (const file of ['dist/ethers.min.js', 'LICENSE.md'])
+  copyFileSync(
+    'node_modules/ethers/' + file,
+    join(out, file === 'LICENSE.md' ? 'ethers-LICENSE.md' : 'ethers.min.js'),
+  )
+console.log(out)

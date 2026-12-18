@@ -86,7 +86,7 @@ contract MintController is ReentrancyGuard {
         home = g.homestead();
         registry = g.attributes();
         require(address(home.wildlife()) != address(0));
-        talents = new TalentBook(address(registry), address(home));
+        talents = Wildlife(address(home.wildlife())).habitat().createTalentBook();
         store = new OfficialStore(g);
         triggers = new TriggerRegistry(g);
         vault[Traits.Category.Item] = new RecipeVault(store);
@@ -106,6 +106,42 @@ contract MintController is ReentrancyGuard {
         return recipes[key];
     }
 
+    error StaleConfiguration();
+
+    /// Read the exact fields that configure replaces. For later managed editions,
+    /// issued includes official stock. Genesis has independent issuance routes.
+    function issuance(Traits.Category c, uint32 g, uint256 id)
+        external
+        view
+        returns (
+            uint256 configVersion,
+            uint256 issued,
+            Terms memory limits,
+            TriggerRegistry.Rules memory rules,
+            Ingredient[] memory payment
+        )
+    {
+        if (g < 2 || (c > Traits.Category.Pet && c != Traits.Category.Item)) {
+            revert InvalidTerms();
+        }
+        bytes32 key = store.keyOf(c, g, id);
+        return (version[key], minted[key], terms[key], triggers.get(key), recipes[key]);
+    }
+
+    /// Make a reviewed change only while the displayed version is still current.
+    function configureChecked(
+        Traits.Category c,
+        uint32 g,
+        uint256 id,
+        Terms calldata next,
+        TriggerRegistry.Rules calldata rules,
+        Ingredient[] calldata payment,
+        uint256 expected
+    ) external admin {
+        if (version[store.keyOf(c, g, id)] != expected) revert StaleConfiguration();
+        _configure(c, g, id, next, rules, payment);
+    }
+
     function configure(
         Traits.Category c,
         uint32 g,
@@ -113,7 +149,18 @@ contract MintController is ReentrancyGuard {
         Terms calldata next,
         TriggerRegistry.Rules calldata rules,
         Ingredient[] calldata payment
-    ) external admin nonReentrant {
+    ) external admin {
+        _configure(c, g, id, next, rules, payment);
+    }
+
+    function _configure(
+        Traits.Category c,
+        uint32 g,
+        uint256 id,
+        Terms calldata next,
+        TriggerRegistry.Rules calldata rules,
+        Ingredient[] calldata payment
+    ) private nonReentrant {
         if ((c > Traits.Category.Pet && c != Traits.Category.Item) || g < 2 || payment.length > 16) revert InvalidTerms();
         bytes32 key = store.keyOf(c, g, id);
         Terms memory prior = terms[key];

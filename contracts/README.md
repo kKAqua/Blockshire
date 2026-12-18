@@ -4,7 +4,7 @@
 
 [简体中文](#cn) · [English](#en) · [游戏规则](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#s15) · [White paper](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.en.md#s15)
 
-[Genesis 预配置与动态天赋 · Genesis and live talents](TALENTS.md) · [Genesis 生产、合成与水井 / Farm and Items](INVENTORY.md)
+[独立管理后台 · Admin console](admin/README.md) · [Genesis 预配置与动态天赋 · Genesis and live talents](TALENTS.md) · [Genesis 生产、合成与水井 / Farm and Items](INVENTORY.md)
 
 **[QA-002 · 牧场接口与验证 / Ranch integration](QA-002.md)** · 3 栏 × 3 个独立位置，每栏限一种动物。仅本地验证。 / Three pens with three independent positions each. One breed per pen. Local tests only.
 

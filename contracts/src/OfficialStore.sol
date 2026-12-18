@@ -125,9 +125,74 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         }
     }
 
-    function setCategoryBudget(Traits.Category category, uint256 daily) external admin {
+    function setCategoryBudget(Traits.Category category, uint256 daily) public admin {
         categoryBudget[category] = daily;
         emit Budget(category, daily);
+    }
+
+    error StaleQuote();
+
+    /// Returns today's UTC usage, including zero after a day boundary.
+    function pricing(Traits.Category c, uint32 gen, uint256 design)
+        external
+        view
+        returns (
+            Price memory terms,
+            uint256 dailyCategoryBudget,
+            uint256 usedUnits,
+            uint256 spent,
+            uint256 categorySpent
+        )
+    {
+        bytes32 key = keyOf(c, gen, design);
+        Usage memory d = usage[key];
+        Usage memory group = categoryUsage[c];
+        uint256 today = block.timestamp / 1 days;
+        return (
+            price(key),
+            categoryBudget[c],
+            d.day == today ? d.units : 0,
+            d.day == today ? d.spent : 0,
+            group.day == today ? group.spent : 0
+        );
+    }
+
+    function setPriceChecked(
+        Traits.Category c,
+        uint32 gen,
+        uint256 design,
+        uint128 sale,
+        uint128 buyback,
+        bool enabled,
+        uint64 units,
+        uint128 budget,
+        uint64 expected
+    ) external admin {
+        if (prices[keyOf(c, gen, design)].version != expected) revert StaleQuote();
+        setPrice(c, gen, design, sale, buyback, enabled, units, budget);
+    }
+
+    function setBudgetChecked(Traits.Category c, uint256 daily, uint256 expected) external admin {
+        if (categoryBudget[c] != expected) revert StaleQuote();
+        setCategoryBudget(c, daily);
+    }
+
+    /// Listings use actual token IDs even when many tokens share a design.
+    function stock(address asset, uint256 id) public view returns (uint256 held, uint256 onSale, bytes32 key) {
+        (key,,) = quote(asset, id);
+        held = unique(asset)
+            ? (IERC721(asset).ownerOf(id) == address(this) ? 1 : 0)
+            : IERC1155(asset).balanceOf(address(this), id);
+        onSale = listed[asset][id];
+    }
+
+    function listChecked(address asset, uint256 id, uint256 units, uint256 expectedListed, uint64 priceVersion)
+        external
+        admin
+    {
+        (, uint256 current, bytes32 key) = stock(asset, id);
+        if (current != expectedListed || price(key).version != priceVersion) revert StaleQuote();
+        list(asset, id, units);
     }
 
     function setPrice(
@@ -139,7 +204,7 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         bool enabled,
         uint64 units,
         uint128 budget
-    ) external admin {
+    ) public admin {
         bytes32 key = keyOf(c, gen, design);
         if (sale == 0 || buyback == 0 || buyback > sale || (enabled && (units == 0 || budget < buyback))) {
             revert InvalidTerms();
@@ -163,7 +228,7 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         return asset == address(home.characters()) || asset == address(home.wildlife());
     }
 
-    function list(address asset, uint256 id, uint256 units) external admin nonReentrant {
+    function list(address asset, uint256 id, uint256 units) public admin nonReentrant {
         if (units != 0) {
             quote(asset, id);
             if (unique(asset)) {

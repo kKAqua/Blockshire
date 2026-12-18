@@ -1,5 +1,7 @@
 # Blockshire · 测试轮次与试玩 / Test rounds and playable fixtures
 
+[独立管理后台 · Admin console](admin/README.md)
+
 [Genesis 预配置与动态天赋 · Genesis and live talents](TALENTS.md) · [世代与权益查询 / Generation and eligibility](GENERATIONS.md) · [客户端辅助函数 / Client helpers](scripts/generations.mjs)
 
 [简体中文](#cn) · [English](#en) · [合约说明 / Contracts](README.md)

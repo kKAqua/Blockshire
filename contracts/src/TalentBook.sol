@@ -19,7 +19,7 @@ contract TalentBook {
     using Checkpoints for Checkpoints.Trace160;
     IDesignLookup public immutable registry;
     ITalentOwner public immutable home;
-    address public immutable controller = msg.sender;
+    address public immutable controller;
     uint64 public revision;
     // One checkpoint holds six uint16 values and six presence flags.
     mapping(bytes32 => Checkpoints.Trace160) private edits;
@@ -29,7 +29,8 @@ contract TalentBook {
         bytes32 indexed scope, uint64 indexed revision, uint8 indexed effect, uint16 value, bool present
     );
 
-    constructor(address registry_, address home_) {
+    constructor(address registry_, address home_, address controller_) {
+        controller = controller_;
         registry = IDesignLookup(registry_);
         home = ITalentOwner(home_);
     }
@@ -50,6 +51,31 @@ contract TalentBook {
     function _design(Traits.Category c, uint32 g, uint256 id) private view returns (bytes32) {
         if (c > Traits.Category.Pet || !registry.hasDesign(c, g, id)) revert InvalidTarget();
         return designKey(c, g, id);
+    }
+
+    error StaleRevision();
+
+    /// Keep a preview consistent across both inheritance layers.
+    function editRaceChecked(uint8 race, Traits.Effect effect, uint16 bps, bool present, uint64 expected)
+        external
+        admin
+    {
+        if (revision != expected) revert StaleRevision();
+        _edit(raceKey(race), effect, present ? bps : 0, present);
+    }
+
+    function editDesignChecked(
+        Traits.Category c,
+        uint32 g,
+        uint256 id,
+        Traits.Effect effect,
+        uint16 bps,
+        bool present,
+        uint64 expected
+    ) external admin {
+        if (revision != expected) revert StaleRevision();
+        if (c == Traits.Category.Pet && effect != Traits.Effect.Growth) revert InvalidTarget();
+        _edit(_design(c, g, id), effect, present ? bps : 0, present);
     }
 
     function setRaceTalent(uint8 race, Traits.Effect effect, uint16 bps) external admin {

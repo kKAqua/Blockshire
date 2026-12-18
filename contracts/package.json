@@ -14,7 +14,10 @@
     "chain": "mkdir -p .anvil && anvil --silent --host 127.0.0.1 --chain-id 31337 --state .anvil/state.json --state-interval 10",
     "round": "node scripts/round.mjs",
     "test:rounds": "npm run build && node --test scripts/rounds.test.mjs",
-    "kit": "node scripts/browser-kit.mjs"
+    "kit": "node scripts/browser-kit.mjs",
+    "admin:build": "npm run build && node admin/build.mjs",
+    "admin:serve": "python3 -m http.server 18766 --bind 127.0.0.1 --directory deployments/admin",
+    "admin:test": "npm run build && node --test admin/*.test.mjs"
   },
   "dependencies": {
     "@openzeppelin/contracts": "5.4.0"

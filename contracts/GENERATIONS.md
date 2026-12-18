@@ -1,5 +1,7 @@
 # QA-002 · 世代与属性 / Generations and attributes
 
+[独立管理后台 · Admin console](admin/README.md)
+
 [白皮书](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#generation) · [English white paper](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.en.md#generation) · [前端读取 / Client helpers](scripts/generations.mjs) · [部署 / Deployment](QA-002.md#deployment-bootstrap)
 
 [Genesis 预配置与动态天赋 · Genesis and live talents](TALENTS.md)

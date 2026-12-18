@@ -1,5 +1,7 @@
 # QA-002 · 管理员配置与天赋 / Genesis and live talents
 
+[独立管理后台 · Admin console](admin/README.md)
+
 [初始配置示例](config/genesis.example.json) · [GenesisPlan](src/GenesisPlan.sol) · [TalentBook](src/TalentBook.sol) · [前端查询](scripts/talents.mjs) · [回归测试](test/Talents.t.sol)
 
 ## 开放前

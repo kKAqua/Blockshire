@@ -1,5 +1,7 @@
 # Blockshire · 游戏机制与经济设计白皮书
 
+[独立管理后台](../contracts/admin/README.md) · [白皮书增补](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#admin-dashboard)
+
 > QA-002 新规则见[链上天赋](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#live-talents)与[管理接口](../contracts/TALENTS.md)。下文保留 QA-001 快照。
 
 简体中文 · [English](MECHANICS.en.md) · [项目总览](PROJECT.zh-CN.md)
