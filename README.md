@@ -17,6 +17,10 @@ Deployed on 15 December 2026. At block 72,037,525, runtime hashes and links matc
 
 [简体中文](docs/MECHANICS.zh-CN.md) · [English](docs/MECHANICS.en.md) · [首轮部署与验收](docs/MECHANICS.zh-CN.md#s53) · [Deployment and checks](docs/MECHANICS.en.md#s53)
 
+## [BlockShire NFT Studio](studio/)
+
+[角色编辑器 · Character Studio](studio/character/) · [下载独立版 · Portable ZIP](studio/BlockShire-Character-Studio-v29.zip) · [备份与恢复 · Backup](studio/character/README.md#备份与恢复)
+
 ## Genesis · 13 位创世角色
 
 [中文设定与属性](docs/MECHANICS.zh-CN.md#s08) · [English traits](docs/MECHANICS.en.md#s08) · [定稿卡面与动作 · Artwork and motion](art/qa-002/characters/genesis/) · [NFT metadata](art/qa-002/nft/metadata/GenesisCharacters/)

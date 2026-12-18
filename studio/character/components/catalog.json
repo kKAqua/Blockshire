@@ -1,0 +1,816 @@
+{
+  "version": 29,
+  "required": [
+    "race",
+    "gender",
+    "skin",
+    "hair",
+    "dye",
+    "eyes",
+    "mouth",
+    "iris"
+  ],
+  "optional": [
+    "outfit",
+    "hat"
+  ],
+  "items": [
+    {
+      "id": "RACE-01",
+      "name": "Human",
+      "slot": "race",
+      "index": 0,
+      "folder": "Race/#1-Human",
+      "kind": "atlas"
+    },
+    {
+      "id": "RACE-02",
+      "name": "Elf",
+      "slot": "race",
+      "index": 1,
+      "folder": "Race/#2-Elf",
+      "kind": "atlas"
+    },
+    {
+      "id": "RACE-13",
+      "name": "Aetherborn",
+      "slot": "race",
+      "index": 2,
+      "folder": "Race/#13-Aetherborn",
+      "kind": "atlas"
+    },
+    {
+      "id": "RACE-03",
+      "name": "Drakari",
+      "slot": "race",
+      "index": 3,
+      "folder": "Race/#3-Drakari",
+      "kind": "atlas"
+    },
+    {
+      "id": "RACE-04",
+      "name": "Lunari",
+      "slot": "race",
+      "index": 4,
+      "folder": "Race/#4-Lunari",
+      "kind": "atlas"
+    },
+    {
+      "id": "RACE-05",
+      "name": "Flugel",
+      "slot": "race",
+      "index": 5,
+      "folder": "Race/#5-Flugel",
+      "kind": "atlas"
+    },
+    {
+      "id": "RACE-06",
+      "name": "Vampire",
+      "slot": "race",
+      "index": 6,
+      "folder": "Race/#6-Vampire",
+      "kind": "atlas"
+    },
+    {
+      "id": "RACE-07",
+      "name": "Dwarf",
+      "slot": "race",
+      "index": 7,
+      "folder": "Race/#7-Dwarf",
+      "kind": "atlas"
+    },
+    {
+      "id": "RACE-08",
+      "name": "Maridian",
+      "slot": "race",
+      "index": 8,
+      "folder": "Race/#8-Maridian",
+      "kind": "atlas"
+    },
+    {
+      "id": "RACE-09",
+      "name": "Wildkin",
+      "slot": "race",
+      "index": 9,
+      "folder": "Race/#9-Wildkin",
+      "kind": "atlas"
+    },
+    {
+      "id": "RACE-10",
+      "name": "Floralis",
+      "slot": "race",
+      "index": 10,
+      "folder": "Race/#10-Floralis",
+      "kind": "atlas"
+    },
+    {
+      "id": "RACE-12",
+      "name": "Nivara",
+      "slot": "race",
+      "index": 11,
+      "folder": "Race/#12-Nivara",
+      "kind": "atlas"
+    },
+    {
+      "id": "GENDER-01",
+      "name": "Male",
+      "slot": "gender",
+      "index": 0,
+      "folder": "Gender/#1-Male",
+      "kind": "atlas"
+    },
+    {
+      "id": "GENDER-02",
+      "name": "Female",
+      "slot": "gender",
+      "index": 1,
+      "folder": "Gender/#2-Female",
+      "kind": "atlas"
+    },
+    {
+      "id": "GENDER-03",
+      "name": "Neutral",
+      "slot": "gender",
+      "index": 2,
+      "folder": "Gender/#3-Neutral",
+      "kind": "atlas"
+    },
+    {
+      "id": "SKIN-01",
+      "name": "Dusty rose",
+      "slot": "skin",
+      "index": 0,
+      "folder": "Skin/#1-DustyRose",
+      "kind": "palette",
+      "shades": [
+        "#d1919e",
+        "#b27181",
+        "#965464",
+        "#e1a4ac",
+        "#bb6d83",
+        "#954760"
+      ]
+    },
+    {
+      "id": "SKIN-02",
+      "name": "Peach bloom",
+      "slot": "skin",
+      "index": 1,
+      "folder": "Skin/#2-PeachBloom",
+      "kind": "palette",
+      "shades": [
+        "#e49aa0",
+        "#c57983",
+        "#99515d",
+        "#f5b2ac",
+        "#d57389",
+        "#a44158"
+      ]
+    },
+    {
+      "id": "SKIN-03",
+      "name": "Petal",
+      "slot": "skin",
+      "index": 2,
+      "folder": "Skin/#3-Petal",
+      "kind": "palette",
+      "shades": [
+        "#facccc",
+        "#edaaaa",
+        "#d68189",
+        "#ffe2d9",
+        "#f6929f",
+        "#c26571"
+      ]
+    },
+    {
+      "id": "SKIN-04",
+      "name": "Umber",
+      "slot": "skin",
+      "index": 3,
+      "folder": "Skin/#4-Umber",
+      "kind": "palette",
+      "shades": [
+        "#7f4d3b",
+        "#663c37",
+        "#492a30",
+        "#9f6349",
+        "#b0574c",
+        "#4c2428"
+      ]
+    },
+    {
+      "id": "SKIN-05",
+      "name": "Pure Black",
+      "slot": "skin",
+      "index": 4,
+      "folder": "Skin/#5-PureBlack",
+      "kind": "palette",
+      "shades": [
+        "#000000",
+        "#08060e",
+        "#21182e",
+        "#181522",
+        "#190f25",
+        "#382947"
+      ]
+    },
+    {
+      "id": "SKIN-06",
+      "name": "Ember",
+      "slot": "skin",
+      "index": 5,
+      "folder": "Skin/#6-Ember",
+      "kind": "palette",
+      "shades": [
+        "#dd5b52",
+        "#a63a46",
+        "#6a1e36",
+        "#ff8a6b",
+        "#eb7762",
+        "#732236"
+      ]
+    },
+    {
+      "id": "HAIR-01",
+      "name": "Buzz Cut",
+      "slot": "hair",
+      "index": 0,
+      "folder": "Hair/#1-BuzzCut",
+      "kind": "atlas"
+    },
+    {
+      "id": "HAIR-02",
+      "name": "Twin Buns",
+      "slot": "hair",
+      "index": 1,
+      "folder": "Hair/#2-TwinBuns",
+      "kind": "atlas"
+    },
+    {
+      "id": "HAIR-03",
+      "name": "Side Bangs",
+      "slot": "hair",
+      "index": 2,
+      "folder": "Hair/#3-SideBangs",
+      "kind": "atlas"
+    },
+    {
+      "id": "HAIR-04",
+      "name": "High Ponytail",
+      "slot": "hair",
+      "index": 3,
+      "folder": "Hair/#4-HighPonytail",
+      "kind": "atlas"
+    },
+    {
+      "id": "HAIR-05",
+      "name": "Bear Hood",
+      "slot": "hair",
+      "index": 4,
+      "folder": "Hair/#5-BearHood",
+      "kind": "atlas"
+    },
+    {
+      "id": "HAIR-06",
+      "name": "Short Bob",
+      "slot": "hair",
+      "index": 5,
+      "folder": "Hair/#6-ShortBob",
+      "kind": "atlas"
+    },
+    {
+      "id": "HAIR-07",
+      "name": "Long Blunt Bangs",
+      "slot": "hair",
+      "index": 6,
+      "folder": "Hair/#7-LongBluntBangs",
+      "kind": "atlas"
+    },
+    {
+      "id": "HAIR-08",
+      "name": "Bald",
+      "slot": "hair",
+      "index": 7,
+      "folder": "Hair/#8-Bald",
+      "kind": "atlas"
+    },
+    {
+      "id": "HAIR-09",
+      "name": "Full Beard",
+      "slot": "hair",
+      "index": 8,
+      "folder": "Hair/#9-FullBeard",
+      "kind": "atlas"
+    },
+    {
+      "id": "HAIR-10",
+      "name": "Long Curls",
+      "slot": "hair",
+      "index": 9,
+      "folder": "Hair/#10-LongCurls",
+      "kind": "atlas"
+    },
+    {
+      "id": "HAIR-11",
+      "name": "Short Curls",
+      "slot": "hair",
+      "index": 10,
+      "folder": "Hair/#11-ShortCurls",
+      "kind": "atlas"
+    },
+    {
+      "id": "DYE-01",
+      "name": "Pewter",
+      "slot": "dye",
+      "index": 0,
+      "folder": "HairColor/#1-Pewter",
+      "kind": "palette",
+      "shades": [
+        "#706b88",
+        "#817895",
+        "#9a99b1"
+      ]
+    },
+    {
+      "id": "DYE-02",
+      "name": "Black plum",
+      "slot": "dye",
+      "index": 1,
+      "folder": "HairColor/#2-BlackPlum",
+      "kind": "palette",
+      "shades": [
+        "#1b1125",
+        "#271c34",
+        "#372944",
+        "#493a56",
+        "#60516e"
+      ]
+    },
+    {
+      "id": "DYE-03",
+      "name": "Chestnut",
+      "slot": "dye",
+      "index": 2,
+      "folder": "HairColor/#3-Chestnut",
+      "kind": "palette",
+      "shades": [
+        "#66372f",
+        "#8d4d36",
+        "#9d6552",
+        "#af8072"
+      ]
+    },
+    {
+      "id": "DYE-04",
+      "name": "Ember",
+      "slot": "dye",
+      "index": 3,
+      "folder": "HairColor/#4-Ember",
+      "kind": "palette",
+      "shades": [
+        "#984740",
+        "#d6644e",
+        "#dc7967",
+        "#e29083"
+      ]
+    },
+    {
+      "id": "DYE-05",
+      "name": "Honey",
+      "slot": "dye",
+      "index": 4,
+      "folder": "HairColor/#5-Honey",
+      "kind": "palette",
+      "shades": [
+        "#927040",
+        "#bb914a",
+        "#d5a750",
+        "#edba56"
+      ]
+    },
+    {
+      "id": "DYE-06",
+      "name": "Jade",
+      "slot": "dye",
+      "index": 5,
+      "folder": "HairColor/#6-Jade",
+      "kind": "palette",
+      "shades": [
+        "#427966",
+        "#57ae86",
+        "#6fb897",
+        "#89c4aa"
+      ]
+    },
+    {
+      "id": "DYE-07",
+      "name": "Sky",
+      "slot": "dye",
+      "index": 6,
+      "folder": "HairColor/#7-Sky",
+      "kind": "palette",
+      "shades": [
+        "#4c629e",
+        "#668cd9",
+        "#7b9bde",
+        "#94ace4"
+      ]
+    },
+    {
+      "id": "DYE-08",
+      "name": "Orchid",
+      "slot": "dye",
+      "index": 7,
+      "folder": "HairColor/#8-Orchid",
+      "kind": "palette",
+      "shades": [
+        "#7b5591",
+        "#ac79c6",
+        "#b88bce",
+        "#c59fd7"
+      ]
+    },
+    {
+      "id": "DYE-09",
+      "name": "Custom",
+      "slot": "dye",
+      "index": null,
+      "folder": "HairColor/#9-Custom",
+      "kind": "custom",
+      "shades": [
+        "#168C89"
+      ]
+    },
+    {
+      "id": "DYE-10",
+      "name": "Gold",
+      "slot": "dye",
+      "index": 8,
+      "folder": "HairColor/#10-Gold",
+      "kind": "palette",
+      "shades": [
+        "#a56036",
+        "#dd9645",
+        "#f2c05b",
+        "#f7dd82"
+      ]
+    },
+    {
+      "id": "DYE-11",
+      "name": "Silver White",
+      "slot": "dye",
+      "index": 9,
+      "folder": "HairColor/#11-SilverWhite",
+      "kind": "palette",
+      "shades": [
+        "#918276",
+        "#b2a799",
+        "#d1cec8",
+        "#e5e4e0"
+      ]
+    },
+    {
+      "id": "DYE-12",
+      "name": "Frost",
+      "slot": "dye",
+      "index": 10,
+      "folder": "HairColor/#12-Frost",
+      "kind": "palette",
+      "shades": [
+        "#627fb6",
+        "#8fc9eb",
+        "#d4f6ff",
+        "#f9fdff"
+      ]
+    },
+    {
+      "id": "EYES-01",
+      "name": "Blank",
+      "slot": "eyes",
+      "index": 0,
+      "folder": "Eyes/#1-Blank",
+      "kind": "atlas"
+    },
+    {
+      "id": "EYES-02",
+      "name": "Sweet",
+      "slot": "eyes",
+      "index": 1,
+      "folder": "Eyes/#2-Sweet",
+      "kind": "atlas"
+    },
+    {
+      "id": "EYES-03",
+      "name": "Cute",
+      "slot": "eyes",
+      "index": 2,
+      "folder": "Eyes/#3-Cute",
+      "kind": "atlas"
+    },
+    {
+      "id": "EYES-04",
+      "name": "Angry",
+      "slot": "eyes",
+      "index": 3,
+      "folder": "Eyes/#4-Angry",
+      "kind": "atlas"
+    },
+    {
+      "id": "EYES-05",
+      "name": "Glowing Eyes",
+      "slot": "eyes",
+      "index": 4,
+      "folder": "Eyes/#5-GlowingEyes",
+      "kind": "atlas"
+    },
+    {
+      "id": "MOUTH-01",
+      "name": "Flat",
+      "slot": "mouth",
+      "index": 0,
+      "folder": "Mouth/#1-Flat",
+      "kind": "atlas"
+    },
+    {
+      "id": "MOUTH-02",
+      "name": "Dot",
+      "slot": "mouth",
+      "index": 1,
+      "folder": "Mouth/#2-Dot",
+      "kind": "atlas"
+    },
+    {
+      "id": "MOUTH-03",
+      "name": "Mustache",
+      "slot": "mouth",
+      "index": 2,
+      "folder": "Mouth/#3-Mustache",
+      "kind": "atlas"
+    },
+    {
+      "id": "MOUTH-04",
+      "name": "Wicked",
+      "slot": "mouth",
+      "index": 3,
+      "folder": "Mouth/#4-Wicked",
+      "kind": "atlas"
+    },
+    {
+      "id": "MOUTH-05",
+      "name": "Drool",
+      "slot": "mouth",
+      "index": 4,
+      "folder": "Mouth/#5-Drool",
+      "kind": "atlas"
+    },
+    {
+      "id": "MOUTH-06",
+      "name": "Bunny Teeth",
+      "slot": "mouth",
+      "index": 5,
+      "folder": "Mouth/#6-BunnyTeeth",
+      "kind": "atlas"
+    },
+    {
+      "id": "MOUTH-07",
+      "name": "Smile",
+      "slot": "mouth",
+      "index": 6,
+      "folder": "Mouth/#7-Smile",
+      "kind": "atlas"
+    },
+    {
+      "id": "MOUTH-08",
+      "name": "Twin Fangs",
+      "slot": "mouth",
+      "index": 7,
+      "folder": "Mouth/#8-TwinFangs",
+      "kind": "atlas"
+    },
+    {
+      "id": "EYE-01",
+      "name": "Midnight",
+      "slot": "iris",
+      "index": 0,
+      "folder": "EyeColor/#1-Midnight",
+      "kind": "palette",
+      "shades": [
+        "#242044",
+        "#353767"
+      ]
+    },
+    {
+      "id": "EYE-02",
+      "name": "Olive",
+      "slot": "iris",
+      "index": 1,
+      "folder": "EyeColor/#2-Olive",
+      "kind": "palette",
+      "shades": [
+        "#53615a",
+        "#858979"
+      ]
+    },
+    {
+      "id": "EYE-03",
+      "name": "Sapphire",
+      "slot": "iris",
+      "index": 2,
+      "folder": "EyeColor/#3-Sapphire",
+      "kind": "palette",
+      "shades": [
+        "#29438b",
+        "#436fc9"
+      ]
+    },
+    {
+      "id": "EYE-04",
+      "name": "Emerald",
+      "slot": "iris",
+      "index": 3,
+      "folder": "EyeColor/#4-Emerald",
+      "kind": "palette",
+      "shades": [
+        "#155629",
+        "#2f9a58"
+      ]
+    },
+    {
+      "id": "EYE-05",
+      "name": "Amber",
+      "slot": "iris",
+      "index": 4,
+      "folder": "EyeColor/#5-Amber",
+      "kind": "palette",
+      "shades": [
+        "#935019",
+        "#ebad34"
+      ]
+    },
+    {
+      "id": "EYE-06",
+      "name": "Ruby",
+      "slot": "iris",
+      "index": 5,
+      "folder": "EyeColor/#6-Ruby",
+      "kind": "palette",
+      "shades": [
+        "#91263d",
+        "#e34a5a"
+      ]
+    },
+    {
+      "id": "EYE-07",
+      "name": "Violet",
+      "slot": "iris",
+      "index": 6,
+      "folder": "EyeColor/#7-Violet",
+      "kind": "palette",
+      "shades": [
+        "#50297e",
+        "#a66edc"
+      ]
+    },
+    {
+      "id": "EYE-08",
+      "name": "Ice Blue",
+      "slot": "iris",
+      "index": 7,
+      "folder": "EyeColor/#8-IceBlue",
+      "kind": "palette",
+      "shades": [
+        "#2789ae",
+        "#80ddf0"
+      ]
+    },
+    {
+      "id": "OUTFIT-01",
+      "name": "Maid Dress",
+      "slot": "outfit",
+      "index": 1,
+      "folder": "Outfit/#1-MaidDress",
+      "kind": "atlas"
+    },
+    {
+      "id": "OUTFIT-02",
+      "name": "Overalls",
+      "slot": "outfit",
+      "index": 2,
+      "folder": "Outfit/#2-Overalls",
+      "kind": "atlas"
+    },
+    {
+      "id": "OUTFIT-03",
+      "name": "Farmer",
+      "slot": "outfit",
+      "index": 3,
+      "folder": "Outfit/#3-Farmer",
+      "kind": "atlas"
+    },
+    {
+      "id": "OUTFIT-04",
+      "name": "Fairy Dress",
+      "slot": "outfit",
+      "index": 4,
+      "folder": "Outfit/#4-FairyDress",
+      "kind": "atlas"
+    },
+    {
+      "id": "OUTFIT-05",
+      "name": "Grand Robe",
+      "slot": "outfit",
+      "index": 5,
+      "folder": "Outfit/#5-GrandRobe",
+      "kind": "atlas"
+    },
+    {
+      "id": "OUTFIT-06",
+      "name": "Dragonscale Armor",
+      "slot": "outfit",
+      "index": 6,
+      "folder": "Outfit/#6-DragonscaleArmor",
+      "kind": "atlas"
+    },
+    {
+      "id": "OUTFIT-07",
+      "name": "Moon Silk",
+      "slot": "outfit",
+      "index": 7,
+      "folder": "Outfit/#7-MoonSilk",
+      "kind": "atlas"
+    },
+    {
+      "id": "OUTFIT-08",
+      "name": "High Collar Cloak",
+      "slot": "outfit",
+      "index": 8,
+      "folder": "Outfit/#8-HighCollarCloak",
+      "kind": "atlas"
+    },
+    {
+      "id": "OUTFIT-09",
+      "name": "Shell Bikini",
+      "slot": "outfit",
+      "index": 9,
+      "folder": "Outfit/#9-ShellBikini",
+      "kind": "atlas"
+    },
+    {
+      "id": "OUTFIT-10",
+      "name": "Leaf Dress",
+      "slot": "outfit",
+      "index": 10,
+      "folder": "Outfit/#10-LeafDress",
+      "kind": "atlas"
+    },
+    {
+      "id": "OUTFIT-11",
+      "name": "Snow Robe",
+      "slot": "outfit",
+      "index": 11,
+      "folder": "Outfit/#11-SnowRobe",
+      "kind": "atlas"
+    },
+    {
+      "id": "HAT-01",
+      "name": "Golden Eggshell",
+      "slot": "hat",
+      "index": 1,
+      "folder": "Headwear/#1-GoldenEggshell",
+      "kind": "atlas"
+    },
+    {
+      "id": "HAT-02",
+      "name": "Snowflake",
+      "slot": "hat",
+      "index": 2,
+      "folder": "Headwear/#2-Snowflake",
+      "kind": "atlas"
+    },
+    {
+      "id": "HAT-03",
+      "name": "Crescent",
+      "slot": "hat",
+      "index": 3,
+      "folder": "Headwear/#3-Crescent",
+      "kind": "atlas"
+    },
+    {
+      "id": "HAT-04",
+      "name": "Halo",
+      "slot": "hat",
+      "index": 4,
+      "folder": "Headwear/#4-Halo",
+      "kind": "atlas"
+    },
+    {
+      "id": "HAT-05",
+      "name": "Flower Crown",
+      "slot": "hat",
+      "index": 5,
+      "folder": "Headwear/#5-FlowerCrown",
+      "kind": "atlas"
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+[
+  {
+    "file": "00-aqua.zip",
+    "sha256": "418ad7ebe05b8b9af5c21500f737e00049b6eaa0d8aae9171db9032c0e5992a6"
+  },
+  {
+    "file": "01-elowen.zip",
+    "sha256": "7f01fd494cfea7fc27f8bf2c6ebc3845005520c3620964484cef632e1b5d650c"
+  },
+  {
+    "file": "02-kael.zip",
+    "sha256": "4336508151468737abce3e9ec32f85ca15577a143c439c300c1eb4a8df7a8bf1"
+  },
+  {
+    "file": "03-luna.zip",
+    "sha256": "88e706a322c949338279c9ed5b97a78183c30955bd4d155f54ca30c6ce2ca349"
+  },
+  {
+    "file": "04-orion.zip",
+    "sha256": "22cfffb69b1b96a28cded81441ed0633c9e35b19f1b19a0344f626cb869b4217"
+  },
+  {
+    "file": "05-nyx.zip",
+    "sha256": "7d8edb9502b08a788a4d2107332e62d800b70faf667cab2379115dd91e7b998a"
+  },
+  {
+    "file": "06-flint.zip",
+    "sha256": "0913d10ca7feed55f99a5e9128eb9f06e77561856d378553c1ae23b9edcb3055"
+  },
+  {
+    "file": "07-marina.zip",
+    "sha256": "0f615e87619103d88806c14272b7c7a933a5e53f2e3b90f3996e3e9e1e2a0104"
+  },
+  {
+    "file": "08-fenrir.zip",
+    "sha256": "3a1958f8403c0cfdc6b2ed4abcfc5f5fb2e9909b5248c7306ae1d9d1147e7e15"
+  },
+  {
+    "file": "09-flora.zip",
+    "sha256": "f2a83970851df965baad28ea6942bd1f0318d8759eb92f1cc66d57f86e77c6ba"
+  },
+  {
+    "file": "10-zero.zip",
+    "sha256": "3fe119d11a2c495620f1da9cf39c6d96467a474589f853332158f63ca6b322c5"
+  },
+  {
+    "file": "11-yuki.zip",
+    "sha256": "3f73c64b0781ae1dbd0b30269b039d4f07d8c8202afc57ba0e908f9fe38a2aaf"
+  },
+  {
+    "file": "12-void.zip",
+    "sha256": "0a10efc5569d929a9a69c78081a4591e695fcd80d5e6a149c0b48cc7b549c3c4"
+  }
+]

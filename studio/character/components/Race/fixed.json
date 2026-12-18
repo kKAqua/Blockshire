@@ -1,0 +1,36 @@
+{
+  "version": 29,
+  "generation": 1,
+  "renderer": "renderer/fixed-races.mjs",
+  "cell": [
+    32,
+    42
+  ],
+  "anchor": [
+    16,
+    40
+  ],
+  "items": [
+    {
+      "category": "Race",
+      "slot": "race",
+      "number": 11,
+      "id": "RACE-11",
+      "name": "Automata",
+      "character": "Zero",
+      "generation": 1,
+      "tokenId": 10,
+      "fixed": true,
+      "folder": "Race/#11-Automata",
+      "json": "Race/#11-Automata/RACE-11-automata.json",
+      "sheet": "Race/#11-Automata/RACE-11-automata-sheet.png",
+      "motion": "Race/#11-Automata/RACE-11-automata-motion.json",
+      "views": {
+        "front": "Race/#11-Automata/RACE-11-automata-front.png",
+        "left": "Race/#11-Automata/RACE-11-automata-left.png",
+        "back": "Race/#11-Automata/RACE-11-automata-back.png",
+        "right": "Race/#11-Automata/RACE-11-automata-right.png"
+      }
+    }
+  ]
+}
