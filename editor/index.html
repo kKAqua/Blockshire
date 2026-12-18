@@ -48,7 +48,12 @@ async function start(){
       frame.contentWindow.focus()
     }catch{failed()}
   }
-  frame.src='./app.html?v='+build
+  let src='./app.html?v='+build
+  if(typeof location!=='undefined'){
+    const params=new URLSearchParams(location.search)
+    for(const key of ['asset','scene'])if(params.has(key))src+='&'+key+'='+encodeURIComponent(params.get(key))
+  }
+  frame.src=src
   document.body.append(frame)
 }
 start().catch(failed)

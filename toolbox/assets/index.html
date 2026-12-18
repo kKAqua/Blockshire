@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#101727">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Genesis 资产库 · BlockShire</title><link rel="icon" href="../sprout.svg"><link rel="stylesheet" href="../workspace.css"><link rel="stylesheet" href="assets.css">
+<script src="../catalog.js"></script><script src="../bridge.js" data-tool="assets"></script>
+</head><body><main>
+<header class="heading"><div><a class="overline" href="../">BLOCKSHIRE <i></i> NFT STUDIO</a><h1>Genesis 资产库</h1></div><input id="search" type="search" placeholder="搜索名称、系列或 #ID" aria-label="搜索资产"></header>
+<nav id="series" aria-label="系列"></nav>
+<div id="explorer">
+<section><div id="grid"></div></section>
+<aside class="box" id="detail" aria-label="资产详情"></aside>
+</div>
+</main>
+<dialog id="change"><form id="edit">
+<div class="row"><h3>编辑 NFT</h3><button id="close" type="button" aria-label="关闭">✕</button></div>
+<p id="identity"></p>
+<div id="fields"><label>名称<input required id="name" maxlength="48"></label><label>中文名<input required id="localName" maxlength="48"></label></div>
+<label>描述<textarea rows="2" maxlength="500" id="desc"></textarea></label>
+<div id="media"></div>
+<p>可替换 PNG 或 WebP 图片。天赋与游戏参数在 Dashboard 管理，地图和室内陈设在 Editor 管理。</p>
+<div id="note" role="status"></div>
+<div class="row"><button class="action" type="submit" value="draft">保存草稿</button><button class="action primary" type="submit" value="final">定稿并同步</button></div>
+</form></dialog>
+<div id="feedback" hidden role="status"></div>
+<script type="module" src="assets.mjs"></script></body></html>

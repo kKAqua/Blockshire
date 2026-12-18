@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 16 16" shape-rendering="crispEdges" role="img" aria-labelledby="title">
+  <title id="title">BlockShire</title>
+  <path fill="#221127" d="M1 1h6v1H1ZM11 1h4v1H11ZM1 2h6v1H1ZM9 2h2v1H9ZM15 2h1v1H15ZM0 3h1v1H0ZM7 3h2v1H7ZM15 3h1v1H15ZM0 4h1v1H0ZM8 4h1v1H8ZM15 4h1v1H15ZM1 5h2v1H1ZM8 5h1v1H8ZM13 5h2v1H13ZM1 6h2v1H1ZM8 6h1v1H8ZM13 6h2v1H13ZM3 7h4v1H3ZM9 7h4v1H9ZM7 8h1v1H7ZM9 8h1v1H9ZM7 9h1v1H7ZM9 9h1v1H9ZM5 10h3v1H5ZM9 10h3v1H9ZM3 11h2v1H3ZM8 11h1v1H8ZM12 11h1v1H12ZM3 12h1v1H3ZM13 12h1v1H13ZM3 13h4v1H3ZM11 13h2v1H11ZM4 14h9v1H4Z"/>
+  <path fill="#c5e63b" d="M11 2h3v1H11ZM9 3h3v1H9ZM10 4h1v1H10Z"/>
+  <path fill="#96ca24" d="M14 2h1v1H14ZM14 3h1v1H14ZM1 4h1v1H1ZM3 4h1v1H3ZM5 4h1v1H5ZM12 4h1v1H12ZM3 5h4v1H3ZM11 5h1v1H11ZM3 6h3v1H3ZM11 6h2v1H11ZM8 7h1v1H8Z"/>
+  <path fill="#9ed125" d="M1 3h2v1H1ZM6 3h1v1H6ZM13 3h1v1H13ZM2 4h1v1H2ZM6 4h1v1H6ZM13 4h2v1H13ZM12 5h1v1H12ZM6 6h1v1H6Z"/>
+  <path fill="#daef5b" d="M3 3h1v1H3Z"/>
+  <path fill="#b4dc29" d="M4 3h2v1H4ZM12 3h1v1H12ZM9 4h1v1H9Z"/>
+  <path fill="#8abe20" d="M4 4h1v1H4ZM9 6h2v1H9ZM8 8h1v1H8ZM8 9h1v1H8ZM8 10h1v1H8Z"/>
+  <path fill="#627f1d" d="M7 4h1v1H7Z"/>
+  <path fill="#67a51a" d="M11 4h1v1H11ZM7 5h1v1H7ZM9 5h2v1H9ZM7 6h1v1H7Z"/>
+  <path fill="#4b4d20" d="M7 7h1v1H7Z"/>
+  <path fill="#c66536" d="M5 11h2v1H5ZM5 12h4v1H5Z"/>
+  <path fill="#974128" d="M7 11h1v1H7ZM9 12h2v1H9ZM12 12h1v1H12ZM7 13h4v1H7Z"/>
+  <path fill="#b2552f" d="M9 11h3v1H9ZM4 12h1v1H4ZM11 12h1v1H11Z"/>
+</svg>
