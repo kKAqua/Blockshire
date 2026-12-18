@@ -18,10 +18,56 @@
     if(assets.has(item.key)||item.key!==[item.collection,item.generation,item.id].join('/'))throw Error('Invalid catalog key')
     assets.set(item.key,source(item))
   }
+  // A published asset and a saved operating plan have independent revisions.
+  const identity = ['Generation','Generation ID','Design ID','Category','Variant','Standard']
+  const traitId = value=>String(value).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'')
+  const protectedKeys=new Set(identity.map(traitId))
+  const effectLabels=new Set(['Growth','First watering','Fertilizing','Coastal growth','Taming','Pet amplifier','Tropical growth','Lucky harvest','Encounter','Night growth','Flower growth','Wear reduction','Cold growth'].map(traitId))
+  const isTalent = name=>{
+    const k=traitId(name)
+    return effectLabels.has(k)||/^(effect|effects|condition|conditions|bonus|bonuses|talent|talents|talenteffect|天赋|天赋效果|效果|加成|加成数值|触发条件)$|bps$/.test(k)
+  }
+  const reserved = name=>protectedKeys.has(traitId(name))||isTalent(name)
+  const designTraits = a=>(a?.metadata?.attributes||[]).filter(t=>!reserved(t.trait_type))
+  const managed = a=>['GenesisCharacters','Houses','Farms','Wildlife'].includes(a?.collection)
+  function talent(key){
+    const seed=assets.get(key),draft=read('admin')?.assets?.[key]
+    const rows=draft?.attributes||seed?.metadata?.attributes||[]
+    const get=k=>rows.find(t=>t.trait_type===k)?.value
+    const named=rows.filter(t=>t.trait_type.endsWith(' (bps)')&&t.trait_type!=='Bonus (bps)'&&Number(t.value)>0)
+    const first=get('Effect')
+    const list=!managed(seed)?[]:named.length?named.map(t=>({name:t.trait_type.slice(0,-6),bps:Number(t.value)})):
+      first&&first!=='None'&&Number(get('Bonus (bps)'))>0?[{name:first,bps:Number(get('Bonus (bps)'))}]:[]
+    return {source:draft?'Dashboard':'Preset',saved:!!draft,list,condition:list.length===1?get('Condition')||'':''}
+  }
+  // Older assets and drafts can predate the split. Keep the historic square
+  // artwork as the source until a Studio recipe supplies its own source.
+  function houseView(a){
+    if(a?.collection!=='Houses')return a
+    const attributes=a.metadata.attributes.filter(t=>!isTalent(t.trait_type))
+    if(a.generation===1 && a.id>=0 && a.id<3){
+      for(const [trait_type,value] of [['Rooms',[1,3,5][a.id]],['Floors',[1,2,3][a.id]]])
+        if(!attributes.some(t=>t.trait_type===trait_type))attributes.push({trait_type,value})
+    }
+    return {...a,metadata:{...a.metadata,attributes},assets:{source:a.image,...a.assets}}
+  }
+  function houseCheck(item,seed){
+    const a=item.metadata?.attributes
+    if(!Array.isArray(a)||a.some(t=>!t||typeof t.trait_type!=='string'||isTalent(t.trait_type)))
+      throw Error('Only Dashboard can change talents.')
+    for(const k of identity){
+      if(a.find(t=>t.trait_type===k)?.value!==seed.metadata.attributes.find(t=>t.trait_type===k)?.value)
+        throw Error('House identity does not match.')
+    }
+    const names=a.map(t=>traitId(t.trait_type))
+    if(names.includes('')||new Set(names).size!==names.length)throw Error('Enter unique attribute names.')
+    if(!item.composition?.layers?.length||!item.assets?.source||!item.composition.layers.every(l=>Object.hasOwn(item.assets,l.id)))
+      throw Error('Missing house artwork or layers.')
+  }
   const rowKey = (topic,key) => topic + (key ? ':'+key : '')
   const getRow = (topic,key) => rows.get(rowKey(topic,key))
-  const current = key => getRow('final', key)?.value.at(-1) ?? assets.get(key)
-  const history = key => [...(getRow('final',key)?.value || [])].reverse().concat(assets.has(key)?[assets.get(key)]:[])
+  const current = key => houseView(getRow('final', key)?.value.at(-1) ?? assets.get(key))
+  const history = key => [...(getRow('final',key)?.value || [])].reverse().concat(assets.has(key)?[assets.get(key)]:[]).map(houseView)
   const read = (topic,key) => getRow(topic,key)?.value ?? null
   let selected = new URL(location.href).searchParams.get('asset')
   if (!assets.has(selected)) selected = ''
@@ -82,6 +128,7 @@
   async function write(topic,key,value,baseRevision,draftVersion){
     await ready
     if(unavailable||!db)throw Error('请允许浏览器使用本机存储再保存')
+    if(topic==='admin'&&tool!=='admin')throw Error('Save operating settings in Dashboard.')
     const final = topic==='final'
     const id = rowKey(topic,key)
     if((final||topic==='draft')&&!assets.has(key))throw Error('Unknown NFT')
@@ -106,6 +153,7 @@
             if(!value.name?.trim() || !value.image || !Array.isArray(value.metadata?.attributes) ||
                ['collection','generation','id','standard'].some(f=>value[f]!==seed[f]) ||
                (seed.sheet&&(!value.sheet||!value.motion?.clips||!value.recipe||!value.rawMotion)))throw Error('Incomplete NFT package')
+            if(seed.collection==='Houses')houseCheck(value,seed)
             const entry={...value,revision:baseRevision+1,updatedAt:Date.now()}
             put(topic,old,[...(old?.value||[]),entry])
             if(draft.result?.value)put('draft',draft.result,null)
@@ -123,14 +171,14 @@
     return clone(final?changed[0].value.at(-1):changed[0].value)
   }
   function link(target,key=selected){
-    const page={home:'./',studio:key&&!key.startsWith('GenesisCharacters/')?'assets/':'studio/',assets:'assets/',editor:'../editor/',admin:'admin/'}[target]
+    const page={home:'./',studio:key&&!/^(GenesisCharacters|Houses)\//.test(key)?'assets/':'studio/',assets:'assets/',editor:'../editor/',admin:'admin/'}[target]
     const u=new URL(page,root)
     if(key&&target!=='home'&&assets.has(key))u.searchParams.set('asset',key)
     return u.href
   }
   const activity=()=>[...rows.values()].filter(r=>r.value).sort((a,b)=>b.at-a.at).map(({topic,key,at,seq})=>({topic,key,at,seq}))
   const api=window.BS=Object.freeze({
-    ready, link, activity,
+    ready, link, activity, talent, isTalent, reserved, designTraits, traitId,
     get writable(){return !!db&&!unavailable},
     get selected(){return selected},
     select(key){selected=assets.has(key)?key:'';renderBar()},

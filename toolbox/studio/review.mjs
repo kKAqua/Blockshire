@@ -3,7 +3,7 @@ import {layers,pixels,paint,dirs,palettes} from './human.mjs'
 import {resting,walkFrameMs} from './idle.mjs'
 import {poseAt} from './attendant.mjs'
 import {icon,decorate} from './icons.mjs'
-import {connectFinal} from './finalize.mjs'
+import {connectFinal} from './finalize.mjs?v=house-01'
 import {buildExport,frameFor} from './export.mjs'
 
 const $=id=>document.getElementById(id)

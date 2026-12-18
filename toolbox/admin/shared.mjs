@@ -26,7 +26,7 @@ export function readBonuses(a,c) {
     if(Object.hasOwn(x,name+' (bps)'))set(i,x[name+' (bps)'])
   })
   if(x.Effect && x.Effect!=='None')set(toIndex(effectNames,x.Effect),x['Bonus (bps)'])
-  else if(Number(x['Bonus (bps)']))throw Error('请先在 Studio 选择天赋')
+  else if(Number(x['Bonus (bps)']))throw Error('请先在 Dashboard 选择天赋')
   return fields
 }
 // Explicit allowlist of fields with a lossless conversion to GenesisPlan.
@@ -37,12 +37,7 @@ export function projectAsset(p,r,a,previous={}) {
   const write=(obj,k,label,convert=Number)=>{
     if(changed(label)) obj[k]=numeric(convert(numeric(t[label],label)),label)
   }
-  if(c<4 && (changed('Effect') || changed('Bonus (bps)') || effectNames.some(n=>changed(n+' (bps)')))){
-    const b=readBonuses(a,c)
-    if(c===3)p.petGrowth[id-1]=b.growth
-    else for(const k of bonusFields)[p.characters,p.houses,p.farms][c][id][k]=b[k]
-    p.special[specialRow(c,id)]=specialFields.map(k=>b[k])
-  }
+  // Studio appearance must never reset the Dashboard's talent plan.
   if(c===0 && changed('Race'))p.races[id]=toIndex(races,t.Race)
   if(c===2 && changed('Climate'))p.climates[id]=1+toIndex(['Plains','Coast','Highlands'],t.Climate)
   if((c===4||c===5)&&changed('Crop tags')){
@@ -61,7 +56,6 @@ export function projectAsset(p,r,a,previous={}) {
     write(p.breeds[i],'feedHours','Feed interval (blocks)',v=>v/1800)
     write(p.thirst,i,'Water per block')
   }
-  if(c===8 || c===10)write(p,c===8?'fertilizerBps':'feedBps','Bonus (bps)')
   if(c===11 || c===12){
     const tool=c===11?p.can:p.bucket
     write(tool,'uses','Uses per fill')

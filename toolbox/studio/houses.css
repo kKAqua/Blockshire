@@ -1,0 +1,152 @@
+.pickStudio{display:inline-flex;align-items:center;position:relative;max-width:100%;min-width:0;cursor:pointer}
+.pickStudio select{font:inherit;line-height:1.23;letter-spacing:inherit;text-shadow:inherit;color:inherit;text-align:center;text-align-last:center;
+  min-width:0;width:100%;cursor:pointer;appearance:none;border:0;background:none;border-radius:4px;padding:2px .76em 4px 0}
+.pickStudio select option{color:var(--paper);font-size:20px;background:#232742}
+.pickStudio select:hover{color:#ffe0a3}
+.pickStudio select:focus-visible{outline:2px solid var(--gold)}
+.pickStudio svg{pointer-events:none;position:absolute;right:.04em;width:.44em;height:.33em;color:var(--gold);filter:drop-shadow(0 3px #633841)}
+#attributes{grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);overflow-wrap:anywhere}
+#attributes dd{justify-self:end;max-width:100%}
+#attributes [data-talent=first]{margin-top:7px;padding-top:9px;border-top:1px solid #555475;width:100%}
+#attributes dd[data-talent]{color:#9be6c6}
+#attributes [data-talent=more]{font-size:14px;line-height:1.25}
+@media(min-width:943px) and (max-width:1200px){.topbar h1{font-size:30px;gap:9px}.topbar .filigree{width:3vw}}
+@media(max-width:560px){.topbar .filigree{width:4vw;margin-inline:5px}.pickStudio{max-width:75vw}}
+.houseMode{background:#10132a}
+.houseMode .shell{width:min(1160px,calc(100% - 64px));padding:clamp(16px,2.5vh,32px) 0 36px}
+.houseMode .topbar{padding-bottom:18px;margin-bottom:24px}
+.houseMode #reference{white-space:nowrap}
+.houseMode .topbar .refWord{display:inline}
+#houseMain{align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,1.02fr);gap:clamp(20px,2.5vw,34px)}
+.hPreview{padding:16px 20px 20px;border-color:#d2a56f;position:sticky;top:59px}
+.hStrip,.hMeta,.hLine,.hTools,.hBar,.hSwatch,.hButtons,#hColors{display:flex;align-items:center;gap:9px}
+.hStrip,.hLine{justify-content:space-between}
+.hMeta{color:var(--gold);font-size:18px}
+.hMeta i{width:5px;height:5px;rotate:45deg;background:currentColor}
+.hStrip{margin:1px 4px 13px}
+#hState{font-size:15px;color:#a6edc3}
+#hState[data-draft]{color:var(--gold)}
+.hStage{margin:auto;position:relative;width:min(100%,max(325px,55vh));aspect-ratio:1;overflow:hidden;outline:2px solid #101225;
+ background:#191b32;box-shadow:0 0 0 3px #7d7282;border-radius:2px}
+.hStage>*{position:absolute;inset:0;width:100%;height:100%}
+#hCanvas{touch-action:none;cursor:grab;outline-offset:-3px}
+#hCanvas:active{cursor:grabbing}
+#hOriginal{object-fit:contain;background:#171a32;image-rendering:pixelated}
+#hLoading{display:grid;place-items:center;background:#141832c9;text-align:center}
+#hGrid{pointer-events:none;background:linear-gradient(90deg,transparent calc(100% - 1px),#fff9 0) 0 0/33.3333% 100%,linear-gradient(transparent calc(100% - 1px),#fff9 0) 0 0/100% 33.3333%}
+.hBar{margin:15px 0 14px}
+.hBar>span{margin-left:auto;font-size:14px;color:var(--lilac)}
+#houseMain .metal{height:34px;font-size:16px;padding:0 10px;white-space:nowrap;gap:6px}
+#houseMain .metal[aria-pressed=true]{border-color:#f9c275;color:#ffe19b;background:#463342;box-shadow:inset 0 2px #765141,0 2px #100d1e}
+.hHouses{border-top:1px solid #4b4962;padding-top:13px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.hHouses button{border:1px solid #505371;display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;align-items:center;justify-content:start;
+ background:#191d36;padding:5px;color:var(--lilac);text-align:left;border-radius:4px;min-width:0}
+.hHouses button[aria-pressed=true]{background:#322d3a;border-color:var(--gold);color:var(--paper);box-shadow:inset 0 0 0 1px #926647}
+.hHouses img{width:44px;aspect-ratio:1;object-fit:contain;image-rendering:pixelated}
+.hHouses span{font-size:15px;line-height:1.07;overflow-wrap:anywhere;max-height:3.21em;overflow:hidden}
+.hDesign{padding:21px 24px;color:var(--lilac)}
+.hDesign h2{font-size:20px;gap:7px}
+.hTabs,.hInputs,.hCoords,.hTrait{display:grid;gap:10px;align-items:center}
+.hTabs{grid-template-columns:1fr 1fr}
+#houseMain .hTabs button{height:40px;font-size:18px}
+.hInputs{grid-template-columns:1.35fr 1fr;gap:14px;margin:17px 0}
+.hDesign label{display:grid;gap:5px;color:var(--lilac);font-size:16px;min-width:0}
+.hDesign input:not([type=range],[type=color]),.hDesign textarea,.hDesign select{
+ border:1px solid #626784;box-shadow:inset 0 2px #0d1021,0 1px #363a58;background:#14172e;
+ padding:6px 9px;font:500 16px/1.22 Pixel,system-ui;color:var(--paper);border-radius:4px;width:100%;min-width:0;height:35px}
+.hDesign :is(input,select,textarea):focus{outline:1px solid var(--gold);outline-offset:1px}
+.hDesign input[lang=zh]{font:15px system-ui}
+.hDesign textarea{height:auto;resize:vertical}
+.hDesign .hLine{min-height:31px}
+#hLayout,#hFacts{border-top:1px solid var(--line);padding-top:13px}
+#hLayers{display:grid;gap:5px;max-height:151px;overflow-y:auto;margin:9px 0;scrollbar-width:thin}
+.hLayer{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;background:#161932;border:1px solid #515675;border-radius:4px;min-width:0}
+.hLayer.chosen{border-color:#dcb26b;background:#292b47}
+.hLayer button{justify-content:start;min-width:0;gap:10px;padding:6px 10px;color:var(--light);font-size:16px}
+.hLayer button span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.hLayer img{width:32px;height:32px;object-fit:contain;background:#141729}
+.hLayer label{display:flex;align-items:center;gap:5px;padding-right:11px;cursor:pointer;font-size:15px}
+.hLayer input{accent-color:#ffce86}
+.hTools{gap:7px}
+#houseMain .hTools button{height:31px;flex:1;padding:0 7px;font-size:15px}
+#houseMain .hTools :is(#hUp,#hDown){flex:0 0 34px}
+.hSliders{display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;gap:11px 16px;margin:17px 0 14px}
+.hSliders output{color:var(--paper);width:4.1em;text-align:right}
+.hSliders input{width:100%;margin:0;accent-color:#f9c371;cursor:pointer}
+.hCoords{grid-template-columns:1fr 1fr 1fr auto;gap:11px}
+.hCoords label{display:flex;align-items:center;gap:8px}
+.hBg{margin-top:15px;flex-wrap:wrap}
+#hColors{gap:6px}
+#hColors button{width:24px;height:24px;border-radius:3px;border:2px solid #101225;box-shadow:0 0 0 1px #5e627e}
+#hColors button[aria-pressed=true]{box-shadow:0 0 0 2px var(--gold)}
+.hDesign .hSwatch{display:flex;cursor:pointer;border:1px solid #5e627e;background:#14172e;gap:7px;border-radius:4px;padding:3px 7px}
+#hColor{width:23px;height:24px;padding:0;background:none;border:none;cursor:pointer}
+#hHex{font:13px monospace;color:var(--paper)}
+.hTip,#hSource{font-size:14px;color:#b0b7db;line-height:1.28;margin:12px 0 0}
+.hCounts{grid-template-columns:1fr 1fr}
+.hTrait{grid-template-columns:1fr 1.2fr 83px 28px;gap:7px;margin-top:8px}
+.hTrait button{color:#ffb9ab;height:32px}
+.hTrait select{padding-inline:4px;font-size:14px}
+.hEffects{margin-top:16px;padding-top:11px;border-top:1px solid var(--line)}
+.hEffects a{font-size:15px;color:#9ce7c0}
+#hBonuses{margin:4px 0;display:grid;grid-template-columns:auto 1fr;gap:4px 15px;font-size:15px;line-height:1.26}
+#hBonuses dt:first-child{position:absolute;clip-path:inset(50%)}
+#hBonuses dd{margin:0;text-align:right;color:var(--paper)}
+#hBonuses dd:first-of-type{grid-column:1/-1;text-align:left;color:#ffda88;font-size:18px}
+.hButtons{gap:9px}
+#houseMain .hButtons button{height:42px;min-width:42px;font-size:19px}
+#houseMain .hButtons :is(#hSave,#hFinalize){flex:1}
+.hFoot{margin-top:15px}
+#hMessage{color:#ffdf9f;font-size:15px;line-height:1.3;overflow-wrap:anywhere}
+#hMessage:empty{display:none}
+#hMessage[role=alert]{color:#ffaca3}
+.houseMode #shelf{grid-template-columns:repeat(3,minmax(0,1fr))}
+.houseMode #shelf .metal{padding:6px;font-size:15px;overflow-wrap:anywhere}
+.houseMode .assetLinks{grid-template-columns:1fr 1fr}
+.houseMode .shelfFoot{justify-content:end}
+.houseMode .artPanel img{height:100%;object-fit:contain}
+.houseMode #hConfirm .revisionPair{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px auto}
+#hConfirm figure{margin:0;text-align:center}
+#hConfirm figcaption{margin-top:6px}
+@media(max-height:780px) and (min-width:943px){
+ .houseMode .shell{padding-top:12px}.houseMode .topbar{margin-bottom:15px;padding-bottom:13px}
+ .hDesign{padding:16px 21px}.hInputs{margin:12px 0}.hEffects{margin-top:10px;padding-top:8px}
+ .hSliders{gap:7px 11px;margin:12px 0}.hBg{margin-top:10px}.hFoot{margin-top:9px}
+}
+@media(max-width:1060px){.hHouses button{grid-template-columns:36px 1fr}.hHouses img{width:36px}.hHouses span{font-size:14px}}
+@media(max-width:942px){
+ .houseMode .shell{width:min(calc(100% - 36px),566px)}
+ #houseMain{grid-template-columns:minmax(0,1fr)}
+ .hPreview{position:relative;top:0;padding:14px}
+ .hStage{width:min(100%,52svh)}
+ .hDesign{padding:17px}
+}
+@media(max-width:520px){
+ .houseMode .shell{width:calc(100% - 24px);padding-top:12px}
+ .houseMode .topbar{margin-bottom:14px;row-gap:11px}
+ .houseMode .brand{font-size:16px;gap:4px}
+ .houseMode .brand span{width:23px;height:23px}
+ .houseMode #reference{padding-inline:7px}.houseMode #library span{display:none}
+ .hPreview,.hDesign{padding:13px}
+ .hBar>span{display:none}#hPng{margin-left:auto}
+ .hBar,.hTools,.hButtons,.hCoords,.hTabs{gap:6px}
+ .hHouses button{grid-template-columns:1fr;justify-items:center;text-align:center}
+ #houseMain .metal,#houseMain .hTools button{font-size:14px;padding-inline:6px}
+ #houseMain .hTools :is(#hUp,#hDown){flex-basis:24px}
+ #houseMain .hTabs button{font-size:15px}#houseMain .hButtons button{font-size:15px;min-width:30px}
+ .hInputs,.hSliders{gap:7px}
+ .hTrait{grid-template-columns:1fr 1fr 62px 20px;gap:4px}
+ #hColors{order:3;width:100%;justify-content:space-between}
+ .hCoords label{gap:3px}
+ .hDesign input:not([type=range],[type=color]),.hDesign select{padding-inline:5px;font-size:14px}
+}
+@media(max-width:380px){.hTools,.hButtons{flex-wrap:wrap}.hHouses span{font-size:13px}.hTabs [data-icon]{display:none}}
+
+#hMessage button{color:#acead6;text-decoration:underline}
+.hBar .metal:focus-visible,.hDesign .metal:focus-visible{outline-offset:1px}
+.hDesign :is(#hUndo,#hRedo,.hTools #hDown,.hTools #hUp){font-family:system-ui,sans-serif}
+#attributes dt,#attributes dd{min-width:0}
+.houseMode #assets .shelfHead{gap:10px}
+.houseMode #assets #shelf .metal{height:auto}
+.houseMode #hConfirm img{width:100%;max-width:180px;object-fit:contain}
+@media(max-width:430px){.houseMode .hSliders{gap:9px}.houseMode #houseMain .hTabs .metal{padding-inline:4px;font-size:14px}.houseMode #hGuide{padding-inline:6px}}

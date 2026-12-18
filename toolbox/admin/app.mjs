@@ -1,4 +1,4 @@
-import {assetKey, decorate, projectAsset, sharedPlan, traitMap} from './shared.mjs'
+import {assetKey, decorate, projectAsset, sharedPlan, traitMap} from './shared.mjs?v=house-01'
 import {initial} from './model.mjs'
 import { describe, hints, tagText, sections, mechanics, presetRows, provenance } from './presets.mjs'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from './ethers.min.js'
@@ -2288,7 +2288,7 @@ function assetDetail(){
       effect=Object.entries(active).filter(([,n])=>Number(n)>0).map(([field,n])=>describe(field,n)).join('、') || '无加成'
     }catch{effect='请检查草稿'}
   }
-  const info=Object.entries(t).map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join('')
+  const info=Object.entries(t).filter(([k])=>!showDraft||!bs.isTalent(k)).map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join('')
   return '<div class="asset-heading"><img src="'+esc(a.image)+'" alt=""><div><div class="asset-stamp">'+
     tag('Studio · v'+esc(a.revision))+' '+tag(esc(a.standard),'grey')+'</div><h2>'+esc(a.name)+
     '</h2><small>'+esc(a.collection)+' / '+esc(gen(a.generation))+' / #'+esc(a.id)+'</small>'+targetLinks(a)+'</div></div>'+
@@ -2299,7 +2299,7 @@ function assetDetail(){
     '<dl class="attributes">'+info+'</dl>'+
     (effect?'<p class="sub"><b>运营草稿</b>　'+esc(effect)+'</p>':'')+
     (genesis?'<div class="asset-actions">'+btn('editShared',row.c===7?'编辑关联动物配置':row.c===5?'编辑关联种子配置':'编辑运营配置','primary',a.key)+
-      (row.c!==7 ? btn('pullShared','按定稿预填', '',a.key):'')+'</div><p class="hint">保存部署草稿后，Studio 和 Editor 可读取运营属性。已部署轮次不受影响。</p>':
+      ([0,2,4,5,6,11,12].includes(row.c) ? btn('pullShared','按定稿预填', '',a.key):'')+'</div><p class="hint">保存部署草稿后，Studio 和 Editor 可读取运营属性。已部署轮次不受影响。</p>':
       '<p class="hint">后续世代的款式需在 NFT 管理中登记。</p>')
 }
 function studioPage(){
@@ -2340,7 +2340,7 @@ function pullOne(key){
   const replacement=projectAsset(structuredClone(draft),row,a)
   digest(replacement)
   editor('预填运营配置',notice('使用 '+esc(a.name)+' 的 Studio 定稿属性替换此款草稿中对应的机制字段。其他配置将保留。')+
-    dl(Object.entries(traitMap(a)).filter(([k])=>['Race','Climate','Effect','Bonus (bps)','Crop tags','Uses per fill','Well cost (bps)'].includes(k))),
+    dl(Object.entries(traitMap(a)).filter(([k])=>['Race','Climate','Crop tags','Uses per fill','Well cost (bps)'].includes(k))),
     ()=>{
       if(bs.get(key)?.revision!==a.revision)throw Error('已经收到新定稿，请重新核对')
       draft=replacement

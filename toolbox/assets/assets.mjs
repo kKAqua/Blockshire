@@ -3,8 +3,8 @@ const bs=window.BS
 await bs.ready
 const q=s=>document.querySelector(s)
 const grid=q('#grid'),detail=q('#detail'),dialog=q('#change'),form=q('#edit'),search=q('#search')
-const isCharacter=a=>a.collection==='GenesisCharacters'
-const fields={image:'卡面',portrait:'头像',sheet:'动作图集',front:'正面',side:'侧面',back:'背面'}
+const hasStudio=a=>['GenesisCharacters','Houses'].includes(a.collection)
+const fields={image:'卡面',source:'原始画稿',exterior:'独立建筑',portrait:'头像',sheet:'动作图集',front:'正面',side:'侧面',back:'背面'}
 const state={key:bs.selected||bs.list()[0].key, filter:bs.get(bs.selected)?.collection||'', rev:null}
 let editing, busy=false, timeout
 function toast(message){
@@ -76,11 +76,11 @@ function preview(){
   text.append(node('small',a.collection+' · #'+a.id+' · v'+a.revision),node('h2',label(a)),node('p',a.name+' · '+a.standard))
   title.append(icon(a.image,a.name),text);root.append(title)
   const actions=node('div','','buttons')
-  const edit=isCharacter(a)?assetLink('studio',key,draft?'继续设计':'角色设计','action primary'):button(draft?'继续草稿':'编辑素材',()=>openEdit(live,draft),'action primary')
+  const edit=hasStudio(a)?assetLink('studio',key,draft?'继续设计':a.collection==='Houses'?'房屋设计':'角色设计','action primary'):button(draft?'继续草稿':'编辑素材',()=>openEdit(live,draft),'action primary')
   if(a!==live){
     root.append(node('p','正在查看历史版。Editor 和 Dashboard 始终引用最新定稿。','warning'))
-    if(!isCharacter(a))actions.append(button('以此版编辑',()=>openEdit(live,{item:a,baseRevision:live.revision})))
-    else {edit.textContent='历史版本'; edit.href+='&library=1';actions.append(edit)}
+    if(!hasStudio(a))actions.append(button('以此版编辑',()=>openEdit(live,{item:a,baseRevision:live.revision})))
+    else {edit.textContent='历史版本'; edit.href+='&library=1&revision='+a.revision;actions.append(edit)}
   }else actions.append(edit)
   actions.append(assetLink('editor',key,'场景预览'),assetLink('admin',key,'运营配置'))
   root.append(actions)
@@ -94,7 +94,7 @@ function preview(){
   const gallery=node('div','','gallery')
   for(const [part,url] of Object.entries(media(a))){
     const ext=url.startsWith('data:image/webp')||/\.webp$/i.test(url)?'webp':'png'
-    const link=download(file+'-'+part+'.'+ext,url,fields[part]||part)
+    const link=download(file+'-'+part+'.'+ext,url,fields[part]||a.composition?.layers.find(l=>l.id===part)?.name||part)
     link.prepend(icon(url));gallery.append(link)
   }
   if(a.rawMotion)gallery.append(download(file+'-motion.json','data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(a.rawMotion,null,2)),'动作参数 ↓'))
@@ -103,7 +103,13 @@ function preview(){
   root.append(section('场景引用',scenes.length+' 个',usage,scenes.length>0))
   const sync=op?(op.revision===live.revision?'v'+op.revision:'源自 v'+op.revision+' · 待复核'):'尚未保存'
   root.append(section('运营草稿',sync,op?facts(op.attributes):node('p','在 Dashboard 保存 Genesis 部署草稿后，此处会显示相关配置。')))
-  root.append(section('定稿属性',a.metadata.attributes.length+' 项',facts(a.metadata.attributes),true))
+  const effect=bs.talent(key)
+  if(['GenesisCharacters','Houses','Farms','Wildlife'].includes(a.collection)){
+    const values=effect.list.map(t=>({trait_type:t.name,value:t.bps/100+'%'}))
+    root.append(section('天赋 · 只读',effect.saved?'Dashboard 草稿':'Dashboard 预设',values.length?facts(values):node('p','无加成'),true))
+  }
+  const listed=['GenesisCharacters','Houses','Farms','Wildlife'].includes(a.collection)?a.metadata.attributes.filter(t=>!bs.isTalent(t.trait_type)):a.metadata.attributes
+  root.append(section('定稿属性',listed.length+' 项',facts(listed),true))
   const opened=[...detail.querySelectorAll('details')].map(el=>el.open)
   if(detail.dataset.key===key)root.querySelectorAll('details').forEach((e,i)=>{if(i<opened.length)e.open=opened[i]})
   detail.dataset.key=key

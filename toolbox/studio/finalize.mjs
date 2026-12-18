@@ -1,3 +1,4 @@
+import {effects,tools} from './linked.mjs?v=house-01'
 import {describe,normalize,fresh,voidPreset,drakariPreset,lunariPreset,flugelPreset,vampirePreset,dwarfPreset,maridianPreset,wildkinPreset,floralisPreset,nivaraPreset} from './model.mjs'
 import {portrait} from './snapshot.mjs'
 import {generations,editionFor,tokenFor,draftKey,cleanName,backgroundOf} from './generations.mjs'
@@ -319,18 +320,8 @@ export function connectFinal({current,notify,load,legacy,study,timing}){
  }
  function linkedTools(id){
    const key=keyFor(id)
-   $('linkedAdmin').href=store.link('admin',key)
-   $('linkedEditor').href=store.link('editor',key)
-   const admin=store.read('admin')?.assets?.[key]
-   const attributes=admin?.attributes||store.get(key).metadata.attributes
-   const value=label=>attributes.find(t=>t.trait_type===label)?.value
-   const source=admin?'Draft':'Preset'
-   const effects=attributes.filter(t=>t.trait_type.endsWith(' (bps)')&&t.trait_type!=='Bonus (bps)'&&Number(t.value)>0)
-   const text=effects.length?effects.map(t=>t.trait_type.slice(0,-6)+' '+Number(t.value)/100+'%').join(' · '):
-     [value('Effect'),value('Bonus (bps)')!=null?Number(value('Bonus (bps)'))/100+'%':''].filter(Boolean).join(' ')
-   $('talentInfo').textContent=[source,text].filter(Boolean).join(' · ')
-   const scenes=store.read('editor')?.usage?.[key]||[]
-   $('sceneInfo').textContent=scenes.length?scenes.length+' linked · '+scenes.slice(0,2).join(' / ')+(scenes.length>2?' …':''):'Preview latest revision'
+   effects(key,$('attributes'),$('linkedAdmin'),$('talentInfo'))
+   tools(key,$('linkedEditor'))
  }
  let downloadEpoch=0
  function downloads(record){
@@ -401,7 +392,7 @@ export function connectFinal({current,notify,load,legacy,study,timing}){
  queueMicrotask(()=>{
    activate(true)
    refreshLibrary().catch(()=>{}).finally(()=>{
-     if(params.get('library')==='1'&&!document.querySelector('dialog[open]'))openLibrary()
+     if(params.get('library')==='1'&&!document.querySelector('dialog[open]')){openLibrary();if(params.has('revision'))display(token.id,Number(params.get('revision')))}
    })
  })
  sync.exportIdentity=()=>{
