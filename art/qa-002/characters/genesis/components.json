@@ -1,0 +1,581 @@
+{
+  "catalogVersion": 29,
+  "archive": "Genesis-Components-v29.zip",
+  "modules": [
+    {
+      "slot": "race",
+      "id": "RACE-01",
+      "name": "Human",
+      "folder": "Race/#1-Human",
+      "json": "Race/#1-Human/RACE-01-human.json"
+    },
+    {
+      "slot": "race",
+      "id": "RACE-02",
+      "name": "Elf",
+      "folder": "Race/#2-Elf",
+      "json": "Race/#2-Elf/RACE-02-elf.json"
+    },
+    {
+      "slot": "race",
+      "id": "RACE-13",
+      "name": "Aetherborn",
+      "folder": "Race/#13-Aetherborn",
+      "json": "Race/#13-Aetherborn/RACE-13-aetherborn.json"
+    },
+    {
+      "slot": "race",
+      "id": "RACE-03",
+      "name": "Drakari",
+      "folder": "Race/#3-Drakari",
+      "json": "Race/#3-Drakari/RACE-03-drakari.json"
+    },
+    {
+      "slot": "race",
+      "id": "RACE-04",
+      "name": "Lunari",
+      "folder": "Race/#4-Lunari",
+      "json": "Race/#4-Lunari/RACE-04-lunari.json"
+    },
+    {
+      "slot": "race",
+      "id": "RACE-05",
+      "name": "Flugel",
+      "folder": "Race/#5-Flugel",
+      "json": "Race/#5-Flugel/RACE-05-flugel.json"
+    },
+    {
+      "slot": "race",
+      "id": "RACE-06",
+      "name": "Vampire",
+      "folder": "Race/#6-Vampire",
+      "json": "Race/#6-Vampire/RACE-06-vampire.json"
+    },
+    {
+      "slot": "race",
+      "id": "RACE-07",
+      "name": "Dwarf",
+      "folder": "Race/#7-Dwarf",
+      "json": "Race/#7-Dwarf/RACE-07-dwarf.json"
+    },
+    {
+      "slot": "race",
+      "id": "RACE-08",
+      "name": "Maridian",
+      "folder": "Race/#8-Maridian",
+      "json": "Race/#8-Maridian/RACE-08-maridian.json"
+    },
+    {
+      "slot": "race",
+      "id": "RACE-09",
+      "name": "Wildkin",
+      "folder": "Race/#9-Wildkin",
+      "json": "Race/#9-Wildkin/RACE-09-wildkin.json"
+    },
+    {
+      "slot": "race",
+      "id": "RACE-10",
+      "name": "Floralis",
+      "folder": "Race/#10-Floralis",
+      "json": "Race/#10-Floralis/RACE-10-floralis.json"
+    },
+    {
+      "slot": "race",
+      "id": "RACE-12",
+      "name": "Nivara",
+      "folder": "Race/#12-Nivara",
+      "json": "Race/#12-Nivara/RACE-12-nivara.json"
+    },
+    {
+      "slot": "gender",
+      "id": "GENDER-01",
+      "name": "Male",
+      "folder": "Gender/#1-Male",
+      "json": "Gender/#1-Male/GENDER-01-male.json"
+    },
+    {
+      "slot": "gender",
+      "id": "GENDER-02",
+      "name": "Female",
+      "folder": "Gender/#2-Female",
+      "json": "Gender/#2-Female/GENDER-02-female.json"
+    },
+    {
+      "slot": "gender",
+      "id": "GENDER-03",
+      "name": "Neutral",
+      "folder": "Gender/#3-Neutral",
+      "json": "Gender/#3-Neutral/GENDER-03-neutral.json"
+    },
+    {
+      "slot": "skin",
+      "id": "SKIN-01",
+      "name": "Dusty rose",
+      "folder": "Skin/#1-DustyRose",
+      "json": "Skin/#1-DustyRose/SKIN-01-dusty-rose.json"
+    },
+    {
+      "slot": "skin",
+      "id": "SKIN-02",
+      "name": "Peach bloom",
+      "folder": "Skin/#2-PeachBloom",
+      "json": "Skin/#2-PeachBloom/SKIN-02-peach-bloom.json"
+    },
+    {
+      "slot": "skin",
+      "id": "SKIN-03",
+      "name": "Petal",
+      "folder": "Skin/#3-Petal",
+      "json": "Skin/#3-Petal/SKIN-03-petal.json"
+    },
+    {
+      "slot": "skin",
+      "id": "SKIN-04",
+      "name": "Umber",
+      "folder": "Skin/#4-Umber",
+      "json": "Skin/#4-Umber/SKIN-04-umber.json"
+    },
+    {
+      "slot": "skin",
+      "id": "SKIN-05",
+      "name": "Pure Black",
+      "folder": "Skin/#5-PureBlack",
+      "json": "Skin/#5-PureBlack/SKIN-05-pure-black.json"
+    },
+    {
+      "slot": "skin",
+      "id": "SKIN-06",
+      "name": "Ember",
+      "folder": "Skin/#6-Ember",
+      "json": "Skin/#6-Ember/SKIN-06-ember.json"
+    },
+    {
+      "slot": "hair",
+      "id": "HAIR-01",
+      "name": "Buzz Cut",
+      "folder": "Hair/#1-BuzzCut",
+      "json": "Hair/#1-BuzzCut/HAIR-01-buzz-cut.json"
+    },
+    {
+      "slot": "hair",
+      "id": "HAIR-02",
+      "name": "Twin Buns",
+      "folder": "Hair/#2-TwinBuns",
+      "json": "Hair/#2-TwinBuns/HAIR-02-twin-buns.json"
+    },
+    {
+      "slot": "hair",
+      "id": "HAIR-03",
+      "name": "Side Bangs",
+      "folder": "Hair/#3-SideBangs",
+      "json": "Hair/#3-SideBangs/HAIR-03-side-bangs.json"
+    },
+    {
+      "slot": "hair",
+      "id": "HAIR-04",
+      "name": "High Ponytail",
+      "folder": "Hair/#4-HighPonytail",
+      "json": "Hair/#4-HighPonytail/HAIR-04-high-ponytail.json"
+    },
+    {
+      "slot": "hair",
+      "id": "HAIR-05",
+      "name": "Bear Hood",
+      "folder": "Hair/#5-BearHood",
+      "json": "Hair/#5-BearHood/HAIR-05-bear-hood.json"
+    },
+    {
+      "slot": "hair",
+      "id": "HAIR-06",
+      "name": "Short Bob",
+      "folder": "Hair/#6-ShortBob",
+      "json": "Hair/#6-ShortBob/HAIR-06-short-bob.json"
+    },
+    {
+      "slot": "hair",
+      "id": "HAIR-07",
+      "name": "Long Blunt Bangs",
+      "folder": "Hair/#7-LongBluntBangs",
+      "json": "Hair/#7-LongBluntBangs/HAIR-07-long-blunt-bangs.json"
+    },
+    {
+      "slot": "hair",
+      "id": "HAIR-08",
+      "name": "Bald",
+      "folder": "Hair/#8-Bald",
+      "json": "Hair/#8-Bald/HAIR-08-bald.json"
+    },
+    {
+      "slot": "hair",
+      "id": "HAIR-09",
+      "name": "Full Beard",
+      "folder": "Hair/#9-FullBeard",
+      "json": "Hair/#9-FullBeard/HAIR-09-full-beard.json"
+    },
+    {
+      "slot": "hair",
+      "id": "HAIR-10",
+      "name": "Long Curls",
+      "folder": "Hair/#10-LongCurls",
+      "json": "Hair/#10-LongCurls/HAIR-10-long-curls.json"
+    },
+    {
+      "slot": "hair",
+      "id": "HAIR-11",
+      "name": "Short Curls",
+      "folder": "Hair/#11-ShortCurls",
+      "json": "Hair/#11-ShortCurls/HAIR-11-short-curls.json"
+    },
+    {
+      "slot": "dye",
+      "id": "DYE-01",
+      "name": "Pewter",
+      "folder": "HairColor/#1-Pewter",
+      "json": "HairColor/#1-Pewter/DYE-01-pewter.json"
+    },
+    {
+      "slot": "dye",
+      "id": "DYE-02",
+      "name": "Black plum",
+      "folder": "HairColor/#2-BlackPlum",
+      "json": "HairColor/#2-BlackPlum/DYE-02-black-plum.json"
+    },
+    {
+      "slot": "dye",
+      "id": "DYE-03",
+      "name": "Chestnut",
+      "folder": "HairColor/#3-Chestnut",
+      "json": "HairColor/#3-Chestnut/DYE-03-chestnut.json"
+    },
+    {
+      "slot": "dye",
+      "id": "DYE-04",
+      "name": "Ember",
+      "folder": "HairColor/#4-Ember",
+      "json": "HairColor/#4-Ember/DYE-04-ember.json"
+    },
+    {
+      "slot": "dye",
+      "id": "DYE-05",
+      "name": "Honey",
+      "folder": "HairColor/#5-Honey",
+      "json": "HairColor/#5-Honey/DYE-05-honey.json"
+    },
+    {
+      "slot": "dye",
+      "id": "DYE-06",
+      "name": "Jade",
+      "folder": "HairColor/#6-Jade",
+      "json": "HairColor/#6-Jade/DYE-06-jade.json"
+    },
+    {
+      "slot": "dye",
+      "id": "DYE-07",
+      "name": "Sky",
+      "folder": "HairColor/#7-Sky",
+      "json": "HairColor/#7-Sky/DYE-07-sky.json"
+    },
+    {
+      "slot": "dye",
+      "id": "DYE-08",
+      "name": "Orchid",
+      "folder": "HairColor/#8-Orchid",
+      "json": "HairColor/#8-Orchid/DYE-08-orchid.json"
+    },
+    {
+      "slot": "dye",
+      "id": "DYE-09",
+      "name": "Custom",
+      "folder": "HairColor/#9-Custom",
+      "json": "HairColor/#9-Custom/DYE-09-custom.json"
+    },
+    {
+      "slot": "dye",
+      "id": "DYE-10",
+      "name": "Gold",
+      "folder": "HairColor/#10-Gold",
+      "json": "HairColor/#10-Gold/DYE-10-gold.json"
+    },
+    {
+      "slot": "dye",
+      "id": "DYE-11",
+      "name": "Silver White",
+      "folder": "HairColor/#11-SilverWhite",
+      "json": "HairColor/#11-SilverWhite/DYE-11-silver-white.json"
+    },
+    {
+      "slot": "dye",
+      "id": "DYE-12",
+      "name": "Frost",
+      "folder": "HairColor/#12-Frost",
+      "json": "HairColor/#12-Frost/DYE-12-frost.json"
+    },
+    {
+      "slot": "eyes",
+      "id": "EYES-01",
+      "name": "Blank",
+      "folder": "Eyes/#1-Blank",
+      "json": "Eyes/#1-Blank/EYES-01-blank.json"
+    },
+    {
+      "slot": "eyes",
+      "id": "EYES-02",
+      "name": "Sweet",
+      "folder": "Eyes/#2-Sweet",
+      "json": "Eyes/#2-Sweet/EYES-02-sweet.json"
+    },
+    {
+      "slot": "eyes",
+      "id": "EYES-03",
+      "name": "Cute",
+      "folder": "Eyes/#3-Cute",
+      "json": "Eyes/#3-Cute/EYES-03-cute.json"
+    },
+    {
+      "slot": "eyes",
+      "id": "EYES-04",
+      "name": "Angry",
+      "folder": "Eyes/#4-Angry",
+      "json": "Eyes/#4-Angry/EYES-04-angry.json"
+    },
+    {
+      "slot": "eyes",
+      "id": "EYES-05",
+      "name": "Glowing Eyes",
+      "folder": "Eyes/#5-GlowingEyes",
+      "json": "Eyes/#5-GlowingEyes/EYES-05-glowing-eyes.json"
+    },
+    {
+      "slot": "mouth",
+      "id": "MOUTH-01",
+      "name": "Flat",
+      "folder": "Mouth/#1-Flat",
+      "json": "Mouth/#1-Flat/MOUTH-01-flat.json"
+    },
+    {
+      "slot": "mouth",
+      "id": "MOUTH-02",
+      "name": "Dot",
+      "folder": "Mouth/#2-Dot",
+      "json": "Mouth/#2-Dot/MOUTH-02-dot.json"
+    },
+    {
+      "slot": "mouth",
+      "id": "MOUTH-03",
+      "name": "Mustache",
+      "folder": "Mouth/#3-Mustache",
+      "json": "Mouth/#3-Mustache/MOUTH-03-mustache.json"
+    },
+    {
+      "slot": "mouth",
+      "id": "MOUTH-04",
+      "name": "Wicked",
+      "folder": "Mouth/#4-Wicked",
+      "json": "Mouth/#4-Wicked/MOUTH-04-wicked.json"
+    },
+    {
+      "slot": "mouth",
+      "id": "MOUTH-05",
+      "name": "Drool",
+      "folder": "Mouth/#5-Drool",
+      "json": "Mouth/#5-Drool/MOUTH-05-drool.json"
+    },
+    {
+      "slot": "mouth",
+      "id": "MOUTH-06",
+      "name": "Bunny Teeth",
+      "folder": "Mouth/#6-BunnyTeeth",
+      "json": "Mouth/#6-BunnyTeeth/MOUTH-06-bunny-teeth.json"
+    },
+    {
+      "slot": "mouth",
+      "id": "MOUTH-07",
+      "name": "Smile",
+      "folder": "Mouth/#7-Smile",
+      "json": "Mouth/#7-Smile/MOUTH-07-smile.json"
+    },
+    {
+      "slot": "mouth",
+      "id": "MOUTH-08",
+      "name": "Twin Fangs",
+      "folder": "Mouth/#8-TwinFangs",
+      "json": "Mouth/#8-TwinFangs/MOUTH-08-twin-fangs.json"
+    },
+    {
+      "slot": "iris",
+      "id": "EYE-01",
+      "name": "Midnight",
+      "folder": "EyeColor/#1-Midnight",
+      "json": "EyeColor/#1-Midnight/EYE-01-midnight.json"
+    },
+    {
+      "slot": "iris",
+      "id": "EYE-02",
+      "name": "Olive",
+      "folder": "EyeColor/#2-Olive",
+      "json": "EyeColor/#2-Olive/EYE-02-olive.json"
+    },
+    {
+      "slot": "iris",
+      "id": "EYE-03",
+      "name": "Sapphire",
+      "folder": "EyeColor/#3-Sapphire",
+      "json": "EyeColor/#3-Sapphire/EYE-03-sapphire.json"
+    },
+    {
+      "slot": "iris",
+      "id": "EYE-04",
+      "name": "Emerald",
+      "folder": "EyeColor/#4-Emerald",
+      "json": "EyeColor/#4-Emerald/EYE-04-emerald.json"
+    },
+    {
+      "slot": "iris",
+      "id": "EYE-05",
+      "name": "Amber",
+      "folder": "EyeColor/#5-Amber",
+      "json": "EyeColor/#5-Amber/EYE-05-amber.json"
+    },
+    {
+      "slot": "iris",
+      "id": "EYE-06",
+      "name": "Ruby",
+      "folder": "EyeColor/#6-Ruby",
+      "json": "EyeColor/#6-Ruby/EYE-06-ruby.json"
+    },
+    {
+      "slot": "iris",
+      "id": "EYE-07",
+      "name": "Violet",
+      "folder": "EyeColor/#7-Violet",
+      "json": "EyeColor/#7-Violet/EYE-07-violet.json"
+    },
+    {
+      "slot": "iris",
+      "id": "EYE-08",
+      "name": "Ice Blue",
+      "folder": "EyeColor/#8-IceBlue",
+      "json": "EyeColor/#8-IceBlue/EYE-08-ice-blue.json"
+    },
+    {
+      "slot": "outfit",
+      "id": "OUTFIT-01",
+      "name": "Maid Dress",
+      "folder": "Outfit/#1-MaidDress",
+      "json": "Outfit/#1-MaidDress/OUTFIT-01-maid-dress.json"
+    },
+    {
+      "slot": "outfit",
+      "id": "OUTFIT-02",
+      "name": "Overalls",
+      "folder": "Outfit/#2-Overalls",
+      "json": "Outfit/#2-Overalls/OUTFIT-02-overalls.json"
+    },
+    {
+      "slot": "outfit",
+      "id": "OUTFIT-03",
+      "name": "Farmer",
+      "folder": "Outfit/#3-Farmer",
+      "json": "Outfit/#3-Farmer/OUTFIT-03-farmer.json"
+    },
+    {
+      "slot": "outfit",
+      "id": "OUTFIT-04",
+      "name": "Fairy Dress",
+      "folder": "Outfit/#4-FairyDress",
+      "json": "Outfit/#4-FairyDress/OUTFIT-04-fairy-dress.json"
+    },
+    {
+      "slot": "outfit",
+      "id": "OUTFIT-05",
+      "name": "Grand Robe",
+      "folder": "Outfit/#5-GrandRobe",
+      "json": "Outfit/#5-GrandRobe/OUTFIT-05-grand-robe.json"
+    },
+    {
+      "slot": "outfit",
+      "id": "OUTFIT-06",
+      "name": "Dragonscale Armor",
+      "folder": "Outfit/#6-DragonscaleArmor",
+      "json": "Outfit/#6-DragonscaleArmor/OUTFIT-06-dragonscale-armor.json"
+    },
+    {
+      "slot": "outfit",
+      "id": "OUTFIT-07",
+      "name": "Moon Silk",
+      "folder": "Outfit/#7-MoonSilk",
+      "json": "Outfit/#7-MoonSilk/OUTFIT-07-moon-silk.json"
+    },
+    {
+      "slot": "outfit",
+      "id": "OUTFIT-08",
+      "name": "High Collar Cloak",
+      "folder": "Outfit/#8-HighCollarCloak",
+      "json": "Outfit/#8-HighCollarCloak/OUTFIT-08-high-collar-cloak.json"
+    },
+    {
+      "slot": "outfit",
+      "id": "OUTFIT-09",
+      "name": "Shell Bikini",
+      "folder": "Outfit/#9-ShellBikini",
+      "json": "Outfit/#9-ShellBikini/OUTFIT-09-shell-bikini.json"
+    },
+    {
+      "slot": "outfit",
+      "id": "OUTFIT-10",
+      "name": "Leaf Dress",
+      "folder": "Outfit/#10-LeafDress",
+      "json": "Outfit/#10-LeafDress/OUTFIT-10-leaf-dress.json"
+    },
+    {
+      "slot": "outfit",
+      "id": "OUTFIT-11",
+      "name": "Snow Robe",
+      "folder": "Outfit/#11-SnowRobe",
+      "json": "Outfit/#11-SnowRobe/OUTFIT-11-snow-robe.json"
+    },
+    {
+      "slot": "hat",
+      "id": "HAT-01",
+      "name": "Golden Eggshell",
+      "folder": "Headwear/#1-GoldenEggshell",
+      "json": "Headwear/#1-GoldenEggshell/HAT-01-golden-eggshell.json"
+    },
+    {
+      "slot": "hat",
+      "id": "HAT-02",
+      "name": "Snowflake",
+      "folder": "Headwear/#2-Snowflake",
+      "json": "Headwear/#2-Snowflake/HAT-02-snowflake.json"
+    },
+    {
+      "slot": "hat",
+      "id": "HAT-03",
+      "name": "Crescent",
+      "folder": "Headwear/#3-Crescent",
+      "json": "Headwear/#3-Crescent/HAT-03-crescent.json"
+    },
+    {
+      "slot": "hat",
+      "id": "HAT-04",
+      "name": "Halo",
+      "folder": "Headwear/#4-Halo",
+      "json": "Headwear/#4-Halo/HAT-04-halo.json"
+    },
+    {
+      "slot": "hat",
+      "id": "HAT-05",
+      "name": "Flower Crown",
+      "folder": "Headwear/#5-FlowerCrown",
+      "json": "Headwear/#5-FlowerCrown/HAT-05-flower-crown.json"
+    },
+    {
+      "slot": "race",
+      "id": "RACE-11",
+      "name": "Automata",
+      "folder": "Race/#11-Automata",
+      "json": "Race/#11-Automata/RACE-11-automata.json",
+      "fixed": true
+    }
+  ]
+}

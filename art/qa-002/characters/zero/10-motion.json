@@ -1,0 +1,395 @@
+{
+  "width": 400,
+  "height": 232,
+  "transparent": true,
+  "rows": [
+    "front",
+    "left",
+    "back",
+    "right"
+  ],
+  "columns": [
+    "idle-1",
+    "idle-2",
+    "walk-1",
+    "walk-2",
+    "walk-3",
+    "walk-4",
+    "walk-5",
+    "walk-6",
+    "walk-7",
+    "walk-8"
+  ],
+  "frames": [
+    {
+      "direction": "front",
+      "name": "idle-1",
+      "x": 0,
+      "y": 0,
+      "w": 40,
+      "h": 58,
+      "durationMs": 390
+    },
+    {
+      "direction": "front",
+      "name": "idle-2",
+      "x": 40,
+      "y": 0,
+      "w": 40,
+      "h": 58,
+      "durationMs": 390
+    },
+    {
+      "direction": "front",
+      "name": "walk-1",
+      "x": 80,
+      "y": 0,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "front",
+      "name": "walk-2",
+      "x": 120,
+      "y": 0,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "front",
+      "name": "walk-3",
+      "x": 160,
+      "y": 0,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "front",
+      "name": "walk-4",
+      "x": 200,
+      "y": 0,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "front",
+      "name": "walk-5",
+      "x": 240,
+      "y": 0,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "front",
+      "name": "walk-6",
+      "x": 280,
+      "y": 0,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "front",
+      "name": "walk-7",
+      "x": 320,
+      "y": 0,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "front",
+      "name": "walk-8",
+      "x": 360,
+      "y": 0,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "left",
+      "name": "idle-1",
+      "x": 0,
+      "y": 58,
+      "w": 40,
+      "h": 58,
+      "durationMs": 390
+    },
+    {
+      "direction": "left",
+      "name": "idle-2",
+      "x": 40,
+      "y": 58,
+      "w": 40,
+      "h": 58,
+      "durationMs": 390
+    },
+    {
+      "direction": "left",
+      "name": "walk-1",
+      "x": 80,
+      "y": 58,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "left",
+      "name": "walk-2",
+      "x": 120,
+      "y": 58,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "left",
+      "name": "walk-3",
+      "x": 160,
+      "y": 58,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "left",
+      "name": "walk-4",
+      "x": 200,
+      "y": 58,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "left",
+      "name": "walk-5",
+      "x": 240,
+      "y": 58,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "left",
+      "name": "walk-6",
+      "x": 280,
+      "y": 58,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "left",
+      "name": "walk-7",
+      "x": 320,
+      "y": 58,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "left",
+      "name": "walk-8",
+      "x": 360,
+      "y": 58,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "back",
+      "name": "idle-1",
+      "x": 0,
+      "y": 116,
+      "w": 40,
+      "h": 58,
+      "durationMs": 390
+    },
+    {
+      "direction": "back",
+      "name": "idle-2",
+      "x": 40,
+      "y": 116,
+      "w": 40,
+      "h": 58,
+      "durationMs": 390
+    },
+    {
+      "direction": "back",
+      "name": "walk-1",
+      "x": 80,
+      "y": 116,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "back",
+      "name": "walk-2",
+      "x": 120,
+      "y": 116,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "back",
+      "name": "walk-3",
+      "x": 160,
+      "y": 116,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "back",
+      "name": "walk-4",
+      "x": 200,
+      "y": 116,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "back",
+      "name": "walk-5",
+      "x": 240,
+      "y": 116,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "back",
+      "name": "walk-6",
+      "x": 280,
+      "y": 116,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "back",
+      "name": "walk-7",
+      "x": 320,
+      "y": 116,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "back",
+      "name": "walk-8",
+      "x": 360,
+      "y": 116,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "right",
+      "name": "idle-1",
+      "x": 0,
+      "y": 174,
+      "w": 40,
+      "h": 58,
+      "durationMs": 390
+    },
+    {
+      "direction": "right",
+      "name": "idle-2",
+      "x": 40,
+      "y": 174,
+      "w": 40,
+      "h": 58,
+      "durationMs": 390
+    },
+    {
+      "direction": "right",
+      "name": "walk-1",
+      "x": 80,
+      "y": 174,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "right",
+      "name": "walk-2",
+      "x": 120,
+      "y": 174,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "right",
+      "name": "walk-3",
+      "x": 160,
+      "y": 174,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "right",
+      "name": "walk-4",
+      "x": 200,
+      "y": 174,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "right",
+      "name": "walk-5",
+      "x": 240,
+      "y": 174,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "right",
+      "name": "walk-6",
+      "x": 280,
+      "y": 174,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "right",
+      "name": "walk-7",
+      "x": 320,
+      "y": 174,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    },
+    {
+      "direction": "right",
+      "name": "walk-8",
+      "x": 360,
+      "y": 174,
+      "w": 40,
+      "h": 58,
+      "travelPixels": 7.75
+    }
+  ],
+  "cell": [
+    40,
+    58
+  ],
+  "anchor": [
+    20,
+    57
+  ],
+  "cycle": 62,
+  "filename": "10-sheet.png"
+}
