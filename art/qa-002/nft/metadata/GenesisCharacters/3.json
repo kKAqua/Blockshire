@@ -77,15 +77,15 @@
     },
     {
       "trait_type": "Effect",
-      "value": "None"
+      "value": "Lucky harvest"
     },
     {
       "trait_type": "Bonus (bps)",
-      "value": 0
+      "value": 500
     },
     {
       "trait_type": "Condition",
-      "value": "No active bonus"
+      "value": "Chance of one extra unit from a surviving harvest, locked at sowing"
     }
   ],
   "background_color": "a88aba",

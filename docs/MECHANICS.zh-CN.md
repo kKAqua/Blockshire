@@ -6,7 +6,7 @@
 
 **QA-002 · 2026-12-19 独立管理后台**　[配置与权限](#admin-dashboard) · [机制预设](#dashboard-presets) · [管理接口](#s43) · [验证结果](#qa002-tests)
 
-**QA-002 · 2026-12-19 天赋管理**　[开放前的配置](#live-talents) · [种族与款式示例](#talent-example) · [读取玩家加成](#onchain-traits)
+**QA-002 · 2026-12-19 天赋管理**　[开放前的配置](#live-talents) · [种族与款式示例](#talent-example) · [读取玩家加成](#onchain-traits) · [13 项天赋与结算](#s31) · [昼夜生长](#night-growth)
 
 **QA-002 · 2026-12-19 创世角色定稿**　[13 位始祖](#s08) · [发型与五官](#genesis-appearance) · [服饰、头饰与背景色](#genesis-equipment) · [卡面与动作素材](../art/qa-002/characters/genesis/README.md)
 
@@ -115,7 +115,7 @@ Blockshire 把人物、房屋、农场和宠物放进玩家的钱包。每个种
 
 已定规则指项目已选定的产品约束。标有“提案”或“示例”的整张表及公式用于测试平衡，发布前可调整。尚缺参数的功能以“待定”标明。第 32–56 节列明已验证的功能与测试条件。
 
-**增补范围**　激活、NFT 发行、资产、生产、照料与侦察按 [QA-002 合约 7ef906c](https://github.com/kKAqua/Blockshire/tree/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/src) 说明。[每日委托](#tavern-requests)与 SEED 发行以 [QA-002 新版合约](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/GenesisAssets.sol)为准。浏览器试玩使用本地计时和示例资产。已部署的 QA-001 仍按原合约运行，见[第 53–56 节](#s53)。[增补前的白皮书](https://github.com/kKAqua/Blockshire/blob/44f4e2bd2272e05474af19202722dbff4d1bc206/docs/MECHANICS.zh-CN.md)保留原周期、报价和全部算例。
+**增补范围**　激活、NFT 发行、资产、生产、照料与侦察按 [QA-002 合约 308d2d9](https://github.com/kKAqua/Blockshire/tree/308d2d9e79bde342933e20e26b80451f261a8147/contracts/src) 说明。[每日委托](#tavern-requests)与 SEED 发行以 [QA-002 新版合约](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/GenesisAssets.sol)为准。浏览器试玩使用本地计时和示例资产。已部署的 QA-001 仍按原合约运行，见[第 53–56 节](#s53)。[增补前的白皮书](https://github.com/kKAqua/Blockshire/blob/44f4e2bd2272e05474af19202722dbff4d1bc206/docs/MECHANICS.zh-CN.md)保留原周期、报价和全部算例。
 
 > 测试网络为 Base Sepolia，入场使用模拟币。分钟数按每块 2 秒估算，结算以区块为准。
 
@@ -260,13 +260,15 @@ SEED 是结算币。种子与收获物使用不同的道具 ID。野生怪物是
 
 ### QA-002 · 哪些属性决定游戏结果
 
-**单件资产有哪些加成？** 调用该系列的 `traits(tokenId)`，或统一调用 `Genesis.assetTraits(collection, tokenId)`。返回类别、世代号、世代标签、款式 ID、类型或物种与气候。完整加成见 `bonuses`，包括生长、首次浇水、施肥、海岸生长、驯服与宠物增幅。对角色、房屋、农场和宠物，`effect` 与 `bonusBps` 只预览首个非零效果。1,000 基点等于 10%。未铸造或已销毁的 ERC-721 查询会回滚。已登记的 ERC-1155 类型即使流通量为零也能查。
+**单件资产有哪些加成？** 调用该系列的 `traits(tokenId)`，或统一调用 `Genesis.assetTraits(collection, tokenId)`。返回类别、世代号、世代标签、款式 ID、类型或物种与气候。`bonuses` 给出生长、首次浇水、施肥、海岸生长、驯服与宠物增幅。`special` 依次给出热带生长、幸运收获、遭遇加成、夜间生长、花卉生长、工具减损和寒带生长。对角色、房屋、农场和宠物，`effect` 与 `bonusBps` 只预览首个非零效果。1,000 基点等于 10%。未铸造或已销毁的 ERC-721 查询会回滚。已登记的 ERC-1155 类型即使流通量为零也能查。
 
 **当前玩家实际生效多少？** 调用 `Homestead.activeEffects(player)`，依次获得生长倍率、已计入生长倍率的宠物贡献、首次浇水进度、施肥进度和驯服倍率，单位均为基点。生长和驯服倍率包含 10,000 的基数。单块田地能否继续照料须结合 `inspect` 判断。例如，Marina 固有海岸生长加成为 1,200 基点。无宠物和其他加成时，在平原装配她的生长倍率为 10,000，换到海岸则为 11,200。
 
+查询带条件的天赋时，从 `Homestead.talentLogic()` 取得本轮结算合约。`activeAt(player,revision)` 返回七项合计。`ratesAt(player,crop,revision)` 返回包含基础倍率、装备、宠物和作物标签的白天与夜间速度。新播种可用当前 `TalentBook.revision()`，已播种地块用 `inspect` 返回的 `talentVersion`。实际进度、成熟区块以地块结果为准。
+
 | 需要确认的属性 | 链上依据 |
 |---|---|
-| 角色身份、世代、种族、当前装配 | `GenesisCharacters.identity`、`Homestead.raceName`、`equipped` 与 `raceOf`。13 位创世角色中已有 [6 项天赋](#s31)生效。 |
+| 角色身份、世代、种族、当前装配 | `GenesisCharacters.identity`、`Homestead.raceName`、`equipped` 与 `raceOf`。13 位创世角色的[原定天赋](#s31)均已生效。 |
 | 房屋或农场、世代、气候 | `Homestead.propertyInfo(kind, id)`。农场气候决定适种与适养范围。 |
 | 种价、成熟期、补水间隔、饲料与周期 | `Homestead.crops`、`duration`、`waterInterval` 及 `Wildlife.breeds`、`cycle`、`feedInterval`。 |
 | 耗水与工具 | 种子、动物的 `waterCapacity`、`waterPerBlock`，工具的 `wellCostBps`、`usesPerFill`。实际余量读取 [Workshop](#well)。 |
@@ -315,7 +317,7 @@ Genesis 所有者可用 `setBaseURI(collection, uri)` 单独更新一个系列�
 
 ### 开放铸造前，管理员先确认属性
 
-Genesis 和后续世代都先登记初值，再向玩家开放。新轮次的 Genesis 草案初始为空。管理员可以用[初始配置示例](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/config/genesis.example.json)作为起点，核对角色种族与天赋、房屋和农场加成、气候、宠物增益、作物与动物参数、耗水量及道具效果。确认时按整份配置的链上摘要登记。下一代可逐款登记。
+Genesis 和后续世代都先登记初值，再向玩家开放。新轮次的 Genesis 草案初始为空。管理员可以用[初始配置示例](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/config/genesis.example.json)作为起点，核对角色种族与天赋、房屋和农场加成、气候、宠物增益、作物与动物参数、耗水量及道具效果。确认时按整份配置的链上摘要登记。下一代可逐款登记。
 
 **天赋可在铸造后增加、调低或停用，已铸造的 NFT 也会生效。** 这项管理权限不会变更持有人、世代、款式、种族、发行上限或合法铸造来源。持有人交易前可查看当前天赋和变更记录。抽取已经确定的款式保持原样，领取后按现行天赋使用。
 
@@ -335,21 +337,21 @@ Genesis 和后续世代都先登记初值，再向玩家开放。新轮次的 Ge
 
 每项天赋独立判断。**款式设置优先，其次是种族设置，最后取该款登记初值。** 同一项只采用一个值。Aqua 原有的生长加成在上表各步均保留。款式按系列、世代、款式 ID 指定，同款所有副本一起变化。种族规则适用于过去和未来各代的同族角色。不同种族互不影响。
 
-**什么时候生效？** 当前天赋和装配数值在交易确认后更新。每块地在播种时记住天赋版本，直到本轮结束。换装或转移宠物时先按原装备结算已走过的区块。首次浇水、施肥和驯服按操作时的配置计算。已投喂的随机请求沿用提交时的成功率。
+**什么时候生效？** 当前天赋和装配数值在交易确认后更新。每块地在播种时记住天赋版本，直到本轮结束。换装或转移宠物时先按原装备结算已走过的区块。首次浇水、施肥和驯服按操作时的配置计算。已投喂的随机请求沿用提交时的成功率。 幸运收获在播种时锁定，遭遇率在侦察时锁定，工具损耗在成功使用时结算。
 
-可组合的六项效果见[第 31 节](#s31)。增加全新判定逻辑仍需实现相应的合约规则。合约内置 JSON 随查询更新，外部文件需重新导出发布。详见[管理与前端接口](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/TALENTS.md)。
+可组合的 13 项效果见[第 31 节](#s31)。增加全新判定逻辑仍需实现相应的合约规则。合约内置 JSON 随查询更新，外部文件需重新导出发布。详见[管理与前端接口](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/TALENTS.md)。
 
 <a id="admin-dashboard"></a>
 
 ### 独立管理后台与管理员权限
 
-[后台源码和使用说明](https://github.com/kKAqua/Blockshire/blob/8eb2cbb72b91ce3748b9969ed56d3eb3c9c24204/contracts/admin/README.md) · [English](MECHANICS.en.md#admin-dashboard) · [合约接口](#s43)
+[后台源码和使用说明](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/admin/README.md) · [English](MECHANICS.en.md#admin-dashboard) · [合约接口](#s43)
 
 管理后台独立于玩家页面。打开时使用本地沙盒，展示六个系列的 92 款 Genesis 资产和示例余额。刷新页面会清空模拟操作。游戏合约独立运行，玩家无需经过后台。
 
 <a id="dashboard-presets"></a>
 
-**后台默认预设**　沙盒和部署草稿打开时载入[完整建议配置](https://github.com/kKAqua/Blockshire/blob/8eb2cbb72b91ce3748b9969ed56d3eb3c9c24204/contracts/config/genesis.dashboard.json)，保留 79 款原值，并为 7 位角色、3 款房屋、3 款农场补上现有合约支持的加成。在「机制预设」查看单件效果、配方与限制，点「建议值」只看这 13 款。角色原提案仍见[第 31 节](#s31)。例如 Kael 在这份配置中拥有全作物生长 +2% 和海岸额外 +8%，热带标签效果仍待实现。
+**后台默认预设**　沙盒和部署草稿载入[完整建议配置](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/config/genesis.dashboard.json)。两套配置均保留 13 位角色的[原定天赋](#s31)和相同作物标签。92 款中 86 款沿用原定参数。「建议值」仅列出 3 款房屋和 3 款农场。可在「Genesis 配置」编辑初值与种子标签。后续世代先登记款式，再到「天赋管理」按种族或单款追加效果，核对后开放铸造。
 
 | 资产 | 建议配置中的效果 |
 |---|---|
@@ -357,7 +359,7 @@ Genesis 和后续世代都先登记初值，再向玩家开放。新轮次的 Ge
 | 翠绿平原、阳光海岸、霜雪高地 | 依次为施肥效果 +5%、海岸作物生长 +2%、驯服概率相对 +5% |
 | [肥料、饲料、水壶、水桶](#genesis-inventory) | 沿用原值。施肥增加 20% 进度，饲料缩短 20% 周期，水壶取水 10% 浇 3 格，水桶取水 20% 补 1 槽 |
 
-例如单独装配小木屋时，首次浇水的基础进度由 10% 提高到 10.5%。「Genesis 配置」可以载入[原始示例](https://github.com/kKAqua/Blockshire/blob/8eb2cbb72b91ce3748b9969ed56d3eb3c9c24204/contracts/config/genesis.example.json)。两个方案使用相同的发行规则，建议版的 [13 份展示文件](../art/qa-002/nft/presets/dashboard.json)单独保存。链上模式以本轮定稿和最新天赋为准。
+例如单独装配小木屋时，首次浇水的基础进度由 10% 提高到 10.5%。「Genesis 配置」可以载入[原始示例](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/config/genesis.example.json)。两个方案使用相同的发行规则，建议版的 [6 份展示文件](../art/qa-002/nft/presets/dashboard.json)单独保存。链上模式以本轮定稿和最新天赋为准。
 
 **开放前**　管理员可以在「Genesis 配置」调整初始天赋、气候、生产周期、耗水和工具参数，核对摘要，导出 genesis.json。新一轮部署由 Genesis 所有者提交和确认这份配置。确认后可以复制到下一轮。已开放轮次的加成用[动态天赋](#live-talents)调整。
 
@@ -395,7 +397,7 @@ Genesis 和后续世代都先登记初值，再向玩家开放。新轮次的 Ge
 
 | 环节 | 管理者设置 | 默认及边界 |
 |---|---|---|
-| 款式与加成 | `AttributeRegistry` 登记初值，`TalentBook` 按种族或单款增删天赋 | 角色、房屋、农场可配置六项，宠物仅支持生长。已铸造的旧代同样可调。 |
+| 款式与加成 | 在 `GenesisPlan` 与 `AttributeRegistry` 登记初值，通过 `TalentBook` 按种族或款式增删天赋 | 角色、房屋、农场均可组合 13 项。宠物支持基础生长和七项条件天赋。可调整已铸造资产。 |
 | 发行 | `MintController.configure` 设置开关、累计上限、单钱包上限、总量冻结 | 公开铸造默认关闭。两种上限为 0 都表示不限。冻结后不可改总量。 |
 | 触发条件 | 区块范围、世界日、激活时长、冷却、季节、昼夜、天气、气候、装备世代、种族、收获、作物、动物、指定宠物和资产余额 | `TriggerRegistry` 逐项判定。未设条件放行，已设项目全部满足。同一组选项中任一匹配即可。 |
 | 单份配方 | SEED 和本轮 NFT，最多 16 项 | 空配方免费。代币或 NFT 扣取失败，整笔回滚。 |
@@ -404,7 +406,7 @@ Genesis 和后续世代都先登记初值，再向玩家开放。新轮次的 Ge
 
 当触发条件要求持有生产物资或道具时，需同时指定合约地址、编号和最低数量。例如小麦使用 Farm #4000，饲料使用 Items #7001。地址和编号不匹配时，合约拒绝保存这条条件。
 
-[发行与管理接口](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/GENERATIONS.md) · [前端查询](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/scripts/generations.mjs)
+[发行与管理接口](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/GENERATIONS.md) · [前端查询](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/scripts/generations.mjs)
 
 > 装配可跨代组合，例如 Genesis 角色 #2、二代房屋、Genesis 平原农场和三只不同世代的宠物。
 
@@ -428,19 +430,19 @@ Genesis 共有 13 位始祖，其中 5 位男性，6 位女性，另有中性的
 |---|---|---|---|---|---|---|
 | 0 | [Aqua](../art/qa-002/nft/metadata/GenesisCharacters/0.json) | Human | Male | Petal | 全作物速度 +5% | 已实现 |
 | 1 | [Elowen](../art/qa-002/nft/metadata/GenesisCharacters/1.json) | Elf | Female | Petal | 首次浇水进度增量 +20% | 已实现 |
-| 2 | [Kael](../art/qa-002/nft/metadata/GenesisCharacters/2.json) | Drakari | Male | Ember | 热带作物速度 +15% | 提案 |
-| 3 | [Luna](../art/qa-002/nft/metadata/GenesisCharacters/3.json) | Lunari | Female | Petal | 5% 概率额外收获 1 份 | 提案 |
-| 4 | [Orion](../art/qa-002/nft/metadata/GenesisCharacters/4.json) | Flugel | Female | Petal | 遭遇权重 +10% | 提案 |
-| 5 | [Nyx](../art/qa-002/nft/metadata/GenesisCharacters/5.json) | Vampire | Male | Petal | 夜间速度 +15% | 提案 |
+| 2 | [Kael](../art/qa-002/nft/metadata/GenesisCharacters/2.json) | Drakari | Male | Ember | 热带作物速度 +15% | 已实现 |
+| 3 | [Luna](../art/qa-002/nft/metadata/GenesisCharacters/3.json) | Lunari | Female | Petal | 5% 概率额外收获 1 份 | 已实现 |
+| 4 | [Orion](../art/qa-002/nft/metadata/GenesisCharacters/4.json) | Flugel | Female | Petal | 遭遇概率相对 +10% | 已实现 |
+| 5 | [Nyx](../art/qa-002/nft/metadata/GenesisCharacters/5.json) | Vampire | Male | Petal | 夜间速度 +15% | 已实现 |
 | 6 | [Flint](../art/qa-002/nft/metadata/GenesisCharacters/6.json) | Dwarf | Male | Peach bloom | 施肥效果 +20% | 已实现 |
 | 7 | [Marina](../art/qa-002/nft/metadata/GenesisCharacters/7.json) | Maridian | Female | Petal | 海岸农场作物生长速度 +12% | 已实现 |
 | 8 | [Fenrir](../art/qa-002/nft/metadata/GenesisCharacters/8.json) | Wildkin | Male | Dusty rose | 驯服率相对 +15% | 已实现 |
-| 9 | [Flora](../art/qa-002/nft/metadata/GenesisCharacters/9.json) | Floralis | Female | Petal | 花卉生长速度 +20% | 提案 |
-| 10 | [Zero](../art/qa-002/nft/metadata/GenesisCharacters/10.json) | Automata | — | — | 耐久消耗 −20% | 提案 |
-| 11 | [Yuki](../art/qa-002/nft/metadata/GenesisCharacters/11.json) | Nivara | Female | Petal | 寒带作物速度 +15% | 提案 |
+| 9 | [Flora](../art/qa-002/nft/metadata/GenesisCharacters/9.json) | Floralis | Female | Petal | 花卉生长速度 +20% | 已实现 |
+| 10 | [Zero](../art/qa-002/nft/metadata/GenesisCharacters/10.json) | Automata | — | — | 耐久消耗 −20% | 已实现 |
+| 11 | [Yuki](../art/qa-002/nft/metadata/GenesisCharacters/11.json) | Nivara | Female | Petal | 寒带作物速度 +15% | 已实现 |
 | 12 | [Void](../art/qa-002/nft/metadata/GenesisCharacters/12.json) | Aetherborn | Neutral | Pure Black | 宠物效果 +10% | 已实现 |
 
-上表采用[初始配置示例](#live-talents)。QA-002 本地合约已实现表中 6 项天赋。其余 7 项为提案，对应的元数据中 `Effect` 为 `None`，`Bonus (bps)` 为 0。[第 31 节](#s31)列出天赋名称和适用条件。
+上表采用[初始配置示例](#live-talents)。QA-002 本地合约已实现 13 项天赋。各角色的展示 JSON 保留原画和动作，并包含对应效果。实际结算取链上配置。见[第 31 节](#s31)。
 
 > 相对增幅和百分点分开结算。Fenrir 将 5% 驯服概率提高至 5.75%。Void 将合计 34% 的宠物效果提高到 37.4%。
 
@@ -548,7 +550,7 @@ Genesis 共有 13 位始祖，其中 5 位男性，6 位女性，另有中性的
 | #1 | 阳光海岸 | 椰风牧场 | 落潮秘窟 |
 | #2 | 霜雪高地 | 雪松牧场 | 极光遗迹 |
 
-玩家调用 [`Homestead.equip(2, farmId)`](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/src/Equipment.sol) 装配农场。合约检查钱包是否已激活、资产类型是否为农场、该 ID 的余额是否大于零。更换农场还要通过[占用检查](#s34)。
+玩家调用 [`Homestead.equip(2, farmId)`](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/src/Equipment.sol) 装配农场。合约检查钱包是否已激活、资产类型是否为农场、该 ID 的余额是否大于零。更换农场还要通过[占用检查](#s34)。
 
 进入游戏、切换钱包、装配确认或收到当前钱包的 `SlotChanged(player, kind, occupied, id)` 时，读取 `Homestead.equipped(player)`。先检查 `hasFarm`，为真时再读取 `farm`。编号 0 代表翠绿平原。未装配时关闭三个入口，读取失败时提示重试。
 
@@ -619,6 +621,10 @@ Genesis 共有 13 位始祖，其中 5 位男性，6 位女性，另有中性的
 
 自起点经过的区块数为 `block.number − epochBlock`。除以 900 取整得到从 0 开始的日序号，余数为日内区块。0–449 为白天，450–899 为夜晚。偏移 450 块时是 18:00，偏移 900 块时进入次日 06:00。年、年内日和季内日均从 1 开始。
 
+<a id="night-growth"></a>
+
+**昼夜如何影响作物**　合约按从上次结算到本次结算实际经过的区块计算，包含起点，排除终点。先以白天速度计算整个区间，再按经过的夜间区块数补上夜间差额。Nyx 单独生效时，从日内区块 400 到 500 共经过 50 块白天和 50 块夜间，得到 50 + 50 × 1.15 = 107.5 个基础区块的进度。完整一天累计 967.5 个基础区块，平均提速 7.5%。跨多日无需定时操作。达到目标时按首次成熟区块判定天气和缺水。
+
 <a id="regional-weather"></a>
 
 ### QA-002 · 三座农场的每日天气
@@ -634,7 +640,7 @@ Genesis 共有 13 位始祖，其中 5 位男性，6 位女性，另有中性的
 | #1 阳光海岸 | 夏 | 70% | 20% | 10% | 0% |
 | #2 霜雪高地 | 四季 | 50% | 20% | 0% | 30% |
 
-[世界时钟](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/src/WorldClock.sol)以合约地址、链 ID、气候和日序号计算 `keccak256(abi.encode(address(this), block.chainid, climate, dayIndex)) % 100`，依次按雨、雷雨、雪、晴划分区间。玩家可提前查询天气。降水按[每日清晨](#watering)补水，产出按[完成区块](#production)结算，侦察另查[雨后转晴](#s40)。
+[世界时钟](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/src/WorldClock.sol)以合约地址、链 ID、气候和日序号计算 `keccak256(abi.encode(address(this), block.chainid, climate, dayIndex)) % 100`，依次按雨、雷雨、雪、晴划分区间。玩家可提前查询天气。降水按[每日清晨](#watering)补水，产出按[完成区块](#production)结算，侦察另查[雨后转晴](#s40)。
 
 ### 一个跨区订单如何形成
 
@@ -668,6 +674,8 @@ QA-002 参考现实作物生长周期设定基础游戏天数，多年生作物�
 | 13 蔓越莓 | 720 | 648,000 | 1.5 | — | 0.8 |
 | 14 冰晶花 | 60 | 54,000 | — | — | 0.8 |
 | 15 四叶草 | 60 | 54,000 | 0.8 | — | — |
+
+**作物标签**　管理员在定稿前设置 `GenesisPlan.cropTags(crop)`。热带为 1（甘蔗、香蕉、菠萝、椰子、咖啡豆），花卉为 2（冰晶花），寒带为 4（蓝莓、蔓越莓、冰晶花）。冰晶花的值为 6，其他未列品种为 0。标签不改变适种范围。例如，平原甘蔗也获得 Kael 的加成，海岸小麦不获得。
 
 > 小麦在平原需 79,200 块（约 44 小时），海岸 99,000 块（55 小时），高地 148,500 块（82.5 小时）。高地用时为平原的 1.875 倍。各品种的三地成熟区块见[第 35 节](#s35)和[第 38 节](#s38)。
 
@@ -738,6 +746,8 @@ QA-002 参考现实作物生长周期设定基础游戏天数，多年生作物�
 例如，忽略操作之间的恢复量，给 9 块田浇一轮、给 3 个水槽各补一次，需要 3 壶和 3 桶，合计消耗 90%，余 4,320 单位。每个钱包每类工具同时保存一份装水状态，用完后可再次打水。转出或销毁同类工具会清空相应余量。水不会随工具转让。
 
 井水不足、工具未装水、重复选择同一地块或目标无效时，失败的整笔操作回滚。水井、地块和水槽各有独立计量单位，井水按工具装水次数结算。
+
+**工具耐久**　每个钱包分别记录水壶和水桶的损耗。每浇一格或补一槽消耗 1 点，装水和失败操作不扣耐久。每件初始 100 点，Zero 默认每次消耗 0.8 点，可连续使用 125 次。每点按 10,000 单位累计。转出工具会清空蓄水，损耗记录保留。持有工具且已有损耗时可免费调用 `Workshop.serviceTool(id)` 恢复耐久。耐久不足时需先维护。工具不会因损耗销毁。
 
 ### 作物与动物如何加速
 
@@ -1491,7 +1501,7 @@ Filled 事件记录订单号、交易双方、收货方、数量、实付、手�
 | 模块提案 | 责任及长期约束 |
 |---|---|
 | Admission / Treasury | 币种配置、一次激活、实收记录 |
-| GenesisPlan / AttributeRegistry / TalentBook / DrawPool | 初始配置、身份、按种族或款式调整天赋、创世余量 |
+| GenesisPlan / AttributeRegistry / TalentBook / TalentLogic / DrawPool | 初始配置、身份、按种族或款式调整天赋、创世余量 |
 | MintController / TriggerRegistry | 发行开关、触发条件、配方和累计上限 |
 | GameEngine / GenesisCharacters | 读取链上属性结算、绑定角色身份与款式 |
 | SeedToken / GameAssets | SEED 余额、多份同类资产、批量清点 |
@@ -1512,7 +1522,7 @@ Filled 事件记录订单号、交易双方、收货方、数量、实付、手�
 
 [English](MECHANICS.en.md#s31)
 
-下列角色采用初始示例。每个角色可同时拥有多项已实现的天赋，详见[Human 追加天赋示例](#talent-example)。Aqua、Elowen、Flint、Marina、Fenrir、Void 六项天赋已接入本地合约。其余七项为提案。后代角色可单独登记属性。角色、房屋和农场同类加成先相加，再对基数应用一次。海岸加成仅在海岸生效。宠物增幅作用于持有宠物的生长加成总和。单次浇水与施肥进度、最终驯服概率均不超过 100%。
+13 位角色的初始天赋均可在[后台](#admin-dashboard)调整。每个角色可以同时拥有多项天赋，其他世代也能使用同一套效果。详见[Human 追加天赋示例](#talent-example)。同一效果的不同来源先相加，再对基数应用一次。宠物增幅作用于持有宠物的基础生长加成总和。单次浇水、施肥进度和最终概率均不超过 100%。
 
 | 角色 | 天赋 | 适用范围 |
 |---|---|---|
@@ -1520,7 +1530,7 @@ Filled 事件记录订单号、交易双方、收货方、数量、实付、手�
 | Elowen | Forest Blessing | 仅首次浇水的进度增量乘 1.20，不延长补水间隔 |
 | Kael | Dragon’s Breath | 热带标签作物速度 +15% |
 | Luna | Lucky Harvest | 采摘时 5% 概率额外一份 |
-| Orion | Celestial Light | 遭遇相对权重乘 1.10，封顶待定 |
+| Orion | Celestial Light | 侦察遭遇率 ×1.10，默认 20% 提至 22%，上限 100% |
 | Nyx | Night Whisper | 仅夜间区块速度 +15% |
 | Flint | Fertile Earth | 仅施肥进度乘 1.20 |
 | Marina | Ocean’s Gift | 仅海岸作物速度 +12% |
@@ -1530,9 +1540,11 @@ Filled 事件记录订单号、交易双方、收货方、数量、实付、手�
 | Yuki | Frost Blessing | 寒带标签速度 +15% |
 | Void | Resonance | 宠物合计增益乘 1.10 |
 
-QA-002 已有昼夜和天气结算。Nyx 的夜间加速、Luna 的额外收获仍为提案。天气导致的增产与这两项天赋无关。
+**组合与继承**　基础效果编号为 1–6。7、8 留给肥料和饲料。新增编号 9–15 依次对应热带生长、幸运收获、遭遇加成、夜间生长、花卉生长、工具减损、寒带生长。每一项分别继承。单个效果用基点配置，幸运收获和工具减损上限为 10,000，其他项上限为 65,535。不同来源叠加时，幸运收获和减损合计各封顶 100%。
 
-> 作物标签与农场气候分开登记。角色天赋只在对应条件成立时生效。注册表需要公开标签与当前有效的参数版本。
+例如，给二代房屋追加寒带生长 +15%，再装配 Flora，冰晶花同时命中两种标签，合计提速 35%。夜间额外速度只计入[实际经过的夜间区块](#night-growth)。
+
+**幸运收获**　播种时锁定概率并记录一次结果。天气和照料结算后，存活且产量大于零才可多收 1 份，单次最多追加 1 份。换装、延迟采收和重复查询都不会重抽。QA-002 用区块的 `prevrandao`、Homestead 地址、钱包和抽取序号生成哈希，取模 10,000，与基点比较。`HarvestRoll` 记录序号、概率和结果。该结果可能被出块者预判，高价值奖励上线前需引入可验证随机源。
 
 <a id="s32"></a>
 
@@ -1548,7 +1560,7 @@ QA-002 已有昼夜和天气结算。Nyx 的夜间加速、Luna 的额外收获�
 | 发行 | 三类资格、唯一角色、领取重试 | 真实回调与停摆风险 |
 | 资产与装配 | 独立世代、同槽互斥、转出校验 | 房屋内饰 |
 | 农场与牧场 | 16 种作物、11 种动物 | 产物用途与平衡 |
-| 种族与宠物 | 6 项天赋、15 种怪物、三槽 | 其余 7 项天赋 |
+| 种族与宠物 | 13 项天赋、15 种怪物、三槽 | 高价值额外收获的可验证随机源 |
 | 经济 | 商店、两类回收与玩家市场 | 流动性与费率 |
 
 ### 如何理解“已实现”
@@ -1561,7 +1573,7 @@ QA-002 已有昼夜和天气结算。Nyx 的夜间加速、Luna 的额外收获�
 
 ### QA-002 · 合约与测试范围
 
-**建议配置验证**　[6 项后台测试](https://github.com/kKAqua/Blockshire/blob/8eb2cbb72b91ce3748b9969ed56d3eb3c9c24204/contracts/admin/session.test.mjs)全部通过。在本地 Anvil 部署建议配置并回读初始表、13 款天赋、四件道具的属性和四条配方。未对公开链发起交易。
+**条件天赋与昼夜结算版本**　[合约 308d2d9](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/test/ConditionalTalents.t.sol) 在本地通过 31 组共 170 项 Solidity 测试。其中昼夜进度和首次成熟区块按 256 组随机输入逐块对照。[6 项后台测试](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/admin/session.test.mjs)覆盖 92 款预设、部署摘要和二代款式链上读写。公开链尚未部署此版本。
 
 **管理后台版本**　[QA-002 合约 7ef906c](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/test/Admin.t.sol) 本地通过 30 组共 161 项 Solidity 测试和 [5 项后台测试](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/admin/session.test.mjs)。在独立 Anvil 轮次验证了钱包权限、过期配置、登记、天赋、铸造、库存、预算和展示目录。后台示例与素材库 92 份 JSON 的核对字段一致。尚未在 Base Sepolia 部署此版本。
 
@@ -1797,7 +1809,7 @@ QA-002 按钱包和农场类型 ID 记录成功采摘，每块存活作物收完
 
 本轮第一个游戏日没有前一天，无法触发雨后转晴。神话所需的成熟特产分别是平原四叶草、海岸椰子、高地冰晶花。符合条件的清晨只有约 2 分 30 秒可发起神话档侦察。实际遭遇和驯服仍须等待独立的随机结果。
 
-每周期最多发起一次。先按 20% 判定遭遇，再按已开放档位权重抽取。五档全开时，单次遇到神话的概率为 20% × 1% = 0.2%。仅普通与稀有开放时，遇到稀有的概率约为 5.88%。
+每周期最多侦察一次。侦察提交时锁定遭遇概率，按 20% × (1 + 遭遇加成) 计算，最高 100%。成功后按已开放档位的原相对权重抽取。五档全开时神话档占 1%，普通玩家每次侦察遇到神话的概率为 0.2%，单独装备 Orion 为 0.22%。遭遇加成不改变驯服率。
 
 > 侦察交易确认时锁定地区、最高可遇档位和当前图鉴版本。未命中、逃离、清理过期遭遇或驯服成功后冷却 300 块。
 
@@ -1868,6 +1880,10 @@ QA-002 由 Genesis 创建 AttributeRegistry，并通过本轮工厂取得 GameEn
 | OfficialStore.stock / listChecked | 按系列地址和 Token ID 查询持有量、在售量与款式键。变更在售量时核对原数量及价格版本。 |
 | GenesisPlan.read / digest / finalized | 核对本轮初始模板、摘要和确认状态。 |
 | AttributeRegistry.talents / profileAt | 查询天赋合约和指定版本的款式加成。版本 0 取初值。 |
+| Homestead.talentLogic / TalentLogic.specialAt | 读取本轮结算合约和指定版本的七项条件天赋。0 取初值。 |
+| TalentLogic.activeAt / ratesAt | 按钱包读取七项合计。传入作物索引和版本可查询昼夜速度。 |
+| TalentLogic.encounterBps / wear | 查询侦察概率和下次工具使用的损耗。 |
+| GenesisPlan.cropTags / Workshop.wear / serviceTool | 查询标签、累计损耗，维护水壶或水桶。 |
 | TalentBook.setRaceTalent / setTalent | Homestead 所有者按种族或款式逐项设置。对应的 clear 操作恢复继承。 |
 | buyAnimal / stableAnimal | 分别用于购买动物、将一只库存动物放入指定栏的第一个空位。 |
 | feedAnimal / collect / removeAnimal | QA-001 操作。QA-002 中仅在栏内恰好有一只动物时可用。 |
@@ -1880,7 +1896,7 @@ QA-002 由 Genesis 创建 AttributeRegistry，并通过本轮工厂取得 GameEn
 | Seed.candidateCount / candidates / candidateIndex | 枚举已首铸品种。`candidates(i)` 从 0 开始，`candidateIndex(asset, id)` 从 1 开始，返回 0 表示尚无该品种。 |
 | setGeneration / setDesignCapacity / registerPet | 分别配置世代、款式数和物种与生长加成。 |
 
-**QA-002 接入**　围栏编号和栏内位置均为 0–2。用 `animalAt` 读取每个位置，按 `AnimalSlotChanged` 事件刷新。先判断是否有动物，再读取品种和进度。编号 0 代表鸡。旧接口 `pens` 在栏内有多只动物时返回的时间值为 0，无法据此判断单只进度。详见[合约接口与测试](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/QA-002.md)。
+**QA-002 接入**　围栏编号和栏内位置均为 0–2。用 `animalAt` 读取每个位置，按 `AnimalSlotChanged` 事件刷新。先判断是否有动物，再读取品种和进度。编号 0 代表鸡。旧接口 `pens` 在栏内有多只动物时返回的时间值为 0，无法据此判断单只进度。详见[合约接口与测试](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/QA-002.md)。
 
 ### QA-002 · 查询世界和生产结果
 
@@ -1893,10 +1909,10 @@ QA-002 由 Genesis 创建 AttributeRegistry，并通过本轮工厂取得 GameEn
 | 玩家生效值 | `Homestead.activeEffects(player)`。合计生长倍率已经包含宠物贡献。 |
 | 世界时间 | `Homestead.epochBlock()` 与 `calendarAt(height)` 返回时间起点与日历。`currentWorld(farmId)` 和 `worldAt(farmId,height)` 同时提供天气和雨后转晴标志。 |
 | 天气 | `weatherWeights(climate,season)` 与 `weatherForDay(climate,dayIndex)`。气候 1–3 依次为平原、海岸、高地。季节 0–3 为春夏秋冬，天气 0–3 为晴、雨、雷雨、雪。 |
-| 作物 | [`Homestead`](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/src/Homestead.sol) 的 `inspect` 返回生长、水分和成熟状态，`cropOutcome` 和 `CropResolved` 给出是否死亡及实际数量。 |
-| [水井和合成](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/INVENTORY.md) | 从 `Wildlife.workshop()` 取得地址。用 `claimed`、`usesLeft`、`wellLevel`、`trough` 查询，`recipe` 预览合成，`craft` 合成。 |
+| 作物 | [`Homestead`](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/src/Homestead.sol) 的 `inspect` 返回生长、水分和成熟状态，`cropOutcome` 和 `CropResolved` 给出是否死亡及实际数量。 |
+| [水井和合成](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/INVENTORY.md) | 从 `Wildlife.workshop()` 取得地址。用 `claimed`、`usesLeft`、`wellLevel`、`trough` 查询，`recipe` 预览合成，`craft` 合成。 |
 | 领取与用水 | `claimTool` 领用，`drawWater` 装水，`fillTrough` 补槽。投喂用 `feedAnimalAt` 或 `feedAcceleratedAt`。 |
-| 动物 | [`Wildlife` 继承的牧场接口](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/src/Ranch.sol)中，`feedInterval` 给出照料间隔，`animalOutcome(player,slot,position)` 返回上次投喂或入栏区块、饥饿、能否结算、天气、数量和死亡状态。按 `AnimalResolved` 核对实际结算。 |
+| 动物 | [`Wildlife` 继承的牧场接口](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/src/Ranch.sol)中，`feedInterval` 给出照料间隔，`animalOutcome(player,slot,position)` 返回上次投喂或入栏区块、饥饿、能否结算、天气、数量和死亡状态。按 `AnimalResolved` 核对实际结算。 |
 
 只读查询不会改写余额。`resolved` 为假时，天气与数量只是占位值。作物用 `harvest`，动物用 `collectAt` 完成本轮结算。严重缺水或饿死时返回的晴天枚举也是占位值。无需每块发送交易。
 
@@ -2114,7 +2130,7 @@ Base Sepolia 方案采用 Chainlink VRF v2.5，按次支付原生测试 ETH。�
 
 [English](MECHANICS.en.md#s52)
 
-**历史记录**　下表保留首轮多轮测试脚本的交易数与余额。QA-002 拆分合约创建后的流程见[本轮说明](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/QA-002.md#deployment-bootstrap)，验证范围见[第 32 节](#qa002-tests)。
+**历史记录**　下表保留首轮多轮测试脚本的交易数与余额。QA-002 拆分合约创建后的流程见[本轮说明](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/QA-002.md#deployment-bootstrap)，验证范围见[第 32 节](#qa002-tests)。
 
 **QA-002 本地复现**　农户用 25 SEED 买 5 份小麦种子、40 SEED 买 2 只鸡，余额 935 SEED。给围栏补水后，喂鸡、收取 2 枚鸡蛋，合成肥料并施用。挂出 3 份小麦，售出 1 份后余额为 937.94 SEED，金库累计收到 65.06 SEED，其中手续费为 0.06 SEED。
 

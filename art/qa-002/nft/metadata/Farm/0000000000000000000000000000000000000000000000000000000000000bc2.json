@@ -24,6 +24,10 @@
       "value": "10"
     },
     {
+      "trait_type": "Crop tags",
+      "value": "Tropical"
+    },
+    {
       "trait_type": "Standard",
       "value": "ERC-1155"
     },

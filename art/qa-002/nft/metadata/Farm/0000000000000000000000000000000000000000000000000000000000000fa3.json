@@ -24,6 +24,10 @@
       "value": "3"
     },
     {
+      "trait_type": "Crop tags",
+      "value": "None"
+    },
+    {
       "trait_type": "Standard",
       "value": "ERC-1155"
     },

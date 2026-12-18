@@ -19,9 +19,9 @@ Deployed on 15 December 2026. At block 72,037,525, runtime hashes and links matc
 
 ## QA-002 · 独立管理后台 · Admin console
 
-[管理后台源码与使用说明 / Setup](https://github.com/kKAqua/Blockshire/blob/8eb2cbb72b91ce3748b9969ed56d3eb3c9c24204/contracts/admin/README.md) · [管理员操作与权限](docs/MECHANICS.zh-CN.md#admin-dashboard) · [Operations and permissions](docs/MECHANICS.en.md#admin-dashboard) · [管理接口测试 / Contract tests](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/test/Admin.t.sol)
+[管理后台源码与使用说明 / Setup](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/admin/README.md) · [管理员操作与权限](docs/MECHANICS.zh-CN.md#admin-dashboard) · [Operations and permissions](docs/MECHANICS.en.md#admin-dashboard) · [管理接口测试 / Contract tests](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/test/Admin.t.sol)
 
-[机制预设 / Presets](docs/MECHANICS.zh-CN.md#dashboard-presets) · [完整建议配置 / Suggested plan](https://github.com/kKAqua/Blockshire/blob/8eb2cbb72b91ce3748b9969ed56d3eb3c9c24204/contracts/config/genesis.dashboard.json) · [13 份展示文件 / Display files](art/qa-002/nft/presets/dashboard.json)
+[机制预设 / Presets](docs/MECHANICS.zh-CN.md#dashboard-presets) · [完整建议配置 / Suggested plan](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/config/genesis.dashboard.json) · [6 份展示文件 / Display files](art/qa-002/nft/presets/dashboard.json)
 
 后台默认使用沙盒，可预览六个系列的 92 款 Genesis 资产。新轮次部署后，管理员可连接钱包并导入部署清单，核对变更后逐笔签名。旧轮次保持原有合约和接口。
 
@@ -29,11 +29,11 @@ The standalone console opens in a sandbox with 92 Genesis designs across six col
 
 ## QA-002 · Genesis 配置与动态天赋 · Live talents
 
-[白皮书与 Human 示例](docs/MECHANICS.zh-CN.md#live-talents) · [White paper](docs/MECHANICS.en.md#live-talents) · [管理与前端接口 / Admin and client guide](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/TALENTS.md) · [初始配置示例 / Example](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/config/genesis.example.json)
+[白皮书与 Human 示例](docs/MECHANICS.zh-CN.md#live-talents) · [White paper](docs/MECHANICS.en.md#live-talents) · [管理与前端接口 / Admin and client guide](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/TALENTS.md) · [初始配置示例 / Example](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/config/genesis.example.json)
 
-管理员在开放前确认初始属性。之后可按种族或指定世代的款式调整天赋，已铸造资产同步生效。当前版本仅在本地验证。
+管理员在开放前确认初始属性。之后可按种族或指定世代的款式调整天赋，已铸造资产同步生效。当前版本仅在本地验证。 [13 项原定天赋](docs/MECHANICS.zh-CN.md#s31)均已实现，夜间加速按[实际夜间区块](docs/MECHANICS.zh-CN.md#night-growth)计入。
 
-The admin confirms initial attributes before opening minting. Race or design changes also apply to existing NFTs. This revision has been tested locally.
+The admin confirms initial attributes before opening minting. Race or design changes also apply to existing NFTs. This revision has been tested locally. All [13 original talents](docs/MECHANICS.en.md#s31) are implemented, including growth over [elapsed night blocks](docs/MECHANICS.en.md#night-growth).
 
 ## [BlockShire NFT Studio](studio/)
 

@@ -6,7 +6,7 @@
 
 **QA-002 · 19 December 2026 · Admin console**　[Setup and permissions](#admin-dashboard) · [Presets](#dashboard-presets) · [Management interfaces](#s43) · [Tests](#qa002-tests)
 
-**QA-002 · 19 December 2026 · Talent management**　[Pre-mint setup](#live-talents) · [Race and design example](#talent-example) · [Player effects](#onchain-traits)
+**QA-002 · 19 December 2026 · Talent management**　[Pre-mint setup](#live-talents) · [Race and design example](#talent-example) · [Player effects](#onchain-traits) · [13 talents](#s31) · [Day and night growth](#night-growth)
 
 **QA-002 · Genesis character designs, 19 December 2026**　[All 13 founders](#s08) · [Hair and face](#genesis-appearance) · [Equipment and backgrounds](#genesis-equipment) · [Portraits and motion assets](../art/qa-002/characters/genesis/README.md)
 
@@ -115,7 +115,7 @@ Players can start with the first session and use the catalogues to plan crops. I
 
 Design commitments describe intended product rules. Tables and formulas marked proposed or illustrative are inputs for balance testing. Open decisions require calibration. Sections 32–56 identify tested functions and conditions.
 
-**Scope**　Activation, NFT issuance, assets, production, care and scouting follow [QA-002 commit 7ef906c](https://github.com/kKAqua/Blockshire/tree/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/src). [Tavern requests](#tavern-requests) and SEED issuance follow the [updated QA-002 contract](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/GenesisAssets.sol). The browser preview uses local timers and sample assets. The deployed QA-001 round continues under its original contracts, documented in [§§53–56](#s53). The [previous white paper](https://github.com/kKAqua/Blockshire/blob/44f4e2bd2272e05474af19202722dbff4d1bc206/docs/MECHANICS.en.md) preserves the original timings, quotes and examples.
+**Scope**　Activation, NFT issuance, assets, production, care and scouting follow [QA-002 commit 308d2d9](https://github.com/kKAqua/Blockshire/tree/308d2d9e79bde342933e20e26b80451f261a8147/contracts/src). [Tavern requests](#tavern-requests) and SEED issuance follow the [updated QA-002 contract](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/GenesisAssets.sol). The browser preview uses local timers and sample assets. The deployed QA-001 round continues under its original contracts, documented in [§§53–56](#s53). The [previous white paper](https://github.com/kKAqua/Blockshire/blob/44f4e2bd2272e05474af19202722dbff4d1bc206/docs/MECHANICS.en.md) preserves the original timings, quotes and examples.
 
 > Base Sepolia uses mock admission tokens. Timing estimates assume two seconds per block. The contracts use block numbers.
 
@@ -260,13 +260,15 @@ After integration, verify the round addresses and mint result. Read `tokenURI(id
 
 ### QA-002 · Which traits affect play?
 
-**What does this asset grant?** Call `traits(tokenId)` on its collection or `Genesis.assetTraits(collection, tokenId)` on the game. The result contains category, generation number and label, design ID, variant and climate. Read `bonuses` for growth, first watering, fertilizing, coastal growth, taming and pet amplification. For characters, houses, farms and pets, `effect` and `bonusBps` preview the first nonzero effect. 1,000 bps equals 10%. Unminted or burned ERC-721 IDs revert. Registered ERC-1155 types remain queryable at zero supply.
+**What does this asset grant?** Call `traits(tokenId)` on its collection or `Genesis.assetTraits(collection, tokenId)` on the game. The result contains category, generation number and label, design ID, variant and climate. Read `bonuses` for growth, first watering, fertilizing, coastal growth, taming and pet amplification. Read `special` in order for tropical growth, lucky harvest, encounter rate, night growth, flower growth, wear reduction and cold growth. For characters, houses, farms and pets, `effect` and `bonusBps` preview the first nonzero effect. 1,000 bps equals 10%. Unminted or burned ERC-721 IDs revert. Registered ERC-1155 types remain queryable at zero supply.
 
 **What is active for this player?** `Homestead.activeEffects(player)` returns growth rate, the pet contribution already included in it, first watering credit, fertilizer credit and taming multiplier in basis points. Growth and taming include the 10,000 baseline. Check `inspect` for individual plot eligibility. Marina has a 1,200 bps coastal growth bonus. Without pets or other modifiers, equipping her gives 10,000 on the Plains and 11,200 on the Coast.
 
+Get the resolver from `Homestead.talentLogic()`. Use `activeAt(player,revision)` for the seven totals and `ratesAt(player,crop,revision)` for day and night rates including the baseline, equipment, pets and crop tags. Pass the current `TalentBook.revision()` for a new planting or the bed’s `talentVersion` for an existing crop. Use `inspect` for actual progress and maturity.
+
 | Attribute | On-chain source |
 |---|---|
-| Character identity, generation, race and loadout | `GenesisCharacters.identity`, `Homestead.raceName`, `equipped` and `raceOf`. The 13 Genesis characters have [six active talents](#s31). |
+| Character identity, generation, race and loadout | `GenesisCharacters.identity`, `Homestead.raceName`, `equipped` and `raceOf`. The 13 Genesis characters have [13 active talents](#s31). |
 | House or farm, generation and climate | `Homestead.propertyInfo(kind, id)`. Farm climate determines crop and breed eligibility. |
 | Seed price, maturity, water interval, feed and production cycle | `Homestead.crops`, `duration`, `waterInterval`, and `Wildlife.breeds`, `cycle`, `feedInterval`. |
 | Water and tools | Seed and livestock traits include `waterCapacity` and `waterPerBlock`. Tools expose `wellCostBps` and `usesPerFill`. Read live balances from [Workshop](#well). |
@@ -315,7 +317,7 @@ Each design uses one registration slot. Talents remain editable after the first 
 
 ### Configure attributes before opening minting
 
-All generations start with administrator-approved initial values. A new Genesis round starts with a blank draft. The owner can review the [example plan](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/config/genesis.example.json), including races, equipment bonuses, farm climates, pet growth, production, water use and tool effects. Confirmation binds the digest of the entire plan. Later generations register individual designs before opening issuance.
+All generations start with administrator-approved initial values. A new Genesis round starts with a blank draft. The owner can review the [example plan](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/config/genesis.example.json), including races, equipment bonuses, farm climates, pet growth, production, water use and tool effects. Confirmation binds the digest of the entire plan. Later generations register individual designs before opening issuance.
 
 **The administrator can add, reduce or disable talents after minting. Changes apply to existing NFTs.** Ownership, generation, design, race, supply limits and permitted issuance routes stay intact. Buyers can check the current profile and edit history. A pending draw retains its assigned design and uses the current talents on delivery.
 
@@ -335,21 +337,21 @@ Genesis design #0, Aqua, starts with 5% faster crop growth in the example. Ferti
 
 Resolve each effect independently. **A design override takes priority, followed by a race override and then the registered value.** Only one value applies per effect. Aqua keeps her growth bonus throughout. A design targets every copy with the same collection, generation and design ID. Race settings cover existing and future characters of that race.
 
-Current profiles and equipped effects update after confirmation. Passive growth uses the talent revision at planting for the entire crop cycle. Equipment and pet changes settle elapsed blocks under the prior loadout. First watering, fertilizing and taming use the settings at action time. A pending feeding request keeps its original chance.
+Current profiles and equipped effects update after confirmation. Passive growth uses the talent revision at planting for the entire crop cycle. Equipment and pet changes settle elapsed blocks under the prior loadout. First watering, fertilizing and taming use the settings at action time. A pending feeding request keeps its original chance. Sowing commits the lucky roll. Scouting locks the encounter chance. Successful tool use incurs wear at the current rate.
 
-[Section 31](#s31) describes the six supported effects. A new settlement rule requires contract logic. Built-in JSON reflects the current settings. Republish external files after edits. See the [admin and client guide](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/TALENTS.md).
+[Section 31](#s31) describes the 13 supported effects. A new settlement rule requires contract logic. Built-in JSON reflects the current settings. Republish external files after edits. See the [admin and client guide](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/TALENTS.md).
 
 <a id="admin-dashboard"></a>
 
 ### Standalone console and administrator permissions
 
-[Source and setup](https://github.com/kKAqua/Blockshire/blob/8eb2cbb72b91ce3748b9969ed56d3eb3c9c24204/contracts/admin/README.md) · [简体中文](MECHANICS.zh-CN.md#admin-dashboard) · [Contract interfaces](#s43)
+[Source and setup](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/admin/README.md) · [简体中文](MECHANICS.zh-CN.md#admin-dashboard) · [Contract interfaces](#s43)
 
 The console runs separately from the player interface. It opens in a local sandbox with 92 Genesis designs across six collections and sample balances. Reloading the page discards simulated changes. Players can interact with the contracts even when the console is offline.
 
 <a id="dashboard-presets"></a>
 
-**Dashboard defaults.** The sandbox and draft editor open with a [complete suggested plan](https://github.com/kKAqua/Blockshire/blob/8eb2cbb72b91ce3748b9969ed56d3eb3c9c24204/contracts/config/genesis.dashboard.json). It retains 79 designs and fills gaps for seven characters, three houses and three farms using existing effects. The preset view shows each design’s effect, recipe and restrictions. Its suggestions filter isolates the 13 changes. The original character proposals remain in [section 31](#s31). For example, this plan gives Kael 2% crop growth plus another 8% on the Coast. Tropical crop tags are still a proposal.
+**Dashboard defaults**　The sandbox and draft editor use the [dashboard plan](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/config/genesis.dashboard.json). Both plans contain all 13 [original talents](#s31) and the same crop tags. Of 92 designs, 86 share their initial values. The six suggestions cover houses and farms. Edit initial values and seed tags in the Genesis draft. For later generations, register the design, configure race or design effects in talent management, review them and open minting.
 
 | Assets | Effects in this plan |
 |---|---|
@@ -357,7 +359,7 @@ The console runs separately from the player interface. It opens in a local sandb
 | Emerald Plains, Sunshore Coast, Frostpeak Highlands | Respectively increase fertilizer credit by 5%, coastal crop speed by 2% and relative taming probability by 5% |
 | [Fertilizer, feed, watering can and bucket](#genesis-inventory) | Unchanged. Fertilizer adds 20% progress, feed cuts the production cycle by 20%, the can spends 10% of the well on three plots and the bucket spends 20% on one trough |
 
-The cottage alone increases a 10% first watering credit to 10.5%. The draft editor can also restore the [original fixture](https://github.com/kKAqua/Blockshire/blob/8eb2cbb72b91ce3748b9969ed56d3eb3c9c24204/contracts/config/genesis.example.json). Both plans use the same issuance rules. The [13 suggested display files](../art/qa-002/nft/presets/dashboard.json) are stored separately. Live mode reads the finalized plan and current talent settings of the selected round.
+The cottage alone increases a 10% first watering credit to 10.5%. The draft editor can also restore the [original fixture](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/config/genesis.example.json). Both plans use the same issuance rules. The [six suggested display files](../art/qa-002/nft/presets/dashboard.json) are stored separately. Live mode reads the finalized plan and current talent settings of the selected round.
 
 **Before opening** the administrator can edit initial talents, climates, production cycles, water use and tool settings, check the digest and export genesis.json. The Genesis owner submits and finalizes the plan during deployment. A finalized plan can be copied into a new round. In an open round, [live talents](#live-talents) govern bonus updates.
 
@@ -395,7 +397,7 @@ The three collections contain **at most 39 copies**. Once a category reaches 13 
 
 | Step | Administrator settings | Defaults and limits |
 |---|---|---|
-| Design and bonuses | Register initial values in `AttributeRegistry`. Use `TalentBook` for race or design edits | Characters, houses and farms support six effects. Pets support growth. Edits also reach existing and earlier generations. |
+| Designs and bonuses | `GenesisPlan` and `AttributeRegistry` store initial values. `TalentBook` manages race and design changes | Characters, houses and farms support all 13 effects. Pets support growth and the seven conditional effects. Edits apply to existing NFTs. |
 | Issuance | `MintController.configure` sets availability, lifetime and per-wallet limits and an optional lifetime supply freeze | Public issuance starts disabled. A 0 limit means unlimited. Frozen supply cannot change. |
 | Triggers | Block range, world day, activation age, cooldown, season, time, weather, climate, equipment generation, race, harvests, crops, animals, designated pets and balances | `TriggerRegistry` requires every enabled check. Unset conditions pass. Any allowed choice in a single mask can match. |
 | Recipe per mint | SEED and round NFTs, up to 16 entries | Empty recipes are free. Any failed payment reverts the transaction. |
@@ -404,7 +406,7 @@ For example, a summer-only generation 2 farm could require 100 SEED, 25 wheat (#
 
 An inventory condition includes a collection address, ID and minimum quantity. For example, wheat is Farm #4000 and crafted feed is Items #7001. A mismatched address and ID cannot be saved.
 
-[Issuance and administration](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/GENERATIONS.md) · [Client reads](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/scripts/generations.mjs)
+[Issuance and administration](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/GENERATIONS.md) · [Client reads](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/scripts/generations.mjs)
 
 > A player can equip Genesis character #2, a generation 2 house, a Genesis Plains farm and three pets from different generations.
 
@@ -428,19 +430,19 @@ All 13 characters belong to the `GenesisCharacters` ERC-721 collection. They sha
 |---|---|---|---|---|---|---|
 | 0 | [Aqua](../art/qa-002/nft/metadata/GenesisCharacters/0.json) | Human | Male | Petal | All crops +5% speed | Implemented |
 | 1 | [Elowen](../art/qa-002/nft/metadata/GenesisCharacters/1.json) | Elf | Female | Petal | First watering credit +20% | Implemented |
-| 2 | [Kael](../art/qa-002/nft/metadata/GenesisCharacters/2.json) | Drakari | Male | Ember | Tropical crops +15% | Proposed |
-| 3 | [Luna](../art/qa-002/nft/metadata/GenesisCharacters/3.json) | Lunari | Female | Petal | 5% chance of one extra unit | Proposed |
-| 4 | [Orion](../art/qa-002/nft/metadata/GenesisCharacters/4.json) | Flugel | Female | Petal | Encounter weight +10% | Proposed |
-| 5 | [Nyx](../art/qa-002/nft/metadata/GenesisCharacters/5.json) | Vampire | Male | Petal | Night speed +15% | Proposed |
+| 2 | [Kael](../art/qa-002/nft/metadata/GenesisCharacters/2.json) | Drakari | Male | Ember | Tropical crops +15% | Implemented |
+| 3 | [Luna](../art/qa-002/nft/metadata/GenesisCharacters/3.json) | Lunari | Female | Petal | 5% chance of one extra unit | Implemented |
+| 4 | [Orion](../art/qa-002/nft/metadata/GenesisCharacters/4.json) | Flugel | Female | Petal | Encounter chance ×1.10 | Implemented |
+| 5 | [Nyx](../art/qa-002/nft/metadata/GenesisCharacters/5.json) | Vampire | Male | Petal | Night speed +15% | Implemented |
 | 6 | [Flint](../art/qa-002/nft/metadata/GenesisCharacters/6.json) | Dwarf | Male | Peach bloom | Fertilizer effect +20% | Implemented |
 | 7 | [Marina](../art/qa-002/nft/metadata/GenesisCharacters/7.json) | Maridian | Female | Petal | Crop growth +12% on the Coast only | Implemented |
 | 8 | [Fenrir](../art/qa-002/nft/metadata/GenesisCharacters/8.json) | Wildkin | Male | Dusty rose | Taming chance ×1.15 | Implemented |
-| 9 | [Flora](../art/qa-002/nft/metadata/GenesisCharacters/9.json) | Floralis | Female | Petal | Flowers +20% speed | Proposed |
-| 10 | [Zero](../art/qa-002/nft/metadata/GenesisCharacters/10.json) | Automata | — | — | Tool wear −20% | Proposed |
-| 11 | [Yuki](../art/qa-002/nft/metadata/GenesisCharacters/11.json) | Nivara | Female | Petal | Cold crops +15% | Proposed |
+| 9 | [Flora](../art/qa-002/nft/metadata/GenesisCharacters/9.json) | Floralis | Female | Petal | Flowers +20% speed | Implemented |
+| 10 | [Zero](../art/qa-002/nft/metadata/GenesisCharacters/10.json) | Automata | — | — | Tool wear −20% | Implemented |
+| 11 | [Yuki](../art/qa-002/nft/metadata/GenesisCharacters/11.json) | Nivara | Female | Petal | Cold crops +15% | Implemented |
 | 12 | [Void](../art/qa-002/nft/metadata/GenesisCharacters/12.json) | Aetherborn | Neutral | Pure Black | Pet effects ×1.10 | Implemented |
 
-The table uses the [initial example](#live-talents). The local QA-002 contracts implement six talents. The other seven are proposals and carry `None` for `Effect` and 0 for `Bonus (bps)` in the metadata. [Section 31](#s31) lists the names and conditions of these talents.
+All 13 talents in the [initial example](#live-talents) are implemented in local QA-002 contracts. Each character JSON retains its artwork and motion along with the effect. On-chain settings determine gameplay. See [section 31](#s31).
 
 > Apply relative modifiers multiplicatively. Fenrir raises a 5% taming chance to 5.75%. Void turns a combined 34% pet boost into 37.4%.
 
@@ -548,7 +550,7 @@ The game shows only the equipped farm and its associated ranch and scouting area
 | #1 | Sunshore Coast | Palm Breeze Ranch | Tidal Cavern |
 | #2 | Frostpeak Highlands | Snowpine Ranch | Aurora Ruins |
 
-To equip a farm, the player calls [`Homestead.equip(2, farmId)`](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/src/Equipment.sol). The contract checks wallet activation, the farm asset type and a positive balance for that ID. Switching farms also requires the [current farm to be free](#s34).
+To equip a farm, the player calls [`Homestead.equip(2, farmId)`](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/src/Equipment.sol). The contract checks wallet activation, the farm asset type and a positive balance for that ID. Switching farms also requires the [current farm to be free](#s34).
 
 On entry, wallet change, confirmation or a `SlotChanged(player, kind, occupied, id)` event for this wallet, read `Homestead.equipped(player)`. Check `hasFarm` before reading `farm`. ID 0 selects Emerald Plains. Close all three entrances if the slot is empty. Offer a retry if the read fails.
 
@@ -619,6 +621,10 @@ All players in a round share one calendar. Homestead’s deployment block, `epoc
 
 Divide `block.number − epochBlock` by 900. The integer quotient is the zero-based day index. The remainder is the block within the day. Blocks 0–449 are daylight and 450–899 are night. Offset 450 marks 18:00 and offset 900 starts the next day at 06:00. Years, days of the year and days of the season start at 1.
 
+<a id="night-growth"></a>
+
+**Day and night growth**　Count elapsed blocks from the previous settlement inclusive to the new height exclusive. Apply the daytime rate to the entire interval, then the night premium to night blocks only. With Nyx alone, offsets 400 to 500 include 50 daylight and 50 night blocks, giving 50 + 50 × 1.15 = 107.5 base blocks of progress. A full day gives 967.5, an average 7.5% increase. No transaction is required at sunset or dawn. Weather and hydration use the first block that reaches maturity.
+
 <a id="regional-weather"></a>
 
 ### QA-002 · Daily weather by farm
@@ -634,7 +640,7 @@ Each climate has one weather state per day, shared by every farm in that climate
 | #1 Sunshore Coast | Summer | 70% | 20% | 10% | 0% |
 | #2 Frostpeak Highlands | All seasons | 50% | 20% | 0% | 30% |
 
-The [world clock](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/src/WorldClock.sol) computes `keccak256(abi.encode(address(this), block.chainid, climate, dayIndex)) % 100` and assigns ranges in the order rain, thunderstorm, snow and clear. Players can check the forecast in advance. Moisture updates at [dawn](#watering), production uses the [finish block](#production) and scouting checks for [clear skies after rain](#s40).
+The [world clock](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/src/WorldClock.sol) computes `keccak256(abi.encode(address(this), block.chainid, climate, dayIndex)) % 100` and assigns ranges in the order rain, thunderstorm, snow and clear. Players can check the forecast in advance. Moisture updates at [dawn](#watering), production uses the [finish block](#production) and scouting checks for [clear skies after rain](#s40).
 
 ### How a cross-region order forms
 
@@ -668,6 +674,8 @@ QA-002 uses real crop cycles as a guide for base game days, with first harvest a
 | 13 Cranberry | 720 | 648,000 | 1.5 | — | 0.8 |
 | 14 Frost flower | 60 | 54,000 | — | — | 0.8 |
 | 15 Clover | 60 | 54,000 | 0.8 | — | — |
+
+**Crop tags**　The administrator sets `GenesisPlan.cropTags(crop)` before finalization. Tropical is 1 for sugarcane, banana, pineapple, coconut and coffee. Flower is 2 for frost flower. Cold is 4 for blueberry, cranberry and frost flower. Frost flower has both bits, giving 6. All other crops default to 0. Tags keep planting restrictions intact. Kael accelerates Plains sugarcane but has no effect on Coast wheat.
 
 > Wheat takes 79,200 blocks on the Plains (about 44 hours), 99,000 on the Coast (55 hours) and 148,500 in the Highlands (82.5 hours). Highland wheat takes 1.875 times as long as Plains wheat. For all regional targets see [§35](#s35) and [§38](#s38).
 
@@ -738,6 +746,8 @@ Each wallet starts with a full **43,200**-unit well. It recovers 1 unit per bloc
 Ignoring recharge between actions, watering 9 plots and filling 3 troughs takes 3 cans and 3 buckets. This spends 90% and leaves 4,320 units. Each wallet holds one active fill per tool type. Use it up before refilling. Sending out or burning a tool of the same type clears the corresponding charges. Water stays out of transfers.
 
 Insufficient well water, an empty tool, duplicate plots or an invalid target revert the entire failed action. Well, plot and trough capacities use separate units. Only filling a tool spends well water.
+
+**Tool durability**　Track the can and bucket separately per wallet. Each plot watered or trough topped up costs one point. Drawing water or failing an action costs no durability. Each tool starts with 100 points. Zero spends 0.8 per use, allowing 125 uses. One point equals 10,000 wear units. Transfers discard charges and preserve wallet wear. A holder with wear can call `Workshop.serviceTool(id)` for free. Service is required if the next use would exceed capacity. Wear never burns the NFT.
 
 ### Accelerating production
 
@@ -1491,7 +1501,7 @@ The proposed module names below describe boundaries. Published source, deploymen
 | Candidate components | Responsibilities and constraints |
 |---|---|
 | Admission / Treasury | Token setup, one activation and exact receipt |
-| GenesisPlan / AttributeRegistry / TalentBook / DrawPool | Initial plan, identity, race and design talent revisions, Genesis stock |
+| GenesisPlan / AttributeRegistry / TalentBook / TalentLogic / DrawPool | Initial plan, identity, race and design talent revisions, Genesis stock |
 | MintController / TriggerRegistry | Release switch, triggers, recipes and supply caps |
 | GameEngine / GenesisCharacters | Settle on-chain modifiers and bind character identities to designs |
 | SeedToken / GameAssets | SEED, fungible item units, batch reads |
@@ -1512,7 +1522,7 @@ The local build uses Solidity and Foundry. The proposed client uses Phaser, Type
 
 [简体中文](MECHANICS.zh-CN.md#s31)
 
-These examples use the starting roster. Characters can hold multiple supported talents at once. See the [Human example](#talent-example). Six talents are live locally for Aqua, Elowen, Flint, Marina, Fenrir and Void. The other seven remain proposals. Later characters can have their own profiles. Sum matching modifiers across the character, house and farm before applying them once. Coastal growth applies only on the Coast. Pet amplification scales the combined growth bonus of held pets. Watering credit, fertilizer credit and final taming chance each cap at 100%.
+The [console](#admin-dashboard) can edit the talents of all 13 characters. Later generations can combine the same effects. See the [Human example](#talent-example). Add contributions to the same effect before applying it once. Pet amplification applies to the sum of basic growth from held pets. Watering credit, fertilizer credit and final probabilities cap at 100%.
 
 | Character | Talent | Scope |
 |---|---|---|
@@ -1520,7 +1530,7 @@ These examples use the starting roster. Characters can hold multiple supported t
 | Elowen | Forest Blessing | Multiply the first watering credit by 1.20. The water interval stays unchanged. |
 | Kael | Dragon’s Breath | +15% for tropical crop tags |
 | Luna | Lucky Harvest | 5% chance of one extra unit |
-| Orion | Celestial Light | Encounter weight ×1.10, cap open |
+| Orion | Celestial Light | Scout encounter chance ×1.10, from 20% to 22%, capped at 100% |
 | Nyx | Night Whisper | +15% during night blocks |
 | Flint | Fertile Earth | Multiply fertilizer credit by 1.20 |
 | Marina | Ocean’s Gift | +12% growth speed on the Coast only |
@@ -1530,9 +1540,11 @@ These examples use the starting roster. Characters can hold multiple supported t
 | Yuki | Frost Blessing | +15% for cold crop tags |
 | Void | Resonance | Combined pet bonus ×1.10 |
 
-QA-002 implements day, night and weather settlement. Nyx’s night bonus and Luna’s extra harvest remain proposals. Weather bonuses are independent of those talents.
+**Composition and inheritance**　Effects 1–6 are the basic fields. IDs 7 and 8 belong to fertilizer and feed. IDs 9–15 are tropical growth, lucky harvest, encounter rate, night growth, flower growth, wear reduction and cold growth in order. Each inherits independently. Lucky harvest and wear reduction cap at 10,000 bps, including after stacking. Other fields accept up to 65,535 bps each.
 
-> Track crop tags separately from farm climates. Activate each talent only when its conditions are met. Publish the tags and live parameter version in the registry.
+For example, give a generation 2 house +15% cold growth and equip Flora. Frost flower matches both tags and gains 35% speed. A night premium applies only to [elapsed night blocks](#night-growth).
+
+**Lucky harvest**　Sowing commits a single result at the current chance. Only a surviving crop with positive yield after weather and care can receive one extra unit. Equipment changes, delayed harvesting and repeated reads keep the result. QA-002 hashes the block’s `prevrandao`, Homestead address, wallet and sequence number, then compares the remainder modulo 10,000 with the chance in bps. `HarvestRoll` logs the sequence, probability and roll. Block builders may anticipate this result. Use a verifiable source before introducing high-value rewards.
 
 <a id="s32"></a>
 
@@ -1548,7 +1560,7 @@ The original local replay used GitHub commit 3b43a64. Two wallets activated, dre
 | Issuance | Three grants, unique founders, claim retry | Live callback and outage risk |
 | Equipment | Series, shared slots, transfer checks | House interiors |
 | Farms | 16 crops, 11 animals | Product uses |
-| Races and pets | Six talents, 15 species, three slots | Seven talents pending |
+| Races and pets | 13 talents, 15 species, three slots | Verifiable randomness for high-value bonus harvests |
 | Economy | Shop, both buybacks and market | Liquidity and fees |
 
 ### What local verification means
@@ -1561,7 +1573,7 @@ These are local runs. One-off demos discard state, while persistent nodes retain
 
 ### QA-002 · Contract tests and scope
 
-**Preset verification.** [Six console tests](https://github.com/kKAqua/Blockshire/blob/8eb2cbb72b91ce3748b9969ed56d3eb3c9c24204/contracts/admin/session.test.mjs) passed. Local Anvil checks covered the finalized plan, all 13 bonus changes, four item effects and four crafting recipes. No public-chain transaction was sent.
+**Conditional talents and day/night settlement**　[Revision 308d2d9](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/test/ConditionalTalents.t.sol) passed 170 local Solidity tests across 31 suites, including 256 comparisons against per-block growth and first maturity. [Six console tests](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/admin/session.test.mjs) covered 92 presets, the plan digest and generation 2 reads and writes on Anvil. This revision has no public-chain deployment.
 
 **Admin console revision**　[QA-002 7ef906c](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/test/Admin.t.sol) passed 161 Solidity tests in 30 suites and [five console tests](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/admin/session.test.mjs). An isolated Anvil round covered wallet permissions, stale settings, design registration, talents, issuance, stock, budgets and display directories. The checked fields matched all 92 Genesis JSON files in the example configuration. This revision has not been deployed to Base Sepolia.
 
@@ -1797,7 +1809,7 @@ QA-002 records one successful harvest per living plot collected, keyed by wallet
 
 Day one cannot qualify as clear after rain because it has no preceding day. The ripe specialty must be Plains clover, coastal coconut or Highland frost flower. Each qualifying dawn gives about two minutes and 30 seconds to scout with Mythic eligibility. Encounter and taming outcomes still require separate random draws.
 
-One scout per wallet per period. Eligible scouts have a 20% encounter chance, then draw among eligible weights. With all tiers open a Mythic appears on 0.2% of scouts. If only Common and Rare qualify, Rare appears on about 5.88% of scouts.
+One scout per wallet per period. The request locks the base 20% encounter rate multiplied by one plus the relative bonus, capped at 100%. Successful encounters use the original relative weights of eligible tiers. With all five open, Mythic has 1% of the weight, giving 0.2% per scout normally and 0.22% with Orion alone. Taming odds are independent.
 
 > Scouting locks the region, highest eligible tier and active roster when the transaction is included. A miss, escape, expiry cleanup or successful tame starts a 300-block cooldown.
 
@@ -1868,6 +1880,10 @@ The [admin console](#admin-dashboard) checks permissions and simulates each writ
 | OfficialStore.stock / listChecked | Read stock, listed units and design key by collection address and token ID. Check the previous listing and price version on update. |
 | GenesisPlan.read / digest / finalized | Check the starting plan, digest and confirmation status. |
 | AttributeRegistry.talents / profileAt | Resolve TalentBook and a design at a given revision. Revision 0 returns initial values. |
+| Homestead.talentLogic / TalentLogic.specialAt | Get the resolver and seven conditional fields at a revision. Zero returns the template. |
+| TalentLogic.activeAt / ratesAt | Read player totals or query day and night rates by player, crop and revision. |
+| TalentLogic.encounterBps / wear | Read current encounter probability or cost of the next tool use. |
+| GenesisPlan.cropTags / Workshop.wear / serviceTool | Read tags, read spent durability or service a tool. |
 | TalentBook.setRaceTalent / setTalent | The Homestead owner can edit a race or design by effect. Clear an override to restore inheritance. |
 | buyAnimal / stableAnimal | Buy an animal or place it in the first vacant position of the selected pen. |
 | feedAnimal / collect / removeAnimal | QA-001 actions. QA-002 accepts these calls only when the pen holds exactly one animal. |
@@ -1880,7 +1896,7 @@ The [admin console](#admin-dashboard) checks permissions and simulates each writ
 | Seed.candidateCount / candidates / candidateIndex | Enumerate first mints. `candidates(i)` starts at 0. `candidateIndex(asset, id)` starts at 1 and returns 0 for an unknown item. |
 | setGeneration / setDesignCapacity / registerPet | Select a generation, design capacity, species and growth bonus. |
 
-**QA-002 integration**　Pen and position indices both run from 0 to 2. Read each position with `animalAt` and refresh it on `AnimalSlotChanged`. Check occupancy before reading the breed and timer. Breed 0 means chicken. With multiple animals, the legacy `pens` getter returns a zero ready block regardless of individual progress. See the [contract calls and tests](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/QA-002.md).
+**QA-002 integration**　Pen and position indices both run from 0 to 2. Read each position with `animalAt` and refresh it on `AnimalSlotChanged`. Check occupancy before reading the breed and timer. Breed 0 means chicken. With multiple animals, the legacy `pens` getter returns a zero ready block regardless of individual progress. See the [contract calls and tests](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/QA-002.md).
 
 ### QA-002 · Reading the world and production results
 
@@ -1893,10 +1909,10 @@ The [admin console](#admin-dashboard) checks permissions and simulates each writ
 | Active effects | `Homestead.activeEffects(player)`. Growth already includes the pet contribution. |
 | World time | `Homestead.epochBlock()` gives the origin and `calendarAt(height)` gives the calendar. `currentWorld(farmId)` and `worldAt(farmId,height)` include weather and the clearing-after-rain flag. |
 | Weather | `weatherWeights(climate,season)` and `weatherForDay(climate,dayIndex)`. Climates 1–3 are Plains, Coast and Highlands. Seasons 0–3 run from spring to winter. Weather 0–3 is clear, rain, thunderstorm and snow. |
-| Crops | In [`Homestead`](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/src/Homestead.sol), `inspect` returns growth, moisture and maturity. `cropOutcome` and `CropResolved` report death and actual units. |
-| [Well and crafting](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/INVENTORY.md) | Resolve `Wildlife.workshop()`. Read `claimed`, `usesLeft`, `wellLevel` and `trough`. Preview `recipe` and call `craft`. |
+| Crops | In [`Homestead`](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/src/Homestead.sol), `inspect` returns growth, moisture and maturity. `cropOutcome` and `CropResolved` report death and actual units. |
+| [Well and crafting](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/INVENTORY.md) | Resolve `Wildlife.workshop()`. Read `claimed`, `usesLeft`, `wellLevel` and `trough`. Preview `recipe` and call `craft`. |
 | Tools and water | Use `claimTool`, `drawWater` and `fillTrough`. Select `feedAnimalAt` or `feedAcceleratedAt` at feeding. |
-| Livestock | In the [ranch interface inherited by `Wildlife`](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/src/Ranch.sol), `feedInterval` gives the care interval. `animalOutcome(player,slot,position)` returns the last feeding or placement block, hunger, resolution, weather, units and death. Confirm settlement with `AnimalResolved`. |
+| Livestock | In the [ranch interface inherited by `Wildlife`](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/src/Ranch.sol), `feedInterval` gives the care interval. `animalOutcome(player,slot,position)` returns the last feeding or placement block, hunger, resolution, weather, units and death. Confirm settlement with `AnimalResolved`. |
 
 Read calls leave balances unchanged. While `resolved` is false, weather and quantity are placeholders. Use `harvest` for crops and `collectAt` for livestock to settle a cycle. The clear-weather code also serves as a placeholder for fatal drought or starvation. No per-block transaction is required.
 
@@ -2114,7 +2130,7 @@ Anyone can fund the relay. The admin can recover unused test ETH but cannot chan
 
 [简体中文](MECHANICS.zh-CN.md#s52)
 
-**Historical record**　The following counts and balances belong to the original multi-round script. For QA-002’s separate contract creation steps see the [round notes](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/QA-002.md#deployment-bootstrap) and [test scope in §32](#qa002-tests).
+**Historical record**　The following counts and balances belong to the original multi-round script. For QA-002’s separate contract creation steps see the [round notes](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/QA-002.md#deployment-bootstrap) and [test scope in §32](#qa002-tests).
 
 **QA-002 local replay**　The grower spends 25 SEED on 5 wheat seeds and 40 SEED on 2 chickens, leaving 935 SEED. After filling the trough, the grower feeds both chickens, collects 2 eggs, crafts fertilizer and applies it. Of 3 wheat listed, 1 sells. The grower holds 937.94 SEED and the treasury has received 65.06 SEED including a 0.06 SEED fee.
 

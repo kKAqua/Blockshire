@@ -24,6 +24,10 @@
       "value": "14"
     },
     {
+      "trait_type": "Crop tags",
+      "value": "Flower / Cold"
+    },
+    {
       "trait_type": "Standard",
       "value": "ERC-1155"
     },

@@ -77,15 +77,15 @@
     },
     {
       "trait_type": "Effect",
-      "value": "None"
+      "value": "Night growth"
     },
     {
       "trait_type": "Bonus (bps)",
-      "value": 0
+      "value": 1500
     },
     {
       "trait_type": "Condition",
-      "value": "No active bonus"
+      "value": "Added to growth during night blocks only"
     }
   ],
   "background_color": "352d4d",

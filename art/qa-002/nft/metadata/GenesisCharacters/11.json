@@ -77,15 +77,15 @@
     },
     {
       "trait_type": "Effect",
-      "value": "None"
+      "value": "Cold growth"
     },
     {
       "trait_type": "Bonus (bps)",
-      "value": 0
+      "value": 1500
     },
     {
       "trait_type": "Condition",
-      "value": "No active bonus"
+      "value": "Added to growth of cold crops"
     }
   ],
   "background_color": "a6e3e1",

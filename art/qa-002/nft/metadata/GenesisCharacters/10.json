@@ -37,15 +37,15 @@
     },
     {
       "trait_type": "Effect",
-      "value": "None"
+      "value": "Wear reduction"
     },
     {
       "trait_type": "Bonus (bps)",
-      "value": 0
+      "value": 2000
     },
     {
       "trait_type": "Condition",
-      "value": "No active bonus"
+      "value": "Reduction of tool wear per successful use"
     }
   ],
   "background_color": "212641",
