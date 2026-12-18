@@ -4,6 +4,27 @@
 
 后台是独立静态站点。打开页面默认进入沙盒，使用 92 款 Genesis 配置和演示余额。刷新页面会清空本地更改。已部署游戏继续直接运行在链上，关闭后台不会中断游戏。
 
+## Genesis 机制预设
+
+打开「机制预设」即可查看六个系列的 92 款 NFT。默认先展示肥料、饲料、水壶和水桶的效果、获取方式和使用限制。「建议值」页列出原先缺少天赋的 13 款。卡片上的进度示例按单件计算。实际装配时同类加成先相加，再作用于基础值。
+
+- [后台建议配置](../config/genesis.dashboard.json)是沙盒和部署草稿的默认值。保留 79 款的原值，为另外 7 个角色、3 款房屋和 3 款农场填写现有合约支持的天赋。7 个角色的原提案仍单独列出，尚未参与结算。
+- [原始示例](../config/genesis.example.json)保留原有的空白天赋，供原测试、素材快照和本地命令行默认配置使用。可在「Genesis 配置」切换预设并试用。
+- 「导出建议配置」下载完整预设。「Genesis 配置 → 导出配置」保存当前部署草稿。天赋管理里的单项操作仅修改当前沙盒或选定轮次，不覆盖部署草稿。
+- 将 BLOCKSHIRE_GENESIS 指向 config/genesis.dashboard.json 即可把整套建议值用于新轮次。已部署的轮次始终使用各自链上的配置。公开铸造、商城报价、回购开关、发行额度和合法来源没有因加载预设而改变。
+
+| 资产 | 建议加成 |
+|---|---|
+| Kael | 作物生长 +2%，海岸额外 +8% |
+| Luna | 首次浇水效果 +10%，施肥效果 +10% |
+| Orion | 驯服概率相对 +10%，宠物加成放大 4% |
+| Nyx | 作物生长 +3%，宠物加成放大 3% |
+| Flora | 首次浇水效果 +6%，施肥效果 +15% |
+| Zero | 作物生长 +2%，首次浇水效果 +12% |
+| Yuki | 作物生长 +2%，施肥效果 +10% |
+| 小木屋、洋房、神秘树屋 | 依次为首次浇水效果 +5%、施肥效果 +5%、宠物加成放大 5% |
+| 翠绿平原、阳光海岸、霜雪高地 | 依次为施肥效果 +5%、海岸作物生长 +2%、驯服概率相对 +5% |
+
 ## 本地启动
 
 在本分支的 `contracts` 目录运行。需要 Node 22 或更新版本、npm、Foundry、tar 和 Python 3。
@@ -69,7 +90,7 @@ forge build --sizes
 
 ## English
 
-The separate console starts in a disposable sandbox. From the contracts directory run the three installation and serving commands above. Only publish the generated deployments/admin directory. Set BLOCKSHIRE_ART to a matching master art checkout to bundle the images and display JSON locally.
+The separate console starts in a disposable sandbox. The default [dashboard plan](../config/genesis.dashboard.json) keeps 79 designs and gives the remaining 13 supported effects. The original seven character proposals are shown separately. The [original fixture](../config/genesis.example.json) remains available for reproducing older tests and art snapshots. From the contracts directory run the three installation and serving commands above. Only publish the generated deployments/admin directory. Set BLOCKSHIRE_ART to a matching master art checkout to bundle the images and display JSON locally.
 
 Review the Genesis draft, export genesis.json and pass it to the existing deployment kit through BLOCKSHIRE_GENESIS. Use the completed manifest from a trusted new QA-002 round. The console checks chain ID, deployed code hashes, contract links and the finalized Genesis digest before indexing events. It supports local Anvil and Base Sepolia. No private key is needed.
 

@@ -1,3 +1,4 @@
+import { proposals, sections, mechanics, presetRows, provenance } from './presets.mjs'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from 'ethers'
 import { icon } from './icons.mjs'
 import { openRound } from './chain.mjs'
@@ -175,6 +176,7 @@ const value = (k) => F(k).value.trim()
 const checked = (k) => F(k).checked
 const pages = {
   overview: ['home', '运营总览'],
+  presets: ['book', '机制预设'],
   nfts: ['cube', 'NFT 管理'],
   talents: ['star', '天赋管理'],
   store: ['shop', '官方商城'],
@@ -264,7 +266,7 @@ function render() {
     data.logo +
     '"><span>BlockShire<small>ADMIN CONSOLE</small></span></a>' +
     '<div class="navlabel">工作台</div>' +
-    ['overview', 'nfts', 'talents', 'store', 'treasury'].map(navlink).join('') +
+    ['overview', 'presets', 'nfts', 'talents', 'store', 'treasury'].map(navlink).join('') +
     '<div class="navlabel">系统管理</div>' +
     ['metadata', 'genesis', 'history'].map(navlink).join('') +
     '<div class="foot"><a href="https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#admin-dashboard" target="_blank" rel="noopener">' +
@@ -294,6 +296,7 @@ function render() {
       : '') +
     {
       overview,
+      presets: presetsPage,
       nfts: catalogPage,
       talents: catalogPage,
       store: catalogPage,
@@ -316,6 +319,104 @@ function goto(p, group = '') {
   render()
   scrollTo(0, 0)
 }
+let presetTab = 0
+function sourceTag(r) {
+  const label = provenance(data, s, r, live)
+  return tag(label, label === '建议' ? 'amber' : label === '原定' ? '' : 'grey')
+}
+function presetSummary() {
+  const rows = s.rows.filter((r) => r.g === 1)
+  const count = (t) => rows.filter((r) => provenance(data, s, r, live) === t).length
+  if (live) return '当前链上配置 · ' + rows.length + ' 款'
+  const changed = count('已调整')
+  return (
+    count('原定') +
+    ' 款沿用原值 · ' +
+    count('建议') +
+    ' 款使用建议值' +
+    (changed ? ' · ' + changed + ' 款已调整' : '')
+  )
+}
+function presetBar() {
+  const items = presetRows(s, 0)
+  return (
+    '<section class="preset-bar panel"><div class="flex"><div class="minis">' +
+    items.map((r) => thumb(r)).join('') +
+    '</div><div><b>Genesis 机制预设</b><small>' +
+    presetSummary() +
+    '</small></div></div><div class="tools">' +
+    (!live ? btn('pickTab', '查看 13 款建议', 'flat', '7') : '') +
+    btn('pickTab', '查看全部预设', '', 0) +
+    '</div></section>'
+  )
+}
+function presetFacts(r) {
+  const m = mechanics(s, r)
+  const old = proposals[r.key]
+  return (
+    '<div class="fact-value">' +
+    esc(m.value) +
+    '</div>' +
+    dl(m.facts) +
+    (old ? '<p class="old-effect">原提案待实现 · ' + esc(old) + '</p>' : '')
+  )
+}
+function presetsPage() {
+  const rows = presetRows(s, presetTab)
+  const noticeText = [
+    '每位已装配玩家使用一口井。水井从空到满需要 43,200 个区块，约 24 小时，换房不重置。',
+    '下方进度与概率按单个角色计算。标注「原提案待实现」的效果没有参与结算。',
+    '装配后生效。首次浇水、施肥和宠物增幅均为相对加成。',
+    '装配后生效。原有地区生产周期与可种植范围继续适用。',
+    '生长加成按持有的宠物合计，每个钱包最多持有 3 只。驯服率为基础概率。',
+    '周期以区块为单位。实际收获量会受天气和照料情况影响。产出物可交易，部分还可用于投喂或合成。',
+    '每栏最多放 3 只同品种动物，共用 1 个水槽。实际产量受天气与照料情况影响。',
+    '下方列出初始示例中未配置天赋的 13 款。加成按单件计算。原提案仅作对照，不参与结算。',
+  ][presetTab]
+  const cards = rows
+    .map(
+      (r) =>
+        '<article class="panel preset-card"><div class="row">' +
+        asset(r, true) +
+        sourceTag(r) +
+        '</div>' +
+        presetFacts(r) +
+        '<div class="card-actions">' +
+        btn('info', '查看详情', 'mini', r.key) +
+        (r.c < 4
+          ? btn('talent', '调整天赋', 'flat', r.key)
+          : btn('metadataOne', '核对 JSON', 'flat', r.key)) +
+        '</div></article>',
+    )
+    .join('')
+  return (
+    title(
+      'Genesis 机制预设',
+      presetSummary() + '。' + (live ? '数据来自当前轮次。' : '当前为沙盒，调整仅在本页生效。'),
+      btn('editPlan', '编辑部署草稿') + (!live ? btn('savePreset', '导出建议配置', 'primary') : ''),
+    ) +
+    '<div class="tabs preset-tabs">' +
+    sections
+      .map(([t], i) =>
+        btn(
+          'presetTab',
+          (live && i === 7 ? '原空白款式' : t) + ' ' + presetRows(s, i).length,
+          presetTab === i ? 'on' : '',
+          i,
+        ),
+      )
+      .join('') +
+    '</div>' +
+    '<div class="preset-tip">' +
+    icon('book', 17) +
+    '<span>' +
+    noticeText +
+    '</span></div><div class="preset-grid">' +
+    cards +
+    '</div>'
+  )
+}
+
 function overview() {
   const t = s.totals
   const cards =
@@ -386,6 +487,7 @@ function overview() {
     '</p></section><div class="metrics">' +
     cards +
     '</div>' +
+    presetBar() +
     '<div class="split"><section class="panel">' +
     head('NFT 系列', tag('6 个系列', 'grey')) +
     table(['系列', '标准', '款式', '累计铸造', '存量', ''], listing, 'mainlist') +
@@ -450,6 +552,7 @@ function catalogPage() {
         : btn('budget', icon('coins') + '分类回购预算', 'primary')
   return (
     title(pages[page][1], notes[page], actions) +
+    (page === 'talents' ? presetBar() : '') +
     '<section class="panel">' +
     rowFilters() +
     '<div id="rows">' +
@@ -467,7 +570,7 @@ function rowsHTML() {
   )
   const titles = {
     nfts: ['款式', '系列', '世代', '累计 / 上限', '发行方式', '操作'],
-    talents: ['款式', '世代', '种族或类别', '当前天赋', '操作'],
+    talents: ['款式', '世代', '种族或类别', '当前天赋', '来源', '操作'],
     store: ['款式', '世代', '售价 · SEED', '回购 · SEED', '库存 / 在售', '操作'],
     metadata: ['款式', '系列', '世代', '当前预览', '操作'],
   }
@@ -500,7 +603,8 @@ function rowsHTML() {
             g,
             r.c === 0 ? races[r.variant] : category,
             active.join('<br>') || '无加成',
-            button('talent', '调整'),
+            sourceTag(r),
+            button('talent', '调整') + ' ' + button('info', '详情'),
           ])
         if (page === 'store')
           return tr([
@@ -540,6 +644,7 @@ function info(r) {
         ...(unique(r.c) ? [['Token ID', (r.tokens || []).join(', ') || '暂无']] : []),
       ]) +
       '<hr>' +
+      (r.g === 1 ? presetFacts(r) + '<hr>' : '') +
       (r.c < 4
         ? table(
             ['天赋', '来源', '生效值'],
@@ -1656,9 +1761,9 @@ function planPage() {
       }
       if (c === 8)
         html =
-          edit('肥料加速', 'fertilizerBps') +
-          edit('饲料加速', 'feedBps') +
-          edit('浇水加速', 'wateringBps') +
+          edit('施肥增加进度', 'fertilizerBps') +
+          edit('饲料缩短周期', 'feedBps') +
+          edit('首次浇水增加进度', 'wateringBps') +
           edit('水壶取水比例', 'can.costBps') +
           edit('水壶使用次数', 'can.uses') +
           edit('水桶取水比例', 'bucket.costBps') +
@@ -1672,15 +1777,18 @@ function planPage() {
       )
     })
     .join('')
-  const msg = '草稿用于新一轮部署。已定稿的轮次保留初始值，运营期的加成请在天赋管理里调整。'
+  const msg = '部署草稿与运营期调整分开管理。导出当前草稿可用于新一轮部署。'
   return (
     title(
       'Genesis 配置',
       msg,
-      btn('resetPlan', '重置') + btn('importPlan', '导入 JSON') + btn('exportPlan', '导出配置', 'primary'),
+      (live ? btn('resetPlan', '复制链上初值') : btn('originalPlan', '载入原始示例')) +
+        btn('suggestedPlan', '载入建议值') +
+        btn('importPlan', '导入 JSON') +
+        btn('exportPlan', '导出配置', 'primary'),
     ) +
     '<div class="panel pad"><div class="row"><h2>部署草稿</h2>' +
-    (!live ? btn('tryPlan', '在沙盒试用', 'mini') : tag('当前轮次的副本')) +
+    (!live ? btn('tryPlan', '在沙盒试用', 'mini') : tag('用于新轮次')) +
     '</div><p class="sub" id="digest"></p><p class="hint">加成和取水比例用基点表示，100 基点为 1%。气候系数 10 为原时长，0 表示不适用。编辑后请导出保存。</p></div><br>' +
     '<div class="tabs">' +
     titles.map((t, i) => btn('planSection', t, i === section ? 'on' : '', i)).join('') +
@@ -1693,17 +1801,21 @@ function updateDigest() {
   const el = $('#digest')
   if (!el) return
   try {
-    el.textContent = '配置摘要 · ' + digest()
+    const hash = digest()
+    el.textContent =
+      (hash === digest(data.plan) ? '建议配置' : hash === digest(data.original) ? '原始示例' : '自定义配置') +
+      ' · 摘要 ' +
+      hash
   } catch (e) {
     el.textContent = explain(e)
   }
 }
-function resetPlan() {
+function resetPlan(p = live ? s.plan : data.plan, source = live ? '当前链上定稿' : '建议配置') {
   editor(
     '重置部署草稿',
-    notice('将用' + (live ? '当前链上定稿' : '仓库示例配置') + '替换本地修改。', true),
+    notice('将用' + source + '替换本地修改。', true),
     () => {
-      draft = structuredClone(live ? s.plan : data.plan)
+      draft = structuredClone(p)
       dialog.close()
       render()
     },
@@ -1922,6 +2034,7 @@ document.addEventListener('click', (e) => {
     return
   }
   if (a) {
+    if (a.getAttribute('href') === '#presets') presetTab = 0
     goto(a.getAttribute('href').slice(1))
     return
   }
@@ -1930,6 +2043,23 @@ document.addEventListener('click', (e) => {
     r = find(v)
   run(async () => {
     switch (el.dataset.act) {
+      case 'pickTab':
+        presetTab = Number(v)
+        return goto('presets')
+      case 'presetTab':
+        presetTab = Number(v)
+        return render()
+      case 'editPlan':
+        planSection = [6, 0, 1, 2, 3, 4, 5, 0][presetTab]
+        return goto('genesis')
+      case 'originalPlan':
+        return resetPlan(data.original, '原始示例')
+      case 'suggestedPlan':
+        return resetPlan(data.plan, '建议配置')
+      case 'savePreset':
+        digest(data.plan)
+        save('genesis.dashboard.json', data.plan)
+        return notify('已导出完整建议配置，不含临时调整')
       case 'menu':
         $('aside').classList.toggle('open')
         break

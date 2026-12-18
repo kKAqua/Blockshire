@@ -1,3 +1,5 @@
+import { mechanics, presetRows, provenance, proposals, isSuggested } from './presets.mjs'
+import { bonusFields } from '../scripts/talents.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -85,7 +87,8 @@ test(
     t.after(() => p.destroy())
     const admin = await p.getSigner(0),
       guest = await p.getSigner(1)
-    const m = await deployRound(admin, 'local', 'admin-test', { root })
+    const genesis = json('config/genesis.dashboard.json')
+    const m = await deployRound(admin, 'local', 'admin-test', { root, genesis })
     const data = {
       ...sample(),
       abi: Object.fromEntries(Object.entries(catalog(true)).map(([name, a]) => [name, a.abi])),
@@ -110,6 +113,28 @@ test(
     who = admin.address
     const x = await openRound(wallet, data, m, who)
     t.after(() => x.close())
+    assert.deepEqual(x.state.plan, genesis)
+    for (const r of presetRows(x.state, 7)) {
+      const { bonuses } = await x.contracts.AttributeRegistry.profile(r.c, 1, r.id)
+      for (const k of bonusFields) assert.equal(Number(bonuses[k]), r.base[k], r.key + ' ' + k)
+    }
+    for (const r of presetRows(x.state, 0)) {
+      const t = await x.contracts.Genesis.assetTraits(m.addresses.Items, r.id)
+      if (r.c === 8 || r.c === 10)
+        assert.equal(Number(t.bonusBps), r.c === 8 ? genesis.fertilizerBps : genesis.feedBps)
+      else {
+        const tool = r.c === 11 ? genesis.can : genesis.bucket
+        assert.deepEqual([Number(t.wellCostBps), Number(t.usesPerFill)], [tool.costBps, tool.uses])
+      }
+    }
+    for (const [input, output, n] of [
+      [6000, 7000, 2],
+      [6001, 7000, 1],
+      [4000, 7001, 2],
+      [4004, 7001, 1],
+    ]) {
+      assert.deepEqual(Array.from(await x.contracts.Workshop.recipe(input), Number), [output, n])
+    }
     const write = async (target, method, ...args) => {
       const op = { target, method, args },
         review = await x.prepare(op)
@@ -237,4 +262,44 @@ test('a frozen cap, overissuance and duplicate material block the recipe preview
   r.terms = { ...t, frozen: true }
   assert.throws(() => validateTerms(r, t, rules, [part]))
   assert.throws(() => validateTerms(r, { ...r.terms, maxSupply: '9' }, rules, [part]))
+})
+
+test('dashboard fills only thirteen missing bonuses and documents each of the 92 designs', async () => {
+  const data = { ...sample(), original: sample().plan, plan: json('config/genesis.dashboard.json') }
+  validatePlan(data.plan, data.original)
+  const s = draftPreview(data),
+    draft = structuredClone(data.plan)
+  assert.equal(Object.keys(proposals).length, 7)
+  assert.deepEqual(
+    [0, 1, 2, 3, 4, 5, 6, 7].map((i) => presetRows(s, i).length),
+    [4, 13, 3, 3, 15, 32, 22, 13],
+  )
+  assert.equal(new Set([0, 1, 2, 3, 4, 5, 6].flatMap((i) => presetRows(s, i)).map((x) => x.key)).size, 92)
+  for (const r of s.rows) {
+    const { facts, value } = mechanics(s, r)
+    assert.ok(
+      facts.length && value && !/NaN|undefined|无额外加成/.test(JSON.stringify([facts, value])),
+      r.key,
+    )
+    assert.equal(provenance(data, s, r, false), isSuggested(r) ? '建议' : '原定')
+    assert.equal(provenance(data, s, r, true), '链上')
+    if (isSuggested(r)) {
+      const field = ['characters', 'houses', 'farms'][r.c]
+      assert.deepEqual(data.original[field][r.id], zeros())
+      draft[field][r.id] = zeros()
+      const { doc } = await metadata(s, r, { attributes: [] })
+      assert.ok(doc.attributes.find((x) => x.trait_type === 'Bonus (bps)').value > 0)
+    }
+  }
+  assert.deepEqual(draft, data.original)
+  assert.deepEqual(
+    presetRows(s, 0).map((r) => mechanics(s, r).value),
+    ['增加 20% 作物进度', '缩短 20% 生产周期', '取水 10% · 可浇 3 格土地', '取水 20% · 可补满 1 个水槽'],
+  )
+  const kael = s.rows[2]
+  kael.over.coastGrowth = 0
+  assert.equal(provenance(data, s, kael, false), '已调整')
+  assert.equal(mechanics(s, kael).value, '作物生长 +2%')
+  const old = draftPreview({ ...data, plan: data.original })
+  assert.equal(old.rows.filter((r) => provenance(data, old, r, false) === '原定').length, 92)
 })

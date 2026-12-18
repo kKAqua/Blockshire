@@ -29,7 +29,8 @@ const data = {
   rows,
   logo: material('brand/BlockShire-sprout.svg'),
   scene: material('qa-002/preview/1000-2000.webp'),
-  plan: json('config/genesis.example.json'),
+  plan: json('config/genesis.dashboard.json'),
+  original: json('config/genesis.example.json'),
   abi: Object.fromEntries(Object.entries(catalog(true)).map(([n, a]) => [n, a.abi])),
 }
 write('data.json', JSON.stringify(data))
@@ -38,6 +39,7 @@ for (const f of [
   'style.css',
   'app.mjs',
   'model.mjs',
+  'presets.mjs',
   'chain.mjs',
   'icons.mjs',
   '../scripts/talents.mjs',
