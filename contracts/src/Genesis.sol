@@ -74,10 +74,16 @@ contract Genesis is Admission, Metadata {
         }
     }
 
+    /// @notice Publish exactly the full draft reviewed by the owner. No factory defaults.
+    function finalizeGenesis(bytes32 expected) external onlyOwner {
+        seed.plan().finalize(expected);
+        attributes.bootstrap(seed.plan());
+    }
+
     /// @notice Split creation keeps both initcodes within the EVM limit. One immutable link per round.
     function linkHomestead(Homestead home) external onlyOwner {
         if (
-            address(homestead) != address(0) || address(home).code.length == 0
+            !seed.plan().finalized() || address(homestead) != address(0) || address(home).code.length == 0
                 || address(home.admission()) != address(this) || address(home.currency()) != address(seed)
                 || home.shop() != address(treasury) || home.owner() != owner()
         ) revert InvalidHomestead();

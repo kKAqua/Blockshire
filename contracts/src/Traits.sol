@@ -58,18 +58,6 @@ library Traits {
     }
 
     uint256 internal constant BASE = 10_000;
-    uint16 internal constant WATER = 1000;
-    uint16 internal constant FERTILIZER = 2000;
-
-    /// @dev Used only to initialize the original designs in AttributeRegistry.
-    function genesis(uint8 race) internal pure returns (Bonuses memory b) {
-        if (race == 0) b.growth = 500;
-        if (race == 1) b.firstWater = 2000;
-        if (race == 6) b.fertilize = 2000;
-        if (race == 7) b.coastGrowth = 1200;
-        if (race == 8) b.taming = 1500;
-        if (race == 12) b.petAmplifier = 1000;
-    }
 
     /// @dev Preserve the single-effect preview. All calculations use the full vector.
     function primary(Bonuses memory b) internal pure returns (Effect, uint16) {
@@ -84,6 +72,7 @@ library Traits {
 }
 
 interface IGameEngine {
+    function growthAt(address player, uint64 version) external view returns (uint256);
     function factory() external view returns (address);
     function tamingChance(address player, uint16 chance) external view returns (uint16);
     function activeEffects(address player) external view returns (uint256, uint256, uint256, uint256, uint256);

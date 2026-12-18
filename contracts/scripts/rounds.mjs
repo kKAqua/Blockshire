@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { hexlify, parseEther, randomBytes } from 'ethers'
-import { chains, files, check, network, deployContracts, verifyLive } from './deploy-core.mjs'
+import { chains, files, genesisInput, check, network, deployContracts, verifyLive } from './deploy-core.mjs'
 export { chains, network }
 export function catalog(local) {
   const names = { ...files, Wrapper: local ? 'LocalWrapper' : 'IVRFV2PlusWrapper' }
@@ -58,13 +58,15 @@ export async function deployRound(signer, profile, tag, options = {}) {
   const deployer = await signer.getAddress()
   check(await provider.getBalance(deployer) > budget, 'Insufficient test ETH for budget plus gas')
   const artifacts = catalog(local)
+  const pathToPlan = process.env.BLOCKSHIRE_GENESIS || (local && 'config/genesis.example.json')
+  const config = genesisInput(artifacts.GenesisPlan.abi,options.genesis ?? (pathToPlan && json(pathToPlan)))
   mkdirSync(path.base, { recursive: true })
   check(!existsSync(path.dir), 'Round name already reserved. Use a fresh tag.')
   mkdirSync(path.dir) // exclusive reservation before any tx
   const a = {}
   const receipts = []
   const roundId = hexlify(randomBytes(32))
-  const m = { schema: 1, chainId: chains[profile], profile, tag, roundId, deployer,
+  const m = { ...config,schema: 1, chainId: chains[profile], profile, tag, roundId, deployer,
     created: new Date().toISOString(), randomness: local ? 'local-simulation' : 'chainlink-v2.5-native',
     budgetWei: budget.toString(), maxFeeWei: maxFee.toString(), addresses: a, receipts,
     buildSha256: hash(JSON.stringify(Object.entries(artifacts).map(([k,v]) => [k, v.bytecode.object]))),

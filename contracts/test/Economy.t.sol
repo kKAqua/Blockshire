@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
+import {Examples} from "../test/PlanFixture.sol";
 
 import {Genesis} from "../src/Genesis.sol";
 import {Admission} from "../src/Admission.sol";
@@ -43,6 +44,7 @@ abstract contract EconomyFixture {
         usdc = new MockDollar("MockUSDC");
         usdt = new MockDollar("MockUSDT");
         game = Genesis(vm.deployCode("Genesis.sol:Genesis", abi.encode(address(this), source)));
+        Examples.load(game);
         seed = game.seed();
         home =
             Homestead(vm.deployCode("Homestead.sol:Homestead", abi.encode(address(this), seed, game.treasury(), game)));
@@ -393,7 +395,7 @@ contract ManagedDesignsTest is EconomyFixture {
         vm.stopPrank();
     }
 
-    function testFrozenSupplyAndFirstMintLocksTraits() public {
+    function testFrozenSupplyAllowsBalanceUpdates() public {
         uint256 id = _farm();
         Traits.Bonuses memory b;
         b.growth = 800;
@@ -412,11 +414,11 @@ contract ManagedDesignsTest is EconomyFixture {
         ctrl.mintStock(FARM, 2, id);
         vm.expectRevert(MintController.AtLimit.selector);
         ctrl.mintStock(FARM, 2, id);
-        vm.expectRevert();
+        b.growth = 900;
         reg.setBonuses(FARM, 2, id, b);
         vm.expectRevert();
         _noCost(FARM, 2, id, 3, 1, true);
-        assert(game.farms().traits(id).bonuses.growth == 800);
+        assert(game.farms().traits(id).bonuses.growth == 900);
         assert(game.farms().traits(id).bonuses.taming == 400);
         assert(game.farms().balanceOf(address(shop), id) == 1);
     }

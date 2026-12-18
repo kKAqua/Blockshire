@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
+import {Examples} from "../test/PlanFixture.sol";
 
 import {Genesis} from "../src/Genesis.sol";
 import {Homestead} from "../src/Homestead.sol";
@@ -34,6 +35,7 @@ abstract contract FarmScenario {
     function setUp() public virtual {
         source = MockSource(vm.deployCode("Fixtures.sol:MockSource", ""));
         game = Genesis(vm.deployCode("Fixtures.sol:FixtureGenesis", abi.encode(address(this), source)));
+        Examples.load(game);
         home = Homestead(vm.deployCode(_homeArtifact(), abi.encode(address(this), game.seed(), game.treasury(), game)));
         game.linkHomestead(home);
         dollar = new MockDollar("MockUSDC");

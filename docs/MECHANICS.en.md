@@ -1,5 +1,7 @@
 # Blockshire · Gameplay and Economy White Paper
 
+> See [QA-002 talent rules](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.en.md#live-talents) and the [admin guide](../contracts/TALENTS.md). The QA-001 snapshot follows.
+
 [简体中文](MECHANICS.zh-CN.md) · English · [Project overview](PROJECT.en.md)
 
 **v0.10  /  2026-12-15  /  Base Sepolia testnet edition**

@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
+import {TalentBook} from "./TalentBook.sol";
+
+import {GenesisPlan} from "./GenesisPlan.sol";
 
 import {Traits} from "./Traits.sol";
 import {DrawPool} from "./DrawPool.sol";
 import {Bestiary} from "./Bestiary.sol";
 
 interface IController {
+    function talents() external view returns (TalentBook);
     function registry() external view returns (address);
     function store() external view returns (address);
 }
@@ -19,7 +23,7 @@ interface IRegistryGame {
     function homestead() external view returns (IRegistryHome);
 }
 
-/// @notice Permanent design identity. Managed bonuses lock at first mint.
+/// @notice Permanent design identity. Talent updates are versioned independently of issuance.
 /// Genesis creates this registry once. The owner of its bound Homestead manages later designs.
 contract AttributeRegistry {
     address public controller;
@@ -117,6 +121,8 @@ contract AttributeRegistry {
         }
         genesisSupply[Traits.Category.House].limits = [uint64(8), 4, 1];
         genesisSupply[Traits.Category.Farm].limits = [uint64(5), 4, 4];
+        talents = IController(next).talents();
+        if (address(talents.registry()) != address(this) || talents.controller() != next) revert InvalidSeries();
         controller = next;
         inventory = IController(next).store();
         if (inventory.code.length == 0) revert InvalidSeries();
@@ -143,17 +149,20 @@ contract AttributeRegistry {
         emit DesignCapacity(c, g, capacity);
     }
 
+    TalentBook public talents;
+
+    function talentRevision() public view returns (uint64) {
+        return address(talents) == address(0) ? 0 : talents.revision();
+    }
+
+    function hasDesign(Traits.Category c, uint32 g, uint256 id) external view returns (bool) {
+        return profiles[c][g][id].registered;
+    }
+
     function setBonuses(Traits.Category c, uint32 g, uint256 id, Traits.Bonuses calldata b) external {
         _adminHome();
-        if (c > Traits.Category.Pet) revert InvalidCategory();
-        Profile storage p = profiles[c][g][id];
-        if (controller == address(0) || g < 2 || g != latest[c] || !p.registered || minted[c][g][id]) {
-            revert InvalidSeries();
-        }
-        if (c == Traits.Category.Pet && (b.firstWater | b.fertilize | b.coastGrowth | b.taming | b.petAmplifier) != 0) {
-            revert InvalidCategory();
-        }
-        p.bonuses = b;
+        if (controller == address(0)) revert InvalidSeries();
+        talents.replace(c, g, id, b);
         emit ProfileChanged(c, g, id, b);
     }
 
@@ -224,7 +233,7 @@ contract AttributeRegistry {
         game = IRegistryGame(msg.sender);
     }
 
-    function bootstrap() external {
+    function bootstrap(GenesisPlan plan) external {
         if (msg.sender != address(game) || latest[Traits.Category.Character] != 0) revert Unauthorized();
         _begin(Traits.Category.Character, msg.sender, 13);
         _beginDraw(Traits.Category.House, msg.sender, 3, 13);
@@ -232,42 +241,19 @@ contract AttributeRegistry {
         // Pet issuance always uses the one bound Wildlife contract.
         _begin(Traits.Category.Pet, address(0), 15);
         for (uint8 i; i < 13; ++i) {
-            _write(Traits.Category.Character, 1, i, i, Traits.genesis(i));
+            _write(Traits.Category.Character, 1, i, plan.race(i), plan.character(i));
         }
-        Traits.Bonuses memory empty;
         for (uint8 i; i < 3; ++i) {
-            _write(Traits.Category.House, 1, i, 0, empty);
-            _write(Traits.Category.Farm, 1, i, 0, empty);
+            _write(Traits.Category.House, 1, i, 0, plan.house(i));
+            _write(Traits.Category.Farm, 1, i, 0, plan.farm(i));
             _addWeight(Traits.Category.House, 1, i, i == 0 ? 70 : i == 1 ? 25 : 5);
             _addWeight(Traits.Category.Farm, 1, i, i == 0 ? 34 : 33);
         }
         for (uint8 species = 1; species <= 15; ++species) {
-            (,, uint16 bonus,) = Bestiary.stats((species - 1) % 5 + 1);
             Traits.Bonuses memory b;
-            b.growth = bonus;
+            b.growth = plan.pet(species - 1);
             _write(Traits.Category.Pet, 1, species, species, b);
         }
-    }
-
-    /// @notice Immutable race ordering shared by all character generations.
-    function raceName(uint8 race) external pure returns (string memory) {
-        if (race >= 13) revert InvalidRace();
-        string[13] memory names = [
-            "Human",
-            "Sylvan",
-            "Drakari",
-            "Lunari",
-            "Astravian",
-            "Noctari",
-            "Terran",
-            "Maridian",
-            "Wildkin",
-            "Floralis",
-            "Automata",
-            "Nivara",
-            "Aetherborn"
-        ];
-        return names[race];
     }
 
     function _adminHome() private view returns (IRegistryHome home) {
@@ -400,7 +386,7 @@ contract AttributeRegistry {
     function _record(Traits.Category category, uint32 generation, uint256 typeId) private returns (Profile memory p) {
         Edition storage e = editions[category][generation];
         if (controller != address(0) && generation > 1) {
-            p = profile(category, generation, typeId);
+            p = profileAt(category, generation, typeId, 0);
             ++e.totalMints;
             if (!minted[category][generation][typeId]) {
                 minted[category][generation][typeId] = true;
@@ -411,7 +397,7 @@ contract AttributeRegistry {
         if (e.closed || (category == Traits.Category.Character && e.completed >= e.quantity)) {
             revert SeriesUnavailable();
         }
-        p = profile(category, generation, typeId);
+        p = profileAt(category, generation, typeId, 0);
         ++e.totalMints;
         if (category != Traits.Category.Character && minted[category][generation][typeId]) return p;
         if (e.completed >= e.quantity) revert SeriesUnavailable();
@@ -509,20 +495,19 @@ contract AttributeRegistry {
         uint8 tier = Bestiary.pick(word, eligible);
         if (tier == 0) return (0, 0, 0, 0);
         species = (region - 1) * 5 + tier;
-        (window,,,) = Bestiary.stats(tier);
+        (window,,) = Bestiary.stats(tier);
         generation = sourceEdition[snapshot][species];
         if (generation == 0) return (species, window, 1, species);
         uint64[] storage choices = petDesigns[generation][species];
         typeId = choices[uint256(keccak256(abi.encode(word, snapshot, species))) % choices.length];
     }
 
-    function recordPet(uint32 generation, uint64 typeId, uint256 tokenId, uint8 species) external returns (uint16) {
+    function recordPet(uint32 generation, uint64 typeId, uint256 tokenId, uint8 species) external {
         if (msg.sender != game.homestead().wildlife()) revert Unauthorized();
         if (petDesignOf[tokenId] != 0) revert AlreadyRegistered();
         Profile memory p = _record(Traits.Category.Pet, generation, typeId);
         if (p.variant != species) revert UnknownDesign();
         petDesignOf[tokenId] = typeId;
-        return p.bonuses.growth;
     }
 
     function profile(Traits.Category category, uint32 generation, uint256 typeId)
@@ -530,8 +515,19 @@ contract AttributeRegistry {
         view
         returns (Profile memory p)
     {
+        return profileAt(category, generation, typeId, type(uint64).max);
+    }
+
+    function profileAt(Traits.Category category, uint32 generation, uint256 typeId, uint64 version)
+        public
+        view
+        returns (Profile memory p)
+    {
         p = profiles[category][generation][typeId];
         if (!p.registered) revert UnknownDesign();
+        if (version != 0 && address(talents) != address(0) && category <= Traits.Category.Pet) {
+            p.bonuses = talents.resolve(category, generation, typeId, p.variant, p.bonuses, version);
+        }
     }
 
     function petBonus(uint32 generation, uint64 typeId) external view returns (uint16) {

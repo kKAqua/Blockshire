@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {GenesisPlan} from "./GenesisPlan.sol";
+
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import {ERC1155} from "@openzeppelin/contracts/token/ERC1155/ERC1155.sol";
@@ -26,10 +28,13 @@ abstract contract GenesisIssued {
 }
 
 contract Seed is ERC20, Tavern {
+    GenesisPlan public immutable plan;
     error NotIssuer();
     uint256 public constant STARTER_GRANT = 1_000 ether;
 
-    constructor(address game) ERC20("Blockshire Seed", "SEED") Tavern(game) {}
+    constructor(address game) ERC20("Blockshire Seed", "SEED") Tavern(game) {
+        plan = new GenesisPlan(game);
+    }
 
     function grant(address player) external {
         if (msg.sender != issuer) revert NotIssuer();
@@ -46,6 +51,10 @@ contract SeedFactory {
     function create(address game) external returns (Seed) {
         return new Seed(game);
     }
+}
+
+interface IPlannedGame {
+    function seed() external view returns (Seed);
 }
 
 contract GenesisCharacters is ERC721, GenesisIssued, Outflow, ReadableAsset {
@@ -91,7 +100,7 @@ contract GenesisCharacters is ERC721, GenesisIssued, Outflow, ReadableAsset {
 
     function identity(uint256 tokenId) external view returns (uint256 generation, uint256 raceId) {
         _requireOwned(tokenId);
-        if (tokenId < 13) return (1, tokenId);
+        if (tokenId < 13) return (1, IPlannedGame(address(reader)).seed().plan().race(uint8(tokenId)));
         Identity memory info = identities[tokenId];
         return (info.generation, info.race);
     }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
+import {Examples} from "../test/PlanFixture.sol";
 
 import {AttributeRegistry} from "../src/AttributeRegistry.sol";
 import {Traits} from "../src/Traits.sol";
@@ -39,6 +40,7 @@ contract HomesteadTest {
     function setUp() public {
         source = MockSource(vm.deployCode("Fixtures.sol:MockSource", ""));
         game = Genesis(vm.deployCode("Fixtures.sol:FixtureGenesis", abi.encode(address(this), source)));
+        Examples.load(game);
         home = Homestead(
             vm.deployCode(
                 "Fixtures.sol:BaselineHomestead", abi.encode(address(this), game.seed(), game.treasury(), game)
@@ -111,8 +113,8 @@ contract HomesteadTest {
         home.openSeries(CHARACTER, address(this), 1);
         AttributeRegistry reg = game.attributes();
         vm.expectRevert(AttributeRegistry.InvalidRace.selector);
-        reg.registerCharacter(2, 13, 13, Traits.genesis(0));
-        reg.registerCharacter(2, 12, 12, Traits.genesis(12));
+        reg.registerCharacter(2, 13, 13, Examples.genesis(0));
+        reg.registerCharacter(2, 12, 12, Examples.genesis(12));
         assert(home.issueCharacter(ALICE, 2, 12) == 13);
         (uint256 generation, uint256 race) = characters.identity(13);
         assert(generation == 2 && race == 12);
@@ -253,8 +255,8 @@ contract HomesteadTest {
     function testCareTalentsAndFailedFertilizerUse() public {
         _fillGenesis();
         home.openSeries(CHARACTER, address(this), 2);
-        game.attributes().registerCharacter(2, 1, 1, Traits.genesis(1));
-        game.attributes().registerCharacter(2, 6, 6, Traits.genesis(6));
+        game.attributes().registerCharacter(2, 1, 1, Examples.genesis(1));
+        game.attributes().registerCharacter(2, 6, 6, Examples.genesis(6));
         home.issueCharacter(ALICE, 2, 1);
         home.issueCharacter(ALICE, 2, 6);
         _startWheat();
@@ -329,7 +331,7 @@ contract HomesteadTest {
     function testMarinaAppliesOnlyOnCoast() public {
         _fillGenesis();
         home.openSeries(CHARACTER, address(this), 1);
-        game.attributes().registerCharacter(2, 7, 7, Traits.genesis(7));
+        game.attributes().registerCharacter(2, 7, 7, Examples.genesis(7));
         home.issueCharacter(ALICE, 2, 7);
         home.openSeries(FARM, address(this), 1);
         home.registerProperty(FARM, 2, AssetRegistry.Climate.Coast);

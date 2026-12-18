@@ -10,6 +10,10 @@ import {Homestead} from "./Homestead.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
 
 /// @notice Extension interface for separate gameplay features. No callback into core settlement.
+interface IPetBoost {
+    function boostAt(address player, uint64 version) external view returns (uint256);
+}
+
 interface IGameplayModule {
     function evaluate(address game, address player, bytes calldata context) external view returns (uint256);
 }
@@ -59,7 +63,7 @@ contract GameEngine is IGameEngine {
                 t.category = Traits.Category.Livestock;
                 t.variant = id - 5000;
                 t.waterCapacity = FarmRules.TROUGH_CAPACITY;
-                t.waterPerBlock = FarmRules.thirst(uint8(t.variant));
+                t.waterPerBlock = _home().plan().thirst(uint8(t.variant));
             } else if (id >= 6000 && id <= 6010) {
                 t.category = Traits.Category.Product;
                 t.variant = id - 6000;
@@ -69,14 +73,14 @@ contract GameEngine is IGameEngine {
         } else if (id == 7000) {
             t.category = Traits.Category.Fertilizer;
             t.effect = Traits.Effect.FertilizerCredit;
-            t.bonusBps = Traits.FERTILIZER;
+            t.bonusBps = _home().plan().fertilizerBps();
         } else if (id == 7001) {
             t.category = Traits.Category.Feed;
             t.effect = Traits.Effect.FeedCredit;
-            t.bonusBps = FarmRules.FEED_BPS;
+            t.bonusBps = _home().plan().feedBps();
         } else if (id == 7002 || id == 7003) {
             t.category = id == 7002 ? Traits.Category.WateringCan : Traits.Category.Bucket;
-            (t.wellCostBps, t.usesPerFill) = FarmRules.fill(id);
+            (t.wellCostBps, t.usesPerFill) = _home().plan().fill(id);
         } else {
             t.generation = attributes.itemGeneration(id);
             if (t.generation == 0) revert UnknownType();
@@ -115,8 +119,11 @@ contract GameEngine is IGameEngine {
         return Homestead(address(attributes.game().homestead()));
     }
 
-    function _add(Totals memory total, Traits.Category category, uint32 generation, uint256 typeId) private view {
-        Traits.Bonuses memory b = attributes.profile(category, generation, typeId).bonuses;
+    function _add(Totals memory total, Traits.Category category, uint32 generation, uint256 typeId, uint64 version)
+        private
+        view
+    {
+        Traits.Bonuses memory b = attributes.profileAt(category, generation, typeId, version).bonuses;
         total.growth += b.growth;
         total.water += b.firstWater;
         total.fertilizer += b.fertilize;
@@ -136,29 +143,50 @@ contract GameEngine is IGameEngine {
             uint256 tamingMultiplierBps
         )
     {
+        return _effects(player, type(uint64).max);
+    }
+
+    function growthAt(address player, uint64 version) external view returns (uint256 rate) {
+        (rate,,,,) = _effects(player, version);
+    }
+
+    function _effects(address player, uint64 version)
+        private
+        view
+        returns (
+            uint256 growthBps,
+            uint256 petBps,
+            uint256 firstWaterBps,
+            uint256 fertilizerBps,
+            uint256 tamingMultiplierBps
+        )
+    {
         Homestead home = _home();
         (bool hasCharacter, uint256 character, uint256 house, uint256 farm, bool hasHouse, bool hasFarm) =
             home.equipped(player);
         Totals memory total;
         if (hasCharacter) {
             (uint32 generation, uint256 typeId) = home.characters().designOf(character);
-            _add(total, Traits.Category.Character, generation, typeId);
+            _add(total, Traits.Category.Character, generation, typeId, version);
         }
         if (hasHouse) {
             (, uint32 generation,) = home.propertyInfo(AssetRegistry.Kind.House, house);
-            _add(total, Traits.Category.House, generation, house);
+            _add(total, Traits.Category.House, generation, house, version);
         }
         if (hasFarm) {
             (, uint32 generation, AssetRegistry.Climate climate) = home.propertyInfo(AssetRegistry.Kind.Farm, farm);
-            _add(total, Traits.Category.Farm, generation, farm);
+            _add(total, Traits.Category.Farm, generation, farm, version);
             if (climate == AssetRegistry.Climate.Coast) total.growth += total.coast;
         }
         if (address(home.wildlife()) != address(0)) {
-            petBps = home.wildlife().boost(player) * (Traits.BASE + total.amplifier) / Traits.BASE;
+            uint256 pets = address(attributes.talents()) == address(0)
+                ? home.wildlife().boost(player)
+                : IPetBoost(home.wildlife().habitat()).boostAt(player, version);
+            petBps = pets * (Traits.BASE + total.amplifier) / Traits.BASE;
         }
         growthBps = Traits.BASE + total.growth + petBps;
-        firstWaterBps = Traits.WATER * (Traits.BASE + total.water) / Traits.BASE;
-        fertilizerBps = Traits.FERTILIZER * (Traits.BASE + total.fertilizer) / Traits.BASE;
+        firstWaterBps = home.plan().wateringBps() * (Traits.BASE + total.water) / Traits.BASE;
+        fertilizerBps = home.plan().fertilizerBps() * (Traits.BASE + total.fertilizer) / Traits.BASE;
         if (firstWaterBps > Traits.BASE) firstWaterBps = Traits.BASE;
         if (fertilizerBps > Traits.BASE) fertilizerBps = Traits.BASE;
         tamingMultiplierBps = Traits.BASE + total.taming;

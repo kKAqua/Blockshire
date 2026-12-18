@@ -26,7 +26,6 @@ abstract contract Metadata is ITraitReader {
 
     constructor(address factory) {
         attributes = new AttributeRegistry();
-        attributes.bootstrap();
         engine = EngineFactory(factory).createEngine(attributes);
         require(engine.attributes() == attributes);
     }

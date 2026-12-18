@@ -82,7 +82,7 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
             (,, uint16 value,,,,,) = home.crops(i);
             _default(Traits.Category.Crop, 4000 + i, uint128(value) * 1 ether);
             if (i != 0) {
-                (,,, uint256 amount) = Bestiary.stats((i - 1) % 5 + 1);
+                (,, uint256 amount) = Bestiary.stats((i - 1) % 5 + 1);
                 _default(Traits.Category.Pet, i, uint128(amount));
             }
         }

@@ -1,5 +1,6 @@
 // Build display files from the actual QA-002 game running in an isolated test round.
 // Inputs from the art repository provide only names and image paths.
+import {withTalents} from './talents.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -49,7 +50,7 @@ export async function catalog(c,addresses,artDir,out) {
         assert.notEqual(value,undefined,trait_type)
         attributes.push({trait_type,value:typeof value==='bigint' ? Number(value) : value})
       }
-      let category,variant,gen,climate,effect,bonus
+      let category,variant,gen,climate,effect,bonus,bonuses
       const resources = []
       const tier = (id-1)%5+1
       if (pet) {
@@ -58,9 +59,9 @@ export async function catalog(c,addresses,artDir,out) {
         variant = id
         gen = await wild.generation()
         climate = 0
-        effect = 1
         bonus = await c.AttributeRegistry.petBonus(gen,id)
-        assert.equal(bonus,(await wild.stats(tier)).bonus)
+        effect = bonus ? 1 : 0
+        bonuses = {growth:bonus}
       } else {
         const t = await game.assetTraits(addresses[collection],id)
         assert.deepEqual(t.toArray(true),(await c[collection].traits(id)).toArray(true))
@@ -70,6 +71,7 @@ export async function catalog(c,addresses,artDir,out) {
         climate = Number(t.climate)
         effect = Number(t.effect)
         bonus = t.bonusBps
+        if(Number(t.category)<=2) bonuses=t.bonuses
         const uri = await c[collection][standard==='ERC-721'?'tokenURI':'uri'](id)
         assert.ok(uri.startsWith('data:application/json;base64,'))
         const doc = JSON.parse(Buffer.from(uri.split(',')[1],'base64'))
@@ -139,7 +141,7 @@ export async function catalog(c,addresses,artDir,out) {
         }
       }
       const file = pet ? gen+'/'+id : standard==='ERC-721' ? String(id) : padded(id)
-      records.push({collection,id,category,standard,attributes,path:'metadata/'+collection+'/'+file+'.json'})
+      records.push({collection,id,category,standard,attributes,bonuses,path:'metadata/'+collection+'/'+file+'.json'})
     }
   }
   assert.equal(new Set(records.map(r=>r.path)).size,92)
@@ -150,10 +152,22 @@ export async function catalog(c,addresses,artDir,out) {
   const art = json(join(artDir,'qa-002/manifest.json'))
   const legacy = json(join(artDir,'game-v1/manifest.json'))
   const images = {...legacy.runtime,...legacy.extras}
+  const studio = json(join(artDir,'qa-002/nft/index.json'))
   const files = new Map()
   const index = {round:'QA-002',generation:1,artRevision,toolArtRevision,entries:[]}
-  for (const {collection,id,category,standard,attributes,path} of records) {
+  for (const {collection,id,category,standard,attributes,bonuses,path} of records) {
     const kind = {GenesisCharacters:'character',Houses:'house',Farms:'farm',Wildlife:'pet',Farm:'item',Items:'item'}[collection]
+    if(kind==='character'){
+      const entry=studio.entries.find(e=>e.collection===collection && e.tokenId===id)
+      assert.equal(entry.path,path)
+      const doc=json(join(artDir,'qa-002/nft',path))
+      for(const a of attributes.slice(0,7)) {
+        assert.equal(doc.attributes.find(item=>item.trait_type===a.trait_type)?.value,a.value,path+' '+a.trait_type)
+      }
+      files.set(path,bytes(withTalents(doc,bonuses)))
+      index.entries.push(entry)
+      continue
+    }
     const artId = id + (kind==='house' ? 1000 : kind==='farm' ? 2000 : 0)
     const extra = collection==='Items' && tools[id]
     const entry = extra || legacy.nft.entries.find(e=>e.kind===kind && e.id===artId)
@@ -164,9 +178,11 @@ export async function catalog(c,addresses,artDir,out) {
     assert.match(imagePath,/^[a-z0-9_/-]+\.(webp|png)$/i)
     const image = 'https://raw.githubusercontent.com/kKAqua/Blockshire/'+(extra?toolArtRevision:artRevision)+'/art/'+imagePath
     const description = name===nameZh ? 'BlockShire · Genesis · '+name : 'BlockShire · '+name+' · '+nameZh
-    files.set(path,bytes({name,description,image,attributes}))
+    const doc={name,description,image,attributes}
+    files.set(path,bytes(bonuses ? withTalents(doc,bonuses,kind==='pet') : doc))
     index.entries.push({collection,standard,...(kind==='pet'?{species:id}:{tokenId:id}),category,name,nameZh,path,imagePath,...(extra ? {artRevision:toolArtRevision} : {})})
   }
+  index.characterArtRevision=studio.characterArtRevision
   files.set('index.json',bytes(index))
   if (out) mkdirSync(out)
   for (const [rel,data] of files) {
@@ -174,7 +190,7 @@ export async function catalog(c,addresses,artDir,out) {
       mkdirSync(dirname(join(out,rel)),{recursive:true})
       writeFileSync(join(out,rel),data,{flag:'wx'})
     } else {
-      assert.equal(readFileSync(join(artDir,'qa-002/nft',rel),'utf8'),data,rel)
+      assert.deepEqual(json(join(artDir,'qa-002/nft',rel)),JSON.parse(data),rel)
     }
   }
 }

@@ -2,6 +2,12 @@
 
 [中文白皮书](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#genesis-inventory) · [White paper](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.en.md#genesis-inventory) · [Workshop](src/Workshop.sol) · [Rules](src/FarmRules.sol) · [Tests](test/Workshop.t.sol)
 
+[Genesis 预配置与动态天赋 · Genesis and live talents](TALENTS.md)
+
+下列数值对应[示例](config/genesis.example.json)。本轮生效值来自管理员确认的 GenesisPlan，查询 `Homestead.crops`、`Wildlife.breeds` 和 `traits(id)`。物资及工具的发行路径独立于天赋。
+
+Values below describe the sample plan. Read the confirmed plan for a specific round. Talent edits do not change production recipes or inventory issuance.
+
 ## 地址与来源 · Addresses and issuance
 
 `Farms` 是装配的农场地产。生产物资用 `Farm`，消耗品和工具用 `Items`。两个 ERC-1155 地址、余额、市场授权和 BaseURI 相互独立。部署清单中的 `Workshop` 来自 `Wildlife.workshop()`。旧轮次保留原清单。

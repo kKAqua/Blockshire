@@ -3,17 +3,18 @@ import {copyFileSync,mkdirSync,writeFileSync,readFileSync} from 'node:fs'
 import {resolve,join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {getAddress,sha256,toUtf8Bytes,ZeroAddress} from 'ethers'
-import {catalog,directory} from './rounds.mjs'
+import {genesisInput} from './deploy-core.mjs'
+import {catalog,directory,json} from './rounds.mjs'
 
 const digest = text => sha256(toUtf8Bytes(text)).slice(2)
-export function kitData(tag,account) {
+export function kitData(tag,account,genesis=json('config/genesis.example.json')) {
   directory('sepolia',tag)
   const deployer = getAddress(account)
   if (deployer === ZeroAddress) throw Error('Expected a nonzero public address')
   const artifacts = Object.entries(catalog(false))
   const abiText = JSON.stringify(Object.fromEntries(artifacts.map(([k,v]) => [k,v.abi])),null,2) + '\n'
   const bytecode = Object.fromEntries(artifacts.map(([k,v]) => [k,v.bytecode.object]))
-  const plan = {schema:1,chainId:84532,profile:'sepolia',tag,deployer,randomness:'chainlink-v2.5-native',
+  const plan = {...genesisInput(Object.fromEntries(artifacts).GenesisPlan.abi,genesis),schema:1,chainId:84532,profile:'sepolia',tag,deployer,randomness:'chainlink-v2.5-native',
     buildSha256:digest(JSON.stringify(Object.entries(bytecode))),abiSha256:digest(abiText),
     abiPath:tag + '/abi.json',bytecode}
   return {abiText,plan}
@@ -21,14 +22,16 @@ export function kitData(tag,account) {
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const [tag,account,progress] = process.argv.slice(2)
   if (!/^0x[0-9a-fA-F]{40}$/.test(account)) throw Error('Provide a public address only')
-  const {abiText,plan} = kitData(tag,account)
+  const config=process.env.BLOCKSHIRE_GENESIS ? json(process.env.BLOCKSHIRE_GENESIS) : progress && json(progress).genesis
+  if(!config) throw Error('Choose a configuration with BLOCKSHIRE_GENESIS')
+  const {abiText,plan} = kitData(tag,account,config)
   if(progress) {
     const prior=JSON.parse(readFileSync(progress,'utf8'))
-    for(const k of ['schema','profile','chainId','tag','deployer','buildSha256','abiSha256']) {
+    for(const k of ['schema','profile','chainId','tag','deployer','buildSha256','abiSha256','genesisDigest']) {
       if (plan[k]!==prior[k]) throw Error('Mismatched progress '+k)
     }
-    if (!Array.isArray(prior.receipts) || prior.receipts.length<8 || prior.receipts.length>15)
-      throw Error('Recovery requires 8–15 transaction hashes')
+    if (!Array.isArray(prior.receipts) || prior.receipts.length<10 || prior.receipts.length>17)
+      throw Error('Recovery requires 10–17 transaction hashes')
     const {roundId,created,addresses,budgetWei,maxFeeWei,receipts}=prior
     const {bytecode,...meta}=plan
     plan.checkpoint={...meta,roundId,created,addresses,budgetWei,maxFeeWei,receipts}

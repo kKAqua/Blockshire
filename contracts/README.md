@@ -4,7 +4,7 @@
 
 [简体中文](#cn) · [English](#en) · [游戏规则](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#s15) · [White paper](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.en.md#s15)
 
-[Genesis 生产、合成与水井 / Farm and Items](INVENTORY.md)
+[Genesis 预配置与动态天赋 · Genesis and live talents](TALENTS.md) · [Genesis 生产、合成与水井 / Farm and Items](INVENTORY.md)
 
 **[QA-002 · 牧场接口与验证 / Ranch integration](QA-002.md)** · 3 栏 × 3 个独立位置，每栏限一种动物。仅本地验证。 / Three pens with three independent positions each. One breed per pen. Local tests only.
 
@@ -53,7 +53,7 @@ npm run test:rounds
 - 读取 status(player,category)。requestDraw 提交申请并预留名额，类别 0、1、2 分别是角色、房屋、农场。每类一次免费，无加抽。随机回调自动尝试铸造。原钱包 claim 或管理员 deliverReserved 可补发至原钱包。
 - [独立编号](QA-002.md#collections)的房屋与农场分别限 8/4/1、5/4/4。满额款退出，剩余按原相对权重抽取。详见[世代、触发条件、配方和官方商城](GENERATIONS.md)。
 - MockSource 允许指定随机值，仅用于本地重放。顺序队列中前一个角色请求长期缺少回调会阻塞后续分配。上线前需验证真实随机数来源和同请求恢复机制，禁止选择性重抽。
-- Growth 独立计算经过区块与最多三项宠物加成，使用万分位保留小数。调用方应先结算旧区间，再变更加成。当前 Homestead 读取链上区块、农场气候与角色效果。Wildlife 负责宠物持有、加成、转让、回收和驯服。
+- Growth 独立计算经过区块与最多三项宠物加成，使用万分位保留小数。每块地沿用播种时的天赋版本。更换装备或转移宠物先按旧组合结算。当前 Homestead 读取链上区块、农场气候与角色效果。Wildlife 负责宠物持有、加成、转让、回收和驯服。
 
 ## 合约调用顺序
 
@@ -73,7 +73,7 @@ npm run test:rounds
 
 ## M5 链上市场
 
-先部署并绑定 Genesis 与 Homestead，再部署 Wildlife，调用 Homestead.linkWildlife 后再部署 Marketplace(genesis)。市场从同一套合约读取 SEED、金库、角色、宠物、房屋、农场和道具地址。无管理员改价、提币或任意添加外部资产的入口。
+部署 Genesis，提交并确认初始属性，再部署并绑定 Homestead，再部署 Wildlife，调用 Homestead.linkWildlife 后再部署 Marketplace(genesis)。市场从同一套合约读取 SEED、金库、角色、宠物、房屋、农场和道具地址。无管理员改价、提币或任意添加外部资产的入口。
 
 1. 卖家和付款钱包须激活。ERC-721 可单独 approve，ERC-1155 使用 setApprovalForAll。卖家调用 list(asset, tokenId, quantity, unitPrice, expiry)。单价按 SEED 最小单位，1 SEED 等于 10^18。到达 expiry 区块后禁止成交。
 2. 从 1 开始调用 page(firstId, limit) 查询连续订单及状态，每页最多 50 条，含历史订单。orderCount、order、status、latest 无需索引器。Open 表示订单可报价，最终交割还要通过余额、授权、农场锁、宠物槽及接收合约校验。

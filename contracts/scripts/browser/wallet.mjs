@@ -2,7 +2,7 @@ import {BrowserProvider, Contract, getAddress, hexlify, parseEther, randomBytes,
 import {check, deployContracts, network, wrapper, restorePrefix, publicActions} from '../deploy-core.mjs'
 
 export const actions = publicActions
-const destinations = {bindEconomy:'AttributeRegistry',linkHomestead:'Genesis',linkWildlife:'Homestead', bind:'RoundRandomness', fund:'RoundRandomness',
+const destinations = {prepareGenesis:'GenesisPlan',finalizeGenesis:'Genesis',bindEconomy:'AttributeRegistry',linkHomestead:'Genesis',linkWildlife:'Homestead', bind:'RoundRandomness', fund:'RoundRandomness',
   'open MockUSDC':'Genesis','open MockUSDT':'Genesis'}
 const digest = text => sha256(toUtf8Bytes(text)).slice(2)
 
@@ -60,7 +60,7 @@ export function session(wallet, plan, hooks = {}) {
     const word = await vrf.estimateRequestPriceNative(2250000,1,price)
     const balance = await provider.getBalance(m.deployer)
     // Conservative local gas envelope. Base L1 data charges are variable and excluded.
-    const indicativeGas = price * 58000000n
+    const indicativeGas = price * 72000000n
     return {balance,word,price,indicativeGas}
   }
   let reviewed=false
@@ -77,7 +77,7 @@ export function session(wallet, plan, hooks = {}) {
     reviewed=true
     return m
   },async resume(artifacts) {
-    check(reviewed && m.receipts.length>=8 && m.receipts.length<15,'Verify progress before resuming')
+    check(reviewed && m.receipts.length>=10 && m.receipts.length<17,'Verify progress before resuming')
     reviewed=false
     check(BigInt(m.budgetWei)<=parseEther('0.01'),'Invalid relay budget')
     await identity(wallet,m.deployer)

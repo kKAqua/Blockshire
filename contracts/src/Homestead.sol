@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {GenesisPlan} from "./GenesisPlan.sol";
+
 import {SafeERC20, IERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 import {Seed, Inventory} from "./GenesisAssets.sol";
@@ -17,6 +19,7 @@ interface ICare {
 }
 
 interface IWildlife {
+    function habitat() external view returns (address);
     function workshop() external view returns (ICare);
     function home() external view returns (address);
     function locked(address player) external view returns (bool);
@@ -75,23 +78,13 @@ contract Homestead is WorldClock {
     Inventory public immutable farmGoods;
     Inventory public immutable items;
 
-    struct Crop {
-        uint32 baseBlocks;
-        uint16 seedCost;
-        uint16 buyback;
-        uint8 units;
-        uint8 plains;
-        uint8 coast;
-        uint8 highlands;
-        uint8 waterDays; // real-world days between required watering
-    }
-
     struct Bed {
         Growth.Plot clock;
         uint8 crop;
         bool watered;
         bool fertilized;
         uint64 plantedAt;
+        uint64 talentVersion;
         uint64 matureAt;
         uint64 hydratedAt;
         uint64 checkedAt;
@@ -100,7 +93,7 @@ contract Homestead is WorldClock {
         bool weatherDead;
     }
 
-    mapping(uint8 => Crop) public crops;
+    mapping(uint8 => GenesisPlan.Crop) public crops;
     mapping(address => mapping(uint8 => Bed)) private beds;
 
     error InvalidCrop();
@@ -127,24 +120,9 @@ contract Homestead is WorldClock {
         currency = token;
         shop = shopTreasury;
         (farmGoods, items) = IInventoryFactory(engine.factory()).createInventories(game);
-        // Base game days × the shared calendar, seed price, redemption, yield, climate multipliers.
-        crops[0] = Crop(110 * BLOCKS_PER_DAY, 5, 2, 3, 8, 10, 15, 3); // Wheat
-        crops[1] = Crop(65 * BLOCKS_PER_DAY, 10, 5, 3, 8, 15, 10, 2); // Carrot
-        crops[2] = Crop(90 * BLOCKS_PER_DAY, 20, 8, 4, 10, 15, 8, 3); // Potato
-        crops[3] = Crop(100 * BLOCKS_PER_DAY, 40, 14, 5, 8, 10, 15, 2); // Tomato
-        crops[4] = Crop(80 * BLOCKS_PER_DAY, 100, 35, 5, 8, 10, 15, 3); // Corn
-        crops[5] = Crop(100 * BLOCKS_PER_DAY, 200, 120, 3, 10, 15, 8, 3); // Pumpkin
-        crops[6] = Crop(120 * BLOCKS_PER_DAY, 400, 100, 8, 10, 10, 8, 2); // Strawberry
-        // Perennial crops use representative first-harvest game days; fantasy crops are balance values.
-        crops[7] = Crop(360 * BLOCKS_PER_DAY, 8, 3, 4, 10, 8, 0, 3); // Sugarcane
-        crops[8] = Crop(360 * BLOCKS_PER_DAY, 12, 5, 4, 15, 8, 0, 2); // Banana
-        crops[9] = Crop(480 * BLOCKS_PER_DAY, 24, 9, 4, 15, 8, 0, 7); // Pineapple
-        crops[10] = Crop(1800 * BLOCKS_PER_DAY, 40, 14, 5, 0, 8, 0, 7); // Coconut
-        crops[11] = Crop(1080 * BLOCKS_PER_DAY, 60, 20, 5, 15, 8, 0, 4); // Coffee
-        crops[12] = Crop(720 * BLOCKS_PER_DAY, 12, 5, 4, 10, 15, 8, 3); // Blueberry
-        crops[13] = Crop(720 * BLOCKS_PER_DAY, 24, 9, 4, 15, 0, 8, 3); // Cranberry
-        crops[14] = Crop(60 * BLOCKS_PER_DAY, 40, 14, 5, 0, 0, 8, 4); // Frostbloom
-        crops[15] = Crop(60 * BLOCKS_PER_DAY, 40, 14, 5, 8, 0, 0, 4); // Clover
+        for (uint8 i; i < 16; ++i) {
+            crops[i] = plan.crop(i);
+        }
     }
 
     function canPlay(address player) public view returns (bool) {
@@ -188,7 +166,7 @@ contract Homestead is WorldClock {
     }
 
     function duration(uint8 crop, Climate climate) public view returns (uint64) {
-        Crop memory spec = crops[crop];
+        GenesisPlan.Crop memory spec = crops[crop];
         if (spec.baseBlocks == 0) revert InvalidCrop();
         if (climate == Climate.None) revert NoFarm();
         uint256 factor =
@@ -205,6 +183,7 @@ contract Homestead is WorldClock {
         farmGoods.consume(msg.sender, 3000 + uint256(crop), 1);
         bed.clock = Growth.Plot(block.number.toUint64(), target, 0);
         bed.crop = crop;
+        bed.talentVersion = attributes.talentRevision();
         bed.plantedAt = bed.hydratedAt = bed.checkedAt = block.number.toUint64();
         planted[msg.sender]++;
         emit Planted(msg.sender, plot, crop, target);
@@ -215,10 +194,6 @@ contract Homestead is WorldClock {
         if (!current.hasCharacter) return type(uint256).max;
         (, uint256 race) = characters.identity(current.character);
         return race;
-    }
-
-    function _rate(address player) private view returns (uint256 rate) {
-        (rate,,,,) = engine.activeEffects(player);
     }
 
     /// @notice Player rates, in basis points. Growth already includes the pet contribution.
@@ -252,10 +227,12 @@ contract Homestead is WorldClock {
     // Hydration is independent of equipment and is evaluated during inspection/care/harvest.
     function _checkpoint(address player) internal override {
         if (planted[player] == 0) return;
-        uint256 rate = _rate(player);
+
         for (uint8 i; i < PLOTS; ++i) {
             if (beds[player][i].clock.duration != 0) {
-                (beds[player][i],) = _settleBed(beds[player][i], block.number.toUint64(), rate);
+                (beds[player][i],) = _settleBed(
+                    beds[player][i], block.number.toUint64(), engine.growthAt(player, beds[player][i].talentVersion)
+                );
             }
         }
     }
@@ -297,7 +274,7 @@ contract Homestead is WorldClock {
         if (plot >= PLOTS) revert InvalidPlot();
         bed = beds[player][plot];
         if (bed.clock.duration != 0) {
-            (bed, mature) = _settleBed(bed, block.number.toUint64(), _rate(player));
+            (bed, mature) = _settleBed(bed, block.number.toUint64(), engine.growthAt(player, bed.talentVersion));
             uint64 until = mature ? bed.matureAt : block.number.toUint64();
             _hydrate(bed, _climate(player), until);
             if (bed.dead) mature = false;
@@ -312,7 +289,7 @@ contract Homestead is WorldClock {
     {
         if (bed.dead) return (Weather.Clear, 0, true);
         Climate climate = _climate(player);
-        Crop memory crop = crops[bed.crop];
+        GenesisPlan.Crop memory crop = crops[bed.crop];
         uint8 factor = climate == Climate.Plains ? crop.plains : climate == Climate.Coast ? crop.coast : crop.highlands;
         return productionResult(
             climate,

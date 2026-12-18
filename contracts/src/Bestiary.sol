@@ -49,12 +49,11 @@ library Bestiary {
         revert UnknownSpecies();
     }
 
-    function stats(uint8 tier) internal pure returns (uint16 window, uint16 chance, uint16 bonus, uint256 price) {
+    function stats(uint8 tier) internal pure returns (uint16 window, uint16 chance, uint256 price) {
         if (tier == 0 || tier > 5) revert UnknownSpecies();
         uint16[5] memory windows = [uint16(900), 600, 450, 300, 150];
         uint16[5] memory odds = [uint16(8000), 5000, 3000, 1500, 500];
-        uint16[5] memory boosts = [uint16(300), 600, 1000, 1500, 2500];
         uint16[5] memory prices = [uint16(100), 500, 2000, 10000, 50000];
-        return (windows[tier - 1], odds[tier - 1], boosts[tier - 1], uint256(prices[tier - 1]) * 1 ether);
+        return (windows[tier - 1], odds[tier - 1], uint256(prices[tier - 1]) * 1 ether);
     }
 }

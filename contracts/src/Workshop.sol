@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {GenesisPlan} from "./GenesisPlan.sol";
+
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {Homestead} from "./Homestead.sol";
 import {FarmRules} from "./FarmRules.sol";
@@ -9,6 +11,7 @@ import {FarmRules} from "./FarmRules.sol";
 /// Water is a gameplay balance, never a transferable asset or a mintable token.
 contract Workshop is ReentrancyGuard {
     Homestead public immutable home;
+    GenesisPlan public immutable plan;
     address public immutable ranch = msg.sender;
     uint256 public constant WELL_CAPACITY = FarmRules.REFILL_BLOCKS;
     uint256 public constant TROUGH_CAPACITY = FarmRules.TROUGH_CAPACITY;
@@ -49,6 +52,7 @@ contract Workshop is ReentrancyGuard {
 
     constructor(Homestead farm) {
         home = farm;
+        plan = farm.plan();
     }
     modifier playing() {
         if (!home.canPlay(msg.sender) || address(home.wildlife()) != ranch) revert Forbidden();
@@ -99,7 +103,7 @@ contract Workshop is ReentrancyGuard {
     }
 
     function drawWater(uint256 id) external playing nonReentrant {
-        (uint256 bps, uint256 uses) = FarmRules.fill(id);
+        (uint256 bps, uint256 uses) = plan.fill(id);
         if (home.items().balanceOf(msg.sender, id) == 0 || usesLeft(msg.sender, id) != 0) revert UnavailableTool();
         uint256 level = wellLevel(msg.sender);
         uint256 cost = WELL_CAPACITY * bps / 10000;
@@ -143,7 +147,7 @@ contract Workshop is ReentrancyGuard {
     /// @dev Settle the old population before changing its consumption rate.
     function resize(address player, uint8 pen, uint8 breed, uint8 count) external onlyRanch {
         (uint256 level,) = trough(player, pen);
-        _save(player, pen, level, uint256(count) * FarmRules.thirst(breed));
+        _save(player, pen, level, uint256(count) * plan.thirst(breed));
     }
 
     /// @dev Require coverage for a full pen until maturity, even if two more
@@ -157,9 +161,9 @@ contract Workshop is ReentrancyGuard {
             if (boost) revert Forbidden();
             return duration;
         }
-        if (boost) duration = (duration * (10000 - FarmRules.FEED_BPS) + 9999) / 10000;
+        if (boost) duration = (duration * (10000 - plan.feedBps()) + 9999) / 10000;
         (uint256 level,) = trough(player, pen);
-        if (level < duration * 3 * FarmRules.thirst(breed)) revert LowWater();
+        if (level < duration * 3 * plan.thirst(breed)) revert LowWater();
         if (boost) {
             home.consumeFeed(player);
             emit Boosted(player, pen, position, duration);

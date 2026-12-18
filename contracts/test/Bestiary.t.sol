@@ -31,12 +31,12 @@ contract BestiaryTest {
 
     function testFiveWeightDistributionsAndAllChanceBoundaries() public pure {
         uint8[5] memory weights = [uint8(60), 25, 10, 4, 1];
-        uint16[5] memory bonuses = [uint16(300), 600, 1000, 1500, 2500];
+
         uint16[5] memory chance = [uint16(8000), 5000, 3000, 1500, 500];
         uint256 total;
         for (uint8 i = 1; i <= 5; ++i) {
-            (uint16 window, uint16 prob, uint16 bonus,) = Bestiary.stats(i);
-            assert(bonus == bonuses[i - 1] && prob == chance[i - 1] && window > 0);
+            (uint16 window, uint16 prob,) = Bestiary.stats(i);
+            assert(prob == chance[i - 1] && window > 0);
             total += weights[i - 1];
             uint256[6] memory counts;
             for (uint256 j; j < total; ++j) {

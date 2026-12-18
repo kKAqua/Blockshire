@@ -1,5 +1,7 @@
 # Blockshire · 游戏机制与经济设计白皮书
 
+> QA-002 新规则见[链上天赋](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#live-talents)与[管理接口](../contracts/TALENTS.md)。下文保留 QA-001 快照。
+
 简体中文 · [English](MECHANICS.en.md) · [项目总览](PROJECT.zh-CN.md)
 
 **v0.10  /  2026-12-15  /  Base Sepolia 测试网部署版**

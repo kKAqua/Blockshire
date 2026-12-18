@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
+import {Examples} from "../test/PlanFixture.sol";
 
 import {IERC721Receiver} from "@openzeppelin/contracts/token/ERC721/IERC721Receiver.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
@@ -57,6 +58,7 @@ contract GenesisTest {
     function setUp() public {
         source = MockSource(vm.deployCode("Fixtures.sol:MockSource", ""));
         game = Genesis(vm.deployCode("Fixtures.sol:FixtureGenesis", abi.encode(address(this), source)));
+        Examples.load(game);
         Homestead home = Homestead(
             vm.deployCode("Homestead.sol:Homestead", abi.encode(address(this), game.seed(), game.treasury(), game))
         );

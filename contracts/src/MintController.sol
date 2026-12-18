@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
+import {TalentBook} from "./TalentBook.sol";
 
 import {IERC20, SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
@@ -49,6 +50,7 @@ contract MintController is ReentrancyGuard {
     AttributeRegistry public immutable registry;
     OfficialStore public immutable store;
     TriggerRegistry public immutable triggers;
+    TalentBook public immutable talents;
     mapping(Traits.Category => RecipeVault) public vault;
     mapping(address => bool) public custody;
 
@@ -84,6 +86,7 @@ contract MintController is ReentrancyGuard {
         home = g.homestead();
         registry = g.attributes();
         require(address(home.wildlife()) != address(0));
+        talents = new TalentBook(address(registry), address(home));
         store = new OfficialStore(g);
         triggers = new TriggerRegistry(g);
         vault[Traits.Category.Item] = new RecipeVault(store);

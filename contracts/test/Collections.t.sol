@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
+import {Examples} from "../test/PlanFixture.sol";
 
 import {AttributeRegistry} from "../src/AttributeRegistry.sol";
 
@@ -113,7 +114,7 @@ contract CollectionsTest is FarmScenario {
     function testLaterCharacterUsesItsRegisteredDesign() public {
         _founders();
         home.openSeries(AssetRegistry.Kind.Character, address(this), 2);
-        game.attributes().registerCharacter(2, 7, 7, Traits.genesis(7));
+        game.attributes().registerCharacter(2, 7, 7, Examples.genesis(7));
         uint256 id = home.issueCharacter(ALICE, 2, 7);
         Traits.Data memory data = home.characters().traits(id);
         assert(id == 13 && data.variant == 7 && data.effect == Traits.Effect.CoastGrowth && data.bonusBps == 1200);

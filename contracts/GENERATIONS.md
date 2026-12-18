@@ -2,6 +2,8 @@
 
 [白皮书](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#generation) · [English white paper](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.en.md#generation) · [前端读取 / Client helpers](scripts/generations.mjs) · [部署 / Deployment](QA-002.md#deployment-bootstrap)
 
+[Genesis 预配置与动态天赋 · Genesis and live talents](TALENTS.md)
+
 ## 身份与权益 / Identity and eligibility
 
 在已经核验的链和部署轮次中，用系列合约地址和 Token ID 定位资产。链上的 `uint32 generation` 是永久身份字段。0 无效。标签只有一个例外，1 显示为 `Genesis`，其余显示无前导零的十进制字符串。转让、装配、改图、修改 BaseURI 和开放下一代都不改变已有资产的世代。
@@ -54,13 +56,13 @@ The callback saves the outcome before attempting safe delivery. A receiver rejec
 
 ## 后续世代 / Later generations
 
-1. Homestead 所有者分别管理角色、房屋、农场、宠物、自定义道具（类别 0、1、2、3、9）。`setGeneration(c,g)` 只接受更大的世代号。每代初始可登记 0 款，`setDesignCapacity(c,n)` 不得低于已登记数。登记占款式名额，首铸锁定加成。同款增发不占新款名额。满额不会自动换代，也无需等上一代卖完。
-2. 按下表登记，首铸前可用 `setBonuses` 修改当前代装备加成，默认全零。创世属性固定。新增道具从 #7004 开始。[Farm 的 54 款和 Items 的 4 款](INVENTORY.md)按各自的创世来源发行，管理员也不能用 mintStock 增发这些物资。创世宠物仍按探索、投喂和驯服规则获得。
+1. Homestead 所有者分别管理角色、房屋、农场、宠物、自定义道具（类别 0、1、2、3、9）。`setGeneration(c,g)` 只接受更大的世代号。每代初始可登记 0 款，`setDesignCapacity(c,n)` 不得低于已登记数。登记占款式名额，首铸只计入发行记录。同款增发不占新款名额。满额不会自动换代，也无需等上一代卖完。
+2. 按下表登记初值。[Genesis 预配置与动态天赋 · Genesis and live talents](TALENTS.md)说明如何调整已铸造的创世和后续款式。新增道具从 #7004 开始。[Farm 的 54 款和 Items 的 4 款](INVENTORY.md)按各自的创世来源发行，管理员也不能用 mintStock 增发这些物资。创世宠物仍按探索、投喂和驯服规则获得。
 3. 用 [MintController.configure](src/MintController.sol) 按类别、代数和款式配置总量、单钱包上限、发布状态、总量冻结、SEED 去向、触发条件和单份配方。默认关闭公开铸造，两个数量上限为零均表示不限，空配方免费。冻结只锁总量。玩家调用 `mint(c,g,id,expectedVersion)`，配置变更后旧版本回滚。管理员 `mintStock` 跳过个人门槛，只发到官方库存，计入累计供应。
 4. [TriggerRegistry](src/TriggerRegistry.sol) 检查起止区块、世界日、激活时长、冷却、季节、昼夜、时段、气候、天气、雨后、种族、装备世代、收获数、种植种类、动物、指定宠物、道具与 SEED 余额。未启用项放行，已启用项全部通过，同一掩码内任一选项可匹配。
 5. 配方最多 16 项，调用者先授权对应资产。例如一份二代农场支付 100 SEED、25 小麦（#4000）、25 羊毛（#6002），统一进入农场配方金库。管理员可将 SEED 转入回购池、将 NFT 转至商城库存。也可配置 SEED 直接进入回购池。任何一项失败均整笔回滚。
 
-The Homestead owner advances each collection independently. The new generation starts with zero design capacity. Registration uses capacity, first issuance locks bonuses, and repeat mints use supply. The owner can advance before sellout. Existing managed recipes remain available until disabled. There is no automatic rollover. See [read-only helpers](scripts/generations.mjs) for block-pinned reads and a two-call plan.
+The Homestead owner advances each collection independently. The new generation starts with zero design capacity. Registration uses capacity. Repeat mints use supply. Talents remain editable across all generations. The owner can advance before sellout. Existing managed recipes remain available until disabled. There is no automatic rollover. See [read-only helpers](scripts/generations.mjs) for block-pinned reads and a two-call plan.
 
 Public minting starts disabled. Zero lifetime or wallet limits mean unlimited. All enabled checks must pass, with OR within a single mask. The versioned recipe accepts up to 16 distinct assets, including SEED and round NFTs. The collection vault holds payments unless SEED is routed directly to the reserve. For eligible designs, admin stock bypasses player checks, consumes supply and goes to the store. [Genesis Farm and Items](INVENTORY.md) have fixed issuance routes. Always specify the inventory contract address as well as the ID for balance checks. Legacy distributor and series functions are unavailable after binding.
 
@@ -112,7 +114,7 @@ The whole-order reward is denominated in SEED base units with 18 decimals. A suc
 
 ## 属性登记与结算 / Attribute registration and settlement
 
-[AttributeRegistry](src/AttributeRegistry.sol) stores one profile locked on first mint per category, generation and design. [GameEngine](src/GameEngine.sol) reads the actual loadout and held pet bonus. Genesis creates the registry and requests the engine from the round factory and Homestead uses those same addresses. No external JSON is consulted. No upgrade or profile replacement path is provided.
+[AttributeRegistry](src/AttributeRegistry.sol) binds identity and initial bonuses per category, generation and design. [TalentBook](TALENTS.md) resolves each effect from a design override, a race override or its initial bonus, in that order. Existing tokens use the current effective profile. [GameEngine](src/GameEngine.sol) reads the actual loadout and held pet bonus. Genesis creates the registry and requests the engine from the round factory and Homestead uses those same addresses. No external JSON is consulted. The version at planting controls passive growth. New care actions use the latest bonuses.
 
 | Collection | Registration | Binding |
 |---|---|---|

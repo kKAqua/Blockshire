@@ -1,3 +1,4 @@
+import {talentProfile,withTalents} from './talents.mjs'
 import {issuanceState,planNextSeries,readGeneration} from './generations.mjs'
 import { storePlan } from './store-plan.mjs'
 import { kitData } from './browser-kit.mjs'
@@ -269,13 +270,23 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   assert.equal(await store.categoryBudget(7),parseEther('20000'))
 })
 
-test('browser deployment, fifteen transactions on an isolated Anvil chain with a read-only wrapper double', {timeout:120000}, async t => {
+test('browser deployment, seventeen transactions on an isolated Anvil chain with a read-only wrapper double', {timeout:120000}, async t => {
   const {provider} = await setup(t,true)
   assert.match(await provider.send('web3_clientVersion',[]),/anvil/i)
   const admin = await provider.getSigner(0)
   const code = json('out/RehearsalWrapper.sol/RehearsalWrapper.json').deployedBytecode.object
   await provider.send('anvil_setCode',[wrapper,code])
-  const {plan,abiText} = kitData('browser-check',admin.address)
+  // Exercise a custom plan in the wallet kit, independently of the default catalog.
+  const config=json('config/genesis.example.json')
+  config.characters[0].fertilize=1750
+  config.houses[0].firstWater=250
+  config.farms[0].growth=100
+  config.petGrowth[0]=525
+  config.can.uses=4
+  config.crops[0].seedCost=9
+  config.breeds[0].cost=25
+  config.thirst[0]=4
+  const {plan,abiText} = kitData('browser-check',admin.address,config)
   assert.throws(() => unpack(plan,'{}'), /ABI file/)
   const artifacts = unpack(plan, abiText)
   const sent = []
@@ -297,17 +308,26 @@ test('browser deployment, fifteen transactions on an isolated Anvil chain with a
   assert.equal(sent.length,0)
   await provider.send('anvil_setBalance',[admin.address,'0xde0b6b3a7640000'])
   const m = await app.deploy(artifacts,'0.001','0.0001')
-  assert.equal(sent.length,15)
+  assert.equal(sent.length,17)
   assert.deepEqual(m.receipts.map(r=>r.action),actions)
   assert(m.receipts.every(r=>r.block && r.gas))
-  assert.equal(logs.length,31) // two per receipt plus discovery of the controller children
+  const at=name=>new Contract(m.addresses[name],artifacts[name].abi,provider)
+  assert.equal((await at('AttributeRegistry').profile(0,1,0)).bonuses.fertilize,1750n)
+  assert.equal((await at('Houses').traits(0)).bonuses.firstWater,250n)
+  assert.equal((await at('Farms').traits(0)).bonuses.growth,100n)
+  assert.equal(await at('AttributeRegistry').petBonus(1,1),525n)
+  assert.equal((await at('Items').traits(7002)).usesPerFill,4n)
+  assert.equal((await at('Homestead').crops(0)).seedCost,9n)
+  assert.equal((await at('Wildlife').breeds(0)).cost,25n)
+  assert.equal((await at('Farm').traits(5000)).waterPerBlock,4n)
+  assert.equal(logs.length,35) // two per receipt plus discovery of the controller children
   assert.equal(sent.filter(tx=>BigInt(tx.value || 0)>0n).length,1)
   assert.equal(await provider.getBalance(m.addresses.RoundRandomness),parseEther('0.001'))
   assert(sent.every(tx=>tx.chainId==='0x14a34'))
   await assert.rejects(app.deploy(artifacts,'0.001','0.0001'),/already started/)
   assert(m.receipts.every(r=>BigInt(r.gas)<=16_777_216n))
   t.diagnostic('Peak transaction gas '+Math.max(...m.receipts.map(r=>Number(r.gas))))
-  t.diagnostic('15 transactions, gas '+m.receipts.reduce((a,r)=>a+BigInt(r.gas),0n))
+  t.diagnostic('17 transactions, gas '+m.receipts.reduce((a,r)=>a+BigInt(r.gas),0n))
 })
 
 test('browser wallet blocks wrong account, chain, target, transfer and signature method', async () => {
@@ -360,7 +380,7 @@ test('wallet detection keeps EIP-6963 choices distinct and read-only checks neve
   await assert.rejects(authorize({request:async()=>[]},true),/没有向此页面开放账户/)
 })
 
-test('verify eight real receipts on Anvil, accept relayed effects, resume with exactly seven sends', {timeout:120000},async t=>{
+test('verify ten real receipts on Anvil, accept relayed effects, resume with exactly seven sends', {timeout:120000},async t=>{
   const {provider}=await setup(t,true)
   assert.match(await provider.send('web3_clientVersion',[]),/anvil/i)
   await provider.send('anvil_setCode',[wrapper,json('out/RehearsalWrapper.sol/RehearsalWrapper.json').deployedBytecode.object])
@@ -369,7 +389,7 @@ test('verify eight real receipts on Anvil, accept relayed effects, resume with e
   const {plan,abiText}=kitData('resume-check',admin.address)
   const artifacts=unpack(plan,abiText)
   const sent=[]
-  let stopAt=8,omitEvent=false,substitute=false
+  let stopAt=10,omitEvent=false,substitute=false
   const wallet={request:async({method,params})=>{
     if(method==='eth_sendTransaction' && sent.length===stopAt) throw Object.assign(Error('Paused'),{code:4001})
     const result=await provider.send(method,params || [])
@@ -393,41 +413,44 @@ test('verify eight real receipts on Anvil, accept relayed effects, resume with e
   let saved
   const first=start(plan,m=>{saved=structuredClone(m)})
   await assert.rejects(first.deploy(artifacts,'0.001','0.0001'))
-  assert.equal(saved.receipts.length,8)
-  assert.equal(saved.receipts[7].sender,relaySender)
+  assert.equal(saved.receipts.length,10)
+  assert.equal(saved.receipts[9].sender,relaySender)
   // Emulate a v2 interruption after broadcast but before saving the receipt.
-  saved.receipts[7]={action:'linkWildlife',hash:sent[7].hash}
+  saved.receipts[9]={action:'linkWildlife',hash:sent[9].hash}
   const spec={...plan,checkpoint:saved}
   await assert.rejects(start(spec).deploy(artifacts,'0.001','0.0001'),/Recovery package/)
+  const badPlan=structuredClone(plan)
+  badPlan.genesis.characters[0].growth++
+  await assert.rejects(start(badPlan).review(artifacts,saved),/Genesis configuration mismatch/)
   const altered=structuredClone(saved)
   altered.addresses.Genesis=relaySender
   await assert.rejects(start(spec).review(artifacts,altered),/Unexpected checkpoint address/)
   omitEvent=true
-  await assert.rejects(start(spec).review(artifacts,saved),/HomesteadLinked|WildlifeLinked/)
+  await assert.rejects(start(spec).review(artifacts,saved),/Prepared|HomesteadLinked|WildlifeLinked/)
   omitEvent=false
   substitute=true
-  await assert.rejects(start(spec).review(artifacts,saved),/HomesteadLinked|WildlifeLinked/)
+  await assert.rejects(start(spec).review(artifacts,saved),/Prepared|HomesteadLinked|WildlifeLinked/)
   substitute=false
   const next=start(spec)
   const prefix=await next.review(artifacts,saved)
-  assert.equal(prefix.receipts[7].sender,relaySender)
-  assert.equal(sent.length,8)
+  assert.equal(prefix.receipts[9].sender,relaySender)
+  assert.equal(sent.length,10)
   stopAt=99
   const finished=await next.resume(artifacts)
-  assert.equal(sent.length,15)
-  assert.equal(sent[8].tx.to.toLowerCase(),saved.addresses.RoundRandomness.toLowerCase())
-  assert(!sent[9].tx.to)
-  assert.equal(BigInt(sent[12].tx.value),parseEther('0.001'))
+  assert.equal(sent.length,17)
+  assert.equal(sent[10].tx.to.toLowerCase(),saved.addresses.RoundRandomness.toLowerCase())
+  assert(!sent[11].tx.to)
+  assert.equal(BigInt(sent[14].tx.value),parseEther('0.001'))
   assert.equal(sent.filter(r=>BigInt(r.tx.value||0)>0n).length,1)
   assert.deepEqual(finished.receipts.map(r=>r.action),actions)
   assert(finished.receipts.every(r=>r.block))
   await assert.rejects(start(spec).review(artifacts,saved),/绑定已经完成/)
   const beforeFunding=structuredClone(finished)
-  beforeFunding.receipts=finished.receipts.slice(0,12)
+  beforeFunding.receipts=finished.receipts.slice(0,14)
   await assert.rejects(start(spec).review(artifacts,beforeFunding),/已有余额/)
   const last=await start(spec).review(artifacts,finished)
-  assert.equal(last.receipts.length,15)
-  assert.equal(sent.length,15)
+  assert.equal(last.receipts.length,17)
+  assert.equal(sent.length,17)
 })
 
 
@@ -435,7 +458,8 @@ test('NFT catalog mirrors all Genesis traits and production intervals', {timeout
   const {catalog} = await import('./nft-catalog.mjs')
   const {provider,root} = await setup(t,false,15)
   const admin = await provider.getSigner(0)
-  const {addresses:a} = await deployRound(admin,'local','catalog',{root})
+  const m = await deployRound(admin,'local','catalog',{root})
+  const {addresses:a} = m
   const abi = json(join(directory('local','catalog',root).dir,'abi.json'))
   const c = Object.fromEntries(Object.keys(a).map(k=>[k,new Contract(a[k],abi[k],admin)]))
   const send = async tx => assert.equal((await (await tx).wait()).status,1)
@@ -454,6 +478,23 @@ test('NFT catalog mirrors all Genesis traits and production intervals', {timeout
   }
   await catalog(c,a,process.env.BLOCKSHIRE_ART,process.env.BLOCKSHIRE_NFT_OUT)
   const reg = c.AttributeRegistry
+  assert.equal(await c.GenesisPlan.digest(),m.genesisDigest)
+  await send(c.TalentBook.setRaceTalent(0,3,2000))
+  const race=await talentProfile(c,0,1,0)
+  assert.equal(race.talents[2].source,'race')
+  await send(c.TalentBook.setTalent(0,1,0,3,3000))
+  const own=await talentProfile(c,0,1,0)
+  assert.equal(own.talents[2].source,'design')
+  const updated=await c.GenesisCharacters.traits(0)
+  const jsonDoc=withTalents({studio:{draft:4},attributes:[{trait_type:'Gender',value:'Male'}]},updated.bonuses)
+  assert.equal(jsonDoc.studio.draft,4)
+  assert.equal(jsonDoc.attributes[0].value,'Male')
+  assert.equal(jsonDoc.attributes.find(x=>x.trait_type==='Growth (bps)').value,500)
+  assert.equal(jsonDoc.attributes.find(x=>x.trait_type==='Fertilizing (bps)').value,3000)
+  const onchain=JSON.parse(Buffer.from((await c.GenesisCharacters.tokenURI(0)).split(',')[1],'base64'))
+  assert.equal(onchain.attributes.find(x=>x.trait_type==='Fertilizing (bps)').value,3000)
+  await send(c.TalentBook.clearTalent(0,1,0,3))
+  await send(c.TalentBook.clearRaceTalent(0,3))
   const pending=await issuanceState(reg,'Houses')
   assert.equal(pending.draws.remaining,13n)
   assert.equal(await c.Genesis.seatsLeft(),0n)

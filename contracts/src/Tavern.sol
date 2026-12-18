@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {GenesisPlan} from "./GenesisPlan.sol";
+
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 import {ITraitReader} from "./Traits.sol";
@@ -11,6 +13,7 @@ interface ITavernRound is ITraitReader {
 }
 
 interface ITavernHome {
+    function plan() external view returns (GenesisPlan);
     function epochBlock() external view returns (uint256);
     function BLOCKS_PER_DAY() external view returns (uint32);
     function farmGoods() external view returns (address);
@@ -88,16 +91,14 @@ abstract contract Tavern is ReentrancyGuard {
             return gen >= 15 ? 100 : 25 + 5 * uint16(gen);
         }
         if (id < 4000) {
-            uint16[16] memory seeds = [uint16(5), 10, 20, 40, 100, 200, 400, 8, 12, 24, 40, 60, 12, 24, 40, 40];
-            return seeds[id - 3000] / 5;
+            return ITavernRound(issuer).homestead().plan().crop(uint8(id - 3000)).seedCost / 5;
         }
         if (id < 5000) {
             uint16[16] memory crops = [uint16(3), 6, 9, 15, 36, 120, 100, 8, 12, 16, 55, 36, 17, 23, 26, 26];
             return crops[id - 4000];
         }
         if (id < 6000) {
-            uint16[11] memory breeds = [uint16(20), 60, 45, 40, 25, 35, 50, 70, 55, 80, 90];
-            return breeds[id - 5000] / 5;
+            return ITavernRound(issuer).homestead().plan().breed(uint8(id - 5000)).cost / 5;
         }
         uint16[11] memory produce = [uint16(3), 18, 5, 14, 4, 105, 18, 16, 13, 45, 60];
         return produce[id - 6000];

@@ -8,7 +8,7 @@ import {Homestead} from "./Homestead.sol";
 import {Bestiary} from "./Bestiary.sol";
 import {Outflow} from "./Outflow.sol";
 import {AttributeRegistry} from "./AttributeRegistry.sol";
-import {IGameEngine, ReadableAsset} from "./Traits.sol";
+import {Traits, IGameEngine, ReadableAsset} from "./Traits.sol";
 import {Ranch} from "./Ranch.sol";
 import {WorldClock} from "./WorldClock.sol";
 
@@ -48,13 +48,12 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         address tamer;
         uint32 generation;
         uint8 species;
-        uint16 bonus;
         uint256 born;
     }
 
     uint256 public constant PERIOD = 300;
     uint256 public constant RETRY_DELAY = 600;
-    Habitat public immutable habitat = new Habitat();
+    Habitat public immutable habitat;
     IRandomSource public immutable source;
     AttributeRegistry private immutable attributes;
     IGameEngine private immutable engine;
@@ -64,8 +63,20 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
     mapping(uint256 => address) public requester;
     mapping(address => uint256) public nextPeriod;
     mapping(address => uint256) public cooldown;
-    mapping(uint256 => Pet) public pets;
-    mapping(address => uint256) public boost;
+    mapping(uint256 => Pet) private records;
+
+    function pets(uint256 id)
+        external
+        view
+        returns (address tamer, uint32 generation_, uint8 species, uint16 bonus, uint256 born)
+    {
+        Pet storage p = records[id];
+        return (p.tamer, p.generation, p.species, p.generation == 0 ? 0 : habitat.current(id, p.generation), p.born);
+    }
+
+    function boost(address player) external view returns (uint256) {
+        return habitat.boostAt(player, type(uint64).max);
+    }
 
     error Ineligible();
     error Busy();
@@ -95,6 +106,7 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         if (address(randomSource).code.length == 0) revert WrongSource();
         source = randomSource;
         attributes = farm.attributes();
+        habitat = new Habitat(attributes);
         engine = farm.engine();
     }
 
@@ -123,7 +135,7 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         return habitat.recipe(species);
     }
 
-    function stats(uint8 tier) public view returns (uint16 window, uint16 chance, uint16 bonus, uint256 price) {
+    function stats(uint8 tier) public view returns (uint16 window, uint16 chance, uint256 price) {
         return habitat.stats(tier);
     }
 
@@ -176,7 +188,7 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         Bestiary.Recipe memory food = recipe(visit.species);
         home.takeItem(msg.sender, 4000 + uint256(food.crop), food.units);
         if (food.extraUnits != 0) home.takeItem(msg.sender, 4000 + uint256(food.extra), food.extraUnits);
-        (, uint16 chance,,) = stats(_tier(visit.species));
+        (, uint16 chance,) = stats(_tier(visit.species));
         visit.chance = engine.tamingChance(msg.sender, chance);
         visit.stage = Stage.Feeding;
         emit Fed(msg.sender, visit.species, ++visit.attempts, visit.chance);
@@ -270,8 +282,8 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
     }
 
     function _deliver(address player, uint256 id, uint32 gen, uint64 design, uint8 species, uint256 born) private {
-        uint16 bonus = attributes.recordPet(gen, design, id, species);
-        pets[id] = Pet(player, gen, species, bonus, born);
+        attributes.recordPet(gen, design, id, species);
+        records[id] = Pet(player, gen, species, born);
         _safeMint(player, id);
         emit Tamed(player, id, species, gen);
     }
@@ -279,7 +291,7 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
     /// @notice Pet reserves are held here, separately from the crop buyback budget.
     function recycle(uint256 id) external admitted nonReentrant {
         if (attributes.controller() != address(0) || ownerOf(id) != msg.sender) revert NotOwner();
-        (,,, uint256 price) = stats(_tier(pets[id].species));
+        (,, uint256 price) = stats(_tier(records[id].species));
         IERC20 seed = home.currency();
         if (seed.balanceOf(address(this)) < price) revert Unfunded();
         _burn(id);
@@ -288,33 +300,80 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
     }
 
     /// @dev Credit both farms for the old interval before any transfer, mint or burn changes boosts.
+    /// Only our immutable ownership index may request a pre-transfer checkpoint.
+    function checkpointPets(address player) external {
+        if (msg.sender != address(habitat)) revert WrongSource();
+        home.checkpointPets(player);
+    }
+
     function _update(address to, uint256 id, address auth) internal override returns (address from) {
         from = _ownerOf(id);
-        if (from != to) {
-            address control = attributes.controller();
-            uint256 amount = pets[id].bonus;
-            if (from != address(0) && (control == address(0) || !ICustody(control).custody(from))) {
-                ++outflow[from][id];
-                home.checkpointPets(from);
-                boost[from] -= amount;
-            }
-            if (to != address(0) && (control == address(0) || !ICustody(control).custody(to))) {
-                if (slotsUsed(to) >= 3) revert NoSlot();
-                home.checkpointPets(to);
-                boost[to] += amount;
-            }
-        }
+        if (from != to && habitat.move(from, to, id, records[id].generation)) ++outflow[from][id];
         return super._update(to, id, auth);
     }
 }
 
-/// @notice Read-only crop and region checks kept outside the pet token's runtime.
+/// @notice Bound pet ownership index and crop and region checks.
 contract Habitat {
+    address public immutable wildlife = msg.sender;
+    AttributeRegistry public immutable registry;
+
+    struct Held {
+        uint256 id;
+        uint32 generation;
+        uint64 design;
+    }
+    mapping(address => Held[]) private held;
+
+    constructor(AttributeRegistry r) {
+        registry = r;
+    }
+
+    function current(uint256 id, uint32 gen) external view returns (uint16) {
+        return registry.petBonus(gen, registry.petDesignOf(id));
+    }
+
+    function move(address from, address to, uint256 id, uint32 gen) external returns (bool outgoing) {
+        require(msg.sender == wildlife);
+        address control = registry.controller();
+        Wildlife token = Wildlife(wildlife);
+        if (from != address(0) && (control == address(0) || !ICustody(control).custody(from))) {
+            outgoing = true;
+            token.checkpointPets(from);
+            _remove(from, id);
+        }
+        if (to != address(0) && (control == address(0) || !ICustody(control).custody(to))) {
+            if (token.slotsUsed(to) >= 3) revert Wildlife.NoSlot();
+            token.checkpointPets(to);
+            held[to].push(Held(id, gen, registry.petDesignOf(id)));
+        }
+    }
+
+    function _remove(address player, uint256 id) private {
+        Held[] storage list = held[player];
+        for (uint256 i; i < list.length; ++i) {
+            if (list[i].id == id) {
+                list[i] = list[list.length - 1];
+                list.pop();
+                return;
+            }
+        }
+        revert();
+    }
+
+    function boostAt(address player, uint64 version) external view returns (uint256 amount) {
+        Held[] storage list = held[player];
+        for (uint256 i; i < list.length; ++i) {
+            Held storage a = list[i];
+            amount += registry.profileAt(Traits.Category.Pet, a.generation, a.design, version).bonuses.growth;
+        }
+    }
+
     function recipe(uint8 species) external pure returns (Bestiary.Recipe memory) {
         return Bestiary.recipe(species);
     }
 
-    function stats(uint8 tier) external pure returns (uint16 window, uint16 chance, uint16 bonus, uint256 price) {
+    function stats(uint8 tier) external pure returns (uint16 window, uint16 chance, uint256 price) {
         return Bestiary.stats(tier);
     }
 

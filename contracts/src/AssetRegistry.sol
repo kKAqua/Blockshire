@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {GenesisPlan} from "./GenesisPlan.sol";
+
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
-import {GenesisCharacters, PropertyCollection} from "./GenesisAssets.sol";
+import {GenesisCharacters, PropertyCollection, Seed} from "./GenesisAssets.sol";
 
 import {AttributeRegistry} from "./AttributeRegistry.sol";
 import {Traits, IGameEngine} from "./Traits.sol";
 
 interface IAdmission {
+    function seed() external view returns (Seed);
     function attributes() external view returns (AttributeRegistry);
     function engine() external view returns (IGameEngine);
     function active(address wallet) external view returns (bool);
@@ -36,6 +39,7 @@ abstract contract AssetRegistry is Ownable2Step, ReentrancyGuard {
     }
 
     IAdmission public immutable admission;
+    GenesisPlan public immutable plan;
     AttributeRegistry public immutable attributes;
     IGameEngine public immutable engine;
     GenesisCharacters public immutable characters;
@@ -58,6 +62,8 @@ abstract contract AssetRegistry is Ownable2Step, ReentrancyGuard {
 
     constructor(address admin, address game) Ownable(admin) {
         admission = IAdmission(game);
+        plan = admission.seed().plan();
+        if (!plan.finalized()) revert InvalidSeries();
         attributes = admission.attributes();
         engine = admission.engine();
         characters = new GenesisCharacters(game);
@@ -65,12 +71,12 @@ abstract contract AssetRegistry is Ownable2Step, ReentrancyGuard {
         farms = new PropertyCollection(game, true);
         for (uint256 i; i < 3; ++i) {
             _register(Kind.House, 1, Climate.None);
-            _register(Kind.Farm, 1, Climate(i + 1));
+            _register(Kind.Farm, 1, Climate(plan.climate(uint8(i))));
         }
     }
 
     function raceName(uint8 race) external view returns (string memory) {
-        return attributes.raceName(race);
+        return plan.raceName(race);
     }
 
     function latest(Kind kind) external view returns (uint32) {

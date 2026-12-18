@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
+import {Examples} from "../test/PlanFixture.sol";
 
 import {AssetRegistry} from "../src/AssetRegistry.sol";
 import {Homestead} from "../src/Homestead.sol";
@@ -22,6 +23,9 @@ contract GenesisDemo {
         MockSource source = MockSource(vm.deployCode("Fixtures.sol:MockSource", ""));
         address admin = address(0xAD01);
         Genesis game = Genesis(vm.deployCode("Fixtures.sol:FixtureGenesis", abi.encode(admin, source)));
+        vm.startPrank(admin);
+        Examples.load(game);
+        vm.stopPrank();
         MockDollar usdt = new MockDollar("MockUSDT");
         MockDollar usdc = new MockDollar("MockUSDC");
         Homestead home = Homestead(

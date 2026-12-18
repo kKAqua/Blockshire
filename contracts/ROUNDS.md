@@ -1,6 +1,6 @@
 # Blockshire · 测试轮次与试玩 / Test rounds and playable fixtures
 
-[世代与权益查询 / Generation and eligibility](GENERATIONS.md) · [客户端辅助函数 / Client helpers](scripts/generations.mjs)
+[Genesis 预配置与动态天赋 · Genesis and live talents](TALENTS.md) · [世代与权益查询 / Generation and eligibility](GENERATIONS.md) · [客户端辅助函数 / Client helpers](scripts/generations.mjs)
 
 [简体中文](#cn) · [English](#en) · [合约说明 / Contracts](README.md)
 
@@ -48,12 +48,15 @@ npm run round -- use local ui-001
 
 公开清单在仓库根目录的 [deployments/84532](../deployments/84532)，本地签名包的记录在 contracts/deployments。请保留原始导出。下面用 qa-002 举例，仅在启动新一轮时执行部署或生成新签名包。恢复中断时必须使用原轮次名和原始进度文件。
 
+新部署前，先核对[配置模板](config/genesis.example.json)，将 `BLOCKSHIRE_GENESIS` 指向审核后的 JSON。命令行部署与制作浏览器包均需要此参数。第 5 笔提交初始属性，第 6 笔确认其摘要。恢复时核对原摘要。本地默认使用示例。
+
 目标链 84532。`npm run round -- check sepolia` 只读检查链和 [Chainlink Wrapper](https://docs.chain.link/vrf/v2-5/supported-networks)。每个公开轮次使用独立的适配器与模拟币，复用同一官方 Wrapper。模拟币没有价值，每个钱包每币种每轮可调用一次 faucet() 领取 1 单位，入场仍限一次。未设置邀请名单，13 个名额可能被其他地址占用。
 
 仅在自己的电脑上使用有测试 ETH 的独立加密钱包。未有钱包时可用 `cast wallet new "$HOME/.foundry/keystores" blockshire-test` 交互创建，路径应在仓库外。禁止在聊天、命令参数、清单和仓库中放入密钥或口令。下面的投入额与单次上限均需自行填写，单位为测试 ETH，部署 Gas 另计。只有最后一行广播部署。
 
 ```sh
 npm run round -- check sepolia
+export BLOCKSHIRE_GENESIS="./config/genesis.example.json"  # replace with the reviewed plan
 export BLOCKSHIRE_KEYSTORE="$HOME/.foundry/keystores/blockshire-test"
 export VRF_BUDGET_ETH='<round-budget>'
 export VRF_MAX_FEE_ETH='<per-request-cap>'
@@ -66,27 +69,27 @@ npm run round -- deploy sepolia qa-002
 
 ### 在 Chrome 钱包中签名
 
-v3 通过 EIP-6963 列出钱包，并兼容旧版注入方式。选择扩展后，「检查已有连接」只读取授权账户。尚未授权时点一次「连接钱包并检查」。若 25 秒后没有回应，检查钱包里是否有待处理请求，或在 Chrome 扩展详情中核对本地站点权限。网络预检另有 30 秒超时。连接和预检不会发起交易。
+v4 通过 EIP-6963 列出钱包，并兼容旧版注入方式。选择扩展后，「检查已有连接」只读取授权账户。尚未授权时点一次「连接钱包并检查」。若 25 秒后没有回应，检查钱包里是否有待处理请求，或在 Chrome 扩展详情中核对本地站点权限。网络预检另有 30 秒超时。连接和预检不会发起交易。
 
 在 contracts 目录运行 `npm ci --ignore-scripts` 与 `npm run build`，然后用 `npm run kit -- qa-002 0x…` 将最后一个参数替换为部署钱包完整公开地址。输出目录为 `deployments/browser/qa-002`。地址仅用于本地绑定，切勿在命令、页面或仓库里填私钥。
 
 1. 在输出目录运行 `python3 serve.py`，或直接运行已生成包中的同名文件。只监听 127.0.0.1。macOS 会尝试使用 Google Chrome 打开 `http://127.0.0.1:18765/`。其他平台请在 Chrome 手动打开该地址。
 2. 在钱包中选择 Base Sepolia（84532），核对完整公开地址。连接只触发只读检查。部署者初始持有游戏、金库、农场和随机数适配器的管理权限。该地址应由你控制。
-3. 预算默认 0.001 测试 ETH，单次 VRF 请求上限 0.0001。部署 Gas 另付。预检按当前 Gas 单价和 5,800 万 Gas 粗估执行费用，未包含浮动的 L1 数据费。确认后钱包逐笔请求签名，合约创建和管理操作共 15 笔，只有第 13 笔向新建适配器拨款，最后两笔开放测试入场。
+3. 预算默认 0.001 测试 ETH，单次 VRF 请求上限 0.0001。部署 Gas 另付。预检按当前 Gas 单价和 7,200 万 Gas 粗估执行费用，未包含浮动的 L1 数据费。确认后钱包逐笔请求签名，合约创建和管理操作共 17 笔，只有第 15 笔向新建适配器拨款，最后两笔开放测试入场。
 4. 完成后下载 `manifest.json` 和 `abi.json`，保存在 `deployments/84532/qa-002/`，使用 `npm run round -- verify sepolia qa-002` 独立核验。终端按 Ctrl+C 关闭服务。
 5. 中断时下载 `progress.json`，并与钱包交易记录逐笔核对。当前浏览器保存已发出的交易记录，不支持自动续发。已广播交易可能延后确认。请勿同时开多个部署窗口，或在另一台设备上重复发送。每一轮使用全新的名称。
 
 测试环境在独立 Anvil 节点模拟 84532，使用只读 Wrapper 替身验证部署流程。该替身不打入分发包，测试没有调用公链随机数服务。
 
-#### 从第 8 笔及以后的交易记录继续
+#### 从第 10 笔及以后的交易记录继续
 
-若页面在「已发出」后停止，先下载 `progress.json`。不要清空浏览器数据或重新部署。钱包可能使用其他地址代为提交调用。v3 逐项检查目标合约的事件、绑定和报价。新建合约仍需由部署者直接创建，恢复时同时比对初始化代码、构造参数和收据。若发行方或合约地址不匹配，页面会停止。
+若页面在「已发出」后停止，先下载 `progress.json`。不要清空浏览器数据或重新部署。钱包可能使用其他地址代为提交调用。v4 逐项检查目标合约的事件、绑定和报价。新建合约仍需由部署者直接创建，恢复时同时比对初始化代码、构造参数和收据。若发行方或合约地址不匹配，页面会停止。
 
-在同一浏览器中，v3 可读取本轮的本地记录。也可以在相同源码和编译参数下，用 `npm run kit -- qa-002 0x… /path/to/progress.json` 制作恢复包，替换轮次、公开地址和进度文件路径。运行输出目录 `deployments/browser/qa-002-resume` 中的 `python3 serve.py`。该包只能接续原轮次。
+在同一浏览器中，v4 可读取本轮的本地记录。也可以在相同源码和编译参数下，用 `npm run kit -- qa-002 0x… /path/to/progress.json` 制作恢复包，替换轮次、公开地址和进度文件路径。运行输出目录 `deployments/browser/qa-002-resume` 中的 `python3 serve.py`。该包只能接续原轮次。
 
 1. 连接原部署地址，选择 Base Sepolia。先核对交易，不会自动签名。未确认或失败的交易需先独立核对。
 2. 页面显示下一笔动作后，核对交易记录与预算再点继续。已绑定的合约、已有余额的未拨款步骤或已开启的币种与记录不一致时会停止。多个窗口不可同时发送。同一钱包不要在其他设备并行操作。
-3. 依次确认后续请求。第 13 笔为单独拨付的随机数预算。完成后保存 `manifest.json` 和 `abi.json`。缺失交易哈希的情况不能靠清单自动推断，先核实钱包历史。
+3. 依次确认后续请求。第 15 笔为单独拨付的随机数预算。完成后保存 `manifest.json` 和 `abi.json`。缺失交易哈希的情况不能靠清单自动推断，先核实钱包历史。
 
 <a id="en"></a>
 
@@ -129,19 +132,19 @@ One native-funded word per request, three confirmations and callback limits of 2
 
 ### Sign in Chrome
 
-The v3 page lists EIP-6963 providers and supports legacy injection. Pick the intended extension. The existing-connection check only reads authorized accounts. Request access once if needed. After 25 seconds without a response, check pending requests and the extension’s site access for this local origin. The network preflight has a separate 30-second timeout. Neither connection nor preflight requests transactions.
+The v4 page lists EIP-6963 providers and supports legacy injection. Pick the intended extension. The existing-connection check only reads authorized accounts. Request access once if needed. After 25 seconds without a response, check pending requests and the extension’s site access for this local origin. The network preflight has a separate 30-second timeout. Neither connection nor preflight requests transactions.
 
-After the build, run `npm run kit -- qa-002 0x…` in contracts with the full deployer public address. Run `python3 serve.py` inside `deployments/browser/qa-002`. The read-only server binds to loopback. On macOS it tries to launch Chrome. Otherwise open `http://127.0.0.1:18765/` in Chrome. Do not put a secret in the command, webpage or repository.
+For a new public test round set `BLOCKSHIRE_GENESIS` to the reviewed JSON file before running the CLI or creating a wallet kit. Transactions 5 and 6 submit and confirm that plan. Recovery checks the same digest. Local deployments default to the example. After the build, run `npm run kit -- qa-002 0x…` in contracts with the full deployer public address. Run `python3 serve.py` inside `deployments/browser/qa-002`. The read-only server binds to loopback. On macOS it tries to launch Chrome. Otherwise open `http://127.0.0.1:18765/` in Chrome. Do not put a secret in the command, webpage or repository.
 
 1. Select Base Sepolia (84532) in your wallet. Check the complete address before connecting. This address initially controls the game, treasury, homestead and relay. Connection only performs read checks.
-2. Review the defaults of 0.001 test ETH for the pool and 0.0001 per VRF request. Gas is separate. The balance check uses 58 million gas at the current price and excludes variable L1 fees. Review each of 15 transactions. Only number thirteen sends test ETH to the new relay. The last two enable public mock-token admission.
+2. Review the defaults of 0.001 test ETH for the pool and 0.0001 per VRF request. Gas is separate. The balance check uses 72 million gas at the current price and excludes variable L1 fees. Review each of 17 transactions. Only number fifteen sends test ETH to the new relay. The last two enable public mock-token admission.
 3. Save `manifest.json` and `abi.json` under `deployments/84532/qa-002/` and run `npm run round -- verify sepolia qa-002`. Stop the server with Ctrl+C.
 4. On interruption download `progress.json` and reconcile against the wallet before taking further action. Broadcast transactions may confirm later. Browser storage preserves the local record. There is no automatic resume. Avoid concurrent tabs and duplicate submissions on other devices. Use a fresh tag for a fresh round.
 
 An isolated Anvil rehearsal uses chain ID 84532 and a read-only wrapper double. The double is excluded from the distributed kit. Live oracle delivery remains unverified.
 
-#### Recovering a deployment with at least eight transaction hashes
+#### Recovering a deployment with at least ten transaction hashes
 
-Save `progress.json` before closing the page. Keep browser data. The wallet may submit an administrative call through a relayer. v3 verifies events from the target contract, bindings and quotes. Contract creation still requires the original sender and matching initialization code, parameters, address and receipt.
+Save `progress.json` before closing the page. Keep browser data. The wallet may submit an administrative call through a relayer. v4 verifies events from the target contract, bindings and quotes. Contract creation still requires the original sender and matching initialization code, parameters, address and receipt.
 
-Use the same browser profile with its local progress, or rebuild the original source and run `npm run kit -- qa-002 0x… /path/to/progress.json` with the tag, full public address and progress file. Run `python3 serve.py` in `deployments/browser/qa-002-resume`. The recovery kit cannot start a new deployment. Connect the original account on Base Sepolia, check the verified prefix and explicitly sign the remaining transactions. The relay funding is transaction thirteen. Download the completed manifest and ABI. Missing hashes, pending or failed receipts and state discrepancies require reconciliation before proceeding. Avoid parallel sessions across tabs or devices.
+Use the same browser profile with its local progress, or rebuild the original source and run `npm run kit -- qa-002 0x… /path/to/progress.json` with the tag, full public address and progress file. Run `python3 serve.py` in `deployments/browser/qa-002-resume`. The recovery kit cannot start a new deployment. Connect the original account on Base Sepolia, check the verified prefix and explicitly sign the remaining transactions. The relay funding is transaction fifteen. Download the completed manifest and ABI. Missing hashes, pending or failed receipts and state discrepancies require reconciliation before proceeding. Avoid parallel sessions across tabs or devices.
