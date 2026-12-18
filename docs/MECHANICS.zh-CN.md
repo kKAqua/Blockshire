@@ -4,7 +4,7 @@
 
 **v0.10  /  2026-12-15  /  Base Sepolia 测试网部署版**
 
-**QA-002 · 2026-12-19 独立管理后台**　[配置与权限](#admin-dashboard) · [管理接口](#s43) · [验证结果](#qa002-tests)
+**QA-002 · 2026-12-19 独立管理后台**　[配置与权限](#admin-dashboard) · [机制预设](#dashboard-presets) · [管理接口](#s43) · [验证结果](#qa002-tests)
 
 **QA-002 · 2026-12-19 天赋管理**　[开放前的配置](#live-talents) · [种族与款式示例](#talent-example) · [读取玩家加成](#onchain-traits)
 
@@ -343,9 +343,21 @@ Genesis 和后续世代都先登记初值，再向玩家开放。新轮次的 Ge
 
 ### 独立管理后台与管理员权限
 
-[后台源码和使用说明](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/admin/README.md) · [English](MECHANICS.en.md#admin-dashboard) · [合约接口](#s43)
+[后台源码和使用说明](https://github.com/kKAqua/Blockshire/blob/8eb2cbb72b91ce3748b9969ed56d3eb3c9c24204/contracts/admin/README.md) · [English](MECHANICS.en.md#admin-dashboard) · [合约接口](#s43)
 
 管理后台独立于玩家页面。打开时使用本地沙盒，展示六个系列的 92 款 Genesis 资产和示例余额。刷新页面会清空模拟操作。游戏合约独立运行，玩家无需经过后台。
+
+<a id="dashboard-presets"></a>
+
+**后台默认预设**　沙盒和部署草稿打开时载入[完整建议配置](https://github.com/kKAqua/Blockshire/blob/8eb2cbb72b91ce3748b9969ed56d3eb3c9c24204/contracts/config/genesis.dashboard.json)，保留 79 款原值，并为 7 位角色、3 款房屋、3 款农场补上现有合约支持的加成。在「机制预设」查看单件效果、配方与限制，点「建议值」只看这 13 款。角色原提案仍见[第 31 节](#s31)。例如 Kael 在这份配置中拥有全作物生长 +2% 和海岸额外 +8%，热带标签效果仍待实现。
+
+| 资产 | 建议配置中的效果 |
+|---|---|
+| 小木屋、洋房、神秘树屋 | 依次为首次浇水效果 +5%、施肥效果 +5%、宠物加成放大 5% |
+| 翠绿平原、阳光海岸、霜雪高地 | 依次为施肥效果 +5%、海岸作物生长 +2%、驯服概率相对 +5% |
+| [肥料、饲料、水壶、水桶](#genesis-inventory) | 沿用原值。施肥增加 20% 进度，饲料缩短 20% 周期，水壶取水 10% 浇 3 格，水桶取水 20% 补 1 槽 |
+
+例如单独装配小木屋时，首次浇水的基础进度由 10% 提高到 10.5%。「Genesis 配置」可以载入[原始示例](https://github.com/kKAqua/Blockshire/blob/8eb2cbb72b91ce3748b9969ed56d3eb3c9c24204/contracts/config/genesis.example.json)。两个方案使用相同的发行规则，建议版的 [13 份展示文件](../art/qa-002/nft/presets/dashboard.json)单独保存。链上模式以本轮定稿和最新天赋为准。
 
 **开放前**　管理员可以在「Genesis 配置」调整初始天赋、气候、生产周期、耗水和工具参数，核对摘要，导出 genesis.json。新一轮部署由 Genesis 所有者提交和确认这份配置。确认后可以复制到下一轮。已开放轮次的加成用[动态天赋](#live-talents)调整。
 
@@ -1548,6 +1560,8 @@ QA-002 已有昼夜和天气结算。Nyx 的夜间加速、Luna 的额外收获�
 <a id="qa002-tests"></a>
 
 ### QA-002 · 合约与测试范围
+
+**建议配置验证**　[6 项后台测试](https://github.com/kKAqua/Blockshire/blob/8eb2cbb72b91ce3748b9969ed56d3eb3c9c24204/contracts/admin/session.test.mjs)全部通过。在本地 Anvil 部署建议配置并回读初始表、13 款天赋、四件道具的属性和四条配方。未对公开链发起交易。
 
 **管理后台版本**　[QA-002 合约 7ef906c](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/test/Admin.t.sol) 本地通过 30 组共 161 项 Solidity 测试和 [5 项后台测试](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/admin/session.test.mjs)。在独立 Anvil 轮次验证了钱包权限、过期配置、登记、天赋、铸造、库存、预算和展示目录。后台示例与素材库 92 份 JSON 的核对字段一致。尚未在 Base Sepolia 部署此版本。
 

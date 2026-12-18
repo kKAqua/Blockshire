@@ -4,7 +4,7 @@
 
 **v0.10  /  2026-12-15  /  Base Sepolia testnet edition**
 
-**QA-002 · 19 December 2026 · Admin console**　[Setup and permissions](#admin-dashboard) · [Management interfaces](#s43) · [Tests](#qa002-tests)
+**QA-002 · 19 December 2026 · Admin console**　[Setup and permissions](#admin-dashboard) · [Presets](#dashboard-presets) · [Management interfaces](#s43) · [Tests](#qa002-tests)
 
 **QA-002 · 19 December 2026 · Talent management**　[Pre-mint setup](#live-talents) · [Race and design example](#talent-example) · [Player effects](#onchain-traits)
 
@@ -343,9 +343,21 @@ Current profiles and equipped effects update after confirmation. Passive growth 
 
 ### Standalone console and administrator permissions
 
-[Source and setup](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/admin/README.md) · [简体中文](MECHANICS.zh-CN.md#admin-dashboard) · [Contract interfaces](#s43)
+[Source and setup](https://github.com/kKAqua/Blockshire/blob/8eb2cbb72b91ce3748b9969ed56d3eb3c9c24204/contracts/admin/README.md) · [简体中文](MECHANICS.zh-CN.md#admin-dashboard) · [Contract interfaces](#s43)
 
 The console runs separately from the player interface. It opens in a local sandbox with 92 Genesis designs across six collections and sample balances. Reloading the page discards simulated changes. Players can interact with the contracts even when the console is offline.
+
+<a id="dashboard-presets"></a>
+
+**Dashboard defaults.** The sandbox and draft editor open with a [complete suggested plan](https://github.com/kKAqua/Blockshire/blob/8eb2cbb72b91ce3748b9969ed56d3eb3c9c24204/contracts/config/genesis.dashboard.json). It retains 79 designs and fills gaps for seven characters, three houses and three farms using existing effects. The preset view shows each design’s effect, recipe and restrictions. Its suggestions filter isolates the 13 changes. The original character proposals remain in [section 31](#s31). For example, this plan gives Kael 2% crop growth plus another 8% on the Coast. Tropical crop tags are still a proposal.
+
+| Assets | Effects in this plan |
+|---|---|
+| Wooden Cottage, Country Manor, Mystic Treehouse | Respectively increase the first watering credit, fertilizer credit and combined pet bonus by 5% each |
+| Emerald Plains, Sunshore Coast, Frostpeak Highlands | Respectively increase fertilizer credit by 5%, coastal crop speed by 2% and relative taming probability by 5% |
+| [Fertilizer, feed, watering can and bucket](#genesis-inventory) | Unchanged. Fertilizer adds 20% progress, feed cuts the production cycle by 20%, the can spends 10% of the well on three plots and the bucket spends 20% on one trough |
+
+The cottage alone increases a 10% first watering credit to 10.5%. The draft editor can also restore the [original fixture](https://github.com/kKAqua/Blockshire/blob/8eb2cbb72b91ce3748b9969ed56d3eb3c9c24204/contracts/config/genesis.example.json). Both plans use the same issuance rules. The [13 suggested display files](../art/qa-002/nft/presets/dashboard.json) are stored separately. Live mode reads the finalized plan and current talent settings of the selected round.
 
 **Before opening** the administrator can edit initial talents, climates, production cycles, water use and tool settings, check the digest and export genesis.json. The Genesis owner submits and finalizes the plan during deployment. A finalized plan can be copied into a new round. In an open round, [live talents](#live-talents) govern bonus updates.
 
@@ -1548,6 +1560,8 @@ These are local runs. One-off demos discard state, while persistent nodes retain
 <a id="qa002-tests"></a>
 
 ### QA-002 · Contract tests and scope
+
+**Preset verification.** [Six console tests](https://github.com/kKAqua/Blockshire/blob/8eb2cbb72b91ce3748b9969ed56d3eb3c9c24204/contracts/admin/session.test.mjs) passed. Local Anvil checks covered the finalized plan, all 13 bonus changes, four item effects and four crafting recipes. No public-chain transaction was sent.
 
 **Admin console revision**　[QA-002 7ef906c](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/test/Admin.t.sol) passed 161 Solidity tests in 30 suites and [five console tests](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/admin/session.test.mjs). An isolated Anvil round covered wallet permissions, stale settings, design registration, talents, issuance, stock, budgets and display directories. The checked fields matched all 92 Genesis JSON files in the example configuration. This revision has not been deployed to Base Sepolia.
 

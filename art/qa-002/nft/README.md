@@ -2,6 +2,10 @@
 
 [中文白皮书](../../../docs/MECHANICS.zh-CN.md#onchain-traits) · [English white paper](../../../docs/MECHANICS.en.md#onchain-traits) · [图鉴索引 / Index](index.json) · [原画 / Art](../README.md) · [合约与重建说明 / Contracts and rebuild](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/QA-002.md#collections)
 
+**后台建议配置**　[dashboard.json](presets/dashboard.json) 按相对路径保存 13 份完整展示文件，对应[后台建议初值](https://github.com/kKAqua/Blockshire/blob/8eb2cbb72b91ce3748b9969ed56d3eb3c9c24204/contracts/config/genesis.dashboard.json)。使用这套初值时，将 files 中的 13 项覆盖到原始文件的发布副本，其余 79 项沿用原值。核对 genesisDigest 与本轮定稿摘要。天赋调整后应按最新版本重新导出。该文件包不能直接作为 BaseURI。
+
+**Dashboard preset.** [dashboard.json](presets/dashboard.json) contains 13 full display documents keyed by relative path. For a round using the [suggested starting values](https://github.com/kKAqua/Blockshire/blob/8eb2cbb72b91ce3748b9969ed56d3eb3c9c24204/contracts/config/genesis.dashboard.json), verify the digest and apply those files to a publishing copy of the original 92. Keep the other 79 unchanged. Export again after talent edits. Publish the resulting directories separately.
+
 这里保留的是[示例配置](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/config/genesis.example.json)的展示快照。管理者按种族或款式调参后，读取最新 `traits(id).bonuses`，用 [withTalents](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/scripts/talents.mjs) 更新展示字段并重新发布。单一 Effect 只概括第一项。多天赋文件同时列出各非零效果的基点。角色立绘、外观组件与动作保留。见[白皮书示例](../../../docs/MECHANICS.zh-CN.md#talent-example)。
 
 These files reflect the starting example. After a race or design edit, refresh the full bonuses vector and republish the affected directories. Multiple effects have individual basis-point fields. Studio artwork and motion stay intact.

@@ -19,7 +19,9 @@ Deployed on 15 December 2026. At block 72,037,525, runtime hashes and links matc
 
 ## QA-002 · 独立管理后台 · Admin console
 
-[管理后台源码与使用说明 / Setup](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/admin/README.md) · [管理员操作与权限](docs/MECHANICS.zh-CN.md#admin-dashboard) · [Operations and permissions](docs/MECHANICS.en.md#admin-dashboard) · [管理接口测试 / Contract tests](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/test/Admin.t.sol)
+[管理后台源码与使用说明 / Setup](https://github.com/kKAqua/Blockshire/blob/8eb2cbb72b91ce3748b9969ed56d3eb3c9c24204/contracts/admin/README.md) · [管理员操作与权限](docs/MECHANICS.zh-CN.md#admin-dashboard) · [Operations and permissions](docs/MECHANICS.en.md#admin-dashboard) · [管理接口测试 / Contract tests](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/test/Admin.t.sol)
+
+[机制预设 / Presets](docs/MECHANICS.zh-CN.md#dashboard-presets) · [完整建议配置 / Suggested plan](https://github.com/kKAqua/Blockshire/blob/8eb2cbb72b91ce3748b9969ed56d3eb3c9c24204/contracts/config/genesis.dashboard.json) · [13 份展示文件 / Display files](art/qa-002/nft/presets/dashboard.json)
 
 后台默认使用沙盒，可预览六个系列的 92 款 Genesis 资产。新轮次部署后，管理员可连接钱包并导入部署清单，核对变更后逐笔签名。旧轮次保持原有合约和接口。
 
