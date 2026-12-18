@@ -1,6 +1,10 @@
 # BlockShire · QA-002 NFT metadata
 
-[中文白皮书](../../../docs/MECHANICS.zh-CN.md#onchain-traits) · [English white paper](../../../docs/MECHANICS.en.md#onchain-traits) · [图鉴索引 / Index](index.json) · [原画 / Art](../README.md) · [合约与重建说明 / Contracts and rebuild](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/QA-002.md#collections)
+[中文白皮书](../../../docs/MECHANICS.zh-CN.md#onchain-traits) · [English white paper](../../../docs/MECHANICS.en.md#onchain-traits) · [图鉴索引 / Index](index.json) · [原画 / Art](../README.md) · [合约与重建说明 / Contracts and rebuild](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/QA-002.md#collections)
+
+这里保留的是[示例配置](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/config/genesis.example.json)的展示快照。管理者按种族或款式调参后，读取最新 `traits(id).bonuses`，用 [withTalents](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/scripts/talents.mjs) 更新展示字段并重新发布。单一 Effect 只概括第一项。多天赋文件同时列出各非零效果的基点。角色立绘、外观组件与动作保留。见[白皮书示例](../../../docs/MECHANICS.zh-CN.md#talent-example)。
+
+These files reflect the starting example. After a race or design edit, refresh the full bonuses vector and republish the affected directories. Multiple effects have individual basis-point fields. Studio artwork and motion stay intact.
 
 **本轮已生成 92 份展示文件。** 每个系列有独立目录，支持分别发布和切换 BaseURI。下表的名称对应新轮次部署清单的地址键。这里没有使用 QA-001 的合约地址，也没有发布到 IPFS 或更改线上配置。
 
@@ -29,7 +33,7 @@ Each character file combines the saved appearance with its QA-002 gameplay attri
 
 ## 生产物资和道具 · Farm and Items
 
-可装配的农场地产仍使用 `Farms`。生产物资 `Farm` 和道具 `Items` 各自设置 BaseURI。目录与合约地址须一一对应。用 `traits(id)` 和 `mintRoute(id)` 核验固有属性与发行路径，实时余量另读 [Workshop](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/INVENTORY.md)。工具的领取记录和装水状态不会写入公共 JSON。
+可装配的农场地产仍使用 `Farms`。生产物资 `Farm` 和道具 `Items` 各自设置 BaseURI。目录与合约地址须一一对应。用 `traits(id)` 和 `mintRoute(id)` 核验固有属性与发行路径，实时余量另读 [Workshop](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/INVENTORY.md)。工具的领取记录和装水状态不会写入公共 JSON。
 
 `Farms` holds land. Use separate BaseURIs for `Farm` and `Items`. The display fields mirror the issuance route, water capacity and rate, crafting inputs or tool cost and charges. Read live wallet state directly from the contracts.
 
@@ -66,7 +70,7 @@ Use `traits(id)` for the individual asset and `activeEffects(player)` for the cu
 
 ## 后续发布 · Publishing a collection later
 
-1. 使用[导出脚本](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/scripts/nft-catalog.mjs)和本地合约对照 Genesis 文件。素材图片固定引用已核对的 Git 提交。新增世代时按 `traits(id).bonuses` 列出全部非零加成及生效条件，再补齐新文件，并保留已发行资产的旧路径。
+1. 使用[导出脚本](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/scripts/nft-catalog.mjs)和本地合约对照 Genesis 文件。素材图片固定引用已核对的 Git 提交。新增世代时按 `traits(id).bonuses` 列出全部非零加成及生效条件，再补齐新文件，并保留已发行资产的旧路径。
 2. 发布需要更新的目录。以 IPFS 为例，若发布整个 `metadata` 目录，房屋根路径为 `ipfs://<CID>/Houses/`。若单独发布 `Houses` 内的文件，根路径为 `ipfs://<CID>/`。末尾保留斜杠。
 3. 由对应轮次的 Genesis 所有者调用 `setBaseURI(collection, uri)`。先读取 `baseURI(collection)` 保留旧值，再核对链、轮次、合约地址与文件内容。更新后抽查 `tokenURI(id)` 或 `uri(id)`，并与链上属性对照。
 4. 清空该系列的 BaseURI 即恢复合约直接生成的 JSON。外部文件不可用时需要修复路径或手动清空。钱包和市场可能缓存旧展示。
