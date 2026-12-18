@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
+import {GenesisPlan} from "./GenesisPlan.sol";
 import {TalentBook} from "./TalentBook.sol";
 
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
@@ -58,6 +59,7 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
     IRandomSource public immutable source;
     AttributeRegistry private immutable attributes;
     IGameEngine private immutable engine;
+    GenesisPlan private immutable rules;
     uint256 public requestCount;
     uint256 public issued;
     mapping(address => Encounter) private visits;
@@ -109,6 +111,7 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         attributes = farm.attributes();
         habitat = new Habitat(attributes);
         engine = farm.engine();
+        rules = farm.plan();
     }
 
     function tokenURI(uint256 id) public view override returns (string memory) {
@@ -133,11 +136,11 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
     }
 
     function recipe(uint8 species) public view returns (Bestiary.Recipe memory) {
-        return habitat.recipe(species);
+        return rules.recipe(species);
     }
 
     function stats(uint8 tier) public view returns (uint16 window, uint16 chance, uint256 price) {
-        return habitat.stats(tier);
+        return rules.stats(tier);
     }
 
     function _tier(uint8 species) private pure returns (uint8) {
@@ -173,6 +176,7 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         if (eligible == 0) revert Ineligible();
         Encounter storage visit = visits[msg.sender];
         visit.stage = Stage.Scouting;
+        visit.chance = home.talentLogic().encounterBps(msg.sender);
         visit.generation = generation();
         visit.region = region;
         visit.eligible = eligible;
@@ -225,6 +229,17 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         delete requester[id];
         visit.request = 0;
         if (visit.stage == Stage.Scouting) {
+            // Separate the boosted encounter roll from the unchanged conditional species roll.
+            if (visit.chance != 2000) {
+                if (word % 10000 >= visit.chance) {
+                    _end(player);
+                    return;
+                }
+                // Drop the four encounter digits and reserve 00 for Bestiary's legacy spawn gate.
+                // forge-lint: disable-next-line(divide-before-multiply)
+                word = (word / 10000) * 100;
+            }
+            visit.chance = 0;
             uint16 window;
             (visit.species, window, visit.generation, visit.design) =
                 attributes.resolvePet(visit.generation, visit.region, visit.eligible, word);
@@ -368,20 +383,16 @@ contract Habitat {
         revert();
     }
 
+    function holdings(address player) external view returns (Held[] memory) {
+        return held[player];
+    }
+
     function boostAt(address player, uint64 version) external view returns (uint256 amount) {
         Held[] storage list = held[player];
         for (uint256 i; i < list.length; ++i) {
             Held storage a = list[i];
             amount += registry.profileAt(Traits.Category.Pet, a.generation, a.design, version).bonuses.growth;
         }
-    }
-
-    function recipe(uint8 species) external pure returns (Bestiary.Recipe memory) {
-        return Bestiary.recipe(species);
-    }
-
-    function stats(uint8 tier) external pure returns (uint16 window, uint16 chance, uint256 price) {
-        return Bestiary.stats(tier);
     }
 
     function scan(Homestead home, address player, uint256 farmId, uint8 region)

@@ -1,5 +1,5 @@
-import { mechanics, presetRows, provenance, proposals, isSuggested } from './presets.mjs'
-import { bonusFields } from '../scripts/talents.mjs'
+import { mechanics, presetRows, provenance, isSuggested } from './presets.mjs'
+import { bonusFields, specialFields, allFields, effectIds } from '../scripts/talents.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -114,7 +114,18 @@ test(
     const x = await openRound(wallet, data, m, who)
     t.after(() => x.close())
     assert.deepEqual(x.state.plan, genesis)
-    for (const r of presetRows(x.state, 7)) {
+    const calendar = await x.contracts.Homestead.calendarAt(x.state.block)
+    assert.deepEqual(x.state.clock, {
+      night: calendar.night,
+      minute: Number(calendar.minuteOfDay),
+      dayBlock: Number(calendar.dayBlock),
+    })
+    for (const r of x.state.rows.filter((r) => r.c < 4)) {
+      const special = await x.contracts.TalentLogic.specialAt(r.c, 1, r.id, 0)
+      assert.deepEqual(
+        Array.from(special, Number),
+        specialFields.map((k) => r.base[k]),
+      )
       const { bonuses } = await x.contracts.AttributeRegistry.profile(r.c, 1, r.id)
       for (const k of bonusFields) assert.equal(Number(bonuses[k]), r.base[k], r.key + ' ' + k)
     }
@@ -153,6 +164,9 @@ test(
     await write('Homestead', 'registerPropertyWithBonuses', 2, 2, 1, Object.values(zeros()))
     await write('TalentBook', 'editRaceChecked', 0, 3, 2000, true, 0)
     await write('TalentBook', 'editDesignChecked', 0, 1, 0, 3, 0, true, 1)
+    await write('TalentBook', 'editDesignChecked', 2, 2, 3, 12, 1500, true, 2)
+    await write('TalentBook', 'editRaceChecked', 0, 15, 1250, true, 3)
+    assert.equal((await x.contracts.TalentLogic.specialAt(2, 2, 3, 4))[3], 1500n)
     await write(
       'MintController',
       'configureChecked',
@@ -198,7 +212,9 @@ test(
     assert.equal(row('9-2-7004').inventory[7004], '1')
     assert.equal(s.rows.length, 94)
     assert.equal(s.latest[2], 2)
-    assert.equal(s.history.filter((e) => e.event === 'TalentChanged').length, 2)
+    assert.equal(s.history.filter((e) => e.event === 'TalentChanged').length, 4)
+    assert.equal(s.race[0].coldGrowth, 1250)
+    assert.equal(row('2-2-3').over.nightGrowth, 1500)
   },
 )
 
@@ -264,15 +280,29 @@ test('a frozen cap, overissuance and duplicate material block the recipe preview
   assert.throws(() => validateTerms(r, { ...r.terms, maxSupply: '9' }, rules, [part]))
 })
 
-test('dashboard fills only thirteen missing bonuses and documents each of the 92 designs', async () => {
+test('dashboard restores all original talents and documents each of the 92 designs', async () => {
   const data = { ...sample(), original: sample().plan, plan: json('config/genesis.dashboard.json') }
   validatePlan(data.plan, data.original)
   const s = draftPreview(data),
     draft = structuredClone(data.plan)
-  assert.equal(Object.keys(proposals).length, 7)
+  for (const [i, id] of [2, 3, 4, 5, 9, 10, 11].entries()) {
+    const r = s.rows[id]
+    assert.deepEqual(
+      allFields.filter((k) => r.base[k]),
+      [specialFields[i]],
+    )
+    assert.equal(r.base[specialFields[i]], [1500, 500, 1000, 1500, 2000, 2000, 1500][i])
+    assert.equal(effectIds[6 + i], i + 9)
+    const { doc } = await metadata(s, r, { attributes: [] })
+    assert.equal(doc.attributes.find((a) => a.trait_type === 'Bonus (bps)').value, r.base[specialFields[i]])
+  }
+  const invalid = structuredClone(draft)
+  invalid.special[3][1] = 10001
+  assert.throws(() => validatePlan(invalid, draft))
+  assert.deepEqual(draft.cropTags, [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 4, 4, 6, 0])
   assert.deepEqual(
     [0, 1, 2, 3, 4, 5, 6, 7].map((i) => presetRows(s, i).length),
-    [4, 13, 3, 3, 15, 32, 22, 13],
+    [4, 13, 3, 3, 15, 32, 22, 6],
   )
   assert.equal(new Set([0, 1, 2, 3, 4, 5, 6].flatMap((i) => presetRows(s, i)).map((x) => x.key)).size, 92)
   for (const r of s.rows) {
@@ -296,10 +326,11 @@ test('dashboard fills only thirteen missing bonuses and documents each of the 92
     presetRows(s, 0).map((r) => mechanics(s, r).value),
     ['增加 20% 作物进度', '缩短 20% 生产周期', '取水 10% · 可浇 3 格土地', '取水 20% · 可补满 1 个水槽'],
   )
+  assert.equal(mechanics(s, s.rows[10]).value, '工具损耗 −20%')
   const kael = s.rows[2]
-  kael.over.coastGrowth = 0
+  kael.over.tropicalGrowth = 1000
   assert.equal(provenance(data, s, kael, false), '已调整')
-  assert.equal(mechanics(s, kael).value, '作物生长 +2%')
+  assert.equal(mechanics(s, kael).value, '热带生长 +10%')
   const old = draftPreview({ ...data, plan: data.original })
   assert.equal(old.rows.filter((r) => provenance(data, old, r, false) === '原定').length, 92)
 })

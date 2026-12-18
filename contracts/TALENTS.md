@@ -13,12 +13,14 @@
 
 | 初始字段 | 顺序与单位 |
 |---|---|
-| races / characters | 角色款式 0–12 对应的种族编号和六项加成。Human 为 0，种族名由 Homestead.raceName 读取 |
+| races / characters | 角色款式 0–12 对应的种族编号和六项基础加成。Human 为 0，种族名由 Homestead.raceName 读取 |
 | houses / farms / climates | 两个系列各按款式 0–2。气候 1 平原、2 海岸、3 高地 |
 | petGrowth | 第 0–14 项分别对应创世宠物款式 1–15，单位为基点 |
 | crops | 种子及农作物按款式 0–15。区块、整枚 SEED 价格和回收价、基础产量、三个地区的十分位系数、现实补水天数 |
 | breeds / thirst | 动物及畜产品按款式 0–10。整枚 SEED、区块、基础食物编号偏移与数量、地区系数、投喂间隔小时、每只每块耗水量 |
 | fertilizerBps / feedBps / wateringBps | 施肥进度、饲料缩时、首次浇水进度。10,000 基点为 100% |
+| special | 效果 9–15 的 7 列基点。行号依次为角色 0–12、房屋 13–15、农场 16–18、宠物 19–33。宠物款式编号从 1 起 |
+| cropTags | 每种作物一个掩码。热带 1、花卉 2、寒带 4，可组合。与气候独立。定稿后固定 |
 | can / bucket | 每次取水消耗整井容量的基点和可使用次数 |
 
 世代、款式、种族和气候是身份信息。确认后的生产基础表保留为本轮规则。管理者后续可调整下表中的天赋。库存配方、发行上限、铸造来源与资产所有权由各自的合约处理。
@@ -35,8 +37,15 @@
 | 4 | coastGrowth | 海岸作物生长速度 |
 | 5 | taming | 投喂时驯服概率的相对增幅 |
 | 6 | petAmplifier | 持有宠物合计生长加成的相对增幅 |
+| 9 | tropicalGrowth | Kael · 热带作物生长 +15% |
+| 10 | luckyHarvest | Luna · 5% 概率为一次有效收获增加 1 份 |
+| 11 | encounter | Orion · 侦察遭遇率相对 +10% |
+| 12 | nightGrowth | Nyx · 只对夜间经过的区块增加 15% 生长速度 |
+| 13 | flowerGrowth | Flora · 花卉生长 +20% |
+| 14 | wearReduction | Zero · 工具损耗减少 20% |
+| 15 | coldGrowth | Yuki · 寒带作物生长 +15% |
 
-角色、房屋、农场的类别分别为 0、1、2，支持六项。宠物类别为 3，支持第 1 项。值为 uint16 基点。每次编辑增加一个 revision，并记录 TalentChanged。合约可降低或取消已持有资产的加成，持有人应了解这项管理权限。全新结算条件需要相应的游戏逻辑。
+7、8 保留给肥料和饲料的基础效果。角色、房屋、农场的类别分别为 0、1、2，支持 13 项。宠物类别为 3，支持第 1 项及 9–15。值为 uint16 基点。每次编辑增加一个 revision，并记录 TalentChanged。合约可降低或取消已持有资产的加成，持有人应了解这项管理权限。全新结算条件需要相应的游戏逻辑。
 
 以下是独立的管理调用示例。初始 Aqua 的生长加成为 500 基点。第二行仅对 Genesis #0 生效，基础施肥进度 20% 变为 26%，其他 Human 为 24%。这些示例没有写入初始配置。
 
@@ -47,17 +56,36 @@ book.clearTalent(Traits.Category.Character, 1, 0, Traits.Effect.Fertilize);
 book.clearRaceTalent(0, Traits.Effect.Fertilize);
 ```
 
-`AttributeRegistry.setBonuses` 会整组替换并显式覆盖每一项，包括零。单项增删优先使用上面的接口。要把加成从一种换到另一种，可以用整组替换一次提交，或分别停用原项、添加新项。供应冻结独立于天赋。铸造配方版本不锁定天赋版本。待交付抽取保留原结果，交付后使用当前天赋。
+`AttributeRegistry.setBonuses` 只替换原有基础字段（宠物为生长，其他为 1–6），包括零。保留 9–15 的独立设置。单项增删优先使用上面的接口。要把加成从一种换到另一种，可以用整组替换一次提交，或分别停用原项、添加新项。供应冻结独立于天赋。铸造配方版本不锁定天赋版本。待交付抽取保留原结果，交付后使用当前天赋。
+
+## 七项条件天赋
+
+[结算合约](src/TalentLogic.sol)从实际装备与持有的宠物读取七项效果，不检查角色名称。后代在登记后、开放铸造前用天赋管理追加任意组合。以下示例假设已登记二代房屋 #100，给所有 Human 追加夜间生长 15%，再给该房型追加花卉生长 20%。
+
+```solidity
+book.editRaceChecked(0, Traits.Effect.NightGrowth, 1500, true, expected);
+book.editDesignChecked(Traits.Category.House, 2, 100, Traits.Effect.FlowerGrowth, 2000, true, expected + 1);
+```
+
+- 热带默认 #7–11，花卉 #14，寒带 #12–14。冰晶花同时命中花卉与寒带。适宜气候和生长加成分别计算。
+- 昼夜沿用 WorldClock 起点。每 900 块的前 450 块为白天。计算左闭右开区间的累计夜间区块数，以白天速度乘总区块数，再加夜间差额乘夜间区块数。跨越成熟时，按最早达到目标的区块计算天气和缺水。无需玩家在日落时发交易。
+- 幸运收获在播种时确定。按钱包的有效抽取序号从 0 累加，以出块随机值、农场合约地址、钱包和序号生成一次 QA 哈希，发出 HarvestRoll 事件。收获时仅为存活且有产量的地块追加 1 份。换装和延迟采收不会重抽。公开熵有可预测性，涉及高价值奖励前需切换为独立可验证随机源。
+- 遭遇率为 20% × (1 + 相对增幅)，最高 100%，在 scout 时锁定。保持各可遇物种的相对权重与独立投喂判定。
+- 水壶每浇一格、水桶每补一槽各计一次。取水不计，失败回滚。按钱包和工具编号分别累计，100 点耐久，1 点等于 10,000 单位。Zero 每次消耗 8,000 单位。转出清空蓄水，不抹去损耗。耐久不足需持有工具免费调用 Workshop.serviceTool(id)，无增发。幸运收获与减损单项及合计上限均为 10,000 基点。
+- 用 [条件天赋测试](test/ConditionalTalents.t.sol) 复核昼夜边界、首次成熟、装备、改版、侦察与工具维护。
 
 ## 查询与结算
 
-- 角色用 `designOf(tokenId)`，宠物用 `petDesignOf(tokenId)` 和 `pets(tokenId)`。房屋和农场用各自的 ERC-1155 ID。用 `traits(id).bonuses` 读取完整生效向量。单一 Effect 只列第一项。
-- 前端可调用 `talentProfile(contracts, 0, 1, 0, blockTag)` 一次返回 Aqua 的六项数值、来源和版本。该函数按同一区块查询，历史状态可读性取决于 RPC。链上 `profileAt(category,generation,id,revision)` 的版本 0 对应该款初值。版本读取用于回看天赋覆盖记录，不追溯资产所有权。
-- `Homestead.activeEffects(player)` 反映当前装备。播种记录 `Bed.talentVersion`，该轮被动生长按这个版本结算。角色、房屋、宠物变更时仍先按旧装备结算。查看田块用 `inspect`。浇水、施肥和驯服取操作当时的天赋。随机返回不重算已提交的投喂概率。
-- 内置 URI 实时生成。外部 BaseURI 下的 JSON 是展示快照。可用 `withTalents(doc, traits.bonuses, isPet)` 生成更新稿，保留 Studio 卡面和动作。按系列发布后再切换 BaseURI。改 JSON 不改变游戏结算。
+- 角色用 `designOf(tokenId)`，宠物用 `petDesignOf(tokenId)` 和 `pets(tokenId)`。房屋和农场用各自的 ERC-1155 ID。用 `traits(id).bonuses` 和 `traits(id).special` 读取完整生效向量。单一 Effect 只列第一项。
+- 前端可调用 `talentProfile(contracts, 0, 1, 0, blockTag)` 一次返回 Aqua 的 13 项数值、来源和版本。该函数按同一区块查询，历史状态可读性取决于 RPC。链上 `profileAt(category,generation,id,revision)` 的版本 0 对应该款初值。版本读取用于回看天赋覆盖记录，不追溯资产所有权。
+- `Homestead.activeEffects(player)` 给出基础效果。`Homestead.talentLogic()` 返回扩展合约地址。调用 `specialAt(category,generation,id,revision)` 查单款，`activeAt(player,revision)` 查合计，`ratesAt(player,crop,revision)` 查昼夜速度。最新版本可传 `type(uint64).max`。播种记录 `Bed.talentVersion`，该轮被动生长按这个版本结算。角色、房屋、宠物变更时仍先按旧装备结算。查看田块用 `inspect`。浇水、施肥和驯服取操作当时的天赋。随机返回不重算已提交的投喂概率。
+- 内置 URI 实时生成。外部 BaseURI 下的 JSON 是展示快照。可用 `withTalents(doc, {...traits.bonuses.toObject(), ...flatten(traits.special)}, isPet)` 生成更新稿，保留 Studio 卡面和动作。按系列发布后再切换 BaseURI。改 JSON 不改变游戏结算。
 
 ## English integration notes
 
-The Genesis owner submits and confirms a complete plan before opening a round. Set `BLOCKSHIRE_GENESIS` to the reviewed file for the CLI or wallet kit. The example is the local fixture. Once bound, the Homestead owner can add, retune or disable bonuses for existing, future and transferred NFTs. Use the calls above. Design overrides take priority over race overrides, then the registered template supplies missing fields. Zero disables a field. Clearing it restores inheritance. A full replacement also overrides every zero. New settlement logic requires contract support.
+The Genesis owner submits and confirms a complete plan before opening a round. Set `BLOCKSHIRE_GENESIS` to the reviewed file for the CLI or wallet kit. The example is the local fixture. Once bound, the Homestead owner can add, retune or disable bonuses for existing, future and transferred NFTs. Use the calls above. Design overrides take priority over race overrides, then the registered template supplies missing fields. Zero disables a field. Clearing it restores inheritance. The legacy replacement covers the six basic fields only. Edit IDs 9–15 individually. New settlement logic requires contract support.
 
 Check the full bonuses vector and revision at a single block. Outstanding draws keep their identity and use live bonuses on delivery. Passive growth uses the version at planting. Equipment changes settle elapsed blocks first. Care and taming use the revision at action time. Read the plot for actual progress. External JSON must be republished separately. Ownership, mint routes, lifetime limits and frozen supply remain independent of edits.
+
+
+Read `traits(id).special` alongside `bonuses`. IDs 9–15 are tropical growth, lucky harvest, encounter rate, night growth, flower growth, wear reduction and cold growth. The additional fields work across generations, including held pets. For a specific plot use its planting revision and read both rates from `TalentLogic.ratesAt`. Integrate only elapsed night blocks at the night rate. A scout locks its relative encounter modifier when requested. Lucky harvest uses a public QA roll committed at sowing. It can be anticipated by block builders and needs a verifiable source before use for high-value rewards. Tool wear is tracked per player and tool ID. Hold the tool to service it for free.

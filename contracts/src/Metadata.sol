@@ -85,7 +85,16 @@ abstract contract Metadata is ITraitReader {
         } else {
             revert UnknownCollection();
         }
-        if (t.category <= Traits.Category.Pet) (t.effect, t.bonusBps) = Traits.primary(t.bonuses);
+        if (t.category <= Traits.Category.Pet) {
+            t.special = home.talentLogic().specialAt(t.category, t.generation, t.typeId, type(uint64).max);
+            (t.effect, t.bonusBps) = Traits.primary(t.bonuses);
+            for (uint8 i; i < 7 && t.effect == Traits.Effect.None; ++i) {
+                if (t.special[i] != 0) {
+                    t.effect = Traits.Effect(i + 9);
+                    t.bonusBps = t.special[i];
+                }
+            }
+        }
         t.generationLabel = generationLabel(t.generation);
     }
 
@@ -194,17 +203,6 @@ abstract contract Metadata is ITraitReader {
             "Watering can",
             "Bucket"
         ];
-        string[9] memory effects = [
-            "None",
-            "Growth",
-            "First watering",
-            "Fertilizing",
-            "Coastal growth",
-            "Taming",
-            "Pet amplifier",
-            "Fertilizer credit",
-            "Feed credit"
-        ];
         string memory category = names[uint8(t.category)];
         string memory attrs = string.concat(
             _attribute("Generation", t.generationLabel),
@@ -225,25 +223,7 @@ abstract contract Metadata is ITraitReader {
             string[4] memory climates = ["None", "Plains", "Coast", "Highlands"];
             attrs = string.concat(attrs, ",", _attribute("Climate", climates[t.climate]));
         }
-        if (t.effect != Traits.Effect.None) {
-            attrs = string.concat(
-                attrs,
-                ",",
-                _attribute("Effect", effects[uint8(t.effect)]),
-                ',{"trait_type":"Bonus (bps)","value":',
-                uint256(t.bonusBps).toString(),
-                "}"
-            );
-        }
-        Traits.Bonuses memory b = t.bonuses;
-        uint16[6] memory modifiers = [b.growth, b.firstWater, b.fertilize, b.coastGrowth, b.taming, b.petAmplifier];
-        for (uint256 i; i < modifiers.length; ++i) {
-            if (modifiers[i] != 0) {
-                attrs = string.concat(
-                    attrs, ',{"trait_type":"', effects[i + 1], ' (bps)","value":', uint256(modifiers[i]).toString(), "}"
-                );
-            }
-        }
+        attrs = string.concat(attrs, EngineFactory(engine.factory()).seedFactory().effectAttributes(t));
         if (t.waterCapacity != 0 || t.wellCostBps != 0) {
             attrs = string.concat(
                 attrs, engine.resourceAttributes(t.waterCapacity, t.waterPerBlock, t.wellCostBps, t.usesPerFill)

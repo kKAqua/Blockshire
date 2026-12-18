@@ -1,6 +1,6 @@
 // Build display files from the actual QA-002 game running in an isolated test round.
 // Inputs from the art repository provide only names and image paths.
-import {withTalents} from './talents.mjs'
+import {withTalents,flatten,specialNames,tagNames,conditions as talentConditions} from './talents.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -14,7 +14,7 @@ const tools = {
 }
 const routes = ['Seed shop','Harvest','Animal purchase or live return','Collect','Craft','Tool claim','Later item']
 const categories = ['Character','House','Farm','Pet','Seed','Crop','Livestock','Product','Fertilizer','Item','Feed','Watering can','Bucket']
-const effects = ['None','Growth','First watering','Fertilizing','Coastal growth','Taming','Pet amplifier','Fertilizer credit','Feed credit']
+const effects = ['None','Growth','First watering','Fertilizing','Coastal growth','Taming','Pet amplifier','Fertilizer credit','Feed credit',...specialNames]
 const conditions = [
   'No active bonus',
   'Added to crop growth rate while equipped',
@@ -61,7 +61,7 @@ export async function catalog(c,addresses,artDir,out) {
         climate = 0
         bonus = await c.AttributeRegistry.petBonus(gen,id)
         effect = bonus ? 1 : 0
-        bonuses = {growth:bonus}
+        bonuses = {growth:bonus,...flatten(await c.TalentLogic.specialAt(3,gen,id,2n**64n-1n))}
       } else {
         const t = await game.assetTraits(addresses[collection],id)
         assert.deepEqual(t.toArray(true),(await c[collection].traits(id)).toArray(true))
@@ -71,7 +71,7 @@ export async function catalog(c,addresses,artDir,out) {
         climate = Number(t.climate)
         effect = Number(t.effect)
         bonus = t.bonusBps
-        if(Number(t.category)<=2) bonuses=t.bonuses
+        if(Number(t.category)<=2) bonuses={...t.bonuses.toObject(),...flatten(t.special)}
         const uri = await c[collection][standard==='ERC-721'?'tokenURI':'uri'](id)
         assert.ok(uri.startsWith('data:application/json;base64,'))
         const doc = JSON.parse(Buffer.from(uri.split(',')[1],'base64'))
@@ -97,6 +97,7 @@ export async function catalog(c,addresses,artDir,out) {
       add('Design ID',String(id))
       add('Category',category)
       add('Variant',String(variant))
+      if(category==='Seed'||category==='Crop') add('Crop tags',tagNames(Number(await c.GenesisPlan.cropTags(variant)))||'None')
       add('Standard',standard)
       for(const [name,n] of resources) add(name,n)
       if(collection==='Farm'||collection==='Items') {
@@ -121,7 +122,7 @@ export async function catalog(c,addresses,artDir,out) {
       add('Effect',effects[effect])
       add('Bonus (bps)',bonus)
       add('Condition',pet ? 'Added to crop growth rate while held' : id===7002 ? 'Fill at well before watering plots' :
-        id===7003 ? 'Fill at well before topping up one pen' : conditions[effect])
+        id===7003 ? 'Fill at well before topping up one pen' : effect>=9?talentConditions[effect-3]:conditions[effect])
       if (category==='Seed' || category==='Livestock') {
         const seed = category==='Seed'
         const spec = seed ? await home.crops(variant) : await wild.breeds(variant)

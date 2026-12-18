@@ -28,7 +28,14 @@ library Traits {
         Taming,
         PetAmplifier,
         FertilizerCredit,
-        FeedCredit
+        FeedCredit,
+        TropicalGrowth,
+        LuckyHarvest,
+        Encounter,
+        NightGrowth,
+        FlowerGrowth,
+        WearReduction,
+        ColdGrowth
     }
 
     /// @notice Independent modifiers in bps. Each field is optional and can be combined.
@@ -55,6 +62,7 @@ library Traits {
         uint16 waterPerBlock;
         uint16 wellCostBps;
         uint8 usesPerFill;
+        uint16[7] special;
     }
 
     uint256 internal constant BASE = 10_000;

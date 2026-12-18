@@ -23,6 +23,7 @@ contract TalentBook {
     uint64 public revision;
     // One checkpoint holds six uint16 values and six presence flags.
     mapping(bytes32 => Checkpoints.Trace160) private edits;
+    mapping(bytes32 => Checkpoints.Trace160) private special;
     error Unauthorized();
     error InvalidTarget();
     event TalentChanged(
@@ -56,10 +57,7 @@ contract TalentBook {
     error StaleRevision();
 
     /// Keep a preview consistent across both inheritance layers.
-    function editRaceChecked(uint8 race, Traits.Effect effect, uint16 bps, bool present, uint64 expected)
-        external
-        admin
-    {
+    function editRaceChecked(uint8 race, Traits.Effect effect, uint16 bps, bool present, uint64 expected) public admin {
         if (revision != expected) revert StaleRevision();
         _edit(raceKey(race), effect, present ? bps : 0, present);
     }
@@ -72,41 +70,47 @@ contract TalentBook {
         uint16 bps,
         bool present,
         uint64 expected
-    ) external admin {
+    ) public admin {
         if (revision != expected) revert StaleRevision();
-        if (c == Traits.Category.Pet && effect != Traits.Effect.Growth) revert InvalidTarget();
+        if (c == Traits.Category.Pet && effect != Traits.Effect.Growth && effect < Traits.Effect.TropicalGrowth) {
+            revert InvalidTarget();
+        }
         _edit(_design(c, g, id), effect, present ? bps : 0, present);
     }
 
-    function setRaceTalent(uint8 race, Traits.Effect effect, uint16 bps) external admin {
-        _edit(raceKey(race), effect, bps, true);
+    function setRaceTalent(uint8 race, Traits.Effect effect, uint16 bps) external {
+        editRaceChecked(race, effect, bps, true, revision);
     }
 
-    function clearRaceTalent(uint8 race, Traits.Effect effect) external admin {
-        _edit(raceKey(race), effect, 0, false);
+    function clearRaceTalent(uint8 race, Traits.Effect effect) external {
+        editRaceChecked(race, effect, 0, false, revision);
     }
 
-    function setTalent(Traits.Category c, uint32 g, uint256 id, Traits.Effect effect, uint16 bps) external admin {
-        if (c == Traits.Category.Pet && effect != Traits.Effect.Growth) revert InvalidTarget();
-        _edit(_design(c, g, id), effect, bps, true);
+    function setTalent(Traits.Category c, uint32 g, uint256 id, Traits.Effect effect, uint16 bps) external {
+        editDesignChecked(c, g, id, effect, bps, true, revision);
     }
 
-    function clearTalent(Traits.Category c, uint32 g, uint256 id, Traits.Effect effect) external admin {
-        if (c == Traits.Category.Pet && effect != Traits.Effect.Growth) revert InvalidTarget();
-        _edit(_design(c, g, id), effect, 0, false);
+    function clearTalent(Traits.Category c, uint32 g, uint256 id, Traits.Effect effect) external {
+        editDesignChecked(c, g, id, effect, 0, false, revision);
     }
 
     function _index(Traits.Effect effect) private pure returns (uint8) {
+        if (effect >= Traits.Effect.TropicalGrowth) return uint8(effect) - 9;
         if (effect < Traits.Effect.Growth || effect > Traits.Effect.PetAmplifier) revert InvalidTarget();
         return uint8(effect) - 1;
     }
 
     function _edit(bytes32 key, Traits.Effect e, uint16 value, bool present) private {
         uint8 i = _index(e);
-        uint160 flag = uint160(1) << (96 + i);
-        uint160 next = edits[key].latest() & ~(flag | (uint160(65535) << (16 * i)));
+        if ((e == Traits.Effect.LuckyHarvest || e == Traits.Effect.WearReduction) && value > 10000) {
+            revert InvalidTarget();
+        }
+        bool extended = e >= Traits.Effect.TropicalGrowth;
+        Checkpoints.Trace160 storage history = extended ? special[key] : edits[key];
+        uint160 flag = uint160(1) << ((extended ? 112 : 96) + i);
+        uint160 next = history.latest() & ~(flag | (uint160(65535) << (16 * i)));
         if (present) next |= flag | (uint160(value) << (16 * i));
-        edits[key].push(++revision, next);
+        history.push(++revision, next);
         emit TalentChanged(key, revision, uint8(e), value, present);
     }
 
@@ -138,8 +142,18 @@ contract TalentBook {
         returns (bool present, uint16 value)
     {
         uint8 i = _index(effect);
-        uint160 word = edits[key].upperLookupRecent(version);
-        return ((word & (uint160(1) << (96 + i))) != 0, uint16(word >> (16 * i)));
+        bool extended = effect >= Traits.Effect.TropicalGrowth;
+        uint160 word = (extended ? special[key] : edits[key]).upperLookupRecent(version);
+        return ((word & (uint160(1) << ((extended ? 112 : 96) + i))) != 0, uint16(word >> (16 * i)));
+    }
+
+    function specialWords(Traits.Category c, uint32 g, uint256 id, uint8 race, uint64 version)
+        external
+        view
+        returns (uint160 one, uint160 all)
+    {
+        one = special[designKey(c, g, id)].upperLookupRecent(version);
+        if (c == Traits.Category.Character) all = special[raceKey(race)].upperLookupRecent(version);
     }
 
     function resolve(Traits.Category c, uint32 g, uint256 id, uint8 race, Traits.Bonuses calldata base, uint64 version)

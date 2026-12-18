@@ -10,7 +10,7 @@ export function genesisInput(abi,genesis) {
 function checkPlan(abi,m) {
   check(genesisInput(abi,m.genesis).genesisDigest===m.genesisDigest,'Genesis configuration mismatch')
 }
-const managedFiles = { GenesisPlan:'GenesisPlan',TalentBook:'TalentBook', MintController:'MintController', OfficialStore:'OfficialStore',
+const managedFiles = { TalentLogic:'TalentLogic', GenesisPlan:'GenesisPlan',TalentBook:'TalentBook', MintController:'MintController', OfficialStore:'OfficialStore',
   BuybackTreasury:'OfficialStore',TriggerRegistry:'TriggerRegistry', Habitat:'Wildlife',Workshop:'Workshop',
   ItemVault:'MintController',CharacterVault:'MintController',HouseVault:'MintController',FarmVault:'MintController',PetVault:'MintController' }
 const vaults=['CharacterVault','HouseVault','FarmVault','PetVault']
@@ -82,7 +82,7 @@ function oldLinks() {
 
 async function codeHashes(provider, addresses, legacy = false, prior = false) {
   const result = {}
-  const keys = Object.keys(files).filter(k=>addresses.GenesisPlan || !['GenesisPlan','TalentBook'].includes(k)).filter(k=>addresses.MintController || !(k in managedFiles)).filter(n => !prior || !['AttributeRegistry','GameEngine'].includes(n))
+  const keys = Object.keys(files).filter(k=>addresses.TalentLogic || k!=='TalentLogic').filter(k=>addresses.GenesisPlan || !['GenesisPlan','TalentBook'].includes(k)).filter(k=>addresses.MintController || !(k in managedFiles)).filter(n => !prior || !['AttributeRegistry','GameEngine'].includes(n))
   if (!addresses.Items) {
     for (const k of ['Items','Farm','Workshop']) if(keys.includes(k)) keys.splice(keys.indexOf(k),1)
     keys.push('FarmItems')
@@ -110,6 +110,10 @@ export async function verifyLive(provider, profile, m, abis) {
   const plans=!!abis.Seed.some(e=>e.name==='plan')
   check(plans===!!a.GenesisPlan && plans===!!a.TalentBook,'Unexpected configuration layout')
   if(plans){
+    const extended = abis.Homestead.some(e=>e.name==='talentLogic')
+    check(extended===!!a.TalentLogic,'Unexpected conditional talent layout')
+    if(extended) check(await contract('Homestead').talentLogic()===a.TalentLogic &&
+      await contract('TalentLogic').home()===a.Homestead,'Wrong talent resolver')
     checkPlan(abis.GenesisPlan,m)
     const plan=contract('GenesisPlan'), book=contract('TalentBook')
     check(await contract('Seed').plan()===a.GenesisPlan && await plan.game()===a.Genesis &&
@@ -240,6 +244,7 @@ async function economyAddresses(a,controller,artifacts,provider) {
   for(const [i,name] of vaults.entries())a[name]=await controller.vault(i)
 }
 async function homeAddresses(a, home) {
+  a.TalentLogic=await home.talentLogic()
   Object.assign(a,{Farm:await home.farmGoods(),Items:await home.items(),GenesisCharacters:await home.characters(),
     Houses:await home.houses(),Farms:await home.farms()})
 }

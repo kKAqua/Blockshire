@@ -1,16 +1,27 @@
-// The original design proposals remain separate from the six supported contract effects.
-import { bonusFields } from '../scripts/talents.mjs'
+import { allFields, flatten, specialRow, tagNames } from '../scripts/talents.mjs'
 import { current, effects, kindNames, races, units } from './model.mjs'
 
-export const proposals = {
-  '0-1-2': '热带作物速度 +15%',
-  '0-1-3': '5% 概率额外收获 1 份',
-  '0-1-4': '遭遇权重 +10%',
-  '0-1-5': '夜间作物速度 +15%',
-  '0-1-9': '花卉生长速度 +20%',
-  '0-1-10': '耐久消耗 −20%',
-  '0-1-11': '寒带作物速度 +15%',
-}
+export const labels = ['热带', '花卉', '寒带']
+export const tagText = (mask) => tagNames(mask, labels) || '无标签'
+export const describe = (k, n) =>
+  k === 'wearReduction'
+    ? '工具损耗 −' + pct(n)
+    : effects[allFields.indexOf(k)] + (k === 'luckyHarvest' ? ' ' : ' +') + pct(n)
+export const hints = [
+  '所有作物',
+  '首次浇水的相对加成',
+  '施肥进度的相对加成',
+  '仅海岸农场',
+  '投喂时按基础驯服率计算',
+  '仅增幅宠物的基础生长效果',
+  '仅热带标签，与农场气候无关',
+  '播种时锁定概率。存活且有产量才额外收获 1 份。',
+  '基础遭遇率 20%，侦察时锁定，最高 100%。不改变物种权重。',
+  '每 900 区块中仅后 450 区块加速，跨昼夜分段结算。',
+  '仅花卉标签，可叠加寒带等标签。',
+  '减少水壶与水桶每次成功使用的损耗，保留小数。',
+  '仅寒带标签，与农场气候无关。',
+]
 export const sections = [
   ['道具', [8, 10, 11, 12]],
   ['角色', [0]],
@@ -21,7 +32,7 @@ export const sections = [
   ['动物与畜产品', [6, 7]],
   ['建议值', []],
 ]
-export const isSuggested = (r) => r.g === 1 && (Object.hasOwn(proposals, r.key) || r.c === 1 || r.c === 2)
+export const isSuggested = (r) => r.g === 1 && (r.c === 1 || r.c === 2)
 export function presetRows(s, i) {
   const types = sections[i][1]
   return s.rows.filter((r) => r.g === 1 && (types.length ? types.includes(r.c) : isSuggested(r)))
@@ -45,7 +56,9 @@ export function provenance(data, s, r, live) {
       const t = r.c === 3 ? { growth: p.petGrowth[id - 1] } : [p.characters, p.houses, p.farms][r.c][id]
       return (
         !((r.c === 0 && p.races[id] !== r.variant) || (r.c === 2 && p.climates[id] !== r.climate)) &&
-        bonusFields.every((k) => Number(current(s, r)[k]) === Number(t[k] ?? 0))
+        allFields.every(
+          (k) => Number(current(s, r)[k]) === Number(t[k] ?? flatten(p.special[specialRow(r.c, id)])[k] ?? 0),
+        )
       )
     }
     if (matches(data.original)) return '原定'
@@ -58,7 +71,7 @@ export function provenance(data, s, r, live) {
   const same = (x, y) => Object.keys(y).every((k) => x[k] === y[k])
   const original =
     r.c === 4 || r.c === 5
-      ? same(p.crops[i], q.crops[i])
+      ? same(p.crops[i], q.crops[i]) && p.cropTags[i] === q.cropTags[i]
       : r.c === 6 || r.c === 7
         ? same(p.breeds[i], q.breeds[i]) && p.thirst[i] === q.thirst[i]
         : r.c === 8
@@ -82,7 +95,7 @@ export function mechanics(s, r) {
   const price = units(r.price.buyback) + ' SEED' + (r.price.enabled ? ' · 受日预算限制' : ' · 回购关闭')
   if (r.c < 4) {
     const b = current(s, r)
-    const active = bonusFields.flatMap((k, j) => (Number(b[k]) ? [effects[j] + ' +' + pct(b[k])] : []))
+    const active = allFields.flatMap((k) => (Number(b[k]) ? [describe(k, b[k])] : []))
     const facts = []
     if (r.c === 0) facts.push(['种族', races[r.variant]])
     if (r.c === 1) facts.push(['房型', [1, 3, 5][id] + ' 个室内场景'])
@@ -98,6 +111,22 @@ export function mechanics(s, r) {
         ['官方回购价', price],
       )
     }
+    for (const [k, mask] of [
+      ['tropicalGrowth', 1],
+      ['flowerGrowth', 2],
+      ['coldGrowth', 4],
+    ])
+      if (b[k])
+        facts.push([
+          effects[allFields.indexOf(k)],
+          p.cropTags.flatMap((v, i) => (v & mask ? [crop(i)] : [])).join('、') || '暂无对应作物',
+        ])
+    if (b.nightGrowth) facts.push(['生效区间', '每个游戏日第 450–899 区块，跨日按实际夜间区块累计'])
+    if (b.luckyHarvest)
+      facts.push(['幸运收获', '播种锁定，存活且有产量时有 ' + pct(b.luckyHarvest) + ' 概率多收 1 份'])
+    if (b.encounter) facts.push(['遭遇概率', '20% → ' + boost(2000, b.encounter) + ' · 侦察时锁定'])
+    if (b.wearReduction)
+      facts.push(['单次损耗', (10000 - b.wearReduction) / 10000 + ' 点 · 水壶和水桶各有 100 点耐久'])
     if (b.firstWater)
       facts.push(['首次浇水', pct(p.wateringBps) + ' → ' + boost(p.wateringBps, b.firstWater) + ' 进度'])
     if (b.fertilize)
@@ -118,6 +147,7 @@ export function mechanics(s, r) {
       value: '基础收获 ' + x.units + ' 份' + crop(i),
       facts: [
         ['购买', x.seedCost + ' SEED / 份'],
+        ['作物标签', tagText(p.cropTags[i])],
         ['供水', x.waterDays * 24 + ' 小时 · 每区块消耗 ' + 84 / x.waterDays],
         ['基础周期', x.baseBlocks.toLocaleString('en-US') + ' 区块'],
         ['地区区块数', durations(x, x.baseBlocks)],
@@ -141,6 +171,7 @@ export function mechanics(s, r) {
     const animals =
       r.c === 5 ? p.breeds.flatMap((b, j) => (b.food === i ? [name(5000 + j) + ' × ' + b.amount] : [])) : []
     const facts = [['来源', name(id - 1000) + (r.c === 5 ? ' · 采收' : ' · 收取畜产品')]]
+    if (r.c === 5) facts.push(['作物标签', tagText(p.cropTags[i])])
     if (animals.length) facts.push(['基础投喂', animals.join('、') + '（每次用量）'])
     if (r.c === 5 && petCrops.includes(i)) facts.push(['额外用途', '宠物驯服材料'])
     facts.push(['官方回购价', price])
@@ -180,6 +211,7 @@ export function mechanics(s, r) {
           can ? '增加 ' + pct(p.wateringBps) + ' 作物进度' : '每栏共用 1 槽，共 3 槽',
         ],
         ['使用限制', '剩余次数用完后可再次取水'],
+        ['工具耐久', '100 点，每次成功使用消耗 1 点，可免费维护'],
         ['获取方式', '每个激活钱包免费领 1 次，可重复使用'],
       ],
     }

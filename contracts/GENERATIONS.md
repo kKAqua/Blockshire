@@ -135,9 +135,9 @@ The whole-order reward is denominated in SEED base units with 18 decimals. A suc
 | taming | Relative increase applied at feeding, final chance capped at 100% |
 | petAmplifier | Relative increase to the sum of held pet growth bonuses |
 
-装备槽之间同类加成先相加，再对相应基数应用一次。水肥进度最多为目标的 100%，实际抵扣受剩余进度限制。角色、房屋和宠物变化时按旧速率结算此前区块。农场在生产期间仍受切换限制。界面读取 `traits(id).bonuses` 展示完整加成列表，兼容字段 `effect` 和 `bonusBps` 仅概括首个非零效果。库存肥料单独使用基础进度字段。
+装备槽之间同类加成先相加，再对相应基数应用一次。水肥进度最多为目标的 100%，实际抵扣受剩余进度限制。角色、房屋和宠物变化时按旧速率结算此前区块。农场在生产期间仍受切换限制。界面合并 `traits(id).bonuses` 和 `traits(id).special` 展示完整加成列表，兼容字段 `effect` 和 `bonusBps` 仅概括首个非零效果。库存肥料单独使用基础进度字段。
 
-New pet designs reference one of 15 species. The managed round keeps Genesis scouting and taming intact. Later pets use MintController. The official store and recipe vaults confer no pet bonus.
+Before enabling minting, use [TalentBook](TALENTS.md) to assign any combination of effects 9–15 to a registered character, house, farm or pet. Each effect is independent of the six registration fields. New pet designs reference one of 15 species. The managed round keeps Genesis scouting and taming intact. Later pets use MintController. The official store and recipe vaults confer no pet bonus.
 
 `registerModule(key,implementation)` permanently records a unique key and code hash for an optional read-only extension. `moduleValue` calls that module explicitly. Core settlement never invokes it. A new mechanic that changes existing settlement requires an explicit implementation and review. External module state or proxy behavior can change independently of the code hash.
 

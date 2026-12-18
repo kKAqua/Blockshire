@@ -6,22 +6,24 @@
 
 ## Genesis 机制预设
 
-打开「机制预设」即可查看六个系列的 92 款 NFT。默认先展示肥料、饲料、水壶和水桶的效果、获取方式和使用限制。「建议值」页列出原先缺少天赋的 13 款。卡片上的进度示例按单件计算。实际装配时同类加成先相加，再作用于基础值。
+打开「机制预设」即可查看六个系列的 92 款 NFT。默认先展示肥料、饲料、水壶和水桶的效果、获取方式和使用限制。「建议值」页列出3 款房屋和 3 款农场。卡片上的进度示例按单件计算。实际装配时同类加成先相加，再作用于基础值。
 
-- [后台建议配置](../config/genesis.dashboard.json)是沙盒和部署草稿的默认值。保留 79 款的原值，为另外 7 个角色、3 款房屋和 3 款农场填写现有合约支持的天赋。7 个角色的原提案仍单独列出，尚未参与结算。
-- [原始示例](../config/genesis.example.json)保留原有的空白天赋，供原测试、素材快照和本地命令行默认配置使用。可在「Genesis 配置」切换预设并试用。
+- [后台建议配置](../config/genesis.dashboard.json)是沙盒和部署草稿的默认值。13 位角色均使用原定天赋，另给房屋和农场提供六项建议值。
+- [原始示例](../config/genesis.example.json)将房屋和农场的天赋留空，13 位角色和作物标签与建议版一致，供原测试、素材快照和本地命令行默认配置使用。可在「Genesis 配置」切换预设并试用。
 - 「导出建议配置」下载完整预设。「Genesis 配置 → 导出配置」保存当前部署草稿。天赋管理里的单项操作仅修改当前沙盒或选定轮次，不覆盖部署草稿。
 - 将 BLOCKSHIRE_GENESIS 指向 config/genesis.dashboard.json 即可把整套建议值用于新轮次。已部署的轮次始终使用各自链上的配置。公开铸造、商城报价、回购开关、发行额度和合法来源没有因加载预设而改变。
 
-| 资产 | 建议加成 |
+「Genesis 配置」中可为 34 款角色、房屋、农场和宠物编辑条件天赋，在种子页选择作物标签。后代先登记款式，在「天赋管理」增删单项，再开放铸造。支持已发行资产、跨代种族继承与单款覆盖。使用本版本的部署清单及 ABI，旧草稿需补齐 special 和 cropTags。参见[效果 ID、时点与限制](../TALENTS.md)。
+
+| 资产 | 默认加成 |
 |---|---|
-| Kael | 作物生长 +2%，海岸额外 +8% |
-| Luna | 首次浇水效果 +10%，施肥效果 +10% |
-| Orion | 驯服概率相对 +10%，宠物加成放大 4% |
-| Nyx | 作物生长 +3%，宠物加成放大 3% |
-| Flora | 首次浇水效果 +6%，施肥效果 +15% |
-| Zero | 作物生长 +2%，首次浇水效果 +12% |
-| Yuki | 作物生长 +2%，施肥效果 +10% |
+| Kael | 热带作物生长 +15% |
+| Luna | 5% 概率为有效收获增加一份 |
+| Orion | 遭遇概率相对 +10%，20% 提高到 22% |
+| Nyx | 夜间作物生长 +15% |
+| Flora | 花卉生长 +20% |
+| Zero | 工具损耗 −20% |
+| Yuki | 寒带作物生长 +15% |
 | 小木屋、洋房、神秘树屋 | 依次为首次浇水效果 +5%、施肥效果 +5%、宠物加成放大 5% |
 | 翠绿平原、阳光海岸、霜雪高地 | 依次为施肥效果 +5%、海岸作物生长 +2%、驯服概率相对 +5% |
 
@@ -54,7 +56,7 @@ npm run admin:serve
 | 运营总览 | 核对激活钱包、SEED、六个系列、累计发行、存量和 Genesis 抽取进度 | 存量扣除销毁。已占用的在途名额不能重复发放 |
 | NFT 管理 | 选择角色、房屋、农场、宠物或自定义道具，推进世代，设置款式容量，再登记款式 | Homestead 所有者。新代容量初始为 0。推进后原代停止登记新款，原有公开配方仍可用 |
 | 配置铸造 | 配置累计上限、单钱包上限、公开开关、触发条件及单份配方 | 同组多选取其一，不同组同时满足。空配方免费，累计上限 0 表示不限，冻结总量不可撤销 |
-| 天赋管理 | 按种族或指定世代的款式设置一项，查看受影响款式和现有份数 | 款式覆盖优先于种族，再取登记初值。显式 0 与清除设置的意义不同。宠物只适用生长加成 |
+| 天赋管理 | 按种族或指定世代的款式设置一项，查看受影响款式和现有份数 | 款式覆盖优先于种族，再取登记初值。显式 0 与清除设置的意义不同。宠物可选基础生长和七项条件天赋 |
 | 官方商城 | 按款设置售价、回购价、每日数量与金额，按类别设日预算，按实际 Token ID 上下架 | 回购初始关闭，预算按 UTC 日计算。铸入库存仍占用上限。Genesis 生产物资和工具禁止直接增发 |
 | 资金金库 | 启停两种测试币的激活入口，查看流水，提取主金库余额，划转配方资产 | Genesis 所有者管理激活，Treasury 所有者提款，Homestead 所有者划转配方金库。SEED 仅流向回购池，NFT 仅流向官方库存 |
 | 元数据 | 核对素材快照或本地 JSON，导出单份或按路径组织的 JSON 文件包，设置各系列 BaseURI | Genesis 所有者设置目录。新款需补齐美术资料。导出不会自动上传。先发布并核对目录，再更改链上 URI |
@@ -90,7 +92,7 @@ forge build --sizes
 
 ## English
 
-The separate console starts in a disposable sandbox. The default [dashboard plan](../config/genesis.dashboard.json) keeps 79 designs and gives the remaining 13 supported effects. The original seven character proposals are shown separately. The [original fixture](../config/genesis.example.json) remains available for reproducing older tests and art snapshots. From the contracts directory run the three installation and serving commands above. Only publish the generated deployments/admin directory. Set BLOCKSHIRE_ART to a matching master art checkout to bundle the images and display JSON locally.
+The separate console starts in a disposable sandbox. The default [dashboard plan](../config/genesis.dashboard.json) shares all 13 original character talents and crop tags with the [base plan](../config/genesis.example.json). The six additional presets affect houses and farms. Configure conditional effects for later designs after registration and before opening public minting. From the contracts directory run the three installation and serving commands above. Only publish the generated deployments/admin directory. Set BLOCKSHIRE_ART to a matching master art checkout to bundle the images and display JSON locally.
 
 Review the Genesis draft, export genesis.json and pass it to the existing deployment kit through BLOCKSHIRE_GENESIS. Use the completed manifest from a trusted new QA-002 round. The console checks chain ID, deployed code hashes, contract links and the finalized Genesis digest before indexing events. It supports local Anvil and Base Sepolia. No private key is needed.
 

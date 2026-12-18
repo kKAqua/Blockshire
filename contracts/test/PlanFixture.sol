@@ -15,6 +15,14 @@ contract PlanFixture {
             p.races[i] = i;
             p.characters[i] = Examples.genesis(i);
         }
+        p.cropTags = [uint8(0), 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 4, 4, 6, 0];
+        p.special[2][0] = 1500;
+        p.special[3][1] = 500;
+        p.special[4][2] = 1000;
+        p.special[5][3] = 1500;
+        p.special[9][4] = 2000;
+        p.special[10][5] = 2000;
+        p.special[11][6] = 1500;
         p.climates = [uint8(1), 2, 3];
         p.petGrowth = [uint16(300), 600, 1000, 1500, 2500, 300, 600, 1000, 1500, 2500, 300, 600, 1000, 1500, 2500];
         p.thirst = [uint16(3), 8, 5, 6, 4, 2, 4, 9, 5, 8, 6];

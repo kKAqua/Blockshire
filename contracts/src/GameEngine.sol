@@ -219,7 +219,7 @@ contract GameEngine is IGameEngine {
 /// @dev The round bootstrap deploys the fixed engine bytecode in a separate creation frame.
 /// It receives no permissions on the new engine or its registry.
 abstract contract EngineFactory {
-    SeedFactory private immutable seedFactory = new SeedFactory();
+    SeedFactory public immutable seedFactory = new SeedFactory();
 
     function createSeed() external returns (Seed) {
         return seedFactory.create(msg.sender);

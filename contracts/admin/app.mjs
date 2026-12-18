@@ -1,8 +1,8 @@
-import { proposals, sections, mechanics, presetRows, provenance } from './presets.mjs'
+import { describe, hints, tagText, sections, mechanics, presetRows, provenance } from './presets.mjs'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from 'ethers'
 import { icon } from './icons.mjs'
 import { openRound } from './chain.mjs'
-import { bonusFields } from '../scripts/talents.mjs'
+import { bonusFields, allFields, effectIds, supports, specialFields } from '../scripts/talents.mjs'
 import { genesisInput } from '../scripts/deploy-core.mjs'
 import {
   groups,
@@ -345,33 +345,26 @@ function presetBar() {
     '</div><div><b>Genesis 机制预设</b><small>' +
     presetSummary() +
     '</small></div></div><div class="tools">' +
-    (!live ? btn('pickTab', '查看 13 款建议', 'flat', '7') : '') +
+    (!live ? btn('pickTab', '查看 6 款建议', 'flat', '7') : '') +
     btn('pickTab', '查看全部预设', '', 0) +
     '</div></section>'
   )
 }
 function presetFacts(r) {
   const m = mechanics(s, r)
-  const old = proposals[r.key]
-  return (
-    '<div class="fact-value">' +
-    esc(m.value) +
-    '</div>' +
-    dl(m.facts) +
-    (old ? '<p class="old-effect">原提案待实现 · ' + esc(old) + '</p>' : '')
-  )
+  return '<div class="fact-value">' + esc(m.value) + '</div>' + dl(m.facts)
 }
 function presetsPage() {
   const rows = presetRows(s, presetTab)
   const noticeText = [
     '每位已装配玩家使用一口井。水井从空到满需要 43,200 个区块，约 24 小时，换房不重置。',
-    '下方进度与概率按单个角色计算。标注「原提案待实现」的效果没有参与结算。',
+    '原始示例包含 13 位角色的天赋。下方显示当前单件效果，作物标签和地区独立判定。',
     '装配后生效。首次浇水、施肥和宠物增幅均为相对加成。',
     '装配后生效。原有地区生产周期与可种植范围继续适用。',
     '生长加成按持有的宠物合计，每个钱包最多持有 3 只。驯服率为基础概率。',
     '周期以区块为单位。实际收获量会受天气和照料情况影响。产出物可交易，部分还可用于投喂或合成。',
     '每栏最多放 3 只同品种动物，共用 1 个水槽。实际产量受天气与照料情况影响。',
-    '下方列出初始示例中未配置天赋的 13 款。加成按单件计算。原提案仅作对照，不参与结算。',
+    '下方为 3 款房屋和 3 款农场的建议加成，按单件计算。',
   ][presetTab]
   const cards = rows
     .map(
@@ -419,6 +412,10 @@ function presetsPage() {
 
 function overview() {
   const t = s.totals
+  const minute = s.clock?.minute
+  const hhmm = live
+    ? [Math.floor(minute / 60), minute % 60].map((x) => String(x).padStart(2, '0')).join(':')
+    : ''
   const cards =
     metric('user', '', '激活钱包', num(t.wallets), '个') +
     metric('layers', 'purple', '已登记款式', s.rows.length, '款') +
@@ -482,7 +479,7 @@ function overview() {
     esc(data.scene) +
     '"><div class="eyebrow">BLOCKSHIRE &nbsp; / &nbsp; QA-002</div><h1>运营总览</h1><p>' +
     (live
-      ? '世界第 ' + (s.day + 1) + ' 天 · 数据来自当前部署轮次'
+      ? '世界第 ' + (s.day + 1) + ' 天 · ' + hhmm + (s.clock.night ? ' 夜间' : ' 白天') + ' · 区块 ' + s.block
       : '沙盒使用示例数据，修改只在当前页面生效。') +
     '</p></section><div class="metrics">' +
     cards +
@@ -541,7 +538,7 @@ function escQuery() {
 function catalogPage() {
   const notes = {
     nfts: '查看款式与发行量，管理各系列的世代、铸造条件和配方。',
-    talents: '按种族或款式逐项修改。已铸造资产同步生效。',
+    talents: '可组合 13 项天赋。按种族或指定世代的款式设置，已铸造资产同步生效。',
     store: '售价与回购价按款式设置。上架时使用实际 Token ID。',
   }
   const actions =
@@ -585,7 +582,7 @@ function rowsHTML() {
           p = r.price
         const active = Object.entries(current(s, r))
           .filter(([, v]) => Number(v))
-          .map(([field, v]) => effects[bonusFields.indexOf(field)] + ' +' + pct(v))
+          .map(([field, v]) => describe(field, v))
         const button = (method, text) => btn(method, text, 'mini', r.key)
         const stock = (obj) => num(Object.values(obj).reduce((a, v) => a + BigInt(v), 0n))
         if (page === 'nfts')
@@ -648,18 +645,19 @@ function info(r) {
       (r.c < 4
         ? table(
             ['天赋', '来源', '生效值'],
-            bonusFields
-              .slice(0, r.c === 3 ? 1 : 6)
+            allFields
               .map((k, i) =>
-                tr([
-                  effects[i],
-                  Object.hasOwn(r.over, k)
-                    ? '款式设置'
-                    : r.c === 0 && Object.hasOwn(s.race[r.variant] || {}, k)
-                      ? '种族设置'
-                      : '登记初值',
-                  pct(b[k]),
-                ]),
+                !supports(r.c, i)
+                  ? ''
+                  : tr([
+                      effects[i],
+                      Object.hasOwn(r.over, k)
+                        ? '款式设置'
+                        : r.c === 0 && Object.hasOwn(s.race[r.variant] || {}, k)
+                          ? '种族设置'
+                          : '登记初值',
+                      pct(b[k]),
+                    ]),
               )
               .join(''),
           )
@@ -869,7 +867,8 @@ function edition(register = false, c = managed.find((x) => collections(x) === fi
         )
     editor(
       '新增款式',
-      html + '<p class="sub">登记后默认关闭公开铸造。实际分配编号以链上登记事件为准。</p>',
+      html +
+        '<p class="sub">登记后默认关闭公开铸造。可在「天赋管理」为新款追加夜间生长等条件天赋，再开放铸造。</p>',
       () => {
         const id = amount(value('id')),
           variant = F('variant') ? +value('variant') : 0,
@@ -942,7 +941,7 @@ function edition(register = false, c = managed.find((x) => collections(x) === fi
 }
 function talent(r = null, race = 0, i = 0) {
   const all = !r,
-    k = bonusFields[i],
+    k = allFields[i],
     o = all ? s.race[race] || {} : r.over
   const list = all ? s.rows.filter((t) => t.c === 0 && t.variant === race) : [r]
   const targets = list.filter((t) => !all || !Object.hasOwn(t.over, k))
@@ -965,12 +964,13 @@ function talent(r = null, race = 0, i = 0) {
       '天赋类型',
       sel(
         'effect',
-        effects.slice(0, r?.c === 3 ? 1 : 6).map((t, n) => [n, t]),
+        effects.flatMap((t, n) => (supports(r?.c, n) ? [[n, t]] : [])),
         i,
       ),
     ) +
     '<hr>' +
     dl([
+      ['结算规则', hints[i]],
       ['当前设置', origin],
       ['受影响款式', targets.length + ' / ' + list.length],
       ['涉及世代', [...new Set(targets.map((t) => gen(t.g)))].join('、') || '无'],
@@ -994,6 +994,7 @@ function talent(r = null, race = 0, i = 0) {
   const calc = () => {
     const mode = value('mode'),
       bps = mode === 'set' ? Number(decimal(value('bps'), 16)) : 0
+    if ((i === 7 || i === 11) && bps > 10000) throw Error('不能超过 10000 基点')
     const diff = list.map((t) => [
       full(t),
       pct(current(s, t)[k]),
@@ -1005,7 +1006,7 @@ function talent(r = null, race = 0, i = 0) {
   }
   editor(all ? '种族天赋' : '调整款式天赋', body, () => {
     const { mode, bps, diff } = calc()
-    const args = [...(all ? [race] : identity(r)), i + 1, bps, mode !== 'clear', s.rev]
+    const args = [...(all ? [race] : identity(r)), effectIds[i], bps, mode !== 'clear', s.rev]
     return formOp(
       'TalentBook',
       all ? 'editRaceChecked' : 'editDesignChecked',
@@ -1036,7 +1037,9 @@ function talent(r = null, race = 0, i = 0) {
         'diff',
       )
     } catch {
-      $('#effectHint').textContent = '请输入 0 到 65535 的整数'
+      $('#effectHint').textContent =
+        i === 7 || i === 11 ? '请输入 0 到 10000 的整数' : '请输入 0 到 65535 的整数'
+      $('#affected').innerHTML = ''
     }
   }
   if (all) F('race').onchange = () => talent(null, +value('race'), i)
@@ -1752,11 +1755,25 @@ function planPage() {
           .map((k, n) => edit(effects[n], ['characters', 'houses', 'farms'][c] + '.' + i + '.' + k))
           .join('')
       if (c === 3) html = edit('生长加成', 'petGrowth.' + i)
+      if (c < 4)
+        html += specialFields
+          .map((_, j) => edit(effects[j + 6], 'special.' + ([0, 13, 16, 19][c] + i) + '.' + j))
+          .join('')
       if (c === 4 || c === 6) {
         const arr = c === 4 ? 'crops' : 'breeds'
         html = Object.keys(data.plan[arr][i])
           .map((k) => edit(names[k], arr + '.' + i + '.' + k))
           .join('')
+        if (c === 4)
+          html += label(
+            '作物标签',
+            sel(
+              'tags' + i,
+              Array.from({ length: 8 }, (_, n) => [n, tagText(n)]),
+              draft.cropTags[i],
+              'data-path="cropTags.' + i + '"',
+            ),
+          )
         if (c === 6) html += edit('每区块耗水', 'thirst.' + i)
       }
       if (c === 8)

@@ -8,7 +8,16 @@ import {
   AbiCoder,
   keccak256,
 } from 'ethers'
-import { bonusFields, withTalents } from '../scripts/talents.mjs'
+import {
+  bonusFields,
+  withTalents,
+  allFields,
+  effectIds,
+  specialFields,
+  specialRow,
+  flatten,
+  tagNames,
+} from '../scripts/talents.mjs'
 export const groups = ['GenesisCharacters', 'Houses', 'Farms', 'Wildlife', 'Farm', 'Items']
 export const captions = ['角色', '房屋', '农场', '宠物', '生产物资', '道具']
 export const kinds = [
@@ -41,7 +50,21 @@ export const kindNames = [
   '水壶',
   '水桶',
 ]
-export const effects = ['作物生长', '首次浇水', '施肥效果', '海岸生长', '驯服概率', '宠物增幅']
+export const effects = [
+  '作物生长',
+  '首次浇水',
+  '施肥效果',
+  '海岸生长',
+  '驯服概率',
+  '宠物增幅',
+  '热带生长',
+  '幸运收获',
+  '遭遇加成',
+  '夜间生长',
+  '花卉生长',
+  '工具减损',
+  '寒带生长',
+]
 export const races = [
   'Human',
   'Elf',
@@ -136,7 +159,7 @@ export function design(c, g, id, base = zeros(), variant = 0, extra = {}) {
     key: uid(c, g, id),
     name: kinds[c] + ' #' + id,
     zh: kindNames[c] + ' #' + id,
-    base,
+    base: { ...Object.fromEntries(specialFields.map((k) => [k, 0])), ...base },
     variant,
     over: {},
     issued: '0',
@@ -186,6 +209,7 @@ export function initial(data, p = data.plan) {
       c === 0 ? p.races[i] : c === 3 ? i : 0,
       { ...x, id: String(x.id) },
     )
+    if (c < 4) Object.assign(r.base, flatten(p.special[specialRow(c, i)]))
     if (c === 2) r.climate = p.climates[i]
     if (c === 5) r.price.sale = r.price.buyback = seed(p.crops[i - 4000].buyback)
     if (c === 5 || c === 3) r.price.version = '1'
@@ -275,7 +299,8 @@ export function applyDemo(s, op) {
     case 'editDesignChecked': {
       const race = op.method === 'editRaceChecked',
         target = race ? (s.race[a] ??= {}) : r.over
-      const k = bonusFields[(race ? b : d) - 1]
+      const k = allFields[effectIds.indexOf(Number(race ? b : d))]
+      if (!k) throw Error('无效天赋')
       if (race ? d : f) target[k] = Number(race ? c : e)
       else delete target[k]
       s.rev = String(BigInt(s.rev) + 1n)
@@ -362,6 +387,9 @@ export function validatePlan(p, template) {
   const max = (x) => Math.max(x.plains, x.coast, x.highlands)
   if (p.races.some((i) => i >= 13) || p.climates.some((i) => i < 1 || i > 3))
     throw Error('种族或气候编号不在范围内')
+  if (p.cropTags.some((v) => v > 7)) throw Error('作物标签超出范围')
+  if (p.special.some((row) => row[1] > 10000 || row[5] > 10000 || row.some((x) => x > 65535)))
+    throw Error('幸运收获和工具减损上限为 10000 基点，其他天赋上限为 65535 基点')
   p.crops.forEach((c, i) => {
     if (
       !c.baseBlocks ||
@@ -477,6 +505,7 @@ export async function metadata(s, r, doc) {
     put('Origin', ['Plains', 'Coast', 'Highlands'][Math.floor((species - 1) / 5)])
     put('Rarity', ['Common', 'Rare', 'Epic', 'Legendary', 'Mythic'][(species - 1) % 5])
   }
+  if (r.c === 4 || r.c === 5) put('Crop tags', tagNames(s.plan.cropTags[Number(r.id) % 1000]) || 'None')
   if (r.c < 4) doc = withTalents(doc, current(s, r), r.c === 3)
   const map = (d) => Object.fromEntries(d.attributes.map((x) => [x.trait_type, x.value]))
   const a = map(prev),

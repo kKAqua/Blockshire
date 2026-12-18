@@ -16,7 +16,7 @@ import {
   readable,
   addr,
 } from './model.mjs'
-import { bonusFields } from '../scripts/talents.mjs'
+import { allFields, effectIds } from '../scripts/talents.mjs'
 
 const allowed = {
   AttributeRegistry: [
@@ -181,7 +181,8 @@ function index(s, logs, contracts, addresses) {
     const a = change.args,
       scope = scopes.get(a[0])
     check(scope, '天赋范围无法核对')
-    const field = bonusFields[Number(a[2]) - 1]
+    const field = allFields[effectIds.indexOf(Number(a[2]))]
+    check(field, '未知天赋事件')
     if (a[4]) scope.over[field] = Number(a[3])
     else delete scope.over[field]
     Object.assign(change.event, { key: scope.key, race: scope.race, field, bps: a[4] ? Number(a[3]) : null })
@@ -268,6 +269,7 @@ export async function snapshot(data, m, p, c, account) {
   }
   s.rev = String(revision)
   s.day = Number(day.dayIndex)
+  s.clock = { night: day.night, minute: Number(day.minuteOfDay), dayBlock: Number(day.dayBlock) }
   s.free = [String(seats)]
   check(BigInt(s.history.filter((e) => e.event === 'TalentChanged').length) >= revision, '天赋事件记录不完整')
   await Promise.all([

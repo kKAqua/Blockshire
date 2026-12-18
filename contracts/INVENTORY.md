@@ -59,3 +59,8 @@ Regular `feedAnimalAt` spends only the base food. Acceleration is chosen when fe
 ## 本地复核 · Local verification
 
 Run `forge test --match-path test/Workshop.t.sol` and `forge build --sizes`. The [local round](ROUNDS.md) prepares wheat, chickens and eggs with actual transactions. The [catalog test](scripts/rounds.test.mjs) checks the collection and game readers against the generated JSON.
+
+
+### 工具维护与作物标签
+
+水壶浇一格或水桶补一槽消耗 1 点耐久，Zero 默认消耗 0.8 点。每个钱包按工具 ID 独立记录 100 点。查看 `Workshop.wear(player,id)`，除以 10,000 得到已消耗的点数。持有工具时可调用 `serviceTool(id)` 免费维护。取水量与使用次数保持不变。作物标签由 `GenesisPlan.cropTags(crop)` 给出。详见[条件天赋](TALENTS.md)。

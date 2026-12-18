@@ -139,6 +139,14 @@ contract PlanTest {
         vm.expectRevert(GenesisPlan.Unauthorized.selector);
         plan.prepare(p);
         vm.stopPrank();
+        p.cropTags[0] = 8;
+        vm.expectRevert(GenesisPlan.InvalidPlan.selector);
+        plan.prepare(p);
+        p.cropTags[0] = 0;
+        p.special[0][1] = 10001;
+        vm.expectRevert(GenesisPlan.InvalidPlan.selector);
+        plan.prepare(p);
+        p.special[0][1] = 0;
         p.races[0] = 13;
         vm.expectRevert(GenesisPlan.InvalidPlan.selector);
         plan.prepare(p);

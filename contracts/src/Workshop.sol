@@ -113,8 +113,24 @@ contract Workshop is ReentrancyGuard {
         emit Filled(msg.sender, id, cost, uses);
     }
 
+    // 100 uses at full cost. Maintenance never consumes the reusable ERC-1155.
+    uint256 public constant DURABILITY = 1000000;
+    mapping(address => mapping(uint256 => uint256)) public wear;
+    error MaintenanceDue();
+    event WearChanged(address indexed player, uint256 indexed tool, uint256 spent);
+
+    function serviceTool(uint256 id) external playing nonReentrant {
+        if (wear[msg.sender][id] == 0 || home.items().balanceOf(msg.sender, id) == 0) revert UnavailableTool();
+        delete wear[msg.sender][id];
+        emit WearChanged(msg.sender, id, 0);
+    }
+
     function _spend(address player, uint256 id) private {
         if (usesLeft(player, id) == 0) revert UnavailableTool();
+        uint256 spent = wear[player][id] + home.talentLogic().wear(player);
+        if (spent > DURABILITY) revert MaintenanceDue();
+        wear[player][id] = spent;
+        emit WearChanged(player, id, spent);
         emit WaterUsed(player, id, --charges[player][id].uses);
     }
 

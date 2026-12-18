@@ -6,6 +6,7 @@ import {GenesisPlan} from "./GenesisPlan.sol";
 import {SafeERC20, IERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 import {Seed, Inventory} from "./GenesisAssets.sol";
+import {TalentLogic} from "./TalentLogic.sol";
 import {Growth} from "./Growth.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
 import {WorldClock} from "./WorldClock.sol";
@@ -27,6 +28,7 @@ interface IWildlife {
 }
 
 contract Homestead is WorldClock {
+    TalentLogic public immutable talentLogic;
     IWildlife public wildlife;
     mapping(address => mapping(uint256 => uint256)) public harvests;
     event WildlifeLinked(address indexed module);
@@ -91,6 +93,7 @@ contract Homestead is WorldClock {
         bool droughtDamaged;
         bool dead;
         bool weatherDead;
+        bool lucky;
     }
 
     mapping(uint8 => GenesisPlan.Crop) public crops;
@@ -117,6 +120,7 @@ contract Homestead is WorldClock {
     event Redeemed(address indexed player, uint8 indexed crop, uint256 units, uint256 proceeds);
 
     constructor(address admin, Seed token, address shopTreasury, address game) AssetRegistry(admin, game) {
+        talentLogic = new TalentLogic();
         currency = token;
         shop = shopTreasury;
         (farmGoods, items) = IInventoryFactory(engine.factory()).createInventories(game);
@@ -185,6 +189,7 @@ contract Homestead is WorldClock {
         bed.crop = crop;
         bed.talentVersion = attributes.talentRevision();
         bed.plantedAt = bed.hydratedAt = bed.checkedAt = block.number.toUint64();
+        bed.lucky = talentLogic.lucky(msg.sender, bed.talentVersion);
         planted[msg.sender]++;
         emit Planted(msg.sender, plot, crop, target);
     }
@@ -212,15 +217,15 @@ contract Homestead is WorldClock {
     }
 
     // Lock the first maturity block exactly, including when the interval is settled late.
-    function _settleBed(Bed memory bed, uint64 height, uint256 rate) private pure returns (Bed memory, bool mature) {
-        if (bed.clock.duration == 0) return (bed, false);
-        Growth.Plot memory prior = bed.clock;
-        (bed.clock, mature) = Growth.atRate(prior, height, rate);
-        if (mature && bed.matureAt == 0) {
-            uint256 remaining = uint256(prior.duration) * Growth.SCALE - prior.progress;
-            bed.matureAt = (uint256(prior.lastBlock) + (remaining + rate - 1) / rate).toUint64();
+    function _settleBed(Bed memory bed, address player) private view returns (Bed memory, bool) {
+        uint64 height = block.number.toUint64();
+        if (bed.matureAt == 0) {
+            (bed.clock.progress, bed.matureAt) = talentLogic.settle(
+                player, bed.talentVersion, bed.crop, bed.clock, height
+            );
         }
-        return (bed, mature);
+        bed.clock.lastBlock = height;
+        return (bed, bed.matureAt != 0);
     }
 
     // Settle under the prior character before its slot changes. Work is bounded by nine plots.
@@ -230,9 +235,7 @@ contract Homestead is WorldClock {
 
         for (uint8 i; i < PLOTS; ++i) {
             if (beds[player][i].clock.duration != 0) {
-                (beds[player][i],) = _settleBed(
-                    beds[player][i], block.number.toUint64(), engine.growthAt(player, beds[player][i].talentVersion)
-                );
+                (beds[player][i],) = _settleBed(beds[player][i], player);
             }
         }
     }
@@ -274,7 +277,7 @@ contract Homestead is WorldClock {
         if (plot >= PLOTS) revert InvalidPlot();
         bed = beds[player][plot];
         if (bed.clock.duration != 0) {
-            (bed, mature) = _settleBed(bed, block.number.toUint64(), engine.growthAt(player, bed.talentVersion));
+            (bed, mature) = _settleBed(bed, player);
             uint64 until = mature ? bed.matureAt : block.number.toUint64();
             _hydrate(bed, _climate(player), until);
             if (bed.dead) mature = false;
@@ -291,7 +294,7 @@ contract Homestead is WorldClock {
         Climate climate = _climate(player);
         GenesisPlan.Crop memory crop = crops[bed.crop];
         uint8 factor = climate == Climate.Plains ? crop.plains : climate == Climate.Coast ? crop.coast : crop.highlands;
-        return productionResult(
+        (weather, units, dead) = productionResult(
             climate,
             factor,
             bed.matureAt,
@@ -299,6 +302,7 @@ contract Homestead is WorldClock {
             crop.units,
             bed.droughtDamaged
         );
+        if (!dead && units != 0 && bed.lucky) ++units;
     }
 
     function cropOutcome(address player, uint8 plot)

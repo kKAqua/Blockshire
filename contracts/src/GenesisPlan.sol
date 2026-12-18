@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {Growth} from "./Growth.sol";
+import {Bestiary} from "./Bestiary.sol";
 import {Traits} from "./Traits.sol";
 import {FarmRules} from "./FarmRules.sol";
 
@@ -53,6 +55,9 @@ contract GenesisPlan {
         uint16 wateringBps;
         Tool can;
         Tool bucket;
+        // 0..12 characters, 13..15 houses, 16..18 farms, 19..33 pets.
+        uint16[7][34] special;
+        uint8[16] cropTags;
     }
     address public immutable game;
     bytes32 public digest;
@@ -75,6 +80,11 @@ contract GenesisPlan {
             if (p.races[i] >= 13) revert InvalidPlan();
             draft.characters[i] = p.characters[i];
         }
+        for (uint8 i; i < 34; ++i) {
+            if (p.special[i][1] > 10000 || p.special[i][5] > 10000) revert InvalidPlan();
+            draft.special[i] = p.special[i];
+        }
+        draft.cropTags = p.cropTags;
         draft.races = p.races;
         for (uint8 i; i < 3; ++i) {
             if (p.climates[i] == 0 || p.climates[i] > 3) revert InvalidPlan();
@@ -84,6 +94,7 @@ contract GenesisPlan {
         draft.climates = p.climates;
         draft.petGrowth = p.petGrowth;
         for (uint8 i; i < 16; ++i) {
+            if (p.cropTags[i] > 7) revert InvalidPlan();
             Crop calldata c = p.crops[i];
             uint256 interval = uint256(c.waterDays) * FarmRules.REFILL_BLOCKS;
             if (
@@ -186,6 +197,14 @@ contract GenesisPlan {
         return draft.petGrowth[index];
     }
 
+    function special(uint8 row) external view returns (uint16[7] memory) {
+        return draft.special[row];
+    }
+
+    function cropTags(uint8 id) external view returns (uint8) {
+        return draft.cropTags[id];
+    }
+
     function crop(uint8 id) external view returns (Crop memory) {
         return draft.crops[id];
     }
@@ -214,5 +233,44 @@ contract GenesisPlan {
         if (id != 7002 && id != 7003) revert InvalidPlan();
         Tool storage t = id == 7002 ? draft.can : draft.bucket;
         return (t.costBps, t.uses);
+    }
+
+    function _night(uint256 elapsed, uint256 half) private pure returns (uint256) {
+        uint256 full = elapsed / (2 * half);
+        uint256 rest = elapsed % (2 * half);
+        return full * half + (rest > half ? rest - half : 0);
+    }
+
+    /// @dev Count elapsed intervals [last,height). Search the first crossing,
+    /// bounded by the crop's remaining base duration even after long absences.
+    function integrate(Growth.Plot calldata p, uint64 height, uint256 rate, uint256 night, uint256 start, uint256 half)
+        external
+        pure
+        returns (uint256 progress, uint64 maturity)
+    {
+        uint256 need = uint256(p.duration) * Growth.SCALE - p.progress;
+        uint256 prior = _night(start, half);
+        uint256 elapsed = height - p.lastBlock;
+        uint256 bonus = night - rate;
+        uint256 gain = rate * elapsed + bonus * (_night(start + elapsed, half) - prior);
+        if (gain < need) return (p.progress + gain, 0);
+        uint256 hi = (need + rate - 1) / rate;
+        if (bonus != 0) {
+            uint256 lo;
+            while (lo < hi) {
+                uint256 mid = (hi + lo) / 2;
+                if (rate * mid + bonus * (_night(start + mid, half) - prior) >= need) hi = mid;
+                else lo = mid + 1;
+            }
+        }
+        return (p.progress + need, p.lastBlock + uint64(hi));
+    }
+
+    function recipe(uint8 species) external pure returns (Bestiary.Recipe memory) {
+        return Bestiary.recipe(species);
+    }
+
+    function stats(uint8 tier) external pure returns (uint16 window, uint16 chance, uint256 price) {
+        return Bestiary.stats(tier);
     }
 }
