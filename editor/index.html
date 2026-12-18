@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1d2127">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; frame-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>BlockShire Editor · QA-002</title>
+<link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQBAMAAADt3eJSAAAAKlBMVEVMaXEiESeWyiSe0SWXQSjF5juKviDGZTayVS9npRq03Cna71tifx1LTSDC7athAAAAAXRSTlMAQObYZgAAAAlwSFlzAAAD6AAAA+gBtXtSawAAAGZJREFUCJljYIABRkFBAQZGMBYUYBQNVWQQtl5lKBq6WJFByCjJRipS2ZCBUUhJU3KSoQCIYSmWpCgA0iarKCgAMSERZhSUwSiYKAimxUskOkBqGNvLSzwcwTIiLo5gXYKCIHvhAAD7jQ12/xAf1wAAAABJRU5ErkJggg==">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f5f5ef;background:#1d2127;font:14px system-ui,sans-serif;display:grid;place-items:center;height:100dvh}
+main{text-align:center}img{width:48px;image-rendering:pixelated}h1{font-size:20px;margin:14px 0 6px}p{color:#adb6bf;margin:0 0 15px}button{border:none;border-radius:6px;padding:8px 16px;color:#122b23;background:#9ee4ba;font:inherit;cursor:pointer}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:none;background:#1d2127}
+</style>
+</head>
+<body>
+<main id="status"><img alt=""><h1>BlockShire Editor</h1><p role="status">正在载入最新版本…</p><button hidden>重新载入</button><noscript>请启用 JavaScript。</noscript></main>
+<script>
+const statusBox=document.querySelector('main')
+const retry=document.querySelector('button')
+const frame=document.createElement('iframe')
+document.querySelector('img').src=document.querySelector('link[rel=icon]').href
+retry.onclick=()=>location.reload()
+function failed(){
+  frame.remove()
+  statusBox.hidden=false
+  statusBox.querySelector('p').textContent='暂时无法加载在线版本，请稍后重试。'
+  retry.hidden=false
+}
+async function start(){
+  // Keep the address constant, check a fresh manifest and cache unchanged versions.
+  const r=await fetch('./release.json?t='+Date.now(),{cache:'no-store'})
+  if(!r.ok)throw Error('Release unavailable')
+  const {build,project}=await r.json()
+  if(!/^[a-f0-9]{16}$/.test(build))throw Error('Invalid release')
+  frame.title='BlockShire Editor'
+  frame.style.visibility="hidden"
+  frame.allowFullscreen=true
+  frame.onload=()=>{
+    try{
+      const doc=frame.contentDocument
+      const id=JSON.parse(doc.getElementById('seed').textContent).id
+      if(id!==project||!doc.getElementById('editor'))throw Error('Release mismatch')
+      statusBox.hidden=true
+      frame.style.visibility="visible"
+      frame.contentWindow.dispatchEvent(new Event('resize'))
+      frame.contentWindow.focus()
+    }catch{failed()}
+  }
+  frame.src='./app.html?v='+build
+  document.body.append(frame)
+}
+start().catch(failed)
+</script>
+</body>
+</html>
