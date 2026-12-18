@@ -1,6 +1,7 @@
 // Run after forge build. Only public ABI and display material are included.
 import { mkdirSync, readFileSync, writeFileSync, copyFileSync, existsSync } from 'node:fs'
 import { resolve, dirname, join } from 'node:path'
+import { keccak256 } from 'ethers'
 import { catalog, json } from '../scripts/rounds.mjs'
 const out = resolve(process.argv[2] || 'deployments/admin')
 const art = process.env.BLOCKSHIRE_ART || '../art'
@@ -14,6 +15,18 @@ function material(path) {
   if (!existsSync(join(art, path))) return raw + path
   write('art/' + path, readFileSync(join(art, path)))
   return './art/' + path
+}
+// Check every artifact before writing the site. Concurrent incremental builds
+// can leave a valid ABI from a different source revision in the same out/.
+const artifacts = catalog(true)
+const hashes = new Map()
+for (const [name, artifact] of Object.entries(artifacts)) {
+  for (const [path, source] of Object.entries(artifact.metadata.sources)) {
+    if (!path.startsWith('src/')) continue
+    if (!hashes.has(path)) hashes.set(path, keccak256(readFileSync(path)))
+    if (hashes.get(path) !== source.keccak256)
+      throw Error('Stale artifact for ' + name + ' (' + path + '). Run forge build --force before packaging.')
+  }
 }
 const rows = json('admin/catalog.json').map(([collection, id, category, name, zh, image, path]) => ({
   collection,
@@ -31,7 +44,7 @@ const data = {
   scene: material('qa-002/preview/1000-2000.webp'),
   plan: json('config/genesis.dashboard.json'),
   original: json('config/genesis.example.json'),
-  abi: Object.fromEntries(Object.entries(catalog(true)).map(([n, a]) => [n, a.abi])),
+  abi: Object.fromEntries(Object.entries(artifacts).map(([n, a]) => [n, a.abi])),
 }
 write('data.json', JSON.stringify(data))
 for (const f of [

@@ -220,9 +220,8 @@ contract Homestead is WorldClock {
     function _settleBed(Bed memory bed, address player) private view returns (Bed memory, bool) {
         uint64 height = block.number.toUint64();
         if (bed.matureAt == 0) {
-            (bed.clock.progress, bed.matureAt) = talentLogic.settle(
-                player, bed.talentVersion, bed.crop, bed.clock, height
-            );
+            (bed.clock.progress, bed.matureAt) =
+                talentLogic.settle(player, bed.talentVersion, bed.crop, bed.clock, height);
         }
         bed.clock.lastBlock = height;
         return (bed, bed.matureAt != 0);
