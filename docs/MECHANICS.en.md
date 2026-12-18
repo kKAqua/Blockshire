@@ -4,6 +4,8 @@
 
 **v0.10  /  2026-12-15  /  Base Sepolia testnet edition**
 
+**QA-002 · 19 December 2026 · Admin console**　[Setup and permissions](#admin-dashboard) · [Management interfaces](#s43) · [Tests](#qa002-tests)
+
 **QA-002 · 19 December 2026 · Talent management**　[Pre-mint setup](#live-talents) · [Race and design example](#talent-example) · [Player effects](#onchain-traits)
 
 **QA-002 · Genesis character designs, 19 December 2026**　[All 13 founders](#s08) · [Hair and face](#genesis-appearance) · [Equipment and backgrounds](#genesis-equipment) · [Portraits and motion assets](../art/qa-002/characters/genesis/README.md)
@@ -113,7 +115,7 @@ Players can start with the first session and use the catalogues to plan crops. I
 
 Design commitments describe intended product rules. Tables and formulas marked proposed or illustrative are inputs for balance testing. Open decisions require calibration. Sections 32–56 identify tested functions and conditions.
 
-**Scope**　Activation, NFT issuance, assets, production, care and scouting follow [QA-002 commit e62e218](https://github.com/kKAqua/Blockshire/tree/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/src). [Tavern requests](#tavern-requests) and SEED issuance follow the [updated QA-002 contract](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/GenesisAssets.sol). The browser preview uses local timers and sample assets. The deployed QA-001 round continues under its original contracts, documented in [§§53–56](#s53). The [previous white paper](https://github.com/kKAqua/Blockshire/blob/44f4e2bd2272e05474af19202722dbff4d1bc206/docs/MECHANICS.en.md) preserves the original timings, quotes and examples.
+**Scope**　Activation, NFT issuance, assets, production, care and scouting follow [QA-002 commit 7ef906c](https://github.com/kKAqua/Blockshire/tree/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/src). [Tavern requests](#tavern-requests) and SEED issuance follow the [updated QA-002 contract](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/GenesisAssets.sol). The browser preview uses local timers and sample assets. The deployed QA-001 round continues under its original contracts, documented in [§§53–56](#s53). The [previous white paper](https://github.com/kKAqua/Blockshire/blob/44f4e2bd2272e05474af19202722dbff4d1bc206/docs/MECHANICS.en.md) preserves the original timings, quotes and examples.
 
 > Base Sepolia uses mock admission tokens. Timing estimates assume two seconds per block. The contracts use block numbers.
 
@@ -313,7 +315,7 @@ Each design uses one registration slot. Talents remain editable after the first 
 
 ### Configure attributes before opening minting
 
-All generations start with administrator-approved initial values. A new Genesis round starts with a blank draft. The owner can review the [example plan](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/config/genesis.example.json), including races, equipment bonuses, farm climates, pet growth, production, water use and tool effects. Confirmation binds the digest of the entire plan. Later generations register individual designs before opening issuance.
+All generations start with administrator-approved initial values. A new Genesis round starts with a blank draft. The owner can review the [example plan](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/config/genesis.example.json), including races, equipment bonuses, farm climates, pet growth, production, water use and tool effects. Confirmation binds the digest of the entire plan. Later generations register individual designs before opening issuance.
 
 **The administrator can add, reduce or disable talents after minting. Changes apply to existing NFTs.** Ownership, generation, design, race, supply limits and permitted issuance routes stay intact. Buyers can check the current profile and edit history. A pending draw retains its assigned design and uses the current talents on delivery.
 
@@ -335,7 +337,31 @@ Resolve each effect independently. **A design override takes priority, followed 
 
 Current profiles and equipped effects update after confirmation. Passive growth uses the talent revision at planting for the entire crop cycle. Equipment and pet changes settle elapsed blocks under the prior loadout. First watering, fertilizing and taming use the settings at action time. A pending feeding request keeps its original chance.
 
-[Section 31](#s31) describes the six supported effects. A new settlement rule requires contract logic. Built-in JSON reflects the current settings. Republish external files after edits. See the [admin and client guide](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/TALENTS.md).
+[Section 31](#s31) describes the six supported effects. A new settlement rule requires contract logic. Built-in JSON reflects the current settings. Republish external files after edits. See the [admin and client guide](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/TALENTS.md).
+
+<a id="admin-dashboard"></a>
+
+### Standalone console and administrator permissions
+
+[Source and setup](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/admin/README.md) · [简体中文](MECHANICS.zh-CN.md#admin-dashboard) · [Contract interfaces](#s43)
+
+The console runs separately from the player interface. It opens in a local sandbox with 92 Genesis designs across six collections and sample balances. Reloading the page discards simulated changes. Players can interact with the contracts even when the console is offline.
+
+**Before opening** the administrator can edit initial talents, climates, production cycles, water use and tool settings, check the digest and export genesis.json. The Genesis owner submits and finalizes the plan during deployment. A finalized plan can be copied into a new round. In an open round, [live talents](#live-talents) govern bonus updates.
+
+**During operation** the administrator reviews the current value, proposed value and scope of a change before confirming the transaction in a wallet. The contracts enforce ownership. One wallet can hold all three roles.
+
+| Owner | Action | Effect on players |
+|---|---|---|
+| Homestead | Advance character, house, farm, pet or custom item generations, set capacity, register designs and configure caps, triggers and payment | Public minting starts disabled. Recipe changes require a new player quote. Genesis draws and production assets retain their authorized mint routes |
+| Homestead | Edit race or design talents and review affected designs and existing copies | Existing copies share the update. A design override takes priority. Clearing restores inheritance. An explicit zero disables the effect |
+| Homestead | Set retail and buyback prices, listings, daily budgets and recipe vault transfers | Listings use actual token IDs. Recipe vaults can forward SEED only to the reserve and NFTs only to official stock |
+| Genesis | Enable or disable each test payment token and update each collection’s BaseURI | Existing activations remain valid. Display JSON cannot change settlement |
+| Treasury | Withdraw from the main treasury to a specified address | The buyback pool is separate and has no discretionary withdrawal control |
+
+**Issuance example.** To add a second-generation farm, advance Farms to generation 2, set its design capacity and register the new design. The owner could then require summer, set a lifetime cap and charge 100 SEED, 25 wheat and 25 wool per mint before enabling public issuance. These example amounts do not set a live price. Design capacity, lifetime issuance and per-wallet limits are independent.
+
+**Verification.** Live mode requires a completed manifest for the selected round. The console checks the chain, contract addresses, runtime code hashes and finalized plan digest. It reads a block snapshot and exposes transaction hashes for review. Operators can compare individual JSON files or export a batch. Publishing the display files remains a separate step. Existing rounds retain their original interfaces.
 
 <a id="draw-coverage"></a>
 
@@ -366,7 +392,7 @@ For example, a summer-only generation 2 farm could require 100 SEED, 25 wheat (#
 
 An inventory condition includes a collection address, ID and minimum quantity. For example, wheat is Farm #4000 and crafted feed is Items #7001. A mismatched address and ID cannot be saved.
 
-[Issuance and administration](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/GENERATIONS.md) · [Client reads](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/scripts/generations.mjs)
+[Issuance and administration](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/GENERATIONS.md) · [Client reads](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/scripts/generations.mjs)
 
 > A player can equip Genesis character #2, a generation 2 house, a Genesis Plains farm and three pets from different generations.
 
@@ -1523,6 +1549,8 @@ These are local runs. One-off demos discard state, while persistent nodes retain
 
 ### QA-002 · Contract tests and scope
 
+**Admin console revision**　[QA-002 7ef906c](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/test/Admin.t.sol) passed 161 Solidity tests in 30 suites and [five console tests](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/admin/session.test.mjs). An isolated Anvil round covered wallet permissions, stale settings, design registration, talents, issuance, stock, budgets and display directories. The checked fields matched all 92 Genesis JSON files in the example configuration. This revision has not been deployed to Base Sepolia.
+
 **Talent management revision**　[QA-002 e62e218](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/TALENTS.md) passed 158 local Solidity tests in 29 suites, three growth checks and seven integrations. [Plan and talent tests](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/test/Talents.t.sol) cover empty drafts, stale digests, cross-generation inheritance, overrides, clearing, pet transfers and planting revisions. QA-001 remains on the testnet.
 
 **River Market revision**　QA-002 passed 153 local Solidity tests across 27 suites. Nine tavern tests cover first mints, vacant slots, the 58 Genesis inventory designs, later items, rarity thresholds, late and duplicate deliveries, permissions, rollback, tool consumption and a harvest listed before delivery. The daily board test ran 256 randomized inputs. Run `forge test --match-path test/Tavern.t.sol` in the `contracts` directory on branch `qa-002/contracts` for the [tavern tests](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/test/Tavern.t.sol). The counts below refer to the earlier snapshot.
@@ -1533,8 +1561,8 @@ These are local runs. One-off demos discard state, while persistent nodes retain
 |---|---|
 | [Six collections](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Collections.t.sol) and [display files](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/scripts/rounds.test.mjs) | Tests cover independent identical IDs, 200 new designs and equipment across generations. Changing the JSON bonus for character #0 from 500 to 9,999 bps leaves the contract at 500. From identical starting states both trials yield 105 normal blocks of progress after 100 blocks. |
 | [Farm and Items](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Workshop.t.sol) | Tests cover 58 designs, claims, recipes, recharge, transfers, atomic watering, shared drain, one boost per cycle, buyback and collection limits. |
-| [Activation, issuance and commerce](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/test/Economy.t.sol) | More than 13 activations, 39 identical random words, 13 reversed character callbacks, no redraw after transfer, rejected delivery, shared stock, recipe and buyback rollback. |
-| [Identity and traits](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/test/Generations.t.sol) and [issuance](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/test/Economy.t.sol) | Labels, ownership, bonuses, manual generations, frozen supply and pet inventory isolation. See also [live talents after minting](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/test/Talents.t.sol). |
+| [Activation, issuance and commerce](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/test/Economy.t.sol) | More than 13 activations, 39 identical random words, 13 reversed character callbacks, no redraw after transfer, rejected delivery, shared stock, recipe and buyback rollback. |
+| [Identity and traits](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/test/Generations.t.sol) and [issuance](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/test/Economy.t.sol) | Labels, ownership, bonuses, manual generations, frozen supply and pet inventory isolation. See also [live talents after minting](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/test/Talents.t.sol). |
 | [World time and metadata](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/WorldClock.t.sol) | Check nightfall, seasons, year rollover, regional weights, shared weather and unchanged identity, weather and growth parameters after display path updates. |
 | [Weather and care](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/ProductionWeather.t.sol) | Use the contract calendar for rain credits, yield changes, storm mortality, delayed harvest and hunger. A separate dry scenario checks drought boundaries. |
 | [Ranch](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Ranch.t.sol) and [Mythic encounters](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Mythic.t.sol) | Check individual positions, ingredient costs and the clearing-after-rain gate. Some accounting tests use [fixed yields and alternating clear and rainy days](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Fixtures.sol) to isolate weather effects. |
@@ -1816,8 +1844,14 @@ Highland wheat gains 127.5 points over 100 blocks. The original target was 225 a
 
 QA-002 Genesis creates AttributeRegistry and obtains GameEngine and the tavern-enabled Seed contract from the round factory. The Genesis owner calls `prepare` on the contract returned by `Seed.plan()` and confirms `Genesis.finalizeGenesis(digest)` before deploying Homestead and Wildlife and binding the relay. Deploy MintController and call `bindEconomy` once to bind TalentBook, the store, reserve, triggers and recipe vaults before enabling payment tokens. The browser path uses 17 transactions, or 18 locally including the mock wrapper. To access the tavern, resolve the round’s `Genesis.seed()` address and check it against the deployment manifest and ABI.
 
+The [admin console](#admin-dashboard) checks permissions and simulates each write before signing. The Checked methods below also verify the reviewed version or previous value at execution. A mismatch requires a fresh review. Earlier administrative methods remain available and their state can change after simulation.
+
 | Calls | Purpose |
 |---|---|
+| MintController.issuance / configureChecked | Read a later design’s version, issuance count, limits, triggers and recipe. Require the reviewed version on update. |
+| TalentBook.editRaceChecked / editDesignChecked | Check the talent revision before setting or clearing one race or design effect. |
+| OfficialStore.pricing / setPriceChecked / setBudgetChecked | Read quotes, category budget and daily UTC use. Check the price version or previous budget on update. |
+| OfficialStore.stock / listChecked | Read stock, listed units and design key by collection address and token ID. Check the previous listing and price version on update. |
 | GenesisPlan.read / digest / finalized | Check the starting plan, digest and confirmation status. |
 | AttributeRegistry.talents / profileAt | Resolve TalentBook and a design at a given revision. Revision 0 returns initial values. |
 | TalentBook.setRaceTalent / setTalent | The Homestead owner can edit a race or design by effect. Clear an override to restore inheritance. |
@@ -2066,7 +2100,7 @@ Anyone can fund the relay. The admin can recover unused test ETH but cannot chan
 
 [简体中文](MECHANICS.zh-CN.md#s52)
 
-**Historical record**　The following counts and balances belong to the original multi-round script. For QA-002’s separate contract creation steps see the [round notes](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/QA-002.md#deployment-bootstrap) and [test scope in §32](#qa002-tests).
+**Historical record**　The following counts and balances belong to the original multi-round script. For QA-002’s separate contract creation steps see the [round notes](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/QA-002.md#deployment-bootstrap) and [test scope in §32](#qa002-tests).
 
 **QA-002 local replay**　The grower spends 25 SEED on 5 wheat seeds and 40 SEED on 2 chickens, leaving 935 SEED. After filling the trough, the grower feeds both chickens, collects 2 eggs, crafts fertilizer and applies it. Of 3 wheat listed, 1 sells. The grower holds 937.94 SEED and the treasury has received 65.06 SEED including a 0.06 SEED fee.
 

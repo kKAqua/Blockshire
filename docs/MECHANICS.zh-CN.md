@@ -4,6 +4,8 @@
 
 **v0.10  /  2026-12-15  /  Base Sepolia 测试网部署版**
 
+**QA-002 · 2026-12-19 独立管理后台**　[配置与权限](#admin-dashboard) · [管理接口](#s43) · [验证结果](#qa002-tests)
+
 **QA-002 · 2026-12-19 天赋管理**　[开放前的配置](#live-talents) · [种族与款式示例](#talent-example) · [读取玩家加成](#onchain-traits)
 
 **QA-002 · 2026-12-19 创世角色定稿**　[13 位始祖](#s08) · [发型与五官](#genesis-appearance) · [服饰、头饰与背景色](#genesis-equipment) · [卡面与动作素材](../art/qa-002/characters/genesis/README.md)
@@ -113,7 +115,7 @@ Blockshire 把人物、房屋、农场和宠物放进玩家的钱包。每个种
 
 已定规则指项目已选定的产品约束。标有“提案”或“示例”的整张表及公式用于测试平衡，发布前可调整。尚缺参数的功能以“待定”标明。第 32–56 节列明已验证的功能与测试条件。
 
-**增补范围**　激活、NFT 发行、资产、生产、照料与侦察按 [QA-002 合约 e62e218](https://github.com/kKAqua/Blockshire/tree/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/src) 说明。[每日委托](#tavern-requests)与 SEED 发行以 [QA-002 新版合约](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/GenesisAssets.sol)为准。浏览器试玩使用本地计时和示例资产。已部署的 QA-001 仍按原合约运行，见[第 53–56 节](#s53)。[增补前的白皮书](https://github.com/kKAqua/Blockshire/blob/44f4e2bd2272e05474af19202722dbff4d1bc206/docs/MECHANICS.zh-CN.md)保留原周期、报价和全部算例。
+**增补范围**　激活、NFT 发行、资产、生产、照料与侦察按 [QA-002 合约 7ef906c](https://github.com/kKAqua/Blockshire/tree/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/src) 说明。[每日委托](#tavern-requests)与 SEED 发行以 [QA-002 新版合约](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/GenesisAssets.sol)为准。浏览器试玩使用本地计时和示例资产。已部署的 QA-001 仍按原合约运行，见[第 53–56 节](#s53)。[增补前的白皮书](https://github.com/kKAqua/Blockshire/blob/44f4e2bd2272e05474af19202722dbff4d1bc206/docs/MECHANICS.zh-CN.md)保留原周期、报价和全部算例。
 
 > 测试网络为 Base Sepolia，入场使用模拟币。分钟数按每块 2 秒估算，结算以区块为准。
 
@@ -313,7 +315,7 @@ Genesis 所有者可用 `setBaseURI(collection, uri)` 单独更新一个系列�
 
 ### 开放铸造前，管理员先确认属性
 
-Genesis 和后续世代都先登记初值，再向玩家开放。新轮次的 Genesis 草案初始为空。管理员可以用[初始配置示例](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/config/genesis.example.json)作为起点，核对角色种族与天赋、房屋和农场加成、气候、宠物增益、作物与动物参数、耗水量及道具效果。确认时按整份配置的链上摘要登记。下一代可逐款登记。
+Genesis 和后续世代都先登记初值，再向玩家开放。新轮次的 Genesis 草案初始为空。管理员可以用[初始配置示例](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/config/genesis.example.json)作为起点，核对角色种族与天赋、房屋和农场加成、气候、宠物增益、作物与动物参数、耗水量及道具效果。确认时按整份配置的链上摘要登记。下一代可逐款登记。
 
 **天赋可在铸造后增加、调低或停用，已铸造的 NFT 也会生效。** 这项管理权限不会变更持有人、世代、款式、种族、发行上限或合法铸造来源。持有人交易前可查看当前天赋和变更记录。抽取已经确定的款式保持原样，领取后按现行天赋使用。
 
@@ -335,7 +337,31 @@ Genesis 和后续世代都先登记初值，再向玩家开放。新轮次的 Ge
 
 **什么时候生效？** 当前天赋和装配数值在交易确认后更新。每块地在播种时记住天赋版本，直到本轮结束。换装或转移宠物时先按原装备结算已走过的区块。首次浇水、施肥和驯服按操作时的配置计算。已投喂的随机请求沿用提交时的成功率。
 
-可组合的六项效果见[第 31 节](#s31)。增加全新判定逻辑仍需实现相应的合约规则。合约内置 JSON 随查询更新，外部文件需重新导出发布。详见[管理与前端接口](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/TALENTS.md)。
+可组合的六项效果见[第 31 节](#s31)。增加全新判定逻辑仍需实现相应的合约规则。合约内置 JSON 随查询更新，外部文件需重新导出发布。详见[管理与前端接口](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/TALENTS.md)。
+
+<a id="admin-dashboard"></a>
+
+### 独立管理后台与管理员权限
+
+[后台源码和使用说明](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/admin/README.md) · [English](MECHANICS.en.md#admin-dashboard) · [合约接口](#s43)
+
+管理后台独立于玩家页面。打开时使用本地沙盒，展示六个系列的 92 款 Genesis 资产和示例余额。刷新页面会清空模拟操作。游戏合约独立运行，玩家无需经过后台。
+
+**开放前**　管理员可以在「Genesis 配置」调整初始天赋、气候、生产周期、耗水和工具参数，核对摘要，导出 genesis.json。新一轮部署由 Genesis 所有者提交和确认这份配置。确认后可以复制到下一轮。已开放轮次的加成用[动态天赋](#live-talents)调整。
+
+**开放后**　每次变更先看当前值、拟修改值和影响范围，再由钱包确认交易。合约检查调用人的权限。下表列出各项操作对应的权限，三个所有者可以是同一个钱包。
+
+| 管理人 | 可执行的操作 | 对玩家的影响 |
+|---|---|---|
+| Homestead 所有者 | 推进角色、房屋、农场、宠物或自定义道具的世代，设置容量、登记款式、配置上限、触发条件与支付材料 | 新款默认关闭公开铸造。调整配方后，玩家需按新版本确认费用。Genesis 抽取和生产物资的合法来源仍受合约限制 |
+| Homestead 所有者 | 修改种族或单款天赋，预览受影响的款式与现有份数 | 同款存量也适用。单款覆盖优先，清除设置恢复继承，显式设为零会停用该项 |
+| Homestead 所有者 | 管理售价、回购价、在售数量、日预算和配方金库 | 库存按实际 Token ID 上架。配方收入中的 SEED 只能划入回购池，NFT 只能划入官方库存 |
+| Genesis 所有者 | 启停两种测试币的激活入口，更新每个系列的 BaseURI | 已激活账户保留资格。展示 JSON 不参与游戏结算 |
+| Treasury 所有者 | 从主金库向指定地址提款 | 主金库与回购池独立，后台没有从回购池自由提款的入口 |
+
+**发行示例**　要发行一款二代农场，先将农场推进到第 2 代，设置本代可登记款式数，再登记新款。随后可以选择夏季作为触发条件，设置累计上限和每份所需的 100 SEED、25 份小麦、25 份羊毛，最后开启公开铸造。上述数值仅作操作示例。种类容量、单款累计上限和单钱包上限分别计算。
+
+**核对与追溯**　链上模式使用对应轮次的完整部署清单。后台核对链、合约地址、运行时代码哈希与初始配置摘要，按区块读取状态。操作记录可按交易哈希复查。元数据页支持逐份核对与批量导出，更新外部展示时需要另行发布文件。旧轮次不会因网页更新自动获得新接口。
 
 <a id="draw-coverage"></a>
 
@@ -366,7 +392,7 @@ Genesis 和后续世代都先登记初值，再向玩家开放。新轮次的 Ge
 
 当触发条件要求持有生产物资或道具时，需同时指定合约地址、编号和最低数量。例如小麦使用 Farm #4000，饲料使用 Items #7001。地址和编号不匹配时，合约拒绝保存这条条件。
 
-[发行与管理接口](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/GENERATIONS.md) · [前端查询](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/scripts/generations.mjs)
+[发行与管理接口](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/GENERATIONS.md) · [前端查询](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/scripts/generations.mjs)
 
 > 装配可跨代组合，例如 Genesis 角色 #2、二代房屋、Genesis 平原农场和三只不同世代的宠物。
 
@@ -1523,6 +1549,8 @@ QA-002 已有昼夜和天气结算。Nyx 的夜间加速、Luna 的额外收获�
 
 ### QA-002 · 合约与测试范围
 
+**管理后台版本**　[QA-002 合约 7ef906c](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/test/Admin.t.sol) 本地通过 30 组共 161 项 Solidity 测试和 [5 项后台测试](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/admin/session.test.mjs)。在独立 Anvil 轮次验证了钱包权限、过期配置、登记、天赋、铸造、库存、预算和展示目录。后台示例与素材库 92 份 JSON 的核对字段一致。尚未在 Base Sepolia 部署此版本。
+
 **天赋管理版本**　[QA-002 合约 e62e218](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/TALENTS.md) 本地通过 29 组 158 项 Solidity 测试、3 项生长检查和 7 项集成测试。[管理权限与结算测试](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/test/Talents.t.sol)覆盖空配置、过期摘要、跨代继承、单款覆盖、清除、宠物转移与播种版本。测试网仍运行 QA-001。
 
 **河畔交易广场版本**　QA-002 本地运行 27 组 Solidity 测试，153 项全部通过。其中 9 项[酒馆增补测试](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/test/Tavern.t.sol)覆盖首铸和补位、全部 58 款创世库存、后续世代道具、稀有度边界、跨日与重复交付、权限与回滚、工具销毁、收获后挂单再交付。每日委托测试运行 256 组随机输入。可在 `qa-002/contracts` 分支的 `contracts` 目录运行 `forge test --match-path test/Tavern.t.sol` 复核。下列统计对应增补前的提交。
@@ -1533,8 +1561,8 @@ QA-002 已有昼夜和天气结算。Nyx 的夜间加速、Luna 的额外收获�
 |---|---|
 | [六个系列](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Collections.t.sol)与[展示文件](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/scripts/rounds.test.mjs) | 验证同号隔离、200 种新房型和跨代装配。把 角色 #0 的 JSON 加成从 500 改为 9,999 基点，链上仍返回 500。相同起点经过 100 个区块，两次进度均相当于 105 个普通区块。 |
 | [生产物资与道具](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Workshop.t.sol) | 验证 58 款身份、领用与合成、满井恢复、转账清空余量、批量浇水回滚、同栏耗水、一次加速、回购与跨系列限制。 |
-| [激活、发行和回购](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/test/Economy.t.sol) | 超过 13 个钱包激活，三类共 39 份同值抽取，13 个角色逆序回调，转卖后不可重抽，拒收补领，库存共用上限，配方和回购失败回滚。 |
-| [身份与属性](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/test/Generations.t.sol)及[新代发行](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/test/Economy.t.sol) | 检查链上标签、持有状态、加成、独立换代、总量冻结与宠物库存隔离。另见[已铸造资产的动态天赋](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/test/Talents.t.sol)。 |
+| [激活、发行和回购](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/test/Economy.t.sol) | 超过 13 个钱包激活，三类共 39 份同值抽取，13 个角色逆序回调，转卖后不可重抽，拒收补领，库存共用上限，配方和回购失败回滚。 |
+| [身份与属性](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/test/Generations.t.sol)及[新代发行](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/test/Economy.t.sol) | 检查链上标签、持有状态、加成、独立换代、总量冻结与宠物库存隔离。另见[已铸造资产的动态天赋](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/test/Talents.t.sol)。 |
 | [世界时间与元数据](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/WorldClock.t.sol) | 检查日夜、跨季、跨年、三地天气权重、同区一致性，以及修改展示路径后角色、天气和生长参数是否保持不变。 |
 | [天气与照料](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/ProductionWeather.t.sol) | 用合约日历检查雨水、增减产、雷雨死亡、延迟采摘和动物饥饿。无雨测试单独验证缺水临界点。 |
 | [牧场](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Ranch.t.sol)与[神话遭遇](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Mythic.t.sol) | 验证逐只操作、材料消耗和雨后转晴门槛。部分账本测试用[固定产量与交替晴雨](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Fixtures.sol)隔离天气变化。 |
@@ -1816,8 +1844,14 @@ QA-002 按钱包和农场类型 ID 记录成功采摘，每块存活作物收完
 
 QA-002 由 Genesis 创建 AttributeRegistry，并通过本轮工厂取得 GameEngine 和带酒馆逻辑的 Seed。通过 `Seed.plan()` 取得草案合约，先调用 `prepare`，再由 Genesis 所有者执行 `finalizeGenesis(digest)`，随后部署 Homestead、Wildlife 并完成绑定。部署 MintController 后，调用一次 `bindEconomy` 绑定 TalentBook、商城、回购池、条件与配方金库，再开启支付币种。浏览器部署共 17 笔交易，本地含模拟随机服务共 18 笔。接入酒馆时从本轮 `Genesis.seed()` 获取地址，核验部署清单和 ABI。
 
+[管理后台](#admin-dashboard)在签名前检查钱包权限并模拟交易。下表中的 Checked 方法还会在执行时核对版本或原值。若核对失败，须刷新后重新预览。既有管理接口仍保留，单靠签名前模拟无法排除等待打包时的状态变化。
+
 | 调用 | 用途 |
 |---|---|
+| MintController.issuance / configureChecked | 读取后代款式的发行版本、累计数量、限制、触发条件和配方，提交时核对版本。 |
+| TalentBook.editRaceChecked / editDesignChecked | 核对天赋版本后更新或清除一项种族或款式设置。 |
+| OfficialStore.pricing / setPriceChecked / setBudgetChecked | 查询报价、分类预算和 UTC 当日用量，按价格版本或原预算核对变更。 |
+| OfficialStore.stock / listChecked | 按系列地址和 Token ID 查询持有量、在售量与款式键。变更在售量时核对原数量及价格版本。 |
 | GenesisPlan.read / digest / finalized | 核对本轮初始模板、摘要和确认状态。 |
 | AttributeRegistry.talents / profileAt | 查询天赋合约和指定版本的款式加成。版本 0 取初值。 |
 | TalentBook.setRaceTalent / setTalent | Homestead 所有者按种族或款式逐项设置。对应的 clear 操作恢复继承。 |
@@ -2066,7 +2100,7 @@ Base Sepolia 方案采用 Chainlink VRF v2.5，按次支付原生测试 ETH。�
 
 [English](MECHANICS.en.md#s52)
 
-**历史记录**　下表保留首轮多轮测试脚本的交易数与余额。QA-002 拆分合约创建后的流程见[本轮说明](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/QA-002.md#deployment-bootstrap)，验证范围见[第 32 节](#qa002-tests)。
+**历史记录**　下表保留首轮多轮测试脚本的交易数与余额。QA-002 拆分合约创建后的流程见[本轮说明](https://github.com/kKAqua/Blockshire/blob/7ef906ca05866d6aba6e10c17f645d6171cabaf3/contracts/QA-002.md#deployment-bootstrap)，验证范围见[第 32 节](#qa002-tests)。
 
 **QA-002 本地复现**　农户用 25 SEED 买 5 份小麦种子、40 SEED 买 2 只鸡，余额 935 SEED。给围栏补水后，喂鸡、收取 2 枚鸡蛋，合成肥料并施用。挂出 3 份小麦，售出 1 份后余额为 937.94 SEED，金库累计收到 65.06 SEED，其中手续费为 0.06 SEED。
 
