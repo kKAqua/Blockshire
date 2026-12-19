@@ -22,11 +22,19 @@
 
 ## 连接与进度
 
+在 [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play)右上角点 **Try activation**，可以切换两种测试币，查看密封卡包，并通过 **Try Genesis Draw** 进入本机抽卡。演示使用固定示例库存，玩家版从链上读取剩余数量。卡包不代表已抽到的资产。
+
+已授权的钱包先读取当前账户。首次连接或权限已撤销时才请求授权。临时限流、超时或节点未同步到目标区块时，客户端只重试失败的读取，最多重试三次。授权、切换网络、签名和交易均不自动重发。
+
+连接校验只使用玩家选择的钱包节点。[只读批量查询](game/rpc-aggregate.mjs)通过 `eth_call` 模拟[静态读取](tests/helpers/VerifyReads.sol)，不部署辅助合约。钱包不支持时，改用同一区块的逐项查询。两条路径均执行完整的地址、合约代码、配置和部署回执核验。
+
+
 在[玩家入口](https://kkaqua.github.io/Blockshire/ver-003/player.html)中，点击 **Connect Wallet**。已有完整装配的钱包直接回到家园。新玩家检查三池供应并激活，待角色、房屋及农场到账后开包、装配。缺少装备时，点抽卡界面左上角的 **BlockShire → Player market**。进入游戏后从 **Map → Player market** 交易。
 
 | 模块 | 职责 |
 | --- | --- |
 | [game/session.mjs](game/session.mjs) | 固定网络、资源哈希和合约校验。连接后读取钱包资产与游戏状态 |
+| [game/admission.mjs](game/admission.mjs) · [game/admission.css](game/admission.css) | Editor 和玩家端共用的激活与卡包展示 |
 | [game/checkout.mjs](game/checkout.mjs) · [game/batch.mjs](game/batch.mjs) | 说明费用和授权，识别钱包批量能力，跟踪待确认请求 |
 | [game/draw/](game/draw/) | 三类卡包、随机结果、补领和装备 |
 | [game/album.mjs](game/album.mjs) | 图鉴和卡片详情，按当前钱包持有的款式点亮 |

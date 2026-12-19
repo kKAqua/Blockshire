@@ -3,6 +3,7 @@ import {formatEther} from '../ethers.min.js'
 import {clockLabels,readClock} from './clock.mjs'
 import {title} from './title.mjs?v=market2'
 import {discover} from './connect.mjs'
+import {readFailure} from './wallet-reads.mjs?v=1'
 import {activity,renderJournal} from './journal.mjs?v=harvest2'
 import {resources,connect,practiceOnly,editorMode} from './session.mjs?v=003rc5'
 import {capability} from './batch.mjs?v=003rc5'
@@ -11,7 +12,8 @@ import {renderDraw} from './draw/index.mjs?v=editor7'
 import {weatherIcon} from './forecast.mjs?v=studio3'
 import {mountWorld} from './world/index.mjs?v=003rc5'
 import {node,button,units,heading,renderPanel} from './panels.mjs?v=harvest2'
-import {checkout,message,renderAdmission} from './checkout.mjs?v=003rc5'
+import {checkout,message,renderAdmission} from './checkout.mjs?v=genesis1'
+import {rehearseOffer} from './admission.mjs?v=genesis1'
 import {prepareStart} from '../onboarding.mjs'
 import {repeatOperation} from './repeat.mjs'
 
@@ -186,7 +188,7 @@ function render(){
   showClock(s)
   if($('draw').hidden&&dispose){dispose();dispose=null}
   if((!s.playing||packs)&&world){world.destroy();world=null;sceneKind=null}
-  if(!s.active)renderAdmission($('admission'),session,design.rows,send,refresh)
+  if(!s.active)renderAdmission($('admission'),session,send,refresh)
   else if(!s.playing||packs)dispose=renderDraw($('draw'),{
     account,state:s,c:session.c,a:session.a,talents,formatEther,rows:design.rows,perform,performMany,refresh,project:design.project,art:design.art,
     openMarket:()=>open('market'),openProfile:()=>open('profile'),
@@ -269,8 +271,9 @@ async function start(entry){
   }catch(error){
     disconnect()
     const host=sheet('Connect wallet')
-    node(host,'p',message(error),'warn')
-    button(host,'Try again',()=>start(entry))
+    const busy=readFailure(error)==='temporary'
+    node(host,'p',busy?'Base Sepolia is slow to respond. No new transaction was sent. Wait a moment and reconnect.':message(error),'warn')
+    if(![4001,4902,-32002].includes(Number(error?.code)))button(host,'Reconnect',()=>start(entry))
     button(host,'Back',close,'secondary')
   }finally{connecting=false}
 }
@@ -283,13 +286,31 @@ function journalBadge(stats){
   link.title='Farm journal · '+stats.open+(stats.open===1?' plot':' plots')+' · '+stats.built+(stats.built===1?' pen':' pens')
 }
 function menuArt(){
-  if(editorMode)playText.textContent=['draw','entry'].includes(design.selection.scene)?'Genesis Draw':'Play scene'
+  if(editorMode)playText.textContent=({draw:'Genesis Draw',entry:'Try activation'})[design.selection.scene]||'Play scene'
   for(const el of document.querySelectorAll('img[data-art]')){
     const pic=design.rows.find(r=>Number(r.id)===Number(el.dataset.art))
     if(pic?.image)el.src=pic.image
   }
 }
-async function enterPractice(){
+function tryActivation(){
+  if(!editorMode||lesson||!design||connecting)return
+  const ids=['splash','game','admission','hud','dock','world','draw']
+  const previous=ids.map(id=>$(id).hidden)
+  const leave=()=>{
+    ids.forEach((id,i)=>$(id).hidden=previous[i])
+    $('admission').replaceChildren()
+    lesson=null
+    $('play').focus()
+  }
+  rehearseOffer($('admission'),()=>{
+    if(!editorVisible)return
+    leave()
+    void enterPractice(true)
+  },leave)
+  for(const id of ids)$(id).hidden=id!=='game'&&id!=='admission'
+  lesson={visible(){},art(){},open(section){if(section==='exit')leave()}}
+}
+async function enterPractice(afterOffer=false){
   if(!practiceOnly||lesson||!design||connecting)return
   connecting=true
   $('play').disabled=true
@@ -300,7 +321,7 @@ async function enterPractice(){
       lesson=startPractice({design:selection?{...design,selection}:design,editorMode,editorVisible,
         sheet,close,toast,journalBadge,back:fn=>{dialog={onBack:fn}},leave})
     }
-    if(editorMode&&['draw','entry'].includes(design.selection.scene)){
+    if(editorMode&&(afterOffer||design.selection.scene==='draw')){
       const {startEditorDraw}=await import('./editor-draw.mjs?v=editor7')
       lesson=startEditorDraw({design,enter,leave,editorVisible})
     }else enter()
@@ -389,7 +410,8 @@ async function boot(){
     if(practiceOnly){
       if(!editorMode)playText.textContent='Practice Farm'
       $('network').textContent=editorMode?'Editor · No wallet':'Local practice · No wallet'
-      $('play').onclick=enterPractice
+      $('play').onclick=()=>editorMode&&design.selection.scene==='entry'?tryActivation():enterPractice()
+      if(editorMode)button(document.querySelector('#splash header'),'Try activation',tryActivation,'local-offer')
     }else{
       playText.textContent='Connect Wallet'
       $('play').onclick=select

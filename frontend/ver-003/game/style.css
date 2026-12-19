@@ -77,8 +77,6 @@ progress{width:100%;accent-color:#9adc6b}
 #toast{position:fixed;z-index:7;left:50%;transform:translateX(-50%);bottom:78px;width:max-content;max-width:min(92vw,570px);border:2px solid #78a174;border-radius:9px;background:#092922f5;padding:11px 18px;text-align:center;box-shadow:0 4px #102b28aa}
 #admission{position:absolute;inset:62px 0 0;display:grid;justify-items:center;align-items:center;overflow:auto;padding:12px 0 26px}
 .sheet{padding:24px;max-height:none}
-.sheet .art{display:flex;justify-content:center;gap:10px}
-.sheet .art img{width:82px;height:80px}
 .sheet .enter{min-height:52px;font-size:19px;letter-spacing:0}
 #panel .warn,#review .warn,.warn{color:#ffd885}
 #message:empty{display:none}

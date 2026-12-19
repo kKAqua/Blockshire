@@ -1,3 +1,4 @@
+import {presentOffer} from './admission.mjs?v=genesis1'
 import {node,button,units} from './panels.mjs?v=003rc5'
 import {tokenAmount} from '../onboarding.mjs'
 import {paymentPlan} from './session.mjs?v=003rc5'
@@ -33,53 +34,26 @@ export function message(error){
   const text=error?.shortMessage||error?.message||''
   return text.length<160&&/^[A-Z]/.test(text)&&!/(round|manifest|preview|0x|qa-002|[{}<>])/i.test(text)?text:'Could not finish the request. Check Base Sepolia in your wallet and refresh.'
 }
-export function renderAdmission(host,session,rows,send,refresh){
+export function renderAdmission(host,session,send,refresh){
   const {journey:j}=session.state
   const award=tokenAmount(j.grant,18)
   const quote=t=>{try{return paymentPlan(t,session.a)}catch{return []}}
-  const best=p=>quote(p).length||99
-  let payment=[...j.payments].sort((x,y)=>best(x)-best(y))[0]
-  function draw(){
-    host.replaceChildren()
-    const box=node(host,'div',null,'sheet')
-    const art=node(box,'div',null,'art')
-    for(const key of ['GenesisCharacters','Houses','Farms']){
-      const item=rows.find(r=>r.collection===key)
-      if(item){const pic=node(art,'img');pic.alt=item.name;pic.src=item.image}
-    }
-    node(box,'h2','Start your homestead')
-    node(box,'p','Activate with a test token. Receive '+award+' SEED and unlock one free draw from each available collection.')
-    node(box,'p',j.supply.map((n,i)=>['Characters','Houses','Farms'][i]+' · '+n).join('　 '),'muted')
-    if(j.supply.includes(0n))node(box,'p','A collection has sold out. You will need to trade for any missing equipment.','warn')
-    const nav=node(box,'div',null,'actions')
-    for(const p of j.payments){
-      const b=button(nav,'Test '+p.token.slice(4)+' · '+(p.price?tokenAmount(p.price):'Paused'),()=>{payment=p;draw()},p===payment?'':'secondary')
-      b.setAttribute('aria-pressed',p===payment)
-    }
-    const steps=quote(payment),coin=payment.token.slice(4)
-    if(!steps.length||j.paused){
-      node(box,'p',j.paused?'Activation is paused.':'This test token is unavailable. Try the other token or top up your balance.','warn')
-      button(box,'Refresh',()=>refresh())
-      return
-    }
-    node(box,'p',steps.map(describe).join(' → '),'muted')
-    const mode=steps.length>1?session.mode:'single'
-    const copy={supported:'One grouped wallet request. Network fees use test ETH.',
-      ready:'Your wallet may offer a smart account upgrade to group these actions. You can keep your current setup and confirm each one separately.',
-      unsupported:'This wallet requires '+steps.length+' separate confirmations. The next request opens after each one succeeds.',
-      single:'One wallet request. Network fees use test ETH.'}
-    node(box,'p',copy[mode],mode==='ready'?'warn':'muted')
-    const submit=preference=>send({title:'Activate your account',summary:'Pay '+tokenAmount(payment.price)+' test '+coin+' to start playing and receive '+award+' SEED.',
+  const payments=j.payments.map(payment=>{
+    const plan=quote(payment)
+    return {payment,plan,coin:payment.token.slice(4),price:payment.price?tokenAmount(payment.price):null,steps:plan.map(describe)}
+  })
+  const cost=p=>p.plan.length||99
+  const selected=payments.reduce((i,p,k)=>cost(p)<cost(payments[i])?k:i,0)
+  presentOffer(host,{award,supply:j.supply,paused:j.paused,mode:session.mode,payments,selected,refresh,
+    submit:({payment,coin,plan:steps},preference)=>send({
+      title:'Activate your account',summary:'Pay '+tokenAmount(payment.price)+' test '+coin+' to start playing and receive '+award+' SEED.',
       steps,preference,validate:async()=>{
         const next=await session.reload()
         const live=next.journey.payments?.find(p=>p.token===payment.token)
         if(next.active||next.journey.paused||!live||live.price!==payment.price||live.grant!==payment.grant||live.version!==payment.version||
           quote(live).map(describe).join()!==steps.map(describe).join())throw Error('Your account changed. Review the updated offer.')
       }})
-    button(box,mode==='ready'?'Review grouped activation':'Activate & get '+award+' SEED',()=>submit(session.mode),'enter')
-    if(['ready','supported'].includes(mode))button(box,'Confirm separately',()=>submit('unsupported'),'secondary')
-  }
-  draw()
+  })
 }
 
 // This dialog belongs to the top-level game, never to a scene or imported artwork.
