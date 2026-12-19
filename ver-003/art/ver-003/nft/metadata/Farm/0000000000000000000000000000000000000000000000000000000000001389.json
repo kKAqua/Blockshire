@@ -114,6 +114,14 @@
     {
       "trait_type": "Highlands starvation (ticks)",
       "value": 20250
+    },
+    {
+      "trait_type": "Dead animals",
+      "value": "Occupy a slot until paid removal"
+    },
+    {
+      "trait_type": "Disposal fee (SEED)",
+      "value": 8
     }
   ]
 }

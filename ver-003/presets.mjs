@@ -1,5 +1,7 @@
 import { allFields, flatten, specialRow, tagNames } from './talents.mjs'
-import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates } from './model.mjs?v=v3rc2'
+import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates } from './model.mjs?v=v3rc3'
+
+import { disposalFee } from './economy-data.mjs?v=v3rc3'
 
 export const labels = ['热带', '花卉', '寒带']
 export const tagText = (mask) => tagNames(mask, labels) || '无标签'
@@ -44,6 +46,12 @@ const grow = (blocks, rate) => (rate ? Math.ceil((blocks * rate) / 10).toLocaleS
 const regions = ['平原', '海岸', '高地']
 const durations = (x, t) =>
   regions.map((n, i) => n + ' ' + grow(t, [x.plains, x.coast, x.highlands][i])).join(' · ')
+export function disposalFacts(breed) {
+  return [
+    ['死亡清理费', disposalFee(breed.cost) + ' SEED / 只 · 基础购价的 5% 向下取整，最低 2、最高 10 SEED'],
+    ['释放槽位', '死亡动物会占用槽位。向 Wildlife 精确授权所需 SEED 后，单独确认清理。'],
+  ]
+}
 export function careFacts(crop) {
   if (fixedWaterDays(crop))
     return [['旧版供水', '常速 ' + crop.waterDays * 24 + ' 小时后减产，' + crop.waterDays * 48 + ' 小时后枯死']]
@@ -54,6 +62,7 @@ export function careFacts(crop) {
     const parts = [['提醒', care.due], ['减产', care.damage], ['枯死', care.death]]
     facts.push([regions[i] + ' · 刻', parts.map(([key, n]) => key + ' ' + n.toLocaleString('en-US')).join(' · ')])
   }
+  facts.push(['收获与清理', '每格消耗镰刀 1 点耐久。清理死亡作物没有产出。'])
   return facts
 }
 const tierNames = ['普通', '稀有', '史诗', '传说', '神话']
@@ -176,6 +185,7 @@ export function mechanics(s, r) {
         ['照料期限', '从入栏或上次投喂起，经过当地 2 个基础周期饥饿、3 个周期死亡。饲料加速不缩短照料期限。'],
         ['水槽耗水', '每只每刻 ' + p.thirst[i] + '，雨天和雷雨天持续自动补满'],
         ['地区周期 · 刻', durations(x, x.blocks)],
+        ...disposalFacts(x),
       ],
     }
   }
@@ -244,10 +254,10 @@ export function mechanics(s, r) {
   }
   if (r.c === 15) {
     return {
-      value: '收获作物 · 100 点耐久',
+      value: '收获与清理 · 100 点耐久',
       facts: [
         ['收获消耗', '每收获一格扣 1 点耐久，与收获数量无关。耐久耗尽即销毁'],
-        ['死亡作物', '清理枯死或死亡的作物无需镰刀，不扣耐久'],
+        ['死亡作物', '每清理一格死亡作物消耗镰刀 1 点耐久，没有产出'],
         ['获取方式', '激活后可免费领取 1 次。加工铺新购按官方售价 ' + units(r.price.sale) + ' SEED / 件'],
       ],
     }

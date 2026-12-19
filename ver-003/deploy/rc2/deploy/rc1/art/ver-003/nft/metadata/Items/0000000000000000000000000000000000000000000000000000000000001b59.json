@@ -1,0 +1,51 @@
+{
+  "name": "Feed",
+  "description": "BlockShire · Feed · 饲料",
+  "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ab5614007a5a2907323d21f1ac1d6a26bd86a4f5/art/qa-002/nft/icons/7001.png",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": "Genesis"
+    },
+    {
+      "trait_type": "Generation ID",
+      "value": 1
+    },
+    {
+      "trait_type": "Design ID",
+      "value": "7001"
+    },
+    {
+      "trait_type": "Category",
+      "value": "Feed"
+    },
+    {
+      "trait_type": "Variant",
+      "value": "0"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    },
+    {
+      "trait_type": "Mint route",
+      "value": "Craft"
+    },
+    {
+      "trait_type": "Recipe",
+      "value": "2 x Farm #4000 or 1 x Farm #4004"
+    },
+    {
+      "trait_type": "Effect",
+      "value": "Feed credit"
+    },
+    {
+      "trait_type": "Bonus (bps)",
+      "value": 2000
+    },
+    {
+      "trait_type": "Condition",
+      "value": "Reduction of production duration once at feeding, in addition to base food"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 import { formatEther } from '../ethers.min.js'
-import { check, checkDeploymentTag, previousTag, fundIndex, publicActions } from '../deploy-core.mjs'
+import { check, checkDeploymentTag, previousTags, fundIndex, publicActions } from '../deploy-core.mjs'
 import { authorize, discover, timeout } from './connect.mjs'
 import { session, identity, supportsAtomic } from './wallet.mjs'
 import { bindPlan, decodeKit, checkPrior, checkedDigest, fees } from './release-check.mjs'
@@ -81,13 +81,15 @@ async function main() {
   check(window.top===window.self && window.isSecureContext,'请在独立的 HTTPS 页面打开部署工具')
   const local=['localhost','127.0.0.1'].includes(location.hostname)
   check(local || (location.origin==='https://kkaqua.github.io' && location.pathname.startsWith('/Blockshire/ver-003/deploy/')),'该页面只允许在项目发布位置运行')
-  check(navigator.locks && typeof DecompressionStream==='function','请使用支持 Web Locks 和 gzip 解压的新版 Chrome。')
+  check(navigator.locks,'请使用支持 Web Locks 的新版 Chrome。')
   check(publicActions.length===descriptions.length,'部署步骤不一致')
-  const kit=await decodeKit(release,await Promise.all(Array.from({length:release.chunks},async(_,i)=>{
-    const response=await fetch(new URL('./kit-'+i+'.txt',import.meta.url),{cache:'no-store',mode:'same-origin'})
-    check(response.ok,'缺少部署文件 '+i)
-    return (await response.text()).trim()
-  })))
+  const readPublic=async path=>{
+    const response=await fetch(new URL(path,import.meta.url),{cache:'no-store',mode:'same-origin',redirect:'error'})
+    check(response.ok,'缺少公开文件 '+path)
+    return response.text()
+  }
+  const data=JSON.parse(await readPublic('../data.json'))
+  const kit=await decodeKit(release,data,contract=>readPublic('./contracts/'+contract+'.json'))
   $('speed').disabled=true
   $('speed').value=String(kit.plan.speed)
   $('preset').value='dashboard'
@@ -115,12 +117,13 @@ async function main() {
     $('accept').disabled=frozen || !active
     $('start').disabled=$('accept').disabled || !$('accept').checked
   }
-  function showPrevious(found){
-    $('previous').classList.toggle('detected',found)
-    $('previousTitle').textContent=found ? '检测到 RC1 部署记录' : '已经开始部署 RC1？'
+  function showPrevious(tags=[]){
+    $('previous').classList.toggle('detected',tags.length>0)
+    const labels=tags.map(tag=>tag.slice(-3).toUpperCase())
+    $('previousTitle').textContent=labels.length ? '检测到 '+labels.join('、')+' 部署记录' : '已有 RC2 或 RC1 进度？'
   }
   function invalidate(){
-    showPrevious(false)
+    showPrevious()
     app?.provider.destroy()
     app=quote=record=account=null
     active=atomicSupported=false
@@ -203,7 +206,7 @@ async function main() {
     } finally { busy=false;controls() }
   }
   function restoreSettings(m){
-    if(m.tag===previousTag)showPrevious(true)
+    if(previousTags.includes(m.tag))showPrevious([m.tag])
     checkDeploymentTag(m.tag)
     const original=checkedDigest(kit,kit.original)
     const preset=m.genesisDigest===kit.plan.genesisDigest?'dashboard':m.genesisDigest===original?'original':'resume'
@@ -270,7 +273,7 @@ async function main() {
       $('account').textContent=account
       await identity(wallet,account)
       const recordKey=tag=>['BlockShire','ver-003','deploy',plan.chainId,tag,account].join('/')
-      showPrevious(localStorage.getItem(recordKey(previousTag))!==null)
+      showPrevious(previousTags.filter(tag=>localStorage.getItem(recordKey(tag))!==null))
       key=recordKey(plan.tag)
       expected=localStorage.getItem(key)
       const previous=expected ? JSON.parse(expected):null

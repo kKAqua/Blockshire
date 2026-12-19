@@ -14,3 +14,12 @@ export const limits = Object.freeze({
   5: Object.freeze({ units: 5000, budget: 20000, dailyCategoryBudget: 50000 }),
   7: Object.freeze({ units: 1200, budget: 12000, dailyCategoryBudget: 30000 })
 })
+
+// Integer SEED in and out. Use the breed's configured base cost, never a market quote.
+export function disposalFee(cost) {
+  const price = Number(cost)
+  if (!Number.isSafeInteger(price) || price <= 0 || price > 65535) {
+    throw new RangeError('Breed cost must be positive whole SEED (uint16)')
+  }
+  return Math.min(10, Math.max(2, Math.floor(price / 20)))
+}

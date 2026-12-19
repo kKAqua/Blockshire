@@ -1,8 +1,8 @@
-import {chooseRound, publishRound, watchStudio} from './round-link.mjs?v=v3rc2'
+import {chooseRound, publishRound, watchStudio} from './round-link.mjs?v=v3rc3'
 import {readGarden, prepareGarden, gardenView} from './garden.mjs'
 import {readOnboarding, prepareStart, onboardingView} from './onboarding.mjs'
 import { BrowserProvider, Contract, formatEther, getAddress, ZeroAddress } from './ethers.min.js'
-import { network, verifyLive, chains, check } from './deploy-core.mjs?v=v3rc2'
+import { network, verifyLive, chains, check } from './deploy-core.mjs?v=v3rc3'
 import { icon } from './icons.mjs'
 
 // No user-provided ABIs, RPC endpoints, arbitrary calls or unrestricted approvals.
@@ -22,10 +22,10 @@ const networkName = m => m.profile === 'local' ? 'Local Anvil' : 'Base Sepolia'
 
 export function validateManifest(m, abi) {
   check(m?.schema === 1 && ['local','sepolia'].includes(m.profile) && m.chainId === chains[m.profile]
-    && m.speed === 10 && m.tag === 'ver-003-rc2' && m.addresses?.RoundPolicy && m.addresses.NpcBoard
+    && m.speed === 10 && m.tag === 'ver-003-rc3' && m.addresses?.RoundPolicy && m.addresses.NpcBoard
     && m.addresses.RoundFactory && m.addresses.WorkshopFactory && m.codeHashes
     && Array.isArray(m.receipts) && m.receipts.some(r => r.action === 'Genesis' && r.hash),
-    'Choose a completed Ver. 003 RC2 round manifest for Base Sepolia or local Anvil.')
+    'Choose a completed Ver. 003 RC3 round manifest for Base Sepolia or local Anvil.')
   const keys = Object.keys(abi)
   const addresses = keys.map(key => getAddress(m.addresses[key]))
   check(keys.length === Object.keys(m.addresses).length && !addresses.includes(ZeroAddress)
@@ -190,7 +190,7 @@ function mount(data) {
     $('connect').disabled = false
     $('connect').textContent = live ? short(live.account) : 'Connect wallet'
     $('account').textContent = live ? money(s.balance)+' SEED' : 'Player portal'
-    $('round').textContent = live ? networkName(m)+' · '+m.tag : 'Ver. 003 RC2'
+    $('round').textContent = live ? networkName(m)+' · '+m.tag : 'Ver. 003 RC3'
     $('intro').textContent = live ? 'Game day '+(s.day+1n)+'  ·  '+m.speed+'× speed  ·  '+money(s.balance)+' SEED'
       : 'Grow crops, help your neighbors and earn SEED.'
     $('day').textContent = !live ? 'Sample board · Connect to a verified round for live jobs and inventory.'
@@ -233,7 +233,7 @@ function mount(data) {
       const wear = Number(t.wear ?? 0) / (t.id < 7004 ? 10000 : 1)
       const remaining = (max-wear)+' / '+max+' durability'+(t.id < 7004 ? ' · '+t.uses+' charges' : '')
       const detail = live ? t.held+' owned'+(t.held?' · '+remaining:'')
-        : t.id===7006 ? '100 durability · 1 per harvested plot'
+        : t.id===7006 ? '100 durability · 1 per harvest or crop cleanup'
         : t.id===7005 ? 'Single use · Unlock one pen' : t.id===7004 ? '100 durability · Expand farmland' : '100 standard uses per tool'
       return '<article><div class="job">'+image(t.id)+'<div><h3>'+esc(title(t.id))+'</h3><small>'+esc(detail)+'</small>'
         +(live?'<small>New tool · '+money(t.price)+' SEED</small>':'')+'</div></div>'
