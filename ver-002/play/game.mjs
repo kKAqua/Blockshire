@@ -1,13 +1,14 @@
 import {clockLabels,readClock} from './clock.mjs'
 import {title} from './title.mjs?v=market2'
 import {discover} from './connect.mjs'
-import {resources,connect} from './session.mjs'
+import {resources,connect} from './session.mjs?v=studio3'
 import {capability} from './batch.mjs'
 import {publishedDesign,watchDesign} from './design.mjs?v=2f4fe60e'
-import {renderDraw} from './draw/index.mjs'
+import {renderDraw} from './draw/index.mjs?v=studio3'
+import {weatherIcon} from './forecast.mjs?v=studio3'
 import {mountWorld} from './world/index.mjs?v=field1'
-import {node,button,units,heading,renderPanel} from './panels.mjs?v=field1'
-import {checkout,message,renderAdmission} from './checkout.mjs?v=field1'
+import {node,button,units,heading,renderPanel} from './panels.mjs?v=studio3'
+import {checkout,message,renderAdmission} from './checkout.mjs?v=studio3'
 import {prepareStart} from '../onboarding.mjs'
 
 const $=id=>document.getElementById(id)
@@ -31,7 +32,8 @@ function close(){
   $('body').replaceChildren()
   if(!review.open)world?.focus()
 }
-function sheet(name){
+function sheet(name,section=""){
+  panel.dataset.section=section
   $('heading').textContent=name
   $('body').replaceChildren()
   const host=node($('body'),'div',null,'stack')
@@ -47,10 +49,11 @@ function open(section,detail={}){
   if(!design||!session&&!['album','help'].includes(section))return
   if(['well','plot'].includes(section)&&(detail.site!=='farm'||sceneKind!=='farm'))return
   const current=session
-  const host=sheet(heading(section,detail,current?.state))
+  const host=sheet(heading(section,detail,current?.state),section)
   const page=dialog={section,detail}
   const valid=()=>current===session&&dialog===page&&host.isConnected
-  const ctx={...current,rows:design.rows,section,detail,open,close,travel,refresh,disconnect,
+  const ctx={...current,rows:design.rows,sceneKind,art:design.art,section,detail,open,close,travel,refresh,disconnect,
+    onBack:fn=>{if(valid())page.onBack=fn},
     onClock:fn=>{if(valid())page.onClock=fn},
     send:plan=>valid()&&send(plan),perform,performMany}
   renderPanel(host,ctx).catch(error=>{
@@ -86,8 +89,17 @@ function disconnect(){
 }
 function showClock(s){
   const clock=$('clock').querySelector('span')
-  if(!s.playing){clock.textContent=s.active?'Genesis':'BlockShire';return}
+  const control=$('clock'),pic=control.querySelector('img')
+  control.disabled=!s.playing
+  if(!s.playing){
+    clock.textContent=s.active?'Genesis':'BlockShire'
+    control.title=''
+    pic.src='../../art/items/crops/sprout.png'
+    return
+  }
   const frame=s.live||s
+  const src=weatherIcon(frame.weather,frame.calendar.night)
+  if(pic.src!==src)pic.src=src
   const c=frame.calendar,minute=Number(c.minuteOfDay),pad=x=>String(x).padStart(2,'0')
   clock.textContent=seasons[Number(c.season)]+' '+c.dayOfSeason+' · '+pad(Math.floor(minute/60))+':'+pad(minute%60)
   node(clock,'span',' · '+weather[frame.weather],'subtime')
@@ -95,7 +107,7 @@ function showClock(s){
   const line=node(clock,'span',null,'clock-progress')
   node(line,'span',labels.day,'day-ticks')
   node(line,'span',labels.chain,'base-height')
-  $('clock').title='Year '+c.year+' · '+weather[frame.weather]+' · 900 ticks per day · '+labels.chain
+  control.title='Weather forecast · Year '+c.year+' · '+weather[frame.weather]+' · 900 ticks per day · '+labels.chain
 }
 function renderWorld(s){
   const [hero,house,region]=s.journey.draws.map(e=>Number(e.equipped))
@@ -127,7 +139,10 @@ function render(){
   if($('draw').hidden&&dispose){dispose();dispose=null}
   if(!s.playing&&world){world.destroy();world=null;sceneKind=null}
   if(!s.active)renderAdmission($('admission'),session,design.rows,send,refresh)
-  else if(!s.playing)dispose=renderDraw($('draw'),{account,state:s,rows:design.rows,perform,performMany,refresh})
+  else if(!s.playing)dispose=renderDraw($('draw'),{
+    account,state:s,rows:design.rows,perform,performMany,refresh,project:design.project,art:design.art,
+    openMarket:()=>open('market'),openProfile:()=>open('profile')
+  })
   else renderWorld(s)
 }
 async function refresh(force=false){
@@ -267,7 +282,7 @@ async function tick(){
 }
 $('sync').onclick=()=>refresh()
 $('dismiss').onclick=close
-panel.oncancel=e=>{e.preventDefault();close()}
+panel.oncancel=e=>{e.preventDefault();if(dialog?.onBack)dialog.onBack();else close()}
 for(const el of document.querySelectorAll('[data-open]'))el.onclick=()=>{if(!review.open&&!connecting)open(el.dataset.open)}
 $('full').onclick=async()=>{
   try{
@@ -284,7 +299,7 @@ async function boot(){
     watchDesign(assets.data.rows,next=>{
       design=next
       if(!submitting)render()
-      if(dialog?.section==='album'&&panel.open)open('album',dialog.detail)
+      if(['album','map','forecast'].includes(dialog?.section)&&panel.open)open(dialog.section,dialog.detail)
     })
     playText.textContent='Connect Wallet'
     $('play').onclick=select

@@ -1,9 +1,9 @@
-import {playerAction} from './actions.mjs'
+import {playerAction} from './actions.mjs?v=studio3'
 import {BrowserProvider, Contract, getAddress, sha256} from '../ethers.min.js'
 import {verifyLive, network, check} from '../deploy-core.mjs'
 import {readOnboarding, startOperation} from '../onboarding.mjs'
 import {readBoard} from './board.mjs'
-import {readRanch} from './ranch.mjs'
+import {readRanch} from './ranch.mjs?v=studio3'
 import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs'
 
 const chain = '0x14a34'

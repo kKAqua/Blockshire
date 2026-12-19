@@ -113,3 +113,34 @@ progress{width:100%;accent-color:#9adc6b}
  #hud #money{max-width:28vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
  .crop-stats{display:grid;gap:2px}
 }
+
+/* Genesis has its own account menu and full-viewport stage. */
+#draw{inset:0;background:#141526}
+#draw:not([hidden])~#hud{display:none}
+.book{width:1.3em;height:1.1em;color:#ffdf88;flex:none}
+#clock{text-align:left;font-weight:500}
+#clock:disabled{opacity:1;pointer-events:none}
+#clock:disabled .forecast-label{display:none}
+#clock .forecast-label{border-left:1px solid #648765;padding-left:9px;font:600 14px/1.2 var(--pixel);color:#ffe6a4}
+#clock:hover:enabled .forecast-label{text-decoration:underline}
+#dock{max-width:calc(100vw - 12px);width:max-content}
+#dock button{flex:auto}
+@media(max-width:760px){
+ #clock .forecast-label{display:none}
+ #dock{gap:4px}
+ #dock button{padding:4px clamp(3px,1.4vw,11px);font-size:clamp(12px,3.6vw,15px);gap:4px}
+ #clock img{display:block;width:18px;height:18px}
+ #hud #clock{flex-shrink:0}
+}
+@media(max-width:490px){
+ #dock button .book{display:none}
+ #hud #money{max-width:23vw}
+ #hud #user{max-width:24vw;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+@media(max-width:360px){
+ #hud #clock{padding:4px 6px}
+ #hud #clock img{width:14px;height:14px}
+ #hud #money{max-width:21vw}
+ #dock{gap:2px}
+ #dock button{padding-inline:3px;font-size:12px}
+}
