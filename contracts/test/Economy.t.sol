@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
+
+import {NpcBoard} from "../src/NpcBoard.sol";
+
+import {RoundPolicy} from "../src/RoundPolicy.sol";
 import {Examples} from "../test/PlanFixture.sol";
 
-import {Genesis} from "../src/Genesis.sol";
+import {Genesis, IRandomSource} from "../src/Genesis.sol";
 import {Admission} from "../src/Admission.sol";
 import {Seed, Inventory} from "../src/GenesisAssets.sol";
 import {Homestead, IWildlife} from "../src/Homestead.sol";
@@ -16,6 +20,15 @@ import {Traits} from "../src/Traits.sol";
 import {Marketplace} from "../src/Marketplace.sol";
 import {MockSource, MockDollar} from "./Fixtures.sol";
 import {FarmVM} from "./FarmScenario.sol";
+
+/// @dev Legacy tests roll block heights. Production Genesis requires the policy before opening.
+contract EconomyGenesis is Genesis {
+    constructor(address admin, IRandomSource source_) Genesis(admin, source_) {}
+
+    function _requireSetup() internal view override {
+        if (attributes.controller() == address(0)) revert InvalidHomestead();
+    }
+}
 
 abstract contract EconomyFixture {
     FarmVM constant vm = FarmVM(address(uint160(uint256(keccak256("hevm cheat code")))));
@@ -39,11 +52,17 @@ abstract contract EconomyFixture {
     Inventory items;
     address reserve;
 
+    function _gameArtifact() internal pure virtual returns (string memory) {
+        return "Economy.t.sol:EconomyGenesis";
+    }
+
+    function _beforeOpen() internal virtual {}
+
     function setUp() public {
         source = MockSource(vm.deployCode("Fixtures.sol:MockSource", ""));
         usdc = new MockDollar("MockUSDC");
         usdt = new MockDollar("MockUSDT");
-        game = Genesis(vm.deployCode("Genesis.sol:Genesis", abi.encode(address(this), source)));
+        game = Genesis(vm.deployCode(_gameArtifact(), abi.encode(address(this), source)));
         Examples.load(game);
         seed = game.seed();
         home =
@@ -59,10 +78,17 @@ abstract contract EconomyFixture {
         vm.expectRevert(Genesis.InvalidHomestead.selector);
         game.setPrice(usdc, 1e6);
         reg.bindEconomy(address(ctrl));
+        _beforeOpen();
         game.setPrice(usdc, 1e6);
         game.setPrice(usdt, 1e6);
         _activate(ALICE);
         _activate(BOB);
+    }
+
+    function _configureRound(uint8 speed) internal returns (RoundPolicy policy, NpcBoard board) {
+        policy = RoundPolicy(vm.deployCode("RoundPolicy.sol:RoundPolicy", abi.encode(address(game), speed)));
+        board = NpcBoard(vm.deployCode("NpcBoard.sol:NpcBoard", abi.encode(address(game))));
+        game.configureRound(address(policy), address(board));
     }
 
     function _activate(address p) internal {

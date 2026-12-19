@@ -49,6 +49,9 @@ const data = {
 write('data.json', JSON.stringify(data))
 for (const f of [
   'index.html',
+  'player.html',
+  'player.css',
+  'player.mjs',
   'style.css',
   'app.mjs',
   'model.mjs',

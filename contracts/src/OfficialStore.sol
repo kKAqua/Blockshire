@@ -11,6 +11,7 @@ import {Bestiary} from "./Bestiary.sol";
 import {Genesis} from "./Genesis.sol";
 import {Homestead} from "./Homestead.sol";
 import {Traits} from "./Traits.sol";
+import {IRoundAccess} from "./IRoundAccess.sol";
 
 /// @dev No allowance, withdrawal or mint authority. Only settled buybacks spend reserves.
 contract BuybackTreasury {
@@ -250,12 +251,30 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         }
     }
 
-    function buy(address asset, uint256 id, uint256 units, uint256 maxPayment, uint64 version)
+    function _service(uint256 npcId, Traits.Category category, uint8 action) private view {
+        IRoundAccess access = IRoundAccess(address(game));
+        access.checkOpen(4);
+        access.requireService(npcId, uint8(category), action);
+    }
+
+    function buy(address asset, uint256 id, uint256 units, uint256 maxPayment, uint64 version) external {
+        _buy(0, asset, id, units, maxPayment, version);
+    }
+
+    function buyAt(uint256 npcId, address asset, uint256 id, uint256 units, uint256 maxPayment, uint64 version)
         external
+    {
+        if (npcId == 0) revert Unavailable();
+        _buy(npcId, asset, id, units, maxPayment, version);
+    }
+
+    function _buy(uint256 npcId, address asset, uint256 id, uint256 units, uint256 maxPayment, uint64 version)
+        private
         nonReentrant
         player
     {
-        (,, Price memory p) = quote(asset, id);
+        (, Traits.Category category, Price memory p) = quote(asset, id);
+        _service(npcId, category, 0);
         uint256 cost = units * p.sale;
         if (units == 0 || units > listed[asset][id] || cost > maxPayment || p.version != version) revert Unavailable();
         listed[asset][id] -= units;
@@ -276,12 +295,24 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         if (u.spent > budget) revert Limit();
     }
 
-    function sell(address asset, uint256 id, uint256 units, uint256 minPayment, uint64 version)
+    function sell(address asset, uint256 id, uint256 units, uint256 minPayment, uint64 version) external {
+        _sell(0, asset, id, units, minPayment, version);
+    }
+
+    function sellAt(uint256 npcId, address asset, uint256 id, uint256 units, uint256 minPayment, uint64 version)
         external
+    {
+        if (npcId == 0) revert Unavailable();
+        _sell(npcId, asset, id, units, minPayment, version);
+    }
+
+    function _sell(uint256 npcId, address asset, uint256 id, uint256 units, uint256 minPayment, uint64 version)
+        private
         nonReentrant
         player
     {
         (bytes32 key, Traits.Category c, Price memory p) = quote(asset, id);
+        _service(npcId, c, 1);
         uint256 amount = units * p.buyback;
         if (!p.enabled || units == 0 || p.version != version || amount < minPayment) revert Unavailable();
         _charge(usage[key], units, amount, p.dailyBudget);

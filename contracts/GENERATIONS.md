@@ -59,14 +59,14 @@ The callback saves the outcome before attempting safe delivery. A receiver rejec
 ## 后续世代 / Later generations
 
 1. Homestead 所有者分别管理角色、房屋、农场、宠物、自定义道具（类别 0、1、2、3、9）。`setGeneration(c,g)` 只接受更大的世代号。每代初始可登记 0 款，`setDesignCapacity(c,n)` 不得低于已登记数。登记占款式名额，首铸只计入发行记录。同款增发不占新款名额。满额不会自动换代，也无需等上一代卖完。
-2. 按下表登记初值。[Genesis 预配置与动态天赋 · Genesis and live talents](TALENTS.md)说明如何调整已铸造的创世和后续款式。新增道具从 #7004 开始。[Farm 的 54 款和 Items 的 4 款](INVENTORY.md)按各自的创世来源发行，管理员也不能用 mintStock 增发这些物资。创世宠物仍按探索、投喂和驯服规则获得。
+2. 按下表登记初值。[Genesis 预配置与动态天赋 · Genesis and live talents](TALENTS.md)说明如何调整已铸造的创世和后续款式。新增道具从 #7004 开始。[Farm 的 54 款和 Items 的 4 款](INVENTORY.md)保留玩家生产路径。管理员可通过 mintStock 铸造这批物资和创世宠物到官方库存。玩家仍可通过探索、投喂和驯服获得宠物。
 3. 用 [MintController.configure](src/MintController.sol) 按类别、代数和款式配置总量、单钱包上限、发布状态、总量冻结、SEED 去向、触发条件和单份配方。默认关闭公开铸造，两个数量上限为零均表示不限，空配方免费。冻结只锁总量。玩家调用 `mint(c,g,id,expectedVersion)`，配置变更后旧版本回滚。管理员 `mintStock` 跳过个人门槛，只发到官方库存，计入累计供应。
 4. [TriggerRegistry](src/TriggerRegistry.sol) 检查起止区块、世界日、激活时长、冷却、季节、昼夜、时段、气候、天气、雨后、种族、装备世代、收获数、种植种类、动物、指定宠物、道具与 SEED 余额。未启用项放行，已启用项全部通过，同一掩码内任一选项可匹配。
 5. 配方最多 16 项，调用者先授权对应资产。例如一份二代农场支付 100 SEED、25 小麦（#4000）、25 羊毛（#6002），统一进入农场配方金库。管理员可将 SEED 转入回购池、将 NFT 转至商城库存。也可配置 SEED 直接进入回购池。任何一项失败均整笔回滚。
 
 The Homestead owner advances each collection independently. The new generation starts with zero design capacity. Registration uses capacity. Repeat mints use supply. Talents remain editable across all generations. The owner can advance before sellout. Existing managed recipes remain available until disabled. There is no automatic rollover. See [read-only helpers](scripts/generations.mjs) for block-pinned reads and a two-call plan.
 
-Public minting starts disabled. Zero lifetime or wallet limits mean unlimited. All enabled checks must pass, with OR within a single mask. The versioned recipe accepts up to 16 distinct assets, including SEED and round NFTs. The collection vault holds payments unless SEED is routed directly to the reserve. For eligible designs, admin stock bypasses player checks, consumes supply and goes to the store. [Genesis Farm and Items](INVENTORY.md) have fixed issuance routes. Always specify the inventory contract address as well as the ID for balance checks. Legacy distributor and series functions are unavailable after binding.
+Public minting starts disabled. Zero lifetime or wallet limits mean unlimited. All enabled checks must pass, with OR within a single mask. The versioned recipe accepts up to 16 distinct assets, including SEED and round NFTs. The collection vault holds payments unless SEED is routed directly to the reserve. For eligible designs, admin stock bypasses player checks, consumes supply and goes to the store. [Genesis Farm and Items](INVENTORY.md) support official stock minting alongside the original player issuance routes. Always specify the inventory contract address as well as the ID for balance checks. Legacy distributor and series functions are unavailable after binding.
 
 ## 官方市场 / Official market
 
@@ -80,39 +80,21 @@ Only the Homestead owner can list existing stock. Read `quote`, then pass the pr
 
 <a id="tavern"></a>
 
-### 酒馆委托 / Tavern requests
+### NPC 委托 / NPC tasks
 
-每个游戏日 900 块，同一轮次共用三张委托。每个已激活钱包每槽每天可整单交付一次，无需装配。交易由本人直接调用 [Seed](src/GenesisAssets.sol) 的 [酒馆逻辑](src/Tavern.sol)。合约销毁调用者的指定物资，随后按当天该槽整单报价向本人铸造 SEED。失败整笔回滚。没有商店授权步骤、回购预算扣款或管理员指定的铸币金额。普通回购仍按上节结算。
+每个营业 NPC 每游戏日一单。接单时锁定任务和全额奖励。并行上限 5 单，接取日为 D，到 D+7 日天亮自动过期。游戏内旧酒馆三单已关闭。管理员可以调整 NPC 分工与全服、钱包奖励预算。见 [RC1 操作说明](RC1.zh-CN.md) 和 [任务合约](src/NpcBoard.sol)。
 
-**候选池**　合约按首铸顺序记录 `(asset, item)`。两份 [Inventory](INVENTORY.md) 合约中的任何实铸款式均有资格，包括后续世代。仅登记、持有转入、重复铸造或销毁都不会新增候选。已全部销毁的款式仍保留历史资格。使用 `candidateCount()` 遍历 `candidates(i)`，数组下标从 0 开始。`candidateIndex(asset,item)` 返回下标加一，0 表示从未铸造。首次铸造和累计铸量首次达到 2、10、100 的区块决定稀有度。三个阈值各只写一次，标记值为区块高度加一，0 表示尚未达到。
-
-**轮换**　设 `H = Homestead.epochBlock() + day × 900`，`day` 从 0 开始。二分查找 H 前首铸的款式数 n。各槽依次取 `r = uint256(keccak256(abi.encode(block.chainid, address(seed), uint256(H), uint8(slot))))`。若 `slot < n`，在按首铸顺序保留的剩余款式中选下标 `r % (n - slot)`，移除该项再抽下一槽。若 `n < 3`，剩余空槽按当天新款首铸顺序补齐，未补齐的槽不可交付。补位按首笔铸造数量定价，后续增发或新增款式都不会重刷已有委托。公开的高度哈希可提前推算。
-
-**定价**　基础难度 B 反映生产投入、时间和气候限制。稀有系数 R 按日首前累计铸量 1、2–9、10–99、至少 100 分别为 4、3、2、1。补位使用同一分档。令 `S = B × R`，整单报酬为 `S + ((r >> 128) % 100) / 100` SEED，式中小数精确到百分之一。S 越高整单奖励越高。提交量上限为 `min(5 - R, S >= 100 ? 1 : S >= 20 ? 2 : 4)`，实际提交量为 `1 + ((r >> 64) % 上限)`。
-
-| Collection | IDs | Base difficulty B, in ascending ID order |
-|---|---|---|
-| Farm | 3000–3015, 5000–5010 | Floor of the original seed or live animal price divided by five |
-| Farm | 4000–4015 | 3, 6, 9, 15, 36, 120, 100, 8, 12, 16, 55, 36, 17, 23, 26, 26 |
-| Farm | 6000–6010 | 3, 18, 5, 14, 4, 105, 18, 16, 13, 45, 60 |
-| Items | 7000–7003 | 8, 6, 15, 24 |
-| Items | ≥7004 | 25 + 5 × min(generation, 15) |
+Use the round's NpcBoard. Each enabled NPC posts one shared offer per game day. Acceptances reserve the reward. A change of day or NPC assignment cannot alter an active task. Deliver before the start of day D+7. Up to five tasks are visible at once. The player's task page is built alongside the admin console.
 
 ```js
-// Read a verified new round at one block. slot is 0, 1 or 2.
-const blockTag = await provider.getBlockNumber()
-const board = await seed.tavernBoard(player, {blockTag})
-const {asset, item, units, reward} = board.requests[slot]
-const done = (board.completedMask & (1n << BigInt(slot))) !== 0n
+const offer = await board.dailyTask(npcId)
+await (await board.connect(playerSigner).accept(npcId, offer.day)).wait()
+const tasks = await board.activeTasks(player)
+// Once this task's inventory or watering requirements are met
+await (await board.connect(playerSigner).deliver(npcId, offer.day)).wait()
 ```
 
-The board samples without replacement from the complete first-mint log of Farm and Items as of dawn. A new round can show zero to two orders until enough distinct designs have been issued. A zero asset marks a vacant slot. The first issue of another design can fill a vacancy immediately. Later mints leave existing orders intact until the next 900-block boundary. The rotation is predictable. Cumulative issuance measures historical rarity even if all copies have since been burned.
-
-Inspect the actual balance in the returned collection. Simulate `seed.connect(playerSigner).deliver.staticCall(board.day, slot)` before submitting the same arguments. At `refreshBlock`, reload the board. The caller cannot specify a different recipient, item, amount or price. Each activated wallet may deliver once per slot per day. No operator approval is needed. Burning a tool clears its water uses and preserves the original claim record. Any remaining player listing of the same balance becomes stale.
-
-The whole-order reward is denominated in SEED base units with 18 decimals. A successful `Delivered` event corresponds to one inventory burn and one SEED mint. The player's balance and total supply increase together. Buyback controls, treasury balances and UTC limits apply only to ordinary store buybacks. Under the current weights one request pays at most 480.99 SEED. Aggregate issuance grows with participating wallets. Market purchases and free or cheap recipes can cost less than a request pays. Model that supply growth and monitor the spread before opening a round.
-
-[Solidity tests](test/Tavern.t.sol) cover availability, price bands, calendar rollover, replay protection, later generations and real gameplay. The [Anvil integration](scripts/rounds.test.mjs) delivers harvested wheat with ordinary buybacks disabled and an empty reserve, then checks the wallet, inventory and supply.
+[Integration tests](test/NpcBoard.t.sol) check the calendar, permission changes, inventory, reward reservations, expiry and consecutive watering days.
 
 ## 属性登记与结算 / Attribute registration and settlement
 
@@ -145,4 +127,4 @@ Before enabling minting, use [TalentBook](TALENTS.md) to assign any combination 
 
 [Economy and automatic delivery](test/Economy.t.sol) · [Round and catalog integration](scripts/rounds.test.mjs) · [Traits](test/Generations.t.sol) · [Pet transfers](test/Wildlife.t.sol)
 
-The production bootstrap binds the economy before enabling either token. Unbound fixtures in older tests exercise isolated compatibility paths. The Genesis exporter covers 92 display files. Future designs require additional art and JSON. Never read economic rules or eligibility from those files.
+Production binds the economy, round policy and NPC board before enabling either token. Unbound fixtures in older tests exercise isolated compatibility paths. The Genesis exporter covers 92 display files. Future designs require additional art and JSON. Never read economic rules or eligibility from those files.

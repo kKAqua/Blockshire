@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {IRoundAccess} from "./IRoundAccess.sol";
+
 import {GenesisPlan} from "./GenesisPlan.sol";
 
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
@@ -9,6 +11,14 @@ import {Homestead} from "./Homestead.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
 import {Workshop} from "./Workshop.sol";
 import {WorldClock} from "./WorldClock.sol";
+
+interface IRanchFactory {
+    function createWorkshop(Homestead farm, address ranch) external returns (Workshop);
+}
+
+interface IRelay {
+    function roundFactory() external view returns (address);
+}
 
 /// @notice Ranch inventory is ERC-1155. An animal in a pen cannot simultaneously circulate.
 abstract contract Ranch is ReentrancyGuard {
@@ -66,7 +76,7 @@ abstract contract Ranch is ReentrancyGuard {
 
     constructor(Homestead farm) {
         home = farm;
-        workshop = new Workshop(farm);
+        workshop = IRanchFactory(IRelay(farm.engine().factory()).roundFactory()).createWorkshop(farm, address(this));
         GenesisPlan plan = farm.plan();
         for (uint8 i; i < 11; ++i) {
             breeds[i] = plan.breed(i);
@@ -78,6 +88,10 @@ abstract contract Ranch is ReentrancyGuard {
         _;
     }
 
+    function _tick() internal view returns (uint256) {
+        return home.gameTick();
+    }
+
     function _farm(address player) internal view returns (uint256 id, uint8 region) {
         bool occupied;
         (,,, id,, occupied) = home.equipped(player);
@@ -87,6 +101,7 @@ abstract contract Ranch is ReentrancyGuard {
     }
 
     function buyAnimal(uint8 animal) external admitted nonReentrant {
+        IRoundAccess(address(home.admission())).checkOpen(4);
         uint256 cost = uint256(breeds[animal].cost) * 1 ether;
         if (cost == 0) revert InvalidAnimal();
         home.currency().safeTransferFrom(msg.sender, home.shop(), cost);
@@ -103,7 +118,7 @@ abstract contract Ranch is ReentrancyGuard {
         return (uint256(spec.blocks) * factor + 9) / 10;
     }
 
-    /// @notice Legacy summary. A ready block is meaningful only for a lone occupant.
+    /// @notice Legacy summary. A ready tick is meaningful only for a lone occupant.
     /// @dev Read animalAt for each position to display QA-002 production.
     function pens(address player, uint8 slot) external view returns (uint8 animal, bool occupied, uint256 ready) {
         Pen storage pen = _pens[player][slot];
@@ -176,7 +191,7 @@ abstract contract Ranch is ReentrancyGuard {
         ++pen.count;
         workshop.resize(msg.sender, slot, animal, pen.count);
         pen.animals[position].occupied = true;
-        pen.animals[position].lastFed = block.number;
+        pen.animals[position].lastFed = _tick();
         emit PenChanged(msg.sender, slot, animal, true);
         emit AnimalSlotChanged(msg.sender, slot, position, animal, true, 0);
     }
@@ -195,8 +210,10 @@ abstract contract Ranch is ReentrancyGuard {
         return hours_ * REAL_HOUR_BLOCKS;
     }
 
-    function _starved(AnimalSlot storage entry, uint8 breed) private view returns (bool) {
-        return block.number - entry.lastFed >= 3 * feedInterval(breed);
+    function _hunger(AnimalSlot storage entry, uint8 breed, uint256 tick) private view returns (bool, bool) {
+        uint256 elapsed = tick - entry.lastFed;
+        uint256 interval = feedInterval(breed);
+        return (elapsed >= interval || entry.underfed, elapsed >= 3 * interval);
     }
 
     function _exit(uint8 slot, uint8 position, bool dead) private {
@@ -223,7 +240,8 @@ abstract contract Ranch is ReentrancyGuard {
 
     function _removeAnimal(uint8 slot, uint8 position) private {
         AnimalSlot storage entry = _occupied(slot, position);
-        if (_starved(entry, _pens[msg.sender][slot].animal)) {
+        (, bool starved) = _hunger(entry, _pens[msg.sender][slot].animal, _tick());
+        if (starved) {
             _starve(slot, position);
             return;
         }
@@ -245,19 +263,20 @@ abstract contract Ranch is ReentrancyGuard {
 
     function _feedAnimal(uint8 slot, uint8 position, bool boost) private {
         AnimalSlot storage entry = _occupied(slot, position);
-        if (_starved(entry, _pens[msg.sender][slot].animal)) {
+        uint256 tick = _tick();
+        uint8 animal = _pens[msg.sender][slot].animal;
+        (bool hungry, bool starved) = _hunger(entry, animal, tick);
+        if (starved) {
             _starve(slot, position);
             return;
         }
         if (entry.ready != 0) revert CyclePending();
-        entry.underfed = block.number - entry.lastFed >= feedInterval(_pens[msg.sender][slot].animal);
-        entry.lastFed = block.number;
+        entry.underfed = hungry;
+        entry.lastFed = tick;
         (, uint8 region) = _farm(msg.sender);
-        uint8 animal = _pens[msg.sender][slot].animal;
         GenesisPlan.Breed storage spec = breeds[animal];
         home.takeItem(msg.sender, 4000 + uint256(spec.food), spec.amount);
-        entry.ready =
-            block.number + workshop.production(msg.sender, slot, position, animal, cycle(animal, region), boost);
+        entry.ready = tick + workshop.production(msg.sender, slot, position, animal, cycle(animal, region), boost);
         emit AnimalFed(msg.sender, slot, entry.ready);
         emit AnimalSlotChanged(msg.sender, slot, position, animal, true, entry.ready);
     }
@@ -283,9 +302,10 @@ abstract contract Ranch is ReentrancyGuard {
         AnimalSlot storage entry = pen.animals[position];
         if (!entry.occupied) return (0, false, false, WorldClock.Weather.Clear, 0, false);
         lastFed = entry.lastFed;
-        hungry = block.number - lastFed >= feedInterval(pen.animal) || entry.underfed;
-        if (_starved(entry, pen.animal)) return (lastFed, hungry, true, WorldClock.Weather.Clear, 0, true);
-        if (entry.ready == 0 || block.number < entry.ready) {
+        uint256 tick = _tick();
+        (hungry, dead) = _hunger(entry, pen.animal, tick);
+        if (dead) return (lastFed, hungry, true, WorldClock.Weather.Clear, 0, true);
+        if (entry.ready == 0 || tick < entry.ready) {
             return (lastFed, hungry, false, WorldClock.Weather.Clear, 0, false);
         }
         (weather, units, dead) = _animalResult(player, slot, position, pen, entry, hungry);
@@ -315,14 +335,15 @@ abstract contract Ranch is ReentrancyGuard {
 
     function _collect(uint8 slot, uint8 position) private {
         AnimalSlot storage entry = _occupied(slot, position);
-        if (_starved(entry, _pens[msg.sender][slot].animal)) {
+        uint256 tick = _tick();
+        Pen storage pen = _pens[msg.sender][slot];
+        uint8 animal = pen.animal;
+        (bool hungry, bool starved) = _hunger(entry, animal, tick);
+        if (starved) {
             _starve(slot, position);
             return;
         }
-        if (entry.ready == 0 || block.number < entry.ready) revert NotReady();
-        Pen storage pen = _pens[msg.sender][slot];
-        uint8 animal = pen.animal;
-        bool hungry = block.number - entry.lastFed >= feedInterval(_pens[msg.sender][slot].animal) || entry.underfed;
+        if (entry.ready == 0 || tick < entry.ready) revert NotReady();
         (WorldClock.Weather weather, uint256 units, bool dead) =
             _animalResult(msg.sender, slot, position, pen, entry, hungry);
         emit AnimalResolved(msg.sender, slot, position, animal, weather, units, dead);

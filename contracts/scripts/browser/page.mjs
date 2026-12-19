@@ -1,10 +1,12 @@
 import {authorize,discover,timeout} from './connect.mjs'
 import {formatEther,parseEther} from 'ethers'
 import {actions,session,unpack} from './wallet.mjs'
+import {fundIndex,fundingPlan} from '../deploy-core.mjs'
 
 const $ = id=>document.getElementById(id)
-const titles = ['部署随机数适配器','部署 MockUSDC','部署 MockUSDT','部署 Genesis 与 SEED/金库','提交 Genesis 属性草案','确认 Genesis 属性与摘要','部署 Homestead 与 NFT','绑定 Genesis 与 Homestead',
-  '部署牧场与宠物合约','绑定农场与牧场','绑定随机数调用方','部署玩家市场','部署铸造、商城和回购资金池','绑定发行机制','拨付随机数预算',
+const titles = ['部署轮次工厂和工坊工厂','部署随机数适配器','部署 MockUSDC','部署 MockUSDT','部署 Genesis 与 SEED/金库','提交 Genesis 属性草案','确认 Genesis 摘要并部署引擎与物品合约','部署 Homestead 与 NFT','绑定 Genesis 与 Homestead',
+  '部署牧场与宠物合约','绑定农场与牧场','绑定随机数调用方','部署玩家市场','部署铸造、商城和回购资金池','绑定发行机制',
+  '部署轮次规则和游戏时钟','部署 NPC 与任务板','绑定轮次规则与任务板','拨付随机数预算',
   '开启 MockUSDC 入场','开启 MockUSDT 入场']
 const rows = titles.map(title=>{
   const row=document.createElement('li')
@@ -18,7 +20,7 @@ function tell(message,error=false) {
   $('status').textContent=message
 }
 function show(m) {
-  $('count').textContent=m.receipts.filter(r=>r.block).length+' / 17'
+  $('count').textContent=m.receipts.filter(r=>r.block).length+' / '+actions.length
   rows.forEach((row,i)=>{
     const r=m.receipts[i]
     row.className=r?.block ? 'done' : r ? 'current':''
@@ -35,6 +37,7 @@ async function main() {
   const plan=await (await fetch('/plan.json')).json()
   const artifacts=unpack(plan,await (await fetch('/abi.json')).text())
   $('tag').textContent=plan.tag
+  $('speed').textContent='游戏速度 '+plan.speed+'×，每个游戏日为 '+(1800/plan.speed)+' 秒'
   $('owner').textContent=plan.deployer
   $('build').textContent=plan.buildSha256
   $('genesis').textContent=plan.genesisDigest
@@ -50,6 +53,7 @@ async function main() {
     if (!record || record.m.receipts.length===checkpoint.receipts.length) record={m:checkpoint,complete:false}
   }
   const recovering=Boolean(record?.m?.receipts?.length)
+  if (recovering && record.m.speed!==plan.speed) throw Error('进度与部署包的游戏速度不一致，请核对原部署包。')
   let reviewed=false,finished=false
   const historyKey=()=>JSON.stringify(JSON.parse(localStorage.getItem(key)||'null')?.m?.receipts?.map(r=>r.hash)||[])
   let expectedHistory=historyKey()
@@ -96,19 +100,25 @@ async function main() {
   } else show({receipts:[]})
   function update() {
     $('start').disabled=true
-    if(!quote || busy || (recovering && !reviewed)) return
+    $('coverage').textContent=''
     const n=recovering ? record.m.receipts.length : 0
-    if(n===17) return
+    if(n===actions.length) return
     const budget=parseEther($('budget').value),cap=parseEther($('cap').value)
     if(cap<=0n || cap>budget || budget>parseEther('0.01')) throw Error('单次限额应大于零且不高于总预算。总预算最多 0.01 测试 ETH。')
-    if(n<15 && cap<quote.word) throw Error('单次限额低于当前随机数报价。')
-    if(quote.balance<=(n<15 ? budget : 0n)+quote.indicativeGas) throw Error('测试 ETH 余额不足。')
+    const {minimum,covered,shortfall}=fundingPlan(budget,cap)
+    $('coverage').className=shortfall ? 'sub warn' : 'sub muted'
+    $('coverage').textContent=(shortfall ? '本轮拨款按单次上限仅覆盖 '+covered+' 次，可能需要补充资金。' : '')+
+      '按单次请求上限计算，全部 39 次创世抽取至少需 '+formatEther(minimum)+' 测试 ETH。'
+    if(!quote || busy || (recovering && !reviewed)) return
+    if(n<=fundIndex && cap<quote.word) throw Error('单次限额低于当前随机数报价。')
+    if(quote.balance<=(n<=fundIndex ? budget : 0n)+quote.indicativeGas) throw Error('测试 ETH 余额不足。')
     $('start').disabled=false
     if (recovering) {
       $('start').textContent='从第 '+(n+1)+' 笔继续签名'
-      tell('链上已确认 '+n+' / 17。下一笔为「'+titles[n]+'」。请核对后点击继续。')
+      tell('链上已确认 '+n+' / '+actions.length+'。下一笔为「'+titles[n]+'」。请核对后点击继续。')
     } else tell('检查通过。请核对预算，点击开始后在钱包里逐笔确认。')
   }
+  update()
   for(const field of ['budget','cap']) $(field).oninput=()=>{try{update()}catch(e){tell(message(e),true)}}
   const picker=$('wallet')
   const missing='没有检测到钱包扩展。请在当前 Chrome 窗口检查 MetaMask 是否已启用并允许访问此站点，然后点「重新检测」。'
@@ -174,25 +184,26 @@ async function main() {
         const i=actions.indexOf(action)
         rows[i].className='current'
         rows[i].querySelector('span').textContent='待钱包确认'
-        tell('第 '+(i+1)+' / 17 笔 · '+titles[i]+'。签名后请等待两个区块确认。')
+        tell('第 '+(i+1)+' / '+actions.length+' 笔 · '+titles[i]+'。签名后请等待两个区块确认。')
       }})
       tell('账户授权成功。正在检查网络、部署地址、余额和 VRF 合约…')
-      quote=await timeout(app.quote(),30000,'钱包已连接，网络预检超时。请确认 Base Sepolia 可用，再点「检查已有连接」。')
       if(recovering) {
         unchanged()
         tell('正在核对本轮收据、合约地址和部署参数…')
         const verified=await timeout(app.review(artifacts,record.m),180000,'核对超时，请重新检查已有连接。未发出交易。')
-        const complete=verified.receipts.length===17
+        const complete=verified.receipts.length===actions.length
         save(verified,complete)
         if(complete) {
           finished=true
           lock()
-          tell('17 笔均已核实，请下载 manifest.json 和 ABI。')
+          tell(actions.length+' 笔均已核实，请下载 manifest.json 和 ABI。')
           return
         }
         reviewed=true
       }
-      $('metrics').textContent='余额 '+formatEther(quote.balance)+' ETH  ·  单次随机数参考价 '+formatEther(quote.word)+' ETH'
+      quote=await timeout(app.quote(),30000,'钱包已连接，网络预检超时。请确认 Base Sepolia 可用，再点「检查已有连接」。')
+      $('metrics').textContent='余额 '+formatEther(quote.balance)+' ETH  ·  单次随机数参考价 '+formatEther(quote.word)+
+        ' ETH  ·  剩余部署 Gas 估计 '+formatEther(quote.indicativeGas)+' ETH（不含 L1 数据费）'
       update()
     } catch(e) {tell(message(e),true)}
     finally {
@@ -220,7 +231,7 @@ async function main() {
       const m=await navigator.locks.request(key,{ifAvailable:true},execute)
       save(m,true)
       finished=true
-      tell('17 笔交易已确认，链上校验通过。请下载 manifest.json 和 ABI。')
+      tell(actions.length+' 笔交易已确认，链上校验通过。请下载 manifest.json 和 ABI。')
     } catch(e) {
       const suffix=record?.m?.receipts?.length ? '请保存进度，先核对已发送的交易。':'请核对钱包交易记录后刷新。'
       tell(message(e)+' '+suffix,true)

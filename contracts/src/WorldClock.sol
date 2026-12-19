@@ -2,8 +2,10 @@
 pragma solidity 0.8.30;
 
 import {Equipment} from "./Equipment.sol";
+import {IPlayTime} from "./GameTime.sol";
 
 /// @notice The sole on-chain calendar for one round. No oracle or mutable clock.
+/// @dev Calendar heights and legacy block-named fields are expressed in game ticks.
 abstract contract WorldClock is Equipment {
     uint32 public constant BLOCKS_PER_DAY = 900;
     uint32 public constant REAL_HOUR_BLOCKS = 1_800;
@@ -11,7 +13,15 @@ abstract contract WorldClock is Equipment {
     uint32 public constant BLOCKS_PER_HALF_DAY = 450;
     uint32 public constant BLOCKS_PER_SEASON = 81_000;
     uint32 public constant BLOCKS_PER_YEAR = 324_000;
-    uint256 public immutable epochBlock = block.number;
+    uint256 public immutable epochBlock;
+
+    constructor() {
+        epochBlock = gameTick();
+    }
+
+    function gameTick() public view returns (uint256) {
+        return IPlayTime(address(admission)).playTime();
+    }
 
     enum Season {
         Spring,
@@ -98,11 +108,11 @@ abstract contract WorldClock is Equipment {
     }
 
     function currentWorld(uint256 farmId) external view returns (Calendar memory, Weather, bool) {
-        return worldAt(farmId, block.number);
+        return worldAt(farmId, gameTick());
     }
 
     /// @notice Shared production rules; caller supplies the authoritative climate,
-    /// adaptability and locked completion block, never an IPFS or UI attribute.
+    /// adaptability and locked completion tick, never an IPFS or UI attribute.
     /// @dev Output rounding uses a separate domain from the mortality roll.
     function productionResult(
         Climate climate,

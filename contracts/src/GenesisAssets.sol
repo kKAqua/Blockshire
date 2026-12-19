@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {IRoundAccess} from "./IRoundAccess.sol";
+
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {Traits} from "./Traits.sol";
 import {GenesisPlan} from "./GenesisPlan.sol";
@@ -41,6 +43,11 @@ contract Seed is ERC20, Tavern {
     function grant(address player) external {
         if (msg.sender != issuer) revert NotIssuer();
         _mint(player, STARTER_GRANT);
+    }
+
+    function rewardQuest(address player, uint256 amount) external {
+        if (msg.sender != IRoundAccess(issuer).npcBoard()) revert NotIssuer();
+        _mint(player, amount);
     }
 
     function _reward(address player, uint256 amount) internal override {
@@ -211,9 +218,24 @@ contract PropertyCollection is Tracked1155, GenesisIssued, ReadableAsset {
     }
 }
 
+interface IInventoryRegistry {
+    function inventory() external view returns (address);
+}
+
+interface IToolHome {
+    function wildlife() external view returns (IToolRanch);
+}
+
+interface IToolRanch {
+    function workshop() external view returns (address);
+}
+
+uint256 constant TOOL_DURABILITY = 1_000_000;
+
 interface IInventoryGame {
     function seed() external view returns (Seed);
     function homestead() external view returns (address);
+    function attributes() external view returns (IInventoryRegistry);
 }
 
 /// @notice Separate ERC-1155 deployments for Farm production and Items supplies.
@@ -254,14 +276,15 @@ contract Inventory is Tracked1155, ReadableAsset {
         Collect,
         Craft,
         ToolClaim,
-        LaterItem
+        LaterItem,
+        OfficialStock
     }
     event IssuedBy(address indexed player, uint256 indexed id, Route indexed route, uint256 units);
     mapping(uint256 => uint256) public issued;
     uint256 public genesisMints;
     uint256 public genesisDesignsMinted;
 
-    /// @notice This same ID-to-route mapping guards minting and powers the client.
+    /// @notice Player issuance route. Homestead can also issue Genesis stock to the bound store.
     function mintRoute(uint256 id) public view returns (Route) {
         if (!tools) {
             if (id >= 3000 && id <= 3015) return Route.SeedShop;
@@ -277,8 +300,14 @@ contract Inventory is Tracked1155, ReadableAsset {
     }
 
     function issue(address player, uint256 id, uint256 amount, Route source) external onlyIssuer {
-        if (amount == 0 || mintRoute(id) != source) revert InvalidInventory();
-        if (source != Route.LaterItem) {
+        Route route = mintRoute(id);
+        if (amount == 0) revert InvalidInventory();
+        if (source == Route.OfficialStock) {
+            if (route == Route.LaterItem || player != IInventoryGame(address(reader)).attributes().inventory()) {
+                revert InvalidInventory();
+            }
+        } else if (source != route) revert InvalidInventory();
+        if (route != Route.LaterItem) {
             if (issued[id] == 0) ++genesisDesignsMinted;
             genesisMints += amount;
         }
@@ -299,11 +328,88 @@ contract Inventory is Tracked1155, ReadableAsset {
         _burn(player, id, units);
     }
 
+    function burnForQuest(address player, uint256 id, uint256 units) external {
+        if (msg.sender != IRoundAccess(address(reader)).npcBoard()) revert NotIssuer();
+        _burn(player, id, units);
+    }
+
     function burnHeld(uint256 id, uint256 amount) external {
         _burn(msg.sender, id, amount);
     }
 
     function consume(address player, uint256 id, uint256 amount) external onlyIssuer {
         _burn(player, id, amount);
+    }
+
+    // The first unit is used, transferred and consumed first. New mints and
+    // incoming transfers append behind existing units, including unused ones.
+    // Only worn units need storage. Pristine stacks move in constant time.
+    struct ToolQueue {
+        uint256 first;
+        uint256 worn;
+        mapping(uint256 => uint256) spent;
+    }
+    mapping(address => mapping(uint256 => ToolQueue)) private queues;
+
+    /// @notice Wear of the zero-based unit in transfer order. Missing units return zero.
+    function toolWear(address player, uint256 id, uint256 index) external view returns (uint256) {
+        ToolQueue storage q = queues[player][id];
+        return q.spent[q.first + index];
+    }
+
+    /// @dev Only the round's immutable Workshop can spend a tool. The final
+    /// action succeeds even when its cost exceeds the last fraction of a use.
+    function wearTool(address player, uint256 id, uint256 cost) external returns (uint256 spent) {
+        if (msg.sender != IToolHome(issuer()).wildlife().workshop()) revert NotIssuer();
+        if (!tools || (id != 7002 && id != 7003) || balanceOf(player, id) == 0) revert InvalidInventory();
+        ToolQueue storage q = queues[player][id];
+        uint256 previous = q.spent[q.first];
+        spent = previous + cost;
+        if (spent >= TOOL_DURABILITY) {
+            _burn(player, id, 1);
+            return TOOL_DURABILITY;
+        }
+        if (cost != 0) {
+            if (previous == 0) ++q.worn;
+            q.spent[q.first] = spent;
+            // A seller cannot use a listed tool and deliver a worse one on the old order.
+            ++outflow[player][id];
+        }
+    }
+
+    function _update(address from, address to, uint256[] memory ids, uint256[] memory amounts) internal override {
+        super._update(from, to, ids, amounts);
+        if (!tools || from == address(0) || from == to) return;
+        // Aggregate repeated batch IDs before deriving offsets from the final balances.
+        uint256 cans;
+        uint256 buckets;
+        for (uint256 i; i < ids.length; ++i) {
+            if (ids[i] == 7002) cans += amounts[i];
+            if (ids[i] == 7003) buckets += amounts[i];
+        }
+        if (cans != 0) _moveTools(from, to, 7002, cans);
+        if (buckets != 0) _moveTools(from, to, 7003, buckets);
+    }
+
+    function _moveTools(address from, address to, uint256 id, uint256 units) private {
+        ToolQueue storage src = queues[from][id];
+        if (src.worn == 0) return;
+        ToolQueue storage dest = queues[to][id];
+        uint256 start = src.first;
+        // burnHeld destroys the newest units so a store buyback burns exactly
+        // the purchased stock, leaving any earlier inventory intact.
+        if (to == address(0) && msg.sender == from) start += balanceOf(from, id);
+        else src.first += units;
+        uint256 append = to == address(0) ? 0 : dest.first + balanceOf(to, id) - units;
+        for (uint256 i; i < units && src.worn != 0; ++i) {
+            uint256 spent = src.spent[start + i];
+            if (spent == 0) continue;
+            delete src.spent[start + i];
+            --src.worn;
+            if (to != address(0)) {
+                dest.spent[append + i] = spent;
+                ++dest.worn;
+            }
+        }
     }
 }

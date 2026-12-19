@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { hexlify, parseEther, randomBytes } from 'ethers'
-import { chains, files, genesisInput, check, network, deployContracts, verifyLive } from './deploy-core.mjs'
+import { chains, files, genesisInput, check, network, deployContracts, verifyLive, roundSpeed, fundingPlan } from './deploy-core.mjs'
 export { chains, network }
 export function catalog(local) {
   const names = { ...files, Wrapper: local ? 'LocalWrapper' : 'IVRFV2PlusWrapper' }
@@ -51,9 +51,13 @@ export async function deployRound(signer, profile, tag, options = {}) {
   const provider = signer.provider
   const path = directory(profile, tag, options.root)
   const local = profile === 'local'
+  const speed = roundSpeed(options.speed ?? process.env.BLOCKSHIRE_SPEED)
   const budget = local ? parseEther('0.00001') : options.budget
   const maxFee = local ? 1000000000n : options.maxFee
-  check(budget >= maxFee && maxFee > 0n, 'Supply a positive per-request limit and sufficient VRF budget')
+  const {minimum,covered,shortfall} = fundingPlan(budget,maxFee)
+  options.log?.('Game speed '+speed+'× locked for this round')
+  if (shortfall) (options.log ?? console.warn)('The VRF budget covers only '+covered+
+    ' of 39 Genesis draws at the fee cap. Reserve at least '+minimum+' wei for all 39. Wildlife draws and gas are extra.')
   await network(provider, profile)
   const deployer = await signer.getAddress()
   check(await provider.getBalance(deployer) > budget, 'Insufficient test ETH for budget plus gas')
@@ -66,7 +70,7 @@ export async function deployRound(signer, profile, tag, options = {}) {
   const a = {}
   const receipts = []
   const roundId = hexlify(randomBytes(32))
-  const m = { ...config,schema: 1, chainId: chains[profile], profile, tag, roundId, deployer,
+  const m = { ...config,schema: 1, chainId: chains[profile], profile, tag, roundId, deployer, speed,
     created: new Date().toISOString(), randomness: local ? 'local-simulation' : 'chainlink-v2.5-native',
     budgetWei: budget.toString(), maxFeeWei: maxFee.toString(), addresses: a, receipts,
     buildSha256: hash(JSON.stringify(Object.entries(artifacts).map(([k,v]) => [k, v.bytecode.object]))),

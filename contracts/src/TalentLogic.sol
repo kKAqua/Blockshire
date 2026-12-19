@@ -19,7 +19,12 @@ interface IHeldPets {
 /// @notice Conditional effects 9..15. Resolve from the same historical revision as the
 /// six basic fields. Only the paired Homestead can commit a harvest roll.
 contract TalentLogic {
-    Homestead public immutable home = Homestead(msg.sender);
+    Homestead public immutable home;
+
+    constructor(Homestead farm) {
+        home = farm;
+    }
+
     error InvalidCategory();
 
     function specialAt(Traits.Category c, uint32 g, uint256 id, uint64 version)
@@ -115,6 +120,7 @@ contract TalentLogic {
         nightRate = dayRate + t[3];
     }
 
+    /// @dev Both height and p.lastBlock come from the same game clock as the day/night epoch.
     function settle(address player, uint64 version, uint8 crop, Growth.Plot memory p, uint64 height)
         external
         view

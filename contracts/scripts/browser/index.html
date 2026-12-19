@@ -18,25 +18,28 @@ button:not(:disabled):hover{background:#174736;color:white}button:disabled{color
 ol{padding-left:25px;margin-bottom:0}li{padding:7px 4px;border-top:1px solid #edf1eb}li span{float:right;color:#587566;font-size:14px}
 li.done span{color:#12764a}li.current{color:#9c4614;font-weight:600}li.current span{color:inherit}li code{display:block;line-height:1.3;margin-top:6px;font-size:12px}
 #fund{margin:16px 0 10px}.sub{font-size:13px;margin-top:7px}a{color:#125e46}
+#coverage.warn{background:#fff1dd;color:#833713;border-left:4px solid #a54e21;padding:10px 14px}
 </style>
 <main>
-<header><b>Blockshire</b><span class="chip">Base Sepolia · 84532 · v4</span></header>
+<header><b>Blockshire</b><span class="chip">Base Sepolia · 84532 · QA-002</span></header>
 <h1 id="heading">部署测试轮次 <span id="tag"></span></h1>
-<p class="muted" id="summary">17 笔交易，由 Chrome 钱包逐笔确认。这个页面不接收私钥、助记词或密码。</p>
+<p class="muted" id="summary">21 笔交易，由 Chrome 钱包逐笔确认。这个页面不接收私钥、助记词或密码。</p>
+<p><strong id="speed"></strong> · 部署后无法更改本轮游戏速度。</p>
 <section class="card">
 <h2>部署钱包与初始管理权限</h2>
 <code id="owner"></code>
 <div class="row" style="margin:14px 0 8px"><label style="min-width:215px">选择钱包扩展<select id="wallet" disabled><option>正在查找钱包…</option></select></label><button class="link" id="scan" disabled>重新检测</button></div>
 <p id="metrics" class="muted sub">连接后检查地址、网络、余额和 Chainlink VRF 报价。</p>
 <div class="row"><button id="connect" disabled>连接钱包并检查</button><button id="recheck" disabled>检查已有连接</button><a class="link" href="abi.json" download>下载 ABI</a></div>
-<div class="row" id="fund"><label>随机数预算（测试 ETH）<input id="budget" inputmode="decimal" value="0.001"></label>
+<div class="row" id="fund"><label>随机数预算（测试 ETH）<input id="budget" inputmode="decimal" value="0.0039"></label>
 <label>单次请求上限（测试 ETH）<input id="cap" inputmode="decimal" value="0.0001"></label></div>
-<p class="sub muted">交易 Gas 另计。仅第 15 笔向本轮随机数合约拨款。最后两笔开放模拟币入场，激活不限人数，创世角色、房屋、农场各限 13 份，每钱包每类仅一次，任何人均可领取测试币。</p>
+<p id="coverage" class="sub" role="status"></p>
+<p class="sub muted">宠物随机数和交易 Gas 另计。仅第 19 笔向本轮随机数合约拨款。最后两笔开放模拟币入场，激活不限人数，创世角色、房屋、农场各限 13 份，每钱包每类仅一次，任何人均可领取测试币。</p>
 <div class="row"><button id="start" disabled>开始逐笔签名</button><button id="save" disabled>下载进度</button></div>
 </section>
 <p role="status" id="status">正在检查本地部署包… 若此提示一直不变，请用 Chrome 打开 http://127.0.0.1:18765/ ，并确认本地服务仍在运行。</p>
 <section class="card"><a href="/plan.json" download>下载并核对 Genesis 配置</a><code id="genesis"></code></section>
-<section class="card"><div class="row"><h2>交易记录</h2><small id="count">0 / 17</small></div><ol id="steps"></ol></section>
+<section class="card"><div class="row"><h2>交易记录</h2><small id="count">0 / 21</small></div><ol id="steps"></ol></section>
 <p class="sub muted">签名期间请保持页面开启，勿切换账户或发送其他交易。已确认的交易不会因关闭页面而撤销。部署后保存清单，合约地址和交易哈希可用于链上核验。</p>
 <small>构建指纹 SHA-256</small><br><code id="build"></code>
 </main>

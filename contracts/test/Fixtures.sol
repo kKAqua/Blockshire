@@ -11,6 +11,10 @@ interface IRandomConsumer {
     function fulfill(uint256 id, uint256 word) external;
 }
 
+interface FactoryVM {
+    function deployCode(string calldata artifact, bytes calldata args) external returns (address);
+}
+
 contract MockDollar is ERC20 {
     constructor(string memory ticker) ERC20("Blockshire mock dollar", ticker) {}
 
@@ -25,6 +29,10 @@ contract MockDollar is ERC20 {
 
 /// @dev Local fixture only. Tests choose exact values for boundary coverage.
 contract MockSource is EngineFactory, IRandomSource {
+    FactoryVM private constant vm = FactoryVM(address(uint160(uint256(keccak256("hevm cheat code")))));
+
+    constructor() EngineFactory(vm.deployCode("RoundFactory.sol:RoundFactory", "")) {}
+
     mapping(address => mapping(uint256 => bool)) public requested;
 
     mapping(address => mapping(uint256 => uint256)) public deliveriesRequested;

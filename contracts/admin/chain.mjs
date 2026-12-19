@@ -9,6 +9,7 @@ import {
   key,
   groups,
   managed,
+  pauseModules,
   vaults,
   identity,
   unique,
@@ -30,11 +31,14 @@ const allowed = {
   TalentBook: ['editRaceChecked', 'editDesignChecked'],
   MintController: ['configureChecked', 'mintStock'],
   OfficialStore: ['listChecked', 'setPriceChecked', 'setBudgetChecked'],
+  NpcBoard: ['addNpc', 'editNpc', 'removeNpc', 'setBudgets'],
+  RoundPolicy: ['setPaused'],
   Genesis: ['setBaseURI', 'setPrice'],
   Treasury: ['withdraw'],
   ...Object.fromEntries(vaults.map((k) => [k, ['forward']])),
 }
-const role = (target) => (['Genesis', 'Treasury'].includes(target) ? target : 'Homestead')
+const role = (target) =>
+  target === 'RoundPolicy' || target === 'Genesis' ? 'Genesis' : target === 'Treasury' ? 'Treasury' : 'Homestead'
 const plain = (x) => JSON.parse(readable(x.toObject(true)))
 const hash = (types, args) => keccak256(AbiCoder.defaultAbiCoder().encode(types, args))
 const isZero = (x) => x === ZeroAddress
@@ -127,6 +131,8 @@ function index(s, logs, contracts, addresses) {
       )
     if (
       cash ||
+      contract === 'RoundPolicy' ||
+      (contract === 'NpcBoard' && ['NpcChanged', 'NpcRemoved', 'BudgetsChanged'].includes(name)) ||
       [
         'Registered',
         'Configured',
@@ -214,6 +220,31 @@ function index(s, logs, contracts, addresses) {
   s.history.reverse()
 }
 
+async function readBudget(board, account, at) {
+  const [paid, room] = await Promise.all([board.budget(account, at), board.availability(account, at)])
+  const [utcDay, globalLimit, walletLimit, globalSpent, walletSpent] = Array.from(paid, String)
+  const [globalReserved, walletReserved, globalAvailable, walletAvailable] = Array.from(room, String)
+  return { utcDay, globalLimit, walletLimit, globalSpent, walletSpent,
+    globalReserved, walletReserved, globalAvailable, walletAvailable }
+}
+
+// IDs are never reused. Removed rows have an empty name, so the visible list
+// cannot be used to predict the next ID. Bound concurrent requests per batch.
+async function readNpcs(board, count, at) {
+  const rows = []
+  for (let first = 1; first <= count; first += 12) {
+    const batch = await Promise.all(
+      Array.from({ length: Math.min(count - first + 1, 12) }, async (_, i) => {
+        const id = first + i
+        const [name, art, categories, actions, enabled] = await board.npcs(id, at)
+        return { id, name, art, categories: Number(categories), actions: Number(actions), enabled }
+      }),
+    )
+    rows.push(...batch.filter((x) => x.name))
+  }
+  return rows
+}
+
 export async function snapshot(data, m, p, c, account) {
   const a = m.addresses,
     s = initial(data, m.genesis)
@@ -235,6 +266,8 @@ export async function snapshot(data, m, p, c, account) {
         'AttributeRegistry',
         'TalentBook',
         'OfficialStore',
+        'NpcBoard',
+        'RoundPolicy',
         'Seed',
         'Treasury',
         'MockUSDC',
@@ -248,7 +281,7 @@ export async function snapshot(data, m, p, c, account) {
   s.block = blockTag
   s.account = account
   s.owners = {}
-  const [wallets, supply, reserve, treasury, usdc, usdt, revision, day, seats] = await Promise.all([
+  const [wallets, supply, reserve, treasury, usdc, usdt, revision, tick, seats, speed, count, questBudget, vrf, outstanding] = await Promise.all([
     c.Genesis.admitted(at),
     c.Seed.totalSupply(at),
     c.Seed.balanceOf(a.BuybackTreasury, at),
@@ -256,9 +289,21 @@ export async function snapshot(data, m, p, c, account) {
     c.MockUSDC.balanceOf(a.Treasury, at),
     c.MockUSDT.balanceOf(a.Treasury, at),
     c.TalentBook.revision(at),
-    c.Homestead.calendarAt(blockTag, at),
+    c.Homestead.gameTick(at),
     c.Genesis.seatsLeft(at),
+    c.RoundPolicy.speed(at),
+    c.NpcBoard.npcCount(at),
+    readBudget(c.NpcBoard, account, at),
+    c.RoundRandomness.reserveStatus(at),
+    c.RoundRandomness.outstanding(at),
   ])
+  const day = await c.Homestead.calendarAt(tick, at)
+  s.tick = String(tick)
+  s.speed = Number(speed)
+  s.npcCount = Number(count)
+  s.questBudget = questBudget
+  s.vrf = { balance: String(vrf[0]), atCap: String(vrf[1]), outstanding: String(outstanding) }
+  s.paused = {}
   s.totals = {
     wallets: String(wallets),
     seed: String(supply),
@@ -273,6 +318,10 @@ export async function snapshot(data, m, p, c, account) {
   s.free = [String(seats)]
   check(BigInt(s.history.filter((e) => e.event === 'TalentChanged').length) >= revision, '天赋事件记录不完整')
   await Promise.all([
+    readNpcs(c.NpcBoard, s.npcCount, at).then((rows) => { s.npcs = rows }),
+    ...pauseModules.map(async ([id]) => {
+      s.paused[id] = await c.RoundPolicy.paused(id, at)
+    }),
     ...['Genesis', 'Homestead', 'Treasury'].map(async (n) => {
       s.owners[n] = await c[n].owner(at)
     }),
@@ -309,7 +358,9 @@ export async function openRound(wallet, data, m, account) {
     ['local', 'sepolia'].includes(m.profile) &&
       m.chainId === (m.profile === 'local' ? 31337 : 84532) &&
       m.schema === 1 &&
-      m.addresses?.TalentBook,
+      m.addresses?.TalentBook &&
+      m.addresses.NpcBoard &&
+      m.addresses.RoundPolicy,
     '仅支持新版 QA-002 部署清单',
   )
   account = addr(account)
@@ -359,6 +410,14 @@ export async function openRound(wallet, data, m, account) {
         const [id] = op.args,
           reg = c.AttributeRegistry
         const context = async (at) => {
+          if (op.method === 'setPaused') return c.RoundPolicy.paused(id, at)
+          if (op.method === 'addNpc') return c.NpcBoard.npcCount(at)
+          if (op.method === 'editNpc' || op.method === 'removeNpc') return c.NpcBoard.npcs(id, at)
+          if (op.method === 'setBudgets') {
+            // Payouts and UTC rollover may change usage without changing the configured limits.
+            const { globalLimit, walletLimit } = await readBudget(c.NpcBoard, account, at)
+            return [globalLimit, walletLimit]
+          }
           if (op.method === 'setPrice') return c.Genesis.quotes(id, at)
           if (op.method === 'setBaseURI') return c.Genesis.baseURI(id, at)
           if (op.method === 'setGeneration' || op.method === 'setDesignCapacity') {
@@ -419,6 +478,7 @@ export async function openRound(wallet, data, m, account) {
       manifest: normalized,
       account,
       reload,
+      questBudget: (player, blockTag) => readBudget(c.NpcBoard, addr(player), { blockTag }),
       prepare,
       send,
       detail,

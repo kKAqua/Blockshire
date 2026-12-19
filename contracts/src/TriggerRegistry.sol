@@ -118,7 +118,8 @@ contract TriggerRegistry {
                 || (lastMint != 0 && block.number < lastMint + r.cooldown)
         ) return false;
         if (r.seasons != 0 || r.phases != 0 || r.daylight != 0 || r.worldDay != 0) {
-            WorldClock.Calendar memory cal = home.calendarAt(block.number);
+            // Calendar predicates follow the round speed. The mint limits above use native blocks.
+            WorldClock.Calendar memory cal = home.calendarAt(home.gameTick());
             if (
                 cal.dayIndex < r.worldDay || !_allows(r.seasons, uint8(cal.season))
                     || !_allows(r.daylight, cal.night ? 1 : 0) || !_allows(r.phases, cal.phase)

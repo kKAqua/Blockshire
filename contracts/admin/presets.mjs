@@ -17,7 +17,7 @@ export const hints = [
   '仅热带标签，与农场气候无关',
   '播种时锁定概率。存活且有产量才额外收获 1 份。',
   '基础遭遇率 20%，侦察时锁定，最高 100%。不改变物种权重。',
-  '每 900 区块中仅后 450 区块加速，跨昼夜分段结算。',
+  '每 900 个游戏刻仅后 450 刻加速，跨昼夜分段结算。',
   '仅花卉标签，可叠加寒带等标签。',
   '减少水壶与水桶每次成功使用的损耗，保留小数。',
   '仅寒带标签，与农场气候无关。',
@@ -106,7 +106,7 @@ export function mechanics(s, r) {
       facts.push(
         ['栖息地', regions[Math.floor((id - 1) / 5)] + ' · ' + tierNames[tier]],
         ['驯服材料', crop(petCrops[id - 1]) + ' × ' + [5, 10, 15, 30, 50][tier] + extra],
-        ['基础驯服率', [80, 50, 30, 15, 5][tier] + '% · ' + [900, 600, 450, 300, 150][tier] + ' 区块内投喂'],
+        ['基础驯服率', [80, 50, 30, 15, 5][tier] + '% · ' + [900, 600, 450, 300, 150][tier] + ' 个游戏刻内投喂'],
         ['生效方式', '持有即生效，跟随选择不影响加成'],
         ['官方回购价', price],
       )
@@ -121,7 +121,7 @@ export function mechanics(s, r) {
           effects[allFields.indexOf(k)],
           p.cropTags.flatMap((v, i) => (v & mask ? [crop(i)] : [])).join('、') || '暂无对应作物',
         ])
-    if (b.nightGrowth) facts.push(['生效区间', '每个游戏日第 450–899 区块，跨日按实际夜间区块累计'])
+    if (b.nightGrowth) facts.push(['生效区间', '每个游戏日第 450–899 刻，跨日按实际夜间刻数累计'])
     if (b.luckyHarvest)
       facts.push(['幸运收获', '播种锁定，存活且有产量时有 ' + pct(b.luckyHarvest) + ' 概率多收 1 份'])
     if (b.encounter) facts.push(['遭遇概率', '20% → ' + boost(2000, b.encounter) + ' · 侦察时锁定'])
@@ -148,9 +148,9 @@ export function mechanics(s, r) {
       facts: [
         ['购买', x.seedCost + ' SEED / 份'],
         ['作物标签', tagText(p.cropTags[i])],
-        ['供水', x.waterDays * 24 + ' 小时 · 每区块消耗 ' + 84 / x.waterDays],
-        ['基础周期', x.baseBlocks.toLocaleString('en-US') + ' 区块'],
-        ['地区区块数', durations(x, x.baseBlocks)],
+        ['供水', '常速 ' + x.waterDays * 24 + ' 小时 · 每刻消耗 ' + 84 / x.waterDays],
+        ['基础周期', x.baseBlocks.toLocaleString('en-US') + ' 个游戏刻'],
+        ['地区周期 · 刻', durations(x, x.baseBlocks)],
       ],
     }
   }
@@ -160,9 +160,9 @@ export function mechanics(s, r) {
       value: '产出' + name(id + 1000) + ' · 基础 1 份',
       facts: [
         ['购买', x.cost + ' SEED / 只'],
-        ['基础投喂', crop(x.food) + ' × ' + x.amount + ' · ' + x.feedHours + ' 小时照料间隔'],
-        ['水槽耗水', '每只每区块 ' + p.thirst[i]],
-        ['地区区块数', durations(x, x.blocks)],
+        ['基础投喂', crop(x.food) + ' × ' + x.amount + ' · 常速 ' + x.feedHours + ' 小时照料间隔'],
+        ['水槽耗水', '每只每刻 ' + p.thirst[i]],
+        ['地区周期 · 刻', durations(x, x.blocks)],
       ],
     }
   }
@@ -193,7 +193,7 @@ export function mechanics(s, r) {
       facts: [
         ['合成配方', fert ? '鸡蛋 × 2 或牛奶 × 1' : '小麦 × 2 或玉米 × 1'],
         ['使用限制', fert ? '每次种植限用 1 份' : '每轮限用 1 份，仍需基础投喂'],
-        ['获取方式', '仅限加工铺合成，每次产出 1 份'],
+        ['获取方式', '在支持合成的 NPC 处每次合成 1 份，或购买官方在售库存'],
       ],
     }
   }
@@ -210,9 +210,9 @@ export function mechanics(s, r) {
           can ? '首次浇水' : '蓄水方式',
           can ? '增加 ' + pct(p.wateringBps) + ' 作物进度' : '每栏共用 1 槽，共 3 槽',
         ],
-        ['使用限制', '剩余次数用完后可再次取水'],
-        ['工具耐久', '100 点，每次成功使用消耗 1 点，可免费维护'],
-        ['获取方式', '每个激活钱包免费领 1 次，可重复使用'],
+        ['使用限制', '本次水量用完仍有耐久时可再次取水'],
+        ['工具耐久', '100 点，通常可用 100 次，减损天赋可延长寿命。耐久耗尽即销毁，不可维修'],
+        ['获取方式', '激活后每种可免费领取 1 次。加工铺新购按官方售价 ' + units(r.price.sale) + ' SEED / 件'],
       ],
     }
   }

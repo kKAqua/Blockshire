@@ -2,6 +2,28 @@ import { Contract, ContractFactory, Interface, keccak256, ZeroAddress } from 'et
 
 export const chains = { local: 31337, sepolia: 84532 }
 export const wrapper = '0x7a1BaC17Ccc5b313516C5E16fb24f7659aA5ebed'
+export const publicActions = ['RoundFactory','RoundRandomness','MockUSDC','MockUSDT','Genesis','prepareGenesis','finalizeGenesis','Homestead','linkHomestead','Wildlife',
+  'linkWildlife','bind','Marketplace','MintController','bindEconomy','RoundPolicy','NpcBoard','configureRound','fund','open MockUSDC','open MockUSDT']
+export const fundIndex = publicActions.indexOf('fund')
+const pending = (count,action) => count <= publicActions.indexOf(action)
+export function creationGasLimit(estimate) {
+  const limit = 16_777_216n
+  check(estimate > 0n && estimate <= limit, 'Creation gas estimate outside 1–16,777,216')
+  const padded = (estimate * 112n + 99n) / 100n
+  return padded < limit ? padded : limit
+}
+export function roundSpeed(value = 1) {
+  check([1,10,100,'1','10','100'].includes(value),'BLOCKSHIRE_SPEED must be 1, 10 or 100')
+  return Number(value)
+}
+export function checkSpeed(m) {
+  check(m.speed === roundSpeed(m.speed),'Invalid or missing round speed')
+}
+export function fundingPlan(budget,cap) {
+  check(cap > 0n && budget >= cap, 'Supply a positive per-request limit and sufficient VRF budget')
+  const minimum = cap * 39n // 13 characters, 13 houses, 13 farms
+  return {minimum,covered:budget / cap,shortfall:budget < minimum ? minimum - budget : 0n}
+}
 export function genesisInput(abi,genesis) {
   check(genesis,'Choose a Genesis configuration with BLOCKSHIRE_GENESIS')
   const data = new Interface(abi).encodeFunctionData('prepare',[genesis])
@@ -16,6 +38,7 @@ const managedFiles = { TalentLogic:'TalentLogic', GenesisPlan:'GenesisPlan',Tale
 const vaults=['CharacterVault','HouseVault','FarmVault','PetVault']
 export const files = {
   ...managedFiles,
+  RoundFactory:'RoundFactory',WorkshopFactory:'Workshop',RoundPolicy:'RoundPolicy',NpcBoard:'NpcBoard',
   AttributeRegistry: 'AttributeRegistry', GameEngine: 'GameEngine',
   RoundRandomness: 'RoundRandomness', Genesis: 'Genesis', Homestead: 'Homestead',
   Wildlife: 'Wildlife', Marketplace: 'Marketplace', Seed: 'GenesisAssets',
@@ -82,7 +105,8 @@ function oldLinks() {
 
 async function codeHashes(provider, addresses, legacy = false, prior = false) {
   const result = {}
-  const keys = Object.keys(files).filter(k=>addresses.TalentLogic || k!=='TalentLogic').filter(k=>addresses.GenesisPlan || !['GenesisPlan','TalentBook'].includes(k)).filter(k=>addresses.MintController || !(k in managedFiles)).filter(n => !prior || !['AttributeRegistry','GameEngine'].includes(n))
+  const keys = Object.keys(files).filter(k=>addresses.RoundPolicy || !['RoundFactory','WorkshopFactory','RoundPolicy','NpcBoard'].includes(k))
+    .filter(k=>addresses.TalentLogic || k!=='TalentLogic').filter(k=>addresses.GenesisPlan || !['GenesisPlan','TalentBook'].includes(k)).filter(k=>addresses.MintController || !(k in managedFiles)).filter(n => !prior || !['AttributeRegistry','GameEngine'].includes(n))
   if (!addresses.Items) {
     for (const k of ['Items','Farm','Workshop']) if(keys.includes(k)) keys.splice(keys.indexOf(k),1)
     keys.push('FarmItems')
@@ -107,6 +131,23 @@ export async function verifyLive(provider, profile, m, abis) {
   check(!legacy || prior,'Inconsistent collection layout')
   const managed=abis.AttributeRegistry?.some(e=>e.name==='bindEconomy')
   check(!!managed===!!a.MintController,'Missing or unexpected economy')
+  const configured=abis.Genesis.some(e=>e.type==='function' && e.name==='configureRound')
+  check(['RoundFactory','WorkshopFactory','RoundPolicy','NpcBoard'].every(name=>
+    configured===!!a[name] && configured===!!abis[name]) && configured===Object.hasOwn(m,'speed'),
+    'Unexpected round policy layout')
+  if(configured) {
+    checkSpeed(m)
+    check(await contract('RoundRandomness').roundFactory()===a.RoundFactory &&
+      await contract('RoundFactory').workshopFactory()===a.WorkshopFactory,'Wrong round factory')
+    const game=contract('Genesis'), policy=contract('RoundPolicy'), board=contract('NpcBoard')
+    check(await game.policy()===a.RoundPolicy && await game.npcBoard()===a.NpcBoard &&
+      await policy.game()===a.Genesis && await board.game()===a.Genesis,'Wrong round policy or NPC board')
+    check(await policy.speed()===BigInt(m.speed),'Round speed mismatch')
+    const home=contract('Homestead'), at={blockTag:await provider.getBlockNumber()}
+    const tick=await policy.gameTick(at), epoch=await home.epochBlock(at)
+    check(tick>=epoch && await home.gameTick(at)===tick && await game.playTime(at)===tick &&
+      await board.currentDay(at)===(tick-epoch)/900n,'Game clock mismatch')
+  }
   const plans=!!abis.Seed.some(e=>e.name==='plan')
   check(plans===!!a.GenesisPlan && plans===!!a.TalentBook,'Unexpected configuration layout')
   if(plans){
@@ -139,6 +180,10 @@ export async function verifyLive(provider, profile, m, abis) {
   if(split){
     check(!(await contract('Farm').tools()) && await contract('Items').tools(), 'Inventory kinds swapped')
     check(await contract('GameEngine').factory()===a.RoundRandomness,'Inventory factory mismatch')
+    if(configured) {
+      const [goods,tools]=await contract('GameEngine').inventories()
+      check(goods===a.Farm && tools===a.Items,'Engine inventories mismatch')
+    }
   }
   const hashes = await codeHashes(provider, a, legacy, prior)
   if (!legacy) {
@@ -165,9 +210,6 @@ export async function verifyLive(provider, profile, m, abis) {
   return m
 }
 
-export const publicActions = ['RoundRandomness','MockUSDC','MockUSDT','Genesis','prepareGenesis','finalizeGenesis','Homestead','linkHomestead','Wildlife',
-  'linkWildlife','bind','Marketplace','MintController','bindEconomy','fund','open MockUSDC','open MockUSDT']
-
 // A wallet can relay administrative calls. Authenticate the expected contract's
 // event and postcondition instead of treating a bundler as the player.
 export async function verifyEffect(action, receipt, m, clients) {
@@ -188,6 +230,8 @@ export async function verifyEffect(action, receipt, m, clients) {
     case 'finalizeGenesis':
       event(clients.plan,'Finalized',[m.genesisDigest])
       check(await clients.plan.finalized(),'Genesis is not finalized')
+      a.GameEngine=await game.engine()
+      check(a.GameEngine!==ZeroAddress,'Missing game engine after finalization')
       break
     case 'linkHomestead':
       event(game,'HomesteadLinked',[a.Homestead])
@@ -204,6 +248,10 @@ export async function verifyEffect(action, receipt, m, clients) {
     case 'bindEconomy':
       event(clients.registry,'EconomyBound',[a.MintController,a.OfficialStore])
       check(await clients.registry.controller()===a.MintController,'Wrong controller')
+      break
+    case 'configureRound':
+      event(game,'RoundConfigured',[a.RoundPolicy,a.NpcBoard])
+      check(await game.policy()===a.RoundPolicy && await game.npcBoard()===a.NpcBoard,'Wrong round binding')
       break
     case 'fund':
       event(relay,'Funded',[deployer,BigInt(m.budgetWei)])
@@ -229,7 +277,7 @@ function confirmed(rec, mined) {
 
 async function gameAddresses(a, game) {
   Object.assign(a,{Seed:await game.seed(),Treasury:await game.treasury(),
-    AttributeRegistry:await game.attributes(),GameEngine:await game.engine()})
+    AttributeRegistry:await game.attributes()})
   a.GenesisPlan=await new Contract(a.Seed,['function plan() view returns(address)'],game.runner).plan()
 }
 async function economyAddresses(a,controller,artifacts,provider) {
@@ -253,12 +301,13 @@ async function homeAddresses(a, home) {
 // Imported addresses are never used to construct a transaction.
 export async function restorePrefix(provider, artifacts, meta, prior, notify=()=>{}) {
   checkPlan(artifacts.GenesisPlan.abi,meta)
+  checkSpeed(meta)
   const records=prior.receipts
   check(meta.profile==='sepolia' && meta.chainId===84532,'Base Sepolia only')
-  for (const k of ['schema','chainId','profile','deployer','tag','buildSha256','abiSha256','genesisDigest']) {
+  for (const k of ['schema','chainId','profile','deployer','tag','buildSha256','abiSha256','genesisDigest','speed']) {
     check(prior[k]===meta[k],'Wrong checkpoint '+k)
   }
-  check(Array.isArray(records) && records.length>=10 && records.length<=17,'Expected 10–17 receipts')
+  check(Array.isArray(records) && records.length>=10 && records.length<=publicActions.length,'Expected 10–21 receipts')
   check(/^0x[0-9a-f]{64}$/.test(prior.roundId),'Invalid round ID')
   check(BigInt(prior.maxFeeWei)>0n && BigInt(prior.budgetWei)>=BigInt(prior.maxFeeWei),'Invalid fee settings')
   await network(provider,'sepolia')
@@ -274,11 +323,12 @@ export async function restorePrefix(provider, artifacts, meta, prior, notify=()=
     const mined=await provider.getTransactionReceipt(rec.hash)
     check(mined && tip>mined.blockNumber,'等待原交易确认，禁止重复发出 '+action)
     const verified=confirmed(rec,mined)
-    if (['RoundRandomness','MockUSDC','MockUSDT','Genesis','Homestead','Wildlife','Marketplace','MintController'].includes(action)) {
+    if (['RoundFactory','RoundRandomness','MockUSDC','MockUSDT','Genesis','Homestead','Wildlife','Marketplace','MintController','RoundPolicy','NpcBoard'].includes(action)) {
       check(mined.from===m.deployer && mined.to===null && mined.contractAddress,'Invalid creation '+action)
       const params={
-        RoundRandomness:[wrapper,roundId,BigInt(maxFeeWei)], MockUSDC:[true], MockUSDT:[false],
-        Genesis:[m.deployer,a.RoundRandomness],Homestead:[m.deployer,a.Seed,a.Treasury,a.Genesis],Wildlife:[a.Homestead,a.RoundRandomness],Marketplace:[a.Genesis],MintController:[a.Genesis]
+        RoundFactory:[],RoundRandomness:[wrapper,roundId,BigInt(maxFeeWei),a.RoundFactory], MockUSDC:[true], MockUSDT:[false],
+        Genesis:[m.deployer,a.RoundRandomness],Homestead:[m.deployer,a.Seed,a.Treasury,a.Genesis],Wildlife:[a.Homestead,a.RoundRandomness],Marketplace:[a.Genesis],MintController:[a.Genesis],
+        RoundPolicy:[a.Genesis,m.speed],NpcBoard:[a.Genesis]
       }[action]
       const artifact=artifacts[action]
       const expected=await new ContractFactory(artifact.abi,artifact.bytecode.object).getDeployTransaction(...params)
@@ -286,6 +336,7 @@ export async function restorePrefix(provider, artifacts, meta, prior, notify=()=
       check(tx && tx.hash===rec.hash && tx.data===expected.data && tx.value===0n &&
         tx.from===m.deployer && tx.to===null && tx.blockHash===mined.blockHash,'Unexpected creation input '+action)
       a[action]=mined.contractAddress
+      if (action==='RoundFactory') a.WorkshopFactory=await new Contract(a[action],artifact.abi,provider).workshopFactory()
       if (action==='RoundRandomness') clients.relay=new Contract(a[action],artifact.abi,provider)
       if (action==='Genesis') {
         clients.game=new Contract(a.Genesis,artifact.abi,provider)
@@ -304,30 +355,36 @@ export async function restorePrefix(provider, artifacts, meta, prior, notify=()=
     m.receipts.push(verified)
   }
   for (const [name,address] of Object.entries(a)) {
-    if(records.length===13 && !prior.addresses[name] && name in managedFiles && name!=='MintController') continue
+    if(records.length===publicActions.indexOf('bindEconomy') && !prior.addresses[name] &&
+      name in managedFiles && name!=='MintController') continue
     check(prior.addresses[name]===address,'Unexpected checkpoint address '+name)
   }
   const {relay,game,home}=clients
-  check(await relay.roundId()===roundId && await relay.maxFee()===BigInt(maxFeeWei),'Wrong relay round')
+  check(await relay.roundId()===roundId && await relay.maxFee()===BigInt(maxFeeWei) &&
+    await relay.roundFactory()===a.RoundFactory,'Wrong relay round')
   const pets=new Contract(a.Wildlife,artifacts.Wildlife.abi,provider)
   check(await game.source()===a.RoundRandomness && await pets.source()===a.RoundRandomness
     && await pets.home()===a.Homestead && await home.admission()===a.Genesis,'Wrong game wiring')
   for(const c of [game,home,relay]) check(await c.owner()===m.deployer,'Unexpected owner')
   await checkRemaining(provider,m,clients)
-  if (records.length===17) {
+  if (records.length>=fundIndex) {
     m.codeHashes=await codeHashes(provider,a)
     await verifyLive(provider,'sepolia',m,Object.fromEntries(Object.entries(artifacts).map(([k,v])=>[k,v.abi])))
   }
   return m
 }
 
-async function checkRemaining(provider,m,{game,relay}) {
+async function checkRemaining(provider,m,{game,relay,registry,home}) {
   const n=m.receipts.length
-  if (n===10) check(await relay.genesis()===ZeroAddress && await relay.wildlife()===ZeroAddress,
+  if (pending(n,'linkWildlife')) check(await home.wildlife()===ZeroAddress,'牧场已绑定，请使用更新的进度记录。')
+  if (pending(n,'bind')) check(await relay.genesis()===ZeroAddress && await relay.wildlife()===ZeroAddress,
     '绑定已经完成，请使用更新的进度记录。')
-  if (n<15) check(await provider.getBalance(m.addresses.RoundRandomness)===0n,'随机数合约已有余额，停止重复拨款。')
+  if(pending(n,'bindEconomy')) check(await registry.controller()===ZeroAddress,'发行机制已绑定，请使用更新的进度记录。')
+  if(pending(n,'configureRound')) check(await game.policy()===ZeroAddress && await game.npcBoard()===ZeroAddress,
+    '轮次配置已绑定，请使用更新的进度记录。')
+  if (n<=fundIndex) check(await provider.getBalance(m.addresses.RoundRandomness)===0n,'随机数合约已有余额，停止重复拨款。')
   for (const [i,name] of ['MockUSDC','MockUSDT'].entries()) {
-    if (n<16+i) check((await game.quotes(m.addresses[name]))[1]===0n,'报价已设置，请使用更新的进度记录。')
+    if (n<=fundIndex+1+i) check((await game.quotes(m.addresses[name]))[1]===0n,'报价已设置，请使用更新的进度记录。')
   }
 }
 
@@ -336,15 +393,16 @@ async function checkRemaining(provider,m,{game,relay}) {
 // The caller saves each transaction hash before waiting for confirmations.
 export async function deployContracts(signer, artifacts, m, options) {
   checkPlan(artifacts.GenesisPlan.abi,m)
+  checkSpeed(m)
   const provider = signer.provider
   const { profile, roundId, deployer, addresses: a, receipts } = m
   const local = profile === 'local'
   const budget = BigInt(m.budgetWei)
   const maxFee = BigInt(m.maxFeeWei)
-  check(budget >= maxFee && maxFee > 0n, 'Invalid funding')
+  fundingPlan(budget,maxFee)
   const resumed = !local && options.verifiedResume===true
   const prefix=receipts.length
-  check(m.chainId===chains[profile] && (resumed ? prefix>=10 && prefix<17 : prefix===0),'Unexpected deployment state')
+  check(m.chainId===chains[profile] && (resumed ? prefix>=10 && prefix<publicActions.length : prefix===0),'Unexpected deployment state')
   const clients={}
   check(await signer.getAddress() === deployer, 'Wrong deployer')
   await network(provider, profile)
@@ -365,6 +423,12 @@ export async function deployContracts(signer, artifacts, m, options) {
   async function create(name, ...args) {
     const artifact = artifacts[name]
     const factory = new ContractFactory(artifact.abi, artifact.bytecode.object, signer)
+    if (!local && provider.estimateGas) {
+      const request = await factory.getDeployTransaction(...args)
+      const estimate = await provider.estimateGas({...request,from:deployer})
+      // Bound the wallet's safety margin so the transaction stays under the chain cap.
+      args.push({gasLimit:creationGasLimit(estimate)})
+    }
     const contract = await factory.deploy(...args)
     a[name] = await contract.getAddress()
     await record(name, contract.deploymentTransaction())
@@ -373,7 +437,9 @@ export async function deployContracts(signer, artifacts, m, options) {
   if (!resumed) {
     if (local) await create('Wrapper')
     else a.Wrapper = wrapper
-    clients.relay=await create('RoundRandomness',a.Wrapper,roundId,maxFee)
+    const factory=await create('RoundFactory')
+    a.WorkshopFactory=await factory.workshopFactory()
+    clients.relay=await create('RoundRandomness',a.Wrapper,roundId,maxFee,a.RoundFactory)
     await create('MockUSDC',true)
     await create('MockUSDT',false)
     clients.game=await create('Genesis',deployer,a.RoundRandomness)
@@ -385,35 +451,39 @@ export async function deployContracts(signer, artifacts, m, options) {
     await homeAddresses(a,clients.home)
     await record('linkHomestead',await clients.game.linkHomestead(a.Homestead))
     await create('Wildlife',a.Homestead,a.RoundRandomness)
-    await record('linkWildlife',await clients.home.linkWildlife(a.Wildlife))
   } else {
     clients.relay=new Contract(a.RoundRandomness,abis.RoundRandomness,signer)
     clients.game=new Contract(a.Genesis,abis.Genesis,signer)
     clients.home=new Contract(a.Homestead,abis.Homestead,signer)
+    clients.registry=new Contract(a.AttributeRegistry,abis.AttributeRegistry,signer)
     await checkRemaining(provider,m,clients)
   }
   const {relay,game}=clients
-  if (prefix<11) await record('bind',await relay.bind(a.Genesis,a.Wildlife))
-  if (prefix<12) await create('Marketplace',a.Genesis)
+  if (pending(prefix,'linkWildlife')) await record('linkWildlife',await clients.home.linkWildlife(a.Wildlife))
+  if (pending(prefix,'bind')) await record('bind',await relay.bind(a.Genesis,a.Wildlife))
+  if (pending(prefix,'Marketplace')) await create('Marketplace',a.Genesis)
   clients.registry=new Contract(a.AttributeRegistry,abis.AttributeRegistry,signer)
-  if(prefix<13){
+  if(pending(prefix,'MintController')){
     const controller=await create('MintController',a.Genesis)
     await economyAddresses(a,controller,artifacts,provider)
     options.save(m)
   }
-  if(prefix<14) await record('bindEconomy',await clients.registry.bindEconomy(a.MintController))
+  if(pending(prefix,'bindEconomy')) await record('bindEconomy',await clients.registry.bindEconomy(a.MintController))
+  if(pending(prefix,'RoundPolicy')) await create('RoundPolicy',a.Genesis,m.speed)
+  if(pending(prefix,'NpcBoard')) await create('NpcBoard',a.Genesis)
+  if(pending(prefix,'configureRound')) await record('configureRound',await game.configureRound(a.RoundPolicy,a.NpcBoard))
   for (const name of ['Genesis', 'Homestead', 'Treasury', 'RoundRandomness']) {
     const owner = await new Contract(a[name], artifacts[name].abi, provider).owner()
     check(owner === deployer, name + ' unexpected initial owner')
   }
   m.codeHashes = await codeHashes(provider, a)
   await verifyLive(provider, profile, m, abis)
-  if (prefix<15) {
+  if (prefix<=fundIndex) {
     if (resumed) check(await provider.getBalance(a.RoundRandomness)===0n,'Relay already funded')
     await record('fund',await signer.sendTransaction({to:a.RoundRandomness,value:budget}))
   }
   for (const [i,name] of ['MockUSDC','MockUSDT'].entries()) {
-    if (prefix<16+i) {
+    if (prefix<=fundIndex+1+i) {
       if (resumed) check((await game.quotes(a[name]))[1]===0n,'Admission already open')
       await record('open '+name,await game.setPrice(a[name],1000000n))
     }

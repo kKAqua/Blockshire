@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {IRoundAccess} from "./IRoundAccess.sol";
+
 import {GenesisPlan} from "./GenesisPlan.sol";
 
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
@@ -107,6 +109,7 @@ abstract contract Tavern is ReentrancyGuard {
     /// @dev Called by Inventory.issue on first issuance and each cumulative threshold crossing.
     /// Reverted receipts roll back this index too. Transfers and burns do not add designs.
     function recordIssue(uint256 item, uint256 total) external {
+        if (IRoundAccess(issuer).npcBoard() != address(0)) return;
         ITavernHome home = ITavernRound(issuer).homestead();
         bool tools = msg.sender == home.items();
         if (!tools && msg.sender != home.farmGoods()) revert NotInventory();
@@ -196,6 +199,7 @@ abstract contract Tavern is ReentrancyGuard {
         view
         returns (uint256 day, uint256 refreshBlock, uint8 completedMask, Request[3] memory requests)
     {
+        if (IRoundAccess(issuer).npcBoard() != address(0)) revert InvalidRequest();
         uint256 dawn;
         (day, dawn, refreshBlock) = _today();
         Deliveries storage done = deliveries[account];
@@ -204,6 +208,7 @@ abstract contract Tavern is ReentrancyGuard {
     }
 
     function deliver(uint256 expectedDay, uint8 slot) external nonReentrant {
+        if (IRoundAccess(issuer).npcBoard() != address(0)) revert InvalidRequest();
         if (!ITavernRound(issuer).active(msg.sender)) revert Inactive();
         (uint256 day, uint256 dawn,) = _today();
         if (expectedDay != day || slot >= 3) revert InvalidRequest();

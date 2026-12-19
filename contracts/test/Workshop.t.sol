@@ -194,12 +194,15 @@ contract WaterTest is WorkshopFixture {
 }
 
 contract SupplyTest is WorkshopFixture {
-    function testNoAdminOrLegacyIssuanceOfProductionAssets() public {
+    function testOfficialStockCannotBypassCategoryOrPlayerIssuanceRoutes() public {
         _open();
         for (uint8 i = 4; i <= 12; ++i) {
-            vm.expectRevert(MintController.Unavailable.selector);
+            if (i == uint8(Traits.Category.Fertilizer)) continue;
+            vm.expectRevert();
             ctrl.mintStock(Traits.Category(i), 1, 7000);
         }
+        ctrl.mintStock(Traits.Category.Fertilizer, 1, 7000);
+        assert(tools.balanceOf(address(shop), 7000) == 1 && tools.balanceOf(ALICE, 7000) == 0);
         vm.startPrank(address(home));
         vm.expectRevert(Inventory.InvalidInventory.selector);
         tools.issue(ALICE, 7001, 1, Inventory.Route.ToolClaim);

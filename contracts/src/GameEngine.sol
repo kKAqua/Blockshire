@@ -6,7 +6,7 @@ import {FarmRules} from "./FarmRules.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {AttributeRegistry} from "./AttributeRegistry.sol";
 import {Traits, IGameEngine} from "./Traits.sol";
-import {Homestead} from "./Homestead.sol";
+import {Homestead, IInventoryFactory} from "./Homestead.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
 
 /// @notice Extension interface for separate gameplay features. No callback into core settlement.
@@ -43,8 +43,16 @@ contract GameEngine is IGameEngine {
     address public immutable factory = msg.sender;
     error UnknownType();
 
+    Inventory private immutable goods;
+    Inventory private immutable toolsInventory;
+
     constructor(AttributeRegistry registry) {
         attributes = registry;
+        (goods, toolsInventory) = IInventoryFactory(msg.sender).createInventories(address(registry.game()));
+    }
+
+    function inventories() external view returns (Inventory, Inventory) {
+        return (goods, toolsInventory);
     }
 
     function inventoryTraits(bool tools, uint256 id) external view returns (Traits.Data memory t) {
@@ -220,6 +228,12 @@ contract GameEngine is IGameEngine {
 /// It receives no permissions on the new engine or its registry.
 abstract contract EngineFactory {
     SeedFactory public immutable seedFactory = new SeedFactory();
+    address public immutable roundFactory;
+
+    constructor(address factory_) {
+        require(factory_.code.length != 0);
+        roundFactory = factory_;
+    }
 
     function createSeed() external returns (Seed) {
         return seedFactory.create(msg.sender);
@@ -228,8 +242,7 @@ abstract contract EngineFactory {
     /// @dev Only the immutable pair returned to the linked Homestead is recognized.
     /// The factory cannot register another pair or issue any assets.
     function createInventories(address game) external returns (Inventory goods, Inventory tools) {
-        goods = new Inventory(game, false);
-        tools = new Inventory(game, true);
+        return IInventoryFactory(roundFactory).createInventories(game);
     }
 
     function createEngine(AttributeRegistry attributes) external returns (GameEngine) {

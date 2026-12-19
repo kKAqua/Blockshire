@@ -21,11 +21,16 @@ interface IPetRecords {
 abstract contract Metadata is ITraitReader {
     using Strings for uint256;
 
-    AttributeRegistry public immutable attributes;
-    GameEngine public immutable engine;
+    // Registry at construction, engine at one-time Genesis finalization.
+    AttributeRegistry public attributes;
+    GameEngine public engine;
 
-    constructor(address factory) {
+    constructor() {
         attributes = new AttributeRegistry();
+    }
+
+    /// @dev Split the code deposit across transactions to fit the per-transaction gas limit.
+    function _createEngine(address factory) internal {
         engine = EngineFactory(factory).createEngine(attributes);
         require(engine.attributes() == attributes);
     }

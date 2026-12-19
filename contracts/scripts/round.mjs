@@ -5,6 +5,7 @@ import { Writable } from 'node:stream'
 import { createInterface } from 'node:readline/promises'
 import { JsonRpcProvider, Wallet, isKeystoreJson, parseEther } from 'ethers'
 import { deployRound, selectRound, directory, json, network, chains } from './rounds.mjs'
+import {roundSpeed} from './deploy-core.mjs'
 
 const usage = 'npm run round -- <deploy|use|verify|prepare> <local|sepolia> <tag>  or  npm run round -- <list|check> <local|sepolia>'
 async function signingWallet(provider) {
@@ -55,7 +56,7 @@ async function run([command,profile,tag,...rest]) {
     if (command === 'prepare') return console.log(await prepare(provider, profile, tag))
     let m
     if (command === 'deploy') {
-      const options = {log: console.log}
+      const options = {log: console.log, speed:roundSpeed(process.env.BLOCKSHIRE_SPEED)}
       if (!local) {
         options.budget = parseEther(process.env.VRF_BUDGET_ETH || '0')
         options.maxFee = parseEther(process.env.VRF_MAX_FEE_ETH || '0')
@@ -69,7 +70,7 @@ async function run([command,profile,tag,...rest]) {
     } else {
       m = await selectRound(provider,profile,tag,command==='use')
     }
-    console.log(command === 'verify' ? 'Verified' : 'Active',profile,m.tag,m.roundId)
+    console.log(command === 'verify' ? 'Verified' : 'Active',profile,m.tag,m.roundId,m.speed ? m.speed+'×' : 'legacy')
     console.log(path.manifest, 'Genesis',m.addresses.Genesis)
   } finally { provider.destroy() }
 }

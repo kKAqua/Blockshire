@@ -7,6 +7,9 @@ import {LocalWrapper} from "./LocalWrapper.sol";
 
 interface RoundVM {
     function deal(address target, uint256 value) external;
+    function deployCode(string calldata artifact, bytes calldata args) external returns (address);
+    function warp(uint256 timestamp) external;
+    function expectEmit(bool, bool, bool, bool, address) external;
     function expectRevert() external;
     function expectRevert(bytes4 reason) external;
     function prank(address sender) external;
@@ -44,6 +47,7 @@ contract RoundRandomnessTest {
     RoundVM constant vm = RoundVM(address(uint160(uint256(keccak256("hevm cheat code")))));
     LocalWrapper wrapper;
     RoundRandomness relay;
+    address factory;
     RoundClient game;
     RoundClient pets;
     bytes32 constant ROUND = keccak256("design-001");
@@ -53,7 +57,9 @@ contract RoundRandomnessTest {
 
     function setUp() public {
         wrapper = new LocalWrapper();
-        relay = new RoundRandomness(address(wrapper), ROUND, 1 gwei);
+        factory = vm.deployCode("RoundFactory.sol:RoundFactory", "");
+        relay = new RoundRandomness(address(wrapper), ROUND, 1 gwei, factory);
+        require(relay.roundFactory() == factory);
         game = new RoundClient(relay);
         pets = new RoundClient(relay);
         relay.bind(address(game), address(pets));
@@ -63,12 +69,58 @@ contract RoundRandomnessTest {
     function testSameLocalIdOutOfOrderAndZeroWord() public {
         game.request(1);
         pets.request(1);
+        require(relay.outstanding() == 2);
         require(relay.vrfId(address(game), 1) == 1 && relay.vrfId(address(pets), 1) == 2);
         wrapper.answer(2, 777);
+        require(relay.outstanding() == 1);
         require(game.calls() == 0 && pets.word() == 777 && pets.lastId() == 1);
         wrapper.answer(1, 0);
+        require(relay.outstanding() == 0);
         require(game.calls() == 1 && game.word() == 0 && game.lastId() == 1);
         require(address(relay).balance == 8 gwei);
+    }
+
+    function testStaleAlertDoesNotReplaceResultOrResetDeadline() public {
+        vm.warp(10_000);
+        game.request(7);
+        uint256 deadline = 10_000 + relay.STALE_AFTER();
+        vm.warp(deadline - 1);
+        game.request(7);
+        require(!relay.stale(1) && relay.outstanding() == 1 && relay.requestedAt(1) == 10_000);
+        vm.expectRevert(RoundRandomness.NotReady.selector);
+        relay.alertStale(1);
+        vm.warp(deadline);
+        require(relay.stale(1) && !relay.stale(2));
+        vm.prank(player);
+        vm.expectEmit(true, true, true, true, address(relay));
+        emit RoundRandomness.Stale(1, RoundRandomness.State.Pending);
+        relay.alertStale(1);
+        vm.expectRevert(RoundRandomness.NotReady.selector);
+        relay.alertStale(1);
+        game.setReject(true);
+        wrapper.answer(1, 0);
+        require(relay.stale(1) && relay.outstanding() == 1 && !relay.deliver(1));
+        game.setReject(false);
+        vm.prank(player);
+        require(relay.deliver(1));
+        require(game.calls() == 1 && game.word() == 0 && !relay.stale(1));
+        require(relay.outstanding() == 0 && wrapper.count() == 1 && address(relay).balance == 9 gwei);
+    }
+
+    function testReserveStatusAndLowBalanceDoNotBlockPaidRequests() public {
+        (uint256 balance, uint256 atCap) = relay.reserveStatus();
+        require(balance == 10 gwei && atCap == 10);
+        relay.refund(9 gwei);
+        vm.expectEmit(true, true, true, true, address(relay));
+        emit RoundRandomness.LowReserve(0);
+        pets.request(1);
+        (balance, atCap) = relay.reserveStatus();
+        require(balance == 0 && atCap == 0);
+        vm.expectRevert(RoundRandomness.OverBudget.selector);
+        game.request(1);
+        require(relay.outstanding() == 1 && relay.requestedAt(2) == 0);
+        wrapper.answer(1, 12);
+        require(relay.outstanding() == 0 && pets.word() == 12);
     }
 
     function testRetryDeliversStoredWordOnceWithoutAnotherFee() public {
@@ -122,7 +174,7 @@ contract RoundRandomnessTest {
     }
 
     function testFeeCapAndCrossRoundBinding() public {
-        RoundRandomness other = new RoundRandomness(address(wrapper), keccak256("design-002"), 1);
+        RoundRandomness other = new RoundRandomness(address(wrapper), keccak256("design-002"), 1, factory);
         RoundClient a = new RoundClient(other);
         RoundClient b = new RoundClient(other);
         vm.expectRevert(RoundRandomness.InvalidSetup.selector);
@@ -138,7 +190,7 @@ contract RoundRandomnessTest {
     }
 
     function testTwoRoundsDoNotShareResults() public {
-        RoundRandomness other = new RoundRandomness(address(wrapper), keccak256("design-002"), 1 gwei);
+        RoundRandomness other = new RoundRandomness(address(wrapper), keccak256("design-002"), 1 gwei, factory);
         RoundClient a = new RoundClient(other);
         RoundClient b = new RoundClient(other);
         other.bind(address(a), address(b));
@@ -153,14 +205,14 @@ contract RoundRandomnessTest {
     function testNetworkGuards() public {
         vm.chainId(84532);
         vm.expectRevert(RoundRandomness.InvalidNetwork.selector);
-        new RoundRandomness(address(wrapper), ROUND, 1 gwei);
+        new RoundRandomness(address(wrapper), ROUND, 1 gwei, factory);
         vm.expectRevert();
         new LocalWrapper();
         vm.chainId(1);
         vm.expectRevert(TestDollar.TestNetworksOnly.selector);
         new TestDollar(true);
         vm.expectRevert(RoundRandomness.InvalidNetwork.selector);
-        new RoundRandomness(address(wrapper), ROUND, 1 gwei);
+        new RoundRandomness(address(wrapper), ROUND, 1 gwei, factory);
     }
 
     function testFaucetPerWalletTokenAndRound() public {

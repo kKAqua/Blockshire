@@ -1,5 +1,11 @@
 # Blockshire
 
+## QA-002 · RC1 合约候选版
+
+[操作说明](contracts/RC1.zh-CN.md) · [NPC 合约](contracts/src/NpcBoard.sol) · [管理后台和玩家任务板](contracts/admin/README.md) · [部署与恢复](contracts/ROUNDS.md)
+
+本分支用于 QA-002 新轮次的验证，尚未在 Base Sepolia 部署。合约支持全部 NFT 类别的官方库存铸造、基础工具耐久与补购、NPC 业务分配、每日委托、按模块暂停和固定测试倍率。[原游戏链接](https://kkaqua.github.io/Blockshire/)继续使用原版本。
+
 像素风全链农场养成游戏。  
 A pixel-art, fully on-chain farming game.
 

@@ -2,18 +2,28 @@
 import { Contract, parseEther } from 'ethers'
 import { join } from 'node:path'
 import { directory, json, selectRound } from './rounds.mjs'
+import { roundSpeed } from './deploy-core.mjs'
 
-// On a fresh local chain, choose a clear forecast at the first maturity block
+// Local Anvil only. Mining more L2 blocks at one timestamp no longer advances production.
+export async function advanceTicks(provider,ticks,speed) {
+  const scale=BigInt(roundSpeed(speed))
+  if (ticks<=0n) return
+  const latest=await provider.send('eth_getBlockByNumber',['latest',false])
+  const next=BigInt(latest.timestamp)+(ticks*2n+scale-1n)/scale
+  await provider.send('evm_setNextBlockTimestamp',['0x'+next.toString(16)])
+  await provider.send('evm_mine',[])
+}
+
+// On a fresh local chain, choose a clear forecast at the first maturity tick
 // so the tutorial always has the advertised three wheat without modifying state.
-export async function alignClearMaturity(provider,home,duration) {
-  const tip=BigInt(await provider.send('eth_blockNumber',[]))
+export async function alignClearMaturity(provider,home,duration,speed) {
+  const tip=await home.gameTick()
   const epoch=await home.epochBlock()
   const first=(tip+duration-epoch)/900n+1n
   for(let day=first;day<first+360n;day++) {
     if(await home.weatherForDay(1,day)!==0n) continue
     const start=epoch+day*900n+100n-duration
-    const delta=start-tip-1n
-    if(delta>0n) await provider.send('anvil_mine',['0x'+delta.toString(16)])
+    await advanceTicks(provider,start-tip,speed)
     return
   }
   throw Error('No clear forecast found')
@@ -67,12 +77,12 @@ export async function prepare(provider, profile, tag, root) {
   }
   await send(craft.fillTrough(0))
   const duration=await home.duration(0,1)
-  await alignClearMaturity(provider,home,(duration*100n+104n)/105n)
+  await alignClearMaturity(provider,home,(duration*100n+104n)/105n,m.speed)
   await send(home.plant(0,0))
   await send(home.plant(1,0))
   await send(home.plant(4,0))
   // This advances the entire shared local chain, including older rounds.
-  await provider.send('anvil_mine',['0x' + (await home.duration(0,1)).toString(16)])
+  await advanceTicks(provider,duration,m.speed)
   await send(home.harvest(0))
   await send(home.harvest(4))
   await send(at('Seed').approve(a.Wildlife,parseEther('40')))
@@ -81,11 +91,11 @@ export async function prepare(provider, profile, tag, root) {
     await send(ranch.stableAnimalAt(0,pos,0))
   }
   // Top up immediately before production after the long wheat cycle.
-  await alignClearMaturity(provider,home,240n)
+  await alignClearMaturity(provider,home,240n,m.speed)
   await send(craft.drawWater(7003))
   await send(craft.fillTrough(0))
   for (const pos of [0,1]) await send(ranch.feedAnimalAt(0,pos))
-  await provider.send('anvil_mine',['0xf0'])
+  await advanceTicks(provider,240n,m.speed)
   for (const pos of [0,1]) await send(ranch.collectAt(0,pos))
   await send(craft.craft(6000))
   await send(home.plant(2,0))

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {IRoundAccess, IBoard} from "./IRoundAccess.sol";
+
 import {GenesisPlan} from "./GenesisPlan.sol";
 
 import {SafeERC20, IERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
@@ -11,8 +13,17 @@ import {Growth} from "./Growth.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
 import {WorldClock} from "./WorldClock.sol";
 
+interface ITalentLogicFactory {
+    function createTalentLogic() external returns (TalentLogic);
+}
+
 interface IInventoryFactory {
+    function roundFactory() external view returns (address);
     function createInventories(address game) external returns (Inventory goods, Inventory tools);
+}
+
+interface IEngineInventory {
+    function inventories() external view returns (Inventory, Inventory);
 }
 
 interface ICare {
@@ -28,7 +39,7 @@ interface IWildlife {
 }
 
 contract Homestead is WorldClock {
-    TalentLogic public immutable talentLogic;
+    TalentLogic public talentLogic;
     IWildlife public wildlife;
     mapping(address => mapping(uint256 => uint256)) public harvests;
     event WildlifeLinked(address indexed module);
@@ -77,8 +88,9 @@ contract Homestead is WorldClock {
 
     IERC20 public immutable currency;
     address public immutable shop;
-    Inventory public immutable farmGoods;
-    Inventory public immutable items;
+    // Set only in the constructor. Storage-backed links avoid repeating addresses in runtime code.
+    Inventory public farmGoods;
+    Inventory public items;
 
     struct Bed {
         Growth.Plot clock;
@@ -120,10 +132,12 @@ contract Homestead is WorldClock {
     event Redeemed(address indexed player, uint8 indexed crop, uint256 units, uint256 proceeds);
 
     constructor(address admin, Seed token, address shopTreasury, address game) AssetRegistry(admin, game) {
-        talentLogic = new TalentLogic();
+        IInventoryFactory factory = IInventoryFactory(engine.factory());
+        talentLogic = ITalentLogicFactory(factory.roundFactory()).createTalentLogic();
+        require(address(talentLogic.home()) == address(this));
         currency = token;
         shop = shopTreasury;
-        (farmGoods, items) = IInventoryFactory(engine.factory()).createInventories(game);
+        (farmGoods, items) = IEngineInventory(address(engine)).inventories();
         for (uint8 i; i < 16; ++i) {
             crops[i] = plan.crop(i);
         }
@@ -140,7 +154,7 @@ contract Homestead is WorldClock {
     }
 
     /// @dev The linked Workshop authenticates the caller and selects the recipe.
-    /// Minted quantities are fixed to one. No wildcard admin path for Genesis inventory.
+    /// Minted quantities are fixed to one.
     function makeSupply(address player, uint256 output, uint256 input, uint256 amount) external nonReentrant {
         if (msg.sender != address(wildlife.workshop()) || output < 7000 || output > 7003 || !admission.active(player)) {
             revert InvalidModule();
@@ -155,11 +169,14 @@ contract Homestead is WorldClock {
     }
 
     function controllerItem(address recipient, uint256 id) external nonReentrant {
-        if (msg.sender != attributes.controller() || attributes.itemGeneration(id) < 2) revert InvalidModule();
-        items.issue(recipient, id, 1, Inventory.Route.LaterItem);
+        if (msg.sender != attributes.controller()) revert InvalidModule();
+        (id < 7000 ? farmGoods : items).issue(
+            recipient, id, 1, id > 7003 ? Inventory.Route.LaterItem : Inventory.Route.OfficialStock
+        );
     }
 
     function buy(uint256 item, uint256 units) external playing nonReentrant {
+        IRoundAccess(address(admission)).checkOpen(4);
         if (units == 0) revert InvalidQuantity();
         if (item < 3000 || item > 3015) revert InvalidCrop();
         uint256 price = uint256(crops[(item - 3000).toUint8()].seedCost) * 1 ether;
@@ -185,10 +202,11 @@ contract Homestead is WorldClock {
         if (bed.clock.duration != 0) revert Occupied();
         uint64 target = duration(crop, _climate(msg.sender));
         farmGoods.consume(msg.sender, 3000 + uint256(crop), 1);
-        bed.clock = Growth.Plot(block.number.toUint64(), target, 0);
+        uint64 tick = gameTick().toUint64();
+        bed.clock = Growth.Plot(tick, target, 0);
         bed.crop = crop;
         bed.talentVersion = attributes.talentRevision();
-        bed.plantedAt = bed.hydratedAt = bed.checkedAt = block.number.toUint64();
+        bed.plantedAt = bed.hydratedAt = bed.checkedAt = tick;
         bed.lucky = talentLogic.lucky(msg.sender, bed.talentVersion);
         planted[msg.sender]++;
         emit Planted(msg.sender, plot, crop, target);
@@ -216,14 +234,13 @@ contract Homestead is WorldClock {
         return engine.activeEffects(player);
     }
 
-    // Lock the first maturity block exactly, including when the interval is settled late.
-    function _settleBed(Bed memory bed, address player) private view returns (Bed memory, bool) {
-        uint64 height = block.number.toUint64();
+    // Lock the first maturity tick exactly, including when the interval is settled late.
+    function _settleBed(Bed memory bed, address player, uint64 tick) private view returns (Bed memory, bool) {
         if (bed.matureAt == 0) {
             (bed.clock.progress, bed.matureAt) =
-                talentLogic.settle(player, bed.talentVersion, bed.crop, bed.clock, height);
+                talentLogic.settle(player, bed.talentVersion, bed.crop, bed.clock, tick);
         }
-        bed.clock.lastBlock = height;
+        bed.clock.lastBlock = tick;
         return (bed, bed.matureAt != 0);
     }
 
@@ -231,10 +248,10 @@ contract Homestead is WorldClock {
     // Hydration is independent of equipment and is evaluated during inspection/care/harvest.
     function _checkpoint(address player) internal override {
         if (planted[player] == 0) return;
-
+        uint64 tick = gameTick().toUint64();
         for (uint8 i; i < PLOTS; ++i) {
             if (beds[player][i].clock.duration != 0) {
-                (beds[player][i],) = _settleBed(beds[player][i], player);
+                (beds[player][i],) = _settleBed(beds[player][i], player, tick);
             }
         }
     }
@@ -276,8 +293,9 @@ contract Homestead is WorldClock {
         if (plot >= PLOTS) revert InvalidPlot();
         bed = beds[player][plot];
         if (bed.clock.duration != 0) {
-            (bed, mature) = _settleBed(bed, player);
-            uint64 until = mature ? bed.matureAt : block.number.toUint64();
+            uint64 tick = gameTick().toUint64();
+            (bed, mature) = _settleBed(bed, player, tick);
+            uint64 until = mature ? bed.matureAt : tick;
             _hydrate(bed, _climate(player), until);
             if (bed.dead) mature = false;
             else if (mature) (,, bed.weatherDead) = _cropResult(player, plot, bed);
@@ -344,17 +362,19 @@ contract Homestead is WorldClock {
             bed.fertilized = true;
             bonus = fertilizerCredit;
         } else {
-            if (bed.watered && bed.hydratedAt == block.number) revert AlreadyTended();
+            if (bed.watered && bed.hydratedAt == bed.clock.lastBlock) revert AlreadyTended();
             if (attributes.controller() != address(0)) wildlife.workshop().spendWater(msg.sender);
+            address board = IRoundAccess(address(admission)).npcBoard();
+            if (board != address(0)) IBoard(board).recordWater(msg.sender);
             if (!bed.watered) bonus = waterCredit;
             bed.watered = true;
-            bed.hydratedAt = block.number.toUint64();
+            bed.hydratedAt = bed.clock.lastBlock;
         }
         uint256 target = uint256(bed.clock.duration) * Growth.SCALE;
         uint256 credit = uint256(bed.clock.duration) * bonus;
         if (credit > target - bed.clock.progress) credit = target - bed.clock.progress;
         bed.clock.progress += credit;
-        if (bed.clock.progress == target) bed.matureAt = block.number.toUint64();
+        if (bed.clock.progress == target) bed.matureAt = bed.clock.lastBlock;
         beds[msg.sender][plot] = bed;
         emit Tended(msg.sender, plot, fertilizer, credit);
     }

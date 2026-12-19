@@ -50,6 +50,22 @@ export const kindNames = [
   '水壶',
   '水桶',
 ]
+export const npcActions = ['出售给玩家', '向玩家回购', '合成']
+export const pauseModules = [
+  [1, '钱包激活'],
+  [2, '抽取、铸造与工具领取'],
+  [3, '玩家市场'],
+  [4, '官方商城与合成'],
+  [5, '接受新任务'],
+  [6, '野外侦察'],
+]
+export function validateNpc(name, art, categories, actions) {
+  const bytes = (str) => new TextEncoder().encode(str).length
+  if (!name.trim() || bytes(name) > 96) throw Error('NPC 名称必填，最多 96 个 UTF-8 字节')
+  if (bytes(art) > 512) throw Error('素材标识最多 512 个 UTF-8 字节')
+  decimal(categories, kindNames.length)
+  decimal(actions, npcActions.length)
+}
 export const effects = [
   '作物生长',
   '首次浇水',
@@ -231,6 +247,22 @@ export function cap(r) {
 }
 export function draftPreview(data) {
   const s = initial(data)
+  s.speed = 1
+  s.tick = '0'
+  s.paused = Object.fromEntries(pauseModules.map(([id]) => [id, false]))
+  s.npcs = [
+    { id: 1, name: 'Tavern Maid', art: 'tavern-maid', categories: 1 << 7, actions: 3, enabled: true },
+    { id: 2, name: 'Workshop Master', art: 'workshop-master', categories: 0x1f00, actions: 7, enabled: true },
+    { id: 3, name: 'Produce Vendor', art: 'produce-vendor', categories: 1 << 5, actions: 3, enabled: true },
+  ]
+  s.npcCount = s.npcs.length
+  s.questBudget = {
+    utcDay: String(Math.floor(Date.now() / 86400000)),
+    globalLimit: seed(5000),
+    walletLimit: seed(100),
+    globalSpent: '0',
+    walletSpent: '0',
+  }
   s.totals = {
     wallets: '18',
     seed: seed(18000),
@@ -278,6 +310,28 @@ export function applyDemo(s, op) {
   const [a, b, c, d, e, f, g, h] = op.args
   const r = s.rows.find((x) => x.key === op.key)
   switch (op.method) {
+    case 'setPaused':
+      if (!Object.hasOwn(s.paused, a)) throw Error('无效的模块')
+      s.paused[a] = b
+      break
+    case 'setBudgets':
+      Object.assign(s.questBudget, { globalLimit: a, walletLimit: b })
+      break
+    case 'addNpc':
+      validateNpc(a, b, c, d)
+      s.npcs.push({ id: ++s.npcCount, name: a, art: b, categories: c, actions: d, enabled: true })
+      break
+    case 'removeNpc':
+    case 'editNpc': {
+      const i = s.npcs.findIndex((x) => x.id === a)
+      if (i < 0) throw Error('此 NPC 已移除')
+      if (op.method === 'removeNpc') s.npcs.splice(i, 1)
+      else {
+        validateNpc(b, c, d, e)
+        s.npcs[i] = { id: a, name: b, art: c, categories: d, actions: e, enabled: f }
+      }
+      break
+    }
     case 'setGeneration':
       s.latest[a] = Number(b)
       s.editions[a + '-' + b] = { quantity: 0, registered: 0 }
@@ -320,6 +374,8 @@ export function applyDemo(s, op) {
       }
       break
     case 'mintStock': {
+      if (s.paused[2]) throw Error('本轮已暂停铸造')
+      if (cap(r) !== '0' && BigInt(r.issued) >= BigInt(cap(r))) throw Error('已达累计上限')
       const token = r.c === 3 || (r.c === 0 && r.g > 1) ? String(100 + s.history.length) : r.id
       if (unique(r.c)) (r.tokens ??= []).push(token)
       r.issued = String(BigInt(r.issued) + 1n)
@@ -473,6 +529,9 @@ export async function metadata(s, r, doc) {
     const seed = r.c === 4,
       index = id % 1000,
       item = (seed ? p.crops : p.breeds)[index]
+    // Preserve legacy keys, but identify the units for this round's clock.
+    put('Time unit', 'Game tick (2 seconds at 1x)')
+    put('Game speed', s.speed ?? 1)
     put('Base duration (blocks)', seed ? item.baseBlocks : item.blocks)
     put('Water capacity', seed ? 3628800 : 1036800)
     put('Water per block', seed ? 84 / item.waterDays : p.thirst[index])
@@ -497,6 +556,8 @@ export async function metadata(s, r, doc) {
     const tool = r.c === 11 ? p.can : p.bucket
     put('Well cost (bps)', tool.costBps)
     put('Uses per fill', tool.uses)
+    put('Durability (standard uses)', 100)
+    put('At zero durability', 'Burned')
   }
   if (r.c === 9) put('Mint route', 'MintController')
   if (r.c === 3) {

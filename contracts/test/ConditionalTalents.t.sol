@@ -171,7 +171,7 @@ contract ConditionalTalentsTest is WorkshopFixture {
         assert(wild.encounter(ALICE).species == 1 && home.talentLogic().encounterBps(ALICE) == 2000);
     }
 
-    function testZeroExactFractionWearAndMaintenance() public {
+    function testReducedWearBreaksOnUse125AndPaidReplacementStartsFresh() public {
         _play(10, 0);
         station = wild.workshop();
         vm.startPrank(ALICE);
@@ -189,11 +189,16 @@ contract ConditionalTalentsTest is WorkshopFixture {
             if (n % 3 == 0) station.drawWater(7002);
             home.water(0);
         }
-        assert(station.wear(ALICE, 7002) == 1000000);
+        assert(home.items().balanceOf(ALICE, 7002) == 0 && station.wear(ALICE, 7002) == 0);
+        assert(station.usesLeft(ALICE, 7002) == 0);
         _advance(1);
-        vm.expectRevert(Workshop.MaintenanceDue.selector);
+        vm.expectRevert(Workshop.UnavailableTool.selector);
         home.water(0);
-        station.serviceTool(7002);
+        vm.expectRevert(Workshop.AlreadyClaimed.selector);
+        station.claimTool(7002);
+        seed.approve(address(station), 1 ether);
+        station.buyTool(7002, 1 ether, 0);
+        station.drawWater(7002);
         home.water(0);
         assert(station.wear(ALICE, 7002) == 8000 && station.wear(ALICE, 7003) == 8000);
         vm.stopPrank();

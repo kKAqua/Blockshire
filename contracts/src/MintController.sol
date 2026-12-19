@@ -16,6 +16,7 @@ import {Traits} from "./Traits.sol";
 import {Wildlife} from "./Wildlife.sol";
 import {TriggerRegistry} from "./TriggerRegistry.sol";
 import {OfficialStore} from "./OfficialStore.sol";
+import {IRoundAccess} from "./IRoundAccess.sol";
 
 /// @notice One recipe treasury per issuing collection. Assets can only be forwarded to
 /// the round's stock contract (NFTs) or its SEED reserve, never an arbitrary recipient.
@@ -224,11 +225,11 @@ contract MintController is ReentrancyGuard {
     }
 
     function mintStock(Traits.Category c, uint32 g, uint256 design) external admin nonReentrant returns (uint256) {
-        if (g == 1 && c > Traits.Category.Pet) revert Unavailable();
         return _issue(c, g, design, store.keyOf(c, g, design), true);
     }
 
     function _issue(Traits.Category c, uint32 g, uint256 design, bytes32 key, bool stock) private returns (uint256 id) {
+        IRoundAccess(address(game)).checkOpen(2);
         uint256 limit = terms[key].maxSupply;
         if (limit != 0 && minted[key] >= limit) revert AtLimit();
         ++minted[key];

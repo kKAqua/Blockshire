@@ -1,13 +1,26 @@
 import {BrowserProvider, Contract, getAddress, hexlify, parseEther, randomBytes, sha256, toUtf8Bytes} from 'ethers'
-import {check, deployContracts, network, wrapper, restorePrefix, publicActions} from '../deploy-core.mjs'
+import {check, checkSpeed, deployContracts, network, wrapper, restorePrefix, publicActions} from '../deploy-core.mjs'
 
 export const actions = publicActions
-const destinations = {prepareGenesis:'GenesisPlan',finalizeGenesis:'Genesis',bindEconomy:'AttributeRegistry',linkHomestead:'Genesis',linkWildlife:'Homestead', bind:'RoundRandomness', fund:'RoundRandomness',
+const destinations = {prepareGenesis:'GenesisPlan',finalizeGenesis:'Genesis',bindEconomy:'AttributeRegistry',linkHomestead:'Genesis',linkWildlife:'Homestead', bind:'RoundRandomness', configureRound:'Genesis',fund:'RoundRandomness',
   'open MockUSDC':'Genesis','open MockUSDT':'Genesis'}
 const digest = text => sha256(toUtf8Bytes(text)).slice(2)
 
+// Approximate L2 gas, in thousands, with room for execution above code and storage costs.
+// On recovery, only include the transactions still awaiting signatures.
+const gasThousands = {
+  RoundFactory:8500,RoundRandomness:10000,MockUSDC:1000,MockUSDT:1000,Genesis:16500,
+  prepareGenesis:2000,finalizeGenesis:10000,Homestead:13500,linkHomestead:250,Wildlife:13000,
+  linkWildlife:250,bind:250,Marketplace:2000,MintController:16500,bindEconomy:750,
+  RoundPolicy:500,NpcBoard:3000,configureRound:250,fund:250,'open MockUSDC':250,'open MockUSDT':250
+}
+export function remainingGas(confirmed) {
+  return actions.slice(confirmed).reduce((gas,name)=>gas+BigInt(gasThousands[name])*1000n,0n)
+}
+
 export function unpack(plan, abiText) {
   check(plan.schema === 1 && plan.chainId === 84532 && plan.profile === 'sepolia', 'Wrong package network')
+  checkSpeed(plan)
   check(plan.abiSha256 === digest(abiText), 'ABI file checksum mismatch')
   check(plan.buildSha256 === digest(JSON.stringify(Object.entries(plan.bytecode))), 'Bytecode checksum mismatch')
   const abi = JSON.parse(abiText)
@@ -45,6 +58,7 @@ export function guardedWallet(wallet, m, beforeSend) {
 }
 
 export function session(wallet, plan, hooks = {}) {
+  checkSpeed(plan)
   const {bytecode, checkpoint, ...meta} = plan
   const m = {...meta, created:new Date().toISOString(), roundId:hexlify(randomBytes(32)),
     addresses:{},receipts:[]}
@@ -59,8 +73,8 @@ export function session(wallet, plan, hooks = {}) {
     const price = BigInt(await provider.send('eth_gasPrice',[]))
     const word = await vrf.estimateRequestPriceNative(2250000,1,price)
     const balance = await provider.getBalance(m.deployer)
-    // Conservative local gas envelope. Base L1 data charges are variable and excluded.
-    const indicativeGas = price * 72000000n
+    // Base L1 data charges are variable and excluded.
+    const indicativeGas = price * remainingGas(m.receipts.length)
     return {balance,word,price,indicativeGas}
   }
   let reviewed=false
@@ -77,7 +91,7 @@ export function session(wallet, plan, hooks = {}) {
     reviewed=true
     return m
   },async resume(artifacts) {
-    check(reviewed && m.receipts.length>=10 && m.receipts.length<17,'Verify progress before resuming')
+    check(reviewed && m.receipts.length>=10 && m.receipts.length<actions.length,'Verify progress before resuming')
     reviewed=false
     check(BigInt(m.budgetWei)<=parseEther('0.01'),'Invalid relay budget')
     await identity(wallet,m.deployer)

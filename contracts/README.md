@@ -1,3 +1,5 @@
+> **QA-002 RC1** · [部署前核对、NPC、委托、耐久与补购](RC1.zh-CN.md) · [Player panel](admin/player.html) · [Deployment](ROUNDS.md)
+
 > QA-002: [World time and weather, crop timing, real-time care, shared production/weather and display-only NFT URI integration](QA-002.md). QA-001 addresses and ABI remain unchanged.
 
 # Blockshire contracts · 合约开发与测试
@@ -48,13 +50,13 @@ npm run test:rounds
 ## 接口与测试边界
 
 - Genesis 创建 Treasury，并通过本轮工厂创建 Seed，后者的 issuer 固定为 Genesis。单独部署 Homestead，再调用 Genesis.linkHomestead。Homestead 创建角色、房屋、农场和道具合约。准入管理者开关两种支付币，金库管理者控制提款。两个角色初始为同一地址，可分别两步交接。
-- [酒馆委托](GENERATIONS.md#tavern)由 Seed 读取本轮 Farm 和 Items 的实际首铸记录。交付销毁本人库存并直接铸造 SEED，普通商店回购仍从回购池支付。
+- [NPC 委托](GENERATIONS.md#tavern)按游戏日刷新。接取时预留奖励，按要求交付物资或完成连续浇水后直接铸造 SEED。普通商店回购仍从回购池支付。
 - 先部署并绑定 [QA-002 经济合约](QA-002.md#deployment-bootstrap)。通过 quotes(token) 读取报价，授权后激活。每个钱包仅一次，支付 1 USDC 或 1 USDT 获得 1,000 SEED。价格设为零关闭币种。
 - 读取 status(player,category)。requestDraw 提交申请并预留名额，类别 0、1、2 分别是角色、房屋、农场。每类一次免费，无加抽。随机回调自动尝试铸造。原钱包 claim 或管理员 deliverReserved 可补发至原钱包。
 - [独立编号](QA-002.md#collections)的房屋与农场分别限 8/4/1、5/4/4。满额款退出，剩余按原相对权重抽取。详见[世代、触发条件、配方和官方商城](GENERATIONS.md)。
 - MockSource 允许指定随机值，仅用于本地重放。顺序队列中前一个角色请求长期缺少回调会阻塞后续分配。上线前需验证真实随机数来源和同请求恢复机制，禁止选择性重抽。
 - [13 项原定天赋](TALENTS.md)已接入本地合约。通过 `Homestead.talentLogic()` 读取按品种区分的昼夜速度。新版后台与部署清单需配套使用。
-- Growth 独立计算经过区块与最多三项宠物加成，使用万分位保留小数。每块地沿用播种时的天赋版本。更换装备或转移宠物先按旧组合结算。当前 Homestead 读取链上区块、农场气候与角色效果。Wildlife 负责宠物持有、加成、转让、回收和驯服。
+- Growth 独立计算经过的游戏刻度与最多三项宠物加成，使用万分位保留小数。每块地沿用播种时的天赋版本。更换装备或转移宠物先按旧组合结算。当前 Homestead 读取链上游戏时钟、农场气候与角色效果。Wildlife 负责宠物持有、加成、转让、回收和驯服。
 
 ## 合约调用顺序
 
@@ -68,7 +70,7 @@ npm run test:rounds
 - 使用仓库中的 via IR 编译配置。绑定 Homestead 后，从 Genesis.homestead() 取出农场地址。另部署 Wildlife(home, source)，由 Homestead 管理者核实两端地址后调用一次 linkWildlife。该地址永久绑定，能消耗指定范围的作物和动物，发放动物和产物，并参与转让校验。部署前需审查绑定合约。部署命令未广播至公开网络。
 - 新作物 7–15 依次为甘蔗、香蕉、菠萝、椰子、咖啡豆、蓝莓、蔓越莓、冰晶花、四叶草。种子及收获物分别为 3000 和 4000 加作物编号。不适宜播种的组合返回 WrongClimate。
 - 向 Wildlife 授权购买动物所需的 SEED。通过 buyAnimal 购买。投喂前用装水的水桶为该栏 fillTrough。需要加速时用 feedAcceleratedAt 额外消耗一份 #7001。QA-002 用 animalAt 查询单只状态，按围栏和位置调用 stableAnimalAt、feedAnimalAt、collectAt、removeAnimalAt。动物 ID 为 5000 加品种编号，产物为 6000 加品种编号。每只动物单独计时，出栏前先领完该只的产物。九个动物槽和三个宠物槽独立。
-- 用 conditions 读取资格。scout 发起一次判定，未命中也有冷却。通过 encounter、recipe、stats 查阅状态。命中后须在截止区块前调用 feed，成功后由原钱包 claimPet。expire 可清理已到期且未在等待随机结果的遭遇。recycle 只能从 Wildlife 已持有的 SEED 付款，余额不足则保留宠物。宠物无官方购买或直接铸造入口。
+- 用 conditions 读取资格。scout 发起一次判定，未命中也有冷却。通过 encounter、recipe、stats 查阅状态。命中后须在截止刻度前调用 feed，成功后由原钱包 claimPet。expire 可清理已到期且未在等待随机结果的遭遇。创世宠物允许管理员向官方库存铸造。分配 NPC 权限并上架后可按官方报价交易。
 - 随机请求以调用合约和请求编号区分。测试模拟器可以指定结果。600 块后调用 retry 沿用原编号，RoundRandomness 不会重复购买随机数。结果已存储时可调用 deliver。随机源永久失联仍会占用槽位并锁定农场，真实随机源接入和恢复策略是公开测试前置工作。管理员可用 nextGeneration 递增后续遭遇的宠物世代，当前沿用同一图鉴。
 - npm run demo:mythic 通过 Foundry 测试本地重放 2,000 次小麦采摘、跨气候材料转让、M005 驯服与转赠。循环运行在测试环境，无法作为一笔链上交易发送。Solidity 测试包含五项各 256 组输入的模糊测试。另有三项 JavaScript 生长检查和七项轮次、钱包与图鉴测试。
 
@@ -102,15 +104,15 @@ Run the commands above from the repository root. The demo uses an ephemeral EVM 
 Follow the [bootstrap](QA-002.md#deployment-bootstrap) before enabling admission. Request each of the three Genesis categories once. The callback attempts automatic delivery. A missing word can block later character requests. See [generations, triggers, recipes and the official store](GENERATIONS.md). The local demo scripts use isolated fixtures with manual claims and legacy redemption. The bound production path disables these redemption methods.
 
 
-Read Genesis.homestead(), equip slots 0–2 and approve SEED before buying seeds. Claim the tools at Workshop and draw water before watering or filling a pen. Use plant, inspect, water, fertilize and harvest. Craft fertilizer from eggs or milk. Use OfficialStore.sell for enabled buybacks with available funding. For [tavern requests](GENERATIONS.md#tavern) read Seed.tavernBoard(player). Seed.deliver(day, slot) burns the caller’s goods and mints the quoted SEED directly.
+Read Genesis.homestead(), equip slots 0–2 and approve SEED before buying seeds. Claim the tools at Workshop and draw water before watering or filling a pen. Use plant, inspect, water, fertilize and harvest. Craft fertilizer from eggs or milk. Use OfficialStore.sell for enabled buybacks with available funding. For [NPC tasks](GENERATIONS.md#tavern) read NpcBoard.dailyTask and activeTasks. Accept and deliver using NPC ID and offer day.
 
 ## M4 ranch and taming
 
 - Keep the via IR settings. After binding Homestead, read Genesis.homestead() and deploy Wildlife(home, source) separately. The Homestead owner verifies the addresses and calls linkWildlife once. This permanent module can consume specified crop and animal IDs, issue animals and products, and participate in ownership checks. Review it before linking. No public transactions were broadcast.
 - Crops 7–15 are sugarcane, banana, pineapple, coconut, coffee, blueberry, cranberry, frost flower and clover. Add 3000 for seeds and 4000 for harvested items. Excluded regions revert with WrongClimate.
 - Approve Wildlife for the animal price in SEED. Buy via buyAnimal. In QA-002, read animalAt and use stableAnimalAt, feedAnimalAt, collectAt and removeAnimalAt with a pen and position. Animal and product IDs start at 5000 and 6000. Collect the selected animal’s output before removing it. Nine livestock positions are separate from the three pet slots.
-- Read conditions and call scout. Even a miss incurs cooldown. Read encounter, recipe and stats. Feed before the deadline with feed, then claimPet on success. Anyone may call expire on a lapsed visit without a pending feed. Only the owner can recycle a pet against the actual Wildlife reserve. There is no pet sale or direct mint function for the operator.
-- Requests are keyed by consumer and ID. Mock values are caller-controlled. After 600 blocks retry reuses the same ID. RoundRandomness only emits a reminder. Use deliver for a cached result. An indefinite outage can keep a slot reserved and a farm locked. Resolve availability and recovery before public testing. The Homestead owner can advance the edition of future encounters via nextGeneration. The roster stays the same.
+- Read conditions and call scout. Even a miss incurs cooldown. Read encounter, recipe and stats. Feed before the deadline with feed, then claimPet on success. Anyone may call expire on a lapsed visit without a pending feed. Admins may mint pets to stock, assign NPC permissions and list official inventory.
+- Requests are keyed by consumer and ID. Mock values are caller-controlled. After 600 game ticks retry reuses the same ID. RoundRandomness only emits a reminder. Use deliver for a cached result. An indefinite outage can keep a slot reserved and a farm locked. Resolve availability and recovery before public testing. The Homestead owner can advance the edition of future encounters via nextGeneration. The roster stays the same.
 - npm run demo:mythic is a local Foundry replay of 2,000 wheat harvests, cross-region materials, M005 taming and transfer. It simulates many actions and cannot be sent as a single transaction. The Solidity suite includes five fuzz tests of 256 inputs each, plus three growth checks and seven round, wallet and catalog tests.
 
 ## M5 on-chain marketplace

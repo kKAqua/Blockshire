@@ -9,7 +9,12 @@ import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IER
 import {Seed} from "./GenesisAssets.sol";
 
 interface ISeedFactory {
+    function roundFactory() external view returns (address);
     function createSeed() external returns (Seed);
+}
+
+interface ITreasuryFactory {
+    function createTreasury(address admin) external returns (Treasury);
 }
 
 contract Treasury is Ownable2Step {
@@ -59,7 +64,8 @@ abstract contract Admission is Ownable2Step, ReentrancyGuard {
     constructor(address admin, address factory) Ownable(admin) {
         seed = ISeedFactory(factory).createSeed();
         require(seed.issuer() == address(this));
-        treasury = new Treasury(admin);
+        treasury = ITreasuryFactory(ISeedFactory(factory).roundFactory()).createTreasury(admin);
+        require(treasury.owner() == admin);
     }
 
     /// @dev Prices use token base units. Zero disables the token, invalidating prior quotes.
@@ -79,10 +85,12 @@ abstract contract Admission is Ownable2Step, ReentrancyGuard {
         emit QuoteChanged(token, price, quote.version);
     }
 
+    function checkOpen(uint8 module) public view virtual;
     function _requireSetup() internal view virtual;
 
     /// @notice Activation is permanent. Genesis supply is separate from activation.
     function activate(IERC20 token, uint256 expectedPrice, uint256 expectedVersion) external nonReentrant {
+        checkOpen(1);
         if (active[msg.sender]) revert AlreadyActive();
 
         Quote memory quote = quotes[token];

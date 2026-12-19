@@ -16,8 +16,8 @@
 | races / characters | 角色款式 0–12 对应的种族编号和六项基础加成。Human 为 0，种族名由 Homestead.raceName 读取 |
 | houses / farms / climates | 两个系列各按款式 0–2。气候 1 平原、2 海岸、3 高地 |
 | petGrowth | 第 0–14 项分别对应创世宠物款式 1–15，单位为基点 |
-| crops | 种子及农作物按款式 0–15。区块、整枚 SEED 价格和回收价、基础产量、三个地区的十分位系数、现实补水天数 |
-| breeds / thirst | 动物及畜产品按款式 0–10。整枚 SEED、区块、基础食物编号偏移与数量、地区系数、投喂间隔小时、每只每块耗水量 |
+| crops | 种子及农作物按款式 0–15。生长所需游戏刻数、整枚 SEED 价格和回收价、基础产量、三个地区的十分位系数、正常速度下的补水天数 |
+| breeds / thirst | 动物及畜产品按款式 0–10。整枚 SEED、生产所需游戏刻数、基础食物编号偏移与数量、地区系数、正常速度下的投喂间隔小时、每只每个游戏刻耗水量 |
 | fertilizerBps / feedBps / wateringBps | 施肥进度、饲料缩时、首次浇水进度。10,000 基点为 100% |
 | special | 效果 9–15 的 7 列基点。行号依次为角色 0–12、房屋 13–15、农场 16–18、宠物 19–33。宠物款式编号从 1 起 |
 | cropTags | 每种作物一个掩码。热带 1、花卉 2、寒带 4，可组合。与气候独立。定稿后固定 |
@@ -40,7 +40,7 @@
 | 9 | tropicalGrowth | Kael · 热带作物生长 +15% |
 | 10 | luckyHarvest | Luna · 5% 概率为一次有效收获增加 1 份 |
 | 11 | encounter | Orion · 侦察遭遇率相对 +10% |
-| 12 | nightGrowth | Nyx · 只对夜间经过的区块增加 15% 生长速度 |
+| 12 | nightGrowth | Nyx · 只在夜间增加 15% 生长速度 |
 | 13 | flowerGrowth | Flora · 花卉生长 +20% |
 | 14 | wearReduction | Zero · 工具损耗减少 20% |
 | 15 | coldGrowth | Yuki · 寒带作物生长 +15% |
@@ -68,11 +68,11 @@ book.editDesignChecked(Traits.Category.House, 2, 100, Traits.Effect.FlowerGrowth
 ```
 
 - 热带默认 #7–11，花卉 #14，寒带 #12–14。冰晶花同时命中花卉与寒带。适宜气候和生长加成分别计算。
-- 昼夜沿用 WorldClock 起点。每 900 块的前 450 块为白天。计算左闭右开区间的累计夜间区块数，以白天速度乘总区块数，再加夜间差额乘夜间区块数。跨越成熟时，按最早达到目标的区块计算天气和缺水。无需玩家在日落时发交易。
+- 从 `WorldClock.epochBlock()` 起，每 900 个游戏刻的前 450 个为白天。读取 `Homestead.gameTick()` 获取本轮当前游戏时间，正常速度下每刻约 2 秒。计算左闭右开区间内的夜间刻数，以白天速度乘总刻数，再加夜间差额乘夜间刻数。跨越成熟时，按最早达到目标的游戏刻计算天气和缺水。无需玩家在日落时发交易。
 - 幸运收获在播种时确定。按钱包的有效抽取序号从 0 累加，以出块随机值、农场合约地址、钱包和序号生成一次 QA 哈希，发出 HarvestRoll 事件。收获时仅为存活且有产量的地块追加 1 份。换装和延迟采收不会重抽。公开熵有可预测性，涉及高价值奖励前需切换为独立可验证随机源。
 - 遭遇率为 20% × (1 + 相对增幅)，最高 100%，在 scout 时锁定。保持各可遇物种的相对权重与独立投喂判定。
-- 水壶每浇一格、水桶每补一槽各计一次。取水不计，失败回滚。按钱包和工具编号分别累计，100 点耐久，1 点等于 10,000 单位。Zero 每次消耗 8,000 单位。转出清空蓄水，不抹去损耗。耐久不足需持有工具免费调用 Workshop.serviceTool(id)，无增发。幸运收获与减损单项及合计上限均为 10,000 基点。
-- 用 [条件天赋测试](test/ConditionalTalents.t.sol) 复核昼夜边界、首次成熟、装备、改版、侦察与工具维护。
+- 水壶每浇一格、水桶每补一槽各计一次。取水不计，失败回滚。每件工具有 100 点耐久，1 点等于 10,000 单位。Zero 默认每次消耗 8,000 单位，可使用 125 次。幸运收获与减损单项及合计上限均为 10,000 基点。损耗随工具转移，转出清空蓄水。最后一次操作照常完成，耐久耗尽的工具自动销毁。更换工具可通过[工坊补购或二级市场](INVENTORY.md)。
+- 用 [条件天赋测试](test/ConditionalTalents.t.sol) 复核昼夜边界、首次成熟、装备、改版、侦察与工具损坏。
 
 ## 查询与结算
 
@@ -88,4 +88,6 @@ The Genesis owner submits and confirms a complete plan before opening a round. S
 Check the full bonuses vector and revision at a single block. Outstanding draws keep their identity and use live bonuses on delivery. Passive growth uses the version at planting. Equipment changes settle elapsed blocks first. Care and taming use the revision at action time. Read the plot for actual progress. External JSON must be republished separately. Ownership, mint routes, lifetime limits and frozen supply remain independent of edits.
 
 
-Read `traits(id).special` alongside `bonuses`. IDs 9–15 are tropical growth, lucky harvest, encounter rate, night growth, flower growth, wear reduction and cold growth. The additional fields work across generations, including held pets. For a specific plot use its planting revision and read both rates from `TalentLogic.ratesAt`. Integrate only elapsed night blocks at the night rate. A scout locks its relative encounter modifier when requested. Lucky harvest uses a public QA roll committed at sowing. It can be anticipated by block builders and needs a verifiable source before use for high-value rewards. Tool wear is tracked per player and tool ID. Hold the tool to service it for free.
+Read `traits(id).special` alongside `bonuses`. IDs 9–15 are tropical growth, lucky harvest, encounter rate, night growth, flower growth, wear reduction and cold growth. The additional fields work across generations, including held pets. For a specific plot use its planting revision and read both rates from `TalentLogic.ratesAt`. Use `Homestead.gameTick()` for elapsed time. Apply the night rate only to elapsed night ticks. A scout locks its relative encounter modifier when requested. Lucky harvest uses a public QA roll committed at sowing. It can be anticipated by block builders and needs a verifiable source before use for high-value rewards.
+
+Each can or bucket carries its own wear across transfers. The current wear reduction applies to the next successful use. A standard tool breaks after 100 uses, or 125 with a constant 20% reduction. The final action succeeds even when less than a full use remains. See [tool claims, purchases and transfers](INVENTORY.md).

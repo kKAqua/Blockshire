@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {IBoard} from "./IRoundAccess.sol";
+
+import {RoundPolicy} from "./RoundPolicy.sol";
+
 import {Homestead} from "./Homestead.sol";
 import {Admission} from "./Admission.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
@@ -38,6 +42,33 @@ contract Genesis is Admission, Metadata {
     }
 
     Homestead public homestead;
+    RoundPolicy public policy;
+    address public npcBoard;
+    event RoundConfigured(address indexed policy, address indexed board);
+
+    function configureRound(address policy_, address board_) external onlyOwner {
+        if (
+            address(policy) != address(0) || attributes.controller() == address(0)
+                || RoundPolicy(policy_).game() != address(this) || IBoard(board_).game() != address(this)
+                || policy_ == board_
+        ) revert InvalidHomestead();
+        policy = RoundPolicy(policy_);
+        npcBoard = board_;
+        emit RoundConfigured(policy_, board_);
+    }
+
+    function playTime() external view returns (uint256) {
+        return address(policy) == address(0) ? block.number : policy.gameTick();
+    }
+
+    function checkOpen(uint8 module) public view override {
+        if (address(policy) != address(0)) policy.checkOpen(module);
+    }
+
+    function requireService(uint256 npcId, uint8 category, uint8 action) external view {
+        if (npcBoard != address(0)) IBoard(npcBoard).requireService(npcId, category, action);
+    }
+
     IRandomSource public immutable source;
     GenesisCharacters public characters;
     PropertyCollection public houses;
@@ -65,9 +96,8 @@ contract Genesis is Admission, Metadata {
 
     constructor(address admin, IRandomSource randomSource)
         Admission(admin, address(randomSource))
-        Metadata(address(randomSource))
     {
-        require(address(randomSource).code.length > 0, "Missing random source");
+        if (address(randomSource).code.length == 0) revert UnauthorizedSource();
         source = randomSource;
         for (uint8 i; i < CAPACITY; ++i) {
             pool[i] = i;
@@ -78,6 +108,7 @@ contract Genesis is Admission, Metadata {
     function finalizeGenesis(bytes32 expected) external onlyOwner {
         seed.plan().finalize(expected);
         attributes.bootstrap(seed.plan());
+        _createEngine(address(source));
     }
 
     /// @notice Split creation keeps both initcodes within the EVM limit. One immutable link per round.
@@ -103,7 +134,7 @@ contract Genesis is Admission, Metadata {
     }
 
     function _requireSetup() internal view virtual override {
-        if (attributes.controller() == address(0)) revert InvalidHomestead();
+        if (npcBoard == address(0)) revert InvalidHomestead();
     }
     uint256 public administrativeFounders;
 
@@ -140,6 +171,7 @@ contract Genesis is Admission, Metadata {
     }
 
     function requestDraw(Category category) external nonReentrant returns (uint256 id) {
+        checkOpen(2);
         if (address(homestead) == address(0) || status(msg.sender, category) != State.Available) revert Unavailable();
         return _request(category);
     }

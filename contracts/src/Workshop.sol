@@ -4,19 +4,28 @@ pragma solidity 0.8.30;
 import {GenesisPlan} from "./GenesisPlan.sol";
 
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {IERC20, SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {IAdmission} from "./AssetRegistry.sol";
 import {Homestead} from "./Homestead.sol";
 import {FarmRules} from "./FarmRules.sol";
+import {TOOL_DURABILITY} from "./GenesisAssets.sol";
+import {IRoundAccess} from "./IRoundAccess.sol";
+import {OfficialStore} from "./OfficialStore.sol";
+import {Traits} from "./Traits.sol";
 
 /// @notice Per-player production resources. A single immutable ranch owns animal hooks.
 /// Water is a gameplay balance, never a transferable asset or a mintable token.
 contract Workshop is ReentrancyGuard {
+    using SafeERC20 for IERC20;
+
     Homestead public immutable home;
     GenesisPlan public immutable plan;
-    address public immutable ranch = msg.sender;
+    address public immutable ranch;
     uint256 public constant WELL_CAPACITY = FarmRules.REFILL_BLOCKS;
     uint256 public constant TROUGH_CAPACITY = FarmRules.TROUGH_CAPACITY;
     uint256 public constant CAN = 7002;
     uint256 public constant BUCKET = 7003;
+    uint256 private constant WORKSHOP_NPC = 2;
 
     struct Well {
         uint256 spent;
@@ -45,14 +54,17 @@ contract Workshop is ReentrancyGuard {
     error InvalidPen();
     event Crafted(address indexed player, uint256 indexed output, uint256 input, uint256 amount);
     event ToolClaimed(address indexed player, uint256 indexed tool);
+    event ToolPurchased(address indexed player, uint256 indexed tool, uint256 cost, uint64 version);
+    event ToolBroken(address indexed player, uint256 indexed tool);
     event Filled(address indexed player, uint256 indexed tool, uint256 cost, uint256 uses);
     event WaterUsed(address indexed player, uint256 indexed tool, uint256 remaining);
     event TroughChanged(address indexed player, uint8 indexed pen, uint256 level, uint256 rate);
     event Boosted(address indexed player, uint8 indexed pen, uint8 indexed position, uint256 duration);
 
-    constructor(Homestead farm) {
+    constructor(Homestead farm, address ranch_) {
         home = farm;
         plan = farm.plan();
+        ranch = ranch_;
     }
     modifier playing() {
         if (!home.canPlay(msg.sender) || address(home.wildlife()) != ranch) revert Forbidden();
@@ -69,26 +81,74 @@ contract Workshop is ReentrancyGuard {
         if (input == 6001) return (7000, 1);
         if (input == 4000) return (7001, 2);
         if (input == 4004) return (7001, 1);
+        return _toolRecipe(input);
+    }
+
+    /// @dev Reserved for a future edition. No can or bucket recipe is enabled.
+    function _toolRecipe(uint256) internal pure virtual returns (uint256, uint256) {
         revert InvalidRecipe();
     }
 
-    function craft(uint256 input) external playing nonReentrant {
+    function craft(uint256 input) external {
+        craftAt(WORKSHOP_NPC, input);
+    }
+
+    function craftAt(uint256 npcId, uint256 input) public playing nonReentrant {
         (uint256 output, uint256 amount) = recipe(input);
+        IRoundAccess round = IRoundAccess(address(home.admission()));
+        round.checkOpen(4);
+        round.requireService(npcId, uint8(output == 7000 ? Traits.Category.Fertilizer : Traits.Category.Feed), 2);
         home.makeSupply(msg.sender, output, input, amount);
         emit Crafted(msg.sender, output, input, amount);
     }
 
-    function claimTool(uint256 id) external nonReentrant {
-        if (!home.admission().active(msg.sender) || (id != CAN && id != BUCKET)) revert Forbidden();
+    function _toolAccess(uint256 npcId, uint256 id) private view returns (IRoundAccess round) {
+        IAdmission game = home.admission();
+        if (!game.active(msg.sender) || (id != CAN && id != BUCKET)) revert Forbidden();
+        round = IRoundAccess(address(game));
+        round.checkOpen(2);
+        round.requireService(npcId, uint8(id == CAN ? Traits.Category.WateringCan : Traits.Category.Bucket), 0);
+    }
+
+    function claimTool(uint256 id) external {
+        claimToolAt(WORKSHOP_NPC, id);
+    }
+
+    function claimToolAt(uint256 npcId, uint256 id) public nonReentrant {
+        _toolAccess(npcId, id);
         if (claimed[msg.sender][id]) revert AlreadyClaimed();
         claimed[msg.sender][id] = true;
         home.makeSupply(msg.sender, id, 0, 0);
         emit ToolClaimed(msg.sender, id);
     }
 
+    function buyTool(uint256 id, uint256 maxPayment, uint64 version) external {
+        buyToolAt(WORKSHOP_NPC, id, maxPayment, version);
+    }
+
+    /// @notice Mint one new tool at the bound store's current sale price.
+    /// Approve this Workshop for SEED. Payments go directly to the buyback pool.
+    function buyToolAt(uint256 npcId, uint256 id, uint256 maxPayment, uint64 version) public nonReentrant {
+        _toolAccess(npcId, id).checkOpen(4);
+        OfficialStore store = OfficialStore(home.attributes().inventory());
+        (,, OfficialStore.Price memory p) = store.quote(address(home.items()), id);
+        if (p.sale == 0 || p.sale > maxPayment || p.version != version) revert UnavailableTool();
+        home.currency().safeTransferFrom(msg.sender, address(store.pool()), p.sale);
+        home.makeSupply(msg.sender, id, 0, 0);
+        emit ToolPurchased(msg.sender, id, p.sale, version);
+    }
+
+    function _tick() private view returns (uint256) {
+        return home.gameTick();
+    }
+
     function wellLevel(address player) public view returns (uint256) {
+        return _wellLevel(player, _tick());
+    }
+
+    function _wellLevel(address player, uint256 tick) private view returns (uint256) {
         Well memory w = wells[player];
-        uint256 elapsed = block.number - w.checkpoint;
+        uint256 elapsed = tick - w.checkpoint;
         return elapsed >= w.spent ? WELL_CAPACITY : WELL_CAPACITY - w.spent + elapsed;
     }
 
@@ -105,33 +165,38 @@ contract Workshop is ReentrancyGuard {
     function drawWater(uint256 id) external playing nonReentrant {
         (uint256 bps, uint256 uses) = plan.fill(id);
         if (home.items().balanceOf(msg.sender, id) == 0 || usesLeft(msg.sender, id) != 0) revert UnavailableTool();
-        uint256 level = wellLevel(msg.sender);
+        uint256 tick = _tick();
+        uint256 level = _wellLevel(msg.sender, tick);
         uint256 cost = WELL_CAPACITY * bps / 10000;
         if (level < cost) revert LowWater();
-        wells[msg.sender] = Well(WELL_CAPACITY - level + cost, block.number);
+        wells[msg.sender] = Well(WELL_CAPACITY - level + cost, tick);
         charges[msg.sender][id] = Charge(uses, home.items().outflow(msg.sender, id));
         emit Filled(msg.sender, id, cost, uses);
     }
 
-    // 100 uses at full cost. Maintenance never consumes the reusable ERC-1155.
-    uint256 public constant DURABILITY = 1000000;
-    mapping(address => mapping(uint256 => uint256)) public wear;
-    error MaintenanceDue();
+    // 100 standard uses. The active unit's wear follows it across transfers.
+    uint256 public constant DURABILITY = TOOL_DURABILITY;
     event WearChanged(address indexed player, uint256 indexed tool, uint256 spent);
 
-    function serviceTool(uint256 id) external playing nonReentrant {
-        if (wear[msg.sender][id] == 0 || home.items().balanceOf(msg.sender, id) == 0) revert UnavailableTool();
-        delete wear[msg.sender][id];
-        emit WearChanged(msg.sender, id, 0);
+    function wear(address player, uint256 id) external view returns (uint256) {
+        return home.items().toolWear(player, id, 0);
     }
 
     function _spend(address player, uint256 id) private {
         if (usesLeft(player, id) == 0) revert UnavailableTool();
-        uint256 spent = wear[player][id] + home.talentLogic().wear(player);
-        if (spent > DURABILITY) revert MaintenanceDue();
-        wear[player][id] = spent;
+        uint256 cost = home.talentLogic().wear(player);
+        uint256 spent = home.items().wearTool(player, id, cost);
+        Charge storage c = charges[player][id];
+        if (spent == DURABILITY) {
+            delete charges[player][id];
+            emit ToolBroken(player, id);
+        } else {
+            --c.uses;
+            // The wear change invalidated any pre-use market listing, but this fill is current.
+            if (cost != 0) ++c.version;
+        }
         emit WearChanged(player, id, spent);
-        emit WaterUsed(player, id, --charges[player][id].uses);
+        emit WaterUsed(player, id, c.uses);
     }
 
     function spendWater(address player) external {
@@ -140,30 +205,36 @@ contract Workshop is ReentrancyGuard {
     }
 
     /// @return level Remaining volume, with no rounding loss on frequent changes.
-    /// @return rate Total units spent per block by this pen's current occupants.
+    /// @return rate Total units spent per game tick by this pen's current occupants.
     function trough(address player, uint8 pen) public view returns (uint256 level, uint256 rate) {
+        return _trough(player, pen, _tick());
+    }
+
+    function _trough(address player, uint8 pen, uint256 tick) private view returns (uint256 level, uint256 rate) {
         if (pen >= 3) revert InvalidPen();
         Trough memory t = troughs[player][pen];
-        uint256 spent = (block.number - t.checkpoint) * t.rate;
+        uint256 spent = (tick - t.checkpoint) * t.rate;
         return (spent >= t.level ? 0 : t.level - spent, t.rate);
     }
 
-    function _save(address player, uint8 pen, uint256 level, uint256 rate) private {
-        troughs[player][pen] = Trough(level, block.number, rate);
+    function _save(address player, uint8 pen, uint256 level, uint256 rate, uint256 tick) private {
+        troughs[player][pen] = Trough(level, tick, rate);
         emit TroughChanged(player, pen, level, rate);
     }
 
     function fillTrough(uint8 pen) external playing nonReentrant {
-        (uint256 level, uint256 rate) = trough(msg.sender, pen);
+        uint256 tick = _tick();
+        (uint256 level, uint256 rate) = _trough(msg.sender, pen, tick);
         if (level == TROUGH_CAPACITY) revert LowWater();
         _spend(msg.sender, BUCKET);
-        _save(msg.sender, pen, TROUGH_CAPACITY, rate);
+        _save(msg.sender, pen, TROUGH_CAPACITY, rate, tick);
     }
 
     /// @dev Settle the old population before changing its consumption rate.
     function resize(address player, uint8 pen, uint8 breed, uint8 count) external onlyRanch {
-        (uint256 level,) = trough(player, pen);
-        _save(player, pen, level, uint256(count) * plan.thirst(breed));
+        uint256 tick = _tick();
+        (uint256 level,) = _trough(player, pen, tick);
+        _save(player, pen, level, uint256(count) * plan.thirst(breed), tick);
     }
 
     /// @dev Require coverage for a full pen until maturity, even if two more
@@ -185,5 +256,13 @@ contract Workshop is ReentrancyGuard {
             emit Boosted(player, pen, position, duration);
         }
         return duration;
+    }
+}
+
+/// @dev Keep Workshop creation code outside the Wildlife deployment. Only the
+/// instance returned to the linked Wildlife has any authority over round items.
+contract WorkshopFactory {
+    function createWorkshop(Homestead farm, address ranch) external returns (Workshop) {
+        return new Workshop(farm, ranch);
     }
 }

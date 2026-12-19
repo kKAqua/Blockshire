@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
+
+import {IRoundAccess} from "./IRoundAccess.sol";
 import {GenesisPlan} from "./GenesisPlan.sol";
 import {TalentBook} from "./TalentBook.sol";
 
@@ -166,11 +168,12 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
     }
 
     function scout() external admitted nonReentrant returns (uint256) {
-        uint256 period = block.number / PERIOD;
-        if (
-            visits[msg.sender].stage != Stage.Idle || period < nextPeriod[msg.sender]
-                || block.number < cooldown[msg.sender]
-        ) revert Busy();
+        IRoundAccess(address(home.admission())).checkOpen(6);
+        uint256 tick = _tick();
+        uint256 period = tick / PERIOD;
+        if (visits[msg.sender].stage != Stage.Idle || period < nextPeriod[msg.sender] || tick < cooldown[msg.sender]) {
+            revert Busy();
+        }
         if (slotsUsed(msg.sender) >= 3) revert NoSlot();
         (uint256 farmId, uint8 region,,,,, uint8 eligible) = conditions(msg.sender);
         if (eligible == 0) revert Ineligible();
@@ -182,12 +185,13 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         visit.eligible = eligible;
         nextPeriod[msg.sender] = period + 1;
         emit Scouted(msg.sender, farmId, eligible, period);
-        return _request(visit);
+        return _request(visit, tick);
     }
 
     function feed() external admitted nonReentrant returns (uint256) {
         Encounter storage visit = visits[msg.sender];
-        if (visit.stage != Stage.Visiting || block.number >= visit.deadline || visit.attempts >= 3) {
+        uint256 tick = _tick();
+        if (visit.stage != Stage.Visiting || tick >= visit.deadline || visit.attempts >= 3) {
             revert OutsideWindow();
         }
         Bestiary.Recipe memory food = recipe(visit.species);
@@ -197,13 +201,13 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         visit.chance = engine.tamingChance(msg.sender, chance);
         visit.stage = Stage.Feeding;
         emit Fed(msg.sender, visit.species, ++visit.attempts, visit.chance);
-        return _request(visit);
+        return _request(visit, tick);
     }
 
-    function _request(Encounter storage visit) private returns (uint256 id) {
+    function _request(Encounter storage visit, uint256 tick) private returns (uint256 id) {
         id = ++requestCount;
         visit.request = id;
-        visit.requestedAt = block.number;
+        visit.requestedAt = tick;
         requester[id] = msg.sender;
         emit Requested(msg.sender, id, visit.stage);
         source.request(id);
@@ -213,10 +217,11 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
     function retry(uint256 id) external nonReentrant {
         address player = requester[id];
         Encounter storage visit = visits[player];
-        if (player == address(0) || visit.request != id || block.number < visit.requestedAt + RETRY_DELAY) {
+        uint256 tick = _tick();
+        if (player == address(0) || visit.request != id || tick < visit.requestedAt + RETRY_DELAY) {
             revert InvalidRequest();
         }
-        visit.requestedAt = block.number;
+        visit.requestedAt = tick;
         emit Retried(id);
         source.request(id);
     }
@@ -226,13 +231,14 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         address player = requester[id];
         Encounter storage visit = visits[player];
         if (player == address(0) || visit.request != id) revert InvalidRequest();
+        uint256 tick = _tick();
         delete requester[id];
         visit.request = 0;
         if (visit.stage == Stage.Scouting) {
             // Separate the boosted encounter roll from the unchanged conditional species roll.
             if (visit.chance != 2000) {
                 if (word % 10000 >= visit.chance) {
-                    _end(player);
+                    _end(player, tick);
                     return;
                 }
                 // Drop the four encounter digits and reserve 00 for Bestiary's legacy spawn gate.
@@ -244,11 +250,11 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
             (visit.species, window, visit.generation, visit.design) =
                 attributes.resolvePet(visit.generation, visit.region, visit.eligible, word);
             if (visit.species == 0) {
-                _end(player);
+                _end(player, tick);
                 return;
             }
             visit.stage = Stage.Visiting;
-            visit.deadline = block.number + window;
+            visit.deadline = tick + window;
             emit Arrived(player, visit.species, visit.deadline);
         } else {
             if (visit.stage != Stage.Feeding) revert InvalidRequest();
@@ -256,10 +262,10 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
             emit Result(player, id, success);
             if (success) {
                 visit.stage = Stage.Won;
-                visit.wonAt = block.number;
-                cooldown[player] = block.number + PERIOD;
-            } else if (visit.attempts == 3 || block.number >= visit.deadline) {
-                _end(player);
+                visit.wonAt = tick;
+                cooldown[player] = tick + PERIOD;
+            } else if (visit.attempts == 3 || tick >= visit.deadline) {
+                _end(player, tick);
             } else {
                 visit.stage = Stage.Visiting;
             }
@@ -268,13 +274,14 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
 
     function expire(address player) external nonReentrant {
         Encounter storage visit = visits[player];
-        if (visit.stage != Stage.Visiting || block.number < visit.deadline) revert OutsideWindow();
-        _end(player);
+        uint256 tick = _tick();
+        if (visit.stage != Stage.Visiting || tick < visit.deadline) revert OutsideWindow();
+        _end(player, tick);
     }
 
-    function _end(address player) private {
+    function _end(address player, uint256 tick) private {
         delete visits[player];
-        cooldown[player] = block.number + PERIOD;
+        cooldown[player] = tick + PERIOD;
         emit Departed(player, cooldown[player]);
     }
 
@@ -294,7 +301,7 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
     {
         if (msg.sender != attributes.controller()) revert NotOwner();
         id = ++issued;
-        _deliver(player, id, gen, design, species, block.number);
+        _deliver(player, id, gen, design, species, _tick());
     }
 
     function _deliver(address player, uint256 id, uint32 gen, uint64 design, uint8 species, uint256 born) private {
@@ -414,7 +421,7 @@ contract Habitat {
             }
             if (mature && bed.crop == local) matureLocal = true;
         }
-        (WorldClock.Calendar memory calendar,, bool clearedAfterRain) = home.worldAt(farmId, block.number);
+        (WorldClock.Calendar memory calendar,, bool clearedAfterRain) = home.currentWorld(farmId);
         eligible = Bestiary.ceiling(harvests, kinds, matureLocal, calendar.phase, clearedAfterRain);
         return (farmId, region, harvests, level, kinds, matureLocal, eligible);
     }

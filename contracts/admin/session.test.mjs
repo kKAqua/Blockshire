@@ -15,6 +15,8 @@ import {
   pathOf,
   validatePlan,
   validateTerms,
+  validateNpc,
+  pauseModules,
   applyDemo,
   draftPreview,
   design,
@@ -49,6 +51,52 @@ test('catalog, token units and zero override', () => {
   assert.equal(current(s, r).fertilize, 2000)
   assert.equal(units(seed('100.000000000000000001')), '100.000000000000000001')
   assert.throws(() => seed('1e3'))
+})
+test('NPC services, retired IDs, exact daily caps, pauses and all inventory types in the sandbox', async () => {
+  const s = draftPreview(sample())
+  const board = (method, ...args) => applyDemo(s, { target: 'NpcBoard', method, args })
+  assert.deepEqual(s.npcs.map((x) => [x.id, x.categories, x.actions]), [
+    [1, 1 << 7, 3], [2, 0x1f00, 7], [3, 1 << 5, 3],
+  ])
+  validateNpc('店'.repeat(32), 'a'.repeat(512), 8191, 7)
+  assert.throws(() => validateNpc('店'.repeat(33), '', 1, 1))
+  assert.throws(() => validateNpc('x', 'a'.repeat(513), 1, 1))
+  assert.throws(() => validateNpc('x', '', 8192, 1))
+  assert.throws(() => validateNpc('x', '', 1, 8))
+  board('addNpc', '独立任务', '', 0, 0)
+  board('editNpc', 4, '商人', 'art', 4096, 1, false)
+  assert.deepEqual(s.npcs.at(-1), {
+    id: 4, name: '商人', art: 'art', categories: 4096, actions: 1, enabled: false,
+  })
+  board('removeNpc', 4)
+  assert.throws(() => board('editNpc', 4, '商人', '', 0, 0, true))
+  board('addNpc', '新店', '', 1, 3)
+  assert.equal(s.npcs.at(-1).id, 5)
+  const global = seed('2345.000000000000000001', 256)
+  s.questBudget.globalSpent = seed(8)
+  board('setBudgets', global, '0')
+  assert.equal(s.questBudget.globalLimit, global)
+  assert.equal(s.questBudget.globalSpent, seed(8))
+  assert.equal(s.questBudget.walletLimit, '0')
+  const mint = (r) => applyDemo(s, { key: r.key, method: 'mintStock', args: [r.c, r.g, r.id] })
+  for (const [id] of pauseModules) {
+    applyDemo(s, { method: 'setPaused', args: [id, true] })
+    assert.equal(s.paused[id], true)
+    if (id === 2) assert.throws(() => mint(s.rows.at(-1)), /暂停/)
+    applyDemo(s, { method: 'setPaused', args: [id, false] })
+  }
+  for (const r of s.rows.filter((r) => r.c >= 4)) {
+    mint(r)
+    assert.equal(r.inventory[r.id], '1')
+    if (r.c !== 11 && r.c !== 12) continue
+    r.price.sale = seed('3.75')
+    const facts = JSON.stringify(mechanics(s, r).facts)
+    assert.match(facts, /3.75 SEED/)
+    assert.match(facts, /销毁/)
+    assert.doesNotMatch(facts, /免费维护/)
+    const { doc } = await metadata(s, r, { attributes: [] })
+    assert.equal(doc.attributes.find((a) => a.trait_type === 'Durability (standard uses)').value, 100)
+  }
 })
 test(
   'dashboard reads and writes against a verified Anvil round with injected RPC',
@@ -109,12 +157,18 @@ test(
       user.prepare({ target: 'AttributeRegistry', method: 'setGeneration', args: [2, 2] }),
       /权限/,
     )
+    await assert.rejects(user.prepare({ target: 'NpcBoard', method: 'removeNpc', args: [1] }), /权限/)
+    await assert.rejects(user.prepare({ target: 'RoundPolicy', method: 'setPaused', args: [4, true] }), /权限/)
     user.close()
     who = admin.address
     const x = await openRound(wallet, data, m, who)
     t.after(() => x.close())
     assert.deepEqual(x.state.plan, genesis)
-    const calendar = await x.contracts.Homestead.calendarAt(x.state.block)
+    const at = { blockTag: x.state.block }
+    const tick = await x.contracts.Homestead.gameTick(at)
+    assert.equal(x.state.tick, String(tick))
+    assert.equal(x.state.speed, m.speed)
+    const calendar = await x.contracts.Homestead.calendarAt(tick, at)
     assert.deepEqual(x.state.clock, {
       night: calendar.night,
       minute: Number(calendar.minuteOfDay),
@@ -151,6 +205,24 @@ test(
         review = await x.prepare(op)
       await x.send(op, review)
     }
+    const old = { block: x.state.block, target: 'NpcBoard' }
+    assert.equal(x.state.npcCount, 3)
+    assert.equal(x.state.questBudget.globalLimit, seed(5000))
+    assert.equal(x.state.questBudget.walletLimit, seed(100))
+    await write('NpcBoard', 'addNpc', 'Scout', 'scout', 1, 1)
+    await assert.rejects(x.prepare({ ...old, method: 'addNpc', args: ['Two', '', 0, 0] }), /链上设置/)
+    await write('NpcBoard', 'editNpc', 4, 'Vendor', '', 32, 3, false)
+    const snapshot = await x.reload()
+    assert.equal(snapshot.npcs.at(-1).enabled, false)
+    assert.equal(snapshot.npcs.at(-1).name, 'Vendor')
+    await write('NpcBoard', 'removeNpc', 4)
+    await assert.rejects(x.prepare({ ...old, block: snapshot.block, method: 'removeNpc', args: [4] }), /链上设置/)
+    await write('NpcBoard', 'setBudgets', seed('75.5'), seed(25))
+    await assert.rejects(x.prepare({ ...old, method: 'setBudgets', args: [0, 0] }), /链上设置/)
+    await write('RoundPolicy', 'setPaused', 5, true)
+    await assert.rejects(x.prepare({
+      ...old, target: 'RoundPolicy', method: 'setPaused', args: [5, true],
+    }), /链上设置/)
     const op = { target: 'AttributeRegistry', method: 'setGeneration', args: [2, 2] }
     const tx = await x.prepare(op)
     who = guest.address
@@ -181,6 +253,8 @@ test(
     await write('MintController', 'mintStock', 2, 2, 3)
     await write('MintController', 'mintStock', 0, 1, 0)
     await write('MintController', 'mintStock', 3, 1, 5)
+    await write('MintController', 'mintStock', 4, 1, 3000)
+    await write('MintController', 'mintStock', 12, 1, 7003)
     await write('OfficialStore', 'setPriceChecked', 2, 2, 3, seed(200), seed(100), true, 3, seed(300), 0)
     await write('OfficialStore', 'setBudgetChecked', 2, seed(900), 0)
     await write('OfficialStore', 'listChecked', m.addresses.Farms, 3, 1, 0, 1)
@@ -210,6 +284,17 @@ test(
     assert.equal(row('0-1-0').over.fertilize, 0)
     assert.equal(s.quotes.MockUSDT, '0')
     assert.equal(row('9-2-7004').inventory[7004], '1')
+    assert.equal(row('4-1-3000').inventory[3000], '1')
+    assert.equal(row('12-1-7003').inventory[7003], '1')
+    assert.equal(s.npcCount, 4)
+    assert.equal(s.npcs.length, 3)
+    assert.equal(s.paused[5], true)
+    assert.equal(s.questBudget.globalLimit, seed('75.5'))
+    assert.equal((await x.questBudget(guest.address, s.block)).walletLimit, seed(25))
+    for (const name of ['NpcChanged', 'NpcRemoved', 'BudgetsChanged', 'PauseChanged'])
+      assert.ok(s.history.some((e) => e.event === name))
+    await write('RoundPolicy', 'setPaused', 5, false)
+    assert.equal((await x.reload()).paused[5], false)
     assert.equal(s.rows.length, 94)
     assert.equal(s.latest[2], 2)
     assert.equal(s.history.filter((e) => e.event === 'TalentChanged').length, 4)

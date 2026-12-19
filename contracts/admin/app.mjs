@@ -9,6 +9,9 @@ import {
   captions,
   kinds,
   kindNames,
+  npcActions,
+  pauseModules,
+  validateNpc,
   effects,
   races,
   managed,
@@ -167,7 +170,7 @@ const tip = (r) =>
       ? '限量抽取'
       : r.c === 3
         ? '驯服'
-        : ['购买种子', '收获', '购买或出栏', '领取畜产品', '合成', '自定义', '合成', '免费领用', '免费领用'][
+        : ['购买种子', '收获', '购买或出栏', '领取畜产品', '合成', '自定义', '合成', '首次领取或购买', '首次领取或购买'][
             r.c - 4
           ]
 const visible = (r, c) => r.c === c || (c === 9 && r.collection === 'Items')
@@ -180,6 +183,8 @@ const pages = {
   nfts: ['cube', 'NFT 管理'],
   talents: ['star', '天赋管理'],
   store: ['shop', '官方商城'],
+  npcs: ['user', 'NPC 与任务'],
+  policy: ['shield', '轮次控制'],
   treasury: ['bank', '资金金库'],
   metadata: ['photo', '元数据'],
   genesis: ['sprout', 'Genesis 配置'],
@@ -266,9 +271,10 @@ function render() {
     data.logo +
     '"><span>BlockShire<small>ADMIN CONSOLE</small></span></a>' +
     '<div class="navlabel">工作台</div>' +
-    ['overview', 'presets', 'nfts', 'talents', 'store', 'treasury'].map(navlink).join('') +
+    ['overview', 'presets', 'nfts', 'talents', 'store', 'npcs', 'treasury'].map(navlink).join('') +
+    '<a href="./player.html" target="_blank" rel="noopener">' + icon('book') + '玩家任务板 ↗</a>' +
     '<div class="navlabel">系统管理</div>' +
-    ['metadata', 'genesis', 'history'].map(navlink).join('') +
+    ['policy', 'metadata', 'genesis', 'history'].map(navlink).join('') +
     '<div class="foot"><a href="https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#admin-dashboard" target="_blank" rel="noopener">' +
     icon('book') +
     '游戏白皮书</a><div>BlockShire &nbsp; / &nbsp; QA-002</div></div></aside>' +
@@ -300,6 +306,8 @@ function render() {
       nfts: catalogPage,
       talents: catalogPage,
       store: catalogPage,
+      npcs: npcPage,
+      policy: policyPage,
       metadata: metaPage,
       treasury,
       history: historyPage,
@@ -357,12 +365,12 @@ function presetFacts(r) {
 function presetsPage() {
   const rows = presetRows(s, presetTab)
   const noticeText = [
-    '每位已装配玩家使用一口井。水井从空到满需要 43,200 个区块，约 24 小时，换房不重置。',
+    '每位已装配玩家使用一口井。水井从空到满需要 43,200 个游戏刻，常速下为 24 小时，换房不重置。',
     '原始示例包含 13 位角色的天赋。下方显示当前单件效果，作物标签和地区独立判定。',
     '装配后生效。首次浇水、施肥和宠物增幅均为相对加成。',
     '装配后生效。原有地区生产周期与可种植范围继续适用。',
     '生长加成按持有的宠物合计，每个钱包最多持有 3 只。驯服率为基础概率。',
-    '周期以区块为单位。实际收获量会受天气和照料情况影响。产出物可交易，部分还可用于投喂或合成。',
+    '周期按游戏刻计算。实际收获量会受天气和照料情况影响。产出物可交易，部分还可用于投喂或合成。',
     '每栏最多放 3 只同品种动物，共用 1 个水槽。实际产量受天气与照料情况影响。',
     '下方为 3 款房屋和 3 款农场的建议加成，按单件计算。',
   ][presetTab]
@@ -403,7 +411,7 @@ function presetsPage() {
     '<div class="preset-tip">' +
     icon('book', 17) +
     '<span>' +
-    noticeText +
+    '本轮 ' + s.speed + '×，常速每刻 2 秒。' + noticeText +
     '</span></div><div class="preset-grid">' +
     cards +
     '</div>'
@@ -481,7 +489,7 @@ function overview() {
     (live
       ? '世界第 ' + (s.day + 1) + ' 天 · ' + hhmm + (s.clock.night ? ' 夜间' : ' 白天') + ' · 区块 ' + s.block
       : '沙盒使用示例数据，修改只在当前页面生效。') +
-    '</p></section><div class="metrics">' +
+    ' · 游戏速度 ' + s.speed + '×</p></section><div class="metrics">' +
     cards +
     '</div>' +
     presetBar() +
@@ -499,6 +507,8 @@ function overview() {
       ['genesis', '初始配置'],
       ['talents', '调整天赋'],
       ['store', '商城定价'],
+      ['npcs', 'NPC 与任务'],
+      ['policy', '轮次控制'],
       ['metadata', '管理 URI'],
     ]
       .map(([p, t]) => '<a href="#' + p + '">' + icon(pages[p][0], 17) + t + '</a>')
@@ -1094,13 +1104,13 @@ async function issue(r) {
         ? '每个激活钱包限抽一次。已受理的抽取优先，官方库存占用同一限额。'
         : r.c === 3
           ? '玩家通过侦察、投喂和驯服获得。官方可铸入库存。'
-          : '此款仅可通过指定生产或领用路径获得，禁止管理员直接增发。'
+          : '玩家可通过下列方式获取，管理员也可铸入官方库存并单独上架。'
     show(
       'Genesis 发行规则',
       asset(r, true) +
         '<hr>' +
         dl([
-          ['合法来源', tip(r)],
+          ['玩家获取方式', tip(r)],
           ['累计发行', r.issued],
           ['累计上限', cap(r) === '0' ? '不限' : cap(r)],
         ]) +
@@ -1249,7 +1259,10 @@ async function price(r) {
     daily = s.budgets[r.c] || 0
   editor(
     '官方定价 · ' + full(r),
-    notice('价格适用于同代同款所有副本。回购需同时具备单款额度、分类预算和资金池余额。') +
+    notice(
+      '价格适用于同代同款所有副本。回购需同时具备单款额度、分类预算和资金池余额。' +
+      (r.c === 11 || r.c === 12 ? '此售价也用于加工铺购买新工具，无需上架库存。' : ''),
+    ) +
       grid(
         field('sale', '官方售价 · SEED', units(p.sale)) +
           field('buyback', '官方回购价 · SEED', units(p.buyback)) +
@@ -1327,7 +1340,7 @@ async function stock(r) {
   await loadRow(r)
   const tokens = Object.keys(r.inventory).filter((k) => BigInt(r.inventory[k]) > 0n)
   const rest = cap(r) === '0' ? null : BigInt(cap(r)) - BigInt(r.issued)
-  const can = (r.c <= 3 || r.g > 1) && (rest === null || rest > 0n)
+  const can = rest === null || rest > 0n
   const items = tokens
     .map((id) =>
       tr([
@@ -1350,10 +1363,12 @@ async function stock(r) {
       '<hr>' +
       (items ? table(['Token ID', '库存', '在售', '操作'], items) : notice('官方库存暂无此款。')) +
       '<hr>' +
-      (can
-        ? notice('每次铸造 1 份至官方商城，仍占用发行上限。创世抽取的在途名额受合约保护。', true) +
-          btn('mint', icon('plus') + '铸入一份库存', 'primary', r.key)
-        : notice(r.g === 1 && r.c > 3 ? '本款只能通过指定渠道发行。' : '已达累计上限。')),
+      (s.paused[2]
+        ? notice('本轮已暂停铸造。可在「轮次控制」中查看。', true)
+        : can
+          ? notice('每次铸造 1 份至官方商城，仍占用发行上限。创世抽取的在途名额受合约保护。', true) +
+            btn('mint', icon('plus') + '铸入一份库存', 'primary', r.key)
+          : notice('已达累计上限。')),
   )
 }
 async function listing(r, id) {
@@ -1384,6 +1399,175 @@ async function listing(r, id) {
         { key: r.key },
       )
     },
+  )
+}
+const maskText = (labels, bits) => labels.filter((_, i) => bits & (1 << i)).join('、') || '无'
+const maskInputs = (labels, prefix, bits) =>
+  '<div class="grid tri">' +
+  labels.map((t, i) => check(prefix + i, t, bits & (1 << i))).join('') +
+  '</div>'
+const readMask = (labels, prefix) =>
+  labels.reduce((mask, _, i) => checked(prefix + i) ? mask | (1 << i) : mask, 0)
+const budgetDate = (b) => new Date(Number(b.utcDay) * 86400000).toISOString().slice(0, 10) + ' UTC'
+function budgetRows(b, wallet) {
+  return ['global', 'wallet'].map((scope, i) => {
+    const limit = BigInt(b[scope + 'Limit']),
+      spent = BigInt(b[scope + 'Spent']),
+      reserved = BigInt(b[scope + 'Reserved'] ?? 0)
+    return tr([
+      i ? '单钱包' + (wallet ? '<small>' + esc(short(wallet)) + '</small>' : '') : '全服',
+      fmt(limit),
+      fmt(spent),
+      fmt(reserved),
+      fmt(b[scope + 'Available'] ?? (limit > spent + reserved ? limit - spent - reserved : 0n)),
+    ])
+  }).join('')
+}
+const budgetTable = (b, wallet) =>
+  table(['范围', '日上限 · SEED', '今日已发', '进行中已预留', '可接新单'], budgetRows(b, wallet))
+function npcPage() {
+  const rows = s.npcs.map((n) => tr([
+    '#' + n.id,
+    '<b>' + esc(n.name) + '</b><small>' + esc(n.art || '未设置素材') + '</small>',
+    tag(n.enabled ? '已启用' : '已停用', n.enabled ? '' : 'grey'),
+    maskText(kindNames, n.categories),
+    maskText(npcActions, n.actions),
+    btn('npc', '编辑', 'mini', n.id) + ' ' + btn('removeNpc', '移除', 'mini', n.id),
+  ])).join('')
+  return (
+    title(
+      'NPC 与任务',
+      'Homestead 所有者可管理 NPC 服务和任务奖励。每个启用的 NPC 每游戏日发布一个任务。',
+      btn('npc', icon('plus') + '新增 NPC', 'primary'),
+    ) +
+    '<div class="stack">' +
+    (s.paused[5] ? notice('本轮已暂停新任务。', true) : '') +
+    '<section class="panel">' +
+    head('服务目录', tag(s.npcs.filter((n) => n.enabled).length + ' / ' + s.npcs.length + ' 已启用')) +
+    (rows ? table(['ID', '名称与素材', '状态', '服务类别', '服务内容', '操作'], rows, 'npcs') :
+      '<p class="loading">暂无 NPC</p>') +
+    '</section><section class="panel">' +
+    head('任务奖励预算', '<div class="tools">' + tag(budgetDate(s.questBudget), 'grey') +
+      (live ? btn('checkWallet', '查询钱包', 'mini') : '') +
+      btn('questBudget', '调整预算', 'primary mini') + '</div>') +
+    budgetTable(s.questBudget, s.account) +
+    '<p class="sub pad">全服与单钱包额度同时生效，所有 NPC 共用，UTC 零点重置已发统计，未到期的任务继续预留奖励。单钱包已发数量' +
+    (live ? '仅显示当前连接钱包。' : '为沙盒示例。') +
+    '商城回购另计预算。</p></section></div>'
+  )
+}
+function editNpc(id) {
+  const n = s.npcs.find((x) => x.id === id)
+  if (id && !n) throw Error('此 NPC 已移除，请刷新')
+  const name = n ? '编辑 NPC #' + id : '新增 NPC'
+  editor(
+    name,
+    grid(field('name', '名称 · 最多 96 字节', n?.name) +
+      field('art', '素材标识 · 可选，最多 512 字节', n?.art)) +
+    (n ? check('enabled', '启用此 NPC', n.enabled) : '') +
+    '<h3>服务内容</h3>' + maskInputs(npcActions, 'action', n?.actions) +
+    '<h3>服务类别</h3>' + maskInputs(kindNames, 'category', n?.categories) +
+    '<hr>' + notice('服务内容和类别须同时匹配。留空可只发布任务。合成仅适用于已有配方。停用不会取消已接任务。'),
+    () => {
+      const title = value('name'), art = value('art'),
+        categories = readMask(kindNames, 'category'), actions = readMask(npcActions, 'action'),
+        enabled = n ? checked('enabled') : true
+      validateNpc(title, art, categories, actions)
+      const args = [title, art, categories, actions]
+      return formOp('NpcBoard', n ? 'editNpc' : 'addNpc', n ? [id, ...args, enabled] : args, name, [
+        ['名称', n?.name || '—', title],
+        ['素材标识', n?.art || '—', art || '—'],
+        ['服务类别', maskText(kindNames, n?.categories), maskText(kindNames, categories)],
+        ['服务内容', maskText(npcActions, n?.actions), maskText(npcActions, actions)],
+        ['状态', n ? flag(n.enabled) : '—', flag(enabled)],
+      ], { impact: id && id <= 3 ? '修改默认 NPC 会影响使用默认入口的玩家。' : '' })
+    },
+  )
+}
+function removeNpc(id) {
+  const n = s.npcs.find((x) => x.id === id)
+  if (!n) throw Error('此 NPC 已移除，请刷新')
+  const title = '永久移除 NPC #' + id
+  editor(
+    title,
+    notice('移除后此 ID 不可恢复。已接任务仍按原条件结算。临时下线请在编辑中取消启用。' +
+      (id <= 3 ? '移除默认 NPC 会使对应默认入口停止服务。' : ''), true) +
+    '<hr>' + dl([['名称', n.name], ['素材标识', n.art || '—']]),
+    () => formOp('NpcBoard', 'removeNpc', [id], title, [
+      ['NPC #' + id, n.name, '永久移除'],
+      ['服务内容', maskText(npcActions, n.actions), '无'],
+    ]),
+  )
+}
+function editQuestBudget() {
+  const b = s.questBudget
+  editor(
+    '任务奖励日预算',
+    grid(field('global', '全服 · SEED', units(b.globalLimit)) +
+      field('wallet', '每个钱包 · SEED', units(b.walletLimit))) +
+    '<hr>' + notice('任一上限设为 0 将暂停新接单。已接委托仍可按原金额交付，已发奖励不会清零。', true),
+    () => {
+      const global = seed(value('global'), 256), wallet = seed(value('wallet'), 256)
+      return formOp('NpcBoard', 'setBudgets', [global, wallet], '任务奖励日预算', [
+        ['全服 SEED / 日', units(b.globalLimit), units(global)],
+        ['单钱包 SEED / 日', units(b.walletLimit), units(wallet)],
+      ])
+    },
+  )
+}
+function checkWallet() {
+  const session = live, state = s, ticket = nonce
+  editor(
+    '查询任务奖励',
+    field('player', '玩家钱包地址', s.account) + '<div id="walletBudget"></div>',
+    async () => {
+      const player = addr(value('player')), target = $('#walletBudget')
+      target.replaceChildren()
+      const b = await session.questBudget(player, state.block)
+      if (live !== session || s !== state || nonce !== ticket || !target.isConnected) return
+      dialog.querySelector('.err').textContent = ''
+      target.innerHTML = '<hr>' + dl([['查询地址', player], ['日期', budgetDate(b)]]) + '<hr>' + budgetTable(b, player)
+    },
+    '查询',
+  )
+}
+function policyPage() {
+  const rows = pauseModules.map(([id, name]) => tr([
+    name,
+    tag(s.paused[id] ? '已暂停' : '开放中', s.paused[id] ? 'amber' : ''),
+    btn('pause', s.paused[id] ? '恢复' : '暂停', 'mini', id),
+  ])).join('')
+  return (
+    title('轮次控制', 'Genesis 所有者可单独暂停或恢复各项业务。游戏速度在部署时确定。') +
+    '<div class="stack"><section class="panel pad"><div class="row"><h2>游戏时钟</h2>' +
+    tag('速度 ' + s.speed + '×') + '</div><hr>' +
+    dl([
+      ['游戏刻', num(s.tick)],
+      ['当前游戏日', '第 ' + (s.day + 1) + ' 天'],
+      ['每游戏日', '900 刻 · ' + (1800 / s.speed) + ' 秒'],
+    ]) + '<hr>' +
+    notice('常速每刻 2 秒。游戏速度影响日历与生产，不改变 UTC 日预算或链上区块高度。') +
+    '</section><section class="panel">' +
+    (s.vrf ? head('随机数余额与投递', tag(BigInt(s.vrf.atCap) === 0n ? '余额不足一次上限' : '按单次费用上限估算',
+      BigInt(s.vrf.atCap) === 0n ? 'amber' : 'grey')) +
+      '<div class="pad">' + dl([
+        ['剩余测试 ETH', fmt(s.vrf.balance)],
+        ['可覆盖请求数', num(s.vrf.atCap)],
+        ['尚未投递', num(s.vrf.outstanding)],
+      ]) + '</div></section><section class="panel">' : '') +
+    head('模块状态') + table(['业务', '状态', '操作'], rows) + '</section></div>'
+  )
+}
+function setPaused(id) {
+  const [, name] = pauseModules.find(([k]) => k === id)
+  const next = !s.paused[id], title = (next ? '暂停' : '恢复') + name
+  editor(
+    title,
+    notice(next ? '暂停会阻止该模块的新业务。游戏时钟继续运行，提款和已有资产的领取不受影响。' :
+      '恢复后，玩家仍需满足各项业务的原有条件。', next),
+    () => formOp('RoundPolicy', 'setPaused', [id, next], title, [
+      [name, next ? '开放' : '暂停', next ? '暂停' : '开放'],
+    ]),
   )
 }
 function treasury() {
@@ -1707,19 +1891,19 @@ function planPage() {
       'inputmode="numeric" data-path="' + key + '"',
     )
   const names = {
-    baseBlocks: '基础区块数',
-    blocks: '基础区块数',
+    baseBlocks: '基础周期 · 游戏刻',
+    blocks: '基础周期 · 游戏刻',
     seedCost: '种子价格 · SEED',
     buyback: '作物回购 · SEED',
     units: '基础产量',
     plains: '平原系数',
     coast: '海岸系数',
     highlands: '高地系数',
-    waterDays: '供水天数',
+    waterDays: '供水天数 · 常速 24 小时/天',
     cost: '购买价格 · SEED',
     food: '基础食物索引 · 0 至 15',
     amount: '投喂数量',
-    feedHours: '投喂间隔 · 小时',
+    feedHours: '投喂间隔 · 常速小时',
   }
   const items = s.rows
     .filter((r) => r.g === 1 && r.c === c)
@@ -1774,7 +1958,7 @@ function planPage() {
               'data-path="cropTags.' + i + '"',
             ),
           )
-        if (c === 6) html += edit('每区块耗水', 'thirst.' + i)
+        if (c === 6) html += edit('每游戏刻耗水', 'thirst.' + i)
       }
       if (c === 8)
         html =
@@ -1782,9 +1966,9 @@ function planPage() {
           edit('饲料缩短周期', 'feedBps') +
           edit('首次浇水增加进度', 'wateringBps') +
           edit('水壶取水比例', 'can.costBps') +
-          edit('水壶使用次数', 'can.uses') +
+          edit('水壶每次取水可用次数', 'can.uses') +
           edit('水桶取水比例', 'bucket.costBps') +
-          edit('水桶使用次数', 'bucket.uses')
+          edit('水桶每次取水可用次数', 'bucket.uses')
       return (
         '<section class="panel pad">' +
         (c === 8 ? '<h2>肥料、饲料与水具</h2>' : asset(r, true)) +
@@ -2118,6 +2302,16 @@ document.addEventListener('click', (e) => {
         return price(r)
       case 'budget':
         return budget(+v || 0)
+      case 'npc':
+        return editNpc(+v)
+      case 'removeNpc':
+        return removeNpc(+v)
+      case 'questBudget':
+        return editQuestBudget()
+      case 'checkWallet':
+        return checkWallet()
+      case 'pause':
+        return setPaused(+v)
       case 'stock':
         return stock(r)
       case 'listing': {

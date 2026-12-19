@@ -36,6 +36,7 @@ contract RoundRandomness is EngineFactory, VRFV2PlusWrapperConsumerBase, IRandom
     uint32 public constant FOUNDER_GAS = 2_250_000;
     uint32 public constant ENCOUNTER_GAS = 350_000;
     uint16 public constant CONFIRMATIONS = 3;
+    uint256 public constant STALE_AFTER = 20 minutes;
 
     bytes32 public immutable roundId;
     uint256 public immutable maxFee;
@@ -43,6 +44,9 @@ contract RoundRandomness is EngineFactory, VRFV2PlusWrapperConsumerBase, IRandom
     address public wildlife;
     mapping(address consumer => mapping(uint256 localId => uint256)) public vrfId;
     mapping(uint256 => Request) public requests;
+    mapping(uint256 => uint256) public requestedAt;
+    mapping(uint256 => bool) public alerted;
+    uint256 public outstanding; // Pending plus Ready, including zero words.
 
     error InvalidNetwork();
     error InvalidSetup();
@@ -58,8 +62,11 @@ contract RoundRandomness is EngineFactory, VRFV2PlusWrapperConsumerBase, IRandom
     event Delivery(uint256 indexed key, bool success);
     event Funded(address indexed sender, uint256 amount);
     event Refunded(address indexed recipient, uint256 amount);
+    event Stale(uint256 indexed key, State state);
+    event LowReserve(uint256 balance);
 
-    constructor(address wrapper, bytes32 round, uint256 feeLimit)
+    constructor(address wrapper, bytes32 round, uint256 feeLimit, address factory_)
+        EngineFactory(factory_)
         VRFV2PlusWrapperConsumerBase(wrapper)
         Ownable(msg.sender)
     {
@@ -71,6 +78,29 @@ contract RoundRandomness is EngineFactory, VRFV2PlusWrapperConsumerBase, IRandom
 
     receive() external payable {
         emit Funded(msg.sender, msg.value);
+    }
+
+    /// @notice Conservative request count at the fee ceiling, excluding changes in wrapper pricing.
+    function reserveStatus() external view returns (uint256 balance, uint256 atCap) {
+        balance = address(this).balance;
+        atCap = balance / maxFee;
+    }
+
+    function _checkReserve() private {
+        if (address(this).balance < maxFee) emit LowReserve(address(this).balance);
+    }
+
+    /// @notice Real elapsed time. A late word is still accepted, even after an alert.
+    function stale(uint256 key) public view returns (bool) {
+        State state = requests[key].state;
+        return (state == State.Pending || state == State.Ready) && block.timestamp >= requestedAt[key] + STALE_AFTER;
+    }
+
+    /// @notice Anyone may signal a stalled request once. This never changes its word, state or fee.
+    function alertStale(uint256 key) external {
+        if (!stale(key) || alerted[key]) revert NotReady();
+        alerted[key] = true;
+        emit Stale(key, requests[key].state);
     }
 
     /// @notice Bind once, before admission opens. Callers cannot spend another round's funds.
@@ -90,6 +120,7 @@ contract RoundRandomness is EngineFactory, VRFV2PlusWrapperConsumerBase, IRandom
         (bool ok,) = payable(msg.sender).call{value: amount}("");
         if (!ok) revert WithdrawalFailed();
         emit Refunded(msg.sender, amount);
+        _checkReserve();
     }
 
     function requestFounder(uint256 id) external nonReentrant {
@@ -115,7 +146,10 @@ contract RoundRandomness is EngineFactory, VRFV2PlusWrapperConsumerBase, IRandom
         if (paid != price || key == 0 || requests[key].state != State.Unknown) revert InvalidSetup();
         vrfId[msg.sender][id] = key;
         requests[key] = Request(msg.sender, State.Pending, id, 0);
+        requestedAt[key] = block.timestamp;
+        ++outstanding;
         emit Requested(key, msg.sender, id, paid);
+        _checkReserve();
     }
 
     /// @dev Only the inherited wrapper-authenticated callback can write a result. The callback
@@ -141,6 +175,7 @@ contract RoundRandomness is EngineFactory, VRFV2PlusWrapperConsumerBase, IRandom
         uint256 stipend = gasleft() > 60_000 ? gasleft() - 55_000 : 0;
         if (stipend > FOUNDER_GAS) stipend = FOUNDER_GAS;
         try IRoundConsumer(r.consumer).fulfill{gas: stipend}(r.localId, r.word) {
+            --outstanding;
             emit Delivery(key, true);
             return true;
         } catch {

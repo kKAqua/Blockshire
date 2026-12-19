@@ -129,6 +129,7 @@ contract Marketplace is ReentrancyGuard {
         nonReentrant
         returns (uint256 id)
     {
+        game.checkOpen(3);
         bool unique = _is721(asset);
         if (quantity == 0 || (unique && quantity != 1) || unitPrice == 0 || expiry <= block.number) {
             revert InvalidTerms();
@@ -215,6 +216,7 @@ contract Marketplace is ReentrancyGuard {
 
     /// @notice The buyer authorizes the market to spend SEED. Seller and treasury are paid directly.
     function buy(uint256 id, uint128 units, uint256 maxPayment, address recipient) external onlyPlayer nonReentrant {
+        game.checkOpen(3);
         (uint256 paid, uint256 fee, uint256 proceeds) = quote(id, units);
         Order storage o = orders[id];
         if (paid > maxPayment) revert PriceLimit();
