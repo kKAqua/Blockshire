@@ -85,7 +85,7 @@ Transfers take the oldest units first and append them after the recipient’s ex
 - `wellLevel(player)`, `claimed(player,id)` and `usesLeft(player,id)` expose live state. Each pen (0, 1, 2) has its own initially empty trough. `trough(player,pen)` returns current level and aggregate drain. Empty pens do not drain. Occupied positions draw water even while idle. Changes settle the prior rate first.
 - `traits(id)` returns `waterCapacity` and `waterPerBlock` for seeds and livestock. Seed capacity is 3,628,800. Intervals of 2, 3, 4 and 7 days at normal speed correspond to 42, 28, 21 and 12 units per game tick. Rain, drought damage and death use the [crop clock](src/Homestead.sol). Tool fields are `wellCostBps` and `usesPerFill`.
 - 水槽满量 1,036,800。每只动物每个游戏刻耗水量按 #5000–5010 顺序为 3、8、5、6、4、2、4、9、5、8、6。投喂前按本轮实际所需游戏刻数 × 同品种满栏 3 只的速率检查，避免中途补栏使已开始的生产缺水。实际按当前在栏位置数累计消耗。水不足时先补水再投喂，不会单因缺水增加死亡判定。
-- All rates are in the contracts. [Catalog files](../../nft/qa-002) mirror them for display. Read current plot and livestock states from `inspect`, `animalAt` and `animalOutcome` at the same block as the water balances.
+- All rates are in the contracts. [Catalog files](../../nft/ver-002) mirror them for display. Read current plot and livestock states from `inspect`, `animalAt` and `animalOutcome` at the same block as the water balances.
 
 ## 本地复核 · Local verification
 

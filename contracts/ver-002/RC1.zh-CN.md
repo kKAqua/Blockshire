@@ -1,6 +1,6 @@
-# BlockShire QA-002 · RC1 操作说明
+# BlockShire Ver. 002 · RC1 操作说明
 
-本版用于新测试轮次。现有 QA-001 继续使用原地址、原 ABI 和原游戏链接。RC1 尚未在 Base Sepolia 广播，旧清单不能转换成新轮次的清单。
+本版用于新测试轮次。现有 Ver. 001 继续使用原地址、原 ABI 和原游戏链接。RC1 尚未在 Base Sepolia 广播，旧清单不能转换成新轮次的清单。
 
 ## 管理员开局设置
 
@@ -68,7 +68,7 @@ Genesis 所有者通过 `setPaused(module,value)` 独立设置。暂停不会冻
 - 当前环境无法启动原生 Foundry、Anvil 和本地监听端口。六项依赖 Anvil 的 Node 集成用例未通过启动阶段。仍需在正常开发机执行下列验证，再到目标网络检查 gas、确认界面、浏览器表现与真实 VRF 回调。
 
 ```sh
-cd contracts/qa-002
+cd contracts/ver-002
 npm ci --ignore-scripts
 npm run build
 npm test

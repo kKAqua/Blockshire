@@ -1,8 +1,8 @@
 # Blockshire contracts · 合约开发与测试
 
-> **QA-001 · 已部署归档**　[部署源码](https://github.com/kKAqua/Blockshire/tree/3b43a649923b267494284aa636d60abc937f8cb2/contracts)和[部署记录](../../deployments/84532/qa-001/README.md)供复现与核验。下方部署示例属于历史流程。不要再次广播 QA-001。可在仓库根目录运行 `python3 deployments/84532/qa-001/replay.py` 只读核验。
+> **Ver. 001 · 已部署归档**　[部署源码](https://github.com/kKAqua/Blockshire/tree/3b43a649923b267494284aa636d60abc937f8cb2/contracts)和[部署记录](../../deployments/84532/qa-001/README.md)供复现与核验。下方部署示例属于历史流程。不要再次广播 Ver. 001。可在仓库根目录运行 `python3 deployments/84532/qa-001/replay.py` 只读核验。
 >
-> **Archived release.** QA-001 is already deployed. Use the read-only replay above to verify the deployment. Keep the original round tag reserved.
+> **Archived release.** Ver. 001 is already deployed. Use the read-only replay above to verify the deployment. Keep the original round tag reserved.
 
 [简体中文](#cn) · [English](#en) · [游戏规则](../../docs/MECHANICS.zh-CN.md) · [White paper](../../docs/MECHANICS.en.md)
 
@@ -16,7 +16,7 @@
 
 ```sh
 node --test contracts/growth.test.mjs
-cd contracts/qa-001
+cd contracts/ver-001
 npm ci --ignore-scripts
 forge fmt --check
 npm run build

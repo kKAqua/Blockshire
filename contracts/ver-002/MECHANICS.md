@@ -1,10 +1,10 @@
 > [RC1 说明](RC1.zh-CN.md) · 下文历史生产数值的区块单位指游戏刻度。市场挂单、铸造窗口和激活区块仍按链上高度计算。
 
-# BlockShire · QA-002 智能合约 · 牧场与世界时间
+# BlockShire · Ver. 002 智能合约 · 牧场与世界时间
 
 2026-12-16 · [Ranch.sol](src/Ranch.sol) · [Wildlife.sol](src/Wildlife.sol) · [逐只操作测试](test/Ranch.t.sol) · [农田、牧场与宠物联合测试](test/Wildlife.t.sol)
 
-本次修改基于 [QA-001 合约源码](https://github.com/kKAqua/Blockshire/tree/34d98968a48afbda4f661ad393686b032f6fd4ea/contracts)，供 QA-002 新轮次接入。QA-001 的部署、ABI 和存档保留原样。QA-002 尚未部署，接入时应使用新一轮独立的 Homestead、Wildlife 及资产合约地址和 ABI。
+本次修改基于 [Ver. 001 合约源码](https://github.com/kKAqua/Blockshire/tree/34d98968a48afbda4f661ad393686b032f6fd4ea/contracts)，供 Ver. 002 新轮次接入。Ver. 001 的部署、ABI 和存档保留原样。Ver. 002 尚未部署，接入时应使用新一轮独立的 Homestead、Wildlife 及资产合约地址和 ABI。
 
 ## 容量与生产
 
@@ -19,7 +19,7 @@
 
 ## Wildlife integration
 
-Read [Workshop and the two inventory collections](INVENTORY.md) before integration. Top up each pen with a filled bucket before feeding. Use the QA-002 build of Wildlife. Both `slot` (pen) and `position` are zero-based indices in 0–2. A flat UI index is `3 * slot + position` in 0–8. Use the wallet, pen and position together as the key. Multiple animals of a breed share an ERC-1155 type ID.
+Read [Workshop and the two inventory collections](INVENTORY.md) before integration. Top up each pen with a filled bucket before feeding. Use the Ver. 002 build of Wildlife. Both `slot` (pen) and `position` are zero-based indices in 0–2. A flat UI index is `3 * slot + position` in 0–8. Use the wallet, pen and position together as the key. Multiple animals of a breed share an ERC-1155 type ID.
 
 | Call | Effect |
 |---|---|
@@ -43,7 +43,7 @@ The legacy `stableAnimal` fills the first vacancy. Legacy `feedAnimal`, `collect
 
 ## Local verification
 
-Follow the [build instructions](README.md#en) in this branch. Run the following in `contracts/qa-002/` after installing dependencies.
+Follow the [build instructions](README.md#en) in this branch. Run the following in `contracts/ver-002/` after installing dependencies.
 
 ```sh
 forge test --match-contract RanchTest -vv
@@ -71,7 +71,7 @@ node --test ../growth.test.mjs
 
 `elapsed = gameTick() - epochBlock`。日序号从 0 开始，年份、年内日、季内日从 1 开始；春/夏/秋/冬枚举 0/1/2/3。日内区块 0–449 为白天（06:00–18:00 前），450–899 为夜晚（18:00–次日 06:00 前）。每 75 块为一个 2 游戏小时阶段，阶段 0–5 为白天、6–11 为夜晚。无人交易、离线或刷新页面不会重置世界；恢复出块后，时钟按照最新时间戳推进。
 
-天气每日确定一次，持续整个游戏日，各气候独立。同气候的所有农场共享天气。下表为百分比，互斥，总和 100；没有设定概率的地方按 QA-002 初值，未来可在新合约迭代时调整。
+天气每日确定一次，持续整个游戏日，各气候独立。同气候的所有农场共享天气。下表为百分比，互斥，总和 100；没有设定概率的地方按 Ver. 002 初值，未来可在新合约迭代时调整。
 
 | 农场/气候 | 季节 | 晴 | 雨 | 雷雨 | 雪 |
 |---|---|---:|---:|---:|---:|
@@ -179,19 +179,19 @@ Each property collection starts at zero. Use kind 1 for Houses and 2 for Farms. 
 
 10,000 bps = 100%. Growth and taming include the baseline. Pet contribution is already in growth. The first watering and fertilizer fields describe base progress credits after modifiers, subject to plot eligibility. For example, a 2,000 bps relative bonus increases first watering from 10% to 12%. A 2,500 bps pet adds 25% to growth. Void raises that contribution to 27.5%.
 
-**展示文件 · Display files**　[素材库与索引 / Metadata catalog](../../nft/qa-002) · [中文白皮书](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#onchain-traits) · [English](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.en.md#onchain-traits)
+**展示文件 · Display files**　[素材库与索引 / Metadata catalog](../../nft/ver-002) · [中文白皮书](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#onchain-traits) · [English](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.en.md#onchain-traits)
 
 The Genesis owner sets an HTTPS or IPFS directory ending in `/` for one linked collection. Clearing it restores on-chain Base64 JSON. `setImageURI` supplies optional artwork for that fallback. External JSON is display-only. A missing file can interrupt display until repaired or cleared. No player input, URI, JSON or indexer participates in growth, weather, taming or settlement. Before enabling a new generation, publish the additional files and keep existing paths available.
 
-To compare all 92 Genesis files against a new isolated Anvil deployment, run from `contracts/qa-002` after the normal build. Set `BLOCKSHIRE_ART` to `repo` for this checkout or to an external legacy art directory. To export into a **new** directory, also set `BLOCKSHIRE_NFT_OUT` to its path. This local command never updates a public chain or publishes files.
+To compare all 92 Genesis files against a new isolated Anvil deployment, run from `contracts/ver-002` after the normal build. Set `BLOCKSHIRE_ART` to `repo` for this checkout or to an external legacy art directory. To export into a **new** directory, also set `BLOCKSHIRE_NFT_OUT` to its path. This local command never updates a public chain or publishes files.
 
 ```sh
 BLOCKSHIRE_ART=repo node --test --test-name-pattern='^NFT catalog' scripts/rounds.test.mjs
 ```
 
-New checks: `contracts/qa-002/test/WorldClock.t.sol` covers exact calendar boundaries, season/weather exclusions, shared deterministic weather, invalid farm IDs, and display metadata isolation. Crop tests use real new durations and local block jumps. Legacy isolated ledger/ownership tests use a named deterministic weather fixture; the new ProductionWeather tests use actual regional weather and a specifically dry fixture for irreversible drought.  `Bestiary.t.sol` and `Mythic.t.sol` cover real rain-to-clear gating and preserve the existing RNG for scouting.
+New checks: `contracts/ver-002/test/WorldClock.t.sol` covers exact calendar boundaries, season/weather exclusions, shared deterministic weather, invalid farm IDs, and display metadata isolation. Crop tests use real new durations and local block jumps. Legacy isolated ledger/ownership tests use a named deterministic weather fixture; the new ProductionWeather tests use actual regional weather and a specifically dry fixture for irreversible drought.  `Bestiary.t.sol` and `Mythic.t.sol` cover real rain-to-clear gating and preserve the existing RNG for scouting.
 
 
 ### Deployment bootstrap
 
-Genesis creates AttributeRegistry and obtains GameEngine and Seed through the round factory. The factory uses a fixed SeedFactory to keep creation code within the EVM limits. Verify Genesis.seed() and Seed.issuer() in both directions. [Tavern settlement](GENERATIONS.md#tavern) runs inside that Seed contract without a separate privileged minter or extra deployment step. Before deploying Homestead, the Genesis owner must call `Seed.plan().prepare(config)` and `Genesis.finalizeGenesis(digest)`. See [configuration and live talents](TALENTS.md). Homestead receives (admin, seed, treasury, genesis) and obtains two inventories from the factory. Wildlife creates Workshop. Bind the homestead, wildlife and relay before opening admission. Browser and CLI use 17 public transactions (18 locally including a wrapper). Steps 5 and 6 submit and confirm the Genesis plan. After Marketplace, transaction 13 creates MintController, TalentBook, the store, reserve, triggers and five recipe vaults. Transaction 14 calls bindEconomy once, 15 funds VRF, 16–17 enable the two mock stablecoins. Recovery can start after ten receipts. QA-001 keeps its archived 11 transactions, ABI, active pointer and game link.
+Genesis creates AttributeRegistry and obtains GameEngine and Seed through the round factory. The factory uses a fixed SeedFactory to keep creation code within the EVM limits. Verify Genesis.seed() and Seed.issuer() in both directions. [Tavern settlement](GENERATIONS.md#tavern) runs inside that Seed contract without a separate privileged minter or extra deployment step. Before deploying Homestead, the Genesis owner must call `Seed.plan().prepare(config)` and `Genesis.finalizeGenesis(digest)`. See [configuration and live talents](TALENTS.md). Homestead receives (admin, seed, treasury, genesis) and obtains two inventories from the factory. Wildlife creates Workshop. Bind the homestead, wildlife and relay before opening admission. Browser and CLI use 17 public transactions (18 locally including a wrapper). Steps 5 and 6 submit and confirm the Genesis plan. After Marketplace, transaction 13 creates MintController, TalentBook, the store, reserve, triggers and five recipe vaults. Transaction 14 calls bindEconomy once, 15 funds VRF, 16–17 enable the two mock stablecoins. Recovery can start after ten receipts. Ver. 001 keeps its archived 11 transactions, ABI, active pointer and game link.

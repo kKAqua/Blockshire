@@ -1,0 +1,30 @@
+# BlockShire 版本归档
+
+[返回仓库首页](../README.md) · [当前部署清单](../deployments/84532/current.json) · [分支规范](../CONTRIBUTING.md)
+
+归档链接固定到具体提交。点击版本可以查看当时的完整目录，点击资料可以直接进入对应模块。合约是否已部署，请核对目标链的部署记录。
+
+版本名称使用 `Ver.`（Version）和三位编号。RC（Release Candidate）表示发布候选版，RC1 是首个候选。QA（Quality Assurance）是早期测试轮次使用的缩写。部署记录与工具中的 `qa-001`、`qa-002` 分别对应 Ver. 001、Ver. 002，保留原标识以便核对历史数据。
+
+## Ver. 002
+
+| 版本 | 内容 | 资料 |
+| --- | --- | --- |
+| [Ver. 002 RC1](https://github.com/kKAqua/Blockshire/tree/3575a990c81aff5515cb71e4c9be62dfd9504ee7) | 第二轮候选合约，尚未广播 | [合约与测试](https://github.com/kKAqua/Blockshire/tree/3575a990c81aff5515cb71e4c9be62dfd9504ee7/contracts) · [操作说明](../contracts/ver-002/RC1.zh-CN.md) |
+
+## Ver. 001
+
+| 版本 | 内容 | 资料 |
+| --- | --- | --- |
+| [Ver. 001](https://github.com/kKAqua/Blockshire/tree/1393cf7118c56e67e7e0308b25507a1829e415e0) | 第一轮游戏、合约与 Base Sepolia 部署记录 | [游戏](https://github.com/kKAqua/Blockshire/tree/1393cf7118c56e67e7e0308b25507a1829e415e0/web) · [合约](https://github.com/kKAqua/Blockshire/tree/1393cf7118c56e67e7e0308b25507a1829e415e0/contracts) · [部署记录](../deployments/84532/qa-001/) |
+| [Ver. 001 Genesis](https://github.com/kKAqua/Blockshire/tree/afe8bcc0dd1dd113ceb5818e37a9f5a444660c11) | 13 位创世角色的独立 IPFS 包 | [原图与元数据](https://github.com/kKAqua/Blockshire/tree/afe8bcc0dd1dd113ceb5818e37a9f5a444660c11/art/qa-001/assets) · [图鉴与校验](https://github.com/kKAqua/Blockshire/tree/afe8bcc0dd1dd113ceb5818e37a9f5a444660c11/art/qa-001) · [导出说明](../nft/ver-001/README.md) |
+| [Ver. 001 Contracts](https://github.com/kKAqua/Blockshire/tree/34d98968a48afbda4f661ad393686b032f6fd4ea) | 早期合约开发记录，含独立的测试与轮次说明 | [工程](https://github.com/kKAqua/Blockshire/tree/34d98968a48afbda4f661ad393686b032f6fd4ea/contracts) · [轮次说明](https://github.com/kKAqua/Blockshire/blob/34d98968a48afbda4f661ad393686b032f6fd4ea/contracts/ROUNDS.md) · [PR #1](https://github.com/kKAqua/Blockshire/pull/1) |
+
+## 如何复现
+
+用表内链接查看对应提交，也可在完整克隆中执行下列命令，将某个版本检出到独立目录。示例使用 Ver. 002 RC1，保留当前工作目录的内容。
+
+```sh
+git fetch origin master
+git worktree add --detach ../blockshire-ver-002-rc1 3575a990c81aff5515cb71e4c9be62dfd9504ee7
+```

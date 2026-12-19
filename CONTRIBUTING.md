@@ -6,17 +6,17 @@
 | --- | --- | --- |
 | [master](https://github.com/kKAqua/Blockshire/tree/master) | 当前维护的前端与工具、按轮次保存的合约、NFT 和部署证据 | 经验证的变更合入主干 |
 | [gh-pages](https://github.com/kKAqua/Blockshire/tree/gh-pages) | 在线游戏与工具箱的静态文件 | 独立发布，保留原有 URL |
-| [archive/qa-001](https://github.com/kKAqua/Blockshire/tree/archive/qa-001) | QA-001 完整历史快照 | 保留以便复现 |
-| [qa-002/rc1](https://github.com/kKAqua/Blockshire/tree/qa-002/rc1) | QA-002 原始候选提交 | 核验合约及对照测试 |
 
-新功能可使用 `feat/<主题>`，修复使用 `fix/<主题>`。合约发布候选使用 `qa-003/rc1` 这样的命名，正式轮次另存部署清单。前端和工具的历史版本从 Git 提交或标签回溯，避免在主干维护多套拷贝。
+仓库长期只保留这两个分支。版本按 `Ver. 001`、`Ver. 002 RC1` 展示，历史源码和素材以固定提交收录在[版本归档](docs/versions.md)。已部署轮次的原始标识（如 `qa-001`）和素材清单中的逻辑路径保持不变。每个轮次的部署清单单独保存在 [deployments/](deployments/)。
+
+临时工作分支统一使用 `work/<轮次>/<主题>`，例如 `work/ver-002/market`。主题使用小写英文，单词之间用连字符。工作完成后核对提交已保留、文档不再引用临时分支，再删除分支。发布前按下文检查游戏与工具箱。
 
 ## 目录与命名
 
 | 对象 | 规则 | 示例 |
 | --- | --- | --- |
 | 普通目录、新增脚本与资源 | 小写英文，单词用连字符分隔 | `tools/character-studio/`、`scripts/asset-paths.mjs` |
-| 合约与资产轮次 | 路径用小写和三位流水号，文档展示用大写 | `contracts/qa-002/`、QA-002 |
+| 合约与资产轮次 | 目录使用 ver- 加三位流水号，展示名称使用 Ver. 加空格和三位流水号 | `contracts/ver-002/`、Ver. 002 |
 | Solidity 合约与测试 | 文件名与类型名一致，遵循 Foundry 测试后缀 | `NpcBoard.sol`、`Admin.t.sol` |
 | NFT | 保留合集大小写、既有组件 ID 和代际编号 | `metadata/GenesisCharacters/0.json` |
 | 部署记录 | 链 ID 与轮次分层，当前指针独立维护 | `deployments/84532/qa-001/` |
@@ -37,8 +37,8 @@ ERC-1155 展示文件保留 64 位小写十六进制 ID。ERC-721 的文件遵�
 
 | 整理前的位置 | 当前入口 |
 | --- | --- |
-| `art/game-v1/` | [游戏运行时](frontend/web/art/) · [QA-001 NFT](nft/qa-001/) · [共用图标](nft/shared/) |
-| `art/qa-002/` | [NFT 素材与清单](nft/qa-002/) · [场景图鉴](frontend/ARTWORK.md) |
+| `art/game-v1/` | [游戏运行时](frontend/web/art/) · [Ver. 001 NFT](nft/ver-001/) · [共用图标](nft/shared/) |
+| `art/qa-002/` | [NFT 素材与清单](nft/ver-002/) · [场景图鉴](frontend/ARTWORK.md) |
 | `studio/character/` | [本地工作室](tools/character-studio/) · [组件注册表](nft/components/) |
 | 根目录的生长计算原型 | [参考实现](contracts/growth.mjs) · [测试](contracts/growth.test.mjs) |
 

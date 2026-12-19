@@ -1,8 +1,8 @@
-# QA-002 · 世代与属性 / Generations and attributes
+# Ver. 002 · 世代与属性 / Generations and attributes
 
 [独立管理后台 · Admin console](admin/README.md)
 
-[白皮书](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#generation) · [English white paper](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.en.md#generation) · [前端读取 / Client helpers](scripts/generations.mjs) · [部署 / Deployment](QA-002.md#deployment-bootstrap)
+[白皮书](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#generation) · [English white paper](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.en.md#generation) · [前端读取 / Client helpers](scripts/generations.mjs) · [部署 / Deployment](MECHANICS.md#deployment-bootstrap)
 
 [Genesis 预配置与动态天赋 · Genesis and live talents](TALENTS.md)
 
@@ -31,7 +31,7 @@ const isFounder = await genesis.holdsGeneration(player, collection, tokenId, 1)
 
 ## Genesis · 每个已激活钱包每类一次 / One draw per category per activated wallet
 
-在已绑定的 QA-002 轮次，支付 1 USDC 或 1 USDT 到准入金库，成功激活一次即获 1,000 SEED。跨币种共用一个激活标记。激活没有人数上限，不占抽取名额。领取资格与库存分开，前端应在激活前展示各池余量。已激活钱包可以交易，经营还需同时装配人物、房屋和农场。
+在已绑定的 Ver. 002 轮次，支付 1 USDC 或 1 USDT 到准入金库，成功激活一次即获 1,000 SEED。跨币种共用一个激活标记。激活没有人数上限，不占抽取名额。领取资格与库存分开，前端应在激活前展示各池余量。已激活钱包可以交易，经营还需同时装配人物、房屋和农场。
 
 | 类别 / Category | #0 | #1 | #2 | 累计 / Lifetime | 初始权重 / Starting weights |
 |---|---|---|---|---|---|
@@ -43,7 +43,7 @@ const isFounder = await genesis.holdsGeneration(player, collection, tokenId, 1)
 - 每次申请独立。正常流程只需玩家发起一笔抽取交易。随机数异步返回后先锁定结果，再自动安全铸给原钱包。接收失败或可用 Gas 不足时，检查 `status` 和 `DeliveryDeferred`。原钱包可 `claim(category)`，Genesis 所有者可 `deliverReserved(player,category)`，都只向原钱包交付。不能重抽。若随机数本身未到，补领也无法跳过等待。
 - 这三类最多 39 份。所有份额完成铸造时，各款数量与表格相同。只要仍有无人申请、等待随机数或未成功交付的份额，实际铸造数就可能更少。
 
-In a bound QA-002 round, one payment of 1 USDC or 1 USDT grants permanent activation and 1,000 SEED. Switching payment tokens cannot repeat it. Activation is uncapped and reserves no stock. Show availability before payment. Trading is available to activated wallets. Production also needs all three slots equipped.
+In a bound Ver. 002 round, one payment of 1 USDC or 1 USDT grants permanent activation and 1,000 SEED. Switching payment tokens cannot repeat it. Activation is uncapped and reserves no stock. Show availability before payment. Trading is available to activated wallets. Production also needs all three slots equipped.
 
 Each category allows one free request per wallet for life. No paid repeats. A successful request reserves one slot. Admin stock shares the fixed caps. Characters settle in request order, properties in fulfillment order with sold-out designs excluded and the remaining weights preserved. A full 39 successful mints exhaust all designs in the proportions above. Participation and delivery are not guaranteed.
 
@@ -76,7 +76,7 @@ Only the Homestead owner can list existing stock. Read `quote`, then pass the pr
 
 酒馆买卖畜产品 `Farm #6000–6010`，果蔬摊买卖收获物 `Farm #4000–4015`。种子和活体的原始购买入口仍为 `Homestead.buy` 与 `Wildlife.buyAnimal`。
 
-**Local store example** — In `contracts/qa-002/`, select a fresh QA-002 Anvil round and run `node scripts/store-plan.mjs <local-round-tag>`. The [planner](scripts/store-plan.mjs) verifies the active local round and prints 27 sample `setPrice` calls and two `setCategoryBudget` calls. Limits per UTC day are 100 units and 5,000 SEED per design and 20,000 SEED per category. The planner never signs, sends, funds or lists stock. Only the Homestead owner can apply configuration. These settings affect ordinary commerce only.
+**Local store example** — In `contracts/ver-002/`, select a fresh Ver. 002 Anvil round and run `node scripts/store-plan.mjs <local-round-tag>`. The [planner](scripts/store-plan.mjs) verifies the active local round and prints 27 sample `setPrice` calls and two `setCategoryBudget` calls. Limits per UTC day are 100 units and 5,000 SEED per design and 20,000 SEED per category. The planner never signs, sends, funds or lists stock. Only the Homestead owner can apply configuration. These settings affect ordinary commerce only.
 
 <a id="tavern"></a>
 

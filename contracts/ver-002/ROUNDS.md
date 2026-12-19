@@ -18,7 +18,7 @@
 
 ### 本地操作
 
-需要 Node 22+、npm、Foundry 和 tar。进入 `contracts/qa-002/`，执行 `npm ci --ignore-scripts` 和 `npm run build`。构建脚本验证 Chainlink 2.0.0 源文件的 SHA-256。合约改动后重新构建。终端一运行 `npm run chain`，使用回环端口 8545，每 10 秒及正常退出时保存 `.anvil/state.json`。终端二执行以下命令。
+需要 Node 22+、npm、Foundry 和 tar。进入 `contracts/ver-002/`，执行 `npm ci --ignore-scripts` 和 `npm run build`。构建脚本验证 Chainlink 2.0.0 源文件的 SHA-256。合约改动后重新构建。终端一运行 `npm run chain`，使用回环端口 8545，每 10 秒及正常退出时保存 `.anvil/state.json`。终端二执行以下命令。
 
 ```sh
 npm run round -- check local
@@ -50,7 +50,7 @@ npm run round -- use local ui-001
 
 [qa-001](../../deployments/84532/qa-001/README.md) 已确认 11 笔交易。不要重新部署该轮。先在仓库根目录运行 `python3 deployments/84532/qa-001/replay.py`，无需钱包即可核对历史收据并模拟激活和抽卡请求。脚本不会收到真实回调。玩家首次实测步骤见 [白皮书第 56 节](../../docs/MECHANICS.zh-CN.md#s56)。
 
-公开清单在仓库根目录的 [deployments/84532](../../deployments/84532)，本地签名包的记录在 contracts/qa-002/deployments。请保留原始导出。下面用 qa-002 举例，仅在启动新一轮时执行部署或生成新签名包。恢复中断时必须使用原轮次名和原始进度文件。
+公开清单在仓库根目录的 [deployments/84532](../../deployments/84532)，本地签名包的记录在 contracts/ver-002/deployments。请保留原始导出。下面用 qa-002 举例，仅在启动新一轮时执行部署或生成新签名包。恢复中断时必须使用原轮次名和原始进度文件。
 
 新部署前，先核对[配置模板](config/genesis.example.json)，将 `BLOCKSHIRE_GENESIS` 指向审核后的 JSON。命令行部署与制作浏览器包均需要此参数。第 6 笔提交初始属性，第 7 笔确认其摘要并创建游戏引擎和物资合集。恢复时核对原摘要。本地默认使用示例。
 
@@ -75,7 +75,7 @@ npm run round -- deploy sepolia qa-002
 
 RC1 通过 EIP-6963 列出钱包，并兼容旧版注入方式。选择扩展后，「检查已有连接」只读取授权账户。尚未授权时点一次「连接钱包并检查」。若 25 秒后没有回应，检查钱包里是否有待处理请求，或在 Chrome 扩展详情中核对本地站点权限。网络预检另有 30 秒超时。连接和预检不会发起交易。
 
-在 `contracts/qa-002` 目录运行 `npm ci --ignore-scripts` 与 `npm run build`，然后用 `npm run kit -- qa-002 0x…` 将最后一个参数替换为部署钱包完整公开地址。输出目录为 `deployments/browser/qa-002`。地址仅用于本地绑定，切勿在命令、页面或仓库里填私钥。
+在 `contracts/ver-002` 目录运行 `npm ci --ignore-scripts` 与 `npm run build`，然后用 `npm run kit -- qa-002 0x…` 将最后一个参数替换为部署钱包完整公开地址。输出目录为 `deployments/browser/qa-002`。地址仅用于本地绑定，切勿在命令、页面或仓库里填私钥。
 
 1. 在输出目录运行 `python3 serve.py`，或直接运行已生成包中的同名文件。只监听 127.0.0.1。macOS 会尝试使用 Google Chrome 打开 `http://127.0.0.1:18765/`。其他平台请在 Chrome 手动打开该地址。
 2. 在钱包中选择 Base Sepolia（84532），核对完整公开地址。连接只触发只读检查。部署者初始持有游戏、金库、农场和随机数适配器的管理权限。该地址应由你控制。
@@ -105,7 +105,7 @@ Gameplay time is calculated from timestamps at the speed chosen for each round. 
 
 ### Local replay
 
-Use Node 22+, npm, Foundry and tar. In `contracts/qa-002/` run `npm ci --ignore-scripts` then `npm run build`. The build verifies SHA-256 pins for the Chainlink 2.0.0 sources. Rebuild after edits. Run `npm run chain` in one terminal to persist the loopback chain on port 8545 to `.anvil/state.json` every ten seconds and on graceful exit. Run the first command block above in another terminal.
+Use Node 22+, npm, Foundry and tar. In `contracts/ver-002/` run `npm ci --ignore-scripts` then `npm run build`. The build verifies SHA-256 pins for the Chainlink 2.0.0 sources. Rebuild after edits. Run `npm run chain` in one terminal to persist the loopback chain on port 8545 to `.anvil/state.json` every ten seconds and on graceful exit. Run the first command block above in another terminal.
 
 - `check` checks the RPC. `list` reads local records, marking the active tag with an asterisk.
 - `deploy` reserves a fresh tag, sends transactions and activates only after validation. Use 1–40 lowercase letters, digits, underscores or hyphens, starting with a letter or digit.
@@ -123,7 +123,7 @@ After interruption inspect `progress.json` and receipts. Confirmed transactions 
 
 [qa-001](../../deployments/84532/qa-001/README.md) has 11 confirmed transactions. Do not redeploy this round. From the repository root run `python3 deployments/84532/qa-001/replay.py` to verify historical receipts and simulate activation and draw requests without signing. The simulation cannot test live delivery. See [the first player test](../../docs/MECHANICS.en.md#s56).
 
-The public registry lives at [deployments/84532](../../deployments/84532) in the repository root. Local wallet exports stay in contracts/qa-002/deployments. Keep the originals. Use the example tag qa-002 only for a fresh deployment. When resuming, supply the original tag and progress file.
+The public registry lives at [deployments/84532](../../deployments/84532) in the repository root. Local wallet exports stay in contracts/ver-002/deployments. Keep the originals. Use the example tag qa-002 only for a fresh deployment. When resuming, supply the original tag and progress file.
 
 The deployment example above targets chain 84532. Only the deploy command sends transactions. The read-only check verifies the network and [wrapper](https://docs.chain.link/vrf/v2-5/supported-networks). Each round gets a new relay and mock tokens with the official wrapper shared across rounds. Each faucet gives one valueless token per address per round. Admission remains once per wallet. Other wallets can take the 13 open seats.
 
@@ -138,7 +138,7 @@ One native-funded word per request, three confirmations and callback limits of 2
 
 The RC1 page lists EIP-6963 providers and supports legacy injection. Pick the intended extension. The existing-connection check only reads authorized accounts. Request access once if needed. After 25 seconds without a response, check pending requests and the extension’s site access for this local origin. The network preflight has a separate 30-second timeout. Neither connection nor preflight requests transactions.
 
-For a new public test round set `BLOCKSHIRE_GENESIS` to the reviewed JSON file before running the CLI or creating a wallet kit. Transactions 6 and 7 submit and confirm that plan. Recovery checks the same digest. Local deployments default to the example. After the build, run `npm run kit -- qa-002 0x…` in `contracts/qa-002` with the full deployer public address. Run `python3 serve.py` inside `deployments/browser/qa-002`. The read-only server binds to loopback. On macOS it tries to launch Chrome. Otherwise open `http://127.0.0.1:18765/` in Chrome. Do not put a secret in the command, webpage or repository.
+For a new public test round set `BLOCKSHIRE_GENESIS` to the reviewed JSON file before running the CLI or creating a wallet kit. Transactions 6 and 7 submit and confirm that plan. Recovery checks the same digest. Local deployments default to the example. After the build, run `npm run kit -- qa-002 0x…` in `contracts/ver-002` with the full deployer public address. Run `python3 serve.py` inside `deployments/browser/qa-002`. The read-only server binds to loopback. On macOS it tries to launch Chrome. Otherwise open `http://127.0.0.1:18765/` in Chrome. Do not put a secret in the command, webpage or repository.
 
 1. Select Base Sepolia (84532) in your wallet. Check the complete address before connecting. This address initially controls the game, treasury, homestead and relay. Connection only performs read checks.
 2. Review the defaults of 0.0039 test ETH for the pool and 0.0001 per VRF request. Gas is separate. The balance check uses 100 million gas at the current price and excludes variable L1 fees. Review each of 21 transactions. Only number nineteen sends test ETH to the new relay. The last two enable public mock-token admission.

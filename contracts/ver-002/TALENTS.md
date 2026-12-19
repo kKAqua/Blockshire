@@ -1,4 +1,4 @@
-# QA-002 · 管理员配置与天赋 / Genesis and live talents
+# Ver. 002 · 管理员配置与天赋 / Genesis and live talents
 
 [独立管理后台 · Admin console](admin/README.md)
 

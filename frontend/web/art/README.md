@@ -1,6 +1,6 @@
 # Blockshire 游戏美术 · v1
 
-[项目标志 · Logo](../../brand/) · [创世全身图](../../../nft/qa-001/characters/) · [玩家角色](characters/) · [怪物](monsters/) · [道具](items/) · [场景](scenes/) · [房屋](houses/) · [素材索引](manifest.json) · [离线试玩](preview/Blockshire-Dragons.html)
+[项目标志 · Logo](../../brand/) · [创世全身图](../../../nft/ver-001/characters/) · [玩家角色](characters/) · [怪物](monsters/) · [道具](items/) · [场景](scenes/) · [房屋](houses/) · [素材索引](manifest.json) · [离线试玩](preview/Blockshire-Dragons.html)
 
 共 146 张游戏图片和 73 张独立资产图，另附[角色](preview/Genesis-Views.png)、[怪物](preview/Monster-Views.png)、[道具](preview/Item-Icons.png)、[农场](preview/Farm-Maps.webp)、[秘境](preview/Encounter-Maps.webp)、[场景对照](preview/Scene-Overview.webp)、[房屋外观](preview/House-Views.webp)、[室内地图](preview/House-Interiors.webp)、[房屋比例与 NFT 全貌](preview/House-Scale.webp)、[牧场与对应领地](preview/Ranch-Views.webp)十张总览图和离线试玩。下载试玩 HTML 后可直接在浏览器打开。素材已经嵌入，试玩使用本地模拟数据，宠物状态保存在浏览器中。
 
@@ -12,7 +12,7 @@
 | 道具 | 25 | 作物、工具、农产品与界面图标，16×16 |
 | 场景 | 9 | 三张无房屋农场底图、三处牧场与三处侦查秘境 |
 | 房屋 | 12 | 九张透明外观 PNG 与三张室内地图 |
-| [资产图鉴](../../../nft/qa-001/) | 73 | 三张房屋全貌、55 张库存资产图和 15 张宠物物种图，农场与创世角色复用原图 |
+| [资产图鉴](../../../nft/ver-001/) | 73 | 三张房屋全貌、55 张库存资产图和 15 张宠物物种图，农场与创世角色复用原图 |
 
 ## 创世角色朝向
 
@@ -38,7 +38,7 @@
 
 ![上排固定人物和相机，下排展示同一房型的独立全貌图](preview/House-Scale.webp)
 
-[可复现的 IPFS 导出方法](../../../nft/qa-001/README.md) · [房屋与农场](../../../nft/qa-001/metadata/GenesisProperties/) · [农场库存](../../../nft/qa-001/metadata/FarmItems/) · [角色](../../../nft/qa-001/metadata/GenesisCharacters/) · [宠物物种模板](../../../nft/qa-001/templates/Wildlife/)
+[可复现的 IPFS 导出方法](../../../nft/ver-001/README.md) · [房屋与农场](../../../nft/ver-001/metadata/GenesisProperties/) · [农场库存](../../../nft/ver-001/metadata/FarmItems/) · [角色](../../../nft/ver-001/metadata/GenesisCharacters/) · [宠物物种模板](../../../nft/ver-001/templates/Wildlife/)
 
 清单的 `nft` 记录 Base Sepolia、qa-001 轮次、合约地址、图片键、元数据路径和离线生成的 CID。使用 `kind` 加编号查找，不要用试玩的 `i0` 或角色贴图序号猜 tokenId。图鉴只展示资产类型。正式钱包视图还要检查当前轮次的所有权和余额。现有合约未设置这套图片 URI，离线导出也不会上传或固定文件。
 

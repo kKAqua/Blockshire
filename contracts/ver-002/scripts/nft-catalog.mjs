@@ -148,7 +148,7 @@ export async function catalog(c,addresses,artDir,out) {
   }
   assert.equal(new Set(records.map(r=>r.path)).size,92)
   if (!artDir) {
-    assert.ok(!out,'Set BLOCKSHIRE_ART to repo from contracts/qa-002')
+    assert.ok(!out,'Set BLOCKSHIRE_ART to repo from contracts/ver-002')
     return
   }
   const local = (...parts) => artDir === 'repo' ? join('../..',assetPath(parts.join('/'))) : join(artDir,...parts)

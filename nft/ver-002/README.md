@@ -1,4 +1,4 @@
-# BlockShire · QA-002 NFT metadata
+# BlockShire · Ver. 002 NFT metadata
 
 [中文白皮书](../../docs/MECHANICS.zh-CN.md#onchain-traits) · [English white paper](../../docs/MECHANICS.en.md#onchain-traits) · [图鉴索引 / Index](index.json) · [原画 / Art](../../frontend/ARTWORK.md) · [合约与重建说明 / Contracts and rebuild](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/QA-002.md#collections)
 
@@ -12,9 +12,9 @@ These files reflect the starting example. After a race or design edit, refresh b
 
 13 位角色均使用[原定天赋](../../docs/MECHANICS.zh-CN.md#s31)。种子与收获物的 `Crop tags` 对应定稿的作物标签。
 
-**本轮已生成 92 份展示文件。** 每个系列有独立目录，支持分别发布和切换 BaseURI。下表的名称对应新轮次部署清单的地址键。这里没有使用 QA-001 的合约地址，也没有发布到 IPFS 或更改线上配置。
+**本轮已生成 92 份展示文件。** 每个系列有独立目录，支持分别发布和切换 BaseURI。下表的名称对应新轮次部署清单的地址键。这里没有使用 Ver. 001 的合约地址，也没有发布到 IPFS 或更改线上配置。
 
-Each collection has a separate directory. The names below match the QA-002 deployment keys. These files are ready for review. No live BaseURI or IPFS publication is implied.
+Each collection has a separate directory. The names below match the Ver. 002 deployment keys. These files are ready for review. No live BaseURI or IPFS publication is implied.
 
 | Collection | 标准 / Standard | 文件数 / Files | 相对路径规则 / Path from collection root | 示例 / Example |
 |---|---|---:|---|---|
@@ -35,7 +35,7 @@ All paths end in `.json`. The preview’s art keys 1000–1002 and 2000–2002 m
 
 13 份角色 JSON 保留游戏数值，加入 Studio 外观、组件编号、背景色和定稿版本。角色图片、动作图和动画参数固定引用索引中的 `characterArtRevision`。重新导出合约数据时保留这些字段，仅按合约核对游戏加成。
 
-Each character file combines the saved appearance with its QA-002 gameplay attributes. Pin portraits, sprite sheets and motion files to `characterArtRevision`. Keep the Studio fields when regenerating contract data. The other collections keep their existing art revisions.
+Each character file combines the saved appearance with its Ver. 002 gameplay attributes. Pin portraits, sprite sheets and motion files to `characterArtRevision`. Keep the Studio fields when regenerating contract data. The other collections keep their existing art revisions.
 
 ## 生产物资和道具 · Farm and Items
 

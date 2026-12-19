@@ -1,4 +1,4 @@
-# BlockShire Admin · QA-002 独立管理后台
+# BlockShire Admin · Ver. 002 独立管理后台
 
 [中文白皮书](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#admin-dashboard) · [English guide](#english) · [轮次与签名包](../ROUNDS.md) · [动态天赋](../TALENTS.md) · [世代与商城](../GENERATIONS.md)
 
@@ -29,7 +29,7 @@
 
 ## 本地启动
 
-在本分支的 `contracts/qa-002` 目录运行。需要 Node 22 或更新版本、npm、Foundry、tar 和 Python 3。
+在本分支的 `contracts/ver-002` 目录运行。需要 Node 22 或更新版本、npm、Foundry、tar 和 Python 3。
 
 ```sh
 npm ci --ignore-scripts
@@ -46,7 +46,7 @@ npm run admin:serve
 1. 在「Genesis 配置」调整角色、房屋、农场、宠物、作物、动物和工具。天赋用基点表示，100 基点为 1%。导入时校验字段、定长数组、整数范围、生产周期和水量。沙盒试用会重置模拟记录。
 2. 导出 genesis.json，并记录页面上的配置摘要。它等于 Solidity 的 `keccak256(abi.encode(plan))`。用 [部署流程](../ROUNDS.md#chrome) 创建独立新轮次，制作签名包前把环境变量 `BLOCKSHIRE_GENESIS` 设为此文件路径。部署钱包在第 5 笔提交、第 6 笔确认初值。定稿后，后台只能复制配置用于下一轮。
 3. 本地联调可先启动 `npm run chain`。在另一终端使用 `BLOCKSHIRE_GENESIS=/path/to/genesis.json npm run round -- deploy local admin-001`，并选用该轮的 `deployments/31337/admin-001/manifest.json`。每轮使用新名称。
-4. 用支持 EIP-6963 或注入钱包的浏览器打开后台，选择「连接钱包」。从独立可信的部署记录核对链、轮次、合约地址与摘要。导入完成部署的 manifest.json。进度文件、旧版 QA-002 和 QA-001 不兼容。仅支持 Anvil 31337 和 Base Sepolia 84532。
+4. 用支持 EIP-6963 或注入钱包的浏览器打开后台，选择「连接钱包」。从独立可信的部署记录核对链、轮次、合约地址与摘要。导入完成部署的 manifest.json。进度文件、旧版 Ver. 002 和 Ver. 001 不兼容。仅支持 Anvil 31337 和 Base Sepolia 84532。
 5. 查看区块号和权限。链上模式按区块读取状态，从创建收据开始索引本轮事件，长历史需要支持历史状态及日志查询的 RPC。按「刷新」重新同步。若换账户、切链或断开钱包，页面退出链上模式。
 
 ## 玩家任务板
@@ -98,8 +98,8 @@ forge build --sizes
 
 ## English
 
-The separate console starts in a disposable sandbox. The default [dashboard plan](../config/genesis.dashboard.json) shares all 13 original character talents and crop tags with the [base plan](../config/genesis.example.json). The six additional presets affect houses and farms. Configure conditional effects for later designs after registration and before opening public minting. From `contracts/qa-002` run the three installation and serving commands above. Only publish the generated deployments/admin directory. By default, the build resolves assets from the current repository. Set `BLOCKSHIRE_ART` to use an alternate checkout.
+The separate console starts in a disposable sandbox. The default [dashboard plan](../config/genesis.dashboard.json) shares all 13 original character talents and crop tags with the [base plan](../config/genesis.example.json). The six additional presets affect houses and farms. Configure conditional effects for later designs after registration and before opening public minting. From `contracts/ver-002` run the three installation and serving commands above. Only publish the generated deployments/admin directory. By default, the build resolves assets from the current repository. Set `BLOCKSHIRE_ART` to use an alternate checkout.
 
-Review the Genesis draft, export genesis.json and pass it to the existing deployment kit through BLOCKSHIRE_GENESIS. Use the completed manifest from a trusted new QA-002 round. The console checks chain ID, deployed code hashes, contract links and the finalized Genesis digest before indexing events. It supports local Anvil and Base Sepolia. No private key is needed.
+Review the Genesis draft, export genesis.json and pass it to the existing deployment kit through BLOCKSHIRE_GENESIS. Use the completed manifest from a trusted new Ver. 002 round. The console checks chain ID, deployed code hashes, contract links and the finalized Genesis digest before indexing events. It supports local Anvil and Base Sepolia. No private key is needed.
 
 The Homestead owner manages issuance, talents, stock, recipe vaults and prices. The Genesis owner manages activation and display directories. The Treasury owner controls withdrawals from the main vault. Every write is simulated, reviewed and signed individually. Checked methods enforce the supplied version or prior value on chain. Earlier setters can still change between preflight and inclusion. JSON exports are display snapshots and require separate publication. Existing deployments keep their original interfaces.

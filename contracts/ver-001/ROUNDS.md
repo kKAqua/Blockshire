@@ -1,8 +1,8 @@
 # Blockshire · 测试轮次与试玩 / Test rounds and playable fixtures
 
-> **QA-001 · 已部署归档**　[部署源码](https://github.com/kKAqua/Blockshire/tree/3b43a649923b267494284aa636d60abc937f8cb2/contracts)和[部署记录](../../deployments/84532/qa-001/README.md)供复现与核验。下方部署示例属于历史流程。不要再次广播 QA-001。可在仓库根目录运行 `python3 deployments/84532/qa-001/replay.py` 只读核验。
+> **Ver. 001 · 已部署归档**　[部署源码](https://github.com/kKAqua/Blockshire/tree/3b43a649923b267494284aa636d60abc937f8cb2/contracts)和[部署记录](../../deployments/84532/qa-001/README.md)供复现与核验。下方部署示例属于历史流程。不要再次广播 Ver. 001。可在仓库根目录运行 `python3 deployments/84532/qa-001/replay.py` 只读核验。
 >
-> **Archived release.** QA-001 is already deployed. Use the read-only replay above to verify the deployment. Keep the original round tag reserved.
+> **Archived release.** Ver. 001 is already deployed. Use the read-only replay above to verify the deployment. Keep the original round tag reserved.
 
 [简体中文](#cn) · [English](#en) · [合约说明 / Contracts](README.md)
 
@@ -16,7 +16,7 @@
 
 ### 本地操作
 
-需要 Node 22+、npm、Foundry 和 tar。进入 `contracts/qa-001/`，执行 `npm ci --ignore-scripts` 和 `npm run build`。构建脚本验证 Chainlink 2.0.0 源文件的 SHA-256。合约改动后重新构建。终端一运行 `npm run chain`，使用回环端口 8545，每 10 秒及正常退出时保存 `.anvil/state.json`。终端二执行以下命令。
+需要 Node 22+、npm、Foundry 和 tar。进入 `contracts/ver-001/`，执行 `npm ci --ignore-scripts` 和 `npm run build`。构建脚本验证 Chainlink 2.0.0 源文件的 SHA-256。合约改动后重新构建。终端一运行 `npm run chain`，使用回环端口 8545，每 10 秒及正常退出时保存 `.anvil/state.json`。终端二执行以下命令。
 
 ```sh
 npm run round -- check local
@@ -66,7 +66,7 @@ npm run round -- deploy sepolia qa-001
 
 v3 通过 EIP-6963 列出钱包，并兼容旧版注入方式。选择扩展后，「检查已有连接」只读取授权账户。尚未授权时点一次「连接钱包并检查」。若 25 秒后没有回应，检查钱包里是否有待处理请求，或在 Chrome 扩展详情中核对本地站点权限。网络预检另有 30 秒超时。连接和预检不会发起交易。
 
-在 `contracts/qa-001` 目录运行 `npm ci --ignore-scripts` 与 `npm run build`，然后用 `npm run kit -- qa-001 0x…` 将最后一个参数替换为部署钱包完整公开地址。输出目录为 `deployments/browser/qa-001`。地址仅用于本地绑定，切勿在命令、页面或仓库里填私钥。
+在 `contracts/ver-001` 目录运行 `npm ci --ignore-scripts` 与 `npm run build`，然后用 `npm run kit -- qa-001 0x…` 将最后一个参数替换为部署钱包完整公开地址。输出目录为 `deployments/browser/qa-001`。地址仅用于本地绑定，切勿在命令、页面或仓库里填私钥。
 
 1. 在输出目录运行 `python3 serve.py`，或直接运行已生成包中的同名文件。只监听 127.0.0.1。macOS 会尝试使用 Google Chrome 打开 `http://127.0.0.1:18765/`。其他平台请在 Chrome 手动打开该地址。
 2. 在钱包中选择 Base Sepolia（84532），核对完整公开地址。连接只触发只读检查。部署者初始持有游戏、金库、农场和随机数适配器的管理权限。该地址应由你控制。
@@ -96,7 +96,7 @@ All contracts on one chain share block height. Switching changes a local file. O
 
 ### Local replay
 
-Use Node 22+, npm, Foundry and tar. In `contracts/qa-001/` run `npm ci --ignore-scripts` then `npm run build`. The build verifies SHA-256 pins for the Chainlink 2.0.0 sources. Rebuild after edits. Run `npm run chain` in one terminal to persist the loopback chain on port 8545 to `.anvil/state.json` every ten seconds and on graceful exit. Run the first command block above in another terminal.
+Use Node 22+, npm, Foundry and tar. In `contracts/ver-001/` run `npm ci --ignore-scripts` then `npm run build`. The build verifies SHA-256 pins for the Chainlink 2.0.0 sources. Rebuild after edits. Run `npm run chain` in one terminal to persist the loopback chain on port 8545 to `.anvil/state.json` every ten seconds and on graceful exit. Run the first command block above in another terminal.
 
 - `check` checks the RPC. `list` reads local records, marking the active tag with an asterisk.
 - `deploy` reserves a fresh tag, sends transactions and activates only after validation. Use 1–40 lowercase letters, digits, underscores or hyphens, starting with a letter or digit.
@@ -125,7 +125,7 @@ One native-funded word per request, three confirmations and 350,000 callback gas
 
 The v3 page lists EIP-6963 providers and supports legacy injection. Pick the intended extension. The existing-connection check only reads authorized accounts. Request access once if needed. After 25 seconds without a response, check pending requests and the extension’s site access for this local origin. The network preflight has a separate 30-second timeout. Neither connection nor preflight requests transactions.
 
-After the build, run `npm run kit -- qa-001 0x…` in `contracts/qa-001` with the full deployer public address. Run `python3 serve.py` inside `deployments/browser/qa-001`. The read-only server binds to loopback. On macOS it tries to launch Chrome. Otherwise open `http://127.0.0.1:18765/` in Chrome. Do not put a secret in the command, webpage or repository.
+After the build, run `npm run kit -- qa-001 0x…` in `contracts/ver-001` with the full deployer public address. Run `python3 serve.py` inside `deployments/browser/qa-001`. The read-only server binds to loopback. On macOS it tries to launch Chrome. Otherwise open `http://127.0.0.1:18765/` in Chrome. Do not put a secret in the command, webpage or repository.
 
 1. Select Base Sepolia (84532) in your wallet. Check the complete address before connecting. This address initially controls the game, treasury, homestead and relay. Connection only performs read checks.
 2. Review the defaults of 0.001 test ETH for the pool and 0.0001 per VRF request. Gas is separate. The balance check uses 22 million gas at the current price and excludes variable L1 fees. Review each of 11 transactions. Only number nine sends test ETH to the new relay. The last two enable public mock-token admission.

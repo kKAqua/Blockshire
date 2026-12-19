@@ -4,7 +4,7 @@
 
 ## 一次显示一组场景
 
-场景选择只读 `Homestead.equipped(player).farm`。未装配时返回 0，关闭三个入口并提示装配。未知 ID、网络不匹配或读取失败时也关闭入口，提示核对网络、更新资源表或重试。当前版本对应 [Base Sepolia QA-001](../../../deployments/84532/current.json)。
+场景选择只读 `Homestead.equipped(player).farm`。未装配时返回 0，关闭三个入口并提示装配。未知 ID、网络不匹配或读取失败时也关闭入口，提示核对网络、更新资源表或重试。当前版本对应 [Base Sepolia Ver. 001](../../../deployments/84532/current.json)。
 
 | 农场槽 | 农场 | 牧场 | 侦察秘境 |
 |---|---|---|---|

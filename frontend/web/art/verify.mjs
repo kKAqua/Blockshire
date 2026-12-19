@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
-import {rawCID} from '../../../nft/qa-001/car.mjs'
+import {rawCID} from '../../../nft/ver-001/car.mjs'
 import {bindAssets} from './assets.mjs'
 import {equippedRegion} from './equipped.mjs'
 const dir=new URL('./',import.meta.url)
@@ -215,7 +215,7 @@ const inlineCatalog=JSON.parse(html.match(/  const entries=(\[.*\])/)[1])
 assert.deepEqual(inlineCatalog,m.nft.entries.map(({metadata,metadataCID,imageCID,...entry})=>entry))
 for(const entry of m.nft.entries){
   const img=api.get(entry.image)
-  const meta=readFileSync(new URL('../../../nft/qa-001/'+entry.metadata.slice(4),dir))
+  const meta=readFileSync(new URL('../../../nft/ver-001/'+entry.metadata.slice(4),dir))
   const data=JSON.parse(meta)
   assert.equal(data.name,entry.name)
   assert.equal(rawCID(meta),entry.metadataCID)

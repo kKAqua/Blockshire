@@ -10,10 +10,10 @@
 node_modules/
 coverage/
 dist/
-contracts/qa-*/out/
-contracts/qa-*/cache/
-contracts/qa-*/broadcast/
-contracts/qa-*/deployments/
+contracts/ver-*/out/
+contracts/ver-*/cache/
+contracts/ver-*/broadcast/
+contracts/ver-*/deployments/
 
 # Local editor state
 tools/character-studio/data/

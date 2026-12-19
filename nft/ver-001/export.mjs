@@ -6,7 +6,7 @@ import {resolve,dirname,join} from 'node:path'
 import {makeCar,rawCID} from './car.mjs'
 
 const [out,claimsPath] = process.argv.slice(2)
-if (!out) throw Error('Usage: node nft/qa-001/export.mjs NEW_DIRECTORY [verified-pets.json]')
+if (!out) throw Error('Usage: node nft/ver-001/export.mjs NEW_DIRECTORY [verified-pets.json]')
 const root = new URL('../../frontend/web/art/',import.meta.url)
 const read = path => JSON.parse(readFileSync(path,'utf8'))
 const {nft,genesis,runtime,extras} = read(new URL('manifest.json',root))

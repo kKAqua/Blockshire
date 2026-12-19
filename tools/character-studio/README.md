@@ -1,12 +1,12 @@
 # BlockShire · Character Studio
 
-[下载独立版 · Portable ZIP](https://github.com/kKAqua/Blockshire/blob/ebc47d2ef55981fce8b240a695e76f46fa714ca9/studio/BlockShire-Character-Studio-v29.zip) · [角色定稿与动作](../../nft/qa-002/characters/genesis/README.md) · [组件索引](../../nft/qa-002/characters/genesis/components.json) · [English setup](#local-setup)
+[下载独立版 · Portable ZIP](https://github.com/kKAqua/Blockshire/blob/ebc47d2ef55981fce8b240a695e76f46fa714ca9/studio/BlockShire-Character-Studio-v29.zip) · [角色定稿与动作](../../nft/ver-002/characters/genesis/README.md) · [组件索引](../../nft/ver-002/characters/genesis/components.json) · [English setup](#local-setup)
 
-![BlockShire Genesis characters](../../nft/qa-002/characters/genesis/Genesis-Portraits.png)
+![BlockShire Genesis characters](../../nft/ver-002/characters/genesis/Genesis-Portraits.png)
 
 ## 打开与编辑
 
-请检出完整仓库，保留 `nft/components/` 和 `nft/qa-002/characters/genesis/`。使用 Node.js 22.13 或更高版本。无需安装 npm 依赖，运行时可断网。在仓库根目录执行以下命令。
+请检出完整仓库，保留 `nft/components/` 和 `nft/ver-002/characters/genesis/`。使用 Node.js 22.13 或更高版本。无需安装 npm 依赖，运行时可断网。在仓库根目录执行以下命令。
 
 ```sh
 node tools/character-studio/server.mjs --open
@@ -19,7 +19,7 @@ node tools/character-studio/server.mjs --open
 3. 点击 Finalize，核对预览后确认。新版本会追加到本地素材库，原版仍可追溯。浏览器中的草稿可优先显示，重新载入已存版本可覆盖当前草稿。
 4. 在 Library 下载 Full ZIP，内含角色配方、头像、透明动作图和动画参数。Export 用于导出当前预览。
 
-本地版预载 GitHub 中的 13 份 Genesis 定稿，保留各自的修订号。Reference 使用已发布的 Genesis 头像和四向图。原版 Zero 的存档为 40 × 58，编辑器按 v29 的 32 × 42 规格预览新版本。历史压缩包的重建情况见[校验说明](../../nft/qa-002/characters/genesis/README.md)。账号、线上历史修订、浏览器草稿和密钥不随便携版分发。线上 Studio、本地数据库、GitHub 和链上数据分别保存，任何一处的编辑均不会自动发布到其他位置。
+本地版预载 GitHub 中的 13 份 Genesis 定稿，保留各自的修订号。Reference 使用已发布的 Genesis 头像和四向图。原版 Zero 的存档为 40 × 58，编辑器按 v29 的 32 × 42 规格预览新版本。历史压缩包的重建情况见[校验说明](../../nft/ver-002/characters/genesis/README.md)。账号、线上历史修订、浏览器草稿和密钥不随便携版分发。线上 Studio、本地数据库、GitHub 和链上数据分别保存，任何一处的编辑均不会自动发布到其他位置。
 
 ## 备份与恢复
 
@@ -43,11 +43,11 @@ node tools/character-studio/server.mjs --backup
 | 界面与导出 | [index.html](public/index.html)、[review.mjs](public/review.mjs)、[export.mjs](public/export.mjs) | 保持英文操作界面，检查各方向的静止和动作帧。 |
 | 定稿与属性 | [traits.mjs](public/traits.mjs)、[archive.mjs](lib/archive.mjs)、[storage.mjs](lib/storage.mjs) | 以世代、角色 ID、修订号定位，保留旧版导出，防止并发覆盖。 |
 
-组件的完整目录和绘制素材收录于 [Genesis-Components-v29.zip](../../nft/qa-002/characters/genesis/Genesis-Components-v29.zip)。本地源码中的 catalog 只保留编辑器校验所需的字段。新增素材后同步维护完整组件包与本地目录。新增世代可编辑空槽位，首次定稿从修订 1 开始。Genesis 的导入清单 [genesis.json](genesis.json) 仅用于首次载入，更新时不会替换已经保存的角色。
+组件的完整目录和绘制素材收录于 [Genesis-Components-v29.zip](../../nft/ver-002/characters/genesis/Genesis-Components-v29.zip)。本地源码中的 catalog 只保留编辑器校验所需的字段。新增素材后同步维护完整组件包与本地目录。新增世代可编辑空槽位，首次定稿从修订 1 开始。Genesis 的导入清单 [genesis.json](genesis.json) 仅用于首次载入，更新时不会替换已经保存的角色。
 
 ## Local setup
 
-Clone the complete repository, including `nft/components/` and `nft/qa-002/characters/genesis/`. From the repository root, run `node tools/character-studio/server.mjs --open` with Node.js 22.13 or newer. No npm install or network access is needed. The editor listens only on the loopback interface. Set `STUDIO_PORT` to choose another port. The archived v29 ZIP has its own layout. Follow `START-HERE.txt` inside the extracted archive.
+Clone the complete repository, including `nft/components/` and `nft/ver-002/characters/genesis/`. From the repository root, run `node tools/character-studio/server.mjs --open` with Node.js 22.13 or newer. No npm install or network access is needed. The editor listens only on the loopback interface. Set `STUDIO_PORT` to choose another port. The archived v29 ZIP has its own layout. Follow `START-HERE.txt` inside the extracted archive.
 
 The local library imports the 13 published designs once. Finalize appends a revision. Use Library to retrieve an earlier version or download a bundle. The local library is separate from the hosted editor. To transfer all local revisions, run `node tools/character-studio/server.mjs --backup` and copy the resulting snapshot to the destination's `tools/character-studio/data/studio.sqlite` while the server is stopped. Preserve the previous database first.
 

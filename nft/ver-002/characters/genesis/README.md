@@ -54,4 +54,4 @@ The archive groups the 81 modular components and fixed Automata by category and 
 
 All 13 recipes follow the saved Studio selections. ZIP hashes for #7, #8, #9 and #11 match the Studio records. The other nine bundles were reconstructed using the original renderer versions. The source and deployed builds reproduced the same files, but their ZIP digests differ from the stored hashes. The manifest records both digests.
 
-Run `node nft/qa-002/characters/genesis/verify.mjs` from the repository root to check the assets, metadata and white papers. This release does not change on-chain ownership, bonuses or BaseURIs.
+Run `node nft/ver-002/characters/genesis/verify.mjs` from the repository root to check the assets, metadata and white papers. This release does not change on-chain ownership, bonuses or BaseURIs.

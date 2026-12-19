@@ -32,8 +32,8 @@ export function verifyRepository({ files, read, blob }) {
   same('frontend/web/public/current.json', 'deployments/84532/current.json')
   same('frontend/web/public/abi.json', 'deployments/84532/' + deployment.abiPath)
   same('deployments/84532/current.json', 'deployments/84532/' + deployment.tag + '/manifest.json')
-  for (const qa of ['qa-001', 'qa-002']) {
-    for (const path of ['foundry.toml', 'package-lock.json', 'README.md']) requireFile('contracts/' + qa + '/' + path)
+  for (const version of ['ver-001', 'ver-002']) {
+    for (const path of ['foundry.toml', 'package-lock.json', 'README.md']) requireFile('contracts/' + version + '/' + path)
   }
   for (const name of ['index', 'draw', 'farm', 'market']) requireFile('frontend/web/' + name + '.html')
   for (const path of ['editor/index.html', 'editor/app.html', 'editor/release.json', 'toolbox/index.html',
@@ -52,14 +52,14 @@ export function verifyRepository({ files, read, blob }) {
   assert.equal(legacy.nft.entries.length, 89)
   for (const entry of legacy.nft.entries) requireFile(assetPath('game-v1/' + entry.metadata))
 
-  const art = json('nft/qa-002/manifest.json')
+  const art = json('nft/ver-002/manifest.json')
   for (const [name, file] of Object.entries(art.files)) {
     const target = requireFile(assetPath('qa-002/' + name))
     assert.equal(blob(target), file.gitBlob, target)
   }
-  const { entries } = json('nft/qa-002/index.json')
+  const { entries } = json('nft/ver-002/index.json')
   assert.equal(entries.length, 92)
-  const catalog = json('contracts/qa-002/admin/catalog.json')
+  const catalog = json('contracts/ver-002/admin/catalog.json')
   const indexed = new Map(catalog.map(([collection, , , , , image, path]) => [collection + '/' + path, image]))
   assert.equal(catalog.length, entries.length)
   assert.equal(indexed.size, entries.length)
@@ -72,7 +72,7 @@ export function verifyRepository({ files, read, blob }) {
     const id = standard === 'ERC-1155' ? tokenId.toString(16).padStart(64, '0')
       : collection === 'Wildlife' ? '1/' + species : String(tokenId)
     assert.equal(path, 'metadata/' + collection + '/' + id + '.json')
-    requireFile('nft/qa-002/' + path)
+    requireFile('nft/ver-002/' + path)
     const image = requireFile(assetPath(imagePath))
     if (collection === 'GenesisCharacters') {
       same(assetPath(sheetPath), 'tools/editor/art/' + sheetPath)
@@ -82,9 +82,9 @@ export function verifyRepository({ files, read, blob }) {
     if (collection === 'Houses' || collection === 'Farms') same(image, 'frontend/web/art/estate/' + basename(image))
   }
   assert.deepEqual(counts, { GenesisCharacters: 13, Houses: 3, Farms: 3, Farm: 54, Items: 4, Wildlife: 15 })
-  same('nft/qa-002/icons/7001.png', 'frontend/web/art/items/tools/feed.png')
-  same('nft/qa-002/icons/7003.png', 'frontend/web/art/items/tools/bucket.png')
-  same('nft/qa-002/characters/genesis/Genesis-Components-v29.zip', 'tools/toolbox/studio/Genesis-Components-v29.zip')
+  same('nft/ver-002/icons/7001.png', 'frontend/web/art/items/tools/feed.png')
+  same('nft/ver-002/icons/7003.png', 'frontend/web/art/items/tools/bucket.png')
+  same('nft/ver-002/characters/genesis/Genesis-Components-v29.zip', 'tools/toolbox/studio/Genesis-Components-v29.zip')
 
   let links = 0
   for (const file of paths) {
@@ -97,7 +97,7 @@ export function verifyRepository({ files, read, blob }) {
     }
   }
   return { deployment: deployment.tag, legacyFiles: oldFiles.length, artwork: Object.keys(art.files).length,
-    qa001: legacy.nft.entries.length, qa002: entries.length, links }
+    ver001: legacy.nft.entries.length, ver002: entries.length, links }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === here) {
@@ -108,7 +108,7 @@ if (process.argv[1] && resolve(process.argv[1]) === here) {
       if (ignored.has(entry.name)) continue
       const path = posix.join(folder, entry.name)
       if (entry.isDirectory()) {
-        if (!/^(contracts\/qa-\d+\/deployments|tools\/character-studio\/(data|backup))$/.test(path)) visit(path)
+        if (!/^(contracts\/ver-\d+\/deployments|tools\/character-studio\/(data|backup))$/.test(path)) visit(path)
       } else if (entry.isFile()) files.push(path)
     }
   }

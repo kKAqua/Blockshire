@@ -10,7 +10,7 @@ import { canonical } from './validation.mjs'
 import { freezeDesign } from './archive.mjs'
 import { cleanName, editionFor, normalizeBackground, tokenFor } from '../public/generations.mjs'
 
-export const assets = fileURLToPath(new URL('../../../nft/qa-002/characters/genesis/', import.meta.url))
+export const assets = fileURLToPath(new URL('../../../nft/ver-002/characters/genesis/', import.meta.url))
 export const defaultData = fileURLToPath(new URL('../data/studio.sqlite', import.meta.url))
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 export class StudioError extends Error {
