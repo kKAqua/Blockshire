@@ -1,4 +1,4 @@
-import {demand,duration,dueTicks,feeInSeed,readBreed,readCrop,readGearRules,readRecipes} from './balance.mjs?v=003rc5'
+import {demand,duration,dueTicks,feeInSeed,readBreed,readCrop,readGearRules,readRecipes} from './balance.mjs?v=768f7f0e91e38f27'
 
 // NFT appearance comes from Studio. Numerical game rules are read at the
 // wallet snapshot block, including for designs the player does not own.
@@ -47,6 +47,9 @@ export async function liveTraits(ctx,card,traits) {
       set('Base production (units)',spec.units)
       set('Feed item ID',4000+spec.food)
       set('Feed units',spec.amount)
+      set('Care basis','Game ticks since entry or last meal, independent of climate and production boosts')
+      set('Feeder capacity (meals)',spec.mealCapacity)
+      set('Feeder unlock per pen (SEED)',state.rules?.feederPrice??await c.FarmBalance.feederPrice(at))
       set('Water per tick',spec.thirst)
       set('Water per game day',900*spec.thirst)
       set('Disposal fee (SEED)',state.rules?feeInSeed(spec.cost,state.rules.disposal):await c.FarmBalance.disposal(spec.cost,at))
@@ -61,8 +64,10 @@ export async function liveTraits(ctx,card,traits) {
         add('drought damage',dueTicks(ticks,spec.damageBps))
         add('withering',dueTicks(ticks,spec.deathBps))
       }else{
-        add('hunger',dueTicks(ticks,spec.hungerBps))
-        add('starvation',dueTicks(ticks,spec.deathBps))
+        add('hunger',spec.hungryAfter)
+        add('production stop',spec.stopAfter)
+        add('critical',spec.criticalAfter)
+        add('starvation',spec.dieAfter)
         set(region+' minimum water',ticks?3*ticks*spec.thirst:'Unavailable')
       }
     }

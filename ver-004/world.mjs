@@ -50,6 +50,8 @@ const resources = [
     [limits('恢复时长 · 游戏刻',900,1944000)]),
   spec('troughRule','时间与水源','牧栏蓄水槽','容量与蒸发量适用于所有品种，现有牧栏按入栏时的规则结算。须确保各适生地区满栏单轮需水量不超过容量的 80%。',[1036800,8],
     [limits('每栏容量',900,2073600),limits('空栏每刻蒸发',8,65535)]),
+  spec('feederPrice','时间与水源','自动喂食槽解锁','每位玩家按栏支付一次，覆盖该栏 3 个槽位。已解锁的栏不补扣费用。解锁不附送动物或食物，也不影响手动喂食。',[120],
+    [limits('每栏解锁价 · SEED',1,65535)]),
   spec('disposalRule','时间与水源','动物死亡处理费','各品种基于当前购价计算，向下取整后限制在最低和最高费用之间。已死亡但尚未清理的动物也适用。',[500,2,10],
     [points('购价比例'),limits('最低费用 · SEED',0,65535),limits('最高费用 · SEED',0,65535)]),
   ...[7002,7003,7006].map((id,i)=>spec('actionWear','工具消耗',['水壶 · 浇一格','水桶 · 补一栏','镰刀 · 收获或清理一格'][i],
@@ -67,11 +69,22 @@ const resources = [
       [climate,i],weatherOptions)
   })),
 ]
+// Care uses elapsed game ticks. Keep the current real-time estimates out of transaction arguments.
+export const initialAnimalCare = Object.freeze([9000,18000,432000,1296000,48])
+export const longestCycle = b => Math.ceil(b.blocks*Math.max(b.plains,b.coast,b.highlands)/10)
+export function elapsedText(ticks,speed=10) {
+  const seconds = ticks * 2 / speed
+  const hours=Math.floor(seconds/3600)
+  const days=hours>72?Math.floor(hours/24):0
+  const h=hours-days*24, m=Math.floor(seconds/60)%60, sec=Number((seconds%60).toFixed(3))
+  return [days && n(days)+' 天',h && h+' 小时',m && m+' 分钟',sec && sec+' 秒'].filter(Boolean).join(' ')
+}
 const care = [
   ...list(16,i=>spec('cropCare','作物照料','浇水、缺水与标签','新播种时按当地生长周期计算。提醒、减产、枯死的比例须逐级升高。标签用于匹配作物天赋。',[2500,5000,7500,0],
     [points('浇水提醒',1),points('连续缺水减产',2),points('连续缺水枯死',3),limits('作物标签',0,7,x=>tags[x])],[i])),
-  ...list(11,i=>spec('animalCare','动物照料','饥饿与死亡','按当地基础生产周期计算。空栏首次入栏锁定，已有动物和同栏新加入的动物沿用原值。饲料加速不缩短照料期限。',[20000,30000],
-    [points('开始饥饿',10001,99999),points('饥饿致死',10002,100000)],[i])),
+  ...list(11,i=>spec('animalCare','动物照料','照料与自动喂食','各阶段均从入栏或上次进食起算。首只动物入栏时锁定全栏规则，清空再入栏后才使用新值。每只动物独立存粮。保活模式在濒死时吃一餐，已损失的产物无法恢复。照料模式在饥饿时吃一餐，避免因饥饿减产。两种模式都不启动生产、不补水，天气风险仍在。',initialAnimalCare,
+    [limits('饥饿减产 · 游戏刻',1,31535997),limits('停止生产 · 游戏刻',2,31535998),
+     limits('濒死 · 游戏刻',3,31535999),limits('饿死 · 游戏刻',4,31536000),limits('每只可存 · 餐',1,144)],[i])),
 ]
 export const worldRules = [...resources,...care]
 const byId = new Map(worldRules.map(x=>[x.id,x]))
@@ -134,7 +147,11 @@ function validateRule(s,x,values) {
   if(x.getter==='weights') validate(a+b+d<=100,'雨、雷雨与雪的概率之和不能超过 100%')
   if(x.getter==='disposalRule') validate(b<=d,'最低费用不能高于最高费用')
   if(x.getter==='cropCare') validate(a<b&&b<d,'提醒、减产和枯死的比例需依次升高')
-  if(x.getter==='animalCare') validate(a<b,'死亡时间应晚于开始饥饿的时间')
+  if(x.getter==='animalCare') {
+    const longest=longestCycle(s.plan.breeds[x.params[0]])
+    validate(a>longest,'开始饥饿须晚于各适生地最长基础周期（'+n(longest)+' 刻）')
+    validate(a<b && b<d && d<values[3],'饥饿、停产、濒死和饿死的时间须严格递增')
+  }
   if(x.getter==='troughRule') {
     s.plan.breeds.forEach((breed,i)=>{
       for(const key of ['plains','coast','highlands']) {
@@ -144,13 +161,24 @@ function validateRule(s,x,values) {
     })
   }
 }
-function format(x,v) {
+function careSummary(s,i,values) {
+  const [hunger,,critical,,capacity] = values
+  const amount=s.plan.breeds[i].amount
+  return '每只存满需 '+n(capacity*amount)+' 份作物。按 '+s.speed+'× 计算，满槽预计额外覆盖时长为保活 '+elapsedText(critical*capacity,s.speed)+'、照料 '+elapsedText(hunger*capacity,s.speed)+'。'
+}
+function display(s,x,i,v) {
+  const formatted=x.fields[i].fmt(v)
+  return x.getter==='animalCare' && i<4 ? formatted+' 刻（约 '+elapsedText(v,s.speed)+'）' : formatted
+}
+function format(s,x,v) {
   const parts = x.fields.flatMap((f,i)=>{
     if (!f.max) return []
     const [name,unit]=f.name.split(' · ')
-    const suffix=unit==='整 SEED'?' SEED':['SEED','游戏刻','份','点'].includes(unit)?' '+unit:''
+    if (x.getter==='animalCare' && i<4) return [name+' '+display(s,x,i,v[i])]
+    const suffix=unit==='整 SEED'?' SEED':['SEED','游戏刻','份','点','餐'].includes(unit)?' '+unit:''
     return [name+' '+f.fmt(v[i])+suffix]
   })
+  if (x.getter==='animalCare') parts.push(careSummary(s,x.params[0],v))
   if (x.getter==='weights') parts.unshift('晴 '+(100-v[0]-v[1]-v[2])+'%')
   if (x.getter==='speed') parts.push('每游戏日约 '+Number((1800/v[0]).toFixed(1))+' 秒')
   return parts.join(' · ')
@@ -160,8 +188,10 @@ export function worldChange(s,id,values) {
   validate(x,'未知规则')
   validateRule(s,x,values)
   const before=s.world[id]
-  const diff=x.fields.flatMap((f,i)=>values[i]===before[i]?[]:[[f.name,f.fmt(before[i]),f.fmt(values[i])]])
+  const diff=x.fields.flatMap((f,i)=>values[i]===before[i]?[]:[[f.name,display(s,x,i,before[i]),display(s,x,i,values[i])]])
   validate(diff.length,'数值没有变化')
+  if (x.getter==='animalCare' && [0,2,4].some(i=>before[i]!==values[i]))
+    diff.push(['每只满槽',careSummary(s,x.params[0],before),careSummary(s,x.params[0],values)])
   const encoded=values.map((v,i)=>(x.getter==='expansion'||x.getter==='starterGrant')&&i===0 ? String(BigInt(v)*wei) : v)
   if(x.getter==='weights') diff.push(['晴天概率',100-before.reduce((a,b)=>a+b)+'%',100-values.reduce((a,b)=>a+b)+'%'])
   if(x.getter==='speed') diff.push(['每游戏日 · 约秒数',Number((1800/before[0]).toFixed(1)),Number((1800/values[0]).toFixed(1))])
@@ -205,8 +235,8 @@ function section(scope,title,items,open=true,key='') {
     const v=s.world[x.id], active=s.activeWeather[x.id]
     const queued=active&&!same(v,active)
     const notes=queued
-      ? '今日 '+esc(format(x,active))+'<small>'+tag('次日生效','amber')+' '+esc(format(x,v))+'</small>'
-      : esc(format(x,v))
+      ? '今日 '+esc(format(s,x,active))+'<small>'+tag('次日生效','amber')+' '+esc(format(s,x,v))+'</small>'
+      : esc(format(s,x,v))
     return tr([esc(x.title),notes,btn('worldEdit',canEdit(scope,x)?'调整':'查看','mini',x.id+(key?'|'+key:''))])
   }).join('')
   const body=table(['参数','当前设置','操作'],rows,'diff')
@@ -230,7 +260,7 @@ export function worldFor(scope,r) {
   if(r.c===2) items=resources.filter(x=>x.getter==='weights'&&x.params[0]===Number(r.climate))
   if(r.c===3) items=[byId.get('encounterRate')]
   if([4,5].includes(r.c)) items=[byId.get('cropCare-'+i),byId.get('productionRates-6')]
-  if([6,7].includes(r.c)) items=[byId.get('animalCare-'+i),byId.get('troughRule'),byId.get('disposalRule')]
+  if([6,7].includes(r.c)) items=[byId.get('animalCare-'+i),byId.get('feederPrice'),byId.get('troughRule'),byId.get('disposalRule')]
   if(r.c>=11 && r.c<=15) {
     items=resources.filter(x=>x.tool===Number(r.id))
     if(r.c<=12) items.push(byId.get('wellRecovery'))
@@ -258,24 +288,36 @@ export function worldEdit(scope,payload) {
   const name=heading(s,x)
   const impact=(x.getter==='cropCare'||x.getter==='animalCare'?'当前品种。':x.getter==='weights'?x.group+'。':'全服生效。')+x.impact
   const queued=s.activeWeather[x.id]&&!same(s.activeWeather[x.id],before)
+  const isAnimal = x.getter==='animalCare'
   const content=notice(esc(impact),!care.includes(x))+
-    (queued ? notice('今日 '+esc(format(x,s.activeWeather[x.id]))+'。下方为已排定的次日设置。') : '')+
+    (queued ? notice('今日 '+esc(format(s,x,s.activeWeather[x.id]))+'。下方为已排定的次日设置。') : '')+
     '<p class="hint">'+roleOf(x)+' 管理员 · 版本 '+s[x.revision]+(x.fields.some(f=>f.name.includes('基点'))?' · 100 基点等于 1%':'')+'</p>'+
-    '<div class="grid two">'+x.fields.map((f,i)=>{
+    (isAnimal?'<p class="hint">各适生地最长基础周期为 '+n(longestCycle(s.plan.breeds[x.params[0]]))+' 刻，须在此之后才开始饥饿。</p>':'')+
+    '<div class="grid two" id="rule-fields">'+x.fields.map((f,i)=>{
       const k='rule'+i,extra=allowed && f.max?'inputmode="numeric"':'disabled'
       if(x.getter==='cropCare'&&i===3)
         return label(f.name,sel(k,tags.map((tag,j)=>[j,tag]),before[i],extra))
       const range=f.max ? ' <small>'+n(f.min)+'–'+n(x.tool&&i===x.fields.length-1?s.durability[x.tool]:f.max)+'</small>' : ' · 固定'
       return field(k,esc(f.name)+range,before[i],extra)
-    }).join('')+'</div>'
+    }).join('')+'</div>'+
+    (isAnimal?'<p class="hint" id="care-preview" aria-live="polite">'+esc(format(s,x,before))+'</p>':'')
   if(!allowed) return show(name,content)
-  return editor(name,content,()=>{
-    const numbers=x.fields.map((f,i)=>{
-      const v=value('rule'+i)
-      validate(/^\d+$/.test(v),f.name+'需填写非负整数')
-      return Number(v)
-    })
-    const op=worldChange(s,id,numbers)
+  const numbers=()=>x.fields.map((f,i)=>{
+    const v=value('rule'+i)
+    validate(/^\d+$/.test(v),f.name+'需填写非负整数')
+    return Number(v)
+  })
+  const result=editor(name,content,()=>{
+    const op=worldChange(s,id,numbers())
     return formOp(op.target,op.method,op.args,name,op.diff,{key,impact})
   })
+  if(isAnimal) globalThis.document?.getElementById?.('rule-fields')?.addEventListener('input',()=>{
+    const preview=document.getElementById('care-preview')
+    try {
+      const v=numbers()
+      validateRule(s,x,v)
+      preview.textContent=format(s,x,v)
+    } catch(error) { preview.textContent=error.message }
+  })
+  return result
 }

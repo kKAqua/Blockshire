@@ -1,6 +1,6 @@
-import {presentOffer} from './admission.mjs?v=genesis1'
-import {node,button,units} from './panels.mjs?v=003rc5'
-import {tokenAmount} from '../onboarding.mjs'
+import {presentOffer} from './admission.mjs?v=768f7f0e91e38f27'
+import {node,button,units} from './panels.mjs?v=768f7f0e91e38f27'
+import {tokenAmount} from '../onboarding.mjs?v=768f7f0e91e38f27'
 import {paymentPlan} from './session.mjs?v=003rc5'
 const label={faucet:'Collect 1,000 test tokens',activateAtGrant:'Activate account',requestDraw:'Draw a pack',requestAdminDraw:'Draw again from shared supply',claim:'Collect your card',
   deliver:'Complete delivery',equip:'Equip',buy:'Buy',plant:'Plant',fertilize:'Fertilize',water:'Water',harvest:'Harvest',

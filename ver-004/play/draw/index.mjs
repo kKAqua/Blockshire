@@ -1,11 +1,11 @@
-import {albumTraits} from '../album.mjs?v=003rc5'
-import { paint } from './foil.mjs?v=studio3'
-import { wheel } from './wheel.mjs?v=studio3'
-import {pools, cardFor, view, drawOp, equipOp, batchFor, revealKey} from './pools.mjs?v=003rc5'
-import {shell, sleeve, heading, booster, deal, front, icon, action, escapeText} from './markup.mjs?v=studio3'
-import { soundBank, sparkles, tilt, flatten } from './effects.mjs'
+import {albumTraits} from '../album.mjs?v=768f7f0e91e38f27'
+import { paint } from './foil.mjs?v=768f7f0e91e38f27'
+import { wheel } from './wheel.mjs?v=768f7f0e91e38f27'
+import {pools, cardFor, view, drawOp, equipOp, batchFor, revealKey} from './pools.mjs?v=768f7f0e91e38f27'
+import {shell, sleeve, heading, booster, deal, front, icon, action, escapeText} from './markup.mjs?v=768f7f0e91e38f27'
+import { soundBank, sparkles, tilt, flatten } from './effects.mjs?v=768f7f0e91e38f27'
 
-const prefs='blockshire:ver-004-rc1:pack-ui:v1:'
+const prefs='blockshire:ver-004-rc2:pack-ui:v1:'
 function read(key,fallback){
   try{return JSON.parse(localStorage.getItem(prefs+key))??fallback}catch{return fallback}
 }

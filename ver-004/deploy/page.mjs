@@ -1,10 +1,10 @@
 import { formatEther } from '../ethers.min.js'
-import { check, checkDeploymentTag, fundIndex, publicActions } from '../deploy-core.mjs?v=a7a7d3e3b789fb1e-8dcf54623929'
-import { authorize, discover, timeout } from './connect.mjs?v=a7a7d3e3b789fb1e-8dcf54623929'
-import { session, identity, supportsAtomic } from './wallet.mjs?v=a7a7d3e3b789fb1e-8dcf54623929'
-import { bindPlan, decodeKit, checkPrior, checkedDigest, fees } from './release-check.mjs?v=a7a7d3e3b789fb1e-8dcf54623929'
-import release from './release.mjs?v=a7a7d3e3b789fb1e-8dcf54623929'
-import { publishRound, sharedDraft } from '../round-link.mjs?v=a7a7d3e3b789fb1e-8dcf54623929'
+import { check, checkDeploymentTag, fundIndex, publicActions } from '../deploy-core.mjs?v=ebed385694e7b337-a2cb9619c3d3'
+import { authorize, discover, timeout } from './connect.mjs?v=ebed385694e7b337-a2cb9619c3d3'
+import { session, identity, supportsAtomic } from './wallet.mjs?v=ebed385694e7b337-a2cb9619c3d3'
+import { bindPlan, decodeKit, checkPrior, checkedDigest, fees } from './release-check.mjs?v=ebed385694e7b337-a2cb9619c3d3'
+import release from './release.mjs?v=ebed385694e7b337-a2cb9619c3d3'
+import { publishRound, sharedDraft } from '../round-link.mjs?v=ebed385694e7b337-a2cb9619c3d3'
 
 const $ = id => document.getElementById(id)
 const descriptions = [
@@ -170,7 +170,7 @@ async function main() {
     } catch { /* Files can still be downloaded. */ }
     status(new Set(m.receipts.map(r=>r.hash)).size+' 笔交易、18 项验收完成，链上校验通过。'+
       (shared?'同一浏览器的运营后台可读取本轮部署记录。':'请在运营后台手动导入本轮 manifest.json。')+
-      '请下载本轮 Ver. 004 RC1 的 manifest.json 和 abi.json，交给维护者校验并发布。发布前，正式游戏入口仅开放练习模式。')
+      '请下载本轮 Ver. 004 RC2 的 manifest.json 和 abi.json，交给维护者校验并发布。发布前，正式游戏入口仅开放练习模式。')
     controls()
   }
   $('save').onclick=()=>record && download(completed?'manifest.json':'progress.json',record)

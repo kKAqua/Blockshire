@@ -1,21 +1,21 @@
-import * as talents from '../talents.mjs'
+import * as talents from '../talents.mjs?v=768f7f0e91e38f27'
 import {formatEther} from '../ethers.min.js'
-import {clockLabels,readClock} from './clock.mjs'
-import {title} from './title.mjs?v=market2'
-import {discover} from './connect.mjs'
-import {readFailure} from './wallet-reads.mjs?v=1'
-import {activity,renderJournal} from './journal.mjs?v=harvest2'
-import {resources,connect,practiceOnly,editorMode} from './editor-session.mjs?v=8c36861184233726'
-import {capability} from './batch.mjs?v=003rc5'
-import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=editor7'
-import {renderDraw} from './draw/index.mjs?v=editor7'
-import {weatherIcon} from './forecast.mjs?v=studio3'
-import {mountWorld} from './world/index.mjs?v=003rc5'
-import {node,button,units,heading,renderPanel} from './panels.mjs?v=harvest2'
-import {checkout,message,renderAdmission} from './checkout.mjs?v=genesis1'
-import {rehearseOffer} from './admission.mjs?v=genesis1'
-import {prepareStart} from '../onboarding.mjs'
-import {repeatOperation} from './repeat.mjs'
+import {clockLabels,readClock} from './clock.mjs?v=768f7f0e91e38f27'
+import {title} from './title.mjs?v=768f7f0e91e38f27'
+import {discover} from './connect.mjs?v=768f7f0e91e38f27'
+import {readFailure} from './wallet-reads.mjs?v=768f7f0e91e38f27'
+import {activity,renderJournal} from './journal.mjs?v=768f7f0e91e38f27'
+import {resources,connect,practiceOnly,editorMode} from './editor-session.mjs?v=7d09774c40f1ecb3'
+import {capability} from './batch.mjs?v=768f7f0e91e38f27'
+import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=768f7f0e91e38f27'
+import {renderDraw} from './draw/index.mjs?v=768f7f0e91e38f27'
+import {weatherIcon} from './forecast.mjs?v=768f7f0e91e38f27'
+import {mountWorld} from './world/index.mjs?v=768f7f0e91e38f27'
+import {node,button,units,heading,renderPanel} from './panels.mjs?v=768f7f0e91e38f27'
+import {checkout,message,renderAdmission} from './checkout.mjs?v=768f7f0e91e38f27'
+import {rehearseOffer} from './admission.mjs?v=768f7f0e91e38f27'
+import {prepareStart} from '../onboarding.mjs?v=768f7f0e91e38f27'
+import {repeatOperation} from './repeat.mjs?v=768f7f0e91e38f27'
 
 const $=id=>document.getElementById(id)
 const weather=['Clear','Rain','Thunderstorm','Snow']
@@ -315,14 +315,14 @@ async function enterPractice(afterOffer=false){
   connecting=true
   $('play').disabled=true
   try{
-    const {startPractice}=await import('./training.mjs?v=editor7')
+    const {startPractice}=await import('./training.mjs?v=768f7f0e91e38f27')
     const leave=()=>{lesson=null;close();$('play').focus()}
     const enter=selection=>{
       lesson=startPractice({design:selection?{...design,selection}:design,editorMode,editorVisible,
         sheet,close,toast,journalBadge,back:fn=>{dialog={onBack:fn}},leave})
     }
     if(editorMode&&(afterOffer||design.selection.scene==='draw')){
-      const {startEditorDraw}=await import('./editor-draw.mjs?v=editor7')
+      const {startEditorDraw}=await import('./editor-draw.mjs?v=768f7f0e91e38f27')
       lesson=startEditorDraw({design,enter,leave,editorVisible})
     }else enter()
   }catch(e){toast('Could not open the practice farm. Reload the game and try again.')}

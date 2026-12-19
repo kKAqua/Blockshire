@@ -1,5 +1,5 @@
-import {lettering} from './stone.mjs'
-import {marketAir} from './market-air.mjs'
+import {lettering} from './stone.mjs?v=768f7f0e91e38f27'
+import {marketAir} from './market-air.mjs?v=768f7f0e91e38f27'
 export {lettering}
 
 export function menuKey(key,index,count){

@@ -1,7 +1,7 @@
 // An isolated, in-memory performance of the Editor's authored draw scene.
 // No provider, receipts, local unlock store or game session is involved.
-import {renderDraw} from './draw/index.mjs?v=editor7'
-import {pools} from './draw/pools.mjs?v=003rc5'
+import {renderDraw} from './draw/index.mjs?v=768f7f0e91e38f27'
+import {pools} from './draw/pools.mjs?v=768f7f0e91e38f27'
 
 const keys=['hero','house','region']
 export function startEditorDraw({design,enter,leave,editorVisible=true}){

@@ -1,8 +1,8 @@
 import { allFields, flatten, specialRow, tagNames } from './talents.mjs'
-import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates, initialPetRule, recipesFor, initialDurability, initialMaterial } from './model.mjs?v=v4rc1'
+import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates, initialPetRule, recipesFor, initialDurability, initialMaterial } from './model.mjs?v=v4rc2'
 
-import { cleanupFee, tiers, worldDefaults } from './world.mjs?v=v4rc1'
-import { cropWater } from './economy-data.mjs?v=v4rc1'
+import { cleanupFee, tiers, worldDefaults, elapsedText } from './world.mjs?v=v4rc2'
+import { cropWater } from './economy-data.mjs?v=v4rc2'
 
 export const labels = ['热带', '花卉', '寒带']
 export const tagText = (mask) => tagNames(mask, labels) || '无标签'
@@ -98,7 +98,7 @@ export function provenance(data, s, r, live) {
   const {world}=worldDefaults(q)
   const changed=key=>!same(s.world[key],world[key])
   if ([4,5].includes(r.c)&&changed('cropCare-'+i)) return '已调整'
-  if ([6,7].includes(r.c)&&changed('animalCare-'+i)) return '已调整'
+  if ([6,7].includes(r.c)&&(changed('animalCare-'+i)||changed('feederPrice'))) return '已调整'
   if ([11,12,15].includes(r.c)&&changed('actionWear-'+r.id)) return '已调整'
   if ([13,14].includes(r.c)&&Object.keys(world).some(k=>k.startsWith('expansion-'+(r.c===14)+'-')&&changed(k))) return '已调整'
   const original =
@@ -190,12 +190,17 @@ export function mechanics(s, r) {
   }
   if (r.c === 6) {
     const x = p.breeds[i]
+    const [hunger,stop,critical,death,capacity] = s.world['animalCare-'+i]
+    const when = ticks => elapsedText(ticks,s.speed)
     return {
       value: '产出' + name(id + 1000) + ' · 基础 ' + s.breedUnits[i] + ' 份',
       facts: [
         ['购买', x.cost + ' SEED / 只'],
         ['基础投喂', crop(x.food) + ' × ' + x.amount],
-        ['照料期限', '从入栏或上次投喂起，经过当地 '+s.world['animalCare-'+i][0]/10000+' 个基础周期饥饿、'+s.world['animalCare-'+i][1]/10000+' 个周期死亡。饲料加速不缩短照料期限。'],
+        ['照料期限 · '+(s.speed??10)+'×', '从入栏或上次进食起约 '+when(hunger)+' 饥饿减产、'+when(stop)+' 停产、'+when(critical)+' 濒死、'+when(death)+' 饿死。'],
+        ['自动喂食槽', '每栏一次性支付 '+s.world.feederPrice[0]+' SEED，手动喂食不收 SEED。每只最多存 '+capacity+' 餐，共 '+x.amount*capacity+' 份'+crop(x.food)+'。'],
+        ['保活 · Survival', '濒死时消耗一餐。满槽额外覆盖约 '+when(critical*capacity)+'，无法挽回已损失的产物。'],
+        ['照料 · Care', '饥饿时消耗一餐，预防饥饿减产。满槽额外覆盖约 '+when(hunger*capacity)+'。两种模式都需手动启动生产、收取产物和补水，天气风险照常生效。'],
         ['水槽耗水', '每只每刻 ' + p.thirst[i] + '，雨天和雷雨天持续自动补满'],
         ['地区周期 · 刻', durations(x, x.blocks)],
         ...disposalFacts(x,s.world.disposalRule),

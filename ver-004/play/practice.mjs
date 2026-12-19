@@ -7,7 +7,8 @@ export const rules = Object.freeze({
   penCost: [350,1200,3200],
   toolLife: [100,100,100,1,100], toolCost: [20,20,120,80,20],
   day: 900, period: 1800, reminder: 450, damage: 900, wither: 1350,
-  hunger: 3600, death: 5400, canSize: 3, bucketSize: 1, wellCapacity: 10800,
+  hunger: 9000, stop: 18000, critical: 432000, death: 1296000,
+  feederPrice: 120, mealCapacity: 48, canSize: 3, bucketSize: 1, wellCapacity: 10800,
   thirst: 16, minimum: 86400, capacity: 1036800, seedCost: 5,
   chickenCost: 45, clearFee: 2, wheatPrice: 4, eggPrice: 10, wheatSale: 8, eggSale: 20
 })
@@ -15,20 +16,35 @@ const names=['Watering can','Bucket','Hoe','Hammer','Sickle']
 const check=(ok,reason)=>{if(!ok)throw Error(reason)}
 const field=locked=>({locked,used:false,crop:0,percent:0,mature:false,dead:false,
   watered:false,boosted:false,damaged:false,lastWater:0,ready:0,units:0})
-const spot=()=>({occupied:false,dead:false,hungry:false,resolved:false,ready:0,lastFed:0,units:0})
+const spot=()=>({occupied:false,dead:false,hungry:false,resolved:false,ready:0,lastFed:0,units:0,stage:0,meals:0,conserve:true,lost:false})
 export function createPractice(){
   return {
     tick:0,seed:1000,rain:false,claimed:false,tools:[0,0,0,0,0],
     water:rules.wellCapacity,get well(){return 100*this.water/rules.wellCapacity},
     can:0,bucket:0,wheat:0,eggs:0,chickens:0,stock:{wheat:0,eggs:0},
     plots:Array.from({length:9},(_,i)=>field(i!==0)),
-    pens:Array.from({length:3},()=>({locked:true,species:'chicken',level:0,capacity:rules.capacity,
+    pens:Array.from({length:3},()=>({locked:true,feeder:false,species:'chicken',level:0,capacity:rules.capacity,
       count:0,animals:Array.from({length:3},spot)}))
   }
 }
 // A fresh, self-contained lesson. Its items never enter the practice farm.
 export function createShopExample(){
   return {seed:100,wheat:2,eggs:2,stock:{wheat:0,eggs:0}}
+}
+// Two identical chickens make it possible to compare protected and unprotected spots.
+export function createFeederExample(){
+  const s=createPractice()
+  act(s,'claim')
+  act(s,'unlockPen')
+  act(s,'fillBucket')
+  act(s,'trough')
+  s.wheat=14
+  for(let j=0;j<2;j++){
+    act(s,'buyChicken')
+    act(s,'move')
+    act(s,'feed',0,j)
+  }
+  return s
 }
 function grow(s,p){
   if(!p.used||p.dead||p.mature)return
@@ -50,13 +66,23 @@ function tend(s,pen,from){
   let drink=0,last=from
   for(const a of pen.animals){
     if(!a.occupied||a.dead)continue
+    // A time jump settles only the food stocked for this spot, even with a
+    // pending egg. Automatic meals protect the animal and never start a cycle.
+    const interval=a.conserve?rules.critical:rules.hunger
+    const used=Math.min(a.meals,Math.floor((s.tick-a.lastFed)/interval))
+    if(a.ready&&((a.conserve&&used)||s.tick-a.lastFed-used*interval>=rules.stop))a.lost=true
+    a.meals-=used
+    a.lastFed+=used*interval
     const end=Math.min(s.tick,a.lastFed+rules.death)
     drink+=(end-from)*rules.thirst
     last=Math.max(last,end)
-    a.hungry=a.underfed||s.tick-a.lastFed>=rules.hunger
-    a.dead=s.tick-a.lastFed>=rules.death
+    const idle=s.tick-a.lastFed
+    a.stage=idle>=rules.death?4:idle>=rules.critical?3:idle>=rules.stop?2:idle>=rules.hunger?1:0
+    a.hungry=a.stage>0
+    a.dead=a.stage===4
     a.resolved=!a.dead&&a.ready>0&&s.tick>=a.ready
-    a.units=a.resolved?1:0
+    // Training rounds down late eggs. Wallet play uses the live yield rule.
+    a.units=a.resolved&&!a.hungry&&!a.lost?1:0
   }
   pen.level=s.rain?pen.capacity:Math.max(0,pen.level-drink-8*(s.tick-last))
 }
@@ -117,7 +143,7 @@ function buyProduce(s,egg){
   s[key]++
   return 'Bought one '+(egg?'egg':'wheat')+' for '+cost+' SEED.'
 }
-export function act(s,action,i=0,j=0){
+export function act(s,action,i=0,j=0,meals=1,conserve=true){
   check(Number.isInteger(i)&&Number.isInteger(j),'Select a valid spot.')
   switch(action){
     case 'rain':
@@ -184,6 +210,12 @@ export function act(s,action,i=0,j=0){
   }
   const pen=s.pens[i]
   check(pen&&!pen.locked,'Unlock this pen first.')
+  if(action==='unlockFeeder'){
+    check(!pen.feeder,'Feeder already unlocked.')
+    pay(s,rules.feederPrice)
+    pen.feeder=true
+    return 'Automatic feeder unlocked for all three spots in pen '+(i+1)+'.'
+  }
   if(action==='trough'){
     check(!s.rain&&pen.level<pen.capacity,'The trough is full.')
     tool(s,1)
@@ -204,6 +236,23 @@ export function act(s,action,i=0,j=0){
   }
   const a=pen.animals[j]
   check(a?.occupied,'Choose an occupied spot.')
+  if(action==='deposit'){
+    check(pen.feeder,'Unlock the feeder first.')
+    check(typeof conserve==='boolean'&&(!a.meals||conserve===a.conserve),'Withdraw before switching modes.')
+    check(a.stage<(conserve?3:1),'Feed this chicken by hand first.')
+    check(Number.isInteger(meals)&&meals>0&&meals+a.meals<=rules.mealCapacity,'Check the number of meals.')
+    check(s.wheat>=meals,'You need more wheat.')
+    s.wheat-=meals
+    a.conserve=conserve
+    a.meals+=meals
+    return 'Added '+meals+' wheat to spot '+(j+1)+'.'
+  }
+  if(action==='withdraw'){
+    check(a.meals>0,'No stored wheat to withdraw.')
+    s.wheat+=a.meals
+    a.meals=0
+    return 'Unused wheat returned to your bag.'
+  }
   if(action==='remove'||action==='clear'){
     if(action==='remove'){
       check(!a.dead&&!a.ready,'Only idle, living chickens can return to the bag.')
@@ -212,6 +261,7 @@ export function act(s,action,i=0,j=0){
       check(a.dead,'Only dead chickens require disposal.')
       pay(s,rules.clearFee)
     }
+    s.wheat+=a.meals
     pen.count--
     pen.animals[j]=spot()
     return action==='remove'?'Chicken returned to your bag.':'Spot cleared.'
@@ -222,14 +272,15 @@ export function act(s,action,i=0,j=0){
     check(pen.level>=rules.minimum,'Add water to the trough first.')
     check(s.wheat>0,'Harvest wheat to feed a chicken.')
     s.wheat--
-    Object.assign(a,{lastFed:s.tick,underfed:a.hungry,ready:s.tick+rules.period})
+    Object.assign(a,{lastFed:s.tick,stage:0,hungry:false,lost:false,ready:s.tick+rules.period})
     return 'Fed one wheat.'
   }
   if(action==='collect'){
     check(a.resolved,'No egg ready yet.')
     s.eggs+=a.units
-    Object.assign(a,{ready:0,units:0,resolved:false,underfed:false,hungry:s.tick-a.lastFed>=rules.hunger})
-    return 'Collected one egg.'
+    const result=a.units?'Collected one egg.':'Cycle cleared. Feed again to start a new one.'
+    Object.assign(a,{ready:0,units:0,resolved:false,lost:false})
+    return result
   }
   throw Error('Unknown practice action.')
 }

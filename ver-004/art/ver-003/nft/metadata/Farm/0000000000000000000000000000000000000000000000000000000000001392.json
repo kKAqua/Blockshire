@@ -81,7 +81,15 @@
     },
     {
       "trait_type": "Care basis",
-      "value": "Climate cycle before feed bonuses, from admission or last feeding"
+      "value": "Game ticks since entry or last meal, independent of climate and production boosts"
+    },
+    {
+      "trait_type": "Feeder capacity (meals)",
+      "value": 48
+    },
+    {
+      "trait_type": "Feeder unlock per pen (SEED)",
+      "value": 120
     },
     {
       "trait_type": "Plains duration (blocks)",
@@ -89,6 +97,14 @@
     },
     {
       "trait_type": "Plains hunger (ticks)",
+      "value": "Unavailable"
+    },
+    {
+      "trait_type": "Plains production stop (ticks)",
+      "value": "Unavailable"
+    },
+    {
+      "trait_type": "Plains critical (ticks)",
       "value": "Unavailable"
     },
     {
@@ -104,6 +120,14 @@
       "value": "Unavailable"
     },
     {
+      "trait_type": "Coast production stop (ticks)",
+      "value": "Unavailable"
+    },
+    {
+      "trait_type": "Coast critical (ticks)",
+      "value": "Unavailable"
+    },
+    {
       "trait_type": "Coast starvation (ticks)",
       "value": "Unavailable"
     },
@@ -113,11 +137,19 @@
     },
     {
       "trait_type": "Highlands hunger (ticks)",
-      "value": 14400
+      "value": 9000
+    },
+    {
+      "trait_type": "Highlands production stop (ticks)",
+      "value": 18000
+    },
+    {
+      "trait_type": "Highlands critical (ticks)",
+      "value": 432000
     },
     {
       "trait_type": "Highlands starvation (ticks)",
-      "value": 21600
+      "value": 1296000
     },
     {
       "trait_type": "Dead animals",

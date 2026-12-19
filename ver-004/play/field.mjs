@@ -1,7 +1,7 @@
-import {checkedWear,canUnits,checkRules,demand,readCrop,readFill,toolGauge} from './balance.mjs?v=003rc5'
-import {renderExpansion} from './expansion.mjs?v=003rc5'
-import {realSeconds,rainNow,rainAtFarm} from './clock.mjs'
-import {readGrowth,projectGrowth} from './growth.mjs'
+import {checkedWear,canUnits,checkRules,demand,readCrop,readFill,toolGauge} from './balance.mjs?v=768f7f0e91e38f27'
+import {renderExpansion} from './expansion.mjs?v=768f7f0e91e38f27'
+import {realSeconds,rainNow,rainAtFarm} from './clock.mjs?v=768f7f0e91e38f27'
+import {readGrowth,projectGrowth} from './growth.mjs?v=768f7f0e91e38f27'
 // The displayed garden is a pinned snapshot. Check purchases and plot identity
 // again before asking the wallet, including after interrupted multi-step actions.
 const unit = 10n ** 18n
