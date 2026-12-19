@@ -1,12 +1,13 @@
+import {clockLabels,readClock} from './clock.mjs'
 import {title} from './title.mjs?v=market2'
 import {discover} from './connect.mjs'
 import {resources,connect} from './session.mjs'
 import {capability} from './batch.mjs'
 import {publishedDesign,watchDesign} from './design.mjs?v=2f4fe60e'
 import {renderDraw} from './draw/index.mjs'
-import {mountWorld} from './world/index.mjs'
-import {node,button,units,heading,renderPanel} from './panels.mjs'
-import {checkout,message,renderAdmission} from './checkout.mjs'
+import {mountWorld} from './world/index.mjs?v=field1'
+import {node,button,units,heading,renderPanel} from './panels.mjs?v=field1'
+import {checkout,message,renderAdmission} from './checkout.mjs?v=field1'
 import {prepareStart} from '../onboarding.mjs'
 
 const $=id=>document.getElementById(id)
@@ -16,7 +17,7 @@ const playText=$('play').querySelector('span')
 const panel=$('panel')
 const review=$('review')
 let entries=[],assets,design,session,world,dispose,dialog,connecting=false,submitting=false,revision=0
-let toastTimer,refreshing,clockBusy=false,waiting=0,lastClock=0,selectedWallet
+let sceneKind,toastTimer,refreshing,clockBusy=false,waiting=0,lastClock=0,selectedWallet
 function toast(text){
   clearTimeout(toastTimer)
   const el=$('toast')
@@ -44,11 +45,13 @@ function travel(id){
 }
 function open(section,detail={}){
   if(!design||!session&&!['album','help'].includes(section))return
+  if(['well','plot'].includes(section)&&(detail.site!=='farm'||sceneKind!=='farm'))return
   const current=session
   const host=sheet(heading(section,detail,current?.state))
-  dialog={section,detail}
-  const valid=()=>current===session&&host.isConnected
+  const page=dialog={section,detail}
+  const valid=()=>current===session&&dialog===page&&host.isConnected
   const ctx={...current,rows:design.rows,section,detail,open,close,travel,refresh,disconnect,
+    onClock:fn=>{if(valid())page.onClock=fn},
     send:plan=>valid()&&send(plan),perform,performMany}
   renderPanel(host,ctx).catch(error=>{
     if(!valid())return
@@ -60,7 +63,7 @@ function open(section,detail={}){
 function disconnect(){
   revision++
   const old=session
-  selectedWallet=session=null
+  sceneKind=selectedWallet=session=null
   submitting=false
   refreshing=null
   $('sync').disabled=false
@@ -84,22 +87,29 @@ function disconnect(){
 function showClock(s){
   const clock=$('clock').querySelector('span')
   if(!s.playing){clock.textContent=s.active?'Genesis':'BlockShire';return}
-  const c=s.calendar,minute=Number(c.minuteOfDay),pad=x=>String(x).padStart(2,'0')
+  const frame=s.live||s
+  const c=frame.calendar,minute=Number(c.minuteOfDay),pad=x=>String(x).padStart(2,'0')
   clock.textContent=seasons[Number(c.season)]+' '+c.dayOfSeason+' · '+pad(Math.floor(minute/60))+':'+pad(minute%60)
-  node(clock,'span',' · '+weather[s.weather],'subtime')
-  $('clock').title='Year '+c.year+' · '+weather[s.weather]
+  node(clock,'span',' · '+weather[frame.weather],'subtime')
+  const labels=clockLabels(frame)
+  const line=node(clock,'span',null,'clock-progress')
+  node(line,'span',labels.day,'day-ticks')
+  node(line,'span',labels.chain,'base-height')
+  $('clock').title='Year '+c.year+' · '+weather[frame.weather]+' · 900 ticks per day · '+labels.chain
 }
 function renderWorld(s){
   const [hero,house,region]=s.journey.draws.map(e=>Number(e.equipped))
-  const options={hero,house,region,night:s.calendar.night,weather:['fair','rain','thunder','snow'][s.weather],
+  const frame=s.live||s
+  const options={hero,house,region,night:frame.calendar.night,weather:['fair','rain','thunder','snow'][frame.weather],
     plots:s.journey.garden.plots,pens:s.ranch.pens,follower:s.ranch.follower,
     project:design.project,cast:design.cast,art:design.art}
   if(world)world.update(options)
   else world=mountWorld($('world'),options,(action,detail)=>{
     if(action==='scene'){
+      sceneKind=detail.kind
       $('world').setAttribute('aria-label',detail.name)
       if(panel.open||review.open)(review.open?review:panel).focus()
-    }else if(!panel.open&&!review.open&&session?.state.playing)open(action,detail)
+    }else if(!panel.open&&!review.open&&session?.state.playing)open(action,{...detail,site:sceneKind})
   })
 }
 function render(){
@@ -115,7 +125,7 @@ function render(){
   $('admission').hidden=s.active
   showClock(s)
   if($('draw').hidden&&dispose){dispose();dispose=null}
-  if(!s.playing&&world){world.destroy();world=null}
+  if(!s.playing&&world){world.destroy();world=null;sceneKind=null}
   if(!s.active)renderAdmission($('admission'),session,design.rows,send,refresh)
   else if(!s.playing)dispose=renderDraw($('draw'),{account,state:s,rows:design.rows,perform,performMany,refresh})
   else renderWorld(s)
@@ -222,28 +232,37 @@ function select(){
 }
 async function tick(){
   const c=session
-  if(!c||document.hidden||panel.open||review.open||refreshing||clockBusy||submitting)return
+  if(!c||document.hidden||review.open||refreshing||clockBusy||submitting)return
   const s=c.state,now=Date.now()
   if(!s.playing){
-    if(s.journey.draws?.some(e=>e.state===2)&&now-waiting>=9000){
+    if(!panel.open&&s.journey.draws?.some(e=>e.state===2)&&now-waiting>=9000){
       waiting=now
       await refresh()
     }
     return
   }
-  if(now-lastClock<14000)return
+  if(now-lastClock<1750)return
   lastClock=now
   clockBusy=true
   try{
-    const farm=s.journey.draws[2].equipped
-    const [cal,w]=await c.c.Homestead.worldAt(farm,await c.c.Homestead.gameTick())
-    if(c!==session||s!==c.state||submitting||refreshing||panel.open)return
-    if(cal.dayIndex!==s.calendar.dayIndex)return await refresh()
-    s.calendar=cal
-    s.weather=Number(w)
-    showClock(s)
-    world?.update({night:cal.night,weather:['fair','rain','thunder','snow'][s.weather]})
-  }catch{if(c===session)toast('Time sync paused. Refresh to reconnect.')}
+    const frame=await readClock(c,s)
+    if(c!==session||s!==c.state||submitting||refreshing)return
+    if(frame){
+      s.live=frame
+      showClock(s)
+      world?.update({night:frame.calendar.night,weather:['fair','rain','thunder','snow'][frame.weather]})
+    }
+    const live=s.live||s
+    if(live.calendar.dayIndex!==s.calendar.dayIndex&&
+      (!panel.open||dialog?.section==='plot'&&s.journey.garden.plots[dialog.detail.plot]?.used)){
+      await refresh()
+    }else if(frame)dialog?.onClock?.(frame)
+  }catch{
+    if(c===session){
+      lastClock=Date.now()+10000
+      toast('Time sync paused. Refresh to reconnect.')
+    }
+  }
   finally{clockBusy=false}
 }
 $('sync').onclick=()=>refresh()
@@ -269,7 +288,7 @@ async function boot(){
     })
     playText.textContent='Connect Wallet'
     $('play').onclick=select
-    setInterval(tick,3000)
+    setInterval(tick,2000)
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)void tick()})
   }catch(e){
     playText.textContent='Reload game'

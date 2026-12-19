@@ -1,7 +1,7 @@
 // The read-only renderer has an opaque origin, no RPC access and no transaction API.
 // Only these interaction intents can open a panel in the wallet-owning shell.
 const channel='blockshire:world:2'
-const simple=new Set(['well','workshop','market','camp','bag','tasks','profile','help'])
+const simple=new Set(['well','market','camp','bag','tasks','profile','help'])
 const choices={npc:['npcId',1,3],plot:['plot',0,8],pen:['pen',0,2]}
 const kinds=new Set(['farm','room','ranch','market','tavern','custom'])
 const valid=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max

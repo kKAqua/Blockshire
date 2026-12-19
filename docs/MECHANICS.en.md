@@ -10,14 +10,14 @@
 
 [Player portal](https://kkaqua.github.io/Blockshire/ver-002/play/) · [Admin console](https://kkaqua.github.io/Blockshire/ver-002/) · [Deployment](https://kkaqua.github.io/Blockshire/ver-002/deploy/) · [Toolbox](https://kkaqua.github.io/Blockshire/toolbox/)
 
-**This round is fixed at 1×.** One game day lasts about 30 minutes. Claim tools, choose a compatible seed on the nine-plot board, buy it, plant it and draw water from the well. Water on three consecutive game days for a watering streak. Crops follow their own growth schedules. Wheat on the plains takes about 44 hours without bonuses. Stock up before taking a timed delivery job. Faster speeds below are for comparison only.
+**This round is fixed at 1×.** The clock shows **Day ticks** out of 900 per game day (30 minutes). **Base #** shows the actual Base Sepolia block height. Water on three consecutive game days for a watering streak. Crops follow their own growth schedules. Wheat on the plains takes about 44 hours without bonuses. Stock up before taking a timed delivery job. Faster speeds below are for comparison only.
 
 The [deployment record](../deployments/84532/qa-002/) lists the 21 setup transactions confirmed on Base Sepolia on 19 December 2026. [Ver. 001](https://kkaqua.github.io/Blockshire/) keeps its own assets and progress.
 
 1. **Connect a wallet.** Open the game in a wallet-enabled browser and select **Connect Wallet**. Use Base Sepolia (84532) and keep test ETH for gas. The game checks the published deployment and loads your progress. Returning players with a complete loadout enter their homestead directly.
 2. **Activate once.** Check the remaining supply in each collection. Claim test tokens if needed, approve the exact payment and pay 1 MockUSDC or MockUSDT for 1,000 SEED. Activation reserves no NFT.
 3. **Draw and equip.** Draw a character, house and farm individually or together. Wait for randomness, open each pack and claim any reserved delivery. Equipping all three unlocks farming once `Homestead.canPlay` returns true. You can trade for missing equipment through **Bag**.
-4. **Explore.** Walk to the **Market** and claim a watering can and bucket at the **Workshop**. Accept requests from residents and track their deadlines under **Tasks**. Use **Map** to visit the ranch, market and tavern. Check farming, animals, stock, pets and job outcomes against contract reads and transaction receipts.
+4. **Explore.** Plant a seed, claim a watering can from the **Workshop** owner in the Market, fill it at your farm **Well**, then return to the plot and select **Water plot**. Watering stays disabled if you lack a can or the can is empty. To fertilize, select a plot from **Bag → Use fertilizer**. Accept requests from residents and track their deadlines under **Tasks**. Use **Map** to visit the ranch, market and tavern. Check farming, animals, stock, pets and job outcomes against contract reads and transaction receipts.
 
 **Wallet requests.** Wallets with [EIP-5792](https://eips.ethereum.org/EIPS/eip-5792) atomic support can combine the faucet, exact approval and activation into one request. Draws, equipment and tools form separate groups. Newly drawn assets must arrive before you equip them. A wallet may offer a smart account upgrade. Individual confirmations remain available. The game never automatically retries a declined batch and checks completed steps on reconnect.
 
@@ -626,7 +626,7 @@ Follow the water along the right edge of the farm. Walk through the wooden gate 
 |---|---|---|
 | [![Emerald Plains riverside gate and woodland path](../frontend/preview/gate-2000.webp)](../frontend/preview/gate-2000.webp) | [![Sunshore Coast riverside gate and woodland path](../frontend/preview/gate-2001.webp)](../frontend/preview/gate-2001.webp) | [![Frostpeak Highlands riverside gate and woodland path](../frontend/preview/gate-2002.webp)](../frontend/preview/gate-2002.webp) |
 
-The browser demo waters all thirsty seedlings with one click. In the Ver. 002 contracts, crops and livestock share a [well](#well). One can waters 3 plots. One bucket tops up 1 pen. A house change preserves the water balance.
+The Ver. 001 browser demo waters all thirsty seedlings with one click. In the Ver. 002 contracts, crops and livestock share a [well](#well). One can waters 3 plots. One bucket tops up 1 pen. A house change preserves the water balance.
 
 **Preview and contracts**　The preview starts clear on the Plains and Coast and snowy in the Highlands. Its weather and lighting changes are visual only. In Ver. 002 contracts, climate sets [crop eligibility](#s11) and seasons set the weather distribution. Weather affects moisture, yield, survival and Mythic encounters. Seasons add no planting restrictions or direct speed changes.
 
@@ -679,7 +679,7 @@ One Gaia Dragon meal requires 50 clover and ten frost flowers grown only in the 
 
 [简体中文](MECHANICS.zh-CN.md#s11)
 
-Ver. 002 uses real crop cycles as a guide for base game days, with first harvest as the reference for perennials. Frost flower is fictional. **Base blocks = game days × 900**. Multiply by the climate factor and round up for the unboosted target. A factor of 0.8 is favorable, 1.0 neutral and 1.5 adverse. A dash excludes planting.
+Ver. 002 uses real crop cycles as a guide for base game days, with first harvest as the reference for perennials. Frost flower is fictional. **Base ticks = game days × 900**. Multiply by the climate factor and round up for the unboosted target. A factor of 0.8 is favorable, 1.0 neutral and 1.5 adverse. A dash excludes planting.
 
 | ID and crop | Base game days | Base blocks | Plains | Coast | Highlands |
 | --- | --- | --- | --- | --- | --- |
@@ -800,9 +800,9 @@ See the [Items catalog](../nft/ver-002/) for current IDs, images and display att
 
 ### Local calculation order
 
-    D = ceil(B × C)      v = 1 + R + P      T = ceil(max(0, D − X) / v)
+Each plot shows **current progress / maturity target** and **estimated minutes left**. The target D is the base tick count times the climate factor, rounded up. Progress X already includes past growth, first watering and fertilizer credits.
 
-B is base blocks, C climate and D the maturity target. R is the applicable character speed bonus and P the total pet bonus. X includes elapsed intervals times their rates and care credits based on D. T estimates remaining blocks at the current rate.
+The [game](../frontend/ver-002/game/growth.mjs) reads day and night rates for the talent revision saved at planting. It finds the smallest number of game ticks T over which daytime and nighttime growth together reach D − X. At 1×, the estimate in minutes is `ceil(T / 30)`. Plains wheat at 7,920 / 79,200 with no other boosts has about 2,376 minutes left. The game checks `Homestead.inspect` before enabling harvest.
 
 > Care uses climate-adjusted duration D. Pet transfers and burns settle prior growth at the old speed first.
 
@@ -810,19 +810,19 @@ B is base blocks, C climate and D the maturity target. R is the applicable chara
 
 ### Ver. 002 · When to water
 
-Growth uses game days. Care uses blocks calibrated to real time. One real hour is about 1,800 blocks. One real day is 43,200 blocks, or 48 game days. Both thresholds below take effect as soon as **effective time without water** reaches the stated value.
+Growth and care use game ticks. At 1×, one real hour is 1,800 ticks. One real day is 43,200 ticks, or 48 game days. Both thresholds below take effect as soon as **effective time without water** reaches the stated value.
 
-| Crops | Damage after | Blocks | Death after | Blocks |
+| Crops | Damage after | Ticks | Death after | Ticks |
 |---|---:|---:|---:|---:|
 | Carrot, tomato, strawberry, banana | 2 days | 86,400 | 4 days | 172,800 |
 | Wheat, potato, corn, pumpkin, sugarcane, blueberry, cranberry | 3 days | 129,600 | 6 days | 259,200 |
 | Coffee, frost flower, clover | 4 days | 172,800 | 8 days | 345,600 |
 | Pineapple, coconut | 7 days | 302,400 | 14 days | 604,800 |
 
-Seed NFTs use a full moisture capacity of 3,628,800 units. Varieties with intervals of 2, 3, 4 or 7 days use 42, 28, 21 or 12 units per block respectively. Read capacity and rate from `Farm.traits(seedId)` and the live plot from `Homestead.inspect`.
+Seed NFTs use a full moisture capacity of 3,628,800 units. Varieties with intervals of 2, 3, 4 or 7 days use 42, 28, 21 or 12 units per game tick respectively. Read capacity and rate from `Farm.traits(seedId)` and the live plot from `Homestead.inspect`.
 
-- **Planting and watering**　Crops start fully hydrated. Watering sets `hydratedAt` to the current block. Repeated watering in that block reverts. Later watering only refills moisture. Fertilizer adds no water.
-- **At dawn**　At each 06:00 boundary after planting, the contract checks the gap since `hydratedAt` before applying precipitation. Rain offsets 1,800 blocks of dryness and thunderstorms offset 3,600, capped at full hydration at dawn. Clear skies and snow add no moisture.
+- **Planting and watering**　Crops start fully hydrated. Watering sets `hydratedAt` to the current game tick. Repeated watering in that tick reverts. Later watering only refills moisture. Fertilizer adds no water.
+- **At dawn**　At each 06:00 boundary after planting, the contract checks the gap since `hydratedAt` before applying precipitation. Rain does not speed up growth. Ordinary rain offsets 1,800 ticks of dryness and thunderstorms offset 3,600, capped at full hydration at dawn. Clear skies and snow add no moisture.
 - **Damage and death**　One interval locks in a yield penalty for the cycle. Water can prevent further drying but cannot reverse damage. At two intervals the crop dies permanently, even if rain or watering follows. Moisture accounting stops at first maturity.
 
 For example, unboosted Highland wheat takes 82.5 hours. Without rain, watering before hour 72 avoids drought damage. At exactly hour 72, the contract records damage before applying water.
@@ -831,7 +831,7 @@ For example, unboosted Highland wheat takes 82.5 hours. Without rain, watering b
 
 ### Ver. 002 · How weather affects crops and livestock
 
-**Crops use the first maturity block `matureAt`. Animals use the first collection block `ready`.** Each cycle samples weather once at that block. Accelerating growth can change the finish weather. Waiting for clear skies to collect cannot change it. Animals remain subject to [hunger](#feeding) while waiting.
+**Crops use the first maturity tick `matureAt`. Animals use the first collection tick `ready`.** Each cycle samples weather once at that tick. Accelerating growth can change the finish weather. Waiting for clear skies to collect cannot change it. Animals remain subject to [hunger](#feeding) while waiting.
 
 | Conditions at completion | Yield multiplier if alive | Weather mortality |
 |---|---:|---:|

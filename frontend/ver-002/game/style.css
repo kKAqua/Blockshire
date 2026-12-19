@@ -98,3 +98,18 @@ progress{width:100%;accent-color:#9adc6b}
 }
 @media(max-height:580px){.enter,.wood{min-height:39px;padding:5px;font-size:16px}.enter img{width:25px;height:25px}.sheet{padding:17px}dialog{max-height:92dvh}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+#clock .clock-progress{display:flex;gap:12px;line-height:17px;color:#d3e9cd;font:600 13px/17px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+#clock .day-ticks{color:#ffe6a4}
+#clock .base-height{color:#b8d4bd}
+.crop-stats{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 15px;align-items:baseline;font-size:15px;font-variant-numeric:tabular-nums}
+.growth-ticks{color:#d8efce}
+.growth-eta{color:#ffdc8c;font-size:16px}
+.growing-plot progress{display:block;margin:0 0 4px}
+.water-info{display:grid;gap:5px}
+@media(max-width:680px){
+ #clock .clock-progress{display:grid;gap:1px;text-align:left}
+ #clock .clock-progress span{font-size:11px;line-height:14px;white-space:nowrap}
+ #hud #money{max-width:28vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+ .crop-stats{display:grid;gap:2px}
+}
