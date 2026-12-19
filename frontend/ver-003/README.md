@@ -2,7 +2,17 @@
 
 [合约工程](../../contracts/ver-003/) · [部署与绑定](../../contracts/ver-003/admin/) · [发布核对](../../tools/toolbox/publish/)
 
-本目录是 Base Sepolia 的候选客户端。只有在新合约部署完成、对应记录与 ABI 通过验证并发布后，`/ver-003/player.html` 才会进入 `/ver-003/play/`。等待期间入口会说明当前状态。原有的 [Ver. 002 游戏](https://kkaqua.github.io/Blockshire/ver-002/play/) 保留独立地址和钱包进度。
+[Ver. 003 玩家入口](https://kkaqua.github.io/Blockshire/ver-003/player.html) 沿用 Ver. 002 的像素菜单、场景、图鉴与地图。当前可进入独立练习模式。原有的 [Ver. 002 游戏](https://kkaqua.github.io/Blockshire/ver-002/play/) 保留独立地址和钱包进度。
+
+## 练习农场
+
+从 **Practice Farm** 进入平原。点 **Goals** 查看第一轮目标，前往 **Market → Workshop** 领取五种工具。用 **Journal** 查看九块地和三个牧栏。身在农场可直接查看地块和井，身在牧场可直接查看牧栏。从其他场景点选会先前往对应地点。钱包模式中的交易仍需进入相应功能并确认。
+
+1. 到井边装满水壶和水桶。在第一块地购买小麦种子并播种，回到地块手动浇水。点时钟可切换雨天或跳过一段时间，同时影响饥饿与失水。
+2. 雨天快进两个游戏日，用镰刀收获。也可以尝试晴天持续缺水，再用镰刀清理。到牧场开第一栏，购买鸡并从背包入栏。晴天用水桶补槽，喂一份小麦，两个游戏日后收鸡蛋。
+3. 小麦在市场蔬菜摊出售，鸡蛋在酒馆出售。点右上角 **Practice** 可试用角色与房屋，或退出练习。
+
+练习只演示平原小麦和鸡。固定示例产量省略了天赋、随机事件及市场配额。打开菜单或页面进入后台时暂停，刷新、退出或关闭后清空。练习不发起钱包请求，不授予 NFT、SEED 或正式委托奖励。创世抽取、交易、完整品种和七日天气预报由绑定后的合约提供。
 
 ## 主菜单
 
@@ -12,7 +22,7 @@
 
 ## 连接与进度
 
-点击 **Connect Wallet**。已有完整装配的钱包直接回到家园。新玩家检查三池供应并激活，待角色、房屋及农场到账后开包、装配。缺少装备时，点抽卡界面左上角的 **BlockShire → Player market**。进入游戏后从 **Map → Player market** 交易。
+以下为绑定 RC5 后的钱包模式。点击 **Connect Wallet**。已有完整装配的钱包直接回到家园。新玩家检查三池供应并激活，待角色、房屋及农场到账后开包、装配。缺少装备时，点抽卡界面左上角的 **BlockShire → Player market**。进入游戏后从 **Map → Player market** 交易。
 
 | 模块 | 职责 |
 | --- | --- |
@@ -85,7 +95,7 @@ npm run build
 node admin/build.mjs ../../dist/ver-003-rc5
 ```
 
-[构建脚本](../../contracts/ver-003/admin/build.mjs)读取 `deployments/84532/ver-003-rc5/` 中的部署记录。未取得该版本的部署记录时，只构建后台，不生成可连接钱包的游戏。正式构建时校验新 ABI 并自动写入部署记录、客户端数据的 SHA-256。场景重建默认使用仓库内共用的 Editor 场景引擎源码。游戏依赖同站根目录的 `editor/art/`、`toolbox/studio/`、`art/` 和 `public/`。把构建结果叠加到保留这些资源的 Pages 站点中。保留根目录游戏、运营台和部署记录。独立渲染测试需要可解析的 `@napi-rs/canvas`，在仓库根目录运行 `node frontend/ver-003/game/world/test.mjs tools/editor/art`。
+[构建脚本](../../contracts/ver-003/admin/build.mjs)读取 `deployments/84532/ver-003-rc5/` 中的部署记录。未取得该版本的部署记录时，使用干净的输出目录，生成后台和练习客户端。练习版只校验资源摘要，绝不读取旧钱包进度。游戏模式由构建决定，网址参数和连接失败均不能改变模式。正式构建时校验新 ABI 并自动写入部署记录、客户端数据的 SHA-256。场景重建默认使用仓库内共用的 Editor 场景引擎源码。游戏依赖同站根目录的 `editor/art/`、`toolbox/studio/`、`art/` 和 `public/`。把构建结果叠加到保留这些资源的 Pages 站点中。保留根目录游戏、运营台和部署记录。独立渲染测试需要可解析的 `@napi-rs/canvas`，在仓库根目录运行 `node frontend/ver-003/game/world/test.mjs tools/editor/art`。
 
 ## 同步场景和定稿
 

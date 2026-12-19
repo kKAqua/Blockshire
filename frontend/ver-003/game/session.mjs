@@ -20,15 +20,21 @@ async function load(name) {
   check(sha256(bytes).slice(2)===pins[name],'The game files changed. Refresh the page to continue.')
   return JSON.parse(new TextDecoder().decode(bytes))
 }
-export async function resources() {
-  check(Object.values(pins).every(hash=>/^[a-f0-9]{64}$/.test(hash)),'Ver. 003 is waiting for a verified deployment.')
-  const [m,data] = await Promise.all([load('manifest.json'),load('data.json')])
-  check(m.chainId===84532 && m.speed===10 && m.tag==='ver-003-rc5' && m.receipts.length===18 && m.addresses?.BalanceFactory,'Unsupported game configuration.')
+// Practice is a separate build target. Never fall back on an RPC, wallet or verification failure.
+export const practiceOnly=pins['manifest.json']==='practice'
+function catalog(data){
   check(data.rows.some(row=>row.collection==='Items'&&Number(row.id)===7006&&row.category==='Sickle'),
     'The sickle catalog entry is missing. Refresh the game.')
   for (const row of data.rows) for (const key of ['image','metadata'])
-    row[key] = new URL('../'+row[key],import.meta.url).href
-  return {m,data}
+    row[key]=new URL('../'+row[key],import.meta.url).href
+  return data
+}
+export async function resources() {
+  if(practiceOnly)return {data:catalog(await load('data.json'))}
+  check(Object.values(pins).every(hash=>/^[a-f0-9]{64}$/.test(hash)),'Ver. 003 is waiting for a verified deployment.')
+  const [m,data] = await Promise.all([load('manifest.json'),load('data.json')])
+  check(m.chainId===84532 && m.speed===10 && m.tag==='ver-003-rc5' && m.receipts.length===18 && m.addresses?.BalanceFactory,'Unsupported game configuration.')
+  return {m,data:catalog(data)}
 }
 
 export function paymentPlan(payment, addresses) {
@@ -140,6 +146,7 @@ function lastTx(account) {
 }
 
 export async function connect(wallet, assets, report, changed) {
+  check(!practiceOnly && assets?.m?.tag==='ver-003-rc5','Wallet play is unavailable in practice.')
   const {m,data}=assets, a=m.addresses
   const req=(method,params=[])=>wallet.request({method,params})
   if(Number(await req('eth_chainId'))!==84532) await req('wallet_switchEthereumChain',[{chainId:chain}])

@@ -372,3 +372,33 @@ test('two consecutive percentages can round to the same care deadline',async()=>
   const ctx=await fixture({animal:true,care:[1351n,1351n,400000n,8n]})
   assert.equal(ctx.state.ranch.pens[1].dieAfter,1351)
 })
+
+test('spot gauges track production independently of starvation and rain blocks bucket use',async t=>{
+  const original=globalThis.document
+  const make=tag=>({tag,children:[],style:{},setAttribute(){},append(el){this.children.push(el)},
+    contains(el){return this===el||this.children.some(x=>x.contains(el))},replaceChildren(){this.children=[]},
+    querySelectorAll(){return this.all().filter(x=>x.tag==='button'&&!x.disabled)},
+    all(){return [this,...this.children.flatMap(x=>x.all())]}})
+  globalThis.document={createElement:make}
+  t.after(()=>{globalThis.document=original})
+  const ctx=await fixture({animal:true,ready:250n,weather:2,charges:2n})
+  const host=make('main')
+  let clock,refreshes=0
+  renderRanch(host,{...ctx,section:'pen',detail:{pen:1},onClock:fn=>{clock=fn},refresh:()=>refreshes++,
+    send:()=>assert.fail('automatic care must not sign')})
+  const meter=cls=>host.all().find(n=>n.className===cls)
+  const rain=host.all().find(n=>n.textContent==='Rain · Trough full')
+  assert.equal(rain.disabled,true)
+  assert.equal(rain.onclick(),undefined)
+  assert.equal(meter('water-gauge').value,meter('water-gauge').max)
+  assert.equal(meter('care-life').value,640)
+  assert.equal(meter('care-production').max,240)
+  assert.equal(meter('care-production').value,80)
+  clock({tick:249n})
+  assert.equal(meter('care-life').value,481)
+  assert.equal(meter('care-production').value,239)
+  assert.equal(refreshes,0)
+  clock({tick:251n})
+  assert.equal(meter('care-production').value,240)
+  assert.equal(refreshes,1)
+})

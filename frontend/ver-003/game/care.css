@@ -1,0 +1,72 @@
+/* Plot and pen panels use the market’s wood and green palette.
+   Native meters retain their values and names for assistive technology. */
+.care-pane,.pen-switch,.ranch-notes{font-variant-numeric:tabular-nums}
+.care-pane .tile{border-radius:7px;box-shadow:inset 0 2px #285145,0 2px #092821}
+.care-pane button,.pen-switch button{font:700 17px/1.15 var(--pixel);min-height:42px}
+.care-pane progress{--fill:#a3df76;--edge:#6aaa5c;display:block;appearance:none;border:2px solid #081f20;border-radius:4px;height:16px;overflow:hidden;background:#082825;box-shadow:0 1px 0 #476c57;margin:0}
+.care-pane progress::-webkit-progress-bar{background:#082825}
+.care-pane progress::-webkit-progress-value{background:var(--fill);box-shadow:inset 0 2px #ffffff42,inset 0 -3px var(--edge)}
+.care-pane progress::-moz-progress-bar{background:var(--fill);box-shadow:inset 0 2px #ffffff42,inset 0 -3px var(--edge)}
+.care-pane .water-gauge{--fill:#76d4ff;--edge:#418dc2}
+.care-pane .lost-crop progress,.care-pane .urgent{--fill:#ef906d;--edge:#ae5e3c}
+.care-pane .care-production{--fill:#ffda78;--edge:#ce8a39}
+.care-pane .rain-note,.care-pane .water-ready{color:#a2e3ff}
+.care-pane .rain-note{font-weight:700}
+.care-pane .tool-cost{color:#f5dca5}
+.care-pane .growing-plot .row:first-child,.care-pane .seed-choice .row,.care-pane .breed-card .row{background:#1c4436;padding:6px 10px;box-shadow:inset 0 -2px #0d2e25;border-radius:5px}
+.care-pane .growing-plot h3{flex:1;min-width:0}
+.care-pane .growing-plot .actions>button{flex:1}
+.care-pane .ripe-crop,.care-pane .pen-spot.ready{border-color:#c4a059}
+.care-pane .lost-crop,.care-pane .pen-spot.lost{border-color:#cb865d}
+.care-pane .lost-crop>.row img{filter:grayscale(.9)}
+.care-pane .seed-choice .row img:last-child{margin-left:auto}
+.seed-tray{display:grid;grid-template-columns:repeat(auto-fit,minmax(60px,1fr));gap:6px}
+#body .seed-tray button{padding:4px;background:#103128;color:var(--ink);border:2px solid #51735a;border-radius:5px;box-shadow:inset 0 2px #275642,0 2px #09251f;font-size:13px;overflow-wrap:anywhere;position:relative;min-height:51px}
+#body .seed-tray button[aria-pressed=true]{border-color:#ffdf88;background:#315e46;box-shadow:inset 0 -3px #194c36,0 2px #09251f}
+#body .seed-tray button img{width:38px;height:38px}
+.seed-tray small{position:absolute;right:1px;bottom:1px;color:#ffe9a4;padding:1px 3px;background:#0d3029ed;border-radius:3px}
+.soil-timeline,.pen-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.soil-timeline{margin:3px 0 7px}
+.soil-timeline>div{display:flex;flex-direction:column;justify-content:space-between;background:#0b2824;border-top:3px solid #82cdeb;gap:3px;padding:8px 10px}
+.soil-timeline>div:nth-child(2){border-color:#ffce7a}
+.soil-timeline>div:nth-child(3){border-color:#eb9675}
+.soil-timeline small{color:#cbe1cb}
+.soil-timeline strong{font:700 19px/1.15 var(--pixel)}
+.soil-timeline .soil-alert{color:#ffb488}
+.soil-timeline .soil-safe{color:#b6ec94}
+.care-pane .unlock-cost{align-items:center;text-align:center;padding:20px 14px;gap:11px}
+.care-pane .unlock-cost>strong{color:#ffe193;font:700 21px/1.2 var(--pixel);padding:10px 14px;background:#0a2a25;border:1px solid #476c57;border-radius:5px}
+.care-pane .unlock-cost>p{max-width:48ch}
+.care-pane .unlock-cost>button{width:min(100%,340px)}
+.care-pane .unlock-cost .warn{font-weight:700}
+.ranch-notes{font-size:14px}
+.ranch-notes summary{color:#d9e9cf;cursor:pointer;padding:5px 0;font-weight:600}
+.ranch-notes summary:hover{color:#ffe193}
+.ranch-notes summary:focus-visible{outline:2px solid var(--gold)}
+.ranch-notes p{margin-top:6px}
+.pen-switch button{padding:8px 5px;min-width:0}
+.pen-switch button[aria-pressed=false]{background:#254e40;color:var(--ink);border-color:#628467;box-shadow:inset 0 2px #346051,inset 0 -2px #15382f,0 2px #0a251e}
+.care-pane .breed-card .grow{display:grid;gap:4px}
+.care-pane .breed-card strong,.care-pane .pen-spot strong,.care-pane .trough-card strong{font:700 18px/1.25 var(--pixel)}
+.care-pane .pen-spot{padding:11px}
+.care-pane .pen-spot progress{height:12px}
+.care-pane .pen-spot button{padding-inline:7px}
+.care-pane .pen-spot.vacant{border-style:dashed;color:var(--muted)}
+.care-pane .pen-spot.vacant button{background:#275644;box-shadow:inset 0 2px #416e55,inset 0 -2px #1b4036,0 2px #0a281f;color:#fff4d4;border-color:#608361}
+#body .care-pane .pen-spot p,#body .ranch-notes p,#body .care-pane .trough-card p{font-size:14px}
+@media(max-width:700px){
+ .care-pane .pen-spots{grid-template-columns:1fr}
+ .care-pane .pen-spot{gap:7px}
+ .seed-tray{grid-template-columns:repeat(auto-fit,minmax(46px,1fr))}
+ .soil-timeline>div{padding:7px 5px}
+ .soil-timeline small{font-size:12px;line-height:1.25}
+ .soil-timeline strong{font-size:16px}
+ .pen-switch button{font-size:15px}
+ #body .care-pane .breed-card .row img,#body .care-pane .seed-choice img{width:40px;height:40px}
+ .care-pane .tile{padding:10px}
+}
+@media(max-width:380px){
+ .care-pane .row .grow{flex-basis:52%}
+ .soil-timeline,.pen-switch{gap:4px}
+ .care-pane .seed-choice .row img:last-child,.care-pane .breed-card .row img:last-child{display:none}
+}

@@ -43,7 +43,8 @@ function source(name){
     ].join('\n'))
     s=patched(s,'if(!s.heroHidden&&s.actor&&s.art.sprite)drawGenesis', 'if(!s.heroHidden&&s.actor)BS.follow(ctx,s.actor,s.time,s.actorScale||scale)\n  if(!s.heroHidden&&s.actor&&s.art.sprite)drawGenesis')
     s=patched(s,'drawCrop(ctx,u,v,b.kind,b.phase,t)',"if(b.dead){ctx.save();ctx.filter='grayscale(1) brightness(.7)';drawCrop(ctx,u,v,b.kind,2,0);ctx.restore()}else drawCrop(ctx,u,v,b.kind,b.phase,t)")
-    s=patched(s,'add(y,()=>layer(()=>{', 'add(y,()=>layer(()=>{\n      if(b.locked)return drawLock(ctx,u,v)')
+    s=patched(s,'add(y,()=>layer(()=>{', 'add(y,()=>layer(()=>{\n      if(b.locked)return drawLock(ctx,u,v,b.next)')
+    s=patched(s,'if(b.phase===3&&s.fx)sparkle', 'drawBedTag(ctx,u,v,b,t,i)\n      if(b.phase===3&&s.fx)sparkle')
     s=patched(s,'board?load(', 'board&&!BS.hasFacade?load(')
   }
   if(name==='estate/studio.mjs'){
@@ -57,20 +58,21 @@ function source(name){
     s=patched(s,'for(const pen of ranches[r].pens)inhabitant(c,s,pen,t)', [
       'for(const pen of ranches[r].pens){',
       '    const actual=s.pens?.[pen.pen]',
-      '    if(actual?.locked){',
-      '      const item=s.stageItems?.[pen.pen]',
-      '      drawLock(c,item?.x??pen.center[0],item?.y??pen.center[1],1.5)',
+      '    const item=s.stageItems?.[pen.pen]',
+      '    if(!actual||item?.hidden)continue',
+      '    const x=item?.x??pen.center[0],y=item?.y??pen.center[1]',
+      '    if(actual.locked){',
+      '      drawLock(c,x,y,pen.pen===s.pens.findIndex(p=>p?.locked),1.5)',
       '      continue',
       '    }',
-      '    if(!actual?.species)continue',
+      '    if(!actual.species){penMarker(c,x,y,actual);continue}',
       '    const spots=actual.animals?.filter(a=>a.occupied)??Array(Math.min(3,actual.count??0)).fill({})',
-      '    const item=s.stageItems?.[pen.pen]',
-      '    if(item?.hidden)continue',
       '    for(let j=0;j<spots.length;j++){',
       '      const bias=j-(spots.length-1)/2',
-      '      if(spots[j].dead)drawLossMarker(c,(item?.x??pen.center[0])+bias*35,(item?.y??pen.center[1])+bias*(pen.pen===1?-15:15),item?.scale??1)',
+      '      if(spots[j].dead)drawLossMarker(c,x+bias*35,y+bias*(pen.pen===1?-15:15),item?.scale??1)',
       '      else inhabitant(c,s,{...pen,species:actual.species},t,bias)',
       '    }',
+      '    penMarker(c,x,y,actual)',
       '  }'
     ].join('\n'))
   }

@@ -2,7 +2,7 @@
 
 像素风链上农场游戏。种植、经营、交易和资产归属由合约记录，前端负责展示与交互。
 
-[进入 Ver. 002](https://kkaqua.github.io/Blockshire/ver-002/play/) · [Ver. 001 原版](https://kkaqua.github.io/Blockshire/) · [打开工具箱](https://kkaqua.github.io/Blockshire/toolbox/) · [中文白皮书](docs/MECHANICS.zh-CN.md) · [English white paper](docs/MECHANICS.en.md) · [版本归档](docs/versions.md) · [开发规范](CONTRIBUTING.md)
+[Ver. 003 农牧练习](https://kkaqua.github.io/Blockshire/ver-003/player.html) · [进入 Ver. 002](https://kkaqua.github.io/Blockshire/ver-002/play/) · [Ver. 001 原版](https://kkaqua.github.io/Blockshire/) · [打开工具箱](https://kkaqua.github.io/Blockshire/toolbox/) · [中文白皮书](docs/MECHANICS.zh-CN.md) · [English white paper](docs/MECHANICS.en.md) · [版本归档](docs/versions.md) · [开发规范](CONTRIBUTING.md)
 
 ![Genesis 角色图鉴](nft/ver-002/characters/genesis/Genesis-Portraits.png)
 
@@ -17,7 +17,7 @@
 
 [游戏规则](docs/ver-003/) · [农牧测算](docs/ver-003/ECONOMY.zh-CN.md) · [合约](contracts/ver-003/) · [玩家客户端](frontend/ver-003/) · [95 款 NFT](nft/ver-003/) · [测试部署页](https://kkaqua.github.io/Blockshire/ver-003/deploy/)
 
-默认 10×，约 3 分钟为一个游戏日。从一块地起步，使用锄头和锤子逐步解锁九块地与三栏牧场。收获或清理一块地均消耗 1 点镰刀耐久。清理死亡动物每只需支付 2–10 SEED。管理员可从 [NFT 管理](https://kkaqua.github.io/Blockshire/ver-003/#nfts) 选款式，或从 [全局参数](https://kkaqua.github.io/Blockshire/ver-003/#world) 调整时钟、天气、开拓和经济规则。详见[调参范围与生效时间](docs/ver-003/#balance)。新合约部署和绑定前，玩家继续使用 Ver. 002。
+默认 10×，约 3 分钟为一个游戏日。从一块地起步，使用锄头和锤子逐步解锁九块地与三栏牧场。收获或清理一块地均消耗 1 点镰刀耐久。清理死亡动物每只需支付 2–10 SEED。管理员可从 [NFT 管理](https://kkaqua.github.io/Blockshire/ver-003/#nfts) 选款式，或从 [全局参数](https://kkaqua.github.io/Blockshire/ver-003/#world) 调整时钟、天气、开拓和经济规则。详见[调参范围与生效时间](docs/ver-003/#balance)。当前 [Ver. 003](https://kkaqua.github.io/Blockshire/ver-003/player.html) 可体验平原小麦和养鸡流程。练习进度随页面关闭清空。新合约部署和绑定前，链上游戏继续使用 Ver. 002。
 
 ### Ver. 002 实测
 

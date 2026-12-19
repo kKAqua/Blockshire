@@ -82,7 +82,6 @@ if (assetList) writeFileSync(assetList, JSON.stringify([...assets]))
 write('data.json', JSON.stringify(data))
 for (const f of [
   'index.html',
-  'player.html',
   'player.css',
   'player.mjs',
   'garden.mjs',
@@ -110,18 +109,21 @@ for (const file of ['dist/ethers.min.js', 'LICENSE.md'])
     join(out, file === 'LICENSE.md' ? 'ethers-LICENSE.md' : 'ethers.min.js'),
   )
 const client = '../../frontend/ver-003/game'
-if (hasRound) {
-  let session = readFileSync(join(client, 'session.mjs'), 'utf8')
-  for (const name of ['manifest.json', 'data.json']) {
-    const digest = sha256(readFileSync(join(out, name))).slice(2)
-    const marker = name === 'manifest.json' ? '__MANIFEST_SHA256__' : '__DATA_SHA256__'
-    if (session.split(marker).length !== 2) throw Error('Check player binding for '+name)
-    session = session.replace(marker, digest)
-  }
-  cpSync(client, join(out, 'play'), {
-    recursive: true,
-    filter: path => !['build.mjs','test.mjs','player.js'].some(name => path.endsWith(join('world',name))),
-  })
-  write('play/session.mjs', session)
+// The entry and the session agree on the mode at build time. Neither a
+// failed network request nor a URL parameter can switch a live game to practice.
+const launch = hasRound ? 'live' : 'practice'
+function bind(text, marker, value) {
+  if (text.split(marker).length !== 2) throw Error('Check player binding for ' + marker)
+  return text.replace(marker, value)
 }
+const digest = name => sha256(readFileSync(join(out, name))).slice(2)
+let session = readFileSync(join(client, 'session.mjs'), 'utf8')
+session = bind(session, '__DATA_SHA256__', digest('data.json'))
+session = bind(session, '__MANIFEST_SHA256__', hasRound ? digest('manifest.json') : launch)
+cpSync(client, join(out, 'play'), {
+  recursive: true,
+  filter: path => !['build.mjs','test.mjs','player.js'].some(name => path.endsWith(join('world',name))),
+})
+write('play/session.mjs', session)
+write('player.html', bind(readFileSync('admin/player.html', 'utf8'), '__PLAYER_MODE__', launch))
 console.log(out)

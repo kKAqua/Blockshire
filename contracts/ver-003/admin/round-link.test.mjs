@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {runInNewContext} from 'node:vm'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { roundKey, publicRound, publishRound, storedRound, applyFinal, chooseRound, sharedDraft, saveDraft } from './round-link.mjs'
@@ -261,4 +262,43 @@ test('Ver. 003 saves a separate deployment draft, rejects changed values and lea
   assert.ok(storage.has('blockshire:ver-003-rc5:draft:v1'))
   assert.equal(storage.get('blockshire:qa002:toolbox:v1'),'art')
   await assert.rejects(sharedDraft(()=> 'tampered'))
+})
+
+async function enter(mode, record, type='text/html') {
+  const template = readFileSync(new URL('./player.html',import.meta.url),'utf8')
+  const script = template.match(/<script type="module">([\s\S]+?)<\/script>/)[1]
+    .replace('__PLAYER_MODE__',mode)
+    .replace("await import('./round-link.mjs?v=v3rc5')", 'checks')
+  const requests = [], redirects = [], retry = {hidden:true}
+  await runInNewContext('(async()=>{'+script+'})()', {
+    checks:{publicRound},
+    location:{replace:url=>redirects.push(url), search:'?practice=1'},
+    document:{querySelector:id=>id==='#retry'?retry:{}},
+    fetch:async (url,options)=>{
+      requests.push([url,options.method||'GET'])
+      if (url==='./manifest.json') return record?Response.json(record):new Response(null,{status:404})
+      return new Response(null,{headers:{'content-type':type}})
+    }
+  })
+  return {requests,redirects,retry:!retry.hidden}
+}
+
+test('practice opens the same game without a deployment lookup',async()=>{
+  assert.deepEqual(await enter('practice'),{
+    requests:[['./play/index.html','HEAD']],redirects:['./play/'],retry:false,
+  })
+  assert.equal((await enter('practice',null,'application/json')).retry,true)
+  assert.equal((await enter('unbound')).retry,true)
+})
+
+test('live entry only accepts this release on Base Sepolia and never falls back to practice',async()=>{
+  const good=fixture()
+  assert.deepEqual(await enter('live',good),{
+    requests:[['./manifest.json','GET'],['./play/index.html','HEAD']],redirects:['./play/'],retry:false,
+  })
+  for(const bad of [null,fixture(true),{...good,tag:'qa-002'},{...good,receipts:[]}]){
+    assert.deepEqual(await enter('live',bad),{
+      requests:[['./manifest.json','GET']],redirects:[],retry:true,
+    })
+  }
 })

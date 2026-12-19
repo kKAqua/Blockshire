@@ -3,7 +3,8 @@ import {formatEther} from '../ethers.min.js'
 import {clockLabels,readClock} from './clock.mjs'
 import {title} from './title.mjs?v=market2'
 import {discover} from './connect.mjs'
-import {resources,connect} from './session.mjs?v=003rc5'
+import {activity,renderJournal} from './journal.mjs'
+import {resources,connect,practiceOnly} from './session.mjs?v=003rc5'
 import {capability} from './batch.mjs?v=003rc5'
 import {publishedDesign,watchDesign} from './design.mjs?v=003rc5'
 import {renderDraw} from './draw/index.mjs?v=003rc5'
@@ -20,7 +21,7 @@ const seasons=['Spring','Summer','Autumn','Winter']
 const playText=$('play').querySelector('span')
 const panel=$('panel')
 const review=$('review')
-let packs=false
+let packs=false,lesson
 let entries=[],assets,design,session,world,dispose,dialog,connecting=false,submitting=false,revision=0
 let sceneKind,toastTimer,refreshing,clockBusy=false,waiting=0,lastClock=0,selectedWallet
 function toast(text){
@@ -35,6 +36,7 @@ function close(){
   if(panel.open)panel.close()
   $('body').replaceChildren()
   if(!review.open)world?.focus()
+  lesson?.focus()
 }
 function sheet(name,section=""){
   panel.dataset.section=section
@@ -50,13 +52,21 @@ function travel(id){
   else toast('This path is closed.')
 }
 function open(section,detail={}){
+  if(lesson)return lesson.open(section,detail)
   if(!design||!session&&!['album','help'].includes(section))return
   if(['well','plot'].includes(section)&&(detail.site!=='farm'||sceneKind!=='farm'))return
   const current=session
-  const host=sheet(heading(section,detail,current?.state),section)
+  const host=sheet(section==='journal'?'Farm journal':heading(section,detail,current?.state),section)
+  if(section==='journal'){
+    if(!current?.state.playing)return close()
+    dialog={section,detail}
+    const s=current.state
+    return renderJournal(host,{plots:s.journey.garden.plots,pens:s.ranch.pens,site:sceneKind,
+      rain:[1,2].includes((s.live||s).weather),rows:design.rows,open,travel,refresh:()=>refresh()})
+  }
   const page=dialog={section,detail}
   const valid=()=>current===session&&dialog===page&&host.isConnected
-  const ctx={...current,talents,formatEther,rows:design.rows,sceneKind,art:design.art,section,detail,open,close,travel,refresh,disconnect,
+  const ctx={...current,practice:practiceOnly,talents,formatEther,rows:design.rows,sceneKind,art:design.art,section,detail,open,close,travel,refresh,disconnect,
     onBack:fn=>{if(valid())page.onBack=fn},
     onClock:fn=>{if(valid())page.onClock=fn},
     openPacks:()=>valid()&&setPacks(true),repeatPack:pool=>valid()&&repeatPack(pool),
@@ -138,6 +148,8 @@ function showClock(s){
   control.title='Weather forecast · Year '+c.year+' · '+weather[frame.weather]+' · '+s.speed+'× speed · 900 ticks per day · '+labels.chain
 }
 function renderWorld(s){
+  const stats=activity(s.journey.garden.plots,s.ranch.pens)
+  journalBadge(stats)
   const [hero,house,region]=s.journey.draws.map(e=>Number(e.equipped))
   const frame=s.live||s
   const options={hero,house,region,night:frame.calendar.night,weather:['fair','rain','thunder','snow'][frame.weather],
@@ -255,7 +267,32 @@ async function start(entry){
     button(host,'Back',close,'secondary')
   }finally{connecting=false}
 }
-const scan=discover(window,list=>{entries=list})
+const scan=practiceOnly?null:discover(window,list=>{entries=list})
+function journalBadge(stats){
+  const link=document.querySelector('[data-open="journal"]')
+  const count=stats.harvested+stats.produce+stats.lost+stats.feeding
+  if(count)link.dataset.work=count
+  else delete link.dataset.work
+  link.title='Farm journal · '+stats.open+' plots · '+stats.built+' pens'
+}
+function menuArt(){
+  for(const el of document.querySelectorAll('img[data-art]')){
+    const pic=design.rows.find(r=>Number(r.id)===Number(el.dataset.art))
+    if(pic?.image)el.src=pic.image
+  }
+}
+async function enterPractice(){
+  if(!practiceOnly||lesson||!design||connecting)return
+  connecting=true
+  $('play').disabled=true
+  try{
+    const {startPractice}=await import('./training.mjs?v=harvest1')
+    lesson=startPractice({design,sheet,close,toast,journalBadge,
+      back:fn=>{dialog={onBack:fn}},
+      leave:()=>{lesson=null;close();$('play').focus()}})
+  }catch(e){toast('Could not open the practice farm. Reload the game and try again.')}
+  finally{connecting=false;$('play').disabled=false}
+}
 function select(){
   if(connecting||session)return
   scan()
@@ -300,7 +337,7 @@ async function tick(){
     }
     const live=s.live||s
     if(live.calendar.dayIndex!==s.calendar.dayIndex&&
-      (!panel.open||['pen','tasks','npc'].includes(dialog?.section)||dialog?.section==='plot'&&s.journey.garden.plots[dialog.detail.plot]?.used)){
+      (!panel.open||['pen','tasks','npc','journal'].includes(dialog?.section)||dialog?.section==='plot'&&s.journey.garden.plots[dialog.detail.plot]?.used)){
       await refresh()
     }else if(frame)dialog?.onClock?.(frame)
   }catch{
@@ -327,15 +364,24 @@ async function boot(){
   try{
     assets=await resources()
     design=publishedDesign(assets.data.rows)
+    menuArt()
     watchDesign(assets.data.rows,next=>{
       design=next
+      menuArt()
+      if(lesson){lesson.art(next);return}
       if(!submitting)render()
       if(['album','map','forecast'].includes(dialog?.section)&&panel.open)open(dialog.section,dialog.detail)
     })
-    playText.textContent='Connect Wallet'
-    $('play').onclick=select
-    setInterval(tick,2000)
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)void tick()})
+    if(practiceOnly){
+      playText.textContent='Practice Farm'
+      $('network').textContent='Local practice · No wallet'
+      $('play').onclick=enterPractice
+    }else{
+      playText.textContent='Connect Wallet'
+      $('play').onclick=select
+    }
+    if(!practiceOnly)setInterval(tick,2000)
+    if(!practiceOnly)document.addEventListener('visibilitychange',()=>{if(!document.hidden)void tick()})
   }catch(e){
     playText.textContent='Reload game'
     $('play').onclick=()=>location.reload()

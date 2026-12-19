@@ -20,7 +20,8 @@ const code=new Script(readFileSync(new URL('runtime.js',import.meta.url),'utf8')
 const noop=()=>{}
 const animals=['chicken','cow','sheep','pig','duck','bee','peacock','buffalo','alpaca','yak','reindeer']
 const plots=Array.from({length:9},(_,i)=>({locked:i===8,used:i<8,crop:i,mature:i%3===0,dead:i===7,watered:i%2===0,percent:i*11}))
-const pens=[0,1,2].map((slot)=>({slot,animals:[{occupied:true,dead:slot===1},{occupied:slot>0},{occupied:slot>1,dead:slot===2}]}))
+const pens=[0,1,2].map((slot)=>({slot,species:animals[slot],level:slot*45,capacity:100,fill:slot*.45,
+  animals:[{occupied:true,dead:slot===1,hungry:slot===2},{occupied:slot>0,resolved:true},{occupied:slot>1,dead:slot===2}]}))
 const state={plots,pens,night:false,weather:'fair',follower:{species:0}}
 const missing=new Set()
 class Image extends BaseImage{
@@ -88,17 +89,28 @@ async function sceneTest(id,hero=7,width=900,height=540){
     canvas.fire('pointerup',event)
     tick(n)
   }
+  function hover(x,y){
+    canvas.fire('pointermove',{pointerId:1,isPrimary:true,button:0,pointerType:'mouse',
+      clientX:(x-view.x)*width/view.w,clientY:(y-view.y)*height/view.h})
+    return nodes.get('#hint').textContent
+  }
   if(id.startsWith('farm-')){
     click(236,200)
     assert.equal(messages.at(-1).id,id+'_house')
   }
   if(id==='farm-0-0'){
+    assert.match(hover(461,224),/Plot 1 · Ripe · Sickle needed/)
+    assert.match(hover(461,258),/Plot 5 · 44% grown$/)
+    assert.match(hover(425,275),/Withered/)
+    assert.match(hover(461,292),/Expand with hoe/)
     const startX=view.actor.x
     press('KeyD')
     assert(view.actor.x>startX)
     const locked=plots.map((p,i)=>i?{locked:true,used:false}:p)
     post({type:'update',state:{...state,weather:'thunder',plots:locked}})
     tick(2)
+    assert.match(hover(461,258),/Locked · Open #2 first/)
+    assert.match(hover(497,241),/Expand with hoe/)
     click(461,258)
     assert.equal(messages.at(-1).detail?.plot,4)
     click(337,95)
@@ -128,8 +140,12 @@ async function sceneTest(id,hero=7,width=900,height=540){
     }
   }
   if(id==='ranch-0'){
+    assert.match(hover(459,149),/Water 0%/)
+    assert.match(hover(196,343),/1 to clear/)
     post({type:'update',state:{...state,pens:pens.map(p=>({...p,locked:true}))}})
     tick(2)
+    assert.match(hover(459,149),/Expand with hammer/)
+    assert.match(hover(196,343),/Locked · Open #1 first/)
     for(const [i,[x,y]] of [[459,149],[196,343],[516,343]].entries()){click(x,y);assert.equal(messages.at(-1).detail?.pen,i)}
     click(355,480)
     assert.equal(messages.at(-1).id,'ranch-0_return')
@@ -143,6 +159,12 @@ async function sceneTest(id,hero=7,width=900,height=540){
   if(id.startsWith('ranch-'))for(const species of animals){
     post({type:'update',state:{...state,pens:pens.map(p=>({...p,species}))}})
     tick()
+  }
+  if(id==='ranch-0'||id==='farm-0-0'){
+    post({type:'update',state:{...state,weather:'thunder'}})
+    tick(2)
+    if(id==='ranch-0')assert.match(hover(459,149),/Rain-filled/)
+    else assert.match(hover(461,258),/Rain-watered/)
   }
   const old={...view.actor}
   post({type:'update',state:{...state,night:true,weather:'rain',follower:null,plots:[],pens:[]}})
@@ -182,7 +204,10 @@ async function sceneTest(id,hero=7,width=900,height=540){
   assert.equal(frame,initial)
   assert.equal(posted.type,'update')
   assert.equal(posted.state.plots[8].locked,true)
-  assert.deepEqual(posted.state.pens[1].animals[0],{occupied:true,dead:true})
+  assert.deepEqual(posted.state.pens[1].animals[0],{occupied:true,dead:true,hungry:false,resolved:false})
+  assert.equal(posted.state.pens[1].fill,.45)
+  assert.equal(posted.state.pens[2].animals[0].hungry,true)
+  assert.equal(posted.state.pens[1].animals[1].resolved,true)
   fromChild({type:'link',id:'farm-1-2_house'})
   frame.fire('load')
   assert.equal(posted.scene.id,'room-2-0')

@@ -141,7 +141,7 @@ export function renderCardDetail(host,row,{onBack,owned,ctx}){
     list(traits)
     if(failed)status.textContent='Some attributes could not load. Reopen this card to retry.'
     else if(!traits.length)status.textContent='No attributes listed.'
-    else if(!ctx?.c)status.textContent='Launch values · Connect your wallet for current game rules.'
+    else if(!ctx?.c)status.textContent=ctx?.practice?'Launch values · Practice does not unlock NFTs.':'Launch values · Connect your wallet for current game rules.'
     else status.remove()
   })
 }

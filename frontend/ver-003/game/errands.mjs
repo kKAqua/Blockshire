@@ -19,11 +19,11 @@ export function toolStatus(t){
   return Number(left)/Number(scale)+' / '+t.limit+' durability · '+fill
 }
 export const purpose=id=>({
-  7002:'Water crops with the can.',
-  7003:'Fill animal troughs with the bucket.',
-  7004:'Unlock new plots. A single expansion can use more than one hoe.',
-  7005:'Spend hammer durability to unlock a pen with three spots.',
-  7006:'Harvest crops or clear lost plants. Each plot uses sickle durability.',
+  7002:'Fill at the farm well. Water a growing crop on its plot.',
+  7003:'Draw water at the well and refill an animal trough.',
+  7004:'Open the next plot with SEED. If one hoe breaks, the next covers the rest.',
+  7005:'Open a pen with three spots. Check the SEED and hammer cost at the gate.',
+  7006:'Harvest a ripe crop or clear a dead plant to free its plot.',
 })[id]
 const todayWatered=(t,day)=>t.progress>0n&&t.lastWaterDay===day
 
@@ -50,6 +50,94 @@ function el(parent,tag,text,cls){
 }
 const box=(parent,cls)=>el(parent,'div',null,cls)
 const note=(parent,text,warn=false)=>el(parent,'small',text,warn?'warn':'muted')
+
+// Read the first tool in use, not total durability across a stack.
+// Remaining water may exceed a newly reduced capacity. Keep the full value
+// in the label and only clamp the width of the graphic.
+function meter(parent,kind,label,value,limit,caption){
+  const line=box(parent,'kit-meter '+kind)
+  el(line,'span',caption)
+  const bar=el(line,'progress')
+  bar.max=Number(limit)
+  bar.value=Math.min(Number(value),bar.max)
+  bar.setAttribute('aria-label',label)
+  bar.setAttribute('aria-valuetext',caption)
+}
+function toolReadout(parent,s,t,name){
+  const {left,scale,full}=toolGauge(t)
+  if(t.held){
+    meter(parent,left*5n<=full?'kit-low':'kit-life',name+' durability',left,full,
+      'Durability · '+Number(left)/Number(scale)+' / '+t.limit)
+  }else note(parent,'New tool · '+t.limit+' durability')
+  const vessel=t.id===7002?s.gearRules?.can:t.id===7003?s.gearRules?.bucket:null
+  if(vessel?.uses){
+    const type=t.id===7002?'Water units':'Trough fills'
+    if(!t.held)note(parent,type+' per refill · '+vessel.uses)
+    else{
+      meter(parent,'kit-water',name+' water',t.uses,vessel.uses,type+' · '+t.uses+' / '+vessel.uses)
+      if(!t.uses)note(parent,'Empty · Refill at the farm well.',true)
+      else if(t.uses>vessel.uses)note(parent,'Stored water is still usable above the new capacity.')
+    }
+  }
+  const wear=s.rules?.wear?.[t.id]
+  if(wear){
+    note(parent,'Base wear · '+wear+' per '+(t.id===7006?'plot':t.id===7003?'trough fill':'watering'))
+    if(t.held&&t.id===7006&&left<=wear)note(parent,left===wear?
+      'The next use breaks this sickle.':t.held>1n?'The next use needs another sickle in your bag.':'Bring another sickle to cover the next use.',true)
+  }
+  if(t.id===7005&&t.limit===1n)note(parent,'One use breaks this hammer.')
+}
+
+export function renderToolRack(host,{state:s,rows}){
+  if(!s.tools?.length)return
+  const rack=box(host,'tool-rack')
+  const held=s.tools.filter(t=>t.held>0n).length
+  const header=box(rack,'kit-header')
+  el(header,'h3','Field tools')
+  note(header,held+' / '+s.tools.length+' in bag')
+  const slots=box(rack,'kit-slots')
+  const detail=box(rack,'kit-detail')
+  detail.setAttribute('aria-live','polite')
+  const controls=[]
+  function select(tool,name){
+    for(const {t,control} of controls)control.setAttribute('aria-pressed',String(t===tool))
+    detail.replaceChildren()
+    const copy=box(detail,'kit-copy')
+    el(copy,'h3',name)
+    note(copy,purpose(tool.id))
+    const status=box(detail,'kit-status')
+    toolReadout(status,s,tool,name)
+    if(tool.held)note(copy,tool.held>1n?tool.held+' owned · Showing active tool':'In bag')
+    const providers=vendors(s.npcs||[],tool.id)
+    const source=!s.active?'Activation required.':!providers.length?'No tool seller is available.':
+      s.mint?'Workshop minting paused.':!tool.claimed?'Free claim at the Workshop':
+      s.trade?'Workshop purchases paused.':tool.price?'Workshop replacement · '+money(tool.price):'No Workshop offer.'
+    note(copy,source,!tool.held)
+  }
+  for(const t of s.tools){
+    const row=rows.find(r=>r.collection==='Items'&&same(r.id,t.id))
+    const name=row?.name||'Tool #'+t.id
+    const control=el(slots,'button',null,'kit-slot'+(t.held?'':' kit-missing'))
+    control.type='button'
+    control.setAttribute('aria-label',name+' · '+(t.held?toolStatus(t):'Not in bag'))
+    control.onclick=()=>select(t,name)
+    if(row?.image){
+      const icon=el(control,'img')
+      icon.src=row.image
+      icon.alt=''
+    }
+    el(control,'span',['Can','Bucket','Hoe','Hammer','Sickle'][t.id-7002])
+    const level=el(control,'progress')
+    const {left,full}=toolGauge(t)
+    level.max=Number(full)
+    level.value=t.held?Number(left):0
+    if(t.held&&left*5n<=full)level.className='kit-low'
+    level.setAttribute('aria-hidden','true')
+    controls.push({t,control,name})
+  }
+  const chosen=controls.find(({t})=>t.held)||controls[0]
+  select(chosen.t,chosen.name)
+}
 
 export function renderErrands(host,ctx){
   const {state:s,rows,section,detail,open,send,a}=ctx
@@ -193,45 +281,42 @@ export function renderErrands(host,ctx){
       return {t,seller}
     }).filter(({seller})=>seller)
     if(!entries.length)return
-    const top=box(board,'row')
-    el(top,'h3','Starter tools')
-    note(top,'One free claim per tool for this wallet. Gas applies.')
-    const free=entries.filter(({t,seller})=>seller&&!t.claimed&&s.active&&!s.mint)
+    const top=box(board,'kit-header kit-offer')
+    const copy=box(top,'kit-copy')
+    el(copy,'h3','Starter tools')
+    note(copy,'Each wallet gets one of each tool free. Network fees apply.')
+    const free=entries.filter(({t})=>!t.claimed&&s.active&&!s.mint)
     if(free.length>1)button(top,'Claim '+free.length+' free tools',()=>send({
       title:'Claim starter tools',
       summary:'Use one free claim for each of these tools · '+free.map(({t})=>name(t.id)).join(', ')+'.',
       steps:free.map(({t,seller})=>operation('claim',t,seller.id,a))
     }))
-    const grid=box(board,'grid')
+    const list=box(board,'kit-offers')
     for(const {t,seller} of entries){
-      const card=el(grid,'article'),spot=box(card,'row'),label=name(t.id)
-      image(spot,t.id)
-      const copy=box(spot,'')
-      el(copy,'h3',label)
-      note(copy,t.held+' owned · '+(t.claimed?'Free claim used':'Free claim unused'))
-      if(t.held){
-        const {full:durability,left}=toolGauge(t)
-        const bar=el(card,'progress')
-        bar.max=Number(durability)
-        bar.value=Number(left)
-        bar.setAttribute('aria-label',label+' durability')
-        note(card,'Active tool · '+toolStatus(t))
-      }else note(card,'New tool · '+t.limit+' durability')
-      note(card,purpose(t.id))
-      if(s.rules?.wear[t.id])note(card,'Base wear · '+s.rules.wear[t.id]+' durability per use')
-      const locked=!seller?'No seller available.':!s.active?'Activate your wallet first.':s.mint?'Tool minting is paused.':''
-      if(locked){note(card,locked,true);continue}
-      const actions=box(card,'actions')
-      if(!t.claimed)button(actions,'Claim free',()=>send({
-        title:'Claim '+label,
-        summary:'Receive one '+label+' from '+seller.name+'. This uses your free claim for this tool.',
-        steps:[operation('claim',t,seller.id,a)]
-      }))
-      if(t.price>0n)note(card,'New '+label+' · '+money(t.price))
-      if(!t.claimed)continue
+      const card=el(list,'article',null,'kit-offer-row')
+      const icon=box(card,'kit-icon'),label=name(t.id)
+      image(icon,t.id)
+      const info=box(card,'kit-copy')
+      el(info,'h3',label)
+      note(info,t.held+' owned · '+(t.claimed?'Free claim used':'Free claim unused'))
+      note(info,purpose(t.id))
+      const status=box(card,'kit-status')
+      toolReadout(status,s,t,label)
+      const actions=box(card,'kit-buy')
+      const locked=!s.active?'Activate your wallet first.':s.mint?'Tool minting is paused.':''
+      if(locked){note(actions,locked,true);continue}
+      if(!t.claimed){
+        button(actions,'Claim free',()=>send({
+          title:'Claim '+label,
+          summary:'Receive one '+label+' from '+seller.name+'. This uses your free claim for this tool.',
+          steps:[operation('claim',t,seller.id,a)]
+        }))
+        if(t.price>0n&&!s.trade)note(actions,'Next one · '+money(t.price))
+        continue
+      }
       const blocked=s.trade?'Purchases are paused.':!t.price?'No current offer.':
-        s.balance<t.price?'Not enough SEED.':''
-      if(blocked){note(card,blocked,true);continue}
+        s.balance<t.price?'Price · '+money(t.price)+'. Not enough SEED.':''
+      if(blocked){note(actions,blocked,true);continue}
       const approve=s.allowance<t.price
       button(actions,'Buy · '+money(t.price),()=>send({
         title:'Buy '+label,

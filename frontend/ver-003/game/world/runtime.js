@@ -3674,20 +3674,21 @@ function paintRanch(c,s,v,t,{hero,trail,glow,marker,ambient}){
   trail(c,s)
   for(const pen of ranches[r].pens){
     const actual=s.pens?.[pen.pen]
-    if(actual?.locked){
-      const item=s.stageItems?.[pen.pen]
-      drawLock(c,item?.x??pen.center[0],item?.y??pen.center[1],1.5)
+    const item=s.stageItems?.[pen.pen]
+    if(!actual||item?.hidden)continue
+    const x=item?.x??pen.center[0],y=item?.y??pen.center[1]
+    if(actual.locked){
+      drawLock(c,x,y,pen.pen===s.pens.findIndex(p=>p?.locked),1.5)
       continue
     }
-    if(!actual?.species)continue
+    if(!actual.species){penMarker(c,x,y,actual);continue}
     const spots=actual.animals?.filter(a=>a.occupied)??Array(Math.min(3,actual.count??0)).fill({})
-    const item=s.stageItems?.[pen.pen]
-    if(item?.hidden)continue
     for(let j=0;j<spots.length;j++){
       const bias=j-(spots.length-1)/2
-      if(spots[j].dead)drawLossMarker(c,(item?.x??pen.center[0])+bias*35,(item?.y??pen.center[1])+bias*(pen.pen===1?-15:15),item?.scale??1)
+      if(spots[j].dead)drawLossMarker(c,x+bias*35,y+bias*(pen.pen===1?-15:15),item?.scale??1)
       else inhabitant(c,s,{...pen,species:actual.species},t,bias)
     }
+    penMarker(c,x,y,actual)
   }
   marker(c,s.route.at(-1),t)
   hero(c,s)
@@ -3928,8 +3929,9 @@ function render(ctx,s,v){
     }
     layer(()=>drawBed(ctx,u,v,r,b.wet,s.hover?.plot===i||s.selected===i))
     add(y,()=>layer(()=>{
-      if(b.locked)return drawLock(ctx,u,v)
+      if(b.locked)return drawLock(ctx,u,v,b.next)
       if(b.dead){ctx.save();ctx.filter='grayscale(1) brightness(.7)';drawCrop(ctx,u,v,b.kind,2,0);ctx.restore()}else drawCrop(ctx,u,v,b.kind,b.phase,t)
+      drawBedTag(ctx,u,v,b,t,i)
       if(b.phase===3&&s.fx)sparkle(ctx,u+10,v-29,t*.52,i*2.7)
     }))
   })
@@ -5995,25 +5997,126 @@ function hint(hit,event,text){
 }
 const farmLabels={well:'Well',cart:'Market',market:'Market',mailbox:'Requests',sign:'Homestead',door:'Enter house',
   ranch:'Ranch',farm:'Farm',scarecrow:'Bag',stump:'Bag',snowman:'Bag',lantern:'Homestead'}
-// Keep locked spaces clickable, even when an Editor layout moves them.
-function drawLock(c,x,y,scale=1){
+// The one parcel that can be opened next has a gold catch and a green
+// expansion cross. Future parcels use smaller, unlit iron catches.
+function drawLock(c,x,y,next,scale=1){
   c.save()
   c.translate(Math.round(x),Math.round(y))
   c.scale(scale,scale)
   const rect=(color,x,y,w,h)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
-  const ink='#361e26',gold='#ffbc41'
-  rect('#281d3166',-9,6,18,3)
+  const ink='#332331',metal=next?'#ffbd45':'#9f9386',shine=next?'#fff3b5':'#d6c7ae'
+  rect('#281d3166',-9,5,18,3)
+  if(!next)c.scale(.8,.8)
   rect(ink,-5,-7,10,7)
   rect(ink,-3,-9,6,2)
-  rect('#fff0b3',-2,-8,4,2)
-  for(const x of [-4,2])rect(gold,x,-6,2,4)
+  rect(shine,-2,-8,4,2)
+  for(const x of [-4,2])rect(metal,x,-6,2,4)
   rect(ink,-7,-3,14,10)
   rect(ink,-6,7,12,1)
-  rect('#bd5928',-6,-2,12,8)
-  rect(gold,-6,-2,12,6)
-  rect('#fff2b3',-6,-2,12,1)
+  rect(next?'#bc5929':'#625357',-6,-2,12,8)
+  rect(metal,-6,-2,12,6)
+  rect(shine,-6,-2,12,1)
   rect(ink,-2,0,4,2)
   rect(ink,-1,2,2,2)
+  if(next){
+    rect(ink,5,-11,6,12)
+    rect(ink,2,-8,12,6)
+    rect('#4e933f',6,-10,4,10)
+    rect('#4e933f',3,-7,10,4)
+    rect('#ddff98',7,-10,2,9)
+    rect('#ddff98',3,-7,10,2)
+  }
+  c.restore()
+}
+// A little enamel tag sits on the south edge of the soil, never over
+// the next bed. This hook runs inside the editor's plot transform.
+function drawBedTag(c,x,y,b,t,i){
+  if(!b.phase&&!b.dead)return
+  c.save()
+  c.translate(Math.round(x),Math.round(y)+10)
+  const dot=(color,x,y,w=1,h=1)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
+  const ink='#271f2e'
+  if(b.dead||b.phase===3){
+    const color=b.dead?'#b73f37':'#ffb92a',light=b.dead?'#ff9b71':'#ffee9c'
+    dot(ink,-6,-3,12,7)
+    dot(ink,-4,-5,8,11)
+    dot(color,-5,-2,10,5)
+    dot(color,-3,-4,6,9)
+    dot(light,-3,-4,6,1)
+    if(b.dead){
+      for(let i=-2;i<=2;i++){dot('#fff2d6',i-1,i,2);dot('#fff2d6',i-1,-i,2)}
+    }else{
+      for(let i=0;i<3;i++)dot(ink,i-4,i,2,2)
+      for(let i=0;i<5;i++)dot(ink,i-1,2-i,2,2)
+    }
+  }else{
+    const grown=clamp(Math.floor(b.percent*18/100),0,17)
+    dot(ink,-10,-2,20,5)
+    dot('#69514d',-9,-1,18,3)
+    dot('#539049',-9,-1,grown,3)
+    dot('#d3ff78',-9,-1,grown,2)
+    if(isRaining()){
+      // No extra movement with reduced motion. A static droplet still
+      // signals that hand watering is blocked during rain.
+      const dy=reduced?0:Math.round(Math.sin(3*t+i))
+      droplet(c,13,dy)
+    }
+  }
+  c.restore()
+}
+function droplet(c,x,y){
+  c.save()
+  c.translate(Math.round(x),Math.round(y))
+  c.fillStyle='#203044'
+  c.fillRect(-1,-5,3,9);c.fillRect(-2,-3,5,7);c.fillRect(-3,-1,7,4)
+  c.fillStyle='#4cc8fb'
+  c.fillRect(0,-4,1,7);c.fillRect(-1,-2,3,5);c.fillRect(-2,0,5,2)
+  c.fillStyle='#deffff'
+  c.fillRect(-1,0,1,2)
+  c.restore()
+}
+// A three-window marker at each pen mirrors slot order, including holes.
+// It only receives display values. No token amounts or wallet identifiers.
+function penMarker(c,x,y,actual){
+  if(!actual)return
+  c.save()
+  c.translate(Math.round(x),Math.round(y)+31)
+  const ink='#301f29'
+  const rect=(color,x,y,w,h)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
+  rect('#301d2f44',-19,6,38,3)
+  for(const x of [-13,10]){rect(ink,x,-1,4,9);rect('#9f653a',x+1,0,2,7)}
+  rect(ink,-18,-9,36,15)
+  rect(ink,-19,-8,38,13)
+  rect('#945230',-18,-8,36,12)
+  rect('#e2a95a',-18,-8,36,1)
+  rect(ink,-16,-6,32,10)
+  for(let i=0;i<3;i++){
+    const a=actual.animals?.[i],x=i*10-13
+    rect('#70513c',x,-5,6,5)
+    if(!a?.occupied)continue
+    if(a.dead){
+      for(let j=0;j<5;j++){
+        rect('#ff835f',x+j,j-5,2,1)
+        rect('#ff835f',x+j,-1-j,2,1)
+      }
+    }else if(a.hungry){
+      rect('#ff9757',x+2,-5,2,3)
+      rect('#ffeac5',x+2,-1,2,1)
+    }else if(a.resolved){
+      rect('#ffcc57',x+1,-5,4,5)
+      rect('#ffe589',x,-4,6,3)
+      rect('#fff9d8',x+2,-4,2,3)
+    }else{
+      rect('#87c66c',x,-5,6,5)
+      rect('#d1f889',x,-5,6,1)
+    }
+  }
+  const wet=isRaining()
+  if(actual.fill!=null||wet){
+    rect('#485066',-15,1,30,2)
+    rect('#5bd5ff',-15,1,wet?30:Math.round(actual.fill*30),2)
+    if(wet)droplet(c,18,-7)
+  }
   c.restore()
 }
 // A small stone marks every occupied spot awaiting explicit removal.
@@ -6036,15 +6139,32 @@ function drawLossMarker(c,x,y,scale=1){
   c.restore()
 }
 const isRaining=()=>['rain','thunder'].includes(live.weather)
+function lockTip(list,index,tool){
+  const next=list.findIndex(entry=>entry?.locked)
+  return next===index?' · Expand with '+tool:' · Locked · Open #'+(next+1)+' first'
+}
 function label(hit){
   if(!hit)return ''
   if(hit.kind==='pen'){
-    const p=live.pens[hit.pen],lost=p?.animals?.filter(a=>a.occupied&&a.dead).length
-    return 'Pen '+(hit.pen+1)+(p?.locked?' · Locked':lost?' · '+lost+' to clear':'')
+    const p=live.pens[hit.pen],prefix='Pen '+(hit.pen+1)
+    if(p?.locked)return prefix+lockTip(live.pens,hit.pen,'hammer')
+    const spots=p?.animals?.filter(a=>a.occupied)||[]
+    const lost=spots.filter(a=>a.dead).length
+    const hungry=spots.filter(a=>!a.dead&&a.hungry).length
+    const products=spots.filter(a=>!a.dead&&a.resolved).length
+    const status=lost?lost+' to clear':hungry?hungry+' hungry':products?products+' ready':(p?.count??spots.length)+'/3 occupied'
+    const water=isRaining()?' · Rain-filled':p?.fill==null?'':' · Water '+Math.floor(p.fill*100)+'%'
+    return prefix+' · '+status+water
   }
   if(hit.kind==='plot'){
-    const p=live.plots[hit.plot],suffix=p?.locked?' · Locked':p?.dead?(live.hasSickle?' · Clear plot':' · Withered · Sickle needed'):p?.mature?(live.hasSickle?' · Harvest':' · Sickle needed'):p?.used?(p.watered||isRaining()?' · Watered':' · Growing'):''
-    return 'Plot '+(hit.plot+1)+suffix
+    const p=live.plots[hit.plot],prefix='Plot '+(hit.plot+1)
+    if(p?.locked)return prefix+lockTip(live.plots,hit.plot,'hoe')
+    if(p?.dead)return prefix+(live.hasSickle?' · Clear plot':' · Withered · Sickle needed')
+    if(p?.mature)return prefix+(live.hasSickle?' · Harvest':' · Ripe · Sickle needed')
+    if(!p?.used)return prefix+' · Plant seeds'
+    // watered means the one-time manual action was used, not that
+    // the crop cannot be dry now. Only current rain ensures moisture.
+    return prefix+' · '+p.percent+'% grown'+(isRaining()?' · Rain-watered':'')
   }
   return farmLabels[hit.kind]||hit.destination||''
 }
@@ -6054,7 +6174,8 @@ async function estate(){
   const {hero,region,house}=BS.loadout
   const beds=()=>Array.from({length:9},(_,i)=>{
     const plot=live.plots[i]
-    return {locked:!!plot?.locked,wet:!!plot?.watered||!!plot?.used&&isRaining(),kind:kinds[plot?.crop]??null,dead:!!plot?.dead,
+    return {locked:!!plot?.locked,next:i===live.plots.findIndex(p=>p?.locked),percent:Number(plot?.percent||0),
+      wet:!!plot?.used&&!plot?.dead&&isRaining(),kind:kinds[plot?.crop]??null,dead:!!plot?.dead,
       phase:!plot?.used?0:plot.dead?0:plot.mature?3:Number(plot.percent)>=35?2:1}
   })
   const stick=$('#stick'),near=$('#near'),talk=$('#talk')

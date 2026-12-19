@@ -472,3 +472,46 @@ test('a slower well uses the recovery period captured at the previous draw',asyn
   advance({tick:22n})
   assert.equal(btn.disabled,false)
 })
+
+test('seed artwork selects a valid crop without purchasing it or starting a wallet flow',async t=>{
+  const {ctx,garden,show,host}=plotUI(t)
+  const [base]=ctx.state.rules.crops
+  ctx.state.rules.crops.push({...base,seedCost:14,water:3},{...base,plains:0})
+  ctx.rows=[4000,4001,4002].map(id=>({collection:'Farm',id,image:'/crops/'+id+'.png',name:'Crop '+id}))
+  garden.plots[0].used=false
+  garden.stock=[1n,0n,0n]
+  ctx.state.balance=20n*10n**18n
+  ctx.send=()=>assert.fail('selecting a crop must not sign')
+  await show()
+  const tray=host.all().find(n=>n.className==='seed-tray')
+  assert.equal(tray.children.length,2)
+  const choice=tray.children[1]
+  assert.equal(choice.children[0].src,'/crops/4001.png')
+  choice.onclick()
+  assert.equal(host.all().find(n=>n.tag==='select').value,'1')
+  const text=host.all().map(n=>n.textContent).join(' ')
+  assert.match(text,/High demand .*3 water units per plot.*Buy & plant · 14 SEED/)
+  assert.doesNotMatch(text,/Plant from bag/)
+})
+
+test('soil timeline tracks remaining moisture, flags past damage and hides dry deadlines in rain',async t=>{
+  const {ctx,host,show,bed,garden}=plotUI(t)
+  const timeline=()=>host.all().find(n=>n.className==='soil-timeline')
+  const read=()=>timeline().children.map(cell=>cell.children[1].textContent)
+  await show()
+  assert.deepEqual(read(),['1h 6m','2h 12m','3h 18m'])
+  await show(19800)
+  assert.deepEqual(read(),['Now','1h 6m','2h 12m'])
+  await show(39600)
+  assert.deepEqual(read(),['Now','Applied','1h 6m'])
+  bed.hydratedAt=garden.plots[0].hydratedAt=bed.plantedAt+65000n
+  bed.droughtDamaged=true
+  await show(65000)
+  assert.deepEqual(read(),['Safe','Applied','Safe'])
+  ctx.state.weather=1
+  await show(65100)
+  assert.equal(timeline().hidden,true)
+  const auto=host.all().find(n=>n.textContent==='Rain · Watered')
+  assert.equal(auto.disabled,true)
+  assert.equal(auto.onclick(),undefined)
+})

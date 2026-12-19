@@ -1,0 +1,191 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {act,advance,createPractice,rules} from '../game/practice.mjs'
+import {cropPrices,productPrices,toolPrices,disposalFee} from '../../../contracts/ver-003/scripts/economy-data.mjs'
+
+function blocked(s,...args){
+  const before=JSON.stringify(s)
+  assert.throws(()=>act(s,...args))
+  assert.equal(JSON.stringify(s),before)
+}
+function farmer(){
+  const s=createPractice()
+  act(s,'claim')
+  return s
+}
+function ranch(){
+  const s=farmer()
+  act(s,'unlockPen')
+  act(s,'buyChicken')
+  act(s,'move')
+  return s
+}
+
+test('practice uses starter costs and cannot access a wallet, network or saved data',()=>{
+  const module=readFileSync(new URL('../game/practice.mjs',import.meta.url),'utf8')
+  assert.doesNotMatch(module,/\b(?:import|window|document|fetch|localStorage|sessionStorage|ethereum|XMLHttpRequest|indexedDB)\b/)
+  assert.deepEqual(rules.toolCost,Object.values(toolPrices))
+  assert.equal(rules.wheatPrice,cropPrices[0].buyback)
+  assert.equal(rules.eggPrice,productPrices[0].buyback)
+  assert.equal(rules.clearFee,disposalFee(rules.chickenCost))
+  const a=createPractice(),b=createPractice()
+  act(a,'claim')
+  blocked(a,'claim')
+  assert.equal(b.claimed,false)
+  blocked(b,'fillCan')
+  assert.deepEqual(b.tools,[0,0,0,0,0])
+})
+
+test('sequential unlocks pay exactly once, require tools and spend hammer on each pen',()=>{
+  const s=createPractice()
+  blocked(s,'unlockPlot',1)
+  act(s,'claim')
+  blocked(s,'unlockPlot',2)
+  act(s,'unlockPlot',1)
+  act(s,'unlockPen',0)
+  assert.equal(s.seed,100)
+  assert.deepEqual(s.tools,[100,100,95,0,100])
+  blocked(s,'unlockPlot',1)
+  blocked(s,'unlockPlot',2)
+  blocked(s,'unlockPen',1)
+  blocked(s,'unlockPen',2)
+  s.seed=1280
+  act(s,'buyTool',3)
+  act(s,'unlockPen',1)
+  assert.equal(s.seed,0)
+  assert.equal(s.tools[3],0)
+})
+
+test('only the first manual water boosts growth, topping up charges the remaining volume',()=>{
+  const s=farmer(),p=s.plots[0]
+  act(s,'plant')
+  blocked(s,'water')
+  act(s,'fillCan')
+  act(s,'water')
+  assert.equal(p.percent,10)
+  blocked(s,'water')
+  const prior=s.water
+  act(s,'fillCan')
+  assert.equal(s.water,prior-36)
+  advance(s,rules.reminder)
+  assert.equal(p.watered,false)
+  act(s,'water')
+  assert.equal(p.ready,1620)
+  advance(s,450)
+  act(s,'water')
+  advance(s,720)
+  assert.equal(p.mature,true)
+  advance(s,6000)
+  act(s,'harvest')
+  assert.equal(s.wheat,4)
+  assert.equal(s.tools[4],99)
+  assert.equal(p.used,false)
+  act(s,'sell')
+  assert.equal(s.seed,1011)
+})
+
+test('drought damage persists and clearing a dead crop needs one point of sickle wear',()=>{
+  const s=createPractice()
+  act(s,'plant')
+  advance(s,900)
+  assert.equal(s.plots[0].damaged,true)
+  advance(s,450)
+  assert.equal(s.plots[0].dead,true)
+  act(s,'rain')
+  blocked(s,'harvest')
+  act(s,'claim')
+  act(s,'harvest')
+  assert.equal(s.wheat,0)
+  assert.equal(s.tools[4],99)
+  act(s,'rain')
+  act(s,'plant')
+  advance(s,900)
+  act(s,'fillCan')
+  act(s,'water')
+  advance(s,720)
+  act(s,'harvest')
+  assert.equal(s.wheat,3)
+})
+
+test('rain tops up existing and newly opened pens, never spends tools or first watering credit',()=>{
+  const s=farmer()
+  act(s,'plant')
+  act(s,'rain')
+  act(s,'unlockPen')
+  act(s,'fillCan')
+  act(s,'fillBucket')
+  blocked(s,'water')
+  blocked(s,'trough')
+  advance(s,1200)
+  assert.equal(s.pens[0].level,rules.capacity)
+  assert.equal(s.plots[0].boosted,false)
+  assert.equal(s.plots[0].damaged,false)
+  act(s,'rain')
+  act(s,'water')
+  advance(s,420)
+  assert.equal(s.plots[0].mature,true)
+  assert.equal(s.tools[0],99)
+  assert.equal(s.tools[1],100)
+})
+
+test('feeding requires enough water and one wheat, collect once, hatch no automatic eggs',()=>{
+  const s=ranch()
+  s.wheat=1
+  blocked(s,'feed')
+  act(s,'fillBucket')
+  act(s,'trough')
+  act(s,'feed')
+  assert.equal(s.wheat,0)
+  blocked(s,'remove')
+  blocked(s,'clear')
+  blocked(s,'collect')
+  advance(s,1800)
+  assert.equal(s.pens[0].level,rules.capacity-16*1800)
+  act(s,'collect')
+  assert.equal(s.eggs,1)
+  blocked(s,'collect')
+  blocked(s,'feed')
+  act(s,'remove')
+  assert.equal(s.chickens,1)
+  assert.equal(s.pens[0].count,0)
+})
+
+test('even an uncollected egg expires at death, a dead animal stops drinking and blocks the spot',()=>{
+  const s=ranch(),pen=s.pens[0],first=pen.animals[0]
+  s.wheat=1
+  act(s,'fillBucket')
+  act(s,'trough')
+  act(s,'feed')
+  advance(s,3600)
+  assert.ok(first.hungry&&first.resolved)
+  for(let i=0;i<2;i++){act(s,'buyChicken');act(s,'move')}
+  advance(s,1800)
+  assert.ok(first.dead&&!first.resolved)
+  assert.equal(pen.count,3)
+  blocked(s,'collect')
+  blocked(s,'move')
+  const level=pen.level
+  advance(s,10)
+  assert.equal(pen.level,level-16*2*10)
+  s.seed=1
+  blocked(s,'clear')
+  s.seed=2
+  act(s,'clear')
+  assert.equal(s.seed,0)
+  assert.equal(pen.count,2)
+  assert.equal(pen.animals[0].occupied,false)
+})
+
+test('large training skips and single ticks give the same drought, death, evaporation and recharge',()=>{
+  const s=ranch(),other=ranch()
+  for(const state of [s,other]){
+    act(state,'plant')
+    act(state,'fillBucket')
+    act(state,'trough')
+  }
+  advance(s,7000)
+  for(let tick=0;tick<7000;tick++)advance(other,1)
+  assert.deepEqual(s,other)
+  assert.equal(s.pens[0].level,rules.capacity-16*5400-8*1600)
+})

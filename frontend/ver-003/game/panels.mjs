@@ -4,8 +4,8 @@ import {renderRanch} from './ranch.mjs?v=003rc5'
 import {renderAtlas} from './atlas.mjs?v=studio3'
 import {renderAlbum} from './album.mjs?v=003rc5'
 import {renderForecast} from './forecast.mjs?v=studio3'
-import {renderField,renderFertilizer,cycleCareEnabled} from './field.mjs?v=003rc5'
-import {renderErrands,toolStatus,purpose} from './errands.mjs?v=003rc5'
+import {renderField,renderFertilizer} from './field.mjs?v=003rc5'
+import {renderErrands,renderToolRack} from './errands.mjs?v=003rc5'
 import {equipOp} from './draw/pools.mjs?v=003rc5'
 
 export function node(host,tag,value,cls){
@@ -41,6 +41,7 @@ function tile(host,asset,label){
 function bag(host,{state:s,rows,open,perform,performMany}){
   node(host,'h3',units(s.balance)+' SEED')
   if(!s.active)return
+  if(s.playing)renderToolRack(host,{state:s,rows})
   const gear=node(host,'div',null,'album')
   const choices=[]
   for(const e of s.journey.draws){
@@ -67,42 +68,81 @@ function bag(host,{state:s,rows,open,perform,performMany}){
     amounts.forEach((value,i)=>{
       if(value<=0n)return
       const id=i<amounts.length/2||!second?first+i:second+i-amounts.length/2
-      const card=tile(supplies,find(rows,key,id),'× '+value)
-      const tool=key==='Items'&&s.tools.find(t=>t.id===id)
-      if(card&&tool){
-        node(card,'small',toolStatus(tool))
-        node(card,'small',purpose(id),'muted')
-      }
+      tile(supplies,find(rows,key,id),'× '+value)
     })
   }
   stock('Farm',s.journey.garden.stock,3000,4000)
   stock('Farm',s.goods,5000,6000)
-  stock('Items',s.items,7000)
+  stock('Items',s.items.slice(0,2),7000)
   for(const p of s.ranch.pets)tile(supplies,find(rows,'Wildlife',p.species),'#'+p.id)
-  if(!supplies.childElementCount)node(host,'p','Visit the Workshop in the Market to claim your watering can, bucket, hoe, hammer and sickle.','muted')
+  if(!supplies.childElementCount)supplies.remove()
 }
-function help(host,{open,state:s,c}){
-  const sections=[
-    ['Arrive in BlockShire','Connect a wallet on Base Sepolia. Keep a little test ETH for network fees. Choose test USDC or USDT and review the current price and SEED grant before activating. The game can collect your test token as part of activation.'],
-    ['Open your packs','Draw once each for a character, house and farm. Wait for the results, open the packs and equip all three to enter. Use the BlockShire menu on the pack screen to trade for missing cards.'],
-    ['Explore','Click or tap to walk. Use WASD or arrow keys to move, Shift to run and E to interact. Follow the path to the Market. B opens your bag and T shows your tasks. Choose Collection to inspect any card. Open Map and select a landmark to travel.'],
-    ['Grow your first crop','Plant a seed on an empty plot. Visit the Workshop in the Market for a watering can, fill it at your farm well, then return to the plot to water it. The first manual watering can boost growth. Apply fertilizer from your bag. Claim a sickle at the Workshop before harvesting. Check the sickle cost on the plot before harvesting or clearing a lost crop.'],
-    ['Expand your farm','You start with one plot and no pens. Select a locked plot or pen to see its price. Unlock plots in order with SEED and hoe durability, up to nine plots. Unlock up to three pens with SEED and hammer durability. Claim each tool once at the Workshop.'],
-    ['Raise livestock','Each pen holds three animals of one breed. Buy an animal for your bag, then move it into a pen. Fill a bucket at the farm well and bring it to the trough. Check the minimum water level before feeding. It covers a full pen even when only one animal is home. The pen keeps the same care rules until it is empty. Feed on time and collect the produce. Check each pen’s feeding deadline to prevent starvation. A dead animal keeps its spot until you pay the disposal fee. Check the fee for each breed and keep enough SEED in reserve.'],
-    ['Meet the townsfolk','Visit the Tavern, Workshop and produce stall for daily requests. You can hold up to five tasks. Return with the requested goods or finish a watering streak before it expires.'],
-    ['Time & weather','Select the clock in the top left to see today and the next six days on your farm. A day lasts 900 game ticks at the current game speed. Each season lasts 90 days. Rain and thunderstorms keep growing crops watered and troughs full without tool wear. Use Record rain in Tasks for watering streaks. The forecast shows the current effects on yield and survival. Rain does not shorten growing time.']
+function help(host,{open,state:s,rows=[],practice=false}){
+  const routes=[
+    ['First day',[
+      ['cottage-key','Activate your wallet','Connect on Base Sepolia. Keep some test ETH for fees. Choose test USDC or USDT and check the price and SEED grant before activating. You can collect test tokens during activation.'],
+      ['GenesisCharacters','Open your packs','Draw once each for a character, house and farm. Open the packs when they arrive. Equip all three to enter. To trade for a missing card, use the BlockShire menu on the pack screen.'],
+      ['map','Walk to the Market','Click or tap to walk. Use WASD or arrow keys to move, Shift to run and E to interact. Follow the path south or choose Market on the map.'],
+      [7002,'Claim your starter tools','Talk to the Workshop owner for a watering can, bucket, hoe, hammer and sickle. Claim each once for free. Network fees apply. Replace broken or traded tools with SEED or trade with another player.'],
+      [3000,'Start your farm','Go home and select the first open plot to buy a seed and plant it. Check the Crops guide for watering and harvesting.']
+    ]],
+    ['Crops',[
+      [3000,'Choose a seed','Check the local growing time and water demand on the empty plot. Each watering uses one, two or three units, depending on the crop.'],
+      [7002,'Visit the well','Fill the watering can at your farm well. You can top it up before it is empty. Return to the plot to water. The first manual watering can boost growth.'],
+      [7000,'Watch the soil','Follow each plot’s watering schedule. Dry soil can cost you yield or kill the plant. Watering or rain resets the timer. Fertilizer in your bag speeds up growth without changing care intervals.'],
+      [7006,'Harvest or clear','Bring a sickle to harvest a ripe crop or clear a dead one. Both use durability. A dead crop gives no produce and blocks the plot until cleared.'],
+      [7004,'Open more land','You start with one plot. Select the next locked plot to check its SEED and hoe cost. Expand in order up to nine plots.']
+    ]],
+    ['Ranch',[
+      [7005,'Open a pen','You start without pens. Spend SEED and hammer durability at each gate. You can open three pens, each with three spots for one breed.'],
+      [5000,'Move animals in','Buy livestock at a pen, then choose Move from bag. The first animal locks in care rules until the pen is empty.'],
+      [7003,'Fill the trough','Fill a bucket at your farm well and bring it to the pen. The minimum water level for feeding covers a full pen, even with just one animal.'],
+      [7001,'Feed on time','Check the feeding deadline at the pen. Food keeps animals alive. Rain refills water but does not feed them.'],
+      [6000,'Collect and care','Collect produce as it becomes ready. A dead animal occupies its spot until you pay a disposal fee. Check the fee for each breed and keep SEED in reserve.']
+    ]],
+    ['Town & sky',[
+      ['map','Travel and check your gear','Select a landmark on Map to travel. Press B for your bag. Select a tool to see its condition and water level. Open Collection to inspect any card.'],
+      [4000,'Take requests','Visit the Tavern, Workshop and produce stall for daily requests. Press T to check up to five active tasks. Deliver goods or complete a watering streak before the deadline.'],
+      ['Farms','Watch the forecast','Select the clock in the top left for today and six more days. A game day lasts 900 ticks. Each season lasts 90 days. The forecast shows effects on yield and survival.'],
+      [7002,'Let the rain help','Rain and thunderstorms water growing crops and keep troughs full without tool wear. Rain does not speed growth. For an active watering streak, use Record rain in Tasks while a crop is growing.']
+    ]]
   ]
-  if(cycleCareEnabled(c))sections.splice(4,0,['When to water',
-    'Check your can’s capacity at the well. Low, medium and high demand crops use one, two or three units per watering. Top up a partly full can at the well. Check the watering schedule for each seed on your farm. Without moisture, the crop can lose yield and eventually wither. Watering resets the timer. Growth boosts leave these intervals unchanged.'])
-  for(const [label,info] of sections){
-    const t=node(host,'article')
-    node(t,'h3',label)
-    node(t,'p',info)
+  if(practice){
+    routes[0][1].splice(0,2,
+      [4000,'Practice on the Plains','Try growing wheat and raising chickens. Your practice SEED and tools last until you leave. Nothing is minted or saved to a wallet.'],
+      [7006,'Use the farm journal','Choose Journal to check all plots and pens. Select the clock to change rain or skip time. In the live game, weather and time come from the chain.'])
   }
+  const nav=node(host,'nav',null,'kit-routes')
+  nav.setAttribute('aria-label','Guide chapters')
+  const list=node(host,'ol',null,'kit-trail')
+  list.setAttribute('aria-live','polite')
+  function show(index){
+    buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)))
+    list.replaceChildren()
+    const [name,steps]=routes[index]
+    list.setAttribute('aria-label',name)
+    steps.forEach(([key,label,info],i)=>{
+      const step=node(list,'li')
+      const icon=node(step,'div',null,'kit-icon')
+      const src=key==='map'||key==='cottage-key'?'../../art/items/icons/'+key+'.png':
+        typeof key==='string'?find(rows,key,0)?.image:find(rows,key>=7000?'Items':'Farm',key)?.image
+      if(src){
+        const img=node(icon,'img')
+        img.alt=''
+        img.src=src
+      }
+      node(icon,'span',String(i+1))
+      const copy=node(step,'div',null,'kit-copy')
+      node(copy,'h3',label)
+      node(copy,'p',info)
+    })
+  }
+  const buttons=routes.map(([title],i)=>button(nav,title,()=>show(i),'secondary'))
+  show(s?.playing&&!practice?1:0)
   if(s?.playing){
-    const nav=node(host,'div',null,'actions')
-    button(nav,'Weather forecast',()=>open('forecast'))
-    button(nav,'Open map',()=>open('map'),'secondary')
+    const links=node(host,'div',null,'actions')
+    button(links,practice?'Time & rain':'Weather forecast',()=>open('forecast'))
+    button(links,'Open map',()=>open('map'),'secondary')
   }
 }
 export async function renderPanel(host,ctx){

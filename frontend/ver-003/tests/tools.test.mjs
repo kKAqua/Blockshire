@@ -1,0 +1,79 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {renderToolRack,renderErrands} from '../game/errands.mjs'
+
+function setup(t){
+  const original=globalThis.document
+  t.after(()=>{globalThis.document=original})
+  const make=tag=>({
+    tag,style:{},children:[],attrs:{},
+    setAttribute(key,value){this.attrs[key]=String(value)},
+    append(el){this.children.push(el);el.parentNode=this},
+    replaceChildren(...children){this.children=[];for(const child of children)this.append(child)},
+    all(){return [this,...this.children.flatMap(c=>c.all())]}
+  })
+  globalThis.document={createElement:make,createDocumentFragment:()=>make('fragment')}
+  const host=make('main')
+  const rows=['Watering Can','Bucket','Hoe','Hammer','Sickle'].map((name,i)=>({
+    collection:'Items',id:7002+i,name,image:'icon-'+i+'.png'
+  }))
+  const tools=rows.map(({id})=>({id,limit:id===7005?1n:100n,held:0n,price:20n*10n**18n,wear:0n,uses:0n,claimed:false}))
+  const state={
+    playing:true,active:true,day:0n,offers:[],tasks:[],tools,
+    npcs:[{id:2n,name:'Workshop',categories:0xf800n,enabled:true,actions:1n}],
+    gearRules:{can:{uses:3},bucket:{uses:1}},rules:{wear:{7002:1n,7003:1n,7006:2n}}
+  }
+  const ctx={state,rows,section:'npc',detail:{npcId:2,site:'market'},send:assert.fail}
+  const text=()=>host.all().map(n=>n.textContent).filter(Boolean).join(' ')
+  const slots=()=>host.all().filter(n=>n.tag==='button'&&n.className?.includes('kit-slot'))
+  return {host,ctx,tools,state,text,slots}
+}
+
+test('the five tool slots show the active copy, fractional wear, new water cap and last-use warning',t=>{
+  const {host,ctx,tools,text,slots}=setup(t)
+  Object.assign(tools[0],{held:1n,wear:22500n,uses:4n,claimed:true})
+  Object.assign(tools[1],{held:1n,claimed:true})
+  Object.assign(tools[4],{held:2n,wear:98n,claimed:true})
+  renderToolRack(host,ctx)
+  assert.equal(slots().length,5)
+  assert.equal(host.all().filter(n=>n.tag==='button').length,5)
+  assert.match(text(),/3 \/ 5 in bag/)
+  assert.match(text(),/Durability · 97.75 \/ 100/)
+  assert.match(text(),/Water units · 4 \/ 3/)
+  assert.match(text(),/Stored water is still usable/)
+  const water=host.all().find(n=>n.attrs['aria-label']==='Watering Can water')
+  assert.equal(water.value,3)
+  slots()[1].onclick()
+  assert.match(text(),/Empty · Refill at the farm well/)
+  slots()[2].onclick()
+  assert.match(text(),/Free claim at the Workshop/)
+  slots()[3].onclick()
+  assert.match(text(),/One use breaks this hammer/)
+  slots()[4].onclick()
+  assert.match(text(),/2 owned · Showing active tool/)
+  assert.match(text(),/Workshop replacement · 20 SEED/)
+  assert.match(text(),/next use breaks this sickle/)
+  assert.deepEqual(slots().map(b=>b.attrs['aria-pressed']),['false','false','false','false','true'])
+})
+
+test('the bag and Workshop respect revoked service, mint pause and trading pause',t=>{
+  const {host,ctx,tools,state,text,slots}=setup(t)
+  state.npcs[0].categories&=~(1n<<11n)
+  state.trade=true
+  tools[4].claimed=true
+  renderToolRack(host,ctx)
+  assert.match(text(),/No tool seller/)
+  slots()[4].onclick()
+  assert.match(text(),/purchases paused/)
+  renderErrands(host,ctx)
+  assert.match(text(),/Claim 3 free tools/)
+  assert.doesNotMatch(text(),/Buy ·|Next one ·/)
+  state.mint=true
+  renderErrands(host,ctx)
+  assert.match(text(),/minting is paused/)
+  assert.doesNotMatch(text(),/Claim free|Claim 3 free tools|Buy ·/)
+  state.mint=state.trade=false
+  ctx.detail.site='farm'
+  renderErrands(host,ctx)
+  assert.doesNotMatch(text(),/Claim free|Claim 3 free tools|Buy ·/)
+})

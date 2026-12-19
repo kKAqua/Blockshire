@@ -18,7 +18,9 @@ canvas{display:block;outline:none}
 #stick b{display:block;border-radius:100%;width:28px;height:28px;margin:22px;background:#fff3c1c9;box-shadow:0 3px #5429356b}
 #hint,#near,#notice,#action,#bubble{position:absolute;z-index:2;pointer-events:none;white-space:nowrap;top:0;left:0;filter:drop-shadow(1px 3px 0 #20132c50)}
 #hint,#notice,#bubble,button{font:inherit;background:#412a2bf5;color:#fff0c7;border:2px solid #f8cf85;outline:1px solid #321d24;padding:7px 12px;border-radius:7px}
-#hint{font-size:13px}
+#hint{font-size:13px;max-width:calc(100vw - 12px);white-space:normal}
+#near{max-width:96vw;width:max-content}
+#talk{max-width:100%;white-space:normal}
 #near,#action,#notice{top:auto;left:50%;bottom:max(72px,calc(env(safe-area-inset-bottom) + 62px));transform:translateX(-50%)}
 .south #near,#notice{top:78px;bottom:auto}
 button{cursor:pointer;pointer-events:auto!important;min-height:38px}
@@ -35,7 +37,7 @@ button:hover,button:focus-visible{color:white;border-color:#fff8cc;background:#6
 @keyframes fade{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
-<script defer src="runtime.js?v=003rc5"></script>
+<script defer src="runtime.js?v=003rc5-2"></script>
 </head>
 <body>
 <canvas id="world" tabindex="0" aria-label="Walk using WASD or the arrow keys. Tap to move. Press E to interact."></canvas>

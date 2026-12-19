@@ -210,7 +210,7 @@ function button(parent,text,run,disabled=false) {
   const b=el(parent,'button',text)
   b.type='button'
   b.disabled=disabled
-  b.onclick=run
+  b.onclick=event=>{if(!b.disabled&&b.isConnected!==false)return run(event)}
   return b
 }
 function meter(parent,value,max,label) {
@@ -222,13 +222,61 @@ function meter(parent,value,max,label) {
 }
 const chargeText = n => n+' charge'+(n===1n?'':'s')
 
+// Shortcuts select a seed for inspection only. Buying or planting always
+// requires a separate, explicit action on the selected crop.
+function seedTray(parent,select,available,g,rows) {
+  const tray=el(parent,'div',null,'seed-tray')
+  tray.setAttribute('role','group')
+  tray.setAttribute('aria-label','Choose a crop to inspect')
+  const choices=available.map(i=>{
+    const name=title(rows,4000+i),owned=g.stock[i]
+    const b=button(tray,null,()=>{
+      select.value=String(i)
+      select.onchange()
+    })
+    b.title=name+(owned?' · '+owned+' in bag':'')
+    b.setAttribute('aria-label',b.title)
+    const crop=item(rows,4000+i)
+    if(crop?.image)picture(b,crop)
+    else el(b,'span',name)
+    if(owned)el(b,'small','×'+owned)
+    return b
+  })
+  return id=>choices.forEach((b,i)=>b.setAttribute('aria-pressed',String(available[i]===id)))
+}
+
+// Show only hazards that could occur before maturity. A dry interval
+// that has already damaged the crop stays marked even after watering.
+function moistureTimeline(parent,time) {
+  const line=el(parent,'div',null,'soil-timeline')
+  line.hidden=true
+  const fields=['Water due','Yield loss','Withering'].map(label=>{
+    const cell=el(line,'div')
+    el(cell,'small',label)
+    return el(cell,'strong')
+  })
+  return (bed,care,tick,remaining,rain)=>{
+    line.hidden=rain||!care
+    if(line.hidden)return
+    const elapsed=tick-bed.hydratedAt
+    const values=[care.reminder,care.damage,care.death]
+    fields.forEach((field,i)=>{
+      const left=values[i]-elapsed
+      const pastDamage=i===1&&bed.droughtDamaged
+      const safe=left>remaining
+      field.textContent=pastDamage?'Applied':safe?'Safe':left<=0n?(i?'Checking…':'Now'):time(left)
+      field.className=pastDamage||!safe&&left<=0n?'soil-alert':safe?'soil-safe':''
+    })
+  }
+}
+
 export function renderField(host,ctx) {
   const {state,rows,section,detail,send}=ctx
   const time=ticks=>formatTime(ticks,state.speed)
   const g=state.journey?.garden
   host.replaceChildren()
   if (!g || !state.playing) return el(host,'p','Equip a character, house and farm to start growing crops.')
-  const pane=el(host,'div',null,'stack'), status=el(host,'div',null,'warn')
+  const pane=el(host,'div',null,'stack care-pane'), status=el(host,'div',null,'warn')
   status.setAttribute('role','status')
   status.hidden=true
   let busy=false
@@ -260,11 +308,12 @@ export function renderField(host,ctx) {
   const stock=id=>tool(state,id)
   if(section==='well') {
     const heading=el(pane,'h3'),bar=meter(pane,g.level,g.capacity,'Well level')
+    bar.className='water-gauge'
     const refill=ticks=>(ticks*g.wellPeriod+g.capacity-1n)/g.capacity
     const hint=el(pane,'small'),updates=[]
     const cards=el(pane,'div',null,'grid')
     for(const id of [can,bucket]) {
-      const t=stock(id), spec=settings(state,id), card=el(cards,'div',null,'tile')
+      const t=stock(id), spec=settings(state,id), card=el(cards,'div',null,'tile well-tool')
       const top=el(card,'div',null,'row')
       picture(top,item(rows,id))
       el(top,'h3',title(rows,id))
@@ -300,7 +349,7 @@ export function renderField(host,ctx) {
   const p=g.plots[plot]
   const cycle=cycleCareEnabled(ctx.c)
   el(pane,'h3',g.climate[0].toUpperCase()+g.climate.slice(1)+' farm · '+g.unlockedPlots+' / 9 plots')
-  if(p.locked||plot>=g.unlockedPlots)return renderExpansion(el(pane,'article',null,'tile'),ctx,false,plot)
+  if(p.locked||plot>=g.unlockedPlots)return renderExpansion(el(pane,'article',null,'tile unlock-cost'),ctx,false,plot)
   if(!p.used) {
     const label=el(pane,'label','Choose a crop')
     const select=el(label,'select')
@@ -311,9 +360,11 @@ export function renderField(host,ctx) {
     }
     if(!available.length) return el(pane,'p','No compatible crops are available.')
     select.value=String(available.find(i=>g.stock[i]) ?? available[0])
-    const card=el(pane,'div',null,'tile')
+    const selectSeed=seedTray(pane,select,available,g,rows)
+    const card=el(pane,'div',null,'tile seed-choice')
     select.onchange=()=>{
       const crop=Number(select.value), spec=state.rules.crops[crop], owned=g.stock[crop]>0n
+      selectSeed(crop)
       card.replaceChildren()
       const row=el(card,'div',null,'row')
       picture(row,item(rows,3000+crop))
@@ -330,6 +381,7 @@ export function renderField(host,ctx) {
           ' and the crop dies after '+time(death)+'.')
       }
       picture(row,item(rows,4000+crop))
+      if(rainNow(state))el(card,'small','Rain waters new crops today. No tool wear.','rain-note')
       const blocked=!owned && (state.trade?'Seed shop paused':state.balance<BigInt(spec.seedCost)*unit?'Not enough SEED':'')
       if(blocked) el(card,'small',blocked,'warn')
       button(card,owned?'Plant from bag':'Buy & plant · '+spec.seedCost+' SEED',run('plant',{plot,crop}),!!blocked)
@@ -346,8 +398,9 @@ export function renderField(host,ctx) {
   const eta=el(stats,'b','','growth-eta')
   const bar=meter(card,p.percent,100,'Crop growth')
   const waterInfo=el(card,'div',null,'water-info')
+  const timeline=moistureTimeline(waterInfo,time)
   const actions=el(card,'div',null,'actions')
-  let action,bed,rates,interval,care,checking=false,lastRead,settling=false
+  let action,bed,rates,interval,care,checking=false,lastRead,lastRain,settling=false
   const live=()=>host.contains(card)&&host.isConnected!==false
   const update=frame=>{
     if(!live()||!bed||!rates||settling||frame.tick<bed.clock.lastBlock)return
@@ -364,10 +417,11 @@ export function renderField(host,ctx) {
       return
     }
     eta.textContent='Matures in ~'+time(remaining)+(minutes>=60n?' ('+number(minutes)+' min)':'')
-    let recheck=frame.tick-lastRead>=150n
+    timeline(bed,care,frame.tick,remaining,rainNow(state))
+    let recheck=frame.tick-lastRead>=150n||lastRain!==rainNow(state)
     if(rainNow(state)){
       moisture.textContent=(bed.droughtDamaged?droughtPenalty+' ':'')+'Rain keeps the soil moist all day.'
-      moisture.className=bed.droughtDamaged?'warn':'muted'
+      moisture.className=bed.droughtDamaged?'warn':'rain-note'
       action.disabled=true
     }else if(cycle){
       const notice=careNotice(bed,care,frame.tick,remaining,time)
@@ -392,11 +446,13 @@ export function renderField(host,ctx) {
   }
   const moisture=el(waterInfo,'small','','muted')
   const guidance=el(waterInfo,'p')
+  const wear=el(waterInfo,'small',null,'tool-cost')
   const number=x=>x.toLocaleString('en-US')
   function terminal(dead,total,done,damaged,quote){
     const {left,count,cost}=quote, short=left<cost
     settling=true
     actions.replaceChildren()
+    card.className+=' '+(dead?'lost-crop':'ripe-crop')
     waterInfo.replaceChildren()
     heading.textContent=name+(dead?' · Lost':' · Mature')
     progress.textContent=number(done)+' / '+number(total)+' growth ticks'
@@ -446,13 +502,17 @@ export function renderField(host,ctx) {
       rates=result
       lastRead=bed.clock.lastBlock
       const rain=rainNow(state),cost=waterCost(bed)
+      lastRain=rain
       const bonus=state.gearRules.wateringBps/100
       const rainHint=bed.watered||!bonus?'':' Your first manual +'+bonus+'% base boost is still available after rain.'
       const reason=rain?'Automatic watering · No tool wear.'+rainHint:waterRequirement(held,uses,cost)
       const first=bed.watered?'First watering complete.':bonus?'First manual watering adds '+bonus+'% growth before bonuses.':'Watering restores moisture.'
       guidance.textContent=waterHint(cost)+' · '+(reason||('Can '+uses+' / '+state.gearRules.can.uses+' · '+first))
       guidance.className=reason&&!rain?'warn':''
-      if(!action)action=button(actions,rain?'Rain · Watered':'Water plot',run('water',{plot}),true)
+      wear.hidden=!!reason
+      wear.textContent=reason?'':'Base wear · '+state.rules.wear[can]+' watering can durability'
+      if(!action)action=button(actions,'Water plot',run('water',{plot}),true)
+      action.textContent=rain?'Rain · Watered':'Water plot'
       action.disabled=!!reason
       status.hidden=true
       update(state.live||state)

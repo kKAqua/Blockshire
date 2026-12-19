@@ -39,7 +39,8 @@ export function mountWorld(container,initial,interact) {
       })),
       pens:(pens||[]).slice(0,3).map(p=>({
         locked:!!p?.locked,species:p?.species,count:Number(p?.count||0),
-        animals:p?.animals?.slice(0,3).map(a=>({occupied:!!a.occupied,dead:!!a.dead}))
+        fill:p?.capacity>0 && Number.isFinite(Number(p.level)) ? Math.min(1,Math.max(0,Number(p.level)/Number(p.capacity))) : null,
+        animals:p?.animals?.slice(0,3).map(a=>({occupied:!!a.occupied,dead:!!a.dead,hungry:!!a.hungry,resolved:!!a.resolved}))
       })),
       follower:follower?{species:Number(follower.species),image:follower.image}:null
     }
@@ -67,7 +68,7 @@ export function mountWorld(container,initial,interact) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=003rc5',import.meta.url).href
+    frame.src=new URL('scene.html?v=003rc5-2',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return
