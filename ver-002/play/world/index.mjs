@@ -1,0 +1,136 @@
+// The read-only renderer has an opaque origin, no RPC access and no transaction API.
+// Only these interaction intents can open a panel in the wallet-owning shell.
+const channel='blockshire:world:2'
+const simple=new Set(['well','workshop','market','camp','bag','tasks','profile','help'])
+const choices={npc:['npcId',1,3],plot:['plot',0,8],pen:['pen',0,2]}
+const kinds=new Set(['farm','room','ranch','market','tavern','custom'])
+const valid=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
+const title=s=>s.kind==='market'?'Market':s.name
+export function resolveScene(project,gear,id) {
+  let {region,house}=gear
+  if(!valid(house,0,2)||!valid(region,0,2)||!valid(gear.hero,0,12))return null
+  const farm='farm-'+region+'-'+house,ranch='ranch-'+region,room='room-'+house+'-0'
+  // Authored links cannot silently equip a house or a farm from another slot.
+  if(['farm','$farm'].includes(id)||/^farm-\d+-\d+$/.test(id))id=farm
+  if(['ranch','$ranch'].includes(id)||/^ranch-\d+$/.test(id))id=ranch
+  if(['room','$room'].includes(id)||(/^room-\d+-\d+$/.test(id)&&!id.startsWith('room-'+house+'-')))id=room
+  if(id==='tavern')id='tavern-0'
+  return project?.scenes?.find(s=>s.id===id&&kinds.has(s.kind))||null
+}
+export function readInteraction(message) {
+  const k=message?.action
+  if(simple.has(k))return [k,{}]
+  if(!Object.hasOwn(choices,k))return
+  const [key,min,max]=choices[k],v=message?.detail?.[key]
+  if(valid(v,min,max))return [k,{[key]:v}]
+}
+export function mountWorld(container,initial,interact) {
+  let data={},frame,scene,loaded=false,closed=false,timer,stamp='',flags,seen=new Set()
+  const focus=()=>{if(!closed&&loaded)frame?.contentWindow?.focus()}
+  const send=payload=>frame?.contentWindow?.postMessage({channel,...payload},'*')
+  function snapshot(){
+    const {night,weather,plots,pens,follower}=data
+    // Keep contract IDs, BigInt block times and balances in the parent.
+    return {
+      night:!!night,weather,
+      plots:(plots||[]).slice(0,9).map(p=>({
+        used:!!p?.used,crop:Number(p?.crop),mature:!!p?.mature,dead:!!p?.dead,
+        percent:Number(p?.percent||0),watered:!!p?.watered
+      })),
+      pens:(pens||[]).slice(0,3).map(p=>({
+        species:p?.species,count:Number(p?.count||0),
+        animals:p?.animals?.slice(0,3).map(a=>({occupied:!!a.occupied,dead:!!a.dead}))
+      })),
+      follower:follower?{species:Number(follower.species),image:follower.image}:null
+    }
+  }
+  function fail(){
+    clearTimeout(timer)
+    if(closed)return
+    const retry=document.createElement('button')
+    retry.type='button'
+    retry.textContent='Reload scene'
+    retry.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:2px solid #eebb77;color:#fff6de;background:#462938;padding:12px 20px;border-radius:8px;font:bold 15px system-ui;cursor:pointer'
+    retry.onclick=()=>travel(scene?.id||'farm')
+    container.replaceChildren(retry)
+    frame=null;loaded=false
+  }
+  function travel(id,gate){
+    if(closed)return false
+    const dest=resolveScene(data.project,data,id)
+    if(!dest||!data.cast?.length)return false
+    const prev=scene
+    scene=dest;loaded=false
+    clearTimeout(timer)
+    frame=document.createElement('iframe')
+    frame.title=title(scene)
+    frame.setAttribute('sandbox','allow-scripts')
+    frame.setAttribute('referrerpolicy','no-referrer')
+    frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
+    frame.src=new URL('scene.html',import.meta.url).href
+    const target=frame
+    frame.addEventListener('load',()=>{
+      if(frame!==target||closed)return
+      const {hero,house,region,art,cast}=data
+      const arrival=prev?.kind==='tavern'&&gate==='stairs'?'stairs':gate==='tavern'?'door':''
+      const fromRoom=prev?.kind==='room'?prev.room:gate==='room-1'?-1:null
+      const state=snapshot()
+      stamp=JSON.stringify(state)
+      send({type:'boot',scene,arrival,fromRoom,flags,seen:[...seen],cast,art,gear:{hero,house,region},state})
+    },{once:true})
+    frame.addEventListener('error',()=>{if(target===frame)fail()},{once:true})
+    timer=setTimeout(fail,35000)
+    container.replaceChildren(frame)
+    return true
+  }
+  function receive(event){
+    if(!frame||closed||event.source!==frame.contentWindow||event.origin!=='null'||event.data?.channel!==channel)return
+    const m=event.data
+    if(m.type==='error')return fail()
+    if(m.type==='ready'&&!loaded){
+      clearTimeout(timer)
+      loaded=true;seen.add(scene.id)
+      interact('scene',{id:scene.id,name:title(scene),kind:scene.kind})
+      focus()
+      if(JSON.stringify(snapshot())!==stamp)update({})
+      return
+    }
+    if(!loaded)return
+    if(m.type==='link'){
+      const link=scene.links?.find(l=>l.id===m.id&&!l.disabled)
+      if(!link)return
+      if(link.write)flags[link.write]=link.value==='toggle'?!flags[link.write]:link.value!=='false'
+      if(link.to&&link.to!=='$stay')travel(link.to,link.key)
+    }else if(m.type==='action'){
+      const intent=readInteraction(m)
+      if(intent)interact(...intent)
+    }
+  }
+  function update(patch){
+    if(closed)return
+    const old=data
+    data={...data,...patch}
+    for(const key of ['hero','house','region'])if(typeof data[key]==='bigint')data[key]=Number(data[key])
+    const equipped=['hero','house','region'].some(key=>old[key]!==data[key])
+    const changed=['project','art','cast'].some(key=>old[key]!==data[key])
+    if(!flags||old.project!==data.project||equipped){
+      flags=Object.assign(Object.create(null),data.project?.flags)
+      seen.clear()
+    }
+    if(equipped||changed||!scene){
+      if(!travel(equipped?'farm':scene?.id||'farm')&&!travel('farm')&&data.project&&data.cast)fail()
+    }else if(loaded){
+      const state=snapshot(),next=JSON.stringify(state)
+      if(next!==stamp){stamp=next;send({type:'update',state})}
+    }
+  }
+  addEventListener('message',receive)
+  update(initial)
+  return {update,travel,focus,destroy(){
+    closed=true;clearTimeout(timer)
+    removeEventListener('message',receive)
+    frame?.remove()
+    container.replaceChildren()
+    frame=null
+  }}
+}

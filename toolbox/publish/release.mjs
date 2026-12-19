@@ -1,6 +1,6 @@
-import {publishedDesign,readDesign} from '../../ver-002/play/design.mjs'
+import {publishedDesign,readDesign} from '../../ver-002/play/design.mjs?v=2f4fe60e'
 import {designChanges} from '../../ver-002/play/design/changes.mjs'
-import baseline from '../../ver-002/play/design/published.mjs'
+import baseline from '../../ver-002/play/design/published.mjs?v=2f4fe60e'
 
 const $=id=>document.getElementById(id)
 const rows=baseline.catalog.map(({key,id,collection})=>({key,id,collection}))
