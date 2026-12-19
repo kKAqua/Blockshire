@@ -7,29 +7,27 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; frame-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>BlockShire</title>
 <link rel="icon" href="../../art/items/crops/sprout.png">
-<link rel="preload" as="image" href="../../public/valley.webp">
-<link rel="stylesheet" href="./style.css">
+<link rel="preload" as="image" href="../../editor/art/plaza/plaza.png">
+<link rel="stylesheet" href="./style.css?v=market1">
+<link rel="stylesheet" href="./menu.css?v=2">
 </head><body>
 <section id="splash" aria-label="BlockShire">
-<div id="breeze" aria-hidden="true"></div>
+<div class="splash-air" aria-hidden="true"></div>
 <header class="bar">
-  <div class="glass net"><i class="dot on"></i> Base Sepolia <span>Testnet</span></div>
   <div class="row">
   <button class="glass square" title="Music" aria-label="Play music" id="audio"></button>
   <button class="glass square" title="Full screen" aria-label="Full screen" id="full"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V3h7m4 0h7v7m0 4v7h-7m-4 0H3v-7" fill="none" stroke="currentColor" stroke-width="3"/></svg></button>
   </div>
 </header>
 <main class="welcome">
-  <h1><canvas width="700" height="180" class="brand" aria-label="BlockShire">BlockShire</canvas></h1>
-  <div class="menu">
-    <button class="enter" id="play" disabled><img src="../../art/items/icons/cottage-key.png" alt=""><span>Loading…</span><i></i></button>
-    <div class="row sub">
-      <button class="wood" data-open="album"><img src="../../art/items/icons/backpack.png" alt="">Collection</button>
-      <button class="wood" data-open="help"><img src="../../art/items/icons/map.png" alt="">Guide</button>
-    </div>
-  </div>
+  <h1><canvas width="612" height="143" class="brand" aria-label="BlockShire">BlockShire</canvas></h1>
+  <nav class="menu" aria-label="Game menu">
+    <button class="enter" id="play" disabled><img src="../../art/items/icons/cottage-key.png" alt=""><span>Loading…</span></button>
+    <button class="wood" data-open="album"><img src="../../art/items/icons/backpack.png" alt="">Collection</button>
+    <button class="wood" data-open="help"><img src="../../art/items/icons/map.png" alt="">Guide</button>
+  </nav>
 </main>
-<footer class="bar"><span class="foot-text">Ver. 002</span><span class="foot-text">Test assets only</span></footer>
+<footer class="bar"><span>BlockShire Ver. 002</span><span>Base Sepolia · Testnet</span></footer>
 </section>
 <main id="game" hidden>
 <div id="world" hidden></div><div id="draw" hidden></div><section id="admission" hidden></section>
@@ -50,5 +48,5 @@
 <dialog id="review" aria-labelledby="question"><div id="reviewBody"></div></dialog>
 <div id="toast" role="status" hidden></div>
 <noscript>Please enable JavaScript to play BlockShire.</noscript>
-<script type="module" src="./game.mjs"></script>
+<script type="module" src="./game.mjs?v=market2"></script>
 </body></html>

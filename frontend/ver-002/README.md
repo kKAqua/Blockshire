@@ -2,6 +2,12 @@
 
 [进入游戏](https://kkaqua.github.io/Blockshire/ver-002/play/) · [Base Sepolia 合约记录](../../deployments/84532/qa-002/) · [实测步骤](../../docs/MECHANICS.zh-CN.md#rc1-playtest) · [发布核对](https://kkaqua.github.io/Blockshire/toolbox/publish/)
 
+## 主菜单
+
+启动页使用 [市场空景](../../tools/editor/art/plaza/plaza.png)。[标题和菜单](game/title.mjs)加载[像素字形](game/stone.mjs)及[市场光效](game/market-air.mjs)。首屏没有角色或 NPC，进入市场后由场景引擎读取 Editor 的角色与交互。系统启用减少动态效果时，光效暂停。
+
+鼠标或触屏直接选择。键盘用方向键切换，Home 和 End 跳到首尾，Enter 打开，Esc 关闭弹窗。游戏内可用方向键或 WASD 移动，E 互动，B 打开背包，T 查看委托。
+
 ## 连接与进度
 
 点击 **Connect Wallet**。已有完整装配的钱包直接回到家园。新玩家检查三池供应并激活，待角色、房屋及农场到账后开包、装配。已激活但缺少装备时可从 **Bag** 进入玩家市场。旧版书签 `/ver-002/player.html` 会跳转到游戏，站点根路径继续服务 Ver. 001。
