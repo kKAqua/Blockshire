@@ -1,3 +1,5 @@
+import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=1'
+import {aggregate} from './rpc-aggregate.mjs?v=1'
 import {playerAction} from './actions.mjs?v=003rc5'
 import {BrowserProvider, Contract, getAddress, sha256} from '../ethers.min.js'
 import {verifyLive, network, check} from '../deploy-core.mjs'
@@ -52,50 +54,65 @@ async function verify(provider, m, c, abi, report) {
   await network(provider,'sepolia')
   const blockTag=await provider.getBlockNumber()
   const calls=new Map(),codes=new Map()
-  let busy=0, done=0
-  const waiting=[]
-  const run=async fn=>{
-    if (busy>=7) await new Promise(r=>waiting.push(r))
-    busy++
-    try { return await fn() }
-    finally {
-      busy--
-      waiting.shift()?.()
-      if(++done%8===0) report('Checking game contracts… '+Math.min(99,Math.floor(done/1.48))+'%')
-    }
-  }
-  const remember=(map,key,fn)=>{
-    if(!map.has(key)) {
-      const job=run(fn)
-      job.catch(()=>{})
-      map.set(key,job)
-    }
-    return map.get(key)
-  }
+  const key=tx=>tx.to.toLowerCase()+tx.data
   const pinned={
-    getBlockNumber: async()=>blockTag,
-    getCode:addr=>remember(codes,addr.toLowerCase(),()=>provider.getCode(addr,blockTag)),
-    call:tx=>remember(calls,tx.to.toLowerCase()+tx.data,()=>provider.call({...tx,blockTag})),
+    getBlockNumber:async()=>blockTag,
+    getCode:addr=>codes.get(addr.toLowerCase())??provider.getCode(addr,blockTag),
+    call:tx=>calls.get(key(tx))??provider.call({...tx,blockTag})
   }
+  // Prefetch only public, caller-independent configuration getters. verifyLive
+  // still validates each reply, and reads any unlisted getter directly.
   const getters={
     Genesis:'policy npcBoard source homestead characters houses farms treasury seed attributes engine playTime',
-    RoundFactory:'workshopFactory',RoundPolicy:'game initialSpeed gameTick',NpcBoard:'game',
+    RoundFactory:'workshopFactory balanceFactory mockUSDC mockUSDT',BalanceFactory:'mockUSDC mockUSDT',
+    RoundPolicy:'game initialSpeed gameTick',NpcBoard:'game currentDay',
     FarmBalance:'home',TalentLogic:'home',TalentBook:'registry home controller',GenesisPlan:'game digest finalized',
     MintController:'game talents registry triggers store',OfficialStore:'game pool',BuybackTreasury:'store seed',
     TriggerRegistry:'controller',GameEngine:'attributes factory inventories',AttributeRegistry:'game talents controller inventory',
     RoundRandomness:'roundId roundFactory genesis wildlife i_vrfV2PlusWrapper maxFee',
     Homestead:'balanceRules epochBlock gameTick admission wildlife items currency characters houses farms shop attributes engine farmGoods talentLogic',
-    Seed:'issuer plan',Wildlife:'habitat home source reader workshop',Marketplace:'game pets items seed treasury characters houses farms farmGoods',
+    Seed:'issuer plan',Wildlife:'habitat home source reader workshop',Marketplace:'game pets items seed treasury characters houses farms farmGoods launchPolicy launchBoard',
     Workshop:'home ranch',Farm:'tools issuer reader',Items:'tools issuer reader',Houses:'isFarm issuer reader',Farms:'isFarm issuer reader',
     GenesisCharacters:'issuer reader',MockUSDC:'symbol',MockUSDT:'symbol',
     Habitat:'wildlife registry',CharacterVault:'store',HouseVault:'store',FarmVault:'store',PetVault:'store',ItemVault:'store',
   }
-  for(const [target,names] of Object.entries(getters)) for(const name of names.split(' ')) {
+  const queries=[]
+  function add(target,name,...args){
     const contract=c[target]
     if(contract.interface.hasFunction(name))
-      pinned.call({to:m.addresses[target],data:contract.interface.encodeFunctionData(name,[])})
+      queries.push({to:m.addresses[target],data:contract.interface.encodeFunctionData(name,args)})
   }
-  for(const addr of Object.values(m.addresses)) pinned.getCode(addr)
+  for(const [target,names] of Object.entries(getters))for(const name of names.split(' '))add(target,name)
+  add('AttributeRegistry','edition',9,1)
+  add('Items','traits',7006)
+  add('FarmBalance','breedRule',0)
+  add('FarmBalance','disposalRule')
+  add('Wildlife','disposalFee',0)
+  for(const id of [9,0,1,2,3])add('MintController','vault',id)
+  for(const name of ['GenesisCharacters','Houses','Farms','Wildlife','Farm','Items'])
+    add(name,'supportsInterface',name==='Farm'||name==='Items'?'0xd9b67a26':'0x80ac58cd')
+  // A wallet may disallow constructor simulations. In that case the very
+  // same getters are fetched directly at the same height, never skipped.
+  let grouping=true
+  for(let i=0;i<queries.length;i+=36){
+    const group=queries.slice(i,i+36)
+    let results
+    if(grouping){
+      try{results=await aggregate(provider,group,blockTag)}
+      catch(error){
+        if(['wallet','temporary'].includes(readFailure(error)))throw error
+        grouping=false
+      }
+    }
+    results??=await Promise.all(group.map(tx=>provider.call({...tx,blockTag})))
+    group.forEach((tx,index)=>calls.set(key(tx),results[index]))
+    report('Checking contracts… '+Math.floor(55*calls.size/queries.length)+'%')
+  }
+  const addresses=Object.values(m.addresses)
+  await Promise.all(addresses.map(async addr=>{
+    codes.set(addr.toLowerCase(),await provider.getCode(addr,blockTag))
+    if(codes.size%4===0)report('Checking contracts… '+(55+Math.floor(40*codes.size/addresses.length))+'%')
+  }))
   await verifyLive(pinned,'sepolia',m,abi)
   const creation=m.receipts.find(r=>r.action==='Genesis')
   const receipt=await provider.getTransactionReceipt(creation.hash)
@@ -150,11 +167,14 @@ export async function connect(wallet, assets, report, changed) {
   check(!practiceOnly && assets?.m?.tag==='ver-003-rc5','Wallet play is unavailable in practice.')
   const {m,data}=assets, a=m.addresses
   const req=(method,params=[])=>wallet.request({method,params})
-  if(Number(await req('eth_chainId'))!==84532) await req('wallet_switchEthereumChain',[{chainId:chain}])
-  const [first]=await req('eth_requestAccounts')
-  check(first,'Select an account in your wallet.')
-  const account=getAddress(first)
-  const provider=new BrowserProvider(wallet,84532,{cacheTimeout:-1,pollingInterval:1800})
+  let opening=true,account
+  const reads=walletReads(wallet,{onRetry:()=>{if(opening)report('Syncing with Base Sepolia…')}})
+  try{
+    const first=await authorize(wallet,reads,chain)
+    check(first,'Select an account in your wallet.')
+    account=getAddress(first)
+  }catch(error){reads.close();throw error}
+  const provider=new BrowserProvider(reads,84532,{cacheTimeout:-1,pollingInterval:1800})
   const c=Object.fromEntries(Object.keys(data.abi).map(k=>[k,new Contract(a[k],data.abi[k],provider)]))
   const events=['chainChanged','accountsChanged','disconnect']
   let closed=false
@@ -162,11 +182,13 @@ export async function connect(wallet, assets, report, changed) {
     if(closed)return
     closed=true
     for(const e of events)wallet.removeListener?.(e,changed)
+    opening=false
+    reads.close()
     provider.destroy()
   }
   async function identity(){
     check(!closed,'Reconnect your wallet.')
-    const [id,accounts]=await Promise.all([req('eth_chainId'),req('eth_accounts')])
+    const [id,accounts]=await Promise.all(['eth_chainId','eth_accounts'].map(method=>reads.request({method,params:[]})))
     check(!closed && Number(id)===84532 && accounts?.[0] && getAddress(accounts[0])===account,
       'The account or network changed. Reconnect your wallet.')
   }
@@ -224,10 +246,10 @@ export async function connect(wallet, assets, report, changed) {
   try {
     await identity()
     report('Checking game contracts…')
-    const [mode]=await Promise.all([capability(wallet,account),verify(provider,m,c,data.abi,report)])
-    await identity()
+    const [mode]=await Promise.all([capability(reads,account),verify(provider,m,c,data.abi,report)])
     report('Loading your farm…')
     const state=await reload()
+    opening=false
     for(const e of events)wallet.on?.(e,changed)
     return {c,a,account,provider,state,mode,identity,close,pending,resume,reload,execute}
   }catch(e){close();throw e}
