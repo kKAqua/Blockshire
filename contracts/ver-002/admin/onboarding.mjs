@@ -17,11 +17,12 @@ async function payment(c, a, account, token, at) {
   return { token, claimed, balance, allowance, price:quote.price, version:quote.version }
 }
 
-async function ownership(c, account, pool, minted, at) {
+async function ownership(c, account, pool, minted, at, entry) {
   const collection = c[collections[pool]]
   if (pool !== 0) {
     const ids = [0n,1n,2n]
     const stock = await collection.balanceOfBatch(ids.map(() => account), ids, at)
+    entry.quantities = [...stock]
     return ids.filter((_,i) => stock[i] > 0n)
   }
   const count = await collection.balanceOf(account, at)
@@ -33,6 +34,10 @@ async function ownership(c, account, pool, minted, at) {
     try { return await collection.ownerOf(id, at) }
     catch (e) {
       if (e?.revert?.name === 'ERC721NonexistentToken' || e?.data?.startsWith?.('0x7e273289')) return null
+      // Some wallets omit revert data for unissued founders. Only ignore an
+      // error after verifying the registry at the same block.
+      if ((!e?.data || e.data==='0x') && c.AttributeRegistry?.minted &&
+          await c.AttributeRegistry.minted(0,1,id,at)===false) return null
       throw e
     }
   }))
@@ -56,8 +61,20 @@ async function loadPool(c, a, account, pool, at) {
       Object.assign(entry, {key, stale, received:draw.received, relayReady:req.state === 2n})
     }
   }
-  entry.held = await ownership(c,account,pool,state === 4 ? entry.tokenId : undefined,at)
+  entry.held = await ownership(c,account,pool,state === 4 ? entry.tokenId : undefined,at,entry)
   return entry
+}
+
+// Only the live Genesis owner can request another mint. Supply includes
+// reservations, so it must come from the same block as each draw.
+export async function ownerSupply(c,account,at) {
+  if (!c.Genesis.interface?.hasFunction('requestAdminDraw(uint8)') ||
+      await c.Genesis.owner(at) !== account) return
+  const [actors,houses,farms] = await Promise.all([
+    c.Genesis.seatsLeft(at), c.AttributeRegistry.genesisAvailability(1,at),
+    c.AttributeRegistry.genesisAvailability(2,at),
+  ])
+  return [actors,houses.available,farms.available]
 }
 
 export async function readOnboarding(c, a, account, at, active) {
@@ -69,14 +86,15 @@ export async function readOnboarding(c, a, account, at, active) {
     ])
     return {paused, supply:[seats,houses.available,farms.available], payments}
   }
-  const [equipment, draws] = await Promise.all([
+  const [equipment, draws, adminSupply] = await Promise.all([
     c.Homestead.equipped(account,at), Promise.all(pools.map((_,i) => loadPool(c,a,account,i,at))),
+    ownerSupply(c,account,at),
   ])
   for (const entry of draws) {
     const name = pools[entry.pool]
     if (equipment['has'+name]) entry.equipped = equipment[name.toLowerCase()]
   }
-  return {draws}
+  return {draws,adminSupply}
 }
 
 export function startOperation(entry, a) {
@@ -89,6 +107,8 @@ export function startOperation(entry, a) {
   }
   requireState(Number.isInteger(pool) && pool >= 0 && pool <= 2)
   if (action === 'draw') return {target:'Genesis',method:'requestDraw',args:[pool]}
+  if (action === 'repeat' && typeof entry.request === 'bigint' && entry.request > 0n)
+    return {target:'Genesis',method:'requestAdminDraw',args:[pool]}
   if (action === 'claimDraw') return {target:'Genesis',method:'claim',args:[pool]}
   if (action === 'relay' && key > 0n) return {target:'RoundRandomness',method:'deliver',args:[key]}
   if (action === 'equip' && typeof id === 'bigint' && id >= 0n && id < (pool===0 ? 13n : 3n))
@@ -107,6 +127,15 @@ export async function prepareStart(entry, c, a, account) {
     if (entry.action === 'faucet') requireState(!live.claimed && live.balance < one)
     if (entry.action === 'authorize') requireState(live.balance >= one && live.allowance < one)
     if (entry.action === 'activate') requireState(live.balance >= one && live.allowance >= one)
+  }
+  if (entry.action === 'repeat') {
+    const [supply,last,status,paused] = await Promise.all([
+      ownerSupply(c,account,{}), c.Genesis.requestOf(account,entry.pool),
+      c.Genesis.status(account,entry.pool), c.RoundPolicy.paused(2),
+    ])
+    requireState(!paused && status===4n && last===entry.request &&
+      supply?.[entry.pool]>0n && supply[entry.pool]===entry.remaining,
+      'Eligibility or supply changed. Refresh before drawing again.')
   }
   if (['claimDraw','relay'].includes(entry.action)) {
     const request = await c.Genesis.requestOf(account,entry.pool)

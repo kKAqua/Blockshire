@@ -1,9 +1,12 @@
-import {paint} from './foil.mjs'
-import {sleeve, icon} from './markup.mjs'
+import {paint} from './foil.mjs?v=studio3'
+import {sleeve, icon} from './markup.mjs?v=studio3'
 import {pools} from './pools.mjs'
 
-const size=16
+const size=8
 const step=Math.PI*2/size
+// Angular speed is independent of the number of wrappers on the ring.
+// The original 16-pack wheel travelled .47 slots/s plus 10.5 during entry.
+const cruiseTurns=.47/16/2,boostTurns=10.5/16/2
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n))
 // Positions on a horizontal circle, in pack widths. A single camera projects
 // both the front and rear arcs. Packs stand like spokes with a narrow edge
@@ -15,7 +18,8 @@ export function packPose(offset,entry=1){
   const a=offset*step, depth=Math.cos(a), side=Math.sin(a)
   const theta=Math.atan2(side,depth)
   const distance=Math.abs(theta)/step
-  const reveal=1-ease(clamp(distance/.58,0,1))
+  // With wider spacing, let adjacent fronts show as they pass the centre.
+  const reveal=1-ease(clamp(distance/.88,0,1))
   const rear=clamp(-depth,0,1)
   const angle=theta*180/Math.PI-Math.sign(theta)*90*(1-reveal)
   return {
@@ -36,24 +40,29 @@ export function wheelMarkup(pool){
 }
 
 // The z order follows the depth at the instant of the press.
-export function wheel({main,pool,actions,reduced,blocked,select,tick}){
+export function wheel({main,pool,actions,reduced,blocked,select,tick,settings}){
   main.innerHTML=wheelMarkup(pool)
   const ring=main.querySelector('.wheel')
   const items=[...ring.children]
   paint(ring)
-  let width=ring.getBoundingClientRect().width,turn=null,autoTime=0
+  let width=ring.getBoundingClientRect().width,turn=null
   const observer=new ResizeObserver(([entry])=>{width=entry.contentRect.width;if(active)wake()})
   observer.observe(ring)
   actions.innerHTML='<button class="pause control"></button>'
   const toggle=actions.firstElementChild
   let frame,position=0,velocity=0,held,paused=reduced,active=true,target,nearest=0
+  function speedSetting(){
+    const seconds=Number(settings?.()?.spin??2)
+    return Math.max(0,Math.min(12,Number.isFinite(seconds)?seconds:2))
+  }
+  let spin=speedSetting(),burst=spin>0?spin+.72:0
   let last=performance.now(),start=last,defer=0
   function pauseLabel(){
     toggle.innerHTML=icon(paused?'play':'pause')+'<span>'+(paused?'Resume rotation':'Pause rotation')+'</span>'
   }
   function pause(){
-    paused=!paused
-    velocity=0;autoTime=0
+    burst=0;paused=!paused
+    velocity=0
     target=Math.round(position)
     pauseLabel()
     wake()
@@ -104,11 +113,10 @@ export function wheel({main,pool,actions,reduced,blocked,select,tick}){
         velocity*=Math.exp(-4.6*dt)
         if(Math.abs(velocity)<=.07){target=Math.round(position);velocity=0}
       }else if(!paused&&now>defer&&appear===1){
-        // Give each pack a moment facing the player between smooth steps.
-        const travel=t=>ease(clamp((t-.76)/1.68,0,1))
-        position-=travel(autoTime+dt)-travel(autoTime)
-        autoTime+=dt
-        if(autoTime>=2.44){position=Math.round(position);autoTime=0}
+        // Start fast, then ease to a continuous browsing speed.
+        const turnsPerSecond=cruiseTurns+boostTurns*ease(clamp(burst/.72,0,1))
+        position-=dt*size*turnsPerSecond
+        burst=Math.max(0,burst-dt)
       }
     }
     draw(appear)
@@ -116,7 +124,7 @@ export function wheel({main,pool,actions,reduced,blocked,select,tick}){
   }
   function wake(){if(!frame&&active)frame=requestAnimationFrame(move)}
   function focus(n){
-    position=Math.round(position)+n;target=null;velocity=0;autoTime=0
+    burst=0;position=Math.round(position)+n;target=null;velocity=0
     defer=performance.now()+2400
     draw()
     items[nearest].focus({preventScroll:true})
@@ -139,8 +147,8 @@ export function wheel({main,pool,actions,reduced,blocked,select,tick}){
     if(!active||turn||!e.isPrimary||e.button!==0||held)return
     const button=e.target.closest('button')
     const w=ring.getBoundingClientRect().width
-    held={id:e.pointerId,button,x:e.clientX,y:e.clientY,pos:position,w,t:e.timeStamp,dragged:false}
-    velocity=0;target=null;autoTime=0
+    burst=0;held={id:e.pointerId,button,x:e.clientX,y:e.clientY,pos:position,w,t:e.timeStamp,dragged:false}
+    velocity=0;target=null
     e.preventDefault()
     ring.setPointerCapture(e.pointerId)
     ring.classList.add('moving')
@@ -201,6 +209,12 @@ export function wheel({main,pool,actions,reduced,blocked,select,tick}){
     held=null
     ring.inert=true
     toggle.onclick=null
+  }
+  stop.update=()=>{
+    const value=speedSetting()
+    if(!active||spin===value)return
+    spin=value;burst=value>0?value+.72:0
+    wake()
   }
   draw(reduced?1:0)
   wake()

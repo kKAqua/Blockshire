@@ -10,19 +10,33 @@
 
 ## 连接与进度
 
-点击 **Connect Wallet**。已有完整装配的钱包直接回到家园。新玩家检查三池供应并激活，待角色、房屋及农场到账后开包、装配。已激活但缺少装备时可从 **Bag** 进入玩家市场。旧版书签 `/ver-002/player.html` 会跳转到游戏，站点根路径继续服务 Ver. 001。
+点击 **Connect Wallet**。已有完整装配的钱包直接回到家园。新玩家检查三池供应并激活，待角色、房屋及农场到账后开包、装配。缺少装备时，点抽卡界面左上角的 **BlockShire → Player market**。进入游戏后从 **Map → Player market** 交易。旧版书签 `/ver-002/player.html` 会跳转到游戏，站点根路径继续服务 Ver. 001。
 
 | 模块 | 职责 |
 | --- | --- |
 | [game/session.mjs](game/session.mjs) | 固定网络、资源哈希和合约校验。连接后读取钱包资产与游戏状态 |
 | [game/checkout.mjs](game/checkout.mjs) · [game/batch.mjs](game/batch.mjs) | 说明费用和授权，识别钱包批量能力，跟踪待确认请求 |
 | [game/draw/](game/draw/) | 三类卡包、随机结果、补领和装备 |
+| [game/album.mjs](game/album.mjs) | 图鉴和卡片详情，按当前钱包持有的款式点亮 |
+| [game/atlas.mjs](game/atlas.mjs) | 依据已装配的农场和房屋绘制地图，点击地标或使用方向键导航 |
+| [game/forecast.mjs](game/forecast.mjs) | 按农场和同一区块查询今天及未来六个游戏日的天气 |
 | [game/world/](game/world/) · [engine/src/](engine/src/) | 隔离场景渲染器、角色动作、寻路、传送和交互 |
 | [game/field.mjs](game/field.mjs) · [game/ranch.mjs](game/ranch.mjs) | 农田、水井、牧场和营地 |
 | [game/errands.mjs](game/errands.mjs) · [game/market.mjs](game/market.mjs) | NPC、委托、工具、合成、官方商店与玩家挂单 |
 | [game/design.mjs](game/design.mjs) · [game/design/](game/design/) | 已发布场景、定稿素材和同浏览器更新 |
 
 游戏日固定为 1×，约 30 分钟。时间、天气、材料、任务和经营结果读取自合约。随行宠物的展示选择和拆包动画记录保存在本机。场景只能发出受限交互事件，不能访问钱包或提供交易参数。
+
+## 图鉴、预报和地图
+
+- **Collection** 在主菜单和游戏底栏。图鉴划分为六类，共 92 款。亮色表示当前持有，动物入栏后仍计入，死亡或转出且没有其他同款时重新置灰。交易后点击刷新。未连接钱包时可以查看所有款式。点击任意卡片查看彩色原图、Studio 外观与已发布的属性。按 Esc 返回之前的分类。
+- **Genesis Draw → Album** 展示 19 款创世卡，三类卡包与 Editor 共用同一套美术设计。链上结果决定获得哪一款，选择卡包只控制揭晓动画。
+- **左上角时钟 → Forecast** 或 **Guide → Weather forecast** 可查看当前农场的天气。点击预报日期查看农业影响。每天游戏时间 06:00 更新，个别读取失败时可重试。
+- **Map** 显示当前所在地。点击农场、牧场、市场、酒馆的地标前往目的地，点击 **Camp** 或 **Player market** 可打开对应功能。背包只管理资产与使用道具。
+
+## 管理员抽取 · RC2 待部署
+
+[RC2 合约](../../contracts/ver-002/RC2.zh-CN.md)允许当前 Genesis 管理员在首次激活、对应类别成功铸造后，点右上角账户中的 **Draw … again**。确认前检查共享余量，签名后进入卡包界面。可从账户的 **Open Genesis packs** 继续待交付或待领取的结果，左上角 **BlockShire → Back to game** 返回家园。该操作会占用创世库存，不重新发放激活奖励，也不会自动替换装备。线上 RC1 没有此入口。
 
 ## 农田实测
 

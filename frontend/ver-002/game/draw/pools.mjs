@@ -38,11 +38,11 @@ export function equipOp(e,id){
 
 // Seeing a card controls presentation only. Transfers, pauses, and eligibility
 // always come from the latest verified wallet snapshot.
-export function view(e,seen,paused=false){
+export function view(e,seen,paused=false,repeatOwner=false){
   const {state,tokenId,held,equipped,pool}=e
   const label=pools[pool].label
   const drawn=state>=3&&tokenId!=null
-  const visible=drawn&&(seen||equipped===tokenId)
+  const visible=drawn&&(seen||(!repeatOwner&&equipped===tokenId))
   const result=state===3||held.includes(tokenId)
   const featured=state===0||state===4&&!result ? equipped??held[0] : visible ? tokenId : undefined
   const canOpen=state===1&&!paused||drawn&&!visible&&result

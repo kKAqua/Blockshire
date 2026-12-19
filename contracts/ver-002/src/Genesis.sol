@@ -160,7 +160,10 @@ contract Genesis is Admission, Metadata {
     function status(address player, Category category) public view returns (State) {
         if (!active[player]) return State.Locked;
         uint256 id = requestOf[player][category];
-        if (id != 0) return draws[id].state;
+        return id == 0 ? _availability(category) : draws[id].state;
+    }
+
+    function _availability(Category category) private view returns (State) {
         if (category == Category.Character) {
             if (seatsLeft() == 0) return State.Locked;
         } else if (attributes.controller() != address(0)) {
@@ -171,12 +174,21 @@ contract Genesis is Admission, Metadata {
     }
 
     function requestDraw(Category category) external nonReentrant returns (uint256 id) {
-        checkOpen(2);
         if (address(homestead) == address(0) || status(msg.sender, category) != State.Available) revert Unavailable();
         return _request(category);
     }
 
+    /// @notice Repeat a completed owner draw using the same finite player pool.
+    /// @dev The first draw requires activation. Never replace an undelivered result.
+    function requestAdminDraw(Category category) external onlyOwner nonReentrant returns (uint256 id) {
+        if (status(msg.sender, category) != State.Minted || _availability(category) != State.Available) {
+            revert Unavailable();
+        }
+        return _request(category);
+    }
+
     function _request(Category category) private returns (uint256 id) {
+        checkOpen(2);
         if (category != Category.Character && attributes.controller() != address(0)) {
             attributes.book(Traits.Category(uint8(category)));
         }

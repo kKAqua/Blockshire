@@ -1,9 +1,12 @@
 import {formatEther} from '../ethers.min.js'
 import {renderMarket} from './market.mjs'
-import {renderRanch} from './ranch.mjs'
+import {renderRanch} from './ranch.mjs?v=studio3'
+import {renderAtlas} from './atlas.mjs?v=studio3'
+import {renderAlbum} from './album.mjs?v=studio3'
+import {renderForecast} from './forecast.mjs?v=studio3'
 import {renderField,renderFertilizer,cycleCareEnabled} from './field.mjs?v=care2'
 import {renderErrands} from './errands.mjs?v=care2'
-import {equipOp} from './draw/pools.mjs'
+import {equipOp} from './draw/pools.mjs?v=studio3'
 
 export function node(host,tag,value,cls){
   const el=document.createElement(tag)
@@ -20,8 +23,7 @@ export function button(host,label,click,cls=''){
 }
 export const units=x=>formatEther(x).replace(/\.0$/,'')
 const groups=['GenesisCharacters','Houses','Farms','Farm','Items','Wildlife']
-const captions=['Characters','Houses','Farms','Produce & livestock','Items','Pets']
-const names={profile:'Your homestead',album:'Collection',help:'Field guide',bag:'Your bag',map:'Travel',camp:'Camp',market:'Market',tasks:'Tasks',fertilizer:'Use fertilizer',store:'Shop',craft:'Crafting',npc:'Market',well:'Well',pen:'Ranch',plot:'Field'}
+const names={profile:'Your homestead',album:'Collection',help:'Field guide',bag:'Your bag',map:'World map',forecast:'Weather forecast',camp:'Camp',market:'Market',tasks:'Tasks',fertilizer:'Use fertilizer',store:'Shop',craft:'Crafting',npc:'Market',well:'Well',pen:'Ranch',plot:'Field'}
 export const heading=(section,detail,s)=>section==='npc'?s?.npcs?.find(n=>Number(n.id)===Number(detail.npcId))?.name||'Town':
   section==='plot'?'Plot '+(detail.plot+1):section==='pen'?'Pen '+(detail.pen+1):names[section]||'BlockShire'
 const find=(rows,key,id)=>rows.find(r=>r.collection===key&&String(r.id)===String(id))
@@ -36,25 +38,7 @@ function tile(host,asset,label){
   if(label)node(t,'span',label,'muted')
   return t
 }
-function album(host,{rows,open,detail}){
-  const key=detail.collection||groups[0]
-  const tabs=node(host,'div',null,'tabs')
-  for(const [i,g] of groups.entries())
-    button(tabs,captions[i],()=>open('album',{collection:g}),g===key?'':'secondary')
-  const gallery=node(host,'div',null,'album')
-  for(const row of rows.filter(r=>r.collection===key)){
-    const t=tile(gallery,row,row.category)
-    if(row.visualTraits?.length){
-      const d=node(t,'details')
-      node(d,'summary','Traits')
-      for(const [name,value] of row.visualTraits)node(d,'p',name+' · '+value,'muted')
-    }
-  }
-}
 function bag(host,{state:s,rows,open,perform,performMany}){
-  const nav=node(host,'div',null,'actions')
-  if(s.active)button(nav,'Player market',()=>open('market'))
-  button(nav,'Collection',()=>open('album'),'secondary')
   node(host,'h3',units(s.balance)+' SEED')
   if(!s.active)return
   const gear=node(host,'div',null,'album')
@@ -63,7 +47,8 @@ function bag(host,{state:s,rows,open,perform,performMany}){
     for(const id of e.held){
       const row=find(rows,groups[e.pool],id)
       const equipped=e.equipped===id
-      const el=tile(gear,row,equipped?'Equipped':'#'+id)
+      const qty=e.quantities?.[Number(id)]
+      const el=tile(gear,row,(equipped?'Equipped':'#'+id)+(qty>1n?' · × '+qty:''))
       if(!equipped&&el){
         const op=equipOp(e,id)
         if(op){
@@ -92,11 +77,11 @@ function bag(host,{state:s,rows,open,perform,performMany}){
 function help(host,{open,state:s,c}){
   const sections=[
     ['Arrive in BlockShire','Connect a wallet on Base Sepolia. Keep a little test ETH for network fees. Your first visit costs 1 test USDC or USDT and grants 1,000 SEED. The game can collect your test token as part of activation.'],
-    ['Open your packs','Draw once each for a character, house and farm. Wait for the results, open the packs and equip all three to enter. Browse the player market from your bag if a collection has sold out.'],
-    ['Explore','Click or tap to walk. Use WASD or arrow keys to move, Shift to run and E to interact. Follow the path to the Market. B opens your bag and T shows your tasks.'],
+    ['Open your packs','Draw once each for a character, house and farm. Wait for the results, open the packs and equip all three to enter. Use the BlockShire menu on the pack screen to trade for missing cards.'],
+    ['Explore','Click or tap to walk. Use WASD or arrow keys to move, Shift to run and E to interact. Follow the path to the Market. B opens your bag and T shows your tasks. Choose Collection to inspect any card. Open Map and select a landmark to travel.'],
     ['Grow your first crop','Plant a seed on an empty plot. Visit the Workshop in the Market for a watering can, fill it at your farm well, then return to the plot to water it. The first watering advances growth. Apply fertilizer from your bag. Harvest on the plot when it’s ready.'],
     ['Meet the townsfolk','Visit the Tavern, Workshop and produce stall for daily requests. You can hold up to five tasks. Return with the requested goods or finish a watering streak before it expires.'],
-    ['Time & weather','A day lasts 900 game ticks (30 minutes). Each season lasts 90 days. Ordinary rain at dawn restores up to an hour of moisture. Crops that mature in rain have 20% higher expected yield. Rain does not shorten growing time.']
+    ['Time & weather','Select the clock in the top left to see today and the next six days on your farm. A day lasts 900 game ticks (30 minutes). Each season lasts 90 days. Ordinary rain at dawn restores up to an hour of moisture. Crops that mature in rain have 20% higher expected yield. Rain does not shorten growing time.']
   ]
   if(cycleCareEnabled(c))sections.splice(4,0,['When to water',
     'Each crop has a watering schedule based on its growing time on your farm. Water every quarter of that time. Without moisture, the crop loses 25% of its expected yield at halfway and dies at three quarters. Watering resets the timer. Growth boosts leave these intervals unchanged.'])
@@ -105,11 +90,15 @@ function help(host,{open,state:s,c}){
     node(t,'h3',label)
     node(t,'p',info)
   }
-  if(s?.playing)button(host,'Open map',()=>open('map'))
+  if(s?.playing){
+    const nav=node(host,'div',null,'actions')
+    button(nav,'Weather forecast',()=>open('forecast'))
+    button(nav,'Open map',()=>open('map'),'secondary')
+  }
 }
 export async function renderPanel(host,ctx){
-  const {section,open,close,state:s,travel}=ctx
-  if(section==='album')return album(host,ctx)
+  const {section,open,close,state:s}=ctx
+  if(section==='album')return renderAlbum(host,ctx)
   if(section==='help')return help(host,ctx)
   if(!s)return close()
   if(section==='profile'){
@@ -118,6 +107,23 @@ export async function renderPanel(host,ctx){
     node(host,'p',units(s.balance)+' SEED')
     node(host,'p',ctx.mode==='ready'?'Your wallet offers optional smart account setup for grouped actions.':ctx.mode==='supported'?'Your wallet supports grouped actions.':'Your wallet confirms each transaction separately.','muted')
     if(ctx.pending())button(host,'Check previous request',()=>ctx.send())
+    if(s.active&&s.journey.draws){
+      const {draws,adminSupply}=s.journey
+      if(s.playing&&(adminSupply||draws.some(d=>d.state===2||d.state===3)))
+        button(host,'Open Genesis packs',ctx.openPacks)
+      if(adminSupply){
+        const box=node(host,'article')
+        node(box,'h3','Genesis draw · Administrator')
+        node(box,'p','Each draw mints a real NFT from the shared supply. Your current equipment stays in place.')
+        for(const d of draws){
+          const name=['Character','House','Farm'][d.pool],left=adminSupply[d.pool]
+          const status=d.state===2?'Waiting for delivery':d.state===3?'Claim your result':
+            !left?'Sold out':s.mint?'Paused':d.state!==4?'Open your first pack':''
+          if(status)node(box,'p',name+' · '+status,'muted')
+          else button(box,'Draw '+name.toLowerCase()+' again · '+left+' left',()=>ctx.repeatPack(d.pool))
+        }
+      }
+    }
     if(s.active)button(host,'Equipment & bag',()=>open('bag'))
     button(host,'Refresh',()=>ctx.refresh(),'secondary')
     button(host,'Guide',()=>open('help'),'secondary')
@@ -127,17 +133,8 @@ export async function renderPanel(host,ctx){
   if(section==='bag')return bag(host,ctx)
   if(section==='market')return renderMarket(host,ctx)
   if(!s.playing)return close()
-  if(section==='map'){
-    const places=node(host,'div',null,'grid')
-    for(const [id,name,desc] of [['farm','Farm','Crops, well and home'],['ranch','Ranch','Livestock and troughs'],['market','Market','Stalls, Workshop and Camp'],['tavern','Tavern','Maid and animal produce']]){
-      const t=node(places,'article')
-      node(t,'p',desc,'muted')
-      button(t,name,()=>travel(id))
-    }
-    const nav=node(host,'div',null,'actions')
-    for(const [key,label] of [['market','Player market'],['camp','Camp']])button(nav,label,()=>open(key),'secondary')
-    return
-  }
+  if(section==='map')return renderAtlas(host,ctx)
+  if(section==='forecast')return renderForecast(host,ctx)
   if(section==='fertilizer')return renderFertilizer(host,ctx)
   if(['plot','well'].includes(section))return renderField(host,ctx)
   if(['pen','camp'].includes(section))return renderRanch(host,ctx)

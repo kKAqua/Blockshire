@@ -1,6 +1,6 @@
-import {node,button,units} from './panels.mjs?v=care2'
-import {paymentPlan} from './session.mjs'
-const label={faucet:'Collect test tokens',activate:'Activate account',requestDraw:'Draw a pack',claim:'Collect your card',
+import {node,button,units} from './panels.mjs?v=studio3'
+import {paymentPlan} from './session.mjs?v=studio3'
+const label={faucet:'Collect test tokens',activate:'Activate account',requestDraw:'Draw a pack',requestAdminDraw:'Draw again from shared supply',claim:'Collect your card',
   deliver:'Complete delivery',equip:'Equip',buy:'Buy',plant:'Plant',fertilize:'Fertilize',water:'Water',harvest:'Harvest',
   claimToolAt:'Claim a free tool',buyToolAt:'Buy a tool',drawWater:'Draw water',fillTrough:'Fill trough',craftAt:'Craft supplies',
   accept:'Accept task',list:'Create listing',cancel:'Cancel listing',buyAt:'Buy from shop',sellAt:'Sell to shop',
@@ -13,7 +13,7 @@ export function describe({target,method,args}){
     return (BigInt(args[0])?'Approve ':'Revoke approval for ')+target+' #'+args[1]
   }
   if(method==='setApprovalForAll')return (args[1]?'Allow transfers of all ':'Revoke operator access to all ')+target+' tokens'
-  if(method==='requestDraw'||method==='equip')return label[method]+' · '+['Character','House','Farm'][args[0]]
+  if(method==='requestDraw'||method==='requestAdminDraw'||method==='equip')return label[method]+' · '+['Character','House','Farm'][args[0]]
   if(method==='claimToolAt')return label[method]+' · '+(Number(args[1])===7002?'Watering can':'Bucket')
   return label[method]||'Game action'
 }

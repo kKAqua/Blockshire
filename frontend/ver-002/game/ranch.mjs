@@ -97,7 +97,8 @@ export async function readRanch({c,a,account,at,state,rows,genesis}) {
   const pets = await Promise.all(holdings.map(async held => {
     const info = await w.pets(held.id,at), species = Number(info.species)
     const asset = display(rows,'Wildlife',species)
-    return {id:held.id,species,bonus:info.bonus,name:asset?.name || 'Pet #'+held.id,image:asset?.image}
+    return {id:held.id,species,generation:Number(held.generation),design:Number(held.design),
+      bonus:info.bonus,name:asset?.name || 'Pet #'+held.id,image:asset?.image}
   }))
   const key = companionKey(a,account)
   const v = await readVisit(c,a,account,at,visit,rows)

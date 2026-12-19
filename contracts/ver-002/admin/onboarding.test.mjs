@@ -80,3 +80,45 @@ test('a transferred founder is not offered for equip, a received founder is disc
   assert.deepEqual(j.draws[0].held,[12n])
   assert.deepEqual(startOperation(onboardingView(state(j),[]).ops[0],a).args,[0,12n])
 })
+
+test('repeat requests bind the live owner, previous mint, availability and pause state',async()=>{
+  const c=inventory(),who='player',op={action:'repeat',pool:0,request:1n,remaining:3n}
+  const prepare=()=>prepareStart(op,c,a,who)
+  let owner=who,remaining=3n,last=1n,paused=false,ready=4n
+  Object.assign(c.Genesis,{interface:{hasFunction:s=>s==='requestAdminDraw(uint8)'},owner:()=>owner,
+    seatsLeft:()=>remaining,status:()=>ready,requestOf:()=>last})
+  c.AttributeRegistry={genesisAvailability:i=>({available:BigInt(i+1)})}
+  c.RoundPolicy={paused:()=>paused}
+  assert.deepEqual(await prepare(),{target:'Genesis',method:'requestAdminDraw',args:[0]})
+  last=4n
+  await assert.rejects(prepare())
+  last=1n;remaining=2n
+  await assert.rejects(prepare())
+  remaining=3n;paused=true
+  await assert.rejects(prepare())
+  paused=false;ready=3n
+  await assert.rejects(prepare())
+  ready=4n;owner='other'
+  await assert.rejects(prepare())
+  owner=who;delete c.Genesis.interface
+  await assert.rejects(prepare())
+})
+
+test('an RPC with no revert bytes cannot hide a minted founder',async()=>{
+  const c=inventory()
+  c.GenesisCharacters.balanceOf=()=>2n
+  c.GenesisCharacters.ownerOf=id=>{
+    if(id===0n||id===3n)return 'player'
+    throw Error('Missing revert data')
+  }
+  c.AttributeRegistry={minted:(category,generation,id,block)=>{
+    assert.equal(category,0)
+    assert.equal(generation,1)
+    assert.deepEqual(block,at)
+    return id===0n||id===3n
+  }}
+  const j=await readOnboarding(c,a,'player',at,true)
+  assert.deepEqual(j.draws[0].held,[0n,3n])
+  c.AttributeRegistry.minted=()=>true
+  await assert.rejects(readOnboarding(c,a,'player',at,true),/Missing revert data/)
+})

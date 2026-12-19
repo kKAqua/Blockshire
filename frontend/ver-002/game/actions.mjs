@@ -1,7 +1,7 @@
 // Only the player's published contracts can be destinations or operators.
 // Display data, imported artwork and scene messages never describe calls.
 const actions={
-  Genesis:'activate requestDraw claim',
+  Genesis:'activate requestDraw requestAdminDraw claim',
   MockUSDC:'faucet approve',MockUSDT:'faucet approve',Seed:'approve',
   Workshop:'drawWater fillTrough craftAt buyToolAt claimToolAt',
   Homestead:'buy plant water harvest fertilize equip',NpcBoard:'accept deliver',
@@ -12,6 +12,7 @@ const actions={
 }
 export function playerAction(a,{target,method,args}){
   if(!Object.hasOwn(actions,target)||!actions[target].split(' ').includes(method)||!Array.isArray(args))return false
+  if(method==='requestAdminDraw')return args.length===1&&[0,1,2].includes(args[0])
   const [who,value]=args
   if(method==='setApprovalForAll')return [a.Marketplace,a.OfficialStore].includes(who)&&typeof value==='boolean'
   if(method==='approve'){

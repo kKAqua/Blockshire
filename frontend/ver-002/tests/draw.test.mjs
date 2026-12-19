@@ -1,7 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {pools, view, drawOp, batchFor, equipOp, cardFor, revealKey} from '../game/draw/pools.mjs'
-import {shell, front, deal} from '../game/draw/markup.mjs'
+import {shell, front, deal, sleeve, booster} from '../game/draw/markup.mjs'
+import {publishedDesign} from '../game/design.mjs'
 import {wheelMarkup, packPose} from '../game/draw/wheel.mjs'
 import {renderDraw} from '../game/draw/index.mjs'
 
@@ -28,16 +29,35 @@ test('the three collections use independent zero-based IDs and published Studio 
   assert.ok(!injected.includes('<img src=x>')&&!injected.includes(' onclick="'))
 })
 
-test('the gallery shows no mock game labels and the original wheel has 16 selectable packs',()=>{
+test('the gallery shows no mock game labels and the Editor wheel has eight selectable packs',()=>{
   assert.equal(typeof renderDraw,'function')
   assert.doesNotMatch(shell(),/\b(?:preview|manifest|demo|round)\b(?!")/i)
   for(const {kind} of pools){
     const html=wheelMarkup(kind)
-    assert.equal(html.match(/class="packet"/g).length,16)
+    assert.equal(html.match(/class="packet"/g).length,8)
     assert.ok(!html.includes('tokenId'))
   }
   assert.equal(packPose(0).reveal,1)
-  assert.ok(packPose(8).z<packPose(0).z)
+  assert.ok(packPose(4).z<packPose(0).z)
+})
+
+test('the shelf, rotating wheel, tear strip and card share the finalized Editor designs',()=>{
+  const count=s=>s.match(/class="pack-logo"/g)?.length
+  for(const {kind} of pools){
+    assert.equal(count(sleeve(kind)),1)
+    assert.equal(count(wheelMarkup(kind)),8)
+    assert.equal(count(booster(kind)),2)
+    assert.match(sleeve(kind),new RegExp('data-foil="'+kind+'"'))
+    assert.match(sleeve(kind),/editor\/art\/items\/crops\/sprout.png/)
+  }
+  const {rows}=publishedDesign([{collection:'GenesisCharacters',name:'Luna',id:'3'}])
+  const luna=front(cardFor(rows,0,3n))
+  assert.match(luna,/--portrait-bg:#a88aba/i)
+  assert.match(luna,/editor\/art\/pack\/03-luna.png/)
+  assert.match(luna,/viewBox="0 0 128 181"/)
+  assert.match(luna,/No\. 003/)
+  const tainted=front({kind:3,url:'"',name:'<svg>',id:'<b>',edition:'<html>',standard:'<script>',traits:[]})
+  assert.doesNotMatch(tainted,/<(?:script|html|b)>/i)
 })
 
 test('pending, delayed and queued requests cannot redraw or reveal, regardless of saved preferences',()=>{
@@ -107,7 +127,7 @@ test('a pending request survives polling, flips only its confirmed card and equi
     querySelector(sel){
       const node=this.nodes[sel]??=new El()
       if(sel==='.wheel'&&this.innerHTML.includes('class="wheel ')){
-        node.children=Array.from({length:16},(_,i)=>Object.assign(new El(),{dataset:{i:String(i)}}))
+        node.children=Array.from({length:8},(_,i)=>Object.assign(new El(),{dataset:{i:String(i)}}))
       }
       return node
     }
@@ -121,6 +141,8 @@ test('a pending request survives polling, flips only its confirmed card and equi
     replaceChildren(child){this.innerHTML='';if(child)child.parentNode=this;this.child=child}
     insertAdjacentHTML(_,str){this.innerHTML+=str}
     setAttribute(){}
+    showModal(){this.open=true}
+    close(){this.open=false}
     focus(){}
     remove(){this.parentNode=null}
   }
@@ -136,13 +158,23 @@ test('a pending request survives polling, flips only its confirmed card and equi
   const release=renderDraw(host,props)
   const root=host.child.attachShadow()
   const $=sel=>root.querySelector(sel)
-  const click=(op,kind='0')=>root.handlers.click({target:Object.assign(new El(),{dataset:{op,kind}})})
+  const click=(op,kind='0',id='0')=>root.handlers.click({target:Object.assign(new El(),{dataset:{op,kind,id}})})
   const pick=()=>{
     const ring=$('main').querySelector('.wheel')
     ring.onclick({target:ring.children[0],detail:0})
   }
   const phase=()=>$('.scene').dataset.phase
   assert.match($('.actions').innerHTML,/Draw 3 packs/)
+  assert.match($('.heading').innerHTML,/Choose a Collection/)
+  assert.match($('main').innerHTML,/13 designs/)
+  click('album')
+  assert.equal($('.album').innerHTML.match(/class="locked"/g).length,19)
+  click('view')
+  assert.match($('.zoom').innerHTML,/Character Zero/)
+  assert.equal(phase(),'lobby')
+  assert.deepEqual(calls,[])
+  $('.zoom').close()
+  $('.album').close()
   click('pool')
   assert.equal(phase(),'wheel')
   pick()
