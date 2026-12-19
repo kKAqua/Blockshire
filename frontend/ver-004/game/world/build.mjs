@@ -1,0 +1,141 @@
+// Run node build.mjs /path/to/editor/runtime to rebuild the static player from
+// the project's own scene engines. There are no third-party dependencies.
+import {existsSync,readFileSync,writeFileSync} from 'node:fs'
+import {dirname,join,resolve} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {Script} from 'node:vm'
+const dir=dirname(fileURLToPath(import.meta.url))
+// The world renderer shares the Editor's scene engine, independently of
+// any release's contract addresses, wallet storage or deployment records.
+const engine=join(dir,'../../engine')
+const src=resolve(process.argv[2]||(existsSync(engine)?engine:join(dir,'../../../ver-002/engine')),'src')
+const read=name=>readFileSync(join(src,name),'utf8')
+const patched=(s,old,replacement)=>{
+  if(typeof old==='string'?!s.includes(old):!old.test(s))throw Error('Editor runtime changed at '+old)
+  return s.replace(old,replacement)
+}
+const modules=new Map()
+function source(name){
+  if(name==='paths.mjs')return 'export const asset=p=>BS.art(p)\nexport const params=()=>new URLSearchParams(BS.query)\nexport const storage=BS.storage'
+  let s=read(name).replaceAll('.preview','.active')
+  if(name==='genesis.mjs'){
+    s=patched(s,/^import[^\n]+\nexport const roster=[^\n]+/,'export const roster=BS.cast')
+    // An unrelated character sheet should never keep a player out of the farm.
+    s=patched(s,'async({sheet,width,height})=>{','async({sheet,width,height},i)=>{\n    if(!BS.needed.has(i))return null')
+  }
+  if(name==='estate/controller.mjs'){
+    s=patched(s,/  \/\/ The preview alone[\s\S]*?  const canVisit=/,'  const canVisit=')
+    s=patched(s,'if(canVisit()&&gateHit(s,p))',"if(canVisit()&&x>=321&&x<=389&&y>445)return {kind:'market',at:{x:355,y:469}}\n    if(canVisit()&&gateHit(s,p))")
+    s=patched(s,'all.push(...entrances(s))',"all.push(...entrances(s),{kind:'market',at:{x:355,y:475}})")
+    s=patched(s,'else if(canVisit()&&onTrail(s,a))',"else if(canVisit()&&a.y>460&&Math.abs(a.x-355)<27)studio.link('market')\n      else if(canVisit()&&onTrail(s,a))")
+    s=patched(s,'  function previewAt', '  function setPosition')
+    s=patched(s,'dispose,previewAt,','dispose,setPosition,')
+    s=patched(s,'hooks.onTick?.(dt,s)','hooks.onTick?.(dt,s,nearby())')
+  }
+  if(name==='estate/scene.mjs'){
+    s=patched(s,/    const img=new Image\(\)[\s\S]*?cache.set\(path,img\.decode\(\).then\(\(\)=>img\)/,'    cache.set(path,BS.raster(path)')
+    s=patched(s,'return {bg:home?landscape(home,house,region,terrain):terrain,rooms:null,sprite}',[
+      'let bg=terrain',
+      '  if(home){',
+      "    try{bg=landscape(home,house,region,terrain)}catch(error){if(error?.name!=='SecurityError')throw error;bg=home}",
+      '  }',
+      '  return {bg,rooms:null,sprite}'
+    ].join('\n'))
+    s=patched(s,'if(!s.heroHidden&&s.actor&&s.art.sprite)drawGenesis', 'if(!s.heroHidden&&s.actor)BS.follow(ctx,s.actor,s.time,s.actorScale||scale)\n  if(!s.heroHidden&&s.actor&&s.art.sprite)drawGenesis')
+    s=patched(s,'drawCrop(ctx,u,v,b.kind,b.phase,t)',"if(b.dead){ctx.save();ctx.filter='grayscale(1) brightness(.7)';drawCrop(ctx,u,v,b.kind,2,0);ctx.restore()}else drawCrop(ctx,u,v,b.kind,b.phase,t)")
+    s=patched(s,'add(y,()=>layer(()=>{', 'add(y,()=>layer(()=>{\n      if(b.locked)return drawLock(ctx,u,v,b.next)')
+    s=patched(s,'if(b.phase===3&&s.fx)sparkle', 'drawBedTag(ctx,u,v,b,t,i)\n      if(b.phase===3&&s.fx)sparkle')
+    s=patched(s,'board?load(', 'board&&!BS.hasFacade?load(')
+  }
+  if(name==='estate/studio.mjs'){
+    s=patched(s,'const art=path?await imageFor(path):null','const art=BS.hasFacade?await BS.facade(path,imageFor):path?await imageFor(path):null')
+  }
+  if(name==='estate/ranch-scene.mjs'){
+    s=patched(s,'function inhabitant(c,s,pen,t){','function inhabitant(c,s,pen,t,bias){')
+    s=patched(s,'phase=i*4.7+s.region*1.9','phase=i*4.7+s.region*1.9+bias*.8')
+    s=patched(s,'+lane*span,y=', '+lane*span*.62+bias*35,y=')
+    s=patched(s,'+lane*(i===1?', '+bias*(i===1?-15:15)+lane*(i===1?')
+    s=patched(s,'for(const pen of ranches[r].pens)inhabitant(c,s,pen,t)', [
+      'for(const pen of ranches[r].pens){',
+      '    const actual=s.pens?.[pen.pen]',
+      '    const item=s.stageItems?.[pen.pen]',
+      '    if(!actual||item?.hidden)continue',
+      '    const x=item?.x??pen.center[0],y=item?.y??pen.center[1]',
+      '    if(actual.locked){',
+      '      drawLock(c,x,y,pen.pen===s.pens.findIndex(p=>p?.locked),1.5)',
+      '      continue',
+      '    }',
+      '    if(!actual.species){penMarker(c,x,y,actual);continue}',
+      '    const spots=actual.animals?.filter(a=>a.occupied)??Array(Math.min(3,actual.count??0)).fill({})',
+      '    for(let j=0;j<spots.length;j++){',
+      '      const bias=j-(spots.length-1)/2',
+      '      if(spots[j].dead)drawLossMarker(c,x+bias*35,y+bias*(pen.pen===1?-15:15),item?.scale??1)',
+      '      else inhabitant(c,s,{...pen,species:actual.species},t,bias)',
+      '    }',
+      '    penMarker(c,x,y,actual)',
+      '  }'
+    ].join('\n'))
+  }
+  if(name==='estate/ranch-animals.mjs'){
+    s=patched(s,'const artists={',[
+      'const pig=tile(ink, "....###............##....##.. ....#on###########on####no#.. ..##nnnnnnnnnnnnnnnnnnnon#.. .#onnnniiiiiinnnnnnnnnnnnn#.. #onnnniiiiiiiiiinnnnnknnnnk#. #onnnnnnnnninnnnnnnnnnooooo#. #onnnnnnnnnnnnnnnnnnoooooooo# #oonnnnnnnnnnnnnnnnnoopooopo# .#oonnnnnnnnnnnnnnnnnnooooo#. ..##ooooooooooooooooooooo##.. ....#######oooooo########....")',
+      'const bee=tile(ink, "...##...##.... ..#ww#.#ww#... ..#iw###iw#... ...#######.... ..#rr#rr#qq##. .#rrr#rr#qqqk# ##srr#rr#qqqq# ..#ss#ss#rrr#. ...#########..")',
+      'const artists={',
+      '  pig:(c,p)=>{for(const x of [-10,-6,4,8]){c.fillStyle=ink.o;c.fillRect(x,-6,3,5);c.fillStyle=ink.k;c.fillRect(x,-2+(x%4?p.step:-p.step),3,2)}pig(c,-14,-14+p.bob)},',
+      '  bee:(c,p)=>bee(c,-7,-20-p.bob*2),'
+    ].join('\n'))
+  }
+  if(name==='npc.mjs'){
+    s=s.replace(/^\s+(en|zh): .+$/gm,'')
+  }
+  if(name==='walk.mjs'){
+    s=patched(s,'if(streets.can(x,y))return',"if(inside(areas.home,x,y))return 'home'\n  if(streets.can(x,y))return")
+    s=patched(s,'const n=nearest()', "if(player.walk&&!pending&&player.y<293&&player.x>=839&&player.x<=1029){stop();open('home');return}\n    const n=nearest()")
+    s=patched(s,'if(!path.length)return\n    pending=id;', "if(!path.length){if(id&&hypot(player.x-x,player.y-y)<80)open(id);return}\n    pending=id;")
+    s=patched(s,'p.hidden=!residentVisible(id,studio)', "p.hidden=id==='home'||!residentVisible(id,studio)")
+    s=patched(s,'p.size=base.size*scaleOf(edit.scale)',"p.size=base.size*scaleOf(edit.scale)\n      p.actor=BS.cast[edit.actor]?edit.actor:base.actor\n      p.name=BS.cast[p.actor].name")
+    s=patched(s,'if(showHero)cast(state.hero', 'if(showHero)BS.follow(c,player,t,2*heroScale)\n    if(showHero)cast(state.hero')
+  }
+  if(name==='lantern.mjs'){
+    s=patched(s,/      if\(!requests\.hidden\)\{clearSpeech\(\);return interact\(\)\}[\s\S]*?      return render\(0\)/,'      clearSpeech();return interact()')
+    s=patched(s,"near==='maid'?'Talk'", "near==='maid'?'Tavern Maid'")
+  }
+  if(name==='custom.mjs'){
+    s=patched(s,'BS.ready()','')
+    s=patched(s,'if(BS.visible(\'hero\'))drawGenesis', "if(BS.visible('hero'))BS.follow(ctx,a,now/1000,BS.settings.heroScale||1)\n if(BS.visible('hero'))drawGenesis")
+  }
+  return s
+}
+// All source modules have static, named imports, and no cycles. Wrapping
+// functions upfront keeps the sandbox compatible with CSP without eval.
+function compile(name){
+  if(modules.has(name))return
+  const exports=new Set()
+  let text=source(name)
+  text=text.replace(/^import\s*\{([^}]+)\}\s*from ['"]([^'"]+)['"];?/gm,(_,decl,id)=>{
+    const target=join(dirname(name),id)
+    compile(target)
+    return 'const {'+decl.replaceAll(' as ',':')+'}=use('+JSON.stringify(target)+')'
+  })
+  text=text.replace(/^export ((?:async )?(?:const|function) (\w+))/gm,(_,decl,id)=>{
+    exports.add(id)
+    return decl
+  })
+  if(name==='inn-map.mjs')for(const id of ['H','unit','left'])exports.add(id)
+  modules.set(name,JSON.stringify(name)+':'+(name==='custom.mjs'?'async ':'')+'()=>{\n'+text+'\nreturn {'+[...exports].join(',')+'}\n}')
+}
+for(const entry of ['estate/controller.mjs','walk.mjs','crowd.mjs','lantern.mjs','custom.mjs'])compile(entry)
+const bundle=[
+  '// Blockshire world · generated by world/build.mjs. Scene engines from Editor runtime.',
+  "(()=>{'use strict'",
+  read('ambient.js'),read('nav.js'),
+  'const factories={'+[...modules.values()].join(',\n')+'}',
+  'const instances=new Map()',
+  'function use(id){if(!instances.has(id))instances.set(id,factories[id]());return instances.get(id)}',
+  readFileSync(join(dir,'player.js'),'utf8'),
+  '})()'
+].join('\n')
+new Script(bundle)
+if(Buffer.byteLength(bundle)>398000)throw Error('Split runtime before publication')
+writeFileSync(join(dir,'runtime.js'),bundle)
+console.log(modules.size+' modules, '+Buffer.byteLength(bundle)+' bytes')

@@ -1,0 +1,306 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.30;
+
+import {GenesisPlan} from "./GenesisPlan.sol";
+import {FarmRules} from "./FarmRules.sol";
+
+import {WeatherRules} from "./WeatherRules.sol";
+import {TestDollar} from "./testnet/TestDollar.sol";
+
+interface IToolLimits {
+    function durability(uint256 id) external view returns (uint32);
+}
+
+interface IFarmOwner {
+    function talentLogic() external view returns (IToolLimits);
+    function owner() external view returns (address);
+}
+
+/// @notice Per-world tuning. GenesisPlan is always the unmodified launch record.
+/// Occupied beds and pens keep their terms until released.
+contract FarmBalance is WeatherRules {
+    function _weatherHome() internal view override returns (address) { return address(home); }
+    bytes16 public constant DEFAULT_WATER = hex"01010202020302010203030302030202";
+    IFarmOwner public immutable home;
+    GenesisPlan private immutable plan;
+    uint64 public balanceRevision;
+
+    struct SeedTerms {
+        GenesisPlan.Crop spec;
+        uint8 water;
+    }
+    struct AnimalTerms {
+        GenesisPlan.Breed spec;
+        uint16 thirst;
+        uint8 units;
+    }
+    mapping(uint8 => SeedTerms) private seeds;
+    mapping(uint8 => AnimalTerms) private livestock;
+
+    error Unauthorized();
+    error StaleRevision();
+    error InvalidTerms();
+    error InvalidCrop();
+    error InvalidAnimal();
+    error WrongClimate();
+    error NoFarm();
+    event CropRuleChanged(uint8 indexed id, uint64 indexed revision, GenesisPlan.Crop spec, uint8 water);
+    event BreedRuleChanged(uint8 indexed id, uint64 indexed revision, GenesisPlan.Breed spec, uint16 thirst, uint8 units);
+
+    constructor(GenesisPlan source, address farm) {
+        home = IFarmOwner(farm);
+        plan = source;
+    }
+
+    modifier checked(uint64 expected) {
+        if (msg.sender != home.owner()) revert Unauthorized();
+        if (expected != balanceRevision) revert StaleRevision();
+        ++balanceRevision;
+        _;
+    }
+
+    function cropRule(uint8 id) public view returns (GenesisPlan.Crop memory spec, uint8 water) {
+        if (id >= 16) revert InvalidCrop();
+        SeedTerms storage s = seeds[id];
+        if (s.water == 0) return (plan.crop(id), uint8(DEFAULT_WATER[id]));
+        return (s.spec, s.water);
+    }
+
+    function breedRule(uint8 id) public view returns (GenesisPlan.Breed memory spec, uint16 thirst, uint8 units) {
+        if (id >= 11) revert InvalidAnimal();
+        AnimalTerms storage b = livestock[id];
+        if (b.units == 0) return (plan.breed(id), plan.thirst(id), 1);
+        return (b.spec, b.thirst, b.units);
+    }
+
+    function planting(uint8 id, uint8 region) external view
+        returns (uint64 duration, uint8 water, uint8 factor, uint8 units)
+    {
+        GenesisPlan.Crop memory c;
+        (c, water) = cropRule(id);
+        if (region == 0) revert NoFarm();
+        factor = region == 1 ? c.plains : region == 2 ? c.coast : c.highlands;
+        if (factor == 0) revert WrongClimate();
+        return (uint64((uint256(c.baseBlocks) * factor + 9) / 10), water, factor, c.units);
+    }
+
+    struct PlantCare {
+        uint16 intervalBps;
+        uint16 damageBps;
+        uint16 deathBps;
+        uint8 tags;
+    }
+
+    struct FeedCare {
+        uint32 hungerBps;
+        uint32 deathBps;
+    }
+
+    struct Tier {
+        uint32 price;
+        uint16 wear;
+    }
+
+    mapping(uint8 => PlantCare) private growing;
+    mapping(uint8 => FeedCare) private feeding;
+    mapping(uint256 => uint16) private wear;
+    mapping(bool => mapping(uint8 => Tier)) private tiers;
+    uint16 private disposalBps = 500;
+    uint16 private lowerFee = 2;
+    uint16 private upperFee = 10;
+    uint32 private volume = FarmRules.TROUGH_CAPACITY;
+    uint16 private evaporation = 8;
+    uint32 public wellRecovery = FarmRules.REFILL_BLOCKS;
+    uint16 public encounterRate = 2000;
+    uint256 public starterGrant = 1_000 ether;
+
+    event CropCareSet(uint8 indexed id, uint64 indexed revision, uint16 intervalBps, uint16 damageBps, uint16 deathBps, uint8 tags);
+    event AnimalCareSet(uint8 indexed id, uint64 indexed revision, uint32 hungerBps, uint32 deathBps);
+    event DisposalRuleSet(uint64 indexed revision, uint16 bps, uint16 minFee, uint16 maxFee);
+    event TroughRuleSet(uint64 indexed revision, uint32 capacity, uint16 evaporation);
+    event WellRecoverySet(uint64 indexed revision, uint32 ticks);
+    event ActionWearSet(uint256 indexed tool, uint64 indexed revision, uint16 points);
+    event ExpansionSet(bool indexed pen, uint8 indexed index, uint64 indexed revision, uint256 cost, uint256 points);
+    event StarterGrantSet(uint64 indexed revision, uint256 amount);
+    event EncounterRateSet(uint64 indexed revision, uint16 bps);
+
+    function cropCare(uint8 id) public view returns (uint16 intervalBps, uint16 damageBps, uint16 deathBps, uint8 tags) {
+        if (id >= 16) revert InvalidCrop();
+        PlantCare memory r = growing[id];
+        if (r.intervalBps == 0) return (2500, 5000, 7500, plan.cropTags(id));
+        return (r.intervalBps, r.damageBps, r.deathBps, r.tags);
+    }
+
+    function setCropCare(uint8 id, uint16 intervalBps, uint16 damageBps, uint16 deathBps, uint8 tags, uint64 expectedRevision)
+        external checked(expectedRevision)
+    {
+        if (id >= 16 || intervalBps == 0 || intervalBps >= damageBps || damageBps >= deathBps ||
+            deathBps > 10000 || tags > 7) revert InvalidTerms();
+        growing[id] = PlantCare(intervalBps, damageBps, deathBps, tags);
+        emit CropCareSet(id, balanceRevision, intervalBps, damageBps, deathBps, tags);
+    }
+
+    function animalCare(uint8 id) public view returns (uint32 hungerBps, uint32 deathBps) {
+        if (id >= 11) revert InvalidAnimal();
+        FeedCare memory r = feeding[id];
+        if (r.hungerBps == 0) return (20000, 30000);
+        return (r.hungerBps, r.deathBps);
+    }
+
+    function setAnimalCare(uint8 id, uint32 hungerBps, uint32 deathBps, uint64 expectedRevision)
+        external checked(expectedRevision)
+    {
+        if (id >= 11 || hungerBps <= 10000 || hungerBps >= deathBps || deathBps > 100000) revert InvalidTerms();
+        feeding[id] = FeedCare(hungerBps, deathBps);
+        emit AnimalCareSet(id, balanceRevision, hungerBps, deathBps);
+    }
+
+    function disposalRule() external view returns (uint16 bps, uint16 minFee, uint16 maxFee) {
+        return (disposalBps, lowerFee, upperFee);
+    }
+
+    function disposal(uint256 price) external view returns (uint256) {
+        uint256 fee = price * disposalBps / 10000;
+        return fee < lowerFee ? lowerFee : fee > upperFee ? upperFee : fee;
+    }
+
+    function setDisposalRule(uint16 bps, uint16 minFee, uint16 maxFee, uint64 expectedRevision)
+        external checked(expectedRevision)
+    {
+        if (bps > 10000 || minFee > maxFee) revert InvalidTerms();
+        (disposalBps, lowerFee, upperFee) = (bps, minFee, maxFee);
+        emit DisposalRuleSet(balanceRevision, bps, minFee, maxFee);
+    }
+
+    function troughRule() external view returns (uint32 capacity, uint16 evaporationRate) {
+        return (volume, evaporation);
+    }
+
+    /// @dev A smaller trough must still support every configured breed in every permitted climate.
+    function setTroughRule(uint32 capacity, uint16 evaporationRate, uint64 expectedRevision)
+        external checked(expectedRevision)
+    {
+        if (capacity < 900 || capacity > 2_073_600 || evaporationRate < 8) revert InvalidTerms();
+        if (capacity < volume) {
+            for (uint8 i; i < 11; ++i) {
+                (GenesisPlan.Breed memory b, uint16 thirst,) = breedRule(i);
+                uint8 slow = b.plains > b.coast ? b.plains : b.coast;
+                if (b.highlands > slow) slow = b.highlands;
+                uint256 period = (uint256(b.blocks) * slow + 9) / 10;
+                if (period * 3 * thirst > uint256(capacity) * 4 / 5) revert InvalidTerms();
+            }
+        }
+        (volume, evaporation) = (capacity, evaporationRate);
+        emit TroughRuleSet(balanceRevision, capacity, evaporationRate);
+    }
+
+    function setWellRecovery(uint32 ticks, uint64 expectedRevision) external checked(expectedRevision) {
+        if (ticks < 900 || ticks > 1_944_000) revert InvalidTerms();
+        wellRecovery = ticks;
+        emit WellRecoverySet(balanceRevision, ticks);
+    }
+
+    function actionWear(uint256 tool) public view returns (uint16 points) {
+        if (tool != 7002 && tool != 7003 && tool != 7006) revert InvalidTerms();
+        points = wear[tool];
+        if (points == 0) points = 1;
+    }
+
+    function setActionWear(uint256 tool, uint16 points, uint64 expectedRevision) external checked(expectedRevision) {
+        if (tool != 7002 && tool != 7003 && tool != 7006) revert InvalidTerms();
+        if (points == 0 || points > home.talentLogic().durability(tool)) revert InvalidTerms();
+        wear[tool] = points;
+        emit ActionWearSet(tool, balanceRevision, points);
+    }
+
+    function expansion(bool pen, uint8 index) public view returns (uint256 cost, uint256 points) {
+        if (pen ? index >= 3 : (index == 0 || index >= 9)) revert InvalidTerms();
+        Tier memory t = tiers[pen][index];
+        if (t.wear != 0) return (uint256(t.price) * 1 ether, t.wear);
+        if (pen) return (uint256([uint16(350),1200,3200][index]) * 1 ether, 1);
+        cost = uint256([uint16(550),900,1400,2100,3000,4200,5600,7500][index - 1]) * 1 ether;
+        points = [uint8(5),10,15,20,25,30,40,55][index - 1];
+    }
+
+    function setExpansion(bool pen, uint8 index, uint256 cost, uint256 points, uint64 expectedRevision)
+        external checked(expectedRevision)
+    {
+        if (pen ? index >= 3 : (index == 0 || index >= 9)) revert InvalidTerms();
+        if (cost == 0 || cost > 1_000_000 ether || cost % 1 ether != 0 || points == 0 ||
+            points > home.talentLogic().durability(pen ? 7005 : 7004)) revert InvalidTerms();
+        tiers[pen][index] = Tier(uint32(cost / 1 ether), uint16(points));
+        emit ExpansionSet(pen, index, balanceRevision, cost, points);
+    }
+
+    /// @notice A durability edit cannot make a required action impossible.
+    function minimumDurability(uint256 tool) external view returns (uint256 floor) {
+        if (tool != 7004 && tool != 7005) return actionWear(tool);
+        bool pen = tool == 7005;
+        for (uint8 i = pen ? 0 : 1; i < (pen ? 3 : 9); ++i) {
+            (, uint256 points) = expansion(pen, i);
+            if (points > floor) floor = points;
+        }
+    }
+
+    function setStarterGrant(uint256 amount, uint64 expectedRevision) external checked(expectedRevision) {
+        if (amount > 1_000_000 ether || amount % 1 ether != 0) revert InvalidTerms();
+        starterGrant = amount;
+        emit StarterGrantSet(balanceRevision, amount);
+    }
+
+    function setEncounterRate(uint16 bps, uint64 expectedRevision) external checked(expectedRevision) {
+        if (bps > 10000) revert InvalidTerms();
+        encounterRate = bps;
+        emit EncounterRateSet(balanceRevision, bps);
+    }
+
+    function _region(uint256 base, uint8 factor, uint256 thirst, uint256 capacity) private pure {
+        if (factor == 0) return;
+        uint256 ticks = (base * factor + 9) / 10;
+        if (ticks < 900 || ticks > 324_000 || ticks * 3 * thirst > capacity * 4 / 5) {
+            revert InvalidTerms();
+        }
+    }
+
+    function setCropRule(uint8 id, GenesisPlan.Crop calldata spec, uint8 water, uint64 expectedRevision)
+        external checked(expectedRevision)
+    {
+        if (id >= 16) revert InvalidCrop();
+        GenesisPlan.Crop memory initial = plan.crop(id);
+        if (spec.buyback != initial.buyback || spec.seedCost < 5 || spec.units == 0 || water == 0 || water > 3) {
+            revert InvalidTerms();
+        }
+        if ((spec.plains | spec.coast | spec.highlands) == 0) revert InvalidTerms();
+        _region(spec.baseBlocks, spec.plains, 0, volume);
+        _region(spec.baseBlocks, spec.coast, 0, volume);
+        _region(spec.baseBlocks, spec.highlands, 0, volume);
+        seeds[id] = SeedTerms(spec, water);
+        emit CropRuleChanged(id, balanceRevision, spec, water);
+    }
+
+    function setBreedRule(uint8 id, GenesisPlan.Breed calldata spec, uint16 thirst, uint8 units, uint64 expectedRevision)
+        external checked(expectedRevision)
+    {
+        if (id >= 11) revert InvalidAnimal();
+        GenesisPlan.Breed memory initial = plan.breed(id);
+        if (spec.feedHours != initial.feedHours || spec.cost < 5 || spec.food >= 16 || spec.amount == 0
+            || units == 0 || units > 20 || thirst < 8) revert InvalidTerms();
+        if ((spec.plains | spec.coast | spec.highlands) == 0) revert InvalidTerms();
+        _region(spec.blocks, spec.plains, thirst, volume);
+        _region(spec.blocks, spec.coast, thirst, volume);
+        _region(spec.blocks, spec.highlands, thirst, volume);
+        livestock[id] = AnimalTerms(spec, thirst, units);
+        emit BreedRuleChanged(id, balanceRevision, spec, thirst, units);
+    }
+}
+
+/// @notice Isolates the tuning bytecode from Homestead's creation code.
+/// Only the instance returned to a home's constructor is ever used by that home.
+contract BalanceFactory {
+    TestDollar public immutable mockUSDC = new TestDollar(true);
+    TestDollar public immutable mockUSDT = new TestDollar(false);
+
+    function create(GenesisPlan plan) external returns (FarmBalance) {
+        return new FarmBalance(plan, msg.sender);
+    }
+}

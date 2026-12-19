@@ -1,0 +1,29 @@
+{
+  "name": "blockshire-contracts",
+  "private": true,
+  "scripts": {
+    "build": "forge build",
+    "check:contracts": "node scripts/check-contracts.mjs",
+    "test": "forge test -vv",
+    "demo": "forge script script/GenesisDemo.s.sol:GenesisDemo -vvv",
+    "demo:mythic": "forge test --match-test testGaiaDragonFromTwoThousandHarvestsToVoidBoost -vv",
+    "demo:market": "forge test --match-test testWhitePaperWheatTrade -vv",
+    "demo:trade": "forge test --match-test testMarketFromFrostFlowersToDragonSettlement -vv",
+    "deps:vrf": "node scripts/vrf-deps.mjs",
+    "prebuild": "node scripts/vrf-deps.mjs",
+    "pretest": "node scripts/vrf-deps.mjs",
+    "chain": "mkdir -p .anvil && anvil --silent --host 127.0.0.1 --chain-id 31337 --state .anvil/state.json --state-interval 10",
+    "round": "node scripts/round.mjs",
+    "test:rounds": "npm run build && node --test scripts/rounds.test.mjs",
+    "kit": "node scripts/browser-kit.mjs",
+    "admin:build": "npm run build && node admin/build.mjs",
+    "admin:serve": "python3 -m http.server 18766 --bind 127.0.0.1 --directory deployments/admin",
+    "admin:test": "npm run build && node --test admin/*.test.mjs"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "5.4.0"
+  },
+  "devDependencies": {
+    "ethers": "6.17.0"
+  }
+}

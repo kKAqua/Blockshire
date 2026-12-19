@@ -1,0 +1,286 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.30;
+
+import {IBoard} from "./IRoundAccess.sol";
+
+import {RoundPolicy} from "./RoundPolicy.sol";
+
+import {Homestead} from "./Homestead.sol";
+import {Admission} from "./Admission.sol";
+import {AssetRegistry} from "./AssetRegistry.sol";
+import {Traits} from "./Traits.sol";
+import {Metadata} from "./Metadata.sol";
+import {GenesisCharacters, PropertyCollection} from "./GenesisAssets.sol";
+
+/// @dev Adapter must return the result asynchronously to the caller's fulfill method.
+interface IRandomSource {
+    function request(uint256 requestId) external;
+    function requestFounder(uint256 requestId) external;
+}
+
+contract Genesis is Admission, Metadata {
+    enum Category {
+        Character,
+        House,
+        Farm
+    }
+    enum State {
+        Locked,
+        Available,
+        Pending,
+        Fulfilled,
+        Minted
+    }
+
+    struct Draw {
+        address player;
+        Category category;
+        State state;
+        bool received;
+        uint256 word;
+        uint256 tokenId;
+    }
+
+    Homestead public homestead;
+    RoundPolicy public policy;
+    address public npcBoard;
+    event RoundConfigured(address indexed policy, address indexed board);
+
+    function configureRound(address policy_, address board_) external onlyOwner {
+        if (
+            address(policy) != address(0) || attributes.controller() == address(0)
+                || RoundPolicy(policy_).game() != address(this) || IBoard(board_).game() != address(this)
+                || policy_ == board_
+        ) revert InvalidHomestead();
+        policy = RoundPolicy(policy_);
+        npcBoard = board_;
+        seed.fundBuybacks(homestead.shop());
+        emit RoundConfigured(policy_, board_);
+    }
+
+    function playTime() external view returns (uint256) {
+        return address(policy) == address(0) ? block.number : policy.gameTick();
+    }
+
+    function checkOpen(uint8 module) public view override {
+        if (address(policy) != address(0)) policy.checkOpen(module);
+    }
+
+    function requireService(uint256 npcId, uint8 category, uint8 action) external view {
+        if (npcBoard != address(0)) IBoard(npcBoard).requireService(npcId, category, action);
+    }
+
+    IRandomSource public immutable source;
+    GenesisCharacters public characters;
+    PropertyCollection public houses;
+    PropertyCollection public farms;
+
+    mapping(address => mapping(Category => uint256)) public requestOf;
+    mapping(uint256 => Draw) public draws;
+    uint256 public requestCount;
+    uint256 public assigned;
+    uint256[13] private characterQueue;
+    uint256 private queued;
+    uint8[13] private pool;
+
+    error Unavailable();
+    error InvalidHomestead();
+    event HomesteadLinked(address indexed home);
+    error UnauthorizedSource();
+    error InvalidCallback();
+    error NotReady();
+
+    event Requested(address indexed player, Category indexed category, uint256 indexed requestId);
+    event Received(uint256 indexed requestId);
+    event Resolved(uint256 indexed requestId, uint256 tokenId);
+    event Claimed(uint256 indexed requestId, address indexed player, uint256 tokenId);
+
+    constructor(address admin, IRandomSource randomSource)
+        Admission(admin, address(randomSource))
+    {
+        if (address(randomSource).code.length == 0) revert UnauthorizedSource();
+        source = randomSource;
+        for (uint8 i; i < CAPACITY; ++i) {
+            pool[i] = i;
+        }
+    }
+
+    /// @notice Publish exactly the full draft reviewed by the owner. No factory defaults.
+    function finalizeGenesis(bytes32 expected) external onlyOwner {
+        seed.plan().finalize(expected);
+        attributes.bootstrap(seed.plan());
+        _createEngine(address(source));
+    }
+
+    /// @notice Split creation keeps both initcodes within the EVM limit. One immutable link per round.
+    function linkHomestead(Homestead home) external onlyOwner {
+        if (
+            !seed.plan().finalized() || address(homestead) != address(0) || address(home).code.length == 0
+                || address(home.admission()) != address(this) || address(home.currency()) != address(seed)
+                || home.shop() != address(treasury) || home.owner() != owner()
+        ) revert InvalidHomestead();
+        homestead = home;
+        characters = home.characters();
+        houses = home.houses();
+        farms = home.farms();
+        emit HomesteadLinked(address(home));
+    }
+
+    function _registry() internal view override returns (Homestead) {
+        return homestead;
+    }
+
+    function _checkEditor() internal view override {
+        _checkOwner();
+    }
+
+    function _requireSetup() internal view virtual override {
+        if (npcBoard == address(0)) revert InvalidHomestead();
+    }
+    uint256 public administrativeFounders;
+
+    function seatsLeft() public view returns (uint256) {
+        return CAPACITY - queued - administrativeFounders;
+    }
+
+    /// @dev No administrator can take a pending or already assigned result.
+    function issueStockFounder(uint256 id) external nonReentrant {
+        if (msg.sender != attributes.controller() || assigned != queued || id >= CAPACITY) revert Unavailable();
+        uint256 n = seatsLeft();
+        for (uint256 i; i < n; ++i) {
+            if (pool[i] == id) {
+                pool[i] = pool[n - 1];
+                ++administrativeFounders;
+                homestead.issueFounder(attributes.inventory(), id);
+                return;
+            }
+        }
+        revert Unavailable();
+    }
+
+    function status(address player, Category category) public view returns (State) {
+        if (!active[player]) return State.Locked;
+        uint256 id = requestOf[player][category];
+        return id == 0 ? _availability(category) : draws[id].state;
+    }
+
+    function _availability(Category category) private view returns (State) {
+        if (category == Category.Character) {
+            if (seatsLeft() == 0) return State.Locked;
+        } else if (attributes.controller() != address(0)) {
+            (,, uint256 available) = attributes.genesisAvailability(Traits.Category(uint8(category)));
+            if (available == 0) return State.Locked;
+        }
+        return State.Available;
+    }
+
+    function requestDraw(Category category) external nonReentrant returns (uint256 id) {
+        if (address(homestead) == address(0) || status(msg.sender, category) != State.Available) revert Unavailable();
+        return _request(category);
+    }
+
+    /// @notice Repeat a completed owner draw using the same finite player pool.
+    /// @dev The first draw requires activation. Never replace an undelivered result.
+    function requestAdminDraw(Category category) external onlyOwner nonReentrant returns (uint256 id) {
+        if (status(msg.sender, category) != State.Minted || _availability(category) != State.Available) {
+            revert Unavailable();
+        }
+        return _request(category);
+    }
+
+    function _request(Category category) private returns (uint256 id) {
+        checkOpen(2);
+        if (category != Category.Character && attributes.controller() != address(0)) {
+            attributes.book(Traits.Category(uint8(category)));
+        }
+        id = ++requestCount;
+        requestOf[msg.sender][category] = id;
+        draws[id] = Draw(msg.sender, category, State.Pending, false, 0, 0);
+        if (category == Category.Character) characterQueue[queued++] = id;
+        emit Requested(msg.sender, category, id);
+        if (category == Category.Character) source.requestFounder(id);
+        else source.request(id);
+    }
+
+    /// @notice Store randomness separately from all ERC receiver calls.
+    function fulfill(uint256 id, uint256 word) external nonReentrant {
+        if (msg.sender != address(source)) revert UnauthorizedSource();
+        Draw storage draw = draws[id];
+        if (draw.state != State.Pending || draw.received) revert InvalidCallback();
+        draw.received = true;
+        emit Received(id);
+        if (draw.category == Category.Character) {
+            draw.word = word;
+            if (attributes.controller() != address(0)) _settleCharacters();
+            return;
+        }
+        uint256 propertyId = attributes.reserveDraw(Traits.Category(uint8(draw.category)), 1, word);
+        _resolve(id, propertyId);
+    }
+
+    /// @notice Permissionless, bounded to 13 entries, strictly in request order.
+    function settleCharacters() external nonReentrant {
+        _settleCharacters();
+    }
+
+    function _settleCharacters() private {
+        while (assigned < queued) {
+            uint256 id = characterQueue[assigned];
+            Draw storage draw = draws[id];
+            if (!draw.received) break;
+            uint256 remaining = CAPACITY - assigned - administrativeFounders;
+            uint256 index = draw.word % remaining;
+            uint256 founder = pool[index];
+            pool[index] = pool[remaining - 1];
+            assigned++;
+            _resolve(id, founder);
+        }
+    }
+
+    function _resolve(uint256 id, uint256 tokenId) private {
+        Draw storage draw = draws[id];
+        draw.tokenId = tokenId;
+        draw.state = State.Fulfilled;
+        emit Resolved(id, tokenId);
+        if (attributes.controller() == address(0)) return;
+        // Keep enough gas to lock every remaining result even on reverse callbacks.
+        uint256 reserve = draw.category == Category.Character ? (queued - assigned) * 42_000 + 40_000 : 40_000;
+        if (gasleft() > reserve + 140_000) {
+            uint256 stipend = gasleft() - reserve - 8000;
+            if (stipend > 290_000) stipend = 290_000;
+            try this.deliverAutomatic{gas: stipend}(draw.player, draw.category) {
+                return;
+            } catch {}
+        }
+        emit DeliveryDeferred(id, draw.player);
+    }
+    event DeliveryDeferred(uint256 indexed requestId, address indexed player);
+
+    /// @dev A receiver rejection undoes only the isolated mint, never the recorded draw.
+    function deliverAutomatic(address player, Category category) external {
+        if (msg.sender != address(this)) revert UnauthorizedSource();
+        _deliver(player, category);
+    }
+
+    function claim(Category category) external nonReentrant {
+        _deliver(msg.sender, category);
+    }
+
+    /// @notice Finish a fulfilled but unclaimed result for the original applicant only.
+    function deliverReserved(address player, Category category) external onlyOwner nonReentrant {
+        _deliver(player, category);
+    }
+
+    function _deliver(address player, Category category) private {
+        uint256 id = requestOf[player][category];
+        Draw storage draw = draws[id];
+        if (draw.state != State.Fulfilled) revert NotReady();
+        draw.state = State.Minted;
+        if (category == Category.Character) {
+            homestead.issueFounder(player, draw.tokenId);
+        } else {
+            homestead.issueProperty(player, AssetRegistry.Kind(uint8(category)), draw.tokenId);
+        }
+        emit Claimed(id, player, draw.tokenId);
+    }
+}

@@ -13,6 +13,13 @@
 | Ver. 001 | 原版游戏和部署记录保留 | [合约](contracts/ver-001/) · [部署记录](deployments/84532/qa-001/) · [ABI](deployments/84532/qa-001/abi.json) |
 | Ver. 002 RC1 | Base Sepolia · 1× 已部署，21 笔交易已确认 | [部署记录](deployments/84532/qa-002/) · [合约](contracts/ver-002/) · [NPC、工具与委托](contracts/ver-002/RC1.zh-CN.md) · [配置](contracts/ver-002/config/) |
 | Ver. 003 RC5 | Base Sepolia · 初始 10×，12 笔交易，18 项核验通过 | [部署记录](deployments/84532/ver-003-rc5/) · [合约](contracts/ver-003/) · [游戏规则](docs/ver-003/) |
+| Ver. 004 RC1 | 候选版 · 待部署 | [商店规则](docs/ver-004/#store) · [合约](contracts/ver-004/) · [Editor 演练](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) |
+
+### Ver. 004 RC1 · 官方商店回购与库存
+
+官方回购的农作物和畜产品自动入库并上架。家园管理员可销毁商店库存，优先扣未上架的部分。目标为 Base Sepolia，初始倍率 10×。在新合约部署和核验前，使用 [Editor](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) 的 **Play scene → Practice → Try shop restocking** 练习卖出和买回。旧版账户、余额与进度保留在原合约。
+
+[游戏规则](docs/ver-004/) · [客户端](frontend/ver-004/) · [管理台沙盒](https://kkaqua.github.io/Blockshire/ver-004/#nfts) · [部署准备](https://kkaqua.github.io/Blockshire/ver-004/deploy/) · [部署手册](contracts/ver-004/ROUNDS.md)
 
 ### Ver. 003 RC5 · 当前测试版
 
@@ -30,16 +37,16 @@
 
 ## 制作与上线
 
-[场景制作](https://kkaqua.github.io/Blockshire/editor/) → [Ver. 003 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play) → [定稿核对](https://kkaqua.github.io/Blockshire/editor/?view=review)。Ver. 003 是前端制作基线。公开客户端只读取定稿，练习和链上游戏均不会加载本机草稿。[查看发布流程](frontend/ver-003/#editor)。
+[场景制作](https://kkaqua.github.io/Blockshire/editor/?version=004) → [Ver. 004 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) → [定稿核对](https://kkaqua.github.io/Blockshire/editor/?view=review&version=004)。Ver. 004 沿用 Ver. 003 已定稿的场景和 NFT 素材。公开客户端只读取定稿，练习和链上游戏均不会加载本机草稿。[查看发布流程](frontend/ver-004/#editor)。
 
-维护者可查看[合约模块索引](contracts/ver-003/src/)和[部署记录校验流程](contracts/ver-003/scripts/IMPORT.md)。旧版入口、部署记录和玩家进度独立保留。
+维护者可查看[合约模块索引](contracts/ver-004/src/)和[部署记录校验流程](contracts/ver-004/scripts/IMPORT.md)。旧版入口、部署记录和玩家进度独立保留。
 
 ## 从这里开始
 
 | 想做什么 | 目录 | 常用入口 |
 | --- | --- | --- |
-| 修改规则或测试合约 | [contracts/](contracts/) | [版本对照](contracts/README.md) · [Ver. 003 测试](contracts/ver-003/test/) · [Ver. 002 测试](contracts/ver-002/test/) |
-| 开发游戏 UI 和交互 | [frontend/](frontend/) | [Ver. 003 客户端](frontend/ver-003/) · [Ver. 002 客户端](frontend/ver-002/) · [原版交互](frontend/web/src/) · [游戏素材](frontend/web/art/) · [场景图鉴](frontend/ARTWORK.md) |
+| 修改规则或测试合约 | [contracts/](contracts/) | [版本对照](contracts/README.md) · [Ver. 004 测试](contracts/ver-004/test/) · [Ver. 003 测试](contracts/ver-003/test/) · [Ver. 002 测试](contracts/ver-002/test/) |
+| 开发游戏 UI 和交互 | [frontend/](frontend/) | [Ver. 004 客户端](frontend/ver-004/) · [Ver. 003 客户端](frontend/ver-003/) · [Ver. 002 客户端](frontend/ver-002/) · [原版交互](frontend/web/src/) · [游戏素材](frontend/web/art/) · [场景图鉴](frontend/ARTWORK.md) |
 | 管理 NFT、组件和元数据 | [nft/](nft/) | [创世角色](nft/ver-002/characters/genesis/) · [组件](nft/components/) · [元数据](nft/ver-002/metadata/) |
 | 维护工具箱 | [tools/](tools/) | [场景编辑器](tools/editor/) · [NFT Studio](tools/toolbox/studio/) · [运营后台](tools/toolbox/admin/) |
 | 核对链上版本 | [deployments/](deployments/) | [Ver. 003 实测清单](deployments/84532/ver-003-rc5/manifest.json) · [Ver. 002 实测清单](deployments/84532/qa-002/manifest.json) · [Ver. 001 原游戏清单](deployments/84532/current.json) |
@@ -53,7 +60,8 @@
 ```sh
 node scripts/check-repository.mjs
 node frontend/ver-003/tests/design-build.mjs --check
-node --test contracts/growth.test.mjs frontend/tests/*.test.mjs frontend/ver-002/tests/*.test.mjs frontend/ver-003/tests/*.test.mjs
+node frontend/ver-004/tests/design-build.mjs --check
+node --test contracts/growth.test.mjs frontend/tests/*.test.mjs frontend/ver-002/tests/*.test.mjs frontend/ver-003/tests/*.test.mjs frontend/ver-004/tests/*.test.mjs
 ```
 
 [前端预览](frontend/README.md) · [工具箱本地启动](tools/README.md) · [NFT 离线校验](nft/README.md) · [合约构建与测试](contracts/README.md)

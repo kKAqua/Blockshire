@@ -1,0 +1,82 @@
+/* Use the title's stone and crop artwork in both the practice and live builds. */
+#splash .edition{display:flex;align-items:center;justify-content:center;gap:.52em;transform:translateY(-6%);font:600 clamp(16px,2.9svh,27px)/1.1 var(--pixel);color:#ffe691;text-shadow:0 2px #422821,2px 0 #422821,-2px 0 #422821,0 -2px #422821,0 4px #27141a;letter-spacing:.09em}
+.edition img{image-rendering:pixelated;object-fit:contain;width:1.52em;height:1.52em;filter:drop-shadow(0 2px #40261e)}
+.edition:after,.edition:before{content:"";width:min(5vw,60px);height:3px;background:#ffdb83;box-shadow:0 2px #633c29}
+#splash footer a{pointer-events:auto;color:inherit;text-decoration:none}
+#splash footer a:hover{text-decoration:underline}
+#splash .menu .book{position:absolute;left:17px}
+#splash #play img{margin:0}
+#splash .menu{top:62%}
+#splash .menu button{padding-inline:43px}
+#splash .menu button:is(:hover,:focus-visible){z-index:1}
+#dock .wood{border-radius:5px;gap:6px;background:linear-gradient(#316552 52%,#265441 52%);box-shadow:inset 0 0 0 2px #75a575,0 3px #193831,0 5px #152c26}
+#dock .wood:hover{background:#497d51}
+#dock .wood[data-open=journal]{color:#fff6c4;background:linear-gradient(#99603c 52%,#814328 52%);box-shadow:inset 0 0 0 2px #e3a863,0 3px #543324,0 5px #2f231e}
+#dock .wood img{width:22px;height:22px}
+#dock .wood[data-work]:after{content:attr(data-work);font:600 14px/1.1 var(--pixel);color:#492812;background:#ffdc79;border:2px solid #4d2719;position:absolute;top:-10px;right:-6px;padding:1px 5px;border-radius:5px;text-shadow:none}
+#dock .wood{position:relative}
+#hud .glass{border-radius:5px}
+#hud #user{font-family:var(--pixel)}
+#hud #sync.practice-time{font:600 15px/1.1 var(--pixel);display:flex;color:#ffe298}
+#panel[data-section=journal] .stack{gap:16px}
+.log-lead{display:grid;gap:4px}
+.log-lead strong{font:600 20px/1.3 var(--pixel);color:#ffe6a4}
+.log-layout{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.log-page{display:grid;grid-template-rows:auto 1fr auto;gap:9px;min-width:0}
+.log-grid,.log-pens{display:grid;gap:7px;grid-template-rows:repeat(3,1fr)}
+.log-grid{grid-template-columns:repeat(3,1fr)}
+.log-cell{display:flex;flex-direction:column;align-items:center;position:relative;background:#265745;border:2px solid #548566;box-shadow:inset 0 -3px #112f29,0 2px #091f1e;color:#fff4c8;gap:3px;padding:7px 3px;min-width:0;min-height:74px;font:500 15px/1.1 var(--pixel)}
+.log-cell[data-state=next]{background:#6b452e;border-color:#dea45e}
+.log-cell[data-state=locked]{background:#112f2d;color:#a8bdab;border-color:#34584a}
+.log-cell[data-state=ready]{background:#536932;color:#fff2a8;border-color:#f1cd75}
+.log-cell[data-state=urgent]{background:#793f34;border-color:#f2a373}
+.log-lock{display:block;height:15px;width:18px;background:#79948b;box-shadow:0 2px #394c43;position:relative;margin:15px auto 6px}
+.log-lock:before{content:"";position:absolute;left:3px;top:-8px;border:3px solid #79948b;width:6px;height:8px}
+.log-lock:after{content:"";position:absolute;left:7px;top:4px;background:#284039;width:4px;height:7px}
+#body .log-cell img{height:36px;width:36px;object-fit:contain}
+.log-grid .log-index{position:absolute;left:6px;top:5px;font-size:13px;color:#ecefc7}
+.log-pens .log-cell{display:grid;grid-template-columns:44px 1fr 1fr;grid-template-rows:auto auto;padding:8px 12px;text-align:left}
+.log-pens .log-cell img,.log-pens .log-lock{grid-column:1;grid-row:1/3;justify-self:center}
+.log-pens .log-index{font-size:18px;grid-column:2/4}
+.log-pens strong{grid-column:2/4}
+.log-pens .log-cell small{position:absolute;right:12px;top:13px;font-size:12px}
+#body .study-strip{display:flex;gap:12px;align-items:center;padding:12px;background:#0e302a;border:1px solid #4a7058;border-radius:8px}
+#body .study-strip img{width:44px;height:44px}
+.study-strip>div{flex:1;min-width:0}
+.study-strip p,.study-strip small{display:block}
+#body .study-strip p{font-size:14px;color:#d1e6cf}
+.study-strip .actions{flex-shrink:1}
+#body .study-tools{display:flex;gap:9px;align-items:center;justify-content:center}
+#body .study-tools img{width:clamp(30px,10vw,60px);height:52px}
+.study-controls{display:flex;gap:9px;flex-wrap:wrap}
+.study-controls button{flex:1;min-width:120px}
+.study-info{color:#b6dfc3;font-size:13px}
+#hud #money{white-space:nowrap}
+#hud .practice-day{color:#ffdc85}
+#body .study-note{font-size:14px;color:#ffe3a2}
+.study-bar{height:12px;border:2px solid #082923;border-radius:3px;overflow:hidden;background:#082923}
+.study-bar div{height:100%;background:linear-gradient(#bbdf66 50%,#87b944 50%)}
+.study-bar.water div{background:linear-gradient(#9ce4ef 50%,#539fc9 50%)}
+#panel .study-result{background:#293e2b;border-left:3px solid #ede08d;color:#ffeb9d;padding:7px 10px;font-size:14px}
+@media(max-width:860px){
+ #dock .wood{padding-inline:10px}
+ #dock .wood img{display:none}
+}
+@media(max-width:660px){
+ .log-layout{grid-template-columns:1fr;gap:14px}
+ .log-grid .log-cell{min-height:61px;font-size:14px}
+ #body .log-grid .log-cell img{height:28px;width:28px}
+ .log-pens .log-cell{min-height:48px;display:flex;flex-direction:row;gap:12px;justify-content:start}
+ .log-pens .log-cell small{margin-left:auto;position:static}
+ #body .study-strip{flex-wrap:wrap}
+ #body .study-strip>div{flex-basis:65%}
+ #dock .wood{gap:2px;padding:5px clamp(3px,1.25vw,9px);font-size:clamp(12px,3.4vw,15px)}
+ #dock [data-open=help]{display:none}
+ #dock .book{display:none}
+ #hud #sync.practice-time{display:none}
+}
+@media(max-height:520px){#splash .edition{font-size:14px}#splash .menu{top:62%}}
+@media(max-height:350px){#splash .edition{display:none}#splash .menu{top:61%}}
+.practice-tip{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 64px);left:max(12px,env(safe-area-inset-left));z-index:2;border:2px solid #2f201b;background:#513321ed;color:#ffe6a1;box-shadow:inset 0 0 0 2px #a57743,0 3px #1c171864;font:600 15px/1.15 var(--pixel);border-radius:4px;padding:8px 14px}
+@media(max-width:680px){.practice-tip{top:calc(max(10px,env(safe-area-inset-top)) + 68px);left:6px;font-size:13px;min-height:33px}}
+@media(max-height:480px){.practice-tip{display:none}}

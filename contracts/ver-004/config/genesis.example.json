@@ -1,0 +1,805 @@
+{
+  "races": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+  ],
+  "characters": [
+    {
+      "growth": 500,
+      "firstWater": 0,
+      "fertilize": 0,
+      "coastGrowth": 0,
+      "taming": 0,
+      "petAmplifier": 0
+    },
+    {
+      "growth": 0,
+      "firstWater": 2000,
+      "fertilize": 0,
+      "coastGrowth": 0,
+      "taming": 0,
+      "petAmplifier": 0
+    },
+    {
+      "growth": 0,
+      "firstWater": 0,
+      "fertilize": 0,
+      "coastGrowth": 0,
+      "taming": 0,
+      "petAmplifier": 0
+    },
+    {
+      "growth": 0,
+      "firstWater": 0,
+      "fertilize": 0,
+      "coastGrowth": 0,
+      "taming": 0,
+      "petAmplifier": 0
+    },
+    {
+      "growth": 0,
+      "firstWater": 0,
+      "fertilize": 0,
+      "coastGrowth": 0,
+      "taming": 0,
+      "petAmplifier": 0
+    },
+    {
+      "growth": 0,
+      "firstWater": 0,
+      "fertilize": 0,
+      "coastGrowth": 0,
+      "taming": 0,
+      "petAmplifier": 0
+    },
+    {
+      "growth": 0,
+      "firstWater": 0,
+      "fertilize": 2000,
+      "coastGrowth": 0,
+      "taming": 0,
+      "petAmplifier": 0
+    },
+    {
+      "growth": 0,
+      "firstWater": 0,
+      "fertilize": 0,
+      "coastGrowth": 1200,
+      "taming": 0,
+      "petAmplifier": 0
+    },
+    {
+      "growth": 0,
+      "firstWater": 0,
+      "fertilize": 0,
+      "coastGrowth": 0,
+      "taming": 1500,
+      "petAmplifier": 0
+    },
+    {
+      "growth": 0,
+      "firstWater": 0,
+      "fertilize": 0,
+      "coastGrowth": 0,
+      "taming": 0,
+      "petAmplifier": 0
+    },
+    {
+      "growth": 0,
+      "firstWater": 0,
+      "fertilize": 0,
+      "coastGrowth": 0,
+      "taming": 0,
+      "petAmplifier": 0
+    },
+    {
+      "growth": 0,
+      "firstWater": 0,
+      "fertilize": 0,
+      "coastGrowth": 0,
+      "taming": 0,
+      "petAmplifier": 0
+    },
+    {
+      "growth": 0,
+      "firstWater": 0,
+      "fertilize": 0,
+      "coastGrowth": 0,
+      "taming": 0,
+      "petAmplifier": 1000
+    }
+  ],
+  "houses": [
+    {
+      "growth": 0,
+      "firstWater": 0,
+      "fertilize": 0,
+      "coastGrowth": 0,
+      "taming": 0,
+      "petAmplifier": 0
+    },
+    {
+      "growth": 0,
+      "firstWater": 0,
+      "fertilize": 0,
+      "coastGrowth": 0,
+      "taming": 0,
+      "petAmplifier": 0
+    },
+    {
+      "growth": 0,
+      "firstWater": 0,
+      "fertilize": 0,
+      "coastGrowth": 0,
+      "taming": 0,
+      "petAmplifier": 0
+    }
+  ],
+  "farms": [
+    {
+      "growth": 0,
+      "firstWater": 0,
+      "fertilize": 0,
+      "coastGrowth": 0,
+      "taming": 0,
+      "petAmplifier": 0
+    },
+    {
+      "growth": 0,
+      "firstWater": 0,
+      "fertilize": 0,
+      "coastGrowth": 0,
+      "taming": 0,
+      "petAmplifier": 0
+    },
+    {
+      "growth": 0,
+      "firstWater": 0,
+      "fertilize": 0,
+      "coastGrowth": 0,
+      "taming": 0,
+      "petAmplifier": 0
+    }
+  ],
+  "climates": [
+    1,
+    2,
+    3
+  ],
+  "petGrowth": [
+    300,
+    600,
+    1000,
+    1500,
+    2500,
+    300,
+    600,
+    1000,
+    1500,
+    2500,
+    300,
+    600,
+    1000,
+    1500,
+    2500
+  ],
+  "crops": [
+    {
+      "baseBlocks": 2250,
+      "seedCost": 5,
+      "buyback": 4,
+      "units": 4,
+      "plains": 8,
+      "coast": 10,
+      "highlands": 15
+    },
+    {
+      "baseBlocks": 3375,
+      "seedCost": 8,
+      "buyback": 6,
+      "units": 4,
+      "plains": 8,
+      "coast": 15,
+      "highlands": 10
+    },
+    {
+      "baseBlocks": 4500,
+      "seedCost": 12,
+      "buyback": 7,
+      "units": 5,
+      "plains": 10,
+      "coast": 15,
+      "highlands": 8
+    },
+    {
+      "baseBlocks": 5625,
+      "seedCost": 17,
+      "buyback": 9,
+      "units": 5,
+      "plains": 8,
+      "coast": 10,
+      "highlands": 15
+    },
+    {
+      "baseBlocks": 6750,
+      "seedCost": 16,
+      "buyback": 8,
+      "units": 6,
+      "plains": 8,
+      "coast": 10,
+      "highlands": 15
+    },
+    {
+      "baseBlocks": 11250,
+      "seedCost": 39,
+      "buyback": 25,
+      "units": 4,
+      "plains": 10,
+      "coast": 15,
+      "highlands": 8
+    },
+    {
+      "baseBlocks": 9000,
+      "seedCost": 27,
+      "buyback": 11,
+      "units": 7,
+      "plains": 10,
+      "coast": 10,
+      "highlands": 8
+    },
+    {
+      "baseBlocks": 3375,
+      "seedCost": 7,
+      "buyback": 5,
+      "units": 5,
+      "plains": 10,
+      "coast": 8,
+      "highlands": 0
+    },
+    {
+      "baseBlocks": 5625,
+      "seedCost": 13,
+      "buyback": 9,
+      "units": 5,
+      "plains": 15,
+      "coast": 8,
+      "highlands": 0
+    },
+    {
+      "baseBlocks": 11250,
+      "seedCost": 29,
+      "buyback": 18,
+      "units": 5,
+      "plains": 15,
+      "coast": 8,
+      "highlands": 0
+    },
+    {
+      "baseBlocks": 27000,
+      "seedCost": 99,
+      "buyback": 42,
+      "units": 6,
+      "plains": 0,
+      "coast": 8,
+      "highlands": 0
+    },
+    {
+      "baseBlocks": 18000,
+      "seedCost": 55,
+      "buyback": 26,
+      "units": 6,
+      "plains": 15,
+      "coast": 8,
+      "highlands": 0
+    },
+    {
+      "baseBlocks": 6750,
+      "seedCost": 15,
+      "buyback": 8,
+      "units": 6,
+      "plains": 10,
+      "coast": 15,
+      "highlands": 8
+    },
+    {
+      "baseBlocks": 11250,
+      "seedCost": 43,
+      "buyback": 20,
+      "units": 5,
+      "plains": 15,
+      "coast": 0,
+      "highlands": 8
+    },
+    {
+      "baseBlocks": 22500,
+      "seedCost": 100,
+      "buyback": 37,
+      "units": 6,
+      "plains": 0,
+      "coast": 0,
+      "highlands": 8
+    },
+    {
+      "baseBlocks": 22500,
+      "seedCost": 81,
+      "buyback": 34,
+      "units": 6,
+      "plains": 8,
+      "coast": 0,
+      "highlands": 0
+    }
+  ],
+  "breeds": [
+    {
+      "cost": 45,
+      "blocks": 2250,
+      "food": 0,
+      "amount": 1,
+      "plains": 8,
+      "coast": 8,
+      "highlands": 10,
+      "feedHours": 0
+    },
+    {
+      "cost": 165,
+      "blocks": 6750,
+      "food": 4,
+      "amount": 2,
+      "plains": 8,
+      "coast": 10,
+      "highlands": 10,
+      "feedHours": 0
+    },
+    {
+      "cost": 105,
+      "blocks": 4500,
+      "food": 0,
+      "amount": 2,
+      "plains": 10,
+      "coast": 15,
+      "highlands": 8,
+      "feedHours": 0
+    },
+    {
+      "cost": 95,
+      "blocks": 4500,
+      "food": 2,
+      "amount": 2,
+      "plains": 8,
+      "coast": 10,
+      "highlands": 15,
+      "feedHours": 0
+    },
+    {
+      "cost": 55,
+      "blocks": 2250,
+      "food": 0,
+      "amount": 1,
+      "plains": 10,
+      "coast": 8,
+      "highlands": 15,
+      "feedHours": 0
+    },
+    {
+      "cost": 125,
+      "blocks": 4500,
+      "food": 6,
+      "amount": 1,
+      "plains": 8,
+      "coast": 10,
+      "highlands": 0,
+      "feedHours": 0
+    },
+    {
+      "cost": 145,
+      "blocks": 4500,
+      "food": 4,
+      "amount": 2,
+      "plains": 15,
+      "coast": 8,
+      "highlands": 0,
+      "feedHours": 0
+    },
+    {
+      "cost": 185,
+      "blocks": 6750,
+      "food": 7,
+      "amount": 2,
+      "plains": 10,
+      "coast": 8,
+      "highlands": 0,
+      "feedHours": 0
+    },
+    {
+      "cost": 155,
+      "blocks": 5625,
+      "food": 1,
+      "amount": 2,
+      "plains": 10,
+      "coast": 0,
+      "highlands": 8,
+      "feedHours": 0
+    },
+    {
+      "cost": 200,
+      "blocks": 7875,
+      "food": 2,
+      "amount": 2,
+      "plains": 0,
+      "coast": 0,
+      "highlands": 8,
+      "feedHours": 0
+    },
+    {
+      "cost": 240,
+      "blocks": 9000,
+      "food": 12,
+      "amount": 2,
+      "plains": 0,
+      "coast": 0,
+      "highlands": 8,
+      "feedHours": 0
+    }
+  ],
+  "thirst": [
+    16,
+    40,
+    29,
+    33,
+    19,
+    8,
+    20,
+    40,
+    28,
+    39,
+    37
+  ],
+  "fertilizerBps": 2000,
+  "feedBps": 2000,
+  "wateringBps": 1000,
+  "can": {
+    "costBps": 100,
+    "uses": 3
+  },
+  "bucket": {
+    "costBps": 150,
+    "uses": 1
+  },
+  "special": [
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      1500,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      500,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      1000,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      1500,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      2000,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      2000,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1500
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  ],
+  "cropTags": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    4,
+    4,
+    6,
+    0
+  ]
+}

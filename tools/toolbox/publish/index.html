@@ -30,7 +30,7 @@ output{color:#1e5747}
 <header><strong>BlockShire · 工具箱</strong><a target="_blank" rel="noopener" href="../">工具箱首页</a><a target="_blank" rel="noopener" href="../../editor/">Editor</a><a target="_blank" rel="noopener" href="../studio/">NFT Studio</a></header>
 <main>
 <h1>Ver. 003 定稿核对</h1>
-<p>先保存场景，再到 <a href="../../editor/?view=play" target="_blank" rel="noopener">Ver. 003 试玩</a> 检查画面和交互。核对下方差异后导出定稿，交给维护者测试和发布。</p>
+<p>先保存场景，再到 <a id="practice" href="../../editor/?view=play" target="_blank" rel="noopener">Ver. 003 试玩</a> 检查画面和交互。核对下方差异后导出定稿，交给维护者测试和发布。</p>
 <section><article>
 <p id="summary" role="status">正在读取本机设计…</p>
 <p id="source"></p>
@@ -41,10 +41,10 @@ output{color:#1e5747}
 <section>
 <label for="diff">设计变更 JSON</label>
 <p>只导出场景布局、图层、交互与定稿索引。引用本机新增图片时，请另行提供对应素材。不会导出图像数据、草稿或账号信息。</p>
-<label style="margin:1em 0"><input type="checkbox" id="approved" disabled> 我已在 Ver. 003 试玩并核对本次变更</label>
+<label style="margin:1em 0"><input type="checkbox" id="approved" disabled> 我已在 Ver. <span id="review-version">003</span> 试玩并核对本次变更</label>
 <div><button disabled id="copy">复制差异</button><button class="primary" disabled id="download">定稿并导出 JSON</button><output id="result"></output></div>
 <textarea readonly spellcheck="false" aria-label="设计变更 JSON" id="diff"></textarea>
 </section>
 </main>
-<script type="module" src="release.mjs?v=editor7"></script>
+<script type="module" src="release.mjs?v=editor8"></script>
 </html>

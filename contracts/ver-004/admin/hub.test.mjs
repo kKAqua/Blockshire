@@ -1,0 +1,218 @@
+// Exercise the real dashboard entrypoint, templates, event handlers and ABI
+// encoding using a small DOM adapter. A sandbox change must never ask a wallet.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { catalog, json } from '../scripts/rounds.mjs'
+import { draftPreview } from './model.mjs'
+
+test('NFT hub routes all designs, linked resources, versions and activation prices', async t => {
+  const data = {
+    abi: Object.fromEntries(Object.entries(catalog(false)).map(([k,x])=>[k,x.abi])),
+    rows: json('admin/catalog.json').map(([collection,id,category,name,zh,image])=>({collection,id,category,name,zh,image})),
+    plan: json('config/genesis.dashboard.json'),
+    original: json('config/genesis.example.json'),
+    logo:'logo', scene:'scene',
+  }
+  const listeners = {}, elements = {}
+  let fields = {}
+  function el(key) {
+    return elements[key] ??= {
+      addEventListener(){}, childNodes:[], open:false,
+      showModal(){this.open=true}, close(){this.open=false},
+      querySelector:q=>q.startsWith('[name=') ? fields[q.split('"')[1]] : el(q),
+      get innerHTML() {return this.value ?? ''},
+      set innerHTML(html) {
+        this.value=html
+        if (key!=='#dialog') return
+        fields={}
+        el('.err').textContent=''
+        for (const [,name,value] of html.matchAll(/<input name="(.*?)" value="(.*?)"/g))
+          fields[name]={value}
+        for (const [,name,tail] of html.matchAll(/<input type="checkbox" name="(.*?)"([^>]*)>/g))
+          fields[name]={checked:tail.includes('checked')}
+        for (const [,name,options] of html.matchAll(/<select name="(.*?)".*?>(.*?)<\/select>/g))
+          fields[name]={value:(options.match(/<option value="([^"]*)" selected/) || options.match(/<option value="([^"]*)"/))?.[1]}
+      },
+    }
+  }
+  const app=el('#app'), panel=el('#hub-detail'), dialog=el('#dialog')
+  const nextFrame = ()=>new Promise(resolve=>setImmediate(resolve))
+  const location={hash:'#nfts'}
+  const timer=globalThis.setTimeout
+  const mocks = {
+    location,
+    history:{pushState:(_state,_label,hash)=>{location.hash=hash}},
+    fetch: async url=>{assert.equal(url,'./data.json'); return Response.json(data)},
+    window:{addEventListener(){},dispatchEvent(){}},
+    document:{
+      querySelector:q=>q==='aside.open'?null:el(q),
+      querySelectorAll:()=>[],
+      addEventListener:(k,fn)=>{listeners[k]=fn},
+    },
+    BroadcastChannel:undefined,
+    scrollTo(){},
+    setTimeout:(...args)=>timer(...args).unref(),
+  }
+  for (const [name,v] of Object.entries(mocks)) {
+    const was=Object.getOwnPropertyDescriptor(globalThis,name)
+    t.after(()=>{ if(was) Object.defineProperty(globalThis,name,was); else delete globalThis[name] })
+    globalThis[name]=v
+  }
+  await import('./app.mjs')
+  assert.ok(!app.textContent,app.textContent)
+  const click=async (act,v='',invalid=false) => {
+    const target={dataset:{act,v},closest:q=>q==='[data-act]'?target:null}
+    listeners.click({target})
+    await nextFrame()
+    if (!invalid) assert.ok(!el('.err').textContent,el('.err').textContent)
+  }
+  const page=hash=>{
+    const link={getAttribute:()=>hash}
+    listeners.click({target:{closest:q=>q.startsWith('a[')?link:null},preventDefault(){}})
+    assert.equal(location.hash,hash)
+  }
+  const filter=(name,value)=>listeners.input({target:{name,value,closest:q=>q==='.hub-filters'}})
+  const accept=async () => {
+    await click('submit')
+    assert.match(dialog.innerHTML,/变更预览/)
+    assert.doesNotMatch(dialog.innerHTML,/NaN|undefined|Infinity/)
+    await click('confirm')
+    assert.equal(dialog.open,false)
+  }
+  const catalogRows=draftPreview(data).rows
+  assert.equal(catalogRows.length,95)
+  assert.equal((app.innerHTML.match(/data-act="selectAsset"/g)||[]).length,95)
+  for (const r of catalogRows) {
+    await click('selectAsset',r.key)
+    const html=panel.innerHTML
+    assert.ok(html.includes('<h2>'+r.zh+'</h2>'),r.key)
+    assert.doesNotMatch(html,/NaN|undefined|Infinity/)
+    for(const name of ['issue','stock','price','metadataOne','assetLog','info'])
+      assert.ok(html.includes('data-act="'+name+'" class="mini" data-v="'+r.key+'"'),name+' '+r.key)
+    if(r.c<4) assert.match(html,/data-act="talent"/)
+    if(r.c===3) assert.match(html,/data-act="petRule"/)
+    if(r.c>=4 && r.c<=7) {
+      const crop=r.c<6, i=Number(r.id)%1000
+      assert.ok(html.includes('data-v="'+(crop?'4-1-':'6-1-')+((crop?3000:5000)+i)+'"'))
+      assert.ok(html.includes('setMaterialCost|'+(crop?'5-1-':'7-1-')+((crop?4000:6000)+i)))
+      assert.ok(html.includes((crop?'cropCare-':'animalCare-')+i+'|'+r.key))
+    }
+    if(r.c>=11) assert.ok(html.includes('setDurability|'+r.key))
+  }
+  filter('collection','Items')
+  assert.equal((el('#hub-list').innerHTML.match(/data-act="selectAsset"/g)||[]).length,7)
+  filter('query','不存在的款式')
+  assert.doesNotMatch(panel.innerHTML,/data-act="price"/)
+  filter('query','sickle 7006')
+  assert.match(panel.innerHTML,/镰刀/)
+  await click('itemEdit','setDurability|15-1-7006')
+  fields.item0.value='175'
+  await accept()
+  assert.match(app.innerHTML,/175 点/)
+  await click('assetLog','15-1-7006')
+  assert.match(dialog.innerHTML,/175/)
+  await click('close')
+  await click('linkedAsset','5-1-4000')
+  await click('worldEdit','cropCare-0|5-1-4000')
+  fields.rule0.value='2300'
+  await accept()
+  assert.match(app.innerHTML,/23%/)
+  assert.ok(app.innerHTML.includes('<h2>'+catalogRows.find(r=>r.key==='5-1-4000').zh+'</h2>'))
+  await click('linkedAsset','11-1-7002')
+  assert.match(app.innerHTML,/questTerms-0\|11-1-7002/)
+  await click('worldEdit','questTerms-0|11-1-7002')
+  fields.rule0.value='4'
+  await accept()
+  await click('assetLog','11-1-7002')
+  assert.match(dialog.innerHTML,/连续浇水天数/)
+  await click('close')
+  await click('linkedAsset','10-1-7001')
+  await click('recipeList','10-1-7001')
+  assert.equal((dialog.innerHTML.match(/setMaterialCost\|/g)||[]).length,16)
+  await click('close')
+  await click('linkedAsset','0-1-3')
+  await click('race','3')
+  assert.equal(fields.race.value,'3')
+  await click('close')
+  for (const p of ['#farm','#talents','#store','#metadata','#nfts']) {
+    page(p)
+    assert.match(app.innerHTML,/class="hub-nav"/)
+  }
+  assert.match(app.innerHTML,/<h2>Luna<\/h2>/)
+  filter('query','#003 Lunari')
+  assert.equal((el('#hub-list').innerHTML.match(/data-act="selectAsset"/g)||[]).length,1)
+  await click('edition')
+  assert.equal(fields.category.value,'0')
+  await accept()
+  await click('edition')
+  fields.kind.value='1'
+  fields.quantity.value='2'
+  await accept()
+  await click('register')
+  fields.variant.value='3'
+  fields.id.value='19'
+  await accept()
+  assert.match(app.innerHTML,/96 \/ 96 款/)
+  assert.match(app.innerHTML,/data-act="issue".*?data-v="0-2-19"/)
+  assert.match(app.innerHTML,/配置铸造/)
+  filter('tier','2')
+  assert.equal((el('#hub-list').innerHTML.match(/data-act="selectAsset"/g)||[]).length,1)
+  await click('price','0-2-19')
+  fields.sale.value='81'
+  fields.buyback.value='32'
+  await accept()
+  assert.match(app.innerHTML,/<b>81<\/b>/)
+  await click('assetLog','0-2-19')
+  assert.match(dialog.innerHTML,/OfficialStore/)
+  await click('close')
+  await click('stock','1-1-0')
+  assert.doesNotMatch(dialog.innerHTML,/销毁库存/)
+  await click('close')
+  await click('stock','5-1-4000')
+  assert.match(dialog.innerHTML,/自动入库并上架/)
+  assert.match(dialog.innerHTML,/data-act="burnProduce".*?5-1-4000\|4000/)
+  await click('burnProduce','5-1-4000|4000')
+  assert.match(dialog.innerHTML,/销毁后无法恢复/)
+  assert.equal(fields.burnUnits.value,'')
+  for (const invalid of ['0','-1','1.5','6']) {
+    fields.burnUnits.value=invalid
+    await click('submit','',true)
+    assert.ok(el('.err').textContent)
+    el('.err').textContent=''
+  }
+  fields.burnUnits.value='3'
+  await click('submit')
+  assert.match(dialog.innerHTML,/永久销毁 3 份/)
+  assert.match(dialog.innerHTML,/官方库存<\/td><td>5<\/td><td>2/)
+  assert.match(dialog.innerHTML,/在售数量<\/td><td>3<\/td><td>2/)
+  assert.match(dialog.innerHTML,/销毁不可撤销/)
+  assert.match(dialog.innerHTML,/在沙盒销毁/)
+  await click('confirm')
+  await click('stock','5-1-4000')
+  assert.match(dialog.innerHTML,/#4000<\/td><td>2<\/td><td>2/)
+  await click('close')
+  await click('assetLog','5-1-4000')
+  assert.match(dialog.innerHTML,/永久销毁 3 份/)
+  await click('close')
+  page('#world')
+  assert.match(app.innerHTML,/游戏速度/)
+  await click('worldEdit','speed')
+  fields.rule0.value='5'
+  await accept()
+  assert.match(app.innerHTML,/360 秒/)
+  page('#treasury')
+  await click('quote','MockUSDC')
+  for(const invalid of ['0.0000001','1000.000001','-1','1e2','']) {
+    fields.quotePrice.value=invalid
+    await click('submit','',true)
+    assert.ok(el('.err').textContent)
+    el('.err').textContent=''
+  }
+  for(const value of ['0.000001','1000','0']) {
+    fields.quotePrice.value=value
+    await accept()
+    assert.ok(app.innerHTML.includes('>'+value+' MockUSDC<'))
+    assert.ok(app.innerHTML.includes('>1 MockUSDT<'))
+    await click('quote','MockUSDC')
+  }
+})

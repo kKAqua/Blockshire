@@ -1,5 +1,7 @@
 # Blockshire Project Documentation
 
+**[Ver. 004 RC1](ver-004/MECHANICS.en.md) · Pending deployment.** The official shop relists the crops and animal products it buys back. The Homestead owner can burn these goods from shop stock. [Practice in Editor](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) without a wallet.
+
 **Ver. 003 RC5** is live on Base Sepolia at an initial 10× speed. A total of 12 transactions completed 18 deployment steps. The [public record](../deployments/84532/ver-003-rc5/manifest.json) lists 37 addresses.
 
 [Play with a wallet](https://kkaqua.github.io/Blockshire/ver-003/player.html) · [Practice in Editor](https://kkaqua.github.io/Blockshire/editor/?view=play) · [Playtest and release](ver-003/MECHANICS.en.md#release)

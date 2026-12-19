@@ -1,0 +1,147 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {worldRules,worldFor,worldPage,worldEdit,worldChange,readWorld} from './world.mjs'
+import {applyDemo, draftPreview, metadata, farmStats, farmRule, farmChange, itemChange, validatePlan} from './model.mjs'
+import {mechanics} from './presets.mjs'
+
+const json=file=>JSON.parse(readFileSync(new URL(file,import.meta.url)))
+const fixture=()=>draftPreview({plan:json('../config/genesis.dashboard.json'),
+  rows:json('./catalog.json').map(([collection,id,category,name,zh])=>({collection,id,category,name,zh}))})
+const context=s=>{
+  const join=(...a)=>a.join(' ')
+  return {s,live:false,title:join,head:join,tag:join,table:join,tr:join,btn:join,esc:String,
+    field:join,sel:join,label:join,notice:join,editor:(title,html,f)=>f,show:()=>null,
+    formOp:(target,method,args,title,diff,extra)=>({target,method,args,title,diff,...extra}),
+  }
+}
+function alternatives(x,before) {
+  const v=[...before]
+  if(x.getter==='troughRule') v[0]+=10000
+  else v[0]++
+  return v
+}
+test('all visible world and asset controls produce a replay-protected transaction and a consistent sandbox state',()=>{
+  const s=fixture(), ctx=context(s)
+  const page=worldPage(ctx)+s.rows.map(r=>worldFor(ctx,r)).join('')
+  const methods=new Set()
+  for(const x of worldRules){
+    assert.ok(page.includes(x.id),x.id)
+    const values=alternatives(x,s.world[x.id])
+    ctx.value=name=>String(values[Number(name.slice(4))])
+    const change=worldEdit(ctx,x.id)()
+    const expected=worldChange(s,x.id,values)
+    for(const k of ['target','method','args','diff']) assert.deepEqual(change[k],expected[k],x.id+' '+k)
+    assert.equal(change.args.at(-1),s[x.revision])
+    methods.add(change.method)
+    applyDemo(s,change)
+    assert.deepEqual(s.world[x.id],values)
+    assert.throws(()=>applyDemo(s,change),/版本/)
+  }
+  assert.equal(methods.size,15)
+  assert.equal(s.speed,11)
+  assert.match(worldPage(ctx),/次日生效/)
+  assert.doesNotMatch(page,/undefined|NaN/)
+})
+test('wrong owner is read-only while the two roles retain their own controls',()=>{
+  const s=fixture(),ctx=context(s)
+  ctx.live=true
+  s.owners={Genesis:'A',Homestead:'B'}
+  for (const account of ['A','B','C']){
+    s.account=account
+    assert.equal(typeof worldEdit(ctx,'speed')==='function',account==='A')
+    assert.equal(typeof worldEdit(ctx,'weights-1-0')==='function',account==='B')
+    assert.equal(typeof worldEdit(ctx,'FEE_BPS')==='function',account==='B')
+  }
+  assert.throws(()=>worldEdit(ctx,'setArbitraryCall'))
+})
+test('bad changes fail before generating the approval and cannot invalidate tools or occupied regions',()=>{
+  const s=fixture()
+  for(const [key,params] of [
+    ['speed',[0]],['speed',[101]],['speed',[1.5]],['weights-1-0',[20,10,0]],
+    ['weights-1-1',[90,11,0]],['weights-2-3',[20,0,5]],['productionRates-6',[10000,1]],
+    ['productionRates-6',[10001,0]],['animalCare-0',[10000,30000]],['cropCare-0',[5000,5000,7500,0]],
+    ['cropCare-0',[2500,5000,7500,8]],['troughRule',[900,8]],['disposalRule',[0,12,10]],
+    ['expansion-true-0',[450,2]],['actionWear-7002',[101]],['actionWear-7006',[0]],
+    ['starterGrant',[1000001]],['encounterRate',[10001]],['questScale',[0]],['FEE_BPS',[10001]],['questTerms-0',[8,20]],['questTerms-7000',[2,0]],
+  ]) assert.throws(()=>worldChange(s,key,params),undefined,key)
+  applyDemo(s,worldChange(s,'actionWear-7006',[25]))
+  assert.throws(()=>itemChange(s,'setDurability',7006,[24]),/25/)
+  applyDemo(s,worldChange(s,'expansion-false-8',[9000,60]))
+  assert.throws(()=>itemChange(s,'setDurability',7004,[59]),/60/)
+  const chicken=farmRule(s,false,0)
+  assert.throws(()=>farmChange(s,false,0,{...chicken,plains:0,coast:0,highlands:0}),/适用地区/)
+})
+test('care, speed, water and disposal changes propagate to summaries and exported metadata',async()=>{
+  const s=fixture(), byId=id=>s.rows.find(r=>Number(r.id)===id)
+  const attrs=async id=>Object.fromEntries((await metadata(s,byId(id),{attributes:[]})).doc.attributes.map(a=>[a.trait_type,a.value]))
+  for(const [key,args] of [
+    ['cropCare-0',[1000,3000,6000,1]],['speed',[5]],['actionWear-7006',[4]],
+    ['troughRule',[1200000,9]],['animalCare-0',[15000,20000]],['disposalRule',[500,17,17]],
+  ]) applyDemo(s,worldChange(s,key,args))
+  applyDemo(s,worldChange(s,'actionWear-7002',[5]))
+  applyDemo(s,worldChange(s,'expansion-false-2',[1500,15]))
+  applyDemo(s,worldChange(s,'expansion-true-0',[800,1]))
+  applyDemo(s,worldChange(s,'wellRecovery',[2400]))
+  assert.equal((await attrs(7002))['Wear per use'],5)
+  assert.equal((await attrs(7003))['Well refill period (ticks)'],2400)
+  assert.equal((await attrs(7004))['Plot 3'],'1500 SEED, 15 durability')
+  assert.equal((await attrs(7005))['Pen 1'],'800 SEED, 1 durability')
+  const wheat=await attrs(3000),chicken=await attrs(5000)
+  assert.equal(wheat['Plains watering due (ticks)'],180)
+  assert.equal(wheat['Plains drought damage (ticks)'],540)
+  assert.equal(wheat['Sickle wear per plot'],4)
+  assert.equal(wheat['Crop tags'],'Tropical')
+  assert.deepEqual(farmStats(true,farmRule(s,true,0),s,0)[0],{duration:'12:00',care:'1:12'})
+  assert.equal(chicken['Water capacity'],1200000)
+  assert.equal(chicken['Disposal fee (SEED)'],17)
+  assert.equal(chicken['Plains hunger (ticks)'],Math.ceil(chicken['Plains duration (blocks)']*1.5))
+  assert.ok(JSON.stringify(mechanics(s,byId(5000))).includes('17 SEED'))
+  assert.ok(JSON.stringify(mechanics(s,byId(7006))).includes('4 点耐久'))
+})
+test('every rule uses the requested snapshot, pricing units and active vs pending weather',async()=>{
+  const s=fixture(),at={blockTag:45}
+  const calls=[], initial=structuredClone(s.world)
+  const pin=(name,output)=>(...args)=>{assert.equal(args.at(-1),at);calls.push(name);return output}
+  const c={
+    RoundPolicy:{speedRevision:pin('speedRevision',6n)},
+    Marketplace:{feeRevision:pin('feeRevision',2n)},
+    FarmBalance:{weatherRevision:pin('weatherRevision',3n)},
+    NpcBoard:{questRevision:pin('questRevision',7n)},
+  }
+  for (const x of worldRules) {
+    c[x.target][x.getter]=(...args)=>{
+      const id=[x.getter,...args.slice(0,x.params.length)].join('-')
+      const values=initial[id].map(BigInt)
+      if (x.getter==='expansion'||x.getter==='starterGrant') values[0]=777n*10n**18n
+      if (x.getter==='weights'&&args.at(-2)===s.day+1) values[0]=28n
+      if (x.getter==='cropCare') values[3]=7n
+      return pin(id,values.length===1?values[0]:values)(...args)
+    }
+  }
+  await readWorld(s,c,at)
+  assert.equal(s.world['weights-1-0'][0],28)
+  assert.equal(s.activeWeather['weights-1-0'][0],20)
+  assert.equal(s.world.starterGrant[0],777)
+  assert.equal(s.world['expansion-false-1'][0],777)
+  assert.ok(s.plan.cropTags.every(x=>x===7))
+  assert.equal(s.weatherRevision,'3')
+  assert.equal(s.questRevision,'7')
+  assert.equal(s.speedRevision,'6')
+  assert.equal(s.feeRevision,'2')
+  for(const x of worldRules) if(x.id!=='speed') assert.ok(calls.includes(x.id),x.id)
+  c.FarmBalance.animalCare=()=>{throw Error('missing state')}
+  await assert.rejects(readWorld(s,c,at),/missing state/)
+})
+
+test('each regional crop period stays at or below one game year in the launch plan and in live edits',()=>{
+  const s=fixture()
+  const wheat={...farmRule(s,true,0),baseBlocks:270000,plains:10,coast:12,highlands:0}
+  assert.doesNotThrow(()=>farmChange(s,true,0,wheat))
+  assert.throws(()=>farmChange(s,true,0,{...wheat,baseBlocks:270001}),/324,000/)
+  const draft=structuredClone(s.plan)
+  Object.assign(draft.crops[0],{baseBlocks:270000,plains:10,coast:12,highlands:0})
+  assert.doesNotThrow(()=>validatePlan(draft,s.plan))
+  draft.crops[0].baseBlocks++
+  assert.throws(()=>validatePlan(draft,s.plan),/324,000/)
+})

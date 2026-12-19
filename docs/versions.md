@@ -6,6 +6,12 @@
 
 版本名称使用 `Ver.`（Version）和三位编号。RC（Release Candidate）表示发布候选版，RC1 是首个候选。QA（Quality Assurance）是早期测试轮次使用的缩写。部署记录与工具中的 `qa-001`、`qa-002` 分别对应 Ver. 001、Ver. 002，保留原标识以便核对历史数据。
 
+## Ver. 004
+
+**Ver. 004 RC1** 为待部署候选版，继承 Ver. 003 RC5 的农牧开局设置。官方回购的农作物和畜产品自动入库并上架，家园管理员可以销毁官方持有的这两类库存。测试目标为 Base Sepolia、初始 10×。旧版合约和进度独立保留。
+
+[中文白皮书](ver-004/) · [English](ver-004/MECHANICS.en.md) · [合约与测试](../contracts/ver-004/) · [部署与恢复](../contracts/ver-004/ROUNDS.md) · [管理台](../contracts/ver-004/admin/) · [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004)
+
 ## Ver. 003
 
 [定稿与发布](../frontend/ver-003/#editor) · [合约模块](../contracts/ver-003/src/) · [部署记录校验](../contracts/ver-003/scripts/IMPORT.md)

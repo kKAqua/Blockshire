@@ -56,7 +56,7 @@ export function verifyRepository({ files, read, blob }) {
     /^0x[0-9a-f]{64}$/i.test(r.blockHash) && r.block > (all[i - 1]?.block ?? 0)), 'Invalid receipt')
   assert.equal(playtest.receipts[0].action, 'RoundFactory')
   assert.equal(playtest.receipts.at(-1).action, 'open MockUSDT')
-  for (const version of ['ver-001', 'ver-002', 'ver-003']) {
+  for (const version of ['ver-001', 'ver-002', 'ver-003', 'ver-004']) {
     for (const path of ['foundry.toml', 'package-lock.json', 'README.md']) requireFile('contracts/' + version + '/' + path)
   }
   for (const name of ['index', 'draw', 'farm', 'market']) requireFile('frontend/web/' + name + '.html')
@@ -130,6 +130,10 @@ export function verifyRepository({ files, read, blob }) {
   for (const id of [7004,7005,7006]) same('nft/ver-003/icons/'+id+'.svg', 'tools/editor/art/ver-003/nft/icons/'+id+'.svg')
   const code=read(requireFile('tools/toolbox/catalog.js'))
   const studio=JSON.parse(code.slice(code.indexOf('['), code.lastIndexOf(']')+1))
+  // Ver. 004 changes trade mechanics while retaining the approved art catalog.
+  assert.deepEqual(json('contracts/ver-004/admin/catalog.json'), rows)
+  for (const path of ['docs/ver-004/README.md', 'docs/ver-004/MECHANICS.en.md',
+    'frontend/ver-004/game/market.mjs', 'contracts/ver-004/test/assets/ProduceStock.t.sol']) requireFile(path)
   assert.equal(studio.length,95)
   for (const row of rows) assert(studio.some(a=>a.key===row[0]+'/1/'+row[1]),row[0]+'/'+row[1])
 

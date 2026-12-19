@@ -1,0 +1,584 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.30;
+
+import {Workshop} from "../../src/Workshop.sol";
+import {NpcBoard} from "../../src/NpcBoard.sol";
+
+import {RoundPolicy} from "../../src/RoundPolicy.sol";
+import {Examples} from "../PlanFixture.sol";
+
+import {Genesis, IRandomSource} from "../../src/Genesis.sol";
+import {Admission} from "../../src/Admission.sol";
+import {Seed, Inventory} from "../../src/GenesisAssets.sol";
+import {Homestead, IWildlife} from "../../src/Homestead.sol";
+import {Wildlife} from "../../src/Wildlife.sol";
+import {AttributeRegistry} from "../../src/AttributeRegistry.sol";
+import {AssetRegistry} from "../../src/AssetRegistry.sol";
+import {MintController} from "../../src/MintController.sol";
+import {OfficialStore} from "../../src/OfficialStore.sol";
+import {TriggerRegistry} from "../../src/TriggerRegistry.sol";
+import {Traits} from "../../src/Traits.sol";
+import {Marketplace} from "../../src/Marketplace.sol";
+import {MockSource, MockDollar} from "../Fixtures.sol";
+import {FarmVM} from "../FarmScenario.sol";
+
+/// @dev Legacy tests roll block heights. Production Genesis requires the policy before opening.
+contract EconomyGenesis is Genesis {
+    constructor(address admin, IRandomSource source_) Genesis(admin, source_) {}
+
+    function _requireSetup() internal view override {
+        if (attributes.controller() == address(0)) revert InvalidHomestead();
+    }
+}
+
+abstract contract EconomyFixture {
+    FarmVM constant vm = FarmVM(address(uint160(uint256(keccak256("hevm cheat code")))));
+    address constant ALICE = address(0xA11CE);
+    address constant BOB = address(0xB0B);
+    Traits.Category constant FARM = Traits.Category.Farm;
+    Traits.Category constant HOUSE = Traits.Category.House;
+    Traits.Category constant PET = Traits.Category.Pet;
+    Traits.Category constant CHARACTER = Traits.Category.Character;
+    Traits.Category constant ITEM = Traits.Category.Item;
+    MockSource source;
+    MockDollar usdc;
+    MockDollar usdt;
+    Genesis game;
+    Homestead home;
+    AttributeRegistry reg;
+    Wildlife wild;
+    Seed seed;
+    MintController ctrl;
+    OfficialStore shop;
+    Inventory items;
+    address reserve;
+
+    function _gameArtifact() internal pure virtual returns (string memory) {
+        return "Economy.t.sol:EconomyGenesis";
+    }
+
+    function _beforeOpen() internal virtual {}
+
+    /// @dev Isolate inventory tests from crop production. Only the bound shop may
+    /// receive official stock. Transfer that existing stock to the wallet under test.
+    function _grantStock(Inventory token, address wallet, uint256 id, uint256 units) internal {
+        vm.startPrank(address(home));
+        token.issue(address(shop), id, units, Inventory.Route.OfficialStock);
+        vm.stopPrank();
+        vm.startPrank(address(shop));
+        token.safeTransferFrom(address(shop), wallet, id, units, "");
+        vm.stopPrank();
+    }
+
+    function _economyHome() internal pure virtual returns (string memory) {
+        return "Homestead.sol:Homestead";
+    }
+
+    /// @dev Isolated multi-slot tests use the real expansion and payment paths.
+    /// Extra test grants model several prior seasons of earnings.
+    function _expandFarm(uint8 plotCount, uint8 penCount) internal {
+        Workshop work = wild.workshop();
+        vm.startPrank(address(game));
+        for (uint8 i; i < 3 + 3 * penCount; ++i) seed.grant(ALICE);
+        vm.stopPrank();
+        vm.startPrank(ALICE);
+        seed.approve(address(work), type(uint256).max);
+        if (plotCount > 1) work.claimTool(7004);
+        for (uint8 i = 1; i < plotCount; ++i) {
+            (uint256 cost,) = work.expansionCost(false, i);
+            work.unlockPlot(i, cost);
+        }
+        if (penCount != 0) work.claimTool(7005);
+        for (uint8 i; i < penCount; ++i) {
+            if (i != 0) {
+                (,, OfficialStore.Price memory quote) = shop.quote(address(home.items()), 7005);
+                work.buyTool(7005, quote.sale, quote.version);
+            }
+            (uint256 cost,) = work.expansionCost(true, i);
+            work.unlockPen(i, cost);
+        }
+        seed.approve(address(work), 0);
+        vm.stopPrank();
+    }
+
+    function setUp() public {
+        source = MockSource(vm.deployCode("Fixtures.sol:MockSource", ""));
+        usdc = new MockDollar("MockUSDC");
+        usdt = new MockDollar("MockUSDT");
+        game = Genesis(vm.deployCode(_gameArtifact(), abi.encode(address(this), source)));
+        Examples.load(game);
+        seed = game.seed();
+        home =
+            Homestead(vm.deployCode(_economyHome(), abi.encode(address(this), seed, game.treasury(), game)));
+        game.linkHomestead(home);
+        reg = game.attributes();
+        wild = Wildlife(vm.deployCode("Wildlife.sol:Wildlife", abi.encode(home, source)));
+        home.linkWildlife(IWildlife(address(wild)));
+        items = home.farmGoods();
+        ctrl = MintController(vm.deployCode("MintController.sol:MintController", abi.encode(game)));
+        shop = ctrl.store();
+        reserve = address(shop.pool());
+        vm.expectRevert(Genesis.InvalidHomestead.selector);
+        game.setPrice(usdc, 1e6);
+        reg.bindEconomy(address(ctrl));
+        _beforeOpen();
+        game.setPrice(usdc, 1e6);
+        game.setPrice(usdt, 1e6);
+        _activate(ALICE);
+        _activate(BOB);
+    }
+
+    function _configureRound(uint8 speed) internal returns (RoundPolicy policy, NpcBoard board) {
+        policy = RoundPolicy(vm.deployCode("RoundPolicy.sol:RoundPolicy", abi.encode(address(game), speed)));
+        board = NpcBoard(vm.deployCode("NpcBoard.sol:NpcBoard", abi.encode(address(game))));
+        game.configureRound(address(policy), address(board));
+    }
+
+    function _activate(address p) internal {
+        usdc.faucet(p, 1e6);
+        vm.startPrank(p);
+        usdc.approve(address(game), 1e6);
+        game.activate(usdc, 1e6, 1);
+        vm.stopPrank();
+    }
+
+    function _draw(address p, Genesis.Category kind, uint256 word) internal {
+        vm.startPrank(p);
+        uint256 req = game.requestDraw(kind);
+        source.deliver(game, req, word);
+        assert(game.status(p, kind) == Genesis.State.Minted);
+        vm.stopPrank();
+    }
+
+    function _farm() internal returns (uint256 id) {
+        reg.setGeneration(FARM, 2);
+        reg.setDesignCapacity(FARM, 3);
+        id = home.registerProperty(AssetRegistry.Kind.Farm, 2, AssetRegistry.Climate.Coast);
+    }
+
+    function _noCost(Traits.Category c, uint32 g, uint256 id, uint128 cap, uint128 perWallet, bool freeze) internal {
+        TriggerRegistry.Rules memory conditions;
+        ctrl.configure(
+            c,
+            g,
+            id,
+            MintController.Terms(cap, perWallet, true, freeze, false),
+            conditions,
+            new MintController.Ingredient[](0)
+        );
+    }
+}
+
+contract EligibilityTest is EconomyFixture {
+    function testOneActivationAcrossBothTokensAndPriceBounds() public {
+        vm.expectRevert(Admission.InvalidToken.selector);
+        game.setPrice(usdc, 1_000e6 + 1);
+        game.setPrice(usdc, 2e6);
+        usdt.faucet(ALICE, 1e6);
+        vm.startPrank(ALICE);
+        usdt.approve(address(game), 1e6);
+        vm.expectRevert(Admission.AlreadyActive.selector);
+        game.activate(usdt, 1e6, 1);
+        vm.stopPrank();
+        assert(usdt.balanceOf(ALICE) == 1e6 && seed.balanceOf(ALICE) == 1000 ether && game.admitted() == 2);
+        assert(usdc.balanceOf(address(game.treasury())) == 2e6);
+    }
+
+    function testRoleReservationsFollowRequestOrderAndNeverBlockLaterWallets() public {
+        for (uint160 i = 1; i <= 13; ++i) {
+            address p = address(100 + i);
+            _activate(p);
+            vm.startPrank(p);
+            game.requestDraw(Genesis.Category.Character);
+            vm.stopPrank();
+        }
+        assert(game.seatsLeft() == 0 && game.admitted() == 15);
+        vm.startPrank(ALICE);
+        vm.expectRevert(Genesis.Unavailable.selector);
+        game.requestDraw(Genesis.Category.Character);
+        vm.stopPrank();
+        vm.expectRevert(Genesis.Unavailable.selector);
+        ctrl.mintStock(CHARACTER, 1, 0);
+        for (uint256 i = 13; i > 0; --i) {
+            source.deliver{gas: 2_130_000}(game, i, 0);
+        }
+        assert(game.assigned() == 13);
+        for (uint160 i = 1; i <= 13; i++) {
+            assert(game.status(address(100 + i), Genesis.Category.Character) == Genesis.State.Minted);
+        }
+        vm.expectRevert(Genesis.Unavailable.selector);
+        ctrl.mintStock(CHARACTER, 1, 0);
+        _draw(ALICE, Genesis.Category.House, 0);
+        _draw(ALICE, Genesis.Category.Farm, 0);
+        assert(!home.canPlay(ALICE));
+    }
+
+    function testThreeSlotsRequiredButTradeIsAllowed() public {
+        _draw(ALICE, Genesis.Category.Farm, 0);
+        _draw(ALICE, Genesis.Category.House, 0);
+        _draw(BOB, Genesis.Category.Character, 0);
+        Marketplace market = Marketplace(vm.deployCode("Marketplace.sol:Marketplace", abi.encode(game)));
+        vm.startPrank(BOB);
+        game.characters().approve(address(market), 0);
+        market.list(address(game.characters()), 0, 1, 1 ether, uint64(block.number + 500));
+        vm.stopPrank();
+        vm.startPrank(ALICE);
+        home.equip(AssetRegistry.Kind.Farm, 0);
+        home.equip(AssetRegistry.Kind.House, 0);
+        seed.approve(address(home), 100 ether);
+        vm.expectRevert();
+        home.buy(3000, 1);
+        vm.expectRevert();
+        wild.buyAnimal(0);
+        seed.approve(address(market), 1 ether);
+        market.buy(1, 1, 1 ether, ALICE);
+        assert(!home.canPlay(ALICE));
+        home.equip(AssetRegistry.Kind.Character, 0);
+        assert(home.canPlay(ALICE));
+        home.buy(3000, 1);
+        home.plant(0, 0);
+        game.houses().safeTransferFrom(ALICE, BOB, 0, 1, "");
+        assert(!home.canPlay(ALICE));
+        vm.expectRevert();
+        home.water(0);
+        vm.stopPrank();
+    }
+
+    function testEachGenesisCategoryIsFreeOnceEvenAfterTransfer() public {
+        for (uint8 k; k < 3; ++k) {
+            Genesis.Category category = Genesis.Category(k);
+            vm.startPrank(ALICE);
+            uint256 id = game.requestDraw(category);
+            vm.expectRevert(Genesis.Unavailable.selector);
+            game.requestDraw(category);
+            source.deliver(game, id, 0);
+            if (k == 0) game.characters().transferFrom(ALICE, BOB, 0);
+            else if (k == 1) game.houses().safeTransferFrom(ALICE, BOB, 0, 1, "");
+            else game.farms().safeTransferFrom(ALICE, BOB, 0, 1, "");
+            vm.expectRevert(Genesis.Unavailable.selector);
+            game.requestDraw(category);
+            vm.stopPrank();
+        }
+        assert(seed.balanceOf(reserve) == 0 && seed.balanceOf(ALICE) == 1000 ether);
+        assert(game.requestCount() == 3);
+    }
+}
+
+contract GenesisCapsTest is EconomyFixture {
+    function testAllThirtyNineGenesisAssetsMintDespiteIdenticalWords() public {
+        for (uint160 i; i < 13; ++i) {
+            address p = address(i + 200);
+            _activate(p);
+            for (uint8 k; k < 3; ++k) {
+                _draw(p, Genesis.Category(k), 0);
+            }
+        }
+        uint64[3] memory homes = [uint64(8), 4, 1];
+        uint64[3] memory farms = [uint64(5), 4, 4];
+        for (uint256 i; i < 3; ++i) {
+            assert(reg.drawPrize(HOUSE, 1, i).claimed == homes[i]);
+            assert(reg.drawPrize(FARM, 1, i).claimed == farms[i]);
+        }
+        for (uint256 i; i < 13; ++i) {
+            assert(game.characters().ownerOf(i) != address(0));
+        }
+        assert(game.seatsLeft() == 0);
+        for (uint8 k; k < 3; ++k) {
+            assert(reg.edition(Traits.Category(k), 1).totalMints == 13);
+        }
+        vm.startPrank(ALICE);
+        for (uint8 k; k < 3; ++k) {
+            assert(game.status(ALICE, Genesis.Category(k)) == Genesis.State.Locked);
+            vm.expectRevert(Genesis.Unavailable.selector);
+            game.requestDraw(Genesis.Category(k));
+        }
+        assert(seed.balanceOf(ALICE) == 1000 ether && seed.balanceOf(reserve) == 0);
+        vm.stopPrank();
+    }
+
+    function testAdminStockAndPendingClaimsShareCap() public {
+        RejectOnce receiver = new RejectOnce();
+        address target = address(receiver);
+        _activate(target);
+        ctrl.mintStock(HOUSE, 1, 2);
+        vm.expectRevert(AttributeRegistry.SoldOut.selector);
+        ctrl.mintStock(HOUSE, 1, 2);
+        vm.startPrank(target);
+        uint256 req = game.requestDraw(Genesis.Category.House);
+        vm.stopPrank();
+        vm.expectRevert(AttributeRegistry.LockedSupply.selector);
+        ctrl.mintStock(HOUSE, 1, 0);
+        source.deliver(game, req, 94);
+        assert(reg.drawPrize(HOUSE, 1, 1).drawn == 1 && reg.drawPrize(HOUSE, 1, 1).claimed == 0);
+        for (uint8 i; i < 3; ++i) {
+            ctrl.mintStock(HOUSE, 1, 1);
+        }
+        vm.expectRevert(AttributeRegistry.SoldOut.selector);
+        ctrl.mintStock(HOUSE, 1, 1);
+        receiver.accept();
+        game.deliverReserved(target, Genesis.Category.House);
+        assert(game.houses().balanceOf(target, 1) == 1);
+        vm.expectRevert(Genesis.NotReady.selector);
+        game.deliverReserved(target, Genesis.Category.House);
+    }
+
+    function testAdminFounderCannotTakeReservedOrDuplicate() public {
+        ctrl.mintStock(CHARACTER, 1, 0);
+        vm.expectRevert(Genesis.Unavailable.selector);
+        ctrl.mintStock(CHARACTER, 1, 0);
+        _draw(ALICE, Genesis.Category.Character, 0);
+        assert(game.characters().ownerOf(0) == address(shop));
+        assert(game.characters().ownerOf(12) == ALICE && game.seatsLeft() == 11);
+    }
+}
+
+contract CommerceTest is EconomyFixture {
+    function testPriceDefaultsAndOldPathsClosed() public {
+        vm.expectRevert(OfficialStore.Unauthorized.selector);
+        shop.openPrices();
+        vm.expectRevert(MintController.Unauthorized.selector);
+        ctrl.bindStore();
+        assert(shop.price(shop.keyOf(PET, 1, 5)).buyback == 50_000 ether);
+        assert(shop.price(shop.keyOf(Traits.Category.Crop, 1, 4000)).buyback == 2 ether);
+        OfficialStore.Price memory p = shop.price(shop.keyOf(Traits.Category.Product, 1, 6002));
+        assert(p.enabled && p.buyback == 21 ether && p.sale == 42 ether && p.dailyUnits == 1200);
+        vm.startPrank(ALICE);
+        vm.expectRevert();
+        shop.sell(address(items), 6002, 1, 1 ether, 0);
+        vm.expectRevert();
+        home.redeem(0, 1);
+        vm.expectRevert();
+        wild.recycle(1);
+        vm.expectRevert();
+        shop.list(address(items), 4000, 1);
+        vm.stopPrank();
+    }
+
+    function testShopFundedBuybackAndVersionedBudgets() public {
+        address h = address(home.houses());
+        ctrl.mintStock(HOUSE, 1, 0);
+        shop.list(h, 0, 1);
+        shop.setPrice(HOUSE, 1, 0, 10 ether, 7 ether, true, 1, 7 ether);
+        shop.setCategoryBudget(HOUSE, 7 ether);
+        vm.startPrank(ALICE);
+        seed.approve(address(shop), 100 ether);
+        vm.expectRevert(OfficialStore.Unavailable.selector);
+        shop.buy(h, 0, 1, 10 ether, 0);
+        shop.buy(h, 0, 1, 10 ether, 1);
+        assert(seed.balanceOf(reserve) == 10 ether);
+        home.houses().setApprovalForAll(address(shop), true);
+        vm.expectRevert();
+        shop.sell(h, 0, 1, 8 ether, 1);
+        shop.sell(h, 0, 1, 7 ether, 1);
+        assert(seed.balanceOf(reserve) == 3 ether && seed.balanceOf(ALICE) == 997 ether);
+        assert(home.houses().balanceOf(address(shop), 0) == 1 && shop.listed(h, 0) == 0);
+        vm.stopPrank();
+        _draw(ALICE, Genesis.Category.House, 0);
+        shop.setPrice(HOUSE, 1, 0, 10 ether, 7 ether, true, 1, 7 ether);
+        vm.startPrank(ALICE);
+        vm.expectRevert(OfficialStore.Limit.selector);
+        shop.sell(h, 0, 1, 7 ether, 2);
+        vm.stopPrank();
+    }
+
+    function testRevertingPayoutRollsBackRestockListingAndDailyCharges() public {
+        _buyItem(4000, Traits.Category.Crop, 1);
+        shop.setPrice(Traits.Category.Crop, 1, 4000, 3 ether, 2 ether, true, 2, 4 ether);
+        shop.setCategoryBudget(Traits.Category.Crop, 4 ether);
+        (,, OfficialStore.Price memory offer) = shop.quote(address(items), 4000);
+        vm.startPrank(ALICE);
+        items.setApprovalForAll(address(shop), true);
+        vm.expectRevert();
+        shop.sell(address(items), 4000, 1, 2 ether, offer.version);
+        assert(items.balanceOf(ALICE, 4000) == 1);
+        assert(items.balanceOf(address(shop), 4000) == 0 && shop.listed(address(items), 4000) == 0);
+        (,, uint256 sold, uint256 paid, uint256 groupPaid) = shop.pricing(Traits.Category.Crop, 1, 4000);
+        assert(sold == 0 && paid == 0 && groupPaid == 0 && seed.balanceOf(reserve) == 1 ether);
+        seed.transfer(reserve, 1 ether);
+        shop.sell(address(items), 4000, 1, 2 ether, offer.version);
+        assert(items.balanceOf(ALICE, 4000) == 0 && items.balanceOf(address(shop), 4000) == 1);
+        assert(shop.listed(address(items), 4000) == 1 && seed.balanceOf(reserve) == 0);
+        (, uint256 units, uint256 spent) = shop.categoryUsage(Traits.Category.Crop);
+        assert(units == 1 && spent == 2 ether);
+        vm.stopPrank();
+    }
+
+    function _buyItem(uint256 id, Traits.Category category, uint256 n) private {
+        // Seed only this isolated commerce fixture with pre-existing inventory.
+        vm.startPrank(address(home));
+        items.issue(address(shop), id, n, Inventory.Route.OfficialStock);
+        vm.stopPrank();
+        shop.list(address(items), id, n);
+        shop.setPrice(category, 1, id, 1 ether, 1 ether, false, 0, 0);
+        (,, OfficialStore.Price memory p) = shop.quote(address(items), id);
+        vm.startPrank(ALICE);
+        seed.approve(address(shop), n * 1 ether);
+        shop.buy(address(items), id, n, n * 1 ether, p.version);
+        vm.stopPrank();
+    }
+
+    function testRecipeAndSummerGateRollbackAllPayments() public {
+        uint256 id = _farm();
+        _buyItem(4000, Traits.Category.Crop, 25);
+        _buyItem(6002, Traits.Category.Product, 25);
+        MintController.Ingredient[] memory parts = new MintController.Ingredient[](3);
+        parts[0] = MintController.Ingredient(address(seed), 0, 100 ether);
+        parts[1] = MintController.Ingredient(address(items), 4000, 25);
+        parts[2] = MintController.Ingredient(address(items), 6002, 25);
+        TriggerRegistry.Rules memory rules;
+        rules.seasons = 2;
+        rules.activationAgeBlocks = 10;
+        ctrl.configure(FARM, 2, id, MintController.Terms(10, 1, true, false, false), rules, parts);
+        vm.startPrank(ALICE);
+        seed.approve(address(ctrl), 100 ether);
+        vm.expectRevert(MintController.ConditionsNotMet.selector);
+        ctrl.mint(FARM, 2, id, 1);
+        vm.roll(home.epochBlock() + 81_000);
+        vm.expectRevert();
+        ctrl.mint(FARM, 2, id, 1);
+        assert(seed.balanceOf(ALICE) == 950 ether && items.balanceOf(ALICE, 4000) == 25);
+        items.setApprovalForAll(address(ctrl), true);
+        ctrl.mint(FARM, 2, id, 1);
+        vm.stopPrank();
+        address v = address(ctrl.vault(FARM));
+        assert(seed.balanceOf(v) == 100 ether && items.balanceOf(v, 4000) == 25 && items.balanceOf(v, 6002) == 25);
+        assert(game.farms().balanceOf(ALICE, id) == 1);
+    }
+}
+
+contract ManagedDesignsTest is EconomyFixture {
+    function testManualAdvanceNoRollbackAndNoExternalDistributor() public {
+        reg.setGeneration(HOUSE, 2);
+        assert(reg.edition(HOUSE, 2).quantity == 0);
+        vm.expectRevert();
+        home.registerProperty(AssetRegistry.Kind.House, 2, AssetRegistry.Climate.None);
+        reg.setDesignCapacity(HOUSE, 200);
+        uint256 id = home.registerProperty(AssetRegistry.Kind.House, 2, AssetRegistry.Climate.None);
+        assert(id == 3);
+        vm.expectRevert();
+        reg.setDesignCapacity(HOUSE, 0);
+        reg.setGeneration(HOUSE, 3);
+        assert(reg.latest(FARM) == 1 && reg.latest(PET) == 1 && reg.latest(CHARACTER) == 1);
+        vm.expectRevert();
+        reg.setGeneration(HOUSE, 2);
+        vm.expectRevert();
+        home.openSeries(AssetRegistry.Kind.Farm, address(this), 9);
+        vm.expectRevert();
+        home.issueProperty(ALICE, AssetRegistry.Kind.House, id);
+        vm.startPrank(ALICE);
+        vm.expectRevert();
+        ctrl.mint(HOUSE, 2, id, 0);
+        vm.expectRevert();
+        ctrl.mintStock(HOUSE, 2, id);
+        vm.stopPrank();
+    }
+
+    function testFrozenSupplyAllowsBalanceUpdates() public {
+        uint256 id = _farm();
+        Traits.Bonuses memory b;
+        b.growth = 800;
+        b.taming = 400;
+        reg.setBonuses(FARM, 2, id, b);
+        _noCost(FARM, 2, id, 2, 1, true);
+        vm.expectRevert(MintController.Unauthorized.selector);
+        ctrl.mint(FARM, 2, id, 1);
+        vm.startPrank(ALICE);
+        vm.expectRevert();
+        ctrl.mint(FARM, 2, id, 0);
+        ctrl.mint(FARM, 2, id, 1);
+        vm.expectRevert(MintController.AtLimit.selector);
+        ctrl.mint(FARM, 2, id, 1);
+        vm.stopPrank();
+        ctrl.mintStock(FARM, 2, id);
+        vm.expectRevert(MintController.AtLimit.selector);
+        ctrl.mintStock(FARM, 2, id);
+        b.growth = 900;
+        reg.setBonuses(FARM, 2, id, b);
+        vm.expectRevert();
+        _noCost(FARM, 2, id, 3, 1, true);
+        assert(game.farms().traits(id).bonuses.growth == 900);
+        assert(game.farms().traits(id).bonuses.taming == 400);
+        assert(game.farms().balanceOf(address(shop), id) == 1);
+    }
+
+    function testNewItemAndTwoCharacterIndividualsOneDesign() public {
+        reg.setGeneration(ITEM, 2);
+        reg.setDesignCapacity(ITEM, 2);
+        uint256 newItem = reg.registerItem(2);
+        _noCost(ITEM, 2, newItem, 0, 0, false);
+        reg.setGeneration(CHARACTER, 2);
+        reg.setDesignCapacity(CHARACTER, 1);
+        Traits.Bonuses memory empty;
+        reg.registerCharacter(2, 55, 1, empty);
+        _noCost(CHARACTER, 2, 55, 2, 2, false);
+        vm.startPrank(ALICE);
+        ctrl.mint(ITEM, 2, newItem, 1);
+        uint256 one = ctrl.mint(CHARACTER, 2, 55, 1);
+        uint256 two = ctrl.mint(CHARACTER, 2, 55, 1);
+        vm.stopPrank();
+        assert(one == 13 && two == 14 && home.items().balanceOf(ALICE, newItem) == 1);
+        assert(home.items().traits(newItem).generation == 2 && home.items().traits(newItem).category == ITEM);
+        assert(home.characters().traits(one).typeId == 55);
+        assert(reg.edition(CHARACTER, 2).completed == 1 && reg.edition(CHARACTER, 2).totalMints == 2);
+    }
+
+    function testStockNoSlotsOrBoostAndLaterPetClaim() public {
+        for (uint256 i; i < 4; ++i) {
+            ctrl.mintStock(PET, 1, 5);
+        }
+        assert(wild.balanceOf(address(shop)) == 4 && wild.boost(address(shop)) == 0);
+        reg.setGeneration(PET, 2);
+        reg.setDesignCapacity(PET, 2);
+        uint64 id = reg.registerPet(2, 1, 820);
+        _noCost(PET, 2, id, 10, 0, false);
+        vm.startPrank(ALICE);
+        uint256 pet = ctrl.mint(PET, 2, id, 1);
+        vm.stopPrank();
+        assert(wild.boost(ALICE) == 820 && wild.ownerOf(pet) == ALICE && wild.traits(pet).generation == 2);
+        assert(wild.generation() == 1);
+    }
+
+    function testTriggersUseCalendarAndEquippedStateAndCooldown() public {
+        uint256 id = _farm();
+        TriggerRegistry.Rules memory r;
+        r.seasons = 3;
+        r.daylight = 1;
+        r.climates = 1;
+        r.farmGeneration = 1;
+        r.races = 1;
+        r.houseGeneration = 1;
+        r.minSeed = 900 ether;
+        r.cooldown = 10;
+        ctrl.configure(
+            FARM, 2, id, MintController.Terms(0, 0, true, false, false), r, new MintController.Ingredient[](0)
+        );
+        _draw(ALICE, Genesis.Category.Character, 0);
+        _draw(ALICE, Genesis.Category.House, 0);
+        _draw(ALICE, Genesis.Category.Farm, 0);
+        vm.startPrank(ALICE);
+        vm.expectRevert(MintController.ConditionsNotMet.selector);
+        ctrl.mint(FARM, 2, id, 1);
+        home.equip(AssetRegistry.Kind.Character, 0);
+        home.equip(AssetRegistry.Kind.House, 0);
+        home.equip(AssetRegistry.Kind.Farm, 0);
+        ctrl.mint(FARM, 2, id, 1);
+        vm.expectRevert(MintController.ConditionsNotMet.selector);
+        ctrl.mint(FARM, 2, id, 1);
+        vm.roll(vm.getBlockNumber() + 10);
+        ctrl.mint(FARM, 2, id, 1);
+        vm.stopPrank();
+    }
+}
+
+contract RejectOnce {
+    bool private ready;
+
+    function accept() external {
+        ready = true;
+    }
+
+    function onERC1155Received(address, address, uint256, uint256, bytes calldata) external view returns (bytes4) {
+        require(ready);
+        return this.onERC1155Received.selector;
+    }
+}
