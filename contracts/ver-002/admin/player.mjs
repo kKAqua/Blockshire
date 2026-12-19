@@ -1,3 +1,6 @@
+import {chooseRound, publishRound, watchStudio} from './round-link.mjs'
+import {readGarden, prepareGarden, gardenView} from './garden.mjs'
+import {readOnboarding, prepareStart, onboardingView} from './onboarding.mjs'
 import { BrowserProvider, Contract, formatEther, getAddress, ZeroAddress } from 'ethers'
 import { network, verifyLive, chains, check } from '../scripts/deploy-core.mjs'
 import { icon } from './icons.mjs'
@@ -22,7 +25,7 @@ export function validateManifest(m, abi) {
     && [1,10,100].includes(m.speed) && m.addresses?.RoundPolicy && m.addresses.NpcBoard
     && m.addresses.RoundFactory && m.addresses.WorkshopFactory && m.codeHashes
     && Array.isArray(m.receipts) && m.receipts.some(r => r.action === 'Genesis' && r.hash),
-    'Choose a completed QA-002 round manifest for Base Sepolia or local Anvil.')
+    'Choose a completed Ver. 002 round manifest for Base Sepolia or local Anvil.')
   const keys = Object.keys(abi)
   const addresses = keys.map(key => getAddress(m.addresses[key]))
   check(keys.length === Object.keys(m.addresses).length && !addresses.includes(ZeroAddress)
@@ -35,7 +38,7 @@ export function vendors(npcs, id) {
   return npcs.filter(n => n.enabled && (Number(n.categories) & bit) && (Number(n.actions) & 1))
 }
 
-export async function readBoard(c, a, account, provider) {
+export async function readBoard(c, a, account, provider, onboarding) {
   const board = c.NpcBoard, blockTag = Number(await provider.send('eth_blockNumber', [])), at = {blockTag}
   const [header, day, count, slots, active, playing, balance, allowance, mint, trade, jobs, room] = await Promise.all([
     provider.getBlock(blockTag), board.currentDay(at), board.npcCount(at), board.activeTasks(account, at),
@@ -43,6 +46,8 @@ export async function readBoard(c, a, account, provider) {
     c.Seed.allowance(account, a.Workshop, at), ...[2,4,5].map(i => c.RoundPolicy.paused(i, at)),
     board.availability(account, at),
   ])
+  const journey = onboarding ? await onboarding(c, a, account, at, active) : null
+  if (playing && journey?.draws) journey.garden = await readGarden(c,a,account,at,journey.draws)
   const npcs = [], offers = [], holdings = new Map()
   async function task(t) {
     let progress = t.progress
@@ -73,7 +78,7 @@ export async function readBoard(c, a, account, provider) {
     return {id, held, claimed, wear, uses, price:terms.sale, version:terms.version}
   }))
   check(header && (await provider.getBlock(blockTag))?.hash === header.hash, 'The chain changed. Refresh the board.')
-  return {day, npcs, offers, tasks, tools, active, playing, balance, allowance, mint, trade, jobs,
+  return {day, journey, npcs, offers, tasks, tools, active, playing, balance, allowance, mint, trade, jobs,
     available: room.globalAvailable < room.walletAvailable ? room.globalAvailable : room.walletAvailable}
 }
 
@@ -111,13 +116,13 @@ async function openPlayer(wallet, data, manifest) {
     const c = Object.fromEntries(Object.keys(data.abi).map(n => [n,new Contract(a[n], data.abi[n], provider)]))
     const reload = async () => {
       await assertSession()
-      const state = await readBoard(c, a, account, provider)
+      const state = await readBoard(c, a, account, provider, readOnboarding)
       await assertSession()
       return state
     }
     async function prepare({action, entry, seller}) {
       await assertSession()
-      const {target,method,args} = operation(action, entry, seller, a)
+      const {target,method,args} = action === 'onboard' ? (entry.garden ? await prepareGarden(entry,c,a,account) : await prepareStart(entry,c,a,account)) : operation(action, entry, seller, a)
       if (action === 'approve' || action === 'buy') {
         const [, , current] = await c.OfficialStore.quote(a.Items, entry.id)
         check(current.sale === entry.price && current.version === entry.version,
@@ -128,8 +133,11 @@ async function openPlayer(wallet, data, manifest) {
           'Your allowance is already sufficient. Refresh to buy.')
       }
       const call = c[target][method]
-      await call.staticCall(...args, {from:account})
-      const gas = await call.estimateGas(...args, {from:account})
+      const relay = target === 'RoundRandomness' && method === 'deliver'
+      const options = relay ? {from:account, gasLimit:2500000n} : {from:account}
+      const result = await call.staticCall(...args, options)
+      if (relay) check(result === true, 'The relay cannot finish this request yet.')
+      const gas = relay ? options.gasLimit : await call.estimateGas(...args, options)
       const tx = await call.populateTransaction(...args)
       check(tx.to === a[target], 'Unexpected transaction destination.')
       return {from:account, to:tx.to, data:tx.data, gas, chainId:'0x'+chainId.toString(16)}
@@ -138,6 +146,7 @@ async function openPlayer(wallet, data, manifest) {
       const {gas, ...tx} = await prepare(op)
       for (const key of Object.keys(tx)) check(tx[key] === approved[key], 'Transaction changed. Review it again.')
       await assertSession()
+      if (op.action === 'onboard' && op.entry.action === 'relay') tx.gas = '0x'+gas.toString(16)
       const hash = await wallet.request({method:'eth_sendTransaction', params:[tx]})
       submitted(hash)
       const receipt = await provider.waitForTransaction(hash, 1, 120000)
@@ -173,17 +182,19 @@ function mount(data) {
   const fail = e => e?.code === 4001 ? 'Wallet request declined.' : (e?.shortMessage || e?.message || 'Please refresh and try again.')
   let live, busy = false, timer, ticket = 0
   const selected = new Map()
+  let startOps = []
+  const selection = {plot:0, crop:0}
 
   function draw() {
     const s = live?.state || preview, m = live?.manifest
     $('connect').disabled = false
     $('connect').textContent = live ? short(live.account) : 'Connect wallet'
     $('account').textContent = live ? money(s.balance)+' SEED' : 'Player portal'
-    $('round').textContent = live ? networkName(m)+' · '+m.tag : 'QA-002 · Sample board'
+    $('round').textContent = live ? networkName(m)+' · '+m.tag : 'Ver. 002 RC1 · Preview'
     $('intro').textContent = live ? 'Game day '+(s.day+1n)+'  ·  '+m.speed+'× speed  ·  '+money(s.balance)+' SEED'
-      : 'Meet the townsfolk, take a job and earn SEED.'
-    $('day').textContent = !live ? 'Preview only. Connect with your round manifest to see live offers.'
-      : !s.active ? 'Activate this wallet in the game to claim tools and start playing.'
+      : 'Grow crops, help your neighbors and earn SEED.'
+    $('day').textContent = !live ? 'Sample board · Connect to a verified round for live jobs and inventory.'
+      : !s.active ? 'Activate this wallet below to claim tools and start playing.'
       : !s.playing ? 'Equip a character, house and farm to take or deliver jobs.'
       : s.jobs ? 'New jobs are paused. You can still deliver accepted jobs.'
       : 'Up to '+money(s.available)+' SEED available for new jobs.'
@@ -230,7 +241,22 @@ function mount(data) {
       +(n?'<span class="count">'+n+'</span>':'')+'<small>'+text+'</small></div>'
       +(html?'<div class="cards '+cls+'">'+html+'</div>':'<p class="empty">'+(name==='In progress'
         ? 'No active jobs. Accept an offer to start tracking it here.' : 'No townsfolk have offers right now.')+'</p>')+'</section>'
-    $('board').innerHTML = section('Today’s offers',String(s.offers.length),'One job per resident each game day.',s.offers.map((t,i)=>job(t,i,false)).join(''))
+    const journey = onboardingView(s, data.rows)
+    startOps = journey.ops
+    const draws = s.journey?.draws
+    const house = draws?.[1].equipped, farm = draws?.[2].equipped
+    const cover = house !== undefined && farm !== undefined && house < 3n && farm < 3n
+      ? data.homesteads?.[Number(house)*3+Number(farm)] : null
+    const scene = $('scene')
+    if (scene.getAttribute('src') !== (cover || data.scene)) {
+      scene.src = cover || data.scene
+      scene.hidden = false
+    }
+    const welcome = $('welcome')
+    welcome.hidden = !!live
+    $('townTitle').textContent = live && s.playing ? 'Your homestead' : 'River Market'
+    if (live) journey.html += gardenView(s, m.genesis, data.rows, startOps, selection)
+    $('board').innerHTML = journey.html + section('Today’s offers',String(s.offers.length),'One job per resident each game day.',s.offers.map((t,i)=>job(t,i,false)).join(''))
       +section('In progress',s.tasks.length+' / 5','Deliver within seven game days. Items are consumed on delivery.',s.tasks.map((t,i)=>job(t,i,true)).join(''))
       +section('Workshop','','One free claim per tool. Buy extras with SEED.',s.tools.map(tool).join(''),'tools')
     $('board').inert = busy
@@ -242,6 +268,7 @@ function mount(data) {
     for (const event of events) live?.wallet.removeListener?.(event, disconnect)
     live?.close()
     live = null
+    selection.plot = selection.crop = 0
     busy = false
     selected.clear()
     modal.close()
@@ -301,6 +328,7 @@ function mount(data) {
         const session=await openPlayer(wallet,data,m)
         if (!modal.open) { session.close(); return }
         live=session
+        publishRound(session.manifest)
         for (const event of events) wallet.on?.(event,disconnect)
         modal.close()
         notify('')
@@ -308,13 +336,12 @@ function mount(data) {
         schedule()
       })
     async function readFile() {
-      const file=$('file').files[0]
-      check(file && file.size<3000000, 'Select a valid manifest.json file.')
-      const m=JSON.parse(await file.text())
+      const m=await getManifest()
       validateManifest(m,data.abi)
       return m
     }
     const details=$('details')
+    const getManifest=chooseRound($('file'), details)
     $('file').onchange=async()=>{
       try {
         const m=await readFile()
@@ -324,14 +351,15 @@ function mount(data) {
   }
 
   async function review(action, index) {
-    if (!live || busy || !Object.hasOwn(methods,action)) return
+    const starting = action === 'onboard'
+    if (!live || busy || (!starting && !Object.hasOwn(methods,action))) return
     const session=live, key=++ticket, {state:s}=session
-    const entry=(action==='accept'?s.offers:action==='deliver'?s.tasks:s.tools)[index]
+    const entry=starting ? startOps[index] : (action==='accept'?s.offers:action==='deliver'?s.tasks:s.tools)[index]
     if (!entry) return
     const seller=selected.get(entry.id), op={action,entry,seller}
     const provider=s.npcs.find(n=>n.id===(entry.npcId ?? seller))
     const label=provider?.name || 'NPC '+entry.npcId
-    const jobText=entry.id ? title(entry.id) : description(entry)
+    const jobText=starting ? '' : entry.id ? title(entry.id) : description(entry)
     const copy={
       claim:'Mint one free tool. This uses your one-time claim.',
       approve:'Allow the Workshop to spend exactly '+(entry.price?money(entry.price):'')+' SEED. Return here and select Buy to purchase the tool.',
@@ -339,7 +367,10 @@ function mount(data) {
       accept:'Reserve this reward for seven game days. Complete the job before it expires.',
       deliver:entry.water?'Collect the reward for your watering streak.':'Delivery permanently burns the requested items in exchange for SEED.',
     }
-    const summary='<p><strong>'+esc(label)+' · '+esc(jobText)+'</strong></p><p>'+copy[action]+'</p>'
+    const summary=starting ? '<p>'+esc(entry.summary)+'</p>'
+      + (entry.action==='seedApproval' ? '<p>Spender · Homestead<br><code>'+esc(session.manifest.addresses.Homestead)+'</code></p>' : entry.action==='authorize' ? '<p>Spender · Genesis<br><code>'+esc(session.manifest.addresses.Genesis)+'</code></p>' : '')
+      + (entry.action==='activate' ? '<p>Payment · '+esc(entry.token)+'<br><code>'+esc(session.manifest.addresses[entry.token])+'</code></p>' : '')
+      : '<p><strong>'+esc(label)+' · '+esc(jobText)+'</strong></p><p>'+copy[action]+'</p>'
       +(entry.reward?'<p>Reward · '+money(entry.reward)+' SEED</p>':'')
       +(action==='approve'||action==='buy'?'<p>Quote version '+entry.version+' · Workshop<br><code>'+session.manifest.addresses.Workshop+'</code></p>':'')
     busy=true
@@ -349,8 +380,8 @@ function mount(data) {
       const approved=await session.prepare(op)
       if (ticket!==key || session!==live) return
       notify('')
-      const heading={accept:'Accept job', deliver:'Deliver job', claim:'Claim tool', approve:'Approve SEED', buy:'Buy tool'}[action]
-      show(heading,summary+'<p>'+networkName(session.manifest)+' · '+approved.gas+' estimated gas</p>'
+      const heading=starting ? entry.heading : {accept:'Accept job', deliver:'Deliver job', claim:'Claim tool', approve:'Approve SEED', buy:'Buy tool'}[action]
+      show(heading,summary+'<p>'+networkName(session.manifest)+' · '+approved.gas+(starting && entry.action==='relay'?' gas limit':' estimated gas')+'</p>'
         +'<p>From<br><code>'+session.account+'</code></p><p>To<br><code>'+approved.to+'</code></p>',
         'Review in wallet',async status=>{
           status.textContent='Rechecking and waiting for your wallet…'
@@ -390,10 +421,25 @@ function mount(data) {
   $('connect').onclick=()=>{ if (!busy) connect() }
   $('refresh').onclick=async()=>{ if (!busy) { notify(''); await reload() } }
   $('board').onclick=e=>{
+    const tile=e.target.closest('button[data-plot]')
+    if (tile && !busy && live && !modal.open) {
+      const next=Number(tile.dataset.plot)
+      if (Number.isInteger(next) && next>=0 && next<9) {
+        selection.plot=next
+        draw()
+        document.querySelector('[data-plot="'+next+'"]')?.focus({preventScroll:true})
+      }
+      return
+    }
     const b=e.target.closest('button[data-act]')
     if (b && !b.disabled) review(b.dataset.act,Number(b.dataset.index))
   }
   $('board').onchange=e=>{
+    if (e.target.id === 'cropChoice' && !busy) {
+      selection.crop=Number(e.target.value)
+      draw()
+      $('cropChoice')?.focus({preventScroll:true})
+    }
     if (e.target.matches('select[data-tool]')) selected.set(Number(e.target.dataset.tool),BigInt(e.target.value))
   }
   document.addEventListener('error',e=>{
@@ -402,8 +448,10 @@ function mount(data) {
     else e.target.parentElement.innerHTML=icon(e.target.parentElement.id==='leaf'?'sprout':'box',30)
   },true)
   $('leaf').innerHTML='<img src="'+esc(data.logo)+'" alt="">'
+  $('begin').onclick=()=>{ if (!busy) connect() }
   $('scene').src=data.scene
   $('scene').hidden=false
+  watchStudio(data.rows, () => { if (!busy && !modal.open) draw() })
   draw()
 }
 

@@ -677,3 +677,123 @@ test('NFT catalog mirrors all Genesis traits and production intervals', {timeout
     assert.equal(identity.held,true)
   }
 })
+
+test('player journey with dashboard Genesis, tool replacement and timed NPC delivery', {timeout: 900000}, async t => {
+  const { provider, root } = await setup(t)
+  const admin = await provider.getSigner(0)
+  const player = await provider.getSigner(1)
+  const who = await player.getAddress()
+  const owner = await admin.getAddress()
+  assert.notEqual(who, owner)
+  const genesis = json('config/genesis.dashboard.json')
+  const m = await deployRound(admin, 'local', 'player-journey', { root, speed: 10, genesis })
+  const abi = json(join(directory('local', m.tag, root).dir, 'abi.json'))
+  const a = m.addresses
+  const at = (name, signer = player) => new Contract(a[name], abi[name], signer)
+  const game = at('Genesis'), home = at('Homestead'), wrap = at('Wrapper', admin)
+  const usdc = at('MockUSDC'), seed = at('Seed'), farm = at('Farm')
+  const workshop = at('Workshop'), board = at('NpcBoard'), items = at('Items')
+  const send = async job => assert.equal((await (await job).wait()).status, 1)
+  assert.equal(m.receipts.length, 22)
+  assert.equal(await game.active(who), false)
+  await assert.rejects(workshop.claimToolAt.staticCall(2, 7002))
+  await send(usdc.faucet())
+  const [price, version] = await game.quotes(a.MockUSDC)
+  assert.equal(price, 1000000n)
+  await send(usdc.approve(a.Genesis, price))
+  await send(game.activate(a.MockUSDC, price, version))
+  assert.equal(await usdc.balanceOf(a.Treasury), price)
+  assert.equal(await seed.balanceOf(who), parseEther('1000'))
+  await assert.rejects(game.activate.staticCall(a.MockUSDC, price, version))
+  for (const tool of [7002, 7003]) {
+    await send(workshop.claimToolAt(2, tool))
+    assert.equal(await items.balanceOf(who, tool), 1n)
+    await assert.rejects(workshop.claimToolAt.staticCall(2, tool))
+  }
+  assert.equal(await home.canPlay(who), false)
+  for (const kind of [0, 1, 2]) {
+    await send(game.requestDraw(kind))
+    const request = await game.requestOf(who, kind)
+    const key = await at('RoundRandomness').vrfId(a.Genesis, request)
+    await send(wrap.answer(key, kind === 1 ? 95 : 0, { gasLimit: 2700000 }))
+    assert.equal(await game.status(who, kind), 4n)
+    await send(home.equip(kind, (await game.draws(request)).tokenId))
+    await assert.rejects(game.requestDraw.staticCall(kind))
+  }
+  assert.equal(await home.canPlay(who), true)
+  assert.equal(await at('GenesisCharacters').ownerOf(0), who)
+  assert.equal(await at('Houses').balanceOf(who, 2), 1n)
+  assert.equal(await at('Farms').balanceOf(who, 0), 1n)
+  await send(workshop.drawWater(7003))
+  await send(workshop.fillTrough(0))
+  const wear = await workshop.wear(who, 7003)
+  assert.ok(wear > 0n)
+  await send(items.safeTransferFrom(who, owner, 7003, 1, '0x'))
+  assert.equal(await workshop.wear(owner, 7003), wear)
+  await assert.rejects(workshop.claimToolAt.staticCall(2, 7003))
+  const [, , quote] = await at('OfficialStore').quote(a.Items, 7003)
+  assert.equal(quote.sale, parseEther('1'))
+  await send(seed.approve(a.Workshop, quote.sale))
+  await send(workshop.buyToolAt(2, 7003, quote.sale, quote.version))
+  assert.equal(await items.balanceOf(who, 7003), 1n)
+  assert.equal(await workshop.wear(who, 7003), 0n)
+  assert.equal(await seed.balanceOf(a.BuybackTreasury), quote.sale)
+
+  const start = await at('RoundPolicy').start()
+  async function dawn(day) {
+    const at = start + day * (1800n / BigInt(m.speed))
+    await provider.send('evm_setNextBlockTimestamp', ['0x' + at.toString(16)])
+    await provider.send('evm_mine', [])
+    assert.equal(await board.currentDay(), day)
+  }
+  async function offer(predicate) {
+    let next = await board.currentDay() + 1n
+    for (let i = 0; i < 64; ++i) {
+      await dawn(next++)
+      for (const id of [1, 2, 3]) {
+        const task = await board.dailyTask(id)
+        if (predicate(task)) return task
+      }
+    }
+    throw Error('Expected a matching NPC offer in 64 days')
+  }
+  async function deliver(task) {
+    const before = await seed.balanceOf(who)
+    await send(board.deliver(task.npcId, task.day))
+    assert.equal(await seed.balanceOf(who) - before, task.reward)
+    assert.equal((await board.activeTasks(who)).length, 0)
+  }
+  assert.equal(await board.npcCount(), 3n)
+  await send(seed.approve(a.Homestead, parseEther('15')))
+  await send(home.buy(3000, 3))
+  for (const plot of [0, 1, 2]) await send(home.plant(plot, 0))
+  await send(workshop.drawWater(7002))
+  const water = await offer(task => task.kind === 1n)
+  await send(board.accept(water.npcId, water.day))
+  await assert.rejects(board.accept.staticCall(water.npcId, water.day))
+  await assert.rejects(board.deliver.staticCall(water.npcId, water.day))
+  for (let i = 0n; i < 3n; ++i) {
+    if (i) await dawn(water.day + i)
+    await send(home.water(0))
+    assert.equal((await board.activeTasks(who))[0].progress, i + 1n)
+  }
+  await deliver(water)
+  assert.equal(await workshop.usesLeft(who, 7002), 0n)
+  await advanceTicks(provider, await home.duration(0, 1), m.speed)
+  for (const plot of [0, 1, 2]) await send(home.harvest(plot))
+  const harvested = await farm.balanceOf(who, 4000)
+  assert.ok(harvested >= 5n)
+  const wheat = await offer(task => task.item === 4000n)
+  await send(board.accept(wheat.npcId, wheat.day))
+  await deliver(wheat)
+  assert.equal(await farm.balanceOf(who, 4000), harvested - 5n)
+  const expiring = await offer(task => task.reward < parseEther('15'))
+  await send(board.accept(expiring.npcId, expiring.day))
+  assert.equal((await board.availability(who)).walletReserved, expiring.reward)
+  assert.equal(expiring.expiresDay - expiring.day, 7n)
+  await dawn(expiring.expiresDay)
+  assert.equal((await board.activeTasks(who)).length, 0)
+  assert.equal((await board.availability(who)).walletReserved, 0n)
+  await assert.rejects(board.deliver.staticCall(expiring.npcId, expiring.day))
+  assert.equal(await seed.balanceOf(who), parseEther('984') + water.reward + wheat.reward)
+})

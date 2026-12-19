@@ -6,6 +6,9 @@ import { catalog, json } from '../scripts/rounds.mjs'
 const out = resolve(process.argv[2] || 'deployments/admin')
 import { assetPath } from '../../../scripts/asset-paths.mjs'
 const art = process.env.BLOCKSHIRE_ART || 'repo'
+// An optional asset map lets a Git tree build reuse the original, pinned image blobs.
+const assetList = process.env.BLOCKSHIRE_ASSET_LIST
+const assets = new Set()
 const rev = '10c7be47a11dcaf853370f17e585a2aa2db29e86'
 const raw = 'https://raw.githubusercontent.com/kKAqua/Blockshire/' + rev + '/art/'
 const write = (p, x) => {
@@ -14,6 +17,7 @@ const write = (p, x) => {
 }
 function material(path) {
   const file = art === 'repo' ? join('../..', assetPath(path)) : join(art, path)
+  if (assetList) { assets.add(path); return './art/' + path }
   if (!existsSync(file)) return raw + path
   write('art/' + path, readFileSync(file))
   return './art/' + path
@@ -43,19 +47,24 @@ const rows = json('admin/catalog.json').map(([collection, id, category, name, zh
 const data = {
   rows,
   logo: material('brand/BlockShire-sprout.svg'),
-  scene: material('qa-002/preview/1000-2000.webp'),
+  scene: material('qa-002/plaza/plaza.png'),
+  homesteads: Array.from({length:9}, (_,n)=>material('qa-002/preview/'+(1000+Math.floor(n/3))+'-'+(2000+n%3)+'.webp')),
   plan: json('config/genesis.dashboard.json'),
   original: json('config/genesis.example.json'),
   abi: Object.fromEntries(Object.entries(artifacts).map(([n, a]) => [n, a.abi])),
 }
+if (assetList) writeFileSync(assetList, JSON.stringify([...assets]))
 write('data.json', JSON.stringify(data))
 for (const f of [
   'index.html',
   'player.html',
   'player.css',
   'player.mjs',
+  'garden.mjs',
+  'onboarding.mjs',
   'style.css',
   'app.mjs',
+  'round-link.mjs',
   'model.mjs',
   'presets.mjs',
   'chain.mjs',

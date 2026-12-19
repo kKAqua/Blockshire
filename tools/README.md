@@ -10,12 +10,18 @@
 | 已发布的运营后台 | [toolbox/admin/](toolbox/admin/) | [Admin](https://kkaqua.github.io/Blockshire/toolbox/admin/) |
 | 查看工具间共享的素材 | [toolbox/assets/](toolbox/assets/) | [Assets](https://kkaqua.github.io/Blockshire/toolbox/assets/) |
 
+## Ver. 002 链上实测
+
+[部署测试轮次](https://kkaqua.github.io/Blockshire/ver-002/deploy/) · [运营后台](https://kkaqua.github.io/Blockshire/ver-002/) · [玩家入口](https://kkaqua.github.io/Blockshire/ver-002/player.html)
+
+同一浏览器中，部署页可以载入 Dashboard 保存的 Genesis 草稿。核对配置摘要后才能用于新轮次。NFT Studio 定稿的角色图片可用于本地展示。场景调整仍由 Editor 保存。修改草稿不会更改既有合约的属性、元数据地址或公开游戏。
+
 ## 开发与发布
 
 - [editor/](editor/) 与 [toolbox/](toolbox/) 采用[线上版本的目录结构](https://github.com/kKAqua/Blockshire/tree/07a6e5db7b3e41f73f6d43128561634ec27ac2b2)。编辑器包含打包后的 [app.html](editor/app.html)。两者在发布时保持同级，以保留工具跳转、素材路径和已有书签。
 - [bridge.js](toolbox/bridge.js) 负责工具间的数据交换，[catalog.js](toolbox/catalog.js) 提供素材目录。联调时请使用同一浏览器、协议、主机和端口。浏览器里的工作区与 Git 提交分别保存。
 - [character-studio/](character-studio/) 是带 SQLite 存储、导出和恢复功能的本地开发版。使用说明见[本地工作室](character-studio/README.md)。数据库和备份保留在本机。
-- [Ver. 002 运营后台与玩家面板](../contracts/ver-002/admin/) 跟随合约版本构建。候选版按[后台说明](../contracts/ver-002/admin/README.md)独立验证，线上后台仍保留现有工具箱集成。
+- [Ver. 002 运营后台与玩家面板](../contracts/ver-002/admin/) 跟随合约版本构建。按[后台说明](../contracts/ver-002/admin/README.md)构建并将产物放在站点根目录下的 `ver-002/`，与 `toolbox/` 同级。
 
 ## 本地联调
 
@@ -27,4 +33,4 @@ python3 -m http.server 8081 --bind 127.0.0.1 --directory tools
 
 验证三个工具之间的跳转、带参数的场景链接、素材读取和保存后刷新。提交定稿时同步核对 [NFT 索引](../nft/ver-002/index.json) 和[游戏运行时素材](../frontend/web/art/)。
 
-发布时仅选取 `editor/` 和 `toolbox/` 两个站点目录。保留 `gh-pages` 的根游戏、`.nojekyll`、原有资源和配置。本地工作室的服务端文件、工作区、数据库和备份不进入站点。
+发布创作工具时仅选取 `editor/` 和 `toolbox/` 两个站点目录。保留 `gh-pages` 的根游戏、`.nojekyll`、原有资源和配置。本地工作室的服务端文件、工作区、数据库和备份不进入站点。

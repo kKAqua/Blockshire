@@ -4,6 +4,28 @@
 
 后台是独立静态站点。打开页面默认进入沙盒，使用 92 款 Genesis 配置和演示余额。刷新页面会清空本地更改。已部署游戏继续直接运行在链上，关闭后台不会中断游戏。
 
+## Base Sepolia 实测
+
+[部署页](https://kkaqua.github.io/Blockshire/ver-002/deploy/) · [实测后台](https://kkaqua.github.io/Blockshire/ver-002/) · [玩家入口](https://kkaqua.github.io/Blockshire/ver-002/player.html) · [创作工具箱](https://kkaqua.github.io/Blockshire/toolbox/)
+
+1. 在钱包中选择 Base Sepolia（84532）与独立的测试部署账户。该账户将是初始管理员。公开部署页锁定 1×，一个游戏日约 30 分钟。预设采用后台建议配置，可手动选择原始方案或载入同浏览器下的 Genesis 草稿。核对配置、摘要与预算。
+2. 选择“连接钱包并预检”。初始随机数预算为 0.0039 测试 ETH，单次上限为 0.0001，Gas 和数据费另计。预检价格可能随区块变化。逐笔检查并确认 21 笔交易。第 19 笔注资，最后两笔开放模拟币激活。
+3. 在签名过程中保留当前页和原账户。中断时保存进度并核对待处理交易。已有 10 至 21 笔确认记录可由页面重新核验后继续。若仅确认前 1 至 9 笔，请先逐笔核对回执和地址，避免重复创建。完成后保存 `manifest.json` 和 ABI。只将校验完成的轮次用于实测。
+4. 换用有测试 ETH 的普通玩家账户，按[玩家步骤](../../../docs/MECHANICS.zh-CN.md#rc1-playtest)操作。轮次保存在当前浏览器，可手动选择或导入清单。使用另一台设备时需传递可信清单。浏览器草稿和定稿图片只影响本地预览。
+
+### 构建公开测试入口
+
+从合约目录运行，需安装 Foundry 和 Node.js。
+
+```sh
+cd contracts/ver-002
+npm ci --ignore-scripts
+npm run admin:build
+node scripts/public-kit.mjs deployments/admin/deploy
+```
+
+将 `deployments/admin/` 内的静态文件发布到 `gh-pages` 的 `ver-002/`。构建脚本检查 Solidity 源码摘要、编译参数与合约体积。部署页在浏览器内核对部署包和 Genesis 配置，再由扩展钱包逐笔签名。不要发布本地工作区或钱包资料。
+
 ## Genesis 机制预设
 
 打开「机制预设」即可查看六个系列的 92 款 NFT。默认先展示肥料、饲料、水壶和水桶的效果、获取方式和使用限制。「建议值」页列出3 款房屋和 3 款农场。卡片上的进度示例按单件计算。实际装配时同类加成先相加，再作用于基础值。

@@ -1,3 +1,4 @@
+import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs'
 import { describe, hints, tagText, sections, mechanics, presetRows, provenance } from './presets.mjs'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from 'ethers'
 import { icon } from './icons.mjs'
@@ -272,12 +273,14 @@ function render() {
     '"><span>BlockShire<small>ADMIN CONSOLE</small></span></a>' +
     '<div class="navlabel">工作台</div>' +
     ['overview', 'presets', 'nfts', 'talents', 'store', 'npcs', 'treasury'].map(navlink).join('') +
-    '<a href="./player.html" target="_blank" rel="noopener">' + icon('book') + '玩家任务板 ↗</a>' +
+    '<a href="./player.html" target="_blank" rel="noopener">' + icon('book') + '玩家入口 ↗</a>' +
+    '<a href="./deploy/" target="_blank" rel="noopener">' + icon('box') + '部署测试轮次 ↗</a>' +
+    '<a href="../toolbox/">' + icon('book') + '返回工具箱</a>' +
     '<div class="navlabel">系统管理</div>' +
     ['policy', 'metadata', 'genesis', 'history'].map(navlink).join('') +
     '<div class="foot"><a href="https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#admin-dashboard" target="_blank" rel="noopener">' +
     icon('book') +
-    '游戏白皮书</a><div>BlockShire &nbsp; / &nbsp; QA-002</div></div></aside>' +
+    '游戏白皮书</a><div>BlockShire &nbsp; / &nbsp; Ver. 002 RC1</div></div></aside>' +
     '<header class="top"><div class="crumb">' +
     btn('menu', icon('menu'), 'square', '', 'id="menu" aria-label="导航"') +
     '<span>管理后台</span><i>/</i><b>' +
@@ -485,7 +488,7 @@ function overview() {
   return (
     '<section class="hero"><img alt="" src="' +
     esc(data.scene) +
-    '"><div class="eyebrow">BLOCKSHIRE &nbsp; / &nbsp; QA-002</div><h1>运营总览</h1><p>' +
+    '"><div class="eyebrow">BLOCKSHIRE &nbsp; / &nbsp; Ver. 002 RC1</div><h1>运营总览</h1><p>' +
     (live
       ? '世界第 ' + (s.day + 1) + ' 天 · ' + hhmm + (s.clock.night ? ' 夜间' : ' 白天') + ' · 区块 ' + s.block
       : '沙盒使用示例数据，修改只在当前页面生效。') +
@@ -1985,6 +1988,7 @@ function planPage() {
       msg,
       (live ? btn('resetPlan', '复制链上初值') : btn('originalPlan', '载入原始示例')) +
         btn('suggestedPlan', '载入建议值') +
+        btn('workspacePlan', '载入工具箱草稿') +
         btn('importPlan', '导入 JSON') +
         btn('exportPlan', '导出配置', 'primary'),
     ) +
@@ -2100,7 +2104,7 @@ function connect() {
       wallets.set(w, '浏览器钱包 ' + (wallets.size + 1))
   const choices = Array.from(wallets)
   const msg = notice(
-    '仅导入可信的 QA-002 新版部署清单。请独立核对轮次与合约地址。无需输入私钥或助记词。连接会替换本地沙盒数据和草稿。',
+    '仅导入可信的 Ver. 002 RC1 新版部署清单。请独立核对轮次与合约地址。无需输入私钥或助记词。连接会替换本地沙盒数据和草稿。',
     true,
   )
   if (!choices.length) {
@@ -2126,11 +2130,9 @@ function connect() {
       label('选择 manifest.json', input('manifest', '', 'type="file" accept=".json"')) +
       '<div id="deployment"></div><p class="sub">支持 Base Sepolia · 84532 和本地 Anvil · 31337。连接后按合约权限显示身份。</p>',
     async () => {
-      const file = F('manifest').files[0],
-        wallet = choices[+value('provider')][0]
-      if (!file || file.size > 3000000) throw Error('请选择有效部署清单')
+      const wallet = choices[+value('provider')][0]
       const ticket = ++nonce
-      const m = JSON.parse(await file.text())
+      const m = await getManifest()
       if (!m?.addresses?.Genesis || !m.receipts?.length) throw Error('请导入已完成部署的 manifest.json')
       if (!dialog.open || ticket !== nonce) return
       pending = true
@@ -2147,6 +2149,7 @@ function connect() {
         }
         tokenWallet = wallet
         live = session
+        publishRound(session.manifest)
         s = live.state
         draft = structuredClone(s.plan)
         for (const k of sessionEvents) wallet.on?.(k, disconnect)
@@ -2159,13 +2162,12 @@ function connect() {
     },
     '连接并校验',
   )
+  const getManifest = chooseRound(F('manifest'), $('#deployment'), 'zh')
   F('manifest').onchange = () =>
     run(async () => {
-      const file = F('manifest').files[0],
-        dest = $('#deployment')
+      const dest = $('#deployment')
       dest.textContent = ''
-      if (!file || file.size > 3000000) throw Error('请选择有效部署清单')
-      const m = JSON.parse(await file.text())
+      const m = await getManifest()
       if (!m?.addresses?.Genesis || !m.receipts?.length) throw Error('请导入已完成部署的 manifest.json')
       dest.innerHTML =
         '<hr>' +
@@ -2354,6 +2356,10 @@ document.addEventListener('click', (e) => {
         return render()
       case 'resetPlan':
         return resetPlan()
+      case 'workspacePlan': {
+        const saved = await sharedDraft(digest)
+        return resetPlan(saved,'工具箱草稿（摘要 '+digest(saved)+'）')
+      }
       case 'importPlan':
         return importPlan()
       case 'exportPlan':
@@ -2392,6 +2398,10 @@ try {
   const response = await fetch('./data.json')
   if (!response.ok) throw Error('未找到构建数据')
   data = await response.json()
+  watchStudio(data.rows, changed => {
+    for (const record of changed) applyFinal(s.rows, record)
+    if (!pending && !dialog.open && !document.activeElement?.matches?.('input,select,textarea')) render()
+  })
   s = draftPreview(data)
   draft = structuredClone(data.plan)
   goto(location.hash.slice(1))

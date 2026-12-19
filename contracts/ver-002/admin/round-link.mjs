@@ -1,0 +1,210 @@
+// A shared record is only a candidate. Every connection still goes through
+// network, verifyLive, the Genesis receipt and the caller's own ABI.
+export const roundKey = 'blockshire:ver-002:completed:v1'
+const workspace = 'blockshire:qa002:toolbox:v1'
+const contracts = ('TalentLogic GenesisPlan TalentBook MintController OfficialStore BuybackTreasury TriggerRegistry ' +
+  'Habitat Workshop ItemVault CharacterVault HouseVault FarmVault PetVault RoundFactory WorkshopFactory RoundPolicy ' +
+  'NpcBoard AttributeRegistry GameEngine RoundRandomness Genesis Homestead Wildlife Marketplace Seed ' +
+  'GenesisCharacters Houses Farms Farm Items Treasury MockUSDC MockUSDT Wrapper').split(' ')
+const steps = ('RoundFactory|RoundRandomness|MockUSDC|MockUSDT|Genesis|prepareGenesis|finalizeGenesis|Homestead|' +
+  'linkHomestead|Wildlife|linkWildlife|bind|Marketplace|MintController|bindEconomy|RoundPolicy|NpcBoard|' +
+  'configureRound|fund|open MockUSDC|open MockUSDT').split('|')
+const hash = x => typeof x === 'string' && /^0x[0-9a-fA-F]{64}$/.test(x)
+const address = x => typeof x === 'string' && /^0x[0-9a-fA-F]{40}$/.test(x) && !/^0x0+$/.test(x)
+const wei = x => typeof x === 'string' && /^[1-9][0-9]{0,77}$/.test(x)
+function expect(ok) {
+  if (!ok) throw Error('Select a completed Ver. 002 deployment manifest.')
+}
+
+// Retain only contract configuration integers. Never copy arbitrary JSON,
+// provider URLs, accounts, signatures, drafts, bytecode or wallet session data.
+const boost = 'growth firstWater fertilize coastGrowth taming petAmplifier'
+const configShape = {
+  races:[13], characters:[13,boost], houses:[3,boost], farms:[3,boost], climates:[3], petGrowth:[15],
+  crops:[16,'baseBlocks seedCost buyback units plains coast highlands waterDays'],
+  breeds:[11,'cost blocks food amount plains coast highlands feedHours'],
+  thirst:[11], fertilizerBps:null, feedBps:null, wateringBps:null, can:'costBps uses', bucket:'costBps uses',
+  special:[34,[7]], cropTags:[16],
+}
+function project(value, shape) {
+  if (!shape) {
+    expect(Number.isSafeInteger(value) && value >= 0)
+    return value
+  }
+  if (Array.isArray(shape)) {
+    expect(Array.isArray(value) && value.length === shape[0])
+    return Array.from(value, item => project(item, shape[1]))
+  }
+  const fields = typeof shape === 'string' ? shape.split(' ').map(k => [k,null]) : Object.entries(shape)
+  expect(value && typeof value === 'object' && !Array.isArray(value))
+  return Object.fromEntries(fields.map(([k,t]) => [k,project(value[k],t)]))
+}
+
+export function publicRound(m) {
+  const local = m?.profile === 'local'
+  expect(m?.schema === 1 && (local || m.profile === 'sepolia') && m.chainId === (local ? 31337 : 84532))
+  expect(typeof m.tag === 'string' && /^[a-z0-9][a-z0-9_-]{0,39}$/.test(m.tag) && m.tag !== 'qa-001')
+  expect([1,10,100].includes(m.speed) && hash(m.roundId) && hash(m.genesisDigest) && wei(m.maxFeeWei))
+  const addresses = {}, codeHashes = {}
+  expect(m.addresses && Object.keys(m.addresses).length === contracts.length)
+  for (const name of contracts) {
+    expect(address(m.addresses[name]) && hash(m.codeHashes?.[name]))
+    addresses[name] = m.addresses[name]
+    codeHashes[name] = m.codeHashes[name]
+  }
+  expect(new Set(Object.values(addresses).map(x => x.toLowerCase())).size === contracts.length)
+  const order = local ? ['Wrapper', ...steps] : steps
+  expect(Array.isArray(m.receipts) && m.receipts.length === order.length)
+  const receipts = order.map((action,i) => {
+    const r = m.receipts[i]
+    expect(r?.action === action && hash(r.hash) && hash(r.blockHash) && Number.isSafeInteger(r.block) && r.block > 0)
+    return {action, hash:r.hash, block:r.block, blockHash:r.blockHash}
+  })
+  expect(new Set(receipts.map(r => r.hash.toLowerCase())).size === receipts.length)
+  const {schema,profile,chainId,speed,tag,roundId,genesisDigest,maxFeeWei} = m
+  return {schema,profile,chainId,speed,tag,roundId,genesisDigest,maxFeeWei,
+    genesis:project(m.genesis, configShape),addresses,codeHashes,receipts}
+}
+
+export function publishRound(manifest, env = globalThis) {
+  try {
+    const value = JSON.stringify(publicRound(manifest))
+    if (env.localStorage.getItem(roundKey) !== value) {
+      env.localStorage.setItem(roundKey, value)
+      env.dispatchEvent?.(new Event(roundKey))
+    }
+    return true
+  } catch { return false } // Blocked storage must not invalidate a successful deployment.
+}
+
+export function storedRound(env = globalThis) {
+  try {
+    const text = env.localStorage.getItem(roundKey)
+    return text && text.length < 200000 ? publicRound(JSON.parse(text)) : null
+  } catch { return null }
+}
+
+export function chooseRound(file, label, locale = 'en') {
+  const cn = locale === 'zh'
+  const box = document.createElement('div'), info = document.createElement('p')
+  const toggle = document.createElement('button')
+  toggle.type = 'button'
+  toggle.textContent = cn ? '使用本机保存的轮次' : 'Use round from this browser'
+  const clear = document.createElement('button')
+  clear.type = 'button'
+  clear.textContent = cn ? '移除本机记录' : 'Forget saved round'
+  clear.className = 'quiet'
+  const note = document.createElement('p')
+  note.textContent = cn ? '连接成功后，仅在本机保存公开合约信息。每次连接均重新核验。' :
+    'After verification, public contract details are saved in this browser. Each connection is verified again.'
+  box.append(info,toggle,clear)
+  const host = file.closest('label') || file
+  host.before(box)
+  host.after(note)
+  const describe = m => m.tag + ' · ' + m.chainId + ' · ' + m.speed + '× · Genesis ' + m.addresses.Genesis
+  let selected = null
+  function refresh() {
+    const candidate = storedRound()
+    box.hidden = !candidate
+    if (selected && JSON.stringify(selected) !== JSON.stringify(candidate)) {
+      selected = null
+      label.textContent = cn ? '轮次已更新，请重新选择。' : 'Round changed. Review and select again.'
+    }
+    if (!candidate) return
+    info.textContent = (cn ? '本机记录 · ' : 'Saved here · ') + describe(candidate)
+    toggle.onclick = () => {
+      selected = candidate
+      file.value = ''
+      label.textContent = (cn ? '待核验 · ' : 'To verify · ') + describe(candidate)
+    }
+    clear.onclick = () => {
+      try { localStorage.removeItem(roundKey); refresh() }
+      catch { label.textContent = cn ? '无法访问本机存储。' : 'Browser storage is unavailable.' }
+    }
+  }
+  file.addEventListener('change', () => { selected = null })
+  function onStorage(event) { if (event.key == null || event.key === roundKey) refresh() }
+  window.addEventListener('storage',onStorage)
+  window.addEventListener(roundKey,refresh)
+  const close = () => {
+    window.removeEventListener('storage',onStorage)
+    window.removeEventListener(roundKey,refresh)
+    observer.disconnect()
+  }
+  const observer = new MutationObserver(() => { if (!box.isConnected) close() })
+  const dialog = file.closest('dialog')
+  if (dialog) {
+    dialog.addEventListener('close',close,{ once:true })
+    observer.observe(dialog,{ childList:true,subtree:true })
+  }
+  refresh()
+  return async () => {
+    const upload = file.files[0]
+    if (upload && upload.size <= 3000000) return publicRound(JSON.parse(await upload.text()))
+    if (!upload && selected && JSON.stringify(selected) === JSON.stringify(storedRound())) return selected
+    throw Error(cn ? '请导入完成部署的 manifest.json 或选择本机轮次。' :
+      'Choose a completed manifest.json or select the saved round.')
+  }
+}
+
+// Use read-only requests to the same toolbox store. Never create a new store
+// in an empty profile or load third-party wallet scripts into the player.
+async function records(ids) {
+  if (!globalThis.indexedDB) return []
+  const db = await new Promise((resolve,reject) => {
+    const request = indexedDB.open(workspace)
+    request.onupgradeneeded = () => request.transaction.abort()
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => resolve(request.result)
+  })
+  try {
+    return await new Promise((resolve,reject) => {
+      const tx = db.transaction('records','readonly')
+      const requests = ids.map(id => tx.objectStore('records').get(id))
+      tx.oncomplete = () => resolve(requests.map(q => q.result))
+      tx.onabort = () => reject(tx.error)
+    })
+  } finally { db.close() }
+}
+
+export async function sharedDraft(digest) {
+  const [record] = await records(['admin']).catch(() => [])
+  const saved = record?.value
+  if (record?.topic !== 'admin' || saved?.schema !== 1 || digest(saved.plan) !== saved.digest)
+    throw Error('请先在同一浏览器的工具箱后台保存完整的 Genesis 配置。')
+  return saved.plan
+}
+
+export function applyFinal(rows, record) {
+  if (record?.topic !== 'final' || !Array.isArray(record.value)) return false
+  const item = record.value.at(-1)
+  if (!item || item.key !== record.key || item.generation !== 1 ||
+      item.key !== [item.collection,1,item.id].join('/') || !Number.isSafeInteger(item.revision)) return false
+  const row = rows.find(x => x.collection === item.collection && Number(x.g ?? 1) === 1 && String(x.id) === String(item.id))
+  if (!row || typeof item.image !== 'string' || item.image.length > 3000000 ||
+      !/^data:image\/(?:png|webp);base64,[a-z0-9+/]+=*$/i.test(item.image)) return false
+  if (item.image === row.image) return false
+  row.image = item.image
+  return true
+}
+
+export function watchStudio(rows, notify) {
+  const ids = rows.map(r => 'final:' + [r.collection,1,r.id].join('/'))
+  let epoch = 0
+  async function refresh() {
+    const turn = ++epoch
+    const saved = await records(ids).catch(() => [])
+    if (turn !== epoch) return
+    const changed = saved.filter(record => applyFinal(rows,record))
+    if (changed.length) notify(changed)
+  }
+  let channel
+  try {
+    channel = new BroadcastChannel(workspace)
+    channel.onmessage = e => { if (Array.isArray(e.data) && e.data.some(id => ids.includes(id))) refresh() }
+  } catch {}
+  window.addEventListener('storage', e => { if (!channel && e.key === workspace) refresh() })
+  window.addEventListener('pageshow', e => { if (e.persisted) refresh() })
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh() })
+  refresh()
+}

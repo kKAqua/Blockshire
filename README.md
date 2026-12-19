@@ -11,7 +11,13 @@
 | 版本 | 当前用途 | 入口 |
 | --- | --- | --- |
 | Ver. 001 | Base Sepolia 测试轮次，公开游戏仍使用这套合约 | [合约](contracts/ver-001/) · [部署记录](deployments/84532/qa-001/) · [ABI](deployments/84532/qa-001/abi.json) |
-| Ver. 002 RC1 | 首个发布候选版，尚未部署。场景和卡包可独立预览 | [合约](contracts/ver-002/) · [NPC、工具与委托](contracts/ver-002/RC1.zh-CN.md) · [配置](contracts/ver-002/config/) |
+| Ver. 002 RC1 | Base Sepolia · 1× 测试准备中，部署后凭本轮清单加入 | [合约](contracts/ver-002/) · [NPC、工具与委托](contracts/ver-002/RC1.zh-CN.md) · [配置](contracts/ver-002/config/) |
+
+### Ver. 002 实测
+
+[部署测试轮次](https://kkaqua.github.io/Blockshire/ver-002/deploy/) · [玩家入口](https://kkaqua.github.io/Blockshire/ver-002/player.html) · [运营后台](https://kkaqua.github.io/Blockshire/ver-002/) · [实测说明](docs/MECHANICS.zh-CN.md#rc1-playtest)
+
+本轮一个游戏日约 30 分钟。首次使用时，部署者核对 21 笔回执并保存清单。普通玩家使用独立的测试账户，选择同一浏览器里已经完成的轮次或导入可信的 `manifest.json`。原游戏入口和 Ver. 001 的部署记录保持不变。
 
 ## 从这里开始
 
