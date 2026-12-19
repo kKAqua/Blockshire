@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; img-src 'self' https://raw.githubusercontent.com data:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>BlockShire · Ver. 002</title>
+  <link rel="stylesheet" href="./player.css">
+</head>
+<body>
+  <header><div class="wrap bar">
+    <strong class="brand"><span id="leaf"></span>BlockShire</strong>
+    <span id="account">Player portal</span>
+    <button id="connect" disabled>Connect wallet</button>
+  </div></header>
+  <main class="wrap">
+    <div class="land">
+      <div><span id="round" class="label">Ver. 002 RC1</span><h1 id="townTitle">River Market</h1>
+      <p id="intro">Meet the townsfolk, take a job and earn SEED.</p></div>
+      <img id="scene" alt="" hidden>
+    </div>
+    <section id="welcome" aria-labelledby="startHere">
+      <div><h2 id="startHere">Start your first season</h2>
+      <p>Join a deployed round on Base Sepolia. Select the saved round or load its <b>manifest.json</b> when connecting. Use test funds only.</p>
+      <ol><li>Activate with a mock dollar</li><li>Draw and equip all three assets</li><li>Claim tools and tend your farm</li></ol></div>
+      <div><button id="begin" class="gold">Join a round</button>
+      <a href="./deploy/">Deploy a test round ↗</a></div>
+    </section>
+    <div class="bar strip">
+      <span id="day">Loading the board…</span>
+      <button class="quiet" id="refresh" hidden>Refresh</button>
+    </div>
+    <p id="notice" role="status" hidden></p>
+    <div id="board"></div>
+    <footer><a href="../toolbox/">Toolbox ↗</a><span>BlockShire · Ver. 002 RC1</span><a href="./index.html">Admin console ↗</a></footer>
+  </main>
+  <dialog id="modal" aria-labelledby="modalTitle"></dialog>
+  <script type="module" src="./player.mjs"></script>
+</body>
+</html>
