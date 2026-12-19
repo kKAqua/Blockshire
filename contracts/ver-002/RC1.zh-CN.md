@@ -1,6 +1,6 @@
 # BlockShire Ver. 002 · RC1 操作说明
 
-[Ver. 002 RC1](../../deployments/84532/qa-002/) 已于 2026 年 12 月 19 日部署到 Base Sepolia，固定为 1×。进入[玩家端](https://kkaqua.github.io/Blockshire/ver-002/player.html)选择已发布轮次即可。Ver. 001 继续使用原地址、原 ABI 和原游戏链接。
+[Ver. 002 RC1](../../deployments/84532/qa-002/) 已于 2026 年 12 月 19 日部署到 Base Sepolia，固定为 1×。进入[玩家端](https://kkaqua.github.io/Blockshire/ver-002/play/)后点击 **Connect Wallet** 即可。Ver. 001 继续使用原地址、原 ABI 和原游戏链接。
 
 ## 管理员开局设置
 
@@ -28,7 +28,7 @@ Homestead 所有者调用 `addNpc`、`editNpc`、`removeNpc`。临时停业可�
 
 ## 玩家委托
 
-构建运营站点后，玩家页面为 `player.html`。加载本轮经过核验的清单，连接本人钱包。管理员页面和玩家页面共用该轮合约。普通玩家从 NPC 查看今日委托，接取后在 In progress 中查看目标、进度和期限。
+构建站点后，玩家从 `play/` 连接钱包，游戏自动核验合约地址并读取进度。旧地址 `player.html` 会跳转到该入口。玩家从 NPC 查看今日委托，接取后在 **Tasks** 中查看目标、进度和期限。
 
 - 每个营业 NPC 每游戏日一份公开委托。同一天所有人看到相同结果。轮次、NPC 编号与游戏日决定伪随机轮换，结果可以提前算出。模板包括交付 5 份小麦、交付畜产品或加工品、连续 3 个游戏日浇水。任务允许要求尚未生产的物资，不会要求交出水壶或水桶。
 - `accept(npcId,expectedDay)` 要求完成入场装配。每名玩家每个 NPC 每天只能接一次，同时最多 5 份。接单后目标、数量、奖励和期限锁定。D 日接取，D+7 日天亮到期。不同天可重复接同一 NPC 的任务。

@@ -16,7 +16,7 @@ Contracts are authoritative for rules and saves. Admission, inventory, ownership
 
 ## Admission and draws
 
-The proposed production price is 1 USDT or 1 USDC, payable to the treasury. Round qa-001 accepts only 1 MockUSDC or 1 MockUSDT. Accepted tokens and prices are configurable. Each activated wallet receives 1,000 SEED and one character, house and farm draw each. Reserve character capacity before accepting payment and close Genesis admissions when capacity is exhausted. Store draw outcomes on-chain and mint assets directly to player wallets. Prevent duplicate grants, duplicate mints and rerolls. Use mock payment tokens on testnet.
+The proposed production price is 1 USDT or 1 USDC, payable to the treasury. Round qa-001 accepts only 1 MockUSDC or 1 MockUSDT. Accepted tokens and prices are configurable. Each activated wallet receives 1,000 SEED and one character, house and farm draw each. On the Ver. 002 testnet, a draw request reserves capacity. Check supply before activation. Store draw outcomes on-chain and mint assets directly to player wallets. Prevent duplicate grants, duplicate mints and rerolls. Use mock payment tokens on testnet.
 
 ## Genesis and later generations
 

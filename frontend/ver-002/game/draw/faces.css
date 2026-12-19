@@ -1,0 +1,50 @@
+/* Die-cut, layered metal face. All dimensions scale with the print width. */
+.front.k0{--enamel:#171512;--body:#544124;--tone:#ffdf94;--edge:#edbd69;--low:#8a5b24}
+.front.k1{--enamel:#0d1321;--body:#334765;--tone:#e6f0ff;--edge:#b8d6f0;--low:#596b82}
+.front.k2{--enamel:#041522;--body:#095078;--tone:#ffdf9c;--edge:#efc373;--low:#926531}
+.front{
+  --metal:linear-gradient(126deg,var(--low),var(--tone) 11%,#fffeea 17%,var(--low) 28%,var(--edge) 39%,#fffce7 48%,var(--edge) 55%,var(--low) 77%,var(--tone) 91%,var(--low));
+  padding:1.2cqw;background:var(--metal);color:var(--tone);
+  border-radius:4.35cqw;isolation:isolate;
+  box-shadow:0 0 0 .25cqw #07101a,0 .48cqw 0 .25cqw var(--low),0 5cqw 13cqw #0009,0 0 6cqw -1.8cqw var(--glow)
+}
+.front .print{position:absolute;inset:1.18cqw;border-radius:3.3cqw;border:.34cqw solid #040a0e;overflow:hidden;
+  background:radial-gradient(ellipse 86% 57% at 50% 52%,var(--body),var(--enamel) 92%)}
+.front .vista{position:absolute;inset:0 0 34%;display:grid;place-items:center;overflow:hidden;background:#293c4e}
+.front .art{position:absolute;width:100%;height:100%;object-fit:contain}
+.front .vista:after{content:'';position:absolute;inset:0;
+  background:linear-gradient(#020910dd,transparent 21%,transparent 76%,var(--enamel) 100%),
+    radial-gradient(ellipse at 50% 43%,transparent 48%,#0005 95%)}
+.front.k0 .art{width:81%;height:81%;top:9%}
+.front.k0 .vista{background:radial-gradient(circle,#293c4e 56%,#101d2b 100%)}
+.front.k0 .art{mask:radial-gradient(ellipse 76% 78%,black 52%,transparent 73%)}
+.front.k2 .vista{background:var(--body)}
+.front.k2 .atmosphere{width:114%;height:112%;position:absolute;object-fit:cover;filter:blur(4.5cqw) saturate(1.2);opacity:.87}
+.front.k2 .art{height:auto;top:22%;image-rendering:auto;mask:linear-gradient(transparent,#000 6%,#000 94%,transparent)}
+.front.k2 .vista:after{background:linear-gradient(#021420ed,#05142044 19%,transparent 31%,transparent 68%,#03121c4f 80%,var(--enamel) 99%),
+  radial-gradient(ellipse at 50% 48%,transparent 44%,#0013205c 84%)}
+.front .mint,.front .edition,.front .card-name,.front .divider,.front .id{position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:center;text-shadow:0 .45cqw 1.2cqw #000}
+.front .mint{top:5%;font:500 6cqw/1 var(--type);letter-spacing:-.1cqw;color:#fff3d1;gap:3cqw}
+.front .mint:before,.front .mint:after{content:'';width:9%;height:.25cqw;background:linear-gradient(90deg,transparent,currentColor)}
+.front .mint:after{transform:scaleX(-1)}
+.front .spark{--n:2.6cqw;background:currentColor;color:inherit;clip-path:polygon(50% 0,62% 37%,100% 50%,62% 63%,50% 100%,38% 63%,0 50%,38% 37%)}
+.front .frame{position:absolute;width:100%;height:100%;inset:0;color:var(--edge);filter:drop-shadow(0 0 .35cqw #120d04)}
+.front .engraving{position:absolute;inset:auto 0 0;width:100%;height:34%;opacity:.14;stroke-width:.74}
+.front .divider{top:63.6%;transform:translateY(-50%);gap:1.4cqw}
+.front .divider i{width:36%;height:1.25cqw;border-top:.3cqw solid var(--edge);border-bottom:.22cqw solid var(--low);position:relative;mask:linear-gradient(90deg,transparent,black 45%)}
+.front .divider i:last-child{transform:scaleX(-1)}
+.front .divider i:before{content:'';position:absolute;right:.6cqw;width:1.9cqw;height:1.9cqw;top:-.65cqw;transform:rotate(45deg);background:var(--tone);box-shadow:-2cqw 2cqw 0 -.4cqw var(--edge)}
+.front .coin{position:relative;display:grid;place-items:center;width:18.5cqw;aspect-ratio:1;border-radius:50%;
+  background:var(--metal);box-shadow:0 .8cqw 2cqw #000a,0 0 0 .7cqw var(--enamel),0 0 0 1cqw var(--edge)}
+.front .coin:before{content:'';position:absolute;inset:.92cqw;border-radius:50%;
+  background:radial-gradient(circle at 30% 10%,var(--body),var(--enamel));border:.35cqw solid var(--low)}
+.front .coin svg{width:13.2cqw;height:13.2cqw;position:relative;filter:drop-shadow(0 .25cqw .3cqw #000a)}
+.front .edition{top:73%;font:600 3.55cqw/1.2 var(--type);letter-spacing:.82cqw;padding-left:.82cqw}
+.front .card-name{top:77.5%;height:10.3%;font:500 8.35cqw/1 var(--type);letter-spacing:-.23cqw;white-space:nowrap;color:#fff8e9}
+.front.k0 .card-name{font-size:10.5cqw}
+.front .id{left:9%;right:9%;height:7.2%;bottom:4.2%;justify-content:space-between;font:500 3.45cqw/1 var(--type);letter-spacing:.27cqw;font-variant-numeric:tabular-nums}
+.front .id:before{position:absolute;content:'';height:.26cqw;top:0;left:0;right:0;background:linear-gradient(90deg,transparent,var(--edge),transparent)}
+.front .id i{position:absolute;left:50%;--n:3cqw;transform:translateX(-50%)}
+.front .id i:before,.front .id i:after{content:none}
+.front .foil{opacity:.1;background:linear-gradient(114deg,transparent 28%,#80ffd820 33%,#fff7be95 38%,#ffffffbf 39%,#c0c6f642 44%,transparent 51%);background-size:260% 100%;background-position:var(--glint-x,54%) 50%}
+.bigcard .front .foil,.slot:hover .front .foil{opacity:.24}

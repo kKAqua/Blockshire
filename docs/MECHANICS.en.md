@@ -8,16 +8,20 @@
 
 ## Ver. 002 RC1 · Player test
 
-[Player portal](https://kkaqua.github.io/Blockshire/ver-002/player.html) · [Admin console](https://kkaqua.github.io/Blockshire/ver-002/) · [Deployment](https://kkaqua.github.io/Blockshire/ver-002/deploy/) · [Toolbox](https://kkaqua.github.io/Blockshire/toolbox/)
+[Player portal](https://kkaqua.github.io/Blockshire/ver-002/play/) · [Admin console](https://kkaqua.github.io/Blockshire/ver-002/) · [Deployment](https://kkaqua.github.io/Blockshire/ver-002/deploy/) · [Toolbox](https://kkaqua.github.io/Blockshire/toolbox/)
 
 **This round is fixed at 1×.** One game day lasts about 30 minutes. Claim tools, choose a compatible seed on the nine-plot board, buy it, plant it and draw water from the well. Water on three consecutive game days for a watering streak. Crops follow their own growth schedules. Wheat on the plains takes about 44 hours without bonuses. Stock up before taking a timed delivery job. Faster speeds below are for comparison only.
 
-**Check the round first.** [Ver. 002 RC1](../deployments/84532/qa-002/) completed 21 setup transactions on Base Sepolia on 19 December 2026. Click **Join a round**, then **Use published round · Base Sepolia** or import the [manifest](../deployments/84532/qa-002/manifest.json). The original game remains on [Ver. 001](../deployments/84532/qa-001/). Earlier manifests, assets and progress belong to their original round. Confirm results from the correct network’s receipts and contract reads. Preview screens and dashboard drafts are for inspection only.
+The [deployment record](../deployments/84532/qa-002/) lists the 21 setup transactions confirmed on Base Sepolia on 19 December 2026. [Ver. 001](https://kkaqua.github.io/Blockshire/) keeps its own assets and progress.
 
-1. **Connect a test wallet.** Choose Base Sepolia (chain ID 84532) and have test ETH for gas. Load a trusted manifest. Verify the round, Genesis address and clock speed. Stop if verification fails.
-2. **Activate once.** Check all three pools first. Claim 1 MockUSDC or MockUSDT from this round’s faucet, approve Genesis for the current quote and confirm activation separately. Verify the 1,000 SEED grant. Activation reserves no NFT.
-3. **Draw and equip.** Request a character, house and farm separately. Wait for randomness and check actual delivery. Claim any assigned result still awaiting delivery. Farming and accepting jobs require all three assets equipped and a positive `Homestead.canPlay` result.
-4. **Test tools and jobs.** Once active, claim one watering can and one bucket at the workshop. After equipping, accept a feasible job, check the active list and deliver it. Verify any goods consumed, SEED credited and removal of the job. Refresh and read the state again.
+1. **Connect a wallet.** Open the game in a wallet-enabled browser and select **Connect Wallet**. Use Base Sepolia (84532) and keep test ETH for gas. The game checks the published deployment and loads your progress. Returning players with a complete loadout enter their homestead directly.
+2. **Activate once.** Check the remaining supply in each collection. Claim test tokens if needed, approve the exact payment and pay 1 MockUSDC or MockUSDT for 1,000 SEED. Activation reserves no NFT.
+3. **Draw and equip.** Draw a character, house and farm individually or together. Wait for randomness, open each pack and claim any reserved delivery. Equipping all three unlocks farming once `Homestead.canPlay` returns true. You can trade for missing equipment through **Bag**.
+4. **Explore.** Walk to the **Market** and claim a watering can and bucket at the **Workshop**. Accept requests from residents and track their deadlines under **Tasks**. Use **Map** to visit the ranch, market and tavern. Check farming, animals, stock, pets and job outcomes against contract reads and transaction receipts.
+
+**Wallet requests.** Wallets with [EIP-5792](https://eips.ethereum.org/EIPS/eip-5792) atomic support can combine the faucet, exact approval and activation into one request. Draws, equipment and tools form separate groups. Newly drawn assets must arrive before you equip them. A wallet may offer a smart account upgrade. Individual confirmations remain available. The game never automatically retries a declined batch and checks completed steps on reconnect.
+
+**Artwork.** The game loads published Editor scenes and finalized NFT Studio artwork. Changes can sync in the same browser before publication. Artwork does not change ownership, attributes, rewards or progress on-chain.
 
 **Evidence.** Record chain ID, round, transaction hashes and before-and-after readings. Check pending wallet transactions before retrying. The [RC1 guide](../contracts/ver-002/RC1.zh-CN.md) covers recovery and pauses. Keep local results separate from testnet observations.
 

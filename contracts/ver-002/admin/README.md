@@ -6,16 +6,16 @@
 
 ## Base Sepolia 实测
 
-[部署页](https://kkaqua.github.io/Blockshire/ver-002/deploy/) · [实测后台](https://kkaqua.github.io/Blockshire/ver-002/) · [玩家入口](https://kkaqua.github.io/Blockshire/ver-002/player.html) · [创作工具箱](https://kkaqua.github.io/Blockshire/toolbox/)
+[部署页](https://kkaqua.github.io/Blockshire/ver-002/deploy/) · [实测后台](https://kkaqua.github.io/Blockshire/ver-002/) · [玩家入口](https://kkaqua.github.io/Blockshire/ver-002/play/) · [创作工具箱](https://kkaqua.github.io/Blockshire/toolbox/)
 
-**加入现有轮次。** 选择「使用已发布轮次 · Base Sepolia」或 **Use published round · Base Sepolia**，核对[本轮地址](../../../deployments/84532/qa-002/)后再连接钱包。使用现有轮次时无需执行以下部署步骤。
+**使用已部署的合约。** 运营人员在后台选择「使用已发布轮次 · Base Sepolia」，核对[本轮地址](../../../deployments/84532/qa-002/)后连接钱包。玩家直接在游戏内连接即可。
 
 ### 部署新轮次
 
 1. 在钱包中选择 Base Sepolia（84532）与独立的测试部署账户。该账户将是初始管理员。公开部署页锁定 1×，一个游戏日约 30 分钟。预设采用后台建议配置，可手动选择原始方案或载入同浏览器下的 Genesis 草稿。核对配置、摘要与预算。
 2. 选择“连接钱包并预检”。初始随机数预算为 0.0039 测试 ETH，单次上限为 0.0001，Gas 和数据费另计。预检价格可能随区块变化。逐笔检查并确认 21 笔交易。第 19 笔注资，最后两笔开放模拟币激活。
 3. 在签名过程中保留当前页和原账户。中断时保存进度并核对待处理交易。已有 10 至 21 笔确认记录可由页面重新核验后继续。若仅确认前 1 至 9 笔，请先逐笔核对回执和地址，避免重复创建。完成后保存 `manifest.json` 和 ABI。只将校验完成的轮次用于实测。
-4. 换用有测试 ETH 的普通玩家账户，按[玩家步骤](../../../docs/MECHANICS.zh-CN.md#rc1-playtest)操作。轮次保存在当前浏览器，可手动选择或导入清单。其他设备可选择已发布轮次，未发布的轮次需导入可信清单。浏览器草稿和定稿图片只影响本地预览。
+4. 玩家实测请参照[玩家步骤](../../../docs/MECHANICS.zh-CN.md#rc1-playtest)。新部署须经独立核验、更新游戏固定的校验值并发布客户端后，才能成为公开游戏连接的版本。
 
 ### 构建公开测试入口
 
@@ -77,7 +77,7 @@ npm run admin:serve
 
 ## 玩家任务板
 
-构建后从后台打开「玩家任务板」或直接访问同目录的 `player.html`。默认只展示示例。连接钱包并导入已核验的 RC1 轮次清单，即可领取或补购水壶和水桶，查看 NPC 今日委托，接取并交付任务。玩家无需管理员权限。参见 [RC1 操作说明](../RC1.zh-CN.md)。
+构建后直接访问 `play/`。旧链接 `player.html` 自动跳转。客户端源代码和测试位于 [frontend/ver-002/](../../../frontend/ver-002/)。
 
 ## 运营操作
 

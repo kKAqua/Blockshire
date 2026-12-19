@@ -1,5 +1,5 @@
 // Run after forge build. Only public ABI and display material are included.
-import { mkdirSync, readFileSync, writeFileSync, copyFileSync, existsSync } from 'node:fs'
+import { cpSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, existsSync } from 'node:fs'
 import { resolve, dirname, join } from 'node:path'
 import { keccak256, sha256 } from 'ethers'
 import { publicRound } from './round-link.mjs'
@@ -100,4 +100,16 @@ for (const file of ['dist/ethers.min.js', 'LICENSE.md'])
     'node_modules/ethers/' + file,
     join(out, file === 'LICENSE.md' ? 'ethers-LICENSE.md' : 'ethers.min.js'),
   )
+const client = '../../frontend/ver-002/game'
+if (hasRound) {
+  const session = readFileSync(join(client, 'session.mjs'), 'utf8')
+  for (const name of ['manifest.json', 'data.json']) {
+    const digest = sha256(readFileSync(join(out, name))).slice(2)
+    if (!session.includes("'"+name+"': '"+digest+"'")) throw Error('Check player binding for '+name)
+  }
+  cpSync(client, join(out, 'play'), {
+    recursive: true,
+    filter: path => !['build.mjs','test.mjs','player.js'].some(name => path.endsWith(join('world',name))),
+  })
+}
 console.log(out)

@@ -8,16 +8,20 @@
 
 ## Ver. 002 RC1 · 玩家实测
 
-[玩家入口](https://kkaqua.github.io/Blockshire/ver-002/player.html) · [运营后台](https://kkaqua.github.io/Blockshire/ver-002/) · [部署页](https://kkaqua.github.io/Blockshire/ver-002/deploy/) · [工具箱](https://kkaqua.github.io/Blockshire/toolbox/)
+[玩家入口](https://kkaqua.github.io/Blockshire/ver-002/play/) · [运营后台](https://kkaqua.github.io/Blockshire/ver-002/) · [部署页](https://kkaqua.github.io/Blockshire/ver-002/deploy/) · [工具箱](https://kkaqua.github.io/Blockshire/toolbox/)
 
 **本轮固定 1×。** 一个游戏日约为现实 30 分钟。领取工具后，在九格农田选择适合作物，购种、播种、从井中取水并浇水。连续浇水委托需要跨三个连续的游戏日。成熟按作物和地形单独计算，例如没有加成的平原小麦约需 44 小时。交货委托有期限，建议先备齐库存再接单。下文的加速倍率仅用于对比。
 
-**先确认轮次。** [Ver. 002 RC1](../deployments/84532/qa-002/) 于 2026 年 12 月 19 日在 Base Sepolia 完成 21 笔部署与配置交易。在玩家入口点击 **Join a round**，选择 **Use published round · Base Sepolia**，或导入[本轮清单](../deployments/84532/qa-002/manifest.json)。原游戏入口仍使用 [Ver. 001](../deployments/84532/qa-001/)。旧轮次的清单、资产和进度不可套用。预览画面与后台草稿只供核对，交易结果以对应网络的回执与合约读数为准。
+[Ver. 002 部署记录](../deployments/84532/qa-002/)包含 2026 年 12 月 19 日在 Base Sepolia 上确认的 21 笔交易。[Ver. 001](https://kkaqua.github.io/Blockshire/) 的进度与资产独立保存。
 
-1. **连接测试钱包。** 选择 Base Sepolia（链 ID 84532），准备测试 ETH 支付手续费。加载可信清单，核对轮次、Genesis 地址和时间倍率。校验失败时停止操作。
-2. **激活一次。** 先查三池余量。从该轮水龙头领取 1 枚 MockUSDC 或 MockUSDT，按当前报价授权给 Genesis，再单独确认激活。核对 1,000 SEED 到账。激活不预留任何 NFT。
-3. **抽取与装配。** 按需分别申请人物、房屋和农场。等待随机数回调，核对实际到账的资产。已锁定而未交付的结果可补领。三件资产均装配且 `Homestead.canPlay` 为真后，才可经营和接单。
-4. **验证工具和委托。** 激活后即可以同一钱包在加工铺各领一件水壶和水桶。装配后接一份可完成的委托，核对进行中列表。交付后复查物资扣除、SEED 变化及任务移除。刷新页面后再从合约读回一次。
+1. **连接钱包。** 在安装钱包的浏览器打开游戏，点击 **Connect Wallet**。准备 Base Sepolia（84532）测试 ETH 支付网络费。游戏自动核验已发布的合约和网络，读取当前钱包的进度。已满足入场条件的玩家直接回到家园。
+2. **激活一次。** 先查看三池余量。未持有足额测试币时，可领取测试币，按本次所需额度授权 Genesis，再支付 1 MockUSDC 或 MockUSDT 获得 1,000 SEED。激活不会预留 NFT。
+3. **抽取和装配。** 可逐池抽取，或一起申请角色、房屋、农场的免费抽取。等待链上随机数回调，开包查看各自结果。未成功交付的已分配卡牌可补领。三件资产装配完毕且 `Homestead.canPlay` 为真后进入家园。缺少的资产可在 **Bag** 中进入玩家市场交易。
+4. **经营家园。** 沿小路进入 **Market**，在 **Workshop** 领取水壶和水桶。与 NPC 对话接取委托，从 **Tasks** 查看进度、期限和奖励。打开 **Map** 可前往牧场、市场或酒馆。验证作物、牲畜、商店库存、宠物和委托时，以实际合约读数和交易回执为准。
+
+**钱包确认。** 支持 [EIP-5792](https://eips.ethereum.org/EIPS/eip-5792) 原子执行的钱包可将领取测试币、精确授权和激活合为一次钱包请求。批量抽取、装配及领取两件工具分别可再合并。随机结果返回前无法装配新卡。钱包可能要求额外确认智能账户升级，可选择逐笔执行。拒签后客户端不会自动重发。重连会读取余额、授权和已完成的步骤。
+
+**素材同步。** 游戏使用 Editor 场景与 NFT Studio 定稿。发布的设计供所有玩家使用，同一浏览器可读取本地更新。外观编辑不改变链上所有权、属性、奖励或进度。
 
 **验收记录。** 保存链 ID、轮次、交易哈希和操作前后读数。先检查钱包中的待确认交易，再决定是否重试。[RC1 操作说明](../contracts/ver-002/RC1.zh-CN.md)列出故障恢复和暂停条件。已完成的本地验证与测试网实测分开记录。
 

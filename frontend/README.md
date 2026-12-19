@@ -1,8 +1,8 @@
 # 游戏前端
 
-这里维护 GitHub 上当前可独立构建的游戏前端。首次整理来自 [Ver. 002 前端提交](https://github.com/kKAqua/Blockshire/tree/1d13f04e5be303f1d6c0b5f115c51cda9067ce5c/web)。[线上游戏](https://kkaqua.github.io/Blockshire/) 和本地钱包入口仍使用 Ver. 001，预览页面没有连接 RC1 合约。
+[Ver. 002](https://kkaqua.github.io/Blockshire/ver-002/play/) 使用 [ver-002/game/](ver-002/game/) 的游戏界面。完整构建、测试与设计发布流程见 [Ver. 002 开发说明](ver-002/README.md)。
 
-[Ver. 002 玩家入口](https://kkaqua.github.io/Blockshire/ver-002/player.html) 使用独立的[玩家客户端](../contracts/ver-002/admin/player.mjs)和[九格农田](../contracts/ver-002/admin/garden.mjs)，与本轮 ABI 一起构建。实测范围包括激活、抽取、装配、工具、种植与 NPC 委托。下表的场景预览可单独查看，未接入该轮的交易。详见[实测步骤](../docs/MECHANICS.zh-CN.md#rc1-playtest)。
+[Ver. 001 原入口](https://kkaqua.github.io/Blockshire/) 和 [web/](web/) 保留旧版连接配置及独立场景。下表仅介绍这些独立页面。
 
 | 页面 | 文件 | 用途 |
 | --- | --- | --- |

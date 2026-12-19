@@ -2,7 +2,7 @@
 
 像素风链上农场游戏。种植、经营、交易和资产归属由合约记录，前端负责展示与交互。
 
-[进入游戏](https://kkaqua.github.io/Blockshire/) · [打开工具箱](https://kkaqua.github.io/Blockshire/toolbox/) · [中文白皮书](docs/MECHANICS.zh-CN.md) · [English white paper](docs/MECHANICS.en.md) · [版本归档](docs/versions.md) · [开发规范](CONTRIBUTING.md)
+[进入 Ver. 002](https://kkaqua.github.io/Blockshire/ver-002/play/) · [Ver. 001 原版](https://kkaqua.github.io/Blockshire/) · [打开工具箱](https://kkaqua.github.io/Blockshire/toolbox/) · [中文白皮书](docs/MECHANICS.zh-CN.md) · [English white paper](docs/MECHANICS.en.md) · [版本归档](docs/versions.md) · [开发规范](CONTRIBUTING.md)
 
 ![Genesis 角色图鉴](nft/ver-002/characters/genesis/Genesis-Portraits.png)
 
@@ -10,21 +10,21 @@
 
 | 版本 | 当前用途 | 入口 |
 | --- | --- | --- |
-| Ver. 001 | Base Sepolia 测试轮次，公开游戏仍使用这套合约 | [合约](contracts/ver-001/) · [部署记录](deployments/84532/qa-001/) · [ABI](deployments/84532/qa-001/abi.json) |
+| Ver. 001 | 原版游戏和部署记录保留 | [合约](contracts/ver-001/) · [部署记录](deployments/84532/qa-001/) · [ABI](deployments/84532/qa-001/abi.json) |
 | Ver. 002 RC1 | Base Sepolia · 1× 已部署，21 笔交易已确认 | [部署记录](deployments/84532/qa-002/) · [合约](contracts/ver-002/) · [NPC、工具与委托](contracts/ver-002/RC1.zh-CN.md) · [配置](contracts/ver-002/config/) |
 
 ### Ver. 002 实测
 
-[玩家入口](https://kkaqua.github.io/Blockshire/ver-002/player.html) · [运营后台](https://kkaqua.github.io/Blockshire/ver-002/) · [实测说明](docs/MECHANICS.zh-CN.md#rc1-playtest)
+[玩家入口](https://kkaqua.github.io/Blockshire/ver-002/play/) · [运营后台](https://kkaqua.github.io/Blockshire/ver-002/) · [实测说明](docs/MECHANICS.zh-CN.md#rc1-playtest)
 
-本轮一个游戏日约 30 分钟。使用普通测试账户，在玩家入口点击 **Join a round**，选择 **Use published round · Base Sepolia**，核对 [Genesis 地址](deployments/84532/qa-002/) 后连接钱包。也可导入[本轮清单](deployments/84532/qa-002/manifest.json)。原游戏入口和 Ver. 001 的部署记录保持不变。
+在安装钱包的浏览器中打开玩家入口，点击 **Connect Wallet**。客户端自动核验 Base Sepolia 上的合约并恢复进度。新玩家先激活、抽取并装配三件资产。支持原子批量调用的钱包可分阶段合并请求。游戏固定 1×，现实约 30 分钟为一个游戏日。
 
 ## 从这里开始
 
 | 想做什么 | 目录 | 常用入口 |
 | --- | --- | --- |
 | 修改规则或测试合约 | [contracts/](contracts/) | [版本对照](contracts/README.md) · [Ver. 002 测试](contracts/ver-002/test/) |
-| 开发游戏 UI 和交互 | [frontend/](frontend/) | [交互源码](frontend/web/src/) · [游戏素材](frontend/web/art/) · [场景图鉴](frontend/ARTWORK.md) |
+| 开发游戏 UI 和交互 | [frontend/](frontend/) | [Ver. 002 客户端](frontend/ver-002/) · [原版交互](frontend/web/src/) · [游戏素材](frontend/web/art/) · [场景图鉴](frontend/ARTWORK.md) |
 | 管理 NFT、组件和元数据 | [nft/](nft/) | [创世角色](nft/ver-002/characters/genesis/) · [组件](nft/components/) · [元数据](nft/ver-002/metadata/) |
 | 维护工具箱 | [tools/](tools/) | [场景编辑器](tools/editor/) · [NFT Studio](tools/toolbox/studio/) · [运营后台](tools/toolbox/admin/) |
 | 核对链上版本 | [deployments/](deployments/) | [Ver. 002 实测清单](deployments/84532/qa-002/manifest.json) · [Ver. 001 原游戏清单](deployments/84532/current.json) |
@@ -37,7 +37,7 @@
 
 ```sh
 node scripts/check-repository.mjs
-node --test contracts/growth.test.mjs frontend/tests/*.test.mjs
+node --test contracts/growth.test.mjs frontend/tests/*.test.mjs frontend/ver-002/tests/*.test.mjs
 ```
 
 [前端预览](frontend/README.md) · [工具箱本地启动](tools/README.md) · [NFT 离线校验](nft/README.md) · [合约构建与测试](contracts/README.md)

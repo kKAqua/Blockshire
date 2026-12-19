@@ -1,12 +1,12 @@
 # BlockShire · Ver. 002 RC1 · Base Sepolia
 
-[玩家入口](https://kkaqua.github.io/Blockshire/ver-002/player.html) · [运营后台](https://kkaqua.github.io/Blockshire/ver-002/) · [部署清单](manifest.json) · [ABI](abi.json) · [玩家实测步骤](../../../docs/MECHANICS.zh-CN.md#rc1-playtest)
+[玩家入口](https://kkaqua.github.io/Blockshire/ver-002/play/) · [运营后台](https://kkaqua.github.io/Blockshire/ver-002/) · [部署清单](manifest.json) · [ABI](abi.json) · [玩家实测步骤](../../../docs/MECHANICS.zh-CN.md#rc1-playtest)
 
 2026 年 12 月 19 日，测试轮次 `qa-002` 完成部署。21 笔交易均已确认，部署页通过回执和合约状态复核。Ver. 001 的[记录](../qa-001/)和[游戏入口](https://kkaqua.github.io/Blockshire/)保持独立。
 
 ## 加入本轮
 
-在钱包中选择 Base Sepolia（84532）。点击 **Join a round**，选择 **Use published round · Base Sepolia**，核对下表中的 Genesis 地址后连接普通玩家钱包。在运营后台选择「使用已发布轮次 · Base Sepolia」。也可手动导入本目录下的 `manifest.json`。加入本轮无需再次部署。
+在游戏中点击 **Connect Wallet**。客户端会自动核对 Base Sepolia（84532）及本目录对应的合约。运营后台仍可选择「使用已发布轮次 · Base Sepolia」，也可手动导入本目录下的 `manifest.json`。
 
 | 项目 | 链上记录 |
 | --- | --- |

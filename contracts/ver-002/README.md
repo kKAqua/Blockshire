@@ -1,4 +1,4 @@
-> **Ver. 002 RC1** · [Base Sepolia · 1×](../../deployments/84532/qa-002/) · [部署前核对、NPC、委托、耐久与补购](RC1.zh-CN.md) · [Player panel](admin/player.html) · [Deployment](ROUNDS.md)
+> **Ver. 002 RC1** · [Base Sepolia · 1×](../../deployments/84532/qa-002/) · [部署前核对、NPC、委托、耐久与补购](RC1.zh-CN.md) · [Play BlockShire](https://kkaqua.github.io/Blockshire/ver-002/play/) · [Deployment](ROUNDS.md)
 
 > Ver. 002: [World time and weather, crop timing, real-time care, shared production/weather and display-only NFT URI integration](MECHANICS.md). Ver. 001 addresses and ABI remain unchanged.
 

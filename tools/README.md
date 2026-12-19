@@ -12,9 +12,9 @@
 
 ## Ver. 002 链上实测
 
-[部署测试轮次](https://kkaqua.github.io/Blockshire/ver-002/deploy/) · [运营后台](https://kkaqua.github.io/Blockshire/ver-002/) · [玩家入口](https://kkaqua.github.io/Blockshire/ver-002/player.html)
+[部署测试轮次](https://kkaqua.github.io/Blockshire/ver-002/deploy/) · [运营后台](https://kkaqua.github.io/Blockshire/ver-002/) · [玩家入口](https://kkaqua.github.io/Blockshire/ver-002/play/)
 
-[已部署的 1× 轮次](../deployments/84532/qa-002/)可从玩家端和运营后台直接选择。跨设备无需复制本机草稿。
+[Ver. 002](../deployments/84532/qa-002/) 使用 1×。玩家连接钱包后自动加载。运营人员仍可在后台选择部署记录。通过[发布核对](https://kkaqua.github.io/Blockshire/toolbox/publish/)检查本地场景和定稿与已发布版本的差异，按[客户端构建说明](../frontend/ver-002/)发布。
 
 同一浏览器中，部署页可以载入 Dashboard 保存的 Genesis 草稿。核对配置摘要后才能用于新轮次。NFT Studio 定稿的角色图片可用于本地展示。场景调整仍由 Editor 保存。修改草稿不会更改既有合约的属性、元数据地址或公开游戏。
 
@@ -23,7 +23,7 @@
 - [editor/](editor/) 与 [toolbox/](toolbox/) 采用[线上版本的目录结构](https://github.com/kKAqua/Blockshire/tree/07a6e5db7b3e41f73f6d43128561634ec27ac2b2)。编辑器包含打包后的 [app.html](editor/app.html)。两者在发布时保持同级，以保留工具跳转、素材路径和已有书签。
 - [bridge.js](toolbox/bridge.js) 负责工具间的数据交换，[catalog.js](toolbox/catalog.js) 提供素材目录。联调时请使用同一浏览器、协议、主机和端口。浏览器里的工作区与 Git 提交分别保存。
 - [character-studio/](character-studio/) 是带 SQLite 存储、导出和恢复功能的本地开发版。使用说明见[本地工作室](character-studio/README.md)。数据库和备份保留在本机。
-- [Ver. 002 运营后台与玩家面板](../contracts/ver-002/admin/) 跟随合约版本构建。按[后台说明](../contracts/ver-002/admin/README.md)构建并将产物放在站点根目录下的 `ver-002/`，与 `toolbox/` 同级。
+- [Ver. 002 运营后台与游戏客户端](../contracts/ver-002/admin/) 跟随合约版本构建。按[后台说明](../contracts/ver-002/admin/README.md)构建并将产物放在站点根目录下的 `ver-002/`，与 `toolbox/` 同级。
 
 ## 本地联调
 
