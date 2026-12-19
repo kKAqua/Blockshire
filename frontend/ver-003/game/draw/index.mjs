@@ -1,7 +1,7 @@
-import {albumTraits} from '../album.mjs?v=studio3'
+import {albumTraits} from '../album.mjs?v=003rc4'
 import { paint } from './foil.mjs?v=studio3'
 import { wheel } from './wheel.mjs?v=studio3'
-import {pools, cardFor, view, drawOp, equipOp, batchFor, revealKey} from './pools.mjs?v=003rc3'
+import {pools, cardFor, view, drawOp, equipOp, batchFor, revealKey} from './pools.mjs?v=003rc4'
 import {shell, sleeve, heading, booster, deal, front, icon, action, escapeText} from './markup.mjs?v=studio3'
 import { soundBank, sparkles, tilt, flatten } from './effects.mjs'
 
@@ -164,7 +164,7 @@ function gallery(host,opts) {
     el.scrollTop=0
     if(c.metadata||c.kind!==0){
       let failed=false
-      const data=await albumTraits(c,()=>{failed=true})
+      const data=await albumTraits(c,()=>{failed=true},opts)
       if(disposed||!el.isConnected||tagJobs.get(el)!==job)return
       list(data)
       if(failed){

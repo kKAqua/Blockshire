@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<title>BlockShire · Ver. 003 RC3 部署</title>
+<title>BlockShire · Ver. 003 RC4 部署</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header><nav><a class="logo" href="../">BlockShire</a><a href="../">运营后台</a></nav></header>
 <main>
-<div class="kicker">Ver. 003 RC3　/　Base Sepolia · 84532</div>
-<h1>部署 Ver. 003 RC3</h1>
+<div class="kicker">Ver. 003 RC4　/　Base Sepolia · 84532</div>
+<h1>部署 Ver. 003 RC4</h1>
 <div class="previous" id="previous">
-<div><strong id="previousTitle">已有 RC2 或 RC1 进度？</strong>
-<p>请回到对应版本核对交易。RC3 单独部署，不能接续旧版进度。请勿重发原交易。</p></div>
-<div class="recover-links"><a href="./rc2/deploy/">继续 RC2 部署 →</a><a href="./rc1/deploy/">继续 RC1 部署 →</a></div>
+<div><strong id="previousTitle">已有 RC3、RC2 或 RC1 进度？</strong>
+<p>请回到对应版本核对交易。RC4 单独部署，不能接续旧版进度。请勿重发原交易。</p></div>
+<div class="recover-links"><a href="./rc3/deploy/">继续 RC3 部署 →</a><a href="./rc2/deploy/">继续 RC2 部署 →</a><a href="./rc1/deploy/">继续 RC1 部署 →</a></div>
 </div>
 <p>普通钱包需确认 17 笔交易。已支持原子批量的钱包可将四组操作合并，完整部署需提交 11 次请求。只使用 Base Sepolia 测试 ETH。</p>
 <div class="layout">
@@ -25,7 +25,7 @@
 <label>Genesis 方案<select id="preset" disabled><option value="dashboard">后台推荐 · 含房屋与农场天赋</option><option value="original">原始方案 · 无额外预设</option><option id="custom" disabled value="toolbox">工具箱草稿 · 已验证</option><option id="resume" disabled value="resume">已核对摘要的恢复方案</option></select></label>
 <label>时间倍率<select id="speed" disabled><option value="10" selected>10×　·　每天约 3 分钟</option></select></label>
 </div>
-<p class="note">本轮锁定 10×。两个内置方案沿用 13 位创世角色。可从同一浏览器中载入工具箱后台已保存的方案。载入后请下载并核对配置，后续修改需重新载入。</p>
+<p class="note">本轮锁定 10×。农牧参数表随家园创建。部署后，家园管理员可在运营后台调整各品种参数，已播种的作物和已进驻的栏位沿用原规则。两个内置方案沿用 13 位创世角色。可从同一浏览器中载入工具箱后台已保存的方案。载入后请下载并核对配置，后续修改需重新载入。</p>
 <button id="draft" class="secondary" disabled>载入工具箱 Genesis 草稿</button>
 <details><summary>核对配置和构建指纹</summary>
 <h3>Genesis 摘要</h3><code id="digest"></code>
@@ -40,7 +40,7 @@
 <label class="check"><input type="checkbox" id="atomic" disabled>合并关联操作和激活设置</label>
 <p class="note" id="mode">连接后自动检测钱包的原子批量能力。不会请求升级账户。</p>
 <details id="recovery"><summary>继续已有部署</summary>
-<p class="note">同一浏览器会查找 RC3 的上次进度。也可先导入 progress.json 或 manifest.json，再连接原钱包。从第一条记录起即可逐项核对。若批次正在确认，请保留进度，勿重复部署。</p>
+<p class="note">同一浏览器会查找 RC4 的上次进度。也可先导入 progress.json 或 manifest.json，再连接原钱包。从第一条记录起即可逐项核对。若批次正在确认，请保留进度，勿重复部署。</p>
 <input id="file" type="file" accept="application/json,.json" disabled>
 <button type="button" class="secondary" id="clearFile" hidden>取消导入</button>
 </details>
@@ -50,7 +50,7 @@
 <dl><dt>测试 ETH 余额</dt><dd id="balance">—</dd><dt>单次随机数参考价</dt><dd id="price">—</dd><dt>剩余 L2 Gas 估计</dt><dd id="gas">—</dd></dl>
 <p class="note">只有第 15 项向本轮随机数合约转账。Gas、L1 数据费和额外宠物抽取另计。最后两项对所有玩家开放模拟币激活。签名前请核对钱包显示的实际费用。</p>
 <div id="status" role="status">正在核验部署包…</div>
-<label class="check"><input type="checkbox" id="accept" disabled>我已确认本次部署的是 RC3，并核对账户、网络、配置、时间倍率和预算。已确认的交易无法撤销。</label>
+<label class="check"><input type="checkbox" id="accept" disabled>我已确认本次部署的是 RC4，并核对账户、网络、配置、时间倍率和预算。已确认的交易无法撤销。</label>
 <button class="primary" id="start" disabled>开始核对</button>
 <div id="done" hidden><a href="../">前往运营后台 →</a>　<a href="../player.html">进入游戏 →</a></div>
 </section>

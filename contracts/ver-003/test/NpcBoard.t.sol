@@ -370,6 +370,9 @@ contract NpcBudgetTest is NpcFixture {
 contract NpcWaterTest is NpcFixture {
     function testRealWateringStreakCountsDaysAndSurvivesNpcDisable() public {
         (, NpcBoard board) = _start();
+        // Three pineapples use three measures each. Give this streak fixture
+        // nine measures per fill so the two-plot atomic batch remains valid.
+        home.talentLogic().setFill(7002, 1000, 9, 0);
         _expandFarm(3, 0);
         NpcBoard.Task memory t = _find(board, 0);
         assert(t.kind == NpcBoard.Kind.Water && t.units == 3 && t.asset == address(0));

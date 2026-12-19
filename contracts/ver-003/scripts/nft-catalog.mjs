@@ -87,7 +87,7 @@ export async function catalog(c,addresses,artDir,out) {
           assert.equal(value(name) ?? 0,Number(t[field]))
           if(t[field]) resources.push([name,t[field]])
         }
-        if (id>=7004 && id<=7006) assert.equal(value('Durability'),id===7005 ? 1 : 100)
+        if (id>=7002 && id<=7006) assert.equal(value('Durability'),Number(await c.TalentLogic.durability(id)))
         assert.equal(value('Generation'),t.generationLabel)
         assert.equal(value('Generation ID'),Number(gen))
         assert.equal(value('Design ID'),String(t.typeId))
@@ -134,7 +134,7 @@ export async function catalog(c,addresses,artDir,out) {
         id===7005 ? 'Unlock one 3-slot pen with SEED and one hammer' :
         id===7006 ? 'Harvest mature crops or clear dead crops' : effect>=9?talentConditions[effect-3]:conditions[effect])
       if (id>=7002 && id<=7006) {
-        add('Durability',id===7005 ? 1 : 100)
+        add('Durability',await c.TalentLogic.durability(id))
         add('At zero durability','Burned')
         add('Free claims per wallet',1)
         if (id===7006) {
@@ -153,8 +153,10 @@ export async function catalog(c,addresses,artDir,out) {
         add('Base duration (blocks)',seed ? spec.baseBlocks : spec.blocks)
         if (seed) {
           add('Base harvest (units)',spec.units)
+          add('Water per plot',(await c.FarmBalance.cropRule(variant)).water)
           add('Water capacity basis','Base duration before climate adjustment')
         } else {
+          add('Base production (units)',(await c.FarmBalance.breedRule(variant)).units)
           add('Feed item ID',4000+Number(spec.food))
           add('Feed units',spec.amount)
           add('Care basis','Climate cycle before feed bonuses, from admission or last feeding')
@@ -201,7 +203,7 @@ export async function catalog(c,addresses,artDir,out) {
   const images = {...legacy.runtime,...legacy.extras}
   const studio = json(local('qa-002/nft/index.json'))
   const files = new Map()
-  const index = {round:'Ver. 003',release:'ver-003-rc3',generation:1,artRevision,toolArtRevision,entries:[]}
+  const index = {round:'Ver. 003',release:'ver-003-rc4',generation:1,artRevision,toolArtRevision,entries:[]}
   for (const {collection,id,category,standard,attributes,bonuses,path} of records) {
     const kind = {GenesisCharacters:'character',Houses:'house',Farms:'farm',Wildlife:'pet',Farm:'item',Items:'item'}[collection]
     if(kind==='character'){

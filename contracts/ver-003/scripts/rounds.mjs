@@ -65,9 +65,9 @@ export async function deployRound(signer, profile, tag, options = {}) {
   const deployer = await signer.getAddress()
   check(await provider.getBalance(deployer) > budget, 'Insufficient test ETH for budget plus gas')
   const artifacts = catalog(local)
-  checkReleaseInterface(tag,artifacts.Workshop.abi,artifacts.Wildlife.abi)
+  checkReleaseInterface(tag,artifacts)
   const pathToPlan = process.env.BLOCKSHIRE_GENESIS || (local && 'config/genesis.example.json')
-  const config = genesisInput(artifacts.GenesisPlan.abi,options.genesis ?? (pathToPlan && json(pathToPlan)))
+  const config = genesisInput(artifacts.GenesisPlan.abi,options.genesis ?? (pathToPlan && json(pathToPlan)),tag)
   mkdirSync(path.base, { recursive: true })
   check(!existsSync(path.dir), 'Round name already reserved. Use a fresh tag.')
   mkdirSync(path.dir) // exclusive reservation before any tx

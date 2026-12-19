@@ -1,0 +1,95 @@
+import {demand,duration,readBreed,readCrop,readGearRules,readRecipes} from './balance.mjs?v=003rc4'
+
+// NFT appearance comes from Studio. Numerical game rules are read at the
+// wallet snapshot block, including for designs the player does not own.
+export async function liveTraits(ctx,card,traits) {
+  const {c,a,state,talents}=ctx
+  const at={blockTag:state.blockTag}, id=Number(card.id)
+  const category=card.kind<3?card.kind:card.collection==='Wildlife'?3:null
+  if(category!=null){
+    const revision=await c.AttributeRegistry.talentRevision(at)
+    const [profile,extra]=await Promise.all([
+      c.AttributeRegistry.profileAt(category,1,id,revision,at),
+      c.TalentLogic.specialAt(category,1,id,revision,at)
+    ])
+    const bonuses={...talents.flatten(extra)}
+    for(const key of talents.bonusFields)bonuses[key]=Number(profile.bonuses[key])
+    const attributes=traits.map(([trait_type,value])=>({trait_type,value}))
+    const result=new Map(talents.withTalents({attributes},bonuses,category===3).attributes.map(t=>[t.trait_type,t.value]))
+    if(category===3){
+      const [meal,window,chance]=await c.Habitat.petRule(id,at)
+      const ingredients=meal.units+' × Farm #'+(4000+Number(meal.crop))
+      result.set('Visitor meal',ingredients+(meal.extraUnits?' + '+meal.extraUnits+' × Farm #'+(4000+Number(meal.extra)):''))
+      result.set('Visit window (ticks)',String(window))
+      result.set('Base taming chance',Number(chance)/100+'%')
+      result.set('Applies to','New visits')
+    }
+    return [...result]
+  }
+  const values=new Map(traits)
+  const set=(key,value)=>values.set(key,String(value))
+  if(card.collection==='Farm'&&((id>=3000&&id<3016)||(id>=5000&&id<5011))){
+    const seed=id<4000,index=id%1000
+    const spec=seed?state.rules?.crops[index]??await readCrop(c,index,at):
+      state.rules?.breeds[index]??await readBreed(c,index,at)
+    set('Applies to',seed?'New plantings':'New pens')
+    set('Shop price (SEED)',seed?spec.seedCost:spec.cost)
+    values.delete('Base duration (blocks)')
+    values.delete('Water per block')
+    set('Base duration (ticks)',seed?spec.baseBlocks:spec.blocks)
+    if(seed){
+      set('Base harvest (units)',spec.units)
+      set('Water demand',demand(spec.water))
+      set('Water per plot',spec.water)
+      set('Water capacity',Math.ceil(spec.baseBlocks/4))
+    }else{
+      set('Base production (units)',spec.units)
+      set('Feed item ID',4000+spec.food)
+      set('Feed units',spec.amount)
+      set('Water per tick',spec.thirst)
+      set('Water per game day',900*spec.thirst)
+      set('Disposal fee (SEED)',Math.max(2,Math.min(10,Math.floor(spec.cost/20))))
+    }
+    for(const region of ['Plains','Coast','Highlands']){
+      const ticks=duration(spec,region.toLowerCase())
+      const add=(key,n)=>set(region+' '+key+' (ticks)',ticks?n:'Unavailable')
+      values.delete(region+' duration (blocks)')
+      add('duration',ticks)
+      if(seed){
+        add('watering due',Math.ceil(ticks/4))
+        add('drought damage',Math.ceil(ticks/2))
+        add('withering',Math.ceil(3*ticks/4))
+      }else{
+        add('hunger',2*ticks)
+        add('starvation',3*ticks)
+        set(region+' minimum water',ticks?3*ticks*spec.thirst:'Unavailable')
+      }
+    }
+  }else if(card.collection==='Items'){
+    const gear=state.gearRules??await readGearRules(c,at)
+    if(id===7000||id===7001){
+      set('Bonus (bps)',id===7000?gear.fertilizerBps:gear.feedBps)
+      const inputs=(await readRecipes(c,at)).filter(r=>r.output===card.id)
+      set('Recipe',inputs.map(r=>r.amount+' × Farm #'+r.input).join(' or ')||'Unavailable')
+    }else{
+      set('Durability',gear.limits[id])
+      if(id===7002||id===7003){
+        const spec=id===7002?gear.can:gear.bucket
+        set('Well cost (bps)',spec.costBps)
+        set('Uses per fill',spec.uses)
+        if(id===7002)set('First watering (bps)',gear.wateringBps)
+      }
+      if(id===7005)set('Condition','Spend hammer durability and SEED to open three spots')
+    }
+  }else if(card.collection==='Farm'){
+    const cost=await c.TalentLogic.materialCost(id,at)
+    set(id<5000?'Units to craft Feed':'Units to craft Fertilizer',cost||'Unavailable')
+  }
+  if(card.collection==='Items'||(card.collection==='Farm'&&[4,6].includes(Math.floor(id/1000)))){
+    const [,,terms]=await c.OfficialStore.quote(a[card.collection],id,at)
+    const price=value=>value?ctx.formatEther(value)+' SEED':'Unavailable'
+    set('Official sale',price(terms.sale))
+    set('Official buyback',price(terms.enabled&&terms.buyback))
+  }
+  return [...values]
+}

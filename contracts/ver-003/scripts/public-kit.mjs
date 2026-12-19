@@ -36,14 +36,14 @@ for (const [name, artifact] of Object.entries(compiled)) {
 // an account, a deployment record, receipts, wallet state or browser storage.
 const digest = text => sha256(toUtf8Bytes(text))
 const abi = Object.fromEntries(Object.entries(compiled).map(([name,v])=>[name,v.abi]))
-checkReleaseInterface(releaseTag,abi.Workshop,abi.Wildlife)
+checkReleaseInterface(releaseTag,abi)
 const code = deploymentCode(compiled,releaseTag)
 const release = {
   tag:releaseTag,
   buildSha256:digest(JSON.stringify(Object.entries(code))).slice(2),
   abiSha256:digest(JSON.stringify(abi,null,2)+'\n').slice(2),
-  genesisDigest:genesisInput(abi.GenesisPlan,json('config/genesis.dashboard.json')).genesisDigest,
-  originalDigest:genesisInput(abi.GenesisPlan,json('config/genesis.example.json')).genesisDigest,
+  genesisDigest:genesisInput(abi.GenesisPlan,json('config/genesis.dashboard.json'),releaseTag).genesisDigest,
+  originalDigest:genesisInput(abi.GenesisPlan,json('config/genesis.example.json'),releaseTag).genesisDigest,
   contracts:{}
 }
 mkdirSync(join(destination,'contracts'),{recursive:true})

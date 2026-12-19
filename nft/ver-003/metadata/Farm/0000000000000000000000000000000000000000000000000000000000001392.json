@@ -33,7 +33,7 @@
     },
     {
       "trait_type": "Water per block",
-      "value": 46
+      "value": 37
     },
     {
       "trait_type": "Mint route",
@@ -66,6 +66,10 @@
     {
       "trait_type": "Base duration (blocks)",
       "value": 9000
+    },
+    {
+      "trait_type": "Base production (units)",
+      "value": 1
     },
     {
       "trait_type": "Feed item ID",

@@ -228,7 +228,12 @@ interface IInventoryRegistry {
     function inventory() external view returns (address);
 }
 
+interface IToolTerms {
+    function durability(uint256 id) external view returns (uint32);
+}
+
 interface IToolHome {
+    function talentLogic() external view returns (IToolTerms);
     function wildlife() external view returns (IToolRanch);
 }
 
@@ -386,10 +391,13 @@ contract Inventory is Tracked1155, ReadableAsset {
         if (msg.sender != IToolHome(issuer()).wildlife().workshop()) revert NotIssuer();
         if (!tools || id < 7002 || id > 7006 || balanceOf(player, id) == 0) revert InvalidInventory();
         ToolQueue storage q = queues[player][id];
-        uint256 limit = id == 7004 ? HOE_DURABILITY
-            : id == 7005 ? HAMMER_DURABILITY : id == 7006 ? SICKLE_DURABILITY : TOOL_DURABILITY;
+        uint256 limit = IToolHome(issuer()).talentLogic().durability(id);
+        if (id < 7004) limit *= 10000;
         if (id >= 7004 && (cost == 0 || cost > limit)) revert InvalidInventory();
         uint256 previous = q.spent[q.first];
+        // An admin may reduce a cap below the recorded wear. Keep the
+        // history for transfers but allow one final standard point of use.
+        if (previous >= limit) previous = limit - (id < 7004 ? 10000 : 1);
         while (cost >= limit - previous) {
             uint256 used = limit - previous;
             _burn(player, id, 1);
@@ -397,10 +405,11 @@ contract Inventory is Tracked1155, ReadableAsset {
             if (balanceOf(player, id) == 0) revert InvalidInventory();
             cost -= used;
             previous = q.spent[q.first];
+            if (previous >= limit) previous = limit - 1;
         }
         spent = previous + cost;
         if (cost != 0) {
-            if (previous == 0) ++q.worn;
+            if (q.spent[q.first] == 0) ++q.worn;
             q.spent[q.first] = spent;
             // A seller cannot use a listed tool and deliver a worse one on the old order.
             ++outflow[player][id];
@@ -414,8 +423,7 @@ contract Inventory is Tracked1155, ReadableAsset {
         uint256[5] memory moved;
         for (uint256 i; i < ids.length; ++i) {
             uint256 id = ids[i];
-            // Single-use hammers never carry wear.
-            if (id >= 7002 && id <= 7006 && id != 7005) moved[id - 7002] += amounts[i];
+            if (id >= 7002 && id <= 7006) moved[id - 7002] += amounts[i];
         }
         for (uint256 i; i < moved.length; ++i) {
             if (moved[i] != 0) _moveTools(from, to, 7002 + i, moved[i]);

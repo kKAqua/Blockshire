@@ -76,6 +76,10 @@
       "value": 4
     },
     {
+      "trait_type": "Water per plot",
+      "value": 1
+    },
+    {
       "trait_type": "Water capacity basis",
       "value": "Base duration before climate adjustment"
     },

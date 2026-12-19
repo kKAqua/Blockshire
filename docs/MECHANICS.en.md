@@ -1,6 +1,6 @@
 # <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> BlockShire · Gameplay and Economy White Paper
 
-> **Ver. 003 RC3**　[Gameplay](ver-003/MECHANICS.en.md) · [Economy tables](ver-003/ECONOMY.zh-CN.md) · [Deployment](../contracts/ver-003/ROUNDS.md#english). The sections below describe the Ver. 002 playtest.
+> **Ver. 003 RC4**　[Gameplay](ver-003/MECHANICS.en.md) · [Economy tables](ver-003/ECONOMY.zh-CN.md) · [Deployment](../contracts/ver-003/ROUNDS.md#english). The sections below describe the Ver. 002 playtest.
 
 > **Ver. 002 RC1 · Release candidate**　[Playtest](#rc1-playtest) · [Daily NPC jobs](#tavern-requests) · [Tool wear and replacement](#well) · [Clock speeds](#world-clock) · [Deployment sequence](#s43) · [Version archive](versions.md)
 

@@ -12,7 +12,7 @@ test('player cannot fall back to older addresses and requires a verified Ver. 00
   const session=read('../game/session.mjs')
   assert.match(session,/'manifest.json': '__MANIFEST_SHA256__'/)
   assert.match(session,/'data.json': '__DATA_SHA256__'/)
-  assert.match(session,/m.chainId===84532 && m.speed===10 && m.tag==='ver-003-rc3' && m.receipts.length===17/)
+  assert.match(session,/m.chainId===84532 && m.speed===10 && m.tag==='ver-003-rc4' && m.receipts.length===17/)
   assert.doesNotMatch(session,/ver-002|qa-002|[0-9a-f]{64}/)
   const gateway=read('../../../contracts/ver-003/admin/player.html')
   assert.match(gateway,/publicRound\(await response.json\(\)\)/)
@@ -65,4 +65,26 @@ test('the wallet only receives expansion, tool and rainy streak calls with valid
   assert.ok(!valid('Workshop','unlockPen',2,-1n))
   assert.ok(valid('NpcBoard','recordRain'))
   assert.ok(!valid('NpcBoard','recordRain',1n))
+})
+
+test('only price-checked seed and animal purchases enter player requests',()=>{
+  const unit=10n**18n
+  assert.ok(valid('Homestead','buyAtPrice',3000,1,5n*unit))
+  assert.ok(valid('Wildlife','buyAnimalAtPrice',10,105n*unit))
+  assert.ok(!valid('Homestead','buy',3000,1))
+  assert.ok(!valid('Wildlife','buyAnimal',0))
+  assert.ok(!valid('Homestead','buyAtPrice',3000,1,0n))
+  assert.ok(!valid('Homestead','buyAtPrice',3000,2,10n*unit))
+  assert.ok(!valid('Homestead','buyAtPrice',3016,1,10n*unit))
+  assert.ok(!valid('Wildlife','buyAnimalAtPrice',11,10n*unit))
+  assert.ok(!valid('Wildlife','buyAnimalAtPrice',3,12n*unit+1n))
+  assert.ok(!valid('FarmBalance','setBreed',0))
+})
+
+test('crafting binds a real crop or animal product and a positive material count',()=>{
+  assert.ok(valid('Workshop','craftAtCost',2n,4015n,1n))
+  assert.ok(valid('Workshop','craftAtCost',2n,6010n,12n))
+  assert.ok(!valid('Workshop','craftAtCost',2n,6001n,0n))
+  assert.ok(!valid('Workshop','craftAtCost',2n,5000n,3n))
+  assert.ok(!valid('Workshop','craftAt',2n,4000n))
 })

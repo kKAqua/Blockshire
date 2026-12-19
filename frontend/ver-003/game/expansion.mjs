@@ -1,3 +1,4 @@
+import {toolGauge} from './balance.mjs?v=003rc4'
 // A quote identifies a single zero-based step. Never approve an inferred price.
 const check=(ok,message='Expansion changed. Refresh the farm.')=>{if(!ok)throw Error(message)}
 const seed=value=>{
@@ -5,8 +6,8 @@ const seed=value=>{
   return (value/unit).toLocaleString('en-US')+(fraction?'.'+fraction:'')+' SEED'
 }
 const kinds=[
-  {id:7004,label:'Plot',name:'Hoe',max:9,limit:100n,read:'unlockedPlots',method:'unlockPlot'},
-  {id:7005,label:'Pen',name:'Hammer',max:3,limit:1n,read:'unlockedPens',method:'unlockPen'},
+  {id:7004,label:'Plot',name:'Hoe',max:9,read:'unlockedPlots',method:'unlockPlot'},
+  {id:7005,label:'Pen',name:'Hammer',max:3,read:'unlockedPens',method:'unlockPen'},
 ]
 function kind(pen,index){
   const k=kinds[Number(pen)]
@@ -20,8 +21,8 @@ async function durability(c,account,k,held,wearCost,at){
   let available=0n,count=0
   while(BigInt(count)<held&&available<wearCost){
     const spent=await c.Items.toolWear(account,k.id,count,at)
-    check(spent>=0n&&spent<k.limit)
-    available+=k.limit-spent
+    check(spent>=0n)
+    available+=toolGauge({id:k.id,limit:k.limit,wear:spent}).left
     count++
   }
   return {available,count}
@@ -31,13 +32,13 @@ export async function expansionQuote(ctx,pen,index,blockTag){
   const {state,c,a,account}=ctx,k=kind(pen,index)
   check(state.playing&&state.account===account)
   const at={blockTag:blockTag??Number(await ctx.provider.send('eth_blockNumber',[]))}
-  const [next,[cost,wearCost],held,balance,allowance,paused,playing]=await Promise.all([
+  const [next,[cost,wearCost],held,balance,allowance,paused,playing,limit]=await Promise.all([
     c.Workshop[k.read](account,at),c.Workshop.expansionCost(pen,index,at),
     c.Items.balanceOf(account,k.id,at),c.Seed.balanceOf(account,at),
-    c.Seed.allowance(account,a.Workshop,at),c.RoundPolicy.paused(4,at),c.Homestead.canPlay(account,at),
+    c.Seed.allowance(account,a.Workshop,at),c.RoundPolicy.paused(4,at),c.Homestead.canPlay(account,at),c.TalentLogic.durability(k.id,at),
   ])
-  check(playing&&cost>0n&&wearCost>0n&&wearCost<=k.limit&&index>=Number(next))
-  const {available,count}=await durability(c,account,k,held,wearCost,at)
+  check(playing&&cost>0n&&wearCost>0n&&wearCost<=limit&&index>=Number(next))
+  const {available,count}=await durability(c,account,{...k,limit},held,wearCost,at)
   const reason=Number(next)!==index?'Unlock '+k.label.toLowerCase()+' '+(Number(next)+1)+' first.':
     paused?'Expansion is paused.':available<wearCost?'Visit the Workshop in the Market for '+(pen?'a hammer.':'another hoe.'):
     balance<cost?'You need '+seed(cost-balance)+' more.':''
@@ -55,7 +56,8 @@ export async function planExpansion(ctx,shown){
   const steps=[]
   if(shown.approve)steps.push({target:'Seed',method:'approve',args:[ctx.a.Workshop,shown.cost]})
   steps.push({target:'Workshop',method:k.method,args:[index,shown.cost]})
-  const summary='Spend '+seed(shown.cost)+' and '+(pen?'break one hammer to open three animal spots.':
+  const hammer=shown.available===shown.wearCost?'break one hammer':'use '+shown.wearCost+' hammer durability'
+  const summary='Spend '+seed(shown.cost)+' and '+(pen?hammer+' to open three animal spots.':
     'use '+shown.wearCost+' durability across '+shown.count+' hoe'+(shown.count===1?'':'s')+' to open one plot.')
   return {title,summary,steps,validate}
 }
@@ -77,7 +79,7 @@ export async function renderExpansion(host,ctx,pen,index){
     img.width=img.height=56
   }
   el('h3',k.label+' '+(index+1)+' · Locked')
-  el('p',pen?'Each pen holds three animals of one breed. Each unlock breaks one hammer.':
+  el('p',pen?'Each pen holds three animals of one breed. Each unlock costs hammer durability.':
     'Open one plot at a time. Your oldest hoe is used first. If it breaks, the next one covers the rest.')
   const status=el('small','Checking cost…','muted')
   status.setAttribute('role','status')
@@ -86,7 +88,8 @@ export async function renderExpansion(host,ctx,pen,index){
     const q=await expansionQuote(ctx,pen,index,ctx.state.blockTag)
     if(!live())return
     status.textContent='You have '+seed(q.balance)+' · '+q.held+' × '+k.name
-    el('strong',seed(q.cost)+' + '+(pen?'1 hammer':q.wearCost+' hoe durability'))
+    el('strong',seed(q.cost)+' + '+q.wearCost+(pen?' hammer durability':' hoe durability'))
+    if(pen&&q.held)el('small',q.available===q.wearCost?'This will break one hammer.':q.available+' hammer durability left.','muted')
     if(!pen&&q.held)el('small',q.available+' durability on the first '+q.count+' hoe'+(q.count===1?'':'s')+'.','muted')
     if(q.reason)el('p',q.reason,'warn')
     else{

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {ItemBalance, IItemHome} from "./ItemBalance.sol";
 import {Homestead} from "./Homestead.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
 import {Traits} from "./Traits.sol";
@@ -18,11 +19,15 @@ interface IHeldPets {
 
 /// @notice Conditional effects 9..15. Resolve from the same historical revision as the
 /// six basic fields. Only the paired Homestead can commit a harvest roll.
-contract TalentLogic {
+contract TalentLogic is ItemBalance {
     Homestead public immutable home;
 
     constructor(Homestead farm) {
         home = farm;
+    }
+
+    function _itemHome() internal view override returns (IItemHome) {
+        return IItemHome(address(home));
     }
 
     error InvalidCategory();

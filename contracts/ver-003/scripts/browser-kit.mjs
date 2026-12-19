@@ -14,11 +14,11 @@ export function kitData(tag,account,genesis=json('config/genesis.example.json'),
   const deployer = getAddress(account)
   if (deployer === ZeroAddress) throw Error('Expected a nonzero public address')
   const compiled=catalog(false)
-  checkReleaseInterface(tag,compiled.Workshop.abi,compiled.Wildlife.abi)
+  checkReleaseInterface(tag,compiled)
   const artifacts=Object.entries(compiled)
   const abiText = JSON.stringify(Object.fromEntries(artifacts.map(([k,v]) => [k,v.abi])),null,2) + '\n'
   const bytecode = deploymentCode(compiled,tag)
-  const plan = {...genesisInput(Object.fromEntries(artifacts).GenesisPlan.abi,genesis),schema:1,chainId:84532,profile:'sepolia',tag,deployer,speed,randomness:'chainlink-v2.5-native',
+  const plan = {...genesisInput(Object.fromEntries(artifacts).GenesisPlan.abi,genesis,tag),schema:1,chainId:84532,profile:'sepolia',tag,deployer,speed,randomness:'chainlink-v2.5-native',
     buildSha256:digest(JSON.stringify(Object.entries(bytecode))),abiSha256:digest(abiText),
     abiPath:tag + '/abi.json',bytecode}
   return {abiText,plan}

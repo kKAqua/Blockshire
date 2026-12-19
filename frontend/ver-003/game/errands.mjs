@@ -1,5 +1,6 @@
+import {toolGauge} from './balance.mjs?v=003rc4'
 import {rainNow} from './clock.mjs'
-import {operation, vendors} from './tool-actions.mjs?v=003rc3'
+import {operation, vendors} from './tool-actions.mjs?v=003rc4'
 
 const unit=10n**18n
 const money=value=>{
@@ -11,17 +12,17 @@ const labels=['characters','houses','farms','pets','seeds','crops','livestock','
   'fertilizer','items','feed','watering cans','buckets','hoes','hammers','sickles']
 const same=(a,b)=>String(a)===String(b)
 const matches=(t,u)=>t.day===u.day&&t.npcId===u.npcId
-const capacity=id=>id===7005?1n:id>=7004?100n:1_000_000n
 export function toolStatus(t){
-  const max=capacity(t.id),left=max-t.wear
+  const {full:max,left,scale}=toolGauge(t)
   if(t.id>=7004)return left+' / '+max+' durability'
-  return Number(left)/10000+' / 100 durability · '+t.uses+' water charges'
+  const fill=t.id===7002?t.uses+' water units':t.uses+' bucket charges'
+  return Number(left)/Number(scale)+' / '+t.limit+' durability · '+fill
 }
 export const purpose=id=>({
   7002:'Water crops with the can.',
   7003:'Fill animal troughs with the bucket.',
   7004:'Unlock new plots. A single expansion can use more than one hoe.',
-  7005:'Unlock one pen with three spots. The hammer breaks after one use.',
+  7005:'Spend hammer durability to unlock a pen with three spots.',
   7006:'Harvest crops or clear lost plants. Each plot costs 1 durability.',
 })[id]
 const todayWatered=(t,day)=>t.progress>0n&&t.lastWaterDay===day
@@ -209,13 +210,13 @@ export function renderErrands(host,ctx){
       el(copy,'h3',label)
       note(copy,t.held+' owned · '+(t.claimed?'Free claim used':'Free claim unused'))
       if(t.held){
-        const durability=capacity(t.id),left=durability-t.wear
+        const {full:durability,left}=toolGauge(t)
         const bar=el(card,'progress')
         bar.max=Number(durability)
         bar.value=Number(left)
         bar.setAttribute('aria-label',label+' durability')
         note(card,'Active tool · '+toolStatus(t))
-      }else note(card,'New tool · '+(t.id===7005?1:100)+' durability')
+      }else note(card,'New tool · '+t.limit+' durability')
       note(card,purpose(t.id))
       const locked=!seller?'No seller available.':!s.active?'Activate your wallet first.':s.mint?'Tool minting is paused.':''
       if(locked){note(card,locked,true);continue}

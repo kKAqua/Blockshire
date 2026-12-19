@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { roundKey, publicRound, publishRound, storedRound, applyFinal, chooseRound, sharedDraft, saveDraft } from './round-link.mjs'
 const config = JSON.parse(readFileSync(new URL('../config/genesis.dashboard.json', import.meta.url)))
-const names = ('TalentLogic GenesisPlan TalentBook MintController OfficialStore BuybackTreasury TriggerRegistry ' +
+const names = ('FarmBalance TalentLogic GenesisPlan TalentBook MintController OfficialStore BuybackTreasury TriggerRegistry ' +
   'Habitat Workshop ItemVault CharacterVault HouseVault FarmVault PetVault RoundFactory WorkshopFactory RoundPolicy ' +
   'NpcBoard AttributeRegistry GameEngine RoundRandomness Genesis Homestead Wildlife Marketplace Seed ' +
   'GenesisCharacters Houses Farms Farm Items Treasury MockUSDC MockUSDT Wrapper').split(' ')
@@ -13,7 +13,7 @@ const actions = ('RoundFactory|RoundRandomness|Genesis|prepareGenesis|finalizeGe
 const hex = (n,digits=64) => '0x' + n.toString(16).padStart(digits,'0')
 function fixture(local=false) {
   return {
-    schema:1,profile:local?'local':'sepolia',chainId:local?31337:84532,speed:10,tag:'ver-003-rc3',roundId:hex(300),
+    schema:1,profile:local?'local':'sepolia',chainId:local?31337:84532,speed:10,tag:'ver-003-rc4',roundId:hex(300),
     maxFeeWei:'250000000', genesis:structuredClone(config),genesisDigest:hex(301),
     addresses:Object.fromEntries(names.map((n,i)=>[n,hex(i+1,40)])),
     codeHashes:Object.fromEntries(names.map((n,i)=>[n,hex(200+i)])),
@@ -155,17 +155,18 @@ test('late site responses do not override local and manual selections',async t=>
 })
 
 test('reject older deployments, obsolete fixed timers and incompatible speeds', () => {
-  for (const mutate of [m=>m.tag='ver-003-rc1',m=>m.tag='ver-003-rc2',m=>m.tag='ver-002-rc2',m=>m.speed=1,m=>m.genesis.crops[0].waterDays=2]) {
+  for (const mutate of [m=>m.tag='ver-003-rc1',m=>m.tag='ver-003-rc2',m=>m.tag='ver-003-rc3',m=>m.tag='ver-002-rc2',m=>m.speed=1,m=>m.genesis.crops[0].waterDays=2]) {
     const m=fixture()
     mutate(m)
     assert.throws(()=>publicRound(m))
   }
 })
 
-test('older checkpoints, complete manifests and browser data cannot replace RC3 records',()=>{
+test('older checkpoints, complete manifests and browser data cannot replace RC4 records',()=>{
   for (const [tag,priorKey] of [
     ['ver-003-rc1','blockshire:ver-003:completed:v1'],
     ['ver-003-rc2','blockshire:ver-003-rc2:completed:v1'],
+    ['ver-003-rc3','blockshire:ver-003-rc3:completed:v1'],
   ]) {
     const env=mockEnv()
     const previous={...fixture(),tag}
@@ -206,7 +207,7 @@ test('receipt reuse is limited to complete atomic groups in a single block', () 
 
 test('only read a versioned Ver. 003 operating draft from the shared studio database',async t=>{
   const seen=[]
-  let record={id:'admin:ver-003-rc3',key:'ver-003-rc3',topic:'admin',value:{schema:1,plan:config,digest:'valid'}}
+  let record={id:'admin:ver-003-rc4',key:'ver-003-rc4',topic:'admin',value:{schema:1,plan:config,digest:'valid'}}
   const old=Object.getOwnPropertyDescriptor(globalThis,'indexedDB')
   const indexedDB={open(name){
     assert.equal(name,'blockshire:qa002:toolbox:v1')
@@ -229,7 +230,7 @@ test('only read a versioned Ver. 003 operating draft from the shared studio data
   await assert.rejects(sharedDraft(()=> 'valid'))
   record={...record,id:'admin',key:''}
   await assert.rejects(sharedDraft(()=> 'valid'))
-  assert.deepEqual(seen,Array(5).fill('admin:ver-003-rc3'))
+  assert.deepEqual(seen,Array(5).fill('admin:ver-003-rc4'))
 })
 
 test('Ver. 003 saves a separate deployment draft, rejects changed values and leaves active records alone',async t=>{
@@ -238,8 +239,9 @@ test('Ver. 003 saves a separate deployment draft, rejects changed values and lea
   storage.set('blockshire:ver-003:draft:v1','rc1 draft')
   storage.set('blockshire:ver-003:completed:v1','rc1 deployment')
   storage.set('blockshire:ver-003-rc2:draft:v1','rc2 draft')
+  storage.set('blockshire:ver-003-rc3:draft:v1','rc3 draft')
   storage.set('blockshire:ver-003-rc2:completed:v1','rc2 deployment')
-  assert.equal(roundKey,'blockshire:ver-003-rc3:completed:v1')
+  assert.equal(roundKey,'blockshire:ver-003-rc4:completed:v1')
   const localStorage={setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k)}
   Object.defineProperty(globalThis,'localStorage',{value:localStorage,configurable:true})
   t.after(()=>{if(old)Object.defineProperty(globalThis,'localStorage',old);else delete globalThis.localStorage})
@@ -251,8 +253,9 @@ test('Ver. 003 saves a separate deployment draft, rejects changed values and lea
   assert.equal(storage.get('blockshire:ver-003:draft:v1'),'rc1 draft')
   assert.equal(storage.get('blockshire:ver-003:completed:v1'),'rc1 deployment')
   assert.equal(storage.get('blockshire:ver-003-rc2:draft:v1'),'rc2 draft')
+  assert.equal(storage.get('blockshire:ver-003-rc3:draft:v1'),'rc3 draft')
   assert.equal(storage.get('blockshire:ver-003-rc2:completed:v1'),'rc2 deployment')
-  assert.ok(storage.has('blockshire:ver-003-rc3:draft:v1'))
+  assert.ok(storage.has('blockshire:ver-003-rc4:draft:v1'))
   assert.equal(storage.get('blockshire:qa002:toolbox:v1'),'art')
   await assert.rejects(sharedDraft(()=> 'tampered'))
 })

@@ -1,8 +1,8 @@
-import {readGarden} from '../garden.mjs?v=003rc3'
+import {readGarden} from '../garden.mjs?v=003rc4'
 import {check} from '../deploy-core.mjs'
 
-import {ids} from './tool-actions.mjs?v=003rc3'
-export {vendors,operation} from './tool-actions.mjs?v=003rc3'
+import {ids} from './tool-actions.mjs?v=003rc4'
+export {vendors,operation} from './tool-actions.mjs?v=003rc4'
 
 export async function readBoard(c, a, account, provider, onboarding) {
   const board = c.NpcBoard, blockTag = Number(await provider.send('eth_blockNumber', [])), at = {blockTag}
@@ -13,7 +13,7 @@ export async function readBoard(c, a, account, provider, onboarding) {
     board.availability(account, at),
   ])
   const journey = onboarding ? await onboarding(c, a, account, at, active) : null
-  if (playing && journey?.draws) journey.garden = await readGarden(c,a,account,at,journey.draws)
+  if (playing && journey?.draws) journey.garden = await readGarden(c,a,account,at,journey.draws,{skipRules:true})
   const npcs = [], offers = [], holdings = new Map()
   async function task(t) {
     let progress = t.progress

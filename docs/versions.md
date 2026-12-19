@@ -8,7 +8,9 @@
 
 ## Ver. 003
 
-[Ver. 003 RC3](ver-003/) 是独立测试候选版。[农牧测算](ver-003/ECONOMY.zh-CN.md) · [合约与复测](../contracts/ver-003/) · [前端](../frontend/ver-003/) · [素材](../nft/ver-003/)。本版尚未登记链上部署记录。RC3 加入死亡作物与动物清理费用。旧版部署进度无法跨版本续接。
+[Ver. 003 RC4](ver-003/) 是独立测试候选版。[农牧测算](ver-003/ECONOMY.zh-CN.md) · [合约与复测](../contracts/ver-003/) · [前端](../frontend/ver-003/) · [素材](../nft/ver-003/)。本版尚未登记链上部署记录。RC4 增加分档用水、农牧配置快照与 NFT 玩法数值管理。不同版本的部署记录不能混用。
+
+[RC3 源码](https://github.com/kKAqua/Blockshire/tree/f9077ebc873a7d1e0e041ea80aeff5927a07b252) 加入死亡清理规则。使用 [RC3 恢复页](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc3/deploy/) 核对旧记录。
 
 [RC2 源码](https://github.com/kKAqua/Blockshire/tree/47eaaf0946f1ea22eac02019ad20324ddefd2479) 加入收获工具镰刀，使用 [RC2 恢复页](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc2/deploy/) 核对旧记录。已用 [RC1 源码](https://github.com/kKAqua/Blockshire/tree/18cf50e99ed258a348f4f03e28533f235527458b) 开始部署的记录只能在 [RC1 恢复页](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc1/deploy/) 继续。
 

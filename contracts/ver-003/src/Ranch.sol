@@ -3,6 +3,7 @@ pragma solidity 0.8.30;
 
 import {IRoundAccess} from "./IRoundAccess.sol";
 
+import {FarmBalance} from "./FarmBalance.sol";
 import {GenesisPlan} from "./GenesisPlan.sol";
 
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
@@ -23,8 +24,10 @@ interface IRelay {
 abstract contract Ranch is ReentrancyGuard {
     using SafeERC20 for IERC20;
 
-    Homestead public immutable home;
-    Workshop public immutable workshop;
+    // Assigned only during construction. Storage keeps the deployed Wildlife code within EIP-170.
+    Homestead public home;
+    Workshop public workshop;
+    FarmBalance private balance;
     uint8 public constant PEN_CAPACITY = 3;
     uint8 public constant PEN_SLOTS = 3;
 
@@ -41,7 +44,6 @@ abstract contract Ranch is ReentrancyGuard {
         uint8 count;
         AnimalSlot[PEN_CAPACITY] animals;
     }
-    mapping(uint8 => GenesisPlan.Breed) public breeds;
     mapping(address => mapping(uint8 => Pen)) private _pens;
     /// @dev Counts nonempty pens, independent of the number of animals in each.
     mapping(address => uint8) public occupiedPens;
@@ -76,11 +78,23 @@ abstract contract Ranch is ReentrancyGuard {
 
     constructor(Homestead farm) {
         home = farm;
+        balance = farm.balanceRules();
         workshop = IRanchFactory(IRelay(farm.engine().factory()).roundFactory()).createWorkshop(farm, address(this));
-        GenesisPlan plan = farm.plan();
-        for (uint8 i; i < 11; ++i) {
-            breeds[i] = plan.breed(i);
-        }
+    }
+
+    /// @notice Current purchase terms. An occupied pen keeps its own production rules.
+    function breeds(uint8 animal) public view returns (
+        uint16 cost, uint16 blocks, uint8 food, uint8 amount,
+        uint8 plains, uint8 coast, uint8 highlands, uint8 feedHours
+    ) {
+        if (animal >= 11) revert InvalidAnimal();
+        (GenesisPlan.Breed memory b,,) = balance.breedRule(animal);
+        return (b.cost, b.blocks, b.food, b.amount, b.plains, b.coast, b.highlands, b.feedHours);
+    }
+
+    function _price(uint8 animal) private view returns (uint256) {
+        (uint16 cost,,,,,,,) = breeds(animal);
+        return cost;
     }
 
     modifier admitted() {
@@ -96,10 +110,18 @@ abstract contract Ranch is ReentrancyGuard {
         return workshop.farmOf(player);
     }
 
-    function buyAnimal(uint8 animal) external admitted nonReentrant {
+    function buyAnimalAtPrice(uint8 animal, uint256 expectedCost) external {
+        if (expectedCost != _price(animal) * 1 ether) revert InvalidAnimal();
+        _buy(animal, expectedCost);
+    }
+
+    /// @notice Legacy purchase at the current price. Use buyAnimalAtPrice for a protected quote.
+    function buyAnimal(uint8 animal) external {
+        _buy(animal, _price(animal) * 1 ether);
+    }
+
+    function _buy(uint8 animal, uint256 cost) private admitted nonReentrant {
         IRoundAccess(address(home.admission())).checkOpen(4);
-        uint256 cost = uint256(breeds[animal].cost) * 1 ether;
-        if (cost == 0) revert InvalidAnimal();
         _pay(cost);
         home.giveItem(msg.sender, 5000 + uint256(animal));
         emit AnimalBought(msg.sender, animal, cost);
@@ -109,21 +131,15 @@ abstract contract Ranch is ReentrancyGuard {
         home.currency().safeTransferFrom(msg.sender, home.shop(), amount);
     }
 
-    /// @notice 5% of the immutable breed cost in whole SEED, with a 2 to 10 SEED range.
+    /// @notice 5% of the current breed cost in whole SEED, with a 2 to 10 SEED range.
     function disposalFee(uint8 animal) public view returns (uint256) {
-        uint256 price = breeds[animal].cost;
-        if (price == 0) revert InvalidAnimal();
+        uint256 price = _price(animal);
         uint256 fee = price / 20;
         return (fee < 2 ? 2 : fee > 10 ? 10 : fee) * 1 ether;
     }
 
     function cycle(uint8 animal, uint8 region) public view returns (uint256) {
-        GenesisPlan.Breed storage spec = breeds[animal];
-        if (spec.cost == 0) revert InvalidAnimal();
-        if (region < 1 || region > 3) revert WrongHabitat();
-        uint256 factor = region == 1 ? spec.plains : (region == 2 ? spec.coast : spec.highlands);
-        if (factor == 0) revert WrongHabitat();
-        return (uint256(spec.blocks) * factor + 9) / 10;
+        return workshop.cycle(animal, region);
     }
 
     /// @notice Legacy summary. A ready tick is meaningful only for a lone occupant.
@@ -189,15 +205,13 @@ abstract contract Ranch is ReentrancyGuard {
         Pen storage pen = _pens[msg.sender][slot];
         if (pen.animals[position].occupied) revert PenUnavailable();
         if (pen.count != 0 && pen.animal != animal) revert BreedMismatch();
-        (, uint8 region) = _farm(msg.sender);
-        pen.animals[position].period = uint32(cycle(animal, region));
         home.takeItem(msg.sender, 5000 + uint256(animal), 1);
         if (pen.count == 0) {
             pen.animal = animal;
             ++occupiedPens[msg.sender];
         }
         ++pen.count;
-        workshop.resize(msg.sender, slot, animal, 1);
+        pen.animals[position].period = workshop.resize(msg.sender, slot, animal, 1, pen.count);
         pen.animals[position].occupied = true;
         pen.animals[position].lastFed = _tick();
         emit PenChanged(msg.sender, slot, animal, true);
@@ -223,7 +237,7 @@ abstract contract Ranch is ReentrancyGuard {
         uint8 animal = pen.animal;
         // The old slot is still readable while the trough settles its historical drain.
         --pen.count;
-        workshop.resize(msg.sender, slot, animal, dead ? int8(0) : int8(-1));
+        workshop.resize(msg.sender, slot, animal, dead ? int8(0) : int8(-1), pen.count);
         delete pen.animals[position];
         if (pen.count == 0) {
             pen.animal = 0;
@@ -268,16 +282,15 @@ abstract contract Ranch is ReentrancyGuard {
     function _feedAnimal(uint8 slot, uint8 position, bool boost) private {
         AnimalSlot storage entry = _occupied(slot, position);
         uint256 tick = _tick();
-        uint8 animal = _pens[msg.sender][slot].animal;
         (bool hungry, bool starved) = _hunger(entry, tick);
         if (starved || entry.ready != 0) revert CyclePending();
         entry.underfed = hungry;
         entry.lastFed = tick;
-        GenesisPlan.Breed storage spec = breeds[animal];
-        home.takeItem(msg.sender, 4000 + uint256(spec.food), spec.amount);
-        entry.ready = tick + workshop.production(msg.sender, slot, position, animal, entry.period, boost);
+        (uint256 duration, uint256 food, uint256 amount) = workshop.production(msg.sender, slot, position, boost);
+        home.takeItem(msg.sender, 4000 + food, amount);
+        entry.ready = tick + duration;
         emit AnimalFed(msg.sender, slot, entry.ready);
-        emit AnimalSlotChanged(msg.sender, slot, position, animal, true, entry.ready);
+        emit AnimalSlotChanged(msg.sender, slot, position, _pens[msg.sender][slot].animal, true, entry.ready);
     }
 
     function collect(uint8 slot) external admitted nonReentrant {

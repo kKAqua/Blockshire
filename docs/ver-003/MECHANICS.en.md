@@ -1,4 +1,4 @@
-# BlockShire · Ver. 003 RC3
+# BlockShire · Ver. 003 RC4
 
 [中文规则](README.md) · [Production tables](ECONOMY.zh-CN.md) · [Contract package](../../contracts/ver-003/) · [Deployment](../../contracts/ver-003/ROUNDS.md#english)
 
@@ -8,7 +8,7 @@ This Base Sepolia candidate starts a separate game. Earlier deployments retain t
 
 Activation grants 1,000 SEED once. Draw and equip a character, a house and a farm. A normal wallet gets one draw per category. The current contract owner can request more real draws after settlement, using the same remaining stock and cooldown. Direct administrative mints and random draws share caps. Characters have 13 unique designs. Houses are limited to 8 cabins, 4 villas and 1 treehouse. Farms are limited to 5 plains, 4 coast and 4 highlands.
 
-Each active wallet can claim a watering can, bucket, hoe, hammer and sickle at the Workshop once each. Losing, breaking or transferring an item does not restore its claim. Starting replacement prices are 20, 20, 120, 80 and 20 SEED respectively. A can waters three plots per fill. A bucket fills one trough.
+Each active wallet can claim a watering can, bucket, hoe, hammer and sickle at the Workshop once each. Losing, breaking or transferring an item does not restore its claim. Starting replacement prices are 20, 20, 120, 80 and 20 SEED respectively. A full can starts with three measures. Each plot takes one, two or three measures and one standard wear point. A partial refill draws only the missing volume. One bucket fills one trough by default.
 
 A sickle (Items #7006) has 100 durability. Harvesting a live mature plot spends one point regardless of the yield. With no sickle, the crop stays in place. A dead crop still occupies its plot. Clearing it requires one sickle point and gives no produce or harvest credit. A transfer preserves the remaining durability. The last point finishes the action and destroys the worn sickle. Wear and yield settle in one transaction and revert together on failure.
 
@@ -23,9 +23,9 @@ A hoe has 100 durability. A hammer breaks after a single use. The three pens cos
 
 ## Clearing a dead animal
 
-A dead animal stops drinking at death and holds its position until the player pays for removal. A pen with no living animals loses 42 units per dry tick through evaporation. Other animals stay in place. Feeding, collecting and ordinary withdrawal cannot clear a dead animal or trigger a charge.
+A dead animal stops drinking at death and holds its position until the player pays for removal. A pen with no living animals loses 8 units per dry tick through evaporation. Other animals stay in place. Feeding, collecting and ordinary withdrawal cannot clear a dead animal or trigger a charge.
 
-Each removal costs 5% of the breed’s initial price rounded down to whole SEED, with a minimum of 2 and a maximum of 10. There is no late fee. A chicken costs 2 to remove, a cow 8 and a reindeer 10. The player confirms one position and the exact amount. The payment goes to the buyback pool. A failed transaction leaves the position occupied. No animal or product is returned.
+Each removal costs 5% of the breed’s current purchase price rounded down to whole SEED, with a minimum of 2 and a maximum of 10. There is no late fee. A chicken costs 2 to remove, a cow 8 and a reindeer 10. The player confirms one position and the exact amount. The payment goes to the buyback pool. A failed transaction leaves the position occupied. No animal or product is returned.
 
 At full capacity, removing nine dead animals costs at most 90 SEED. Another 45 covers a replacement can, a sickle and one wheat seed at default prices. New livestock costs extra.
 
@@ -37,3 +37,11 @@ The 10× clock advances five ticks per second of block timestamp. A day is 900 t
 - Rain and thunderstorms keep living crops hydrated and unlocked troughs full, including time spent offline. Automatic care uses no well water or durability. Snow provides no water. A player with a live growing crop can record a rainy day for an accepted watering streak once that day.
 - Animals become hungry at two local production cycles and die at three, measured from stabling or the last feeding. Faster feed does not shorten these deadlines. Individual animals have separate production timers.
 - Crop and animal purchases, tools and expansions replenish the official reserve. It receives 160,000 SEED once when the game is configured. UTC budgets for crop and livestock products start at 50,000 and 30,000 SEED a day. Individual products have separate caps. Production estimates assume the buyer has available funds and quota.
+
+## Live NFT rules
+
+These tables show the RC4 defaults. The Homestead owner can submit revision-checked transactions in the [admin panel](https://kkaqua.github.io/Blockshire/ver-003/#farm). TalentBook manages race and design bonuses. FarmBalance controls seed and animal costs, regional production cycles, yields, water demand and animal diets. TalentLogic exposes ItemBalance for recipes, tool life, water refills and action credits. Habitat manages meals, taming odds and visit windows per species. OfficialStore quotes and budgets remain separate.
+
+A plot keeps the terms set at planting. The first occupant of an empty pen sets the terms for that pen until it empties. Arrivals retain their meal, deadline and base odds. Tools keep their wear and stored water. If the cap falls below recorded wear, one standard point remains usable. New purchases and actions use current terms. The game reads the active chain rules even when external NFT metadata describes the original launch settings.
+
+Rule edits leave ownership, token IDs, generation, founding limits, habitat availability and claim history intact. They cannot change the game clock, slot limits or global drought and hunger ratios. The original deployment digest remains verifiable. Reapply earlier values as a new transaction to revert an adjustment going forward.

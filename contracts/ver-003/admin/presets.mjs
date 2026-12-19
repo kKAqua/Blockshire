@@ -1,7 +1,7 @@
 import { allFields, flatten, specialRow, tagNames } from '../scripts/talents.mjs'
-import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates } from './model.mjs?v=v3rc3'
+import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates, initialPetRule, recipesFor, initialDurability, initialMaterial } from './model.mjs?v=v3rc4'
 
-import { disposalFee } from '../scripts/economy-data.mjs?v=v3rc3'
+import { disposalFee, cropWater } from '../scripts/economy-data.mjs?v=v3rc4'
 
 export const labels = ['热带', '花卉', '寒带']
 export const tagText = (mask) => tagNames(mask, labels) || '无标签'
@@ -66,12 +66,12 @@ export function careFacts(crop) {
   return facts
 }
 const tierNames = ['普通', '稀有', '史诗', '传说', '神话']
-const petCrops = [0, 1, 6, 15, 15, 7, 8, 9, 10, 10, 2, 12, 13, 14, 14]
-const craftInput = { 4000: [2, '饲料'], 4004: [1, '饲料'], 6000: [2, '肥料'], 6001: [1, '肥料'] }
 export function provenance(data, s, r, live) {
   if (live) return '链上'
   if (r.g !== 1) return '自定义'
   if (r.c < 4) {
+    if (r.c === 3 && Object.entries(initialPetRule(Number(r.id))).some(([k,v])=>s.petRules[r.id][k] !== v))
+      return '已调整'
     const matches = (p) => {
       const id = Number(r.id)
       const t = r.c === 3 ? { growth: p.petGrowth[id - 1] } : [p.characters, p.houses, p.farms][r.c][id]
@@ -90,11 +90,15 @@ export function provenance(data, s, r, live) {
     q = data.original,
     i = Number(r.id) % 1000
   const same = (x, y) => Object.keys(y).every((k) => x[k] === y[k])
+  if (r.c >= 11 && r.c <= 15 && s.durability[r.id] !== initialDurability[r.id]) return '已调整'
+  if ((r.c === 5 || r.c === 7) && s.materialCost[r.id] !== (initialMaterial[r.id] || 0)) return '已调整'
+  if ((r.c === 8 || r.c === 10) && Object.keys(s.materialCost).some(n =>
+    (Number(n) < 6000 ? 7001 : 7000) === Number(r.id) && s.materialCost[n] !== (initialMaterial[n] || 0))) return '已调整'
   const original =
     r.c === 4 || r.c === 5
-      ? same(p.crops[i], q.crops[i]) && p.cropTags[i] === q.cropTags[i]
+      ? same(p.crops[i], q.crops[i]) && p.cropTags[i] === q.cropTags[i] && s.cropWater[i] === cropWater[i]
       : r.c === 6 || r.c === 7
-        ? same(p.breeds[i], q.breeds[i]) && p.thirst[i] === q.thirst[i]
+        ? same(p.breeds[i], q.breeds[i]) && p.thirst[i] === q.thirst[i] && s.breedUnits[i] === 1
         : r.c === 8
           ? p.fertilizerBps === q.fertilizerBps
           : r.c === 10
@@ -105,8 +109,8 @@ export function provenance(data, s, r, live) {
   return original ? '原定' : '已调整'
 }
 
-// Values come from the active plan and talent overlays. Fixed recipes mirror
-// Workshop.recipe and Bestiary.recipe. SEED prices are not treated as bonuses.
+// Values come from the active plan and talent overlays. Crafting recipes come from the selected snapshot.
+// Pet materials mirror Bestiary.recipe. SEED prices are not treated as bonuses.
 export function mechanics(s, r) {
   const p = s.plan,
     id = Number(r.id),
@@ -123,11 +127,12 @@ export function mechanics(s, r) {
     if (r.c === 2) facts.push(['气候', regions[r.climate - 1] + ' · 农田 1 → 9 格 · 牧场 0 → 3 栏，每栏 3 位'])
     if (r.c === 3) {
       const tier = (id - 1) % 5
-      const extra = tier !== 4 ? '' : ' + ' + crop(id === 5 ? 14 : id === 10 ? 15 : 10) + ' × 10'
+      const rule = s.petRules[id]
+      const extra = rule.extraUnits ? ' + ' + crop(rule.extra) + ' × ' + rule.extraUnits : ''
       facts.push(
         ['栖息地', regions[Math.floor((id - 1) / 5)] + ' · ' + tierNames[tier]],
-        ['驯服材料', crop(petCrops[id - 1]) + ' × ' + [5, 10, 15, 30, 50][tier] + extra],
-        ['基础驯服率', [80, 50, 30, 15, 5][tier] + '% · ' + [900, 600, 450, 300, 150][tier] + ' 个游戏刻内投喂'],
+        ['驯服材料', crop(rule.crop) + ' × ' + rule.units + extra],
+        ['基础驯服率', pct(rule.chance) + ' · ' + rule.window + ' 个游戏刻内投喂'],
         ['生效方式', '持有即生效，跟随选择不影响加成'],
         ['官方回购价', price],
       )
@@ -171,6 +176,7 @@ export function mechanics(s, r) {
         ['作物标签', tagText(p.cropTags[i])],
         ['基础周期', x.baseBlocks.toLocaleString('en-US') + ' 个游戏刻'],
         ['地区周期 · 刻', durations(x, x.baseBlocks)],
+        ...(fixedWaterDays(x) ? [] : [['手浇用水', '每格 ' + s.cropWater[i] + ' 份 · 每壶容量 ' + p.can.uses + ' 份']]),
         ...careFacts(x),
       ],
     }
@@ -178,7 +184,7 @@ export function mechanics(s, r) {
   if (r.c === 6) {
     const x = p.breeds[i]
     return {
-      value: '产出' + name(id + 1000) + ' · 基础 1 份',
+      value: '产出' + name(id + 1000) + ' · 基础 ' + s.breedUnits[i] + ' 份',
       facts: [
         ['购买', x.cost + ' SEED / 只'],
         ['基础投喂', crop(x.food) + ' × ' + x.amount],
@@ -190,20 +196,21 @@ export function mechanics(s, r) {
     }
   }
   if (r.c === 5 || r.c === 7) {
-    const craft = craftInput[id]
+    const craft = s.materialCost[id] && [s.materialCost[id], id < 6000 ? '饲料' : '肥料']
     const animals =
       r.c === 5 ? p.breeds.flatMap((b, j) => (b.food === i ? [name(5000 + j) + ' × ' + b.amount] : [])) : []
     const facts = [['来源', name(id - 1000) + (r.c === 5 ? ' · 采收' : ' · 收取畜产品')]]
     if (r.c === 5) facts.push(['作物标签', tagText(p.cropTags[i])])
     if (animals.length) facts.push(['基础投喂', animals.join('、') + '（每次用量）'])
-    if (r.c === 5 && petCrops.includes(i)) facts.push(['额外用途', '宠物驯服材料'])
+    const petFood = r.c === 5 && Object.values(s.petRules).some(x=>x.crop===i || (x.extraUnits && x.extra===i))
+    if (petFood) facts.push(['额外用途', '宠物驯服材料'])
     facts.push(['官方回购价', price])
     return {
       value: craft
         ? craft[0] + ' 份可合成 1 份' + craft[1]
         : animals.length
           ? '牧场基础食物'
-          : r.c === 5 && petCrops.includes(i)
+          : petFood
             ? '宠物驯服材料'
             : '可交易的' + kindNames[r.c],
       facts,
@@ -214,7 +221,7 @@ export function mechanics(s, r) {
     return {
       value: fert ? '增加 ' + pct(p.fertilizerBps) + ' 作物进度' : '缩短 ' + pct(p.feedBps) + ' 生产周期',
       facts: [
-        ['合成配方', fert ? '鸡蛋 × 2 或牛奶 × 1' : '小麦 × 2 或玉米 × 1'],
+        ['合成配方', recipesFor(s,id).map(n => name(n) + ' × ' + s.materialCost[n]).join(' 或 ') || '暂无开放配方'],
         ['使用限制', fert ? '每次种植限用 1 份' : '每轮限用 1 份，仍需基础投喂'],
         ['获取方式', '在支持合成的 NPC 处每次合成 1 份，或购买官方在售库存'],
       ],
@@ -227,14 +234,14 @@ export function mechanics(s, r) {
       value:
         '取水 ' +
         pct(x.costBps) +
-        (can ? ' · 可浇 ' + x.uses + ' 格土地' : ' · 可补满 ' + x.uses + ' 个水槽'),
+        (can ? ' · 可装 ' + x.uses + ' 份水' : ' · 可补满 ' + x.uses + ' 个水槽'),
       facts: [
         [
           can ? '首次浇水' : '蓄水方式',
           can ? '增加 ' + pct(p.wateringBps) + ' 作物进度' : '每栏共用 1 槽，共 3 槽',
         ],
-        ['使用限制', '本次水量用完仍有耐久时可再次取水'],
-        ['工具耐久', '100 点，通常可用 100 次，减损天赋可延长寿命。耐久耗尽即销毁，不可维修'],
+        ['使用限制', can ? '每格浇水消耗 1 至 3 份。可补足余量，水井消耗按补充份数向上取整。' : '余量未满时可补水。每次使用补满一栏。'],
+        ['工具耐久', s.durability[id] + ' 点，减损天赋可延长寿命。耐久耗尽即销毁，不可维修'],
         ['获取方式', '激活后每种可免费领取 1 次。加工铺新购按官方售价 ' + units(r.price.sale) + ' SEED / 件'],
       ],
     }
@@ -242,11 +249,11 @@ export function mechanics(s, r) {
   if (r.c === 13 || r.c === 14) {
     const hoe = r.c === 13
     return {
-      value: hoe ? '开拓农田 · 100 点耐久' : '解锁牧栏 · 一次性',
+      value: (hoe ? '开拓农田' : '解锁牧栏') + ' · ' + s.durability[id] + ' 点耐久',
       facts: [
         ['拓展范围', hoe ? '默认 1 格，按顺序开拓至 9 格' : '默认 0 栏，最多 3 栏，每栏 3 个槽位'],
         ['逐级费用 · SEED', hoe ? '550 / 900 / 1400 / 2100 / 3000 / 4200 / 5600 / 7500' : '350 / 1200 / 3200'],
-        ['每级消耗', hoe ? '5 / 10 / 15 / 20 / 25 / 30 / 40 / 55 点耐久，可跨把扣减' : '1 把锤子'],
+        ['每级消耗', hoe ? '5 / 10 / 15 / 20 / 25 / 30 / 40 / 55 点耐久，可跨把扣减' : '锤子 1 点耐久'],
         ['工具耐久', '开拓不受减损天赋影响，耐久耗尽即销毁'],
         ['获取方式', '激活后每种可免费领取 1 次。加工铺新购按官方售价 ' + units(r.price.sale) + ' SEED / 件'],
       ],
@@ -254,7 +261,7 @@ export function mechanics(s, r) {
   }
   if (r.c === 15) {
     return {
-      value: '收获与清理 · 100 点耐久',
+      value: '收获与清理 · ' + s.durability[id] + ' 点耐久',
       facts: [
         ['收获消耗', '每收获一格扣 1 点耐久，与收获数量无关。耐久耗尽即销毁'],
         ['死亡作物', '每清理一格死亡作物消耗镰刀 1 点耐久，没有产出'],

@@ -1,3 +1,4 @@
+import {liveTraits} from './live-traits.mjs?v=003rc4'
 import {front} from './draw/markup.mjs?v=studio3'
 
 const groups=[
@@ -62,12 +63,20 @@ function estateTraits(kind,id){
 
 // Studio supplies the latest artwork traits. Complete them with the matching
 // published metadata, including gameplay attributes, even for locked entries.
-export async function albumTraits({traits=[],metadata,kind,id},onError){
+export async function albumTraits(card,onError,ctx){
+  const {traits=[],metadata,kind,id}=card
   const result=new Map(traits.map(([key,value])=>[key,text(value)]))
   if(metadata)try{
     for(const [key,value] of await attributes(metadata))if(!result.has(key))result.set(key,value)
   }catch{onError?.()}
-  return [...new Map([...estateTraits(kind,id),...result])]
+  const merged=[...new Map([...estateTraits(kind,id),...result])]
+  if(!ctx?.c||ctx.state?.blockTag==null)return merged
+  try{return await liveTraits(ctx,card,merged)}
+  catch{
+    // Avoid presenting the launch settings as live when an RPC fails.
+    onError?.()
+    return [...new Map([...estateTraits(kind,id),...traits])]
+  }
 }
 
 function el(parent,tag,cls,value){
@@ -89,12 +98,12 @@ function badge(host,owned){
 }
 export function albumCard(row){
   const group=groups.findIndex(([key])=>key===row.collection)
-  return {kind:group>=0&&group<3?group:3,id:BigInt(row.id),category:row.category,
+  return {collection:row.collection,kind:group>=0&&group<3?group:3,id:BigInt(row.id),category:row.category,
     standard:group===0||group===5?'ERC-721':'ERC-1155',name:row.name,url:row.image,
     metadata:row.metadata,traits:row.visualTraits??[]}
 }
 
-export function renderCardDetail(host,row,{onBack,owned}){
+export function renderCardDetail(host,row,{onBack,owned,ctx}){
   const card=albumCard(row)
   const back=button(host,'book-back','‹  Back to '+groups.find(([key])=>key===row.collection)[1],onBack)
   const detail=el(host,'div','book-detail')
@@ -127,11 +136,12 @@ export function renderCardDetail(host,row,{onBack,owned}){
   list([...new Map([...estateTraits(card.kind,card.id),...card.traits])])
   back.focus({preventScroll:true})
   let failed=false
-  return albumTraits(card,()=>{failed=true}).then(traits=>{
+  return albumTraits(card,()=>{failed=true},ctx).then(traits=>{
     if(!info.isConnected)return
     list(traits)
     if(failed)status.textContent='Some attributes could not load. Reopen this card to retry.'
     else if(!traits.length)status.textContent='No attributes listed.'
+    else if(!ctx?.c)status.textContent='Launch values · Connect your wallet for current game rules.'
     else status.remove()
   })
 }
@@ -145,7 +155,7 @@ export function renderAlbum(host,ctx){
   if(row){
     const onBack=()=>open('album',{collection,focus:detail.id,scroll:detail.scroll})
     ctx.onBack?.(onBack)
-    return renderCardDetail(host,row,{owned:albumOwns(row,state),onBack})
+    return renderCardDetail(host,row,{owned:albumOwns(row,state),onBack,ctx})
   }
   const owned=new Set(rows.filter(r=>albumOwns(r,state)))
   const top=el(host,'div','book-top')

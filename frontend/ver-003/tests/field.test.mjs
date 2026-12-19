@@ -2,13 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {clockFrame,clockLabels,readClock} from '../game/clock.mjs'
-import {planField,cropCare,cycleCareEnabled,renderField} from '../game/field.mjs'
+import {planField,fillQuote,cropCare,cycleCareEnabled,renderField} from '../game/field.mjs'
 import {readInteraction} from '../game/world/index.mjs'
 
 function context(){
   const account='player'
   const bed={crop:0n,plantedAt:55n,hydratedAt:55n,clock:{duration:79200n},
-    watered:false,dead:false,weatherDead:false,fertilized:false}
+    waterCost:1n,watered:false,dead:false,weatherDead:false,fertilized:false}
   const view={...bed,crop:0,used:true,mature:false}
   const garden={unlockedPlots:1,plots:[view],capacity:43200n}
   const inventory={can:1n,water:3n,well:43200n,fertilizer:1n}
@@ -19,6 +19,8 @@ function context(){
   }
   const state={playing:true,account,journey:{garden,draws:[{},{},{equipped:0n}]},weather:0,items:[1n]}
   const genesis={can:{costBps:1000,uses:3}}
+  state.gearRules={can:genesis.can,limits:{7006:100n},wateringBps:1000,fertilizerBps:1500}
+  c.TalentLogic={fill:()=>[BigInt(genesis.can.costBps),3n],effectBps:id=>id===7002?1000n:1500n,durability:()=>100n}
   const ctx={account,state,c,genesis,rows:[],section:'plot',detail:{site:'farm',plot:0}}
   return {ctx,bed,inventory}
 }
@@ -129,17 +131,17 @@ function plotUI(t,cycle=true){
   const garden=ctx.state.journey.garden
   garden.climate='plains'
   garden.stock=[1n]
-  ctx.genesis.crops=[{baseBlocks:99000,seedCost:5,units:3,plains:8,highlands:15}]
+  ctx.state.rules={crops:[{baseBlocks:99000,seedCost:5,units:3,plains:8,highlands:15,water:2}]}
   const calls=[],reads=[]
   let onClock,refreshed=false
   ctx.onClock=fn=>{onClock=fn}
   ctx.refresh=async()=>{refreshed=true}
-  ctx.c.TalentLogic={ratesAt:async()=>[10000n,10000n]}
+  ctx.c.TalentLogic={...ctx.c.TalentLogic,ratesAt:async()=>[10000n,10000n]}
   ctx.c.Homestead={
     interface:{hasFunction:s=>s===(cycle?'waterInterval(uint8,uint8)':'waterInterval(uint8)')},
-    epochBlock:async()=>0n,
+    currentWorld:async()=>[{},0n],epochBlock:async()=>0n,
     waterInterval:async(...args)=>{calls.push(args);return cycle?19800n:129600n},
-    inspect:async(_,plot,at)=>{
+    inspect:async(_,plot,at={blockTag:0})=>{
       reads.push(at.blockTag)
       const elapsed=BigInt(at.blockTag)
       const clock={...bed.clock,progress:elapsed*10000n,lastBlock:bed.plantedAt+elapsed}
@@ -173,7 +175,7 @@ test('old ABI keeps existing water timers, disconnected guide never advertises n
 test('sowing shows the local climate schedule, not the raw seed duration',async t=>{
   const {garden,show}=plotUI(t)
   garden.plots[0].used=false
-  assert.match(await show(),/Water every 1h 6m.*2h 12m.*3h 18m/)
+  assert.match(await show(),/Medium demand .*2 water units per plot.*Water every 1h 6m.*2h 12m.*3h 18m/)
   garden.climate='highlands'
   assert.match(await show(),/Water every 2h 3m 45s.*4h 7m 30s.*6h 11m 15s/)
 })
@@ -181,7 +183,7 @@ test('sowing shows the local climate schedule, not the raw seed duration',async 
 test('a skipped tick across a threshold still inspects the plot and confirms crop loss',async t=>{
   const {show,calls,reads,updated,water}=plotUI(t)
   assert.match(await show(),/Water in 1h 6m.*Yield loss in 2h 12m/)
-  assert.deepEqual(calls,[[0,1,{blockTag:0}]])
+  assert.deepEqual(calls,[],'Do not read the current catalog for a planted crop')
   assert.match(await show(19799),/Water in 1s/)
   assert.match(await show(19801),/Water now/)
   assert.match(await show(39599),/Yield loss in 1s/)
@@ -317,3 +319,103 @@ for(const loss of ['dead','weatherDead']){
     await assert.rejects(harvest(ui.ctx),/Workshop/)
   })
 }
+
+test('partially full cans only pay for missing water, rounded up, with the same rule for buckets',async()=>{
+  const {ctx,inventory}=context()
+  ctx.section='well'
+  ctx.state.journey.garden.capacity=10800n
+  ctx.genesis.can.costBps=100
+  for(const [left,cost] of [[0n,108n],[1n,72n],[2n,36n]]) {
+    inventory.water=left
+    inventory.well=cost-1n
+    await assert.rejects(fill(ctx),/refill/)
+    inventory.well=cost
+    const tx=await fill(ctx)
+    assert.ok(tx.summary.includes('Draw '+cost+' from the well'))
+    await tx.validate()
+    inventory.water=0n
+    inventory.well=108n
+    if(left)await assert.rejects(tx.validate(),/changed/)
+  }
+  inventory.water=3n
+  await assert.rejects(fill(ctx),/already/)
+  assert.equal(fillQuote(10000n,{uses:3,costBps:100},7002,1n).cost,67n)
+  assert.equal(fillQuote(10800n,{uses:2,costBps:150},7003,1n).cost,81n)
+  assert.equal(fillQuote(10800n,{uses:2,costBps:150},7003,3n).blocked,true)
+})
+
+test('a high demand plot retains its water cost when the seed catalog changes',async t=>{
+  const {ctx,bed,show,water:button}=plotUI(t)
+  bed.waterCost=3n
+  ctx.state.rules.crops[0].water=1
+  const plan=await water(ctx)
+  assert.match(plan.summary,/Use 3 water units/)
+  ctx.c.Workshop.usesLeft=async()=>2n
+  await assert.rejects(plan.validate(),/Top up/)
+  assert.match(await show(),/High demand .*3 water units per plot.*Only 2 water units left.*Top up/)
+  assert.equal(button().disabled,true)
+  ctx.c.Workshop.usesLeft=async()=>3n
+  assert.match(await show(200),/Can 3 \/ 3/)
+  assert.equal(button().disabled,false)
+})
+
+test('buy and plant uses one live seed price and rejects new terms before confirmation',async()=>{
+  const {ctx,bed}=context(),g=ctx.state.journey.garden
+  const spec={baseBlocks:2250,seedCost:5,buyback:4,units:4,plains:8,coast:10,highlands:15,water:1}
+  const price=5n*10n**18n
+  ctx.state.rules={crops:[spec]}
+  g.climate='plains'
+  g.plots[0].used=false
+  bed.clock.duration=0n
+  g.stock=[0n]
+  ctx.a={Homestead:'field'}
+  let demand=1
+  ctx.c.FarmBalance={cropRule:async()=>[spec,demand]}
+  ctx.c.Farm={balanceOf:async()=>g.stock[0]}
+  ctx.c.RoundPolicy={paused:async()=>false}
+  ctx.c.Seed={allowance:async()=>0n,balanceOf:async()=>price}
+  const plant=()=>planField(ctx,'plant',{plot:0,crop:0})
+  const tx=await plant()
+  assert.deepEqual(tx.steps.map(s=>s.method),['approve','buyAtPrice','plant'])
+  assert.deepEqual(tx.steps[1].args,[3000,1,price])
+  await tx.validate()
+  demand=2
+  await assert.rejects(tx.validate(),/rules changed/)
+  g.stock=[1n]
+  await assert.rejects(plant(),/rules changed/)
+  demand=1
+  assert.deepEqual((await plant()).steps.map(s=>s.method),['plant'])
+})
+
+test('well shows live recharge, prorated top-ups and preserved water after a capacity cut',async t=>{
+  const ui=plotUI(t),{ctx,garden,host}=ui
+  ctx.section='well'
+  garden.level=30n
+  garden.capacity=10800n
+  ctx.state.tick=10n
+  ctx.state.gearRules={can:{uses:3,costBps:100},bucket:{uses:2,costBps:150}}
+  ctx.state.tools=[{id:7002,held:1n,wear:10000n,limit:75n,uses:2n},
+    {id:7003,held:1n,wear:0n,limit:80n,uses:3n}]
+  let advance
+  ctx.onClock=fn=>{advance=fn}
+  renderField(host,ctx)
+  const text=()=>host.all().map(n=>n.textContent).join(' ')
+  const topUp=()=>host.all().find(n=>n.textContent==='Top up')
+  assert.match(text(),/Ready in about 2s/)
+  assert.match(text(),/Stored water above the new capacity stays available/)
+  assert.equal(topUp().disabled,true)
+  advance({tick:16n})
+  assert.match(text(),/Uses 36 well water/)
+  assert.equal(topUp().disabled,false)
+})
+
+test('a sickle still has one final point if the new life cap falls below old wear',async t=>{
+  const ui=plotUI(t)
+  readyCrop(ui,{wear:80n})
+  ui.ctx.state.gearRules.limits[7006]=50n
+  ui.ctx.c.TalentLogic.durability=()=>50n
+  assert.match(await ui.show(115),/1 \/ 50 durability.*breaks one sickle/)
+  const quote=await harvest(ui.ctx)
+  ui.ctx.c.TalentLogic.durability=()=>90n
+  await assert.rejects(quote.validate(),/refresh/)
+})

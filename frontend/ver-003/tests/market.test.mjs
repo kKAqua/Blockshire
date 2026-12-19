@@ -27,10 +27,11 @@ function setup() {
     NpcBoard:{npcs:()=>m.npc},
     OfficialStore:{quote:()=>['key',5n,{...m.terms}],stock:()=>[m.stock,4n,'key'],
       pricing:()=>[m.terms,m.budget,m.used,m.spent,m.groupSpent]},
+    TalentLogic:{itemRevision:()=>0n,materialCost:id=>id===4000n?2n:0n},
     Workshop:{recipe:()=>[7001n,2n]}, Homestead:{canPlay:()=>true}
   }
   const sent=[]
-  return {m,c,a,account,rows,state:{active:true,playing:true,npcs:[npc],balance:m.balance},
+  return {m,c,a,account,rows,state:{active:true,playing:true,npcs:[npc],balance:m.balance,blockTag:100,goods:Array(22).fill(10n),journey:{garden:{stock:Array(32).fill(10n)}}},
     detail:{npcId:3},send:x=>sent.push(x),sent,refresh:async()=>{}}
 }
 
@@ -154,7 +155,7 @@ test('buyback observes individual, category, daily, treasury and player limits',
 test('crafting requires current recipe, stock, playable state and merchant service',async()=>{
   const ctx=setup(), recipe={input:4000n,amount:2n,output:7001n}
   const make=()=>craftPlan(ctx,2,recipe)
-  assert.deepEqual((await make()).steps,[{target:'Workshop',method:'craftAt',args:[2n,4000n]}])
+  assert.deepEqual((await make()).steps,[{target:'Workshop',method:'craftAtCost',args:[2n,4000n,2n]}])
   ctx.m.held=1n
   await assert.rejects(make())
   ctx.m.held=5n
@@ -196,5 +197,14 @@ test('market, store and crafting UI route only selected actions, NPC names remai
   ctx.m.npc.categories=1n<<10n
   await renderMarket(host,{...ctx,section:'craft'})
   await click('Craft')
-  assert.equal(ctx.sent.at(-1).steps.at(-1).method,'craftAt')
+  assert.equal(ctx.sent.at(-1).steps.at(-1).method,'craftAtCost')
+})
+
+test('new recipes name and bind the exact material cost in the wallet',async()=>{
+  const ctx=setup()
+  ctx.c.Workshop.recipe=()=>[7000n,3n]
+  const plan=await craftPlan(ctx,2n,{input:6010n,amount:3n,output:7000n})
+  assert.deepEqual(plan.steps[0].args,[2n,6010n,3n])
+  ctx.c.Workshop.recipe=()=>[7000n,4n]
+  await assert.rejects(plan.validate(),/recipe/)
 })

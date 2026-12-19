@@ -1,4 +1,5 @@
-import {renderExpansion} from './expansion.mjs'
+import {checkRules,readBreed,duration} from './balance.mjs?v=003rc4'
+import {renderExpansion} from './expansion.mjs?v=003rc4'
 import {realSeconds,rainNow,rainAtFarm} from './clock.mjs'
 // Positions in Wildlife are fixed. Position 0 remains empty if its occupant leaves.
 const breeds = ['chicken','cow','sheep','pig','duck','bee','peacock','buffalo','alpaca','yak','reindeer']
@@ -31,10 +32,22 @@ function seconds(ticks) {
   return h ? h+'h '+m+'m' : m ? m+'m '+s+'s' : s+'s'
 }
 
+// A full pen shares one schedule until it is emptied. Two pens of the
+// same breed can therefore have different clocks, meals and water rates.
+async function readPenRules(c,account,slot,at={}) {
+  const [period,thirst,food,amount,factor,units]=await c.Workshop.penRules(account,slot,at)
+  check(period>0n && thirst>0n && food<16n && amount>0n && factor>0n && units>0n)
+  return {period:Number(period),thirst:Number(thirst),food:Number(food),
+    amount:Number(amount),factor:Number(factor),units:Number(units)}
+}
+
 async function readPen(who,slot,at,c,occupied,water) {
   const [level,rate] = water
   const pen = {slot,level:Number(level),rate:Number(rate),animal:null,species:'',count:0,animals:[]}
-  const records = occupied ? await Promise.all(slots.map(i => c.Wildlife.animalAt(who,slot,i,at))) : []
+  const [records,rules] = occupied ? await Promise.all([
+    Promise.all(slots.map(i => c.Wildlife.animalAt(who,slot,i,at))),readPenRules(c,who,slot,at)
+  ]) : [[]]
+  pen.rules=rules
   pen.animals = await Promise.all(slots.map(async position => {
     const [breed,present,ready] = records[position] || []
     if (!present) return {position,occupied:false,ready:0}
@@ -65,17 +78,16 @@ async function readVisit(c,a,account,at,visit,rows) {
     v.key = key
   }
   if (v.stage === 2) {
-    const [food,stats] = await Promise.all([
-      c.Wildlife.recipe(v.species,at),c.Wildlife.stats((v.species-1)%5+1,at),
-    ])
+    // The visitor keeps its arrival terms when the species catalog changes.
+    const [food,chance]=await c.Habitat.visitMeal(account,at)
     v.meal = [[Number(food.crop),food.units]]
     if (food.extraUnits) v.meal.push([Number(food.extra),food.extraUnits])
-    v.chance = await c.GameEngine.tamingChance(account,stats.chance,at)
+    v.chance = v.stage===3?visit.chance:await c.GameEngine.tamingChance(account,chance,at)
   }
   return v
 }
 
-export async function readRanch({c,a,account,at,state,rows,genesis}) {
+export async function readRanch({c,a,account,at,state,rows}) {
   const garden = state.journey?.garden
   if (!state.playing || !garden) return {pens:[],pets:[],follower:null}
   const w = c.Wildlife
@@ -98,17 +110,12 @@ export async function readRanch({c,a,account,at,state,rows,genesis}) {
     pen.locked=slot>=garden.unlockedPens
     if(pen.animals.some(p=>p.dead)){
       const fee=await w.disposalFee(pen.animal,at)
-      check(fee===expectedDisposalFee(genesis.breeds[pen.animal].cost),'Unexpected disposal fee. Refresh the ranch.')
+      check(fee===expectedDisposalFee(state.rules.breeds[pen.animal].cost),'Unexpected disposal fee. Refresh the ranch.')
       pen.disposalFee=fee
     }
     pens.push(pen)
   }
   check(BigInt(pens.filter(p=>p.count).length) === occupied,'The ranch changed. Refresh the farm.')
-  const periods={}
-  const region=['','plains','coast','highlands'].indexOf(garden.climate)
-  await Promise.all([...new Set(pens.filter(p=>p.count).map(p=>p.animal))].map(async animal=>{
-    periods[animal]=Number(await w.cycle(animal,region,at))
-  }))
   const pets = await Promise.all(holdings.map(async held => {
     const info = await w.pets(held.id,at), species = Number(info.species)
     const asset = display(rows,'Wildlife',species)
@@ -125,8 +132,8 @@ export async function readRanch({c,a,account,at,state,rows,genesis}) {
     ])
     Object.assign(camp,{pause,until:Math.max(Number(until),Number(period)*300),chance})
   }
-  return {pens,pets,animals,feed,allowance,capacity:Number(capacity),evaporation:Number(evaporation),periods,tick:Number(tick),camp,key,
-    follower:companion(key,pets),breeds:genesis.breeds,thirst:genesis.thirst,feedBps:genesis.feedBps}
+  return {pens,pets,animals,feed,allowance,capacity:Number(capacity),evaporation:Number(evaporation),tick:Number(tick),camp,key,
+    follower:companion(key,pets),breeds:state.rules.breeds,feedBps:state.gearRules.feedBps}
 }
 
 // Check the live integer quote against the bound breed schedule before
@@ -138,12 +145,19 @@ export function expectedDisposalFee(price){
   return amount(fee<2n?2n:fee>10n?10n:fee)
 }
 
-function feedSpec(ranch,breed,climate,boost) {
-  const spec = ranch.breeds[breed]
-  const duration = ranch.periods[breed] ?? Math.ceil(spec.blocks * spec[climate] / 10)
-  check(duration > 0, 'This animal needs a different climate.')
-  const ticks = boost ? Math.ceil(duration * (10000-ranch.feedBps) / 10000) : duration
-  return {ticks,water:ticks * 3 * ranch.thirst[breed],crop:spec.food,units:spec.amount}
+function feedSpec(ranch,pen,breed,climate,boost) {
+  const spec = pen.rules ?? ranch.breeds[breed]
+  const cycle = spec.period ?? duration(spec,climate)
+  check(cycle > 0, 'This animal needs a different climate.')
+  const ticks = boost ? Math.ceil(cycle * (10000-ranch.feedBps) / 10000) : cycle
+  return {ticks,water:ticks * 3 * spec.thirst,crop:spec.food,units:spec.amount}
+}
+const waterLevel=(n,capacity)=>Math.ceil(1000*n/capacity)/10+'%'
+const waterSummary=(meal,r)=>waterLevel(meal.water,r.capacity)+' ('+meal.water.toLocaleString('en-US')+' units)'
+function penDiffers(pen,spec,climate){
+  return pen.rules && (pen.rules.period!==duration(spec,climate)||
+    ['food','amount','thirst','units'].some(field=>pen.rules[field]!==spec[field])||
+    pen.rules.factor!==spec[climate])
 }
 
 // Re-read prices, allowances and action-specific slots before opening the wallet.
@@ -156,6 +170,7 @@ export async function planPen(ctx,slot,position,kind,breed) {
   const pen = r.pens[slot], p = pen.animals[position]
   const location = 'Pen '+(slot+1)+' · spot '+(position+1)
   const w = c.Wildlife
+  const validate=()=>planPen(ctx,slot,position,kind,breed)
   if (kind === 'fill') {
     check(!rainNow(state)&&!await rainAtFarm(c,state),'Rain keeps the trough full.')
     const [water,charges,owned] = await Promise.all([
@@ -171,25 +186,28 @@ export async function planPen(ctx,slot,position,kind,breed) {
   if (!occupied) {
     check(valid(breed,11) && (pen.animal == null || breed === pen.animal))
     const spec = r.breeds[breed], name = title(rows,5000+breed)
-    check(spec[garden.climate] > 0,'This animal needs a different climate.')
+    check(pen.rules || spec[garden.climate] > 0,'This animal needs a different climate.')
     const [summary,held] = await Promise.all([w.pens(account,slot),c.Farm.balanceOf(account,5000+breed)])
-    check(!summary[1] || Number(summary[0]) === breed)
+    check(summary[1]===!!pen.rules && (!summary[1] || Number(summary[0]) === breed))
+    if(pen.rules)checkRules(pen.rules,await readPenRules(c,account,slot))
+    if(kind==='buy'||!pen.rules)checkRules(spec,await readBreed(c,breed))
     const steps = []
     if (kind === 'buy') {
-      const [live,allowed,balance,paused] = await Promise.all([
-        w.breeds(breed),c.Seed.allowance(account,a.Wildlife),c.Seed.balanceOf(account),c.RoundPolicy.paused(4),
+      const [allowed,balance,paused] = await Promise.all([
+        c.Seed.allowance(account,a.Wildlife),c.Seed.balanceOf(account),c.RoundPolicy.paused(4),
       ])
       const cost = amount(spec.cost)
-      check(!paused && live.cost === BigInt(spec.cost) && cost > 0n && balance >= cost && held === 0n,
+      check(!paused && cost > 0n && balance >= cost && held === 0n,
         'Your inventory, shop or price changed. Refresh the ranch.')
       if (allowed < cost) steps.push({target:'Seed',method:'approve',args:[a.Wildlife,cost]})
-      steps.push(step('buyAnimal',breed))
+      steps.push(step('buyAnimalAtPrice',breed,cost))
       const reserve=balance-cost<amount(50)?' This leaves less than the suggested 50 SEED reserve. You can still buy.':''
-      return {title:'Buy '+name,summary:'Pay '+spec.cost+' SEED to put one '+name+' in your bag. Move it into a pen when you are ready.'+reserve,steps}
+      return {title:'Buy '+name,summary:'Pay '+spec.cost+' SEED to put one '+name+' in your bag. Move it into a pen when you are ready.'+reserve,steps,
+        validate:async()=>check((await validate()).steps.length===steps.length,'The allowance changed. Check the purchase again.')}
     } else check(kind === 'stable' && held > 0n,'No matching animal in your bag.')
     steps.push(step('stableAnimalAt',slot,position,breed))
     const summaryText = 'Move one '+name+' from your bag'
-    return {title:'House '+name,summary:summaryText+' in '+location+'. Keep this farm equipped while animals are housed.',steps}
+    return {title:'House '+name,summary:summaryText+' in '+location+'. Keep this farm equipped while animals are housed.',steps,validate}
   }
   check(Number(current) === pen.animal)
   const status = await w.animalOutcome(account,slot,position)
@@ -217,7 +235,6 @@ export async function planPen(ctx,slot,position,kind,breed) {
     }}
   }
   check(!p.dead,'Clear this dead animal first.')
-  const validate=async()=>{await planPen(ctx,slot,position,kind,breed)}
   if (kind === 'collect') {
     check(p.resolved && Number(status.units) === p.units)
     return {title:'Collect produce',summary:location+' · Collect '+p.units+' × '+title(rows,6000+pen.animal)+'.',
@@ -228,15 +245,17 @@ export async function planPen(ctx,slot,position,kind,breed) {
     steps:[step('removeAnimalAt',slot,position)],validate}
   check(kind === 'feed' || kind === 'boost')
   const boost = kind === 'boost'
-  const meal = feedSpec(r,pen.animal,garden.climate,boost)
+  checkRules(pen.rules,await readPenRules(c,account,slot))
+  if(boost)check(r.feedBps>0&&Number(await c.TalentLogic.effectBps(7001))===r.feedBps,'The Feed bonus changed. Refresh the ranch.')
+  const meal = feedSpec(r,pen,pen.animal,garden.climate,boost)
   const [trough,food,extra] = await Promise.all([
     c.Workshop.trough(account,slot),c.Farm.balanceOf(account,4000+meal.crop),
     boost ? c.Items.balanceOf(account,7001) : 0n,
   ])
-  check(trough[0] >= BigInt(meal.water),'Refill this trough first.')
+  check(trough[0] >= BigInt(meal.water),'Refill this trough to at least '+waterSummary(meal,r)+'.')
   check(food >= BigInt(meal.units) && (!boost || extra > 0n),'Your bag no longer contains this meal.')
   return {title:boost?'Feed and speed up':'Feed animal',summary:location+' · Spend '+meal.units+' × '+
-    title(rows,4000+meal.crop)+(boost?' and one Feed':'')+'. Production takes '+seconds(meal.ticks)+'.',
+    title(rows,4000+meal.crop)+(boost?' and one Feed':'')+'. Production takes '+seconds(meal.ticks)+'. Minimum water level · '+waterSummary(meal,r)+'.',
     steps:[step(boost?'feedAcceleratedAt':'feedAnimalAt',slot,position)],validate}
 }
 
@@ -271,13 +290,17 @@ export async function planCamp(ctx,kind) {
     return {title:'End visit',summary:'Release the reserved pet slot after the visit.',steps:[step('expire',account)]}
   }
   check(kind === 'tame' && tick < latest.deadline && latest.attempts < 3n,'The feeding window has closed.')
-  const meal = await w.recipe(v.species)
+  const [meal,chance]=await c.Habitat.visitMeal(account)
+  check(await c.GameEngine.tamingChance(account,chance)===v.chance,
+    'The visitor changed. Refresh the camp.')
   check(meal.crop === BigInt(v.meal[0][0]) && meal.units === v.meal[0][1] &&
     (meal.extraUnits === 0n ? v.meal.length === 1 : v.meal.length === 2 &&
       meal.extra === BigInt(v.meal[1][0]) && meal.extraUnits === v.meal[1][1]))
   const portions = v.meal.map(([crop,units])=>units+' × '+title(rows,4000+crop))
-  return {title:'Feed '+v.name,summary:'Spend '+portions.join(' and ')+'. The meal is consumed even if taming fails.',
-    steps:[step('feed')]}
+  const held=await Promise.all(v.meal.map(([crop])=>c.Farm.balanceOf(account,4000+crop)))
+  check(held.every((n,i)=>n>=v.meal[i][1]),'Your bag no longer contains this meal.')
+  return {title:'Feed '+v.name,summary:'Spend '+portions.join(' and ')+' for a '+perCent(v.chance)+' chance. The meal is consumed even if taming fails.',
+    steps:[step('feed')],validate:()=>planCamp(ctx,'tame')}
 }
 
 const element = (parent,tag,copy,style) => {
@@ -446,7 +469,7 @@ export function renderRanch(host,ctx) {
       const drain=pen.rate||r.evaporation
       level=rain?r.capacity:Math.max(0,pen.level-Math.max(0,now-r.tick)*drain)
       meter.value=level
-      waterLabel.textContent='Trough · '+Math.floor(level*100/r.capacity)+'% full'
+      waterLabel.textContent='Trough · '+Math.floor(level*1000/r.capacity)/10+'% full · '+level.toLocaleString('en-US')+' / '+r.capacity.toLocaleString('en-US')
       waterHint.textContent=(rain?'Rain keeps this trough full':!level?'Empty':
         (pen.rate?'Water for ':'Evaporates in ')+seconds(Math.ceil(level/drain)))+' · Bucket '+(bucket?.uses||0)+' charges'
       const reason=rain?'Rain · Trough full':level===r.capacity?'Trough full':
@@ -477,14 +500,19 @@ export function renderRanch(host,ctx) {
     function drawSlots() {
       timers=[]
       details.replaceChildren()
-      if (!valid(breed,11)) return
+      if (!valid(breed,11)) return note(details,'No breeds currently suit this farm.')
       const spec = r.breeds[breed], name = title(rows,5000+breed), product = title(rows,6000+breed)
-      const meal = feedSpec(r,breed,garden.climate,false), boosted = feedSpec(r,breed,garden.climate,true)
+      const rules=pen.rules??spec
+      const meal = feedSpec(r,pen,breed,garden.climate,false), boosted = feedSpec(r,pen,breed,garden.climate,true)
       const stock = garden.stock[16+meal.crop]
       const card = element(details,'div',null,'tile')
       const line = row(card)
       portrait(line,display(rows,'Farm',5000+breed)?.image,name)
-      element(line,'strong',name+' → '+product+' · '+seconds(meal.ticks))
+      element(line,'strong',name+' → '+rules.units+' × '+product+' · '+seconds(meal.ticks))
+      if(penDiffers(pen,spec,garden.climate))note(card,'This pen keeps its original care and production rules until empty.')
+      note(card,'Each animal drinks '+(900*rules.thirst).toLocaleString('en-US')+' water units per game day.')
+      note(card,'Minimum trough level · '+waterSummary(meal,r)+' to feed'+
+        (boosted.ticks<meal.ticks?' · '+waterSummary(boosted,r)+' with Feed':'')+'. This covers three animals. They drink over time.')
       note(card,'One breed per pen. Each meal costs '+meal.units+' × '+title(rows,4000+meal.crop)+
         ' ('+stock+' in bag). Hunger starts after '+seconds(2*meal.ticks)+'. The animal dies after '+seconds(3*meal.ticks)+' without food.')
       note(card,'A dead '+name+' keeps its spot until you pay '+(expectedDisposalFee(spec.cost)/amount(1))+' SEED to clear it.')
@@ -524,7 +552,7 @@ export function renderRanch(host,ctx) {
           })
         } else {
           const feed=button(box,'Feed',go(pos,'feed'),true)
-          const boost=r.feed>0n&&button(box,'Use 1 Feed · '+seconds(boosted.ticks),go(pos,'boost'),true,false)
+          const boost=r.feed>0n&&boosted.ticks<meal.ticks&&button(box,'Use 1 Feed · '+seconds(boosted.ticks),go(pos,'boost'),true,false)
           timers.push(()=>{
             const blocked=stock<BigInt(meal.units)?'Need food':level<meal.water?'Fill trough first':''
             feed.textContent=blocked||'Feed'

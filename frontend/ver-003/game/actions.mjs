@@ -3,12 +3,12 @@
 const actions={
   Genesis:'activate requestDraw requestAdminDraw claim',
   MockUSDC:'faucet approve',MockUSDT:'faucet approve',Seed:'approve',
-  Workshop:'unlockPlot unlockPen drawWater fillTrough craftAt buyToolAt claimToolAt',
-  Homestead:'buy plant water harvest fertilize equip',NpcBoard:'accept deliver recordRain',
+  Workshop:'unlockPlot unlockPen drawWater fillTrough craftAtCost buyToolAt claimToolAt',
+  Homestead:'buyAtPrice plant water harvest fertilize equip',NpcBoard:'accept deliver recordRain',
   Marketplace:'list cancel buy',OfficialStore:'buyAt sellAt',RoundRandomness:'deliver',
   Farm:'setApprovalForAll',Items:'setApprovalForAll',Houses:'setApprovalForAll',Farms:'setApprovalForAll',
   GenesisCharacters:'approve setApprovalForAll',
-  Wildlife:'approve setApprovalForAll scout claimPet expire feed buyAnimal stableAnimalAt collectAt clearDeadAnimalAt removeAnimalAt feedAnimalAt feedAcceleratedAt',
+  Wildlife:'approve setApprovalForAll scout claimPet expire feed buyAnimalAtPrice stableAnimalAt collectAt clearDeadAnimalAt removeAnimalAt feedAnimalAt feedAcceleratedAt',
 }
 export function playerAction(a,{target,method,args}){
   if(!Object.hasOwn(actions,target)||!actions[target].split(' ').includes(method)||!Array.isArray(args))return false
@@ -19,6 +19,13 @@ export function playerAction(a,{target,method,args}){
     return args.length===2&&Number.isInteger(who)&&who>=(pen?0:1)&&who<(pen?3:9)&&
       typeof value==='bigint'&&value>0n&&value<(1n<<256n)
   }
+  if(method==='buyAtPrice')return args.length===3&&Number.isInteger(who)&&who>=3000&&who<=3015&&value===1&&
+    typeof args[2]==='bigint'&&args[2]>=5n*10n**18n&&args[2]<=65535n*10n**18n&&args[2]%10n**18n===0n
+  if(method==='buyAnimalAtPrice')return args.length===2&&Number.isInteger(who)&&who>=0&&who<11&&
+    typeof value==='bigint'&&value>=5n*10n**18n&&value<=65535n*10n**18n&&value%10n**18n===0n
+  if(method==='craftAtCost')return args.length===3&&typeof who==='bigint'&&who>0n&&typeof value==='bigint'&&
+    (value>=4000n&&value<=4015n||value>=6000n&&value<=6010n)&&
+    typeof args[2]==='bigint'&&args[2]>0n&&args[2]<=65535n
   if(method==='recordRain')return args.length===0
   if(method==='clearDeadAnimalAt'){
     const fee=args[2],unit=10n**18n

@@ -229,8 +229,10 @@ contract ExpansionRainTest is WorkshopFixture {
         _advance(100);
         (uint256 level,) = station.trough(ALICE, 0);
         assert(level == station.TROUGH_CAPACITY() - 100 * station.EVAPORATION());
+        // Wait until even a full, unequipped pen would have evaporated.
+        uint256 dryDays = station.TROUGH_CAPACITY() / station.EVAPORATION() / 900 + 1;
         uint256 coastal = _wetDawn(AssetRegistry.Climate.Coast, WorldClock.Weather.Rain,
-            (rain - home.epochBlock()) / 900 + 100);
+            (rain - home.epochBlock()) / 900 + dryDays);
         vm.roll(coastal + 940);
         home.equip(AssetRegistry.Kind.Farm, 1);
         (level,) = station.trough(ALICE, 0);

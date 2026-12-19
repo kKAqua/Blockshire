@@ -1,9 +1,10 @@
 // No arbitrary contract calls or keys. A verified manifest and the app's own ABI
 // identify allowed destinations. The target contracts always enforce permissions.
 import { BrowserProvider, Contract, ZeroAddress, formatUnits, AbiCoder, keccak256, getAddress } from 'ethers'
-import { verifyLive, network, check } from '../scripts/deploy-core.mjs?v=v3rc3'
+import { verifyLive, network, check } from '../scripts/deploy-core.mjs?v=v3rc4'
 import {
   initial,
+  itemEffects, waterTools, materialIds,
   design,
   uid,
   key,
@@ -16,7 +17,7 @@ import {
   ll,
   readable,
   addr,
-} from './model.mjs?v=v3rc3'
+} from './model.mjs?v=v3rc4'
 import { allFields, effectIds } from '../scripts/talents.mjs'
 
 const allowed = {
@@ -28,6 +29,9 @@ const allowed = {
     'registerItem',
   ],
   Homestead: ['registerPropertyWithBonuses'],
+  Habitat: ['setPetRule'],
+  FarmBalance: ['setCropRule', 'setBreedRule'],
+  TalentLogic: ['setEffectBps', 'setFill', 'setDurability', 'setMaterialCost'],
   TalentBook: ['editRaceChecked', 'editDesignChecked'],
   MintController: ['configureChecked', 'mintStock'],
   OfficialStore: ['listChecked', 'setPriceChecked', 'setBudgetChecked'],
@@ -132,6 +136,9 @@ function index(s, logs, contracts, addresses) {
     if (
       cash ||
       contract === 'RoundPolicy' ||
+      (contract === 'Habitat' && name === 'PetRuleChanged') ||
+      contract === 'FarmBalance' ||
+      (contract === 'TalentLogic' && ['EffectSet','FillSet','DurabilitySet','MaterialSet'].includes(name)) ||
       (contract === 'NpcBoard' && ['NpcChanged', 'NpcRemoved', 'BudgetsChanged'].includes(name)) ||
       [
         'Registered',
@@ -245,6 +252,60 @@ async function readNpcs(board, count, at) {
   return rows
 }
 
+// Pin every value and the shared revision to the same block. A failed read
+// invalidates the entire snapshot, so no launch defaults leak into live edits.
+export async function readFarmRules(s, rules, at) {
+  s.balanceRevision = String(await rules.balanceRevision(at))
+  const reads = [
+    ...s.plan.crops.map((_, i) => async () => {
+      const [spec, water] = await rules.cropRule(i, at)
+      s.plan.crops[i] = Object.fromEntries(Object.keys(s.plan.crops[i]).map(k => [k, Number(spec[k])]))
+      s.cropWater[i] = Number(water)
+    }),
+    ...s.plan.breeds.map((_, i) => async () => {
+      const [spec, thirst, units] = await rules.breedRule(i, at)
+      s.plan.breeds[i] = Object.fromEntries(Object.keys(s.plan.breeds[i]).map(k => [k, Number(spec[k])]))
+      s.plan.thirst[i] = Number(thirst)
+      s.breedUnits[i] = Number(units)
+    }),
+  ]
+  for (let start = 0; start < reads.length; start += 6)
+    await Promise.all(reads.slice(start, start + 6).map(read => read()))
+}
+
+export async function readItemRules(s, rules, at) {
+  s.itemRevision = String(await rules.itemRevision(at))
+  const reads = [
+    ...Object.entries(itemEffects).map(([id, field]) => async () => {
+      s.plan[field] = Number(await rules.effectBps(Number(id), at))
+    }),
+    ...Object.entries(waterTools).map(([id, field]) => async () => {
+      const [costBps, uses] = await rules.fill(Number(id), at)
+      s.plan[field] = {costBps:Number(costBps), uses:Number(uses)}
+    }),
+    ...Object.keys(s.durability).map(id => async () => {
+      s.durability[id] = Number(await rules.durability(Number(id), at))
+    }),
+    ...materialIds.map(id => async () => {
+      s.materialCost[id] = Number(await rules.materialCost(id, at))
+    }),
+  ]
+  for (let start = 0; start < reads.length; start += 6)
+    await Promise.all(reads.slice(start, start + 6).map(read => read()))
+}
+
+export async function readPetRules(s, habitat, at) {
+  s.petRevision=String(await habitat.petRevision(at))
+  for (let first=1;first<=15;first+=5) {
+    await Promise.all(Array.from({length:5}, async (_,offset) => {
+      const i=first+offset
+      const [food,window,chance,price]=await habitat.petRule(i,at)
+      s.petRules[i]={crop:Number(food.crop),units:Number(food.units),extra:Number(food.extra),
+        extraUnits:Number(food.extraUnits),window:Number(window),chance:Number(chance),price:Number(formatUnits(price,18))}
+    }))
+  }
+}
+
 export async function snapshot(data, m, p, c, account) {
   const a = m.addresses,
     s = initial(data, m.genesis)
@@ -265,6 +326,9 @@ export async function snapshot(data, m, p, c, account) {
         'MintController',
         'AttributeRegistry',
         'TalentBook',
+        'FarmBalance',
+        'Habitat',
+        'TalentLogic',
         'OfficialStore',
         'NpcBoard',
         'RoundPolicy',
@@ -318,6 +382,9 @@ export async function snapshot(data, m, p, c, account) {
   s.free = [String(seats)]
   check(BigInt(s.history.filter((e) => e.event === 'TalentChanged').length) >= revision, '天赋事件记录不完整')
   await Promise.all([
+    readFarmRules(s, c.FarmBalance, at),
+    readPetRules(s, c.Habitat, at),
+    readItemRules(s, c.TalentLogic, at),
     readNpcs(c.NpcBoard, s.npcCount, at).then((rows) => { s.npcs = rows }),
     ...pauseModules.map(async ([id]) => {
       s.paused[id] = await c.RoundPolicy.paused(id, at)
@@ -357,11 +424,11 @@ export async function openRound(wallet, data, m, account) {
   check(
     ['local', 'sepolia'].includes(m.profile) &&
       m.chainId === (m.profile === 'local' ? 31337 : 84532) &&
-      m.schema === 1 && m.tag === 'ver-003-rc3' && m.speed === 10 &&
-      m.addresses?.TalentBook &&
+      m.schema === 1 && m.tag === 'ver-003-rc4' && m.speed === 10 &&
+      m.addresses?.FarmBalance && m.addresses.TalentBook &&
       m.addresses.NpcBoard &&
       m.addresses.RoundPolicy,
-    '仅支持 Ver. 003 RC3 部署清单',
+    '仅支持 Ver. 003 RC4 部署清单',
   )
   account = addr(account)
   const provider = new BrowserProvider(wallet, undefined, { cacheTimeout: -1, pollingInterval: 750 })
@@ -377,6 +444,7 @@ export async function openRound(wallet, data, m, account) {
       Object.keys(data.abi).map((n) => [n, new Contract(addr(a[n]), data.abi[n], provider)]),
     )
     await verifyLive(provider, m.profile, m, data.abi)
+    check(getAddress(await c.Homestead.balanceRules()) === getAddress(a.FarmBalance), '农牧配置合约与本轮部署不符')
     try {
       await c.OfficialStore.pricing(0, 1, 0)
     } catch {
@@ -404,6 +472,18 @@ export async function openRound(wallet, data, m, account) {
       check(Object.hasOwn(allowed, op.target) && allowed[op.target].includes(op.method), '不支持的管理操作')
       await assertSession()
       check((await c[role(op.target)].owner()) === account, '当前钱包没有该操作权限')
+      if (op.target === 'FarmBalance') {
+        check(String(await c.FarmBalance.balanceRevision()) === String(op.args.at(-1)),
+          '农牧参数已被更新，请刷新后重新预览')
+      }
+      if (op.target === 'Habitat') {
+        check(String(await c.Habitat.petRevision()) === String(op.args.at(-1)),
+          '宠物参数已被更新，请刷新后重新预览')
+      }
+      if (op.target === 'TalentLogic') {
+        check(String(await c.TalentLogic.itemRevision()) === String(op.args.at(-1)),
+          '道具参数已被更新，请刷新后重新预览')
+      }
       // For legacy setters compare the relevant values with the displayed
       // block again before signing. Only Checked calls also guard inclusion.
       if (op.block != null) {

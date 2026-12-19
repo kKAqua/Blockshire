@@ -1,13 +1,13 @@
-import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft, saveDraft} from './round-link.mjs?v=v3rc3'
-import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=v3rc3'
+import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft, saveDraft} from './round-link.mjs?v=v3rc4'
+import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=v3rc4'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from 'ethers'
 import { icon } from './icons.mjs'
-import { openRound } from './chain.mjs?v=v3rc3'
+import { openRound } from './chain.mjs?v=v3rc4'
 import { bonusFields, allFields, effectIds, supports, specialFields } from '../scripts/talents.mjs'
-import { genesisInput } from '../scripts/deploy-core.mjs?v=v3rc3'
+import { genesisInput, releaseTag } from '../scripts/deploy-core.mjs?v=v3rc4'
 import {
   groups,
-  requireRc3Catalog,
+  requireRc4Catalog,
   captions,
   kinds,
   kindNames,
@@ -39,10 +39,12 @@ import {
   validateTerms,
   validatePlan,
   fixedWaterDays,
+  petChange, itemValues, itemChange, itemEffects, waterTools,
+  farmRule, validateFarmRule, farmChange, farmStats, farmFacts,
   applyDemo,
   metadata,
   pathOf,
-} from './model.mjs?v=v3rc3'
+} from './model.mjs?v=v3rc4'
 
 const $ = (q) => document.querySelector(q),
   $$ = (q) => Array.from(document.querySelectorAll(q))
@@ -183,6 +185,7 @@ const checked = (k) => F(k).checked
 const pages = {
   overview: ['home', '运营总览'],
   presets: ['book', '机制预设'],
+  farm: ['settings','游戏参数'],
   nfts: ['cube', 'NFT 管理'],
   talents: ['star', '天赋管理'],
   store: ['shop', '官方商城'],
@@ -274,7 +277,7 @@ function render() {
     data.logo +
     '"><span>BlockShire<small>ADMIN CONSOLE</small></span></a>' +
     '<div class="navlabel">工作台</div>' +
-    ['overview', 'presets', 'nfts', 'talents', 'store', 'npcs', 'treasury'].map(navlink).join('') +
+    ['overview', 'presets', 'farm', 'nfts', 'talents', 'store', 'npcs', 'treasury'].map(navlink).join('') +
     '<a href="./player.html" target="_blank" rel="noopener">' + icon('book') + '玩家入口 ↗</a>' +
     '<a href="./deploy/" target="_blank" rel="noopener">' + icon('box') + '部署测试轮次 ↗</a>' +
     '<a href="../toolbox/">' + icon('book') + '返回工具箱</a>' +
@@ -282,7 +285,7 @@ function render() {
     ['policy', 'metadata', 'genesis', 'history'].map(navlink).join('') +
     '<div class="foot"><a href="https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#admin-dashboard" target="_blank" rel="noopener">' +
     icon('book') +
-    '游戏白皮书</a><div>BlockShire &nbsp; / &nbsp; Ver. 003 RC3</div></div></aside>' +
+    '游戏白皮书</a><div>BlockShire &nbsp; / &nbsp; Ver. 003 RC4</div></div></aside>' +
     '<header class="top"><div class="crumb">' +
     btn('menu', icon('menu'), 'square', '', 'id="menu" aria-label="导航"') +
     '<span>管理后台</span><i>/</i><b>' +
@@ -308,6 +311,7 @@ function render() {
     {
       overview,
       presets: presetsPage,
+      farm: farmPage,
       nfts: catalogPage,
       talents: catalogPage,
       store: catalogPage,
@@ -389,6 +393,8 @@ function presetsPage() {
         presetFacts(r) +
         '<div class="card-actions">' +
         btn('info', '查看详情', 'mini', r.key) +
+        (r.c === 3 ? btn('petRule','来访规则','flat',r.key) : '') +
+        ([4, 6].includes(r.c) ? btn('farmEdit', farmAccess() ? '调整参数' : '查看参数', 'flat', r.key) : '') +
         (r.c < 4
           ? btn('talent', '调整天赋', 'flat', r.key)
           : btn('metadataOne', '核对 JSON', 'flat', r.key)) +
@@ -490,7 +496,7 @@ function overview() {
   return (
     '<section class="hero"><img alt="" src="' +
     esc(data.scene) +
-    '"><div class="eyebrow">BLOCKSHIRE &nbsp; / &nbsp; Ver. 003 RC3</div><h1>运营总览</h1><p>' +
+    '"><div class="eyebrow">BLOCKSHIRE &nbsp; / &nbsp; Ver. 003 RC4</div><h1>运营总览</h1><p>' +
     (live
       ? '世界第 ' + (s.day + 1) + ' 天 · ' + hhmm + (s.clock.night ? ' 夜间' : ' 白天') + ' · 区块 ' + s.block
       : '沙盒使用示例数据，修改只在当前页面生效。') +
@@ -1700,6 +1706,8 @@ function historyPage() {
       !historyTab ||
       (historyTab === 'cash'
         ? x.cash
+        : historyTab === 'farm'
+          ? ['FarmBalance','TalentLogic','Habitat'].includes(x.contract)
         : historyTab === 'talent'
           ? x.event === 'TalentChanged' || x.event.includes('天赋') || x.contract === 'TalentBook'
           : !x.cash),
@@ -1714,6 +1722,7 @@ function historyPage() {
       ['', '全部'],
       ['admin', '配置与发行'],
       ['talent', '天赋调整'],
+      ['farm', '游戏参数'],
       ['cash', '资金流水'],
     ]
       .map(([v, n]) => btn('historyTab', n, v === historyTab ? 'on' : '', v))
@@ -1864,11 +1873,11 @@ function batch() {
     async () => {
       const scope = value('exportGroup'),
         before = s,
-        revision = s.rev,
+        revision = [s.rev, s.itemRevision, s.balanceRevision, s.petRevision].join(),
         files = {}
       for (const r of before.rows.filter((x) => !scope || scope === x.collection)) {
         const { doc } = await display(r)
-        if (s !== before || revision !== s.rev) throw Error('数据已更改，请重试')
+        if (s !== before || revision !== [s.rev, s.itemRevision, s.balanceRevision, s.petRevision].join()) throw Error('数据已更改，请重试')
         for (const id of r.c === 0 && r.g > 1 ? r.tokens || [] : [r.id]) files[pathOf(r, id)] = doc
       }
       save('blockshire-' + (scope || 'all') + '.json', { revision, block: s.block, files })
@@ -1879,10 +1888,234 @@ function batch() {
   )
 }
 
+let farmTab = 4
+const farmNames = {
+  baseBlocks: '基础周期 · 刻', blocks: '基础周期 · 刻', seedCost: '种子价格 · SEED',
+  cost: '购买价格 · SEED', buyback: '作物回购 · SEED', units: '基础产量 · 份',
+  water: '每格用水 · 份', thirst: '每只每刻耗水', food: '投喂作物', amount: '每次投喂 · 份',
+  plains: '平原系数', coast: '海岸系数', highlands: '高地系数',
+}
+const regions = ['plains', 'coast', 'highlands']
+const farmAccess = () => !live || s.account === s.owners.Homestead
+const farmFood = i => s.rows.find(r => r.c === 5 && Number(r.id) === 4000 + i)?.zh ?? '#' + (4000 + i)
+const farmImpact = crop => crop
+  ? '确认后新购种子按新价格结算。新播种使用新参数，地里已有的作物保留原规则。回购价由官方商城单独管理。'
+  : '确认后购买和死亡清理按新价格结算。空栏首次入栏时锁定本栏规则，已有动物及同栏补入的动物沿用原规则，直至清空。'
+
+const itemNotes = {
+  setEffectBps:'从下一次操作开始按新加成计算。已获得的进度和已开始的生产不重算。100 基点等于 1%。',
+  setFill:'满壶或满桶消耗水井容量的指定比例。取水只补差额。已装的水保留，余量低于新容量时方可再取。',
+  setDurability:'新上限也用于已持有的工具。若已有磨损达到新上限，至少保留最后 1 点。不会重置免费领取资格。',
+  setMaterialCost:'每次合成产出一份。设为 0 会关闭这条配方，已合成的道具不受影响。',
+}
+const itemFields = (method, id) => ({
+  setEffectBps:[['施肥进度','缩短生产周期','首次浇水进度'][id-7000] + ' · 基点'],
+  setFill:['满装取水比例 · 基点',id === 7002 ? '水壶容量 · 份' : '水桶容量 · 次'],
+  setDurability:['满耐久 · 点'],
+  setMaterialCost:['每份' + (id < 6000 ? '饲料' : '肥料') + '的原料数量'],
+})[method]
+const itemButton = (method, r, text) =>
+  btn('itemEdit', text, 'mini', method + '|' + r.key, farmAccess() ? '' : 'disabled')
+function itemPage() {
+  const recipes = farmTab === 5
+  const rows = s.rows.filter(r => r.g === 1 && (recipes ? [5,7].includes(r.c) : r.collection === 'Items'))
+    .map(r => {
+      const id = Number(r.id)
+      if (recipes) return tr([
+        asset(r), id < 6000 ? '饲料' : '肥料',
+        s.materialCost[id] ? num(s.materialCost[id]) + ' 份' : tag('未开放', 'grey'),
+        itemButton('setMaterialCost', r, s.materialCost[id] ? '调整配方' : '开放配方'),
+      ])
+      const effect = itemEffects[id], tool = s.plan[waterTools[id]]
+      const controls = []
+      if (effect) controls.push(itemButton('setEffectBps', r, '效果'))
+      if (tool) controls.push(itemButton('setFill', r, '取水'))
+      if (s.durability[id]) controls.push(itemButton('setDurability', r, '耐久'))
+      return tr([
+        asset(r),
+        effect ? ['施肥进度 +','周期 −','首次浇水 +'][id-7000] + pct(s.plan[effect]) : '—',
+        tool ? pct(tool.costBps) + ' / ' + tool.uses + (id === 7002 ? ' 份' : ' 次') : '—',
+        s.durability[id] ? num(s.durability[id]) + ' 点' : '—',
+        '<div class="flex">' + controls.join('') + '</div>',
+      ])
+    }).join('')
+  return '<section class="panel"><div class="pad">' + head(recipes ? '加工铺配方' : '道具效果与耐久') +
+    '<p class="sub">' + (recipes
+      ? '下表列出合成一份道具的原料用量。每条配方独立生效，玩家可任选一条开放的配方。'
+      : '满装取水比例按整口水井计算。工具补购价格与官方回购价在「官方商城」管理。') +
+    '</p></div>' +
+    table(recipes ? ['原料','产出','每份用量','操作'] : ['道具','效果','取水比例 / 容量','满耐久','调整'], rows) +
+    '</section><br>' + notice(recipes ? itemNotes.setMaterialCost : itemNotes.setDurability)
+}
+function editItem(method, r) {
+  if (!farmAccess()) throw Error('需要 Homestead 管理员权限')
+  const id = Number(r.id), before = itemValues(s, method, id), labels = itemFields(method, id)
+  const heading = '道具参数 · ' + r.zh + ' #' + id
+  const body = notice(itemNotes[method]) + grid(labels.map((k,i) =>
+    field('item'+i, k, before[i], 'inputmode="numeric"')).join('')) +
+    (method === 'setFill' ? '<p class="hint">水井容量为 10,800。满装取水量必须能整除容量。水壶容量可设 3 至 30，水桶可设 1 至 10。</p>' : '') +
+    '<div id="item-estimate" aria-live="polite"></div>'
+  const values = () => labels.map((_, i) => {
+    const n = value('item'+i)
+    if (!/^\d+$/.test(n)) throw Error('请输入非负整数')
+    return Number(n)
+  })
+  const facts = list => {
+    const [n, uses] = list
+    if (method === 'setEffectBps') return [['效果', pct(n)]]
+    if (method === 'setFill') return [['满装井水', n * 10800 / 10000], ['每份井水', n * 10800 / (10000 * uses)]]
+    if (method === 'setMaterialCost') return [['状态', n ? '开放' : '关闭']]
+    return []
+  }
+  editor(heading, body, () => {
+    const next = values()
+    const {args} = itemChange(s, method, id, next)
+    const diff = labels.map((name,i) => [name,before[i],next[i]])
+    const prior = facts(before)
+    facts(next).forEach(([k,v],i) => diff.push([k,prior[i][1],v]))
+    diff.push(['道具版本',s.itemRevision,String(BigInt(s.itemRevision)+1n)])
+    return formOp('TalentLogic', method, args, heading, diff, {key:r.key, impact:itemNotes[method]})
+  })
+  const refresh = () => {
+    const target = $('#item-estimate')
+    try {
+      const next = values()
+      if (next.some((n,i) => n !== before[i])) itemChange(s, method, id, next)
+      target.innerHTML = '<br>' + dl(facts(next))
+    } catch(e) {
+      target.textContent = explain(e)
+    }
+  }
+  dialog.querySelector('.grid').addEventListener('input', refresh)
+  refresh()
+}
+
+const petImpact = '新来访的宠物按新配方、基础驯服概率和期限计算。已有来访保留原条件。旧版回收价只作用于旧入口，本轮正式回购价在「官方商城」设置。'
+function petRulesPage() {
+  const rows = s.rows.filter(r=>r.c===3 && r.g===1).map(r => {
+    const x = s.petRules[r.id]
+    return tr([
+      asset(r), btn('petRule', farmAccess() ? '调整' : '查看', 'mini', r.key),
+      esc(farmFood(x.crop)) + ' × ' + x.units + (x.extraUnits ? '<small>' + esc(farmFood(x.extra)) + ' × ' + x.extraUnits + '</small>' : ''),
+      pct(x.chance), num(x.window) + ' 刻', btn('talent', '查看天赋', 'flat', r.key),
+    ])
+  }).join('')
+  return '<section class="panel">' + table(['宠物','参数','驯服食材','基础驯服概率','来访期限','天赋'], rows) +
+    '</section><br>' + notice(petImpact)
+}
+function editPetRule(r) {
+  const i=Number(r.id), before=s.petRules[i], heading='来访与驯服 · ' + r.zh
+  const names = {crop:'主食材',units:'主食数量 · 1–255',extra:'附加食材',extraUnits:'附加数量 · 0–255',
+    window:'期限 · 1–65,535 刻',chance:'概率 · 0–10,000 基点',price:'旧版回收价 · 整 SEED'}
+  const foods = Array.from({length:16}, (_,n) => [n, farmFood(n) + ' · #' + (4000 + n)])
+  const attrs = farmAccess() ? 'inputmode="numeric"' : 'disabled'
+  const body=notice(petImpact) +
+    grid(Object.keys(names).map(k=>k==='crop'||k==='extra' ? label(names[k],sel(k,foods,before[k],attrs))
+      : field(k,names[k],before[k],attrs)).join('')) +
+    '<p class="hint">附加数量 0 表示无需第二种食材。100 基点等于 1%。旧版回收价需为 1 至 1,000,000 整 SEED。</p>'
+  if (!farmAccess()) return show(heading,body)
+  editor(heading,body,()=>{
+    const next = Object.fromEntries(Object.keys(names).map(k=>[k,Number(decimal(value(k)))]))
+    const {args,method,fields}=petChange(s,i,next)
+    const showValue=(k,x)=>k==='crop'||k==='extra'?farmFood(x[k]):k==='chance'?pct(x[k]):num(x[k])
+    const diff=fields.map(k=>[names[k],showValue(k,before),showValue(k,next)])
+    diff.push(['宠物版本',s.petRevision,String(BigInt(s.petRevision)+1n)])
+    return formOp('Habitat',method,args,heading,diff,{key:r.key,impact:petImpact})
+  })
+}
+
+function farmPage() {
+  const crop = farmTab === 4, items = farmTab === 5 || farmTab === 8
+  const header = title('游戏参数',
+    items || farmTab === 3 ? '单项调整经确认后生效。每次修改都需核对当前参数版本。'
+      : '每个游戏日 900 刻，约 3 分钟。表中时间为现实分秒，不计天气、天赋及道具加成。',
+    tag(farmTab === 3 ? '宠物版本 ' + s.petRevision : items ? '道具版本 ' + s.itemRevision : '农牧版本 ' + s.balanceRevision) +
+    tag(live ? farmAccess() ? 'Homestead 管理员' : '只读钱包' : '本地试算', 'grey')) +
+    '<div class="tabs">' +
+    [[4,'作物 · 16'],[6,'动物 · 11'],[8,'道具 · 7'],[5,'合成配方 · 27'],[3,'宠物 · 15']].map(([id,name]) =>
+      btn('farmTab', name, farmTab === id ? 'on' : '', id)).join('') +
+    '</div>'
+  if (items) return header + itemPage()
+  if (farmTab === 3) return header + petRulesPage()
+  const rows = s.rows.filter(r => r.c === farmTab && r.g === 1).map(r => {
+    const x = farmRule(s, crop, Number(r.id) % 1000)
+    const times = farmStats(crop, x)
+    const info = crop
+      ? x.water + ' 份 / 格'
+      : num(900 * x.thirst) + ' / 只'
+    return tr([
+      asset(r), btn('farmEdit', farmAccess() ? '调整' : '查看', 'mini', r.key),
+      num(crop ? x.seedCost : x.cost), x.units,
+      crop ? tag(info, ['', '', 'grey', 'amber'][x.water]) : info,
+      ...times.map(v => v ? v.care + '<small>周期 ' + v.duration + '</small>' : '—'),
+    ])
+  }).join('')
+  return header + '<section class="panel">' +
+    '<div class="pad">' + head(crop ? '浇水间隔' : '普通喂食最低水位') +
+    '<p class="sub">' + (crop
+      ? '每壶装 ' + s.plan.can.uses + ' 份水。按用量补水，浇一次仅磨损一次。雨天与雷雨天持续自动浇水。'
+      : '最低水位按满栏 3 只覆盖整个生产周期计算，向上取到 0.1%。实际耗水按存活动物数计算，雨天与雷雨天自动补满。') +
+    '</p></div>' +
+    table([crop ? '种子' : '动物', '参数', '价格 · SEED', '产量', crop ? '单次用水' : '每日耗水', '平原', '海岸', '高地'], rows) +
+    '</section><br>' + notice(farmImpact(crop) + ' 修改部署草稿不会改变这些参数。')
+}
+
+function editFarm(r) {
+  const crop = r.c === 4, i = Number(r.id) % 1000, before = farmRule(s, crop, i)
+  const keys = [
+    ...(crop ? ['seedCost','baseBlocks','units','water'] : ['cost','blocks','units','thirst','food','amount']),
+    ...regions.filter(k => before[k]),
+  ]
+  const fields = keys.map(k => {
+    const attrs = farmAccess() ? 'inputmode="numeric"' : 'disabled'
+    const options = k === 'food' ? Array.from({length:16}, (_, n) => [n, farmFood(n) + ' · #' + (4000 + n)])
+      : k === 'water' ? [[1,'低 · 1 份'], [2,'中 · 2 份'], [3,'高 · 3 份']] : null
+    return options ? label(farmNames[k],sel(k, options, before[k], attrs)) : field(k, farmNames[k], before[k], attrs)
+  }).join('')
+  const view = () => {
+    const next = { ...before }
+    for (const k of keys) {
+      if (!/^\d+$/.test(value(k))) throw Error(farmNames[k] + '须为非负整数')
+      next[k] = Number(value(k))
+    }
+    validateFarmRule(crop, before, next, s.plan.can.uses)
+    return next
+  }
+  const body = notice(farmImpact(crop)) +
+    '<div class="grid tri" id="farm-form">' + fields + '</div>' +
+    '<p class="hint">系数 10 代表原时长，仅可调整适用地区。当地周期至少为 900 刻。' +
+    (crop ? '按周期的 25% 提醒浇水。' : '每只每刻至少耗水 8，满栏单轮用水不超过 80%。') +
+    '</p><div id="farm-estimate" aria-live="polite"></div>'
+  const heading = '农牧参数 · ' + r.zh + ' #' + r.id
+  if (!farmAccess()) show(heading, body)
+  else editor(heading, body, () => {
+    const next = view()
+    const change = farmChange(s, crop, i, next)
+    const display = (k, x) => k === 'food' ? farmFood(x[k]) : x[k]
+    const diff = change.fields.map(k => [farmNames[k], display(k,before), display(k,next)])
+    const prior = farmFacts(crop, before)
+    farmFacts(crop, next).forEach(([k, v], j) => {
+      if (prior[j][1] !== v) diff.push([k, prior[j][1], v])
+    })
+    diff.push(['参数版本', s.balanceRevision, String(BigInt(s.balanceRevision) + 1n)])
+    return formOp('FarmBalance', change.method, change.args, heading, diff, { key:r.key, impact:farmImpact(crop) })
+  })
+  const refresh = () => {
+    const target = $('#farm-estimate')
+    try {
+      target.innerHTML = '<h3>调整后 · 现实分秒</h3>' + dl(farmFacts(crop, view()))
+    } catch (e) {
+      target.textContent = explain(e)
+    }
+  }
+  $('#farm-form').addEventListener('input', refresh)
+  refresh()
+}
+
 let planSection = 0
 function digest(p = draft) {
   validatePlan(p, data.plan)
-  return genesisInput(data.abi.GenesisPlan, p).genesisDigest
+  return genesisInput(data.abi.GenesisPlan, p, releaseTag).genesisDigest
 }
 function planPage() {
   const titles = ['角色', '房屋', '农场', '宠物', '种子', '牧场动物', '道具']
@@ -1895,19 +2128,7 @@ function planPage() {
       key.split('.').reduce((x, k) => x[k], draft),
       'inputmode="numeric" data-path="' + key + '"',
     )
-  const names = {
-    baseBlocks: '基础周期 · 游戏刻',
-    blocks: '基础周期 · 游戏刻',
-    seedCost: '种子价格 · SEED',
-    buyback: '作物回购 · SEED',
-    units: '基础产量',
-    plains: '平原系数',
-    coast: '海岸系数',
-    highlands: '高地系数',
-    cost: '购买价格 · SEED',
-    food: '基础食物索引 · 0 至 15',
-    amount: '投喂数量',
-  }
+  const names = { ...farmNames, food:'基础食物索引 · 0 至 15' }
   const items = s.rows
     .filter((r) => r.g === 1 && r.c === c)
     .map((r) => {
@@ -1969,7 +2190,7 @@ function planPage() {
           edit('饲料缩短周期', 'feedBps') +
           edit('首次浇水增加进度', 'wateringBps') +
           edit('水壶取水比例', 'can.costBps') +
-          edit('水壶每次取水可用次数', 'can.uses') +
+          edit('水壶容量 · 份', 'can.uses') +
           edit('水桶取水比例', 'bucket.costBps') +
           edit('水桶每次取水可用次数', 'bucket.uses')
       return (
@@ -1983,7 +2204,7 @@ function planPage() {
       )
     })
     .join('')
-  const msg = '部署草稿与运营期调整分开管理。导出当前草稿可用于新一轮部署。'
+  const msg = '本页只编辑新部署的初始配置。要调整当前游戏，请前往 <a href="#farm">游戏参数</a>。'
   return (
     title(
       'Genesis 配置',
@@ -2025,7 +2246,7 @@ function updateDigest() {
     el.textContent = explain(e)
   }
 }
-function resetPlan(p = live ? s.plan : data.plan, source = live ? '当前链上定稿' : '建议配置') {
+function resetPlan(p = live ? live.manifest.genesis : data.plan, source = live ? '当前链上定稿' : '建议配置') {
   editor(
     '重置部署草稿',
     notice('将用' + source + '替换本地修改。', true),
@@ -2114,7 +2335,7 @@ function connect() {
       wallets.set(w, '浏览器钱包 ' + (wallets.size + 1))
   const choices = Array.from(wallets)
   const msg = notice(
-    '选择与此运营台版本匹配的 Ver. 003 RC3 轮次，或导入可信的部署清单。请独立核对轮次与合约地址。无需输入私钥或助记词。连接会替换本地沙盒数据和草稿。',
+    '选择与此运营台版本匹配的 Ver. 003 RC4 轮次，或导入可信的部署清单。请独立核对轮次与合约地址。无需输入私钥或助记词。连接会替换本地沙盒数据和草稿。',
     true,
   )
   if (!choices.length) {
@@ -2163,7 +2384,7 @@ function connect() {
         live = session
         publishRound(session.manifest)
         s = live.state
-        draft = structuredClone(s.plan)
+        draft = structuredClone(live.manifest.genesis)
         for (const k of sessionEvents) wallet.on?.(k, disconnect)
         goto('overview')
         notify('已载入链上数据')
@@ -2258,6 +2479,17 @@ document.addEventListener('click', (e) => {
     r = find(v)
   run(async () => {
     switch (el.dataset.act) {
+      case 'farmTab':
+        farmTab = Number(v)
+        return render()
+      case 'petRule':
+        return editPetRule(r)
+      case 'itemEdit': {
+        const [method, key] = v.split('|')
+        return editItem(method, find(key))
+      }
+      case 'farmEdit':
+        return editFarm(r)
       case 'pickTab':
         presetTab = Number(v)
         return goto('presets')
@@ -2370,14 +2602,14 @@ document.addEventListener('click', (e) => {
         return resetPlan()
       case 'saveWorkspacePlan':
         digest()
-        return show('保存 Ver. 003 RC3 部署草稿', notice('将替换本机同一站点的 Ver. 003 RC3 部署草稿。请在部署页载入并核对摘要。保存不会发起交易。'),
+        return show('保存 Ver. 003 RC4 部署草稿', notice('将替换本机同一站点的 Ver. 003 RC4 部署草稿。请在部署页载入并核对摘要。保存不会发起交易。'),
           () => {
             const hash = saveDraft(draft, digest)
-            notify('已保存 Ver. 003 RC3 草稿 · ' + hash.slice(0,12))
+            notify('已保存 Ver. 003 RC4 草稿 · ' + hash.slice(0,12))
           }, '保存')
       case 'workspacePlan': {
         const saved = await sharedDraft(digest)
-        return resetPlan(saved,'Ver. 003 RC3 工具箱草稿（摘要 '+digest(saved)+'）')
+        return resetPlan(saved,'Ver. 003 RC4 工具箱草稿（摘要 '+digest(saved)+'）')
       }
       case 'importPlan':
         return importPlan()
@@ -2417,7 +2649,7 @@ try {
   const response = await fetch('./data.json',{cache:'no-store'})
   if (!response.ok) throw Error('未找到构建数据')
   data = await response.json()
-  requireRc3Catalog(data)
+  requireRc4Catalog(data)
   watchStudio(data.rows, changed => {
     for (const record of changed) applyFinal(s.rows, record)
     if (!pending && !dialog.open && !document.activeElement?.matches?.('input,select,textarea')) render()

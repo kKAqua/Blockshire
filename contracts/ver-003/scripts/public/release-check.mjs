@@ -12,8 +12,8 @@ export async function decodeKit(release, data, readArtifact) {
   check(JSON.stringify(Object.keys(data.abi))===JSON.stringify(expectedNames),'接口列表不符')
   const abiText=JSON.stringify(data.abi,null,2)+'\n'
   check(sha256(toUtf8Bytes(abiText)).slice(2)===release.abiSha256,'接口文件与候选版本不符')
-  const base=genesisInput(data.abi.GenesisPlan,data.plan)
-  const original=genesisInput(data.abi.GenesisPlan,data.original)
+  const base=genesisInput(data.abi.GenesisPlan,data.plan,releaseTag)
+  const original=genesisInput(data.abi.GenesisPlan,data.original,releaseTag)
   check(base.genesisDigest===release.genesisDigest && original.genesisDigest===release.originalDigest,
     '初始配置不符')
   const bytecode=Object.fromEntries(expectedNames.map(name=>[name,'0x']))
@@ -35,7 +35,7 @@ export async function decodeKit(release, data, readArtifact) {
 }
 export function checkedDigest(kit, genesis){
   validatePlan(genesis,kit.plan.genesis)
-  return genesisInput(kit.artifacts.GenesisPlan.abi,genesis).genesisDigest
+  return genesisInput(kit.artifacts.GenesisPlan.abi,genesis,releaseTag).genesisDigest
 }
 export function bindPlan(kit, account, preset, speed) {
   check(roundSpeed(speed)===10, '本轮锁定 10×，每个游戏日约 3 分钟')

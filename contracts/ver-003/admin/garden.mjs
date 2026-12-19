@@ -7,7 +7,9 @@ const ids = Array.from({length:16},(_,i)=>i)
 const kinds = ['','plains','coast','highlands']
 const esc = s => String(s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))
 
-export async function readGarden(c,a,account,at,draws) {
+// The full game caches its own verified rules per revision. The standalone
+// board reads the same rules here instead of quoting immutable launch prices.
+export async function readGarden(c,a,account,at,draws,{skipRules=false}={}) {
   const plots=[]
   const farmId=draws[2].equipped
   const [unlockedPlots,unlockedPens]=await Promise.all([
@@ -18,7 +20,7 @@ export async function readGarden(c,a,account,at,draws) {
     const batch=await Promise.all([first,first+1,first+2].filter(i=>i<unlockedPlots).map(i=>c.Homestead.inspect(account,i,at)))
     for (const [bed,mature] of batch) plots.push({
       used:bed.clock.duration>0n, crop:Number(bed.crop), mature, dead:bed.dead||bed.weatherDead,
-      plantedAt:bed.plantedAt, watered:bed.watered, hydratedAt:bed.hydratedAt,
+      plantedAt:bed.plantedAt, watered:bed.watered, hydratedAt:bed.hydratedAt, waterCost:bed.waterCost,
       percent:bed.clock.duration ? Number(bed.clock.progress*100n/(bed.clock.duration*10000n)) : 0,
     })
   }
@@ -28,28 +30,46 @@ export async function readGarden(c,a,account,at,draws) {
     c.Homestead.propertyInfo(2,draws[2].equipped,at),
     c.Farm.balanceOfBatch(inventory.map(()=>account),inventory,at),
     c.Seed.allowance(account,a.Homestead,at),
-    c.Workshop.wellLevel(account,at),c.Workshop.WELL_CAPACITY(at),c.GenesisPlan.fill(7002,at)
+    c.Workshop.wellLevel(account,at),c.Workshop.WELL_CAPACITY(at),c.TalentLogic.fill(7002,at)
   ])
   const climate=kinds[Number(farm.climate)]
   check(climate && capacity>0n,'Unknown field conditions.')
-  return {farmId,unlockedPlots,unlockedPens,plots,stock,approved,level,capacity,climate,fillCost:capacity*fill[0]/10000n}
+  const garden={farmId,unlockedPlots,unlockedPens,plots,stock,approved,level,capacity,climate,
+    canCapacity:fill[1],fillCost:capacity*fill[0]/10000n}
+  if(!skipRules) {
+    garden.revision=await c.FarmBalance.balanceRevision(at)
+    garden.itemRevision=await c.TalentLogic.itemRevision(at)
+    garden.crops=[]
+    for(let first=0;first<16;first+=4){
+      const batch=await Promise.all(ids.slice(first,first+4).map(i=>c.FarmBalance.cropRule(i,at)))
+      for(const [spec,water] of batch) garden.crops.push({seedCost:spec.seedCost,water,[climate]:spec[climate]})
+    }
+  }
+  return garden
 }
 
 export async function prepareGarden(entry,c,a,account) {
   const {action,plot,crop,cost}=entry
   check(isIndex(crop,16) && isIndex(plot,9),'Invalid field selection.')
   const home=(method,...args)=>({target:'Homestead',method,args})
-  if (action==='refill') return {target:'Workshop',method:'drawWater',args:[7002]}
+  if (['refill','waterCrop','harvestCrop'].includes(action))
+    check(await c.TalentLogic.itemRevision()===entry.itemRevision,'Tool terms changed. Refresh the farm.')
+  if (action==='refill') {
+    check(await c.Workshop.usesLeft(account,7002)===entry.uses,'The can level changed. Refresh the farm.')
+    return {target:'Workshop',method:'drawWater',args:[7002]}
+  }
   check(plot<Number(await c.Workshop.unlockedPlots(account)),'This plot is locked.')
+  if (['seedApproval','buySeed','plantSeed'].includes(action))
+    check(await c.FarmBalance.balanceRevision()===entry.revision,'The farm rules or seed price changed. Refresh the farm.')
   if (action==='seedApproval' || action==='buySeed') {
-    const [spec,allowed]=await Promise.all([c.Homestead.crops(crop),c.Seed.allowance(account,a.Homestead)])
+    const [[spec],allowed]=await Promise.all([c.FarmBalance.cropRule(crop),c.Seed.allowance(account,a.Homestead)])
     check(cost>0n && cost===spec.seedCost*10n**18n,'The seed price changed. Refresh the farm.')
     if(action==='seedApproval') {
       check(allowed<cost,'The seed purchase is already approved.')
       return {target:'Seed',method:'approve',args:[a.Homestead,cost]}
     }
     check(allowed>=cost,'Approve the exact cost first.')
-    return home('buy',3000+crop,1)
+    return home('buyAtPrice',3000+crop,1,cost)
   }
   const [bed,mature]=await c.Homestead.inspect(account,plot)
   if(action==='plantSeed') {
@@ -61,32 +81,34 @@ export async function prepareGarden(entry,c,a,account) {
     check((mature||bed.dead) && !!(bed.dead||bed.weatherDead)===entry.dead)
     check(await c.Items.balanceOf(account,7006)>0n,'Get a sickle at the Workshop before harvesting or clearing.')
     const wear=await c.Workshop.wear(account,7006)
-    check(wear<100n&&wear===entry.sickleWear,'The sickle changed. Refresh this plot.')
+    check(wear===entry.sickleWear,'The sickle changed. Refresh this plot.')
     return home('harvest',plot)
   }
   check(action==='waterCrop' && !mature && !bed.dead && bed.hydratedAt===entry.hydratedAt)
   const [,weather]=await c.Homestead.currentWorld(entry.farmId)
   check(![1,2].includes(Number(weather)),'Rain is watering this plot.')
+  check(await c.Workshop.usesLeft(account,7002)>=bed.waterCost,'Top up the watering can at the well.')
   return home('water',plot)
 }
 
 export function gardenView(state,config,rows,ops,selection) {
   const g=state.journey?.garden
   if(!g) return ''
-  const {plot}=selection, bed=g.plots[plot], spec=config.crops
+  const {plot}=selection, bed=g.plots[plot], spec=g.crops
   const supported=ids.filter(i=>spec[i][g.climate]>0)
   if(!supported.includes(selection.crop)) selection.crop=supported[0]
   const crop=bed.used?bed.crop:selection.crop
   if (!isIndex(crop,16)) return '<p class="callout">No compatible seeds are available for this farm.</p>'
   const cost=BigInt(spec[crop].seedCost)*10n**18n, can=state.tools.find(t=>t.id===7002)
+  const refill=can.uses>=g.canCapacity?0n:(g.fillCost*(g.canCapacity-can.uses)+g.canCapacity-1n)/g.canCapacity
   const sickle=state.tools.find(t=>t.id===7006)
-  const canHarvest=sickle?.held>0n&&sickle.wear<100n
-  const needSickle='Visit the Workshop to claim a free sickle or buy a replacement (normally 20 SEED).'
+  const canHarvest=sickle?.held>0n
+  const needSickle='Visit the Workshop to claim a free sickle or buy a replacement.'
   const item=id=>rows.find(r=>r.collection==='Farm' && Number(r.id)===id)
   const name=i=>item(4000+i)?.name || 'Crop '+(i+1)
   const action=(key,heading,summary,disabled='')=>{
     if(disabled) return '<button disabled>'+esc(disabled)+'</button>'
-    const op={garden:true,sickleWear:sickle?.wear,farmId:g.farmId,action:key,plot,crop,cost,plantedAt:bed.plantedAt,hydratedAt:bed.hydratedAt,dead:bed.dead,heading,summary}
+    const op={garden:true,revision:g.revision,itemRevision:g.itemRevision,uses:can.uses,sickleWear:sickle?.wear,farmId:g.farmId,action:key,plot,crop,cost,plantedAt:bed.plantedAt,hydratedAt:bed.hydratedAt,dead:bed.dead,heading,summary}
     return '<button data-act="onboard" data-index="'+(ops.push(op)-1)+'">'+esc(heading)+'</button>'
   }
   const field=g.plots.map((p,i)=>{
@@ -101,7 +123,7 @@ export function gardenView(state,config,rows,ops,selection) {
     const price=spec[crop].seedCost
     controls='<label>Seed pouch<select id="cropChoice">'+supported.map(i=>
       '<option value="'+i+'"'+(i===crop?' selected':'')+'>'+esc(name(i))+' · '+g.stock[i]+' owned</option>').join('')+'</select></label>'
-      +'<small>1 seed costs '+price+' SEED. A planted farm stays equipped until cleared.</small>'
+      +'<small>1 seed costs '+price+' SEED. Watering uses '+spec[crop].water+' of '+g.canCapacity+' water units per plot.</small>'
     const blocked=state.trade?'Shop paused':state.balance<cost?'Low SEED':''
     controls+='<div class="actions">'+(g.approved<cost?
       action('seedApproval','Approve '+price+' SEED','Allow Homestead to spend exactly '+price+' SEED on a seed purchase.',blocked)
@@ -113,15 +135,15 @@ export function gardenView(state,config,rows,ops,selection) {
       +'<small>In your bag · '+g.stock[crop+16]+' harvested</small><div class="actions">'
       +(bed.dead||bed.mature?action('harvestCrop',bed.dead?'Clear plot':'Harvest',
         (bed.dead?'Clear the failed crop on plot '+(plot+1)+'. No produce. ':'Harvest plot '+(plot+1)+'. ')+
-          (sickle?.wear===99n?'This breaks one sickle.':'Uses 1 sickle durability.'),
+          (sickle&&sickle.wear+1n>=sickle.max?'This breaks one sickle.':'Uses 1 sickle durability.'),
         canHarvest?'':needSickle)
-        : action('waterCrop','Water plot','Water plot '+(plot+1)+'. Uses one charge and applies tool wear.',[1,2].includes(Number(state.weather))?'Rain is watering this plot':can.uses?'':'Fill the can first'))+'</div>'
+        : action('waterCrop','Water plot','Water plot '+(plot+1)+'. Uses '+bed.waterCost+' water unit(s) and applies tool wear.',[1,2].includes(Number(state.weather))?'Rain is watering this plot':can.uses>=bed.waterCost?'':'Need '+bed.waterCost+' water unit(s). Top up at the well.'))+'</div>'
   }
   const pct=Number(g.level*100n/g.capacity)
   return '<section id="farm"><div class="line"><h2>Your farm</h2><span class="count">'+esc(g.climate)+'</span><small>Choose a plot to tend it.</small></div>'
     +'<div class="farm-layout"><div class="fields">'+field+'</div><article><span class="label">Plot '+(plot+1)+'</span>'+controls+'</article>'
     +'<article><span class="label">The well</span><h3>'+pct+'% full</h3><progress max="100" value="'+pct+'"></progress>'
-    +'<small>Watering can · '+can.uses+' charges</small><div class="actions">'
-    +action('refill','Draw water','Fill your watering can from the well. Drawing water does not use durability.',
-      !can.held?'Claim a can first':can.uses?'Can filled':g.level<g.fillCost?'Refilling…':'')+'</div></article></div></section>'
+    +'<small>Watering can · '+can.uses+' / '+g.canCapacity+' water units</small><div class="actions">'
+    +action('refill','Draw water','Use '+refill+' well units to fill your watering can. Drawing water does not use durability.',
+      !can.held?'Claim a can first':can.uses>=g.canCapacity?'Can filled':g.level<refill?'Refilling…':'')+'</div></article></div></section>'
 }

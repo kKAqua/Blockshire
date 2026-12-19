@@ -57,10 +57,11 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
 
     uint256 public constant PERIOD = 300;
     uint256 public constant RETRY_DELAY = 600;
-    Habitat public immutable habitat;
+    // Linked once in construction. Storage keeps Wildlife within the runtime limit.
+    Habitat public habitat;
     IRandomSource public immutable source;
-    AttributeRegistry private immutable attributes;
-    IGameEngine private immutable engine;
+    AttributeRegistry private attributes;
+    IGameEngine private engine;
     GenesisPlan private immutable rules;
     uint256 public requestCount;
     uint256 public issued;
@@ -138,15 +139,12 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
     }
 
     function recipe(uint8 species) public view returns (Bestiary.Recipe memory) {
-        return rules.recipe(species);
+        return habitat.recipe(species);
     }
 
+    /// @notice Original tier defaults. Read Habitat.petRule for live species terms.
     function stats(uint8 tier) public view returns (uint16 window, uint16 chance, uint256 price) {
         return rules.stats(tier);
-    }
-
-    function _tier(uint8 species) private pure returns (uint8) {
-        return (species - 1) % 5 + 1;
     }
 
     /// @notice Derived from on-chain crops, harvests and the shared farm calendar.
@@ -194,10 +192,9 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         if (visit.stage != Stage.Visiting || tick >= visit.deadline || visit.attempts >= 3) {
             revert OutsideWindow();
         }
-        Bestiary.Recipe memory food = recipe(visit.species);
+        (Bestiary.Recipe memory food, uint16 chance) = habitat.visitMeal(msg.sender);
         home.takeItem(msg.sender, 4000 + uint256(food.crop), food.units);
         if (food.extraUnits != 0) home.takeItem(msg.sender, 4000 + uint256(food.extra), food.extraUnits);
-        (, uint16 chance,) = stats(_tier(visit.species));
         visit.chance = engine.tamingChance(msg.sender, chance);
         visit.stage = Stage.Feeding;
         emit Fed(msg.sender, visit.species, ++visit.attempts, visit.chance);
@@ -246,15 +243,14 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
                 word = (word / 10000) * 100;
             }
             visit.chance = 0;
-            uint16 window;
-            (visit.species, window, visit.generation, visit.design) =
+            (visit.species,, visit.generation, visit.design) =
                 attributes.resolvePet(visit.generation, visit.region, visit.eligible, word);
             if (visit.species == 0) {
                 _end(player, tick);
                 return;
             }
             visit.stage = Stage.Visiting;
-            visit.deadline = tick + window;
+            visit.deadline = tick + habitat.arrive(player, visit.species);
             emit Arrived(player, visit.species, visit.deadline);
         } else {
             if (visit.stage != Stage.Feeding) revert InvalidRequest();
@@ -314,7 +310,7 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
     /// @notice Pet reserves are held here, separately from the crop buyback budget.
     function recycle(uint256 id) external admitted nonReentrant {
         if (attributes.controller() != address(0) || ownerOf(id) != msg.sender) revert NotOwner();
-        (,, uint256 price) = stats(_tier(records[id].species));
+        uint256 price = habitat.payout(records[id].species);
         IERC20 seed = home.currency();
         if (seed.balanceOf(address(this)) < price) revert Unfunded();
         _burn(id);
@@ -340,6 +336,88 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
 contract Habitat {
     address public immutable wildlife = msg.sender;
     AttributeRegistry public immutable registry;
+
+
+    // A meal and its base chance are fixed for all attempts of a single visit.
+    // Fitness boosts are still evaluated on feed, before the VRF request.
+    struct Meal {
+        Bestiary.Recipe food;
+        uint16 chance;
+    }
+    struct Terms {
+        Bestiary.Recipe food;
+        uint16 window;
+        uint16 chance;
+        uint256 price;
+    }
+    uint64 public petRevision;
+    mapping(uint8 => Terms) private visitor;
+    mapping(address => Meal) private meals;
+
+    error NotPetAdmin();
+    error StalePetRule();
+    error InvalidPetRule();
+    event PetRuleChanged(
+        uint8 indexed species, uint64 indexed revision, Bestiary.Recipe food, uint16 window, uint16 chance, uint256 price
+    );
+
+    /// @notice Species are numbered 1 to 15. Price is the legacy reserve payout
+    /// in SEED wei. Live store offers remain under OfficialStore's limits.
+    function petRule(uint8 species)
+        public
+        view
+        returns (Bestiary.Recipe memory food, uint16 window, uint16 chance, uint256 price)
+    {
+        Terms storage t = visitor[species];
+        if (t.window != 0) return (t.food, t.window, t.chance, t.price);
+        food = Bestiary.recipe(species);
+        (window, chance, price) = Bestiary.stats((species - 1) % 5 + 1);
+    }
+
+    function setPetRule(
+        uint8 species,
+        Bestiary.Recipe calldata food,
+        uint16 window,
+        uint16 chance,
+        uint256 price,
+        uint64 expectedRevision
+    ) external {
+        if (msg.sender != Wildlife(wildlife).home().owner()) revert NotPetAdmin();
+        if (expectedRevision != petRevision) revert StalePetRule();
+        if (
+            species == 0 || species > 15 || food.crop >= 16 || food.units == 0 || food.extra >= 16
+                || (food.extraUnits != 0 && food.extra == food.crop) || window == 0 || chance > 10_000
+                || price == 0 || price > 1_000_000 ether || price % 1 ether != 0
+        ) revert InvalidPetRule();
+        visitor[species] = Terms(food, window, chance, price);
+        emit PetRuleChanged(species, ++petRevision, food, window, chance, price);
+    }
+
+    function arrive(address player, uint8 species) external returns (uint16 window) {
+        if (msg.sender != wildlife) revert NotPetAdmin();
+        Bestiary.Recipe memory food;
+        uint16 chance;
+        (food, window, chance,) = petRule(species);
+        meals[player] = Meal(food, chance);
+    }
+
+    /// @notice No active visitor returns an empty meal. Pending feeds retain their quote.
+    function visitMeal(address player) external view returns (Bestiary.Recipe memory food, uint16 chance) {
+        if (msg.sender != wildlife) {
+            Wildlife.Stage stage = Wildlife(wildlife).encounter(player).stage;
+            if (stage != Wildlife.Stage.Visiting && stage != Wildlife.Stage.Feeding) return (food, 0);
+        }
+        Meal storage m = meals[player];
+        return (m.food, m.chance);
+    }
+
+    function recipe(uint8 species) external view returns (Bestiary.Recipe memory food) {
+        (food,,,) = petRule(species);
+    }
+
+    function payout(uint8 species) external view returns (uint256 price) {
+        (,,,price) = petRule(species);
+    }
 
     struct Held {
         uint256 id;

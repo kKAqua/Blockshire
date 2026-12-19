@@ -13,7 +13,7 @@ import { JsonRpcProvider, ZeroAddress } from 'ethers'
 import { json, catalog, deployRound } from '../scripts/rounds.mjs'
 import {
   metadata,
-  requireRc3Catalog,
+  requireRc4Catalog, farmRule, validateFarmRule, farmStats, farmChange, itemChange, petChange,
   pathOf,
   validatePlan,
   cropCare,
@@ -31,7 +31,7 @@ import {
   zeros,
   units,
 } from './model.mjs'
-import { openRound } from './chain.mjs'
+import { openRound, readFarmRules, readItemRules } from './chain.mjs'
 const sample = () => ({
   plan: json('config/genesis.example.json'),
   rows: json('admin/catalog.json').map(([collection, id, category, name, zh]) => ({
@@ -139,7 +139,7 @@ test(
     const admin = await p.getSigner(0),
       guest = await p.getSigner(1)
     const genesis = json('config/genesis.dashboard.json')
-    const m = await deployRound(admin, 'local', 'ver-003-rc3', { root, genesis, speed: 10 })
+    const m = await deployRound(admin, 'local', 'ver-003-rc4', { root, genesis, speed: 10 })
     const data = {
       ...sample(),
       abi: Object.fromEntries(Object.entries(catalog(true)).map(([name, a]) => [name, a.abi])),
@@ -162,6 +162,9 @@ test(
     )
     await assert.rejects(user.prepare({ target: 'NpcBoard', method: 'removeNpc', args: [1] }), /权限/)
     await assert.rejects(user.prepare({ target: 'RoundPolicy', method: 'setPaused', args: [4, true] }), /权限/)
+    await assert.rejects(user.prepare({target:'FarmBalance',method:'setCropRule',args:[]}),/权限/)
+    await assert.rejects(user.prepare({target:'TalentLogic',method:'setMaterialCost',args:[]}),/权限/)
+    await assert.rejects(user.prepare({target:'Habitat',method:'setPetRule',args:[]}),/权限/)
     user.close()
     who = admin.address
     const x = await openRound(wallet, data, m, who)
@@ -211,6 +214,34 @@ test(
         review = await x.prepare(op)
       await x.send(op, review)
     }
+    const crop = farmChange(x.state,true,0,{...farmRule(x.state,true,0),seedCost:7,water:2})
+    const breed = farmChange(x.state,false,0,{...farmRule(x.state,false,0),units:2})
+    await write('FarmBalance',crop.method,...crop.args)
+    await assert.rejects(x.prepare({target:'FarmBalance',...breed}),/已被更新/)
+    const updated = await x.reload()
+    assert.equal(updated.plan.crops[0].seedCost,7)
+    assert.equal(updated.cropWater[0],2)
+    assert.equal(x.manifest.genesis.crops[0].seedCost,5)
+    const fresh = farmChange(updated,false,0,{...farmRule(updated,false,0),units:2})
+    await write('FarmBalance',fresh.method,...fresh.args)
+    await write('TalentLogic','setDurability',7006,80,0)
+    await assert.rejects(x.prepare({target:'TalentLogic',method:'setMaterialCost',args:[4000,0,0]}),/已被更新/)
+    await write('TalentLogic','setEffectBps',7002,900,1)
+    await write('TalentLogic','setFill',7002,200,6,2)
+    await write('TalentLogic','setMaterialCost',4001,3,3)
+    const pet=petChange(x.state,5,{...x.state.petRules[5],chance:800,price:60000})
+    await write('Habitat',pet.method,...pet.args)
+    await assert.rejects(x.prepare({target:'Habitat',...pet}),/已被更新/)
+    const liveRules=await x.reload()
+    assert.equal(liveRules.petRules[5].chance,800)
+    assert.equal(liveRules.petRules[5].price,60000)
+    assert.equal(liveRules.history.filter(e=>e.event==='PetRuleChanged').length,1)
+    assert.equal(liveRules.plan.wateringBps,900)
+    assert.equal(liveRules.breedUnits[0],2)
+    assert.equal(liveRules.plan.can.uses,6)
+    assert.equal(liveRules.durability[7006],80)
+    assert.equal(liveRules.materialCost[4001],3)
+    assert.equal(liveRules.history.filter(e=>['FarmBalance','TalentLogic'].includes(e.contract)).length,6)
     const old = { block: x.state.block, target: 'NpcBoard' }
     assert.equal(x.state.npcCount, 3)
     assert.equal(x.state.questBudget.globalLimit, seed(5000))
@@ -327,6 +358,7 @@ test('Genesis draft validation also rejects an impossible climate, feed cycle an
     (p) => (p.crops[0].waterDays = 9),
     (p) => (p.breeds[0].blocks = 0),
     (p) => (p.can.costBps = 201),
+    (p) => (p.can.uses = 2),
   ]) {
     const other = structuredClone(plan)
     change(other)
@@ -421,8 +453,8 @@ test('dashboard restores all original talents and documents each of the 95 desig
   assert.deepEqual(draft, data.original)
   assert.deepEqual(
     presetRows(s, 0).map((r) => mechanics(s, r).value),
-    ['增加 20% 作物进度', '缩短 20% 生产周期', '取水 1% · 可浇 3 格土地', '取水 1.5% · 可补满 1 个水槽',
-      '开拓农田 · 100 点耐久', '解锁牧栏 · 一次性', '收获与清理 · 100 点耐久'],
+    ['增加 20% 作物进度', '缩短 20% 生产周期', '取水 1% · 可装 3 份水', '取水 1.5% · 可补满 1 个水槽',
+      '开拓农田 · 100 点耐久', '解锁牧栏 · 1 点耐久', '收获与清理 · 100 点耐久'],
   )
   assert.equal(mechanics(s, s.rows[10]).value, '工具损耗 −20%')
   const kael = s.rows[2]
@@ -482,7 +514,7 @@ test('all 95 catalog IDs and paths agree, all care and tool files reproduce thei
   const { assetPath } = await import('../../../scripts/asset-paths-v3.mjs')
   const index = json('../../nft/ver-003/index.json')
   const s = draftPreview(sample())
-  assert.equal(index.release,'ver-003-rc3')
+  assert.equal(index.release,'ver-003-rc4')
   const artwork = json('../../nft/ver-003/manifest.json')
   assert.equal(artwork.release,index.release)
   for (const id of [7004,7005,7006]) {
@@ -523,12 +555,14 @@ test('all 95 catalog IDs and paths agree, all care and tool files reproduce thei
     assert.equal(new Set(doc.attributes.map(a=>a.trait_type)).size,doc.attributes.length)
     assert.deepEqual((await metadata(s,r,doc)).diff,[],name)
     if (r.c === 4) {
+      assert.equal(attrs['Water per plot'],s.cropWater[id-3000])
       assert.equal(attrs['Harvest and cleanup tool'],'Sickle #7006')
       assert.equal(attrs['Sickle wear per plot'],1)
       assert.equal(attrs['Dead crop yield (units)'],0)
     }
     if (r.c === 6) {
       const cost=s.plan.breeds[id-5000].cost
+      assert.equal(attrs['Base production (units)'],s.breedUnits[id-5000])
       assert.equal(attrs['Disposal fee (SEED)'],Math.min(10,Math.max(2,Math.floor(cost*5/100))))
       assert.equal(attrs['Dead animals'],'Occupy a slot until paid removal')
       assert.equal(attrs['Feed interval (blocks)'],undefined)
@@ -563,15 +597,136 @@ test('prices and UTC caps follow the selected plan with independent tool prices'
   assert.equal(wheat.price.sale,seed(246))
 })
 
-test('RC3 checks the livestock ABI even when the previous release has the same designs',()=>{
-  const rows=sample().rows
-  const fee='function disposalFee(uint8 animal) view returns (uint256)'
-  const clear='function clearDeadAnimalAt(uint8 slot,uint8 position,uint256 expectedFee)'
-  const abi={Wildlife:[fee,clear]}
-  assert.doesNotThrow(()=>requireRc3Catalog({abi,rows}))
-  for (const Wildlife of [[],[fee],[clear],[fee,'function clearDeadAnimalAt(uint8,uint8)']])
-    assert.throws(()=>requireRc3Catalog({abi:{Wildlife},rows}),/RC3/)
-  assert.throws(()=>requireRc3Catalog({abi,rows:rows.filter(r=>r.id!==7006)}),/RC3/)
+const balancesAbi = {
+  Habitat: ['function petRevision() view returns (uint64)',
+    'function petRule(uint8) view returns ((uint8,uint8,uint8,uint8),uint16,uint16,uint256)',
+    'function setPetRule(uint8,(uint8,uint8,uint8,uint8),uint16,uint16,uint256,uint64)'],
+  Wildlife: ['function disposalFee(uint8) view returns (uint256)','function clearDeadAnimalAt(uint8,uint8,uint256)'],
+  FarmBalance: [
+    'function balanceRevision() view returns (uint64)',
+    'function cropRule(uint8) view returns ((uint32,uint16,uint16,uint8,uint8,uint8,uint8),uint8)',
+    'function breedRule(uint8) view returns ((uint16,uint16,uint8,uint8,uint8,uint8,uint8,uint8),uint16,uint8)',
+    'function setCropRule(uint8,(uint32,uint16,uint16,uint8,uint8,uint8,uint8),uint8,uint64)',
+    'function setBreedRule(uint8,(uint16,uint16,uint8,uint8,uint8,uint8,uint8,uint8),uint16,uint8,uint64)',
+  ],
+  TalentLogic: [
+    'function itemRevision() view returns (uint64)','function effectBps(uint256) view returns (uint16)',
+    'function fill(uint256) view returns (uint16,uint8)','function durability(uint256) view returns (uint32)',
+    'function materialCost(uint256) view returns (uint16)','function setEffectBps(uint256,uint16,uint64)',
+    'function setFill(uint256,uint16,uint8,uint64)','function setDurability(uint256,uint32,uint64)',
+    'function setMaterialCost(uint256,uint16,uint64)',
+  ],
+}
+
+test('RC4 refuses stale catalogs without the full balance, item and livestock methods',()=>{
+  const rows=sample().rows, abi=balancesAbi
+  assert.doesNotThrow(()=>requireRc4Catalog({abi,rows}))
+  for (const [key, methods] of Object.entries(abi))
+    for (const missing of methods)
+      assert.throws(()=>requireRc4Catalog({abi:{...abi,[key]:methods.filter(f=>f!==missing)},rows}),/RC4/)
+  assert.throws(()=>requireRc4Catalog({abi,rows:rows.filter(r=>r.id!==7006)}),/RC4/)
+})
+
+test('farm rules retain the Genesis record, validate all 27 defaults, pin revisions and protect habitats',()=>{
+  const data=sample(),s=draftPreview(data)
+  const original=structuredClone(data.plan)
+  for (const crop of [true,false]) for(let i=0;i<(crop?16:11);i++) {
+    const x=farmRule(s,crop,i)
+    validateFarmRule(crop,x,x,s.plan.can.uses)
+    assert.throws(()=>farmChange(s,crop,i,x),/没有变化/)
+  }
+  const wheat=farmRule(s,true,0)
+  assert.deepEqual(farmStats(true,wheat)[0], {duration:'6:00',care:'1:30'})
+  assert.equal(farmStats(false,farmRule(s,false,10))[2].care,'77.1%')
+  const chicken=farmRule(s,false,0)
+  const change=farmChange(s,true,0,{...wheat,seedCost:10,units:3,water:3})
+  const old=farmChange(s,false,0,{...chicken,units:2})
+  applyDemo(s,change)
+  assert.equal(s.plan.crops[0].seedCost,10)
+  assert.equal(s.cropWater[0],3)
+  assert.equal(s.plan.crops[0].water,undefined)
+  assert.throws(()=>applyDemo(s,old),/版本/)
+  const next=farmChange(s,false,0,{...chicken,units:2,thirst:17})
+  applyDemo(s,next)
+  assert.equal(s.breedUnits[0],2)
+  assert.equal(s.plan.thirst[0],17)
+  assert.equal(s.balanceRevision,'2')
+  assert.deepEqual(data.plan,original)
+  for(const patch of [{water:4},{water:0},{coast:0},{buyback:123},{units:0},{units:256},{baseBlocks:100},{seedCost:4}])
+    assert.throws(()=>farmChange(s,true,0,{...wheat,...patch}))
+  for(const patch of [{units:21},{food:16},{amount:0},{thirst:7},{thirst:500},{feedHours:1},{blocks:900}])
+    assert.throws(()=>farmChange(s,false,0,{...chicken,...patch}))
+  const ice=farmRule(s,true,14)
+  assert.throws(()=>farmChange(s,true,14,{...ice,plains:8}),/适用地区/)
+})
+
+test('item rules have an independent version and update effects, durability, fills and recipe previews',async()=>{
+  const data=sample(),s=draftPreview(data)
+  const original=structuredClone(data.plan)
+  const bump=(method,id,...values)=>itemChange(s,method,id,values)
+  const stale=bump('setDurability',7006,90)
+  applyDemo(s,bump('setEffectBps',7002,0))
+  assert.equal(s.plan.wateringBps,0)
+  assert.throws(()=>applyDemo(s,stale),/版本/)
+  applyDemo(s,bump('setFill',7002,200,6))
+  assert.deepEqual(s.plan.can,{costBps:200,uses:6})
+  applyDemo(s,bump('setDurability',7006,80))
+  assert.equal(s.durability[7006],80)
+  applyDemo(s,bump('setMaterialCost',4000,0))
+  applyDemo(s,bump('setMaterialCost',4001,3))
+  const feed=s.rows.find(r=>r.key==='10-1-7001')
+  const {doc}=await metadata(s,feed,{attributes:[]})
+  assert.equal(doc.attributes.find(a=>a.trait_type==='Recipe').value,'3 x Farm #4001 or 1 x Farm #4004')
+  assert.ok(mechanics(s,feed).facts.some(([k,v])=>k==='合成配方' && v.includes('胡萝卜 × 3')))
+  assert.equal(s.balanceRevision,'0')
+  assert.equal(s.itemRevision,'5')
+  assert.deepEqual(data.plan,original)
+  for(const args of [
+    ['setEffectBps',7001,10000],['setEffectBps',7003,0],['setFill',7002,100,2],
+    ['setFill',7002,100,7],['setFill',7003,100,11],['setDurability',7004,54],
+    ['setDurability',7005,0],['setMaterialCost',5001,3],['setMaterialCost',4001,-1],
+  ]) assert.throws(()=>bump(...args))
+})
+
+test('each species has independent live terms and protects its food combination and legacy quote',()=>{
+  const s=draftPreview(sample())
+  const pet=s.rows.find(r=>r.key==='3-1-5')
+  assert.equal(s.petRules[5].extra,14)
+  const edit=petChange(s,5,{...s.petRules[5],chance:750,window:155,price:60000})
+  assert.equal(edit.args[4],seed(60000))
+  applyDemo(s,edit)
+  assert.equal(s.petRevision,'1')
+  assert.equal(s.petRules[10].chance,500)
+  assert.match(JSON.stringify(mechanics(s,pet)),/7.5%/)
+  assert.throws(()=>applyDemo(s,edit),/版本/)
+  for(const patch of [{crop:14},{extra:15},{price:0},{price:1.5},{window:65536},{chance:10001},{units:0}])
+    assert.throws(()=>petChange(s,5,{...s.petRules[5],...patch}))
+})
+
+test('pinned operating reads include every rule, reject failures and never change launch values',async()=>{
+  const data=sample(), s=initial(data), at={blockTag:879}
+  const pin=(tag,v)=>{assert.equal(tag,at);return v}
+  const farm={
+    balanceRevision:t=>pin(t,9n),
+    cropRule:(i,t)=>pin(t,[{...data.plan.crops[i],seedCost:123n},2n]),
+    breedRule:(i,t)=>pin(t,[data.plan.breeds[i],19n,2n]),
+  }
+  const items={
+    itemRevision:t=>pin(t,7n),effectBps:(id,t)=>pin(t,400n),fill:(id,t)=>pin(t,[200n,3n]),
+    durability:(id,t)=>pin(t,50n),materialCost:(id,t)=>pin(t,4n),
+  }
+  await Promise.all([readFarmRules(s,farm,at),readItemRules(s,items,at)])
+  assert.equal(s.balanceRevision,'9')
+  assert.equal(s.itemRevision,'7')
+  assert.ok(s.plan.crops.every(x=>x.seedCost===123))
+  assert.equal(data.plan.crops[0].seedCost,5)
+  assert.equal(s.plan.thirst[10],19)
+  assert.equal(s.breedUnits[10],2)
+  assert.equal(s.plan.wateringBps,400)
+  assert.equal(s.durability[7006],50)
+  assert.equal(s.materialCost[6010],4)
+  assert.equal(Object.keys(s.materialCost).length,27)
+  await assert.rejects(readFarmRules(s,{...farm,breedRule:()=>{throw Error('read failure')}},at),/read failure/)
 })
 
 test('disposal follows the configured breed cost, including rounding and limits, without using shop prices',async()=>{

@@ -38,13 +38,15 @@ abstract contract AssetRegistry is Ownable2Step, ReentrancyGuard {
         Climate climate;
     }
 
-    IAdmission public immutable admission;
-    GenesisPlan public immutable plan;
-    AttributeRegistry public immutable attributes;
-    IGameEngine public immutable engine;
-    GenesisCharacters public immutable characters;
-    PropertyCollection public immutable houses;
-    PropertyCollection public immutable farms;
+    // These links are assigned only in the constructor. Storage avoids embedding
+    // each repeated 32-byte address in the deployed Homestead bytecode.
+    IAdmission public admission;
+    GenesisPlan public plan;
+    AttributeRegistry public attributes;
+    IGameEngine public engine;
+    GenesisCharacters public characters;
+    PropertyCollection public houses;
+    PropertyCollection public farms;
     mapping(Kind => uint256) public nextPropertyId;
     mapping(Kind => mapping(uint256 => Property)) public propertyInfo;
 

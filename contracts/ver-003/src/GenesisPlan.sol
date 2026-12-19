@@ -115,7 +115,7 @@ contract GenesisPlan {
         }
         draft.thirst = p.thirst;
         if (
-            p.fertilizerBps > 10000 || p.feedBps >= 10000 || p.wateringBps > 10000 || !_valid(p.can)
+            p.fertilizerBps > 10000 || p.feedBps >= 10000 || p.wateringBps > 10000 || p.can.uses < 3 || !_valid(p.can)
                 || !_valid(p.bucket)
         ) revert InvalidPlan();
         draft.fertilizerBps = p.fertilizerBps;

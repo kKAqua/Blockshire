@@ -19,6 +19,7 @@ const context=(patch={})=>{
     return fn(...args)
   }
   const c={
+    TalentLogic:{durability:check(id=>id===7005?state.hammerLimit??1n:state.hoeLimit??100n)},
     Workshop:{
       unlockedPlots:check(()=>BigInt(state.plot)),unlockedPens:check(()=>BigInt(state.pen)),
       expansionCost:check((pen,i)=>[cost(pen,i),wear(pen,i)]),
@@ -120,10 +121,10 @@ test('tools appear in Collection by current ownership, with independent durabili
   assert.equal(albumOwns({collection:'Items',id:7005},state),false)
   state.items[6]=1n
   assert.equal(albumOwns({collection:'Items',id:7006},state),true)
-  assert.equal(toolStatus({id:7006,wear:99n}),'1 / 100 durability')
-  assert.equal(toolStatus({id:7005,wear:0n}),'1 / 1 durability')
-  assert.equal(toolStatus({id:7004,wear:95n}),'5 / 100 durability')
-  assert.match(toolStatus({id:7002,wear:20000n,uses:3n}),/^98 \/ 100/)
+  assert.equal(toolStatus({id:7006,limit:100n,wear:99n}),'1 / 100 durability')
+  assert.equal(toolStatus({id:7005,limit:1n,wear:0n}),'1 / 1 durability')
+  assert.equal(toolStatus({id:7004,limit:100n,wear:95n}),'5 / 100 durability')
+  assert.match(toolStatus({id:7002,limit:100n,wear:20000n,uses:3n}),/^98 \/ 100/)
 })
 test('10× game days and rainy quests require a living growing crop and an uncredited day',async()=>{
   assert.equal(realSeconds(900n),180)
@@ -161,7 +162,7 @@ test('Workshop groups free claims, shows the correct gear and quotes one replace
   globalThis.document={createElement:make,createDocumentFragment:()=>make('fragment')}
   const host=make('main'),npc={id:2n,name:'Workshop',categories:0xff00n,actions:1n,enabled:true}
   const rows=['Watering can','Bucket','Hoe','Hammer','Sickle'].map((name,i)=>({collection:'Items',name,id:7002+i,image:name+'.svg'}))
-  const tools=rows.map(({id},i)=>({id,price:[20n,20n,120n,80n,20n][i]*unit,version:3n,claimed:false,held:0n,wear:0n,uses:0n}))
+  const tools=rows.map(({id},i)=>({id,price:[20n,20n,120n,80n,20n][i]*unit,version:3n,limit:id===7005?1n:100n,claimed:false,held:0n,wear:0n,uses:0n}))
   const state={playing:true,active:true,npcs:[npc],offers:[],tasks:[],tools,day:0n,allowance:0n,balance:1000n*unit}
   const sent=[],ctx={state,rows,section:'npc',detail:{site:'market',npcId:2},send:p=>sent.push(p),a:{Workshop:'shop'}}
   const control=text=>host.all().find(b=>b.tag==='button'&&b.textContent===text)
@@ -192,4 +193,16 @@ test('Workshop groups free claims, shows the correct gear and quotes one replace
   await control('Buy · 20 SEED').onclick()
   assert.deepEqual(sent[4].steps,[{target:'Seed',method:'approve',args:['shop',20n*unit]},
     {target:'Workshop',method:'buyToolAt',args:[2n,7006,20n*unit,3n]}])
+})
+
+test('expansion revisits the current full tool life and allows a last point after a cap cut',async()=>{
+  const ctx=context({hammerLimit:5n,hoeLimit:55n,hoes:[99n,51n]})
+  const q=await expansionQuote(ctx,false,1)
+  assert.equal(q.available,5n)
+  assert.equal(q.count,2)
+  const quote=await expansionQuote(ctx,true,0)
+  const plan=await planExpansion(ctx,quote)
+  assert.match(plan.summary,/use 1 hammer durability/)
+  ctx.state.hammerLimit=1n
+  await assert.rejects(plan.validate(),/changed/)
 })

@@ -1,6 +1,6 @@
 import { Contract, ContractFactory, Interface, keccak256, ZeroAddress } from 'ethers'
 
-export const releaseTag = 'ver-003-rc3'
+export const releaseTag = 'ver-003-rc4'
 // The wallet creates only these seven contracts. All other linked modules
 // are reached through their public interfaces, including the existing wrapper.
 export const publicCreations = Object.freeze({
@@ -16,23 +16,56 @@ export function deploymentCode(artifacts,tag) {
   return Object.fromEntries(Object.entries(artifacts).map(([name,artifact])=>
     [name,tag===releaseTag && !Object.hasOwn(publicCreations,name)?'0x':artifact.bytecode.object]))
 }
-export const previousTags = Object.freeze(['ver-003-rc2','ver-003-rc1'])
+export const previousTags = Object.freeze(['ver-003-rc3','ver-003-rc2','ver-003-rc1'])
 export function checkDeploymentTag(tag) {
   if(previousTags.includes(tag)) {
     const edition=tag.slice(-3).toUpperCase()
-    throw Error(edition+' 进度只能在 '+edition+' 续部署页核对。请勿在 RC3 重发原交易。')
+    throw Error(edition+' 进度只能在 '+edition+' 续部署页核对。请勿在 RC4 重发原交易。')
   }
 }
-export function checkReleaseInterface(tag,workshop,wildlife) {
+export function checkReleaseInterface(tag,modules) {
   checkDeploymentTag(tag)
   if(tag!==releaseTag) return
-  const method=(abi,name,types)=>abi?.find(e=>e.type==='function' && e.name===name &&
-    e.inputs?.map(arg=>arg.type).join(',')===types)
-  const quote=method(wildlife,'disposalFee','uint8')
-  check(method(workshop,'spendSickle','address') && quote?.stateMutability==='view' &&
-    quote.outputs?.length===1 && quote.outputs[0].type==='uint256' &&
-    method(wildlife,'clearDeadAnimalAt','uint8,uint8,uint256')?.stateMutability==='nonpayable',
-    'RC3 缺少镰刀或牧场清理接口，请重新构建部署包。')
+  // Check the signed argument order and read shapes before a wallet is used.
+  // Browser data contains ABI arrays, the CLI passes compiler artifacts.
+  const types=args=>args?.map(p=>(p.type==='tuple'||p.baseType==='tuple')?'('+types(p.components)+')':p.type).join(',')
+  function requireMethod(name,method,inputs,outputs='') {
+    const abi=modules[name]?.abi ?? modules[name]
+    const mutability=outputs?'view':'nonpayable'
+    const valid=abi?.some(e=>e.type==='function' && e.name===method &&
+      e.stateMutability===mutability && types(e.inputs)===inputs && types(e.outputs)===outputs)
+    check(valid,'RC4 缺少或不兼容的接口 '+name+'.'+method+'，请重新构建部署包。')
+  }
+  requireMethod('Workshop','spendSickle','address')
+  requireMethod('Workshop','craftAtCost','uint256,uint256,uint256')
+  requireMethod('Wildlife','disposalFee','uint8','uint256')
+  requireMethod('Wildlife','clearDeadAnimalAt','uint8,uint8,uint256')
+  requireMethod('Workshop','penRules','address,uint8','uint32,uint16,uint8,uint8,uint8,uint8')
+  requireMethod('Homestead','buyAtPrice','uint256,uint256,uint256')
+  requireMethod('Wildlife','buyAnimalAtPrice','uint8,uint256')
+  requireMethod('Homestead','balanceRules','','address')
+  requireMethod('FarmBalance','home','','address')
+  requireMethod('FarmBalance','balanceRevision','','uint64')
+  const crop='(uint32,uint16,uint16,uint8,uint8,uint8,uint8)'
+  const breed='(uint16,uint16,uint8,uint8,uint8,uint8,uint8,uint8)'
+  requireMethod('FarmBalance','cropRule','uint8',crop+',uint8')
+  requireMethod('FarmBalance','breedRule','uint8',breed+',uint16,uint8')
+  requireMethod('FarmBalance','setCropRule','uint8,'+crop+',uint8,uint64')
+  requireMethod('FarmBalance','setBreedRule','uint8,'+breed+',uint16,uint8,uint64')
+  requireMethod('TalentLogic','itemRevision','','uint64')
+  requireMethod('TalentLogic','effectBps','uint256','uint16')
+  requireMethod('TalentLogic','fill','uint256','uint16,uint8')
+  requireMethod('TalentLogic','durability','uint256','uint32')
+  requireMethod('TalentLogic','materialCost','uint256','uint16')
+  requireMethod('TalentLogic','setEffectBps','uint256,uint16,uint64')
+  requireMethod('TalentLogic','setFill','uint256,uint16,uint8,uint64')
+  requireMethod('TalentLogic','setDurability','uint256,uint32,uint64')
+  requireMethod('TalentLogic','setMaterialCost','uint256,uint16,uint64')
+  const food='(uint8,uint8,uint8,uint8)'
+  requireMethod('Habitat','petRevision','','uint64')
+  requireMethod('Habitat','petRule','uint8',food+',uint16,uint16,uint256')
+  requireMethod('Habitat','setPetRule','uint8,'+food+',uint16,uint16,uint256,uint64')
+  requireMethod('Habitat','visitMeal','address',food+',uint16')
 }
 export function disposalQuote(cost) {
   const fee=BigInt(cost)/20n
@@ -89,7 +122,7 @@ export function fundingPlan(budget,cap) {
   const minimum = cap * 39n // 13 characters, 13 houses, 13 farms
   return {minimum,covered:budget / cap,shortfall:budget < minimum ? minimum - budget : 0n}
 }
-export function genesisInput(abi,genesis) {
+export function genesisInput(abi,genesis,tag) {
   check(genesis,'Choose a Genesis configuration with BLOCKSHIRE_GENESIS')
   // ethers permits extra object keys. Reject a plan produced for a different
   // crop schema before computing its digest or asking for a transaction.
@@ -98,13 +131,14 @@ export function genesisInput(abi,genesis) {
   const legacy = crop.components.some(p=>p.name==='waterDays')
   check(Array.isArray(genesis.crops) && genesis.crops.length===16 &&
     genesis.crops.every(c=>c && Object.hasOwn(c,'waterDays')===legacy),'Crop configuration and contract version differ')
+  if(tag===releaseTag) check(Number(genesis.can?.uses)>=3,'RC4 水壶容量至少为 3 份，才能浇灌全部作物。')
   const data = iface.encodeFunctionData('prepare',[genesis])
   return {genesis,genesisDigest:keccak256('0x'+data.slice(10))}
 }
 function checkPlan(abi,m) {
-  check(genesisInput(abi,m.genesis).genesisDigest===m.genesisDigest,'Genesis configuration mismatch')
+  check(genesisInput(abi,m.genesis,m.tag).genesisDigest===m.genesisDigest,'Genesis configuration mismatch')
 }
-const managedFiles = { TalentLogic:'TalentLogic', GenesisPlan:'GenesisPlan',TalentBook:'TalentBook', MintController:'MintController', OfficialStore:'OfficialStore',
+const managedFiles = { FarmBalance:'FarmBalance', TalentLogic:'TalentLogic', GenesisPlan:'GenesisPlan',TalentBook:'TalentBook', MintController:'MintController', OfficialStore:'OfficialStore',
   BuybackTreasury:'OfficialStore',TriggerRegistry:'TriggerRegistry', Habitat:'Wildlife',Workshop:'Workshop',
   ItemVault:'MintController',CharacterVault:'MintController',HouseVault:'MintController',FarmVault:'MintController',PetVault:'MintController' }
 const vaults=['CharacterVault','HouseVault','FarmVault','PetVault']
@@ -178,6 +212,7 @@ function oldLinks() {
 async function codeHashes(provider, addresses, legacy = false, prior = false) {
   const result = {}
   const keys = Object.keys(files).filter(k=>addresses.RoundPolicy || !['RoundFactory','WorkshopFactory','RoundPolicy','NpcBoard'].includes(k))
+    .filter(k=>addresses.FarmBalance || k!=='FarmBalance')
     .filter(k=>addresses.TalentLogic || k!=='TalentLogic').filter(k=>addresses.GenesisPlan || !['GenesisPlan','TalentBook'].includes(k)).filter(k=>addresses.MintController || !(k in managedFiles)).filter(n => !prior || !['AttributeRegistry','GameEngine'].includes(n))
   if (!addresses.Items) {
     for (const k of ['Items','Farm','Workshop']) if(keys.includes(k)) keys.splice(keys.indexOf(k),1)
@@ -220,6 +255,14 @@ export async function verifyLive(provider, profile, m, abis) {
     check(tick>=epoch && await home.gameTick(at)===tick && await game.playTime(at)===tick &&
       await board.currentDay(at)===(tick-epoch)/900n,'Game clock mismatch')
   }
+  const hasBalance=abis.Homestead.some(e=>e.type==='function' && e.name==='balanceRules')
+  check(hasBalance===!!a.FarmBalance && hasBalance===!!abis.FarmBalance &&
+    (m.tag!==releaseTag || hasBalance),'Unexpected farm balance layout')
+  if(hasBalance) {
+    checkReleaseInterface(m.tag,abis)
+    check(await contract('Homestead').balanceRules()===a.FarmBalance &&
+      await contract('FarmBalance').home()===a.Homestead,'Wrong farm balance binding')
+  }
   const plans=!!abis.Seed.some(e=>e.name==='plan')
   check(plans===!!a.GenesisPlan && plans===!!a.TalentBook,'Unexpected configuration layout')
   if(plans){
@@ -239,8 +282,14 @@ export async function verifyLive(provider, profile, m, abis) {
     if (m.tag===releaseTag) {
       const {registered}=await reg.edition(9,1)
       check(registered===7n && (await contract('Items').traits(7006)).category===15n,
-        'Ver. 003 RC3 requires seven initial items including Sickle #7006')
-      check(await contract('Wildlife').disposalFee(0)===disposalQuote(m.genesis.breeds[0].cost),
+        'Ver. 003 RC4 requires seven initial items including Sickle #7006')
+      // Operating prices can change after deployment. Compare both readers at
+      // the same block and keep the signed Genesis digest immutable.
+      const at={blockTag:await provider.getBlockNumber()}
+      check(await contract('Habitat').wildlife()===a.Wildlife &&
+        await contract('Habitat').registry()===a.AttributeRegistry,'Wrong habitat binding')
+      const [breed]=await contract('FarmBalance').breedRule(0,at)
+      check(await contract('Wildlife').disposalFee(0,at)===disposalQuote(breed.cost),
         'Unexpected animal disposal fee')
     }
     check(await reg.controller()===a.MintController && await controller.game()===a.Genesis &&
@@ -389,6 +438,7 @@ async function economyAddresses(a,controller,artifacts,provider) {
   for(const [i,name] of vaults.entries())a[name]=await controller.vault(i)
 }
 async function homeAddresses(a, home) {
+  a.FarmBalance=await home.balanceRules()
   a.TalentLogic=await home.talentLogic()
   Object.assign(a,{Farm:await home.farmGoods(),Items:await home.items(),GenesisCharacters:await home.characters(),
     Houses:await home.houses(),Farms:await home.farms()})
@@ -398,7 +448,7 @@ async function homeAddresses(a, home) {
 // Imported addresses are never used to construct a transaction.
 export async function restorePrefix(provider, artifacts, meta, prior, notify=()=>{}) {
   checkDeploymentTag(prior.tag)
-  checkReleaseInterface(meta.tag,artifacts.Workshop?.abi,artifacts.Wildlife?.abi)
+  checkReleaseInterface(meta.tag,artifacts)
   checkPlan(artifacts.GenesisPlan.abi,meta)
   checkSpeed(meta)
   const records=prior.receipts
@@ -466,7 +516,11 @@ export async function restorePrefix(provider, artifacts, meta, prior, notify=()=
   if (relay) check(await relay.roundId()===roundId && await relay.maxFee()===BigInt(maxFeeWei) &&
     await relay.roundFactory()===a.RoundFactory,'Wrong relay round')
   if(game) check(await game.source()===a.RoundRandomness,'Wrong game wiring')
-  if(home) check(await home.admission()===a.Genesis,'Wrong home wiring')
+  if(home) {
+    check(await home.admission()===a.Genesis,'Wrong home wiring')
+    check(await new Contract(a.FarmBalance,artifacts.FarmBalance.abi,provider).home()===a.Homestead,
+      'Wrong farm balance binding')
+  }
   if(a.Wildlife) {
     const pets=new Contract(a.Wildlife,artifacts.Wildlife.abi,provider)
     check(await pets.source()===a.RoundRandomness && await pets.home()===a.Homestead,'Wrong wildlife wiring')
@@ -501,7 +555,7 @@ async function checkRemaining(provider,m,{game,relay,registry,home,plan}) {
 // Shared executor for Anvil, encrypted test keystores and browser wallets.
 // The caller saves each transaction hash before waiting for confirmations.
 export async function deployContracts(signer, artifacts, m, options) {
-  checkReleaseInterface(m.tag,artifacts.Workshop?.abi,artifacts.Wildlife?.abi)
+  checkReleaseInterface(m.tag,artifacts)
   checkPlan(artifacts.GenesisPlan.abi,m)
   checkSpeed(m)
   const provider = signer.provider

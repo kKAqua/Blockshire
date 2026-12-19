@@ -7,8 +7,8 @@ const a={Wildlife:'0x'+'11'.repeat(20)}
 const account='0x'+'22'.repeat(20)
 const rows=[['Farm',5000,'Chicken'],['Farm',6000,'Egg'],['Farm',4000,'Wheat'],['Wildlife',1,'Sprout Slime']]
   .map(([collection,id,name])=>({collection,id:String(id),name,image:'./'+id+'.png'}))
-const genesis={breeds:[{cost:20,blocks:300,food:0,amount:1,plains:8,coast:8,highlands:10,feedHours:24}],
-  thirst:[3],feedBps:2000,bucket:{costBps:2000}}
+const genesis={breeds:[{cost:20,blocks:300,food:0,amount:1,plains:8,coast:8,highlands:10,units:1,thirst:3}],
+  feedBps:2000,bucket:{costBps:2000}}
 const blank=()=>({stage:0n,species:0n,request:0n,deadline:0n,attempts:0n,chance:0n})
 const status=()=>({lastFed:10n,hungry:false,dead:false,units:0n,resolved:false})
 const initial=()=>({
@@ -20,7 +20,9 @@ async function fixture(changes={}) {
   const calls=[]
   const contract=(methods)=>Object.fromEntries(Object.entries(methods).map(([name,fn])=>
     [name,async (...args)=>{calls.push({name,args});return fn(...args)}]))
+  const rule={...genesis.breeds[0],...m.rule}
   const c={
+    FarmBalance:contract({breedRule:()=>[rule,BigInt(rule.thirst),BigInt(rule.units)]}),
     Wildlife:contract({
       cycle:(breed,region)=>{assert.equal(breed,0);assert.equal(region,1);return 240n},
       occupiedPens:()=>m.animal?1n:0n,
@@ -36,17 +38,20 @@ async function fixture(changes={}) {
     Farm:contract({balanceOfBatch:(_,ids)=>ids.map(id=>id===5000?m.held:0n),
       balanceOf:(_,id)=>id===5000?m.held:m.food}),
     Homestead:contract({canPlay:()=>m.playing,gameTick:()=>m.tick,currentWorld:()=>[{},m.weather??0]}),RoundPolicy:contract({paused:index=>index===m.paused}),
-    Habitat:contract({holdings:()=>m.pets}),
-    TalentLogic:contract({encounterBps:()=>2000n}),
-    Workshop:contract({EVAPORATION:()=>42n,TROUGH_CAPACITY:()=>1036800n,usesLeft:()=>m.charges,wellLevel:()=>42000n,
+    Habitat:contract({holdings:()=>m.pets,
+      visitMeal:()=>[m.meal??{crop:0n,units:5n,extra:0n,extraUnits:0n},m.chance??8000n]}),
+    TalentLogic:contract({encounterBps:()=>2000n,effectBps:()=>m.bonus??2000n}),
+    Workshop:contract({
+      penRules:()=>m.penRules??[240n,3n,0n,1n,8n,1n],
+      EVAPORATION:()=>42n,TROUGH_CAPACITY:()=>1036800n,usesLeft:()=>m.charges,wellLevel:()=>42000n,
       trough:(_,s)=>[m.water,m.animal&&s===1&&!m.status.dead?3n:0n]}),
-    GameEngine:contract({tamingChance:()=>8200n}),
+    GameEngine:contract({tamingChance:(_,chance)=>chance+200n}),
     RoundRandomness:contract({vrfId:()=>77n,requests:()=>({consumer:a.Wildlife,state:2n,localId:m.visit.request})}),
   }
   const garden={unlockedPens:m.pens??3,climate:'plains',level:42000n,capacity:43200n,stock:Array(32).fill(m.food)}
-  const state={account,playing:true,journey:{garden,draws:[{},{},{equipped:0n}]},weather:m.weather??0,tools:[{id:7003,held:1n,uses:m.charges}],balance:m.balance}
+  const state={account,gearRules:{feedBps:2000},rules:{breeds:[{...rule}]},playing:true,journey:{garden,draws:[{},{},{equipped:0n}]},weather:m.weather??0,tools:[{id:7003,held:1n,uses:m.charges}],balance:m.balance}
   const at={blockTag:44}
-  const ctx={state,account,a,c,rows,genesis,at,m,calls}
+  const ctx={state,account,a,c,rows,genesis,at,m,calls,rule}
   state.ranch=await readRanch(ctx)
   assert.ok(calls.every(x=>x.args.at(-1)===at),'all snapshot reads use the supplied block')
   return ctx
@@ -69,11 +74,11 @@ test('exact purchase amount, separate housing, no approval for owned livestock',
   const ctx=await fixture()
   const tx=await planPen(ctx,1,2,'buy',0)
   assert.match(tx.summary,/less than the suggested 50 SEED reserve.*still buy/)
-  assert.deepEqual(methods(tx),['Seed.approve','Wildlife.buyAnimal'])
+  assert.deepEqual(methods(tx),['Seed.approve','Wildlife.buyAnimalAtPrice'])
   assert.deepEqual(tx.steps[0].args,[a.Wildlife,20n*unit])
-  assert.deepEqual(tx.steps.at(-1).args,[0])
+  assert.deepEqual(tx.steps.at(-1).args,[0,20n*unit])
   ctx.m.approved=20n*unit
-  assert.deepEqual(methods(await planPen(ctx,1,2,'buy',0)),['Wildlife.buyAnimal'])
+  assert.deepEqual(methods(await planPen(ctx,1,2,'buy',0)),['Wildlife.buyAnimalAtPrice'])
   ctx.m.held=1n
   await assert.rejects(planPen(ctx,1,2,'buy',0))
   assert.deepEqual(methods(await planPen(ctx,1,2,'stable',0)),['Wildlife.stableAnimalAt'])
@@ -165,6 +170,7 @@ test('camp and pen controls render real data, follow preference is scoped to own
   renderRanch(host,{...ctx,section:'pen',detail:{pen:1},send:tx=>sent.push(tx),
     onClock:fn=>{clock=fn},refresh:()=>{refreshes++}})
   const displayed=()=>host.all().map(n=>n.textContent).join(' ')
+  assert.match(displayed(),/Minimum trough level .*2,160 units.*1,728 units/)
   assert.match(displayed(),/Hunger starts after 1m 36s.*dies after 2m 24s/)
   assert.match(displayed(),/Hungry in 1m 20s/)
   clock({tick:485n})
@@ -289,4 +295,52 @@ test('ranch shows a blocked occupied spot until the player can pay the displayed
       assert.deepEqual(methods(sent[0]),['Seed.approve','Wildlife.clearDeadAnimalAt'])
     }
   }
+})
+
+test('pen schedule survives a catalog update while new admissions use the latest terms',async()=>{
+  const ctx=await fixture({animal:true,water:2160n,rule:{blocks:2000,amount:5,thirst:14,units:3,plains:0}})
+  const {ranch}=ctx.state
+  assert.equal(ranch.pens[1].rules.period,240)
+  assert.equal(ranch.pens[1].rules.thirst,3)
+  assert.equal(ranch.breeds[0].thirst,14)
+  const meal=await planPen(ctx,1,2,'feed')
+  assert.match(meal.summary,/Spend 1 × Wheat.*2,160 units/)
+  await meal.validate()
+  ctx.m.held=1n
+  assert.deepEqual(methods(await planPen(ctx,1,0,'stable',0)),['Wildlife.stableAnimalAt'])
+  await assert.rejects(planPen(ctx,0,0,'stable',0),/climate/)
+  ctx.m.penRules=[240n,4n,0n,1n,8n,1n]
+  await assert.rejects(meal.validate(),/rules changed/)
+})
+
+test('wallet review rejects new admission terms and price changes for empty pens',async()=>{
+  const ctx=await fixture()
+  const buy=await planPen(ctx,1,2,'buy',0)
+  await buy.validate()
+  ctx.rule.cost=21
+  await assert.rejects(buy.validate(),/rules changed/)
+  ctx.rule.cost=20
+  ctx.m.held=1n
+  const stable=await planPen(ctx,1,2,'stable',0)
+  await stable.validate()
+  ctx.rule.food=1
+  await assert.rejects(stable.validate(),/rules changed/)
+})
+
+test('visitor arrival meal, effective chance, attempts and both ingredients survive review',async()=>{
+  const meal={crop:0n,units:2n,extra:7n,extraUnits:3n}
+  const visit={...blank(),stage:2n,species:1n,deadline:95n}
+  const ctx=await fixture({visit,meal,chance:6000n})
+  assert.equal(ctx.calls.some(x=>x.name==='recipe'||x.name==='stats'),false)
+  const tx=await planCamp(ctx,'tame')
+  assert.match(tx.summary,/2 × Wheat and 3 × Item #4007.*62%/)
+  await tx.validate()
+  ctx.m.food=2n
+  await assert.rejects(tx.validate(),/meal/)
+  ctx.m.food=5n
+  ctx.m.chance=5000n
+  await assert.rejects(tx.validate(),/visitor changed/)
+  ctx.m.chance=6000n
+  ctx.m.visit.attempts=1n
+  await assert.rejects(tx.validate(),/encounter changed/)
 })

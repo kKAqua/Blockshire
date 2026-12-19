@@ -1,8 +1,8 @@
-# BlockShire Admin · Ver. 003 RC3 独立管理后台
+# BlockShire Admin · Ver. 003 RC4 独立管理后台
 
 [中文白皮书](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#admin-dashboard) · [English guide](#english) · [轮次与签名包](../ROUNDS.md) · [动态天赋](../../ver-002/TALENTS.md) · [世代与商城](../../ver-002/GENERATIONS.md)
 
-后台是独立静态站点。打开页面默认进入沙盒，使用 95 款 Genesis 配置和演示余额。刷新后未保存的修改会丢失。选择「Genesis 配置 → 保存到部署页」可单独保存本机的 Ver. 003 RC3 方案，在部署页载入后需再次核对摘要。已部署游戏继续直接运行在链上，关闭后台不会中断游戏。
+后台是独立静态站点。打开页面默认进入沙盒，使用 95 款 Genesis 配置和演示余额。刷新后未保存的修改会丢失。选择「Genesis 配置 → 保存到部署页」可单独保存本机的 Ver. 003 RC4 方案，在部署页载入后需再次核对摘要。已部署游戏继续直接运行在链上，关闭后台不会中断游戏。
 
 ## Base Sepolia 候选部署
 
@@ -10,7 +10,7 @@ Ver. 003 使用独立的合约地址、部署记录和站点目录。Ver. 002 �
 
 1. 在测试钱包中选择 Base Sepolia（84532）与测试部署账户。该账户将是初始管理员。核对 Genesis 配置、摘要、测试 ETH 预算和单次上限。公开测试部署使用 10×，900 游戏刻约 3 分钟，UTC 预算与实际区块等待不加速。
 2. 预检后共执行 17 个操作。支持原子批量的钱包可将 4 组合并为 4 次请求，完整部署从 17 次降至 11 次请求。钱包实际提示次数由客户端决定。每个操作都要核验结果。
-3. 中断后导入进度，由同一账户核对已完成步骤和链上回执。待确认的请求请先查结果，避免重复提交。完成后保存部署清单与 ABI。后台只接受标签为 `ver-003-rc3` 的完整部署，逐笔核对部署步骤，批次内只允许整组共用同一笔交易和区块。
+3. 中断后导入进度，由同一账户核对已完成步骤和链上回执。待确认的请求请先查结果，避免重复提交。完成后保存部署清单与 ABI。后台只接受标签为 `ver-003-rc4` 的完整部署，逐笔核对部署步骤，批次内只允许整组共用同一笔交易和区块。
 4. 用「连接钱包」导入完成的部署清单。核验代码、合约关系和配置摘要后，再绑定玩家客户端并发布至独立目录。已发布站点可用「使用已发布轮次」加载站点的公开清单。普通玩家只需在游戏中连接钱包。
 
 ### 构建公开测试入口
@@ -32,7 +32,7 @@ node scripts/public-kit.mjs deployments/admin/deploy
 
 - [后台建议配置](../config/genesis.dashboard.json)是沙盒和部署草稿的默认值。13 位角色均使用原定天赋，另给房屋和农场提供六项建议值。
 - [原始示例](../config/genesis.example.json)将房屋和农场的天赋留空，13 位角色和作物标签与建议版一致，供原测试、素材快照和本地命令行默认配置使用。可在「Genesis 配置」切换预设并试用。
-- 工具箱的定稿图片可复用。Ver. 003 RC3 的本地草稿和完成部署记录分别保存于 `blockshire:ver-003-rc3:draft:v1` 和 `blockshire:ver-003-rc3:completed:v1`。载入草稿优先读取本地摘要，缺失时仅检查工具箱的 `admin:ver-003-rc3`。RC1 和 RC2 数据独立保留。尚未保存对应草稿时可用 JSON 导入。「导出建议配置」下载完整预设。「Genesis 配置 → 导出配置」保存当前部署草稿。天赋管理里的单项操作仅修改当前沙盒或选定轮次，不覆盖部署草稿。
+- 工具箱的定稿图片可复用。Ver. 003 RC4 的本地草稿和完成部署记录分别保存于 `blockshire:ver-003-rc4:draft:v1` 和 `blockshire:ver-003-rc4:completed:v1`。载入草稿优先读取本地摘要，缺失时仅检查工具箱的 `admin:ver-003-rc4`。RC1、RC2 和 RC3 数据独立保留。尚未保存对应草稿时可用 JSON 导入。「导出建议配置」下载完整预设。「Genesis 配置 → 导出配置」保存当前部署草稿。天赋管理里的单项操作仅修改当前沙盒或选定轮次，不覆盖部署草稿。
 - 将 BLOCKSHIRE_GENESIS 指向 config/genesis.dashboard.json 即可把整套建议值用于新轮次。已部署的轮次始终使用各自链上的配置。公开铸造、商城报价、回购开关、发行额度和合法来源没有因加载预设而改变。
 
 「Genesis 配置」中可为 34 款角色、房屋、农场和宠物编辑条件天赋，在种子页选择作物标签。后代先登记款式，在「天赋管理」增删单项，再开放铸造。支持已发行资产、跨代种族继承与单款覆盖。使用本版本的部署清单及 ABI，旧草稿需补齐 special 和 cropTags。参见[效果 ID、时点与限制](../../ver-002/TALENTS.md)。
@@ -70,10 +70,28 @@ npm run admin:serve
 ## 从草稿到开放
 
 1. 在「Genesis 配置」调整角色、房屋、农场、宠物、作物、动物和工具。天赋用基点表示，100 基点为 1%。导入时校验字段、定长数组、整数范围、生产周期和水量。沙盒试用会重置模拟记录。
-2. 导出 genesis.json，并记录页面上的配置摘要。它等于 Solidity 的 `keccak256(abi.encode(plan))`。用 [部署流程](../ROUNDS.md#按指定地址制作本地签名包) 创建独立新轮次，制作签名包前把环境变量 `BLOCKSHIRE_GENESIS` 设为此文件路径。部署钱包在准备和确认两个步骤锁定初值。定稿后，后台只能复制配置用于下一轮。
-3. 本地联调可先启动 `npm run chain`。在另一终端使用 `BLOCKSHIRE_GENESIS=/path/to/genesis.json npm run round -- deploy local ver-003-rc3`，并选用该轮的 `deployments/31337/ver-003-rc3/manifest.json`。本地测试请使用独立输出目录。
-4. 用支持 EIP-6963 或注入钱包的浏览器打开后台，选择「连接钱包」。从独立可信的部署记录核对链、轮次、合约地址与摘要。导入完成部署的 manifest.json。仅接受 RC3 的完整部署清单。RC1 和 RC2 的进度、部署和本地草稿均单独保留，不自动载入。仅支持 Anvil 31337 和 Base Sepolia 84532。
+2. 导出 genesis.json，并记录页面上的配置摘要。它等于 Solidity 的 `keccak256(abi.encode(plan))`。用 [部署流程](../ROUNDS.md#按指定地址制作本地签名包) 创建独立新轮次，制作签名包前把环境变量 `BLOCKSHIRE_GENESIS` 设为此文件路径。部署钱包在准备和确认两个步骤锁定初值。初始摘要在定稿后锁定。运营期请到「游戏参数」调整，不会改写部署记录或本机草稿。
+3. 本地联调可先启动 `npm run chain`。在另一终端使用 `BLOCKSHIRE_GENESIS=/path/to/genesis.json npm run round -- deploy local ver-003-rc4`，并选用该轮的 `deployments/31337/ver-003-rc4/manifest.json`。本地测试请使用独立输出目录。
+4. 用支持 EIP-6963 或注入钱包的浏览器打开后台，选择「连接钱包」。从独立可信的部署记录核对链、轮次、合约地址与摘要。导入完成部署的 manifest.json。仅接受 RC4 的完整部署清单。RC1、RC2 和 RC3 的进度、部署和本地草稿均单独保留，不自动载入。仅支持 Anvil 31337 和 Base Sepolia 84532。
 5. 查看区块号和权限。链上模式按区块读取状态，从创建收据开始索引本轮事件，长历史需要支持历史状态及日志查询的 RPC。按「刷新」重新同步。若换账户、切链或断开钱包，页面退出链上模式。
+
+## 游戏参数
+
+从[运营后台的游戏参数页](https://kkaqua.github.io/Blockshire/ver-003/#farm)检查当前值。入口按加载模式区分本地沙盒与链上数据。要修改已部署的游戏，先连接 Homestead 所有者钱包，再载入 RC4 的完整部署清单。其他钱包可查看参数。
+
+| 选项卡 | 可修改的属性 | 生效范围 |
+|---|---|---|
+| 作物 | 16 种种子的价格、基础周期、产量、地区系数与每次手浇的 1–3 份水 | 购价即时生效。播种时锁定本茬的生长与用水规则 |
+| 动物 | 11 种动物的购价、基础周期、地区系数、饲料作物与份数、产量和每刻耗水 | 购价与关联清理费即时生效。空栏首次入栏时锁定规则，补入同栏的动物沿用，清空后重新读取 |
+| 道具 | 肥料效果、饲料加速、首次浇水加成、水壶和水桶的容量及取水比例、五种工具的耐久 | 从后续操作开始使用新参数。已装水量保留，低于新上限时可补足。已有磨损超过新上限的工具保留最后 1 点 |
+| 合成配方 | 16 种作物换饲料、11 种畜产品换肥料的各项原料数量 | 设为 0 关闭对应配方。已合成的道具不受影响 |
+| 宠物 | 15 个物种的驯服材料、数量、来访期限、基础驯服率和旧版回收价 | 来访时锁定食材、期限和基础概率。当前服的实际回购仍在官方商城管理 |
+
+1. 选择品种与参数。农牧页面会列出现实时间下的周期、建议浇水间隔或普通喂食所需最低水位。每 900 游戏刻为游戏日，10× 时长约 3 分钟。地区系数 10 表示原时长，0 表示该品种不适用，线上不能切换适用地区。
+2. 点击「预览更改」，复核当前值、新值、作用范围、版本与目标合约。后台读取同一区块的参数，提交前核对权限和版本，再执行交易模拟及费用估算。确认一次只更新一个品种或一项道具规则。
+3. 若另一管理员操作先确认，旧参数版本写入会失败。重新刷新后再编辑。成功后可在「操作记录 → 游戏参数」核对交易哈希和事件详情。
+
+作物与动物共用 FarmBalance 的版本。道具和配方共用 TalentLogic 的版本。宠物来访参数单独由 Habitat 管理。已发行角色、房屋、农场和宠物的属性加成在「天赋管理」调整，正式回购价和限额在「官方商城」调整。导出元数据只生成当前快照，修改链上参数不会自动替换已经发布的静态 JSON。
 
 ## 玩家任务板
 
@@ -102,6 +120,9 @@ npm run admin:serve
 
 | 接口 | 复核内容 |
 |---|---|
+| FarmBalance.setCropRule / setBreedRule | 逐品种提交当前农牧版本。运营期调整后适用地区最短周期为 900 刻，满栏单轮需水不超过水槽容量的 80% |
+| TalentLogic.setEffectBps / setFill / setDurability / setMaterialCost | 提交当前道具版本。满装取水量必须能整除容量，水壶可设 3–30 份，水桶可设 1–10 次 |
+| Habitat.setPetRule | 修改单个物种前核对宠物版本，额外食材非零时须与主食材不同 |
 | MintController.issuance / configureChecked | 后代款式的版本、累计铸造、限制、触发器和材料。旧配置版本会回退 |
 | TalentBook.editRaceChecked / editDesignChecked | 修改单项前核对天赋版本。present 为 false 时恢复继承 |
 | OfficialStore.pricing / setPriceChecked | 报价、版本、分类预算与当日用量。旧报价版本不能写入 |
@@ -126,6 +147,6 @@ forge build --sizes
 
 The separate console starts in a disposable sandbox. The default [dashboard plan](../config/genesis.dashboard.json) shares all 13 original character talents and crop tags with the [base plan](../config/genesis.example.json). The six additional presets affect houses and farms. Configure conditional effects for later designs after registration and before opening public minting. From `contracts/ver-003` run the three installation and serving commands above. Only publish the generated deployments/admin directory. By default, the build resolves assets from the current repository. Set `BLOCKSHIRE_ART` to use an alternate checkout.
 
-Review the Genesis draft, export genesis.json and pass it to the existing deployment kit through BLOCKSHIRE_GENESIS. Use the completed manifest from a trusted new Ver. 003 RC3 round. The console checks chain ID, deployed code hashes, contract links and the finalized Genesis digest before indexing events. It supports local Anvil and Base Sepolia. No private key is needed.
+Review the Genesis draft, export genesis.json and pass it to the existing deployment kit through BLOCKSHIRE_GENESIS. Use the completed manifest from a trusted new Ver. 003 RC4 round. The console checks chain ID, deployed code hashes, contract links and the finalized Genesis digest before indexing events. It supports local Anvil and Base Sepolia. No private key is needed.
 
-The Homestead owner manages issuance, talents, stock, recipe vaults and prices. The Genesis owner manages activation and display directories. The Treasury owner controls withdrawals from the main vault. Every write is simulated, reviewed and signed individually. Checked methods enforce the supplied version or prior value on chain. Earlier setters can still change between preflight and inclusion. JSON exports are display snapshots and require separate publication. Existing deployments keep their original interfaces.
+The Homestead owner manages issuance, talents, stock, recipe vaults, prices and the live game settings under #farm. Changes use separate farm, item and pet revisions. Genesis remains the signed launch record. The Genesis owner manages activation and display directories. The Treasury owner controls withdrawals from the main vault. Every write is simulated, reviewed and signed individually. Checked methods enforce the supplied version or prior value on chain. Earlier setters can still change between preflight and inclusion. JSON exports are display snapshots and require separate publication. Existing deployments keep their original interfaces.

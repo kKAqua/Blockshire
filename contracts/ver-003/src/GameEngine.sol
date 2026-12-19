@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
-import {Inventory, Seed, SeedFactory, HOE_DURABILITY, HAMMER_DURABILITY, SICKLE_DURABILITY} from "./GenesisAssets.sol";
+import {Inventory, Seed, SeedFactory} from "./GenesisAssets.sol";
+import {GenesisPlan} from "./GenesisPlan.sol";
 import {FarmRules} from "./FarmRules.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {AttributeRegistry} from "./AttributeRegistry.sol";
@@ -64,7 +65,8 @@ contract GameEngine is IGameEngine {
                 t.variant = id - 3000;
                 // Unplanted seeds show the neutral-climate reference. Each planted
                 // bed uses its own climate-adjusted target for all care thresholds.
-                uint256 base = _home().plan().crop(uint8(t.variant)).baseBlocks;
+                (GenesisPlan.Crop memory crop,) = _home().balanceRules().cropRule(uint8(t.variant));
+                uint256 base = crop.baseBlocks;
                 t.waterCapacity = uint32((base + 3) / 4);
                 t.waterPerBlock = 1;
             } else if (id >= 4000 && id <= 4015) {
@@ -74,7 +76,7 @@ contract GameEngine is IGameEngine {
                 t.category = Traits.Category.Livestock;
                 t.variant = id - 5000;
                 t.waterCapacity = FarmRules.TROUGH_CAPACITY;
-                t.waterPerBlock = _home().plan().thirst(uint8(t.variant));
+                (,t.waterPerBlock,) = _home().balanceRules().breedRule(uint8(t.variant));
             } else if (id >= 6000 && id <= 6010) {
                 t.category = Traits.Category.Product;
                 t.variant = id - 6000;
@@ -84,14 +86,14 @@ contract GameEngine is IGameEngine {
         } else if (id == 7000) {
             t.category = Traits.Category.Fertilizer;
             t.effect = Traits.Effect.FertilizerCredit;
-            t.bonusBps = _home().plan().fertilizerBps();
+            t.bonusBps = _home().talentLogic().effectBps(7000);
         } else if (id == 7001) {
             t.category = Traits.Category.Feed;
             t.effect = Traits.Effect.FeedCredit;
-            t.bonusBps = _home().plan().feedBps();
+            t.bonusBps = _home().talentLogic().effectBps(7001);
         } else if (id == 7002 || id == 7003) {
             t.category = id == 7002 ? Traits.Category.WateringCan : Traits.Category.Bucket;
-            (t.wellCostBps, t.usesPerFill) = _home().plan().fill(id);
+            (t.wellCostBps, t.usesPerFill) = _home().talentLogic().fill(id);
         } else if (id >= 7004 && id <= 7006) {
             t.category = Traits.Category(uint8(Traits.Category.Hoe) + uint8(id - 7004));
         } else {
@@ -105,7 +107,7 @@ contract GameEngine is IGameEngine {
     /// @dev Static design metadata describes capacity, never a holder's live wear.
     function displayAttributes(Traits.Category category, uint32 cap, uint16 rate, uint16 cost, uint8 uses)
         external
-        pure
+        view
         returns (string memory name, string memory resources)
     {
         string[16] memory names = [
@@ -127,13 +129,11 @@ contract GameEngine is IGameEngine {
             "Sickle"
         ];
         name = names[uint8(category)];
-        if (category >= Traits.Category.Hoe) {
-            uint256 durability = category == Traits.Category.Hoe
-                ? HOE_DURABILITY
-                : category == Traits.Category.Hammer ? HAMMER_DURABILITY : SICKLE_DURABILITY;
-            resources = string.concat(',{"trait_type":"Durability","value":', Strings.toString(durability), "}");
-        } else {
-            resources = _resourceAttributes(cap, rate, cost, uses);
+        resources = _resourceAttributes(cap, rate, cost, uses);
+        if (category >= Traits.Category.WateringCan) {
+            uint256 id = 7002 + uint256(uint8(category)) - uint8(Traits.Category.WateringCan);
+            uint256 durability = _home().talentLogic().durability(id);
+            resources = string.concat(resources, ',{"trait_type":"Durability","value":', Strings.toString(durability), "}");
         }
     }
 
@@ -233,8 +233,8 @@ contract GameEngine is IGameEngine {
             petBps = pets * (Traits.BASE + total.amplifier) / Traits.BASE;
         }
         growthBps = Traits.BASE + total.growth + petBps;
-        firstWaterBps = home.plan().wateringBps() * (Traits.BASE + total.water) / Traits.BASE;
-        fertilizerBps = home.plan().fertilizerBps() * (Traits.BASE + total.fertilizer) / Traits.BASE;
+        firstWaterBps = home.talentLogic().effectBps(7002) * (Traits.BASE + total.water) / Traits.BASE;
+        fertilizerBps = home.talentLogic().effectBps(7000) * (Traits.BASE + total.fertilizer) / Traits.BASE;
         if (firstWaterBps > Traits.BASE) firstWaterBps = Traits.BASE;
         if (fertilizerBps > Traits.BASE) fertilizerBps = Traits.BASE;
         tamingMultiplierBps = Traits.BASE + total.taming;

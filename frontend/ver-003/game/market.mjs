@@ -1,10 +1,10 @@
+import {materials,readRecipes} from './balance.mjs?v=003rc4'
 // Player orders use actual token IDs. A pet's species or a character's design
 // selects its artwork only, never the token transferred by a transaction.
 const categories = ['Character','House','Farm','Pet','Seed','Crop','Livestock','Product',
   'Fertilizer','Item','Feed','Watering can','Bucket','Hoe','Hammer','Sickle']
 const collections = ['GenesisCharacters','Houses','Farms','Wildlife','Farm','Items']
 const statuses = ['Unknown','Open','Sold','Cancelled','Expired','Moved','Approval removed']
-const recipes = [6000n,6001n,4000n,4004n]
 const operators = ['Marketplace','OfficialStore']
 const zero = '0x' + '0'.repeat(40)
 const unique = key => key === 'GenesisCharacters' || key === 'Wildlife'
@@ -173,7 +173,7 @@ export async function shopPlan(ctx,shown,count,action) {
 }
 
 async function recipe(ctx,input) {
-  check(recipes.includes(input))
+  check(materials.includes(input))
   const [[output,amount],owned] = await Promise.all([ctx.c.Workshop.recipe(input),held(ctx,'Farm',input)])
   check((output===7000n || output===7001n) && amount>0n)
   return {input,amount,owned,output,category:output===7000n?8:10,
@@ -186,7 +186,7 @@ export async function craftPlan(ctx,npcId,shown) {
     ctx.c.Genesis.requireService(npc,r.category,2)])
   check(playing,'Equip your character, house and farm first.')
   return {title:'Craft '+r.product.name,summary:'Use '+r.amount+' × '+r.material.name+' to make 1 × '+r.product.name+'.',
-    steps:[step('Workshop','craftAt',npc,r.input)]}
+    steps:[step('Workshop','craftAtCost',npc,r.input,r.amount)],validate:()=>craftPlan(ctx,npcId,shown)}
 }
 
 // NPC names, Studio labels and errors are text, never markup.
@@ -411,7 +411,14 @@ async function orders(parent,ui,end) {
 async function workshop(parent,ui,npc) {
   const {ctx} = ui
   if (!ctx.state.playing) return note(parent,'Equip a character, house and farm to craft supplies.')
-  const goods = (await Promise.all(recipes.map(i=>recipe(ctx,i)))).filter(r=>serves(npc,r.category,2))
+  const at={blockTag:ctx.state.blockTag}
+  const list=await readRecipes(ctx.c,at)
+  const garden=ctx.state.journey.garden
+  const goods=list.filter(r=>serves(npc,r.output===7000n?8:10,2)).map(r=>{
+    const {input,output}=r
+    const owned=input<5000n?garden.stock[16+Number(input-4000n)]:ctx.state.goods[11+Number(input-6000n)]
+    return {...r,owned,material:item(ctx,'Farm',input),product:item(ctx,'Items',output)}
+  })
   if (!goods.length) return note(parent,'This merchant has no active recipes.')
   const grid = el(parent,'div',null,'grid')
   for (const r of goods) {

@@ -9,7 +9,7 @@ import {IPlayTime} from "./GameTime.sol";
 abstract contract WorldClock is Equipment {
     uint32 public constant BLOCKS_PER_DAY = 900;
     uint32 public constant BLOCKS_PER_HALF_DAY = 450;
-    uint256 public immutable epochBlock;
+    uint256 public epochBlock;
 
     constructor() {
         epochBlock = gameTick();

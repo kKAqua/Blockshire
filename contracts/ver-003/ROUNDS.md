@@ -1,16 +1,16 @@
-# BlockShire · Ver. 003 RC3 部署与复核
+# BlockShire · Ver. 003 RC4 部署与复核
 
 [合约说明](README.md) · [后台配置](config/genesis.dashboard.json) · [部署执行器](scripts/deploy-core.mjs) · [English](#english)
 
-**旧记录请在对应版本继续核对**。已有 `ver-003-rc2` 进度请打开 [RC2 续部署页](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc2/deploy/)，已有 `ver-003-rc1` 进度请打开 [RC1 续部署页](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc1/deploy/)。使用原账户和原始记录，勿在 RC3 重发交易。
+**旧记录请在对应版本继续核对**。已有 `ver-003-rc3` 进度请打开 [RC3 续部署页](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc3/deploy/)，已有 `ver-003-rc2` 进度请打开 [RC2 续部署页](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc2/deploy/)，已有 `ver-003-rc1` 进度请打开 [RC1 续部署页](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc1/deploy/)。使用原账户和原始记录，勿在 RC4 重发交易。
 
-[RC3 部署页](https://kkaqua.github.io/Blockshire/ver-003/deploy/)会重新创建合约、代币、市场和随机数适配器。Ver. 002、RC1 和 RC2 的资产、授权、进度与挂单留在旧合约中。保留旧清单与 ABI，切换前端不会停止旧合约运行。
+[RC4 部署页](https://kkaqua.github.io/Blockshire/ver-003/deploy/)会重新创建合约、代币、市场和随机数适配器。Ver. 002、RC1、RC2 和 RC3 的资产、授权、进度与挂单留在旧合约中。保留旧清单与 ABI，切换前端不会停止旧合约运行。
 
 ## Base Sepolia 测试部署
 
-公开部署包固定使用链 ID `84532`、版本标识 `ver-003-rc3` 和 10× 时钟。游戏日由 900 个游戏刻度组成，每天约 180 秒。区块确认、随机数回调和按 UTC 计算的日预算沿用真实时间。游戏刻度与链上区块高度分开显示。
+公开部署包固定使用链 ID `84532`、版本标识 `ver-003-rc4` 和 10× 时钟。游戏日由 900 个游戏刻度组成，每天约 180 秒。区块确认、随机数回调和按 UTC 计算的日预算沿用真实时间。游戏刻度与链上区块高度分开显示。
 
-公开页面从后台 data.json 读取 35 份接口与两套配置。钱包直接创建的 7 份合约分别使用带源码路径、源码摘要、编译器信息和创建字节码的 JSON 文件。其余模块仅使用接口。部署页会在连接钱包前校验各文件与整套构建的摘要。公开目录不包含个人部署记录或签名，构建与验收见 [发布脚本](scripts/public-kit.mjs) 和 [一致性测试](scripts/public-kit.test.mjs)。
+公开页面从后台 data.json 读取 36 份接口与两套配置。钱包直接创建的 7 份合约分别使用带源码路径、源码摘要、编译器信息和创建字节码的 JSON 文件。其余模块仅使用接口。部署页会在连接钱包前校验各文件与整套构建的摘要。公开目录不包含个人部署记录或签名，构建与验收见 [发布脚本](scripts/public-kit.mjs) 和 [一致性测试](scripts/public-kit.test.mjs)。
 
 1. 使用能直接创建合约的测试账户，核对地址、网络、配置摘要和费用。该账户拥有初始管理权限。页面只连接钱包。请勿将助记词、私钥或加密钱包文件交给网页。
 2. 浏览器预检检查随机数服务、账户余额和报价。默认测试预算为 0.0039 测试 ETH，单次请求上限为 0.0001。按上限可覆盖 39 次创世请求。宠物等额外请求需另留预算。部署 Gas、L1 数据费另计。
@@ -27,13 +27,15 @@
 | 11–12 | 创建市场、时钟、NPC 委托板、铸造控制器和商城 | 2 | 2 |
 | 13–14 | 绑定发行规则、设置价格、锁定时钟与委托板、向回购池注入 160,000 SEED | 2 | 1 |
 | 15–17 | 仅向随机数适配器拨款，开放两种模拟币激活 | 3 | 1 |
-| 合计 | 35 个验收地址，17 条效果记录 | 17 | 11 |
+| 合计 | 36 个验收地址，17 条效果记录 | 17 | 11 |
 
 [Launch.sol](src/Launch.sol) 将两种模拟币并入工厂创建，将时钟和委托板并入市场创建。七笔创建均由部署账户直接发出。四组原子调用要求每组只有一个成功的交易哈希。每个效果分别验证对应事件和链上状态，同组仅首条记录计入实际 Gas。
 
 ## 地块和牧场清理
 
-RC3 的创世目录共 95 款。加工铺提供水壶、水桶、锄头、锤子及镰刀，五种工具每个账户各可免费领取一次。镰刀是道具 NFT `7006`，类别 `15`。一把新镰刀有 100 点耐久。每块地收获或清理都消耗 1 点。死亡作物同样需要镰刀，清理后只释放地块，不产出农产品。转移镰刀后不会重置免费领取资格。加工铺补购起价 20 SEED，以交易前的链上报价为准。
+部署 Homestead 会一并创建 FarmBalance，原有签名步骤保持不变。验收时检查双向关联、初始配置摘要和各模块的操作接口。管理员后续提交的[参数交易](../../docs/ver-003/README.md#balance)不会重写创世摘要。
+
+RC4 的创世目录共 95 款。加工铺提供水壶、水桶、锄头、锤子及镰刀，五种工具每个账户各可免费领取一次。镰刀是道具 NFT `7006`，类别 `15`。一把新镰刀有 100 点耐久。每块地收获或清理都消耗 1 点。死亡作物同样需要镰刀，清理后只释放地块，不产出农产品。转移镰刀后不会重置免费领取资格。加工铺补购起价 20 SEED，以交易前的链上报价为准。
 
 动物死亡后仍占栏位。普通移除、收取和喂食均不可用。清理费用按品种基础购价的 5% 向下取整至整枚 SEED，最低 2、最高 10 SEED。每次只处理指定栏内的一个槽位。
 
@@ -64,11 +66,11 @@ npm run chain
 
 ```sh
 npm run round -- check local
-npm run round -- deploy local ver-003-rc3
-npm run round -- prepare local ver-003-rc3
-npm run round -- verify local ver-003-rc3
+npm run round -- deploy local ver-003-rc4
+npm run round -- prepare local ver-003-rc4
+npm run round -- verify local ver-003-rc4
 npm run round -- list local
-npm run round -- use local ver-003-rc3
+npm run round -- use local ver-003-rc4
 npm run test:rounds
 ```
 
@@ -84,24 +86,24 @@ npm run test:rounds
 export BLOCKSHIRE_SPEED=10
 export BLOCKSHIRE_GENESIS=./config/genesis.dashboard.json
 npm run round -- check sepolia
-npm run kit -- ver-003-rc3 "$DEPLOYER_ADDRESS"
-cd deployments/browser/ver-003-rc3
+npm run kit -- ver-003-rc4 "$DEPLOYER_ADDRESS"
+cd deployments/browser/ver-003-rc4
 python3 serve.py
 ```
 
-访问 [本地签名页](http://127.0.0.1:18765/)。恢复时在合约包根目录用 `npm run kit -- ver-003-rc3 "$DEPLOYER_ADDRESS" /path/to/progress.json`，进入生成的 `ver-003-rc3-resume` 目录启动服务。恢复包只允许继续原部署。
+访问 [本地签名页](http://127.0.0.1:18765/)。恢复时在合约包根目录用 `npm run kit -- ver-003-rc4 "$DEPLOYER_ADDRESS" /path/to/progress.json`，进入生成的 `ver-003-rc4-resume` 目录启动服务。恢复包只允许继续原部署。
 
-通过命令行签名时，需在独立终端设置仓库之外的 `BLOCKSHIRE_KEYSTORE` 加密测试钱包路径、`BLOCKSHIRE_GENESIS`、`VRF_BUDGET_ETH` 和 `VRF_MAX_FEE_ETH`，再运行 `npm run round -- deploy sepolia ver-003-rc3`。命令行直接广播交易。浏览器已经部署或正在恢复时不要同时执行此命令。浏览器导出文件可置于 `deployments/84532/ver-003-rc3/` 后用 `npm run round -- verify sepolia ver-003-rc3` 复核。
+通过命令行签名时，需在独立终端设置仓库之外的 `BLOCKSHIRE_KEYSTORE` 加密测试钱包路径、`BLOCKSHIRE_GENESIS`、`VRF_BUDGET_ETH` 和 `VRF_MAX_FEE_ETH`，再运行 `npm run round -- deploy sepolia ver-003-rc4`。命令行直接广播交易。浏览器已经部署或正在恢复时不要同时执行此命令。浏览器导出文件可置于 `deployments/84532/ver-003-rc4/` 后用 `npm run round -- verify sepolia ver-003-rc4` 复核。
 
 ## English
 
-[Ver. 003 RC3](https://kkaqua.github.io/Blockshire/ver-003/deploy/) uses an independent Base Sepolia deployment. Return to the [RC2 recovery page](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc2/deploy/) or [RC1 recovery page](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc1/deploy/) for earlier progress. Never resend an older transaction using RC3.
+[Ver. 003 RC4](https://kkaqua.github.io/Blockshire/ver-003/deploy/) uses an independent Base Sepolia deployment. Return to the [RC3 recovery page](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc3/deploy/), [RC2 recovery page](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc2/deploy/) or [RC1 recovery page](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc1/deploy/) for earlier progress. Never resend an older transaction using RC4.
 
-In RC3 both harvesting and clearing dead crops cost one durability point per plot on the Sickle (item 7006, 100 points when new). Each account may claim the sickle free once. The initial replacement price is 20 SEED. Preserve the earlier manifest and ABI. Existing NFTs, balances, orders and allowances stay with the previous deployment. The public kit locks the clock at 10×, or roughly three minutes per game day.
+In RC4 both harvesting and clearing dead crops cost one durability point per plot on the Sickle (item 7006, 100 points when new). Each account may claim the sickle free once. The initial replacement price is 20 SEED. Preserve the earlier manifest and ABI. Existing NFTs, balances, orders and allowances stay with the previous deployment. The public kit locks the clock at 10×, or roughly three minutes per game day.
 
 Dead animals remain in place until explicitly cleared. Read the fee from `Wildlife.disposalFee`, approve SEED to Wildlife if needed and pass the exact quote to `clearDeadAnimalAt`. The fee is 5% of the base breed price, rounded down to whole SEED and clamped to 2–10 SEED.
 
-The same deployment executor supports ordinary wallets and accounts with atomic calls already enabled on chain 84532. Seven creations remain direct transactions from the initial administrator. Two constructor bundles replace four independent creations. The remaining ten calls run individually or in four complete atomic groups, giving 17 or 11 requests. The manifest records each of the 17 verified effects and all 35 addresses. Wallet confirmation screens and actual costs vary.
+The same deployment executor supports ordinary wallets and accounts with atomic calls already enabled on chain 84532. Seven creations remain direct transactions from the initial administrator. Two constructor bundles replace four independent creations. The remaining ten calls run individually or in four complete atomic groups, giving 17 or 11 requests. The manifest records each of the 17 verified effects and all 36 addresses. Wallet confirmation screens and actual costs vary.
 
 Confirm the account, budget, initial configuration and code fingerprints before starting. Save the manifest and ABI after verification. If interrupted, retain the original progress file and wallet. Recovery verifies each receipt from the first hash, replays the expected creation parameters, checks events and reads the resulting bindings. Pending wallet batches are queried by ID before proceeding. Never start a new deployment to repair an unknown or incomplete transaction.
 

@@ -2,17 +2,18 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {vendors, validateManifest, operation, readBoard} from './player.mjs'
 
-const nameList = ['RoundFactory','WorkshopFactory','RoundPolicy','NpcBoard','Workshop','Genesis','Items','Farm']
+const nameList = ['FarmBalance','RoundFactory','WorkshopFactory','RoundPolicy','NpcBoard','Workshop','Genesis','Items','Farm']
 const addresses = Object.fromEntries(nameList.map((name,i)=>[name, '0x'+String(i+1).padStart(40,'0')]))
 const abi = Object.fromEntries(nameList.map(name=>[name,[]]))
 
 test('player manifest rejects unknown chains, incomplete wiring and duplicate addresses',()=>{
-  const m = {schema:1,profile:'sepolia',chainId:84532,speed:10,tag:'ver-003-rc3',addresses,codeHashes:{},
+  const m = {schema:1,profile:'sepolia',chainId:84532,speed:10,tag:'ver-003-rc4',addresses,codeHashes:{},
     receipts:[{action:'Genesis',hash:'0x10'}]}
   validateManifest(m,abi)
   validateManifest({...m,profile:'local',chainId:31337},abi)
   assert.throws(()=>validateManifest({...m,tag:'ver-003-rc1'},abi))
   assert.throws(()=>validateManifest({...m,tag:'ver-003-rc2'},abi))
+  assert.throws(()=>validateManifest({...m,tag:'ver-003-rc3'},abi))
   assert.throws(()=>validateManifest({...m,chainId:1},abi))
   assert.throws(()=>validateManifest({...m,profile:'local'},abi))
   assert.throws(()=>validateManifest({...m,receipts:[]},abi))
@@ -62,6 +63,7 @@ test('removed providers disappear from offers while accepted tasks and live hold
     Genesis:{active:()=>true},Homestead:{canPlay:()=>true},
     Seed:{balanceOf:()=>10n,allowance:()=>7n},RoundPolicy:{paused:i=>i===5},
     Farm:{balanceOf:()=>8n},Items:{balanceOf:()=>1n},
+    TalentLogic:{durability:()=>110n},
     Workshop:{wear:()=>10000n,usesLeft:()=>2n,claimed:()=>true},
     OfficialStore:{quote:()=>[0,11,{sale:7n,version:4n}]},
   }
@@ -74,6 +76,7 @@ test('removed providers disappear from offers while accepted tasks and live hold
   assert.deepEqual(state.tasks.map(t=>t.progress),[2n,8n])
   assert.deepEqual(state.tools.map(t=>t.id),[7002,7003,7004,7005,7006])
   assert.equal(state.tools[0].version,4n)
+  assert.equal(state.tools[0].max,110n)
   let header=0
   await assert.rejects(readBoard(c,addresses,'player',{...rpc,getBlock:()=>({hash:++header})}),/chain changed/)
 })

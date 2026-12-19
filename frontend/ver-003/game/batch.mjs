@@ -5,7 +5,7 @@ const CHAIN = '0x14a34'
 const address = x => typeof x === 'string' && /^0x[0-9a-f]{40}$/i.test(x) && !/^0x0+$/i.test(x)
 const hash = x => typeof x === 'string' && /^0x[0-9a-f]{64}$/i.test(x) && !/^0x0+$/i.test(x)
 const validId = x => typeof x === 'string' && x.length > 0 && x.length <= 8194 && !/[\s\x00-\x1f]/.test(x)
-const key = account => 'blockshire:ver-003-rc3:84532:batch:v1:' + account.toLowerCase()
+const key = account => 'blockshire:ver-003-rc4:84532:batch:v1:' + account.toLowerCase()
 const error = (message, fields = {}) => Object.assign(new Error(message), fields)
 const pendingError = (id, message) => error(message || 'Check the pending request in your wallet before continuing.', {pending:true, id})
 const tell = (fn, value) => {

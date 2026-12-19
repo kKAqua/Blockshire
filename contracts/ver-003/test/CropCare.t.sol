@@ -112,8 +112,6 @@ contract CropCareTest is FarmScenario {
 /// @dev Test an odd duration and isolate one wet dawn per wheat cycle.
 contract CareWeatherHome is Homestead {
     constructor(address admin, Seed token, address treasury, address game) Homestead(admin, token, treasury, game) {
-        crops[1].baseBlocks = 1_001;
-        crops[1].plains = 10;
     }
 
     function weatherForDay(Climate, uint256 day) public pure override returns (Weather) {
@@ -129,6 +127,10 @@ contract CareWeatherTest is FarmScenario {
     }
 
     function testEachThresholdRoundsIndependently() public {
+        GenesisPlan.Crop memory odd = home.plan().crop(1);
+        odd.baseBlocks = 1_001;
+        odd.plains = 10;
+        home.balanceRules().setCropRule(1, odd, 1, 0);
         uint256 start = home.gameTick();
         _sow(ALICE, 0, 1);
         assert(home.waterInterval(1, AssetRegistry.Climate.Plains) == 251);

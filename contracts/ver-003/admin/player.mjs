@@ -1,8 +1,8 @@
-import {chooseRound, publishRound, watchStudio} from './round-link.mjs?v=v3rc3'
-import {readGarden, prepareGarden, gardenView} from './garden.mjs'
+import {chooseRound, publishRound, watchStudio} from './round-link.mjs?v=v3rc4'
+import {readGarden, prepareGarden, gardenView} from './garden.mjs?v=v3rc4'
 import {readOnboarding, prepareStart, onboardingView} from './onboarding.mjs'
 import { BrowserProvider, Contract, formatEther, getAddress, ZeroAddress } from 'ethers'
-import { network, verifyLive, chains, check } from '../scripts/deploy-core.mjs?v=v3rc3'
+import { network, verifyLive, chains, check } from '../scripts/deploy-core.mjs?v=v3rc4'
 import { icon } from './icons.mjs'
 
 // No user-provided ABIs, RPC endpoints, arbitrary calls or unrestricted approvals.
@@ -22,10 +22,10 @@ const networkName = m => m.profile === 'local' ? 'Local Anvil' : 'Base Sepolia'
 
 export function validateManifest(m, abi) {
   check(m?.schema === 1 && ['local','sepolia'].includes(m.profile) && m.chainId === chains[m.profile]
-    && m.speed === 10 && m.tag === 'ver-003-rc3' && m.addresses?.RoundPolicy && m.addresses.NpcBoard
-    && m.addresses.RoundFactory && m.addresses.WorkshopFactory && m.codeHashes
+    && m.speed === 10 && m.tag === 'ver-003-rc4' && m.addresses?.RoundPolicy && m.addresses.NpcBoard
+    && m.addresses.FarmBalance && m.addresses.RoundFactory && m.addresses.WorkshopFactory && m.codeHashes
     && Array.isArray(m.receipts) && m.receipts.some(r => r.action === 'Genesis' && r.hash),
-    'Choose a completed Ver. 003 RC3 round manifest for Base Sepolia or local Anvil.')
+    'Choose a completed Ver. 003 RC4 round manifest for Base Sepolia or local Anvil.')
   const keys = Object.keys(abi)
   const addresses = keys.map(key => getAddress(m.addresses[key]))
   check(keys.length === Object.keys(m.addresses).length && !addresses.includes(ZeroAddress)
@@ -71,11 +71,11 @@ export async function readBoard(c, a, account, provider, onboarding) {
   }
   const tasks = await Promise.all(slots.map(task))
   const tools = await Promise.all(ids.map(async id => {
-    const [held, claimed, wear, uses, [, , terms]] = await Promise.all([
+    const [held, claimed, wear, uses, [, , terms], max] = await Promise.all([
       c.Items.balanceOf(account,id,at), c.Workshop.claimed(account,id,at), c.Workshop.wear(account,id,at),
-      id < 7004 ? c.Workshop.usesLeft(account,id,at) : 0n, c.OfficialStore.quote(a.Items,id,at),
+      id < 7004 ? c.Workshop.usesLeft(account,id,at) : 0n, c.OfficialStore.quote(a.Items,id,at), c.TalentLogic.durability(id,at),
     ])
-    return {id, held, claimed, wear, uses, price:terms.sale, version:terms.version}
+    return {id, held, claimed, wear, uses, max, price:terms.sale, version:terms.version}
   }))
   check(header && (await provider.getBlock(blockTag))?.hash === header.hash, 'The chain changed. Refresh the board.')
   return {day, journey, npcs, offers, tasks, tools, active, playing, balance, allowance, mint, trade, jobs,
@@ -190,7 +190,7 @@ function mount(data) {
     $('connect').disabled = false
     $('connect').textContent = live ? short(live.account) : 'Connect wallet'
     $('account').textContent = live ? money(s.balance)+' SEED' : 'Player portal'
-    $('round').textContent = live ? networkName(m)+' · '+m.tag : 'Ver. 003 RC3'
+    $('round').textContent = live ? networkName(m)+' · '+m.tag : 'Ver. 003 RC4'
     $('intro').textContent = live ? 'Game day '+(s.day+1n)+'  ·  '+m.speed+'× speed  ·  '+money(s.balance)+' SEED'
       : 'Grow crops, help your neighbors and earn SEED.'
     $('day').textContent = !live ? 'Sample board · Connect to a verified round for live jobs and inventory.'
@@ -229,9 +229,9 @@ function mount(data) {
         : '<small>'+esc(chosen?.name || 'No provider available')+'</small>'
       const locked = !live ? '' : !chosen ? 'Unavailable' : !s.active ? 'Inactive' : s.mint ? 'Issuance paused' : ''
       const pay = live && s.allowance < t.price ? 'approve' : 'buy'
-      const max = t.id === 7005 ? 1 : 100
+      const max = Number(t.max ?? (t.id === 7005 ? 1 : 100))
       const wear = Number(t.wear ?? 0) / (t.id < 7004 ? 10000 : 1)
-      const remaining = (max-wear)+' / '+max+' durability'+(t.id < 7004 ? ' · '+t.uses+' charges' : '')
+      const remaining = (wear>=max?1:Number((max-wear).toFixed(4)))+' / '+max+' durability'+(t.id < 7004 ? ' · '+t.uses+' charges' : '')
       const detail = live ? t.held+' owned'+(t.held?' · '+remaining:'')
         : t.id===7006 ? '100 durability · 1 per harvest or crop cleanup'
         : t.id===7005 ? 'Single use · Unlock one pen' : t.id===7004 ? '100 durability · Expand farmland' : '100 standard uses per tool'

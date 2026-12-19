@@ -19,13 +19,25 @@ import {
   flatten,
   tagNames,
 } from '../scripts/talents.mjs'
-import { productPrices, toolPrices, limits, disposalFee } from '../scripts/economy-data.mjs?v=v3rc3'
-// Require the new methods even if a stale RC2 bundle has the same 95 designs.
-export function requireRc3Catalog(data) {
+import { productPrices, toolPrices, limits, disposalFee, cropWater } from '../scripts/economy-data.mjs?v=v3rc4'
+// Require the new methods even if a stale RC3 bundle has the same 95 designs.
+export function requireRc4Catalog(data) {
   const wildlife = new Interface(data?.abi?.Wildlife || [])
-  if (!wildlife.hasFunction('disposalFee(uint8)') || !wildlife.hasFunction('clearDeadAnimalAt(uint8,uint8,uint256)') ||
+  const farm = new Interface(data?.abi?.FarmBalance || [])
+  const habitat = new Interface(data?.abi?.Habitat || [])
+  const items = new Interface(data?.abi?.TalentLogic || [])
+  const checks = ['itemRevision()', 'effectBps(uint256)', 'fill(uint256)', 'durability(uint256)',
+    'materialCost(uint256)', 'setEffectBps(uint256,uint16,uint64)', 'setFill(uint256,uint16,uint8,uint64)',
+    'setDurability(uint256,uint32,uint64)', 'setMaterialCost(uint256,uint16,uint64)']
+  if (!habitat.hasFunction('petRevision()') || !habitat.hasFunction('petRule(uint8)') ||
+      !habitat.hasFunction('setPetRule(uint8,(uint8,uint8,uint8,uint8),uint16,uint16,uint256,uint64)') ||
+      !checks.every(f => items.hasFunction(f)) || !farm.hasFunction('cropRule(uint8)') || !farm.hasFunction('breedRule(uint8)') ||
+      !farm.hasFunction('balanceRevision()') ||
+      !farm.hasFunction('setCropRule(uint8,(uint32,uint16,uint16,uint8,uint8,uint8,uint8),uint8,uint64)') ||
+      !farm.hasFunction('setBreedRule(uint8,(uint16,uint16,uint8,uint8,uint8,uint8,uint8,uint8),uint16,uint8,uint64)') ||
+      !wildlife.hasFunction('disposalFee(uint8)') || !wildlife.hasFunction('clearDeadAnimalAt(uint8,uint8,uint256)') ||
       !data?.rows?.some(r => r.collection === 'Items' && Number(r.id) === 7006 && r.category === 'Sickle'))
-    throw Error('合约或素材数据与 Ver. 003 RC3 不匹配，请重新加载管理台。')
+    throw Error('合约或素材数据与 Ver. 003 RC4 不匹配，请重新加载管理台。')
 }
 export const groups = ['GenesisCharacters', 'Houses', 'Farms', 'Wildlife', 'Farm', 'Items']
 export const captions = ['角色', '房屋', '农场', '宠物', '生产物资', '道具']
@@ -215,7 +227,16 @@ export function design(c, g, id, base = zeros(), variant = 0, extra = {}) {
 export function initial(data, p = data.plan) {
   const state = {
     rows: [],
-    plan: p,
+    // Keep live operating values separate from the immutable launch manifest.
+    plan: structuredClone(p),
+    balanceRevision: '0',
+    itemRevision: '0',
+    petRevision: '0',
+    petRules: Object.fromEntries(Array.from({length:15}, (_,i)=>[i+1,initialPetRule(i+1)])),
+    durability: {...initialDurability},
+    materialCost: Object.fromEntries(materialIds.map(id=>[id,initialMaterial[id] || 0])),
+    cropWater: [...cropWater],
+    breedUnits: Array(11).fill(1),
     editions: {},
     latest: {},
     race: {},
@@ -332,6 +353,45 @@ export function applyDemo(s, op) {
   const [a, b, c, d, e, f, g, h] = op.args
   const r = s.rows.find((x) => x.key === op.key)
   switch (op.method) {
+    case 'setPetRule': {
+      if (String(f) !== s.petRevision) throw Error('宠物参数版本已更新，请刷新')
+      const rule = {...b,window:c,chance:d,price:Number(units(e))}
+      petChange(s,a,rule)
+      s.petRules[a] = rule
+      s.petRevision = String(BigInt(s.petRevision) + 1n)
+      break
+    }
+    case 'setEffectBps':
+    case 'setFill':
+    case 'setDurability':
+    case 'setMaterialCost': {
+      if (String(op.args.at(-1)) !== s.itemRevision) throw Error('道具参数版本已更新，请刷新')
+      itemChange(s, op.method, a, op.args.slice(1,-1))
+      if (op.method === 'setEffectBps') s.plan[itemEffects[a]] = b
+      if (op.method === 'setFill') s.plan[waterTools[a]] = {costBps:b, uses:c}
+      if (op.method === 'setDurability') s.durability[a] = b
+      if (op.method === 'setMaterialCost') s.materialCost[a] = b
+      s.itemRevision = String(BigInt(s.itemRevision) + 1n)
+      break
+    }
+    case 'setCropRule':
+    case 'setBreedRule': {
+      const crop = op.method === 'setCropRule'
+      const rule = crop ? { ...b, water: c } : { ...b, thirst: c, units: d }
+      if (String(crop ? d : e) !== s.balanceRevision) throw Error('农牧参数版本已更新，请刷新')
+      const before = farmRule(s, crop, a)
+      validateFarmRule(crop, before, rule, s.plan.can.uses)
+      if (crop) {
+        s.plan.crops[a] = { ...b }
+        s.cropWater[a] = c
+      } else {
+        s.plan.breeds[a] = { ...b }
+        s.plan.thirst[a] = c
+        s.breedUnits[a] = d
+      }
+      s.balanceRevision = String(BigInt(s.balanceRevision) + 1n)
+      break
+    }
     case 'setPaused':
       if (!Object.hasOwn(s.paused, a)) throw Error('无效的模块')
       s.paused[a] = b
@@ -456,6 +516,151 @@ export function cropCare(crop, region) {
   return {duration, due:Math.ceil(duration / 4), damage:Math.ceil(duration / 2), death:Math.ceil(3 * duration / 4)}
 }
 
+// Mirrors Bestiary for sandbox-only initial values. Live views always read Habitat.
+export function initialPetRule(i) {
+  const tier = (i-1) % 5
+  const extra = ({5:14,10:15,15:10})[i] || 0
+  return {
+    crop:[0,1,6,15,15,7,8,9,10,10,2,12,13,14,14][i-1], units:[5,10,15,30,50][tier],
+    extra, extraUnits:extra ? 10 : 0,
+    window:[900,600,450,300,150][tier], chance:[8000,5000,3000,1500,500][tier],
+    price:[100,500,2000,10000,50000][tier],
+  }
+}
+export function petChange(s, i, next) {
+  if (!Number.isInteger(i) || i<1 || i>15) throw Error('未知宠物品种')
+  const before = s.petRules[i]
+  const limits = {crop:[0,15], units:[1,255], extra:[0,15], extraUnits:[0,255],
+    window:[1,65535], chance:[0,10000], price:[1,1000000]}
+  for(const [key,[min,max]] of Object.entries(limits)) {
+    if (!Number.isSafeInteger(next[key]) || next[key] < min || next[key] > max)
+      throw Error('请检查宠物参数范围，所有数值均为整数')
+  }
+  if (next.extraUnits && next.crop === next.extra) throw Error('附加食材与主食材不能相同')
+  const fields = Object.keys(limits).filter(k=>next[k] !== before[k])
+  if (!fields.length) throw Error('数值没有变化')
+  const {window, chance, price, ...food} = next
+  return {method:'setPetRule', args:[i,food,window,chance,seed(price),s.petRevision], fields}
+}
+
+export const itemEffects = {7000:'fertilizerBps',7001:'feedBps',7002:'wateringBps'}
+export const waterTools = {7002:'can',7003:'bucket'}
+export const initialDurability = {7002:100,7003:100,7004:100,7005:1,7006:100}
+export const materialIds = Array.from({length:27}, (_,i) => i < 16 ? 4000+i : 6000+i-16)
+export const initialMaterial = {4000:2,4004:1,6000:2,6001:1}
+export const recipesFor = (s, output) => materialIds.filter(id =>
+  (id < 6000 ? 7001 : 7000) === output && s.materialCost[id] > 0)
+
+export function itemValues(s, method, id) {
+  if (Number.isInteger(id)) {
+    if (method === 'setEffectBps' && itemEffects[id]) return [s.plan[itemEffects[id]]]
+    if (method === 'setFill' && waterTools[id]) {
+      const {costBps, uses} = s.plan[waterTools[id]]
+      return [costBps, uses]
+    }
+    if (method === 'setDurability' && initialDurability[id]) return [s.durability[id]]
+    if (method === 'setMaterialCost' && materialIds.includes(id)) return [s.materialCost[id]]
+  }
+  throw Error('无效的道具参数')
+}
+
+export function itemChange(s, method, id, values) {
+  const before = itemValues(s, method, id)
+  if (values.length !== before.length || !values.every(Number.isSafeInteger)) throw Error('请输入完整整数')
+  const [n, uses] = values
+  if (method === 'setEffectBps' && (n < 0 || n > (id === 7001 ? 9999 : 10000)))
+    throw Error(id === 7001 ? '饲料加速须为 0 至 9999 基点' : '加成须为 0 至 10000 基点')
+  if (method === 'setFill') {
+    if (id === 7002 ? uses < 3 || uses > 30 : uses < 1 || uses > 10)
+      throw Error('水壶容量须为 3 至 30 份，水桶容量须为 1 至 10 份')
+    if (n < 1 || n > 10000 || 10800 * n % (10000 * uses))
+      throw Error('取水比例须为 1 至 10000 基点，且整壶或整桶取水量必须能整除容量')
+  }
+  if (method === 'setDurability' && (n < (id === 7004 ? 55 : 1) || n > 10000))
+    throw Error('耐久须为 1 至 10000 点，锄头至少 55 点')
+  if (method === 'setMaterialCost' && (n < 0 || n > 65535))
+    throw Error('原料数量须为 0 至 65535，0 表示关闭此配方')
+  if (values.every((v,i) => v === before[i])) throw Error('数值没有变化')
+  return {method, args:[id, ...values, s.itemRevision], before}
+}
+
+// Dashboard edits apply to a single crop or breed, never to the Genesis draft.
+export function farmRule(s, crop, i) {
+  if (!Number.isInteger(i) || i < 0 || i >= (crop ? 16 : 11)) throw Error('品种编号不在范围内')
+  return crop
+    ? { ...s.plan.crops[i], water: s.cropWater[i] }
+    : { ...s.plan.breeds[i], thirst: s.plan.thirst[i], units: s.breedUnits[i] }
+}
+export function validateFarmRule(crop, before, next, canCapacity) {
+  const range = (key, min, max, name) => {
+    const value = next[key]
+    if (!Number.isSafeInteger(value) || value < min || value > max)
+      throw Error(name + '须为 ' + min + ' 至 ' + max + ' 的整数')
+  }
+  range(crop ? 'seedCost' : 'cost', 5, 65535, '购买价格')
+  range(crop ? 'baseBlocks' : 'blocks', 1, crop ? 4294967295 : 65535, '基础周期')
+  range('units', 1, crop ? 255 : 20, '基础产量')
+  if (crop) {
+    if (before.buyback !== next.buyback) throw Error('请到官方商城调整回购报价')
+    range('water', 1, Math.min(3, canCapacity), '每格用水量')
+  } else {
+    if (before.feedHours !== next.feedHours) throw Error('不能修改保留字段')
+    range('food', 0, 15, '食物编号')
+    range('amount', 1, 255, '投喂数量')
+    range('thirst', 8, 65535, '每只每刻耗水')
+  }
+  for (const key of ['plains', 'coast', 'highlands']) {
+    range(key, 0, 255, '地区系数')
+    if (Boolean(next[key]) !== Boolean(before[key])) throw Error('不能更改品种适用地区')
+    if (!next[key]) continue
+    const duration = Math.ceil((crop ? next.baseBlocks : next.blocks) * next[key] / 10)
+    if (duration < 900) throw Error('各适用地区的周期至少为 900 刻')
+    if (crop && duration > 1944000) throw Error('当地周期不能超过 1,944,000 刻')
+    if (!crop && duration * 3 * next.thirst > 829440)
+      throw Error('满栏单轮需水超过蓄水槽的 80%，请降低耗水或缩短周期')
+  }
+}
+
+// Public RC4 rounds run at 5 ticks per second. Round water thresholds upward
+// so the displayed minimum always covers a full production cycle.
+const time = ticks => {
+  const seconds = Math.round(ticks / 5)
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+}
+export function farmStats(crop, x) {
+  return ['plains', 'coast', 'highlands'].map(key => {
+    const ticks = Math.ceil((crop ? x.baseBlocks : x.blocks) * x[key] / 10)
+    if (!ticks) return null
+    const care = crop ? time(Math.ceil(ticks / 4)) : (Math.ceil(ticks * 3 * x.thirst * 1000 / 1036800) / 10) + '%'
+    return { duration: time(ticks), care }
+  })
+}
+
+export function farmFacts(crop, x) {
+  const lines = farmStats(crop, x).flatMap((stat, i) => !stat ? [] : [
+    [['平原', '海岸', '高地'][i],
+      '周期 ' + stat.duration + (crop ? ' · 浇水间隔 ' : ' · 最低水位 ') + stat.care],
+  ])
+  if (!crop) {
+    lines.push(['每日每只耗水', (x.thirst * 900).toLocaleString('en-US')])
+    lines.push(['死亡清理费', disposalFee(x.cost) + ' SEED'])
+  }
+  return lines
+}
+
+export function farmChange(s, crop, i, next) {
+  const before = farmRule(s, crop, i)
+  validateFarmRule(crop, before, next, s.plan.can.uses)
+  const fields = Object.keys(before).filter(k => before[k] !== next[k])
+  if (!fields.length) throw Error('数值没有变化')
+  if (crop) {
+    const { water, ...spec } = next
+    return { fields, method: 'setCropRule', args: [i, spec, water, s.balanceRevision] }
+  }
+  const { thirst, units, ...spec } = next
+  return { fields, method: 'setBreedRule', args: [i, spec, thirst, units, s.balanceRevision] }
+}
+
 // Match GenesisPlan.prepare before the ABI encoder checks fixed lengths and widths.
 export function validatePlan(p, template) {
   function shape(x, t) {
@@ -508,6 +713,7 @@ export function validatePlan(p, template) {
   })
   if (p.fertilizerBps > 10000 || p.feedBps >= 10000 || p.wateringBps > 10000)
     throw Error('饲料加速须小于 100%，其他加速不超过 100%')
+  if (!legacy && p.can.uses < 3) throw Error('水壶容量不得少于 3 份')
   for (const tool of [p.can, p.bucket])
     if (!tool.uses || !tool.costBps || tool.costBps > 10000 || (10800 * tool.costBps) % 10000)
       throw Error('请检查工具次数与取水比例，比例须为 25 基点的正整数倍')
@@ -572,17 +778,21 @@ export async function metadata(s, r, doc) {
       // The imported metadata may have been produced by the other version.
       const stale = regional
         ? ['Water interval (blocks)']
-        : ['Water capacity basis', ...climates.flatMap(region =>
+        : ['Water per plot','Water capacity basis', ...climates.flatMap(region =>
             ['watering due', 'drought damage', 'withering'].map(k => region + ' ' + k + ' (ticks)'))]
       doc.attributes = doc.attributes.filter(a => !stale.includes(a.trait_type))
       put('Water capacity', regional ? Math.ceil(item.baseBlocks / 4) : 3628800)
       put('Water per block', regional ? 1 : 84 / item.waterDays)
-      if (regional) put('Water capacity basis', 'Base duration before climate adjustment')
+      if (regional) {
+        put('Water per plot', s.cropWater[index])
+        put('Water capacity basis', 'Base duration before climate adjustment')
+      }
       else put('Water interval (blocks)', item.waterDays * 43200)
       put('Base harvest (units)', item.units)
     } else {
       put('Water capacity', 1036800)
       put('Water per block', p.thirst[index])
+      put('Base production (units)', s.breedUnits[index])
       put('Feed item ID', item.food + 4000)
       put('Feed units', item.amount)
       doc.attributes = doc.attributes.filter(a => a.trait_type !== 'Feed interval (blocks)')
@@ -615,18 +825,22 @@ export async function metadata(s, r, doc) {
       put('Disposal fee (SEED)', disposalFee(item.cost))
     }
   }
-  if (r.c === 8 || r.c === 10) put('Bonus (bps)', r.c === 8 ? p.fertilizerBps : p.feedBps)
+  if (r.c === 8 || r.c === 10) {
+    put('Bonus (bps)', r.c === 8 ? p.fertilizerBps : p.feedBps)
+    put('Recipe', recipesFor(s,id).map(input => s.materialCost[input] + ' x Farm #' + input).join(' or ') || 'Disabled')
+  }
   if (r.c === 11 || r.c === 12) {
     const tool = r.c === 11 ? p.can : p.bucket
     put('Well cost (bps)', tool.costBps)
     put('Uses per fill', tool.uses)
   }
   if (r.c >= 11 && r.c <= 15) {
-    put('Durability', r.c === 14 ? 1 : 100)
+    put('Durability', s.durability[id])
     put('At zero durability', 'Burned')
     put('Free claims per wallet', 1)
     if (r.c === 13) put('Condition', 'Expand one plot with SEED and 5 to 55 durability')
-    if (r.c === 14) put('Condition', 'Unlock one 3-slot pen with SEED and one hammer')
+    if (r.c === 14) put('Condition', s.durability[id] === 1
+      ? 'Unlock one 3-slot pen with SEED and one hammer' : 'Unlock one 3-slot pen with SEED and one point of hammer durability')
     if (r.c === 15) {
       put('Condition', 'Harvest mature crops or clear dead crops')
       put('Wear per harvested plot', 1)

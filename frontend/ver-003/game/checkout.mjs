@@ -1,11 +1,11 @@
-import {node,button,units} from './panels.mjs?v=003rc3'
-import {paymentPlan} from './session.mjs?v=003rc3'
+import {node,button,units} from './panels.mjs?v=003rc4'
+import {paymentPlan} from './session.mjs?v=003rc4'
 const label={faucet:'Collect test tokens',activate:'Activate account',requestDraw:'Draw a pack',requestAdminDraw:'Draw again from shared supply',claim:'Collect your card',
   deliver:'Complete delivery',equip:'Equip',buy:'Buy',plant:'Plant',fertilize:'Fertilize',water:'Water',harvest:'Harvest',
   unlockPlot:'Unlock plot',unlockPen:'Unlock pen',
-  claimToolAt:'Claim a free tool',buyToolAt:'Buy a tool',drawWater:'Draw water',fillTrough:'Fill trough',craftAt:'Craft supplies',
+  claimToolAt:'Claim a free tool',buyToolAt:'Buy a tool',drawWater:'Draw water',fillTrough:'Fill trough',craftAtCost:'Craft supplies',
   recordRain:'Record rain for today’s tasks',accept:'Accept task',list:'Create listing',cancel:'Cancel listing',buyAt:'Buy from shop',sellAt:'Sell to shop',
-  buyAnimal:'Buy animal',stableAnimalAt:'Move into pen',collectAt:'Collect produce',removeAnimalAt:'Remove animal',
+  buyAnimalAtPrice:'Buy animal',stableAnimalAt:'Move into pen',collectAt:'Collect produce',removeAnimalAt:'Remove animal',
   feedAcceleratedAt:'Give feed',feedAnimalAt:'Feed animal',scout:'Explore',feed:'Offer food',expire:'End visit',claimPet:'Welcome pet'}
 export function describe({target,method,args}){
   if(method==='approve'){
@@ -15,6 +15,8 @@ export function describe({target,method,args}){
   }
   if(method==='setApprovalForAll')return (args[1]?'Allow transfers of all ':'Revoke operator access to all ')+target+' tokens'
   if(method==='requestDraw'||method==='requestAdminDraw'||method==='equip')return label[method]+' · '+['Character','House','Farm'][args[0]]
+  if(method==='buyAtPrice')return 'Buy seed · Pay '+units(args[2])+' SEED'
+  if(method==='buyAnimalAtPrice')return 'Buy animal · Pay '+units(args[1])+' SEED'
   if(method==='clearDeadAnimalAt')return 'Clear pen '+(args[0]+1)+', spot '+(args[1]+1)+' · Pay '+units(args[2])+' SEED'
   if(method==='harvest')return 'Cut plot '+(args[0]+1)+' · 1 sickle durability'
   if(method==='claimToolAt'||method==='buyToolAt')return label[method]+' · '+['Watering can','Bucket','Hoe','Hammer','Sickle'][Number(args[1])-7002]

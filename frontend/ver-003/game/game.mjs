@@ -1,14 +1,16 @@
+import * as talents from '../talents.mjs'
+import {formatEther} from '../ethers.min.js'
 import {clockLabels,readClock} from './clock.mjs'
 import {title} from './title.mjs?v=market2'
 import {discover} from './connect.mjs'
-import {resources,connect} from './session.mjs?v=003rc3'
-import {capability} from './batch.mjs?v=003rc3'
-import {publishedDesign,watchDesign} from './design.mjs?v=003rc3'
-import {renderDraw} from './draw/index.mjs?v=003rc3'
+import {resources,connect} from './session.mjs?v=003rc4'
+import {capability} from './batch.mjs?v=003rc4'
+import {publishedDesign,watchDesign} from './design.mjs?v=003rc4'
+import {renderDraw} from './draw/index.mjs?v=003rc4'
 import {weatherIcon} from './forecast.mjs?v=studio3'
-import {mountWorld} from './world/index.mjs?v=003rc3'
-import {node,button,units,heading,renderPanel} from './panels.mjs?v=003rc3'
-import {checkout,message,renderAdmission} from './checkout.mjs?v=003rc3'
+import {mountWorld} from './world/index.mjs?v=003rc4'
+import {node,button,units,heading,renderPanel} from './panels.mjs?v=003rc4'
+import {checkout,message,renderAdmission} from './checkout.mjs?v=003rc4'
 import {prepareStart} from '../onboarding.mjs'
 import {repeatOperation} from './repeat.mjs'
 
@@ -54,7 +56,7 @@ function open(section,detail={}){
   const host=sheet(heading(section,detail,current?.state),section)
   const page=dialog={section,detail}
   const valid=()=>current===session&&dialog===page&&host.isConnected
-  const ctx={...current,rows:design.rows,sceneKind,art:design.art,section,detail,open,close,travel,refresh,disconnect,
+  const ctx={...current,talents,formatEther,rows:design.rows,sceneKind,art:design.art,section,detail,open,close,travel,refresh,disconnect,
     onBack:fn=>{if(valid())page.onBack=fn},
     onClock:fn=>{if(valid())page.onClock=fn},
     openPacks:()=>valid()&&setPacks(true),repeatPack:pool=>valid()&&repeatPack(pool),
@@ -167,7 +169,7 @@ function render(){
   if((!s.playing||packs)&&world){world.destroy();world=null;sceneKind=null}
   if(!s.active)renderAdmission($('admission'),session,design.rows,send,refresh)
   else if(!s.playing||packs)dispose=renderDraw($('draw'),{
-    account,state:s,rows:design.rows,perform,performMany,refresh,project:design.project,art:design.art,
+    account,state:s,c:session.c,a:session.a,talents,formatEther,rows:design.rows,perform,performMany,refresh,project:design.project,art:design.art,
     openMarket:()=>open('market'),openProfile:()=>open('profile'),
     onExit:s.playing?()=>setPacks(false):undefined
   })

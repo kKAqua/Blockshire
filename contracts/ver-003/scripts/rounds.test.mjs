@@ -47,6 +47,9 @@ test('the crop schema must match the deployment ABI before computing the plan di
   assert.match(genesisInput(candidate,plan).genesisDigest,/^0x[0-9a-f]{64}$/)
   assert.throws(()=>genesisInput(candidate,legacy.genesis),/Crop configuration/)
   assert.throws(()=>genesisInput(original,plan),/Crop configuration/)
+  const small={...plan,can:{...plan.can,uses:2}}
+  assert.throws(()=>genesisInput(candidate,small,releaseTag),/水壶容量/)
+  assert.doesNotThrow(()=>genesisInput(candidate,small,'ver-003-rc3'))
   plan.crops[15].waterDays=3
   assert.throws(()=>genesisInput(candidate,plan),/Crop configuration/)
 })
@@ -57,7 +60,7 @@ test('creation gas padding respects the transaction cap and recovery excludes co
   assert.equal(creationGasLimit(16_777_216n),16_777_216n)
   assert.throws(()=>creationGasLimit(16_777_217n),/estimate/)
   assert.throws(()=>creationGasLimit(0n),/estimate/)
-  assert.equal(remainingGas(0),100_000_000n)
+  assert.equal(remainingGas(0),102_750_000n)
   for(let i=1;i<=actions.length;i++) assert.ok(remainingGas(i)<remainingGas(i-1))
   assert.equal(remainingGas(actions.length),0n)
 })
@@ -335,13 +338,16 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   const {provider, root} = await setup(t)
   const admin = await provider.getSigner(0)
   const buyer = await provider.getSigner(2)
-  const m = await deployRound(admin,'local','preview',{root,speed:10})
+  const m = await deployRound(admin,'local',releaseTag,{root,speed:10})
   const a = m.addresses
-  const abi = json(join(directory('local','preview',root).dir,'abi.json'))
+  const abi = json(join(directory('local',releaseTag,root).dir,'abi.json'))
   const at = name => new Contract(a[name],abi[name],buyer)
-  await assert.rejects(prepare(provider,'sepolia','preview',root), /local Anvil/)
-  const {grower} = await prepare(provider,'local','preview',root)
-  await assert.rejects(prepare(provider,'local','preview',root), /fresh local/)
+  assert.equal(Object.keys(a).length,36)
+  assert.equal(await at('FarmBalance').home(),a.Homestead)
+  assert.equal(await at('Homestead').balanceRules(),a.FarmBalance)
+  await assert.rejects(prepare(provider,'sepolia',releaseTag,root), /local Anvil/)
+  const {grower} = await prepare(provider,'local',releaseTag,root)
+  await assert.rejects(prepare(provider,'local',releaseTag,root), /fresh local/)
   assert.equal(await at('Genesis').admitted(),2n)
   assert.equal(await at('Seed').balanceOf(grower),parseEther('35'))
   assert.equal(await at('GenesisCharacters').ownerOf(0),grower)
@@ -432,7 +438,7 @@ test('prepare a playable local farm once, then fill one unit from a second walle
 
   // Validate the exported ABI and default price reset on the isolated Anvil fixture.
   const adminNonce = await provider.getTransactionCount(admin.address)
-  const plan = await storePlan(provider, 'preview', root)
+  const plan = await storePlan(provider, releaseTag, root)
   assert.equal(await provider.getTransactionCount(admin.address),adminNonce)
   assert.equal(plan.store,a.OfficialStore)
   assert.equal(plan.calls.length,29)
@@ -443,6 +449,42 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   assert.equal((await store.quote(a.Farm,4000)).terms.sale,parseEther('8'))
   assert.equal((await store.quote(a.Farm,6001)).terms.buyback,parseEther('37'))
   assert.equal(await store.categoryBudget(7),parseEther('30000'))
+
+  // A new price must not invalidate the signed Genesis plan or the address
+  // checks. Existing crops retain the cost committed when planted.
+  const balance=at('FarmBalance').connect(admin)
+  const chicken={...m.genesis.breeds[0],cost:100}
+  const wheat={...m.genesis.crops[0],seedCost:7}
+  assert.equal(await balance.balanceRevision(),0n)
+  await assert.rejects(at('FarmBalance').setBreedRule.staticCall(0,chicken,18,1,0))
+  await (await balance.setBreedRule(0,chicken,18,1,0)).wait()
+  await assert.rejects(balance.setCropRule.staticCall(0,wheat,2,0))
+  await (await balance.setCropRule(0,wheat,2,1)).wait()
+  assert.equal(await balance.balanceRevision(),2n)
+  assert.equal(await ranch.disposalFee(0),parseEther('5'))
+  assert.equal((await at('Farm').traits(5000)).waterPerBlock,18n)
+  assert.equal((await home.crops(0)).seedCost,7n)
+  assert.equal((await home.inspect(grower,0)).bed.waterCost,1n)
+  assert.equal((await balance.cropRule(0))[1],2n)
+  const itemRules=at('TalentLogic').connect(admin)
+  assert.equal(await itemRules.itemRevision(),0n)
+  await (await itemRules.setMaterialCost(4000,3,0)).wait()
+  await assert.rejects(itemRules.setFill.staticCall(7002,100,6,0))
+  await (await itemRules.setFill(7002,100,6,1)).wait()
+  assert.equal((await at('Workshop').recipe(4000)).amount,3n)
+  assert.equal((await at('Items').traits(7002)).usesPerFill,6n)
+  assert.equal(await at('Workshop').usesLeft(grower,7002),2n)
+  const pets=at('Habitat').connect(admin)
+  assert.equal(await pets.petRevision(),0n)
+  const meal={crop:1,units:6,extra:0,extraUnits:0}
+  await (await pets.setPetRule(1,meal,600,1500,parseEther('12'),0)).wait()
+  assert.equal((await pets.petRule(1)).food.units,6n)
+  assert.equal(await pets.petRevision(),1n)
+  assert.equal(await balance.balanceRevision(),2n)
+  const verified=await selectRound(provider,'local',releaseTag,false,root)
+  assert.equal(verified.genesisDigest,m.genesisDigest)
+  assert.equal(verified.genesis.crops[0].seedCost,5)
+  assert.equal(verified.genesis.breeds[0].cost,45)
 })
 
 test('browser deployment, seventeen transactions on an isolated Anvil chain with a read-only wrapper double', {timeout:120000}, async t => {
@@ -461,7 +503,7 @@ test('browser deployment, seventeen transactions on an isolated Anvil chain with
   config.crops[0].seedCost=9
   config.breeds[0].cost=25
   config.thirst[0]=4
-  const {plan,abiText} = kitData('browser-check',admin.address,config,10)
+  const {plan,abiText} = kitData(releaseTag,admin.address,config,10)
   assert.throws(() => unpack({...plan,speed:5},abiText), /BLOCKSHIRE_SPEED/)
   assert.throws(() => unpack(plan,'{}'), /ABI file/)
   const artifacts = unpack(plan, abiText)
@@ -566,7 +608,7 @@ test('verify nine receipts on Anvil, reject changed speed and resume with exactl
   await provider.send('anvil_setCode',[wrapper,json('out/RehearsalWrapper.sol/RehearsalWrapper.json').deployedBytecode.object])
   const admin=await provider.getSigner(0)
   const relaySender=(await provider.getSigner(2)).address
-  const {plan,abiText}=kitData('resume-check',admin.address)
+  const {plan,abiText}=kitData(releaseTag,admin.address)
   const artifacts=unpack(plan,abiText)
   const sent=[]
   let stopAt=9,omitEvent=false,substitute=false
@@ -604,6 +646,10 @@ test('verify nine receipts on Anvil, reject changed speed and resume with exactl
   badPlan.genesis.characters[0].growth++
   await assert.rejects(start(badPlan).review(artifacts,saved),/Genesis configuration mismatch/)
   const altered=structuredClone(saved)
+  altered.addresses.FarmBalance=relaySender
+  await assert.rejects(start(spec).review(artifacts,altered),/Unexpected checkpoint address FarmBalance/)
+  delete altered.addresses.FarmBalance
+  assert.equal((await start(spec).review(artifacts,altered)).addresses.FarmBalance,saved.addresses.FarmBalance)
   altered.addresses.Genesis=relaySender
   await assert.rejects(start(spec).review(artifacts,altered),/Unexpected checkpoint address/)
   omitEvent=true
@@ -844,8 +890,9 @@ test('player journey with dashboard Genesis, tool replacement and timed NPC deli
   }
   assert.equal(await board.npcCount(), 3n)
   await send(seed.approve(a.Homestead, parseEther('18')))
-  await send(home.buy(3000, 2))
-  await send(home.buy(3001, 1))
+  await assert.rejects(home.buyAtPrice.staticCall(3000, 2, parseEther('5')))
+  await send(home.buyAtPrice(3000, 2, parseEther('10')))
+  await send(home.buyAtPrice(3001, 1, parseEther('8')))
   const water = await offer(task => task.kind === 1n)
   // This crop stays in the ground long enough for all three distinct days.
   await send(home.plant(0, 1))
@@ -1012,10 +1059,10 @@ test('creation simulation and wallet gas use the same ceiling and fail closed',a
   await assert.rejects(guarded.request({method:'eth_sendTransaction',params:[{from,...request,gas:'0x1000001'}]}),/Gas limit out of range/)
 })
 
-test('RC3 refuses RC1 and RC2 signing and recovery packages before any wallet or RPC request',async()=>{
+test('RC4 refuses RC1, RC2 and RC3 signing and recovery packages before any wallet or RPC request',async()=>{
   const account='0x0000000000000000000000000000000000000001'
-  assert.equal(releaseTag,'ver-003-rc3')
-  assert.deepEqual(previousTags,['ver-003-rc2','ver-003-rc1'])
+  assert.equal(releaseTag,'ver-003-rc4')
+  assert.deepEqual(previousTags,['ver-003-rc3','ver-003-rc2','ver-003-rc1'])
   const wallet={request:async()=>assert.fail('unexpected wallet call')}
   const {restorePrefix}=await import('./deploy-core.mjs')
   for(const tag of previousTags){
@@ -1030,18 +1077,45 @@ test('RC3 refuses RC1 and RC2 signing and recovery packages before any wallet or
   }
 })
 
-test('RC3 requires a sickle, a read-only fee quote and a nonpayable guarded exit',()=>{
+test('RC4 checks live balance, revision guards, pen snapshots and disposal before signing',()=>{
   const abi=methods=>new Interface(methods).fragments
-  const workshop=abi(['function spendSickle(address)'])
   const quote='function disposalFee(uint8) view returns (uint256)'
   const clear='function clearDeadAnimalAt(uint8,uint8,uint256)'
-  const wildlife=abi([quote,clear])
-  checkReleaseInterface(releaseTag,workshop,wildlife)
-  for(const methods of [[],[quote],[clear],[quote,clear+' payable'],[quote,clear.replace(',uint256','')],
-    [quote.replace('view',''),clear],[quote.replace('uint256','uint8'),clear]]){
-    assert.throws(()=>checkReleaseInterface(releaseTag,workshop,abi(methods)),/RC3/)
+  const crop='(uint32,uint16,uint16,uint8,uint8,uint8,uint8)'
+  const breed='(uint16,uint16,uint8,uint8,uint8,uint8,uint8,uint8)'
+  const modules={
+    Workshop:abi(['function spendSickle(address)','function craftAtCost(uint256,uint256,uint256)',
+      'function penRules(address,uint8) view returns(uint32,uint16,uint8,uint8,uint8,uint8)']),
+    Wildlife:abi([quote,clear,'function buyAnimalAtPrice(uint8,uint256)']),
+    Homestead:abi(['function balanceRules() view returns(address)','function buyAtPrice(uint256,uint256,uint256)']),
+    Habitat:abi(['function petRevision() view returns(uint64)',
+      'function petRule(uint8) view returns((uint8,uint8,uint8,uint8),uint16,uint16,uint256)',
+      'function setPetRule(uint8,(uint8,uint8,uint8,uint8),uint16,uint16,uint256,uint64)',
+      'function visitMeal(address) view returns((uint8,uint8,uint8,uint8),uint16)']),
+    TalentLogic:abi(['function itemRevision() view returns(uint64)',
+      'function effectBps(uint256) view returns(uint16)','function fill(uint256) view returns(uint16,uint8)',
+      'function durability(uint256) view returns(uint32)','function materialCost(uint256) view returns(uint16)',
+      'function setEffectBps(uint256,uint16,uint64)','function setFill(uint256,uint16,uint8,uint64)',
+      'function setDurability(uint256,uint32,uint64)','function setMaterialCost(uint256,uint16,uint64)']),
+    FarmBalance:abi(['function home() view returns (address)','function balanceRevision() view returns(uint64)',
+      'function cropRule(uint8) view returns('+crop+',uint8)',
+      'function breedRule(uint8) view returns('+breed+',uint16,uint8)',
+      'function setCropRule(uint8,'+crop+',uint8,uint64)',
+      'function setBreedRule(uint8,'+breed+',uint16,uint8,uint64)'])
   }
-  assert.throws(()=>checkReleaseInterface(releaseTag,[{type:'event',name:'spendSickle'}],wildlife),/RC3/)
+  checkReleaseInterface(releaseTag,modules)
+  for(const [name,methods] of Object.entries(modules)) {
+    for(const missing of methods) {
+      assert.throws(()=>checkReleaseInterface(releaseTag,{...modules,[name]:methods.filter(m=>m!==missing)}),
+        new RegExp('RC4.*'+name+'.'+missing.name))
+    }
+  }
+  for(const methods of [[quote,clear+' payable'],[quote,clear.replace(',uint256','')],
+    [quote.replace('view',''),clear],[quote.replace('uint256','uint8'),clear]]){
+    assert.throws(()=>checkReleaseInterface(releaseTag,{...modules,Wildlife:abi([...methods,'function buyAnimalAtPrice(uint8,uint256)'])}),/RC4/)
+  }
+  const withoutRevision=modules.FarmBalance.slice(0,-1).concat(abi(['function setBreedRule(uint8,'+breed+',uint16,uint8)']))
+  assert.throws(()=>checkReleaseInterface(releaseTag,{...modules,FarmBalance:withoutRevision}),/setBreedRule/)
   for(const [cost,fee] of [[5,2],[59,2],[60,3],[199,9],[200,10],[65535,10]]){
     assert.equal(disposalQuote(cost),parseEther(String(fee)))
   }

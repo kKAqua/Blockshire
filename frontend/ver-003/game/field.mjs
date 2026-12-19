@@ -1,4 +1,5 @@
-import {renderExpansion} from './expansion.mjs'
+import {canUnits,checkRules,demand,readCrop,readFill,toolGauge} from './balance.mjs?v=003rc4'
+import {renderExpansion} from './expansion.mjs?v=003rc4'
 import {realSeconds,rainNow,rainAtFarm} from './clock.mjs'
 import {readGrowth,projectGrowth} from './growth.mjs'
 // The displayed garden is a pinned snapshot. Check purchases and plot identity
@@ -11,7 +12,7 @@ const valid = (i,n) => Number.isInteger(i) && i >= 0 && i < n
 const check = (ok,msg = 'The field changed. Refresh the farm.') => { if (!ok) throw Error(msg) }
 const item = (rows,id) => rows.find(x=>x.collection === (id>=7000?'Items':'Farm') && Number(x.id)===id)
 const title = (rows,id) => item(rows,id)?.name || 'Item #'+id
-const settings = (genesis,id) => id===can ? genesis.can : genesis.bucket
+const settings = (state,id) => id===can ? state.gearRules.can : state.gearRules.bucket
 const tool = (state,id) => state.tools?.find(t=>t.id===id)
 const percent = (n,max) => Number(n*1000n/max)/10+'%'
 function time(ticks) {
@@ -22,7 +23,6 @@ function time(ticks) {
 // The live and candidate deployments expose different waterInterval signatures.
 // Never infer a rule from local time, the current weather or the crop name.
 export const cycleCareEnabled=c=>c?.Homestead?.interface?.hasFunction('waterInterval(uint8,uint8)')===true
-const climateId={plains:1,coast:2,highlands:3}
 export function cropCare(duration) {
   check(duration>0n)
   // Round each threshold separately. Multiples of a rounded quarter drift.
@@ -45,11 +45,26 @@ function careNotice(bed,care,tick,remaining) {
   return {text:penalty+when+risk+' in '+careTime(deadline)+' without water or rain.',warn:damaged||due<=0n}
 }
 
-export function waterRequirement(held,uses) {
+export function waterRequirement(held,uses,cost=1n) {
   if(!(held>0n))return 'Get a watering can from the Workshop in the Market. Then fill it at your farm well.'
   if(!(uses>0n))return 'Your watering can is empty. Fill it at the well on your farm.'
+  if(uses<cost)return 'Only '+canUnits(uses)+' left. Top up at the well before watering this plot.'
   return ''
 }
+
+export function fillQuote(capacity,spec,id,remaining) {
+  const full=BigInt(spec.uses)
+  check(remaining>=0n&&full>0n&&(id===can||id===bucket))
+  const missing=remaining<full?full-remaining:0n
+  const total=capacity*BigInt(spec.costBps)/10000n
+  const cost=(total*missing+full-1n)/full
+  return {full,missing,cost,blocked:!missing}
+}
+const waterCost=bed=>{
+  check(!!demand(bed.waterCost),'Unable to read this plot’s water demand.')
+  return BigInt(bed.waterCost)
+}
+const waterHint=cost=>demand(cost)+' demand · '+canUnits(cost)+' per plot'
 
 function sickleHint(state){
   const t=tool(state,sickle)
@@ -60,37 +75,43 @@ function sickleHint(state){
   const digits=(t.price%unit).toString().padStart(18,'0').replace(/0+$/,'')
   return workshop+' to buy a replacement sickle for '+(t.price/unit)+(digits?'.'+digits:'')+' SEED.'
 }
-async function sickleLeft({c,account},at={}){
+async function sickleLeft({c,account,state},at={}){
   if(!(await c.Items.balanceOf(account,sickle,at)>0n))return 0n
-  const wear=await c.Workshop.wear(account,sickle,at)
-  check(wear>=0n&&wear<100n,'Check your sickle and refresh the farm.')
-  return 100n-wear
+  const [wear,limit]=await Promise.all([c.Workshop.wear(account,sickle,at),c.TalentLogic.durability(sickle,at)])
+  check(wear>=0n&&limit===state.gearRules.limits[sickle],'Check your sickle and refresh the farm.')
+  return toolGauge({id:sickle,wear,limit}).left
 }
-const sickleCost=left=>left===1n?'Uses the last point and breaks one sickle.':
-  'Uses 1 sickle durability · '+left+' / 100 → '+(left-1n)+' / 100.'
+const sickleCost=(left,limit)=>left===1n?'Uses the last point and breaks one sickle.':
+  'Uses 1 sickle durability · '+left+' / '+limit+' → '+(left-1n)+' / '+limit+'.'
 
 async function fill(ctx,id) {
   check(ctx.section==='well'&&ctx.detail?.site==='farm','Draw water at your farm well.')
   check(id===can || id===bucket)
-  const {c,account,genesis,state} = ctx
-  const [held,uses,level] = await Promise.all([
-    c.Items.balanceOf(account,id),c.Workshop.usesLeft(account,id),c.Workshop.wellLevel(account),
+  const {c,account,state} = ctx
+  const [held,uses,level,spec] = await Promise.all([
+    c.Items.balanceOf(account,id),c.Workshop.usesLeft(account,id),c.Workshop.wellLevel(account),readFill(c,id),
   ])
   check(held>0n,'Visit the workshop for a tool.')
-  check(!uses,'This tool already has water.')
-  const cost=state.journey.garden.capacity*BigInt(settings(genesis,id).costBps)/10000n
+  checkRules(settings(state,id),spec)
+  const {cost,blocked,missing,full}=fillQuote(state.journey.garden.capacity,spec,id,uses)
+  check(!blocked,'This tool already has water and cannot take more.')
   check(level>=cost,'The well needs more time to refill.')
-  return [draw(id)]
+  return {cost,missing,full,steps:[draw(id)]}
 }
 
 export async function planField(ctx,action,{plot,crop,id}={}) {
-  const {c,a,account,state,genesis,rows}=ctx
+  const {c,a,account,state,rows}=ctx
   const g=state.journey?.garden, h=c.Homestead
   check(g && state.playing && state.account===account)
   if(action==='fill') {
-    const steps=await fill(ctx,id), spec=settings(genesis,id)
-    return {title:'Fill '+title(rows,id),summary:'Use '+spec.costBps/100+'% of the well for '+spec.uses+
-      (spec.uses===1?' charge.':' charges.')+' Filling uses no durability.',steps}
+    const {steps,cost,missing,full}=await fill(ctx,id)
+    const add=id===can?canUnits(missing):chargeText(missing)
+    return {title:(missing<full?'Top up ':'Fill ')+title(rows,id),
+      summary:'Draw '+cost+' from the well to add '+add+'. Filling uses no durability.',steps,
+      validate:async()=>{
+        const next=await fill(ctx,id)
+        check(next.cost===cost&&next.missing===missing,'The water level changed. Check your tool again.')
+      }}
   }
   if(action==='fertilize')check(ctx.section==='fertilizer','Use fertilizer from your bag.')
   else check(ctx.section==='plot'&&ctx.detail?.site==='farm'&&ctx.detail.plot===plot,'Visit the plot on your farm.')
@@ -100,26 +121,30 @@ export async function planField(ctx,action,{plot,crop,id}={}) {
   const [bed,mature]=await h.inspect(account,plot)
   if(action==='plant') {
     check(!p.used && !bed.clock.duration && valid(crop,16))
-    const spec=genesis.crops[crop], name=title(rows,4000+crop)
+    const spec=state.rules.crops[crop], name=title(rows,4000+crop)
+    checkRules(spec,await readCrop(c,crop))
     check(spec[g.climate]>0,'This crop needs a different climate.')
     const held=await c.Farm.balanceOf(account,3000+crop), cost=BigInt(spec.seedCost)*unit
     const steps=[]
     check(!!held===!!g.stock[crop],'Your seed supply changed. Refresh the farm.')
     let summary='Plant one '+name+' seed from your bag on '+place+'.'
     if(!held) {
-      const [paused,allowed,balance,live]=await Promise.all([
-        c.RoundPolicy.paused(4),c.Seed.allowance(account,a.Homestead),c.Seed.balanceOf(account),h.crops(crop),
+      const [paused,allowed,balance]=await Promise.all([
+        c.RoundPolicy.paused(4),c.Seed.allowance(account,a.Homestead),c.Seed.balanceOf(account),
       ])
       check(!paused && !state.trade,'The seed shop is paused.')
-      check(cost>0n && cost===live.seedCost*unit && balance>=cost,'Check the seed price and your SEED balance.')
-      check(live[g.climate]>0n)
+      check(cost>0n && balance>=cost,'Check the seed price and your SEED balance.')
       if(allowed<cost) steps.push({target:'Seed',method:'approve',args:[a.Homestead,cost]})
-      steps.push(home('buy',3000+crop,1))
+      steps.push(home('buyAtPrice',3000+crop,1,cost))
       summary=(allowed<cost?'Approve exactly '+spec.seedCost+' SEED. ':'')+
         'Buy one '+name+' seed for '+spec.seedCost+' SEED and plant it on '+place+'.'
     }
     steps.push(home('plant',plot,crop))
-    return {title:'Plant '+name,summary:summary+' This farm stays equipped until all plots are clear.',steps}
+    return {title:'Plant '+name,summary:summary+' '+waterHint(spec.water)+'. This farm stays equipped until all plots are clear.',steps,
+      validate:async()=>{
+        const next=await planField(ctx,'plant',{plot,crop})
+        check(next.steps.length===steps.length,'Your seed allowance changed. Review the purchase again.')
+      }}
   }
   check(p.used && bed.clock.duration && bed.plantedAt===p.plantedAt && Number(bed.crop)===p.crop)
   const name=title(rows,4000+p.crop), dead=bed.dead || bed.weatherDead
@@ -132,7 +157,7 @@ export async function planField(ctx,action,{plot,crop,id}={}) {
     const left=await sickleLeft(ctx)
     if(!left)throw Object.assign(Error(sickleHint(state)),{needsSickle:true})
     const summary=(dead?'Clear the lost crop on '+place+'. No produce will be collected. ':
-      'Collect '+outcome.units+' × '+name+' from '+place+'. ')+sickleCost(left)
+      'Collect '+outcome.units+' × '+name+' from '+place+'. ')+sickleCost(left,state.gearRules.limits[sickle])
     return {title:dead?'Clear plot':'Harvest '+name,summary,steps:[home('harvest',plot)],
       validate:async()=>{
         const current=await planField(ctx,'harvest',{plot})
@@ -143,15 +168,18 @@ export async function planField(ctx,action,{plot,crop,id}={}) {
   if(action==='fertilize') {
     check(!bed.fertilized && state.items[0]>0n && await c.Items.balanceOf(account,7000)>0n,
       'Check your fertilizer supply and refresh this plot.')
-    return {title:'Fertilize '+name,summary:'Use one fertilizer on '+place+'. Fertilizer works once per crop.',
-      steps:[home('fertilize',plot)]}
+    const bonus=Number(await c.TalentLogic.effectBps(7000))
+    check(bonus===state.gearRules.fertilizerBps,'Fertilizer changed. Refresh the farm.')
+    return {title:'Fertilize '+name,summary:'Use one fertilizer on '+place+' for '+bonus/100+'% base progress. Fertilizer works once per crop.',
+      steps:[home('fertilize',plot)],validate:()=>planField(ctx,'fertilize',{plot})}
   }
   check(!rainNow(state)&&!await rainAtFarm(c,state),'Rain is watering this plot. No can charge is needed.')
   check(action==='water' && bed.hydratedAt===p.hydratedAt && bed.watered===p.watered)
   const [held,uses]=await Promise.all([c.Items.balanceOf(account,can),c.Workshop.usesLeft(account,can)])
-  const why=waterRequirement(held,uses)
+  if(!bed.watered)check(Number(await c.TalentLogic.effectBps(7002))===state.gearRules.wateringBps,'The first watering bonus changed. Refresh the farm.')
+  const cost=waterCost(bed),why=waterRequirement(held,uses,cost)
   if(why)throw Object.assign(Error(why),{needsWateringCan:true})
-  return {title:'Water '+name,summary:'Use one watering can charge on '+place+'. Tool wear applies.',
+  return {title:'Water '+name,summary:'Use '+canUnits(cost)+' on '+place+'. Tool wear applies.',
     steps:[home('water',plot)],
     // The user may have sent the can or tended this plot elsewhere during review.
     validate:async()=>{await planField(ctx,'water',{plot})}}
@@ -187,7 +215,7 @@ function meter(parent,value,max,label) {
 const chargeText = n => n+' charge'+(n===1n?'':'s')
 
 export function renderField(host,ctx) {
-  const {state,genesis,rows,section,detail,send}=ctx
+  const {state,rows,section,detail,send}=ctx
   const g=state.journey?.garden
   host.replaceChildren()
   if (!g || !state.playing) return el(host,'p','Equip a character, house and farm to start growing crops.')
@@ -220,24 +248,40 @@ export function renderField(host,ctx) {
     finally { busy=false }
   }
   const workshop=parent=>el(parent,'small','Get this tool from the Workshop in the Market.','warn')
-  const stock=id=>tool(state,id), cost=id=>g.capacity*BigInt(settings(genesis,id).costBps)/10000n
+  const stock=id=>tool(state,id)
   if(section==='well') {
-    el(pane,'h3',percent(g.level,g.capacity)+' full')
-    meter(pane,g.level,g.capacity,'Well level')
-    el(pane,'small',g.level<g.capacity?'Full in about '+time(g.capacity-g.level)+'. Filling a tool uses no durability.':
-      'Fill a watering can for crops or a bucket for animal troughs.')
+    const heading=el(pane,'h3'),bar=meter(pane,g.level,g.capacity,'Well level')
+    const hint=el(pane,'small'),updates=[]
     const cards=el(pane,'div',null,'grid')
     for(const id of [can,bucket]) {
-      const t=stock(id), spec=settings(genesis,id), card=el(cards,'div',null,'tile')
+      const t=stock(id), spec=settings(state,id), card=el(cards,'div',null,'tile')
       const top=el(card,'div',null,'row')
       picture(top,item(rows,id))
       el(top,'h3',title(rows,id))
-      el(card,'small',spec.costBps/100+'% of the well per fill · '+chargeText(BigInt(spec.uses)))
+      const {cost,full,blocked}=fillQuote(g.capacity,spec,id,t.uses)
+      el(card,'small',id===can?'1–3 water units per plot. Top up only what you used.':'One charge fills one trough.')
       if(!t.held) { workshop(card); continue }
-      el(card,'span',chargeText(t.uses)+' left · '+percent(1000000n-t.wear,1000000n)+' durability')
-      if(!t.uses && g.level<cost(id)) el(card,'small','Ready in about '+time(cost(id)-g.level)+'.','warn')
-      button(card,t.uses?'Already filled':'Draw water',run('fill',{id}),!!t.uses || g.level<cost(id))
+      const gauge=toolGauge(t)
+      el(card,'span',t.uses+' / '+(id===can?canUnits(full):chargeText(full))+' · '+percent(gauge.left,gauge.full)+' durability')
+      if(t.uses>full)el(card,'small','Stored water above the new capacity stays available until used.')
+      const info=el(card,'small')
+      const draw=button(card,blocked?'Already filled':t.uses?'Top up':'Draw water',run('fill',{id}),true)
+      updates.push(level=>{
+        draw.disabled=blocked||level<cost
+        info.textContent=blocked?'':level<cost?'Ready in about '+time(cost-level)+'.':'Uses '+cost+' well water. No tool wear.'
+        info.className=!blocked&&level<cost?'warn':'muted'
+      })
     }
+    const update=frame=>{
+      const elapsed=frame?.tick>state.tick?frame.tick-state.tick:0n
+      const level=g.level+elapsed<g.capacity?g.level+elapsed:g.capacity
+      heading.textContent='Well · '+level+' / '+g.capacity+' · '+percent(level,g.capacity)+' full'
+      bar.value=Number(level)
+      hint.textContent=level<g.capacity?'Full in about '+time(g.capacity-level)+'.':'The well is full.'
+      for(const f of updates)f(level)
+    }
+    update(state.live||state)
+    ctx.onClock?.(update)
     return
   }
   const plot=detail?.plot
@@ -249,16 +293,16 @@ export function renderField(host,ctx) {
   if(!p.used) {
     const label=el(pane,'label','Choose a crop')
     const select=el(label,'select')
-    const available=genesis.crops.flatMap((spec,i)=>spec[g.climate]>0?[i]:[])
+    const available=state.rules.crops.flatMap((spec,i)=>spec[g.climate]>0?[i]:[])
     for(const i of available) {
-      const note=g.stock[i]?g.stock[i]+' in bag':genesis.crops[i].seedCost+' SEED'
+      const note=g.stock[i]?g.stock[i]+' in bag':state.rules.crops[i].seedCost+' SEED'
       el(select,'option',title(rows,4000+i)+' · '+note).value=String(i)
     }
     if(!available.length) return el(pane,'p','No compatible crops are available.')
     select.value=String(available.find(i=>g.stock[i]) ?? available[0])
     const card=el(pane,'div',null,'tile')
     select.onchange=()=>{
-      const crop=Number(select.value), spec=genesis.crops[crop], owned=g.stock[crop]>0n
+      const crop=Number(select.value), spec=state.rules.crops[crop], owned=g.stock[crop]>0n
       card.replaceChildren()
       const row=el(card,'div',null,'row')
       picture(row,item(rows,3000+crop))
@@ -266,6 +310,9 @@ export function renderField(host,ctx) {
       el(text,'h3',title(rows,3000+crop))
       const duration=(BigInt(spec.baseBlocks)*BigInt(spec[g.climate])+9n)/10n
       el(text,'small','Base growth '+time(duration)+' · Base yield '+spec.units)
+      const t=stock(can)
+      el(card,'strong',waterHint(spec.water))
+      if(t?.held)el(card,'small','Can · '+t.uses+' / '+canUnits(state.gearRules.can.uses)+' left')
       if(cycle){
         const {reminder,damage,death}=cropCare(duration)
         el(card,'small','Water every '+careTime(reminder)+'. Without water or rain, yield falls after '+careTime(damage)+
@@ -348,9 +395,9 @@ export function renderField(host,ctx) {
     else if(cycle&&damaged)el(waterInfo,'small',droughtPenalty,'warn')
     const gear=el(waterInfo,'div',null,'row')
     picture(gear,item(rows,sickle))
-    el(gear,'strong','Sickle · '+left+' / 100 durability')
+    el(gear,'strong','Sickle · '+left+' / '+state.gearRules.limits[sickle]+' durability')
     if(!left)eta.textContent='Sickle needed'
-    el(waterInfo,'small',left?sickleCost(left):sickleHint(state),left<=1n?'warn':'muted')
+    el(waterInfo,'small',left?sickleCost(left,state.gearRules.limits[sickle]):sickleHint(state),left<=1n?'warn':'muted')
     button(actions,dead?'Clear plot':'Harvest',run('harvest',{plot}),!left)
     if(!left&&ctx.refresh)button(actions,'Refresh',()=>ctx.refresh())
   }
@@ -364,7 +411,7 @@ export function renderField(host,ctx) {
       const [[current,mature],held,uses,limit,left]=await Promise.all([
         c.Homestead.inspect(account,plot,at),growing?c.Items.balanceOf(account,can,at):0n,
         growing?c.Workshop.usesLeft(account,can,at):0n,
-        growing?(interval??(cycle?c.Homestead.waterInterval(p.crop,climateId[g.climate],at):c.Homestead.waterInterval(p.crop,at))):0n,
+        growing&&!cycle?(interval??c.Homestead.waterInterval(p.crop,at)):0n,
         growing?0n:sickleLeft(ctx,at),
       ])
       if(!live()||busy)return
@@ -377,19 +424,21 @@ export function renderField(host,ctx) {
         return
       }
       if(mature||p.dead)return terminal(p.dead,current.clock.duration,current.clock.progress/10000n,current.droughtDamaged,left)
-      if(cycle){
-        care=cropCare(current.clock.duration)
-        check(care.reminder===limit)
-      }
+      // The current catalog only governs the next planting. Existing crops
+      // keep the exact duration and per-watering cost set when planted.
+      if(cycle)care=cropCare(current.clock.duration)
       const result=await readGrowth(c,account,current,at)
       if(!live()||busy)return
       bed=current
       interval=limit
       rates=result
       lastRead=bed.clock.lastBlock
-      const rain=rainNow(state)
-      const reason=rain?'Automatic watering · No tool wear.'+(bed.watered?'':' Your first manual +10% base boost is still available after rain.'):waterRequirement(held,uses)
-      guidance.textContent=reason||(chargeText(uses)+' left · '+(bed.watered?'First watering complete.':'First manual watering adds 10% growth before bonuses.'))
+      const rain=rainNow(state),cost=waterCost(bed)
+      const bonus=state.gearRules.wateringBps/100
+      const rainHint=bed.watered||!bonus?'':' Your first manual +'+bonus+'% base boost is still available after rain.'
+      const reason=rain?'Automatic watering · No tool wear.'+rainHint:waterRequirement(held,uses,cost)
+      const first=bed.watered?'First watering complete.':bonus?'First manual watering adds '+bonus+'% growth before bonuses.':'Watering restores moisture.'
+      guidance.textContent=waterHint(cost)+' · '+(reason||('Can '+uses+' / '+state.gearRules.can.uses+' · '+first))
       guidance.className=reason&&!rain?'warn':''
       if(!action)action=button(actions,rain?'Rain · Watered':'Water plot',run('water',{plot}),true)
       action.disabled=!!reason

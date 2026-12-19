@@ -1,12 +1,12 @@
 import {formatEther} from '../ethers.min.js'
-import {renderMarket} from './market.mjs?v=003rc3'
-import {renderRanch} from './ranch.mjs?v=003rc3'
+import {renderMarket} from './market.mjs?v=003rc4'
+import {renderRanch} from './ranch.mjs?v=003rc4'
 import {renderAtlas} from './atlas.mjs?v=studio3'
-import {renderAlbum} from './album.mjs?v=studio3'
+import {renderAlbum} from './album.mjs?v=003rc4'
 import {renderForecast} from './forecast.mjs?v=studio3'
-import {renderField,renderFertilizer,cycleCareEnabled} from './field.mjs?v=003rc3'
-import {renderErrands,toolStatus,purpose} from './errands.mjs?v=003rc3'
-import {equipOp} from './draw/pools.mjs?v=003rc3'
+import {renderField,renderFertilizer,cycleCareEnabled} from './field.mjs?v=003rc4'
+import {renderErrands,toolStatus,purpose} from './errands.mjs?v=003rc4'
+import {equipOp} from './draw/pools.mjs?v=003rc4'
 
 export function node(host,tag,value,cls){
   const el=document.createElement(tag)
@@ -86,14 +86,14 @@ function help(host,{open,state:s,c}){
     ['Arrive in BlockShire','Connect a wallet on Base Sepolia. Keep a little test ETH for network fees. Your first visit costs 1 test USDC or USDT and grants 1,000 SEED. The game can collect your test token as part of activation.'],
     ['Open your packs','Draw once each for a character, house and farm. Wait for the results, open the packs and equip all three to enter. Use the BlockShire menu on the pack screen to trade for missing cards.'],
     ['Explore','Click or tap to walk. Use WASD or arrow keys to move, Shift to run and E to interact. Follow the path to the Market. B opens your bag and T shows your tasks. Choose Collection to inspect any card. Open Map and select a landmark to travel.'],
-    ['Grow your first crop','Plant a seed on an empty plot. Visit the Workshop in the Market for a watering can, fill it at your farm well, then return to the plot to water it. The first manual watering adds 10% growth before bonuses. Apply fertilizer from your bag. Claim a sickle at the Workshop before harvesting. Harvesting or clearing a lost crop uses 1 of 100 sickle durability per plot.'],
-    ['Expand your farm','You start with one plot and no pens. Select a locked plot or pen to see its price. Unlock plots in order with SEED and hoe durability, up to nine plots. Unlock up to three pens with SEED and a new hammer each time. Claim each tool once at the Workshop.'],
-    ['Raise livestock','Each pen holds three animals of one breed. Buy an animal for your bag, then move it into a pen. Fill a bucket at the farm well and bring it to the trough. Feed on time and collect the produce. Hunger starts after two production cycles. Three cycles without food are fatal. A dead animal keeps its spot until you pay the disposal fee. The fee is 5% of its purchase price, rounded down to whole SEED, with a minimum of 2 and maximum of 10. We suggest keeping at least 50 SEED in reserve at first. Clearing all nine spots can cost up to 90 SEED.'],
+    ['Grow your first crop','Plant a seed on an empty plot. Visit the Workshop in the Market for a watering can, fill it at your farm well, then return to the plot to water it. The first manual watering can boost growth. Apply fertilizer from your bag. Claim a sickle at the Workshop before harvesting. Harvesting or clearing a lost crop uses 1 sickle durability per plot.'],
+    ['Expand your farm','You start with one plot and no pens. Select a locked plot or pen to see its price. Unlock plots in order with SEED and hoe durability, up to nine plots. Unlock up to three pens with SEED and hammer durability. Claim each tool once at the Workshop.'],
+    ['Raise livestock','Each pen holds three animals of one breed. Buy an animal for your bag, then move it into a pen. Fill a bucket at the farm well and bring it to the trough. Check the minimum water level before feeding. It covers a full pen even when only one animal is home. The pen keeps the same care rules until it is empty. Feed on time and collect the produce. Hunger starts after two production cycles. Three cycles without food are fatal. A dead animal keeps its spot until you pay the disposal fee. The fee is 5% of its current shop price, rounded down to whole SEED, with a minimum of 2 and maximum of 10. We suggest keeping at least 50 SEED in reserve at first. Clearing all nine spots can cost up to 90 SEED.'],
     ['Meet the townsfolk','Visit the Tavern, Workshop and produce stall for daily requests. You can hold up to five tasks. Return with the requested goods or finish a watering streak before it expires.'],
     ['Time & weather','Select the clock in the top left to see today and the next six days on your farm. A day lasts 900 game ticks (about 3 minutes at 10×). Each season lasts 90 days. Rain and thunderstorms keep growing crops watered and troughs full without tool wear. Use Record rain in Tasks for watering streaks. Crops that mature in rain have 20% higher expected yield. Rain does not shorten growing time.']
   ]
   if(cycleCareEnabled(c))sections.splice(4,0,['When to water',
-    'Each crop has a watering schedule based on its growing time on your farm. Water every quarter of that time. Without moisture, the crop loses 25% of its expected yield at halfway and dies at three quarters. Watering resets the timer. Growth boosts leave these intervals unchanged.'])
+    'Check your can’s capacity at the well. Low, medium and high demand crops use one, two or three units per watering. Top up a partly full can at the well. Water every quarter of the crop’s original growing time on this farm. Without moisture, the crop loses 25% of its expected yield at halfway and dies at three quarters. Watering resets the timer. Growth boosts leave these intervals unchanged.'])
   for(const [label,info] of sections){
     const t=node(host,'article')
     node(t,'h3',label)

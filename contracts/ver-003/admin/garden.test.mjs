@@ -11,11 +11,11 @@ const draws = [{},{},{equipped:23n}]
 const cost = BigInt(config.crops[0].seedCost) * 10n**18n
 const rows = [{collection:'Farm',id:4000,name:'Wheat & grain',image:'wheat.png'}]
 const growing = {clock:{duration:100n,progress:425000n},crop:0n,plantedAt:40n,
-  watered:true,hydratedAt:45n,dead:false,weatherDead:false}
+  watered:true,waterCost:1n,hydratedAt:45n,dead:false,weatherDead:false}
 const empty = {...growing,clock:{duration:0n,progress:0n},plantedAt:0n,hydratedAt:0n,watered:false}
 
 function fixture() {
-  const data = {sickles:1n,wear:0n,plots:9n,pens:0n,weather:0n,bed:empty,mature:false,climate:1n,approved:0n,stock:Array(32).fill(0n),
+  const data = {revision:1n,uses:0n,sickles:1n,wear:0n,plots:9n,pens:0n,weather:0n,bed:empty,mature:false,climate:1n,approved:0n,stock:Array(32).fill(0n),
     level:100n,capacity:100n,price:BigInt(config.crops[0].seedCost)}
   const inspected = []
   const contracts = {
@@ -30,7 +30,13 @@ function fixture() {
         assert.deepEqual(args,[2,23n,at])
         return {climate:data.climate}
       },
-      crops:i=>{assert.equal(i,0);return {seedCost:data.price}},
+    },
+    FarmBalance:{
+      balanceRevision:()=>data.revision,
+      cropRule:(i,tag)=>{
+        if (tag) assert.equal(tag,at)
+        return [{...config.crops[i],seedCost:i===0?data.price:BigInt(config.crops[i].seedCost)},1n]
+      },
     },
     Farm:{balanceOfBatch:(owners,ids,block)=>{
       assert.equal(block,at)
@@ -45,18 +51,20 @@ function fixture() {
       return data.approved
     }},
     Workshop:{
+      usesLeft:()=>data.uses,
       wear:(who,id)=>{assert.deepEqual([who,id],[account,7006]);return data.wear},
       unlockedPlots:()=>data.plots,unlockedPens:()=>data.pens,
       wellLevel:(...args)=>{assert.deepEqual(args,[account,at]);return data.level},
       WELL_CAPACITY:block=>{assert.equal(block,at);return data.capacity},
     },
-    GenesisPlan:{fill:(...args)=>{assert.deepEqual(args,[7002,at]);return [2500n,3n]}},
+    TalentLogic:{itemRevision:()=>1n,fill:(...args)=>{assert.deepEqual(args,[7002,at]);return [2500n,3n]}},
   }
   const read = ()=>readGarden(contracts,addresses,account,at,draws)
   const prepare = entry=>prepareGarden(entry,contracts,addresses,account)
   async function render(overrides={},crop=0) {
     const state = {journey:{garden:await read()},balance:cost,trade:false,
-      tools:[{id:7002,held:1n,uses:0n},{id:7006,held:data.sickles,wear:data.wear}],...overrides}
+      tools:[{id:7002,held:1n,uses:0n},{id:7006,held:data.sickles,wear:data.wear,max:100n}],...overrides}
+    data.uses=state.tools[0].uses
     const ops = [], selection = {plot:8,crop}
     const html = gardenView(state,config,rows,ops,selection)
     return {html,selection,op:key=>ops.find(o=>o.action===key)}
@@ -94,7 +102,7 @@ test('approve the exact seed price, buy one seed and plant it on the selected pl
   data.approved = cost
   await assert.rejects(prepare(approval),/already approved/)
   const buy = (await render()).op('buySeed')
-  assert.deepEqual(await prepare(buy),{target:'Homestead',method:'buy',args:[3000,1]})
+  assert.deepEqual(await prepare(buy),{target:'Homestead',method:'buyAtPrice',args:[3000,1,cost]})
   data.approved = 0n
   await assert.rejects(prepare(buy),/Approve the exact cost/)
   data.price++
@@ -123,6 +131,33 @@ test('water requires a filled can and the same live crop and hydration snapshot'
   data.bed = growing
   data.mature = true
   await assert.rejects(prepare(water),/plot changed/)
+})
+
+test('live price changes and high-water beds use separate rule snapshots and proportional top-ups', async()=>{
+  const {data,render,prepare}=fixture()
+  const old=(await render()).op('seedApproval')
+  data.price+=2n
+  data.revision++
+  await assert.rejects(prepare(old),/rules/)
+  assert.match((await render()).html,/1 seed costs 7 SEED/)
+  data.bed={...growing,waterCost:3n}
+  data.level=9n
+  const two={tools:[{id:7002,held:1n,uses:2n}]}
+  const partial=await render(two)
+  assert.equal(partial.op('waterCrop'),undefined)
+  const refill=partial.op('refill')
+  assert.match(refill.summary,/Use 9 well units/)
+  assert.equal((await prepare(refill)).method,'drawWater')
+  data.uses=1n
+  await assert.rejects(prepare(refill),/can level changed/)
+  data.level=8n
+  assert.equal((await render(two)).op('refill'),undefined)
+  const full=await render({tools:[{id:7002,held:1n,uses:3n}]})
+  const water=full.op('waterCrop')
+  assert.match(water.summary,/Uses 3/)
+  assert.equal((await prepare(water)).method,'water')
+  data.uses=2n
+  await assert.rejects(prepare(water),/Top up/)
 })
 
 test('harvest checks maturity, weather loss and the 4000-series inventory before settlement', async()=>{
@@ -212,7 +247,7 @@ test('sickle is required for both harvests and lost crops, including the final p
   data.sickles=0n
   await assert.rejects(prepare(last),/Workshop/)
   const blocked=await render()
-  assert.match(blocked.html,/20 SEED/)
+  assert.match(blocked.html,/buy a replacement/)
   assert.equal(blocked.op('harvestCrop'),undefined)
   data.bed={...growing,weatherDead:true}
   assert.equal((await render()).op('harvestCrop'),undefined)

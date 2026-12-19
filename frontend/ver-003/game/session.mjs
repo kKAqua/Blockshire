@@ -1,10 +1,11 @@
-import {playerAction} from './actions.mjs?v=003rc3'
+import {playerAction} from './actions.mjs?v=003rc4'
 import {BrowserProvider, Contract, getAddress, sha256} from '../ethers.min.js'
 import {verifyLive, network, check} from '../deploy-core.mjs'
 import {readOnboarding, startOperation} from '../onboarding.mjs'
-import {readBoard} from './board.mjs?v=003rc3'
-import {readRanch} from './ranch.mjs?v=003rc3'
-import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=003rc3'
+import {readBoard} from './board.mjs?v=003rc4'
+import {readFarmRules,readGearRules} from './balance.mjs?v=003rc4'
+import {readRanch} from './ranch.mjs?v=003rc4'
+import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=003rc4'
 
 const chain = '0x14a34'
 const pins = {
@@ -21,7 +22,7 @@ async function load(name) {
 export async function resources() {
   check(Object.values(pins).every(hash=>/^[a-f0-9]{64}$/.test(hash)),'Ver. 003 is waiting for a verified deployment.')
   const [m,data] = await Promise.all([load('manifest.json'),load('data.json')])
-  check(m.chainId===84532 && m.speed===10 && m.tag==='ver-003-rc3' && m.receipts.length===17,'Unsupported game configuration.')
+  check(m.chainId===84532 && m.speed===10 && m.tag==='ver-003-rc4' && m.receipts.length===17,'Unsupported game configuration.')
   check(data.rows.some(row=>row.collection==='Items'&&Number(row.id)===7006&&row.category==='Sickle'),
     'The sickle catalog entry is missing. Refresh the game.')
   for (const row of data.rows) for (const key of ['image','metadata'])
@@ -71,15 +72,15 @@ async function verify(provider, m, c, abi, report) {
   const getters={
     Genesis:'policy npcBoard source homestead characters houses farms treasury seed attributes engine playTime',
     RoundFactory:'workshopFactory',RoundPolicy:'game speed gameTick',NpcBoard:'game',
-    TalentLogic:'home',TalentBook:'registry home controller',GenesisPlan:'game digest finalized',
+    FarmBalance:'home',TalentLogic:'home',TalentBook:'registry home controller',GenesisPlan:'game digest finalized',
     MintController:'game talents registry triggers store',OfficialStore:'game pool',BuybackTreasury:'store seed',
     TriggerRegistry:'controller',GameEngine:'attributes factory inventories',AttributeRegistry:'game talents controller inventory',
     RoundRandomness:'roundId roundFactory genesis wildlife i_vrfV2PlusWrapper maxFee',
-    Homestead:'epochBlock gameTick admission wildlife items currency characters houses farms shop attributes engine farmGoods talentLogic',
+    Homestead:'balanceRules epochBlock gameTick admission wildlife items currency characters houses farms shop attributes engine farmGoods talentLogic',
     Seed:'issuer plan',Wildlife:'habitat home source reader workshop',Marketplace:'game pets items seed treasury characters houses farms farmGoods',
     Workshop:'home ranch',Farm:'tools issuer reader',Items:'tools issuer reader',Houses:'isFarm issuer reader',Farms:'isFarm issuer reader',
     GenesisCharacters:'issuer reader',MockUSDC:'symbol',MockUSDT:'symbol',
-    CharacterVault:'store',HouseVault:'store',FarmVault:'store',PetVault:'store',ItemVault:'store',
+    Habitat:'wildlife registry',CharacterVault:'store',HouseVault:'store',FarmVault:'store',PetVault:'store',ItemVault:'store',
   }
   for(const [target,names] of Object.entries(getters)) for(const name of names.split(' ')) {
     const contract=c[target]
@@ -94,7 +95,7 @@ async function verify(provider, m, c, abi, report) {
     'The game deployment could not be verified.')
 }
 
-export async function loadState(c,a,account,provider,genesis,rows) {
+export async function loadState(c,a,account,provider,rows) {
   const at={blockTag:Number(await provider.send('eth_blockNumber',[]))}
   const [active,playing,balance,mint] = await Promise.all([
     c.Genesis.active(account,at),c.Homestead.canPlay(account,at),c.Seed.balanceOf(account,at),c.RoundPolicy.paused(2,at)])
@@ -107,17 +108,22 @@ export async function loadState(c,a,account,provider,genesis,rows) {
   if(!state.playing)return state
   const pinned={blockTag:state.blockTag}
   const farm=state.journey.draws[2].equipped
-  const tick=await c.Homestead.gameTick(pinned)
+  const [tick,rules,gearRules]=await Promise.all([
+    c.Homestead.gameTick(pinned),readFarmRules(c,pinned),readGearRules(c,pinned)
+  ])
+  state.rules=rules
+  state.gearRules=gearRules
+  for(const tool of state.tools)tool.limit=gearRules.limits[tool.id]
   const [[calendar,weather],ranch,items,goods]=await Promise.all([
     c.Homestead.worldAt(farm,tick,pinned),
-    readRanch({c,a,account,state,rows,genesis,at:pinned}),
+    readRanch({c,a,account,state,rows,at:pinned}),
     c.Items.balanceOfBatch(Array(7).fill(account),[7000,7001,7002,7003,7004,7005,7006],pinned),
     c.Farm.balanceOfBatch(Array(22).fill(account),Array.from({length:22},(_,i)=>i<11?5000+i:6000+i-11),pinned),
   ])
   return Object.assign(state,{calendar,weather:Number(weather),ranch,items,goods,tick})
 }
 
-const txKey=who=>'bs:84532:003-rc3:tx:'+who.toLowerCase()
+const txKey=who=>'bs:84532:003-rc4:tx:'+who.toLowerCase()
 const last=new Map()
 function rememberTx(account,hash) {
   if(hash)last.set(account,hash)
@@ -198,7 +204,7 @@ export async function connect(wallet, assets, report, changed) {
   }
   async function reload(){
     await identity()
-    const next=await loadState(c,a,account,provider,m.genesis,data.rows)
+    const next=await loadState(c,a,account,provider,data.rows)
     await identity()
     return next
   }
@@ -210,6 +216,6 @@ export async function connect(wallet, assets, report, changed) {
     report('Loading your farm…')
     const state=await reload()
     for(const e of events)wallet.on?.(e,changed)
-    return {c,a,account,provider,state,mode,identity,close,pending,resume,reload,execute,genesis:m.genesis}
+    return {c,a,account,provider,state,mode,identity,close,pending,resume,reload,execute}
   }catch(e){close();throw e}
 }

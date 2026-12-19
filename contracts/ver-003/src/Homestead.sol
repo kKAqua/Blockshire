@@ -3,6 +3,7 @@ pragma solidity 0.8.30;
 
 import {IRoundAccess, IBoard} from "./IRoundAccess.sol";
 
+import {FarmBalance} from "./FarmBalance.sol";
 import {GenesisPlan} from "./GenesisPlan.sol";
 
 import {SafeERC20, IERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
@@ -33,7 +34,7 @@ interface IProceeds {
 interface ICare {
     function unlockedPlots(address player) external view returns (uint8);
     function checkpointFarm(address player) external;
-    function spendWater(address player) external;
+    function spendWater(address player, uint8 amount) external;
 }
 
 interface IWildlife {
@@ -94,8 +95,8 @@ contract Homestead is WorldClock {
     uint8 public constant PLOTS = 9;
     uint256 private constant FERTILIZER = 7000;
 
-    IERC20 public immutable currency;
-    address private immutable treasury;
+    IERC20 public currency;
+    address private treasury;
 
     /// Sales replenish the dedicated buyback pool once the economy is bound.
     function shop() public view returns (address) {
@@ -121,9 +122,12 @@ contract Homestead is WorldClock {
         bool dead;
         bool weatherDead;
         bool lucky;
+        uint8 waterCost;
+        uint8 cropFactor;
+        uint8 cropUnits;
     }
 
-    mapping(uint8 => GenesisPlan.Crop) public crops;
+    FarmBalance public balanceRules;
     mapping(address => mapping(uint8 => Bed)) private beds;
 
     error InvalidCrop();
@@ -153,9 +157,7 @@ contract Homestead is WorldClock {
         currency = token;
         treasury = shopTreasury;
         (farmGoods, items) = IEngineInventory(address(engine)).inventories();
-        for (uint8 i; i < 16; ++i) {
-            crops[i] = plan.crop(i);
-        }
+        balanceRules = new FarmBalance(plan);
     }
 
     function canPlay(address player) public view returns (bool) {
@@ -190,25 +192,38 @@ contract Homestead is WorldClock {
         );
     }
 
-    function buy(uint256 item, uint256 units) external playing nonReentrant {
-        IRoundAccess(address(admission)).checkOpen(4);
+    function crops(uint8 id) public view returns (
+        uint32 baseBlocks, uint16 seedCost, uint16 buyback, uint8 units, uint8 plains, uint8 coast, uint8 highlands
+    ) {
+        (GenesisPlan.Crop memory c,) = balanceRules.cropRule(id);
+        return (c.baseBlocks, c.seedCost, c.buyback, c.units, c.plains, c.coast, c.highlands);
+    }
+
+    function _seedQuote(uint256 item, uint256 units) private view returns (uint256) {
         if (units == 0) revert InvalidQuantity();
         if (item < 3000 || item > 3015) revert InvalidCrop();
-        uint256 price = uint256(crops[(item - 3000).toUint8()].seedCost) * 1 ether;
-        uint256 cost = price * units;
+        (,uint16 price,,,,,) = crops(uint8(item - 3000));
+        return uint256(price) * 1 ether * units;
+    }
+
+    function buy(uint256 item, uint256 units) external {
+        _buy(item, units, _seedQuote(item, units));
+    }
+
+    function buyAtPrice(uint256 item, uint256 units, uint256 expectedCost) external {
+        if (expectedCost != _seedQuote(item, units)) revert InvalidQuantity();
+        _buy(item, units, expectedCost);
+    }
+
+    function _buy(uint256 item, uint256 units, uint256 cost) private playing nonReentrant {
+        IRoundAccess(address(admission)).checkOpen(4);
         currency.safeTransferFrom(msg.sender, shop(), cost);
         farmGoods.issue(msg.sender, item, units, Inventory.Route.SeedShop);
         emit Purchased(msg.sender, item, units, cost);
     }
 
-    function duration(uint8 crop, Climate climate) public view returns (uint64) {
-        GenesisPlan.Crop memory spec = crops[crop];
-        if (spec.baseBlocks == 0) revert InvalidCrop();
-        if (climate == Climate.None) revert NoFarm();
-        uint256 factor =
-            climate == Climate.Plains ? spec.plains : (climate == Climate.Coast ? spec.coast : spec.highlands);
-        if (factor == 0) revert WrongClimate();
-        return ((uint256(spec.baseBlocks) * factor + 9) / 10).toUint64();
+    function duration(uint8 crop, Climate climate) public view returns (uint64 ticks) {
+        (ticks,,,) = balanceRules.planting(crop, uint8(climate));
     }
 
     function plant(uint8 plot, uint8 crop) external playing nonReentrant {
@@ -217,7 +232,8 @@ contract Homestead is WorldClock {
         }
         Bed storage bed = beds[msg.sender][plot];
         if (bed.clock.duration != 0) revert Occupied();
-        uint64 target = duration(crop, _climate(msg.sender));
+        uint64 target;
+        (target, bed.waterCost, bed.cropFactor, bed.cropUnits) = balanceRules.planting(crop, uint8(_climate(msg.sender)));
         farmGoods.consume(msg.sender, 3000 + uint256(crop), 1);
         uint64 tick = gameTick().toUint64();
         bed.clock = Growth.Plot(tick, target, 0);
@@ -323,14 +339,12 @@ contract Homestead is WorldClock {
     {
         if (bed.dead) return (Weather.Clear, 0, true);
         Climate climate = _climate(player);
-        GenesisPlan.Crop memory crop = crops[bed.crop];
-        uint8 factor = climate == Climate.Plains ? crop.plains : climate == Climate.Coast ? crop.coast : crop.highlands;
         (weather, units, dead) = productionResult(
             climate,
-            factor,
+            bed.cropFactor,
             bed.matureAt,
             keccak256(abi.encode(player, plot, bed.crop, bed.plantedAt)),
-            crop.units,
+            bed.cropUnits,
             bed.droughtDamaged
         );
         if (!dead && units != 0 && bed.lucky) ++units;
@@ -377,7 +391,7 @@ contract Homestead is WorldClock {
             bonus = fertilizerCredit;
         } else {
             if (bed.watered && bed.hydratedAt == bed.clock.lastBlock) revert AlreadyTended();
-            if (attributes.controller() != address(0)) care.spendWater(msg.sender);
+            if (attributes.controller() != address(0)) care.spendWater(msg.sender, bed.waterCost);
             address board = IRoundAccess(address(admission)).npcBoard();
             if (board != address(0)) IBoard(board).recordWater(msg.sender);
             if (!bed.watered) bonus = waterCredit;
@@ -411,7 +425,7 @@ contract Homestead is WorldClock {
     /// @notice Reserve consists solely of SEED explicitly transferred to this module.
     function redeem(uint8 crop, uint256 units) external playing nonReentrant {
         if (attributes.controller() != address(0)) revert InvalidCrop();
-        uint256 price = crops[crop].buyback;
+        (,,uint16 price,,,,) = crops(crop);
         if (price == 0) revert InvalidCrop();
         if (units == 0) revert InvalidQuantity();
         uint256 proceeds = price * units * 1 ether;
