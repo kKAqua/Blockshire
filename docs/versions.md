@@ -8,7 +8,9 @@
 
 ## Ver. 004
 
-**Ver. 004 RC1** 为待部署候选版，继承 Ver. 003 RC5 的农牧开局设置。官方回购的农作物和畜产品自动入库并上架，家园管理员可以销毁官方持有的这两类库存。测试目标为 Base Sepolia、初始 10×。旧版合约和进度独立保留。
+**Ver. 004 RC2** 为待部署候选版。目标为 Base Sepolia、初始 10×。动物从入栏或上次进食起分阶段进入饥饿、停产、濒死和死亡。自动喂食槽按已建牧栏一次性付费解锁，初始每栏 120 SEED，覆盖同栏三个位置。详见[动物照料](ver-004/README.md#care)和[开局预算](ver-004/ECONOMY.zh-CN.md)。
+
+[Ver. 004 RC1 源码](https://github.com/kKAqua/Blockshire/tree/4d011712505e7917ef575433e889fe96c44230bb/contracts/ver-004/)与[当时的游戏规则](https://github.com/kKAqua/Blockshire/tree/4d011712505e7917ef575433e889fe96c44230bb/docs/ver-004/)保留在原提交。该版本引入农作物和畜产品回购后自动入库上架、管理员销毁官方库存的规则。RC2 沿用这些交易规则，部署进度、地址和授权均独立。
 
 [中文白皮书](ver-004/) · [English](ver-004/MECHANICS.en.md) · [合约与测试](../contracts/ver-004/) · [部署与恢复](../contracts/ver-004/ROUNDS.md) · [管理台](../contracts/ver-004/admin/) · [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004)
 

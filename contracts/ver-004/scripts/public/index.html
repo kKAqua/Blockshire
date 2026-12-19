@@ -4,16 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<title>BlockShire · Ver. 004 RC1 部署</title>
+<title>BlockShire · Ver. 004 RC2 部署</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header><nav><a class="logo" href="../">BlockShire</a><a href="../">运营后台</a></nav></header>
 <main>
-<div class="kicker">Ver. 004 RC1　/　Base Sepolia · 84532</div>
-<h1>部署 Ver. 004 RC1</h1>
-<p>本页仅部署 Ver. 004 RC1，无需先部署其他版本。中途暂停后，用原账户点击「检查已有连接」，核实已确认的交易后再继续。</p>
-<p>官方回购的农作物和畜产品将自动入库并上架。管理员可销毁商店持有的这两类库存。</p>
+<div class="kicker">Ver. 004 RC2　/　Base Sepolia · 84532</div>
+<h1>部署 Ver. 004 RC2</h1>
+<p>本页仅部署 Ver. 004 RC2，无需先部署其他版本。中途暂停后，用原账户点击「检查已有连接」，核实已确认的交易后再继续。</p>
+<p>自动喂食槽初始价为每栏 120 SEED，解锁一次覆盖 3 个位置。每只动物可存 48 餐，选择饥饿或濒危时进食。手动喂食无需解锁。两种模式都需自己存粮、启动生产和收取产物。</p>
+<p>官方回购的农作物和畜产品自动入库并上架。管理员可销毁商店持有的这两类库存。</p>
 <p>普通钱包需确认 18 笔交易。已支持原子批量的钱包可将四组操作合并，完整部署需提交 12 次请求。只使用 Base Sepolia 测试 ETH。</p>
 <div class="layout">
 <section>
@@ -37,7 +38,7 @@
 <label class="check"><input type="checkbox" id="atomic" disabled>合并关联操作和激活设置</label>
 <p class="note" id="mode">连接后自动检测钱包的原子批量能力。不会请求升级账户。</p>
 <details id="recovery"><summary>继续本版部署</summary>
-<p class="note">同一浏览器会查找 Ver. 004 RC1 的上次进度。也可先导入 progress.json 或 manifest.json，再连接原钱包。从第一条记录起即可逐项核对。若批次正在确认，请保留进度，勿重复部署。</p>
+<p class="note">同一浏览器会查找 Ver. 004 RC2 的上次进度。也可先导入 progress.json 或 manifest.json，再连接原钱包。从第一条记录起即可逐项核对。若批次正在确认，请保留进度，勿重复部署。</p>
 <input id="file" type="file" accept="application/json,.json" disabled>
 <button type="button" class="secondary" id="clearFile" hidden>取消导入</button>
 </details>
@@ -47,7 +48,7 @@
 <dl><dt>测试 ETH 余额</dt><dd id="balance">—</dd><dt>单次随机数参考价</dt><dd id="price">—</dd><dt>剩余 L2 Gas 估计</dt><dd id="gas">—</dd></dl>
 <p class="note">只有第 16 项向本轮随机数合约转账。创世抽卡（含管理员重复抽取）与宠物抽取共用此预算。Gas 和 L1 数据费另计。最后两项对所有玩家开放模拟币激活。签名前请核对钱包显示的实际费用。</p>
 <div id="status" role="status">正在核验部署包…</div>
-<label class="check"><input type="checkbox" id="accept" disabled>我已确认本次部署的是 Ver. 004 RC1，并核对账户、网络、配置、时间倍率和预算。已确认的交易无法撤销。</label>
+<label class="check"><input type="checkbox" id="accept" disabled>我已确认本次部署的是 Ver. 004 RC2，并核对账户、网络、配置、时间倍率和预算。已确认的交易无法撤销。</label>
 <button class="primary" id="start" disabled>开始核对</button>
 <div id="done" hidden><a href="../">前往运营后台 →</a>　<a href="../play/">打开游戏（发布前仅练习）→</a></div>
 </section>
@@ -56,7 +57,7 @@
 <progress id="progress" max="18" value="0"></progress>
 <ol id="steps"></ol>
 <button class="secondary" id="save" disabled>下载进度</button>
-<p class="note">签名期间保持页面开启，不切换账户。进度保存在当前浏览器。验收完成后，在此下载 manifest.json，并在「核对配置和构建指纹」中下载 ABI。维护者校验并发布本轮 Ver. 004 RC1 后，正式游戏入口才会接入测试网。</p>
+<p class="note">签名期间保持页面开启，不切换账户。进度保存在当前浏览器。验收完成后，在此下载 manifest.json，并在「核对配置和构建指纹」中下载 ABI。维护者校验并发布本轮 Ver. 004 RC2 后，正式游戏入口才会接入测试网。</p>
 </aside>
 </div>
 </main>

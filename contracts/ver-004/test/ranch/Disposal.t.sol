@@ -27,8 +27,7 @@ contract DisposalTest is WorkshopFixture {
         wild.buyAnimal(0);
         wild.stableAnimalAt(0, 1, 0);
         uint256 fee = wild.disposalFee(0);
-        uint256 period = wild.cycle(0, 1);
-        _advance(3 * period - 1);
+        _advance(1_296_000 - 1);
         vm.expectRevert();
         wild.clearDeadAnimalAt(0, 1, fee);
         _advance(1);
@@ -92,7 +91,7 @@ contract DisposalTest is WorkshopFixture {
         vm.startPrank(ALICE);
         wild.buyAnimal(1);
         wild.stableAnimalAt(0, 2, 1);
-        _advance(3 * wild.cycle(1, 1));
+        _advance(1_296_000);
         uint256 fee = wild.disposalFee(1);
         uint256 pool = seed.balanceOf(reserve);
         seed.approve(address(wild), 0);

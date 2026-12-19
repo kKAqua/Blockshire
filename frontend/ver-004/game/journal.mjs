@@ -17,7 +17,7 @@ export function activity(plots,pens){
   const animals=pens.flatMap(p=>p.animals||[]).filter(a=>a.occupied)
   return {
     harvested:plots.filter(p=>p.used&&p.mature&&!p.dead).length,
-    produce:animals.filter(a=>a.resolved&&!a.dead).length,
+    produce:animals.filter(a=>a.resolved&&!a.dead&&a.units!==0).length,
     lost:plots.filter(p=>p.dead).length+animals.filter(a=>a.dead).length,
     feeding:animals.filter(a=>!a.dead&&a.hungry).length,
     open:plots.filter(p=>!p.locked).length, growing:living.length,
@@ -58,7 +58,7 @@ export function renderJournal(host,{plots,pens,rain,rows,open,travel,site,practi
       const act=()=>intent.travel?travel(intent.travel):open(intent.section,intent.detail)
       const animals=(p.animals||[]).filter(a=>a.occupied)
       const text=p.locked?(i===next?'Expand':'Locked'):field?(!p.used?'Plant':p.dead?'Clear':p.mature?'Harvest':p.percent+'%'):
-        animals.some(x=>x.dead)?'Clear spot':animals.some(x=>x.hungry)?'Hungry':animals.some(x=>x.resolved)?'Collect':animals.length+' / 3 spots'
+        animals.some(x=>x.dead)?'Clear spot':animals.some(x=>x.stage===3)?'Critical':animals.some(x=>x.stage===2)?'Paused':animals.some(x=>x.hungry)?'Hungry':animals.some(x=>x.resolved&&x.units!==0)?'Collect':animals.some(x=>x.resolved)?'Clear cycle':animals.length+' / 3 spots'
       const item=key(grid,'',act,'log-cell')
       item.dataset.state=p.locked?(i===next?'next':'locked'):['Clear','Clear spot','Hungry'].includes(text)?'urgent':
         ['Harvest','Collect'].includes(text)?'ready':'open'

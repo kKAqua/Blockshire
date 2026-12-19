@@ -203,7 +203,7 @@ test(
     const admin = await p.getSigner(0),
       guest = await p.getSigner(1)
     const genesis = json('config/genesis.dashboard.json')
-    const m = await deployRound(admin, 'local', 'ver-004-rc1', { root, genesis, speed: 10 })
+    const m = await deployRound(admin, 'local', 'ver-004-rc2', { root, genesis, speed: 10 })
     const data = {
       ...sample(),
       abi: Object.fromEntries(Object.entries(catalog(true)).map(([name, a]) => [name, a.abi])),
@@ -423,7 +423,7 @@ test(
     assert.equal(row('2-2-3').over.nightGrowth, 1500)
     // Exercise every new route through the same owner, ABI and simulation flow as the dashboard.
     const rules = [
-      ['cropCare-0',[2000,4500,8000,5]], ['animalCare-1',[15000,27500]],
+      ['cropCare-0',[2000,4500,8000,5]], ['animalCare-1',[15000,27500,500000,1500000,60]], ['feederPrice',[150]],
       ['disposalRule',[1000,1,20]], ['wellRecovery',[12000]], ['troughRule',[1100000,10]],
       ['actionWear-7006',[3]], ['expansion-false-1',[650,7]], ['expansion-true-0',[400,1]],
       ['starterGrant',[1400]], ['encounterRate',[2500]], ['weights-1-1',[25,15,0]],
@@ -439,7 +439,7 @@ test(
     const edited=await x.reload()
     for (const [id,values] of rules) assert.deepEqual(edited.world[id],values,id)
     assert.equal(edited.speed,7)
-    for (const name of ['SpeedChanged','StarterGrantSet','ExpansionSet','CropCareSet','WeightsChanged','FeeChanged','QuestScaleChanged','QuestTermsChanged'])
+    for (const name of ['SpeedChanged','StarterGrantSet','ExpansionSet','CropCareSet','AnimalCareSet','FeederPriceSet','WeightsChanged','FeeChanged','QuestScaleChanged','QuestTermsChanged'])
       assert.ok(edited.history.some(e=>e.event===name),name)
     const reopened=await openRound(wallet,data,m,who)
     assert.equal(reopened.state.speed,7)
@@ -638,7 +638,17 @@ test('all 95 catalog IDs and paths agree, all care and tool files reproduce thei
     if (id>=7004 && id<=7006) assert.equal(assetPath(imagePath),'nft/ver-003/icons/'+id+'.svg')
     const r = s.rows.find(x=>x.collection===collection && Number(x.id)===id)
     if (![4,6,11,12,13,14,15].includes(r.c)) continue
-    const doc = json('../../nft/ver-003/'+path)
+    const legacy = json('../../nft/ver-003/'+path)
+    // The immutable Ver. 003 files retain their own care terms. Export only
+    // the current values for Ver. 004, then re-export to verify idempotence.
+    const {doc,diff} = await metadata(s,r,structuredClone(legacy))
+    if (r.c!==6) assert.deepEqual(diff,[],name)
+    else {
+      assert.ok(diff.some(([key])=>key==='Care basis'))
+      const {livestockSnapshot}=await import('../scripts/nft-catalog.mjs')
+      const published=livestockSnapshot(legacy,id,s.plan)
+      assert.deepEqual((await metadata(s,r,published)).diff,[],name)
+    }
     const attrs = Object.fromEntries(doc.attributes.map(a=>[a.trait_type,a.value]))
     assert.equal(doc.name,name)
     assert.ok(doc.description.includes(zh))
@@ -668,10 +678,13 @@ test('all 95 catalog IDs and paths agree, all care and tool files reproduce thei
       assert.equal(attrs['Disposal fee (SEED)'],Math.min(10,Math.max(2,Math.floor(cost*5/100))))
       assert.equal(attrs['Dead animals'],'Occupy a slot until paid removal')
       assert.equal(attrs['Feed interval (blocks)'],undefined)
+      assert.equal(attrs['Feeder capacity (meals)'],48)
+      assert.equal(attrs['Feeder unlock per pen (SEED)'],120)
+      assert.match(attrs['Care basis'], /since entry or last meal/)
       for (const climate of ['Plains','Coast','Highlands']) {
         const cycle = attrs[climate+' duration (blocks)']
-        assert.equal(attrs[climate+' hunger (ticks)'],cycle==='Unavailable'?cycle:cycle*2)
-        assert.equal(attrs[climate+' starvation (ticks)'],cycle==='Unavailable'?cycle:cycle*3)
+        for(const [k,ticks] of Object.entries({hunger:9000,'production stop':18000,critical:432000,starvation:1296000}))
+          assert.equal(attrs[climate+' '+k+' (ticks)'],cycle==='Unavailable'?cycle:ticks)
       }
     }
   }
@@ -714,7 +727,9 @@ const balancesAbi = {
     'function weatherRevision()', 'function weights(uint8,uint8,uint256)', 'function productionRates(uint8,uint256)',
     'function setWeights(uint8,uint8,uint8,uint8,uint8,uint64)', 'function setProductionRates(uint8,uint16,uint16,uint64)',
     'function cropCare(uint8)', 'function setCropCare(uint8,uint16,uint16,uint16,uint8,uint64)',
-    'function animalCare(uint8)', 'function setAnimalCare(uint8,uint32,uint32,uint64)',
+    'function animalCare(uint8) view returns(uint32,uint32,uint32,uint32,uint16)',
+    'function setAnimalCare(uint8,uint32,uint32,uint32,uint32,uint16,uint64)',
+    'function feederPrice() view returns(uint32)', 'function setFeederPrice(uint32,uint64)',
     'function disposalRule()', 'function setDisposalRule(uint16,uint16,uint16,uint64)',
     'function troughRule()', 'function setTroughRule(uint32,uint16,uint64)',
     'function wellRecovery()', 'function setWellRecovery(uint32,uint64)',
@@ -736,13 +751,22 @@ const balancesAbi = {
   ],
 }
 
-test('RC1 refuses stale catalogs without stock retirement, full balance, item and livestock methods',()=>{
+test('RC2 refuses stale catalogs without feeding, stock retirement, full balance, item and livestock methods',()=>{
   const rows=sample().rows, abi=balancesAbi
   assert.doesNotThrow(()=>requireReleaseCatalog({abi,rows}))
+  for (const [method,legacy] of [
+    ['function animalCare(', 'function animalCare(uint8) view returns(uint32,uint32)'],
+    ['function setAnimalCare(', 'function setAnimalCare(uint8,uint32,uint32,uint64)'],
+    ['function feederPrice(', 'function feederPrice() view returns(uint256)'],
+    ['function setFeederPrice(', 'function setFeederPrice(uint256,uint64)'],
+  ]) {
+    const FarmBalance=abi.FarmBalance.map(f=>f.startsWith(method)?legacy:f)
+    assert.throws(()=>requireReleaseCatalog({abi:{...abi,FarmBalance},rows}),/RC2/)
+  }
   for (const [key, methods] of Object.entries(abi))
     for (const missing of methods)
-      assert.throws(()=>requireReleaseCatalog({abi:{...abi,[key]:methods.filter(f=>f!==missing)},rows}),/RC1/)
-  assert.throws(()=>requireReleaseCatalog({abi,rows:rows.filter(r=>r.id!==7006)}),/RC1/)
+      assert.throws(()=>requireReleaseCatalog({abi:{...abi,[key]:methods.filter(f=>f!==missing)},rows}),/RC2/)
+  assert.throws(()=>requireReleaseCatalog({abi,rows:rows.filter(r=>r.id!==7006)}),/RC2/)
 })
 
 test('farm rules retain the Genesis record, validate all 27 defaults, pin revisions and preserve at least one habitat',()=>{

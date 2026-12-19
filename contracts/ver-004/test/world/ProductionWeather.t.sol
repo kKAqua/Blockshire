@@ -172,13 +172,12 @@ contract ProductionWeatherTest is FarmScenario {
         wild.buyAnimal(0);
         uint256 start = vm.getBlockNumber();
         wild.stableAnimalAt(0, 0, 0);
-        uint256 interval = 2 * wild.cycle(0, 1);
-        assert(interval == 480);
+        uint256 interval = 9000;
         vm.roll(start + interval);
         (uint256 fed, bool hungry, bool resolved,,, bool dead) = wild.animalOutcome(ALICE, 0, 0);
         assert(fed == start && hungry && !resolved && !dead);
         wild.stableAnimalAt(0, 1, 0);
-        vm.roll(start + 3 * interval / 2);
+        vm.roll(start + 1_296_000);
         (, hungry, resolved,,, dead) = wild.animalOutcome(ALICE, 0, 0);
         assert(hungry && resolved && dead);
         vm.expectRevert();

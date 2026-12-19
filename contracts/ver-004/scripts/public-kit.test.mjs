@@ -6,11 +6,12 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { getCreateAddress } from 'ethers'
 import { catalog } from './rounds.mjs'
 import { kitData } from './browser-kit.mjs'
-import { publicCreations, previousTags, releaseTag, checkStoreRuntime } from './deploy-core.mjs'
+import { publicCreations, previousTags, releaseTag, checkStoreRuntime, checkFeederRuntime, checkBalanceBinding, balanceProxyRuntime } from './deploy-core.mjs'
 
-test('public Ver. 004 RC1 release matches the CLI with exactly eight creation artifacts and no account',async t=>{
+test('public Ver. 004 RC2 release matches the CLI with exactly eight creation artifacts and no account',async t=>{
   const base=mkdtempSync(join(tmpdir(),'blockshire-check-'))
   const dest=join(base,'deploy')
   t.after(()=>rmSync(base,{recursive:true,force:true}))
@@ -23,17 +24,36 @@ test('public Ver. 004 RC1 release matches the CLI with exactly eight creation ar
   const {default:release}=await import(pathToFileURL(join(dest,'release.mjs')))
   const {decodeKit,checkPrior}=await import(pathToFileURL(join(dest,'release-check.mjs')))
   const data=JSON.parse(readFileSync(join(base,'data.json')))
+  const animals=data.rows.filter(r=>r.category==='Livestock')
+  assert.equal(animals.length,11)
+  for(const row of animals) {
+    const snapshot=JSON.parse(readFileSync(join(base,row.metadata)))
+    const values=Object.fromEntries(snapshot.attributes.map(a=>[a.trait_type,a.value]))
+    assert.equal(values['Feeder capacity (meals)'],48)
+    assert.equal(values['Feeder unlock per pen (SEED)'],120)
+    for(const region of ['Plains','Coast','Highlands']){
+      const enabled=values[region+' duration (blocks)']!=='Unavailable'
+      assert.deepEqual(['hunger','production stop','critical','starvation'].map(key=>values[region+' '+key+' (ticks)']),
+        enabled?[9000,18000,432000,1296000]:Array(4).fill('Unavailable'))
+    }
+  }
+  const play=path=>readFileSync(join(base,'play',path),'utf8')
+  const bundle=play('game.mjs').match(/panels\.mjs\?v=([0-9a-f]{16})/)[1]
+  assert.ok(play('editor-game.mjs').includes('panels.mjs?v='+bundle))
+  assert.ok(play('ranch.mjs').includes('balance.mjs?v='+bundle))
+  assert.ok(play('editor.html').includes('care.css?v='+bundle))
+  assert.ok(play('index.html').includes('care.css?v='+bundle))
   const read=name=>readFileSync(join(dest,'contracts',name+'.json'),'utf8')
   const page=name=>readFileSync(join(dest,name),'utf8')
   const version=page('index.html').match(/page\.mjs\?v=([a-f0-9]{16}-[a-f0-9]{12})/)[1]
   assert.ok(version.startsWith(release.buildSha256.slice(0,16)+'-'))
   assert.ok(page('page.mjs').includes('./wallet.mjs?v='+version))
   assert.ok(page('index.html').includes('style.css?v='+version))
-  assert.match(page('index.html'),/<h1>部署 Ver\. 004 RC1<\/h1>/)
-  assert.doesNotMatch(page('index.html')+page('page.mjs'),/ver-003|RC[2345]|\.\/rc\d+\/deploy|showPrevious|recover-links/)
+  assert.match(page('index.html'),/<h1>部署 Ver\. 004 RC2<\/h1>/)
+  assert.doesNotMatch(page('index.html')+page('page.mjs'),/ver-003|RC[1345]|\.\/rc\d+\/deploy|showPrevious|recover-links/)
   assert.ok(page('page.mjs').includes('/Blockshire/ver-004/deploy/'))
   assert.ok(page('page.mjs').includes("['BlockShire','ver-004','deploy',plan.chainId,plan.tag,account]"))
-  assert.equal(release.tag,'ver-004-rc1')
+  assert.equal(release.tag,'ver-004-rc2')
   assert.equal(data.abi.OfficialStore.some(e=>e.type==='event' && e.name==='ProduceBurned'),true)
   const kit=await decodeKit(release,data,read)
   const cli=kitData(releaseTag,'0x0000000000000000000000000000000000000001',data.plan,10)
@@ -45,6 +65,18 @@ test('public Ver. 004 RC1 release matches the CLI with exactly eight creation ar
   const compiled=catalog(false)
   const store=compiled.OfficialStore.deployedBytecode.object
   checkStoreRuntime(store)
+  const factory='0x'+'ab'.repeat(20)
+  const implementation=getCreateAddress({from:factory,nonce:1})
+  const proxy=balanceProxyRuntime(factory),logic=compiled.FarmBalance.deployedBytecode.object
+  assert.equal(proxy.length,2+45*2)
+  assert.equal(proxy.slice(22,62),implementation.slice(2).toLowerCase())
+  checkBalanceBinding(factory,implementation,proxy,logic)
+  assert.throws(()=>checkBalanceBinding(factory,factory,proxy,logic),/implementation origin/)
+  assert.throws(()=>checkBalanceBinding(factory,implementation,proxy+'00',logic),/proxy/)
+  assert.throws(()=>checkBalanceBinding(factory,implementation,proxy,logic+'00'),/implementation code/)
+  assert.throws(()=>checkFeederRuntime(store),/FarmBalance runtime/)
+  assert.equal(data.abi.FarmBalance.find(e=>e.name==='animalCare').outputs.length,5)
+  assert.equal(data.abi.FarmBalance.find(e=>e.name==='feederState').outputs.at(-1).type,'bool')
   assert.throws(()=>checkStoreRuntime(compiled.Marketplace.deployedBytecode.object),/OfficialStore runtime/)
   assert.throws(()=>checkStoreRuntime(store.replaceAll('5d6db412','00000000')),/OfficialStore runtime/)
   for(const [key,obj] of Object.entries(kit.artifacts)){
@@ -54,13 +86,16 @@ test('public Ver. 004 RC1 release matches the CLI with exactly eight creation ar
       ['bytecode','compiler','contractName','evmVersion','optimizer','sourceKeccak256','sourceName','viaIR'])
   }
   await assert.rejects(decodeKit(release,data,name=>read(name)+' '))
-  for (const tag of [...previousTags,'ver-004-rc2','qa-002']){
+  for (const tag of [...previousTags,'ver-004-rc3','qa-002']){
     await assert.rejects(decodeKit({...release,tag},data,read))
-    assert.throws(()=>checkPrior({...kit.plan,tag},kit.plan,kit),/Ver\. 004 RC1/)
+    assert.throws(()=>checkPrior({...kit.plan,tag},kit.plan,kit),/Ver\. 004 RC2/)
   }
   const abi={...data.abi,OfficialStore:data.abi.OfficialStore.filter(e=>e.name!=='burnProduce')}
   const abiSha256=createHash('sha256').update(JSON.stringify(abi,null,2)+'\n').digest('hex')
   await assert.rejects(decodeKit({...release,abiSha256},{...data,abi},read),/OfficialStore\.burnProduce/)
+  const stale={...data.abi,FarmBalance:data.abi.FarmBalance.filter(e=>e.name!=='unlockFeeder')}
+  const staleHash=createHash('sha256').update(JSON.stringify(stale,null,2)+'\n').digest('hex')
+  await assert.rejects(decodeKit({...release,abiSha256:staleHash},{...data,abi:stale},read),/FarmBalance\.unlockFeeder/)
   await assert.rejects(decodeKit(release,{...data,abi:{...data.abi,FarmBalance:[]}},read))
   await assert.rejects(decodeKit({...release,buildSha256:'bad'},data,read))
   await assert.rejects(decodeKit(release,{...data,plan:{...data.plan,crops:[]}},read))

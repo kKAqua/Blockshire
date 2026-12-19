@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {Clones} from "@openzeppelin/contracts/proxy/Clones.sol";
 import {GenesisPlan} from "./GenesisPlan.sol";
 import {FarmRules} from "./FarmRules.sol";
 
+import {FeedReserve, IFeedHome} from "./FeedReserve.sol";
 import {WeatherRules} from "./WeatherRules.sol";
 import {TestDollar} from "./testnet/TestDollar.sol";
 
@@ -18,11 +20,11 @@ interface IFarmOwner {
 
 /// @notice Per-world tuning. GenesisPlan is always the unmodified launch record.
 /// Occupied beds and pens keep their terms until released.
-contract FarmBalance is WeatherRules {
+contract FarmBalance is WeatherRules, FeedReserve {
     function _weatherHome() internal view override returns (address) { return address(home); }
     bytes16 public constant DEFAULT_WATER = hex"01010202020302010203030302030202";
-    IFarmOwner public immutable home;
-    GenesisPlan private immutable plan;
+    IFarmOwner public home;
+    GenesisPlan private plan;
     uint64 public balanceRevision;
 
     struct SeedTerms {
@@ -47,8 +49,22 @@ contract FarmBalance is WeatherRules {
     event CropRuleChanged(uint8 indexed id, uint64 indexed revision, GenesisPlan.Crop spec, uint8 water);
     event BreedRuleChanged(uint8 indexed id, uint64 indexed revision, GenesisPlan.Breed spec, uint16 thirst, uint8 units);
 
-    constructor(GenesisPlan source, address farm) {
+    // Lock the shared implementation. Each fixed-target clone has independent
+    // storage, initialized in the factory's creation call before it is returned.
+    constructor() { home = IFarmOwner(address(this)); }
+
+    function initialize(GenesisPlan source, address farm) external {
+        if (address(home) != address(0) || farm == address(0)) revert Unauthorized();
         home = IFarmOwner(farm);
+        _initReserve();
+        disposalBps = 500;
+        lowerFee = 2;
+        upperFee = 10;
+        volume = FarmRules.TROUGH_CAPACITY;
+        evaporation = 8;
+        wellRecovery = FarmRules.REFILL_BLOCKS;
+        encounterRate = 2000;
+        starterGrant = 1_000 ether;
         plan = source;
     }
 
@@ -91,11 +107,6 @@ contract FarmBalance is WeatherRules {
         uint8 tags;
     }
 
-    struct FeedCare {
-        uint32 hungerBps;
-        uint32 deathBps;
-    }
-
     struct Tier {
         uint32 price;
         uint16 wear;
@@ -105,17 +116,18 @@ contract FarmBalance is WeatherRules {
     mapping(uint8 => FeedCare) private feeding;
     mapping(uint256 => uint16) private wear;
     mapping(bool => mapping(uint8 => Tier)) private tiers;
-    uint16 private disposalBps = 500;
-    uint16 private lowerFee = 2;
-    uint16 private upperFee = 10;
-    uint32 private volume = FarmRules.TROUGH_CAPACITY;
-    uint16 private evaporation = 8;
-    uint32 public wellRecovery = FarmRules.REFILL_BLOCKS;
-    uint16 public encounterRate = 2000;
-    uint256 public starterGrant = 1_000 ether;
+    uint16 private disposalBps;
+    uint16 private lowerFee;
+    uint16 private upperFee;
+    uint32 private volume;
+    uint16 private evaporation;
+    uint32 public wellRecovery;
+    uint16 public encounterRate;
+    uint256 public starterGrant;
 
     event CropCareSet(uint8 indexed id, uint64 indexed revision, uint16 intervalBps, uint16 damageBps, uint16 deathBps, uint8 tags);
-    event AnimalCareSet(uint8 indexed id, uint64 indexed revision, uint32 hungerBps, uint32 deathBps);
+    event AnimalCareSet(uint8 indexed id, uint64 indexed revision, uint32 hungryAfter, uint32 stopAfter, uint32 criticalAfter, uint32 dieAfter, uint16 capacity);
+    event FeederPriceSet(uint64 indexed revision, uint32 price);
     event DisposalRuleSet(uint64 indexed revision, uint16 bps, uint16 minFee, uint16 maxFee);
     event TroughRuleSet(uint64 indexed revision, uint32 capacity, uint16 evaporation);
     event WellRecoverySet(uint64 indexed revision, uint32 ticks);
@@ -140,20 +152,50 @@ contract FarmBalance is WeatherRules {
         emit CropCareSet(id, balanceRevision, intervalBps, damageBps, deathBps, tags);
     }
 
-    function animalCare(uint8 id) public view returns (uint32 hungerBps, uint32 deathBps) {
+    function _feedHome() internal view override returns (IFeedHome) { return IFeedHome(address(home)); }
+
+    function animalCare(uint8 id) public view returns (
+        uint32 hungryAfter, uint32 stopAfter, uint32 criticalAfter, uint32 dieAfter, uint16 capacity
+    ) {
         if (id >= 11) revert InvalidAnimal();
-        FeedCare memory r = feeding[id];
-        if (r.hungerBps == 0) return (20000, 30000);
-        return (r.hungerBps, r.deathBps);
+        FeedCare storage c = feeding[id];
+        if (c.hungryAfter == 0) return (9000, 18000, 432000, 1296000, 48);
+        return (c.hungryAfter, c.stopAfter, c.criticalAfter, c.dieAfter, c.capacity);
     }
 
-    function setAnimalCare(uint8 id, uint32 hungerBps, uint32 deathBps, uint64 expectedRevision)
+    function _beforeHunger(GenesisPlan.Breed memory b, uint32 h) private pure {
+        uint256 max = b.plains > b.coast ? b.plains : b.coast;
+        if (b.highlands > max) max = b.highlands;
+        if ((max * b.blocks + 9) / 10 >= h) revert InvalidTerms();
+    }
+
+    function setAnimalCare(uint8 id, uint32 h, uint32 s, uint32 c, uint32 d, uint16 capacity, uint64 expectedRevision)
         external checked(expectedRevision)
     {
-        if (id >= 11 || hungerBps <= 10000 || hungerBps >= deathBps || deathBps > 100000) revert InvalidTerms();
-        feeding[id] = FeedCare(hungerBps, deathBps);
-        emit AnimalCareSet(id, balanceRevision, hungerBps, deathBps);
+        if (h >= s || s >= c || c >= d || d > 31536000 || capacity == 0 || capacity > 144) revert InvalidTerms();
+        (GenesisPlan.Breed memory spec,,) = breedRule(id);
+        _beforeHunger(spec, h);
+        feeding[id] = FeedCare(h, s, c, d, capacity);
+        emit AnimalCareSet(id, balanceRevision, h, s, c, d, capacity);
     }
+
+    function setFeederPrice(uint32 price, uint64 expectedRevision) external checked(expectedRevision) {
+        if (price == 0 || price > 65535) revert InvalidTerms();
+        feederPrice = price;
+        emit FeederPriceSet(balanceRevision, price);
+    }
+
+    function lockFeeding(address player, uint8 slot, uint8 breed) external returns (uint32 h, uint32 d) {
+        if (msg.sender != address(_feedHome().wildlife().workshop())) revert Unauthorized();
+        uint32 s;
+        uint32 c;
+        uint16 capacity;
+        (h, s, c, d, capacity) = animalCare(breed);
+        (GenesisPlan.Breed memory spec,,) = breedRule(breed);
+        _beforeHunger(spec, h);
+        penFeeding[player][slot] = FeedCare(h, s, c, d, capacity);
+    }
+
 
     function disposalRule() external view returns (uint16 bps, uint16 minFee, uint16 maxFee) {
         return (disposalBps, lowerFee, upperFee);
@@ -289,6 +331,8 @@ contract FarmBalance is WeatherRules {
         _region(spec.blocks, spec.plains, thirst, volume);
         _region(spec.blocks, spec.coast, thirst, volume);
         _region(spec.blocks, spec.highlands, thirst, volume);
+        (uint32 hunger,,,,) = animalCare(id);
+        _beforeHunger(spec, hunger);
         livestock[id] = AnimalTerms(spec, thirst, units);
         emit BreedRuleChanged(id, balanceRevision, spec, thirst, units);
     }
@@ -297,10 +341,13 @@ contract FarmBalance is WeatherRules {
 /// @notice Isolates the tuning bytecode from Homestead's creation code.
 /// Only the instance returned to a home's constructor is ever used by that home.
 contract BalanceFactory {
+    FarmBalance public immutable implementation = new FarmBalance();
     TestDollar public immutable mockUSDC = new TestDollar(true);
     TestDollar public immutable mockUSDT = new TestDollar(false);
 
     function create(GenesisPlan plan) external returns (FarmBalance) {
-        return new FarmBalance(plan, msg.sender);
+        FarmBalance instance = FarmBalance(Clones.clone(address(implementation)));
+        instance.initialize(plan, msg.sender);
+        return instance;
     }
 }

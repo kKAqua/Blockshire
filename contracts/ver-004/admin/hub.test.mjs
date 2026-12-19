@@ -96,6 +96,7 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
       assert.ok(html.includes('data-v="'+(crop?'4-1-':'6-1-')+((crop?3000:5000)+i)+'"'))
       assert.ok(html.includes('setMaterialCost|'+(crop?'5-1-':'7-1-')+((crop?4000:6000)+i)))
       assert.ok(html.includes((crop?'cropCare-':'animalCare-')+i+'|'+r.key))
+      if (!crop) assert.ok(html.includes('feederPrice|'+r.key))
     }
     if(r.c>=11) assert.ok(html.includes('setDurability|'+r.key))
   }
@@ -118,6 +119,27 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
   await accept()
   assert.match(app.innerHTML,/23%/)
   assert.ok(app.innerHTML.includes('<h2>'+catalogRows.find(r=>r.key==='5-1-4000').zh+'</h2>'))
+  await click('linkedAsset','6-1-5000')
+  await click('worldEdit','animalCare-0|6-1-5000')
+  assert.match(dialog.innerHTML,/30 分钟.*1 小时.*24 小时.*72 小时/)
+  assert.match(dialog.innerHTML,/满槽预计额外覆盖/)
+  assert.equal(fields.rule4.value,'48')
+  fields.rule0.value='2250'
+  await click('submit','',true)
+  assert.match(el('.err').textContent,/最长基础周期/)
+  fields.rule0.value='12000'
+  fields.rule4.value='50'
+  await accept()
+  assert.match(app.innerHTML,/40 分钟/)
+  await click('linkedAsset','7-1-6000')
+  assert.match(app.innerHTML,/40 分钟/)
+  await click('worldEdit','feederPrice|7-1-6000')
+  fields.rule0.value='135'
+  await accept()
+  assert.match(app.innerHTML,/135 SEED/)
+  page('#world')
+  assert.match(app.innerHTML,/135 SEED/)
+  page('#nfts')
   await click('linkedAsset','11-1-7002')
   assert.match(app.innerHTML,/questTerms-0\|11-1-7002/)
   await click('worldEdit','questTerms-0|11-1-7002')

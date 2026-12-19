@@ -18,7 +18,7 @@ contract RanchTuningTest is WorkshopFixture {
         station.drawWater(7003);
         station.fillTrough(0);
         vm.stopPrank();
-        b.setAnimalCare(0, 15001, 25001, 0);
+        b.setAnimalCare(0, 361, 420, 520, 601, 24, 0);
         b.setTroughRule(1200000, 16, 1);
         vm.startPrank(ALICE);
         wild.buyAnimal(0);
@@ -29,7 +29,7 @@ contract RanchTuningTest is WorkshopFixture {
         station.fillTrough(1);
         vm.stopPrank();
         (uint32 hunger, uint32 death, uint32 cap, uint16 evap) = station.penCare(ALICE, 0);
-        assert(hunger == 480 && death == 720 && cap == 1036800 && evap == 8);
+        assert(hunger == 9000 && death == 1_296_000 && cap == 1036800 && evap == 8);
         (hunger, death, cap, evap) = station.penCare(ALICE, 1);
         assert(hunger == 361 && death == 601 && cap == 1200000 && evap == 16);
         _advance(360);
@@ -59,6 +59,7 @@ contract RanchTuningTest is WorkshopFixture {
         _open();
         _expandFarm(1, 1);
         _stock(4000, 1);
+        home.balanceRules().setAnimalCare(0, 480, 560, 640, 720, 12, 0);
         home.balanceRules().setProductionRates(0, 10000, 10000, 0);
         _advance(900);
         vm.startPrank(ALICE);

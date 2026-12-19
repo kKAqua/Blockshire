@@ -54,6 +54,15 @@ test('the crop schema must match the deployment ABI before computing the plan di
   assert.throws(()=>genesisInput(original,plan),/Crop configuration/)
   const small={...plan,can:{...plan.can,uses:2}}
   assert.throws(()=>genesisInput(candidate,small,releaseTag),/水壶容量/)
+  const long=structuredClone(plan)
+  long.breeds[0].blocks=8999
+  long.breeds[0].highlands=10
+  genesisInput(candidate,long,releaseTag)
+  long.breeds[0].blocks=9000
+  assert.throws(()=>genesisInput(candidate,long,releaseTag),/饥饿/)
+  long.breeds[0].blocks=8181
+  long.breeds[0].coast=11
+  assert.throws(()=>genesisInput(candidate,long,releaseTag),/饥饿/)
   assert.doesNotThrow(()=>genesisInput(candidate,small,'ver-003-rc3'))
   plan.crops[15].waterDays=3
   assert.throws(()=>genesisInput(candidate,plan),/Crop configuration/)
@@ -431,7 +440,9 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   await assert.rejects(board.deliver.staticCall(3,request.day))
 
   // Only an explicit disposal can release this slot. Payment goes to the shop.
-  await advanceTicks(provider,3n*(await ranch.cycle(0,1))+5n,m.speed)
+  const deadlines=await at('FarmBalance').penFeeding(grower,0)
+  assert.deepEqual([...deadlines],[9000n,18000n,432000n,1296000n,48n])
+  await advanceTicks(provider,deadlines[3]+5n,m.speed)
   assert.equal((await ranch.animalOutcome(grower,0,0)).dead,true)
   for(const name of ['feedAnimalAt','feedAcceleratedAt','collectAt','removeAnimalAt']){
     await assert.rejects(ranch[name].staticCall(0,0))
@@ -1138,10 +1149,10 @@ test('creation simulation and wallet gas use the same ceiling and fail closed',a
   await assert.rejects(guarded.request({method:'eth_sendTransaction',params:[{from,...request,gas:'0x1000001'}]}),/Gas limit out of range/)
 })
 
-test('Ver. 004 RC1 refuses all Ver. 003 signing and recovery packages before any wallet or RPC request',async()=>{
+test('Ver. 004 RC2 refuses RC1 and all Ver. 003 signing and recovery packages before any wallet or RPC request',async()=>{
   const account='0x0000000000000000000000000000000000000001'
-  assert.equal(releaseTag,'ver-004-rc1')
-  assert.deepEqual(previousTags,['ver-003-rc5','ver-003-rc4','ver-003-rc3','ver-003-rc2','ver-003-rc1'])
+  assert.equal(releaseTag,'ver-004-rc2')
+  assert.deepEqual(previousTags,['ver-004-rc1','ver-003-rc5','ver-003-rc4','ver-003-rc3','ver-003-rc2','ver-003-rc1'])
   const wallet={request:async()=>assert.fail('unexpected wallet call')}
   const {restorePrefix}=await import('./deploy-core.mjs')
   for(const tag of previousTags){
@@ -1153,16 +1164,16 @@ test('Ver. 004 RC1 refuses all Ver. 003 signing and recovery packages before any
     await assert.rejects(selectRound({},'sepolia',tag,true),expected)
     await assert.rejects(restorePrefix({}, {}, {tag:releaseTag}, {tag}),expected)
   }
-  for(const tag of [undefined,'qa-002','ver-003','ver-004-rc2','ver-003-rc6','other']){
-    assert.throws(()=>kitData(tag,account,{}),/Ver\. 004 RC1/)
-    assert.throws(()=>session(wallet,{tag,speed:10}),/Ver\. 004 RC1/)
-    await assert.rejects(deployRound({},'sepolia',tag),/Ver\. 004 RC1/)
-    await assert.rejects(selectRound({},'sepolia',tag,true),/Ver\. 004 RC1/)
-    await assert.rejects(restorePrefix({}, {}, {tag:releaseTag}, {tag}),/Ver\. 004 RC1/)
+  for(const tag of [undefined,'qa-002','ver-003','ver-004-rc3','ver-003-rc6','other']){
+    assert.throws(()=>kitData(tag,account,{}),/Ver\. 004 RC2/)
+    assert.throws(()=>session(wallet,{tag,speed:10}),/Ver\. 004 RC2/)
+    await assert.rejects(deployRound({},'sepolia',tag),/Ver\. 004 RC2/)
+    await assert.rejects(selectRound({},'sepolia',tag,true),/Ver\. 004 RC2/)
+    await assert.rejects(restorePrefix({}, {}, {tag:releaseTag}, {tag}),/Ver\. 004 RC2/)
   }
 })
 
-test('Ver. 004 RC1 checks inventory burning, live balance, revision guards, pen snapshots and disposal before signing',()=>{
+test('Ver. 004 RC2 checks inventory burning, live balance, revision guards, pen snapshots and disposal before signing',()=>{
   const abi=methods=>new Interface(methods).fragments
   const quote='function disposalFee(uint8) view returns (uint256)'
   const clear='function clearDeadAnimalAt(uint8,uint8,uint256)'
@@ -1170,7 +1181,7 @@ test('Ver. 004 RC1 checks inventory burning, live balance, revision guards, pen 
   const breed='(uint16,uint16,uint8,uint8,uint8,uint8,uint8,uint8)'
   const modules={
     OfficialStore:abi(['function burnProduce(uint256,uint256,uint256,uint256)']),
-    BalanceFactory:abi(['function mockUSDC() view returns(address)','function mockUSDT() view returns(address)']),
+    BalanceFactory:abi(['function implementation() view returns(address)','function mockUSDC() view returns(address)','function mockUSDT() view returns(address)']),
     RoundFactory:abi(['function balanceFactory() view returns(address)']),
     Marketplace:abi(['function feeRevision() view returns(uint64)','function setFee(uint256,uint64)',
       'function listAtFee(address,uint256,uint128,uint128,uint64,uint256) returns(uint256)']),
@@ -1194,12 +1205,22 @@ test('Ver. 004 RC1 checks inventory burning, live balance, revision guards, pen 
       'function durability(uint256) view returns(uint32)','function materialCost(uint256) view returns(uint16)',
       'function setEffectBps(uint256,uint16,uint64)','function setFill(uint256,uint16,uint8,uint64)',
       'function setDurability(uint256,uint32,uint64)','function setMaterialCost(uint256,uint16,uint64)']),
-    FarmBalance:abi(['function home() view returns (address)','function balanceRevision() view returns(uint64)',
+    Farm:abi(['function safeTransferFrom(address,address,uint256,uint256,bytes)']),
+    FarmBalance:abi(['function initialize(address,address)',
+      'function onERC1155Received(address,address,uint256,uint256,bytes) returns(bytes4)',
+      'function home() view returns (address)','function balanceRevision() view returns(uint64)',
       'function weatherRevision() view returns(uint64)',
       'function cropCare(uint8) view returns(uint16,uint16,uint16,uint8)',
       'function setCropCare(uint8,uint16,uint16,uint16,uint8,uint64)',
-      'function animalCare(uint8) view returns(uint32,uint32)',
-      'function setAnimalCare(uint8,uint32,uint32,uint64)',
+      'function animalCare(uint8) view returns(uint32,uint32,uint32,uint32,uint16)',
+      'function setAnimalCare(uint8,uint32,uint32,uint32,uint32,uint16,uint64)',
+      'function penFeeding(address,uint8) view returns(uint32,uint32,uint32,uint32,uint16)',
+      'function feederPrice() view returns(uint32)',
+      'function setFeederPrice(uint32,uint64)',
+      'function feederUnlocked(address,uint8) view returns(bool)',
+      'function unlockFeeder(uint8,uint32)',
+      'function withdrawFeed(uint8,uint8)',
+      'function feederState(address,uint8,uint8) view returns(uint8,uint256,uint16,uint256,bool)',
       'function disposalRule() view returns(uint16,uint16,uint16)',
       'function setDisposalRule(uint16,uint16,uint16,uint64)',
       'function expansion(bool,uint8) view returns(uint256,uint256)',
@@ -1227,17 +1248,24 @@ test('Ver. 004 RC1 checks inventory burning, live balance, revision guards, pen 
   for(const [name,methods] of Object.entries(modules)) {
     for(const missing of methods) {
       assert.throws(()=>checkReleaseInterface(releaseTag,{...modules,[name]:methods.filter(m=>m!==missing)}),
-        new RegExp('RC1.*'+name+'.'+missing.name))
+        new RegExp('RC2.*'+name+'.'+missing.name))
     }
   }
   for(const methods of [[quote,clear+' payable'],[quote,clear.replace(',uint256','')],
     [quote.replace('view',''),clear],[quote.replace('uint256','uint8'),clear]]){
-    assert.throws(()=>checkReleaseInterface(releaseTag,{...modules,Wildlife:abi([...methods,'function buyAnimalAtPrice(uint8,uint256)'])}),/RC1/)
+    assert.throws(()=>checkReleaseInterface(releaseTag,{...modules,Wildlife:abi([...methods,'function buyAnimalAtPrice(uint8,uint256)'])}),/RC2/)
   }
   for(const method of ['burnProduce(uint256,uint256)','burnProduce(uint256,uint256,uint256,uint256) payable',
     'burnProduce(uint256,uint256,uint256,uint256) returns(uint256)']) {
     assert.throws(()=>checkReleaseInterface(releaseTag,{...modules,OfficialStore:abi(['function '+method])}),
       /OfficialStore\.burnProduce/)
+  }
+  for (const signature of ['animalCare(uint8) view returns(uint32,uint32)',
+    'feederState(address,uint8,uint8) view returns(uint8,uint256,uint16,uint256)',
+    'unlockFeeder(uint8)', 'unlockFeeder(uint8,uint256)', 'setFeederPrice(uint32)']) {
+    const [wrong]=abi(['function '+signature])
+    const changed=modules.FarmBalance.map(m=>m.name===wrong.name?wrong:m)
+    assert.throws(()=>checkReleaseInterface(releaseTag,{...modules,FarmBalance:changed}),new RegExp('FarmBalance.'+wrong.name))
   }
   const withoutRevision=modules.FarmBalance.slice(0,-1).concat(abi(['function setBreedRule(uint8,'+breed+',uint16,uint8)']))
   assert.throws(()=>checkReleaseInterface(releaseTag,{...modules,FarmBalance:withoutRevision}),/setBreedRule/)

@@ -38,7 +38,7 @@ test('all visible world and asset controls produce a replay-protected transactio
     assert.deepEqual(s.world[x.id],values)
     assert.throws(()=>applyDemo(s,change),/版本/)
   }
-  assert.equal(methods.size,15)
+  assert.equal(methods.size,16)
   assert.equal(s.speed,11)
   assert.match(worldPage(ctx),/次日生效/)
   assert.doesNotMatch(page,/undefined|NaN/)
@@ -51,6 +51,8 @@ test('wrong owner is read-only while the two roles retain their own controls',()
     s.account=account
     assert.equal(typeof worldEdit(ctx,'speed')==='function',account==='A')
     assert.equal(typeof worldEdit(ctx,'weights-1-0')==='function',account==='B')
+    assert.equal(typeof worldEdit(ctx,'animalCare-0')==='function',account==='B')
+    assert.equal(typeof worldEdit(ctx,'feederPrice')==='function',account==='B')
     assert.equal(typeof worldEdit(ctx,'FEE_BPS')==='function',account==='B')
   }
   assert.throws(()=>worldEdit(ctx,'setArbitraryCall'))
@@ -77,7 +79,7 @@ test('care, speed, water and disposal changes propagate to summaries and exporte
   const attrs=async id=>Object.fromEntries((await metadata(s,byId(id),{attributes:[]})).doc.attributes.map(a=>[a.trait_type,a.value]))
   for(const [key,args] of [
     ['cropCare-0',[1000,3000,6000,1]],['speed',[5]],['actionWear-7006',[4]],
-    ['troughRule',[1200000,9]],['animalCare-0',[15000,20000]],['disposalRule',[500,17,17]],
+    ['troughRule',[1200000,9]],['animalCare-0',[15000,20000,25000,30000,11]],['feederPrice',[135]],['disposalRule',[500,17,17]],
   ]) applyDemo(s,worldChange(s,key,args))
   applyDemo(s,worldChange(s,'actionWear-7002',[5]))
   applyDemo(s,worldChange(s,'expansion-false-2',[1500,15]))
@@ -95,7 +97,13 @@ test('care, speed, water and disposal changes propagate to summaries and exporte
   assert.deepEqual(farmStats(true,farmRule(s,true,0),s,0)[0],{duration:'12:00',care:'1:12'})
   assert.equal(chicken['Water capacity'],1200000)
   assert.equal(chicken['Disposal fee (SEED)'],17)
-  assert.equal(chicken['Plains hunger (ticks)'],Math.ceil(chicken['Plains duration (blocks)']*1.5))
+  assert.equal(chicken['Plains hunger (ticks)'],15000)
+  assert.equal(chicken['Coast production stop (ticks)'],20000)
+  assert.equal(chicken['Highlands critical (ticks)'],25000)
+  assert.equal(chicken['Plains starvation (ticks)'],30000)
+  assert.equal(chicken['Feeder capacity (meals)'],11)
+  assert.equal(chicken['Feeder unlock per pen (SEED)'],135)
+  assert.match(JSON.stringify(mechanics(s,byId(5000))),/1 小时 40 分钟/)
   assert.ok(JSON.stringify(mechanics(s,byId(5000))).includes('17 SEED'))
   assert.ok(JSON.stringify(mechanics(s,byId(7006))).includes('4 点耐久'))
 })
@@ -144,4 +152,42 @@ test('each regional crop period stays at or below one game year in the launch pl
   assert.doesNotThrow(()=>validatePlan(draft,s.plan))
   draft.crops[0].baseBlocks++
   assert.throws(()=>validatePlan(draft,s.plan),/324,000/)
+})
+
+test('four elapsed thresholds and feeder capacity preserve the production window in both directions',()=>{
+  const s=fixture(), key='animalCare-0', chicken=farmRule(s,false,0)
+  assert.deepEqual(s.world[key],[9000,18000,432000,1296000,48])
+  const summary=worldFor(context(s),s.rows.find(r=>r.key==='6-1-5000'))
+  assert.match(summary,/饥饿减产 9,000 刻（约 30 分钟）/)
+  assert.match(summary,/每只存满需 48 份作物.*保活 48 天/)
+  assert.match(summary,/照料 24 小时/)
+  for(const a of [[2250,4000,5000,6000,1],[2251,2251,5000,6000,1],[2251,4000,4000,6000,1],
+    [2251,4000,5000,4999,1],[2251,4000,5000,31536001,1],[2251,4000,5000,6000,0],[2251,4000,5000,6000,145]])
+    assert.throws(()=>worldChange(s,key,a))
+  const op=worldChange(s,key,[2251,4000,5000,31536000,144])
+  assert.deepEqual(op.args,[0,2251,4000,5000,31536000,144,'0'])
+  applyDemo(s,op)
+  assert.throws(()=>farmChange(s,false,0,{...chicken,blocks:2251}),/短于/)
+  const good=farmChange(s,false,0,{...chicken,blocks:2251,highlands:0})
+  applyDemo(s,good)
+  assert.throws(()=>worldChange(s,key,[1801,4000,5000,6000,1]),/最长基础周期/)
+  assert.doesNotThrow(()=>worldChange(s,key,[1802,4000,5000,6000,1]))
+  const plan=structuredClone(s.plan)
+  plan.breeds[0].blocks=11250
+  assert.throws(()=>validatePlan(plan,s.plan),/饥饿/)
+})
+
+test('feeder unlock price is quoted in whole SEED independently of the per-spot food and slots',()=>{
+  const s=fixture()
+  assert.deepEqual(s.world.feederPrice,[120])
+  for(const value of [0,65536,1.2]) assert.throws(()=>worldChange(s,'feederPrice',[value]))
+  for(const value of [1,65535]) {
+    const op=worldChange(s,'feederPrice',[value])
+    assert.equal(op.target,'FarmBalance')
+    assert.equal(op.method,'setFeederPrice')
+    assert.deepEqual(op.args,[value,s.balanceRevision])
+    applyDemo(s,op)
+    assert.deepEqual(s.world.feederPrice,[value])
+    assert.deepEqual(s.world['animalCare-0'],[9000,18000,432000,1296000,48])
+  }
 })

@@ -179,6 +179,7 @@ contract ExpansionRainTest is WorkshopFixture {
 
     function testRainAndStormFillWhileOfflineWithoutSpendingCharges() public {
         _open();
+        home.balanceRules().setAnimalCare(0, 480, 560, 640, 720, 12, 0);
         _expandFarm(1, 1);
         vm.startPrank(ALICE);
         station.drawWater(7003);

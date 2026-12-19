@@ -164,14 +164,20 @@ contract AnimalTimeTest is TimeFixture {
         clock.warp(start + 48);
         (, hungry, done,,, dead) = wild.animalOutcome(ALICE, 0, 0);
         assert(!hungry && done && !dead);
-        clock.warp(start + 96); // 480 ticks = two local production cycles
+        clock.warp(start + 96);
         (, hungry, done,,, dead) = wild.animalOutcome(ALICE, 0, 0);
-        assert(hungry && done && !dead && station.wellLevel(ALICE) == 8_640 + 480);
-        clock.warp(start + 144);
-        (, hungry, done,,, dead) = wild.animalOutcome(ALICE, 0, 0);
-        assert(hungry && done && dead);
+        assert(!hungry && done && !dead && station.wellLevel(ALICE) == 8_640 + 480);
         clock.warp(start + 432);
         assert(station.wellLevel(ALICE) == 10_800);
+        clock.warp(start + 18 minutes); // The original plains chicken deadline is now safe.
+        (, hungry, done,,, dead) = wild.animalOutcome(ALICE, 0, 0);
+        assert(!hungry && done && !dead);
+        clock.warp(start + 30 minutes);
+        (, hungry, done,,, dead) = wild.animalOutcome(ALICE, 0, 0);
+        assert(hungry && done && !dead);
+        clock.warp(start + 72 hours);
+        (, hungry, done,,, dead) = wild.animalOutcome(ALICE, 0, 0);
+        assert(hungry && done && dead);
     }
 
     function testScoutingRetryAndVisitDeadlineUseTicks() public {

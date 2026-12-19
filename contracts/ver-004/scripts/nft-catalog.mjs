@@ -3,7 +3,8 @@
 import { assetPath } from '../../../scripts/asset-paths-v3.mjs'
 import {withTalents,flatten,specialNames,tagNames,conditions as talentConditions} from './talents.mjs'
 import assert from 'node:assert/strict'
-import { disposalQuote } from './deploy-core.mjs'
+import { worldDefaults } from '../admin/world.mjs'
+import { disposalQuote, releaseTag } from './deploy-core.mjs'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
@@ -37,6 +38,38 @@ const range = n => Array.from({length:n},(_,i)=>i)
 const padded = id => id.toString(16).padStart(64,'0')
 const json = path => JSON.parse(readFileSync(path,'utf8'))
 const bytes = v => JSON.stringify(v,null,2)+'\n'
+
+const careBasis = 'Game ticks since entry or last meal, independent of climate and production boosts'
+const stages = ['hunger','production stop','critical','starvation']
+// Keep the original art and the earlier metadata immutable. RC2's offline
+// snapshot reads the same defaults as the sandbox. The catalog integration
+// compares these attributes with independently queried contract values below.
+export function livestockSnapshot(doc,id,plan) {
+  const {world}=worldDefaults(plan)
+  const rule=world['animalCare-'+(id-5000)]
+  assert.equal(rule?.length,5)
+  const climatesSeen=new Set()
+  const attributes=[]
+  const add=(trait_type,value)=>attributes.push({trait_type,value})
+  for(const item of doc.attributes) {
+    const key=item.trait_type
+    if(key==='Care basis') {
+      add(key,careBasis)
+      add('Feeder capacity (meals)',rule[4])
+      add('Feeder unlock per pen (SEED)',world.feederPrice[0])
+    } else if(!/ (?:hunger|starvation) \(ticks\)$/.test(key)) {
+      attributes.push(item)
+      const region=climates.find(n=>key===n+' duration (blocks)')
+      if(region) {
+        climatesSeen.add(region)
+        stages.forEach((stage,i)=>add(region+' '+stage+' (ticks)',item.value==='Unavailable'?'Unavailable':rule[i]))
+      }
+    }
+  }
+  assert.equal(climatesSeen.size,3)
+  assert.ok(attributes.some(a=>a.trait_type==='Care basis'))
+  return {...doc,attributes}
+}
 
 export async function catalog(c,addresses,artDir,out) {
   const records = []
@@ -175,15 +208,16 @@ export async function catalog(c,addresses,artDir,out) {
           add('Base production (units)',(await c.FarmBalance.breedRule(variant)).units)
           add('Feed item ID',4000+Number(spec.food))
           add('Feed units',spec.amount)
-          add('Care basis','Climate cycle before feed bonuses, from admission or last feeding')
+          add('Care basis',careBasis)
+          add('Feeder capacity (meals)',care[4])
+          add('Feeder unlock per pen (SEED)',await c.FarmBalance.feederPrice())
         }
         for (const [i,region] of climates.entries()) {
           const factor = spec[region.toLowerCase()]
           const blocks = factor===0n ? 'Unavailable' : seed ? await home.duration(variant,i+1) : await wild.cycle(variant,i+1)
           add(region+' duration (blocks)',blocks)
           if (!seed) {
-            add(region+' hunger (ticks)',factor===0n ? 'Unavailable' : elapsed(blocks,care[0]))
-            add(region+' starvation (ticks)',factor===0n ? 'Unavailable' : elapsed(blocks,care[1]))
+            stages.forEach((stage,j)=>add(region+' '+stage+' (ticks)',factor===0n ? 'Unavailable' : care[j]))
           } else {
             const unavailable = factor === 0n
             const due = unavailable ? 'Unavailable' : await home.waterInterval(variant,i+1)
@@ -219,7 +253,10 @@ export async function catalog(c,addresses,artDir,out) {
   const images = {...legacy.runtime,...legacy.extras}
   const studio = json(local('qa-002/nft/index.json'))
   const files = new Map()
-  const index = {round:'Ver. 003',release:'ver-003-rc5',generation:1,artRevision,toolArtRevision,entries:[]}
+  const basePlan=json('config/genesis.dashboard.json')
+  const animals=new Map(records.filter(r=>r.category==='Livestock').map(r=>[r.path,r.id]))
+  assert.equal(animals.size,11)
+  const index = {round:out?'Ver. 004':'Ver. 003',release:out?releaseTag:'ver-003-rc5',generation:1,artRevision,toolArtRevision,entries:[]}
   for (const {collection,id,category,standard,attributes,bonuses,path} of records) {
     const kind = {GenesisCharacters:'character',Houses:'house',Farms:'farm',Wildlife:'pet',Farm:'item',Items:'item'}[collection]
     if(kind==='character'){
@@ -257,7 +294,9 @@ export async function catalog(c,addresses,artDir,out) {
       mkdirSync(dirname(join(out,rel)),{recursive:true})
       writeFileSync(join(out,rel),data,{flag:'wx'})
     } else {
-      assert.deepEqual(json(local('ver-003/nft',rel)),JSON.parse(data),rel)
+      const original=json(local('ver-003/nft',rel))
+      const expected=animals.has(rel)?livestockSnapshot(original,animals.get(rel),basePlan):original
+      assert.deepEqual(expected,JSON.parse(data),rel)
     }
   }
 }

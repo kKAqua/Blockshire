@@ -14,7 +14,7 @@ const actions = ('BalanceFactory|RoundFactory|RoundRandomness|Genesis|prepareGen
 const hex = (n,digits=64) => '0x' + n.toString(16).padStart(digits,'0')
 function fixture(local=false) {
   return {
-    schema:1,profile:local?'local':'sepolia',chainId:local?31337:84532,speed:10,tag:'ver-004-rc1',roundId:hex(300),
+    schema:1,profile:local?'local':'sepolia',chainId:local?31337:84532,speed:10,tag:'ver-004-rc2',roundId:hex(300),
     maxFeeWei:'250000000', genesis:structuredClone(config),genesisDigest:hex(301),
     addresses:Object.fromEntries(names.map((n,i)=>[n,hex(i+1,40)])),
     codeHashes:Object.fromEntries(names.map((n,i)=>[n,hex(200+i)])),
@@ -156,15 +156,16 @@ test('late site responses do not override local and manual selections',async t=>
 })
 
 test('reject older deployments, obsolete fixed timers and incompatible speeds', () => {
-  for (const mutate of [m=>m.tag='ver-003-rc1',m=>m.tag='ver-003-rc2',m=>m.tag='ver-003-rc3',m=>m.tag='ver-003-rc4',m=>m.tag='ver-003-rc5',m=>m.tag='ver-004-rc2',m=>m.tag='ver-002-rc2',m=>m.speed=1,m=>m.genesis.crops[0].waterDays=2]) {
+  for (const mutate of [m=>m.tag='ver-003-rc1',m=>m.tag='ver-003-rc2',m=>m.tag='ver-003-rc3',m=>m.tag='ver-003-rc4',m=>m.tag='ver-003-rc5',m=>m.tag='ver-004-rc1',m=>m.tag='ver-004-rc3',m=>m.tag='ver-002-rc2',m=>m.speed=1,m=>m.genesis.crops[0].waterDays=2]) {
     const m=fixture()
     mutate(m)
     assert.throws(()=>publicRound(m))
   }
 })
 
-test('older checkpoints, complete manifests and browser data cannot replace Ver. 004 RC1 records',()=>{
+test('older checkpoints, complete manifests and browser data cannot replace Ver. 004 RC2 records',()=>{
   for (const [tag,priorKey] of [
+    ['ver-004-rc1','blockshire:ver-004-rc1:completed:v1'],
     ['ver-003-rc1','blockshire:ver-003:completed:v1'],
     ['ver-003-rc2','blockshire:ver-003-rc2:completed:v1'],
     ['ver-003-rc3','blockshire:ver-003-rc3:completed:v1'],
@@ -210,7 +211,7 @@ test('receipt reuse is limited to complete atomic groups in a single block', () 
 
 test('only read a versioned Ver. 004 operating draft from the shared studio database',async t=>{
   const seen=[]
-  let record={id:'admin:ver-004-rc1',key:'ver-004-rc1',topic:'admin',value:{schema:1,plan:config,digest:'valid'}}
+  let record={id:'admin:ver-004-rc2',key:'ver-004-rc2',topic:'admin',value:{schema:1,plan:config,digest:'valid'}}
   const old=Object.getOwnPropertyDescriptor(globalThis,'indexedDB')
   const indexedDB={open(name){
     assert.equal(name,'blockshire:qa002:toolbox:v1')
@@ -227,6 +228,8 @@ test('only read a versioned Ver. 004 operating draft from the shared studio data
   t.after(()=>{if(old)Object.defineProperty(globalThis,'indexedDB',old);else delete globalThis.indexedDB})
   assert.equal(await sharedDraft(()=> 'valid'),config)
   await assert.rejects(sharedDraft(()=> 'changed'))
+  record={...record,id:'admin:ver-004-rc1',key:'ver-004-rc1'}
+  await assert.rejects(sharedDraft(()=> 'valid'))
   record={...record,id:'admin:ver-003-rc5',key:'ver-003-rc5'}
   await assert.rejects(sharedDraft(()=> 'valid'))
   record={...record,id:'admin:ver-003-rc2',key:'ver-003-rc2'}
@@ -235,12 +238,13 @@ test('only read a versioned Ver. 004 operating draft from the shared studio data
   await assert.rejects(sharedDraft(()=> 'valid'))
   record={...record,id:'admin',key:''}
   await assert.rejects(sharedDraft(()=> 'valid'))
-  assert.deepEqual(seen,Array(6).fill('admin:ver-004-rc1'))
+  assert.deepEqual(seen,Array(7).fill('admin:ver-004-rc2'))
 })
 
 test('Ver. 004 saves a separate deployment draft, rejects changed values and leaves active records alone',async t=>{
   const old=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
   const storage=new Map([[roundKey,'existing'],['blockshire:qa002:toolbox:v1','art']])
+  storage.set('blockshire:ver-004-rc1:draft:v1','v4 rc1 draft')
   storage.set('blockshire:ver-003:draft:v1','rc1 draft')
   storage.set('blockshire:ver-003:completed:v1','rc1 deployment')
   storage.set('blockshire:ver-003-rc2:draft:v1','rc2 draft')
@@ -248,7 +252,7 @@ test('Ver. 004 saves a separate deployment draft, rejects changed values and lea
   storage.set('blockshire:ver-003-rc4:draft:v1','rc4 draft')
   storage.set('blockshire:ver-003-rc5:draft:v1','rc5 draft')
   storage.set('blockshire:ver-003-rc2:completed:v1','rc2 deployment')
-  assert.equal(roundKey,'blockshire:ver-004-rc1:completed:v1')
+  assert.equal(roundKey,'blockshire:ver-004-rc2:completed:v1')
   const localStorage={setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k)}
   Object.defineProperty(globalThis,'localStorage',{value:localStorage,configurable:true})
   t.after(()=>{if(old)Object.defineProperty(globalThis,'localStorage',old);else delete globalThis.localStorage})
@@ -264,7 +268,8 @@ test('Ver. 004 saves a separate deployment draft, rejects changed values and lea
   assert.equal(storage.get('blockshire:ver-003-rc4:draft:v1'),'rc4 draft')
   assert.equal(storage.get('blockshire:ver-003-rc5:draft:v1'),'rc5 draft')
   assert.equal(storage.get('blockshire:ver-003-rc2:completed:v1'),'rc2 deployment')
-  assert.ok(storage.has('blockshire:ver-004-rc1:draft:v1'))
+  assert.equal(storage.get('blockshire:ver-004-rc1:draft:v1'),'v4 rc1 draft')
+  assert.ok(storage.has('blockshire:ver-004-rc2:draft:v1'))
   assert.equal(storage.get('blockshire:qa002:toolbox:v1'),'art')
   await assert.rejects(sharedDraft(()=> 'tampered'))
 })
@@ -273,7 +278,7 @@ async function enter(mode, record, type='text/html') {
   const template = readFileSync(new URL('./player.html',import.meta.url),'utf8')
   const script = template.match(/<script type="module">([\s\S]+?)<\/script>/)[1]
     .replace('__PLAYER_MODE__',mode)
-    .replace("await import('./round-link.mjs?v=v4rc1')", 'checks')
+    .replace("await import('./round-link.mjs?v=v4rc2')", 'checks')
   const requests = [], redirects = [], retry = {hidden:true}
   await runInNewContext('(async()=>{'+script+'})()', {
     checks:{publicRound},

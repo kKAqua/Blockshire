@@ -2,7 +2,7 @@
 
 [构建与测试](../README.md#构建与测试) · [部署与恢复](../ROUNDS.md) · [游戏规则](../../../docs/ver-004/README.md) · [农牧经济表](../../../docs/ver-004/ECONOMY.zh-CN.md)
 
-按要修改的功能查找入口和对应测试。RC1 的编译元数据包含 Solidity 源文件路径。移动源码会改变部署字节码，需同步重建部署包并重新核验。测试按功能分目录，共用的测试合约保留在 [test 根目录](../test/)。
+按要修改的功能查找入口和对应测试。RC2 的编译元数据包含 Solidity 源文件路径。移动源码会改变部署字节码，需同步重建部署包并重新核验。测试按功能分目录，共用的测试合约保留在 [test 根目录](../test/)。
 
 | 功能 | 源码入口与依赖 | 回归测试与关键约束 |
 | --- | --- | --- |
@@ -12,7 +12,8 @@
 | 时钟与天气 | [GameTime](GameTime.sol) · [WorldClock](WorldClock.sol) · [RoundPolicy](RoundPolicy.sol) · [WeatherRules](WeatherRules.sol) · [IRoundAccess](IRoundAccess.sol) | [world](../test/world/) · 倍率变更保留已过游戏时间，按真实区块计的铸造窗口独立计算。 |
 | 农田与生长 | [Homestead](Homestead.sol) · [GameEngine](GameEngine.sol) · [FarmBalance](FarmBalance.sol) · [FarmRules](FarmRules.sol) · [Growth](Growth.sol) | [farming](../test/farming/) · 播种时记录生长参数。重复浇水可补水，首次生长奖励只结算一次。 |
 | 工坊、扩建与收割 | [Workshop](Workshop.sol) · [ItemBalance](ItemBalance.sol) | [workshop](../test/workshop/) · 逐级解锁，支付与工具磨损同步结算。收获和清理死株均消耗镰刀耐久。 |
-| 牧场与处置 | [Ranch](Ranch.sol) · [Wildlife](Wildlife.sol) · [农牧参数](FarmBalance.sol) | [ranch](../test/ranch/) · 每个槽位分别记录喂食和收取进度。动物死亡后停止耗水，支付处置费后释放槽位。 |
+| 牧场与处置 | [Ranch](Ranch.sol) · [Wildlife](Wildlife.sol) · [农牧参数](FarmBalance.sol) | [ranch](../test/ranch/) · 分位置核对饥饿减产、停产、濒死、死亡及补救。死亡停止耗水，清理费与释放槽位同笔结算。 |
+| 自动喂食槽 | [FeedReserve](FeedReserve.sol) · [FarmBalance](FarmBalance.sol) · [Workshop](Workshop.sol) · [Ranch](Ranch.sol) | [喂食槽测试](../test/ranch/Feeder.t.sol) · 费用进入回购池，按地址和已建牧栏解锁。保活和照料分别按濒死、饥饿门槛计餐。核对预存、按游戏刻扣粮、结算销毁与余粮退还。 |
 | 宠物与来访 | [Bestiary](Bestiary.sol) · [Habitat](Wildlife.sol) | [wildlife](../test/wildlife/) · 来访时锁定食谱和概率。修改配置后核对已有来访及等待随机数的请求。 |
 | 交易、回购与委托 | [Marketplace](Marketplace.sol) · [OfficialStore](OfficialStore.sol) · [Economy](Economy.sol) · [Outflow](Outflow.sol) · [NpcBoard](NpcBoard.sol) · [Tavern](Tavern.sol) | [economy](../test/economy/) · [农畜产品库存](../test/assets/ProduceStock.t.sol) · 成交只上架本次回购的数量。付款失败时回滚资产转移、上架和额度扣减。所有者销毁时优先扣未上架库存。 |
 

@@ -1,6 +1,6 @@
-import { Contract, ContractFactory, Interface, id, keccak256, ZeroAddress } from 'ethers'
+import { Contract, ContractFactory, Interface, getCreateAddress, id, keccak256, ZeroAddress } from 'ethers'
 
-export const releaseTag = 'ver-004-rc1'
+export const releaseTag = 'ver-004-rc2'
 // The wallet creates only these eight contracts. All other linked modules
 // are reached through their public interfaces, including the existing wrapper.
 export const publicCreations = Object.freeze({
@@ -17,15 +17,15 @@ export function deploymentCode(artifacts,tag) {
   return Object.fromEntries(Object.entries(artifacts).map(([name,artifact])=>
     [name,tag===releaseTag && !Object.hasOwn(publicCreations,name)?'0x':artifact.bytecode.object]))
 }
-export const previousTags = Object.freeze(['ver-003-rc5','ver-003-rc4','ver-003-rc3','ver-003-rc2','ver-003-rc1'])
+export const previousTags = Object.freeze(['ver-004-rc1','ver-003-rc5','ver-003-rc4','ver-003-rc3','ver-003-rc2','ver-003-rc1'])
 // Only local test worlds may use arbitrary labels. Browser signing, recovery
 // and Base Sepolia deployment must all target this exact candidate.
 export function checkDeploymentTag(tag,profile='sepolia') {
   if(tag===releaseTag) return
-  if(previousTags.includes(tag)) throw Error('此记录属于 Ver. 003 '+tag.slice(-3).toUpperCase()+
-    '，无法导入 Ver. 004 RC1。请保留原进度，勿重发已提交的交易。')
+  if(previousTags.includes(tag)) throw Error('此记录属于 Ver. '+tag.slice(4,7)+' '+tag.slice(-3).toUpperCase()+
+    '，无法导入 Ver. 004 RC2。请保留原进度，勿重发已提交的交易。')
   check(profile==='local' && typeof tag==='string' && !/^(?:ver|qa)-/i.test(tag),
-    '此部署包仅支持 Ver. 004 RC1。请核对版本，勿重发已提交的交易。')
+    '此部署包仅支持 Ver. 004 RC2。请核对版本，勿重发已提交的交易。')
 }
 // This compiler emits both constants in the store runtime. Catch a mislabeled
 // earlier deployment even when its own code hashes agree with its manifest.
@@ -34,7 +34,49 @@ export function checkStoreRuntime(code) {
   const runtime=code.toLowerCase()
   check(runtime.includes(id('burnProduce(uint256,uint256,uint256,uint256)').slice(2,10)) &&
     runtime.includes(id('ProduceBurned(uint256,uint256,uint256)').slice(2)),
-    'OfficialStore runtime is incompatible with Ver. 004 RC1')
+    'OfficialStore runtime is incompatible with Ver. 004 RC2')
+}
+// The FarmBalance runtime must support both funding and recovering reserves.
+// Its linked address and complete runtime hash are verified separately.
+export function checkFeederRuntime(code) {
+  const runtime=code.toLowerCase()
+  for(const method of ['unlockFeeder(uint8,uint32)','withdrawFeed(uint8,uint8)','feederState(address,uint8,uint8)']) {
+    check(runtime.includes(id(method).slice(2,10)), 'FarmBalance runtime is incompatible with Ver. 004 RC2')
+  }
+}
+// The first CREATE inside BalanceFactory's constructor is the locked logic.
+// The clone's 45-byte ERC-1167 runtime must point to this exact target. The
+// logic contains no immutable substitutions, so its runtime is release-pinned.
+const logicHash = '0xc4bead89e8390a7f7629d89dcf742c7ed1f80d3f87b6172f010c8c8ecb15f739'
+export function balanceProxyRuntime(factory) {
+  const target = getCreateAddress({from:factory,nonce:1}).slice(2).toLowerCase()
+  return '0x363d3d373d3d3d363d73'+target+'5af43d82803e903d91602b57fd5bf3'
+}
+export function checkBalanceBinding(factory,implementation,proxy,logic) {
+  check(getCreateAddress({from:factory,nonce:1})===implementation,'Wrong FarmBalance implementation origin')
+  check(proxy.toLowerCase()===balanceProxyRuntime(factory),'Wrong FarmBalance proxy')
+  checkFeederRuntime(logic)
+  check(keccak256(logic)===logicHash,'Wrong FarmBalance implementation code')
+}
+async function verifyBalanceBinding(provider,a,proxy) {
+  const factory = new Contract(a.BalanceFactory,['function implementation() view returns(address)'],provider)
+  const implementation = await factory.implementation()
+  checkBalanceBinding(a.BalanceFactory,implementation,proxy,await provider.getCode(implementation))
+  const logic = new Contract(implementation,['function home() view returns(address)'],provider)
+  check(await logic.home()===implementation,'FarmBalance implementation must be locked')
+}
+async function verifyFeedingTerms(rules,at) {
+  const [revision,price]=await Promise.all([rules.balanceRevision(at),rules.feederPrice(at)])
+  check(revision===0n ? price===120n : price>0n && price<=65535n,'Invalid feeder unlock price')
+  // Read from the same block as the disposal quote. Later revisions are valid
+  // even when the current terms differ from the initial deployment defaults.
+  for(let start=0;start<11;start+=3) {
+    const reads=Array.from({length:Math.min(3,11-start)},(_,i)=>rules.animalCare(start+i,at))
+    for(const [h,s,c,d,k] of await Promise.all(reads)) {
+      check(revision===0n ? h===9000n && s===18000n && c===432000n && d===1296000n && k===48n :
+        0n<h && h<s && s<c && c<d && d<=31536000n && k>0n && k<=144n,'Invalid animal care rules')
+    }
+  }
 }
 export function checkReleaseInterface(tag,modules,profile='sepolia') {
   checkDeploymentTag(tag,profile)
@@ -46,7 +88,7 @@ export function checkReleaseInterface(tag,modules,profile='sepolia') {
     const abi=modules[name]?.abi ?? modules[name]
     const valid=abi?.some(e=>e.type==='function' && e.name===method &&
       e.stateMutability===mutability && types(e.inputs)===inputs && types(e.outputs)===outputs)
-    check(valid,'Ver. 004 RC1 缺少或不兼容的接口 '+name+'.'+method+'，请重新构建部署包。')
+    check(valid,'Ver. 004 RC2 缺少或不兼容的接口 '+name+'.'+method+'，请重新构建部署包。')
   }
   requireMethod('OfficialStore','burnProduce','uint256,uint256,uint256,uint256')
   const runtime=modules.OfficialStore.deployedBytecode?.object
@@ -54,6 +96,9 @@ export function checkReleaseInterface(tag,modules,profile='sepolia') {
   requireMethod('Genesis','activateAtGrant','address,uint256,uint256,uint256')
   requireMethod('TalentLogic','ratesForTags','address,uint8,uint64','uint256,uint256')
   requireMethod('Workshop','wellPeriod','address','uint32')
+  requireMethod('BalanceFactory','implementation','','address')
+  requireMethod('FarmBalance','initialize','address,address')
+  requireMethod('FarmBalance','onERC1155Received','address,address,uint256,uint256,bytes','bytes4','nonpayable')
   requireMethod('BalanceFactory','mockUSDC','','address')
   requireMethod('BalanceFactory','mockUSDT','','address')
   requireMethod('RoundFactory','balanceFactory','','address')
@@ -71,9 +116,18 @@ export function checkReleaseInterface(tag,modules,profile='sepolia') {
   requireMethod('Workshop','penCare','address,uint8','uint32,uint32,uint32,uint16')
   requireMethod('Workshop','unlockChecked','bool,uint8,uint256,uint256')
   requireMethod('FarmBalance','weatherRevision','','uint64')
+  requireMethod('FarmBalance','penFeeding','address,uint8','uint32,uint32,uint32,uint32,uint16')
+  requireMethod('FarmBalance','feederUnlocked','address,uint8','bool')
+  requireMethod('FarmBalance','feederState','address,uint8,uint8','uint8,uint256,uint16,uint256,bool')
+  requireMethod('FarmBalance','unlockFeeder','uint8,uint32')
+  requireMethod('FarmBalance','withdrawFeed','uint8,uint8')
+  requireMethod('Farm','safeTransferFrom','address,address,uint256,uint256,bytes')
+  const feeder=modules.FarmBalance.deployedBytecode?.object
+  if(feeder) checkFeederRuntime(feeder)
   for(const [name,key,values] of [
     ['cropCare','uint8','uint16,uint16,uint16,uint8'],
-    ['animalCare','uint8','uint32,uint32'],
+    ['animalCare','uint8','uint32,uint32,uint32,uint32,uint16'],
+    ['feederPrice','','uint32'],
     ['disposalRule','','uint16,uint16,uint16'],
     ['expansion','bool,uint8','uint256,uint256'],
     ['actionWear','uint256','uint16'],
@@ -170,7 +224,7 @@ export function roundSpeed(value = 10) {
 export function checkSpeed(m) {
   check(m.speed === roundSpeed(m.speed),'Invalid or missing round speed')
   if(m.profile==='sepolia' && m.tag===releaseTag)
-    check(m.speed===10,'Ver. 004 RC1 requires an initial Base Sepolia speed of 10×')
+    check(m.speed===10,'Ver. 004 RC2 requires an initial Base Sepolia speed of 10×')
 }
 export function fundingPlan(budget,cap) {
   check(cap > 0n && budget >= cap, 'Supply a positive per-request limit and sufficient VRF budget')
@@ -186,7 +240,13 @@ export function genesisInput(abi,genesis,tag) {
   const legacy = crop.components.some(p=>p.name==='waterDays')
   check(Array.isArray(genesis.crops) && genesis.crops.length===16 &&
     genesis.crops.every(c=>c && Object.hasOwn(c,'waterDays')===legacy),'Crop configuration and contract version differ')
-  if(tag===releaseTag) check(Number(genesis.can?.uses)>=3,'Ver. 004 RC1 水壶容量至少为 3 份，才能浇灌全部作物。')
+  if(tag===releaseTag) {
+    check(Number(genesis.can?.uses)>=3,'Ver. 004 RC2 水壶容量至少为 3 份，才能浇灌全部作物。')
+    // One normal production must fit before the first default hunger deadline.
+    check(Array.isArray(genesis.breeds) && genesis.breeds.length===11 &&
+      genesis.breeds.every(b=>b && Math.ceil(Number(b.blocks)*Math.max(b.plains,b.coast,b.highlands)/10)<9000),
+      '所有动物在适生地区的基础生产周期必须短于首次饥饿期限 9,000 刻。')
+  }
   const data = iface.encodeFunctionData('prepare',[genesis])
   return {genesis,genesisDigest:keccak256('0x'+data.slice(10))}
 }
@@ -279,6 +339,7 @@ async function codeHashes(provider, addresses, legacy = false, prior = false, ta
     const code = await provider.getCode(addresses[name])
     check(code !== '0x', 'No deployed code for ' + name)
     if(tag===releaseTag && name==='OfficialStore') checkStoreRuntime(code)
+    if(tag===releaseTag && name==='FarmBalance') await verifyBalanceBinding(provider,addresses,code)
     result[name] = keccak256(code)
   }
   return result
@@ -350,12 +411,13 @@ export async function verifyLive(provider, profile, m, abis) {
     if (m.tag===releaseTag) {
       const {registered}=await reg.edition(9,1)
       check(registered===7n && (await contract('Items').traits(7006)).category===15n,
-        'Ver. 004 RC1 requires seven initial items including Sickle #7006')
+        'Ver. 004 RC2 requires seven initial items including Sickle #7006')
       // Operating prices can change after deployment. Compare both readers at
       // the same block and keep the signed Genesis digest immutable.
       const at={blockTag:await provider.getBlockNumber()}
       check(await contract('Habitat').wildlife()===a.Wildlife &&
         await contract('Habitat').registry()===a.AttributeRegistry,'Wrong habitat binding')
+      await verifyFeedingTerms(contract('FarmBalance'),at)
       const [breed]=await contract('FarmBalance').breedRule(0,at)
       const rule=await contract('FarmBalance').disposalRule(at)
       check(await contract('Wildlife').disposalFee(0,at)===disposalQuote(breed.cost,rule),
@@ -589,6 +651,7 @@ export async function restorePrefix(provider, artifacts, meta, prior, notify=()=
   if(game) check(await game.source()===a.RoundRandomness,'Wrong game wiring')
   if(home) {
     check(await home.admission()===a.Genesis,'Wrong home wiring')
+    if(m.tag===releaseTag) await verifyBalanceBinding(provider,a,await provider.getCode(a.FarmBalance))
     check(await new Contract(a.FarmBalance,artifacts.FarmBalance.abi,provider).home()===a.Homestead,
       'Wrong farm balance binding')
   }

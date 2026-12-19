@@ -1,12 +1,14 @@
-# Ver. 004 RC1 部署与恢复
+# Ver. 004 RC2 部署与恢复
 
 [合约与构建](README.md) · [管理台](admin/) · [公开记录导入](scripts/IMPORT.md) · [English](#english)
 
-**尚未部署。** 本次计划从新的 Ver. 004 RC1 合约开始，无需先部署历史版本。Ver. 003 的钱包授权、资产、游戏进度和部署进度均留在原版。部署前可以进入 [Editor 练习](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004)。
+**尚未部署。** 本次计划从新的 Ver. 004 RC2 合约开始，无需先部署历史版本。Ver. 003 的钱包授权、资产、游戏进度和部署进度均留在原版。部署前可以进入 [Editor 练习](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004)。
+
+已有 RC1 进度时，请在[原版页面](https://kkaqua.github.io/Blockshire/ver-004/rc1/deploy/)核对已发出的交易，留存[原版合约和部署说明](https://github.com/kKAqua/Blockshire/tree/4d011712505e7917ef575433e889fe96c44230bb/contracts/ver-004/)。RC2 使用新的部署计划、ABI 和进度文件。不要导入旧版进度或重新发送已确认的交易。
 
 ## Base Sepolia 测试部署
 
-[RC1 部署页](https://kkaqua.github.io/Blockshire/ver-004/deploy/)的目标链为 Base Sepolia（84532），发布标识为 `ver-004-rc1`。初始倍率为 10×，900 游戏刻约 3 分钟。区块确认、随机数回调和 UTC 日预算使用各自的真实时间。
+[RC2 部署页](https://kkaqua.github.io/Blockshire/ver-004/deploy/)的目标链为 Base Sepolia（84532），发布标识为 `ver-004-rc2`。初始倍率为 10×，900 游戏刻约 3 分钟。区块确认、随机数回调和 UTC 日预算使用各自的真实时间。
 
 1. 按[构建步骤](README.md#构建与测试)生成本地管理台和部署包。核对[发布脚本](scripts/public-kit.mjs)导出的接口、字节码与发布摘要。静态发布仅使用本版 `deployments/admin/` 下的公开文件，目标为 `gh-pages` 的 `ver-004/`。
 2. 在部署页核对测试网络、部署账户、Genesis 配置和摘要。该账户取得初始管理权限。请在钱包内完成确认，网页无需私钥或助记词。
@@ -24,14 +26,20 @@
 | 16–18 | 注入随机数预算，开放模拟 USDC 与 USDT 激活 | 3 | 1 |
 | 合计 | 18 项效果逐项验收 | 18 | 12 |
 
+[BalanceFactory](src/FarmBalance.sol) 在创建 FarmBalance 时使用 OpenZeppelin 的 ERC-1167 最小代理。核验 `implementation()` 指向的固定逻辑、家园 `balanceRules()` 返回的实例地址，以及该实例 `home()` 指向的本轮家园。实例的独立状态在创建时完成初始化，逻辑不可升级。实例地址用于参数交易、解锁授权和存粮。创建过程已包含在上表。
+
 ## 中断与验收
 
 保留进度文件。发生断线、拒签或超时后，先在钱包核对已经发出的交易。待处理交易应先查明结果，再用原账户、原网络和本版部署页核对进度。仅从已确认缺失的下一项继续。合并批次内各项共享一笔成功交易。未核实前不要重发或重复拨款。
 
 全部验收后下载 `manifest.json` 与 `abi.json`，按[导入手册](scripts/IMPORT.md)检查并归档。复核部署账户、地址、代码摘要、权限、配置、时间倍率、回购池与商店关系。再绑定 Ver. 004 玩家端，使用两个测试账户分别卖出和买入小麦、鸡蛋，核对在售量、库存、SEED 流向与每日已用额度。先在本地测试销毁的权限和数量边界。真实销毁需要管理员另行决定。
 
+在牧场验收时，先从 FarmBalance 读取自动喂食槽报价、11 个品种的照料时限与餐数上限。默认每栏 120 SEED、每只 48 餐。检查手动喂食仍能独立运行。用新建牧栏核对解锁费进入回购池，同栏三个位置共享解锁状态。按位置存粮，核对未耗用的粮可取回。验证自动进食后手动生产仍需原料和水。时间边界和死亡清理优先在本地模拟，不改动公共时钟。
+
 ## English
 
-This is a fresh Base Sepolia deployment candidate, chain ID 84532, release `ver-004-rc1`. Keep Ver. 003 data and progress separate. The initial clock runs at 10×, about three minutes per game day. The plan covers 18 operations, 37 addresses and eight direct creations. Four optional atomic groups can reduce 18 wallet requests to 12. Confirm actual capabilities and prices during preflight. The planned randomness budget is 0.0039 test ETH with a 0.0001 cap per request, plus separate gas, L1 data fees and any additional funding.
+This is a fresh Base Sepolia deployment candidate, chain ID 84532, release `ver-004-rc2`. Keep [RC1 progress](https://kkaqua.github.io/Blockshire/ver-004/rc1/deploy/) and Ver. 003 data separate. The initial clock runs at 10×, about three minutes per game day. The plan covers 18 operations, 37 addresses and eight direct creations. Four optional atomic groups can reduce 18 wallet requests to 12. Confirm actual capabilities and prices during preflight. The planned randomness budget is 0.0039 test ETH with a 0.0001 cap per request, plus separate gas, L1 data fees and any additional funding.
+
+The factory uses OpenZeppelin ERC-1167 clones. Check that the home’s `balanceRules()` instance delegates to the fixed logic at `BalanceFactory.implementation()` and that the instance’s `home()` points back to this home. The clone has independent storage and is initialized once at creation. The implementation is fixed. This adds no wallet deployment step. Direct gameplay and admin actions to the instance.
 
 If interrupted, check pending transactions with the original account before resuming. After all 18 checks pass, save the public manifest and ABI. Verify receipts and deployed state on chain, then import the record, bind the client and test both sides of crop and animal product trades. Check irreversible burns locally first.

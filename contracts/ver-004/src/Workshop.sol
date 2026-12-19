@@ -514,9 +514,7 @@ contract Workshop is ReentrancyGuard {
         if (delta > 0 && count == 1) {
             (, uint8 region) = farmOf(player);
             penRules[player][pen] = _rules(breed, region);
-            (uint32 h, uint32 d) = balance.animalCare(breed);
-            t.hungryAfter = uint32((uint256(rules.period) * h + 9999) / 10000);
-            t.dieAfter = uint32((uint256(rules.period) * d + 9999) / 10000);
+            (t.hungryAfter, t.dieAfter) = balance.lockFeeding(player, pen, breed);
             (t.capacity, t.evaporation) = balance.troughRule();
         }
         if (delta > 0) rate += rules.thirst;

@@ -19,11 +19,18 @@ export async function readCrop(c,id,at={}) {
   return {...read(spec,['baseBlocks','seedCost','buyback','units',...climates]),water:Number(water),
     ...read({intervalBps,damageBps,deathBps,tags},['intervalBps','damageBps','deathBps','tags'])}
 }
+export function feedingTerms([hungryAfter,stopAfter,criticalAfter,dieAfter,mealCapacity]){
+  const result=read({hungryAfter,stopAfter,criticalAfter,dieAfter,mealCapacity},
+    ['hungryAfter','stopAfter','criticalAfter','dieAfter','mealCapacity'])
+  const {hungryAfter:h,stopAfter:s,criticalAfter:c,dieAfter:d,mealCapacity:m}=result
+  if(!h||h>=s||s>=c||c>=d||d>31536000||m<1||m>144)throw Error('Invalid animal care schedule.')
+  return result
+}
 export async function readBreed(c,id,at={}) {
   const [spec,thirst,units]=await c.FarmBalance.breedRule(id,at)
-  const [hungerBps,deathBps]=await c.FarmBalance.animalCare(id,at)
+  const care=feedingTerms(await c.FarmBalance.animalCare(id,at))
   return {...read(spec,['cost','blocks','food','amount',...climates]),
-    ...read({thirst,units,hungerBps,deathBps},['thirst','units','hungerBps','deathBps'])}
+    ...read({thirst,units},['thirst','units']),...care}
 }
 export async function readFarmRules(c,at) {
   const revision=await c.FarmBalance.balanceRevision(at)
@@ -46,7 +53,9 @@ export async function readFarmRules(c,at) {
   const disposal=read({bps,minFee,maxFee},['bps','minFee','maxFee'])
   const trough=read({capacity,evaporation},['capacity','evaporation'])
   if(!trough.capacity||wear.some(x=>x<=0n))throw Error('Invalid resource schedule.')
-  const result={revision,crops,breeds,disposal,trough,wear:{7002:wear[0],7003:wear[1],7006:wear[2]}}
+  const feederPrice=Number(await c.FarmBalance.feederPrice(at))
+  if(!Number.isSafeInteger(feederPrice)||feederPrice<1||feederPrice>65535)throw Error('Invalid feeder price.')
+  const result={revision,crops,breeds,disposal,trough,feederPrice,wear:{7002:wear[0],7003:wear[1],7006:wear[2]}}
   cache.set(c.FarmBalance,result)
   return result
 }

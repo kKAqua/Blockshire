@@ -36,7 +36,7 @@ export async function resources() {
   if(practiceOnly)return {data:catalog(await load('data.json'))}
   check(Object.values(pins).every(hash=>/^[a-f0-9]{64}$/.test(hash)),'Ver. 004 is waiting for a verified deployment.')
   const [m,data] = await Promise.all([load('manifest.json'),load('data.json')])
-  check(m.chainId===84532 && m.speed===10 && m.tag==='ver-004-rc1' && m.receipts.length===18 && m.addresses?.BalanceFactory,'Unsupported game configuration.')
+  check(m.chainId===84532 && m.speed===10 && m.tag==='ver-004-rc2' && m.receipts.length===18 && m.addresses?.BalanceFactory,'Unsupported game configuration.')
   return {m,data:catalog(data)}
 }
 
@@ -152,7 +152,7 @@ export async function loadState(c,a,account,provider,rows) {
   return Object.assign(state,{calendar,weather:Number(weather),ranch,items,goods,tick})
 }
 
-const txKey=who=>'bs:84532:004-rc1:tx:'+who.toLowerCase()
+const txKey=who=>'bs:84532:004-rc2:tx:'+who.toLowerCase()
 const last=new Map()
 function rememberTx(account,hash) {
   if(hash)last.set(account,hash)
@@ -164,7 +164,7 @@ function lastTx(account) {
 }
 
 export async function connect(wallet, assets, report, changed) {
-  check(!practiceOnly && assets?.m?.tag==='ver-004-rc1','Wallet play is unavailable in practice.')
+  check(!practiceOnly && assets?.m?.tag==='ver-004-rc2','Wallet play is unavailable in practice.')
   const {m,data}=assets, a=m.addresses
   const req=(method,params=[])=>wallet.request({method,params})
   let opening=true,account
@@ -211,7 +211,7 @@ export async function connect(wallet, assets, report, changed) {
     check(!pending(),'Check your previous wallet request before continuing.')
     check(steps.length>0,'No actions to send.')
     const calls=await Promise.all(steps.map(async({target,method,args})=>{
-      check(Object.hasOwn(c,target) && playerAction(a,{target,method,args}),'Unknown game action.')
+      check(Object.hasOwn(c,target) && playerAction(a,{target,method,args},account),'Unknown game action.')
       const tx=await c[target][method].populateTransaction(...args)
       check(tx.to===a[target] && !tx.value,'Invalid transaction.')
       return {to:tx.to,data:tx.data}

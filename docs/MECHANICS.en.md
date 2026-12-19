@@ -1,6 +1,6 @@
 # <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> BlockShire · Gameplay and Economy White Paper
 
-**[Ver. 004 RC1](ver-004/MECHANICS.en.md) · Pending deployment.** The official shop relists the crops and animal products it buys back. The Homestead owner can burn these goods from shop stock. [Practice in Editor](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) without a wallet.
+**[Ver. 004 RC2](ver-004/MECHANICS.en.md) · Pending deployment.** Players may spend 120 SEED to unlock an automatic feeder for all three spots in a pen. Survival and Care use stored crops without starting new production. Official produce buybacks still restock the shop. [Try both modes in Editor](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004).
 
 > **Ver. 003 RC5** is live on Base Sepolia at an initial 10× speed. A total of 12 transactions completed 18 deployment steps. The [public record](../deployments/84532/ver-003-rc5/manifest.json) lists 37 addresses.
 >

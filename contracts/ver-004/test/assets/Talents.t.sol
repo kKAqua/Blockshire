@@ -127,6 +127,21 @@ contract TalentTest is WorkshopFixture {
 contract PlanTest {
     FarmVM constant vm = FarmVM(address(uint160(uint256(keccak256("hevm cheat code")))));
 
+    function testInitialProductionMustFinishBeforeFirstMealInEveryRegion() public {
+        MockSource source = MockSource(vm.deployCode("Fixtures.sol:MockSource", ""));
+        Genesis g = Genesis(vm.deployCode("Genesis.sol:Genesis", abi.encode(address(this), source)));
+        GenesisPlan plan = g.seed().plan();
+        GenesisPlan.Plan memory p = PlanFixture(vm.deployCode("PlanFixture.sol:PlanFixture", "")).example();
+        // Maximum factor is 10 in the highlands, so these durations straddle 9,000 ticks.
+        p.breeds[0].blocks = 8999;
+        plan.prepare(p);
+        bytes32 digest = plan.digest();
+        p.breeds[0].blocks = 9000;
+        vm.expectRevert(GenesisPlan.InvalidPlan.selector);
+        plan.prepare(p);
+        assert(plan.digest() == digest);
+    }
+
     function testBlankDraftReviewReplaceAndPublish() public {
         MockSource source = MockSource(vm.deployCode("Fixtures.sol:MockSource", ""));
         Genesis g = Genesis(vm.deployCode("Genesis.sol:Genesis", abi.encode(address(this), source)));

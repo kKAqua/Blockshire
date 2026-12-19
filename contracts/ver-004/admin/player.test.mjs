@@ -7,10 +7,11 @@ const addresses = Object.fromEntries(nameList.map((name,i)=>[name, '0x'+String(i
 const abi = Object.fromEntries(nameList.map(name=>[name,[]]))
 
 test('player manifest rejects unknown chains, incomplete wiring and duplicate addresses',()=>{
-  const m = {schema:1,profile:'sepolia',chainId:84532,speed:10,tag:'ver-004-rc1',addresses,codeHashes:{},
+  const m = {schema:1,profile:'sepolia',chainId:84532,speed:10,tag:'ver-004-rc2',addresses,codeHashes:{},
     receipts:[{action:'Genesis',hash:'0x10'}]}
   validateManifest(m,abi)
   validateManifest({...m,profile:'local',chainId:31337},abi)
+  assert.throws(()=>validateManifest({...m,tag:'ver-004-rc1'},abi))
   assert.throws(()=>validateManifest({...m,tag:'ver-003-rc1'},abi))
   assert.throws(()=>validateManifest({...m,tag:'ver-003-rc2'},abi))
   assert.throws(()=>validateManifest({...m,tag:'ver-003-rc3'},abi))

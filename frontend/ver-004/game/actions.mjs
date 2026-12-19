@@ -6,14 +6,35 @@ const actions={
   Workshop:'unlockChecked drawWater fillTrough craftAtCost buyToolAt claimToolAt',
   Homestead:'buyAtPrice plant water harvest fertilize equip',NpcBoard:'acceptAtTerms deliver recordRain',
   Marketplace:'listAtFee cancel buy',OfficialStore:'buyAt sellAt',RoundRandomness:'deliver',
-  Farm:'setApprovalForAll',Items:'setApprovalForAll',Houses:'setApprovalForAll',Farms:'setApprovalForAll',
+  FarmBalance:'unlockFeeder withdrawFeed',
+  Farm:'setApprovalForAll safeTransferFrom',Items:'setApprovalForAll',Houses:'setApprovalForAll',Farms:'setApprovalForAll',
   GenesisCharacters:'approve setApprovalForAll',
   Wildlife:'approve setApprovalForAll scout claimPet expire feed buyAnimalAtPrice stableAnimalAt collectAt clearDeadAnimalAt removeAnimalAt feedAnimalAt feedAcceleratedAt',
 }
-export function playerAction(a,{target,method,args}){
+const position=n=>Number.isInteger(n)&&n>=0&&n<3
+// ABI encoding of the five static feeder arguments. Only a transfer of the
+// connected account's crops to this deployment's feeder may use this path.
+export function feedData(slot,spot,lastFed,portion,conserve){
+  if(!position(slot)||!position(spot)||!Number.isSafeInteger(lastFed)||lastFed<0||
+    !Number.isInteger(portion)||portion<1||portion>255||typeof conserve!=='boolean')
+    throw Error('Invalid feeder details.')
+  return '0x'+[slot,spot,lastFed,portion,Number(conserve)].map(n=>n.toString(16).padStart(64,'0')).join('')
+}
+export function playerAction(a,{target,method,args},account){
   if(!Object.hasOwn(actions,target)||!actions[target].split(' ').includes(method)||!Array.isArray(args))return false
   if(method==='requestAdminDraw')return args.length===1&&[0,1,2].includes(args[0])
   const [who,value]=args
+  if(method==='unlockFeeder')return args.length===2&&position(who)&&Number.isInteger(value)&&value>=1&&value<=65535
+  if(method==='withdrawFeed')return args.length===2&&position(who)&&position(value)
+  if(method==='safeTransferFrom'){
+    const [from,to,id,units,data]=args
+    if(args.length!==5||!account||from!==account||!a.FarmBalance||to!==a.FarmBalance||
+      !Number.isInteger(id)||id<4000||id>4015||typeof units!=='bigint'||units<1n||
+      typeof data!=='string'||!/^0x[0-9a-f]{320}$/.test(data))return false
+    const [slot,spot,lastFed,portion,mode]=data.slice(2).match(/.{64}/g).map(word=>BigInt('0x'+word))
+    return slot<3n&&spot<3n&&lastFed<=BigInt(Number.MAX_SAFE_INTEGER)&&portion>=1n&&portion<=255n&&
+      mode<=1n&&units%portion===0n&&units/portion<=144n
+  }
   if(method==='unlockChecked'){
     const [pen,index,cost,wear]=args
     return args.length===4&&typeof pen==='boolean'&&Number.isInteger(index)&&index>=(pen?0:1)&&index<(pen?3:9)&&
@@ -40,6 +61,8 @@ export function playerAction(a,{target,method,args}){
     who>0n&&[7002,7003,7004,7005,7006].includes(value)
   if(method==='setApprovalForAll')return [a.Marketplace,a.OfficialStore].includes(who)&&typeof value==='boolean'
   if(method==='approve'){
+    if(target==='Seed'&&a.FarmBalance&&who===a.FarmBalance)return args.length===2&&
+      typeof value==='bigint'&&value>=10n**18n&&value<=65535n*10n**18n&&value%10n**18n===0n
     if(target==='Seed')return [a.Workshop,a.Wildlife,a.Homestead,a.Marketplace,a.OfficialStore].includes(who)&&
       typeof value==='bigint'&&value>0n&&value<(1n<<256n)-1n
     if(target.startsWith('Mock'))return args.length===2&&who===a.Genesis&&typeof value==='bigint'&&value>0n&&value<=1000000000n

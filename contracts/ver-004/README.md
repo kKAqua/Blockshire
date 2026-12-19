@@ -1,8 +1,23 @@
-# BlockShire · Ver. 004 RC1 合约
+# BlockShire · Ver. 004 RC2 合约
 
 [中文白皮书](../../docs/ver-004/) · [English](../../docs/ver-004/MECHANICS.en.md) · [模块索引](src/) · [管理台](admin/) · [部署与恢复](ROUNDS.md) · [玩家客户端](../../frontend/ver-004/)
 
-**待部署候选版。** 本版以 Ver. 003 RC5 为基础，沿用农牧参数与 NFT 素材。官方回购后的处理规则写在合约中，需要独立部署。旧版地址、库存、挂单、余额、授权和进度不迁移。
+**待部署候选版。** 本版沿用 [RC1](https://github.com/kKAqua/Blockshire/tree/4d011712505e7917ef575433e889fe96c44230bb/contracts/ver-004/) 的商店规则和既有 NFT 素材，新增动物照料时限与付费自动喂食槽，需要独立部署。旧版地址、库存、挂单、余额、授权和进度不迁移。
+
+### 农牧参数实例
+
+[BalanceFactory](src/FarmBalance.sol) 使用 OpenZeppelin 的 ERC-1167 最小代理为每个家园创建独立的 FarmBalance 实例。可通过 `BalanceFactory.implementation()` 查询固定的逻辑合约地址。每个实例在创建交易内完成初始化并锁定与家园的关联，配置、喂食槽解锁记录与储粮分开保存。逻辑合约不能升级。玩家和管理员应使用当前家园的 `balanceRules()` 地址操作。此结构无需额外的钱包部署步骤。
+
+## 牧场照料与自动喂食槽
+
+[动物照料规则](../../docs/ver-004/README.md#care)使用游戏刻计时。初始 10× 时，入栏或上次进食后 30 分钟饥饿，1 小时停产，24 小时濒死，72 小时饿死。生产仍按品种和地形计算。加速饲料只缩短当轮生产时间。
+
+- [FarmBalance](src/FarmBalance.sol) 的 `animalCare` 提供品种设置，`penFeeding` 提供当前栏锁定的参数。空栏进第一只动物时确定照料规则，清空再入栏后更新。管理操作见[管理台](admin/)。
+- 玩家按 `feederPrice()` 的整 SEED 报价确认解锁费，按对应的代币最小单位授权 FarmBalance，再调用 `unlockFeeder(slot, expectedPrice)`。初始 120 SEED 进入回购池。可用 `feederUnlocked(player, slot)` 查验。该权限跟随地址和栏号，覆盖三个位置。
+- [FeedReserve](src/FeedReserve.sol) 是 FarmBalance 继承的抽象合约。调用 `feederState(player, slot, position)` 读取阶段、最近进食时刻、剩余餐数、下次自动进食时刻和模式。先用 `animalAt` 确认位置有动物。以已入住的栏为准，从 Workshop 的 `penRules` 读取食物类型及每餐份数。
+- 存粮由玩家直接调用 Farm 的 `safeTransferFrom`，将农作物 NFT 单笔转入 FarmBalance，编号为 `4000 + food`，数量为餐数乘以每餐份数。附带数据使用 `abi.encode(uint8(slot), uint8(position), uint256(lastFed), uint8(portion), bool(conserve))`。整餐入库。保活模式传 `true`，在濒死门槛扣一餐。照料模式传 `false`，在饥饿门槛扣一餐。预存时按当前状态确认资格，余粮未清空前不得换模式。
+- 查询按游戏刻推算已消耗的餐数，不需要为每次自动喂食发交易。合约在本位置下次存粮、取粮、手动投喂或退出时结算，销毁已经消耗的农作物。调用 `withdrawFeed(slot, position)` 只取回尚未消耗的粮食，退出时也会退回余粮。事件 `FeedStored`、`FeedConsumed` 和 `FeedReturned` 的数量单位均为农作物份数。结算前不能直接把合约持仓当作可退余额。
+- [Ranch](src/Ranch.sol) 与 [Workshop](src/Workshop.sol) 分别处理动物状态和生产资源。自动进食仅维持生存。生产需要玩家手动投喂，检查水位并消耗本轮食物。天气死亡和饥饿死亡均须按位置付费清理。
 
 ## 官方商店
 
@@ -34,4 +49,4 @@ node scripts/public-kit.mjs
 
 ## 部署与恢复
 
-按[部署手册](ROUNDS.md)独立核对 Base Sepolia 的 RC1 计划。部署完成并确认链上状态后，按[导入说明](scripts/IMPORT.md)保存本版公开清单与 ABI，重新构建并验收前端。Ver. 003 的清单和站点继续保留。
+按[部署手册](ROUNDS.md)独立核对 Base Sepolia 的 RC2 计划。部署完成并确认链上状态后，按[导入说明](scripts/IMPORT.md)保存本版公开清单与 ABI，重新构建并验收前端。Ver. 003 的清单和站点继续保留。

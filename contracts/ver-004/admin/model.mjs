@@ -19,16 +19,16 @@ import {
   flatten,
   tagNames,
 } from '../scripts/talents.mjs'
-import { worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers } from './world.mjs?v=v4rc1'
-import { productPrices, toolPrices, limits, cropWater } from '../scripts/economy-data.mjs?v=v4rc1'
-// The prior deployment used the same designs, but lacks guarded stock retirement.
+import { worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle } from './world.mjs?v=v4rc2'
+import { productPrices, toolPrices, limits, cropWater } from '../scripts/economy-data.mjs?v=v4rc2'
+// The same designs are shared across releases. Check the new care inputs and output widths too.
 export function requireReleaseCatalog(data) {
   const interfaces = new Map()
   for(const x of worldRules) {
     if(!interfaces.has(x.target)) interfaces.set(x.target,new Interface(data?.abi?.[x.target] || []))
     const abi=interfaces.get(x.target)
     if(![x.method,x.revision,x.getter].every(f=>abi.hasFunction(f)))
-      throw Error('合约数据缺少 '+x.target+' 新版调参接口，请重新加载 Ver. 004 RC1 管理台。')
+      throw Error('合约数据缺少 '+x.target+' 新版调参接口，请重新加载 Ver. 004 RC2 管理台。')
   }
   const wildlife = new Interface(data?.abi?.Wildlife || [])
   const farm = new Interface(data?.abi?.FarmBalance || [])
@@ -44,11 +44,15 @@ export function requireReleaseCatalog(data) {
       !habitat.hasFunction('setPetRule(uint8,(uint8,uint8,uint8,uint8),uint16,uint16,uint256,uint64)') ||
       !checks.every(f => items.hasFunction(f)) || !farm.hasFunction('cropRule(uint8)') || !farm.hasFunction('breedRule(uint8)') ||
       !farm.hasFunction('balanceRevision()') ||
+      !farm.hasFunction('setAnimalCare(uint8,uint32,uint32,uint32,uint32,uint16,uint64)') ||
+      farm.getFunction('animalCare(uint8)')?.outputs.map(x=>x.type).join(',') !== 'uint32,uint32,uint32,uint32,uint16' ||
+      !farm.hasFunction('setFeederPrice(uint32,uint64)') ||
+      farm.getFunction('feederPrice()')?.outputs.map(x=>x.type).join(',') !== 'uint32' ||
       !farm.hasFunction('setCropRule(uint8,(uint32,uint16,uint16,uint8,uint8,uint8,uint8),uint8,uint64)') ||
       !farm.hasFunction('setBreedRule(uint8,(uint16,uint16,uint8,uint8,uint8,uint8,uint8,uint8),uint16,uint8,uint64)') ||
       !wildlife.hasFunction('disposalFee(uint8)') || !wildlife.hasFunction('clearDeadAnimalAt(uint8,uint8,uint256)') ||
       !data?.rows?.some(r => r.collection === 'Items' && Number(r.id) === 7006 && r.category === 'Sickle'))
-    throw Error('合约或素材数据与 Ver. 004 RC1 不匹配，请重新加载管理台。')
+    throw Error('合约或素材数据与 Ver. 004 RC2 不匹配，请重新加载管理台。')
 }
 export const groups = ['GenesisCharacters', 'Houses', 'Farms', 'Wildlife', 'Farm', 'Items']
 export const captions = ['角色', '房屋', '农场', '宠物', '生产物资', '道具']
@@ -416,7 +420,7 @@ export function applyDemo(s, op) {
       const rule = crop ? { ...b, water: c } : { ...b, thirst: c, units: d }
       if (String(crop ? d : e) !== s.balanceRevision) throw Error('农牧参数版本已更新，请刷新')
       const before = farmRule(s, crop, a)
-      validateFarmRule(crop, before, rule, s.plan.can.uses, s.world.troughRule[0])
+      validateFarmRule(crop, before, rule, s.plan.can.uses, s.world.troughRule[0],s.world['animalCare-'+a]?.[0])
       if (crop) {
         s.plan.crops[a] = { ...b }
         s.cropWater[a] = c
@@ -644,7 +648,7 @@ export function farmRule(s, crop, i) {
     ? { ...s.plan.crops[i], water: s.cropWater[i] }
     : { ...s.plan.breeds[i], thirst: s.plan.thirst[i], units: s.breedUnits[i] }
 }
-export function validateFarmRule(crop, before, next, canCapacity, capacity=1036800) {
+export function validateFarmRule(crop, before, next, canCapacity, capacity=1036800, hunger=initialAnimalCare[0]) {
   const range = (key, min, max, name) => {
     const value = next[key]
     if (!Number.isSafeInteger(value) || value < min || value > max)
@@ -672,6 +676,8 @@ export function validateFarmRule(crop, before, next, canCapacity, capacity=10368
     if (!crop && duration * 3 * next.thirst * 5 > capacity * 4)
       throw Error('满栏单轮需水超过蓄水槽的 80%，请降低耗水或缩短周期')
   }
+  if (!crop && longestCycle(next) >= hunger)
+    throw Error('各适生地最长周期须短于 '+hunger+' 刻。请缩短周期，或先在关联规则中延后饥饿时间。')
 }
 
 // Resolve the clock and water rules at the pinned block. Round water thresholds upward
@@ -705,7 +711,7 @@ export function farmFacts(crop, x, s, i) {
 
 export function farmChange(s, crop, i, next) {
   const before = farmRule(s, crop, i)
-  validateFarmRule(crop, before, next, s.plan.can.uses, s.world.troughRule[0])
+  validateFarmRule(crop, before, next, s.plan.can.uses, s.world.troughRule[0],s.world['animalCare-'+i]?.[0])
   const fields = Object.keys(before).filter(k => before[k] !== next[k])
   if (!fields.length) throw Error('数值没有变化')
   if (crop) {
@@ -756,7 +762,9 @@ export function validatePlan(p, template) {
       throw Error('种子 #' + (3000 + i) + ' 请检查成本、产量、回购价、水量周期和气候时长')
   })
   p.breeds.forEach((b, i) => {
-    const d = Math.ceil((b.blocks * max(b)) / 10)
+    const d = longestCycle(b)
+    if (!legacy && d>=initialAnimalCare[0])
+      throw Error('动物 #'+(5000+i)+' 的各适生地周期须短于默认饥饿时间 '+initialAnimalCare[0]+' 刻')
     if (
       b.cost < 5 ||
       b.food >= 16 ||
@@ -852,7 +860,9 @@ export async function metadata(s, r, doc) {
       put('Feed item ID', item.food + 4000)
       put('Feed units', item.amount)
       doc.attributes = doc.attributes.filter(a => a.trait_type !== 'Feed interval (blocks)')
-      put('Care basis', 'Climate cycle before feed bonuses, from admission or last feeding')
+      put('Care basis', 'Game ticks since entry or last meal, independent of climate and production boosts')
+      put('Feeder capacity (meals)', s.world['animalCare-'+index][4])
+      put('Feeder unlock per pen (SEED)', s.world.feederPrice[0])
     }
     for (const n of climates) {
       const factor = item[n.toLowerCase()]
@@ -861,9 +871,9 @@ export async function metadata(s, r, doc) {
         factor ? Math.ceil(((seed ? item.baseBlocks : item.blocks) * factor) / 10) : 'Unavailable',
       )
       if (!seed) {
-        const cycle = Math.ceil(item.blocks * factor / 10)
-        put(n + ' hunger (ticks)', cycle ? scale(cycle,s.world['animalCare-'+index][0]) : 'Unavailable')
-        put(n + ' starvation (ticks)', cycle ? scale(cycle,s.world['animalCare-'+index][1]) : 'Unavailable')
+        const care = s.world['animalCare-'+index]
+        for (const [j,stage] of ['hunger','production stop','critical','starvation'].entries())
+          put(n + ' ' + stage + ' (ticks)', factor ? care[j] : 'Unavailable')
       }
       if (regional) {
         const care = cropCare(item, n, s.world['cropCare-'+index])

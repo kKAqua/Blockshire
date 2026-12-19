@@ -92,12 +92,30 @@ assert.equal(Math.min(...thirst), thirst[5]) // Bees
 assert.equal(Math.max(...thirst), thirst[1]) // Cows
 assert.equal(thirst[1], thirst[7]) // Buffalo
 assert.ok(thirst.every(rate => rate >= evaporation))
-requireIncludes(balance, 'evaporation=' + evaporation)
-requireIncludes(balance, 'wellRecovery=FarmRules.REFILL_BLOCKS')
-requireIncludes(balance, 'volume=FarmRules.TROUGH_CAPACITY')
 requireIncludes(balance, 'return(2500,5000,7500,plan.cropTags(id))')
-requireIncludes(balance, 'return(20000,30000)')
-requireIncludes(balance, 'starterGrant=' + grant + 'ether')
+// Pin the candidate to the per-breed launch defaults and the global unlock quote.
+const care = { hunger: 9000, pause: 18000, critical: 432000, death: 1296000, capacity: 48 }
+const unlockPrice = 120
+const ticksPerMinute = day / minutes
+const hour = 60 * ticksPerMinute
+assert.deepEqual([care.hunger, care.pause, care.critical, care.death].map(t => t / hour), [0.5, 1, 24, 72])
+assert.equal(care.critical / care.hunger, care.capacity)
+assert.equal(care.death, 3 * care.critical)
+assert.ok(care.capacity >= 1 && care.capacity <= 144)
+assert.ok(unlockPrice >= 1 && unlockPrice <= 65535)
+const feeder = solidity('FeedReserve')
+requireIncludes(balance, 'return(' + [care.hunger, care.pause, care.critical, care.death, care.capacity] + ')')
+// Clone state comes from initialize(), never the implementation's constructor.
+const init = balance.match(/functioninitialize\([^{]+\{([^}]+)\}/)?.[1] ?? ''
+for (const word of ['home=IFarmOwner(farm)', '_initReserve()', 'disposalBps=500', 'lowerFee=2', 'upperFee=10',
+  'volume=FarmRules.TROUGH_CAPACITY', 'evaporation=' + evaporation, 'wellRecovery=FarmRules.REFILL_BLOCKS',
+  'encounterRate=2000', 'starterGrant=' + grant + 'ether', 'plan=source']) requireIncludes(init, word)
+requireIncludes(feeder, '_initReserve()internal{feederPrice=' + unlockPrice)
+requireIncludes(feeder, 'burnHeld(4000+uint256(r.food),used)')
+requireIncludes(feeder, 'conserve?c.criticalAfter:c.hungryAfter')
+requireIncludes(feeder, 'safeTransferFrom(msg.sender,h.shop(),uint256(expectedPrice)*1ether)')
+requireIncludes(feeder, 'stage>=2||r.spoiled||(r.conserve&&count!=0)')
+requireIncludes(solidity('WeatherRules'), 'if(mode==6)base=7500')
 requireIncludes(board, 'questScale=10000')
 requireIncludes(solidity('Marketplace'), 'FEE_BPS=200')
 requireIncludes(solidity('FarmBalance'), 'DEFAULT_WATER=hex"' + Buffer.from(cropWater).toString('hex') + '"')
@@ -124,15 +142,12 @@ const home = solidity('Homestead')
 requireIncludes(home, '}farmGoods.issue(msg.sender,4000+uint256(bed.crop),units,Inventory.Route.Harvest)')
 requireIncludes(assets, '.spendSickle(player);}if(amount==0)return')
 requireIncludes(ranch, 'balance.disposal(cost)*1ether')
-requireIncludes(balance, 'disposalBps=500')
-requireIncludes(balance, 'lowerFee=2')
-requireIncludes(balance, 'upperFee=10')
 requireIncludes(balance, 'fee=price*disposalBps/10000')
 requireIncludes(balance, 'fee<lowerFee?lowerFee:fee>upperFee?upperFee:fee')
 requireIncludes(ranch, 'if(expectedFee!=disposalFee(animal))revertInvalidAnimal();_pay(expectedFee)')
 requireIncludes(ranch, 'safeTransferFrom(msg.sender,home.shop(),amount)')
 requireIncludes(home, 'IProceeds(store).pool()')
-assert.equal(ranch.split('_exit(slot,position,true)').length - 1, 1)
+assert.equal(ranch.match(/_exit\(slot,position,true(?:,|\))/g)?.length, 1)
 for (const row of [plots, wear, pens]) requireIncludes(balance, '[' + row + ']')
 requireIncludes(assets, '_mint(pool,' + initial + 'ether)')
 requireIncludes(assets, 'STARTER_GRANT=' + grant + 'ether')
@@ -205,6 +220,7 @@ for (const [i, b] of breeds.entries()) {
     assert.ok(c[zone] > 0, 'Cannot grow food for ' + i + ' in ' + zone)
     const ticks = duration(b, zone)
     const d = ticks / day
+    assert.ok(ticks < care.hunger, 'Animal cycle reaches hunger ' + i + ' ' + zone)
     const water = ticks * 3 * thirst[i]
     const { lost, yieldRate } = weather(zone, b[zone])
     const cycles = Math.floor(trough / water)
@@ -339,7 +355,12 @@ const wheatCap = Math.min(limits[5].units, Math.floor(limits[5].budget / crops[0
 // Starter cash flow. First crop finishes before the first chicken is placed.
 // Each cycle lasts 2 days. Sell spare wheat and the previous cycle's egg.
 // Keep enough SEED for three more seed packs, a sickle, a can and a chicken slot reset.
-let n = 0, cash = beforeChicken
+const reserveMealValue = breeds[0].amount * crops[breeds[0].food].buyback
+const feederAndOneMeal = unlockPrice + reserveMealValue
+const chickenMargin = productPrices[0].buyback - reserveMealValue
+const buildWithFeeders = fullBuild + pens.length * unlockPrice
+assert.equal(buildWithFeeders, 30640)
+let n = 0, cash = beforeChicken, unlockCycle = 0, unlockRemaining = 0
 const wheatSold = 2 * crops[0].units - breeds[0].amount
 while (cash < plots[1] + 3 * crops[0].seedCost + reserve) {
   n++
@@ -349,6 +370,10 @@ while (cash < plots[1] + 3 * crops[0].seedCost + reserve) {
   }
   cash += wheatSold * crops[0].buyback
   if (n === 1) cash -= breeds[0].cost
+  if (!unlockCycle && cash >= feederAndOneMeal + 2 * crops[0].seedCost + reserve) {
+    unlockCycle = n
+    unlockRemaining = cash - feederAndOneMeal - 2 * crops[0].seedCost
+  }
   assert.ok(cash >= reserve)
   assert.ok(n < 100)
 }
@@ -356,11 +381,74 @@ assert.ok(n * 2 <= sickle.durability, 'Revisit starter sickle reserve')
 assert.ok(13 * n * wheatSold <= wheatCap && 13 * (n - 1) <= limits[7].units)
 
 
+// This path keeps the same active production and the first stored meal unused.
+// Delaying the sale of that meal reduces working SEED until the player sells it.
+let delayed = n, afterUnlock = cash - feederAndOneMeal
+while (afterUnlock < plots[1] + 3 * crops[0].seedCost + reserve) {
+  delayed++
+  afterUnlock += wheatSold * crops[0].buyback + productPrices[0].buyback - 2 * crops[0].seedCost
+  for (const [id, uses, capacity] of [[7002, 2 * taps, 100], [sickle.id, 2, sickle.durability]]) {
+    afterUnlock -= toolPrices[id] * (replacements(delayed * uses, capacity) - replacements((delayed - 1) * uses, capacity))
+  }
+  assert.ok(delayed < 100)
+}
+assert.deepEqual([n, unlockCycle, unlockRemaining, delayed, afterUnlock], [35, 5, 51, 40, 981])
+
+// One healthy animal, one initial production batch. No weather loss, no manual
+// activity or restocking after tick zero. Feeding does not restart production.
+function idle(t, meals, survival) {
+  const period = survival ? care.critical : care.hunger
+  const eaten = Math.min(Math.floor(t / period), meals)
+  const elapsed = t - eaten * period
+  const stage = [care.hunger, care.pause, care.critical, care.death].filter(x => elapsed >= x).length
+  const lost = elapsed >= care.pause || (survival && t >= care.pause)
+  return { eaten, remaining: meals - eaten, stage, lost }
+}
+for (let meals = 0; meals <= care.capacity; ++meals) {
+  for (const survival of [true, false]) {
+    const interval = survival ? care.critical : care.hunger
+    const last = meals * interval
+    for (let i = 1; i <= meals; ++i) {
+      const at = idle(i * interval, meals, survival)
+      assert.equal(idle(i * interval - 1, meals, survival).eaten, i - 1)
+      assert.equal(at.eaten, i)
+      assert.equal(at.stage, 0)
+      assert.equal(at.lost, survival)
+      assert.equal(at.eaten + at.remaining, meals)
+    }
+    for (const [i, t] of [care.hunger, care.pause, care.critical, care.death].entries()) {
+      assert.equal(idle(last + t - 1, meals, survival).stage, i)
+      assert.equal(idle(last + t, meals, survival).stage, i + 1)
+    }
+  }
+}
+const dayAway = 24 * hour
+const careMeals = idle(dayAway, care.capacity, false).eaten
+const survivalMeals = idle(dayAway, care.capacity, true).eaten
+assert.deepEqual([survivalMeals, careMeals], [1, 48])
+assert.equal(idle(8 * hour, 1, true).eaten, 0)
+assert.equal(idle(8 * hour, care.capacity, false).eaten, 16)
+for (const [hours, survived, protectedMeals] of [[1 / 3, 0, 0], [1, 0, 2], [8, 0, 16], [24, 1, 48], [72, 3, 48]]) {
+  assert.equal(idle(hours * hour, care.capacity, true).eaten, survived)
+  assert.equal(idle(hours * hour, care.capacity, false).eaten, protectedMeals)
+}
+assert.equal(idle(72 * hour, care.capacity, false).stage, 3)
+assert.equal(idle(96 * hour, 1, true).stage, 4)
+assert.equal(idle(96 * hour, care.capacity, false).stage, 4)
+const offlineRows = breeds.map((b, i) => {
+  const cost = b.amount * crops[b.food].buyback
+  const gross = productPrices[i].buyback
+  const margin = gross - cost
+  assert.ok(careMeals * cost > gross)
+  return [zh.get(5000 + i), b.amount + ' × ' + zh.get(4000 + b.food), cost * survivalMeals,
+    cost * careMeals, gross, Math.ceil(unlockPrice / (3 * margin))]
+})
+
 function table(columns, rows) {
   const line = row => '| ' + row.join(' | ') + ' |'
   return [line(columns), line(columns.map(() => '---')), ...rows.map(line)].join('\n')
 }
-const report = `# BlockShire Ver. 004 RC1 农牧经济测算
+const report = `# BlockShire Ver. 004 RC2 农牧经济测算
 
 适用于默认测试服配置。所有价格以游戏内 SEED 计，时间以游戏日计。10× 时钟按区块时间戳每秒推进 5 刻，900 刻为 1 天，约合 3 分钟。收益表按当地基础周期测算，未计人物、房屋、宠物、首浇和加速道具。供水表另列现实分秒与首浇后的压力测试。
 
@@ -368,7 +456,7 @@ const report = `# BlockShire Ver. 004 RC1 农牧经济测算
 
 - 平原的第一轮可以先种小麦。种子花 5，晴天收 4 份，共能卖 16。基础周期 6 分钟，及时首次手浇可缩至约 5 分 24 秒。收成前先别把鸡放进栏，以免提早开始饥饿计时。
 - 建议新手留 ${reserve} SEED 周转。用 ${grant} 中的 ${plots[0]} 开第二块地，${pens[0]} 开首栏，10 买两袋种子，先领齐五件免费工具。此时余 ${beforeChicken}。第一轮晴天收 8 份小麦，留 1 份当饲料，卖掉 ${wheatSold} 份后再花 ${breeds[0].cost} 买鸡，余 ${remaining + wheatSold * crops[0].buyback}。遇到歉收或额度用完，推迟买鸡。
-- 平原连续晴天示例按每 2 天一轮、每地浇 4 次、首轮结束开始喂鸡。之后每轮卖 ${wheatSold} 份小麦和上轮的 1 枚蛋，补 2 袋种子。第 ${n} 轮结束时，约过去 ${n * 2 * minutes} 分钟。期间补购 ${replacements(n * 2 * taps, 100)} 把水壶，成功收割 ${n * 2} 格，首把镰刀还剩 ${sickle.durability - n * 2} 点耐久。手头可余 ${cash}，再花 ${plots[1]} 开第 3 块地，给三块地各补种一袋后还余 ${cash - plots[1] - 3 * crops[0].seedCost}。这个例子假定回购额度充足，未加任务奖励和交易等待时间。
+- 平原连续晴天手动养殖示例按每 2 天一轮、每地浇 4 次、首轮结束开始喂鸡。之后每轮卖 ${wheatSold} 份小麦和上轮的 1 枚蛋，补 2 袋种子。第 ${n} 轮结束时，约过去 ${n * 2 * minutes} 分钟。期间补购 ${replacements(n * 2 * taps, 100)} 把水壶，成功收割 ${n * 2} 格，首把镰刀还剩 ${sickle.durability - n * 2} 点耐久。手头可余 ${cash}，再花 ${plots[1]} 开第 3 块地，给三块地各补种一袋后还余 ${cash - plots[1] - 3 * crops[0].seedCost}。这个例子假定回购额度充足，未加任务奖励和交易等待时间。
 - 普通天气下每只动物用自产粮，扣除本可卖粮的收入后，${span(payback)} 轮可覆盖购入成本。栏位另计。3 只同种动物合计需 ${span(plotNeeds)} 块田持续供粮，建栏前宜备足一轮库存。
 
 ## 作物
@@ -383,7 +471,7 @@ ${table(['作物', '种子价', '份数 × 单价', '晴天毛利', '平原', '�
 
 ## 畜牧
 
-自产毛利按晴天产值减去食物的回购价。外购毛利按商店有货且食物售价为回购两倍计算，尚未扣购兽、栏位和补水。回本轮数按自产毛利向上取整，不计交易费用、意外损失和停产。
+自产毛利按晴天产值减去食物的回购价。外购毛利按商店有货且食物售价为回购两倍计算，尚未扣购兽、栏位和补水。回本轮数只按购买动物的成本除以自产毛利向上取整，未计交易费用、意外损失和停产。下表均按及时手动收取和喂食计算。开启自动喂食槽的费用和额外耗粮另列。
 
 ${table(['动物', '购入', '清理费', '每轮食物', '基准产物', '回购单价', '自产毛利', '外购毛利', '回本轮数'], animalRows)}
 
@@ -391,14 +479,44 @@ ${table(['动物', '购入', '清理费', '每轮食物', '基准产物', '回�
 
 ${table(['动物', '平原', '海岸', '高地', '满栏粮田', '每 tick 耗水', '满栏续航天数'], livestockRows)}
 
-- 入栏或上次喂食后，经过当地基础周期的 2 倍进入饥饿，3 倍死亡。鸡在平原约 6 分钟产蛋、12 分钟饥饿、18 分钟死亡。待收产物不会暂停饥饿。长时间离线前宜先收获并取出动物。
+- 照料时间从入栏或最近一餐起算。默认 10× 下，30 分钟饥饿、1 小时停产、24 小时濒死、72 小时饿死。11 个品种在 25 个可养组合中的最长基础生产周期为 24 分钟，均早于饥饿门槛。平原鸡约 6 分钟产蛋，晴天及时收取一般得到 1 枚。达到饥饿后待收产量期望值为 0.75 枚，停产后该轮归零。
 - 额外加速饲料用 2 份小麦或 1 份玉米合成，最低放弃 ${deliverables.get(7001)}。仍要另交动物所需食物，只缩短 20% 的本轮生产时间。以晴天最高自产毛利 30 估算，节省的时间仅值约 6。更适合赶任务或调整天气窗口。
 - 商店购入食物再饲养，单轮毛利为 ${span(purchasedMargins)}。猪会亏损。其余动物仍需占栏、投入本金和等待，并承担天气损失。官方回购的农作物和畜产品自动入库并按回购数量追加上架。挂牌成交款回流回购池，不冲减当日已用额度。
+
+<a id="feeder"></a>
+## 自动喂食槽与离线成本
+
+**解锁时机。** 每栏先建栏，再自选是否花 ${unlockPrice} SEED 安装自动喂食槽。费用进入回购池，一次覆盖 3 个位置，不含食物。手动喂食无需解锁。按开局路线同时买 2 袋种子、开第二地和首栏、买鸡并安装自动槽，一共要 ${grant - remaining + unlockPrice}，超过初始 ${grant}。建议先手动养殖。
+
+- 按开局晴天案例，第 ${unlockCycle} 轮收完后约过去 ${unlockCycle * 2 * minutes} 分钟。此时多留一份小麦作储粮，付解锁费并补买两袋种子，手头还有 ${unlockRemaining} SEED。若继续手动收蛋喂鸡、暂不卖出这份储粮，达到第三块地和周转金目标会从第 ${n} 轮推迟到第 ${delayed} 轮，约多 ${(delayed - n) * minutes * 2} 分钟。
+- 晴天一枚蛋回购 ${productPrices[0].buyback}，扣一份自产小麦的机会成本 ${reserveMealValue}，每只每轮毛利 ${chickenMargin}。解锁费相当于一只鸡 ${Math.ceil(unlockPrice / chickenMargin)} 轮、三只鸡同批 ${Math.ceil(unlockPrice / (3 * chickenMargin))} 轮毛利。**这仅衡量开支大小。** 自动进食不会多生产一枚蛋，手动养殖也能获得同样的正常产量。
+
+### 刚喂过一只鸡，预计离开多久？
+
+假定恒定 10×、粮食充足、天气未致死、期间没有再次手动投喂或收取。表中时间为现实时间，恰好达到门槛时计入该餐。两种模式都只消耗本位置的预存粮食，不从背包补扣。默认每个位置最多存 ${care.capacity} 餐。
+
+| 离开时间 | Survival 保活 | Care 照料 | 取舍 |
+| --- | --- | --- | --- |
+| 20 分钟 | 0 餐 | 0 餐 | 仍来得及正常收蛋 |
+| 1 小时 | 0 餐 | 2 餐 | 保活模式的待收鸡蛋已归零。照料模式耗粮折合 8 SEED，保住原来那一轮 |
+| 8 小时 | 0 餐 | 16 餐 | 保活模式下鸡仍存活。照料模式耗粮折合 64 SEED，超过一只鸡 45 的购价 |
+| 24 小时 | 1 餐 | 48 餐 | 保活只用一份小麦。照料用完 48 份小麦，保护此前待收的产物 |
+| 72 小时 | 3 餐 | 48 餐 | 照料槽在第 24 小时用尽，到第 72 小时已濒死。保活模式仍有储粮时继续按日消耗 |
+
+喂食间隔从入栏或上次进食起计算。保活模式在即将濒死时消耗一餐，保住活体，已停产的那一轮仍为零。照料模式在即将饥饿时消耗一餐，保护待收产物。无天气损失且期间没有其他操作时，保活仅存 1 餐和照料存满 48 餐，最后进食时间均为第 24 小时，两种情况都会在第 96 小时达到饿死门槛。余粮可取，已消耗的粮不退。能够事先安排时，收取后将动物放回背包可以免去离线耗粮和饥饿风险。
+
+### 各品种离开一天的代价
+
+下表按每只动物的正常餐量计算。保活和照料两列为 **24 小时消耗食物的回购价值**。若全部从官方买粮且有货，按预设售价应再乘 2。未计启动生产已吃掉的一餐、解锁费、天气损失和网络费。末列为解锁费相当于三只同品种动物同时正常生产的晴天毛利轮数，向上取整。
+
+${table(['品种', '每餐原料', '保活 1 餐', '照料 48 餐', '每只一轮基准产值', '解锁费折合满栏轮数'], offlineRows)}
+
+全部 11 个品种连续照料一天消耗的食物价值都超过了一轮基准产值。短时延迟收取可少量存粮，长时间离开建议切换保活模式或收回背包。以一栏三只鸡为例，全天保活共用 3 份小麦，照料需要 144 份。自动喂食槽不补水，恢复生产前还需检查水位和背包食物。
 
 ## 死亡清理与周转金
 
 - 作物死亡不产出。收割或清理一格都耗 1 点镰刀耐久。9 格全损需 9 点，折合 ${fmt(9 * sickleWear)} SEED。已有足够耐久时不扣现金，耐久不够且无备用镰刀时需要一次花 ${toolPrices[sickle.id]} 补购。
-- 动物死亡后停止饮水，仍占原槽。由玩家选中死亡槽位并确认清理，当次付费后释放该槽。其他槽位不受这笔清理交易影响。每只按品种当前购价的 5% 向下取整，最低 2、最高 10 SEED。费用流入官方回购池。清理不会返还动物、食物或产物，也不包含新动物。
+- 动物死亡后停止饮水，仍占原槽。由玩家选中死亡槽位并确认清理，当次付费后释放该槽。其他槽位不受这笔清理交易影响。每只按品种当前购价的 5% 向下取整，最低 2、最高 10 SEED。费用流入官方回购池。清理会返还该位置未消耗的储粮。动物、已经消耗的食物和待收产物不会返还，也不包含新动物。
 - 若开局先买鸡，余 ${remaining}，一次鸡死亡清理需 ${fees[0]}，剩 ${remaining - fees[0]}。免费工具还在时足够补种。如果水壶和镰刀都丢失，既要清理鸡又要恢复一格小麦，至少要 ${minimumRestart + fees[0]}。这就是建议等首批麦子卖出再买鸡的原因。
 
 下表假设同时损失多只动物。复种列包括清完所有死畜、补一把水壶和镰刀、再买一粒小麦种子。保有其中一件工具就少留 20。种田可先于清栏恢复，资金紧张时先留足种田所需的 ${minimumRestart}。
@@ -416,7 +534,7 @@ ${table(['目标', 'SEED', '耐久'], [
   ...pens.map((cost, i) => ['牧栏 ' + (i + 1) + '（3 槽）', cost, '锤子 1'])
 ])}
 
-- 每个账号初始 1 地、0 栏。工坊可免费领取水壶、水桶、锄头、锤子、镰刀，每个账号每种限领一次。损坏或转出后依次花 ${Object.values(toolPrices).join('、')} 补购。9 地共花 ${sum(plots)}，耗尽两把 100 耐久的锄头。3 栏共花 ${sum(pens)}，每栏敲碎一把锤子。计入额外一把锄头和两把锤子，满扩建支出 ${fullBuild}。
+- 每个账号初始 1 地、0 栏。工坊可免费领取水壶、水桶、锄头、锤子、镰刀，每个账号每种限领一次。损坏或转出后依次花 ${Object.values(toolPrices).join('、')} 补购。9 地共花 ${sum(plots)}，耗尽两把 100 耐久的锄头。3 栏共花 ${sum(pens)}，每栏敲碎一把锤子。计入额外一把锄头和两把锤子，满扩建支出 ${fullBuild}。为三栏都安装自动喂食槽时再加 ${pens.length * unlockPrice}，合计 ${buildWithFeeders}。
 - 镰刀（Sickle，NFT ${sickle.id}，类别 ${sickle.category}）有 ${sickle.durability} 点耐久。每格收割或死亡清理固定扣 1 点，产量多少不影响消耗。累计处理 100 格后，第 101 格需要另一把镰刀，工坊补购价 ${toolPrices[sickle.id]}。晴天 9 块小麦田按最快基础节奏每天收割 ${fmt(dailyHarvests)} 格，一把可用 ${fmt(sickle.durability / dailyHarvests)} 天，平均每天摊销 ${fmt(dailyHarvests * sickleWear)} SEED。
 
 ### 作物用水
@@ -448,13 +566,13 @@ ${table(['动物', '每只日耗', '满栏日耗', '满槽续航（分:秒）', 
 
 按四季等长、成熟日均匀分布估算。雨占 20%，产量乘 1.2。平原、海岸夏季雷暴占 10%，死亡率 5%，存活产量乘 0.7。平原冬季雪占 25%，死亡率 8%，存活产量乘 0.6。高地全年雪占 30%，适生系数为 8 的品种产量乘 1.2，其余死亡率 3%，存活产量乘 0.75。天气死亡时本轮产量为零。恢复同等畜牧产能需清理原槽并补购动物。合约对非整数产量按余数概率进位。受损或饥饿乘 0.75，不计入正常经营表。
 
-- 官方回购池初始化 ${initial}。种子、动物、开拓、工具、动物清理和购买挂牌商品的款项回流池中。作物每个 UTC 日全服限 ${limits[5].dailyCategoryBudget}，每种同时限 ${limits[5].units} 件和 ${limits[5].budget}。畜产全服限 ${limits[7].dailyCategoryBudget}，每种同时限 ${limits[7].units} 件和 ${limits[7].budget}。日额度于 UTC 零点重置，池余额不会自动恢复。无回流且每天付满时，初始池能支付 ${initial / totalBudget} 个整日的最高额度。
+- 官方回购池初始化 ${initial}。种子、动物、开拓、自动喂食槽解锁、工具、动物清理和购买官方挂牌商品的款项回流池中。作物每个 UTC 日全服限 ${limits[5].dailyCategoryBudget}，每种同时限 ${limits[5].units} 件和 ${limits[5].budget}。畜产全服限 ${limits[7].dailyCategoryBudget}，每种同时限 ${limits[7].units} 件和 ${limits[7].budget}。日额度于 UTC 零点重置，池余额不会自动恢复。无回流且每天付满时，初始池能支付 ${initial / totalBudget} 个整日的最高额度。
 - 13 人都按上述开局推进到第 3 块地，同日需卖 ${13 * n * wheatSold} 份麦和 ${13 * (n - 1)} 枚蛋，低于单品及品类上限。若 13 人全开 9 块地、晴天首浇后全天无间断单种小麦，约有 ${fullDayWheat} 份产量，当日官方最多接收 ${wheatCap} 份，约占 ${fmt(wheatCap * 100 / fullDayWheat)}%。满级农场需要分散品种、留粮养殖或进行玩家交易。表中按回购价估值的利润只在成交时兑现。
 - 8 类交付任务逐一核对材料成本，包括两条合成路线。奖励计入最高 0.99 浮动后仍低于从官方买齐原料的最低成本，且高于按回购价直接出售自产材料。任务奖励单独铸造，默认每个 UTC 日限每人 100、全服 5000，不能替代回购池。
 
 ## 复算
 
-在 contracts/ver-004 下运行 \`node scripts/economy.mjs --check\` 校验双份默认配置、价格、任务、扩建、供水、清理费及本表。调整默认值后运行 \`node scripts/economy.mjs --write\` 更新报告。只依赖 Node.js，不连接钱包。本表只描述初始状态。管理员调整生产、资源、天气、奖励、倍率或价格后，应按链上实际条件重新测算。
+在 contracts/ver-004 下运行 \`node scripts/economy.mjs --check\` 校验双份默认配置、价格、任务、扩建、供水、清理费、照料边界、自动槽预算及本表。调整默认值后运行 \`node scripts/economy.mjs --write\` 更新报告。只依赖 Node.js，不连接钱包。本表只描述初始状态。管理员调整生产、资源、天气、奖励、倍率或价格后，应按链上实际条件重新测算。
 `
 const dir = new URL('../../../docs/ver-004/', import.meta.url)
 const dest = new URL('ECONOMY.zh-CN.md', dir)
@@ -469,6 +587,7 @@ console.log(JSON.stringify({
   netPerPlotDay: span(cropProfit), netPerAnimalDay: span(animalProfit),
   maxTroughDemand: Math.max(...waterNeeds), dailyWater: canDrain + bucketDrain,
   dailyCan: canDrain, dailyBuckets: bucketDrain, dryScenarios: scenarios.length, minWell: lowPoint,
-  starterRemaining: remaining, plotThreeCycle: n, sickleWear, disposalFees: fees, emergencyFee, fullBuild, tasks: jobs.length
+  starterRemaining: remaining, plotThreeCycle: n, unlockCycle, unlockRemaining, delayed, buildWithFeeders,
+  survivalMeals, careMeals, sickleWear, disposalFees: fees, emergencyFee, fullBuild, tasks: jobs.length
 }))
 

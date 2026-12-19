@@ -9,8 +9,8 @@ const digest = text => sha256(toUtf8Bytes(text)).slice(2)
 // Approximate L2 gas, in thousands, with room for execution above code and storage costs.
 // On recovery, only include the transactions still awaiting signatures.
 const gasThousands = {
-  BalanceFactory:5500,RoundFactory:10500,RoundRandomness:10000,Genesis:16500,
-  prepareGenesis:2000,finalizeGenesis:10000,Homestead:16500,linkHomestead:250,Wildlife:15500,
+  BalanceFactory:7500,RoundFactory:11000,RoundRandomness:10000,Genesis:16500,
+  prepareGenesis:2000,finalizeGenesis:10000,Homestead:14000,linkHomestead:250,Wildlife:15500,
   linkWildlife:250,bind:250,Marketplace:6000,MintController:15000,bindEconomy:3500,
   configureRound:250,fund:250,'open MockUSDC':250,'open MockUSDT':250
 }

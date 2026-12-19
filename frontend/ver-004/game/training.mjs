@@ -1,5 +1,5 @@
 // A small, disposable practice farm. No account, provider, signer or real inventory.
-import {createPractice,createShopExample,rules,act,advance} from './practice.mjs'
+import {createPractice,createShopExample,createFeederExample,rules,act,advance} from './practice.mjs?v=004rc2'
 import {mountWorld} from './world/index.mjs?v=003rc5'
 import {renderJournal,activity} from './journal.mjs?v=harvest2'
 import {node,button,renderPanel,heading} from './panels.mjs?v=harvest2'
@@ -9,9 +9,10 @@ import {weatherIcon} from './forecast.mjs?v=studio3'
 const $=id=>document.getElementById(id)
 const time=ticks=>{
   const seconds=Math.max(0,Math.ceil(ticks/5))
+  if(seconds>=3600)return Math.floor(seconds/3600)+'h '+Math.floor(seconds%3600/60)+'m'
   return Math.floor(seconds/60)+'m '+String(seconds%60).padStart(2,'0')+'s'
 }
-const names={journal:'Farm journal',profile:'Practice farm',restock:'Shop restocking',forecast:'Time & rain',tasks:'First harvest',market:'Player market',camp:'Camp'}
+const names={journal:'Farm journal',profile:'Practice farm',restock:'Shop restocking',feeder:'Automatic feeding',forecast:'Time & rain',tasks:'First harvest',market:'Player market',camp:'Camp'}
 const npc=['','The Blue Lantern','Workshop','Produce stall']
 const tools=['Watering can','Bucket','Hoe','Hammer','Sickle']
 const unit=10n**18n
@@ -28,7 +29,7 @@ export function practiceRack(s){
 }
 export function startPractice({design,editorMode=false,editorVisible=true,sheet,close,toast,journalBadge,back,leave}){
   const s=createPractice()
-  let example=createShopExample()
+  let example=createShopExample(),lesson=createFeederExample()
   let site='',ended=false,world,hero=0,house=0,region=0,elapsed=0,last=performance.now()
   function selection(){
     if(!editorMode||!design.selection)return 'farm'
@@ -133,13 +134,20 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
       const rail=node(host,'div',null,'study-bar'+(water?' water':''))
       node(rail,'div').style.width=Math.max(0,Math.min(100,portion))+'%'
     }
-    const run=(action,i=0,j=0)=>{
+    const run=(action,i=0,j=0,meals=1,conserve=true)=>{
       if(!host.isConnected||ended)return
       try{
         if(section==='restock')return open(section,detail,act(example,action))
+        if(section==='feeder'){
+          if(action==='skip'){
+            advance(lesson,i)
+            return open(section,detail,'Advanced '+time(i)+'.')
+          }
+          return open(section,detail,act(lesson,action,i,j,meals,conserve))
+        }
         let result
         if(action==='skip'){advance(s,i);result='Advanced '+i+' ticks.'}
-        else {result=act(s,action,i,j);if(action!=='harvest'||result.startsWith('Harvested'))done.add(action)}
+        else {result=act(s,action,i,j,meals,conserve);if(action!=='harvest'||result.startsWith('Harvested'))done.add(action)}
         repaint()
         open(section,detail,result)
       }catch(error){open(section,detail,error.message)}
@@ -189,10 +197,72 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
       button(nav(),'Reset example',()=>{example=createShopExample();open('restock')},'secondary')
       return
     }
+    function feeder(farm,pen,i){
+      const box=node(host,'div',null,'feeder-panel')
+      const controls=node(box,'div',null,'study-controls')
+      if(pen.feeder)node(controls,'strong','Automatic feeder · All 3 spots unlocked')
+      else doIt(controls,'Unlock feeder · '+rules.feederPrice+' SEED','unlockFeeder',i,0,farm.seed<rules.feederPrice)
+      node(box,'small',pen.feeder?'Per chicken · Survival uses 1 wheat per 24h and allows missed eggs. Care uses up to 48 per 24h to prevent hunger. Neither starts new production. Feed by hand with water for eggs.':
+        'Optional · Pay once per pen. All 3 spots share this unlock. Manual feeding is free and still needs food and water.')
+    }
+    function showChicken(farm,pen,i,j){
+      const a=pen.animals[j]
+      if(!a.occupied)return
+      const stage=['Healthy','Hungry','Production paused','Critical','Deceased'][a.stage]
+      const until=offset=>time(a.lastFed+offset-farm.tick)
+      const production=a.dead?'':a.resolved?(a.units?' · Egg ready':' · Cycle lost'):a.ready?' · Egg in '+time(a.ready-farm.tick):' · Idle'
+      const interval=a.conserve?rules.critical:rules.hunger
+      const next=['Hungry in '+until(rules.hunger),
+        'Production stops in '+until(rules.stop),'Critical in '+until(rules.critical),'Feed now to prevent starvation'][a.stage]
+      const schedule=a.meals?'Next '+(a.conserve?'Survival':'Care')+' meal in '+until(interval):''
+      const warning=a.meals&&!a.conserve?schedule:next+(a.meals?' · '+schedule:'')
+      const info=a.dead?'Clear this spot to use it again.':warning+' · Death in '+until(rules.death+a.meals*interval)
+      const box=entry(a.units?6000:5000,'Spot '+(j+1)+' · '+stage+production,info)
+      if(a.dead){doIt(box,'Clear · 2 SEED','clear',i,j,farm.seed<2);return}
+      if(a.resolved)doIt(box,a.units?'Collect egg':'Clear cycle','collect',i,j)
+      else if(!a.ready){
+        const blocked=pen.level<rules.minimum?'Fill trough first':!farm.wheat?'Need wheat':''
+        doIt(box,blocked||'Feed','feed',i,j,!!blocked)
+        if(section!=='feeder')doIt(box,'Return','remove',i,j)
+      }
+      if(!pen.feeder)return
+      const controls=nav()
+      node(controls,'small',a.meals+' / '+rules.mealCapacity+' meals stored')
+      const max=Math.min(rules.mealCapacity-a.meals,farm.wheat)
+      if(a.stage<3&&max){
+        const mode=node(controls,'select')
+        mode.setAttribute('aria-label','Spot '+(j+1)+' feeder mode')
+        for(const [value,title] of [['survival','Survival · 24h'],['care','Care · 30m']]){
+          if(a.meals&&a.conserve!==(value==='survival')||a.stage>0&&value==='care')continue
+          node(mode,'option',title).value=value
+        }
+        const stock=n=>button(controls,'Store '+n,()=>run('deposit',i,j,n,mode.value==='survival'))
+        stock(1)
+        if(max>1)stock(max)
+      }else if(a.stage>=3)node(controls,'small','Feed by hand to resume.')
+      else if(!farm.wheat)node(controls,'small','No wheat in bag.')
+      if(a.meals)doIt(controls,'Withdraw '+a.meals,'withdraw',i,j)
+    }
+    if(section==='feeder'){
+      back(()=>open('profile'))
+      const pen=lesson.pens[0]
+      line('Separate example · '+lesson.seed+' SEED · '+lesson.wheat+' wheat in bag · '+time(lesson.tick)+' elapsed','study-note')
+      line('Both chickens start fed. Unlock once, store 1 Survival meal on one spot, then skip 72 hours. Your practice farm stays unchanged.')
+      feeder(lesson,pen,0)
+      const skip=nav()
+      for(const [label,ticks] of [['30m',rules.hunger],['1h',rules.stop],['24h',rules.critical],['72h',rules.death]])doIt(skip,'+ '+label,'skip',ticks)
+      for(const j of [0,1])showChicken(lesson,pen,0,j)
+      const controls=nav()
+      if(pen.level<rules.minimum)doIt(controls,lesson.rain?'Stop rain':'Refill with rain','rain')
+      button(controls,'Reset example',()=>{lesson=createFeederExample();open('feeder')},'secondary')
+      return
+    }
     if(section==='profile'){
       line(editorMode?'Editor · Local practice with saved artwork. Use Scene Design to change the starting scene.':'Local practice · Emerald Plains. Progress resets when you leave or reload. Nothing is saved to a wallet.','study-note')
       line('Try wheat and chickens with the starting prices. This lesson uses fixed example yields and leaves out special abilities, market limits and random events.')
-      see(nav(),'Try shop restocking','restock')
+      const examples=nav()
+      see(examples,'Try automatic feeding','feeder')
+      see(examples,'Try shop restocking','restock')
       const avatars=node(host,'div',null,'seed-tray')
       for(const r of design.rows.filter(r=>r.collection==='GenesisCharacters')){
         const b=button(avatars,'',()=>{if(Number(r.id)===hero)return close();hero=Number(r.id);site='';world.update(equipment());close()})
@@ -326,19 +396,8 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
           if(s.chickens)doIt(buy,'Move from bag · '+s.chickens,'move',i)
         }
         line(p.count+' / 3 spots · '+s.wheat+' wheat in bag · Feed costs 1 wheat. A full cycle needs at least '+(100*rules.minimum/p.capacity).toFixed(2)+'% water.')
-        for(const [j,a] of p.animals.entries()){
-          if(!a.occupied)continue
-          const label=a.dead?'Deceased':a.resolved?'Egg ready':a.hungry?'Hungry':a.ready?'Egg in '+time(a.ready-s.tick):'Ready to feed'
-          const untilHunger=rules.hunger+a.lastFed-s.tick
-          const schedule=(untilHunger>0?'Hungry in '+time(untilHunger)+' · ':'')+'Death in '+time(rules.death+a.lastFed-s.tick)+' without food'
-          const box=entry(a.resolved?6000:5000,'Spot '+(j+1)+' · '+label,a.dead?'Pay the fee to free this spot.':schedule)
-          if(a.dead)doIt(box,'Clear · 2 SEED','clear',i,j,s.seed<2)
-          else if(a.resolved)doIt(box,'Collect egg','collect',i,j)
-          else if(!a.ready){
-            doIt(box,'Feed','feed',i,j,!s.wheat||p.level<rules.minimum)
-            doIt(box,'Return','remove',i,j)
-          }
-        }
+        feeder(s,p,i)
+        for(const j of [0,1,2])showChicken(s,p,i,j)
         timeButtons()
       }
       see(nav(),'Back to journal','journal')

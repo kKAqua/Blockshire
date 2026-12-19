@@ -337,7 +337,7 @@ contract WildlifeTest is FarmScenario {
     function testNineCropsNineAnimalsAndThreePetsCoexist() public {
         // The fixture has already planted plot zero and harvested 30 wheat.
         // Stagger the first two scouts before feeding. Chickens produce at 240
-        // ticks, become hungry at 480 and die at 720.
+        // ticks, long before hunger begins at 9,000 ticks.
         for (uint8 i; i < 2; ++i) {
             _tame();
             vm.roll(vm.getBlockNumber() + 300);

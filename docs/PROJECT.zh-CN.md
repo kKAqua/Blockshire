@@ -1,6 +1,6 @@
 # Blockshire 项目文档
 
-**[Ver. 004 RC1](ver-004/#store) · 待部署**　官方回购的农作物与畜产品自动入库并上架。家园管理员可销毁商店持有的这两类库存。可在 [Editor](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) 无钱包演练。
+**[Ver. 004 RC2](ver-004/#care) · 待部署**　每栏可选付 120 SEED 解锁自动喂食。保活与照料各自按需消耗储粮，均不自动生产。沿用官方回购入库及上架规则。[前往 Editor 演练](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004)。
 
 **Ver. 003 RC5** 已部署至 Base Sepolia，初始倍率 10×。12 笔交易完成 18 项部署操作，[公开记录](../deployments/84532/ver-003-rc5/manifest.json)列出 37 个地址。
 

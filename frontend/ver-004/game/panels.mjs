@@ -97,7 +97,8 @@ function help(host,{open,state:s,rows=[],practice=false}){
       [7005,'Open a pen','You start without pens. Spend SEED and hammer durability at each gate. You can open three pens, each with three spots for one breed.'],
       [5000,'Move animals in','Buy livestock at a pen, then choose Move from bag. The first animal locks in care rules until the pen is empty.'],
       [7003,'Fill the trough','Fill a bucket at your farm well and bring it to the pen. The minimum water level for feeding covers a full pen, even with just one animal.'],
-      [7001,'Feed on time','Check the feeding deadline at the pen. Food keeps animals alive. Rain refills water but does not feed them.'],
+      [7001,'Feed on time','Hunger reduces yield before production stops. Check the deadlines in your pen. Feed by hand before starvation or return idle animals to your bag. Rain fills water only.'],
+      [4000,'Automatic feeder','Unlock once per pen with SEED. Stock each spot with its own crops. Survival feeds at critical. Care feeds at hunger. Only a manual meal with water starts a new production cycle.'],
       [6000,'Collect and care','Collect produce as it becomes ready. A dead animal occupies its spot until you pay a disposal fee. Check the fee for each breed and keep SEED in reserve.']
     ]],
     ['Town & sky',[

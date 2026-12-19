@@ -31,7 +31,7 @@ contract GenesisPlan {
         uint8 plains;
         uint8 coast;
         uint8 highlands;
-        uint8 feedHours; // Reserved ABI field. Care follows the climate-adjusted cycle.
+        uint8 feedHours; // Reserved ABI field. Care uses independent game ticks.
     }
 
     struct Tool {
@@ -108,7 +108,7 @@ contract GenesisPlan {
             uint256 factor = _max(b.plains, b.coast, b.highlands);
             uint256 duration = (uint256(b.blocks) * factor + 9) / 10;
             if (
-                b.cost < 5 || b.food >= 16 || b.amount == 0 || duration == 0 || p.thirst[i] == 0
+                b.cost < 5 || b.food >= 16 || b.amount == 0 || duration == 0 || duration >= 9000 || p.thirst[i] == 0
                     || duration * 3 * p.thirst[i] > FarmRules.TROUGH_CAPACITY
             ) revert InvalidPlan();
             draft.breeds[i] = b;

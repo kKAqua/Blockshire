@@ -1,0 +1,556 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.30;
+
+import {Genesis} from "../../src/Genesis.sol";
+import {AssetRegistry} from "../../src/AssetRegistry.sol";
+import {BalanceFactory, FarmBalance} from "../../src/FarmBalance.sol";
+import {GenesisPlan} from "../../src/GenesisPlan.sol";
+import {WorkshopFixture} from "../workshop/Workshop.t.sol";
+
+/// @dev The isolated PlanFixture chicken lays in 240 ticks. Care runs on the
+/// same clock as the public 1,800-tick chicken, independent of its period.
+abstract contract FeederFixture is WorkshopFixture {
+    FarmBalance internal rules;
+    uint32 internal constant HUNGRY = 9_000;
+    uint32 internal constant STOP = 18_000;
+    uint32 internal constant CRITICAL = 432_000;
+    uint32 internal constant DEATH = 1_296_000;
+
+    function _prepare(uint8 pens, uint256 grain) internal {
+        _open();
+        _expandFarm(1, pens);
+        rules = home.balanceRules();
+        if (grain != 0) _stock(4000, grain);
+    }
+
+    function _unlock() internal {
+        seed.approve(address(rules), 120 ether);
+        rules.unlockFeeder(0, 120);
+    }
+
+    function _place(uint8 pos, uint8 breed) internal {
+        wild.buyAnimal(breed);
+        wild.stableAnimalAt(0, pos, breed);
+    }
+
+    function _supply(uint8 pos, uint256 last, uint256 quantity, bool conserve) internal {
+        items.safeTransferFrom(ALICE, address(rules), 4000, quantity, abi.encode(uint8(0), pos, last, uint8(1), conserve));
+    }
+
+    function _begin(uint256 grain) internal returns (uint256 start) {
+        _prepare(1, grain);
+        vm.startPrank(ALICE);
+        _unlock();
+        _place(0, 0);
+        station.drawWater(7003);
+        station.fillTrough(0);
+        start = home.gameTick();
+    }
+
+    function _check(uint8 pos, uint8 stage, uint256 last, uint256 stock) internal view {
+        (uint8 actual, uint256 fed, uint16 meals,,) = rules.feederState(ALICE, 0, pos);
+        assert(actual == stage && fed == last && meals == stock);
+    }
+
+    function _checkNext(uint8 pos, uint256 due, bool survival) internal view {
+        (,,, uint256 next, bool conserve) = rules.feederState(ALICE, 0, pos);
+        assert(next == due && conserve == survival);
+    }
+
+    function _output(uint8 pos, uint256 units) internal view {
+        (,, bool resolved,,uint256 output, bool dead) = wild.animalOutcome(ALICE, 0, pos);
+        assert(resolved && !dead && output == units);
+    }
+}
+
+contract FeederRulesTest is FeederFixture {
+    function testEveryBreedHasFourSeparateCareDeadlines() public view {
+        for (uint8 i; i < 11; ++i) {
+            (uint32 h, uint32 s, uint32 c, uint32 d, uint16 capacity) = home.balanceRules().animalCare(i);
+            assert(h == HUNGRY && s == STOP && c == CRITICAL && d == DEATH && capacity == 48);
+        }
+    }
+
+    function testRevisionOrderingOwnerAndLocalProductionBound() public {
+        FarmBalance b = home.balanceRules();
+        vm.startPrank(ALICE);
+        vm.expectRevert();
+        b.setAnimalCare(0, 301, 600, 700, 800, 12, 0);
+        vm.expectRevert();
+        b.setFeederPrice(45, 0);
+        vm.stopPrank();
+        vm.expectRevert();
+        b.setAnimalCare(0, 300, 600, 700, 800, 12, 0); // Highlands cycle must complete first.
+        vm.expectRevert();
+        b.setAnimalCare(0, 301, 600, 600, 800, 12, 0);
+        vm.expectRevert();
+        b.setAnimalCare(0, 301, 600, 700, 700, 12, 0);
+        vm.expectRevert();
+        b.setAnimalCare(0, 301, 600, 700, 31_536_001, 12, 0);
+        vm.expectRevert();
+        b.setAnimalCare(0, 301, 600, 700, 800, 0, 0);
+        vm.expectRevert();
+        b.setAnimalCare(0, 301, 600, 700, 800, 145, 0);
+        vm.expectRevert();
+        b.setFeederPrice(0, 0);
+        vm.expectRevert();
+        b.setFeederPrice(65_536, 0);
+        b.setAnimalCare(0, 301, 600, 700, 800, 144, 0);
+        vm.expectRevert();
+        b.setFeederPrice(42, 0);
+        b.setFeederPrice(42, 1);
+        assert(b.balanceRevision() == 2 && b.feederPrice() == 42);
+        GenesisPlan.Breed memory breed = home.plan().breed(0);
+        breed.blocks = 1800;
+        vm.expectRevert();
+        b.setBreedRule(0, breed, 16, 1, 2);
+        b.setAnimalCare(0, 4_000, 8_000, CRITICAL, DEATH, 1, 2);
+        b.setBreedRule(0, breed, 16, 1, 3);
+        assert(b.balanceRevision() == 4);
+    }
+}
+
+contract FeederUnlockTest is FeederFixture {
+    function testOneSeedPaymentPerBuiltPenExactQuoteAndNoRepeatCharge() public {
+        _prepare(2, 0);
+        assert(rules.feederPrice() == 120);
+        uint256 funds = seed.balanceOf(ALICE);
+        uint256 pool = seed.balanceOf(reserve);
+        vm.startPrank(ALICE);
+        vm.expectRevert();
+        rules.unlockFeeder(0, 120); // No SEED approval.
+        seed.approve(address(rules), 240 ether);
+        vm.expectRevert();
+        rules.unlockFeeder(2, 120); // Third pen not built.
+        vm.expectRevert();
+        rules.unlockFeeder(3, 120);
+        vm.expectRevert();
+        rules.unlockFeeder(0, 121);
+        assert(!rules.feederUnlocked(ALICE, 0) && seed.balanceOf(ALICE) == funds);
+        rules.unlockFeeder(0, 120);
+        vm.expectRevert();
+        rules.unlockFeeder(0, 120);
+        assert(rules.feederUnlocked(ALICE, 0) && !rules.feederUnlocked(ALICE, 1));
+        assert(!rules.feederUnlocked(BOB, 0) && seed.balanceOf(ALICE) == funds - 120 ether);
+        assert(seed.balanceOf(reserve) == pool + 120 ether);
+        vm.stopPrank();
+        rules.setFeederPrice(80, 0);
+        vm.startPrank(ALICE);
+        vm.expectRevert();
+        rules.unlockFeeder(1, 120);
+        rules.unlockFeeder(1, 80);
+        assert(rules.feederUnlocked(ALICE, 1) && seed.balanceOf(reserve) == pool + 200 ether);
+        assert(seed.balanceOf(ALICE) == funds - 200 ether && seed.allowance(ALICE, address(rules)) == 40 ether);
+        vm.stopPrank();
+    }
+
+    function testNewThresholdsAndCapacityWaitForLastAnimalToLeave() public {
+        uint256 start = _begin(8);
+        vm.stopPrank();
+        rules.setAnimalCare(0, 1000, 1100, 1200, 1300, 1, 0);
+        vm.startPrank(ALICE);
+        _place(1, 0);
+        _supply(1, start, 2, false);
+        (uint32 h, uint32 s, uint32 c, uint32 d, uint16 cap) = rules.penFeeding(ALICE, 0);
+        assert(h == HUNGRY && s == STOP && c == CRITICAL && d == DEATH && cap == 48);
+        _advance(1300);
+        _check(1, 0, start, 2);
+        wild.removeAnimalAt(0, 0);
+        wild.removeAnimalAt(0, 1);
+        assert(items.balanceOf(ALICE, 4000) == 8 && rules.feederUnlocked(ALICE, 0));
+        wild.stableAnimalAt(0, 1, 0);
+        (h, s, c, d, cap) = rules.penFeeding(ALICE, 0);
+        assert(h == 1000 && s == 1100 && c == 1200 && d == 1300 && cap == 1);
+        vm.expectRevert();
+        _supply(1, start + 1300, 2, false);
+        _supply(1, start + 1300, 1, false);
+        _advance(1000);
+        _check(1, 0, start + 2300, 0);
+        vm.stopPrank();
+    }
+}
+
+contract FeederDepositTest is FeederFixture {
+    function testDepositRequiresSelfCorrectTokenAndCurrentMealQuote() public {
+        _prepare(1, 52);
+        _stock(4001, 3);
+        vm.startPrank(ALICE);
+        _place(0, 0);
+        uint256 start = home.gameTick();
+        vm.expectRevert();
+        _supply(0, start, 1, false);
+        _unlock();
+        vm.expectRevert();
+        _supply(1, start, 1, false); // Empty position.
+        vm.expectRevert();
+        _supply(0, start + 1, 1, false);
+        vm.expectRevert();
+        _supply(0, start, 49, false);
+        vm.expectRevert();
+        _supply(0, start, 0, false);
+        bytes memory data = abi.encode(uint8(0), uint8(0), start, uint8(1), false);
+        vm.expectRevert();
+        items.safeTransferFrom(ALICE, address(rules), 4001, 1, data);
+        vm.expectRevert();
+        items.safeTransferFrom(ALICE, address(rules), 4000, 1, "");
+        vm.expectRevert();
+        tools.safeTransferFrom(ALICE, address(rules), 7002, 1, data);
+        vm.expectRevert();
+        items.safeTransferFrom(ALICE, address(rules), 4000, 2, abi.encode(0, 0, start, 2, false));
+        uint256[] memory ids = new uint256[](2);
+        uint256[] memory amounts = new uint256[](2);
+        ids[0] = 4000;
+        ids[1] = 4000;
+        amounts[0] = 1;
+        amounts[1] = 1;
+        vm.expectRevert();
+        items.safeBatchTransferFrom(ALICE, address(rules), ids, amounts, data);
+        items.setApprovalForAll(BOB, true);
+        vm.stopPrank();
+        vm.startPrank(BOB);
+        vm.expectRevert();
+        items.safeTransferFrom(ALICE, address(rules), 4000, 1, data);
+        vm.stopPrank();
+        assert(items.balanceOf(ALICE, 4000) == 52 && items.balanceOf(address(rules), 4000) == 0);
+        vm.startPrank(ALICE);
+        _supply(0, start, 46, false);
+        _supply(0, start, 2, false);
+        vm.expectRevert();
+        _supply(0, start, 1, false);
+        _advance(HUNGRY);
+        vm.expectRevert();
+        _supply(0, start, 1, false); // The first automatic meal invalidated this quote.
+        _supply(0, start + HUNGRY, 1, false);
+        _check(0, 0, start + HUNGRY, 48);
+        assert(items.balanceOf(ALICE, 4000) == 3);
+        vm.stopPrank();
+        vm.startPrank(BOB);
+        vm.expectRevert();
+        rules.withdrawFeed(0, 0);
+        vm.stopPrank();
+        vm.startPrank(ALICE);
+        rules.withdrawFeed(0, 0);
+        assert(items.balanceOf(address(rules), 4000) == 0 && items.balanceOf(ALICE, 4000) == 51);
+        assert(items.issued(4000) == 52);
+        vm.stopPrank();
+    }
+}
+
+contract FeederPortionTest is FeederFixture {
+    function testWholeRationsOnlyForAnimalsNeedingTwoCrops() public {
+        _prepare(1, 9);
+        vm.startPrank(ALICE);
+        _unlock();
+        _place(2, 2); // Sheep eat two wheat per meal.
+        uint256 start = home.gameTick();
+        bytes memory data = abi.encode(uint8(0), uint8(2), start, uint8(2), false);
+        vm.expectRevert();
+        _supply(2, start, 2, false);
+        vm.expectRevert();
+        items.safeTransferFrom(ALICE, address(rules), 4000, 3, data);
+        items.safeTransferFrom(ALICE, address(rules), 4000, 8, data);
+        _advance(2 * HUNGRY);
+        _check(2, 0, start + 2 * HUNGRY, 2);
+        wild.removeAnimalAt(0, 2);
+        assert(items.balanceOf(ALICE, 4000) == 5 && items.balanceOf(address(rules), 4000) == 0);
+        assert(items.balanceOf(ALICE, 5002) == 1 && items.issued(4000) == 9);
+        vm.stopPrank();
+    }
+
+    function testOneUnlockServesThreeSpotsWithoutSharedMealsOrFreeProduction() public {
+        uint256 start = _begin(12);
+        _place(1, 0);
+        _place(2, 0);
+        _supply(0, start, 1, false);
+        _supply(1, start, 4, false);
+        _supply(2, start, 2, true);
+        _advance(3 * HUNGRY);
+        _check(0, 2, start + HUNGRY, 0);
+        _check(1, 0, start + 3 * HUNGRY, 1);
+        _check(2, 2, start, 2);
+        _checkNext(1, start + 4 * HUNGRY, false);
+        _checkNext(2, start + CRITICAL, true);
+        for (uint8 i; i < 3; ++i) {
+            (,,uint256 ready) = wild.animalAt(ALICE, 0, i);
+            assert(ready == 0);
+            vm.expectRevert();
+            wild.collectAt(0, i);
+        }
+        rules.withdrawFeed(0, 1);
+        _check(2, 2, start, 2);
+        wild.removeAnimalAt(0, 2);
+        wild.removeAnimalAt(0, 1);
+        wild.removeAnimalAt(0, 0);
+        assert(items.balanceOf(ALICE, 4000) == 8 && items.balanceOf(address(rules), 4000) == 0);
+        assert(items.balanceOf(ALICE, 6000) == 0 && items.balanceOf(ALICE, 5000) == 3);
+        vm.stopPrank();
+    }
+}
+
+contract FeederCareTest is FeederFixture {
+    function testAllStageBoundariesAndEmergencyManualRecovery() public {
+        uint256 start = _begin(4);
+        _advance(HUNGRY - 1);
+        _check(0, 0, start, 0);
+        _advance(1);
+        _check(0, 1, start, 0);
+        vm.expectRevert();
+        _supply(0, start, 1, false);
+        _advance(STOP - HUNGRY);
+        _check(0, 2, start, 0);
+        _advance(CRITICAL - STOP);
+        _check(0, 3, start, 0);
+        vm.expectRevert();
+        _supply(0, start, 1, true);
+        _advance(DEATH - CRITICAL - 1);
+        _check(0, 3, start, 0);
+        // The feeder does not replace a bucket, even in an emergency.
+        vm.expectRevert();
+        wild.feedAnimalAt(0, 0);
+        _check(0, 3, start, 0);
+        station.drawWater(7003);
+        station.fillTrough(0);
+        wild.feedAnimalAt(0, 0);
+        _advance(1);
+        _check(0, 0, start + DEATH - 1, 0);
+        assert(items.balanceOf(ALICE, 4000) == 3);
+        _advance(DEATH - 1);
+        _check(0, 4, start + DEATH - 1, 0);
+        vm.expectRevert();
+        _supply(0, start + DEATH - 1, 1, true);
+        assert(items.balanceOf(ALICE, 4000) == 3);
+        vm.stopPrank();
+    }
+
+    function testCareProtectsExactlyOneCycleAndManualFeedingResetsDeadline() public {
+        uint256 start = _begin(8);
+        wild.feedAnimalAt(0, 0);
+        _supply(0, start, 5, false);
+        _advance(3 * HUNGRY + 100);
+        _check(0, 0, start + 3 * HUNGRY, 2);
+        _output(0, 1);
+        wild.collectAt(0, 0);
+        assert(items.balanceOf(ALICE, 6000) == 1);
+        vm.expectRevert();
+        wild.collectAt(0, 0);
+        uint256 manual = home.gameTick();
+        wild.feedAnimalAt(0, 0);
+        _check(0, 0, manual, 2);
+        _checkNext(0, manual + HUNGRY, false);
+        _advance(HUNGRY - 1);
+        _check(0, 0, manual, 2);
+        _advance(1);
+        _check(0, 0, manual + HUNGRY, 1);
+        wild.collectAt(0, 0);
+        wild.removeAnimalAt(0, 0);
+        assert(items.balanceOf(ALICE, 4000) == 2 && items.balanceOf(ALICE, 6000) == 2);
+        assert(items.balanceOf(address(rules), 4000) == 0);
+        vm.stopPrank();
+    }
+}
+
+contract FeederSurvivalTest is FeederFixture {
+    function testSurvivalPreventsDeathWithoutRestoringExpiredProduce() public {
+        uint256 start = _begin(8);
+        wild.feedAnimalAt(0, 0);
+        _supply(0, start, 3, true);
+        vm.expectRevert();
+        _supply(0, start, 1, false);
+        _advance(STOP);
+        _check(0, 2, start, 3);
+        _output(0, 0);
+        _advance(CRITICAL - STOP);
+        _check(0, 0, start + CRITICAL, 2);
+        _output(0, 0);
+        // Withdrawing may settle food, but cannot revive the old egg.
+        rules.withdrawFeed(0, 0);
+        _output(0, 0);
+        _supply(0, start + CRITICAL, 1, false);
+        _advance(HUNGRY);
+        _check(0, 0, start + CRITICAL + HUNGRY, 0);
+        _output(0, 0);
+        wild.collectAt(0, 0);
+        assert(items.balanceOf(ALICE, 6000) == 0);
+        assert(items.balanceOf(ALICE, 4000) == 5);
+        station.drawWater(7003);
+        station.fillTrough(0);
+        wild.feedAnimalAt(0, 0);
+        _advance(240);
+        wild.collectAt(0, 0);
+        assert(items.balanceOf(ALICE, 6000) == 1);
+        vm.stopPrank();
+    }
+
+    function testSurvivalCanStartBeforeCriticalThenExhaustsAndStopsDrinking() public {
+        uint256 start = _begin(2);
+        _advance(STOP + 1);
+        _supply(0, start, 2, true);
+        _check(0, 2, start, 2);
+        _checkNext(0, start + CRITICAL, true);
+        _advance(2 * CRITICAL - STOP - 1);
+        _check(0, 0, start + 2 * CRITICAL, 0);
+        _advance(DEATH - 1);
+        _check(0, 3, start + 2 * CRITICAL, 0);
+        station.drawWater(7003);
+        station.fillTrough(0);
+        uint256 cap = station.TROUGH_CAPACITY();
+        _advance(3);
+        _check(0, 4, start + 2 * CRITICAL, 0);
+        (uint256 level, uint256 rate) = station.trough(ALICE, 0);
+        assert(rate == 0 && level == cap - 3 - 2 * station.EVAPORATION());
+        wild.clearDeadAnimalAt(0, 0, 2 ether);
+        assert(items.balanceOf(address(rules), 4000) == 0 && items.balanceOf(ALICE, 4000) == 0);
+        assert(rules.feederUnlocked(ALICE, 0));
+        vm.stopPrank();
+    }
+}
+
+contract FeederDeathTest is FeederFixture {
+    function _economyHome() internal pure override returns (string memory) {
+        return "WaterAfterDeath.t.sol:LostProductionHome";
+    }
+
+    function testWeatherDeathBeforeFirstMealReturnsAllUnusedRations() public {
+        uint256 start = _begin(7);
+        wild.feedAnimalAt(0, 0);
+        _supply(0, start, 5, false);
+        _advance(DEATH + 2 * HUNGRY);
+        (,, bool resolved,,, bool dead) = wild.animalOutcome(ALICE, 0, 0);
+        assert(resolved && dead);
+        _check(0, 4, start, 5);
+        vm.expectRevert();
+        _supply(0, start, 1, true);
+        wild.clearDeadAnimalAt(0, 0, 2 ether);
+        assert(items.balanceOf(ALICE, 4000) == 6 && items.balanceOf(address(rules), 4000) == 0);
+        assert(items.balanceOf(ALICE, 6000) == 0 && items.balanceOf(ALICE, 5000) == 0);
+        vm.stopPrank();
+    }
+}
+
+contract FeederOfflineTest is FeederFixture {
+    function testFuzzOfflineRationsAndRefundConserveSupply(uint8 raw, uint32 span, uint8 mode) public {
+        // Cross up to 144 meal boundaries in a single read, with no online keeper.
+        home.balanceRules().setAnimalCare(0, 400, 500, 600, 700, 144, 0);
+        uint256 count = uint256(raw) % 144 + 1;
+        uint256 start = _begin(count);
+        bool conserve = mode % 2 != 0;
+        _supply(0, start, count, conserve);
+        uint256 period = conserve ? 600 : 400;
+        uint256 elapsed = uint256(span) % (count * period + 1500);
+        _advance(elapsed);
+        uint256 used = elapsed / period;
+        if (used > count) used = count;
+        uint256 last = start + used * period;
+        uint256 age = elapsed - used * period;
+        uint8 stage = age < 400 ? 0 : age < 500 ? 1 : age < 600 ? 2 : age < 700 ? 3 : 4;
+        _check(0, stage, last, count - used);
+        if (used < count) _checkNext(0, last + period, conserve);
+        if (stage == 4) wild.clearDeadAnimalAt(0, 0, 2 ether);
+        else wild.removeAnimalAt(0, 0);
+        assert(items.balanceOf(ALICE, 4000) + used == count && items.balanceOf(address(rules), 4000) == 0);
+        assert(items.issued(4000) == count && items.balanceOf(ALICE, 6000) == 0);
+        vm.stopPrank();
+    }
+
+    function testHungryReducesActualYieldAndStopDropsPendingOutput() public {
+        _prepare(1, 2);
+        GenesisPlan.Breed memory breed = home.plan().breed(0);
+        breed.blocks = 1800;
+        breed.plains = 10;
+        breed.coast = 10;
+        rules.setBreedRule(0, breed, 16, 4, 0);
+        vm.startPrank(ALICE);
+        _place(0, 0);
+        station.drawWater(7003);
+        station.fillTrough(0);
+        wild.feedAnimalAt(0, 0);
+        _advance(HUNGRY - 1);
+        _output(0, 4);
+        _advance(1);
+        _output(0, 3); // 75% neglect multiplier without rounding.
+        _advance(STOP - HUNGRY);
+        _output(0, 0);
+        wild.collectAt(0, 0);
+        wild.feedAnimalAt(0, 0);
+        _check(0, 0, home.gameTick(), 0);
+        _advance(1800);
+        _output(0, 4);
+        vm.stopPrank();
+    }
+}
+
+contract FeederSnowSettlementTest is FeederFixture {
+    function _economyHome() internal pure override returns (string memory) {
+        return "Homestead.sol:Homestead";
+    }
+
+    function testLastHighlandAnimalKeepsAdaptationDuringFinalRationSettlement() public {
+        _prepare(1, 8);
+        _draw(BOB, Genesis.Category.Farm, 67);
+        vm.startPrank(BOB);
+        game.farms().safeTransferFrom(BOB, ALICE, 2, 1, "");
+        vm.stopPrank();
+        uint8 season = uint8(((home.gameTick() - home.epochBlock()) / 900 + 1) % 360 / 90);
+        rules.setWeights(3, season, 0, 0, 100, 0);
+        // Force distinct outcomes for adapted snow (mode 5) and generic snow (mode 4).
+        rules.setProductionRates(5, 10_000, 10_000, 1);
+        rules.setProductionRates(4, 10_000, 0, 2);
+        vm.roll(home.epochBlock() + ((home.gameTick() - home.epochBlock()) / 900 + 1) * 900);
+        vm.startPrank(ALICE);
+        home.unequip(AssetRegistry.Kind.Farm);
+        home.equip(AssetRegistry.Kind.Farm, 2);
+        _unlock();
+        _place(0, 2); // Sheep have the adapted highland factor of 8.
+        station.drawWater(7003);
+        station.fillTrough(0);
+        wild.feedAnimalAt(0, 0);
+        uint256 start = home.gameTick();
+        items.safeTransferFrom(ALICE, address(rules), 4000, 6, abi.encode(0, 0, start, 2, false));
+        _advance(2 * HUNGRY);
+        _check(0, 4, start, 3);
+        wild.clearDeadAnimalAt(0, 0, wild.disposalFee(2));
+        assert(items.balanceOf(ALICE, 4000) == 6 && items.balanceOf(address(rules), 4000) == 0);
+        vm.stopPrank();
+    }
+}
+
+contract FeederInitializationTest is FeederFixture {
+    function owner() external view returns (address) {
+        return address(this);
+    }
+
+    function _defaults(FarmBalance b) private view {
+        assert(b.balanceRevision() == 0 && b.weatherRevision() == 0 && b.feederPrice() == 120);
+        assert(b.wellRecovery() == 10800 && b.encounterRate() == 2000 && b.starterGrant() == 1000 ether);
+        (uint32 cap, uint16 evaporation) = b.troughRule();
+        assert(cap == 1036800 && evaporation == 8);
+        (uint16 bps, uint16 low, uint16 high) = b.disposalRule();
+        assert(bps == 500 && low == 2 && high == 10);
+    }
+
+    function testAtomicCloneInitializationAndPerHomeIsolation() public {
+        BalanceFactory factory = BalanceFactory(vm.deployCode("FarmBalance.sol:BalanceFactory", ""));
+        FarmBalance implementation = FarmBalance(address(factory.implementation()));
+        GenesisPlan sourcePlan = home.plan();
+        FarmBalance a = factory.create(sourcePlan);
+        FarmBalance b = factory.create(sourcePlan);
+        assert(address(a) != address(b) && address(a) != address(implementation));
+        assert(address(a.home()) == address(this) && address(b.home()) == address(this));
+        assert(address(home.balanceRules().home()) == address(home));
+        _defaults(a);
+        _defaults(b);
+        _defaults(home.balanceRules());
+        vm.startPrank(ALICE);
+        vm.expectRevert();
+        a.initialize(sourcePlan, ALICE);
+        vm.expectRevert();
+        implementation.initialize(sourcePlan, ALICE);
+        vm.expectRevert();
+        a.setFeederPrice(5, 0);
+        vm.stopPrank();
+        a.setFeederPrice(5, 0);
+        assert(a.balanceRevision() == 1 && a.feederPrice() == 5);
+        _defaults(b);
+        _defaults(home.balanceRules());
+    }
+}

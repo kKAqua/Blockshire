@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {act,advance,createPractice,createShopExample,rules} from '../game/practice.mjs'
+import {act,advance,createPractice,createShopExample,createFeederExample,rules} from '../game/practice.mjs'
 import {cropPrices,productPrices,toolPrices,disposalFee} from '../../../contracts/ver-004/scripts/economy-data.mjs'
 
 function blocked(s,...args){
@@ -185,14 +185,17 @@ test('even an uncollected egg expires at death, a dead animal stops drinking and
   act(s,'fillBucket')
   act(s,'trough')
   act(s,'feed')
-  advance(s,3600)
+  advance(s,rules.hunger)
   assert.ok(first.hungry&&first.resolved)
+  advance(s,rules.death-rules.hunger-1800)
   for(let i=0;i<2;i++){act(s,'buyChicken');act(s,'move')}
   advance(s,1800)
   assert.ok(first.dead&&!first.resolved)
   assert.equal(pen.count,3)
   blocked(s,'collect')
   blocked(s,'move')
+  act(s,'fillBucket')
+  act(s,'trough')
   const level=pen.level
   advance(s,10)
   assert.equal(pen.level,level-16*2*10)
@@ -215,5 +218,86 @@ test('large training skips and single ticks give the same drought, death, evapor
   advance(s,7000)
   for(let tick=0;tick<7000;tick++)advance(other,1)
   assert.deepEqual(s,other)
-  assert.equal(s.pens[0].level,rules.capacity-16*5400-8*1600)
+  assert.equal(s.pens[0].level,rules.capacity-16*7000)
+})
+
+test('separate feeder lesson demonstrates the four unprotected deadlines at 10×',()=>{
+  const s=createFeederExample(),a=s.pens[0].animals[0]
+  assert.equal(s.seed,560)
+  assert.equal(s.wheat,12)
+  for(const [time,stage] of [[1800,0],[9000,1],[18000,2],[432000,3],[1296000,4]]){
+    advance(s,time-s.tick-1)
+    assert.equal(a.stage,Math.max(0,stage-1))
+    advance(s,1)
+    assert.equal(a.stage,stage)
+    assert.equal(a.dead,stage===4)
+    assert.equal(a.units,stage?0:1)
+  }
+  blocked(s,'feed')
+  assert.equal(createPractice().seed,1000)
+})
+
+test('120 SEED opens a feeder once for all three spots and no other pen',()=>{
+  const s=createFeederExample()
+  blocked(s,'deposit')
+  blocked(s,'unlockFeeder',1)
+  s.seed=119
+  blocked(s,'unlockFeeder')
+  s.seed=120
+  act(s,'unlockFeeder')
+  assert.equal(s.seed,0)
+  blocked(s,'unlockFeeder')
+  blocked(s,'deposit',0,0,13)
+  blocked(s,'deposit',0,0,0)
+  blocked(s,'deposit',0,2)
+  act(s,'deposit',0,0,2)
+  act(s,'deposit',0,1,3,false)
+  blocked(s,'deposit',0,1,1,true)
+  assert.equal(s.wheat,7)
+  act(s,'withdraw',0,1)
+  assert.equal(s.wheat,10)
+  advance(s,1800)
+  for(const j of [0,1]){act(s,'collect',0,j);act(s,'remove',0,j)}
+  assert.equal(s.wheat,12)
+  act(s,'move')
+  assert.ok(s.pens[0].feeder)
+  assert.equal(s.pens[0].animals[0].meals,0)
+})
+
+test('survival feeds at critical without recovering a lost egg, and each chicken has separate stock',()=>{
+  const s=createFeederExample()
+  const [a,b]=s.pens[0].animals
+  act(s,'unlockFeeder')
+  advance(s,rules.stop)
+  blocked(s,'deposit',0,0,1,false)
+  act(s,'deposit',0,0,1,true)
+  advance(s,rules.critical-rules.stop)
+  assert.deepEqual([a.stage,a.meals,a.units,a.lastFed],[0,0,0,rules.critical])
+  assert.equal(b.stage,3)
+  blocked(s,'deposit',0,1)
+  advance(s,rules.death-rules.critical)
+  assert.ok(!a.dead&&b.dead)
+  act(s,'collect')
+  assert.equal(s.eggs,0)
+  act(s,'rain')
+  act(s,'feed')
+  assert.equal(a.stage,0)
+})
+
+test('care protects one pending egg over 24h and never creates more produce',()=>{
+  const s=createFeederExample(),a=s.pens[0].animals[0]
+  s.wheat=50
+  act(s,'unlockFeeder')
+  act(s,'deposit',0,0,48,false)
+  blocked(s,'deposit',0,0,1,false)
+  advance(s,rules.critical-1)
+  assert.equal(a.meals,1)
+  advance(s,1)
+  assert.deepEqual([a.meals,a.units,a.stage],[0,1,0])
+  act(s,'collect')
+  blocked(s,'collect')
+  assert.equal(s.eggs,1)
+  advance(s,rules.hunger)
+  assert.equal(a.stage,1)
+  assert.equal(a.ready,0)
 })

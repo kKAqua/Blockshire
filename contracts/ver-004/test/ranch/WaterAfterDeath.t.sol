@@ -12,7 +12,7 @@ contract WaterAfterDeathTest is WorkshopFixture {
         uint256 full = station.TROUGH_CAPACITY();
         uint256 thirst = home.plan().thirst(0);
         uint256 evaporation = station.EVAPORATION();
-        uint256 lifetime = 3 * wild.cycle(0, 1);
+        uint256 lifetime = 1_296_000;
         vm.startPrank(ALICE);
         wild.buyAnimal(0);
         wild.buyAnimal(0);
@@ -65,6 +65,7 @@ contract WeatherLossWaterTest is WorkshopFixture {
         _open();
         _expandFarm(1, 1);
         _stock(4000, 10);
+        home.balanceRules().setAnimalCare(0, 480, 560, 640, 720, 12, 0);
         vm.startPrank(ALICE);
         wild.buyAnimal(0);
         wild.stableAnimalAt(0, 1, 0);
@@ -76,9 +77,9 @@ contract WeatherLossWaterTest is WorkshopFixture {
         _advance(period);
         (uint256 level, uint256 rate) = station.trough(ALICE, 0);
         assert(rate == 0 && level == remaining);
-        _advance(2 * period + 1);
+        _advance(721 - period);
         (level, rate) = station.trough(ALICE, 0);
-        uint256 evaporated = (2 * period + 1) * station.EVAPORATION();
+        uint256 evaporated = (721 - period) * station.EVAPORATION();
         assert(rate == 0 && level == (evaporated < remaining ? remaining - evaporated : 0));
         vm.stopPrank();
     }

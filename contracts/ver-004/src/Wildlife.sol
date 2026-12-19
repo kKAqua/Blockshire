@@ -59,10 +59,10 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
     uint256 public constant RETRY_DELAY = 600;
     // Linked once in construction. Storage keeps Wildlife within the runtime limit.
     Habitat public habitat;
-    IRandomSource public immutable source;
+    IRandomSource public source; // Set once at creation.
     AttributeRegistry private attributes;
     IGameEngine private engine;
-    GenesisPlan private immutable rules;
+    GenesisPlan private rules;
     uint256 public requestCount;
     uint256 public issued;
     mapping(address => Encounter) private visits;

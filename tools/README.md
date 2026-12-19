@@ -10,11 +10,13 @@
 | 已发布的运营后台 | [toolbox/admin/](toolbox/admin/) | [Admin](https://kkaqua.github.io/Blockshire/toolbox/admin/) |
 | 查看工具间共享的素材 | [toolbox/assets/](toolbox/assets/) | [Assets](https://kkaqua.github.io/Blockshire/toolbox/assets/) |
 
-## Ver. 004 RC1 库存演练
+## Ver. 004 RC2 自动喂食与库存演练
 
 [场景制作](https://kkaqua.github.io/Blockshire/editor/?version=004) → [Ver. 004 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) → [定稿核对](https://kkaqua.github.io/Blockshire/editor/?view=review&version=004)。默认入口仍对应已部署的 Ver. 003，可在 Editor 顶部另开一个版本进行对照。两版读取同一份场景和 NFT 定稿，练习进度与链上交易相互独立。
 
-[官方商店规则](../docs/ver-004/#store) · [NFT 管理沙盒](https://kkaqua.github.io/Blockshire/ver-004/#nfts) · [部署准备](https://kkaqua.github.io/Blockshire/ver-004/deploy/) · [部署手册](../contracts/ver-004/ROUNDS.md)
+在 **Play scene → Practice** 中选择 **Try automatic feeding**，用同栏两只鸡比较付费解锁后有无储粮的区别。独立示例不会扣除链上余额。
+
+[动物照料](../docs/ver-004/#care) · [官方商店规则](../docs/ver-004/#store) · [NFT 管理沙盒](https://kkaqua.github.io/Blockshire/ver-004/#nfts) · [部署准备](https://kkaqua.github.io/Blockshire/ver-004/deploy/) · [部署手册](../contracts/ver-004/ROUNDS.md)
 
 ## Ver. 003 设计与部署
 

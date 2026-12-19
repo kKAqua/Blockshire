@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import {mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {getAddress} from 'ethers'
+import {getAddress,keccak256} from 'ethers'
 import {kitData} from './browser-kit.mjs'
-import {atomicGroups, publicActions, releaseTag, wrapper} from './deploy-core.mjs'
+import {atomicGroups,balanceProxyRuntime, publicActions, releaseTag, wrapper} from './deploy-core.mjs'
 import {directory, json} from './rounds.mjs'
 import {checkDownload, importDeployment} from './import-deployment.mjs'
 
@@ -19,6 +19,7 @@ function sample(genesis=dashboard,atomic=false) {
   const names=Object.keys(bytecode)
   const addresses=Object.fromEntries(names.map((name,i)=>[name,name==='Wrapper'?wrapper:address(i+1)]))
   const codeHashes=Object.fromEntries(names.map((name,i)=>[name,hash(i+1)]))
+  codeHashes.FarmBalance=keccak256(balanceProxyRuntime(addresses.BalanceFactory))
   let block=1000
   const receipts=publicActions.map(action=>{
     const group=atomic && atomicGroups.find(g=>g.includes(action))
@@ -54,9 +55,10 @@ test('rejects incomplete records, stale releases, mismatched ABI, fields outside
   const good=sample(dashboard,true)
   assert.throws(()=>checkDownload(good,abiText+' '),/ABI differs/)
   for(const change of [
-    m=>m.tag='ver-003-rc5',m=>m.tag='ver-003-rc4',m=>m.tag='ver-004-rc2',m=>m.chainId=31337,m=>m.speed=1,m=>m.schema=2,
+    m=>m.tag='ver-003-rc5',m=>m.tag='ver-003-rc4',m=>m.tag='ver-004-rc1',m=>m.tag='ver-004-rc3',m=>m.chainId=31337,m=>m.speed=1,m=>m.schema=2,
     m=>m.receipts.pop(),m=>m.receipts[0].sender=address(123),m=>m.receipts[1].block=1,
     m=>m.receipts[5].gas='100',m=>m.receipts[5].sender=deployer,m=>m.receipts[4].hash=m.receipts[0].hash,
+    m=>m.codeHashes.FarmBalance=hash(10),m=>m.addresses.BalanceFactory=address(128),
     m=>m.codeHashes.Genesis=hash(0),m=>m.addresses.Wrapper=address(77),m=>m.addresses.Seed=m.addresses.Farm,
     m=>m.maxFeeWei='12000000000000000',m=>m.budgetWei='10000000000000001',m=>m.created='now',
     m=>m.abiPath='../abi.json',m=>m.randomness='local',m=>m.buildSha256='0'.repeat(64),

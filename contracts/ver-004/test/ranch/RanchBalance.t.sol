@@ -90,6 +90,7 @@ contract RanchBalanceTest is RanchRuleFixture {
 contract RanchUpdateTest is RanchRuleFixture {
     function testStarvationAndWaterUseOriginalPeriodAndRate() public {
         _open();
+        home.balanceRules().setAnimalCare(0, 480, 560, 640, 720, 12, 0);
         _expandFarm(1, 1);
         vm.startPrank(ALICE);
         wild.buyAnimal(0);
@@ -98,7 +99,9 @@ contract RanchUpdateTest is RanchRuleFixture {
         station.fillTrough(0);
         _advance(20);
         vm.stopPrank();
-        home.balanceRules().setBreedRule(0, _revision(), 18, 2, 0);
+        // Change both deadlines and production rate. The existing pen must retain both snapshots.
+        home.balanceRules().setAnimalCare(0, 9000, 18000, 432000, 1296000, 48, 1);
+        home.balanceRules().setBreedRule(0, _revision(), 18, 2, 2);
         _advance(710);
         (uint256 level, uint256 rate) = station.trough(ALICE, 0);
         assert(level == station.TROUGH_CAPACITY() - 720 * 3 - 10 * 8 && rate == 0);

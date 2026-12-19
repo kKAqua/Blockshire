@@ -59,7 +59,7 @@ contract WorldEconomyTest is WorkshopFixture {
         vm.expectRevert(FarmBalance.InvalidTerms.selector);
         b.setCropCare(1, 2500, 5000, 7500, 8, 0);
         vm.expectRevert(FarmBalance.InvalidTerms.selector);
-        b.setAnimalCare(1, 10000, 10001, 0);
+        b.setAnimalCare(1, 10000, 10000, 432000, 1296000, 48, 0);
         vm.expectRevert(FarmBalance.InvalidTerms.selector);
         b.setTroughRule(900, 8, 0);
         vm.expectRevert(FarmBalance.InvalidTerms.selector);

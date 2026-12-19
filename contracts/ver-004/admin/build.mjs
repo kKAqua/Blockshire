@@ -1,8 +1,9 @@
 // Run after forge build. Only public ABI and display material are included.
-import { cpSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, existsSync } from 'node:fs'
+import { cpSync, readdirSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, existsSync } from 'node:fs'
 import { resolve, dirname, join } from 'node:path'
 import { keccak256, sha256 } from 'ethers'
 import { checkReleaseInterface, releaseTag } from '../scripts/deploy-core.mjs'
+import { livestockSnapshot } from '../scripts/nft-catalog.mjs'
 import { publicRound } from './round-link.mjs'
 import { catalog, json } from '../scripts/rounds.mjs'
 const out = resolve(process.argv[2] || 'deployments/admin')
@@ -17,9 +18,17 @@ const write = (p, x) => {
   mkdirSync(dirname(join(out, p)), { recursive: true })
   writeFileSync(join(out, p), x)
 }
-function material(path) {
+const plan = json('config/genesis.dashboard.json')
+function material(path,animal) {
   const file = art === 'repo' ? join('../..', assetPath(path)) : join(art, path)
-  if (assetList) { assets.add(path); return './art/' + path }
+  if (assetList) assets.add(path)
+  if (animal !== undefined) {
+    // The path is stable within this release. Do not link the RC1 timers.
+    const metadata = livestockSnapshot(json(file),animal,plan)
+    write('art/' + path, JSON.stringify(metadata,null,2) + '\n')
+    return './art/' + path
+  }
+  if (assetList) return './art/' + path
   if (!existsSync(file)) {
     if (path.startsWith('ver-003/')) throw Error('Missing Ver. 003 material '+path)
     return raw + path
@@ -69,14 +78,14 @@ const rows = json('admin/catalog.json').map(([collection, id, category, name, zh
   zh,
   image: material(image),
   path,
-  metadata: material('ver-003/nft/' + path),
+  metadata: material('ver-003/nft/' + path, category==='Livestock' ? id : undefined),
 }))
 const data = {
   rows,
   logo: material('brand/BlockShire-sprout.svg'),
   scene: material('qa-002/plaza/plaza.png'),
   homesteads: Array.from({length:9}, (_,n)=>material('qa-002/preview/'+(1000+Math.floor(n/3))+'-'+(2000+n%3)+'.webp')),
-  plan: json('config/genesis.dashboard.json'),
+  plan,
   original: json('config/genesis.example.json'),
   abi: Object.fromEntries(Object.entries(artifacts).map(([n, a]) => [n, a.abi])),
 }
@@ -119,16 +128,28 @@ function bind(text, marker, value) {
   return text.replace(marker, value)
 }
 const digest = name => sha256(readFileSync(join(out, name))).slice(2)
-let session = readFileSync(join(client, 'session.mjs'), 'utf8')
-session = bind(session, '__DATA_SHA256__', digest('data.json'))
 cpSync(client, join(out, 'play'), {
   recursive: true,
   filter: path => !['build.mjs','test.mjs','player.js'].some(name => path.endsWith(join('world',name))),
 })
+// RC1 and RC2 use the same public editor and game URLs. Refresh nested
+// imports as a unit, including lazy practice actions and the published CSS.
+// The HTML entry and the bound session already have content-specific pins.
+const clientFiles = readdirSync(join(out,'play'),{recursive:true})
+  .filter(path=>/\.(?:mjs|css|html)$/.test(path)).sort().map(path=>'play/'+path)
+const build = keccak256(Buffer.from([releaseTag,...clientFiles.map(digest)].join('/'))).slice(2,18)
+for(const path of clientFiles) {
+  const text=readFileSync(join(out,path),'utf8')
+  const revised=text.replace(/((?:from\s+|import\s*\(\s*|href=)['"]\.\.?(?:\/[\w.-]+)+\.(?:mjs|css))(?:\?v=[\w.-]+)?(?=['"])/g,
+    (match,file)=>/\/(?:editor-)?session\.mjs$/.test(file)?match:file+'?v='+build)
+  if(revised!==text)write(path,revised)
+}
+let session = readFileSync(join(out, 'play', 'session.mjs'), 'utf8')
+session = bind(session, '__DATA_SHA256__', digest('data.json'))
 // Editor has a separate entry even on a live release. A draft can never
 // replace the published project in the wallet build or change its addresses.
-const source = readFileSync(join(client, 'game.mjs'), 'utf8')
-const html = readFileSync(join(client, 'index.html'), 'utf8')
+const source = readFileSync(join(out,'play','game.mjs'), 'utf8')
+const html = readFileSync(join(out,'play','index.html'), 'utf8')
 for (const editor of [false, true]) {
   const prefix = editor ? 'editor-' : ''
   const pin = editor ? 'editor' : hasRound ? digest('manifest.json') : launch
