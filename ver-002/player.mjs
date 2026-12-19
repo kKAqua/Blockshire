@@ -1,4 +1,4 @@
-import {chooseRound, publishRound, watchStudio} from './round-link.mjs'
+import {chooseRound, publishRound, watchStudio} from './round-link.mjs?v=73744208'
 import {readGarden, prepareGarden, gardenView} from './garden.mjs'
 import {readOnboarding, prepareStart, onboardingView} from './onboarding.mjs'
 import { BrowserProvider, Contract, formatEther, getAddress, ZeroAddress } from './ethers.min.js'
@@ -317,8 +317,8 @@ function mount(data) {
     if (!wallets.size && window.ethereum)
       for (const w of window.ethereum.providers || [window.ethereum]) wallets.set(w,'Browser wallet '+(wallets.size+1))
     const choices = [...wallets]
-    if (!choices.length) return show('Connect wallet','<p>Open this page in a browser with a wallet extension. Select Base Sepolia or local Anvil and have your round’s manifest.json ready.</p>')
-    show('Connect wallet','<p>Choose a trusted round manifest and check the Genesis address before connecting. The file stays in your browser.</p>'
+    if (!choices.length) return show('Connect wallet','<p>Open this page in a browser with a wallet extension. Select Base Sepolia to join the published round.</p>')
+    show('Connect wallet','<p>Select the published round or choose a trusted manifest. Check the Genesis address before connecting.</p>'
       +'<label>Wallet<select id="wallet">'+choices.map(([,n],i)=>'<option value="'+i+'">'+esc(n)+'</option>').join('')+'</select></label>'
       +'<label>Round manifest<input id="file" type="file" accept=".json"></label><p id="details"></p>',
       'Connect and verify',async status=>{

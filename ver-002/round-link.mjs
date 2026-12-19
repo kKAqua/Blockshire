@@ -86,6 +86,9 @@ export function storedRound(env = globalThis) {
 
 export function chooseRound(file, label, locale = 'en') {
   const cn = locale === 'zh'
+  const online = document.createElement('button')
+  online.type = 'button'
+  online.textContent = cn ? '使用已发布轮次 · Base Sepolia' : 'Use published round · Base Sepolia'
   const box = document.createElement('div'), info = document.createElement('p')
   const toggle = document.createElement('button')
   toggle.type = 'button'
@@ -99,10 +102,40 @@ export function chooseRound(file, label, locale = 'en') {
     'After verification, public contract details are saved in this browser. Each connection is verified again.'
   box.append(info,toggle,clear)
   const host = file.closest('label') || file
-  host.before(box)
+  host.before(online,box)
   host.after(note)
   const describe = m => m.tag + ' · ' + m.chainId + ' · ' + m.speed + '× · Genesis ' + m.addresses.Genesis
-  let selected = null
+  let selected = null, published = null, revision = 0
+  function reset() {
+    revision++
+    selected = published = null
+    online.disabled = false
+  }
+  online.onclick = async () => {
+    reset()
+    const turn = revision
+    file.value = ''
+    online.disabled = true
+    label.textContent = cn ? '正在读取已发布轮次…' : 'Loading the published round…'
+    try {
+      const response = await fetch('./manifest.json', {
+        mode:'same-origin', credentials:'omit', redirect:'error', cache:'no-store',
+      })
+      expect(response.ok)
+      const text = await response.text()
+      expect(text.length < 200000)
+      const candidate = publicRound(JSON.parse(text))
+      expect(candidate.profile === 'sepolia' && candidate.tag === 'qa-002' && candidate.speed === 1)
+      if (turn !== revision) return
+      published = candidate
+      label.textContent = (cn ? '已发布 · 待核验 · ' : 'Published · To verify · ') + describe(candidate)
+    } catch {
+      if (turn === revision) label.textContent = cn ? '无法读取已发布轮次，请重试或选择其他来源。' :
+        'Published round unavailable. Retry or choose another source.'
+    } finally {
+      if (turn === revision) online.disabled = false
+    }
+  }
   function refresh() {
     const candidate = storedRound()
     box.hidden = !candidate
@@ -113,6 +146,7 @@ export function chooseRound(file, label, locale = 'en') {
     if (!candidate) return
     info.textContent = (cn ? '本机记录 · ' : 'Saved here · ') + describe(candidate)
     toggle.onclick = () => {
+      reset()
       selected = candidate
       file.value = ''
       label.textContent = (cn ? '待核验 · ' : 'To verify · ') + describe(candidate)
@@ -122,11 +156,12 @@ export function chooseRound(file, label, locale = 'en') {
       catch { label.textContent = cn ? '无法访问本机存储。' : 'Browser storage is unavailable.' }
     }
   }
-  file.addEventListener('change', () => { selected = null })
+  file.addEventListener('change', reset)
   function onStorage(event) { if (event.key == null || event.key === roundKey) refresh() }
   window.addEventListener('storage',onStorage)
   window.addEventListener(roundKey,refresh)
   const close = () => {
+    reset()
     window.removeEventListener('storage',onStorage)
     window.removeEventListener(roundKey,refresh)
     observer.disconnect()
@@ -141,9 +176,10 @@ export function chooseRound(file, label, locale = 'en') {
   return async () => {
     const upload = file.files[0]
     if (upload && upload.size <= 3000000) return publicRound(JSON.parse(await upload.text()))
+    if (!upload && published) return published
     if (!upload && selected && JSON.stringify(selected) === JSON.stringify(storedRound())) return selected
-    throw Error(cn ? '请导入完成部署的 manifest.json 或选择本机轮次。' :
-      'Choose a completed manifest.json or select the saved round.')
+    throw Error(cn ? '请选择已发布轮次、本机轮次或导入完成部署的 manifest.json。' :
+      'Choose the published round, a saved round or a completed manifest.json.')
   }
 }
 

@@ -1,4 +1,4 @@
-import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs'
+import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=73744208'
 import { describe, hints, tagText, sections, mechanics, presetRows, provenance } from './presets.mjs'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from './ethers.min.js'
 import { icon } from './icons.mjs'
@@ -2104,14 +2104,14 @@ function connect() {
       wallets.set(w, '浏览器钱包 ' + (wallets.size + 1))
   const choices = Array.from(wallets)
   const msg = notice(
-    '仅导入可信的 Ver. 002 RC1 新版部署清单。请独立核对轮次与合约地址。无需输入私钥或助记词。连接会替换本地沙盒数据和草稿。',
+    '选择已发布的 Ver. 002 RC1 轮次，或导入可信的部署清单。请独立核对轮次与合约地址。无需输入私钥或助记词。连接会替换本地沙盒数据和草稿。',
     true,
   )
   if (!choices.length) {
     show(
       '连接钱包',
       msg +
-        '<h3>未检测到浏览器钱包</h3><p>请在安装 MetaMask 等钱包扩展的浏览器中打开管理后台，切换到 Base Sepolia 或本地 Anvil，再选择部署完成后导出的 manifest.json。</p>' +
+        '<h3>未检测到浏览器钱包</h3><p>请在安装 MetaMask 等钱包扩展的浏览器中打开管理后台，切换到 Base Sepolia 或本地 Anvil，再选择已发布轮次或导入 manifest.json。</p>' +
         notice('无需钱包也可以使用当前沙盒，预览配置并导出 JSON。'),
     )
     return
