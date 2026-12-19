@@ -93,7 +93,11 @@ export async function submitBatch(wallet,m,group,requests,hooks) {
     expected.every((action,i)=>action===group[i]),'Unexpected atomic batch')
   const calls=requests.map((tx,i)=>{
     checkTarget(m,group[i],tx)
-    return {to:tx.to,data:tx.data || '0x',value:toQuantity(tx.value || 0)}
+    // The relay receives native ETH with no calldata. MetaMask rejects an
+    // explicit empty hex string for wallet_sendCalls. Never pad it with a byte.
+    const call={to:tx.to,value:toQuantity(tx.value || 0)}
+    if(group[i]!=='fund')call.data=tx.data
+    return call
   })
   await identity(wallet,m.deployer)
   hooks.beforeSend?.(group[0],{calls})

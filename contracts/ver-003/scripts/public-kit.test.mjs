@@ -23,6 +23,12 @@ test('public RC5 release matches the CLI with exactly eight creation artifacts a
   const {decodeKit}=await import(pathToFileURL(join(dest,'release-check.mjs')))
   const data=JSON.parse(readFileSync(join(base,'data.json')))
   const read=name=>readFileSync(join(dest,'contracts',name+'.json'),'utf8')
+  const page=name=>readFileSync(join(dest,name),'utf8')
+  const version=page('index.html').match(/page\.mjs\?v=([a-f0-9]{16}-[a-f0-9]{12})/)[1]
+  assert.ok(version.startsWith(release.buildSha256.slice(0,16)+'-'))
+  assert.ok(page('page.mjs').includes('./wallet.mjs?v='+version))
+  assert.ok(page('index.html').includes('style.css?v='+version))
+  assert.ok(page('index.html').includes('<details class="previous" id="previous">'))
   const kit=await decodeKit(release,data,read)
   const cli=kitData(releaseTag,'0x0000000000000000000000000000000000000001',data.plan,10)
   delete cli.plan.deployer

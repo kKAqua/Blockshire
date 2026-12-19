@@ -66,9 +66,12 @@ for (const [name,[source,contract]] of Object.entries(publicCreations)) {
   out('contracts/'+contract+'.json',file)
 }
 out('release.mjs','export default '+JSON.stringify(release,null,2)+'\n')
-// A release change must invalidate every deployment entry point, including
-// nested module imports that might otherwise resolve to an older cached kit.
-const versioned = source => source.replace(/(\.mjs)(?=['"])/g, '$1?v='+release.buildSha256.slice(0,16))
-for(const p of ['index.html','style.css','page.mjs','release-check.mjs'])out(p,versioned(text('public/'+p)))
-for(const p of ['connect.mjs','wallet.mjs'])out(p,versioned(modules('browser/'+p)))
+// UI-only fixes must also invalidate nested wallet imports. Keep the stable
+// contract digest in release.mjs and in all in-progress deployments.
+const client = {}
+for(const p of ['index.html','style.css','page.mjs','release-check.mjs'])client[p]=text('public/'+p)
+for(const p of ['connect.mjs','wallet.mjs'])client[p]=modules('browser/'+p)
+const version=release.buildSha256.slice(0,16)+'-'+digest(JSON.stringify(client)).slice(2,14)
+for(const [path,source] of Object.entries(client))
+  out(path,source.replace(/(\.(?:mjs|css))(?=['"])/g,'$1?v='+version))
 console.log(JSON.stringify({destination,sourceFiles:seen.size,release,sizes:sizes.sort((a,b)=>b.runtime-a.runtime).slice(0,4),maxInit:sizes.sort((a,b)=>b.init-a.init)[0]},null,2))

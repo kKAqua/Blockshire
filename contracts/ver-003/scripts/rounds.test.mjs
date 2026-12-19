@@ -1024,6 +1024,47 @@ test('four verified atomic groups reduce 18 actions to 12 requests without batch
   assert.throws(()=>validateGroups(rows),/Incomplete/)
 })
 
+test('wallet_sendCalls omits empty data for relay funding and keeps both activation payloads',async()=>{
+  const deployer='0x'+'11'.repeat(20)
+  const addresses={Genesis:'0x'+'22'.repeat(20),RoundRandomness:'0x'+'33'.repeat(20)}
+  const value=parseEther('0.0039')
+  const activation=['0x1234','0xabcd'].map(data=>({to:addresses.Genesis,data}))
+  const group=atomicGroups.find(steps=>steps[0]==='fund')
+  const id='0x42',hash='0x'+'ef'.repeat(32)
+  for(const funding of [{to:addresses.RoundRandomness,value},{to:addresses.RoundRandomness,value,data:'0x'}]){
+    const m={deployer,addresses,budgetWei:value.toString(),receipts:actions.slice(0,fundIndex)}
+    let sent=0,review
+    const wallet={request:async({method,params})=>{
+      if(method==='eth_accounts')return [deployer]
+      if(method==='eth_chainId')return '0x14a34'
+      if(method==='wallet_getCallsStatus')return {id,status:200,atomic:true,chainId:'0x14a34',
+        receipts:[{status:'0x1',transactionHash:hash}]}
+      assert.equal(method,'wallet_sendCalls')
+      ++sent
+      const {calls}=params[0]
+      // MetaMask accepts an omitted data field but rejects the empty hex string.
+      for(const call of calls)if('data' in call)assert.match(call.data,/^0x[0-9a-f]+$/)
+      assert.deepEqual(calls,[
+        {to:addresses.RoundRandomness,value:'0x'+value.toString(16)},
+        ...activation.map(tx=>({...tx,value:'0x0'}))
+      ])
+      assert.deepEqual(calls,review)
+      return {id}
+    }}
+    const submit=txs=>submitBatch(wallet,m,group,txs,{
+      beforeSend:(_,tx)=>{review=structuredClone(tx.calls)},save:()=>{}
+    })
+    await assert.rejects(submit([{...funding,data:'0x00'},...activation]),/transaction data/)
+    for(const data of [undefined,'0x']){
+      await assert.rejects(submit([funding,{...activation[0],data},activation[1]]),/transaction data/)
+      await assert.rejects(submit([funding,activation[0],{...activation[1],data}]),/transaction data/)
+    }
+    assert.equal(sent,0)
+    assert.equal(await submit([funding,...activation]),hash)
+    assert.equal(sent,1)
+  }
+})
+
 test('atomic wallet checks all destinations and value, persists the batch ID and never retries an ambiguous send',async()=>{
   const deployer='0x0000000000000000000000000000000000000001'
   const addresses={Genesis:'0x0000000000000000000000000000000000000002',

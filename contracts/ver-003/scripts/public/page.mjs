@@ -116,11 +116,15 @@ async function main() {
     $('save').textContent=completed?'下载 manifest.json':'下载进度'
     $('accept').disabled=frozen || !active
     $('start').disabled=$('accept').disabled || !$('accept').checked
+    if(!completed){
+      const n=record?.receipts.length||0
+      $('start').textContent=active&&n&&!busy?'从第 '+(n+1)+' 项继续':'开始核对'
+    }
   }
   function showPrevious(tags=[]){
     $('previous').classList.toggle('detected',tags.length>0)
     const labels=tags.map(tag=>tag.slice(-3).toUpperCase())
-    $('previousTitle').textContent=labels.length ? '检测到 '+labels.join('、')+' 部署记录' : '已有 RC4、RC3、RC2 或 RC1 进度？'
+    $('previousTitle').textContent=labels.length ? '检测到 '+labels.join('、')+' 部署记录' : '历史版本 · 仅恢复旧版进度'
   }
   function invalidate(){
     showPrevious()
@@ -341,7 +345,14 @@ async function main() {
         finish(m)
       })
     } catch(e){
-      status(errorText(e)+(record?' 请下载进度，先核对已发出的交易。':' 请先检查钱包历史，再重新预检。'),true)
+      const message=errorText(e)
+      const invalidBatch=record?.receipts.length===fundIndex && !record.pendingBatch && $('atomic').checked &&
+        (Number(e.code)===-32602 || /invalid params/i.test(message))
+      if(invalidBatch){
+        status('钱包拒绝了最后一组参数。已保留前 '+fundIndex+' 项。请先核对钱包中没有待处理交易，点击「检查已有连接」。确认从第 '+(fundIndex+1)+' 项继续后，可取消勾选「合并关联操作和激活设置」逐笔确认。',true)
+      }else{
+        status(message+(record?' 请下载进度，先核对已发出的交易。':' 请先检查钱包历史，再重新预检。'),true)
+      }
     } finally {
       busy=false;active=false
       $('accept').checked=false
