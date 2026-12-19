@@ -1,4 +1,4 @@
-import {title} from './title.mjs?v=market1'
+import {title} from './title.mjs?v=market2'
 import {discover} from './connect.mjs'
 import {resources,connect} from './session.mjs'
 import {capability} from './batch.mjs'

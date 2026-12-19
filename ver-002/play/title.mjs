@@ -14,7 +14,18 @@ export function title(){
   document.querySelectorAll('.brand').forEach(lettering)
   const splash=document.getElementById('splash')
   const menu=splash.querySelector('.menu')
+  const pointer=event=>{
+    const over=event.target.closest?.('button')
+    if(!over||over.disabled)return
+    if(splash.dataset.input!=='pointer')splash.dataset.input='pointer'
+    // When switching from keys to a pointer keep Enter on the visible choice.
+    if(menu.contains(document.activeElement)&&menu.contains(over)&&document.activeElement!==over)
+      over.focus({preventScroll:true})
+  }
+  splash.addEventListener('pointermove',pointer)
+  splash.addEventListener('pointerdown',pointer)
   window.addEventListener('keydown',event=>{
+    if(!splash.hidden)splash.dataset.input='keys'
     if(splash.hidden||event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||
        document.querySelector('dialog[open]')||document.getElementById('play').disabled)return
     const choices=[...menu.querySelectorAll('button:enabled')]
