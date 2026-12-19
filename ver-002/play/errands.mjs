@@ -111,7 +111,7 @@ export function renderErrands(host,ctx){
           ' Receive '+money(t.reward)+'.',
         steps:[operation('deliver',t)]
       }))
-      else if(t.water)button(buttons,'Visit well',()=>open('well'),true)
+      else if(t.water)note(card,'Fill your watering can at the farm well, then water a growing plot.')
       else button(buttons,'Player market',()=>open('market'),true)
       return
     }
@@ -150,9 +150,9 @@ export function renderErrands(host,ctx){
   function workshop(npc){
     const entries=s.tools.map(t=>{
       const providers=vendors(s.npcs,t.id)
-      const seller=npc?providers.find(n=>n.id===npc.id):providers[0]
+      const seller=providers.find(n=>n.id===npc.id)
       return {t,seller}
-    }).filter(({seller})=>seller||!npc)
+    }).filter(({seller})=>seller)
     if(!entries.length)return
     const top=box(board,'row')
     el(top,'h3','Starter tools')
@@ -179,7 +179,6 @@ export function renderErrands(host,ctx){
         note(card,'Active tool · '+Number(left)/10000+' / 100 durability · '+t.uses+' water charges')
       }else note(card,'New tool · 100 durability')
       note(card,t.id===7002?'Water crops with the can.':'Fill animal troughs with the bucket.')
-      if(!npc&&seller)note(card,seller.name)
       const locked=!seller?'No seller available.':!s.active?'Activate your wallet first.':s.mint?'Tool minting is paused.':''
       if(locked){note(card,locked,true);continue}
       const actions=box(card,'actions')
@@ -203,7 +202,7 @@ export function renderErrands(host,ctx){
     }
     note(board,'A tool breaks at zero durability. Wear follows the tool when transferred. Buy a replacement here or from another player.')
     const links=box(board,'actions')
-    if(s.tools.some(t=>t.held>0n))button(links,'Visit well',()=>open('well'),true)
+    if(s.tools.some(t=>t.held>0n))note(board,'Return to your farm and fill your tools at the well.')
     button(links,'Player market',()=>open('market'),true)
   }
 
@@ -213,13 +212,6 @@ export function renderErrands(host,ctx){
   }
   if(section==='tasks')return taskList()
   const npc=resident
-  if(section==='workshop'&&!detail?.npcId){
-    top(npc?.name||'Workshop')
-    workshop(null)
-    if(npc&&bits(npc.actions,4)&&bits(npc.categories,0x500))
-      button(box(board,'actions'),'Craft supplies',()=>open('craft',{npcId:Number(npc.id)}),true)
-    return
-  }
   if(!npc){
     el(board,'p','This resident is away. You can still deliver accepted tasks.','muted')
     button(box(board,'actions'),'My tasks',()=>open('tasks'))
@@ -237,10 +229,15 @@ export function renderErrands(host,ctx){
   el(talk,'p',greeting+(offer&&!offer.taken?'Could you help me with something today?':
     accepted.length?'How are those errands going?':'Thanks for stopping by.'))
   const actions=box(talk,'actions')
-  if(trade)button(actions,bits(npc.actions,1)?(bits(npc.actions,2)?'Buy & sell':'Shop'):'Sell goods',()=>open('store',{npcId}))
+  const tools=s.tools.some(t=>vendors(s.npcs,t.id).includes(npc))
+  const atWorkshop=detail?.site==='market'
+  if(trade&&(!tools||atWorkshop))button(actions,bits(npc.actions,1)?(bits(npc.actions,2)?'Buy & sell':'Shop'):'Sell goods',()=>open('store',{npcId}))
   if(craft)button(actions,'Craft supplies',()=>open('craft',{npcId}))
   button(actions,'My tasks',()=>open('tasks'),true)
-  if(section==='workshop'||s.tools.some(t=>vendors(s.npcs,t.id).includes(npc)))workshop(npc)
+  if(tools){
+    if(atWorkshop)workshop(npc)
+    else note(board,'Visit the Workshop in the Market to claim or buy tools.')
+  }
   if(offer&&!accepted.some(t=>matches(t,offer))){
     el(board,'h3','Today’s request')
     request(board,offer,false)

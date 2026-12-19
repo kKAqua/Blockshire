@@ -1,8 +1,8 @@
 import {formatEther} from '../ethers.min.js'
 import {renderMarket} from './market.mjs'
 import {renderRanch} from './ranch.mjs'
-import {renderField} from './field.mjs'
-import {renderErrands} from './errands.mjs'
+import {renderField,renderFertilizer} from './field.mjs?v=field1'
+import {renderErrands} from './errands.mjs?v=field1'
 import {equipOp} from './draw/pools.mjs'
 
 export function node(host,tag,value,cls){
@@ -21,7 +21,7 @@ export function button(host,label,click,cls=''){
 export const units=x=>formatEther(x).replace(/\.0$/,'')
 const groups=['GenesisCharacters','Houses','Farms','Farm','Items','Wildlife']
 const captions=['Characters','Houses','Farms','Produce & livestock','Items','Pets']
-const names={profile:'Your homestead',album:'Collection',help:'Field guide',bag:'Your bag',map:'Travel',camp:'Camp',market:'Market',tasks:'Tasks',workshop:'Workshop',store:'Shop',craft:'Crafting',npc:'Market',well:'Well',pen:'Ranch',plot:'Field'}
+const names={profile:'Your homestead',album:'Collection',help:'Field guide',bag:'Your bag',map:'Travel',camp:'Camp',market:'Market',tasks:'Tasks',fertilizer:'Use fertilizer',store:'Shop',craft:'Crafting',npc:'Market',well:'Well',pen:'Ranch',plot:'Field'}
 export const heading=(section,detail,s)=>section==='npc'?s?.npcs?.find(n=>Number(n.id)===Number(detail.npcId))?.name||'Town':
   section==='plot'?'Plot '+(detail.plot+1):section==='pen'?'Pen '+(detail.pen+1):names[section]||'BlockShire'
 const find=(rows,key,id)=>rows.find(r=>r.collection===key&&String(r.id)===String(id))
@@ -54,7 +54,6 @@ function album(host,{rows,open,detail}){
 function bag(host,{state:s,rows,open,perform,performMany}){
   const nav=node(host,'div',null,'actions')
   if(s.active)button(nav,'Player market',()=>open('market'))
-  if(s.playing)button(nav,'Workshop',()=>open('workshop'),'secondary')
   button(nav,'Collection',()=>open('album'),'secondary')
   node(host,'h3',units(s.balance)+' SEED')
   if(!s.active)return
@@ -77,6 +76,7 @@ function bag(host,{state:s,rows,open,perform,performMany}){
   if(!gear.childElementCount)node(host,'p','Your character, house and farm will appear here after they arrive.')
   if(choices.length>1)button(host,'Equip together',()=>performMany(choices))
   if(!s.playing)return
+  if(s.items[0]>0n)button(host,'Use fertilizer · '+s.items[0]+' in bag',()=>open('fertilizer'),'secondary')
   const supplies=node(host,'div',null,'album')
   function stock(key,amounts,first,second){
     amounts.forEach((value,i)=>{
@@ -94,9 +94,9 @@ function help(host,{open,state:s}){
     ['Arrive in BlockShire','Connect a wallet on Base Sepolia. Keep a little test ETH for network fees. Your first visit costs 1 test USDC or USDT and grants 1,000 SEED. The game can collect your test token as part of activation.'],
     ['Open your packs','Draw once each for a character, house and farm. Wait for the results, open the packs and equip all three to enter. Browse the player market from your bag if a collection has sold out.'],
     ['Explore','Click or tap to walk. Use WASD or arrow keys to move, Shift to run and E to interact. Follow the path to the Market. B opens your bag and T shows your tasks.'],
-    ['Grow your first crop','Claim both tools at the Workshop. Fill the watering can at the well, select an empty plot and choose a seed. Check back to water and harvest. Fill the bucket for your ranch.'],
+    ['Grow your first crop','Plant a seed on an empty plot. Visit the Workshop in the Market for a watering can, fill it at your farm well, then return to the plot to water it. The first watering advances growth. Apply fertilizer from your bag. Harvest on the plot when it’s ready.'],
     ['Meet the townsfolk','Visit the Tavern, Workshop and produce stall for daily requests. You can hold up to five tasks. Return with the requested goods or finish a watering streak before it expires.'],
-    ['Time & weather','A game day lasts about 30 minutes. Each season lasts 90 game days. Your farm and tasks continue while you are away.']
+    ['Time & weather','A day lasts 900 game ticks (30 minutes). Each season lasts 90 days. Ordinary rain at dawn restores up to an hour of moisture. Crops that mature in rain have 20% higher expected yield. Rain does not shorten growing time.']
   ]
   for(const [label,info] of sections){
     const t=node(host,'article')
@@ -133,12 +133,13 @@ export async function renderPanel(host,ctx){
       button(t,name,()=>travel(id))
     }
     const nav=node(host,'div',null,'actions')
-    for(const [key,label] of [['workshop','Workshop'],['market','Player market'],['camp','Camp'],['well','Well']])button(nav,label,()=>open(key),'secondary')
+    for(const [key,label] of [['market','Player market'],['camp','Camp']])button(nav,label,()=>open(key),'secondary')
     return
   }
+  if(section==='fertilizer')return renderFertilizer(host,ctx)
   if(['plot','well'].includes(section))return renderField(host,ctx)
   if(['pen','camp'].includes(section))return renderRanch(host,ctx)
   if(['store','craft'].includes(section))return renderMarket(host,ctx)
-  if(['npc','workshop','tasks'].includes(section))return renderErrands(host,ctx)
+  if(['npc','tasks'].includes(section))return renderErrands(host,ctx)
   close()
 }

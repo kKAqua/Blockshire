@@ -1,3 +1,4 @@
+import {readGrowth,projectGrowth} from './growth.mjs'
 // The displayed garden is a pinned snapshot. Check purchases and plot identity
 // again before asking the wallet, including after interrupted multi-step actions.
 const unit = 10n ** 18n
@@ -12,24 +13,27 @@ const settings = (genesis,id) => id===can ? genesis.can : genesis.bucket
 const tool = (state,id) => state.tools.find(t=>t.id===id)
 const percent = (n,max) => Number(n*1000n/max)/10+'%'
 function time(ticks) {
-  // Ver. 002 runs at 1×. The well and crop timers use actual block counts.
+  // Ver. 002 runs at 1×. The well and crop timers use two-second game ticks.
   const seconds=Number(ticks)*2, h=Math.floor(seconds/3600), m=Math.floor(seconds/60)%60
   if (h) return h+'h'+(m?' '+m+'m':'')
   return m ? m+'m' : seconds+'s'
 }
 
-async function fill(ctx,id,only) {
+export function waterRequirement(held,uses) {
+  if(!(held>0n))return 'Get a watering can from the Workshop in the Market. Then fill it at your farm well.'
+  if(!(uses>0n))return 'Your watering can is empty. Fill it at the well on your farm.'
+  return ''
+}
+
+async function fill(ctx,id) {
+  check(ctx.section==='well'&&ctx.detail?.site==='farm','Draw water at your farm well.')
   check(id===can || id===bucket)
   const {c,account,genesis,state} = ctx
   const [held,uses,level] = await Promise.all([
     c.Items.balanceOf(account,id),c.Workshop.usesLeft(account,id),c.Workshop.wellLevel(account),
   ])
   check(held>0n,'Visit the workshop for a tool.')
-  if (uses) {
-    check(!only,'This tool already has water.')
-    return []
-  }
-  check(only || !tool(state,id).uses,'The can is empty. Refresh before drawing water.')
+  check(!uses,'This tool already has water.')
   const cost=state.journey.garden.capacity*BigInt(settings(genesis,id).costBps)/10000n
   check(level>=cost,'The well needs more time to refill.')
   return [draw(id)]
@@ -40,10 +44,12 @@ export async function planField(ctx,action,{plot,crop,id}={}) {
   const g=state.journey?.garden, h=c.Homestead
   check(g && state.playing && state.account===account)
   if(action==='fill') {
-    const steps=await fill(ctx,id,true), spec=settings(genesis,id)
+    const steps=await fill(ctx,id), spec=settings(genesis,id)
     return {title:'Fill '+title(rows,id),summary:'Use '+spec.costBps/100+'% of the well for '+spec.uses+
       (spec.uses===1?' charge.':' charges.')+' Filling uses no durability.',steps}
   }
+  if(action==='fertilize')check(ctx.section==='fertilizer','Use fertilizer from your bag.')
+  else check(ctx.section==='plot'&&ctx.detail?.site==='farm'&&ctx.detail.plot===plot,'Visit the plot on your farm.')
   check(valid(plot,9))
   const p=g.plots[plot], place='plot '+(plot+1)
   const [bed,mature]=await h.inspect(account,plot)
@@ -89,10 +95,13 @@ export async function planField(ctx,action,{plot,crop,id}={}) {
       steps:[home('fertilize',plot)]}
   }
   check(action==='water' && bed.hydratedAt===p.hydratedAt && bed.watered===p.watered)
-  const steps=await fill(ctx,can,false)
-  const prefix=steps.length?'Fill the watering can using '+genesis.can.costBps/100+'% of the well. ':''
-  steps.push(home('water',plot))
-  return {title:'Water '+name,summary:prefix+'Use one charge on '+place+'. Tool wear applies.',steps}
+  const [held,uses]=await Promise.all([c.Items.balanceOf(account,can),c.Workshop.usesLeft(account,can)])
+  const why=waterRequirement(held,uses)
+  if(why)throw Object.assign(Error(why),{needsWateringCan:true})
+  return {title:'Water '+name,summary:'Use one watering can charge on '+place+'. Tool wear applies.',
+    steps:[home('water',plot)],
+    // The user may have sent the can or tended this plot elsewhere during review.
+    validate:async()=>{await planField(ctx,'water',{plot})}}
 }
 
 function el(parent,tag,text,cls) {
@@ -120,11 +129,12 @@ function meter(parent,value,max,label) {
   bar.max=Number(max)
   bar.value=Number(value)
   bar.setAttribute('aria-label',label)
+  return bar
 }
 const chargeText = n => n+' charge'+(n===1n?'':'s')
 
 export function renderField(host,ctx) {
-  const {state,genesis,rows,section,detail,send,open}=ctx
+  const {state,genesis,rows,section,detail,send}=ctx
   const g=state.journey?.garden
   host.replaceChildren()
   if (!g || !state.playing) return el(host,'p','Equip a character, house and farm to start growing crops.')
@@ -142,10 +152,17 @@ export function renderField(host,ctx) {
       const plan=await planField(ctx,action,params)
       if(host.contains(clicked || pane) && host.isConnected!==false) await send(plan)
       status.hidden=true
-    } catch(e) { status.textContent=e.message || 'Refresh your farm and try again.' }
+    } catch(e) {
+      if(e.needsWateringCan&&live()){
+        clicked.disabled=true
+        guidance.textContent=e.message
+        guidance.className='warn'
+        status.hidden=true
+      }else status.textContent=e.message || 'Refresh your farm and try again.'
+    }
     finally { busy=false }
   }
-  const workshop=parent=>button(parent,'Visit workshop',()=>open('workshop'))
+  const workshop=parent=>el(parent,'small','Get this tool from the Workshop in the Market.','warn')
   const stock=id=>tool(state,id), cost=id=>g.capacity*BigInt(settings(genesis,id).costBps)/10000n
   if(section==='well') {
     el(pane,'h3',percent(g.level,g.capacity)+' full')
@@ -198,40 +215,131 @@ export function renderField(host,ctx) {
     select.onchange()
     return
   }
-  const card=el(pane,'div',null,'tile'), row=el(card,'div',null,'row')
+  const card=el(pane,'div',null,'tile growing-plot'), row=el(card,'div',null,'row')
   picture(row,item(rows,4000+p.crop))
-  el(row,'h3',title(rows,4000+p.crop)+' · '+(p.dead?'Lost':p.mature?'Ready':p.percent+'% grown'))
-  meter(card,p.percent,100,'Crop growth')
-  if(p.dead || p.mature) {
-    el(card,'small',p.dead?'This crop did not survive. Clear the plot to plant again.':'Your crop is ready to gather.')
-    button(card,p.dead?'Clear plot':'Harvest',run('harvest',{plot}))
-    return
-  }
-  const t=stock(can), actions=el(card,'div',null,'actions')
-  if(!t.held) workshop(actions)
-  else {
-    const low=!t.uses && g.level<cost(can)
-    button(actions,t.uses?'Water plot':'Fill can & water',run('water',{plot}),low)
-    if(low) el(card,'small','The well needs about '+time(cost(can)-g.level)+' to refill.','warn')
-  }
-  button(actions,'Well',()=>open('well')).className='secondary'
-  const supplies=el(card,'div',null,'actions')
-  const info=el(card,'small',p.watered?'First watering complete. Water again as needed.':'First watering speeds up growth.')
-  // Read hydration and fertilizer details only for the selected crop.
-  const at={blockTag:state.blockTag}
-  Promise.all([ctx.c.Homestead.inspect(ctx.account,plot,at),ctx.c.Homestead.waterInterval(p.crop,at)])
-  .then(([[bed],interval])=>{
-    if(!host.contains(card)) return
-    const next=bed.hydratedAt+interval-state.tick
-    info.textContent+=next>0n?' Water within about '+time(next)+' if still growing.':' Water now to prevent further drought damage.'
-    if(bed.droughtDamaged) info.textContent+=' Drought has reduced the potential yield.'
-    if(bed.fertilized) el(supplies,'small','Fertilizer applied.')
-    else if(state.items[0]>0n) button(supplies,'Fertilize · '+state.items[0]+' in bag',run('fertilize',{plot}))
-    else {
-      el(supplies,'small','No fertilizer in your bag.')
-      const npc=state.npcs.find(n=>n.enabled && (Number(n.categories)&256) && (Number(n.actions)&4))
-      if(npc && !state.trade)
-        button(supplies,'Craft supplies',()=>open('craft',{npcId:Number(npc.id)})).className='secondary'
+  const name=title(rows,4000+p.crop), heading=el(row,'h3',name)
+  const stats=el(card,'div',null,'crop-stats')
+  const progress=el(stats,'strong','Checking crop progress…','growth-ticks')
+  const eta=el(stats,'b','','growth-eta')
+  const bar=meter(card,p.percent,100,'Crop growth')
+  const waterInfo=el(card,'div',null,'water-info')
+  const actions=el(card,'div',null,'actions')
+  let action,bed,rates,interval,checking=false,lastRead,settling=false
+  const live=()=>host.contains(card)&&host.isConnected!==false
+  const update=frame=>{
+    if(!live()||!bed||!rates||settling||frame.tick<bed.clock.lastBlock)return
+    const {progress:grown,total,remaining,minutes}=projectGrowth(bed,rates.epochBlock,rates.dayRate,rates.nightRate,frame.tick)
+    const n=Number(100n*grown/total)
+    heading.textContent=name+' · '+n+'% grown'
+    progress.textContent=number(grown)+' / '+number(total)+' growth ticks'
+    bar.max=Number(total)
+    bar.value=Number(grown)
+    if(!remaining){
+      eta.textContent='Checking harvest…'
+      action.disabled=true
+      if(!busy&&!checking)sync(frame)
+      return
     }
-  }).catch(()=>{info.textContent='Refresh this plot to check fertilizer and hydration.'})
+    eta.textContent='Matures in ~'+number(minutes)+' min'+(minutes>=60n?' ('+time(minutes*30n)+')':'')
+    const due=bed.hydratedAt+interval-frame.tick
+    const details=due<=0n?'Water now to avoid further damage.':
+      due>remaining?'Enough moisture until estimated maturity.':'Drought risk in '+time(due)+' without rain.'
+    moisture.textContent=(bed.droughtDamaged?'Drought has reduced the potential yield. ':'')+details
+    moisture.className=due<=0n||bed.droughtDamaged?'warn':'muted'
+    if(!checking&&!busy&&(frame.tick-lastRead>=15n||due===0n))sync(frame)
+  }
+  const moisture=el(waterInfo,'small','','muted')
+  const guidance=el(waterInfo,'p')
+  const number=x=>x.toLocaleString('en-US')
+  function terminal(dead,total,done){
+    settling=true
+    actions.replaceChildren()
+    waterInfo.replaceChildren()
+    heading.textContent=name+(dead?' · Lost':' · Mature')
+    progress.textContent=number(done)+' / '+number(total)+' growth ticks'
+    eta.textContent=dead?'Withered':'Ready to harvest'
+    bar.max=Number(total)
+    bar.value=Number(done)
+    if(dead)el(waterInfo,'small','Clear the plot to plant again.')
+    button(actions,dead?'Clear plot':'Harvest',run('harvest',{plot}))
+  }
+  async function sync(frame){
+    if(checking||busy||!live()||settling)return
+    checking=true
+    const at={blockTag:frame.blockTag}
+    try{
+      const {c,account}=ctx
+      const [[current,mature],held,uses,limit]=await Promise.all([
+        c.Homestead.inspect(account,plot,at),c.Items.balanceOf(account,can,at),
+        c.Workshop.usesLeft(account,can,at),interval??c.Homestead.waterInterval(p.crop,at),
+      ])
+      if(!live()||busy)return
+      if(!current.clock.duration||current.plantedAt!==p.plantedAt||current.crop!==BigInt(p.crop)||
+        !!(current.dead||current.weatherDead)!==p.dead||mature!==p.mature||
+        current.watered!==p.watered||current.hydratedAt!==p.hydratedAt){
+        if(action)action.disabled=true
+        eta.textContent='Updating crop…'
+        await ctx.refresh()
+        return
+      }
+      if(mature||p.dead)return terminal(p.dead,current.clock.duration,current.clock.progress/10000n)
+      const result=await readGrowth(c,account,current,at)
+      if(!live()||busy)return
+      bed=current
+      interval=limit
+      rates=result
+      lastRead=bed.clock.lastBlock
+      const reason=waterRequirement(held,uses)
+      guidance.textContent=reason||(chargeText(uses)+' left · '+(bed.watered?'First watering complete.':'First watering advances growth.'))
+      guidance.className=reason?'warn':''
+      if(!action)action=button(actions,'Water plot',run('water',{plot}),true)
+      action.disabled=!!reason
+      status.hidden=true
+      update(state.live||state)
+    }catch{
+      if(!live())return
+      if(action)action.disabled=true
+      eta.textContent='Unable to check maturity'
+      progress.textContent='Growth unavailable'
+      status.hidden=false
+      status.textContent='Could not read this plot. Close and reopen it to retry.'
+      rates=null
+      lastRead=frame.tick
+    }finally{checking=false}
+  }
+  ctx.onClock?.(frame=>{
+    if(rates)update(frame)
+    else if(lastRead!=null&&frame.tick-lastRead>=5n)sync(frame)
+  })
+  void sync(state.live||state)
+}
+
+// Fertilizer stays usable from inventory without adding a second care action
+// or a shortcut to the Workshop to an occupied plot.
+export function renderFertilizer(host,ctx){
+  const {state,rows}=ctx
+  const plots=state.journey.garden.plots
+  const list=el(host,'div',null,'stack')
+  const status=el(list,'small','Choose a growing crop. Each crop can receive fertilizer once.')
+  const grid=el(list,'div',null,'grid')
+  let busy=false
+  plots.forEach((p,plot)=>{
+    if(!p.used||p.dead||p.mature)return
+    const b=button(grid,'Plot '+(plot+1)+' · '+title(rows,4000+p.crop),async()=>{
+      if(busy||b.disabled)return
+      busy=true
+      try{
+        const tx=await planField(ctx,'fertilize',{plot})
+        if(host.isConnected)await ctx.send(tx)
+      }catch(e){status.textContent=e.message||'Refresh your bag.'}
+      finally{busy=false}
+    },true)
+    ctx.c.Homestead.inspect(ctx.account,plot).then(([bed,mature])=>{
+      if(!host.contains(b))return
+      const ready=!bed.dead&&!bed.weatherDead&&!mature&&bed.clock.duration&&bed.plantedAt===p.plantedAt
+      if(bed.fertilized)b.textContent+=' · Applied'
+      b.disabled=!ready||bed.fertilized
+    }).catch(()=>{b.textContent+=' · Unavailable'})
+  })
+  if(!grid.childElementCount)status.textContent='No crops are growing.'
 }
