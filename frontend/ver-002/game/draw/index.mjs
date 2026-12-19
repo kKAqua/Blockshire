@@ -1,7 +1,8 @@
-import { paint } from './foil.mjs'
-import { wheel } from './wheel.mjs'
+import {albumTraits} from '../album.mjs?v=studio3'
+import { paint } from './foil.mjs?v=studio3'
+import { wheel } from './wheel.mjs?v=studio3'
 import {pools, cardFor, view, drawOp, equipOp, batchFor, revealKey} from './pools.mjs'
-import {shell, sleeve, heading, booster, deal, front, icon, action, escapeText} from './markup.mjs'
+import {shell, sleeve, heading, booster, deal, front, icon, action, escapeText} from './markup.mjs?v=studio3'
 import { soundBank, sparkles, tilt, flatten } from './effects.mjs'
 
 const prefs='blockshire:pack-ui:v1:'
@@ -11,7 +12,7 @@ function read(key,fallback){
 function write(key,value){
   try{localStorage.setItem(prefs+key,JSON.stringify(value))}catch{ /* storage is optional */ }
 }
-const css=new URL('./pack.css',import.meta.url).href
+const css=new URL('./pack.css?v=studio3',import.meta.url).href
 
 const active = new WeakMap()
 
@@ -35,11 +36,11 @@ function gallery(host,opts) {
   const mount=document.createElement('div'), root=mount.attachShadow({mode:'open'})
   host.replaceChildren(mount)
   let pool=null,stopWheel,card,busy=false,waiting=false,lastLobby=''
-  const revealed=new Set(),metadata=new Map()
+  const revealed=new Set(), tagJobs=new WeakMap()
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   const controller=new AbortController(), timeouts=new Set()
   let disposed=false, revision=0, phase, flipped=false, drag
-  let audio=read('audio',true), day=read('day-v3',false)
+  let audio=read('audio',false), day=read('day-v3',false)
   const sounds=soundBank(audio)
   const $=s=>root.querySelector(s)
   const op=name=>$('[data-op="'+name+'"]')
@@ -94,66 +95,91 @@ function gallery(host,opts) {
     e.relayReady?'Your result is ready for delivery.':
     e.stale?'Delivery is delayed. Your pack is saved.':'Drawing your card. You can choose another pack.'
 
+  const total=pools.reduce((sum,p)=>sum+p.count,0)
+  const albumCount=()=>holdings().length+' / '+total
+  const settings=()=>opts.project?.scenes?.find(s=>s.kind==='draw')?.settings
+  function applyDesign(){
+    const cfg=settings()||{}, image=cfg.background&&opts.art?.[cfg.background]
+    scene.classList.toggle('custom-land',!!image)
+    stage.style.setProperty('--valley',image?'url("'+image+'")':'none')
+    const sec=Number(cfg.reveal)
+    stage.style.setProperty('--reveal',(Number.isFinite(sec)?Math.min(8,Math.max(0,sec)):.65)+'s')
+    stopWheel?.update?.()
+  }
+  function menu(){
+    album.dataset.page='menu'
+    album.setAttribute('aria-label','BlockShire menu')
+    album.innerHTML='<div class="album-head"><h2>BlockShire</h2>'+
+      '<button class="control" data-op="dismiss" aria-label="Close menu">'+icon('close')+'</button></div>'+
+      '<p>'+escapeText(account)+'</p><div class="menu-choices">'+
+      (opts.onExit?'<button class="control" data-op="exit">Back to game</button>':'')+
+      (opts.openProfile?'<button class="control" data-op="profile">Account</button>':'')+
+      (opts.openMarket?'<button class="control" data-op="market">Player market</button>':'')+
+      (opts.refresh?'<button class="control" data-op="refresh">Refresh</button>':'')+'</div>'
+    album.showModal()
+  }
   function showAlbum(){
     const list=holdings()
-    album.innerHTML='<div class="album-head">'+icon('book')+'<h2>My cards</h2><b>'+list.length+'</b>'+
-      '<button class="control" data-op="dismiss" aria-label="Close wallet cards">'+icon('close')+'</button></div>'+
-      '<p>'+(list.length?'Choose a card to inspect or equip.':'Your cards will appear here after minting.')+'</p><div class="collection">'+
-      list.map(({e,id,wrapped})=>{
-        const c=getCard(e.pool,id),equipped=e.equipped===id
-        return '<button data-op="view" data-kind="'+e.pool+'" data-id="'+id+'" class="'+(equipped?'selected':'')+'">'+
-          (wrapped?'<span class="wrapped">?</span>':'<img src="'+escapeText(c.url)+'" alt="">')+
-          '<small>'+(wrapped?'Open '+c.category:escapeText(c.name)+(equipped?' · Equipped':''))+'</small></button>'
-      }).join('')+'</div>'
+    album.dataset.page='cards'
+    album.setAttribute('aria-label','Genesis album')
+    album.innerHTML='<div class="album-head">'+icon('book')+'<h2>Genesis album</h2><b>'+albumCount()+'</b>'+
+      '<button class="control" data-op="dismiss" aria-label="Close album">'+icon('close')+'</button></div>'+
+      '<p>Inspect any design. Pick a card you own to open or equip it.</p><div class="collection">'+
+      pools.flatMap(({kind,count})=>Array.from({length:count},(_,i)=>{
+        const id=BigInt(i),c=getCard(kind,id)
+        const held=list.find(item=>item.e.pool===kind&&item.id===id)
+        const state=!held?'Locked':held.wrapped?'Open pack':held.e.equipped===id?'Equipped':'Owned'
+        return '<button data-op="view" data-kind="'+kind+'" data-id="'+id+'" class="'+(held?'owned':'locked')+'">'+
+          '<img src="'+escapeText(c.url)+'" alt=""><small>'+escapeText(c.name)+'</small><small>'+state+'</small></button>'
+      })).join('')+'</div>'
     if(!album.open)album.showModal()
   }
 
-  // Prefer published Studio traits. Supplement missing display metadata from
-  // the same deployment only. Fetching art never controls minting or equipment.
-  async function tags(el,c,detail=false){
-    let traits=c.traits
-    if(!traits.length&&c.metadata){
-      try{
-        const url=new URL(c.metadata,document.baseURI)
-        if(url.origin===location.origin){
-          if(!metadata.has(url.href))metadata.set(url.href,
-            fetch(url,{signal:controller.signal,mode:'same-origin'}).then(r=>r.ok?r.json():null)
-              .then(v=>(v?.attributes??[]).filter(t=>t?.trait_type&&t.value!=null).map(t=>[t.trait_type,String(t.value)])))
-          traits=await metadata.get(url.href)
+  // Use the same metadata loader as the in-game collection. Render Studio
+  // attributes first and merge the deployment fields as soon as they arrive.
+  async function tags(el,c){
+    const job={}
+    tagJobs.set(el,job)
+    const key=document.createElement('div'),name=document.createElement('h2')
+    key.className='asset-key'
+    key.textContent='Genesis '+c.category+' · #'+String(c.id).padStart(3,'0')
+    name.textContent=c.name
+    const rows=document.createElement('dl')
+    el.replaceChildren(key,name,rows)
+    function list(traits){
+      rows.replaceChildren()
+      for(const [label,value] of traits){
+        const dt=document.createElement('dt'),dd=document.createElement('dd')
+        dt.textContent=label
+        dd.textContent=String(value)
+        if(/^#[0-9a-f]{6}$/i.test(String(value))){
+          dd.className='color-value'
+          dd.style.setProperty('--tint',value)
         }
-      }catch{/* Card art is available without metadata. */}
+        rows.append(dt,dd)
+      }
     }
-    if(!disposed&&el.isConnected)showTags(el,traits,detail)
-  }
-  function showTags(el,traits,detail=false){
-    if(!traits.length){
-      el.textContent='No traits listed'
-      return
-    }
-    el.replaceChildren()
-    const limit=detail?traits.length:Math.min(traits.length,5)
-    for(const [label,value] of traits.slice(0,limit)){
-      const chip=document.createElement('span'),key=document.createElement('small'),val=document.createElement('b')
-      key.textContent=label
-      val.textContent=value
-      chip.className='tag'
-      chip.title=label+' · '+value
-      chip.append(key,val)
-      el.append(chip)
-    }
-    if(limit<traits.length){
-      const more=document.createElement('span')
-      more.className='tag'
-      more.textContent='+'+(traits.length-limit)
-      el.append(more)
+    if(!el.isConnected)return
+    list(c.traits)
+    el.scrollTop=0
+    if(c.metadata||c.kind!==0){
+      let failed=false
+      const data=await albumTraits(c,()=>{failed=true})
+      if(disposed||!el.isConnected||tagJobs.get(el)!==job)return
+      list(data)
+      if(failed){
+        const warning=document.createElement('p')
+        warning.textContent='Some attributes could not load. Reopen the card to retry.'
+        el.append(warning)
+      }
     }
   }
   function enlarge(card){
     zoom.innerHTML='<button class="control" data-op="dismiss" aria-label="Close card">'+icon('close')+'</button>'+
       '<div class="bigcard k'+card.kind+'"><div class="tiltable">'+front(card)+'</div></div>'+
-      '<div class="tags k'+card.kind+'" aria-live="polite"></div><p>Move or drag to tilt the card</p>'
+      '<section class="tags" aria-label="Card attributes" tabindex="0"></section>'
     zoom.showModal()
-    tags(zoom.querySelector('.tags'),card,true)
+    tags(zoom.querySelector('.tags'),card)
   }
   function setPhase(name){
     phase=scene.dataset.phase=name
@@ -178,12 +204,13 @@ function gallery(host,opts) {
       const e=entry(kind),v=describe(e)
       const c=v.featured!=null?getCard(kind,v.featured):null
       const name=pools[kind].name
+      const status=v.operation?.action==='draw'?pools[kind].count+' designs':v.status
       const label=name+', '+v.status+(c?', '+c.name:'')
       const art=c?'<span class="collected k'+kind+'">'+front(c)+'</span>':sleeve(kind)
       return '<button class="pool'+(c?' opened':e.state>=2?' saved':'')+'" data-op="pool" data-kind="'+kind+
         '" aria-label="'+escapeText(label)+'"'+(v.disabled?' disabled':'')+'>'+
         '<span class="display">'+art+'</span><span class="pool-label">'+name+'</span>'+
-        '<span class="varieties">'+v.status+'</span></button>'
+        '<span class="varieties">'+status+'</span></button>'
     }).join('')
   }
   function lobby(force=false){
@@ -199,19 +226,19 @@ function gallery(host,opts) {
     lastLobby=nextKey
     reset('lobby')
     scene.classList.toggle('complete',complete)
-    $('.heading').innerHTML=heading(complete?'Your homestead':'Choose a collection',opened)
+    $('.heading').innerHTML=heading(complete?'Your Homestead':'Choose a Collection',opened)
     main.innerHTML='<div class="pools">'+data+'</div>'
     paint(main)
-    let text='Choose a pack from each collection.'
-    if(missing)text=missing.e.state===1?'Draws are paused.':'Equip a replacement from My cards to play.'
+    let text=opened?'Choose a remaining collection':'Open one pack from each collection'
+    if(missing)text=missing.e.state===1?'Draws are paused.':'Trade for missing cards in the player market.'
     else if(pending)text=pendingText(pending.e)
     else if(complete)text=ready?'Your homestead is ready.':'Select a card to inspect or equip it.'
     else if(list.some(({v})=>v.canOpen&&v.operation?.action!=='draw'))text='Choose a pack to reveal your card.'
-    else if(many[0]?.action==='draw')text='Draw together or choose one collection. Gas applies.'
     if(ready)actions.innerHTML=action('visit','Enter game')
     else if(many.length)actions.innerHTML=action('batch',(many[0].action==='draw'?'Draw ':'Equip ')+many.length+(many[0].action==='draw'?' packs':' cards'))
     else if(pending&&opts.refresh)actions.innerHTML=action('refresh','Check delivery')
-    hint.textContent=text
+    if(missing&&opts.openMarket)actions.innerHTML+='<button class="go-back" data-op="market">Player market</button>'
+    hint.innerHTML=icon('hand')+'<span>'+escapeText(text)+'</span>'
     spoken.textContent=opened+' of '+pools.length+' collections opened. '+text
     if(focus!=null)main.querySelector('[data-kind="'+focus+'"]')?.focus({preventScroll:true})
   }
@@ -239,7 +266,7 @@ function gallery(host,opts) {
     $('.heading').innerHTML=heading(pools[kind].name,count())
     hint.innerHTML=icon('swipe')+'<span>Swipe to rotate. Tap a pack to select it.</span>'
     spoken.textContent=pools[kind].name+'. Use the left and right arrow keys to pick a pack, then press Enter.'
-    stopWheel=wheel({main,pool,actions,reduced,tick:sounds.tick,blocked:()=>album.open||zoom.open,
+    stopWheel=wheel({main,pool,actions,reduced,settings,tick:sounds.tick,blocked:()=>album.open||zoom.open||!!document.querySelector?.('dialog[open]'),
       select:from=>{
         if(phase!=='wheel')return
         sounds.ready();sounds.pick()
@@ -395,7 +422,7 @@ function gallery(host,opts) {
     flipped=true
     slot.querySelector('.result').innerHTML=front(card)
     slot.classList.add('shown')
-    tags(slot.querySelector('.tags'),card)
+    tags(main.querySelector('.tags'),card)
     slot.setAttribute('aria-label','Inspect '+card.name)
     if(!viewOnly){
       sounds.flip(card.kind)
@@ -464,8 +491,10 @@ function gallery(host,opts) {
 
   function sync(next,force=false){
     opts=next
-    op('album').querySelector('b').textContent=String(holdings().length)
-    if(album.open)showAlbum()
+    applyDesign()
+    op('album').querySelector('b').textContent=albumCount()
+    op('album').setAttribute('aria-label','Album '+albumCount())
+    if(album.open&&album.dataset.page==='cards')showAlbum()
     if(busy)return
     if(!phase||phase==='lobby')lobby(force)
     else if(phase==='sealed')sealed()
@@ -477,7 +506,7 @@ function gallery(host,opts) {
         const slot=op('flip')
         slot.querySelector('.result').innerHTML=front(card)
         slot.setAttribute('aria-label','Inspect '+card.name)
-        tags(slot.querySelector('.tags'),card)
+        tags(main.querySelector('.tags'),card)
       }
       cardActions()
     }
@@ -499,13 +528,23 @@ function gallery(host,opts) {
       case 'back':back();break
       case 'visit':if(opts.state.playing)opts.onEnter?.();break
       case 'batch':submit(batch());break
-      case 'refresh':refresh();break
+      case 'menu':menu();break
+      case 'exit':album.close();opts.onExit?.();break
+      case 'market':album.close();opts.openMarket?.();break
+      case 'profile':album.close();opts.openProfile?.();break
+      case 'refresh':album.close();refresh();break
       case 'equip':if(flipped&&card)submit([currentAction()]);break
       case 'album':showAlbum();break
       case 'view':{
         const kind=Number(b.dataset.kind)
         const owned=holdings().find(d=>d.e.pool===kind&&String(d.id)===id)
-        if(!owned)return
+        if(!owned||phase==='opening'){
+          if(/^\d{1,2}$/.test(id)){
+            const selected=getCard(kind,BigInt(id))
+            if(selected)enlarge(selected)
+          }
+          break
+        }
         album.close()
         if(owned.wrapped)spin(kind)
         else inspect(kind,owned.id)
@@ -516,7 +555,7 @@ function gallery(host,opts) {
   }
   on(root,'click',interact)
   on(window,'keydown',e=>{
-    if(e.key==='Escape'&&!album.open&&!zoom.open&&!e.repeat)back()
+    if(e.key==='Escape'&&!document.querySelector?.('dialog[open]')&&!album.open&&!zoom.open&&!e.repeat)back()
   })
   for(const d of [album,zoom])on(d,'click',e=>{
     if(e.target!==d)return
@@ -533,8 +572,6 @@ function gallery(host,opts) {
       if(box&&!box.contains(e.relatedTarget))flatten(box)
     })
   }
-  $('.sky').innerHTML=Array.from({length:52},(_,i)=>
-    '<i class="spark" style="left:'+(i*37%99)+'%;top:'+(i*73%94)+'%;--n:'+(3+i%5*2)+'px;animation-delay:-'+(i%17)*.32+'s"></i>').join('')
   updatePrefs()
   sync(opts)
   return {account,mount,sync,dispose}
