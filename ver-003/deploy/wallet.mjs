@@ -10,8 +10,8 @@ const digest = text => sha256(toUtf8Bytes(text)).slice(2)
 // On recovery, only include the transactions still awaiting signatures.
 const gasThousands = {
   RoundFactory:10500,RoundRandomness:10000,Genesis:16500,
-  prepareGenesis:2000,finalizeGenesis:10000,Homestead:13500,linkHomestead:250,Wildlife:13000,
-  linkWildlife:250,bind:250,Marketplace:5500,MintController:14000,bindEconomy:3250,
+  prepareGenesis:2000,finalizeGenesis:10000,Homestead:14500,linkHomestead:250,Wildlife:13500,
+  linkWildlife:250,bind:250,Marketplace:5500,MintController:15000,bindEconomy:3500,
   configureRound:250,fund:250,'open MockUSDC':250,'open MockUSDT':250
 }
 export function remainingGas(confirmed) {
@@ -25,7 +25,7 @@ export function unpack(plan, abiText) {
   check(plan.abiSha256 === digest(abiText), 'ABI file checksum mismatch')
   check(plan.buildSha256 === digest(JSON.stringify(Object.entries(plan.bytecode))), 'Bytecode checksum mismatch')
   const abi = JSON.parse(abiText)
-  checkReleaseInterface(plan.tag,abi.Workshop,abi.Wildlife)
+  checkReleaseInterface(plan.tag,abi)
   return Object.fromEntries(Object.entries(plan.bytecode).map(([k,object]) => [k,{abi:abi[k],bytecode:{object}}]))
 }
 

@@ -1,0 +1,63 @@
+import { getAddress, ZeroAddress, sha256, toUtf8Bytes, parseEther } from '../ethers.min.js'
+import { check, checkDeploymentTag, publicCreations, files, releaseTag, genesisInput, roundSpeed, fundingPlan, publicActions } from '../deploy-core.mjs'
+import { validatePlan } from '../model.mjs'
+import { unpack } from './wallet.mjs'
+
+// Resolve only the fixed public artifact names. Neither a user nor a downloaded
+// configuration can supply URLs, target addresses, method names or transaction data.
+export async function decodeKit(release, data, readArtifact) {
+  check(release.tag===releaseTag && Object.keys(release.contracts).length===Object.keys(publicCreations).length,
+    '构建版本或合约数量不符')
+  const expectedNames=[...Object.keys(files),'Wrapper']
+  check(JSON.stringify(Object.keys(data.abi))===JSON.stringify(expectedNames),'接口列表不符')
+  const abiText=JSON.stringify(data.abi,null,2)+'\n'
+  check(sha256(toUtf8Bytes(abiText)).slice(2)===release.abiSha256,'接口文件与候选版本不符')
+  const base=genesisInput(data.abi.GenesisPlan,data.plan)
+  const original=genesisInput(data.abi.GenesisPlan,data.original)
+  check(base.genesisDigest===release.genesisDigest && original.genesisDigest===release.originalDigest,
+    '初始配置不符')
+  const bytecode=Object.fromEntries(expectedNames.map(name=>[name,'0x']))
+  await Promise.all(Object.entries(publicCreations).map(async ([name,[source,contract]])=>{
+    const entry=release.contracts[name]
+    check(entry?.source===source && entry.contract===contract,'合约来源不符 '+name)
+    const text=await readArtifact(contract)
+    check(sha256(toUtf8Bytes(text))===entry.sha256,'合约摘要不符 '+name)
+    const a=JSON.parse(text)
+    check(a.sourceName===source && a.contractName===contract && /^0x(?:[0-9a-f]{2})+$/.test(a.bytecode)
+      && a.bytecode.length<=98306 && a.compiler.startsWith('0.8.30+') && a.evmVersion==='cancun'
+      && a.viaIR===true && a.optimizer.enabled===true && a.optimizer.runs===1,'编译参数不符 '+name)
+    bytecode[name]=a.bytecode
+  }))
+  const plan={...base,schema:1,chainId:84532,profile:'sepolia',tag:releaseTag,speed:10,
+    randomness:'chainlink-v2.5-native',buildSha256:release.buildSha256,abiSha256:release.abiSha256,
+    abiPath:releaseTag+'/abi.json',bytecode}
+  return {plan,abiText,original:data.original,artifacts:unpack(plan,abiText)}
+}
+export function checkedDigest(kit, genesis){
+  validatePlan(genesis,kit.plan.genesis)
+  return genesisInput(kit.artifacts.GenesisPlan.abi,genesis).genesisDigest
+}
+export function bindPlan(kit, account, preset, speed) {
+  check(roundSpeed(speed)===10, '本轮锁定 10×，每个游戏日约 3 分钟')
+  const deployer=getAddress(account)
+  check(deployer!==ZeroAddress,'不能使用零地址')
+  check(['dashboard','original','toolbox','resume'].includes(preset),'未知配置')
+  const genesis=preset==='dashboard' ? kit.plan.genesis : kit[preset]
+  const genesisDigest=checkedDigest(kit,genesis)
+  return {...kit.plan,deployer,speed:roundSpeed(speed),genesis,genesisDigest}
+}
+export function checkPrior(m,plan,kit){
+  checkDeploymentTag(m.tag)
+  for(const k of ['schema','profile','chainId','tag','deployer','genesisDigest','speed','buildSha256','abiSha256','randomness'])check(m[k]===plan[k],'进度不匹配 · '+k)
+  check(checkedDigest(kit,m.genesis)===plan.genesisDigest,'进度中的 Genesis 配置与原摘要不符')
+  check(Array.isArray(m.receipts) && m.receipts.length>=1 && m.receipts.length<=publicActions.length &&
+    m.receipts.every((r,i)=>r.action===publicActions[i] && /^0x[0-9a-f]{64}$/.test(r.hash)), '交易进度格式有误')
+  check(BigInt(m.budgetWei)<=parseEther('0.01'),'随机数预算超过上限')
+  fundingPlan(BigInt(m.budgetWei),BigInt(m.maxFeeWei))
+  return m
+}
+export function fees(budget,cap){
+  const total=parseEther(budget),single=parseEther(cap)
+  check(total>0n && total<=parseEther('0.01') && single>0n && single<=total,'单次上限应为正数且不高于预算，预算最多 0.01 测试 ETH。')
+  return {total,single,...fundingPlan(total,single)}
+}

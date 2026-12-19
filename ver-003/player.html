@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>BlockShire · Ver. 003 RC3 实测入口</title>
+  <title>BlockShire · Ver. 003 RC4 实测入口</title>
   <style>
     :root { color-scheme: light; font: 16px/1.65 system-ui, sans-serif; color: #163d32; background: #f4f6f4 }
     body { display: grid; min-height: 100svh; place-items: center; margin: 0 }
@@ -16,14 +16,14 @@
 </head>
 <body>
   <main>
-    <small>BlockShire · Ver. 003 RC3</small>
+    <small>BlockShire · Ver. 003 RC4</small>
     <h1>玩家实测入口</h1>
     <p id="status" role="status">正在检查本版本的部署记录与游戏文件…</p>
     <a href="./">返回管理台</a>
     <noscript>请启用 JavaScript 以检查部署状态。</noscript>
   </main>
   <script type="module">
-    import { publicRound } from './round-link.mjs?v=v3rc3'
+    import { publicRound } from './round-link.mjs?v=v3rc4'
     const options = {mode:'same-origin',credentials:'omit',redirect:'error',cache:'no-store'}
     try {
       const response = await fetch('./manifest.json',options)
@@ -34,7 +34,7 @@
       if (!game.ok || !game.headers.get('content-type')?.includes('text/html')) throw Error()
       location.replace('./play/')
     } catch {
-      document.querySelector('#status').textContent = '尚未找到完整的 Ver. 003 RC3 部署记录与游戏文件。请在绑定新合约并发布客户端后再进入。'
+      document.querySelector('#status').textContent = '尚未找到完整的 Ver. 003 RC4 部署记录与游戏文件。请在绑定新合约并发布客户端后再进入。'
     }
   </script>
 </body>

@@ -1,0 +1,67 @@
+{
+  "name": "Sickle",
+  "description": "BlockShire · Sickle · 镰刀",
+  "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/work/ver-003/gameplay/nft/ver-003/icons/7006.svg",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": "Genesis"
+    },
+    {
+      "trait_type": "Generation ID",
+      "value": 1
+    },
+    {
+      "trait_type": "Design ID",
+      "value": "7006"
+    },
+    {
+      "trait_type": "Category",
+      "value": "Sickle"
+    },
+    {
+      "trait_type": "Variant",
+      "value": "0"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    },
+    {
+      "trait_type": "Mint route",
+      "value": "Tool claim"
+    },
+    {
+      "trait_type": "Effect",
+      "value": "None"
+    },
+    {
+      "trait_type": "Bonus (bps)",
+      "value": 0
+    },
+    {
+      "trait_type": "Condition",
+      "value": "Harvest mature crops"
+    },
+    {
+      "trait_type": "Durability",
+      "value": 100
+    },
+    {
+      "trait_type": "At zero durability",
+      "value": "Burned"
+    },
+    {
+      "trait_type": "Free claims per wallet",
+      "value": 1
+    },
+    {
+      "trait_type": "Wear per harvested plot",
+      "value": 1
+    },
+    {
+      "trait_type": "Clear dead crops",
+      "value": "No tool required"
+    }
+  ]
+}

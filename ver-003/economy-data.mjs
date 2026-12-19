@@ -4,6 +4,8 @@ function prices(values) {
   return Object.freeze(values.map(buyback => Object.freeze({ buyback, sale: 2 * buyback })))
 }
 
+// Watering-can units per plot, ordered by seed ID 3000 through 3015.
+export const cropWater = Object.freeze([1, 1, 2, 2, 2, 3, 2, 1, 2, 3, 3, 3, 2, 3, 2, 2])
 export const cropPrices = prices([4, 6, 7, 9, 8, 25, 11, 5, 9, 18, 42, 26, 8, 20, 37, 34])
 export const productPrices = prices([10, 37, 21, 26, 11, 27, 33, 33, 30, 39, 46])
 export const sickle = Object.freeze({ id: 7006, category: 15, durability: 100 })
