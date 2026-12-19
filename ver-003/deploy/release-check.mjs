@@ -1,7 +1,7 @@
 import { getAddress, ZeroAddress, sha256, toUtf8Bytes, parseEther } from '../ethers.min.js'
-import { check, checkDeploymentTag, publicCreations, files, releaseTag, genesisInput, roundSpeed, fundingPlan, publicActions } from '../deploy-core.mjs?v=4a7915c0c3c0a49b'
-import { validatePlan } from '../model.mjs?v=4a7915c0c3c0a49b'
-import { unpack } from './wallet.mjs?v=4a7915c0c3c0a49b'
+import { check, checkDeploymentTag, publicCreations, files, releaseTag, genesisInput, roundSpeed, fundingPlan, publicActions } from '../deploy-core.mjs?v=4a7915c0c3c0a49b-3ca5ee1a39de'
+import { validatePlan } from '../model.mjs?v=4a7915c0c3c0a49b-3ca5ee1a39de'
+import { unpack } from './wallet.mjs?v=4a7915c0c3c0a49b-3ca5ee1a39de'
 
 // Resolve only the fixed public artifact names. Neither a user nor a downloaded
 // configuration can supply URLs, target addresses, method names or transaction data.
