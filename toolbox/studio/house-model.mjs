@@ -4,13 +4,25 @@ export const layer=(id,name,fit='contain')=>({id,name,fit,x:0,y:0,zoom:100,opaci
 export function openDesign(item,store){
   const current=store.get(item.key)
   const traits=store.designTraits(item)
-  const attrs=traits.filter(t=>!['Rooms','Floors','Background Color'].includes(t.trait_type))
+  const pet=item.collection==='Wildlife'
+  const attrs=traits.filter(t=>t.trait_type!=='Background Color'&&(pet||!['Rooms','Floors'].includes(t.trait_type)))
   const get=k=>traits.find(t=>t.trait_type===k)?.value??store.designTraits(current).find(t=>t.trait_type===k)?.value
   const composition=item.composition||{version:1,size,background:get('Background Color')||'#24304a',layers:[layer('source','Original art','contain')]}
   // Legacy drafts held a replacement .image. Only a layered record has a distinct source.
   const art={source:item.composition?item.assets?.source||item.image:item.image}
+  if(pet){
+    for(const view of ['front','side','back'])art[view]=item.assets?.[view]||current.assets[view]
+    for(const face of ['front','side','back'])for(const action of ['idle','walk']){
+      const k=face+'-'+action
+      if(item.assets?.[k])art[k]=item.assets[k]
+    }
+    if(!item.composition){
+      composition.layers[0].zoom=68
+      composition.background=get('Background Color')||['#254842','#23435d','#3d3f68'][Math.floor((item.id-1)/5)]
+    }
+  }
   for(const l of composition.layers)if(l.id!=='source')art[l.id]=item.assets[l.id]
-  return structuredClone({name:item.name,nameZh:item.nameZh||item.name,description:item.metadata.description||'',
+  return structuredClone({...(pet?{pet:true}:{}),name:item.name,nameZh:item.nameZh||item.name,description:item.metadata.description||'',
     rooms:get('Rooms'),floors:get('Floors'),attrs,composition,art})
 }
 function text(s,max,what){
@@ -24,12 +36,13 @@ function whole(v,what){
 }
 export function validate(d,store){
   const name=text(d.name,48,'name'),nameZh=text(d.nameZh,48,'local name')
-  const rooms=whole(d.rooms,'Rooms'),floors=whole(d.floors,'Floors')
+  if(d.pet&&!['front','side','back'].every(k=>d.art[k]))throw Error('All three pet views are required.')
   const {layers,background}=d.composition
   if(!/^#[\da-f]{6}$/i.test(background))throw Error('Choose a valid background color.')
   if(!layers.some(l=>l.visible&&l.opacity>0))throw Error('Show a layer before finalizing.')
   if(!d.art.source||!layers.every(l=>d.art[l.id]))throw Error('A layer is missing.')
-  const attrs=[{trait_type:'Rooms',value:rooms},{trait_type:'Floors',value:floors},{trait_type:'Background Color',value:background}]
+  const attrs=d.pet?[]:[{trait_type:'Rooms',value:whole(d.rooms,'Rooms')},{trait_type:'Floors',value:whole(d.floors,'Floors')}]
+  attrs.push({trait_type:'Background Color',value:background})
   const names=new Set(attrs.map(t=>store.traitId(t.trait_type)))
   for(const row of d.attrs){
     const trait_type=text(row.trait_type,48,'attribute name'),key=store.traitId(trait_type)

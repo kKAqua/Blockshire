@@ -1,0 +1,32 @@
+.petMode #habitat{width:100%;padding:7px 10px;color:var(--paper);margin-bottom:8px;background:#232742;font:inherit;border:1px solid #525476;cursor:pointer}
+.petMode option{background:#232742}
+.petMode .hHouses{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding-top:8px}
+.petMode .hHouses button{grid-template-columns:1fr;place-items:center;padding:6px 2px;gap:4px}
+.petMode .hHouses img{width:min(44px,100%)}
+.petMode .hStage{width:min(100%,max(275px,44svh))}
+.petMode #petViews{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#houseMain #petViews button{padding:6px;min-height:54px;height:auto;font-size:16px;flex-wrap:wrap}
+#petViews img{width:40px;height:40px;object-fit:contain;image-rendering:pixelated}
+@media(max-height:820px){.petMode .hPreview{position:relative;top:0}}
+
+.petMode .hTabs{grid-template-columns:.83fr 1.25fr 1fr;gap:6px}
+.petMode #houseMain .hTabs button{padding:0 3px}
+.petMode .hTabs [data-icon]{display:none}
+#motionPane[hidden]{display:none}
+#poseGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 9px;margin:8px 0 15px}
+.poseLabel,.motionRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.poseLabel{grid-column:1/-1;font-size:15px;margin-top:3px}
+.poseLabel strong,#poseDialog strong{color:var(--gold);font-weight:500;font-size:18px}
+.poseLabel output,#poseDialog button{margin-left:auto}
+.petMode #houseMain .pose{position:relative;display:grid;place-items:center;border:2px solid #57516a;box-shadow:0 2px #151323,inset 0 2px #fff7df;background:#ede7d8;border-radius:4px;color:#544054;width:100%;height:auto;padding:2px 0 4px;cursor:zoom-in;line-height:1;font-size:15px}
+.petMode #houseMain .pose:hover{border-color:var(--gold);background:#fff6e3}
+#motionPane canvas{display:block;image-rendering:pixelated;aspect-ratio:1;width:min(100%,138px,15svh);height:auto}
+#motionPane select{width:auto;font-size:15px;height:34px;padding:3px 6px}
+.motionHelp{margin-top:8px;font-size:14px;color:var(--lilac)}
+#poseDialog{padding:15px;background:#25263d;border:2px solid #cc9c6d;border-radius:5px;width:auto;max-width:95vw}
+#poseDialog::backdrop{background:#0c0d20c7}
+#poseDialog canvas{width:min(480px,78vw,68svh);background:#ede7d8;margin:12px auto 0}
+@media(max-width:790px){.petMode .hStage{width:min(52vw,32svh)}.petMode .hPreview{position:relative;top:auto}.petMode #houseMain .hTabs button{font-size:14px}.motionRow{gap:5px}}
+
+#zoomStep{margin-left:auto;color:var(--gold)}
+@media(max-width:790px){.petMode #houseMain:has(#motionPane:not([hidden])) .hPreview{display:flex;flex-direction:column}.petMode #houseMain:has(#motionPane:not([hidden])) #habitat{order:-2}.petMode #houseMain:has(#motionPane:not([hidden])) .hHouses{order:-1;margin-bottom:10px}.petMode #houseMain:has(#motionPane:not([hidden])) .hStage{width:min(36vw,24svh)}}

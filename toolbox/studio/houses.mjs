@@ -1,9 +1,12 @@
 import {decorate} from './icons.mjs'
 import {effects,tools} from './linked.mjs?v=house-01'
 import {view,dialogBody} from './house-view.mjs?v=house-01'
-import {openDesign,packageDesign,validate,render,layer,clamp,size} from './house-model.mjs?v=house-01'
+import {openDesign,packageDesign,validate,render,layer,clamp,size} from './house-model.mjs?v=wild1'
 
 const bs=window.BS,$=id=>document.getElementById(id)
+const collection=$('studioType').value,pet=collection==='Wildlife'
+const label=pet?'Pet':'House',slug=label.toLowerCase()
+const code=id=>'M'+String(id).padStart(3,'0')
 const main=document.querySelector('main'),library=$('assets')
 const node=(type,text)=>{const el=document.createElement(type);if(text!=null)el.textContent=text;return el}
 const press=(el,on)=>el.setAttribute('aria-pressed',String(!!on))
@@ -12,6 +15,28 @@ const art=$('collectionLink')
 document.body.classList.add('houseMode')
 main.id='houseMain'
 main.innerHTML=view
+if(pet){
+  document.body.classList.add('petMode')
+  for(const el of main.querySelectorAll('[aria-label]'))el.ariaLabel=el.getAttribute('aria-label').replace(/house/ig,'Pet')
+  main.querySelector('.hCounts').remove()
+  $('hBase').nextElementSibling.textContent='Visual traits are for display. Encounter rules use the original species ID.'
+  const picker=node('select')
+  picker.id='habitat'
+  picker.className='metal'
+  picker.setAttribute('aria-label','Habitat')
+  for(const name of ['Emerald Plains','Sunshore Coast','Frostpeak Highlands'])picker.add(new Option(name,picker.length))
+  picker.onchange=async()=>{
+    const k=designs[5*Number(picker.value)+(live.id-1)%5]
+    if(dirty&&!await save()){picker.value=Math.floor((live.id-1)/5);return}
+    choose(k)
+  }
+  $('hHouses').before(picker)
+  const looks=node('div')
+  looks.id='petViews'
+  const tip=$('hLayout').querySelector('.hTip')
+  tip.textContent='Replacing a view clears both of its animation strips. The NFT portrait is independent.'
+  tip.after(looks)
+}
 for(const id of ['revision','palette','original','files'])$(id).remove()
 const confirmBox=node('dialog')
 confirmBox.id='hConfirm'
@@ -24,7 +49,7 @@ sceneLink.className='metal'
 sceneLink.target='_blank'
 sceneLink.rel='noopener'
 $('reference').replaceWith(sceneLink)
-$('assetsTitle').textContent='House library'
+$('assetsTitle').textContent=label+' library'
 $('draftArt').remove()
 $('getSheet').remove()
 $('getBundle').remove()
@@ -32,15 +57,17 @@ library.querySelector('.shelfFoot a').remove()
 $('getPortrait').textContent='NFT artwork'
 $('getMetadata').textContent='Metadata JSON'
 $('loadAsset').textContent='Load in Studio'
-$('libraryArt').alt='Saved house artwork'
+$('libraryArt').alt='Saved '+slug+' artwork'
 $('getMetadata').removeAttribute('href')
 for(const box of [library,confirmBox])box.querySelector('.close').onclick=()=>box.close()
 decorate()
 await bs.ready
-const designs=bs.list().filter(a=>a.collection==='Houses'&&a.generation===1).map(a=>a.key)
+const motion=pet?await import('./motion-panel.mjs?v=1'):null
+const designs=bs.list().filter(a=>a.collection===collection&&a.generation===1).map(a=>a.key)
 const canvas=$('hCanvas')
 let key,live,d,base,seq,active,dirty=false,hasDraft=false,busy=false,broken=false,compare=false
 let staged=null,shown,conflict=false,loading=false,visibleArt=false,loadEpoch=0
+let studying=false,motionRefresh
 let past=[],future=[],images=new Map(),drag
 const status=(msg='',error=false)=>{
   const p=$('hMessage')
@@ -49,12 +76,12 @@ const status=(msg='',error=false)=>{
 }
 const state=()=>{
   const badge=$('hState')
-  badge.textContent=conflict?'Review changes':dirty?'Unsaved':hasDraft?'Draft saved':'Final · v'+live.revision
+  badge.textContent=studying&&!dirty&&!conflict?'Motion study':conflict?'Review changes':dirty?'Unsaved':hasDraft?'Draft saved':'Final · v'+live.revision
   badge.toggleAttribute('data-draft',dirty||hasDraft||conflict)
   $('hUndo').disabled=!past.length
   $('hRedo').disabled=!future.length
-  $('hSave').disabled=!bs.writable||busy||conflict||!dirty
-  $('hFinalize').disabled=!bs.writable||busy||conflict||loading||broken||(!hasDraft&&!dirty)
+  $('hSave').disabled=!bs.writable||busy||conflict||(!dirty&&!studying)
+  $('hFinalize').disabled=!bs.writable||busy||conflict||loading||broken||(!hasDraft&&!dirty&&!studying)
   $('hPng').disabled=broken||loading
 }
 function lock(value){
@@ -126,10 +153,15 @@ async function loadImages(){
   }finally{if(loadEpoch===epoch){loading=false;state()}}
 }
 function editTab(layout){
-  press($('hCompose'),layout)
+  const motionOn=layout==='motion'
+  if(pet){
+    press($('hMotion'),motionOn)
+    $('motionPane').hidden=!motionOn
+  }
+  press($('hCompose'),layout===true)
   press($('hAttributes'),!layout)
-  $('hLayout').hidden=!layout
-  $('hFacts').hidden=layout
+  $('hLayout').hidden=layout!==true
+  $('hFacts').hidden=!!layout
 }
 $('hCompose').onclick=()=>editTab(true)
 $('hAttributes').onclick=()=>editTab(false)
@@ -143,11 +175,15 @@ function refreshLinks(){
   }
 }
 function switcher(){
-  $('hHouses').replaceChildren(...designs.map(k=>{
+  const region=Math.floor((live.id-1)/5)
+  if(pet)$('habitat').value=String(region)
+  const visible=pet?designs.slice(region*5,region*5+5):designs
+  $('hHouses').replaceChildren(...visible.map(k=>{
     const a=bs.get(k),b=node('button'),pic=new Image()
     pic.alt=''
-    pic.src=a.image
-    b.append(pic,node('span',a.name))
+    pic.src=pet&&a.revision===1&&!a.composition?motion.proposal(a.id).front:a.image
+    b.append(pic,node('span',pet?code(a.id):a.name))
+    b.setAttribute('aria-label',a.name)
     b.title=a.name+' · #'+a.id
     press(b,k===key)
     b.onclick=async()=>{
@@ -157,6 +193,13 @@ function switcher(){
     }
     return b
   }))
+}
+function applyStudy(){
+  const poses=motion.proposal(live.id)
+  Object.assign(d.art,poses,{source:poses.front})
+  const baseLayer=layers().find(l=>l.id==='source')
+  Object.assign(baseLayer,{name:'Motion study',visible:true,zoom:82,x:0,y:0})
+  d.composition.motion='study-01'
 }
 function choose(k){
   key=k
@@ -168,10 +211,12 @@ function choose(k){
   seq=bs.version('draft',key)
   conflict=base!==live.revision
   d=saved?.design?structuredClone(saved.design):openDesign(saved?.item||live,bs)
+  studying=pet&&!saved&&live.revision===1&&!live.composition
+  if(studying)applyStudy()
   active=layers().at(-1).id
   dirty=false
   past=[];future=[]
-  $('hToken').textContent='House #'+live.id
+  $('hToken').textContent=pet?code(live.id):'House #'+live.id
   $('hOriginal').src=live.image
   preview(false)
   status(!bs.writable?'Read only. Enable site storage to save.':'')
@@ -184,7 +229,20 @@ function choose(k){
   u.searchParams.set('asset',key)
   history.replaceState(null,'',u)
 }
+function spriteButtons(){
+  if(!pet)return
+  motionRefresh(d.art,code(live.id))
+  $('petViews').replaceChildren(...['front','side','back'].map(view=>{
+    const b=node('button'),im=new Image()
+    b.className='metal';im.alt='';im.src=d.art[view]
+    b.append(im,view[0].toUpperCase()+view.slice(1))
+    b.title='Replace '+view+' sprite'
+    b.onclick=()=>{mode=view;$('hFile').value='';$('hFile').click()}
+    return b
+  }))
+}
 function fill(){
+  spriteButtons()
   for(const [id,field] of Object.entries(bindings))$(id).value=d[field]
   $('hBase').textContent=live.standard+' · Genesis #'+live.id+' · Background '+d.composition.background.toUpperCase()
   rows()
@@ -232,7 +290,7 @@ function controls(){
   $('hX').value=l.x
   $('hY').value=l.y
 }
-const bindings={hName:'name',hZh:'nameZh',hDesc:'description',hRooms:'rooms',hFloors:'floors'}
+const bindings={hName:'name',hZh:'nameZh',hDesc:'description',...(pet?{}:{hRooms:'rooms',hFloors:'floors'})}
 function editField(input,set){
   let started=false
   input.oninput=()=>{
@@ -362,12 +420,25 @@ $('hFile').onchange=async e=>{
   lock(true)
   try{
     if(!['image/png','image/webp'].includes(file.type))throw Error('Choose a PNG or WebP image.')
+    if(file.size>10*1024*1024)throw Error('Choose an image under 10 MB.')
     const src=await new Promise((resolve,reject)=>{
       const r=new FileReader()
       r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error)
       r.readAsDataURL(file)
     })
-    await decode(src)
+    const image=await decode(src)
+    if(pet&&/^(front|side|back)-(idle|walk)$/.test(mode)){
+      if(image.naturalWidth!==8*image.naturalHeight)throw Error('Use a horizontal strip of eight square frames.')
+      checkpoint();d.art[mode]=src;change();spriteButtons()
+      return
+    }
+    if(pet&&['front','side','back'].includes(mode)){
+      checkpoint();d.art[mode]=src
+      for(const a of ['idle','walk'])delete d.art[mode+'-'+a]
+      change();spriteButtons()
+      status('Still view replaced. Add Idle and Walk strips under Motion or undo to restore both.')
+      return
+    }
     modify(l=>{
       const name=file.name.slice(0,64)
       if(mode==='replace'){
@@ -389,13 +460,13 @@ function download(url,filename){
   a.href=url
   a.click()
 }
-$('hPng').onclick=()=>download(png(),'BlockShire-house-'+live.id+'.png')
+$('hPng').onclick=()=>download(png(),'BlockShire-'+slug+'-'+live.id+'.png')
 function warnConflict(){
   conflict=true
   state()
   status('A newer draft or final exists. Save a copy before reloading. ',true)
   const keep=node('button','Export copy'),reset=node('button','Reload latest')
-  keep.onclick=()=>download('data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify({key,base,design:d})),'house-'+live.id+'-draft.json')
+  keep.onclick=()=>download('data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify({key,base,design:d})),slug+'-'+ live.id+'-draft.json')
   reset.onclick=()=>{
     if(!confirm('Replace this working copy with the newest version?'))return
     if(bs.read('draft',key)?.baseRevision!==undefined&&bs.read('draft',key).baseRevision!==bs.get(key).revision){
@@ -408,15 +479,15 @@ function warnConflict(){
 }
 async function save(){
   if(busy||conflict)return false
-  if(!dirty)return true
+  if(!dirty&&!studying)return true
   if(bs.get(key).revision!==base||bs.version('draft',key)!==seq){warnConflict();return false}
   lock(true)
   try{
     const saved={name:d.name,baseRevision:base,design:d,updatedAt:Date.now()}
     await bs.save('draft',saved,key,seq)
     seq++
-    dirty=false;hasDraft=true
-    status('Draft saved. Editor still uses v'+live.revision+'.')
+    dirty=false;hasDraft=true;studying=false
+    status(pet?'Draft saved. Finalize to sync your changes to Editor.':'Draft saved. Editor still uses v'+live.revision+'.')
     return true
   }catch(e){
     if(e.status===409)warnConflict()
@@ -427,10 +498,10 @@ async function save(){
 $('hSave').onclick=save
 // Keep the explicit draft when changing tools without finalizing it.
 $('studioType').addEventListener('change',async event=>{
-  if(!dirty||busy||event.target.value==='Houses')return
+  if(!dirty||busy||event.target.value===collection)return
   event.stopImmediatePropagation()
   const to=event.target.value
-  event.target.value='Houses'
+  event.target.value=collection
   if(await save()){
     event.target.value=to
     event.target.onchange()
@@ -447,7 +518,7 @@ $('hFinalize').onclick=()=>{
     $('hBefore').src=live.image
     $('hAfter').src=photo
     $('hNext').textContent=staged.name
-    $('hConfirmTitle').textContent='Finalize house #'+live.id+' · v'+(base+1)+'?'
+    $('hConfirmTitle').textContent='Finalize '+slug+' #'+live.id+' · v'+(base+1)+'?'
     confirmBox.showModal()
   }catch(e){editTab(false);status(e.message,true)}
 }
@@ -468,7 +539,7 @@ $('hCommit').onclick=async()=>{
 function showLibrary(id,rev){
   const history=bs.history(id)
   shown=history.find(a=>a.revision===rev)||history[0]
-  $('shelfTitle').textContent='Genesis · Houses'
+  $('shelfTitle').textContent='Genesis · '+(pet?'Pets':'Houses')
   $('shelfCount').textContent=designs.length+' designs'
   $('shelf').replaceChildren(...designs.map(k=>{
     const a=bs.get(k),b=node('button','#'+a.id+' '+a.name)
@@ -495,7 +566,7 @@ function showLibrary(id,rev){
   }
   effects(id,dl,$('linkedAdmin'),$('talentInfo'))
   tools(id,$('linkedEditor'))
-  const stem='house-'+shown.id+'-v'+shown.revision
+  const stem=slug+'-'+ shown.id+'-v'+shown.revision
   $('getPortrait').href=shown.image
   $('getPortrait').download=stem+(/webp/i.test(shown.image.slice(0,96))?'.webp':'.png')
   $('getMetadata').href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(shown.metadata,null,2))
@@ -508,16 +579,16 @@ $('library').onclick=()=>showLibrary(key)
 $('loadAsset').onclick=async()=>{
   const a=shown
   const current=bs.get(a.key)
-  if(current.revision===a.revision&&a.key===key&&!dirty&&!hasDraft){library.close();return}
+  if(!studying&&current.revision===a.revision&&a.key===key&&!dirty&&!hasDraft){library.close();return}
   if((dirty&&key!==a.key)&&!await save()){library.close();return}
   if(((key===a.key&&dirty)||bs.read('draft',a.key))&&!confirm('Load this revision as your working copy? The saved draft will be kept until you save or finalize.'))return
   library.close()
   choose(a.key)
-  if(!dirty&&!hasDraft&&current.revision===a.revision)return
+  if(!studying&&!dirty&&!hasDraft&&current.revision===a.revision)return
   checkpoint()
   base=current.revision
   conflict=false
-  d=openDesign(a,bs);active=layers().at(-1).id
+  studying=false;d=openDesign(a,bs);active=layers().at(-1).id
   change();fill()
   status('Loaded revision '+a.revision+'. Save a draft or finalize to keep it.')
 }
@@ -537,6 +608,11 @@ bs.on(event=>{
 addEventListener('beforeunload',e=>{
   if(dirty||busy){e.preventDefault();e.returnValue=''}
 })
+if(pet){
+  motionRefresh=motion.motionPanel({edit:editTab,swap:clip=>{mode=clip;$('hFile').value='';$('hFile').click()},
+    restore:()=>{checkpoint();applyStudy();change();fill()},download,report:status})
+  editTab('motion')
+}
 choose(designs.includes(bs.selected)?bs.selected:designs[0])
 main.hidden=false
 if(href.searchParams.get('library')==='1')showLibrary(key,Number(href.searchParams.get('revision')))

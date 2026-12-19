@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Monster Encounters · BlockShire Editor</title>
+<link rel="stylesheet" href="./encounters.css?v=1">
+</head>
+<body>
+<main>
+  <header>
+    <div><small>BlockShire &nbsp; / &nbsp; Encounter preview</small><h1 id="map">Firefly Forest</h1></div>
+    <nav id="regions" aria-label="Habitat"></nav>
+  </header>
+  <section class="field">
+    <div class="viewport">
+      <canvas id="world" tabindex="0" width="965" height="536" aria-label="Encounter. Move with WASD, arrows or tap a destination. Select a monster to approach and feed."></canvas>
+      <div id="toast" role="status">Loading the trail…</div>
+      <span id="clock" hidden></span>
+    </div>
+    <div class="controls"><span>Click to walk · WASD · Select a monster to feed</span><button id="pause">Pause</button><button id="reset">Restart</button></div>
+    <div id="species" role="group" aria-label="Choose a visitor"></div>
+  </section>
+  <aside>
+    <div class="line"><small id="rarity"></small><a id="studio" target="_blank" rel="noopener">Pet Studio ↗</a></div>
+    <h2 id="name">Visitor</h2>
+    <div class="line"><span id="version"></span><span id="attempt"></span></div>
+    <div class="meal">
+      <div class="line"><strong>Favorite food</strong><span id="odds"></span></div>
+      <div id="food"></div>
+      <button id="act" disabled>Approach</button>
+    </div>
+    <label>Player<select id="hero"></select></label>
+    <label>Preview result<select id="result">
+      <option value="success">Tamed</option>
+      <option value="fail">Feed failed</option>
+      <option value="random">Use odds</option>
+      <option value="timeout">Time out</option>
+      <option value="empty">Empty trail</option>
+    </select></label>
+    <details id="position">
+      <summary>Scene layout</summary>
+      <label>Pet size<output id="percent"></output><input id="size" type="range" min="65" max="165" step="5"></label>
+      <label>Start X<input id="sx" type="range" min="215" max="748"></label>
+      <label>Start Y<input id="sy" type="range" min="215" max="379"></label>
+      <div class="line"><button id="initial">Reset layout</button><button id="save">Save layout</button></div>
+      <p id="layoutState" role="status">Per species · This browser only</p>
+    </details>
+    <details><summary>Encounter conditions</summary><p id="conditions"></p></details>
+    <p class="note">Preview only · Choose any visitor. No wallet, items or NFT changes.</p>
+  </aside>
+</main>
+<script src="../../toolbox/catalog.js?v=3e6cc020e4e3"></script>
+<script src="../../toolbox/bridge.js?v=wild1" data-tool="editor"></script>
+<script type="module" src="./encounters.mjs?v=1"></script>
+</body>
+</html>

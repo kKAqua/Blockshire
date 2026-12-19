@@ -3,7 +3,7 @@ const bs=window.BS
 await bs.ready
 const q=s=>document.querySelector(s)
 const grid=q('#grid'),detail=q('#detail'),dialog=q('#change'),form=q('#edit'),search=q('#search')
-const hasStudio=a=>['GenesisCharacters','Houses'].includes(a.collection)
+const hasStudio=a=>['GenesisCharacters','Houses','Wildlife'].includes(a.collection)
 const fields={image:'卡面',source:'原始画稿',exterior:'独立建筑',portrait:'头像',sheet:'动作图集',front:'正面',side:'侧面',back:'背面'}
 const state={key:bs.selected||bs.list()[0].key, filter:bs.get(bs.selected)?.collection||'', rev:null}
 let editing, busy=false, timeout
@@ -76,7 +76,7 @@ function preview(){
   text.append(node('small',a.collection+' · #'+a.id+' · v'+a.revision),node('h2',label(a)),node('p',a.name+' · '+a.standard))
   title.append(icon(a.image,a.name),text);root.append(title)
   const actions=node('div','','buttons')
-  const edit=hasStudio(a)?assetLink('studio',key,draft?'继续设计':a.collection==='Houses'?'房屋设计':'角色设计','action primary'):button(draft?'继续草稿':'编辑素材',()=>openEdit(live,draft),'action primary')
+  const edit=hasStudio(a)?assetLink('studio',key,draft?'继续设计':a.collection==='Houses'?'房屋设计':a.collection==='Wildlife'?'宠物设计':'角色设计','action primary'):button(draft?'继续草稿':'编辑素材',()=>openEdit(live,draft),'action primary')
   if(a!==live){
     root.append(node('p','正在查看历史版。Editor 和 Dashboard 始终引用最新定稿。','warning'))
     if(!hasStudio(a))actions.append(button('以此版编辑',()=>openEdit(live,{item:a,baseRevision:live.revision})))
