@@ -117,7 +117,7 @@ Blockshire 把人物、房屋、农场和宠物放进玩家的钱包。每个种
 
 已定规则指项目已选定的产品约束。标有“提案”或“示例”的整张表及公式用于测试平衡，发布前可调整。尚缺参数的功能以“待定”标明。第 32–56 节列明已验证的功能与测试条件。
 
-**增补范围**　激活、NFT 发行、资产、生产、照料与侦察按 [QA-002 合约 308d2d9](https://github.com/kKAqua/Blockshire/tree/308d2d9e79bde342933e20e26b80451f261a8147/contracts/src) 说明。[每日委托](#tavern-requests)与 SEED 发行以 [QA-002 新版合约](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/GenesisAssets.sol)为准。浏览器试玩使用本地计时和示例资产。已部署的 QA-001 仍按原合约运行，见[第 53–56 节](#s53)。[增补前的白皮书](https://github.com/kKAqua/Blockshire/blob/44f4e2bd2272e05474af19202722dbff4d1bc206/docs/MECHANICS.zh-CN.md)保留原周期、报价和全部算例。
+**增补范围**　激活、NFT 发行、资产、生产、照料与侦察按 [QA-002 合约 308d2d9](https://github.com/kKAqua/Blockshire/tree/308d2d9e79bde342933e20e26b80451f261a8147/contracts/src) 说明。[每日委托](#tavern-requests)与 SEED 发行以 [QA-002 新版合约](https://github.com/kKAqua/Blockshire/blob/9530687116d88b7606361050a63d0a82fc55c100/contracts/src/GenesisAssets.sol)为准。浏览器试玩使用本地计时和示例资产。已部署的 QA-001 仍按原合约运行，见[第 53–56 节](#s53)。[增补前的白皮书](https://github.com/kKAqua/Blockshire/blob/44f4e2bd2272e05474af19202722dbff4d1bc206/docs/MECHANICS.zh-CN.md)保留原周期、报价和全部算例。
 
 > 测试网络为 Base Sepolia，入场使用模拟币。分钟数按每块 2 秒估算，结算以区块为准。
 
@@ -1224,7 +1224,7 @@ Filled 事件记录订单号、交易双方、收货方、数量、实付、手�
 
 试玩预设三只已装配的宠物。接入链上资产时，还要核对玩家当前是否持有对应宠物。选择随行不发起转账，不改变宠物所有权、槽位或[生长加成](#s19)。
 
-[广场试玩版](https://github.com/kKAqua/Blockshire/blob/qa-002/draw-ui/web/market.html)默认使用模拟库存、订单和区块。玩家市场可用独立的模拟买家试成交，测试余额仅供体验。合约规则适用于使用新版 SEED 合约的 QA-002 轮次，已部署的 QA-001 保持不变。
+[广场试玩版](../frontend/web/market.html)默认使用模拟库存、订单和区块。玩家市场可用独立的模拟买家试成交，测试余额仅供体验。合约规则适用于使用新版 SEED 合约的 QA-002 轮次，已部署的 QA-001 保持不变。
 
 <a id="tavern-requests"></a>
 
@@ -1247,7 +1247,7 @@ Filled 事件记录订单号、交易双方、收货方、数量、实付、手�
 - **不足三种。** 先抽完已有品种，空位按当天新增品种的首铸顺序补齐。已出现的委托保持不变。没有目标的空位不可交付。
 - **数量快照。** 已有品种取日首之前的累计铸造量，当天补位的品种取首笔铸造量。当天后续增发不改变已发布的报价。累计铸造量包括存活动物出栏时返还的数量，销毁不会扣减。
 
-[抽取逻辑](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/Tavern.sol)按槽位生成 `r = uint256(keccak256(abi.encode(block.chainid, address(seed), uint256(H), uint8(slot))))`。当 `slot < n` 时，按原顺序去掉已选项，从 0 开始取索引 `r % (n − slot)`。其余槽位按首铸顺序补位。日首区块取自当前区块高度，同一日内不会逐块重新定价。这是公开可复算的伪随机排期。给定物品记录即可提前推算，抽卡与驯服仍走[随机回调](#s51)。
+[抽取逻辑](https://github.com/kKAqua/Blockshire/blob/9530687116d88b7606361050a63d0a82fc55c100/contracts/src/Tavern.sol)按槽位生成 `r = uint256(keccak256(abi.encode(block.chainid, address(seed), uint256(H), uint8(slot))))`。当 `slot < n` 时，按原顺序去掉已选项，从 0 开始取索引 `r % (n − slot)`。其余槽位按首铸顺序补位。日首区块取自当前区块高度，同一日内不会逐块重新定价。这是公开可复算的伪随机排期。给定物品记录即可提前推算，抽卡与驯服仍走[随机回调](#s51)。
 
 #### 难度、稀有度与整单报酬
 
@@ -1272,13 +1272,13 @@ Filled 事件记录订单号、交易双方、收货方、数量、实付、手�
 
 #### 如何交付与复核
 
-1. 调用本轮 [`Seed.tavernBoard(account)`](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/GenesisAssets.sol) 读取日序号、下次刷新区块、钱包完成标记以及三张委托。空位各字段均为零。每张有效委托包括系列地址 `asset`、物品编号 `item`、件数 `units` 和整单报酬 `reward`。显示报酬时将最小单位除以 `10^18`。
+1. 调用本轮 [`Seed.tavernBoard(account)`](https://github.com/kKAqua/Blockshire/blob/9530687116d88b7606361050a63d0a82fc55c100/contracts/src/GenesisAssets.sol) 读取日序号、下次刷新区块、钱包完成标记以及三张委托。空位各字段均为零。每张有效委托包括系列地址 `asset`、物品编号 `item`、件数 `units` 和整单报酬 `reward`。显示报酬时将最小单位除以 `10^18`。
 2. 核对系列、编号和数量后，交付者本人调用 `Seed.deliver(expectedDay, slot)`。玩家只传日序号和槽位。合约重算目标、需求量和报酬。无需另行授予 ERC-1155 全系列操作权限。玩家与管理员都不能自行指定本次增发金额。
 3. 合约一次性销毁交付者的对应物品，直接向该钱包铸造整单报酬对应的 SEED，设置 `completedMask` 对应位并记录 `Delivered`。核对物品销毁记录、SEED 从零地址转入的金额和 `totalSupply()` 增量。未激活、跨日、重复、空位或库存不足均回滚。
 
 ### 加工铺与玩家市场
 
-[加工铺](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/Workshop.sol)使用[第 13 节的四条配方](#genesis-inventory)。每次合成消耗一种原料，得到一份成品。制作需要激活并装配人物、房屋和农场。玩家在市场挂单后仍持有资产。若把同编号库存用于合成、交委托或卖给官方，[原挂单的余量会失效](#s45)，之后补货也不会恢复。
+[加工铺](https://github.com/kKAqua/Blockshire/blob/9530687116d88b7606361050a63d0a82fc55c100/contracts/src/Workshop.sol)使用[第 13 节的四条配方](#genesis-inventory)。每次合成消耗一种原料，得到一份成品。制作需要激活并装配人物、房屋和农场。玩家在市场挂单后仍持有资产。若把同编号库存用于合成、交委托或卖给官方，[原挂单的余量会失效](#s45)，之后补货也不会恢复。
 
 ### 后续配方提案
 
@@ -1581,7 +1581,7 @@ Filled 事件记录订单号、交易双方、收货方、数量、实付、手�
 
 **天赋管理版本**　[QA-002 合约 e62e218](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/TALENTS.md) 本地通过 29 组 158 项 Solidity 测试、3 项生长检查和 7 项集成测试。[管理权限与结算测试](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/test/Talents.t.sol)覆盖空配置、过期摘要、跨代继承、单款覆盖、清除、宠物转移与播种版本。测试网仍运行 QA-001。
 
-**河畔交易广场版本**　QA-002 本地运行 27 组 Solidity 测试，153 项全部通过。其中 9 项[酒馆增补测试](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/test/Tavern.t.sol)覆盖首铸和补位、全部 58 款创世库存、后续世代道具、稀有度边界、跨日与重复交付、权限与回滚、工具销毁、收获后挂单再交付。每日委托测试运行 256 组随机输入。可在 `qa-002/contracts` 分支的 `contracts` 目录运行 `forge test --match-path test/Tavern.t.sol` 复核。下列统计对应增补前的提交。
+**河畔交易广场版本**　QA-002 本地运行 27 组 Solidity 测试，153 项全部通过。其中 9 项[酒馆增补测试](https://github.com/kKAqua/Blockshire/blob/9530687116d88b7606361050a63d0a82fc55c100/contracts/test/Tavern.t.sol)覆盖首铸和补位、全部 58 款创世库存、后续世代道具、稀有度边界、跨日与重复交付、权限与回滚、工具销毁、收获后挂单再交付。每日委托测试运行 256 组随机输入。可在 历史提交 `9530687` 的 `contracts` 目录运行 `forge test --match-path test/Tavern.t.sol` 复核。下列统计对应增补前的提交。
 
 [提交 892f1ac](https://github.com/kKAqua/Blockshire/tree/892f1ac7e79130c99daefadf0319ec6887c38571/contracts) 在本地通过 26 组共 144 项 Solidity 测试、3 项生长计算检查和 7 项部署、钱包及图鉴集成测试。旧版独立测试保留历史行为。新轮次发行与回购由绑定经济合约后的测试验证。
 
@@ -2136,7 +2136,7 @@ Base Sepolia 方案采用 Chainlink VRF v2.5，按次支付原生测试 ETH。�
 
 **QA-002 本地复现**　农户用 25 SEED 买 5 份小麦种子、40 SEED 买 2 只鸡，余额 935 SEED。给围栏补水后，喂鸡、收取 2 枚鸡蛋，合成肥料并施用。挂出 3 份小麦，售出 1 份后余额为 937.94 SEED，金库累计收到 65.06 SEED，其中手续费为 0.06 SEED。
 
-[酒馆复测](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/scripts/rounds.test.mjs)从这一笔成交后继续。保持普通回购关闭、回购金库余额为零，再收获小麦使库存达到 6 份。在本地推进到需要小麦的游戏日。设委托件数为 Q、整单报酬为 P SEED，成功交付后应剩余 `6 − Q` 份小麦，钱包余额为 `937.94 + P`，SEED 总量增加 P，回购金库仍为零。重复交付应失败。
+[酒馆复测](https://github.com/kKAqua/Blockshire/blob/9530687116d88b7606361050a63d0a82fc55c100/contracts/scripts/rounds.test.mjs)从这一笔成交后继续。保持普通回购关闭、回购金库余额为零，再收获小麦使库存达到 6 份。在本地推进到需要小麦的游戏日。设委托件数为 Q、整单报酬为 P SEED，成功交付后应剩余 `6 − Q` 份小麦，钱包余额为 `937.94 + P`，SEED 总量增加 P，回购金库仍为零。重复交付应失败。
 
 本地 Anvil 上先开 A 轮，留下一个未结算的角色请求，再开 B 轮。两轮都让同一钱包激活。先处理 B 轮，再回到 A 轮。随机值由本地模拟器指定。
 

@@ -117,7 +117,7 @@ Players can start with the first session and use the catalogues to plan crops. I
 
 Design commitments describe intended product rules. Tables and formulas marked proposed or illustrative are inputs for balance testing. Open decisions require calibration. Sections 32–56 identify tested functions and conditions.
 
-**Scope**　Activation, NFT issuance, assets, production, care and scouting follow [QA-002 commit 308d2d9](https://github.com/kKAqua/Blockshire/tree/308d2d9e79bde342933e20e26b80451f261a8147/contracts/src). [Tavern requests](#tavern-requests) and SEED issuance follow the [updated QA-002 contract](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/GenesisAssets.sol). The browser preview uses local timers and sample assets. The deployed QA-001 round continues under its original contracts, documented in [§§53–56](#s53). The [previous white paper](https://github.com/kKAqua/Blockshire/blob/44f4e2bd2272e05474af19202722dbff4d1bc206/docs/MECHANICS.en.md) preserves the original timings, quotes and examples.
+**Scope**　Activation, NFT issuance, assets, production, care and scouting follow [QA-002 commit 308d2d9](https://github.com/kKAqua/Blockshire/tree/308d2d9e79bde342933e20e26b80451f261a8147/contracts/src). [Tavern requests](#tavern-requests) and SEED issuance follow the [updated QA-002 contract](https://github.com/kKAqua/Blockshire/blob/9530687116d88b7606361050a63d0a82fc55c100/contracts/src/GenesisAssets.sol). The browser preview uses local timers and sample assets. The deployed QA-001 round continues under its original contracts, documented in [§§53–56](#s53). The [previous white paper](https://github.com/kKAqua/Blockshire/blob/44f4e2bd2272e05474af19202722dbff4d1bc206/docs/MECHANICS.en.md) preserves the original timings, quotes and examples.
 
 > Base Sepolia uses mock admission tokens. Timing estimates assume two seconds per block. The contracts use block numbers.
 
@@ -1224,7 +1224,7 @@ Select a building or its NPC to walk over and talk. If you have milk, compare th
 
 The preview starts with three equipped pets. When connected, the client must also verify current ownership of the equipped token. Switching companions at camp requires no transfer and leaves ownership, slots and [growth bonuses](#s19) unchanged.
 
-The [preview client](https://github.com/kKAqua/Blockshire/blob/qa-002/draw-ui/web/market.html) starts with simulated stock, orders and blocks. A separate simulated buyer can test fills on the player market. The contract rules apply to QA-002 rounds using the updated SEED contract. The deployed QA-001 round is unchanged.
+The [preview client](../frontend/web/market.html) starts with simulated stock, orders and blocks. A separate simulated buyer can test fills on the player market. The contract rules apply to QA-002 rounds using the updated SEED contract. The deployed QA-001 round is unchanged.
 
 <a id="tavern-requests"></a>
 
@@ -1247,7 +1247,7 @@ The [world clock](#world-clock) computes `day = floor((block.number − epochBlo
 - **Fewer than three IDs.** Draw the existing IDs first. Fill vacant slots in order of first mint during the day. Existing requests stay fixed. Empty slots cannot be delivered.
 - **Quantity snapshot.** Existing IDs use the cumulative quantity issued before dawn. A new ID filling a vacancy uses the quantity in its first mint. Further mints that day leave posted rewards unchanged. Lifetime issuance includes returned live animals. Burns leave the count intact.
 
-The [selection logic](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/Tavern.sol) computes `r = uint256(keccak256(abi.encode(block.chainid, address(seed), uint256(H), uint8(slot))))` for each slot. If `slot < n`, remove previously drawn IDs in the original list and select zero-based index `r % (n − slot)` among those remaining. Other slots follow first-mint order. The current block determines the dawn block, keeping posted prices fixed throughout the game day. This public pseudorandom schedule is predictable for a given issuance history. Draws and taming continue to use [randomness callbacks](#s51).
+The [selection logic](https://github.com/kKAqua/Blockshire/blob/9530687116d88b7606361050a63d0a82fc55c100/contracts/src/Tavern.sol) computes `r = uint256(keccak256(abi.encode(block.chainid, address(seed), uint256(H), uint8(slot))))` for each slot. If `slot < n`, remove previously drawn IDs in the original list and select zero-based index `r % (n − slot)` among those remaining. Other slots follow first-mint order. The current block determines the dawn block, keeping posted prices fixed throughout the game day. This public pseudorandom schedule is predictable for a given issuance history. Draws and taming continue to use [randomness callbacks](#s51).
 
 #### Difficulty, rarity and total reward
 
@@ -1272,13 +1272,13 @@ The base difficulty B reflects production inputs, growth time and regional restr
 
 #### Delivery and verification
 
-1. Call the round’s [`Seed.tavernBoard(account)`](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/GenesisAssets.sol) for the day index, refresh block, wallet completion mask and three requests. An empty slot has zeroes in every field. A valid request includes the collection address `asset`, item ID `item`, quantity `units` and total `reward`. Divide base units by `10^18` for display.
+1. Call the round’s [`Seed.tavernBoard(account)`](https://github.com/kKAqua/Blockshire/blob/9530687116d88b7606361050a63d0a82fc55c100/contracts/src/GenesisAssets.sol) for the day index, refresh block, wallet completion mask and three requests. An empty slot has zeroes in every field. A valid request includes the collection address `asset`, item ID `item`, quantity `units` and total `reward`. Divide base units by `10^18` for display.
 2. Check the collection, ID and quantity. The delivering wallet calls `Seed.deliver(expectedDay, slot)`. The player supplies only the day and slot. The contract recomputes the target, quantity and reward. Delivery requires no ERC-1155 operator approval. Neither players nor administrators can specify a custom mint amount.
 3. The contract burns the full quantity from the caller, mints SEED directly to that wallet, sets the slot’s bit in `completedMask` and records `Delivered`. Check the goods burn, the SEED transfer from the zero address and the change in `totalSupply()`. Inactive wallets, stale days, repeats, empty slots and insufficient stock all revert.
 
 ### Workshop and player listings
 
-The [workshop](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/src/Workshop.sol) uses the [four recipes in §13](#genesis-inventory). Each craft consumes one type of ingredient and yields one unit. The player must be active and have a character, house and farm equipped. Sellers retain listed assets. Spending the same item ID on crafting, a request or a store buyback [invalidates the unfilled listing](#s45), even if the seller later replenishes it.
+The [workshop](https://github.com/kKAqua/Blockshire/blob/9530687116d88b7606361050a63d0a82fc55c100/contracts/src/Workshop.sol) uses the [four recipes in §13](#genesis-inventory). Each craft consumes one type of ingredient and yields one unit. The player must be active and have a character, house and farm equipped. Sellers retain listed assets. Spending the same item ID on crafting, a request or a store buyback [invalidates the unfilled listing](#s45), even if the seller later replenishes it.
 
 ### Proposed recipes
 
@@ -1581,7 +1581,7 @@ These are local runs. One-off demos discard state, while persistent nodes retain
 
 **Talent management revision**　[QA-002 e62e218](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/TALENTS.md) passed 158 local Solidity tests in 29 suites, three growth checks and seven integrations. [Plan and talent tests](https://github.com/kKAqua/Blockshire/blob/e62e21894a5862bbe506e4b0127574bfba862ae2/contracts/test/Talents.t.sol) cover empty drafts, stale digests, cross-generation inheritance, overrides, clearing, pet transfers and planting revisions. QA-001 remains on the testnet.
 
-**River Market revision**　QA-002 passed 153 local Solidity tests across 27 suites. Nine tavern tests cover first mints, vacant slots, the 58 Genesis inventory designs, later items, rarity thresholds, late and duplicate deliveries, permissions, rollback, tool consumption and a harvest listed before delivery. The daily board test ran 256 randomized inputs. Run `forge test --match-path test/Tavern.t.sol` in the `contracts` directory on branch `qa-002/contracts` for the [tavern tests](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/test/Tavern.t.sol). The counts below refer to the earlier snapshot.
+**River Market revision**　QA-002 passed 153 local Solidity tests across 27 suites. Nine tavern tests cover first mints, vacant slots, the 58 Genesis inventory designs, later items, rarity thresholds, late and duplicate deliveries, permissions, rollback, tool consumption and a harvest listed before delivery. The daily board test ran 256 randomized inputs. Run `forge test --match-path test/Tavern.t.sol` in the `contracts` directory at historical commit `9530687` for the [tavern tests](https://github.com/kKAqua/Blockshire/blob/9530687116d88b7606361050a63d0a82fc55c100/contracts/test/Tavern.t.sol). The counts below refer to the earlier snapshot.
 
 [Commit 892f1ac](https://github.com/kKAqua/Blockshire/tree/892f1ac7e79130c99daefadf0319ec6887c38571/contracts) passed 144 Solidity tests across 26 suites, 3 growth checks and 7 deployment, wallet and catalog integration tests locally. Isolated fixtures retain historical behavior. Tests with the economy bound cover current issuance and buybacks.
 
@@ -2136,7 +2136,7 @@ Anyone can fund the relay. The admin can recover unused test ETH but cannot chan
 
 **QA-002 local replay**　The grower spends 25 SEED on 5 wheat seeds and 40 SEED on 2 chickens, leaving 935 SEED. After filling the trough, the grower feeds both chickens, collects 2 eggs, crafts fertilizer and applies it. Of 3 wheat listed, 1 sells. The grower holds 937.94 SEED and the treasury has received 65.06 SEED including a 0.06 SEED fee.
 
-The [tavern replay](https://github.com/kKAqua/Blockshire/blob/qa-002/contracts/contracts/scripts/rounds.test.mjs) continues after that fill with regular buybacks off and the reserve empty. Harvest again to reach 6 wheat and advance the local chain to a day with a wheat request. If it takes Q wheat and pays P SEED, delivery should leave `6 − Q` wheat and a wallet balance of `937.94 + P`. SEED supply rises by P, the reserve remains empty and a second delivery must fail.
+The [tavern replay](https://github.com/kKAqua/Blockshire/blob/9530687116d88b7606361050a63d0a82fc55c100/contracts/scripts/rounds.test.mjs) continues after that fill with regular buybacks off and the reserve empty. Harvest again to reach 6 wheat and advance the local chain to a day with a wheat request. If it takes Q wheat and pays P SEED, delivery should leave `6 − Q` wheat and a wallet balance of `937.94 + P`. SEED supply rises by P, the reserve remains empty and a second delivery must fail.
 
 On local Anvil, round A left one draw pending. The same wallet activated in round B and finished its draw first. The local simulator supplied both words.
 
