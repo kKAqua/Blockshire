@@ -1,9 +1,9 @@
 // A small, disposable practice farm. No account, provider, signer or real inventory.
 import {createPractice,rules,act,advance} from './practice.mjs'
 import {mountWorld} from './world/index.mjs?v=003rc5'
-import {renderJournal,activity} from './journal.mjs'
-import {node,button,renderPanel,heading} from './panels.mjs?v=003rc5'
-import {renderToolRack} from './errands.mjs?v=003rc5'
+import {renderJournal,activity} from './journal.mjs?v=harvest2'
+import {node,button,renderPanel,heading} from './panels.mjs?v=harvest2'
+import {renderToolRack} from './errands.mjs?v=harvest2'
 import {weatherIcon} from './forecast.mjs?v=studio3'
 
 const $=id=>document.getElementById(id)
@@ -148,6 +148,7 @@ export function startPractice({design,sheet,close,toast,journalBadge,back,leave}
       else go(box,'Go to market','market')
     }
     const timeButtons=()=>{
+      if(section!=='forecast')node(host,'small','Practice paused · Skip time below or close to resume. A day takes 3 minutes.','study-info')
       const row=nav()
       doIt(row,'+ ¼ day','skip',225)
       doIt(row,'+ 1 day','skip',900)
@@ -173,7 +174,7 @@ export function startPractice({design,sheet,close,toast,journalBadge,back,leave}
         b.setAttribute('aria-pressed',String(hero===Number(r.id)))
         const img=node(b,'img');img.alt='';img.src=r.image
       }
-      line('Choose a character or home to return to the farm.')
+      line('Changing your character or home takes you back to the farm.')
       const homes=nav()
       for(const r of design.rows.filter(r=>r.collection==='Houses')){
         const b=button(homes,r.name,()=>{house=Number(r.id);site='';world.update(equipment());close()},house===Number(r.id)?'':'secondary')
@@ -211,7 +212,7 @@ export function startPractice({design,sheet,close,toast,journalBadge,back,leave}
       const shop=section==='npc'
       if(shop&&!s.claimed)doIt(host,'Claim all five tools · Free','claim')
       if(!shop){
-        entry(4000,s.seed+' SEED · Practice supplies',s.wheat+' wheat   ·   '+s.eggs+' eggs   ·   '+s.chickens+' chickens in bag')
+        entry(4000,s.seed+' SEED · Practice supplies',s.wheat+' wheat · '+s.eggs+(s.eggs===1?' egg':' eggs')+' · '+s.chickens+(s.chickens===1?' chicken':' chickens')+' in bag')
       }
       renderToolRack(host,{state:practiceRack(s),rows:design.rows})
       const links=nav()
@@ -302,7 +303,9 @@ export function startPractice({design,sheet,close,toast,journalBadge,back,leave}
         for(const [j,a] of p.animals.entries()){
           if(!a.occupied)continue
           const label=a.dead?'Deceased':a.resolved?'Egg ready':a.hungry?'Hungry':a.ready?'Egg in '+time(a.ready-s.tick):'Ready to feed'
-          const box=entry(a.resolved?6000:5000,'Spot '+(j+1)+' · '+label,a.dead?'Pay the fee to free this spot.':'Feed before '+time(rules.death+a.lastFed-s.tick)+' elapses to prevent death.')
+          const untilHunger=rules.hunger+a.lastFed-s.tick
+          const schedule=(untilHunger>0?'Hungry in '+time(untilHunger)+' · ':'')+'Death in '+time(rules.death+a.lastFed-s.tick)+' without food'
+          const box=entry(a.resolved?6000:5000,'Spot '+(j+1)+' · '+label,a.dead?'Pay the fee to free this spot.':schedule)
           if(a.dead)doIt(box,'Clear · 2 SEED','clear',i,j,s.seed<2)
           else if(a.resolved)doIt(box,'Collect egg','collect',i,j)
           else if(!a.ready){

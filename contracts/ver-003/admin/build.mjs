@@ -125,5 +125,14 @@ cpSync(client, join(out, 'play'), {
   filter: path => !['build.mjs','test.mjs','player.js'].some(name => path.endsWith(join('world',name))),
 })
 write('play/session.mjs', session)
+// A browser that played the lesson must request the new session module when
+// this directory is promoted to a wallet build or gets a new deployment.
+if (hasRound) {
+  const script = bind(readFileSync(join(client,'game.mjs'),'utf8'),
+    './session.mjs?v=003rc5', './session.mjs?v='+digest('play/session.mjs').slice(0,16))
+  write('play/game.mjs', script)
+  const html = readFileSync(join(client,'index.html'),'utf8')
+  write('play/index.html', bind(html, './game.mjs?v=harvest2', './game.mjs?v='+digest('play/game.mjs').slice(0,16)))
+}
 write('player.html', bind(readFileSync('admin/player.html', 'utf8'), '__PLAYER_MODE__', launch))
 console.log(out)

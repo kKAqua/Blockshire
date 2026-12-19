@@ -77,3 +77,11 @@ test('the bag and Workshop respect revoked service, mint pause and trading pause
   renderErrands(host,ctx)
   assert.doesNotMatch(text(),/Claim free|Claim 3 free tools|Buy ·/)
 })
+
+test('the bag uses singular labels for the last water unit and bucket charge',async()=>{
+  const {toolStatus}=await import('../game/errands.mjs')
+  const tool={limit:100n,wear:0n,uses:1n}
+  assert.match(toolStatus({...tool,id:7002}),/1 water unit$/)
+  assert.match(toolStatus({...tool,id:7003}),/1 bucket charge$/)
+  assert.match(toolStatus({...tool,id:7002,uses:2n}),/2 water units$/)
+})
