@@ -21,7 +21,7 @@ function expect(ok) {
 const boost = 'growth firstWater fertilize coastGrowth taming petAmplifier'
 const configShape = {
   races:[13], characters:[13,boost], houses:[3,boost], farms:[3,boost], climates:[3], petGrowth:[15],
-  crops:[16,'baseBlocks seedCost buyback units plains coast highlands waterDays'],
+  crops:[16,'baseBlocks seedCost buyback units plains coast highlands'],
   breeds:[11,'cost blocks food amount plains coast highlands feedHours'],
   thirst:[11], fertilizerBps:null, feedBps:null, wateringBps:null, can:'costBps uses', bucket:'costBps uses',
   special:[34,[7]], cropTags:[16],
@@ -61,9 +61,17 @@ export function publicRound(m) {
     return {action, hash:r.hash, block:r.block, blockHash:r.blockHash}
   })
   expect(new Set(receipts.map(r => r.hash.toLowerCase())).size === receipts.length)
+  // RC1 has one waterDays field per crop. Newer plans derive all three
+  // thresholds from planted duration. Reject partial conversions.
+  const crops = m.genesis?.crops
+  expect(Array.isArray(crops) && crops.length === 16 && crops.every(c => !!c))
+  const legacy = Object.hasOwn(crops[0], 'waterDays')
+  expect(crops.every(c => Object.hasOwn(c, 'waterDays') === legacy))
+  if (m.tag === 'ver-002-rc2') expect(!legacy && m.speed === 1)
+  const shape = legacy ? {...configShape, crops:[16, configShape.crops[1] + ' waterDays']} : configShape
   const {schema,profile,chainId,speed,tag,roundId,genesisDigest,maxFeeWei} = m
   return {schema,profile,chainId,speed,tag,roundId,genesisDigest,maxFeeWei,
-    genesis:project(m.genesis, configShape),addresses,codeHashes,receipts}
+    genesis:project(m.genesis,shape),addresses,codeHashes,receipts}
 }
 
 export function publishRound(manifest, env = globalThis) {
@@ -125,7 +133,9 @@ export function chooseRound(file, label, locale = 'en') {
       const text = await response.text()
       expect(text.length < 200000)
       const candidate = publicRound(JSON.parse(text))
-      expect(candidate.profile === 'sepolia' && candidate.tag === 'qa-002' && candidate.speed === 1)
+      const legacy = Object.hasOwn(candidate.genesis.crops[0], 'waterDays')
+      expect(candidate.profile === 'sepolia' && candidate.speed === 1 &&
+        candidate.tag === (legacy ? 'qa-002' : 'ver-002-rc2'))
       if (turn !== revision) return
       published = candidate
       label.textContent = (cn ? '已发布 · 待核验 · ' : 'Published · To verify · ') + describe(candidate)

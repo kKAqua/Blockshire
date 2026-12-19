@@ -33,11 +33,11 @@
     },
     {
       "trait_type": "Water capacity",
-      "value": 3628800
+      "value": 22500
     },
     {
       "trait_type": "Water per block",
-      "value": 28
+      "value": 1
     },
     {
       "trait_type": "Mint route",
@@ -64,20 +64,56 @@
       "value": 3
     },
     {
-      "trait_type": "Water interval (blocks)",
-      "value": 129600
+      "trait_type": "Water capacity basis",
+      "value": "Base duration before climate adjustment"
     },
     {
       "trait_type": "Plains duration (blocks)",
       "value": 90000
     },
     {
+      "trait_type": "Plains watering due (ticks)",
+      "value": 22500
+    },
+    {
+      "trait_type": "Plains drought damage (ticks)",
+      "value": 45000
+    },
+    {
+      "trait_type": "Plains withering (ticks)",
+      "value": 67500
+    },
+    {
       "trait_type": "Coast duration (blocks)",
       "value": 135000
     },
     {
+      "trait_type": "Coast watering due (ticks)",
+      "value": 33750
+    },
+    {
+      "trait_type": "Coast drought damage (ticks)",
+      "value": 67500
+    },
+    {
+      "trait_type": "Coast withering (ticks)",
+      "value": 101250
+    },
+    {
       "trait_type": "Highlands duration (blocks)",
       "value": 72000
+    },
+    {
+      "trait_type": "Highlands watering due (ticks)",
+      "value": 18000
+    },
+    {
+      "trait_type": "Highlands drought damage (ticks)",
+      "value": 36000
+    },
+    {
+      "trait_type": "Highlands withering (ticks)",
+      "value": 54000
     }
   ]
 }

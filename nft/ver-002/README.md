@@ -39,6 +39,10 @@ Each character file combines the saved appearance with its Ver. 002 gameplay att
 
 ## 生产物资和道具 · Farm and Items
 
+**RC2 候选**　种子 #3000–3015 的供水容量是基础周期四分之一向上取整，每刻消耗 1 单位。玩家应以各地形的浇水、减产和枯死刻度为准。合约从播种时锁定的气候周期计算这三个阈值。请将本目录与[线上 RC1 图鉴](https://github.com/kKAqua/Blockshire/tree/9b3cbed2a5ae27576eb689862fb283529b928cc0/nft/ver-002/)分开使用。
+
+RC2 seed capacity is a reference value before climate adjustment. Use the climate-specific thresholds for planted crops. The current testnet retains its RC1 metadata.
+
 可装配的农场地产仍使用 `Farms`。生产物资 `Farm` 和道具 `Items` 各自设置 BaseURI。目录与合约地址须一一对应。用 `traits(id)` 和 `mintRoute(id)` 核验固有属性与发行路径，实时余量另读 [Workshop](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/INVENTORY.md)。工具的领取记录和装水状态不会写入公共 JSON。
 
 `Farms` holds land. Use separate BaseURIs for `Farm` and `Items`. The display fields mirror the issuance route, water capacity and rate, crafting inputs or tool cost and charges. Read live wallet state directly from the contracts.

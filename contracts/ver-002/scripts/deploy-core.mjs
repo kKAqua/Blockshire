@@ -26,7 +26,14 @@ export function fundingPlan(budget,cap) {
 }
 export function genesisInput(abi,genesis) {
   check(genesis,'Choose a Genesis configuration with BLOCKSHIRE_GENESIS')
-  const data = new Interface(abi).encodeFunctionData('prepare',[genesis])
+  // ethers permits extra object keys. Reject a plan produced for a different
+  // crop schema before computing its digest or asking for a transaction.
+  const iface = new Interface(abi)
+  const crop = iface.getFunction('prepare').inputs[0].components.find(p=>p.name==='crops').arrayChildren
+  const legacy = crop.components.some(p=>p.name==='waterDays')
+  check(Array.isArray(genesis.crops) && genesis.crops.length===16 &&
+    genesis.crops.every(c=>c && Object.hasOwn(c,'waterDays')===legacy),'Crop configuration and contract version differ')
+  const data = iface.encodeFunctionData('prepare',[genesis])
   return {genesis,genesisDigest:keccak256('0x'+data.slice(10))}
 }
 function checkPlan(abi,m) {

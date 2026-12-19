@@ -35,7 +35,7 @@ for (const [name, artifact] of Object.entries(catalog(false))) {
 // kitData is also used by the CLI. Only the authorizing wallet supplies the
 // deployer. The build-time shape placeholder is removed from the static output.
 const preset = json('config/genesis.dashboard.json')
-const {abiText,plan} = kitData('qa-002',getAddress('0x0000000000000000000000000000000000000001'),preset,1)
+const {abiText,plan} = kitData('ver-002-rc2',getAddress('0x0000000000000000000000000000000000000001'),preset,1)
 delete plan.deployer
 const bytes = Buffer.from(JSON.stringify({abiText,plan,original:json('config/genesis.example.json')}))
 const bundle = gzipSync(bytes,{level:9}).toString('base64')

@@ -19,6 +19,35 @@ function time(ticks) {
   return m ? m+'m' : seconds+'s'
 }
 
+// The live and candidate deployments expose different waterInterval signatures.
+// Never infer a rule from local time, the current weather or the crop name.
+export const cycleCareEnabled=c=>c?.Homestead?.interface?.hasFunction('waterInterval(uint8,uint8)')===true
+const climateId={plains:1,coast:2,highlands:3}
+export function cropCare(duration) {
+  check(duration>0n)
+  // Round each threshold separately. Multiples of a rounded quarter drift.
+  return {reminder:(duration+3n)/4n,damage:(duration+1n)/2n,death:(3n*duration+3n)/4n}
+}
+
+function careTime(ticks) {
+  const seconds=ticks%30n*2n
+  return time(ticks)+(ticks>=30n&&seconds?' '+seconds+'s':'')
+}
+const droughtPenalty='Drought permanently reduced this harvest’s expected yield by 25%.'
+function careNotice(bed,care,tick,remaining) {
+  const elapsed=tick-bed.hydratedAt
+  const damaged=bed.droughtDamaged
+  const penalty=damaged?droughtPenalty+' ':''
+  const deadline=(damaged?care.death:care.damage)-elapsed
+  if(deadline<=0n)return {text:'Checking crop moisture…',warn:true,pending:true}
+  // Damage at the exact maturity tick still counts.
+  if(deadline>remaining)return {text:penalty+'Enough moisture until estimated maturity.',warn:damaged}
+  const due=care.reminder-elapsed
+  const when=due<=0n?'Water now. ':'Water in '+careTime(due)+'. '
+  const risk=damaged?'Crop loss':'Yield loss'
+  return {text:penalty+when+risk+' in '+careTime(deadline)+' without water or rain.',warn:damaged||due<=0n}
+}
+
 export function waterRequirement(held,uses) {
   if(!(held>0n))return 'Get a watering can from the Workshop in the Market. Then fill it at your farm well.'
   if(!(uses>0n))return 'Your watering can is empty. Fill it at the well on your farm.'
@@ -186,6 +215,7 @@ export function renderField(host,ctx) {
   const plot=detail?.plot
   check(section==='plot' && valid(plot,9))
   const p=g.plots[plot]
+  const cycle=cycleCareEnabled(ctx.c)
   el(pane,'h3',g.climate[0].toUpperCase()+g.climate.slice(1)+' farm')
   if(!p.used) {
     const label=el(pane,'label','Choose a crop')
@@ -205,7 +235,13 @@ export function renderField(host,ctx) {
       picture(row,item(rows,3000+crop))
       const text=el(row,'div',null,'grow')
       el(text,'h3',title(rows,3000+crop))
-      el(text,'small','Base growth '+time(Math.ceil(spec.baseBlocks*spec[g.climate]/10))+' · Base yield '+spec.units)
+      const duration=(BigInt(spec.baseBlocks)*BigInt(spec[g.climate])+9n)/10n
+      el(text,'small','Base growth '+time(duration)+' · Base yield '+spec.units)
+      if(cycle){
+        const {reminder,damage,death}=cropCare(duration)
+        el(card,'small','Water every '+careTime(reminder)+'. Without water or rain, yield falls after '+careTime(damage)+
+          ' and the crop dies after '+careTime(death)+'.')
+      }
       picture(row,item(rows,4000+crop))
       const blocked=!owned && (state.trade?'Seed shop paused':state.balance<BigInt(spec.seedCost)*unit?'Not enough SEED':'')
       if(blocked) el(card,'small',blocked,'warn')
@@ -224,7 +260,7 @@ export function renderField(host,ctx) {
   const bar=meter(card,p.percent,100,'Crop growth')
   const waterInfo=el(card,'div',null,'water-info')
   const actions=el(card,'div',null,'actions')
-  let action,bed,rates,interval,checking=false,lastRead,settling=false
+  let action,bed,rates,interval,care,checking=false,lastRead,settling=false
   const live=()=>host.contains(card)&&host.isConnected!==false
   const update=frame=>{
     if(!live()||!bed||!rates||settling||frame.tick<bed.clock.lastBlock)return
@@ -241,17 +277,32 @@ export function renderField(host,ctx) {
       return
     }
     eta.textContent='Matures in ~'+number(minutes)+' min'+(minutes>=60n?' ('+time(minutes*30n)+')':'')
-    const due=bed.hydratedAt+interval-frame.tick
-    const details=due<=0n?'Water now to avoid further damage.':
-      due>remaining?'Enough moisture until estimated maturity.':'Drought risk in '+time(due)+' without rain.'
-    moisture.textContent=(bed.droughtDamaged?'Drought has reduced the potential yield. ':'')+details
-    moisture.className=due<=0n||bed.droughtDamaged?'warn':'muted'
-    if(!checking&&!busy&&(frame.tick-lastRead>=15n||due===0n))sync(frame)
+    let recheck=frame.tick-lastRead>=15n
+    if(cycle){
+      const notice=careNotice(bed,care,frame.tick,remaining)
+      moisture.textContent=notice.text
+      moisture.className=notice.warn?'warn':'muted'
+      if(notice.pending)action.disabled=true
+      // A new head can skip several ticks. Reinspect across each threshold
+      // even if the exact boundary never appeared in the browser.
+      recheck ||= Object.values(care).some(limit=>{
+        const at=bed.hydratedAt+limit
+        return lastRead<at&&at<=frame.tick
+      })
+    }else{
+      const due=bed.hydratedAt+interval-frame.tick
+      const details=due<=0n?'Water now to avoid further damage.':
+        due>remaining?'Enough moisture until estimated maturity.':'Drought risk in '+time(due)+' without rain.'
+      moisture.textContent=(bed.droughtDamaged?'Drought has reduced the potential yield. ':'')+details
+      moisture.className=due<=0n||bed.droughtDamaged?'warn':'muted'
+      recheck ||= due<=0n&&lastRead<bed.hydratedAt+interval
+    }
+    if(!checking&&!busy&&recheck)sync(frame)
   }
   const moisture=el(waterInfo,'small','','muted')
   const guidance=el(waterInfo,'p')
   const number=x=>x.toLocaleString('en-US')
-  function terminal(dead,total,done){
+  function terminal(dead,total,done,damaged){
     settling=true
     actions.replaceChildren()
     waterInfo.replaceChildren()
@@ -261,6 +312,7 @@ export function renderField(host,ctx) {
     bar.max=Number(total)
     bar.value=Number(done)
     if(dead)el(waterInfo,'small','Clear the plot to plant again.')
+    else if(cycle&&damaged)el(waterInfo,'small',droughtPenalty,'warn')
     button(actions,dead?'Clear plot':'Harvest',run('harvest',{plot}))
   }
   async function sync(frame){
@@ -271,7 +323,8 @@ export function renderField(host,ctx) {
       const {c,account}=ctx
       const [[current,mature],held,uses,limit]=await Promise.all([
         c.Homestead.inspect(account,plot,at),c.Items.balanceOf(account,can,at),
-        c.Workshop.usesLeft(account,can,at),interval??c.Homestead.waterInterval(p.crop,at),
+        c.Workshop.usesLeft(account,can,at),
+        interval??(cycle?c.Homestead.waterInterval(p.crop,climateId[g.climate],at):c.Homestead.waterInterval(p.crop,at)),
       ])
       if(!live()||busy)return
       if(!current.clock.duration||current.plantedAt!==p.plantedAt||current.crop!==BigInt(p.crop)||
@@ -282,7 +335,11 @@ export function renderField(host,ctx) {
         await ctx.refresh()
         return
       }
-      if(mature||p.dead)return terminal(p.dead,current.clock.duration,current.clock.progress/10000n)
+      if(mature||p.dead)return terminal(p.dead,current.clock.duration,current.clock.progress/10000n,current.droughtDamaged)
+      if(cycle){
+        care=cropCare(current.clock.duration)
+        check(care.reminder===limit)
+      }
       const result=await readGrowth(c,account,current,at)
       if(!live()||busy)return
       bed=current

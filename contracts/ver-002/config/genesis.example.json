@@ -202,8 +202,7 @@
       "units": 3,
       "plains": 8,
       "coast": 10,
-      "highlands": 15,
-      "waterDays": 3
+      "highlands": 15
     },
     {
       "baseBlocks": 58500,
@@ -212,8 +211,7 @@
       "units": 3,
       "plains": 8,
       "coast": 15,
-      "highlands": 10,
-      "waterDays": 2
+      "highlands": 10
     },
     {
       "baseBlocks": 81000,
@@ -222,8 +220,7 @@
       "units": 4,
       "plains": 10,
       "coast": 15,
-      "highlands": 8,
-      "waterDays": 3
+      "highlands": 8
     },
     {
       "baseBlocks": 90000,
@@ -232,8 +229,7 @@
       "units": 5,
       "plains": 8,
       "coast": 10,
-      "highlands": 15,
-      "waterDays": 2
+      "highlands": 15
     },
     {
       "baseBlocks": 72000,
@@ -242,8 +238,7 @@
       "units": 5,
       "plains": 8,
       "coast": 10,
-      "highlands": 15,
-      "waterDays": 3
+      "highlands": 15
     },
     {
       "baseBlocks": 90000,
@@ -252,8 +247,7 @@
       "units": 3,
       "plains": 10,
       "coast": 15,
-      "highlands": 8,
-      "waterDays": 3
+      "highlands": 8
     },
     {
       "baseBlocks": 108000,
@@ -262,8 +256,7 @@
       "units": 8,
       "plains": 10,
       "coast": 10,
-      "highlands": 8,
-      "waterDays": 2
+      "highlands": 8
     },
     {
       "baseBlocks": 324000,
@@ -272,8 +265,7 @@
       "units": 4,
       "plains": 10,
       "coast": 8,
-      "highlands": 0,
-      "waterDays": 3
+      "highlands": 0
     },
     {
       "baseBlocks": 324000,
@@ -282,8 +274,7 @@
       "units": 4,
       "plains": 15,
       "coast": 8,
-      "highlands": 0,
-      "waterDays": 2
+      "highlands": 0
     },
     {
       "baseBlocks": 432000,
@@ -292,8 +283,7 @@
       "units": 4,
       "plains": 15,
       "coast": 8,
-      "highlands": 0,
-      "waterDays": 7
+      "highlands": 0
     },
     {
       "baseBlocks": 1620000,
@@ -302,8 +292,7 @@
       "units": 5,
       "plains": 0,
       "coast": 8,
-      "highlands": 0,
-      "waterDays": 7
+      "highlands": 0
     },
     {
       "baseBlocks": 972000,
@@ -312,8 +301,7 @@
       "units": 5,
       "plains": 15,
       "coast": 8,
-      "highlands": 0,
-      "waterDays": 4
+      "highlands": 0
     },
     {
       "baseBlocks": 648000,
@@ -322,8 +310,7 @@
       "units": 4,
       "plains": 10,
       "coast": 15,
-      "highlands": 8,
-      "waterDays": 3
+      "highlands": 8
     },
     {
       "baseBlocks": 648000,
@@ -332,8 +319,7 @@
       "units": 4,
       "plains": 15,
       "coast": 0,
-      "highlands": 8,
-      "waterDays": 3
+      "highlands": 8
     },
     {
       "baseBlocks": 54000,
@@ -342,8 +328,7 @@
       "units": 5,
       "plains": 0,
       "coast": 0,
-      "highlands": 8,
-      "waterDays": 4
+      "highlands": 8
     },
     {
       "baseBlocks": 54000,
@@ -352,8 +337,7 @@
       "units": 5,
       "plains": 8,
       "coast": 0,
-      "highlands": 0,
-      "waterDays": 4
+      "highlands": 0
     }
   ],
   "breeds": [

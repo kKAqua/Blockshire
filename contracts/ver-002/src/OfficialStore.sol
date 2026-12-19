@@ -80,7 +80,7 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         seed = g.seed();
         pool = new BuybackTreasury(seed);
         for (uint8 i = 0; i < 16; ++i) {
-            (,, uint16 value,,,,,) = home.crops(i);
+            (,, uint16 value,,,,) = home.crops(i);
             _default(Traits.Category.Crop, 4000 + i, uint128(value) * 1 ether);
             if (i != 0) {
                 (,, uint256 amount) = Bestiary.stats((i - 1) % 5 + 1);

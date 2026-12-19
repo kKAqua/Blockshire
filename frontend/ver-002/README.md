@@ -26,6 +26,8 @@
 
 ## 农田实测
 
+[线上游戏](https://kkaqua.github.io/Blockshire/ver-002/play/)仍使用 Base Sepolia 上的 Ver. 002 RC1 合约。RC2 作物照料规则尚未部署，玩法说明见[白皮书](../../docs/MECHANICS.zh-CN.md#watering)。
+
 左上角的 **Day ticks** 从 0 走到 899，下一个刻度进入新的一天。每刻度 2 秒，每天 30 分钟。**Base #** 单独显示 Base Sepolia 的真实区块高度。地块显示当前生长进度、成熟目标和预计剩余分钟数。[生长计算](game/growth.mjs)使用链上累计进度和昼夜倍率，[时钟](game/clock.mjs)按最新区块更新。是否能收获以合约为准。
 
 1. 选一块空地播种。到市场 **Workshop** 与老板交互，首次可以免费领取水壶。已有水壶可直接使用。
@@ -33,6 +35,10 @@
 3. 首次浇水基础增加 10% 生长进度。后续浇水补充水分。施肥时打开 **Bag → Use fertilizer**，选择尚未施肥的地块。成熟后在原地块收获。
 
 普通雨天清晨最多补回 1,800 刻度的水分，不改变生长速度。普通雨天成熟的作物期望产量提高 20%。地块的缺水提示和成熟时间分别计算。市场、水井和地块的交互位置由游戏前端控制，合约负责验证资产和水量。
+
+**区分两版的计时。** RC1 的 `waterInterval(crop)` 给出固定的减产阈值。RC2 的 `waterInterval(crop, climate)` 给出建议浇水间隔。对当前地块，D 取合约在播种时锁定的气候调整后周期。角色、宠物和照料加成不改变 D。
+
+在 RC2 中，从播种或上次浇水起累计有效缺水，达到 D 的 25% 提醒、50% 锁定本茬减产、75% 枯死。三个阈值独立向上取整。1× 平原小麦分别为 11、22、33 小时。手动浇水重置计时，清晨降雨抵扣部分缺水时间，已经发生的损伤不会消失。
 
 ## 钱包确认
 
@@ -50,10 +56,10 @@ node frontend/ver-002/game/world/build.mjs
 cd contracts/ver-002
 npm ci
 forge build
-node admin/build.mjs ../../dist/ver-002
+node admin/build.mjs ../../dist/ver-002-rc2
 ```
 
-构建使用 [Ver. 002 的公开部署数据](../../deployments/84532/qa-002/) 和本地合约产物，校验 ABI 与数据哈希。游戏依赖同站根目录的 `editor/art/`、`toolbox/studio/`、`art/` 和 `public/`。把构建结果叠加到保留这些资源的 Pages 站点中。保留根目录游戏、运营台和部署记录。独立渲染测试需要可解析的 `@napi-rs/canvas`，在仓库根目录运行 `node frontend/ver-002/game/world/test.mjs tools/editor/art`。
+[RC2 构建](../../contracts/ver-002/RC2.zh-CN.md)在专用目录进行。未取得该版本的部署记录时，只构建后台，不生成可连接钱包的游戏。正式绑定时必须校验新 ABI 与数据哈希。游戏依赖同站根目录的 `editor/art/`、`toolbox/studio/`、`art/` 和 `public/`。把构建结果叠加到保留这些资源的 Pages 站点中。保留根目录游戏、运营台和部署记录。独立渲染测试需要可解析的 `@napi-rs/canvas`，在仓库根目录运行 `node frontend/ver-002/game/world/test.mjs tools/editor/art`。
 
 ## 同步场景和定稿
 

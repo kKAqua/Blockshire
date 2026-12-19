@@ -1,5 +1,5 @@
 import { allFields, flatten, specialRow, tagNames } from '../scripts/talents.mjs'
-import { current, effects, kindNames, races, units } from './model.mjs'
+import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates } from './model.mjs?v=care2'
 
 export const labels = ['热带', '花卉', '寒带']
 export const tagText = (mask) => tagNames(mask, labels) || '无标签'
@@ -44,6 +44,18 @@ const grow = (blocks, rate) => (rate ? Math.ceil((blocks * rate) / 10).toLocaleS
 const regions = ['平原', '海岸', '高地']
 const durations = (x, t) =>
   regions.map((n, i) => n + ' ' + grow(t, [x.plains, x.coast, x.highlands][i])).join(' · ')
+export function careFacts(crop) {
+  if (fixedWaterDays(crop))
+    return [['旧版供水', '常速 ' + crop.waterDays * 24 + ' 小时后减产，' + crop.waterDays * 48 + ' 小时后枯死']]
+  const facts = [['有效缺水时长', '从播种或上次浇水起，扣除清晨降雨补水。首次减产后本茬无法恢复满产。']]
+  for (const [i, region] of climates.entries()) {
+    const care = cropCare(crop, region)
+    if (!care) continue
+    const parts = [['提醒', care.due], ['减产', care.damage], ['枯死', care.death]]
+    facts.push([regions[i] + ' · 刻', parts.map(([key, n]) => key + ' ' + n.toLocaleString('en-US')).join(' · ')])
+  }
+  return facts
+}
 const tierNames = ['普通', '稀有', '史诗', '传说', '神话']
 const petCrops = [0, 1, 6, 15, 15, 7, 8, 9, 10, 10, 2, 12, 13, 14, 14]
 const craftInput = { 4000: [2, '饲料'], 4004: [1, '饲料'], 6000: [2, '肥料'], 6001: [1, '肥料'] }
@@ -148,9 +160,9 @@ export function mechanics(s, r) {
       facts: [
         ['购买', x.seedCost + ' SEED / 份'],
         ['作物标签', tagText(p.cropTags[i])],
-        ['供水', '常速 ' + x.waterDays * 24 + ' 小时 · 每刻消耗 ' + 84 / x.waterDays],
         ['基础周期', x.baseBlocks.toLocaleString('en-US') + ' 个游戏刻'],
         ['地区周期 · 刻', durations(x, x.baseBlocks)],
+        ...careFacts(x),
       ],
     }
   }

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {clockFrame,clockLabels,readClock} from '../game/clock.mjs'
-import {planField} from '../game/field.mjs'
+import {planField,cropCare,cycleCareEnabled,renderField} from '../game/field.mjs'
 import {readInteraction} from '../game/world/index.mjs'
 
 function context(){
@@ -108,4 +108,95 @@ test('clock reads pin the equipped farm to each new block, ignoring duplicate or
   assert.equal(state.live.weather,1)
   height--
   assert.equal(await readClock(session,state),null)
+})
+
+test('cycle watering uses the planted duration and rounds the three deadlines separately',()=>{
+  assert.deepEqual(cropCare(79200n),{reminder:19800n,damage:39600n,death:59400n})
+  assert.deepEqual(cropCare(79201n),{reminder:19801n,damage:39601n,death:59401n})
+  assert.deepEqual(cropCare(79202n),{reminder:19801n,damage:39601n,death:59402n})
+  assert.deepEqual(cropCare(79203n),{reminder:19801n,damage:39602n,death:59403n})
+  assert.throws(()=>cropCare(0n))
+})
+
+function plotUI(t,cycle=true){
+  const original=globalThis.document
+  t.after(()=>{globalThis.document=original})
+  const make=tag=>({tag,children:[],setAttribute(){},append(el){this.children.push(el)},
+    contains(el){return this===el||this.children.some(x=>x.contains(el))},replaceChildren(){this.children=[]},
+    all(){return [this,...this.children.flatMap(x=>x.all())]}})
+  globalThis.document={createElement:make}
+  const host=make('main'),{ctx,bed}=context()
+  const garden=ctx.state.journey.garden
+  garden.climate='plains'
+  garden.stock=[1n]
+  ctx.genesis.crops=[{baseBlocks:99000,seedCost:5,units:3,plains:8,highlands:15}]
+  const calls=[],reads=[]
+  let onClock,refreshed=false
+  ctx.onClock=fn=>{onClock=fn}
+  ctx.refresh=async()=>{refreshed=true}
+  ctx.c.TalentLogic={ratesAt:async()=>[10000n,10000n]}
+  ctx.c.Homestead={
+    interface:{hasFunction:s=>s===(cycle?'waterInterval(uint8,uint8)':'waterInterval(uint8)')},
+    epochBlock:async()=>0n,
+    waterInterval:async(...args)=>{calls.push(args);return cycle?19800n:129600n},
+    inspect:async(_,plot,at)=>{
+      reads.push(at.blockTag)
+      const elapsed=BigInt(at.blockTag)
+      const clock={...bed.clock,progress:elapsed*10000n,lastBlock:bed.plantedAt+elapsed}
+      const gap=clock.lastBlock-bed.hydratedAt
+      return [{...bed,clock,droughtDamaged:bed.droughtDamaged||cycle&&gap>=39600n,dead:cycle&&gap>=59400n},false]
+    },
+  }
+  const show=async(elapsed=0)=>{
+    const frame={blockTag:elapsed,tick:bed.plantedAt+BigInt(elapsed)}
+    ctx.state.live=frame
+    if(onClock)onClock(frame)
+    else renderField(host,ctx)
+    await new Promise(resolve=>setImmediate(resolve))
+    return host.all().map(x=>x.textContent).join(' ')
+  }
+  return {ctx,bed,garden,show,calls,reads,updated:()=>refreshed,
+    water:()=>host.all().find(x=>x.textContent==='Water plot')}
+}
+
+test('old ABI keeps existing water timers, disconnected guide never advertises new rules',async t=>{
+  const {show,calls,ctx,garden}=plotUI(t,false)
+  assert.equal(cycleCareEnabled(),false)
+  assert.equal(cycleCareEnabled(ctx.c),false)
+  garden.plots[0].used=false
+  assert.doesNotMatch(await show(),/Water every/)
+  garden.plots[0].used=true
+  assert.match(await show(),/Enough moisture until estimated maturity/)
+  assert.deepEqual(calls,[[0,{blockTag:0}]])
+})
+
+test('sowing shows the local climate schedule, not the raw seed duration',async t=>{
+  const {garden,show}=plotUI(t)
+  garden.plots[0].used=false
+  assert.match(await show(),/Water every 11h.*22h.*33h/)
+  garden.climate='highlands'
+  assert.match(await show(),/Water every 20h 37m 30s.*41h 15m.*61h 52m 30s/)
+})
+
+test('a skipped tick across a threshold still inspects the plot and confirms crop loss',async t=>{
+  const {show,calls,reads,updated,water}=plotUI(t)
+  assert.match(await show(),/Water in 11h.*Yield loss in 22h/)
+  assert.deepEqual(calls,[[0,1,{blockTag:0}]])
+  assert.match(await show(19799),/Water in 2s/)
+  assert.match(await show(19801),/Water now/)
+  assert.match(await show(39599),/Yield loss in 2s/)
+  assert.match(await show(39600),/permanently reduced.*25%.*Crop loss in 11h/)
+  assert.equal(water().disabled,false)
+  assert.match(await show(59399),/Crop loss in 2s/)
+  await show(59401)
+  assert.equal(water().disabled,true)
+  assert.equal(updated(),true)
+  assert.deepEqual(reads,[0,19799,19801,39599,39600,59399,59401])
+})
+
+test('irrigation resets the effective gap without removing the permanent penalty',async t=>{
+  const {show,bed,garden}=plotUI(t)
+  bed.hydratedAt=garden.plots[0].hydratedAt=bed.plantedAt+40000n
+  bed.droughtDamaged=true
+  assert.match(await show(40000),/permanently reduced.*Enough moisture until estimated maturity/)
 })

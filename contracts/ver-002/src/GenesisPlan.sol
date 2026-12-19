@@ -21,7 +21,6 @@ contract GenesisPlan {
         uint8 plains;
         uint8 coast;
         uint8 highlands;
-        uint8 waterDays;
     }
 
     struct Breed {
@@ -96,10 +95,9 @@ contract GenesisPlan {
         for (uint8 i; i < 16; ++i) {
             if (p.cropTags[i] > 7) revert InvalidPlan();
             Crop calldata c = p.crops[i];
-            uint256 interval = uint256(c.waterDays) * FarmRules.REFILL_BLOCKS;
             if (
-                c.baseBlocks == 0 || c.seedCost < 5 || c.buyback == 0 || c.units == 0 || interval == 0
-                    || FarmRules.CROP_CAPACITY % interval != 0 || (c.plains | c.coast | c.highlands) == 0
+                c.baseBlocks == 0 || c.seedCost < 5 || c.buyback == 0 || c.units == 0
+                    || (c.plains | c.coast | c.highlands) == 0
             ) revert InvalidPlan();
             // Limit the dawn scan to the longest cycle already supported by this round.
             if (uint256(c.baseBlocks) * _max(c.plains, c.coast, c.highlands) > 1_944_000 * 10) revert InvalidPlan();

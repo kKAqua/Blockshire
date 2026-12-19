@@ -103,10 +103,14 @@ contract ProductionWeatherTest is FarmScenario {
         uint256 duration = home.duration(0, plains);
         uint256 wheatDay = _day(plains, WorldClock.Weather.Clear, 100);
         uint256 due = epoch + wheatDay * 900 + 100;
-        vm.roll(due - duration);
+        // Water midway through the shortened cycle to keep the feed harvest healthy.
+        uint256 growing = duration * 9 / 10;
+        vm.roll(due - growing);
         _sow(ALICE, 0, 0);
-        vm.roll(due);
         vm.startPrank(ALICE);
+        vm.roll(due - growing / 2);
+        home.water(0);
+        vm.roll(due);
         home.harvest(0);
         assert(home.farmGoods().balanceOf(ALICE, 4000) == 3);
         game.seed().approve(address(wild), 20 ether);
@@ -179,19 +183,19 @@ contract DroughtProductionTest is FarmScenario {
         return "Fixtures.sol:DryHomestead";
     }
 
-    function testRealWorldDroughtDamageAndDeathCannotBeRevived() public {
+    function testDroughtDamageAndDeathCannotBeRevived() public {
         uint256 start = vm.getBlockNumber();
-        // Coffee: four real days before damage, eight before death; still growing.
+        // Plains coffee uses a climate multiplier of 1.5.
         _sow(ALICE, 0, 11);
-        uint256 interval = home.waterInterval(11);
-        assert(interval == 4 * 43_200 && home.waterInterval(0) == 129_600);
-        vm.roll(start + interval - 1);
+        uint256 interval = home.waterInterval(11, AssetRegistry.Climate.Plains);
+        assert(interval == 364_500 && home.waterInterval(0, AssetRegistry.Climate.Plains) == 19_800);
+        vm.roll(start + 2 * interval - 1);
         (Homestead.Bed memory bed,) = home.inspect(ALICE, 0);
         assert(!bed.droughtDamaged && !bed.dead);
-        vm.roll(start + interval);
+        vm.roll(start + 2 * interval);
         (bed,) = home.inspect(ALICE, 0);
         assert(bed.droughtDamaged && !bed.dead);
-        vm.roll(start + 2 * interval);
+        vm.roll(start + 3 * interval);
         (bed,) = home.inspect(ALICE, 0);
         assert(bed.dead);
         vm.startPrank(ALICE);

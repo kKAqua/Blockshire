@@ -94,18 +94,22 @@ contract CropTimeTest is TimeFixture {
         vm.startPrank(ALICE);
         home.buy(3000, 1);
         home.plant(0, 0);
-        vm.stopPrank();
-        // Plains wheat needs 79,200 ticks at base rate. The Human adds 5%.
+        // 100× advances 50 ticks per second. One watering credits 7,920 ticks
+        // and splits the cycle into two gaps smaller than the damage threshold.
         vm.roll(vm.getBlockNumber() + 100_000);
-        clock.warp(start + 1_508);
+        clock.warp(start + 679);
+        station.drawWater(7002);
+        home.water(0);
+        vm.stopPrank();
+        clock.warp(start + 1_357);
         (Homestead.Bed memory bed, bool mature) = home.inspect(ALICE, 0);
-        assert(!mature && bed.plantedAt == tick && bed.clock.progress == 75_400 * 10_500);
-        clock.warp(start + 1_509);
+        assert(!mature && bed.plantedAt == tick && bed.clock.progress == 67_850 * 10_500 + 7_920 * 10_000);
+        clock.warp(start + 1_358);
         (bed, mature) = home.inspect(ALICE, 0);
-        assert(mature && bed.matureAt == tick + 75_429);
+        assert(mature && bed.matureAt == tick + 67_886);
         clock.warp(start + 5_000);
         (bed, mature) = home.inspect(ALICE, 0);
-        assert(mature && bed.matureAt == tick + 75_429 && bed.checkedAt == bed.matureAt);
+        assert(mature && bed.matureAt == tick + 67_886 && bed.checkedAt == bed.matureAt);
     }
 
     function testRapidBlocksDoNotGrantAnotherWatering() public {

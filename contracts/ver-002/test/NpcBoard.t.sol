@@ -163,12 +163,17 @@ contract NpcSettlementTest is NpcFixture {
             ++clearDay;
         }
         uint256 dawn = clock.getBlockTimestamp() + clearDay * DAY;
-        // Three plains wheat plots at +5% reach maturity 75,429 ticks after planting.
-        clock.warp(dawn - 1_508);
+        // After the first watering, plains wheat at +5% matures in 67,886 ticks.
+        clock.warp(dawn - 1_357);
         vm.startPrank(ALICE);
         home.buy(3000, 3);
         for (uint8 i; i < 3; ++i) {
             home.plant(i, 0);
+        }
+        clock.warp(dawn - 678);
+        station.drawWater(7002);
+        for (uint8 i; i < 3; ++i) {
+            home.water(i);
         }
         clock.warp(dawn + 1);
         for (uint8 i; i < 3; ++i) {

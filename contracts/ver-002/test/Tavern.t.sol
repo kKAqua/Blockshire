@@ -115,7 +115,7 @@ contract TavernTest is EconomyFixture {
         for (uint256 i; i < 16; ++i) {
             _give(ALICE, 3000 + i, 1);
             _give(ALICE, 4000 + i, 1);
-            (, uint256 cost,,,,,,) = home.crops(SafeCast.toUint8(i));
+            (, uint256 cost,,,,,) = home.crops(SafeCast.toUint8(i));
             (,, uint16 base,,,,,) = seed.candidates(seed.candidateIndex(address(items), 3000 + i) - 1);
             assert(base == cost / 5);
         }
@@ -245,7 +245,7 @@ contract TavernTest is EconomyFixture {
         }
         seed.approve(address(home), 10 ether);
         home.buy(3000, 2);
-        uint256 duration = (uint256(home.duration(0, AssetRegistry.Climate.Plains)) * 100 + 104) / 105;
+        uint256 duration = (uint256(home.duration(0, AssetRegistry.Climate.Plains)) * 90 + 104) / 105;
         uint256 clearDay = 100;
         while (home.weatherForDay(AssetRegistry.Climate.Plains, clearDay) != WorldClock.Weather.Clear) {
             ++clearDay;
@@ -254,14 +254,19 @@ contract TavernTest is EconomyFixture {
         vm.roll(mature - duration);
         home.plant(0, 0);
         home.plant(1, 0);
+        vm.roll(mature - duration / 2);
+        wild.workshop().claimTool(7002);
+        wild.workshop().drawWater(7002);
+        home.water(0);
+        home.water(1);
         vm.roll(mature);
         home.harvest(0);
         home.harvest(1);
         vm.stopPrank();
         assert(items.balanceOf(ALICE, 4000) == 6 && items.issued(4000) == 6);
         (uint256 day, uint256 end,, Tavern.Request[3] memory r) = seed.tavernBoard(ALICE);
-        // The seed and harvested wheat are the only two designs. Newly launched wheat fills slot 1.
-        assert(r[1].item == 4000 && r[2].asset == address(0));
+        // Seed and can launched before dawn. Freshly harvested wheat fills slot 2.
+        assert(r[2].item == 4000 && seed.candidateCount() == 3);
         uint256 supply = seed.totalSupply();
         assert(!shop.price(shop.keyOf(Traits.Category.Crop, 1, 4000)).enabled);
         assert(seed.balanceOf(reserve) == 0);
@@ -269,11 +274,11 @@ contract TavernTest is EconomyFixture {
         items.setApprovalForAll(address(market), true);
         market.list(address(items), 4000, 6, 1 ether, SafeCast.toUint64(end));
         assert(!items.isApprovedForAll(ALICE, address(seed)));
-        seed.deliver(day, 1);
+        seed.deliver(day, 2);
         vm.stopPrank();
         assert(market.status(1) == Marketplace.Status.Moved);
-        assert(items.balanceOf(ALICE, 4000) == 6 - r[1].units && items.issued(4000) == 6);
-        assert(seed.balanceOf(reserve) == 0 && seed.totalSupply() == supply + r[1].reward);
-        assert(seed.balanceOf(ALICE) == 990 ether + r[1].reward);
+        assert(items.balanceOf(ALICE, 4000) == 6 - r[2].units && items.issued(4000) == 6);
+        assert(seed.balanceOf(reserve) == 0 && seed.totalSupply() == supply + r[2].reward);
+        assert(seed.balanceOf(ALICE) == 990 ether + r[2].reward);
     }
 }

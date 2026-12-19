@@ -256,28 +256,29 @@ contract Homestead is WorldClock {
         }
     }
 
-    function waterInterval(uint8 crop) public view returns (uint256) {
-        uint256 days_ = crops[crop].waterDays;
-        if (days_ == 0) revert InvalidCrop();
-        return days_ * REAL_DAY_BLOCKS;
+    /// @notice Recommended watering interval in ticks for the selected crop and climate.
+    /// Establish the target once at planting. Passive boosts and care never change it.
+    function waterInterval(uint8 crop, Climate climate) external view returns (uint256) {
+        return (uint256(duration(crop, climate)) + 3) / 4;
     }
 
-    function _dry(Bed memory bed, uint64 height, uint256 interval) private pure {
-        uint256 gap = height - bed.hydratedAt;
-        if (gap >= interval) bed.droughtDamaged = true;
-        if (gap >= 2 * interval) bed.dead = true;
+    function _dry(Bed memory bed, uint64 height) private pure {
+        // Compare before rounding. Each boundary applies at its first whole tick.
+        uint256 elapsed = uint256(height - bed.hydratedAt) * 4;
+        uint256 target = bed.clock.duration;
+        if (elapsed >= 2 * target) bed.droughtDamaged = true;
+        if (elapsed >= 3 * target) bed.dead = true;
     }
 
     // Scan only complete day boundaries during this finite crop cycle, never the
     // entire lifetime of a wallet or an indefinitely neglected ripe crop.
     function _hydrate(Bed memory bed, Climate climate, uint64 until) private view {
         if (bed.dead) return;
-        uint256 interval = waterInterval(bed.crop);
         uint256 day = (uint256(bed.checkedAt) - epochBlock) / BLOCKS_PER_DAY + 1;
         uint256 last = (uint256(until) - epochBlock) / BLOCKS_PER_DAY;
         for (; day <= last; ++day) {
             uint64 dawn = (epochBlock + day * BLOCKS_PER_DAY).toUint64();
-            _dry(bed, dawn, interval);
+            _dry(bed, dawn);
             if (bed.dead) break;
             Weather w = weatherForDay(climate, day);
             uint256 credit =
@@ -285,7 +286,7 @@ contract Homestead is WorldClock {
             uint256 hydrated = uint256(bed.hydratedAt) + credit;
             bed.hydratedAt = hydrated > dawn ? dawn : hydrated.toUint64();
         }
-        if (!bed.dead) _dry(bed, until, interval);
+        if (!bed.dead) _dry(bed, until);
         bed.checkedAt = until;
     }
 

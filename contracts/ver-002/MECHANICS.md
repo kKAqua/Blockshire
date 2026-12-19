@@ -4,7 +4,7 @@
 
 2026-12-16 · [Ranch.sol](src/Ranch.sol) · [Wildlife.sol](src/Wildlife.sol) · [逐只操作测试](test/Ranch.t.sol) · [农田、牧场与宠物联合测试](test/Wildlife.t.sol)
 
-本次修改基于 [Ver. 001 合约源码](https://github.com/kKAqua/Blockshire/tree/34d98968a48afbda4f661ad393686b032f6fd4ea/contracts)，供 Ver. 002 新轮次接入。Ver. 001 的部署、ABI 和存档保留原样。[Ver. 002 已部署](../../deployments/84532/qa-002/)，接入时应使用本轮独立的 Homestead、Wildlife 及资产合约地址和 ABI。
+本次修改基于 [Ver. 001 合约源码](https://github.com/kKAqua/Blockshire/tree/34d98968a48afbda4f661ad393686b032f6fd4ea/contracts)，供 Ver. 002 新轮次接入。Ver. 001 的部署、ABI 和存档保留原样。[Base Sepolia 当前部署](../../deployments/84532/qa-002/)为 Ver. 002 RC1，1×。本目录中的 RC2 作物照料规则尚未部署。接入时使用目标版本自己的合约地址和 ABI。
 
 ## 容量与生产
 
@@ -107,24 +107,27 @@ node --test ../growth.test.mjs
 | 14 | 冰晶花 Frostbloom | 60 | 54,000 | — / — / 43,200 |
 | 15 | 四叶草 Clover | 60 | 54,000 | 43,200 / — / — |
 
-小麦例：基础 99,000 块，森林 79,200 块（约 44 小时），海边 99,000 块（55 小时），雪地 148,500 块（82.5 小时），均未计算角色或宠物、照料加成。此时间尺度显著延长饲料获得、交易与 2,000 次采收门槛的耗时；正式测试前需重新评估游戏经济，未在本次擅改相关阈值。
+以小麦为例，基础 99,000 刻度，平原 79,200 刻度（44 小时），海岸 99,000 刻度（55 小时），高地 148,500 刻度（82.5 小时）。这些时长按 1× 计算，未计角色、宠物和照料加成。
 
 Reference: [Base block derivation](https://docs.base.org/base-chain/specs/protocol/consensus/derivation); [Saskatchewan 2024 grain varieties, relative maturity](https://publications.saskatchewan.ca/api/v1/products/119976/formats/146447/download); [UMN crop planning](https://extension.umn.edu/vegetable-growing-guides-farmers/crop-and-field-planning-tools-vegetable-farmers); [Coconut Development Board, pineapple maturity](https://coconutboard.gov.in/docs/icj/icj-2019-07.pdf); [UMN blueberries](https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/growing-blueberries-in-the-home-garden).
 
-### 真实照料时间（与加速游戏历法独立）
+### Ver. 002 RC2 候选版 · 作物照料
 
-REAL_HOUR_BLOCKS=1,800、REAL_DAY_BLOCKS=43,200。3 个现实日=72 小时=129,600 块，即游戏 144 天。此处是合理照料需求的游戏平衡值；真实农学灌溉频率因土壤、气温、品种而异，非固定农事建议。链停顿会使现实换算暂时漂移。
+令 `D = ceil(baseBlocks × factor / 10)`，其中 `factor` 为对应气候的整数系数。播种时锁定 `bed.clock.duration = D`。气候不适宜且系数为 0 时无法播种。角色、宠物、首次浇水和施肥只影响生长进度与预计成熟时间，D 保持不变。16 种作物的地形差异见[浇水间隔表](../../docs/MECHANICS.zh-CN.md#watering)。
 
-| 作物 | 浇水间隔（真实天） | 区块 | 连续有效缺水死亡（区块） |
-|---|---:|---:|---:|
-| 胡萝卜、番茄、草莓、香蕉 | 2 | 86,400 | 172,800 |
-| 小麦、土豆、玉米、南瓜、甘蔗、蓝莓、蔓越莓 | 3 | 129,600 | 259,200 |
-| 咖啡、冰晶花、四叶草 | 4 | 172,800 | 345,600 |
-| 菠萝、椰子 | 7 | 302,400 | 604,800 |
+| 自播种或上次浇水起有效缺水刻度 | 平原小麦（1×） | 规则 |
+|---|---:|---|
+| `ceil(D / 4)` | 19,800 · 11 小时 | 前端建议浇水 |
+| `ceil(D / 2)` | 39,600 · 22 小时 | 本茬锁定减产，存活时天气调整后的期望产量乘 0.75 |
+| `ceil(3 × D / 4)` | 59,400 · 33 小时 | 枯死，清理地块不发产物 |
 
-播种初始为湿润；hydratedAt 是有效补水时间锚，浇水补满。每个降雨游戏日开始时补充 1 个现实小时等值水分（1,800 块）、雷雨 2 小时（3,600 块），最多回补至当时区块；下雪不直接补水。降雨不会凭空重置整个现实灌溉周期。有效缺水达 1 倍间隔时锁定减产标志；达 2 倍间隔作物枯死，后来的雨或浇水不能复活。首次浇水仍增加原进度，其后浇水只补水，不重复加速；同一块内重复浇水拒绝。作物成熟后停止计算缺水，等待采收不会改变已经完成的一轮生产天气或损失。
+三个阈值均从同一个起点计算，各自向上取整。播种和浇水将 `hydratedAt` 设为当前刻度。每天 06:00 先检查损伤与死亡，再处理当日降水。普通雨抵消 1,800 刻度，雷雨抵消 3,600 刻度，最多补至该清晨水分全满。晴、雪不补水。合约在玩家操作前也先结算缺水。已经发生的损伤和死亡无法撤销。首次成熟后停止计算缺水。
 
-动物：鸡、奶牛、绵羊、猪、鸭、孔雀、水牛、羊驼、牦牛、驯鹿的照料间隔为现实 24 小时（43,200 块）；蜜蜂为 48 小时（86,400 块）。入栏开始饥饿计时，每次正常投喂重置。达 1 倍间隔先饥饿、影响下一次产物；达 3 倍间隔死亡（24 小时组 129,600 块；蜜蜂 259,200 块）。已入栏的空闲动物也受饥饿限制；待领取动物同样需要及时照料，不能靠推迟领取避免死亡。在库存的动物不运行牧场时钟。此前的生产周期、饲料品种数量、分栏限制保持。
+首次手动浇水基础增加 10% 进度，之后每次浇水只补水。同一刻度不能重复浇水。施肥不补水。已部署的 RC1 仍由 `waterDays` 确定每个品种的固定减产间隔，连续有效缺水达到两倍间隔时枯死。
+
+### 动物照料（RC1 与 RC2 相同，1×）
+
+鸡、奶牛、绵羊、猪、鸭、孔雀、水牛、羊驼、牦牛、驯鹿的照料间隔为现实 24 小时（43,200 块）；蜜蜂为 48 小时（86,400 块）。入栏开始饥饿计时，每次正常投喂重置。达 1 倍间隔先饥饿、影响下一次产物；达 3 倍间隔死亡（24 小时组 129,600 块；蜜蜂 259,200 块）。已入栏的空闲动物也受饥饿限制；待领取动物同样需要及时照料，不能靠推迟领取避免死亡。在库存的动物不运行牧场时钟。此前的生产周期、饲料品种数量、分栏限制保持。
 
 ### 天气生产结算（作物和牲畜共用）
 
@@ -148,7 +151,9 @@ REAL_HOUR_BLOCKS=1,800、REAL_DAY_BLOCKS=43,200。3 个现实日=72 小时=129,6
 | `currentWorld(farmId)` / `worldAt(farmId, height)` | (Calendar, Weather, clearedAfterRain); use the equipped farm ID for gameplay. Values are deterministic for past/future height. |
 | `weatherWeights(climate,season)` / `weatherForDay(climate,dayIndex)` | Weather probabilities / scheduled weather. |
 | `crops(cropId)` / `duration(cropId,climate)` | Authoritative base blocks, characteristics, climate-adjusted duration. |
-| waterInterval(cropId) / Wildlife.feedInterval(breedId) | Required real-time care interval in blocks. |
+| `waterInterval(cropId, climate)` (RC2) | Suggested watering interval in game ticks, rounded up from one quarter of the climate-adjusted cycle. |
+| `waterInterval(cropId)` (RC1 only) | Fixed time to drought damage in game ticks. |
+| `Wildlife.feedInterval(breedId)` | Time to hunger in game ticks. |
 | inspect(player,plot) / cropOutcome(player,plot) | Includes matureAt, moisture anchor, drought flag/death and fixed actual output. Dead crops may be cleared by harvest; no payout. |
 | Wildlife.animalOutcome(player,slot,position) | Last feed, hunger, resolved, weather, units, death. Death settled by feed/collect/remove; no inventory return. |
 | productionResult(climate,suitability,finish,key,baseUnits,neglected) | Shared read-only weather production rules. Actual transaction callers derive all inputs from stored state. |

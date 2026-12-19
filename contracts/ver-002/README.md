@@ -1,3 +1,5 @@
+> **Ver. 002 RC2 · 候选源码，未部署**　[作物照料与测试范围](RC2.zh-CN.md) · [RC1 源码](https://github.com/kKAqua/Blockshire/tree/9b3cbed2a5ae27576eb689862fb283529b928cc0/contracts/ver-002/)
+>
 > **Ver. 002 RC1** · [Base Sepolia · 1×](../../deployments/84532/qa-002/) · [部署前核对、NPC、委托、耐久与补购](RC1.zh-CN.md) · [Play BlockShire](https://kkaqua.github.io/Blockshire/ver-002/play/) · [Deployment](ROUNDS.md)
 
 > Ver. 002: [World time and weather, crop timing, real-time care, shared production/weather and display-only NFT URI integration](MECHANICS.md). Ver. 001 addresses and ABI remain unchanged.

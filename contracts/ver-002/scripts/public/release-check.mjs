@@ -12,7 +12,7 @@ export async function decodeKit(release, parts) {
   const kit = JSON.parse(new TextDecoder().decode(raw))
   const {plan,abiText}=kit
   check(plan.buildSha256===release.buildSha256 && plan.abiSha256===release.abiSha256 &&
-    plan.tag==='qa-002' && plan.speed===1 && plan.randomness==='chainlink-v2.5-native' && !plan.deployer,'发布信息不符')
+    plan.tag==='ver-002-rc2' && plan.speed===1 && plan.randomness==='chainlink-v2.5-native' && !plan.deployer,'发布信息不符')
   const artifacts=unpack(plan,abiText)
   check(genesisInput(artifacts.GenesisPlan.abi,plan.genesis).genesisDigest===plan.genesisDigest,'初始配置摘要不符')
   return {...kit,artifacts}

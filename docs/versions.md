@@ -8,6 +8,8 @@
 
 ## Ver. 002
 
+[RC2 候选](../contracts/ver-002/RC2.zh-CN.md)已改用分作物、分地形的补水周期。新合约尚未部署，现有玩家使用下表所列的 RC1。
+
 | 版本 | 内容 | 资料 |
 | --- | --- | --- |
 | [Ver. 002 RC1](https://github.com/kKAqua/Blockshire/tree/3575a990c81aff5515cb71e4c9be62dfd9504ee7) | 2026-12-19 · Base Sepolia 已部署，1× | [部署记录](../deployments/84532/qa-002/) · [合约与测试](https://github.com/kKAqua/Blockshire/tree/3575a990c81aff5515cb71e4c9be62dfd9504ee7/contracts) · [操作说明](../contracts/ver-002/RC1.zh-CN.md) |

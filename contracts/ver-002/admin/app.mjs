@@ -1,5 +1,5 @@
-import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=73744208'
-import { describe, hints, tagText, sections, mechanics, presetRows, provenance } from './presets.mjs'
+import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=care2'
+import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts } from './presets.mjs?v=care2'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from 'ethers'
 import { icon } from './icons.mjs'
 import { openRound } from './chain.mjs'
@@ -37,10 +37,11 @@ import {
   draftPreview,
   validateTerms,
   validatePlan,
+  fixedWaterDays,
   applyDemo,
   metadata,
   pathOf,
-} from './model.mjs'
+} from './model.mjs?v=care2'
 
 const $ = (q) => document.querySelector(q),
   $$ = (q) => Array.from(document.querySelectorAll(q))
@@ -280,7 +281,7 @@ function render() {
     ['policy', 'metadata', 'genesis', 'history'].map(navlink).join('') +
     '<div class="foot"><a href="https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#admin-dashboard" target="_blank" rel="noopener">' +
     icon('book') +
-    '游戏白皮书</a><div>BlockShire &nbsp; / &nbsp; Ver. 002 RC1</div></div></aside>' +
+    '游戏白皮书</a><div>BlockShire &nbsp; / &nbsp; Ver. 002 ' + (fixedWaterDays(s.plan.crops[0]) ? 'RC1' : 'RC2') + '</div></div></aside>' +
     '<header class="top"><div class="crumb">' +
     btn('menu', icon('menu'), 'square', '', 'id="menu" aria-label="导航"') +
     '<span>管理后台</span><i>/</i><b>' +
@@ -488,7 +489,7 @@ function overview() {
   return (
     '<section class="hero"><img alt="" src="' +
     esc(data.scene) +
-    '"><div class="eyebrow">BLOCKSHIRE &nbsp; / &nbsp; Ver. 002 RC1</div><h1>运营总览</h1><p>' +
+    '"><div class="eyebrow">BLOCKSHIRE &nbsp; / &nbsp; Ver. 002 ' + (fixedWaterDays(s.plan.crops[0]) ? 'RC1' : 'RC2') + '</div><h1>运营总览</h1><p>' +
     (live
       ? '世界第 ' + (s.day + 1) + ' 天 · ' + hhmm + (s.clock.night ? ' 夜间' : ' 白天') + ' · 区块 ' + s.block
       : '沙盒使用示例数据，修改只在当前页面生效。') +
@@ -1902,7 +1903,7 @@ function planPage() {
     plains: '平原系数',
     coast: '海岸系数',
     highlands: '高地系数',
-    waterDays: '供水天数 · 常速 24 小时/天',
+    waterDays: '旧版供水天数 · 常速 24 小时/天',
     cost: '购买价格 · SEED',
     food: '基础食物索引 · 0 至 15',
     amount: '投喂数量',
@@ -1977,7 +1978,9 @@ function planPage() {
         (c === 8 ? '<h2>肥料、饲料与水具</h2>' : asset(r, true)) +
         '<hr><div class="grid tri">' +
         html +
-        '</div></section>'
+        '</div>' +
+        (c === 4 ? '<div id="care-' + i + '"></div>' : '') +
+        '</section>'
       )
     })
     .join('')
@@ -2007,11 +2010,15 @@ function updateDigest() {
   if (!el) return
   try {
     const hash = digest()
+    if (planSection === 4) draft.crops.forEach((crop, i) => {
+      $('#care-' + i).innerHTML = dl(careFacts(crop))
+    })
     el.textContent =
       (hash === digest(data.plan) ? '建议配置' : hash === digest(data.original) ? '原始示例' : '自定义配置') +
       ' · 摘要 ' +
       hash
   } catch (e) {
+    if (planSection === 4) for (const card of $$('[id^="care-"]')) card.textContent = ''
     el.textContent = explain(e)
   }
 }
@@ -2104,7 +2111,7 @@ function connect() {
       wallets.set(w, '浏览器钱包 ' + (wallets.size + 1))
   const choices = Array.from(wallets)
   const msg = notice(
-    '选择已发布的 Ver. 002 RC1 轮次，或导入可信的部署清单。请独立核对轮次与合约地址。无需输入私钥或助记词。连接会替换本地沙盒数据和草稿。',
+    '选择与此运营台版本匹配的 Ver. 002 轮次，或导入可信的部署清单。请独立核对轮次与合约地址。无需输入私钥或助记词。连接会替换本地沙盒数据和草稿。',
     true,
   )
   if (!choices.length) {
@@ -2134,6 +2141,8 @@ function connect() {
       const ticket = ++nonce
       const m = await getManifest()
       if (!m?.addresses?.Genesis || !m.receipts?.length) throw Error('请导入已完成部署的 manifest.json')
+      if (fixedWaterDays(m.genesis.crops[0]) !== fixedWaterDays(data.plan.crops[0]))
+        throw Error('该部署使用不同的作物照料规则，请使用与合约版本匹配的运营台。')
       if (!dialog.open || ticket !== nonce) return
       pending = true
       const progress = dialog.querySelector('.err')

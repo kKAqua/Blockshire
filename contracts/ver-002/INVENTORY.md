@@ -1,12 +1,12 @@
 # Genesis 生产与道具 · Farm and Items
 
-[中文白皮书](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#genesis-inventory) · [White paper](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.en.md#genesis-inventory) · [Workshop](src/Workshop.sol) · [Rules](src/FarmRules.sol) · [Tests](test/Workshop.t.sol)
+[中文白皮书](../../docs/MECHANICS.zh-CN.md#genesis-inventory) · [White paper](../../docs/MECHANICS.en.md#genesis-inventory) · [Workshop](src/Workshop.sol) · [Rules](src/FarmRules.sol) · [Tests](test/Workshop.t.sol)
 
 [Genesis 预配置与动态天赋 · Genesis and live talents](TALENTS.md)
 
-下列数值对应[示例](config/genesis.example.json)。本轮生效值来自管理员确认的 GenesisPlan，查询 `Homestead.crops`、`Wildlife.breeds` 和 `traits(id)`。物资及工具的发行路径独立于天赋。
+此处为尚未部署的 RC2 [配置示例](config/genesis.example.json)。[线上 RC1](../../deployments/84532/qa-002/) 保留原有作物计时规则。本轮生效值来自管理员确认的 GenesisPlan，查询 `Homestead.crops`、`Wildlife.breeds` 和 `traits(id)`。物资及工具的发行路径独立于天赋。
 
-Values below describe the sample plan. Read the confirmed plan for a specific round. Talent edits do not change production recipes or inventory issuance.
+These values describe the RC2 candidate. The live RC1 deployment retains its original crop timers. Read the confirmed plan for a specific round. Talent edits do not change production recipes or inventory issuance.
 
 ## 地址与来源 · Addresses and issuance
 
@@ -81,9 +81,11 @@ Transfers take the oldest units first and append them after the recipient’s ex
 
 ## 水量 · Water accounting
 
+RC2 种子 NFT 上的 `waterCapacity` 为未计气候的建议间隔，`waterPerBlock` 为 1。实际周期按播种时的气候锁定。平原小麦种子的参考值为 24,750 刻度，平原地块实际建议间隔为 19,800 刻度。详见[作物照料](../../docs/MECHANICS.zh-CN.md#watering)。
+
 - 每个钱包初始满井 43,200 单位，每个游戏刻恢复 1，上限 43,200。正常速度下约 24 小时回满。游戏时间由 `Homestead.gameTick()` 提供。换房不重置。每个钱包每类工具同时保存一份装水状态，余量用完后才能再打水。水量不随 NFT 流转。
 - `wellLevel(player)`, `claimed(player,id)` and `usesLeft(player,id)` expose live state. Each pen (0, 1, 2) has its own initially empty trough. `trough(player,pen)` returns current level and aggregate drain. Empty pens do not drain. Occupied positions draw water even while idle. Changes settle the prior rate first.
-- `traits(id)` returns `waterCapacity` and `waterPerBlock` for seeds and livestock. Seed capacity is 3,628,800. Intervals of 2, 3, 4 and 7 days at normal speed correspond to 42, 28, 21 and 12 units per game tick. Rain, drought damage and death use the [crop clock](src/Homestead.sol). Tool fields are `wellCostBps` and `usesPerFill`.
+- `traits(id)` returns `waterCapacity` and `waterPerBlock` for seeds and livestock. RC2 seeds show a reference capacity of `ceil(baseBlocks / 4)` before climate adjustment and a rate of 1 per game tick. Use `Homestead.waterInterval(crop, climate)` for the suggested interval and `inspect` for the planted duration D. The [crop clock](src/Homestead.sol) applies damage at `ceil(D / 2)` effective dry ticks and death at `ceil(3 × D / 4)`. Rain credits reduce accumulated dryness. Livestock rates are unchanged. Tool fields are `wellCostBps` and `usesPerFill`.
 - 水槽满量 1,036,800。每只动物每个游戏刻耗水量按 #5000–5010 顺序为 3、8、5、6、4、2、4、9、5、8、6。投喂前按本轮实际所需游戏刻数 × 同品种满栏 3 只的速率检查，避免中途补栏使已开始的生产缺水。实际按当前在栏位置数累计消耗。水不足时先补水再投喂，不会单因缺水增加死亡判定。
 - All rates are in the contracts. [Catalog files](../../nft/ver-002) mirror them for display. Read current plot and livestock states from `inspect`, `animalAt` and `animalOutcome` at the same block as the water balances.
 

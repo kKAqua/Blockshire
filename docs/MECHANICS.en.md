@@ -1,6 +1,8 @@
 # <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> BlockShire · Gameplay and Economy White Paper
 
-> **Ver. 002 RC1 · Release candidate**　[Playtest](#rc1-playtest) · [Daily NPC jobs](#tavern-requests) · [Tool wear and replacement](#well) · [Clock speeds](#world-clock) · [Deployment sequence](#s43) · [Version archive](versions.md)
+> **Ver. 002 RC1 · Live on Base Sepolia**　[Playtest](#rc1-playtest) · [Daily NPC jobs](#tavern-requests) · [Tool wear and replacement](#well) · [Clock speeds](#world-clock) · [Deployment sequence](#s43) · [Version archive](versions.md)
+>
+> **Ver. 002 RC2 · Pending deployment**　[Watering intervals](#watering) depend on the crop and climate. The live game still uses RC1.
 
 [简体中文](MECHANICS.zh-CN.md) · English · [Project overview](PROJECT.en.md)
 
@@ -140,7 +142,7 @@ Players can start with the first session and use the catalogues to plan crops. I
 
 Design commitments describe intended product rules. Tables and formulas marked proposed or illustrative are inputs for balance testing. Open decisions require calibration. Sections 32–56 identify tested functions and conditions.
 
-For RC1, use the [current contracts](../contracts/ver-002/src/) and [test cases](../contracts/ver-002/test/). Sections 53–56 document [Ver. 001](#s53). Earlier examples pinned to specific commits describe those revisions.
+For RC1, use the [RC1 contracts](https://github.com/kKAqua/Blockshire/tree/9b3cbed2a5ae27576eb689862fb283529b928cc0/contracts/ver-002/src/) and [test cases](https://github.com/kKAqua/Blockshire/tree/9b3cbed2a5ae27576eb689862fb283529b928cc0/contracts/ver-002/test/). Sections 53–56 document [Ver. 001](#s53). Earlier examples pinned to specific commits describe those revisions.
 
 > **Timing.** In earlier production and care examples, read “blocks” as RC1 game ticks and durations as 1× values. Divide those durations by the speed of a 10× or 100× round. Listing deadlines and block-based mint restrictions still use real blocks. [Clock rules](#world-clock)
 
@@ -169,9 +171,9 @@ flowchart TD
 
 ### Ver. 002 · The first wheat crop
 
-Spend 5 SEED to sow wheat on Emerald Plains. The balance falls from 1,000 to 995. With no boosts or tools, the Plains reduce the 99,000-tick base to **79,200 ticks, about 44 hours at 1×, 4 h 24 min at 10× or 26 min 24 sec at 100×**. Wheat starts hydrated. Its first drought threshold is 72 hours of effective dryness, so even without rain or manual watering this crop matures before drought can damage it.
+Spend 5 SEED to sow wheat on Emerald Plains. The balance falls from 1,000 to 995. With no boosts or tools, the Plains reduce the 99,000-tick base to **79,200 ticks, about 44 hours at 1×, 4 h 24 min at 10× or 26 min 24 sec at 100×**. On RC1, Plains wheat matures before the 72-hour damage threshold. The RC2 candidate uses the planted crop’s duration. At 1×, the game prompts you to water Plains wheat after 11 hours of effective dryness. The crop takes damage after 22 hours and dies after 33 hours.
 
-Assume wheat buybacks are enabled and funded. A clear finish yields three units. Redeeming them at 2 SEED each leaves 1,001 SEED. A rainy finish yields three or four units, leaving 1,001 or 1,003. The reserve must cover the redemption. Network fees are separate. See [weather settlement in §13](#production).
+Assume the crop has no drought damage and wheat buybacks are enabled and funded. A clear finish yields three units. Redeeming them at 2 SEED each leaves 1,001 SEED. A rainy finish yields three or four units, leaving 1,001 or 1,003. The reserve must cover the redemption. Network fees are separate. See [weather settlement in §13](#production).
 
 ### On the next visit
 
@@ -295,7 +297,7 @@ Get the resolver from `Homestead.talentLogic()`. Use `activeAt(player,revision)`
 |---|---|
 | Character identity, generation, race and loadout | `GenesisCharacters.identity`, `Homestead.raceName`, `equipped` and `raceOf`. The 13 Genesis characters have [13 active talents](#s31). |
 | House or farm, generation and climate | `Homestead.propertyInfo(kind, id)`. Farm climate determines crop and breed eligibility. |
-| Seed price, maturity, water interval, feed and production cycle | `Homestead.crops`, `duration`, `waterInterval`, and `Wildlife.breeds`, `cycle`, `feedInterval`. |
+| Seed price, maturity, water interval, feed and production cycle | `Homestead.crops`, `duration`, [watering intervals by version](#watering), and `Wildlife.breeds`, `cycle`, `feedInterval`. |
 | Water and tools | Seed and livestock traits include `waterCapacity` and `waterPerBlock`. Tools expose `wellCostBps` and `usesPerFill`. Read live balances from [Workshop](#well). |
 | Pet species, generation, original tamer and bonus | `AttributeRegistry.petDesignOf(id)`, `Wildlife.pets` and the wallet’s aggregate `boost`. |
 
@@ -810,22 +812,44 @@ The [game](../frontend/ver-002/game/growth.mjs) reads day and night rates for th
 
 ### Ver. 002 · When to water
 
-Growth and care use game ticks. At 1×, one real hour is 1,800 ticks. One real day is 43,200 ticks, or 48 game days. Both thresholds below take effect as soon as **effective time without water** reaches the stated value.
+**RC2 candidate, pending deployment.** All 16 crops use the duration D fixed at planting. The [crop and climate](#s11) determine D = `ceil(baseBlocks × integer climate factor / 10)`. Plains wheat uses a factor of 8. First watering, fertilizer, characters and pets can change the estimated finish while D remains fixed.
 
-| Crops | Damage after | Ticks | Death after | Ticks |
-|---|---:|---:|---:|---:|
-| Carrot, tomato, strawberry, banana | 2 days | 86,400 | 4 days | 172,800 |
-| Wheat, potato, corn, pumpkin, sugarcane, blueberry, cranberry | 3 days | 129,600 | 6 days | 259,200 |
-| Coffee, frost flower, clover | 4 days | 172,800 | 8 days | 345,600 |
-| Pineapple, coconut | 7 days | 302,400 | 14 days | 604,800 |
+| Effective dryness reaches | Plains wheat (1×) | Effect |
+|---|---:|---|
+| `ceil(D / 4)` | 19,800 ticks · 11 hours | Watering reminder. Full yield is still possible. |
+| `ceil(D / 2)` | 39,600 ticks · 22 hours | Permanent damage for this planting. Multiply weather-adjusted expected yield by 0.75. |
+| `ceil(3 × D / 4)` | 59,400 ticks · 33 hours | The crop dies. Clear the plot. |
 
-Seed NFTs use a full moisture capacity of 3,628,800 units. Varieties with intervals of 2, 3, 4 or 7 days use 42, 28, 21 or 12 units per game tick respectively. Read capacity and rate from `Farm.traits(seedId)` and the live plot from `Homestead.inspect`.
+**All thresholds count from planting or the last watering. Round each up independently.** At the exact boundary, the contract checks for damage and death before applying water. Watering resets the clock. Existing damage is permanent. Moisture accounting stops at first maturity.
 
-- **Planting and watering**　Crops start fully hydrated. Watering sets `hydratedAt` to the current game tick. Repeated watering in that tick reverts. Later watering only refills moisture. Fertilizer adds no water.
-- **At dawn**　At each 06:00 boundary after planting, the contract checks the gap since `hydratedAt` before applying precipitation. Rain does not speed up growth. Ordinary rain offsets 1,800 ticks of dryness and thunderstorms offset 3,600, capped at full hydration at dawn. Clear skies and snow add no moisture.
-- **Damage and death**　One interval locks in a yield penalty for the cycle. Water can prevent further drying but cannot reverse damage. At two intervals the crop dies permanently, even if rain or watering follows. Moisture accounting stops at first maturity.
+- **Care**　Crops start hydrated. Watering sets `hydratedAt` to the current tick. A repeat in the same tick reverts. The first watering adds 10% progress before bonuses. Later watering only restores moisture. Fertilizer adds no water.
+- **Rain**　At 06:00 each game day, the contract checks dryness first. Rain then offsets up to 1,800 ticks of dryness and thunderstorms up to 3,600, capped at full moisture. Clear skies and snow add no water. Rain does not speed growth.
+- **Example**　Watering Plains wheat immediately after planting brings maturity to about 39 h 36 min without other boosts. In dry weather, watering again at hours 11, 22 and 33 resets the timer each time and prevents drought damage.
 
-For example, unboosted Highland wheat takes 82.5 hours. Without rain, watering before hour 72 avoids drought damage. At exactly hour 72, the contract records damage before applying water.
+**RC2 recommended watering intervals**　Values are game ticks. At 1×, 1,800 ticks take about one hour. A dash marks an unavailable crop.
+
+| Crop | Plains | Coast | Highlands |
+|---|---:|---:|---:|
+| Wheat | 19,800 | 24,750 | 37,125 |
+| Carrot | 11,700 | 21,938 | 14,625 |
+| Potato | 20,250 | 30,375 | 16,200 |
+| Tomato | 18,000 | 22,500 | 33,750 |
+| Corn | 14,400 | 18,000 | 27,000 |
+| Pumpkin | 22,500 | 33,750 | 18,000 |
+| Strawberry | 27,000 | 27,000 | 21,600 |
+| Sugarcane | 81,000 | 64,800 | — |
+| Banana | 121,500 | 64,800 | — |
+| Pineapple | 162,000 | 86,400 | — |
+| Coconut | — | 324,000 | — |
+| Coffee | 364,500 | 194,400 | — |
+| Blueberry | 162,000 | 243,000 | 129,600 |
+| Cranberry | 243,000 | — | 129,600 |
+| Frost flower | — | — | 10,800 |
+| Clover | 10,800 | — | — |
+
+In RC2, `Homestead.waterInterval(crop, climate)` returns the recommended interval. Read `bed.clock.duration` and `hydratedAt` from `Homestead.inspect` for a planted crop. Seed NFTs use `waterCapacity = ceil(baseBlocks / 4)` as a reference before climate adjustment, with `waterPerBlock = 1`. RC2 removes `waterDays` from the plan.
+
+**Live RC1.** The single-argument `waterInterval(crop)` returns the time to first damage, fixed at 2, 3, 4 or 7 real days at 1× depending on the crop. Twice that effective dry time kills the crop. Existing plots, traits and timers on RC1 continue to use those rules.
 
 <a id="production"></a>
 
@@ -874,7 +898,7 @@ flowchart TD
 
 ### Ver. 002 · A pet joins mid-cycle
 
-Plant Plains wheat at block N with a target of 79,200 points. Start without a character bonus or pet. All offsets below count from planting.
+Plant Plains wheat at block N with a target of 79,200 points. Start without a character bonus or pet. All offsets below count from planting. For RC2, this example includes a second watering at N+27,000 to restore moisture without adding progress.
 
 | Block | Event | Calculation | Progress |
 |---|---|---|---:|
@@ -960,6 +984,8 @@ These rates are QA parameters. Three chickens together use 9 units per block. A 
 ### Ver. 002 · Feeding intervals and hunger
 
 The [production cycle](#s39) determines when collection opens. The feeding interval determines when hunger begins. Both run from feeding. For an animal that has never been fed, the hunger timer starts at placement. Animals in inventory have no timer.
+
+**Prepare food and water before placing an animal.** Each cycle requires feeding and the animal cannot eat again until collection. RC2 keeps hunger independent of production. A buffalo eats two sugarcane. Plains sugarcane takes 180 hours at base speed. If planting starts at placement, the buffalo may starve before harvest.
 
 | Animals | Hungry after (real time) | Blocks | Death after (real time) | Blocks |
 |---|---:|---:|---:|---:|
@@ -1746,7 +1772,7 @@ The cases are baseline, character #0 alone, and both care actions at planting wi
 | Aqua equipped throughout | 115 | 75,429 | 41 h 54 min |
 | Water and fertilize at planting, no character bonus | 84 | 55,440 | 30 h 48 min |
 
-The rows use the full target, the target divided by 1.05 rounded up and 70% of the target, respectively. Each crop settles using weather at its own first maturity block.
+The rows use the full target, the target divided by 1.05 rounded up and 70% of the target, respectively. Each crop settles using weather at its own first maturity block. These are growth times only. In RC2, check the [watering schedule](#watering) to keep the crop alive until maturity.
 
 <a id="s37"></a>
 

@@ -77,12 +77,17 @@ export async function prepare(provider, profile, tag, root) {
   }
   await send(craft.fillTrough(0))
   const duration=await home.duration(0,1)
-  await alignClearMaturity(provider,home,(duration*100n+104n)/105n,m.speed)
+  // The default local fixture equips +5% growth. A first watering credits
+  // 10% of the target. Tend halfway through that shortened growing period.
+  const due=(duration*90n+104n)/105n
+  await alignClearMaturity(provider,home,due,m.speed)
   await send(home.plant(0,0))
   await send(home.plant(1,0))
   await send(home.plant(4,0))
   // This advances the entire shared local chain, including older rounds.
-  await advanceTicks(provider,duration,m.speed)
+  await advanceTicks(provider,due/2n,m.speed)
+  await send(home.waterPlots([0,1,4]))
+  await advanceTicks(provider,duration-due/2n,m.speed)
   await send(home.harvest(0))
   await send(home.harvest(4))
   await send(at('Seed').approve(a.Wildlife,parseEther('40')))
@@ -99,6 +104,7 @@ export async function prepare(provider, profile, tag, root) {
   for (const pos of [0,1]) await send(ranch.collectAt(0,pos))
   await send(craft.craft(6000))
   await send(home.plant(2,0))
+  await send(craft.drawWater(7002))
   await send(home.water(2))
   await send(home.fertilize(2))
   await send(home.plant(3,0))

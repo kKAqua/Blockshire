@@ -50,7 +50,8 @@ contract WaterTest is WorkshopFixture {
         assert(address(tools) != address(items) && address(items) != address(home.farms()));
         for (uint256 i; i < 16; ++i) {
             Traits.Data memory grain = items.traits(3000 + i);
-            assert(grain.waterPerBlock * home.waterInterval(uint8(i)) == grain.waterCapacity);
+            uint256 base = home.plan().crop(uint8(i)).baseBlocks;
+            assert(grain.waterPerBlock == 1 && grain.waterCapacity == (base + 3) / 4);
             assert(grain.generation == 1 && items.traits(4000 + i).generation == 1);
         }
         for (uint256 i; i < 11; ++i) {

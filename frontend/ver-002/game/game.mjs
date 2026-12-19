@@ -5,9 +5,9 @@ import {resources,connect} from './session.mjs'
 import {capability} from './batch.mjs'
 import {publishedDesign,watchDesign} from './design.mjs?v=2f4fe60e'
 import {renderDraw} from './draw/index.mjs'
-import {mountWorld} from './world/index.mjs?v=field1'
-import {node,button,units,heading,renderPanel} from './panels.mjs?v=field1'
-import {checkout,message,renderAdmission} from './checkout.mjs?v=field1'
+import {mountWorld} from './world/index.mjs?v=care2'
+import {node,button,units,heading,renderPanel} from './panels.mjs?v=care2'
+import {checkout,message,renderAdmission} from './checkout.mjs?v=care2'
 import {prepareStart} from '../onboarding.mjs'
 
 const $=id=>document.getElementById(id)

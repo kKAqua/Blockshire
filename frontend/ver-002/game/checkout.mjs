@@ -1,4 +1,4 @@
-import {node,button,units} from './panels.mjs?v=field1'
+import {node,button,units} from './panels.mjs?v=care2'
 import {paymentPlan} from './session.mjs'
 const label={faucet:'Collect test tokens',activate:'Activate account',requestDraw:'Draw a pack',claim:'Collect your card',
   deliver:'Complete delivery',equip:'Equip',buy:'Buy',plant:'Plant',fertilize:'Fertilize',water:'Water',harvest:'Harvest',

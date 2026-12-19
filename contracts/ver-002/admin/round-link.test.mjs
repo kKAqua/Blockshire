@@ -103,7 +103,7 @@ test('no automatic selection, reject changes after review and support explicit f
   assert.deepEqual(await read(),fixture())
 })
 test('explicitly select the site round, preview Genesis and wait for separate verification',async t=>{
-  const requests=[],m={...fixture(),speed:1}
+  const requests=[],m={...fixture(),speed:1,tag:'ver-002-rc2'}
   const {env,read,label,click}=picker(t,(...args)=>{
     requests.push(args)
     return Response.json({...m,account:'ignored'})
@@ -152,4 +152,23 @@ test('late site responses do not override local and manual selections',async t=>
     await pending
     assert.deepEqual(await read(),fixture(true))
   }
+})
+
+test('legacy and candidate crop plans round-trip without mixing tags or dropping watering terms', async t=>{
+  const old = {...fixture(),speed:1}, next = {...fixture(),speed:1,tag:'ver-002-rc2'}
+  for (const crop of old.genesis.crops) crop.waterDays = 3
+  let selected
+  const {read,click} = picker(t,()=>Response.json(selected))
+  for (selected of [old,next]) {
+    await click('Use published round · Base Sepolia')
+    assert.deepEqual(await read(),selected)
+  }
+  for (selected of [{...old,tag:next.tag},{...next,tag:old.tag},{...next,speed:10}]) {
+    await click('Use published round · Base Sepolia')
+    await assert.rejects(read)
+  }
+  delete old.genesis.crops[5].waterDays
+  assert.throws(()=>publicRound(old))
+  next.genesis.crops[0].waterDays = 3
+  assert.throws(()=>publicRound(next))
 })

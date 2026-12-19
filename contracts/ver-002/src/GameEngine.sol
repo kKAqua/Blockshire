@@ -62,8 +62,11 @@ contract GameEngine is IGameEngine {
             if (id >= 3000 && id <= 3015) {
                 t.category = Traits.Category.Seed;
                 t.variant = id - 3000;
-                t.waterCapacity = FarmRules.CROP_CAPACITY;
-                t.waterPerBlock = uint16(t.waterCapacity / _home().waterInterval(uint8(t.variant)));
+                // Unplanted seeds show the neutral-climate reference. Each planted
+                // bed uses its own climate-adjusted target for all care thresholds.
+                uint256 base = _home().plan().crop(uint8(t.variant)).baseBlocks;
+                t.waterCapacity = uint32((base + 3) / 4);
+                t.waterPerBlock = 1;
             } else if (id >= 4000 && id <= 4015) {
                 t.category = Traits.Category.Crop;
                 t.variant = id - 4000;

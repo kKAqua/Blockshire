@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 import {WorkshopFixture} from "./Workshop.t.sol";
+import {WorldClock} from "../src/WorldClock.sol";
 import {Homestead} from "../src/Homestead.sol";
 import {Workshop} from "../src/Workshop.sol";
 import {Wildlife} from "../src/Wildlife.sol";
@@ -122,7 +123,12 @@ contract ConditionalTalentsTest is WorkshopFixture {
         reg.talents().setRaceTalent(3, Traits.Effect.LuckyHarvest, 0);
         vm.startPrank(ALICE);
         home.plant(1, 0);
-        _advance(80000);
+        _advance(35_640);
+        wild.workshop().claimTool(7002);
+        wild.workshop().drawWater(7002);
+        home.water(0);
+        home.water(1);
+        _advance(35_640);
         (Homestead.Bed memory b, bool ripe) = home.inspect(ALICE, 0);
         (Homestead.Bed memory plain,) = home.inspect(ALICE, 1);
         assert(ripe && b.lucky && !plain.lucky);
@@ -149,9 +155,18 @@ contract ConditionalTalentsTest is WorkshopFixture {
         assert(home.talentLogic().encounterBps(ALICE) == 2200);
         vm.startPrank(ALICE);
         home.buy(3000, 11);
+        wild.workshop().claimTool(7002);
         for (uint8 n; n < 10; n++) {
+            // Only the harvest count is under test. Avoid a weather death.
+            while (home.weatherForDay(AssetRegistry.Climate.Plains,
+                (home.gameTick() + 71_280 - home.epochBlock()) / 900) != WorldClock.Weather.Clear) {
+                _advance(900);
+            }
             home.plant(0, 0);
-            _advance(80000);
+            _advance(35_640);
+            if (n % 3 == 0) wild.workshop().drawWater(7002);
+            home.water(0);
+            _advance(35_640);
             home.harvest(0);
         }
         home.plant(0, 0);

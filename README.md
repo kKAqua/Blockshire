@@ -11,7 +11,8 @@
 | 版本 | 当前用途 | 入口 |
 | --- | --- | --- |
 | Ver. 001 | 原版游戏和部署记录保留 | [合约](contracts/ver-001/) · [部署记录](deployments/84532/qa-001/) · [ABI](deployments/84532/qa-001/abi.json) |
-| Ver. 002 RC1 | Base Sepolia · 1× 已部署，21 笔交易已确认 | [部署记录](deployments/84532/qa-002/) · [合约](contracts/ver-002/) · [NPC、工具与委托](contracts/ver-002/RC1.zh-CN.md) · [配置](contracts/ver-002/config/) |
+| Ver. 002 RC1 | Base Sepolia · 1× 已部署，21 笔交易已确认 | [部署记录](deployments/84532/qa-002/) · [合约](https://github.com/kKAqua/Blockshire/tree/9b3cbed2a5ae27576eb689862fb283529b928cc0/contracts/ver-002/) · [NPC、工具与委托](contracts/ver-002/RC1.zh-CN.md) · [配置](https://github.com/kKAqua/Blockshire/tree/9b3cbed2a5ae27576eb689862fb283529b928cc0/contracts/ver-002/config/) |
+| Ver. 002 RC2 | 候选版 · 尚未部署 | [作物照料规则与升级说明](contracts/ver-002/RC2.zh-CN.md) · [合约](contracts/ver-002/) · [16 种作物与气候](docs/MECHANICS.zh-CN.md#watering) |
 
 ### Ver. 002 实测
 

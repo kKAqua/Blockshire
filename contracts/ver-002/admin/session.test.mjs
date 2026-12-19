@@ -14,6 +14,7 @@ import {
   metadata,
   pathOf,
   validatePlan,
+  cropCare,
   validateTerms,
   validateNpc,
   pauseModules,
@@ -418,4 +419,49 @@ test('dashboard restores all original talents and documents each of the 92 desig
   assert.equal(mechanics(s, kael).value, '热带生长 +10%')
   const old = draftPreview({ ...data, plan: data.original })
   assert.equal(old.rows.filter((r) => provenance(data, old, r, false) === '原定').length, 92)
+})
+
+test('crop care uses the planted duration, including rounding and prohibited climates', async () => {
+  const {plan} = sample()
+  const s = initial(sample())
+  assert.equal(plan.crops.length,16)
+  assert.ok(plan.crops.every(c => !Object.hasOwn(c,'waterDays')))
+  const wheat = plan.crops[0]
+  assert.deepEqual(cropCare(wheat,'Plains'),{duration:79200,due:19800,damage:39600,death:59400})
+  assert.deepEqual(cropCare({...wheat,baseBlocks:101},'Plains'),{duration:81,due:21,damage:41,death:61})
+  assert.equal(cropCare({...wheat,coast:0},'Coast'),null)
+  for (const r of s.rows.filter(r => r.c === 4)) {
+    const crop = plan.crops[Number(r.id)-3000]
+    const {doc} = await metadata(s,r,{attributes:[{trait_type:'Water interval (blocks)',value:129600}]})
+    const attrs = Object.fromEntries(doc.attributes.map(a=>[a.trait_type,a.value]))
+    assert.equal(attrs['Water interval (blocks)'],undefined)
+    assert.equal(attrs['Water capacity'],Math.ceil(crop.baseBlocks/4))
+    assert.equal(attrs['Water per block'],1)
+    for (const region of ['Plains','Coast','Highlands']) {
+      const ticks = Math.ceil(crop.baseBlocks * crop[region.toLowerCase()] / 10)
+      assert.equal(attrs[region+' watering due (ticks)'], ticks ? Math.ceil(ticks/4) : 'Unavailable')
+      assert.equal(attrs[region+' drought damage (ticks)'], ticks ? Math.ceil(ticks/2) : 'Unavailable')
+      assert.equal(attrs[region+' withering (ticks)'], ticks ? Math.ceil(ticks*3/4) : 'Unavailable')
+    }
+    assert.match(JSON.stringify(mechanics(s,r).facts),/提醒.*减产.*枯死/)
+  }
+})
+
+test('legacy metadata and new deployment drafts cannot silently exchange water rules', async () => {
+  const data = sample(), old = structuredClone(data.plan)
+  for (const crop of old.crops) crop.waterDays = 3
+  validatePlan(old,old)
+  assert.throws(()=>validatePlan(old,data.plan),/合约版本/)
+  assert.throws(()=>validatePlan(data.plan,old),/合约版本/)
+  const legacy = initial(data,old)
+  const row = legacy.rows.find(r=>r.key==='4-1-3000')
+  const newer = await metadata(initial(data),row,{attributes:[]})
+  const {doc} = await metadata(legacy,row,newer.doc)
+  const attrs = Object.fromEntries(doc.attributes.map(a=>[a.trait_type,a.value]))
+  assert.equal(attrs['Water interval (blocks)'],129600)
+  assert.equal(attrs['Water capacity'],3628800)
+  assert.equal(attrs['Water per block'],28)
+  assert.equal(attrs['Water capacity basis'],undefined)
+  assert.equal(attrs['Plains watering due (ticks)'],undefined)
+  assert.match(JSON.stringify(mechanics(legacy,row).facts),/72 小时后减产/)
 })

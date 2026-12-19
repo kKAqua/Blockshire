@@ -1,8 +1,8 @@
 import {formatEther} from '../ethers.min.js'
 import {renderMarket} from './market.mjs'
 import {renderRanch} from './ranch.mjs'
-import {renderField,renderFertilizer} from './field.mjs?v=field1'
-import {renderErrands} from './errands.mjs?v=field1'
+import {renderField,renderFertilizer,cycleCareEnabled} from './field.mjs?v=care2'
+import {renderErrands} from './errands.mjs?v=care2'
 import {equipOp} from './draw/pools.mjs'
 
 export function node(host,tag,value,cls){
@@ -89,7 +89,7 @@ function bag(host,{state:s,rows,open,perform,performMany}){
   for(const p of s.ranch.pets)tile(supplies,find(rows,'Wildlife',p.species),'#'+p.id)
   if(!supplies.childElementCount)node(host,'p','Visit the Workshop in the Market to claim your watering can and bucket.','muted')
 }
-function help(host,{open,state:s}){
+function help(host,{open,state:s,c}){
   const sections=[
     ['Arrive in BlockShire','Connect a wallet on Base Sepolia. Keep a little test ETH for network fees. Your first visit costs 1 test USDC or USDT and grants 1,000 SEED. The game can collect your test token as part of activation.'],
     ['Open your packs','Draw once each for a character, house and farm. Wait for the results, open the packs and equip all three to enter. Browse the player market from your bag if a collection has sold out.'],
@@ -98,6 +98,8 @@ function help(host,{open,state:s}){
     ['Meet the townsfolk','Visit the Tavern, Workshop and produce stall for daily requests. You can hold up to five tasks. Return with the requested goods or finish a watering streak before it expires.'],
     ['Time & weather','A day lasts 900 game ticks (30 minutes). Each season lasts 90 days. Ordinary rain at dawn restores up to an hour of moisture. Crops that mature in rain have 20% higher expected yield. Rain does not shorten growing time.']
   ]
+  if(cycleCareEnabled(c))sections.splice(4,0,['When to water',
+    'Each crop has a watering schedule based on its growing time on your farm. Water every quarter of that time. Without moisture, the crop loses 25% of its expected yield at halfway and dies at three quarters. Watering resets the timer. Growth boosts leave these intervals unchanged.'])
   for(const [label,info] of sections){
     const t=node(host,'article')
     node(t,'h3',label)

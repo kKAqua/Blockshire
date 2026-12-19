@@ -127,10 +127,12 @@ export async function catalog(c,addresses,artDir,out) {
       if (category==='Seed' || category==='Livestock') {
         const seed = category==='Seed'
         const spec = seed ? await home.crops(variant) : await wild.breeds(variant)
+        const regional = seed && home.interface.hasFunction('waterInterval(uint8,uint8)')
         add('Base duration (blocks)',seed ? spec.baseBlocks : spec.blocks)
         if (seed) {
           add('Base harvest (units)',spec.units)
-          add('Water interval (blocks)',await home.waterInterval(variant))
+          if (regional) add('Water capacity basis','Base duration before climate adjustment')
+          else add('Water interval (blocks)',await home.waterInterval(variant))
         } else {
           add('Feed item ID',4000+Number(spec.food))
           add('Feed units',spec.amount)
@@ -140,6 +142,14 @@ export async function catalog(c,addresses,artDir,out) {
           const factor = spec[region.toLowerCase()]
           const blocks = factor===0n ? 'Unavailable' : seed ? await home.duration(variant,i+1) : await wild.cycle(variant,i+1)
           add(region+' duration (blocks)',blocks)
+          if (regional) {
+            const unavailable = factor === 0n
+            const due = unavailable ? 'Unavailable' : await home.waterInterval(variant,i+1)
+            if (!unavailable) assert.equal(due,(blocks+3n)/4n)
+            add(region+' watering due (ticks)',due)
+            add(region+' drought damage (ticks)',unavailable ? 'Unavailable' : (blocks+1n)/2n)
+            add(region+' withering (ticks)',unavailable ? 'Unavailable' : (3n*blocks+3n)/4n)
+          }
         }
       }
       const file = pet ? gen+'/'+id : standard==='ERC-721' ? String(id) : padded(id)
@@ -149,7 +159,7 @@ export async function catalog(c,addresses,artDir,out) {
   assert.equal(new Set(records.map(r=>r.path)).size,92)
   if (!artDir) {
     assert.ok(!out,'Set BLOCKSHIRE_ART to repo from contracts/ver-002')
-    return
+    return records
   }
   const local = (...parts) => artDir === 'repo' ? join('../..',assetPath(parts.join('/'))) : join(artDir,...parts)
   const art = json(local('qa-002/manifest.json'))

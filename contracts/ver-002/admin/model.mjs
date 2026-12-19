@@ -423,6 +423,17 @@ export function applyDemo(s, op) {
   })
 }
 
+// The plan schema changes with the ABI. Legacy deployments keep their fixed
+// water budgets. A candidate draft must never silently absorb a legacy field.
+export const fixedWaterDays = crop => Object.hasOwn(crop, 'waterDays')
+export const climates = ['Plains', 'Coast', 'Highlands']
+export function cropCare(crop, region) {
+  const factor = crop[region.toLowerCase()]
+  if (!factor) return null
+  const duration = Math.ceil(crop.baseBlocks * factor / 10)
+  return {duration, due:Math.ceil(duration / 4), damage:Math.ceil(duration / 2), death:Math.ceil(3 * duration / 4)}
+}
+
 // Match GenesisPlan.prepare before the ABI encoder checks fixed lengths and widths.
 export function validatePlan(p, template) {
   function shape(x, t) {
@@ -439,6 +450,9 @@ export function validatePlan(p, template) {
       throw Error('配置字段或数组长度不一致')
     for (const k of Object.keys(t)) shape(x[k], t[k])
   }
+  const legacy = fixedWaterDays(template.crops[0])
+  if (Array.isArray(p?.crops) && p.crops.some(c => !c || fixedWaterDays(c) !== legacy))
+    throw Error('作物供水配置与当前合约版本不匹配。请从对应版本重新导出配置。')
   shape(p, template)
   const max = (x) => Math.max(x.plains, x.coast, x.highlands)
   if (p.races.some((i) => i >= 13) || p.climates.some((i) => i < 1 || i > 3))
@@ -452,8 +466,7 @@ export function validatePlan(p, template) {
       c.seedCost < 5 ||
       !c.buyback ||
       !c.units ||
-      !c.waterDays ||
-      84 % c.waterDays ||
+      (legacy && (!c.waterDays || 84 % c.waterDays)) ||
       !max(c) ||
       c.baseBlocks * max(c) > 19440000
     )
@@ -533,22 +546,38 @@ export async function metadata(s, r, doc) {
     put('Time unit', 'Game tick (2 seconds at 1x)')
     put('Game speed', s.speed ?? 1)
     put('Base duration (blocks)', seed ? item.baseBlocks : item.blocks)
-    put('Water capacity', seed ? 3628800 : 1036800)
-    put('Water per block', seed ? 84 / item.waterDays : p.thirst[index])
+    const regional = seed && !fixedWaterDays(item)
     if (seed) {
-      put('Water interval (blocks)', item.waterDays * 43200)
+      // The imported metadata may have been produced by the other version.
+      const stale = regional
+        ? ['Water interval (blocks)']
+        : ['Water capacity basis', ...climates.flatMap(region =>
+            ['watering due', 'drought damage', 'withering'].map(k => region + ' ' + k + ' (ticks)'))]
+      doc.attributes = doc.attributes.filter(a => !stale.includes(a.trait_type))
+      put('Water capacity', regional ? Math.ceil(item.baseBlocks / 4) : 3628800)
+      put('Water per block', regional ? 1 : 84 / item.waterDays)
+      if (regional) put('Water capacity basis', 'Base duration before climate adjustment')
+      else put('Water interval (blocks)', item.waterDays * 43200)
       put('Base harvest (units)', item.units)
     } else {
+      put('Water capacity', 1036800)
+      put('Water per block', p.thirst[index])
       put('Feed item ID', item.food + 4000)
       put('Feed units', item.amount)
       put('Feed interval (blocks)', item.feedHours * 1800)
     }
-    for (const n of ['Plains', 'Coast', 'Highlands']) {
+    for (const n of climates) {
       const factor = item[n.toLowerCase()]
       put(
         n + ' duration (blocks)',
         factor ? Math.ceil(((seed ? item.baseBlocks : item.blocks) * factor) / 10) : 'Unavailable',
       )
+      if (regional) {
+        const care = cropCare(item, n)
+        put(n + ' watering due (ticks)', care?.due ?? 'Unavailable')
+        put(n + ' drought damage (ticks)', care?.damage ?? 'Unavailable')
+        put(n + ' withering (ticks)', care?.death ?? 'Unavailable')
+      }
     }
   }
   if (r.c === 8 || r.c === 10) put('Bonus (bps)', r.c === 8 ? p.fertilizerBps : p.feedBps)

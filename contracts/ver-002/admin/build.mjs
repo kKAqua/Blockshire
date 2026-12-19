@@ -25,16 +25,20 @@ function material(path) {
 }
 // Check every artifact before writing the site. Concurrent incremental builds
 // can leave a valid ABI from a different source revision in the same out/.
-const published = '../../deployments/84532/qa-002'
+// RC1 is immutable. Never bind its addresses to RC2 bytecode or credentials.
+const tag = 'ver-002-rc2'
+const published = '../../deployments/84532/' + tag
 const hasRound = existsSync(published + '/manifest.json')
-const artifacts = catalog(!hasRound)
+if (!hasRound && (existsSync(join(out,'manifest.json')) || existsSync(join(out,'play'))))
+  throw Error('Build this candidate in a clean directory, separate from an existing release.')
+const artifacts = catalog(false)
 if (hasRound) {
   const manifest = readFileSync(published + '/manifest.json')
   const abi = readFileSync(published + '/abi.json')
   const round = JSON.parse(manifest)
   const candidate = publicRound(round)
-  if (candidate.profile !== 'sepolia' || candidate.tag !== 'qa-002' || candidate.speed !== 1 ||
-      round.abiPath !== 'qa-002/abi.json' || sha256(abi).slice(2) !== round.abiSha256)
+  if (candidate.profile !== 'sepolia' || candidate.tag !== tag || candidate.speed !== 1 ||
+      round.abiPath !== tag + '/abi.json' || sha256(abi).slice(2) !== round.abiSha256)
     throw Error('Invalid published Base Sepolia round')
   const interfaces = JSON.parse(abi)
   for (const [name, artifact] of Object.entries(artifacts))

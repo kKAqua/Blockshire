@@ -3,7 +3,7 @@ import {issuanceState,planNextSeries,readGeneration} from './generations.mjs'
 import { storePlan } from './store-plan.mjs'
 import { kitData } from './browser-kit.mjs'
 import {session,unpack,guardedWallet,actions,remainingGas} from './browser/wallet.mjs'
-import {wrapper,roundSpeed,checkSpeed,fundingPlan,fundIndex,verifyEffect,creationGasLimit} from './deploy-core.mjs'
+import {genesisInput,wrapper,roundSpeed,checkSpeed,fundingPlan,fundIndex,verifyEffect,creationGasLimit} from './deploy-core.mjs'
 import { prepare, alignClearMaturity, advanceTicks } from './prepare.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -36,6 +36,19 @@ test('deployment speed, budget and transaction order use the same rules in both 
   assert.throws(()=>fundingPlan(5n,6n),/sufficient/)
   assert.deepEqual(fundingPlan(100n,10n),{minimum:390n,covered:10n,shortfall:290n})
   assert.deepEqual(fundingPlan(390n,10n),{minimum:390n,covered:39n,shortfall:0n})
+})
+
+test('the crop schema must match the deployment ABI before computing the plan digest',()=>{
+  const legacy=json('../../deployments/84532/qa-002/manifest.json')
+  const original=json('../../deployments/84532/qa-002/abi.json').GenesisPlan
+  const candidate=json('out/GenesisPlan.sol/GenesisPlan.json').abi
+  const plan=json('config/genesis.dashboard.json')
+  assert.equal(genesisInput(original,legacy.genesis).genesisDigest,legacy.genesisDigest)
+  assert.match(genesisInput(candidate,plan).genesisDigest,/^0x[0-9a-f]{64}$/)
+  assert.throws(()=>genesisInput(candidate,legacy.genesis),/Crop configuration/)
+  assert.throws(()=>genesisInput(original,plan),/Crop configuration/)
+  plan.crops[15].waterDays=3
+  assert.throws(()=>genesisInput(candidate,plan),/Crop configuration/)
 })
 
 test('creation gas padding respects the transaction cap and recovery excludes confirmed gas', () => {
@@ -254,9 +267,15 @@ test('two full deployments, same wallet, old pending request, rewards and crop i
   const again = await provider.send('evm_snapshot',[])
   assert.equal(await trial(9999),1050000n)
   assert.equal(await provider.send('evm_revert',[again]),true)
-  await alignClearMaturity(provider,a.c.Homestead,((await a.c.Homestead.duration(0,1))*100n+104n)/105n,a.m.speed)
+  const wheatDue=((await a.c.Homestead.duration(0,1))*90n+104n)/105n
+  await send(a.c.Workshop.claimToolAt(2,7002))
+  await send(a.c.Workshop.drawWater(7002))
+  await alignClearMaturity(provider,a.c.Homestead,wheatDue,a.m.speed)
   await send(a.c.Homestead.plant(0,0))
-  await advanceTicks(provider,await a.c.Homestead.duration(0,1),a.m.speed)
+  await advanceTicks(provider,wheatDue/2n,a.m.speed)
+  await send(a.c.Homestead.water(0))
+  await advanceTicks(provider,wheatDue-wheatDue/2n,a.m.speed)
+  assert.equal((await a.c.Homestead.inspect(who,0)).bed.droughtDamaged,false)
   await send(a.c.Homestead.harvest(0))
   assert.equal(await a.c.Farm.balanceOf(who,4000),3n)
   assert.equal(await b.c.Farm.balanceOf(who,4000),0n)
@@ -766,9 +785,9 @@ test('player journey with dashboard Genesis, tool replacement and timed NPC deli
   assert.equal(await board.npcCount(), 3n)
   await send(seed.approve(a.Homestead, parseEther('15')))
   await send(home.buy(3000, 3))
+  const water = await offer(task => task.kind === 1n)
   for (const plot of [0, 1, 2]) await send(home.plant(plot, 0))
   await send(workshop.drawWater(7002))
-  const water = await offer(task => task.kind === 1n)
   await send(board.accept(water.npcId, water.day))
   await assert.rejects(board.accept.staticCall(water.npcId, water.day))
   await assert.rejects(board.deliver.staticCall(water.npcId, water.day))
@@ -779,7 +798,11 @@ test('player journey with dashboard Genesis, tool replacement and timed NPC deli
   }
   await deliver(water)
   assert.equal(await workshop.usesLeft(who, 7002), 0n)
-  await advanceTicks(provider, await home.duration(0, 1), m.speed)
+  const target = await home.duration(0, 1)
+  await advanceTicks(provider, target * 2n / 5n, m.speed)
+  await send(workshop.drawWater(7002))
+  await send(home.waterPlots([0, 1, 2]))
+  await advanceTicks(provider, target * 3n / 5n, m.speed)
   for (const plot of [0, 1, 2]) await send(home.harvest(plot))
   const harvested = await farm.balanceOf(who, 4000)
   assert.ok(harvested >= 5n)
