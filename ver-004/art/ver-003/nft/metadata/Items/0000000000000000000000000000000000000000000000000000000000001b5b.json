@@ -1,0 +1,75 @@
+{
+  "name": "Bucket",
+  "description": "BlockShire · Bucket · 水桶",
+  "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ab5614007a5a2907323d21f1ac1d6a26bd86a4f5/art/qa-002/nft/icons/7003.png",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": "Genesis"
+    },
+    {
+      "trait_type": "Generation ID",
+      "value": 1
+    },
+    {
+      "trait_type": "Design ID",
+      "value": "7003"
+    },
+    {
+      "trait_type": "Category",
+      "value": "Bucket"
+    },
+    {
+      "trait_type": "Variant",
+      "value": "0"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    },
+    {
+      "trait_type": "Well cost (bps)",
+      "value": 150
+    },
+    {
+      "trait_type": "Uses per fill",
+      "value": 1
+    },
+    {
+      "trait_type": "Mint route",
+      "value": "Tool claim"
+    },
+    {
+      "trait_type": "Effect",
+      "value": "None"
+    },
+    {
+      "trait_type": "Bonus (bps)",
+      "value": 0
+    },
+    {
+      "trait_type": "Condition",
+      "value": "Fill at well before topping up one pen"
+    },
+    {
+      "trait_type": "Durability",
+      "value": 100
+    },
+    {
+      "trait_type": "At zero durability",
+      "value": "Burned"
+    },
+    {
+      "trait_type": "Free claims per wallet",
+      "value": 1
+    },
+    {
+      "trait_type": "Wear per use",
+      "value": 1
+    },
+    {
+      "trait_type": "Well refill period (ticks)",
+      "value": 10800
+    }
+  ]
+}

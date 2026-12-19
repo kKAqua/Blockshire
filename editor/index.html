@@ -8,7 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; frame-src 'self'; style-src 'self'; script-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
 <title>BlockShire Editor · Ver. 003</title>
 <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQBAMAAADt3eJSAAAAKlBMVEVMaXEiESeWyiSe0SWXQSjF5juKviDGZTayVS9npRq03Cna71tifx1LTSDC7athAAAAAXRSTlMAQObYZgAAAAlwSFlzAAAD6AAAA+gBtXtSawAAAGZJREFUCJljYIABRkFBAQZGMBYUYBQNVWQQtl5lKBq6WJFByCjJRipS2ZCBUUhJU3KSoQCIYSmWpCgA0iarKCgAMSERZhSUwSiYKAimxUskOkBqGNvLSzwcwTIiLo5gXYKCIHvhAAD7jQ12/xAf1wAAAABJRU5ErkJggg==">
-<link rel="stylesheet" href="./workspace.css?v=003-1">
+<link rel="stylesheet" href="./workspace.css?v=004-1">
 </head>
 <body>
 <header class="workspace">
@@ -28,6 +28,7 @@
     </button>
   </nav>
   <div class="actions">
+    <a id="version-switch" href="?view=play&amp;version=004" target="_blank" rel="noopener" title="在新标签页试玩另一版本，保留当前编辑进度">试玩 004 ↗</a>
     <span id="hint" role="status">请先保存场景，再试玩和核对</span>
     <button id="refresh" aria-label="重新读取本机已保存的场景" hidden title="重新读取本机已保存的场景和 NFT 定稿">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M17 9a7 7 0 1 0-1.2 5M17 4v5h-5"/></svg>
@@ -42,6 +43,6 @@
   <div id="status" role="status"><img width="40" height="40" alt=""><p>正在载入 BlockShire Editor…</p><button id="retry" hidden>重新载入</button></div>
   <noscript>请启用 JavaScript。</noscript>
 </main>
-<script type="module" src="./workspace.mjs?v=003-1"></script>
+<script type="module" src="./workspace.mjs?v=004-1"></script>
 </body>
 </html>

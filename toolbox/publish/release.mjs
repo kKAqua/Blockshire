@@ -1,7 +1,18 @@
-import {freezeReview} from '../../ver-003/play/design/review.mjs?v=editor7'
-import {publishedDesign,readDesign} from '../../ver-003/play/design.mjs?v=editor7'
-import {designChanges} from '../../ver-003/play/design/changes.mjs'
-import baseline from '../../ver-003/play/design/published.mjs?v=editor7'
+const candidate = new URL(location.href).searchParams.get('version') === '004'
+const root = candidate ? '../../ver-004/play/' : '../../ver-003/play/'
+if (candidate) {
+  document.title = 'Ver. 004 定稿核对 · BlockShire 工具箱'
+  document.querySelector('h1').textContent = 'Ver. 004 定稿核对'
+  document.querySelector('header a[href="../../editor/"]').href = '../../editor/?version=004'
+  const practice = document.getElementById('practice')
+  practice.href = '../../editor/?view=play&version=004'
+  practice.textContent = 'Ver. 004 试玩'
+  document.getElementById('review-version').textContent = '004'
+}
+const [{freezeReview},{publishedDesign,readDesign},{designChanges},{default:baseline}] = await Promise.all([
+  import(root+'design/review.mjs?v=editor7'), import(root+'design.mjs?v=editor7'),
+  import(root+'design/changes.mjs'), import(root+'design/published.mjs?v=editor7')
+])
 
 const $=id=>document.getElementById(id)
 const rows=baseline.catalog.map(({key,id,collection})=>({key,id,collection}))
@@ -85,7 +96,7 @@ $('download').onclick=async()=>{
     const payload=await freezeReview(baseline,delta)
     if(ticket!==revision)return
     const link=document.createElement('a')
-    link.download='BlockShire-Ver003-Scenes.json'
+    link.download=candidate?'BlockShire-Ver004-Scenes.json':'BlockShire-Ver003-Scenes.json'
     link.href=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}))
     link.click()
     setTimeout(()=>URL.revokeObjectURL(link.href),2000)

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#163f36">
+  <title>BlockShire · Ver. 004</title>
+  <link rel="icon" href="../art/items/crops/sprout.png">
+  <style>
+    @font-face { font-family: Pixelify; src: url(../toolbox/studio/pixelify-sans.ttf) }
+    :root { color-scheme: dark; font: 18px/1.5 Pixelify, monospace; background: #102f29; color: #fff4d4 }
+    body { display: grid; min-height: 100svh; place-items: center; margin: 0; text-align: center }
+    main { width: min(25rem, 84vw) }
+    img { image-rendering: pixelated }
+    p { margin: .4rem 0 1rem }
+    a { color: #ffda78 }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="../art/items/crops/sprout.png" width="48" height="48" alt="">
+    <p id="status" role="status">Opening BlockShire…</p>
+    <a href="./player.html" id="retry" hidden>Try again</a>
+    <noscript>Enable JavaScript to start BlockShire.</noscript>
+  </main>
+  <script type="module">
+    const launch = 'practice'
+    const options = {mode:'same-origin',credentials:'omit',redirect:'error',cache:'no-store'}
+    try {
+      if (launch === 'live') {
+        const {publicRound} = await import('./round-link.mjs?v=v4rc1')
+        const response = await fetch('./manifest.json',options)
+        if (!response.ok) throw Error()
+        const round = publicRound(await response.json())
+        if (round.profile !== 'sepolia') throw Error()
+      } else if (launch !== 'practice') throw Error()
+      const game = await fetch('./play/index.html',{...options,method:'HEAD'})
+      if (!game.ok || !game.headers.get('content-type')?.includes('text/html')) throw Error()
+      location.replace('./play/')
+    } catch {
+      document.querySelector('#status').textContent = 'The game files could not be verified. Please try again.'
+      document.querySelector('#retry').hidden = false
+    }
+  </script>
+</body>
+</html>

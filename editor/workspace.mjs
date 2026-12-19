@@ -1,11 +1,22 @@
 const el = id => document.getElementById(id)
 const tabs = [...document.querySelectorAll('[role=tab]')]
+const url = new URL(location.href)
+const candidate = url.searchParams.get('version') === '004'
+const other = new URL(url)
+other.searchParams.set('view', 'play')
+other.searchParams.set('version', candidate ? '003' : '004')
+el('version-switch').href = other.href
+if (candidate) {
+  document.title = 'BlockShire Editor · Ver. 004 RC1'
+  document.querySelector('[role=tablist]').setAttribute('aria-label', 'Ver. 004 制作流程')
+  el('tab-play').lastChild.textContent = 'Ver. 004 试玩'
+  el('version-switch').textContent = '试玩 003 ↗'
+}
 const views = new Map(tabs.map(tab => [tab.dataset.view, {
   tab, panel: el(tab.dataset.view), title: tab.textContent.trim()
 }]))
 const play = views.get('play')
 const review = views.get('review')
-const url = new URL(location.href)
 let active, saveState = ''
 for (const img of document.images) img.src = document.querySelector('link[rel=icon]').href
 
@@ -67,7 +78,9 @@ async function mount(name, view) {
       }
       frame.src = './app.html?' + query
     } else {
-      frame.src = name === 'play' ? '../ver-003/play/editor.html' : '../toolbox/publish/'
+      frame.src = name === 'play'
+        ? (candidate ? '../ver-004/play/editor.html' : '../ver-003/play/editor.html')
+        : (candidate ? '../toolbox/publish/?version=004' : '../toolbox/publish/')
     }
     await new Promise((resolve, reject) => {
       frame.onload = resolve

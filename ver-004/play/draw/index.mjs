@@ -1,0 +1,583 @@
+import {albumTraits} from '../album.mjs?v=003rc5'
+import { paint } from './foil.mjs?v=studio3'
+import { wheel } from './wheel.mjs?v=studio3'
+import {pools, cardFor, view, drawOp, equipOp, batchFor, revealKey} from './pools.mjs?v=003rc5'
+import {shell, sleeve, heading, booster, deal, front, icon, action, escapeText} from './markup.mjs?v=studio3'
+import { soundBank, sparkles, tilt, flatten } from './effects.mjs'
+
+const prefs='blockshire:ver-004-rc1:pack-ui:v1:'
+function read(key,fallback){
+  try{return JSON.parse(localStorage.getItem(prefs+key))??fallback}catch{return fallback}
+}
+function write(key,value){
+  try{localStorage.setItem(prefs+key,JSON.stringify(value))}catch{ /* storage is optional */ }
+}
+const css=new URL('./pack.css?v=studio3',import.meta.url).href
+
+const active = new WeakMap()
+
+// Reconcile the same mounted gallery on each verified snapshot, including
+// pending callbacks. Never reconstruct an award from local preferences.
+export function renderDraw(host, options) {
+  if(!options.account)options={...options,account:options.state.account}
+  const current=active.get(host)
+  if(current && current.account===options.account && current.mount.parentNode===host){
+    current.sync(options)
+    return current.dispose
+  }
+  current?.dispose()
+  const instance=gallery(host,options)
+  active.set(host,instance)
+  return instance.dispose
+}
+
+function gallery(host,opts) {
+  const {account,editor}=opts
+  const mount=document.createElement('div'), root=mount.attachShadow({mode:'open'})
+  host.replaceChildren(mount)
+  let pool=null,stopWheel,card,busy=false,waiting=false,lastLobby=''
+  const revealed=new Set(), tagJobs=new WeakMap()
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+  const controller=new AbortController(), timeouts=new Set()
+  let disposed=false, revision=0, phase, flipped=false, drag
+  let audio=!editor&&read('audio',false), day=!editor&&read('day-v4',false)
+  const sounds=soundBank(audio)
+  const $=s=>root.querySelector(s)
+  const op=name=>$('[data-op="'+name+'"]')
+  const later=(ms,fn)=>{
+    const token=revision
+    const handle=setTimeout(()=>{
+      timeouts.delete(handle)
+      if(!disposed && token===revision)fn()
+    },reduced?0:ms)
+    timeouts.add(handle)
+  }
+  root.innerHTML='<link rel="stylesheet" href="'+css+'"><div class="stage" lang="en" aria-label="Genesis packs" style="visibility:hidden">'+shell()+'</div>'
+  const stage=$('.stage'), scene=$('.scene'), main=$('main'), album=$('.album'), zoom=$('.zoom')
+  const hint=$('.hint'), actions=$('.actions'), spoken=$('.spoken')
+  if(editor){
+    op('menu').title='Local practice · Exit to title'
+    op('menu').setAttribute('aria-label','Practice menu')
+    op('menu').querySelector('strong').textContent='Practice'
+  }
+  const fx=sparkles($('.fx'),reduced)
+  function dispose(){
+    if(disposed)return
+    disposed=true
+    controller.abort()
+    stopWheel?.()
+    for(const id of timeouts)clearTimeout(id)
+    fx.stop();sounds.close()
+    for(const d of [zoom,album,stage])if(d.open)d.close()
+    if(active.get(host)?.mount===mount)active.delete(host)
+    mount.remove()
+  }
+  function on(el,event,fn){el.addEventListener(event,fn,{signal:controller.signal})}
+  on($('link'),'load',()=>{
+    if(disposed)return
+    stage.style.removeProperty('visibility')
+  })
+  on($('link'),'error',()=>{
+    root.textContent='Could not load packs. Refresh the page to try again.'
+  })
+  function updatePrefs(){
+    scene.classList.toggle('day',day)
+    for(const [el,symbol,text] of [[op('light'),day?'moon':'sun',day?'Switch to night':'Switch to day'],[op('audio'),audio?'sound':'mute',audio?'Mute sound':'Enable sound']]){
+      el.innerHTML=icon(symbol)
+      el.title=text;el.setAttribute('aria-label',text)
+    }
+  }
+
+  const entry=k=>opts.state.journey.draws.find(d=>d.pool===k)
+  const getCard=(k,id)=>cardFor(opts.rows,k,id)
+  const seen=e=>revealed.has(revealKey(account,e))||!editor&&read(revealKey(account,e),false)===true
+  const describe=e=>view(e,seen(e),opts.state.mint,!!opts.state.journey.adminSupply)
+  const all=()=>pools.map(({kind})=>{const e=entry(kind);return {e,v:describe(e)}})
+  const batch=()=>opts.performMany?batchFor(all()):[]
+  const holdings=()=>all().flatMap(({e,v})=>e.held.map(id=>({e,id,wrapped:e.tokenId===id&&v.canOpen})))
+  const count=()=>all().filter(({v})=>v.featured!=null).length
+  const pendingText=e=>e.received?'Your pack is in the delivery queue.':
+    e.relayReady?'Your result is ready for delivery.':
+    e.stale?'Delivery is delayed. Your pack is saved.':'Drawing your card. You can choose another pack.'
+
+  const total=pools.reduce((sum,p)=>sum+p.count,0)
+  const albumCount=()=>holdings().length+' / '+total
+  const settings=()=>opts.project?.scenes?.find(s=>s.kind==='draw')?.settings
+  function applyDesign(){
+    const cfg=settings()||{}, image=cfg.background&&opts.art?.[cfg.background]
+    scene.classList.toggle('custom-land',!!image)
+    stage.style.setProperty('--valley',image?'url("'+image+'")':'none')
+    const sec=Number(cfg.reveal)
+    stage.style.setProperty('--reveal',(Number.isFinite(sec)?Math.min(8,Math.max(0,sec)):.65)+'s')
+    stopWheel?.update?.()
+  }
+  function menu(){
+    album.dataset.page='menu'
+    album.setAttribute('aria-label','BlockShire menu')
+    album.innerHTML='<div class="album-head"><h2>BlockShire</h2>'+
+      '<button class="control" data-op="dismiss" aria-label="Close menu">'+icon('close')+'</button></div>'+
+      '<p>'+escapeText(account)+'</p><div class="menu-choices">'+
+      (opts.onExit?'<button class="control" data-op="exit">'+(editor?'Exit practice':'Back to game')+'</button>':'')+
+      (opts.openProfile?'<button class="control" data-op="profile">Account</button>':'')+
+      (opts.openMarket?'<button class="control" data-op="market">Player market</button>':'')+
+      (opts.refresh?'<button class="control" data-op="refresh">Refresh</button>':'')+'</div>'
+    album.showModal()
+  }
+  function showAlbum(){
+    const list=holdings()
+    album.dataset.page='cards'
+    album.setAttribute('aria-label','Genesis album')
+    album.innerHTML='<div class="album-head">'+icon('book')+'<h2>Genesis album</h2><b>'+albumCount()+'</b>'+
+      '<button class="control" data-op="dismiss" aria-label="Close album">'+icon('close')+'</button></div>'+
+      '<p>'+(editor?'Practice cards last until you leave. No NFTs are issued.':'Inspect any design. Pick a card you own to open or equip it.')+'</p><div class="collection">'+
+      pools.flatMap(({kind,count})=>Array.from({length:count},(_,i)=>{
+        const id=BigInt(i),c=getCard(kind,id)
+        const held=list.find(item=>item.e.pool===kind&&item.id===id)
+        const state=!held?'Locked':held.wrapped?'Open pack':held.e.equipped===id?'Equipped':editor?'Practice':'Owned'
+        return '<button data-op="view" data-kind="'+kind+'" data-id="'+id+'" class="'+(held?'owned':'locked')+'">'+
+          '<img src="'+escapeText(c.url)+'" alt=""><small>'+escapeText(c.name)+'</small><small>'+state+'</small></button>'
+      })).join('')+'</div>'
+    if(!album.open)album.showModal()
+  }
+
+  // Use the same metadata loader as the in-game collection. Render Studio
+  // attributes first and merge the deployment fields as soon as they arrive.
+  async function tags(el,c){
+    const job={}
+    tagJobs.set(el,job)
+    const key=document.createElement('div'),name=document.createElement('h2')
+    key.className='asset-key'
+    key.textContent='Genesis '+c.category+' · #'+String(c.id).padStart(3,'0')
+    name.textContent=c.name
+    const rows=document.createElement('dl')
+    el.replaceChildren(key,name,rows)
+    function list(traits){
+      rows.replaceChildren()
+      for(const [label,value] of traits){
+        const dt=document.createElement('dt'),dd=document.createElement('dd')
+        dt.textContent=label
+        dd.textContent=String(value)
+        if(/^#[0-9a-f]{6}$/i.test(String(value))){
+          dd.className='color-value'
+          dd.style.setProperty('--tint',value)
+        }
+        rows.append(dt,dd)
+      }
+    }
+    if(!el.isConnected)return
+    list(c.traits)
+    el.scrollTop=0
+    if(c.metadata||c.kind!==0){
+      let failed=false
+      const data=await albumTraits(c,()=>{failed=true},opts)
+      if(disposed||!el.isConnected||tagJobs.get(el)!==job)return
+      list(data)
+      if(failed){
+        const warning=document.createElement('p')
+        warning.textContent='Some attributes could not load. Reopen the card to retry.'
+        el.append(warning)
+      }
+    }
+  }
+  function enlarge(card){
+    zoom.innerHTML='<button class="control" data-op="dismiss" aria-label="Close card">'+icon('close')+'</button>'+
+      '<div class="bigcard k'+card.kind+'"><div class="tiltable">'+front(card)+'</div></div>'+
+      '<section class="tags" aria-label="Card attributes" tabindex="0"></section>'
+    zoom.showModal()
+    tags(zoom.querySelector('.tags'),card)
+  }
+  function setPhase(name){
+    phase=scene.dataset.phase=name
+    $('.return').innerHTML=name!=='lobby'&&name!=='opening'?
+      '<button class="go-back" data-op="back">'+icon('return')+'Collections</button>':''
+  }
+  function reset(name){
+    stopWheel?.()
+    stopWheel=null
+    revision++;drag=null;waiting=false;flipped=false;card=null
+    for(const id of timeouts)clearTimeout(id)
+    timeouts.clear()
+    spoken.textContent=''
+    actions.replaceChildren()
+    hint.replaceChildren()
+    $('.heading').replaceChildren()
+    setPhase(name)
+  }
+
+  function lobbyData(){
+    return [1,0,2].map(kind=>{
+      const e=entry(kind),v=describe(e)
+      const c=v.featured!=null?getCard(kind,v.featured):null
+      const name=pools[kind].name
+      const status=v.operation?.action==='draw'?pools[kind].count+' designs':v.status
+      const label=name+', '+v.status+(c?', '+c.name:'')
+      const art=c?'<span class="collected k'+kind+'">'+front(c)+'</span>':sleeve(kind)
+      return '<button class="pool'+(c?' opened':e.state>=2?' saved':'')+'" data-op="pool" data-kind="'+kind+
+        '" aria-label="'+escapeText(label)+'"'+(v.disabled?' disabled':'')+'>'+
+        '<span class="display">'+art+'</span><span class="pool-label">'+name+'</span>'+
+        '<span class="varieties">'+status+'</span></button>'
+    }).join('')
+  }
+  function lobby(force=false){
+    const data=lobbyData(),list=all(),many=batch()
+    const complete=list.every(({v})=>v.featured!=null)
+    const ready=opts.state.playing&&opts.onEnter
+    const pending=list.find(({v})=>v.pending)
+    const missing=list.find(({v})=>v.disabled)
+    const opened=count()
+    const nextKey=data+many.length+!!ready+busy
+    if(!force&&phase==='lobby'&&lastLobby===nextKey)return
+    const focus=phase!=='lobby'?pool:root.activeElement?.dataset?.kind
+    lastLobby=nextKey
+    reset('lobby')
+    scene.classList.toggle('complete',complete)
+    $('.heading').innerHTML=heading(complete?'Your Homestead':'Choose a Collection',opened)
+    main.innerHTML='<div class="pools">'+data+'</div>'
+    paint(main)
+    let text=opened?'Choose a remaining collection':'Open one pack from each collection'
+    if(missing)text=missing.e.state===1?'Draws are paused.':'Trade for missing cards in the player market.'
+    else if(pending)text=pendingText(pending.e)
+    else if(complete)text=ready?'Your homestead is ready.':'Select a card to inspect or equip it.'
+    else if(list.some(({v})=>v.canOpen&&v.operation?.action!=='draw'))text='Choose a pack to reveal your card.'
+    if(ready)actions.innerHTML=action('visit','Enter game')
+    else if(many.length)actions.innerHTML=action('batch',(many[0].action==='draw'?'Draw ':'Equip ')+many.length+(many[0].action==='draw'?' packs':' cards'))
+    else if(pending&&opts.refresh)actions.innerHTML=action('refresh','Check delivery')
+    if(missing&&opts.openMarket)actions.innerHTML+='<button class="go-back" data-op="market">Player market</button>'
+    hint.innerHTML=icon('hand')+'<span>'+escapeText(text)+'</span>'
+    spoken.textContent=opened+' of '+pools.length+' collections opened. '+text
+    if(focus!=null)main.querySelector('[data-kind="'+focus+'"]')?.focus({preventScroll:true})
+  }
+  function enter(kind){
+    if(phase!=='lobby')return
+    const v=describe(entry(kind))
+    if(v.disabled)return
+    sounds.tick(5)
+    if(v.featured!=null)return inspect(kind,v.featured)
+    if(v.canOpen)return spin(kind)
+    pool=kind
+    main.replaceChildren()
+    pack()
+  }
+  function inspect(kind,id){
+    pool=kind
+    reset('cards')
+    card=getCard(kind,id)
+    main.innerHTML=deal(card)
+    flip(true)
+  }
+  function spin(kind){
+    pool=kind
+    reset('wheel')
+    $('.heading').innerHTML=heading(pools[kind].name,count())
+    hint.innerHTML=icon('swipe')+'<span>Swipe to rotate. Tap a pack to select it.</span>'
+    spoken.textContent=pools[kind].name+'. Use the left and right arrow keys to pick a pack, then press Enter.'
+    stopWheel=wheel({main,pool,actions,reduced,settings,tick:sounds.tick,blocked:()=>opts.isVisible?.()===false||album.open||zoom.open||!!document.querySelector?.('dialog[open]'),
+      select:from=>{
+        if(phase!=='wheel')return
+        sounds.ready();sounds.pick()
+        pack(from)
+      }})
+  }
+  function back(){
+    if(busy||phase==='opening'||phase==='lobby')return
+    lobby(true)
+  }
+  function pack(from){
+    const old=main.querySelector('.wheel')
+    const track=old?.getBoundingClientRect()
+    reset('sealed')
+    main.insertAdjacentHTML('beforeend',booster(pool))
+    const float=$('.float')
+    paint(float)
+    if(from&&!reduced){
+      const to=float.getBoundingClientRect()
+      const stageBox=main.getBoundingClientRect()
+      const x=from.left+from.width/2-to.left-to.width/2
+      const y=from.top+from.height/2-to.top-to.height/2
+      const flight=520
+      // Keep the side packs at the same screen coordinates when the heading disappears.
+      Object.assign(old.style,{left:track.left-stageBox.left+'px',top:track.top-stageBox.top+'px',width:track.width+'px'})
+      float.inert=true
+      float.animate([
+        {transform:'translate('+x+'px,'+y+'px) scale('+from.width/to.width+')'},
+        {transform:'translateY(-1.5%) scale(1.032)',offset:.78},
+        {transform:'none'}],{duration:flight,easing:'cubic-bezier(.22,.67,.29,1)'})
+      old.animate([{opacity:1},{opacity:0,transform:'scale(.79)',filter:'blur(6px)'}],
+        {duration:365,fill:'forwards',easing:'ease-out'})
+      later(flight,()=>{old.remove();float.inert=false;if(phase==='sealed'&&!album.open)op('open').focus({preventScroll:true})})
+    }else old?.remove()
+    sealed()
+    const body=$('.booster')
+    let suppress=false
+    body.onpointerdown=e=>{
+      if(e.button!==0||!e.isPrimary||phase!=='sealed')return
+      sounds.ready()
+      suppress=false
+      const r=body.getBoundingClientRect()
+      const onSeam=e.clientY<r.top+r.height*.29
+      drag={x:e.clientX,y:e.clientY,width:r.width,amount:0,id:e.pointerId,onSeam,step:0}
+      body.setPointerCapture(e.pointerId)
+      body.classList.add('held')
+    }
+    body.onpointermove=e=>{
+      if(phase!=='sealed')return
+      if(!drag){
+        if(!reduced&&e.pointerType==='mouse')tilt(body,e,8)
+        return
+      }
+      if(e.pointerId!==drag.id)return
+      const dx=e.clientX-drag.x, dy=e.clientY-drag.y
+      if(Math.hypot(dx,dy)>6)suppress=true
+      if(!drag.onSeam){if(!reduced)tilt(body,e,24);return}
+      const length=Math.abs(dx)/drag.width
+      const value=Math.min(1,length/.66)
+      if(value<.025 && !drag.amount)return
+      body.classList.toggle('reverse',dx<0)
+      drag.amount=value
+      body.style.setProperty('--cut',value*100+'%')
+      body.style.setProperty('--lift',value*18+'deg')
+      if(Math.floor(value*14)>drag.step){
+        sounds.tick(++drag.step)
+        fx.burst(e.clientX,e.clientY,7,.5)
+      }
+      if(value>=1)openSelected()
+    }
+    function release(e){
+      if(!drag||e.pointerId!==drag.id)return
+      const finished=drag.amount>=.68 && e.type==='pointerup'
+      drag=null
+      body.classList.remove('held')
+      flatten(body)
+      if(finished)openSelected()
+      else if(phase==='sealed'){
+        body.classList.remove('reverse')
+        body.style.removeProperty('--cut');body.style.removeProperty('--lift')
+      }
+    }
+    body.onpointerup=body.onpointercancel=body.onlostpointercapture=release
+    body.onpointerleave=()=>{if(!drag)flatten(body)}
+    body.onclick=e=>{if(suppress&&e.detail!==0)e.stopPropagation()}
+  }
+
+  function sealed(){
+    const e=entry(pool),v=describe(e),body=$('.booster')
+    if(v.disabled)return lobby(true)
+    if(e.state>=3&&waiting)return tear()
+    body.disabled=busy||!!v.pending
+    if(e.state===2){
+      waiting=true
+      hint.textContent=pendingText(e)
+      actions.innerHTML=v.operation?action('open','Deliver result'):action('next','Other collections')
+    }else{
+      hint.textContent=e.state===1?(editor?'Open the pack to reveal your Editor selection.':'One free draw for this collection. Gas applies.'):'Swipe along the seam to tear it open.'
+      actions.innerHTML=e.state===1?action('open','Draw '+pools[pool].label):action('open','Open pack')
+    }
+  }
+  function openSelected(){
+    if(phase!=='sealed'||busy)return
+    const e=entry(pool)
+    if(e.state>=3)return tear()
+    const op=drawOp(e,opts.state.mint)
+    if(!op)return
+    drag=null
+    const body=$('.booster')
+    body.classList.remove('held','reverse')
+    body.style.removeProperty('--cut');body.style.removeProperty('--lift')
+    flatten(body)
+    waiting=true
+    submit([op])
+  }
+  function tear(){
+    if(phase!=='sealed')return
+    const e=entry(pool)
+    if(e.state<3||e.tokenId==null)return
+    card=getCard(pool,e.tokenId)
+    setPhase('opening')
+    drag=null
+    const body=$('.booster')
+    body.classList.remove('held')
+    flatten(body)
+    const r=body.getBoundingClientRect()
+    body.style.setProperty('--cut','100%')
+    body.style.setProperty('--lift','22deg')
+    hint.textContent=''
+    actions.replaceChildren()
+    sounds.tear()
+    later(140,()=>fx.burst(r.left+r.width/2,r.top+r.height*.17,105,1.18))
+    later(450,displayMint)
+  }
+  function displayMint(){
+    setPhase('cards')
+    main.insertAdjacentHTML('beforeend',deal(card))
+    hint.innerHTML=icon('hand')+'<span>Tap the card to reveal it</span>'
+    actions.innerHTML=action('reveal','Reveal card')
+    if(!album.open)op('flip').focus({preventScroll:true})
+    later(510,()=>{main.querySelector('.float')?.remove();main.querySelector('.lightpool')?.remove()})
+  }
+  function flip(viewOnly=false){
+    if(phase!=='cards'||flipped||!card)return
+    const slot=op('flip')
+
+    const e=entry(pool)
+    if(e.state>=3&&e.tokenId===card.id){
+      const key=revealKey(account,e)
+      revealed.add(key)
+      if(!editor)write(key,true)
+    }
+    flipped=true
+    slot.querySelector('.result').innerHTML=front(card)
+    slot.classList.add('shown')
+    tags(main.querySelector('.tags'),card)
+    slot.setAttribute('aria-label','Inspect '+card.name)
+    if(!viewOnly){
+      sounds.flip(card.kind)
+      later(245,()=>{
+        const r=slot.getBoundingClientRect()
+        fx.burst(r.left+r.width*.5,r.top+r.height*.45,36,.73)
+      })
+    }
+    cardActions()
+    spoken.textContent=card.category+', '+card.name
+  }
+
+  function currentAction(){
+    const e=entry(pool)
+    return e.state===3&&e.tokenId===card.id?drawOp(e):equipOp(e,card.id)
+  }
+  function cardActions(){
+    const op=currentAction(),e=entry(pool),many=batch()
+    const next=count()===pools.length?'Collections':'Next collection'
+    let text='Tap the card for details.'
+    if(op?.action==='claimDraw')text='Your card is reserved. Claim it to finish minting.'
+    else if(e.equipped===card.id)text='Equipped · Tap the card for details.'
+    else if(!e.held.includes(card.id))text='This card has left your wallet.'
+    hint.textContent=text
+    const morePacks=opts.performMany&&e.state===4&&e.tokenId===card.id&&
+      all().some(({v})=>v.pending||v.canOpen)
+    if(op?.action==='equip'&&morePacks){
+      hint.textContent='Open the remaining packs to equip your cards together.'
+      actions.innerHTML=action('next','Next collection')+'<button data-op="equip" class="go-back">'+op.heading+'</button>'
+    }else if(op?.action==='equip'&&many[0]?.action==='equip'&&many.some(x=>x.pool===pool)){
+      actions.innerHTML=action('batch','Equip '+many.length+' cards')+'<button data-op="equip" class="go-back">Equip one</button>'
+    }else if(op){
+      actions.innerHTML=action('equip',op.heading)+'<button data-op="next" class="go-back">'+next+'</button>'
+    }else actions.innerHTML=opts.state.playing&&opts.onEnter?action('visit','Enter game'):action('next',next)
+  }
+
+  // A failed, rejected or delayed write is never retried here. Wait for a
+  // verified snapshot before revealing anything or allowing a new action.
+  async function submit(entries){
+    if(busy||!entries.length||entries.some(x=>!x))return
+    busy=true
+    main.inert=true
+    actions.inert=true
+    hint.textContent=editor?'Preparing practice cards…':'Waiting for your wallet…'
+    let failed=false
+    try{
+      if(entries.length===1)await opts.perform(entries[0])
+      else await opts.performMany(entries)
+    }catch{
+      failed=true
+    }finally{
+      busy=false
+      if(!disposed){
+        main.inert=false
+        actions.inert=false
+        if(phase==='sealed'&&entry(pool).state===1)waiting=false
+        sync(opts,true)
+        if(failed)hint.textContent=editor?'Could not load practice cards. Try again.':'Check your wallet and refresh for the latest status.'
+      }
+    }
+  }
+  async function refresh(){
+    if(!opts.refresh||busy)return
+    try {await opts.refresh()}catch{if(!disposed)hint.textContent='Could not refresh. Try again shortly.'}
+  }
+
+  function sync(next,force=false){
+    opts=next
+    applyDesign()
+    op('album').querySelector('b').textContent=albumCount()
+    op('album').setAttribute('aria-label','Album '+albumCount())
+    if(album.open&&album.dataset.page==='cards')showAlbum()
+    if(busy)return
+    if(!phase||phase==='lobby')lobby(force)
+    else if(phase==='sealed')sealed()
+    else if(phase==='wheel'&&describe(entry(pool)).disabled)lobby(true)
+    else if(phase==='cards'&&flipped){
+      const updated=getCard(pool,card.id)
+      if(card.url!==updated.url||card.name!==updated.name||JSON.stringify(card.traits)!==JSON.stringify(updated.traits)){
+        card=updated
+        const slot=op('flip')
+        slot.querySelector('.result').innerHTML=front(card)
+        slot.setAttribute('aria-label','Inspect '+card.name)
+        tags(main.querySelector('.tags'),card)
+      }
+      cardActions()
+    }
+  }
+  function interact(e){
+    const b=e.target.closest('button')
+    if(!b||b.disabled||disposed||opts.isVisible?.()===false)return
+    const {op:which,id}=b.dataset
+    sounds.ready()
+    if(busy&&!['light','audio','dismiss'].includes(which))return
+    switch(which){
+      case 'audio':audio=sounds.toggle();if(!editor)write('audio',audio);updatePrefs();break
+      case 'light':day=!day;if(!editor)write('day-v4',day);updatePrefs();break
+      case 'open':openSelected();break
+      case 'flip':if(flipped)enlarge(card);else flip();break
+      case 'reveal':flip();break
+      case 'pool':enter(Number(b.dataset.kind));break
+      case 'next':
+      case 'back':back();break
+      case 'visit':if(opts.state.playing)opts.onEnter?.();break
+      case 'batch':submit(batch());break
+      case 'menu':menu();break
+      case 'exit':album.close();opts.onExit?.();break
+      case 'market':album.close();opts.openMarket?.();break
+      case 'profile':album.close();opts.openProfile?.();break
+      case 'refresh':album.close();refresh();break
+      case 'equip':if(flipped&&card)submit([currentAction()]);break
+      case 'album':showAlbum();break
+      case 'view':{
+        const kind=Number(b.dataset.kind)
+        const owned=holdings().find(d=>d.e.pool===kind&&String(d.id)===id)
+        if(!owned||phase==='opening'){
+          if(/^\d{1,2}$/.test(id)){
+            const selected=getCard(kind,BigInt(id))
+            if(selected)enlarge(selected)
+          }
+          break
+        }
+        album.close()
+        if(owned.wrapped)spin(kind)
+        else inspect(kind,owned.id)
+        break
+      }
+      case 'dismiss':b.closest('dialog').close();break
+    }
+  }
+  on(root,'click',interact)
+  on(window,'keydown',e=>{
+    if(e.key==='Escape'&&!document.querySelector?.('dialog[open]')&&!album.open&&!zoom.open&&!e.repeat)back()
+  })
+  for(const d of [album,zoom])on(d,'click',e=>{
+    if(e.target!==d)return
+    const r=d.getBoundingClientRect()
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()
+  })
+  if(!reduced){
+    on(root,'pointermove',e=>{
+      const box=e.target.closest('.slot,.bigcard,.pool')
+      if(box)tilt(box,e,box.classList.contains('bigcard')?21:box.classList.contains('pool')?8:11)
+    })
+    on(root,'pointerout',e=>{
+      const box=e.target.closest('.slot,.bigcard,.pool')
+      if(box&&!box.contains(e.relatedTarget))flatten(box)
+    })
+  }
+  updatePrefs()
+  sync(opts)
+  return {account,mount,sync,dispose}
+}

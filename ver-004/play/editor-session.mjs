@@ -1,0 +1,256 @@
+import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=1'
+import {aggregate} from './rpc-aggregate.mjs?v=1'
+import {playerAction} from './actions.mjs?v=003rc5'
+import {BrowserProvider, Contract, getAddress, sha256} from '../ethers.min.js'
+import {verifyLive, network, check} from '../deploy-core.mjs'
+import {readOnboarding, startOperation, enabledPrice} from '../onboarding.mjs'
+import {readBoard} from './board.mjs?v=003rc5'
+import {readFarmRules,readGearRules} from './balance.mjs?v=003rc5'
+import {validSpeed} from './clock.mjs'
+import {readRanch} from './ranch.mjs?v=003rc5'
+import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=003rc5'
+
+const chain = '0x14a34'
+const pins = {
+  'manifest.json': 'editor',
+  'data.json': '22c4ca2d77e172dc9e2b4c1b8dc5b8266a43904fffcce8b8854388b67f3c8b8b',
+}
+async function load(name) {
+  const resp = await fetch(new URL('../'+name,import.meta.url), {mode:'same-origin',redirect:'error',cache:'no-cache'})
+  if (!resp.ok) throw Error('Cannot load game data. Check your connection.')
+  const bytes = new Uint8Array(await resp.arrayBuffer())
+  check(sha256(bytes).slice(2)===pins[name],'The game files changed. Refresh the page to continue.')
+  return JSON.parse(new TextDecoder().decode(bytes))
+}
+// Practice is a separate build target. Never fall back on an RPC, wallet or verification failure.
+export const editorMode=pins['manifest.json']==='editor'
+export const practiceOnly=pins['manifest.json']==='practice'||editorMode
+function catalog(data){
+  check(data.rows.some(row=>row.collection==='Items'&&Number(row.id)===7006&&row.category==='Sickle'),
+    'The sickle catalog entry is missing. Refresh the game.')
+  for (const row of data.rows) for (const key of ['image','metadata'])
+    row[key]=new URL('../'+row[key],import.meta.url).href
+  return data
+}
+export async function resources() {
+  if(practiceOnly)return {data:catalog(await load('data.json'))}
+  check(Object.values(pins).every(hash=>/^[a-f0-9]{64}$/.test(hash)),'Ver. 004 is waiting for a verified deployment.')
+  const [m,data] = await Promise.all([load('manifest.json'),load('data.json')])
+  check(m.chainId===84532 && m.speed===10 && m.tag==='ver-004-rc1' && m.receipts.length===18 && m.addresses?.BalanceFactory,'Unsupported game configuration.')
+  return {m,data:catalog(data)}
+}
+
+export function paymentPlan(payment, addresses) {
+  const {claimed,balance,allowance,price}=payment
+  check(enabledPrice(price),'This payment method is unavailable.')
+  check(balance>=price || !claimed,'This faucet has already been used. Try the other test token.')
+  return [...(balance<price?['faucet']:[]),...(allowance<price?['authorize']:[]),'activate']
+    .map(action=>startOperation({...payment,action},addresses))
+}
+
+// All reads for one verification use a single block. Parallel reads are
+// bounded to avoid flooding the extension, with no external RPC or signer.
+async function verify(provider, m, c, abi, report) {
+  await network(provider,'sepolia')
+  const blockTag=await provider.getBlockNumber()
+  const calls=new Map(),codes=new Map()
+  const key=tx=>tx.to.toLowerCase()+tx.data
+  const pinned={
+    getBlockNumber:async()=>blockTag,
+    getCode:addr=>codes.get(addr.toLowerCase())??provider.getCode(addr,blockTag),
+    call:tx=>calls.get(key(tx))??provider.call({...tx,blockTag})
+  }
+  // Prefetch only public, caller-independent configuration getters. verifyLive
+  // still validates each reply, and reads any unlisted getter directly.
+  const getters={
+    Genesis:'policy npcBoard source homestead characters houses farms treasury seed attributes engine playTime',
+    RoundFactory:'workshopFactory balanceFactory mockUSDC mockUSDT',BalanceFactory:'mockUSDC mockUSDT',
+    RoundPolicy:'game initialSpeed gameTick',NpcBoard:'game currentDay',
+    FarmBalance:'home',TalentLogic:'home',TalentBook:'registry home controller',GenesisPlan:'game digest finalized',
+    MintController:'game talents registry triggers store',OfficialStore:'game pool',BuybackTreasury:'store seed',
+    TriggerRegistry:'controller',GameEngine:'attributes factory inventories',AttributeRegistry:'game talents controller inventory',
+    RoundRandomness:'roundId roundFactory genesis wildlife i_vrfV2PlusWrapper maxFee',
+    Homestead:'balanceRules epochBlock gameTick admission wildlife items currency characters houses farms shop attributes engine farmGoods talentLogic',
+    Seed:'issuer plan',Wildlife:'habitat home source reader workshop',Marketplace:'game pets items seed treasury characters houses farms farmGoods launchPolicy launchBoard',
+    Workshop:'home ranch',Farm:'tools issuer reader',Items:'tools issuer reader',Houses:'isFarm issuer reader',Farms:'isFarm issuer reader',
+    GenesisCharacters:'issuer reader',MockUSDC:'symbol',MockUSDT:'symbol',
+    Habitat:'wildlife registry',CharacterVault:'store',HouseVault:'store',FarmVault:'store',PetVault:'store',ItemVault:'store',
+  }
+  const queries=[]
+  function add(target,name,...args){
+    const contract=c[target]
+    if(contract.interface.hasFunction(name))
+      queries.push({to:m.addresses[target],data:contract.interface.encodeFunctionData(name,args)})
+  }
+  for(const [target,names] of Object.entries(getters))for(const name of names.split(' '))add(target,name)
+  add('AttributeRegistry','edition',9,1)
+  add('Items','traits',7006)
+  add('FarmBalance','breedRule',0)
+  add('FarmBalance','disposalRule')
+  add('Wildlife','disposalFee',0)
+  for(const id of [9,0,1,2,3])add('MintController','vault',id)
+  for(const name of ['GenesisCharacters','Houses','Farms','Wildlife','Farm','Items'])
+    add(name,'supportsInterface',name==='Farm'||name==='Items'?'0xd9b67a26':'0x80ac58cd')
+  // A wallet may disallow constructor simulations. In that case the very
+  // same getters are fetched directly at the same height, never skipped.
+  let grouping=true
+  for(let i=0;i<queries.length;i+=36){
+    const group=queries.slice(i,i+36)
+    let results
+    if(grouping){
+      try{results=await aggregate(provider,group,blockTag)}
+      catch(error){
+        if(['wallet','temporary'].includes(readFailure(error)))throw error
+        grouping=false
+      }
+    }
+    results??=await Promise.all(group.map(tx=>provider.call({...tx,blockTag})))
+    group.forEach((tx,index)=>calls.set(key(tx),results[index]))
+    report('Checking contracts… '+Math.floor(55*calls.size/queries.length)+'%')
+  }
+  const addresses=Object.values(m.addresses)
+  await Promise.all(addresses.map(async addr=>{
+    codes.set(addr.toLowerCase(),await provider.getCode(addr,blockTag))
+    if(codes.size%4===0)report('Checking contracts… '+(55+Math.floor(40*codes.size/addresses.length))+'%')
+  }))
+  await verifyLive(pinned,'sepolia',m,abi)
+  const creation=m.receipts.find(r=>r.action==='Genesis')
+  const receipt=await provider.getTransactionReceipt(creation.hash)
+  check(receipt?.status===1 && receipt.contractAddress===m.addresses.Genesis && receipt.blockHash===creation.blockHash,
+    'The game deployment could not be verified.')
+}
+
+export async function loadState(c,a,account,provider,rows) {
+  const at={blockTag:Number(await provider.send('eth_blockNumber',[]))}
+  const [active,playing,balance,mint] = await Promise.all([
+    c.Genesis.active(account,at),c.Homestead.canPlay(account,at),c.Seed.balanceOf(account,at),c.RoundPolicy.paused(2,at)])
+  if(!playing) {
+    const journey=await readOnboarding(c,a,account,at,active)
+    return {account,active,playing,balance,mint,journey,blockTag:at.blockTag}
+  }
+  const state=await readBoard(c,a,account,provider,readOnboarding)
+  state.account=account
+  if(!state.playing)return state
+  const pinned={blockTag:state.blockTag}
+  const farm=state.journey.draws[2].equipped
+  const [tick,rules,gearRules,speed,wellPeriod]=await Promise.all([
+    c.Homestead.gameTick(pinned),readFarmRules(c,pinned),readGearRules(c,pinned),
+    c.RoundPolicy.speed(pinned),c.Workshop.wellPeriod(account,pinned)
+  ])
+  state.speed=validSpeed(speed)
+  check(wellPeriod>0n,'Invalid well schedule.')
+  state.journey.garden.wellPeriod=wellPeriod
+  state.rules=rules
+  state.gearRules=gearRules
+  for(const tool of state.tools)tool.limit=gearRules.limits[tool.id]
+  const [[calendar,weather],ranch,items,goods]=await Promise.all([
+    c.Homestead.worldAt(farm,tick,pinned),
+    readRanch({c,a,account,state,rows,at:pinned}),
+    c.Items.balanceOfBatch(Array(7).fill(account),[7000,7001,7002,7003,7004,7005,7006],pinned),
+    c.Farm.balanceOfBatch(Array(22).fill(account),Array.from({length:22},(_,i)=>i<11?5000+i:6000+i-11),pinned),
+  ])
+  return Object.assign(state,{calendar,weather:Number(weather),ranch,items,goods,tick})
+}
+
+const txKey=who=>'bs:84532:004-rc1:tx:'+who.toLowerCase()
+const last=new Map()
+function rememberTx(account,hash) {
+  if(hash)last.set(account,hash)
+  else last.delete(account)
+  try {hash?localStorage.setItem(txKey(account),hash):localStorage.removeItem(txKey(account))}catch{}
+}
+function lastTx(account) {
+  try {return localStorage.getItem(txKey(account)) || last.get(account)}catch{return last.get(account)}
+}
+
+export async function connect(wallet, assets, report, changed) {
+  check(!practiceOnly && assets?.m?.tag==='ver-004-rc1','Wallet play is unavailable in practice.')
+  const {m,data}=assets, a=m.addresses
+  const req=(method,params=[])=>wallet.request({method,params})
+  let opening=true,account
+  const reads=walletReads(wallet,{onRetry:()=>{if(opening)report('Syncing with Base Sepolia…')}})
+  try{
+    const first=await authorize(wallet,reads,chain)
+    check(first,'Select an account in your wallet.')
+    account=getAddress(first)
+  }catch(error){reads.close();throw error}
+  const provider=new BrowserProvider(reads,84532,{cacheTimeout:-1,pollingInterval:1800})
+  const c=Object.fromEntries(Object.keys(data.abi).map(k=>[k,new Contract(a[k],data.abi[k],provider)]))
+  const events=['chainChanged','accountsChanged','disconnect']
+  let closed=false
+  const close=()=>{
+    if(closed)return
+    closed=true
+    for(const e of events)wallet.removeListener?.(e,changed)
+    opening=false
+    reads.close()
+    provider.destroy()
+  }
+  async function identity(){
+    check(!closed,'Reconnect your wallet.')
+    const [id,accounts]=await Promise.all(['eth_chainId','eth_accounts'].map(method=>reads.request({method,params:[]})))
+    check(!closed && Number(id)===84532 && accounts?.[0] && getAddress(accounts[0])===account,
+      'The account or network changed. Reconnect your wallet.')
+  }
+  const pending=()=>pendingBatch(account) || (lastTx(account)?{hash:lastTx(account)}:null)
+  async function receipt(hash) {
+    const receipt=await provider.waitForTransaction(hash,1,120000)
+    check(receipt,'Check the pending transaction in your wallet.')
+    rememberTx(account,null)
+    check(receipt.status===1,'Transaction failed. Refresh before retrying.')
+  }
+  async function resume(onStatus){
+    await identity()
+    const p=pending()
+    if(p?.hash)return receipt(p.hash)
+    if(p?.id)return resumeBatch(wallet,account,p.id,{onStatus})
+    if(p)return acknowledgeUnknown(account)
+  }
+  async function execute(steps,mode,onStatus) {
+    await identity()
+    check(!pending(),'Check your previous wallet request before continuing.')
+    check(steps.length>0,'No actions to send.')
+    const calls=await Promise.all(steps.map(async({target,method,args})=>{
+      check(Object.hasOwn(c,target) && playerAction(a,{target,method,args}),'Unknown game action.')
+      const tx=await c[target][method].populateTransaction(...args)
+      check(tx.to===a[target] && !tx.value,'Invalid transaction.')
+      return {to:tx.to,data:tx.data}
+    }))
+    if(mode!=='unsupported' && calls.length>1) {
+      return sendBatch(wallet,account,calls,{onStatus,expectedCapability:mode})
+    }
+    for(const [i,call] of calls.entries()){
+      const {target,method,args}=steps[i]
+      const relay=target==='RoundRandomness' && method==='deliver'
+      const options=relay?{from:account,gasLimit:2500000n}:{from:account}
+      onStatus('Checking action '+(i+1)+' of '+steps.length+'…')
+      const result=await c[target][method].staticCall(...args,options)
+      if(relay)check(result===true,'The result is not ready yet.')
+      await identity()
+      onStatus('Confirm action '+(i+1)+' of '+steps.length+' in your wallet.')
+      const tx={from:account,chainId:chain,...call}
+      if(relay)tx.gas='0x2625a0'
+      const hash=await req('eth_sendTransaction',[tx])
+      check(/^0x[0-9a-f]{64}$/i.test(hash),'Check your wallet activity before continuing.')
+      rememberTx(account,hash)
+      onStatus('Waiting for confirmation '+(i+1)+' of '+steps.length+'…')
+      await receipt(hash)
+    }
+  }
+  async function reload(){
+    await identity()
+    const next=await loadState(c,a,account,provider,data.rows)
+    await identity()
+    return next
+  }
+  try {
+    await identity()
+    report('Checking game contracts…')
+    const [mode]=await Promise.all([capability(reads,account),verify(provider,m,c,data.abi,report)])
+    report('Loading your farm…')
+    const state=await reload()
+    opening=false
+    for(const e of events)wallet.on?.(e,changed)
+    return {c,a,account,provider,state,mode,identity,close,pending,resume,reload,execute}
+  }catch(e){close();throw e}
+}

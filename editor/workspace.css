@@ -17,6 +17,8 @@ nav{gap:3px;padding-left:16px;border-left:1px solid #373e46}
 nav button[aria-selected=true]{color:var(--mint);background:#203e35;box-shadow:inset 0 0 0 1px #395d4c}
 #tab-play svg{fill:currentColor;stroke-width:1.1}
 .actions{margin-left:auto;gap:12px;color:var(--muted);font-size:12px;min-width:0}
+#version-switch{color:var(--mint);white-space:nowrap;flex:none;text-underline-offset:3px}
+#version-switch:hover{color:#fff}
 #hint{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 #hint[data-warn]{color:#ffcd81}
 #refresh,#retry{border:1px solid #47545f;color:#eaf3ec;min-height:30px;padding:5px 10px}
@@ -29,4 +31,4 @@ iframe{display:block;background:#1d2127}
 noscript{position:absolute;bottom:20px;left:10px;right:10px;text-align:center}
 @media(max-width:850px){.workspace{gap:9px;padding-inline:8px}nav{padding-left:9px}button{padding-inline:8px}#hint{max-width:22vw}.actions{gap:8px}}
 @media(max-width:735px){.home span,.home svg{display:none}#hint{display:none}#refresh{padding:5px}.workspace{gap:6px}nav{border:none;padding:0;flex:1}nav button{flex:1;font-size:12px;padding-inline:6px}}
-@media(max-width:490px){nav svg,#refresh span{display:none}nav{gap:2px}nav button{padding:7px 3px}.home img{width:20px;height:20px}.workspace{padding:4px 6px;gap:4px}.actions{gap:0}#refresh{width:29px;height:30px}}
+@media(max-width:490px){nav svg,#refresh span{display:none}nav{gap:2px}nav button{padding:7px 3px}.home img{width:20px;height:20px}.workspace{padding:4px 6px;gap:4px}.actions{gap:5px}#version-switch{font-size:11px}#refresh{width:29px;height:30px}}
