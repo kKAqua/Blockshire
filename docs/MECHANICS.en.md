@@ -12,7 +12,7 @@
 
 **This round is fixed at 1×.** One game day lasts about 30 minutes. Claim tools, choose a compatible seed on the nine-plot board, buy it, plant it and draw water from the well. Water on three consecutive game days for a watering streak. Crops follow their own growth schedules. Wheat on the plains takes about 44 hours without bonuses. Stock up before taking a timed delivery job. Faster speeds below are for comparison only.
 
-**Check the round first.** These instructions describe a release candidate. The public game still runs [Ver. 001](../deployments/84532/qa-001/). Playtesting requires a completed new deployment and its own `manifest.json`. Earlier manifests, assets and progress belong to their original round. Confirm results from the correct network’s receipts and contract reads. Preview screens and dashboard drafts are for inspection only.
+**Check the round first.** [Ver. 002 RC1](../deployments/84532/qa-002/) completed 21 setup transactions on Base Sepolia on 19 December 2026. Click **Join a round**, then **Use published round · Base Sepolia** or import the [manifest](../deployments/84532/qa-002/manifest.json). The original game remains on [Ver. 001](../deployments/84532/qa-001/). Earlier manifests, assets and progress belong to their original round. Confirm results from the correct network’s receipts and contract reads. Preview screens and dashboard drafts are for inspection only.
 
 1. **Connect a test wallet.** Choose Base Sepolia (chain ID 84532) and have test ETH for gas. Load a trusted manifest. Verify the round, Genesis address and clock speed. Stop if verification fails.
 2. **Activate once.** Check all three pools first. Claim 1 MockUSDC or MockUSDT from this round’s faucet, approve Genesis for the current quote and confirm activation separately. Verify the 1,000 SEED grant. Activation reserves no NFT.
@@ -33,7 +33,7 @@ White paper v0.10 recorded the first round on 15 December 2026. The sections bel
 
 **Ver. 002 · River Market**　[Buildings and NPCs](#river-market) · [Daily NPC jobs](#tavern-requests) · [SEED issuance](#s20) · [Regular buyback budgets](#s21) · [Player market](#s22) · [Recipes](#genesis-inventory) · [Companions](#s19)
 
-**Ver. 002 · Mechanics supplement, 17 December 2026 (tested locally, deployment pending)**　[Farm and Items](#genesis-inventory) · [Well](#well) · [Six collections](#collections) · [Generations](#generation) · [Finite draws](#draw-coverage) · [On-chain traits](#onchain-traits) · [Day, night and seasons](#world-clock) · [Regional weather](#regional-weather) · [Crop cycles](#s11) · [Watering](#watering) · [Yield and mortality](#production) · [Feeding](#feeding) · [Scouting](#s40) · [Test results](#qa002-tests) · [Official store and buybacks](#s21)
+**Ver. 002 · Mechanics supplement, 17 December 2026 (local test record)**　[Farm and Items](#genesis-inventory) · [Well](#well) · [Six collections](#collections) · [Generations](#generation) · [Finite draws](#draw-coverage) · [On-chain traits](#onchain-traits) · [Day, night and seasons](#world-clock) · [Regional weather](#regional-weather) · [Crop cycles](#s11) · [Watering](#watering) · [Yield and mortality](#production) · [Feeding](#feeding) · [Scouting](#s40) · [Test results](#qa002-tests) · [Official store and buybacks](#s21)
 
 **Ver. 002 · Visual design approved 16 December 2026**　[Packs](#s05) · [NFT art and traits](#s06) · [Homes and rooms](#s09) · [Farms](#s10) · [Ranch entrance](#ranch-gate) · [Controls](#s24) · [Art library](../frontend/ARTWORK.md)
 
@@ -893,7 +893,7 @@ Harvesting one block early reverts. If it rains at N+47,232, the crop still yiel
 
 The first animal sets the breed for its pen. A pen with one sheep can take two more sheep. To switch breeds, remove every sheep first. Different pens can hold the same breed or different breeds.
 
-> The Ver. 002 contract has passed local tests and awaits deployment. The deployed Ver. 001 round keeps one animal per pen.
+> This rule is included in the [Ver. 002 playtest](../deployments/84532/qa-002/). The deployed Ver. 001 round keeps one animal per pen.
 
 ### Ver. 002 · The three ranches
 
@@ -1638,7 +1638,7 @@ These are local runs. One-off demos discard state, while persistent nodes retain
 | [Weather and care](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/ProductionWeather.t.sol) | Use the contract calendar for rain credits, yield changes, storm mortality, delayed harvest and hunger. A separate dry scenario checks drought boundaries. |
 | [Ranch](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Ranch.t.sol) and [Mythic encounters](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Mythic.t.sol) | Check individual positions, ingredient costs and the clearing-after-rain gate. Some accounting tests use [fixed yields and alternating clear and rainy days](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Fixtures.sol) to isolate weather effects. |
 
-These results cover local contract logic. Ver. 002 awaits Base Sepolia deployment, live client integration, real callbacks and long-term balance testing.
+These results cover local contract logic. [All 21 Ver. 002 setup transactions](../deployments/84532/qa-002/) are confirmed on Base Sepolia. Live player actions, randomness callbacks and long-term balance need separate verification.
 
 <a id="s33"></a>
 

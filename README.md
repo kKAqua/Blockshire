@@ -11,13 +11,13 @@
 | 版本 | 当前用途 | 入口 |
 | --- | --- | --- |
 | Ver. 001 | Base Sepolia 测试轮次，公开游戏仍使用这套合约 | [合约](contracts/ver-001/) · [部署记录](deployments/84532/qa-001/) · [ABI](deployments/84532/qa-001/abi.json) |
-| Ver. 002 RC1 | Base Sepolia · 1× 测试准备中，部署后凭本轮清单加入 | [合约](contracts/ver-002/) · [NPC、工具与委托](contracts/ver-002/RC1.zh-CN.md) · [配置](contracts/ver-002/config/) |
+| Ver. 002 RC1 | Base Sepolia · 1× 已部署，21 笔交易已确认 | [部署记录](deployments/84532/qa-002/) · [合约](contracts/ver-002/) · [NPC、工具与委托](contracts/ver-002/RC1.zh-CN.md) · [配置](contracts/ver-002/config/) |
 
 ### Ver. 002 实测
 
-[部署测试轮次](https://kkaqua.github.io/Blockshire/ver-002/deploy/) · [玩家入口](https://kkaqua.github.io/Blockshire/ver-002/player.html) · [运营后台](https://kkaqua.github.io/Blockshire/ver-002/) · [实测说明](docs/MECHANICS.zh-CN.md#rc1-playtest)
+[玩家入口](https://kkaqua.github.io/Blockshire/ver-002/player.html) · [运营后台](https://kkaqua.github.io/Blockshire/ver-002/) · [实测说明](docs/MECHANICS.zh-CN.md#rc1-playtest)
 
-本轮一个游戏日约 30 分钟。首次使用时，部署者核对 21 笔回执并保存清单。普通玩家使用独立的测试账户，选择同一浏览器里已经完成的轮次或导入可信的 `manifest.json`。原游戏入口和 Ver. 001 的部署记录保持不变。
+本轮一个游戏日约 30 分钟。使用普通测试账户，在玩家入口点击 **Join a round**，选择 **Use published round · Base Sepolia**，核对 [Genesis 地址](deployments/84532/qa-002/) 后连接钱包。也可导入[本轮清单](deployments/84532/qa-002/manifest.json)。原游戏入口和 Ver. 001 的部署记录保持不变。
 
 ## 从这里开始
 
@@ -27,7 +27,7 @@
 | 开发游戏 UI 和交互 | [frontend/](frontend/) | [交互源码](frontend/web/src/) · [游戏素材](frontend/web/art/) · [场景图鉴](frontend/ARTWORK.md) |
 | 管理 NFT、组件和元数据 | [nft/](nft/) | [创世角色](nft/ver-002/characters/genesis/) · [组件](nft/components/) · [元数据](nft/ver-002/metadata/) |
 | 维护工具箱 | [tools/](tools/) | [场景编辑器](tools/editor/) · [NFT Studio](tools/toolbox/studio/) · [运营后台](tools/toolbox/admin/) |
-| 核对链上版本 | [deployments/](deployments/) | [Base Sepolia 当前清单](deployments/84532/current.json) |
+| 核对链上版本 | [deployments/](deployments/) | [Ver. 002 实测清单](deployments/84532/qa-002/manifest.json) · [Ver. 001 原游戏清单](deployments/84532/current.json) |
 | 查阅游戏设计 | [docs/](docs/) | [项目概览](docs/PROJECT.zh-CN.md) · [Project overview](docs/PROJECT.en.md) |
 | 检查目录与引用 | [scripts/](scripts/) | [仓库检查](scripts/check-repository.mjs) · [素材路径映射](scripts/asset-paths.mjs) |
 

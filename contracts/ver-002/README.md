@@ -1,4 +1,4 @@
-> **Ver. 002 RC1** · [部署前核对、NPC、委托、耐久与补购](RC1.zh-CN.md) · [Player panel](admin/player.html) · [Deployment](ROUNDS.md)
+> **Ver. 002 RC1** · [Base Sepolia · 1×](../../deployments/84532/qa-002/) · [部署前核对、NPC、委托、耐久与补购](RC1.zh-CN.md) · [Player panel](admin/player.html) · [Deployment](ROUNDS.md)
 
 > Ver. 002: [World time and weather, crop timing, real-time care, shared production/weather and display-only NFT URI integration](MECHANICS.md). Ver. 001 addresses and ABI remain unchanged.
 
@@ -67,7 +67,7 @@ npm run test:rounds
 
 ## M4 牧场与驯服
 
-- 使用仓库中的 via IR 编译配置。绑定 Homestead 后，从 Genesis.homestead() 取出农场地址。另部署 Wildlife(home, source)，由 Homestead 管理者核实两端地址后调用一次 linkWildlife。该地址永久绑定，能消耗指定范围的作物和动物，发放动物和产物，并参与转让校验。部署前需审查绑定合约。部署命令未广播至公开网络。
+- 使用仓库中的 via IR 编译配置。绑定 Homestead 后，从 Genesis.homestead() 取出农场地址。另部署 Wildlife(home, source)，由 Homestead 管理者核实两端地址后调用一次 linkWildlife。该地址永久绑定，能消耗指定范围的作物和动物，发放动物和产物，并参与转让校验。部署前需审查绑定合约。本轮交易见[部署记录](../../deployments/84532/qa-002/)。
 - 新作物 7–15 依次为甘蔗、香蕉、菠萝、椰子、咖啡豆、蓝莓、蔓越莓、冰晶花、四叶草。种子及收获物分别为 3000 和 4000 加作物编号。不适宜播种的组合返回 WrongClimate。
 - 向 Wildlife 授权购买动物所需的 SEED。通过 buyAnimal 购买。投喂前用装水的水桶为该栏 fillTrough。需要加速时用 feedAcceleratedAt 额外消耗一份 #7001。Ver. 002 用 animalAt 查询单只状态，按围栏和位置调用 stableAnimalAt、feedAnimalAt、collectAt、removeAnimalAt。动物 ID 为 5000 加品种编号，产物为 6000 加品种编号。每只动物单独计时，出栏前先领完该只的产物。九个动物槽和三个宠物槽独立。
 - 用 conditions 读取资格。scout 发起一次判定，未命中也有冷却。通过 encounter、recipe、stats 查阅状态。命中后须在截止刻度前调用 feed，成功后由原钱包 claimPet。expire 可清理已到期且未在等待随机结果的遭遇。创世宠物允许管理员向官方库存铸造。分配 NPC 权限并上架后可按官方报价交易。
@@ -108,7 +108,7 @@ Read Genesis.homestead(), equip slots 0–2 and approve SEED before buying seeds
 
 ## M4 ranch and taming
 
-- Keep the via IR settings. After binding Homestead, read Genesis.homestead() and deploy Wildlife(home, source) separately. The Homestead owner verifies the addresses and calls linkWildlife once. This permanent module can consume specified crop and animal IDs, issue animals and products, and participate in ownership checks. Review it before linking. No public transactions were broadcast.
+- Keep the via IR settings. After binding Homestead, read Genesis.homestead() and deploy Wildlife(home, source) separately. The Homestead owner verifies the addresses and calls linkWildlife once. This permanent module can consume specified crop and animal IDs, issue animals and products, and participate in ownership checks. Review it before linking. See the [Base Sepolia deployment record](../../deployments/84532/qa-002/).
 - Crops 7–15 are sugarcane, banana, pineapple, coconut, coffee, blueberry, cranberry, frost flower and clover. Add 3000 for seeds and 4000 for harvested items. Excluded regions revert with WrongClimate.
 - Approve Wildlife for the animal price in SEED. Buy via buyAnimal. In Ver. 002, read animalAt and use stableAnimalAt, feedAnimalAt, collectAt and removeAnimalAt with a pen and position. Animal and product IDs start at 5000 and 6000. Collect the selected animal’s output before removing it. Nine livestock positions are separate from the three pet slots.
 - Read conditions and call scout. Even a miss incurs cooldown. Read encounter, recipe and stats. Feed before the deadline with feed, then claimPet on success. Anyone may call expire on a lapsed visit without a pending feed. Admins may mint pets to stock, assign NPC permissions and list official inventory.

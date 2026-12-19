@@ -32,6 +32,30 @@ export function verifyRepository({ files, read, blob }) {
   same('frontend/web/public/current.json', 'deployments/84532/current.json')
   same('frontend/web/public/abi.json', 'deployments/84532/' + deployment.abiPath)
   same('deployments/84532/current.json', 'deployments/84532/' + deployment.tag + '/manifest.json')
+  // The root game still uses its original current.json. Check the public
+  // Ver. 002 playtest independently alongside that deployment.
+  const playtest = json('deployments/84532/qa-002/manifest.json')
+  assert.equal(playtest.chainId, 84532)
+  assert.equal(playtest.tag, 'qa-002')
+  assert.equal(playtest.profile, 'sepolia')
+  assert.equal(playtest.speed, 1)
+  assert.equal(playtest.abiPath, playtest.tag + '/abi.json')
+  const abiFile = requireFile('deployments/84532/' + playtest.abiPath)
+  assert.equal(createHash('sha256').update(read(abiFile)).digest('hex'), playtest.abiSha256)
+  const abi = json(abiFile)
+  const names = Object.keys(abi)
+  assert.equal(names.length, 35)
+  assert.equal(new Set(names.map(n => playtest.addresses[n].toLowerCase())).size, names.length)
+  for (const name of names) {
+    assert(/^0x[0-9a-f]{40}$/i.test(playtest.addresses[name]), 'Invalid address for ' + name)
+    assert(/^0x[0-9a-f]{64}$/i.test(playtest.codeHashes[name]), 'Missing code hash for ' + name)
+  }
+  assert.equal(playtest.receipts.length, 21)
+  assert.equal(new Set(playtest.receipts.map(r => r.hash)).size, 21)
+  assert(playtest.receipts.every((r, i, all) => /^0x[0-9a-f]{64}$/i.test(r.hash) &&
+    /^0x[0-9a-f]{64}$/i.test(r.blockHash) && r.block > (all[i - 1]?.block ?? 0)), 'Invalid receipt')
+  assert.equal(playtest.receipts[0].action, 'RoundFactory')
+  assert.equal(playtest.receipts.at(-1).action, 'open MockUSDT')
   for (const version of ['ver-001', 'ver-002']) {
     for (const path of ['foundry.toml', 'package-lock.json', 'README.md']) requireFile('contracts/' + version + '/' + path)
   }
@@ -96,7 +120,7 @@ export function verifyRepository({ files, read, blob }) {
       links++
     }
   }
-  return { deployment: deployment.tag, legacyFiles: oldFiles.length, artwork: Object.keys(art.files).length,
+  return { deployment: deployment.tag, playtest: playtest.tag, legacyFiles: oldFiles.length, artwork: Object.keys(art.files).length,
     ver001: legacy.nft.entries.length, ver002: entries.length, links }
 }
 

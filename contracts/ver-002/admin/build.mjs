@@ -1,7 +1,8 @@
 // Run after forge build. Only public ABI and display material are included.
 import { mkdirSync, readFileSync, writeFileSync, copyFileSync, existsSync } from 'node:fs'
 import { resolve, dirname, join } from 'node:path'
-import { keccak256 } from 'ethers'
+import { keccak256, sha256 } from 'ethers'
+import { publicRound } from './round-link.mjs'
 import { catalog, json } from '../scripts/rounds.mjs'
 const out = resolve(process.argv[2] || 'deployments/admin')
 import { assetPath } from '../../../scripts/asset-paths.mjs'
@@ -24,7 +25,24 @@ function material(path) {
 }
 // Check every artifact before writing the site. Concurrent incremental builds
 // can leave a valid ABI from a different source revision in the same out/.
-const artifacts = catalog(true)
+const published = '../../deployments/84532/qa-002'
+const hasRound = existsSync(published + '/manifest.json')
+const artifacts = catalog(!hasRound)
+if (hasRound) {
+  const manifest = readFileSync(published + '/manifest.json')
+  const abi = readFileSync(published + '/abi.json')
+  const round = JSON.parse(manifest)
+  const candidate = publicRound(round)
+  if (candidate.profile !== 'sepolia' || candidate.tag !== 'qa-002' || candidate.speed !== 1 ||
+      round.abiPath !== 'qa-002/abi.json' || sha256(abi).slice(2) !== round.abiSha256)
+    throw Error('Invalid published Base Sepolia round')
+  const interfaces = JSON.parse(abi)
+  for (const [name, artifact] of Object.entries(artifacts))
+    if (JSON.stringify(artifact.abi) !== JSON.stringify(interfaces[name]))
+      throw Error('Published ABI differs from the build for ' + name)
+  write('manifest.json', manifest)
+  write(round.abiPath, abi)
+}
 const hashes = new Map()
 for (const [name, artifact] of Object.entries(artifacts)) {
   for (const [path, source] of Object.entries(artifact.metadata.sources)) {

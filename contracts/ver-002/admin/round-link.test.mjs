@@ -75,24 +75,81 @@ test('only a finalized local portrait may change a matching Genesis row',()=>{
   assert.equal(rows[0].name,'Aqua')
   assert.equal(applyFinal(rows,record),false)
 })
-test('no automatic selection, reject changes after review and support explicit file import',async t=>{
+function picker(t, fetch, locale) {
   const env=mockEnv(),nodes=[]
   const node=()=>{const element={append(){},addEventListener(){}};nodes.push(element);return element}
-  const vars={localStorage:env.localStorage,window:{addEventListener(){},removeEventListener(){}},
+  const vars={fetch,localStorage:env.localStorage,window:{addEventListener(k,f){this[k]=f},removeEventListener(){}},
     document:{createElement:node},MutationObserver:class{disconnect(){} observe(){}}}
   for(const [k,v] of Object.entries(vars)){
     const original=Object.getOwnPropertyDescriptor(globalThis,k)
     Object.defineProperty(globalThis,k,{value:v,configurable:true})
     t.after(()=>{if(original)Object.defineProperty(globalThis,k,original);else delete globalThis[k]})
   }
-  const file={closest:()=>null,before(){},after(){},addEventListener(){},files:[]}
+  const file={closest:()=>null,before(){},after(){},addEventListener(k,f){this[k]=f},files:[],
+    set value(v){if(v==='')this.files=[]}}
+  const label={},read=chooseRound(file,label,locale)
+  return {env,file,read,label,click:text=>nodes.find(n=>n.textContent===text).onclick()}
+}
+test('no automatic selection, reject changes after review and support explicit file import',async t=>{
+  const {env,file,read,click}=picker(t)
   publishRound(fixture(),env)
-  const read=chooseRound(file,{})
+  window[roundKey]()
   await assert.rejects(read)
-  nodes.find(n=>n.textContent==='Use round from this browser').onclick()
+  click('Use round from this browser')
   assert.deepEqual(await read(),fixture())
   publishRound(fixture(true),env)
   await assert.rejects(read)
   file.files=[{size:20000,text:async()=>JSON.stringify(fixture())}]
   assert.deepEqual(await read(),fixture())
+})
+test('explicitly select the site round, preview Genesis and wait for separate verification',async t=>{
+  const requests=[],m={...fixture(),speed:1}
+  const {env,read,label,click}=picker(t,(...args)=>{
+    requests.push(args)
+    return Response.json({...m,account:'ignored'})
+  })
+  await assert.rejects(read)
+  assert.equal(requests.length,0)
+  await click('Use published round · Base Sepolia')
+  assert.deepEqual(requests,[['./manifest.json',{
+    mode:'same-origin',credentials:'omit',redirect:'error',cache:'no-store',
+  }]])
+  assert.ok(label.textContent.includes(m.addresses.Genesis))
+  assert.deepEqual(await read(),m)
+  assert.equal(storedRound(env),null)
+  publishRound(fixture(true),env)
+  window[roundKey]()
+  assert.deepEqual(await read(),m)
+})
+test('unavailable or invalid site data cannot silently select a previous round',async t=>{
+  let response
+  const {env,read,label,click}=picker(t,()=>response,'zh')
+  publishRound(fixture(true),env)
+  window[roundKey]()
+  for(response of [Response.json(fixture(),{status:404}),new Response('not JSON'),
+    Response.json(fixture(true)),Response.json(fixture()),Response.json({...fixture(),speed:1,tag:'other'}),Response.json({...fixture(),speed:1,receipts:[]})]) {
+    click('使用本机保存的轮次')
+    await click('使用已发布轮次 · Base Sepolia')
+    assert.match(label.textContent,/无法读取/)
+    await assert.rejects(read)
+    assert.deepEqual(storedRound(env),fixture(true))
+  }
+})
+test('late site responses do not override local and manual selections',async t=>{
+  let finish
+  const {env,read,file,click}=picker(t,()=>new Promise(resolve=>{finish=resolve}))
+  publishRound(fixture(true),env)
+  window[roundKey]()
+  for(const source of ['saved','file']) {
+    const pending=click('Use published round · Base Sepolia')
+    await assert.rejects(read)
+    if(source==='saved') click('Use round from this browser')
+    else {
+      file.files=[{size:20000,text:async()=>JSON.stringify(fixture(true))}]
+      file.change()
+    }
+    finish(Response.json(fixture()))
+    await pending
+    assert.deepEqual(await read(),fixture(true))
+  }
 })

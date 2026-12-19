@@ -4,6 +4,8 @@
 
 **[Read the full white paper · 48 sections covering gameplay, diagrams, catalogues and economics](MECHANICS.en.md)**
 
+**Ver. 002 RC1** is live on Base Sepolia at 1× speed. [View all 21 transactions](../deployments/84532/qa-002/) · [Join the playtest](MECHANICS.en.md#rc1-playtest)
+
 ## Overview
 
 Blockshire is a pixel-art, fully on-chain farming game. Players own characters, houses and farms, grow crops, raise animals, tame monsters and trade with other players.

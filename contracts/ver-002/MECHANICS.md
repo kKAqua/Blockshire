@@ -4,7 +4,7 @@
 
 2026-12-16 · [Ranch.sol](src/Ranch.sol) · [Wildlife.sol](src/Wildlife.sol) · [逐只操作测试](test/Ranch.t.sol) · [农田、牧场与宠物联合测试](test/Wildlife.t.sol)
 
-本次修改基于 [Ver. 001 合约源码](https://github.com/kKAqua/Blockshire/tree/34d98968a48afbda4f661ad393686b032f6fd4ea/contracts)，供 Ver. 002 新轮次接入。Ver. 001 的部署、ABI 和存档保留原样。Ver. 002 尚未部署，接入时应使用新一轮独立的 Homestead、Wildlife 及资产合约地址和 ABI。
+本次修改基于 [Ver. 001 合约源码](https://github.com/kKAqua/Blockshire/tree/34d98968a48afbda4f661ad393686b032f6fd4ea/contracts)，供 Ver. 002 新轮次接入。Ver. 001 的部署、ABI 和存档保留原样。[Ver. 002 已部署](../../deployments/84532/qa-002/)，接入时应使用本轮独立的 Homestead、Wildlife 及资产合约地址和 ABI。
 
 ## 容量与生产
 

@@ -12,7 +12,7 @@
 
 **本轮固定 1×。** 一个游戏日约为现实 30 分钟。领取工具后，在九格农田选择适合作物，购种、播种、从井中取水并浇水。连续浇水委托需要跨三个连续的游戏日。成熟按作物和地形单独计算，例如没有加成的平原小麦约需 44 小时。交货委托有期限，建议先备齐库存再接单。下文的加速倍率仅用于对比。
 
-**先确认轮次。** 本文说明待验证的候选合约。公开游戏当前使用 [Ver. 001](../deployments/84532/qa-001/)。实测需要新轮次完成部署，并取得该轮的 `manifest.json`。旧轮次的清单、资产和进度不可套用。预览画面与后台草稿只供核对，交易结果以对应网络的回执与合约读数为准。
+**先确认轮次。** [Ver. 002 RC1](../deployments/84532/qa-002/) 于 2026 年 12 月 19 日在 Base Sepolia 完成 21 笔部署与配置交易。在玩家入口点击 **Join a round**，选择 **Use published round · Base Sepolia**，或导入[本轮清单](../deployments/84532/qa-002/manifest.json)。原游戏入口仍使用 [Ver. 001](../deployments/84532/qa-001/)。旧轮次的清单、资产和进度不可套用。预览画面与后台草稿只供核对，交易结果以对应网络的回执与合约读数为准。
 
 1. **连接测试钱包。** 选择 Base Sepolia（链 ID 84532），准备测试 ETH 支付手续费。加载可信清单，核对轮次、Genesis 地址和时间倍率。校验失败时停止操作。
 2. **激活一次。** 先查三池余量。从该轮水龙头领取 1 枚 MockUSDC 或 MockUSDT，按当前报价授权给 Genesis，再单独确认激活。核对 1,000 SEED 到账。激活不预留任何 NFT。
@@ -33,7 +33,7 @@
 
 **Ver. 002 · 河畔交易广场**　[建筑与 NPC](#river-market) · [NPC 每日委托](#tavern-requests) · [SEED 发行](#s20) · [普通回收与预算](#s21) · [玩家市场](#s22) · [加工铺配方](#genesis-inventory) · [随行宠物](#s19)
 
-**Ver. 002 · 2026-12-17 机制增补（本地验证，尚未部署）**　[生产物资与道具](#genesis-inventory) · [水井](#well) · [六个系列](#collections) · [世代与发行](#generation) · [创世限量与自动铸造](#draw-coverage) · [链上属性](#onchain-traits) · [日夜与四季](#world-clock) · [区域天气](#regional-weather) · [作物周期](#s11) · [浇水](#watering) · [产量与死亡](#production) · [喂食](#feeding) · [侦察](#s40) · [验证记录](#qa002-tests) · [官方商城与回购](#s21)
+**Ver. 002 · 2026-12-17 机制增补（本地验证记录）**　[生产物资与道具](#genesis-inventory) · [水井](#well) · [六个系列](#collections) · [世代与发行](#generation) · [创世限量与自动铸造](#draw-coverage) · [链上属性](#onchain-traits) · [日夜与四季](#world-clock) · [区域天气](#regional-weather) · [作物周期](#s11) · [浇水](#watering) · [产量与死亡](#production) · [喂食](#feeding) · [侦察](#s40) · [验证记录](#qa002-tests) · [官方商城与回购](#s21)
 
 **Ver. 002 · 2026-12-16 视觉定稿**　[卡包](#s05) · [NFT 图像与属性](#s06) · [房屋与室内](#s09) · [农场](#s10) · [牧场入口](#ranch-gate) · [操作](#s24) · [素材库](../frontend/ARTWORK.md)
 
@@ -893,7 +893,7 @@ flowchart TD
 
 第一只动物决定该栏的品种。例如，放入 1 只绵羊后还能再放 2 只绵羊。只要栏中还有绵羊，就不能放入其他动物。全部出栏后才可换种。不同围栏可选择相同或不同的品种。
 
-> 这项规则已在 Ver. 002 合约中完成本地测试，尚未部署。已部署的 Ver. 001 保持每栏 1 只。
+> 这项规则已纳入 [Ver. 002 测试轮次](../deployments/84532/qa-002/)。已部署的 Ver. 001 保持每栏 1 只。
 
 ### Ver. 002 · 三座牧场
 
@@ -1638,7 +1638,7 @@ Filled 事件记录订单号、交易双方、收货方、数量、实付、手�
 | [天气与照料](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/ProductionWeather.t.sol) | 用合约日历检查雨水、增减产、雷雨死亡、延迟采摘和动物饥饿。无雨测试单独验证缺水临界点。 |
 | [牧场](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Ranch.t.sol)与[神话遭遇](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Mythic.t.sol) | 验证逐只操作、材料消耗和雨后转晴门槛。部分账本测试用[固定产量与交替晴雨](https://github.com/kKAqua/Blockshire/blob/892f1ac7e79130c99daefadf0319ec6887c38571/contracts/test/Fixtures.sol)隔离天气变化。 |
 
-上述结果只覆盖本地合约逻辑。Ver. 002 尚未部署到 Base Sepolia，前端链上联调、真实回调和长期供需仍待验证。
+上述结果只覆盖本地合约逻辑。[Ver. 002 的 21 笔部署与配置交易](../deployments/84532/qa-002/)已在 Base Sepolia 确认。玩家实测、实际随机数回调和长期供需需单独验证。
 
 <a id="s33"></a>
 

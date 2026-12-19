@@ -14,6 +14,8 @@
 
 [部署测试轮次](https://kkaqua.github.io/Blockshire/ver-002/deploy/) · [运营后台](https://kkaqua.github.io/Blockshire/ver-002/) · [玩家入口](https://kkaqua.github.io/Blockshire/ver-002/player.html)
 
+[已部署的 1× 轮次](../deployments/84532/qa-002/)可从玩家端和运营后台直接选择。跨设备无需复制本机草稿。
+
 同一浏览器中，部署页可以载入 Dashboard 保存的 Genesis 草稿。核对配置摘要后才能用于新轮次。NFT Studio 定稿的角色图片可用于本地展示。场景调整仍由 Editor 保存。修改草稿不会更改既有合约的属性、元数据地址或公开游戏。
 
 ## 开发与发布

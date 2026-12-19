@@ -4,6 +4,8 @@
 
 **[阅读完整白皮书 · 48 节游戏规则、流程图、图鉴与经济模型](MECHANICS.zh-CN.md)**
 
+**Ver. 002 RC1** 已在 Base Sepolia 部署，游戏原速 1×。[查看 21 笔交易](../deployments/84532/qa-002/) · [玩家实测](MECHANICS.zh-CN.md#rc1-playtest)
+
 ## 项目概览
 
 Blockshire 是一款像素风全链农场养成游戏。玩家拥有角色、小屋和农场，通过种植、畜牧和驯服经营农场，也可与其他玩家交易。

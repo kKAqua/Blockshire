@@ -1,6 +1,6 @@
 # BlockShire Ver. 002 · RC1 操作说明
 
-本版用于新测试轮次。现有 Ver. 001 继续使用原地址、原 ABI 和原游戏链接。RC1 尚未在 Base Sepolia 广播，旧清单不能转换成新轮次的清单。
+[Ver. 002 RC1](../../deployments/84532/qa-002/) 已于 2026 年 12 月 19 日部署到 Base Sepolia，固定为 1×。进入[玩家端](https://kkaqua.github.io/Blockshire/ver-002/player.html)选择已发布轮次即可。Ver. 001 继续使用原地址、原 ABI 和原游戏链接。
 
 ## 管理员开局设置
 
