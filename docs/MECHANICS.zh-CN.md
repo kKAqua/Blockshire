@@ -1,6 +1,10 @@
 # <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> BlockShire · 游戏机制与经济设计白皮书
 
-> **Ver. 003 RC5**　[测试与发布](ver-003/README.md#release) · [新规则](ver-003/) · [链上参数与生效时间](ver-003/README.md#balance) · [农牧收益与支出](ver-003/ECONOMY.zh-CN.md) · [部署与恢复](../contracts/ver-003/ROUNDS.md)。下文保留 Ver. 002 的实测规则。
+> **Ver. 003 RC5** 已部署至 Base Sepolia，初始倍率 10×。12 笔交易完成 18 项部署操作，[公开记录](../deployments/84532/ver-003-rc5/manifest.json)列出 37 个地址。
+>
+> [连接钱包进入游戏](https://kkaqua.github.io/Blockshire/ver-003/player.html) · [Editor 本机练习](https://kkaqua.github.io/Blockshire/editor/?view=play) · [测试与发布](ver-003/README.md#release)
+>
+> [Ver. 003 规则](ver-003/) · [链上参数与生效时间](ver-003/README.md#balance) · [农牧收益与支出](ver-003/ECONOMY.zh-CN.md) · [部署与恢复](../contracts/ver-003/ROUNDS.md)。下文保留 Ver. 002 的实测规则。
 
 > **Ver. 002 RC1 · 发布候选版**　[实测步骤](#rc1-playtest) · [每个 NPC 每日一单](#tavern-requests) · [工具耐久与补购](#well) · [时间倍率](#world-clock) · [部署顺序](#s43) · [版本归档](versions.md)
 

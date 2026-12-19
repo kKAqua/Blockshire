@@ -2,7 +2,7 @@
 
 像素风链上农场游戏。种植、经营、交易和资产归属由合约记录，前端负责展示与交互。
 
-[Ver. 003 农牧练习](https://kkaqua.github.io/Blockshire/ver-003/player.html) · [进入 Ver. 002](https://kkaqua.github.io/Blockshire/ver-002/play/) · [Ver. 001 原版](https://kkaqua.github.io/Blockshire/) · [打开工具箱](https://kkaqua.github.io/Blockshire/toolbox/) · [中文白皮书](docs/MECHANICS.zh-CN.md) · [English white paper](docs/MECHANICS.en.md) · [版本归档](docs/versions.md) · [开发规范](CONTRIBUTING.md)
+[进入 Ver. 003](https://kkaqua.github.io/Blockshire/ver-003/player.html) · [进入 Ver. 002](https://kkaqua.github.io/Blockshire/ver-002/play/) · [Ver. 001 原版](https://kkaqua.github.io/Blockshire/) · [打开工具箱](https://kkaqua.github.io/Blockshire/toolbox/) · [中文白皮书](docs/MECHANICS.zh-CN.md) · [English white paper](docs/MECHANICS.en.md) · [版本归档](docs/versions.md) · [开发规范](CONTRIBUTING.md)
 
 ![Genesis 角色图鉴](nft/ver-002/characters/genesis/Genesis-Portraits.png)
 
@@ -12,12 +12,15 @@
 | --- | --- | --- |
 | Ver. 001 | 原版游戏和部署记录保留 | [合约](contracts/ver-001/) · [部署记录](deployments/84532/qa-001/) · [ABI](deployments/84532/qa-001/abi.json) |
 | Ver. 002 RC1 | Base Sepolia · 1× 已部署，21 笔交易已确认 | [部署记录](deployments/84532/qa-002/) · [合约](contracts/ver-002/) · [NPC、工具与委托](contracts/ver-002/RC1.zh-CN.md) · [配置](contracts/ver-002/config/) |
+| Ver. 003 RC5 | Base Sepolia · 初始 10×，12 笔交易，18 项核验通过 | [部署记录](deployments/84532/ver-003-rc5/) · [合约](contracts/ver-003/) · [游戏规则](docs/ver-003/) |
 
-### Ver. 003 RC5 · 当前开发版
+### Ver. 003 RC5 · 当前测试版
 
-[游戏规则](docs/ver-003/) · [农牧测算](docs/ver-003/ECONOMY.zh-CN.md) · [合约](contracts/ver-003/) · [玩家客户端](frontend/ver-003/) · [95 款 NFT](nft/ver-003/) · [测试部署页](https://kkaqua.github.io/Blockshire/ver-003/deploy/)
+[游戏规则](docs/ver-003/) · [农牧测算](docs/ver-003/ECONOMY.zh-CN.md) · [合约](contracts/ver-003/) · [玩家客户端](frontend/ver-003/) · [95 款 NFT](nft/ver-003/) · [已部署合约与交易](deployments/84532/ver-003-rc5/)
 
-默认 10×，约 3 分钟为一个游戏日。从一块地起步，使用锄头和锤子逐步解锁九块地与三栏牧场。收获或清理一块地均消耗 1 点镰刀耐久。清理死亡动物每只需支付 2–10 SEED。管理员可从 [NFT 管理](https://kkaqua.github.io/Blockshire/ver-003/#nfts) 选款式，或从 [全局参数](https://kkaqua.github.io/Blockshire/ver-003/#world) 调整时钟、天气、开拓和经济规则。详见[调参范围与生效时间](docs/ver-003/#balance)。当前 [Ver. 003](https://kkaqua.github.io/Blockshire/ver-003/player.html) 可体验平原小麦和养鸡流程。练习进度随页面关闭清空。新合约部署和绑定前，链上游戏继续使用 Ver. 002。
+默认 10×，约 3 分钟为一个游戏日。从一块地起步，使用锄头和锤子逐步解锁九块地与三栏牧场。收获或清理一块地均消耗 1 点镰刀耐久。清理死亡动物每只需支付 2–10 SEED。管理员可从 [NFT 管理](https://kkaqua.github.io/Blockshire/ver-003/#nfts) 选款式，或从 [全局参数](https://kkaqua.github.io/Blockshire/ver-003/#world) 调整时钟、天气、开拓和经济规则。详见[调参范围与生效时间](docs/ver-003/#balance)。
+
+打开 [Ver. 003](https://kkaqua.github.io/Blockshire/ver-003/player.html)，选择 **Connect Wallet** 进入 Base Sepolia。无需手动导入部署文件。[Editor 本机练习](https://kkaqua.github.io/Blockshire/editor/?view=play)无需钱包，练习进度与链上游戏分开。
 
 ### Ver. 002 实测
 
@@ -29,7 +32,7 @@
 
 [场景制作](https://kkaqua.github.io/Blockshire/editor/) → [Ver. 003 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play) → [定稿核对](https://kkaqua.github.io/Blockshire/editor/?view=review)。Ver. 003 是前端制作基线。公开客户端只读取定稿，练习和链上游戏均不会加载本机草稿。[查看发布流程](frontend/ver-003/#editor)。
 
-部署前从[合约模块索引](contracts/ver-003/src/)查看依赖与测试分组。Base Sepolia 钱包确认完成后，[校验部署记录](contracts/ver-003/scripts/IMPORT.md)并重建客户端。旧版入口、部署记录和玩家进度独立保留。
+维护者可查看[合约模块索引](contracts/ver-003/src/)和[部署记录校验流程](contracts/ver-003/scripts/IMPORT.md)。旧版入口、部署记录和玩家进度独立保留。
 
 ## 从这里开始
 
@@ -39,7 +42,7 @@
 | 开发游戏 UI 和交互 | [frontend/](frontend/) | [Ver. 003 客户端](frontend/ver-003/) · [Ver. 002 客户端](frontend/ver-002/) · [原版交互](frontend/web/src/) · [游戏素材](frontend/web/art/) · [场景图鉴](frontend/ARTWORK.md) |
 | 管理 NFT、组件和元数据 | [nft/](nft/) | [创世角色](nft/ver-002/characters/genesis/) · [组件](nft/components/) · [元数据](nft/ver-002/metadata/) |
 | 维护工具箱 | [tools/](tools/) | [场景编辑器](tools/editor/) · [NFT Studio](tools/toolbox/studio/) · [运营后台](tools/toolbox/admin/) |
-| 核对链上版本 | [deployments/](deployments/) | [Ver. 002 实测清单](deployments/84532/qa-002/manifest.json) · [Ver. 001 原游戏清单](deployments/84532/current.json) |
+| 核对链上版本 | [deployments/](deployments/) | [Ver. 003 实测清单](deployments/84532/ver-003-rc5/manifest.json) · [Ver. 002 实测清单](deployments/84532/qa-002/manifest.json) · [Ver. 001 原游戏清单](deployments/84532/current.json) |
 | 查阅游戏设计 | [docs/](docs/) | [项目概览](docs/PROJECT.zh-CN.md) · [Project overview](docs/PROJECT.en.md) |
 | 检查目录与引用 | [scripts/](scripts/) | [仓库检查](scripts/check-repository.mjs) · [素材路径映射](scripts/asset-paths.mjs) |
 

@@ -2,11 +2,11 @@
 
 [合约工程](../../contracts/ver-003/) · [部署与绑定](../../contracts/ver-003/admin/) · [发布核对](../../tools/toolbox/publish/)
 
-[Ver. 003 玩家入口](https://kkaqua.github.io/Blockshire/ver-003/player.html) 沿用 Ver. 002 的像素菜单、场景、图鉴与地图。当前可进入独立练习模式。原有的 [Ver. 002 游戏](https://kkaqua.github.io/Blockshire/ver-002/play/) 保留独立地址和钱包进度。
+[Ver. 003 玩家入口](https://kkaqua.github.io/Blockshire/ver-003/player.html) 沿用 Ver. 002 的像素菜单、场景、图鉴与地图。已绑定 [Base Sepolia RC5](../../deployments/84532/ver-003-rc5/)，点击 **Connect Wallet** 即可开始。原有的 [Ver. 002 游戏](https://kkaqua.github.io/Blockshire/ver-002/play/) 保留独立地址和钱包进度。
 
 ## 练习农场
 
-从 **Practice Farm** 进入平原。点 **Goals** 查看第一轮目标，前往 **Market → Workshop** 领取五种工具。用 **Journal** 查看九块地和三个牧栏。身在农场可直接查看地块和井，身在牧场可直接查看牧栏。从其他场景点选会先前往对应地点。钱包模式中的交易仍需进入相应功能并确认。
+从 [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play) 进入本机练习。点 **Goals** 查看第一轮目标，前往 **Market → Workshop** 领取五种工具。用 **Journal** 查看九块地和三个牧栏。身在农场可直接查看地块和井，身在牧场可直接查看牧栏。从其他场景点选会先前往对应地点。钱包模式中的交易仍需进入相应功能并确认。
 
 1. 到井边装满水壶和水桶。在第一块地购买小麦种子并播种，回到地块手动浇水。点时钟可切换雨天或跳过一段时间，同时影响饥饿与失水。
 2. 雨天快进两个游戏日，用镰刀收获。也可以尝试晴天持续缺水，再用镰刀清理。到牧场开第一栏，购买鸡并从背包入栏。晴天用水桶补槽，喂一份小麦，两个游戏日后收鸡蛋。
@@ -22,7 +22,7 @@
 
 ## 连接与进度
 
-以下为绑定 RC5 后的钱包模式。点击 **Connect Wallet**。已有完整装配的钱包直接回到家园。新玩家检查三池供应并激活，待角色、房屋及农场到账后开包、装配。缺少装备时，点抽卡界面左上角的 **BlockShire → Player market**。进入游戏后从 **Map → Player market** 交易。
+在[玩家入口](https://kkaqua.github.io/Blockshire/ver-003/player.html)中，点击 **Connect Wallet**。已有完整装配的钱包直接回到家园。新玩家检查三池供应并激活，待角色、房屋及农场到账后开包、装配。缺少装备时，点抽卡界面左上角的 **BlockShire → Player market**。进入游戏后从 **Map → Player market** 交易。
 
 | 模块 | 职责 |
 | --- | --- |

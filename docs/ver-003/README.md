@@ -9,13 +9,16 @@ Ver. 003 是独立测试世界。旧版角色、货币、物品与游戏进度�
 <a id="release"></a>
 ## 测试与发布
 
-[Ver. 003 玩家入口](https://kkaqua.github.io/Blockshire/ver-003/player.html)当前开放本机练习。练习可体验领工具、小麦种植、开拓与养鸡，退出后清空。练习不消耗创世名额，模拟收益无法转入链上。钱包版将在 Base Sepolia 部署记录通过核验并绑定后开放。[Ver. 002](https://kkaqua.github.io/Blockshire/ver-002/play/) 仍保留原合约、进度和 1× 时钟。
+Ver. 003 RC5 已部署至 Base Sepolia（链 ID 84532）。打开[玩家入口](https://kkaqua.github.io/Blockshire/ver-003/player.html)，连接钱包即可进入本轮测试。[Ver. 002](https://kkaqua.github.io/Blockshire/ver-002/play/) 仍保留原合约、进度和 1× 时钟。
+
+[Editor 本机练习](https://kkaqua.github.io/Blockshire/editor/?view=play)无需钱包，可体验领工具、种小麦、开拓和养鸡。练习进度退出后清空，不消耗创世名额，模拟收益无法转入链上。
 
 | 项目 | Ver. 003 RC5 |
 | --- | --- |
 | 时间 | 初始 10×，按区块时间戳每秒推进 5 刻，900 刻约 3 分钟为一天。运营调整以链上参数为准 |
-| 测试部署 | [部署页](https://kkaqua.github.io/Blockshire/ver-003/deploy/)使用 18 个逻辑步骤。支持原子批处理且已启用的钱包可合并为 12 次请求。链上随机数预算与网络手续费分开 |
-| 验收 | 核对 37 个地址、18 项回执与 ABI，再用普通玩家钱包测试激活、抽取、装备、领取和生产。抽卡消耗真实测试库存，管理员也受总量限制 |
+| 测试部署 | 12 笔交易完成 18 项操作。部分操作合并提交，共用同一笔交易的哈希。最后一笔在区块 73,870,138 确认 |
+| 公开记录 | [部署清单](../../deployments/84532/ver-003-rc5/manifest.json)列出 37 个地址及各项交易回执。核对合约接口请使用[配套 ABI](../../deployments/84532/ver-003-rc5/abi.json) |
+| 玩家实测 | 依次验证激活、抽取、装备、领取和生产。链上抽卡消耗真实测试库存，管理员也受总量限制 |
 | 界面更新 | [Editor](https://kkaqua.github.io/Blockshire/editor/) 制作和保存，在同版试玩中验证，经[定稿核对](https://kkaqua.github.io/Blockshire/editor/?view=review)后发布。草稿不改变玩家界面或合约规则 |
 
 [合约模块](../../contracts/ver-003/src/) · [部署与恢复](../../contracts/ver-003/ROUNDS.md) · [绑定部署记录](../../contracts/ver-003/scripts/IMPORT.md) · [前端发布流程](../../frontend/ver-003/#editor)

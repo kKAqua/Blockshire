@@ -10,9 +10,11 @@
 
 [定稿与发布](../frontend/ver-003/#editor) · [合约模块](../contracts/ver-003/src/) · [部署记录校验](../contracts/ver-003/scripts/IMPORT.md)
 
-[打开练习农场](https://kkaqua.github.io/Blockshire/ver-003/player.html) · [进入 Ver. 002 链上游戏](https://kkaqua.github.io/Blockshire/ver-002/player.html)。练习农场只使用临时数据，不连接钱包。两个版本分目录发布。
+[连接钱包进入游戏](https://kkaqua.github.io/Blockshire/ver-003/player.html) · [Editor 本机练习](https://kkaqua.github.io/Blockshire/editor/?view=play) · [测试与发布](ver-003/README.md#release) · [进入 Ver. 002 链上游戏](https://kkaqua.github.io/Blockshire/ver-002/player.html)
 
-[Ver. 003 RC5](ver-003/) 是独立测试候选版。[农牧测算](ver-003/ECONOMY.zh-CN.md) · [合约与复测](../contracts/ver-003/) · [前端](../frontend/ver-003/) · [素材](../nft/ver-003/)。本版尚未登记链上部署记录。RC5 统一 NFT 管理，开放链上经济、生产、照料和天气设置。不同版本的部署记录不能混用。
+**Ver. 003 RC5** 已部署至 Base Sepolia，初始倍率 10×。12 笔交易完成 18 项部署操作，[公开记录](../deployments/84532/ver-003-rc5/manifest.json)列出 37 个地址。[合约 ABI](../deployments/84532/ver-003-rc5/abi.json) 与部署记录配套。Ver. 003 和 Ver. 002 分别保存资产与进度，Editor 练习退出后清空。
+
+[Ver. 003 规则](ver-003/) · [农牧测算](ver-003/ECONOMY.zh-CN.md) · [合约与复测](../contracts/ver-003/) · [前端](../frontend/ver-003/) · [素材](../nft/ver-003/)。RC5 统一 NFT 管理，开放链上经济、生产、照料和天气设置。
 
 [RC4 源码](https://github.com/kKAqua/Blockshire/tree/f20d0fedbcb89d315fb186c36ca423aee5ba4550) 增加分档用水和农牧配置快照。已开始的旧部署可在 [RC4 恢复页](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc4/deploy/) 继续。
 

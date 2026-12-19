@@ -14,7 +14,7 @@
 
 [场景制作](https://kkaqua.github.io/Blockshire/editor/) → [Ver. 003 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play) → [定稿核对](https://kkaqua.github.io/Blockshire/editor/?view=review)。保存只影响本机项目。公开游戏使用最后一次定稿。详见[前端发布步骤](../frontend/ver-003/#editor)。
 
-[测试部署](https://kkaqua.github.io/Blockshire/ver-003/deploy/) · [NFT 管理](https://kkaqua.github.io/Blockshire/ver-003/#nfts) · [公开游戏](https://kkaqua.github.io/Blockshire/ver-003/player.html)
+[RC5 部署记录](../deployments/84532/ver-003-rc5/) · [NFT 管理](https://kkaqua.github.io/Blockshire/ver-003/#nfts) · [公开游戏](https://kkaqua.github.io/Blockshire/ver-003/player.html)
 
 ## Ver. 002 链上实测
 

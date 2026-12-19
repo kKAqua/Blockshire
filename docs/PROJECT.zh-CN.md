@@ -1,6 +1,8 @@
 # Blockshire 项目文档
 
-**Ver. 003 RC5** · [测试与发布](ver-003/README.md#release) · [Editor](https://kkaqua.github.io/Blockshire/editor/) · [Base Sepolia](https://kkaqua.github.io/Blockshire/ver-003/deploy/)
+**Ver. 003 RC5** 已部署至 Base Sepolia，初始倍率 10×。12 笔交易完成 18 项部署操作，[公开记录](../deployments/84532/ver-003-rc5/manifest.json)列出 37 个地址。
+
+[连接钱包进入游戏](https://kkaqua.github.io/Blockshire/ver-003/player.html) · [Editor 本机练习](https://kkaqua.github.io/Blockshire/editor/?view=play) · [测试与发布](ver-003/README.md#release)
 
 简体中文 · [English](PROJECT.en.md)
 

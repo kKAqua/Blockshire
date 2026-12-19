@@ -2,18 +2,21 @@
 
 [中文规则](README.md) · [Production tables](ECONOMY.zh-CN.md) · [Contract package](../../contracts/ver-003/) · [Deployment](../../contracts/ver-003/ROUNDS.md#english)
 
-This Base Sepolia candidate starts a separate game. Earlier deployments retain their assets, orders and progress. A player can keep playing Ver. 002 while the new world is being prepared.
+Ver. 003 RC5 is live on Base Sepolia (chain ID 84532). Assets, orders and progress remain separate from earlier versions.
 
 <a id="release"></a>
 ## Playtest and release
 
-[Ver. 003](https://kkaqua.github.io/Blockshire/ver-003/player.html) currently offers a local lesson with tools, wheat, expansion and chickens. It resets on exit, uses no Genesis supply and gives no on-chain rewards. Wallet play opens after verification of the Base Sepolia deployment. [Ver. 002](https://kkaqua.github.io/Blockshire/ver-002/play/) keeps its contracts, progress and 1× clock.
+[Open Ver. 003](https://kkaqua.github.io/Blockshire/ver-003/player.html) and connect your wallet to join the playtest. [Ver. 002](https://kkaqua.github.io/Blockshire/ver-002/play/) keeps its contracts, progress and 1× clock.
+
+[Practice in Editor](https://kkaqua.github.io/Blockshire/editor/?view=play) without a wallet to try tools, wheat, expansion and chickens. Practice resets on exit, uses no Genesis supply and gives no on-chain rewards.
 
 | Area | Ver. 003 RC5 |
 | --- | --- |
 | Time | At the initial 10× rate, each second of block time advances five ticks. A 900-tick day takes about three minutes. Later settings come from the contract. |
-| Deployment | The [wallet kit](https://kkaqua.github.io/Blockshire/ver-003/deploy/) has 18 steps. Accounts with atomic batches enabled can combine these into 12 requests. Randomness and transaction fees have separate budgets. |
-| Acceptance | Verify 37 addresses, 18 receipts and the ABI before testing activation, draws, equipment, claims and production as an ordinary player. Owner draws also consume limited test inventory. |
+| Deployment | The 18 steps took 12 transactions. Steps submitted together share a transaction hash. The last transaction was confirmed in block 73,870,138. |
+| Public record | The [deployment record](../../deployments/84532/ver-003-rc5/manifest.json) lists 37 addresses and the receipt for each step. Use the [matching ABI](../../deployments/84532/ver-003-rc5/abi.json) to check contract interfaces. |
+| Player checks | Test activation, draws, equipment, claims and production in order. On-chain draws use limited test inventory, including draws by the owner. |
 | Design | Save in [Editor](https://kkaqua.github.io/Blockshire/editor/), playtest the same client, [review changes](https://kkaqua.github.io/Blockshire/editor/?view=review) and publish the approved build. Local drafts cannot change the public game or contract rules. |
 
 [Contract map](../../contracts/ver-003/src/) · [Deployment recovery](../../contracts/ver-003/ROUNDS.md#english) · [Binding](../../contracts/ver-003/scripts/IMPORT.md) · [Client release](../../frontend/ver-003/#editor)

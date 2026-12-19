@@ -1,0 +1,1046 @@
+{
+  "genesis": {
+    "races": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "characters": [
+      {
+        "growth": 500,
+        "firstWater": 0,
+        "fertilize": 0,
+        "coastGrowth": 0,
+        "taming": 0,
+        "petAmplifier": 0
+      },
+      {
+        "growth": 0,
+        "firstWater": 2000,
+        "fertilize": 0,
+        "coastGrowth": 0,
+        "taming": 0,
+        "petAmplifier": 0
+      },
+      {
+        "growth": 0,
+        "firstWater": 0,
+        "fertilize": 0,
+        "coastGrowth": 0,
+        "taming": 0,
+        "petAmplifier": 0
+      },
+      {
+        "growth": 0,
+        "firstWater": 0,
+        "fertilize": 0,
+        "coastGrowth": 0,
+        "taming": 0,
+        "petAmplifier": 0
+      },
+      {
+        "growth": 0,
+        "firstWater": 0,
+        "fertilize": 0,
+        "coastGrowth": 0,
+        "taming": 0,
+        "petAmplifier": 0
+      },
+      {
+        "growth": 0,
+        "firstWater": 0,
+        "fertilize": 0,
+        "coastGrowth": 0,
+        "taming": 0,
+        "petAmplifier": 0
+      },
+      {
+        "growth": 0,
+        "firstWater": 0,
+        "fertilize": 2000,
+        "coastGrowth": 0,
+        "taming": 0,
+        "petAmplifier": 0
+      },
+      {
+        "growth": 0,
+        "firstWater": 0,
+        "fertilize": 0,
+        "coastGrowth": 1200,
+        "taming": 0,
+        "petAmplifier": 0
+      },
+      {
+        "growth": 0,
+        "firstWater": 0,
+        "fertilize": 0,
+        "coastGrowth": 0,
+        "taming": 1500,
+        "petAmplifier": 0
+      },
+      {
+        "growth": 0,
+        "firstWater": 0,
+        "fertilize": 0,
+        "coastGrowth": 0,
+        "taming": 0,
+        "petAmplifier": 0
+      },
+      {
+        "growth": 0,
+        "firstWater": 0,
+        "fertilize": 0,
+        "coastGrowth": 0,
+        "taming": 0,
+        "petAmplifier": 0
+      },
+      {
+        "growth": 0,
+        "firstWater": 0,
+        "fertilize": 0,
+        "coastGrowth": 0,
+        "taming": 0,
+        "petAmplifier": 0
+      },
+      {
+        "growth": 0,
+        "firstWater": 0,
+        "fertilize": 0,
+        "coastGrowth": 0,
+        "taming": 0,
+        "petAmplifier": 1000
+      }
+    ],
+    "houses": [
+      {
+        "growth": 0,
+        "firstWater": 500,
+        "fertilize": 0,
+        "coastGrowth": 0,
+        "taming": 0,
+        "petAmplifier": 0
+      },
+      {
+        "growth": 0,
+        "firstWater": 0,
+        "fertilize": 500,
+        "coastGrowth": 0,
+        "taming": 0,
+        "petAmplifier": 0
+      },
+      {
+        "growth": 0,
+        "firstWater": 0,
+        "fertilize": 0,
+        "coastGrowth": 0,
+        "taming": 0,
+        "petAmplifier": 500
+      }
+    ],
+    "farms": [
+      {
+        "growth": 0,
+        "firstWater": 0,
+        "fertilize": 500,
+        "coastGrowth": 0,
+        "taming": 0,
+        "petAmplifier": 0
+      },
+      {
+        "growth": 0,
+        "firstWater": 0,
+        "fertilize": 0,
+        "coastGrowth": 200,
+        "taming": 0,
+        "petAmplifier": 0
+      },
+      {
+        "growth": 0,
+        "firstWater": 0,
+        "fertilize": 0,
+        "coastGrowth": 0,
+        "taming": 500,
+        "petAmplifier": 0
+      }
+    ],
+    "climates": [
+      1,
+      2,
+      3
+    ],
+    "petGrowth": [
+      300,
+      600,
+      1000,
+      1500,
+      2500,
+      300,
+      600,
+      1000,
+      1500,
+      2500,
+      300,
+      600,
+      1000,
+      1500,
+      2500
+    ],
+    "crops": [
+      {
+        "baseBlocks": 2250,
+        "seedCost": 5,
+        "buyback": 4,
+        "units": 4,
+        "plains": 8,
+        "coast": 10,
+        "highlands": 15
+      },
+      {
+        "baseBlocks": 3375,
+        "seedCost": 8,
+        "buyback": 6,
+        "units": 4,
+        "plains": 8,
+        "coast": 15,
+        "highlands": 10
+      },
+      {
+        "baseBlocks": 4500,
+        "seedCost": 12,
+        "buyback": 7,
+        "units": 5,
+        "plains": 10,
+        "coast": 15,
+        "highlands": 8
+      },
+      {
+        "baseBlocks": 5625,
+        "seedCost": 17,
+        "buyback": 9,
+        "units": 5,
+        "plains": 8,
+        "coast": 10,
+        "highlands": 15
+      },
+      {
+        "baseBlocks": 6750,
+        "seedCost": 16,
+        "buyback": 8,
+        "units": 6,
+        "plains": 8,
+        "coast": 10,
+        "highlands": 15
+      },
+      {
+        "baseBlocks": 11250,
+        "seedCost": 39,
+        "buyback": 25,
+        "units": 4,
+        "plains": 10,
+        "coast": 15,
+        "highlands": 8
+      },
+      {
+        "baseBlocks": 9000,
+        "seedCost": 27,
+        "buyback": 11,
+        "units": 7,
+        "plains": 10,
+        "coast": 10,
+        "highlands": 8
+      },
+      {
+        "baseBlocks": 3375,
+        "seedCost": 7,
+        "buyback": 5,
+        "units": 5,
+        "plains": 10,
+        "coast": 8,
+        "highlands": 0
+      },
+      {
+        "baseBlocks": 5625,
+        "seedCost": 13,
+        "buyback": 9,
+        "units": 5,
+        "plains": 15,
+        "coast": 8,
+        "highlands": 0
+      },
+      {
+        "baseBlocks": 11250,
+        "seedCost": 29,
+        "buyback": 18,
+        "units": 5,
+        "plains": 15,
+        "coast": 8,
+        "highlands": 0
+      },
+      {
+        "baseBlocks": 27000,
+        "seedCost": 99,
+        "buyback": 42,
+        "units": 6,
+        "plains": 0,
+        "coast": 8,
+        "highlands": 0
+      },
+      {
+        "baseBlocks": 18000,
+        "seedCost": 55,
+        "buyback": 26,
+        "units": 6,
+        "plains": 15,
+        "coast": 8,
+        "highlands": 0
+      },
+      {
+        "baseBlocks": 6750,
+        "seedCost": 15,
+        "buyback": 8,
+        "units": 6,
+        "plains": 10,
+        "coast": 15,
+        "highlands": 8
+      },
+      {
+        "baseBlocks": 11250,
+        "seedCost": 43,
+        "buyback": 20,
+        "units": 5,
+        "plains": 15,
+        "coast": 0,
+        "highlands": 8
+      },
+      {
+        "baseBlocks": 22500,
+        "seedCost": 100,
+        "buyback": 37,
+        "units": 6,
+        "plains": 0,
+        "coast": 0,
+        "highlands": 8
+      },
+      {
+        "baseBlocks": 22500,
+        "seedCost": 81,
+        "buyback": 34,
+        "units": 6,
+        "plains": 8,
+        "coast": 0,
+        "highlands": 0
+      }
+    ],
+    "breeds": [
+      {
+        "cost": 45,
+        "blocks": 2250,
+        "food": 0,
+        "amount": 1,
+        "plains": 8,
+        "coast": 8,
+        "highlands": 10,
+        "feedHours": 0
+      },
+      {
+        "cost": 165,
+        "blocks": 6750,
+        "food": 4,
+        "amount": 2,
+        "plains": 8,
+        "coast": 10,
+        "highlands": 10,
+        "feedHours": 0
+      },
+      {
+        "cost": 105,
+        "blocks": 4500,
+        "food": 0,
+        "amount": 2,
+        "plains": 10,
+        "coast": 15,
+        "highlands": 8,
+        "feedHours": 0
+      },
+      {
+        "cost": 95,
+        "blocks": 4500,
+        "food": 2,
+        "amount": 2,
+        "plains": 8,
+        "coast": 10,
+        "highlands": 15,
+        "feedHours": 0
+      },
+      {
+        "cost": 55,
+        "blocks": 2250,
+        "food": 0,
+        "amount": 1,
+        "plains": 10,
+        "coast": 8,
+        "highlands": 15,
+        "feedHours": 0
+      },
+      {
+        "cost": 125,
+        "blocks": 4500,
+        "food": 6,
+        "amount": 1,
+        "plains": 8,
+        "coast": 10,
+        "highlands": 0,
+        "feedHours": 0
+      },
+      {
+        "cost": 145,
+        "blocks": 4500,
+        "food": 4,
+        "amount": 2,
+        "plains": 15,
+        "coast": 8,
+        "highlands": 0,
+        "feedHours": 0
+      },
+      {
+        "cost": 185,
+        "blocks": 6750,
+        "food": 7,
+        "amount": 2,
+        "plains": 10,
+        "coast": 8,
+        "highlands": 0,
+        "feedHours": 0
+      },
+      {
+        "cost": 155,
+        "blocks": 5625,
+        "food": 1,
+        "amount": 2,
+        "plains": 10,
+        "coast": 0,
+        "highlands": 8,
+        "feedHours": 0
+      },
+      {
+        "cost": 200,
+        "blocks": 7875,
+        "food": 2,
+        "amount": 2,
+        "plains": 0,
+        "coast": 0,
+        "highlands": 8,
+        "feedHours": 0
+      },
+      {
+        "cost": 240,
+        "blocks": 9000,
+        "food": 12,
+        "amount": 2,
+        "plains": 0,
+        "coast": 0,
+        "highlands": 8,
+        "feedHours": 0
+      }
+    ],
+    "thirst": [
+      16,
+      40,
+      29,
+      33,
+      19,
+      8,
+      20,
+      40,
+      28,
+      39,
+      37
+    ],
+    "fertilizerBps": 2000,
+    "feedBps": 2000,
+    "wateringBps": 1000,
+    "can": {
+      "costBps": 100,
+      "uses": 3
+    },
+    "bucket": {
+      "costBps": 150,
+      "uses": 1
+    },
+    "special": [
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1500,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        500,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1000,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1500,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        2000,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        2000,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1500
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "cropTags": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      4,
+      4,
+      6,
+      0
+    ]
+  },
+  "genesisDigest": "0x4a22ad0ab2d65a053433bb0ebd0abff9c9efd93470af771a4347d1df8d0c2a7c",
+  "schema": 1,
+  "chainId": 84532,
+  "profile": "sepolia",
+  "tag": "ver-003-rc5",
+  "speed": 10,
+  "randomness": "chainlink-v2.5-native",
+  "buildSha256": "4a7915c0c3c0a49b6f076469601bd6af59f465edc5ed1b33b2c598f0d2caf309",
+  "abiSha256": "c6aba5298ebbfb8609c66398a102745225fb406d3205fd11a7c38d93813dcbdc",
+  "abiPath": "ver-003-rc5/abi.json",
+  "deployer": "0x9999bE186673f0BAb19f5716472576f6AF199999",
+  "created": "2026-12-19T15:40:16.465Z",
+  "roundId": "0xbb64fb1e7f46ff130c104783c3e387fac890caf24b052d4f7aee1a2150f24439",
+  "addresses": {
+    "Wrapper": "0x7a1BaC17Ccc5b313516C5E16fb24f7659aA5ebed",
+    "BalanceFactory": "0x02Ed18C274EdCC33842Fa96168874827e7fa65e7",
+    "RoundFactory": "0xEf3C6342e53B7994597D8BC50A76EED24D8F0572",
+    "WorkshopFactory": "0x046D1AF50074519370622BCf64531Ab104E6113b",
+    "MockUSDC": "0x16bfe56fA4E9148Fa8014136530DAB9Ab8E4d87D",
+    "MockUSDT": "0x45F2d62652d5F8adA0F01D0Dd6C33067E84313d2",
+    "RoundRandomness": "0x49396D688432ecf0F16D944e0Ff8418220E6fB6D",
+    "Genesis": "0x4AFa1EE6aCF72d29ab1eDf1E954B8707873278D2",
+    "Seed": "0xA5596bA2666d769cBbe73112758c300bb13DE8dc",
+    "Treasury": "0xBeE5B30a23cB42032D7cA31148d6240DBf1Ed455",
+    "AttributeRegistry": "0x7E62EF2255fbAE5F15a1B5a068aB0cfFFa18a576",
+    "GenesisPlan": "0x1A30174c8D71F53d9B42e18567488001101669CA",
+    "GameEngine": "0x0EB86B1E5a1AD0eC22de4dc536032824d348A040",
+    "Homestead": "0x895bD3Ca638BeAcb62c6973Da5e980Ef104aF189",
+    "FarmBalance": "0xAe7d3A0654bB86E876ed226a72E79Af9551f2ea2",
+    "TalentLogic": "0xD0a63DA4479D8A3aEb56f92A12C4D9E81aB3608F",
+    "Farm": "0x0B54278d13b02a666aEF208626829368D0215558",
+    "Items": "0x858BA4c100F39f86df435161C2E52A210c789A09",
+    "GenesisCharacters": "0x77Bbc257FB26627Ca5E69Fcf28E700bD6fC39a34",
+    "Houses": "0x5BFbDccCA3E50712925f09C97f7CeC33ADD3Db1F",
+    "Farms": "0x6050516cEf5d887A8ffCbF5EEFD083a48b39b867",
+    "Wildlife": "0x6E1A9372074B340A4CA786470922011dDDbE183A",
+    "Marketplace": "0x470A008a1cFe433Dba068f92cb4782b6f969AAc9",
+    "RoundPolicy": "0x0098dC2556d971E996c6280a6b4E361838cbcF25",
+    "NpcBoard": "0xe95Da4011CF2EC41938D081A2279155fb906b08f",
+    "MintController": "0x090dBD5c40d3906F089d4b3502590C3c051E051D",
+    "TalentBook": "0xFF8e24E85D0075e01aFa05b6910Dfd3Bc3469b59",
+    "OfficialStore": "0x299DdAe1Fe4974e5b176fE4e83A2B1052bfb8dfb",
+    "ItemVault": "0x722971D9d0f41dfe7096d52026B7C1a8111dC930",
+    "TriggerRegistry": "0x02C8f1D9fe4398c767053741e60198f0e4ba9093",
+    "BuybackTreasury": "0x76828AF389525B1765bDeA9f645bA6280092fad5",
+    "Habitat": "0x72bA0f8342494f871fa65A6B577ca61A9D18f327",
+    "Workshop": "0x0290Cd11Ea96845dBA55aCE1a66F24Ac3a1205eF",
+    "CharacterVault": "0xD1EeE4548F4d00c0738d4Cb07B285d18C2afC5F8",
+    "HouseVault": "0x30e2E54C2bB391732A0744B40f496Bc7b34cb6cD",
+    "FarmVault": "0x560211DF69e99C82d4171bbcd20da31a3e0e21a1",
+    "PetVault": "0x307421028C883e63744B0443a626b5163F8A49d4"
+  },
+  "receipts": [
+    {
+      "action": "BalanceFactory",
+      "hash": "0xde9c9ae4ae792f8b0e0d6dcf0bb28e62e7f35b94bafb55ee17ec8fa33425d7e6",
+      "block": 73865165,
+      "blockHash": "0x5f10960365dc6f02d46d5d19c1db193729ef79a339327fb50c8e8bac2f32f47b",
+      "gas": "4510943",
+      "sender": "0x9999bE186673f0BAb19f5716472576f6AF199999"
+    },
+    {
+      "action": "RoundFactory",
+      "hash": "0x68913e4e68c7f37ddccc0572e680cd5599612a98f62318d41b90dd1c53121052",
+      "block": 73865248,
+      "blockHash": "0x3e9908494c3a679baf74aedd0384c19ca605e987fd4ce0d4aacdc11e19ae661c",
+      "gas": "10539158",
+      "sender": "0x9999bE186673f0BAb19f5716472576f6AF199999"
+    },
+    {
+      "action": "RoundRandomness",
+      "hash": "0x92c96f9148394add29674d15c50688b73f619728b75c2de1baa586f18d7566ea",
+      "block": 73865327,
+      "blockHash": "0x35a0a653229a72cd228a3ae2c7bb5f9fb25e7b8c5c5fbaa001c45a552eb33182",
+      "gas": "9627240",
+      "sender": "0x9999bE186673f0BAb19f5716472576f6AF199999"
+    },
+    {
+      "action": "Genesis",
+      "hash": "0x3eefe55259f3b4030632bc7941e8fb9a1b72b3088202a1bc842464246d3c2f77",
+      "block": 73865428,
+      "blockHash": "0x41c6eabba334efabe377c48e30ca2c07578876621176e9d278319ebfd3c205d8",
+      "gas": "15038036",
+      "sender": "0x9999bE186673f0BAb19f5716472576f6AF199999"
+    },
+    {
+      "action": "prepareGenesis",
+      "hash": "0x5aca04459c77846f79b2336bacbaf7f5c9f818a7a5fd8d8c04a700402a15daba",
+      "block": 73865584,
+      "blockHash": "0x5978cfa3b3693136311e1d1790ccc416e95f5ea3c879eb5a1c444e0a05bf148f",
+      "gas": "11765998",
+      "sender": "0xB42F812A44c22cc6b861478900401ee759EbEAD6"
+    },
+    {
+      "action": "finalizeGenesis",
+      "hash": "0x5aca04459c77846f79b2336bacbaf7f5c9f818a7a5fd8d8c04a700402a15daba",
+      "block": 73865584,
+      "blockHash": "0x5978cfa3b3693136311e1d1790ccc416e95f5ea3c879eb5a1c444e0a05bf148f",
+      "gas": "0",
+      "sender": "0xB42F812A44c22cc6b861478900401ee759EbEAD6"
+    },
+    {
+      "action": "Homestead",
+      "hash": "0x384307f59dbb31b29199aeef72135927d4c04c384b261725f914d6b673205185",
+      "block": 73865688,
+      "blockHash": "0x24a30d1f59db62a653139ff6fe914013047f178f12ed281ddf62492b7a2710e7",
+      "gas": "15511727",
+      "sender": "0x9999bE186673f0BAb19f5716472576f6AF199999"
+    },
+    {
+      "action": "Wildlife",
+      "hash": "0x8df21d26fc7aea42b07d2f213135549e03b4e3beadf623faec86584cb354a67e",
+      "block": 73865782,
+      "blockHash": "0xa38e322871a4cd86686f70a4f6f955245af1f067e53d997022c235eb73256c29",
+      "gas": "14102683",
+      "sender": "0x9999bE186673f0BAb19f5716472576f6AF199999"
+    },
+    {
+      "action": "linkHomestead",
+      "hash": "0x47804c8d9371710d19895d6c22fcdac8ec7a988d43022a2ef3e4a3d66d9f7512",
+      "block": 73865936,
+      "blockHash": "0x590386f233dc00dfb1f4d19d54bb1380574fae4f33bec57613b27548d4bbd94d",
+      "gas": "463347",
+      "sender": "0xB01caEa8c6C47bbf4F4b4c5080Ca642043359C2E"
+    },
+    {
+      "action": "linkWildlife",
+      "hash": "0x47804c8d9371710d19895d6c22fcdac8ec7a988d43022a2ef3e4a3d66d9f7512",
+      "block": 73865936,
+      "blockHash": "0x590386f233dc00dfb1f4d19d54bb1380574fae4f33bec57613b27548d4bbd94d",
+      "gas": "0",
+      "sender": "0xB01caEa8c6C47bbf4F4b4c5080Ca642043359C2E"
+    },
+    {
+      "action": "bind",
+      "hash": "0x47804c8d9371710d19895d6c22fcdac8ec7a988d43022a2ef3e4a3d66d9f7512",
+      "block": 73865936,
+      "blockHash": "0x590386f233dc00dfb1f4d19d54bb1380574fae4f33bec57613b27548d4bbd94d",
+      "gas": "0",
+      "sender": "0xB01caEa8c6C47bbf4F4b4c5080Ca642043359C2E"
+    },
+    {
+      "action": "Marketplace",
+      "hash": "0x016297ee378d9af5bc0b64b7ec14495d3fd115c5e0e2583b1e6b066d1884e08a",
+      "block": 73866022,
+      "blockHash": "0x0fd2ee1b3e0d3aba60465be8c38e1ffa455e07b3d511ad7885c2ea9dafa78636",
+      "gas": "5323061",
+      "sender": "0x9999bE186673f0BAb19f5716472576f6AF199999"
+    },
+    {
+      "action": "MintController",
+      "hash": "0xea7ec38690b4b09072a2425b0c6fda9229c86052adc8ae7bc4f4604d2cb880ab",
+      "block": 73866094,
+      "blockHash": "0xc1036538302fab5df9fc28a6d051b31911755ec9d92813f35856c31e0a2a117d",
+      "gas": "14383232",
+      "sender": "0x9999bE186673f0BAb19f5716472576f6AF199999"
+    },
+    {
+      "action": "bindEconomy",
+      "hash": "0x847599151d930e1e2b27a8c5e4ae5e0ece39779043ab0a21bbd36942cc12df80",
+      "block": 73866189,
+      "blockHash": "0xddf4cf0b0863dea16245548bce9ee4e3f0748d5d1f5b48e5f7e64a6081015b58",
+      "gas": "3735901",
+      "sender": "0xB42F812A44c22cc6b861478900401ee759EbEAD6"
+    },
+    {
+      "action": "configureRound",
+      "hash": "0x847599151d930e1e2b27a8c5e4ae5e0ece39779043ab0a21bbd36942cc12df80",
+      "block": 73866189,
+      "blockHash": "0xddf4cf0b0863dea16245548bce9ee4e3f0748d5d1f5b48e5f7e64a6081015b58",
+      "gas": "0",
+      "sender": "0xB42F812A44c22cc6b861478900401ee759EbEAD6"
+    },
+    {
+      "action": "fund",
+      "hash": "0xc8be0e811dfe4b7fd55d4d03db88a40a5653d6189abb7b159f66d07216facd0a",
+      "block": 73870138,
+      "blockHash": "0xdfecf09a9a7a6404b47095d87bf67346b8dd3834e10c2a3b291f713d9708396a",
+      "gas": "373764",
+      "sender": "0xB42F812A44c22cc6b861478900401ee759EbEAD6"
+    },
+    {
+      "action": "open MockUSDC",
+      "hash": "0xc8be0e811dfe4b7fd55d4d03db88a40a5653d6189abb7b159f66d07216facd0a",
+      "block": 73870138,
+      "blockHash": "0xdfecf09a9a7a6404b47095d87bf67346b8dd3834e10c2a3b291f713d9708396a",
+      "gas": "0",
+      "sender": "0xB42F812A44c22cc6b861478900401ee759EbEAD6"
+    },
+    {
+      "action": "open MockUSDT",
+      "hash": "0xc8be0e811dfe4b7fd55d4d03db88a40a5653d6189abb7b159f66d07216facd0a",
+      "block": 73870138,
+      "blockHash": "0xdfecf09a9a7a6404b47095d87bf67346b8dd3834e10c2a3b291f713d9708396a",
+      "gas": "0",
+      "sender": "0xB42F812A44c22cc6b861478900401ee759EbEAD6"
+    }
+  ],
+  "budgetWei": "3900000000000000",
+  "maxFeeWei": "100000000000000",
+  "codeHashes": {
+    "FarmBalance": "0x259e06b76513c4e8302c5a2db5f9b271740d07a5142afc5dd85fcec0a6af3d38",
+    "TalentLogic": "0xa6c0b0d231aba42e69b1898a3f3d0bdcfdec9ac7a1b8f6de2a05067e9e4131a8",
+    "GenesisPlan": "0xddecf8eccf919bece3cf5c94d2537733ae4c1781ed7e92ab558fd17398dadcaa",
+    "TalentBook": "0x71dff97a04ae0151b69c564b3430a52cacd27f441e42448ed33b46e28dfdfcda",
+    "MintController": "0x429fe242c70e53294eef6aa0dde71ad5a06c981a57a5d73809a2342dcc521941",
+    "OfficialStore": "0x2ea5194801022b2fc153a0ccd4679335f8360e6ac9424acd5b76e034ed420376",
+    "BuybackTreasury": "0x72c3df14c21778b76bb94073135a254b8ea8cc8d007439f5a56e73274d9485b9",
+    "TriggerRegistry": "0xea1ac685f3821e4ce11b2707438d6bee346c8a8f0963b8ce9accaee55a5c8391",
+    "Habitat": "0x3e8d513e133f6ccd5c9623f2a338a50196ba6608acf3cea3b8ffdfa9e709c2c4",
+    "Workshop": "0x0bb240aa173daaa19f959382ac91419ac612cd864d3e0be9206546d2516f296f",
+    "ItemVault": "0xacdc6f51e3f2d0472ab03f72a12c6ad48efc4ed48dcbb02c0311f4275e8d9c3d",
+    "CharacterVault": "0xacdc6f51e3f2d0472ab03f72a12c6ad48efc4ed48dcbb02c0311f4275e8d9c3d",
+    "HouseVault": "0xacdc6f51e3f2d0472ab03f72a12c6ad48efc4ed48dcbb02c0311f4275e8d9c3d",
+    "FarmVault": "0xacdc6f51e3f2d0472ab03f72a12c6ad48efc4ed48dcbb02c0311f4275e8d9c3d",
+    "PetVault": "0xacdc6f51e3f2d0472ab03f72a12c6ad48efc4ed48dcbb02c0311f4275e8d9c3d",
+    "BalanceFactory": "0x4b8519aa6caa686f6ab99d69edb88ea3c89dfe31a1a9c7824269c53dc7bef987",
+    "RoundFactory": "0x3b66f1ebb50a6fd83bd0f5dc4347ca8b5d9fabd5a209e01d6a98f29692e233b8",
+    "WorkshopFactory": "0x6adbb347ed7867d4f60508d856030be58053ad3678265d7dee1498cce078525c",
+    "RoundPolicy": "0x59cecc9e3620ebc62666b0c0a888e453241d39ef53587e5ec203ef346f63aaa9",
+    "NpcBoard": "0xda54a4cdb579aa3d1cb30d68af9ecaf669c5ab2103a0976ad1ae98fecf926291",
+    "AttributeRegistry": "0x200e53062db91b48754385779f746ba2a7ecba01f138c79a2ebbd176397c835f",
+    "GameEngine": "0x5e6774013813a0b785c8a7de10bcdd90255ecf6a8c71e7824bf0d1b5f0ddbc37",
+    "RoundRandomness": "0x7715a05361acd896dfc0313cf42c2c343ddc1a367322753f75384dde926cc48f",
+    "Genesis": "0xfb7ecebdd6252d257fa96f9fefbc2c30681763f887b303d00bab0e8e05439613",
+    "Homestead": "0x3d8b379d767dbeaad265713876f80fc2ddc5c373ed0772b5ac055e174a0a7de3",
+    "Wildlife": "0xfdf757f7bf5f77a3dee592434c33dc30b0be298c301a0710f70d71649f181b35",
+    "Marketplace": "0xc755eb4a37433d4ce4ec48eeaa7cfd11e5e4e9cef1d792c3f9a66474f03e332e",
+    "Seed": "0x7fcbb51961c8cbd14c7691fcaea9cda2c12940559b300a3f6d9d23ee2bd8a761",
+    "GenesisCharacters": "0x987d65987eb6c9f832867a0c9afe45d41d9e1507da4077b2308d740026c205d6",
+    "Houses": "0x5519cf66bc490f270fe08946ec7bae6400364064ae26678ad487dbf45822a730",
+    "Farms": "0xad13b545ce19c0d857a3fd889221f9b5da5739f1e417be806acb06dc4f7d80ef",
+    "Farm": "0xf0a2d640a3bc49c382b5bb481a972fce0400f0b92480630ebed423a53224f31b",
+    "Items": "0x0a172124fafb022ab4ebf6b84ceb98ecd9823cdc7d005cbf1f8c6fecfa2c929f",
+    "Treasury": "0xa3db2ee1c8a9e8d9b47800e4c75dfb1d7ba620f72fe5b9b51baf2e911aa9362c",
+    "MockUSDC": "0x084fd91648041be225e8864387873fe058ea585b7d9975d0a97dce6695ed24ff",
+    "MockUSDT": "0x084fd91648041be225e8864387873fe058ea585b7d9975d0a97dce6695ed24ff",
+    "Wrapper": "0x37a74e86517a6b418c18f5ace5df817074ebdc7c73b3a7ac2cd991a9fb5b9de1"
+  }
+}

@@ -1,6 +1,6 @@
 # BlockShire · Ver. 003 RC5
 
-本候选版用于 Base Sepolia（84532）新一轮独立实测。默认 10×。Ver. 001、Ver. 002 继续使用原合约，旧资产、激活和抽取进度不自动迁入。发布源码或静态管理台都不会发起链上交易。
+RC5 已部署至 Base Sepolia（84532），初始 10×。[12 笔交易和 18 项操作](../../deployments/84532/ver-003-rc5/)已完成核验，可直接[连接钱包实测](https://kkaqua.github.io/Blockshire/ver-003/player.html)。Ver. 001、Ver. 002 继续使用原合约，旧资产、激活和抽取进度不自动迁入。发布源码或静态管理台都不会发起链上交易。
 
 [合约索引与分组测试](src/README.md) · [部署与恢复](ROUNDS.md) · [公开部署记录导入](scripts/IMPORT.md) · [规则与开局](../../docs/ver-003/README.md) · [农牧经济表](../../docs/ver-003/ECONOMY.zh-CN.md) · [玩家前端](../../frontend/ver-003/) · [定稿素材](../../nft/ver-003/) · [管理台](admin/README.md)
 

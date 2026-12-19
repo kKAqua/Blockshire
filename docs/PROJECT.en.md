@@ -1,6 +1,8 @@
 # Blockshire Project Documentation
 
-**Ver. 003 RC5** · [Playtest and release](ver-003/MECHANICS.en.md#release) · [Editor](https://kkaqua.github.io/Blockshire/editor/) · [Base Sepolia](https://kkaqua.github.io/Blockshire/ver-003/deploy/)
+**Ver. 003 RC5** is live on Base Sepolia at an initial 10× speed. A total of 12 transactions completed 18 deployment steps. The [public record](../deployments/84532/ver-003-rc5/manifest.json) lists 37 addresses.
+
+[Play with a wallet](https://kkaqua.github.io/Blockshire/ver-003/player.html) · [Practice in Editor](https://kkaqua.github.io/Blockshire/editor/?view=play) · [Playtest and release](ver-003/MECHANICS.en.md#release)
 
 [简体中文](PROJECT.zh-CN.md) · English
 

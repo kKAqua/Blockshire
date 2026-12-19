@@ -2,6 +2,8 @@
 
 [合约说明](README.md) · [公开部署记录导入](scripts/IMPORT.md) · [后台配置](config/genesis.dashboard.json) · [部署执行器](scripts/deploy-core.mjs) · [English](#english)
 
+**当前 RC5 已部署并绑定玩家端。** [查看交易与合约地址](../../deployments/84532/ver-003-rc5/)或[进入游戏](https://kkaqua.github.io/Blockshire/ver-003/player.html)。测试本轮无需再次部署。以下步骤供独立部署或核对历史进度使用。
+
 **旧记录请在对应版本继续核对**。已有 `ver-003-rc4` 进度请打开 [RC4 续部署页](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc4/deploy/)，已有 `ver-003-rc3` 进度请打开 [RC3 续部署页](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc3/deploy/)，已有 `ver-003-rc2` 进度请打开 [RC2 续部署页](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc2/deploy/)，已有 `ver-003-rc1` 进度请打开 [RC1 续部署页](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc1/deploy/)。使用原账户和原始记录，勿在 RC5 重发交易。
 
 [RC5 部署页](https://kkaqua.github.io/Blockshire/ver-003/deploy/)会重新创建合约、代币、市场和随机数适配器。Ver. 002、RC1、RC2、RC3 和 RC4 的资产、授权、进度与挂单留在旧合约中。保留旧清单与 ABI，切换前端不会停止旧合约运行。
