@@ -3,14 +3,14 @@ import {formatEther} from '../ethers.min.js'
 import {clockLabels,readClock} from './clock.mjs'
 import {title} from './title.mjs?v=market2'
 import {discover} from './connect.mjs'
-import {resources,connect} from './session.mjs?v=003rc4'
-import {capability} from './batch.mjs?v=003rc4'
-import {publishedDesign,watchDesign} from './design.mjs?v=003rc4'
-import {renderDraw} from './draw/index.mjs?v=003rc4'
+import {resources,connect} from './session.mjs?v=003rc5'
+import {capability} from './batch.mjs?v=003rc5'
+import {publishedDesign,watchDesign} from './design.mjs?v=003rc5'
+import {renderDraw} from './draw/index.mjs?v=003rc5'
 import {weatherIcon} from './forecast.mjs?v=studio3'
-import {mountWorld} from './world/index.mjs?v=003rc4'
-import {node,button,units,heading,renderPanel} from './panels.mjs?v=003rc4'
-import {checkout,message,renderAdmission} from './checkout.mjs?v=003rc4'
+import {mountWorld} from './world/index.mjs?v=003rc5'
+import {node,button,units,heading,renderPanel} from './panels.mjs?v=003rc5'
+import {checkout,message,renderAdmission} from './checkout.mjs?v=003rc5'
 import {prepareStart} from '../onboarding.mjs'
 import {repeatOperation} from './repeat.mjs'
 
@@ -135,7 +135,7 @@ function showClock(s){
   const line=node(clock,'span',null,'clock-progress')
   node(line,'span',labels.day,'day-ticks')
   node(line,'span',labels.chain,'base-height')
-  control.title='Weather forecast · Year '+c.year+' · '+weather[frame.weather]+' · 900 ticks per day · '+labels.chain
+  control.title='Weather forecast · Year '+c.year+' · '+weather[frame.weather]+' · '+s.speed+'× speed · 900 ticks per day · '+labels.chain
 }
 function renderWorld(s){
   const [hero,house,region]=s.journey.draws.map(e=>Number(e.equipped))
@@ -292,6 +292,7 @@ async function tick(){
   try{
     const frame=await readClock(c,s)
     if(c!==session||s!==c.state||submitting||refreshing)return
+    if(frame?.changed){await refresh();return}
     if(frame){
       s.live=frame
       showClock(s)

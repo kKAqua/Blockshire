@@ -1,4 +1,4 @@
-import {liveTraits} from './live-traits.mjs?v=003rc4'
+import {liveTraits} from './live-traits.mjs?v=003rc5'
 import {front} from './draw/markup.mjs?v=studio3'
 
 const groups=[

@@ -8,7 +8,7 @@ interface IPlanVM {
     function deployCode(string calldata artifact, bytes calldata args) external returns (address);
 }
 
-/// Test-only mirror of config/genesis.example.json.
+/// Legacy integration scenarios, including a cycle at the one-year weather scan bound.
 contract PlanFixture {
     function example() public pure returns (GenesisPlan.Plan memory p) {
         for (uint8 i; i < 13; ++i) {
@@ -38,12 +38,12 @@ contract PlanFixture {
         p.crops[5] = GenesisPlan.Crop(90000, 200, 120, 3, 10, 15, 8);
         p.crops[6] = GenesisPlan.Crop(108000, 400, 100, 8, 10, 10, 8);
         p.crops[7] = GenesisPlan.Crop(324000, 8, 3, 4, 10, 8, 0);
-        p.crops[8] = GenesisPlan.Crop(324000, 12, 5, 4, 15, 8, 0);
-        p.crops[9] = GenesisPlan.Crop(432000, 24, 9, 4, 15, 8, 0);
-        p.crops[10] = GenesisPlan.Crop(1620000, 40, 14, 5, 0, 8, 0);
-        p.crops[11] = GenesisPlan.Crop(972000, 60, 20, 5, 15, 8, 0);
-        p.crops[12] = GenesisPlan.Crop(648000, 12, 5, 4, 10, 15, 8);
-        p.crops[13] = GenesisPlan.Crop(648000, 24, 9, 4, 15, 0, 8);
+        p.crops[8] = GenesisPlan.Crop(54000, 12, 5, 4, 15, 8, 0);
+        p.crops[9] = GenesisPlan.Crop(72000, 24, 9, 4, 15, 8, 0);
+        p.crops[10] = GenesisPlan.Crop(270000, 40, 14, 5, 0, 8, 0);
+        p.crops[11] = GenesisPlan.Crop(162000, 60, 20, 5, 15, 8, 0);
+        p.crops[12] = GenesisPlan.Crop(108000, 12, 5, 4, 10, 15, 8);
+        p.crops[13] = GenesisPlan.Crop(108000, 24, 9, 4, 15, 0, 8);
         p.crops[14] = GenesisPlan.Crop(54000, 40, 14, 5, 0, 0, 8);
         p.crops[15] = GenesisPlan.Crop(54000, 40, 14, 5, 8, 0, 0);
         p.breeds[0] = GenesisPlan.Breed(20, 300, 0, 1, 8, 8, 10, 24);

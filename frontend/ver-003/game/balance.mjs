@@ -14,19 +14,23 @@ export const duration = (spec,region) => Math.ceil((spec.baseBlocks??spec.blocks
 
 export async function readCrop(c,id,at={}) {
   const [spec,water]=await c.FarmBalance.cropRule(id,at)
+  const [intervalBps,damageBps,deathBps,tags]=await c.FarmBalance.cropCare(id,at)
   if (!demand(water)) throw Error('Invalid crop water requirement.')
-  return {...read(spec,['baseBlocks','seedCost','buyback','units',...climates]),water:Number(water)}
+  return {...read(spec,['baseBlocks','seedCost','buyback','units',...climates]),water:Number(water),
+    ...read({intervalBps,damageBps,deathBps,tags},['intervalBps','damageBps','deathBps','tags'])}
 }
 export async function readBreed(c,id,at={}) {
   const [spec,thirst,units]=await c.FarmBalance.breedRule(id,at)
-  return {...read(spec,['cost','blocks','food','amount',...climates]),...read({thirst,units},['thirst','units'])}
+  const [hungerBps,deathBps]=await c.FarmBalance.animalCare(id,at)
+  return {...read(spec,['cost','blocks','food','amount',...climates]),
+    ...read({thirst,units,hungerBps,deathBps},['thirst','units','hungerBps','deathBps'])}
 }
 export async function readFarmRules(c,at) {
   const revision=await c.FarmBalance.balanceRevision(at)
   const prior=cache.get(c.FarmBalance)
   if (prior?.revision===revision) return prior
   const crops=[],breeds=[]
-  // Only the first load of a revision needs the 27 lookups. Limit concurrent
+  // Only the first load of a revision needs the full catalog. Limit concurrent
   // requests on injected wallets. Do not cache incomplete reads.
   for(let first=0;first<27;first+=5){
     await Promise.all(Array.from({length:Math.min(5,27-first)},async(_,i)=>{
@@ -35,9 +39,29 @@ export async function readFarmRules(c,at) {
       else breeds[id-16]=await readBreed(c,id-16,at)
     }))
   }
-  const result={revision,crops,breeds}
+  const [[bps,minFee,maxFee],[capacity,evaporation],...wear]=await Promise.all([
+    c.FarmBalance.disposalRule(at),c.FarmBalance.troughRule(at),
+    ...[7002,7003,7006].map(id=>c.FarmBalance.actionWear(id,at)),
+  ])
+  const disposal=read({bps,minFee,maxFee},['bps','minFee','maxFee'])
+  const trough=read({capacity,evaporation},['capacity','evaporation'])
+  if(!trough.capacity||wear.some(x=>x<=0n))throw Error('Invalid resource schedule.')
+  const result={revision,crops,breeds,disposal,trough,wear:{7002:wear[0],7003:wear[1],7006:wear[2]}}
   cache.set(c.FarmBalance,result)
   return result
+}
+
+export function dueTicks(ticks,bps){
+  return Math.ceil(ticks*Number(bps)/10000)
+}
+
+export function feeInSeed(price,{bps,minFee,maxFee}){
+  return Math.max(minFee,Math.min(maxFee,Math.floor(price*bps/10000)))
+}
+export async function checkedWear(c,state,id,at={}){
+  const points=await c.FarmBalance.actionWear(id,at)
+  if(points<=0n||points!==state.rules.wear[id])throw Error('Tool wear changed. Refresh and check the current cost.')
+  return points
 }
 
 export function checkRules(quoted,live) {

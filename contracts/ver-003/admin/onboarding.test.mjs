@@ -10,6 +10,7 @@ const gate = {
   Genesis:{active:()=>false,quotes:()=>({price:1000000n,version:3n}),seatsLeft:()=>4n},
   AttributeRegistry:{genesisAvailability:i=>({available:i===1?5n:0n})},
   RoundPolicy:{paused:()=>false,checkOpen:()=>{}},
+  FarmBalance:{starterGrant:()=>1000n*10n**18n},
   MockUSDC:mock(0n), MockUSDT:mock(1000000n),
 }
 test('a verified inactive wallet chooses one mock faucet, exact Genesis approval or versioned activation',async()=>{
@@ -24,11 +25,11 @@ test('a verified inactive wallet chooses one mock faucet, exact Genesis approval
   const funded={...gate,MockUSDT:mock(1000000n,1000000n,true),MockUSDC:mock(0n,0n,true)}
   const next=onboardingView(state(await read(funded),false),[])
   assert.equal(next.ops.length,1)
-  assert.deepEqual(await prepareStart(next.ops[0],funded,a,'player'), {target:'Genesis',method:'activate',args:['t',1000000n,3n]})
+  assert.deepEqual(await prepareStart(next.ops[0],funded,a,'player'), {target:'Genesis',method:'activateAtGrant',args:['t',1000000n,3n,1000n*10n**18n]})
   await assert.rejects(prepareStart(approve,funded,a,'player'))
   await assert.rejects(prepareStart({...next.ops[0],version:2n},funded,a,'player'))
   assert.throws(()=>startOperation({...approve,token:'Seed'},a))
-  assert.throws(()=>startOperation({...approve,price:1000001n},a))
+  assert.throws(()=>startOperation({...approve,price:1000000001n},a))
   assert.deepEqual(onboardingView(state({...s,paused:true},false),[]).ops,[])
 })
 function inventory() {
@@ -121,4 +122,17 @@ test('an RPC with no revert bytes cannot hide a minted founder',async()=>{
   assert.deepEqual(j.draws[0].held,[0n,3n])
   c.AttributeRegistry.minted=()=>true
   await assert.rejects(readOnboarding(c,a,'player',at,true),/Missing revert data/)
+})
+
+test('activation quotes carry six-decimal prices and exact grants even when the other token is disabled',async()=>{
+  let grant=1250n*10n**18n+1n
+  const c={...gate,FarmBalance:{starterGrant:()=>grant},MockUSDT:mock(5250000n,5250000n),
+    Genesis:{...gate.Genesis,quotes:token=>({version:6n,price:token===a.MockUSDC?0n:5250000n})}}
+  const s=await readOnboarding(c,a,'player',at,false)
+  const page=onboardingView(state(s,false),[])
+  assert.match(page.html,/Payment disabled.*Activate with 5.25 MockUSDT.*1,250.000000000000000001 SEED/)
+  assert.equal(page.ops.length,1)
+  assert.deepEqual((await prepareStart(page.ops[0],c,a,'player')).args,[a.MockUSDT,5250000n,6n,grant])
+  ++grant
+  await assert.rejects(prepareStart(page.ops[0],c,a,'player'))
 })

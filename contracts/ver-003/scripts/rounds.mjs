@@ -58,7 +58,7 @@ export async function deployRound(signer, profile, tag, options = {}) {
   const budget = local ? parseEther('0.00001') : options.budget
   const maxFee = local ? 1000000000n : options.maxFee
   const {minimum,covered,shortfall} = fundingPlan(budget,maxFee)
-  options.log?.('Game speed '+speed+'× locked for this round')
+  options.log?.('Initial game speed '+speed+'×')
   if (shortfall) (options.log ?? console.warn)('The VRF budget covers only '+covered+
     ' of 39 Genesis draws at the fee cap. Reserve at least '+minimum+' wei for all 39. Wildlife draws and gas are extra.')
   await network(provider, profile)

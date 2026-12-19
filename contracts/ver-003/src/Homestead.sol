@@ -3,7 +3,7 @@ pragma solidity 0.8.30;
 
 import {IRoundAccess, IBoard} from "./IRoundAccess.sol";
 
-import {FarmBalance} from "./FarmBalance.sol";
+import {FarmBalance, BalanceFactory} from "./FarmBalance.sol";
 import {GenesisPlan} from "./GenesisPlan.sol";
 
 import {SafeERC20, IERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
@@ -15,6 +15,7 @@ import {AssetRegistry} from "./AssetRegistry.sol";
 import {WorldClock} from "./WorldClock.sol";
 
 interface ITalentLogicFactory {
+    function balanceFactory() external view returns (BalanceFactory);
     function createTalentLogic() external returns (TalentLogic);
 }
 
@@ -125,9 +126,12 @@ contract Homestead is WorldClock {
         uint8 waterCost;
         uint8 cropFactor;
         uint8 cropUnits;
+        uint16 intervalBps;
+        uint16 damageBps;
+        uint16 deathBps;
+        uint8 tags;
     }
 
-    FarmBalance public balanceRules;
     mapping(address => mapping(uint8 => Bed)) private beds;
 
     error InvalidCrop();
@@ -157,7 +161,8 @@ contract Homestead is WorldClock {
         currency = token;
         treasury = shopTreasury;
         (farmGoods, items) = IEngineInventory(address(engine)).inventories();
-        balanceRules = new FarmBalance(plan);
+        balanceRules = ITalentLogicFactory(factory.roundFactory()).balanceFactory().create(plan);
+        require(address(balanceRules.home()) == address(this));
     }
 
     function canPlay(address player) public view returns (bool) {
@@ -234,6 +239,7 @@ contract Homestead is WorldClock {
         if (bed.clock.duration != 0) revert Occupied();
         uint64 target;
         (target, bed.waterCost, bed.cropFactor, bed.cropUnits) = balanceRules.planting(crop, uint8(_climate(msg.sender)));
+        (bed.intervalBps, bed.damageBps, bed.deathBps, bed.tags) = balanceRules.cropCare(crop);
         farmGoods.consume(msg.sender, 3000 + uint256(crop), 1);
         uint64 tick = gameTick().toUint64();
         bed.clock = Growth.Plot(tick, target, 0);
@@ -271,7 +277,7 @@ contract Homestead is WorldClock {
     function _settleBed(Bed memory bed, address player, uint64 tick) private view returns (Bed memory, bool) {
         if (bed.matureAt == 0) {
             (bed.clock.progress, bed.matureAt) =
-                talentLogic.settle(player, bed.talentVersion, bed.crop, bed.clock, tick);
+                talentLogic.settle(player, bed.talentVersion, bed.tags, bed.clock, tick);
         }
         bed.clock.lastBlock = tick;
         return (bed, bed.matureAt != 0);
@@ -292,15 +298,16 @@ contract Homestead is WorldClock {
     /// @notice Recommended watering interval in ticks for the selected crop and climate.
     /// Establish the target once at planting. Passive boosts and care never change it.
     function waterInterval(uint8 crop, Climate climate) external view returns (uint256) {
-        return (uint256(duration(crop, climate)) + 3) / 4;
+        (uint16 interval,,,) = balanceRules.cropCare(crop);
+        return (uint256(duration(crop, climate)) * interval + 9999) / 10000;
     }
 
     function _dry(Bed memory bed, uint64 height) private pure {
         // Compare before rounding. Each boundary applies at its first whole tick.
-        uint256 elapsed = uint256(height - bed.hydratedAt) * 4;
+        uint256 elapsed = uint256(height - bed.hydratedAt) * 10000;
         uint256 target = bed.clock.duration;
-        if (elapsed >= 2 * target) bed.droughtDamaged = true;
-        if (elapsed >= 3 * target) bed.dead = true;
+        if (elapsed >= bed.damageBps * target) bed.droughtDamaged = true;
+        if (elapsed >= bed.deathBps * target) bed.dead = true;
     }
 
     // Integrate just the growing interval, including partial rainy days while offline.
@@ -365,9 +372,9 @@ contract Homestead is WorldClock {
         _tend(plot, false);
     }
 
-    /// @notice One can holds at most three plot uses. Invalid batches revert atomically.
+    /// @notice A batch targets up to nine plots. Invalid batches revert atomically.
     function waterPlots(uint8[] calldata plots) external playing nonReentrant {
-        if (plots.length == 0 || plots.length > 3) revert InvalidQuantity();
+        if (plots.length == 0 || plots.length > PLOTS) revert InvalidQuantity();
         for (uint256 i; i < plots.length; ++i) {
             _tend(plots[i], false);
         }
@@ -411,7 +418,7 @@ contract Homestead is WorldClock {
         (Bed memory bed, bool mature) = inspect(msg.sender, plot);
         if (!mature && !bed.dead) revert NotMature();
         (Weather weather, uint256 units, bool dead) = _cropResult(msg.sender, plot, bed);
-        // Both clearing and reaping consume one sickle point. Death never issues goods.
+        // Both clearing and reaping consume the configured sickle wear. Death never issues goods.
         delete beds[msg.sender][plot];
         planted[msg.sender]--;
         emit CropResolved(msg.sender, plot, bed.crop, weather, units, dead);

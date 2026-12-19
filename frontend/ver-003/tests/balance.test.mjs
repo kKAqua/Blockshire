@@ -18,6 +18,11 @@ function farm(){
   }
   const c={
     FarmBalance:{
+      cropCare:query(()=>[2500,5000,7500,1]),
+      animalCare:query(()=>[20000,30000]),
+      actionWear:query(id=>id===7006?4n:1n),
+      disposalRule:query(()=>[1500n,1n,300n]),
+      troughRule:query(()=>[1036800n,8n]),
       balanceRevision:query(()=>m.revision),
       cropRule:query(i=>{
         if(m.error===i)throw Error('Disconnected')
@@ -41,9 +46,9 @@ test('all 16 crop and 11 breed rules are pinned, scoped to the verified deployme
   const initial=await readFarmRules(c,at)
   assert.deepEqual(initial.crops.map(t=>t.water),cropWater)
   assert.deepEqual(initial.breeds.map(t=>t.thirst),genesis.thirst)
-  assert.equal(m.calls,28)
+  assert.equal(m.calls,60)
   assert.equal(await readFarmRules(c,at),initial)
-  assert.equal(m.calls,29)
+  assert.equal(m.calls,61)
   m.revision++
   m.water[1]=2
   m.rate[1]=27
@@ -108,6 +113,7 @@ test('collection replaces launch timing, prices, costs and water demand at one w
   assert.equal(fertilizer.get('Bonus (bps)'),'0')
   const sickle=await get('Items',7006)
   assert.equal(sickle.get('Durability'),'50')
+  assert.equal(sickle.get('Base wear per action'),'4')
   assert.equal(sickle.get('Official sale'),'14 SEED')
 })
 

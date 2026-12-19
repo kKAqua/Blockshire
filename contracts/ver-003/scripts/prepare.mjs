@@ -2,11 +2,11 @@
 import { Contract, parseEther } from 'ethers'
 import { join } from 'node:path'
 import { directory, json, selectRound } from './rounds.mjs'
-import { roundSpeed } from './deploy-core.mjs'
 
 // Local Anvil only. Mining more L2 blocks at one timestamp no longer advances production.
 export async function advanceTicks(provider,ticks,speed) {
-  const scale=BigInt(roundSpeed(speed))
+  const scale=BigInt(speed)
+  if (scale<1n || scale>100n) throw Error('Expected live speed in 1–100')
   if (ticks<=0n) return
   const latest=await provider.send('eth_getBlockByNumber',['latest',false])
   const next=BigInt(latest.timestamp)+(ticks*2n+scale-1n)/scale
@@ -43,6 +43,7 @@ export async function prepare(provider, profile, tag, root) {
   const grower = await provider.getSigner(1)
   const buyer = await provider.getSigner(2)
   const at = (name, signer=grower) => new Contract(a[name],abi[name],signer)
+  const speed = await at('RoundPolicy').speed()
   const game = at('Genesis')
   const home = at('Homestead')
   const market = at('Marketplace')
@@ -88,18 +89,18 @@ export async function prepare(provider, profile, tag, root) {
   // Two plots fit the starting grant. The first crop funds food and a listing,
   // the second leaves a mature plot for the player.
   for(const plots of [[0,1],[1]]) {
-    await alignClearMaturity(provider,home,due,m.speed)
+    await alignClearMaturity(provider,home,due,speed)
     for(const plot of plots) await send(home.plant(plot,0))
-    await advanceTicks(provider,due/2n,m.speed)
+    await advanceTicks(provider,due/2n,speed)
     await can()
     await send(home.waterPlots(plots))
-    await advanceTicks(provider,due-due/2n,m.speed)
+    await advanceTicks(provider,due-due/2n,speed)
     if(plots.length===2) for(const plot of plots) await send(home.harvest(plot))
   }
   // One chicken, two complete climate-adjusted production cycles. Build the
   // first pen in dry weather and fill it at the well before starting the cycles.
   const cycle=await ranch.cycle(0,1)
-  await alignClearMaturity(provider,home,cycle,m.speed,[0n,cycle,2n*cycle])
+  await alignClearMaturity(provider,home,cycle,speed,[0n,cycle,2n*cycle])
   await send(craft.unlockPen(0,pen))
   await send(craft.drawWater(7003))
   await send(craft.fillTrough(0))
@@ -108,7 +109,7 @@ export async function prepare(provider, profile, tag, root) {
   await send(ranch.stableAnimalAt(0,0,0))
   for(let i=0;i<2;i++) {
     await send(ranch.feedAnimalAt(0,0))
-    await advanceTicks(provider,cycle,m.speed)
+    await advanceTicks(provider,cycle,speed)
     await send(ranch.collectAt(0,0))
   }
   await send(craft.craft(6000))

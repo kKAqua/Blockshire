@@ -9,7 +9,7 @@ import { catalog } from './rounds.mjs'
 import { kitData } from './browser-kit.mjs'
 import { publicCreations, previousTags, releaseTag } from './deploy-core.mjs'
 
-test('public RC4 release matches the CLI with exactly seven creation artifacts and no account',async t=>{
+test('public RC5 release matches the CLI with exactly eight creation artifacts and no account',async t=>{
   const base=mkdtempSync(join(tmpdir(),'blockshire-check-'))
   const dest=join(base,'deploy')
   t.after(()=>rmSync(base,{recursive:true,force:true}))
@@ -28,8 +28,8 @@ test('public RC4 release matches the CLI with exactly seven creation artifacts a
   delete cli.plan.deployer
   assert.deepEqual(kit.plan,cli.plan)
   assert.equal(kit.abiText,cli.abiText)
-  assert.equal(Object.keys(kit.artifacts).length,36)
-  assert.equal(readdirSync(join(dest,'contracts')).length,7)
+  assert.equal(Object.keys(kit.artifacts).length,37)
+  assert.equal(readdirSync(join(dest,'contracts')).length,8)
   const compiled=catalog(false)
   for(const [key,obj] of Object.entries(kit.artifacts)){
     const target=publicCreations[key]

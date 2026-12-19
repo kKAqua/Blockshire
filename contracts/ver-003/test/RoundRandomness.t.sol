@@ -57,7 +57,7 @@ contract RoundRandomnessTest {
 
     function setUp() public {
         wrapper = new LocalWrapper();
-        factory = vm.deployCode("RoundFactory.sol:RoundFactory", "");
+        factory = vm.deployCode("RoundFactory.sol:RoundFactory", abi.encode(vm.deployCode("FarmBalance.sol:BalanceFactory", "")));
         relay = new RoundRandomness(address(wrapper), ROUND, 1 gwei, factory);
         require(relay.roundFactory() == factory);
         game = new RoundClient(relay);
@@ -226,8 +226,8 @@ contract RoundRandomnessTest {
         a.faucet();
         b.faucet();
         c.faucet();
-        require(a.decimals() == 6 && a.totalSupply() == 2e6 && a.balanceOf(player) == 1e6);
-        require(b.balanceOf(address(this)) == 1e6 && c.balanceOf(address(this)) == 1e6);
+        require(a.decimals() == 6 && a.totalSupply() == 2_000e6 && a.balanceOf(player) == 1_000e6);
+        require(b.balanceOf(address(this)) == 1_000e6 && c.balanceOf(address(this)) == 1_000e6);
     }
 }
 

@@ -1,5 +1,5 @@
-import {canUnits,checkRules,demand,readCrop,readFill,toolGauge} from './balance.mjs?v=003rc4'
-import {renderExpansion} from './expansion.mjs?v=003rc4'
+import {checkedWear,canUnits,checkRules,demand,readCrop,readFill,toolGauge} from './balance.mjs?v=003rc5'
+import {renderExpansion} from './expansion.mjs?v=003rc5'
 import {realSeconds,rainNow,rainAtFarm} from './clock.mjs'
 import {readGrowth,projectGrowth} from './growth.mjs'
 // The displayed garden is a pinned snapshot. Check purchases and plot identity
@@ -15,23 +15,22 @@ const title = (rows,id) => item(rows,id)?.name || 'Item #'+id
 const settings = (state,id) => id===can ? state.gearRules.can : state.gearRules.bucket
 const tool = (state,id) => state.tools?.find(t=>t.id===id)
 const percent = (n,max) => Number(n*1000n/max)/10+'%'
-function time(ticks) {
-  const seconds=realSeconds(ticks), h=Math.floor(seconds/3600), m=Math.floor(seconds/60)%60
+function formatTime(ticks,speed) {
+  const seconds=realSeconds(ticks,speed), h=Math.floor(seconds/3600), m=Math.floor(seconds/60)%60
   return [h&&h+'h',m&&m+'m',seconds%60&&seconds%60+'s'].filter(Boolean).join(' ')||'0s'
 }
 
 // The live and candidate deployments expose different waterInterval signatures.
 // Never infer a rule from local time, the current weather or the crop name.
 export const cycleCareEnabled=c=>c?.Homestead?.interface?.hasFunction('waterInterval(uint8,uint8)')===true
-export function cropCare(duration) {
+export function cropCare(duration,rule) {
   check(duration>0n)
-  // Round each threshold separately. Multiples of a rounded quarter drift.
-  return {reminder:(duration+3n)/4n,damage:(duration+1n)/2n,death:(3n*duration+3n)/4n}
+  // Each deadline is rounded up independently at sowing.
+  const due=bps=>(duration*BigInt(bps)+9999n)/10000n
+  return {reminder:due(rule.intervalBps),damage:due(rule.damageBps),death:due(rule.deathBps)}
 }
-
-const careTime=time
-const droughtPenalty='Drought permanently reduced this harvest’s expected yield by 25%.'
-function careNotice(bed,care,tick,remaining) {
+const droughtPenalty='Drought damage recorded. The yield penalty depends on the day of maturity.'
+function careNotice(bed,care,tick,remaining,careTime) {
   const elapsed=tick-bed.hydratedAt
   const damaged=bed.droughtDamaged
   const penalty=damaged?droughtPenalty+' ':''
@@ -70,19 +69,28 @@ function sickleHint(state){
   const t=tool(state,sickle)
   const workshop='Visit the Workshop in the Market'
   if(t&&!t.claimed)return workshop+' to claim your free sickle.'
-  if(!t)return workshop+' to claim a free sickle or buy a replacement (normally 20 SEED).'
+  if(!t)return workshop+' to claim a free sickle or buy a replacement.'
   if(!t.price||state.trade)return 'Your free claim is used. Check the Workshop or trade with another player for a sickle.'
   const digits=(t.price%unit).toString().padStart(18,'0').replace(/0+$/,'')
   return workshop+' to buy a replacement sickle for '+(t.price/unit)+(digits?'.'+digits:'')+' SEED.'
 }
 async function sickleLeft({c,account,state},at={}){
-  if(!(await c.Items.balanceOf(account,sickle,at)>0n))return 0n
+  const [held,cost]=await Promise.all([c.Items.balanceOf(account,sickle,at),checkedWear(c,state,sickle,at)])
+  if(!held)return {left:0n,cost,count:0}
   const [wear,limit]=await Promise.all([c.Workshop.wear(account,sickle,at),c.TalentLogic.durability(sickle,at)])
-  check(wear>=0n&&limit===state.gearRules.limits[sickle],'Check your sickle and refresh the farm.')
-  return toolGauge({id:sickle,wear,limit}).left
+  check(wear>=0n&&cost<=limit&&limit===state.gearRules.limits[sickle],'Check your sickle and refresh the farm.')
+  let left=toolGauge({id:sickle,wear,limit}).left,count=1
+  while(left<cost&&BigInt(count)<held){
+    const worn=await c.Items.toolWear(account,sickle,count++,at)
+    left+=toolGauge({id:sickle,wear:worn,limit}).left
+  }
+  return {left,cost,count}
 }
-const sickleCost=(left,limit)=>left===1n?'Uses the last point and breaks one sickle.':
-  'Uses 1 sickle durability · '+left+' / '+limit+' → '+(left-1n)+' / '+limit+'.'
+function sickleCost({left,cost,count},limit){
+  if(count>1)return 'Uses '+cost+' durability across '+count+' sickles · '+left+' → '+(left-cost)+' points.'
+  if(left===cost)return 'Uses the last '+cost+' point'+(cost===1n?'':'s')+' and breaks one sickle.'
+  return 'Uses '+cost+' sickle durability · '+left+' / '+limit+' → '+(left-cost)+' / '+limit+'.'
+}
 
 async function fill(ctx,id) {
   check(ctx.section==='well'&&ctx.detail?.site==='farm','Draw water at your farm well.')
@@ -153,11 +161,10 @@ export async function planField(ctx,action,{plot,crop,id}={}) {
     check(mature || dead)
     const outcome=await h.cropOutcome(account,plot)
     check(outcome.resolved && outcome.dead===dead)
-    // Both clearing and harvesting cost one point, independent of yield.
-    const left=await sickleLeft(ctx)
-    if(!left)throw Object.assign(Error(sickleHint(state)),{needsSickle:true})
+    const quote=await sickleLeft(ctx)
+    if(quote.left<quote.cost)throw Object.assign(Error('Need '+quote.cost+' sickle durability. '+sickleHint(state)),{needsSickle:true})
     const summary=(dead?'Clear the lost crop on '+place+'. No produce will be collected. ':
-      'Collect '+outcome.units+' × '+name+' from '+place+'. ')+sickleCost(left,state.gearRules.limits[sickle])
+      'Collect '+outcome.units+' × '+name+' from '+place+'. ')+sickleCost(quote,state.gearRules.limits[sickle])
     return {title:dead?'Clear plot':'Harvest '+name,summary,steps:[home('harvest',plot)],
       validate:async()=>{
         const current=await planField(ctx,'harvest',{plot})
@@ -179,7 +186,8 @@ export async function planField(ctx,action,{plot,crop,id}={}) {
   if(!bed.watered)check(Number(await c.TalentLogic.effectBps(7002))===state.gearRules.wateringBps,'The first watering bonus changed. Refresh the farm.')
   const cost=waterCost(bed),why=waterRequirement(held,uses,cost)
   if(why)throw Object.assign(Error(why),{needsWateringCan:true})
-  return {title:'Water '+name,summary:'Use '+canUnits(cost)+' on '+place+'. Tool wear applies.',
+  const wear=await checkedWear(c,state,can)
+  return {title:'Water '+name,summary:'Use '+canUnits(cost)+' on '+place+'. Base wear · '+wear+' durability.',
     steps:[home('water',plot)],
     // The user may have sent the can or tended this plot elsewhere during review.
     validate:async()=>{await planField(ctx,'water',{plot})}}
@@ -216,6 +224,7 @@ const chargeText = n => n+' charge'+(n===1n?'':'s')
 
 export function renderField(host,ctx) {
   const {state,rows,section,detail,send}=ctx
+  const time=ticks=>formatTime(ticks,state.speed)
   const g=state.journey?.garden
   host.replaceChildren()
   if (!g || !state.playing) return el(host,'p','Equip a character, house and farm to start growing crops.')
@@ -251,6 +260,7 @@ export function renderField(host,ctx) {
   const stock=id=>tool(state,id)
   if(section==='well') {
     const heading=el(pane,'h3'),bar=meter(pane,g.level,g.capacity,'Well level')
+    const refill=ticks=>(ticks*g.wellPeriod+g.capacity-1n)/g.capacity
     const hint=el(pane,'small'),updates=[]
     const cards=el(pane,'div',null,'grid')
     for(const id of [can,bucket]) {
@@ -268,16 +278,17 @@ export function renderField(host,ctx) {
       const draw=button(card,blocked?'Already filled':t.uses?'Top up':'Draw water',run('fill',{id}),true)
       updates.push(level=>{
         draw.disabled=blocked||level<cost
-        info.textContent=blocked?'':level<cost?'Ready in about '+time(cost-level)+'.':'Uses '+cost+' well water. No tool wear.'
+        info.textContent=blocked?'':level<cost?'Ready in about '+time(refill(cost-level))+'.':'Uses '+cost+' well water. No tool wear.'
         info.className=!blocked&&level<cost?'warn':'muted'
       })
     }
     const update=frame=>{
       const elapsed=frame?.tick>state.tick?frame.tick-state.tick:0n
-      const level=g.level+elapsed<g.capacity?g.level+elapsed:g.capacity
+      const earned=elapsed*g.capacity/g.wellPeriod
+      const level=g.level+earned<g.capacity?g.level+earned:g.capacity
       heading.textContent='Well · '+level+' / '+g.capacity+' · '+percent(level,g.capacity)+' full'
       bar.value=Number(level)
-      hint.textContent=level<g.capacity?'Full in about '+time(g.capacity-level)+'.':'The well is full.'
+      hint.textContent=level<g.capacity?'Full in about '+time(refill(g.capacity-level))+'.':'The well is full.'
       for(const f of updates)f(level)
     }
     update(state.live||state)
@@ -314,9 +325,9 @@ export function renderField(host,ctx) {
       el(card,'strong',waterHint(spec.water))
       if(t?.held)el(card,'small','Can · '+t.uses+' / '+canUnits(state.gearRules.can.uses)+' left')
       if(cycle){
-        const {reminder,damage,death}=cropCare(duration)
-        el(card,'small','Water every '+careTime(reminder)+'. Without water or rain, yield falls after '+careTime(damage)+
-          ' and the crop dies after '+careTime(death)+'.')
+        const {reminder,damage,death}=cropCare(duration,spec)
+        el(card,'small','Water every '+time(reminder)+'. Without water or rain, yield falls after '+time(damage)+
+          ' and the crop dies after '+time(death)+'.')
       }
       picture(row,item(rows,4000+crop))
       const blocked=!owned && (state.trade?'Seed shop paused':state.balance<BigInt(spec.seedCost)*unit?'Not enough SEED':'')
@@ -340,7 +351,7 @@ export function renderField(host,ctx) {
   const live=()=>host.contains(card)&&host.isConnected!==false
   const update=frame=>{
     if(!live()||!bed||!rates||settling||frame.tick<bed.clock.lastBlock)return
-    const {progress:grown,total,remaining,minutes}=projectGrowth(bed,rates.epochBlock,rates.dayRate,rates.nightRate,frame.tick)
+    const {progress:grown,total,remaining,minutes}=projectGrowth(bed,rates.epochBlock,rates.dayRate,rates.nightRate,frame.tick,state.speed)
     const n=Number(100n*grown/total)
     heading.textContent=name+' · '+n+'% grown'
     progress.textContent=number(grown)+' / '+number(total)+' growth ticks'
@@ -359,7 +370,7 @@ export function renderField(host,ctx) {
       moisture.className=bed.droughtDamaged?'warn':'muted'
       action.disabled=true
     }else if(cycle){
-      const notice=careNotice(bed,care,frame.tick,remaining)
+      const notice=careNotice(bed,care,frame.tick,remaining,time)
       moisture.textContent=notice.text
       moisture.className=notice.warn?'warn':'muted'
       if(notice.pending)action.disabled=true
@@ -382,7 +393,8 @@ export function renderField(host,ctx) {
   const moisture=el(waterInfo,'small','','muted')
   const guidance=el(waterInfo,'p')
   const number=x=>x.toLocaleString('en-US')
-  function terminal(dead,total,done,damaged,left){
+  function terminal(dead,total,done,damaged,quote){
+    const {left,count,cost}=quote, short=left<cost
     settling=true
     actions.replaceChildren()
     waterInfo.replaceChildren()
@@ -395,11 +407,11 @@ export function renderField(host,ctx) {
     else if(cycle&&damaged)el(waterInfo,'small',droughtPenalty,'warn')
     const gear=el(waterInfo,'div',null,'row')
     picture(gear,item(rows,sickle))
-    el(gear,'strong','Sickle · '+left+' / '+state.gearRules.limits[sickle]+' durability')
-    if(!left)eta.textContent='Sickle needed'
-    el(waterInfo,'small',left?sickleCost(left,state.gearRules.limits[sickle]):sickleHint(state),left<=1n?'warn':'muted')
-    button(actions,dead?'Clear plot':'Harvest',run('harvest',{plot}),!left)
-    if(!left&&ctx.refresh)button(actions,'Refresh',()=>ctx.refresh())
+    el(gear,'strong',count>1?count+' sickles · '+left+' durability':'Sickle · '+left+' / '+state.gearRules.limits[sickle]+' durability')
+    if(short)eta.textContent='Sickle needed'
+    el(waterInfo,'small',short?'Need '+cost+' durability. '+sickleHint(state):sickleCost(quote,state.gearRules.limits[sickle]),left<=cost?'warn':'muted')
+    button(actions,dead?'Clear plot':'Harvest',run('harvest',{plot}),short)
+    if(short&&ctx.refresh)button(actions,'Refresh',()=>ctx.refresh())
   }
   async function sync(frame){
     if(checking||busy||!live()||settling)return
@@ -426,8 +438,8 @@ export function renderField(host,ctx) {
       if(mature||p.dead)return terminal(p.dead,current.clock.duration,current.clock.progress/10000n,current.droughtDamaged,left)
       // The current catalog only governs the next planting. Existing crops
       // keep the exact duration and per-watering cost set when planted.
-      if(cycle)care=cropCare(current.clock.duration)
-      const result=await readGrowth(c,account,current,at)
+      if(cycle)care=cropCare(current.clock.duration,current)
+      const result=await readGrowth(c,account,current,at,state.speed)
       if(!live()||busy)return
       bed=current
       interval=limit

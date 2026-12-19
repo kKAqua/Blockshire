@@ -170,8 +170,9 @@ abstract contract EconomyFixture {
 }
 
 contract EligibilityTest is EconomyFixture {
-    function testOneActivationAcrossBothTokensAndFixedPrice() public {
+    function testOneActivationAcrossBothTokensAndPriceBounds() public {
         vm.expectRevert(Admission.InvalidToken.selector);
+        game.setPrice(usdc, 1_000e6 + 1);
         game.setPrice(usdc, 2e6);
         usdt.faucet(ALICE, 1e6);
         vm.startPrank(ALICE);

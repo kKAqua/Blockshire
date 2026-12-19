@@ -3,7 +3,7 @@
 import { assetPath } from '../../../scripts/asset-paths-v3.mjs'
 import {withTalents,flatten,specialNames,tagNames,conditions as talentConditions} from './talents.mjs'
 import assert from 'node:assert/strict'
-import { disposalFee } from './economy-data.mjs'
+import { disposalQuote } from './deploy-core.mjs'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
@@ -104,19 +104,21 @@ export async function catalog(c,addresses,artDir,out) {
       add('Design ID',String(id))
       add('Category',category)
       add('Variant',String(variant))
-      if(category==='Seed'||category==='Crop') add('Crop tags',tagNames(Number(await c.GenesisPlan.cropTags(variant)))||'None')
+      if(category==='Seed'||category==='Crop') add('Crop tags',tagNames(Number((await c.FarmBalance.cropCare(variant))[3]))||'None')
       add('Standard',standard)
       for(const [name,n] of resources) add(name,n)
       if(collection==='Farm'||collection==='Items') {
         add('Mint route',routes[Number(await c[collection].mintRoute(id))])
         if (id===7000 || id===7001) {
           const ingredients=[]
-          for (const input of id===7000 ? [6000,6001] : [4000,4004]) {
-            const [output,units] = await c.Workshop.recipe(input)
+          const base=id===7000 ? 6000 : 4000
+          for (const input of range(id===7000 ? 11 : 16)) {
+            if (!(await c.TalentLogic.materialCost(base+input))) continue
+            const [output,units] = await c.Workshop.recipe(base+input)
             assert.equal(output, BigInt(id))
-            ingredients.push(units+' x Farm #'+input)
+            ingredients.push(units+' x Farm #'+(base+input))
           }
-          add('Recipe',ingredients.join(' or '))
+          add('Recipe',ingredients.join(' or ') || 'Disabled')
         }
       }
       if (category==='Character') add('Race',await home.raceName(variant))
@@ -130,22 +132,36 @@ export async function catalog(c,addresses,artDir,out) {
       add('Bonus (bps)',bonus)
       add('Condition',pet ? 'Added to crop growth rate while held' : id===7002 ? 'Fill at well before watering plots' :
         id===7003 ? 'Fill at well before topping up one pen' :
-        id===7004 ? 'Expand one plot with SEED and 5 to 55 durability' :
-        id===7005 ? 'Unlock one 3-slot pen with SEED and one hammer' :
+        id===7004 ? 'Expand one plot with SEED and hoe durability' :
+        id===7005 ? 'Unlock one 3-slot pen with SEED and hammer durability' :
         id===7006 ? 'Harvest mature crops or clear dead crops' : effect>=9?talentConditions[effect-3]:conditions[effect])
       if (id>=7002 && id<=7006) {
         add('Durability',await c.TalentLogic.durability(id))
         add('At zero durability','Burned')
         add('Free claims per wallet',1)
+        if (id===7004 || id===7005) {
+          const pen=id===7005
+          for (let i=pen?0:1;i<(pen?3:9);i++) {
+            const [price,wear]=await c.FarmBalance.expansion(pen,i)
+            add((pen?'Pen ':'Plot ')+(i+1),price/10n**18n+' SEED, '+wear+' durability')
+          }
+        }
+        if (id===7002 || id===7003) {
+          add('Wear per use',await c.FarmBalance.actionWear(id))
+          add('Well refill period (ticks)',await c.FarmBalance.wellRecovery())
+        }
         if (id===7006) {
-          add('Wear per harvested plot',1)
+          const wear=await c.FarmBalance.actionWear(id)
+          add('Wear per harvested plot',wear)
           add('Clear dead crops','Sickle required')
-          add('Wear per cleared plot',1)
+          add('Wear per cleared plot',wear)
           add('Dead crop yield (units)',0)
         }
       }
       if (category==='Seed' || category==='Livestock') {
         const seed = category==='Seed'
+        const care=seed ? await c.FarmBalance.cropCare(variant) : await c.FarmBalance.animalCare(variant)
+        const elapsed=(ticks,bps)=>(ticks*bps+9999n)/10000n
         const spec = seed ? await home.crops(variant) : await wild.breeds(variant)
         add('Time unit','Game tick (900 per day)')
         add('Game speed',await c.RoundPolicy.speed())
@@ -166,24 +182,24 @@ export async function catalog(c,addresses,artDir,out) {
           const blocks = factor===0n ? 'Unavailable' : seed ? await home.duration(variant,i+1) : await wild.cycle(variant,i+1)
           add(region+' duration (blocks)',blocks)
           if (!seed) {
-            add(region+' hunger (ticks)',factor===0n ? 'Unavailable' : 2n*blocks)
-            add(region+' starvation (ticks)',factor===0n ? 'Unavailable' : 3n*blocks)
+            add(region+' hunger (ticks)',factor===0n ? 'Unavailable' : elapsed(blocks,care[0]))
+            add(region+' starvation (ticks)',factor===0n ? 'Unavailable' : elapsed(blocks,care[1]))
           } else {
             const unavailable = factor === 0n
             const due = unavailable ? 'Unavailable' : await home.waterInterval(variant,i+1)
-            if (!unavailable) assert.equal(due,(blocks+3n)/4n)
+            if (!unavailable) assert.equal(due,elapsed(blocks,care[0]))
             add(region+' watering due (ticks)',due)
-            add(region+' drought damage (ticks)',unavailable ? 'Unavailable' : (blocks+1n)/2n)
-            add(region+' withering (ticks)',unavailable ? 'Unavailable' : (3n*blocks+3n)/4n)
+            add(region+' drought damage (ticks)',unavailable ? 'Unavailable' : elapsed(blocks,care[1]))
+            add(region+' withering (ticks)',unavailable ? 'Unavailable' : elapsed(blocks,care[2]))
           }
         }
         if (seed) {
           add('Harvest and cleanup tool','Sickle #7006')
-          add('Sickle wear per plot',1)
+          add('Sickle wear per plot',await c.FarmBalance.actionWear(7006))
           add('Dead crop yield (units)',0)
         } else {
           const fee = await wild.disposalFee(variant)
-          assert.equal(fee, BigInt(disposalFee(spec.cost)) * 10n**18n)
+          assert.equal(fee, disposalQuote(spec.cost,await c.FarmBalance.disposalRule()))
           add('Dead animals','Occupy a slot until paid removal')
           add('Disposal fee (SEED)',fee / 10n**18n)
         }
@@ -203,7 +219,7 @@ export async function catalog(c,addresses,artDir,out) {
   const images = {...legacy.runtime,...legacy.extras}
   const studio = json(local('qa-002/nft/index.json'))
   const files = new Map()
-  const index = {round:'Ver. 003',release:'ver-003-rc4',generation:1,artRevision,toolArtRevision,entries:[]}
+  const index = {round:'Ver. 003',release:'ver-003-rc5',generation:1,artRevision,toolArtRevision,entries:[]}
   for (const {collection,id,category,standard,attributes,bonuses,path} of records) {
     const kind = {GenesisCharacters:'character',Houses:'house',Farms:'farm',Wildlife:'pet',Farm:'item',Items:'item'}[collection]
     if(kind==='character'){

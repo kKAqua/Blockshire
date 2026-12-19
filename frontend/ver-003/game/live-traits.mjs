@@ -1,4 +1,4 @@
-import {demand,duration,readBreed,readCrop,readGearRules,readRecipes} from './balance.mjs?v=003rc4'
+import {demand,duration,dueTicks,feeInSeed,readBreed,readCrop,readGearRules,readRecipes} from './balance.mjs?v=003rc5'
 
 // NFT appearance comes from Studio. Numerical game rules are read at the
 // wallet snapshot block, including for designs the player does not own.
@@ -41,14 +41,15 @@ export async function liveTraits(ctx,card,traits) {
       set('Base harvest (units)',spec.units)
       set('Water demand',demand(spec.water))
       set('Water per plot',spec.water)
-      set('Water capacity',Math.ceil(spec.baseBlocks/4))
+      set('Water capacity',dueTicks(spec.baseBlocks,spec.intervalBps))
+      set('Crop tags',['Tropical','Flower','Cold'].filter((_,i)=>spec.tags&(1<<i)).join(' / ')||'None')
     }else{
       set('Base production (units)',spec.units)
       set('Feed item ID',4000+spec.food)
       set('Feed units',spec.amount)
       set('Water per tick',spec.thirst)
       set('Water per game day',900*spec.thirst)
-      set('Disposal fee (SEED)',Math.max(2,Math.min(10,Math.floor(spec.cost/20))))
+      set('Disposal fee (SEED)',state.rules?feeInSeed(spec.cost,state.rules.disposal):await c.FarmBalance.disposal(spec.cost,at))
     }
     for(const region of ['Plains','Coast','Highlands']){
       const ticks=duration(spec,region.toLowerCase())
@@ -56,12 +57,12 @@ export async function liveTraits(ctx,card,traits) {
       values.delete(region+' duration (blocks)')
       add('duration',ticks)
       if(seed){
-        add('watering due',Math.ceil(ticks/4))
-        add('drought damage',Math.ceil(ticks/2))
-        add('withering',Math.ceil(3*ticks/4))
+        add('watering due',dueTicks(ticks,spec.intervalBps))
+        add('drought damage',dueTicks(ticks,spec.damageBps))
+        add('withering',dueTicks(ticks,spec.deathBps))
       }else{
-        add('hunger',2*ticks)
-        add('starvation',3*ticks)
+        add('hunger',dueTicks(ticks,spec.hungerBps))
+        add('starvation',dueTicks(ticks,spec.deathBps))
         set(region+' minimum water',ticks?3*ticks*spec.thirst:'Unavailable')
       }
     }
@@ -73,6 +74,11 @@ export async function liveTraits(ctx,card,traits) {
       set('Recipe',inputs.map(r=>r.amount+' × Farm #'+r.input).join(' or ')||'Unavailable')
     }else{
       set('Durability',gear.limits[id])
+      if([7002,7003,7006].includes(id)){
+        const points=state.rules?.wear[id]??await c.FarmBalance.actionWear(id,at)
+        set('Base wear per action',points)
+        if(id===7006)set('Condition','Harvest or clear a plot with '+points+' sickle durability')
+      }
       if(id===7002||id===7003){
         const spec=id===7002?gear.can:gear.bucket
         set('Well cost (bps)',spec.costBps)

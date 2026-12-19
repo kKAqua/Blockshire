@@ -1,16 +1,16 @@
-import {node,button,units} from './panels.mjs?v=003rc4'
-import {paymentPlan} from './session.mjs?v=003rc4'
-const label={faucet:'Collect test tokens',activate:'Activate account',requestDraw:'Draw a pack',requestAdminDraw:'Draw again from shared supply',claim:'Collect your card',
+import {node,button,units} from './panels.mjs?v=003rc5'
+import {tokenAmount} from '../onboarding.mjs'
+import {paymentPlan} from './session.mjs?v=003rc5'
+const label={faucet:'Collect 1,000 test tokens',activateAtGrant:'Activate account',requestDraw:'Draw a pack',requestAdminDraw:'Draw again from shared supply',claim:'Collect your card',
   deliver:'Complete delivery',equip:'Equip',buy:'Buy',plant:'Plant',fertilize:'Fertilize',water:'Water',harvest:'Harvest',
-  unlockPlot:'Unlock plot',unlockPen:'Unlock pen',
   claimToolAt:'Claim a free tool',buyToolAt:'Buy a tool',drawWater:'Draw water',fillTrough:'Fill trough',craftAtCost:'Craft supplies',
-  recordRain:'Record rain for today’s tasks',accept:'Accept task',list:'Create listing',cancel:'Cancel listing',buyAt:'Buy from shop',sellAt:'Sell to shop',
+  recordRain:'Record rain for today’s tasks',acceptAtTerms:'Accept task',listAtFee:'Create listing',cancel:'Cancel listing',buyAt:'Buy from shop',sellAt:'Sell to shop',
   buyAnimalAtPrice:'Buy animal',stableAnimalAt:'Move into pen',collectAt:'Collect produce',removeAnimalAt:'Remove animal',
   feedAcceleratedAt:'Give feed',feedAnimalAt:'Feed animal',scout:'Explore',feed:'Offer food',expire:'End visit',claimPet:'Welcome pet'}
 export function describe({target,method,args}){
   if(method==='approve'){
     if(target==='Seed')return 'Approve exactly '+units(args[1])+' SEED'
-    if(target.startsWith('Mock'))return 'Approve exactly 1 test '+target.slice(4)
+    if(target.startsWith('Mock'))return 'Approve exactly '+tokenAmount(args[1])+' test '+target.slice(4)
     return (BigInt(args[0])?'Approve ':'Revoke approval for ')+target+' #'+args[1]
   }
   if(method==='setApprovalForAll')return (args[1]?'Allow transfers of all ':'Revoke operator access to all ')+target+' tokens'
@@ -18,9 +18,9 @@ export function describe({target,method,args}){
   if(method==='buyAtPrice')return 'Buy seed · Pay '+units(args[2])+' SEED'
   if(method==='buyAnimalAtPrice')return 'Buy animal · Pay '+units(args[1])+' SEED'
   if(method==='clearDeadAnimalAt')return 'Clear pen '+(args[0]+1)+', spot '+(args[1]+1)+' · Pay '+units(args[2])+' SEED'
-  if(method==='harvest')return 'Cut plot '+(args[0]+1)+' · 1 sickle durability'
+  if(method==='harvest')return 'Cut plot '+(args[0]+1)+' · Sickle'
   if(method==='claimToolAt'||method==='buyToolAt')return label[method]+' · '+['Watering can','Bucket','Hoe','Hammer','Sickle'][Number(args[1])-7002]
-  if(method==='unlockPlot'||method==='unlockPen')return label[method]+' '+(args[0]+1)+' · '+units(args[1])+' SEED'
+  if(method==='unlockChecked')return (args[0]?'Unlock pen ':'Unlock plot ')+(args[1]+1)+' · '+units(args[2])+' SEED + '+args[3]+' durability'
   return label[method]||'Game action'
 }
 export function message(error){
@@ -35,6 +35,7 @@ export function message(error){
 }
 export function renderAdmission(host,session,rows,send,refresh){
   const {journey:j}=session.state
+  const award=tokenAmount(j.grant,18)
   const quote=t=>{try{return paymentPlan(t,session.a)}catch{return []}}
   const best=p=>quote(p).length||99
   let payment=[...j.payments].sort((x,y)=>best(x)-best(y))[0]
@@ -47,12 +48,12 @@ export function renderAdmission(host,session,rows,send,refresh){
       if(item){const pic=node(art,'img');pic.alt=item.name;pic.src=item.image}
     }
     node(box,'h2','Start your homestead')
-    node(box,'p','Activate once for 1 test USDC or USDT. Receive 1,000 SEED and unlock one free draw from each available collection.')
+    node(box,'p','Activate with a test token. Receive '+award+' SEED and unlock one free draw from each available collection.')
     node(box,'p',j.supply.map((n,i)=>['Characters','Houses','Farms'][i]+' · '+n).join('　 '),'muted')
     if(j.supply.includes(0n))node(box,'p','A collection has sold out. You will need to trade for any missing equipment.','warn')
     const nav=node(box,'div',null,'actions')
     for(const p of j.payments){
-      const b=button(nav,'Test '+p.token.slice(4),()=>{payment=p;draw()},p===payment?'':'secondary')
+      const b=button(nav,'Test '+p.token.slice(4)+' · '+(p.price?tokenAmount(p.price):'Paused'),()=>{payment=p;draw()},p===payment?'':'secondary')
       b.setAttribute('aria-pressed',p===payment)
     }
     const steps=quote(payment),coin=payment.token.slice(4)
@@ -68,14 +69,14 @@ export function renderAdmission(host,session,rows,send,refresh){
       unsupported:'This wallet requires '+steps.length+' separate confirmations. The next request opens after each one succeeds.',
       single:'One wallet request. Network fees use test ETH.'}
     node(box,'p',copy[mode],mode==='ready'?'warn':'muted')
-    const submit=preference=>send({title:'Activate your account',summary:'Pay 1 test '+coin+' to start playing and receive 1,000 SEED.',
+    const submit=preference=>send({title:'Activate your account',summary:'Pay '+tokenAmount(payment.price)+' test '+coin+' to start playing and receive '+award+' SEED.',
       steps,preference,validate:async()=>{
         const next=await session.reload()
         const live=next.journey.payments?.find(p=>p.token===payment.token)
-        if(next.active||next.journey.paused||!live||live.version!==payment.version||
+        if(next.active||next.journey.paused||!live||live.price!==payment.price||live.grant!==payment.grant||live.version!==payment.version||
           quote(live).map(describe).join()!==steps.map(describe).join())throw Error('Your account changed. Review the updated offer.')
       }})
-    button(box,mode==='ready'?'Review grouped activation':'Activate & get 1,000 SEED',()=>submit(session.mode),'enter')
+    button(box,mode==='ready'?'Review grouped activation':'Activate & get '+award+' SEED',()=>submit(session.mode),'enter')
     if(['ready','supported'].includes(mode))button(box,'Confirm separately',()=>submit('unsupported'),'secondary')
   }
   draw()

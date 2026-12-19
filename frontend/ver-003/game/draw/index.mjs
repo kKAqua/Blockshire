@@ -1,7 +1,7 @@
-import {albumTraits} from '../album.mjs?v=003rc4'
+import {albumTraits} from '../album.mjs?v=003rc5'
 import { paint } from './foil.mjs?v=studio3'
 import { wheel } from './wheel.mjs?v=studio3'
-import {pools, cardFor, view, drawOp, equipOp, batchFor, revealKey} from './pools.mjs?v=003rc4'
+import {pools, cardFor, view, drawOp, equipOp, batchFor, revealKey} from './pools.mjs?v=003rc5'
 import {shell, sleeve, heading, booster, deal, front, icon, action, escapeText} from './markup.mjs?v=studio3'
 import { soundBank, sparkles, tilt, flatten } from './effects.mjs'
 

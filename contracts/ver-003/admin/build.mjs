@@ -29,7 +29,7 @@ function material(path) {
 // Check every artifact before writing the site. Concurrent incremental builds
 // can leave a valid ABI from a different source revision in the same out/.
 // Keep the public Ver. 002 deployment and its credentials isolated.
-const tag = 'ver-003-rc4'
+const tag = 'ver-003-rc5'
 const published = '../../deployments/84532/' + tag
 const hasRound = existsSync(published + '/manifest.json')
 if (!hasRound && (existsSync(join(out,'manifest.json')) || existsSync(join(out,'play'))))
@@ -86,6 +86,7 @@ for (const f of [
   'player.css',
   'player.mjs',
   'garden.mjs',
+  'world.mjs',
   'onboarding.mjs',
   'style.css',
   'app.mjs',

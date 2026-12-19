@@ -41,7 +41,7 @@
     },
     {
       "trait_type": "Condition",
-      "value": "Expand one plot with SEED and 5 to 55 durability"
+      "value": "Expand one plot with SEED and hoe durability"
     },
     {
       "trait_type": "Durability",
@@ -54,6 +54,38 @@
     {
       "trait_type": "Free claims per wallet",
       "value": 1
+    },
+    {
+      "trait_type": "Plot 2",
+      "value": "550 SEED, 5 durability"
+    },
+    {
+      "trait_type": "Plot 3",
+      "value": "900 SEED, 10 durability"
+    },
+    {
+      "trait_type": "Plot 4",
+      "value": "1400 SEED, 15 durability"
+    },
+    {
+      "trait_type": "Plot 5",
+      "value": "2100 SEED, 20 durability"
+    },
+    {
+      "trait_type": "Plot 6",
+      "value": "3000 SEED, 25 durability"
+    },
+    {
+      "trait_type": "Plot 7",
+      "value": "4200 SEED, 30 durability"
+    },
+    {
+      "trait_type": "Plot 8",
+      "value": "5600 SEED, 40 durability"
+    },
+    {
+      "trait_type": "Plot 9",
+      "value": "7500 SEED, 55 durability"
     }
   ]
 }

@@ -66,6 +66,9 @@ for (const [name,[source,contract]] of Object.entries(publicCreations)) {
   out('contracts/'+contract+'.json',file)
 }
 out('release.mjs','export default '+JSON.stringify(release,null,2)+'\n')
-for(const p of ['index.html','style.css','page.mjs','release-check.mjs'])out(p,text('public/'+p))
-for(const p of ['connect.mjs','wallet.mjs'])out(p,modules('browser/'+p))
+// A release change must invalidate every deployment entry point, including
+// nested module imports that might otherwise resolve to an older cached kit.
+const versioned = source => source.replace(/(\.mjs)(?=['"])/g, '$1?v='+release.buildSha256.slice(0,16))
+for(const p of ['index.html','style.css','page.mjs','release-check.mjs'])out(p,versioned(text('public/'+p)))
+for(const p of ['connect.mjs','wallet.mjs'])out(p,versioned(modules('browser/'+p)))
 console.log(JSON.stringify({destination,sourceFiles:seen.size,release,sizes:sizes.sort((a,b)=>b.runtime-a.runtime).slice(0,4),maxInit:sizes.sort((a,b)=>b.init-a.init)[0]},null,2))

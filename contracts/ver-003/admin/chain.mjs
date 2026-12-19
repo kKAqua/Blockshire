@@ -1,7 +1,7 @@
 // No arbitrary contract calls or keys. A verified manifest and the app's own ABI
 // identify allowed destinations. The target contracts always enforce permissions.
 import { BrowserProvider, Contract, ZeroAddress, formatUnits, AbiCoder, keccak256, getAddress } from 'ethers'
-import { verifyLive, network, check } from '../scripts/deploy-core.mjs?v=v3rc4'
+import { verifyLive, network, check } from '../scripts/deploy-core.mjs?v=v3rc5'
 import {
   initial,
   itemEffects, waterTools, materialIds,
@@ -17,9 +17,10 @@ import {
   ll,
   readable,
   addr,
-} from './model.mjs?v=v3rc4'
+} from './model.mjs?v=v3rc5'
 import { allFields, effectIds } from '../scripts/talents.mjs'
 
+import { readWorld, worldMethods, revisionFor } from './world.mjs?v=v3rc5'
 const allowed = {
   AttributeRegistry: [
     'setGeneration',
@@ -30,13 +31,14 @@ const allowed = {
   ],
   Homestead: ['registerPropertyWithBonuses'],
   Habitat: ['setPetRule'],
-  FarmBalance: ['setCropRule', 'setBreedRule'],
+  FarmBalance: ['setCropRule', 'setBreedRule',...worldMethods],
   TalentLogic: ['setEffectBps', 'setFill', 'setDurability', 'setMaterialCost'],
   TalentBook: ['editRaceChecked', 'editDesignChecked'],
   MintController: ['configureChecked', 'mintStock'],
   OfficialStore: ['listChecked', 'setPriceChecked', 'setBudgetChecked'],
-  NpcBoard: ['addNpc', 'editNpc', 'removeNpc', 'setBudgets'],
-  RoundPolicy: ['setPaused'],
+  NpcBoard: ['addNpc', 'editNpc', 'removeNpc', 'setBudgets', 'setQuestScale', 'setQuestTerms'],
+  RoundPolicy: ['setPaused','setSpeed'],
+  Marketplace: ['setFee'],
   Genesis: ['setBaseURI', 'setPrice'],
   Treasury: ['withdraw'],
   ...Object.fromEntries(vaults.map((k) => [k, ['forward']])),
@@ -79,7 +81,9 @@ function index(s, logs, contracts, addresses) {
   for (const log of logs) {
     const contract = byAddress[ll(log.address)],
       event = contracts[contract].interface.parseLog(log)
-    if (!event) continue
+    // Marketplace.Listed is a player order. Only OfficialStore.Listed can
+    // modify the official inventory, even though both events share a name.
+    if (!event || (contract==='Marketplace' && event.name!=='FeeChanged')) continue
     const { args: a, name } = event
     if (name === 'Registered') {
       const c = Number(a[0]),
@@ -136,10 +140,11 @@ function index(s, logs, contracts, addresses) {
     if (
       cash ||
       contract === 'RoundPolicy' ||
+      (contract === 'Marketplace' && name==='FeeChanged') ||
       (contract === 'Habitat' && name === 'PetRuleChanged') ||
       contract === 'FarmBalance' ||
       (contract === 'TalentLogic' && ['EffectSet','FillSet','DurabilitySet','MaterialSet'].includes(name)) ||
-      (contract === 'NpcBoard' && ['NpcChanged', 'NpcRemoved', 'BudgetsChanged'].includes(name)) ||
+      (contract === 'NpcBoard' && ['NpcChanged', 'NpcRemoved', 'BudgetsChanged', 'QuestScaleChanged', 'QuestTermsChanged'].includes(name)) ||
       [
         'Registered',
         'Configured',
@@ -332,6 +337,7 @@ export async function snapshot(data, m, p, c, account) {
         'OfficialStore',
         'NpcBoard',
         'RoundPolicy',
+        'Marketplace',
         'Seed',
         'Treasury',
         'MockUSDC',
@@ -383,6 +389,7 @@ export async function snapshot(data, m, p, c, account) {
   check(BigInt(s.history.filter((e) => e.event === 'TalentChanged').length) >= revision, '天赋事件记录不完整')
   await Promise.all([
     readFarmRules(s, c.FarmBalance, at),
+    readWorld(s,c,at),
     readPetRules(s, c.Habitat, at),
     readItemRules(s, c.TalentLogic, at),
     readNpcs(c.NpcBoard, s.npcCount, at).then((rows) => { s.npcs = rows }),
@@ -424,11 +431,11 @@ export async function openRound(wallet, data, m, account) {
   check(
     ['local', 'sepolia'].includes(m.profile) &&
       m.chainId === (m.profile === 'local' ? 31337 : 84532) &&
-      m.schema === 1 && m.tag === 'ver-003-rc4' && m.speed === 10 &&
+      m.schema === 1 && m.tag === 'ver-003-rc5' && m.speed === 10 &&
       m.addresses?.FarmBalance && m.addresses.TalentBook &&
       m.addresses.NpcBoard &&
       m.addresses.RoundPolicy,
-    '仅支持 Ver. 003 RC4 部署清单',
+    '仅支持 Ver. 003 RC5 部署清单',
   )
   account = addr(account)
   const provider = new BrowserProvider(wallet, undefined, { cacheTimeout: -1, pollingInterval: 750 })
@@ -472,7 +479,10 @@ export async function openRound(wallet, data, m, account) {
       check(Object.hasOwn(allowed, op.target) && allowed[op.target].includes(op.method), '不支持的管理操作')
       await assertSession()
       check((await c[role(op.target)].owner()) === account, '当前钱包没有该操作权限')
-      if (op.target === 'FarmBalance') {
+      const revision=revisionFor(op.method)
+      if (revision) {
+        check(String(await c[op.target][revision]())===String(op.args.at(-1)), '参数已被更新，请刷新后重新预览')
+      } else if (op.target === 'FarmBalance') {
         check(String(await c.FarmBalance.balanceRevision()) === String(op.args.at(-1)),
           '农牧参数已被更新，请刷新后重新预览')
       }

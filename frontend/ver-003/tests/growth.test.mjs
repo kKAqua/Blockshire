@@ -5,7 +5,7 @@ import {estimateGrowth, projectGrowth, readGrowth} from '../game/growth.mjs'
 const epoch = 25_671_237n
 const base = 10_000n
 const bed = (duration, elapsed=0n, progress=0n) => ({
-  crop:0n, talentVersion:17n, clock:{duration, lastBlock:epoch+elapsed, progress},
+  crop:0n, tags:3n, talentVersion:17n, clock:{duration, lastBlock:epoch+elapsed, progress},
 })
 
 test('plains wheat uses the planted duration and applies care credits exactly once',()=>{
@@ -84,8 +84,8 @@ test('rates use the player, crop, pinned block and talent version from inspect',
   const at={blockTag:654321}
   const c={
     Homestead:{epochBlock:async block=>{assert.equal(block,at);return epoch}},
-    TalentLogic:{ratesAt:async(...args)=>{
-      assert.deepEqual(args,['player',0n,17n,at])
+    TalentLogic:{ratesForTags:async(...args)=>{
+      assert.deepEqual(args,['player',3n,17n,at])
       return [base,11_500n]
     }},
   }
@@ -99,4 +99,16 @@ test('empty plots, losses and a stale clock cannot produce a usable ETA',()=>{
   for(const p of [bed(0n),{...plot,dead:true},{...plot,weatherDead:true}])
     assert.throws(()=>estimateGrowth(p,epoch,base,base),RangeError)
   assert.throws(()=>projectGrowth(plot,epoch,base,base,epoch-1n),RangeError)
+})
+
+test('clock changes only affect ETA, including non-divisors of the day length',async()=>{
+  const {realSeconds,dayLength}=await import('../game/clock.mjs')
+  const estimate=speed=>estimateGrowth(bed(900n),epoch,base,base,speed)
+  assert.equal(estimate(1).remaining,estimate(100).remaining)
+  assert.equal(estimate(1).minutes,30n)
+  assert.equal(estimate(7).minutes,5n)
+  assert.equal(realSeconds(900n,7),258)
+  assert.equal(dayLength(100),'18 sec')
+  assert.equal(dayLength(7),'4 min 18 sec')
+  assert.throws(()=>realSeconds(1n,0))
 })

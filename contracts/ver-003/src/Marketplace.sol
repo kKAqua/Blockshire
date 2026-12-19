@@ -37,7 +37,18 @@ contract Marketplace is ReentrancyGuard {
         uint256 version;
     }
 
-    uint256 public constant FEE_BPS = 200;
+    uint256 public FEE_BPS = 200;
+    uint64 public feeRevision;
+    mapping(uint256 => uint256) public orderFeeBps;
+    event FeeChanged(uint64 indexed revision, uint256 bps);
+
+    function setFee(uint256 bps, uint64 expectedRevision) external {
+        if (msg.sender != game.homestead().owner() || feeRevision != expectedRevision || bps > 10000) {
+            revert InvalidTerms();
+        }
+        FEE_BPS = bps;
+        emit FeeChanged(++feeRevision, bps);
+    }
     uint256 public constant PAGE_LIMIT = 50;
     Genesis public immutable game;
     IERC20 public immutable seed;
@@ -129,6 +140,19 @@ contract Marketplace is ReentrancyGuard {
         nonReentrant
         returns (uint256 id)
     {
+        return _list(asset, tokenId, quantity, unitPrice, expiry);
+    }
+
+    function listAtFee(address asset, uint256 tokenId, uint128 quantity, uint128 unitPrice, uint64 expiry, uint256 expectedFeeBps)
+        external onlyPlayer nonReentrant returns (uint256)
+    {
+        if (expectedFeeBps != FEE_BPS) revert InvalidTerms();
+        return _list(asset, tokenId, quantity, unitPrice, expiry);
+    }
+
+    function _list(address asset, uint256 tokenId, uint128 quantity, uint128 unitPrice, uint64 expiry)
+        private returns (uint256 id)
+    {
         game.checkOpen(3);
         bool unique = _is721(asset);
         if (quantity == 0 || (unique && quantity != 1) || unitPrice == 0 || expiry <= block.number) {
@@ -143,6 +167,7 @@ contract Marketplace is ReentrancyGuard {
         uint256 prior = latest[msg.sender][asset][tokenId];
         if (prior != 0 && status(prior) == Status.Open) revert AlreadyListed();
         id = ++orderCount;
+        orderFeeBps[id] = FEE_BPS;
         latest[msg.sender][asset][tokenId] = id;
         orders[id] = Order(
             msg.sender,
@@ -201,7 +226,8 @@ contract Marketplace is ReentrancyGuard {
         if (units == 0 || units > o.remaining) revert InvalidQuantity();
         uint256 previous = uint256(o.quantity - o.remaining) * o.unitPrice;
         paid = uint256(units) * o.unitPrice;
-        fee = Math.mulDiv(previous + paid, FEE_BPS, 10000) - Math.mulDiv(previous, FEE_BPS, 10000);
+        uint256 rate = orderFeeBps[id];
+        fee = Math.mulDiv(previous + paid, rate, 10000) - Math.mulDiv(previous, rate, 10000);
         proceeds = paid - fee;
     }
 

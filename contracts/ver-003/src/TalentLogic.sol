@@ -88,7 +88,7 @@ contract TalentLogic is ItemBalance {
     }
 
     function encounterBps(address player) external view returns (uint16) {
-        uint256 chance = 2000 * (10000 + this.activeAt(player, type(uint64).max)[2]) / 10000;
+        uint256 chance = uint256(home.balanceRules().encounterRate()) * (10000 + this.activeAt(player, type(uint64).max)[2]) / 10000;
         return uint16(chance > 10000 ? 10000 : chance);
     }
 
@@ -116,9 +116,15 @@ contract TalentLogic is ItemBalance {
         view
         returns (uint256 dayRate, uint256 nightRate)
     {
+        (,,, uint8 mask) = home.balanceRules().cropCare(crop);
+        return ratesForTags(player, mask, version);
+    }
+
+    function ratesForTags(address player, uint8 mask, uint64 version)
+        public view returns (uint256 dayRate, uint256 nightRate)
+    {
         dayRate = home.engine().growthAt(player, version);
         uint256[7] memory t = this.activeAt(player, version);
-        uint8 mask = home.plan().cropTags(crop);
         if (mask & 1 != 0) dayRate += t[0];
         if (mask & 2 != 0) dayRate += t[4];
         if (mask & 4 != 0) dayRate += t[6];
@@ -126,12 +132,12 @@ contract TalentLogic is ItemBalance {
     }
 
     /// @dev Both height and p.lastBlock come from the same game clock as the day/night epoch.
-    function settle(address player, uint64 version, uint8 crop, Growth.Plot memory p, uint64 height)
+    function settle(address player, uint64 version, uint8 mask, Growth.Plot memory p, uint64 height)
         external
         view
         returns (uint256 progress, uint64 maturity)
     {
-        (uint256 rate, uint256 night) = ratesAt(player, crop, version);
+        (uint256 rate, uint256 night) = ratesForTags(player, mask, version);
         return
             home.plan().integrate(p, height, rate, night, p.lastBlock - home.epochBlock(), home.BLOCKS_PER_HALF_DAY());
     }

@@ -8,11 +8,11 @@ import {RoundPolicy} from "./RoundPolicy.sol";
 import {NpcBoard} from "./NpcBoard.sol";
 import {TestDollar} from "./testnet/TestDollar.sol";
 
-/// @notice Test-only deployment preset. Both zero-value faucets and the workshop
-/// factory are created together. No extra account receives any owner permissions.
+/// @notice Test-only deployment preset. The linked balance factory hosts the two faucets. No extra account receives any owner permissions.
 contract LaunchFactory is RoundFactory {
-    TestDollar public immutable mockUSDC = new TestDollar(true);
-    TestDollar public immutable mockUSDT = new TestDollar(false);
+    constructor(address tuning) RoundFactory(tuning) {}
+    function mockUSDC() external view returns (TestDollar) { return balanceFactory.mockUSDC(); }
+    function mockUSDT() external view returns (TestDollar) { return balanceFactory.mockUSDT(); }
 }
 
 /// @notice The market, clock and NPC board share one creation transaction.

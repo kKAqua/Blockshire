@@ -1,4 +1,4 @@
-# BlockShire Ver. 003 RC4 农牧经济测算
+# BlockShire Ver. 003 RC5 农牧经济测算
 
 适用于默认测试服配置。所有价格以游戏内 SEED 计，时间以游戏日计。10× 时钟按区块时间戳每秒推进 5 刻，900 刻为 1 天，约合 3 分钟。收益表按当地基础周期测算，未计人物、房屋、宠物、首浇和加速道具。供水表另列现实分秒与首浇后的压力测试。
 
@@ -176,4 +176,4 @@
 
 ## 复算
 
-在 contracts/ver-003 下运行 `node scripts/economy.mjs --check` 校验双份默认配置、价格、任务、扩建、供水、清理费及本表。调整默认值后运行 `node scripts/economy.mjs --write` 更新报告。只依赖 Node.js，不连接钱包。部署后管理员调整品种、价格、预算或角色加成时，应按线上实际条件重新测算。
+在 contracts/ver-003 下运行 `node scripts/economy.mjs --check` 校验双份默认配置、价格、任务、扩建、供水、清理费及本表。调整默认值后运行 `node scripts/economy.mjs --write` 更新报告。只依赖 Node.js，不连接钱包。本表只描述初始状态。管理员调整生产、资源、天气、奖励、倍率或价格后，应按链上实际条件重新测算。

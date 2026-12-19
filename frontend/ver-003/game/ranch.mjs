@@ -1,5 +1,5 @@
-import {checkRules,readBreed,duration} from './balance.mjs?v=003rc4'
-import {renderExpansion} from './expansion.mjs?v=003rc4'
+import {checkRules,readBreed,duration,dueTicks,feeInSeed,checkedWear} from './balance.mjs?v=003rc5'
+import {renderExpansion} from './expansion.mjs?v=003rc5'
 import {realSeconds,rainNow,rainAtFarm} from './clock.mjs'
 // Positions in Wildlife are fixed. Position 0 remains empty if its occupant leaves.
 const breeds = ['chicken','cow','sheep','pig','duck','bee','peacock','buffalo','alpaca','yak','reindeer']
@@ -26,8 +26,8 @@ function companion(key,pets) {
   return p ? {species:p.species - 1, name:p.name, image:p.image} : null
 }
 
-function seconds(ticks) {
-  const value = realSeconds(ticks)
+function formatTime(ticks,speed) {
+  const value = realSeconds(ticks,speed)
   const h = Math.floor(value / 3600), m = Math.floor((value % 3600) / 60), s = value % 60
   return h ? h+'h '+m+'m' : m ? m+'m '+s+'s' : s+'s'
 }
@@ -48,6 +48,9 @@ async function readPen(who,slot,at,c,occupied,water) {
     Promise.all(slots.map(i => c.Wildlife.animalAt(who,slot,i,at))),readPenRules(c,who,slot,at)
   ]) : [[]]
   pen.rules=rules
+  const [hungryAfter,dieAfter,capacity,evaporation]=await c.Workshop.penCare(who,slot,at)
+  check(capacity>0n&&evaporation>0n&&(!occupied||hungryAfter>0n&&dieAfter>=hungryAfter))
+  Object.assign(pen,{capacity:Number(capacity),evaporation:Number(evaporation),hungryAfter:Number(hungryAfter),dieAfter:Number(dieAfter)})
   pen.animals = await Promise.all(slots.map(async position => {
     const [breed,present,ready] = records[position] || []
     if (!present) return {position,occupied:false,ready:0}
@@ -94,9 +97,7 @@ export async function readRanch({c,a,account,at,state,rows}) {
   const [tick,occupied,visit,holdings] = await Promise.all([
     c.Homestead.gameTick(at),w.occupiedPens(account,at),w.encounter(account,at),c.Habitat.holdings(account,at),
   ])
-  const [waters,capacity,evaporation] = await Promise.all([
-    Promise.all(slots.map(i => i<garden.unlockedPens?c.Workshop.trough(account,i,at):[0n,0n])),c.Workshop.TROUGH_CAPACITY(at),c.Workshop.EVAPORATION(at),
-  ])
+  const waters=await Promise.all(slots.map(i=>i<garden.unlockedPens?c.Workshop.trough(account,i,at):[0n,0n]))
   const ids = breeds.map((_,i)=>5000+i)
   const [animals,feed,allowance,conditions] = await Promise.all([
     c.Farm.balanceOfBatch(ids.map(()=>account),ids,at),c.Items.balanceOf(account,7001,at),
@@ -110,7 +111,7 @@ export async function readRanch({c,a,account,at,state,rows}) {
     pen.locked=slot>=garden.unlockedPens
     if(pen.animals.some(p=>p.dead)){
       const fee=await w.disposalFee(pen.animal,at)
-      check(fee===expectedDisposalFee(state.rules.breeds[pen.animal].cost),'Unexpected disposal fee. Refresh the ranch.')
+      check(fee===expectedDisposalFee(state.rules.breeds[pen.animal].cost,state.rules.disposal),'Unexpected disposal fee. Refresh the ranch.')
       pen.disposalFee=fee
     }
     pens.push(pen)
@@ -132,17 +133,16 @@ export async function readRanch({c,a,account,at,state,rows}) {
     ])
     Object.assign(camp,{pause,until:Math.max(Number(until),Number(period)*300),chance})
   }
-  return {pens,pets,animals,feed,allowance,capacity:Number(capacity),evaporation:Number(evaporation),tick:Number(tick),camp,key,
+  return {pens,pets,animals,feed,allowance,disposal:state.rules.disposal,tick:Number(tick),camp,key,
     follower:companion(key,pets),breeds:state.rules.breeds,feedBps:state.gearRules.feedBps}
 }
 
 // Check the live integer quote against the bound breed schedule before
 // displaying it or asking the wallet for a SEED approval.
-export function expectedDisposalFee(price){
-  const cost=BigInt(price)
-  check(cost>0n,'Missing breed price.')
-  const fee=cost/20n
-  return amount(fee<2n?2n:fee>10n?10n:fee)
+export function expectedDisposalFee(price,rule){
+  const cost=Number(price)
+  check(Number.isSafeInteger(cost)&&cost>0,'Missing breed price.')
+  return amount(feeInSeed(cost,rule))
 }
 
 function feedSpec(ranch,pen,breed,climate,boost) {
@@ -157,7 +157,8 @@ const waterSummary=(meal,r)=>waterLevel(meal.water,r.capacity)+' ('+meal.water.t
 function penDiffers(pen,spec,climate){
   return pen.rules && (pen.rules.period!==duration(spec,climate)||
     ['food','amount','thirst','units'].some(field=>pen.rules[field]!==spec[field])||
-    pen.rules.factor!==spec[climate])
+    pen.rules.factor!==spec[climate]||pen.hungryAfter!==dueTicks(pen.rules.period,spec.hungerBps)||
+    pen.dieAfter!==dueTicks(pen.rules.period,spec.deathBps))
 }
 
 // Re-read prices, allowances and action-specific slots before opening the wallet.
@@ -176,9 +177,10 @@ export async function planPen(ctx,slot,position,kind,breed) {
     const [water,charges,owned] = await Promise.all([
       c.Workshop.trough(account,slot), c.Workshop.usesLeft(account,7003), c.Items.balanceOf(account,7003),
     ])
-    check(owned > 0n && water[0] < BigInt(r.capacity),'Check your bucket and water level.')
+    check(owned > 0n && water[0] < BigInt(pen.capacity),'Check your bucket and water level.')
     check(charges>0n,'Fill your bucket at the farm well first.')
-    return {title:'Fill trough '+(slot+1),summary:'Use one bucket charge to fill this trough. Tool wear applies.',
+    const wear=await checkedWear(c,state,7003)
+    return {title:'Fill trough '+(slot+1),summary:'Use one bucket charge to fill this trough. Base wear · '+wear+' durability.',
       steps:[work('fillTrough',slot)],validate:async()=>{await planPen(ctx,slot,position,'fill')}}
   }
   const [current,occupied,ready] = await w.animalAt(account,slot,position)
@@ -218,7 +220,7 @@ export async function planPen(ctx,slot,position,kind,breed) {
       w.disposalFee(pen.animal),c.Seed.allowance(account,a.Wildlife),c.Seed.balanceOf(account),
       c.Homestead.canPlay(account),
     ])
-    check(playing&&fee===pen.disposalFee&&fee===expectedDisposalFee(r.breeds[pen.animal].cost),
+    check(playing&&fee===pen.disposalFee&&fee===expectedDisposalFee(r.breeds[pen.animal].cost,r.disposal),
       'The disposal quote changed. Refresh your ranch.')
     const price=(fee/amount(1))+' SEED'
     check(balance>=fee,'You need '+price+' to clear this spot.')
@@ -252,10 +254,10 @@ export async function planPen(ctx,slot,position,kind,breed) {
     c.Workshop.trough(account,slot),c.Farm.balanceOf(account,4000+meal.crop),
     boost ? c.Items.balanceOf(account,7001) : 0n,
   ])
-  check(trough[0] >= BigInt(meal.water),'Refill this trough to at least '+waterSummary(meal,r)+'.')
+  check(trough[0] >= BigInt(meal.water),'Refill this trough to at least '+waterSummary(meal,pen)+'.')
   check(food >= BigInt(meal.units) && (!boost || extra > 0n),'Your bag no longer contains this meal.')
   return {title:boost?'Feed and speed up':'Feed animal',summary:location+' · Spend '+meal.units+' × '+
-    title(rows,4000+meal.crop)+(boost?' and one Feed':'')+'. Production takes '+seconds(meal.ticks)+'. Minimum water level · '+waterSummary(meal,r)+'.',
+    title(rows,4000+meal.crop)+(boost?' and one Feed':'')+'. Production takes '+formatTime(meal.ticks,state.speed)+'. Minimum water level · '+waterSummary(meal,pen)+'.',
     steps:[step(boost?'feedAcceleratedAt':'feedAnimalAt',slot,position)],validate}
 }
 
@@ -337,6 +339,7 @@ function button(parent,text,run,disabled=false,primary=true) {
 }
 
 export function renderRanch(host,ctx) {
+  const seconds=ticks=>formatTime(ticks,ctx.state.speed)
   const {state,rows,section,detail,refresh,send} = ctx
   const r = state.ranch
   host.replaceChildren()
@@ -434,10 +437,10 @@ export function renderRanch(host,ctx) {
   const garden = state.journey.garden
   const bucket = state.tools.find(t=>t.id===7003)
   element(host,'h3','Ranch · '+garden.unlockedPens+' / 3 pens · '+(3*garden.unlockedPens)+' spots')
-  const occupiedLosses=r.pens.filter(p=>p.disposalFee)
+  const occupiedLosses=r.pens.filter(p=>p.disposalFee!=null)
   const due=occupiedLosses.reduce((sum,p)=>sum+p.disposalFee*BigInt(p.animals.filter(a=>a.occupied&&a.dead).length),0n)
   if(due)note(host,'All occupied spots with dead animals · '+(due/amount(1))+' SEED total. Clear one spot at a time.')
-  note(host,'Tip · Keep at least 50 SEED in reserve when starting out. Clearing nine dead animals can cost up to 90 SEED in total. No minimum balance is required to keep animals.')
+  note(host,'Tip · Keep at least 50 SEED in reserve when starting out. Clearing nine dead animals can cost up to '+(9*r.disposal.maxFee)+' SEED in total. No minimum balance is required to keep animals.')
   const nav = row(host)
   const body = element(host,'div')
   function show(s) {
@@ -457,7 +460,7 @@ export function renderRanch(host,ctx) {
     const go = (position,kind,breed)=>()=>submit(()=>planPen(ctx,s,position,kind,breed))
     const water = element(body,'article',null,'tile')
     const waterLabel=element(water,'strong')
-    const meter=quantity(water,pen.level,r.capacity)
+    const meter=quantity(water,pen.level,pen.capacity)
     const waterHint=note(water,'')
     const controls=row(water)
     const refill=button(controls,'Fill trough',go(0,'fill'),true)
@@ -466,13 +469,13 @@ export function renderRanch(host,ctx) {
     function updateTimers(frame){
       if(busy||checking||!host.contains(water))return
       now=Number(frame?.tick??r.tick)
-      const drain=pen.rate||r.evaporation
-      level=rain?r.capacity:Math.max(0,pen.level-Math.max(0,now-r.tick)*drain)
+      const drain=pen.rate||pen.evaporation
+      level=rain?pen.capacity:Math.max(0,pen.level-Math.max(0,now-r.tick)*drain)
       meter.value=level
-      waterLabel.textContent='Trough · '+Math.floor(level*1000/r.capacity)/10+'% full · '+level.toLocaleString('en-US')+' / '+r.capacity.toLocaleString('en-US')
+      waterLabel.textContent='Trough · '+Math.floor(level*1000/pen.capacity)/10+'% full · '+level.toLocaleString('en-US')+' / '+pen.capacity.toLocaleString('en-US')
       waterHint.textContent=(rain?'Rain keeps this trough full':!level?'Empty':
         (pen.rate?'Water for ':'Evaporates in ')+seconds(Math.ceil(level/drain)))+' · Bucket '+(bucket?.uses||0)+' charges'
-      const reason=rain?'Rain · Trough full':level===r.capacity?'Trough full':
+      const reason=rain?'Rain · Trough full':level>=pen.capacity?'Trough full':
         !bucket?.held?'Get a bucket at the Workshop':!bucket.uses?'Fill your bucket at the farm well':''
       refill.textContent=reason||'Fill trough'
       refill.disabled=!!reason
@@ -504,6 +507,8 @@ export function renderRanch(host,ctx) {
       const spec = r.breeds[breed], name = title(rows,5000+breed), product = title(rows,6000+breed)
       const rules=pen.rules??spec
       const meal = feedSpec(r,pen,breed,garden.climate,false), boosted = feedSpec(r,pen,breed,garden.climate,true)
+      const hungryAfter=pen.hungryAfter||dueTicks(meal.ticks,spec.hungerBps)
+      const dieAfter=pen.dieAfter||dueTicks(meal.ticks,spec.deathBps)
       const stock = garden.stock[16+meal.crop]
       const card = element(details,'div',null,'tile')
       const line = row(card)
@@ -511,11 +516,12 @@ export function renderRanch(host,ctx) {
       element(line,'strong',name+' → '+rules.units+' × '+product+' · '+seconds(meal.ticks))
       if(penDiffers(pen,spec,garden.climate))note(card,'This pen keeps its original care and production rules until empty.')
       note(card,'Each animal drinks '+(900*rules.thirst).toLocaleString('en-US')+' water units per game day.')
-      note(card,'Minimum trough level · '+waterSummary(meal,r)+' to feed'+
-        (boosted.ticks<meal.ticks?' · '+waterSummary(boosted,r)+' with Feed':'')+'. This covers three animals. They drink over time.')
+      note(card,'Minimum trough level · '+waterSummary(meal,pen)+' to feed'+
+        (boosted.ticks<meal.ticks?' · '+waterSummary(boosted,pen)+' with Feed':'')+'. This covers three animals. They drink over time.')
       note(card,'One breed per pen. Each meal costs '+meal.units+' × '+title(rows,4000+meal.crop)+
-        ' ('+stock+' in bag). Hunger starts after '+seconds(2*meal.ticks)+'. The animal dies after '+seconds(3*meal.ticks)+' without food.')
-      note(card,'A dead '+name+' keeps its spot until you pay '+(expectedDisposalFee(spec.cost)/amount(1))+' SEED to clear it.')
+        ' ('+stock+' in bag). Hunger starts after '+seconds(hungryAfter)+'. The animal dies after '+seconds(dieAfter)+' without food.')
+      const fee=expectedDisposalFee(spec.cost,r.disposal)
+      note(card,'A dead '+name+' keeps its spot until cleared. '+(fee?'Clearing costs '+fee/amount(1)+' SEED.':'No SEED fee applies.'))
       const boxes = element(details,'div',null,'grid')
       for (const p of pen.animals) {
         const box = element(boxes,'article',null,'tile')
@@ -524,7 +530,7 @@ export function renderRanch(host,ctx) {
         if(p.occupied&&!p.dead){
           const care=note(box,'')
           timers.push(()=>{
-            const until=p.lastFed+3*meal.ticks-now, hunger=p.lastFed+2*meal.ticks-now
+            const until=p.lastFed+dieAfter-now, hunger=p.lastFed+hungryAfter-now
             care.textContent=until<=0?'Checking survival…':(p.hungry||hunger<=0?'Hungry':'Hungry in '+seconds(hunger))+
               ' · Feed within '+seconds(until)+' to prevent starvation.'
             return until<=0||!p.hungry&&hunger<=0

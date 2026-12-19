@@ -5,20 +5,23 @@ import {clockFrame,clockLabels,readClock} from '../game/clock.mjs'
 import {planField,fillQuote,cropCare,cycleCareEnabled,renderField} from '../game/field.mjs'
 import {readInteraction} from '../game/world/index.mjs'
 
+const defaults={intervalBps:2500,damageBps:5000,deathBps:7500,tags:1}
 function context(){
   const account='player'
-  const bed={crop:0n,plantedAt:55n,hydratedAt:55n,clock:{duration:79200n},
+  const bed={...defaults,crop:0n,plantedAt:55n,hydratedAt:55n,clock:{duration:79200n},
     waterCost:1n,watered:false,dead:false,weatherDead:false,fertilized:false}
   const view={...bed,crop:0,used:true,mature:false}
-  const garden={unlockedPlots:1,plots:[view],capacity:43200n}
+  const garden={wellPeriod:10800n,unlockedPlots:1,plots:[view],capacity:43200n}
   const inventory={can:1n,water:3n,well:43200n,fertilizer:1n}
   const c={
+    FarmBalance:{actionWear:()=>1n},
     Homestead:{inspect:async()=>[bed,false],currentWorld:async()=>[{},inventory.weather??0n]},
     Items:{balanceOf:async(_,id)=>id===7002?inventory.can:inventory.fertilizer},
     Workshop:{usesLeft:async()=>inventory.water,wellLevel:async()=>inventory.well},
   }
   const state={playing:true,account,journey:{garden,draws:[{},{},{equipped:0n}]},weather:0,items:[1n]}
   const genesis={can:{costBps:1000,uses:3}}
+  state.rules={wear:{7002:1n,7006:1n}}
   state.gearRules={can:genesis.can,limits:{7006:100n},wateringBps:1000,fertilizerBps:1500}
   c.TalentLogic={fill:()=>[BigInt(genesis.can.costBps),3n],effectBps:id=>id===7002?1000n:1500n,durability:()=>100n}
   const ctx={account,state,c,genesis,rows:[],section:'plot',detail:{site:'farm',plot:0}}
@@ -95,8 +98,8 @@ test('day progress wraps at dawn independently of Base height and preserves the 
 })
 test('clock reads pin the equipped farm to each new block, ignoring duplicate or older heads',async()=>{
   let height=24
-  const state={blockTag:24,tick:6000n,calendar:{dayIndex:0n,dayBlock:30n},journey:{draws:[{},{},{equipped:8n}]}}
-  const session={provider:{send:async()=> '0x'+height.toString(16)},c:{Homestead:{
+  const state={speed:10,rules:{revision:1n},gearRules:{revision:1n},blockTag:24,tick:6000n,calendar:{dayIndex:0n,dayBlock:30n},journey:{draws:[{},{},{equipped:8n}]}}
+  const session={provider:{send:async()=> '0x'+height.toString(16)},c:{RoundPolicy:{speed:()=>10n},FarmBalance:{balanceRevision:()=>1n},TalentLogic:{itemRevision:()=>1n},Homestead:{
     currentWorld:async(farm,at)=>{
       assert.equal(farm,8n)
       assert.deepEqual(at,{blockTag:25})
@@ -113,10 +116,10 @@ test('clock reads pin the equipped farm to each new block, ignoring duplicate or
 })
 
 test('cycle watering uses the planted duration and rounds the three deadlines separately',()=>{
-  assert.deepEqual(cropCare(79200n),{reminder:19800n,damage:39600n,death:59400n})
-  assert.deepEqual(cropCare(79201n),{reminder:19801n,damage:39601n,death:59401n})
-  assert.deepEqual(cropCare(79202n),{reminder:19801n,damage:39601n,death:59402n})
-  assert.deepEqual(cropCare(79203n),{reminder:19801n,damage:39602n,death:59403n})
+  assert.deepEqual(cropCare(79200n,defaults),{reminder:19800n,damage:39600n,death:59400n})
+  assert.deepEqual(cropCare(79201n,defaults),{reminder:19801n,damage:39601n,death:59401n})
+  assert.deepEqual(cropCare(79202n,defaults),{reminder:19801n,damage:39601n,death:59402n})
+  assert.deepEqual(cropCare(79203n,defaults),{reminder:19801n,damage:39602n,death:59403n})
   assert.throws(()=>cropCare(0n))
 })
 
@@ -131,12 +134,12 @@ function plotUI(t,cycle=true){
   const garden=ctx.state.journey.garden
   garden.climate='plains'
   garden.stock=[1n]
-  ctx.state.rules={crops:[{baseBlocks:99000,seedCost:5,units:3,plains:8,highlands:15,water:2}]}
+  ctx.state.rules={...ctx.state.rules,crops:[{...defaults,baseBlocks:99000,seedCost:5,units:3,plains:8,highlands:15,water:2}]}
   const calls=[],reads=[]
   let onClock,refreshed=false
   ctx.onClock=fn=>{onClock=fn}
   ctx.refresh=async()=>{refreshed=true}
-  ctx.c.TalentLogic={...ctx.c.TalentLogic,ratesAt:async()=>[10000n,10000n]}
+  ctx.c.TalentLogic={...ctx.c.TalentLogic,ratesForTags:async()=>[10000n,10000n]}
   ctx.c.Homestead={
     interface:{hasFunction:s=>s===(cycle?'waterInterval(uint8,uint8)':'waterInterval(uint8)')},
     currentWorld:async()=>[{},0n],epochBlock:async()=>0n,
@@ -187,7 +190,7 @@ test('a skipped tick across a threshold still inspects the plot and confirms cro
   assert.match(await show(19799),/Water in 1s/)
   assert.match(await show(19801),/Water now/)
   assert.match(await show(39599),/Yield loss in 1s/)
-  assert.match(await show(39600),/permanently reduced.*25%.*Crop loss in 1h 6m/)
+  assert.match(await show(39600),/Drought damage recorded.*Crop loss in 1h 6m/)
   assert.equal(water().disabled,false)
   assert.match(await show(59399),/Crop loss in 1s/)
   await show(59401)
@@ -200,7 +203,7 @@ test('irrigation resets the effective gap without removing the permanent penalty
   const {show,bed,garden}=plotUI(t)
   bed.hydratedAt=garden.plots[0].hydratedAt=bed.plantedAt+40000n
   bed.droughtDamaged=true
-  assert.match(await show(40000),/permanently reduced.*Enough moisture until estimated maturity/)
+  assert.match(await show(40000),/Drought damage recorded.*Enough moisture until estimated maturity/)
 })
 
 test('rain and thunder water for free and prevent hand watering during wallet review',async()=>{
@@ -370,7 +373,7 @@ test('buy and plant uses one live seed price and rejects new terms before confir
   g.stock=[0n]
   ctx.a={Homestead:'field'}
   let demand=1
-  ctx.c.FarmBalance={cropRule:async()=>[spec,demand]}
+  ctx.c.FarmBalance={cropCare:async()=>[2500,5000,7500,1],cropRule:async()=>[spec,demand]}
   ctx.c.Farm={balanceOf:async()=>g.stock[0]}
   ctx.c.RoundPolicy={paused:async()=>false}
   ctx.c.Seed={allowance:async()=>0n,balanceOf:async()=>price}
@@ -418,4 +421,54 @@ test('a sickle still has one final point if the new life cap falls below old wea
   const quote=await harvest(ui.ctx)
   ui.ctx.c.TalentLogic.durability=()=>90n
   await assert.rejects(quote.validate(),/refresh/)
+})
+
+test('a planted crop keeps its own percentages and tags at a new live speed',async t=>{
+  const ui=plotUI(t)
+  ui.ctx.state.speed=5
+  Object.assign(ui.bed,{intervalBps:1000,damageBps:4000,deathBps:8100,tags:4n})
+  ui.ctx.c.TalentLogic.ratesForTags=(_,mask)=>{
+    assert.equal(mask,4n)
+    return [10000n,10000n]
+  }
+  assert.match(await ui.show(),/Water in 52m 48s.*Yield loss in 3h 31m 12s/)
+  assert.deepEqual(cropCare(901n,ui.bed),{reminder:91n,damage:361n,death:730n})
+})
+
+test('successive worn sickles can pay a multi-point harvest and changed wear invalidates review',async()=>{
+  const ui=context(),inventory=readyCrop(ui,{wear:99n,held:2n})
+  ui.ctx.state.rules.wear[7006]=4n
+  let cost=4n
+  ui.ctx.c.FarmBalance.actionWear=()=>cost
+  ui.ctx.c.Items.toolWear=(_,id,index)=>{
+    assert.equal(id,7006)
+    assert.equal(index,1)
+    return 96n
+  }
+  const tx=await harvest(ui.ctx)
+  assert.match(tx.summary,/4 durability across 2 sickles.*5 → 1/)
+  inventory.held=1n
+  await assert.rejects(tx.validate(),/Need 4 sickle durability/)
+  inventory.held=2n
+  cost=2n
+  await assert.rejects(tx.validate(),/Tool wear changed/)
+})
+
+test('a slower well uses the recovery period captured at the previous draw',async t=>{
+  const {ctx,garden,host}=plotUI(t)
+  ctx.section='well'
+  Object.assign(garden,{level:30n,capacity:10800n,wellPeriod:21600n})
+  ctx.state.tick=10n
+  ctx.state.speed=2
+  ctx.state.gearRules={can:{uses:3,costBps:100},bucket:{uses:2,costBps:150}}
+  ctx.state.tools=[{id:7002,held:1n,wear:0n,limit:75n,uses:2n},{id:7003,held:0n,uses:0n}]
+  let advance
+  ctx.onClock=fn=>{advance=fn}
+  renderField(host,ctx)
+  assert.match(host.all().map(n=>n.textContent).join(' '),/Ready in about 12s/)
+  const btn=host.all().find(n=>n.textContent==='Top up')
+  advance({tick:21n})
+  assert.equal(btn.disabled,true)
+  advance({tick:22n})
+  assert.equal(btn.disabled,false)
 })

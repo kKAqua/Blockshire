@@ -71,7 +71,7 @@ abstract contract Admission is Ownable2Step, ReentrancyGuard {
     /// @dev Prices use token base units. Zero disables the token, invalidating prior quotes.
     function setPrice(IERC20 token, uint256 price) external onlyOwner {
         _requireSetup();
-        if (address(token).code.length == 0 || (price != 0 && price != 1e6)) revert InvalidToken();
+        if (address(token).code.length == 0 || price > 1_000e6) revert InvalidToken();
         if (price != 0 && quotes[token].version == 0) {
             if (IERC20Metadata(address(token)).decimals() != 6) revert InvalidToken();
             if (address(paymentTokens[0]) == address(0)) paymentTokens[0] = token;
@@ -89,7 +89,20 @@ abstract contract Admission is Ownable2Step, ReentrancyGuard {
     function _requireSetup() internal view virtual;
 
     /// @notice Activation is permanent. Genesis supply is separate from activation.
-    function activate(IERC20 token, uint256 expectedPrice, uint256 expectedVersion) external nonReentrant {
+    function activate(IERC20 token, uint256 expectedPrice, uint256 expectedVersion) external {
+        _activate(token, expectedPrice, expectedVersion);
+    }
+
+    /// @notice Verify both sides of the offer. Any change rolls back payment, mint and activation.
+    function activateAtGrant(IERC20 token, uint256 expectedPrice, uint256 expectedVersion, uint256 expectedGrant)
+        external
+    {
+        if (_activate(token, expectedPrice, expectedVersion) != expectedGrant) revert StaleQuote();
+    }
+
+    function _activate(IERC20 token, uint256 expectedPrice, uint256 expectedVersion)
+        private nonReentrant returns (uint256 amount)
+    {
         checkOpen(1);
         if (active[msg.sender]) revert AlreadyActive();
 
@@ -104,7 +117,7 @@ abstract contract Admission is Ownable2Step, ReentrancyGuard {
         active[msg.sender] = true;
         activationBlock[msg.sender] = block.number;
 
-        seed.grant(msg.sender);
+        amount = seed.grant(msg.sender);
         emit Activated(msg.sender, token, quote.price, quote.version);
     }
 }

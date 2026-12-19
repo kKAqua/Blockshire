@@ -17,7 +17,7 @@ function setup() {
     reserve:30n*unit,used:1n,spent:4n*unit,groupSpent:20n*unit,budget:44n*unit,approved:false}
   const c = {
     Seed:{balanceOf:who=>who===a.BuybackTreasury?m.reserve:m.balance,allowance:()=>m.allowance},
-    Marketplace:{runner:{getBlockNumber:()=>100},status:()=>m.status,order:()=>m.order,latest:()=>m.prior,
+    Marketplace:{orderFeeBps:()=>200n,FEE_BPS:()=>m.fee??200n,runner:{getBlockNumber:()=>100},status:()=>m.status,order:()=>m.order,latest:()=>m.prior,
       orderCount:()=>1n,page:()=>[[m.order],[m.status]],quote:(id,n)=>[n*5n*unit,n*unit/10n,n*49n*unit/10n]},
     Genesis:{checkOpen:()=>{},requireService:()=>{},active:()=>true,
       assetTraits:(asset,id)=>asset===a.Wildlife?{typeId:2n,generation:1n,category:3n}:
@@ -47,7 +47,7 @@ test('listings approve the market, bind exact terms and reject stale or excessiv
   const offer=await list()
   assert.deepEqual(offer.steps,[
     {target:'Farm',method:'setApprovalForAll',args:[a.Marketplace,true]},
-    {target:'Marketplace',method:'list',args:[a.Farm,4000n,4n,15n*unit/10n,1900n]}
+    {target:'Marketplace',method:'listAtFee',args:[a.Farm,4000n,4n,15n*unit/10n,1900n,200n]}
   ])
   assert.match(offer.summary,/5.88 SEED/)
   assert.match(offer.summary,/ongoing transfer permission/)
@@ -207,4 +207,16 @@ test('new recipes name and bind the exact material cost in the wallet',async()=>
   assert.deepEqual(plan.steps[0].args,[2n,6010n,3n])
   ctx.c.Workshop.recipe=()=>[7000n,4n]
   await assert.rejects(plan.validate(),/recipe/)
+})
+
+test('the listing fee shown to a seller is bound in calldata and checked at review',async()=>{
+  const ctx=setup()
+  ctx.m.fee=759n
+  const tx=await listPlan(ctx,'Farm',4000,'4','25',1800)
+  assert.match(tx.summary,/92.41 SEED.*7.59% fee/)
+  assert.equal(tx.steps.at(-1).args[5],759n)
+  await tx.validate()
+  ctx.m.fee=0n
+  await assert.rejects(tx.validate(),/fee changed/)
+  assert.match((await listPlan(ctx,'Farm',4000,'4','25',1800)).summary,/100 SEED.*0% fee/)
 })

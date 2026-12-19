@@ -1,7 +1,8 @@
 import { allFields, flatten, specialRow, tagNames } from '../scripts/talents.mjs'
-import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates, initialPetRule, recipesFor, initialDurability, initialMaterial } from './model.mjs?v=v3rc4'
+import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates, initialPetRule, recipesFor, initialDurability, initialMaterial } from './model.mjs?v=v3rc5'
 
-import { disposalFee, cropWater } from '../scripts/economy-data.mjs?v=v3rc4'
+import { cleanupFee, tiers, worldDefaults } from './world.mjs?v=v3rc5'
+import { cropWater } from '../scripts/economy-data.mjs?v=v3rc5'
 
 export const labels = ['热带', '花卉', '寒带']
 export const tagText = (mask) => tagNames(mask, labels) || '无标签'
@@ -18,7 +19,7 @@ export const hints = [
   '仅增幅宠物的基础生长效果',
   '仅热带标签，与农场气候无关',
   '播种时锁定概率。存活且有产量才额外收获 1 份。',
-  '基础遭遇率 20%，侦察时锁定，最高 100%。不改变物种权重。',
+  '基础遭遇率由全局参数控制，侦察时锁定，最高 100%。不改变物种权重。',
   '每 900 个游戏刻仅后 450 刻加速，跨昼夜分段结算。',
   '仅花卉标签，可叠加寒带等标签。',
   '减少水壶与水桶每次成功使用的损耗，保留小数。',
@@ -46,23 +47,23 @@ const grow = (blocks, rate) => (rate ? Math.ceil((blocks * rate) / 10).toLocaleS
 const regions = ['平原', '海岸', '高地']
 const durations = (x, t) =>
   regions.map((n, i) => n + ' ' + grow(t, [x.plains, x.coast, x.highlands][i])).join(' · ')
-export function disposalFacts(breed) {
+export function disposalFacts(breed, rule=[500,2,10]) {
   return [
-    ['死亡清理费', disposalFee(breed.cost) + ' SEED / 只 · 基础购价的 5% 向下取整，最低 2、最高 10 SEED'],
+    ['死亡清理费', cleanupFee(breed.cost,rule) + ' SEED / 只 · 基础购价的 '+pct(rule[0])+' 向下取整，最低 '+rule[1]+'、最高 '+rule[2]+' SEED'],
     ['释放槽位', '死亡动物会占用槽位。向 Wildlife 精确授权所需 SEED 后，单独确认清理。'],
   ]
 }
-export function careFacts(crop) {
+export function careFacts(crop, ratios, cost=1) {
   if (fixedWaterDays(crop))
     return [['旧版供水', '常速 ' + crop.waterDays * 24 + ' 小时后减产，' + crop.waterDays * 48 + ' 小时后枯死']]
   const facts = [['有效缺水时长', '从播种或最近一次补水起算。雨天和雷雨天持续自动浇水。首次减产后本茬无法恢复满产。']]
   for (const [i, region] of climates.entries()) {
-    const care = cropCare(crop, region)
+    const care = cropCare(crop, region, ratios)
     if (!care) continue
     const parts = [['提醒', care.due], ['减产', care.damage], ['枯死', care.death]]
     facts.push([regions[i] + ' · 刻', parts.map(([key, n]) => key + ' ' + n.toLocaleString('en-US')).join(' · ')])
   }
-  facts.push(['收获与清理', '每格消耗镰刀 1 点耐久。清理死亡作物没有产出。'])
+  facts.push(['收获与清理', '每格消耗镰刀 '+cost+' 点耐久。清理死亡作物没有产出。'])
   return facts
 }
 const tierNames = ['普通', '稀有', '史诗', '传说', '神话']
@@ -94,6 +95,12 @@ export function provenance(data, s, r, live) {
   if ((r.c === 5 || r.c === 7) && s.materialCost[r.id] !== (initialMaterial[r.id] || 0)) return '已调整'
   if ((r.c === 8 || r.c === 10) && Object.keys(s.materialCost).some(n =>
     (Number(n) < 6000 ? 7001 : 7000) === Number(r.id) && s.materialCost[n] !== (initialMaterial[n] || 0))) return '已调整'
+  const {world}=worldDefaults(q)
+  const changed=key=>!same(s.world[key],world[key])
+  if ([4,5].includes(r.c)&&changed('cropCare-'+i)) return '已调整'
+  if ([6,7].includes(r.c)&&changed('animalCare-'+i)) return '已调整'
+  if ([11,12,15].includes(r.c)&&changed('actionWear-'+r.id)) return '已调整'
+  if ([13,14].includes(r.c)&&Object.keys(world).some(k=>k.startsWith('expansion-'+(r.c===14)+'-')&&changed(k))) return '已调整'
   const original =
     r.c === 4 || r.c === 5
       ? same(p.crops[i], q.crops[i]) && p.cropTags[i] === q.cropTags[i] && s.cropWater[i] === cropWater[i]
@@ -150,9 +157,9 @@ export function mechanics(s, r) {
     if (b.nightGrowth) facts.push(['生效区间', '每个游戏日第 450–899 刻，跨日按实际夜间刻数累计'])
     if (b.luckyHarvest)
       facts.push(['幸运收获', '播种锁定，存活且有产量时有 ' + pct(b.luckyHarvest) + ' 概率多收 1 份'])
-    if (b.encounter) facts.push(['遭遇概率', '20% → ' + boost(2000, b.encounter) + ' · 侦察时锁定'])
+    if (b.encounter) facts.push(['遭遇概率', pct(s.world.encounterRate[0])+' → ' + boost(s.world.encounterRate[0], b.encounter) + ' · 侦察时锁定'])
     if (b.wearReduction)
-      facts.push(['单次损耗', (10000 - b.wearReduction) / 10000 + ' 点 · 水壶和水桶各有 100 点耐久'])
+      facts.push(['单次损耗', [7002,7003].map((id,i)=>['水壶','水桶'][i]+' '+(10000-b.wearReduction)*s.world['actionWear-'+id][0]/10000+' 点').join(' · ')])
     if (b.firstWater)
       facts.push(['首次浇水', pct(p.wateringBps) + ' → ' + boost(p.wateringBps, b.firstWater) + ' 进度'])
     if (b.fertilize)
@@ -177,7 +184,7 @@ export function mechanics(s, r) {
         ['基础周期', x.baseBlocks.toLocaleString('en-US') + ' 个游戏刻'],
         ['地区周期 · 刻', durations(x, x.baseBlocks)],
         ...(fixedWaterDays(x) ? [] : [['手浇用水', '每格 ' + s.cropWater[i] + ' 份 · 每壶容量 ' + p.can.uses + ' 份']]),
-        ...careFacts(x),
+        ...careFacts(x,s.world['cropCare-'+i],s.world['actionWear-7006'][0]),
       ],
     }
   }
@@ -188,10 +195,10 @@ export function mechanics(s, r) {
       facts: [
         ['购买', x.cost + ' SEED / 只'],
         ['基础投喂', crop(x.food) + ' × ' + x.amount],
-        ['照料期限', '从入栏或上次投喂起，经过当地 2 个基础周期饥饿、3 个周期死亡。饲料加速不缩短照料期限。'],
+        ['照料期限', '从入栏或上次投喂起，经过当地 '+s.world['animalCare-'+i][0]/10000+' 个基础周期饥饿、'+s.world['animalCare-'+i][1]/10000+' 个周期死亡。饲料加速不缩短照料期限。'],
         ['水槽耗水', '每只每刻 ' + p.thirst[i] + '，雨天和雷雨天持续自动补满'],
         ['地区周期 · 刻', durations(x, x.blocks)],
-        ...disposalFacts(x),
+        ...disposalFacts(x,s.world.disposalRule),
       ],
     }
   }
@@ -252,8 +259,8 @@ export function mechanics(s, r) {
       value: (hoe ? '开拓农田' : '解锁牧栏') + ' · ' + s.durability[id] + ' 点耐久',
       facts: [
         ['拓展范围', hoe ? '默认 1 格，按顺序开拓至 9 格' : '默认 0 栏，最多 3 栏，每栏 3 个槽位'],
-        ['逐级费用 · SEED', hoe ? '550 / 900 / 1400 / 2100 / 3000 / 4200 / 5600 / 7500' : '350 / 1200 / 3200'],
-        ['每级消耗', hoe ? '5 / 10 / 15 / 20 / 25 / 30 / 40 / 55 点耐久，可跨把扣减' : '锤子 1 点耐久'],
+        ['逐级费用 · SEED', tiers(s,!hoe).map(row=>row[0]).join(' / ')],
+        ['每级消耗', tiers(s,!hoe).map(row=>row[1]).join(' / ')+' 点耐久'],
         ['工具耐久', '开拓不受减损天赋影响，耐久耗尽即销毁'],
         ['获取方式', '激活后每种可免费领取 1 次。加工铺新购按官方售价 ' + units(r.price.sale) + ' SEED / 件'],
       ],
@@ -263,8 +270,8 @@ export function mechanics(s, r) {
     return {
       value: '收获与清理 · ' + s.durability[id] + ' 点耐久',
       facts: [
-        ['收获消耗', '每收获一格扣 1 点耐久，与收获数量无关。耐久耗尽即销毁'],
-        ['死亡作物', '每清理一格死亡作物消耗镰刀 1 点耐久，没有产出'],
+        ['收获消耗', '每收获一格扣 '+s.world['actionWear-7006'][0]+' 点耐久，与收获数量无关。耐久耗尽即销毁'],
+        ['死亡作物', '每清理一格死亡作物消耗镰刀 '+s.world['actionWear-7006'][0]+' 点耐久，没有产出'],
         ['获取方式', '激活后可免费领取 1 次。加工铺新购按官方售价 ' + units(r.price.sale) + ' SEED / 件'],
       ],
     }

@@ -1,11 +1,12 @@
-import {playerAction} from './actions.mjs?v=003rc4'
+import {playerAction} from './actions.mjs?v=003rc5'
 import {BrowserProvider, Contract, getAddress, sha256} from '../ethers.min.js'
 import {verifyLive, network, check} from '../deploy-core.mjs'
-import {readOnboarding, startOperation} from '../onboarding.mjs'
-import {readBoard} from './board.mjs?v=003rc4'
-import {readFarmRules,readGearRules} from './balance.mjs?v=003rc4'
-import {readRanch} from './ranch.mjs?v=003rc4'
-import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=003rc4'
+import {readOnboarding, startOperation, enabledPrice} from '../onboarding.mjs'
+import {readBoard} from './board.mjs?v=003rc5'
+import {readFarmRules,readGearRules} from './balance.mjs?v=003rc5'
+import {validSpeed} from './clock.mjs'
+import {readRanch} from './ranch.mjs?v=003rc5'
+import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=003rc5'
 
 const chain = '0x14a34'
 const pins = {
@@ -22,7 +23,7 @@ async function load(name) {
 export async function resources() {
   check(Object.values(pins).every(hash=>/^[a-f0-9]{64}$/.test(hash)),'Ver. 003 is waiting for a verified deployment.')
   const [m,data] = await Promise.all([load('manifest.json'),load('data.json')])
-  check(m.chainId===84532 && m.speed===10 && m.tag==='ver-003-rc4' && m.receipts.length===17,'Unsupported game configuration.')
+  check(m.chainId===84532 && m.speed===10 && m.tag==='ver-003-rc5' && m.receipts.length===18 && m.addresses?.BalanceFactory,'Unsupported game configuration.')
   check(data.rows.some(row=>row.collection==='Items'&&Number(row.id)===7006&&row.category==='Sickle'),
     'The sickle catalog entry is missing. Refresh the game.')
   for (const row of data.rows) for (const key of ['image','metadata'])
@@ -32,7 +33,7 @@ export async function resources() {
 
 export function paymentPlan(payment, addresses) {
   const {claimed,balance,allowance,price}=payment
-  check(price===1000000n,'This payment method is unavailable.')
+  check(enabledPrice(price),'This payment method is unavailable.')
   check(balance>=price || !claimed,'This faucet has already been used. Try the other test token.')
   return [...(balance<price?['faucet']:[]),...(allowance<price?['authorize']:[]),'activate']
     .map(action=>startOperation({...payment,action},addresses))
@@ -71,7 +72,7 @@ async function verify(provider, m, c, abi, report) {
   }
   const getters={
     Genesis:'policy npcBoard source homestead characters houses farms treasury seed attributes engine playTime',
-    RoundFactory:'workshopFactory',RoundPolicy:'game speed gameTick',NpcBoard:'game',
+    RoundFactory:'workshopFactory',RoundPolicy:'game initialSpeed gameTick',NpcBoard:'game',
     FarmBalance:'home',TalentLogic:'home',TalentBook:'registry home controller',GenesisPlan:'game digest finalized',
     MintController:'game talents registry triggers store',OfficialStore:'game pool',BuybackTreasury:'store seed',
     TriggerRegistry:'controller',GameEngine:'attributes factory inventories',AttributeRegistry:'game talents controller inventory',
@@ -108,9 +109,13 @@ export async function loadState(c,a,account,provider,rows) {
   if(!state.playing)return state
   const pinned={blockTag:state.blockTag}
   const farm=state.journey.draws[2].equipped
-  const [tick,rules,gearRules]=await Promise.all([
-    c.Homestead.gameTick(pinned),readFarmRules(c,pinned),readGearRules(c,pinned)
+  const [tick,rules,gearRules,speed,wellPeriod]=await Promise.all([
+    c.Homestead.gameTick(pinned),readFarmRules(c,pinned),readGearRules(c,pinned),
+    c.RoundPolicy.speed(pinned),c.Workshop.wellPeriod(account,pinned)
   ])
+  state.speed=validSpeed(speed)
+  check(wellPeriod>0n,'Invalid well schedule.')
+  state.journey.garden.wellPeriod=wellPeriod
   state.rules=rules
   state.gearRules=gearRules
   for(const tool of state.tools)tool.limit=gearRules.limits[tool.id]
@@ -123,7 +128,7 @@ export async function loadState(c,a,account,provider,rows) {
   return Object.assign(state,{calendar,weather:Number(weather),ranch,items,goods,tick})
 }
 
-const txKey=who=>'bs:84532:003-rc4:tx:'+who.toLowerCase()
+const txKey=who=>'bs:84532:003-rc5:tx:'+who.toLowerCase()
 const last=new Map()
 function rememberTx(account,hash) {
   if(hash)last.set(account,hash)

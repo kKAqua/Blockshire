@@ -100,7 +100,7 @@ contract GenesisPlan {
                     || (c.plains | c.coast | c.highlands) == 0
             ) revert InvalidPlan();
             // Limit the dawn scan to the longest cycle already supported by this round.
-            if (uint256(c.baseBlocks) * _max(c.plains, c.coast, c.highlands) > 1_944_000 * 10) revert InvalidPlan();
+            if (uint256(c.baseBlocks) * _max(c.plains, c.coast, c.highlands) > 324_000 * 10) revert InvalidPlan();
             draft.crops[i] = c;
         }
         for (uint8 i; i < 11; ++i) {

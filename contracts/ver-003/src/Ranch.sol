@@ -33,7 +33,8 @@ abstract contract Ranch is ReentrancyGuard {
 
     struct AnimalSlot {
         bool occupied;
-        uint32 period; // Climate is fixed while any pen is occupied.
+        uint32 hungryAfter;
+        uint32 dieAfter;
         uint256 ready;
         uint256 lastFed;
         bool underfed;
@@ -94,7 +95,8 @@ abstract contract Ranch is ReentrancyGuard {
 
     function _price(uint8 animal) private view returns (uint256) {
         (uint16 cost,,,,,,,) = breeds(animal);
-        return cost;
+        // The maximum uint16 price scaled by one SEED fits comfortably in uint256.
+        unchecked { return uint256(cost) * 1 ether; }
     }
 
     modifier admitted() {
@@ -111,13 +113,13 @@ abstract contract Ranch is ReentrancyGuard {
     }
 
     function buyAnimalAtPrice(uint8 animal, uint256 expectedCost) external {
-        if (expectedCost != _price(animal) * 1 ether) revert InvalidAnimal();
+        if (expectedCost != _price(animal)) revert InvalidAnimal();
         _buy(animal, expectedCost);
     }
 
     /// @notice Legacy purchase at the current price. Use buyAnimalAtPrice for a protected quote.
     function buyAnimal(uint8 animal) external {
-        _buy(animal, _price(animal) * 1 ether);
+        _buy(animal, _price(animal));
     }
 
     function _buy(uint8 animal, uint256 cost) private admitted nonReentrant {
@@ -131,11 +133,11 @@ abstract contract Ranch is ReentrancyGuard {
         home.currency().safeTransferFrom(msg.sender, home.shop(), amount);
     }
 
-    /// @notice 5% of the current breed cost in whole SEED, with a 2 to 10 SEED range.
+    /// @notice Includes the current percentage, floor and cap. The player must quote the exact fee.
     function disposalFee(uint8 animal) public view returns (uint256) {
-        uint256 price = _price(animal);
-        uint256 fee = price / 20;
-        return (fee < 2 ? 2 : fee > 10 ? 10 : fee) * 1 ether;
+        (uint16 cost,,,,,,,) = breeds(animal);
+        // FarmBalance clamps this to at most a uint16 whole-SEED fee.
+        unchecked { return balance.disposal(cost) * 1 ether; }
     }
 
     function cycle(uint8 animal, uint8 region) public view returns (uint256) {
@@ -211,9 +213,10 @@ abstract contract Ranch is ReentrancyGuard {
             ++occupiedPens[msg.sender];
         }
         ++pen.count;
-        pen.animals[position].period = workshop.resize(msg.sender, slot, animal, 1, pen.count);
-        pen.animals[position].occupied = true;
-        pen.animals[position].lastFed = _tick();
+        AnimalSlot storage entry = pen.animals[position];
+        (entry.hungryAfter, entry.dieAfter) = workshop.resize(msg.sender, slot, animal, 1, pen.count);
+        entry.occupied = true;
+        entry.lastFed = _tick();
         emit PenChanged(msg.sender, slot, animal, true);
         emit AnimalSlotChanged(msg.sender, slot, position, animal, true, 0);
     }
@@ -228,8 +231,7 @@ abstract contract Ranch is ReentrancyGuard {
 
     function _hunger(AnimalSlot storage entry, uint256 tick) private view returns (bool, bool) {
         uint256 elapsed = tick - entry.lastFed;
-        uint256 period = entry.period;
-        return (elapsed >= 2 * period || entry.underfed, elapsed >= 3 * period);
+        return (elapsed >= entry.hungryAfter || entry.underfed, elapsed >= entry.dieAfter);
     }
 
     function _exit(uint8 slot, uint8 position, bool dead) private {
@@ -323,6 +325,20 @@ abstract contract Ranch is ReentrancyGuard {
             if (dead || !starved) return (lastFed, hungry, true, weather, units, dead);
         }
         return (lastFed, hungry, starved, WorldClock.Weather.Clear, 0, starved);
+    }
+
+    /// @dev A production death takes precedence even on a clear day. The workshop
+    /// passes its checkpoint tick so we do not re-read the clock for each animal.
+    function drinkUntil(address player, uint8 slot, uint8 position, uint256 tick) external view returns (uint256) {
+        Pen storage pen = _pens[player][slot];
+        AnimalSlot storage entry = pen.animals[position];
+        if (!entry.occupied) return 0;
+        if (entry.ready != 0 && entry.ready <= tick) {
+            (bool hungry,) = _hunger(entry, tick);
+            (,,bool dead) = _animalResult(player, slot, position, pen, entry, hungry);
+            if (dead) return entry.ready;
+        }
+        return entry.lastFed + entry.dieAfter;
     }
 
     function _animalResult(

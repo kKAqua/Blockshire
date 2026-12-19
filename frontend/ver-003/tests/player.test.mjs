@@ -12,7 +12,7 @@ test('player cannot fall back to older addresses and requires a verified Ver. 00
   const session=read('../game/session.mjs')
   assert.match(session,/'manifest.json': '__MANIFEST_SHA256__'/)
   assert.match(session,/'data.json': '__DATA_SHA256__'/)
-  assert.match(session,/m.chainId===84532 && m.speed===10 && m.tag==='ver-003-rc4' && m.receipts.length===17/)
+  assert.match(session,/m.chainId===84532 && m.speed===10 && m.tag==='ver-003-rc5' && m.receipts.length===18/)
   assert.doesNotMatch(session,/ver-002|qa-002|[0-9a-f]{64}/)
   const gateway=read('../../../contracts/ver-003/admin/player.html')
   assert.match(gateway,/publicRound\(await response.json\(\)\)/)
@@ -25,9 +25,13 @@ test('player cannot fall back to older addresses and requires a verified Ver. 00
 test('starter permissions are limited to the published contracts and exact test token amount',()=>{
   for(const token of ['MockUSDC','MockUSDT']){
     assert.ok(valid(token,'approve',a.Genesis,1000000n))
-    assert.ok(valid('Genesis','activate',a[token],1000000n,1n))
+    assert.ok(valid('Genesis','activateAtGrant',a[token],1000000n,1n,1000n*10n**18n))
+    assert.ok(valid('Genesis','activateAtGrant',a[token],1000000000n,1n,0n))
+    assert.ok(!valid('Genesis','activateAtGrant',a[token],0n,1n,1n))
+    assert.ok(!valid('Genesis','activateAtGrant',a[token],1000000n,1n,-1n))
+    assert.ok(!valid('Genesis','activate',a[token],1000000n,1n))
     assert.ok(!valid(token,'approve',a.Workshop,1000000n))
-    assert.ok(!valid(token,'approve',a.Genesis,1000001n))
+    assert.ok(!valid(token,'approve',a.Genesis,1000000001n))
   }
   assert.ok(!valid('Seed','approve',a.Genesis,1n))
   assert.ok(!valid('Seed','approve',a.Workshop,(1n<<256n)-1n))
@@ -51,14 +55,18 @@ test('the wallet only receives expansion, tool and rainy streak calls with valid
   assert.ok(!valid('Workshop','claimToolAt',2n,7007))
   assert.ok(!valid('Workshop','drawWater',7006))
   const unit=10n**18n
-  for(const fee of [2n*unit,7n*unit,10n*unit])assert.ok(valid('Wildlife','clearDeadAnimalAt',2,2,fee))
-  for(const args of [[0,3,2n*unit],[3,0,2n*unit],[0,0,unit],[0,0,11n*unit],[0,0,2n*unit+1n],[0,0]])
+  for(const fee of [0n,unit,2n*unit,7n*unit,10n*unit,11n*unit,65535n*unit])assert.ok(valid('Wildlife','clearDeadAnimalAt',2,2,fee))
+  for(const args of [[0,3,2n*unit],[3,0,2n*unit],[0,0,-unit],[0,0,65536n*unit],[0,0,2n*unit+1n],[0,0]])
     assert.ok(!valid('Wildlife','clearDeadAnimalAt',...args))
   assert.ok(valid('Homestead','harvest',8))
   assert.ok(!valid('Homestead','harvest',9))
   assert.ok(!valid('Workshop','drawWater',7004))
-  assert.ok(valid('Workshop','unlockPlot',1,550n))
-  assert.ok(valid('Workshop','unlockPen',0,350n))
+  assert.ok(valid('Workshop','unlockChecked',false,1,550n*unit,5n))
+  assert.ok(valid('Workshop','unlockChecked',true,0,350n*unit,1n))
+  for(const args of [[true,3,unit,1n],[false,0,unit,1n],[true,0,unit,0n],[false,1,0n,5n],[false,1,unit,10001n]])
+    assert.ok(!valid('Workshop','unlockChecked',...args))
+  assert.ok(!valid('Workshop','unlockPlot',1,550n*unit))
+  assert.ok(!valid('Workshop','unlockPen',0,350n*unit))
   assert.ok(!valid('Workshop','unlockPlot',0,550n))
   assert.ok(!valid('Workshop','unlockPlot',9,550n))
   assert.ok(!valid('Workshop','unlockPen',3,350n))
@@ -87,4 +95,18 @@ test('crafting binds a real crop or animal product and a positive material count
   assert.ok(!valid('Workshop','craftAtCost',2n,6001n,0n))
   assert.ok(!valid('Workshop','craftAtCost',2n,5000n,3n))
   assert.ok(!valid('Workshop','craftAt',2n,4000n))
+})
+
+test('quest acceptance locks displayed units and reward, never just the NPC and day',async()=>{
+  const {operation}=await import('../game/tool-actions.mjs')
+  for(const units of [1n,2n,7n]){
+    const q={day:0n,npcId:2n,units,reward:35n*10n**18n}
+    const tx=operation('accept',q)
+    assert.deepEqual(tx,{target:'NpcBoard',method:'acceptAtTerms',args:[2n,0n,units,q.reward]})
+    assert.ok(playerAction(a,tx))
+    assert.deepEqual(operation('deliver',q).args,[2n,0n])
+  }
+  assert.ok(!valid('NpcBoard','accept',2n,0n))
+  assert.ok(!valid('NpcBoard','acceptAtTerms',2n,0n,0n,1n))
+  assert.ok(!valid('NpcBoard','acceptAtTerms',2n,0n,1n))
 })

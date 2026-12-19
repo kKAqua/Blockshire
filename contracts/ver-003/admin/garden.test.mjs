@@ -15,7 +15,7 @@ const growing = {clock:{duration:100n,progress:425000n},crop:0n,plantedAt:40n,
 const empty = {...growing,clock:{duration:0n,progress:0n},plantedAt:0n,hydratedAt:0n,watered:false}
 
 function fixture() {
-  const data = {revision:1n,uses:0n,sickles:1n,wear:0n,plots:9n,pens:0n,weather:0n,bed:empty,mature:false,climate:1n,approved:0n,stock:Array(32).fill(0n),
+  const data = {revision:1n,sickleCost:1n,uses:0n,sickles:1n,wear:0n,plots:9n,pens:0n,weather:0n,bed:empty,mature:false,climate:1n,approved:0n,stock:Array(32).fill(0n),
     level:100n,capacity:100n,price:BigInt(config.crops[0].seedCost)}
   const inspected = []
   const contracts = {
@@ -33,6 +33,7 @@ function fixture() {
     },
     FarmBalance:{
       balanceRevision:()=>data.revision,
+      actionWear:(id,tag)=>{assert.equal(tag,at);return id===7006?data.sickleCost:2n},
       cropRule:(i,tag)=>{
         if (tag) assert.equal(tag,at)
         return [{...config.crops[i],seedCost:i===0?data.price:BigInt(config.crops[i].seedCost)},1n]
@@ -257,4 +258,18 @@ test('sickle is required for both harvests and lost crops, including the final p
   assert.equal((await prepare(cleanup)).method,'harvest')
   data.sickles=0n
   await assert.rejects(prepare(cleanup),/Workshop/)
+})
+
+test('sickle charge and wear preview change without substituting a stale tool quote',async()=>{
+  const {data,render,prepare}=fixture()
+  data.bed=growing
+  data.mature=true
+  data.wear=99n
+  const first=(await render()).op('harvestCrop')
+  data.sickleCost=5n
+  data.revision++
+  await assert.rejects(prepare(first),/farm rules/)
+  assert.equal((await render()).op('harvestCrop'),undefined)
+  data.sickles=2n
+  assert.match((await render()).op('harvestCrop').summary,/Uses 5 sickle durability/)
 })

@@ -42,3 +42,14 @@ test('all four contract weather codes have distinct pixel icons and only clear s
     if(w)assert.equal(weatherIcon(BigInt(w),true),icon)
   }
 })
+
+test('snow, adapted variants and drought use the scheduled rates on the selected day',async()=>{
+  const {weatherEffects}=await import('../game/forecast.mjs')
+  const c={FarmBalance:{productionRates:async(mode,day,at)=>{
+    assert.equal(day,358n)
+    assert.equal(at.blockTag,77)
+    return ({4:[7200n,325n],5:[11500n,0n],6:[5500n,0n]})[mode]
+  }}}
+  const note=await weatherEffects(c,'highlands',{weather:3,calendar:{dayIndex:358n}},77)
+  assert.match(note,/72%.*3.25%.*115%.*0%.*55%/)
+})

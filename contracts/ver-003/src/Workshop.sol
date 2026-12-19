@@ -8,6 +8,7 @@ import {IERC20, SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeE
 import {AssetRegistry, IAdmission} from "./AssetRegistry.sol";
 import {WorldClock} from "./WorldClock.sol";
 import {Homestead} from "./Homestead.sol";
+import {FarmBalance} from "./FarmBalance.sol";
 import {FarmRules} from "./FarmRules.sol";
 import {TalentLogic} from "./TalentLogic.sol";
 import {Inventory, TOOL_DURABILITY} from "./GenesisAssets.sol";
@@ -16,9 +17,7 @@ import {OfficialStore} from "./OfficialStore.sol";
 import {Traits} from "./Traits.sol";
 
 interface IWaterRanch {
-    function animalAt(address player, uint8 pen, uint8 position) external view returns (uint8, bool, uint256);
-    function animalOutcome(address player, uint8 pen, uint8 position)
-        external view returns (uint256, bool, bool, WorldClock.Weather, uint256, bool);
+    function drinkUntil(address player, uint8 slot, uint8 position, uint256 tick) external view returns (uint256);
 }
 
 /// @notice Per-player production resources. A single immutable ranch owns animal hooks.
@@ -28,8 +27,8 @@ contract Workshop is ReentrancyGuard {
 
     // Assigned only in the constructor to keep factory initcode compact.
     Homestead public home;
-    GenesisPlan public plan;
     TalentLogic private talents;
+    FarmBalance private balance;
     address public immutable ranch;
     uint256 public constant WELL_CAPACITY = FarmRules.REFILL_BLOCKS;
     uint256 public constant TROUGH_CAPACITY = FarmRules.TROUGH_CAPACITY;
@@ -43,8 +42,9 @@ contract Workshop is ReentrancyGuard {
     uint256 private constant WORKSHOP_NPC = 2;
 
     struct Well {
-        uint256 spent;
+        uint256 debt; // unit-ticks, preserving partial recovery over repeated draws
         uint256 checkpoint;
+        uint32 period;
     }
 
     struct Charge {
@@ -55,6 +55,10 @@ contract Workshop is ReentrancyGuard {
     struct Trough {
         uint256 level;
         uint256 checkpoint;
+        uint32 capacity;
+        uint16 evaporation;
+        uint32 hungryAfter;
+        uint32 dieAfter;
     }
 
     struct PenRules {
@@ -102,8 +106,8 @@ contract Workshop is ReentrancyGuard {
 
     constructor(Homestead farm, address ranch_) {
         home = farm;
-        plan = farm.plan();
         talents = farm.talentLogic();
+        balance = farm.balanceRules();
         ranch = ranch_;
     }
     modifier playing() {
@@ -164,9 +168,7 @@ contract Workshop is ReentrancyGuard {
     /// @notice Farm Goods calls once per harvested plot, including both dead and live crops.
     function spendSickle(address player) external {
         if (msg.sender != address(home.farmGoods())) revert Forbidden();
-        uint256 spent = home.items().wearTool(player, SICKLE, 1);
-        if (spent == talents.durability(SICKLE)) emit ToolBroken(player, SICKLE);
-        emit WearChanged(player, SICKLE, spent);
+        _wear(player, SICKLE, balance.actionWear(SICKLE));
     }
 
     function claimTool(uint256 id) external {
@@ -202,61 +204,73 @@ contract Workshop is ReentrancyGuard {
         return 1 + cleared[player];
     }
 
-    /// @notice Prices are immutable. A zero-based target index and an exact SEED quote
-    /// prevent a stale transaction from charging for the next, more expensive level.
-    function expansionCost(bool pen, uint8 index) public pure returns (uint256 cost, uint256 wearCost) {
-        if (pen) {
-            if (index >= 3) revert InvalidExpansion();
-            return (uint256([uint16(350), 1200, 3200][index]) * 1 ether, 1);
-        }
-        if (index == 0 || index >= 9) revert InvalidExpansion();
-        cost = uint256([uint16(550), 900, 1400, 2100, 3000, 4200, 5600, 7500][index - 1]) * 1 ether;
-        wearCost = [uint8(5), 10, 15, 20, 25, 30, 40, 55][index - 1];
+    /// @notice Read both costs together. Indices are zero-based, including the free initial plot.
+    function expansionCost(bool pen, uint8 index) public view returns (uint256 cost, uint256 wearCost) {
+        if (pen ? index >= 3 : index == 0 || index >= 9) revert InvalidExpansion();
+        return balance.expansion(pen, index);
     }
 
-    function unlockPlot(uint8 index, uint256 expectedCost) external playing nonReentrant {
-        if (index != unlockedPlots(msg.sender)) revert InvalidExpansion();
-        _expand(false, index, expectedCost);
-        cleared[msg.sender] = index;
+    /// @notice Legacy calls protect the SEED quote. New clients also lock tool wear.
+    function unlockPlot(uint8 index, uint256 expectedCost) external {
+        _unlock(false, index, expectedCost, 0);
     }
 
-    function unlockPen(uint8 index, uint256 expectedCost) external playing nonReentrant {
-        if (index != unlockedPens[msg.sender]) revert InvalidExpansion();
-        _expand(true, index, expectedCost);
-        unlockedPens[msg.sender] = index + 1;
-        // No credit for rain before construction. A rainy current day still fills it immediately.
-        _save(msg.sender, index, 0, 0, _tick());
+    function unlockPen(uint8 index, uint256 expectedCost) external {
+        _unlock(true, index, expectedCost, 0);
     }
 
-    function _expand(bool pen, uint8 index, uint256 expectedCost) private {
+    function unlockChecked(bool pen, uint8 index, uint256 expectedCost, uint256 expectedWear)
+        external
+    {
+        if (expectedWear == 0) revert InvalidExpansion();
+        _unlock(pen, index, expectedCost, expectedWear);
+    }
+
+    function _unlock(bool pen, uint8 index, uint256 expectedCost, uint256 expectedWear) private playing nonReentrant {
+        if (index != (pen ? unlockedPens[msg.sender] : unlockedPlots(msg.sender))) revert InvalidExpansion();
         IRoundAccess(address(home.admission())).checkOpen(4);
         (uint256 cost, uint256 wearCost) = expansionCost(pen, index);
-        if (cost != expectedCost) revert InvalidExpansion();
-        uint256 id = pen ? HAMMER : HOE;
-        Inventory tools = home.items();
-        uint256 beforeCount = tools.balanceOf(msg.sender, id);
-        if (beforeCount == 0) revert UnavailableTool();
-        // Expansion always uses the full number of points, independent of watering talents.
-        uint256 spent = tools.wearTool(msg.sender, id, wearCost);
-        uint256 broken = beforeCount - tools.balanceOf(msg.sender, id);
-        for (uint256 i; i < broken; ++i) emit ToolBroken(msg.sender, id);
-        emit WearChanged(msg.sender, id, spent);
+        if (cost != expectedCost || (expectedWear != 0 && wearCost != expectedWear)) revert InvalidExpansion();
+        _wear(msg.sender, pen ? HAMMER : HOE, wearCost);
         home.currency().safeTransferFrom(msg.sender, home.shop(), cost);
+        if (pen) {
+            unlockedPens[msg.sender] = index + 1;
+            // No rain credit from before construction.
+            _save(msg.sender, index, 0, 0, _tick());
+        } else cleared[msg.sender] = index;
         emit Expanded(msg.sender, pen, index, cost, wearCost);
+    }
+
+    function _wear(address player, uint256 id, uint256 cost) private {
+        Inventory tools = home.items();
+        uint256 beforeCount = tools.balanceOf(player, id);
+        if (beforeCount == 0 && id != SICKLE) revert UnavailableTool();
+        uint256 spent = tools.wearTool(player, id, cost);
+        uint256 broken = beforeCount - tools.balanceOf(player, id);
+        for (uint256 i; i < broken; ++i) emit ToolBroken(player, id);
+        emit WearChanged(player, id, spent);
     }
 
     function _tick() private view returns (uint256) {
         return home.gameTick();
     }
 
-    function wellLevel(address player) public view returns (uint256) {
-        return _wellLevel(player, _tick());
+    /// @notice The last draw locks its refill period. A new draw settles at the prior rate first.
+    function wellPeriod(address player) public view returns (uint32) {
+        uint32 period = wells[player].period;
+        return period == 0 ? balance.wellRecovery() : period;
     }
 
-    function _wellLevel(address player, uint256 tick) private view returns (uint256) {
-        Well memory w = wells[player];
-        uint256 elapsed = tick - w.checkpoint;
-        return elapsed >= w.spent ? WELL_CAPACITY : WELL_CAPACITY - w.spent + elapsed;
+    function _debt(address player, uint256 tick) private view returns (uint256 debt, uint256 period) {
+        Well storage w = wells[player];
+        period = wellPeriod(player);
+        uint256 earned = (tick - w.checkpoint) * WELL_CAPACITY;
+        debt = earned >= w.debt ? 0 : w.debt - earned;
+    }
+
+    function wellLevel(address player) public view returns (uint256) {
+        (uint256 debt, uint256 period) = _debt(player, _tick());
+        return WELL_CAPACITY - (debt + period - 1) / period;
     }
 
     /// @dev One active fill per tool type per wallet. An outgoing transfer voids
@@ -278,11 +292,12 @@ contract Workshop is ReentrancyGuard {
             revert UnavailableTool();
         }
         uint256 tick = _tick();
-        uint256 level = _wellLevel(msg.sender, tick);
+        (uint256 debt, uint256 prior) = _debt(msg.sender, tick);
         uint256 full = WELL_CAPACITY * bps / 10000;
         uint256 cost = (full * (uses - left) + uses - 1) / uses;
-        if (level < cost) revert LowWater();
-        wells[msg.sender] = Well(WELL_CAPACITY - level + cost, tick);
+        if (debt > (WELL_CAPACITY - cost) * prior) revert LowWater();
+        uint32 period = balance.wellRecovery();
+        wells[msg.sender] = Well((debt * period + prior - 1) / prior + cost * period, tick, period);
         charges[msg.sender][id] = Charge(uses, home.items().outflow(msg.sender, id));
         emit Filled(msg.sender, id, cost, uses);
     }
@@ -297,7 +312,7 @@ contract Workshop is ReentrancyGuard {
 
     function _spend(address player, uint256 id, uint256 amount) private {
         if (amount == 0 || usesLeft(player, id) < amount) revert UnavailableTool();
-        uint256 cost = talents.wear(player);
+        uint256 cost = talents.wear(player) * balance.actionWear(id);
         uint256 spent = home.items().wearTool(player, id, cost);
         Charge storage c = charges[player][id];
         if (spent == uint256(talents.durability(id)) * 10000) {
@@ -338,7 +353,7 @@ contract Workshop is ReentrancyGuard {
     function _rules(uint8 breed, uint8 region) private view returns (PenRules memory) {
         if (breed >= 11) revert InvalidAnimal();
         if (region < 1 || region > 3) revert WrongHabitat();
-        (GenesisPlan.Breed memory spec, uint16 thirst, uint8 units) = home.balanceRules().breedRule(breed);
+        (GenesisPlan.Breed memory spec, uint16 thirst, uint8 units) = balance.breedRule(breed);
         uint8 factor = region == 1 ? spec.plains : region == 2 ? spec.coast : spec.highlands;
         if (factor == 0) revert WrongHabitat();
         uint32 period = (uint32(spec.blocks) * factor + 9) / 10;
@@ -367,6 +382,15 @@ contract Workshop is ReentrancyGuard {
         );
     }
 
+    /// @notice Effective care deadlines in game ticks and water terms for this pen.
+    function penCare(address player, uint8 pen) public view returns (
+        uint32 hungryAfter, uint32 dieAfter, uint32 capacity, uint16 evaporation
+    ) {
+        Trough storage t = troughs[player][pen];
+        if (t.dieAfter != 0) return (t.hungryAfter, t.dieAfter, t.capacity, t.evaporation);
+        (capacity, evaporation) = balance.troughRule();
+    }
+
     /// @return level Remaining volume, with no rounding loss on frequent changes.
     /// @return rate Total units spent per game tick by this pen's current occupants.
     function trough(address player, uint8 pen) public view returns (uint256 level, uint256 rate) {
@@ -376,7 +400,9 @@ contract Workshop is ReentrancyGuard {
     function _trough(address player, uint8 pen, uint256 tick) private view returns (uint256 level, uint256 rate) {
         if (pen >= 3) revert InvalidPen();
         if (pen >= unlockedPens[player]) return (0, 0);
-        Trough memory t = troughs[player][pen];
+        Trough storage t = troughs[player][pen];
+        uint256 checkpoint = t.checkpoint;
+        level = t.level;
         (,,, uint256 farm,, bool equipped) = home.equipped(player);
         AssetRegistry.Climate climate;
         if (equipped) (,, climate) = home.propertyInfo(AssetRegistry.Kind.Farm, farm);
@@ -384,54 +410,47 @@ contract Workshop is ReentrancyGuard {
         rate = d.liveRate;
         if (equipped) {
             // Even the slowest drain (one animal or evaporation) bounds the weather history.
-            uint256 floor = d.thirst == 0 || d.thirst > EVAPORATION ? EVAPORATION : d.thirst;
-            uint256 dry = _dryTicks(climate, t.checkpoint, tick, floor);
+            uint256 floor = d.thirst == 0 || d.thirst > t.evaporation ? t.evaporation : d.thirst;
+            uint256 dry = _dryTicks(climate, checkpoint, tick, floor, t.capacity);
             if (dry != type(uint256).max) {
-                t.checkpoint = tick - dry;
-                t.level = TROUGH_CAPACITY;
+                checkpoint = tick - dry;
+                level = dry == 0 ? type(uint256).max : t.capacity;
             }
         }
         // The roster is constant between resize checkpoints. Each animal drinks until
         // its own death. Evaporation starts only once the final animal stops drinking.
-        uint256 last = t.checkpoint;
+        uint256 last = checkpoint;
         uint256 spent;
         for (uint8 i; i < 3; ++i) {
-            if (d.until[i] <= t.checkpoint) continue;
-            spent += (d.until[i] - t.checkpoint) * d.thirst;
+            if (d.until[i] <= checkpoint) continue;
+            spent += (d.until[i] - checkpoint) * d.thirst;
             if (d.until[i] > last) last = d.until[i];
         }
-        spent += (tick - last) * EVAPORATION;
-        level = spent >= t.level ? 0 : t.level - spent;
+        spent += (tick - last) * t.evaporation;
+        level = spent >= level ? 0 : level - spent;
+        (,,uint32 cap,) = penCare(player, pen);
+        if (level > cap) level = cap;
     }
 
     function _drinking(address player, uint8 pen, uint256 tick)
         private view returns (Drinking memory d)
     {
-        IWaterRanch animals = IWaterRanch(ranch);
-        PenRules storage rules = penRules[player][pen];
-        d.thirst = rules.thirst;
+        d.thirst = penRules[player][pen].thirst;
+        if (d.thirst == 0) return d;
         for (uint8 i; i < 3; ++i) {
-            (, bool occupied, uint256 ready) = animals.animalAt(player, pen, i);
-            if (!occupied) continue;
-            // All slots in a pen share a breed and the farm is locked while occupied.
-            (uint256 fed,,, WorldClock.Weather weather,, bool dead) = animals.animalOutcome(player, pen, i);
-            if (!dead) {
+            uint256 until = IWaterRanch(ranch).drinkUntil(player, pen, i, tick);
+            if (until > tick) {
                 d.liveRate += d.thirst;
-                d.until[i] = tick;
-            } else {
-                // Ranch reports Clear for starvation, and the production weather for
-                // earlier weather mortality. Never reroll a production outcome here.
-                d.until[i] = weather == WorldClock.Weather.Clear
-                    ? fed + 3 * uint256(rules.period)
-                    : ready;
+                until = tick;
             }
+            d.until[i] = until;
         }
     }
 
     /// @dev Rain keeps a trough full through the last tick of the day. Look back only
     /// until the last checkpoint or the time even a full trough would have emptied.
     /// Never scan an absent player's entire history. Snow is a dry day.
-    function _dryTicks(AssetRegistry.Climate climate, uint256 start, uint256 tick, uint256 drain)
+    function _dryTicks(AssetRegistry.Climate climate, uint256 start, uint256 tick, uint256 drain, uint256 cap)
         private
         view
         returns (uint256 dry)
@@ -442,7 +461,7 @@ contract Workshop is ReentrancyGuard {
             if (_raining(climate, day)) return dry;
             uint256 dawn = epoch + day * DAY;
             dry = tick - dawn;
-            if (dawn <= start || dry * drain >= TROUGH_CAPACITY) return type(uint256).max;
+            if (dawn <= start || dry * drain >= cap) return type(uint256).max;
             --day;
         }
     }
@@ -461,7 +480,11 @@ contract Workshop is ReentrancyGuard {
     }
 
     function _save(address player, uint8 pen, uint256 level, uint256 rate, uint256 tick) private {
-        troughs[player][pen] = Trough(level, tick);
+        Trough storage t = troughs[player][pen];
+        if (t.dieAfter == 0) (t.capacity, t.evaporation) = balance.troughRule();
+        if (level > t.capacity) level = t.capacity;
+        t.level = level;
+        t.checkpoint = tick;
         emit TroughChanged(player, pen, level, rate);
     }
 
@@ -469,9 +492,10 @@ contract Workshop is ReentrancyGuard {
         if (pen >= unlockedPens[msg.sender]) revert InvalidPen();
         uint256 tick = _tick();
         (uint256 level, uint256 rate) = _trough(msg.sender, pen, tick);
-        if (level == TROUGH_CAPACITY) revert LowWater();
+        (,,uint32 cap,) = penCare(msg.sender, pen);
+        if (level >= cap) revert LowWater();
         _spend(msg.sender, BUCKET, 1);
-        _save(msg.sender, pen, TROUGH_CAPACITY, rate, tick);
+        _save(msg.sender, pen, cap, rate, tick);
     }
 
     /// @dev Called before changing the roster. Arrival adds one live drinker,
@@ -479,22 +503,31 @@ contract Workshop is ReentrancyGuard {
     function resize(address player, uint8 pen, uint8 breed, int8 delta, uint8 count)
         external
         onlyRanch
-        returns (uint32 period)
+        returns (uint32 hungryAfter, uint32 dieAfter)
     {
         bool unlocked = pen < unlockedPens[player];
         if (!unlocked && home.attributes().controller() != address(0)) revert InvalidPen();
         uint256 tick = _tick();
         (uint256 level, uint256 rate) = _trough(player, pen, tick);
+        Trough storage t = troughs[player][pen];
+        PenRules storage rules = penRules[player][pen];
         if (delta > 0 && count == 1) {
             (, uint8 region) = farmOf(player);
             penRules[player][pen] = _rules(breed, region);
+            (uint32 h, uint32 d) = balance.animalCare(breed);
+            t.hungryAfter = uint32((uint256(rules.period) * h + 9999) / 10000);
+            t.dieAfter = uint32((uint256(rules.period) * d + 9999) / 10000);
+            (t.capacity, t.evaporation) = balance.troughRule();
         }
-        PenRules storage rules = penRules[player][pen];
         if (delta > 0) rate += rules.thirst;
         if (unlocked && delta < 0) rate -= rules.thirst;
+        if (count == 0) {
+            delete penRules[player][pen];
+            t.hungryAfter = 0;
+            t.dieAfter = 0;
+        }
         if (unlocked) _save(player, pen, level, rate, tick);
-        period = rules.period;
-        if (count == 0) delete penRules[player][pen];
+        return (t.hungryAfter, t.dieAfter);
     }
 
     /// @dev Require coverage for a full pen until maturity. All three slots always

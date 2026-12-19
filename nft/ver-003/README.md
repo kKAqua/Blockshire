@@ -2,7 +2,7 @@
 
 [95 款图鉴](index.json) · [场景和角色资源](manifest.json) · [合约配置](../../contracts/ver-003/config/genesis.example.json) · [运营后台](../../contracts/ver-003/admin/README.md)
 
-本目录提供 Ver. 003 RC4 的默认展示快照。种子记录单格需水量，动物记录饮水速率与基础产量。[玩法参数](../../docs/ver-003/README.md#balance)以对应游戏合约为准。已发布的外部图片或 IPFS 文件不会随参数交易自动重写。链上余额、领取次数、耐久剩余和开拓进度按玩家地址查询。每个系列单独发布和核对 BaseURI。现有 Ver. 002 的合约与图片链接保留。
+本目录提供 Ver. 003 RC5 的默认展示快照。种子记录单格需水量，动物记录饮水速率与基础产量。[玩法参数](../../docs/ver-003/README.md#balance)以对应游戏合约为准。已发布的外部图片或 IPFS 文件不会随参数交易自动重写。链上余额、领取次数、耐久剩余和开拓进度按玩家地址查询。每个系列单独发布和核对 BaseURI。现有 Ver. 002 的合约与图片链接保留。
 
 | Collection | 标准 / Standard | 文件数 / Files | 相对路径规则 / Path from collection root | 示例 / Example |
 |---|---|---:|---|---|

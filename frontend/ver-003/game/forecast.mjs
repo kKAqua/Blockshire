@@ -1,4 +1,4 @@
-import {realSeconds} from './clock.mjs'
+import {realSeconds,dayLength} from './clock.mjs'
 // Use the same game tick and pinned Base block as the HUD. The farm contract
 // resolves its own climate for each future dawn, including season transitions.
 const DAY=900n
@@ -65,11 +65,25 @@ function image(host,cls,src){
 }
 
 const notes=[
-  'Clear skies leave yields unchanged. Check the moisture on your plots.',
-  'Rain waters crops and keeps troughs full all day. It doesn’t accelerate growth. Crops that mature in rain gain 20% expected yield.',
-  'Storms water crops and keep troughs full all day. At maturity there’s a 5% risk of loss and survivors yield 30% less on average.',
-  'Snow can damage crops and livestock. The best adapted highland varieties thrive in it.'
+  'Check moisture on your plots.',
+  'Rain waters crops and keeps troughs full all day. It does not accelerate growth.',
+  'Storms water crops and keep troughs full all day.',
+  'Snow does not provide water.'
 ]
+
+// Reading by the maturity day also handles settings scheduled for tomorrow.
+export async function weatherEffects(c,climate,day,blockTag){
+  const key=day.calendar.dayIndex
+  const modes=day.weather===3&&climate==='highlands'?[4,5]:[day.weather]
+  const [ordinary,adapted,neglect]=await Promise.all([
+    c.FarmBalance.productionRates(modes[0],key,{blockTag}),
+    modes.length>1?c.FarmBalance.productionRates(modes[1],key,{blockTag}):null,
+    c.FarmBalance.productionRates(6,key,{blockTag})
+  ])
+  const line=([yieldBps,deathBps])=>Number(yieldBps)/100+'% yield for survivors · '+Number(deathBps)/100+'% loss risk.'
+  return 'At maturity · '+line(ordinary)+(adapted?' Cold-adapted · '+line(adapted):'')+
+    ' Drought or hunger leaves '+Number(neglect[0])/100+'% of that yield.'
+}
 
 export async function renderForecast(host,{state,rows,c,onClock,open}){
   const farm=state.journey.draws[2].equipped
@@ -86,7 +100,7 @@ export async function renderForecast(host,{state,rows,c,onClock,open}){
   const until=el(body,'div','forecast-until')
   const heading=el(host,'div','forecast-heading')
   el(heading,'h3','','Next 6 days')
-  el(heading,'small','','Dawn at 06:00 · ~3 min per day')
+  el(heading,'small','','Dawn at 06:00 · ~'+dayLength(state.speed)+' per day')
   const grid=el(host,'div','forecast-grid')
   const tip=el(host,'div','forecast-tip')
   tip.setAttribute('aria-live','polite')
@@ -96,14 +110,20 @@ export async function renderForecast(host,{state,rows,c,onClock,open}){
   retry.type='button'
   retry.hidden=true
   retry.onclick=()=>open('forecast')
-  function choose(day,button){
+  let pick=0
+  async function choose(day,button){
+    const id=++pick
     for(const b of grid.children)b.setAttribute('aria-pressed',String(b===button))
     stamp.textContent=(button?date(day.calendar):'Today')+' · '+conditions[day.weather]
     note.textContent=notes[day.weather]
+    try{
+      const result=await weatherEffects(c,state.journey.garden.climate,day,day.blockTag??forecastBlock)
+      if(pick===id)note.textContent+=' '+result
+    }catch{if(pick===id)note.textContent+=' Yield data unavailable.'}
   }
   function update(next){
     const {calendar:cal,weather}=next
-    const minutes=Number(cal.minuteOfDay),left=realSeconds(DAY-cal.dayBlock)
+    const minutes=Number(cal.minuteOfDay),left=realSeconds(DAY-cal.dayBlock,state.speed)
     const src=weatherIcon(weather,cal.night)
     if(icon.getAttribute('src')!==src)icon.src=src
     sky.textContent=conditions[weather]
@@ -111,7 +131,9 @@ export async function renderForecast(host,{state,rows,c,onClock,open}){
     until.textContent='Next dawn in '+two(Math.floor(left/60))+':'+two(left%60)
     frame=next
   }
+  let forecastBlock
   async function load(start){
+    forecastBlock=start.blockTag
     choose(start,null)
     retry.hidden=true
     grid.replaceChildren()

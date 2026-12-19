@@ -8,7 +8,9 @@
 
 ## Ver. 003
 
-[Ver. 003 RC4](ver-003/) 是独立测试候选版。[农牧测算](ver-003/ECONOMY.zh-CN.md) · [合约与复测](../contracts/ver-003/) · [前端](../frontend/ver-003/) · [素材](../nft/ver-003/)。本版尚未登记链上部署记录。RC4 增加分档用水、农牧配置快照与 NFT 玩法数值管理。不同版本的部署记录不能混用。
+[Ver. 003 RC5](ver-003/) 是独立测试候选版。[农牧测算](ver-003/ECONOMY.zh-CN.md) · [合约与复测](../contracts/ver-003/) · [前端](../frontend/ver-003/) · [素材](../nft/ver-003/)。本版尚未登记链上部署记录。RC5 统一 NFT 管理，开放链上经济、生产、照料和天气设置。不同版本的部署记录不能混用。
+
+[RC4 源码](https://github.com/kKAqua/Blockshire/tree/f20d0fedbcb89d315fb186c36ca423aee5ba4550) 增加分档用水和农牧配置快照。已开始的旧部署可在 [RC4 恢复页](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc4/deploy/) 继续。
 
 [RC3 源码](https://github.com/kKAqua/Blockshire/tree/f9077ebc873a7d1e0e041ea80aeff5927a07b252) 加入死亡清理规则。使用 [RC3 恢复页](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc3/deploy/) 核对旧记录。
 

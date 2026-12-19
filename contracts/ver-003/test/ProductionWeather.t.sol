@@ -207,7 +207,7 @@ contract DroughtProductionTest is FarmScenario {
         // Plains coffee uses a climate multiplier of 1.5.
         _sow(ALICE, 0, 11);
         uint256 interval = home.waterInterval(11, AssetRegistry.Climate.Plains);
-        assert(interval == 364_500 && home.waterInterval(0, AssetRegistry.Climate.Plains) == 19_800);
+        assert(interval == 60_750 && home.waterInterval(0, AssetRegistry.Climate.Plains) == 19_800);
         vm.roll(start + 2 * interval - 1);
         (Homestead.Bed memory bed,) = home.inspect(ALICE, 0);
         assert(!bed.droughtDamaged && !bed.dead);

@@ -1,4 +1,4 @@
-import {toolGauge} from './balance.mjs?v=003rc4'
+import {toolGauge} from './balance.mjs?v=003rc5'
 // A quote identifies a single zero-based step. Never approve an inferred price.
 const check=(ok,message='Expansion changed. Refresh the farm.')=>{if(!ok)throw Error(message)}
 const seed=value=>{
@@ -6,8 +6,8 @@ const seed=value=>{
   return (value/unit).toLocaleString('en-US')+(fraction?'.'+fraction:'')+' SEED'
 }
 const kinds=[
-  {id:7004,label:'Plot',name:'Hoe',max:9,read:'unlockedPlots',method:'unlockPlot'},
-  {id:7005,label:'Pen',name:'Hammer',max:3,read:'unlockedPens',method:'unlockPen'},
+  {id:7004,label:'Plot',name:'Hoe',max:9,read:'unlockedPlots'},
+  {id:7005,label:'Pen',name:'Hammer',max:3,read:'unlockedPens'},
 ]
 function kind(pen,index){
   const k=kinds[Number(pen)]
@@ -55,8 +55,8 @@ export async function planExpansion(ctx,shown){
   await validate()
   const steps=[]
   if(shown.approve)steps.push({target:'Seed',method:'approve',args:[ctx.a.Workshop,shown.cost]})
-  steps.push({target:'Workshop',method:k.method,args:[index,shown.cost]})
-  const hammer=shown.available===shown.wearCost?'break one hammer':'use '+shown.wearCost+' hammer durability'
+  steps.push({target:'Workshop',method:'unlockChecked',args:[pen,index,shown.cost,shown.wearCost]})
+  const hammer=shown.count===1&&shown.available===shown.wearCost?'break one hammer':'use '+shown.wearCost+' hammer durability'
   const summary='Spend '+seed(shown.cost)+' and '+(pen?hammer+' to open three animal spots.':
     'use '+shown.wearCost+' durability across '+shown.count+' hoe'+(shown.count===1?'':'s')+' to open one plot.')
   return {title,summary,steps,validate}
@@ -89,7 +89,7 @@ export async function renderExpansion(host,ctx,pen,index){
     if(!live())return
     status.textContent='You have '+seed(q.balance)+' · '+q.held+' × '+k.name
     el('strong',seed(q.cost)+' + '+q.wearCost+(pen?' hammer durability':' hoe durability'))
-    if(pen&&q.held)el('small',q.available===q.wearCost?'This will break one hammer.':q.available+' hammer durability left.','muted')
+    if(pen&&q.held)el('small',q.count===1&&q.available===q.wearCost?'This will break one hammer.':q.available+' hammer durability left.','muted')
     if(!pen&&q.held)el('small',q.available+' durability on the first '+q.count+' hoe'+(q.count===1?'':'s')+'.','muted')
     if(q.reason)el('p',q.reason,'warn')
     else{

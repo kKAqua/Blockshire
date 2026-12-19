@@ -76,6 +76,7 @@ const economy = solidity('Economy')
 const shop = solidity('OfficialStore')
 const assets = solidity('GenesisAssets')
 const workshop = solidity('Workshop')
+const balance = solidity('FarmBalance')
 const board = solidity('NpcBoard')
 const requireIncludes = (source, fragment) => assert.ok(source.includes(fragment), 'Check default ' + fragment)
 for (const key of ['crops', 'breeds', 'thirst', 'can', 'bucket', 'feedBps', 'fertilizerBps', 'wateringBps']) {
@@ -91,7 +92,14 @@ assert.equal(Math.min(...thirst), thirst[5]) // Bees
 assert.equal(Math.max(...thirst), thirst[1]) // Cows
 assert.equal(thirst[1], thirst[7]) // Buffalo
 assert.ok(thirst.every(rate => rate >= evaporation))
-requireIncludes(workshop, 'EVAPORATION=' + evaporation)
+requireIncludes(balance, 'evaporation=' + evaporation)
+requireIncludes(balance, 'wellRecovery=FarmRules.REFILL_BLOCKS')
+requireIncludes(balance, 'volume=FarmRules.TROUGH_CAPACITY')
+requireIncludes(balance, 'return(2500,5000,7500,plan.cropTags(id))')
+requireIncludes(balance, 'return(20000,30000)')
+requireIncludes(balance, 'starterGrant=' + grant + 'ether')
+requireIncludes(board, 'questScale=10000')
+requireIncludes(solidity('Marketplace'), 'FEE_BPS=200')
 requireIncludes(solidity('FarmBalance'), 'DEFAULT_WATER=hex"' + Buffer.from(cropWater).toString('hex') + '"')
 assert.equal(10000 - config.wateringBps, 9000)
 assert.equal(config.feedBps, 2000)
@@ -106,21 +114,26 @@ const categories = solidity('Traits').match(/enumCategory\{([^}]+)\}/)[1].split(
 assert.equal(categories[sickle.category], 'Sickle')
 requireIncludes(assets, 'SICKLE_DURABILITY=' + sickle.durability)
 requireIncludes(workshop, 'SICKLE=' + sickle.id)
-requireIncludes(workshop, 'wearTool(player,SICKLE,1)')
+requireIncludes(workshop, '_wear(player,SICKLE,balance.actionWear(SICKLE))')
+requireIncludes(workshop, 'tools.wearTool(player,id,cost)')
+requireIncludes(balance, 'if(points==0)points=1')
 // Check the zero-yield path before Inventory's early return, and that only
 // an explicit disposal pays the original quoted fee to the active shop pool.
 const ranch = solidity('Ranch')
 const home = solidity('Homestead')
 requireIncludes(home, '}farmGoods.issue(msg.sender,4000+uint256(bed.crop),units,Inventory.Route.Harvest)')
 requireIncludes(assets, '.spendSickle(player);}if(amount==0)return')
-requireIncludes(ranch, 'price=_price(animal)')
-requireIncludes(ranch, 'fee=price/20')
-requireIncludes(ranch, '(fee<2?2:fee>10?10:fee)*1ether')
+requireIncludes(ranch, 'balance.disposal(cost)*1ether')
+requireIncludes(balance, 'disposalBps=500')
+requireIncludes(balance, 'lowerFee=2')
+requireIncludes(balance, 'upperFee=10')
+requireIncludes(balance, 'fee=price*disposalBps/10000')
+requireIncludes(balance, 'fee<lowerFee?lowerFee:fee>upperFee?upperFee:fee')
 requireIncludes(ranch, 'if(expectedFee!=disposalFee(animal))revertInvalidAnimal();_pay(expectedFee)')
 requireIncludes(ranch, 'safeTransferFrom(msg.sender,home.shop(),amount)')
 requireIncludes(home, 'IProceeds(store).pool()')
 assert.equal(ranch.split('_exit(slot,position,true)').length - 1, 1)
-for (const row of [plots, wear, pens]) requireIncludes(workshop, '[' + row + ']')
+for (const row of [plots, wear, pens]) requireIncludes(balance, '[' + row + ']')
 requireIncludes(assets, '_mint(pool,' + initial + 'ether)')
 requireIncludes(assets, 'STARTER_GRANT=' + grant + 'ether')
 requireIncludes(solidity('FarmRules'), 'REFILL_BLOCKS=' + well)
@@ -240,12 +253,15 @@ for (const [id, a, b] of [[7000, 6000, 6001], [7001, 4000, 4004]]) {
   requireIncludes(itemRules, 'materialCost[' + b + ']=1')
   deliverables.set(id, Math.min(2 * deliverables.get(a), deliverables.get(b)))
 }
-const jobs = [...board.matchAll(/return\(([467]00\d),(\d+),(\d+)\)/g)]
+const jobs = [...board.matchAll(/if\(item==([467]00\d)\)return\((\d+),(\d+)\)/g)]
 assert.equal(jobs.length, 8)
-requireIncludes(board, 'difficulty*t.units*(ticket>=11?2:1)')
-for (const [j, [, id, units, weight]] of jobs.entries()) {
+requireIncludes(board, 'if(item==0)return(3,12)')
+requireIncludes(board, '[0,0,0,0,4000,4000,4000,6000,6000,7001,7001,7000,4001,4002,6001,4004][ticket]')
+requireIncludes(board, 't.reward=uint256(base)*1ether')
+requireIncludes(board, 't.reward=t.reward*questScale/10000')
+for (const [, id, units, base] of jobs) {
   const value = deliverables.get(Number(id)) * Number(units)
-  const reward = Number(weight) * Number(units) * (j >= 3 ? 2 : 1)
+  const reward = Number(base)
   assert.ok(reward > value && reward + 0.99 < 2 * value, 'Task imbalance ' + id)
 }
 const totalBudget = limits[5].dailyCategoryBudget + limits[7].dailyCategoryBudget
@@ -344,7 +360,7 @@ function table(columns, rows) {
   const line = row => '| ' + row.join(' | ') + ' |'
   return [line(columns), line(columns.map(() => '---')), ...rows.map(line)].join('\n')
 }
-const report = `# BlockShire Ver. 003 RC4 农牧经济测算
+const report = `# BlockShire Ver. 003 RC5 农牧经济测算
 
 适用于默认测试服配置。所有价格以游戏内 SEED 计，时间以游戏日计。10× 时钟按区块时间戳每秒推进 5 刻，900 刻为 1 天，约合 3 分钟。收益表按当地基础周期测算，未计人物、房屋、宠物、首浇和加速道具。供水表另列现实分秒与首浇后的压力测试。
 
@@ -438,7 +454,7 @@ ${table(['动物', '每只日耗', '满栏日耗', '满槽续航（分:秒）', 
 
 ## 复算
 
-在 contracts/ver-003 下运行 \`node scripts/economy.mjs --check\` 校验双份默认配置、价格、任务、扩建、供水、清理费及本表。调整默认值后运行 \`node scripts/economy.mjs --write\` 更新报告。只依赖 Node.js，不连接钱包。部署后管理员调整品种、价格、预算或角色加成时，应按线上实际条件重新测算。
+在 contracts/ver-003 下运行 \`node scripts/economy.mjs --check\` 校验双份默认配置、价格、任务、扩建、供水、清理费及本表。调整默认值后运行 \`node scripts/economy.mjs --write\` 更新报告。只依赖 Node.js，不连接钱包。本表只描述初始状态。管理员调整生产、资源、天气、奖励、倍率或价格后，应按链上实际条件重新测算。
 `
 const dir = new URL('../../../docs/ver-003/', import.meta.url)
 const dest = new URL('ECONOMY.zh-CN.md', dir)

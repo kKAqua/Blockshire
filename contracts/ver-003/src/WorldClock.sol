@@ -3,13 +3,15 @@ pragma solidity 0.8.30;
 
 import {Equipment} from "./Equipment.sol";
 import {IPlayTime} from "./GameTime.sol";
+import {FarmBalance} from "./FarmBalance.sol";
 
-/// @notice The sole on-chain calendar for one round. No oracle or mutable clock.
+/// @notice The sole on-chain calendar for one world.
 /// @dev Calendar heights and legacy block-named fields are expressed in game ticks.
 abstract contract WorldClock is Equipment {
     uint32 public constant BLOCKS_PER_DAY = 900;
     uint32 public constant BLOCKS_PER_HALF_DAY = 450;
     uint256 public epochBlock;
+    FarmBalance public balanceRules;
 
     constructor() {
         epochBlock = gameTick();
@@ -49,43 +51,36 @@ abstract contract WorldClock is Equipment {
 
     function calendarAt(uint256 height) public view returns (Calendar memory c) {
         if (height < epochBlock) revert BeforeEpoch();
-        uint256 elapsed = height - epochBlock;
-        c.dayIndex = elapsed / BLOCKS_PER_DAY;
-        c.year = c.dayIndex / 360 + 1;
-        uint256 day = c.dayIndex % 360;
-        c.dayOfYear = uint16(day + 1);
-        c.season = Season(day / 90);
-        c.dayOfSeason = uint8(day % 90 + 1);
-        c.dayBlock = uint16(elapsed % BLOCKS_PER_DAY);
-        c.night = c.dayBlock >= BLOCKS_PER_HALF_DAY;
-        c.phase = uint8(c.dayBlock / 75);
-        c.minuteOfDay = uint16((360 + uint256(c.dayBlock) * 1440 / BLOCKS_PER_DAY) % 1440);
+        // The guard bounds the subtraction. Calendar fields use remainders
+        // below 900 and year is bounded by height / 324000 + 1.
+        unchecked {
+            uint256 elapsed = height - epochBlock;
+            c.dayIndex = elapsed / BLOCKS_PER_DAY;
+            c.year = c.dayIndex / 360 + 1;
+            uint256 day = c.dayIndex % 360;
+            c.dayOfYear = uint16(day + 1);
+            c.season = Season(day / 90);
+            c.dayOfSeason = uint8(day % 90 + 1);
+            c.dayBlock = uint16(elapsed % BLOCKS_PER_DAY);
+            c.night = c.dayBlock >= BLOCKS_PER_HALF_DAY;
+            c.phase = uint8(c.dayBlock / 75);
+            c.minuteOfDay = uint16((360 + uint256(c.dayBlock) * 1440 / BLOCKS_PER_DAY) % 1440);
+        }
     }
 
     /// @notice Percent weights for mutually exclusive weather. Climate IDs are the registry values.
     function weatherWeights(Climate climate, Season season)
         public
-        pure
+        view
         returns (uint8 clear, uint8 rain, uint8 thunder, uint8 snow)
     {
-        if (climate == Climate.None) revert InvalidClimate();
-        rain = 20;
-        if (season == Season.Summer && climate != Climate.Highlands) thunder = 10;
-        if (climate == Climate.Highlands) snow = 30;
-        else if (climate == Climate.Plains && season == Season.Winter) snow = 25;
-        clear = 100 - rain - thunder - snow;
+        return balanceRules.currentWeights(uint8(climate), uint8(season));
     }
 
-    /// @dev Deterministic, public calendar weather, not a source of random prizes.
-    /// All farms of one climate share a daily forecast; switching wallets cannot reroll it.
+    /// @notice Historical weather is immutable. Forecasts from tomorrow onward
+    /// include pending changes, shared by all farms in the same climate.
     function weatherForDay(Climate climate, uint256 dayIndex) public view virtual returns (Weather) {
-        Season season = Season(dayIndex % 360 / 90);
-        (, uint8 rain, uint8 thunder, uint8 snow) = weatherWeights(climate, season);
-        uint256 draw = uint256(keccak256(abi.encode(address(this), block.chainid, climate, dayIndex))) % 100;
-        if (draw < rain) return Weather.Rain;
-        if (draw < uint256(rain) + thunder) return Weather.Thunderstorm;
-        if (draw < uint256(rain) + thunder + snow) return Weather.Snow;
-        return Weather.Clear;
+        return Weather(balanceRules.weatherAt(uint8(climate), dayIndex));
     }
 
     function worldAt(uint256 farmId, uint256 height)
@@ -119,26 +114,11 @@ abstract contract WorldClock is Equipment {
         bool neglected
     ) public view virtual returns (Weather weather, uint256 units, bool dead) {
         if (finish < epochBlock) revert BeforeEpoch();
-        weather = weatherForDay(climate, (finish - epochBlock) / BLOCKS_PER_DAY);
-        uint256 rate = 10_000;
-        uint256 deathBps;
-        if (weather == Weather.Rain) {
-            rate = 12_000;
-        } else if (weather == Weather.Thunderstorm) {
-            rate = 7_000;
-            deathBps = 500;
-        } else if (weather == Weather.Snow) {
-            if (climate == Climate.Highlands && suitability == 8) {
-                rate = 12_000;
-            } else {
-                rate = climate == Climate.Plains ? 6_000 : 7_500;
-                deathBps = climate == Climate.Plains ? 800 : 300;
-            }
-        }
-        if (uint256(keccak256(abi.encode(key, uint8(0)))) % 10_000 < deathBps) return (weather, 0, true);
-        if (neglected) rate = rate * 75 / 100;
-        uint256 scaled = baseUnits * rate;
-        units = scaled / 10_000;
-        if (uint256(keccak256(abi.encode(key, uint8(1)))) % 10_000 < scaled % 10_000) ++units;
+        uint256 day;
+        unchecked { day = (finish - epochBlock) / BLOCKS_PER_DAY; }
+        weather = weatherForDay(climate, day);
+        (units, dead) = balanceRules.weatherOutcome(
+            uint8(climate), suitability, uint8(weather), day, key, baseUnits, neglected
+        );
     }
 }

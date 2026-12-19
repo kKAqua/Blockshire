@@ -38,7 +38,7 @@ export function checkedDigest(kit, genesis){
   return genesisInput(kit.artifacts.GenesisPlan.abi,genesis,releaseTag).genesisDigest
 }
 export function bindPlan(kit, account, preset, speed) {
-  check(roundSpeed(speed)===10, '本轮锁定 10×，每个游戏日约 3 分钟')
+  check(roundSpeed(speed)===10, '本轮初始倍率为 10×，每个游戏日约 3 分钟')
   const deployer=getAddress(account)
   check(deployer!==ZeroAddress,'不能使用零地址')
   check(['dashboard','original','toolbox','resume'].includes(preset),'未知配置')

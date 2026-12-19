@@ -1,4 +1,4 @@
-# BlockShire · Ver. 003 RC4
+# BlockShire · Ver. 003 RC5
 
 本候选版用于 Base Sepolia（84532）新一轮独立实测。默认 10×。Ver. 001、Ver. 002 继续使用原合约，旧资产、激活和抽取进度不自动迁入。发布源码或静态管理台都不会发起链上交易。
 
@@ -9,7 +9,7 @@
 | 功能 | 实现 | 关键约束 |
 | --- | --- | --- |
 | 创世与准入 | [Genesis](src/Genesis.sol)、[Admission](src/Admission.sol)、[AttributeRegistry](src/AttributeRegistry.sol) | 普通账户三类各限一次，当前合约所有者可重复真实抽取，不能超出库存。 |
-| 时间和天气 | [RoundPolicy](src/RoundPolicy.sol)、[WorldClock](src/WorldClock.sol) | 上线时锁定倍率，游戏日和 UTC 日独立。 |
+| 时间和天气 | [RoundPolicy](src/RoundPolicy.sol)、[WorldClock](src/WorldClock.sol) | 倍率可调，保留已过游戏刻，游戏日和 UTC 日独立。 |
 | 农作物 | [Homestead](src/Homestead.sol)、[GenesisPlan](src/GenesisPlan.sol) | 依据地区周期和逐日天气结算，播种时检查已开拓数量。收获和清理死株各扣 1 点镰刀耐久，清理死株无产出。 |
 | 动物 | [Ranch](src/Ranch.sol)、[Wildlife](src/Wildlife.sol) | 保存入栏时的基础周期。喂食、收取和饥饿按位置独立记录。 |
 | 开拓与道具 | [Workshop](src/Workshop.sol)、[GenesisAssets](src/GenesisAssets.sol) | 费用与扣耐久在同一交易里完成，越级、报价过期或支付失败全部回滚。 |
@@ -48,7 +48,7 @@ node scripts/public-kit.mjs
 [部署、恢复和本地复测手册](ROUNDS.md)
 
 1. 从部署者钱包进入 [Ver. 003 测试部署页](https://kkaqua.github.io/Blockshire/ver-003/deploy/)，确认网络、账户和配置摘要。只使用测试 ETH。不要向他人发送私钥、助记词或签名。
-2. 检查随机数预算、费用上限和模拟结果。普通钱包执行 17 笔交易。支持并已启用原子批量调用的钱包可合并 4 组操作，完整部署提交 11 次请求。实际提示次数由钱包决定。
+2. 检查随机数预算、费用上限和模拟结果。普通钱包执行 18 笔交易。支持并已启用原子批量调用的钱包可合并 4 组操作，完整部署提交 12 次请求。实际提示次数由钱包决定。
 3. 每项操作均有验收记录。中断时保留进度文件，用原钱包核对成功收据与仍在处理的批次。未确认结果前不要重复拨款。
-4. 完成后保存公开部署记录和 ABI。核对 36 个地址、部署代码、17 项操作、初始回购拨款和 10× 时钟。将匹配文件放到仓库的 `deployments/84532/ver-003-rc4/`，重新构建。管理台构建脚本核对版本和 ABI，给玩家端写入部署记录与数据摘要。
+4. 完成后保存公开部署记录和 ABI。核对 37 个地址、部署代码、18 项操作、初始回购拨款和 10× 初始倍率。将匹配文件放到仓库的 `deployments/84532/ver-003-rc5/`，重新构建。管理台构建脚本核对版本和 ABI，给玩家端写入部署记录与数据摘要。
 5. 发布新目录并用新钱包实测。已发布版本的入口和凭据不改变。测试币不代表真实美元资产，测试网演练不等同于主网审计。

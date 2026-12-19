@@ -9,6 +9,7 @@ const rows=[['Farm',5000,'Chicken'],['Farm',6000,'Egg'],['Farm',4000,'Wheat'],['
   .map(([collection,id,name])=>({collection,id:String(id),name,image:'./'+id+'.png'}))
 const genesis={breeds:[{cost:20,blocks:300,food:0,amount:1,plains:8,coast:8,highlands:10,units:1,thirst:3}],
   feedBps:2000,bucket:{costBps:2000}}
+const defaults={bps:500,minFee:2,maxFee:10}
 const blank=()=>({stage:0n,species:0n,request:0n,deadline:0n,attempts:0n,chance:0n})
 const status=()=>({lastFed:10n,hungry:false,dead:false,units:0n,resolved:false})
 const initial=()=>({
@@ -20,9 +21,9 @@ async function fixture(changes={}) {
   const calls=[]
   const contract=(methods)=>Object.fromEntries(Object.entries(methods).map(([name,fn])=>
     [name,async (...args)=>{calls.push({name,args});return fn(...args)}]))
-  const rule={...genesis.breeds[0],...m.rule}
+  const rule={hungerBps:20000,deathBps:30000,...genesis.breeds[0],...m.rule}
   const c={
-    FarmBalance:contract({breedRule:()=>[rule,BigInt(rule.thirst),BigInt(rule.units)]}),
+    FarmBalance:contract({actionWear:()=>m.wear??1n,animalCare:()=>[rule.hungerBps,rule.deathBps],breedRule:()=>[rule,BigInt(rule.thirst),BigInt(rule.units)]}),
     Wildlife:contract({
       cycle:(breed,region)=>{assert.equal(breed,0);assert.equal(region,1);return 240n},
       occupiedPens:()=>m.animal?1n:0n,
@@ -42,6 +43,7 @@ async function fixture(changes={}) {
       visitMeal:()=>[m.meal??{crop:0n,units:5n,extra:0n,extraUnits:0n},m.chance??8000n]}),
     TalentLogic:contract({encounterBps:()=>2000n,effectBps:()=>m.bonus??2000n}),
     Workshop:contract({
+      penCare:(_,s)=>m.animal&&s===1?m.care??[480n,720n,1036800n,42n]:[0n,0n,1036800n,42n],
       penRules:()=>m.penRules??[240n,3n,0n,1n,8n,1n],
       EVAPORATION:()=>42n,TROUGH_CAPACITY:()=>1036800n,usesLeft:()=>m.charges,wellLevel:()=>42000n,
       trough:(_,s)=>[m.water,m.animal&&s===1&&!m.status.dead?3n:0n]}),
@@ -49,7 +51,7 @@ async function fixture(changes={}) {
     RoundRandomness:contract({vrfId:()=>77n,requests:()=>({consumer:a.Wildlife,state:2n,localId:m.visit.request})}),
   }
   const garden={unlockedPens:m.pens??3,climate:'plains',level:42000n,capacity:43200n,stock:Array(32).fill(m.food)}
-  const state={account,gearRules:{feedBps:2000},rules:{breeds:[{...rule}]},playing:true,journey:{garden,draws:[{},{},{equipped:0n}]},weather:m.weather??0,tools:[{id:7003,held:1n,uses:m.charges}],balance:m.balance}
+  const state={account,gearRules:{feedBps:2000},rules:{wear:{7003:m.wear??1n},breeds:[{...rule}],disposal:m.disposal??defaults},playing:true,journey:{garden,draws:[{},{},{equipped:0n}]},weather:m.weather??0,tools:[{id:7003,held:1n,uses:m.charges}],balance:m.balance}
   const at={blockTag:44}
   const ctx={state,account,a,c,rows,genesis,at,m,calls,rule}
   state.ranch=await readRanch(ctx)
@@ -208,7 +210,7 @@ const loss=()=>({...status(),dead:true,resolved:true})
 const clear=ctx=>planPen(ctx,1,2,'clear')
 test('the disposal fee is 5% rounded down to whole SEED, bounded by 2 and 10',()=>{
   for(const [price,fee] of [[5,2],[45,2],[59,2],[60,3],[199,9],[200,10],[999,10]]){
-    assert.equal(expectedDisposalFee(price),BigInt(fee)*unit)
+    assert.equal(expectedDisposalFee(price,defaults),BigInt(fee)*unit)
   }
   assert.throws(()=>expectedDisposalFee(0))
 })
@@ -343,4 +345,30 @@ test('visitor arrival meal, effective chance, attempts and both ingredients surv
   ctx.m.chance=6000n
   ctx.m.visit.attempts=1n
   await assert.rejects(tx.validate(),/encounter changed/)
+})
+
+test('current removal fees apply to old pens, while historical thirst and feeding clocks remain intact',async()=>{
+  const ctx=await fixture({animal:true,status:loss(),care:[420n,620n,250000n,12n],
+    disposal:{bps:1500,minFee:0,maxFee:100},fee:3n*unit})
+  const pen=ctx.state.ranch.pens[1]
+  assert.deepEqual([pen.hungryAfter,pen.dieAfter,pen.capacity,pen.evaporation],[420,620,250000,12])
+  const tx=await clear(ctx)
+  assert.equal(tx.steps.at(-1).args[2],3n*unit)
+  ctx.m.fee=0n
+  await assert.rejects(tx.validate(),/quote changed/)
+  const free=await fixture({animal:true,status:loss(),disposal:{bps:0,minFee:0,maxFee:0},fee:0n})
+  assert.deepEqual((await clear(free)).steps,[{target:'Wildlife',method:'clearDeadAnimalAt',args:[1,2,0n]}])
+})
+
+test('rechecking a bucket action rejects changed durability costs before signing',async()=>{
+  const ctx=await fixture({charges:1n,wear:3n})
+  const tx=await planPen(ctx,0,0,'fill')
+  assert.match(tx.summary,/Base wear · 3 durability/)
+  ctx.m.wear=4n
+  await assert.rejects(tx.validate(),/Tool wear changed/)
+})
+
+test('two consecutive percentages can round to the same care deadline',async()=>{
+  const ctx=await fixture({animal:true,care:[1351n,1351n,400000n,8n]})
+  assert.equal(ctx.state.ranch.pens[1].dieAfter,1351)
 })

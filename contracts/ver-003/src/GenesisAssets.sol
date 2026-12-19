@@ -31,6 +31,16 @@ abstract contract GenesisIssued {
     }
 }
 
+interface IRewardWorld {
+    function homestead() external view returns (IRewardHome);
+}
+interface IRewardHome {
+    function balanceRules() external view returns (IRewardRates);
+}
+interface IRewardRates {
+    function starterGrant() external view returns (uint256);
+}
+
 contract Seed is ERC20, Tavern {
     GenesisPlan public immutable plan;
     error NotIssuer();
@@ -46,9 +56,11 @@ contract Seed is ERC20, Tavern {
         _mint(pool, 160_000 ether);
     }
 
-    function grant(address player) external {
+    function grant(address player) external returns (uint256 amount) {
         if (msg.sender != issuer) revert NotIssuer();
-        _mint(player, STARTER_GRANT);
+        IRewardHome farm = IRewardWorld(issuer).homestead();
+        amount = address(farm) == address(0) ? STARTER_GRANT : farm.balanceRules().starterGrant();
+        _mint(player, amount);
     }
 
     function rewardQuest(address player, uint256 amount) external {

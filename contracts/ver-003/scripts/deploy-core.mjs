@@ -1,9 +1,10 @@
 import { Contract, ContractFactory, Interface, keccak256, ZeroAddress } from 'ethers'
 
-export const releaseTag = 'ver-003-rc4'
-// The wallet creates only these seven contracts. All other linked modules
+export const releaseTag = 'ver-003-rc5'
+// The wallet creates only these eight contracts. All other linked modules
 // are reached through their public interfaces, including the existing wrapper.
 export const publicCreations = Object.freeze({
+  BalanceFactory:['src/FarmBalance.sol','BalanceFactory'],
   RoundFactory:['src/Launch.sol','LaunchFactory'],
   RoundRandomness:['src/testnet/RoundRandomness.sol','RoundRandomness'],
   Genesis:['src/Genesis.sol','Genesis'],
@@ -16,11 +17,11 @@ export function deploymentCode(artifacts,tag) {
   return Object.fromEntries(Object.entries(artifacts).map(([name,artifact])=>
     [name,tag===releaseTag && !Object.hasOwn(publicCreations,name)?'0x':artifact.bytecode.object]))
 }
-export const previousTags = Object.freeze(['ver-003-rc3','ver-003-rc2','ver-003-rc1'])
+export const previousTags = Object.freeze(['ver-003-rc4','ver-003-rc3','ver-003-rc2','ver-003-rc1'])
 export function checkDeploymentTag(tag) {
   if(previousTags.includes(tag)) {
     const edition=tag.slice(-3).toUpperCase()
-    throw Error(edition+' 进度只能在 '+edition+' 续部署页核对。请勿在 RC4 重发原交易。')
+    throw Error(edition+' 进度只能在 '+edition+' 续部署页核对。请勿在 RC5 重发原交易。')
   }
 }
 export function checkReleaseInterface(tag,modules) {
@@ -29,12 +30,48 @@ export function checkReleaseInterface(tag,modules) {
   // Check the signed argument order and read shapes before a wallet is used.
   // Browser data contains ABI arrays, the CLI passes compiler artifacts.
   const types=args=>args?.map(p=>(p.type==='tuple'||p.baseType==='tuple')?'('+types(p.components)+')':p.type).join(',')
-  function requireMethod(name,method,inputs,outputs='') {
+  function requireMethod(name,method,inputs,outputs='',mutability=outputs?'view':'nonpayable') {
     const abi=modules[name]?.abi ?? modules[name]
-    const mutability=outputs?'view':'nonpayable'
     const valid=abi?.some(e=>e.type==='function' && e.name===method &&
       e.stateMutability===mutability && types(e.inputs)===inputs && types(e.outputs)===outputs)
-    check(valid,'RC4 缺少或不兼容的接口 '+name+'.'+method+'，请重新构建部署包。')
+    check(valid,'RC5 缺少或不兼容的接口 '+name+'.'+method+'，请重新构建部署包。')
+  }
+  requireMethod('Genesis','activateAtGrant','address,uint256,uint256,uint256')
+  requireMethod('TalentLogic','ratesForTags','address,uint8,uint64','uint256,uint256')
+  requireMethod('Workshop','wellPeriod','address','uint32')
+  requireMethod('BalanceFactory','mockUSDC','','address')
+  requireMethod('BalanceFactory','mockUSDT','','address')
+  requireMethod('RoundFactory','balanceFactory','','address')
+  requireMethod('Marketplace','feeRevision','','uint64')
+  requireMethod('Marketplace','setFee','uint256,uint64')
+  requireMethod('Marketplace','listAtFee','address,uint256,uint128,uint128,uint64,uint256','uint256','nonpayable')
+  requireMethod('NpcBoard','acceptAtTerms','uint256,uint256,uint256,uint256')
+  requireMethod('NpcBoard','questTerms','uint256','uint16,uint16')
+  requireMethod('NpcBoard','setQuestTerms','uint256,uint16,uint16,uint64')
+  requireMethod('NpcBoard','questRevision','','uint64')
+  requireMethod('NpcBoard','setQuestScale','uint16,uint64')
+  requireMethod('RoundPolicy','initialSpeed','','uint8')
+  requireMethod('RoundPolicy','speedRevision','','uint64')
+  requireMethod('RoundPolicy','setSpeed','uint8,uint64')
+  requireMethod('Workshop','penCare','address,uint8','uint32,uint32,uint32,uint16')
+  requireMethod('Workshop','unlockChecked','bool,uint8,uint256,uint256')
+  requireMethod('FarmBalance','weatherRevision','','uint64')
+  for(const [name,key,values] of [
+    ['cropCare','uint8','uint16,uint16,uint16,uint8'],
+    ['animalCare','uint8','uint32,uint32'],
+    ['disposalRule','','uint16,uint16,uint16'],
+    ['expansion','bool,uint8','uint256,uint256'],
+    ['actionWear','uint256','uint16'],
+    ['wellRecovery','','uint32'],
+    ['starterGrant','','uint256'],
+    ['encounterRate','','uint16'],
+    ['troughRule','','uint32,uint16'],
+    ['weights','uint8,uint8','uint8,uint8,uint8'],
+    ['productionRates','uint8','uint16,uint16']
+  ]) {
+    const history=name==='weights'||name==='productionRates'
+    requireMethod('FarmBalance',name,history?key+',uint256':key,values)
+    requireMethod('FarmBalance','set'+name[0].toUpperCase()+name.slice(1),[key,values,'uint64'].filter(Boolean).join(','))
   }
   requireMethod('Workshop','spendSickle','address')
   requireMethod('Workshop','craftAtCost','uint256,uint256,uint256')
@@ -67,9 +104,10 @@ export function checkReleaseInterface(tag,modules) {
   requireMethod('Habitat','setPetRule','uint8,'+food+',uint16,uint16,uint256,uint64')
   requireMethod('Habitat','visitMeal','address',food+',uint16')
 }
-export function disposalQuote(cost) {
-  const fee=BigInt(cost)/20n
-  return (fee<2n ? 2n : fee>10n ? 10n : fee) * 10n ** 18n
+export function disposalQuote(cost,rule=[500n,2n,10n]) {
+  const [bps,minimum,maximum]=Array.from(rule,BigInt)
+  const fee=BigInt(cost)*bps/10000n
+  return (fee<minimum ? minimum : fee>maximum ? maximum : fee) * 10n ** 18n
 }
 export const chains = { local: 31337, sepolia: 84532 }
 export const wrapper = '0x7a1BaC17Ccc5b313516C5E16fb24f7659aA5ebed'
@@ -81,7 +119,7 @@ export const atomicGroups = [
   ['bindEconomy','configureRound'],
   ['fund','open MockUSDC','open MockUSDT']
 ]
-export const publicActions = ['RoundFactory','RoundRandomness','Genesis', ...atomicGroups[0],
+export const publicActions = ['BalanceFactory','RoundFactory','RoundRandomness','Genesis', ...atomicGroups[0],
   'Homestead','Wildlife',...atomicGroups[1],'Marketplace','MintController',...atomicGroups[2],...atomicGroups[3]]
 export function validateGroups(records) {
   const seen=new Set()
@@ -131,7 +169,7 @@ export function genesisInput(abi,genesis,tag) {
   const legacy = crop.components.some(p=>p.name==='waterDays')
   check(Array.isArray(genesis.crops) && genesis.crops.length===16 &&
     genesis.crops.every(c=>c && Object.hasOwn(c,'waterDays')===legacy),'Crop configuration and contract version differ')
-  if(tag===releaseTag) check(Number(genesis.can?.uses)>=3,'RC4 水壶容量至少为 3 份，才能浇灌全部作物。')
+  if(tag===releaseTag) check(Number(genesis.can?.uses)>=3,'RC5 水壶容量至少为 3 份，才能浇灌全部作物。')
   const data = iface.encodeFunctionData('prepare',[genesis])
   return {genesis,genesisDigest:keccak256('0x'+data.slice(10))}
 }
@@ -144,7 +182,7 @@ const managedFiles = { FarmBalance:'FarmBalance', TalentLogic:'TalentLogic', Gen
 const vaults=['CharacterVault','HouseVault','FarmVault','PetVault']
 export const files = {
   ...managedFiles,
-  RoundFactory:'Launch',WorkshopFactory:'Workshop',RoundPolicy:'RoundPolicy',NpcBoard:'NpcBoard',
+  BalanceFactory:'FarmBalance',RoundFactory:'Launch',WorkshopFactory:'Workshop',RoundPolicy:'RoundPolicy',NpcBoard:'NpcBoard',
   AttributeRegistry: 'AttributeRegistry', GameEngine: 'GameEngine',
   RoundRandomness: 'RoundRandomness', Genesis: 'Genesis', Homestead: 'Homestead',
   Wildlife: 'Wildlife', Marketplace: 'Launch', Seed: 'GenesisAssets',
@@ -212,6 +250,7 @@ function oldLinks() {
 async function codeHashes(provider, addresses, legacy = false, prior = false) {
   const result = {}
   const keys = Object.keys(files).filter(k=>addresses.RoundPolicy || !['RoundFactory','WorkshopFactory','RoundPolicy','NpcBoard'].includes(k))
+    .filter(k=>addresses.BalanceFactory || k!=='BalanceFactory')
     .filter(k=>addresses.FarmBalance || k!=='FarmBalance')
     .filter(k=>addresses.TalentLogic || k!=='TalentLogic').filter(k=>addresses.GenesisPlan || !['GenesisPlan','TalentBook'].includes(k)).filter(k=>addresses.MintController || !(k in managedFiles)).filter(n => !prior || !['AttributeRegistry','GameEngine'].includes(n))
   if (!addresses.Items) {
@@ -244,12 +283,21 @@ export async function verifyLive(provider, profile, m, abis) {
     'Unexpected round policy layout')
   if(configured) {
     checkSpeed(m)
+    const dynamic = abis.RoundPolicy.some(e=>e.name==='initialSpeed')
+    check(dynamic===!!a.BalanceFactory && dynamic===!!abis.BalanceFactory &&
+      dynamic===abis.RoundFactory.some(e=>e.name==='balanceFactory') &&
+      (m.tag!==releaseTag || dynamic),'Unexpected world balance layout')
+    if(dynamic) {
+      const factory=contract('BalanceFactory')
+      check(await contract('RoundFactory').balanceFactory()===a.BalanceFactory &&
+        await factory.mockUSDC()===a.MockUSDC && await factory.mockUSDT()===a.MockUSDT,'Wrong balance factory')
+    }
     check(await contract('RoundRandomness').roundFactory()===a.RoundFactory &&
       await contract('RoundFactory').workshopFactory()===a.WorkshopFactory,'Wrong round factory')
     const game=contract('Genesis'), policy=contract('RoundPolicy'), board=contract('NpcBoard')
     check(await game.policy()===a.RoundPolicy && await game.npcBoard()===a.NpcBoard &&
       await policy.game()===a.Genesis && await board.game()===a.Genesis,'Wrong round policy or NPC board')
-    check(await policy.speed()===BigInt(m.speed),'Round speed mismatch')
+    check((dynamic?await policy.initialSpeed():await policy.speed())===BigInt(m.speed),'Round speed mismatch')
     const home=contract('Homestead'), at={blockTag:await provider.getBlockNumber()}
     const tick=await policy.gameTick(at), epoch=await home.epochBlock(at)
     check(tick>=epoch && await home.gameTick(at)===tick && await game.playTime(at)===tick &&
@@ -259,7 +307,9 @@ export async function verifyLive(provider, profile, m, abis) {
   check(hasBalance===!!a.FarmBalance && hasBalance===!!abis.FarmBalance &&
     (m.tag!==releaseTag || hasBalance),'Unexpected farm balance layout')
   if(hasBalance) {
-    checkReleaseInterface(m.tag,abis)
+    // Read-only selection reuses each older release's stored ABI. New signing
+    // and recovery requests always pass checkDeploymentTag before execution.
+    if(!previousTags.includes(m.tag)) checkReleaseInterface(m.tag,abis)
     check(await contract('Homestead').balanceRules()===a.FarmBalance &&
       await contract('FarmBalance').home()===a.Homestead,'Wrong farm balance binding')
   }
@@ -282,14 +332,15 @@ export async function verifyLive(provider, profile, m, abis) {
     if (m.tag===releaseTag) {
       const {registered}=await reg.edition(9,1)
       check(registered===7n && (await contract('Items').traits(7006)).category===15n,
-        'Ver. 003 RC4 requires seven initial items including Sickle #7006')
+        'Ver. 003 RC5 requires seven initial items including Sickle #7006')
       // Operating prices can change after deployment. Compare both readers at
       // the same block and keep the signed Genesis digest immutable.
       const at={blockTag:await provider.getBlockNumber()}
       check(await contract('Habitat').wildlife()===a.Wildlife &&
         await contract('Habitat').registry()===a.AttributeRegistry,'Wrong habitat binding')
       const [breed]=await contract('FarmBalance').breedRule(0,at)
-      check(await contract('Wildlife').disposalFee(0,at)===disposalQuote(breed.cost),
+      const rule=await contract('FarmBalance').disposalRule(at)
+      check(await contract('Wildlife').disposalFee(0,at)===disposalQuote(breed.cost,rule),
         'Unexpected animal disposal fee')
     }
     check(await reg.controller()===a.MintController && await controller.game()===a.Genesis &&
@@ -398,7 +449,8 @@ export async function verifyEffect(action, receipt, m, clients) {
       const token = a[action.slice(5)]
       event(game,'QuoteChanged',[token,1000000n,1n])
       const [price,version] = await game.quotes(token)
-      check(price===1000000n && version===1n,'Unexpected opening quote')
+      // The opening event is immutable. Subsequent owner updates change the current quote.
+      check(version>1n || (price===1000000n && version===1n),'Unexpected opening quote')
       break
     }
     default: throw Error('Unexpected non-creation action')
@@ -413,6 +465,7 @@ function confirmed(rec, mined) {
 }
 
 async function factoryAddresses(a,factory) {
+  if(a.BalanceFactory) check(await factory.balanceFactory()===a.BalanceFactory,'Wrong balance factory')
   a.WorkshopFactory=await factory.workshopFactory()
   a.MockUSDC=await factory.mockUSDC()
   a.MockUSDT=await factory.mockUSDT()
@@ -456,7 +509,7 @@ export async function restorePrefix(provider, artifacts, meta, prior, notify=()=
   for (const k of ['schema','chainId','profile','deployer','tag','buildSha256','abiSha256','genesisDigest','speed']) {
     check(prior[k]===meta[k],'Wrong checkpoint '+k)
   }
-  check(Array.isArray(records) && records.length>=1 && records.length<=publicActions.length,'Expected 1–17 records')
+  check(Array.isArray(records) && records.length>=1 && records.length<=publicActions.length,'Expected 1–18 records')
   validateGroups(records)
   check(/^0x[0-9a-f]{64}$/.test(prior.roundId),'Invalid round ID')
   check(BigInt(prior.maxFeeWei)>0n && BigInt(prior.budgetWei)>=BigInt(prior.maxFeeWei),'Invalid fee settings')
@@ -474,10 +527,10 @@ export async function restorePrefix(provider, artifacts, meta, prior, notify=()=
     check(mined && tip>mined.blockNumber,'等待原交易确认，禁止重复发出 '+action)
     const verified=confirmed(rec,mined)
     if(i>0 && records[i-1].hash===rec.hash) verified.gas='0' // one receipt, gas counted once
-    if (['RoundFactory','RoundRandomness','Genesis','Homestead','Wildlife','Marketplace','MintController'].includes(action)) {
+    if (Object.hasOwn(publicCreations,action)) {
       check(mined.from===m.deployer && mined.to===null && mined.contractAddress,'Invalid creation '+action)
       const params={
-        RoundFactory:[],RoundRandomness:[wrapper,roundId,BigInt(maxFeeWei),a.RoundFactory],
+        BalanceFactory:[],RoundFactory:[a.BalanceFactory],RoundRandomness:[wrapper,roundId,BigInt(maxFeeWei),a.RoundFactory],
         Genesis:[m.deployer,a.RoundRandomness],Homestead:[m.deployer,a.Seed,a.Treasury,a.Genesis],Wildlife:[a.Homestead,a.RoundRandomness],Marketplace:[a.Genesis,m.speed],MintController:[a.Genesis]
       }[action]
       const artifact=artifacts[action]
@@ -628,8 +681,9 @@ export async function deployContracts(signer, artifacts, m, options) {
     await checkRemaining(provider,m,clients)
   } else if (local) await create('Wrapper')
   else a.Wrapper=wrapper
+  if(pending(prefix,'BalanceFactory')) await create('BalanceFactory')
   if(pending(prefix,'RoundFactory')) {
-    await factoryAddresses(a,await create('RoundFactory'))
+    await factoryAddresses(a,await create('RoundFactory',a.BalanceFactory))
     options.save(m)
   }
   if(pending(prefix,'RoundRandomness')) clients.relay=await create('RoundRandomness',a.Wrapper,roundId,maxFee,a.RoundFactory)

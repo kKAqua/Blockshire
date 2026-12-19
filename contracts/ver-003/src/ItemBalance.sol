@@ -4,7 +4,12 @@ pragma solidity 0.8.30;
 import {GenesisPlan} from "./GenesisPlan.sol";
 import {FarmRules} from "./FarmRules.sol";
 
+interface IMinimumWear {
+    function minimumDurability(uint256 tool) external view returns (uint256);
+}
+
 interface IItemHome {
+    function balanceRules() external view returns (IMinimumWear);
     function owner() external view returns (address);
     function plan() external view returns (GenesisPlan);
 }
@@ -87,6 +92,7 @@ abstract contract ItemBalance {
         if (id < 7002 || id > 7006 || value == 0 || value > 10000 || (id == 7004 && value < 55)) {
             revert InvalidItemRule();
         }
+        if (value < _itemHome().balanceRules().minimumDurability(id)) revert InvalidItemRule();
         points[id] = value;
         emit DurabilitySet(id, value, revision);
     }

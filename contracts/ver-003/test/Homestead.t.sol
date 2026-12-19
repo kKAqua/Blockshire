@@ -379,9 +379,9 @@ contract HomesteadTest {
     }
 
     function testNineNewCropsAndEveryClimateExclusion() public {
-        uint64[9] memory plains = [uint64(324000), 486000, 648000, 0, 1458000, 648000, 972000, 0, 43200];
-        uint64[9] memory coast = [uint64(259200), 259200, 345600, 1296000, 777600, 972000, 0, 0, 0];
-        uint64[9] memory highlands = [uint64(0), 0, 0, 0, 0, 518400, 518400, 43200, 0];
+        uint64[9] memory plains = [uint64(324000), 81000, 108000, 0, 243000, 108000, 162000, 0, 43200];
+        uint64[9] memory coast = [uint64(259200), 43200, 57600, 216000, 129600, 162000, 0, 0, 0];
+        uint64[9] memory highlands = [uint64(0), 0, 0, 0, 0, 86400, 86400, 43200, 0];
         for (uint8 i; i < 9; i++) {
             _duration(i + 7, AssetRegistry.Climate.Plains, plains[i]);
             _duration(i + 7, AssetRegistry.Climate.Coast, coast[i]);

@@ -201,6 +201,18 @@ contract NpcBoard is ReentrancyGuard {
         }
     }
 
+    uint16 public questScale = 10000;
+    uint64 public questRevision;
+    event QuestScaleChanged(uint64 indexed revision, uint16 bps);
+    error InvalidScale();
+
+    /// @notice The amount reserved on acceptance never changes.
+    function setQuestScale(uint16 bps, uint64 expectedRevision) external admin {
+        if (bps == 0 || expectedRevision != questRevision) revert InvalidScale();
+        questScale = bps;
+        emit QuestScaleChanged(++questRevision, bps);
+    }
+
     /// @notice Limits in SEED base units apply only to new acceptances. Today's spending
     /// and all live commitments survive a reduction, even when a limit is set to zero.
     function setBudgets(uint256 global, uint256 wallet) external admin {
@@ -275,21 +287,41 @@ contract NpcBoard is ReentrancyGuard {
         bucket.amount += t.reward;
     }
 
-    /// @dev Fixed templates keep offers stable through first issuance and changes to inventory.
-    /// Base rewards reflect Ver. 003 production costs. Single-ticket jobs earn double.
-    /// Only harvested crops, animal products and consumables can be requested, never tools.
-    function _inventory(uint256 ticket) private pure returns (uint256 item, uint256 units, uint256 difficulty) {
-        if (ticket < 7) return (4000, 5, 5);
-        if (ticket < 9) return (6000, 3, 12);
-        if (ticket < 11) return (7001, 2, 10);
-        if (ticket == 11) return (7000, 2, 12);
-        if (ticket == 12) return (4001, 2, 4);
-        if (ticket == 13) return (4002, 2, 5);
-        if (ticket == 14) return (6001, 1, 22);
-        return (4004, 1, 5);
+    struct Template {
+        uint16 units;
+        uint16 baseReward;
+    }
+    mapping(uint256 => Template) private templates;
+    event QuestTermsChanged(uint64 indexed revision, uint256 indexed item, uint16 units, uint16 baseReward);
+    error InvalidQuestTerms();
+
+    /// @dev The task pool only contains renewable goods and watering. The owner
+    /// cannot use a template to make an accepted task consume a different NFT.
+    function questTerms(uint256 item) public view returns (uint16 units, uint16 baseReward) {
+        Template memory rule = templates[item];
+        if (rule.units != 0) return (rule.units, rule.baseReward);
+        if (item == 0) return (3, 12);
+        if (item == 4000) return (5, 25);
+        if (item == 6000) return (3, 36);
+        if (item == 7001) return (2, 20);
+        if (item == 7000) return (2, 48);
+        if (item == 4001) return (2, 16);
+        if (item == 4002) return (2, 20);
+        if (item == 6001) return (1, 44);
+        if (item == 4004) return (1, 10);
+        revert InvalidQuestTerms();
     }
 
-    /// @notice Predictable shared rotation. Neither the caller nor an NPC edit changes the offer.
+    function setQuestTerms(uint256 item, uint16 units, uint16 baseReward, uint64 expectedRevision) external admin {
+        questTerms(item);
+        if (units == 0 || baseReward == 0 || (item == 0 && units > TASK_DAYS) || questRevision != expectedRevision) {
+            revert InvalidQuestTerms();
+        }
+        templates[item] = Template(units, baseReward);
+        emit QuestTermsChanged(++questRevision, item, units, baseReward);
+    }
+
+    /// @notice A template edit never rerolls the daily objective or alters existing commitments.
     function dailyTask(uint256 npcId) public view returns (Task memory t) {
         if (!npcs[npcId].enabled) revert InvalidNpc();
         t.npcId = npcId;
@@ -297,24 +329,32 @@ contract NpcBoard is ReentrancyGuard {
         t.expiresDay = t.day + TASK_DAYS;
         uint256 roll = uint256(keccak256(abi.encode(block.chainid, address(this), npcId, t.day)));
         uint256 ticket = roll % 16;
-        if (ticket < 4) {
-            t.kind = Kind.Water;
-            t.units = 3;
-            t.reward = 12 ether;
-        } else {
-            uint256 difficulty;
-            (t.item, t.units, difficulty) = _inventory(ticket);
-            t.asset = t.item >= 7000 ? home.items() : home.farmGoods();
-            t.reward = difficulty * t.units * (ticket >= 11 ? 2 : 1) * 1 ether;
-        }
+        t.item = [uint16(0), 0, 0, 0, 4000, 4000, 4000, 6000, 6000, 7001, 7001, 7000, 4001, 4002, 6001, 4004][ticket];
+        if (t.item == 0) t.kind = Kind.Water;
+        else t.asset = t.item >= 7000 ? home.items() : home.farmGoods();
+        (uint16 units, uint16 base) = questTerms(t.item);
+        t.units = units;
+        t.reward = uint256(base) * 1 ether;
         t.reward += ((roll >> 128) % 100) * 0.01 ether;
+        t.reward = t.reward * questScale / 10000;
     }
 
     /// @dev Expired tasks are invisible immediately and their slots are reused on acceptance.
     function accept(uint256 npcId, uint256 expectedDay) external playing {
+        _accept(npcId, expectedDay);
+    }
+
+    function acceptAtTerms(uint256 npcId, uint256 expectedDay, uint256 expectedUnits, uint256 expectedReward)
+        external playing
+    {
+        Task memory t = _accept(npcId, expectedDay);
+        if (t.units != expectedUnits || t.reward != expectedReward) revert InvalidQuestTerms();
+    }
+
+    function _accept(uint256 npcId, uint256 expectedDay) private returns (Task memory t) {
         if (IRoundAccess(game).npcBoard() != address(this)) revert Unauthorized();
         IRoundAccess(game).checkOpen(5);
-        Task memory t = dailyTask(npcId);
+        t = dailyTask(npcId);
         if (t.day != expectedDay) revert StaleDay();
         if (accepted[msg.sender][npcId][t.day]) revert AlreadyAccepted();
         Task[MAX_ACTIVE] storage slots = tasks[msg.sender];
@@ -324,7 +364,7 @@ contract NpcBoard is ReentrancyGuard {
             accepted[msg.sender][npcId][t.day] = true;
             slots[i] = t;
             emit Accepted(msg.sender, npcId, t.day, t.expiresDay, t.kind, t.asset, t.item, t.units, t.reward);
-            return;
+            return t;
         }
         revert TooManyTasks();
     }

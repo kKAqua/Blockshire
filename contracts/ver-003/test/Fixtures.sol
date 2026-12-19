@@ -31,7 +31,7 @@ contract MockDollar is ERC20 {
 contract MockSource is EngineFactory, IRandomSource {
     FactoryVM private constant vm = FactoryVM(address(uint160(uint256(keccak256("hevm cheat code")))));
 
-    constructor() EngineFactory(vm.deployCode("RoundFactory.sol:RoundFactory", "")) {}
+    constructor() EngineFactory(vm.deployCode("RoundFactory.sol:RoundFactory", abi.encode(vm.deployCode("FarmBalance.sol:BalanceFactory", "")))) {}
 
     mapping(address => mapping(uint256 => bool)) public requested;
 

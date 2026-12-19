@@ -1,6 +1,6 @@
-import {toolGauge} from './balance.mjs?v=003rc4'
-import {rainNow} from './clock.mjs'
-import {operation, vendors} from './tool-actions.mjs?v=003rc4'
+import {toolGauge} from './balance.mjs?v=003rc5'
+import {rainNow,dayLength} from './clock.mjs'
+import {operation, vendors} from './tool-actions.mjs?v=003rc5'
 
 const unit=10n**18n
 const money=value=>{
@@ -23,7 +23,7 @@ export const purpose=id=>({
   7003:'Fill animal troughs with the bucket.',
   7004:'Unlock new plots. A single expansion can use more than one hoe.',
   7005:'Spend hammer durability to unlock a pen with three spots.',
-  7006:'Harvest crops or clear lost plants. Each plot costs 1 durability.',
+  7006:'Harvest crops or clear lost plants. Each plot uses sickle durability.',
 })[id]
 const todayWatered=(t,day)=>t.progress>0n&&t.lastWaterDay===day
 
@@ -101,7 +101,7 @@ export function renderErrands(host,ctx){
   function request(parent,t,active){
     const npc=npcFor(t.npcId)
     const card=el(parent,'article')
-    const title=t.water?'Water crops for '+t.units+' days in a row':'Bring '+t.units+' × '+name(t.item)
+    const title=t.water?t.units===1n?'Water crops for one day':'Water crops for '+t.units+' days in a row':'Bring '+t.units+' × '+name(t.item)
     const remaining=t.expiresDay-s.day
     const ready=active&&t.progress>=t.units
     const paidToday=t.taken&&!tasks.some(u=>matches(t,u))
@@ -172,7 +172,7 @@ export function renderErrands(host,ctx){
       for(const t of tasks)request(grid,t,true)
     }else el(board,'p','No tasks yet. Talk to a resident to get started.','muted')
     el(board,'h3','Today’s requests')
-    note(board,'Each resident offers one task per game day. Accepted tasks last seven game days. One day is about 3 minutes.')
+    note(board,'Each resident offers one task per game day. Accepted tasks last seven game days. One day is about '+dayLength(s.speed)+'.')
     const offers=box(board,'grid')
     for(const npc of s.npcs.filter(n=>n.enabled)){
       const t=s.offers.find(o=>o.npcId===npc.id&&o.day===s.day)
@@ -181,7 +181,7 @@ export function renderErrands(host,ctx){
       el(card,'h3',npc.name)
       const active=tasks.some(u=>matches(t,u))
       note(card,t.taken?(active?'In progress':'Completed today'):
-        (t.water?'Water crops for '+t.units+' days':t.units+' × '+name(t.item))+' · '+money(t.reward))
+        (t.water?'Water crops for '+t.units+(t.units===1n?' day':' days'):t.units+' × '+name(t.item))+' · '+money(t.reward))
       button(box(card,'actions'),'Talk',()=>open('npc',{npcId:Number(npc.id)}),true)
     }
   }
@@ -218,6 +218,7 @@ export function renderErrands(host,ctx){
         note(card,'Active tool · '+toolStatus(t))
       }else note(card,'New tool · '+t.limit+' durability')
       note(card,purpose(t.id))
+      if(s.rules?.wear[t.id])note(card,'Base wear · '+s.rules.wear[t.id]+' durability per use')
       const locked=!seller?'No seller available.':!s.active?'Activate your wallet first.':s.mint?'Tool minting is paused.':''
       if(locked){note(card,locked,true);continue}
       const actions=box(card,'actions')

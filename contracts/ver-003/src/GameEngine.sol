@@ -67,7 +67,8 @@ contract GameEngine is IGameEngine {
                 // bed uses its own climate-adjusted target for all care thresholds.
                 (GenesisPlan.Crop memory crop,) = _home().balanceRules().cropRule(uint8(t.variant));
                 uint256 base = crop.baseBlocks;
-                t.waterCapacity = uint32((base + 3) / 4);
+                (uint16 interval,,,) = _home().balanceRules().cropCare(uint8(t.variant));
+                t.waterCapacity = uint32((base * interval + 9999) / 10000);
                 t.waterPerBlock = 1;
             } else if (id >= 4000 && id <= 4015) {
                 t.category = Traits.Category.Crop;
@@ -75,7 +76,7 @@ contract GameEngine is IGameEngine {
             } else if (id >= 5000 && id <= 5010) {
                 t.category = Traits.Category.Livestock;
                 t.variant = id - 5000;
-                t.waterCapacity = FarmRules.TROUGH_CAPACITY;
+                (t.waterCapacity,) = _home().balanceRules().troughRule();
                 (,t.waterPerBlock,) = _home().balanceRules().breedRule(uint8(t.variant));
             } else if (id >= 6000 && id <= 6010) {
                 t.category = Traits.Category.Product;

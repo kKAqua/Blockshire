@@ -1,13 +1,15 @@
-import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft, saveDraft} from './round-link.mjs?v=v3rc4'
-import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=v3rc4'
+import { worldPage, worldEdit, worldFor } from './world.mjs?v=v3rc5'
+import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft, saveDraft} from './round-link.mjs?v=v3rc5'
+import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=v3rc5'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from 'ethers'
 import { icon } from './icons.mjs'
-import { openRound } from './chain.mjs?v=v3rc4'
+import { openRound } from './chain.mjs?v=v3rc5'
 import { bonusFields, allFields, effectIds, supports, specialFields } from '../scripts/talents.mjs'
-import { genesisInput, releaseTag } from '../scripts/deploy-core.mjs?v=v3rc4'
+import { genesisInput, releaseTag } from '../scripts/deploy-core.mjs?v=v3rc5'
 import {
+  key as designHash,
   groups,
-  requireRc4Catalog,
+  requireRc5Catalog,
   captions,
   kinds,
   kindNames,
@@ -44,7 +46,7 @@ import {
   applyDemo,
   metadata,
   pathOf,
-} from './model.mjs?v=v3rc4'
+} from './model.mjs?v=v3rc5'
 
 const $ = (q) => document.querySelector(q),
   $$ = (q) => Array.from(document.querySelectorAll(q))
@@ -186,6 +188,7 @@ const pages = {
   overview: ['home', '运营总览'],
   presets: ['book', '机制预设'],
   farm: ['settings','游戏参数'],
+  world: ['settings', '全局参数'],
   nfts: ['cube', 'NFT 管理'],
   talents: ['star', '天赋管理'],
   store: ['shop', '官方商城'],
@@ -264,7 +267,7 @@ const navlink = (p) =>
   '<a href="#' +
   p +
   '" class="' +
-  (page === p ? 'active' : '') +
+  (page === p || (p==='nfts' && inHub(page)) ? 'active' : '') +
   '">' +
   icon(pages[p][0]) +
   pages[p][1] +
@@ -277,15 +280,15 @@ function render() {
     data.logo +
     '"><span>BlockShire<small>ADMIN CONSOLE</small></span></a>' +
     '<div class="navlabel">工作台</div>' +
-    ['overview', 'presets', 'farm', 'nfts', 'talents', 'store', 'npcs', 'treasury'].map(navlink).join('') +
+    ['overview', 'nfts', 'world', 'presets', 'npcs', 'treasury'].map(navlink).join('') +
     '<a href="./player.html" target="_blank" rel="noopener">' + icon('book') + '玩家入口 ↗</a>' +
     '<a href="./deploy/" target="_blank" rel="noopener">' + icon('box') + '部署测试轮次 ↗</a>' +
     '<a href="../toolbox/">' + icon('book') + '返回工具箱</a>' +
     '<div class="navlabel">系统管理</div>' +
-    ['policy', 'metadata', 'genesis', 'history'].map(navlink).join('') +
+    ['policy', 'genesis', 'history'].map(navlink).join('') +
     '<div class="foot"><a href="https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#admin-dashboard" target="_blank" rel="noopener">' +
     icon('book') +
-    '游戏白皮书</a><div>BlockShire &nbsp; / &nbsp; Ver. 003 RC4</div></div></aside>' +
+    '游戏白皮书</a><div>BlockShire &nbsp; / &nbsp; Ver. 003 RC5</div></div></aside>' +
     '<header class="top"><div class="crumb">' +
     btn('menu', icon('menu'), 'square', '', 'id="menu" aria-label="导航"') +
     '<span>管理后台</span><i>/</i><b>' +
@@ -308,11 +311,13 @@ function render() {
         tag(Object.values(s.owners).includes(s.account) ? '管理钱包' : '只读钱包', 'dark') +
         '</div>'
       : '') +
+    (inHub(page) ? hubNav() : '') +
     {
       overview,
+      world: () => worldPage(worldScope()),
       presets: presetsPage,
       farm: farmPage,
-      nfts: catalogPage,
+      nfts: hubPage,
       talents: catalogPage,
       store: catalogPage,
       npcs: npcPage,
@@ -324,9 +329,19 @@ function render() {
     }[page]() +
     '</div></main>'
   if (page === 'genesis') updateDigest()
+  if (page === 'nfts') scrollHub()
+  if (inHub(page)) {
+    const bar = $('.hub-nav'), current = $('.hub-nav [aria-current]')
+    if (bar && current && current.offsetLeft + current.offsetWidth > bar.clientWidth)
+      bar.scrollLeft = current.offsetLeft - 12
+  }
 }
 function goto(p, group = '') {
   page = Object.hasOwn(pages, p) ? p : 'overview'
+  if (page === 'nfts' && group) {
+    hub.collection = group
+    hub.query = hub.tier = ''
+  }
   filter = group
   query = ''
   tier = ''
@@ -374,12 +389,12 @@ function presetFacts(r) {
 function presetsPage() {
   const rows = presetRows(s, presetTab)
   const noticeText = [
-    '每位已装配玩家使用一口井。水井从空到满需要 10,800 个游戏刻，约 36 分钟，换房不重置。五种工具各可免费领取一次。',
+    '每位已装配玩家使用一口井，换房不重置。五种工具各可免费领取一次。水井恢复速度可在全局参数中调整。',
     '原始示例包含 13 位角色的天赋。下方显示当前单件效果，作物标签和地区独立判定。',
     '装配后生效。首次浇水、施肥和宠物增幅均为相对加成。',
     '默认 1 格农田，从第 2 格起逐格开拓至 9 格。牧场起始 0 栏，最多 3 栏，每栏 3 个槽位。',
     '生长加成按持有的宠物合计，每个钱包最多持有 3 只。驯服率为基础概率。',
-    '周期按游戏刻计算。实际收获量会受天气和照料情况影响。每收获或清理一格作物均消耗镰刀 1 点耐久。死亡作物没有产出。产出物可交易、投喂或合成。',
+    '周期按游戏刻计算。实际收获量会受天气和照料情况影响。收获或清理作物均消耗镰刀耐久。死亡作物没有产出。产出物可交易、投喂或合成。',
     '每栏最多放 3 只同品种动物，共用 1 个水槽。雨天和雷雨天自动补满，仍需按时喂食。死亡动物会占用槽位，需单独支付 SEED 清理。',
     '下方为 3 款房屋和 3 款农场的建议加成，按单件计算。',
   ][presetTab]
@@ -392,7 +407,7 @@ function presetsPage() {
         '</div>' +
         presetFacts(r) +
         '<div class="card-actions">' +
-        btn('info', '查看详情', 'mini', r.key) +
+        btn('linkedAsset', '管理此款', 'mini', r.key) +
         (r.c === 3 ? btn('petRule','来访规则','flat',r.key) : '') +
         ([4, 6].includes(r.c) ? btn('farmEdit', farmAccess() ? '调整参数' : '查看参数', 'flat', r.key) : '') +
         (r.c < 4
@@ -422,7 +437,7 @@ function presetsPage() {
     '<div class="preset-tip">' +
     icon('book', 17) +
     '<span>' +
-    '本轮 ' + s.speed + '×，每游戏日 900 刻，约 3 分钟。' + noticeText +
+    '本轮 ' + s.speed + '×，每游戏日 900 刻，约 ' + Math.round(1800/s.speed) + ' 秒。' + noticeText +
     '</span></div><div class="preset-grid">' +
     cards +
     '</div>'
@@ -496,7 +511,7 @@ function overview() {
   return (
     '<section class="hero"><img alt="" src="' +
     esc(data.scene) +
-    '"><div class="eyebrow">BLOCKSHIRE &nbsp; / &nbsp; Ver. 003 RC4</div><h1>运营总览</h1><p>' +
+    '"><div class="eyebrow">BLOCKSHIRE &nbsp; / &nbsp; Ver. 003 RC5</div><h1>运营总览</h1><p>' +
     (live
       ? '世界第 ' + (s.day + 1) + ' 天 · ' + hhmm + (s.clock.night ? ' 夜间' : ' 白天') + ' · 区块 ' + s.block
       : '沙盒使用示例数据，修改只在当前页面生效。') +
@@ -527,6 +542,243 @@ function overview() {
     '</div></section></div></div>'
   )
 }
+// The catalog, operation forms and comparisons all point at the same design key.
+// Only keep the key between renders. Never retain a stale row across wallet changes.
+const worldScope = () => ({s, live, editor, show, formOp, btn, title, head, label, field, sel, table, tr, tag, notice, esc, value, dl})
+const hubViews = { nfts:'按款管理', farm:'农牧与道具', talents:'天赋', store:'官方商城', metadata:'元数据' }
+const inHub = p => Object.hasOwn(hubViews,p)
+const hub = { selected:'', collection:'', tier:'', query:'' }
+function hubNav() {
+  return '<nav class="hub-nav" aria-label="NFT 管理">' +
+    Object.entries(hubViews).map(([p,label]) =>
+      '<a href="#'+p+'"'+(p===page?' aria-current="page"':'')+'>'+label+'</a>').join('') + '</nav>'
+}
+function selectHub(r) {
+  if (!r) return
+  hub.selected = r.key
+  hub.collection = hub.tier = hub.query = ''
+}
+function hubRows() {
+  const words = ll(hub.query.trim()).split(/\s+/)
+  return s.rows.filter(r => {
+    if (hub.collection && r.collection !== hub.collection) return false
+    if (hub.tier && String(r.g) !== hub.tier) return false
+    const search = ll([full(r),r.name,nameOf(r.collection),kindNames[r.c],r.category,
+      r.c === 0 ? races[r.variant] : ''].join(' '))
+    return words.every(word =>
+      /^#?\d+$/.test(word) ? word.replace(/^#?0*(?=\d)/,'')===String(r.id) : search.includes(word) || word===r.key)
+  })
+}
+function hubList(list) {
+  return list.map(r => {
+    const chosen = r.key === hub.selected
+    const sub = [kindNames[r.c], '#' + r.id, gen(r.g)].join(' · ')
+    return btn('selectAsset',thumb(r).replace('<img ','<img loading="lazy" decoding="async" ') +
+      '<span><b>'+esc(r.zh)+'</b><small>'+esc(sub)+'</small></span>', 'hub-entry', r.key, 'aria-pressed="'+chosen+'"')
+  }).join('')
+}
+function hubData(list) {
+  const r = list.find(x => x.key === hub.selected) || list[0]
+  if (r) hub.selected = r.key
+  return {
+    count: list.length + ' / ' + s.rows.length + ' 款',
+    list: hubList(list),
+    detail: r ? hubDetail(r) : '<section class="panel loading">没有符合条件的款式<br><br>' +
+      btn('clearHub','清空筛选') + '</section>',
+  }
+}
+function hubPage() {
+  const view = hubData(hubRows())
+  const generations = [...new Set(s.rows.map(r => r.g))].sort((a,b)=>a-b)
+  return title('NFT 管理','选择款式，查看当前规则并调整参数。'+(live?'':'沙盒中的修改只在当前页面生效。'),
+    btn('edition',icon('layers')+'世代与容量')+btn('register',icon('plus')+'新增款式','primary')) +
+    '<div class="hub">' +
+    '<section class="panel hub-picker" aria-label="款式目录"><div class="hub-filters">' +
+    '<div class="hub-search">'+icon('search',17)+input('query',hub.query,'type="search" autocomplete="off" placeholder="名称、种族或编号" aria-label="搜索 NFT"')+'</div>' +
+    '<div class="hub-selects">'+sel('collection',[['','全部系列'],...groups.map((g,i)=>[g,captions[i]])],hub.collection,'aria-label="系列"') +
+    sel('tier',[['','全部世代'],...generations.map(g=>[g,gen(g)])],hub.tier,'aria-label="世代"')+'</div>' +
+    '<div class="row"><small id="hub-count" aria-live="polite">'+view.count+'</small>'+btn('clearHub','清空筛选','flat mini')+'</div></div>' +
+    '<div class="hub-list" id="hub-list">'+view.list+'</div></section>' +
+    '<div id="hub-detail" class="stack">'+view.detail+'</div></div>'
+}
+function scrollHub() {
+  const list = $('#hub-list'), el = $('#hub-list [aria-pressed="true"]')
+  if (!el || !list) return
+  if (el.offsetTop < list.scrollTop || el.offsetTop + el.offsetHeight > list.scrollTop + list.clientHeight)
+    list.scrollTop = Math.max(0,el.offsetTop - (list.clientHeight-el.offsetHeight)/2)
+}
+function updateHub() {
+  const list = $('#hub-list'), view = hubData(hubRows())
+  list.innerHTML = view.list
+  list.scrollTop = 0
+  $('#hub-count').textContent = view.count
+  $('#hub-detail').innerHTML = view.detail
+  scrollHub()
+}
+function inspectAsset(r) {
+  // Keep the filtered list, keyboard focus and loaded thumbnails intact.
+  hub.selected = r.key
+  for (const el of $$('#hub-list .hub-entry'))
+    el.setAttribute('aria-pressed', String(el.dataset.v===r.key))
+  const pane = $('#hub-detail')
+  pane.innerHTML = hubDetail(r)
+  const y = pane.getBoundingClientRect?.().top
+  if (y < 0 || y > window.innerHeight * .7) pane.scrollIntoView({block:'start'})
+}
+function hubSection(name,content,actions='') {
+  return '<section class="panel hub-section"><div class="row"><h3>'+name+'</h3><div class="tools">'+actions+
+    '</div></div>'+content+'</section>'
+}
+function hubStats(pairs) {
+  return '<div class="hub-stats">'+pairs.map(([label,v])=>'<div><small>'+esc(label)+'</small><b>'+esc(v)+'</b></div>').join('')+'</div>'
+}
+const linkedAsset = r => btn('linkedAsset',esc(r.zh)+' ↗','flat mini',r.key)
+function hubRules(r) {
+  const c = r.c, id = Number(r.id), actions = []
+  const block = (name,html) => hubSection(name,html,actions.join(''))
+  if (c < 4) {
+    const values = current(s,r)
+    const talents = allFields.flatMap((k,i)=>supports(c,i) && Number(values[k]) ? [tag(esc(describe(k, values[k])))] : [])
+    actions.push(btn('talent','款式天赋','mini',r.key))
+    if (c === 0) actions.push(btn('race','种族天赋','mini',r.variant))
+    let content = '<div class="tools">'+(talents.join('') || '<small>当前没有额外加成</small>')+'</div>'
+    if (c === 3 && r.g === 1) {
+      const v = s.petRules[id]
+      const food = farmFood(v.crop)+' × '+v.units+(v.extraUnits?' + '+farmFood(v.extra)+' × '+v.extraUnits:'')
+      actions.push(btn('petRule','来访与驯服','mini',r.key))
+      content += hubStats([['驯服食材',food],['基础驯服率',pct(v.chance)],['来访期限',num(v.window)+' 刻']])
+    }
+    return block(c === 3 && r.g === 1 ? '天赋与驯服' : '生效天赋',content)
+  }
+  if (r.g !== 1) return ''
+  if ([4,5,6,7].includes(c)) {
+    const crop = c < 6, i = id % 1000
+    const producer = find(uid(crop ? 4 : 6,1,(crop ? 3000 : 5000)+i))
+    const product = find(uid(crop ? 5 : 7,1,(crop ? 4000 : 6000)+i))
+    const x = farmRule(s,crop,i)
+    const cost = s.materialCost[product.id]
+    const output = crop ? '饲料':'肥料'
+    actions.push(btn('farmEdit',crop?'种植参数':'养殖参数','mini',producer.key),itemButton('setMaterialCost',product,output+'配方'))
+    const facts = [[crop?'种子价 · SEED':'购入价 · SEED',num(crop?x.seedCost:x.cost)],
+      ['基础周期',num(crop?x.baseBlocks:x.blocks)+' 刻'],['基础产量',x.units+' 份'],
+      crop ? ['手浇用水',x.water+' 份 / 格']:['每只每刻耗水',num(x.thirst)]]
+    if (!crop) facts.push(['每次投喂',farmFood(x.food)+' × '+x.amount])
+    facts.push([output+'原料',cost?num(cost)+' 份':'配方关闭'])
+    return block(crop?'生产与合成':'养殖与合成',hubStats(facts) +
+      '<div class="row hub-related"><span>关联款式 '+linkedAsset(c===producer.c ? product : producer)+'</span>'+
+      '<small>参数按同一品种联动，商城定价各自独立</small></div>')
+  }
+  const facts = []
+  if (itemEffects[id]) {
+    const name = ['施肥进度','生产加速','首浇进度'][id-7000]
+    facts.push([name,pct(s.plan[itemEffects[id]])])
+    actions.push(itemButton('setEffectBps',r,'使用效果'))
+  }
+  if (waterTools[id]) {
+    const tool = s.plan[waterTools[id]]
+    facts.push(['容量',tool.uses+(id===7002?' 份':' 次')],['满装耗水',pct(tool.costBps)])
+    actions.push(itemButton('setFill',r,'取水规则'))
+  }
+  if (s.durability[id]) {
+    facts.push(['耐久上限',num(s.durability[id])+' 点'])
+    actions.push(itemButton('setDurability',r,'调整耐久'))
+  }
+  if (c === 8 || c === 10) {
+    const recipes = s.rows.filter(x=>x.g===1 && x.c===(c===8?7:5))
+    facts.push(['开放配方',recipes.filter(x=>s.materialCost[x.id]).length+' / '+recipes.length])
+    actions.push(btn('recipeList','管理配方','mini',r.key))
+  }
+  return block('道具参数',hubStats(facts))
+}
+function recipeList(r) {
+  if (r.g !== 1 || ![8,10].includes(r.c)) return
+  const rows = s.rows.filter(x=>x.g===1 && x.c===(r.c===8?7:5))
+  show('合成配方 · '+r.zh,notice('每条配方可独立合成 1 份'+esc(r.zh)+'。设为 0 可关闭。') +
+    table(['原料','用量','管理'],rows.map(x=>tr([asset(x),s.materialCost[x.id] || '关闭',
+      itemButton('setMaterialCost',x,'调整配方')])).join('')))
+}
+function hubDetail(r) {
+  const p = r.price
+  const total = obj => num(Object.values(obj).reduce((n,x)=>n+BigInt(x),0n))
+  const subtitle = [kindNames[r.c],gen(r.g),'#'+r.id,unique(r.c)?'ERC-721':'ERC-1155']
+  if (r.c === 0) subtitle.push(races[r.variant])
+  if (r.c === 2) subtitle.push(masks.climates[r.climate])
+  const safety = live && !farmAccess() ? tag('运营参数只读','grey') : ''
+  const summary = '<section class="panel hub-summary"><div class="row"><div class="flex">'+thumb(r,true)+
+    '<div><small>'+esc(subtitle.join(' · '))+'</small><h2>'+esc(r.zh)+'</h2>'+(r.zh===r.name?'':'<small>'+esc(r.name)+'</small>')+
+    '</div></div><div class="tools">'+safety+btn('info','完整属性','mini',r.key)+'</div></div></section>'
+  const issuance = hubSection('发行与库存',hubStats([
+    ['累计 / 上限',num(r.issued)+' / '+(cap(r)==='0'?'不限':num(cap(r)))],['现存数量',num(r.supply)],
+    ['库存 / 在售',total(r.inventory)+' / '+total(r.listed)],
+    ['获取方式',r.g===1?tip(r):'公开铸造'+flag(r.terms.enabled)],
+  ]),btn('issue',r.g===1?'发行规则':'配置铸造','mini',r.key)+btn('stock','铸造与上架','mini',r.key))
+  const pricing = hubSection('官方商城',hubStats([
+    ['售价 · SEED',fmt(p.sale)],['回购 · SEED',p.enabled ? fmt(p.buyback):'关闭'],
+    ['单款日限量',num(p.dailyUnits)],['单款日预算 · SEED',fmt(p.dailyBudget)],
+  ]),btn('price','定价与回购','mini',r.key)+btn('budget','分类预算','mini',r.c))
+  const metadata = hubSection('元数据', '<small>'+esc(r.collection)+' · 全系列共用目录</small><code>'+
+    esc(s.uris[r.collection] || '合约内置 JSON')+'</code>',
+    btn('metadataOne','核对与导出 JSON','mini',r.key)+btn('uri','系列目录','mini',r.collection))
+  const history = hubSection('操作记录','<small>查看该款式、相关生产规则和系列目录的变更。</small>',
+    btn('assetLog','查看记录','mini',r.key))
+  return summary+hubRules(r)+(r.g===1 ? worldFor(worldScope(),r) : '')+pricing+issuance+metadata+history
+}
+function assetLog(r) {
+  const hash = designHash(r), collection = ll(addresses()[r.collection])
+  const related = new Set([r.key])
+  if (r.g===1 && r.c>=4 && r.c<=7) {
+    const offset = r.c%2 ? -1 : 1
+    related.add(uid(r.c+offset,1,Number(r.id)+1000*offset))
+  }
+  const list = s.history.filter(x => {
+    if (x.key) {
+      if (x.key===r.key) return true
+      if (x.contract==='TalentLogic' && (r.c===8||r.c===10))
+        return x.key.startsWith(r.c===8 ? '7-1-' : '5-1-')
+      return ['TalentLogic','FarmBalance'].includes(x.contract) && related.has(x.key)
+    }
+    if (x.race != null) return r.c===0 && x.race===r.variant
+    if (x.collection) return x.collection === r.collection
+    if (x.category!=null) return Number(x.category) === r.c
+    if (!x.tx) return false
+    let d
+    try { d = JSON.parse(x.detail) } catch { return false }
+    if (d.key) return d.key === hash
+    if (x.event === 'BaseURIChanged') return ll(d.collection) === collection
+    if (x.event === 'Budget') return Number(d.category)===r.c
+    if (['EditionOpened','DesignCapacity'].includes(x.event)) return Number(d.category)===r.c && Number(d.generation)===r.g
+    if (x.event === 'Registered') return uid(d.category,d.generation,d.typeId) === r.key
+    if (x.event === 'Listed' && x.contract === 'OfficialStore') return ll(d.asset) === collection &&
+      (unique(r.c) ? r.tokens?.includes(String(d.id)) : String(d.id)===r.id)
+    if (r.g!==1) return false
+    if (x.event==='QuestTermsChanged') return Number(d.item)===0 ? r.c===11 : r.c>=4 && String(d.item)===r.id
+    if (x.event==='PetRuleChanged') return r.c===3 && String(d.species)===r.id
+    if (x.contract==='FarmBalance' && d.id != null) {
+      const family = ['CropRuleChanged','CropCareSet'].includes(x.event) ? [4,5] : ['BreedRuleChanged','AnimalCareSet'].includes(x.event) ? [6,7] : []
+      return family.includes(r.c) && Number(d.id)===Number(r.id)%1000
+    }
+    if (x.contract==='FarmBalance') {
+      if (x.event==='ActionWearSet') return r.collection==='Items' && String(d.tool)===r.id
+      if (x.event==='ExpansionSet') return r.c===(d.pen?14:13)
+      if (x.event==='WeightsChanged') return r.c===2 && Number(d.climate)===r.climate
+      if (x.event==='ProductionRatesChanged') return [4,5,6,7].includes(r.c)
+      if (x.event==='WellRecoverySet') return r.c===11 || r.c===12
+      if (x.event==='TroughRuleSet') return [6,7,12].includes(r.c)
+      if (x.event==='DisposalRuleSet') return r.c===6 || r.c===7
+      if (x.event==='EncounterRateSet') return r.c===3
+    }
+    if (x.contract==='TalentLogic') {
+      const material = Number(d.input)
+      if (x.event==='MaterialSet') return related.has(uid(material<6000?5:7,1,material)) ||
+        (r.c===8 && material>=6000) || (r.c===10 && material<6000)
+      return r.collection==='Items' && String(d.id)===r.id
+    }
+    return false
+  })
+  show('操作记录 · '+r.zh, (list.length ? historyRows(list) : '<p class="sub">暂无匹配记录</p>') +
+    '<hr><a href="#history">查看全部操作记录 ↗</a>')
+}
+
 const rowFilters = () =>
   '<div class="controls">' +
   sel(
@@ -558,14 +810,11 @@ function escQuery() {
 }
 function catalogPage() {
   const notes = {
-    nfts: '查看款式与发行量，管理各系列的世代、铸造条件和配方。',
     talents: '可组合 13 项天赋。按种族或指定世代的款式设置，已铸造资产同步生效。',
     store: '售价与回购价按款式设置。上架时使用实际 Token ID。',
   }
   const actions =
-    page === 'nfts'
-      ? btn('edition', icon('layers') + '世代与容量') + btn('register', icon('plus') + '新增款式', 'primary')
-      : page === 'talents'
+    page === 'talents'
         ? btn('race', icon('star') + '种族天赋', 'primary')
         : btn('budget', icon('coins') + '分类回购预算', 'primary')
   return (
@@ -587,7 +836,6 @@ function rowsHTML() {
       ll(full(r) + r.name + (r.c === 0 ? races[r.variant] : '')).includes(ll(query.trim())),
   )
   const titles = {
-    nfts: ['款式', '系列', '世代', '累计 / 上限', '发行方式', '操作'],
     talents: ['款式', '世代', '种族或类别', '当前天赋', '来源', '操作'],
     store: ['款式', '世代', '售价 · SEED', '回购 · SEED', '库存 / 在售', '操作'],
     metadata: ['款式', '系列', '世代', '当前预览', '操作'],
@@ -597,7 +845,7 @@ function rowsHTML() {
     titles[page],
     list
       .map((r) => {
-        const item = asset(r),
+        const item = btn('linkedAsset',asset(r),'flat hub-row',r.key),
           g = tag(gen(r.g), r.g === 1 ? '' : 'dark'),
           category = kindNames[r.c],
           p = r.price
@@ -606,15 +854,6 @@ function rowsHTML() {
           .map(([field, v]) => describe(field, v))
         const button = (method, text) => btn(method, text, 'mini', r.key)
         const stock = (obj) => num(Object.values(obj).reduce((a, v) => a + BigInt(v), 0n))
-        if (page === 'nfts')
-          return tr([
-            item,
-            nameOf(r.collection),
-            g,
-            num(r.issued) + ' / ' + (cap(r) === '0' ? '∞' : num(cap(r))),
-            r.g === 1 ? tag(tip(r), 'grey') : tag(flag(r.terms.enabled), r.terms.enabled ? '' : 'grey'),
-            button('info', '查看') + ' ' + button('issue', r.g === 1 ? '发行规则' : '配置铸造'),
-          ])
         if (page === 'talents')
           return tr([
             item,
@@ -684,6 +923,7 @@ function info(r) {
           )
         : notice('发行来源 · ' + (r.g === 1 ? tip(r) : 'MintController 自定义配方'))) +
       '<div class="tools" style="margin-top:16px">' +
+      (page === 'nfts' ? '' : btn('linkedAsset','管理此款','primary',r.key)) +
       (r.c < 4 ? btn('talent', '调整天赋', '', r.key) : '') +
       btn('price', '商城定价', '', r.key) +
       btn('stock', '库存管理', '', r.key) +
@@ -766,7 +1006,17 @@ async function confirm() {
       const next = await session.reload()
       if (session !== live) return
       s = next
-    } else applyDemo(s, action)
+    } else {
+      applyDemo(s, action)
+      const record = s.history[0]
+      record.method = action.method
+      if (action.row) record.key = action.row.key
+      if (action.method==='editRaceChecked') record.race = action.args[0]
+      if (action.method==='setBaseURI') record.collection = action.collection
+      if (action.method==='setBudgetChecked') record.category = action.args[0]
+      if (action.method==='setQuestTerms') record.key = s.rows.find(x=>x.c>=4 && x.id===String(action.args[0] || 7002))?.key
+    }
+    if (page === 'nfts' && action.row && find(action.row.key)) selectHub(action.row)
     op = null
     dialog.close()
     render()
@@ -810,11 +1060,12 @@ const categorySelect = (selected, arr = managed) =>
     arr.map((c) => [c, kindNames[c]]),
     selected,
   )
-function edition(register = false, c = managed.find((x) => collections(x) === filter) ?? 0) {
+function edition(register = false, c = managed.find((x) => collections(x) === (page === 'nfts' ? find(hub.selected)?.collection : filter)) ?? 0) {
   const g = s.latest[c],
     e = s.editions[c + '-' + g],
     n = String(e.registered)
   let html =
+    (find(hub.selected)?.collection==='Farm' ? notice('生产物资按创世名册登记。可在下方选择其他系列，管理世代或新增款式。') : '') +
     label('系列', categorySelect(c)) +
     '<hr>' +
     dl([
@@ -889,7 +1140,7 @@ function edition(register = false, c = managed.find((x) => collections(x) === fi
     editor(
       '新增款式',
       html +
-        '<p class="sub">登记后默认关闭公开铸造。可在「天赋管理」为新款追加夜间生长等条件天赋，再开放铸造。</p>',
+        '<p class="sub">登记后默认关闭公开铸造。可在对应款式内追加天赋并配置铸造条件。</p>',
       () => {
         const id = amount(value('id')),
           variant = F('variant') ? +value('variant') : 0,
@@ -1101,11 +1352,18 @@ function addIngredient(part) {
   div.querySelector('select').onchange = sync
   sync()
 }
+// Ignore slow detail reads if the dashboard has moved to a different wallet,
+// catalog, design or screen while the request was in flight.
+function stillInspecting() {
+  const session = live, state = s, ticket = nonce, screen = page, key = hub.selected
+  return () => session === live && state === s && ticket === nonce && screen === page &&
+    (screen !== 'nfts' || key === hub.selected)
+}
 async function loadRow(r) {
   if (live) {
-    const x = live
-    await x.detail(r, s)
-    if (live !== x) throw Error('会话已更新')
+    const valid = stillInspecting()
+    await live.detail(r, s)
+    if (!valid()) throw Error('当前款式或会话已切换，请重新选择')
   }
 }
 async function issue(r) {
@@ -1549,15 +1807,15 @@ function policyPage() {
     btn('pause', s.paused[id] ? '恢复' : '暂停', 'mini', id),
   ])).join('')
   return (
-    title('轮次控制', 'Genesis 所有者可单独暂停或恢复各项业务。游戏速度在部署时确定。') +
+    title('轮次控制', 'Genesis 所有者可单独暂停或恢复各项业务，并在全局参数中调整游戏速度。') +
     '<div class="stack"><section class="panel pad"><div class="row"><h2>游戏时钟</h2>' +
     tag('速度 ' + s.speed + '×') + '</div><hr>' +
     dl([
       ['游戏刻', num(s.tick)],
       ['当前游戏日', '第 ' + (s.day + 1) + ' 天'],
-      ['每游戏日', '900 刻 · ' + (1800 / s.speed) + ' 秒'],
+      ['每游戏日', '900 刻 · 约 ' + Math.round(1800 / s.speed) + ' 秒'],
     ]) + '<hr>' +
-    notice('每游戏日约 3 分钟。游戏速度影响日历与生产，不改变 UTC 日预算或链上区块高度。') +
+    notice('游戏速度影响日历与生产，不改变 UTC 日预算或链上区块高度。<a href="#world">调整全局参数 ↗</a>') +
     '</section><section class="panel">' +
     (s.vrf ? head('随机数余额与投递', tag(BigInt(s.vrf.atCap) === 0n ? '余额不足一次上限' : '按单次费用上限估算',
       BigInt(s.vrf.atCap) === 0n ? 'amber' : 'grey')) +
@@ -1614,9 +1872,9 @@ function treasury() {
         .map((t) =>
           tr([
             t,
-            '1 ' + t,
+            formatUnits(s.quotes[t],6).replace(/\.0$/,'') + ' ' + t,
             tag(flag(+s.quotes[t]), +s.quotes[t] ? '' : 'grey'),
-            btn('quote', +s.quotes[t] ? '暂停激活' : '开启激活', 'mini', t),
+            btn('quote', '调整单价', 'mini', t, live && s.owners.Genesis!==s.account ? 'disabled' : ''),
           ]),
         )
         .join(''),
@@ -1700,35 +1958,8 @@ function vault(v) {
     },
   )
 }
-function historyPage() {
-  const list = s.history.filter(
-    (x) =>
-      !historyTab ||
-      (historyTab === 'cash'
-        ? x.cash
-        : historyTab === 'farm'
-          ? ['FarmBalance','TalentLogic','Habitat'].includes(x.contract)
-        : historyTab === 'talent'
-          ? x.event === 'TalentChanged' || x.event.includes('天赋') || x.contract === 'TalentBook'
-          : !x.cash),
-  )
-  return (
-    title(
-      '操作记录',
-      live ? '按区块倒序排列。展开查看交易哈希和事件参数。' : '展示本次沙盒中已应用的变更。',
-    ) +
-    '<div class="tabs">' +
-    [
-      ['', '全部'],
-      ['admin', '配置与发行'],
-      ['talent', '天赋调整'],
-      ['farm', '游戏参数'],
-      ['cash', '资金流水'],
-    ]
-      .map(([v, n]) => btn('historyTab', n, v === historyTab ? 'on' : '', v))
-      .join('') +
-    '</div><section class="panel pad">' +
-    (list.length
+function historyRows(list) {
+  return (list.length
       ? list
           .map(
             (x) =>
@@ -1755,7 +1986,37 @@ function historyPage() {
               '</pre></details>',
           )
           .join('')
-      : '<p class="loading">暂无操作记录</p>') +
+      : '<p class="loading">暂无操作记录</p>')
+}
+function historyPage() {
+  const list = s.history.filter(
+    (x) =>
+      !historyTab ||
+      (historyTab === 'cash'
+        ? x.cash
+        : historyTab === 'farm'
+          ? ['FarmBalance','TalentLogic','Habitat','RoundPolicy','Marketplace'].includes(x.contract) || ['QuestScaleChanged','QuestTermsChanged','QuoteChanged'].includes(x.event) || x.method==='setPrice' || x.method?.startsWith('setQuest')
+        : historyTab === 'talent'
+          ? x.event === 'TalentChanged' || x.event.includes('天赋') || x.contract === 'TalentBook'
+          : !x.cash),
+  )
+  return (
+    title(
+      '操作记录',
+      live ? '按区块倒序排列。展开查看交易哈希和事件参数。' : '展示本次沙盒中已应用的变更。',
+    ) +
+    '<div class="tabs">' +
+    [
+      ['', '全部'],
+      ['admin', '配置与发行'],
+      ['talent', '天赋调整'],
+      ['farm', '游戏参数'],
+      ['cash', '资金流水'],
+    ]
+      .map(([v, n]) => btn('historyTab', n, v === historyTab ? 'on' : '', v))
+      .join('') +
+    '</div><section class="panel pad">' +
+    historyRows(list) +
     '</section>'
   )
 }
@@ -1824,7 +2085,9 @@ function save(name, content) {
 }
 const display = (r, doc) => metadata(s, r, doc)
 async function metadataOne(r, imported) {
+  const valid = stillInspecting()
   const { doc, diff } = await display(r, imported)
+  if (!valid()) return
   const token = r.c === 0 && r.g > 1 ? r.tokens?.[0] : r.id
   const path = token ? pathOf(r, token) : ''
   show(
@@ -1922,7 +2185,7 @@ function itemPage() {
     .map(r => {
       const id = Number(r.id)
       if (recipes) return tr([
-        asset(r), id < 6000 ? '饲料' : '肥料',
+        btn('linkedAsset',asset(r),'flat hub-row',r.key), id < 6000 ? '饲料' : '肥料',
         s.materialCost[id] ? num(s.materialCost[id]) + ' 份' : tag('未开放', 'grey'),
         itemButton('setMaterialCost', r, s.materialCost[id] ? '调整配方' : '开放配方'),
       ])
@@ -1932,7 +2195,7 @@ function itemPage() {
       if (tool) controls.push(itemButton('setFill', r, '取水'))
       if (s.durability[id]) controls.push(itemButton('setDurability', r, '耐久'))
       return tr([
-        asset(r),
+        btn('linkedAsset',asset(r),'flat hub-row',r.key),
         effect ? ['施肥进度 +','周期 −','首次浇水 +'][id-7000] + pct(s.plan[effect]) : '—',
         tool ? pct(tool.costBps) + ' / ' + tool.uses + (id === 7002 ? ' 份' : ' 次') : '—',
         s.durability[id] ? num(s.durability[id]) + ' 点' : '—',
@@ -1995,7 +2258,7 @@ function petRulesPage() {
   const rows = s.rows.filter(r=>r.c===3 && r.g===1).map(r => {
     const x = s.petRules[r.id]
     return tr([
-      asset(r), btn('petRule', farmAccess() ? '调整' : '查看', 'mini', r.key),
+      btn('linkedAsset',asset(r),'flat hub-row',r.key), btn('petRule', farmAccess() ? '调整' : '查看', 'mini', r.key),
       esc(farmFood(x.crop)) + ' × ' + x.units + (x.extraUnits ? '<small>' + esc(farmFood(x.extra)) + ' × ' + x.extraUnits + '</small>' : ''),
       pct(x.chance), num(x.window) + ' 刻', btn('talent', '查看天赋', 'flat', r.key),
     ])
@@ -2028,7 +2291,7 @@ function farmPage() {
   const crop = farmTab === 4, items = farmTab === 5 || farmTab === 8
   const header = title('游戏参数',
     items || farmTab === 3 ? '单项调整经确认后生效。每次修改都需核对当前参数版本。'
-      : '每个游戏日 900 刻，约 3 分钟。表中时间为现实分秒，不计天气、天赋及道具加成。',
+      : '每个游戏日 900 刻，约 '+Number((1800/s.speed).toFixed(1))+' 秒。表中时间为现实分秒，不计天气、天赋及道具加成。',
     tag(farmTab === 3 ? '宠物版本 ' + s.petRevision : items ? '道具版本 ' + s.itemRevision : '农牧版本 ' + s.balanceRevision) +
     tag(live ? farmAccess() ? 'Homestead 管理员' : '只读钱包' : '本地试算', 'grey')) +
     '<div class="tabs">' +
@@ -2039,12 +2302,12 @@ function farmPage() {
   if (farmTab === 3) return header + petRulesPage()
   const rows = s.rows.filter(r => r.c === farmTab && r.g === 1).map(r => {
     const x = farmRule(s, crop, Number(r.id) % 1000)
-    const times = farmStats(crop, x)
+    const times = farmStats(crop, x, s, Number(r.id)%1000)
     const info = crop
       ? x.water + ' 份 / 格'
       : num(900 * x.thirst) + ' / 只'
     return tr([
-      asset(r), btn('farmEdit', farmAccess() ? '调整' : '查看', 'mini', r.key),
+      btn('linkedAsset',asset(r),'flat hub-row',r.key), btn('farmEdit', farmAccess() ? '调整' : '查看', 'mini', r.key),
       num(crop ? x.seedCost : x.cost), x.units,
       crop ? tag(info, ['', '', 'grey', 'amber'][x.water]) : info,
       ...times.map(v => v ? v.care + '<small>周期 ' + v.duration + '</small>' : '—'),
@@ -2053,7 +2316,7 @@ function farmPage() {
   return header + '<section class="panel">' +
     '<div class="pad">' + head(crop ? '浇水间隔' : '普通喂食最低水位') +
     '<p class="sub">' + (crop
-      ? '每壶装 ' + s.plan.can.uses + ' 份水。按用量补水，浇一次仅磨损一次。雨天与雷雨天持续自动浇水。'
+      ? '每壶装 ' + s.plan.can.uses + ' 份水。浇一格基础消耗 '+s.world['actionWear-7002'][0]+' 点耐久。雨天与雷雨天持续自动浇水。'
       : '最低水位按满栏 3 只覆盖整个生产周期计算，向上取到 0.1%。实际耗水按存活动物数计算，雨天与雷雨天自动补满。') +
     '</p></div>' +
     table([crop ? '种子' : '动物', '参数', '价格 · SEED', '产量', crop ? '单次用水' : '每日耗水', '平原', '海岸', '高地'], rows) +
@@ -2064,7 +2327,7 @@ function editFarm(r) {
   const crop = r.c === 4, i = Number(r.id) % 1000, before = farmRule(s, crop, i)
   const keys = [
     ...(crop ? ['seedCost','baseBlocks','units','water'] : ['cost','blocks','units','thirst','food','amount']),
-    ...regions.filter(k => before[k]),
+    ...regions,
   ]
   const fields = keys.map(k => {
     const attrs = farmAccess() ? 'inputmode="numeric"' : 'disabled'
@@ -2078,13 +2341,13 @@ function editFarm(r) {
       if (!/^\d+$/.test(value(k))) throw Error(farmNames[k] + '须为非负整数')
       next[k] = Number(value(k))
     }
-    validateFarmRule(crop, before, next, s.plan.can.uses)
+    validateFarmRule(crop, before, next, s.plan.can.uses, s.world.troughRule[0])
     return next
   }
   const body = notice(farmImpact(crop)) +
     '<div class="grid tri" id="farm-form">' + fields + '</div>' +
-    '<p class="hint">系数 10 代表原时长，仅可调整适用地区。当地周期至少为 900 刻。' +
-    (crop ? '按周期的 25% 提醒浇水。' : '每只每刻至少耗水 8，满栏单轮用水不超过 80%。') +
+    '<p class="hint">地区系数 10 代表原时长，0 禁用该地区。须保留至少一个适用地区，周期至少为 900 刻。' +
+    (crop ? '当地生长周期不超过 324,000 刻（360 游戏日）。按周期的 '+pct(s.world['cropCare-'+i][0])+' 提醒浇水。' : '每只每刻至少耗水 8，满栏单轮用水不超过 80%。') +
     '</p><div id="farm-estimate" aria-live="polite"></div>'
   const heading = '农牧参数 · ' + r.zh + ' #' + r.id
   if (!farmAccess()) show(heading, body)
@@ -2093,8 +2356,8 @@ function editFarm(r) {
     const change = farmChange(s, crop, i, next)
     const display = (k, x) => k === 'food' ? farmFood(x[k]) : x[k]
     const diff = change.fields.map(k => [farmNames[k], display(k,before), display(k,next)])
-    const prior = farmFacts(crop, before)
-    farmFacts(crop, next).forEach(([k, v], j) => {
+    const prior = farmFacts(crop, before, s, i)
+    farmFacts(crop, next, s, i).forEach(([k, v], j) => {
       if (prior[j][1] !== v) diff.push([k, prior[j][1], v])
     })
     diff.push(['参数版本', s.balanceRevision, String(BigInt(s.balanceRevision) + 1n)])
@@ -2103,7 +2366,7 @@ function editFarm(r) {
   const refresh = () => {
     const target = $('#farm-estimate')
     try {
-      target.innerHTML = '<h3>调整后 · 现实分秒</h3>' + dl(farmFacts(crop, view()))
+      target.innerHTML = '<h3>调整后 · 现实分秒</h3>' + dl(farmFacts(crop, view(), s, i))
     } catch (e) {
       target.textContent = explain(e)
     }
@@ -2204,7 +2467,7 @@ function planPage() {
       )
     })
     .join('')
-  const msg = '本页只编辑新部署的初始配置。要调整当前游戏，请前往 <a href="#farm">游戏参数</a>。'
+  const msg = '本页编辑新部署的初始配置。运行中的游戏请前往 <a href="#nfts">NFT 管理</a> 或 <a href="#world">全局参数</a>。'
   return (
     title(
       'Genesis 配置',
@@ -2335,7 +2598,7 @@ function connect() {
       wallets.set(w, '浏览器钱包 ' + (wallets.size + 1))
   const choices = Array.from(wallets)
   const msg = notice(
-    '选择与此运营台版本匹配的 Ver. 003 RC4 轮次，或导入可信的部署清单。请独立核对轮次与合约地址。无需输入私钥或助记词。连接会替换本地沙盒数据和草稿。',
+    '选择与此运营台版本匹配的 Ver. 003 RC5 轮次，或导入可信的部署清单。请独立核对轮次与合约地址。无需输入私钥或助记词。连接会替换本地沙盒数据和草稿。',
     true,
   )
   if (!choices.length) {
@@ -2443,20 +2706,24 @@ async function refresh() {
   }
 }
 function quote(v) {
-  const prior = s.quotes[v],
-    n = prior === '0' ? '1000000' : '0'
+  if (!['MockUSDC','MockUSDT'].includes(v)) throw Error('激活币种无效')
+  if (live && s.owners.Genesis !== s.account) throw Error('需要 Genesis 管理员权限')
+  const prior = s.quotes[v]
+  const showQuote = n => BigInt(n) ? formatUnits(n,6).replace(/\.0$/,'')+' '+v : '关闭'
   editor(
-    '激活支付 · ' + v,
-    notice('此交易只修改该币种的激活入口，已激活账户不受影响。') +
-      dl([
-        ['当前', flag(+prior)],
-        ['调整后', flag(+n)],
-        ['激活费', '1 ' + v],
-      ]),
-    () =>
-      formOp('Genesis', 'setPrice', [addresses()[v], n], '激活支付 · ' + v, [[v, flag(+prior), flag(+n)]], {
-        token: v,
-      }),
+    '激活单价 · ' + v,
+    notice('仅影响之后使用该币种激活的玩家。已激活账户不受影响。') +
+      field('quotePrice','激活费用 · '+v,formatUnits(prior,6).replace(/\.0$/,''),'inputmode="decimal"') +
+      '<p class="hint">最多 6 位小数，最高 1,000。填 0 将关闭该币种的激活入口。</p>',
+    () => {
+      const input = value('quotePrice')
+      if (!/^\d{1,4}(?:\.\d{1,6})?$/.test(input)) throw Error('请输入非负金额，最多保留 6 位小数')
+      const n = parseUnits(input,6).toString()
+      if (BigInt(n) > 1000000000n) throw Error('激活单价不能超过 1,000')
+      if (n===prior) throw Error('单价未变化')
+      return formOp('Genesis','setPrice',[addresses()[v],n],'激活单价 · '+v,[[v,showQuote(prior),showQuote(n)]],
+        {token:v,impact:'旧报价将失效。使用旧报价的玩家需要刷新后重新提交。'})
+    },
   )
 }
 document.addEventListener('click', (e) => {
@@ -2479,6 +2746,25 @@ document.addEventListener('click', (e) => {
     r = find(v)
   run(async () => {
     switch (el.dataset.act) {
+      case 'worldEdit':
+        return worldEdit(worldScope(),v)
+      case 'selectAsset':
+        if (r) inspectAsset(r)
+        return
+      case 'linkedAsset':
+        if (!r) return
+        selectHub(r)
+        if (page !== 'nfts') return goto('nfts')
+        if (dialog.open) dialog.close()
+        render()
+        return $('#hub-detail')?.scrollIntoView?.({block:'nearest'})
+      case 'assetLog':
+        return assetLog(r)
+      case 'recipeList':
+        return recipeList(r)
+      case 'clearHub':
+        hub.collection = hub.tier = hub.query = ''
+        return render()
       case 'farmTab':
         farmTab = Number(v)
         return render()
@@ -2537,7 +2823,7 @@ document.addEventListener('click', (e) => {
       case 'register':
         return edition(true)
       case 'race':
-        return talent()
+        return talent(null, Number(v) || 0)
       case 'talent':
         return talent(r)
       case 'add':
@@ -2602,14 +2888,14 @@ document.addEventListener('click', (e) => {
         return resetPlan()
       case 'saveWorkspacePlan':
         digest()
-        return show('保存 Ver. 003 RC4 部署草稿', notice('将替换本机同一站点的 Ver. 003 RC4 部署草稿。请在部署页载入并核对摘要。保存不会发起交易。'),
+        return show('保存 Ver. 003 RC5 部署草稿', notice('将替换本机同一站点的 Ver. 003 RC5 部署草稿。请在部署页载入并核对摘要。保存不会发起交易。'),
           () => {
             const hash = saveDraft(draft, digest)
-            notify('已保存 Ver. 003 RC4 草稿 · ' + hash.slice(0,12))
+            notify('已保存 Ver. 003 RC5 草稿 · ' + hash.slice(0,12))
           }, '保存')
       case 'workspacePlan': {
         const saved = await sharedDraft(digest)
-        return resetPlan(saved,'Ver. 003 RC4 工具箱草稿（摘要 '+digest(saved)+'）')
+        return resetPlan(saved,'Ver. 003 RC5 工具箱草稿（摘要 '+digest(saved)+'）')
       }
       case 'importPlan':
         return importPlan()
@@ -2623,7 +2909,11 @@ document.addEventListener('click', (e) => {
 })
 document.addEventListener('input', (e) => {
   const el = e.target
-  if (el.closest('.controls')) {
+  if (page === 'nfts' && el.closest('.hub-filters') && ['collection','tier','query'].includes(el.name)) {
+    nonce++
+    hub[el.name] = el.value
+    updateHub()
+  } else if (el.closest('.controls')) {
     if (el.name === 'collection') filter = el.value
     if (el.name === 'tier') tier = el.value
     if (el.name === 'query') query = el.value
@@ -2649,7 +2939,7 @@ try {
   const response = await fetch('./data.json',{cache:'no-store'})
   if (!response.ok) throw Error('未找到构建数据')
   data = await response.json()
-  requireRc4Catalog(data)
+  requireRc5Catalog(data)
   watchStudio(data.rows, changed => {
     for (const record of changed) applyFinal(s.rows, record)
     if (!pending && !dialog.open && !document.activeElement?.matches?.('input,select,textarea')) render()

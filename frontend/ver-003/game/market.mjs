@@ -1,4 +1,4 @@
-import {materials,readRecipes} from './balance.mjs?v=003rc4'
+import {materials,readRecipes} from './balance.mjs?v=003rc5'
 // Player orders use actual token IDs. A pet's species or a character's design
 // selects its artwork only, never the token transferred by a transaction.
 const categories = ['Character','House','Farm','Pet','Seed','Crop','Livestock','Product',
@@ -90,18 +90,20 @@ export async function listPlan(ctx,key,tokenId,count,asking,duration) {
   check(collections.includes(key) && a[key] && [1800n,43200n,302400n].includes(blocks))
   check(!unique(key) || qty===1n,'Only one unique token can be listed.')
   const m = c.Marketplace, provider = m.runner?.provider || m.runner
-  const [owned,prior,block,traits] = await Promise.all([
+  const [owned,prior,block,traits,fee] = await Promise.all([
     held(ctx,key,id),m.latest(account,a[key],id),provider.getBlockNumber(),
-    c.Genesis.assetTraits(a[key],id),player(ctx,3)
+    c.Genesis.assetTraits(a[key],id),m.FEE_BPS(),player(ctx,3)
   ])
   check(owned >= qty,'You do not own this quantity.')
   if (prior) check(![1n,6n].includes(await m.status(prior)),'Cancel listing #'+prior+' before relisting.')
   const {steps,warning} = await transfer(ctx,key,id,'Marketplace')
   const expiry = uint(BigInt(block)+blocks,64)
-  steps.push(step('Marketplace','list',a[key],id,qty,cost,expiry))
+  check(fee>=0n&&fee<=10000n,'Invalid marketplace fee.')
+  steps.push(step('Marketplace','listAtFee',a[key],id,qty,cost,expiry,fee))
   const gross = cost*qty
   return {title:'List '+item(ctx,key,id,traits).name,
-    summary:qty+' × '+price(cost)+'. Receive '+price(gross-gross*2n/100n)+' if fully sold after the 2% fee. Expires at block '+expiry+'.'+warning,steps}
+    summary:qty+' × '+price(cost)+'. Receive '+price(gross-gross*fee/10000n)+' if fully sold after the '+Number(fee)/100+'% fee. Expires at block '+expiry+'.'+warning,steps,
+    validate:async()=>check(await m.FEE_BPS()===fee,'Listing fee changed. Review the new quote.')}
 }
 
 export async function orderPlan(ctx,orderId,shown,count,action) {
@@ -260,6 +262,7 @@ async function listForm(parent,ui,key,id) {
     note(parent,'Already listed for '+price(order.unitPrice)+' each.')
     button(parent,'Cancel listing #'+prior,()=>ui.submit(()=>orderPlan(ctx,prior,order,null,'cancel')))
   } else if (owned) {
+    const fee=await c.Marketplace.FEE_BPS()
     const line = row(parent)
     const qty = field(line,'Quantity',1), asking = field(line,'SEED each','',true)
     qty.disabled = unique(key)
@@ -268,7 +271,7 @@ async function listForm(parent,ui,key,id) {
     const update = () => {
       try {
         const gross = units(qty.value)*parsePrice(asking.value)
-        net.textContent = 'Receive '+price(gross-gross*2n/100n)+' after the 2% fee if fully sold.'
+        net.textContent = 'Receive '+price(gross-gross*fee/10000n)+' after the '+Number(fee)/100+'% fee if fully sold.'
       } catch { net.textContent = 'Enter a quantity and price to see your proceeds.' }
     }
     qty.oninput = asking.oninput = update
@@ -398,6 +401,10 @@ async function orders(parent,ui,end) {
     el(card,'strong',price(order.unitPrice)+' each')
     note(card,order.remaining+' of '+order.quantity+' left · Ends at block '+order.expiry)
     if (mine && (state===1 || state===6)) {
+      const fee=note(card,'Reading listing fee…')
+      portraits.push(Promise.resolve(c.Marketplace.orderFeeBps(id)).then(bps=>{
+        fee.textContent='Listing fee · '+Number(bps)/100+'% (locked)'
+      }).catch(()=>{fee.textContent='Listing fee unavailable.'}))
       button(card,'Cancel listing',()=>ui.submit(()=>orderPlan(ctx,id,order,null,'cancel')))
     } else if (!mine && state===1) {
       const qty = field(card,'Quantity',1)

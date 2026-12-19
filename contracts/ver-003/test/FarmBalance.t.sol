@@ -19,6 +19,8 @@ contract FarmBalanceTest is WorkshopFixture {
         vm.expectRevert(FarmBalance.InvalidTerms.selector);
         rules.setCropRule(0, c, 4, 0);
         c.plains = 0;
+        c.coast = 0;
+        c.highlands = 0;
         vm.expectRevert(FarmBalance.InvalidTerms.selector);
         rules.setCropRule(0, c, 1, 0);
         c.plains = 8;

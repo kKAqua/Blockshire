@@ -43,7 +43,7 @@ test('second plot costs 550 SEED and 5 hoe points, pinned at review and checked 
   const plan=await planExpansion(ctx,shown)
   assert.deepEqual(plan.steps,[
     {target:'Seed',method:'approve',args:['shop',550n*unit]},
-    {target:'Workshop',method:'unlockPlot',args:[1,550n*unit]},
+    {target:'Workshop',method:'unlockChecked',args:[false,1,550n*unit,5n]},
   ])
   assert.ok(ctx.blocks.every(b=>b===101))
   await plan.validate()
@@ -83,14 +83,14 @@ test('oldest hoes are combined across NFT transfers, one hammer is spent per pen
   const enough=await expansionQuote(ctx,false,8)
   assert.equal(enough.available,57n)
   assert.equal(enough.count,3)
-  assert.deepEqual((await planExpansion(ctx,enough)).steps,[{target:'Workshop',method:'unlockPlot',args:[8,7500n*unit]}])
+  assert.deepEqual((await planExpansion(ctx,enough)).steps,[{target:'Workshop',method:'unlockChecked',args:[false,8,7500n*unit,55n]}])
   for(const pen of [0,1,2]){
     ctx.state.pen=pen
     const q=await expansionQuote(ctx,true,pen)
     assert.equal(q.wearCost,1n)
     const plan=await planExpansion(ctx,q)
     assert.match(plan.summary,/break one hammer/)
-    assert.deepEqual(plan.steps,[{target:'Workshop',method:'unlockPen',args:[pen,[350n,1200n,3200n][pen]*unit]}])
+    assert.deepEqual(plan.steps,[{target:'Workshop',method:'unlockChecked',args:[true,pen,[350n,1200n,3200n][pen]*unit,1n]}])
     ctx.state.hammers=[]
     await assert.rejects(plan.validate(),/Workshop/)
     ctx.state.hammers=[0n]
@@ -111,7 +111,7 @@ test('locked space presents price and tool cost but only the next space is actio
     const button=panel.children.find(n=>n.tag==='button')
     if(index===1){
       await button.onclick()
-      assert.equal(sent[0].steps.at(-1).method,'unlockPlot')
+      assert.equal(sent[0].steps.at(-1).method,'unlockChecked')
     }else assert.equal(button,undefined)
   }
 })

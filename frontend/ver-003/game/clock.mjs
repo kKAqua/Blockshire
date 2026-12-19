@@ -1,7 +1,16 @@
-// Ver. 003 uses 10× game time. Base height, draw cooldowns and other
-// chain deadlines remain independent of these in-game ticks.
-export const TICKS_PER_MINUTE=300n
-export const realSeconds=ticks=>Math.max(0,Math.ceil(Number(ticks)/5))
+// Estimates use the live rate at this block. Base height, draw cooldowns
+// and other chain deadlines remain independent of game time.
+export function validSpeed(value){
+  const rate=Number(value)
+  if(!Number.isSafeInteger(rate)||rate<1||rate>100)throw Error('Game speed unavailable.')
+  return rate
+}
+export const realSeconds=(ticks,speed=10)=>Math.max(0,Math.ceil(2*Number(ticks)/validSpeed(speed)))
+export function dayLength(speed){
+  const duration=realSeconds(900,speed)
+  return (duration>=60?Math.floor(duration/60)+' min':'')+
+    (duration%60?(duration>=60?' ':'')+duration%60+' sec':'')
+}
 export const rainy=weather=>[1,2].includes(Number(weather))
 export const rainNow=state=>rainy((state.live||state).weather)
 export async function rainAtFarm(c,state){
@@ -19,8 +28,13 @@ export async function readClock(session,state){
   const last=state.live||state
   if(!Number.isSafeInteger(blockTag)||blockTag<=last.blockTag)return null
   const farm=state.journey.draws[2].equipped
-  const [calendar,weather]=await session.c.Homestead.currentWorld(farm,{blockTag})
-  return clockFrame(state,blockTag,calendar,weather)
+  const at={blockTag}
+  const [[calendar,weather],speed,revision,items]=await Promise.all([
+    session.c.Homestead.currentWorld(farm,at),session.c.RoundPolicy.speed(at),
+    session.c.FarmBalance.balanceRevision(at),session.c.TalentLogic.itemRevision(at),
+  ])
+  return {...clockFrame(state,blockTag,calendar,weather),speed:validSpeed(speed),
+    changed:validSpeed(speed)!==state.speed||revision!==state.rules.revision||items!==state.gearRules.revision}
 }
 export function clockLabels({calendar,blockTag}){
   return {

@@ -5,7 +5,7 @@ import {fundIndex,fundingPlan} from '../deploy-core.mjs'
 
 const $ = id=>document.getElementById(id)
 const titles = [
-  '部署工厂及两种测试币','部署随机数适配器','部署 Genesis、SEED 和金库',
+  '部署规则工厂及两种测试币','部署游戏工厂','部署随机数适配器','部署 Genesis、SEED 和金库',
   '提交创世配置','确认配置并部署引擎','部署家园与 NFT','部署牧场与宠物','关联家园','关联牧场','授权随机数调用',
   '部署玩家市场、时钟和 NPC 委托板','部署铸造与官方商城','绑定发行规则','绑定时钟和委托板',
   '拨付随机数预算','开放 MockUSDC 激活','开放 MockUSDT 激活'
@@ -39,7 +39,7 @@ async function main() {
   const plan=await (await fetch('/plan.json')).json()
   const artifacts=unpack(plan,await (await fetch('/abi.json')).text())
   $('tag').textContent=plan.tag
-  $('speed').textContent='游戏速度 '+plan.speed+'×，每个游戏日为 '+(1800/plan.speed)+' 秒'
+  $('speed').textContent='初始游戏速度 '+plan.speed+'×，每个游戏日为 '+(1800/plan.speed)+' 秒'
   $('owner').textContent=plan.deployer
   $('build').textContent=plan.buildSha256
   $('genesis').textContent=plan.genesisDigest
