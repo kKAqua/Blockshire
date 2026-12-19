@@ -1,0 +1,71 @@
+// The collections use independent, zero-based IDs. A mint is identified by
+// (pool, request, tokenId), never by tokenId alone or by the chosen wrapper.
+export const pools = [
+  ['Characters', 'GenesisCharacters', 'Character', 13],
+  ['Houses', 'Houses', 'House', 3],
+  ['Farms', 'Farms', 'Farm', 3]
+].map(([name,collection,label,count],kind)=>({name,collection,label,count,kind,en:name.toUpperCase()}))
+
+export function cardFor(rows,kind,id){
+  const pool=pools[kind]
+  if (!pool || typeof id!=='bigint'||id<0n||id>=pool.count)return null
+  const row=rows.find(r=>r.collection===pool.collection&&String(r.id)===String(id))
+  const traits=(row?.visualTraits??[]).filter(t=>Array.isArray(t)&&t.length>=2)
+  return {kind,id,category:pool.label,standard:kind===0?'ERC-721':'ERC-1155',
+    name:row?.name || pool.label+' #'+id,url:row?.image || '',metadata:row?.metadata,traits}
+}
+
+export const revealKey=(account,e)=>['ver-003-rc5',String(account).toLowerCase(),e.pool,e.request,e.tokenId].join(':')
+export function drawOp(e,paused=false){
+  const {pool,request,key,state}=e
+  const label=pools[pool].label
+  const name=label.toLowerCase()
+  if(state===1&&!paused&&request===0n)return {action:'draw',pool,heading:'Draw '+label,
+    summary:'Use your one free '+name+' draw. Gas applies. The result will arrive automatically.'}
+  if(state===2&&request>0n&&e.relayReady&&key>0n&&!e.received)return {action:'relay',pool,key,request,heading:'Deliver '+label,
+    summary:'Finish your existing '+name+' draw. This will not request another pack.'}
+  if(state===3&&request>0n&&e.tokenId!=null)return {action:'claimDraw',pool,request,heading:'Claim '+label,
+    summary:'Mint your reserved '+name+' #'+e.tokenId+' to this wallet.'}
+  return null
+}
+
+export function equipOp(e,id){
+  if(typeof id!=='bigint'||id<0n||id>=pools[e.pool].count||!e.held.includes(id)||id===e.equipped)return null
+  const label=pools[e.pool].label
+  return {action:'equip',id,pool:e.pool,heading:'Equip '+label,
+    summary:'Use '+label+' #'+id+' on your homestead. It stays in your wallet.'}
+}
+
+// Seeing a card controls presentation only. Transfers, pauses, and eligibility
+// always come from the latest verified wallet snapshot.
+export function view(e,seen,paused=false,repeatOwner=false){
+  const {state,tokenId,held,equipped,pool}=e
+  const label=pools[pool].label
+  const drawn=state>=3&&tokenId!=null
+  const visible=drawn&&(seen||(!repeatOwner&&equipped===tokenId))
+  const result=state===3||held.includes(tokenId)
+  const featured=state===0||state===4&&!result ? equipped??held[0] : visible ? tokenId : undefined
+  const canOpen=state===1&&!paused||drawn&&!visible&&result
+  const operation=drawOp(e,paused)
+  if(featured!=null){
+    const equippedHere=equipped===featured
+    const status=state===3?'Claim card':equippedHere?'Equipped':'Equip '+label
+    return {featured,status,operation:operation??equipOp(e,featured)}
+  }
+  if(state===2){
+    const status=operation?'Deliver result':e.received?'In queue':e.stale?'Delayed':'Drawing…'
+    return {status,operation,pending:true}
+  }
+  if(canOpen)return {status:state===1?'Free draw':'Open pack',canOpen,operation}
+  return {status:state===1?'Paused':state===4?'Transferred':'Sold out',disabled:true}
+}
+
+export function batchFor(list){
+  // Never spend a draw of a type the player already owns without selecting
+  // that collection explicitly. Make equip suggestions only for unambiguous choices.
+  const draws=list.filter(({e,v})=>v.operation?.action==='draw'&&!e.held.length)
+  if(draws.length>1)return draws.map(({v})=>v.operation)
+  if(list.some(({v})=>v.pending||v.canOpen))return []
+  const equips=list.filter(({e,v})=>v.operation?.action==='equip'&&e.held.length===1&&e.equipped==null)
+  return equips.length>1?equips.map(({v})=>v.operation):[]
+}

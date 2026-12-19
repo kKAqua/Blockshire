@@ -1,0 +1,193 @@
+import {formatEther} from '../ethers.min.js'
+import {renderMarket} from './market.mjs?v=003rc5'
+import {renderRanch} from './ranch.mjs?v=003rc5'
+import {renderAtlas} from './atlas.mjs?v=studio3'
+import {renderAlbum} from './album.mjs?v=003rc5'
+import {renderForecast} from './forecast.mjs?v=studio3'
+import {renderField,renderFertilizer} from './field.mjs?v=003rc5'
+import {renderErrands,renderToolRack} from './errands.mjs?v=003rc5'
+import {equipOp} from './draw/pools.mjs?v=003rc5'
+
+export function node(host,tag,value,cls){
+  const el=document.createElement(tag)
+  if(cls)el.className=cls
+  if(value!=null)el.textContent=value
+  host.append(el)
+  return el
+}
+export function button(host,label,click,cls=''){
+  const b=node(host,'button',label,cls)
+  b.type='button'
+  b.onclick=click
+  return b
+}
+export const units=x=>formatEther(x).replace(/\.0$/,'')
+const groups=['GenesisCharacters','Houses','Farms','Farm','Items','Wildlife']
+const names={profile:'Your homestead',album:'Collection',help:'Field guide',bag:'Your bag',map:'World map',forecast:'Weather forecast',camp:'Camp',market:'Market',tasks:'Tasks',fertilizer:'Use fertilizer',store:'Shop',craft:'Crafting',npc:'Market',well:'Well',pen:'Ranch',plot:'Field'}
+export const heading=(section,detail,s)=>section==='npc'?s?.npcs?.find(n=>Number(n.id)===Number(detail.npcId))?.name||'Town':
+  section==='plot'?'Plot '+(detail.plot+1):section==='pen'?'Pen '+(detail.pen+1):names[section]||'BlockShire'
+const find=(rows,key,id)=>rows.find(r=>r.collection===key&&String(r.id)===String(id))
+function tile(host,asset,label){
+  if(!asset)return
+  const t=node(host,'div',null,'tile')
+  const img=node(t,'img')
+  img.alt=asset.name
+  img.src=asset.image
+  img.loading='lazy'
+  node(t,'strong',asset.name)
+  if(label)node(t,'span',label,'muted')
+  return t
+}
+function bag(host,{state:s,rows,open,perform,performMany}){
+  node(host,'h3',units(s.balance)+' SEED')
+  if(!s.active)return
+  if(s.playing)renderToolRack(host,{state:s,rows})
+  const gear=node(host,'div',null,'album')
+  const choices=[]
+  for(const e of s.journey.draws){
+    for(const id of e.held){
+      const row=find(rows,groups[e.pool],id)
+      const equipped=e.equipped===id
+      const qty=e.quantities?.[Number(id)]
+      const el=tile(gear,row,(equipped?'Equipped':'#'+id)+(qty>1n?' · × '+qty:''))
+      if(!equipped&&el){
+        const op=equipOp(e,id)
+        if(op){
+          button(el,'Equip',()=>perform(op))
+          if(e.held.length===1&&e.equipped==null)choices.push(op)
+        }
+      }
+    }
+  }
+  if(!gear.childElementCount)node(host,'p','Your character, house and farm will appear here after they arrive.')
+  if(choices.length>1)button(host,'Equip together',()=>performMany(choices))
+  if(!s.playing)return
+  if(s.items[0]>0n)button(host,'Use fertilizer · '+s.items[0]+' in bag',()=>open('fertilizer'),'secondary')
+  const supplies=node(host,'div',null,'album')
+  function stock(key,amounts,first,second){
+    amounts.forEach((value,i)=>{
+      if(value<=0n)return
+      const id=i<amounts.length/2||!second?first+i:second+i-amounts.length/2
+      tile(supplies,find(rows,key,id),'× '+value)
+    })
+  }
+  stock('Farm',s.journey.garden.stock,3000,4000)
+  stock('Farm',s.goods,5000,6000)
+  stock('Items',s.items.slice(0,2),7000)
+  for(const p of s.ranch.pets)tile(supplies,find(rows,'Wildlife',p.species),'#'+p.id)
+  if(!supplies.childElementCount)supplies.remove()
+}
+function help(host,{open,state:s,rows=[],practice=false}){
+  const routes=[
+    ['First day',[
+      ['cottage-key','Activate your wallet','Connect on Base Sepolia. Keep some test ETH for fees. Choose test USDC or USDT and check the price and SEED grant before activating. You can collect test tokens during activation.'],
+      ['GenesisCharacters','Open your packs','Draw once each for a character, house and farm. Open the packs when they arrive. Equip all three to enter. To trade for a missing card, use the BlockShire menu on the pack screen.'],
+      ['map','Walk to the Market','Click or tap to walk. Use WASD or arrow keys to move, Shift to run and E to interact. Follow the path south or choose Market on the map.'],
+      [7002,'Claim your starter tools','Talk to the Workshop owner for a watering can, bucket, hoe, hammer and sickle. Claim each once for free. Network fees apply. Replace broken or traded tools with SEED or trade with another player.'],
+      [3000,'Start your farm','Go home and select the first open plot to buy a seed and plant it. Check the Crops guide for watering and harvesting.']
+    ]],
+    ['Crops',[
+      [3000,'Choose a seed','Check the local growing time and water demand on the empty plot. Each watering uses one, two or three units, depending on the crop.'],
+      [7002,'Visit the well','Fill the watering can at your farm well. You can top it up before it is empty. Return to the plot to water. The first manual watering can boost growth.'],
+      [7000,'Watch the soil','Follow each plot’s watering schedule. Dry soil can cost you yield or kill the plant. Watering or rain resets the timer. Fertilizer in your bag speeds up growth without changing care intervals.'],
+      [7006,'Harvest or clear','Bring a sickle to harvest a ripe crop or clear a dead one. Both use durability. A dead crop gives no produce and blocks the plot until cleared.'],
+      [7004,'Open more land','You start with one plot. Select the next locked plot to check its SEED and hoe cost. Expand in order up to nine plots.']
+    ]],
+    ['Ranch',[
+      [7005,'Open a pen','You start without pens. Spend SEED and hammer durability at each gate. You can open three pens, each with three spots for one breed.'],
+      [5000,'Move animals in','Buy livestock at a pen, then choose Move from bag. The first animal locks in care rules until the pen is empty.'],
+      [7003,'Fill the trough','Fill a bucket at your farm well and bring it to the pen. The minimum water level for feeding covers a full pen, even with just one animal.'],
+      [7001,'Feed on time','Check the feeding deadline at the pen. Food keeps animals alive. Rain refills water but does not feed them.'],
+      [6000,'Collect and care','Collect produce as it becomes ready. A dead animal occupies its spot until you pay a disposal fee. Check the fee for each breed and keep SEED in reserve.']
+    ]],
+    ['Town & sky',[
+      ['map','Travel and check your gear','Select a landmark on Map to travel. Press B for your bag. Select a tool to see its condition and water level. Open Collection to inspect any card.'],
+      [4000,'Take requests','Visit the Tavern, Workshop and produce stall for daily requests. Press T to check up to five active tasks. Deliver goods or complete a watering streak before the deadline.'],
+      ['Farms','Watch the forecast','Select the clock in the top left for today and six more days. A game day lasts 900 ticks. Each season lasts 90 days. The forecast shows effects on yield and survival.'],
+      [7002,'Let the rain help','Rain and thunderstorms water growing crops and keep troughs full without tool wear. Rain does not speed growth. For an active watering streak, use Record rain in Tasks while a crop is growing.']
+    ]]
+  ]
+  if(practice){
+    routes[0][1].splice(0,2,
+      [4000,'Practice on the Plains','Try growing wheat and raising chickens. Your practice SEED and tools last until you leave. Nothing is minted or saved to a wallet.'],
+      [7006,'Use the farm journal','Choose Journal to check all plots and pens. Select the clock to change rain or skip time. In the live game, weather and time come from the chain.'])
+  }
+  const nav=node(host,'nav',null,'kit-routes')
+  nav.setAttribute('aria-label','Guide chapters')
+  const list=node(host,'ol',null,'kit-trail')
+  list.setAttribute('aria-live','polite')
+  function show(index){
+    buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)))
+    list.replaceChildren()
+    const [name,steps]=routes[index]
+    list.setAttribute('aria-label',name)
+    steps.forEach(([key,label,info],i)=>{
+      const step=node(list,'li')
+      const icon=node(step,'div',null,'kit-icon')
+      const src=key==='map'||key==='cottage-key'?'../../art/items/icons/'+key+'.png':
+        typeof key==='string'?find(rows,key,0)?.image:find(rows,key>=7000?'Items':'Farm',key)?.image
+      if(src){
+        const img=node(icon,'img')
+        img.alt=''
+        img.src=src
+      }
+      node(icon,'span',String(i+1))
+      const copy=node(step,'div',null,'kit-copy')
+      node(copy,'h3',label)
+      node(copy,'p',info)
+    })
+  }
+  const buttons=routes.map(([title],i)=>button(nav,title,()=>show(i),'secondary'))
+  show(s?.playing&&!practice?1:0)
+  if(s?.playing){
+    const links=node(host,'div',null,'actions')
+    button(links,practice?'Time & rain':'Weather forecast',()=>open('forecast'))
+    button(links,'Open map',()=>open('map'),'secondary')
+  }
+}
+export async function renderPanel(host,ctx){
+  const {section,open,close,state:s}=ctx
+  if(section==='album')return renderAlbum(host,ctx)
+  if(section==='help')return help(host,ctx)
+  if(!s)return close()
+  if(section==='profile'){
+    node(host,'h3','Base Sepolia · Ver. 003')
+    node(host,'code',ctx.account)
+    node(host,'p',units(s.balance)+' SEED')
+    node(host,'p',ctx.mode==='ready'?'Your wallet offers optional smart account setup for grouped actions.':ctx.mode==='supported'?'Your wallet supports grouped actions.':'Your wallet confirms each transaction separately.','muted')
+    if(ctx.pending())button(host,'Check previous request',()=>ctx.send())
+    if(s.active&&s.journey.draws){
+      const {draws,adminSupply}=s.journey
+      if(s.playing&&(adminSupply||draws.some(d=>d.state===2||d.state===3)))
+        button(host,'Open Genesis packs',ctx.openPacks)
+      if(adminSupply){
+        const box=node(host,'article')
+        node(box,'h3','Genesis draw · Administrator')
+        node(box,'p','Each draw mints a real NFT from the shared supply. Your current equipment stays in place.')
+        for(const d of draws){
+          const name=['Character','House','Farm'][d.pool],left=adminSupply[d.pool]
+          const status=d.state===2?'Waiting for delivery':d.state===3?'Claim your result':
+            !left?'Sold out':s.mint?'Paused':d.state!==4?'Open your first pack':''
+          if(status)node(box,'p',name+' · '+status,'muted')
+          else button(box,'Draw '+name.toLowerCase()+' again · '+left+' left',()=>ctx.repeatPack(d.pool))
+        }
+      }
+    }
+    if(s.active)button(host,'Equipment & bag',()=>open('bag'))
+    button(host,'Refresh',()=>ctx.refresh(),'secondary')
+    button(host,'Guide',()=>open('help'),'secondary')
+    button(host,'Disconnect from game',ctx.disconnect,'secondary')
+    return
+  }
+  if(section==='bag')return bag(host,ctx)
+  if(section==='market')return renderMarket(host,ctx)
+  if(!s.playing)return close()
+  if(section==='map')return renderAtlas(host,ctx)
+  if(section==='forecast')return renderForecast(host,ctx)
+  if(section==='fertilizer')return renderFertilizer(host,ctx)
+  if(['plot','well'].includes(section))return renderField(host,ctx)
+  if(['pen','camp'].includes(section))return renderRanch(host,ctx)
+  if(['store','craft'].includes(section))return renderMarket(host,ctx)
+  if(['npc','tasks'].includes(section))return renderErrands(host,ctx)
+  close()
+}

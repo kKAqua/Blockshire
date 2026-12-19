@@ -1,0 +1,493 @@
+import {materials,readRecipes} from './balance.mjs?v=003rc5'
+// Player orders use actual token IDs. A pet's species or a character's design
+// selects its artwork only, never the token transferred by a transaction.
+const categories = ['Character','House','Farm','Pet','Seed','Crop','Livestock','Product',
+  'Fertilizer','Item','Feed','Watering can','Bucket','Hoe','Hammer','Sickle']
+const collections = ['GenesisCharacters','Houses','Farms','Wildlife','Farm','Items']
+const statuses = ['Unknown','Open','Sold','Cancelled','Expired','Moved','Approval removed']
+const operators = ['Marketplace','OfficialStore']
+const zero = '0x' + '0'.repeat(40)
+const unique = key => key === 'GenesisCharacters' || key === 'Wildlife'
+const eq = (a,b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase()
+const step = (target,method,...args) => ({target,method,args})
+const min = (...args) => args.reduce((a,b) => a < b ? a : b)
+const check = (ok,msg='The offer changed. Refresh before continuing.') => { if (!ok) throw Error(msg) }
+const uint = (value,bits=256,allowZero=false) => {
+  const v = String(value).trim()
+  check(/^(0|[1-9]\d{0,77})$/.test(v), 'Enter a whole number.')
+  const n = BigInt(v)
+  check(n < (1n << BigInt(bits)) && (allowZero || n > 0n), 'That number is outside the allowed range.')
+  return n
+}
+const units = n => uint(n,128)
+const token = id => uint(id,256,true)
+const coin = 10n**18n
+export function parsePrice(input) {
+  const v = String(input).trim()
+  check(/^(0|[1-9]\d{0,20})(?:\.\d{1,18})?$/.test(v),'Enter a SEED price with up to 18 decimal places.')
+  const [whole,part=''] = v.split('.')
+  return units(BigInt(whole)*coin + BigInt(part.padEnd(18,'0')))
+}
+function price(n) {
+  const digits = (n % coin).toString().padStart(18,'0').replace(/0+$/,'')
+  return String(n/coin)+(digits ? '.'+digits : '')+' SEED'
+}
+function collection(a,address) {
+  const key = collections.find(k => eq(a[k],address))
+  check(key,'This collection is unavailable.')
+  return key
+}
+function item(ctx,key,id,traits) {
+  check(collections.includes(key) && ctx.a[key])
+  const design = traits?.typeId ?? id
+  const row = (unique(key) && !traits) || (traits && traits.generation !== 1n) ? null :
+    ctx.rows.find(r => r.collection === key && String(r.id) === String(design))
+  const name = row?.name || key
+  return {key,id,image:row?.image,name:unique(key) || !row ? name+' #'+id : name}
+}
+async function held({account,c},key,id) {
+  return unique(key) ? (eq(await c[key].ownerOf(id),account) ? 1n : 0n) : c[key].balanceOf(account,id)
+}
+async function player({c,account},service) {
+  const [active] = await Promise.all([c.Genesis.active(account),c.Genesis.checkOpen(service)])
+  check(active,'Activate your account first.')
+}
+async function payment({c,a,account},operator,total) {
+  check(operators.includes(operator))
+  const [balance,allowance] = await Promise.all([c.Seed.balanceOf(account),c.Seed.allowance(account,a[operator])])
+  check(balance >= total,'You need '+price(total)+' to buy this.')
+  return allowance < total ? [step('Seed','approve',a[operator],total)] : []
+}
+async function approval({c,a,account},key,id,operator) {
+  check(collections.includes(key) && operators.includes(operator))
+  if (await c[key].isApprovedForAll(account,a[operator])) return 'all'
+  if (unique(key) && eq(await c[key].getApproved(id),a[operator])) return 'one'
+  return null
+}
+async function transfer(ctx,key,id,operator) {
+  if (await approval(ctx,key,id,operator)) return {steps:[],warning:''}
+  if (unique(key)) return {
+    steps:[step(key,'approve',ctx.a[operator],id)],
+    warning:' This replaces any approval on token #'+id+'.'
+  }
+  return {
+    steps:[step(key,'setApprovalForAll',ctx.a[operator],true)],
+    warning:' '+operator+' gains ongoing transfer permission for all '+key+' tokens.'+
+      (operator==='Marketplace' ? ' Reapproval also reopens unexpired orders in this collection.' : '')
+  }
+}
+async function revoke(ctx,key,id,operator) {
+  const permission = await approval(ctx,key,id,operator)
+  check(permission,'Permission already removed.')
+  const all = permission === 'all'
+  return {title:'Remove permission',summary:'Remove '+operator+' access to '+(all?'all '+key+' tokens.':key+' #'+id+'.'),
+    steps:[all ? step(key,'setApprovalForAll',ctx.a[operator],false) : step(key,'approve',zero,id)]}
+}
+
+export async function listPlan(ctx,key,tokenId,count,asking,duration) {
+  const {c,a,account} = ctx, id = token(tokenId), qty = units(count), cost = parsePrice(asking)
+  const blocks = uint(duration,64)
+  check(collections.includes(key) && a[key] && [1800n,43200n,302400n].includes(blocks))
+  check(!unique(key) || qty===1n,'Only one unique token can be listed.')
+  const m = c.Marketplace, provider = m.runner?.provider || m.runner
+  const [owned,prior,block,traits,fee] = await Promise.all([
+    held(ctx,key,id),m.latest(account,a[key],id),provider.getBlockNumber(),
+    c.Genesis.assetTraits(a[key],id),m.FEE_BPS(),player(ctx,3)
+  ])
+  check(owned >= qty,'You do not own this quantity.')
+  if (prior) check(![1n,6n].includes(await m.status(prior)),'Cancel listing #'+prior+' before relisting.')
+  const {steps,warning} = await transfer(ctx,key,id,'Marketplace')
+  const expiry = uint(BigInt(block)+blocks,64)
+  check(fee>=0n&&fee<=10000n,'Invalid marketplace fee.')
+  steps.push(step('Marketplace','listAtFee',a[key],id,qty,cost,expiry,fee))
+  const gross = cost*qty
+  return {title:'List '+item(ctx,key,id,traits).name,
+    summary:qty+' × '+price(cost)+'. Receive '+price(gross-gross*fee/10000n)+' if fully sold after the '+Number(fee)/100+'% fee. Expires at block '+expiry+'.'+warning,steps,
+    validate:async()=>check(await m.FEE_BPS()===fee,'Listing fee changed. Review the new quote.')}
+}
+
+export async function orderPlan(ctx,orderId,shown,count,action) {
+  const {c,a,account} = ctx, id = uint(orderId)
+  const [order,status] = await Promise.all([c.Marketplace.order(id),c.Marketplace.status(id)])
+  const key = collection(a,order.asset)
+  check(eq(order.seller,shown.seller) && eq(order.asset,shown.asset) &&
+    ['tokenId','unitPrice','quantity','remaining','version','expiry'].every(k => order[k]===shown[k]))
+  if (action==='cancel') {
+    check(eq(account,order.seller) && [1n,6n].includes(status))
+    return {title:'Cancel listing #'+id,summary:'Remove the remaining '+order.remaining+' from sale. Transfer permissions stay unchanged.',
+      steps:[step('Marketplace','cancel',id)]}
+  }
+  const qty = units(count)
+  check(action==='buy' && status===1n && !eq(account,order.seller) && qty<=order.remaining && (!unique(key) || qty===1n))
+  const [[paid,fee,proceeds],traits] = await Promise.all([
+    c.Marketplace.quote(id,qty),c.Genesis.assetTraits(order.asset,order.tokenId),player(ctx,3)
+  ])
+  check(paid===order.unitPrice*qty && paid>0n && paid===fee+proceeds)
+  const steps = await payment(ctx,'Marketplace',paid)
+  steps.push(step('Marketplace','buy',id,qty,paid,account))
+  return {title:'Buy '+item(ctx,key,order.tokenId,traits).name,
+    summary:qty+' × '+price(order.unitPrice)+' from listing #'+id+'. Total '+price(paid)+'.',steps}
+}
+
+const has = (mask,index) => (BigInt(mask) & (1n << BigInt(index))) !== 0n
+function serves(npc,category,action) {
+  return npc.enabled && has(npc.categories,category) && has(npc.actions,action)
+}
+// All three limits reset at UTC midnight. Reserve funds can run out first.
+export async function shopQuote(ctx,npcId,key,tokenId) {
+  const {c,a} = ctx, id = token(tokenId), npc = uint(npcId)
+  check(collections.includes(key) && a[key])
+  const asset = a[key], market = c.OfficialStore
+  const [vendor,traits,[hash,category,terms],[inventory,listed,stockKey],owned] = await Promise.all([
+    c.NpcBoard.npcs(npc),c.Genesis.assetTraits(asset,id),market.quote(asset,id),market.stock(asset,id),held(ctx,key,id)
+  ])
+  check(hash===stockKey && category===traits.category && terms.sale>0n && terms.buyback>0n && terms.buyback<=terms.sale)
+  const canBuy = serves(vendor,category,0), canSell = serves(vendor,category,1)
+  let capacity = 0n
+  if (canSell && terms.enabled) {
+    const [[limits,budget,used,spent,categorySpent],reserve] = await Promise.all([
+      market.pricing(category,traits.generation,traits.typeId), c.Seed.balanceOf(a.BuybackTreasury)
+    ])
+    check(limits.version===terms.version && limits.buyback===terms.buyback)
+    const left = min(terms.dailyUnits-used,(terms.dailyBudget-spent)/terms.buyback,
+      (budget-categorySpent)/terms.buyback,reserve/terms.buyback)
+    capacity = left>0n ? left : 0n
+  }
+  return {npc,asset,id,key,hash,category,terms,owned,canBuy,canSell,capacity,
+    stock:min(listed,inventory),product:item(ctx,key,id,traits)}
+}
+export async function shopPlan(ctx,shown,count,action) {
+  const qty = units(count), {npc,key,id} = shown
+  const live = await shopQuote(ctx,npc,key,id)
+  const {asset,category,terms,product} = live, buy = action==='buy'
+  check((buy || action==='sell') && eq(asset,shown.asset) && live.hash===shown.hash &&
+    category===shown.category && ['version','sale','buyback','enabled'].every(k => terms[k]===shown.terms[k]))
+  check(!unique(key) || qty===1n)
+  if (buy) check(live.canBuy && live.stock>=qty,'There is not enough stock.')
+  else check(live.canSell && terms.enabled && min(live.capacity,live.owned)>=qty,'Check your inventory and the remaining buyback limit.')
+  await Promise.all([player(ctx,4),ctx.c.Genesis.requireService(npc,category,buy?0:1)])
+  const total = qty*(buy ? terms.sale : terms.buyback)
+  const {steps,warning} = buy ? {steps:await payment(ctx,'OfficialStore',total),warning:''} :
+    await transfer(ctx,key,id,'OfficialStore')
+  steps.push(step('OfficialStore',buy?'buyAt':'sellAt',npc,asset,id,qty,total,terms.version))
+  return {title:(buy?'Buy ':'Sell ')+product.name,
+    summary:qty+' × '+product.name+'. '+(buy?'Pay ':'Receive ')+price(total)+'.'+warning,steps}
+}
+
+async function recipe(ctx,input) {
+  check(materials.includes(input))
+  const [[output,amount],owned] = await Promise.all([ctx.c.Workshop.recipe(input),held(ctx,'Farm',input)])
+  check((output===7000n || output===7001n) && amount>0n)
+  return {input,amount,owned,output,category:output===7000n?8:10,
+    material:item(ctx,'Farm',input),product:item(ctx,'Items',output)}
+}
+export async function craftPlan(ctx,npcId,shown) {
+  const npc = uint(npcId), r = await recipe(ctx,shown.input)
+  check(shown.amount===r.amount && shown.output===r.output && r.owned>=r.amount,'Check the recipe and your materials.')
+  const [playing] = await Promise.all([ctx.c.Homestead.canPlay(ctx.account),player(ctx,4),
+    ctx.c.Genesis.requireService(npc,r.category,2)])
+  check(playing,'Equip your character, house and farm first.')
+  return {title:'Craft '+r.product.name,summary:'Use '+r.amount+' × '+r.material.name+' to make 1 × '+r.product.name+'.',
+    steps:[step('Workshop','craftAtCost',npc,r.input,r.amount)],validate:()=>craftPlan(ctx,npcId,shown)}
+}
+
+// NPC names, Studio labels and errors are text, never markup.
+function el(parent,tag,text,style) {
+  const node = document.createElement(tag)
+  if (text != null) node.textContent = text
+  if (style) node.className = style
+  parent.append(node)
+  return node
+}
+const row = parent => el(parent,'div',null,'row')
+const tile = parent => el(parent,'article',null,'tile')
+const note = (parent,text) => el(parent,'p',text,'muted')
+function button(parent,text,run,disabled=false) {
+  const node = el(parent,'button',text,'action')
+  node.type = 'button'
+  node.disabled = disabled
+  node.onclick = run
+  return node
+}
+function field(parent,label,value,decimal=false) {
+  const node = el(el(parent,'label',label+' '),'input')
+  node.inputMode = decimal?'decimal':'numeric'
+  node.value = value
+  node.maxLength = 78
+  node.style.width = decimal?'10em':'6em'
+  return node
+}
+function select(parent,label,values) {
+  const node = el(el(parent,'label',label+' '),'select')
+  for (const [value,text] of values) el(node,'option',text).value = value
+  node.style.maxWidth = '100%'
+  node.style.width = 'min(100%, 23em)'
+  return node
+}
+function product(parent,entry) {
+  const line = row(parent)
+  if (entry.image) {
+    const img = el(line,'img')
+    img.width = img.height = 48
+    img.style.cssText = 'object-fit:contain;image-rendering:pixelated'
+    img.alt = ''
+    img.src = entry.image
+  }
+  el(line,'strong',entry.name)
+}
+function totals(parent,qty,unit,label) {
+  const text = note(parent,'')
+  const update = () => {
+    try { text.textContent = label+' '+price(units(qty.value)*unit) }
+    catch { text.textContent = 'Enter a positive whole quantity.' }
+  }
+  qty.addEventListener('input',update)
+  update()
+}
+async function permissions(parent,ui,key,id,operator) {
+  const permission = await approval(ui.ctx,key,id,operator)
+  if (!permission) return
+  const text = permission==='all' ? 'this entire collection' : 'token #'+id
+  note(parent,operator+' has transfer permission for '+text+'.')
+  button(parent,'Remove permission',()=>ui.submit(()=>revoke(ui.ctx,key,id,operator))).className='secondary'
+}
+
+async function listForm(parent,ui,key,id) {
+  const {ctx} = ui, {c,a,account} = ctx
+  const [traits,owned,prior] = await Promise.all([c.Genesis.assetTraits(a[key],id),held(ctx,key,id),c.Marketplace.latest(account,a[key],id)])
+  product(parent,item(ctx,key,id,traits))
+  note(parent,owned+' in your wallet. Equipped assets can be locked. Keep listed items until they sell.')
+  if (prior && [1n,6n].includes(await c.Marketplace.status(prior))) {
+    const order = await c.Marketplace.order(prior)
+    note(parent,'Already listed for '+price(order.unitPrice)+' each.')
+    button(parent,'Cancel listing #'+prior,()=>ui.submit(()=>orderPlan(ctx,prior,order,null,'cancel')))
+  } else if (owned) {
+    const fee=await c.Marketplace.FEE_BPS()
+    const line = row(parent)
+    const qty = field(line,'Quantity',1), asking = field(line,'SEED each','',true)
+    qty.disabled = unique(key)
+    const duration = select(line,'Duration',[[1800,'~1 hour'],[43200,'~1 day'],[302400,'~7 days']])
+    const net = note(parent,'')
+    const update = () => {
+      try {
+        const gross = units(qty.value)*parsePrice(asking.value)
+        net.textContent = 'Receive '+price(gross-gross*fee/10000n)+' after the '+Number(fee)/100+'% fee if fully sold.'
+      } catch { net.textContent = 'Enter a quantity and price to see your proceeds.' }
+    }
+    qty.oninput = asking.oninput = update
+    update()
+    button(parent,'Create listing',()=>ui.submit(()=>listPlan(ctx,key,id,qty.value,asking.value,duration.value)))
+  }
+  await permissions(parent,ui,key,id,'Marketplace')
+}
+
+async function shopForm(parent,ui,npc,key,id) {
+  const {ctx} = ui, q = await shopQuote(ctx,npc.id,key,id), {terms} = q
+  product(parent,q.product)
+  note(parent,q.owned+' in your wallet · '+q.stock+' for sale')
+  const qty = field(parent,'Quantity',1)
+  qty.disabled = unique(key)
+  const grid = el(parent,'div',null,'grid')
+  if (q.canBuy) {
+    const card = tile(grid)
+    el(card,'strong','Buy for '+price(terms.sale)+' each')
+    totals(card,qty,terms.sale,'Pay')
+    button(card,q.stock?'Buy':'Out of stock',()=>ui.submit(()=>shopPlan(ctx,q,qty.value,'buy')),q.stock===0n)
+  }
+  if (q.canSell) {
+    const card = tile(grid)
+    el(card,'strong','Sell for '+price(terms.buyback)+' each')
+    if (!terms.enabled) note(card,'Buyback is closed for this item.')
+    else {
+      note(card,q.capacity+' more accepted today. Daily limits reset at 00:00 UTC.')
+      totals(card,qty,terms.buyback,'Receive')
+      button(card,'Sell',()=>ui.submit(()=>shopPlan(ctx,q,qty.value,'sell')),!q.owned || !q.capacity)
+    }
+  }
+  if (!q.canBuy && !q.canSell) note(parent,'This merchant no longer trades this item.')
+  await permissions(parent,ui,key,id,'OfficialStore')
+}
+
+// Use the bag snapshot only to bring owned goods to the top. The form checks
+// current ownership on chain, including incoming transfers since that snapshot.
+function inBag(state,key,id) {
+  if (id===null) return 0n
+  const n=Number(id), garden=state.journey?.garden
+  if (key==='Items') return state.items?.[n-7000] || 0n
+  if (key==='Farm') {
+    if (n<5000) return garden?.stock?.[n<4000?n-3000:n-4000+16] || 0n
+    return state.goods?.[n<6000?n-5000:n-6000+11] || 0n
+  }
+  if (key==='Wildlife') return state.ranch?.pets?.some(p=>p.id===id)?1n:0n
+  return state.journey?.draws?.[collections.indexOf(key)]?.held?.includes(id)?1n:0n
+}
+async function picker(parent,ui,npc) {
+  const {ctx} = ui, {state,rows} = ctx
+  const options = rows.filter(r => collections.includes(r.collection) && !unique(r.collection) &&
+    (!npc || has(npc.categories,categories.indexOf(r.category))))
+    .map(r=>[r.collection,BigInt(r.id),r.category+' · '+r.name])
+  for (const [key,category] of [['GenesisCharacters',0],['Wildlife',3]]) {
+    if (npc && !has(npc.categories,category)) continue
+    const ids = category ? (state.ranch?.pets || []).map(p=>p.id) : state.journey?.draws?.[0]?.held || []
+    for (const id of ids) options.push([key,BigInt(id),categories[category]+' #'+id])
+    options.push([key,null,categories[category]+' · Enter token ID'])
+  }
+  if (!options.length) return note(parent,'This merchant has no eligible goods.')
+  if (!npc) {
+    const wheat = options.findIndex(([key,id]) => key==='Farm' && id===4000n)
+    if (wheat>=0) options.unshift(...options.splice(wheat,1))
+  }
+  for (const option of options) {
+    option[3] = inBag(state,option[0],option[1])
+    if (option[3]) option[2] += ' · Owned'
+  }
+  options.sort((a,b)=>Number(!!b[3])-Number(!!a[3]))
+  const choices = row(parent)
+  const selectItem = select(choices,'Item',options.map((option,i)=>[i,option[2]]))
+  const manual = el(choices,'span')
+  const display = el(parent,'div')
+  const load = async (key,id) => {
+    display.replaceChildren()
+    const panel = el(display,'div',null,'stack')
+    try {
+      if (npc) await shopForm(panel,ui,npc,key,token(id))
+      else await listForm(panel,ui,key,token(id))
+    } catch (e) {
+      panel.replaceChildren()
+      note(panel,e.code==='CALL_EXCEPTION'?'This token is unavailable. Check its ID.':e.message)
+    }
+  }
+  const change = async () => {
+    manual.replaceChildren()
+    display.replaceChildren()
+    const [key,id] = options[Number(selectItem.value)]
+    if (id != null) return load(key,id)
+    const input = field(manual,'Token ID','')
+    button(manual,'Look up',()=>ui.run(()=>load(key,input.value)))
+  }
+  selectItem.onchange = ()=>ui.run(change)
+  return change()
+}
+
+async function orders(parent,ui,end) {
+  const {ctx} = ui, {c,account,a} = ctx
+  const total = await c.Marketplace.orderCount()
+  if (!total) return note(parent,'No one has listed an item yet. Choose Sell to post the first listing.')
+  end = min(end??total,total)
+  const count = min(end,8n), start = end-count+1n
+  const [records,states] = await c.Marketplace.page(start,count)
+  check(BigInt(records.length)===count && states.length===records.length)
+  const line = row(parent)
+  note(line,'Listings '+start+'–'+end+' of '+total)
+  button(line,'Newer',()=>ui.view('orders',end+8n),end===total)
+  button(line,'Older',()=>ui.view('orders',start-1n),start===1n)
+  const grid = el(parent,'div',null,'grid')
+  const portraits = []
+  for (let i=records.length-1;i>=0;i--) {
+    const order = records[i], id = start+BigInt(i), key = collection(a,order.asset)
+    const mine = eq(order.seller,account), state = Number(states[i])
+    const card = tile(grid)
+    const header = el(card,'div')
+    product(header,item(ctx,key,order.tokenId))
+    if (unique(key)) {
+      // A moved or burned token may no longer expose traits. Preserve the order history.
+      portraits.push(c.Genesis.assetTraits(order.asset,order.tokenId).then(traits=>{
+        header.replaceChildren()
+        product(header,item(ctx,key,order.tokenId,traits))
+      }).catch(()=>{}))
+    }
+    const seller = mine?'Yours':order.seller.slice(0,6)+'…'+order.seller.slice(-4)
+    note(card,'#'+id+' · '+statuses[state]+' · '+seller).title = order.seller
+    el(card,'strong',price(order.unitPrice)+' each')
+    note(card,order.remaining+' of '+order.quantity+' left · Ends at block '+order.expiry)
+    if (mine && (state===1 || state===6)) {
+      const fee=note(card,'Reading listing fee…')
+      portraits.push(Promise.resolve(c.Marketplace.orderFeeBps(id)).then(bps=>{
+        fee.textContent='Listing fee · '+Number(bps)/100+'% (locked)'
+      }).catch(()=>{fee.textContent='Listing fee unavailable.'}))
+      button(card,'Cancel listing',()=>ui.submit(()=>orderPlan(ctx,id,order,null,'cancel')))
+    } else if (!mine && state===1) {
+      const qty = field(card,'Quantity',1)
+      qty.disabled = order.remaining===1n
+      totals(card,qty,order.unitPrice,'Pay')
+      button(card,'Buy',()=>ui.submit(()=>orderPlan(ctx,id,order,qty.value,'buy')))
+    }
+  }
+  await Promise.all(portraits)
+}
+async function workshop(parent,ui,npc) {
+  const {ctx} = ui
+  if (!ctx.state.playing) return note(parent,'Equip a character, house and farm to craft supplies.')
+  const at={blockTag:ctx.state.blockTag}
+  const list=await readRecipes(ctx.c,at)
+  const garden=ctx.state.journey.garden
+  const goods=list.filter(r=>serves(npc,r.output===7000n?8:10,2)).map(r=>{
+    const {input,output}=r
+    const owned=input<5000n?garden.stock[16+Number(input-4000n)]:ctx.state.goods[11+Number(input-6000n)]
+    return {...r,owned,material:item(ctx,'Farm',input),product:item(ctx,'Items',output)}
+  })
+  if (!goods.length) return note(parent,'This merchant has no active recipes.')
+  const grid = el(parent,'div',null,'grid')
+  for (const r of goods) {
+    const card = tile(grid)
+    product(card,r.product)
+    note(card,'Use '+r.amount+' × '+r.material.name+' to make 1 × '+r.product.name+'.')
+    note(card,r.owned+' × '+r.material.name+' in your wallet')
+    button(card,'Craft',()=>ui.submit(()=>craftPlan(ctx,npc.id,r)),r.owned<r.amount)
+  }
+}
+
+export async function renderMarket(host,ctx) {
+  const {state,section,detail} = ctx
+  host.replaceChildren()
+  if (!state.active) return note(host,'Activate your account to trade.')
+  const npc = section==='market'? null : state.npcs?.find(n => n.enabled && String(n.id)===String(detail?.npcId??2))
+  if (section!=='market' && !npc) return note(host,'This merchant is unavailable.')
+  const top = row(host)
+  el(top,'h3',npc ? npc.name+(section==='craft'?' · Crafting':' · Shop') : 'Player market')
+  note(top,price(state.balance))
+  if (npc && state.trade) return note(host,'Official trading and crafting are paused.')
+  const nav = row(host)
+  const status = note(host,'')
+  status.setAttribute('role','status')
+  const content = el(host,'div',null,'stack')
+  let busy = false
+  const ui = {ctx}
+  ui.run = async (fn,progress='Checking availability…')=>{
+    if (busy || !host.contains(status)) return
+    busy = true
+    status.hidden = false
+    status.textContent = progress
+    const controls = [...host.querySelectorAll('button:enabled,select:enabled,input:enabled')]
+    controls.forEach(n=>{ n.disabled=true })
+    content.inert = true
+    try {
+      await fn()
+      status.hidden = true
+    } catch (e) {
+      status.textContent = e.code==='CALL_EXCEPTION'?'This action is unavailable. Refresh to check the latest conditions.':
+        e.shortMessage || e.message || 'Refresh and try again.'
+      status.scrollIntoView?.({block:'nearest'})
+    } finally {
+      content.inert = false
+      controls.forEach(n=>{ n.disabled=false })
+      busy = false
+    }
+  }
+  ui.submit = build => ui.run(async()=>{
+    const plan = await build()
+    if (host.contains(status) && host.isConnected!==false) await ctx.send(plan)
+  })
+  ui.view = (name,end)=>ui.run(async()=>{
+    content.replaceChildren()
+    if (name==='orders') return orders(content,ui,end)
+    if (name==='craft') return workshop(content,ui,npc)
+    return picker(tile(content),ui,npc)
+  },'Loading goods…')
+  if (!npc) {
+    button(nav,'Listings',()=>ui.view('orders'))
+    button(nav,'Sell',()=>ui.view('sell'))
+  }
+  button(nav,'Refresh',()=>ui.run(()=>ctx.refresh()))
+  await ui.view(npc?section:'orders')
+}
