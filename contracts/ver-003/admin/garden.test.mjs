@@ -199,7 +199,7 @@ test('automatic watering suppresses manual care, including a storm starting afte
   }
 })
 
-test('sickle is required for living harvests only, including the final point',async()=>{
+test('sickle is required for both harvests and lost crops, including the final point',async()=>{
   const {data,render,prepare}=fixture()
   data.bed=growing
   data.mature=true
@@ -215,7 +215,11 @@ test('sickle is required for living harvests only, including the final point',as
   assert.match(blocked.html,/20 SEED/)
   assert.equal(blocked.op('harvestCrop'),undefined)
   data.bed={...growing,weatherDead:true}
+  assert.equal((await render()).op('harvestCrop'),undefined)
+  data.sickles=1n
   const cleanup=(await render()).op('harvestCrop')
-  assert.match(cleanup.summary,/No sickle/)
+  assert.match(cleanup.summary,/No produce.*Uses 1 sickle/)
   assert.equal((await prepare(cleanup)).method,'harvest')
+  data.sickles=0n
+  await assert.rejects(prepare(cleanup),/Workshop/)
 })

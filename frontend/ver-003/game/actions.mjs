@@ -8,7 +8,7 @@ const actions={
   Marketplace:'list cancel buy',OfficialStore:'buyAt sellAt',RoundRandomness:'deliver',
   Farm:'setApprovalForAll',Items:'setApprovalForAll',Houses:'setApprovalForAll',Farms:'setApprovalForAll',
   GenesisCharacters:'approve setApprovalForAll',
-  Wildlife:'approve setApprovalForAll scout claimPet expire feed buyAnimal stableAnimalAt collectAt removeAnimalAt feedAnimalAt feedAcceleratedAt',
+  Wildlife:'approve setApprovalForAll scout claimPet expire feed buyAnimal stableAnimalAt collectAt clearDeadAnimalAt removeAnimalAt feedAnimalAt feedAcceleratedAt',
 }
 export function playerAction(a,{target,method,args}){
   if(!Object.hasOwn(actions,target)||!actions[target].split(' ').includes(method)||!Array.isArray(args))return false
@@ -20,6 +20,11 @@ export function playerAction(a,{target,method,args}){
       typeof value==='bigint'&&value>0n&&value<(1n<<256n)
   }
   if(method==='recordRain')return args.length===0
+  if(method==='clearDeadAnimalAt'){
+    const fee=args[2],unit=10n**18n
+    return args.length===3&&[who,value].every(n=>Number.isInteger(n)&&n>=0&&n<3)&&
+      typeof fee==='bigint'&&fee>=2n*unit&&fee<=10n*unit&&fee%unit===0n
+  }
   if(method==='harvest')return args.length===1&&Number.isInteger(who)&&who>=0&&who<9
   if(method==='drawWater')return args.length===1&&[7002,7003].includes(who)
   if(method==='claimToolAt'||method==='buyToolAt')return args.length===(method==='claimToolAt'?2:4)&&

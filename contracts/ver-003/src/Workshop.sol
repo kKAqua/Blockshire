@@ -14,6 +14,13 @@ import {IRoundAccess} from "./IRoundAccess.sol";
 import {OfficialStore} from "./OfficialStore.sol";
 import {Traits} from "./Traits.sol";
 
+interface IWaterRanch {
+    function animalAt(address player, uint8 pen, uint8 position) external view returns (uint8, bool, uint256);
+    function animalOutcome(address player, uint8 pen, uint8 position)
+        external view returns (uint256, bool, bool, WorldClock.Weather, uint256, bool);
+    function cycle(uint8 breed, uint8 region) external view returns (uint256);
+}
+
 /// @notice Per-player production resources. A single immutable ranch owns animal hooks.
 /// Water is a gameplay balance, never a transferable asset or a mintable token.
 contract Workshop is ReentrancyGuard {
@@ -46,7 +53,12 @@ contract Workshop is ReentrancyGuard {
     struct Trough {
         uint256 level;
         uint256 checkpoint;
-        uint256 rate;
+    }
+
+    struct Drinking {
+        uint256[3] until;
+        uint256 thirst;
+        uint256 liveRate;
     }
     mapping(address => Well) private wells;
     mapping(address => mapping(uint256 => Charge)) private charges;
@@ -121,7 +133,7 @@ contract Workshop is ReentrancyGuard {
         round.requireService(npcId, uint8(Traits.Category.WateringCan) + uint8(id - CAN), 0);
     }
 
-    /// @notice Farm Goods calls once per live plot before crediting its yield.
+    /// @notice Farm Goods calls once per harvested plot, including both dead and live crops.
     function spendSickle(address player) external {
         if (msg.sender != address(home.farmGoods())) revert Forbidden();
         uint256 spent = home.items().wearTool(player, SICKLE, 1);
@@ -279,6 +291,35 @@ contract Workshop is ReentrancyGuard {
         return weather == WorldClock.Weather.Rain || weather == WorldClock.Weather.Thunderstorm;
     }
 
+    error NoActiveFarm();
+
+    function farmOf(address player) public view returns (uint256 id, uint8 region) {
+        bool equipped;
+        (,,, id,, equipped) = home.equipped(player);
+        if (!equipped) revert NoActiveFarm();
+        (,, AssetRegistry.Climate climate) = home.propertyInfo(AssetRegistry.Kind.Farm, id);
+        region = uint8(climate);
+    }
+
+    /// @dev Read-only climate calculation. The ranch supplies its stored cycle and breed.
+    function livestockResult(
+        address player,
+        uint8 pen,
+        uint8 position,
+        uint8 breed,
+        uint256 lastFed,
+        uint256 ready,
+        bool hungry
+    ) external view returns (WorldClock.Weather, uint256, bool) {
+        (, uint8 region) = farmOf(player);
+        GenesisPlan.Breed memory spec = plan.breed(breed);
+        uint8 factor = region == 1 ? spec.plains : region == 2 ? spec.coast : spec.highlands;
+        return home.productionResult(
+            AssetRegistry.Climate(region), factor, ready,
+            keccak256(abi.encode(player, pen, position, breed, lastFed)), 1, hungry
+        );
+    }
+
     /// @return level Remaining volume, with no rounding loss on frequent changes.
     /// @return rate Total units spent per game tick by this pen's current occupants.
     function trough(address player, uint8 pen) public view returns (uint256 level, uint256 rate) {
@@ -289,17 +330,54 @@ contract Workshop is ReentrancyGuard {
         if (pen >= 3) revert InvalidPen();
         if (pen >= unlockedPens[player]) return (0, 0);
         Trough memory t = troughs[player][pen];
-        rate = t.rate;
-        // Empty troughs evaporate in about 27.4 dry days. Keep the reported animal rate separate.
-        uint256 drain = rate == 0 ? EVAPORATION : rate;
         (,,, uint256 farm,, bool equipped) = home.equipped(player);
+        AssetRegistry.Climate climate;
+        if (equipped) (,, climate) = home.propertyInfo(AssetRegistry.Kind.Farm, farm);
+        Drinking memory d = _drinking(player, pen, tick, climate);
+        rate = d.liveRate;
         if (equipped) {
-            (,, AssetRegistry.Climate climate) = home.propertyInfo(AssetRegistry.Kind.Farm, farm);
-            uint256 sinceRain = _dryTicks(climate, t.checkpoint, tick, drain);
-            if (sinceRain != type(uint256).max) return (TROUGH_CAPACITY - sinceRain * drain, rate);
+            // Even the slowest drain (one animal or evaporation) bounds the weather history.
+            uint256 floor = d.thirst == 0 || d.thirst > EVAPORATION ? EVAPORATION : d.thirst;
+            uint256 dry = _dryTicks(climate, t.checkpoint, tick, floor);
+            if (dry != type(uint256).max) {
+                t.checkpoint = tick - dry;
+                t.level = TROUGH_CAPACITY;
+            }
         }
-        uint256 spent = (tick - t.checkpoint) * drain;
-        return (spent >= t.level ? 0 : t.level - spent, rate);
+        // The roster is constant between resize checkpoints. Each animal drinks until
+        // its own death. Evaporation starts only once the final animal stops drinking.
+        uint256 last = t.checkpoint;
+        uint256 spent;
+        for (uint8 i; i < 3; ++i) {
+            if (d.until[i] <= t.checkpoint) continue;
+            spent += (d.until[i] - t.checkpoint) * d.thirst;
+            if (d.until[i] > last) last = d.until[i];
+        }
+        spent += (tick - last) * EVAPORATION;
+        level = spent >= t.level ? 0 : t.level - spent;
+    }
+
+    function _drinking(address player, uint8 pen, uint256 tick, AssetRegistry.Climate climate)
+        private view returns (Drinking memory d)
+    {
+        IWaterRanch animals = IWaterRanch(ranch);
+        for (uint8 i; i < 3; ++i) {
+            (uint8 breed, bool occupied, uint256 ready) = animals.animalAt(player, pen, i);
+            if (!occupied) continue;
+            // All slots in a pen share a breed and the farm is locked while occupied.
+            if (d.thirst == 0) d.thirst = plan.thirst(breed);
+            (uint256 fed,,, WorldClock.Weather weather,, bool dead) = animals.animalOutcome(player, pen, i);
+            if (!dead) {
+                d.liveRate += d.thirst;
+                d.until[i] = tick;
+            } else {
+                // Ranch reports Clear for starvation, and the production weather for
+                // earlier weather mortality. Never reroll a production outcome here.
+                d.until[i] = weather == WorldClock.Weather.Clear
+                    ? fed + 3 * animals.cycle(breed, uint8(climate))
+                    : ready;
+            }
+        }
     }
 
     /// @dev Rain keeps a trough full through the last tick of the day. Look back only
@@ -335,7 +413,7 @@ contract Workshop is ReentrancyGuard {
     }
 
     function _save(address player, uint8 pen, uint256 level, uint256 rate, uint256 tick) private {
-        troughs[player][pen] = Trough(level, tick, rate);
+        troughs[player][pen] = Trough(level, tick);
         emit TroughChanged(player, pen, level, rate);
     }
 
@@ -348,12 +426,18 @@ contract Workshop is ReentrancyGuard {
         _save(msg.sender, pen, TROUGH_CAPACITY, rate, tick);
     }
 
-    /// @dev Settle the old population before changing its consumption rate.
-    function resize(address player, uint8 pen, uint8 breed, uint8 count) external onlyRanch {
-        if (pen >= unlockedPens[player] && home.attributes().controller() != address(0)) revert InvalidPen();
+    /// @dev Called before changing the roster. Arrival adds one live drinker,
+    /// live withdrawal removes one and disposal leaves the current rate unchanged.
+    function resize(address player, uint8 pen, uint8 breed, int8 delta) external onlyRanch {
+        if (pen >= unlockedPens[player]) {
+            if (home.attributes().controller() != address(0)) revert InvalidPen();
+            return;
+        }
         uint256 tick = _tick();
-        (uint256 level,) = _trough(player, pen, tick);
-        _save(player, pen, level, uint256(count) * plan.thirst(breed), tick);
+        (uint256 level, uint256 rate) = _trough(player, pen, tick);
+        if (delta > 0) rate += plan.thirst(breed);
+        if (delta < 0) rate -= plan.thirst(breed);
+        _save(player, pen, level, rate, tick);
     }
 
     /// @dev Require coverage for a full pen until maturity, even if two more

@@ -52,21 +52,28 @@ contract SickleTest is WorkshopFixture {
         vm.stopPrank();
     }
 
-    function testDroughtCleanupNeverRequiresOrSpendsSickle() public {
+    function testDroughtCleanupRequiresOnePointWithoutYieldOrHarvestCredit() public {
         _open();
+        _expandFarm(2, 0);
         vm.startPrank(ALICE);
         home.buy(3000, 2);
-        for (uint8 i; i < 2; ++i) {
-            if (i == 1) station.claimTool(SICKLE);
-            home.plant(0, 0);
-            _advance(home.duration(0, AssetRegistry.Climate.Plains));
-            (Homestead.Bed memory bed,) = home.inspect(ALICE, 0);
-            assert(bed.dead);
-            home.harvest(0);
-            assert(home.planted(ALICE) == 0 && home.harvests(ALICE, 0) == 0);
-            assert(items.issued(4000) == 0 && station.wear(ALICE, SICKLE) == 0);
-        }
-        assert(tools.balanceOf(ALICE, SICKLE) == 1);
+        home.plant(0, 0);
+        home.plant(1, 0);
+        _advance(home.duration(0, AssetRegistry.Climate.Plains));
+        (Homestead.Bed memory bed,) = home.inspect(ALICE, 0);
+        assert(bed.dead);
+        vm.expectRevert();
+        home.harvest(0);
+        (bed,) = home.inspect(ALICE, 0);
+        assert(bed.dead && home.planted(ALICE) == 2);
+        station.claimTool(SICKLE);
+        home.harvest(0);
+        assert(home.planted(ALICE) == 1 && station.wear(ALICE, SICKLE) == 1);
+        vm.expectRevert();
+        home.harvest(0);
+        home.harvest(1);
+        assert(home.planted(ALICE) == 0 && station.wear(ALICE, SICKLE) == 2);
+        assert(items.issued(4000) == 0 && home.harvests(ALICE, 0) == 0);
         vm.stopPrank();
     }
 

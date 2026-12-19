@@ -322,7 +322,7 @@ contract Inventory is Tracked1155, ReadableAsset {
                 revert InvalidInventory();
             }
         } else if (source != route) revert InvalidInventory();
-        // Only a live plot takes this route. Stock minted to the store never spends a sickle.
+        // Live harvest and zero-yield cleanup each spend one point. Stock minted to the store never spends a sickle.
         // Pre-economy fixtures have no Workshop. Public games bind the store before admission.
         if (source == Route.Harvest) {
             if (IInventoryGame(address(reader)).attributes().inventory() != address(0)) {

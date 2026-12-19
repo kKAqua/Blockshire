@@ -397,14 +397,15 @@ contract Homestead is WorldClock {
         (Bed memory bed, bool mature) = inspect(msg.sender, plot);
         if (!mature && !bed.dead) revert NotMature();
         (Weather weather, uint256 units, bool dead) = _cropResult(msg.sender, plot, bed);
+        // Both clearing and reaping consume one sickle point. Death never issues goods.
         delete beds[msg.sender][plot];
         planted[msg.sender]--;
         emit CropResolved(msg.sender, plot, bed.crop, weather, units, dead);
         if (!dead) {
             harvests[msg.sender][equipped[msg.sender].farm]++;
-            farmGoods.issue(msg.sender, 4000 + uint256(bed.crop), units, Inventory.Route.Harvest);
             emit Harvested(msg.sender, plot, bed.crop, units);
         }
+        farmGoods.issue(msg.sender, 4000 + uint256(bed.crop), units, Inventory.Route.Harvest);
     }
 
     /// @notice Reserve consists solely of SEED explicitly transferred to this module.

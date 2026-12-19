@@ -3,10 +3,8 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
-import { gzipSync } from 'node:zlib'
-import { getAddress, keccak256, sha256 } from 'ethers'
-import { releaseTag } from './deploy-core.mjs'
-import { kitData } from './browser-kit.mjs'
+import { keccak256, sha256, toUtf8Bytes } from 'ethers'
+import { publicCreations, deploymentCode, checkReleaseInterface, genesisInput, releaseTag } from './deploy-core.mjs'
 import { catalog, json } from './rounds.mjs'
 const destination = resolve(process.argv[2] || 'deployments/admin/deploy')
 const out = (p, data) => writeFileSync(join(destination,p), data)
@@ -16,7 +14,8 @@ mkdirSync(destination,{recursive:true})
 
 const seen = new Set()
 const sizes = []
-for (const [name, artifact] of Object.entries(catalog(false))) {
+const compiled = catalog(false)
+for (const [name, artifact] of Object.entries(compiled)) {
   const metadata = typeof artifact.metadata === 'string' ? JSON.parse(artifact.metadata) : artifact.metadata
   assert.match(metadata.compiler.version,/^0\.8\.30\+/)
   assert(metadata.settings.viaIR && metadata.settings.evmVersion === 'cancun' &&
@@ -33,17 +32,40 @@ for (const [name, artifact] of Object.entries(catalog(false))) {
   assert(runtime <= 24576 && init <= 49152,'Oversize artifact '+name)
   sizes.push({name,runtime,init})
 }
-// kitData is also used by the CLI. Only the authorizing wallet supplies the
-// deployer. The build-time shape placeholder is removed from the static output.
-const preset = json('config/genesis.dashboard.json')
-const {abiText,plan} = kitData(releaseTag,getAddress('0x0000000000000000000000000000000000000001'),preset,10)
-delete plan.deployer
-const bytes = Buffer.from(JSON.stringify({abiText,plan,original:json('config/genesis.example.json')}))
-const bundle = gzipSync(bytes,{level:9}).toString('base64')
-const chunks = bundle.match(/.{1,110000}/g)
-const release = {chunks:chunks.length,sha256:sha256(bytes),buildSha256:plan.buildSha256,abiSha256:plan.abiSha256}
-for(const [i,chunk] of chunks.entries())out('kit-'+i+'.txt',chunk+'\n')
-out('release.mjs','export default '+JSON.stringify(release)+'\n')
+// Only deterministic compiler artifacts. Do not read environment variables,
+// an account, a deployment record, receipts, wallet state or browser storage.
+const digest = text => sha256(toUtf8Bytes(text))
+const abi = Object.fromEntries(Object.entries(compiled).map(([name,v])=>[name,v.abi]))
+checkReleaseInterface(releaseTag,abi.Workshop,abi.Wildlife)
+const code = deploymentCode(compiled,releaseTag)
+const release = {
+  tag:releaseTag,
+  buildSha256:digest(JSON.stringify(Object.entries(code))).slice(2),
+  abiSha256:digest(JSON.stringify(abi,null,2)+'\n').slice(2),
+  genesisDigest:genesisInput(abi.GenesisPlan,json('config/genesis.dashboard.json')).genesisDigest,
+  originalDigest:genesisInput(abi.GenesisPlan,json('config/genesis.example.json')).genesisDigest,
+  contracts:{}
+}
+mkdirSync(join(destination,'contracts'),{recursive:true})
+for (const [name,[source,contract]] of Object.entries(publicCreations)) {
+  const {metadata,bytecode} = compiled[name]
+  assert.deepEqual(metadata.settings.compilationTarget,{[source]:contract})
+  assert.match(bytecode.object,/^0x(?:[0-9a-f]{2})+$/)
+  const artifact = {
+    contractName:contract,
+    sourceName:source,
+    sourceKeccak256:keccak256(readFileSync(source)),
+    compiler:metadata.compiler.version,
+    evmVersion:'cancun',
+    viaIR:true,
+    optimizer:{enabled:true,runs:1},
+    bytecode:bytecode.object
+  }
+  const file = JSON.stringify(artifact,null,2)+'\n'
+  release.contracts[name] = {source,contract,sha256:digest(file)}
+  out('contracts/'+contract+'.json',file)
+}
+out('release.mjs','export default '+JSON.stringify(release,null,2)+'\n')
 for(const p of ['index.html','style.css','page.mjs','release-check.mjs'])out(p,text('public/'+p))
 for(const p of ['connect.mjs','wallet.mjs'])out(p,modules('browser/'+p))
 console.log(JSON.stringify({destination,sourceFiles:seen.size,release,sizes:sizes.sort((a,b)=>b.runtime-a.runtime).slice(0,4),maxInit:sizes.sort((a,b)=>b.init-a.init)[0]},null,2))

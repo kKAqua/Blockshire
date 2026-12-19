@@ -1,14 +1,42 @@
 import { Contract, ContractFactory, Interface, keccak256, ZeroAddress } from 'ethers'
 
-export const releaseTag = 'ver-003-rc2'
-export const previousTag = 'ver-003-rc1'
-export function checkDeploymentTag(tag) {
-  check(tag!==previousTag,'RC1 进度只能在 RC1 续部署页核对。请勿在 RC2 重发原交易。')
+export const releaseTag = 'ver-003-rc3'
+// The wallet creates only these seven contracts. All other linked modules
+// are reached through their public interfaces, including the existing wrapper.
+export const publicCreations = Object.freeze({
+  RoundFactory:['src/Launch.sol','LaunchFactory'],
+  RoundRandomness:['src/testnet/RoundRandomness.sol','RoundRandomness'],
+  Genesis:['src/Genesis.sol','Genesis'],
+  Homestead:['src/Homestead.sol','Homestead'],
+  Wildlife:['src/Wildlife.sol','Wildlife'],
+  Marketplace:['src/Launch.sol','LaunchMarket'],
+  MintController:['src/MintController.sol','MintController'],
+})
+export function deploymentCode(artifacts,tag) {
+  return Object.fromEntries(Object.entries(artifacts).map(([name,artifact])=>
+    [name,tag===releaseTag && !Object.hasOwn(publicCreations,name)?'0x':artifact.bytecode.object]))
 }
-export function checkReleaseInterface(tag,abi) {
+export const previousTags = Object.freeze(['ver-003-rc2','ver-003-rc1'])
+export function checkDeploymentTag(tag) {
+  if(previousTags.includes(tag)) {
+    const edition=tag.slice(-3).toUpperCase()
+    throw Error(edition+' 进度只能在 '+edition+' 续部署页核对。请勿在 RC3 重发原交易。')
+  }
+}
+export function checkReleaseInterface(tag,workshop,wildlife) {
   checkDeploymentTag(tag)
-  if(tag===releaseTag) check(abi?.some(e=>e.type==='function' && e.name==='spendSickle'),
-    'RC2 缺少镰刀收获接口，请重新构建部署包。')
+  if(tag!==releaseTag) return
+  const method=(abi,name,types)=>abi?.find(e=>e.type==='function' && e.name===name &&
+    e.inputs?.map(arg=>arg.type).join(',')===types)
+  const quote=method(wildlife,'disposalFee','uint8')
+  check(method(workshop,'spendSickle','address') && quote?.stateMutability==='view' &&
+    quote.outputs?.length===1 && quote.outputs[0].type==='uint256' &&
+    method(wildlife,'clearDeadAnimalAt','uint8,uint8,uint256')?.stateMutability==='nonpayable',
+    'RC3 缺少镰刀或牧场清理接口，请重新构建部署包。')
+}
+export function disposalQuote(cost) {
+  const fee=BigInt(cost)/20n
+  return (fee<2n ? 2n : fee>10n ? 10n : fee) * 10n ** 18n
 }
 export const chains = { local: 31337, sepolia: 84532 }
 export const wrapper = '0x7a1BaC17Ccc5b313516C5E16fb24f7659aA5ebed'
@@ -211,7 +239,9 @@ export async function verifyLive(provider, profile, m, abis) {
     if (m.tag===releaseTag) {
       const {registered}=await reg.edition(9,1)
       check(registered===7n && (await contract('Items').traits(7006)).category===15n,
-        'Ver. 003 RC2 requires seven initial items including Sickle #7006')
+        'Ver. 003 RC3 requires seven initial items including Sickle #7006')
+      check(await contract('Wildlife').disposalFee(0)===disposalQuote(m.genesis.breeds[0].cost),
+        'Unexpected animal disposal fee')
     }
     check(await reg.controller()===a.MintController && await controller.game()===a.Genesis &&
       await controller.registry()===a.AttributeRegistry && await controller.triggers()===a.TriggerRegistry &&
@@ -368,7 +398,7 @@ async function homeAddresses(a, home) {
 // Imported addresses are never used to construct a transaction.
 export async function restorePrefix(provider, artifacts, meta, prior, notify=()=>{}) {
   checkDeploymentTag(prior.tag)
-  checkReleaseInterface(meta.tag,artifacts.Workshop?.abi)
+  checkReleaseInterface(meta.tag,artifacts.Workshop?.abi,artifacts.Wildlife?.abi)
   checkPlan(artifacts.GenesisPlan.abi,meta)
   checkSpeed(meta)
   const records=prior.receipts
@@ -471,7 +501,7 @@ async function checkRemaining(provider,m,{game,relay,registry,home,plan}) {
 // Shared executor for Anvil, encrypted test keystores and browser wallets.
 // The caller saves each transaction hash before waiting for confirmations.
 export async function deployContracts(signer, artifacts, m, options) {
-  checkReleaseInterface(m.tag,artifacts.Workshop?.abi)
+  checkReleaseInterface(m.tag,artifacts.Workshop?.abi,artifacts.Wildlife?.abi)
   checkPlan(artifacts.GenesisPlan.abi,m)
   checkSpeed(m)
   const provider = signer.provider

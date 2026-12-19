@@ -1,5 +1,5 @@
 import {rainNow} from './clock.mjs'
-import {operation, vendors} from './tool-actions.mjs?v=003rc2'
+import {operation, vendors} from './tool-actions.mjs?v=003rc3'
 
 const unit=10n**18n
 const money=value=>{
@@ -22,7 +22,7 @@ export const purpose=id=>({
   7003:'Fill animal troughs with the bucket.',
   7004:'Unlock new plots. A single expansion can use more than one hoe.',
   7005:'Unlock one pen with three spots. The hammer breaks after one use.',
-  7006:'Harvest a living crop for 1 durability per plot. Clearing lost crops needs no tool.',
+  7006:'Harvest crops or clear lost plants. Each plot costs 1 durability.',
 })[id]
 const todayWatered=(t,day)=>t.progress>0n&&t.lastWaterDay===day
 

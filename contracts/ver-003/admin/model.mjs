@@ -1,4 +1,5 @@
 import {
+  Interface,
   parseUnits,
   formatUnits,
   parseEther,
@@ -18,7 +19,14 @@ import {
   flatten,
   tagNames,
 } from '../scripts/talents.mjs'
-import { productPrices, toolPrices, limits } from '../scripts/economy-data.mjs?v=v3rc2'
+import { productPrices, toolPrices, limits, disposalFee } from '../scripts/economy-data.mjs?v=v3rc3'
+// Require the new methods even if a stale RC2 bundle has the same 95 designs.
+export function requireRc3Catalog(data) {
+  const wildlife = new Interface(data?.abi?.Wildlife || [])
+  if (!wildlife.hasFunction('disposalFee(uint8)') || !wildlife.hasFunction('clearDeadAnimalAt(uint8,uint8,uint256)') ||
+      !data?.rows?.some(r => r.collection === 'Items' && Number(r.id) === 7006 && r.category === 'Sickle'))
+    throw Error('合约或素材数据与 Ver. 003 RC3 不匹配，请重新加载管理台。')
+}
 export const groups = ['GenesisCharacters', 'Houses', 'Farms', 'Wildlife', 'Farm', 'Items']
 export const captions = ['角色', '房屋', '农场', '宠物', '生产物资', '道具']
 export const kinds = [
@@ -517,7 +525,7 @@ export function pathOf(r, id) {
 export async function metadata(s, r, doc) {
   if (!doc)
     doc = r.metadata
-      ? await fetch(r.metadata).then((x) => {
+      ? await fetch(r.metadata, { cache: 'no-store' }).then((x) => {
           if (!x.ok) throw Error('素材文件读取失败')
           return x.json()
         })
@@ -598,6 +606,14 @@ export async function metadata(s, r, doc) {
         put(n + ' withering (ticks)', care?.death ?? 'Unavailable')
       }
     }
+    if (seed) {
+      put('Harvest and cleanup tool', 'Sickle #7006')
+      put('Sickle wear per plot', 1)
+      put('Dead crop yield (units)', 0)
+    } else {
+      put('Dead animals', 'Occupy a slot until paid removal')
+      put('Disposal fee (SEED)', disposalFee(item.cost))
+    }
   }
   if (r.c === 8 || r.c === 10) put('Bonus (bps)', r.c === 8 ? p.fertilizerBps : p.feedBps)
   if (r.c === 11 || r.c === 12) {
@@ -612,9 +628,11 @@ export async function metadata(s, r, doc) {
     if (r.c === 13) put('Condition', 'Expand one plot with SEED and 5 to 55 durability')
     if (r.c === 14) put('Condition', 'Unlock one 3-slot pen with SEED and one hammer')
     if (r.c === 15) {
-      put('Condition', 'Harvest mature crops')
+      put('Condition', 'Harvest mature crops or clear dead crops')
       put('Wear per harvested plot', 1)
-      put('Clear dead crops', 'No tool required')
+      put('Clear dead crops', 'Sickle required')
+      put('Wear per cleared plot', 1)
+      put('Dead crop yield (units)', 0)
     }
   }
   if (r.c === 9) put('Mint route', 'MintController')

@@ -13,6 +13,7 @@ import { JsonRpcProvider, ZeroAddress } from 'ethers'
 import { json, catalog, deployRound } from '../scripts/rounds.mjs'
 import {
   metadata,
+  requireRc3Catalog,
   pathOf,
   validatePlan,
   cropCare,
@@ -138,7 +139,7 @@ test(
     const admin = await p.getSigner(0),
       guest = await p.getSigner(1)
     const genesis = json('config/genesis.dashboard.json')
-    const m = await deployRound(admin, 'local', 'ver-003-rc2', { root, genesis, speed: 10 })
+    const m = await deployRound(admin, 'local', 'ver-003-rc3', { root, genesis, speed: 10 })
     const data = {
       ...sample(),
       abi: Object.fromEntries(Object.entries(catalog(true)).map(([name, a]) => [name, a.abi])),
@@ -421,7 +422,7 @@ test('dashboard restores all original talents and documents each of the 95 desig
   assert.deepEqual(
     presetRows(s, 0).map((r) => mechanics(s, r).value),
     ['增加 20% 作物进度', '缩短 20% 生产周期', '取水 1% · 可浇 3 格土地', '取水 1.5% · 可补满 1 个水槽',
-      '开拓农田 · 100 点耐久', '解锁牧栏 · 一次性', '收获作物 · 100 点耐久'],
+      '开拓农田 · 100 点耐久', '解锁牧栏 · 一次性', '收获与清理 · 100 点耐久'],
   )
   assert.equal(mechanics(s, s.rows[10]).value, '工具损耗 −20%')
   const kael = s.rows[2]
@@ -481,7 +482,7 @@ test('all 95 catalog IDs and paths agree, all care and tool files reproduce thei
   const { assetPath } = await import('../../../scripts/asset-paths-v3.mjs')
   const index = json('../../nft/ver-003/index.json')
   const s = draftPreview(sample())
-  assert.equal(index.release,'ver-003-rc2')
+  assert.equal(index.release,'ver-003-rc3')
   const artwork = json('../../nft/ver-003/manifest.json')
   assert.equal(artwork.release,index.release)
   for (const id of [7004,7005,7006]) {
@@ -509,7 +510,9 @@ test('all 95 catalog IDs and paths agree, all care and tool files reproduce thei
     assert.ok(doc.description.includes(zh))
     if (id===7006) {
       assert.deepEqual([r.c,r.price.sale,attrs.Durability,attrs['Wear per harvested plot']],[15,seed(20),100,1])
-      assert.equal(attrs['Clear dead crops'],'No tool required')
+      assert.equal(attrs['Clear dead crops'],'Sickle required')
+      assert.equal(attrs['Wear per cleared plot'],1)
+      assert.equal(attrs['Dead crop yield (units)'],0)
       assert.equal(attrs['Free claims per wallet'],1)
       assert.equal(attrs['Mint route'],'Tool claim')
       assert.equal(attrs['Well cost (bps)'],undefined)
@@ -519,7 +522,15 @@ test('all 95 catalog IDs and paths agree, all care and tool files reproduce thei
     assert.equal(attrs['Design ID'],String(id))
     assert.equal(new Set(doc.attributes.map(a=>a.trait_type)).size,doc.attributes.length)
     assert.deepEqual((await metadata(s,r,doc)).diff,[],name)
+    if (r.c === 4) {
+      assert.equal(attrs['Harvest and cleanup tool'],'Sickle #7006')
+      assert.equal(attrs['Sickle wear per plot'],1)
+      assert.equal(attrs['Dead crop yield (units)'],0)
+    }
     if (r.c === 6) {
+      const cost=s.plan.breeds[id-5000].cost
+      assert.equal(attrs['Disposal fee (SEED)'],Math.min(10,Math.max(2,Math.floor(cost*5/100))))
+      assert.equal(attrs['Dead animals'],'Occupy a slot until paid removal')
       assert.equal(attrs['Feed interval (blocks)'],undefined)
       for (const climate of ['Plains','Coast','Highlands']) {
         const cycle = attrs[climate+' duration (blocks)']
@@ -550,4 +561,27 @@ test('prices and UTC caps follow the selected plan with independent tool prices'
   const wheat = draftPreview(data).rows.find(r=>r.key==='5-1-4000')
   assert.equal(wheat.price.buyback,seed(123))
   assert.equal(wheat.price.sale,seed(246))
+})
+
+test('RC3 checks the livestock ABI even when the previous release has the same designs',()=>{
+  const rows=sample().rows
+  const fee='function disposalFee(uint8 animal) view returns (uint256)'
+  const clear='function clearDeadAnimalAt(uint8 slot,uint8 position,uint256 expectedFee)'
+  const abi={Wildlife:[fee,clear]}
+  assert.doesNotThrow(()=>requireRc3Catalog({abi,rows}))
+  for (const Wildlife of [[],[fee],[clear],[fee,'function clearDeadAnimalAt(uint8,uint8)']])
+    assert.throws(()=>requireRc3Catalog({abi:{Wildlife},rows}),/RC3/)
+  assert.throws(()=>requireRc3Catalog({abi,rows:rows.filter(r=>r.id!==7006)}),/RC3/)
+})
+
+test('disposal follows the configured breed cost, including rounding and limits, without using shop prices',async()=>{
+  const s=draftPreview(sample())
+  const animal=s.rows.find(r=>r.key==='6-1-5000')
+  animal.price.sale=seed(500)
+  for (const [cost,expected] of [[5,2],[59,2],[60,3],[99,4],[119,5],[199,9],[200,10],[65535,10]]) {
+    s.plan.breeds[0].cost=cost
+    const {doc}=await metadata(s,animal,{attributes:[]})
+    assert.equal(doc.attributes.find(a=>a.trait_type==='Disposal fee (SEED)').value,expected)
+    assert.ok(mechanics(s,animal).facts.some(([name,text])=>name==='死亡清理费'&&text.startsWith(expected+' SEED')))
+  }
 })

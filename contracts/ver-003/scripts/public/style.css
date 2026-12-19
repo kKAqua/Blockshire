@@ -60,3 +60,4 @@ dialog::backdrop{background:#112a22a6}
 .previous a{padding:7px 0;text-decoration:underline;text-underline-offset:4px}
 .previous.detected{border-color:#bb7c22;background:#fff2d5}
 #clearFile[hidden]{display:none}
+.recover-links{display:flex;gap:6px 18px;flex-wrap:wrap}

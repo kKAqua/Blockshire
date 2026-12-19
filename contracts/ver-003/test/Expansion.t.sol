@@ -181,11 +181,14 @@ contract ExpansionRainTest is WorkshopFixture {
         _open();
         _expandFarm(1, 1);
         vm.startPrank(ALICE);
-        wild.buyAnimal(0);
-        wild.stableAnimalAt(0, 0, 0);
         station.drawWater(7003);
         station.drawWater(7002);
         uint256 rain = _wetDawn(AssetRegistry.Climate.Plains, WorldClock.Weather.Rain, 5);
+        // This fixture's chicken survives 720 ticks unfed. It is still alive
+        // at the first dry reading, but expires before the later storm.
+        vm.roll(rain + 250);
+        wild.buyAnimal(0);
+        wild.stableAnimalAt(0, 0, 0);
         vm.roll(rain + 350);
         (uint256 level, uint256 rate) = station.trough(ALICE, 0);
         uint256 full = station.TROUGH_CAPACITY();
@@ -207,8 +210,8 @@ contract ExpansionRainTest is WorkshopFixture {
         uint256 storm = _wetDawn(AssetRegistry.Climate.Plains, WorldClock.Weather.Thunderstorm,
             (rain - home.epochBlock()) / 900 + 90);
         vm.roll(storm + 910);
-        (level,) = station.trough(ALICE, 0);
-        assert(level == full - 10 * rate);
+        (level, rate) = station.trough(ALICE, 0);
+        assert(rate == 0 && level == full - 10 * station.EVAPORATION());
         vm.stopPrank();
     }
 

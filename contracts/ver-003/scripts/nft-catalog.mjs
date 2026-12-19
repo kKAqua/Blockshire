@@ -3,6 +3,7 @@
 import { assetPath } from '../../../scripts/asset-paths-v3.mjs'
 import {withTalents,flatten,specialNames,tagNames,conditions as talentConditions} from './talents.mjs'
 import assert from 'node:assert/strict'
+import { disposalFee } from './economy-data.mjs'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
@@ -131,14 +132,16 @@ export async function catalog(c,addresses,artDir,out) {
         id===7003 ? 'Fill at well before topping up one pen' :
         id===7004 ? 'Expand one plot with SEED and 5 to 55 durability' :
         id===7005 ? 'Unlock one 3-slot pen with SEED and one hammer' :
-        id===7006 ? 'Harvest mature crops' : effect>=9?talentConditions[effect-3]:conditions[effect])
+        id===7006 ? 'Harvest mature crops or clear dead crops' : effect>=9?talentConditions[effect-3]:conditions[effect])
       if (id>=7002 && id<=7006) {
         add('Durability',id===7005 ? 1 : 100)
         add('At zero durability','Burned')
         add('Free claims per wallet',1)
         if (id===7006) {
           add('Wear per harvested plot',1)
-          add('Clear dead crops','No tool required')
+          add('Clear dead crops','Sickle required')
+          add('Wear per cleared plot',1)
+          add('Dead crop yield (units)',0)
         }
       }
       if (category==='Seed' || category==='Livestock') {
@@ -172,6 +175,16 @@ export async function catalog(c,addresses,artDir,out) {
             add(region+' withering (ticks)',unavailable ? 'Unavailable' : (3n*blocks+3n)/4n)
           }
         }
+        if (seed) {
+          add('Harvest and cleanup tool','Sickle #7006')
+          add('Sickle wear per plot',1)
+          add('Dead crop yield (units)',0)
+        } else {
+          const fee = await wild.disposalFee(variant)
+          assert.equal(fee, BigInt(disposalFee(spec.cost)) * 10n**18n)
+          add('Dead animals','Occupy a slot until paid removal')
+          add('Disposal fee (SEED)',fee / 10n**18n)
+        }
       }
       const file = pet ? gen+'/'+id : standard==='ERC-721' ? String(id) : padded(id)
       records.push({collection,id,category,standard,attributes,bonuses,path:'metadata/'+collection+'/'+file+'.json'})
@@ -188,7 +201,7 @@ export async function catalog(c,addresses,artDir,out) {
   const images = {...legacy.runtime,...legacy.extras}
   const studio = json(local('qa-002/nft/index.json'))
   const files = new Map()
-  const index = {round:'Ver. 003',release:'ver-003-rc2',generation:1,artRevision,toolArtRevision,entries:[]}
+  const index = {round:'Ver. 003',release:'ver-003-rc3',generation:1,artRevision,toolArtRevision,entries:[]}
   for (const {collection,id,category,standard,attributes,bonuses,path} of records) {
     const kind = {GenesisCharacters:'character',Houses:'house',Farms:'farm',Wildlife:'pet',Farm:'item',Items:'item'}[collection]
     if(kind==='character'){

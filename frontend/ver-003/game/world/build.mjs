@@ -63,8 +63,14 @@ function source(name){
       '      continue',
       '    }',
       '    if(!actual?.species)continue',
-      '    const n=Math.min(3,actual.animals?.filter(a=>a.occupied&&!a.dead).length??actual.count??0)',
-      '    for(let j=0;j<n;j++)inhabitant(c,s,{...pen,species:actual.species},t,j-(n-1)/2)',
+      '    const spots=actual.animals?.filter(a=>a.occupied)??Array(Math.min(3,actual.count??0)).fill({})',
+      '    const item=s.stageItems?.[pen.pen]',
+      '    if(item?.hidden)continue',
+      '    for(let j=0;j<spots.length;j++){',
+      '      const bias=j-(spots.length-1)/2',
+      '      if(spots[j].dead)drawLossMarker(c,(item?.x??pen.center[0])+bias*35,(item?.y??pen.center[1])+bias*(pen.pen===1?-15:15),item?.scale??1)',
+      '      else inhabitant(c,s,{...pen,species:actual.species},t,bias)',
+      '    }',
       '  }'
     ].join('\n'))
   }

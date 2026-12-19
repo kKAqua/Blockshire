@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { hexlify, parseEther, randomBytes } from 'ethers'
-import { checkDeploymentTag, chains, files, genesisInput, check, network, deployContracts, verifyLive, roundSpeed, fundingPlan } from './deploy-core.mjs'
+import { deploymentCode, checkDeploymentTag, checkReleaseInterface, chains, files, genesisInput, check, network, deployContracts, verifyLive, roundSpeed, fundingPlan } from './deploy-core.mjs'
 export { chains, network }
 export function catalog(local) {
   const names = { ...files, Wrapper: local ? 'LocalWrapper' : 'IVRFV2PlusWrapper' }
@@ -41,6 +41,7 @@ async function validate(provider, profile, tag, path, m) {
 }
 
 export async function selectRound(provider, profile, tag, activate, root) {
+  if (activate) checkDeploymentTag(tag)
   const path = directory(profile, tag, root)
   check(existsSync(path.manifest), 'Round missing or incomplete')
   const m = await validate(provider, profile, tag, path, json(path.manifest))
@@ -64,6 +65,7 @@ export async function deployRound(signer, profile, tag, options = {}) {
   const deployer = await signer.getAddress()
   check(await provider.getBalance(deployer) > budget, 'Insufficient test ETH for budget plus gas')
   const artifacts = catalog(local)
+  checkReleaseInterface(tag,artifacts.Workshop.abi,artifacts.Wildlife.abi)
   const pathToPlan = process.env.BLOCKSHIRE_GENESIS || (local && 'config/genesis.example.json')
   const config = genesisInput(artifacts.GenesisPlan.abi,options.genesis ?? (pathToPlan && json(pathToPlan)))
   mkdirSync(path.base, { recursive: true })
@@ -75,7 +77,7 @@ export async function deployRound(signer, profile, tag, options = {}) {
   const m = { ...config,schema: 1, chainId: chains[profile], profile, tag, roundId, deployer, speed,
     created: new Date().toISOString(), randomness: local ? 'local-simulation' : 'chainlink-v2.5-native',
     budgetWei: budget.toString(), maxFeeWei: maxFee.toString(), addresses: a, receipts,
-    buildSha256: hash(JSON.stringify(Object.entries(artifacts).map(([k,v]) => [k, v.bytecode.object]))),
+    buildSha256: hash(JSON.stringify(Object.entries(deploymentCode(artifacts,local ? undefined : tag)))),
     abiPath: tag + '/abi.json' }
   const abiFile = join(path.dir, 'abi.json')
   atomic(abiFile, Object.fromEntries(Object.entries(artifacts).map(([k,v]) => [k,v.abi])))

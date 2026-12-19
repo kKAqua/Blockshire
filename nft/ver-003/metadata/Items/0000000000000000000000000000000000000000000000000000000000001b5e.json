@@ -41,7 +41,7 @@
     },
     {
       "trait_type": "Condition",
-      "value": "Harvest mature crops"
+      "value": "Harvest mature crops or clear dead crops"
     },
     {
       "trait_type": "Durability",
@@ -61,7 +61,15 @@
     },
     {
       "trait_type": "Clear dead crops",
-      "value": "No tool required"
+      "value": "Sickle required"
+    },
+    {
+      "trait_type": "Wear per cleared plot",
+      "value": 1
+    },
+    {
+      "trait_type": "Dead crop yield (units)",
+      "value": 0
     }
   ]
 }

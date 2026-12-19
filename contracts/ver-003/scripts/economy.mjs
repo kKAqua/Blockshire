@@ -1,7 +1,7 @@
 // Recompute the Ver.003 default economy using Node only. No RPC, wallet or signing.
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
-import { cropPrices, productPrices, toolPrices, sickle, limits } from './economy-data.mjs'
+import { cropPrices, productPrices, toolPrices, sickle, limits, disposalFee } from './economy-data.mjs'
 
 const text = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8')
 const json = file => JSON.parse(text(file))
@@ -27,13 +27,31 @@ const { crops, breeds, thirst, can, bucket } = config
 const cost = tool => well * tool.costBps / 10000
 const taps = 4
 const wateringWear = taps * toolPrices[7002] / 100
-// A surviving plot costs one point, irrespective of the number of units harvested.
+// Every resolved plot consumes one point, even for a dead crop with no yield.
 const sickleWear = toolPrices[sickle.id] / sickle.durability
-const harvestWear = deathRate => (1 - deathRate) * sickleWear
+const fees = breeds.map(b => disposalFee(b.cost))
+const reserve = 50
+const minimumRestart = crops[0].seedCost + toolPrices[7002] + toolPrices[sickle.id]
+const emergencyFee = Math.max(...fees) * 9
+const fullReplant = emergencyFee + minimumRestart + 8 * crops[0].seedCost
+const herdRestock = Math.max(...breeds.map((b, i) => (b.cost + fees[i]) * 9))
+const emergencyRows = [1, 3, 6, 9].map(count => [
+  count, count * fees[0], count * Math.max(...fees),
+  minimumRestart + count * fees[0], minimumRestart + count * Math.max(...fees)
+])
 // The first tool is claimed. Charge the replacement at the next use, not at breakage.
 const replacements = (uses, capacity) => Math.max(0, Math.ceil(uses / capacity) - 1)
-assert.equal(harvestWear(1), 0)
-assert.equal(harvestWear(0), 0.2)
+assert.equal(sickleWear, 0.2)
+assert.equal(9 * sickleWear, 1.8)
+for (const invalid of [0, -1, 1.5, NaN, 65536, 20n * 10n ** 18n]) assert.throws(() => disposalFee(invalid), RangeError)
+assert.deepEqual(fees, [2, 8, 5, 4, 2, 6, 7, 9, 7, 10, 10])
+assert.deepEqual([5, 39, 40, 59, 60, 199, 200, 219, 220, 65535].map(disposalFee),
+  [2, 2, 2, 2, 3, 9, 10, 10, 10, 10])
+for (let cost = 5; cost <= 65535; cost++) {
+  assert.equal(disposalFee(cost), Math.min(10, Math.max(2, Math.floor(cost * 5 / 100))))
+}
+assert.ok(reserve >= minimumRestart + fees[0])
+assert.deepEqual([emergencyFee, minimumRestart + emergencyFee, fullReplant, herdRestock], [90, 135, 175, 2250])
 assert.deepEqual([0, 1, 100, 101, 200, 201].map(n => replacements(n, sickle.durability)), [0, 0, 0, 1, 1, 2])
 
 // Verify the initialized prices, limits and expansion ladders against Solidity.
@@ -68,6 +86,19 @@ assert.equal(categories[sickle.category], 'Sickle')
 requireIncludes(assets, 'SICKLE_DURABILITY=' + sickle.durability)
 requireIncludes(workshop, 'SICKLE=' + sickle.id)
 requireIncludes(workshop, 'wearTool(player,SICKLE,1)')
+// Check the zero-yield path before Inventory's early return, and that only
+// an explicit disposal pays the original quoted fee to the active shop pool.
+const ranch = solidity('Ranch')
+const home = solidity('Homestead')
+requireIncludes(home, '}farmGoods.issue(msg.sender,4000+uint256(bed.crop),units,Inventory.Route.Harvest)')
+requireIncludes(assets, '.spendSickle(player);}if(amount==0)return')
+requireIncludes(ranch, 'price=breeds[animal].cost')
+requireIncludes(ranch, 'fee=price/20')
+requireIncludes(ranch, '(fee<2?2:fee>10?10:fee)*1ether')
+requireIncludes(ranch, 'if(expectedFee!=disposalFee(animal))revertInvalidAnimal();_pay(expectedFee)')
+requireIncludes(ranch, 'safeTransferFrom(msg.sender,home.shop(),amount)')
+requireIncludes(home, 'IProceeds(store).pool()')
+assert.equal(ranch.split('_exit(slot,position,true)').length - 1, 1)
 for (const row of [plots, wear, pens]) requireIncludes(workshop, '[' + row + ']')
 requireIncludes(assets, '_mint(pool,' + initial + 'ether)')
 requireIncludes(assets, 'STARTER_GRANT=' + grant + 'ether')
@@ -98,6 +129,7 @@ function weather(zone, factor) {
 const details = (spec, evaluate) => climates.map(zone => spec[zone] ? evaluate(zone) : '—')
 const cropRows = [], animalRows = [], livestockRows = []
 const cropDays = [], animalDays = [], cropProfit = [], animalProfit = []
+const extraHarvestCost = [], extraDisposalCost = [], dailyDisposal = [], dailyHarvestDelta = []
 const plotNeeds = [], payback = [], purchasedMargins = [], refillPeriods = [], waterNeeds = []
 for (const [i, c] of crops.entries()) {
   const gross = c.units * c.buyback
@@ -105,7 +137,9 @@ for (const [i, c] of crops.entries()) {
   const regional = details(c, zone => {
     const d = days(c, zone)
     const { yieldRate, lost } = weather(zone, c[zone])
-    const profit = (gross * yieldRate - c.seedCost - wateringWear - harvestWear(lost)) / d
+    const profit = (gross * yieldRate - c.seedCost - wateringWear - sickleWear) / d
+    extraHarvestCost.push(lost * sickleWear)
+    dailyHarvestDelta.push(lost * sickleWear / d)
     assert.ok(d >= 2 && d <= 32 && profit > 0, 'Crop ' + i + ' ' + zone)
     cropDays.push(d)
     cropProfit.push(profit)
@@ -131,7 +165,9 @@ for (const [i, b] of breeds.entries()) {
     const d = ticks / day
     const water = ticks * 3 * thirst[i]
     const { lost, yieldRate } = weather(zone, b[zone])
-    const profit = (price * yieldRate - feed - b.cost * lost) / d
+    const profit = (price * yieldRate - feed - (b.cost + fees[i]) * lost) / d
+    extraDisposalCost.push(fees[i] * lost)
+    dailyDisposal.push(fees[i] * lost / d)
     const need = 3 * b.amount * duration(c, zone) / (c.units * ticks)
     assert.ok(d >= 2 && d <= 8 && profit > 0 && water <= trough && need <= 2,
       'Breed ' + i + ' ' + zone)
@@ -144,11 +180,16 @@ for (const [i, b] of breeds.entries()) {
     return fmt(d) + ' / ' + fmt(profit)
   })
   const animal = names.get(5000 + i)
-  animalRows.push([animal, b.cost, b.amount + ' × ' + names.get(4000 + b.food),
+  animalRows.push([animal, b.cost, fees[i], b.amount + ' × ' + names.get(4000 + b.food),
     names.get(6000 + i) + ' × 1', price, margin, price - 2 * feed, rounds])
   livestockRows.push([animal, ...regional, fmt(Math.max(...needs)), thirst[i],
     fmt(trough / (3 * thirst[i] * day))])
 }
+
+assert.equal(cropProfit.length, 37)
+assert.equal(animalProfit.length, 25)
+assert.ok(Math.max(...extraHarvestCost) <= 0.00181 && Math.max(...extraDisposalCost) <= 0.09)
+const precise = value => Number(value.toFixed(5))
 
 // Check the NPC path as well as the store spread. A ticket can add at most 0.99 SEED.
 // Crafting may use either recipe, so compare to the cheaper alternative.
@@ -170,11 +211,12 @@ for (const [j, [, id, units, weight]] of jobs.entries()) {
   assert.ok(reward > value && reward + 0.99 < 2 * value, 'Task imbalance ' + id)
 }
 const totalBudget = limits[5].dailyCategoryBudget + limits[7].dailyCategoryBudget
-const remaining = grant - plots[0] - pens[0] - breeds[0].cost - 2 * crops[0].seedCost
+const beforeChicken = grant - plots[0] - pens[0] - 2 * crops[0].seedCost
+const remaining = beforeChicken - breeds[0].cost
 const fullBuild = sum(plots) + sum(pens) + toolPrices[7004] + 2 * toolPrices[7005]
 assert.equal(sum(wear), 200)
 assert.equal(fullBuild, 30280)
-assert.ok(initial >= 2 * totalBudget && remaining >= crops[0].seedCost + toolPrices[7002] + toolPrices[sickle.id])
+assert.ok(initial >= 2 * totalBudget && beforeChicken >= reserve && remaining >= minimumRestart)
 
 // Dry steady state, full pens with simultaneous feeding and four manual waters.
 // A broken 100-use can discards the other two uses in its last three-use fill.
@@ -189,16 +231,18 @@ const wheatCap = Math.min(limits[5].units, Math.floor(limits[5].budget / crops[0
 
 // Starter cash flow. First crop finishes before the first chicken is placed.
 // Each cycle lasts 2 days. Sell spare wheat and the previous cycle's egg.
-// Keep enough SEED to buy three more seed packs plus 40 in reserve.
-let n = 0, cash = remaining
+// Keep enough SEED for three more seed packs, a sickle, a can and a chicken slot reset.
+let n = 0, cash = beforeChicken
 const wheatSold = 2 * crops[0].units - breeds[0].amount
-while (cash < plots[1] + 3 * crops[0].seedCost + 40) {
+while (cash < plots[1] + 3 * crops[0].seedCost + reserve) {
   n++
   if (n > 1) cash += productPrices[0].buyback - 2 * crops[0].seedCost
   for (const [id, uses, capacity] of [[7002, 2 * taps, 100], [sickle.id, 2, sickle.durability]]) {
     cash -= toolPrices[id] * (replacements(n * uses, capacity) - replacements((n - 1) * uses, capacity))
   }
   cash += wheatSold * crops[0].buyback
+  if (n === 1) cash -= breeds[0].cost
+  assert.ok(cash >= reserve)
   assert.ok(n < 100)
 }
 assert.ok(n * 2 <= sickle.durability, 'Revisit starter sickle reserve')
@@ -216,13 +260,13 @@ const report = `# BlockShire Ver.003 农牧经济测算
 ## 先看开局
 
 - 平原的第一轮可以先种小麦。种子花 5，晴天收 4 份，共能卖 16。基础周期 6 分钟，及时首次手浇可缩至约 5 分 24 秒。收成前先别把鸡放进栏，以免提早开始饥饿计时。
-- 领完五件免费工具后，可以用 ${grant} 中的 ${plots[0]} 开第二块地，${pens[0]} 开首栏，${breeds[0].cost} 买一只鸡，10 买两袋种子，余 ${remaining}。先留一份粮，再卖余粮。起步资金不足时优先保留种子、水壶和镰刀预算，扩建可以等待。
-- 平原连续晴天示例按每 2 天一轮、每地浇 4 次、首轮结束开始喂鸡。之后每轮卖 ${wheatSold} 份小麦和上轮的 1 枚蛋，补 2 袋种子。第 ${n} 轮结束时，约过去 ${n * 2 * minutes} 分钟。期间补购 ${replacements(n * 2 * taps, 100)} 把水壶，成功收割 ${n * 2} 格，首把镰刀还剩 ${sickle.durability - n * 2} 点耐久。手头可余 ${cash}，再花 ${plots[1]} 开第 3 块地，仍够为三块地买种子并留 40 周转。这个例子假定回购额度充足，未加任务奖励和交易等待时间。
+- 建议新手留 ${reserve} SEED 周转。用 ${grant} 中的 ${plots[0]} 开第二块地，${pens[0]} 开首栏，10 买两袋种子，先领齐五件免费工具。此时余 ${beforeChicken}。第一轮晴天收 8 份小麦，留 1 份当饲料，卖掉 ${wheatSold} 份后再花 ${breeds[0].cost} 买鸡，余 ${remaining + wheatSold * crops[0].buyback}。遇到歉收或额度用完，推迟买鸡。
+- 平原连续晴天示例按每 2 天一轮、每地浇 4 次、首轮结束开始喂鸡。之后每轮卖 ${wheatSold} 份小麦和上轮的 1 枚蛋，补 2 袋种子。第 ${n} 轮结束时，约过去 ${n * 2 * minutes} 分钟。期间补购 ${replacements(n * 2 * taps, 100)} 把水壶，成功收割 ${n * 2} 格，首把镰刀还剩 ${sickle.durability - n * 2} 点耐久。手头可余 ${cash}，再花 ${plots[1]} 开第 3 块地，给三块地各补种一袋后还余 ${cash - plots[1] - 3 * crops[0].seedCost}。这个例子假定回购额度充足，未加任务奖励和交易等待时间。
 - 普通天气下每只动物用自产粮，扣除本可卖粮的收入后，${span(payback)} 轮可覆盖购入成本。栏位另计。3 只同种动物合计需 ${span(plotNeeds)} 块田持续供粮，建栏前宜备足一轮库存。
 
 ## 作物
 
-下表列出 ${cropDays.length} 个可种组合。地区列为**基础天数 / 每块地每日预期净额**，横线代表不适生。基准每轮毛利只扣种子。地区日净额按全年天气估算，先从每轮预期产值扣除种子、四次手浇的水壶摊销 ${fmt(wateringWear)} 和成功收割的镰刀摊销（${fmt(sickleWear)} × 存活概率），再除以基础天数。保守忽略首浇加速及雨天节省的耐久。
+下表列出 ${cropDays.length} 个可种组合。地区列为**基础天数 / 每块地每日预期净额**，横线代表不适生。基准每轮毛利只扣种子。地区日净额按全年天气估算，先从每轮预期产值扣除种子、四次手浇的水壶摊销 ${fmt(wateringWear)} 和每格固定的镰刀摊销 ${fmt(sickleWear)}（包括死亡清理），再除以基础天数。保守忽略首浇加速及雨天节省的耐久。
 
 ${table(['作物', '种子价', '份数 × 单价', '晴天毛利', '平原', '海岸', '高地'], cropRows)}
 
@@ -234,15 +278,29 @@ ${table(['作物', '种子价', '份数 × 单价', '晴天毛利', '平原', '�
 
 自产毛利按晴天产值减去食物的回购价。外购毛利按商店有货且食物售价为回购两倍计算，尚未扣购兽、栏位和补水。回本轮数按自产毛利向上取整，不计交易费用、意外损失和停产。
 
-${table(['动物', '购入', '每轮食物', '基准产物', '回购单价', '自产毛利', '外购毛利', '回本轮数'], animalRows)}
+${table(['动物', '购入', '清理费', '每轮食物', '基准产物', '回购单价', '自产毛利', '外购毛利', '回本轮数'], animalRows)}
 
-下表覆盖 ${animalDays.length} 个可养组合。地区列为**基础天数 / 每只每日预期净额**，已扣自产粮的机会成本和天气致死后的预期重购费。粮田列取所有可养地区中供应 3 只所需田数的最大值，按晴天不加速测算。每 tick 耗水为单只数值，满栏续航以连续晴天、不再加水计算。
+下表覆盖 ${animalDays.length} 个可养组合。地区列为**基础天数 / 每只每日预期净额**，已扣自产粮的机会成本和天气致死后的预期清理、重购费。粮田列取所有可养地区中供应 3 只所需田数的最大值，按晴天不加速测算。每 tick 耗水为单只数值，满栏续航以连续晴天、不再加水计算。
 
 ${table(['动物', '平原', '海岸', '高地', '满栏粮田', '每 tick 耗水', '满栏续航天数'], livestockRows)}
 
 - 入栏或上次喂食后，经过当地基础周期的 2 倍进入饥饿，3 倍死亡。鸡在平原约 6 分钟产蛋、12 分钟饥饿、18 分钟死亡。待收产物不会暂停饥饿。长时间离线前宜先收获并取出动物。
 - 额外加速饲料用 2 份小麦或 1 份玉米合成，最低放弃 ${deliverables.get(7001)}。仍要另交动物所需食物，只缩短 20% 的本轮生产时间。以晴天最高自产毛利 30 估算，节省的时间仅值约 6。更适合赶任务或调整天气窗口。
 - 商店购入食物再饲养，单轮毛利为 ${span(purchasedMargins)}。猪会亏损。其余动物仍需占栏、投入本金和等待，并承担天气损失。合约回购的农畜品销毁，商店直售需要另有挂牌库存。
+
+## 死亡清理与周转金
+
+- 作物死亡不产出。收割或清理一格都耗 1 点镰刀耐久。9 格全损需 9 点，折合 ${fmt(9 * sickleWear)} SEED。已有足够耐久时不扣现金，耐久不够且无备用镰刀时需要一次花 ${toolPrices[sickle.id]} 补购。
+- 动物死亡后停止饮水，仍占原槽。由玩家选中死亡槽位并确认清理，当次付费后释放该槽。其他槽位不受这笔清理交易影响。每只按品种基础购价的 5% 向下取整，最低 2、最高 10 SEED。费用流入官方回购池。清理不会返还动物、食物或产物，也不包含新动物。
+- 若开局先买鸡，余 ${remaining}，一次鸡死亡清理需 ${fees[0]}，剩 ${remaining - fees[0]}。免费工具还在时足够补种。如果水壶和镰刀都丢失，既要清理鸡又要恢复一格小麦，至少要 ${minimumRestart + fees[0]}。这就是建议等首批麦子卖出再买鸡的原因。
+
+下表假设同时损失多只动物。复种列包括清完所有死畜、补一把水壶和镰刀、再买一粒小麦种子。保有其中一件工具就少留 20。种田可先于清栏恢复，资金紧张时先留足种田所需的 ${minimumRestart}。
+
+${table(['死亡只数', '全是鸡的清理费', '最高清理费', '鸡群清理与复种', '最坏清理与复种'], emergencyRows)}
+
+- 平时建议留出当前栏内动物清理费总和，再加 ${minimumRestart}。一栏 3 只鸡建议留 55，三栏 9 只高价动物留 ${minimumRestart + emergencyFee}，若同时重种 9 格小麦则留 ${fullReplant}。重建畜群另计。极端情况下 9 只驯鹿全部死亡，清理和重购需 ${herdRestock}，另备食物、工具及水。
+- 按全年天气且照料及时，37 个作物组合每轮因死亡清理增加的耐久摊销最高 ${precise(Math.max(...extraHarvestCost))}，折合每天最高 ${precise(Math.max(...dailyHarvestDelta))}。25 个畜牧组合每轮预期清理费最高 ${precise(Math.max(...extraDisposalCost))}，折合每天最高 ${precise(Math.max(...dailyDisposal))}。期望值不包含缺水、饥饿或离线造成的损失。
+- 本次调整后，作物日净额为每格 ${span(cropProfit)}，动物为每只 ${span(animalProfit)}，以上组合在默认报价和足额成交下均保持正值。现金压力集中在多只同时死亡和工具同时损坏时。极端假设 13 个账号各清理 9 只最贵动物，回购池共增加 ${13 * emergencyFee}，约为初始池的 ${fmt(13 * emergencyFee * 100 / initial)}%，不能靠清理费持续补足回购资金。
 
 ## 解锁与供水
 
@@ -252,21 +310,21 @@ ${table(['目标', 'SEED', '耐久'], [
 ])}
 
 - 每个账号初始 1 地、0 栏。工坊可免费领取水壶、水桶、锄头、锤子、镰刀，每个账号每种限领一次。损坏或转出后依次花 ${Object.values(toolPrices).join('、')} 补购。9 地共花 ${sum(plots)}，耗尽两把 100 耐久的锄头。3 栏共花 ${sum(pens)}，每栏敲碎一把锤子。计入额外一把锄头和两把锤子，满扩建支出 ${fullBuild}。
-- 镰刀（Sickle，NFT ${sickle.id}，类别 ${sickle.category}）有 ${sickle.durability} 点耐久。每成功收割一格扣 1 点，产量多少不影响消耗。清理枯死或天气致死的作物无需镰刀。连续成功收割 100 格后，第 101 格需要另一把镰刀，工坊补购价 ${toolPrices[sickle.id]}。晴天 9 块小麦田按最快基础节奏每天收割 ${fmt(dailyHarvests)} 格，一把可用 ${fmt(sickle.durability / dailyHarvests)} 天，平均每天摊销 ${fmt(dailyHarvests * sickleWear)} SEED。
+- 镰刀（Sickle，NFT ${sickle.id}，类别 ${sickle.category}）有 ${sickle.durability} 点耐久。每格收割或死亡清理固定扣 1 点，产量多少不影响消耗。累计处理 100 格后，第 101 格需要另一把镰刀，工坊补购价 ${toolPrices[sickle.id]}。晴天 9 块小麦田按最快基础节奏每天收割 ${fmt(dailyHarvests)} 格，一把可用 ${fmt(sickle.durability / dailyHarvests)} 天，平均每天摊销 ${fmt(dailyHarvests * sickleWear)} SEED。
 - 井容量 ${well}，每游戏日恢复 ${day}。一壶取 ${cost(can)}，能浇 ${can.uses} 次。一桶取 ${cost(bucket)}，一次加满一栏。满槽 ${trough}，最耗水的一轮满栏需求 ${Math.max(...waterNeeds)}，允许所有可养组合开工。空栏每 tick 蒸发 42，雨或雷暴自动加满。
 - 持续晴天压力测试将两个最重的负载叠加。9 块最短周期小麦首浇加速后每 ${fastest} 天手浇四次，每把水壶 100 次需装水 34 次，平均每天用水 ${fmt(canDrain)}。3 栏同时按最短 ${fmt(Math.min(...refillPeriods))} 天补满一次，每天再用 ${fmt(bucketDrain)}，合计 ${fmt(canDrain + bucketDrain)}，低于 ${day}。若频繁补未空的水槽或叠加其他提速效果，仍可能暂时用尽井水。水桶每 100 次更换一次，按最频繁补水计全场每日摊销约 ${fmt(bucketDrain / cost(bucket) * toolPrices[7003] / 100)}。
 
 ## 天气与现金流
 
-按四季等长、成熟日均匀分布估算。雨占 20%，产量乘 1.2。平原、海岸夏季雷暴占 10%，死亡率 5%，存活产量乘 0.7。平原冬季雪占 25%，死亡率 8%，存活产量乘 0.6。高地全年雪占 30%，适生系数为 8 的品种产量乘 1.2，其余死亡率 3%，存活产量乘 0.75。天气死亡时本轮产量为零，动物还要补购。合约对非整数产量按余数概率进位。受损或饥饿乘 0.75，不计入正常经营表。
+按四季等长、成熟日均匀分布估算。雨占 20%，产量乘 1.2。平原、海岸夏季雷暴占 10%，死亡率 5%，存活产量乘 0.7。平原冬季雪占 25%，死亡率 8%，存活产量乘 0.6。高地全年雪占 30%，适生系数为 8 的品种产量乘 1.2，其余死亡率 3%，存活产量乘 0.75。天气死亡时本轮产量为零。恢复同等畜牧产能需清理原槽并补购动物。合约对非整数产量按余数概率进位。受损或饥饿乘 0.75，不计入正常经营表。
 
-- 官方回购池初始化 ${initial}。种子、动物、开拓、工具和挂牌购买的款项回流池中。作物每个 UTC 日全服限 ${limits[5].dailyCategoryBudget}，每种同时限 ${limits[5].units} 件和 ${limits[5].budget}。畜产全服限 ${limits[7].dailyCategoryBudget}，每种同时限 ${limits[7].units} 件和 ${limits[7].budget}。日额度于 UTC 零点重置，池余额不会自动恢复。无回流且每天付满时，初始池能支付 ${initial / totalBudget} 个整日的最高额度。
+- 官方回购池初始化 ${initial}。种子、动物、开拓、工具、动物清理和购买挂牌商品的款项回流池中。作物每个 UTC 日全服限 ${limits[5].dailyCategoryBudget}，每种同时限 ${limits[5].units} 件和 ${limits[5].budget}。畜产全服限 ${limits[7].dailyCategoryBudget}，每种同时限 ${limits[7].units} 件和 ${limits[7].budget}。日额度于 UTC 零点重置，池余额不会自动恢复。无回流且每天付满时，初始池能支付 ${initial / totalBudget} 个整日的最高额度。
 - 13 人都按上述开局推进到第 3 块地，同日需卖 ${13 * n * wheatSold} 份麦和 ${13 * (n - 1)} 枚蛋，低于单品及品类上限。若 13 人全开 9 块地、晴天首浇后全天无间断单种小麦，约有 ${fullDayWheat} 份产量，当日官方最多接收 ${wheatCap} 份，约占 ${fmt(wheatCap * 100 / fullDayWheat)}%。满级农场需要分散品种、留粮养殖或进行玩家交易。表中按回购价估值的利润只在成交时兑现。
 - 8 类交付任务逐一核对材料成本，包括两条合成路线。奖励计入最高 0.99 浮动后仍低于从官方买齐原料的最低成本，且高于按回购价直接出售自产材料。任务奖励单独铸造，默认每个 UTC 日限每人 100、全服 5000，不能替代回购池。
 
 ## 复算
 
-在 contracts/ver-003 下运行 \`node scripts/economy.mjs --check\` 校验双份默认配置、价格、任务、扩建、供水和本表。调整默认值后运行 \`node scripts/economy.mjs --write\` 更新报告。只依赖 Node.js，不连接钱包。部署后管理员调整价格、预算或角色加成时，应按线上实际条件重新测算。
+在 contracts/ver-003 下运行 \`node scripts/economy.mjs --check\` 校验双份默认配置、价格、任务、扩建、供水、清理费及本表。调整默认值后运行 \`node scripts/economy.mjs --write\` 更新报告。只依赖 Node.js，不连接钱包。部署后管理员调整价格、预算或角色加成时，应按线上实际条件重新测算。
 `
 const dir = new URL('../../../docs/ver-003/', import.meta.url)
 const dest = new URL('ECONOMY.zh-CN.md', dir)
@@ -280,6 +338,6 @@ console.log(JSON.stringify({
   cropDays: span(cropDays), animalDays: span(animalDays),
   netPerPlotDay: span(cropProfit), netPerAnimalDay: span(animalProfit),
   maxTroughDemand: Math.max(...waterNeeds), dailyWater: canDrain + bucketDrain,
-  starterRemaining: remaining, plotThreeCycle: n, sickleWear, fullBuild, tasks: jobs.length
+  starterRemaining: remaining, plotThreeCycle: n, sickleWear, disposalFees: fees, emergencyFee, fullBuild, tasks: jobs.length
 }))
 

@@ -66,7 +66,7 @@ async function sickleLeft({c,account},at={}){
   check(wear>=0n&&wear<100n,'Check your sickle and refresh the farm.')
   return 100n-wear
 }
-const sickleCost=left=>left===1n?'This harvest uses the last point and breaks one sickle.':
+const sickleCost=left=>left===1n?'Uses the last point and breaks one sickle.':
   'Uses 1 sickle durability · '+left+' / 100 → '+(left-1n)+' / 100.'
 
 async function fill(ctx,id) {
@@ -128,16 +128,15 @@ export async function planField(ctx,action,{plot,crop,id}={}) {
     check(mature || dead)
     const outcome=await h.cropOutcome(account,plot)
     check(outcome.resolved && outcome.dead===dead)
-    // A lost plant never consumes a tool. Living plants cost exactly one
-    // point even if weather reduces the final quantity to zero.
-    const left=dead?0n:await sickleLeft(ctx)
-    if(!dead&&!left)throw Object.assign(Error(sickleHint(state)),{needsSickle:true})
-    const summary=dead?'Clear the lost crop on '+place+'. No sickle is needed.':
-      'Collect '+outcome.units+' × '+name+' from '+place+'. '+sickleCost(left)
+    // Both clearing and harvesting cost one point, independent of yield.
+    const left=await sickleLeft(ctx)
+    if(!left)throw Object.assign(Error(sickleHint(state)),{needsSickle:true})
+    const summary=(dead?'Clear the lost crop on '+place+'. No produce will be collected. ':
+      'Collect '+outcome.units+' × '+name+' from '+place+'. ')+sickleCost(left)
     return {title:dead?'Clear plot':'Harvest '+name,summary,steps:[home('harvest',plot)],
       validate:async()=>{
         const current=await planField(ctx,'harvest',{plot})
-        check(current.summary===summary,'The crop or sickle changed. Review your harvest again.')
+        check(current.summary===summary,'The crop or sickle changed. Review the plot again.')
       }}
   }
   check(!mature && !dead)
@@ -345,17 +344,15 @@ export function renderField(host,ctx) {
     eta.textContent=dead?'Withered':'Ready to harvest'
     bar.max=Number(total)
     bar.value=Number(done)
-    if(dead)el(waterInfo,'small','Clear the plot to plant again. No sickle needed.')
-    else{
-      if(cycle&&damaged)el(waterInfo,'small',droughtPenalty,'warn')
-      const gear=el(waterInfo,'div',null,'row')
-      picture(gear,item(rows,sickle))
-      el(gear,'strong','Sickle · '+left+' / 100 durability')
-      if(!left)eta.textContent='Sickle needed'
-      el(waterInfo,'small',left?sickleCost(left):sickleHint(state),left<=1n?'warn':'muted')
-    }
-    button(actions,dead?'Clear plot':'Harvest',run('harvest',{plot}),!dead&&!left)
-    if(!dead&&!left&&ctx.refresh)button(actions,'Refresh',()=>ctx.refresh())
+    if(dead)el(waterInfo,'small','Clear this plot to plant again. No produce will be collected.')
+    else if(cycle&&damaged)el(waterInfo,'small',droughtPenalty,'warn')
+    const gear=el(waterInfo,'div',null,'row')
+    picture(gear,item(rows,sickle))
+    el(gear,'strong','Sickle · '+left+' / 100 durability')
+    if(!left)eta.textContent='Sickle needed'
+    el(waterInfo,'small',left?sickleCost(left):sickleHint(state),left<=1n?'warn':'muted')
+    button(actions,dead?'Clear plot':'Harvest',run('harvest',{plot}),!left)
+    if(!left&&ctx.refresh)button(actions,'Refresh',()=>ctx.refresh())
   }
   async function sync(frame){
     if(checking||busy||!live()||settling)return
@@ -368,7 +365,7 @@ export function renderField(host,ctx) {
         c.Homestead.inspect(account,plot,at),growing?c.Items.balanceOf(account,can,at):0n,
         growing?c.Workshop.usesLeft(account,can,at):0n,
         growing?(interval??(cycle?c.Homestead.waterInterval(p.crop,climateId[g.climate],at):c.Homestead.waterInterval(p.crop,at))):0n,
-        p.mature&&!p.dead?sickleLeft(ctx,at):0n,
+        growing?0n:sickleLeft(ctx,at),
       ])
       if(!live()||busy)return
       if(!current.clock.duration||current.plantedAt!==p.plantedAt||current.crop!==BigInt(p.crop)||

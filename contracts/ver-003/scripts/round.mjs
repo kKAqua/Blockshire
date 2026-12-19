@@ -5,7 +5,7 @@ import { Writable } from 'node:stream'
 import { createInterface } from 'node:readline/promises'
 import { JsonRpcProvider, Wallet, isKeystoreJson, parseEther } from 'ethers'
 import { deployRound, selectRound, directory, json, network, chains } from './rounds.mjs'
-import {roundSpeed} from './deploy-core.mjs'
+import {roundSpeed,checkDeploymentTag} from './deploy-core.mjs'
 
 const usage = 'npm run round -- <deploy|use|verify|prepare> <local|sepolia> <tag>  or  npm run round -- <list|check> <local|sepolia>'
 async function signingWallet(provider) {
@@ -37,6 +37,7 @@ function rpc(local) {
 async function run([command,profile,tag,...rest]) {
   if (!['deploy','prepare','list','use','verify','check'].includes(command) || !Object.hasOwn(chains,profile)
     || rest.length || (['check','list'].includes(command) ? tag !== undefined : !tag)) throw Error(usage)
+  if (['deploy','use','prepare'].includes(command)) checkDeploymentTag(tag)
   const path = directory(profile,tag || 'list')
   if (command === 'list') {
     const current = existsSync(path.active) && json(path.active).tag

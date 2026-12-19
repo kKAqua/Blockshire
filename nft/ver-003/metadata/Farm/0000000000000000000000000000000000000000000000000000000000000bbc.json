@@ -126,6 +126,18 @@
     {
       "trait_type": "Highlands withering (ticks)",
       "value": 7594
+    },
+    {
+      "trait_type": "Harvest and cleanup tool",
+      "value": "Sickle #7006"
+    },
+    {
+      "trait_type": "Sickle wear per plot",
+      "value": 1
+    },
+    {
+      "trait_type": "Dead crop yield (units)",
+      "value": 0
     }
   ]
 }

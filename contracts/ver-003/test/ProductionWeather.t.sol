@@ -135,7 +135,18 @@ contract ProductionWeatherTest is FarmScenario {
         vm.roll(stormFeed + 240);
         (,, done, w, units, dead) = wild.animalOutcome(ALICE, 0, 0);
         assert(done && w == WorldClock.Weather.Thunderstorm && units == 0 && dead);
+        uint256 fee = wild.disposalFee(0);
+        game.seed().approve(address(wild), fee);
+        uint256 beforeFee = game.seed().balanceOf(home.shop());
+        vm.expectRevert();
         wild.collectAt(0, 0);
+        vm.expectRevert();
+        wild.removeAnimalAt(0, 0);
+        vm.expectRevert();
+        wild.feedAnimalAt(0, 0);
+        assert(wild.penCount(ALICE, 0) == 1 && game.seed().balanceOf(home.shop()) == beforeFee);
+        wild.clearDeadAnimalAt(0, 0, fee);
+        assert(game.seed().balanceOf(home.shop()) == beforeFee + fee);
         assert(wild.penCount(ALICE, 0) == 0 && home.farmGoods().balanceOf(ALICE, 5000) == 0);
         assert(home.farmGoods().balanceOf(ALICE, 6000) == 2);
         vm.stopPrank();
@@ -170,7 +181,14 @@ contract ProductionWeatherTest is FarmScenario {
         vm.roll(start + 3 * interval / 2);
         (, hungry, resolved,,, dead) = wild.animalOutcome(ALICE, 0, 0);
         assert(hungry && resolved && dead);
-        wild.feedAnimalAt(0, 0); // Cannot revive even without food; settles only the dead animal.
+        vm.expectRevert();
+        wild.feedAnimalAt(0, 0);
+        assert(wild.penCount(ALICE, 0) == 2);
+        uint256 fee = wild.disposalFee(0);
+        game.seed().approve(address(wild), fee);
+        vm.expectRevert();
+        wild.clearDeadAnimalAt(0, 1, fee);
+        wild.clearDeadAnimalAt(0, 0, fee);
         (, bool occupied,) = wild.animalAt(ALICE, 0, 0);
         assert(!occupied && wild.penCount(ALICE, 0) == 1 && home.farmGoods().balanceOf(ALICE, 5000) == 0);
         wild.removeAnimalAt(0, 1);

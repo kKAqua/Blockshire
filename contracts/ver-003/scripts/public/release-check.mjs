@@ -1,21 +1,37 @@
-import { getAddress, ZeroAddress, sha256, parseEther } from '../ethers.min.js'
-import { check, checkDeploymentTag, releaseTag, genesisInput, roundSpeed, fundingPlan, publicActions } from '../deploy-core.mjs'
+import { getAddress, ZeroAddress, sha256, toUtf8Bytes, parseEther } from '../ethers.min.js'
+import { check, checkDeploymentTag, publicCreations, files, releaseTag, genesisInput, roundSpeed, fundingPlan, publicActions } from '../deploy-core.mjs'
 import { validatePlan } from '../model.mjs'
 import { unpack } from './wallet.mjs'
 
-export async function decodeKit(release, parts) {
-  check(parts.length === release.chunks,'部署文件数量不符')
-  const bytes = Uint8Array.from(atob(parts.join('')),c=>c.charCodeAt(0))
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
-  const raw = new Uint8Array(await new Response(stream).arrayBuffer())
-  check(sha256(raw)===release.sha256,'部署文件校验失败，请刷新')
-  const kit = JSON.parse(new TextDecoder().decode(raw))
-  const {plan,abiText}=kit
-  check(plan.buildSha256===release.buildSha256 && plan.abiSha256===release.abiSha256 &&
-    plan.tag===releaseTag && plan.speed===10 && plan.randomness==='chainlink-v2.5-native' && !plan.deployer,'发布信息不符')
-  const artifacts=unpack(plan,abiText)
-  check(genesisInput(artifacts.GenesisPlan.abi,plan.genesis).genesisDigest===plan.genesisDigest,'初始配置摘要不符')
-  return {...kit,artifacts}
+// Resolve only the fixed public artifact names. Neither a user nor a downloaded
+// configuration can supply URLs, target addresses, method names or transaction data.
+export async function decodeKit(release, data, readArtifact) {
+  check(release.tag===releaseTag && Object.keys(release.contracts).length===Object.keys(publicCreations).length,
+    '构建版本或合约数量不符')
+  const expectedNames=[...Object.keys(files),'Wrapper']
+  check(JSON.stringify(Object.keys(data.abi))===JSON.stringify(expectedNames),'接口列表不符')
+  const abiText=JSON.stringify(data.abi,null,2)+'\n'
+  check(sha256(toUtf8Bytes(abiText)).slice(2)===release.abiSha256,'接口文件与候选版本不符')
+  const base=genesisInput(data.abi.GenesisPlan,data.plan)
+  const original=genesisInput(data.abi.GenesisPlan,data.original)
+  check(base.genesisDigest===release.genesisDigest && original.genesisDigest===release.originalDigest,
+    '初始配置不符')
+  const bytecode=Object.fromEntries(expectedNames.map(name=>[name,'0x']))
+  await Promise.all(Object.entries(publicCreations).map(async ([name,[source,contract]])=>{
+    const entry=release.contracts[name]
+    check(entry?.source===source && entry.contract===contract,'合约来源不符 '+name)
+    const text=await readArtifact(contract)
+    check(sha256(toUtf8Bytes(text))===entry.sha256,'合约摘要不符 '+name)
+    const a=JSON.parse(text)
+    check(a.sourceName===source && a.contractName===contract && /^0x(?:[0-9a-f]{2})+$/.test(a.bytecode)
+      && a.bytecode.length<=98306 && a.compiler.startsWith('0.8.30+') && a.evmVersion==='cancun'
+      && a.viaIR===true && a.optimizer.enabled===true && a.optimizer.runs===1,'编译参数不符 '+name)
+    bytecode[name]=a.bytecode
+  }))
+  const plan={...base,schema:1,chainId:84532,profile:'sepolia',tag:releaseTag,speed:10,
+    randomness:'chainlink-v2.5-native',buildSha256:release.buildSha256,abiSha256:release.abiSha256,
+    abiPath:releaseTag+'/abi.json',bytecode}
+  return {plan,abiText,original:data.original,artifacts:unpack(plan,abiText)}
 }
 export function checkedDigest(kit, genesis){
   validatePlan(genesis,kit.plan.genesis)

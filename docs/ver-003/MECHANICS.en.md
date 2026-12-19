@@ -1,4 +1,4 @@
-# BlockShire · Ver. 003 RC2
+# BlockShire · Ver. 003 RC3
 
 [中文规则](README.md) · [Production tables](ECONOMY.zh-CN.md) · [Contract package](../../contracts/ver-003/) · [Deployment](../../contracts/ver-003/ROUNDS.md#english)
 
@@ -10,7 +10,7 @@ Activation grants 1,000 SEED once. Draw and equip a character, a house and a far
 
 Each active wallet can claim a watering can, bucket, hoe, hammer and sickle at the Workshop once each. Losing, breaking or transferring an item does not restore its claim. Starting replacement prices are 20, 20, 120, 80 and 20 SEED respectively. A can waters three plots per fill. A bucket fills one trough.
 
-A sickle (Items #7006) has 100 durability. Harvesting a live mature plot spends one point regardless of the yield. With no sickle, the crop stays in place. Clearing a dead crop is free and needs no tool. A transfer preserves the remaining durability. The last point finishes a harvest and destroys the worn sickle. Wear and yield settle in one transaction and revert together on failure.
+A sickle (Items #7006) has 100 durability. Harvesting a live mature plot spends one point regardless of the yield. With no sickle, the crop stays in place. A dead crop still occupies its plot. Clearing it requires one sickle point and gives no produce or harvest credit. A transfer preserves the remaining durability. The last point finishes the action and destroys the worn sickle. Wear and yield settle in one transaction and revert together on failure.
 
 One plot is available at the start. Expansion progress belongs to the player address. A land sale leaves it with the seller. Only the next plot or pen can be unlocked. Both the quoted payment and the required tool wear settle in a single transaction.
 
@@ -19,7 +19,15 @@ One plot is available at the start. Expansion progress belongs to the player add
 | SEED | 550 | 900 | 1,400 | 2,100 | 3,000 | 4,200 | 5,600 | 7,500 |
 | Hoe wear | 5 | 10 | 15 | 20 | 25 | 30 | 40 | 55 |
 
-A hoe has 100 durability. A hammer breaks after a single use. The three pens cost 350, 1,200 and 3,200 SEED, plus one hammer each. A new ranch starts empty and locked. Each pen adds three positions for a single breed. A first expansion, one pen, one chicken and two wheat seeds leave 45 SEED. Wait until feed is ready before placing the chicken.
+A hoe has 100 durability. A hammer breaks after a single use. The three pens cost 350, 1,200 and 3,200 SEED, plus one hammer each. A new ranch starts empty and locked. Each pen adds three positions for a single breed. A first expansion, one pen, one chicken and two wheat seeds leave 45 SEED. For a 50 SEED buffer, sell surplus wheat before buying the chicken and keep its feed on hand.
+
+## Clearing a dead animal
+
+A dead animal stops drinking at death and holds its position until the player pays for removal. A pen with no living animals loses 42 units per dry tick through evaporation. Other animals stay in place. Feeding, collecting and ordinary withdrawal cannot clear a dead animal or trigger a charge.
+
+Each removal costs 5% of the breed’s initial price rounded down to whole SEED, with a minimum of 2 and a maximum of 10. There is no late fee. A chicken costs 2 to remove, a cow 8 and a reindeer 10. The player confirms one position and the exact amount. The payment goes to the buyback pool. A failed transaction leaves the position occupied. No animal or product is returned.
+
+At full capacity, removing nine dead animals costs at most 90 SEED. Another 45 covers a replacement can, a sickle and one wheat seed at default prices. New livestock costs extra.
 
 ## Time and care
 

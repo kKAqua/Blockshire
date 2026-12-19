@@ -8,7 +8,6 @@ import {GenesisPlan} from "./GenesisPlan.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {SafeERC20, IERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {Homestead} from "./Homestead.sol";
-import {AssetRegistry} from "./AssetRegistry.sol";
 import {Workshop} from "./Workshop.sol";
 import {WorldClock} from "./WorldClock.sol";
 
@@ -56,6 +55,7 @@ abstract contract Ranch is ReentrancyGuard {
     error CyclePending();
     error NotReady();
 
+    event AnimalDisposed(address indexed player, uint8 indexed slot, uint8 indexed position, uint8 animal, uint256 fee);
     event AnimalBought(address indexed player, uint8 indexed animal, uint256 paid);
     event PenChanged(address indexed player, uint8 indexed slot, uint8 animal, bool occupied);
     /// @dev Post-action state of one fixed position. On exit, animal identifies the departing breed.
@@ -93,20 +93,28 @@ abstract contract Ranch is ReentrancyGuard {
     }
 
     function _farm(address player) internal view returns (uint256 id, uint8 region) {
-        bool occupied;
-        (,,, id,, occupied) = home.equipped(player);
-        if (!occupied) revert NoActiveFarm();
-        (,, AssetRegistry.Climate climate) = home.propertyInfo(AssetRegistry.Kind.Farm, id);
-        region = uint8(climate);
+        return workshop.farmOf(player);
     }
 
     function buyAnimal(uint8 animal) external admitted nonReentrant {
         IRoundAccess(address(home.admission())).checkOpen(4);
         uint256 cost = uint256(breeds[animal].cost) * 1 ether;
         if (cost == 0) revert InvalidAnimal();
-        home.currency().safeTransferFrom(msg.sender, home.shop(), cost);
+        _pay(cost);
         home.giveItem(msg.sender, 5000 + uint256(animal));
         emit AnimalBought(msg.sender, animal, cost);
+    }
+
+    function _pay(uint256 amount) private {
+        home.currency().safeTransferFrom(msg.sender, home.shop(), amount);
+    }
+
+    /// @notice 5% of the immutable breed cost in whole SEED, with a 2 to 10 SEED range.
+    function disposalFee(uint8 animal) public view returns (uint256) {
+        uint256 price = breeds[animal].cost;
+        if (price == 0) revert InvalidAnimal();
+        uint256 fee = price / 20;
+        return (fee < 2 ? 2 : fee > 10 ? 10 : fee) * 1 ether;
     }
 
     function cycle(uint8 animal, uint8 region) public view returns (uint256) {
@@ -189,7 +197,7 @@ abstract contract Ranch is ReentrancyGuard {
             ++occupiedPens[msg.sender];
         }
         ++pen.count;
-        workshop.resize(msg.sender, slot, animal, pen.count);
+        workshop.resize(msg.sender, slot, animal, 1);
         pen.animals[position].occupied = true;
         pen.animals[position].lastFed = _tick();
         emit PenChanged(msg.sender, slot, animal, true);
@@ -213,9 +221,10 @@ abstract contract Ranch is ReentrancyGuard {
     function _exit(uint8 slot, uint8 position, bool dead) private {
         Pen storage pen = _pens[msg.sender][slot];
         uint8 animal = pen.animal;
-        delete pen.animals[position];
+        // The old slot is still readable while the trough settles its historical drain.
         --pen.count;
-        workshop.resize(msg.sender, slot, animal, pen.count);
+        workshop.resize(msg.sender, slot, animal, dead ? int8(0) : int8(-1));
+        delete pen.animals[position];
         if (pen.count == 0) {
             pen.animal = 0;
             --occupiedPens[msg.sender];
@@ -225,21 +234,22 @@ abstract contract Ranch is ReentrancyGuard {
         emit AnimalSlotChanged(msg.sender, slot, position, animal, false, 0);
     }
 
-    function _starve(uint8 slot, uint8 position) private {
-        emit AnimalResolved(
-            msg.sender, slot, position, _pens[msg.sender][slot].animal, WorldClock.Weather.Clear, 0, true
-        );
+    /// @notice The sole paid exit. Ordinary feeding, collecting and withdrawal never debit SEED.
+    function clearDeadAnimalAt(uint8 slot, uint8 position, uint256 expectedFee) external admitted nonReentrant {
+        (,,, WorldClock.Weather weather,, bool dead) = animalOutcome(msg.sender, slot, position);
+        if (!dead) revert NotReady();
+        uint8 animal = _pens[msg.sender][slot].animal;
+        if (expectedFee != disposalFee(animal)) revert InvalidAnimal();
+        _pay(expectedFee);
+        emit AnimalResolved(msg.sender, slot, position, animal, weather, 0, true);
+        emit AnimalDisposed(msg.sender, slot, position, animal, expectedFee);
         _exit(slot, position, true);
     }
 
     function _removeAnimal(uint8 slot, uint8 position) private {
         AnimalSlot storage entry = _occupied(slot, position);
         (, bool starved) = _hunger(entry, _tick());
-        if (starved) {
-            _starve(slot, position);
-            return;
-        }
-        if (entry.ready != 0) revert CyclePending();
+        if (starved || entry.ready != 0) revert CyclePending();
         _exit(slot, position, false);
     }
 
@@ -260,11 +270,7 @@ abstract contract Ranch is ReentrancyGuard {
         uint256 tick = _tick();
         uint8 animal = _pens[msg.sender][slot].animal;
         (bool hungry, bool starved) = _hunger(entry, tick);
-        if (starved) {
-            _starve(slot, position);
-            return;
-        }
-        if (entry.ready != 0) revert CyclePending();
+        if (starved || entry.ready != 0) revert CyclePending();
         entry.underfed = hungry;
         entry.lastFed = tick;
         GenesisPlan.Breed storage spec = breeds[animal];
@@ -284,7 +290,7 @@ abstract contract Ranch is ReentrancyGuard {
 
     /// @notice Hunger is per animal, including idle time; preview the locked production outcome.
     function animalOutcome(address player, uint8 slot, uint8 position)
-        external
+        public
         view
         returns (uint256 lastFed, bool hungry, bool resolved, WorldClock.Weather weather, uint256 units, bool dead)
     {
@@ -296,13 +302,14 @@ abstract contract Ranch is ReentrancyGuard {
         if (!entry.occupied) return (0, false, false, WorldClock.Weather.Clear, 0, false);
         lastFed = entry.lastFed;
         uint256 tick = _tick();
-        (hungry, dead) = _hunger(entry, tick);
-        if (dead) return (lastFed, hungry, true, WorldClock.Weather.Clear, 0, true);
-        if (entry.ready == 0 || tick < entry.ready) {
-            return (lastFed, hungry, false, WorldClock.Weather.Clear, 0, false);
+        bool starved;
+        (hungry, starved) = _hunger(entry, tick);
+        if (entry.ready != 0 && tick >= entry.ready) {
+            // A weather loss at maturity precedes any later hunger deadline.
+            (weather, units, dead) = _animalResult(player, slot, position, pen, entry, hungry);
+            if (dead || !starved) return (lastFed, hungry, true, weather, units, dead);
         }
-        (weather, units, dead) = _animalResult(player, slot, position, pen, entry, hungry);
-        return (lastFed, hungry, true, weather, units, dead);
+        return (lastFed, hungry, starved, WorldClock.Weather.Clear, 0, starved);
     }
 
     function _animalResult(
@@ -313,37 +320,16 @@ abstract contract Ranch is ReentrancyGuard {
         AnimalSlot storage entry,
         bool hungry
     ) private view returns (WorldClock.Weather, uint256, bool) {
-        (, uint8 region) = _farm(player);
-        GenesisPlan.Breed storage spec = breeds[pen.animal];
-        uint8 factor = region == 1 ? spec.plains : region == 2 ? spec.coast : spec.highlands;
-        return home.productionResult(
-            AssetRegistry.Climate(region),
-            factor,
-            entry.ready,
-            keccak256(abi.encode(player, slot, position, pen.animal, entry.lastFed)),
-            1,
-            hungry
-        );
+        return workshop.livestockResult(player, slot, position, pen.animal, entry.lastFed, entry.ready, hungry);
     }
 
     function _collect(uint8 slot, uint8 position) private {
+        (,, bool resolved, WorldClock.Weather weather, uint256 units, bool dead) =
+            animalOutcome(msg.sender, slot, position);
         AnimalSlot storage entry = _occupied(slot, position);
-        uint256 tick = _tick();
-        Pen storage pen = _pens[msg.sender][slot];
-        uint8 animal = pen.animal;
-        (bool hungry, bool starved) = _hunger(entry, tick);
-        if (starved) {
-            _starve(slot, position);
-            return;
-        }
-        if (entry.ready == 0 || tick < entry.ready) revert NotReady();
-        (WorldClock.Weather weather, uint256 units, bool dead) =
-            _animalResult(msg.sender, slot, position, pen, entry, hungry);
-        emit AnimalResolved(msg.sender, slot, position, animal, weather, units, dead);
-        if (dead) {
-            _exit(slot, position, true);
-            return;
-        }
+        if (!resolved || dead) revert NotReady();
+        uint8 animal = _pens[msg.sender][slot].animal;
+        emit AnimalResolved(msg.sender, slot, position, animal, weather, units, false);
         entry.ready = 0;
         entry.underfed = false;
         uint256 item = 6000 + uint256(animal);

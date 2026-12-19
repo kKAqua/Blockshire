@@ -3680,8 +3680,14 @@ function paintRanch(c,s,v,t,{hero,trail,glow,marker,ambient}){
       continue
     }
     if(!actual?.species)continue
-    const n=Math.min(3,actual.animals?.filter(a=>a.occupied&&!a.dead).length??actual.count??0)
-    for(let j=0;j<n;j++)inhabitant(c,s,{...pen,species:actual.species},t,j-(n-1)/2)
+    const spots=actual.animals?.filter(a=>a.occupied)??Array(Math.min(3,actual.count??0)).fill({})
+    const item=s.stageItems?.[pen.pen]
+    if(item?.hidden)continue
+    for(let j=0;j<spots.length;j++){
+      const bias=j-(spots.length-1)/2
+      if(spots[j].dead)drawLossMarker(c,(item?.x??pen.center[0])+bias*35,(item?.y??pen.center[1])+bias*(pen.pen===1?-15:15),item?.scale??1)
+      else inhabitant(c,s,{...pen,species:actual.species},t,bias)
+    }
   }
   marker(c,s.route.at(-1),t)
   hero(c,s)
@@ -6010,12 +6016,34 @@ function drawLock(c,x,y,scale=1){
   rect(ink,-1,2,2,2)
   c.restore()
 }
+// A small stone marks every occupied spot awaiting explicit removal.
+function drawLossMarker(c,x,y,scale=1){
+  c.save()
+  c.translate(Math.round(x),Math.round(y))
+  c.scale(scale,scale)
+  const rect=(color,x,y,w,h)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
+  const ink='#302939'
+  rect('#281d3166',-10,0,20,3)
+  rect(ink,-7,-12,14,13)
+  rect(ink,-5,-14,10,3)
+  rect(ink,-9,-2,18,4)
+  rect('#7b7b89',-5,-12,10,11)
+  rect('#bdbfc0',-5,-12,8,9)
+  rect('#e5e1cb',-4,-12,6,1)
+  rect(ink,-2,-10,2,5)
+  rect(ink,-4,-9,6,2)
+  rect('#bdbfc0',-7,-1,14,2)
+  c.restore()
+}
 const isRaining=()=>['rain','thunder'].includes(live.weather)
 function label(hit){
   if(!hit)return ''
-  if(hit.kind==='pen')return 'Pen '+(hit.pen+1)+(live.pens[hit.pen]?.locked?' · Locked':'')
+  if(hit.kind==='pen'){
+    const p=live.pens[hit.pen],lost=p?.animals?.filter(a=>a.occupied&&a.dead).length
+    return 'Pen '+(hit.pen+1)+(p?.locked?' · Locked':lost?' · '+lost+' to clear':'')
+  }
   if(hit.kind==='plot'){
-    const p=live.plots[hit.plot],suffix=p?.locked?' · Locked':p?.dead?' · Withered':p?.mature?(live.hasSickle?' · Harvest':' · Sickle needed'):p?.used?(p.watered||isRaining()?' · Watered':' · Growing'):''
+    const p=live.plots[hit.plot],suffix=p?.locked?' · Locked':p?.dead?(live.hasSickle?' · Clear plot':' · Withered · Sickle needed'):p?.mature?(live.hasSickle?' · Harvest':' · Sickle needed'):p?.used?(p.watered||isRaining()?' · Watered':' · Growing'):''
     return 'Plot '+(hit.plot+1)+suffix
   }
   return farmLabels[hit.kind]||hit.destination||''

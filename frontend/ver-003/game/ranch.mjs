@@ -92,9 +92,15 @@ export async function readRanch({c,a,account,at,state,rows,genesis}) {
   ])
   const pens = []
   for (const slot of slots) {
-    const used = occupied > 0n && waters[slot][1] > 0n
+    // Death and empty troughs must never make an occupied pen look free.
+    const used = occupied>0n && slot<garden.unlockedPens && (await w.pens(account,slot,at))[1]
     const pen=await readPen(account,slot,at,c,used,waters[slot])
     pen.locked=slot>=garden.unlockedPens
+    if(pen.animals.some(p=>p.dead)){
+      const fee=await w.disposalFee(pen.animal,at)
+      check(fee===expectedDisposalFee(genesis.breeds[pen.animal].cost),'Unexpected disposal fee. Refresh the ranch.')
+      pen.disposalFee=fee
+    }
     pens.push(pen)
   }
   check(BigInt(pens.filter(p=>p.count).length) === occupied,'The ranch changed. Refresh the farm.')
@@ -123,6 +129,15 @@ export async function readRanch({c,a,account,at,state,rows,genesis}) {
     follower:companion(key,pets),breeds:genesis.breeds,thirst:genesis.thirst,feedBps:genesis.feedBps}
 }
 
+// Check the live integer quote against the bound breed schedule before
+// displaying it or asking the wallet for a SEED approval.
+export function expectedDisposalFee(price){
+  const cost=BigInt(price)
+  check(cost>0n,'Missing breed price.')
+  const fee=cost/20n
+  return amount(fee<2n?2n:fee>10n?10n:fee)
+}
+
 function feedSpec(ranch,breed,climate,boost) {
   const spec = ranch.breeds[breed]
   const duration = ranch.periods[breed] ?? Math.ceil(spec.blocks * spec[climate] / 10)
@@ -135,8 +150,8 @@ function feedSpec(ranch,breed,climate,boost) {
 // A transfer must never silently turn a stable action into a paid purchase.
 export async function planPen(ctx,slot,position,kind,breed) {
   const {a,c,state,account,rows} = ctx
-  const r = state.ranch, garden = state.journey.garden
-  check(state.playing && valid(slot,3) && valid(position,3))
+  const r = state.ranch, garden = state.journey?.garden
+  check(state.playing && state.account===account && r && garden && valid(slot,3) && valid(position,3))
   check(slot<garden.unlockedPens&&!r.pens[slot].locked,'Unlock this pen first.')
   const pen = r.pens[slot], p = pen.animals[position]
   const location = 'Pen '+(slot+1)+' · spot '+(position+1)
@@ -169,7 +184,8 @@ export async function planPen(ctx,slot,position,kind,breed) {
         'Your inventory, shop or price changed. Refresh the ranch.')
       if (allowed < cost) steps.push({target:'Seed',method:'approve',args:[a.Wildlife,cost]})
       steps.push(step('buyAnimal',breed))
-      return {title:'Buy '+name,summary:'Pay '+spec.cost+' SEED to put one '+name+' in your bag. Move it into a pen when you are ready.',steps}
+      const reserve=balance-cost<amount(50)?' This leaves less than the suggested 50 SEED reserve. You can still buy.':''
+      return {title:'Buy '+name,summary:'Pay '+spec.cost+' SEED to put one '+name+' in your bag. Move it into a pen when you are ready.'+reserve,steps}
     } else check(kind === 'stable' && held > 0n,'No matching animal in your bag.')
     steps.push(step('stableAnimalAt',slot,position,breed))
     const summaryText = 'Move one '+name+' from your bag'
@@ -178,15 +194,38 @@ export async function planPen(ctx,slot,position,kind,breed) {
   check(Number(current) === pen.animal)
   const status = await w.animalOutcome(account,slot,position)
   check(Number(status.lastFed) === p.lastFed && status.resolved === p.resolved && status.dead === p.dead)
+  if (kind === 'clear') {
+    check(p.dead && p.resolved,'Only dead animals can be cleared.')
+    const [fee,allowed,balance,playing]=await Promise.all([
+      w.disposalFee(pen.animal),c.Seed.allowance(account,a.Wildlife),c.Seed.balanceOf(account),
+      c.Homestead.canPlay(account),
+    ])
+    check(playing&&fee===pen.disposalFee&&fee===expectedDisposalFee(r.breeds[pen.animal].cost),
+      'The disposal quote changed. Refresh your ranch.')
+    const price=(fee/amount(1))+' SEED'
+    check(balance>=fee,'You need '+price+' to clear this spot.')
+    const steps=[]
+    if(allowed<fee)steps.push({target:'Seed',method:'approve',args:[a.Wildlife,fee]})
+    steps.push(step('clearDeadAnimalAt',slot,position,fee))
+    const summary=location+' · '+title(rows,5000+pen.animal)+' has died. '+
+      (allowed<fee?'Approve Wildlife for exactly '+price+'. ':'')+
+      'Pay '+price+' to remove the animal and free this spot. No animal or produce will be returned.'
+    return {title:'Clear a dead animal',summary,steps,validate:async()=>{
+      const live=await planPen(ctx,slot,position,'clear')
+      check(live.steps.length===steps.length&&live.steps.at(-1).args[2]===fee,
+        'The allowance or fee changed. Review the disposal again.')
+    }}
+  }
+  check(!p.dead,'Clear this dead animal first.')
+  const validate=async()=>{await planPen(ctx,slot,position,kind,breed)}
   if (kind === 'collect') {
     check(p.resolved && Number(status.units) === p.units)
-    return {title:p.dead?'Clear spot':'Collect produce',summary:location+' · '+
-      (p.dead?'This animal has died. Clear the spot.':'Collect '+p.units+' × '+title(rows,6000+pen.animal)+'.'),
-      steps:[step('collectAt',slot,position)]}
+    return {title:'Collect produce',summary:location+' · Collect '+p.units+' × '+title(rows,6000+pen.animal)+'.',
+      steps:[step('collectAt',slot,position)],validate}
   }
-  check(!p.ready && !p.dead)
+  check(!p.ready&&!p.resolved)
   if (kind === 'remove') return {title:'Return to bag',summary:location+' · Return this animal to your bag.',
-    steps:[step('removeAnimalAt',slot,position)]}
+    steps:[step('removeAnimalAt',slot,position)],validate}
   check(kind === 'feed' || kind === 'boost')
   const boost = kind === 'boost'
   const meal = feedSpec(r,pen.animal,garden.climate,boost)
@@ -198,7 +237,7 @@ export async function planPen(ctx,slot,position,kind,breed) {
   check(food >= BigInt(meal.units) && (!boost || extra > 0n),'Your bag no longer contains this meal.')
   return {title:boost?'Feed and speed up':'Feed animal',summary:location+' · Spend '+meal.units+' × '+
     title(rows,4000+meal.crop)+(boost?' and one Feed':'')+'. Production takes '+seconds(meal.ticks)+'.',
-    steps:[step(boost?'feedAcceleratedAt':'feedAnimalAt',slot,position)]}
+    steps:[step(boost?'feedAcceleratedAt':'feedAnimalAt',slot,position)],validate}
 }
 
 export async function planCamp(ctx,kind) {
@@ -372,6 +411,10 @@ export function renderRanch(host,ctx) {
   const garden = state.journey.garden
   const bucket = state.tools.find(t=>t.id===7003)
   element(host,'h3','Ranch · '+garden.unlockedPens+' / 3 pens · '+(3*garden.unlockedPens)+' spots')
+  const occupiedLosses=r.pens.filter(p=>p.disposalFee)
+  const due=occupiedLosses.reduce((sum,p)=>sum+p.disposalFee*BigInt(p.animals.filter(a=>a.occupied&&a.dead).length),0n)
+  if(due)note(host,'All occupied spots with dead animals · '+(due/amount(1))+' SEED total. Clear one spot at a time.')
+  note(host,'Tip · Keep at least 50 SEED in reserve when starting out. Clearing nine dead animals can cost up to 90 SEED in total. No minimum balance is required to keep animals.')
   const nav = row(host)
   const body = element(host,'div')
   function show(s) {
@@ -444,6 +487,7 @@ export function renderRanch(host,ctx) {
       element(line,'strong',name+' → '+product+' · '+seconds(meal.ticks))
       note(card,'One breed per pen. Each meal costs '+meal.units+' × '+title(rows,4000+meal.crop)+
         ' ('+stock+' in bag). Hunger starts after '+seconds(2*meal.ticks)+'. The animal dies after '+seconds(3*meal.ticks)+' without food.')
+      note(card,'A dead '+name+' keeps its spot until you pay '+(expectedDisposalFee(spec.cost)/amount(1))+' SEED to clear it.')
       const boxes = element(details,'div',null,'grid')
       for (const p of pen.animals) {
         const box = element(boxes,'article',null,'tile')
@@ -462,9 +506,16 @@ export function renderRanch(host,ctx) {
           const have = r.animals[breed] > 0n
           const reason = have ? '' : state.trade ? 'Shop paused' : state.balance < amount(spec.cost) ? 'Low SEED' : ''
           button(box,reason || (have?'Move from bag':'Buy for bag · '+spec.cost+' SEED'),go(pos,have?'stable':'buy',breed),!!reason)
+        } else if (p.dead) {
+          const fee=pen.disposalFee,price=(fee/amount(1))+' SEED'
+          const short=state.balance<fee
+          element(box,'p','Dead · Spot occupied','warn')
+          note(box,'Pay '+price+' to free this spot. No animal or produce will be returned.')
+          if(short)element(box,'small','Not enough SEED. Refresh after topping up.','warn')
+          button(box,'Clear spot · '+price,go(pos,'clear'),short)
         } else if (p.resolved) {
-          note(box,p.dead?'Animal lost':p.units+' × '+product+' ready')
-          button(box,p.dead?'Clear spot':'Collect',go(pos,'collect'))
+          note(box,p.units+' × '+product+' ready')
+          button(box,'Collect',go(pos,'collect'))
         } else if (p.ready) {
           const progress=note(box,'')
           timers.push(()=>{

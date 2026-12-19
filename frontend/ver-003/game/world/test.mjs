@@ -20,7 +20,7 @@ const code=new Script(readFileSync(new URL('runtime.js',import.meta.url),'utf8')
 const noop=()=>{}
 const animals=['chicken','cow','sheep','pig','duck','bee','peacock','buffalo','alpaca','yak','reindeer']
 const plots=Array.from({length:9},(_,i)=>({locked:i===8,used:i<8,crop:i,mature:i%3===0,dead:i===7,watered:i%2===0,percent:i*11}))
-const pens=[0,1,2].map((slot)=>({slot,animals:[{occupied:true},{occupied:slot>0},{occupied:slot>1}]}))
+const pens=[0,1,2].map((slot)=>({slot,animals:[{occupied:true,dead:slot===1},{occupied:slot>0},{occupied:slot>1,dead:slot===2}]}))
 const state={plots,pens,night:false,weather:'fair',follower:{species:0}}
 const missing=new Set()
 class Image extends BaseImage{
@@ -182,6 +182,7 @@ async function sceneTest(id,hero=7,width=900,height=540){
   assert.equal(frame,initial)
   assert.equal(posted.type,'update')
   assert.equal(posted.state.plots[8].locked,true)
+  assert.deepEqual(posted.state.pens[1].animals[0],{occupied:true,dead:true})
   fromChild({type:'link',id:'farm-1-2_house'})
   frame.fire('load')
   assert.equal(posted.scene.id,'room-2-0')

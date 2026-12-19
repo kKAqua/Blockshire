@@ -296,14 +296,24 @@ test('the harvest panel and wallet review both warn about a sickle breaking',asy
 })
 
 for(const loss of ['dead','weatherDead']){
-  test(loss+' crops can always be cleared without a sickle or tool reads',async t=>{
+  test(loss+' cleanup consumes the last sickle point and never returns produce',async t=>{
     const ui=plotUI(t)
-    const inventory=readyCrop(ui,{[loss]:true,held:0n,units:0n})
-    assert.match(await ui.show(120),/No sickle needed/)
+    const inventory=readyCrop(ui,{[loss]:true,wear:99n,units:0n})
+    const text=await ui.show(120)
+    assert.match(text,/No produce.*1 \/ 100 durability.*breaks one sickle/)
     assert.equal(ui.host.all().find(b=>b.textContent==='Clear plot').disabled,false)
     const plan=await harvest(ui.ctx)
+    assert.match(plan.summary,/No produce.*breaks one sickle/)
     assert.deepEqual(plan.steps,[{target:'Homestead',method:'harvest',args:[0]}])
     await plan.validate()
-    assert.deepEqual(inventory.reads,[])
+    inventory.held=0n
+    await assert.rejects(plan.validate(),/Workshop/)
+  })
+  test(loss+' cleanup is blocked without a sickle',async t=>{
+    const ui=plotUI(t)
+    readyCrop(ui,{[loss]:true,held:0n,units:0n})
+    assert.match(await ui.show(121),/Sickle needed.*Workshop.*20 SEED/)
+    assert.equal(ui.host.all().find(b=>b.textContent==='Clear plot').disabled,true)
+    await assert.rejects(harvest(ui.ctx),/Workshop/)
   })
 }

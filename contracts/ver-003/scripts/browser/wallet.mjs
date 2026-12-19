@@ -25,7 +25,7 @@ export function unpack(plan, abiText) {
   check(plan.abiSha256 === digest(abiText), 'ABI file checksum mismatch')
   check(plan.buildSha256 === digest(JSON.stringify(Object.entries(plan.bytecode))), 'Bytecode checksum mismatch')
   const abi = JSON.parse(abiText)
-  checkReleaseInterface(plan.tag,abi.Workshop)
+  checkReleaseInterface(plan.tag,abi.Workshop,abi.Wildlife)
   return Object.fromEntries(Object.entries(plan.bytecode).map(([k,object]) => [k,{abi:abi[k],bytecode:{object}}]))
 }
 

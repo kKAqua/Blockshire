@@ -3,7 +3,7 @@ import {issuanceState,planNextSeries,readGeneration} from './generations.mjs'
 import { storePlan } from './store-plan.mjs'
 import { kitData } from './browser-kit.mjs'
 import {session,unpack,guardedWallet,actions,remainingGas,supportsAtomic,submitBatch,batchHash} from './browser/wallet.mjs'
-import {releaseTag,previousTag,checkReleaseInterface,genesisInput,wrapper,roundSpeed,checkSpeed,fundingPlan,fundIndex,verifyEffect,creationGasLimit,estimateCreation,atomicGroups,validateGroups} from './deploy-core.mjs'
+import {releaseTag,previousTags,checkReleaseInterface,disposalQuote,genesisInput,wrapper,roundSpeed,checkSpeed,fundingPlan,fundIndex,verifyEffect,creationGasLimit,estimateCreation,atomicGroups,validateGroups} from './deploy-core.mjs'
 import { prepare, alignClearMaturity, advanceTicks } from './prepare.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -267,6 +267,20 @@ test('two full deployments, same wallet, old pending request, rewards and crop i
   const again = await provider.send('evm_snapshot',[])
   assert.equal(await trial(9999),1050000n)
   assert.equal(await provider.send('evm_revert',[again]),true)
+  // A failed crop must still spend a sickle use, without minting produce.
+  const dryCheckpoint=await provider.send('evm_snapshot',[])
+  const dryDuration=await a.c.Homestead.duration(0,1)
+  await alignClearMaturity(provider,a.c.Homestead,dryDuration,a.m.speed)
+  await send(a.c.Homestead.plant(0,0))
+  await advanceTicks(provider,dryDuration*3n/4n+5n,a.m.speed)
+  assert.equal((await a.c.Homestead.inspect(who,0)).bed.dead,true)
+  await assert.rejects(a.c.Homestead.harvest.staticCall(0))
+  await send(a.c.Workshop.claimToolAt(2,7006))
+  await send(a.c.Homestead.harvest(0))
+  assert.equal(await a.c.Workshop.wear(who,7006),1n)
+  assert.equal(await a.c.Farm.balanceOf(who,4000),0n)
+  assert.equal((await a.c.Homestead.inspect(who,0)).bed.clock.duration,0n)
+  assert.equal(await provider.send('evm_revert',[dryCheckpoint]),true)
   const wheatDue=((await a.c.Homestead.duration(0,1))*90n+104n)/105n
   await send(a.c.Workshop.claimToolAt(2,7002))
   await send(a.c.Workshop.drawWater(7002))
@@ -356,6 +370,16 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   // The pool is funded at launch and replenished by primary purchases.
   const seller = await provider.getSigner(1)
   const token = at('Seed').connect(seller)
+  const ranch=at('Wildlife').connect(seller)
+  const fee=await ranch.disposalFee(0)
+  for(const [i,breed] of m.genesis.breeds.entries()){
+    assert.equal(await ranch.disposalFee(i),disposalQuote(breed.cost))
+  }
+  await assert.rejects(ranch.disposalFee(m.genesis.breeds.length))
+  assert.equal((await ranch.animalOutcome(grower,0,0)).dead,false)
+  await (await token.approve(a.Wildlife,fee)).wait()
+  await assert.rejects(ranch.clearDeadAnimalAt.staticCall(0,0,fee))
+  await (await token.approve(a.Wildlife,0)).wait()
   const store = at('OfficialStore').connect(seller)
   assert.equal((await store.quote(a.Farm,4000)).terms.enabled,true)
   assert.equal(await token.balanceOf(a.BuybackTreasury),parseEther('160965'))
@@ -386,6 +410,25 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   assert.equal(await token.totalSupply(),supply+request.reward)
   assert.equal(await token.balanceOf(a.BuybackTreasury),parseEther('160965'))
   await assert.rejects(board.deliver.staticCall(3,request.day))
+
+  // Only an explicit disposal can release this slot. Payment goes to the shop.
+  await advanceTicks(provider,3n*(await ranch.cycle(0,1))+5n,m.speed)
+  assert.equal((await ranch.animalOutcome(grower,0,0)).dead,true)
+  for(const name of ['feedAnimalAt','feedAcceleratedAt','collectAt','removeAnimalAt']){
+    await assert.rejects(ranch[name].staticCall(0,0))
+  }
+  await assert.rejects(ranch.clearDeadAnimalAt.staticCall(0,0,fee))
+  await (await token.approve(a.Wildlife,fee)).wait()
+  await assert.rejects(ranch.clearDeadAnimalAt.staticCall(0,0,fee-1n))
+  assert.equal(await ranch.penCount(grower,0),1n)
+  const beforeCleanup=await token.balanceOf(grower)
+  await (await ranch.clearDeadAnimalAt(0,0,fee)).wait()
+  assert.equal(await token.balanceOf(grower),beforeCleanup-fee)
+  assert.equal(await token.balanceOf(a.BuybackTreasury),parseEther('160965')+fee)
+  assert.equal(await ranch.penCount(grower,0),0n)
+  assert.equal((await at('Workshop').trough(grower,0)).rate,0n)
+  assert.equal(await at('Farm').balanceOf(grower,5000),0n)
+  await assert.rejects(ranch.clearDeadAnimalAt.staticCall(0,0,fee))
 
   // Validate the exported ABI and default price reset on the isolated Anvil fixture.
   const adminNonce = await provider.getTransactionCount(admin.address)
@@ -969,17 +1012,37 @@ test('creation simulation and wallet gas use the same ceiling and fail closed',a
   await assert.rejects(guarded.request({method:'eth_sendTransaction',params:[{from,...request,gas:'0x1000001'}]}),/Gas limit out of range/)
 })
 
-test('RC2 refuses RC1 signing and recovery packages before any wallet or RPC request',async()=>{
+test('RC3 refuses RC1 and RC2 signing and recovery packages before any wallet or RPC request',async()=>{
   const account='0x0000000000000000000000000000000000000001'
-  assert.equal(releaseTag,'ver-003-rc2')
-  assert.equal(previousTag,'ver-003-rc1')
-  assert.throws(()=>kitData(previousTag,account,{}),/RC1/)
-  assert.throws(()=>checkReleaseInterface(releaseTag,[]),/RC2/)
-  assert.throws(()=>checkReleaseInterface(releaseTag,[{type:'event',name:'spendSickle'}]),/RC2/)
-  checkReleaseInterface(releaseTag,[{type:'function',name:'spendSickle'}])
+  assert.equal(releaseTag,'ver-003-rc3')
+  assert.deepEqual(previousTags,['ver-003-rc2','ver-003-rc1'])
   const wallet={request:async()=>assert.fail('unexpected wallet call')}
-  assert.throws(()=>session(wallet,{tag:previousTag,speed:10}),/RC1/)
-  await assert.rejects(deployRound({},'sepolia',previousTag),/RC1/)
   const {restorePrefix}=await import('./deploy-core.mjs')
-  await assert.rejects(restorePrefix({}, {}, {tag:releaseTag}, {tag:previousTag}),/RC1/)
+  for(const tag of previousTags){
+    const edition=tag.slice(-3)
+    const expected=new RegExp(edition.toUpperCase())
+    assert.throws(()=>kitData(tag,account,{}),expected)
+    assert.throws(()=>session(wallet,{tag,speed:10}),expected)
+    await assert.rejects(deployRound({},'sepolia',tag),expected)
+    await assert.rejects(selectRound({},'sepolia',tag,true),expected)
+    await assert.rejects(restorePrefix({}, {}, {tag:releaseTag}, {tag}),expected)
+    assert.ok(readFileSync('scripts/public/index.html','utf8').includes('href="./'+edition+'/deploy/"'))
+  }
+})
+
+test('RC3 requires a sickle, a read-only fee quote and a nonpayable guarded exit',()=>{
+  const abi=methods=>new Interface(methods).fragments
+  const workshop=abi(['function spendSickle(address)'])
+  const quote='function disposalFee(uint8) view returns (uint256)'
+  const clear='function clearDeadAnimalAt(uint8,uint8,uint256)'
+  const wildlife=abi([quote,clear])
+  checkReleaseInterface(releaseTag,workshop,wildlife)
+  for(const methods of [[],[quote],[clear],[quote,clear+' payable'],[quote,clear.replace(',uint256','')],
+    [quote.replace('view',''),clear],[quote.replace('uint256','uint8'),clear]]){
+    assert.throws(()=>checkReleaseInterface(releaseTag,workshop,abi(methods)),/RC3/)
+  }
+  assert.throws(()=>checkReleaseInterface(releaseTag,[{type:'event',name:'spendSickle'}],wildlife),/RC3/)
+  for(const [cost,fee] of [[5,2],[59,2],[60,3],[199,9],[200,10],[65535,10]]){
+    assert.equal(disposalQuote(cost),parseEther(String(fee)))
+  }
 })

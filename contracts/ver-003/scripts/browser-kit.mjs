@@ -3,7 +3,7 @@ import {copyFileSync,mkdirSync,writeFileSync,readFileSync} from 'node:fs'
 import {resolve,join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {getAddress,sha256,toUtf8Bytes,ZeroAddress} from 'ethers'
-import {checkDeploymentTag,checkReleaseInterface,genesisInput,roundSpeed,publicActions} from './deploy-core.mjs'
+import {deploymentCode,checkDeploymentTag,checkReleaseInterface,genesisInput,roundSpeed,publicActions} from './deploy-core.mjs'
 import {catalog,directory,json} from './rounds.mjs'
 
 const digest = text => sha256(toUtf8Bytes(text)).slice(2)
@@ -13,10 +13,11 @@ export function kitData(tag,account,genesis=json('config/genesis.example.json'),
   speed = roundSpeed(speed)
   const deployer = getAddress(account)
   if (deployer === ZeroAddress) throw Error('Expected a nonzero public address')
-  const artifacts = Object.entries(catalog(false))
-  checkReleaseInterface(tag,Object.fromEntries(artifacts).Workshop.abi)
+  const compiled=catalog(false)
+  checkReleaseInterface(tag,compiled.Workshop.abi,compiled.Wildlife.abi)
+  const artifacts=Object.entries(compiled)
   const abiText = JSON.stringify(Object.fromEntries(artifacts.map(([k,v]) => [k,v.abi])),null,2) + '\n'
-  const bytecode = Object.fromEntries(artifacts.map(([k,v]) => [k,v.bytecode.object]))
+  const bytecode = deploymentCode(compiled,tag)
   const plan = {...genesisInput(Object.fromEntries(artifacts).GenesisPlan.abi,genesis),schema:1,chainId:84532,profile:'sepolia',tag,deployer,speed,randomness:'chainlink-v2.5-native',
     buildSha256:digest(JSON.stringify(Object.entries(bytecode))),abiSha256:digest(abiText),
     abiPath:tag + '/abi.json',bytecode}

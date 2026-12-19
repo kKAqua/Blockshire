@@ -1,6 +1,6 @@
 # <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> BlockShire · 游戏机制与经济设计白皮书
 
-> **Ver. 003 RC2**　[新规则](ver-003/) · [农牧收益与支出](ver-003/ECONOMY.zh-CN.md) · [部署与恢复](../contracts/ver-003/ROUNDS.md)。下文保留 Ver. 002 的实测规则。
+> **Ver. 003 RC3**　[新规则](ver-003/) · [农牧收益与支出](ver-003/ECONOMY.zh-CN.md) · [部署与恢复](../contracts/ver-003/ROUNDS.md)。下文保留 Ver. 002 的实测规则。
 
 > **Ver. 002 RC1 · 发布候选版**　[实测步骤](#rc1-playtest) · [每个 NPC 每日一单](#tavern-requests) · [工具耐久与补购](#well) · [时间倍率](#world-clock) · [部署顺序](#s43) · [版本归档](versions.md)
 
