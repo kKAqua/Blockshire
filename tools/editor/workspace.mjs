@@ -29,13 +29,15 @@ function render() {
   el('retry').hidden = !view.error
   el('refresh').hidden = active !== 'play' || !view.ready
   const warning = /正在保存|受限|不可用|冲突|失败/.test(saveState)
-  const hint = active === 'play' ? '本机试玩 · 仅加载已保存的场景' :
+  const hint = active === 'encounters' ? '遭遇预览 · 不消耗道具' : active === 'play' ? '本机试玩 · 仅加载已保存的场景' :
     active === 'review' ? '核对本机定稿 · 不会自动发布' : '请先保存场景，再试玩和核对'
   el('hint').toggleAttribute('data-warn', warning)
   el('hint').textContent = warning ? saveState : hint
 }
 
 function notify(visible, refresh = false) {
+  const encounter = views.get('encounters')
+  if (encounter.ready) encounter.frame.contentWindow.postMessage({type:'blockshire:encounter:visible', visible:active==='encounters'&&!document.hidden},location.origin)
   if (!play.ready) return
   const send = message => play.frame.contentWindow.postMessage(message, location.origin)
   send({type: 'blockshire:editor:visibility', visible})
@@ -77,6 +79,11 @@ async function mount(name, view) {
         if (url.searchParams.has(key)) query.set(key, url.searchParams.get(key))
       }
       frame.src = './app.html?' + query
+    } else if (name === 'encounters') {
+      const params = new URLSearchParams({v:'1'})
+      const asset = url.searchParams.get('asset')
+      if (/^Wildlife\/1\/([1-9]|1[0-5])$/.test(asset)) params.set('asset', asset)
+      frame.src = './encounters/?'+params
     } else {
       frame.src = name === 'play'
         ? (candidate ? '../ver-004/play/editor.html' : '../ver-003/play/editor.html')
@@ -104,6 +111,7 @@ async function mount(name, view) {
   }
   view.loading = false
   render()
+  if (name === 'encounters') notify(active === 'play' && !document.hidden)
   if (name === 'play') notify(active === name && !document.hidden, true)
   if (view.ready && active === name) frame.contentWindow.dispatchEvent(new Event('resize'))
 }
@@ -144,5 +152,11 @@ el('refresh').onclick = () => notify(active === 'play' && !document.hidden, true
 document.addEventListener('visibilitychange', () => notify(active === 'play' && !document.hidden))
 window.addEventListener('pagehide', () => notify(false))
 window.addEventListener('pageshow', () => notify(active === 'play' && !document.hidden))
+addEventListener('message', event=>{
+  if(event.origin!==location.origin || event.source!==views.get('encounters').frame?.contentWindow || event.data?.type!=='blockshire:encounter:selected')return
+  if(active!=='encounters'||!/^Wildlife\/1\/([1-9]|1[0-5])$/.test(event.data.asset))return
+  url.searchParams.set('asset',event.data.asset)
+  history.replaceState(history.state,'',url)
+})
 const requested = url.searchParams.get('view')
 openView(views.has(requested) ? requested : 'design')

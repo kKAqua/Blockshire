@@ -154,6 +154,15 @@
                ['collection','generation','id','standard'].some(f=>value[f]!==seed[f]) ||
                (seed.sheet&&(!value.sheet||!value.motion?.clips||!value.recipe||!value.rawMotion)))throw Error('Incomplete NFT package')
             if(seed.collection==='Houses')houseCheck(value,seed)
+            if(seed.collection==='Wildlife'){
+              const rows=value.metadata.attributes
+              if(!['front','side','back'].every(k=>value.assets?.[k]))throw Error('All three pet views are required.')
+              if(rows.some(t=>isTalent(t.trait_type)))throw Error('Only Dashboard can change talents.')
+              for(const k of identity){
+                if(rows.find(t=>t.trait_type===k)?.value!==seed.metadata.attributes.find(t=>t.trait_type===k)?.value)
+                  throw Error('Pet identity does not match.')
+              }
+            }
             const entry={...value,revision:baseRevision+1,updatedAt:Date.now()}
             put(topic,old,[...(old?.value||[]),entry])
             if(draft.result?.value)put('draft',draft.result,null)
@@ -171,9 +180,13 @@
     return clone(final?changed[0].value.at(-1):changed[0].value)
   }
   function link(target,key=selected){
-    const page={home:'./',studio:key&&!/^(GenesisCharacters|Houses)\//.test(key)?'assets/':'studio/',assets:'assets/',editor:'../editor/',admin:'admin/'}[target]
+    const page={home:'./',studio:key&&!/^(GenesisCharacters|Houses|Wildlife)\//.test(key)?'assets/':'studio/',assets:'assets/',editor:'../editor/',admin:'admin/'}[target]
     const u=new URL(page,root)
     if(key&&target!=='home'&&assets.has(key))u.searchParams.set('asset',key)
+    if(target==='editor'&&key?.startsWith('Wildlife/')&&assets.has(key)){
+      u.searchParams.set('version','004')
+      u.searchParams.set('view','encounters')
+    }
     return u.href
   }
   const activity=()=>[...rows.values()].filter(r=>r.value).sort((a,b)=>b.at-a.at).map(({topic,key,at,seq})=>({topic,key,at,seq}))

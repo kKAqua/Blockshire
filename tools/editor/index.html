@@ -8,7 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; frame-src 'self'; style-src 'self'; script-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
 <title>BlockShire Editor · Ver. 003</title>
 <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQBAMAAADt3eJSAAAAKlBMVEVMaXEiESeWyiSe0SWXQSjF5juKviDGZTayVS9npRq03Cna71tifx1LTSDC7athAAAAAXRSTlMAQObYZgAAAAlwSFlzAAAD6AAAA+gBtXtSawAAAGZJREFUCJljYIABRkFBAQZGMBYUYBQNVWQQtl5lKBq6WJFByCjJRipS2ZCBUUhJU3KSoQCIYSmWpCgA0iarKCgAMSERZhSUwSiYKAimxUskOkBqGNvLSzwcwTIiLo5gXYKCIHvhAAD7jQ12/xAf1wAAAABJRU5ErkJggg==">
-<link rel="stylesheet" href="./workspace.css?v=004-1">
+<link rel="stylesheet" href="./workspace.css?v=wild1">
 </head>
 <body>
 <header class="workspace">
@@ -19,6 +19,9 @@
   <nav role="tablist" aria-label="Ver. 003 制作流程">
     <button id="tab-design" role="tab" aria-selected="true" aria-controls="design" data-view="design">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6.5 10 2l8 4.5-8 4.4ZM2 10l8 4.4 8-4.4M2 13.5l8 4.5 8-4.5"/></svg>场景制作
+    </button>
+    <button id="tab-encounters" role="tab" aria-selected="false" aria-controls="encounters" data-view="encounters" tabindex="-1">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7 2 2l6 3h4l6-3-1 5v6l-7 5-7-5Zm3 2v2m8-2v2M9 13h2"/></svg>Monster 遭遇
     </button>
     <button id="tab-play" role="tab" aria-selected="false" aria-controls="play" data-view="play" tabindex="-1">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3v14l12-7Z"/></svg>Ver. 003 试玩
@@ -38,11 +41,12 @@
 </header>
 <main>
   <section id="design" role="tabpanel" aria-labelledby="tab-design"></section>
+  <section id="encounters" role="tabpanel" aria-labelledby="tab-encounters" hidden></section>
   <section id="play" role="tabpanel" aria-labelledby="tab-play" hidden></section>
   <section id="review" role="tabpanel" aria-labelledby="tab-review" hidden></section>
   <div id="status" role="status"><img width="40" height="40" alt=""><p>正在载入 BlockShire Editor…</p><button id="retry" hidden>重新载入</button></div>
   <noscript>请启用 JavaScript。</noscript>
 </main>
-<script type="module" src="./workspace.mjs?v=004-2"></script>
+<script type="module" src="./workspace.mjs?v=wild1"></script>
 </body>
 </html>

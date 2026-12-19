@@ -1,7 +1,8 @@
 const bs=window.BS
 const pick=document.querySelector('#studioType')
 const house=bs.selected.startsWith('Houses/')||(!bs.selected&&new URLSearchParams(location.search).get('studio')==='house')
-const kind=house?'Houses':'GenesisCharacters'
+const pet=bs.selected.startsWith('Wildlife/')||(!bs.selected&&new URLSearchParams(location.search).get('studio')==='pet')
+const kind=pet?'Wildlife':house?'Houses':'GenesisCharacters'
 pick.value=kind
 document.title=pick.selectedOptions[0].textContent+' · BlockShire'
 pick.onchange=()=>{
@@ -9,7 +10,7 @@ pick.onchange=()=>{
   pick.value=kind
   if(to===kind)return
   const here=bs.selected
-  let key=to+'/1/0'
+  let key=to+(to==='Wildlife'?'/1/1':'/1/0')
   try{
     const last=sessionStorage.getItem('bs.studio.last.'+to)
     if(last?.startsWith(to+'/')&&bs.get(last))key=last
@@ -19,7 +20,7 @@ pick.onchange=()=>{
 }
 addEventListener('pageshow',()=>{pick.value=kind})
 try{
-  if(house)await import('./houses.mjs?v=house-01')
+  if(house||pet)await import('./houses.mjs?v=wild1')
   else {
     document.querySelector('main').hidden=false
     await import('./review.mjs?v=house-01')

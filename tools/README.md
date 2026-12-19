@@ -10,6 +10,14 @@
 | 已发布的运营后台 | [toolbox/admin/](toolbox/admin/) | [Admin](https://kkaqua.github.io/Blockshire/toolbox/admin/) |
 | 查看工具间共享的素材 | [toolbox/assets/](toolbox/assets/) | [Assets](https://kkaqua.github.io/Blockshire/toolbox/assets/) |
 
+## 宠物动作和秘境预览
+
+[Pet Studio](https://kkaqua.github.io/Blockshire/toolbox/studio/?asset=Wildlife%2F1%2F12) 提供全部 15 种宠物的正面、侧面和背面。Motion 并排播放 Idle 与 Walk。每个方向每组 8 帧，Idle 每帧 220 毫秒，Walk 每帧 110 毫秒。点击单格放大后可单独逐帧检查。每条动画可用 8 格横排的 PNG 或 WebP 替换。替换某个方向的静态图会清空该方向原有的两条动画。Composition 中修改卡面不会改动场景动作。
+
+[Editor 遭遇预览](https://kkaqua.github.io/Blockshire/editor/?view=encounters&version=004&asset=Wildlife%2F1%2F12) 使用相同的试作图，保留原始 v1 图鉴。Studio 的 Save draft 只存草稿，Finalize 后同一浏览器的 Editor 使用新定稿。Scene layout 可按物种保存位置与尺寸。选择角色、场景和访客后点击怪物即可走近投喂。Preview result 默认演示驯服成功，可选择按概率模拟、投喂失败、超时或空场。此处不校验真实收获记录，不读写链上资产或正式试玩存档。
+
+在仓库根目录使用 `node --test tools/toolbox/studio/pets.test.mjs` 检查帧边界、方向、动作和预览配方。
+
 ## Ver. 004 RC2 自动喂食与库存演练
 
 [场景制作](https://kkaqua.github.io/Blockshire/editor/?version=004) → [Ver. 004 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) → [定稿核对](https://kkaqua.github.io/Blockshire/editor/?view=review&version=004)。默认入口仍对应已部署的 Ver. 003，可在 Editor 顶部另开一个版本进行对照。两版读取同一份场景和 NFT 定稿，练习进度与链上交易相互独立。

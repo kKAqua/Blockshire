@@ -1,0 +1,51 @@
+@font-face{font-family:Pixel;src:url('../../toolbox/studio/pixelify-sans.ttf') format('truetype');font-weight:400 700;font-display:swap}
+:root{color-scheme:dark;--ink:#121523;--panel:#1d2234;--muted:#aeb5ca;--honey:#ffcf7c;--mint:#9ee9be;--line:#40475f;--cream:#fff2d7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ink);color:var(--cream);font:17px/1.24 Pixel,system-ui}
+[hidden],#bs-toolbar{display:none!important}
+main{max-width:1590px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) clamp(277px,25vw,345px);gap:18px 24px;align-items:start;padding:clamp(14px,2.4vw,38px)}
+header,.line,nav,label,.controls,#food div{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{grid-column:1/-1;flex-wrap:wrap}
+h1,h2,p{margin:0}
+h1{font-size:clamp(26px,2.5vw,44px);font-weight:500;letter-spacing:-1px}
+h2{font-size:30px;font-weight:500;margin:9px 0 2px;line-height:1.05}
+small{font-size:14px;color:var(--honey);text-transform:uppercase;letter-spacing:1px}
+button,select,a{font:inherit;cursor:pointer;color:var(--cream)}
+button,select{border:1px solid #515974;border-radius:4px;padding:7px 12px;background:#272d44;box-shadow:inset 0 2px #383e56,0 2px #0a0c18}
+button[aria-pressed=true]{border-color:#fec773;background:#433342;color:#ffdc9f;box-shadow:inset 0 2px #674150,0 2px #0a0c18}
+button:disabled{opacity:.55;cursor:wait}
+button:hover:not(:disabled),select:hover{border-color:var(--honey)}
+:focus-visible{outline:2px solid var(--honey);outline-offset:2px}
+a{color:var(--mint);font-size:16px;text-decoration:none}
+a:hover{text-decoration:underline}
+.field{min-width:0}
+.viewport{position:relative;box-shadow:0 0 0 2px #100e22,0 0 0 4px #8f654a,0 6px 0 2px #0b0c17;background:#1a2430}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;touch-action:manipulation;cursor:crosshair}
+#toast,#clock{position:absolute;border:1px solid #b19a74;padding:7px 12px;box-shadow:0 3px #16142699;background:#0f1123e6;border-radius:3px;pointer-events:none}
+#clock{right:12px;top:12px;color:var(--honey);font-variant-numeric:tabular-nums}
+#toast{left:50%;bottom:5%;transform:translateX(-50%);max-width:95%;width:max-content;text-align:center;font-size:clamp(14px,1.38vw,21px)}
+.controls{font-size:15px;color:var(--muted);margin:15px 0}
+.controls span{margin-right:auto}
+.controls button{padding:4px 10px}
+#species{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+#species button{display:flex;flex-direction:column;align-items:center;padding:6px 3px;gap:4px;line-height:1.08;font-size:clamp(13px,1.22vw,18px);overflow-wrap:anywhere;position:relative}
+#species img{width:min(65%,80px,9svh);image-rendering:pixelated;aspect-ratio:1;object-fit:contain}
+aside{background:var(--panel);border:1px solid #555274;box-shadow:0 3px #0a0d18,inset 0 2px #30354c;padding:clamp(12px,1.4vw,24px);border-radius:5px;min-width:0;overflow-wrap:anywhere}
+.line{font-size:15px;color:var(--muted)}
+.meal{border-block:1px solid var(--line);margin:15px 0;padding:16px 0}
+.meal strong{font-weight:500;color:var(--cream);font-size:17px}
+#odds{color:var(--mint)}
+#food{margin:10px 0 14px}
+#food div{justify-content:flex-start}
+#food img{width:38px;height:38px;image-rendering:pixelated;object-fit:contain}
+#food b{margin-left:auto;color:var(--honey);font-weight:500}
+#act{background:#96dcaf;box-shadow:inset 0 3px #baf4c6,0 3px #357970;color:#142831;border-color:#9de7b6;width:100%;font-size:20px}
+label{font-size:16px;color:var(--muted);margin:10px 0}
+select{width:53%;padding:6px;min-width:0}
+details{border-top:1px solid var(--line);padding:12px 0 0;margin-top:12px}
+summary{cursor:pointer;font-size:17px;color:#dfdef4}
+p{font:13px/1.5 system-ui,sans-serif;color:var(--muted);padding-top:10px}
+input{width:50%;accent-color:var(--mint)}
+.note{padding-top:20px}
+@media(max-width:990px){main{gap:14px;padding:14px}nav{gap:5px}nav button{padding:8px;font-size:15px}}
+@media(max-width:810px){main{grid-template-columns:1fr;max-width:735px}aside{padding:18px}nav{width:100%}nav button{flex:1;padding:6px 1px}#species{gap:5px}.controls{font-size:13px;gap:5px}#clock{top:6px;right:6px;padding:4px;font-size:13px}.controls button{padding:5px}#toast{padding:4px 8px}#species img{width:min(70%,74px)}}
