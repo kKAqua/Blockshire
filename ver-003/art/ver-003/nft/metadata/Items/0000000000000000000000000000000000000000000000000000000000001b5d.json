@@ -41,7 +41,7 @@
     },
     {
       "trait_type": "Condition",
-      "value": "Unlock one 3-slot pen with SEED and one hammer"
+      "value": "Unlock one 3-slot pen with SEED and hammer durability"
     },
     {
       "trait_type": "Durability",
@@ -54,6 +54,18 @@
     {
       "trait_type": "Free claims per wallet",
       "value": 1
+    },
+    {
+      "trait_type": "Pen 1",
+      "value": "350 SEED, 1 durability"
+    },
+    {
+      "trait_type": "Pen 2",
+      "value": "1200 SEED, 1 durability"
+    },
+    {
+      "trait_type": "Pen 3",
+      "value": "3200 SEED, 1 durability"
     }
   ]
 }

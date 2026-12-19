@@ -1,8 +1,13 @@
-// Player-only entry to a verified Ver. 003 RC4 round. All reads use the same block as the town board.
+// Player-only entry to a verified Ver. 003 RC5 round. All reads use the same block as the town board.
 const pools = ['Character', 'House', 'Farm']
 const collections = ['GenesisCharacters', 'Houses', 'Farms']
 const tokens = ['MockUSDC', 'MockUSDT']
-const one = 1000000n
+const maxTestPrice=1000000000n
+export const enabledPrice=n=>typeof n==='bigint'&&n>0n&&n<=maxTestPrice
+export function tokenAmount(n,places=6){
+  const unit=10n**BigInt(places), fraction=String(n%unit).padStart(places,'0').replace(/0+$/,'')
+  return (n/unit).toLocaleString('en-US')+(fraction?'.'+fraction:'')
+}
 const states = ['Sold out', 'Available', 'Requested', 'Reserved', 'Minted']
 const html = x => String(x).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]))
 function requireState(ok, msg = 'The round changed. Refresh to check your wallet.') {
@@ -79,12 +84,12 @@ export async function ownerSupply(c,account,at) {
 
 export async function readOnboarding(c, a, account, at, active) {
   if (!active) {
-    const [paused, seats, houses, farms, payments] = await Promise.all([
+    const [paused, seats, houses, farms, payments, grant] = await Promise.all([
       c.RoundPolicy.paused(1,at), c.Genesis.seatsLeft(at),
       c.AttributeRegistry.genesisAvailability(1,at), c.AttributeRegistry.genesisAvailability(2,at),
-      Promise.all(tokens.map(token => payment(c,a,account,token,at))),
+      Promise.all(tokens.map(token => payment(c,a,account,token,at))),c.FarmBalance.starterGrant(at),
     ])
-    return {paused, supply:[seats,houses.available,farms.available], payments}
+    return {paused, supply:[seats,houses.available,farms.available], grant, payments:payments.map(p=>({...p,grant}))}
   }
   const [equipment, draws, adminSupply] = await Promise.all([
     c.Homestead.equipped(account,at), Promise.all(pools.map((_,i) => loadPool(c,a,account,i,at))),
@@ -100,10 +105,11 @@ export async function readOnboarding(c, a, account, at, active) {
 export function startOperation(entry, a) {
   const {action, token, price, version, pool, id, key} = entry
   if (['faucet','authorize','activate'].includes(action)) {
-    requireState(tokens.includes(token) && price === one && version > 0n && a[token] && a.Genesis)
+    requireState(tokens.includes(token) && enabledPrice(price) && version > 0n && a[token] && a.Genesis)
     if (action === 'faucet') return {target:token,method:'faucet',args:[]}
-    if (action === 'authorize') return {target:token,method:'approve',args:[a.Genesis,one]}
-    return {target:'Genesis',method:'activate',args:[a[token],one,version]}
+    if (action === 'authorize') return {target:token,method:'approve',args:[a.Genesis,price]}
+    requireState(typeof entry.grant==='bigint'&&entry.grant>=0n&&entry.grant<=1000000n*10n**18n)
+    return {target:'Genesis',method:'activateAtGrant',args:[a[token],price,version,entry.grant]}
   }
   requireState(Number.isInteger(pool) && pool >= 0 && pool <= 2)
   if (action === 'draw') return {target:'Genesis',method:'requestDraw',args:[pool]}
@@ -120,13 +126,13 @@ export function startOperation(entry, a) {
 export async function prepareStart(entry, c, a, account) {
   const op = startOperation(entry, a)
   if (['faucet','authorize','activate'].includes(entry.action)) {
-    const [live, active] = await Promise.all([
-      payment(c,a,account,entry.token,{}), c.Genesis.active(account), c.RoundPolicy.checkOpen(1),
+    const [live, active, grant] = await Promise.all([
+      payment(c,a,account,entry.token,{}), c.Genesis.active(account), c.FarmBalance.starterGrant(), c.RoundPolicy.checkOpen(1),
     ])
-    requireState(!active && live.price === entry.price && live.version === entry.version)
-    if (entry.action === 'faucet') requireState(!live.claimed && live.balance < one)
-    if (entry.action === 'authorize') requireState(live.balance >= one && live.allowance < one)
-    if (entry.action === 'activate') requireState(live.balance >= one && live.allowance >= one)
+    requireState(!active && grant===entry.grant && live.price === entry.price && live.version === entry.version)
+    if (entry.action === 'faucet') requireState(!live.claimed && live.balance < entry.price)
+    if (entry.action === 'authorize') requireState(live.balance >= entry.price && live.allowance < entry.price)
+    if (entry.action === 'activate') requireState(live.balance >= entry.price && live.allowance >= entry.price)
   }
   if (entry.action === 'repeat') {
     const [supply,last,status,paused] = await Promise.all([
@@ -156,26 +162,28 @@ export function onboardingView(s, rows) {
   const j = s.journey
   if (!s.active) {
     const copy = 'Pick one test token. Each step needs a separate wallet confirmation.'
+    const award=tokenAmount(j.grant,18)
     const cards = j.payments.map(e => {
       const {token,price,claimed,balance,allowance} = e
-      const heading = j.paused ? 'Activation paused' : price !== one ? 'Payment disabled'
-        : balance < one ? claimed ? 'Faucet used' : 'Get 1 '+token
-        : allowance < one ? 'Approve 1 '+token : 'Activate with 1 '+token
-      const locked = j.paused || price !== one || (balance < one && claimed)
-      const action = balance < one ? 'faucet' : allowance < one ? 'authorize' : 'activate'
+      const cost=tokenAmount(price)
+      const heading = j.paused ? 'Activation paused' : !enabledPrice(price) ? 'Payment disabled'
+        : balance < price ? claimed ? 'Faucet used' : 'Get 1,000 '+token
+        : allowance < price ? 'Approve '+cost+' '+token : 'Activate with '+cost+' '+token
+      const locked = j.paused || !enabledPrice(price) || (balance < price && claimed)
+      const action = balance < price ? 'faucet' : allowance < price ? 'authorize' : 'activate'
       const low = j.supply.some(n => !n)
       const summary = {
-        faucet:'Mint one test token to this wallet. Each faucet can be used once per account in this round.',
-        authorize:'Allow Genesis to spend exactly 1 '+token+' for activation. This approval does not activate your wallet.',
-        activate:'Spend 1 '+token+' to activate permanently for this round and receive 1,000 SEED. No draw is reserved by activation.',
+        faucet:'Mint 1,000 test tokens to this wallet. Each faucet can be used once per account in this round.',
+        authorize:'Allow Genesis to spend exactly '+cost+' '+token+' for activation. This approval does not activate your wallet.',
+        activate:'Spend '+cost+' '+token+' to activate permanently for this round and receive '+award+' SEED. No draw is reserved by activation.',
       }[action]
       return '<article><div class="label">Test token · '+token+'</div><h3>'+heading+'</h3>'
-        +'<small>Balance · '+(balance / one)+(balance % one ? '.'+String(balance%one).padStart(6,'0').replace(/0+$/,'') : '')+' '+token+'</small>'
+        +'<small>Balance · '+tokenAmount(balance)+' '+token+'</small>'
         +'<div class="actions">'+(locked?'<small>Use the other mock token if available.</small>':button({...e,action,heading,summary:summary+(low?' A pool is empty. You may need to acquire assets from another player.':'')},heading,action==='activate'?'gold':''))+'</div></article>'
     }).join('')
     const supply = j.supply.map((n,i) => pools[i]+' · '+n+' left').join(' / ')
     const page = frame('Activate your wallet','Step 1',copy,cards,'tools')
-    page.html += '<p class="callout">'+html(supply)+'<br>Activation gives 1,000 SEED. It does not reserve a draw. '+(j.supply.some(n=>!n)?'A pool has sold out. You may need to trade to enter the game. ':'')+'Only mock tokens are accepted. Keep test ETH for gas.</p>'
+    page.html += '<p class="callout">'+html(supply)+'<br>Activation gives '+award+' SEED. It does not reserve a draw. '+(j.supply.some(n=>!n)?'A pool has sold out. You may need to trade to enter the game. ':'')+'Only mock tokens are accepted. Keep test ETH for gas.</p>'
     return page
   }
   const cards = j.draws.map(e => {

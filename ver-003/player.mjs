@@ -1,14 +1,14 @@
-import {chooseRound, publishRound, watchStudio} from './round-link.mjs?v=v3rc4'
-import {readGarden, prepareGarden, gardenView} from './garden.mjs?v=v3rc4'
+import {chooseRound, publishRound, watchStudio} from './round-link.mjs?v=v3rc5'
+import {readGarden, prepareGarden, gardenView} from './garden.mjs?v=v3rc5'
 import {readOnboarding, prepareStart, onboardingView} from './onboarding.mjs'
 import { BrowserProvider, Contract, formatEther, getAddress, ZeroAddress } from './ethers.min.js'
-import { network, verifyLive, chains, check } from './deploy-core.mjs?v=v3rc4'
+import { network, verifyLive, chains, check } from './deploy-core.mjs?v=v3rc5'
 import { icon } from './icons.mjs'
 
 // No user-provided ABIs, RPC endpoints, arbitrary calls or unrestricted approvals.
 const ids = [7002, 7003, 7004, 7005, 7006]
 const methods = {
-  accept: ['NpcBoard', 'accept'],
+  accept: ['NpcBoard', 'acceptAtTerms'],
   deliver: ['NpcBoard', 'deliver'],
   claim: ['Workshop', 'claimToolAt'],
   approve: ['Seed', 'approve'],
@@ -22,10 +22,10 @@ const networkName = m => m.profile === 'local' ? 'Local Anvil' : 'Base Sepolia'
 
 export function validateManifest(m, abi) {
   check(m?.schema === 1 && ['local','sepolia'].includes(m.profile) && m.chainId === chains[m.profile]
-    && m.speed === 10 && m.tag === 'ver-003-rc4' && m.addresses?.RoundPolicy && m.addresses.NpcBoard
-    && m.addresses.FarmBalance && m.addresses.RoundFactory && m.addresses.WorkshopFactory && m.codeHashes
+    && m.speed === 10 && m.tag === 'ver-003-rc5' && m.addresses?.RoundPolicy && m.addresses.NpcBoard
+    && m.addresses.BalanceFactory && m.addresses.FarmBalance && m.addresses.RoundFactory && m.addresses.WorkshopFactory && m.codeHashes
     && Array.isArray(m.receipts) && m.receipts.some(r => r.action === 'Genesis' && r.hash),
-    'Choose a completed Ver. 003 RC4 round manifest for Base Sepolia or local Anvil.')
+    'Choose a completed Ver. 003 RC5 round manifest for Base Sepolia or local Anvil.')
   const keys = Object.keys(abi)
   const addresses = keys.map(key => getAddress(m.addresses[key]))
   check(keys.length === Object.keys(m.addresses).length && !addresses.includes(ZeroAddress)
@@ -40,11 +40,11 @@ export function vendors(npcs, id) {
 
 export async function readBoard(c, a, account, provider, onboarding) {
   const board = c.NpcBoard, blockTag = Number(await provider.send('eth_blockNumber', [])), at = {blockTag}
-  const [header, day, count, slots, active, playing, balance, allowance, mint, trade, jobs, room] = await Promise.all([
+  const [header, day, count, slots, active, playing, balance, allowance, mint, trade, jobs, room, speed] = await Promise.all([
     provider.getBlock(blockTag), board.currentDay(at), board.npcCount(at), board.activeTasks(account, at),
     c.Genesis.active(account, at), c.Homestead.canPlay(account, at), c.Seed.balanceOf(account, at),
     c.Seed.allowance(account, a.Workshop, at), ...[2,4,5].map(i => c.RoundPolicy.paused(i, at)),
-    board.availability(account, at),
+    board.availability(account, at), c.RoundPolicy.speed(at),
   ])
   const journey = onboarding ? await onboarding(c, a, account, at, active) : null
   if (playing && journey?.draws) journey.garden = await readGarden(c,a,account,at,journey.draws)
@@ -71,21 +71,29 @@ export async function readBoard(c, a, account, provider, onboarding) {
   }
   const tasks = await Promise.all(slots.map(task))
   const tools = await Promise.all(ids.map(async id => {
-    const [held, claimed, wear, uses, [, , terms], max] = await Promise.all([
+    const [held, claimed, wear, uses, [, , terms], max, points] = await Promise.all([
       c.Items.balanceOf(account,id,at), c.Workshop.claimed(account,id,at), c.Workshop.wear(account,id,at),
       id < 7004 ? c.Workshop.usesLeft(account,id,at) : 0n, c.OfficialStore.quote(a.Items,id,at), c.TalentLogic.durability(id,at),
+      [7002,7003,7006].includes(id)?c.FarmBalance.actionWear(id,at):null,
     ])
-    return {id, held, claimed, wear, uses, max, price:terms.sale, version:terms.version}
+    return {id, held, claimed, wear, uses, max, points, price:terms.sale, version:terms.version}
   }))
   check(header && (await provider.getBlock(blockTag))?.hash === header.hash, 'The chain changed. Refresh the board.')
-  return {day, journey, npcs, offers, tasks, tools, active, playing, balance, allowance, mint, trade, jobs,
+  return {day, speed, journey, npcs, offers, tasks, tools, active, playing, balance, allowance, mint, trade, jobs,
     available: room.globalAvailable < room.walletAvailable ? room.globalAvailable : room.walletAvailable}
 }
 
 export function operation(action, entry, seller, addresses) {
   check(Object.hasOwn(methods, action), 'Unsupported player action.')
   const [target, method] = methods[action]
-  if (target === 'NpcBoard') return {target, method, args:[entry.npcId, entry.day]}
+  if (target === 'NpcBoard') {
+    const args=[entry.npcId,entry.day]
+    if(action==='accept'){
+      check(entry.units>0n&&entry.reward>=0n,'Refresh this task to check the offer.')
+      args.push(entry.units,entry.reward)
+    }
+    return {target,method,args}
+  }
   const {id, price, version} = entry
   check(ids.includes(id) && seller > 0n, 'Choose a tool provider.')
   if (action === 'claim') return {target, method, args:[seller, id]}
@@ -177,7 +185,7 @@ function mount(data) {
     const row = item(id)
     return '<span class="tile">'+(row?.image ? '<img src="'+esc(row.image)+'" alt="">' : icon('box',30))+'</span>'
   }
-  const description = t => t.water ? 'Water crops for '+t.units+' days in a row' : 'Deliver '+t.units+' × '+title(t.item)
+  const description = t => t.water ? t.units===1n?'Water crops for one day':'Water crops for '+t.units+' days in a row' : 'Deliver '+t.units+' × '+title(t.item)
   const notify = msg => { $('notice').textContent = msg; $('notice').hidden = !msg }
   const fail = e => e?.code === 4001 ? 'Wallet request declined.' : (e?.shortMessage || e?.message || 'Please refresh and try again.')
   let live, busy = false, timer, ticket = 0
@@ -190,8 +198,8 @@ function mount(data) {
     $('connect').disabled = false
     $('connect').textContent = live ? short(live.account) : 'Connect wallet'
     $('account').textContent = live ? money(s.balance)+' SEED' : 'Player portal'
-    $('round').textContent = live ? networkName(m)+' · '+m.tag : 'Ver. 003 RC4'
-    $('intro').textContent = live ? 'Game day '+(s.day+1n)+'  ·  '+m.speed+'× speed  ·  '+money(s.balance)+' SEED'
+    $('round').textContent = live ? networkName(m)+' · '+m.tag : 'Ver. 003 RC5'
+    $('intro').textContent = live ? 'Game day '+(s.day+1n)+'  ·  '+s.speed+'× speed  ·  '+money(s.balance)+' SEED'
       : 'Grow crops, help your neighbors and earn SEED.'
     $('day').textContent = !live ? 'Sample board · Connect to a verified round for live jobs and inventory.'
       : !s.active ? 'Activate this wallet below to claim tools and start playing.'
@@ -232,7 +240,7 @@ function mount(data) {
       const max = Number(t.max ?? (t.id === 7005 ? 1 : 100))
       const wear = Number(t.wear ?? 0) / (t.id < 7004 ? 10000 : 1)
       const remaining = (wear>=max?1:Number((max-wear).toFixed(4)))+' / '+max+' durability'+(t.id < 7004 ? ' · '+t.uses+' charges' : '')
-      const detail = live ? t.held+' owned'+(t.held?' · '+remaining:'')
+      const detail = live ? t.held+' owned · '+(t.held?remaining:max+' durability')+(t.points?' · Base wear '+t.points+' per use':'')
         : t.id===7006 ? '100 durability · 1 per harvest or crop cleanup'
         : t.id===7005 ? 'Single use · Unlock one pen' : t.id===7004 ? '100 durability · Expand farmland' : '100 standard uses per tool'
       return '<article><div class="job">'+image(t.id)+'<div><h3>'+esc(title(t.id))+'</h3><small>'+esc(detail)+'</small>'

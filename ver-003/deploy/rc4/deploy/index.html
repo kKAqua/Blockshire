@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>BlockShire · Ver. 003 RC4 部署</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><nav><a class="logo" href="../../../">BlockShire</a><a href="../../../">运营后台</a></nav></header>
+<main>
+<div class="kicker">Ver. 003 RC4　/　Base Sepolia · 84532</div>
+<h1>继续 Ver. 003 RC4 部署</h1>
+<div class="previous" id="previous">
+<div><strong id="previousTitle">已有 RC3、RC2 或 RC1 进度？</strong>
+<p>请回到对应版本核对交易。RC4 单独部署，不能接续旧版进度。请勿重发原交易。</p></div>
+<div class="recover-links"><a href="../../rc3/deploy/">继续 RC3 部署 →</a><a href="../../rc2/deploy/">继续 RC2 部署 →</a><a href="../../rc1/deploy/">继续 RC1 部署 →</a></div>
+</div>
+<p>本页仅核对已有交易和继续部署。新部署请前往 <a href="../../">RC5 部署页</a>。RC4 完整部署需确认 17 笔交易。已支持原子批量的钱包可将四组操作合并，完整部署需提交 11 次请求。只使用 Base Sepolia 测试 ETH。</p>
+<div class="layout">
+<section>
+<h2>01　选择初始配置</h2>
+<div class="pair">
+<label>Genesis 方案<select id="preset" disabled><option value="dashboard">后台推荐 · 含房屋与农场天赋</option><option value="original">原始方案 · 无额外预设</option><option id="custom" disabled value="toolbox">工具箱草稿 · 已验证</option><option id="resume" disabled value="resume">已核对摘要的恢复方案</option></select></label>
+<label>时间倍率<select id="speed" disabled><option value="10" selected>10×　·　每天约 3 分钟</option></select></label>
+</div>
+<p class="note">本轮锁定 10×。农牧参数表随家园创建。部署后，家园管理员可在运营后台调整各品种参数，已播种的作物和已进驻的栏位沿用原规则。两个内置方案沿用 13 位创世角色。可从同一浏览器中载入工具箱后台已保存的方案。载入后请下载并核对配置，后续修改需重新载入。</p>
+<button id="draft" class="secondary" disabled>载入工具箱 Genesis 草稿</button>
+<details><summary>核对配置和构建指纹</summary>
+<h3>Genesis 摘要</h3><code id="digest"></code>
+<h3>字节码 SHA-256</h3><code id="build"></code>
+<h3>ABI SHA-256</h3><code id="abiHash"></code>
+<div class="actions"><button class="secondary" id="exportPlan" disabled>下载 Genesis 配置</button><button class="secondary" id="abi" disabled>下载 ABI</button></div>
+</details>
+<h2>02　核对部署钱包</h2>
+<div class="pair"><label>钱包扩展<select id="wallet" disabled></select></label><label>部署者与初始管理员<output id="account">尚未连接</output></label></div>
+<div class="actions"><button id="connect" disabled>连接钱包并预检</button><button class="secondary" id="recheck" disabled>检查已有连接</button><button class="secondary" id="scan" disabled>检测扩展</button></div>
+<p class="note">请先在扩展中选好账户及网络。预检只读，页面不会索要私钥或助记词。请使用可直接创建合约的测试账户。</p>
+<label class="check"><input type="checkbox" id="atomic" disabled>合并关联操作和激活设置</label>
+<p class="note" id="mode">连接后自动检测钱包的原子批量能力。不会请求升级账户。</p>
+<details id="recovery"><summary>继续已有部署</summary>
+<p class="note">同一浏览器会查找 RC4 的上次进度。也可先导入 progress.json 或 manifest.json，再连接原钱包。从第一条记录起即可逐项核对。若批次正在确认，请保留进度，勿重复部署。</p>
+<input id="file" type="file" accept="application/json,.json" disabled>
+<button type="button" class="secondary" id="clearFile" hidden>取消导入</button>
+</details>
+<h2>03　预留随机数费用</h2>
+<div class="pair"><label>总预算 · 测试 ETH<input id="budget" value="0.0039" inputmode="decimal" autocomplete="off" disabled></label><label>单次上限 · 测试 ETH<input id="cap" value="0.0001" inputmode="decimal" autocomplete="off" disabled></label></div>
+<p id="coverage" class="note"></p>
+<dl><dt>测试 ETH 余额</dt><dd id="balance">—</dd><dt>单次随机数参考价</dt><dd id="price">—</dd><dt>剩余 L2 Gas 估计</dt><dd id="gas">—</dd></dl>
+<p class="note">只有第 15 项向本轮随机数合约转账。Gas、L1 数据费和额外宠物抽取另计。最后两项对所有玩家开放模拟币激活。签名前请核对钱包显示的实际费用。</p>
+<div id="status" role="status">正在核验部署包…</div>
+<label class="check"><input type="checkbox" id="accept" disabled>我已确认本次部署的是 RC4，并核对账户、网络、配置、时间倍率和预算。已确认的交易无法撤销。</label>
+<button class="primary" id="start" disabled>开始核对</button>
+<div id="done" hidden>请保存 RC4 部署记录与 ABI。新版管理台不接受旧版部署记录。</div>
+</section>
+<aside>
+<div class="top"><h2>验收进度</h2><strong id="count">0 / 17</strong></div>
+<progress id="progress" max="17" value="0"></progress>
+<ol id="steps"></ol>
+<button class="secondary" id="save" disabled>下载进度</button>
+<p class="note">签名期间保持页面开启，不切换账户。完成后保存 manifest.json 与 ABI。进度仅保存在当前浏览器。</p>
+</aside>
+</div>
+</main>
+<dialog id="review" aria-labelledby="title">
+<div class="kicker" id="position"></div>
+<h2 id="title"></h2>
+<h3>付款账户</h3><code id="from"></code><h3>目标</h3><code id="to"></code>
+<h3>转账金额（另付 Gas）</h3><strong id="amount"></strong>
+<details><summary>交易数据</summary><code id="data"></code></details>
+<p id="tip" class="note"></p>
+<div class="actions"><button class="secondary" id="pause">停止并保存当前进度</button><button id="approve">前往钱包确认</button></div>
+</dialog>
+<script type="module" src="./page.mjs"></script>
+</body></html>

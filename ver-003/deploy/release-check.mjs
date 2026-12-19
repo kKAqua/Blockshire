@@ -1,7 +1,7 @@
 import { getAddress, ZeroAddress, sha256, toUtf8Bytes, parseEther } from '../ethers.min.js'
-import { check, checkDeploymentTag, publicCreations, files, releaseTag, genesisInput, roundSpeed, fundingPlan, publicActions } from '../deploy-core.mjs'
-import { validatePlan } from '../model.mjs'
-import { unpack } from './wallet.mjs'
+import { check, checkDeploymentTag, publicCreations, files, releaseTag, genesisInput, roundSpeed, fundingPlan, publicActions } from '../deploy-core.mjs?v=4a7915c0c3c0a49b'
+import { validatePlan } from '../model.mjs?v=4a7915c0c3c0a49b'
+import { unpack } from './wallet.mjs?v=4a7915c0c3c0a49b'
 
 // Resolve only the fixed public artifact names. Neither a user nor a downloaded
 // configuration can supply URLs, target addresses, method names or transaction data.
@@ -38,7 +38,7 @@ export function checkedDigest(kit, genesis){
   return genesisInput(kit.artifacts.GenesisPlan.abi,genesis,releaseTag).genesisDigest
 }
 export function bindPlan(kit, account, preset, speed) {
-  check(roundSpeed(speed)===10, '本轮锁定 10×，每个游戏日约 3 分钟')
+  check(roundSpeed(speed)===10, '本轮初始倍率为 10×，每个游戏日约 3 分钟')
   const deployer=getAddress(account)
   check(deployer!==ZeroAddress,'不能使用零地址')
   check(['dashboard','original','toolbox','resume'].includes(preset),'未知配置')

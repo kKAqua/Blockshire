@@ -62,6 +62,14 @@
     {
       "trait_type": "Free claims per wallet",
       "value": 1
+    },
+    {
+      "trait_type": "Wear per use",
+      "value": 1
+    },
+    {
+      "trait_type": "Well refill period (ticks)",
+      "value": 10800
     }
   ]
 }

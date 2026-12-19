@@ -1,14 +1,14 @@
 import { formatEther } from '../ethers.min.js'
-import { check, checkDeploymentTag, previousTags, fundIndex, publicActions } from '../deploy-core.mjs'
-import { authorize, discover, timeout } from './connect.mjs'
-import { session, identity, supportsAtomic } from './wallet.mjs'
-import { bindPlan, decodeKit, checkPrior, checkedDigest, fees } from './release-check.mjs'
-import release from './release.mjs'
-import { publishRound, sharedDraft } from '../round-link.mjs'
+import { check, checkDeploymentTag, previousTags, fundIndex, publicActions } from '../deploy-core.mjs?v=4a7915c0c3c0a49b'
+import { authorize, discover, timeout } from './connect.mjs?v=4a7915c0c3c0a49b'
+import { session, identity, supportsAtomic } from './wallet.mjs?v=4a7915c0c3c0a49b'
+import { bindPlan, decodeKit, checkPrior, checkedDigest, fees } from './release-check.mjs?v=4a7915c0c3c0a49b'
+import release from './release.mjs?v=4a7915c0c3c0a49b'
+import { publishRound, sharedDraft } from '../round-link.mjs?v=4a7915c0c3c0a49b'
 
 const $ = id => document.getElementById(id)
 const descriptions = [
-  '部署工厂及两种测试币','部署随机数适配器','部署 Genesis、SEED 和金库',
+  '部署规则工厂及两种测试币','部署游戏工厂','部署随机数适配器','部署 Genesis、SEED 和金库',
   '提交创世配置','确认配置并部署引擎','部署家园、农牧参数表与 NFT','部署牧场与宠物','关联家园','关联牧场','授权随机数调用',
   '部署玩家市场、时钟和 NPC 委托板','部署铸造与官方商城','绑定发行规则','绑定时钟和委托板',
   '拨付随机数预算','开放 MockUSDC 激活','开放 MockUSDT 激活'
@@ -120,7 +120,7 @@ async function main() {
   function showPrevious(tags=[]){
     $('previous').classList.toggle('detected',tags.length>0)
     const labels=tags.map(tag=>tag.slice(-3).toUpperCase())
-    $('previousTitle').textContent=labels.length ? '检测到 '+labels.join('、')+' 部署记录' : '已有 RC3、RC2 或 RC1 进度？'
+    $('previousTitle').textContent=labels.length ? '检测到 '+labels.join('、')+' 部署记录' : '已有 RC4、RC3、RC2 或 RC1 进度？'
   }
   function invalidate(){
     showPrevious()
@@ -170,7 +170,7 @@ async function main() {
       store(m)
       shared=publishRound(m)
     } catch { /* Files can still be downloaded. */ }
-    status(new Set(m.receipts.map(r=>r.hash)).size+' 笔交易、17 项验收完成，链上校验通过。请保存清单与 ABI。'+(shared?'本浏览器的运营后台和玩家入口已收到轮次信息。':'请在后台和玩家入口手动导入 manifest.json。'))
+    status(new Set(m.receipts.map(r=>r.hash)).size+' 笔交易、18 项验收完成，链上校验通过。请保存清单与 ABI。'+(shared?'本浏览器的运营后台和玩家入口已收到轮次信息。':'请在后台和玩家入口手动导入 manifest.json。'))
     controls()
   }
   $('save').onclick=()=>record && download(completed?'manifest.json':'progress.json',record)
@@ -179,7 +179,7 @@ async function main() {
     $('accept').checked=false
     $('mode').textContent=$('atomic').checked
       ? '整组提交配置、关联、发行、拨款与激活。每组失败时所有操作一并回退。'
-      : '逐笔提交。普通钱包完整部署共 17 笔。'
+      : '逐笔提交。普通钱包完整部署共 18 笔。'
     controls()
   }
   for(const id of ['budget','cap'])$(id).oninput=()=>{$('accept').checked=false;update()}
