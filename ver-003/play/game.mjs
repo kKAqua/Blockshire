@@ -3,14 +3,14 @@ import {formatEther} from '../ethers.min.js'
 import {clockLabels,readClock} from './clock.mjs'
 import {title} from './title.mjs?v=market2'
 import {discover} from './connect.mjs'
-import {activity,renderJournal} from './journal.mjs'
+import {activity,renderJournal} from './journal.mjs?v=harvest2'
 import {resources,connect,practiceOnly} from './session.mjs?v=003rc5'
 import {capability} from './batch.mjs?v=003rc5'
 import {publishedDesign,watchDesign} from './design.mjs?v=003rc5'
 import {renderDraw} from './draw/index.mjs?v=003rc5'
 import {weatherIcon} from './forecast.mjs?v=studio3'
 import {mountWorld} from './world/index.mjs?v=003rc5'
-import {node,button,units,heading,renderPanel} from './panels.mjs?v=003rc5'
+import {node,button,units,heading,renderPanel} from './panels.mjs?v=harvest2'
 import {checkout,message,renderAdmission} from './checkout.mjs?v=003rc5'
 import {prepareStart} from '../onboarding.mjs'
 import {repeatOperation} from './repeat.mjs'
@@ -273,7 +273,7 @@ function journalBadge(stats){
   const count=stats.harvested+stats.produce+stats.lost+stats.feeding
   if(count)link.dataset.work=count
   else delete link.dataset.work
-  link.title='Farm journal · '+stats.open+' plots · '+stats.built+' pens'
+  link.title='Farm journal · '+stats.open+(stats.open===1?' plot':' plots')+' · '+stats.built+(stats.built===1?' pen':' pens')
 }
 function menuArt(){
   for(const el of document.querySelectorAll('img[data-art]')){
@@ -286,7 +286,7 @@ async function enterPractice(){
   connecting=true
   $('play').disabled=true
   try{
-    const {startPractice}=await import('./training.mjs?v=harvest1')
+    const {startPractice}=await import('./training.mjs?v=harvest2')
     lesson=startPractice({design,sheet,close,toast,journalBadge,
       back:fn=>{dialog={onBack:fn}},
       leave:()=>{lesson=null;close();$('play').focus()}})

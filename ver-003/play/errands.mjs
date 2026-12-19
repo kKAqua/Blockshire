@@ -15,7 +15,7 @@ const matches=(t,u)=>t.day===u.day&&t.npcId===u.npcId
 export function toolStatus(t){
   const {full:max,left,scale}=toolGauge(t)
   if(t.id>=7004)return left+' / '+max+' durability'
-  const fill=t.id===7002?t.uses+' water units':t.uses+' bucket charges'
+  const fill=t.uses+(t.id===7002?' water unit':' bucket charge')+(Number(t.uses)===1?'':'s')
   return Number(left)/Number(scale)+' / '+t.limit+' durability · '+fill
 }
 export const purpose=id=>({

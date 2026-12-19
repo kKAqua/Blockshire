@@ -5,7 +5,7 @@ import {renderAtlas} from './atlas.mjs?v=studio3'
 import {renderAlbum} from './album.mjs?v=003rc5'
 import {renderForecast} from './forecast.mjs?v=studio3'
 import {renderField,renderFertilizer} from './field.mjs?v=003rc5'
-import {renderErrands,renderToolRack} from './errands.mjs?v=003rc5'
+import {renderErrands,renderToolRack} from './errands.mjs?v=harvest2'
 import {equipOp} from './draw/pools.mjs?v=003rc5'
 
 export function node(host,tag,value,cls){

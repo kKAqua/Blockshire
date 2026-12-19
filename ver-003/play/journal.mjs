@@ -41,7 +41,7 @@ export function renderJournal(host,{plots,pens,rain,rows,open,travel,site,practi
     a.feeding&&a.feeding+' hungry'
   ].filter(Boolean)
   const lead=make(host,'div',null,'log-lead')
-  make(lead,'strong',notices.join('  ·  ')||(a.growing||a.stock?'Check your crops and livestock':'Start with one plot of land'))
+  make(lead,'strong',notices.join('  ·  ')||(a.growing||a.stock?'Check your crops and livestock':a.open>1||a.built?'Your homestead':'Start with one plot of land'))
   make(lead,'small',rain?'Rain is watering crops and filling troughs. Feeding still uses food.':
     'Select a plot or pen on location. From elsewhere, select it to travel there.')
   const body=make(host,'div',null,'log-layout')
@@ -64,7 +64,7 @@ export function renderJournal(host,{plots,pens,rain,rows,open,travel,site,practi
         ['Harvest','Collect'].includes(text)?'ready':'open'
       const title=name+' '+(i+1)
       item.setAttribute('aria-label',title+' · '+text+(intent.travel?' · Go to '+intent.travel:''))
-      const n=make(item,'span',field?String(i+1):title,'log-index')
+      make(item,'span',field?String(i+1):title,'log-index')
       if(p.locked&&i!==next)make(item,'span','','log-lock')
       else icon(item,p.locked?(field?7004:7005):field?(p.used?4000+p.crop:3000):(5000+(p.animal??0)))
       make(item,'strong',text)
