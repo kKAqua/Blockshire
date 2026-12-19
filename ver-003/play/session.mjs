@@ -10,7 +10,7 @@ import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} fr
 
 const chain = '0x14a34'
 const pins = {
-  'manifest.json': 'practice',
+  'manifest.json': '8d682cb01bd7ece9f94dca636bf36cf38709c5c0d2d770d04b145f64a49f27a6',
   'data.json': 'c652eaa769afc93f663dd6c8c267ac6dd4fec66d222fe8cfa59cfad5aabef215',
 }
 async function load(name) {
