@@ -32,7 +32,7 @@ export function mountWorld(container,initial,interact) {
     const {night,weather,plots,pens,follower}=data
     // Keep contract IDs, BigInt block times and balances in the parent.
     return {
-      night:!!night,weather,
+      night:!!night,weather,hasSickle:!!data.hasSickle,
       plots:(plots||[]).slice(0,9).map(p=>({
         locked:!!p?.locked,used:!!p?.used,crop:Number(p?.crop),mature:!!p?.mature,dead:!!p?.dead,
         percent:Number(p?.percent||0),watered:!!p?.watered
@@ -67,7 +67,7 @@ export function mountWorld(container,initial,interact) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html',import.meta.url).href
+    frame.src=new URL('scene.html?v=003rc2',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return

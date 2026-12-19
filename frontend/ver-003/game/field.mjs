@@ -4,7 +4,7 @@ import {readGrowth,projectGrowth} from './growth.mjs'
 // The displayed garden is a pinned snapshot. Check purchases and plot identity
 // again before asking the wallet, including after interrupted multi-step actions.
 const unit = 10n ** 18n
-const can = 7002, bucket = 7003
+const can = 7002, bucket = 7003, sickle = 7006
 const home = (method,...args) => ({target:'Homestead',method,args})
 const draw = id => ({target:'Workshop',method:'drawWater',args:[id]})
 const valid = (i,n) => Number.isInteger(i) && i >= 0 && i < n
@@ -12,7 +12,7 @@ const check = (ok,msg = 'The field changed. Refresh the farm.') => { if (!ok) th
 const item = (rows,id) => rows.find(x=>x.collection === (id>=7000?'Items':'Farm') && Number(x.id)===id)
 const title = (rows,id) => item(rows,id)?.name || 'Item #'+id
 const settings = (genesis,id) => id===can ? genesis.can : genesis.bucket
-const tool = (state,id) => state.tools.find(t=>t.id===id)
+const tool = (state,id) => state.tools?.find(t=>t.id===id)
 const percent = (n,max) => Number(n*1000n/max)/10+'%'
 function time(ticks) {
   const seconds=realSeconds(ticks), h=Math.floor(seconds/3600), m=Math.floor(seconds/60)%60
@@ -50,6 +50,24 @@ export function waterRequirement(held,uses) {
   if(!(uses>0n))return 'Your watering can is empty. Fill it at the well on your farm.'
   return ''
 }
+
+function sickleHint(state){
+  const t=tool(state,sickle)
+  const workshop='Visit the Workshop in the Market'
+  if(t&&!t.claimed)return workshop+' to claim your free sickle.'
+  if(!t)return workshop+' to claim a free sickle or buy a replacement (normally 20 SEED).'
+  if(!t.price||state.trade)return 'Your free claim is used. Check the Workshop or trade with another player for a sickle.'
+  const digits=(t.price%unit).toString().padStart(18,'0').replace(/0+$/,'')
+  return workshop+' to buy a replacement sickle for '+(t.price/unit)+(digits?'.'+digits:'')+' SEED.'
+}
+async function sickleLeft({c,account},at={}){
+  if(!(await c.Items.balanceOf(account,sickle,at)>0n))return 0n
+  const wear=await c.Workshop.wear(account,sickle,at)
+  check(wear>=0n&&wear<100n,'Check your sickle and refresh the farm.')
+  return 100n-wear
+}
+const sickleCost=left=>left===1n?'This harvest uses the last point and breaks one sickle.':
+  'Uses 1 sickle durability · '+left+' / 100 → '+(left-1n)+' / 100.'
 
 async function fill(ctx,id) {
   check(ctx.section==='well'&&ctx.detail?.site==='farm','Draw water at your farm well.')
@@ -110,9 +128,17 @@ export async function planField(ctx,action,{plot,crop,id}={}) {
     check(mature || dead)
     const outcome=await h.cropOutcome(account,plot)
     check(outcome.resolved && outcome.dead===dead)
-    return {title:dead?'Clear plot':'Harvest '+name,
-      summary:dead?'Clear the lost crop on '+place+'. No produce remains.':
-        'Collect '+outcome.units+' × '+name+' from '+place+'.',steps:[home('harvest',plot)]}
+    // A lost plant never consumes a tool. Living plants cost exactly one
+    // point even if weather reduces the final quantity to zero.
+    const left=dead?0n:await sickleLeft(ctx)
+    if(!dead&&!left)throw Object.assign(Error(sickleHint(state)),{needsSickle:true})
+    const summary=dead?'Clear the lost crop on '+place+'. No sickle is needed.':
+      'Collect '+outcome.units+' × '+name+' from '+place+'. '+sickleCost(left)
+    return {title:dead?'Clear plot':'Harvest '+name,summary,steps:[home('harvest',plot)],
+      validate:async()=>{
+        const current=await planField(ctx,'harvest',{plot})
+        check(current.summary===summary,'The crop or sickle changed. Review your harvest again.')
+      }}
   }
   check(!mature && !dead)
   if(action==='fertilize') {
@@ -181,7 +207,11 @@ export function renderField(host,ctx) {
       if(host.contains(clicked || pane) && host.isConnected!==false) await send(plan)
       status.hidden=true
     } catch(e) {
-      if(e.needsWateringCan&&live()){
+      if(e.needsSickle&&live()){
+        if(clicked)clicked.disabled=true
+        eta.textContent='Sickle needed'
+        status.textContent=e.message
+      }else if(e.needsWateringCan&&live()){
         clicked.disabled=true
         guidance.textContent=e.message
         guidance.className='warn'
@@ -306,7 +336,7 @@ export function renderField(host,ctx) {
   const moisture=el(waterInfo,'small','','muted')
   const guidance=el(waterInfo,'p')
   const number=x=>x.toLocaleString('en-US')
-  function terminal(dead,total,done,damaged){
+  function terminal(dead,total,done,damaged,left){
     settling=true
     actions.replaceChildren()
     waterInfo.replaceChildren()
@@ -315,9 +345,17 @@ export function renderField(host,ctx) {
     eta.textContent=dead?'Withered':'Ready to harvest'
     bar.max=Number(total)
     bar.value=Number(done)
-    if(dead)el(waterInfo,'small','Clear the plot to plant again.')
-    else if(cycle&&damaged)el(waterInfo,'small',droughtPenalty,'warn')
-    button(actions,dead?'Clear plot':'Harvest',run('harvest',{plot}))
+    if(dead)el(waterInfo,'small','Clear the plot to plant again. No sickle needed.')
+    else{
+      if(cycle&&damaged)el(waterInfo,'small',droughtPenalty,'warn')
+      const gear=el(waterInfo,'div',null,'row')
+      picture(gear,item(rows,sickle))
+      el(gear,'strong','Sickle · '+left+' / 100 durability')
+      if(!left)eta.textContent='Sickle needed'
+      el(waterInfo,'small',left?sickleCost(left):sickleHint(state),left<=1n?'warn':'muted')
+    }
+    button(actions,dead?'Clear plot':'Harvest',run('harvest',{plot}),!dead&&!left)
+    if(!dead&&!left&&ctx.refresh)button(actions,'Refresh',()=>ctx.refresh())
   }
   async function sync(frame){
     if(checking||busy||!live()||settling)return
@@ -325,10 +363,12 @@ export function renderField(host,ctx) {
     const at={blockTag:frame.blockTag}
     try{
       const {c,account}=ctx
-      const [[current,mature],held,uses,limit]=await Promise.all([
-        c.Homestead.inspect(account,plot,at),c.Items.balanceOf(account,can,at),
-        c.Workshop.usesLeft(account,can,at),
-        interval??(cycle?c.Homestead.waterInterval(p.crop,climateId[g.climate],at):c.Homestead.waterInterval(p.crop,at)),
+      const growing=!p.dead&&!p.mature
+      const [[current,mature],held,uses,limit,left]=await Promise.all([
+        c.Homestead.inspect(account,plot,at),growing?c.Items.balanceOf(account,can,at):0n,
+        growing?c.Workshop.usesLeft(account,can,at):0n,
+        growing?(interval??(cycle?c.Homestead.waterInterval(p.crop,climateId[g.climate],at):c.Homestead.waterInterval(p.crop,at))):0n,
+        p.mature&&!p.dead?sickleLeft(ctx,at):0n,
       ])
       if(!live()||busy)return
       if(!current.clock.duration||current.plantedAt!==p.plantedAt||current.crop!==BigInt(p.crop)||
@@ -339,7 +379,7 @@ export function renderField(host,ctx) {
         await ctx.refresh()
         return
       }
-      if(mature||p.dead)return terminal(p.dead,current.clock.duration,current.clock.progress/10000n,current.droughtDamaged)
+      if(mature||p.dead)return terminal(p.dead,current.clock.duration,current.clock.progress/10000n,current.droughtDamaged,left)
       if(cycle){
         care=cropCare(current.clock.duration)
         check(care.reminder===limit)

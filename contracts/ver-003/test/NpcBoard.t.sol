@@ -5,7 +5,6 @@ import {Traits} from "../src/Traits.sol";
 import {AssetRegistry} from "../src/AssetRegistry.sol";
 import {Genesis} from "../src/Genesis.sol";
 import {Homestead} from "../src/Homestead.sol";
-import {Inventory} from "../src/GenesisAssets.sol";
 import {NpcBoard} from "../src/NpcBoard.sol";
 import {RoundPolicy} from "../src/RoundPolicy.sol";
 import {WorldClock} from "../src/WorldClock.sol";
@@ -69,7 +68,9 @@ contract NpcDirectoryTest is NpcFixture {
         board.requireService(0, 7, 0);
         board.requireService(1, 7, 1);
         board.requireService(0, 5, 1);
-        for (uint8 c = 8; c <= uint8(Traits.Category.Hammer); ++c) {
+        (,, uint16 mask,,) = board.npcs(2);
+        assert(mask == 0xff00);
+        for (uint8 c = 8; c <= uint8(Traits.Category.Sickle); ++c) {
             board.requireService(0, c, 0);
             board.requireService(2, c, 1);
             board.requireService(2, c, 2);
@@ -96,8 +97,8 @@ contract NpcDirectoryTest is NpcFixture {
 
         vm.expectRevert(NpcBoard.InvalidNpc.selector);
         board.addNpc("", "", 0, 0);
-        vm.expectRevert(NpcBoard.InvalidNpc.selector);
-        board.addNpc("Guest", "", 0x8000, 1);
+        vm.expectRevert(NpcBoard.ServiceUnavailable.selector);
+        board.requireService(2, 16, 0);
         vm.expectRevert(NpcBoard.InvalidNpc.selector);
         board.addNpc("Guest", "", 1, 8);
         uint256 id = board.addNpc("Guest", "guest", 0, 0);
@@ -118,7 +119,12 @@ contract NpcDirectoryTest is NpcFixture {
         board.removeNpc(id);
         vm.expectRevert(NpcBoard.InvalidNpc.selector);
         board.editNpc(id, "Trader", "trader", 1 << 4, 2, true);
-        assert(board.addNpc("Next", "", 0x7fff, 7) == id + 1);
+        assert(board.addNpc("Next", "", 0xffff, 7) == id + 1);
+        board.requireService(id + 1, 15, 0);
+        uint256 sickleSeller = board.addNpc("Sickle seller", "", 0x8000, 1);
+        board.requireService(sickleSeller, 15, 0);
+        vm.expectRevert(NpcBoard.ServiceUnavailable.selector);
+        board.requireService(sickleSeller, 14, 0);
     }
 
     function testSharedOfferAndLazyExpiry() public {
@@ -188,9 +194,11 @@ contract NpcSettlementTest is NpcFixture {
             home.water(i);
         }
         clock.warp(start + duration);
+        station.claimTool(7006);
         for (uint8 i; i < 3; ++i) {
             home.harvest(i);
         }
+        assert(tools.toolWear(ALICE, 7006, 0) == 3);
         station.craft(4000);
         station.craft(4000);
         vm.stopPrank();
@@ -281,9 +289,7 @@ contract NpcBudgetTest is NpcFixture {
         NpcBoard.Task memory more = _find(board, 7001);
         uint256 reward = t.reward;
         _stock(4000, 5);
-        vm.startPrank(address(home));
-        items.issue(BOB, 4000, 5, Inventory.Route.Harvest);
-        vm.stopPrank();
+        _grantStock(items, BOB, 4000, 5);
         board.setBudgets(2 * reward, reward);
         vm.startPrank(ALICE);
         board.accept(t.npcId, t.day);
@@ -476,6 +482,7 @@ contract NpcRainTest is NpcFixture {
         _until(board, WorldClock.Weather.Thunderstorm);
         vm.expectRevert(NpcBoard.RainUnavailable.selector);
         board.recordRain();
+        station.claimTool(7006);
         home.harvest(0);
         home.plant(0, 0);
         vm.stopPrank();

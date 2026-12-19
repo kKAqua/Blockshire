@@ -1,5 +1,6 @@
 {
   "round": "Ver. 003",
+  "release": "ver-003-rc2",
   "revision": "2026-12-19",
   "scope": "Ver. 003 Genesis artwork and motion. Shared Ver. 002 files keep their original revisions. NFT display metadata is indexed separately.",
   "source": {
@@ -31,6 +32,15 @@
         7004,
         7005
       ],
+      "format": "SVG",
+      "pixelGrid": [
+        32,
+        32
+      ]
+    },
+    "harvestTool": {
+      "path": "nft/ver-003/icons/7006.svg",
+      "design": 7006,
       "format": "SVG",
       "pixelGrid": [
         32,
@@ -1784,6 +1794,13 @@
       "bytes": 3222,
       "sha256": "132a9b0868c50ece882a90509831aa02c3a0b662bf7e8dc040058f3c4d1f58f0",
       "gitBlob": "3e5cfb4d75607c3b9342e68ce622cf49c7ce9829"
+    },
+    "nft/icons/7006.svg": {
+      "width": 128,
+      "height": 128,
+      "bytes": 3351,
+      "sha256": "aa23bc229839d25f7431300fdcbe0e1c5943f8a237e820ebbfe32e862b23e2b4",
+      "gitBlob": "4541dc08f228193a632fb9e698f561ce7b4eb7bd"
     }
   }
 }

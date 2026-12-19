@@ -19,22 +19,22 @@ const asset=(key,changes={})=>{
 }
 test('all published designs resolve to bundled artwork and a complete scene graph',()=>{
   const d=publishedDesign(rows)
-  assert.equal(d.rows.length,94)
-  assert.equal(published.catalog.length,94)
-  for(const id of [7004,7005]){
+  assert.equal(d.rows.length,95)
+  assert.equal(published.catalog.length,95)
+  for(const id of [7004,7005,7006]){
     const key='Items/1/'+id
     const base=d.rows.find(row=>Number(row.id)===id)
     assert.equal(base.image,rows.find(row=>Number(row.id)===id).image)
     const bad=asset(key,{image:'data:image/svg+xml;base64,bm90LWFsbG93ZWQ='})
     assert.ok(!composeDesign(rows,null,[bad]).rows.find(row=>Number(row.id)===id).image.startsWith('data:image/svg'))
   }
-  for(const id of [7004,7005])assert.ok(d.art['studio/Items/1/'+id+'/image'].endsWith('/editor/art/ver-003/nft/icons/'+id+'.svg'))
+  for(const id of [7004,7005,7006])assert.ok(d.art['studio/Items/1/'+id+'/image'].endsWith('/editor/art/ver-003/nft/icons/'+id+'.svg'))
   assert.equal(d.cast.length,13)
   assert.ok(d.project.scenes.length>=26)
   assert.deepEqual(cleanProject(d.project),d.project)
   for(const v of d.rows){
     assert.ok(v.revision)
-    assert.ok(v.image.includes('/editor/art/')||v.image.startsWith('data:image/')||/ver-003\/nft\/icons\/700[45]\.svg$/.test(v.image))
+    assert.ok(v.image.includes('/editor/art/')||v.image.startsWith('data:image/')||/ver-003\/nft\/icons\/700[456]\.svg$/.test(v.image))
   }
   assert.ok(d.art['estate/1002.webp'].endsWith('1002-bark.png'))
   for(const a of d.cast)assert.ok(d.art[a.sheet])
@@ -197,7 +197,7 @@ test('the reviewed three-scene layout and both hand-placed market links survive 
 })
 
 test('expansion tool art can update through Studio without changing the trusted metadata and category',()=>{
-  for(const id of [7004,7005]){
+  for(const id of [7004,7005,7006]){
     const key='Items/1/'+id
     const final={id:'final:'+key,topic:'final',key,value:[{key,id,collection:'Items',generation:1,revision:2,
       image,category:'fake',metadata:{},price:1n}]}
@@ -205,7 +205,7 @@ test('expansion tool art can update through Studio without changing the trusted 
     const tool=art.rows.find(r=>Number(r.id)===id)
     assert.equal(tool.revision,2)
     assert.equal(tool.image,image)
-    assert.equal(tool.category,id===7004?'Hoe':'Hammer')
+    assert.equal(tool.category,['Hoe','Hammer','Sickle'][id-7004])
     assert.equal(tool.price,undefined)
     assert.equal(tool.metadata,rows.find(r=>Number(r.id)===id).metadata)
   }

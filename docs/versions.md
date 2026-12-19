@@ -8,7 +8,7 @@
 
 ## Ver. 003
 
-[Ver. 003 RC1](ver-003/) 是独立测试候选版。[农牧测算](ver-003/ECONOMY.zh-CN.md) · [合约与复测](../contracts/ver-003/) · [前端](../frontend/ver-003/) · [素材](../nft/ver-003/)。本版尚未登记链上部署记录。
+[Ver. 003 RC2](ver-003/) 是独立测试候选版。[农牧测算](ver-003/ECONOMY.zh-CN.md) · [合约与复测](../contracts/ver-003/) · [前端](../frontend/ver-003/) · [素材](../nft/ver-003/)。本版尚未登记链上部署记录。RC2 加入收获工具镰刀。已用 [RC1 源码](https://github.com/kKAqua/Blockshire/tree/18cf50e99ed258a348f4f03e28533f235527458b) 开始部署的记录只能在 [RC1 恢复页](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc1/deploy/) 继续。
 
 ## Ver. 002
 

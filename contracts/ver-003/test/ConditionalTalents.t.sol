@@ -146,7 +146,9 @@ contract ConditionalTalentsTest is WorkshopFixture {
         (,, uint256 units,) = home.cropOutcome(ALICE, 0);
         assert(!dead && units == expected + 1);
         _advance(2000);
+        wild.workshop().claimTool(7006);
         home.harvest(0);
+        assert(home.items().toolWear(ALICE, 7006, 0) == 1);
         assert(items.balanceOf(ALICE, 4000) == units);
         vm.expectRevert(Homestead.NotMature.selector);
         home.harvest(0);
@@ -159,6 +161,7 @@ contract ConditionalTalentsTest is WorkshopFixture {
         vm.startPrank(ALICE);
         home.buy(3000, 11);
         wild.workshop().claimTool(7002);
+        wild.workshop().claimTool(7006);
         for (uint8 n; n < 10; n++) {
             // Only the harvest count is under test. Avoid a weather death.
             while (home.weatherForDay(AssetRegistry.Climate.Plains,
@@ -172,6 +175,7 @@ contract ConditionalTalentsTest is WorkshopFixture {
             _advance(35_640);
             home.harvest(0);
         }
+        assert(home.items().toolWear(ALICE, 7006, 0) == 10);
         home.plant(0, 0);
         uint256 req = wild.scout();
         vm.stopPrank();

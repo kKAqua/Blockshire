@@ -118,6 +118,9 @@ test('tools appear in Collection by current ownership, with independent durabili
   const state={items:[0n,0n,0n,0n,1n,0n]}
   assert.equal(albumOwns({collection:'Items',id:7004},state),true)
   assert.equal(albumOwns({collection:'Items',id:7005},state),false)
+  state.items[6]=1n
+  assert.equal(albumOwns({collection:'Items',id:7006},state),true)
+  assert.equal(toolStatus({id:7006,wear:99n}),'1 / 100 durability')
   assert.equal(toolStatus({id:7005,wear:0n}),'1 / 1 durability')
   assert.equal(toolStatus({id:7004,wear:95n}),'5 / 100 durability')
   assert.match(toolStatus({id:7002,wear:20000n,uses:3n}),/^98 \/ 100/)
@@ -156,9 +159,9 @@ test('Workshop groups free claims, shows the correct gear and quotes one replace
   const make=tag=>({tag,style:{},children:[],setAttribute(){},append(el){this.children.push(el);el.parentNode=this},
     replaceChildren(el){this.children=[];if(el)this.append(el)},all(){return [this,...this.children.flatMap(n=>n.all())]}})
   globalThis.document={createElement:make,createDocumentFragment:()=>make('fragment')}
-  const host=make('main'),npc={id:2n,name:'Workshop',categories:0x7f00n,actions:1n,enabled:true}
-  const rows=['Watering can','Bucket','Hoe','Hammer'].map((name,i)=>({collection:'Items',name,id:7002+i,image:name+'.svg'}))
-  const tools=rows.map(({id},i)=>({id,price:[20n,20n,120n,80n][i]*unit,version:3n,claimed:false,held:0n,wear:0n,uses:0n}))
+  const host=make('main'),npc={id:2n,name:'Workshop',categories:0xff00n,actions:1n,enabled:true}
+  const rows=['Watering can','Bucket','Hoe','Hammer','Sickle'].map((name,i)=>({collection:'Items',name,id:7002+i,image:name+'.svg'}))
+  const tools=rows.map(({id},i)=>({id,price:[20n,20n,120n,80n,20n][i]*unit,version:3n,claimed:false,held:0n,wear:0n,uses:0n}))
   const state={playing:true,active:true,npcs:[npc],offers:[],tasks:[],tools,day:0n,allowance:0n,balance:1000n*unit}
   const sent=[],ctx={state,rows,section:'npc',detail:{site:'market',npcId:2},send:p=>sent.push(p),a:{Workshop:'shop'}}
   const control=text=>host.all().find(b=>b.tag==='button'&&b.textContent===text)
@@ -167,13 +170,13 @@ test('Workshop groups free claims, shows the correct gear and quotes one replace
     for(const t of tools)assert.equal(vendors([seller],t.id).length,Number(tool===t))
   }
   renderErrands(host,ctx)
-  await control('Claim 4 free tools').onclick()
+  await control('Claim 5 free tools').onclick()
   assert.deepEqual(sent[0].steps,tools.map(t=>({target:'Workshop',method:'claimToolAt',args:[2n,t.id]})))
   assert.equal(control('Buy · 80 SEED'),undefined)
   tools[3].claimed=true
   renderErrands(host,ctx)
-  await control('Claim 3 free tools').onclick()
-  assert.equal(sent[1].steps.length,3)
+  await control('Claim 4 free tools').onclick()
+  assert.equal(sent[1].steps.length,4)
   await control('Buy · 80 SEED').onclick()
   assert.deepEqual(sent[2].steps,[{target:'Seed',method:'approve',args:['shop',80n*unit]},
     {target:'Workshop',method:'buyToolAt',args:[2n,7005,80n*unit,3n]}])
@@ -182,4 +185,11 @@ test('Workshop groups free claims, shows the correct gear and quotes one replace
   renderErrands(host,ctx)
   await control('Buy · 120 SEED').onclick()
   assert.deepEqual(sent[3].steps,[{target:'Workshop',method:'buyToolAt',args:[2n,7004,120n*unit,3n]}])
+  assert.equal(control('Buy · 20 SEED'),undefined)
+  state.allowance=0n
+  tools[4].claimed=true
+  renderErrands(host,ctx)
+  await control('Buy · 20 SEED').onclick()
+  assert.deepEqual(sent[4].steps,[{target:'Seed',method:'approve',args:['shop',20n*unit]},
+    {target:'Workshop',method:'buyToolAt',args:[2n,7006,20n*unit,3n]}])
 })

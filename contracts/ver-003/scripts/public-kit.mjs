@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { getAddress, keccak256, sha256 } from 'ethers'
+import { releaseTag } from './deploy-core.mjs'
 import { kitData } from './browser-kit.mjs'
 import { catalog, json } from './rounds.mjs'
 const destination = resolve(process.argv[2] || 'deployments/admin/deploy')
@@ -35,7 +36,7 @@ for (const [name, artifact] of Object.entries(catalog(false))) {
 // kitData is also used by the CLI. Only the authorizing wallet supplies the
 // deployer. The build-time shape placeholder is removed from the static output.
 const preset = json('config/genesis.dashboard.json')
-const {abiText,plan} = kitData('ver-003-rc1',getAddress('0x0000000000000000000000000000000000000001'),preset,10)
+const {abiText,plan} = kitData(releaseTag,getAddress('0x0000000000000000000000000000000000000001'),preset,10)
 delete plan.deployer
 const bytes = Buffer.from(JSON.stringify({abiText,plan,original:json('config/genesis.example.json')}))
 const bundle = gzipSync(bytes,{level:9}).toString('base64')

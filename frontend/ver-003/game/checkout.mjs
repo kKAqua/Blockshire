@@ -1,5 +1,5 @@
-import {node,button,units} from './panels.mjs?v=studio3'
-import {paymentPlan} from './session.mjs?v=studio3'
+import {node,button,units} from './panels.mjs?v=003rc2'
+import {paymentPlan} from './session.mjs?v=003rc2'
 const label={faucet:'Collect test tokens',activate:'Activate account',requestDraw:'Draw a pack',requestAdminDraw:'Draw again from shared supply',claim:'Collect your card',
   deliver:'Complete delivery',equip:'Equip',buy:'Buy',plant:'Plant',fertilize:'Fertilize',water:'Water',harvest:'Harvest',
   unlockPlot:'Unlock plot',unlockPen:'Unlock pen',
@@ -15,7 +15,7 @@ export function describe({target,method,args}){
   }
   if(method==='setApprovalForAll')return (args[1]?'Allow transfers of all ':'Revoke operator access to all ')+target+' tokens'
   if(method==='requestDraw'||method==='requestAdminDraw'||method==='equip')return label[method]+' · '+['Character','House','Farm'][args[0]]
-  if(method==='claimToolAt'||method==='buyToolAt')return label[method]+' · '+['Watering can','Bucket','Hoe','Hammer'][Number(args[1])-7002]
+  if(method==='claimToolAt'||method==='buyToolAt')return label[method]+' · '+['Watering can','Bucket','Hoe','Hammer','Sickle'][Number(args[1])-7002]
   if(method==='unlockPlot'||method==='unlockPen')return label[method]+' '+(args[0]+1)+' · '+units(args[1])+' SEED'
   return label[method]||'Game action'
 }

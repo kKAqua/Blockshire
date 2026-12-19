@@ -1,5 +1,5 @@
 const check=(ok,message)=>{if(!ok)throw Error(message)}
-export const ids = [7002, 7003, 7004, 7005]
+export const ids = [7002, 7003, 7004, 7005, 7006]
 const methods = {
   accept: ['NpcBoard', 'accept'],
   deliver: ['NpcBoard', 'deliver'],

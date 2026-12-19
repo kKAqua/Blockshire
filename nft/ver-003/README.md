@@ -1,8 +1,8 @@
 # BlockShire · Ver. 003 NFT 素材与元数据
 
-[94 款图鉴](index.json) · [场景和角色资源](manifest.json) · [合约配置](../../contracts/ver-003/config/genesis.example.json) · [运营后台](../../contracts/ver-003/admin/README.md)
+[95 款图鉴](index.json) · [场景和角色资源](manifest.json) · [合约配置](../../contracts/ver-003/config/genesis.example.json) · [运营后台](../../contracts/ver-003/admin/README.md)
 
-本目录提供 Ver. 003 RC1 的展示快照。链上余额、领取次数、耐久剩余和开拓进度按玩家地址查询。每个系列单独发布和核对 BaseURI。现有 Ver. 002 的合约与图片链接保留。
+本目录提供 Ver. 003 RC2 的展示快照。链上余额、领取次数、耐久剩余和开拓进度按玩家地址查询。每个系列单独发布和核对 BaseURI。现有 Ver. 002 的合约与图片链接保留。
 
 | Collection | 标准 / Standard | 文件数 / Files | 相对路径规则 / Path from collection root | 示例 / Example |
 |---|---|---:|---|---|
@@ -11,7 +11,7 @@
 | [Farms](metadata/Farms/) | ERC-1155 | 3 | 64 位小写十六进制 ID / 64 lowercase hex digits | [平原 / Plains #0](metadata/Farms/0000000000000000000000000000000000000000000000000000000000000000.json) |
 | [Wildlife](metadata/Wildlife/) | ERC-721 | 15 | 世代号 / 款式 ID · Generation / design ID | [大地幼龙 / Gaia Dragon M005](metadata/Wildlife/1/5.json) |
 | [Farm](metadata/Farm/) | ERC-1155 | 54 | 64 位小写十六进制 ID / 64 lowercase hex digits | [小麦种子 / Wheat seed #3000](metadata/Farm/0000000000000000000000000000000000000000000000000000000000000bb8.json) |
-| [Items](metadata/Items/) | ERC-1155 | 6 | 64 位小写十六进制 ID / 64 lowercase hex digits | [肥料 / Fertilizer #7000](metadata/Items/0000000000000000000000000000000000000000000000000000000000001b58.json) |
+| [Items](metadata/Items/) | ERC-1155 | 7 | 64 位小写十六进制 ID / 64 lowercase hex digits | [肥料 / Fertilizer #7000](metadata/Items/0000000000000000000000000000000000000000000000000000000000001b58.json) |
 
 房屋与农场的合约 ID 为 0、1、2，分别对应美术编号 1000–1002、2000–2002。宠物按世代和款式共享展示文件，实际 ERC-721 编号由驯服行为产生。13 位创世角色沿用 Studio 定稿立绘、组件、动作与外观属性。
 
@@ -23,8 +23,9 @@
 | 水桶 | 7003 | 100 | 20 SEED | 每次消耗井水 1.5%，可补满 1 个水槽 |
 | [锄头](icons/7004.svg) | 7004 | 100 | 120 SEED | 逐格开拓农田，累计可用 9 格 |
 | [锤子](icons/7005.svg) | 7005 | 1 | 80 SEED | 一次性解锁一栏，每栏 3 个槽位，最多 3 栏 |
+| [镰刀](icons/7006.svg) | 7006 | 100 | 20 SEED | 每收获一格扣 1 点，清理死亡作物无需镰刀 |
 
-四种工具每个激活钱包均可领取一次。开拓工具不享受减损天赋。两个新增图标的 SVG 使用 32 × 32 像素网格，显示尺寸为 128 × 128。索引的 `imagePath` 由[版本路径解析器](../../scripts/asset-paths-v3.mjs)映射到仓库文件。新增图标在候选期引用工作分支，归档发布前应固定提交版本或内容地址并核对素材摘要。
+五种工具每个激活钱包均可领取一次。开拓工具不享受减损天赋。三个工具图标的 SVG 使用 32 × 32 像素网格，显示尺寸为 128 × 128。索引的 `imagePath` 由[版本路径解析器](../../scripts/asset-paths-v3.mjs)映射到仓库文件。新增图标在候选期引用工作分支，归档发布前应固定提交版本或内容地址并核对素材摘要。
 
 ## 时间与照料
 
@@ -42,8 +43,8 @@ npm run build
 BLOCKSHIRE_ART=repo node --test --test-name-pattern="NFT catalog mirrors" scripts/rounds.test.mjs
 ```
 
-指定 `BLOCKSHIRE_NFT_OUT` 为新目录可导出完整目录与元数据。使用[后台预设](../../contracts/ver-003/config/genesis.dashboard.json)时，核对 [dashboard.json](presets/dashboard.json) 的 `genesisDigest` 后，将其中 6 份房屋和农场文件覆盖到发布副本，其余 88 项沿用初值。后续调整天赋时，请从管理后台按当前生效值重新导出并保留 Studio 外观字段。
+指定 `BLOCKSHIRE_NFT_OUT` 为新目录可导出完整目录与元数据。使用[后台预设](../../contracts/ver-003/config/genesis.dashboard.json)时，核对 [dashboard.json](presets/dashboard.json) 的 `genesisDigest` 后，将其中 6 份房屋和农场文件覆盖到发布副本，其余 89 项沿用初值。后续调整天赋时，请从管理后台按当前生效值重新导出并保留 Studio 外观字段。
 
 ## English
 
-This candidate includes 94 designs across six collections. Each activated wallet can claim each of the four tools once. The hoe has 100 durability. A hammer opens one three-slot pen and breaks. Rain and thunderstorms keep crops hydrated and troughs full. The catalog stores climate-specific care windows in game ticks, with 900 ticks per day. Use the dashboard preset only after matching the deployment digest, and refresh metadata after talent edits. The candidate does not change any deployed BaseURI.
+This candidate includes 95 designs across six collections. Each activated wallet can claim each of the five tools once. The hoe has 100 durability. A hammer opens one three-slot pen and breaks. A sickle starts with 100 durability and spends one point per harvested plot. Clearing dead crops requires no sickle. Rain and thunderstorms keep crops hydrated and troughs full. The catalog stores climate-specific care windows in game ticks, with 900 ticks per day. Use the dashboard preset only after matching the deployment digest, and refresh metadata after talent edits. The candidate does not change any deployed BaseURI.

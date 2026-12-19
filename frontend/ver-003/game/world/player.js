@@ -299,7 +299,7 @@ function label(hit){
   if(!hit)return ''
   if(hit.kind==='pen')return 'Pen '+(hit.pen+1)+(live.pens[hit.pen]?.locked?' · Locked':'')
   if(hit.kind==='plot'){
-    const p=live.plots[hit.plot],suffix=p?.locked?' · Locked':p?.dead?' · Withered':p?.mature?' · Harvest':p?.used?(p.watered||isRaining()?' · Watered':' · Growing'):''
+    const p=live.plots[hit.plot],suffix=p?.locked?' · Locked':p?.dead?' · Withered':p?.mature?(live.hasSickle?' · Harvest':' · Sickle needed'):p?.used?(p.watered||isRaining()?' · Watered':' · Growing'):''
     return 'Plot '+(hit.plot+1)+suffix
   }
   return farmLabels[hit.kind]||hit.destination||''

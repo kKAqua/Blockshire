@@ -1,10 +1,10 @@
-import {playerAction} from './actions.mjs?v=studio3'
+import {playerAction} from './actions.mjs?v=003rc2'
 import {BrowserProvider, Contract, getAddress, sha256} from '../ethers.min.js'
 import {verifyLive, network, check} from '../deploy-core.mjs'
 import {readOnboarding, startOperation} from '../onboarding.mjs'
-import {readBoard} from './board.mjs'
+import {readBoard} from './board.mjs?v=003rc2'
 import {readRanch} from './ranch.mjs?v=studio3'
-import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs'
+import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=003rc2'
 
 const chain = '0x14a34'
 const pins = {
@@ -21,7 +21,9 @@ async function load(name) {
 export async function resources() {
   check(Object.values(pins).every(hash=>/^[a-f0-9]{64}$/.test(hash)),'Ver. 003 is waiting for a verified deployment.')
   const [m,data] = await Promise.all([load('manifest.json'),load('data.json')])
-  check(m.chainId===84532 && m.speed===10 && m.tag==='ver-003-rc1' && m.receipts.length===17,'Unsupported game configuration.')
+  check(m.chainId===84532 && m.speed===10 && m.tag==='ver-003-rc2' && m.receipts.length===17,'Unsupported game configuration.')
+  check(data.rows.some(row=>row.collection==='Items'&&Number(row.id)===7006&&row.category==='Sickle'),
+    'The sickle catalog entry is missing. Refresh the game.')
   for (const row of data.rows) for (const key of ['image','metadata'])
     row[key] = new URL('../'+row[key],import.meta.url).href
   return {m,data}
@@ -109,13 +111,13 @@ export async function loadState(c,a,account,provider,genesis,rows) {
   const [[calendar,weather],ranch,items,goods]=await Promise.all([
     c.Homestead.worldAt(farm,tick,pinned),
     readRanch({c,a,account,state,rows,genesis,at:pinned}),
-    c.Items.balanceOfBatch(Array(6).fill(account),[7000,7001,7002,7003,7004,7005],pinned),
+    c.Items.balanceOfBatch(Array(7).fill(account),[7000,7001,7002,7003,7004,7005,7006],pinned),
     c.Farm.balanceOfBatch(Array(22).fill(account),Array.from({length:22},(_,i)=>i<11?5000+i:6000+i-11),pinned),
   ])
   return Object.assign(state,{calendar,weather:Number(weather),ranch,items,goods,tick})
 }
 
-const txKey=who=>'bs:84532:003:tx:'+who.toLowerCase()
+const txKey=who=>'bs:84532:003-rc2:tx:'+who.toLowerCase()
 const last=new Map()
 function rememberTx(account,hash) {
   if(hash)last.set(account,hash)

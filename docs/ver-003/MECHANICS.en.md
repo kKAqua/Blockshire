@@ -1,4 +1,4 @@
-# BlockShire · Ver. 003 RC1
+# BlockShire · Ver. 003 RC2
 
 [中文规则](README.md) · [Production tables](ECONOMY.zh-CN.md) · [Contract package](../../contracts/ver-003/) · [Deployment](../../contracts/ver-003/ROUNDS.md#english)
 
@@ -8,7 +8,9 @@ This Base Sepolia candidate starts a separate game. Earlier deployments retain t
 
 Activation grants 1,000 SEED once. Draw and equip a character, a house and a farm. A normal wallet gets one draw per category. The current contract owner can request more real draws after settlement, using the same remaining stock and cooldown. Direct administrative mints and random draws share caps. Characters have 13 unique designs. Houses are limited to 8 cabins, 4 villas and 1 treehouse. Farms are limited to 5 plains, 4 coast and 4 highlands.
 
-Each active wallet can claim a watering can, bucket, hoe and hammer at the Workshop once each. Losing, breaking or transferring an item does not restore its claim. Starting replacement prices are 20, 20, 120 and 80 SEED respectively. A can waters three plots per fill. A bucket fills one trough.
+Each active wallet can claim a watering can, bucket, hoe, hammer and sickle at the Workshop once each. Losing, breaking or transferring an item does not restore its claim. Starting replacement prices are 20, 20, 120, 80 and 20 SEED respectively. A can waters three plots per fill. A bucket fills one trough.
+
+A sickle (Items #7006) has 100 durability. Harvesting a live mature plot spends one point regardless of the yield. With no sickle, the crop stays in place. Clearing a dead crop is free and needs no tool. A transfer preserves the remaining durability. The last point finishes a harvest and destroys the worn sickle. Wear and yield settle in one transaction and revert together on failure.
 
 One plot is available at the start. Expansion progress belongs to the player address. A land sale leaves it with the seller. Only the next plot or pen can be unlocked. Both the quoted payment and the required tool wear settle in a single transaction.
 

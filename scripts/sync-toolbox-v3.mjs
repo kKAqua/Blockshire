@@ -1,5 +1,5 @@
 // Preserve Studio recipes, artwork and revision history. Update contract-owned
-// production parameters and add the two new designs to the shared catalog.
+// production parameters and add the three new tool designs to the shared catalog.
 import {readFileSync,writeFileSync,existsSync,mkdirSync,copyFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {resolve,dirname} from 'node:path'
@@ -16,7 +16,7 @@ for(const e of entries) {
   const {collection,tokenId:id,name,nameZh,standard,path} = e
   const key = collection+'/1/'+id
   const item = items.find(a=>a.key===key)
-  const tool = collection==='Items' && [7004,7005].includes(id)
+  const tool = collection==='Items' && [7004,7005,7006].includes(id)
   const updated = tool || collection==='Items' && [7002,7003].includes(id) ||
     collection==='Farm' && (id>=3000 && id<=3015 || id>=5000 && id<=5010)
   if (!updated) continue
@@ -34,7 +34,7 @@ for(const e of entries) {
     item.metadata=metadata
   }
 }
-assert.equal(items.length,94)
-assert.equal(new Set(items.map(x=>x.key)).size,94)
+assert.equal(items.length,95)
+assert.equal(new Set(items.map(x=>x.key)).size,95)
 const payload = JSON.stringify(items).replaceAll('<','\\u003c')
 writeFileSync(resolve(root,'tools/toolbox/catalog.js'),'// BlockShire Ver. 003 · dashboard preset '+genesisDigest+'\nwindow.BS_CATALOG = '+payload+';\n')

@@ -3,7 +3,7 @@ import {issuanceState,planNextSeries,readGeneration} from './generations.mjs'
 import { storePlan } from './store-plan.mjs'
 import { kitData } from './browser-kit.mjs'
 import {session,unpack,guardedWallet,actions,remainingGas,supportsAtomic,submitBatch,batchHash} from './browser/wallet.mjs'
-import {genesisInput,wrapper,roundSpeed,checkSpeed,fundingPlan,fundIndex,verifyEffect,creationGasLimit,estimateCreation,atomicGroups,validateGroups} from './deploy-core.mjs'
+import {releaseTag,previousTag,checkReleaseInterface,genesisInput,wrapper,roundSpeed,checkSpeed,fundingPlan,fundIndex,verifyEffect,creationGasLimit,estimateCreation,atomicGroups,validateGroups} from './deploy-core.mjs'
 import { prepare, alignClearMaturity, advanceTicks } from './prepare.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -276,7 +276,10 @@ test('two full deployments, same wallet, old pending request, rewards and crop i
   await send(a.c.Homestead.water(0))
   await advanceTicks(provider,wheatDue-wheatDue/2n,a.m.speed)
   assert.equal((await a.c.Homestead.inspect(who,0)).bed.droughtDamaged,false)
+  await assert.rejects(a.c.Homestead.harvest.staticCall(0))
+  await send(a.c.Workshop.claimToolAt(2,7006))
   await send(a.c.Homestead.harvest(0))
+  assert.equal(await a.c.Workshop.wear(who,7006),1n)
   assert.equal(await a.c.Farm.balanceOf(who,4000),4n)
   assert.equal(await b.c.Farm.balanceOf(who,4000),0n)
   assert.equal(await b.c.Seed.balanceOf(who),parseEther('1000'))
@@ -336,6 +339,8 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   assert.equal(await at('Workshop').unlockedPlots(grower),2n)
   assert.equal(await at('Workshop').unlockedPens(grower),1n)
   assert.equal(await at('Items').balanceOf(grower,7005),0n)
+  assert.equal(await at('Items').balanceOf(grower,7006),1n)
+  assert.equal(await at('Workshop').wear(grower,7006),2n)
   assert.equal(await at('Items').balanceOf(grower,7000),0n)
   assert.equal(await at('Workshop').usesLeft(grower,7002),2n)
   assert.equal(await at('Workshop').usesLeft(grower,7003),0n)
@@ -355,6 +360,7 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   assert.equal((await store.quote(a.Farm,4000)).terms.enabled,true)
   assert.equal(await token.balanceOf(a.BuybackTreasury),parseEther('160965'))
   await (await home.connect(seller).harvest(1)).wait()
+  assert.equal(await at('Workshop').wear(grower,7006),3n)
   assert.equal(await at('Farm').balanceOf(grower,4000),9n)
   assert.equal(await token.candidateCount(),0n)
   await assert.rejects(token.tavernBoard(grower))
@@ -447,6 +453,7 @@ test('browser deployment, seventeen transactions on an isolated Anvil chain with
   assert.equal((await at('Farms').traits(0)).bonuses.growth,100n)
   assert.equal(await at('AttributeRegistry').petBonus(1,1),525n)
   assert.equal((await at('Items').traits(7002)).usesPerFill,4n)
+  assert.equal((await at('Items').traits(7006)).category,15n)
   assert.equal((await at('Homestead').crops(0)).seedCost,9n)
   assert.equal((await at('Wildlife').breeds(0)).cost,25n)
   assert.equal((await at('Farm').traits(5000)).waterPerBlock,4n)
@@ -630,7 +637,7 @@ test('NFT catalog mirrors all Genesis traits and production intervals', {timeout
   const pending=await issuanceState(reg,'Houses')
   assert.equal(pending.draws.remaining,13n)
   assert.equal(await c.Genesis.seatsLeft(),0n)
-  assert.equal((await issuanceState(reg,'Items')).registered,6n)
+  assert.equal((await issuanceState(reg,'Items')).registered,7n)
   const farmer = await provider.getSigner(1)
   await send(c.Workshop.connect(farmer).claimTool(7002))
   const counted=await issuanceState(reg,'Items',await provider.getBlock('latest').then(b=>b.number))
@@ -725,7 +732,7 @@ test('player journey with dashboard Genesis, tool replacement and timed NPC deli
   assert.equal(await usdc.balanceOf(a.Treasury), price)
   assert.equal(await seed.balanceOf(who), parseEther('1000'))
   await assert.rejects(game.activate.staticCall(a.MockUSDC, price, version))
-  for (const tool of [7002, 7003, 7004, 7005]) {
+  for (const tool of [7002, 7003, 7004, 7005, 7006]) {
     await send(workshop.claimToolAt(2, tool))
     assert.equal(await items.balanceOf(who, tool), 1n)
     await assert.rejects(workshop.claimToolAt.staticCall(2, tool))
@@ -836,7 +843,20 @@ test('player journey with dashboard Genesis, tool replacement and timed NPC deli
     }
   }
   await advanceTicks(provider,400n,m.speed)
-  for(const plot of [0,1]) await send(home.harvest(plot))
+  const beforeHarvest = await workshop.wear(who,7006)
+  await send(home.harvest(0))
+  assert.equal(await workshop.wear(who,7006),beforeHarvest+1n)
+  await send(items.safeTransferFrom(who,owner,7006,1,'0x'))
+  assert.equal(await workshop.wear(owner,7006),beforeHarvest+1n)
+  await assert.rejects(workshop.claimToolAt.staticCall(2,7006))
+  await assert.rejects(home.harvest.staticCall(1))
+  const [, , replacement] = await at('OfficialStore').quote(a.Items,7006)
+  assert.equal(replacement.sale,parseEther('20'))
+  await send(seed.approve(a.Workshop,replacement.sale))
+  await send(workshop.buyToolAt(2,7006,replacement.sale,replacement.version))
+  assert.equal(await workshop.wear(who,7006),0n)
+  await send(home.harvest(1))
+  assert.equal(await workshop.wear(who,7006),1n)
   const harvested = await farm.balanceOf(who, 4000)
   assert.ok(harvested >= 5n)
   const wheat = await offer(task => task.item === 4000n)
@@ -851,7 +871,7 @@ test('player journey with dashboard Genesis, tool replacement and timed NPC deli
   assert.equal((await board.activeTasks(who)).length, 0)
   assert.equal((await board.availability(who)).walletReserved, 0n)
   await assert.rejects(board.deliver.staticCall(expiring.npcId, expiring.day))
-  assert.equal(await seed.balanceOf(who), parseEther('962') - land - pen + water.reward + wheat.reward)
+  assert.equal(await seed.balanceOf(who), parseEther('962') - land - pen - replacement.sale + water.reward + wheat.reward)
 })
 
 test('atomic wallet capabilities must already be enabled for this account on Base Sepolia',async()=>{
@@ -947,4 +967,19 @@ test('creation simulation and wallet gas use the same ceiling and fail closed',a
   await assert.rejects(estimateCreation({estimateGas:async()=>{throw Error('Simulation failed')}},request,from),/Simulation failed/)
   const guarded=guardedWallet({request:async()=>assert.fail('unexpected wallet request')},{deployer:from,addresses:{},receipts:[]})
   await assert.rejects(guarded.request({method:'eth_sendTransaction',params:[{from,...request,gas:'0x1000001'}]}),/Gas limit out of range/)
+})
+
+test('RC2 refuses RC1 signing and recovery packages before any wallet or RPC request',async()=>{
+  const account='0x0000000000000000000000000000000000000001'
+  assert.equal(releaseTag,'ver-003-rc2')
+  assert.equal(previousTag,'ver-003-rc1')
+  assert.throws(()=>kitData(previousTag,account,{}),/RC1/)
+  assert.throws(()=>checkReleaseInterface(releaseTag,[]),/RC2/)
+  assert.throws(()=>checkReleaseInterface(releaseTag,[{type:'event',name:'spendSickle'}]),/RC2/)
+  checkReleaseInterface(releaseTag,[{type:'function',name:'spendSickle'}])
+  const wallet={request:async()=>assert.fail('unexpected wallet call')}
+  assert.throws(()=>session(wallet,{tag:previousTag,speed:10}),/RC1/)
+  await assert.rejects(deployRound({},'sepolia',previousTag),/RC1/)
+  const {restorePrefix}=await import('./deploy-core.mjs')
+  await assert.rejects(restorePrefix({}, {}, {tag:releaseTag}, {tag:previousTag}),/RC1/)
 })

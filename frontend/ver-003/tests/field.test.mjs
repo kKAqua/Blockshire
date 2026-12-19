@@ -155,7 +155,7 @@ function plotUI(t,cycle=true){
     await new Promise(resolve=>setImmediate(resolve))
     return host.all().map(x=>x.textContent).join(' ')
   }
-  return {ctx,bed,garden,show,calls,reads,updated:()=>refreshed,
+  return {host,ctx,bed,garden,show,calls,reads,updated:()=>refreshed,
     water:()=>host.all().find(x=>x.textContent==='Water plot')}
 }
 
@@ -222,3 +222,88 @@ test('during a storm field controls show automatic moisture and preserve the fir
   assert.match(text,/first manual \+10% base boost/)
   assert.doesNotMatch(text,/Water plot|Get a watering can/)
 })
+
+function readyCrop(ui,{wear=2n,held=1n,claimed=true,weatherDead=false,dead=false,units=4n}={}){
+  const {ctx,bed}=ui,plot=ctx.state.journey.garden.plots[0]
+  const tool={id:7006,held,wear,claimed,price:20n*10n**18n}
+  const inventory={held,wear,units,reads:[]}
+  ctx.state.tools=[tool]
+  ctx.rows=[{id:7006,collection:'Items',name:'Sickle',image:'/icons/7006.svg'}]
+  Object.assign(bed,{dead,weatherDead})
+  bed.clock.progress=bed.clock.duration*10000n
+  Object.assign(plot,{mature:!dead,dead:dead||weatherDead})
+  ctx.c.Homestead.inspect=async()=>[bed,!dead]
+  ctx.c.Homestead.cropOutcome=async()=>({resolved:true,dead:dead||weatherDead,units:inventory.units})
+  ctx.c.Items.balanceOf=async(who,id,at)=>{
+    assert.equal(who,ctx.account)
+    assert.equal(id,7006)
+    inventory.reads.push(['balance',at])
+    return inventory.held
+  }
+  ctx.c.Workshop.wear=async(who,id,at)=>{
+    assert.equal(who,ctx.account)
+    assert.equal(id,7006)
+    inventory.reads.push(['wear',at])
+    return inventory.wear
+  }
+  return inventory
+}
+const harvest=ctx=>planField(ctx,'harvest',{plot:0})
+
+test('a living crop requires one sickle point per plot, regardless of yield, and never auto-buys',async()=>{
+  for(const units of [0n,1n,8n]){
+    const ui=context(),inventory=readyCrop(ui,{units,wear:25n})
+    const plan=await harvest(ui.ctx)
+    assert.deepEqual(plan.steps,[{target:'Homestead',method:'harvest',args:[0]}])
+    assert.match(plan.summary,/Uses 1 sickle durability · 75 \/ 100 → 74 \/ 100/)
+    await plan.validate()
+    inventory.wear=26n
+    await assert.rejects(plan.validate(),/changed/)
+    inventory.held=0n
+    await assert.rejects(plan.validate(),/Workshop.*20 SEED/)
+    await assert.rejects(harvest(ui.ctx),/Workshop.*20 SEED/)
+  }
+})
+
+test('a free sickle is offered at the Workshop, never from the field',async t=>{
+  const ui=plotUI(t)
+  readyCrop(ui,{held:0n,claimed:false})
+  const text=await ui.show(100)
+  assert.match(text,/Sickle needed.*Workshop.*claim your free sickle/)
+  assert.equal(ui.host.all().find(b=>b.textContent==='Harvest').disabled,true)
+  assert.ok(!ui.host.all().some(b=>b.tag==='button'&&/Claim|Buy/.test(b.textContent)))
+  await assert.rejects(harvest(ui.ctx),/free sickle/)
+})
+
+test('the harvest panel and wallet review both warn about a sickle breaking',async t=>{
+  const ui=plotUI(t)
+  const inventory=readyCrop(ui,{wear:99n})
+  const text=await ui.show(115)
+  assert.match(text,/Sickle · 1 \/ 100 durability.*breaks one sickle/)
+  assert.ok(ui.host.all().some(b=>b.src==='/icons/7006.svg'))
+  assert.deepEqual(inventory.reads,[['balance',{blockTag:115}],['wear',{blockTag:115}]])
+  const plan=await harvest(ui.ctx)
+  assert.match(plan.summary,/breaks one sickle/)
+  const harvestButton=ui.host.all().find(b=>b.textContent==='Harvest')
+  assert.equal(harvestButton.disabled,false)
+  inventory.held=0n
+  let opened=false
+  ui.ctx.send=()=>{opened=true}
+  await harvestButton.onclick({currentTarget:harvestButton})
+  assert.equal(opened,false)
+  assert.equal(harvestButton.disabled,true)
+  assert.match(ui.host.all().map(b=>b.textContent).join(' '),/Workshop.*20 SEED/)
+})
+
+for(const loss of ['dead','weatherDead']){
+  test(loss+' crops can always be cleared without a sickle or tool reads',async t=>{
+    const ui=plotUI(t)
+    const inventory=readyCrop(ui,{[loss]:true,held:0n,units:0n})
+    assert.match(await ui.show(120),/No sickle needed/)
+    assert.equal(ui.host.all().find(b=>b.textContent==='Clear plot').disabled,false)
+    const plan=await harvest(ui.ctx)
+    assert.deepEqual(plan.steps,[{target:'Homestead',method:'harvest',args:[0]}])
+    await plan.validate()
+    assert.deepEqual(inventory.reads,[])
+  })
+}

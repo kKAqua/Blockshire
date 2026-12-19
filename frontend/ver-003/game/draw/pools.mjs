@@ -15,7 +15,7 @@ export function cardFor(rows,kind,id){
     name:row?.name || pool.label+' #'+id,url:row?.image || '',metadata:row?.metadata,traits}
 }
 
-export const revealKey=(account,e)=>['ver-003',String(account).toLowerCase(),e.pool,e.request,e.tokenId].join(':')
+export const revealKey=(account,e)=>['ver-003-rc2',String(account).toLowerCase(),e.pool,e.request,e.tokenId].join(':')
 export function drawOp(e,paused=false){
   const {pool,request,key,state}=e
   const label=pools[pool].label

@@ -1,6 +1,6 @@
 // Read-only bridge. Editor layouts and Studio artwork cannot supply game actions,
 // collection IDs, loadouts, prices, conditions for rewards or transaction data.
-import published from './design/published.mjs?v=2f4fe60e'
+import published from './design/published.mjs?v=003rc2'
 import wildlife from './design/wildlife.mjs'
 
 const DB='blockshire:qa002:toolbox:v1'
@@ -67,8 +67,8 @@ function install(art,cast,base,a){
     if(raster(a?.image))art[path]=a.image
     art[studio(base,'image')]=art[path]
     if(a&&base.key==='Items/1/7000')art['items/tools/fertilizer.png']=art[path]
-  }else if(base.collection==='Items'&&[7004,7005].includes(base.id)){
-    // Only these two bundled SVGs may be installed. Local overrides stay raster-only.
+  }else if(base.collection==='Items'&&[7004,7005,7006].includes(base.id)){
+    // Only these three bundled SVGs may be installed. Local overrides stay raster-only.
     const path='ver-003/nft/icons/'+base.id+'.svg'
     art[studio(base,'image')]=art[path]=raster(a?.image)?a.image:absolute(path)
   }else if(wildlife[base.key])art[studio(base,'image')]=raster(a?.image)?a.image:wildlife[base.key]
@@ -198,7 +198,7 @@ export function composeDesign(rows=[],project,records=[]){
     const key=row.collection+'/1/'+row.id
     const update=updates.get(key)
     // Same art as the Editor, also bundled with the game for standalone builds.
-    if(['Items/1/7004','Items/1/7005'].includes(key)&&update?.revision===1&&row.image){
+    if(['Items/1/7004','Items/1/7005','Items/1/7006'].includes(key)&&update?.revision===1&&row.image){
       return {...row,...update,image:row.image}
     }
     return {...row,...update}

@@ -171,7 +171,7 @@ contract Homestead is WorldClock {
     /// @dev The linked Workshop authenticates the caller and selects the recipe.
     /// Minted quantities are fixed to one.
     function makeSupply(address player, uint256 output, uint256 input, uint256 amount) external nonReentrant {
-        if (msg.sender != address(care) || output < 7000 || output > 7005 || !admission.active(player)) {
+        if (msg.sender != address(care) || output < 7000 || output > 7006 || !admission.active(player)) {
             revert InvalidModule();
         }
         if (amount != 0) farmGoods.consume(player, input, amount);
@@ -186,7 +186,7 @@ contract Homestead is WorldClock {
     function controllerItem(address recipient, uint256 id) external nonReentrant {
         if (msg.sender != attributes.controller()) revert InvalidModule();
         (id < 7000 ? farmGoods : items).issue(
-            recipient, id, 1, id > 7005 ? Inventory.Route.LaterItem : Inventory.Route.OfficialStock
+            recipient, id, 1, id > 7006 ? Inventory.Route.LaterItem : Inventory.Route.OfficialStock
         );
     }
 
@@ -402,7 +402,7 @@ contract Homestead is WorldClock {
         emit CropResolved(msg.sender, plot, bed.crop, weather, units, dead);
         if (!dead) {
             harvests[msg.sender][equipped[msg.sender].farm]++;
-            if (units != 0) farmGoods.issue(msg.sender, 4000 + uint256(bed.crop), units, Inventory.Route.Harvest);
+            farmGoods.issue(msg.sender, 4000 + uint256(bed.crop), units, Inventory.Route.Harvest);
             emit Harvested(msg.sender, plot, bed.crop, units);
         }
     }

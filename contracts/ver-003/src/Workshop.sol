@@ -9,7 +9,7 @@ import {AssetRegistry, IAdmission} from "./AssetRegistry.sol";
 import {WorldClock} from "./WorldClock.sol";
 import {Homestead} from "./Homestead.sol";
 import {FarmRules} from "./FarmRules.sol";
-import {Inventory, TOOL_DURABILITY} from "./GenesisAssets.sol";
+import {Inventory, TOOL_DURABILITY, SICKLE_DURABILITY} from "./GenesisAssets.sol";
 import {IRoundAccess} from "./IRoundAccess.sol";
 import {OfficialStore} from "./OfficialStore.sol";
 import {Traits} from "./Traits.sol";
@@ -28,6 +28,7 @@ contract Workshop is ReentrancyGuard {
     uint256 public constant BUCKET = 7003;
     uint256 public constant HOE = 7004;
     uint256 public constant HAMMER = 7005;
+    uint256 public constant SICKLE = 7006;
     uint256 private constant DAY = 900;
     uint256 public constant EVAPORATION = 42;
     uint256 private constant WORKSHOP_NPC = 2;
@@ -114,10 +115,18 @@ contract Workshop is ReentrancyGuard {
 
     function _toolAccess(uint256 npcId, uint256 id) private view returns (IRoundAccess round) {
         IAdmission game = home.admission();
-        if (!game.active(msg.sender) || id < CAN || id > HAMMER) revert Forbidden();
+        if (!game.active(msg.sender) || id < CAN || id > SICKLE) revert Forbidden();
         round = IRoundAccess(address(game));
         round.checkOpen(2);
         round.requireService(npcId, uint8(Traits.Category.WateringCan) + uint8(id - CAN), 0);
+    }
+
+    /// @notice Farm Goods calls once per live plot before crediting its yield.
+    function spendSickle(address player) external {
+        if (msg.sender != address(home.farmGoods())) revert Forbidden();
+        uint256 spent = home.items().wearTool(player, SICKLE, 1);
+        if (spent == SICKLE_DURABILITY) emit ToolBroken(player, SICKLE);
+        emit WearChanged(player, SICKLE, spent);
     }
 
     function claimTool(uint256 id) external {

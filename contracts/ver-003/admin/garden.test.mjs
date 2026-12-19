@@ -15,7 +15,7 @@ const growing = {clock:{duration:100n,progress:425000n},crop:0n,plantedAt:40n,
 const empty = {...growing,clock:{duration:0n,progress:0n},plantedAt:0n,hydratedAt:0n,watered:false}
 
 function fixture() {
-  const data = {plots:9n,pens:0n,weather:0n,bed:empty,mature:false,climate:1n,approved:0n,stock:Array(32).fill(0n),
+  const data = {sickles:1n,wear:0n,plots:9n,pens:0n,weather:0n,bed:empty,mature:false,climate:1n,approved:0n,stock:Array(32).fill(0n),
     level:100n,capacity:100n,price:BigInt(config.crops[0].seedCost)}
   const inspected = []
   const contracts = {
@@ -38,12 +38,14 @@ function fixture() {
       assert.deepEqual(ids,Array.from({length:32},(_,i)=>(i<16?3000:4000)+i%16))
       return data.stock
     }},
+    Items:{balanceOf:(who,id)=>{assert.deepEqual([who,id],[account,7006]);return data.sickles}},
     Seed:{allowance:(who,spender,block)=>{
       assert.deepEqual([who,spender],[account,addresses.Homestead])
       if (block) assert.equal(block,at)
       return data.approved
     }},
     Workshop:{
+      wear:(who,id)=>{assert.deepEqual([who,id],[account,7006]);return data.wear},
       unlockedPlots:()=>data.plots,unlockedPens:()=>data.pens,
       wellLevel:(...args)=>{assert.deepEqual(args,[account,at]);return data.level},
       WELL_CAPACITY:block=>{assert.equal(block,at);return data.capacity},
@@ -54,7 +56,7 @@ function fixture() {
   const prepare = entry=>prepareGarden(entry,contracts,addresses,account)
   async function render(overrides={},crop=0) {
     const state = {journey:{garden:await read()},balance:cost,trade:false,
-      tools:[{id:7002,held:1n,uses:0n}],...overrides}
+      tools:[{id:7002,held:1n,uses:0n},{id:7006,held:data.sickles,wear:data.wear}],...overrides}
     const ops = [], selection = {plot:8,crop}
     const html = gardenView(state,config,rows,ops,selection)
     return {html,selection,op:key=>ops.find(o=>o.action===key)}
@@ -195,4 +197,25 @@ test('automatic watering suppresses manual care, including a storm starting afte
     assert.equal((await render({tools,weather})).op('waterCrop'),undefined)
     await assert.rejects(prepare(op),/Rain/)
   }
+})
+
+test('sickle is required for living harvests only, including the final point',async()=>{
+  const {data,render,prepare}=fixture()
+  data.bed=growing
+  data.mature=true
+  data.wear=99n
+  const last=(await render()).op('harvestCrop')
+  assert.match(last.summary,/breaks one sickle/)
+  assert.equal((await prepare(last)).method,'harvest')
+  data.wear=0n
+  await assert.rejects(prepare(last),/sickle changed/)
+  data.sickles=0n
+  await assert.rejects(prepare(last),/Workshop/)
+  const blocked=await render()
+  assert.match(blocked.html,/20 SEED/)
+  assert.equal(blocked.op('harvestCrop'),undefined)
+  data.bed={...growing,weatherDead:true}
+  const cleanup=(await render()).op('harvestCrop')
+  assert.match(cleanup.summary,/No sickle/)
+  assert.equal((await prepare(cleanup)).method,'harvest')
 })

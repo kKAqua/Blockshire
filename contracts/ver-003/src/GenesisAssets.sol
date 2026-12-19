@@ -232,6 +232,10 @@ interface IToolHome {
     function wildlife() external view returns (IToolRanch);
 }
 
+interface IHarvestWorkshop {
+    function spendSickle(address player) external;
+}
+
 interface IToolRanch {
     function workshop() external view returns (address);
 }
@@ -241,6 +245,7 @@ interface IToolRanch {
 uint256 constant TOOL_DURABILITY = 1_000_000;
 uint256 constant HOE_DURABILITY = 100;
 uint256 constant HAMMER_DURABILITY = 1;
+uint256 constant SICKLE_DURABILITY = 100;
 
 interface IInventoryGame {
     function seed() external view returns (Seed);
@@ -303,20 +308,28 @@ contract Inventory is Tracked1155, ReadableAsset {
             if (id >= 6000 && id <= 6010) return Route.Collect;
         } else {
             if (id == 7000 || id == 7001) return Route.Craft;
-            if (id >= 7002 && id <= 7005) return Route.ToolClaim;
-            if (id > 7005 && reader.assetTraits(address(this), id).generation > 1) return Route.LaterItem;
+            if (id >= 7002 && id <= 7006) return Route.ToolClaim;
+            if (id > 7006 && reader.assetTraits(address(this), id).generation > 1) return Route.LaterItem;
         }
         revert InvalidInventory();
     }
 
     function issue(address player, uint256 id, uint256 amount, Route source) external onlyIssuer {
         Route route = mintRoute(id);
-        if (amount == 0) revert InvalidInventory();
+        if (amount == 0 && source != Route.Harvest) revert InvalidInventory();
         if (source == Route.OfficialStock) {
             if (route == Route.LaterItem || player != IInventoryGame(address(reader)).attributes().inventory()) {
                 revert InvalidInventory();
             }
         } else if (source != route) revert InvalidInventory();
+        // Only a live plot takes this route. Stock minted to the store never spends a sickle.
+        // Pre-economy fixtures have no Workshop. Public games bind the store before admission.
+        if (source == Route.Harvest) {
+            if (IInventoryGame(address(reader)).attributes().inventory() != address(0)) {
+                IHarvestWorkshop(IToolHome(msg.sender).wildlife().workshop()).spendSickle(player);
+            }
+            if (amount == 0) return;
+        }
         if (route != Route.LaterItem) {
             if (issued[id] == 0) ++genesisDesignsMinted;
             genesisMints += amount;
@@ -371,9 +384,10 @@ contract Inventory is Tracked1155, ReadableAsset {
     /// is allowed. Expansion requires the full cost across consecutive units or reverts.
     function wearTool(address player, uint256 id, uint256 cost) external returns (uint256 spent) {
         if (msg.sender != IToolHome(issuer()).wildlife().workshop()) revert NotIssuer();
-        if (!tools || id < 7002 || id > 7005 || balanceOf(player, id) == 0) revert InvalidInventory();
+        if (!tools || id < 7002 || id > 7006 || balanceOf(player, id) == 0) revert InvalidInventory();
         ToolQueue storage q = queues[player][id];
-        uint256 limit = id == 7004 ? HOE_DURABILITY : id == 7005 ? HAMMER_DURABILITY : TOOL_DURABILITY;
+        uint256 limit = id == 7004 ? HOE_DURABILITY
+            : id == 7005 ? HAMMER_DURABILITY : id == 7006 ? SICKLE_DURABILITY : TOOL_DURABILITY;
         if (id >= 7004 && (cost == 0 || cost > limit)) revert InvalidInventory();
         uint256 previous = q.spent[q.first];
         while (cost >= limit - previous) {
@@ -397,17 +411,15 @@ contract Inventory is Tracked1155, ReadableAsset {
         super._update(from, to, ids, amounts);
         if (!tools || from == address(0) || from == to) return;
         // Aggregate repeated batch IDs before deriving offsets from the final balances.
-        uint256 cans;
-        uint256 buckets;
-        uint256 hoes; // A hammer always breaks on first use, so it never carries wear.
+        uint256[5] memory moved;
         for (uint256 i; i < ids.length; ++i) {
-            if (ids[i] == 7002) cans += amounts[i];
-            if (ids[i] == 7003) buckets += amounts[i];
-            if (ids[i] == 7004) hoes += amounts[i];
+            uint256 id = ids[i];
+            // Single-use hammers never carry wear.
+            if (id >= 7002 && id <= 7006 && id != 7005) moved[id - 7002] += amounts[i];
         }
-        if (cans != 0) _moveTools(from, to, 7002, cans);
-        if (buckets != 0) _moveTools(from, to, 7003, buckets);
-        if (hoes != 0) _moveTools(from, to, 7004, hoes);
+        for (uint256 i; i < moved.length; ++i) {
+            if (moved[i] != 0) _moveTools(from, to, 7002 + i, moved[i]);
+        }
     }
 
     function _moveTools(address from, address to, uint256 id, uint256 units) private {

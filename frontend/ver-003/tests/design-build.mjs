@@ -23,7 +23,7 @@ function build(editor,studio){
   const items=JSON.parse(code.slice(code.indexOf('['),code.lastIndexOf(']')+1))
   if(project.format!=='blockshire-editor'||project.version!==1||!cast.length||!items.length||!paths.length)throw Error('Incomplete design input')
   const webpath=(file,key='')=>{
-    if(['Items/1/7004','Items/1/7005'].includes(key)){
+    if(['Items/1/7004','Items/1/7005','Items/1/7006'].includes(key)){
       const trusted='ver-003/nft/icons/'+key.split('/')[2]+'.svg'
       if(file==='../editor/art/'+trusted)return trusted
     }

@@ -1,14 +1,14 @@
 import {clockLabels,readClock} from './clock.mjs'
 import {title} from './title.mjs?v=market2'
 import {discover} from './connect.mjs'
-import {resources,connect} from './session.mjs?v=studio3'
-import {capability} from './batch.mjs'
-import {publishedDesign,watchDesign} from './design.mjs?v=2f4fe60e'
-import {renderDraw} from './draw/index.mjs?v=studio3'
+import {resources,connect} from './session.mjs?v=003rc2'
+import {capability} from './batch.mjs?v=003rc2'
+import {publishedDesign,watchDesign} from './design.mjs?v=003rc2'
+import {renderDraw} from './draw/index.mjs?v=003rc2'
 import {weatherIcon} from './forecast.mjs?v=studio3'
-import {mountWorld} from './world/index.mjs?v=care2'
-import {node,button,units,heading,renderPanel} from './panels.mjs?v=studio3'
-import {checkout,message,renderAdmission} from './checkout.mjs?v=studio3'
+import {mountWorld} from './world/index.mjs?v=003rc2'
+import {node,button,units,heading,renderPanel} from './panels.mjs?v=003rc2'
+import {checkout,message,renderAdmission} from './checkout.mjs?v=003rc2'
 import {prepareStart} from '../onboarding.mjs'
 import {repeatOperation} from './repeat.mjs'
 
@@ -139,7 +139,7 @@ function renderWorld(s){
   const [hero,house,region]=s.journey.draws.map(e=>Number(e.equipped))
   const frame=s.live||s
   const options={hero,house,region,night:frame.calendar.night,weather:['fair','rain','thunder','snow'][frame.weather],
-    plots:s.journey.garden.plots,pens:s.ranch.pens,follower:s.ranch.follower,
+    plots:s.journey.garden.plots,hasSickle:s.items[6]>0n,pens:s.ranch.pens,follower:s.ranch.follower,
     project:design.project,cast:design.cast,art:design.art}
   if(world)world.update(options)
   else world=mountWorld($('world'),options,(action,detail)=>{

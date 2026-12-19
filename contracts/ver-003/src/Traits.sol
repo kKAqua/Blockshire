@@ -19,7 +19,8 @@ library Traits {
         WateringCan,
         Bucket,
         Hoe,
-        Hammer
+        Hammer,
+        Sickle
     }
     enum Effect {
         None,

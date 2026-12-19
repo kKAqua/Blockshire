@@ -38,11 +38,12 @@ contract OfficialInventoryTest is EconomyFixture {
         _stock(tools, Traits.Category.Bucket, 7003);
         _stock(tools, Traits.Category.Hoe, 7004);
         _stock(tools, Traits.Category.Hammer, 7005);
+        _stock(tools, Traits.Category.Sickle, 7006);
         assert(items.genesisMints() == 54 && items.genesisDesignsMinted() == 54);
-        assert(tools.genesisMints() == 6 && tools.genesisDesignsMinted() == 6);
+        assert(tools.genesisMints() == 7 && tools.genesisDesignsMinted() == 7);
         ctrl.mintStock(Traits.Category.Crop, 1, 4000);
         assert(items.issued(4000) == 2 && items.genesisDesignsMinted() == 54);
-        assert(seed.candidateCount() == 60);
+        assert(seed.candidateCount() == 61);
     }
 
     function testNoUnregisteredStockOrPrivateRecipient() public {

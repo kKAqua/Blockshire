@@ -176,7 +176,9 @@ async function sceneTest(id,hero=7,width=900,height=540){
   receive({source:{},origin:'null',data:{channel,type:'action',action:'well'}})
   assert.equal(events.length,2)
   const initial=frame
-  world.update({plots,pens,follower:{species:0}})
+  assert.equal(posted.state.hasSickle,false)
+  world.update({plots,pens,hasSickle:true,follower:{species:0}})
+  assert.equal(posted.state.hasSickle,true)
   assert.equal(frame,initial)
   assert.equal(posted.type,'update')
   assert.equal(posted.state.plots[8].locked,true)

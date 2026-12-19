@@ -1,5 +1,5 @@
 import {rainNow} from './clock.mjs'
-import {operation, vendors} from './tool-actions.mjs'
+import {operation, vendors} from './tool-actions.mjs?v=003rc2'
 
 const unit=10n**18n
 const money=value=>{
@@ -8,10 +8,10 @@ const money=value=>{
 }
 const bits=(n,mask)=>(Number(n)&mask)!==0
 const labels=['characters','houses','farms','pets','seeds','crops','livestock','animal products',
-  'fertilizer','items','feed','watering cans','buckets','hoes','hammers']
+  'fertilizer','items','feed','watering cans','buckets','hoes','hammers','sickles']
 const same=(a,b)=>String(a)===String(b)
 const matches=(t,u)=>t.day===u.day&&t.npcId===u.npcId
-const capacity=id=>id===7005?1n:id===7004?100n:1_000_000n
+const capacity=id=>id===7005?1n:id>=7004?100n:1_000_000n
 export function toolStatus(t){
   const max=capacity(t.id),left=max-t.wear
   if(t.id>=7004)return left+' / '+max+' durability'
@@ -22,6 +22,7 @@ export const purpose=id=>({
   7003:'Fill animal troughs with the bucket.',
   7004:'Unlock new plots. A single expansion can use more than one hoe.',
   7005:'Unlock one pen with three spots. The hammer breaks after one use.',
+  7006:'Harvest a living crop for 1 durability per plot. Clearing lost crops needs no tool.',
 })[id]
 const todayWatered=(t,day)=>t.progress>0n&&t.lastWaterDay===day
 

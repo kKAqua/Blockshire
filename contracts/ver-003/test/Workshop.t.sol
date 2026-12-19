@@ -42,11 +42,8 @@ abstract contract WorkshopFixture is EconomyFixture {
         vm.roll(vm.getBlockNumber() + n);
     }
 
-    // Isolated boundary tests use only the issuer as a fixture. Integration uses real harvests.
     function _stock(uint256 id, uint256 n) internal {
-        vm.startPrank(address(home));
-        items.issue(ALICE, id, n, items.mintRoute(id));
-        vm.stopPrank();
+        _grantStock(items, ALICE, id, n);
     }
 }
 
@@ -67,7 +64,7 @@ contract WaterTest is WorkshopFixture {
         }
         assert(tools.traits(7002).wellCostBps == 1000 && tools.traits(7003).wellCostBps == 2000);
         assert(tools.traits(7002).usesPerFill == 3 && tools.traits(7003).usesPerFill == 1);
-        for (uint256 i = 7000; i < 7006; ++i) {
+        for (uint256 i = 7000; i < 7007; ++i) {
             assert(tools.traits(i).generation == 1);
         }
         vm.expectRevert();
@@ -208,7 +205,7 @@ contract WaterTest is WorkshopFixture {
 contract SupplyTest is WorkshopFixture {
     function testOfficialStockCannotBypassCategoryOrPlayerIssuanceRoutes() public {
         _open();
-        for (uint8 i = 4; i <= uint8(Traits.Category.Hammer); ++i) {
+        for (uint8 i = 4; i <= uint8(Traits.Category.Sickle); ++i) {
             if (i == uint8(Traits.Category.Fertilizer)) continue;
             vm.expectRevert();
             ctrl.mintStock(Traits.Category(i), 1, 7000);
@@ -331,7 +328,7 @@ contract InventoryIntegrationTest is WorkshopFixture {
         reg.setGeneration(ITEM, 2);
         reg.setDesignCapacity(ITEM, 1);
         uint256 design = reg.registerItem(2);
-        assert(design == 7006 && tools.mintRoute(design) == Inventory.Route.LaterItem);
+        assert(design == 7007 && tools.mintRoute(design) == Inventory.Route.LaterItem);
         TriggerRegistry.Rules memory rules;
         rules.inventory = address(items);
         rules.item = 7002;

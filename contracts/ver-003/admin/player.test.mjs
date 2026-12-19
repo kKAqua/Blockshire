@@ -7,10 +7,11 @@ const addresses = Object.fromEntries(nameList.map((name,i)=>[name, '0x'+String(i
 const abi = Object.fromEntries(nameList.map(name=>[name,[]]))
 
 test('player manifest rejects unknown chains, incomplete wiring and duplicate addresses',()=>{
-  const m = {schema:1,profile:'sepolia',chainId:84532,speed:10,tag:'ver-003-rc1',addresses,codeHashes:{},
+  const m = {schema:1,profile:'sepolia',chainId:84532,speed:10,tag:'ver-003-rc2',addresses,codeHashes:{},
     receipts:[{action:'Genesis',hash:'0x10'}]}
   validateManifest(m,abi)
   validateManifest({...m,profile:'local',chainId:31337},abi)
+  assert.throws(()=>validateManifest({...m,tag:'ver-003-rc1'},abi))
   assert.throws(()=>validateManifest({...m,chainId:1},abi))
   assert.throws(()=>validateManifest({...m,profile:'local'},abi))
   assert.throws(()=>validateManifest({...m,receipts:[]},abi))
@@ -23,11 +24,13 @@ test('the tool selector filters inactive vendors and checks category and buy act
   const all=[seller,{...seller,id:8n,enabled:false},{...seller,id:9n,actions:6n}]
   assert.deepEqual(vendors(all,7002),[seller])
   assert.deepEqual(vendors(all,7003),[])
-  const workshop = {...seller,categories:0x7f00n}
-  for (const id of [7002,7003,7004,7005]) assert.deepEqual(vendors([workshop],id),[workshop])
+  const workshop = {...seller,categories:0xff00n}
+  for (const id of [7002,7003,7004,7005,7006]) assert.deepEqual(vendors([workshop],id),[workshop])
   assert.deepEqual(vendors([{...seller,categories:1<<13}],7005),[])
   assert.throws(()=>vendors(all,7000))
-  assert.throws(()=>vendors(all,7006))
+  assert.deepEqual(vendors([{...seller,categories:0x7f00}],7006),[])
+  assert.deepEqual(vendors([{...seller,categories:0x8000}],7006).map(n=>n.id),[seller.id])
+  assert.throws(()=>vendors(all,7007))
 })
 
 test('transactions pin the job day, exact approval, tool provider, price and quote version',()=>{
@@ -37,6 +40,9 @@ test('transactions pin the job day, exact approval, tool provider, price and quo
   assert.deepEqual(operation('claim',t,4n).args,[4n,7002])
   assert.deepEqual(operation('approve',t,4n,addresses),{target:'Seed',method:'approve',args:[addresses.Workshop,t.price]})
   assert.deepEqual(operation('buy',t,4n),{target:'Workshop',method:'buyToolAt',args:[4n,7002,t.price,17n]})
+  const sickle={...t,id:7006,price:20n*10n**18n}
+  assert.deepEqual(operation('claim',sickle,2n).args,[2n,7006])
+  assert.deepEqual(operation('buy',sickle,2n).args,[2n,7006,sickle.price,17n])
   assert.throws(()=>operation('transfer',t,4n))
   assert.throws(()=>operation('approve',{...t,price:0n},4n,addresses))
   assert.throws(()=>operation('buy',{...t,id:7000},4n))
@@ -65,7 +71,7 @@ test('removed providers disappear from offers while accepted tasks and live hold
   assert.equal(state.jobs,true)
   assert.equal(state.available,9n)
   assert.deepEqual(state.tasks.map(t=>t.progress),[2n,8n])
-  assert.deepEqual(state.tools.map(t=>t.id),[7002,7003,7004,7005])
+  assert.deepEqual(state.tools.map(t=>t.id),[7002,7003,7004,7005,7006])
   assert.equal(state.tools[0].version,4n)
   let header=0
   await assert.rejects(readBoard(c,addresses,'player',{...rpc,getBlock:()=>({hash:++header})}),/chain changed/)

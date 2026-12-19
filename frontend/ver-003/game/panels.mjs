@@ -1,12 +1,12 @@
 import {formatEther} from '../ethers.min.js'
-import {renderMarket} from './market.mjs'
+import {renderMarket} from './market.mjs?v=003rc2'
 import {renderRanch} from './ranch.mjs?v=studio3'
 import {renderAtlas} from './atlas.mjs?v=studio3'
 import {renderAlbum} from './album.mjs?v=studio3'
 import {renderForecast} from './forecast.mjs?v=studio3'
-import {renderField,renderFertilizer,cycleCareEnabled} from './field.mjs?v=care2'
-import {renderErrands,toolStatus,purpose} from './errands.mjs?v=care2'
-import {equipOp} from './draw/pools.mjs?v=studio3'
+import {renderField,renderFertilizer,cycleCareEnabled} from './field.mjs?v=003rc2'
+import {renderErrands,toolStatus,purpose} from './errands.mjs?v=003rc2'
+import {equipOp} from './draw/pools.mjs?v=003rc2'
 
 export function node(host,tag,value,cls){
   const el=document.createElement(tag)
@@ -79,14 +79,14 @@ function bag(host,{state:s,rows,open,perform,performMany}){
   stock('Farm',s.goods,5000,6000)
   stock('Items',s.items,7000)
   for(const p of s.ranch.pets)tile(supplies,find(rows,'Wildlife',p.species),'#'+p.id)
-  if(!supplies.childElementCount)node(host,'p','Visit the Workshop in the Market to claim your watering can, bucket, hoe and hammer.','muted')
+  if(!supplies.childElementCount)node(host,'p','Visit the Workshop in the Market to claim your watering can, bucket, hoe, hammer and sickle.','muted')
 }
 function help(host,{open,state:s,c}){
   const sections=[
     ['Arrive in BlockShire','Connect a wallet on Base Sepolia. Keep a little test ETH for network fees. Your first visit costs 1 test USDC or USDT and grants 1,000 SEED. The game can collect your test token as part of activation.'],
     ['Open your packs','Draw once each for a character, house and farm. Wait for the results, open the packs and equip all three to enter. Use the BlockShire menu on the pack screen to trade for missing cards.'],
     ['Explore','Click or tap to walk. Use WASD or arrow keys to move, Shift to run and E to interact. Follow the path to the Market. B opens your bag and T shows your tasks. Choose Collection to inspect any card. Open Map and select a landmark to travel.'],
-    ['Grow your first crop','Plant a seed on an empty plot. Visit the Workshop in the Market for a watering can, fill it at your farm well, then return to the plot to water it. The first manual watering adds 10% growth before bonuses. Apply fertilizer from your bag. Harvest on the plot when it’s ready.'],
+    ['Grow your first crop','Plant a seed on an empty plot. Visit the Workshop in the Market for a watering can, fill it at your farm well, then return to the plot to water it. The first manual watering adds 10% growth before bonuses. Apply fertilizer from your bag. Claim a sickle at the Workshop before harvesting. A successful harvest uses 1 of 100 durability per plot. Clearing a lost crop needs no tool.'],
     ['Expand your farm','You start with one plot and no pens. Select a locked plot or pen to see its price. Unlock plots in order with SEED and hoe durability, up to nine plots. Unlock up to three pens with SEED and a new hammer each time. Claim each tool once at the Workshop.'],
     ['Raise livestock','Each pen holds three animals of one breed. Buy an animal for your bag, then move it into a pen. Fill a bucket at the farm well and bring it to the trough. Feed on time and collect the produce. Hunger starts after two production cycles. Three cycles without food are fatal.'],
     ['Meet the townsfolk','Visit the Tavern, Workshop and produce stall for daily requests. You can hold up to five tasks. Return with the requested goods or finish a watering streak before it expires.'],

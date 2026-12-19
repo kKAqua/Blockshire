@@ -14,10 +14,11 @@ const tools = {
   7002:{name:'Watering Can', nameZh:'水壶', path:'game-v1/items/tools/watering-can.png'},
   7003:{name:'Bucket', nameZh:'水桶', path:'qa-002/nft/icons/7003.png'},
   7004:{name:'Hoe', nameZh:'锄头', path:'ver-003/nft/icons/7004.svg'},
-  7005:{name:'Hammer', nameZh:'锤子', path:'ver-003/nft/icons/7005.svg'}
+  7005:{name:'Hammer', nameZh:'锤子', path:'ver-003/nft/icons/7005.svg'},
+  7006:{name:'Sickle', nameZh:'镰刀', path:'ver-003/nft/icons/7006.svg'}
 }
 const routes = ['Seed shop','Harvest','Animal purchase or live return','Collect','Craft','Tool claim','Later item']
-const categories = ['Character','House','Farm','Pet','Seed','Crop','Livestock','Product','Fertilizer','Item','Feed','Watering can','Bucket','Hoe','Hammer']
+const categories = ['Character','House','Farm','Pet','Seed','Crop','Livestock','Product','Fertilizer','Item','Feed','Watering can','Bucket','Hoe','Hammer','Sickle']
 const effects = ['None','Growth','First watering','Fertilizing','Coastal growth','Taming','Pet amplifier','Fertilizer credit','Feed credit',...specialNames]
 const conditions = [
   'No active bonus',
@@ -42,7 +43,7 @@ export async function catalog(c,addresses,artDir,out) {
   const types = {
     GenesisCharacters:range(13), Houses:range(3), Farms:range(3),
     Farm:[...range(16).flatMap(i=>[3000+i,4000+i]),...range(11).flatMap(i=>[5000+i,6000+i])].sort((a,b)=>a-b),
-    Items:[7000,7001,7002,7003,7004,7005],
+    Items:[7000,7001,7002,7003,7004,7005,7006],
     Wildlife:range(15).map(i=>i+1)
   }
   for (const [collection,ids] of Object.entries(types)) {
@@ -85,7 +86,7 @@ export async function catalog(c,addresses,artDir,out) {
           assert.equal(value(name) ?? 0,Number(t[field]))
           if(t[field]) resources.push([name,t[field]])
         }
-        if (id===7004 || id===7005) assert.equal(value('Durability'),id===7004 ? 100 : 1)
+        if (id>=7004 && id<=7006) assert.equal(value('Durability'),id===7005 ? 1 : 100)
         assert.equal(value('Generation'),t.generationLabel)
         assert.equal(value('Generation ID'),Number(gen))
         assert.equal(value('Design ID'),String(t.typeId))
@@ -129,11 +130,16 @@ export async function catalog(c,addresses,artDir,out) {
       add('Condition',pet ? 'Added to crop growth rate while held' : id===7002 ? 'Fill at well before watering plots' :
         id===7003 ? 'Fill at well before topping up one pen' :
         id===7004 ? 'Expand one plot with SEED and 5 to 55 durability' :
-        id===7005 ? 'Unlock one 3-slot pen with SEED and one hammer' : effect>=9?talentConditions[effect-3]:conditions[effect])
-      if (id>=7002 && id<=7005) {
+        id===7005 ? 'Unlock one 3-slot pen with SEED and one hammer' :
+        id===7006 ? 'Harvest mature crops' : effect>=9?talentConditions[effect-3]:conditions[effect])
+      if (id>=7002 && id<=7006) {
         add('Durability',id===7005 ? 1 : 100)
         add('At zero durability','Burned')
         add('Free claims per wallet',1)
+        if (id===7006) {
+          add('Wear per harvested plot',1)
+          add('Clear dead crops','No tool required')
+        }
       }
       if (category==='Seed' || category==='Livestock') {
         const seed = category==='Seed'
@@ -171,7 +177,7 @@ export async function catalog(c,addresses,artDir,out) {
       records.push({collection,id,category,standard,attributes,bonuses,path:'metadata/'+collection+'/'+file+'.json'})
     }
   }
-  assert.equal(new Set(records.map(r=>r.path)).size,94)
+  assert.equal(new Set(records.map(r=>r.path)).size,95)
   if (!artDir) {
     assert.ok(!out,'Set BLOCKSHIRE_ART to repo from contracts/ver-003')
     return records
@@ -182,7 +188,7 @@ export async function catalog(c,addresses,artDir,out) {
   const images = {...legacy.runtime,...legacy.extras}
   const studio = json(local('qa-002/nft/index.json'))
   const files = new Map()
-  const index = {round:'Ver. 003',generation:1,artRevision,toolArtRevision,entries:[]}
+  const index = {round:'Ver. 003',release:'ver-003-rc2',generation:1,artRevision,toolArtRevision,entries:[]}
   for (const {collection,id,category,standard,attributes,bonuses,path} of records) {
     const kind = {GenesisCharacters:'character',Houses:'house',Farms:'farm',Wildlife:'pet',Farm:'item',Items:'item'}[collection]
     if(kind==='character'){
@@ -204,13 +210,13 @@ export async function catalog(c,addresses,artDir,out) {
     const imagePath = extra ? extra.path : (kind==='item'||kind==='pet') ? 'game-v1/'+images[entry.image].path
       : 'qa-002/'+art[kind+'s'].find(e=>e.id===artId).portrait
     assert.match(imagePath,/^[a-z0-9_/-]+\.(webp|png|svg)$/i)
-    const expansion = id===7004 || id===7005
-    const image = 'https://raw.githubusercontent.com/kKAqua/Blockshire/' + (expansion
+    const localIcon = id>=7004 && id<=7006
+    const image = 'https://raw.githubusercontent.com/kKAqua/Blockshire/' + (localIcon
       ? candidate+'/'+assetPath(imagePath) : (extra?toolArtRevision:artRevision)+'/art/'+imagePath)
     const description = name===nameZh ? 'BlockShire · Genesis · '+name : 'BlockShire · '+name+' · '+nameZh
     const doc={name,description,image,attributes}
     files.set(path,bytes(bonuses ? withTalents(doc,bonuses,kind==='pet') : doc))
-    index.entries.push({collection,standard,...(kind==='pet'?{species:id}:{tokenId:id}),category,name,nameZh,path,imagePath,...(extra ? {artRevision:expansion ? candidate : toolArtRevision} : {})})
+    index.entries.push({collection,standard,...(kind==='pet'?{species:id}:{tokenId:id}),category,name,nameZh,path,imagePath,...(extra ? {artRevision:localIcon ? candidate : toolArtRevision} : {})})
   }
   index.characterArtRevision=studio.characterArtRevision
   files.set('index.json',bytes(index))

@@ -1,5 +1,5 @@
 import { allFields, flatten, specialRow, tagNames } from '../scripts/talents.mjs'
-import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates } from './model.mjs?v=v3rc1'
+import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates } from './model.mjs?v=v3rc2'
 
 export const labels = ['热带', '花卉', '寒带']
 export const tagText = (mask) => tagNames(mask, labels) || '无标签'
@@ -23,7 +23,7 @@ export const hints = [
   '仅寒带标签，与农场气候无关。',
 ]
 export const sections = [
-  ['道具', [8, 10, 11, 12, 13, 14]],
+  ['道具', [8, 10, 11, 12, 13, 14, 15]],
   ['角色', [0]],
   ['房屋', [1]],
   ['农场', [2]],
@@ -239,6 +239,16 @@ export function mechanics(s, r) {
         ['每级消耗', hoe ? '5 / 10 / 15 / 20 / 25 / 30 / 40 / 55 点耐久，可跨把扣减' : '1 把锤子'],
         ['工具耐久', '开拓不受减损天赋影响，耐久耗尽即销毁'],
         ['获取方式', '激活后每种可免费领取 1 次。加工铺新购按官方售价 ' + units(r.price.sale) + ' SEED / 件'],
+      ],
+    }
+  }
+  if (r.c === 15) {
+    return {
+      value: '收获作物 · 100 点耐久',
+      facts: [
+        ['收获消耗', '每收获一格扣 1 点耐久，与收获数量无关。耐久耗尽即销毁'],
+        ['死亡作物', '清理枯死或死亡的作物无需镰刀，不扣耐久'],
+        ['获取方式', '激活后可免费领取 1 次。加工铺新购按官方售价 ' + units(r.price.sale) + ' SEED / 件'],
       ],
     }
   }

@@ -1,8 +1,8 @@
-# BlockShire Admin · Ver. 003 RC1 独立管理后台
+# BlockShire Admin · Ver. 003 RC2 独立管理后台
 
 [中文白皮书](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#admin-dashboard) · [English guide](#english) · [轮次与签名包](../ROUNDS.md) · [动态天赋](../../ver-002/TALENTS.md) · [世代与商城](../../ver-002/GENERATIONS.md)
 
-后台是独立静态站点。打开页面默认进入沙盒，使用 94 款 Genesis 配置和演示余额。刷新后未保存的修改会丢失。选择「Genesis 配置 → 保存到部署页」可单独保存本机的 Ver. 003 方案，在部署页载入后需再次核对摘要。已部署游戏继续直接运行在链上，关闭后台不会中断游戏。
+后台是独立静态站点。打开页面默认进入沙盒，使用 95 款 Genesis 配置和演示余额。刷新后未保存的修改会丢失。选择「Genesis 配置 → 保存到部署页」可单独保存本机的 Ver. 003 RC2 方案，在部署页载入后需再次核对摘要。已部署游戏继续直接运行在链上，关闭后台不会中断游戏。
 
 ## Base Sepolia 候选部署
 
@@ -10,7 +10,7 @@ Ver. 003 使用独立的合约地址、部署记录和站点目录。Ver. 002 �
 
 1. 在测试钱包中选择 Base Sepolia（84532）与测试部署账户。该账户将是初始管理员。核对 Genesis 配置、摘要、测试 ETH 预算和单次上限。公开测试部署使用 10×，900 游戏刻约 3 分钟，UTC 预算与实际区块等待不加速。
 2. 预检后共执行 17 个操作。支持原子批量的钱包可将 4 组合并为 4 次请求，完整部署从 17 次降至 11 次请求。钱包实际提示次数由客户端决定。每个操作都要核验结果。
-3. 中断后导入进度，由同一账户核对已完成步骤和链上回执。待确认的请求请先查结果，避免重复提交。完成后保存部署清单与 ABI。后台只接受标签为 `ver-003-rc1` 的完整部署，逐笔核对部署步骤，批次内只允许整组共用同一笔交易和区块。
+3. 中断后导入进度，由同一账户核对已完成步骤和链上回执。待确认的请求请先查结果，避免重复提交。完成后保存部署清单与 ABI。后台只接受标签为 `ver-003-rc2` 的完整部署，逐笔核对部署步骤，批次内只允许整组共用同一笔交易和区块。
 4. 用「连接钱包」导入完成的部署清单。核验代码、合约关系和配置摘要后，再绑定玩家客户端并发布至独立目录。已发布站点可用「使用已发布轮次」加载站点的公开清单。普通玩家只需在游戏中连接钱包。
 
 ### 构建公开测试入口
@@ -28,11 +28,11 @@ node scripts/public-kit.mjs deployments/admin/deploy
 
 ## Genesis 机制预设
 
-打开「机制预设」即可查看六个系列的 94 款 NFT。默认先展示肥料、饲料、水壶、水桶、锄头和锤子的效果、获取方式和使用限制。「建议值」页列出3 款房屋和 3 款农场。卡片上的进度示例按单件计算。实际装配时同类加成先相加，再作用于基础值。
+打开「机制预设」即可查看六个系列的 95 款 NFT。默认先展示肥料、饲料、水壶、水桶、锄头、锤子和镰刀的效果、获取方式和使用限制。「建议值」页列出3 款房屋和 3 款农场。卡片上的进度示例按单件计算。实际装配时同类加成先相加，再作用于基础值。
 
 - [后台建议配置](../config/genesis.dashboard.json)是沙盒和部署草稿的默认值。13 位角色均使用原定天赋，另给房屋和农场提供六项建议值。
 - [原始示例](../config/genesis.example.json)将房屋和农场的天赋留空，13 位角色和作物标签与建议版一致，供原测试、素材快照和本地命令行默认配置使用。可在「Genesis 配置」切换预设并试用。
-- 工具箱的定稿图片可复用。后台仅读取同浏览器的 `admin:ver-003` 草稿，不覆盖旧版草稿。尚未保存对应草稿时可用 JSON 导入。「导出建议配置」下载完整预设。「Genesis 配置 → 导出配置」保存当前部署草稿。天赋管理里的单项操作仅修改当前沙盒或选定轮次，不覆盖部署草稿。
+- 工具箱的定稿图片可复用。Ver. 003 RC2 的本地草稿和完成部署记录分别保存于 `blockshire:ver-003-rc2:draft:v1` 和 `blockshire:ver-003-rc2:completed:v1`。载入草稿优先读取本地摘要，缺失时仅检查工具箱的 `admin:ver-003-rc2`。RC1 数据独立保留。尚未保存对应草稿时可用 JSON 导入。「导出建议配置」下载完整预设。「Genesis 配置 → 导出配置」保存当前部署草稿。天赋管理里的单项操作仅修改当前沙盒或选定轮次，不覆盖部署草稿。
 - 将 BLOCKSHIRE_GENESIS 指向 config/genesis.dashboard.json 即可把整套建议值用于新轮次。已部署的轮次始终使用各自链上的配置。公开铸造、商城报价、回购开关、发行额度和合法来源没有因加载预设而改变。
 
 「Genesis 配置」中可为 34 款角色、房屋、农场和宠物编辑条件天赋，在种子页选择作物标签。后代先登记款式，在「天赋管理」增删单项，再开放铸造。支持已发行资产、跨代种族继承与单款覆盖。使用本版本的部署清单及 ABI，旧草稿需补齐 special 和 cropTags。参见[效果 ID、时点与限制](../../ver-002/TALENTS.md)。
@@ -61,7 +61,7 @@ npm run admin:serve
 
 访问 [本地后台](http://127.0.0.1:18766/)。构建只写入 `deployments/admin`，部署完成后包含核验过的公开清单和 ABI，不含钱包密钥或签名。部署静态站点时只发布这个子目录。不要公开整个 deployments 目录。
 
-构建按[路径映射](../../../scripts/asset-paths-v3.mjs)引用[94 款素材目录](catalog.json)。复用定稿的角色、动图和场景，单独加载 Ver. 003 的 [NFT 元数据](../../../nft/ver-003/index.json)与两张新增图标。每个激活钱包可在加工铺免费领取水壶、水桶、锄头、锤子各一件。官方补购初始价分别为 20、20、120、80 SEED。
+构建按[路径映射](../../../scripts/asset-paths-v3.mjs)引用[95 款素材目录](catalog.json)。复用定稿的角色、动图和场景，单独加载 Ver. 003 的 [NFT 元数据](../../../nft/ver-003/index.json)与三张工具图标。每个激活钱包可在加工铺免费领取水壶、水桶、锄头、锤子、镰刀各一件。官方补购初始价分别为 20、20、120、80、20 SEED。镰刀有 100 点耐久，每收获一格扣 1 点。清理死亡作物不需要镰刀。
 
 起始农田 1 格，释放第 2 至第 9 格依次消耗 550、900、1,400、2,100、3,000、4,200、5,600、7,500 SEED 与 5、10、15、20、25、30、40、55 点锄头耐久。每把锄头 100 点，可跨把扣减。牧场起始 0 栏，依次消耗 350、1,200、3,200 SEED 和各一把锤子，每栏开放 3 个槽位。雨天及雷雨天自动浇水、补满蓄水槽，仍需按当地基础周期喂食。
 
@@ -69,8 +69,8 @@ npm run admin:serve
 
 1. 在「Genesis 配置」调整角色、房屋、农场、宠物、作物、动物和工具。天赋用基点表示，100 基点为 1%。导入时校验字段、定长数组、整数范围、生产周期和水量。沙盒试用会重置模拟记录。
 2. 导出 genesis.json，并记录页面上的配置摘要。它等于 Solidity 的 `keccak256(abi.encode(plan))`。用 [部署流程](../ROUNDS.md#按指定地址制作本地签名包) 创建独立新轮次，制作签名包前把环境变量 `BLOCKSHIRE_GENESIS` 设为此文件路径。部署钱包在准备和确认两个步骤锁定初值。定稿后，后台只能复制配置用于下一轮。
-3. 本地联调可先启动 `npm run chain`。在另一终端使用 `BLOCKSHIRE_GENESIS=/path/to/genesis.json npm run round -- deploy local ver-003-rc1`，并选用该轮的 `deployments/31337/ver-003-rc1/manifest.json`。本地测试请使用独立输出目录。
-4. 用支持 EIP-6963 或注入钱包的浏览器打开后台，选择「连接钱包」。从独立可信的部署记录核对链、轮次、合约地址与摘要。导入完成部署的 manifest.json。进度文件、旧版 Ver. 002 和 Ver. 001 不兼容。仅支持 Anvil 31337 和 Base Sepolia 84532。
+3. 本地联调可先启动 `npm run chain`。在另一终端使用 `BLOCKSHIRE_GENESIS=/path/to/genesis.json npm run round -- deploy local ver-003-rc2`，并选用该轮的 `deployments/31337/ver-003-rc2/manifest.json`。本地测试请使用独立输出目录。
+4. 用支持 EIP-6963 或注入钱包的浏览器打开后台，选择「连接钱包」。从独立可信的部署记录核对链、轮次、合约地址与摘要。导入完成部署的 manifest.json。仅接受 RC2 的完整部署清单。RC1 的进度、部署和本地草稿均单独保留，不自动载入。仅支持 Anvil 31337 和 Base Sepolia 84532。
 5. 查看区块号和权限。链上模式按区块读取状态，从创建收据开始索引本轮事件，长历史需要支持历史状态及日志查询的 RPC。按「刷新」重新同步。若换账户、切链或断开钱包，页面退出链上模式。
 
 ## 玩家任务板
@@ -124,6 +124,6 @@ forge build --sizes
 
 The separate console starts in a disposable sandbox. The default [dashboard plan](../config/genesis.dashboard.json) shares all 13 original character talents and crop tags with the [base plan](../config/genesis.example.json). The six additional presets affect houses and farms. Configure conditional effects for later designs after registration and before opening public minting. From `contracts/ver-003` run the three installation and serving commands above. Only publish the generated deployments/admin directory. By default, the build resolves assets from the current repository. Set `BLOCKSHIRE_ART` to use an alternate checkout.
 
-Review the Genesis draft, export genesis.json and pass it to the existing deployment kit through BLOCKSHIRE_GENESIS. Use the completed manifest from a trusted new Ver. 003 RC1 round. The console checks chain ID, deployed code hashes, contract links and the finalized Genesis digest before indexing events. It supports local Anvil and Base Sepolia. No private key is needed.
+Review the Genesis draft, export genesis.json and pass it to the existing deployment kit through BLOCKSHIRE_GENESIS. Use the completed manifest from a trusted new Ver. 003 RC2 round. The console checks chain ID, deployed code hashes, contract links and the finalized Genesis digest before indexing events. It supports local Anvil and Base Sepolia. No private key is needed.
 
 The Homestead owner manages issuance, talents, stock, recipe vaults and prices. The Genesis owner manages activation and display directories. The Treasury owner controls withdrawals from the main vault. Every write is simulated, reviewed and signed individually. Checked methods enforce the supplied version or prior value on chain. Earlier setters can still change between preflight and inclusion. JSON exports are display snapshots and require separate publication. Existing deployments keep their original interfaces.

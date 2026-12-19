@@ -85,8 +85,8 @@ abstract contract Tavern is ReentrancyGuard {
     /// Other weights account for production time, input costs and habitat restrictions.
     function _difficulty(address asset, uint256 id, bool tools) private view returns (uint16) {
         if (tools) {
-            if (id <= 7005) {
-                uint16[6] memory station = [uint16(8), 6, 15, 24, 24, 16];
+            if (id <= 7006) {
+                uint16[7] memory station = [uint16(8), 6, 15, 24, 24, 16, 4];
                 return station[id - 7000];
             }
             uint32 gen = ITavernRound(issuer).assetTraits(asset, id).generation;

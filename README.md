@@ -13,11 +13,11 @@
 | Ver. 001 | 原版游戏和部署记录保留 | [合约](contracts/ver-001/) · [部署记录](deployments/84532/qa-001/) · [ABI](deployments/84532/qa-001/abi.json) |
 | Ver. 002 RC1 | Base Sepolia · 1× 已部署，21 笔交易已确认 | [部署记录](deployments/84532/qa-002/) · [合约](contracts/ver-002/) · [NPC、工具与委托](contracts/ver-002/RC1.zh-CN.md) · [配置](contracts/ver-002/config/) |
 
-### Ver. 003 RC1 · 独立候选版
+### Ver. 003 RC2 · 独立候选版
 
-[游戏规则](docs/ver-003/) · [农牧测算](docs/ver-003/ECONOMY.zh-CN.md) · [合约](contracts/ver-003/) · [玩家客户端](frontend/ver-003/) · [94 款 NFT](nft/ver-003/) · [测试部署页](https://kkaqua.github.io/Blockshire/ver-003/deploy/)
+[游戏规则](docs/ver-003/) · [农牧测算](docs/ver-003/ECONOMY.zh-CN.md) · [合约](contracts/ver-003/) · [玩家客户端](frontend/ver-003/) · [95 款 NFT](nft/ver-003/) · [测试部署页](https://kkaqua.github.io/Blockshire/ver-003/deploy/)
 
-默认 10×，约 3 分钟为一个游戏日。从一块地起步，使用锄头和锤子逐步解锁九块地与三栏牧场。新合约部署和绑定前，玩家继续使用 Ver. 002。
+默认 10×，约 3 分钟为一个游戏日。从一块地起步，使用锄头和锤子逐步解锁九块地与三栏牧场。收获作物需要镰刀，首次可在加工铺免费领取。新合约部署和绑定前，玩家继续使用 Ver. 002。
 
 ### Ver. 002 实测
 

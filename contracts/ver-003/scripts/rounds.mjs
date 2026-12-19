@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { hexlify, parseEther, randomBytes } from 'ethers'
-import { chains, files, genesisInput, check, network, deployContracts, verifyLive, roundSpeed, fundingPlan } from './deploy-core.mjs'
+import { checkDeploymentTag, chains, files, genesisInput, check, network, deployContracts, verifyLive, roundSpeed, fundingPlan } from './deploy-core.mjs'
 export { chains, network }
 export function catalog(local) {
   const names = { ...files, Wrapper: local ? 'LocalWrapper' : 'IVRFV2PlusWrapper' }
@@ -49,6 +49,7 @@ export async function selectRound(provider, profile, tag, activate, root) {
 }
 
 export async function deployRound(signer, profile, tag, options = {}) {
+  checkDeploymentTag(tag)
   const provider = signer.provider
   const path = directory(profile, tag, options.root)
   const local = profile === 'local'

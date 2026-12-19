@@ -41,7 +41,7 @@ contract NpcBoard is ReentrancyGuard {
 
     uint256 public constant MAX_ACTIVE = 5;
     uint256 public constant TASK_DAYS = 7;
-    uint16 private constant ITEMS = 0x7f00; // Fertilizer, Item, Feed, WateringCan, Bucket, Hoe, Hammer
+    uint16 private constant ITEMS = 0xff00; // Fertilizer, Item, Feed, WateringCan, Bucket, Hoe, Hammer, Sickle
     uint16 private constant PRODUCT = uint16(1) << uint8(Traits.Category.Product);
     uint16 private constant CROP = uint16(1) << uint8(Traits.Category.Crop);
 
@@ -153,7 +153,7 @@ contract NpcBoard is ReentrancyGuard {
     function _write(uint256 id, Npc memory npc) private {
         if (
             bytes(npc.name).length == 0 || bytes(npc.name).length > 96 || bytes(npc.art).length > 512
-                || npc.categories > 0x7fff || npc.actions > 7
+                || npc.actions > 7
         ) revert InvalidNpc();
         npcs[id] = npc;
         emit NpcChanged(id, npc.name, npc.art, npc.categories, npc.actions, npc.enabled);

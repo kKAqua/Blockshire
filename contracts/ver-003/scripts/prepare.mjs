@@ -72,7 +72,7 @@ export async function prepare(provider, profile, tag, root) {
     await send(home.equip(kind,(await game.draws(id)).tokenId))
   }
   const craft=at('Workshop'), ranch=at('Wildlife'), seed=at('Seed')
-  for(const id of [7002,7003,7004,7005]) await send(craft.claimTool(id))
+  for(const id of [7002,7003,7004,7005,7006]) await send(craft.claimTool(id))
   const [land]=await craft.expansionCost(false,1)
   const [pen]=await craft.expansionCost(true,0)
   await send(seed.approve(a.Workshop,land+pen))

@@ -1,12 +1,14 @@
-# BlockShire · Ver. 003 RC1 部署与复核
+# BlockShire · Ver. 003 RC2 部署与复核
 
 [合约说明](README.md) · [后台配置](config/genesis.dashboard.json) · [部署执行器](scripts/deploy-core.mjs) · [English](#english)
 
-本版重新创建合约、代币、市场和随机数适配器。Ver. 002 的资产、授权、进度与挂单留在旧合约中。保留旧清单与 ABI，切换前端不会停止旧合约运行。
+**已开始部署 RC1 的账户请使用 [RC1 续部署页](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc1/deploy/)**。使用原账户和原始进度，先核对已有交易，勿在 RC2 重发。RC1 的版本标识为 `ver-003-rc1`，它的部署记录和 ABI 不适用于 RC2。
+
+[RC2 部署页](https://kkaqua.github.io/Blockshire/ver-003/deploy/)会重新创建合约、代币、市场和随机数适配器。Ver. 002 和 RC1 的资产、授权、进度与挂单留在旧合约中。保留旧清单与 ABI，切换前端不会停止旧合约运行。
 
 ## Base Sepolia 测试部署
 
-公开部署包固定使用链 ID `84532`、版本标识 `ver-003-rc1` 和 10× 时钟。游戏日由 900 个游戏刻度组成，每天约 180 秒。区块确认、随机数回调和按 UTC 计算的日预算沿用真实时间。游戏刻度与链上区块高度分开显示。
+公开部署包固定使用链 ID `84532`、版本标识 `ver-003-rc2` 和 10× 时钟。游戏日由 900 个游戏刻度组成，每天约 180 秒。区块确认、随机数回调和按 UTC 计算的日预算沿用真实时间。游戏刻度与链上区块高度分开显示。
 
 1. 使用能直接创建合约的测试账户，核对地址、网络、配置摘要和费用。该账户拥有初始管理权限。页面只连接钱包。请勿将助记词、私钥或加密钱包文件交给网页。
 2. 浏览器预检检查随机数服务、账户余额和报价。默认测试预算为 0.0039 测试 ETH，单次请求上限为 0.0001。按上限可覆盖 39 次创世请求。宠物等额外请求需另留预算。部署 Gas、L1 数据费另计。
@@ -26,6 +28,10 @@
 | 合计 | 35 个验收地址，17 条效果记录 | 17 | 11 |
 
 [Launch.sol](src/Launch.sol) 将两种模拟币并入工厂创建，将时钟和委托板并入市场创建。七笔创建均由部署账户直接发出。四组原子调用要求每组只有一个成功的交易哈希。每个效果分别验证对应事件和链上状态，同组仅首条记录计入实际 Gas。
+
+## 收获与镰刀
+
+RC2 的创世目录共 95 款。加工铺提供水壶、水桶、锄头、锤子及镰刀，五种工具每个账户各可免费领取一次。镰刀是道具 NFT `7006`，类别 `15`。一把新镰刀有 100 点耐久。每收获一块存活作物消耗 1 点，清理死亡作物无需镰刀。转移镰刀后不会重置免费领取资格。加工铺补购起价 20 SEED，以交易前的链上报价为准。
 
 ## 恢复中断的部署
 
@@ -50,15 +56,15 @@ npm run chain
 
 ```sh
 npm run round -- check local
-npm run round -- deploy local ver-003-rc1
-npm run round -- prepare local ver-003-rc1
-npm run round -- verify local ver-003-rc1
+npm run round -- deploy local ver-003-rc2
+npm run round -- prepare local ver-003-rc2
+npm run round -- verify local ver-003-rc2
 npm run round -- list local
-npm run round -- use local ver-003-rc1
+npm run round -- use local ver-003-rc2
 npm run test:rounds
 ```
 
-本地模拟 Wrapper 多一次创建，合计 18 笔。`prepare` 仅适用于全新的本地环境，使用第二和第三个模拟钱包作农户与买家。默认农户先开拓第二块地，种植四份小麦种子，建设首栏，购入一只鸡并完成两次生产。最终保留一块待收割地、一块已浇水施肥的地和三份在售小麦，每份挂价 6 SEED。农户剩余 35 SEED，买家持有 1,000 SEED。该脚本推进整条本地链的时间。
+本地模拟 Wrapper 多一次创建，合计 18 笔。`prepare` 仅适用于全新的本地环境，使用第二和第三个模拟钱包作农户与买家。默认农户在加工铺领齐五种工具，再开拓第二块地，种植四份小麦种子，建设首栏，购入一只鸡并完成两次生产。最终保留一块待收割地、一块已浇水施肥的地和三份在售小麦，每份挂价 6 SEED。镰刀剩余 98 点耐久，农户剩余 35 SEED，买家持有 1,000 SEED。该脚本推进整条本地链的时间。
 
 `verify` 只读复核。`use` 在复核后更新 `current.json`。重新部署前，确认测试目标是否真的需要新合约。重置 Anvil 丢失的链状态不能仅凭清单恢复。
 
@@ -70,18 +76,20 @@ npm run test:rounds
 export BLOCKSHIRE_SPEED=10
 export BLOCKSHIRE_GENESIS=./config/genesis.dashboard.json
 npm run round -- check sepolia
-npm run kit -- ver-003-rc1 "$DEPLOYER_ADDRESS"
-cd deployments/browser/ver-003-rc1
+npm run kit -- ver-003-rc2 "$DEPLOYER_ADDRESS"
+cd deployments/browser/ver-003-rc2
 python3 serve.py
 ```
 
-访问 [本地签名页](http://127.0.0.1:18765/)。恢复时在合约包根目录用 `npm run kit -- ver-003-rc1 "$DEPLOYER_ADDRESS" /path/to/progress.json`，进入生成的 `ver-003-rc1-resume` 目录启动服务。恢复包只允许继续原部署。
+访问 [本地签名页](http://127.0.0.1:18765/)。恢复时在合约包根目录用 `npm run kit -- ver-003-rc2 "$DEPLOYER_ADDRESS" /path/to/progress.json`，进入生成的 `ver-003-rc2-resume` 目录启动服务。恢复包只允许继续原部署。
 
-通过命令行签名时，需在独立终端设置仓库之外的 `BLOCKSHIRE_KEYSTORE` 加密测试钱包路径、`BLOCKSHIRE_GENESIS`、`VRF_BUDGET_ETH` 和 `VRF_MAX_FEE_ETH`，再运行 `npm run round -- deploy sepolia ver-003-rc1`。命令行直接广播交易。浏览器已经部署或正在恢复时不要同时执行此命令。浏览器导出文件可置于 `deployments/84532/ver-003-rc1/` 后用 `npm run round -- verify sepolia ver-003-rc1` 复核。
+通过命令行签名时，需在独立终端设置仓库之外的 `BLOCKSHIRE_KEYSTORE` 加密测试钱包路径、`BLOCKSHIRE_GENESIS`、`VRF_BUDGET_ETH` 和 `VRF_MAX_FEE_ETH`，再运行 `npm run round -- deploy sepolia ver-003-rc2`。命令行直接广播交易。浏览器已经部署或正在恢复时不要同时执行此命令。浏览器导出文件可置于 `deployments/84532/ver-003-rc2/` 后用 `npm run round -- verify sepolia ver-003-rc2` 复核。
 
 ## English
 
-Ver. 003 RC1 uses an independent Base Sepolia deployment. Preserve the earlier manifest and ABI. Existing NFTs, balances, orders and allowances stay with the previous deployment. The public kit locks the clock at 10×, or roughly three minutes per game day.
+[Ver. 003 RC2](https://kkaqua.github.io/Blockshire/ver-003/deploy/) uses an independent Base Sepolia deployment. Return to the [RC1 recovery page](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc1/deploy/) for earlier progress. Never resend an RC1 transaction using RC2.
+
+RC2 adds a fifth starter tool, the Sickle (item 7006). It has 100 durability points. Harvesting a living crop costs one point per plot. Clearing dead crops needs no tool. Each account may claim the sickle free once. The initial replacement price is 20 SEED. Preserve the earlier manifest and ABI. Existing NFTs, balances, orders and allowances stay with the previous deployment. The public kit locks the clock at 10×, or roughly three minutes per game day.
 
 The same deployment executor supports ordinary wallets and accounts with atomic calls already enabled on chain 84532. Seven creations remain direct transactions from the initial administrator. Two constructor bundles replace four independent creations. The remaining ten calls run individually or in four complete atomic groups, giving 17 or 11 requests. The manifest records each of the 17 verified effects and all 35 addresses. Wallet confirmation screens and actual costs vary.
 

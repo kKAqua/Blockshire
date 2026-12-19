@@ -12,7 +12,7 @@ test('player cannot fall back to older addresses and requires a verified Ver. 00
   const session=read('../game/session.mjs')
   assert.match(session,/'manifest.json': '__MANIFEST_SHA256__'/)
   assert.match(session,/'data.json': '__DATA_SHA256__'/)
-  assert.match(session,/m.chainId===84532 && m.speed===10 && m.tag==='ver-003-rc1' && m.receipts.length===17/)
+  assert.match(session,/m.chainId===84532 && m.speed===10 && m.tag==='ver-003-rc2' && m.receipts.length===17/)
   assert.doesNotMatch(session,/ver-002|qa-002|[0-9a-f]{64}/)
   const gateway=read('../../../contracts/ver-003/admin/player.html')
   assert.match(gateway,/publicRound\(await response.json\(\)\)/)
@@ -47,8 +47,11 @@ test('scene requests cannot send calls or override equipped assets',()=>{
 })
 
 test('the wallet only receives expansion, tool and rainy streak calls with valid arguments',()=>{
-  for(const id of [7002,7003,7004,7005])assert.ok(valid('Workshop','claimToolAt',2n,id))
-  assert.ok(!valid('Workshop','claimToolAt',2n,7006))
+  for(const id of [7002,7003,7004,7005,7006])assert.ok(valid('Workshop','claimToolAt',2n,id))
+  assert.ok(!valid('Workshop','claimToolAt',2n,7007))
+  assert.ok(!valid('Workshop','drawWater',7006))
+  assert.ok(valid('Homestead','harvest',8))
+  assert.ok(!valid('Homestead','harvest',9))
   assert.ok(!valid('Workshop','drawWater',7004))
   assert.ok(valid('Workshop','unlockPlot',1,550n))
   assert.ok(valid('Workshop','unlockPen',0,350n))

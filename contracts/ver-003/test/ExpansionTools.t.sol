@@ -12,19 +12,21 @@ import {Workshop} from "../src/Workshop.sol";
 contract ExpansionToolsTest is WorkshopFixture {
     uint256 constant HOE = 7004;
     uint256 constant HAMMER = 7005;
+    uint256 constant SICKLE = 7006;
 
     function testGenesisMetadataAndWorkshopPermissions() public {
         (, NpcBoard board) = _configureRound(10);
         _open();
-        assert(reg.nextItem() == 7006 && reg.edition(ITEM, 1).registered == 6);
-        for (uint256 id = HOE; id <= HAMMER; ++id) {
-            Traits.Category c = id == HOE ? Traits.Category.Hoe : Traits.Category.Hammer;
+        assert(reg.nextItem() == 7007 && reg.edition(ITEM, 1).registered == 7);
+        for (uint256 id = HOE; id <= SICKLE; ++id) {
+            Traits.Category c = id == HOE ? Traits.Category.Hoe
+                : id == HAMMER ? Traits.Category.Hammer : Traits.Category.Sickle;
             Traits.Data memory t = tools.traits(id);
             assert(t.category == c && t.typeId == id && t.generation == 1 && reg.itemGeneration(id) == 1);
             assert(t.wellCostBps == 0 && t.usesPerFill == 0 && tools.mintRoute(id) == Inventory.Route.ToolClaim);
             (string memory name, string memory attributes) = game.engine().displayAttributes(c, 0, 0, 0, 0);
-            assert(keccak256(bytes(name)) == keccak256(bytes(id == HOE ? "Hoe" : "Hammer")));
-            string memory expected = id == HOE
+            assert(keccak256(bytes(name)) == keccak256(bytes(id == HOE ? "Hoe" : id == HAMMER ? "Hammer" : "Sickle")));
+            string memory expected = id != HAMMER
                 ? ',{"trait_type":"Durability","value":100}'
                 : ',{"trait_type":"Durability","value":1}';
             assert(keccak256(bytes(attributes)) == keccak256(bytes(expected)) && bytes(tools.uri(id)).length > 100);
@@ -35,7 +37,9 @@ contract ExpansionToolsTest is WorkshopFixture {
         station.claimToolAt(2, HOE);
         vm.expectRevert(NpcBoard.ServiceUnavailable.selector);
         station.claimTool(HAMMER);
-        assert(!station.claimed(ALICE, HAMMER));
+        vm.expectRevert(NpcBoard.ServiceUnavailable.selector);
+        station.claimTool(SICKLE);
+        assert(!station.claimed(ALICE, HAMMER) && !station.claimed(ALICE, SICKLE));
         vm.expectRevert();
         station.drawWater(HOE);
         vm.expectRevert(Inventory.NotIssuer.selector);

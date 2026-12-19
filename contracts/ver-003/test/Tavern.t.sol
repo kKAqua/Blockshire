@@ -20,9 +20,7 @@ contract TavernTest is EconomyFixture {
     // Isolate supply bands. The final two tests use the actual gameplay paths.
     function _give(address who, uint256 id, uint256 units) private {
         Inventory inventory = id >= 7000 ? home.items() : items;
-        vm.startPrank(address(home));
-        inventory.issue(who, id, units, inventory.mintRoute(id));
-        vm.stopPrank();
+        _grantStock(inventory, who, id, units);
     }
 
     function _mask(address who) private view returns (uint8 mask) {
@@ -130,20 +128,20 @@ contract TavernTest is EconomyFixture {
             (,, uint16 base,,,,,) = seed.candidates(seed.candidateIndex(address(items), 5000 + i) - 1);
             assert(base == cost / 5);
         }
-        for (uint256 i; i < 4; ++i) {
+        for (uint256 i; i < 7; ++i) {
             _give(ALICE, 7000 + i, 1);
         }
-        assert(seed.candidateCount() == 58);
+        assert(seed.candidateCount() == 61);
         _give(ALICE, 6000, 1);
         vm.startPrank(ALICE);
         items.safeTransferFrom(ALICE, BOB, 6000, 1, "");
         vm.stopPrank();
-        assert(seed.candidateCount() == 58);
+        assert(seed.candidateCount() == 61);
         vm.startPrank(address(home));
         vm.expectRevert(); // rejected ERC-1155 receipt also rolls threshold changes back
-        items.issue(address(this), 4005, 100, Inventory.Route.Harvest);
+        items.issue(address(this), 6005, 100, Inventory.Route.Collect);
         vm.stopPrank();
-        assert(items.issued(4005) == 1);
+        assert(items.issued(6005) == 1);
     }
 
     function testFutureItemsEnterOnlyAfterMint() public {
@@ -262,12 +260,22 @@ contract TavernTest is EconomyFixture {
         wild.workshop().drawWater(7002);
         home.water(0);
         vm.roll(mature);
+        wild.workshop().claimTool(7006);
         home.harvest(0);
         vm.stopPrank();
         assert(items.balanceOf(ALICE, 4000) == 3 && items.issued(4000) == 3);
         (uint256 day, uint256 end,, Tavern.Request[3] memory r) = seed.tavernBoard(ALICE);
-        // Seed and can launched before dawn. Freshly harvested wheat fills slot 2.
-        assert(r[2].item == 4000 && seed.candidateCount() == 3);
+        // Seed, watering can, sickle and wheat all count. Find a wheat request
+        // when the board next samples from all four issued designs.
+        assert(seed.candidateCount() == 4 && home.items().toolWear(ALICE, 7006, 0) == 1);
+        uint8 slot;
+        for (uint8 i; i < 32; ++i) {
+            for (slot = 0; slot < 3 && r[slot].item != 4000; ++slot) {}
+            if (slot < 3) break;
+            vm.roll(end);
+            (day, end,, r) = seed.tavernBoard(ALICE);
+        }
+        assert(slot < 3 && r[slot].item == 4000);
         uint256 supply = seed.totalSupply();
         uint256 reserved = seed.balanceOf(reserve);
         assert(reserved == 5 ether);
@@ -275,11 +283,11 @@ contract TavernTest is EconomyFixture {
         items.setApprovalForAll(address(market), true);
         market.list(address(items), 4000, 3, 1 ether, SafeCast.toUint64(end));
         assert(!items.isApprovedForAll(ALICE, address(seed)));
-        seed.deliver(day, 2);
+        seed.deliver(day, slot);
         vm.stopPrank();
         assert(market.status(1) == Marketplace.Status.Moved);
-        assert(items.balanceOf(ALICE, 4000) == 3 - r[2].units && items.issued(4000) == 3);
-        assert(seed.balanceOf(reserve) == reserved && seed.totalSupply() == supply + r[2].reward);
-        assert(seed.balanceOf(ALICE) == 995 ether + r[2].reward);
+        assert(items.balanceOf(ALICE, 4000) == 3 - r[slot].units && items.issued(4000) == 3);
+        assert(seed.balanceOf(reserve) == reserved && seed.totalSupply() == supply + r[slot].reward);
+        assert(seed.balanceOf(ALICE) == 995 ether + r[slot].reward);
     }
 }

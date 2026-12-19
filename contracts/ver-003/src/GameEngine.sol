@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
-import {Inventory, Seed, SeedFactory, HOE_DURABILITY, HAMMER_DURABILITY} from "./GenesisAssets.sol";
+import {Inventory, Seed, SeedFactory, HOE_DURABILITY, HAMMER_DURABILITY, SICKLE_DURABILITY} from "./GenesisAssets.sol";
 import {FarmRules} from "./FarmRules.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {AttributeRegistry} from "./AttributeRegistry.sol";
@@ -92,8 +92,8 @@ contract GameEngine is IGameEngine {
         } else if (id == 7002 || id == 7003) {
             t.category = id == 7002 ? Traits.Category.WateringCan : Traits.Category.Bucket;
             (t.wellCostBps, t.usesPerFill) = _home().plan().fill(id);
-        } else if (id == 7004 || id == 7005) {
-            t.category = id == 7004 ? Traits.Category.Hoe : Traits.Category.Hammer;
+        } else if (id >= 7004 && id <= 7006) {
+            t.category = Traits.Category(uint8(Traits.Category.Hoe) + uint8(id - 7004));
         } else {
             t.generation = attributes.itemGeneration(id);
             if (t.generation == 0) revert UnknownType();
@@ -108,7 +108,7 @@ contract GameEngine is IGameEngine {
         pure
         returns (string memory name, string memory resources)
     {
-        string[15] memory names = [
+        string[16] memory names = [
             "Character",
             "House",
             "Farm",
@@ -123,11 +123,14 @@ contract GameEngine is IGameEngine {
             "Watering can",
             "Bucket",
             "Hoe",
-            "Hammer"
+            "Hammer",
+            "Sickle"
         ];
         name = names[uint8(category)];
-        if (category == Traits.Category.Hoe || category == Traits.Category.Hammer) {
-            uint256 durability = category == Traits.Category.Hoe ? HOE_DURABILITY : HAMMER_DURABILITY;
+        if (category >= Traits.Category.Hoe) {
+            uint256 durability = category == Traits.Category.Hoe
+                ? HOE_DURABILITY
+                : category == Traits.Category.Hammer ? HAMMER_DURABILITY : SICKLE_DURABILITY;
             resources = string.concat(',{"trait_type":"Durability","value":', Strings.toString(durability), "}");
         } else {
             resources = _resourceAttributes(cap, rate, cost, uses);

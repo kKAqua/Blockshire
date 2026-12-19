@@ -10,7 +10,7 @@ library Economy {
     }
 
     function toolPrice(uint256 id) internal pure returns (uint128) {
-        uint8[4] memory prices = [uint8(20), 20, 120, 80];
+        uint8[5] memory prices = [uint8(20), 20, 120, 80, 20];
         return prices[id - 7002];
     }
 

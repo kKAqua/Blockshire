@@ -59,6 +59,17 @@ abstract contract EconomyFixture {
 
     function _beforeOpen() internal virtual {}
 
+    /// @dev Isolate inventory tests from crop production. Only the bound shop may
+    /// receive official stock. Transfer that existing stock to the wallet under test.
+    function _grantStock(Inventory token, address wallet, uint256 id, uint256 units) internal {
+        vm.startPrank(address(home));
+        token.issue(address(shop), id, units, Inventory.Route.OfficialStock);
+        vm.stopPrank();
+        vm.startPrank(address(shop));
+        token.safeTransferFrom(address(shop), wallet, id, units, "");
+        vm.stopPrank();
+    }
+
     function _economyHome() internal pure virtual returns (string memory) {
         return "Homestead.sol:Homestead";
     }
@@ -390,7 +401,7 @@ contract CommerceTest is EconomyFixture {
     function _buyItem(uint256 id, Traits.Category category, uint256 n) private {
         // Seed only this isolated commerce fixture with pre-existing inventory.
         vm.startPrank(address(home));
-        items.issue(address(shop), id, n, items.mintRoute(id));
+        items.issue(address(shop), id, n, Inventory.Route.OfficialStock);
         vm.stopPrank();
         shop.list(address(items), id, n);
         shop.setPrice(category, 1, id, 1 ether, 1 ether, false, 0, 0);

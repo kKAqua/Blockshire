@@ -1,5 +1,5 @@
 import {BrowserProvider, Contract, getAddress, hexlify, parseEther, randomBytes, sha256, toUtf8Bytes, toQuantity} from 'ethers'
-import {check, checkSpeed, deployContracts, network, wrapper, restorePrefix, publicActions, atomicGroups, creationGasCeiling} from '../deploy-core.mjs'
+import {check, checkDeploymentTag, checkReleaseInterface, checkSpeed, deployContracts, network, wrapper, restorePrefix, publicActions, atomicGroups, creationGasCeiling} from '../deploy-core.mjs'
 
 export const actions = publicActions
 const destinations = {prepareGenesis:'GenesisPlan',finalizeGenesis:'Genesis',bindEconomy:'AttributeRegistry',linkHomestead:'Genesis',linkWildlife:'Homestead', bind:'RoundRandomness', configureRound:'Genesis',fund:'RoundRandomness',
@@ -20,10 +20,12 @@ export function remainingGas(confirmed) {
 
 export function unpack(plan, abiText) {
   check(plan.schema === 1 && plan.chainId === 84532 && plan.profile === 'sepolia', 'Wrong package network')
+  checkDeploymentTag(plan.tag)
   checkSpeed(plan)
   check(plan.abiSha256 === digest(abiText), 'ABI file checksum mismatch')
   check(plan.buildSha256 === digest(JSON.stringify(Object.entries(plan.bytecode))), 'Bytecode checksum mismatch')
   const abi = JSON.parse(abiText)
+  checkReleaseInterface(plan.tag,abi.Workshop)
   return Object.fromEntries(Object.entries(plan.bytecode).map(([k,object]) => [k,{abi:abi[k],bytecode:{object}}]))
 }
 
@@ -126,6 +128,7 @@ export function guardedWallet(wallet, m, beforeSend) {
 }
 
 export function session(wallet, plan, hooks = {}) {
+  checkDeploymentTag(plan.tag)
   checkSpeed(plan)
   const {bytecode, checkpoint, ...meta} = plan
   const m = {...meta, created:new Date().toISOString(), roundId:hexlify(randomBytes(32)),
@@ -153,6 +156,7 @@ export function session(wallet, plan, hooks = {}) {
   }
   let reviewed=false
   return {m,provider,quote,async review(artifacts,prior) {
+    checkDeploymentTag(prior.tag)
     check(!m.receipts.length,'Session already in use')
     await identity(wallet,m.deployer)
     if(checkpoint) {

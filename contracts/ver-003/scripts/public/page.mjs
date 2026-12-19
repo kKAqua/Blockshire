@@ -1,5 +1,5 @@
 import { formatEther } from '../ethers.min.js'
-import { check, fundIndex, publicActions } from '../deploy-core.mjs'
+import { check, checkDeploymentTag, previousTag, fundIndex, publicActions } from '../deploy-core.mjs'
 import { authorize, discover, timeout } from './connect.mjs'
 import { session, identity, supportsAtomic } from './wallet.mjs'
 import { bindPlan, decodeKit, checkPrior, checkedDigest, fees } from './release-check.mjs'
@@ -103,7 +103,10 @@ async function main() {
   const money=()=>fees($('budget').value,$('cap').value)
   function controls(){
     const frozen=busy || completed
-    for(const id of ['connect','recheck','wallet'])$(id).disabled=frozen || !wallet
+    const rejected=!!$('file').files[0] && !imported
+    for(const id of ['connect','recheck','wallet'])$(id).disabled=frozen || !wallet || rejected
+    $('clearFile').hidden=!$('file').files[0]
+    $('clearFile').disabled=frozen
     for(const id of ['scan','file','preset','draft'])$(id).disabled=frozen
     for(const id of ['budget','cap'])$(id).disabled=frozen || !!record
     $('atomic').disabled=frozen || !atomicSupported
@@ -112,7 +115,12 @@ async function main() {
     $('accept').disabled=frozen || !active
     $('start').disabled=$('accept').disabled || !$('accept').checked
   }
+  function showPrevious(found){
+    $('previous').classList.toggle('detected',found)
+    $('previousTitle').textContent=found ? '检测到 RC1 部署记录' : '已经开始部署 RC1？'
+  }
   function invalidate(){
+    showPrevious(false)
     app?.provider.destroy()
     app=quote=record=account=null
     active=atomicSupported=false
@@ -195,6 +203,8 @@ async function main() {
     } finally { busy=false;controls() }
   }
   function restoreSettings(m){
+    if(m.tag===previousTag)showPrevious(true)
+    checkDeploymentTag(m.tag)
     const original=checkedDigest(kit,kit.original)
     const preset=m.genesisDigest===kit.plan.genesisDigest?'dashboard':m.genesisDigest===original?'original':'resume'
     const source={...kit,resume:m.genesis}
@@ -209,9 +219,15 @@ async function main() {
     $('digest').textContent=candidate.genesisDigest
     return candidate
   }
-  $('file').onchange=async()=>{
-    invalidate()
+  $('clearFile').onclick=()=>{
+    $('file').value=''
     imported=null
+    invalidate()
+    status('已取消导入。未删除浏览器中的部署记录。')
+  }
+  $('file').onchange=async()=>{
+    imported=null
+    invalidate()
     const file=$('file').files[0]
     if(!file)return
     busy=true
@@ -253,7 +269,9 @@ async function main() {
       account=plan.deployer
       $('account').textContent=account
       await identity(wallet,account)
-      key=['BlockShire','ver-003','deploy',plan.chainId,plan.tag,account].join('/')
+      const recordKey=tag=>['BlockShire','ver-003','deploy',plan.chainId,tag,account].join('/')
+      showPrevious(localStorage.getItem(recordKey(previousTag))!==null)
+      key=recordKey(plan.tag)
       expected=localStorage.getItem(key)
       const previous=expected ? JSON.parse(expected):null
       if(imported && previous)check(imported.roundId===previous.roundId &&

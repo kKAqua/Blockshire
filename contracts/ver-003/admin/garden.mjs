@@ -59,6 +59,11 @@ export async function prepareGarden(entry,c,a,account) {
   check(bed.clock.duration && bed.crop===BigInt(crop) && bed.plantedAt===entry.plantedAt)
   if(action==='harvestCrop') {
     check((mature||bed.dead) && !!(bed.dead||bed.weatherDead)===entry.dead)
+    if(!entry.dead){
+      check(await c.Items.balanceOf(account,7006)>0n,'Get a sickle at the Workshop before harvesting.')
+      const wear=await c.Workshop.wear(account,7006)
+      check(wear<100n&&wear===entry.sickleWear,'The sickle changed. Refresh before harvesting.')
+    }
     return home('harvest',plot)
   }
   check(action==='waterCrop' && !mature && !bed.dead && bed.hydratedAt===entry.hydratedAt)
@@ -76,16 +81,19 @@ export function gardenView(state,config,rows,ops,selection) {
   const crop=bed.used?bed.crop:selection.crop
   if (!isIndex(crop,16)) return '<p class="callout">No compatible seeds are available for this farm.</p>'
   const cost=BigInt(spec[crop].seedCost)*10n**18n, can=state.tools.find(t=>t.id===7002)
+  const sickle=state.tools.find(t=>t.id===7006)
+  const canHarvest=sickle?.held>0n&&sickle.wear<100n
+  const needSickle='Visit the Workshop to claim a free sickle or buy a replacement (normally 20 SEED).'
   const item=id=>rows.find(r=>r.collection==='Farm' && Number(r.id)===id)
   const name=i=>item(4000+i)?.name || 'Crop '+(i+1)
   const action=(key,heading,summary,disabled='')=>{
     if(disabled) return '<button disabled>'+esc(disabled)+'</button>'
-    const op={garden:true,farmId:g.farmId,action:key,plot,crop,cost,plantedAt:bed.plantedAt,hydratedAt:bed.hydratedAt,dead:bed.dead,heading,summary}
+    const op={garden:true,sickleWear:sickle?.wear,farmId:g.farmId,action:key,plot,crop,cost,plantedAt:bed.plantedAt,hydratedAt:bed.hydratedAt,dead:bed.dead,heading,summary}
     return '<button data-act="onboard" data-index="'+(ops.push(op)-1)+'">'+esc(heading)+'</button>'
   }
   const field=g.plots.map((p,i)=>{
     const image=p.used?item((p.mature?4000:3000)+p.crop)?.image:''
-    const label=p.locked?'Locked':!p.used?'Empty':p.dead?'Clear':p.mature?'Harvest':p.percent+'%'
+    const label=p.locked?'Locked':!p.used?'Empty':p.dead?'Clear':p.mature?(canHarvest?'Harvest':'Sickle needed'):p.percent+'%'
     return '<button class="plot" data-plot="'+i+'" aria-pressed="'+(i===plot)+'" aria-label="Plot '+(i+1)+' · '+esc(label)+'">'
       +'<span>'+(i+1)+'</span>'+(image?'<img alt="" src="'+esc(image)+'">':'<b>+</b>')+'<small>'+label+'</small></button>'
   }).join('')
@@ -106,7 +114,9 @@ export function gardenView(state,config,rows,ops,selection) {
       +'<progress max="100" value="'+Math.min(bed.percent,100)+'"></progress>'
       +'<small>In your bag · '+g.stock[crop+16]+' harvested</small><div class="actions">'
       +(bed.dead||bed.mature?action('harvestCrop',bed.dead?'Clear plot':'Harvest',
-        (bed.dead?'Clear the failed crop on plot ':'Settle the crop on plot ')+(plot+1)+'. Weather and care affect the final yield.')
+        bed.dead?'Clear the failed crop on plot '+(plot+1)+'. No sickle is needed.':
+          'Harvest plot '+(plot+1)+'. '+(sickle?.wear===99n?'This breaks one sickle.':'Uses 1 sickle durability.'),
+        bed.dead||canHarvest?'':needSickle)
         : action('waterCrop','Water plot','Water plot '+(plot+1)+'. Uses one charge and applies tool wear.',[1,2].includes(Number(state.weather))?'Rain is watering this plot':can.uses?'':'Fill the can first'))+'</div>'
   }
   const pct=Number(g.level*100n/g.capacity)

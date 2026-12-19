@@ -113,8 +113,8 @@ export function verifyRepository({ files, read, blob }) {
   const v3 = json('nft/ver-003/index.json').entries
   const rows = json('contracts/ver-003/admin/catalog.json')
   const v3Catalog = new Map(rows.map(([group,id,,, ,path,file])=>[group+'/'+id,{path,file}]))
-  assert.equal(v3.length,94)
-  assert.equal(v3Catalog.size,94)
+  assert.equal(v3.length,95)
+  assert.equal(v3Catalog.size,95)
   for (const {collection,tokenId,species,path,imagePath} of v3) {
     const key=collection+'/'+(collection==='Wildlife'?species:tokenId)
     assert.deepEqual(v3Catalog.get(key), {path:imagePath,file:path},key)
@@ -127,10 +127,10 @@ export function verifyRepository({ files, read, blob }) {
     const file = requireFile(assetPath('ver-003/'+path))
     assert.equal(blob(file),info.gitBlob,file)
   }
-  for (const id of [7004,7005]) same('nft/ver-003/icons/'+id+'.svg', 'tools/editor/art/ver-003/nft/icons/'+id+'.svg')
+  for (const id of [7004,7005,7006]) same('nft/ver-003/icons/'+id+'.svg', 'tools/editor/art/ver-003/nft/icons/'+id+'.svg')
   const code=read(requireFile('tools/toolbox/catalog.js'))
   const studio=JSON.parse(code.slice(code.indexOf('['), code.lastIndexOf(']')+1))
-  assert.equal(studio.length,94)
+  assert.equal(studio.length,95)
   for (const row of rows) assert(studio.some(a=>a.key===row[0]+'/1/'+row[1]),row[0]+'/'+row[1])
 
   let links = 0

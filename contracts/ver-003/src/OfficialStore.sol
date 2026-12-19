@@ -94,7 +94,7 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
             (,, uint16 value,,,,) = home.crops(i);
             _produce(Traits.Category.Crop, 4000 + i, value, 5000, 20_000 ether);
             if (i < 11) _produce(Traits.Category.Product, 6000 + i, Economy.productPrice(i), 1200, 12_000 ether);
-            if (i < 4) {
+            if (i < 5) {
                 Traits.Category c = Traits.Category(uint8(Traits.Category.WateringCan) + i);
                 uint256 id = 7002 + i;
                 prices[keccak256(abi.encode(c, uint32(1), id))] =

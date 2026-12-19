@@ -1,5 +1,15 @@
 import { Contract, ContractFactory, Interface, keccak256, ZeroAddress } from 'ethers'
 
+export const releaseTag = 'ver-003-rc2'
+export const previousTag = 'ver-003-rc1'
+export function checkDeploymentTag(tag) {
+  check(tag!==previousTag,'RC1 进度只能在 RC1 续部署页核对。请勿在 RC2 重发原交易。')
+}
+export function checkReleaseInterface(tag,abi) {
+  checkDeploymentTag(tag)
+  if(tag===releaseTag) check(abi?.some(e=>e.type==='function' && e.name==='spendSickle'),
+    'RC2 缺少镰刀收获接口，请重新构建部署包。')
+}
 export const chains = { local: 31337, sepolia: 84532 }
 export const wrapper = '0x7a1BaC17Ccc5b313516C5E16fb24f7659aA5ebed'
 // Each action has one independently verified effect. A compatible wallet may
@@ -198,6 +208,11 @@ export async function verifyLive(provider, profile, m, abis) {
   }
   if(managed){
     const reg=contract('AttributeRegistry'), controller=contract('MintController'), store=contract('OfficialStore')
+    if (m.tag===releaseTag) {
+      const {registered}=await reg.edition(9,1)
+      check(registered===7n && (await contract('Items').traits(7006)).category===15n,
+        'Ver. 003 RC2 requires seven initial items including Sickle #7006')
+    }
     check(await reg.controller()===a.MintController && await controller.game()===a.Genesis &&
       await controller.registry()===a.AttributeRegistry && await controller.triggers()===a.TriggerRegistry &&
       await contract('TriggerRegistry').controller()===a.MintController &&
@@ -352,6 +367,8 @@ async function homeAddresses(a, home) {
 // Rebuild a prefix using canonical receipts and exact constructor inputs.
 // Imported addresses are never used to construct a transaction.
 export async function restorePrefix(provider, artifacts, meta, prior, notify=()=>{}) {
+  checkDeploymentTag(prior.tag)
+  checkReleaseInterface(meta.tag,artifacts.Workshop?.abi)
   checkPlan(artifacts.GenesisPlan.abi,meta)
   checkSpeed(meta)
   const records=prior.receipts
@@ -454,6 +471,7 @@ async function checkRemaining(provider,m,{game,relay,registry,home,plan}) {
 // Shared executor for Anvil, encrypted test keystores and browser wallets.
 // The caller saves each transaction hash before waiting for confirmations.
 export async function deployContracts(signer, artifacts, m, options) {
+  checkReleaseInterface(m.tag,artifacts.Workshop?.abi)
   checkPlan(artifacts.GenesisPlan.abi,m)
   checkSpeed(m)
   const provider = signer.provider

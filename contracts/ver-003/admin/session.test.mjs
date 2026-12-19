@@ -2,7 +2,8 @@ import { mechanics, presetRows, provenance, isSuggested } from './presets.mjs'
 import { bonusFields, specialFields, allFields, effectIds } from '../scripts/talents.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
@@ -43,7 +44,7 @@ const sample = () => ({
 test('catalog, token units and zero override', () => {
   const s = initial(sample()),
     r = s.rows[0]
-  assert.equal(s.rows.length, 94)
+  assert.equal(s.rows.length, 95)
   assert.equal(r.c, 0)
   s.race[0] = { fertilize: 2000 }
   r.over.fertilize = 0
@@ -57,12 +58,12 @@ test('NPC services, retired IDs, exact daily caps, pauses and all inventory type
   const s = draftPreview(sample())
   const board = (method, ...args) => applyDemo(s, { target: 'NpcBoard', method, args })
   assert.deepEqual(s.npcs.map((x) => [x.id, x.categories, x.actions]), [
-    [1, 1 << 7, 3], [2, 0x7f00, 7], [3, 1 << 5, 3],
+    [1, 1 << 7, 3], [2, 0xff00, 7], [3, 1 << 5, 3],
   ])
-  validateNpc('店'.repeat(32), 'a'.repeat(512), 32767, 7)
+  validateNpc('店'.repeat(32), 'a'.repeat(512), 65535, 7)
   assert.throws(() => validateNpc('店'.repeat(33), '', 1, 1))
   assert.throws(() => validateNpc('x', 'a'.repeat(513), 1, 1))
-  assert.throws(() => validateNpc('x', '', 32768, 1))
+  assert.throws(() => validateNpc('x', '', 65536, 1))
   assert.throws(() => validateNpc('x', '', 1, 8))
   board('addNpc', '独立任务', '', 0, 0)
   board('editNpc', 4, '商人', 'art', 4096, 1, false)
@@ -137,7 +138,7 @@ test(
     const admin = await p.getSigner(0),
       guest = await p.getSigner(1)
     const genesis = json('config/genesis.dashboard.json')
-    const m = await deployRound(admin, 'local', 'ver-003-rc1', { root, genesis, speed: 10 })
+    const m = await deployRound(admin, 'local', 'ver-003-rc2', { root, genesis, speed: 10 })
     const data = {
       ...sample(),
       abi: Object.fromEntries(Object.entries(catalog(true)).map(([name, a]) => [name, a.abi])),
@@ -261,6 +262,7 @@ test(
     await write('MintController', 'mintStock', 12, 1, 7003)
     await write('MintController', 'mintStock', 13, 1, 7004)
     await write('MintController', 'mintStock', 14, 1, 7005)
+    await write('MintController', 'mintStock', 15, 1, 7006)
     await write('OfficialStore', 'setPriceChecked', 2, 2, 3, seed(200), seed(100), true, 3, seed(300), 0)
     await write('OfficialStore', 'setBudgetChecked', 2, seed(900), 0)
     await write('OfficialStore', 'listChecked', m.addresses.Farms, 3, 1, 0, 1)
@@ -269,7 +271,7 @@ test(
     await write('AttributeRegistry', 'setGeneration', 9, 2)
     await write('AttributeRegistry', 'setDesignCapacity', 9, 1)
     await write('AttributeRegistry', 'registerItem', 2)
-    await write('MintController', 'mintStock', 9, 2, 7006)
+    await write('MintController', 'mintStock', 9, 2, 7007)
     const s = await x.reload()
     const row = (id) => s.rows.find((r) => r.key === id)
     const r = row('2-2-3')
@@ -289,11 +291,12 @@ test(
     assert.equal(s.race[0].fertilize, 2000)
     assert.equal(row('0-1-0').over.fertilize, 0)
     assert.equal(s.quotes.MockUSDT, '0')
-    assert.equal(row('9-2-7006').inventory[7006], '1')
+    assert.equal(row('9-2-7007').inventory[7007], '1')
     assert.equal(row('4-1-3000').inventory[3000], '1')
     assert.equal(row('12-1-7003').inventory[7003], '1')
     assert.equal(row('13-1-7004').inventory[7004], '1')
     assert.equal(row('14-1-7005').inventory[7005], '1')
+    assert.equal(row('15-1-7006').inventory[7006], '1')
     assert.equal(s.npcCount, 4)
     assert.equal(s.npcs.length, 3)
     assert.equal(s.paused[5], true)
@@ -303,7 +306,7 @@ test(
       assert.ok(s.history.some((e) => e.event === name))
     await write('RoundPolicy', 'setPaused', 5, false)
     assert.equal((await x.reload()).paused[5], false)
-    assert.equal(s.rows.length, 94)
+    assert.equal(s.rows.length, 97) // 95 Genesis designs + 1 new farm and 1 new item
     assert.equal(s.latest[2], 2)
     assert.equal(s.history.filter((e) => e.event === 'TalentChanged').length, 4)
     assert.equal(s.race[0].coldGrowth, 1250)
@@ -373,7 +376,7 @@ test('a frozen cap, overissuance and duplicate material block the recipe preview
   assert.throws(() => validateTerms(r, { ...r.terms, maxSupply: '9' }, rules, [part]))
 })
 
-test('dashboard restores all original talents and documents each of the 94 designs', async () => {
+test('dashboard restores all original talents and documents each of the 95 designs', async () => {
   const data = { ...sample(), original: sample().plan, plan: json('config/genesis.dashboard.json') }
   validatePlan(data.plan, data.original)
   const s = draftPreview(data),
@@ -395,9 +398,9 @@ test('dashboard restores all original talents and documents each of the 94 desig
   assert.deepEqual(draft.cropTags, [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 4, 4, 6, 0])
   assert.deepEqual(
     [0, 1, 2, 3, 4, 5, 6, 7].map((i) => presetRows(s, i).length),
-    [6, 13, 3, 3, 15, 32, 22, 6],
+    [7, 13, 3, 3, 15, 32, 22, 6],
   )
-  assert.equal(new Set([0, 1, 2, 3, 4, 5, 6].flatMap((i) => presetRows(s, i)).map((x) => x.key)).size, 94)
+  assert.equal(new Set([0, 1, 2, 3, 4, 5, 6].flatMap((i) => presetRows(s, i)).map((x) => x.key)).size, 95)
   for (const r of s.rows) {
     const { facts, value } = mechanics(s, r)
     assert.ok(
@@ -418,7 +421,7 @@ test('dashboard restores all original talents and documents each of the 94 desig
   assert.deepEqual(
     presetRows(s, 0).map((r) => mechanics(s, r).value),
     ['增加 20% 作物进度', '缩短 20% 生产周期', '取水 1% · 可浇 3 格土地', '取水 1.5% · 可补满 1 个水槽',
-      '开拓农田 · 100 点耐久', '解锁牧栏 · 一次性'],
+      '开拓农田 · 100 点耐久', '解锁牧栏 · 一次性', '收获作物 · 100 点耐久'],
   )
   assert.equal(mechanics(s, s.rows[10]).value, '工具损耗 −20%')
   const kael = s.rows[2]
@@ -426,7 +429,7 @@ test('dashboard restores all original talents and documents each of the 94 desig
   assert.equal(provenance(data, s, kael, false), '已调整')
   assert.equal(mechanics(s, kael).value, '热带生长 +10%')
   const old = draftPreview({ ...data, plan: data.original })
-  assert.equal(old.rows.filter((r) => provenance(data, old, r, false) === '原定').length, 94)
+  assert.equal(old.rows.filter((r) => provenance(data, old, r, false) === '原定').length, 95)
 })
 
 test('crop care uses the planted duration, including rounding and prohibited climates', async () => {
@@ -474,25 +477,44 @@ test('legacy metadata and new deployment drafts cannot silently exchange water r
   assert.match(JSON.stringify(mechanics(legacy,row).facts),/72 小时后减产/)
 })
 
-test('all 94 catalog IDs and paths agree, all care and tool files reproduce their attributes', async () => {
+test('all 95 catalog IDs and paths agree, all care and tool files reproduce their attributes', async () => {
   const { assetPath } = await import('../../../scripts/asset-paths-v3.mjs')
   const index = json('../../nft/ver-003/index.json')
   const s = draftPreview(sample())
-  assert.equal(index.entries.length,94)
-  assert.equal(new Set(index.entries.map(e=>e.path)).size,94)
+  assert.equal(index.release,'ver-003-rc2')
+  const artwork = json('../../nft/ver-003/manifest.json')
+  assert.equal(artwork.release,index.release)
+  for (const id of [7004,7005,7006]) {
+    const key = 'nft/icons/'+id+'.svg'
+    const image = readFileSync('../../'+assetPath('ver-003/'+key))
+    const info = artwork.files[key]
+    assert.equal(info.bytes,image.length)
+    assert.equal(info.sha256,createHash('sha256').update(image).digest('hex'))
+    assert.equal(info.gitBlob,createHash('sha1').update('blob '+image.length+'\0').update(image).digest('hex'))
+  }
+  assert.equal(index.entries.length,95)
+  assert.equal(new Set(index.entries.map(e=>e.path)).size,95)
   assert.equal(s.speed,10)
   assert.throws(()=>assetPath('ver-003/nft/icons/../7004.svg'))
   for (const [collection,id,category,name,zh,imagePath,path] of json('admin/catalog.json')) {
     const e = index.entries.find(x=>x.path===path)
     assert.deepEqual([e.collection,e.tokenId??e.species,e.category,e.imagePath],[collection,id,category,imagePath])
     assert.equal(assetPath('ver-003/nft/'+path),'nft/ver-003/'+path)
-    if (id===7004 || id===7005) assert.equal(assetPath(imagePath),'nft/ver-003/icons/'+id+'.svg')
+    if (id>=7004 && id<=7006) assert.equal(assetPath(imagePath),'nft/ver-003/icons/'+id+'.svg')
     const r = s.rows.find(x=>x.collection===collection && Number(x.id)===id)
-    if (![4,6,11,12,13,14].includes(r.c)) continue
+    if (![4,6,11,12,13,14,15].includes(r.c)) continue
     const doc = json('../../nft/ver-003/'+path)
     const attrs = Object.fromEntries(doc.attributes.map(a=>[a.trait_type,a.value]))
     assert.equal(doc.name,name)
     assert.ok(doc.description.includes(zh))
+    if (id===7006) {
+      assert.deepEqual([r.c,r.price.sale,attrs.Durability,attrs['Wear per harvested plot']],[15,seed(20),100,1])
+      assert.equal(attrs['Clear dead crops'],'No tool required')
+      assert.equal(attrs['Free claims per wallet'],1)
+      assert.equal(attrs['Mint route'],'Tool claim')
+      assert.equal(attrs['Well cost (bps)'],undefined)
+      assert.equal(attrs['Uses per fill'],undefined)
+    }
     assert.equal(attrs.Category,category)
     assert.equal(attrs['Design ID'],String(id))
     assert.equal(new Set(doc.attributes.map(a=>a.trait_type)).size,doc.attributes.length)
