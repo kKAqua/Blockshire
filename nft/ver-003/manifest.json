@@ -1,0 +1,1789 @@
+{
+  "round": "Ver. 003",
+  "revision": "2026-12-19",
+  "scope": "Ver. 003 Genesis artwork and motion. Shared Ver. 002 files keep their original revisions. NFT display metadata is indexed separately.",
+  "source": {
+    "repository": "kKAqua/Blockshire",
+    "commit": "9afefe875272e120925e1d2b57adefe3e79f8b6e",
+    "art": "art/qa-002/",
+    "homesteadBase": {
+      "repository": "kKAqua/Blockshire",
+      "commit": "377ffb95ca517207eb0c05437b78f8ccbda0f1cb",
+      "art": "web/art/",
+      "renderer": "web/src/estate/scene.mjs",
+      "layout": "web/src/estate/rooms.mjs"
+    },
+    "previewRevision": "b550d01dd3eb5e936db7236d6cc940aeaae8afe2",
+    "coordinates": "World units from the upper left. Each 1536 × 1024 background covers 768 × 512 world units.",
+    "characterArt": {
+      "source": "Character Studio",
+      "generation": 1,
+      "catalogVersion": 29,
+      "componentArchive": "characters/genesis/Genesis-Components-v29.zip",
+      "componentIndex": "characters/genesis/components.json",
+      "portraitGallery": "characters/genesis/Genesis-Portraits.png",
+      "directionGallery": "characters/genesis/Genesis-Views.png",
+      "commit": "ec1002489f5327c3061aca77a6c19e638c1705f7"
+    },
+    "expansionTools": {
+      "path": "nft/ver-003/icons/",
+      "designs": [
+        7004,
+        7005
+      ],
+      "format": "SVG",
+      "pixelGrid": [
+        32,
+        32
+      ]
+    }
+  },
+  "characters": [
+    {
+      "id": 0,
+      "name": "Aqua",
+      "race": "Human",
+      "revision": 2,
+      "backgroundColor": "#3c5776",
+      "portrait": "characters/genesis/00-aqua.png",
+      "sprites": {
+        "front": "characters/aqua/front.png",
+        "side": "characters/aqua/side.png",
+        "back": "characters/aqua/back.png",
+        "left": "characters/aqua/left.png"
+      },
+      "sheet": "characters/aqua/0-sheet.png",
+      "motion": "characters/aqua/0-motion.json",
+      "cell": [
+        32,
+        42
+      ],
+      "anchor": [
+        16,
+        40
+      ],
+      "bundle": "characters/genesis/00-aqua.zip",
+      "metadata": "nft/metadata/GenesisCharacters/0.json",
+      "bundleSource": "reconstructed",
+      "studioBundleSha256": "1e468afcfdef12b63dd6df8e9f9d5c6739d87bec0b2a45f1bce6e8ba3e3098ac"
+    },
+    {
+      "id": 1,
+      "name": "Elowen",
+      "race": "Elf",
+      "revision": 1,
+      "backgroundColor": "#8ba589",
+      "portrait": "characters/genesis/01-elowen.png",
+      "sprites": {
+        "front": "characters/elowen/front.png",
+        "side": "characters/elowen/side.png",
+        "back": "characters/elowen/back.png",
+        "left": "characters/elowen/left.png"
+      },
+      "sheet": "characters/elowen/1-sheet.png",
+      "motion": "characters/elowen/1-motion.json",
+      "cell": [
+        32,
+        42
+      ],
+      "anchor": [
+        16,
+        40
+      ],
+      "bundle": "characters/genesis/01-elowen.zip",
+      "metadata": "nft/metadata/GenesisCharacters/1.json",
+      "bundleSource": "reconstructed",
+      "studioBundleSha256": "185c296e0d4567cf21f3701467d8275704a33c9c7fa74b4d2d2c068740a48a79"
+    },
+    {
+      "id": 2,
+      "name": "Kael",
+      "race": "Drakari",
+      "revision": 1,
+      "backgroundColor": "#cd7774",
+      "portrait": "characters/genesis/02-kael.png",
+      "sprites": {
+        "front": "characters/kael/front.png",
+        "side": "characters/kael/side.png",
+        "back": "characters/kael/back.png",
+        "left": "characters/kael/left.png"
+      },
+      "sheet": "characters/kael/2-sheet.png",
+      "motion": "characters/kael/2-motion.json",
+      "cell": [
+        32,
+        42
+      ],
+      "anchor": [
+        16,
+        40
+      ],
+      "bundle": "characters/genesis/02-kael.zip",
+      "metadata": "nft/metadata/GenesisCharacters/2.json",
+      "bundleSource": "reconstructed",
+      "studioBundleSha256": "177783e49ffd11e10756f378f633ce6f5476d895ebdc1922fcaafae1fb7bb568"
+    },
+    {
+      "id": 3,
+      "name": "Luna",
+      "race": "Lunari",
+      "revision": 2,
+      "backgroundColor": "#a88aba",
+      "portrait": "characters/genesis/03-luna.png",
+      "sprites": {
+        "front": "characters/luna/front.png",
+        "side": "characters/luna/side.png",
+        "back": "characters/luna/back.png",
+        "left": "characters/luna/left.png"
+      },
+      "sheet": "characters/luna/3-sheet.png",
+      "motion": "characters/luna/3-motion.json",
+      "cell": [
+        32,
+        42
+      ],
+      "anchor": [
+        16,
+        40
+      ],
+      "bundle": "characters/genesis/03-luna.zip",
+      "metadata": "nft/metadata/GenesisCharacters/3.json",
+      "bundleSource": "reconstructed",
+      "studioBundleSha256": "c0148f6e9847b26efde949d2b658c4b0f597b6ec0ce94d16504435dc3d502ed7"
+    },
+    {
+      "id": 4,
+      "name": "Orion",
+      "race": "Flugel",
+      "revision": 2,
+      "backgroundColor": "#f4b8b8",
+      "portrait": "characters/genesis/04-orion.png",
+      "sprites": {
+        "front": "characters/orion/front.png",
+        "side": "characters/orion/side.png",
+        "back": "characters/orion/back.png",
+        "left": "characters/orion/left.png"
+      },
+      "sheet": "characters/orion/4-sheet.png",
+      "motion": "characters/orion/4-motion.json",
+      "cell": [
+        32,
+        42
+      ],
+      "anchor": [
+        16,
+        40
+      ],
+      "bundle": "characters/genesis/04-orion.zip",
+      "metadata": "nft/metadata/GenesisCharacters/4.json",
+      "bundleSource": "reconstructed",
+      "studioBundleSha256": "f1bee1be4c5de149ed7fb9d3cf9b763d79dda902db039e145e603f062e5757be"
+    },
+    {
+      "id": 5,
+      "name": "Nyx",
+      "race": "Vampire",
+      "revision": 2,
+      "backgroundColor": "#352d4d",
+      "portrait": "characters/genesis/05-nyx.png",
+      "sprites": {
+        "front": "characters/nyx/front.png",
+        "side": "characters/nyx/side.png",
+        "back": "characters/nyx/back.png",
+        "left": "characters/nyx/left.png"
+      },
+      "sheet": "characters/nyx/5-sheet.png",
+      "motion": "characters/nyx/5-motion.json",
+      "cell": [
+        32,
+        42
+      ],
+      "anchor": [
+        16,
+        40
+      ],
+      "bundle": "characters/genesis/05-nyx.zip",
+      "metadata": "nft/metadata/GenesisCharacters/5.json",
+      "bundleSource": "reconstructed",
+      "studioBundleSha256": "dfb5e62b1ecf23f67afcf6d8bafd7f23f3d42cc89548edfbfbd29c464bbcf607"
+    },
+    {
+      "id": 6,
+      "name": "Flint",
+      "race": "Dwarf",
+      "revision": 1,
+      "backgroundColor": "#233d4a",
+      "portrait": "characters/genesis/06-flint.png",
+      "sprites": {
+        "front": "characters/flint/front.png",
+        "side": "characters/flint/side.png",
+        "back": "characters/flint/back.png",
+        "left": "characters/flint/left.png"
+      },
+      "sheet": "characters/flint/6-sheet.png",
+      "motion": "characters/flint/6-motion.json",
+      "cell": [
+        32,
+        42
+      ],
+      "anchor": [
+        16,
+        40
+      ],
+      "bundle": "characters/genesis/06-flint.zip",
+      "metadata": "nft/metadata/GenesisCharacters/6.json",
+      "bundleSource": "reconstructed",
+      "studioBundleSha256": "9cc33dbfa6248b1f3c58b31828f1ae4b2d53a32dce77df41245c9d0a5e4d25d5"
+    },
+    {
+      "id": 7,
+      "name": "Marina",
+      "race": "Maridian",
+      "revision": 5,
+      "backgroundColor": "#8ac1ce",
+      "portrait": "characters/genesis/07-marina.png",
+      "sprites": {
+        "front": "characters/marina/front.png",
+        "side": "characters/marina/side.png",
+        "back": "characters/marina/back.png",
+        "left": "characters/marina/left.png"
+      },
+      "sheet": "characters/marina/7-sheet.png",
+      "motion": "characters/marina/7-motion.json",
+      "cell": [
+        32,
+        42
+      ],
+      "anchor": [
+        16,
+        40
+      ],
+      "bundle": "characters/genesis/07-marina.zip",
+      "metadata": "nft/metadata/GenesisCharacters/7.json",
+      "bundleSource": "matched",
+      "studioBundleSha256": "0f615e87619103d88806c14272b7c7a933a5e53f2e3b90f3996e3e9e1e2a0104"
+    },
+    {
+      "id": 8,
+      "name": "Fenrir",
+      "race": "Wildkin",
+      "revision": 2,
+      "backgroundColor": "#e4e8da",
+      "portrait": "characters/genesis/08-fenrir.png",
+      "sprites": {
+        "front": "characters/fenrir/front.png",
+        "side": "characters/fenrir/side.png",
+        "back": "characters/fenrir/back.png",
+        "left": "characters/fenrir/left.png"
+      },
+      "sheet": "characters/fenrir/8-sheet.png",
+      "motion": "characters/fenrir/8-motion.json",
+      "cell": [
+        32,
+        42
+      ],
+      "anchor": [
+        16,
+        40
+      ],
+      "bundle": "characters/genesis/08-fenrir.zip",
+      "metadata": "nft/metadata/GenesisCharacters/8.json",
+      "bundleSource": "matched",
+      "studioBundleSha256": "3a1958f8403c0cfdc6b2ed4abcfc5f5fb2e9909b5248c7306ae1d9d1147e7e15"
+    },
+    {
+      "id": 9,
+      "name": "Flora",
+      "race": "Floralis",
+      "revision": 1,
+      "backgroundColor": "#244639",
+      "portrait": "characters/genesis/09-flora.png",
+      "sprites": {
+        "front": "characters/flora/front.png",
+        "side": "characters/flora/side.png",
+        "back": "characters/flora/back.png",
+        "left": "characters/flora/left.png"
+      },
+      "sheet": "characters/flora/9-sheet.png",
+      "motion": "characters/flora/9-motion.json",
+      "cell": [
+        32,
+        42
+      ],
+      "anchor": [
+        16,
+        40
+      ],
+      "bundle": "characters/genesis/09-flora.zip",
+      "metadata": "nft/metadata/GenesisCharacters/9.json",
+      "bundleSource": "matched",
+      "studioBundleSha256": "f2a83970851df965baad28ea6942bd1f0318d8759eb92f1cc66d57f86e77c6ba"
+    },
+    {
+      "id": 10,
+      "name": "Zero",
+      "race": "Automata",
+      "revision": 2,
+      "backgroundColor": "#212641",
+      "portrait": "characters/genesis/10-zero.png",
+      "sprites": {
+        "front": "characters/zero/front.png",
+        "side": "characters/zero/side.png",
+        "back": "characters/zero/back.png",
+        "left": "characters/zero/left.png"
+      },
+      "sheet": "characters/zero/10-sheet.png",
+      "motion": "characters/zero/10-motion.json",
+      "cell": [
+        40,
+        58
+      ],
+      "anchor": [
+        20,
+        57
+      ],
+      "bundle": "characters/genesis/10-zero.zip",
+      "metadata": "nft/metadata/GenesisCharacters/10.json",
+      "studioV29": {
+        "cell": [
+          32,
+          42
+        ],
+        "anchor": [
+          16,
+          40
+        ],
+        "sheet": "characters/zero/v29/10-sheet.png",
+        "motion": "characters/zero/v29/10-motion.json"
+      },
+      "bundleSource": "reconstructed",
+      "studioBundleSha256": "708cc457dc948bf743a4c1e9ce252223a5282d5be4ae799ef270ab463d4879bb"
+    },
+    {
+      "id": 11,
+      "name": "Yuki",
+      "race": "Nivara",
+      "revision": 1,
+      "backgroundColor": "#a6e3e1",
+      "portrait": "characters/genesis/11-yuki.png",
+      "sprites": {
+        "front": "characters/yuki/front.png",
+        "side": "characters/yuki/side.png",
+        "back": "characters/yuki/back.png",
+        "left": "characters/yuki/left.png"
+      },
+      "sheet": "characters/yuki/11-sheet.png",
+      "motion": "characters/yuki/11-motion.json",
+      "cell": [
+        32,
+        42
+      ],
+      "anchor": [
+        16,
+        40
+      ],
+      "bundle": "characters/genesis/11-yuki.zip",
+      "metadata": "nft/metadata/GenesisCharacters/11.json",
+      "bundleSource": "matched",
+      "studioBundleSha256": "3f73c64b0781ae1dbd0b30269b039d4f07d8c8202afc57ba0e908f9fe38a2aaf"
+    },
+    {
+      "id": 12,
+      "name": "Void",
+      "race": "Aetherborn",
+      "revision": 2,
+      "backgroundColor": "#332e4b",
+      "portrait": "characters/genesis/12-void.png",
+      "sprites": {
+        "front": "characters/void/front.png",
+        "side": "characters/void/side.png",
+        "back": "characters/void/back.png",
+        "left": "characters/void/left.png"
+      },
+      "sheet": "characters/void/12-sheet.png",
+      "motion": "characters/void/12-motion.json",
+      "cell": [
+        32,
+        42
+      ],
+      "anchor": [
+        16,
+        40
+      ],
+      "bundle": "characters/genesis/12-void.zip",
+      "metadata": "nft/metadata/GenesisCharacters/12.json",
+      "bundleSource": "reconstructed",
+      "studioBundleSha256": "7942732338813f4eda501aeeb22b8282ce9a0b6e58ec667ce7c4b3eed277af1e"
+    }
+  ],
+  "houses": [
+    {
+      "id": 1000,
+      "name": "Wooden Cottage",
+      "portrait": "estate/1000.webp",
+      "rooms": [
+        {
+          "key": "hearth-room",
+          "name": "Hearth Room",
+          "floor": 1,
+          "art": "estate/hearth-room.webp",
+          "links": [
+            "farm:door"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 1001,
+      "name": "Country Manor",
+      "portrait": "estate/1001.webp",
+      "rooms": [
+        {
+          "key": "great-room",
+          "name": "Grand Hall",
+          "floor": 1,
+          "art": "estate/great-room.webp",
+          "links": [
+            "farm:door",
+            "harvest-kitchen",
+            "canopy-suite"
+          ]
+        },
+        {
+          "key": "harvest-kitchen",
+          "name": "Harvest Kitchen",
+          "floor": 1,
+          "art": "estate/harvest-kitchen.webp",
+          "links": [
+            "great-room"
+          ]
+        },
+        {
+          "key": "canopy-suite",
+          "name": "Canopy Suite",
+          "floor": 2,
+          "art": "estate/canopy-suite.webp",
+          "links": [
+            "great-room"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 1002,
+      "name": "Mystic Treehouse",
+      "portrait": "estate/1002.webp",
+      "rooms": [
+        {
+          "key": "root-hall",
+          "name": "Root Hall",
+          "floor": 1,
+          "art": "estate/root-hall.webp",
+          "links": [
+            "farm:door",
+            "alchemy-study"
+          ]
+        },
+        {
+          "key": "alchemy-study",
+          "name": "Alchemy Study",
+          "floor": 2,
+          "art": "estate/alchemy-study.webp",
+          "links": [
+            "root-hall",
+            "farm:root-steps",
+            "garden-loft"
+          ]
+        },
+        {
+          "key": "garden-loft",
+          "name": "Garden Loft",
+          "floor": 2,
+          "art": "estate/garden-loft.webp",
+          "links": [
+            "alchemy-study",
+            "bough-bedroom"
+          ]
+        },
+        {
+          "key": "bough-bedroom",
+          "name": "Bough Bedroom",
+          "floor": 3,
+          "art": "estate/bough-bedroom.webp",
+          "links": [
+            "garden-loft",
+            "observatory"
+          ]
+        },
+        {
+          "key": "observatory",
+          "name": "Observatory",
+          "floor": 3,
+          "art": "estate/observatory.webp",
+          "links": [
+            "bough-bedroom"
+          ]
+        }
+      ]
+    }
+  ],
+  "farms": [
+    {
+      "id": 2000,
+      "name": "Emerald Plains",
+      "portrait": "estate/2000.webp",
+      "ground": "estate/plains.webp",
+      "wellByHouse": {
+        "1000": {
+          "x": 337,
+          "y": 108
+        },
+        "1001": {
+          "x": 359,
+          "y": 108
+        },
+        "1002": {
+          "x": 340,
+          "y": 108
+        }
+      }
+    },
+    {
+      "id": 2001,
+      "name": "Sunshore Coast",
+      "portrait": "estate/2001.webp",
+      "ground": "estate/coast.webp",
+      "wellByHouse": {
+        "1000": {
+          "x": 337,
+          "y": 108
+        },
+        "1001": {
+          "x": 359,
+          "y": 108
+        },
+        "1002": {
+          "x": 340,
+          "y": 108
+        }
+      }
+    },
+    {
+      "id": 2002,
+      "name": "Frostpeak Highlands",
+      "portrait": "estate/2002.webp",
+      "ground": "estate/highlands.webp",
+      "wellByHouse": {
+        "1000": {
+          "x": 337,
+          "y": 108
+        },
+        "1001": {
+          "x": 359,
+          "y": 108
+        },
+        "1002": {
+          "x": 340,
+          "y": 108
+        }
+      }
+    }
+  ],
+  "exteriors": [
+    {
+      "house": 1000,
+      "farm": 2000,
+      "scene": "estate/cabin-plains.webp",
+      "preview": "preview/1000-2000.webp",
+      "character": 9,
+      "weather": "fair"
+    },
+    {
+      "house": 1000,
+      "farm": 2001,
+      "scene": "estate/cabin-coast.webp",
+      "preview": "preview/1000-2001.webp",
+      "character": 9,
+      "weather": "fair"
+    },
+    {
+      "house": 1000,
+      "farm": 2002,
+      "scene": "estate/cabin-highlands.webp",
+      "preview": "preview/1000-2002.webp",
+      "character": 9,
+      "weather": "snow"
+    },
+    {
+      "house": 1001,
+      "farm": 2000,
+      "scene": "estate/hall-plains.webp",
+      "preview": "preview/1001-2000.webp",
+      "character": 9,
+      "weather": "fair"
+    },
+    {
+      "house": 1001,
+      "farm": 2001,
+      "scene": "estate/hall-coast.webp",
+      "preview": "preview/1001-2001.webp",
+      "character": 9,
+      "weather": "fair"
+    },
+    {
+      "house": 1001,
+      "farm": 2002,
+      "scene": "estate/hall-highlands.webp",
+      "preview": "preview/1001-2002.webp",
+      "character": 9,
+      "weather": "snow"
+    },
+    {
+      "house": 1002,
+      "farm": 2000,
+      "scene": "estate/tree-plains.webp",
+      "preview": "preview/1002-2000.webp",
+      "character": 9,
+      "weather": "fair"
+    },
+    {
+      "house": 1002,
+      "farm": 2001,
+      "scene": "estate/tree-coast.webp",
+      "preview": "preview/1002-2001.webp",
+      "character": 9,
+      "weather": "fair"
+    },
+    {
+      "house": 1002,
+      "farm": 2002,
+      "scene": "estate/tree-highlands.webp",
+      "preview": "preview/1002-2002.webp",
+      "character": 9,
+      "weather": "snow"
+    }
+  ],
+  "ranches": [
+    {
+      "farm": 2000,
+      "name": "Windmill Ranch",
+      "ground": "estate/ranch-windmill.webp",
+      "preview": "preview/ranch-2000.webp",
+      "gatePreview": "preview/gate-2000.webp",
+      "gatePreviewHouse": 1001,
+      "character": 9,
+      "weather": "fair",
+      "farmGate": {
+        "x": 584,
+        "y": 123
+      },
+      "farmReturn": {
+        "x": 566,
+        "y": 161
+      },
+      "ranchArrival": {
+        "x": 357,
+        "y": 296
+      },
+      "ranchExit": {
+        "x": 358,
+        "y": 485
+      }
+    },
+    {
+      "farm": 2001,
+      "name": "Palm Breeze Ranch",
+      "ground": "estate/ranch-palm.webp",
+      "preview": "preview/ranch-2001.webp",
+      "gatePreview": "preview/gate-2001.webp",
+      "gatePreviewHouse": 1001,
+      "character": 9,
+      "weather": "fair",
+      "farmGate": {
+        "x": 584,
+        "y": 123
+      },
+      "farmReturn": {
+        "x": 566,
+        "y": 161
+      },
+      "ranchArrival": {
+        "x": 357,
+        "y": 296
+      },
+      "ranchExit": {
+        "x": 358,
+        "y": 485
+      }
+    },
+    {
+      "farm": 2002,
+      "name": "Snowpine Ranch",
+      "ground": "estate/ranch-snowpine.webp",
+      "preview": "preview/ranch-2002.webp",
+      "gatePreview": "preview/gate-2002.webp",
+      "gatePreviewHouse": 1001,
+      "character": 9,
+      "weather": "snow",
+      "farmGate": {
+        "x": 584,
+        "y": 123
+      },
+      "farmReturn": {
+        "x": 566,
+        "y": 161
+      },
+      "ranchArrival": {
+        "x": 357,
+        "y": 296
+      },
+      "ranchExit": {
+        "x": 358,
+        "y": 485
+      }
+    }
+  ],
+  "files": {
+    "characters/aqua/0-motion.json": {
+      "bytes": 13147,
+      "sha256": "db02e6f976fc549d22d84cebdce5832724eec16231364d1ffca4aa9d7631377d",
+      "gitBlob": "338bad9eaa8821e1d7fe97d0f33b7cc132c78ec1"
+    },
+    "characters/aqua/0-sheet.png": {
+      "width": 320,
+      "height": 294,
+      "bytes": 7853,
+      "sha256": "a4af84259fd816885c0affea05cd40dc77807509a268f40db1a5814b62828068",
+      "gitBlob": "69c421b1b23941450f39326f1e26d617190bdd04"
+    },
+    "characters/aqua/back.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 761,
+      "sha256": "57000f75a30842e916670924afe9ae2a4e3a78a5e8998dbf076055c335e57326",
+      "gitBlob": "8d3098cf0b68049593634132c15e6e763ce42295"
+    },
+    "characters/aqua/front.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 851,
+      "sha256": "f80ec7f826700fcea3499a78130e0f678ffd54dabe523d842043d588b20698d1",
+      "gitBlob": "c6fdc9906cc7b5e7bff6e1dce7427d45d0fd48c7"
+    },
+    "characters/aqua/left.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 794,
+      "sha256": "71c830cfc63805deafbd8f0c6d3baceb96a20c06433a3968cebf487402eb930a",
+      "gitBlob": "2180fa462a51895bbcca376ebf8ea53af0ed9261"
+    },
+    "characters/aqua/side.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 788,
+      "sha256": "4e65a278622d7f202dd7c6e89e1c14a7ccde718aa200a33f54db81bd06dd2aee",
+      "gitBlob": "474c260a587006472ea3c7791e4d4e38f1bd95b3"
+    },
+    "characters/elowen/1-motion.json": {
+      "bytes": 13147,
+      "sha256": "ba8b610a4ecddf3abfe62ec5527eb3f2bdf29e9ce7dc7d066f8303a727eb01ec",
+      "gitBlob": "330ac3ea9ccb95ff80ccc0c786d944b39bb3221b"
+    },
+    "characters/elowen/1-sheet.png": {
+      "width": 320,
+      "height": 294,
+      "bytes": 9430,
+      "sha256": "ba6f5017f04c208793eec7607277eedd6ee2adf02620e17f3fe517e83c6c8562",
+      "gitBlob": "17a3f6804ae6d943bf9572b0bec66c1ad02d7da4"
+    },
+    "characters/elowen/back.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 833,
+      "sha256": "55a308948af31e74a3d5f26a11df384168576aa863c1780b9ab83b4ec7de41e5",
+      "gitBlob": "198d5746005437c156608aef498a4856f28732bb"
+    },
+    "characters/elowen/front.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1073,
+      "sha256": "e1079f4cb86f9a35a7c1e095e536fd5f030b3afd87bc2a71b9cff47f75403387",
+      "gitBlob": "385a2de1df564fae22722566c024f665f69c8fd7"
+    },
+    "characters/elowen/left.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 990,
+      "sha256": "ae9c57f738cfaefa6f1a0325b34646fc720e820bce794bd47e6aa2d95c5a5d85",
+      "gitBlob": "41f0dbe5815463e39e115c7cc1e1c54f1168a0d9"
+    },
+    "characters/elowen/side.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 927,
+      "sha256": "fa565fefb0d638bccbbfe75387f76a18dcab4ac449d9bcb114eedcf00e1aa4f5",
+      "gitBlob": "9ff9152e3e2b41929b723d880eb50849d4054b42"
+    },
+    "characters/fenrir/8-motion.json": {
+      "bytes": 13147,
+      "sha256": "bd7642aae3d0a21ac74db10468473238ba114caed2e940a3b62bf03db8853888",
+      "gitBlob": "a054477031ad7e9f693c903d4daa28396631388e"
+    },
+    "characters/fenrir/8-sheet.png": {
+      "width": 320,
+      "height": 294,
+      "bytes": 9520,
+      "sha256": "d625bbcab2ae66d2e496c992829ab0987f395100cc2c2dcc99ebd3c3955301fb",
+      "gitBlob": "9ea3e9650dda98f35ac630981787132718f9c4a0"
+    },
+    "characters/fenrir/back.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 982,
+      "sha256": "b041215dde3945288b212c365e77bb04d319d101124ab7fa21254a5468360bc9",
+      "gitBlob": "95259cc1e8cbc2df49f4d92e79ad382ef6ef7b0e"
+    },
+    "characters/fenrir/front.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1061,
+      "sha256": "b685db387574e21a8ee3b5384848acc5ac5d98cd861a794f16c1fada58ab8f59",
+      "gitBlob": "45bf2d28cc260c754ef2cb9cb9f47cf8abdc48b9"
+    },
+    "characters/fenrir/left.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1075,
+      "sha256": "cbfd73b729e7dc05fb7c241046838de8ecdeb30184d1faf7c2000dbd692d1c73",
+      "gitBlob": "18084a023e683928dec6c2837d5be3c6068a0506"
+    },
+    "characters/fenrir/side.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1073,
+      "sha256": "c2f6368c46a947cf3e4607da85b78fadd468393791ee0adace866037b42642ce",
+      "gitBlob": "abb7288c953500fab9c368944bfe4394b4f5826e"
+    },
+    "characters/flint/6-motion.json": {
+      "bytes": 13147,
+      "sha256": "73245c44c97bbc07b701ff6186ffd9fd0b7ab3850770eafc0f690df074604729",
+      "gitBlob": "f58a8498c7416b0263592217ed8123065316e803"
+    },
+    "characters/flint/6-sheet.png": {
+      "width": 320,
+      "height": 294,
+      "bytes": 7201,
+      "sha256": "e4b6d0fd56873ebc9e7ac9e55fc2082a8a2919f303cde4be1792ba1915157b99",
+      "gitBlob": "9a0dc4da00773fb8bf8cd93468819cf769d8ba39"
+    },
+    "characters/flint/back.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 638,
+      "sha256": "5078bc27edc330f2fd6e067b37ce24f26b42948b151d8ca95d07e4edfa6d80d3",
+      "gitBlob": "ce1474e259b6368e3ef98355c18b8a580afc254f"
+    },
+    "characters/flint/front.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 674,
+      "sha256": "89b33396ec79a0cf7592bbf224b6f658a6020af1e09385b71a07f9ca28d7aae1",
+      "gitBlob": "1ddcc1c4010478f0804c0ce80bb4c0bb493a29f7"
+    },
+    "characters/flint/left.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 695,
+      "sha256": "bea651aff6dcb7ec118b5f6474ee750c8d49acc9d7637154b4676a8c8433a85e",
+      "gitBlob": "1b259584751069716b5303371cb07a6d33ec5834"
+    },
+    "characters/flint/side.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 681,
+      "sha256": "c569bfc1aa4e34d6be137b839f4a5ebb465e6aa0e72c4a003a98fa551b951707",
+      "gitBlob": "59d81ae4f97eff204d10fdbd82cd5994540916e3"
+    },
+    "characters/flora/9-motion.json": {
+      "bytes": 13147,
+      "sha256": "cb50173f9b84e4b6b5743d5e8357b88574f14d6a1f079de482e684b39f832cfe",
+      "gitBlob": "a0097ad93dcb8a91a22deccfad1489ef4e3d2159"
+    },
+    "characters/flora/9-sheet.png": {
+      "width": 320,
+      "height": 294,
+      "bytes": 13621,
+      "sha256": "2bbee6af95f0b68ee4b2dfb4784c63713198a61f735b936290ca6276fc761b38",
+      "gitBlob": "f4d0b00edb9c3a05969c0a140a3ff5c8cf0c3dd8"
+    },
+    "characters/flora/back.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1656,
+      "sha256": "0e85a80e9d9bb63b93a022799027d67cae4824e12123f75d996a4fadd7854d9e",
+      "gitBlob": "e89b8b3c94c8c8ada11458d5213c58e065f33b44"
+    },
+    "characters/flora/front.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1735,
+      "sha256": "8d278f6bce2ab7913d05262aca1acdaa0944cf9195100d8680ff43a788409ecc",
+      "gitBlob": "d4c33c1f79931031dbdc0d9e2b46ab3b9f12dffe"
+    },
+    "characters/flora/left.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1457,
+      "sha256": "f931bfb3663cff67b4409e34a78fe753cdb9ace9031b1089c6c53f97e6c149a3",
+      "gitBlob": "d584598c0b8391efcfed0db6ffc720b63aa71708"
+    },
+    "characters/flora/side.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1434,
+      "sha256": "691ca4cdd203893485388e2d9f3a024eb25d3172c82cee4509a7e8be40d822bb",
+      "gitBlob": "229f2290caa2c1f90327b9200ed0713159deba9a"
+    },
+    "characters/genesis/00-aqua.png": {
+      "width": 1024,
+      "height": 1024,
+      "bytes": 6757,
+      "sha256": "8772565e51c52023e3a140349bb10b94149b357e91396d90840c7ed1c695a008",
+      "gitBlob": "97793904ca902626db8d2830e0f354b965d00d84"
+    },
+    "characters/genesis/00-aqua.zip": {
+      "bytes": 31199,
+      "sha256": "418ad7ebe05b8b9af5c21500f737e00049b6eaa0d8aae9171db9032c0e5992a6",
+      "gitBlob": "072ac1e26f9152ba5baa9d6529f84b72976f4a14"
+    },
+    "characters/genesis/01-elowen.png": {
+      "width": 1024,
+      "height": 1024,
+      "bytes": 7880,
+      "sha256": "cba0a5424a18eaf2b2bce283ce6443f84bd357e43efb2afebcd5962435356df0",
+      "gitBlob": "1c1c8157570354768d9ea8bcd2e9b52ea82d07f9"
+    },
+    "characters/genesis/01-elowen.zip": {
+      "bytes": 33914,
+      "sha256": "7f01fd494cfea7fc27f8bf2c6ebc3845005520c3620964484cef632e1b5d650c",
+      "gitBlob": "4622e15c732fef3f39006d90c4db1b14251bfcff"
+    },
+    "characters/genesis/02-kael.png": {
+      "width": 1024,
+      "height": 1024,
+      "bytes": 8259,
+      "sha256": "bbaaaa5f46f707ee24d42690b6f9ce9bf9fe544a0eb4a4d70d66ad5a2e48d046",
+      "gitBlob": "1f389536049092f5aa266173bd74453e3c08cbac"
+    },
+    "characters/genesis/02-kael.zip": {
+      "bytes": 35491,
+      "sha256": "4336508151468737abce3e9ec32f85ca15577a143c439c300c1eb4a8df7a8bf1",
+      "gitBlob": "69668ca1c05a8e2ee1abd62875e9630bd90bc212"
+    },
+    "characters/genesis/03-luna.png": {
+      "width": 1024,
+      "height": 1024,
+      "bytes": 8203,
+      "sha256": "a0ba6ee3677ae7fb6b17ca687c40dd8d57b572007b5ac3ad03d0e3909194d2de",
+      "gitBlob": "edcdb5dd3b96d161ba0a35e1a7f9db9065d9156a"
+    },
+    "characters/genesis/03-luna.zip": {
+      "bytes": 36037,
+      "sha256": "88e706a322c949338279c9ed5b97a78183c30955bd4d155f54ca30c6ce2ca349",
+      "gitBlob": "19f55c669cae4f10c05f7144a0fc3910dd68d750"
+    },
+    "characters/genesis/04-orion.png": {
+      "width": 1024,
+      "height": 1024,
+      "bytes": 7983,
+      "sha256": "a1a604db6c4983f802e6a5aee298415b5bd1ae57a1f163bde5a9c25249496c95",
+      "gitBlob": "b2257cccaa8b8c9768d7f4a27ebbb06eeb3e1a52"
+    },
+    "characters/genesis/04-orion.zip": {
+      "bytes": 37671,
+      "sha256": "22cfffb69b1b96a28cded81441ed0633c9e35b19f1b19a0344f626cb869b4217",
+      "gitBlob": "9f1985effd47ccd66931975073afb60d4551746a"
+    },
+    "characters/genesis/05-nyx.png": {
+      "width": 1024,
+      "height": 1024,
+      "bytes": 8906,
+      "sha256": "5b813be194a3b7e87fcdc9f7b93d92e75f5a4b034dc12305d231e50eb45e7ce6",
+      "gitBlob": "68aa367e48ca5bcef02ffa2de6e891d8fa7da299"
+    },
+    "characters/genesis/05-nyx.zip": {
+      "bytes": 36030,
+      "sha256": "7d8edb9502b08a788a4d2107332e62d800b70faf667cab2379115dd91e7b998a",
+      "gitBlob": "5452f99c18a105f0ffc7e881c489fd43c53fa413"
+    },
+    "characters/genesis/06-flint.png": {
+      "width": 1024,
+      "height": 1024,
+      "bytes": 5480,
+      "sha256": "92df229b195b71a04c76574c70b5fcd7c638994bf4e5177d1e9c273417d58c9f",
+      "gitBlob": "69db9adbdd6eab25a6511bc86e94b89ede480dde"
+    },
+    "characters/genesis/06-flint.zip": {
+      "bytes": 29299,
+      "sha256": "0913d10ca7feed55f99a5e9128eb9f06e77561856d378553c1ae23b9edcb3055",
+      "gitBlob": "c9fed980092ff5ec001515981946ace48f92c439"
+    },
+    "characters/genesis/07-marina.png": {
+      "width": 1024,
+      "height": 1024,
+      "bytes": 7907,
+      "sha256": "734bf62fcf8f9e35350ab612f0a47130147869fd7bd8ca25953131b8c8ab9dfa",
+      "gitBlob": "39088cfa809455942e1fddad11b9e39284142fe5"
+    },
+    "characters/genesis/07-marina.zip": {
+      "bytes": 35556,
+      "sha256": "0f615e87619103d88806c14272b7c7a933a5e53f2e3b90f3996e3e9e1e2a0104",
+      "gitBlob": "17ed50f5da1b44b28427be9ac055f2149e875701"
+    },
+    "characters/genesis/08-fenrir.png": {
+      "width": 1024,
+      "height": 1024,
+      "bytes": 9103,
+      "sha256": "849811fd632c088bf8d940d11cbec60af921213ac22228398bd6e1a5caf3f368",
+      "gitBlob": "7ec85dd1ca19fb21365265bed382cadbabe5ed2d"
+    },
+    "characters/genesis/08-fenrir.zip": {
+      "bytes": 35248,
+      "sha256": "3a1958f8403c0cfdc6b2ed4abcfc5f5fb2e9909b5248c7306ae1d9d1147e7e15",
+      "gitBlob": "f0e2395f0e44e9f3ef015af17f371fd7635c1ff6"
+    },
+    "characters/genesis/09-flora.png": {
+      "width": 1024,
+      "height": 1024,
+      "bytes": 9256,
+      "sha256": "d4248854250238148314da70907047126febd466743e6023ff5b9c7adfeb781e",
+      "gitBlob": "e01451d2b85de61447315173de39468fa9c09301"
+    },
+    "characters/genesis/09-flora.zip": {
+      "bytes": 39649,
+      "sha256": "f2a83970851df965baad28ea6942bd1f0318d8759eb92f1cc66d57f86e77c6ba",
+      "gitBlob": "b703c1e4aebe7fdc90f4e42c44dbb539d0ddd84b"
+    },
+    "characters/genesis/10-zero.png": {
+      "width": 1024,
+      "height": 1024,
+      "bytes": 6312,
+      "sha256": "f5bfc664be5f45305e83aa597df8a382eaab90ef294fb29e52d4cd5dd09db6df",
+      "gitBlob": "7b77350449e41269da988d3da020c5f1124427f4"
+    },
+    "characters/genesis/10-zero.zip": {
+      "bytes": 28268,
+      "sha256": "3fe119d11a2c495620f1da9cf39c6d96467a474589f853332158f63ca6b322c5",
+      "gitBlob": "366a4f2b0f5e34cd1b711d43362eff57c5b1d8b6"
+    },
+    "characters/genesis/11-yuki.png": {
+      "width": 1024,
+      "height": 1024,
+      "bytes": 7032,
+      "sha256": "87cca53571dd3c2c162679332af780df9ce146eb480d169a85656251b0e60efd",
+      "gitBlob": "ebc4a7e9c04b1fb64661af4ccc68a283e6e316db"
+    },
+    "characters/genesis/11-yuki.zip": {
+      "bytes": 32948,
+      "sha256": "3f73c64b0781ae1dbd0b30269b039d4f07d8c8202afc57ba0e908f9fe38a2aaf",
+      "gitBlob": "4d101e2881ede5e775852e0404a2832e5ec931c6"
+    },
+    "characters/genesis/12-void.png": {
+      "width": 1024,
+      "height": 1024,
+      "bytes": 6222,
+      "sha256": "00dca707f4cc46cd0911f56501c52a56c0b1c725a4a290f742267019e64fbf09",
+      "gitBlob": "48370f72e1f77eee541821db36e7ebb5e38be614"
+    },
+    "characters/genesis/12-void.zip": {
+      "bytes": 30787,
+      "sha256": "0a10efc5569d929a9a69c78081a4591e695fcd80d5e6a149c0b48cc7b549c3c4",
+      "gitBlob": "99bb2291dff82b92c8b3c9939eecd701213d38b8"
+    },
+    "characters/genesis/Genesis-Components-v29.zip": {
+      "bytes": 2400298,
+      "sha256": "aeb819322064647e40afaaba4d94d6710423f788d9dca69df2f2287e08b72441",
+      "gitBlob": "5c029f2cbbf3e9304f8f7a7cee9557986b1a6b31"
+    },
+    "characters/genesis/Genesis-Portraits.png": {
+      "width": 1800,
+      "height": 772,
+      "bytes": 59840,
+      "sha256": "836110906cb41e5e66fe2d0f962211e11b8df33f3e06e301e8f9311a40e73301",
+      "gitBlob": "7da6afef42d5e9ad32429e022b2e4dc8bb2db7f3"
+    },
+    "characters/genesis/Genesis-Views.png": {
+      "width": 1240,
+      "height": 2846,
+      "bytes": 124046,
+      "sha256": "5169cdfefff7c20a579014f8647f118a6acb7978ee26641e3854217d268b90b9",
+      "gitBlob": "ebe49b9f91020acbe07d2cc04cb433261f0a5308"
+    },
+    "characters/genesis/components.json": {
+      "bytes": 14663,
+      "sha256": "bc53a056dbabc293035d90d803e7099e0881670917cbdfa7d88feadd5dcca250",
+      "gitBlob": "4898384a346aaeb7c390a7e420c78cab5bbc3df1"
+    },
+    "characters/kael/2-motion.json": {
+      "bytes": 13147,
+      "sha256": "3bf5cf32b2faa0825916ff224cd6328649f9e70c83e92a5da2abc48c7ea09fab",
+      "gitBlob": "9a5b8c91f466964720b26c5812a5607b85fd32a2"
+    },
+    "characters/kael/2-sheet.png": {
+      "width": 320,
+      "height": 294,
+      "bytes": 10618,
+      "sha256": "3ac51db0ab9535dfd46a5f0dd68839fe6c9d2e3c15e78c10ab55c840ea59fc7a",
+      "gitBlob": "89f2c0611578121da1597d729c4af41ea00fd13a"
+    },
+    "characters/kael/back.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1180,
+      "sha256": "1da0c0c4957cb0030cbc28c24fc5bdc837996a06cc20a568c3e0e6d3355e2ed2",
+      "gitBlob": "606d54302492b49fb9d2d67d945a52780fdaece9"
+    },
+    "characters/kael/front.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1310,
+      "sha256": "9cc95e9fdbe8e10f5ca8e96a0fcfef24ec96994ed5e0aeffbf85aa1ff00b4182",
+      "gitBlob": "47641bbce567f4f0f98f486683c30c8cbd7f240b"
+    },
+    "characters/kael/left.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1187,
+      "sha256": "490bdbd0d128151dd1d5a7cf4518e2926cceda1aaa79742dbc410df7e3bde357",
+      "gitBlob": "989624cfb3ea6a367786c7fd4dc6ef4e3cac5365"
+    },
+    "characters/kael/side.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1214,
+      "sha256": "429fc5bc17f30e29d76eae1ddc09d51e6993df47c194e3238cb881397f704c92",
+      "gitBlob": "560ba1d68da36604a61465a740d9d62bfa4372e6"
+    },
+    "characters/luna/3-motion.json": {
+      "bytes": 13147,
+      "sha256": "9e9dd0682501d45bc1cbee5a86ba94c6116c4ddb7938cb8fd9d632f45a5ad8fc",
+      "gitBlob": "aa8ea5fee914fe66aff6b13aba9a6715028453bd"
+    },
+    "characters/luna/3-sheet.png": {
+      "width": 320,
+      "height": 294,
+      "bytes": 11060,
+      "sha256": "8786a3f71462a8431c576f826c3ed0ae12686a17ed0ecfcdbe063a081de9318f",
+      "gitBlob": "1ed6ba9716a2b356d814b22ac404d941fdb9660c"
+    },
+    "characters/luna/back.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1120,
+      "sha256": "0c4ba95d918f970c86ca4894f43fe73cdbc03836bf31a5be033f058abb9a8d2d",
+      "gitBlob": "63536cafd362703f604c05cd838b7d2ab31ed907"
+    },
+    "characters/luna/front.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1322,
+      "sha256": "96f51489476a6598334b15de792bbb28cd3661935d20238cfc8726825b3e67d1",
+      "gitBlob": "a1e0eb20c7cbf1f8a46c2fe06c02a150ecec4c44"
+    },
+    "characters/luna/left.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1335,
+      "sha256": "a426030a42d6248134ef4cc70b3416c0f42809bbbb00bd3a13e0e4b4e5c82eba",
+      "gitBlob": "12a967f1d94dba7843435a99a3bf4073a137eeda"
+    },
+    "characters/luna/side.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1297,
+      "sha256": "8155b7cf0ce8fb87de1ca9403ca2c5e087770a6e68cab9841b3e9c1f124adb17",
+      "gitBlob": "e271ad59821dd4d6469cca3f536dfed92bee6a79"
+    },
+    "characters/marina/7-motion.json": {
+      "bytes": 13147,
+      "sha256": "c184f08f21cac62d8beba3e215f1aed635c8a0dce4ffcff727844cca794700f9",
+      "gitBlob": "307b9fa05911353f03e288a6effc8e5cf980c841"
+    },
+    "characters/marina/7-sheet.png": {
+      "width": 320,
+      "height": 294,
+      "bytes": 11039,
+      "sha256": "4d90d75edbb0098c8102cab0c8e86794104d68ecb31cdd0b2e48df37eadffe50",
+      "gitBlob": "b84c7b73b4b0ebaa9234467b399402220f5bd112"
+    },
+    "characters/marina/back.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1041,
+      "sha256": "ada2cdb67cf9a6bc6cd1221ed029d23edd285b9c3c7d83d437a89a93c7667758",
+      "gitBlob": "1bf919ff2c0f72764723b0e843ea98512950ee80"
+    },
+    "characters/marina/front.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1335,
+      "sha256": "09ee5cc2547e9e7b5abd6cef416301f98aeeeb9f92b0246c65c01c85c63adb3a",
+      "gitBlob": "418e6a05e9b6f7af536143656523711fe1a43fe1"
+    },
+    "characters/marina/left.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1190,
+      "sha256": "7b5092c7e9310fbe9ac648e0743b3fb3b2e8375986c1ec6d487796f66d09945e",
+      "gitBlob": "962a446e79233999a28cb273c13009334ad213f0"
+    },
+    "characters/marina/side.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1155,
+      "sha256": "d175928fddcb32485317414939ad39f10c3a9955829f7d9bbb71a6373c831383",
+      "gitBlob": "11fec1d0bcb0ebbbfbe52c25c49ed8985e85eeec"
+    },
+    "characters/nyx/5-motion.json": {
+      "bytes": 13147,
+      "sha256": "c32e8e2892f2625fa2dde0f96a464f33c0d06c3cde5b852dd9f5e122ff84b8ac",
+      "gitBlob": "9580bca19c19dc6a4f18fff437943c480f7b73fc"
+    },
+    "characters/nyx/5-sheet.png": {
+      "width": 320,
+      "height": 294,
+      "bytes": 10496,
+      "sha256": "13293ed1682fb50ebadc029bee9f6d313da1c8d746e5d46ddf062b6b7b2bb433",
+      "gitBlob": "09c9ec48e2baece669b24755dd775046b056a4ec"
+    },
+    "characters/nyx/back.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1087,
+      "sha256": "a1f42fc3ec1003f6a72c156e290a8ab57b933c1973189d81de9a6eabe94820fb",
+      "gitBlob": "0d86c6c4dba3b72683a8eef8503a16d841cf51d0"
+    },
+    "characters/nyx/front.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1366,
+      "sha256": "80a0af9b664b5c29e26c564e36ff8c66f731ac0568b39cb4638f4e9790f7b805",
+      "gitBlob": "27cd8b8d9df318695fa8f59d7b2efac1d66024be"
+    },
+    "characters/nyx/left.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1113,
+      "sha256": "f852a9e5c55e23427c8f342eef104d85649bab601baa7758d24444e866cbbb80",
+      "gitBlob": "a113de47c5d69ec91b187ae23edc77b7a961b6b2"
+    },
+    "characters/nyx/side.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1150,
+      "sha256": "fc5e057a5c18c4fd0b15ebb571b3de746ece01bf9badb565510aac8be8df42d3",
+      "gitBlob": "82b8f93705a5e8bb21cf6d25ced056af5e03cb33"
+    },
+    "characters/orion/4-motion.json": {
+      "bytes": 13147,
+      "sha256": "e6dae58041b92cd9d82df5234f11bbb670e808a80b982a1be1039da0b6fd0410",
+      "gitBlob": "9a7f95e2a28b6e8301d8a09481264216ed8ccf0a"
+    },
+    "characters/orion/4-sheet.png": {
+      "width": 320,
+      "height": 294,
+      "bytes": 12937,
+      "sha256": "82dd4cf28e6fc0c9cdeb6d54a75b32fae83c1bae24ad5a640cde390cb3677297",
+      "gitBlob": "1a7977e6bedf0fcde72cc47fbaa83760b68af99c"
+    },
+    "characters/orion/back.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1205,
+      "sha256": "f1ce87a5c9f9df1294712df5d288d9f1f569131c57d036b968ecd41591250903",
+      "gitBlob": "f79a5e5ded35081bfee70a0adcd522d39a58ef03"
+    },
+    "characters/orion/front.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1413,
+      "sha256": "b8a7459b11867917a2e138026c7564cf543e979e88e0ef848b6088fe172c8410",
+      "gitBlob": "e20db5976c23f58293e786d59b187d423363df70"
+    },
+    "characters/orion/left.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1292,
+      "sha256": "9b51b975d5bd593af814411d513390aaa5c600c5b720adb79c99897121525294",
+      "gitBlob": "2cb46784c9f50f0bddc3c4a4f0af73c18512b584"
+    },
+    "characters/orion/side.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1228,
+      "sha256": "e007d28da3bbcf92d799d0ee8847754d3652bde24992bc78b49e486fda6ab62d",
+      "gitBlob": "7fb6b2f434463027c361063ee29241c8c281b2c1"
+    },
+    "characters/void/12-motion.json": {
+      "bytes": 13148,
+      "sha256": "00abf07963e22a06023a59efc1494d2dd3e6753c4e20e28bdc7d389eb52d7e9a",
+      "gitBlob": "0a8fbf34f2f554f10f1a4859fc63c52d97d2e061"
+    },
+    "characters/void/12-sheet.png": {
+      "width": 320,
+      "height": 294,
+      "bytes": 7909,
+      "sha256": "feafa766ec2c2bbe76a3334af72dd3587289967623b7c57e5e95a15297880aaf",
+      "gitBlob": "0cfcea421f6e82979ccbbf88c86090c541b30979"
+    },
+    "characters/void/back.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 620,
+      "sha256": "bd7dd5157325ada97551b452692f0e2023104f6741eee3520b196bbfa10df924",
+      "gitBlob": "8d423c00bf2bfa19b7d26923d92b401f04d2314d"
+    },
+    "characters/void/front.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 882,
+      "sha256": "516556014f755bb90448a6d5855a0cabf2701a0337035de11cca92335d06fa88",
+      "gitBlob": "de300e881965f5052e17f7c616959b65c3e73de4"
+    },
+    "characters/void/left.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 834,
+      "sha256": "72957503ca7603fe37cdab9cabd13a9bea65e8840f10b3cf5cece5397a9fd74a",
+      "gitBlob": "d615ca292364209c08963d69440a92499d23c589"
+    },
+    "characters/void/side.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 873,
+      "sha256": "488cd943ad36c5a3d49c45021f0327d0b91d82f6a688ee8e8f7cbb50345f3cca",
+      "gitBlob": "f30c60a4dde4ab78bdbaadac44dad925ecadf178"
+    },
+    "characters/yuki/11-motion.json": {
+      "bytes": 13148,
+      "sha256": "2d7c53327a97f8dee8b722104f489078c4114c2b9d74a2fa60c6438eede91425",
+      "gitBlob": "2e400df0d1737884aed1cdae97d1d36bbc8d2009"
+    },
+    "characters/yuki/11-sheet.png": {
+      "width": 320,
+      "height": 294,
+      "bytes": 9148,
+      "sha256": "9804ad83ce1801d91acb217877fc5d2ca8463ef32740bceb08c06f1453e92ca0",
+      "gitBlob": "6a9dbfed9bac4617a293d4ec5a7949c0a2b70fed"
+    },
+    "characters/yuki/back.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1124,
+      "sha256": "ed399bb9d8d33e80f474d4cf4d2f41457d62354f4fc875a8a559775d83e9aa1c",
+      "gitBlob": "8340649fd5793aef2aa274035b4d0d8f95595e9b"
+    },
+    "characters/yuki/front.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1245,
+      "sha256": "fe7b87d8803db3c2dde02545cafa6af7b703814f21c40dd5ccaecc36dd4d19c3",
+      "gitBlob": "91c74afb14ec36ad54fc153d77a0271861b1ca21"
+    },
+    "characters/yuki/left.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1075,
+      "sha256": "1b213d32561e743f732a9aa4007502be552ab0c7c7ca299572ada22c29272e29",
+      "gitBlob": "3fc7f5a4a694284ec3cc2a8ac4eaeb809c8126b4"
+    },
+    "characters/yuki/side.png": {
+      "width": 32,
+      "height": 42,
+      "bytes": 1107,
+      "sha256": "6fe0c83ec2472819237682a3099e0fc0c11e952d03670559753be7d5c0f2510b",
+      "gitBlob": "f8a399cdb2d391de908e2e320f2f1071e383bfd4"
+    },
+    "characters/zero/10-motion.json": {
+      "bytes": 6483,
+      "sha256": "7cb895f40a7b7cfa468bcb0027497faa0f87f64643dab7e02ac84acc719d0a19",
+      "gitBlob": "a14e1b09cbd5f4aebccced0626532a53484031aa"
+    },
+    "characters/zero/10-sheet.png": {
+      "width": 400,
+      "height": 232,
+      "bytes": 13993,
+      "sha256": "b61fe5bc7ec4f81574fca18d58866cfd689802557864bea61810b6ade4031445",
+      "gitBlob": "8c5e689ae1e4d4b90933c4181690cc0b3632760b"
+    },
+    "characters/zero/back.png": {
+      "width": 40,
+      "height": 58,
+      "bytes": 970,
+      "sha256": "d0b9005e519fdf9f0483f618b690d557ce0bd9432fcf6a6f7d481f28b0d70855",
+      "gitBlob": "c61e6e39644aea06ffe1ecccbc75add0ea06b5a7"
+    },
+    "characters/zero/front.png": {
+      "width": 40,
+      "height": 58,
+      "bytes": 1120,
+      "sha256": "7ecadcdf373ef0b4e7557d9a6dc667404ef0589dba88e42f4ec958069f14f341",
+      "gitBlob": "6c6b7c83f26c8ca7ddbb70df7399503b0c9fa581"
+    },
+    "characters/zero/left.png": {
+      "width": 40,
+      "height": 58,
+      "bytes": 961,
+      "sha256": "8150008205bf5c183f3ed338cd25688734cc073e9d7367036c5f2a3104952b56",
+      "gitBlob": "c745581320eb34b7badb53d98d47c7233d4fef5c"
+    },
+    "characters/zero/side.png": {
+      "width": 40,
+      "height": 58,
+      "bytes": 982,
+      "sha256": "49a5bcd26e06ec5d9e625ba3ed45fda8cd4cebb7348642806f8ca5acb609bfc0",
+      "gitBlob": "08430571b1e103596002542983e929f5d61377f6"
+    },
+    "characters/zero/v29/10-motion.json": {
+      "bytes": 13148,
+      "sha256": "f791c51b8686105a84e7a58e203d9dac875f80ff661433781191c386d7a4ef57",
+      "gitBlob": "f7b830ab5ce6c31f8d18cfb410bc242d914fbea5"
+    },
+    "characters/zero/v29/10-sheet.png": {
+      "width": 320,
+      "height": 294,
+      "bytes": 8391,
+      "sha256": "b193528f5f8f24f8365de9c2d60160d03ea915f10a62707e8691458bd34f259f",
+      "gitBlob": "084486e1e3ee1ff8759af18c302560861cb39b2f"
+    },
+    "estate/hearth-room.webp": {
+      "width": 1671,
+      "height": 941,
+      "bytes": 1862198,
+      "sha256": "0f7c2c0ded26173059f486caa631bddaad934aace5b544acc4493077a39a9619",
+      "gitBlob": "74447995b3ca67dfe5086b139a2e5ff338c816f1"
+    },
+    "estate/1000.webp": {
+      "width": 768,
+      "height": 768,
+      "bytes": 741020,
+      "sha256": "235c41e6b43dfe6a91bddd2127b8dab50b6ea52d064a35cd6c8ff38ad20cb7d0",
+      "gitBlob": "64495de6961cfadef0330248b9e4814cc7d5e224"
+    },
+    "estate/great-room.webp": {
+      "width": 1672,
+      "height": 941,
+      "bytes": 2049956,
+      "sha256": "bf0713c9089fad82e1e84721261e45e977bfceb6acd86c13cf5b561bbd4a2291",
+      "gitBlob": "d462dec128e0650f3f5385407afc4ad45e0ac581"
+    },
+    "estate/harvest-kitchen.webp": {
+      "width": 1672,
+      "height": 941,
+      "bytes": 1926978,
+      "sha256": "42576f22430685688bdc42c833dc42c4ccb757808a70ba188275bdf25d709f53",
+      "gitBlob": "40309b7439b60f9a59be50d2f818fb555a375c66"
+    },
+    "estate/canopy-suite.webp": {
+      "width": 1672,
+      "height": 941,
+      "bytes": 2038104,
+      "sha256": "1fdb6ba2e06a9e20ed79d92de49cc4481ec4d1eb467ba625c2b59c5ce30832ba",
+      "gitBlob": "dcd1681842e0943b0c7fe94556d51404adb4d581"
+    },
+    "estate/1001.webp": {
+      "width": 768,
+      "height": 768,
+      "bytes": 956392,
+      "sha256": "31e212961318b5cf17d91c6e3a4549ae35438f3db6187db8f81552349cc79bac",
+      "gitBlob": "645b85d75af34aa6d7159aaa1fbab6b9c7280269"
+    },
+    "estate/root-hall.webp": {
+      "width": 1672,
+      "height": 941,
+      "bytes": 1897406,
+      "sha256": "74b6b8e115b1b0689557058b52fb4df2aff17c007b6ef921463d045e5a61d1aa",
+      "gitBlob": "1841169bd7858204aab77eb06b50e11613b9747c"
+    },
+    "estate/alchemy-study.webp": {
+      "width": 1672,
+      "height": 941,
+      "bytes": 1960208,
+      "sha256": "29e4b6ea73c0c1000cfb54a371a2d23b06a05ff8878dac93776f0e9c2510a97b",
+      "gitBlob": "fa2fa11d56fd5e6f3de8a0c59cc1d6d3bce5de22"
+    },
+    "estate/garden-loft.webp": {
+      "width": 1672,
+      "height": 941,
+      "bytes": 2029586,
+      "sha256": "2680625fe6ced6e7a8860a0766514dd84ca2fb34bc8510c31f0a8c7eaa148c56",
+      "gitBlob": "e5ee2c45cda89b88c3df162609e491ef93697103"
+    },
+    "estate/bough-bedroom.webp": {
+      "width": 1671,
+      "height": 941,
+      "bytes": 2018324,
+      "sha256": "b0844e36e78fb6e84cfc0958c59985e0547193447eca3b41af921f1c2271db36",
+      "gitBlob": "96c236a827f5bd3b41ceb18d03a9e96fa7534f90"
+    },
+    "estate/observatory.webp": {
+      "width": 1672,
+      "height": 941,
+      "bytes": 2071980,
+      "sha256": "303fb9693b7d5a7569bc1aee080aa466605bc01002443501f5956c0f4e7d06a0",
+      "gitBlob": "6bf3838235847e5ee9135018092294692671827a"
+    },
+    "estate/1002.webp": {
+      "width": 768,
+      "height": 768,
+      "bytes": 957800,
+      "sha256": "33c141a78a5ac9eafc3aab6313385219c63f98dad670f6ea0c7dab9b7cb5514f",
+      "gitBlob": "14a4c729a84fed82b8a67e522ed102bb93291b50"
+    },
+    "estate/2000.webp": {
+      "width": 768,
+      "height": 512,
+      "bytes": 173236,
+      "sha256": "414d3a6bfe8d08e4ab4e2bd1be640e58c4f11693c1e62de72af8ab2a4321ff17",
+      "gitBlob": "b8739cb01cc68107a8b0384f78890257570dd9cc"
+    },
+    "estate/plains.webp": {
+      "width": 1536,
+      "height": 1024,
+      "bytes": 1909276,
+      "sha256": "676ce203b07b6a3a347ee506ee3d202e144fd3ea22183c4f7d8472912254a33b",
+      "gitBlob": "59460ef6740d3fd46440d70c23bb584ea43ea98e"
+    },
+    "estate/2001.webp": {
+      "width": 768,
+      "height": 512,
+      "bytes": 237928,
+      "sha256": "bdad2a4e65fb2914dd41aef868f149bb24857a25d41c823006f499b85d1ef72b",
+      "gitBlob": "99e87daf1b04747dafd01e4beb64ace526f51f10"
+    },
+    "estate/coast.webp": {
+      "width": 1536,
+      "height": 1024,
+      "bytes": 2538828,
+      "sha256": "2ab86c502a7bf5b07ba418af1e36952c8d667b28164cde1e286d51316784c0e8",
+      "gitBlob": "bca66dba2e0e7cfd72a603c35311782257058adc"
+    },
+    "estate/2002.webp": {
+      "width": 768,
+      "height": 512,
+      "bytes": 191408,
+      "sha256": "8a897b4d37abc54612a7cc22d25f716fbb7ce5ea8a4ed226c184106cbce5f3f4",
+      "gitBlob": "7e06b7b68cf47a053e22ce58dfa408d18a56cb3b"
+    },
+    "estate/highlands.webp": {
+      "width": 1536,
+      "height": 1024,
+      "bytes": 1989064,
+      "sha256": "3f8f0397a23e0739911349045228bd1897f61a2f297ddd211d55bce709920a54",
+      "gitBlob": "0a5554692f66560ec89315d3abb57980259461aa"
+    },
+    "estate/cabin-plains.webp": {
+      "width": 1536,
+      "height": 1024,
+      "bytes": 2004270,
+      "sha256": "4f58cc7ff2852bc30ee2c762f6959a53fce4f42ab32ed0467474837c377f4ece",
+      "gitBlob": "682fd93cb793f86b11933909cd17ea3fe06f0529"
+    },
+    "preview/1000-2000.webp": {
+      "width": 1184,
+      "height": 666,
+      "bytes": 888922,
+      "sha256": "3631d8a90774aeb0f5579df72885e7afaf687c5dab721fd8b93c91eef6806091",
+      "gitBlob": "076076dd976cc813051ffd5626bed0f54be54539"
+    },
+    "estate/cabin-coast.webp": {
+      "width": 1536,
+      "height": 1024,
+      "bytes": 2508540,
+      "sha256": "5d9f9dd92007dbf99c5f6c1f8fc46cb0410b5f3afa481c52a5191c0baf850b7a",
+      "gitBlob": "ae8167b00427f0637f6eb89bfed918b768d4429c"
+    },
+    "preview/1000-2001.webp": {
+      "width": 1184,
+      "height": 666,
+      "bytes": 1140998,
+      "sha256": "ecbab00dbf079817462e90cfe95a8112e214a0c544277c67ea70d2eac72d726d",
+      "gitBlob": "d3de073baca8a2363a828959ea80a8a1703c9e5c"
+    },
+    "estate/cabin-highlands.webp": {
+      "width": 1536,
+      "height": 1024,
+      "bytes": 2073730,
+      "sha256": "615ea2967cad66bf7125e3e646e03ad95621ba6c0f7c30ee93c46c3348a2692a",
+      "gitBlob": "7a16d9304cdf42ff28414b6963b6dd695833c235"
+    },
+    "preview/1000-2002.webp": {
+      "width": 1184,
+      "height": 666,
+      "bytes": 909382,
+      "sha256": "4f412693fab47cfce6e3ab50ba044b40dd1b84f6a5448492000ac9a91988e1eb",
+      "gitBlob": "126c294345a3db24ba2c3c20c5d1fe62ccf67760"
+    },
+    "estate/hall-plains.webp": {
+      "width": 1536,
+      "height": 1024,
+      "bytes": 2062816,
+      "sha256": "c2af6fa747ba45c88068c51c9adeec7c3b5bae04c03b449e1b2ce2f12a762e5c",
+      "gitBlob": "c609c63d791ad03f734cf340111a55898ac671f4"
+    },
+    "preview/1001-2000.webp": {
+      "width": 1184,
+      "height": 666,
+      "bytes": 932404,
+      "sha256": "66270d141eda7810dffe3a15018b18f30db7ba7417ba056d0534e7405c1755b8",
+      "gitBlob": "b1f0d1f9d99e030d07769c54bf1935adb4f1f138"
+    },
+    "estate/hall-coast.webp": {
+      "width": 1536,
+      "height": 1024,
+      "bytes": 2543140,
+      "sha256": "912f90486d32de31977e7ed2dfe2ebccad51119a3eba25e32508dcea8c9128de",
+      "gitBlob": "74dc143c7e7d7a58511e8f04f0b9bfc1ce02fc88"
+    },
+    "preview/1001-2001.webp": {
+      "width": 1184,
+      "height": 666,
+      "bytes": 1181402,
+      "sha256": "859c5ca0029329d54fc38790194ca056dff56ebc01570e601303761fa47c80e8",
+      "gitBlob": "822939058d2d43f41f92c03b431c80911941647a"
+    },
+    "estate/hall-highlands.webp": {
+      "width": 1536,
+      "height": 1024,
+      "bytes": 2132744,
+      "sha256": "bbb784412a196562eda467853608a83bf86fff114d29a3c546c3ae82753fd1e1",
+      "gitBlob": "1cc38f9a8c084b6d60fa9b5d03c12af3fd47eb9c"
+    },
+    "preview/1001-2002.webp": {
+      "width": 1184,
+      "height": 666,
+      "bytes": 973602,
+      "sha256": "d81f6035edc9c512c30247d085a1890c1cb26d5732e6dac03654eec7e0fb9fbd",
+      "gitBlob": "f17dcf282cd888e1ec6af736734dbc4f3a7415a8"
+    },
+    "estate/tree-plains.webp": {
+      "width": 1536,
+      "height": 1024,
+      "bytes": 2200632,
+      "sha256": "e46b39047cbe1e65cf0e67173bc871dd66c1dd1bd7128c31bcd62c61e4e6c3da",
+      "gitBlob": "13165ff1e1a1b4f1f20fb0e6a9f29e758383b688"
+    },
+    "preview/1002-2000.webp": {
+      "width": 1184,
+      "height": 666,
+      "bytes": 1013966,
+      "sha256": "3db3cfac0ec4c11d7ff975f675085c7ce2230b6995631d1f7c8d4b418361cad8",
+      "gitBlob": "c354fd125431cec43ba2d67af77a21879b291774"
+    },
+    "estate/tree-coast.webp": {
+      "width": 1536,
+      "height": 1024,
+      "bytes": 2616640,
+      "sha256": "8ab4eb2f98670068e13710f35630a4d5bbaf77c248d8e8e277bc7739e1650eb7",
+      "gitBlob": "fc40bd99c9db47d9f8bc0413dc636ce5e72f2f0e"
+    },
+    "preview/1002-2001.webp": {
+      "width": 1184,
+      "height": 666,
+      "bytes": 1197442,
+      "sha256": "67f9d3c1acfd3fd4c921332b73a3dd3fe7d855afa8875194889dbac1b6e7e482",
+      "gitBlob": "7f1da02e90ca9cb0b82c6fb2917f837235632b89"
+    },
+    "estate/tree-highlands.webp": {
+      "width": 1536,
+      "height": 1024,
+      "bytes": 2083276,
+      "sha256": "686faa90d0543021244680fc947827ab36d861a534bc6c6e21f6c4a5bfec2c4e",
+      "gitBlob": "c83fcfbfb77fc33922d718af4b178f3f436d07c2"
+    },
+    "preview/1002-2002.webp": {
+      "width": 1184,
+      "height": 666,
+      "bytes": 979094,
+      "sha256": "31cf086db22ec4f63cece44f8e938d4055504c4d933fd152b8c87e6a7541da34",
+      "gitBlob": "a25e6657d0460558e28042771cf70420eac012a2"
+    },
+    "estate/ranch-windmill.webp": {
+      "width": 1536,
+      "height": 1024,
+      "bytes": 2233040,
+      "sha256": "d3601dc4ce083ba503244baa7d62dbe78e62f50b33ce17aaab673bc1059d23c8",
+      "gitBlob": "b348c8621cfa0a5b137a2d088d1d13ddccbc1337"
+    },
+    "preview/ranch-2000.webp": {
+      "width": 1464,
+      "height": 824,
+      "bytes": 1763740,
+      "sha256": "96f5ad0b43cb8e537592723a81c598e73f548ecb1e981add65391acfadcc8a4a",
+      "gitBlob": "b02e78fe534f36bb0913e248c051d87054c143fe"
+    },
+    "preview/gate-2000.webp": {
+      "width": 928,
+      "height": 522,
+      "bytes": 568570,
+      "sha256": "564604543c21adb5e8355e3ee5854f1d67aa98d862f26af2b00cd65035a39b47",
+      "gitBlob": "7652da16561f2c413f2eff68b6a54c4312362858"
+    },
+    "estate/ranch-palm.webp": {
+      "width": 1536,
+      "height": 1024,
+      "bytes": 2676790,
+      "sha256": "2f3b65d870e3b010c90c8e486516445a032b72f1b21f517534791a88d0471307",
+      "gitBlob": "31ce31f60f607839af07f19902146aea3262eb5c"
+    },
+    "preview/ranch-2001.webp": {
+      "width": 1464,
+      "height": 824,
+      "bytes": 2059632,
+      "sha256": "ad6c0de2457777cb0a53f0299a9888fb8790bd77031ecb78c7638bf6153cc1ef",
+      "gitBlob": "00fcc68eb321dda97c5acf9c75539eec90f4b54c"
+    },
+    "preview/gate-2001.webp": {
+      "width": 928,
+      "height": 522,
+      "bytes": 726302,
+      "sha256": "f4458ee41fc695f9ac06bc07afdbe7885ecc193be717cf0ce4881a08cb679ccc",
+      "gitBlob": "a48bfcd2aff716afa2c92d98d62f29923d584b42"
+    },
+    "estate/ranch-snowpine.webp": {
+      "width": 1536,
+      "height": 1024,
+      "bytes": 2647586,
+      "sha256": "62ac5dc9ce023f43921bb9934998077c2a055622e297ddc992ed2a9c1d759d5d",
+      "gitBlob": "71b41727c3c37b6ea260d34f6cd374309a712c1b"
+    },
+    "preview/ranch-2002.webp": {
+      "width": 1464,
+      "height": 824,
+      "bytes": 2037732,
+      "sha256": "52dd9facc088678d463837f539846d07b4378b2112bfc4410e6635c6fb3c10b0",
+      "gitBlob": "e176f5003181672830c7d5fa3d33c5f093d1d3cd"
+    },
+    "preview/gate-2002.webp": {
+      "width": 928,
+      "height": 522,
+      "bytes": 585722,
+      "sha256": "ae26aaf6150f32532d42d98ecbef56ac17bd3031a76a460d554cd6c2e2c47f09",
+      "gitBlob": "95e728f358cd0366f6ee3d3e5e83de0e8b743c17"
+    },
+    "nft/icons/7004.svg": {
+      "width": 128,
+      "height": 128,
+      "bytes": 3903,
+      "sha256": "9ba9a73e22332995a86ee96225dce3e1b53a8eb4c8d8e04bb45d1adb1c718a30",
+      "gitBlob": "2a01aa82bf77840c7b1de687da166107a5c1a70d"
+    },
+    "nft/icons/7005.svg": {
+      "width": 128,
+      "height": 128,
+      "bytes": 3222,
+      "sha256": "132a9b0868c50ece882a90509831aa02c3a0b662bf7e8dc040058f3c4d1f58f0",
+      "gitBlob": "3e5cfb4d75607c3b9342e68ce622cf49c7ce9829"
+    }
+  }
+}

@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { basename, dirname, join, posix, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { assetPath } from './asset-paths.mjs'
+import { assetPath } from './asset-paths-v3.mjs'
 
 const here = fileURLToPath(import.meta.url)
 const root = dirname(dirname(here))
@@ -56,7 +56,7 @@ export function verifyRepository({ files, read, blob }) {
     /^0x[0-9a-f]{64}$/i.test(r.blockHash) && r.block > (all[i - 1]?.block ?? 0)), 'Invalid receipt')
   assert.equal(playtest.receipts[0].action, 'RoundFactory')
   assert.equal(playtest.receipts.at(-1).action, 'open MockUSDT')
-  for (const version of ['ver-001', 'ver-002']) {
+  for (const version of ['ver-001', 'ver-002', 'ver-003']) {
     for (const path of ['foundry.toml', 'package-lock.json', 'README.md']) requireFile('contracts/' + version + '/' + path)
   }
   for (const name of ['index', 'draw', 'farm', 'market']) requireFile('frontend/web/' + name + '.html')
@@ -110,6 +110,29 @@ export function verifyRepository({ files, read, blob }) {
   same('nft/ver-002/icons/7003.png', 'frontend/web/art/items/tools/bucket.png')
   same('nft/ver-002/characters/genesis/Genesis-Components-v29.zip', 'tools/toolbox/studio/Genesis-Components-v29.zip')
 
+  const v3 = json('nft/ver-003/index.json').entries
+  const rows = json('contracts/ver-003/admin/catalog.json')
+  const v3Catalog = new Map(rows.map(([group,id,,, ,path,file])=>[group+'/'+id,{path,file}]))
+  assert.equal(v3.length,94)
+  assert.equal(v3Catalog.size,94)
+  for (const {collection,tokenId,species,path,imagePath} of v3) {
+    const key=collection+'/'+(collection==='Wildlife'?species:tokenId)
+    assert.deepEqual(v3Catalog.get(key), {path:imagePath,file:path},key)
+    v3Catalog.delete(key)
+    requireFile(assetPath('ver-003/nft/'+path))
+    requireFile(assetPath(imagePath))
+  }
+  assert.equal(v3Catalog.size,0)
+  for (const [path,info] of Object.entries(json('nft/ver-003/manifest.json').files)) {
+    const file = requireFile(assetPath('ver-003/'+path))
+    assert.equal(blob(file),info.gitBlob,file)
+  }
+  for (const id of [7004,7005]) same('nft/ver-003/icons/'+id+'.svg', 'tools/editor/art/ver-003/nft/icons/'+id+'.svg')
+  const code=read(requireFile('tools/toolbox/catalog.js'))
+  const studio=JSON.parse(code.slice(code.indexOf('['), code.lastIndexOf(']')+1))
+  assert.equal(studio.length,94)
+  for (const row of rows) assert(studio.some(a=>a.key===row[0]+'/1/'+row[1]),row[0]+'/'+row[1])
+
   let links = 0
   for (const file of paths) {
     if (!file.endsWith('.md') || file.endsWith('LICENSE.md')) continue
@@ -121,7 +144,7 @@ export function verifyRepository({ files, read, blob }) {
     }
   }
   return { deployment: deployment.tag, playtest: playtest.tag, legacyFiles: oldFiles.length, artwork: Object.keys(art.files).length,
-    ver001: legacy.nft.entries.length, ver002: entries.length, links }
+    ver001: legacy.nft.entries.length, ver002: entries.length, ver003: v3.length, links }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === here) {

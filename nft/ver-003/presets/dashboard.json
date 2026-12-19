@@ -1,0 +1,276 @@
+{
+  "genesisDigest": "0xb2227a94fce45f336a17c0a12ff57e86742e8819a8910e52a89272cef5c50df6",
+  "revision": 0,
+  "files": {
+    "metadata/Houses/0000000000000000000000000000000000000000000000000000000000000000.json": {
+      "name": "Wooden Cottage",
+      "description": "BlockShire · Wooden Cottage · 小木屋",
+      "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ca273b212751c7f9ff7480c5053c60289d517b92/art/qa-002/estate/1000.webp",
+      "attributes": [
+        {
+          "trait_type": "Generation",
+          "value": "Genesis"
+        },
+        {
+          "trait_type": "Generation ID",
+          "value": 1
+        },
+        {
+          "trait_type": "Design ID",
+          "value": "0"
+        },
+        {
+          "trait_type": "Category",
+          "value": "House"
+        },
+        {
+          "trait_type": "Variant",
+          "value": "0"
+        },
+        {
+          "trait_type": "Standard",
+          "value": "ERC-1155"
+        },
+        {
+          "trait_type": "Effect",
+          "value": "First watering"
+        },
+        {
+          "trait_type": "Bonus (bps)",
+          "value": 500
+        },
+        {
+          "trait_type": "Condition",
+          "value": "Relative increase to the first watering credit while equipped"
+        }
+      ]
+    },
+    "metadata/Houses/0000000000000000000000000000000000000000000000000000000000000001.json": {
+      "name": "Country Manor",
+      "description": "BlockShire · Country Manor · 洋房",
+      "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ca273b212751c7f9ff7480c5053c60289d517b92/art/qa-002/estate/1001.webp",
+      "attributes": [
+        {
+          "trait_type": "Generation",
+          "value": "Genesis"
+        },
+        {
+          "trait_type": "Generation ID",
+          "value": 1
+        },
+        {
+          "trait_type": "Design ID",
+          "value": "1"
+        },
+        {
+          "trait_type": "Category",
+          "value": "House"
+        },
+        {
+          "trait_type": "Variant",
+          "value": "1"
+        },
+        {
+          "trait_type": "Standard",
+          "value": "ERC-1155"
+        },
+        {
+          "trait_type": "Effect",
+          "value": "Fertilizing"
+        },
+        {
+          "trait_type": "Bonus (bps)",
+          "value": 500
+        },
+        {
+          "trait_type": "Condition",
+          "value": "Relative increase to the fertilizer credit while equipped"
+        }
+      ]
+    },
+    "metadata/Houses/0000000000000000000000000000000000000000000000000000000000000002.json": {
+      "name": "Mystic Treehouse",
+      "description": "BlockShire · Mystic Treehouse · 神秘树屋",
+      "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ca273b212751c7f9ff7480c5053c60289d517b92/art/qa-002/estate/1002.webp",
+      "attributes": [
+        {
+          "trait_type": "Generation",
+          "value": "Genesis"
+        },
+        {
+          "trait_type": "Generation ID",
+          "value": 1
+        },
+        {
+          "trait_type": "Design ID",
+          "value": "2"
+        },
+        {
+          "trait_type": "Category",
+          "value": "House"
+        },
+        {
+          "trait_type": "Variant",
+          "value": "2"
+        },
+        {
+          "trait_type": "Standard",
+          "value": "ERC-1155"
+        },
+        {
+          "trait_type": "Effect",
+          "value": "Pet amplifier"
+        },
+        {
+          "trait_type": "Bonus (bps)",
+          "value": 500
+        },
+        {
+          "trait_type": "Condition",
+          "value": "Relative increase to the sum of held pet bonuses while equipped"
+        }
+      ]
+    },
+    "metadata/Farms/0000000000000000000000000000000000000000000000000000000000000000.json": {
+      "name": "Emerald Plains",
+      "description": "BlockShire · Emerald Plains · 翠绿平原",
+      "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ca273b212751c7f9ff7480c5053c60289d517b92/art/qa-002/estate/2000.webp",
+      "attributes": [
+        {
+          "trait_type": "Generation",
+          "value": "Genesis"
+        },
+        {
+          "trait_type": "Generation ID",
+          "value": 1
+        },
+        {
+          "trait_type": "Design ID",
+          "value": "0"
+        },
+        {
+          "trait_type": "Category",
+          "value": "Farm"
+        },
+        {
+          "trait_type": "Variant",
+          "value": "0"
+        },
+        {
+          "trait_type": "Standard",
+          "value": "ERC-1155"
+        },
+        {
+          "trait_type": "Climate",
+          "value": "Plains"
+        },
+        {
+          "trait_type": "Effect",
+          "value": "Fertilizing"
+        },
+        {
+          "trait_type": "Bonus (bps)",
+          "value": 500
+        },
+        {
+          "trait_type": "Condition",
+          "value": "Relative increase to the fertilizer credit while equipped"
+        }
+      ]
+    },
+    "metadata/Farms/0000000000000000000000000000000000000000000000000000000000000001.json": {
+      "name": "Sunshore Coast",
+      "description": "BlockShire · Sunshore Coast · 阳光海岸",
+      "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ca273b212751c7f9ff7480c5053c60289d517b92/art/qa-002/estate/2001.webp",
+      "attributes": [
+        {
+          "trait_type": "Generation",
+          "value": "Genesis"
+        },
+        {
+          "trait_type": "Generation ID",
+          "value": 1
+        },
+        {
+          "trait_type": "Design ID",
+          "value": "1"
+        },
+        {
+          "trait_type": "Category",
+          "value": "Farm"
+        },
+        {
+          "trait_type": "Variant",
+          "value": "1"
+        },
+        {
+          "trait_type": "Standard",
+          "value": "ERC-1155"
+        },
+        {
+          "trait_type": "Climate",
+          "value": "Coast"
+        },
+        {
+          "trait_type": "Effect",
+          "value": "Coastal growth"
+        },
+        {
+          "trait_type": "Bonus (bps)",
+          "value": 200
+        },
+        {
+          "trait_type": "Condition",
+          "value": "Added to crop growth rate while equipped on a Coast farm"
+        }
+      ]
+    },
+    "metadata/Farms/0000000000000000000000000000000000000000000000000000000000000002.json": {
+      "name": "Frostpeak Highlands",
+      "description": "BlockShire · Frostpeak Highlands · 霜雪高地",
+      "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ca273b212751c7f9ff7480c5053c60289d517b92/art/qa-002/estate/2002.webp",
+      "attributes": [
+        {
+          "trait_type": "Generation",
+          "value": "Genesis"
+        },
+        {
+          "trait_type": "Generation ID",
+          "value": 1
+        },
+        {
+          "trait_type": "Design ID",
+          "value": "2"
+        },
+        {
+          "trait_type": "Category",
+          "value": "Farm"
+        },
+        {
+          "trait_type": "Variant",
+          "value": "2"
+        },
+        {
+          "trait_type": "Standard",
+          "value": "ERC-1155"
+        },
+        {
+          "trait_type": "Climate",
+          "value": "Highlands"
+        },
+        {
+          "trait_type": "Effect",
+          "value": "Taming"
+        },
+        {
+          "trait_type": "Bonus (bps)",
+          "value": 500
+        },
+        {
+          "trait_type": "Condition",
+          "value": "Relative increase to taming chance at feeding while equipped"
+        }
+      ]
+    }
+  }
+}

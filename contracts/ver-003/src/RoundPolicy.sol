@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.30;
+
+interface IPolicyGame {
+    function owner() external view returns (address);
+    function homestead() external view returns (IPolicyHome);
+}
+
+interface IPolicyHome {
+    function epochBlock() external view returns (uint256);
+}
+
+/// @notice Each round has a fixed time scale. Only new business may be paused.
+/// @dev 1 admission, 2 draws and minting, 3 player trading, 4 official commerce,
+/// 5 new tasks, 6 wildlife scouting. Pending claims do not consult this switch.
+contract RoundPolicy {
+    address public immutable game;
+    uint8 public immutable speed;
+    uint256 public immutable start;
+    uint256 private immutable epoch;
+    mapping(uint8 => bool) public paused;
+
+    event PauseChanged(uint8 indexed module, bool paused);
+    error InvalidSpeed();
+    error InvalidModule();
+    error Unauthorized();
+    error Paused(uint8 module);
+
+    constructor(address game_, uint8 speed_) {
+        if (speed_ != 1 && speed_ != 10 && speed_ != 100) revert InvalidSpeed();
+        game = game_;
+        speed = speed_;
+        start = block.timestamp;
+        epoch = IPolicyGame(game_).homestead().epochBlock();
+    }
+
+    function gameTick() external view returns (uint256) {
+        return epoch + (block.timestamp - start) * speed / 2;
+    }
+
+    function setPaused(uint8 module, bool value) external {
+        if (msg.sender != IPolicyGame(game).owner()) revert Unauthorized();
+        if (module == 0 || module > 6) revert InvalidModule();
+        paused[module] = value;
+        emit PauseChanged(module, value);
+    }
+
+    function checkOpen(uint8 module) external view {
+        if (paused[module]) revert Paused(module);
+    }
+}

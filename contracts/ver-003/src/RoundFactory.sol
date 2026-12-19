@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.30;
+
+import {Treasury} from "./Admission.sol";
+import {Inventory} from "./GenesisAssets.sol";
+import {Homestead} from "./Homestead.sol";
+import {TalentLogic} from "./TalentLogic.sol";
+import {Workshop, WorkshopFactory} from "./Workshop.sol";
+
+/// @notice Separate creation frames keep the relay and gameplay contracts deployable.
+/// The factory has no issuance or administrative permissions. Each caller binds its own instances.
+contract RoundFactory {
+    WorkshopFactory public immutable workshopFactory = new WorkshopFactory();
+
+    function createInventories(address game) external returns (Inventory goods, Inventory tools) {
+        goods = new Inventory(game, false);
+        tools = new Inventory(game, true);
+    }
+
+    function createTreasury(address admin) external returns (Treasury) {
+        return new Treasury(admin);
+    }
+
+    function createTalentLogic() external returns (TalentLogic) {
+        return new TalentLogic(Homestead(msg.sender));
+    }
+
+    function createWorkshop(Homestead farm, address ranch) external returns (Workshop) {
+        return workshopFactory.createWorkshop(farm, ranch);
+    }
+}

@@ -6,6 +6,10 @@
 
 版本名称使用 `Ver.`（Version）和三位编号。RC（Release Candidate）表示发布候选版，RC1 是首个候选。QA（Quality Assurance）是早期测试轮次使用的缩写。部署记录与工具中的 `qa-001`、`qa-002` 分别对应 Ver. 001、Ver. 002，保留原标识以便核对历史数据。
 
+## Ver. 003
+
+[Ver. 003 RC1](ver-003/) 是独立测试候选版。[农牧测算](ver-003/ECONOMY.zh-CN.md) · [合约与复测](../contracts/ver-003/) · [前端](../frontend/ver-003/) · [素材](../nft/ver-003/)。本版尚未登记链上部署记录。
+
 ## Ver. 002
 
 | 版本 | 内容 | 资料 |

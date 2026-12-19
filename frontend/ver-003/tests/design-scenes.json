@@ -1,0 +1,158 @@
+{
+  "format": "blockshire-scenes",
+  "version": 1,
+  "source": "qa002-3e6cb93c2f8befa8",
+  "scenes": {
+    "farm-0-2": {
+      "layers": [
+        {
+          "id": "layer-82q338uu6",
+          "type": "hot",
+          "path": "",
+          "x": 364,
+          "y": 453,
+          "w": 91,
+          "h": 60,
+          "opacity": 1,
+          "rotation": 0,
+          "size": 15,
+          "radius": 5,
+          "speed": 1.2,
+          "fixed": false,
+          "hidden": false,
+          "name": "前往 River Market",
+          "text": "",
+          "fill": "#5e3327",
+          "outline": "#ffd27c",
+          "color": "#fff4d4",
+          "anim": "",
+          "fit": "contain"
+        }
+      ],
+      "links": [
+        {
+          "id": "farm-0-2_house",
+          "key": "house",
+          "label": "住宅正门",
+          "to": "room-2-0",
+          "trigger": "native",
+          "effect": "fade",
+          "ms": 300
+        },
+        {
+          "id": "farm-0-2_room-1",
+          "key": "room-1",
+          "label": "树屋外侧楼梯",
+          "to": "room-2-1",
+          "trigger": "native",
+          "effect": "fade",
+          "ms": 300
+        },
+        {
+          "id": "farm-0-2_ranch",
+          "key": "ranch",
+          "label": "东北侧小径",
+          "to": "ranch-0",
+          "trigger": "native",
+          "effect": "fade",
+          "ms": 300
+        },
+        {
+          "id": "farm-0-2_market",
+          "key": "market",
+          "label": "集市入口 · G",
+          "to": "market",
+          "trigger": "native",
+          "effect": "fade",
+          "ms": 300
+        },
+        {
+          "id": "event-i43ezgqsw",
+          "key": "event-i43ezgqsw",
+          "label": "前往 River Market",
+          "to": "market",
+          "trigger": "click",
+          "effect": "fade",
+          "ms": 300,
+          "source": "layer-82q338uu6",
+          "delay": 1500
+        }
+      ]
+    },
+    "market": {
+      "settings": {
+        "night": false,
+        "weather": "default",
+        "spawn": null,
+        "heroScale": 1,
+        "props": {
+          "npc-inn": {
+            "hidden": false,
+            "deleted": true
+          }
+        },
+        "ui": {},
+        "background": null
+      }
+    },
+    "tavern-0": {
+      "layers": [
+        {
+          "id": "layer-968nehzuq",
+          "type": "hot",
+          "path": "",
+          "x": 179,
+          "y": 365,
+          "w": 79,
+          "h": 52,
+          "opacity": 1,
+          "rotation": 0,
+          "size": 13,
+          "radius": 4,
+          "speed": 1.2,
+          "fixed": false,
+          "name": "前往 River Market",
+          "text": "",
+          "fill": "#5e3327",
+          "outline": "#ffd27c",
+          "color": "#fff4d4",
+          "anim": "",
+          "fit": "contain"
+        }
+      ],
+      "links": [
+        {
+          "id": "tavern-0_stairs",
+          "key": "stairs",
+          "label": "楼梯 · 上楼",
+          "to": "tavern-1",
+          "trigger": "native",
+          "effect": "fade",
+          "ms": 300
+        },
+        {
+          "id": "tavern-0_market",
+          "key": "market",
+          "label": "返回集市",
+          "to": "market",
+          "trigger": "native",
+          "effect": "fade",
+          "ms": 300
+        },
+        {
+          "id": "event-u80u4pcts",
+          "key": "event-u80u4pcts",
+          "label": "前往 River Market",
+          "to": "market",
+          "trigger": "click",
+          "effect": "fade",
+          "ms": 300,
+          "source": "layer-968nehzuq",
+          "delay": 1500
+        }
+      ]
+    }
+  },
+  "media": [],
+  "finals": []
+}

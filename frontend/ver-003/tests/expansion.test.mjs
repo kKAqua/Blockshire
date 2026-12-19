@@ -1,0 +1,185 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {expansionQuote,planExpansion,renderExpansion} from '../game/expansion.mjs'
+import {canRecordRain,rainPlan,toolStatus} from '../game/errands.mjs'
+import {albumOwns} from '../game/album.mjs'
+import {realSeconds} from '../game/clock.mjs'
+
+const unit=10n**18n
+const context=(patch={})=>{
+  const state={plot:1,pen:0,hoes:[0n],hammers:[0n],trade:false,balance:1000n*unit,
+    allowance:0n,account:'player',playing:true,blockTag:100,...patch}
+  const cost=(pen,i)=>BigInt((pen?[350,1200,3200]:[0,550,900,1400,2100,3000,4200,5600,7500])[i])*unit
+  const wear=(pen,i)=>pen?1n:[0n,5n,10n,15n,20n,25n,30n,40n,55n][i]
+  const tools=id=>id===7004?state.hoes:state.hammers
+  const blocks=[]
+  const check=(fn)=>(...args)=>{
+    const {blockTag}=args.pop()
+    blocks.push(blockTag)
+    return fn(...args)
+  }
+  const c={
+    Workshop:{
+      unlockedPlots:check(()=>BigInt(state.plot)),unlockedPens:check(()=>BigInt(state.pen)),
+      expansionCost:check((pen,i)=>[cost(pen,i),wear(pen,i)]),
+    },
+    Items:{balanceOf:check((who,id)=>BigInt(tools(id).length)),toolWear:check((who,id,i)=>tools(id)[i])},
+    Seed:{balanceOf:check(()=>state.balance),allowance:check(()=>state.allowance)},
+    RoundPolicy:{paused:check(flag=>{assert.equal(flag,4);return state.trade})},
+    Homestead:{canPlay:check(()=>state.playing)},
+  }
+  return {state,c,account:state.account,blocks,a:{Workshop:'shop'},rows:[],
+    provider:{send:async op=>{assert.equal(op,'eth_blockNumber');return '0x65'}}}
+}
+test('second plot costs 550 SEED and 5 hoe points, pinned at review and checked again at submission',async()=>{
+  const ctx=context()
+  const shown=await expansionQuote(ctx,false,1,100)
+  assert.equal(shown.cost,550n*unit)
+  assert.equal(shown.wearCost,5n)
+  assert.equal(shown.reason,'')
+  assert.ok(ctx.blocks.every(b=>b===100))
+  ctx.blocks.length=0
+  const plan=await planExpansion(ctx,shown)
+  assert.deepEqual(plan.steps,[
+    {target:'Seed',method:'approve',args:['shop',550n*unit]},
+    {target:'Workshop',method:'unlockPlot',args:[1,550n*unit]},
+  ])
+  assert.ok(ctx.blocks.every(b=>b===101))
+  await plan.validate()
+  ctx.state.hoes=[4n]
+  await assert.rejects(plan.validate(),/changed/)
+  ctx.state.hoes=[]
+  await assert.rejects(plan.validate(),/Workshop/)
+  ctx.state.hoes=[0n]
+  ctx.state.plot=2
+  await assert.rejects(plan.validate(),/changed/)
+})
+test('all expansions respect level boundaries, balance, pause state and exact quoted amount',async()=>{
+  const ctx=context()
+  for(const [pen,i] of [[false,0],[false,9],[true,-1],[true,3],[false,1.5]])
+    await assert.rejects(expansionQuote(ctx,pen,i))
+  for(const [pen,i] of [[false,2],[true,1]]){
+    const later=await expansionQuote(ctx,pen,i)
+    assert.match(later.reason,/first/)
+    await assert.rejects(planExpansion(ctx,later),/first/)
+  }
+  const q=await expansionQuote(ctx,false,1)
+  await assert.rejects(planExpansion(ctx,{...q,cost:1n}))
+  await assert.rejects(planExpansion(ctx,{...q,wearCost:1n}))
+  ctx.state.balance=549n*unit
+  await assert.rejects(planExpansion(ctx,q),/1 SEED more/)
+  ctx.state.trade=true
+  await assert.rejects(planExpansion(ctx,q),/paused/)
+  ctx.state.playing=false
+  await assert.rejects(planExpansion(ctx,q))
+})
+test('oldest hoes are combined across NFT transfers, one hammer is spent per pen',async()=>{
+  const ctx=context({balance:8000n*unit,allowance:8000n*unit,plot:8,hoes:[98n,48n]})
+  const q=await expansionQuote(ctx,false,8)
+  assert.equal(q.available,54n)
+  assert.match(q.reason,/Workshop/)
+  ctx.state.hoes.push(97n)
+  const enough=await expansionQuote(ctx,false,8)
+  assert.equal(enough.available,57n)
+  assert.equal(enough.count,3)
+  assert.deepEqual((await planExpansion(ctx,enough)).steps,[{target:'Workshop',method:'unlockPlot',args:[8,7500n*unit]}])
+  for(const pen of [0,1,2]){
+    ctx.state.pen=pen
+    const q=await expansionQuote(ctx,true,pen)
+    assert.equal(q.wearCost,1n)
+    const plan=await planExpansion(ctx,q)
+    assert.match(plan.summary,/break one hammer/)
+    assert.deepEqual(plan.steps,[{target:'Workshop',method:'unlockPen',args:[pen,[350n,1200n,3200n][pen]*unit]}])
+    ctx.state.hammers=[]
+    await assert.rejects(plan.validate(),/Workshop/)
+    ctx.state.hammers=[0n]
+  }
+})
+test('locked space presents price and tool cost but only the next space is actionable',async t=>{
+  const prior=globalThis.document
+  t.after(()=>{globalThis.document=prior})
+  const make=tag=>({tag,children:[],append(node){this.children.push(node)},setAttribute(){},contains(node){return this.children.includes(node)}})
+  globalThis.document={createElement:make}
+  const ctx=context(),sent=[]
+  ctx.send=plan=>sent.push(plan)
+  for(const index of [1,2]){
+    const panel=make('article')
+    await renderExpansion(panel,ctx,false,index)
+    const text=panel.children.map(n=>n.textContent).join(' ')
+    assert.match(text,index===1?/550 SEED \+ 5 hoe durability/:/900 SEED \+ 10 hoe durability/)
+    const button=panel.children.find(n=>n.tag==='button')
+    if(index===1){
+      await button.onclick()
+      assert.equal(sent[0].steps.at(-1).method,'unlockPlot')
+    }else assert.equal(button,undefined)
+  }
+})
+test('tools appear in Collection by current ownership, with independent durability units',()=>{
+  const state={items:[0n,0n,0n,0n,1n,0n]}
+  assert.equal(albumOwns({collection:'Items',id:7004},state),true)
+  assert.equal(albumOwns({collection:'Items',id:7005},state),false)
+  assert.equal(toolStatus({id:7005,wear:0n}),'1 / 1 durability')
+  assert.equal(toolStatus({id:7004,wear:95n}),'5 / 100 durability')
+  assert.match(toolStatus({id:7002,wear:20000n,uses:3n}),/^98 \/ 100/)
+})
+test('10× game days and rainy quests require a living growing crop and an uncredited day',async()=>{
+  assert.equal(realSeconds(900n),180)
+  assert.equal(realSeconds(1n),1)
+  const p={used:true},s={journey:{garden:{plots:[p]}},weather:1,day:2n}
+  const task={expiresDay:7n,water:true,progress:1n,units:3n,lastWaterDay:1n}
+  const board={currentDay:async()=>2n,recordRain:{staticCall:async options=>assert.equal(options.from,'player')}}
+  const plan=rainPlan({state:s,account:'player',c:{NpcBoard:board}},task)
+  assert.deepEqual(plan.steps,[{target:'NpcBoard',method:'recordRain',args:[]}])
+  await plan.validate()
+  for(const weather of [0,1,2,3]){
+    s.weather=weather
+    assert.equal(canRecordRain(s,task),[1,2].includes(weather))
+  }
+  s.weather=2
+  for(const patch of [{water:false},{expiresDay:s.day},{progress:3n},{lastWaterDay:s.day}])
+    assert.equal(canRecordRain(s,{...task,...patch}),false)
+  p.mature=true
+  await assert.rejects(plan.validate())
+  p.mature=false
+  p.dead=true
+  assert.equal(canRecordRain(s,task),false)
+  p.dead=false
+  board.currentDay=async()=>3n
+  await assert.rejects(plan.validate())
+})
+
+test('Workshop groups free claims, shows the correct gear and quotes one replacement at a time',async t=>{
+  const {renderErrands}=await import('../game/errands.mjs')
+  const {vendors}=await import('../game/tool-actions.mjs')
+  const original=globalThis.document
+  t.after(()=>{globalThis.document=original})
+  const make=tag=>({tag,style:{},children:[],setAttribute(){},append(el){this.children.push(el);el.parentNode=this},
+    replaceChildren(el){this.children=[];if(el)this.append(el)},all(){return [this,...this.children.flatMap(n=>n.all())]}})
+  globalThis.document={createElement:make,createDocumentFragment:()=>make('fragment')}
+  const host=make('main'),npc={id:2n,name:'Workshop',categories:0x7f00n,actions:1n,enabled:true}
+  const rows=['Watering can','Bucket','Hoe','Hammer'].map((name,i)=>({collection:'Items',name,id:7002+i,image:name+'.svg'}))
+  const tools=rows.map(({id},i)=>({id,price:[20n,20n,120n,80n][i]*unit,version:3n,claimed:false,held:0n,wear:0n,uses:0n}))
+  const state={playing:true,active:true,npcs:[npc],offers:[],tasks:[],tools,day:0n,allowance:0n,balance:1000n*unit}
+  const sent=[],ctx={state,rows,section:'npc',detail:{site:'market',npcId:2},send:p=>sent.push(p),a:{Workshop:'shop'}}
+  const control=text=>host.all().find(b=>b.tag==='button'&&b.textContent===text)
+  for(const [i,tool] of tools.entries()){
+    const seller={...npc,categories:1n<<BigInt(11+i)}
+    for(const t of tools)assert.equal(vendors([seller],t.id).length,Number(tool===t))
+  }
+  renderErrands(host,ctx)
+  await control('Claim 4 free tools').onclick()
+  assert.deepEqual(sent[0].steps,tools.map(t=>({target:'Workshop',method:'claimToolAt',args:[2n,t.id]})))
+  assert.equal(control('Buy · 80 SEED'),undefined)
+  tools[3].claimed=true
+  renderErrands(host,ctx)
+  await control('Claim 3 free tools').onclick()
+  assert.equal(sent[1].steps.length,3)
+  await control('Buy · 80 SEED').onclick()
+  assert.deepEqual(sent[2].steps,[{target:'Seed',method:'approve',args:['shop',80n*unit]},
+    {target:'Workshop',method:'buyToolAt',args:[2n,7005,80n*unit,3n]}])
+  state.allowance=120n*unit
+  tools[2].claimed=true
+  renderErrands(host,ctx)
+  await control('Buy · 120 SEED').onclick()
+  assert.deepEqual(sent[3].steps,[{target:'Workshop',method:'buyToolAt',args:[2n,7004,120n*unit,3n]}])
+})

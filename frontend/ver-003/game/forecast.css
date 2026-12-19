@@ -1,0 +1,30 @@
+.forecast-now{position:relative;isolation:isolate;overflow:hidden;background:#132e33;border-radius:9px;border:2px solid #719169;box-shadow:0 3px #091e1d}
+#body .forecast-now .forecast-farm{position:absolute;z-index:-2;inset:0 0 0 auto;width:70%;height:100%;object-fit:cover;object-position:50% 43%}
+.forecast-now:before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,#122e32 29%,#122e32eb 36%,#122e3200 76%)}
+.forecast-copy{display:grid;justify-items:start;gap:3px;padding:18px 22px;font-family:var(--pixel);text-shadow:0 2px #112626,1px 0 #112626}
+.forecast-title{color:var(--gold);font-size:19px;font-weight:bold}
+.forecast-date{color:#daf2df;font-size:15px}
+.forecast-line,.forecast-heading{display:flex;align-items:center;flex-wrap:wrap;gap:3px 10px}
+.forecast-heading{justify-content:space-between;padding-top:4px}
+.forecast-sky{font-size:clamp(22px,4vw,30px)}
+.forecast-until{font:600 13px/1.4 system-ui,sans-serif;color:#d9f4eb;font-variant-numeric:tabular-nums}
+#body img.forecast-icon{width:48px;height:48px;filter:drop-shadow(0 3px #0823238c);margin:4px 0 6px}
+.forecast-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.forecast-grid>p{grid-column:1/-1}
+.forecast-grid .forecast-day{display:flex;flex-direction:column;min-width:0;gap:5px;min-height:105px;padding:8px 1px 10px;background:#10342f;border:2px solid #47745f;border-radius:7px;color:#ffeebd;font:600 15px/1.35 var(--pixel);box-shadow:inset 0 2px #254a3c,0 3px #0c2923}
+.forecast-day span:last-child{font-size:14px;color:#c1dfd6}
+#body .forecast-day img.forecast-icon{width:36px;height:36px;margin:3px 0}
+.forecast-grid .forecast-day[aria-pressed=true],.forecast-grid .forecast-day:hover:enabled{background:#2a5542;border-color:#ffda78;box-shadow:inset 0 2px #467459,0 3px #0c2923}
+.forecast-grid .forecast-day:disabled{opacity:.85}
+.forecast-tip{display:grid;gap:4px;border-left:3px solid #659365;padding:0 12px;color:#d9efdb}
+.forecast-tip strong{font:700 17px/1.35 var(--pixel)}
+@media(max-width:655px){
+ .forecast-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .forecast-now:before{background:linear-gradient(90deg,#122e32 29%,#122e32da 52%,#122e324d)}
+ .forecast-copy{padding:13px}
+ .forecast-grid .forecast-day{min-height:90px;gap:2px;font-size:14px}
+ .forecast-grid .forecast-day:disabled{font-size:12px}
+ .forecast-grid .forecast-day:disabled span:last-child{font-size:12px}
+ #body .forecast-day img.forecast-icon{width:32px;height:32px}
+ #body img.forecast-icon{width:36px;height:36px}
+}

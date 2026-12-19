@@ -1,0 +1,402 @@
+// Runtime adapter inside the sandbox. The parent owns equipment, economy,
+// persistent state and all transaction confirmations.
+const $=selector=>document.querySelector(selector)
+const canvas=$('#world'), channel='blockshire:world:3'
+const send=detail=>parent.postMessage({channel,...detail},location.origin)
+const action=(action,detail)=>send({type:'action',action,detail})
+const report=error=>{console.error('World renderer',error);send({type:'error'})}
+const noop=()=>{}
+const clamp=(n,min,max)=>Math.min(max,Math.max(n,min))
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+let BS,live,refresh,noticeTimer
+function notice(message){
+  const el=$('#notice')
+  clearTimeout(noticeTimer)
+  el.textContent=message
+  el.hidden=false
+  noticeTimer=setTimeout(()=>{el.hidden=true},2700)
+}
+const root=new URL('../../../editor/art/',location.href)
+function allowed(path){
+  if(typeof path!=='string')return ''
+  if(/^data:image\/(?:png|webp|jpeg|gif);base64,[a-zA-Z0-9+/=]+$/.test(path))return path
+  try{
+    const img=new URL(path,root)
+    if(img.origin===root.origin&&img.protocol===root.protocol&&!img.username&&!img.password)return img.href
+  }catch{}
+  return ''
+}
+function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
+  live=state
+  const settings={...scene.settings}
+  const layers=scene.layers||[],links=scene.links||[]
+  const visited=new Set([...seen,scene.id])
+  const byId=new Map(layers.map(n=>[n.id,n]))
+  const image=path=>allowed(Object.hasOwn(art??{},path)?art[path]:path)
+  async function raster(path){
+    // Pixel projection benefits from CORS-clean sheets. Some static mirrors
+    // omit CORS, in which case use the complete original board for display.
+    const url=image(path)
+    const load=async(src,cors)=>{
+      const img=new Image()
+      if(cors)img.crossOrigin='anonymous'
+      img.src=src
+      await img.decode()
+      return img
+    }
+    try{return await load(url,true)}
+    catch(error){
+      if(!url.startsWith(root.href))throw error
+      try{return await load(url,false)}
+      catch(second){
+        if(!url.endsWith('-bark.png'))throw second
+        const original=allowed(path)
+        return load(original,true).catch(()=>load(original,false))
+      }
+    }
+  }
+  const memory=new Map()
+  const conditions=key=>{
+    if(!key||key==='always')return true
+    const [type,arg]=String(key).split(':')
+    if(type==='hero')return gear.hero===Number(arg)
+    if(type==='day'||type==='night')return !!live.night===(type==='night')
+    if(type==='seen')return visited.has(arg)
+    return type==='not'?!flags[arg]:!!flags[arg]
+  }
+  function visible(key){
+    const item=byId.get(key)||settings.props?.[key]||settings.ui?.[key]||{}
+    return key!=='npc-home'&&!item.hidden&&!item.deleted&&conditions(item.when)
+  }
+  let ready=false
+  const shown=new Set()
+  const drawLayers=makeLayers({cast,image,layers,scene,visible,links,conditions,fire})
+  function fire(link){
+    if(!ready||!link||link.disabled)return
+    if(!conditions(link.when)){
+      if(link.blocked)notice(link.blocked)
+      return
+    }
+    if(link.write){
+      flags[link.write]=link.value==='toggle'?!flags[link.write]:link.value!=='false'
+      drawLayers.rebuild()
+    }
+    if(link.message)notice(link.message)
+    send({type:'link',id:link.id})
+  }
+  function go(key){
+    const available=links.filter(l=>l.trigger==='native'&&l.key===key&&!l.disabled)
+    fire(available.find(l=>conditions(l.when))||available[0])
+  }
+  let view
+  function world(v){
+    view=v
+    if(!ready||!layers.length)return
+    drawLayers.move(v)
+    for(const l of links){
+      if(l.trigger!=='enter'||l.disabled)continue
+      const n=byId.get(l.source),p=v.actor
+      if(!n||!p)continue
+      const entered=visible(n.id)&&Math.abs(p.x-n.x)<=n.w/2&&p.y<=n.y&&p.y>=n.y-n.h
+      if(entered&&!shown.has(l.id)){shown.add(l.id);queueMicrotask(()=>fire(l))}
+      if(!entered)shown.delete(l.id)
+    }
+  }
+  function environment(){
+    settings.night=live.night
+    settings.weather=live.weather==='thunder'?'rain':['fair','rain','snow'].includes(live.weather)?live.weather:scene.settings.weather
+    drawLayers.rebuild()
+  }
+  function done(){
+    ready=true
+    $('#cover').hidden=true
+    canvas.focus({preventScroll:true})
+    send({type:'ready'})
+    if(view)world(view)
+    for(const l of links)if(l.trigger==='after'&&!l.disabled)setTimeout(()=>fire(l),clamp(l.delay??1500,100,120000))
+  }
+  addEventListener('keydown',e=>{
+    if(!ready||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return
+    if(e.code==='KeyE'){
+      const near=links.find(l=>{
+        const n=byId.get(l.source),p=view?.actor
+        const portal=n?.type==='hot'&&l.trigger==='click'&&l.to==='market'
+        if((!portal&&l.trigger!=='interact')||l.disabled||!visible(l.source))return false
+        const reach=portal?0:18
+        return n&&p&&Math.abs(n.x-p.x)<=n.w/2+reach&&Math.abs(n.y-n.h/2-p.y)<=n.h/2+reach
+      })
+      if(!near)return
+      fire(near)
+    }else if(e.code==='KeyG')go(scene.kind==='market'?'home':'market')
+    else if(e.code==='Escape'&&['tavern','market'].includes(scene.kind))go(scene.kind==='market'?'home':'market')
+    else if(e.code==='KeyB')action('bag')
+    else if(e.code==='KeyT')action('tasks')
+    else return
+    e.preventDefault();e.stopImmediatePropagation()
+  },true)
+  const needed=new Set([gear.hero])
+  if(scene.kind==='market'){
+    for(const id of [0,3,6,7,8,11,12])needed.add(id)
+    for(const prop of Object.values(settings.props||{}))if(cast[prop.actor])needed.add(prop.actor)
+  }
+  const path='studio/Houses/1/'+gear.house+'/'+settings.houseLayer
+  const hasFacade=scene.kind==='farm'&&typeof settings.houseLayer==='string'&&!!art?.[path]
+  async function facade(bg,load){
+    const {house:h,region}=gear
+    const [terrain,home]=await Promise.all([load(bg||'estate/'+['plains','coast','highlands'][region]+'.webp'),load(path)])
+    const map=document.createElement('canvas')
+    map.width=1536;map.height=1024
+    const c=map.getContext('2d')
+    c.imageSmoothingEnabled=false
+    c.drawImage(terrain,0,0,1536,1024)
+    const w=(settings.houseWidth??[182,224,254][h])*2,hh=Math.round(w*home.naturalHeight/home.naturalWidth)
+    const x=settings.houseX??[209,209,201][h],y=settings.houseY??[248,242,265][h]
+    c.drawImage(home,Math.round(x*2-w/2),Math.round(y*2-hh),w,hh)
+    return map
+  }
+  return {studio:true,active:true,cast,art:image,raster,loadout:gear,settings,scene,link:go,world,visible,needed,hasFacade,facade,
+    fromRoom,query:'arrival='+arrival,environment,done,follow:followCompanion(image),
+    storage:{getItem:key=>memory.get(key),setItem:(key,value)=>memory.set(key,value),removeItem:key=>memory.delete(key)}}
+}
+function makeLayers({cast,image,layers,scene,visible,links,conditions,fire}){
+  const parent=$('#placed')
+  const nodes=new Map()
+  const color=(x,fallback)=>/^#[a-f0-9]{3,8}$/i.test(x)?x:fallback
+  let stamp=''
+  function rebuild(){
+    if(!layers.length)return
+    nodes.clear();stamp=''
+    for(const n of layers){
+      if(!visible(n.id)||n.type==='wall')continue
+      const el=document.createElement('div')
+      el.className='layer'
+      el.style.opacity=n.opacity??1
+      if(n.type==='npc'){
+        const a=cast[n.actor],clip=a?.clips?.[(n.facing||'front')+'-'+(n.motion||'idle')]
+        if(!clip?.stops?.length)continue
+        const tile=document.createElement('div'),[w,h]=a.cell
+        const frames=clip.stops.map(([x,y],i)=>({
+          backgroundPosition:(x/Math.max(1,a.width-w)*100)+'% '+(y/Math.max(1,a.height-h)*100)+'%',
+          offset:i?clip.stops[i-1][2]/clip.length:0,easing:'steps(1,end)'
+        }))
+        Object.assign(tile.style,{position:'absolute',inset:0,backgroundImage:'url("'+image(a.sheet)+'")',
+          backgroundSize:(a.width/w*100)+'% '+(a.height/h*100)+'%',backgroundPosition:frames[0].backgroundPosition,
+          backgroundRepeat:'no-repeat',imageRendering:'pixelated',transform:'translateY('+((h-a.anchor[1])*100/h)+'%)'})
+        if(!reduced&&tile.animate)tile.animate([...frames,{...frames.at(-1),offset:1}],{duration:clip.distance?680:clip.length,iterations:Infinity})
+        el.append(tile)
+      }else if(n.type==='image'){
+        const img=document.createElement('img')
+        img.src=image(n.path);img.alt=''
+        img.style.objectFit=['contain','cover','fill'].includes(n.fit)?n.fit:'fill'
+        el.append(img)
+      }else if(n.type!=='hot'){
+        el.textContent=n.text||''
+        Object.assign(el.style,{color:color(n.color,'#fff1cc'),backgroundColor:n.type==='text'?'transparent':color(n.fill,'#62372b'),fontWeight:String(n.weight||600)})
+        if(n.type==='button')el.style.border='2px solid '+color(n.outline,'#ffcf7f')
+        if(n.type!=='rect')el.style.textShadow='0 2px 2px #18122288'
+      }
+      const active=links.filter(l=>l.source===n.id&&l.trigger==='click'&&!l.disabled)
+      if(active.length){
+        el.setAttribute('role','button')
+        const selected=()=>active.find(l=>conditions(l.when))||active[0]
+        const caption=()=>selected().to==='market'?'Market':selected().to==='$farm'?'Farm':n.text||n.name||'Interact'
+        el.setAttribute('aria-label',caption())
+        el.tabIndex=0
+        if(n.type==='hot'){
+          el.onpointerenter=el.onpointermove=e=>{if(e.pointerType!=='touch')hint(n,e,caption())}
+          el.onpointerleave=el.onpointercancel=()=>hint(null)
+        }
+        el.onclick=()=>{hint(null);canvas.focus();fire(selected())}
+        el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click()}}
+      }
+      if(['float','pulse','pop','fade'].includes(n.anim))el.style.animation=n.anim+' '+(n.speed||1.2)+'s ease-in-out '+(['float','pulse'].includes(n.anim)?'infinite':'both')
+      nodes.set(n,el)
+    }
+    parent.replaceChildren(...nodes.values())
+  }
+  function move(v){
+    const key=[innerWidth,innerHeight,v.x,v.y,v.w,v.h].join(',')
+    if(stamp===key)return
+    stamp=key
+    for(const [n,el] of nodes){
+      const c=n.fixed?{x:0,y:0,w:scene.w,h:scene.h}:v,f=innerWidth/c.w
+      Object.assign(el.style,{left:100*(n.x-n.w/2-c.x)/c.w+'%',top:100*(n.y-n.h-c.y)/c.h+'%',width:n.w*100/c.w+'%',height:n.h*100/c.h+'%',
+        fontSize:Math.max(6,(n.size||14)*f)+'px',borderRadius:(n.radius||0)*f+'px',transform:'rotate('+(n.rotation||0)+'deg)'})
+    }
+  }
+  return {rebuild,move}
+}
+function followCompanion(image){
+  let id,frames,x,y,face,steps=0,prev=0
+  return (c,actor,t,pitch)=>{
+    const pet=live.follower
+    if(!Number.isInteger(pet?.species)||pet.species<0||pet.species>14){id=null;return}
+    if(pet.species!==id){
+      id=pet.species
+      x=actor.x-26*pitch;y=actor.y+6*pitch;face='side'
+      frames={}
+      for(const pose of ['front','back','side']){
+        const url=image('studio/Wildlife/1/'+(id+1)+'/'+pose)||allowed(pet.image)
+        if(!url)continue
+        const img=new Image()
+        img.src=url
+        frames[pose]=img
+      }
+    }
+    const dx=actor.x-x,dy=actor.y-y,dist=Math.hypot(dx,dy),dt=clamp(t-prev,0,.1)
+    prev=t
+    if(dist>29*pitch){
+      const d=Math.min(dist-28*pitch,dt*(135*pitch+Math.max(0,dist-30*pitch)*4))
+      x+=dx*d/dist;y+=dy*d/dist;steps+=d/pitch
+      face=Math.abs(dx)>Math.abs(dy)?'side':dy<0?'back':'front'
+    }
+    const frame=frames[face]
+    if(!frame?.naturalWidth)return
+    const rising=[4,6,8,12,14].includes(id)
+    const bob=reduced?0:rising?4+Math.sin(t*3.3)*2:Math.abs(Math.sin(steps*.19)*2)
+    c.save()
+    c.translate(Math.round(x),Math.round(y))
+    c.scale(face==='side'&&dx<0?-pitch:pitch,pitch)
+    c.fillStyle='#301d304d'
+    c.beginPath();c.ellipse(0,0,8,2.5,0,0,Math.PI*2);c.fill()
+    c.imageSmoothingEnabled=false
+    c.drawImage(frame,-12,-24-Math.round(bob),24,24)
+    c.restore()
+  }
+}
+function hint(hit,event,text){
+  const el=$('#hint')
+  el.hidden=!hit||!event||!text
+  if(el.hidden)return
+  el.textContent=text
+  el.style.transform='translate('+clamp(event.clientX+14,5,innerWidth-el.offsetWidth-6)+'px,'+clamp(event.clientY-el.offsetHeight-9,63,innerHeight-100)+'px)'
+}
+const farmLabels={well:'Well',cart:'Market',market:'Market',mailbox:'Requests',sign:'Homestead',door:'Enter house',
+  ranch:'Ranch',farm:'Farm',scarecrow:'Bag',stump:'Bag',snowman:'Bag',lantern:'Homestead'}
+// Keep locked spaces clickable, even when an Editor layout moves them.
+function drawLock(c,x,y,scale=1){
+  c.save()
+  c.translate(Math.round(x),Math.round(y))
+  c.scale(scale,scale)
+  const rect=(color,x,y,w,h)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
+  const ink='#361e26',gold='#ffbc41'
+  rect('#281d3166',-9,6,18,3)
+  rect(ink,-5,-7,10,7)
+  rect(ink,-3,-9,6,2)
+  rect('#fff0b3',-2,-8,4,2)
+  for(const x of [-4,2])rect(gold,x,-6,2,4)
+  rect(ink,-7,-3,14,10)
+  rect(ink,-6,7,12,1)
+  rect('#bd5928',-6,-2,12,8)
+  rect(gold,-6,-2,12,6)
+  rect('#fff2b3',-6,-2,12,1)
+  rect(ink,-2,0,4,2)
+  rect(ink,-1,2,2,2)
+  c.restore()
+}
+const isRaining=()=>['rain','thunder'].includes(live.weather)
+function label(hit){
+  if(!hit)return ''
+  if(hit.kind==='pen')return 'Pen '+(hit.pen+1)+(live.pens[hit.pen]?.locked?' · Locked':'')
+  if(hit.kind==='plot'){
+    const p=live.plots[hit.plot],suffix=p?.locked?' · Locked':p?.dead?' · Withered':p?.mature?' · Harvest':p?.used?(p.watered||isRaining()?' · Watered':' · Growing'):''
+    return 'Plot '+(hit.plot+1)+suffix
+  }
+  return farmLabels[hit.kind]||hit.destination||''
+}
+async function estate(){
+  const {createEstate}=use('estate/controller.mjs')
+  const {kinds}=use('estate/geometry.mjs')
+  const {hero,region,house}=BS.loadout
+  const beds=()=>Array.from({length:9},(_,i)=>{
+    const plot=live.plots[i]
+    return {locked:!!plot?.locked,wet:!!plot?.watered||!!plot?.used&&isRaining(),kind:kinds[plot?.crop]??null,dead:!!plot?.dead,
+      phase:!plot?.used?0:plot.dead?0:plot.mature?3:Number(plot.percent)>=35?2:1}
+  })
+  const stick=$('#stick'),near=$('#near'),talk=$('#talk')
+  const game=createEstate(canvas,{
+    onRanch:noop,
+    onAction(hit){
+      if(hit.kind==='pen')return action('pen',{pen:hit.pen})
+      if(hit.kind==='plot')return action('plot',{plot:hit.plot})
+      if(hit.kind==='well')return action('well')
+      if(hit.kind==='cart'||hit.kind==='market')return BS.link('market')
+      if(hit.kind==='mailbox')return action('tasks')
+      if(hit.kind==='sign'||hit.kind==='lantern')return action('profile')
+      action('bag')
+    },
+    onHover:(hit,event)=>hint(hit,event,label(hit)),
+    onStick(d){
+      stick.hidden=!d
+      if(!d)return
+      const scale=28/Math.max(28,Math.hypot(d.dx,d.dy))
+      stick.style.left=d.x-38+'px';stick.style.top=d.y-38+'px'
+      stick.firstElementChild.style.transform='translate('+d.dx*scale+'px,'+d.dy*scale+'px)'
+    },
+    onTick(dt,state,hit){
+      const text=!state.route.length&&!state.actor?.walk&&label(hit)
+      near.hidden=!text||!stick.hidden
+      if(!near.hidden){
+        const caption=(matchMedia('(pointer:fine)').matches?'E · ':'')+text
+        if(talk.textContent!==caption)talk.textContent=caption
+      }
+    }
+  })
+  talk.onclick=()=>{canvas.focus();game.interact()}
+  game.state.pens=live.pens
+  if(!await game.load(region,house,hero,beds()))throw Error('Farm unavailable')
+  if(BS.scene.kind==='room'&&!await game.enterHouse(BS.scene.room,BS.fromRoom))throw Error('Room unavailable')
+  if(BS.scene.kind==='ranch'&&!await game.enterRanch())throw Error('Ranch unavailable')
+  await game.attachStudio(BS,{refresh:noop,hero:noop})
+  refresh=async()=>{
+    game.state.beds=beds()
+    game.state.pens=live.pens
+    await BS.runtime.update()
+  }
+}
+async function market(){
+  const {createWalk}=use('walk.mjs'),{paintLocals}=use('crowd.mjs')
+  const state={hero:BS.loadout.hero,night:live.night,pet:-1}
+  const labels={home:'Farm',inn:'The Blue Lantern',seeds:'Produce Stall',forge:'Workshop',camp:'Caravan Camp',trade:'Player Market',river:'East Bridge'}
+  function open(id){
+    if(id==='home')return BS.link('home')
+    if(id==='inn')return BS.link('tavern')
+    if(id==='forge')return action('npc',{npcId:2})
+    if(id==='seeds')return action('npc',{npcId:3})
+    if(id==='trade')return action('market')
+    if(id==='camp')return action('camp')
+    if(id==='hero')return action('profile')
+    if(id==='river')return notice('The path through the northern arch leads home.')
+    notice('Walk up to a merchant or tap their stall.')
+  }
+  const game=await createWalk({scene:canvas,state,paintLocals,tip:id=>labels[id],open,
+    actors:[],pets:[],note:noop,ui:document.body,panel:{open:false},L:s=>s})
+  refresh=game.update
+}
+async function tavern(){
+  const {createLantern}=use('lantern.mjs')
+  const game=await createLantern(canvas,{hero:BS.loadout.hero,floor:BS.scene.floor,
+    change:noop,chime:noop,night:live.night,interact:()=>action('npc',{npcId:1})})
+  refresh=game.update
+}
+async function boot(data){
+  BS=globalThis.BS=buildScene(data)
+  BS.environment()
+  if(BS.scene.kind==='market')await market()
+  else if(BS.scene.kind==='tavern')await tavern()
+  else if(BS.scene.kind==='custom'){
+    await use('custom.mjs')
+    refresh=BS.runtime.update
+  }else await estate()
+  requestAnimationFrame(BS.done)
+}
+addEventListener('message',event=>{
+  const data=event.data
+  if(parent===window||event.source!==parent||event.origin!==location.origin||data?.channel!==channel)return
+  if(data.type==='boot'&&!BS)boot(data).catch(report)
+  else if(data.type==='update'&&refresh){
+    live=data.state
+    BS.environment()
+    Promise.resolve(refresh()).catch(report)
+  }
+})

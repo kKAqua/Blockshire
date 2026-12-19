@@ -1,0 +1,200 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {listPlan,orderPlan,shopQuote,shopPlan,craftPlan,parsePrice,renderMarket} from '../game/market.mjs'
+
+const unit = 10n**18n
+const addr = i=>'0x'+String(i).repeat(40)
+const a = {Farm:addr(1),Items:addr(2),Wildlife:addr(3),GenesisCharacters:addr(4),Houses:addr(5),Farms:addr(6),
+  Marketplace:addr(7),OfficialStore:addr(8),BuybackTreasury:addr(9)}
+const account = addr('a'), seller = addr('b')
+const rows = [{collection:'Farm',name:'Wheat',id:'4000',category:'Crop'},
+  {collection:'Wildlife',name:'Clover Bunny',id:'2',category:'Pet'}]
+function setup() {
+  const npc = {name:'Produce <Vendor>',id:3n,enabled:true,categories:1n<<5n,actions:3n}
+  const order = {seller,asset:a.Farm,tokenId:4000n,quantity:9n,remaining:7n,expiry:1200n,version:1n,unitPrice:5n*unit}
+  const terms = {sale:7n*unit,buyback:4n*unit,dailyUnits:12n,dailyBudget:50n*unit,enabled:true,version:2n}
+  const m = {npc,order,terms,status:1n,prior:0n,stock:4n,held:10n,balance:200n*unit,allowance:0n,
+    reserve:30n*unit,used:1n,spent:4n*unit,groupSpent:20n*unit,budget:44n*unit,approved:false}
+  const c = {
+    Seed:{balanceOf:who=>who===a.BuybackTreasury?m.reserve:m.balance,allowance:()=>m.allowance},
+    Marketplace:{runner:{getBlockNumber:()=>100},status:()=>m.status,order:()=>m.order,latest:()=>m.prior,
+      orderCount:()=>1n,page:()=>[[m.order],[m.status]],quote:(id,n)=>[n*5n*unit,n*unit/10n,n*49n*unit/10n]},
+    Genesis:{checkOpen:()=>{},requireService:()=>{},active:()=>true,
+      assetTraits:(asset,id)=>asset===a.Wildlife?{typeId:2n,generation:1n,category:3n}:
+        {typeId:id,generation:1n,category:5n}},
+    Farm:{isApprovedForAll:()=>m.approved,balanceOf:()=>m.held},
+    Wildlife:{isApprovedForAll:()=>false,getApproved:()=>addr(0),ownerOf:()=>account},
+    NpcBoard:{npcs:()=>m.npc},
+    OfficialStore:{quote:()=>['key',5n,{...m.terms}],stock:()=>[m.stock,4n,'key'],
+      pricing:()=>[m.terms,m.budget,m.used,m.spent,m.groupSpent]},
+    Workshop:{recipe:()=>[7001n,2n]}, Homestead:{canPlay:()=>true}
+  }
+  const sent=[]
+  return {m,c,a,account,rows,state:{active:true,playing:true,npcs:[npc],balance:m.balance},
+    detail:{npcId:3},send:x=>sent.push(x),sent,refresh:async()=>{}}
+}
+
+test('exact SEED pricing rejects exponent notation, rounding, zero and uint128 overflow',()=>{
+  assert.equal(parsePrice('1.000000000000000001'),unit+1n)
+  assert.equal(parsePrice('0.000000000000000001'),1n)
+  for(const v of ['0','-1','00','1.0000000000000000001','1e7','1,000','Infinity','0x12','',String(1n<<69n)])
+    assert.throws(()=>parsePrice(v))
+})
+
+test('listings approve the market, bind exact terms and reject stale or excessive inventory',async()=>{
+  const ctx=setup(), list=()=>listPlan(ctx,'Farm',4000,'4','1.5',1800)
+  const offer=await list()
+  assert.deepEqual(offer.steps,[
+    {target:'Farm',method:'setApprovalForAll',args:[a.Marketplace,true]},
+    {target:'Marketplace',method:'list',args:[a.Farm,4000n,4n,15n*unit/10n,1900n]}
+  ])
+  assert.match(offer.summary,/5.88 SEED/)
+  assert.match(offer.summary,/ongoing transfer permission/)
+  ctx.m.approved=true
+  assert.equal((await list()).steps.length,1)
+  ctx.m.held=2n
+  await assert.rejects(list(),/do not own/)
+  ctx.m.held=5n
+  ctx.m.prior=7n
+  await assert.rejects(list(),/Cancel listing/)
+  ctx.m.status=6n
+  await assert.rejects(list(),/Cancel listing/)
+  await assert.rejects(listPlan(ctx,'Seed',4000,2,'4',1800))
+  await assert.rejects(listPlan(ctx,'Farm',4000,'2.5','4',1800))
+})
+
+test('ERC721 permission is restricted to the held token, artwork uses design ID',async()=>{
+  const ctx=setup()
+  const offer=await listPlan(ctx,'Wildlife',91,1,'20',43200)
+  assert.match(offer.title,/Clover Bunny #91/)
+  assert.deepEqual(offer.steps[0],{target:'Wildlife',method:'approve',args:[a.Marketplace,91n]})
+  assert.equal(offer.steps[1].args[1],91n)
+  await assert.rejects(listPlan(ctx,'Wildlife',91,2,'20',43200))
+  ctx.c.Wildlife.ownerOf=()=>seller
+  await assert.rejects(listPlan(ctx,'Wildlife',91,1,'20',43200))
+})
+
+test('partial purchases pin recipient and exact spend, reject self-trades or changed orders',async()=>{
+  const ctx=setup(), shown={...ctx.m.order}
+  const buy=(count=2)=>orderPlan(ctx,1,shown,count,'buy')
+  assert.deepEqual((await buy()).steps,[
+    {target:'Seed',method:'approve',args:[a.Marketplace,10n*unit]},
+    {target:'Marketplace',method:'buy',args:[1n,2n,10n*unit,account]}
+  ])
+  ctx.m.allowance=10n*unit
+  assert.equal((await buy()).steps.length,1)
+  await assert.rejects(buy(8))
+  await assert.rejects(buy(-1))
+  ctx.account=seller
+  await assert.rejects(buy())
+  ctx.account=account
+  ctx.m.order.version++
+  await assert.rejects(buy())
+  ctx.m.order.version--
+  ctx.m.balance=1n
+  await assert.rejects(buy(),/need/)
+  ctx.m.balance=500n*unit
+  ctx.c.Marketplace.quote=()=>[9n*unit,1n*unit,8n*unit]
+  await assert.rejects(buy())
+})
+
+test('only sellers can cancel open and unapproved orders, even while trading is paused',async()=>{
+  const ctx=setup(), cancel=()=>orderPlan(ctx,1,ctx.m.order,null,'cancel')
+  ctx.c.Genesis.checkOpen=()=>{throw Error('Paused')}
+  await assert.rejects(cancel())
+  ctx.account=seller
+  for(const status of [1n,6n]){
+    ctx.m.status=status
+    assert.deepEqual((await cancel()).steps,[{target:'Marketplace',method:'cancel',args:[1n]}])
+  }
+  for(const status of [0n,2n,3n,4n,5n]){
+    ctx.m.status=status
+    await assert.rejects(cancel())
+  }
+})
+
+test('official purchases cover only current stock and the displayed price version',async()=>{
+  const ctx=setup(), shown=await shopQuote(ctx,3,'Farm',4000)
+  const buy=()=>shopPlan(ctx,shown,2,'buy')
+  assert.deepEqual((await buy()).steps,[
+    {target:'Seed',method:'approve',args:[a.OfficialStore,14n*unit]},
+    {target:'OfficialStore',method:'buyAt',args:[3n,a.Farm,4000n,2n,14n*unit,2n]}
+  ])
+  ctx.m.stock=1n
+  await assert.rejects(buy(),/stock/)
+  ctx.m.stock=4n
+  ctx.m.terms.version++
+  await assert.rejects(buy(),/changed/)
+  ctx.m.terms.version--
+  ctx.m.npc.enabled=false
+  await assert.rejects(buy())
+})
+
+test('buyback observes individual, category, daily, treasury and player limits',async()=>{
+  const ctx=setup(), shown=await shopQuote(ctx,3,'Farm',4000)
+  const sell=()=>shopPlan(ctx,shown,4,'sell')
+  assert.equal(shown.capacity,6n)
+  assert.deepEqual((await sell()).steps,[
+    {target:'Farm',method:'setApprovalForAll',args:[a.OfficialStore,true]},
+    {target:'OfficialStore',method:'sellAt',args:[3n,a.Farm,4000n,4n,16n*unit,2n]}
+  ])
+  for (const [field,value] of [['used',9n],['spent',44n*unit],['groupSpent',35n*unit],['reserve',14n*unit],['held',3n]]) {
+    const old=ctx.m[field]
+    ctx.m[field]=value
+    await assert.rejects(sell())
+    ctx.m[field]=old
+  }
+  ctx.m.terms.enabled=false
+  await assert.rejects(sell())
+  const closed=await shopQuote(ctx,3,'Farm',4000)
+  assert.equal(closed.capacity,0n)
+  assert.equal((await shopPlan(ctx,closed,1,'buy')).steps.at(-1).method,'buyAt')
+})
+
+test('crafting requires current recipe, stock, playable state and merchant service',async()=>{
+  const ctx=setup(), recipe={input:4000n,amount:2n,output:7001n}
+  const make=()=>craftPlan(ctx,2,recipe)
+  assert.deepEqual((await make()).steps,[{target:'Workshop',method:'craftAt',args:[2n,4000n]}])
+  ctx.m.held=1n
+  await assert.rejects(make())
+  ctx.m.held=5n
+  await assert.rejects(craftPlan(ctx,2,{...recipe,input:7002n}))
+  await assert.rejects(craftPlan(ctx,2,{...recipe,output:7000n}))
+  ctx.c.Homestead.canPlay=()=>false
+  await assert.rejects(make())
+  ctx.c.Homestead.canPlay=()=>true
+  ctx.c.Genesis.requireService=()=>{throw Error('Not offered')}
+  await assert.rejects(make(),/Not offered/)
+})
+
+test('market, store and crafting UI route only selected actions, NPC names remain plain text',async t=>{
+  const prior=globalThis.document
+  const make=tag=>({tag,children:[],style:{},value:tag==='select'?'0':'',
+    append(el){this.children.push(el)},replaceChildren(){this.children=[]},setAttribute(){},addEventListener(){},
+    all(){return [this,...this.children.flatMap(n=>n.all())]},contains(node){return this.all().includes(node)},
+    querySelectorAll(){return this.all().filter(n=>['button','input','select'].includes(n.tag) && !n.disabled)},
+    set innerHTML(x){assert.fail('Unexpected markup '+x)}})
+  globalThis.document={createElement:make}
+  t.after(()=>{globalThis.document=prior})
+  const ctx=setup(), host=make('main'), byText=label=>host.all().find(el=>el.textContent===label)
+  const click=async label=>{const node=byText(label);assert.ok(node && !node.disabled,label);await node.onclick()}
+  await renderMarket(host,{...ctx,section:'market'})
+  await click('Buy')
+  assert.equal(ctx.sent.at(-1).steps.at(-1).method,'buy')
+  await click('Sell')
+  assert.ok(byText('Create listing'))
+  await renderMarket(host,{...ctx,section:'store'})
+  assert.ok(byText('Produce <Vendor> · Shop'))
+  await click('Sell')
+  assert.equal(ctx.sent.at(-1).steps.at(-1).method,'sellAt')
+  ctx.m.terms.enabled=false
+  ctx.m.stock=0n
+  await renderMarket(host,{...ctx,section:'store'})
+  assert.ok(byText('Out of stock').disabled)
+  assert.ok(byText('Buyback is closed for this item.'))
+  ctx.m.npc.actions=7n
+  ctx.m.npc.categories=1n<<10n
+  await renderMarket(host,{...ctx,section:'craft'})
+  await click('Craft')
+  assert.equal(ctx.sent.at(-1).steps.at(-1).method,'craftAt')
+})

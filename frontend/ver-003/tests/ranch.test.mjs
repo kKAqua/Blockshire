@@ -1,0 +1,197 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readRanch,planPen,planCamp,renderRanch} from '../game/ranch.mjs'
+
+const unit=10n**18n
+const a={Wildlife:'0x'+'11'.repeat(20)}
+const account='0x'+'22'.repeat(20)
+const rows=[['Farm',5000,'Chicken'],['Farm',6000,'Egg'],['Farm',4000,'Wheat'],['Wildlife',1,'Sprout Slime']]
+  .map(([collection,id,name])=>({collection,id:String(id),name,image:'./'+id+'.png'}))
+const genesis={breeds:[{cost:20,blocks:300,food:0,amount:1,plains:8,coast:8,highlands:10,feedHours:24}],
+  thirst:[3],feedBps:2000,bucket:{costBps:2000}}
+const blank=()=>({stage:0n,species:0n,request:0n,deadline:0n,attempts:0n,chance:0n})
+const status=()=>({lastFed:10n,hungry:false,dead:false,units:0n,resolved:false})
+const initial=()=>({
+  animal:false,held:0n,feed:1n,water:100000n,charges:0n,balance:50n*unit,food:10n,approved:0n,
+  ready:0n,deadline:0n,tick:90n,visit:blank(),status:status(),pets:[],paused:0,
+})
+async function fixture(changes={}) {
+  const m=Object.assign(initial(),changes)
+  const calls=[]
+  const contract=(methods)=>Object.fromEntries(Object.entries(methods).map(([name,fn])=>
+    [name,async (...args)=>{calls.push({name,args});return fn(...args)}]))
+  const c={
+    Wildlife:contract({
+      cycle:(breed,region)=>{assert.equal(breed,0);assert.equal(region,1);return 240n},
+      occupiedPens:()=>m.animal?1n:0n,
+      animalAt:(_,s,p)=>m.animal && s===1 && p===2?[0n,true,m.ready]:[0n,false,0n],
+      animalOutcome:()=>m.status, pens:()=>[0n,m.animal,m.ready],
+      conditions:()=>({level:1n,kinds:1n,harvests:11n,eligible:1n}),
+      encounter:()=>m.visit,recipe:()=>({crop:0n,units:5n,extra:0n,extraUnits:0n}),stats:()=>({chance:8000n}),
+      cooldown:()=>0n,nextPeriod:()=>0n,breeds:()=>({cost:20n}),pets:()=>({species:1n,bonus:300n}),
+    }),
+    Seed:contract({allowance:()=>m.approved,balanceOf:()=>m.balance}),
+    Items:contract({balanceOf:(_,id)=>id===7003?1n:m.feed}),
+    Farm:contract({balanceOfBatch:(_,ids)=>ids.map(id=>id===5000?m.held:0n),
+      balanceOf:(_,id)=>id===5000?m.held:m.food}),
+    Homestead:contract({gameTick:()=>m.tick,currentWorld:()=>[{},m.weather??0]}),RoundPolicy:contract({paused:index=>index===m.paused}),
+    Habitat:contract({holdings:()=>m.pets}),
+    TalentLogic:contract({encounterBps:()=>2000n}),
+    Workshop:contract({EVAPORATION:()=>42n,TROUGH_CAPACITY:()=>1036800n,usesLeft:()=>m.charges,wellLevel:()=>42000n,
+      trough:(_,s)=>[m.water,m.animal&&s===1?3n:0n]}),
+    GameEngine:contract({tamingChance:()=>8200n}),
+    RoundRandomness:contract({vrfId:()=>77n,requests:()=>({consumer:a.Wildlife,state:2n,localId:m.visit.request})}),
+  }
+  const garden={unlockedPens:m.pens??3,climate:'plains',level:42000n,capacity:43200n,stock:Array(32).fill(m.food)}
+  const state={playing:true,journey:{garden,draws:[{},{},{equipped:0n}]},weather:m.weather??0,tools:[{id:7003,held:1n,uses:m.charges}],balance:m.balance}
+  const at={blockTag:44}
+  const ctx={state,account,a,c,rows,genesis,at,m,calls}
+  state.ranch=await readRanch(ctx)
+  assert.ok(calls.every(x=>x.args.at(-1)===at),'all snapshot reads use the supplied block')
+  return ctx
+}
+const methods=tx=>tx.steps.map(x=>x.target+'.'+x.method)
+
+test('read three pens, keeping occupied breed zero in its exact position',async ()=>{
+  const ctx=await fixture({animal:true})
+  const {pens}=ctx.state.ranch
+  assert.equal(pens.length,3)
+  assert.deepEqual(pens.map(x=>x.count),[0,1,0])
+  assert.equal(pens[1].species,'chicken')
+  assert.equal(pens[1].animal,0)
+  assert.deepEqual(pens[1].animals.map(x=>x.occupied),[false,false,true])
+  assert.equal(ctx.calls.filter(x=>x.name==='animalAt').length,3)
+  assert.equal((await readRanch({state:{playing:false}})).pens.length,0)
+})
+
+test('exact purchase amount, separate housing, no approval for owned livestock',async ()=>{
+  const ctx=await fixture()
+  const tx=await planPen(ctx,1,2,'buy',0)
+  assert.deepEqual(methods(tx),['Seed.approve','Wildlife.buyAnimal'])
+  assert.deepEqual(tx.steps[0].args,[a.Wildlife,20n*unit])
+  assert.deepEqual(tx.steps.at(-1).args,[0])
+  ctx.m.approved=20n*unit
+  assert.deepEqual(methods(await planPen(ctx,1,2,'buy',0)),['Wildlife.buyAnimal'])
+  ctx.m.held=1n
+  await assert.rejects(planPen(ctx,1,2,'buy',0))
+  assert.deepEqual(methods(await planPen(ctx,1,2,'stable',0)),['Wildlife.stableAnimalAt'])
+  ctx.m.held=0n
+  await assert.rejects(planPen(ctx,1,2,'stable',0))
+  ctx.m.paused=4
+  await assert.rejects(planPen(ctx,1,2,'buy',0))
+  await assert.rejects(planPen(ctx,1,3,'buy',0))
+})
+
+test('trough refill requires a full bucket from the well',async ()=>{
+  const ctx=await fixture()
+  await assert.rejects(planPen(ctx,0,0,'fill'),/well/)
+  ctx.m.charges=1n
+  assert.deepEqual(methods(await planPen(ctx,0,0,'fill')),['Workshop.fillTrough'])
+  ctx.m.water=1036800n
+  await assert.rejects(planPen(ctx,0,0,'fill'))
+})
+
+test('production reserves enough water for three animals, accelerator requires extra feed',async ()=>{
+  const ctx=await fixture({animal:true,water:2160n})
+  assert.deepEqual(methods(await planPen(ctx,1,2,'feed')),['Wildlife.feedAnimalAt'])
+  ctx.m.water=2159n
+  await assert.rejects(planPen(ctx,1,2,'feed'),/trough/)
+  assert.deepEqual(methods(await planPen(ctx,1,2,'boost')),['Wildlife.feedAcceleratedAt'])
+  ctx.m.feed=0n
+  await assert.rejects(planPen(ctx,1,2,'boost'),/meal/)
+  assert.deepEqual(methods(await planPen(ctx,1,2,'remove')),['Wildlife.removeAnimalAt'])
+  ctx.m.animal=false
+  await assert.rejects(planPen(ctx,1,2,'remove'))
+})
+
+test('collect locked outcomes and clear dead stock only via collection',async ()=>{
+  const ctx=await fixture({animal:true,status:{...status(),resolved:true,units:1n},ready:75n})
+  assert.deepEqual((await planPen(ctx,1,2,'collect')).steps[0].args,[1,2])
+  ctx.m.status.units=0n
+  await assert.rejects(planPen(ctx,1,2,'collect'))
+  const dead=await fixture({animal:true,status:{...status(),resolved:true,dead:true}})
+  await assert.rejects(planPen(dead,1,2,'remove'))
+  assert.deepEqual(methods(await planPen(dead,1,2,'collect')),['Wildlife.collectAt'])
+})
+
+test('camp uses the on-chain meal, deadline, attempt count and exact earned claim',async ()=>{
+  const scout=await fixture()
+  assert.deepEqual(methods(await planCamp(scout,'scout')),['Wildlife.scout'])
+  const paused=await fixture({paused:6})
+  await assert.rejects(planCamp(paused,'scout'))
+  const visit={...blank(),stage:2n,species:1n,deadline:95n}
+  const ctx=await fixture({visit})
+  assert.equal(ctx.state.ranch.camp.visit.chance,8200n)
+  const feed=await planCamp(ctx,'tame')
+  assert.match(feed.summary,/5 × Wheat/)
+  assert.deepEqual(methods(feed),['Wildlife.feed'])
+  await assert.rejects(planCamp(ctx,'expire'))
+  ctx.m.tick=95n
+  await assert.rejects(planCamp(ctx,'tame'))
+  assert.deepEqual((await planCamp(ctx,'expire')).steps[0].args,[account])
+  ctx.m.visit.attempts=2n
+  await assert.rejects(planCamp(ctx,'expire'),/changed/)
+  const won=await fixture({visit:{...visit,stage:4n}})
+  assert.deepEqual(methods(await planCamp(won,'claim')),['Wildlife.claimPet'])
+})
+
+test('only cached results for this consumer and request can be delivered',async ()=>{
+  const ctx=await fixture({visit:{...blank(),stage:1n,request:4n}})
+  assert.deepEqual((await planCamp(ctx,'deliver')).steps,[{target:'RoundRandomness',method:'deliver',args:[77n]}])
+  ctx.c.RoundRandomness.requests=async()=>({consumer:account,state:2n,localId:4n})
+  await assert.rejects(planCamp(ctx,'deliver'))
+})
+
+test('camp and pen controls render real data, follow preference is scoped to owned pets',async t=>{
+  const nativeStorage=globalThis.localStorage,nativeDocument=globalThis.document
+  const values=new Map()
+  globalThis.localStorage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)}
+  const make=tag=>({tag,children:[],style:{},setAttribute(){},append(el){this.children.push(el)},
+    contains(el){return this===el || this.children.some(x=>x.contains(el))},replaceChildren(){this.children=[]},
+    querySelectorAll(){return this.all().filter(x=>x.tag==='button' && !x.disabled)},
+    all(){return [this,...this.children.flatMap(x=>x.all())]}})
+  globalThis.document={createElement:make}
+  t.after(()=>{globalThis.localStorage=nativeStorage;globalThis.document=nativeDocument})
+  const host=make('main'),ctx=await fixture({animal:true,pets:[{id:12n}]})
+  const click=async label=>{const el=host.all().find(b=>b.textContent===label);assert.ok(el,label);await el.onclick()}
+  renderRanch(host,{...ctx,section:'camp',refresh:async()=>{}})
+  await click('Follow me')
+  assert.equal(ctx.state.ranch.follower.name,'Sprout Slime')
+  assert.equal((await fixture()).state.ranch.follower,null)
+  const sent=[]
+  let clock,refreshes=0
+  renderRanch(host,{...ctx,section:'pen',detail:{pen:1},send:tx=>sent.push(tx),
+    onClock:fn=>{clock=fn},refresh:()=>{refreshes++}})
+  const displayed=()=>host.all().map(n=>n.textContent).join(' ')
+  assert.match(displayed(),/Hunger starts after 1m 36s.*dies after 2m 24s/)
+  assert.match(displayed(),/Hungry in 1m 20s/)
+  clock({tick:485n})
+  assert.match(displayed(),/Hungry in 1s/)
+  clock({tick:490n})
+  assert.equal(refreshes,1)
+  await click('Feed')
+  assert.deepEqual(sent[0].steps[0].args,[1,2])
+  assert.ok(!host.all().some(x=>/\b(round|manifest|preview)\b/i.test(x.textContent)))
+})
+
+test('all pens initially locked, with no inaccessible trough reads or housing requests',async()=>{
+  const ctx=await fixture({pens:0})
+  assert.equal(ctx.calls.filter(x=>x.name==='trough').length,0)
+  assert.ok(ctx.state.ranch.pens.every(p=>p.locked))
+  for(const kind of ['stable','buy','fill','feed'])await assert.rejects(planPen(ctx,0,0,kind,0),/Unlock/)
+  const one=await fixture({pens:1})
+  assert.equal(one.calls.filter(x=>x.name==='trough').length,1)
+  assert.equal(one.state.ranch.pens[0].animals.length,3)
+  await assert.rejects(planPen(one,1,0,'fill'),/Unlock/)
+})
+test('rain and storms keep troughs full and suppress paid maintenance',async()=>{
+  const ctx=await fixture({charges:1n})
+  const tx=await planPen(ctx,0,0,'fill')
+  for(const weather of [1,2]){
+    ctx.m.weather=weather
+    await assert.rejects(tx.validate(),/Rain/)
+    await assert.rejects(planPen(ctx,0,0,'fill'),/Rain/)
+  }
+  ctx.m.weather=3
+  await tx.validate()
+})

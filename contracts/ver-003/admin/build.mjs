@@ -1,0 +1,126 @@
+// Run after forge build. Only public ABI and display material are included.
+import { cpSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, existsSync } from 'node:fs'
+import { resolve, dirname, join } from 'node:path'
+import { keccak256, sha256 } from 'ethers'
+import { publicRound } from './round-link.mjs'
+import { catalog, json } from '../scripts/rounds.mjs'
+const out = resolve(process.argv[2] || 'deployments/admin')
+import { assetPath } from '../../../scripts/asset-paths-v3.mjs'
+const art = process.env.BLOCKSHIRE_ART || 'repo'
+// An optional asset map lets a Git tree build reuse the original, pinned image blobs.
+const assetList = process.env.BLOCKSHIRE_ASSET_LIST
+const assets = new Set()
+const rev = '10c7be47a11dcaf853370f17e585a2aa2db29e86'
+const raw = 'https://raw.githubusercontent.com/kKAqua/Blockshire/' + rev + '/art/'
+const write = (p, x) => {
+  mkdirSync(dirname(join(out, p)), { recursive: true })
+  writeFileSync(join(out, p), x)
+}
+function material(path) {
+  const file = art === 'repo' ? join('../..', assetPath(path)) : join(art, path)
+  if (assetList) { assets.add(path); return './art/' + path }
+  if (!existsSync(file)) {
+    if (path.startsWith('ver-003/')) throw Error('Missing Ver. 003 material '+path)
+    return raw + path
+  }
+  write('art/' + path, readFileSync(file))
+  return './art/' + path
+}
+// Check every artifact before writing the site. Concurrent incremental builds
+// can leave a valid ABI from a different source revision in the same out/.
+// Keep the public Ver. 002 deployment and its credentials isolated.
+const tag = 'ver-003-rc1'
+const published = '../../deployments/84532/' + tag
+const hasRound = existsSync(published + '/manifest.json')
+if (!hasRound && (existsSync(join(out,'manifest.json')) || existsSync(join(out,'play'))))
+  throw Error('Build this candidate in a clean directory, separate from an existing release.')
+const artifacts = catalog(false)
+if (hasRound) {
+  const manifest = readFileSync(published + '/manifest.json')
+  const abi = readFileSync(published + '/abi.json')
+  const round = JSON.parse(manifest)
+  const candidate = publicRound(round)
+  if (candidate.profile !== 'sepolia' || candidate.tag !== tag || candidate.speed !== 10 ||
+      round.abiPath !== tag + '/abi.json' || sha256(abi).slice(2) !== round.abiSha256)
+    throw Error('Invalid published Base Sepolia round')
+  const interfaces = JSON.parse(abi)
+  for (const [name, artifact] of Object.entries(artifacts))
+    if (JSON.stringify(artifact.abi) !== JSON.stringify(interfaces[name]))
+      throw Error('Published ABI differs from the build for ' + name)
+  write('manifest.json', manifest)
+  write(round.abiPath, abi)
+}
+const hashes = new Map()
+for (const [name, artifact] of Object.entries(artifacts)) {
+  for (const [path, source] of Object.entries(artifact.metadata.sources)) {
+    if (!path.startsWith('src/')) continue
+    if (!hashes.has(path)) hashes.set(path, keccak256(readFileSync(path)))
+    if (hashes.get(path) !== source.keccak256)
+      throw Error('Stale artifact for ' + name + ' (' + path + '). Run forge build --force before packaging.')
+  }
+}
+const rows = json('admin/catalog.json').map(([collection, id, category, name, zh, image, path]) => ({
+  collection,
+  id: String(id),
+  category,
+  name,
+  zh,
+  image: material(image),
+  path,
+  metadata: material('ver-003/nft/' + path),
+}))
+const data = {
+  rows,
+  logo: material('brand/BlockShire-sprout.svg'),
+  scene: material('qa-002/plaza/plaza.png'),
+  homesteads: Array.from({length:9}, (_,n)=>material('qa-002/preview/'+(1000+Math.floor(n/3))+'-'+(2000+n%3)+'.webp')),
+  plan: json('config/genesis.dashboard.json'),
+  original: json('config/genesis.example.json'),
+  abi: Object.fromEntries(Object.entries(artifacts).map(([n, a]) => [n, a.abi])),
+}
+if (assetList) writeFileSync(assetList, JSON.stringify([...assets]))
+write('data.json', JSON.stringify(data))
+for (const f of [
+  'index.html',
+  'player.html',
+  'player.css',
+  'player.mjs',
+  'garden.mjs',
+  'onboarding.mjs',
+  'style.css',
+  'app.mjs',
+  'round-link.mjs',
+  'model.mjs',
+  'presets.mjs',
+  'chain.mjs',
+  'icons.mjs',
+  '../scripts/talents.mjs',
+  '../scripts/economy-data.mjs',
+  '../scripts/deploy-core.mjs',
+]) {
+  const text = readFileSync('admin/' + f, 'utf8')
+    .replaceAll("from 'ethers'", "from './ethers.min.js'")
+    .replaceAll("from '../scripts/", "from './")
+  write(f.split('/').pop(), text)
+}
+for (const file of ['dist/ethers.min.js', 'LICENSE.md'])
+  copyFileSync(
+    'node_modules/ethers/' + file,
+    join(out, file === 'LICENSE.md' ? 'ethers-LICENSE.md' : 'ethers.min.js'),
+  )
+const client = '../../frontend/ver-003/game'
+if (hasRound) {
+  let session = readFileSync(join(client, 'session.mjs'), 'utf8')
+  for (const name of ['manifest.json', 'data.json']) {
+    const digest = sha256(readFileSync(join(out, name))).slice(2)
+    const marker = name === 'manifest.json' ? '__MANIFEST_SHA256__' : '__DATA_SHA256__'
+    if (session.split(marker).length !== 2) throw Error('Check player binding for '+name)
+    session = session.replace(marker, digest)
+  }
+  cpSync(client, join(out, 'play'), {
+    recursive: true,
+    filter: path => !['build.mjs','test.mjs','player.js'].some(name => path.endsWith(join('world',name))),
+  })
+  write('play/session.mjs', session)
+}
+console.log(out)

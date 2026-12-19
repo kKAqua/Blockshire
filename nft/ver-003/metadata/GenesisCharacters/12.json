@@ -1,0 +1,140 @@
+{
+  "name": "Void",
+  "description": "BlockShire · Genesis · Void",
+  "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ec1002489f5327c3061aca77a6c19e638c1705f7/art/qa-002/characters/genesis/12-void.png",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": "Genesis"
+    },
+    {
+      "trait_type": "Generation ID",
+      "value": 1
+    },
+    {
+      "trait_type": "Design ID",
+      "value": "12"
+    },
+    {
+      "trait_type": "Category",
+      "value": "Character"
+    },
+    {
+      "trait_type": "Variant",
+      "value": "12"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-721"
+    },
+    {
+      "trait_type": "Background Color",
+      "value": "#332e4b"
+    },
+    {
+      "trait_type": "Race",
+      "value": "Aetherborn"
+    },
+    {
+      "trait_type": "Gender",
+      "value": "Neutral"
+    },
+    {
+      "trait_type": "Skin Tone",
+      "value": "Pure Black"
+    },
+    {
+      "trait_type": "Hairstyle",
+      "value": "Bald"
+    },
+    {
+      "trait_type": "Hair Color",
+      "value": "Black plum"
+    },
+    {
+      "trait_type": "Hair Color Hex",
+      "value": "#372944"
+    },
+    {
+      "trait_type": "Eyes",
+      "value": "Glowing Eyes"
+    },
+    {
+      "trait_type": "Mouth",
+      "value": "Dot"
+    },
+    {
+      "trait_type": "Eye Color",
+      "value": "Violet"
+    },
+    {
+      "trait_type": "Outfit",
+      "value": "Grand Robe"
+    },
+    {
+      "trait_type": "Headwear",
+      "value": "None"
+    },
+    {
+      "trait_type": "Effect",
+      "value": "Pet amplifier"
+    },
+    {
+      "trait_type": "Bonus (bps)",
+      "value": 1000
+    },
+    {
+      "trait_type": "Condition",
+      "value": "Relative increase to the sum of held pet bonuses while equipped"
+    }
+  ],
+  "background_color": "332e4b",
+  "sprite_sheet": "https://raw.githubusercontent.com/kKAqua/Blockshire/ec1002489f5327c3061aca77a6c19e638c1705f7/art/qa-002/characters/void/12-sheet.png",
+  "motion": "https://raw.githubusercontent.com/kKAqua/Blockshire/ec1002489f5327c3061aca77a6c19e638c1705f7/art/qa-002/characters/void/12-motion.json",
+  "components": {
+    "race": {
+      "code": "RACE-13",
+      "name": "Aetherborn"
+    },
+    "gender": {
+      "code": "GENDER-03",
+      "name": "Neutral"
+    },
+    "skin": {
+      "code": "SKIN-05",
+      "name": "Pure Black"
+    },
+    "hair": {
+      "code": "HAIR-08",
+      "name": "Bald"
+    },
+    "dye": {
+      "code": "DYE-02",
+      "name": "Black plum",
+      "hex": "#372944"
+    },
+    "eyes": {
+      "code": "EYES-05",
+      "name": "Glowing Eyes"
+    },
+    "mouth": {
+      "code": "MOUTH-02",
+      "name": "Dot"
+    },
+    "iris": {
+      "code": "EYE-07",
+      "name": "Violet"
+    },
+    "outfit": {
+      "code": "OUTFIT-05",
+      "name": "Grand Robe"
+    }
+  },
+  "studio": {
+    "generation": 1,
+    "tokenId": 12,
+    "revision": 2,
+    "catalogVersion": 13,
+    "fixed": false
+  }
+}
