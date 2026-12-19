@@ -1,0 +1,15 @@
+// Default Ver.003 prices in whole SEED. Deployments may later change store terms.
+// No runtime dependencies, so the admin console and the local planner can share this list.
+function prices(values) {
+  return Object.freeze(values.map(buyback => Object.freeze({ buyback, sale: 2 * buyback })))
+}
+
+export const cropPrices = prices([4, 6, 7, 9, 8, 25, 11, 5, 9, 18, 42, 26, 8, 20, 37, 34])
+export const productPrices = prices([10, 37, 21, 26, 11, 27, 33, 33, 30, 39, 46])
+export const toolPrices = Object.freeze({ 7002: 20, 7003: 20, 7004: 120, 7005: 80 })
+
+// Per design unit + payment caps, and one pooled cap per category. All reset at UTC midnight.
+export const limits = Object.freeze({
+  5: Object.freeze({ units: 5000, budget: 20000, dailyCategoryBudget: 50000 }),
+  7: Object.freeze({ units: 1200, budget: 12000, dailyCategoryBudget: 30000 })
+})
