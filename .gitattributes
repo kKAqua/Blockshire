@@ -1,0 +1,12 @@
+# Keep checkout bytes consistent for content-addressed assets.
+*.json text eol=lf
+*.mjs text eol=lf
+*.js text eol=lf
+*.sol text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.md text eol=lf
+*.png binary
+*.webp binary
+*.zip binary
+*.woff2 binary

@@ -1,0 +1,177 @@
+import {groups,node,icon,assetLink} from '../ui.mjs'
+const bs=window.BS
+await bs.ready
+const q=s=>document.querySelector(s)
+const grid=q('#grid'),detail=q('#detail'),dialog=q('#change'),form=q('#edit'),search=q('#search')
+const hasStudio=a=>['GenesisCharacters','Houses'].includes(a.collection)
+const fields={image:'卡面',source:'原始画稿',exterior:'独立建筑',portrait:'头像',sheet:'动作图集',front:'正面',side:'侧面',back:'背面'}
+const state={key:bs.selected||bs.list()[0].key, filter:bs.get(bs.selected)?.collection||'', rev:null}
+let editing, busy=false, timeout
+function toast(message){
+  clearTimeout(timeout)
+  q('#feedback').textContent=message
+  q('#feedback').hidden=false
+  timeout=setTimeout(()=>q('#feedback').hidden=true,3400)
+}
+function button(text,action,cls='action'){
+  const b=node('button',text,cls)
+  b.type='button';b.onclick=action
+  return b
+}
+function label(a){return a.nameZh&&a.nameZh!==a.name?a.nameZh:a.name}
+function show(key){
+  state.key=key
+  state.rev=null
+  const url=new URL(location.href)
+  url.searchParams.set('asset',key)
+  history.replaceState(null,'',url)
+  refresh()
+  detail.scrollTop=0
+  if(matchMedia('(max-width:850px)').matches)detail.scrollIntoView({block:'start'})
+}
+function renderGrid(){
+  const all=bs.list(), s=search.value.toLowerCase().trim()
+  const matches=all.filter(a=>(!state.filter||a.collection===state.filter)&&
+    (!s||[a.name,a.nameZh,a.collection,groups[a.collection],a.key,'#'+a.id].join(' ').toLowerCase().includes(s)))
+  q('#series').replaceChildren(...Object.entries({'':'全部',...groups}).map(([key,name])=>{
+    const items=all.filter(a=>!key||a.collection===key)
+    const b=button(name,()=>{state.filter=key;search.value='';show(items[0].key)},'')
+    b.append(node('small',items.length))
+    b.setAttribute('aria-pressed',String(key===state.filter))
+    return b
+  }))
+  const cards=matches.map(a=>{
+    const b=button('',()=>show(a.key),'')
+    b.setAttribute('aria-pressed',String(a.key===state.key))
+    const im=icon(a.image);im.loading='lazy'
+    b.append(im,node('b',label(a)),node('small',groups[a.collection]+' #'+a.id+' · v'+a.revision))
+    if(bs.read('draft',a.key))b.append(node('em','草稿'))
+    b.title=a.name+' · '+a.key
+    return b
+  })
+  grid.replaceChildren(...(cards.length?cards:[node('p','没有匹配项，请调整系列或关键词。')]))
+}
+function facts(rows){
+  const dl=node('dl')
+  for(const {trait_type,value} of rows)dl.append(node('dt',trait_type),node('dd',String(value)))
+  return dl
+}
+function section(title,subtitle,child,open=false){
+  const box=node('details'),summary=node('summary',title)
+  summary.append(node('span',subtitle));box.open=open
+  box.append(summary,child)
+  return box
+}
+function download(name,source,caption){
+  const link=node('a',caption,'textlink')
+  link.download=name;link.href=source
+  return link
+}
+function media(a){return {image:a.image,...a.assets,...(a.sheet?{sheet:a.sheet}:{})}}
+function preview(){
+  const key=state.key, history=bs.history(key), live=history[0], a=history.find(r=>r.revision===state.rev)||live
+  bs.select(key)
+  const op=bs.read('admin')?.assets?.[key], scenes=bs.read('editor')?.usage?.[key]||[]
+  const draft=bs.read('draft',key), root=node('div'), title=node('div','','row title'), text=node('div')
+  text.append(node('small',a.collection+' · #'+a.id+' · v'+a.revision),node('h2',label(a)),node('p',a.name+' · '+a.standard))
+  title.append(icon(a.image,a.name),text);root.append(title)
+  const actions=node('div','','buttons')
+  const edit=hasStudio(a)?assetLink('studio',key,draft?'继续设计':a.collection==='Houses'?'房屋设计':'角色设计','action primary'):button(draft?'继续草稿':'编辑素材',()=>openEdit(live,draft),'action primary')
+  if(a!==live){
+    root.append(node('p','正在查看历史版。Editor 和 Dashboard 始终引用最新定稿。','warning'))
+    if(!hasStudio(a))actions.append(button('以此版编辑',()=>openEdit(live,{item:a,baseRevision:live.revision})))
+    else {edit.textContent='历史版本'; edit.href+='&library=1&revision='+a.revision;actions.append(edit)}
+  }else actions.append(edit)
+  actions.append(assetLink('editor',key,'场景预览'),assetLink('admin',key,'运营配置'))
+  root.append(actions)
+  const revisions=node('div','','row versions'), select=node('select')
+  select.setAttribute('aria-label','历史版本')
+  history.forEach((v,i)=>select.add(new Option('定稿 v'+v.revision+(i===0?' · 当前':''),v.revision,false,v===a)))
+  select.onchange=()=>{state.rev=Number(select.value);preview()}
+  const file=a.collection+'-'+a.generation+'-'+a.id+'-v'+a.revision
+  revisions.append(select,download(file+'.json','data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(a.metadata,null,2)),'导出元数据 ↓'))
+  root.append(revisions)
+  const gallery=node('div','','gallery')
+  for(const [part,url] of Object.entries(media(a))){
+    const ext=url.startsWith('data:image/webp')||/\.webp$/i.test(url)?'webp':'png'
+    const link=download(file+'-'+part+'.'+ext,url,fields[part]||a.composition?.layers.find(l=>l.id===part)?.name||part)
+    link.prepend(icon(url));gallery.append(link)
+  }
+  if(a.rawMotion)gallery.append(download(file+'-motion.json','data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(a.rawMotion,null,2)),'动作参数 ↓'))
+  root.append(section('图片素材','点击下载',gallery,true))
+  const usage=node('p',scenes.length?scenes.join(' · '):'在 Editor 保存项目后显示引用位置。','usage')
+  root.append(section('场景引用',scenes.length+' 个',usage,scenes.length>0))
+  const sync=op?(op.revision===live.revision?'v'+op.revision:'源自 v'+op.revision+' · 待复核'):'尚未保存'
+  root.append(section('运营草稿',sync,op?facts(op.attributes):node('p','在 Dashboard 保存 Genesis 部署草稿后，此处会显示相关配置。')))
+  const effect=bs.talent(key)
+  if(['GenesisCharacters','Houses','Farms','Wildlife'].includes(a.collection)){
+    const values=effect.list.map(t=>({trait_type:t.name,value:t.bps/100+'%'}))
+    root.append(section('天赋 · 只读',effect.saved?'Dashboard 草稿':'Dashboard 预设',values.length?facts(values):node('p','无加成'),true))
+  }
+  const listed=['GenesisCharacters','Houses','Farms','Wildlife'].includes(a.collection)?a.metadata.attributes.filter(t=>!bs.isTalent(t.trait_type)):a.metadata.attributes
+  root.append(section('定稿属性',listed.length+' 项',facts(listed),true))
+  const opened=[...detail.querySelectorAll('details')].map(el=>el.open)
+  if(detail.dataset.key===key)root.querySelectorAll('details').forEach((e,i)=>{if(i<opened.length)e.open=opened[i]})
+  detail.dataset.key=key
+  detail.replaceChildren(root)
+}
+function refresh(){renderGrid();preview()}
+function openEdit(live,draft){
+  editing={key:live.key,item:structuredClone(draft?.item||live),baseRevision:draft?.baseRevision??live.revision,seq:bs.version('draft',live.key)}
+  const a=editing.item
+  q('#identity').textContent=live.collection+' · Genesis #'+live.id+' · v'+live.revision
+  q('#name').value=a.name;q('#localName').value=label(a);q('#desc').value=a.metadata.description||''
+  q('#note').textContent=editing.baseRevision!==live.revision?'已有较新的定稿。请保留草稿内容，再核对最新版本。':''
+  q('#media').replaceChildren(...Object.entries(media(a)).map(([part,src])=>{
+    const im=icon(src), field=node('input')
+    field.type='file';field.accept='image/png,image/webp'
+    const b=button(fields[part]+' · 更换',()=>field.click(),'')
+    b.prepend(im)
+    field.onchange=async()=>{
+      const file=field.files[0];if(!file)return
+      lock(true)
+      try{
+        if(!['image/png','image/webp'].includes(file.type)||file.size>4194304)throw Error('请选择 4 MB 以内的 PNG 或 WebP。')
+        const value=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.readAsDataURL(file)})
+        const test=icon(value);await test.decode()
+        if(Math.max(test.naturalWidth,test.naturalHeight)>4096)throw Error('图片单边不能超过 4096 像素。')
+        if(part==='image')a.metadata.image=a.image=value
+        else a.assets[part]=value
+        im.src=value;q('#note').textContent=''
+      }catch(err){q('#note').textContent=err.message}
+      finally{lock(false)}
+    }
+    return b
+  }))
+  dialog.showModal()
+}
+function lock(value){busy=value;for(const e of form.elements)e.disabled=value}
+form.onsubmit=async e=>{
+  e.preventDefault()
+  if(busy)return
+  const {item:a,key,baseRevision,seq}=editing, publish=e.submitter?.value==='final'
+  a.name=q('#name').value.trim();a.nameZh=q('#localName').value.trim()
+  a.metadata.name=a.name;a.metadata.description=q('#desc').value.trim()
+  lock(true)
+  try{
+    if(!a.name||!a.nameZh||/[<>"'&]/.test(a.name+a.nameZh))throw Error('请填写不含 HTML 特殊字符的名称。')
+    if(bs.version('draft',key)!==seq||bs.get(key).revision!==baseRevision)throw Error('另一页已更新，请关闭后再打开核对。')
+    if(publish){
+      const latest=bs.get(key)
+      if(['name','nameZh','metadata','assets','image'].every(k=>JSON.stringify(latest[k])===JSON.stringify(a[k])))throw Error('与当前定稿相同。')
+      await bs.finalize(a,baseRevision,seq)
+    }else await bs.save('draft',{item:a,baseRevision,name:a.name,updatedAt:Date.now()},key,seq)
+    state.rev=null;dialog.close();refresh()
+    toast(publish?'已定稿，其他工具已收到更新。':'草稿已保存，场景仍使用当前定稿。')
+  }catch(err){q('#note').textContent=err.message}
+  finally{lock(false)}
+}
+q('#close').onclick=()=>dialog.close()
+dialog.oncancel=e=>{if(busy)e.preventDefault()}
+search.oninput=renderGrid
+bs.on(({topic,key,remote})=>{
+  if(remote&&dialog.open&&key===editing?.key)q('#note').textContent='另一页已更新，请先保留当前修改再重新打开。'
+  if(topic==='draft'||topic==='final')renderGrid()
+  if(topic==='admin'||topic==='editor'||key===state.key)preview()
+})
+refresh()

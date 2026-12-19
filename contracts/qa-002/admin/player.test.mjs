@@ -1,0 +1,67 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {vendors, validateManifest, operation, readBoard} from './player.mjs'
+
+const nameList = ['RoundFactory','WorkshopFactory','RoundPolicy','NpcBoard','Workshop','Genesis','Items','Farm']
+const addresses = Object.fromEntries(nameList.map((name,i)=>[name, '0x'+String(i+1).padStart(40,'0')]))
+const abi = Object.fromEntries(nameList.map(name=>[name,[]]))
+
+test('player manifest rejects unknown chains, incomplete wiring and duplicate addresses',()=>{
+  const m = {schema:1,profile:'sepolia',chainId:84532,speed:10,addresses,codeHashes:{},
+    receipts:[{action:'Genesis',hash:'0x10'}]}
+  validateManifest(m,abi)
+  validateManifest({...m,profile:'local',chainId:31337},abi)
+  assert.throws(()=>validateManifest({...m,chainId:1},abi))
+  assert.throws(()=>validateManifest({...m,profile:'local'},abi))
+  assert.throws(()=>validateManifest({...m,receipts:[]},abi))
+  assert.throws(()=>validateManifest({...m,addresses:{...addresses,Workshop:addresses.Genesis}},abi))
+  assert.throws(()=>validateManifest({...m,addresses:{...addresses,Other:addresses.Genesis}},abi))
+})
+
+test('the tool selector filters inactive vendors and checks category and buy action',()=>{
+  const seller={id:7n,enabled:true,categories:2048n,actions:1n}
+  const all=[seller,{...seller,id:8n,enabled:false},{...seller,id:9n,actions:6n}]
+  assert.deepEqual(vendors(all,7002),[seller])
+  assert.deepEqual(vendors(all,7003),[])
+  assert.throws(()=>vendors(all,7000))
+})
+
+test('transactions pin the job day, exact approval, tool provider, price and quote version',()=>{
+  const t = {id:7002,price:1500000000000000000n,version:17n}
+  assert.deepEqual(operation('accept',{npcId:2n,day:0n}),{target:'NpcBoard',method:'accept',args:[2n,0n]})
+  assert.deepEqual(operation('deliver',{npcId:2n,day:45n}).args,[2n,45n])
+  assert.deepEqual(operation('claim',t,4n).args,[4n,7002])
+  assert.deepEqual(operation('approve',t,4n,addresses),{target:'Seed',method:'approve',args:[addresses.Workshop,t.price]})
+  assert.deepEqual(operation('buy',t,4n),{target:'Workshop',method:'buyToolAt',args:[4n,7002,t.price,17n]})
+  assert.throws(()=>operation('transfer',t,4n))
+  assert.throws(()=>operation('approve',{...t,price:0n},4n,addresses))
+  assert.throws(()=>operation('buy',{...t,id:7000},4n))
+})
+
+test('removed providers disappear from offers while accepted tasks and live holdings remain visible',async()=>{
+  const job = {npcId:1n,kind:0n,day:5n,expiresDay:12n,item:4000n,units:3n,reward:15n,asset:addresses.Farm}
+  const old = {...job,npcId:2n,kind:1n,day:3n,progress:2n,item:0n,lastWaterDay:4n}
+  const c={
+    NpcBoard:{
+      currentDay:()=>5n,npcCount:()=>2n,activeTasks:()=>[old,job],
+      npcs:id=>id===1n?['Resident','',0n,0n,true]:['','',0n,0n,false],
+      dailyTask:id=>{assert.equal(id,1n);return job},accepted:()=>true,
+      availability:()=>({globalAvailable:23n,walletAvailable:9n}),
+    },
+    Genesis:{active:()=>true},Homestead:{canPlay:()=>true},
+    Seed:{balanceOf:()=>10n,allowance:()=>7n},RoundPolicy:{paused:i=>i===5},
+    Farm:{balanceOf:()=>8n},Items:{balanceOf:()=>1n},
+    Workshop:{wear:()=>10000n,usesLeft:()=>2n,claimed:()=>true},
+    OfficialStore:{quote:()=>[0,11,{sale:7n,version:4n}]},
+  }
+  const rpc={send:()=>9n,getBlock:()=>({hash:'a'})}
+  const state=await readBoard(c,addresses,'player',rpc)
+  assert.equal(state.offers.length,1)
+  assert.equal(state.offers[0].taken,true)
+  assert.equal(state.jobs,true)
+  assert.equal(state.available,9n)
+  assert.deepEqual(state.tasks.map(t=>t.progress),[2n,8n])
+  assert.equal(state.tools[0].version,4n)
+  let header=0
+  await assert.rejects(readBoard(c,addresses,'player',{...rpc,getBlock:()=>({hash:++header})}),/chain changed/)
+})

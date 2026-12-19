@@ -1,4 +1,6 @@
-# <img src="../art/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> Blockshire · Gameplay and Economy White Paper
+# <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> Blockshire · Gameplay and Economy White Paper
+
+> **Version note**  This paper records several design and test iterations. For QA-002 minting, starter tools, NPC roles and daily requests, see the [RC1 guide](../contracts/qa-002/RC1.zh-CN.md). The public game still uses [QA-001](../deployments/84532/qa-001/).
 
 [简体中文](MECHANICS.zh-CN.md) · English · [Project overview](PROJECT.en.md)
 
@@ -8,13 +10,13 @@
 
 **QA-002 · 19 December 2026 · Talent management**　[Pre-mint setup](#live-talents) · [Race and design example](#talent-example) · [Player effects](#onchain-traits) · [13 talents](#s31) · [Day and night growth](#night-growth)
 
-**QA-002 · Genesis character designs, 19 December 2026**　[All 13 founders](#s08) · [Hair and face](#genesis-appearance) · [Equipment and backgrounds](#genesis-equipment) · [Portraits and motion assets](../art/qa-002/characters/genesis/README.md)
+**QA-002 · Genesis character designs, 19 December 2026**　[All 13 founders](#s08) · [Hair and face](#genesis-appearance) · [Equipment and backgrounds](#genesis-equipment) · [Portraits and motion assets](../nft/qa-002/characters/genesis/README.md)
 
 **QA-002 · River Market**　[Buildings and NPCs](#river-market) · [Daily tavern requests](#tavern-requests) · [SEED issuance](#s20) · [Regular buyback budgets](#s21) · [Player market](#s22) · [Recipes](#genesis-inventory) · [Companions](#s19)
 
 **QA-002 · Mechanics supplement, 17 December 2026 (tested locally, deployment pending)**　[Farm and Items](#genesis-inventory) · [Well](#well) · [Six collections](#collections) · [Generations](#generation) · [Finite draws](#draw-coverage) · [On-chain traits](#onchain-traits) · [Day, night and seasons](#world-clock) · [Regional weather](#regional-weather) · [Crop cycles](#s11) · [Watering](#watering) · [Yield and mortality](#production) · [Feeding](#feeding) · [Scouting](#s40) · [Test results](#qa002-tests) · [Official store and buybacks](#s21)
 
-**QA-002 · Visual design approved 16 December 2026**　[Packs](#s05) · [NFT art and traits](#s06) · [Homes and rooms](#s09) · [Farms](#s10) · [Ranch entrance](#ranch-gate) · [Controls](#s24) · [Art library](../art/qa-002/README.md)
+**QA-002 · Visual design approved 16 December 2026**　[Packs](#s05) · [NFT art and traits](#s06) · [Homes and rooms](#s09) · [Farms](#s10) · [Ranch entrance](#ranch-gate) · [Controls](#s24) · [Art library](../frontend/ARTWORK.md)
 
 **QA-002 · Ranch rules, 16 December 2026**　[Three animals per pen](#s15) · [Staggered feeding](#s39) · [Contract calls](#s43) · [Source and tests](https://github.com/kKAqua/Blockshire/blob/732a49b2290f82f4587dcc773847277c89b1c077/contracts/QA-002.md)
 
@@ -248,11 +250,11 @@ Within a chain and round, identify an asset by **collection address and token ID
 
 **Farms holds equippable land. Farm holds production goods.** Resolve land, production goods and tools via `Homestead.farms()`, `farmGoods()` and `items()`. Each has its own approvals and BaseURI.
 
-The [QA-002 catalog](../art/qa-002/nft/) has 92 display files, including 15 shared descriptions for Genesis pet designs. An entry makes no claim about ownership or issuance. The [QA-001 archive](../art/game-v1/nft/) keeps the earlier IDs. Its IPFS paths were never set on the first deployment.
+The [QA-002 catalog](../nft/qa-002/) has 92 display files, including 15 shared descriptions for Genesis pet designs. An entry makes no claim about ownership or issuance. The [QA-001 archive](../nft/qa-001/) keeps the earlier IDs. Its IPFS paths were never set on the first deployment.
 
 ### QA-002 · How a card gets its traits
 
-Character Studio supplies the [final portraits and traits](#s08) for all 13 founders. The [art manifest](../art/qa-002/manifest.json) also lists portraits of three houses and three farms. The preview uses local examples for its card labels. Updating the files leaves minting, on-chain display paths and gameplay bonuses unchanged.
+Character Studio supplies the [final portraits and traits](#s08) for all 13 founders. The [art manifest](../nft/qa-002/manifest.json) also lists portraits of three houses and three farms. The preview uses local examples for its card labels. Updating the files leaves minting, on-chain display paths and gameplay bonuses unchanged.
 
 After integration, verify the round addresses and mint result. Read `tokenURI(id)` for characters and pets or `uri(id)` for houses, farms and inventory. Cards can show the JSON image and attribute list. If loading fails, retain the address and ID and let the player retry. Use the on-chain queries below for trading, equipment and yield decisions.
 
@@ -278,7 +280,7 @@ Get the resolver from `Homestead.talentLogic()`. Use `activeAt(player,revision)`
 
 These values describe the initial catalog. Check the active on-chain configuration for gameplay.
 
-[Aqua](../art/qa-002/nft/metadata/GenesisCharacters/0.json) shows `Growth` and 500 under `Bonus (bps)`, adding 5% to crop growth while equipped. [Elowen](../art/qa-002/nft/metadata/GenesisCharacters/1.json) adds 2,000 bps relative to the first watering credit, taking it from 10% to 12%. A held [Gaia Dragon](../art/qa-002/nft/metadata/Wildlife/1/5.json) contributes 25%. Equipping Void raises that contribution to 27.5%. The dragon’s file keeps its intrinsic 25%. Genesis characters without an implemented talent and Genesis houses display None and 0. Farms carry a climate. Seeds and livestock list durations by climate.
+[Aqua](../nft/qa-002/metadata/GenesisCharacters/0.json) shows `Growth` and 500 under `Bonus (bps)`, adding 5% to crop growth while equipped. [Elowen](../nft/qa-002/metadata/GenesisCharacters/1.json) adds 2,000 bps relative to the first watering credit, taking it from 10% to 12%. A held [Gaia Dragon](../nft/qa-002/metadata/Wildlife/1/5.json) contributes 25%. Equipping Void raises that contribution to 27.5%. The dragon’s file keeps its intrinsic 25%. Genesis characters without an implemented talent and Genesis houses display None and 0. Farms carry a climate. Seeds and livestock list durations by climate.
 
 The Genesis owner can use `setBaseURI(collection, uri)` to update one display directory at a time. Characters use decimal IDs, pets use generation and design ID, and ERC-1155 files use 64 lowercase hexadecimal digits. An empty path gives on-chain JSON by default. Clearing a path restores it. **A changed or unavailable file can mislead a wallet or hide a card. Settlement continues to use the on-chain records.**
 
@@ -359,7 +361,7 @@ The console runs separately from the player interface. It opens in a local sandb
 | Emerald Plains, Sunshore Coast, Frostpeak Highlands | Respectively increase fertilizer credit by 5%, coastal crop speed by 2% and relative taming probability by 5% |
 | [Fertilizer, feed, watering can and bucket](#genesis-inventory) | Unchanged. Fertilizer adds 20% progress, feed cuts the production cycle by 20%, the can spends 10% of the well on three plots and the bucket spends 20% on one trough |
 
-The cottage alone increases a 10% first watering credit to 10.5%. The draft editor can also restore the [original fixture](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/config/genesis.example.json). Both plans use the same issuance rules. The [six suggested display files](../art/qa-002/nft/presets/dashboard.json) are stored separately. Live mode reads the finalized plan and current talent settings of the selected round.
+The cottage alone increases a 10% first watering credit to 10.5%. The draft editor can also restore the [original fixture](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/config/genesis.example.json). Both plans use the same issuance rules. The [six suggested display files](../nft/qa-002/presets/dashboard.json) are stored separately. Live mode reads the finalized plan and current talent settings of the selected round.
 
 **Before opening** the administrator can edit initial talents, climates, production cycles, water use and tool settings, check the digest and export genesis.json. The Genesis owner submits and finalizes the plan during deployment. A finalized plan can be copied into a new round. In an open round, [live talents](#live-talents) govern bonus updates.
 
@@ -418,9 +420,9 @@ An inventory condition includes a collection address, ID and minimum quantity. F
 
 The 13 founders include five men, six women, Void and Zero. Void has the Neutral gender trait. Zero uses only the Automata race component and has no gender field. Select a founder’s name to open their NFT metadata.
 
-![Final portraits of Genesis characters #0–12 with their chosen backgrounds](../art/qa-002/characters/genesis/Genesis-Portraits.png)
+![Final portraits of Genesis characters #0–12 with their chosen backgrounds](../nft/qa-002/characters/genesis/Genesis-Portraits.png)
 
-[Full-size portraits](../art/qa-002/characters/genesis/Genesis-Portraits.png) · [Four directions](../art/qa-002/characters/genesis/Genesis-Views.png) · [Character assets and motion](../art/qa-002/characters/genesis/README.md)
+[Full-size portraits](../nft/qa-002/characters/genesis/Genesis-Portraits.png) · [Four directions](../nft/qa-002/characters/genesis/Genesis-Views.png) · [Character assets and motion](../nft/qa-002/characters/genesis/README.md)
 
 ### Identity and talents
 
@@ -428,19 +430,19 @@ All 13 characters belong to the `GenesisCharacters` ERC-721 collection. They sha
 
 | ID | Founder | Race | Gender | Skin Tone | Talent effect | QA-002 |
 |---|---|---|---|---|---|---|
-| 0 | [Aqua](../art/qa-002/nft/metadata/GenesisCharacters/0.json) | Human | Male | Petal | All crops +5% speed | Implemented |
-| 1 | [Elowen](../art/qa-002/nft/metadata/GenesisCharacters/1.json) | Elf | Female | Petal | First watering credit +20% | Implemented |
-| 2 | [Kael](../art/qa-002/nft/metadata/GenesisCharacters/2.json) | Drakari | Male | Ember | Tropical crops +15% | Implemented |
-| 3 | [Luna](../art/qa-002/nft/metadata/GenesisCharacters/3.json) | Lunari | Female | Petal | 5% chance of one extra unit | Implemented |
-| 4 | [Orion](../art/qa-002/nft/metadata/GenesisCharacters/4.json) | Flugel | Female | Petal | Encounter chance ×1.10 | Implemented |
-| 5 | [Nyx](../art/qa-002/nft/metadata/GenesisCharacters/5.json) | Vampire | Male | Petal | Night speed +15% | Implemented |
-| 6 | [Flint](../art/qa-002/nft/metadata/GenesisCharacters/6.json) | Dwarf | Male | Peach bloom | Fertilizer effect +20% | Implemented |
-| 7 | [Marina](../art/qa-002/nft/metadata/GenesisCharacters/7.json) | Maridian | Female | Petal | Crop growth +12% on the Coast only | Implemented |
-| 8 | [Fenrir](../art/qa-002/nft/metadata/GenesisCharacters/8.json) | Wildkin | Male | Dusty rose | Taming chance ×1.15 | Implemented |
-| 9 | [Flora](../art/qa-002/nft/metadata/GenesisCharacters/9.json) | Floralis | Female | Petal | Flowers +20% speed | Implemented |
-| 10 | [Zero](../art/qa-002/nft/metadata/GenesisCharacters/10.json) | Automata | — | — | Tool wear −20% | Implemented |
-| 11 | [Yuki](../art/qa-002/nft/metadata/GenesisCharacters/11.json) | Nivara | Female | Petal | Cold crops +15% | Implemented |
-| 12 | [Void](../art/qa-002/nft/metadata/GenesisCharacters/12.json) | Aetherborn | Neutral | Pure Black | Pet effects ×1.10 | Implemented |
+| 0 | [Aqua](../nft/qa-002/metadata/GenesisCharacters/0.json) | Human | Male | Petal | All crops +5% speed | Implemented |
+| 1 | [Elowen](../nft/qa-002/metadata/GenesisCharacters/1.json) | Elf | Female | Petal | First watering credit +20% | Implemented |
+| 2 | [Kael](../nft/qa-002/metadata/GenesisCharacters/2.json) | Drakari | Male | Ember | Tropical crops +15% | Implemented |
+| 3 | [Luna](../nft/qa-002/metadata/GenesisCharacters/3.json) | Lunari | Female | Petal | 5% chance of one extra unit | Implemented |
+| 4 | [Orion](../nft/qa-002/metadata/GenesisCharacters/4.json) | Flugel | Female | Petal | Encounter chance ×1.10 | Implemented |
+| 5 | [Nyx](../nft/qa-002/metadata/GenesisCharacters/5.json) | Vampire | Male | Petal | Night speed +15% | Implemented |
+| 6 | [Flint](../nft/qa-002/metadata/GenesisCharacters/6.json) | Dwarf | Male | Peach bloom | Fertilizer effect +20% | Implemented |
+| 7 | [Marina](../nft/qa-002/metadata/GenesisCharacters/7.json) | Maridian | Female | Petal | Crop growth +12% on the Coast only | Implemented |
+| 8 | [Fenrir](../nft/qa-002/metadata/GenesisCharacters/8.json) | Wildkin | Male | Dusty rose | Taming chance ×1.15 | Implemented |
+| 9 | [Flora](../nft/qa-002/metadata/GenesisCharacters/9.json) | Floralis | Female | Petal | Flowers +20% speed | Implemented |
+| 10 | [Zero](../nft/qa-002/metadata/GenesisCharacters/10.json) | Automata | — | — | Tool wear −20% | Implemented |
+| 11 | [Yuki](../nft/qa-002/metadata/GenesisCharacters/11.json) | Nivara | Female | Petal | Cold crops +15% | Implemented |
+| 12 | [Void](../nft/qa-002/metadata/GenesisCharacters/12.json) | Aetherborn | Neutral | Pure Black | Pet effects ×1.10 | Implemented |
 
 All 13 talents in the [initial example](#live-talents) are implemented in local QA-002 contracts. Each character JSON retains its artwork and motion along with the effect. On-chain settings determine gameplay. See [section 31](#s31).
 
@@ -504,17 +506,17 @@ The race component carries each species’ defining features. For instance, Yuki
 
 **ID mapping**　The browser preview and artwork keep keys 1000–1002 and 2000–2002, mapped to Houses #0–2 and Farms #0–2 respectively. Use the new IDs below for contract reads and transactions.
 
-![Flora between the two-storey Country Manor and nine plots on Emerald Plains. Vines trail from the balcony and a striped awning shelters supplies.](../art/qa-002/preview/1001-2000.webp)
+![Flora between the two-storey Country Manor and nine plots on Emerald Plains. Vines trail from the balcony and a striped awning shelters supplies.](../frontend/preview/1001-2000.webp)
 
-The house card determines the building and its floor plan. The farm card sets the landscape. Three houses and three farms give [nine exterior views](../art/qa-002/README.md#exteriors). On each farm, the path stays in place and every front door meets it. Moving a house to a different farm changes the vegetation, lighting and snow cover while preserving its rooms and storage capacity.
+The house card determines the building and its floor plan. The farm card sets the landscape. Three houses and three farms give [nine exterior views](../frontend/ARTWORK.md#exteriors). On each farm, the path stays in place and every front door meets it. Moving a house to a different farm changes the vegetation, lighting and snow cover while preserving its rooms and storage capacity.
 
 ### Three homes and nine walkable rooms
 
 | House | ID | Floors | Rooms | Genesis starting weight | Proposed storage slots | Genesis cap |
 |---|---|---:|---:|---:|---:| ---: |
-| [Wooden Cottage](../art/qa-002/estate/1000.webp) | #0 | 1 | 1 | 70% | 30 | 8 |
-| [Country Manor](../art/qa-002/estate/1001.webp) | #1 | 2 | 3 | 25% | 60 | 4 |
-| [Mystic Treehouse](../art/qa-002/estate/1002.webp) | #2 | 3 | 5 | 5% | 120 | 1 |
+| [Wooden Cottage](../nft/qa-002/estate/1000.webp) | #0 | 1 | 1 | 70% | 30 | 8 |
+| [Country Manor](../nft/qa-002/estate/1001.webp) | #1 | 2 | 3 | 25% | 60 | 4 |
+| [Mystic Treehouse](../nft/qa-002/estate/1002.webp) | #2 | 3 | 5 | 5% | 120 | 1 |
 
 **Wooden Cottage**　The front door opens into the Hearth Room. Leave through the same door to return to the stone path.
 
@@ -524,17 +526,17 @@ The house card determines the building and its floor plan. The farm card sets th
 
 | Cottage · Hearth Room | Manor · Grand Hall | Treehouse · Observatory |
 |---|---|---|
-| ![Hearth Room](../art/qa-002/estate/hearth-room.webp) | ![Grand Hall](../art/qa-002/estate/great-room.webp) | ![Observatory](../art/qa-002/estate/observatory.webp) |
+| ![Hearth Room](../frontend/web/art/estate/hearth-room.webp) | ![Grand Hall](../frontend/web/art/estate/great-room.webp) | ![Observatory](../frontend/web/art/estate/observatory.webp) |
 
-[All nine rooms and their connections](../art/qa-002/README.md#rooms) · Walk to a gold marker at a door or stairway to change rooms. Characters keep the same on-screen height indoors and outdoors. At default zoom on a typical widescreen display, about 80% of the room is visible on entry. The camera follows the character to reveal the rest.
+[All nine rooms and their connections](../frontend/ARTWORK.md#rooms) · Walk to a gold marker at a door or stairway to change rooms. Characters keep the same on-screen height indoors and outdoors. At default zoom on a typical widescreen display, about 80% of the room is visible on entry. The camera follows the character to reveal the rest.
 
-The preview draws all three house types with equal probability. Storage slots are a proposal for organising displays and shortcuts. On-chain balances determine wallet holdings. The [original sample rooms](../art/game-v1/preview/House-Interiors.webp) remain in the v1 library.
+The preview draws all three house types with equal probability. Storage slots are a proposal for organising displays and shortcuts. On-chain balances determine wallet holdings. The [original sample rooms](../frontend/web/art/preview/House-Interiors.webp) remain in the v1 library.
 
 ### House cards and farm views
 
 | #0 · Wooden Cottage | #1 · Country Manor | #2 · Mystic Treehouse |
 |---|---|---|
-| ![Wooden Cottage portrait](../art/qa-002/estate/1000.webp) | ![Country Manor portrait](../art/qa-002/estate/1001.webp) | ![Mystic Treehouse portrait](../art/qa-002/estate/1002.webp) |
+| ![Wooden Cottage portrait](../nft/qa-002/estate/1000.webp) | ![Country Manor portrait](../nft/qa-002/estate/1001.webp) | ![Mystic Treehouse portrait](../nft/qa-002/estate/1002.webp) |
 
 The album and farm gallery share dedicated portraits of each building. Farm scenes use the same angle and scale doors, steps and storeys to the character. The cottage’s blue-grey roof fits in the frame. Vines spill over the manor balcony. Two trunks surround the treehouse landing and the canopy extends beyond the screen. Each house retains one asset ID across all three landscapes.
 
@@ -587,9 +589,9 @@ With all three slots equipped, every Genesis farm provides **9 crop slots and 9 
 
 | #0 · Emerald Plains | #1 · Sunshore Coast | #2 · Frostpeak Highlands |
 |---|---|---|
-| ![Cottage on the Plains](../art/qa-002/preview/1000-2000.webp) | ![Manor on the Coast](../art/qa-002/preview/1001-2001.webp) | ![Treehouse in the Highlands](../art/qa-002/preview/1002-2002.webp) |
+| ![Cottage on the Plains](../frontend/preview/1000-2000.webp) | ![Manor on the Coast](../frontend/preview/1001-2001.webp) | ![Treehouse in the Highlands](../frontend/preview/1002-2002.webp) |
 
-These QA-002 scenes show one combination per farm. Each farm supports [all three houses](#s09). Buildings and crops in the [farm portraits](../art/qa-002/README.md#portraits) illustrate the setting. The house card determines the building in play.
+These QA-002 scenes show one combination per farm. Each farm supports [all three houses](#s09). Buildings and crops in the [farm portraits](../frontend/ARTWORK.md#portraits) illustrate the setting. The house card determines the building in play.
 
 <a id="ranch-gate"></a>
 
@@ -599,7 +601,7 @@ Follow the water along the right edge of the farm. Walk through the wooden gate 
 
 | Emerald Plains | Sunshore Coast | Frostpeak Highlands |
 |---|---|---|
-| [![Emerald Plains riverside gate and woodland path](../art/qa-002/preview/gate-2000.webp)](../art/qa-002/preview/gate-2000.webp) | [![Sunshore Coast riverside gate and woodland path](../art/qa-002/preview/gate-2001.webp)](../art/qa-002/preview/gate-2001.webp) | [![Frostpeak Highlands riverside gate and woodland path](../art/qa-002/preview/gate-2002.webp)](../art/qa-002/preview/gate-2002.webp) |
+| [![Emerald Plains riverside gate and woodland path](../frontend/preview/gate-2000.webp)](../frontend/preview/gate-2000.webp) | [![Sunshore Coast riverside gate and woodland path](../frontend/preview/gate-2001.webp)](../frontend/preview/gate-2001.webp) | [![Frostpeak Highlands riverside gate and woodland path](../frontend/preview/gate-2002.webp)](../frontend/preview/gate-2002.webp) |
 
 The browser demo waters all thirsty seedlings with one click. In the QA-002 contracts, crops and livestock share a [well](#well). One can waters 3 plots. One bucket tops up 1 pen. A house change preserves the water balance.
 
@@ -717,7 +719,7 @@ Plains tomatoes mature in about 40 hours (72,000 blocks) with a base margin of 3
 
 ### How Genesis production goods and tools enter circulation
 
-Each of the [54 Farm designs](../art/qa-002/nft/metadata/Farm/) and [4 Items designs](../art/qa-002/nft/metadata/Items/) has a fixed issuance route. Transfers, resale and store listings move existing balances. The administrator cannot use `mintStock` to create these 58 designs.
+Each of the [54 Farm designs](../nft/qa-002/metadata/Farm/) and [4 Items designs](../nft/qa-002/metadata/Items/) has a fixed issuance route. Transfers, resale and store listings move existing balances. The administrator cannot use `mintStock` to create these 58 designs.
 
 | Collection and ID | Issuance or return | Use |
 |---|---|---|
@@ -765,11 +767,11 @@ Planting locks the variety and climate target. Growth and moisture settle before
 
 ### Item icons
 
-![25 game icons for crops, tools, supplies, currency, exploration and ranch products](../art/game-v1/preview/Item-Icons.png)
+![25 game icons for crops, tools, supplies, currency, exploration and ranch products](../frontend/web/art/preview/Item-Icons.png)
 
-[Open the full-size item chart](../art/game-v1/preview/Item-Icons.png) · The 25 original icons are grouped by use. Each original sprite measures 16 × 16 pixels. Labels `i0` through `i24` identify graphics in the frontend. On-chain token IDs follow a separate numbering scheme.
+[Open the full-size item chart](../frontend/web/art/preview/Item-Icons.png) · The 25 original icons are grouped by use. Each original sprite measures 16 × 16 pixels. Labels `i0` through `i24` identify graphics in the frontend. On-chain token IDs follow a separate numbering scheme.
 
-See the [Items catalog](../art/qa-002/nft/) for current IDs, images and display attributes.
+See the [Items catalog](../nft/qa-002/) for current IDs, images and display attributes.
 
 ### Local calculation order
 
@@ -876,11 +878,11 @@ The first animal sets the breed for its pen. A pen with one sheep can take two m
 
 | #0 · Emerald Plains → Windmill Ranch | #1 · Sunshore Coast → Palm Breeze Ranch | #2 · Frostpeak Highlands → Snowpine Ranch |
 |---|---|---|
-| [![Windmill Ranch](../art/qa-002/preview/ranch-2000.webp)](../art/qa-002/preview/ranch-2000.webp) | [![Palm Breeze Ranch](../art/qa-002/preview/ranch-2001.webp)](../art/qa-002/preview/ranch-2001.webp) | [![Snowpine Ranch](../art/qa-002/preview/ranch-2002.webp)](../art/qa-002/preview/ranch-2002.webp) |
+| [![Windmill Ranch](../frontend/preview/ranch-2000.webp)](../frontend/preview/ranch-2000.webp) | [![Palm Breeze Ranch](../frontend/preview/ranch-2001.webp)](../frontend/preview/ranch-2001.webp) | [![Snowpine Ranch](../frontend/preview/ranch-2002.webp)](../frontend/preview/ranch-2002.webp) |
 
 Each pen in the preview shows one animal to illustrate its breed and product. The QA-002 rules allow three animals of the same breed per pen, each with its own timer. Enter through the [riverside gate](#ranch-gate) and take the south path back. The character returns to the farm side of the gate.
 
-[Entrances, ranch views and backgrounds](../art/qa-002/README.md#ranches) · [v1 offline demo for comparison](../art/game-v1/preview/Ranch-Views.webp)
+[Entrances, ranch views and backgrounds](../frontend/ARTWORK.md#ranches) · [v1 offline demo for comparison](../frontend/web/art/preview/Ranch-Views.webp)
 
 ### Animal suitability by climate
 
@@ -970,9 +972,9 @@ Level follows from harvest count without a separate level check. Mythic also req
 
 ### Where to scout
 
-![Firefly Forest, Tidal Cavern and Aurora Ruins with five local species per area](../art/game-v1/preview/Encounter-Maps.webp)
+![Firefly Forest, Tidal Cavern and Aurora Ruins with five local species per area](../frontend/web/art/preview/Encounter-Maps.webp)
 
-[View scouting areas](../art/game-v1/preview/Encounter-Maps.webp) · In the game preview, players scout Firefly Forest from Emerald Plains, Tidal Cavern from Sunshore Coast and Aurora Ruins from Frostpeak Highlands. Each map shows the five local species listed in the [bestiary](#s18).
+[View scouting areas](../frontend/web/art/preview/Encounter-Maps.webp) · In the game preview, players scout Firefly Forest from Emerald Plains, Tidal Cavern from Sunshore Coast and Aurora Ruins from Frostpeak Highlands. Each map shows the five local species listed in the [bestiary](#s18).
 
 ### Trigger and expiry
 
@@ -1024,9 +1026,9 @@ Weights assume an encounter has triggered and all tiers qualify. If only Common 
 
 The local roster covers 15 species, one per tier in each region. Each row gives the cost per meal. Only successful taming enables a pet NFT claim.
 
-![Front, left profile and back views of all 15 Genesis monsters, grouped by region](../art/game-v1/preview/Monster-Views.png)
+![Front, left profile and back views of all 15 Genesis monsters, grouped by region](../frontend/web/art/preview/Monster-Views.png)
 
-[Open the full-size bestiary](../art/game-v1/preview/Monster-Views.png) · The three columns correspond to the regions below. Each monster appears from the front, left side and back. The 24 × 24 sprites share the species IDs M001–M015 used in the feeding tables.
+[Open the full-size bestiary](../frontend/web/art/preview/Monster-Views.png) · The three columns correspond to the regions below. Each monster appears from the front, left side and back. The 24 × 24 sprites share the species IDs M001–M015 used in the feeding tables.
 
 ### Emerald Plains
 
@@ -1209,7 +1211,7 @@ Filled records the order ID, counterparties, recipient, quantity, payment, fee a
 
 Select a building or its NPC to walk over and talk. If you have milk, compare the tavern’s request board and its regular buyback quote before deciding whether to keep the milk for fertilizer. All three actions draw on the same inventory.
 
-![River Market with the blue-roofed tavern, produce stall, player market, workshop and riverside camp](../art/qa-002/plaza/plaza.png)
+![River Market with the blue-roofed tavern, produce stall, player market, workshop and riverside camp](../frontend/web/art/plaza/plaza.png)
 
 | Stop and resident | What you can do |
 |---|---|
@@ -1324,13 +1326,13 @@ The preview uses English labels, pixel fonts and a three-quarter view. The camer
 
 ### v1 offline demo and ranch controls
 
-Simulate equipping a farm and choose a house in the [offline demo](../art/game-v1/preview/Blockshire-Dragons.html). Open “NFT 图鉴” to browse complete houses, farms, inventory items, characters and pet species. Click the house or press E at the door to enter. Walk with WASD or the arrow keys, or click the floor. Press E at the south exit or Esc anywhere to return to the front door. Fields, inventory and pets retain their state through the visit. The demo sends no transactions.
+Simulate equipping a farm and choose a house in the [offline demo](../frontend/web/art/preview/Blockshire-Dragons.html). Open “NFT 图鉴” to browse complete houses, farms, inventory items, characters and pet species. Click the house or press E at the door to enter. Walk with WASD or the arrow keys, or click the floor. Press E at the south exit or Esc anywhere to return to the front door. Fields, inventory and pets retain their state through the visit. The demo sends no transactions.
 
 Enter the [ranch](#s15) from the farm. Click a fence or press 1, 2 or 3 to walk to its gate. Press E to stable an animal, feed it or collect a product, B to inspect inventory and Esc to return to the farm. On-chain actions enforce pen, feed, climate and production requirements.
 
-![Three farms on the left and their scouting areas on the right, shown in the offline preview](../art/game-v1/preview/Scene-Overview.webp)
+![Three farms on the left and their scouting areas on the right, shown in the offline preview](../frontend/web/art/preview/Scene-Overview.webp)
 
-[Compare farms and scouting areas](../art/game-v1/preview/Scene-Overview.webp) · Each row pairs a farm on the left with its scouting area on the right. These screenshots from the Chinese-language offline preview show a mythic encounter in each region for illustration. Actual encounters follow the [rules in §16](#s16).
+[Compare farms and scouting areas](../frontend/web/art/preview/Scene-Overview.webp) · Each row pairs a farm on the left with its scouting area on the right. These screenshots from the Chinese-language offline preview show a mythic encounter in each region for illustration. Actual encounters follow the [rules in §16](#s16).
 
 ### Planned game screens and on-chain actions
 
@@ -1514,7 +1516,7 @@ The proposed module names below describe boundaries. Published source, deploymen
 
 The local build uses Solidity and Foundry. The proposed client uses Phaser, TypeScript, Next.js, Wagmi, Viem and RainbowKit. Optional Ponder and PostgreSQL support indexing. GitHub hosts development.
 
-> Growth check from the repository root  ·  node --test growth.test.mjs
+> Growth check from the repository root  ·  node --test contracts/growth.test.mjs
 
 <a id="s31"></a>
 

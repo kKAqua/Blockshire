@@ -1,4 +1,6 @@
-# <img src="../art/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> Blockshire · 游戏机制与经济设计白皮书
+# <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> Blockshire · 游戏机制与经济设计白皮书
+
+> **版本说明**　本白皮书保留历次设计与测试记录。QA-002 的管理员铸造、工具领取、NPC 分工与每日委托以 [RC1 操作说明](../contracts/qa-002/RC1.zh-CN.md) 为准。当前公开部署仍是 [QA-001](../deployments/84532/qa-001/)。
 
 简体中文 · [English](MECHANICS.en.md) · [项目总览](PROJECT.zh-CN.md)
 
@@ -8,13 +10,13 @@
 
 **QA-002 · 2026-12-19 天赋管理**　[开放前的配置](#live-talents) · [种族与款式示例](#talent-example) · [读取玩家加成](#onchain-traits) · [13 项天赋与结算](#s31) · [昼夜生长](#night-growth)
 
-**QA-002 · 2026-12-19 创世角色定稿**　[13 位始祖](#s08) · [发型与五官](#genesis-appearance) · [服饰、头饰与背景色](#genesis-equipment) · [卡面与动作素材](../art/qa-002/characters/genesis/README.md)
+**QA-002 · 2026-12-19 创世角色定稿**　[13 位始祖](#s08) · [发型与五官](#genesis-appearance) · [服饰、头饰与背景色](#genesis-equipment) · [卡面与动作素材](../nft/qa-002/characters/genesis/README.md)
 
 **QA-002 · 河畔交易广场**　[建筑与 NPC](#river-market) · [酒馆每日委托](#tavern-requests) · [SEED 发行](#s20) · [普通回收与预算](#s21) · [玩家市场](#s22) · [加工铺配方](#genesis-inventory) · [随行宠物](#s19)
 
 **QA-002 · 2026-12-17 机制增补（本地验证，尚未部署）**　[生产物资与道具](#genesis-inventory) · [水井](#well) · [六个系列](#collections) · [世代与发行](#generation) · [创世限量与自动铸造](#draw-coverage) · [链上属性](#onchain-traits) · [日夜与四季](#world-clock) · [区域天气](#regional-weather) · [作物周期](#s11) · [浇水](#watering) · [产量与死亡](#production) · [喂食](#feeding) · [侦察](#s40) · [验证记录](#qa002-tests) · [官方商城与回购](#s21)
 
-**QA-002 · 2026-12-16 视觉定稿**　[卡包](#s05) · [NFT 图像与属性](#s06) · [房屋与室内](#s09) · [农场](#s10) · [牧场入口](#ranch-gate) · [操作](#s24) · [素材库](../art/qa-002/README.md)
+**QA-002 · 2026-12-16 视觉定稿**　[卡包](#s05) · [NFT 图像与属性](#s06) · [房屋与室内](#s09) · [农场](#s10) · [牧场入口](#ranch-gate) · [操作](#s24) · [素材库](../frontend/ARTWORK.md)
 
 **QA-002 · 2026-12-16 牧场规则**　[每栏 3 只，逐只计时](#s15) · [错峰投喂示例](#s39) · [合约接口](#s43) · [源码与测试说明](https://github.com/kKAqua/Blockshire/blob/732a49b2290f82f4587dcc773847277c89b1c077/contracts/QA-002.md)
 
@@ -248,11 +250,11 @@ SEED 是结算币。种子与收获物使用不同的道具 ID。野生怪物是
 
 **Farms 是可装配的农场地产，Farm 是生产物资。** 前端分别用 `Homestead.farms()`、`farmGoods()`、`items()` 取得地产、物资、道具地址。三者独立授权和设置 BaseURI。
 
-[QA-002 素材库](../art/qa-002/nft/)收录 92 份展示文件，包括 15 份按款式共用的创世宠物说明。图鉴不代表已铸造或持有。[QA-001 旧图鉴](../art/game-v1/nft/)保留原编号，首轮合约没有配置这些 IPFS 地址。
+[QA-002 素材库](../nft/qa-002/)收录 92 份展示文件，包括 15 份按款式共用的创世宠物说明。图鉴不代表已铸造或持有。[QA-001 旧图鉴](../nft/qa-001/)保留原编号，首轮合约没有配置这些 IPFS 地址。
 
 ### QA-002 · 卡面如何读取属性
 
-创世角色的[定稿卡面与属性](#s08)来自 Character Studio。[素材清单](../art/qa-002/manifest.json)还列出 3 种房屋和 3 座农场的卡面。试玩中的本地示例标签仅供展示。更新素材文件不会触发铸造，也不会更改链上的展示路径或加成。
+创世角色的[定稿卡面与属性](#s08)来自 Character Studio。[素材清单](../nft/qa-002/manifest.json)还列出 3 种房屋和 3 座农场的卡面。试玩中的本地示例标签仅供展示。更新素材文件不会触发铸造，也不会更改链上的展示路径或加成。
 
 接入合约后，先核对本轮地址和铸造结果。角色和宠物调用 `tokenURI(id)`，房屋、农场与库存调用 `uri(id)`。卡面可按 JSON 的 `image` 和 `attributes` 显示图片与标签。图片或描述加载失败时，保留原地址和编号，允许重试。涉及交易、装配和收益判断时，直接查询下列链上接口。
 
@@ -278,7 +280,7 @@ SEED 是结算币。种子与收获物使用不同的道具 ID。野生怪物是
 
 以下数字对应素材库保存的初始示例，实际结算以当前链上配置为准。
 
-[角色 Aqua](../art/qa-002/nft/metadata/GenesisCharacters/0.json)的 `Effect` 为 `Growth`，`Bonus (bps)` 为 500，装配后作物生长速度增加 5%。[Elowen](../art/qa-002/nft/metadata/GenesisCharacters/1.json) 的 2,000 基点作用于首次浇水的进度增量，使 10% 变为 12%。[大地幼龙](../art/qa-002/nft/metadata/Wildlife/1/5.json)持有时贡献 25%，若装配 Void，该贡献变为 27.5%。JSON 只记录大地幼龙自身的 25%。尚无加成的创世角色和创世房屋显示 `None` 与 0。农场记录气候，作物种子和动物另列各气候下的周期。
+[角色 Aqua](../nft/qa-002/metadata/GenesisCharacters/0.json)的 `Effect` 为 `Growth`，`Bonus (bps)` 为 500，装配后作物生长速度增加 5%。[Elowen](../nft/qa-002/metadata/GenesisCharacters/1.json) 的 2,000 基点作用于首次浇水的进度增量，使 10% 变为 12%。[大地幼龙](../nft/qa-002/metadata/Wildlife/1/5.json)持有时贡献 25%，若装配 Void，该贡献变为 27.5%。JSON 只记录大地幼龙自身的 25%。尚无加成的创世角色和创世房屋显示 `None` 与 0。农场记录气候，作物种子和动物另列各气候下的周期。
 
 Genesis 所有者可用 `setBaseURI(collection, uri)` 单独更新一个系列的展示目录。角色文件按十进制 ID 命名，宠物按世代和款式 ID取文件，ERC-1155 按 64 位小写十六进制 ID 命名。初始路径为空，合约直接返回链上生成的 JSON。清空路径可恢复该模式。**外部文件被改写或离线时，钱包展示可能错误或缺失，合约仍使用链上记录结算。**
 
@@ -359,7 +361,7 @@ Genesis 和后续世代都先登记初值，再向玩家开放。新轮次的 Ge
 | 翠绿平原、阳光海岸、霜雪高地 | 依次为施肥效果 +5%、海岸作物生长 +2%、驯服概率相对 +5% |
 | [肥料、饲料、水壶、水桶](#genesis-inventory) | 沿用原值。施肥增加 20% 进度，饲料缩短 20% 周期，水壶取水 10% 浇 3 格，水桶取水 20% 补 1 槽 |
 
-例如单独装配小木屋时，首次浇水的基础进度由 10% 提高到 10.5%。「Genesis 配置」可以载入[原始示例](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/config/genesis.example.json)。两个方案使用相同的发行规则，建议版的 [6 份展示文件](../art/qa-002/nft/presets/dashboard.json)单独保存。链上模式以本轮定稿和最新天赋为准。
+例如单独装配小木屋时，首次浇水的基础进度由 10% 提高到 10.5%。「Genesis 配置」可以载入[原始示例](https://github.com/kKAqua/Blockshire/blob/308d2d9e79bde342933e20e26b80451f261a8147/contracts/config/genesis.example.json)。两个方案使用相同的发行规则，建议版的 [6 份展示文件](../nft/qa-002/presets/dashboard.json)单独保存。链上模式以本轮定稿和最新天赋为准。
 
 **开放前**　管理员可以在「Genesis 配置」调整初始天赋、气候、生产周期、耗水和工具参数，核对摘要，导出 genesis.json。新一轮部署由 Genesis 所有者提交和确认这份配置。确认后可以复制到下一轮。已开放轮次的加成用[动态天赋](#live-talents)调整。
 
@@ -418,9 +420,9 @@ Genesis 和后续世代都先登记初值，再向玩家开放。新轮次的 Ge
 
 Genesis 共有 13 位始祖，其中 5 位男性，6 位女性，另有中性的 Void 和机巧族 Zero。Zero 仅有 Automata 种族组件，不设性别。点击下表中的角色名可查看该角色的 NFT 元数据。
 
-![Genesis 角色 #0 至 #12 的定稿卡面及各自背景色](../art/qa-002/characters/genesis/Genesis-Portraits.png)
+![Genesis 角色 #0 至 #12 的定稿卡面及各自背景色](../nft/qa-002/characters/genesis/Genesis-Portraits.png)
 
-[卡面原图](../art/qa-002/characters/genesis/Genesis-Portraits.png) · [四向全身图](../art/qa-002/characters/genesis/Genesis-Views.png) · [角色素材与动作](../art/qa-002/characters/genesis/README.md)
+[卡面原图](../nft/qa-002/characters/genesis/Genesis-Portraits.png) · [四向全身图](../nft/qa-002/characters/genesis/Genesis-Views.png) · [角色素材与动作](../nft/qa-002/characters/genesis/README.md)
 
 ### 身份与天赋
 
@@ -428,19 +430,19 @@ Genesis 共有 13 位始祖，其中 5 位男性，6 位女性，另有中性的
 
 | ID | 角色 | 种族 | 性别 | 肤色 | 天赋效果 | QA-002 |
 |---|---|---|---|---|---|---|
-| 0 | [Aqua](../art/qa-002/nft/metadata/GenesisCharacters/0.json) | Human | Male | Petal | 全作物速度 +5% | 已实现 |
-| 1 | [Elowen](../art/qa-002/nft/metadata/GenesisCharacters/1.json) | Elf | Female | Petal | 首次浇水进度增量 +20% | 已实现 |
-| 2 | [Kael](../art/qa-002/nft/metadata/GenesisCharacters/2.json) | Drakari | Male | Ember | 热带作物速度 +15% | 已实现 |
-| 3 | [Luna](../art/qa-002/nft/metadata/GenesisCharacters/3.json) | Lunari | Female | Petal | 5% 概率额外收获 1 份 | 已实现 |
-| 4 | [Orion](../art/qa-002/nft/metadata/GenesisCharacters/4.json) | Flugel | Female | Petal | 遭遇概率相对 +10% | 已实现 |
-| 5 | [Nyx](../art/qa-002/nft/metadata/GenesisCharacters/5.json) | Vampire | Male | Petal | 夜间速度 +15% | 已实现 |
-| 6 | [Flint](../art/qa-002/nft/metadata/GenesisCharacters/6.json) | Dwarf | Male | Peach bloom | 施肥效果 +20% | 已实现 |
-| 7 | [Marina](../art/qa-002/nft/metadata/GenesisCharacters/7.json) | Maridian | Female | Petal | 海岸农场作物生长速度 +12% | 已实现 |
-| 8 | [Fenrir](../art/qa-002/nft/metadata/GenesisCharacters/8.json) | Wildkin | Male | Dusty rose | 驯服率相对 +15% | 已实现 |
-| 9 | [Flora](../art/qa-002/nft/metadata/GenesisCharacters/9.json) | Floralis | Female | Petal | 花卉生长速度 +20% | 已实现 |
-| 10 | [Zero](../art/qa-002/nft/metadata/GenesisCharacters/10.json) | Automata | — | — | 耐久消耗 −20% | 已实现 |
-| 11 | [Yuki](../art/qa-002/nft/metadata/GenesisCharacters/11.json) | Nivara | Female | Petal | 寒带作物速度 +15% | 已实现 |
-| 12 | [Void](../art/qa-002/nft/metadata/GenesisCharacters/12.json) | Aetherborn | Neutral | Pure Black | 宠物效果 +10% | 已实现 |
+| 0 | [Aqua](../nft/qa-002/metadata/GenesisCharacters/0.json) | Human | Male | Petal | 全作物速度 +5% | 已实现 |
+| 1 | [Elowen](../nft/qa-002/metadata/GenesisCharacters/1.json) | Elf | Female | Petal | 首次浇水进度增量 +20% | 已实现 |
+| 2 | [Kael](../nft/qa-002/metadata/GenesisCharacters/2.json) | Drakari | Male | Ember | 热带作物速度 +15% | 已实现 |
+| 3 | [Luna](../nft/qa-002/metadata/GenesisCharacters/3.json) | Lunari | Female | Petal | 5% 概率额外收获 1 份 | 已实现 |
+| 4 | [Orion](../nft/qa-002/metadata/GenesisCharacters/4.json) | Flugel | Female | Petal | 遭遇概率相对 +10% | 已实现 |
+| 5 | [Nyx](../nft/qa-002/metadata/GenesisCharacters/5.json) | Vampire | Male | Petal | 夜间速度 +15% | 已实现 |
+| 6 | [Flint](../nft/qa-002/metadata/GenesisCharacters/6.json) | Dwarf | Male | Peach bloom | 施肥效果 +20% | 已实现 |
+| 7 | [Marina](../nft/qa-002/metadata/GenesisCharacters/7.json) | Maridian | Female | Petal | 海岸农场作物生长速度 +12% | 已实现 |
+| 8 | [Fenrir](../nft/qa-002/metadata/GenesisCharacters/8.json) | Wildkin | Male | Dusty rose | 驯服率相对 +15% | 已实现 |
+| 9 | [Flora](../nft/qa-002/metadata/GenesisCharacters/9.json) | Floralis | Female | Petal | 花卉生长速度 +20% | 已实现 |
+| 10 | [Zero](../nft/qa-002/metadata/GenesisCharacters/10.json) | Automata | — | — | 耐久消耗 −20% | 已实现 |
+| 11 | [Yuki](../nft/qa-002/metadata/GenesisCharacters/11.json) | Nivara | Female | Petal | 寒带作物速度 +15% | 已实现 |
+| 12 | [Void](../nft/qa-002/metadata/GenesisCharacters/12.json) | Aetherborn | Neutral | Pure Black | 宠物效果 +10% | 已实现 |
 
 上表采用[初始配置示例](#live-talents)。QA-002 本地合约已实现 13 项天赋。各角色的展示 JSON 保留原画和动作，并包含对应效果。实际结算取链上配置。见[第 31 节](#s31)。
 
@@ -504,17 +506,17 @@ Genesis 共有 13 位始祖，其中 5 位男性，6 位女性，另有中性的
 
 **编号对照**　浏览器试玩与图片文件保留素材键 1000–1002、2000–2002，分别对应新合约 Houses #0–2、Farms #0–2。合约查询和交易使用下表的新编号。
 
-![Flora 站在翠绿平原的两层洋房和九块田之间，阳台垂下藤蔓，右侧条纹棚下堆着木箱和麻袋](../art/qa-002/preview/1001-2000.webp)
+![Flora 站在翠绿平原的两层洋房和九块田之间，阳台垂下藤蔓，右侧条纹棚下堆着木箱和麻袋](../frontend/preview/1001-2000.webp)
 
-房屋卡决定建筑和室内布局，农场卡决定地貌。三种房型可以与三座农场自由组合，形成[九种外景](../art/qa-002/README.md#exteriors)。同一座农场的石板路位置固定，换房后正门仍接在路上。换到另一座农场时，屋外的植物、光照和积雪随地貌变化，房间和储物容量保持不变。
+房屋卡决定建筑和室内布局，农场卡决定地貌。三种房型可以与三座农场自由组合，形成[九种外景](../frontend/ARTWORK.md#exteriors)。同一座农场的石板路位置固定，换房后正门仍接在路上。换到另一座农场时，屋外的植物、光照和积雪随地貌变化，房间和储物容量保持不变。
 
 ### 三种房型，九个可进入的房间
 
 | 房型 | ID | 楼层 | 房间数 | 创世初始权重 | 储物格提案 | 创世上限 |
 |---|---|---:|---:|---:|---:| ---: |
-| [小木屋](../art/qa-002/estate/1000.webp) | #0 | 1 | 1 | 70% | 30 | 8 |
-| [洋房](../art/qa-002/estate/1001.webp) | #1 | 2 | 3 | 25% | 60 | 4 |
-| [神秘树屋](../art/qa-002/estate/1002.webp) | #2 | 3 | 5 | 5% | 120 | 1 |
+| [小木屋](../nft/qa-002/estate/1000.webp) | #0 | 1 | 1 | 70% | 30 | 8 |
+| [洋房](../nft/qa-002/estate/1001.webp) | #1 | 2 | 3 | 25% | 60 | 4 |
+| [神秘树屋](../nft/qa-002/estate/1002.webp) | #2 | 3 | 5 | 5% | 120 | 1 |
 
 **小木屋**　推门就是壁炉起居室（Hearth Room）。沿原路出门，回到农场的石板路。
 
@@ -524,17 +526,17 @@ Genesis 共有 13 位始祖，其中 5 位男性，6 位女性，另有中性的
 
 | 小木屋 · 壁炉起居室 | 洋房 · 一楼大厅 | 神秘树屋 · 观星室 |
 |---|---|---|
-| ![壁炉起居室](../art/qa-002/estate/hearth-room.webp) | ![一楼大厅](../art/qa-002/estate/great-room.webp) | ![三楼观星室](../art/qa-002/estate/observatory.webp) |
+| ![壁炉起居室](../frontend/web/art/estate/hearth-room.webp) | ![一楼大厅](../frontend/web/art/estate/great-room.webp) | ![三楼观星室](../frontend/web/art/estate/observatory.webp) |
 
-[查看全部室内原图和通行路线](../art/qa-002/README.md#rooms) · 走到门口或楼梯的金色标记处即可切换房间。人物进屋后保持室外的屏幕高度。默认缩放下，常规宽屏初始可见约 80% 的房间面积，镜头随移动展示其余部分。
+[查看全部室内原图和通行路线](../frontend/ARTWORK.md#rooms) · 走到门口或楼梯的金色标记处即可切换房间。人物进屋后保持室外的屏幕高度。默认缩放下，常规宽屏初始可见约 80% 的房间面积，镜头随移动展示其余部分。
 
-试玩中三种房型的抽取概率相同。储物格仍为提案，拟用于陈列和快捷管理，资产数量以钱包链上余额为准。[原版样板间](../art/game-v1/preview/House-Interiors.webp)保留在 v1 素材库。
+试玩中三种房型的抽取概率相同。储物格仍为提案，拟用于陈列和快捷管理，资产数量以钱包链上余额为准。[原版样板间](../frontend/web/art/preview/House-Interiors.webp)保留在 v1 素材库。
 
 ### 房屋卡面与游戏外景
 
 | #0 · 小木屋 | #1 · 洋房 | #2 · 神秘树屋 |
 |---|---|---|
-| ![小木屋卡面](../art/qa-002/estate/1000.webp) | ![洋房卡面](../art/qa-002/estate/1001.webp) | ![神秘树屋卡面](../art/qa-002/estate/1002.webp) |
+| ![小木屋卡面](../nft/qa-002/estate/1000.webp) | ![洋房卡面](../nft/qa-002/estate/1001.webp) | ![神秘树屋卡面](../nft/qa-002/estate/1002.webp) |
 
 卡册和农场图鉴使用同一套独立绘制的房屋全貌图。游戏外景沿用相同的建筑朝向，按人物身高安排门、台阶和楼层。小木屋能看到完整的蓝灰瓦顶，洋房的藤蔓从二楼栏杆垂下，树屋的平台嵌入两侧树干，树冠伸出画面。每种房型只占用一个资产 ID。
 
@@ -587,9 +589,9 @@ Genesis 共有 13 位始祖，其中 5 位男性，6 位女性，另有中性的
 
 | #0 · 翠绿平原 | #1 · 阳光海岸 | #2 · 霜雪高地 |
 |---|---|---|
-| ![平原上的小木屋](../art/qa-002/preview/1000-2000.webp) | ![海岸边的洋房](../art/qa-002/preview/1001-2001.webp) | ![高地的神秘树屋](../art/qa-002/preview/1002-2002.webp) |
+| ![平原上的小木屋](../frontend/preview/1000-2000.webp) | ![海岸边的洋房](../frontend/preview/1001-2001.webp) | ![高地的神秘树屋](../frontend/preview/1002-2002.webp) |
 
-上图为 QA-002 农场实景。三座农场都能搭配[任一房型](#s09)。[农场卡面](../art/qa-002/README.md#portraits)中的建筑和作物仅作示意，实际房型由房屋卡决定。
+上图为 QA-002 农场实景。三座农场都能搭配[任一房型](#s09)。[农场卡面](../frontend/ARTWORK.md#portraits)中的建筑和作物仅作示意，实际房型由房屋卡决定。
 
 <a id="ranch-gate"></a>
 
@@ -599,7 +601,7 @@ Genesis 共有 13 位始祖，其中 5 位男性，6 位女性，另有中性的
 
 | 翠绿平原 | 阳光海岸 | 霜雪高地 |
 |---|---|---|
-| [![翠绿平原的河边小门与林间小路](../art/qa-002/preview/gate-2000.webp)](../art/qa-002/preview/gate-2000.webp) | [![阳光海岸的河边小门与林间小路](../art/qa-002/preview/gate-2001.webp)](../art/qa-002/preview/gate-2001.webp) | [![霜雪高地的河边小门与林间小路](../art/qa-002/preview/gate-2002.webp)](../art/qa-002/preview/gate-2002.webp) |
+| [![翠绿平原的河边小门与林间小路](../frontend/preview/gate-2000.webp)](../frontend/preview/gate-2000.webp) | [![阳光海岸的河边小门与林间小路](../frontend/preview/gate-2001.webp)](../frontend/preview/gate-2001.webp) | [![霜雪高地的河边小门与林间小路](../frontend/preview/gate-2002.webp)](../frontend/preview/gate-2002.webp) |
 
 浏览器试玩中，点击房屋右侧的水井可以一次浇灌所有缺水的幼苗。QA-002 合约将[水井](#well)设为种植与牧场共用的水源。水壶装满可浇 3 格，水桶装满可补 1 个围栏的水槽。切换房屋保留井水余量。
 
@@ -717,7 +719,7 @@ QA-002 参考现实作物生长周期设定基础游戏天数，多年生作物�
 
 ### Genesis 生产物资和道具从哪里来
 
-[Farm 的 54 款生产物资](../art/qa-002/nft/metadata/Farm/)和 [Items 的 4 款道具](../art/qa-002/nft/metadata/Items/)逐款限定铸造来源。下表列出新增资产进入钱包的途径。后续转赠、转售和官方上架只转移已有库存。管理员无法用 `mintStock` 直接增发这 58 款资产。
+[Farm 的 54 款生产物资](../nft/qa-002/metadata/Farm/)和 [Items 的 4 款道具](../nft/qa-002/metadata/Items/)逐款限定铸造来源。下表列出新增资产进入钱包的途径。后续转赠、转售和官方上架只转移已有库存。管理员无法用 `mintStock` 直接增发这 58 款资产。
 
 | 系列与编号 | 新增或返还路径 | 使用后发生什么 |
 |---|---|---|
@@ -765,11 +767,11 @@ QA-002 参考现实作物生长周期设定基础游戏天数，多年生作物�
 
 ### 道具与界面图标
 
-![25 张作物、工具、补给、探索与牧场产物图标](../art/game-v1/preview/Item-Icons.png)
+![25 张作物、工具、补给、探索与牧场产物图标](../frontend/web/art/preview/Item-Icons.png)
 
-[查看道具总览原图](../art/game-v1/preview/Item-Icons.png) · 图中按用途排列了首轮的 25 张道具和界面图标，每张原图为 16 × 16 像素。`i0` 至 `i24` 是前端素材编号，链上代币另有编号。
+[查看道具总览原图](../frontend/web/art/preview/Item-Icons.png) · 图中按用途排列了首轮的 25 张道具和界面图标，每张原图为 16 × 16 像素。`i0` 至 `i24` 是前端素材编号，链上代币另有编号。
 
-本轮工具与消耗品的编号、图标和展示属性见 [Items 图鉴](../art/qa-002/nft/)。
+本轮工具与消耗品的编号、图标和展示属性见 [Items 图鉴](../nft/qa-002/)。
 
 ### 本地计算顺序
 
@@ -876,11 +878,11 @@ flowchart TD
 
 | #0 · 翠绿平原 → 风车牧场 | #1 · 阳光海岸 → 椰风牧场 | #2 · 霜雪高地 → 雪松牧场 |
 |---|---|---|
-| [![风车牧场](../art/qa-002/preview/ranch-2000.webp)](../art/qa-002/preview/ranch-2000.webp) | [![椰风牧场](../art/qa-002/preview/ranch-2001.webp)](../art/qa-002/preview/ranch-2001.webp) | [![雪松牧场](../art/qa-002/preview/ranch-2002.webp)](../art/qa-002/preview/ranch-2002.webp) |
+| [![风车牧场](../frontend/preview/ranch-2000.webp)](../frontend/preview/ranch-2000.webp) | [![椰风牧场](../frontend/preview/ranch-2001.webp)](../frontend/preview/ranch-2001.webp) | [![雪松牧场](../frontend/preview/ranch-2002.webp)](../frontend/preview/ranch-2002.webp) |
 
 试玩画面中，每栏用一只动物示范该品种和产物。每栏实际可容纳 3 只同种动物，逐只计时。玩家从[河边小门](#ranch-gate)进入牧场，沿南侧小路返回，角色会停在农场一侧的门前。
 
-[三地入口、牧场实景与底图](../art/qa-002/README.md#ranches) · [v1 离线试玩对照图](../art/game-v1/preview/Ranch-Views.webp)
+[三地入口、牧场实景与底图](../frontend/ARTWORK.md#ranches) · [v1 离线试玩对照图](../frontend/web/art/preview/Ranch-Views.webp)
 
 ### 动物与气候适应性
 
@@ -970,9 +972,9 @@ A、B、C 分别表示高、中、低适应性。横线代表该气候禁止入�
 
 ### 各农场的侦察秘境
 
-![萤火古林、落潮秘窟、极光遗迹和各地区的五种怪物](../art/game-v1/preview/Encounter-Maps.webp)
+![萤火古林、落潮秘窟、极光遗迹和各地区的五种怪物](../frontend/web/art/preview/Encounter-Maps.webp)
 
-[查看秘境总览原图](../art/game-v1/preview/Encounter-Maps.webp) · 试玩版中，从翠绿平原出发可进入萤火古林，从阳光海岸进入落潮秘窟，从霜雪高地进入极光遗迹。每幅地图下方列出当地可能出现的五种怪物，编号对应[第 18 节图鉴](#s18)。
+[查看秘境总览原图](../frontend/web/art/preview/Encounter-Maps.webp) · 试玩版中，从翠绿平原出发可进入萤火古林，从阳光海岸进入落潮秘窟，从霜雪高地进入极光遗迹。每幅地图下方列出当地可能出现的五种怪物，编号对应[第 18 节图鉴](#s18)。
 
 ### 触发与失效
 
@@ -1024,9 +1026,9 @@ flowchart TD
 
 本地已接入 15 种怪物，每个地区每档各一种。下列数量是一次投喂的成本。驯服成功后才可领取宠物 NFT。
 
-![15 种 Genesis 怪物的正面、左侧面和背面，按地区分栏](../art/game-v1/preview/Monster-Views.png)
+![15 种 Genesis 怪物的正面、左侧面和背面，按地区分栏](../frontend/web/art/preview/Monster-Views.png)
 
-[查看怪物总览原图](../art/game-v1/preview/Monster-Views.png) · 三栏从左到右依次为翠绿平原、阳光海岸和霜雪高地。每种怪物按正面、左侧面、背面排列，原图为 24 × 24 像素。编号 M001–M015 与下方投喂表一致。
+[查看怪物总览原图](../frontend/web/art/preview/Monster-Views.png) · 三栏从左到右依次为翠绿平原、阳光海岸和霜雪高地。每种怪物按正面、左侧面、背面排列，原图为 24 × 24 像素。编号 M001–M015 与下方投喂表一致。
 
 ### 翠绿平原
 
@@ -1209,7 +1211,7 @@ Filled 事件记录订单号、交易双方、收货方、数量、实付、手�
 
 点选建筑或门前的 NPC，角色会走过去交谈。背包里有牛奶时，可以先去酒馆比较委托和普通回收报价，再决定是否把牛奶留给加工铺做肥料。三种操作共用一份库存。
 
-![河畔交易广场，蓝瓦酒馆、果蔬摊、玩家市场、加工铺和商队营地沿河分布](../art/qa-002/plaza/plaza.png)
+![河畔交易广场，蓝瓦酒馆、果蔬摊、玩家市场、加工铺和商队营地沿河分布](../frontend/web/art/plaza/plaza.png)
 
 | 地点与驻点 NPC | 玩家可以做什么 |
 |---|---|
@@ -1324,13 +1326,13 @@ Filled 事件记录订单号、交易双方、收货方、数量、实付、手�
 
 ### v1 离线试玩与牧场操作
 
-在[离线试玩版](../art/game-v1/preview/Blockshire-Dragons.html)中模拟装配农场并选择房型。打开「NFT 图鉴」可查看完整房屋、农场、库存、角色与宠物物种。点击房屋或在门口按 E 进屋，用方向键、WASD 或点击地板移动。走到下方出口按 E，或随时按 Esc 回到农场门前。进出房屋保留当前田地、背包和宠物状态。试玩中的操作不提交链上交易。
+在[离线试玩版](../frontend/web/art/preview/Blockshire-Dragons.html)中模拟装配农场并选择房型。打开「NFT 图鉴」可查看完整房屋、农场、库存、角色与宠物物种。点击房屋或在门口按 E 进屋，用方向键、WASD 或点击地板移动。走到下方出口按 E，或随时按 Esc 回到农场门前。进出房屋保留当前田地、背包和宠物状态。试玩中的操作不提交链上交易。
 
 从农场进入[牧场](#s15)，点击围栏或按 1、2、3 前往栏门。按 E 入栏、投喂或收取产物，按 B 查看库存，按 Esc 返回农场。正式经营时，合约会核验栏位、饲料、气候和生产进度。
 
-![离线试玩画面，左列展示三座农场，右列展示对应的侦察秘境](../art/game-v1/preview/Scene-Overview.webp)
+![离线试玩画面，左列展示三座农场，右列展示对应的侦察秘境](../frontend/web/art/preview/Scene-Overview.webp)
 
-[查看农场与秘境对照原图](../art/game-v1/preview/Scene-Overview.webp) · 每行左侧是农场，右侧是从该农场进入的秘境。图中选用离线试玩版的神话怪物遭遇示例，实际能否遇到怪物取决于[第 16 节的条件与判定](#s16)。
+[查看农场与秘境对照原图](../frontend/web/art/preview/Scene-Overview.webp) · 每行左侧是农场，右侧是从该农场进入的秘境。图中选用离线试玩版的神话怪物遭遇示例，实际能否遇到怪物取决于[第 16 节的条件与判定](#s16)。
 
 ### 游戏界面与链上操作规划
 
@@ -1514,7 +1516,7 @@ Filled 事件记录订单号、交易双方、收货方、数量、实付、手�
 
 本地合约使用 Solidity 与 Foundry。客户端拟采用 Phaser、TypeScript 和 Next.js，钱包适配使用 Wagmi、Viem 与 RainbowKit。可选 Ponder 和 PostgreSQL 提供索引。GitHub 管理开源版本。
 
-> 仓库根目录复核生长计算  ·  node --test growth.test.mjs
+> 仓库根目录复核生长计算  ·  node --test contracts/growth.test.mjs
 
 <a id="s31"></a>
 

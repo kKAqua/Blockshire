@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src 'self'; script-src 'self'; connect-src 'self' https://ipfs.io/ipfs/ https://sepolia.base.org https://base-sepolia-rpc.publicnode.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#163f36">
+<title>BlockShire · 方块郡 | 创世测试</title>
+<link rel="icon" href="./art/items/crops/sprout.png">
+<link rel="preload" as="image" href="./public/valley.webp">
+<link rel="stylesheet" href="./src/style.css">
+<link rel="stylesheet" href="./src/farm.css">
+<link rel="stylesheet" href="./src/wildlife.css">
+<link rel="stylesheet" href="./src/market.css">
+<link rel="stylesheet" href="./src/pack/type.css">
+</head>
+<body>
+<section id="splash" aria-label="方块郡">
+  <div id="breeze" aria-hidden="true"></div>
+  <header class="bar">
+    <button class="glass net" data-do="status"><i class="dot" id="dot"></i>Base Sepolia <span>QA-001</span></button>
+    <div class="row">
+      <button class="glass square" data-do="audio" aria-label="开启音乐" title="音乐" id="audio"></button>
+      <button class="glass square" data-do="full" aria-label="全屏" title="全屏"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V3h7m4 0h7v7m0 4v7h-7m-4 0H3v-7" fill="none" stroke="currentColor" stroke-width="3"/></svg></button>
+    </div>
+  </header>
+  <main class="welcome">
+    <h1><canvas width="700" height="180" class="brand" aria-label="BlockShire">BlockShire</canvas></h1>
+    <div class="subtitle"><img src="./art/items/crops/wheat.png" alt="">方 块 郡<img src="./art/items/crops/wheat.png" alt=""></div>
+    <div class="menu">
+      <button class="enter" id="play" data-do="connect" disabled><img src="./art/items/icons/cottage-key.png" alt=""><span>正在加载</span><i></i></button>
+      <div class="row sub"><button class="wood" data-do="atlas"><img src="./art/items/icons/backpack.png" alt="">创世图鉴</button><button class="wood" data-do="help"><img src="./art/items/icons/map.png" alt="">玩家指南</button></div>
+    </div>
+  </main>
+  <footer class="bar"><button class="glass seats" data-do="status" id="seats">读取本轮席位…</button><span class="foot-text">创世测试版　·　仅使用测试资产</span></footer>
+</section>
+<section id="game" hidden>
+  <header class="bar">
+    <button class="logo" data-do="home" aria-label="回到标题画面"><canvas width="700" height="180" class="brand"></canvas></button>
+    <div class="row walletbar"><button class="chip" id="coins" data-do="account"></button><button class="chip" data-do="account" id="account"></button>
+      <button class="chip" data-do="help" aria-label="玩家指南">?</button>
+    </div>
+  </header>
+  <nav id="tabs" aria-label="游戏菜单"></nav>
+  <div id="banner" role="status" hidden></div>
+  <main class="deck">
+    <div class="left">
+      <div class="screen">
+        <section id="stage"></section>
+        <canvas id="world" tabindex="0" width="1280" height="720" aria-label="领地地图，点击行走，WASD 移动" hidden></canvas>
+        <div id="zone" hidden></div>
+      </div>
+      <div class="bar meta"><span id="hint"></span><span class="row"><button class="text" data-do="atlas">图鉴</button><button class="text" data-do="journal">交易记录</button></span></div>
+      <div id="latest" aria-live="polite"></div>
+    </div>
+    <aside><div class="bar panelbar"><h2 id="heading"></h2><button id="refresh" data-do="refresh" title="从链上刷新" class="text">刷新</button></div>
+      <div id="panel"></div>
+    </aside>
+  </main>
+  <footer class="bar"><button class="text" data-do="status"><i class="dot on"></i> Base Sepolia · QA-001</button><span id="height"></span></footer>
+</section>
+<dialog id="dialog" aria-labelledby="title">
+  <div class="bar dialogbar"><h2 id="title"></h2><button class="secondary close" aria-label="关闭" data-do="close">×</button></div>
+  <div id="body"></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<noscript>请在启用 JavaScript 的钱包浏览器中打开。</noscript>
+<script type="module" src="./src/main.mjs"></script>
+</body>
+</html>

@@ -1,0 +1,238 @@
+// Shared source of truth for the three QA-002 tools. Static Pages has no write API.
+// IndexedDB serializes comparisons and updates across tabs. The channel only carries
+// invalidations, never credentials, wallet state, image bytes or executable content.
+;(() => {
+  'use strict'
+  const script = document.currentScript
+  const root = new URL('.', script.src)
+  const tool = script.dataset.tool || 'home'
+  const dbName = 'blockshire:qa002:toolbox:v1'
+  const url = path => new URL(path,root).href
+  const clone = v => v == null ? v : structuredClone(v)
+  const assets = new Map(), rows = new Map(), listeners = new Set()
+  const source = (item) => ({
+    ...item, image:url(item.image), ...(item.sheet ? {sheet:url(item.sheet)} : {}),
+    assets:Object.fromEntries(Object.entries(item.assets||{}).map(([k,v])=>[k,url(v)]))
+  })
+  for(const item of window.BS_CATALOG) {
+    if(assets.has(item.key)||item.key!==[item.collection,item.generation,item.id].join('/'))throw Error('Invalid catalog key')
+    assets.set(item.key,source(item))
+  }
+  // A published asset and a saved operating plan have independent revisions.
+  const identity = ['Generation','Generation ID','Design ID','Category','Variant','Standard']
+  const traitId = value=>String(value).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'')
+  const protectedKeys=new Set(identity.map(traitId))
+  const effectLabels=new Set(['Growth','First watering','Fertilizing','Coastal growth','Taming','Pet amplifier','Tropical growth','Lucky harvest','Encounter','Night growth','Flower growth','Wear reduction','Cold growth'].map(traitId))
+  const isTalent = name=>{
+    const k=traitId(name)
+    return effectLabels.has(k)||/^(effect|effects|condition|conditions|bonus|bonuses|talent|talents|talenteffect|天赋|天赋效果|效果|加成|加成数值|触发条件)$|bps$/.test(k)
+  }
+  const reserved = name=>protectedKeys.has(traitId(name))||isTalent(name)
+  const designTraits = a=>(a?.metadata?.attributes||[]).filter(t=>!reserved(t.trait_type))
+  const managed = a=>['GenesisCharacters','Houses','Farms','Wildlife'].includes(a?.collection)
+  function talent(key){
+    const seed=assets.get(key),draft=read('admin')?.assets?.[key]
+    const rows=draft?.attributes||seed?.metadata?.attributes||[]
+    const get=k=>rows.find(t=>t.trait_type===k)?.value
+    const named=rows.filter(t=>t.trait_type.endsWith(' (bps)')&&t.trait_type!=='Bonus (bps)'&&Number(t.value)>0)
+    const first=get('Effect')
+    const list=!managed(seed)?[]:named.length?named.map(t=>({name:t.trait_type.slice(0,-6),bps:Number(t.value)})):
+      first&&first!=='None'&&Number(get('Bonus (bps)'))>0?[{name:first,bps:Number(get('Bonus (bps)'))}]:[]
+    return {source:draft?'Dashboard':'Preset',saved:!!draft,list,condition:list.length===1?get('Condition')||'':''}
+  }
+  // Older assets and drafts can predate the split. Keep the historic square
+  // artwork as the source until a Studio recipe supplies its own source.
+  function houseView(a){
+    if(a?.collection!=='Houses')return a
+    const attributes=a.metadata.attributes.filter(t=>!isTalent(t.trait_type))
+    if(a.generation===1 && a.id>=0 && a.id<3){
+      for(const [trait_type,value] of [['Rooms',[1,3,5][a.id]],['Floors',[1,2,3][a.id]]])
+        if(!attributes.some(t=>t.trait_type===trait_type))attributes.push({trait_type,value})
+    }
+    return {...a,metadata:{...a.metadata,attributes},assets:{source:a.image,...a.assets}}
+  }
+  function houseCheck(item,seed){
+    const a=item.metadata?.attributes
+    if(!Array.isArray(a)||a.some(t=>!t||typeof t.trait_type!=='string'||isTalent(t.trait_type)))
+      throw Error('Only Dashboard can change talents.')
+    for(const k of identity){
+      if(a.find(t=>t.trait_type===k)?.value!==seed.metadata.attributes.find(t=>t.trait_type===k)?.value)
+        throw Error('House identity does not match.')
+    }
+    const names=a.map(t=>traitId(t.trait_type))
+    if(names.includes('')||new Set(names).size!==names.length)throw Error('Enter unique attribute names.')
+    if(!item.composition?.layers?.length||!item.assets?.source||!item.composition.layers.every(l=>Object.hasOwn(item.assets,l.id)))
+      throw Error('Missing house artwork or layers.')
+  }
+  const rowKey = (topic,key) => topic + (key ? ':'+key : '')
+  const getRow = (topic,key) => rows.get(rowKey(topic,key))
+  const current = key => houseView(getRow('final', key)?.value.at(-1) ?? assets.get(key))
+  const history = key => [...(getRow('final',key)?.value || [])].reverse().concat(assets.has(key)?[assets.get(key)]:[]).map(houseView)
+  const read = (topic,key) => getRow(topic,key)?.value ?? null
+  let selected = new URL(location.href).searchParams.get('asset')
+  if (!assets.has(selected)) selected = ''
+  let db,channel,renderBar = () => {}, unavailable = false
+  const badge = {final:'NFT Studio', draft:'Studio 草稿', admin:'Dashboard', editor:'Editor'}
+  function announce(row,remote){
+    const {key,topic,at,seq} = row
+    renderBar()
+    for(const fn of listeners) {
+      try {Promise.resolve(fn({key,topic,at,seq,remote})).catch(console.error)}
+      catch(e){console.error(e)}
+    }
+  }
+  function apply(incoming,remote,quiet=false) {
+    const changed=[]
+    for(const r of incoming) {
+      if(!r || r.seq <= (rows.get(r.id)?.seq||0))continue
+      rows.set(r.id,r)
+      changed.push(r)
+    }
+    if(!quiet) for(const row of changed)announce(row,remote)
+  }
+  function refresh(ids,quiet=false){
+    if(!db)return Promise.resolve()
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction('records','readonly'), s=tx.objectStore('records')
+      const queries=ids ? ids.map(id=>s.get(id)) : [s.getAll()]
+      tx.oncomplete=()=>{apply(queries.flatMap(q=>q.result),true,quiet);resolve()}
+      tx.onabort=()=>reject(tx.error)
+    })
+  }
+  const reload = ids => refresh(ids).catch(e=>{console.error(e);unavailable=true;renderBar()})
+  async function start(){
+    try {
+      db=await new Promise((resolve,reject)=>{
+        const op=indexedDB.open(dbName,1)
+        op.onupgradeneeded=()=>op.result.createObjectStore('records',{keyPath:'id'})
+        op.onsuccess=()=>resolve(op.result)
+        op.onerror=()=>reject(op.error)
+        op.onblocked=()=>reject(Error('Close older toolbox tabs to upgrade'))
+      })
+      db.onversionchange=()=>{db.close();db=null;unavailable=true;renderBar()}
+      try {
+        channel=new BroadcastChannel(dbName)
+        channel.onmessage=event=>{if(Array.isArray(event.data))reload(event.data)}
+      } catch{}
+      addEventListener('storage',e=>{if(e.key===dbName&&!channel)reload()})
+      addEventListener('pageshow',e=>{if(e.persisted)reload()})
+      document.addEventListener('visibilitychange',()=>{if(!document.hidden)reload()})
+      await refresh(null,true)
+    } catch(e) {
+      unavailable=true
+      console.warn('Local storage unavailable, toolbox in read-only mode',e)
+    }
+    renderBar()
+  }
+  const ready = start()
+  async function write(topic,key,value,baseRevision,draftVersion){
+    await ready
+    if(unavailable||!db)throw Error('请允许浏览器使用本机存储再保存')
+    if(topic==='admin'&&tool!=='admin')throw Error('Save operating settings in Dashboard.')
+    const final = topic==='final'
+    const id = rowKey(topic,key)
+    if((final||topic==='draft')&&!assets.has(key))throw Error('Unknown NFT')
+    const changed = await new Promise((resolve,reject)=>{
+      const tx=db.transaction('records','readwrite'), store=tx.objectStore('records')
+      const prior=store.get(id), draft=final?store.get(rowKey('draft',key)):null
+      let error, updates=[]
+      tx.oncomplete=()=>resolve(updates)
+      tx.onabort=()=>reject(error||tx.error||Error('Save failed'))
+      const put=(topic,old,value)=>{
+        const row={topic,key,id:rowKey(topic,key),value,at:Date.now(),seq:(old?.seq||0)+1}
+        store.put(row)
+        updates.push(row)
+      }
+      ;(draft||prior).onsuccess=()=>{
+        try {
+          const old=prior.result
+          if(final){
+            if(draftVersion!=null&&draftVersion!==(draft.result?.seq||0))throw Object.assign(Error('另一页更新了草稿，请先重新核对。'),{status:409})
+            const seed=assets.get(key), previous=old?.value.at(-1)||seed
+            if(previous.revision!==baseRevision)throw Object.assign(Error('A newer revision is available. Reload it before finalizing.'),{status:409})
+            if(!value.name?.trim() || !value.image || !Array.isArray(value.metadata?.attributes) ||
+               ['collection','generation','id','standard'].some(f=>value[f]!==seed[f]) ||
+               (seed.sheet&&(!value.sheet||!value.motion?.clips||!value.recipe||!value.rawMotion)))throw Error('Incomplete NFT package')
+            if(seed.collection==='Houses')houseCheck(value,seed)
+            const entry={...value,revision:baseRevision+1,updatedAt:Date.now()}
+            put(topic,old,[...(old?.value||[]),entry])
+            if(draft.result?.value)put('draft',draft.result,null)
+          } else {
+            if(baseRevision!=null&&baseRevision!==(old?.seq||0))throw Object.assign(Error('另一页已更新，请先载入最新版本。'),{status:409})
+            put(topic,old,value)
+          }
+        } catch(e) {error=e;tx.abort()}
+      }
+    })
+    apply(changed,false)
+    const ids=changed.map(x=>x.id)
+    try{channel?.postMessage(ids)}catch{}
+    try{localStorage.setItem(dbName,Date.now()+':'+Math.random())}catch{}
+    return clone(final?changed[0].value.at(-1):changed[0].value)
+  }
+  function link(target,key=selected){
+    const page={home:'./',studio:key&&!/^(GenesisCharacters|Houses)\//.test(key)?'assets/':'studio/',assets:'assets/',editor:'../editor/',admin:'admin/'}[target]
+    const u=new URL(page,root)
+    if(key&&target!=='home'&&assets.has(key))u.searchParams.set('asset',key)
+    return u.href
+  }
+  const activity=()=>[...rows.values()].filter(r=>r.value).sort((a,b)=>b.at-a.at).map(({topic,key,at,seq})=>({topic,key,at,seq}))
+  const api=window.BS=Object.freeze({
+    ready, link, activity, talent, isTalent, reserved, designTraits, traitId,
+    get writable(){return !!db&&!unavailable},
+    get selected(){return selected},
+    select(key){selected=assets.has(key)?key:'';renderBar()},
+    list:()=>clone([...assets.keys()].map(current)),
+    get:key=>clone(current(key)),seed:key=>clone(assets.get(key)),history:key=>clone(history(key)),
+    read:(topic,key)=>clone(read(topic,key)),version:(topic,key)=>getRow(topic,key)?.seq||0,
+    save(topic,value,key='',expected){
+      if(!['editor','admin','draft'].includes(topic)||topic!=='draft'&&key)throw Error('Invalid record')
+      return write(topic,key,clone(value),expected)
+    },
+    finalize:(item,baseRevision,draftVersion)=>write('final',item.key,clone(item),baseRevision,draftVersion),
+    on(handler){listeners.add(handler);return ()=>listeners.delete(handler)}
+  })
+  function mount(){
+    if(document.getElementById('bs-toolbar'))return
+    const host=document.createElement('div')
+    host.id='bs-toolbar'
+    const shadow=host.attachShadow({mode:'open'})
+    shadow.innerHTML=`<style>
+      :host{display:block;position:fixed;z-index:2147480000;inset:0 0 auto;box-sizing:border-box;height:44px;color:#e3ebf3;background:#101727;border-bottom:1px solid #313c51;font:13px/1.25 system-ui,sans-serif;text-align:left;letter-spacing:normal}
+      *{box-sizing:border-box}nav,a,button{display:flex;align-items:center}nav{height:100%;gap:5px;padding:0 clamp(9px,1.6vw,28px)}a,button{color:#b9c5d8;font:inherit;text-decoration:none;cursor:pointer;background:none;border:0;border-radius:5px;height:32px;padding:0 12px;gap:7px;white-space:nowrap}
+      [aria-current],a:hover,button:hover{background:#26344a;color:#fff}a:focus-visible,button:focus-visible{outline:2px solid #a1eabc}
+      a:first-child{font-weight:750;color:white;padding:0 10px 0 2px}img{width:24px;height:24px;image-rendering:pixelated}
+      nav>i{background:#354255;width:1px;height:17px;margin:0 9px 0 0}button{margin-left:auto;color:#a5c8bf;font-size:12px}
+      button:before{content:'';width:7px;height:7px;background:#71dba2;box-shadow:0 0 0 3px #71dba216;border-radius:50%}
+      button[data-bad]:before{background:#ffbb7d}small{font-size:12px;color:#acbbd2;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:23vw;padding-left:9px}
+      aside{position:absolute;top:47px;right:12px;width:min(348px,94vw);background:#162034;border:1px solid #3a4860;border-radius:10px;padding:16px;box-shadow:0 16px 46px #0006}p{color:#b7c7df;line-height:1.7;margin:8px 0}aside a{padding:0;color:#9ce0b6}
+      @media(max-width:810px){small,nav>i,a:first-child span{display:none}nav{gap:2px}a,button{padding:0 7px}}
+      @media(max-width:540px){nav{font-size:11px;padding:0 4px}a,button{padding:0 5px}button span,a:first-child span{display:none}img{width:20px;height:20px}nav a:first-child{padding:0 3px}}
+    </style><nav aria-label="BlockShire"><a data-id="home" target="_top" title="工具箱"><img alt="BlockShire"><span>BlockShire</span></a><i></i>
+    <a data-id="studio" target="_top">NFT Studio</a><a data-id="editor" target="_top">Editor</a><a data-id="admin" target="_top">Dashboard</a><a data-id="assets" target="_top">资产库</a>
+    <small></small><button aria-label="同步状态" aria-expanded="false"><span>本机同步</span></button></nav>
+    <aside hidden><b>本机同步</b><p></p><div></div><a data-id="home" target="_top">打开工具箱 ↗</a></aside>`
+    const q=s=>shadow.querySelector(s),btn=q('button'),panel=q('aside')
+    q('img').src=url('sprout.svg')
+    const close=()=>{panel.hidden=true;btn.setAttribute('aria-expanded','false')}
+    btn.onclick=()=>{if(!panel.hidden)return close();panel.hidden=false;btn.setAttribute('aria-expanded','true');renderBar()}
+    document.addEventListener('pointerdown',e=>{if(!e.composedPath().includes(host))close()})
+    document.addEventListener('keydown',e=>{if(e.key==='Escape')close()})
+    renderBar=()=>{
+      for(const a of shadow.querySelectorAll('[data-id]')){
+        a.href=link(a.dataset.id)
+        if(a.dataset.id===tool)a.setAttribute('aria-current','page')
+      }
+      const item=current(selected), top=activity()[0]
+      q('small').textContent=item?item.name+'  ·  #'+item.id+'  ·  v'+item.revision:''
+      btn.toggleAttribute('data-bad',unavailable)
+      q('button span').textContent=unavailable?'只读':top?'已同步 · '+badge[top.topic]:'本机同步'
+      q('aside b').textContent=unavailable?'无法写入本机存储':'同一浏览器 · 本机同步'
+      q('p').textContent=unavailable?'请允许此站点使用本机存储后刷新。':'三个工具共享当前浏览器的本地数据。清除网站数据会移除本地修改。定稿和保存均不会提交链上交易。'
+      q('aside div').textContent=top?[badge[top.topic],current(top.key)?.name,new Date(top.at).toLocaleString()].filter(Boolean).join(' · '):'当前使用仓库定稿'
+    }
+    document.body.append(host);renderBar()
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true})
+  else mount()
+})()

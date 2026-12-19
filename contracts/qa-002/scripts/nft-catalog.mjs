@@ -1,0 +1,199 @@
+// Build display files from the actual QA-002 game running in an isolated test round.
+// Inputs from the art repository provide only names and image paths.
+import { assetPath } from '../../../scripts/asset-paths.mjs'
+import {withTalents,flatten,specialNames,tagNames,conditions as talentConditions} from './talents.mjs'
+import assert from 'node:assert/strict'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+
+const artRevision = 'ca273b212751c7f9ff7480c5053c60289d517b92'
+const toolArtRevision = 'ab5614007a5a2907323d21f1ac1d6a26bd86a4f5'
+const tools = {
+  7001:{name:'Feed', nameZh:'饲料', path:'qa-002/nft/icons/7001.png'},
+  7002:{name:'Watering Can', nameZh:'水壶', path:'game-v1/items/tools/watering-can.png'},
+  7003:{name:'Bucket', nameZh:'水桶', path:'qa-002/nft/icons/7003.png'}
+}
+const routes = ['Seed shop','Harvest','Animal purchase or live return','Collect','Craft','Tool claim','Later item']
+const categories = ['Character','House','Farm','Pet','Seed','Crop','Livestock','Product','Fertilizer','Item','Feed','Watering can','Bucket']
+const effects = ['None','Growth','First watering','Fertilizing','Coastal growth','Taming','Pet amplifier','Fertilizer credit','Feed credit',...specialNames]
+const conditions = [
+  'No active bonus',
+  'Added to crop growth rate while equipped',
+  'Relative increase to the first watering credit while equipped',
+  'Relative increase to the fertilizer credit while equipped',
+  'Added to crop growth rate while equipped on a Coast farm',
+  'Relative increase to taming chance at feeding while equipped',
+  'Relative increase to the sum of held pet bonuses while equipped',
+  'Base progress credit once per planting',
+  'Reduction of production duration once at feeding, in addition to base food'
+]
+const climates = ['Plains','Coast','Highlands']
+const range = n => Array.from({length:n},(_,i)=>i)
+const padded = id => id.toString(16).padStart(64,'0')
+const json = path => JSON.parse(readFileSync(path,'utf8'))
+const bytes = v => JSON.stringify(v,null,2)+'\n'
+
+export async function catalog(c,addresses,artDir,out) {
+  const records = []
+  const {Genesis:game,Homestead:home,Wildlife:wild} = c
+  const types = {
+    GenesisCharacters:range(13), Houses:range(3), Farms:range(3),
+    Farm:[...range(16).flatMap(i=>[3000+i,4000+i]),...range(11).flatMap(i=>[5000+i,6000+i])].sort((a,b)=>a-b),
+    Items:[7000,7001,7002,7003],
+    Wildlife:range(15).map(i=>i+1)
+  }
+  for (const [collection,ids] of Object.entries(types)) {
+    for (const id of ids) {
+      const pet = collection==='Wildlife'
+      const standard = pet || collection==='GenesisCharacters' ? 'ERC-721' : 'ERC-1155'
+      const attributes = []
+      const add = (trait_type,value) => {
+        assert.notEqual(value,undefined,trait_type)
+        attributes.push({trait_type,value:typeof value==='bigint' ? Number(value) : value})
+      }
+      let category,variant,gen,climate,effect,bonus,bonuses
+      const resources = []
+      const tier = (id-1)%5+1
+      if (pet) {
+        // These are species, never hypothetical ERC-721 IDs.
+        category = 'Pet'
+        variant = id
+        gen = await wild.generation()
+        climate = 0
+        bonus = await c.AttributeRegistry.petBonus(gen,id)
+        effect = bonus ? 1 : 0
+        bonuses = {growth:bonus,...flatten(await c.TalentLogic.specialAt(3,gen,id,2n**64n-1n))}
+      } else {
+        const t = await game.assetTraits(addresses[collection],id)
+        assert.deepEqual(t.toArray(true),(await c[collection].traits(id)).toArray(true))
+        category = categories[Number(t.category)]
+        variant = Number(t.variant)
+        gen = t.generation
+        climate = Number(t.climate)
+        effect = Number(t.effect)
+        bonus = t.bonusBps
+        if(Number(t.category)<=2) bonuses={...t.bonuses.toObject(),...flatten(t.special)}
+        const uri = await c[collection][standard==='ERC-721'?'tokenURI':'uri'](id)
+        assert.ok(uri.startsWith('data:application/json;base64,'))
+        const doc = JSON.parse(Buffer.from(uri.split(',')[1],'base64'))
+        const value = k => doc.attributes.find(a=>a.trait_type===k)?.value
+        for (const [name,field] of [['Water capacity','waterCapacity'],['Water per block','waterPerBlock'],
+          ['Well cost (bps)','wellCostBps'],['Uses per fill','usesPerFill']]) {
+          assert.equal(value(name) ?? 0,Number(t[field]))
+          if(t[field]) resources.push([name,t[field]])
+        }
+        assert.equal(value('Generation'),t.generationLabel)
+        assert.equal(value('Generation ID'),Number(gen))
+        assert.equal(value('Design ID'),String(t.typeId))
+        const [number,label] = await game.generationOf(addresses[collection],id)
+        assert.equal(number,gen)
+        assert.equal(label,t.generationLabel)
+        assert.equal(t.typeId,BigInt(id))
+        assert.equal(value('Effect') ?? 'None',effects[effect])
+        assert.equal(value('Bonus (bps)') ?? 0,Number(bonus))
+      }
+      assert.equal(gen,1n)
+      add('Generation',await game.generationLabel(gen))
+      add('Generation ID',gen)
+      add('Design ID',String(id))
+      add('Category',category)
+      add('Variant',String(variant))
+      if(category==='Seed'||category==='Crop') add('Crop tags',tagNames(Number(await c.GenesisPlan.cropTags(variant)))||'None')
+      add('Standard',standard)
+      for(const [name,n] of resources) add(name,n)
+      if(collection==='Farm'||collection==='Items') {
+        add('Mint route',routes[Number(await c[collection].mintRoute(id))])
+        if (id===7000 || id===7001) {
+          const ingredients=[]
+          for (const input of id===7000 ? [6000,6001] : [4000,4004]) {
+            const [output,units] = await c.Workshop.recipe(input)
+            assert.equal(output, BigInt(id))
+            ingredients.push(units+' x Farm #'+input)
+          }
+          add('Recipe',ingredients.join(' or '))
+        }
+      }
+      if (category==='Character') add('Race',await home.raceName(variant))
+      if (climate) add('Climate',climates[climate-1])
+      if (pet) {
+        add('Species','M'+String(id).padStart(3,'0'))
+        add('Origin',climates[Math.floor((id-1)/5)])
+        add('Rarity',['Common','Rare','Epic','Legendary','Mythic'][tier-1])
+      }
+      add('Effect',effects[effect])
+      add('Bonus (bps)',bonus)
+      add('Condition',pet ? 'Added to crop growth rate while held' : id===7002 ? 'Fill at well before watering plots' :
+        id===7003 ? 'Fill at well before topping up one pen' : effect>=9?talentConditions[effect-3]:conditions[effect])
+      if (category==='Seed' || category==='Livestock') {
+        const seed = category==='Seed'
+        const spec = seed ? await home.crops(variant) : await wild.breeds(variant)
+        add('Base duration (blocks)',seed ? spec.baseBlocks : spec.blocks)
+        if (seed) {
+          add('Base harvest (units)',spec.units)
+          add('Water interval (blocks)',await home.waterInterval(variant))
+        } else {
+          add('Feed item ID',4000+Number(spec.food))
+          add('Feed units',spec.amount)
+          add('Feed interval (blocks)',await wild.feedInterval(variant))
+        }
+        for (const [i,region] of climates.entries()) {
+          const factor = spec[region.toLowerCase()]
+          const blocks = factor===0n ? 'Unavailable' : seed ? await home.duration(variant,i+1) : await wild.cycle(variant,i+1)
+          add(region+' duration (blocks)',blocks)
+        }
+      }
+      const file = pet ? gen+'/'+id : standard==='ERC-721' ? String(id) : padded(id)
+      records.push({collection,id,category,standard,attributes,bonuses,path:'metadata/'+collection+'/'+file+'.json'})
+    }
+  }
+  assert.equal(new Set(records.map(r=>r.path)).size,92)
+  if (!artDir) {
+    assert.ok(!out,'Set BLOCKSHIRE_ART to repo from contracts/qa-002')
+    return
+  }
+  const local = (...parts) => artDir === 'repo' ? join('../..',assetPath(parts.join('/'))) : join(artDir,...parts)
+  const art = json(local('qa-002/manifest.json'))
+  const legacy = json(local('game-v1/manifest.json'))
+  const images = {...legacy.runtime,...legacy.extras}
+  const studio = json(local('qa-002/nft/index.json'))
+  const files = new Map()
+  const index = {round:'QA-002',generation:1,artRevision,toolArtRevision,entries:[]}
+  for (const {collection,id,category,standard,attributes,bonuses,path} of records) {
+    const kind = {GenesisCharacters:'character',Houses:'house',Farms:'farm',Wildlife:'pet',Farm:'item',Items:'item'}[collection]
+    if(kind==='character'){
+      const entry=studio.entries.find(e=>e.collection===collection && e.tokenId===id)
+      assert.equal(entry.path,path)
+      const doc=json(local('qa-002/nft',path))
+      for(const a of attributes.slice(0,7)) {
+        assert.equal(doc.attributes.find(item=>item.trait_type===a.trait_type)?.value,a.value,path+' '+a.trait_type)
+      }
+      files.set(path,bytes(withTalents(doc,bonuses)))
+      index.entries.push(entry)
+      continue
+    }
+    const artId = id + (kind==='house' ? 1000 : kind==='farm' ? 2000 : 0)
+    const extra = collection==='Items' && tools[id]
+    const entry = extra || legacy.nft.entries.find(e=>e.kind===kind && e.id===artId)
+    assert.ok(entry,collection+' '+id)
+    const {name,nameZh} = entry
+    const imagePath = extra ? extra.path : (kind==='item'||kind==='pet') ? 'game-v1/'+images[entry.image].path
+      : 'qa-002/'+art[kind+'s'].find(e=>e.id===artId).portrait
+    assert.match(imagePath,/^[a-z0-9_/-]+\.(webp|png)$/i)
+    const image = 'https://raw.githubusercontent.com/kKAqua/Blockshire/'+(extra?toolArtRevision:artRevision)+'/art/'+imagePath
+    const description = name===nameZh ? 'BlockShire · Genesis · '+name : 'BlockShire · '+name+' · '+nameZh
+    const doc={name,description,image,attributes}
+    files.set(path,bytes(bonuses ? withTalents(doc,bonuses,kind==='pet') : doc))
+    index.entries.push({collection,standard,...(kind==='pet'?{species:id}:{tokenId:id}),category,name,nameZh,path,imagePath,...(extra ? {artRevision:toolArtRevision} : {})})
+  }
+  index.characterArtRevision=studio.characterArtRevision
+  files.set('index.json',bytes(index))
+  if (out) mkdirSync(out)
+  for (const [rel,data] of files) {
+    if (out) {
+      mkdirSync(dirname(join(out,rel)),{recursive:true})
+      writeFileSync(join(out,rel),data,{flag:'wx'})
+    } else {
+      assert.deepEqual(json(local('qa-002/nft',rel)),JSON.parse(data),rel)
+    }
+  }
+}

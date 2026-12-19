@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; img-src 'self' https://raw.githubusercontent.com data:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Town board · BlockShire</title>
+  <link rel="stylesheet" href="./player.css">
+</head>
+<body>
+  <header><div class="wrap bar">
+    <strong class="brand"><span id="leaf"></span>BlockShire</strong>
+    <span id="account">Player portal</span>
+    <button id="connect" disabled>Connect wallet</button>
+  </div></header>
+  <main class="wrap">
+    <div class="land">
+      <div><span id="round" class="label">QA-002</span><h1>Town board</h1>
+      <p id="intro">Meet the townsfolk, take a job and earn SEED.</p></div>
+      <img id="scene" alt="" hidden>
+    </div>
+    <div class="bar strip">
+      <span id="day">Loading the board…</span>
+      <button class="quiet" id="refresh" hidden>Refresh</button>
+    </div>
+    <p id="notice" role="status" hidden></p>
+    <div id="board"></div>
+    <footer><span>BlockShire · QA-002</span><a href="./index.html">Admin console ↗</a></footer>
+  </main>
+  <dialog id="modal" aria-labelledby="modalTitle"></dialog>
+  <script type="module" src="./player.mjs"></script>
+</body>
+</html>

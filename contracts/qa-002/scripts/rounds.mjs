@@ -1,0 +1,88 @@
+// Blockshire test rounds. Run from contracts/qa-002/. The browser wallet shares the deployment executor.
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { hexlify, parseEther, randomBytes } from 'ethers'
+import { chains, files, genesisInput, check, network, deployContracts, verifyLive, roundSpeed, fundingPlan } from './deploy-core.mjs'
+export { chains, network }
+export function catalog(local) {
+  const names = { ...files, Wrapper: local ? 'LocalWrapper' : 'IVRFV2PlusWrapper' }
+  return Object.fromEntries(Object.entries(names).map(([name, file]) => {
+    const symbol = ['Farm','Items'].includes(name) ? 'Inventory' : name.endsWith('Vault') ? 'RecipeVault' : ['Houses', 'Farms'].includes(name) ? 'PropertyCollection' :
+      name === 'Wrapper' || name.startsWith('Mock') ? file : name
+    return [name, json(join('out', file + '.sol', symbol + '.json'))]
+  }))
+}
+export const json = path => JSON.parse(readFileSync(path, 'utf8'))
+const hash = bytes => createHash('sha256').update(bytes).digest('hex')
+function atomic(path, value) {
+  const tmp = path + '.' + hexlify(randomBytes(8)) + '.tmp'
+  writeFileSync(tmp, JSON.stringify(value, null, 2) + '\n', {flag: 'wx'})
+  renameSync(tmp, path)
+}
+export function directory(profile, tag, root = 'deployments') {
+  check(Object.hasOwn(chains, profile), 'Use local or sepolia')
+  check(typeof tag === 'string' && /^[a-z0-9][a-z0-9_-]{0,39}$/.test(tag), 'Invalid round name')
+  const base = join(root, String(chains[profile]))
+  const dir = join(base, tag)
+  return { base, dir, manifest: join(dir, 'manifest.json'), active: join(base, 'current.json') }
+}
+
+// An old round keeps its own ABI even after recompiling the working tree.
+async function validate(provider, profile, tag, path, m) {
+  await network(provider, profile)
+  check(m.schema === 1 && m.profile === profile && m.tag === tag && m.chainId === chains[profile]
+    && m.abiPath === tag + '/abi.json', 'Wrong manifest identity')
+  const abiFile = join(path.dir, 'abi.json')
+  check(hash(readFileSync(abiFile)) === m.abiSha256, 'ABI checksum mismatch')
+  const abis = json(abiFile)
+  return verifyLive(provider, profile, m, abis)
+}
+
+export async function selectRound(provider, profile, tag, activate, root) {
+  const path = directory(profile, tag, root)
+  check(existsSync(path.manifest), 'Round missing or incomplete')
+  const m = await validate(provider, profile, tag, path, json(path.manifest))
+  if (activate) atomic(path.active, m)
+  return m
+}
+
+export async function deployRound(signer, profile, tag, options = {}) {
+  const provider = signer.provider
+  const path = directory(profile, tag, options.root)
+  const local = profile === 'local'
+  const speed = roundSpeed(options.speed ?? process.env.BLOCKSHIRE_SPEED)
+  const budget = local ? parseEther('0.00001') : options.budget
+  const maxFee = local ? 1000000000n : options.maxFee
+  const {minimum,covered,shortfall} = fundingPlan(budget,maxFee)
+  options.log?.('Game speed '+speed+'× locked for this round')
+  if (shortfall) (options.log ?? console.warn)('The VRF budget covers only '+covered+
+    ' of 39 Genesis draws at the fee cap. Reserve at least '+minimum+' wei for all 39. Wildlife draws and gas are extra.')
+  await network(provider, profile)
+  const deployer = await signer.getAddress()
+  check(await provider.getBalance(deployer) > budget, 'Insufficient test ETH for budget plus gas')
+  const artifacts = catalog(local)
+  const pathToPlan = process.env.BLOCKSHIRE_GENESIS || (local && 'config/genesis.example.json')
+  const config = genesisInput(artifacts.GenesisPlan.abi,options.genesis ?? (pathToPlan && json(pathToPlan)))
+  mkdirSync(path.base, { recursive: true })
+  check(!existsSync(path.dir), 'Round name already reserved. Use a fresh tag.')
+  mkdirSync(path.dir) // exclusive reservation before any tx
+  const a = {}
+  const receipts = []
+  const roundId = hexlify(randomBytes(32))
+  const m = { ...config,schema: 1, chainId: chains[profile], profile, tag, roundId, deployer, speed,
+    created: new Date().toISOString(), randomness: local ? 'local-simulation' : 'chainlink-v2.5-native',
+    budgetWei: budget.toString(), maxFeeWei: maxFee.toString(), addresses: a, receipts,
+    buildSha256: hash(JSON.stringify(Object.entries(artifacts).map(([k,v]) => [k, v.bytecode.object]))),
+    abiPath: tag + '/abi.json' }
+  const abiFile = join(path.dir, 'abi.json')
+  atomic(abiFile, Object.fromEntries(Object.entries(artifacts).map(([k,v]) => [k,v.abi])))
+  m.abiSha256 = hash(readFileSync(abiFile))
+  const progress = join(path.dir, 'progress.json')
+  atomic(progress, m)
+  await deployContracts(signer, artifacts, m, { log: options.log, save: state => atomic(progress, state) })
+  atomic(path.manifest, m)
+  atomic(path.active, m)
+  return m
+}
+

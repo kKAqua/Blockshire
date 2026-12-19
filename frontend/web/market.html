@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#172f31">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>BlockShire · River Market</title>
+<link rel="icon" href="art/plaza/brand.png">
+<link rel="preload" as="image" href="art/plaza/plaza.png">
+<link rel="preload" href="src/pack/pixelify-sans.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="src/pack/type.css">
+<link rel="stylesheet" href="src/plaza.css">
+<link rel="stylesheet" href="src/orders.css">
+</head>
+<body>
+<main>
+<canvas id="world" tabindex="0" aria-label="River Market. Click a shop or tap the road to walk. Press M for the map."></canvas>
+<div id="hud" hidden>
+  <button class="wood profile" data-do="hero" id="profile"></button>
+  <button class="place" data-do="map" id="place"></button>
+  <nav class="row options" id="options" aria-label="Options"></nav>
+  <nav class="row wood dock" id="dock" aria-label="Shortcuts"></nav>
+  <button id="hide" data-do="hide" class="glass"></button>
+  <div id="near" hidden><button id="talk"></button></div>
+  <span id="hint" hidden></span>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+</div>
+<button id="reveal" data-do="hide" class="glass" hidden></button>
+<div id="stick" hidden><span></span></div>
+<div id="loader"><img src="art/plaza/brand.png" alt="">BlockShire<noscript>Enable JavaScript to enter the market.</noscript></div>
+<dialog aria-labelledby="label">
+<header><h1 id="label"></h1><button id="close" data-do="close" class="slot"></button></header>
+<section id="body"></section>
+<div id="status" role="status" aria-live="polite" hidden></div>
+</dialog>
+</main>
+<script src="./src/nav.js"></script>
+<script src="./src/ambient.js"></script>
+<script type="module" src="./src/plaza.mjs"></script>
+</body>
+</html>

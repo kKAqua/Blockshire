@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#20141d">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>BlockShire · Homestead · QA-002</title>
+<link rel="icon" href="./art/items/crops/sprout.png">
+<link rel="preload" href="./src/pack/pixelify-sans.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="./src/pack/type.css">
+<link rel="stylesheet" href="./src/estate/estate.css">
+</head>
+<body>
+<main>
+  <canvas id="farm" tabindex="0" aria-label="Farm. Walk with WASD, the arrow keys, or tap the ground. Tap a crop to tend it, or tap the house to go inside."></canvas>
+  <div id="stick" hidden><i></i></div>
+  <div id="hud" hidden>
+    <header>
+      <button class="wood place" data-act="map" title="Change farm, house or character" aria-haspopup="dialog">
+        <img src="./art/items/crops/sprout.png" alt=""><span><strong id="region"></strong><small id="house"></small></span><b></b>
+      </button>
+      <nav class="wood" id="sky" aria-label="Scene controls"></nav>
+    </header>
+    <button id="market" class="wood place" data-act="market" title="Visit the market (G)" aria-keyshortcuts="G">
+      <img src="./art/items/icons/market.png" alt="">Market
+    </button>
+    <div id="tools" class="wood" role="toolbar" aria-label="Farm tools"></div>
+    <button id="hide" class="wood" data-act="hide" aria-label="Hide controls" title="Hide controls (H)"></button>
+    <div id="tip" hidden></div>
+  </div>
+  <button id="show" class="wood" data-act="hide" aria-label="Show controls" title="Show controls (H)" hidden></button>
+  <div id="notice" role="status" hidden></div>
+  <div id="loading"><img src="./art/items/crops/sprout.png" alt=""><span>Opening the farm...</span><noscript>Enable JavaScript to explore the farm.</noscript></div>
+  <dialog aria-labelledby="title">
+    <header><h1 id="title"></h1><button data-act="close" aria-label="Close"></button></header>
+    <section></section>
+  </dialog>
+</main>
+<script type="module" src="./src/estate/ui.mjs"></script>
+</body>
+</html>

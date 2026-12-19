@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1024">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>NFT Studio · BlockShire</title>
+
+<link rel="icon" href="../sprout.svg">
+<link rel="preload" href="pixelify-sans.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="review.css">
+<link rel="stylesheet" href="collection.css">
+<link rel="stylesheet" href="houses.css?v=house-01">
+</head>
+<body>
+<div class="sky" aria-hidden="true" id="sky"></div>
+<div class="shell">
+<header class="topbar">
+ <a class="brand" id="collectionLink" href="../assets/"><span data-icon="lantern"></span>All assets</a>
+ <h1><i class="filigree" aria-hidden="true"></i><label class="pickStudio"><select id="studioType" aria-label="NFT Studio"><option value="GenesisCharacters">Character Studio</option><option value="Houses">House Studio</option></select><svg viewBox="0 0 12 8" aria-hidden="true"><path fill="currentColor" d="M0 0h3v2h2v2h2V2h2V0h3v3h-2v2H8v2H4V5H2V3H0z"/></svg></label><i class="filigree" aria-hidden="true"></i></h1>
+ <nav class="studioNav" aria-label="Studio">
+  <button class="metal subtle" id="reference" aria-label="Reference"><span data-icon="book"></span><span class="refWord">Reference</span></button>
+  <button class="metal" id="library"><span data-icon="chest"></span>Library</button>
+ </nav>
+</header>
+<main hidden>
+ <section class="preview frame" aria-label="Character preview">
+  <div class="identity">
+   <label for="generation">Generation<span class="racePicker"><select class="metal" id="generation"></select><svg viewBox="0 0 12 8" aria-hidden="true"><path fill="currentColor" d="M0 0h3v2h2v2h2V2h2V0h3v3h-2v2H8v2H4V5H2V3H0z"/></svg></span></label><label for="tokenId">Token ID<span class="racePicker"><select class="metal" id="tokenId"></select><svg viewBox="0 0 12 8" aria-hidden="true"><path fill="currentColor" d="M0 0h3v2h2v2h2V2h2V0h3v3h-2v2H8v2H4V5H2V3H0z"/></svg></span></label>
+   <label for="characterName">Name<input class="metal" id="characterName" maxlength="48" placeholder="Enter a name" autocomplete="off" spellcheck="false"></label>
+  </div>
+  <div class="world" id="world">
+   <button id="portraitCard" title="View NFT portrait and traits" aria-label="View NFT portrait and traits"><canvas id="miniArt" width="32" height="32"></canvas><span id="badge">Draft</span></button>
+   <div class="species" title="RACE-01 · Human"><i></i><span id="speciesName">Human</span><i></i></div>
+   <button id="compare" class="metal" aria-label="Compare forms" aria-pressed="false" title="Compare forms"><span data-icon="compare"></span><span class="compareText">Compare</span></button>
+   <canvas id="partner" width="32" height="42" role="img" aria-label="Comparison character" hidden></canvas>
+   <div class="pairNames" aria-hidden="true"><span id="firstForm">Male</span><span>Female</span></div>
+   <canvas id="actor" width="32" height="42" role="img" aria-label="Human sprite"></canvas>
+   <button id="turnLeft" class="turn metal" aria-label="Rotate left" title="Rotate left (←)"><span data-icon="turn"></span></button>
+   <button id="turnRight" class="turn metal" aria-label="Rotate right" title="Rotate right (→)"><span data-icon="turn"></span></button>
+   <div id="direction">
+    <button id="previousPose" class="metal" aria-label="Previous frame" title="Previous frame"><span data-icon="turn"></span></button>
+    <span id="frameName" aria-live="polite">Front</span>
+    <button id="nextPose" class="metal" aria-label="Next frame" title="Next frame"><span data-icon="turn"></span></button>
+   </div>
+  </div>
+  <fieldset id="bgControls" aria-label="NFT background color">
+   <div class="bgRow">
+    <label for="bgHex"><span>Background</span><abbr title="Background">BG</abbr></label>
+    <div id="bgPresets" role="group" aria-label="Background presets"></div>
+    <div class="bgCustom">
+     <label class="spectrum" title="Choose a custom background color">
+      <input id="bgPicker" type="color" value="#29484a" aria-label="Custom background color">
+     </label>
+     <input id="bgHex" value="#29484A" type="text" spellcheck="false" autocomplete="off" aria-label="Background color hex" title="Enter a six-digit hex color">
+    </div>
+   </div>
+  </fieldset>
+  <div class="transport">
+   <div id="facings" role="group" aria-label="Direction"></div>
+   <div class="motion" role="group" aria-label="Animation">
+    <button id="idle" class="metal" aria-pressed="true"><span data-icon="idle"></span>Idle</button>
+    <button id="walk" class="metal" aria-pressed="false"><span data-icon="walk"></span>Walk</button>
+   </div>
+   <button id="play" class="metal" aria-label="Pause animation" title="Pause animation"><span data-icon="pause"></span></button>
+  </div>
+ </section>
+ <section id="settings" class="panel frame" aria-label="Character components">
+  <h2><span data-icon="spark"></span>Appearance<i></i></h2>
+  <div class="fields">
+   <div class="row"><span id="raceLbl">Race<small id="planned" hidden></small></span><div class="racePicker"><select id="race" class="metal" aria-labelledby="raceLbl"><option value="RACE-01">Human</option><option value="RACE-02">Elf</option></select><svg viewBox="0 0 12 8" aria-hidden="true"><path fill="currentColor" d="M0 0h3v2h2v2h2V2h2V0h3v3h-2v2H8v2H4V5H2V3H0z"/></svg></div></div>
+   <div class="row"><span id="genderLbl">Gender</span><div class="choices" id="gender" role="group" aria-labelledby="genderLbl"></div></div>
+   <div class="row"><span id="skinLbl">Skin tone</span><div class="choices swatches" id="skin" role="group" aria-labelledby="skinLbl"></div></div>
+   <div class="row"><span id="hairLbl">Hairstyle</span><div class="choices" id="hair" role="group" aria-labelledby="hairLbl"></div></div>
+   <div class="row"><span id="dyeLbl">Hair color</span><div class="choices swatches" id="dye" role="group" aria-labelledby="dyeLbl"></div></div>
+   <div class="row"><span id="eyesLbl">Eyes</span><div class="choices traits" id="eyes" role="group" aria-labelledby="eyesLbl"></div></div>
+   <div class="row"><span id="mouthLbl">Mouth</span><div class="choices traits" id="mouth" role="group" aria-labelledby="mouthLbl"></div></div>
+   <div class="row"><span id="irisLbl">Eye color</span><div class="choices swatches" id="iris" role="group" aria-labelledby="irisLbl"></div></div>
+  </div>
+  <h2 class="equipHeading"><span data-icon="chest"></span>Equipment<i></i></h2>
+  <div class="gear">
+   <div class="row"><span id="outfitLbl">Outfit</span><div id="outfit" class="choices" role="group" aria-labelledby="outfitLbl"></div></div>
+   <div class="row"><span id="hatLbl">Headwear</span><div id="hat" class="choices" role="group" aria-labelledby="hatLbl"></div></div>
+  </div>
+  <section id="sealedCard" hidden>
+   <h2><span data-icon="spark"></span>Fixed artwork<i></i></h2>
+   <canvas id="sealedArt" role="img" aria-label="Fixed Genesis portrait"></canvas>
+   <h3 id="sealedRace"></h3>
+   <p>The character is fixed. You can change its name and background.</p>
+  </section>
+  <div class="actions">
+   <button id="reset" class="metal" title="Reset current character"><span data-icon="reset"></span>Reset</button>
+   <button id="randomize" class="metal" title="Randomize appearance"><span data-icon="dice"></span>Randomize</button>
+   <button id="export" class="metal"><span data-icon="download"></span>Export</button>
+   <button id="finalize" class="metal gold" title="Save your current selection"><span data-icon="check"></span><span id="finalLabel">Finalize</span></button>
+  </div>
+ </section>
+</main>
+</div>
+<dialog id="revision" aria-labelledby="revTitle">
+ <div class="dialogTop"><h2 id="revTitle">Finalize design</h2><button class="close" aria-label="Cancel" data-icon="close"></button></div>
+ <div class="revisionPair">
+  <figure id="oldFigure"><img id="finalSprite" alt="Saved NFT"><figcaption id="pastName">Saved</figcaption></figure>
+  <figure><canvas id="draftSprite"></canvas><figcaption id="draftName"></figcaption></figure>
+ </div>
+ <p class="artNotice" id="confirmText"></p>
+ <div class="dialogFoot"><button id="useSaved" class="metal">Load saved</button><button id="updateFinal" class="metal gold"><span data-icon="check"></span>Finalize</button></div>
+</dialog>
+<dialog id="assets" aria-labelledby="assetsTitle">
+ <div class="dialogTop"><h2 id="assetsTitle"><span data-icon="chest"></span>Asset library</h2><button class="close" aria-label="Close library" data-icon="close"></button></div>
+ <div class="shelfHead"><span id="shelfTitle"></span><span id="shelfCount"></span></div>
+ <div id="shelf" role="group" aria-label="Token IDs"></div>
+ <div class="libraryBody">
+  <div class="artPanel"><img id="libraryArt" alt="Archived NFT portrait"><canvas id="draftArt"></canvas></div>
+  <div class="detailPanel">
+   <div id="artKey"></div>
+   <h3 id="artName"></h3>
+   <div id="revisionPicker" class="racePicker"><select class="metal" id="revisionNo" aria-label="Design revision"></select><svg viewBox="0 0 12 8" aria-hidden="true"><path fill="currentColor" d="M0 0h3v2h2v2h2V2h2V0h3v3h-2v2H8v2H4V5H2V3H0z"/></svg></div>
+   <dl id="attributes"></dl>
+  </div>
+ </div>
+ <p class="artNotice" id="libraryNotice" hidden></p>
+ <section class="linked" aria-label="Linked tools">
+  <a id="linkedAdmin"><strong>Dashboard ↗</strong><span id="talentInfo"></span></a>
+  <a id="linkedEditor"><strong>Scene editor ↗</strong><span id="sceneInfo"></span></a>
+ </section>
+ <p id="fileError" class="artNotice" role="alert" hidden></p>
+ <div class="assetLinks" id="assetDownloads">
+  <a class="metal" id="getPortrait" download>Portrait</a>
+  <a class="metal" id="getMetadata" download>Traits JSON</a>
+  <a class="metal" id="getSheet" download>Sprites</a>
+  <a class="metal gold" id="getBundle" download><span data-icon="download"></span>Full ZIP</a>
+ </div>
+ <div class="shelfFoot"><a href="BlockShire-Human-Motion-v9.zip" download><span data-icon="download"></span>Human motion kit</a>
+ <button id="loadAsset" class="metal">Load in Studio</button></div>
+</dialog>
+<dialog id="palette" aria-labelledby="colorTitle">
+ <div class="dialogTop"><h2 id="colorTitle"><span data-icon="spark"></span>Custom hair color</h2><button class="close" aria-label="Cancel color change" data-icon="close"></button></div>
+ <div class="colorBody">
+  <div class="dyePreview"><canvas id="dyed" width="32" height="42"></canvas></div>
+  <div class="sliders">
+   <label>Hue<input type="range" id="hue" max="359"></label>
+   <label>Saturation<input type="range" id="sat" max="100"></label>
+   <label>Lightness<input type="range" id="light" max="100"></label>
+   <div class="hexRow"><span id="paintChip"></span><input id="hex" type="text" aria-label="Hex color" autocomplete="off" maxlength="7" spellcheck="false" pattern="#?[0-9a-fA-F]{6}" required></div>
+  </div>
+ </div>
+ <div class="dialogFoot"><button id="cancel" class="metal">Cancel</button><button id="apply" class="metal gold"><span data-icon="check"></span>Apply</button></div>
+</dialog>
+<dialog id="original" aria-labelledby="refTitle">
+ <div class="dialogTop"><h2 id="refTitle"><span data-icon="book"></span>Reference</h2><button class="close" aria-label="Close reference" data-icon="close"></button></div>
+ <div id="refTabs" role="group" aria-label="Reference view">
+  <button class="metal" id="portraitsRef">Portraits</button>
+  <button class="metal" id="viewsRef">Four views</button>
+ </div>
+ <img id="chart" alt="Genesis designs">
+ <div class="dialogFoot"><button id="done" class="metal gold">Done</button></div>
+</dialog>
+<dialog id="files" aria-labelledby="exportTitle">
+ <div class="dialogTop"><h2 id="exportTitle"><span data-icon="download"></span>Export character</h2><button class="close" aria-label="Close export" data-icon="close"></button></div>
+ <div class="fileRow">
+  <canvas id="sample" width="32" height="42"></canvas><div class="summary"><h3 id="fileName"></h3><div id="summary"></div></div>
+ </div>
+ <div class="fileOptions">
+  <a class="metal" id="png"><span>Current pose<small>Transparent PNG · 256 × 336</small></span><span data-icon="download"></span></a>
+  <a class="metal" id="sheet"><span>Sprite sheet<small>All directions · Idle and walk</small></span><span data-icon="download"></span></a>
+  <a class="metal" id="json"><span>Component data<small>JSON · IDs, colors and animation</small></span><span data-icon="download"></span></a>
+  <a class="metal" href="BlockShire-Human-Motion-v9.zip" download><span>Human motion kit<small>Both forms · Four directions · Animation timing</small></span><span data-icon="download"></span></a>
+  <a class="metal" id="kit" href="Genesis-Components-v29.zip" download><span>Component library<small>ZIP · All numbered parts by category</small></span><span data-icon="download"></span></a>
+ </div>
+ <details id="inspect">
+  <summary>Preview files</summary>
+  <div class="images">
+   <img alt="Current pose" id="savedPose">
+   <img alt="Full sprite sheet" id="savedSheet">
+  </div>
+  <div class="jsonTitle"><label for="config">Component JSON</label><button id="copy" class="metal">Copy</button></div>
+  <textarea id="config" rows="5" readonly spellcheck="false"></textarea>
+ </details>
+</dialog>
+<div id="notice" class="notice" role="status"></div>
+<script src="../catalog.js?v=3e6cc020e4e3"></script>
+<script src="../bridge.js?v=house-01" data-tool="studio"></script>
+<script type="module" src="studio.mjs?v=house-01"></script>
+</body>
+</html>

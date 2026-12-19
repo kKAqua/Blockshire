@@ -1,0 +1,235 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.30;
+
+import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
+import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
+import {IERC20, SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
+import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {Genesis} from "./Genesis.sol";
+import {Homestead} from "./Homestead.sol";
+import {Outflow} from "./Outflow.sol";
+
+/// @notice Non-custodial fixed-price SEED orders. The four collections and treasury come
+/// from one Genesis deployment. The market cannot mint assets, change prices or withdraw.
+contract Marketplace is ReentrancyGuard {
+    using SafeERC20 for IERC20;
+
+    enum Status {
+        Unknown,
+        Open,
+        Filled,
+        Cancelled,
+        Expired,
+        Moved,
+        Unapproved
+    }
+
+    struct Order {
+        address seller;
+        uint64 expiry;
+        bool cancelled;
+        address asset;
+        uint256 tokenId;
+        uint128 quantity;
+        uint128 remaining;
+        uint128 unitPrice;
+        uint256 version;
+    }
+
+    uint256 public constant FEE_BPS = 200;
+    uint256 public constant PAGE_LIMIT = 50;
+    Genesis public immutable game;
+    IERC20 public immutable seed;
+    address public immutable treasury;
+    address public immutable characters;
+    address public immutable pets;
+    address public immutable properties;
+    address public immutable items;
+
+    uint256 public orderCount;
+    mapping(uint256 => Order) private orders;
+    mapping(address seller => mapping(address asset => mapping(uint256 tokenId => uint256 orderId))) public latest;
+
+    error WildlifeNotLinked();
+    error Inactive();
+    error UnknownAsset();
+    error InvalidTerms();
+    error AlreadyListed();
+    error InsufficientInventory();
+    error MissingApproval();
+    error NotOpen();
+    error NotSeller();
+    error InvalidQuantity();
+    error InvalidRecipient();
+    error PriceLimit();
+    error InvalidPage();
+
+    event Listed(
+        uint256 indexed id,
+        address indexed seller,
+        address indexed asset,
+        uint256 tokenId,
+        uint128 quantity,
+        uint128 unitPrice,
+        uint64 expiry
+    );
+    event Filled(
+        uint256 indexed id,
+        address indexed seller,
+        address indexed buyer,
+        address recipient,
+        uint128 units,
+        uint256 paid,
+        uint256 fee,
+        uint128 remaining
+    );
+    event Cancelled(uint256 indexed id, address indexed seller, uint128 unfilled);
+
+    constructor(Genesis genesis) {
+        Homestead home = genesis.homestead();
+        address wildlife = address(home.wildlife());
+        if (wildlife == address(0)) revert WildlifeNotLinked();
+        game = genesis;
+        seed = genesis.seed();
+        treasury = address(genesis.treasury());
+        characters = address(genesis.characters());
+        pets = wildlife;
+        properties = address(genesis.properties());
+        items = address(home.items());
+    }
+
+    modifier onlyPlayer() {
+        if (!game.active(msg.sender)) revert Inactive();
+        _;
+    }
+
+    function _is721(address asset) private view returns (bool) {
+        if (asset == characters || asset == pets) return true;
+        if (asset == properties || asset == items) return false;
+        revert UnknownAsset();
+    }
+
+    function _approved(address asset, address seller, uint256 tokenId) private view returns (bool) {
+        if (_is721(asset)) {
+            return IERC721(asset).isApprovedForAll(seller, address(this))
+                || IERC721(asset).getApproved(tokenId) == address(this);
+        }
+        return IERC1155(asset).isApprovedForAll(seller, address(this));
+    }
+
+    /// @notice Orders are numbered from one. Expiry is the first block where a purchase must fail.
+    function list(address asset, uint256 tokenId, uint128 quantity, uint128 unitPrice, uint64 expiry)
+        external
+        onlyPlayer
+        nonReentrant
+        returns (uint256 id)
+    {
+        bool unique = _is721(asset);
+        if (quantity == 0 || (unique && quantity != 1) || unitPrice == 0 || expiry <= block.number) {
+            revert InvalidTerms();
+        }
+        if (unique) {
+            if (IERC721(asset).ownerOf(tokenId) != msg.sender) revert InsufficientInventory();
+        } else if (IERC1155(asset).balanceOf(msg.sender, tokenId) < quantity) {
+            revert InsufficientInventory();
+        }
+        if (!_approved(asset, msg.sender, tokenId)) revert MissingApproval();
+        uint256 prior = latest[msg.sender][asset][tokenId];
+        if (prior != 0 && status(prior) == Status.Open) revert AlreadyListed();
+        id = ++orderCount;
+        latest[msg.sender][asset][tokenId] = id;
+        orders[id] = Order(
+            msg.sender,
+            expiry,
+            false,
+            asset,
+            tokenId,
+            quantity,
+            quantity,
+            unitPrice,
+            Outflow(asset).outflow(msg.sender, tokenId)
+        );
+        emit Listed(id, msg.sender, asset, tokenId, quantity, unitPrice, expiry);
+    }
+
+    function order(uint256 id) external view returns (Order memory) {
+        return orders[id];
+    }
+
+    /// @notice Open describes the listing only. Delivery also depends on live farm locks,
+    /// recipient capacity and receiver callbacks, all of which are checked at settlement.
+    function status(uint256 id) public view returns (Status) {
+        Order storage o = orders[id];
+        if (o.seller == address(0)) return Status.Unknown;
+        if (o.remaining == 0) return Status.Filled;
+        if (o.cancelled) return Status.Cancelled;
+        if (block.number >= o.expiry) return Status.Expired;
+        if (Outflow(o.asset).outflow(o.seller, o.tokenId) != o.version) return Status.Moved;
+        if (!_approved(o.asset, o.seller, o.tokenId)) return Status.Unapproved;
+        return Status.Open;
+    }
+
+    /// @notice Read consecutive IDs without an indexer. The first record corresponds to firstId.
+    function page(uint256 firstId, uint256 limit)
+        external
+        view
+        returns (Order[] memory records, Status[] memory states)
+    {
+        if (firstId == 0 || limit == 0 || limit > PAGE_LIMIT) {
+            revert InvalidPage();
+        }
+        uint256 count = firstId > orderCount ? 0 : Math.min(limit, orderCount - firstId + 1);
+        records = new Order[](count);
+        states = new Status[](count);
+        for (uint256 i; i < count; ++i) {
+            records[i] = orders[firstId + i];
+            states[i] = status(firstId + i);
+        }
+    }
+
+    /// @notice Incremental fee = floor(total after * rate) - floor(total before * rate).
+    /// Price and quantity each fit 128 bits, so their full product fits 256.
+    function quote(uint256 id, uint128 units) public view returns (uint256 paid, uint256 fee, uint256 proceeds) {
+        if (status(id) != Status.Open) revert NotOpen();
+        Order storage o = orders[id];
+        if (units == 0 || units > o.remaining) revert InvalidQuantity();
+        uint256 previous = uint256(o.quantity - o.remaining) * o.unitPrice;
+        paid = uint256(units) * o.unitPrice;
+        fee = Math.mulDiv(previous + paid, FEE_BPS, 10000) - Math.mulDiv(previous, FEE_BPS, 10000);
+        proceeds = paid - fee;
+    }
+
+    function cancel(uint256 id) external nonReentrant {
+        Order storage o = orders[id];
+        if (o.seller != msg.sender) revert NotSeller();
+        Status state = status(id);
+        if (state != Status.Open && state != Status.Unapproved) revert NotOpen();
+        o.cancelled = true;
+        emit Cancelled(id, msg.sender, o.remaining);
+    }
+
+    /// @notice The buyer authorizes the market to spend SEED. Seller and treasury are paid directly.
+    function buy(uint256 id, uint128 units, uint256 maxPayment, address recipient) external onlyPlayer nonReentrant {
+        (uint256 paid, uint256 fee, uint256 proceeds) = quote(id, units);
+        Order storage o = orders[id];
+        if (paid > maxPayment) revert PriceLimit();
+        if (msg.sender == o.seller || recipient == address(0) || recipient == o.seller) revert InvalidRecipient();
+        bool unique = _is721(o.asset);
+        if (unique) {
+            if (IERC721(o.asset).ownerOf(o.tokenId) != o.seller) revert InsufficientInventory();
+        } else if (IERC1155(o.asset).balanceOf(o.seller, o.tokenId) < units) {
+            revert InsufficientInventory();
+        }
+
+        // Exactly one positive outgoing transfer is expected for this fill. Any other
+        // departure during receiver callbacks invalidates the rest, even if inventory returns.
+        o.remaining -= units;
+        ++o.version;
+        if (proceeds != 0) seed.safeTransferFrom(msg.sender, o.seller, proceeds);
+        if (fee != 0) seed.safeTransferFrom(msg.sender, treasury, fee);
+        if (unique) IERC721(o.asset).safeTransferFrom(o.seller, recipient, o.tokenId);
+        else IERC1155(o.asset).safeTransferFrom(o.seller, recipient, o.tokenId, units, "");
+        emit Filled(id, o.seller, msg.sender, recipient, units, paid, fee, o.remaining);
+    }
+}

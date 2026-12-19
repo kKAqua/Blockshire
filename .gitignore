@@ -1,0 +1,25 @@
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.keystore
+
+# JavaScript and Foundry output
+node_modules/
+coverage/
+dist/
+contracts/qa-*/out/
+contracts/qa-*/cache/
+contracts/qa-*/broadcast/
+contracts/qa-*/deployments/
+
+# Local editor state
+tools/character-studio/data/
+tools/character-studio/backup/
+*.sqlite
+*.sqlite-*
+*.log
+.DS_Store
+Thumbs.db
