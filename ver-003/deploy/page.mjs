@@ -170,7 +170,9 @@ async function main() {
       store(m)
       shared=publishRound(m)
     } catch { /* Files can still be downloaded. */ }
-    status(new Set(m.receipts.map(r=>r.hash)).size+' 笔交易、18 项验收完成，链上校验通过。请保存清单与 ABI。'+(shared?'本浏览器的运营后台和玩家入口已收到轮次信息。':'请在后台和玩家入口手动导入 manifest.json。'))
+    status(new Set(m.receipts.map(r=>r.hash)).size+' 笔交易、18 项验收完成，链上校验通过。'+
+      (shared?'同一浏览器的运营后台可读取本轮部署记录。':'请在运营后台手动导入本轮 manifest.json。')+
+      '请下载本轮 RC5 的 manifest.json 和 abi.json，交给维护者校验并发布。发布前，正式游戏入口仅开放练习模式。')
     controls()
   }
   $('save').onclick=()=>record && download(completed?'manifest.json':'progress.json',record)

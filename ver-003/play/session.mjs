@@ -21,7 +21,8 @@ async function load(name) {
   return JSON.parse(new TextDecoder().decode(bytes))
 }
 // Practice is a separate build target. Never fall back on an RPC, wallet or verification failure.
-export const practiceOnly=pins['manifest.json']==='practice'
+export const editorMode=pins['manifest.json']==='editor'
+export const practiceOnly=pins['manifest.json']==='practice'||editorMode
 function catalog(data){
   check(data.rows.some(row=>row.collection==='Items'&&Number(row.id)===7006&&row.category==='Sickle'),
     'The sickle catalog entry is missing. Refresh the game.')

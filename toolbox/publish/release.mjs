@@ -1,6 +1,7 @@
-import {publishedDesign,readDesign} from '../../ver-002/play/design.mjs?v=2f4fe60e'
-import {designChanges} from '../../ver-002/play/design/changes.mjs'
-import baseline from '../../ver-002/play/design/published.mjs?v=2f4fe60e'
+import {freezeReview} from '../../ver-003/play/design/review.mjs?v=editor7'
+import {publishedDesign,readDesign} from '../../ver-003/play/design.mjs?v=editor7'
+import {designChanges} from '../../ver-003/play/design/changes.mjs'
+import baseline from '../../ver-003/play/design/published.mjs?v=editor7'
 
 const $=id=>document.getElementById(id)
 const rows=baseline.catalog.map(({key,id,collection})=>({key,id,collection}))
@@ -39,19 +40,23 @@ function listChanges(design,delta){
   for(const f of delta.finals)row('finals',f.key,'定稿版本 '+f.revision+' · '+(f.files.join('，')||'定稿信息有更新'))
   if(!delta.finals.length)row('finals','','未发现更新的定稿。')
   $('diff').value=JSON.stringify(delta)
-  $('copy').disabled=$('download').disabled=!changed
+  $('copy').disabled=$('approved').disabled=!changed
 }
+let revision=0
 async function refresh(){
+  const ticket=++revision
   $('result').textContent=''
-  $('refresh').disabled=$('download').disabled=$('copy').disabled=true
+  $('approved').checked=false
+  $('refresh').disabled=$('approved').disabled=$('download').disabled=$('copy').disabled=true
   try{
     const base=publishedDesign(rows),design=await readDesign(rows)
-    listChanges(design,designChanges(base,design))
+    if(ticket===revision)listChanges(design,designChanges(base,design))
   }catch{
+    if(ticket!==revision)return
     $('summary').textContent='读取失败，请检查本站的存储权限并重新核对。'
     for(const el of ['source','scenes','finals'])$(el).replaceChildren()
     $('diff').value=''
-  }finally{$('refresh').disabled=false}
+  }finally{if(ticket===revision)$('refresh').disabled=false}
 }
 $('refresh').onclick=refresh
 $('copy').onclick=async()=>{
@@ -64,11 +69,32 @@ $('copy').onclick=async()=>{
     $('result').textContent='已选中全部内容，请使用系统复制。'
   }
 }
-$('download').onclick=()=>{
-  const link=document.createElement('a')
-  link.download='BlockShire-Scenes.json'
-  link.href=URL.createObjectURL(new Blob([$('diff').value],{type:'application/json'}))
-  link.click()
-  setTimeout(()=>URL.revokeObjectURL(link.href),2000)
+$('approved').onchange=()=>{$('download').disabled=!$('approved').checked}
+$('download').onclick=async()=>{
+  if(!$('approved').checked||$('approved').disabled)return
+  const ticket=revision
+  $('approved').disabled=$('download').disabled=true
+  try{
+    const delta=designChanges(publishedDesign(rows),await readDesign(rows))
+    if(ticket!==revision)return
+    if(JSON.stringify(delta)!==$('diff').value){
+      await refresh()
+      $('result').textContent='内容已更改，请重新试玩并核对。'
+      return
+    }
+    const payload=await freezeReview(baseline,delta)
+    if(ticket!==revision)return
+    const link=document.createElement('a')
+    link.download='BlockShire-Ver003-Scenes.json'
+    link.href=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}))
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),2000)
+    $('result').textContent=delta.finals.length||delta.media.length?
+      '请一并交付新增素材及 Studio 定稿。核验前不会导入场景。':'已导出定稿，等待测试和发布。'
+  }catch{
+    if(ticket===revision)$('result').textContent='导出失败，请重新核对。'
+  }finally{
+    if(ticket===revision)$('approved').disabled=$('download').disabled=false
+  }
 }
 void refresh()

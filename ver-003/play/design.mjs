@@ -1,6 +1,6 @@
 // Read-only bridge. Editor layouts and Studio artwork cannot supply game actions,
 // collection IDs, loadouts, prices, conditions for rewards or transaction data.
-import published from './design/published.mjs?v=003rc5'
+import published from './design/published.mjs?v=editor7'
 import wildlife from './design/wildlife.mjs'
 
 const DB='blockshire:qa002:toolbox:v1'
@@ -237,7 +237,7 @@ async function saved(env){
       if(current?.format==='blockshire-editor')return current
       const key=await get(published.latest)
       for(const id of new Set([key,...published.previous])){
-        if(typeof id!=='string'||!/^qa002-[\w-]+$/.test(id)||id===published.project.id)continue
+        if(typeof id!=='string'||!/^ver003-[\w-]+$/.test(id)||id===published.project.id)continue
         const p=await get(id)
         if(p?.format==='blockshire-editor')return p
       }
@@ -296,7 +296,13 @@ export async function readDesign(rows,env=globalThis){
     }catch{}
     delete settings.houseLayer
   }
-  return {...design,sync}
+  // Selection belongs only to the isolated lesson. It never equips an NFT.
+  const gear=map(project?.loadout),pick=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max?n:0
+  const current=design.project.scenes.find(s=>s.id===project?.current)
+  const selection={hero:pick(gear.hero,12),house:pick(gear.house,2),region:pick(gear.region,2),scene:current?.id||'farm'}
+  if(current?.kind==='farm'||current?.kind==='ranch')selection.region=pick(current.region,2)
+  if(current?.kind==='farm'||current?.kind==='room')selection.house=pick(current.house,2)
+  return {...design,sync,selection}
 }
 
 export function watchDesign(rows,onChange,env=globalThis){
@@ -305,7 +311,7 @@ export function watchDesign(rows,onChange,env=globalThis){
     const id=++seq
     const design=await readDesign(rows,env)
     if(!alive||id!==seq)return
-    const signature=JSON.stringify([design.project.scenes,design.project.flags,design.rows.map(r=>r.revision),design.project.assets.map(a=>a.path)])
+    const signature=JSON.stringify([design.selection,design.project.scenes,design.project.flags,design.rows.map(r=>r.revision),design.project.assets])
     if(signature===previous)return
     previous=signature
     onChange(design)
@@ -314,6 +320,11 @@ export function watchDesign(rows,onChange,env=globalThis){
     clearTimeout(timer)
     if(alive)timer=setTimeout(load,100)
   }
+  const fromEditor=e=>{
+    if(env.parent&&env.parent!==env&&e.source===env.parent&&e.origin===env.location.origin&&
+      e.data?.type==='blockshire:editor:refresh')refresh()
+  }
+  env.addEventListener?.('message',fromEditor)
   const changed=e=>{if(e.key===DB)refresh()}
   const visible=()=>{if(!env.document?.hidden)refresh()}
   const restored=e=>{if(e.persisted)refresh()}
@@ -330,6 +341,7 @@ export function watchDesign(rows,onChange,env=globalThis){
     alive=false
     clearTimeout(timer)
     channel?.close()
+    env.removeEventListener?.('message',fromEditor)
     env.removeEventListener?.('storage',changed)
     env.removeEventListener?.('pageshow',restored)
     env.document?.removeEventListener('visibilitychange',visible)

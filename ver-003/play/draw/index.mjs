@@ -32,7 +32,7 @@ export function renderDraw(host, options) {
 }
 
 function gallery(host,opts) {
-  const {account}=opts
+  const {account,editor}=opts
   const mount=document.createElement('div'), root=mount.attachShadow({mode:'open'})
   host.replaceChildren(mount)
   let pool=null,stopWheel,card,busy=false,waiting=false,lastLobby=''
@@ -40,7 +40,7 @@ function gallery(host,opts) {
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   const controller=new AbortController(), timeouts=new Set()
   let disposed=false, revision=0, phase, flipped=false, drag
-  let audio=read('audio',false), day=read('day-v3',false)
+  let audio=!editor&&read('audio',false), day=!editor&&read('day-v3',false)
   const sounds=soundBank(audio)
   const $=s=>root.querySelector(s)
   const op=name=>$('[data-op="'+name+'"]')
@@ -55,6 +55,11 @@ function gallery(host,opts) {
   root.innerHTML='<link rel="stylesheet" href="'+css+'"><div class="stage" lang="en" aria-label="Genesis packs" style="visibility:hidden">'+shell()+'</div>'
   const stage=$('.stage'), scene=$('.scene'), main=$('main'), album=$('.album'), zoom=$('.zoom')
   const hint=$('.hint'), actions=$('.actions'), spoken=$('.spoken')
+  if(editor){
+    op('menu').title='Local practice · Exit to title'
+    op('menu').setAttribute('aria-label','Practice menu')
+    op('menu').querySelector('strong').textContent='Practice'
+  }
   const fx=sparkles($('.fx'),reduced)
   function dispose(){
     if(disposed)return
@@ -85,7 +90,7 @@ function gallery(host,opts) {
 
   const entry=k=>opts.state.journey.draws.find(d=>d.pool===k)
   const getCard=(k,id)=>cardFor(opts.rows,k,id)
-  const seen=e=>revealed.has(revealKey(account,e))||read(revealKey(account,e),false)===true
+  const seen=e=>revealed.has(revealKey(account,e))||!editor&&read(revealKey(account,e),false)===true
   const describe=e=>view(e,seen(e),opts.state.mint,!!opts.state.journey.adminSupply)
   const all=()=>pools.map(({kind})=>{const e=entry(kind);return {e,v:describe(e)}})
   const batch=()=>opts.performMany?batchFor(all()):[]
@@ -112,7 +117,7 @@ function gallery(host,opts) {
     album.innerHTML='<div class="album-head"><h2>BlockShire</h2>'+
       '<button class="control" data-op="dismiss" aria-label="Close menu">'+icon('close')+'</button></div>'+
       '<p>'+escapeText(account)+'</p><div class="menu-choices">'+
-      (opts.onExit?'<button class="control" data-op="exit">Back to game</button>':'')+
+      (opts.onExit?'<button class="control" data-op="exit">'+(editor?'Exit practice':'Back to game')+'</button>':'')+
       (opts.openProfile?'<button class="control" data-op="profile">Account</button>':'')+
       (opts.openMarket?'<button class="control" data-op="market">Player market</button>':'')+
       (opts.refresh?'<button class="control" data-op="refresh">Refresh</button>':'')+'</div>'
@@ -124,11 +129,11 @@ function gallery(host,opts) {
     album.setAttribute('aria-label','Genesis album')
     album.innerHTML='<div class="album-head">'+icon('book')+'<h2>Genesis album</h2><b>'+albumCount()+'</b>'+
       '<button class="control" data-op="dismiss" aria-label="Close album">'+icon('close')+'</button></div>'+
-      '<p>Inspect any design. Pick a card you own to open or equip it.</p><div class="collection">'+
+      '<p>'+(editor?'Practice cards last until you leave. No NFTs are issued.':'Inspect any design. Pick a card you own to open or equip it.')+'</p><div class="collection">'+
       pools.flatMap(({kind,count})=>Array.from({length:count},(_,i)=>{
         const id=BigInt(i),c=getCard(kind,id)
         const held=list.find(item=>item.e.pool===kind&&item.id===id)
-        const state=!held?'Locked':held.wrapped?'Open pack':held.e.equipped===id?'Equipped':'Owned'
+        const state=!held?'Locked':held.wrapped?'Open pack':held.e.equipped===id?'Equipped':editor?'Practice':'Owned'
         return '<button data-op="view" data-kind="'+kind+'" data-id="'+id+'" class="'+(held?'owned':'locked')+'">'+
           '<img src="'+escapeText(c.url)+'" alt=""><small>'+escapeText(c.name)+'</small><small>'+state+'</small></button>'
       })).join('')+'</div>'
@@ -266,7 +271,7 @@ function gallery(host,opts) {
     $('.heading').innerHTML=heading(pools[kind].name,count())
     hint.innerHTML=icon('swipe')+'<span>Swipe to rotate. Tap a pack to select it.</span>'
     spoken.textContent=pools[kind].name+'. Use the left and right arrow keys to pick a pack, then press Enter.'
-    stopWheel=wheel({main,pool,actions,reduced,settings,tick:sounds.tick,blocked:()=>album.open||zoom.open||!!document.querySelector?.('dialog[open]'),
+    stopWheel=wheel({main,pool,actions,reduced,settings,tick:sounds.tick,blocked:()=>opts.isVisible?.()===false||album.open||zoom.open||!!document.querySelector?.('dialog[open]'),
       select:from=>{
         if(phase!=='wheel')return
         sounds.ready();sounds.pick()
@@ -364,7 +369,7 @@ function gallery(host,opts) {
       hint.textContent=pendingText(e)
       actions.innerHTML=v.operation?action('open','Deliver result'):action('next','Other collections')
     }else{
-      hint.textContent=e.state===1?'One free draw for this collection. Gas applies.':'Swipe along the seam to tear it open.'
+      hint.textContent=e.state===1?(editor?'Open the pack to reveal your Editor selection.':'One free draw for this collection. Gas applies.'):'Swipe along the seam to tear it open.'
       actions.innerHTML=e.state===1?action('open','Draw '+pools[pool].label):action('open','Open pack')
     }
   }
@@ -417,7 +422,7 @@ function gallery(host,opts) {
     if(e.state>=3&&e.tokenId===card.id){
       const key=revealKey(account,e)
       revealed.add(key)
-      write(key,true)
+      if(!editor)write(key,true)
     }
     flipped=true
     slot.querySelector('.result').innerHTML=front(card)
@@ -466,7 +471,7 @@ function gallery(host,opts) {
     busy=true
     main.inert=true
     actions.inert=true
-    hint.textContent='Waiting for your wallet…'
+    hint.textContent=editor?'Preparing practice cards…':'Waiting for your wallet…'
     let failed=false
     try{
       if(entries.length===1)await opts.perform(entries[0])
@@ -480,7 +485,7 @@ function gallery(host,opts) {
         actions.inert=false
         if(phase==='sealed'&&entry(pool).state===1)waiting=false
         sync(opts,true)
-        if(failed)hint.textContent='Check your wallet and refresh for the latest status.'
+        if(failed)hint.textContent=editor?'Could not load practice cards. Try again.':'Check your wallet and refresh for the latest status.'
       }
     }
   }
@@ -513,13 +518,13 @@ function gallery(host,opts) {
   }
   function interact(e){
     const b=e.target.closest('button')
-    if(!b||b.disabled||disposed)return
+    if(!b||b.disabled||disposed||opts.isVisible?.()===false)return
     const {op:which,id}=b.dataset
     sounds.ready()
     if(busy&&!['light','audio','dismiss'].includes(which))return
     switch(which){
-      case 'audio':audio=sounds.toggle();write('audio',audio);updatePrefs();break
-      case 'light':day=!day;write('day-v3',day);updatePrefs();break
+      case 'audio':audio=sounds.toggle();if(!editor)write('audio',audio);updatePrefs();break
+      case 'light':day=!day;if(!editor)write('day-v3',day);updatePrefs();break
       case 'open':openSelected();break
       case 'flip':if(flipped)enlarge(card);else flip();break
       case 'reveal':flip();break
