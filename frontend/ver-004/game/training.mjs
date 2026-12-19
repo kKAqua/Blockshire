@@ -27,6 +27,31 @@ export function practiceRack(s){
   return {active:true,tools:gear,gearRules:{can:{uses:rules.canSize},bucket:{uses:1}},
     rules:{wear:{7002:1n,7003:1n,7006:1n}},npcs:[{id:2n,enabled:true,categories:0xf800n,actions:1n}]}
 }
+// Preview-only farm exit. Never write derived layers into the saved project.
+function trailPosition(region){
+  try{
+    const p=JSON.parse(localStorage.getItem('blockshire:encounter:dock:1:'+region))
+    if(Number.isFinite(p?.x)&&Number.isFinite(p?.y)&&p.x>=16&&p.x<=752&&p.y>=30&&p.y<=501)return p
+  }catch{}
+  return {x:686,y:317}
+}
+function withTrails(project){
+  return {...project,scenes:project.scenes.map(s=>{
+    if(s.kind!=='farm'||![0,1,2].includes(s.region))return s
+    const {x,y}=trailPosition(s.region)
+    const name=['Firefly Forest','Tidal Cavern','Aurora Ruins'][s.region]
+    const root='bs-trail-'+s.region,sign=root+'-sign'
+    const marker={id:root+'-star',type:'button',x,y:y-9,w:19,h:19,size:13,radius:6,anim:'float',
+      text:'✦',weight:700,color:'#b7ffcf',outline:'#ffda8e',fill:'#1e4245'}
+    const layers=[...(s.layers||[]),marker,
+      {id:root,name,type:'hot',x,y:y+9,w:24,h:18},
+      {id:sign,name,type:'hot',x,y:y-7,w:26,h:24}]
+    const links=[...(s.links||[]),...['enter','interact','click'].map(trigger=>({
+      id:root+'-'+trigger,trigger,source:trigger==='click'?sign:root,label:name,to:'$stay'
+    }))]
+    return {...s,layers,links}
+  })}
+}
 export function startPractice({design,editorMode=false,editorVisible=true,sheet,close,toast,journalBadge,back,leave}){
   const s=createPractice()
   let example=createShopExample(),lesson=createFeederExample()
@@ -52,7 +77,27 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
   const actionKey=key=>done.has(key)
   const timing=()=>s.tick%900
   const snapshot=()=>({plots:s.plots,pens:s.pens,weather:s.rain?'rain':'fair',night:timing()>=450,hasSickle:s.tools[4]>0})
-  const equipment=()=>({hero,house,region,cast:design.cast,project:design.project,art:design.art})
+  const enableTrails=editorMode&&window.parent!==window
+  let originalProject,derivedProject,trailStamp
+  function previewProject(){
+    if(!enableTrails)return design.project
+    const stamp=JSON.stringify([0,1,2].map(trailPosition))
+    if(originalProject!==design.project||stamp!==trailStamp){
+      originalProject=design.project
+      trailStamp=stamp
+      derivedProject=withTrails(originalProject)
+    }
+    return derivedProject
+  }
+  function visitTrail(e){
+    if(ended||!editorVisible||panel.open||site!=='farm'||e.origin!=='null')return
+    const frame=$('world').querySelector('iframe')
+    if(!frame||e.source!==frame.contentWindow||e.data?.channel!=='blockshire:world:3'||e.data.type!=='link')return
+    const match=/^bs-trail-([0-2])-(enter|interact|click)$/.exec(e.data.id)
+    if(match&&Number(match[1])===region)parent.postMessage({type:'blockshire:encounter:open',region,hero,house},location.origin)
+  }
+  if(enableTrails)window.addEventListener('message',visitTrail)
+  const equipment=()=>({hero,house,region,cast:design.cast,project:previewProject(),art:design.art})
   const guide=node($('game'),'button',null,'practice-tip')
   guide.type='button'
   guide.onclick=()=>open('tasks')
@@ -100,6 +145,7 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
     ended=true
     clearInterval(timer)
     document.removeEventListener('visibilitychange',pin)
+    if(enableTrails)window.removeEventListener('message',visitTrail)
     world.destroy()
     guide.remove()
     $('game').hidden=true
@@ -427,7 +473,13 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
   document.addEventListener('visibilitychange',pin)
   const timer=setInterval(loop,400)
   toast('Local practice · No wallet. Open Goals to get started.')
-  return {open,focus:()=>world.focus(),visible(value){editorVisible=value;pin()},art(next){
+  return {open,focus:()=>world.focus(),visible(value){
+    editorVisible=value;pin()
+    if(value&&enableTrails){
+      if(derivedProject!==previewProject())world.update(equipment())
+      if(!panel.open)world.focus()
+    }
+  },art(next){
     const jump=JSON.stringify(design.selection)!==JSON.stringify(next.selection)
     design=next
     const target=jump&&selection()

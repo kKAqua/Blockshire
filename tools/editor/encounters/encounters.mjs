@@ -1,7 +1,7 @@
 import {study,decodeMotion,drawPose,timing} from '../../toolbox/pet-motion.mjs?v=1'
 import {rules} from './rules.mjs?v=1'
 const $=id=>document.getElementById(id),bs=window.BS
-const world=$('world'),ctx=world.getContext('2d'),W=965,H=536
+const world=$('world'),ctx=world.getContext('2d'),W=768,H=512
 const areas=['Firefly Forest','Tidal Cavern','Aurora Ruins']
 const code=id=>'M'+String(id).padStart(3,'0')
 const img=async src=>{const node=new Image();node.src=src;await node.decode();return node}
@@ -13,15 +13,15 @@ function art(a){
   if(!cache.has(a.id))cache.set(a.id,study(a.id))
   return cache.get(a.id)
 }
-const defaults={size:100,sx:617,sy:274}
+const defaults={size:100,sx:465,sy:272}
 let config,hero,pet,id=1,region=0,recipe,loaded=false,epoch=0,paused=false,visible=true
 let stage,attempts,elapsed,stageTime,remaining,avatar,visitor,aim,approaching,keys=new Set()
 let atlas,sheet,map,camX,camY,lastFrame
 const clamp=(v,l,h)=>Math.min(h,Math.max(l,v))
 const distance=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y)
 const actor=(x,y,dir)=>({x,y,dir,walking:false,time:0})
-const size=()=>[57,64,76,82,83,65,62,65,82,78,60,70,67,80,88][id-1]*config.size/100
-const layoutKey=()=> 'blockshire:encounters:layout:v1:'+id
+const size=()=>[57,64,76,82,83,65,62,65,82,78,60,70,67,80,88][id-1]*config.size/200
+const layoutKey=()=> 'blockshire:encounters:layout:v2:'+id
 function layout(reset=false){
   config={...defaults}
   if(!reset)try{
@@ -83,7 +83,7 @@ async function select(next,keep=false){
     const u=new URL(location.href);u.searchParams.set('asset',key(id));history.replaceState(null,'',u)
     if(parent!==window)parent.postMessage({type:'blockshire:encounter:selected',asset:key(id)},location.origin)
     const slug=areas[region].toLowerCase().replace(' ','-')
-    const assets=await Promise.all([img('../art/encounters/'+slug+'.webp'),img(hero.sheet),decodeMotion(art(pet))])
+    const assets=await Promise.all([img('../art/encounters/'+slug+'.png'),img(hero.sheet),decodeMotion(art(pet))])
     if(n!==epoch)return
     ;[map,sheet,atlas]=assets
     loaded=true;restart()
@@ -95,9 +95,11 @@ async function select(next,keep=false){
 }
 function restart(){
   elapsed=0;attempts=0;remaining=$('result').value==='timeout'?5:recipe.ticks*2
-  avatar=actor(385,331,'right')
-  visitor=actor(config.sx,config.sy,'front')
-  camX=455;camY=290;aim=null;approaching=false;keys.clear()
+  avatar=fromDock?actor(361,414,'back'):actor(313,302,'right')
+  const start=inside({x:config.sx,y:config.sy})
+  visitor=actor(start.x,start.y,'front')
+  camX=zoom===1?384:avatar.x;camY=zoom===1?256:Math.min(avatar.y-30,H-H/(2*zoom))
+  aim=fromDock?{x:363,y:333}:null;approaching=false;keys.clear();leaving=false
   change($('result').value==='empty'?'empty':'wild')
   paint()
 }
@@ -145,33 +147,80 @@ $('result').onchange=()=>{
   if(stage==='retry'&&['random','success','fail'].includes($('result').value))return
   restart()
 }
+// Shorelines sampled on the 768 × 512 farm grid.
+const shores=[
+ [[78,246,306],[130,222,375],[221,195,394],[300,174,406],[388,152,395],[505,140,379],[580,157,342],[634,239,275]],
+ [[88,238,317],[158,201,354],[264,163,393],[349,148,398],[476,176,390],[552,193,361],[611,199,329],[654,235,257]],
+ [[106,269,320],[148,204,361],[234,153,382],[370,157,392],[520,163,383],[635,174,353],[696,233,304]]
+]
 function inside(p){
-  const dx=p.x-482,dy=p.y-297
-  const r=Math.max(1,Math.hypot(dx/352,dy/133))
-  return {x:482+dx/r,y:297+dy/r}
+  if(p.y>=387&&p.x>=331&&p.x<=389)return {x:p.x,y:Math.min(475,p.y)}
+  const profile=shores[region],x=clamp(p.x,profile[0][0],profile.at(-1)[0])
+  const i=profile.findIndex((k,i)=>i>0&&k[0]>=x),a=profile[i-1],b=profile[i],t=(x-a[0])/(b[0]-a[0])
+  return {x,y:clamp(p.y,a[1]+t*(b[1]-a[1]),a[2]+t*(b[2]-a[2]))}
 }
-const zoom=1.18
+let zoom=1,fromDock=false,leaving=false,overRoad=false
+function camera(follow){
+  zoom=follow?W/530:1
+  $('camera').textContent=follow?'Full map':'Follow'
+  if(!follow){camX=W/2;camY=H/2}
+  if(loaded)paint()
+}
+$('camera').onclick=()=>camera(zoom===1)
+function leave(){
+  if(leaving)return
+  leaving=true;keys.clear();aim=null
+  if(parent!==window)parent.postMessage({type:'blockshire:encounter:return',region},location.origin)
+  else location.assign('../?version=004&scene=farm-'+region+'-0')
+}
+$('farm').onclick=leave
+function ground(e){
+  const r=world.getBoundingClientRect()
+  return {x:camX+((e.clientX-r.left)*W/r.width-W/2)/zoom,y:camY+((e.clientY-r.top)*H/r.height-H/2)/zoom}
+}
+const atExit=p=>p.x>313&&p.x<414&&p.y>404
+world.onpointermove=e=>{
+  const p=ground(e),road=atExit(p)
+  const onPet=loaded&&['wild','retry'].includes(stage)&&distance(p,{x:visitor.x,y:visitor.y-size()*.34})<size()*.58
+  world.title=road?'Farm':onPet?pet.name:''
+  world.style.cursor=road||onPet?'pointer':'crosshair'
+  if(road!==overRoad){overRoad=road;if(loaded)paint()}
+}
+world.onpointerleave=()=>{overRoad=false;if(loaded)paint()}
 world.onpointerdown=e=>{
-  if(!loaded||e.button!==0||stage==='feeding')return
+  if(!loaded||leaving||e.button!==0||stage==='feeding')return
   world.focus({preventScroll:true})
-  const rect=world.getBoundingClientRect()
-  const p={x:camX+((e.clientX-rect.left)*W/rect.width-W/2)/zoom,y:camY+((e.clientY-rect.top)*H/rect.height-H/2)/zoom}
+  const p=ground(e)
   if(paused)toggle()
+  if(atExit(p)){cancel();aim={x:360,y:460};return}
   if(['wild','retry'].includes(stage)&&distance(p,{x:visitor.x,y:visitor.y-size()*.34})<size()*.52)return approach()
   cancel();aim=inside(p)
 }
 const keyMap={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowDown:[0,1],ArrowUp:[0,-1],a:[-1,0],d:[1,0],w:[0,-1],s:[0,1]}
 addEventListener('keydown',e=>{
-  if(!loaded||paused||e.altKey||e.ctrlKey||e.metaKey||['INPUT','SELECT','BUTTON','SUMMARY'].includes(e.target.tagName))return
+  if(!loaded||leaving||paused||e.altKey||e.ctrlKey||e.metaKey||['INPUT','SELECT','BUTTON','SUMMARY'].includes(e.target.tagName))return
   const k=e.key.length===1?e.key.toLowerCase():e.key
   if(!Object.hasOwn(keyMap,k))return
   e.preventDefault();cancel();keys.add(k);aim=null
 })
 addEventListener('keyup',e=>keys.delete(e.key.length===1?e.key.toLowerCase():e.key))
 addEventListener('blur',()=>keys.clear())
-addEventListener('message',e=>{
-  if(e.origin!==location.origin||e.source!==parent||e.data?.type!=='blockshire:encounter:visible')return
+let readyToTravel
+const mounted=new Promise(resolve=>{readyToTravel=resolve})
+addEventListener('message',async e=>{
+  if(e.origin!==location.origin||e.source!==parent)return
+  if(e.data?.type==='blockshire:encounter:arrive'){
+    await mounted
+    const {region:r,hero:h}=e.data
+    if(!Number.isInteger(r)||r<0||r>2||!Number.isInteger(h)||h<0||h>12)return
+    fromDock=true;$('hero').value=String(h);$('result').value='success';camera(true)
+    select(r*5+1)
+    world.focus({preventScroll:true})
+    return
+  }
+  if(e.data?.type!=='blockshire:encounter:visible')return
   visible=!!e.data.visible;keys.clear()
+  if(visible&&loaded&&leaving){fromDock=false;restart()}
 })
 function look(a,dx,dy){
   if(Math.abs(dx)+Math.abs(dy)>.1)a.dir=Math.abs(dx)>Math.abs(dy)?dx>0?'right':'left':dy>0?'front':'back'
@@ -194,7 +243,7 @@ function update(dt){
   }
   if(stage!=='feeding'){
     if(approaching){
-      if(move(avatar,visitor,155,dt,65)){
+      if(move(avatar,visitor,104,dt,37)){
         approaching=false;look(avatar,visitor.x-avatar.x,visitor.y-avatar.y)
         look(visitor,avatar.x-visitor.x,avatar.y-visitor.y)
         attempts++;change('feeding')
@@ -202,14 +251,18 @@ function update(dt){
     }else if(keys.size){
       let dx=0,dy=0
       for(const k of keys){dx+=keyMap[k][0];dy+=keyMap[k][1]}
-      move(avatar,{x:avatar.x+dx*25,y:avatar.y+dy*25},160,dt)
-    }else if(aim&&move(avatar,aim,160,dt))aim=null
+      move(avatar,{x:avatar.x+dx*25,y:avatar.y+dy*25},110,dt)
+    }else if(aim){
+      const goal=aim.y>403&&(avatar.y<380||avatar.x<331||avatar.x>389)?{x:360,y:385}:aim
+      if(move(avatar,goal,110,dt)&&goal===aim)aim=null
+    }
+    if(avatar.y>446&&!leaving){leave();return}
   }
-  if(stage==='wild'&&!$('position').open){
+  if(stage==='wild'&&!$('position').open&&!leaving){
     const phase=stageTime%12
     if(phase>1.6&&phase<4.5)move(visitor,inside({x:config.sx-88,y:config.sy+20}),48,dt)
     if(phase>4.5&&phase<6)visitor.dir='front'
-    if(phase>=6&&phase<10)move(visitor,{x:config.sx,y:config.sy},46,dt)
+    if(phase>=6&&phase<10)move(visitor,inside({x:config.sx,y:config.sy}),46,dt)
     if(phase>=10)visitor.dir='front'
   }
   if(stage==='feeding'&&stageTime>1.1){
@@ -217,17 +270,17 @@ function update(dt){
     change(win?'tamed':attempts>=3?'fled':'retry')
   }
   if(stage==='follow'){
-    if(distance(visitor,avatar)>66)move(visitor,avatar,187,dt,55)
+    if(distance(visitor,avatar)>38)move(visitor,avatar,129,dt,30)
     else if(!avatar.walking)visitor.dir='front'
   }
-  const blend=1-Math.exp(-dt*5)
-  camX+=(clamp(avatar.x,W/(2*zoom),W-W/(2*zoom))-camX)*blend
-  camY+=(clamp(avatar.y,H/(2*zoom),H-H/(2*zoom))-camY)*blend
+  const blend=1-Math.exp(-dt*9.5)
+  camX+=(clamp(avatar.x-.012*W/zoom,W/(2*zoom),W-W/(2*zoom))-camX)*blend
+  camY+=(clamp(avatar.y-.087*H/zoom,H/(2*zoom),H-H/(2*zoom))-camY)*blend
   for(const a of [avatar,visitor]){if(a.walking!==a.prev)a.time=0;a.prev=a.walking;a.time+=dt*1000}
 }
 function paint(){
   ctx.imageSmoothingEnabled=false
-  ctx.setTransform(zoom,0,0,zoom,Math.round(W/2-camX*zoom),Math.round(H/2-camY*zoom))
+  ctx.setTransform(2*zoom,0,0,2*zoom,Math.round(W-2*camX*zoom),Math.round(H-2*camY*zoom))
   ctx.drawImage(map,0,0,W,H)
   const t=elapsed
   for(let i=0;i<37;i++){
@@ -238,6 +291,10 @@ function paint(){
     ctx.fillRect(Math.round(x),Math.round(y),i%3+1,i%3+1)
   }
   ctx.globalAlpha=1
+  if(overRoad){
+    ctx.fillStyle='#241e30ee';ctx.fillRect(338,415,47,21)
+    ctx.font='14px Pixel,monospace';ctx.fillStyle='#ffe4a4';ctx.fillText('Farm',344,430)
+  }
   if(aim){
     ctx.strokeStyle='#ffeaae';ctx.lineWidth=2;ctx.beginPath()
     ctx.ellipse(aim.x,aim.y,9,4,0,0,Math.PI*2);ctx.stroke()
@@ -246,11 +303,11 @@ function paint(){
   for(const a of (visiblePet?[avatar,visitor]:[avatar]).sort((a,b)=>a.y-b.y)){
     const player=a===avatar,action=a.walking?'walk':'idle',x=Math.round(a.x),y=Math.round(a.y)
     ctx.fillStyle='#1b193958'
-    ctx.beginPath();ctx.ellipse(x,y,player?20:size()*.29,6,0,0,Math.PI*2);ctx.fill()
+    ctx.beginPath();ctx.ellipse(x,y,player?10:size()*.29,3,0,0,Math.PI*2);ctx.fill()
     if(player){
       const clip=hero.motion.clips[a.dir+'-'+action]
       const [sx,sy]=clip.stops.find(k=>a.time%clip.length<k[2])||clip.stops[0]
-      ctx.drawImage(sheet,sx,sy,32,42,x-32,y-80,64,84)
+      ctx.drawImage(sheet,sx,sy,32,42,x-16,y-40,32,42)
     }else{
       const s=Math.round(size()),side=['left','right'].includes(a.dir)
       const frame=Math.floor(a.time/timing[action])%8
@@ -277,7 +334,7 @@ function paint(){
 function loop(now){
   const dt=Math.min(.05,(now-(lastFrame||now))/1000)
   lastFrame=now
-  if(loaded&&!paused&&visible&&!document.hidden){update(dt);paint()}
+  if(loaded&&!leaving&&!paused&&visible&&!document.hidden){update(dt);paint()}
   requestAnimationFrame(loop)
 }
 await bs.ready
@@ -295,6 +352,7 @@ bs.on(e=>{
   else if(e.key.startsWith('Wildlife/'))pickers()
   else if(e.key.startsWith('Farm/'))conditions()
 })
+readyToTravel()
 const initial=bs.get(bs.selected)
 select(initial?.collection==='Wildlife'?initial.id:1)
 requestAnimationFrame(loop)

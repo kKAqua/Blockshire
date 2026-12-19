@@ -1,3 +1,4 @@
+import {installDock} from './dock.mjs?v=2'
 const el = id => document.getElementById(id)
 const tabs = [...document.querySelectorAll('[role=tab]')]
 const url = new URL(location.href)
@@ -17,7 +18,21 @@ const views = new Map(tabs.map(tab => [tab.dataset.view, {
 }]))
 const play = views.get('play')
 const review = views.get('review')
-let active, saveState = ''
+let active, saveState = '', trip=null, pending=null
+function arrival(){
+  const view=views.get('encounters')
+  if(!pending||!view.ready||active!=='encounters')return
+  view.frame.contentWindow.postMessage({type:'blockshire:encounter:arrive',...pending},location.origin)
+  pending=null
+}
+function enter(origin,region,hero,house){
+  if(active!==origin||![0,1,2].includes(region)||!Number.isInteger(hero)||hero<0||hero>12)return
+  trip={origin,region,hero,house}
+  pending=trip
+  url.searchParams.set('asset','Wildlife/1/'+(region*5+1))
+  openView('encounters')
+  arrival()
+}
 for (const img of document.images) img.src = document.querySelector('link[rel=icon]').href
 
 function render() {
@@ -76,11 +91,11 @@ async function mount(name, view) {
       if (!project || !/^[a-f0-9]{16}$/.test(release.build)) throw Error('Invalid release')
       const query = new URLSearchParams({v: release.build})
       for (const key of ['asset', 'scene', 'project']) {
-        if (url.searchParams.has(key)) query.set(key, url.searchParams.get(key))
+        if (url.searchParams.has(key) && !(key==='asset' && url.searchParams.get(key).startsWith('Wildlife/'))) query.set(key, url.searchParams.get(key))
       }
       frame.src = './app.html?' + query
     } else if (name === 'encounters') {
-      const params = new URLSearchParams({v:'1'})
+      const params = new URLSearchParams({v:'2'})
       const asset = url.searchParams.get('asset')
       if (/^Wildlife\/1\/([1-9]|1[0-5])$/.test(asset)) params.set('asset', asset)
       frame.src = './encounters/?'+params
@@ -99,6 +114,7 @@ async function mount(name, view) {
       const id = JSON.parse(doc.getElementById('seed').textContent).id
       if (id !== project || !doc.getElementById('editor')) throw Error('Release mismatch')
       watchSave(doc.getElementById('state'))
+      installDock(frame,enter,()=>active==='design')
     } else if (!doc?.body || doc.title.startsWith('Page not found')) {
       throw Error('View unavailable')
     }
@@ -111,7 +127,7 @@ async function mount(name, view) {
   }
   view.loading = false
   render()
-  if (name === 'encounters') notify(active === 'play' && !document.hidden)
+  if (name === 'encounters') { notify(active === 'play' && !document.hidden);arrival() }
   if (name === 'play') notify(active === name && !document.hidden, true)
   if (view.ready && active === name) frame.contentWindow.dispatchEvent(new Event('resize'))
 }
@@ -132,6 +148,8 @@ function openView(name) {
   const view = views.get(name)
   if (view.ready) {
     view.frame.contentWindow.dispatchEvent(new Event('resize'))
+    if (name==='encounters')arrival()
+    if (name==='design'||name==='play') view.frame.contentDocument.querySelector('#host iframe, #world iframe')?.contentWindow?.focus()
     if (name === 'review') view.frame.contentDocument.getElementById('refresh')?.click()
   } else if (!view.loading) void mount(name, view)
 }
@@ -153,7 +171,35 @@ document.addEventListener('visibilitychange', () => notify(active === 'play' && 
 window.addEventListener('pagehide', () => notify(false))
 window.addEventListener('pageshow', () => notify(active === 'play' && !document.hidden))
 addEventListener('message', event=>{
-  if(event.origin!==location.origin || event.source!==views.get('encounters').frame?.contentWindow || event.data?.type!=='blockshire:encounter:selected')return
+  if(event.origin!==location.origin)return
+  const m=event.data
+  if(candidate&&play.frame&&event.source===play.frame.contentWindow&&m?.type==='blockshire:encounter:open'){
+    enter('play',m.region,m.hero,m.house)
+    return
+  }
+  if(event.source!==views.get('encounters').frame?.contentWindow)return
+  if(m?.type==='blockshire:encounter:return'&&active==='encounters'){
+    const region=m.region
+    if(![0,1,2].includes(region))return
+    if(trip){
+      const home=trip.origin
+      url.searchParams.delete('asset')
+      if(home==='design')url.searchParams.set('scene','farm-'+trip.region+'-'+(trip.house||0))
+      trip=null
+      openView(home)
+    }else{
+      const dest=new URL(location.href)
+      dest.searchParams.delete('view');dest.searchParams.delete('asset')
+      dest.searchParams.set('scene','farm-'+region+'-0')
+      if(views.get('design').ready){
+        const a=views.get('design').frame.contentWindow.BS_SCENE?.scene
+        if(a?.id)dest.searchParams.set('scene',a.id)
+      }
+      url.href=dest.href;openView('design')
+    }
+    return
+  }
+  if(m?.type!=='blockshire:encounter:selected')return
   if(active!=='encounters'||!/^Wildlife\/1\/([1-9]|1[0-5])$/.test(event.data.asset))return
   url.searchParams.set('asset',event.data.asset)
   history.replaceState(history.state,'',url)
