@@ -1,18 +1,30 @@
 // Blockshire test rounds. Run from contracts/ver-003/. The browser wallet shares the deployment executor.
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { hexlify, parseEther, randomBytes } from 'ethers'
-import { deploymentCode, checkDeploymentTag, checkReleaseInterface, chains, files, genesisInput, check, network, deployContracts, verifyLive, roundSpeed, fundingPlan } from './deploy-core.mjs'
+import { deploymentCode, checkDeploymentTag, checkReleaseInterface, chains, files, publicCreations, genesisInput, check, network, deployContracts, verifyLive, roundSpeed, fundingPlan } from './deploy-core.mjs'
 export { chains, network }
-export function catalog(local) {
+// Keep the logical address order stable. It is part of the release digest.
+// Direct creations use the same source and symbol as the browser kit.
+const aliases = {
+  Farm: 'Inventory', Items: 'Inventory', Houses: 'PropertyCollection', Farms: 'PropertyCollection',
+  MockUSDC: 'TestDollar', MockUSDT: 'TestDollar'
+}
+export const artifactPath = (source, symbol) => join('out', basename(source), symbol + '.json')
+export function artifactPaths(local = false) {
   const names = { ...files, Wrapper: local ? 'LocalWrapper' : 'IVRFV2PlusWrapper' }
   return Object.fromEntries(Object.entries(names).map(([name, file]) => {
-    const symbol = name === 'RoundFactory' ? 'LaunchFactory' : name === 'Marketplace' ? 'LaunchMarket' :
-      ['Farm','Items'].includes(name) ? 'Inventory' : name.endsWith('Vault') ? 'RecipeVault' : ['Houses', 'Farms'].includes(name) ? 'PropertyCollection' :
-      name === 'Wrapper' || name.startsWith('Mock') ? file : name
-    return [name, json(join('out', file + '.sol', symbol + '.json'))]
+    const direct = publicCreations[name]
+    const source = direct?.[0] ?? file + '.sol'
+    check(basename(source) === file + '.sol', 'Deployment source mismatch for ' + name)
+    const symbol = direct?.[1] ?? aliases[name] ??
+      (name.endsWith('Vault') ? 'RecipeVault' : name === 'Wrapper' ? file : name)
+    return [name, artifactPath(source, symbol)]
   }))
+}
+export function catalog(local) {
+  return Object.fromEntries(Object.entries(artifactPaths(local)).map(([name, path]) => [name, json(path)]))
 }
 export const json = path => JSON.parse(readFileSync(path, 'utf8'))
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')

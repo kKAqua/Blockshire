@@ -4,10 +4,10 @@ import {clockLabels,readClock} from './clock.mjs'
 import {title} from './title.mjs?v=market2'
 import {discover} from './connect.mjs'
 import {activity,renderJournal} from './journal.mjs?v=harvest2'
-import {resources,connect,practiceOnly} from './session.mjs?v=003rc5'
+import {resources,connect,practiceOnly,editorMode} from './session.mjs?v=003rc5'
 import {capability} from './batch.mjs?v=003rc5'
-import {publishedDesign,watchDesign} from './design.mjs?v=003rc5'
-import {renderDraw} from './draw/index.mjs?v=003rc5'
+import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=editor7'
+import {renderDraw} from './draw/index.mjs?v=editor7'
 import {weatherIcon} from './forecast.mjs?v=studio3'
 import {mountWorld} from './world/index.mjs?v=003rc5'
 import {node,button,units,heading,renderPanel} from './panels.mjs?v=harvest2'
@@ -21,7 +21,14 @@ const seasons=['Spring','Summer','Autumn','Winter']
 const playText=$('play').querySelector('span')
 const panel=$('panel')
 const review=$('review')
-let packs=false,lesson
+let packs=false,lesson,editorVisible=true
+if(editorMode)window.addEventListener('message',e=>{
+  if(e.origin!==location.origin||e.source!==parent||parent===window)return
+  if(e.data?.type==='blockshire:editor:visibility'&&typeof e.data.visible==='boolean'){
+    editorVisible=e.data.visible
+    lesson?.visible(editorVisible)
+  }
+})
 let entries=[],assets,design,session,world,dispose,dialog,connecting=false,submitting=false,revision=0
 let sceneKind,toastTimer,refreshing,clockBusy=false,waiting=0,lastClock=0,selectedWallet
 function toast(text){
@@ -276,6 +283,7 @@ function journalBadge(stats){
   link.title='Farm journal · '+stats.open+(stats.open===1?' plot':' plots')+' · '+stats.built+(stats.built===1?' pen':' pens')
 }
 function menuArt(){
+  if(editorMode)playText.textContent=['draw','entry'].includes(design.selection.scene)?'Genesis Draw':'Play scene'
   for(const el of document.querySelectorAll('img[data-art]')){
     const pic=design.rows.find(r=>Number(r.id)===Number(el.dataset.art))
     if(pic?.image)el.src=pic.image
@@ -286,10 +294,16 @@ async function enterPractice(){
   connecting=true
   $('play').disabled=true
   try{
-    const {startPractice}=await import('./training.mjs?v=harvest2')
-    lesson=startPractice({design,sheet,close,toast,journalBadge,
-      back:fn=>{dialog={onBack:fn}},
-      leave:()=>{lesson=null;close();$('play').focus()}})
+    const {startPractice}=await import('./training.mjs?v=editor7')
+    const leave=()=>{lesson=null;close();$('play').focus()}
+    const enter=selection=>{
+      lesson=startPractice({design:selection?{...design,selection}:design,editorMode,editorVisible,
+        sheet,close,toast,journalBadge,back:fn=>{dialog={onBack:fn}},leave})
+    }
+    if(editorMode&&['draw','entry'].includes(design.selection.scene)){
+      const {startEditorDraw}=await import('./editor-draw.mjs?v=editor7')
+      lesson=startEditorDraw({design,enter,leave,editorVisible})
+    }else enter()
   }catch(e){toast('Could not open the practice farm. Reload the game and try again.')}
   finally{connecting=false;$('play').disabled=false}
 }
@@ -363,9 +377,9 @@ async function boot(){
   $('play').disabled=true
   try{
     assets=await resources()
-    design=publishedDesign(assets.data.rows)
+    design=editorMode?await readDesign(assets.data.rows):publishedDesign(assets.data.rows)
     menuArt()
-    watchDesign(assets.data.rows,next=>{
+    if(editorMode)watchDesign(assets.data.rows,next=>{
       design=next
       menuArt()
       if(lesson){lesson.art(next);return}
@@ -373,8 +387,8 @@ async function boot(){
       if(['album','map','forecast'].includes(dialog?.section)&&panel.open)open(dialog.section,dialog.detail)
     })
     if(practiceOnly){
-      playText.textContent='Practice Farm'
-      $('network').textContent='Local practice · No wallet'
+      if(!editorMode)playText.textContent='Practice Farm'
+      $('network').textContent=editorMode?'Editor · No wallet':'Local practice · No wallet'
       $('play').onclick=enterPractice
     }else{
       playText.textContent='Connect Wallet'

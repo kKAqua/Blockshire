@@ -1,5 +1,7 @@
 # 游戏前端
 
+当前开发基线为 [Ver. 003](ver-003/)。[场景制作](https://kkaqua.github.io/Blockshire/editor/) → [Ver. 003 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play) → [定稿核对](https://kkaqua.github.io/Blockshire/editor/?view=review)。使用[发布说明](ver-003/#editor)核对本机草稿与公开版本，旧版客户端继续分目录维护。
+
 [Ver. 002](https://kkaqua.github.io/Blockshire/ver-002/play/) 使用 [ver-002/game/](ver-002/game/) 的游戏界面。完整构建、测试与设计发布流程见 [Ver. 002 开发说明](ver-002/README.md)。
 
 [Ver. 001 原入口](https://kkaqua.github.io/Blockshire/) 和 [web/](web/) 保留旧版连接配置及独立场景。下表仅介绍这些独立页面。

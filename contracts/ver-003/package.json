@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "build": "forge build",
+    "check:contracts": "node scripts/check-contracts.mjs",
     "test": "forge test -vv",
     "demo": "forge script script/GenesisDemo.s.sol:GenesisDemo -vvv",
     "demo:mythic": "forge test --match-test testGaiaDragonFromTwoThousandHarvestsToVoidBoost -vv",

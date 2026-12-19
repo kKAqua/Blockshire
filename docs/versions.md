@@ -8,6 +8,8 @@
 
 ## Ver. 003
 
+[定稿与发布](../frontend/ver-003/#editor) · [合约模块](../contracts/ver-003/src/) · [部署记录校验](../contracts/ver-003/scripts/IMPORT.md)
+
 [打开练习农场](https://kkaqua.github.io/Blockshire/ver-003/player.html) · [进入 Ver. 002 链上游戏](https://kkaqua.github.io/Blockshire/ver-002/player.html)。练习农场只使用临时数据，不连接钱包。两个版本分目录发布。
 
 [Ver. 003 RC5](ver-003/) 是独立测试候选版。[农牧测算](ver-003/ECONOMY.zh-CN.md) · [合约与复测](../contracts/ver-003/) · [前端](../frontend/ver-003/) · [素材](../nft/ver-003/)。本版尚未登记链上部署记录。RC5 统一 NFT 管理，开放链上经济、生产、照料和天气设置。不同版本的部署记录不能混用。

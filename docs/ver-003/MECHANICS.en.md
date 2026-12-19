@@ -4,6 +4,20 @@
 
 This Base Sepolia candidate starts a separate game. Earlier deployments retain their assets, orders and progress. A player can keep playing Ver. 002 while the new world is being prepared.
 
+<a id="release"></a>
+## Playtest and release
+
+[Ver. 003](https://kkaqua.github.io/Blockshire/ver-003/player.html) currently offers a local lesson with tools, wheat, expansion and chickens. It resets on exit, uses no Genesis supply and gives no on-chain rewards. Wallet play opens after verification of the Base Sepolia deployment. [Ver. 002](https://kkaqua.github.io/Blockshire/ver-002/play/) keeps its contracts, progress and 1× clock.
+
+| Area | Ver. 003 RC5 |
+| --- | --- |
+| Time | At the initial 10× rate, each second of block time advances five ticks. A 900-tick day takes about three minutes. Later settings come from the contract. |
+| Deployment | The [wallet kit](https://kkaqua.github.io/Blockshire/ver-003/deploy/) has 18 steps. Accounts with atomic batches enabled can combine these into 12 requests. Randomness and transaction fees have separate budgets. |
+| Acceptance | Verify 37 addresses, 18 receipts and the ABI before testing activation, draws, equipment, claims and production as an ordinary player. Owner draws also consume limited test inventory. |
+| Design | Save in [Editor](https://kkaqua.github.io/Blockshire/editor/), playtest the same client, [review changes](https://kkaqua.github.io/Blockshire/editor/?view=review) and publish the approved build. Local drafts cannot change the public game or contract rules. |
+
+[Contract map](../../contracts/ver-003/src/) · [Deployment recovery](../../contracts/ver-003/ROUNDS.md#english) · [Binding](../../contracts/ver-003/scripts/IMPORT.md) · [Client release](../../frontend/ver-003/#editor)
+
 ## Start a farm
 
 By default, activation grants 1,000 SEED once. Draw and equip a character, a house and a farm. A normal wallet gets one draw per category. The current contract owner can request more real draws after settlement, using the same remaining stock and cooldown. Direct administrative mints and random draws share caps. Characters have 13 unique designs. Houses are limited to 8 cabins, 4 villas and 1 treehouse. Farms are limited to 5 plains, 4 coast and 4 highlands.

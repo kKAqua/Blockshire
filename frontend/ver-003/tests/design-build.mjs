@@ -1,7 +1,7 @@
-// Run in the repository, with a matching copy of the published Editor + Studio.
-// node tests/design-build.mjs editor/app.html toolbox/catalog.js [BlockShire-Scenes.json]
-// node tests/design-build.mjs --patch BlockShire-Scenes.json
-// Review the generated diff before publishing. No imported file is executed.
+// Verified Editor → game handoff. Read JSON as data, never execute imported scripts.
+import {createHash} from 'node:crypto'
+import assert from 'node:assert/strict'
+import {verifyReview} from '../game/design/review.mjs'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {resolve} from 'node:path'
@@ -45,18 +45,48 @@ function build(editor,studio){
       traits:metadata.attributes.filter(t=>allowed.has(t.trait_type)).map(t=>[t.trait_type,t.value]),
       ...(metadata.components?{components:metadata.components}:{})}
   })
+  // Keep existing collection order when the toolbox appends new tool designs.
+  const order=new Map(current.catalog.map((c,i)=>[c.key,i]))
+  catalog.sort((a,b)=>(order.get(a.key)??Infinity)-(order.get(b.key)??Infinity))
   return {snapshot:{cast,paths,previous,latest,project,marketActors,files,catalog},wildlife}
 }
-const [editor,studio,patch]=process.argv.slice(2)
-if(!editor||!studio)throw Error('Pass editor/app.html toolbox/catalog.js [patch.json] or --patch patch.json')
-const {snapshot,wildlife}=editor==='--patch'?{snapshot:structuredClone(current)}:build(resolve(editor),resolve(studio))
-const file=editor==='--patch'?studio:patch
-if(file){
-  if(snapshot.project.id!==current.project.id)throw Error('Rebuild and review the new Editor seed first')
-  const payload=JSON.parse(read(resolve(file)))
-  snapshot.project=cleanProject(payload.format==='blockshire-editor'?payload:applyChanges(snapshot.project,payload))
-}
+const editorFile=new URL('../../../tools/editor/app.html',import.meta.url)
+const releaseFile=new URL('release.json',editorFile)
+const studioFile=new URL('../../../tools/toolbox/catalog.js',import.meta.url)
 const output=new URL('design/published.mjs',root)
-writeFileSync(output,header+JSON.stringify(snapshot)+'\n')
-if(wildlife)writeFileSync(new URL('design/wildlife.mjs',root),cards+JSON.stringify(wildlife)+'\n')
-console.log(fileURLToPath(output),snapshot.project.scenes.length,'scenes',snapshot.catalog.length,'Studio records')
+const wildlifeOutput=new URL('design/wildlife.mjs',root)
+function release(html,id){
+  const bytes=Buffer.from(html)
+  const build=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex').slice(0,16)
+  return {build,project:id}
+}
+const [mode,file,extra]=process.argv.slice(2)
+if(extra||!['--check','--patch','--studio'].includes(mode)||Boolean(file)!==(mode==='--patch'))
+  throw Error('Use --check, --patch reviewed.json or --studio for a reviewed Studio catalog.')
+const {snapshot,wildlife}=build(editorFile,studioFile)
+const html=read(editorFile)
+assert.deepEqual(release(html,snapshot.project.id),JSON.parse(read(releaseFile)),'Editor release mismatch')
+assert.deepEqual(snapshot.project,current.project,'Editor scene differs from published game')
+if(mode==='--studio'){
+  // A reviewed art update can change the cast and catalog, never the scene layout.
+  writeFileSync(output,header+JSON.stringify(snapshot)+'\n')
+  writeFileSync(wildlifeOutput,cards+JSON.stringify(wildlife)+'\n')
+}else{
+  assert.deepEqual(snapshot,current,'Editor / Studio and game snapshot differ')
+  assert.equal(read(wildlifeOutput),cards+JSON.stringify(wildlife)+'\n','Wildlife artwork differs')
+  if(mode==='--patch'){
+    const delta=await verifyReview(current,JSON.parse(read(resolve(file))))
+    const next=cleanProject(applyChanges(current.project,delta))
+    if(JSON.stringify(next)===JSON.stringify(current.project))throw Error('No supported scene changes')
+    // Reopening a release must not silently put a different local draft over this seed.
+    next.id='ver003-'+createHash('sha256').update(JSON.stringify(next)).digest('hex').slice(0,16)
+    const updated=html.replace(/(id="seed">)(.+?)(<\/script>)/,(_,a,b,c)=>
+      a+JSON.stringify(next).replaceAll('<','\\u003c')+c)
+    assert.deepEqual(JSON.parse(updated.match(/id="seed">(.+?)<\/script>/)[1]),next)
+    snapshot.project=next
+    writeFileSync(editorFile,updated)
+    writeFileSync(releaseFile,JSON.stringify(release(updated,next.id))+'\n')
+    writeFileSync(output,header+JSON.stringify(snapshot)+'\n')
+  }
+}
+console.log(fileURLToPath(output),snapshot.project.id,snapshot.project.scenes.length,'scenes',snapshot.catalog.length,'Studio records')

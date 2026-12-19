@@ -6,6 +6,20 @@ Ver. 003 是独立测试世界。旧版角色、货币、物品与游戏进度�
 
 下文均为 RC5 开局默认值。运营期以当前世界的链上规则和生产时锁定的条款为准。
 
+<a id="release"></a>
+## 测试与发布
+
+[Ver. 003 玩家入口](https://kkaqua.github.io/Blockshire/ver-003/player.html)当前开放本机练习。练习可体验领工具、小麦种植、开拓与养鸡，退出后清空。练习不消耗创世名额，模拟收益无法转入链上。钱包版将在 Base Sepolia 部署记录通过核验并绑定后开放。[Ver. 002](https://kkaqua.github.io/Blockshire/ver-002/play/) 仍保留原合约、进度和 1× 时钟。
+
+| 项目 | Ver. 003 RC5 |
+| --- | --- |
+| 时间 | 初始 10×，按区块时间戳每秒推进 5 刻，900 刻约 3 分钟为一天。运营调整以链上参数为准 |
+| 测试部署 | [部署页](https://kkaqua.github.io/Blockshire/ver-003/deploy/)使用 18 个逻辑步骤。支持原子批处理且已启用的钱包可合并为 12 次请求。链上随机数预算与网络手续费分开 |
+| 验收 | 核对 37 个地址、18 项回执与 ABI，再用普通玩家钱包测试激活、抽取、装备、领取和生产。抽卡消耗真实测试库存，管理员也受总量限制 |
+| 界面更新 | [Editor](https://kkaqua.github.io/Blockshire/editor/) 制作和保存，在同版试玩中验证，经[定稿核对](https://kkaqua.github.io/Blockshire/editor/?view=review)后发布。草稿不改变玩家界面或合约规则 |
+
+[合约模块](../../contracts/ver-003/src/) · [部署与恢复](../../contracts/ver-003/ROUNDS.md) · [绑定部署记录](../../contracts/ver-003/scripts/IMPORT.md) · [前端发布流程](../../frontend/ver-003/#editor)
+
 ## 第一次进入
 
 默认使用 1 枚模拟美元激活，获得 1,000 SEED。管理员可调整价格和新手奖励。同一地址只能领取一次激活奖励。普通玩家从角色、房屋、农场各抽一次并装配。管理员可以在上次同类抽取结算后再次真实抽取，使用同一随机流程，受冷却和剩余数量限制。重复抽取不重复发放激活奖励或工具。

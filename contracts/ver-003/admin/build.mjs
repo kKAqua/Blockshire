@@ -119,20 +119,25 @@ function bind(text, marker, value) {
 const digest = name => sha256(readFileSync(join(out, name))).slice(2)
 let session = readFileSync(join(client, 'session.mjs'), 'utf8')
 session = bind(session, '__DATA_SHA256__', digest('data.json'))
-session = bind(session, '__MANIFEST_SHA256__', hasRound ? digest('manifest.json') : launch)
 cpSync(client, join(out, 'play'), {
   recursive: true,
   filter: path => !['build.mjs','test.mjs','player.js'].some(name => path.endsWith(join('world',name))),
 })
-write('play/session.mjs', session)
-// A browser that played the lesson must request the new session module when
-// this directory is promoted to a wallet build or gets a new deployment.
-if (hasRound) {
-  const script = bind(readFileSync(join(client,'game.mjs'),'utf8'),
-    './session.mjs?v=003rc5', './session.mjs?v='+digest('play/session.mjs').slice(0,16))
-  write('play/game.mjs', script)
-  const html = readFileSync(join(client,'index.html'),'utf8')
-  write('play/index.html', bind(html, './game.mjs?v=harvest2', './game.mjs?v='+digest('play/game.mjs').slice(0,16)))
+// Editor has a separate entry even on a live release. A draft can never
+// replace the published project in the wallet build or change its addresses.
+const source = readFileSync(join(client, 'game.mjs'), 'utf8')
+const html = readFileSync(join(client, 'index.html'), 'utf8')
+for (const editor of [false, true]) {
+  const prefix = editor ? 'editor-' : ''
+  const pin = editor ? 'editor' : hasRound ? digest('manifest.json') : launch
+  const target = prefix + 'session.mjs'
+  const game = prefix + 'game.mjs'
+  write('play/' + target, bind(session, '__MANIFEST_SHA256__', pin))
+  write('play/' + game, bind(source, './session.mjs?v=003rc5',
+    './' + target + '?v=' + digest('play/' + target).slice(0,16)))
+  const page = editor ? html.replace('Base Sepolia · Testnet','Editor · No wallet') : html
+  write('play/' + (editor ? 'editor' : 'index') + '.html',
+    bind(page, './game.mjs?v=editor7', './' + game + '?v=' + digest('play/' + game).slice(0,16)))
 }
 write('player.html', bind(readFileSync('admin/player.html', 'utf8'), '__PLAYER_MODE__', launch))
 console.log(out)

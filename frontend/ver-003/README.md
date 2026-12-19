@@ -36,7 +36,7 @@
 | [game/expansion.mjs](game/expansion.mjs) | 查询解锁顺序、SEED 报价和工具耐久，并在钱包确认前复核 |
 | [game/field.mjs](game/field.mjs) · [game/ranch.mjs](game/ranch.mjs) | 农田、水井、牧场和营地 |
 | [game/errands.mjs](game/errands.mjs) · [game/market.mjs](game/market.mjs) | NPC、委托、工具、合成、官方商店与玩家挂单 |
-| [game/design.mjs](game/design.mjs) · [game/design/](game/design/) | 已发布场景、定稿素材和同浏览器更新 |
+| [game/design.mjs](game/design.mjs) · [game/design/](game/design/) | 定稿快照和 Editor 专用的本机设计读取 |
 
 默认采用 10× 游戏时间，约 3 分钟为一天。时间、天气、材料、任务和经营结果读取自合约。随行宠物的展示选择和拆包动画记录保存在本机。场景只能发出受限交互事件，不能访问钱包或提供交易参数。
 
@@ -97,10 +97,22 @@ node admin/build.mjs ../../dist/ver-003-rc5
 
 [构建脚本](../../contracts/ver-003/admin/build.mjs)读取 `deployments/84532/ver-003-rc5/` 中的部署记录。未取得该版本的部署记录时，使用干净的输出目录，生成后台和练习客户端。练习版只校验资源摘要，绝不读取旧钱包进度。游戏模式由构建决定，网址参数和连接失败均不能改变模式。正式构建时校验新 ABI 并自动写入部署记录、客户端数据的 SHA-256。场景重建默认使用仓库内共用的 Editor 场景引擎源码。游戏依赖同站根目录的 `editor/art/`、`toolbox/studio/`、`art/` 和 `public/`。把构建结果叠加到保留这些资源的 Pages 站点中。保留根目录游戏、运营台和部署记录。独立渲染测试需要可解析的 `@napi-rs/canvas`，在仓库根目录运行 `node frontend/ver-003/game/world/test.mjs tools/editor/art`。
 
-## 同步场景和定稿
+<a id="editor"></a>
+## 从 Editor 到公开游戏
 
-同一浏览器、同一站点可读取 Editor 已保存的场景和 NFT Studio 的定稿。其他设备使用发布快照。钱包交易只使用合约读取结果。编辑器中的图层、图片和显示属性不会改写合约配置。
+[场景制作](https://kkaqua.github.io/Blockshire/editor/) → [Ver. 003 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play) → [定稿核对](https://kkaqua.github.io/Blockshire/editor/?view=review)
 
-1. 在工具箱打开[发布核对](../../tools/toolbox/publish/)，检查相对线上版本的变化。导出的 JSON 包含场景差异和定稿清单。新图片及新定稿需先更新相应的素材和目录。
-2. 使用 `node frontend/ver-003/tests/design-build.mjs --patch BlockShire-Scenes.json` 应用已审阅的场景变更。从工具源码完整构建时运行 `node frontend/ver-003/tests/design-build.mjs tools/editor/app.html tools/toolbox/catalog.js frontend/ver-003/tests/design-scenes.json`。
-3. 复查生成文件，更新受影响的资源版本参数，运行测试，核对桌面与移动视图。将 [工具核对页](../../tools/toolbox/publish/) 部署到 `toolbox/publish/`，与游戏一同发布。跨浏览器重新检查图鉴和交互点。
+1. 在场景制作中选择场景、角色和房屋，保存本机项目。保留的旧项目可从文件菜单打开副本。Ver. 003 使用独立项目编号，不自动套用 Ver. 002 的本机草稿。
+2. 用同站点、同一浏览器的试玩页检查画面、移动和交互。它共享当前游戏代码，读取本机保存的场景和 Studio 定稿，无需连接钱包。切换页签可保留编辑现场，离开试玩时暂停农牧计时。选择抽卡或入场场景并保存，点击 **Genesis Draw** 可按选定的角色、房屋与农场演练拆包和装备，不占用库存。场景内的快速预览用于美术检查。
+3. 核对差异，确认已试玩后导出 `BlockShire-Ver003-Scenes.json`。导出前重读草稿。差异摘要用于检测版本错配，并不验证审阅者的身份。新增图片和 Studio 定稿另行交付，缺少配套素材时停止导入。先复核素材与目录，运行 `node frontend/ver-003/tests/design-build.mjs --studio` 同步已复核的 Studio 内容，再基于新快照核对场景。
+4. 在仓库根目录应用定稿，检查场景、图层、链接和版本差异。脚本同时更新游戏快照、Editor 种子和版本文件。菜单、HUD、交互代码等改动同样先在 Editor 试玩验证，定稿后一起构建。
+
+```sh
+node frontend/ver-003/tests/design-build.mjs --patch BlockShire-Ver003-Scenes.json
+node frontend/ver-003/tests/design-build.mjs --check
+node --test frontend/ver-003/tests/*.test.mjs
+```
+
+5. 复查资源版本和桌面、手机布局，按上方步骤构建。将 `tools/editor/`、`tools/toolbox/` 和当前客户端分别同步到同一站点的 `editor/`、`toolbox/` 与 `ver-003/`。保留旧版目录。用干净浏览器和有本机草稿的浏览器复测公开游戏，两者应使用相同定稿。
+
+公开练习和钱包入口使用构建时固定的发布快照。只有 `play/editor.html` 使用独立的本地练习会话。玩家访问参数不能打开草稿读取或改变链上地址。部署确认后按[公开记录导入说明](../../contracts/ver-003/scripts/IMPORT.md)校验和绑定。本机练习数据不随部署迁移。

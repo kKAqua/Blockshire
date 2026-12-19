@@ -1,6 +1,6 @@
 # BlockShire Admin · Ver. 003 RC5 独立管理后台
 
-[中文白皮书](https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#admin-dashboard) · [English guide](#english) · [轮次与签名包](../ROUNDS.md) · [动态天赋](../../ver-002/TALENTS.md) · [世代与商城](../../ver-002/GENERATIONS.md)
+[中文白皮书](../../../docs/ver-003/README.md#balance) · [English guide](#english) · [部署与恢复](../ROUNDS.md) · [导入公开记录](../scripts/IMPORT.md) · [动态天赋](../TALENTS.md) · [世代与商城](../GENERATIONS.md)
 
 后台是独立静态站点。打开页面默认进入沙盒，使用 95 款 Genesis 配置和演示余额。刷新后未保存的修改会丢失。选择「Genesis 配置 → 保存到部署页」可单独保存本机的 Ver. 003 RC5 方案，在部署页载入后需再次核对摘要。已部署游戏继续直接运行在链上，关闭后台不会中断游戏。
 
@@ -15,12 +15,13 @@ Ver. 003 使用独立的合约地址、部署记录和站点目录。Ver. 002 �
 
 ### 构建公开测试入口
 
-从仓库根目录运行，需安装 Foundry 和 Node.js。
+从仓库根目录运行，需安装 Foundry 和 Node.js 22.13+。
 
 ```sh
 cd contracts/ver-003
 npm ci --ignore-scripts
 npm run admin:build
+npm run check:contracts
 node scripts/public-kit.mjs deployments/admin/deploy
 ```
 
@@ -35,7 +36,7 @@ node scripts/public-kit.mjs deployments/admin/deploy
 - 工具箱的定稿图片可复用。Ver. 003 RC5 的本地草稿和完成部署记录分别保存于 `blockshire:ver-003-rc5:draft:v1` 和 `blockshire:ver-003-rc5:completed:v1`。载入草稿优先读取本地摘要，缺失时仅检查工具箱的 `admin:ver-003-rc5`。RC1、RC2、RC3 和 RC4 数据独立保留。尚未保存对应草稿时可用 JSON 导入。「导出建议配置」下载完整预设。「Genesis 配置 → 导出配置」保存当前部署草稿。天赋管理里的单项操作仅修改当前沙盒或选定轮次，不覆盖部署草稿。
 - 将 BLOCKSHIRE_GENESIS 指向 config/genesis.dashboard.json 即可把整套建议值用于新轮次。已部署的轮次始终使用各自链上的配置。公开铸造、商城报价、回购开关、发行额度和合法来源没有因加载预设而改变。
 
-「Genesis 配置」中可为 34 款角色、房屋、农场和宠物编辑条件天赋，在种子页选择作物标签。后代先登记款式，在「天赋管理」增删单项，再开放铸造。支持已发行资产、跨代种族继承与单款覆盖。使用本版本的部署清单及 ABI，旧草稿需补齐 special 和 cropTags。参见[效果 ID、时点与限制](../../ver-002/TALENTS.md)。
+「Genesis 配置」中可为 34 款角色、房屋、农场和宠物编辑条件天赋，在种子页选择作物标签。后代先登记款式，在「天赋管理」增删单项，再开放铸造。支持已发行资产、跨代种族继承与单款覆盖。使用本版本的部署清单及 ABI，旧草稿需补齐 special 和 cropTags。参见[效果 ID、时点与限制](../TALENTS.md)。
 
 | 资产 | 默认加成 |
 |---|---|
@@ -51,7 +52,7 @@ node scripts/public-kit.mjs deployments/admin/deploy
 
 ## 本地启动
 
-在本分支的 `contracts/ver-003` 目录运行。需要 Node 22 或更新版本、npm、Foundry、tar 和 Python 3。
+在本分支的 `contracts/ver-003` 目录运行。需要 Node.js 22.13+、npm、Foundry、tar 和 Python 3。
 
 ```sh
 npm ci --ignore-scripts
@@ -63,14 +64,14 @@ npm run admin:serve
 
 构建按[路径映射](../../../scripts/asset-paths-v3.mjs)引用[95 款素材目录](catalog.json)。复用定稿的角色、动图和场景，单独加载 Ver. 003 的 [NFT 元数据](../../../nft/ver-003/index.json)与三张工具图标。每个激活钱包可在加工铺免费领取水壶、水桶、锄头、锤子、镰刀各一件。官方补购初始价分别为 20、20、120、80、20 SEED。镰刀有 100 点耐久，收获或清理一格均扣 1 点。死亡作物没有产出。
 
-起始农田 1 格，释放第 2 至第 9 格依次消耗 550、900、1,400、2,100、3,000、4,200、5,600、7,500 SEED 与 5、10、15、20、25、30、40、55 点锄头耐久。每把锄头 100 点，可跨把扣减。牧场起始 0 栏，依次消耗 350、1,200、3,200 SEED 和各一把锤子，每栏开放 3 个槽位。雨天及雷雨天自动浇水、补满蓄水槽，仍需按当地基础周期喂食。
+起始农田 1 格，开拓第 2 至第 9 格依次消耗 550、900、1,400、2,100、3,000、4,200、5,600、7,500 SEED 与 5、10、15、20、25、30、40、55 点锄头耐久。每把锄头 100 点，可跨把扣减。牧场起始 0 栏，依次消耗 350、1,200、3,200 SEED 和各一把锤子，每栏开放 3 个槽位。雨天及雷雨天自动浇水、补满蓄水槽，仍需按当地基础周期喂食。
 
-动物死亡后占用槽位。管理台在「机制预设」显示每种动物的清理费，在「Genesis 配置 → 牧场动物」随购价修改同步计算。费用按该品种基础购价的 5% 向下取整，最低 2 SEED，最高 10 SEED。例如鸡的初始购价为 45 SEED，清理费为 2 SEED。玩家从 `Wildlife.disposalFee(animal)` 读取费用，授权不足时只向 Wildlife 授权这笔 SEED，再单独确认 `clearDeadAnimalAt(slot, position, expectedFee)`。清理成功后槽位恢复可用。
+动物死亡后占用槽位。管理台在「机制预设」显示每种动物的清理费，在「Genesis 配置 → 牧场动物」随购价修改同步计算。默认费用按该品种基础购价的 5% 向下取整，最低 2 SEED，最高 10 SEED。例如鸡的初始购价为 45 SEED，清理费为 2 SEED。玩家从 `Wildlife.disposalFee(animal)` 读取费用，授权不足时只向 Wildlife 授权这笔 SEED，再单独确认 `clearDeadAnimalAt(slot, position, expectedFee)`。清理成功后槽位恢复可用。
 
 ## 从草稿到开放
 
 1. 在「Genesis 配置」调整角色、房屋、农场、宠物、作物、动物和工具。天赋用基点表示，100 基点为 1%。导入时校验字段、定长数组、整数范围、生产周期和水量。沙盒试用会重置模拟记录。
-2. 导出 genesis.json，并记录页面上的配置摘要。它等于 Solidity 的 `keccak256(abi.encode(plan))`。用 [部署流程](../ROUNDS.md#按指定地址制作本地签名包) 创建独立新轮次，制作签名包前把环境变量 `BLOCKSHIRE_GENESIS` 设为此文件路径。部署钱包在准备和确认两个步骤锁定初值。初始摘要在定稿后锁定。运营期请到「游戏参数」调整，不会改写部署记录或本机草稿。
+2. 导出 genesis.json，并记录页面上的配置摘要。它等于 Solidity 的 `keccak256(abi.encode(plan))`。使用 [RC5 部署页](../ROUNDS.md#base-sepolia-测试部署)时，先保存到部署页，在部署页载入后复核摘要。若要[制作本地签名包](../ROUNDS.md#按指定地址制作本地签名包)，再把环境变量 `BLOCKSHIRE_GENESIS` 设为此文件路径。部署钱包在准备和确认两个步骤锁定初值。初始摘要在定稿后锁定。运营期请到「游戏参数」调整，不会改写部署记录或本机草稿。
 3. 本地联调可先启动 `npm run chain`。在另一终端使用 `BLOCKSHIRE_GENESIS=/path/to/genesis.json npm run round -- deploy local ver-003-rc5`，并选用该轮的 `deployments/31337/ver-003-rc5/manifest.json`。本地测试请使用独立输出目录。
 4. 用支持 EIP-6963 或注入钱包的浏览器打开后台，选择「连接钱包」。从独立可信的部署记录核对链、轮次、合约地址与摘要。导入完成部署的 manifest.json。仅接受 RC5 的完整部署清单。RC1、RC2、RC3 和 RC4 的进度、部署和本地草稿均单独保留，不自动载入。仅支持 Anvil 31337 和 Base Sepolia 84532。
 5. 查看区块号和权限。链上模式按区块读取状态，从创建收据开始索引本轮事件，长历史需要支持历史状态及日志查询的 RPC。按「刷新」重新同步。若换账户、切链或断开钱包，页面退出链上模式。
@@ -99,9 +100,9 @@ npm run admin:serve
 
 作物与动物共用 FarmBalance 的版本。道具和配方共用 TalentLogic 的版本。宠物来访参数单独由 Habitat 管理。已发行角色、房屋、农场和宠物的属性加成在「天赋管理」调整，正式回购价和限额在「官方商城」调整。导出元数据只生成当前快照，修改链上参数不会自动替换已经发布的静态 JSON。
 
-## 玩家任务板
+## 玩家客户端
 
-玩家统一使用 [游戏入口](https://kkaqua.github.io/Blockshire/ver-003/player.html)。未绑定时构建不连接钱包的练习模式。完成绑定后重新构建并发布整个玩家目录和部署记录，入口会先核对同源记录，再进入钱包模式。校验失败不会切换到练习模式。发布时同步修改工具箱的状态说明。客户端源代码和测试位于 [frontend/ver-003/](../../../frontend/ver-003/)。
+玩家统一使用 [游戏入口](https://kkaqua.github.io/Blockshire/ver-003/player.html)。未绑定时构建不连接钱包的练习模式。完成绑定后重新构建并发布整个玩家目录和部署记录，入口会先核对同源记录，再进入钱包模式。[Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play)始终使用本机练习数据，不会切换到已绑定的钱包模式。已绑定的游戏入口校验失败时会停止加载。发布时同步修改工具箱的状态说明。客户端源代码和测试位于 [frontend/ver-003/](../../../frontend/ver-003/)。
 
 ## 运营操作
 
@@ -143,11 +144,11 @@ npm run admin:serve
 
 ```sh
 npm run admin:test
+npm run check:contracts
 forge test
-forge build --sizes
 ```
 
-[后台测试](session.test.mjs) 使用临时 Anvil 和 EIP-1193 请求适配器。覆盖授权、地址与配置不符、切换账户、签名前数据变化、天赋、上架、预算、激活入口和自定义道具。[合约测试](../test/Admin.t.sol) 单独覆盖并发更新、限额与继承。真实钱包弹窗和公开链交易仍需在新测试轮验证。
+[后台测试](session.test.mjs) 使用临时 Anvil 和 EIP-1193 请求适配器。覆盖授权、地址与配置不符、切换账户、签名前数据变化、天赋、上架、预算、激活入口和自定义道具。[合约测试](../test/assets/Admin.t.sol) 单独覆盖并发更新、限额与继承。真实钱包弹窗和公开链交易仍需在新测试轮验证。
 
 ## English
 
@@ -155,4 +156,4 @@ The separate console starts in a disposable sandbox. The default [dashboard plan
 
 Review the Genesis draft, export genesis.json and pass it to the existing deployment kit through BLOCKSHIRE_GENESIS. Use the completed manifest from a trusted new Ver. 003 RC5 round. The console checks chain ID, deployed code hashes, contract links and the finalized Genesis digest before indexing events. It supports local Anvil and Base Sepolia. No private key is needed.
 
-The Homestead owner manages issuance, talents, stock, recipe vaults, prices and the live game settings under #farm. Changes use separate farm, item and pet revisions. Genesis remains the signed launch record. The Genesis owner manages activation and display directories. The Treasury owner controls withdrawals from the main vault. Every write is simulated, reviewed and signed individually. Checked methods enforce the supplied version or prior value on chain. Earlier setters can still change between preflight and inclusion. JSON exports are display snapshots and require separate publication. Existing deployments keep their original interfaces.
+The Homestead owner manages issuance, talents, stock, recipe vaults, prices and production settings. Start with [NFT management](https://kkaqua.github.io/Blockshire/ver-003/#nfts) for individual assets and [world settings](https://kkaqua.github.io/Blockshire/ver-003/#world) for shared rules. Changes use separate farm, item and pet revisions. Genesis remains the signed launch record. The Genesis owner manages activation prices, clock speed and display directories. The Treasury owner controls withdrawals from the main vault. Every write is simulated, reviewed and signed individually. Checked methods enforce the supplied version or prior value on chain. Earlier setters can still change between preflight and inclusion. JSON exports are display snapshots and require separate publication. Existing deployments keep their original interfaces.

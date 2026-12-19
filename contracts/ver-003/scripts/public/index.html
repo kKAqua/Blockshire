@@ -52,14 +52,14 @@
 <div id="status" role="status">正在核验部署包…</div>
 <label class="check"><input type="checkbox" id="accept" disabled>我已确认本次部署的是 RC5，并核对账户、网络、配置、时间倍率和预算。已确认的交易无法撤销。</label>
 <button class="primary" id="start" disabled>开始核对</button>
-<div id="done" hidden><a href="../">前往运营后台 →</a>　<a href="../player.html">进入游戏 →</a></div>
+<div id="done" hidden><a href="../">前往运营后台 →</a>　<a href="../play/">正式游戏入口 →</a></div>
 </section>
 <aside>
 <div class="top"><h2>验收进度</h2><strong id="count">0 / 18</strong></div>
 <progress id="progress" max="18" value="0"></progress>
 <ol id="steps"></ol>
 <button class="secondary" id="save" disabled>下载进度</button>
-<p class="note">签名期间保持页面开启，不切换账户。完成后保存 manifest.json 与 ABI。进度仅保存在当前浏览器。</p>
+<p class="note">签名期间保持页面开启，不切换账户。进度保存在当前浏览器。验收完成后，在此下载 manifest.json，并在「核对配置和构建指纹」中下载 ABI。维护者校验并发布本轮 RC5 后，正式游戏入口才会接入测试网。</p>
 </aside>
 </div>
 </main>

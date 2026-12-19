@@ -1,5 +1,7 @@
 # Blockshire 项目文档
 
+**Ver. 003 RC5** · [测试与发布](ver-003/README.md#release) · [Editor](https://kkaqua.github.io/Blockshire/editor/) · [Base Sepolia](https://kkaqua.github.io/Blockshire/ver-003/deploy/)
+
 简体中文 · [English](PROJECT.en.md)
 
 **[阅读完整白皮书 · 48 节游戏规则、流程图、图鉴与经济模型](MECHANICS.zh-CN.md)**

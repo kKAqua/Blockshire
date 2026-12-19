@@ -26,9 +26,15 @@ export function practiceRack(s){
   return {active:true,tools:gear,gearRules:{can:{uses:rules.canSize},bucket:{uses:1}},
     rules:{wear:{7002:1n,7003:1n,7006:1n}},npcs:[{id:2n,enabled:true,categories:0xf800n,actions:1n}]}
 }
-export function startPractice({design,sheet,close,toast,journalBadge,back,leave}){
+export function startPractice({design,editorMode=false,editorVisible=true,sheet,close,toast,journalBadge,back,leave}){
   const s=createPractice()
-  let site='',ended=false,world,hero=0,house=0,elapsed=0,last=performance.now()
+  let site='',ended=false,world,hero=0,house=0,region=0,elapsed=0,last=performance.now()
+  function selection(){
+    if(!editorMode||!design.selection)return 'farm'
+    ;({hero,house,region}=design.selection)
+    return design.selection.scene
+  }
+  const start=selection()
   const panel=$('panel'),clock=$('clock'),dock=$('dock'),sync=$('sync')
   const done=new Set()
   const goals=[
@@ -44,7 +50,7 @@ export function startPractice({design,sheet,close,toast,journalBadge,back,leave}
   const actionKey=key=>done.has(key)
   const timing=()=>s.tick%900
   const snapshot=()=>({plots:s.plots,pens:s.pens,weather:s.rain?'rain':'fair',night:timing()>=450,hasSickle:s.tools[4]>0})
-  const equipment=()=>({hero,house,region:0,cast:design.cast,project:design.project,art:design.art})
+  const equipment=()=>({hero,house,region,cast:design.cast,project:design.project,art:design.art})
   const guide=node($('game'),'button',null,'practice-tip')
   guide.type='button'
   guide.onclick=()=>open('tasks')
@@ -69,7 +75,7 @@ export function startPractice({design,sheet,close,toast,journalBadge,back,leave}
   const pin=()=>{last=performance.now()}
   const loop=()=>{
     const now=performance.now()
-    if(!document.hidden&&!panel.open&&site&&!ended){
+    if(editorVisible&&!document.hidden&&!panel.open&&site&&!ended){
       elapsed+=Math.min(2000,now-last)
       const ticks=Math.floor(elapsed/200)
       if(ticks){elapsed-=ticks*200;advance(s,ticks);repaint()}
@@ -156,7 +162,7 @@ export function startPractice({design,sheet,close,toast,journalBadge,back,leave}
     }
     if(notice)node(host,'div',notice,'study-result').setAttribute('role','status')
     if(['help','album','map'].includes(section)){
-      const state=section==='album'?undefined:{playing:true,journey:{garden:{plots:s.plots},draws:[{equipped:hero},{equipped:house},{equipped:0}]}}
+      const state=section==='album'?undefined:{playing:true,journey:{garden:{plots:s.plots},draws:[{equipped:hero},{equipped:house},{equipped:region}]}}
       return renderPanel(host,{section,open,state,detail,travel,sceneKind:site,rows:design.rows,art:design.art,onBack:back,practice:true})
         .catch(()=>{if(host.isConnected)line('Unable to load this page. Close it and try again.')})
     }
@@ -165,7 +171,7 @@ export function startPractice({design,sheet,close,toast,journalBadge,back,leave}
       return
     }
     if(section==='profile'){
-      line('Local practice · Emerald Plains. Progress resets when you leave or reload. Nothing is saved to a wallet.','study-note')
+      line(editorMode?'Editor · Local practice with saved artwork. Use Scene Design to change the starting scene.':'Local practice · Emerald Plains. Progress resets when you leave or reload. Nothing is saved to a wallet.','study-note')
       line('Try wheat and chickens with the starting prices. This lesson uses fixed example yields and leaves out special abilities, market limits and random events.')
       const avatars=node(host,'div',null,'seed-tray')
       for(const r of design.rows.filter(r=>r.collection==='GenesisCharacters')){
@@ -337,9 +343,17 @@ export function startPractice({design,sheet,close,toast,journalBadge,back,leave}
   $('user').textContent='Practice'
   $('user').title='Character, home and exit'
   world=mountWorld($('world'),{...equipment(),...snapshot()},handle)
+  if(start!=='farm')world.travel(start)
   drawHud()
   document.addEventListener('visibilitychange',pin)
   const timer=setInterval(loop,400)
   toast('Local practice · No wallet. Open Goals to get started.')
-  return {open,focus:()=>world.focus(),art(next){design=next;world.update(equipment())}}
+  return {open,focus:()=>world.focus(),visible(value){editorVisible=value;pin()},art(next){
+    const jump=JSON.stringify(design.selection)!==JSON.stringify(next.selection)
+    design=next
+    const target=jump&&selection()
+    if(panel.open)close()
+    world.update(equipment())
+    if(target)world.travel(target)
+  }}
 }

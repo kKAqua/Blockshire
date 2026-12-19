@@ -1,6 +1,6 @@
 # BlockShire · Ver. 003 RC5 部署与复核
 
-[合约说明](README.md) · [后台配置](config/genesis.dashboard.json) · [部署执行器](scripts/deploy-core.mjs) · [English](#english)
+[合约说明](README.md) · [公开部署记录导入](scripts/IMPORT.md) · [后台配置](config/genesis.dashboard.json) · [部署执行器](scripts/deploy-core.mjs) · [English](#english)
 
 **旧记录请在对应版本继续核对**。已有 `ver-003-rc4` 进度请打开 [RC4 续部署页](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc4/deploy/)，已有 `ver-003-rc3` 进度请打开 [RC3 续部署页](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc3/deploy/)，已有 `ver-003-rc2` 进度请打开 [RC2 续部署页](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc2/deploy/)，已有 `ver-003-rc1` 进度请打开 [RC1 续部署页](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc1/deploy/)。使用原账户和原始记录，勿在 RC5 重发交易。
 
@@ -15,8 +15,8 @@
 1. 使用能直接创建合约的测试账户，核对地址、网络、配置摘要和费用。该账户拥有初始管理权限。页面只连接钱包。请勿将助记词、私钥或加密钱包文件交给网页。
 2. 浏览器预检检查随机数服务、账户余额和报价。默认测试预算为 0.0039 测试 ETH，单次请求上限为 0.0001。按上限可覆盖 39 次创世请求。宠物等额外请求需另留预算。部署 Gas、L1 数据费另计。
 3. 普通钱包从头部署共 18 笔。若当前账户在该网络已支持原子批量，勾选合并选项后，可将四组操作合并，整套流程为 12 次请求。工具不会要求升级账户。钱包实际弹窗次数由扩展决定。
-4. 核对每次请求的收款方、金额与操作列表。只有第 15 项转出随机数预算。创建前按本次初始化代码和构造参数估算 Gas，预检和请求均采用 16,777,216 的上限。预检失败时停止并核对，不能用离线估算替代。
-5. 完成后保存 `manifest.json` 和 `abi.json`。同一来源下的运营后台会尝试读取已完成的公开记录。对外启用新版本前先核对地址、代码哈希、时间倍率、运营权限、市场与玩家流程。
+4. 核对每次请求的收款方、金额与操作列表。只有第 16 项 `fund` 转出随机数预算。合并提交时，它与第 17、18 项同属最后一组。创建前按本次初始化代码和构造参数估算 Gas，预检和请求均采用 16,777,216 的上限。预检失败时停止并核对，不能用离线估算替代。
+5. 完成后保存 `manifest.json` 和 `abi.json`，按[公开部署记录导入手册](scripts/IMPORT.md)离线核对。同一来源下的运营后台会尝试读取已完成的公开记录。对外启用新版本前先核对地址、代码哈希、时间倍率、运营权限、市场与玩家流程。
 
 | 验收项 | 内容 | 普通请求 | 原子请求 |
 | --- | --- | ---: | ---: |
@@ -37,7 +37,7 @@
 
 RC5 的创世目录共 95 款。加工铺提供水壶、水桶、锄头、锤子及镰刀，五种工具每个账户各可免费领取一次。镰刀是道具 NFT `7006`，类别 `15`。一把新镰刀有 100 点耐久。每块地收获或清理默认消耗 1 点。死亡作物同样需要镰刀，清理后只释放地块，不产出农产品。转移镰刀后不会重置免费领取资格。加工铺补购起价 20 SEED，以交易前的链上报价为准。
 
-动物死亡后仍占栏位。普通移除、收取和喂食均不可用。清理费用按品种基础购价的 5% 向下取整至整枚 SEED，最低 2、最高 10 SEED。每次只处理指定栏内的一个槽位。
+动物死亡后仍占栏位。普通移除、收取和喂食均不可用。默认清理费用按品种基础购价的 5% 向下取整至整枚 SEED，最低 2、最高 10 SEED。每次只处理指定栏内的一个槽位。
 
 1. 根据槽位中的品种调用 `Wildlife.disposalFee(animal)` 获取费用，返回值以 SEED 最小单位计。
 2. 检查并按需授权 SEED 给该版本的 `Wildlife` 地址。玩家应核对费用后再确认清理。
@@ -54,11 +54,12 @@ RC5 的创世目录共 95 款。加工铺提供水壶、水桶、锄头、锤子
 
 ## 本地搭建与复测
 
-在 `contracts/ver-003/` 使用 Node 22+、npm、Foundry、tar 和 Python 3。首次构建需要下载并验证依赖。第一个终端启动本地 Anvil。
+在 `contracts/ver-003/` 使用 Node.js 22.13+、npm、Foundry、tar 和 Python 3。首次构建需要下载并验证依赖。第一个终端启动本地 Anvil。
 
 ```sh
 npm ci --ignore-scripts
 npm run build
+npm run check:contracts
 npm run chain
 ```
 
@@ -93,15 +94,15 @@ python3 serve.py
 
 访问 [本地签名页](http://127.0.0.1:18765/)。恢复时在合约包根目录用 `npm run kit -- ver-003-rc5 "$DEPLOYER_ADDRESS" /path/to/progress.json`，进入生成的 `ver-003-rc5-resume` 目录启动服务。恢复包只允许继续原部署。
 
-通过命令行签名时，需在独立终端设置仓库之外的 `BLOCKSHIRE_KEYSTORE` 加密测试钱包路径、`BLOCKSHIRE_GENESIS`、`VRF_BUDGET_ETH` 和 `VRF_MAX_FEE_ETH`，再运行 `npm run round -- deploy sepolia ver-003-rc5`。命令行直接广播交易。浏览器已经部署或正在恢复时不要同时执行此命令。浏览器导出文件可置于 `deployments/84532/ver-003-rc5/` 后用 `npm run round -- verify sepolia ver-003-rc5` 复核。
+通过命令行签名时，需在独立终端设置仓库之外的 `BLOCKSHIRE_KEYSTORE` 加密测试钱包路径、`BLOCKSHIRE_GENESIS`、`VRF_BUDGET_ETH` 和 `VRF_MAX_FEE_ETH`，再运行 `npm run round -- deploy sepolia ver-003-rc5`。命令行直接广播交易。浏览器已经部署或正在恢复时不要同时执行此命令。命令行部署后可运行 `npm run round -- verify sepolia ver-003-rc5`，它读取合约包目录内的 `deployments/84532/ver-003-rc5/`。浏览器部署请在原页面复核链上记录，再按[导入手册](scripts/IMPORT.md)写入仓库根目录的公开记录。两个目录互相独立。
 
 ## English
 
-[Ver. 003 RC5](https://kkaqua.github.io/Blockshire/ver-003/deploy/) uses an independent Base Sepolia deployment. Return to the [RC3 recovery page](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc3/deploy/), [RC2 recovery page](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc2/deploy/) or [RC1 recovery page](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc1/deploy/) for earlier progress. Never resend an older transaction using RC5.
+[Ver. 003 RC5](https://kkaqua.github.io/Blockshire/ver-003/deploy/) uses an independent Base Sepolia deployment. Return to the [RC4 recovery page](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc4/deploy/), [RC3 recovery page](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc3/deploy/), [RC2 recovery page](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc2/deploy/) or [RC1 recovery page](https://kkaqua.github.io/Blockshire/ver-003/deploy/rc1/deploy/) for earlier progress. Never resend an older transaction using RC5.
 
 In RC5 both harvesting and clearing dead crops cost one durability point per plot on the Sickle (item 7006, 100 points when new). Each account may claim the sickle free once. The initial replacement price is 20 SEED. Preserve the earlier manifest and ABI. Existing NFTs, balances, orders and allowances stay with the previous deployment. The public kit starts the clock at 10×, or roughly three minutes per game day.
 
-Dead animals remain in place until explicitly cleared. Read the fee from `Wildlife.disposalFee`, approve SEED to Wildlife if needed and pass the exact quote to `clearDeadAnimalAt`. The fee is 5% of the base breed price, rounded down to whole SEED and clamped to 2–10 SEED.
+Dead animals remain in place until explicitly cleared. Read the fee from `Wildlife.disposalFee`, approve SEED to Wildlife if needed and pass the exact quote to `clearDeadAnimalAt`. The default fee is 5% of the base breed price, rounded down to whole SEED and clamped to 2–10 SEED.
 
 The same deployment executor supports ordinary wallets and accounts with atomic calls already enabled on chain 84532. Eight creations remain direct transactions from the initial administrator. Two constructor bundles replace four independent creations. The remaining ten calls run individually or in four complete atomic groups, giving 18 or 12 requests. The manifest records each of the 18 verified effects and all 37 addresses. Wallet confirmation screens and actual costs vary.
 

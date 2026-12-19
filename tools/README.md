@@ -10,11 +10,17 @@
 | 已发布的运营后台 | [toolbox/admin/](toolbox/admin/) | [Admin](https://kkaqua.github.io/Blockshire/toolbox/admin/) |
 | 查看工具间共享的素材 | [toolbox/assets/](toolbox/assets/) | [Assets](https://kkaqua.github.io/Blockshire/toolbox/assets/) |
 
+## Ver. 003 设计与部署
+
+[场景制作](https://kkaqua.github.io/Blockshire/editor/) → [Ver. 003 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play) → [定稿核对](https://kkaqua.github.io/Blockshire/editor/?view=review)。保存只影响本机项目。公开游戏使用最后一次定稿。详见[前端发布步骤](../frontend/ver-003/#editor)。
+
+[测试部署](https://kkaqua.github.io/Blockshire/ver-003/deploy/) · [NFT 管理](https://kkaqua.github.io/Blockshire/ver-003/#nfts) · [公开游戏](https://kkaqua.github.io/Blockshire/ver-003/player.html)
+
 ## Ver. 002 链上实测
 
 [部署测试轮次](https://kkaqua.github.io/Blockshire/ver-002/deploy/) · [运营后台](https://kkaqua.github.io/Blockshire/ver-002/) · [玩家入口](https://kkaqua.github.io/Blockshire/ver-002/play/)
 
-[Ver. 002](../deployments/84532/qa-002/) 使用 1×。玩家连接钱包后自动加载。运营人员仍可在后台选择部署记录。通过[发布核对](https://kkaqua.github.io/Blockshire/toolbox/publish/)检查本地场景和定稿与已发布版本的差异，按[客户端构建说明](../frontend/ver-002/)发布。
+[Ver. 002](../deployments/84532/qa-002/) 使用 1×。玩家连接钱包后自动加载。运营人员仍可在后台选择部署记录。旧版客户端和部署记录继续独立保留。
 
 同一浏览器中，部署页可以载入 Dashboard 保存的 Genesis 草稿。核对配置摘要后才能用于新轮次。NFT Studio 定稿的角色图片可用于本地展示。场景调整仍由 Editor 保存。修改草稿不会更改既有合约的属性、元数据地址或公开游戏。
 
@@ -33,6 +39,6 @@
 python3 -m http.server 8081 --bind 127.0.0.1 --directory tools
 ```
 
-验证三个工具之间的跳转、带参数的场景链接、素材读取和保存后刷新。提交定稿时同步核对 [NFT 索引](../nft/ver-002/index.json) 和[游戏运行时素材](../frontend/web/art/)。
+验证三个工具之间的跳转、带参数的场景链接、素材读取和保存后刷新。提交定稿时同步核对 [NFT 索引](../nft/ver-003/index.json) 和[游戏运行时素材](../frontend/web/art/)。
 
 发布创作工具时仅选取 `editor/` 和 `toolbox/` 两个站点目录。保留 `gh-pages` 的根游戏、`.nojekyll`、原有资源和配置。本地工作室的服务端文件、工作区、数据库和备份不进入站点。

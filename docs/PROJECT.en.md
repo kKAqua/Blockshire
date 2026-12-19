@@ -1,5 +1,7 @@
 # Blockshire Project Documentation
 
+**Ver. 003 RC5** · [Playtest and release](ver-003/MECHANICS.en.md#release) · [Editor](https://kkaqua.github.io/Blockshire/editor/) · [Base Sepolia](https://kkaqua.github.io/Blockshire/ver-003/deploy/)
+
 [简体中文](PROJECT.zh-CN.md) · English
 
 **[Read the full white paper · 48 sections covering gameplay, diagrams, catalogues and economics](MECHANICS.en.md)**

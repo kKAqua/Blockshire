@@ -13,7 +13,7 @@
 | Ver. 001 | 原版游戏和部署记录保留 | [合约](contracts/ver-001/) · [部署记录](deployments/84532/qa-001/) · [ABI](deployments/84532/qa-001/abi.json) |
 | Ver. 002 RC1 | Base Sepolia · 1× 已部署，21 笔交易已确认 | [部署记录](deployments/84532/qa-002/) · [合约](contracts/ver-002/) · [NPC、工具与委托](contracts/ver-002/RC1.zh-CN.md) · [配置](contracts/ver-002/config/) |
 
-### Ver. 003 RC5 · 独立候选版
+### Ver. 003 RC5 · 当前开发版
 
 [游戏规则](docs/ver-003/) · [农牧测算](docs/ver-003/ECONOMY.zh-CN.md) · [合约](contracts/ver-003/) · [玩家客户端](frontend/ver-003/) · [95 款 NFT](nft/ver-003/) · [测试部署页](https://kkaqua.github.io/Blockshire/ver-003/deploy/)
 
@@ -25,12 +25,18 @@
 
 在安装钱包的浏览器中打开玩家入口，点击 **Connect Wallet**。客户端自动核验 Base Sepolia 上的合约并恢复进度。新玩家先激活、抽取并装配三件资产。支持原子批量调用的钱包可分阶段合并请求。游戏固定 1×，现实约 30 分钟为一个游戏日。
 
+## 制作与上线
+
+[场景制作](https://kkaqua.github.io/Blockshire/editor/) → [Ver. 003 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play) → [定稿核对](https://kkaqua.github.io/Blockshire/editor/?view=review)。Ver. 003 是前端制作基线。公开客户端只读取定稿，练习和链上游戏均不会加载本机草稿。[查看发布流程](frontend/ver-003/#editor)。
+
+部署前从[合约模块索引](contracts/ver-003/src/)查看依赖与测试分组。Base Sepolia 钱包确认完成后，[校验部署记录](contracts/ver-003/scripts/IMPORT.md)并重建客户端。旧版入口、部署记录和玩家进度独立保留。
+
 ## 从这里开始
 
 | 想做什么 | 目录 | 常用入口 |
 | --- | --- | --- |
-| 修改规则或测试合约 | [contracts/](contracts/) | [版本对照](contracts/README.md) · [Ver. 002 测试](contracts/ver-002/test/) |
-| 开发游戏 UI 和交互 | [frontend/](frontend/) | [Ver. 002 客户端](frontend/ver-002/) · [原版交互](frontend/web/src/) · [游戏素材](frontend/web/art/) · [场景图鉴](frontend/ARTWORK.md) |
+| 修改规则或测试合约 | [contracts/](contracts/) | [版本对照](contracts/README.md) · [Ver. 003 测试](contracts/ver-003/test/) · [Ver. 002 测试](contracts/ver-002/test/) |
+| 开发游戏 UI 和交互 | [frontend/](frontend/) | [Ver. 003 客户端](frontend/ver-003/) · [Ver. 002 客户端](frontend/ver-002/) · [原版交互](frontend/web/src/) · [游戏素材](frontend/web/art/) · [场景图鉴](frontend/ARTWORK.md) |
 | 管理 NFT、组件和元数据 | [nft/](nft/) | [创世角色](nft/ver-002/characters/genesis/) · [组件](nft/components/) · [元数据](nft/ver-002/metadata/) |
 | 维护工具箱 | [tools/](tools/) | [场景编辑器](tools/editor/) · [NFT Studio](tools/toolbox/studio/) · [运营后台](tools/toolbox/admin/) |
 | 核对链上版本 | [deployments/](deployments/) | [Ver. 002 实测清单](deployments/84532/qa-002/manifest.json) · [Ver. 001 原游戏清单](deployments/84532/current.json) |
@@ -43,6 +49,7 @@
 
 ```sh
 node scripts/check-repository.mjs
+node frontend/ver-003/tests/design-build.mjs --check
 node --test contracts/growth.test.mjs frontend/tests/*.test.mjs frontend/ver-002/tests/*.test.mjs frontend/ver-003/tests/*.test.mjs
 ```
 
