@@ -4,15 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<title>BlockShire · Ver. 003 部署</title>
+<title>BlockShire · Ver. 003 RC2 部署</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header><nav><a class="logo" href="../">BlockShire</a><a href="../">运营后台</a></nav></header>
 <main>
-<div class="kicker">Ver. 003 RC1　/　Base Sepolia · 84532</div>
-<h1>部署测试轮次</h1>
-<p>新建独立测试环境。旧资产与进度不会自动迁移。普通钱包需确认 17 笔交易。已支持原子批量的钱包可将四组操作合并，完整部署需提交 11 次请求。只使用 Base Sepolia 测试 ETH。</p>
+<div class="kicker">Ver. 003 RC2　/　Base Sepolia · 84532</div>
+<h1>部署 Ver. 003 RC2</h1>
+<div class="previous" id="previous">
+<div><strong id="previousTitle">已经开始部署 RC1？</strong>
+<p>请回到原部署页核对进度，勿在此重复发送交易。RC2 使用全新合约，新增镰刀，旧记录无法续接。</p></div>
+<a href="./rc1/deploy/">继续核对 RC1 进度 →</a>
+</div>
+<p>普通钱包需确认 17 笔交易。已支持原子批量的钱包可将四组操作合并，完整部署需提交 11 次请求。只使用 Base Sepolia 测试 ETH。</p>
 <div class="layout">
 <section>
 <h2>01　选择初始配置</h2>
@@ -35,8 +40,9 @@
 <label class="check"><input type="checkbox" id="atomic" disabled>合并关联操作和激活设置</label>
 <p class="note" id="mode">连接后自动检测钱包的原子批量能力。不会请求升级账户。</p>
 <details id="recovery"><summary>继续已有部署</summary>
-<p class="note">同一浏览器会查找上次进度。也可先导入 progress.json 或 manifest.json，再连接原钱包。从第一条记录起即可逐项核对。若批次正在确认，请保留进度，勿重复部署。</p>
+<p class="note">同一浏览器会查找 RC2 的上次进度。也可先导入 progress.json 或 manifest.json，再连接原钱包。从第一条记录起即可逐项核对。若批次正在确认，请保留进度，勿重复部署。</p>
 <input id="file" type="file" accept="application/json,.json" disabled>
+<button type="button" class="secondary" id="clearFile" hidden>取消导入</button>
 </details>
 <h2>03　预留随机数费用</h2>
 <div class="pair"><label>总预算 · 测试 ETH<input id="budget" value="0.0039" inputmode="decimal" autocomplete="off" disabled></label><label>单次上限 · 测试 ETH<input id="cap" value="0.0001" inputmode="decimal" autocomplete="off" disabled></label></div>
@@ -44,7 +50,7 @@
 <dl><dt>测试 ETH 余额</dt><dd id="balance">—</dd><dt>单次随机数参考价</dt><dd id="price">—</dd><dt>剩余 L2 Gas 估计</dt><dd id="gas">—</dd></dl>
 <p class="note">只有第 15 项向本轮随机数合约转账。Gas、L1 数据费和额外宠物抽取另计。最后两项对所有玩家开放模拟币激活。签名前请核对钱包显示的实际费用。</p>
 <div id="status" role="status">正在核验部署包…</div>
-<label class="check"><input type="checkbox" id="accept" disabled>我已核对账户、网络、配置、时间倍率和预算。已确认的交易无法撤销。</label>
+<label class="check"><input type="checkbox" id="accept" disabled>我已确认本次部署的是 RC2，并核对账户、网络、配置、时间倍率和预算。已确认的交易无法撤销。</label>
 <button class="primary" id="start" disabled>开始核对</button>
 <div id="done" hidden><a href="../">前往运营后台 →</a>　<a href="../player.html">进入游戏 →</a></div>
 </section>

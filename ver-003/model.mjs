@@ -18,7 +18,7 @@ import {
   flatten,
   tagNames,
 } from './talents.mjs'
-import { productPrices, toolPrices, limits } from './economy-data.mjs'
+import { productPrices, toolPrices, limits } from './economy-data.mjs?v=v3rc2'
 export const groups = ['GenesisCharacters', 'Houses', 'Farms', 'Wildlife', 'Farm', 'Items']
 export const captions = ['角色', '房屋', '农场', '宠物', '生产物资', '道具']
 export const kinds = [
@@ -37,6 +37,7 @@ export const kinds = [
   'Bucket',
   'Hoe',
   'Hammer',
+  'Sickle',
 ]
 export const kindNames = [
   '角色',
@@ -54,6 +55,7 @@ export const kindNames = [
   '水桶',
   '锄头',
   '锤子',
+  '镰刀',
 ]
 export const npcActions = ['出售给玩家', '向玩家回购', '合成']
 export const pauseModules = [
@@ -240,7 +242,7 @@ export function initial(data, p = data.plan) {
       state.budgets[c] = seed(dailyCategoryBudget)
     }
     if (c === 3) r.price.version = '1'
-    if (c >= 11 && c <= 14) Object.assign(r.price, { sale: seed(toolPrices[i]), version: '1' })
+    if (c >= 11 && c <= 15) Object.assign(r.price, { sale: seed(toolPrices[i]), version: '1' })
     state.rows.push(r)
   }
   for (const c of managed) {
@@ -264,7 +266,7 @@ export function draftPreview(data) {
   s.paused = Object.fromEntries(pauseModules.map(([id]) => [id, false]))
   s.npcs = [
     { id: 1, name: 'Tavern Maid', art: 'tavern-maid', categories: 1 << 7, actions: 3, enabled: true },
-    { id: 2, name: 'Workshop Master', art: 'workshop-master', categories: 0x7f00, actions: 7, enabled: true },
+    { id: 2, name: 'Workshop Master', art: 'workshop-master', categories: 0xff00, actions: 7, enabled: true },
     { id: 3, name: 'Produce Vendor', art: 'produce-vendor', categories: 1 << 5, actions: 3, enabled: true },
   ]
   s.npcCount = s.npcs.length
@@ -603,12 +605,17 @@ export async function metadata(s, r, doc) {
     put('Well cost (bps)', tool.costBps)
     put('Uses per fill', tool.uses)
   }
-  if (r.c >= 11 && r.c <= 14) {
+  if (r.c >= 11 && r.c <= 15) {
     put('Durability', r.c === 14 ? 1 : 100)
     put('At zero durability', 'Burned')
     put('Free claims per wallet', 1)
     if (r.c === 13) put('Condition', 'Expand one plot with SEED and 5 to 55 durability')
     if (r.c === 14) put('Condition', 'Unlock one 3-slot pen with SEED and one hammer')
+    if (r.c === 15) {
+      put('Condition', 'Harvest mature crops')
+      put('Wear per harvested plot', 1)
+      put('Clear dead crops', 'No tool required')
+    }
   }
   if (r.c === 9) put('Mint route', 'MintController')
   if (r.c === 3) {

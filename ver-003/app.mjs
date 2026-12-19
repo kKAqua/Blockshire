@@ -1,10 +1,10 @@
-import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft, saveDraft} from './round-link.mjs?v=v3rc1'
-import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts } from './presets.mjs?v=v3rc1'
+import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft, saveDraft} from './round-link.mjs?v=v3rc2'
+import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts } from './presets.mjs?v=v3rc2'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from './ethers.min.js'
 import { icon } from './icons.mjs'
-import { openRound } from './chain.mjs'
+import { openRound } from './chain.mjs?v=v3rc2'
 import { bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs'
-import { genesisInput } from './deploy-core.mjs'
+import { genesisInput } from './deploy-core.mjs?v=v3rc2'
 import {
   groups,
   captions,
@@ -41,7 +41,7 @@ import {
   applyDemo,
   metadata,
   pathOf,
-} from './model.mjs?v=v3rc1'
+} from './model.mjs?v=v3rc2'
 
 const $ = (q) => document.querySelector(q),
   $$ = (q) => Array.from(document.querySelectorAll(q))
@@ -172,7 +172,7 @@ const tip = (r) =>
       ? '限量抽取'
       : r.c === 3
         ? '驯服'
-        : ['购买种子', '收获', '购买或出栏', '领取畜产品', '合成', '自定义', '合成', ...Array(4).fill('首次领取或购买')][
+        : ['购买种子', '收获', '购买或出栏', '领取畜产品', '合成', '自定义', '合成', ...Array(5).fill('首次领取或购买')][
             r.c - 4
           ]
 const visible = (r, c) => r.c === c || (c === 9 && r.collection === 'Items')
@@ -281,7 +281,7 @@ function render() {
     ['policy', 'metadata', 'genesis', 'history'].map(navlink).join('') +
     '<div class="foot"><a href="https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#admin-dashboard" target="_blank" rel="noopener">' +
     icon('book') +
-    '游戏白皮书</a><div>BlockShire &nbsp; / &nbsp; Ver. 003 RC1</div></div></aside>' +
+    '游戏白皮书</a><div>BlockShire &nbsp; / &nbsp; Ver. 003 RC2</div></div></aside>' +
     '<header class="top"><div class="crumb">' +
     btn('menu', icon('menu'), 'square', '', 'id="menu" aria-label="导航"') +
     '<span>管理后台</span><i>/</i><b>' +
@@ -369,12 +369,12 @@ function presetFacts(r) {
 function presetsPage() {
   const rows = presetRows(s, presetTab)
   const noticeText = [
-    '每位已装配玩家使用一口井。水井从空到满需要 10,800 个游戏刻，约 36 分钟，换房不重置。四种工具各可免费领取一次。',
+    '每位已装配玩家使用一口井。水井从空到满需要 10,800 个游戏刻，约 36 分钟，换房不重置。五种工具各可免费领取一次。',
     '原始示例包含 13 位角色的天赋。下方显示当前单件效果，作物标签和地区独立判定。',
     '装配后生效。首次浇水、施肥和宠物增幅均为相对加成。',
     '默认 1 格农田，从第 2 格起逐格开拓至 9 格。牧场起始 0 栏，最多 3 栏，每栏 3 个槽位。',
     '生长加成按持有的宠物合计，每个钱包最多持有 3 只。驯服率为基础概率。',
-    '周期按游戏刻计算。实际收获量会受天气和照料情况影响。产出物可交易，部分还可用于投喂或合成。',
+    '周期按游戏刻计算。实际收获量会受天气和照料情况影响。每收获一格作物消耗镰刀 1 点耐久，清除死亡作物无需镰刀。产出物可交易、投喂或合成。',
     '每栏最多放 3 只同品种动物，共用 1 个水槽。雨天和雷雨天自动补满，仍需按时喂食。',
     '下方为 3 款房屋和 3 款农场的建议加成，按单件计算。',
   ][presetTab]
@@ -489,7 +489,7 @@ function overview() {
   return (
     '<section class="hero"><img alt="" src="' +
     esc(data.scene) +
-    '"><div class="eyebrow">BLOCKSHIRE &nbsp; / &nbsp; Ver. 003 RC1</div><h1>运营总览</h1><p>' +
+    '"><div class="eyebrow">BLOCKSHIRE &nbsp; / &nbsp; Ver. 003 RC2</div><h1>运营总览</h1><p>' +
     (live
       ? '世界第 ' + (s.day + 1) + ' 天 · ' + hhmm + (s.clock.night ? ' 夜间' : ' 白天') + ' · 区块 ' + s.block
       : '沙盒使用示例数据，修改只在当前页面生效。') +
@@ -832,7 +832,7 @@ function edition(register = false, c = managed.find((x) => collections(x) === fi
       .filter((r) => visible(r, c) && (![0, 3].includes(c) || r.g === g))
       .map((r) => BigInt(r.id))
     const suggested = String(
-      ids.reduce((m, v) => (m > v ? m : v), [1, 2].includes(c) ? 2n : c === 9 ? 7005n : c === 3 ? 0n : -1n) +
+      ids.reduce((m, v) => (m > v ? m : v), [1, 2].includes(c) ? 2n : c === 9 ? 7006n : c === 3 ? 0n : -1n) +
         1n,
     )
     html += grid(
@@ -1265,7 +1265,7 @@ async function price(r) {
     '官方定价 · ' + full(r),
     notice(
       '价格适用于同代同款所有副本。回购需同时具备单款额度、分类预算和资金池余额。' +
-      (r.c >= 11 && r.c <= 14 ? '此售价也用于加工铺购买新工具，无需上架库存。' : ''),
+      (r.c >= 11 && r.c <= 15 ? '此售价也用于加工铺购买新工具，无需上架库存。' : ''),
     ) +
       grid(
         field('sale', '官方售价 · SEED', units(p.sale)) +
@@ -2110,7 +2110,7 @@ function connect() {
       wallets.set(w, '浏览器钱包 ' + (wallets.size + 1))
   const choices = Array.from(wallets)
   const msg = notice(
-    '选择与此运营台版本匹配的 Ver. 003 轮次，或导入可信的部署清单。请独立核对轮次与合约地址。无需输入私钥或助记词。连接会替换本地沙盒数据和草稿。',
+    '选择与此运营台版本匹配的 Ver. 003 RC2 轮次，或导入可信的部署清单。请独立核对轮次与合约地址。无需输入私钥或助记词。连接会替换本地沙盒数据和草稿。',
     true,
   )
   if (!choices.length) {
@@ -2366,14 +2366,14 @@ document.addEventListener('click', (e) => {
         return resetPlan()
       case 'saveWorkspacePlan':
         digest()
-        return show('保存 Ver. 003 部署草稿', notice('将替换本机同一站点的 Ver. 003 部署草稿。请在部署页载入并核对摘要。保存不会发起交易。'),
+        return show('保存 Ver. 003 RC2 部署草稿', notice('将替换本机同一站点的 Ver. 003 RC2 部署草稿。请在部署页载入并核对摘要。保存不会发起交易。'),
           () => {
             const hash = saveDraft(draft, digest)
-            notify('已保存 Ver. 003 草稿 · ' + hash.slice(0,12))
+            notify('已保存 Ver. 003 RC2 草稿 · ' + hash.slice(0,12))
           }, '保存')
       case 'workspacePlan': {
         const saved = await sharedDraft(digest)
-        return resetPlan(saved,'Ver. 003 工具箱草稿（摘要 '+digest(saved)+'）')
+        return resetPlan(saved,'Ver. 003 RC2 工具箱草稿（摘要 '+digest(saved)+'）')
       }
       case 'importPlan':
         return importPlan()
@@ -2410,9 +2410,11 @@ window.addEventListener('popstate', () => {
   if (s && !pending) goto(location.hash.slice(1))
 })
 try {
-  const response = await fetch('./data.json')
+  const response = await fetch('./data.json',{cache:'no-store'})
   if (!response.ok) throw Error('未找到构建数据')
   data = await response.json()
+  if (!data.rows?.some(r => r.collection === 'Items' && Number(r.id) === 7006 && r.category === 'Sickle'))
+    throw Error('素材数据与 Ver. 003 RC2 不匹配，请重新加载管理台。')
   watchStudio(data.rows, changed => {
     for (const record of changed) applyFinal(s.rows, record)
     if (!pending && !dialog.open && !document.activeElement?.matches?.('input,select,textarea')) render()

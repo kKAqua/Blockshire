@@ -1,5 +1,5 @@
 import { getAddress, ZeroAddress, sha256, parseEther } from '../ethers.min.js'
-import { check, genesisInput, roundSpeed, fundingPlan, publicActions } from '../deploy-core.mjs'
+import { check, checkDeploymentTag, releaseTag, genesisInput, roundSpeed, fundingPlan, publicActions } from '../deploy-core.mjs'
 import { validatePlan } from '../model.mjs'
 import { unpack } from './wallet.mjs'
 
@@ -12,7 +12,7 @@ export async function decodeKit(release, parts) {
   const kit = JSON.parse(new TextDecoder().decode(raw))
   const {plan,abiText}=kit
   check(plan.buildSha256===release.buildSha256 && plan.abiSha256===release.abiSha256 &&
-    plan.tag==='ver-003-rc1' && plan.speed===10 && plan.randomness==='chainlink-v2.5-native' && !plan.deployer,'发布信息不符')
+    plan.tag===releaseTag && plan.speed===10 && plan.randomness==='chainlink-v2.5-native' && !plan.deployer,'发布信息不符')
   const artifacts=unpack(plan,abiText)
   check(genesisInput(artifacts.GenesisPlan.abi,plan.genesis).genesisDigest===plan.genesisDigest,'初始配置摘要不符')
   return {...kit,artifacts}
@@ -31,6 +31,7 @@ export function bindPlan(kit, account, preset, speed) {
   return {...kit.plan,deployer,speed:roundSpeed(speed),genesis,genesisDigest}
 }
 export function checkPrior(m,plan,kit){
+  checkDeploymentTag(m.tag)
   for(const k of ['schema','profile','chainId','tag','deployer','genesisDigest','speed','buildSha256','abiSha256','randomness'])check(m[k]===plan[k],'进度不匹配 · '+k)
   check(checkedDigest(kit,m.genesis)===plan.genesisDigest,'进度中的 Genesis 配置与原摘要不符')
   check(Array.isArray(m.receipts) && m.receipts.length>=1 && m.receipts.length<=publicActions.length &&

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>BlockShire · Ver. 003 实测入口</title>
+  <style>
+    :root { color-scheme: light; font: 16px/1.65 system-ui, sans-serif; color: #163d32; background: #f4f6f4 }
+    body { display: grid; min-height: 100svh; place-items: center; margin: 0 }
+    main { width: min(28rem, 76vw); padding: 2rem; background: white; border: 1px solid #dfe6e1; border-radius: 16px }
+    h1 { margin: .35rem 0; font-size: 1.55rem }
+    small { font-weight: 600; color: #19764d }
+    a { display: inline-block; background: #19764d; color: white; padding: .6rem 1rem; border-radius: 8px; text-decoration: none }
+  </style>
+</head>
+<body>
+  <main>
+    <small>BlockShire · Ver. 003 RC1</small>
+    <h1>玩家实测入口</h1>
+    <p id="status" role="status">正在检查本版本的部署记录与游戏文件…</p>
+    <a href="./">返回管理台</a>
+    <noscript>请启用 JavaScript 以检查部署状态。</noscript>
+  </main>
+  <script type="module">
+    import { publicRound } from './round-link.mjs?v=v3rc1'
+    const options = {mode:'same-origin',credentials:'omit',redirect:'error',cache:'no-store'}
+    try {
+      const response = await fetch('./manifest.json',options)
+      if (!response.ok) throw Error()
+      const round = publicRound(await response.json())
+      if (round.profile !== 'sepolia') throw Error()
+      const game = await fetch('./play/index.html',{...options,method:'HEAD'})
+      if (!game.ok || !game.headers.get('content-type')?.includes('text/html')) throw Error()
+      location.replace('./play/')
+    } catch {
+      document.querySelector('#status').textContent = '尚未找到完整的 Ver. 003 部署记录与游戏文件。请在绑定新合约并发布客户端后再进入。'
+    }
+  </script>
+</body>
+</html>

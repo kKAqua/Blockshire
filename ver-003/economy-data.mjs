@@ -6,7 +6,8 @@ function prices(values) {
 
 export const cropPrices = prices([4, 6, 7, 9, 8, 25, 11, 5, 9, 18, 42, 26, 8, 20, 37, 34])
 export const productPrices = prices([10, 37, 21, 26, 11, 27, 33, 33, 30, 39, 46])
-export const toolPrices = Object.freeze({ 7002: 20, 7003: 20, 7004: 120, 7005: 80 })
+export const sickle = Object.freeze({ id: 7006, category: 15, durability: 100 })
+export const toolPrices = Object.freeze({ 7002: 20, 7003: 20, 7004: 120, 7005: 80, 7006: 20 })
 
 // Per design unit + payment caps, and one pooled cap per category. All reset at UTC midnight.
 export const limits = Object.freeze({
