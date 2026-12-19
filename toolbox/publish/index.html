@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>发布核对 · BlockShire 工具箱</title>
+<style>
+*{box-sizing:border-box}
+body{background:#faf6e9;color:#332d21;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Noto Sans SC",sans-serif;margin:0}
+header{background:#193932;color:#fff8d7;padding:17px max(6vw,20px);display:flex;align-items:center;gap:22px;border-bottom:4px solid #e4a849}
+header strong{font-size:18px;margin-right:auto}
+a{color:inherit;text-underline-offset:4px}header a{white-space:nowrap}
+main{width:min(100% - 40px,1040px);margin:36px auto 64px}
+h1,h2,p{margin:0 0 10px}h1{font-size:30px}h2{font-size:20px}p,small{color:#625d4e}
+section{margin:26px 0}button,textarea{font:inherit}
+button{border:1px solid #a79777;border-radius:6px;padding:8px 15px;background:#fffdf6;cursor:pointer;color:inherit}
+button:hover{background:#fff2cc}button.primary{background:#1e5747;border-color:#1e5747;color:white}button:disabled{opacity:.5;cursor:default}
+section>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+article{background:#fffdf7;border:1px solid #cbbf9e;border-radius:9px;padding:20px 22px}
+#summary{font-weight:650;font-size:18px;color:#1e5747}
+textarea,pre,code{font:13px/1.6 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+textarea{display:block;width:100%;padding:14px;height:190px;background:#142f2b;color:#f4ecce;border:0;border-radius:8px;margin:14px 0 0;resize:vertical}
+ul{padding-left:20px}li{margin:8px 0}
+label{display:block;font-weight:600}
+code{font-weight:600;color:#27614e}
+output{color:#1e5747}
+@media(max-width:560px){header{gap:14px;flex-wrap:wrap}header strong{width:100%}main{margin-top:20px}article{padding:14px}}
+</style>
+<header><strong>BlockShire · 工具箱</strong><a href="../">工具箱首页</a><a href="../../editor/">Editor</a><a href="../studio/">NFT Studio</a></header>
+<main>
+<h1>发布核对</h1>
+<p>对照游戏已发布的内容，检查此浏览器中 Editor 保存的场景和 NFT Studio 已定稿的素材。这里只读取设计，导出后仍需审核和发布。</p>
+<section><article>
+<p id="summary" role="status">正在读取本机设计…</p>
+<p id="source"></p>
+<button id="refresh">重新核对</button>
+</article></section>
+<section><h2>场景与交互</h2><ul id="scenes"></ul></section>
+<section><h2>NFT Studio 定稿</h2><ul id="finals"></ul></section>
+<section>
+<label for="diff">设计变更 JSON</label>
+<p>只导出场景布局、图层、交互与定稿索引。引用本机新增图片时，请另行提供对应素材。不会导出图像数据、草稿或账号信息。</p>
+<div><button class="primary" disabled id="copy">复制变更</button><button disabled id="download">下载 JSON</button><output id="result"></output></div>
+<textarea readonly spellcheck="false" aria-label="设计变更 JSON" id="diff"></textarea>
+</section>
+</main>
+<script type="module" src="release.mjs"></script>
+</html>
