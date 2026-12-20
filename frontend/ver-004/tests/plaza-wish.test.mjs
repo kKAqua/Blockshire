@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {playerAction} from '../game/actions.mjs'
-import {act,createPractice} from '../game/practice.mjs'
+import {act,createPractice,syncPracticeRepair} from '../game/practice.mjs'
 import {practiceQuote,practiceWish,wishRewards,walletQuote,wishPlan,showWish,bindWish} from '../game/plaza-wish.mjs'
 
 const unit=10n**18n
@@ -264,4 +264,20 @@ test('any player can complete another outstanding inventory scan without a pledg
   await plan.validate()
   pool.needsSnapshot=()=>false
   await assert.rejects(plan.validate,/wish changed/)
+})
+
+test('saved repairs and official purchases credit the same practice treasury exactly once',()=>{
+  const s=createPractice(true)
+  const quote=()=>practiceQuote(s,1).reserve
+  const start=quote()
+  let charged=syncPracticeRepair(s,100,0)
+  charged=syncPracticeRepair(s,100,charged)
+  assert.equal(quote(),start+100n*unit)
+  assert.equal(s.seed,900)
+  act(s,'buyChicken')
+  assert.equal(quote(),start+145n*unit)
+  assert.equal(s.seed,855)
+  syncPracticeRepair(s,0,charged)
+  assert.equal(quote(),start+45n*unit)
+  assert.equal(s.seed,955)
 })
