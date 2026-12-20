@@ -8,7 +8,7 @@ import {activity,renderJournal} from './journal.mjs?v=e61a56a17ae127f1'
 import {resources,connect,practiceOnly,editorMode} from './editor-session.mjs?v=fe607041085f3c60'
 import {capability} from './batch.mjs?v=e61a56a17ae127f1'
 import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=e61a56a17ae127f1'
-import {renderDraw} from './draw/index.mjs?v=e61a56a17ae127f1'
+import {renderDraw,unopenedBundle} from './draw/starter-index.mjs?v=bundle1'
 import {weatherIcon} from './forecast.mjs?v=e61a56a17ae127f1'
 import {mountWorld} from './world/index.mjs?v=e61a56a17ae127f1'
 import {node,button,units,heading,renderPanel} from './panels.mjs?v=e61a56a17ae127f1'
@@ -190,6 +190,8 @@ function render(){
   if((!s.playing||packs)&&world){world.destroy();world=null;sceneKind=null}
   if(!s.active)renderAdmission($('admission'),session,send,refresh)
   else if(!s.playing||packs)dispose=renderDraw($('draw'),{
+    bundle:session.c.Genesis.interface?.hasFunction('drawGenesisBundle(uint8)'),
+    onEnter:()=>setPacks(false),
     account,state:s,c:session.c,a:session.a,talents,formatEther,rows:design.rows,perform,performMany,refresh,project:design.project,art:design.art,
     openMarket:()=>open('market'),openProfile:()=>open('profile'),
     onExit:s.playing?()=>setPacks(false):undefined
@@ -208,6 +210,7 @@ async function refresh(force=false){
       if(c!==session||ticket!==revision)return
       const entering=next.playing&&!c.state.playing
       c.state=next
+      if(entering&&unopenedBundle(c.account,next.journey.draws))packs=true
       render()
       if(entering)close()
       else if(dialog&&panel.open)open(dialog.section,dialog.detail)
@@ -244,6 +247,13 @@ async function performMany(entries){
   const solo=entries.length===1,draw=entries[0].action==='draw'
   try{
     await c.identity()
+    if(solo&&entries[0].action==='bundle'){
+      const intent=entries[0]
+      const validate=()=>prepareStart(intent,c.c,c.a,c.account)
+      const step=await validate()
+      if(session!==c)return
+      return await send({title:intent.heading,summary:intent.summary,steps:[step],validate})
+    }
     const steps=await Promise.all(entries.map(e=>prepareStart(e,c.c,c.a,c.account)))
     if(c!==session)return
     return await send({title:solo?entries[0].heading:draw?'Draw together':'Equip together',
@@ -264,6 +274,7 @@ async function start(entry){
       toast('Wallet changed. Connect again to load your account.')
     })
     session=connected
+    packs=connected.state.playing&&unopenedBundle(connected.account,connected.state.journey.draws)
     selectedWallet=entry.provider
     lastClock=waiting=Date.now()
     render()
@@ -322,7 +333,7 @@ async function enterPractice(afterOffer=false){
         sheet,close,toast,journalBadge,back:fn=>{dialog={onBack:fn}},leave})
     }
     if(editorMode&&(afterOffer||design.selection.scene==='draw')){
-      const {startEditorDraw}=await import('./editor-draw.mjs?v=e61a56a17ae127f1')
+      const {startEditorDraw}=await import('./editor-draw.mjs?v=bundle1')
       lesson=startEditorDraw({design,enter,leave,editorVisible})
     }else enter()
   }catch(e){toast('Could not open the practice farm. Reload the game and try again.')}
@@ -352,7 +363,7 @@ async function tick(){
   if(!c||document.hidden||review.open||refreshing||clockBusy||submitting)return
   const s=c.state,now=Date.now()
   if(!s.playing||packs){
-    if(!panel.open&&s.journey.draws?.some(e=>e.state===2)&&now-waiting>=9000){
+    if(!panel.open&&s.journey.draws?.some(e=>e.state===2)&&now-waiting>=(s.journey.draws.some(e=>e.bundled&&e.state===2)?3500:9000)){
       waiting=now
       await refresh()
     }
@@ -411,7 +422,11 @@ async function boot(){
       if(!editorMode)playText.textContent='Practice Farm'
       $('network').textContent=editorMode?'Editor · No wallet':'Local practice · No wallet'
       $('play').onclick=()=>editorMode&&design.selection.scene==='entry'?tryActivation():enterPractice()
-      if(editorMode)button(document.querySelector('#splash header'),'Try activation',tryActivation,'local-offer')
+      if(editorMode){
+        button(document.querySelector('#splash header'),'Try activation',tryActivation,'local-offer')
+        const {resumeEditorDraw}=await import('./editor-draw.mjs?v=bundle1')
+        if(new URLSearchParams(location.search).get('draw')==='1'||resumeEditorDraw(design))await enterPractice(true)
+      }
     }else{
       playText.textContent='Connect Wallet'
       $('play').onclick=select
