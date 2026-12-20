@@ -441,15 +441,25 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   const seller = await provider.getSigner(1)
   const token = at('Seed').connect(seller)
   const ranch=at('Wildlife').connect(seller)
+  const live=at('RoundPolicy').connect(seller)
+  const serial=await live.serialAt(grower,0,0)
+  assert.equal(serial,1n)
+  const certificate=new Contract(await live.animalNFT(),['function tokenURI(uint256) view returns (string)','function ownerOf(uint256) view returns (address)'],provider)
+  assert.equal(await certificate.ownerOf(serial),grower)
+  const doc=JSON.parse(Buffer.from((await certificate.tokenURI(serial)).split(',')[1],'base64'))
+  const animalAttrs=Object.fromEntries(doc.attributes.map(t=>[t.trait_type,t.value]))
+  assert.equal(animalAttrs['Maximum Lifespan (ticks)'],6048000)
+  assert.equal(animalAttrs['Critical (ticks)'],540000)
+  assert.equal(animalAttrs['Water per tick'],m.genesis.thirst[0])
   const fee=await ranch.disposalFee(0)
   for(const [i,breed] of m.genesis.breeds.entries()){
     assert.equal(await ranch.disposalFee(i),disposalQuote(breed.cost))
   }
   await assert.rejects(ranch.disposalFee(m.genesis.breeds.length))
   assert.equal((await ranch.animalOutcome(grower,0,0)).dead,false)
-  await (await token.approve(a.Wildlife,fee)).wait()
-  await assert.rejects(ranch.clearDeadAnimalAt.staticCall(0,0,fee))
-  await (await token.approve(a.Wildlife,0)).wait()
+  await (await token.approve(a.RoundPolicy,fee)).wait()
+  await assert.rejects(live.disposeAnimal.staticCall(serial,fee))
+  await (await token.approve(a.RoundPolicy,0)).wait()
   const store = at('OfficialStore').connect(seller)
   assert.equal((await store.quote(a.Farm,4000)).terms.enabled,true)
   assert.equal(await token.balanceOf(a.BuybackTreasury),parseEther('158966'))
@@ -489,24 +499,26 @@ test('prepare a playable local farm once, then fill one unit from a second walle
 
   // Only an explicit disposal can release this slot. Payment goes to the shop.
   const deadlines=await at('FarmBalance').penFeeding(grower,0)
-  assert.deepEqual([...deadlines],[9000n,18000n,432000n,1296000n,48n])
+  assert.deepEqual([...deadlines],[9000n,18000n,540000n,1296000n,48n])
   await advanceTicks(provider,deadlines[3]+5n,m.speed)
   assert.equal((await ranch.animalOutcome(grower,0,0)).dead,true)
   for(const name of ['feedAnimalAt','feedAcceleratedAt','collectAt','removeAnimalAt']){
     await assert.rejects(ranch[name].staticCall(0,0))
   }
-  await assert.rejects(ranch.clearDeadAnimalAt.staticCall(0,0,fee))
-  await (await token.approve(a.Wildlife,fee)).wait()
-  await assert.rejects(ranch.clearDeadAnimalAt.staticCall(0,0,fee-1n))
+  await assert.rejects(live.disposeAnimal.staticCall(serial,fee))
+  await (await token.approve(a.RoundPolicy,fee)).wait()
+  await assert.rejects(live.disposeAnimal.staticCall(serial,fee-1n))
   assert.equal(await ranch.penCount(grower,0),1n)
   const beforeCleanup=await token.balanceOf(grower)
-  await (await ranch.clearDeadAnimalAt(0,0,fee)).wait()
+  await (await live.disposeAnimal(serial,fee)).wait()
   assert.equal(await token.balanceOf(grower),beforeCleanup-fee)
   assert.equal(await token.balanceOf(a.BuybackTreasury),parseEther('158966')-request.reward+fee)
   assert.equal(await ranch.penCount(grower,0),0n)
   assert.equal((await at('Workshop').trough(grower,0)).rate,0n)
   assert.equal(await at('Farm').balanceOf(grower,5000),0n)
-  await assert.rejects(ranch.clearDeadAnimalAt.staticCall(0,0,fee))
+  assert.equal(await at('Farm').balanceOf(a.RoundPolicy,5000),0n)
+  await assert.rejects(certificate.ownerOf(serial))
+  await assert.rejects(live.disposeAnimal.staticCall(serial,fee))
 
   // Validate the exported ABI and default price reset on the isolated Anvil fixture.
   const adminNonce = await provider.getTransactionCount(admin.address)
@@ -1250,7 +1262,14 @@ test('Ver. 004 RC4 checks inventory burning, live balance, revision guards, pen 
       'function questTerms(uint256) view returns(uint16,uint16)',
       'function setQuestTerms(uint256,uint16,uint16,uint64)','function questRevision() view returns(uint64)','function setQuestScale(uint16,uint64)']),
     RoundPolicy:abi(['function initialSpeed() view returns(uint8)','function speedRevision() view returns(uint64)',
-      'function setSpeed(uint8,uint64)']),
+      'function setSpeed(uint8,uint64)','function animalNFT() view returns(address)',
+      'function maxLifespan(uint256) view returns(uint32)','function setMaxLifespan(uint256,uint32,uint64)',
+      'function lifespanRevision() view returns(uint64)',
+      'function animalView(uint256) view returns(address,uint8,uint8,uint8,uint256,uint256,uint256,uint8,uint256,uint256)',
+      'function animalSale(uint256) view returns(uint256,uint64,uint16,uint256)',
+      'function listAnimal(uint256,uint256,uint64,uint256)','function buyAnimal(uint256,uint256,uint8,uint256,uint256)',
+      'function disposeAnimal(uint256,uint256)','function withdrawAnimal(uint256)','function restable(uint256,uint8,uint8)',
+      'function onERC1155Received(address,address,uint256,uint256,bytes) returns(bytes4)']),
     Genesis:abi(['function activateAtGrant(address,uint256,uint256,uint256)',
       'function drawGenesisBundle(uint8)','function bundled(uint256) view returns(bool)']),
     Workshop:abi(['function wellPeriod(address) view returns(uint32)','function penCare(address,uint8) view returns(uint32,uint32,uint32,uint16)',
@@ -1258,7 +1277,7 @@ test('Ver. 004 RC4 checks inventory burning, live balance, revision guards, pen 
       'function penRules(address,uint8) view returns(uint32,uint16,uint8,uint8,uint8,uint8)']),
     Wildlife:abi([quote,clear,'function buyAnimalAtPrice(uint8,uint256)']),
     Homestead:abi(['function balanceRules() view returns(address)','function buyAtPrice(uint256,uint256,uint256)',
-      'function equipStarter(address,uint8,uint256)']),
+      'function equipStarter(address,uint8,uint256)','function cropExpiresAt(address,uint8) view returns(uint256)']),
     Habitat:abi(['function petRevision() view returns(uint64)',
       'function individual(uint256) view returns(uint64,uint64,uint16,bool)',
       'function petOdds() view returns(uint256)','function petTuning() view returns(uint48)',

@@ -19,7 +19,7 @@ function farm(){
   const c={
     FarmBalance:{
       cropCare:query(()=>[2500,5000,7500,1]),
-      animalCare:query(()=>[9000,18000,432000,1296000,48]),
+      animalCare:query(()=>[9000,18000,m.critical??540000,1296000,48]),
       feederPrice:query(()=>120n),
       actionWear:query(id=>id===7006?4n:1n),
       disposalRule:query(()=>[1500n,1n,300n]),
@@ -47,15 +47,18 @@ test('all 16 crop and 11 breed rules are pinned, scoped to the verified deployme
   const initial=await readFarmRules(c,at)
   assert.deepEqual(initial.crops.map(t=>t.water),cropWater)
   assert.deepEqual(initial.breeds.map(t=>t.thirst),genesis.thirst)
+  assert.ok(initial.breeds.every(t=>t.criticalAfter===540000))
   assert.equal(m.calls,61)
   assert.equal(await readFarmRules(c,at),initial)
   assert.equal(m.calls,62)
   m.revision++
   m.water[1]=2
   m.rate[1]=27
+  m.critical=432000
   const changed=await readFarmRules(c,at)
   assert.equal(changed.crops[1].water,2)
   assert.equal(changed.breeds[1].thirst,27)
+  assert.equal(changed.breeds[1].criticalAfter,432000)
   assert.equal(initial.crops[1].water,1)
   const other=farm()
   other.m.revision=m.revision
@@ -112,7 +115,7 @@ test('collection replaces launch timing, prices, costs and water demand at one w
   assert.equal(hen.get('Plains minimum water'),'97200')
   assert.equal(hen.get('Plains hunger (ticks)'),'9000')
   assert.equal(hen.get('Highlands production stop (ticks)'),'18000')
-  assert.equal(hen.get('Coast critical (ticks)'),'432000')
+  assert.equal(hen.get('Coast critical (ticks)'),'540000')
   assert.equal(hen.get('Plains starvation (ticks)'),'1296000')
   assert.equal(hen.get('Feeder capacity per pen (meals)'),'48')
   assert.equal(hen.get('Feeder unlock per pen (SEED)'),'120')

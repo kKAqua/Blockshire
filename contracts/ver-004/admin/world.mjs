@@ -1,4 +1,4 @@
-import {categories, directory, renderRows} from './directory.mjs?v=wish1'
+import {categories, directory, renderRows} from './directory.mjs?v=life1'
 // One descriptor drives the sandbox, the pinned chain reads and the signed operation.
 // All UI values here are integral. Expansion and starter amounts use wei in the ABI.
 export const automaticFeeding = 'Shared pen stock. One meal at hunger until collection or at critical health when idle. Earliest due first. Priority rotates when a tie exceeds stock.'
@@ -125,8 +125,8 @@ const resources = [
   })),
 ]
 // Care uses elapsed game ticks. Keep the current real-time estimates out of transaction arguments.
-export const initialAnimalCare = Object.freeze([9000,18000,432000,1296000,48])
-export const longestCycle = b => Math.ceil(b.blocks*Math.max(b.plains,b.coast,b.highlands)/10)
+export const initialAnimalCare = Object.freeze([9000,18000,540000,1296000,48])
+export const longestCycle = b => Math.ceil((b.baseBlocks ?? b.blocks)*Math.max(b.plains,b.coast,b.highlands)/10)
 export function elapsedText(ticks,speed=10) {
   const seconds = ticks * 2 / speed
   const hours=Math.floor(seconds/3600)
@@ -141,11 +141,36 @@ const care = [
     [limits('饥饿减产 · 游戏刻',1,31535997),limits('停止生产 · 游戏刻',2,31535998),
      limits('濒死 · 游戏刻',3,31535999),limits('饿死 · 游戏刻',4,31536000),limits('每栏共享上限 · 餐',1,144)],[i])),
 ]
-export const worldRules = [...resources,...care]
+// Maximum age is separate from hunger, drought and harvest timers. Only
+// seeds and adoption vouchers have a setting, keyed by the actual Farm ID.
+export const lifespanTrait = 'Maximum Lifespan (ticks)'
+export const voucherRoute = 'Animal adoption voucher'
+export const legacyAnimalRoute = 'Animal purchase or live return'
+// Share numeric care keys with the individual ERC-721. The voucher describes
+// current breed defaults. The individual uses the rules locked by its pen.
+export function voucherTraits(care,water) {
+  return [
+    ['Hunger (ticks)',Number(care[0])], ['Production stop (ticks)',Number(care[1])],
+    ['Critical (ticks)',Number(care[2])], ['Starvation (ticks)',Number(care[3])],
+    ['Water per tick',Number(water)],
+  ]
+}
+const lifespan = (seed) => list(seed ? 16 : 11, i => spec('maxLifespan',
+  seed ? '种子' : '动物领养券', '极限寿命',
+  seed ? '播种时锁定寿命。背包种子不计时，浇水不会重置寿命。已收获的作物不会枯萎。'
+       : '在牧场使用领养券入栏时锁定寿命。未兑换的券不计时。喂食和转让不会重置寿命。',
+  [seed ? 864000 : 6048000], [limits('极限寿命 · 游戏刻',1,31536000)], [(seed ? 3000 : 5000)+i],
+  {target:'RoundPolicy',revision:'lifespanRevision'}))
+const lifespans = [...lifespan(true),...lifespan(false)]
+export const worldRules = [...resources,...care,...lifespans]
 const byId = new Map(worldRules.map(x=>[x.id,x]))
 // Use the verified round's capabilities. Archived rounds retain their original
 // bounds and decimal reward previews, even when opened from the new dashboard.
 function forRound(s,x) {
+  if (x?.getter==='maxLifespan') {
+    const id=x.params[0], rule=id<5000 ? s.plan.crops[id-3000] : s.plan.breeds[id-5000]
+    return {...x,fields:[{...x.fields[0],min:longestCycle(rule)+1}]}
+  }
   if (!x || s.totals?.fixedSupply != null) return x
   if (x.id==='starterGrant') return {...x,fields:[limits('奖励 · 整 SEED',0,1000000)],impact:'已激活钱包不补发。'}
   if (x.id==='FEE_BPS') return {...x,fields:[points('手续费率',1)],impact:'调整只影响新订单。'}
@@ -160,7 +185,7 @@ export const revisionFor = method => worldRules.find(x=>x.method===method)?.revi
 export function worldDefaults(plan) {
   const world = Object.fromEntries(worldRules.map(x => [x.id,[...x.defaults]]))
   for (let i=0;i<16;i++) world['cropCare-'+i][3] = plan.cropTags[i]
-  return {world, activeWeather:{}, speedRevision:'0', weatherRevision:'0', feeRevision:'0', questRevision:'0', wishRevision:'0'}
+  return {world, activeWeather:{}, speedRevision:'0', weatherRevision:'0', feeRevision:'0', questRevision:'0', wishRevision:'0', lifespanRevision:'0'}
 }
 export function cleanupFee(cost,rule=[500,2,10]) {
   return Math.min(rule[2],Math.max(rule[1],Math.floor(cost*rule[0]/10000)))
@@ -171,11 +196,14 @@ export function tiers(s,pen) {
 export const scale = (ticks,bps) => Math.ceil(ticks*bps/10000)
 export async function readWorld(s,c,at) {
   const f=c.FarmBalance, p=c.RoundPolicy
-  // Older RC4 releases have no pool quota. Never use sandbox defaults as live values.
-  const [speedRevision,weatherRevision,feeRevision,questRevision,wishRevision]=await Promise.all([
+  // Older RC4 releases may lack quota or lifespan rules. Never show draft defaults as live values.
+  const [speedRevision,weatherRevision,feeRevision,questRevision,wishRevision,lifespanRevision]=await Promise.all([
     p.speedRevision(at),f.weatherRevision(at),c.Marketplace.feeRevision(at),c.NpcBoard.questRevision(at),
     p.wishRevision ? p.wishRevision(at) : null,
+    p.lifespanRevision ? p.lifespanRevision(at) : null,
   ])
+  s.lifespanRevision=lifespanRevision===null ? null : String(lifespanRevision)
+  if (lifespanRevision===null) for (const x of lifespans) delete s.world[x.id]
   s.wishRevision=wishRevision===null?null:String(wishRevision)
   if(wishRevision===null)delete s.world.wishLimits
   s.feeRevision=String(feeRevision)
@@ -199,6 +227,7 @@ export async function readWorld(s,c,at) {
   for(const x of worldRules) {
     if(x.getter==='speed') {s.world.speed=[s.speed];continue}
     if(x.id==='wishLimits'&&wishRevision===null)continue
+    if(x.getter==='maxLifespan'&&lifespanRevision===null)continue
     const weatherRule=x.revision==='weatherRevision'
     jobs.push(async()=>{
       const v=await read(x,weatherRule ? s.day+1 : undefined)
@@ -249,15 +278,23 @@ function careSummary(s,i,values) {
   const fullRounds=Math.floor(capacity/3), extra=capacity%3
   const shared='每栏存满需 '+n(capacity*amount)+' 份作物。'
   if(!fullRounds)return shared+'若 3 只同时进食，首轮仅够 '+capacity+' 只。'
-  return shared+'按 '+s.speed+'× 计算，3 只同步进食可供 '+fullRounds+' 轮。若一直未收取，可供约 '+
-    elapsedText(hunger*fullRounds,s.speed)+'。若一直空闲，可供约 '+elapsedText(critical*fullRounds,s.speed)+'。'+
-    (extra?'下一轮还够 '+extra+' 只。':'')
+  const lifespan=s.world['maxLifespan-'+(5000+i)]?.[0]
+  const idleRounds=lifespan==null?null:Math.floor((lifespan-1)/critical)
+  const limit=idleRounds!=null && idleRounds*3<capacity
+    ? '按当前极限寿命 '+elapsedText(lifespan,s.speed)+' 计算，3 只同批入栏后一直空闲，最多进食 '+idleRounds+' 轮，共 '+idleRounds*3+' 餐。'
+    : ''
+  return shared+'按 '+s.speed+'× 计算，3 只同步进食可供 '+fullRounds+' 轮。'+
+    (extra?'下一轮还够 '+extra+' 只。':'')+
+    '仅按存粮估算，一直未收取时约 '+elapsedText(hunger*fullRounds,s.speed)+'，一直空闲时约 '+
+    elapsedText(critical*fullRounds,s.speed)+'。'+limit
 }
 function display(s,x,i,v) {
   const formatted=x.fields[i].fmt(v)
+  if (x.getter==='maxLifespan') return formatted+' 刻（'+(s.speed??10)+'× 下约 '+elapsedText(v,s.speed)+'）'
   return (x.getter==='animalCare' && i<4 || x.getter==='scoutCooldown') ? formatted+' 刻（约 '+elapsedText(v,s.speed)+'）' : formatted
 }
 function format(s,x,v) {
+  if(x.getter==='maxLifespan')return '极限寿命 '+display(s,x,0,v[0])
   if(x.id==='petTuning')return 'B / A / S '+v.slice(0,3).map(pct).join(' / ')+' · A ≥ '+tv(v[13])+' · S ≥ '+tv(v[14])+' · 金色闪光 '+pct(v[12])+' · 加成上限 '+pct(v[15])+' · 跟随 '+Math.min(v[16],s.world.equipLimit[0])+' 只'
   const parts = x.fields.flatMap((f,i)=>{
     if (!f.max) return []
@@ -348,7 +385,7 @@ function section(scope,title,items,open=true,key='') {
 }
 export function entries(scope) {
   const {s}=scope
-  return directory(scope,worldRules.filter(x=>x.id!=='wishLimits'||s.wishRevision!==null).map(x=>{
+  return directory(scope,worldRules.filter(x=>s.world[x.id]!=null).map(x=>{
     const next=s.world[x.id], active=s.activeWeather[x.id]
     let text=format(s,x,next)
     if(active&&!same(active,next)) text='今日 '+format(s,x,active)+' → 次日 '+text
@@ -382,13 +419,14 @@ export function worldFor(scope,r) {
     if(r.c<=12) items.push(byId.get('wellRecovery'))
     if(r.c===12) items.push(byId.get('troughRule'))
   }
+  if ([4,6].includes(r.c) && scope.s.world['maxLifespan-'+r.id]) items.push(byId.get('maxLifespan-'+r.id))
   const quest=byId.get('questTerms-'+(r.c===11 ? 0 : r.id))
   if(quest && r.c>=4) items.push(quest)
   return section(scope,'关联规则',items.filter(Boolean),true,r.key)
 }
 function heading(s,x) {
-  if(['cropCare','animalCare'].includes(x.getter)){
-    const id=(x.getter==='cropCare'?3000:5000)+x.params[0]
+  if(['cropCare','animalCare','maxLifespan'].includes(x.getter)){
+    const id=x.getter==='maxLifespan'?x.params[0]:(x.getter==='cropCare'?3000:5000)+x.params[0]
     const r=s.rows.find(r=>r.collection==='Farm'&&Number(r.id)===id)
     return (r?.zh??'')+' #'+id+' · '+x.title
   }
@@ -402,13 +440,14 @@ export function worldEdit(scope,payload) {
   const before=s.world[id]
   const allowed=canEdit(scope,x)
   const name=heading(s,x)
-  const impact=(x.getter==='cropCare'||x.getter==='animalCare'?'当前品种。':x.getter==='weights'?x.group+'。':'全服生效。')+x.impact
+  const impact=(x.getter==='cropCare'||x.getter==='animalCare'||x.getter==='maxLifespan'?'当前品种。':x.getter==='weights'?x.group+'。':'全服生效。')+x.impact
   const queued=s.activeWeather[x.id]&&!same(s.activeWeather[x.id],before)
-  const isAnimal = x.getter==='animalCare'||id==='petTuning'
+  const previewRule = x.getter==='animalCare'||id==='petTuning'||x.getter==='maxLifespan'
   const content=notice(esc(impact),!care.includes(x))+
     (queued ? notice('今日 '+esc(format(s,x,s.activeWeather[x.id]))+'。下方为已排定的次日设置。') : '')+
     '<p class="hint">'+roleOf(x)+' 管理员 · 版本 '+s[x.revision]+(id==='petTuning'?' · 概率直接填百分数，可保留两位小数':x.fields.some(f=>f.name.includes('基点'))?' · 100 基点等于 1%':'')+'</p>'+
     (x.getter==='animalCare'?'<p class="hint">各适生地最长基础周期为 '+n(longestCycle(s.plan.breeds[x.params[0]]))+' 刻，须在此之后才开始饥饿。</p>':'')+
+    (x.getter==='maxLifespan'?'<p class="hint">最长适生区基础周期为 '+n(x.fields[0].min-1)+' 刻，极限寿命必须更长。调整只影响之后的播种或入栏。</p>':'')+
     '<div class="grid two" id="rule-fields">'+x.fields.map((f,i)=>{
       const k='rule'+i,extra=allowed && f.max?'inputmode="numeric"':'disabled'
       if(x.getter==='cropCare'&&i===3)
@@ -421,7 +460,7 @@ export function worldEdit(scope,payload) {
       }
       return field(k,esc(f.name)+range,before[i],extra)
     }).join('')+'</div>'+
-    (isAnimal?'<p class="hint" id="care-preview" aria-live="polite">'+esc(format(s,x,before))+'</p>':'')
+    (previewRule?'<p class="hint" id="care-preview" aria-live="polite">'+esc(format(s,x,before))+'</p>':'')
   if(!allowed) return show(name,content)
   const numbers=()=>x.fields.map((f,i)=>{
     const v=value('rule'+i)
@@ -440,7 +479,7 @@ export function worldEdit(scope,payload) {
     const op=worldChange(s,id,numbers())
     return formOp(op.target,op.method,op.args,name,op.diff,{key,impact})
   })
-  if(isAnimal) globalThis.document?.getElementById?.('rule-fields')?.addEventListener('input',()=>{
+  if(previewRule) globalThis.document?.getElementById?.('rule-fields')?.addEventListener('input',()=>{
     const preview=document.getElementById('care-preview')
     try {
       const v=numbers()

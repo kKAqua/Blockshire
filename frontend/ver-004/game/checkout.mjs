@@ -13,6 +13,16 @@ export function describe({target,method,args},addresses){
     const operator=Object.entries(addresses||{}).find(([,address])=>address===args[0])?.[0]
     return (operator||'Contract')+' · '+args[0].slice(0,6)+'…'+args[0].slice(-4)
   }
+  if(target==='RoundPolicy'){
+    const name='animal #'+args[0]
+    if(method==='listAnimal')return 'List '+name+' for '+units(args[1])+' SEED'
+    if(method==='buyAnimal')return (args[2]===4?'Buy and destroy dead ':'Buy ')+name+' · '+units(args[3])+' SEED total'
+    if(method==='restable')return 'House '+name+' in pen '+(args[1]+1)+', spot '+(args[2]+1)
+    if(method==='withdrawAnimal')return 'Move '+name+' to bag'
+    if(method==='disposeAnimal')return 'Dispose of '+name+' · '+units(args[1])+' SEED'
+    if(method==='cancelAnimal')return 'Cancel listing for '+name
+  }
+  if(method==='safeTransferFrom'&&args[1]===addresses?.RoundPolicy)return 'Redeem 1 adoption voucher · Farm #'+args[2]
   if(target==='WishingPool'){
     if(method==='discard')return 'Transfer selected NFTs to the game treasury'
     if(method==='settle')return 'Process queued wishes in order'
@@ -27,7 +37,7 @@ export function describe({target,method,args},addresses){
   if(method==='drawGenesisBundle')return 'Draw & equip · '+['Character','House','Farm'].filter((_,i)=>args[0]&(1<<i)).join(' + ')
   if(method==='requestDraw'||method==='requestAdminDraw'||method==='equip')return label[method]+' · '+['Character','House','Farm'][args[0]]
   if(method==='buyAtPrice')return 'Buy seed · Pay '+units(args[2])+' SEED'
-  if(method==='buyAnimalAtPrice')return 'Buy animal · Pay '+units(args[1])+' SEED'
+  if(method==='buyAnimalAtPrice')return 'Buy adoption voucher · Pay '+units(args[1])+' SEED'
   if(method==='clearDeadAnimalAt')return 'Clear pen '+(args[0]+1)+', spot '+(args[1]+1)+' · Pay '+units(args[2])+' SEED'
   if(method==='harvest')return 'Cut plot '+(args[0]+1)+' · Sickle'
   if(method==='claimToolAt'||method==='buyToolAt')return label[method]+' · '+['Watering can','Bucket','Hoe','Hammer','Sickle'][Number(args[1])-7002]

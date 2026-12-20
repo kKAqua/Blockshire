@@ -255,6 +255,23 @@ function readyCrop(ui,{wear=2n,held=1n,claimed=true,weatherDead=false,dead=false
 }
 const harvest=ctx=>planField(ctx,'harvest',{plot:0})
 
+test('a ripe crop still expires at its planted deadline even after the catalog changes',async t=>{
+  const ui=plotUI(t)
+  readyCrop(ui)
+  ui.ctx.c.RoundPolicy={maxLifespan:()=>assert.fail('Use the planted deadline')}
+  ui.ctx.c.Homestead.cropExpiresAt=(who,plot,at)=>{
+    assert.equal(who,ui.ctx.account)
+    assert.equal(plot,0)
+    assert.equal(at.blockTag,80000)
+    return ui.bed.plantedAt+81000n
+  }
+  assert.match(await ui.show(80000),/Max lifespan · 4h 30m · 3m 20s left, even after maturity/)
+  assert.ok(ui.host.all().some(b=>b.textContent==='Harvest'))
+  assert.match(await ui.show(81001),/Expired/)
+  assert.ok(!ui.host.all().some(b=>b.textContent==='Harvest'))
+  assert.equal(ui.updated(),true)
+})
+
 test('a living crop requires one sickle point per plot, regardless of yield, and never auto-buys',async()=>{
   for(const units of [0n,1n,8n]){
     const ui=context(),inventory=readyCrop(ui,{units,wear:25n})

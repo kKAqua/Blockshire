@@ -71,8 +71,8 @@ contract CropCareTest is FarmScenario {
         }
         (Homestead.Bed memory neglected, bool ripe) = home.inspect(ALICE, 1);
         assert(!ripe && neglected.dead);
-        // No further drying after the first maturity tick, even when harvested late.
-        vm.roll(start + 1_000_000);
+        // No further drying after maturity, right up to the final living tick.
+        vm.roll(start + 864_000 - 1);
         (bed, ripe) = home.inspect(ALICE, 0);
         assert(ripe && !bed.dead && !bed.droughtDamaged);
         assert(bed.checkedAt == start + 71_280 && bed.matureAt == bed.checkedAt);

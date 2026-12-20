@@ -215,7 +215,7 @@ contract FarmBalance is WeatherRules, FeedReserve {
     ) {
         if (id >= 11) revert InvalidAnimal();
         FeedCare storage c = feeding[id];
-        if (c.hungryAfter == 0) return (9000, 18000, 432000, 1296000, 48);
+        if (c.hungryAfter == 0) return (9000, 18000, 540000, 1296000, 48);
         return (c.hungryAfter, c.stopAfter, c.criticalAfter, c.dieAfter, c.capacity);
     }
 

@@ -132,6 +132,17 @@ contract RanchTest is FarmScenario {
         vm.stopPrank();
     }
 
+    function testBreedCannotSelectAnExitOperation() public {
+        vm.startPrank(ALICE);
+        _add(0, 0);
+        vm.expectRevert(Ranch.InvalidAnimal.selector);
+        ranch.stableAnimalAt(0, 0, 11);
+        vm.expectRevert(Ranch.InvalidAnimal.selector);
+        ranch.stableAnimal(0, 12);
+        _checkPosition(0, 0, true, 0);
+        vm.stopPrank();
+    }
+
     function testRanchLimitsAndEmptyPositions() public {
         vm.startPrank(ALICE);
         ranch.buyAnimal(9);

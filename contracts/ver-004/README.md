@@ -16,12 +16,12 @@
 | --- | --- | --- |
 | 创世配置与货币 | [Seed](src/GenesisAssets.sol) | `Seed.plan()` 指回自身。Genesis 所有者准备配置，由 Genesis 一次定稿。持币和转账不授予编辑权限。 |
 | 铸造条件与发行 | [MintController](src/MintController.sol) | `triggers()` 指回自身。配方、条件和额度在同次配置中变更。各款式按原来的编号、世代、合集分别计数。 |
-| 玩家市场与时钟 | [LaunchMarket](src/Launch.sol) | `launchPolicy()` 指回自身。手续费、时钟与许愿限额保留独立版本号。NPC 任务板单独持有任务结算权限。 |
+| 玩家市场与时钟 | [LaunchMarket](src/Launch.sol) | `launchPolicy()` 指回自身。手续费、时钟、许愿限额与极限寿命保留独立版本号。继承的 [AnimalLife](src/AnimalLife.sol) 管理领养券托管、单只动物和交易。NPC 任务板单独持有任务结算权限。 |
 | 五类配方收入 | [RecipeVault](src/MintController.sol) | `vault(0/1/2/3/9)` 返回同一金库。SEED 只可划至回购池，NFT 只可划至官方库存。其余类别返回零地址。 |
 
 索引器用实际地址读取余额、字节码与日志，每个地址只读取一次。事件再按所属接口归类。多个名称共用地址时，各名称仍须通过绑定和代码摘要核对。新部署必须使用同一构建生成的 ABI、字节码和清单。旧轮次保留原地址和签名包，不迁移资产。
 
-六个 NFT 合集保留独立地址，钱包与市场继续使用原有的合集和编号。激活金库、回购池、官方商店、配方金库及许愿池的提款和结算权限各自独立。合约体积检查覆盖应用合约、工厂及编码后的构造参数。参见[模块索引](src/)、[部署与恢复](ROUNDS.md)和[合并回归测试](test/economy/Consolidation.t.sol)。
+原六个 NFT 合集保留各自地址。新增的单只动物 ERC-721 由 RoundPolicy 构造时单独创建，不占基础清单中的名称。读取 `RoundPolicy.animalNFT()`，核对创建地址、代码及 `AnimalNFT.policy()` 回指本轮策略。激活金库、回购池、官方商店、配方金库及许愿池的提款和结算权限各自独立。合约体积检查覆盖应用合约、工厂及编码后的构造参数。参见[模块索引](src/)、[部署与恢复](ROUNDS.md)和[合并回归测试](test/economy/Consolidation.t.sol)。
 
 ## 广场许愿池候选合约
 
@@ -30,7 +30,7 @@
 ### 全金库统计与抽取
 
 1. 新轮完成经济模块和时钟绑定后，以 Genesis 地址为唯一构造参数部署 WishingPool。核对池的 `game()`、`home()`、`store()`、`seed()` 和对应代码。Genesis 所有者只需调用一次 `bindWishingPool(pool)`。独立记录地址、交易、ABI 和代码摘要，客户端通过 `Genesis.wishingPool()` 自动发现并核验绑定。原有 RC4 部署包不会完成这一步。
-2. `treasury()` 依次返回 SEED 余额、NFT 总件数、按当前官方售价计算的 NFT 总价值和剩余可抽件数。SEED 和总价值均采用 18 位小数。统计覆盖官方商店、许愿池、共享配方金库、激活金库和回购池五个地址。部署许愿池时会校验五类配方是否指向同一金库。角色、房屋、农场、宠物、农牧物品和道具六个合集全部参加。ERC-721 按实际持有的编号计件，ERC-1155 按持有份数计件。总价值为各份数量乘以 `OfficialStore.quote(...).sale` 后求和。
+2. `treasury()` 依次返回 SEED 余额、NFT 总件数、按当前官方售价计算的 NFT 总价值和剩余可抽件数。SEED 和总价值均采用 18 位小数。统计覆盖官方商店、许愿池、共享配方金库、激活金库和回购池五个地址。部署许愿池时会校验五类配方是否指向同一金库。角色、房屋、农场、宠物、农牧物品和道具六个合集全部参加。ERC-721 按实际持有的编号计件，ERC-1155 按持有份数计件。总价值为各份数量乘以 `OfficialStore.quote(...).sale` 后求和。未使用的 Farm 领养券可计入库存，策略托管的券及独立 AnimalNFT 不计入件数、价值或抽取。
 3. 在售、未上架、合成收到和直接转入的游戏 NFT 全部自动参与抽取，同一件资产在金库间移动不改变总数。可抽数等于总件数扣除 `reserved()` 所列的待开奖和待交付份数，最低为零。拒收后等待补领的 NFT 仍在金库中，实际交付时从总数和估值中扣除。大型库存可在同一区块分别查询 `reserveBalance()`、`reserved()` 和 `inventoryPage(cursor,limit)`，从游标 0 起累计每页数量和估值，直到返回的 next 为 0。
 4. 新请求遵循官方商业开关 4。启用前检查中继的原生代币预付余额、单次费用上限和库存价值。商店在售资产也可能被抽走，连续低额捐赠可能耗尽高价库存。关闭新交易不影响已付款的结算和领取。
 
@@ -38,7 +38,7 @@
 
 已激活玩家调用已绑定的 `WishingPool.discard((address,uint256,uint256)[])`。先核对 `DISCARD_VERSION() == 1`、Genesis 绑定、目标 OfficialStore 和官方商业开关 4。每行包含合约地址、实际 token ID 和数量。合并同类同编号物品，先按地址数值、再按编号升序排列。Farm 与 Items 需要给该池 ERC-1155 操作授权，Wildlife 可逐只授权。若分开确认，已完成的授权在取消转出后仍可能有效。
 
-仅从调用者转往固定 OfficialStore，ERC-721 每行限一只未装备宠物。角色、房屋、农场、空批次、零数量和重复编号均会被拒绝。任一转账失败，整笔丢弃回滚。成功时每行发出一次 `Discarded`。入库时不上架，不消耗回购预算，不支付 SEED，不触发许愿，后续库存扫描可计入抽取。参见 [Discard.t.sol](test/economy/Discard.t.sol)。
+仅从调用者转往固定 OfficialStore，ERC-721 每行限一只未装备宠物。未使用的 Farm 领养券可按份丢弃。编号动物、角色、房屋、农场、空批次、零数量和重复编号均会被拒绝。任一转账失败，整笔丢弃回滚。成功时每行发出一次 `Discarded`。入库时不上架，不消耗回购预算，不支付 SEED，不触发许愿，后续库存扫描可计入抽取。参见 [Discard.t.sol](test/economy/Discard.t.sol)。
 
 ### 许愿额度与备货
 
@@ -88,9 +88,25 @@
 
 [BalanceFactory](src/FarmBalance.sol) 使用 OpenZeppelin 的 ERC-1167 最小代理为每个家园创建独立的 FarmBalance 实例。可通过 `BalanceFactory.implementation()` 查询固定的逻辑合约地址。每个实例在创建交易内完成初始化并锁定与家园的关联，配置、喂食槽解锁记录与储粮分开保存。逻辑合约不能升级。玩家和管理员应使用当前家园的 `balanceRules()` 地址操作。此结构无需额外的钱包部署步骤。
 
+## 农牧极限寿命
+
+[极限寿命](../../docs/ver-004/LIFESPAN.zh-CN.md)以 `gameTick()` 计时。`Genesis.maxLifespan(tokenId)` 读取当前品种期限。Genesis 所有者向 RoundPolicy 提交 `setMaxLifespan(tokenId, ticks, expected)`，`expected` 取 `lifespanRevision()`。新设置须严格长于该品种各适生区中最长的基础周期，最多 31,536,000 刻。改值不影响已锁定的截止刻。
+
+- Farm #3000–3015 种子在播种时锁定期限，默认 864,000 刻，恒定 10× 下为 48 个现实小时。读取 `Homestead.cropExpiresAt(player, plot)` 获取截止刻，空地为 0。到期时即使成熟也归零，按枯株清理，默认消耗 1 点镰刀耐久。
+- Farm #5000–5010 领养券在兑换前无计时。领养时锁定寿命，默认 6,048,000 刻，恒定 10× 下为 14 个现实日。达到截止刻优先判定死亡，喂食不能续命，未收取产物归零。
+
+## 领养与单只动物交易
+
+[动物交易规则](../../docs/ver-004/LIVESTOCK.zh-CN.md)由本轮策略的 [AnimalLife](src/AnimalLife.sol) 和独立的 AnimalNFT 共同执行。所有编号都要连同本轮合集地址使用。
+
+1. 玩家在牧场选择已解锁的同品种空位或空栏，无需经过 Camp。持有人直接调用 Farm 的 `safeTransferFrom(player, policy, tokenId, 1, data)`，接收方取 `Genesis.policy()`，附带 `abi.encode(uint8(slot), uint8(position), uint32(life))`。`life` 为当前品种期限。兑换无需批量授权，原券托管，给玩家铸造 1 只 ERC-721。若位置、期限或接收校验失败，整笔回滚。
+2. `serialAt(player, slot, position)` 查询栏位编号。`animalView(id)` 返回持有人、品种、栏位、位置、出生刻、最近进食刻、截止刻、阶段、生产完成刻和订单版本。先检查持有人非零。`slot == 3` 表示背包，`stage == 4` 表示死亡。`withdrawAnimal(id)` 仅允许未挂单且空闲的活体出栏。`restable(id, slot, position)` 将背包活体放回牧场。两者都保留编号、出生、进食和截止刻。背包中无法喂食、补水或生产，饥饿与寿命继续计时。
+3. 在栏与背包均可 `listAnimal(id, price, expiry, expectedFeeBps)`，`expiry` 使用区块高度。可在生产时挂单并继续照料，活体须收完产物或结算零产量后才能交付。有效挂单锁定出入栏、转送与自行清理，可调用 `cancelAnimal(id)` 撤单。
+4. 成交前重读 `animalSale(id)` 和 `animalView(id)`，调用 `buyAnimal(id, nonce, expectedStage, maxTotal, minTicksLeft)`。活体状态不能比确认值更差，剩余自然寿命须达最低刻数，交付后同一编号进入买方背包。费用按挂单锁定的费率从标价扣除，默认 2%，向上取整至整枚 SEED。购买死畜须明确确认阶段 4，买方另付处理费，合计不得超过 `maxTotal`，同笔清理。未挂单的死畜也可由持有人调用 `disposeAnimal(id, expectedFee)` 自行清理。清理销毁动物与一份对应托管券。
+
 ## 牧场照料与自动喂食槽
 
-[动物照料规则](../../docs/ver-004/README.md#care)使用游戏刻计时。初始 10× 时，入栏或上次进食后 30 分钟饥饿，1 小时停产，24 小时濒死，72 小时饿死。生产仍按品种和地形计算。加速饲料只缩短当轮生产时间。
+[动物照料规则](../../docs/ver-004/README.md#care)使用游戏刻计时。初始 10× 时，领养或上次进食后 30 分钟饥饿，1 小时停产，30 小时濒死，72 小时饿死。生产仍按品种和地形计算。加速饲料只缩短当轮生产时间。
 
 - [FarmBalance](src/FarmBalance.sol) 的 `animalCare` 提供品种设置，`penFeeding` 提供当前栏锁定的参数。空栏进第一只动物时确定照料规则，清空再入栏后更新。管理操作见[管理台](admin/)。
 - 玩家按 `feederPrice()` 的整 SEED 报价确认解锁费，按对应的代币最小单位授权 FarmBalance，再调用 `unlockFeeder(slot, expectedPrice)`。初始 120 SEED 进入回购池。可用 `feederUnlocked(player, slot)` 查验。该权限跟随地址和栏号，覆盖三个位置。
@@ -98,10 +114,10 @@
 - `feedStock(address player, uint8 slot)` 返回 `(uint16 meals, uint256 revision, uint8 eligible)`。前两项为整栏剩余餐数与当前版本。最后一项是按位置编码的三位掩码，最低位对应第一个位置。例如 `5` 表示位置 1 和 3 可参与后续供餐。掩码为零时不能存粮。
 - `feederState(address player, uint8 slot, uint8 position)` 返回 `(uint8 stage, uint256 lastFed, uint256 nextMeal)`，分别表示该位置的照料阶段、最近进食游戏刻和按当前储粮及全栏进度预计能分到的下一餐。即使本栏仍有余粮，也可能在该动物到点前用完，此时 `nextMeal` 为零。用 `animalAt` 确认有动物并读取 `ready`，用 Workshop 的 `penRules` 读取食物和每餐份数。
 - 玩家直接调用 Farm 的 `safeTransferFrom`，将农作物 NFT 单笔转入 FarmBalance，编号为 `4000 + food`，数量为餐数乘以每餐份数。附带数据为 `abi.encode(uint8(slot), uint256(revision), uint16(expectedMeals), uint8(portion))`。`expectedMeals` 为转入前查询到的整栏余粮。版本、余粮或每餐份数变化时，重新读取并核对报价后再存粮。
-- `ready != 0` 时生产已启动且未收取，在饥饿门槛吃一餐。`ready == 0` 时动物空闲，在濒死门槛才吃。各只从入栏或最近一餐独立计时，收取和存粮都不重置。漏餐不补。生产中已饿先结算，空闲已濒死需要手动喂食。
+- `ready != 0` 时生产已启动且未收取，在饥饿门槛吃一餐。`ready == 0` 时动物空闲，在濒死门槛才吃。各只从领养或最近一餐独立计时，收取和存粮都不重置。漏餐不补。生产中已饿先结算，空闲已濒死需要手动喂食。初始 10× 下，空闲每 30 小时一轮。48 餐供 1 / 2 / 3 只理论上可吃 48 / 24 / 16 轮，即 60 / 30 / 20 天。同批新领养且一直空闲的动物在 14 天内最多吃 11 轮。
 - 到期早的先吃。同刻缺粮时按位置循环分配，首次从位置 1 开始，跳过未到点或空缺的位置。下次同刻缺粮从上次最后分到一餐的位置之后开始。粮足时不改变轮转顺序。
 - `withdrawFeed(uint8 slot)` 一次取回整栏余粮。移出或清理一只后若栏中仍有动物，余粮留在栏中。清空最后一个位置自动退粮并重置轮转，保留解锁权限。`FeedStored`、`FeedConsumed` 和 `FeedReturned` 事件按牧栏记录农作物份数。状态变更时结算已吃掉的粮，无需逐餐发交易。查询余粮使用 `feedStock`，因为合约余额可能包含已消耗但尚未销毁的粮。
-- [Ranch](src/Ranch.sol) 与 [Workshop](src/Workshop.sol) 分别处理动物状态和生产资源。自动进食不会启动新一轮生产或代收产物。生产需要玩家手动投喂，检查水位并消耗本轮食物。天气死亡和饥饿死亡均须按位置付费清理。
+- [Ranch](src/Ranch.sol) 与 [Workshop](src/Workshop.sol) 分别处理动物状态和生产资源。自动进食不会启动新一轮生产或代收产物。生产需要玩家手动投喂，检查水位并消耗本轮食物。因天气、饥饿或寿命到期死亡的动物均按编号付费清理。
 
 ## 官方商店
 

@@ -33,19 +33,25 @@
 
 Homestead 管理员可将全服统一报价调整为 1 至 9,999 整 SEED。管理台读取同一区块的 `Habitat.repairPrice()` 和 `petRevision()`。执行 `setRepairPrice(price, expectedPetRevision)` 前核对差异，确认后检查 `RepairPriceChanged` 和新报价。宠物参数版本已变化时，刷新后再预览。
 
+## 极限寿命
+
+在「参数」搜索「极限寿命」或 Maximum Lifespan，或在种子与领养券的「关联规则」中打开。Genesis 所有者可按品种分别调整 16 款种子（#3000–3015，默认 864,000 刻）和 11 款动物领养券（#5000–5010，默认 6,048,000 刻）。取值须为整数，严格长于该品种所有适生地区的基础生产周期，最多 31,536,000 刻。延长生产周期时也要满足此限制。
+
+作物在播种时锁定寿命，动物在牧场使用领养券入栏时锁定寿命。后续调参、浇水、喂食或转让都不重置已有计时。背包种子和未兑换的领养券不计时，已收获的作物不会枯萎。元数据的 `Maximum Lifespan (ticks)` 是当前品种的数值参数，实际个体以锁定值为准。旧轮次没有这项参数时，管理台隐藏对应入口。
+
 ## 动物照料与喂食槽报价
 
 在「NFT 管理」选中动物或对应畜产品，进入「关联规则」查看[品种照料参数](../../../docs/ver-004/README.md#care)。家园所有者可以按品种调整四个时间点及每栏的共享储粮上限。也可在[参数](https://kkaqua.github.io/Blockshire/ver-004/#world)的「养殖与喂食 → 自动喂食槽解锁」调整所有牧栏共用的解锁报价。
 
 | 参数 | RC4 初始值 | 修改后何时生效 |
 | --- | --- | --- |
-| 饥饿、停产、濒死、饿死 | 9,000、18,000、432,000、1,296,000 游戏刻 | 空栏首次入栏时锁定，原栏清空后才采用新值 |
+| 饥饿、停产、濒死、饿死 | 9,000、18,000、540,000、1,296,000 游戏刻 | 空栏首次入栏时锁定，原栏清空后才采用新值 |
 | 储粮上限 | 每栏共 48 餐，可设 1–144 餐 | 与照料时限一起锁定，栏内最多 3 只动物共用同一个喂食槽 |
 | 自动喂食槽价格 | 每栏 120 整 SEED，可设 1–65,535 | 未解锁的牧栏使用新报价。已解锁的牧栏无须补差价 |
 
-四个时间点严格递增，首个必须晚于该品种所有可用地形的最长生产周期，最后一个最多 31,536,000 刻。改变生产周期或地形系数时一并检查饥饿时间。10× 时每秒 5 刻，初始时限对应约 30 分钟、1 小时、24 小时和 72 小时。调速会改变实际等待时间。预览时确认单位、角色、地址和当前版本号。
+四个时间点严格递增，首个必须晚于该品种所有可用地形的最长生产周期，最后一个最多 31,536,000 刻。改变生产周期或地形系数时一并检查饥饿时间。10× 时每秒 5 刻，初始时限对应约 30 分钟、1 小时、30 小时和 72 小时。调速会改变实际等待时间。预览时确认单位、角色、地址和当前版本号。
 
-**按栏存粮，逐只计时。** 每只动物从入栏或最近一次进食起算。本轮产物收取前，到饥饿门槛吃一餐。空闲时，到濒死门槛才吃一餐。收取产物不会重置进食时间。48 餐可供 3 只同时进食 16 次。按初始设置，若 3 只同时开始生产且一直未收取，约 8 小时用完。若 3 只同时入栏后一直空闲，约 16 天用完。实际耗粮随各自的进食时间和生产状态变化。
+**按栏存粮，逐只计时。** 每只动物从入栏或最近一次进食起算。本轮产物收取前，到饥饿门槛吃一餐。空闲时，到濒死门槛才吃一餐。收取产物不会重置进食时间。48 餐可供 3 只同时进食 16 次。按初始设置，若 3 只同时开始生产且一直未收取，约 8 小时用完。一直空闲时每 30 小时吃一餐，存粮理论上可供 20 天。按默认 14 天极限寿命，同批入栏的 3 只动物若一直空闲，最多吃 11 轮、共 33 餐。实际耗粮随各自的进食时间和生产状态变化。
 
 先到进食时间的动物先吃。同一刻余粮不足时，首次从位置 1 开始，跳过无需进食的位置。下次遇到同刻缺粮时，从上次最后吃到的下一位开始。补粮不追补漏餐。生产中的动物已饥饿，先收取产物。空闲的动物已濒死，需手动喂食。喂食槽不启动生产、不代收产物、不补水，天气风险仍在。
 
@@ -75,7 +81,7 @@ The Homestead owner can change the one-time route repair price under Settings �
 
 The [NFT dashboard](https://kkaqua.github.io/Blockshire/ver-004/#nfts) starts in a local sandbox. RC4 is pending deployment. With a verified deployment selected, open a crop or animal product and choose inventory management. A successful buyback adds exactly the purchased quantity to inventory and listings. Direct transfers and minted stock need separate listing.
 
-The Homestead owner can tune hunger, production stop, critical health, starvation and reserve meals per breed. Use ascending game ticks, starting later than the longest enabled local production cycle. The initial values are 9,000, 18,000, 432,000 and 1,296,000 ticks with 48 shared meals per pen. Check the locked terms of each occupied pen via `penFeeding`. Up to three animals share a feeder. Each has a separate clock that starts on entry or at its last meal. Feed is due at hunger during production and until collection, or at critical health when idle. Collecting does not restart the clock.
+The Homestead owner can tune hunger, production stop, critical health, starvation and reserve meals per breed. Use ascending game ticks, starting later than the longest enabled local production cycle. The initial values are 9,000, 18,000, 540,000 and 1,296,000 ticks with 48 shared meals per pen. Check the locked terms of each occupied pen via `penFeeding`. Up to three animals share a feeder. Each has a separate clock that starts on entry or at its last meal. Feed is due at hunger during production and until collection, or at critical health when idle. At 10× the initial idle interval is 30 hours. Collecting does not restart the clock.
 
 Animals eat in order of their scheduled meal times. If meals are due together and there is too little food, priority starts at spot 1. At the next shortage with a tie, start after the last animal that ate. Restocking cannot make up missed meals. Collect a hungry animal’s pending produce first. Feed a critically hungry idle animal by hand. The remaining animals keep the shared stock when one leaves. A player can withdraw the remaining stock, and the contract automatically returns any leftovers when the pen is emptied.
 

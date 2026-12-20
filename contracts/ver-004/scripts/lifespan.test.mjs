@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { cropPrices, productPrices, disposalFee, limits } from './economy-data.mjs'
+
+const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
+const { crops, breeds, thirst } = JSON.parse(read('config/genesis.dashboard.json'))
+const names = new Map(JSON.parse(read('admin/catalog.json'))
+  .filter(([collection]) => collection === 'Farm').map(([, id, , , zh]) => [id, zh]))
+const report = read('../../docs/ver-004/LIFESPAN.zh-CN.md').split(/\r?\n/)
+const row = cells => assert.ok(report.includes('| ' + cells.join(' | ') + ' |'), 'Update row for ' + cells[0])
+const zones = ['plains', 'coast', 'highlands']
+const periods = spec => zones.map(zone => Math.ceil((spec.baseBlocks ?? spec.blocks) * spec[zone] / 10))
+const range = values => [Math.min(...values), Math.max(...values)]
+const cropLife = 864_000
+const animalLife = 6_048_000
+const minute = 60 * 10 / 2 // 10×, two seconds per tick at 1×
+const hour = 60 * minute
+const day = 24 * hour
+const [hungry, stop, critical, death, capacity] = [9000, 18000, 540000, 1296000, 48]
+
+test('default clocks in the bound round and standalone game agree with the care windows', () => {
+  const normalized = file => read('src/' + file + '.sol').replace(/[\s_]/g, '')
+  for (const file of ['AnimalLife', 'Genesis']) {
+    const source = normalized(file)
+    assert.ok(source.includes('if(tokenId>=3000&&tokenId<=3015)return' + cropLife + ';'), file)
+    assert.ok(source.includes('if(tokenId>=5000&&tokenId<=5010)return' + animalLife + ';'), file)
+  }
+  const care = normalized('FarmBalance')
+  assert.ok(care.includes('return(' + [hungry, stop, critical, death, capacity].join(',') + ')'))
+  assert.ok(care.includes('return(2500,5000,7500,'))
+  assert.deepEqual([animalLife / day, cropLife / hour], [14, 48])
+  assert.deepEqual([animalLife, cropLife].map(t => 2 * t / 86400), [140, 20])
+  assert.deepEqual([hungry / minute, stop / hour, critical / hour, death / hour], [30, 1, 30, 72])
+  assert.equal(day / hungry, capacity) // stocked, one animal, product left uncollected
+})
+
+test('16 crops, 37 climates, sunny yields and remaining harvest time counted from planting', () => {
+  assert.equal(crops.length, 16)
+  const durations = crops.flatMap(periods).filter(Boolean)
+  assert.equal(durations.length, 37)
+  assert.deepEqual(range(durations), [6 * minute, 90 * minute])
+  assert.equal(cropLife - Math.max(...durations), 46 * hour + 30 * minute)
+  assert.deepEqual(range(durations).map(t => [t / 4, t / 2, 3 * t / 4]),
+    [[450, 900, 1350], [6750, 13500, 20250]])
+  crops.forEach((crop, i) => {
+    assert.equal(crop.buyback, cropPrices[i].buyback)
+    row([names.get(4000 + i), ...periods(crop).map(t => t || '—'), crop.units,
+      crop.units * crop.buyback - crop.seedCost])
+  })
+})
+
+// One manual feed at adoption, immediate collection after each cycle, full
+// reserve. A meal due at a manual feed is settled first. Expiry is exclusive.
+function schedule(period, gap, interval = critical) {
+  assert.ok(period < hungry && period <= gap && gap < death)
+  let rounds = 0, extra = 0
+  for (let start = 0; start + period < animalLife; start += gap) {
+    rounds++
+    const through = Math.min(start + gap, animalLife - 1)
+    extra += Math.floor((through - start) / interval)
+  }
+  assert.ok(extra <= capacity)
+  return [rounds, extra]
+}
+
+test('11 breeds, 25 climates, one daily product net of self-grown feed and final disposal', () => {
+  assert.equal(breeds.length, 11)
+  const durations = breeds.flatMap(periods).filter(Boolean)
+  assert.equal(durations.length, 25)
+  assert.deepEqual(range(durations), [6 * minute, 24 * minute])
+  const payback = [], timely = [], delayed = []
+  breeds.forEach((breed, i) => {
+    const fee = disposalFee(breed.cost)
+    const meal = crops[breed.food].buyback * breed.amount
+    const price = productPrices[i].buyback
+    const rounds = Math.ceil((breed.cost + fee) / (price - meal))
+    const net = 14 * (price - meal) - breed.cost - fee
+    const auto = 12 * (price - meal) - breed.cost - fee - 11 * meal
+    for (const [index, period] of periods(breed).entries()) {
+      if (!period) continue
+      assert.ok(crops[breed.food][zones[index]] > 0)
+      assert.deepEqual(schedule(period, day), [14, 0])
+      assert.deepEqual(schedule(period, critical), [12, 11])
+      assert.deepEqual(schedule(period, day, day), [14, 13]) // former 24h threshold
+      if (i === 0) assert.equal(net - 13 * meal, -15)
+    }
+    payback.push(rounds)
+    timely.push(net)
+    delayed.push(auto)
+    row([names.get(5000 + i), breed.cost, fee, meal, price, rounds, net, auto])
+  })
+  assert.deepEqual(range(payback), [8, 9])
+  assert.deepEqual(range(timely), [37, 170])
+  assert.deepEqual(range(delayed), [-124, -17])
+})
+
+test('continuous sunny production stops before expiry and can exceed the egg buyback cap', () => {
+  const cycles = breed => Math.floor((animalLife - 1) / Math.min(...periods(breed).filter(Boolean)))
+  assert.equal(cycles(breeds[0]), 3359)
+  assert.equal(cycles(breeds[10]), 839)
+  const eggs = 13 * 9 * day / periods(breeds[0])[0]
+  assert.equal(eggs, 28080)
+  const { units, budget, dailyCategoryBudget } = limits[7]
+  const price = productPrices[0].buyback
+  const accepted = Math.min(units, Math.floor(Math.min(budget, dailyCategoryBudget) / price))
+  assert.deepEqual([accepted, accepted * price, dailyCategoryBudget], [1200, 12000, 30000])
+  assert.equal((100 * accepted / eggs).toFixed(2), '4.27')
+})
+
+test('the consolidated care table matches every breed, meal, water rate and production time', () => {
+  breeds.forEach((b,i) => {
+    const type=5000+i
+    row([names.get(type),type,b.amount+' × '+names.get(4000+b.food),thirst[i],
+      ...periods(b).map(t=>t?t/minute:'—')])
+  })
+  assert.equal(1036800/(3*thirst[0])/minute,72)
+  assert.equal(1036800/(3*thirst[1])/minute,28.8)
+})

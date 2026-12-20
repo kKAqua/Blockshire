@@ -67,6 +67,13 @@ contract Genesis is Admission, Metadata {
         return address(policy) == address(0) ? block.number : policy.gameTick();
     }
 
+    function maxLifespan(uint256 tokenId) external view returns (uint32) {
+        if (address(policy) != address(0)) return policy.maxLifespan(tokenId);
+        if (tokenId >= 3000 && tokenId <= 3015) return 864000;
+        if (tokenId >= 5000 && tokenId <= 5010) return 6048000;
+        revert Unavailable();
+    }
+
     function checkOpen(uint8 module) public view override {
         if (address(policy) != address(0)) policy.checkOpen(module);
     }

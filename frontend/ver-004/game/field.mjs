@@ -147,11 +147,16 @@ export async function planField(ctx,action,{plot,crop,id}={}) {
       summary=(allowed<cost?'Approve exactly '+spec.seedCost+' SEED. ':'')+
         'Buy one '+name+' seed for '+spec.seedCost+' SEED and plant it on '+place+'.'
     }
+    const life=await c.RoundPolicy?.maxLifespan?.(3000+crop)
+    if(life!=null){
+      check(life>(BigInt(spec.baseBlocks)*BigInt(spec[g.climate])+9n)/10n,'This crop would expire before harvest.')
+      summary+=' Maximum lifespan from planting · '+formatTime(life,state.speed)+'. Harvest before expiry.'
+    }
     steps.push(home('plant',plot,crop))
-    return {title:'Plant '+name,summary:summary+' '+waterHint(spec.water)+'. This farm stays equipped until all plots are clear.',steps,
+    return {title:'Plant '+name,life,summary:summary+' '+waterHint(spec.water)+'. This farm stays equipped until all plots are clear.',steps,
       validate:async()=>{
         const next=await planField(ctx,'plant',{plot,crop})
-        check(next.steps.length===steps.length,'Your seed allowance changed. Review the purchase again.')
+        check(next.steps.length===steps.length&&next.life===life,'Your seed allowance or crop lifespan changed. Review the purchase again.')
       }}
   }
   check(p.used && bed.clock.duration && bed.plantedAt===p.plantedAt && Number(bed.crop)===p.crop)
@@ -372,6 +377,12 @@ export function renderField(host,ctx) {
       el(text,'h3',title(rows,3000+crop))
       const duration=(BigInt(spec.baseBlocks)*BigInt(spec[g.climate])+9n)/10n
       el(text,'small','Base growth '+time(duration)+' · Base yield '+spec.units)
+      if(ctx.c?.RoundPolicy?.maxLifespan){
+        const life=el(card,'small','Checking crop lifespan…')
+        Promise.resolve(ctx.c.RoundPolicy.maxLifespan(3000+crop)).then(n=>{
+          life.textContent='Maximum lifespan · '+time(n)+' from planting, including time after maturity.'
+        }).catch(()=>{life.textContent='Refresh to check the crop lifespan.'})
+      }
       const t=stock(can)
       el(card,'strong',waterHint(spec.water))
       if(t?.held)el(card,'small','Can · '+t.uses+' / '+canUnits(state.gearRules.can.uses)+' left')
@@ -397,6 +408,19 @@ export function renderField(host,ctx) {
   const progress=el(stats,'strong','Checking crop progress…','growth-ticks')
   const eta=el(stats,'b','','growth-eta')
   const bar=meter(card,p.percent,100,'Crop growth')
+  const limitLabel=el(card,'small')
+  let expiresAt,refreshingLife=false
+  function updateExpiry(frame){
+    if(!expiresAt||!live())return
+    const left=expiresAt-frame.tick
+    limitLabel.textContent='Max lifespan · '+time(expiresAt-p.plantedAt)+
+      (left<=0n?' · Expired':p.dead?'':' · '+time(left)+' left, even after maturity')
+    if(left<=0n&&!p.dead&&!refreshingLife&&!busy){
+      refreshingLife=true
+      actions.replaceChildren()
+      void ctx.refresh?.()
+    }
+  }
   const waterInfo=el(card,'div',null,'water-info')
   const timeline=moistureTimeline(waterInfo,time)
   const actions=el(card,'div',null,'actions')
@@ -476,11 +500,12 @@ export function renderField(host,ctx) {
     try{
       const {c,account}=ctx
       const growing=!p.dead&&!p.mature
-      const [[current,mature],held,uses,limit,left]=await Promise.all([
+      const [[current,mature],held,uses,limit,left,expiry]=await Promise.all([
         c.Homestead.inspect(account,plot,at),growing?c.Items.balanceOf(account,can,at):0n,
         growing?c.Workshop.usesLeft(account,can,at):0n,
         growing&&!cycle?(interval??c.Homestead.waterInterval(p.crop,at)):0n,
         growing?0n:sickleLeft(ctx,at),
+        expiresAt??c.Homestead.cropExpiresAt?.(account,plot,at),
       ])
       if(!live()||busy)return
       if(!current.clock.duration||current.plantedAt!==p.plantedAt||current.crop!==BigInt(p.crop)||
@@ -491,6 +516,9 @@ export function renderField(host,ctx) {
         await ctx.refresh()
         return
       }
+      expiresAt=expiry
+      updateExpiry(state.live||state)
+      if(refreshingLife)return
       if(mature||p.dead)return terminal(p.dead,current.clock.duration,current.clock.progress/10000n,current.droughtDamaged,left)
       // The current catalog only governs the next planting. Existing crops
       // keep the exact duration and per-watering cost set when planted.
@@ -528,6 +556,8 @@ export function renderField(host,ctx) {
     }finally{checking=false}
   }
   ctx.onClock?.(frame=>{
+    updateExpiry(frame)
+    if(refreshingLife)return
     if(rates)update(frame)
     else if(lastRead!=null&&frame.tick-lastRead>=5n)sync(frame)
   })

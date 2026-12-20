@@ -94,13 +94,19 @@ assert.equal(thirst[1], thirst[7]) // Buffalo
 assert.ok(thirst.every(rate => rate >= evaporation))
 requireIncludes(balance, 'return(2500,5000,7500,plan.cropTags(id))')
 // Pin the candidate to the per-breed launch defaults and the global unlock quote.
-const care = { hunger: 9000, pause: 18000, critical: 432000, death: 1296000, capacity: 48 }
+const care = { hunger: 9000, pause: 18000, critical: 540000, death: 1296000, capacity: 48 }
 const unlockPrice = 120
 const ticksPerMinute = day / minutes
 const hour = 60 * ticksPerMinute
-assert.deepEqual([care.hunger, care.pause, care.critical, care.death].map(t => t / hour), [0.5, 1, 24, 72])
-assert.equal(care.critical / care.hunger, care.capacity)
-assert.equal(care.death, 3 * care.critical)
+assert.deepEqual([care.hunger, care.pause, care.critical, care.death].map(t => t / hour), [0.5, 1, 30, 72])
+const dayAway = 24 * hour
+const animalLife = 6048000
+const life = solidity('AnimalLife')
+requireIncludes(life, 'if(tokenId>=5000&&tokenId<=5010)return' + animalLife)
+assert.equal(animalLife, 14 * dayAway)
+assert.equal(care.hunger * care.capacity, dayAway)
+assert.equal(care.critical - dayAway, 6 * hour)
+assert.equal(care.death, 3 * dayAway)
 assert.ok(care.capacity >= 1 && care.capacity <= 144)
 assert.ok(unlockPrice >= 1 && unlockPrice <= 65535)
 requireIncludes(balance, 'return(' + [care.hunger, care.pause, care.critical, care.death, care.capacity] + ')')
@@ -141,7 +147,11 @@ requireIncludes(balance, 'fee<lowerFee?lowerFee:fee>upperFee?upperFee:fee')
 requireIncludes(ranch, 'if(expectedFee!=disposalFee(animal))revertInvalidAnimal();_pay(expectedFee)')
 requireIncludes(ranch, 'safeTransferFrom(msg.sender,home.shop(),amount)')
 requireIncludes(home, 'IProceeds(store).pool()')
-assert.equal(ranch.match(/_exit\(slot,position,true(?:,|\))/g)?.length, 1)
+requireIncludes(ranch, 'this.moveLivestock(msg.sender,slot,position,12,fed)')
+requireIncludes(life, 'h.wildlife().disposalFee(a.breed)!=expectedFee')
+requireIncludes(life, '_retire(id,msg.sender,expectedFee);h.currency().safeTransferFrom(msg.sender,h.shop(),expectedFee)')
+requireIncludes(life, 'if(dead)_retire(id,seller,disposal)')
+requireIncludes(life, 'safeTransferFrom(msg.sender,h.shop(),fee+disposal)')
 const pack = (row, bytes) => '0x' + [...row].reverse().map(n => n.toString(16).padStart(2 * bytes, '0')).join('')
 requireIncludes(balance, pack([...plots, ...pens], 2))
 requireIncludes(balance, pack([...wear, 1, 1, 1], 1))
@@ -394,19 +404,20 @@ while (afterUnlock < plots[1] + 3 * crops[0].seedCost + reserve) {
 assert.deepEqual([n, unlockCycle, unlockRemaining, delayed, afterUnlock], [35, 5, 51, 40, 981])
 
 // Project a single occupied spot under the initial clock, without weather loss.
-// Only stabling and eating set the care clock. A collection first settles the
+// Adoption starts the care clock. A meal resets it. Collection first settles the
 // previous batch, then the same reserve is used at the idle interval.
-function project(tick, { remaining, pending, lastFed = 0 }) {
+function project(tick, { remaining, pending, lastFed = 0, end = animalLife }) {
   const interval = pending ? care.hunger : care.critical
-  const eaten = Math.min(Math.floor((tick - lastFed) / interval), remaining)
+  const eaten = Math.min(Math.floor((Math.min(tick, end - 1) - lastFed) / interval), remaining)
   lastFed += eaten * interval
   const elapsed = tick - lastFed
-  const stage = [care.hunger, care.pause, care.critical, care.death].filter(x => elapsed >= x).length
-  return { pending, eaten, remaining: remaining - eaten, stage, lastFed, lost: pending && stage >= 2 }
+  const stage = tick >= end ? 4 : [care.hunger, care.pause, care.critical, care.death].filter(x => elapsed >= x).length
+  return { pending, end, eaten, remaining: remaining - eaten, stage, lastFed, lost: pending && stage >= 2 }
 }
 for (let remaining = 0; remaining <= care.capacity; ++remaining) {
   for (const pending of [true, false]) {
-    const state = { remaining, pending }
+    // Isolate the food inventory boundaries even for custom, longer lifetimes.
+    const state = { remaining, pending, end: Infinity }
     const interval = pending ? care.hunger : care.critical
     const last = remaining * interval
     for (let i = 1; i <= remaining; ++i) {
@@ -423,26 +434,30 @@ for (let remaining = 0; remaining <= care.capacity; ++remaining) {
     }
   }
 }
-const dayAway = 24 * hour
 const idleSpot = { remaining: care.capacity, pending: false }
 const producingSpot = { remaining: care.capacity, pending: true }
 const idleMeals = project(dayAway, idleSpot).eaten
 const pendingMeals = project(dayAway, producingSpot).eaten
-assert.deepEqual([idleMeals, pendingMeals], [1, 48])
-for (const [hours, idleCount, pendingCount] of [[1 / 3, 0, 0], [1, 0, 2], [8, 0, 16], [24, 1, 48], [72, 3, 48]]) {
+assert.deepEqual([idleMeals, pendingMeals], [0, 48])
+for (const [hours, idleCount, pendingCount] of [[1 / 3, 0, 0], [1, 0, 2], [8, 0, 16], [24, 0, 48], [30, 1, 48], [72, 2, 48]]) {
   assert.equal(project(hours * hour, idleSpot).eaten, idleCount)
   assert.equal(project(hours * hour, producingSpot).eaten, pendingCount)
 }
 assert.equal(project(72 * hour, producingSpot).stage, 3)
-assert.equal(project(96 * hour, { remaining: 1, pending: false }).stage, 4)
+assert.equal(project(102 * hour - 1, { remaining: 1, pending: false }).stage, 3)
+assert.equal(project(102 * hour, { remaining: 1, pending: false }).stage, 4)
+assert.equal(project(animalLife - 1, idleSpot).stage, 2)
+assert.equal(project(animalLife, idleSpot).stage, 4)
+assert.equal(project(animalLife, idleSpot).eaten, 11)
+assert.equal(project(care.critical, { ...idleSpot, end: care.critical }).eaten, 0)
 assert.equal(project(96 * hour, producingSpot).stage, 4)
 // A chicken fed at noon and collected at 12:40 eats at 12:30. Its next
-// automatic meal falls at 12:30 tomorrow, as long as one meal remains.
+// automatic meal falls at 18:30 tomorrow, as long as one meal remains.
 const beforePickup = project(40 * ticksPerMinute, producingSpot)
 assert.equal(beforePickup.lastFed, care.hunger)
 const afterPickup = { ...beforePickup, pending: false }
-assert.equal(project(care.hunger + dayAway - 1, afterPickup).eaten, 0)
-const nextDay = project(care.hunger + dayAway, afterPickup)
+assert.equal(project(care.hunger + care.critical - 1, afterPickup).eaten, 0)
+const nextDay = project(care.hunger + care.critical, afterPickup)
 assert.equal(nextDay.eaten, 1)
 assert.equal(nextDay.remaining, care.capacity - 2)
 assert.equal(project(hour, { pending: true, remaining: 0 }).lost, true)
@@ -455,7 +470,7 @@ assert.equal(delayedEggMargin, -2)
 // A due time at or before the last settlement was already served or missed.
 const intervalFor = a => a.pending ? care.hunger : care.critical
 const flock = (n, pending) => Array.from({ length: n }, () => ({ lastFed: 0, pending }))
-function settlePen(tick, { animals, remaining, cursor = 0, settledAt = 0 }) {
+function settlePen(tick, { animals, remaining, cursor = 0, settledAt = 0, end = animalLife }) {
   assert.ok(tick >= settledAt && remaining >= 0 && remaining <= care.capacity)
   const positions = animals.map(a => a && { ...a })
   const due = positions.map(a => a && a.lastFed + intervalFor(a) > settledAt
@@ -463,7 +478,7 @@ function settlePen(tick, { animals, remaining, cursor = 0, settledAt = 0 }) {
   const used = [0, 0, 0]
   while (remaining) {
     const next = Math.min(...due)
-    if (next > tick) break
+    if (next > tick || next >= end) break
     const group = [0, 1, 2].map(i => (cursor + i) % 3).filter(i => due[i] === next)
     const shortage = remaining < group.length
     for (const i of group.slice(0, remaining)) {
@@ -474,13 +489,13 @@ function settlePen(tick, { animals, remaining, cursor = 0, settledAt = 0 }) {
       if (shortage) cursor = (i + 1) % 3
     }
   }
-  return { animals: positions, remaining, cursor, settledAt: tick, used }
+  return { animals: positions, remaining, cursor, settledAt: tick, end, used }
 }
 const coverageRows = [1, 2, 3].map(n => {
   const rounds = care.capacity / n
   const full = pending => ({ animals: flock(n, pending), remaining: care.capacity })
   for (const pending of [true, false]) {
-    const pen = full(pending)
+    const pen = { ...full(pending), end: Infinity } // test depletion apart from natural expiry
     const emptyAt = rounds * intervalFor(pen.animals[0])
     assert.equal(settlePen(emptyAt - 1, pen).remaining, n)
     const done = settlePen(emptyAt, pen)
@@ -496,15 +511,20 @@ const coverageRows = [1, 2, 3].map(n => {
       for (let i = 0; i < n; i++) {
         const expected = Math.floor(remaining / n) + Number(i < remaining % n)
         assert.equal(end.used[i], expected)
-        if (n === 1) assert.equal(end.used[i], project(emptyAt, { remaining, pending }).eaten)
+        if (n === 1) assert.equal(end.used[i], project(emptyAt, { remaining, pending, end: Infinity }).eaten)
       }
     }
   }
   const hourUsed = sum(settlePen(hour, full(true)).used)
   const dayUsed = sum(settlePen(dayAway, full(false)).used)
   assert.equal(hourUsed, 2 * n)
-  assert.equal(dayUsed, n)
-  return [n, hourUsed, rounds * care.hunger / hour + ' 小时', dayUsed, rounds * care.critical / dayAway + ' 天']
+  assert.equal(dayUsed, 0)
+  assert.equal(sum(settlePen(care.critical, full(false)).used), n)
+  const expired = settlePen(animalLife, full(false))
+  assert.equal(sum(expired.used), 11 * n)
+  assert.equal(expired.remaining, care.capacity - 11 * n)
+  assert.ok(expired.animals.every(a => a.lastFed === 330 * hour))
+  return [n, hourUsed, rounds * care.hunger / hour + ' 小时', dayUsed, sum(expired.used), expired.remaining]
 })
 // Two chickens started ten minutes apart, one idle. Collection slows feeding
 // from the last meal, even though both eggs are collected at the same time.
@@ -516,9 +536,9 @@ const mixed = settlePen(hour, {
 assert.deepEqual(mixed.used, [2, 1, 0])
 assert.equal(mixed.remaining, 45)
 mixed.animals.forEach(a => { a.pending = false })
-assert.deepEqual(settlePen(dayAway, mixed).used, [0, 0, 1])
-assert.deepEqual(settlePen(dayAway + 40 * ticksPerMinute, mixed).used, [0, 1, 1])
-assert.deepEqual(settlePen(dayAway + hour, mixed).used, [1, 1, 1])
+assert.deepEqual(settlePen(care.critical, mixed).used, [0, 0, 1])
+assert.deepEqual(settlePen(care.critical + 40 * ticksPerMinute, mixed).used, [0, 1, 1])
+assert.deepEqual(settlePen(care.critical + hour, mixed).used, [1, 1, 1])
 // A shortage rotates priority only on ties. Later deposits do not backfill.
 const firstTie = settlePen(care.hunger, { animals: flock(3, true), remaining: 2 })
 assert.deepEqual(firstTie.used, [1, 1, 0])
@@ -538,12 +558,14 @@ assert.equal(staggered.cursor, 2)
 const practicePen = settlePen(hour, { animals: flock(3, true), remaining: 6 })
 assert.equal(practicePen.remaining, 0)
 practicePen.animals.forEach(a => { a.pending = false })
-assert.equal(settlePen(hour + dayAway, { ...practicePen, remaining: 6 }).remaining, 3)
+assert.equal(settlePen(hour + dayAway, { ...practicePen, remaining: 6 }).remaining, 6)
+assert.equal(settlePen(hour + care.critical, { ...practicePen, remaining: 6 }).remaining, 3)
 const offlineRows = breeds.map((b, i) => {
   const cost = b.amount * crops[b.food].buyback
   const gross = productPrices[i].buyback
   const margin = gross - cost
   assert.ok(pendingMeals * cost > gross)
+  assert.ok(14 * (margin - idleMeals * cost) > b.cost + fees[i])
   return [zh.get(5000 + i), b.amount + ' × ' + zh.get(4000 + b.food), cost * idleMeals,
     cost * pendingMeals, gross, Math.ceil(unlockPrice / (3 * margin))]
 })
@@ -570,7 +592,7 @@ const report = `# BlockShire Ver. 004 RC4 农牧经济测算
 ${table(['作物', '种子价', '份数 × 单价', '晴天毛利', '平原', '海岸', '高地'], cropRows)}
 
 - 适地差异保留了换种的理由。平原小麦适合短时周转，四叶草适合长周期。海岸从甘蔗过渡到香蕉、椰子，高地可从土豆转到草莓、冰晶花。
-- 晴天按当地基础周期的 1/4 安排补水。连续缺水达到 1/2 会受损，达到 3/4 会枯死。成熟即锁定结果。雨和雷暴持续补水，不能挽回之前的损伤。
+- 晴天按当地基础周期的 1/4 安排补水。连续缺水达到 1/2 会受损，达到 3/4 会枯死。成熟后不再因缺水受损，但最晚须在播种后 864,000 刻（10× 为 48 小时）到达前收获。雨和雷暴持续补水，不能挽回之前的损伤。
 - 肥料消耗 2 枚鸡蛋或 1 份牛奶，按回购价最低放弃 ${deliverables.get(7000)}。默认提前 20% 进度，主要适合高价值长周期作物。只为一茬小麦加速会入不敷出。
 
 ## 畜牧
@@ -583,7 +605,8 @@ ${table(['动物', '购入', '清理费', '每轮食物', '基准产物', '回�
 
 ${table(['动物', '平原', '海岸', '高地', '满栏粮田', '每 tick 耗水', '满栏续航天数'], livestockRows)}
 
-- 照料时间从入栏或最近一餐起算。默认 10× 下，30 分钟饥饿、1 小时停产、24 小时濒死、72 小时饿死。11 个品种在 25 个可养组合中的最长基础生产周期为 24 分钟，均早于饥饿门槛。平原鸡约 6 分钟产蛋，晴天及时收取一般得到 1 枚。达到饥饿后待收产量期望值为 0.75 枚，停产后该轮归零。
+- 照料时间从领养或最近一餐起算，出栏、换栏和交易不重置计时。默认 10× 下，30 分钟饥饿、1 小时停产、30 小时濒死、72 小时饿死。11 个品种在 25 个可养组合中的最长基础生产周期为 24 分钟，均早于饥饿门槛。平原鸡约 6 分钟产蛋，晴天及时收取一般得到 1 枚。达到饥饿后待收产量期望值为 0.75 枚，停产后该轮归零。
+- 动物自领养起最多存活 6,048,000 刻（10× 为 14 天）。每天按时投喂并及时收取，晴天自产粮按回购价计成本，14 轮扣购入和最终清理后每只结余 37–170 SEED。以上地区表的日净额只反映正常生产期，未摊销自然死亡后的换代成本。详见[寿命测算](LIFESPAN.zh-CN.md)。
 - 额外加速饲料用 2 份小麦或 1 份玉米合成，最低放弃 ${deliverables.get(7001)}。仍要另交动物所需食物，只缩短 20% 的本轮生产时间。以晴天最高自产毛利 30 估算，节省的时间仅值约 6。更适合赶任务或调整天气窗口。
 - 商店购入食物再饲养，单轮毛利为 ${span(purchasedMargins)}。猪会亏损。其余动物仍需占栏、投入本金和等待，并承担天气损失。官方回购的农作物和畜产品自动入库并按回购数量追加上架。挂牌成交款回流回购池，不冲减当日已用额度。
 
@@ -599,42 +622,43 @@ ${table(['动物', '平原', '海岸', '高地', '满栏粮田', '每 tick 耗�
 
 一栏共用 **${care.capacity} 餐**，鸡每餐吃 1 份小麦，奶牛每餐吃 2 份玉米。鸡栏装满一槽需 48 份小麦，奶牛栏装满一槽需 96 份玉米。建议离开前先收取当轮产物。新一轮仍需手动投喂，不能靠储粮循环生产。
 
-下表按 10×、全栏同一时刻入栏或开始生产、没有补粮和天气损失计算。时间取现实时间，天按现实 24 小时算。供餐时长指从入栏或手动喂食到最后一餐的时间。粮尽后，饥饿和死亡仍按各只动物最近一餐计时。
+下表按 10×、同一时刻领养、满槽、没有补粮和天气损失计算。时间均为现实时间。生产后一直不收取，每 30 分钟吃一餐，供餐时长算到最后一餐。空闲时每 30 小时吃一餐，24 小时回访不会多扣粮。一直空闲的动物在 14 天寿命内最多吃 11 餐，最后一餐在第 330 小时，第 336 小时自然死亡。粮尽后仍按最近一餐计算饿死时间。
 
-${table(['同栏只数', '未收取 1 小时耗餐数', '一直未收取可供多久', '空闲 24 小时耗餐数', '一直空闲可供多久'], coverageRows)}
+${table(['同栏只数', '未收取 1 小时耗餐数', '一直未收取可供多久', '空闲 24 小时耗餐数', '空闲至寿终耗餐数', '寿终剩余餐数'], coverageRows)}
 
-**同一栏也可以错开生产。** 第一只鸡 12 点开始生产，第二只 12 点 10 分开始，第三只 12 点入栏后一直空闲。到 13 点收取前，第一只在 12 点 30 分和 13 点吃了两餐，第二只在 12 点 40 分吃了一餐，第三只还没吃。满槽还剩 45 餐。此时收完两枚蛋，三只都空闲，下一批到期顺序为次日 12 点的第三只、12 点 40 分的第二只、13 点的第一只。
+**同一栏也可以错开生产。** 第一只鸡 12 点开始生产，第二只 12 点 10 分开始，第三只 12 点领养后一直空闲。到 13 点收取前，第一只在 12 点 30 分和 13 点吃了两餐，第二只在 12 点 40 分吃了一餐，第三只还没吃。满槽还剩 45 餐。此时收完两枚蛋，三只都空闲，下一批到期顺序为次日 18 点的第三只、18 点 40 分的第二只、19 点的第一只。
 
 喂食槽按到期顺序分粮。三只同时到期却只剩两餐时，首次先给位置 1 和 2。下一次同时到期且粮不够时，从位置 3 开始轮转。错过的餐不会补发。储粮用完后，生产中已饥饿的动物先结算当轮，空闲已濒死的动物需手动喂食。详见[牧场照料](README.md#care)。
 
 ### 只养一只鸡，该存多少小麦？
 
-**先看还有多久收蛋。** 按初始 10×，从手动喂食算起，不到 30 分钟收蛋无需储粮。40 分钟后收蛋存 1 份，正好 1 小时后收蛋存 2 份。若打算离开整天，建议先收蛋，给空闲的鸡存 1 份小麦，或直接把鸡放回背包。按晴天回购价，一枚蛋值 10 SEED，扣掉启动生产的 1 份小麦和另存且吃掉的 2 份，毛利已降至 ${delayedEggMargin} SEED。
+**先看还有多久收蛋。** 按初始 10×，从手动喂食算起，不到 30 分钟收蛋无需储粮。40 分钟后收蛋存 1 份，正好 1 小时后收蛋存 2 份。若打算离开整天，建议先收蛋。从上次进食起算，空闲不足 30 小时无需储粮。放回背包后无法自动进食，饥饿和寿命仍计时。按晴天回购价，一枚蛋值 10 SEED，扣掉启动生产的 1 份小麦和另存且吃掉的 2 份，毛利已降至 ${delayedEggMargin} SEED。
 
-假设一栏只养一只鸡。下面对比入栏后始终空闲和启动生产后始终未收蛋的情况。两次均从满槽开始，天气未致死，期间没有再次投喂或收取。按现实时间计，恰好达到门槛时计入该餐。
+假设一栏只养一只鸡。下面对比领养后始终空闲和启动生产后始终未收蛋的情况。两次均从满槽开始，天气未致死，期间没有再次投喂或收取。按现实时间计，恰好达到门槛时计入该餐。
 
-| 经过时间 | 刚入栏后一直空闲 | 启动生产后一直没收蛋 | 喂食槽对本轮产物的影响 |
+| 经过时间 | 领养后一直空闲 | 启动生产后一直没收蛋 | 喂食槽对本轮产物的影响 |
 | --- | --- | --- | --- |
 | 20 分钟 | 0 餐 | 0 餐 | 仍来得及正常收蛋 |
 | 1 小时 | 0 餐 | 2 餐 | 为避免饥饿减产，多消耗价值 8 SEED 的小麦 |
 | 8 小时 | 0 餐 | 16 餐 | 多消耗价值 64 SEED 的小麦，超过一只鸡 45 的购价 |
-| 24 小时 | 1 餐 | 48 餐 | 空闲时消耗价值 4 SEED 的小麦。未收蛋时用完价值 192 SEED 的小麦，仍只有原来那一轮产物 |
-| 72 小时 | 3 餐 | 48 餐 | 没收蛋的鸡在第 24 小时吃完储粮，到第 72 小时已濒死，原来的蛋也已损失 |
+| 24 小时 | 0 餐 | 48 餐 | 空闲时不扣粮。未收蛋时用完价值 192 SEED 的小麦，仍只有原来那一轮产物 |
+| 30 小时 | 1 餐 | 48 餐 | 空闲时首次扣粮，价值 4 SEED。未收蛋时已断粮 6 小时，本轮产量归零 |
+| 72 小时 | 2 餐 | 48 餐 | 没收蛋的鸡在第 24 小时吃完储粮，到第 72 小时已濒死，原来的蛋也已损失 |
 
-**一收蛋就自动节粮。** 假设中午 12 点手动喂鸡，12 点 30 分自动吃掉一餐，12 点 40 分收蛋。此后若一直空闲且仍有储粮，下一餐在次日 12 点 30 分。收取和存粮都不重置计时。喂食槽只消耗本栏的储粮，可一次取回整栏余粮。移出一只动物后，余粮留给同栏其他动物，清空最后一个位置时自动退还。
+**一收蛋就自动节粮。** 假设中午 12 点手动喂鸡，12 点 30 分自动吃掉一餐，12 点 40 分收蛋。此后若一直空闲且仍有储粮，下一餐在次日 18 点 30 分。收取和存粮都不重置计时。喂食槽只消耗本栏的储粮，可一次取回整栏余粮。移出一只动物后，余粮留给同栏其他动物，清空最后一个位置时自动退还。
 
 ### 各品种离开一天的代价
 
 下表按每栏仅养一只、从满槽开始计算。空闲和未收取两列为 **24 小时消耗食物的回购价值**。若全部从官方买粮且有货，按预设售价应再乘 2。未计启动生产已吃掉的一餐、解锁费、天气损失和网络费。末列为解锁费相当于三只同品种动物同时正常生产的晴天毛利轮数，向上取整。
 
-${table(['品种', '每餐原料', '空闲 1 餐', '未收取 48 餐', '每只一轮基准产值', '解锁费折合满栏轮数'], offlineRows)}
+${table(['品种', '每餐原料', '空闲 ' + idleMeals + ' 餐', '未收取 ' + pendingMeals + ' 餐', '每只一轮基准产值', '解锁费折合满栏轮数'], offlineRows)}
 
-一栏只养一只时，全部 11 个品种整天不收取所消耗的食物价值都会超过一轮基准产值。换成同栏三只鸡，全天空闲共用 3 份小麦。三只都启动生产并一直不收蛋，8 小时就会吃完一整槽 48 份小麦。之后若不补粮，再过 30 分钟开始减产，1 小时后这轮产量归零。自动喂食槽不补水，恢复生产前还需检查水位和背包食物。
+一栏只养一只时，全部 11 个品种整天不收取所消耗的食物价值都会超过一轮基准产值。换成同栏三只鸡，空闲 24 小时不消耗储粮，到 30 小时共吃 3 份小麦。三只都启动生产并一直不收蛋，8 小时就会吃完一整槽 48 份小麦。之后若不补粮，再过 30 分钟开始减产，1 小时后这轮产量归零。自动喂食槽不补水，恢复生产前还需检查水位和背包食物。
 
 ## 死亡清理与周转金
 
 - 作物死亡不产出。收割或清理一格都耗 1 点镰刀耐久。9 格全损需 9 点，折合 ${fmt(9 * sickleWear)} SEED。已有足够耐久时不扣现金，耐久不够且无备用镰刀时需要一次花 ${toolPrices[sickle.id]} 补购。
-- 动物死亡后停止饮水，仍占原槽。由玩家选中死亡槽位并确认清理，当次付费后释放该槽。其他槽位不受这笔清理交易影响。每只按品种当前购价的 5% 向下取整，最低 2、最高 10 SEED。费用流入官方回购池。清理会返还该位置未消耗的储粮。动物、已经消耗的食物和待收产物不会返还，也不包含新动物。
+- 在栏动物死亡后停止饮水和进食，仍占原槽。自然死亡、饿死或天气致死的清理费相同。主人可在无有效挂单时付费清理，死畜成交则由买家另付清理费并当场销毁。每只按品种当前购价的 5% 向下取整，最低 2、最高 10 SEED。费用流入官方回购池。清空最后一个位置才自动退回整栏余粮。动物、已经消耗的食物和待收产物不会返还，也不包含新动物。
 - 若开局先买鸡，余 ${remaining}，一次鸡死亡清理需 ${fees[0]}，剩 ${remaining - fees[0]}。免费工具还在时足够补种。如果水壶和镰刀都丢失，既要清理鸡又要恢复一格小麦，至少要 ${minimumRestart + fees[0]}。这就是建议等首批麦子卖出再买鸡的原因。
 
 下表假设同时损失多只动物。复种列包括清完所有死畜、补一把水壶和镰刀、再买一粒小麦种子。保有其中一件工具就少留 20。种田可先于清栏恢复，资金紧张时先留足种田所需的 ${minimumRestart}。
@@ -642,7 +666,7 @@ ${table(['品种', '每餐原料', '空闲 1 餐', '未收取 48 餐', '每只�
 ${table(['死亡只数', '全是鸡的清理费', '最高清理费', '鸡群清理与复种', '最坏清理与复种'], emergencyRows)}
 
 - 平时建议留出当前栏内动物清理费总和，再加 ${minimumRestart}。一栏 3 只鸡建议留 55，三栏 9 只高价动物留 ${minimumRestart + emergencyFee}，若同时重种 9 格小麦则留 ${fullReplant}。重建畜群另计。极端情况下 9 只驯鹿全部死亡，清理和重购需 ${herdRestock}，另备食物、工具及水。
-- 按全年天气且照料及时，37 个作物组合每轮因死亡清理增加的耐久摊销最高 ${precise(Math.max(...extraHarvestCost))}，折合每天最高 ${precise(Math.max(...dailyHarvestDelta))}。25 个畜牧组合每轮预期清理费最高 ${precise(Math.max(...extraDisposalCost))}，折合每天最高 ${precise(Math.max(...dailyDisposal))}。期望值不包含缺水、饥饿或离线造成的损失。
+- 按全年天气且照料及时，37 个作物组合每轮因死亡清理增加的耐久摊销最高 ${precise(Math.max(...extraHarvestCost))}，折合每天最高 ${precise(Math.max(...dailyHarvestDelta))}。25 个畜牧组合每轮预期清理费最高 ${precise(Math.max(...extraDisposalCost))}，折合每天最高 ${precise(Math.max(...dailyDisposal))}。此处只统计天气影响，未计自然到期、缺水、饥饿或离线造成的损失。
 - 本次调整后，作物日净额为每格 ${span(cropProfit)}，动物为每只 ${span(animalProfit)}，以上组合在默认报价和足额成交下均保持正值。现金压力集中在多只同时死亡和工具同时损坏时。极端假设 13 个账号各清理 9 只最贵动物，回购池共增加 ${13 * emergencyFee}，约为初始池的 ${fmt(13 * emergencyFee * 100 / initial)}%，不能靠清理费持续补足回购资金。
 
 ## 解锁与供水

@@ -133,6 +133,8 @@ contract Homestead is WorldClock {
     }
 
     mapping(address => mapping(uint8 => Bed)) private beds;
+    /// @notice Absolute game tick, locked when planted. Empty beds return zero.
+    mapping(address => mapping(uint8 => uint256)) public cropExpiresAt;
 
     error InvalidCrop();
     error InvalidQuantity();
@@ -240,14 +242,19 @@ contract Homestead is WorldClock {
         uint64 target;
         (target, bed.waterCost, bed.cropFactor, bed.cropUnits) = balanceRules.planting(crop, uint8(_climate(msg.sender)));
         (bed.intervalBps, bed.damageBps, bed.deathBps, bed.tags) = balanceRules.cropCare(crop);
-        farmGoods.consume(msg.sender, 3000 + uint256(crop), 1);
+        uint256 seedId = 3000 + uint256(crop);
+        uint256 life = IRoundAccess(address(admission)).maxLifespan(seedId);
+        // A new growth rule must leave at least one tick after ordinary maturity.
+        if (life <= target) revert InvalidCrop();
+        farmGoods.consume(msg.sender, seedId, 1);
         uint64 tick = gameTick().toUint64();
+        unchecked { cropExpiresAt[msg.sender][plot] = tick + life; } // uint64 + uint32 fits uint256
         bed.clock = Growth.Plot(tick, target, 0);
         bed.crop = crop;
         bed.talentVersion = attributes.talentRevision();
         bed.plantedAt = bed.hydratedAt = bed.checkedAt = tick;
         bed.lucky = talentLogic.lucky(msg.sender, bed.talentVersion);
-        planted[msg.sender]++;
+        unchecked { ++planted[msg.sender]; } // One occupied bed per slot, at most nine.
         emit Planted(msg.sender, plot, crop, target);
     }
 
@@ -274,13 +281,18 @@ contract Homestead is WorldClock {
     }
 
     // Lock the first maturity tick exactly, including when the interval is settled late.
-    function _settleBed(Bed memory bed, address player, uint64 tick) private view returns (Bed memory, bool) {
+    function _settleBed(Bed memory bed, address player, uint64 tick) private view {
         if (bed.matureAt == 0) {
             (bed.clock.progress, bed.matureAt) =
                 talentLogic.settle(player, bed.talentVersion, bed.tags, bed.clock, tick);
         }
         bed.clock.lastBlock = tick;
-        return (bed, bed.matureAt != 0);
+    }
+
+    // Only growth changes on an equipment checkpoint. Preserve all planted terms.
+    function _saveGrowth(Bed storage saved, Bed memory bed) private {
+        saved.clock = bed.clock;
+        saved.matureAt = bed.matureAt;
     }
 
     // Settle under the prior character before its slot changes. Work is bounded by nine plots.
@@ -289,9 +301,11 @@ contract Homestead is WorldClock {
         if (planted[player] == 0) return;
         uint64 tick = gameTick().toUint64();
         for (uint8 i; i < PLOTS; ++i) {
-            if (beds[player][i].clock.duration != 0) {
-                (beds[player][i],) = _settleBed(beds[player][i], player, tick);
-            }
+            if (tick >= cropExpiresAt[player][i]) continue; // includes empty plots
+            Bed storage saved = beds[player][i];
+            Bed memory bed = saved;
+            _settleBed(bed, player, tick);
+            _saveGrowth(saved, bed);
         }
     }
 
@@ -331,7 +345,13 @@ contract Homestead is WorldClock {
         bed = beds[player][plot];
         if (bed.clock.duration != 0) {
             uint64 tick = gameTick().toUint64();
-            (bed, mature) = _settleBed(bed, player, tick);
+            // Expiry also applies to ripe crops. No more weather or growth work is needed.
+            if (tick >= cropExpiresAt[player][plot]) {
+                bed.dead = true;
+                return (bed, false);
+            }
+            _settleBed(bed, player, tick);
+            mature = bed.matureAt != 0;
             uint64 until = mature ? bed.matureAt : tick;
             _hydrate(bed, _climate(player), until);
             if (bed.dead) mature = false;
@@ -391,10 +411,11 @@ contract Homestead is WorldClock {
         if (mature) revert AlreadyMature();
         (,, uint256 waterCredit, uint256 fertilizerCredit,) = engine.activeEffects(msg.sender);
         uint256 bonus;
+        Bed storage saved = beds[msg.sender][plot];
         if (fertilizer) {
             if (bed.fertilized) revert AlreadyTended();
             items.consume(msg.sender, FERTILIZER, 1);
-            bed.fertilized = true;
+            saved.fertilized = true;
             bonus = fertilizerCredit;
         } else {
             if (bed.watered && bed.hydratedAt == bed.clock.lastBlock) revert AlreadyTended();
@@ -402,7 +423,7 @@ contract Homestead is WorldClock {
             address board = IRoundAccess(address(admission)).npcBoard();
             if (board != address(0)) IBoard(board).recordWater(msg.sender);
             if (!bed.watered) bonus = waterCredit;
-            bed.watered = true;
+            saved.watered = true;
             bed.hydratedAt = bed.clock.lastBlock;
         }
         uint256 target = uint256(bed.clock.duration) * Growth.SCALE;
@@ -410,7 +431,10 @@ contract Homestead is WorldClock {
         if (credit > target - bed.clock.progress) credit = target - bed.clock.progress;
         bed.clock.progress += credit;
         if (bed.clock.progress == target) bed.matureAt = bed.clock.lastBlock;
-        beds[msg.sender][plot] = bed;
+        _saveGrowth(saved, bed);
+        saved.hydratedAt = bed.hydratedAt;
+        saved.checkedAt = bed.checkedAt;
+        saved.droughtDamaged = bed.droughtDamaged;
         emit Tended(msg.sender, plot, fertilizer, credit);
     }
 
@@ -420,7 +444,8 @@ contract Homestead is WorldClock {
         (Weather weather, uint256 units, bool dead) = _cropResult(msg.sender, plot, bed);
         // Both clearing and reaping consume the configured sickle wear. Death never issues goods.
         delete beds[msg.sender][plot];
-        planted[msg.sender]--;
+        delete cropExpiresAt[msg.sender][plot];
+        unchecked { --planted[msg.sender]; } // inspect confirmed an occupied bed
         emit CropResolved(msg.sender, plot, bed.crop, weather, units, dead);
         if (!dead) {
             harvests[msg.sender][equipped[msg.sender].farm]++;

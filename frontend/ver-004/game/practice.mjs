@@ -7,7 +7,8 @@ export const rules = Object.freeze({
   penCost: [350,1200,3200],
   toolLife: [100,100,100,1,100], toolCost: [20,20,120,80,20],
   day: 900, period: 1800, reminder: 450, damage: 900, wither: 1350,
-  hunger: 9000, stop: 18000, critical: 432000, death: 1296000,
+  cropLife:864000, animalLife:6048000, feeBps:200, ticksPerBlock:10,
+  hunger: 9000, stop: 18000, critical: 540000, death: 1296000,
   feederPrice: 120, mealCapacity: 48, canSize: 3, bucketSize: 1, wellCapacity: 10800,
   thirst: 16, minimum: 86400, capacity: 1036800, seedCost: 5,
   chickenCost: 45, clearFee: 2, wheatPrice: 4, eggPrice: 10, wheatSale: 8, eggSale: 20
@@ -15,7 +16,7 @@ export const rules = Object.freeze({
 const names=['Watering can','Bucket','Hoe','Hammer','Sickle']
 const check=(ok,reason)=>{if(!ok)throw Error(reason)}
 const field=locked=>({locked,used:false,crop:0,percent:0,mature:false,dead:false,
-  watered:false,boosted:false,damaged:false,lastWater:0,ready:0,units:0})
+  watered:false,boosted:false,damaged:false,plantedAt:0,expiresAt:0,lastWater:0,ready:0,units:0})
 const spot=()=>({occupied:false,dead:false,hungry:false,resolved:false,ready:0,lastFed:0,units:0,stage:0})
 // Collection changes the next deadline, but only a meal changes lastFed.
 export const feedInterval=a=>a.ready?rules.hunger:rules.critical
@@ -26,7 +27,10 @@ export function feedSchedule(pen,from,until=Number.MAX_SAFE_INTEGER){
   const {animals}=pen
   let {meals,cursor}=pen
   const lastFed=animals.map(a=>a.lastFed),next=animals.map(()=>0)
-  const due=animals.map(a=>canEat(a)&&a.lastFed+feedInterval(a)>from?a.lastFed+feedInterval(a):Infinity)
+  const due=animals.map(a=>{
+    const at=a.lastFed+feedInterval(a)
+    return canEat(a)&&at>from&&at<a.expiresAt?at:Infinity
+  })
   while(meals){
     const tick=Math.min(...due)
     if(tick>until||!Number.isFinite(tick))break
@@ -43,6 +47,7 @@ export function feedSchedule(pen,from,until=Number.MAX_SAFE_INTEGER){
       if(!next[j])next[j]=tick
       lastFed[j]=tick
       due[j]+=feedInterval(animals[j])
+      if(due[j]>=animals[j].expiresAt)due[j]=Infinity
     }
     meals-=served
   }
@@ -52,7 +57,10 @@ export function createPractice(withPlaza=false){
   return {
     tick:0,seed:1000,rain:false,claimed:false,tools:[0,0,0,0,0],
     water:rules.wellCapacity,get well(){return 100*this.water/rules.wellCapacity},
-    can:0,bucket:0,wheat:0,eggs:0,chickens:0,
+    // Unused Farm #5000 vouchers never age. Each redeemed animal has its
+    // own identity and moves between its pen and its owner's loose stock.
+    can:0,bucket:0,wheat:0,eggs:0,chickens:0,loose:[],serial:0,neighbor:null,
+    lifespans:{3000:rules.cropLife,5000:rules.animalLife},
     stock:withPlaza?{wheat:16,eggs:9}:{wheat:0,eggs:0},
     treasury:160000-1000, // The starter grant is paid from the fixed reserve.
     plots:Array.from({length:9},(_,i)=>field(i!==0)),
@@ -65,8 +73,9 @@ export function createShopExample(){
   return {seed:100,wheat:2,eggs:2,stock:{wheat:0,eggs:0}}
 }
 // Three chickens start together so every half hour uses three shared meals.
-export function createFeederExample(){
+export function createFeederExample(lifespan=rules.animalLife){
   const s=createPractice()
+  s.lifespans[5000]=lifespan
   act(s,'claim')
   act(s,'unlockPen')
   act(s,'fillBucket')
@@ -80,19 +89,32 @@ export function createFeederExample(){
   return s
 }
 function grow(s,p){
-  if(!p.used||p.dead||p.mature)return
-  const until=Math.min(p.ready,s.tick)
-  if(s.rain)p.lastWater=until
-  const dry=until-p.lastWater
-  p.watered=s.rain||dry<rules.reminder
-  if(dry>=rules.damage)p.damaged=true
-  const end=Math.min(until,p.lastWater+rules.wither)
-  p.percent=Math.floor(100*(rules.period-(p.ready-end))/rules.period)
-  if(dry>=rules.wither){p.dead=true;p.units=0;return}
-  if(until===p.ready){
-    p.mature=true
-    p.units=Math.round(4*(s.rain?1.2:1)*(p.damaged?0.75:1))
+  if(!p.used||p.dead)return
+  if(!p.mature){
+    const until=Math.min(p.ready,s.tick)
+    if(s.rain)p.lastWater=until
+    const dry=until-p.lastWater
+    p.watered=s.rain||dry<rules.reminder
+    if(dry>=rules.damage)p.damaged=true
+    const end=Math.min(until,p.lastWater+rules.wither)
+    p.percent=Math.floor(100*(rules.period-(p.ready-end))/rules.period)
+    if(dry>=rules.wither){p.dead=true;p.units=0;return}
+    if(until===p.ready){
+      p.mature=true
+      p.units=Math.round(4*(s.rain?1.2:1)*(p.damaged?0.75:1))
+    }
   }
+  if(s.tick>=p.expiresAt){p.dead=true;p.mature=false;p.units=0}
+}
+function age(a,tick){
+  if(a.sale&&Math.floor(tick/rules.ticksPerBlock)>=a.sale.expiry)delete a.sale
+  if(a.dead)return
+  const idle=tick-a.lastFed
+  a.stage=tick>=a.expiresAt||idle>=rules.death?4:idle>=rules.critical?3:idle>=rules.stop?2:idle>=rules.hunger?1:0
+  a.hungry=a.stage>0
+  a.dead=a.stage===4
+  a.resolved=!a.dead&&a.ready>0&&tick>=a.ready
+  a.units=a.resolved&&!a.hungry?1:0
 }
 function tend(s,pen,from){
   if(pen.locked)return
@@ -101,18 +123,14 @@ function tend(s,pen,from){
   pen.cursor=plan.cursor
   let drink=0,last=from
   for(const [j,a] of pen.animals.entries()){
-    if(!a.occupied||a.dead)continue
-    a.lastFed=plan.lastFed[j]
-    const end=Math.min(s.tick,a.lastFed+rules.death)
-    drink+=(end-from)*rules.thirst
-    last=Math.max(last,end)
-    const idle=s.tick-a.lastFed
-    a.stage=idle>=rules.death?4:idle>=rules.critical?3:idle>=rules.stop?2:idle>=rules.hunger?1:0
-    a.hungry=a.stage>0
-    a.dead=a.stage===4
-    a.resolved=!a.dead&&a.ready>0&&s.tick>=a.ready
-    // Training rounds down late eggs. Wallet play uses the live yield rule.
-    a.units=a.resolved&&!a.hungry?1:0
+    if(!a.occupied)continue
+    if(!a.dead){
+      a.lastFed=plan.lastFed[j]
+      const end=Math.min(s.tick,a.expiresAt,a.lastFed+rules.death)
+      drink+=(end-from)*rules.thirst
+      last=Math.max(last,end)
+    }
+    age(a,s.tick)
   }
   pen.level=s.rain?pen.capacity:Math.max(0,pen.level-drink-8*(s.tick-last))
 }
@@ -123,6 +141,8 @@ export function advance(s,ticks){
   s.water=Math.min(rules.wellCapacity,s.water+ticks)
   for(const p of s.plots)grow(s,p)
   for(const pen of s.pens)tend(s,pen,from)
+  for(const a of s.loose)age(a,s.tick)
+  if(s.neighbor)for(const a of s.neighbor.loose)age(a,s.tick)
   return s
 }
 function pay(s,n){
@@ -228,18 +248,33 @@ export function act(s,action,i=0,j=action==='deposit'?1:0){
     case 'unlockPen':return expand(s,i,true)
     case 'sell':case 'sellWheat':case 'sellEggs':return sell(s,action)
     case 'buyWheat':case 'buyEgg':return buyProduce(s,action==='buyEgg')
+    case 'invite':return invite(s)
+    case 'cancelAnimal':{
+      const {a}=locate(s,i)
+      check(a.sale,'The listing has already ended.')
+      delete a.sale
+      return 'Listing cancelled.'
+    }
+    case 'disposeAnimal':{
+      const {a,index,pen}=locate(s,i)
+      check(!pen&&a.dead&&!a.sale,'Choose an unlisted dead chicken in your bag.')
+      pay(s,rules.clearFee)
+      s.loose.splice(index,1)
+      return 'Disposed of chicken #'+i+'.'
+    }
     case 'buyChicken':
       pay(s,rules.chickenCost)
       s.chickens++
-      return 'Chicken added to your bag.'
+      return 'One chicken adoption voucher added. Redeem it at the ranch.'
   }
   if(['plant','water','harvest'].includes(action)){
     const p=s.plots[i]
     check(p&&!p.locked,'Unlock this plot first.')
     if(action==='plant'){
       check(!p.used,'This plot is occupied.')
+      const expiresAt=expiry(s,3000)
       pay(s,rules.seedCost)
-      Object.assign(p,{used:true,lastWater:s.tick,ready:s.tick+rules.period})
+      Object.assign(p,{used:true,plantedAt:s.tick,expiresAt,lastWater:s.tick,ready:s.tick+rules.period})
       grow(s,p)
       return 'Wheat planted.'
     }
@@ -286,14 +321,23 @@ export function act(s,action,i=0,j=action==='deposit'?1:0){
     pen.level=pen.capacity
     return 'Trough filled.'
   }
-  if(action==='move'){
-    const vacant=pen.animals.find(a=>!a.occupied)
-    check(vacant,'All three spots are taken.')
-    check(s.chickens>0,'Buy a chicken first.')
-    s.chickens--
+  if(action==='move'||action==='restable'){
+    const vacant=pen.animals.findIndex(a=>!a.occupied)
+    check(vacant>=0,'All three spots are taken.')
+    let animal
+    if(action==='move'){
+      check(s.chickens>0,'Buy a chicken adoption voucher first.')
+      animal=hatch(s)
+      s.chickens--
+    }else{
+      const index=s.loose.findIndex(a=>a.serial===j)
+      animal=s.loose[index]
+      check(animal&&!animal.dead&&!animal.sale,'Choose a living, unlisted chicken.')
+      s.loose.splice(index,1)
+    }
+    pen.animals[vacant]=animal
     pen.count++
-    Object.assign(vacant,{occupied:true,lastFed:s.tick})
-    return 'Chicken moved into pen '+(i+1)+'.'
+    return 'Chicken #'+animal.serial+' moved into pen '+(i+1)+'.'
   }
   if(action==='deposit'){
     const meals=j
@@ -314,20 +358,16 @@ export function act(s,action,i=0,j=action==='deposit'?1:0){
   const a=pen.animals[j]
   check(a?.occupied,'Choose an occupied spot.')
   if(action==='remove'||action==='clear'){
+    check(!a.sale,'Cancel the listing first.')
     if(action==='remove'){
       check(!a.dead&&!a.ready,'Only idle, living chickens can return to the bag.')
-      s.chickens++
+      s.loose.push(a)
     }else{
       check(a.dead,'Only dead chickens require disposal.')
       pay(s,rules.clearFee)
     }
-    pen.count--
-    pen.animals[j]=spot()
-    const result=action==='remove'?'Chicken returned to your bag.':'Spot cleared.'
-    if(pen.count)return result
-    const refund=pen.meals
-    s.wheat+=refund
-    pen.meals=pen.cursor=0
+    const refund=vacate(s,pen,j)
+    const result=action==='remove'?'Chicken moved to your bag. Its clocks keep running.':'Spot cleared.'
     return result+(refund?' Returned '+refund+' unused wheat to your bag.':'')
   }
   check(!a.dead,'Clear this spot first.')
@@ -347,4 +387,105 @@ export function act(s,action,i=0,j=action==='deposit'?1:0){
     return result
   }
   throw Error('Unknown practice action.')
+}
+
+// Lock the design's current limit at first use. Returning to a pen, changing
+// owner, watering and feeding cannot renew a crop's or animal's lifespan.
+function expiry(s,id){
+  const ticks=s.lifespans[id]
+  check(Number.isSafeInteger(ticks)&&ticks>rules.period&&ticks<=31536000&&
+    Number.isSafeInteger(s.tick+ticks),'Check the maximum lifespan for this design.')
+  return s.tick+ticks
+}
+function hatch(s){
+  const expiresAt=expiry(s,5000)
+  return {...spot(),occupied:true,serial:++s.serial,born:s.tick,expiresAt,lastFed:s.tick,nonce:0}
+}
+function vacate(s,pen,index){
+  pen.animals[index]=spot()
+  if(--pen.count)return 0
+  const refund=pen.meals
+  s.wheat+=refund
+  pen.meals=pen.cursor=0
+  return refund
+}
+
+function locate(s,serial,neighbor=false){
+  const actor=neighbor?s.neighbor:s
+  check(actor&&Number.isSafeInteger(serial)&&serial>0,'Choose a chicken.')
+  for(const pen of actor.pens||[]){
+    const index=pen.animals.findIndex(a=>a.serial===serial)
+    if(index>=0)return {actor,pen,index,a:pen.animals[index]}
+  }
+  const index=actor.loose.findIndex(a=>a.serial===serial)
+  check(index>=0,'This chicken has moved. Review the market again.')
+  return {actor,index,a:actor.loose[index]}
+}
+const block=s=>Math.floor(s.tick/rules.ticksPerBlock)
+export function animalFee(price){
+  check(Number.isSafeInteger(price)&&price>0&&price<=160000,'Enter a whole SEED price up to 160,000.')
+  const fee=Math.ceil(price*rules.feeBps/10000)
+  check(price>fee,'The asking price must cover the fee and leave at least 1 SEED.')
+  return fee
+}
+function offer(s,a,price,duration){
+  a.sale={price,expiry:block(s)+duration,nonce:++a.nonce}
+}
+export function listChicken(s,serial,price,duration,outside=false){
+  animalFee(price)
+  check([1800,43200,302400].includes(duration),'Choose a listing duration.')
+  const {a,pen,index}=locate(s,serial)
+  check(!a.sale,'Already listed.')
+  if(outside){
+    check(pen&&!a.dead&&!a.ready,'Only an idle, living chicken can leave the pen.')
+    vacate(s,pen,index)
+    s.loose.push(a)
+  }
+  offer(s,a,price,duration)
+  return 'Chicken #'+serial+' listed for '+price+' SEED.'
+}
+
+// The practice neighbor activates once and pays for an example chicken from
+// the same finite reserve. No balance or sale is shared between sessions.
+function invite(s){
+  check(!s.neighbor,'Your practice neighbor is already here.')
+  check(s.treasury>=1000,'Not enough SEED for a practice neighbor.')
+  const a=hatch(s)
+  s.treasury-=1000-rules.chickenCost
+  s.neighbor={seed:1000-rules.chickenCost,loose:[a]}
+  offer(s,a,rules.chickenCost,302400)
+  return 'Your practice neighbor listed a chicken. Both traders use the same clock.'
+}
+
+export function chickenQuote(s,serial,neighbor=false){
+  const {a}=locate(s,serial,neighbor)
+  check(a.sale&&a.sale.expiry>block(s),'This listing is no longer active.')
+  check(a.dead||!a.ready,'The seller must collect the egg or clear the cycle before a live sale.')
+  const {price,nonce}=a.sale
+  const fee=animalFee(price),cleanup=a.dead?rules.clearFee:0
+  const left=a.dead?0:a.expiresAt-s.tick
+  const minimum=left-Math.min(Math.floor(left/20),rules.ticksPerBlock*15)
+  return {serial,neighbor,nonce,price,fee,cleanup,total:price+cleanup,stage:a.stage,expiresAt:a.expiresAt,lastFed:a.lastFed,minimum}
+}
+export function tradeChicken(s,quote,acceptDisposal=false){
+  const {serial,neighbor}=quote
+  check(s.neighbor&&typeof neighbor==='boolean','Invite a practice neighbor first.')
+  const live=chickenQuote(s,serial,neighbor)
+  check(Object.keys(live).every(k=>k==='minimum'||quote[k]===live[k])&&
+    (live.stage===4?quote.minimum===0:quote.minimum>0&&live.expiresAt-s.tick>=quote.minimum),
+    'The animal or offer changed. Review it again.')
+  const {actor,a,pen,index}=locate(s,serial,neighbor)
+  const buyer=neighbor?s:s.neighbor
+  check(!a.dead||acceptDisposal===true,'Confirm purchase and immediate disposal of the dead chicken.')
+  check(buyer.seed>=live.total,'The buyer needs '+live.total+' SEED.')
+  if(pen)vacate(s,pen,index)
+  else actor.loose.splice(index,1)
+  buyer.seed-=live.total
+  actor.seed+=live.price-live.fee
+  s.treasury+=live.fee+live.cleanup
+  delete a.sale
+  a.nonce++
+  if(!a.dead)buyer.loose.push(a)
+  return (neighbor?'Bought':'Sold')+' chicken #'+serial+'. '+live.fee+' SEED fee.'+
+    (a.dead?' Disposed immediately for '+live.cleanup+' SEED.':neighbor?' Move it into an open pen to resume care.':'')
 }

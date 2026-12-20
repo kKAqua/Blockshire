@@ -7,6 +7,7 @@ const actions={
   Homestead:'buyAtPrice plant water harvest fertilize equip',NpcBoard:'acceptAtTerms deliver recordRain',
   Marketplace:'listAtFee cancel buy',OfficialStore:'buyAt sellAt',RoundRandomness:'deliver',
   FarmBalance:'unlockFeeder withdrawFeed',Habitat:'repair setEquipped',WishingPool:'wish claim settle discard',
+  RoundPolicy:'restable withdrawAnimal disposeAnimal listAnimal cancelAnimal buyAnimal',
   Farm:'setApprovalForAll safeTransferFrom',Items:'setApprovalForAll',Houses:'setApprovalForAll',Farms:'setApprovalForAll',
   GenesisCharacters:'approve setApprovalForAll',
   Wildlife:'approve setApprovalForAll scout claimPet expire feed buyAnimalAtPrice stableAnimalAt collectAt clearDeadAnimalAt removeAnimalAt feedAnimalAt feedAcceleratedAt',
@@ -54,6 +55,16 @@ export function playerAction(a,{target,method,args},account){
   if(method==='drawGenesisBundle')return args.length===1&&Number.isInteger(args[0])&&args[0]>0&&args[0]<=7
   if(method==='requestAdminDraw')return args.length===1&&[0,1,2].includes(args[0])
   const [who,value]=args
+  if(target==='RoundPolicy'){
+    if(!a.RoundPolicy||!positive(who))return false
+    if(method==='restable')return args.length===3&&position(value)&&position(args[2])
+    if(method==='disposeAnimal')return args.length===2&&payment(value)
+    if(method==='listAnimal')return args.length===4&&payment(value)&&positive(args[2])&&revision(args[2])&&
+      positive(args[3])&&args[3]<10000n&&value/unit*(10000n-args[3])>=10000n
+    if(method==='buyAnimal')return args.length===5&&validId(value)&&Number.isInteger(args[2])&&args[2]>=0&&args[2]<=4&&
+      payment(args[3])&&args[3]>=2n*unit&&validId(args[4])&&args[4]<(1n<<32n)&&(args[2]===4?args[4]===0n:args[4]>0n)
+    return args.length===1
+  }
   if(target==='WishingPool'){
     if(!a.WishingPool)return false
     if(method==='discard')return args.length===1&&discardEntries(a,who)
@@ -66,6 +77,12 @@ export function playerAction(a,{target,method,args},account){
   if(method==='withdrawFeed')return args.length===1&&position(who)
   if(method==='safeTransferFrom'){
     const [from,to,id,units,data]=args
+    if(a.RoundPolicy&&to===a.RoundPolicy){
+      if(args.length!==5||!account||from!==account||!Number.isInteger(id)||id<5000||id>5010||
+        units!==1n||typeof data!=='string'||!/^0x[0-9a-f]{192}$/.test(data))return false
+      const [slot,spot,life]=data.slice(2).match(/.{64}/g).map(x=>BigInt('0x'+x))
+      return slot<3n&&spot<3n&&life>0n&&life<(1n<<32n)
+    }
     if(args.length!==5||!account||from!==account||!a.FarmBalance||to!==a.FarmBalance||
       !Number.isInteger(id)||id<4000||id>4015||typeof units!=='bigint'||units<1n||
       typeof data!=='string'||!/^0x[0-9a-f]{256}$/.test(data))return false
@@ -112,7 +129,7 @@ export function playerAction(a,{target,method,args},account){
       typeof value==='bigint'&&value>=10n**18n&&value<=9999n*10n**18n&&value%10n**18n===0n
     if(target==='Seed'&&a.FarmBalance&&who===a.FarmBalance)return args.length===2&&
       typeof value==='bigint'&&value>=10n**18n&&value<=65535n*10n**18n&&value%10n**18n===0n
-    if(target==='Seed')return [a.Workshop,a.Wildlife,a.Homestead,a.Marketplace,a.OfficialStore].includes(who)&&
+    if(target==='Seed')return [a.Workshop,a.Wildlife,a.Homestead,a.Marketplace,a.OfficialStore,a.RoundPolicy].includes(who)&&
       payment(value)
     if(target.startsWith('Mock'))return args.length===2&&who===a.Genesis&&typeof value==='bigint'&&value>0n&&value<=1000000000n
     return [a.Marketplace,a.OfficialStore,zero].includes(who)&&validId(value)
@@ -142,7 +159,8 @@ function paired(a,{target,method,args:[operator,value]},next){
     switch(action){
       case 'wish':return value===BigInt(args[0])*unit
       case 'repair':case 'unlockFeeder':return value===BigInt(args[1])*unit
-      case 'buyAnimalAtPrice':return value===args[1]
+      case 'buyAnimal':return value===args[3]
+      case 'disposeAnimal':case 'buyAnimalAtPrice':return value===args[1]
       case 'buyAtPrice':case 'buyToolAt':case 'unlockChecked':case 'clearDeadAnimalAt':case 'buy':return value===args[2]
       case 'buyAt':return value===args[4]
       default:return false
@@ -172,7 +190,8 @@ export function validPlan(a,steps,account){
 // from the SHA-256-pinned publication, including the separately deployed pool.
 export async function verifyTargets(a,m,steps,provider,digest){
   const names=new Set(steps.map(s=>s.target))
-  if(steps.some(s=>s.method==='safeTransferFrom'))names.add('FarmBalance')
+  for(const s of steps)if(s.method==='safeTransferFrom')
+    names.add(s.args[1]===a.RoundPolicy?'RoundPolicy':'FarmBalance')
   const block=await provider.getBlockNumber()
   await Promise.all([...names].map(async target=>{
     const extra=target==='WishingPool'

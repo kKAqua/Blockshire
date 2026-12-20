@@ -36,7 +36,7 @@ test('public Ver. 004 RC4 release matches the CLI with exactly eight creation ar
     for(const region of ['Plains','Coast','Highlands']){
       const enabled=values[region+' duration (blocks)']!=='Unavailable'
       assert.deepEqual(['hunger','production stop','critical','starvation'].map(key=>values[region+' '+key+' (ticks)']),
-        enabled?[9000,18000,432000,1296000]:Array(4).fill('Unavailable'))
+        enabled?[9000,18000,540000,1296000]:Array(4).fill('Unavailable'))
     }
   }
   const play=path=>readFileSync(join(base,'play',path),'utf8')
