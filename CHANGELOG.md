@@ -120,4 +120,9 @@
 - **[工坊门前](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=forge&lightTick=200&v=wharf5)**　撤走堵在台阶旁的旧船，向左移开条纹棚，抬高屋檐并加宽、加高门洞。沿河石板路接到木台阶，点门进入室内，点棚下摊主办理加工。
 - **[东岸鱼铺](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=fishery&lightTick=200&v=wharf5)**　按人物比例重做木梁、瓦檐与门阶，换成低矮的浅鱼箱。保留原桥位和河岸路线，鱼铺暂未开放交易。
 
+### 2026-12-21 · 两岸全景与东岸鱼铺
+
+- **[两岸全景](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=riverfront&lightTick=200&v=harbor7)**　从石桥看两岸，工坊、石拱桥和鱼铺同框。移动后镜头恢复跟随角色。修复工坊烟囱与树冠的遮挡，补齐屋面和炉塔旁的瓦片。
+- **[鱼铺门前](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=fishery&lightTick=200&v=harbor7)**　鱼铺换成错层瓦顶和木阁楼。沿桥头石板路可走到条纹棚下的鱼箱和右侧门阶。阁楼圆窗与壁灯在入夜后亮起。暂未开放室内或交易。
+
 [农牧与商店规则](docs/ver-004/README.md) · [宠物与秘境](docs/ver-004/BALANCE.zh-CN.md) · [广场试玩](frontend/ver-004/README.md) · [许愿池合约](contracts/ver-004/README.md) · [工具箱](tools/README.md)

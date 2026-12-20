@@ -1,0 +1,56 @@
+// Display-only projection. Studio revisions and exported art metadata remain independent.
+export const release='ver-004-rc4'
+const lifetime='Maximum Lifespan (ticks)'
+const oldCare=/^(?:(?:Plains|Coast|Highlands) )?(?:Hunger|Production stop|Critical|Starvation) \(ticks\)$/i
+const oldVoucher=new Set(['Mint route','Care basis','Automatic feeding','Feed interval (blocks)',
+  'Feeder capacity (meals)','Feeder capacity per pen (meals)','Feeder unlock per pen (SEED)',
+  'Dead animals','Disposal fee (SEED)'])
+const row=(trait_type,value)=>({trait_type,value})
+const ticks=n=>n.toLocaleString('zh-CN')+' 刻'
+const price=n=>n.toLocaleString('zh-CN')+' SEED'
+const count=n=>Number.isSafeInteger(n)&&n>=0
+const positive=n=>count(n)&&n>0
+
+// Apply to both the historical catalog and the saved Genesis projection. Neither is
+// the source for RC4 operating terms. Keep unrelated traits such as production cycles.
+export function displayTraits(rows,view){
+  if(!view)return rows
+  return rows.filter(({trait_type:k})=>k!==lifetime&&
+    (!view.voucher||(!oldCare.test(k)&&!oldVoucher.has(k))))
+}
+
+export function operatingView(bs,asset){
+  if(asset.collection!=='Farm'||asset.generation!==1)return null
+  const id=Number(asset.id),i=id-5000
+  if(!Number.isInteger(id)||!((id>=3000&&id<=3015)||(i>=0&&i<=10)))return null
+  const voucher=i>=0
+  const saved=bs.read('operating',release)
+  const data=saved||bs.operatingDefaults?.()
+  const warning={voucher,error:'无法读取本版本的运营参数，请前往 Dashboard 重新同步。'}
+  if(data?.schema!==1||data.release!==release||!positive(data.lifespans?.[id]))return warning
+  const source=saved?'Dashboard 同步':'默认参数'
+  const rows=[row('极限寿命',ticks(data.lifespans[id])),row('计时起点',voucher?'领养入栏':'播种')]
+  if(!voucher)return {voucher,source,rows}
+
+  const care=data.animalCare?.[i],terms=data.animalTerms?.[i]
+  const ranch=data.ranchPrices?.[i],store=data.voucherPrices?.[i]
+  if(!Array.isArray(care)||care.length!==5||!care.every(positive)||
+    !Array.isArray(terms?.rates)||terms.rates.length!==4||!terms.rates.every(count)||
+    ![ranch,store,data.feederPrice,terms.units,terms.budget,data.animalCategoryBudget].every(count))return warning
+
+  const stages=['健康','饥饿','停产','濒死']
+  rows.push(row('牧场券价',price(ranch)),row('商店券标价',price(store)),
+    row('照料计时','领养或最近一餐'),
+    ...['饥饿','停产','濒死','饿死'].map((stage,j)=>row(stage,ticks(care[j]))),
+    row('自动进食','生产及待收时按饥饿间隔，空闲时按濒死间隔'),
+    row('每栏共用容量',care[4]+' 餐'),row('每栏解锁费',price(data.feederPrice)))
+
+  const paused=!terms.units||!terms.budget||!data.animalCategoryBudget
+  const buyback=[
+    ...stages.map((stage,j)=>row(stage,terms.rates[j]/100+'%')),
+    row('每品种日限',terms.units+' 只 · '+price(terms.budget)),
+    row('分类 6 共享日预算',price(data.animalCategoryBudget)),
+    row('额度重置','每日 00:00 UTC')
+  ]
+  return {voucher,source,rows,buyback,paused}
+}

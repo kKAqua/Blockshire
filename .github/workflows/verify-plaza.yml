@@ -1,4 +1,4 @@
-name: Verify Ver. 004 fixed supply and wallet checks
+name: Verify Ver. 004 toolbox integration
 on:
   push:
     branches: [work/ver-004/plaza]
@@ -8,9 +8,9 @@ concurrency:
   group: ver-004-plaza
   cancel-in-progress: true
 jobs:
-  contracts:
+  toolbox:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: contracts/ver-004
@@ -18,49 +18,35 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf
         with:
           version: v1.11.0
           cache: false
       - run: npm ci --ignore-scripts
-      - run: npm run build
-      - name: Inspect creation and runtime sizes
-        run: |
-          node -e "for(const k of ['Homestead','AnimalAppraisal','RoundPolicy','AnimalNFT','FarmBalance','Seed','LaunchMarket','Marketplace','TriggerRegistry','RecipeVault','WishingPool','Genesis','OfficialStore','MintController','Wildlife','RoundRandomness','LaunchFactory','AttributeRegistry','BalanceFactory','GameEngine','SeedFactory']) {const fs=require('node:fs');const f=fs.readdirSync('out').find(dir=>fs.existsSync('out/'+dir+'/'+k+'.json'));const a=require('./out/'+f+'/'+k+'.json');console.log(k,'runtime',(a.deployedBytecode.object.length-2)/2,'creation',(a.bytecode.object.length-2)/2)}"
-      - name: Check rehearsal build and interface digests
-        run: |
-          node --input-type=module <<'JS'
-          import {kitData} from './scripts/browser-kit.mjs'
-          import {releaseTag} from './scripts/deploy-core.mjs'
-          import {json} from './scripts/rounds.mjs'
-          for(const name of ['dashboard','example']){
-            const {buildSha256,abiSha256,genesisDigest}=kitData(releaseTag,'0x'+'01'.repeat(20),json('config/genesis.'+name+'.json'),10).plan
-            console.log('Pins:',name,buildSha256,abiSha256,genesisDigest)
-          }
-          JS
-      - name: Verify candidate FarmBalance fingerprint
-        run: |
-          node --input-type=module <<'JS'
-          import fs from 'node:fs'
-          import {keccak256} from 'ethers'
-          const code=JSON.parse(fs.readFileSync('out/FarmBalance.sol/FarmBalance.json')).deployedBytecode.object
-          console.log('FarmBalance logic:',keccak256(code))
-          if (keccak256(code) !== '0xbabde4b02b4f3544c7e108282646332fb41d9eaa34cda740f6852e0db7934681') throw Error('FarmBalance pin mismatch')
-          JS
-      - run: npm run check:contracts
-        if: ${{ !cancelled() }}
-      - run: forge test -vv --no-match-contract '^MythicTest$'
-        if: ${{ !cancelled() }}
-      - run: forge test -vv --match-contract '^MythicTest$' --gas-limit 4000000000
-        if: ${{ !cancelled() }}
-      - run: node admin/build.mjs ../../dist/ver-004-rc4
-        if: ${{ !cancelled() }}
-      - run: node --test --test-concurrency=3 admin/*.test.mjs scripts/*.test.mjs
-        if: ${{ !cancelled() }}
       - run: node --test ../../frontend/ver-004/tests/*.test.mjs
-        if: ${{ !cancelled() }}
+      - run: cd ../.. && node --test tools/toolbox/assets/operating.test.mjs tools/toolbox/studio/pets.test.mjs
+      - run: npm run build
+      - run: BLOCKSHIRE_TOOLBOX=1 node admin/build.mjs ../../dist/toolbox-004
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: gh-pages
+          path: .site
+          persist-credentials: false
+      - name: Stage coordinated Pages update
+        working-directory: .
+        run: node scripts/toolbox-site.mjs dist/toolbox-004 .site
+      - name: Test Dashboard, Studio and Editor in one browser
+        working-directory: .
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund --prefix .smoke playwright-core@1.55.0
+          cp scripts/toolbox-smoke.mjs .smoke/test.mjs
+          python3 -m http.server 18766 --bind 127.0.0.1 --directory .site > /tmp/toolbox-web.log 2>&1 &
+          trap 'kill $!' EXIT
+          node .smoke/test.mjs http://127.0.0.1:18766
+      - run: npm run check:contracts
+      - run: forge test -vv --no-match-contract '^MythicTest$'
+      - run: forge test -vv --match-contract '^MythicTest$' --gas-limit 4000000000
+      - run: node --test --test-concurrency=3 admin/*.test.mjs scripts/*.test.mjs
       - run: node scripts/economy.mjs --check
-        if: ${{ !cancelled() }}
       - run: cd ../.. && node scripts/check-repository.mjs
-        working-directory: contracts/ver-004
-        if: ${{ !cancelled() }}

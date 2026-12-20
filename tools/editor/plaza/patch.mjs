@@ -49,8 +49,10 @@ export function extendPlaza(source){
     // around the lamp post, then stop short of the reeds and water.
     [2031,503],[2054,497],[2086,491],[2110,509],[2113,550],[2093,577],[2093,616],[2052,617],[2017,633],[2012,653],[2023,677],
     ${deckEdge(-1)},
-    [2501,696],[2550,690],[2610,685],[2688,688],[2774,695],[2830,698],
-    [2866,710],[2880,732],[2880,765],[2851,796],[2784,815],[2698,830],
+    // Curve around the ice trays and rope coils, then up to the door.
+    [2501,696],[2550,691],[2610,688],[2688,690],[2750,696],
+    [2790,661],[2840,666],[2876,675],[2912,664],[2944,665],[2960,684],
+    [2954,714],[2919,747],[2880,767],[2851,796],[2784,815],[2698,830],
     [2616,823],[2550,802],[2505,789],
     ${deckEdge(1)},
     // The footpath bends between the counter and the edge of the river.
@@ -104,8 +106,13 @@ export function extendPlaza(source){
   return {can,nearest,route}`)
   // Editor placements and network poses stay in street coordinates. Center
   // the camera on the body, measuring from the anchor at the character's feet.
-  patch('const W=1672,H=941,','const W=3020,H=1325,west=-864,north=-640,east=3744,south=2080,')
-  patch('c.drawImage(bg,0,0,W,H)','c.drawImage(bg,west,north)')
+  patch('const W=1672,H=941,','const W=3020,H=1325,west=-864,north=-640,east=3808,south=2080,')
+  patch('c.drawImage(bg,0,0,W,H)',`if(view.overview){
+      // Portrait and ultrawide previews may extend past the painted forest.
+      c.fillStyle='#0b1a31'
+      c.fillRect(view.x,view.y,view.w,view.h)
+    }
+    c.drawImage(bg,west,north)`)
   patch('c.drawImage(bg,x,y,w,h,x,y,w,h)','c.drawImage(bg,x-west,y-north,w,h,x,y,w,h)')
   patch('const k=dt===1||reduced?1:1-Math.exp(-9*dt)','const k=dt===1||reduced?1:1-Math.exp(-28*dt)')
   patch('const targetX=clamp(player.x-view.w*.5,0,max(0,W-view.w))',
@@ -146,7 +153,7 @@ function hit(x,y,hosts){`)
     load('estate/plains.webp',true).catch(()=>null),
     load(new URL('smithy.webp?v=wharf5',location.href).href,true),
     load(new URL('vendors.png',location.href).href,true),
-    load(new URL('quarter.png?v=wharf5',location.href).href,true)
+    load(new URL('quarter.png?v=harbor7',location.href).href,true)
   ])`)
   patch('  // Never mutate the shared NPC catalogue.',`  const original=plazaGround(board,woodland,smithy,quarter)
   const square=createSquare({scene,BS,people,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches})
@@ -160,6 +167,26 @@ function hit(x,y,hosts){`)
   patch('const sx=Number.isFinite(spawn?.x)?spawn.x:756,sy=Number.isFinite(spawn?.y)?spawn.y:668',`const [sx,sy]=square.arrival(spawn)`)
   // Fit a whole storefront on narrow screens, without shrinking the wide view.
   patch('const base=max(w/W,h/H)','const base=max(w/1672,min(h/941,max(w/564,h/1190)))')
+  // The riverfront deep link opens on both shops and the full bridge.
+  // Keep pointer projection in world space during the return to follow mode.
+  patch('view={x:0,y:0,z:1}',`view={x:0,y:0,z:1,overview:new URLSearchParams(BS.query).get('arrival')==='riverfront'?1:0}`)
+  patch('view.w=w/z;view.h=h/z;view.z=z','view.w=w/z;view.h=h/z;view.z=z;view.followZ=z')
+  patch('function camera(dt){',`function camera(dt){
+    if(view.overview){
+      if(player.walk||zoom!==1||view.overview<1){
+        view.overview=reduced?0:max(0,view.overview-dt/.44)
+      }
+      const t=view.overview,wide=t*t*(3-2*t)
+      const fit=min(innerWidth/1900,innerHeight/1190)
+      view.z=fit*wide+view.followZ*(1-wide)
+      view.w=innerWidth/view.z;view.h=innerHeight/view.z
+      // Center the forest in any extra space on tall or ultrawide screens.
+      const cx=clamp(east-view.w/2,(west+east)/2,2220)
+      const cy=clamp(north+view.h/2,457,(north+south)/2)
+      view.x=cx*wide+player.x*(1-wide)-view.w/2
+      view.y=cy*wide+(player.y-36*heroScale)*(1-wide)-view.h/2
+      return
+    }`)
   patch('function go(id){start(...spots[id].slice(0,2),id)}',`function go(id){
     if(id==='wish'||id==='discard'||id.startsWith('player:')){stop();square.inspect(id);return}
     start(...spots[id].slice(0,2),id)
@@ -196,9 +223,9 @@ function hit(x,y,hosts){`)
   }
   lanterns.push([810,238,88],[1280,238,88],[1568,426,144],[1690,357,58],[2042,430,62],[1842,499,56])
   insects.push([826,326],[1240,304],[1830,949],[1037,1162],[1310,1221],[1028,252],[235,584],[497,586])
-  // Bridge lanterns, shop lamp and two windows are painted in the atlas. Only add their pools of light.
+  // Bridge lanterns, shop lamp and loft window are painted in the atlas. Only add their pools of light.
   const bridgeLights=[[2072,639,69],[2448,639,69],
-    [2822,569,86],[2760,451,62],[2912,550,65]]
+    [2978,543,86],[2920,386,68]]
   let warmth, spark, nightMap, tint;`)
   patch('[...lanterns,...windows,...hearths', '[...lanterns,...bridgeLights,...windows,...hearths')
   patch('    lanterns.forEach(([x,y,r],i)=>{', `    for(const [x,y,r] of bridgeLights){
@@ -206,12 +233,12 @@ function hit(x,y,hosts){`)
     }
     lanterns.forEach(([x,y,r],i)=>{`)
   // Cover the full painting, including the four margins beyond the streets.
-  patch('nightMap = layer(836,471); tint = layer(836,471);','nightMap = layer(2304,1360); tint = layer(2304,1360);')
+  patch('nightMap = layer(836,471); tint = layer(836,471);','nightMap = layer(2336,1360); tint = layer(2336,1360);')
   patch('c.scale(.5,.5);\n      const g=c.createLinearGradient(0,0,0,942);',
     'c.scale(.5,.5);c.translate(864,640);\n      const g=c.createLinearGradient(0,-640,0,2080);')
-  patch('c.fillRect(0,0,1672,942)','c.fillRect(-864,-640,4608,2720)')
-  patch('nightMap,0,0,1672,941','nightMap,-864,-640,4608,2720')
-  patch('tint,0,0,1672,941','tint,-864,-640,4608,2720')
+  patch('c.fillRect(0,0,1672,942)','c.fillRect(-864,-640,4672,2720)')
+  patch('nightMap,0,0,1672,941','nightMap,-864,-640,4672,2720')
+  patch('tint,0,0,1672,941','tint,-864,-640,4672,2720')
   patch('soft(m,775,649,542','soft(m,1156,680,630')
   patch('soft(m,1527,358,590','soft(m,2280,590,675')
   patch('for (const [x,y,w,h] of [[207','for (let [x,y,w,h] of [[207')
@@ -224,7 +251,7 @@ function hit(x,y,hosts){`)
   patch('smoke(ctx,t,night);',`smoke(ctx,t,night);
     smoke(ctx,t+.42,night,1736,9,56);
     smoke(ctx,t+1.09,night,1766,52,84);
-    smoke(ctx,t+1.84,night,2668,348,58);`)
+    smoke(ctx,t+1.84,night,2848,278,58);`)
   // Only the plaza's old bridge eddies go away. The estate has its own water pass.
   patch(/  \/\/ Separated little runs of whitewater[^\n]*\n  const stream = \[[\s\S]*?\n  const eddies = [^\n]*\n/,'')
   patch(/  function glimmer\(c,x,y,a\) \{[\s\S]*?  function water\(c,t,night\) \{[\s\S]*?\n  \}\n(?=  function smoke\()/,'')
