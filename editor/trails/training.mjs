@@ -1,6 +1,6 @@
 // A small, disposable practice farm. No account, provider, signer or real inventory.
 import {createPractice,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat} from '../../ver-004/play/practice.mjs?v=2275c372c082cc6d'
-import {mountWorld} from './world/index.mjs?v=trail1'
+import {mountWorld} from './world/index.mjs?v=bank2'
 import {renderJournal,activity} from '../../ver-004/play/journal.mjs?v=2275c372c082cc6d'
 import {node,button,renderPanel,heading} from '../../ver-004/play/editor-panels.mjs?v=petguide1'
 import {renderToolRack} from '../../ver-004/play/errands.mjs?v=2275c372c082cc6d'

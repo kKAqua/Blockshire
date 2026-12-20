@@ -10,7 +10,7 @@ export function installDock(frame,enter,current){
   const region=()=>farm()?adapter().scene.region:-1
   const proto=win.HTMLIFrameElement.prototype
   const descriptor=Object.getOwnPropertyDescriptor(proto,'srcdoc')
-  const scripts=['forest','coast','bridge','crossing'].map(k=>'<script src="'+new URL('./trails/'+k+'.js?v=trail1',import.meta.url).href+'"></script>').join('')
+  const scripts=['forest','coast','bridge','crossing'].map(k=>'<script src="'+new URL('./trails/'+k+'.js?v=bank2',import.meta.url).href+'"></script>').join('')
   let cache
   Object.defineProperty(proto,'srcdoc',{...descriptor,set(value){
     if(farm()&&typeof value==='string'&&value.includes('function createEstate(canvas,hooks={})')){

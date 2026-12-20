@@ -4,10 +4,10 @@
   const cache=new WeakMap()
   function build(img,fixed,snow,front){
     const layer=document.createElement('canvas')
-    layer.width=448;layer.height=422
+    layer.width=680;layer.height=448
     const c=layer.getContext('2d')
     c.imageSmoothingEnabled=false
-    c.translate(-1180,-354)
+    c.translate(-1040,-354)
     let seed=18573
     const rand=m=>(seed=(1664525*seed+1013904223)>>>0,Math.floor(m*seed/4294967296))
     function box(color,x,y,w,h){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h)}
@@ -17,11 +17,11 @@
       c.closePath();c.fillStyle=color;c.fill()
       if(edge){c.lineWidth=2;c.strokeStyle=edge;c.stroke()}
     }
-    const outline=snow?'#262b4b':'#30273b',mortar=snow?'#484b67':'#594754'
-    const side=snow?['#666e8e','#858aa3','#7d8398','#9597a8','#747b9c']:['#927562','#8e7367','#ab8970','#75606a','#9d8067']
-    const top=snow?['#b4bfd5','#c6ccda','#adb4cd','#d1d7e2','#afbbd0']:['#c8a37b','#d7b789','#d2af80','#bb9d7d','#e3c396']
-    const light=snow?'#e9fbff':'#ffe0a3'
-    const height=x=>Math.round(13*Math.max(0,1-((x-1429)/154)**2))
+    const outline=snow?'#262b4b':'#30273b',mortar=snow?'#5b627a':'#695651'
+    const side=snow?['#666e8e','#858aa3','#7d8398','#9597a8','#747b9c']:['#756257','#746260','#917864','#645461','#85705e']
+    const top=snow?['#b4bfd5','#c6ccda','#adb4cd','#d1d7e2','#afbbd0']:['#bda57b','#c4ad87','#c9af83','#b79c79','#d3b98e']
+    const light=snow?'#e9fbff':'#edd5a2'
+    const height=x=>Math.round(11*Math.max(0,1-((x-1429)/154)**2))
     // Jagged sections of deck cantilever beyond the surviving buttresses.
     function end(row,east){
       return fixed?(east?1589:1258):east?[1470,1484,1479,1491,1477,1487][row]:[1377,1361,1381,1366,1373,1359][row]
@@ -73,6 +73,7 @@
           box('#59633b',x,y-1,6,4);box('#a7ae54',x+1,y-2,3,3);box('#465232',x+2,y+3,2,rand(6))
         }
       }
+      // Shallow flares on both approaches, with one chipped coping slab.
       for(const x of [1256,1570]){
         const y=v-height(x)-21
         box(outline,x-1,y-1,21,34)
@@ -82,7 +83,116 @@
         box(light,x+2,y+14,2,7)
       }
     }
-    if(front){rail(true);return layer}
+    // Use the same quarry, path and seasonal ground cover as the farm.
+    // Masks are authored on the original 1536 × 1024 terrain atlas.
+    function stamp(x,y,size,sx,sy,mask,flip=false){
+      c.save();c.translate(Math.round(x),Math.round(y));c.scale(flip?-size:size,size);c.translate(-sx,-sy)
+      c.clip(new Path2D(mask))
+      c.drawImage(img,0,0,1536,1024)
+      c.restore()
+    }
+    function pool(x,y,w,h,tint){
+      c.save();c.translate(x,y);c.scale(w,h)
+      const g=c.createRadialGradient(0,0,0,0,0,1)
+      g.addColorStop(0,tint);g.addColorStop(1,tint.slice(0,7)+'00')
+      box(g,-1,-1,2,2);c.restore()
+    }
+    function rock(x,y,size,flip=false,big=false){
+      pool(x,y+2,52*size,11*size,'#161c35bb')
+      if(big)stamp(x,y,size,475,160,'M430 130L436 110L450 97L469 91L487 92L495 100L507 103L516 116L521 139L514 141L503 153L490 157L477 159L451 157L436 149Z',flip)
+      else stamp(x,y,size,1333,588,'M1294 569L1302 552L1314 544L1330 538L1346 539L1358 545L1367 557L1370 576L1356 584L1342 588L1322 588L1308 577Z',flip)
+    }
+    function flowers(x,y,k,flip=false){
+      stamp(x,y,k,1228,582,'M1181 584L1197 566L1218 562L1226 548L1244 548L1256 535L1274 538L1280 549L1261 563L1241 568L1236 583L1219 588L1203 596L1185 597Z',flip)
+    }
+    function cover(x,y,k,flip=false){
+      pool(x,y+3,k*61,k*15,'#1326367a')
+      stamp(x,y,k,237,770,'M179 736L189 711L206 705L225 691L239 687L247 694L265 694L285 709L298 731L292 750L279 758L257 771L248 766L244 780L218 774L206 778L189 766Z',flip)
+    }
+    function road(start,stop,east){
+      const w=stop-start
+      const strip=document.createElement('canvas');strip.width=w;strip.height=108
+      const d=strip.getContext('2d');d.imageSmoothingEnabled=false
+      for(let i=0;i<w;i++){
+        const u=i/w
+        const px=Math.round(476+222*(east?1-u:u))
+        const sourceY=Math.round(637+.293*(px-476)+4*Math.sin((px-517)*.03))
+        const turn=6*Math.sin(u*4)*(east?1:-1)
+        const height=Math.round(57+13*u+4*Math.sin(i*.11))
+        d.drawImage(img,px,sourceY-37,1,76,i,Math.round(53+turn-height/2),1,height)
+      }
+      d.globalCompositeOperation='destination-in'
+      const fade=(g,stops)=>{
+        for(const [u,a] of stops)g.addColorStop(u,'rgba(0,0,0,'+a+')')
+        d.fillStyle=g;d.fillRect(0,0,w,108)
+      }
+      fade(d.createLinearGradient(0,0,w,0),east?[[0,1],[.32,1],[1,0]]:[[0,0],[.32,.72],[.52,.95],[1,1]])
+      fade(d.createLinearGradient(0,0,0,108),[[0,0],[.2,0],[.32,.88],[.39,1],[.62,1],[.77,.45],[.86,0],[1,0]])
+      c.drawImage(strip,start,577)
+    }
+    // The road tucks under the first coping stones; the riverbank cuts in
+    // front of the bridge wall. The stone ends must never stand on the grass.
+    function abutments(){
+      rock(1282,605,.78,true);rock(1310,599,.44)
+      rock(1549,601,.67,true,true);rock(1588,602,.58)
+      cover(1605,598,.60,true)
+      road(1070,1282,false);road(1566,1690,true)
+      pool(1262,632,45,40,'#52354f4d')
+      pool(1578,632,56,39,'#22334a59')
+      // Stepping stones embedded into each approach.
+      const slab='M459 460L469 450L484 445L501 446L515 451L520 462L511 470L496 474L479 472L463 467Z'
+      for(const [x,y,k,f] of [[1157,629,.36,0],[1183,638,.49,0],[1218,623,.54,1],[1240,639,.57,0],[1605,628,.6,1],[1637,638,.43,0]]){
+        stamp(x,y,k,489,458,slab,f)
+      }
+      rock(1516,753,.68,false,true)
+      rock(1557,746,.86,true)
+      rock(1272,774,.6,true)
+      flowers(1161,672,.72,true)
+      if(!snow)flowers(1183,605,.63)
+      // Two flared wing walls bedded into the river rocks.
+      for(const right of [false,true]){
+        c.save()
+        if(right){c.translate(2847,0);c.scale(-1,1)}
+        shape(mortar,[[1221,658],[1262,644],[1285,655],[1280,692],[1230,677]],outline)
+        shape(side[0],[[1223,661],[1265,648],[1265,668],[1226,676]])
+        shape(top[1],[[1220,653],[1258,642],[1266,649],[1223,664]],outline)
+        shape(snow?'#ebf8ff':light,[[1220,653],[1258,642],[1261,646],[1222,658]])
+        shape(mortar,[[1243,647],[1245,647],[1248,657],[1246,659]])
+        c.restore()
+      }
+    }
+    function footings(){
+      // Low plants and rock ledges overlap the vertical joints. Leave
+      // the centre of the stone arch open down to the moving water.
+      rock(1293,723,.91,true,true);rock(1254,705,.80)
+      rock(1328,720,.51,true);rock(1281,736,.53)
+      cover(1216,700,.76)
+      rock(1233,723,.52,true);flowers(1260,698,.64)
+      rock(1559,722,.96,true);rock(1521,733,.6,false,true)
+      rock(1590,698,.72,true,true)
+      rock(1548,747,.63);cover(1618,705,.68,true)
+      rock(1644,688,.44);flowers(1594,681,.61,true)
+      for(const [x,y,k,flip] of [[1311,741,.48,false],[1567,763,.61,true]]){
+        stamp(x,y,k,1354,538,'M1316 505L1320 504L1336 520L1329 477L1335 469L1348 507L1347 455L1357 448L1361 499L1371 461L1378 463L1372 514L1391 485L1396 486L1376 536L1356 548L1332 537Z',flip)
+      }
+      for(const [x,y,h] of [[1260,664,15],[1276,664,9],[1300,662,22],[1314,658,9],[1539,654,15],[1554,657,18],[1585,670,14]]){
+        if(snow){
+          for(let p=0;p<3;p++){
+            const u=x+p*5,v=y+rand(4),d=rand(h)+5
+            shape('#80aaca',[[u,v],[u+5,v-2],[u+2,v+d]])
+            box('#d6faff',u+1,v,2,Math.round(d*.65))
+          }
+        }else{
+          box('#37483b',x,y,2,h)
+          for(let j=0;j<h;j+=3){
+            const u=x+Math.sin(j)*4
+            box('#44542d',u,y+j,6,5);box(j%2?'#80963e':'#678642',u,y+j,5,3)
+            box('#bbbe53',u+1,y+j,2,1)
+          }
+        }
+      }
+    }
+    if(front){rail(true);footings();return layer}
     // Restore the water behind the old timber landing. Its west post and
     // the stonework overlap. Transfer the landing uphill at native scale.
     c.save()
@@ -107,24 +217,21 @@
     c.beginPath();c.ellipse(1370,680,72,27,.14,0,2*Math.PI);c.fillStyle='#11214470';c.fill()
     c.clip(new Path2D('M1280 623L1294 616L1305 621L1344 603L1344 596L1358 587L1371 595L1371 613L1412 634L1412 631L1426 623L1439 632V697L1412 697V669L1378 690V722L1350 722V682L1307 659V682H1280Z'))
     c.drawImage(img,0,0,1536,1024);c.restore()
-    // Gravel approach softens the seam at the edge of the old meadow.
-    for(let i=0;i<95;i++){
-      const x=1198+rand(84),y=635+(rand(3)-1)*(rand(26))
-      const w=3+rand(11)
-      if(x<1230&&rand(4))continue
-      box(snow?'#aec1d18a':'#cf995e9e',x,y,w,3+rand(6))
-      if(rand(4)===0)box(light,x+1,y,rand(5)+1,2)
-    }
-    shape('#0a20477a',[[1283,664],[1571,658],[1557,714],[1460,721],[1370,727],[1295,709]])
+    abutments()
+    // Ambient occlusion under both broken ledges and the reconstructed span.
+    pool(1425,676,172,73,fixed?'#061635b5':'#15273c36')
+    pool(1337,673,69,57,'#071731ae')
+    pool(1524,675,63,63,'#10203b9e')
     if(!fixed){
-      for(let i=0;i<17;i++){
-        const x=1366+rand(119),y=658+rand(78),r=4+rand(11)
-        box('#94f3e69c',x-r-5,y+3,r*2+10,2)
-        shape(side[3],[[x-r,y-4],[x-3,y-r],[x+r,y-6],[x+r-1,y+2],[x+2,y+6],[x-r,y+2]],outline)
-        shape(top[rand(4)],[[x-r,y-5],[x-3,y-r],[x+r,y-6],[x+r-3,y-2],[x-3,y+1]])
-        box(light,x-4,y-r,6,2)
+      for(const [x,y,scale] of [[1393,659,.36],[1438,668,.26],[1415,681,.23],[1374,687,.45],[1459,701,.35],[1393,718,.28],[1424,720,.49],[1359,739,.24],[1443,741,.18]]){
+        const w=Math.round(40*scale)
+        pool(x,y,w+11,6,'#05253ac0')
+        box('#7de5e9a1',x-w-4,y-1,w*2+7,2)
+        rock(x,y,scale,x%2===0)
+        box('#c3fcfdd4',x-w+3,y,Math.round(w*.85),1)
       }
     }
+    seed=9701
     const bottom=x=>Math.round(715-47*Math.sqrt(Math.max(0,1-((x-1426)/96)**2)))
     // Spandrels and a deep shadow beneath each end of the arch.
     for(let x=1258;x<1589;x++){
@@ -153,26 +260,47 @@
         box(mortar,x,Y-height(x),1,13)
       }
       if(!fixed){
-        for(const x of [a-16,b]){
-          box(outline,x,Y+6-height(x),16,15)
-          stone(x,Y+7,16,13,side,top[3],true)
+        for(const x of [a-20,b]){
+          box(outline,x,Y+6-height(x),20,20)
+          stone(x,Y+7,20,17,side,top[3],true)
         }
       }
       course(i,Y,11,top,light)
     }
-    // Shadows, ivy and foam where the masonry meets the shore.
-    for(let i=0;i<56;i++){
-      const x=1252+rand(82),y=714+rand(6)
-      box('#192d379a',x,y,rand(11)+1,3)
-      if(x<1303){
-        box(snow?'#9cb6cf':'#536635',x,y-3,4+rand(7),5)
-        box(snow?'#ecf8ff':'#a4b952',x,y-3-rand(3),rand(6)+1,3)
-      }else box('#a6ebf0a1',x,y+3,rand(7)+1,1)
+    // Warm tread worn into the stone, cooler recessed courses on both sides.
+    c.save()
+    const mask=new Path2D()
+    for(let i=0;i<6;i++){
+      const a=end(i,false),b=end(i,true)
+      for(let x=1258;x<1589;x++)if(fixed||x<a||x>=b)mask.rect(x,599+i*10-height(x),1,11)
     }
-    for(let i=0;i<19;i++){
-      const x=1254+rand(9),y=677+rand(40)
-      box(snow?'#c4d8f0':'#596438',x,y,4,6)
-      box(snow?'#f7fdff':'#a3ad54',x,y,5,2)
+    c.clip(mask)
+    const wash=c.createLinearGradient(0,593,0,651)
+    wash.addColorStop(0,'#281e3f63');wash.addColorStop(.34,snow?'#abc5e466':'#e2bf876b')
+    wash.addColorStop(.64,snow?'#aec7df60':'#d8b58675');wash.addColorStop(1,'#35274952')
+    box(wash,1258,580,340,96)
+    for(let i=0;i<170;i++){
+      const x=1258+rand(330),y=606+rand(44)-height(x)
+      box(rand(2)?'#4e31512b':'#ffedc64f',x,y,rand(5)+1,1+rand(2))
+    }
+    c.restore()
+    // Only the centre falls away. Expose the fracture edge and loose rubble.
+    if(!fixed){
+      for(let row=0;row<6;row++)for(const east of [false,true]){
+        const u=end(row,east),v=599+row*10-height(u),dir=east?1:-1
+        for(let i=0;i<5;i++){
+          const x=u+dir*rand(5)
+          box(mortar,x,v+rand(9),rand(4)+1,rand(3)+1)
+          box(top[rand(4)],x,v+rand(6),3,2)
+        }
+        box(outline,u-1,v+11,3,rand(4)+3)
+      }
+    }
+    // The parapet shades the first row of paving. Interrupted seams keep
+    // the flagstones relatively quiet compared with the jagged fracture.
+    for(let x=1258;x<1589;x++){
+      if(!fixed&&x>end(0,false)&&x<end(0,true))continue
+      box('#30233c38',x,606-height(x),1,5)
     }
     rail(false)
     return layer
@@ -182,13 +310,22 @@
     if(!layers){layers={};cache.set(img,layers)}
     const k=+front+2*fixed+4*snow
     const tile=layers[k]??=build(img,fixed,snow,front)
-    c.drawImage(tile,590,177,224,211)
+    c.drawImage(tile,520,177,340,224)
     if(!front){
-      c.fillStyle='#c3fff9ad'
-      for(let i=0;i<15;i++){
-        const u=Math.round(Math.sin(t*2+i)*4)
-        c.fillRect(667+i*5+u,361+Math.round(Math.sin(t*1.5+i*2)*3)+i%5,1.5+(i%3),.5)
+      c.save()
+      // Use the current direction and the local river palette. Ripples cling
+      // to the rocks and piers instead of forming a straight line across the arch.
+      for(const [x,y,k] of [[676,364,1],[752,369,.85],[732,384,.75],...(fixed?[]:[[687,345,.8],[712,361,.8],[730,351,.66],[698,330,.45]])]){
+        for(let i=0;i<12;i++){
+          const phase=i*2.4+Math.floor(t*7)/7*2.7+x*.7
+          const u=x-8*k+i*1.6*k+Math.sin(phase)*1.5
+          const v=y+Math.cos(i*.45)*.7+Math.sin(phase*.73)*1.3
+          c.globalAlpha=.43+.39*Math.cos(phase)
+          c.fillStyle=i%3===0?'#74ebf9':'#ddffff'
+          c.fillRect(Math.round(u*2)/2,Math.round(v*2)/2,1+(i%4),i%2?1:.5)
+        }
       }
+      c.restore()
     }
   }
 })()

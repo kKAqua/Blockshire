@@ -87,7 +87,7 @@
       send('init')
     }
     const coast=s.region===1,snow=s.region===2,a=s.actor||{x:0,y:0}
-    if(v.x+v.w<608)return
+    if(v.x+v.w<(coast?608:522))return
     const img=s.art.terrain||s.art.bg
     c.save()
     if(coast){
