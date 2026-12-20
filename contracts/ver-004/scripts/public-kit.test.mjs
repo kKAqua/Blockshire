@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url'
 import { getCreateAddress } from 'ethers'
 import { catalog } from './rounds.mjs'
 import { kitData } from './browser-kit.mjs'
-import { publicCreations, previousTags, releaseTag, checkStoreRuntime, checkFeederRuntime, checkBalanceBinding, balanceProxyRuntime } from './deploy-core.mjs'
+import { publicCreations, publicActions, atomicGroups, circleUSDC, previousTags, releaseTag, checkStoreRuntime, checkFeederRuntime, checkBalanceBinding, balanceProxyRuntime } from './deploy-core.mjs'
 
 test('public Ver. 004 RC4 release matches the CLI with exactly eight creation artifacts and no account',async t=>{
   const base=mkdtempSync(join(tmpdir(),'blockshire-check-'))
@@ -55,16 +55,39 @@ test('public Ver. 004 RC4 release matches the CLI with exactly eight creation ar
   assert.ok(page('index.html').includes('style.css?v='+version))
   assert.match(page('index.html'),/<h1>部署 Ver\. 004 RC4<\/h1>/)
   assert.doesNotMatch(page('index.html')+page('page.mjs'),/ver-003|RC[1235]|\.\/rc\d+\/deploy|showPrevious|recover-links/)
-  assert.ok(page('page.mjs').includes('/Blockshire/ver-004/deploy/'))
-  assert.ok(page('page.mjs').includes("['BlockShire','ver-004','deploy',plan.chainId,plan.tag,account]"))
+  assert.ok(page('page.mjs').includes('/Blockshire/ver-004/usdc-deploy/'))
+  assert.ok(page('page.mjs').includes("['BlockShire','ver-004','usdc-deploy',plan.chainId,plan.tag,account]"))
+  assert.match(page('index.html'),/<progress id="progress" max="17"/)
+  assert.doesNotMatch(page('index.html')+page('page.mjs'),/USDT|MockUSDC/)
+  assert.equal(publicActions.length,17)
+  assert.deepEqual(atomicGroups[3],['fund','open USDC'])
+  assert.equal(publicActions.length-atomicGroups.reduce((n,g)=>n+g.length-1,0),12)
   assert.equal(release.tag,'ver-004-rc4')
+  assert.equal(release.usdc,circleUSDC)
+  assert.equal(data.abi.USDC.find(e=>e.name==='decimals').outputs[0].type,'uint8')
+  assert.equal(data.abi.USDC.some(e=>['faucet','claimed','mint'].includes(e.name)),false)
+  assert.ok(!data.abi.MockUSDC && !data.abi.MockUSDT)
+  for(const role of ['BalanceFactory','RoundFactory'])assert.equal(data.abi[role].find(e=>e.name==='usdc').outputs[0].type,'address')
   assert.equal(data.abi.OfficialStore.some(e=>e.type==='event' && e.name==='ProduceBurned'),true)
   const kit=await decodeKit(release,data,read)
   const cli=kitData(releaseTag,'0x0000000000000000000000000000000000000001',data.plan,10)
+  const plan={...cli.plan}
+  const progress={...plan,budgetWei:'3900000000000000',maxFeeWei:'100000000000000',addresses:{USDC:circleUSDC},
+    receipts:publicActions.map((action,i)=>({action,hash:'0x'+(i+1).toString(16).padStart(64,'0')}))}
+  assert.equal(checkPrior(progress,plan,kit),progress)
+  for(const count of [1,2])checkPrior({...progress,addresses:{},receipts:progress.receipts.slice(0,count)},plan,kit)
+  for(const addresses of [{},{USDC:plan.deployer},{USDC:circleUSDC,MockUSDT:plan.deployer}])
+    assert.throws(()=>checkPrior({...progress,addresses},plan,kit),/USDC/)
+  assert.throws(()=>checkPrior({...progress,receipts:[...progress.receipts,{action:'open USDT'}]},plan,kit),/17/)
+  for(const usdc of [undefined,plan.deployer])await assert.rejects(decodeKit({...release,usdc},data,read),/USDC/)
+  const mock={...data.abi,USDC:[...data.abi.USDC,{type:'function',name:'faucet'}]}
+  const mockHash=createHash('sha256').update(JSON.stringify(mock,null,2)+'\n').digest('hex')
+  await assert.rejects(decodeKit({...release,abiSha256:mockHash},{...data,abi:mock},read),/USDC/)
   delete cli.plan.deployer
   assert.deepEqual(kit.plan,cli.plan)
   assert.equal(kit.abiText,cli.abiText)
-  assert.equal(Object.keys(kit.artifacts).length,37)
+  assert.equal(Object.keys(kit.artifacts).length,36)
+  assert.equal(kit.artifacts.USDC.bytecode.object,'0x')
   assert.equal(readdirSync(join(dest,'contracts')).length,8)
   const compiled=catalog(false)
   const store=compiled.OfficialStore.deployedBytecode.object

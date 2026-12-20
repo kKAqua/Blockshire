@@ -204,21 +204,23 @@ contract RoundRandomnessTest {
 
     function testNetworkGuards() public {
         vm.chainId(84532);
+        vm.expectRevert(TestDollar.TestNetworksOnly.selector);
+        new TestDollar();
         vm.expectRevert(RoundRandomness.InvalidNetwork.selector);
         new RoundRandomness(address(wrapper), ROUND, 1 gwei, factory);
         vm.expectRevert();
         new LocalWrapper();
         vm.chainId(1);
         vm.expectRevert(TestDollar.TestNetworksOnly.selector);
-        new TestDollar(true);
+        new TestDollar();
         vm.expectRevert(RoundRandomness.InvalidNetwork.selector);
         new RoundRandomness(address(wrapper), ROUND, 1 gwei, factory);
     }
 
     function testFaucetPerWalletTokenAndRound() public {
-        TestDollar a = new TestDollar(true);
-        TestDollar b = new TestDollar(false);
-        TestDollar c = new TestDollar(true);
+        TestDollar a = new TestDollar();
+        TestDollar b = new TestDollar();
+        TestDollar c = new TestDollar();
         a.faucet();
         vm.expectRevert(TestDollar.AlreadyClaimed.selector);
         a.faucet();

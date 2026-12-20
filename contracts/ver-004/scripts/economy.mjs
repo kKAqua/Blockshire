@@ -102,7 +102,15 @@ assert.deepEqual([care.hunger, care.pause, care.critical, care.death].map(t => t
 const dayAway = 24 * hour
 const animalLife = 6048000
 const life = solidity('AnimalLife')
-requireIncludes(life, 'if(tokenId>=5000&&tokenId<=5010)return' + animalLife)
+const farmRules = solidity('FarmRules')
+requireIncludes(farmRules,'DAY_TICKS='+day)
+// Preserve the weather engine's compact division by a literal. Check both uses against the calendar.
+assert.equal(solidity('WeatherRules').split('farm.epochBlock())/'+day).length,3)
+requireIncludes(farmRules,'ANIMAL_LIFETIME='+animalLife)
+requireIncludes(farmRules,'CROP_LIFETIME=864000')
+for(const owner of [life,solidity('Genesis')])requireIncludes(owner,'FarmRules.defaultLife(tokenId)')
+for(const market of [life,solidity('Marketplace')])requireIncludes(market,'Economy.marketFee(')
+requireIncludes(economy,'Math.ceilDiv((paid/1ether)*rate,10000)*1ether')
 assert.equal(animalLife, 14 * dayAway)
 assert.equal(care.hunger * care.capacity, dayAway)
 assert.equal(care.critical - dayAway, 6 * hour)
@@ -124,7 +132,8 @@ assert.equal(config.feedBps, 2000)
 assert.equal(config.fertilizerBps, 2000)
 assert.deepEqual(crops.map(c => c.buyback), cropPrices.map(p => p.buyback))
 for (const entries of [cropPrices, productPrices]) {
-  requireIncludes(economy, '[' + entries.map(p => p.buyback) + ']')
+  if (entries === productPrices) requireIncludes(economy, '[' + entries.map(p => p.buyback) + ']')
+  else requireIncludes(shop,'_produce(Traits.Category.Crop,4000+i,value,5000,20000ether)')
   for (const { sale, buyback } of entries) assert.equal(sale, 2 * buyback)
 }
 requireIncludes(economy, '[' + Object.values(toolPrices) + ']')

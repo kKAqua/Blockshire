@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
+import {FarmRules} from "./FarmRules.sol";
 
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {IERC20, SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
+import {Economy} from "./Economy.sol";
 import {FarmBalance} from "./FarmBalance.sol";
 
 interface ILifeRegistry { function inventory() external view returns (address); }
@@ -107,9 +108,9 @@ abstract contract AnimalLife {
     function maxLifespan(uint256 tokenId) public view returns (uint32) {
         uint32 n = limits[tokenId];
         if (n != 0) return n;
-        if (tokenId >= 3000 && tokenId <= 3015) return 864000;
-        if (tokenId >= 5000 && tokenId <= 5010) return 6048000;
-        revert InvalidLife();
+        uint32 initial = FarmRules.defaultLife(tokenId);
+        if (initial == 0) revert InvalidLife();
+        return initial;
     }
 
     function setMaxLifespan(uint256 tokenId,uint32 ticks,uint64 expected) external {
@@ -262,16 +263,12 @@ abstract contract AnimalLife {
         h.currency().safeTransferFrom(msg.sender,h.shop(),expectedFee);
     }
 
-    function _animalFee(uint256 price,uint256 bps) private pure returns (uint256) {
-        return Math.ceilDiv(price / 1 ether * bps,10000) * 1 ether;
-    }
-
     function listAnimal(uint256 id,uint256 price,uint64 expiry,uint256 expectedFeeBps) external animalAction {
         lifeRound.checkOpen(3);
         _requireFree(id,msg.sender);
         uint256 bps = IFeeReader(address(this)).FEE_BPS();
         if (expiry <= block.number || !lifeRound.active(msg.sender) || price > type(uint128).max ||
-            price % 1 ether != 0 || price <= _animalFee(price,bps) || bps != expectedFeeBps) revert InvalidAnimalOrder();
+            price % 1 ether != 0 || price <= Economy.marketFee(price,bps) || bps != expectedFeeBps) revert InvalidAnimalOrder();
         animalOrders[id] = Sale(uint128(price),expiry,uint16(bps));
         emit AnimalOffered(id,msg.sender,price,expiry,uint16(bps),++herd[id].nonce);
     }
@@ -302,7 +299,7 @@ abstract contract AnimalLife {
         if (expectedStage > 4 || dead != (expectedStage == 4) || stage > expectedStage ||
             (!dead && (ready != 0 || minTicksLeft > a.end - h.gameTick()))) revert InvalidAnimalOrder();
         uint256 disposal = dead ? h.wildlife().disposalFee(a.breed) : 0;
-        uint256 fee = _animalFee(o.price,o.bps);
+        uint256 fee = Economy.marketFee(o.price,o.bps);
         if (o.price + disposal > maxTotal) revert InvalidAnimalOrder();
         delete animalOrders[id];
         ++a.nonce;

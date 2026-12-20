@@ -30,7 +30,7 @@
 
 在 **Play scene → Practice** 中选择 **Try automatic feeding**，给同栏三只鸡存入 6 餐，快进一小时查看扣粮。收齐鸡蛋后再存 6 餐，快进 24 小时可取回剩下的 3 餐。独立示例不会扣除链上余额。
 
-[动物照料](../docs/ver-004/#care) · [官方商店规则](../docs/ver-004/#store) · [NFT 管理沙盒](https://kkaqua.github.io/Blockshire/ver-004/#nfts) · [部署准备](https://kkaqua.github.io/Blockshire/ver-004/deploy/) · [部署手册](../contracts/ver-004/ROUNDS.md)
+[动物照料](../docs/ver-004/#care) · [官方商店规则](../docs/ver-004/#store) · [NFT 管理沙盒](https://kkaqua.github.io/Blockshire/ver-004/#nfts) · [部署准备](https://kkaqua.github.io/Blockshire/ver-004/usdc-deploy/) · [部署手册](../contracts/ver-004/ROUNDS.md)
 
 ## 农牧参数联调
 

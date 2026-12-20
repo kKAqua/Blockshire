@@ -5,7 +5,7 @@ import {getAddress, keccak256, ZeroAddress} from 'ethers'
 import {publicRound} from '../admin/round-link.mjs'
 import {validatePlan} from '../admin/model.mjs'
 import {kitData} from './browser-kit.mjs'
-import {balanceProxyRuntime, check, checkRoleLayout, fundingPlan, releaseTag, validateGroups, wrapper} from './deploy-core.mjs'
+import {balanceProxyRuntime, check, checkRoleLayout, circleUSDC, fundingPlan, releaseTag, validateGroups, wrapper} from './deploy-core.mjs'
 import {directory, json} from './rounds.mjs'
 
 // Bind the expected hashes once. The CLI uses only the published pins, never a manifest or environment override.
@@ -38,6 +38,7 @@ export function offlineImporter(expected,root) {
   function checkDownload(m,abi,reviewed) {
     const clean=publicRound(m)
     check(m.profile==='sepolia' && releaseTag==='ver-004-rc4' && m.addresses.Wrapper===wrapper,'Expected Ver. 004 RC4 Base Sepolia wrapper')
+    check(clean.addresses.USDC===circleUSDC,'Expected Circle USDC on Base Sepolia')
     publicAddress(m.deployer)
     for(const value of Object.values(clean.addresses)) publicAddress(value)
     check(!Object.values(clean.addresses).includes(m.deployer) && nonzero(m.roundId) &&
@@ -57,6 +58,8 @@ export function offlineImporter(expected,root) {
       'Unrecognized Genesis configuration. Supply the separately reviewed --plan file.')
     validatePlan(clean.genesis,dashboard)
     const {abiText,plan:{bytecode,...plan}}=kitData(releaseTag,m.deployer,clean.genesis,10)
+    check(m.buildSha256===release.buildSha256 && m.abiSha256===release.abiSha256,
+      'Manifest differs from published Ver. 004 RC4 kit')
     check(plan.buildSha256===release.buildSha256 && plan.abiSha256===release.abiSha256 &&
       (preset==='custom' || plan.genesisDigest===release[preset]),'Local build differs from published Ver. 004 RC4 kit')
     check(abi===undefined || Buffer.from(abi).equals(Buffer.from(abiText)),'ABI differs from Ver. 004 RC4 kit')

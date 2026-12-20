@@ -1,5 +1,5 @@
 import { formatEther } from '../ethers.min.js'
-import { check, checkDeploymentTag, fundIndex, publicActions } from '../deploy-core.mjs'
+import { check, checkDeploymentTag, circleUSDC, fundIndex, publicActions } from '../deploy-core.mjs'
 import { authorize, discover, timeout } from './connect.mjs'
 import { session, identity, supportsAtomic } from './wallet.mjs'
 import { bindPlan, decodeKit, checkPrior, checkedDigest, fees } from './release-check.mjs'
@@ -8,10 +8,10 @@ import { publishRound, sharedDraft } from '../round-link.mjs'
 
 const $ = id => document.getElementById(id)
 const descriptions = [
-  '部署规则工厂及两种测试币','部署游戏工厂','部署随机数适配器','部署 Genesis、SEED 和金库',
+  '部署规则工厂','部署游戏工厂并核对 USDC','部署随机数适配器','部署 Genesis、SEED 和金库',
   '提交创世配置','确认配置并部署引擎','部署家园、农牧参数表与 NFT','部署牧场与宠物','关联家园','关联牧场','授权随机数调用',
   '部署玩家市场、时钟和 NPC 委托板','部署铸造与官方商城','绑定发行规则','绑定时钟和委托板',
-  '拨付随机数预算','开放 MockUSDC 激活','开放 MockUSDT 激活'
+  '拨付随机数预算','开放 USDC 激活（每次 1 USDC）'
 ]
 const rows=descriptions.map(title=>{
   const row=document.createElement('li')
@@ -64,9 +64,12 @@ function review(action,tx) {
   $('to').textContent=calls.map(c=>c.to || '创建新合约　·　'+action).join(' · ')
   $('amount').textContent=formatEther(calls.reduce((total,c)=>total+BigInt(c.value || 0),0n))+' 测试 ETH'
   $('data').textContent=tx.calls ? JSON.stringify(calls,null,2) : tx.data || '0x'
-  $('tip').textContent=i===fundIndex?'本次操作将向刚部署的随机数合约转入预算。请核对收款地址和金额。':
-    !tx.to && tx.gas ? '已通过本次创建的 Gas 预检。请求上限为 '+BigInt(tx.gas).toLocaleString('zh-CN')+'，请核对钱包实际费用。':
-    '核对操作后前往钱包确认。交易一旦确认便无法撤回。'
+  const steps=publicActions.slice(i,i+calls.length)
+  const notes=[]
+  if(steps.includes('fund'))notes.push('将向本轮随机数合约转入预算，请核对收款地址和金额。')
+  if(steps.includes('open USDC'))notes.push('在 Genesis 设置激活价 1 USDC，代币地址 '+circleUSDC+'（6 位小数）。此项无需支付或授权 USDC。')
+  if(!tx.to && tx.gas)notes.push('已通过本次创建的 Gas 预检。请求上限为 '+BigInt(tx.gas).toLocaleString('zh-CN')+'，请核对钱包实际费用。')
+  $('tip').textContent=notes.join(' ') || '核对操作后前往钱包确认。交易一旦确认便无法撤回。'
   return new Promise(resolve=>{
     const modal=$('review')
     modal.returnValue=''
@@ -80,7 +83,7 @@ function review(action,tx) {
 async function main() {
   check(window.top===window.self && window.isSecureContext,'请在独立的 HTTPS 页面打开部署工具')
   const local=['localhost','127.0.0.1'].includes(location.hostname)
-  check(local || (location.origin==='https://kkaqua.github.io' && location.pathname.startsWith('/Blockshire/ver-004/deploy/')),'该页面只允许在项目发布位置运行')
+  check(local || (location.origin==='https://kkaqua.github.io' && location.pathname.startsWith('/Blockshire/ver-004/usdc-deploy/')),'该页面只允许在项目发布位置运行')
   check(navigator.locks,'请使用支持 Web Locks 的新版 Chrome。')
   check(publicActions.length===descriptions.length,'部署步骤不一致')
   const readPublic=async path=>{
@@ -90,6 +93,7 @@ async function main() {
   }
   const data=JSON.parse(await readPublic('../data.json'))
   const kit=await decodeKit(release,data,contract=>readPublic('./contracts/'+contract+'.json'))
+  $('usdc').textContent=circleUSDC
   $('speed').disabled=true
   $('speed').value=String(kit.plan.speed)
   $('preset').value='dashboard'
@@ -144,7 +148,7 @@ async function main() {
       check(!needsBudget || quote.word<=single,'单次上限低于随机数报价。')
       check(quote.balance>quote.indicativeGas+(needsBudget?total:0n),'测试 ETH 余额不足。')
       active=true
-      status(record?'已恢复原配置和倍率，已核对原交易。请核对后从第 '+(record.receipts.length+1)+' 项继续。':'预检通过。请核对部署者、费用和选择的方案。签名前请先确认没有其他设备正在部署本轮。')
+      status('已核对 Base Sepolia USDC 地址和 6 位小数。'+(record?'已恢复原配置和倍率，核对交易后可从第 '+(record.receipts.length+1)+' 项继续。':'请核对部署者、费用和选择的方案。签名前请先确认没有其他设备正在部署本轮。'))
     } catch(e) { status(errorText(e),true) }
     finally { controls() }
   }
@@ -168,7 +172,7 @@ async function main() {
       store(m)
       shared=publishRound(m)
     } catch { /* Files can still be downloaded. */ }
-    status(new Set(m.receipts.map(r=>r.hash)).size+' 笔交易、18 项验收完成，链上校验通过。'+
+    status(new Set(m.receipts.map(r=>r.hash)).size+' 笔交易、'+publicActions.length+' 项验收完成，链上校验通过。'+
       (shared?'同一浏览器的运营后台可读取本轮部署记录。':'请在运营后台手动导入本轮 manifest.json。')+
       '请下载本轮 Ver. 004 RC4 的 manifest.json 和 abi.json，交给维护者校验并发布。发布前，正式游戏入口仅开放练习模式。')
     controls()
@@ -179,7 +183,7 @@ async function main() {
     $('accept').checked=false
     $('mode').textContent=$('atomic').checked
       ? '整组提交配置、关联、发行、拨款与激活。每组失败时所有操作一并回退。'
-      : '逐笔提交。普通钱包完整部署共 18 笔。'
+      : '逐笔提交。普通钱包完整部署共 '+publicActions.length+' 笔。'
     controls()
   }
   for(const id of ['budget','cap'])$(id).oninput=()=>{$('accept').checked=false;update()}
@@ -271,7 +275,7 @@ async function main() {
       account=plan.deployer
       $('account').textContent=account
       await identity(wallet,account)
-      key=['BlockShire','ver-004','deploy',plan.chainId,plan.tag,account].join('/')
+      key=['BlockShire','ver-004','usdc-deploy',plan.chainId,plan.tag,account].join('/')
       expected=localStorage.getItem(key)
       const previous=expected ? JSON.parse(expected):null
       if(imported && previous)check(imported.roundId===previous.roundId &&
@@ -309,7 +313,7 @@ async function main() {
         if(live.receipts.length===publicActions.length)return finish(live)
         store(live)
       }
-      status('核对 Base Sepolia、随机数报价和余额…')
+      status('核对 Base Sepolia、USDC 合约、随机数报价和余额…')
       quote=await timeout(app.quote(),30000,'预检超时，请重新检查。')
       $('price').textContent=formatEther(quote.word)
       $('balance').textContent=formatEther(quote.balance)

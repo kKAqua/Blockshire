@@ -3,7 +3,8 @@ import {copyFileSync,mkdirSync,writeFileSync,readFileSync} from 'node:fs'
 import {resolve,join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {getAddress,sha256,toUtf8Bytes,ZeroAddress} from 'ethers'
-import {deploymentCode,checkDeploymentTag,checkReleaseInterface,genesisInput,roundSpeed,checkSpeed,publicActions} from './deploy-core.mjs'
+import {deploymentCode,checkDeploymentTag,checkReleaseInterface,genesisInput,roundSpeed,checkSpeed} from './deploy-core.mjs'
+import {checkUSDCProgress} from './browser/wallet.mjs'
 import {catalog,directory,json} from './rounds.mjs'
 
 const digest = text => sha256(toUtf8Bytes(text)).slice(2)
@@ -35,8 +36,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     for(const k of ['schema','profile','chainId','tag','deployer','buildSha256','abiSha256','genesisDigest','speed']) {
       if (plan[k]!==prior[k]) throw Error('Mismatched progress '+k)
     }
-    if (!Array.isArray(prior.receipts) || prior.receipts.length<1 || prior.receipts.length>publicActions.length)
-      throw Error('Recovery requires 1–18 transaction hashes')
+    checkUSDCProgress(prior)
     const {roundId,created,addresses,budgetWei,maxFeeWei,receipts,pendingBatch}=prior
     const {bytecode,...meta}=plan
     plan.checkpoint={...meta,roundId,created,addresses,budgetWei,maxFeeWei,receipts,pendingBatch}

@@ -337,7 +337,7 @@ export function initial(data, p = data.plan) {
     latest: {},
     race: {},
     rev: '0',
-    totals: { wallets: '0', seed: '0', reserve: '0', USDT: '0', USDC: '0', treasury: '0' },
+    totals: { wallets: '0', seed: '0', reserve: '0', USDC: '0', treasury: '0' },
     history: [],
     budgets: {},
     animalTerms:null,
@@ -345,7 +345,7 @@ export function initial(data, p = data.plan) {
     imageUris: {},
     vaultRoles: [vaults[0]],
     vaultBalances: {},
-    quotes: { MockUSDC: '1000000', MockUSDT: '1000000' },
+    quotes: { USDC: '1000000' },
     day: 0,
   }
   for (const x of data.rows) {
@@ -423,8 +423,7 @@ export function draftPreview(data) {
     reserve: seed(140000),
     reservedRewards: s.questBudget.globalReserved,
     availableReserve: String(BigInt(seed(140000)) - BigInt(s.questBudget.globalReserved)),
-    USDT: '11',
-    USDC: '7',
+    USDC: '18',
     treasury: seed(395),
   }
   // Clearly marked, in-memory sample balances. No wallet or account is implied.
@@ -656,18 +655,21 @@ export function applyDemo(s, op) {
       s.uris[op.collection] = b
       break
     case 'setPrice':
-      s.quotes[op.token] = b
+      if(op.token!=='USDC'||BigInt(decimal(b))>1000000000n)throw Error('请核对 USDC 激活单价')
+      s.quotes.USDC = String(b)
       break
     case 'withdraw': {
-      const k = op.token === 'Seed' ? 'treasury' : op.token.slice(4),
-        v = BigInt(c)
+      if (!['USDC','Seed'].includes(op.token))throw Error('该资产不支持提款')
+      const k=op.token==='Seed'?'treasury':'USDC',v=BigInt(decimal(c))
+      const balance=k==='treasury'?BigInt(s.totals.treasury):parseUnits(s.totals.USDC,6)
+      if (!v||v>balance)throw Error('数量须为正且不超过余额')
       if (k === 'treasury') {
         if (s.totals.fixedSupply != null) {
           s.totals.reserve = String(BigInt(s.totals.reserve) + v)
           s.totals.availableReserve = String(BigInt(s.totals.availableReserve) + v)
         }
         s.totals[k] = String(BigInt(s.totals[k]) - v)
-      } else s.totals[k] = formatUnits(parseUnits(s.totals[k], 6) - v, 6)
+      } else s.totals.USDC = formatUnits(balance-v,6)
       break
     }
     case 'forward': {

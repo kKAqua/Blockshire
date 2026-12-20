@@ -1,8 +1,8 @@
 import {presentOffer} from './admission.mjs?v=genesis1'
 import {node,button,units} from './panels.mjs?v=buyback1'
-import {tokenAmount} from '../onboarding.mjs'
+import {tokenAmount, enabledPrice} from '../onboarding.mjs'
 import {paymentPlan} from './session.mjs?v=buyback1'
-const label={faucet:'Collect 1,000 test tokens',activateAtGrant:'Activate account',requestDraw:'Draw a pack',requestAdminDraw:'Draw again from shared supply',claim:'Collect your card',
+const label={requestDraw:'Draw a pack',requestAdminDraw:'Draw again from shared supply',claim:'Collect your card',
   deliver:'Complete delivery',equip:'Equip',buy:'Buy',plant:'Plant',fertilize:'Fertilize',water:'Water',harvest:'Harvest',
   claimToolAt:'Claim a free tool',buyToolAt:'Buy a tool',drawWater:'Draw water',fillTrough:'Fill trough',craftAtCost:'Craft supplies',
   recordRain:'Record rain for today’s tasks',acceptAtTerms:'Accept task',listAtFee:'Create listing',cancel:'Cancel listing',buyAt:'Buy from shop',sellAt:'Sell to shop',
@@ -29,9 +29,10 @@ export function describe({target,method,args},addresses){
     if(method==='settle')return 'Process queued wishes in order'
     return method==='claim'?'Collect wish #'+args[0]:'Donate '+args[0]+' SEED to the Wishing Pool'
   }
+  if(method==='activateAtGrant')return 'Activate with '+tokenAmount(args[1])+' test USDC'
   if(method==='approve'){
     if(target==='Seed')return 'Approve exactly '+units(args[1])+' SEED for '+recipient()
-    if(target.startsWith('Mock'))return 'Approve exactly '+tokenAmount(args[1])+' test '+target.slice(4)+' for '+recipient()
+    if(target==='USDC')return 'Approve exactly '+tokenAmount(args[1])+' test USDC for '+recipient()
     return (BigInt(args[0])?'Approve '+recipient()+' for ':'Revoke approval for ')+target+' #'+args[1]
   }
   if(method==='setApprovalForAll')return (args[1]?'Allow '+recipient()+' to transfer all ':'Revoke '+recipient()+' access to all ')+target+' tokens'
@@ -64,18 +65,15 @@ export function renderAdmission(host,session,send,refresh){
   }
   const award=tokenAmount(j.grant,18)
   const quote=t=>{try{return paymentPlan(t,session.a)}catch{return []}}
-  const payments=j.payments.map(payment=>{
-    const plan=quote(payment)
-    return {payment,plan,coin:payment.token.slice(4),price:payment.price?tokenAmount(payment.price):null,steps:plan.map(step=>describe(step,session.a))}
-  })
-  const cost=p=>p.plan.length||99
-  const selected=payments.reduce((i,p,k)=>cost(p)<cost(payments[i])?k:i,0)
-  presentOffer(host,{award,supply:j.supply,paused:j.paused,mode:session.mode,payments,selected,refresh,
-    submit:({payment,coin,plan:steps},preference)=>send({
-      title:'Activate your account',summary:'Pay '+tokenAmount(payment.price)+' test '+coin+' to start playing and receive '+award+' SEED.',
+  const payment=j.payment,steps=quote(payment)
+  const offer={price:enabledPrice(payment.price)?tokenAmount(payment.price):null,
+    balance:tokenAmount(payment.balance),low:payment.balance<payment.price,steps:steps.map(step=>describe(step,session.a))}
+  presentOffer(host,{award,supply:j.supply,paused:j.paused,mode:session.mode,payment:offer,refresh,
+    submit:preference=>send({
+      title:'Activate your account',summary:'Pay '+offer.price+' test USDC to start playing and receive '+award+' SEED.',
       steps,preference,validate:async()=>{
         const next=await session.reload()
-        const live=next.journey.payments?.find(p=>p.token===payment.token)
+        const live=next.journey.payment
         if(next.active||next.journey.unfunded||next.journey.paused||!live||live.price!==payment.price||live.grant!==payment.grant||live.version!==payment.version||
           quote(live).map(step=>describe(step,session.a)).join()!==steps.map(step=>describe(step,session.a)).join())throw Error('Your account changed. Review the updated offer.')
       }})

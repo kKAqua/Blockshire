@@ -6,8 +6,8 @@ import { approvalSpender, checkFile, checkTargets, confirmWalletTx, connectAccou
 const address = n => '0x' + String(n).padStart(40,'0')
 const account = address(8)
 const code = '0x6001600055'
-const addresses = { Seed:address(1), Workshop:address(2), Homestead:address(3), MockUSDC:address(4), Genesis:address(5) }
-const manifest = { addresses, codeHashes:Object.fromEntries(Object.keys(addresses).map(n => [n,keccak256(code)])) }
+const addresses = { Seed:address(1), Workshop:address(2), Homestead:address(3), USDC:'0x036CbD53842c5426634e7929541eC2318f3dCF7e', Genesis:address(5) }
+const manifest = { chainId:84532, addresses, codeHashes:Object.fromEntries(Object.keys(addresses).map(n => [n,keccak256(code)])) }
 const price = 5n * 10n**18n
 const token = new Interface(['function approve(address,uint256)'])
 const approve = (spender, amount=price) => token.encodeFunctionData('approve',[spender,amount])
@@ -46,8 +46,16 @@ test('exact approvals must encode the quoted amount, token and spender for that 
   const onboard = (action, args) => ({action:'onboard',entry:{action,...args}})
   assert.equal(approvalSpender(onboard('seedApproval',{cost:price}), manifest,
     {...tx, data:approve(addresses.Homestead)}), 'Homestead')
-  assert.equal(approvalSpender(onboard('authorize',{price:1000000n,token:'MockUSDC'}), manifest,
-    {...tx, to:addresses.MockUSDC, data:approve(addresses.Genesis,1000000n)}), 'Genesis')
+  assert.equal(approvalSpender(onboard('authorize',{price:1000000n,token:'USDC'}), manifest,
+    {...tx, to:addresses.USDC, data:approve(addresses.Genesis,1000000n)}), 'Genesis')
+  const auth = {action:'authorize',price:1000000n,token:'USDC'}
+  const local = {...manifest,chainId:31337,addresses:{...addresses,USDC:address(4)}}
+  const request = {...tx,to:address(4),data:approve(addresses.Genesis,auth.price),chainId:'0x7a69'}
+  assert.equal(approvalSpender({action:'onboard',entry:auth},local,request),'Genesis')
+  for (const chainId of [84532,1])
+    assert.throws(()=>approvalSpender({action:'onboard',entry:auth},{...local,chainId},request))
+  assert.throws(()=>approvalSpender(onboard('authorize',{...auth,price:1000000001n}),manifest,
+    {...tx,to:addresses.USDC,data:approve(addresses.Genesis,1000000001n)}))
   for (const spender of [addresses.Homestead,addresses.Genesis,ZeroAddress])
     assert.throws(() => approvalSpender(op,manifest,{...tx,data:approve(spender)}))
   for (const amount of [0n,price+1n,MaxUint256]) {
@@ -57,7 +65,7 @@ test('exact approvals must encode the quoted amount, token and spender for that 
   }
   const legacy = {...op,entry:{price:price+1n}}
   assert.equal(approvalSpender(legacy,manifest,{...tx,data:approve(addresses.Workshop,price+1n)}, false),'Workshop')
-  assert.throws(() => approvalSpender(op,manifest,{...tx,to:addresses.MockUSDC}))
+  assert.throws(() => approvalSpender(op,manifest,{...tx,to:addresses.USDC}))
   assert.throws(() => approvalSpender(op,manifest,{...tx,data:tx.data+'00'}))
   assert.throws(() => approvalSpender({...op,action:'buy'},manifest,tx))
 })
@@ -67,7 +75,7 @@ test('code of both token and spender is required at submission, with no native p
   const rpc = {getCode:address => address===changed ? '0x6000' : code}
   const check = request => checkTargets(rpc,manifest,request,'Seed',['Workshop'])
   await check(tx)
-  await assert.rejects(check({...tx,to:addresses.MockUSDC}))
+  await assert.rejects(check({...tx,to:addresses.USDC}))
   await assert.rejects(check({...tx,value:1n}))
   await assert.rejects(check({...tx,data:'0x'}))
   for (changed of [addresses.Seed,addresses.Workshop]) await assert.rejects(check(tx),/code changed/)

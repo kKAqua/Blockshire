@@ -1,7 +1,7 @@
 import { petBase, allFields, flatten, specialRow, tagNames } from '../scripts/talents.mjs?v=tv1'
-import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates, initialPetRule, recipesFor, initialDurability, initialMaterial } from './model.mjs?v=animals1'
+import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates, initialPetRule, recipesFor, initialDurability, initialMaterial } from './model.mjs?v=usdc1'
 
-import { cleanupFee, tiers, worldDefaults, elapsedText } from './world.mjs?v=animals1'
+import { cleanupFee, tiers, worldDefaults, elapsedText } from './world.mjs?v=usdc1'
 import { cropWater } from '../scripts/economy-data.mjs?v=v4rc4'
 
 export const labels = ['热带', '花卉', '寒带']

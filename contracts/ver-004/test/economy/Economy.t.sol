@@ -42,7 +42,6 @@ abstract contract EconomyFixture {
     Traits.Category constant ITEM = Traits.Category.Item;
     MockSource source;
     MockDollar usdc;
-    MockDollar usdt;
     Genesis game;
     Homestead home;
     AttributeRegistry reg;
@@ -104,7 +103,6 @@ abstract contract EconomyFixture {
     function setUp() public {
         source = MockSource(vm.deployCode("Fixtures.sol:MockSource", ""));
         usdc = new MockDollar("MockUSDC");
-        usdt = new MockDollar("MockUSDT");
         game = Genesis(vm.deployCode(_gameArtifact(), abi.encode(address(this), source)));
         Examples.load(game);
         seed = game.seed();
@@ -123,7 +121,6 @@ abstract contract EconomyFixture {
         reg.bindEconomy(address(ctrl));
         _beforeOpen();
         game.setPrice(usdc, 1e6);
-        game.setPrice(usdt, 1e6);
         _activate(ALICE);
         _activate(BOB);
     }
@@ -170,17 +167,19 @@ abstract contract EconomyFixture {
 }
 
 contract EligibilityTest is EconomyFixture {
-    function testOneActivationAcrossBothTokensAndPriceBounds() public {
+    function testOneCurrencyAndPriceBounds() public {
         vm.expectRevert(Admission.InvalidToken.selector);
         game.setPrice(usdc, 1_000e6 + 1);
         game.setPrice(usdc, 2e6);
-        usdt.faucet(ALICE, 1e6);
+        MockDollar other = new MockDollar("SAMPLE");
+        vm.expectRevert(Admission.InvalidToken.selector);
+        game.setPrice(other, 1e6);
+        assert(address(game.paymentTokens(0)) == address(usdc) && address(game.paymentTokens(1)) == address(0));
         vm.startPrank(ALICE);
-        usdt.approve(address(game), 1e6);
         vm.expectRevert(Admission.AlreadyActive.selector);
-        game.activate(usdt, 1e6, 1);
+        game.activate(usdc, 2e6, 2);
         vm.stopPrank();
-        assert(usdt.balanceOf(ALICE) == 1e6 && seed.balanceOf(ALICE) == 1000 ether && game.admitted() == 2);
+        assert(seed.balanceOf(ALICE) == 1000 ether && game.admitted() == 2);
         assert(usdc.balanceOf(address(game.treasury())) == 2e6);
     }
 
@@ -588,6 +587,101 @@ contract ManagedDesignsTest is EconomyFixture {
         vm.roll(vm.getBlockNumber() + 10);
         ctrl.mint(FARM, 2, id, 1);
         vm.stopPrank();
+    }
+}
+
+interface ITriggerClock {
+    function getBlockTimestamp() external view returns (uint256);
+    function warp(uint256 timestamp) external;
+}
+
+contract AnimalTriggerTest is EconomyFixture {
+    ITriggerClock private constant clock = ITriggerClock(address(vm));
+    RoundPolicy private policy;
+    uint256 private design;
+    bytes32 private key;
+
+    function _prepare() private {
+        (policy,) = _configureRound(1);
+        for (uint8 k; k < 3; ++k) _draw(ALICE, Genesis.Category(k), 0);
+        Workshop station = wild.workshop();
+        vm.startPrank(ALICE);
+        for (uint8 k; k < 3; ++k) home.equip(AssetRegistry.Kind(k), 0);
+        station.claimTool(7005);
+        (uint256 cost,) = station.expansionCost(true, 0);
+        seed.approve(address(station), cost);
+        station.unlockPen(0, cost);
+        seed.approve(address(wild), 40 ether); // Two chicken vouchers in PlanFixture.
+        wild.buyAnimalAtPrice(0, 20 ether);
+        wild.buyAnimalAtPrice(0, 20 ether);
+        vm.stopPrank();
+
+        design = _farm();
+        key = shop.keyOf(FARM, 2, design);
+        TriggerRegistry.Rules memory rules;
+        rules.animals = 1; // Chicken is breed zero.
+        ctrl.configure(
+            FARM, 2, design, MintController.Terms(0, 0, true, false, false), rules,
+            new MintController.Ingredient[](0)
+        );
+    }
+
+    function _adopt(uint8 pos) private {
+        vm.startPrank(ALICE);
+        items.safeTransferFrom(ALICE, address(policy), 5000, 1, abi.encode(uint8(0), pos, policy.maxLifespan(5000)));
+        vm.stopPrank();
+    }
+
+    function _advanceTicks(uint256 ticks) private {
+        clock.warp(clock.getBlockTimestamp() + 2 * ticks);
+    }
+
+    function testAnimalTriggerSkipsExpiredOccupantAndFindsLiveAnimalAcrossGap() public {
+        _prepare();
+        assert(!ctrl.passes(key, ALICE, 0)); // Vouchers alone do not count.
+        policy.setMaxLifespan(5000, 1000, policy.lifespanRevision());
+        _adopt(0);
+        _advanceTicks(999);
+        assert(ctrl.passes(key, ALICE, 0));
+        _advanceTicks(1);
+        assert(wild.penCount(ALICE, 0) == 1 && !ctrl.passes(key, ALICE, 0));
+        vm.startPrank(ALICE);
+        vm.expectRevert(MintController.ConditionsNotMet.selector);
+        ctrl.mint(FARM, 2, design, 1);
+        vm.stopPrank();
+        assert(ctrl.minted(key) == 0);
+        _adopt(2);
+        vm.startPrank(ALICE);
+        ctrl.mint(FARM, 2, design, 1);
+        policy.withdrawAnimal(policy.serialAt(ALICE, 0, 2));
+        vm.stopPrank();
+        assert(ctrl.minted(key) == 1 && !ctrl.passes(key, ALICE, 0));
+    }
+
+    function testAnimalTriggerAcceptsCriticalButNotStarvedOccupant() public {
+        _prepare();
+        _adopt(1);
+        _advanceTicks(1_296_000 - 1);
+        assert(ctrl.passes(key, ALICE, 0));
+        _advanceTicks(1);
+        assert(wild.penCount(ALICE, 0) == 1 && !ctrl.passes(key, ALICE, 0));
+    }
+
+    function testAnimalTriggerRecognizesWeatherLossBeforeCollection() public {
+        _prepare();
+        home.balanceRules().setWeights(1, 0, 100, 0, 0, 0);
+        home.balanceRules().setProductionRates(1, 0, 10_000, 1);
+        _advanceTicks(900); // Apply the queued rain and mortality at dawn.
+        _adopt(0);
+        _grantStock(items, ALICE, 4000, 1);
+        vm.startPrank(ALICE);
+        wild.feedAnimalAt(0, 0);
+        vm.stopPrank();
+        (,,uint256 ready) = wild.animalAt(ALICE, 0, 0);
+        assert(ctrl.passes(key, ALICE, 0));
+        _advanceTicks(ready - home.gameTick());
+        (,,,,,bool dead) = wild.animalOutcome(ALICE, 0, 0);
+        assert(dead && !ctrl.passes(key, ALICE, 0));
     }
 }
 

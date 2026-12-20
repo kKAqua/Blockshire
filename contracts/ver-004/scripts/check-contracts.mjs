@@ -80,6 +80,11 @@ for (const path of sources.keys()) {
 const paths = artifactPaths(false)
 for (const [key, output] of Object.entries(paths)) {
   if (key === 'Wrapper') continue // external Chainlink interface
+  if (key === 'USDC') {
+    check(output === 'out/IERC20Metadata.sol/IERC20Metadata.json' && json(output).bytecode.object === '0x',
+      'Only the external USDC interface is permitted on Base Sepolia')
+    continue
+  }
   check(targets.get(output)?.concrete, 'Missing implementation for ' + key)
 }
 for (const [key, [path, name]] of Object.entries(publicCreations)) {

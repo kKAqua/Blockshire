@@ -2,15 +2,19 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {vendors, validateManifest, operation, readBoard} from './player.mjs'
 
-const nameList = ['BalanceFactory','FarmBalance','RoundFactory','WorkshopFactory','RoundPolicy','NpcBoard','Workshop','Genesis','Items','Farm']
+const nameList = ['USDC','BalanceFactory','FarmBalance','RoundFactory','WorkshopFactory','RoundPolicy','NpcBoard','Workshop','Genesis','Items','Farm']
 const addresses = Object.fromEntries(nameList.map((name,i)=>[name, '0x'+String(i+1).padStart(40,'0')]))
+addresses.USDC='0x036CbD53842c5426634e7929541eC2318f3dCF7e'
 const abi = Object.fromEntries(nameList.map(name=>[name,[]]))
 
 test('player manifest rejects unknown chains, incomplete wiring and duplicate addresses',()=>{
   const m = {schema:1,profile:'sepolia',chainId:84532,speed:10,tag:'ver-004-rc4',addresses,codeHashes:{},
-    receipts:[{action:'Genesis',hash:'0x10'}]}
+    receipts:[{action:'Genesis',hash:'0x10'}, ...Array.from({length:16},()=>({}))]}
   validateManifest(m,abi)
-  validateManifest({...m,profile:'local',chainId:31337},abi)
+  const local={...addresses,USDC:'0x'+'7'.repeat(40)}
+  validateManifest({...m,profile:'local',chainId:31337,addresses:local,receipts:[{action:'Wrapper'},...m.receipts]},abi)
+  assert.throws(()=>validateManifest({...m,addresses:local},abi))
+  assert.throws(()=>validateManifest({...m,receipts:[...m.receipts,{}]},abi))
   assert.throws(()=>validateManifest({...m,tag:'ver-004-rc1'},abi))
   assert.throws(()=>validateManifest({...m,tag:'ver-004-rc2'},abi))
   assert.throws(()=>validateManifest({...m,tag:'ver-004-rc3'},abi))

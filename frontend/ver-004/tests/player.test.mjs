@@ -5,14 +5,15 @@ import {playerAction,validPlan,verifyTargets} from '../game/actions.mjs'
 import {resolveScene,readInteraction} from '../game/world/index.mjs'
 import {publishedDesign} from '../game/design.mjs'
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
-const a=Object.fromEntries(['Genesis','MockUSDC','MockUSDT','Seed','Homestead','Workshop','Marketplace','OfficialStore','Wildlife']
+const a=Object.fromEntries(['Genesis','USDC','Seed','Homestead','Workshop','Marketplace','OfficialStore','Wildlife']
   .map((key,i)=>[key,'0x'+(i+1).toString().repeat(40)]))
 const valid=(target,method,...args)=>playerAction(a,{target,method,args})
 test('player cannot fall back to older addresses and requires a verified Ver. 004 deployment',()=>{
   const session=read('../game/session.mjs')
   assert.match(session,/'manifest.json': '__MANIFEST_SHA256__'/)
   assert.match(session,/'data.json': '__DATA_SHA256__'/)
-  assert.match(session,/m.chainId===84532 && m.speed===10 && m.tag==='ver-004-rc4' && m.receipts.length===18/)
+  assert.match(session,/m.chainId===84532 && m.speed===10 && m.tag==='ver-004-rc4' && m.receipts.length===17/)
+  assert.match(session,/m.addresses.USDC===circleUSDC/)
   assert.doesNotMatch(session,/ver-003|ver-002|qa-002|[0-9a-f]{64}/)
   assert.match(session,/bs:84532:004-rc4:tx:/)
   assert.equal(valid('OfficialStore','burnProduce',4000n,1n,1n,1n),false)
@@ -26,17 +27,16 @@ test('player cannot fall back to older addresses and requires a verified Ver. 00
   }
 })
 test('starter permissions are limited to the published contracts and exact test token amount',()=>{
-  for(const token of ['MockUSDC','MockUSDT']){
-    assert.ok(valid(token,'approve',a.Genesis,1000000n))
-    assert.ok(valid('Genesis','activateAtGrant',a[token],1000000n,1n,1000n*10n**18n))
-    assert.ok(valid('Genesis','activateAtGrant',a[token],1000000000n,1n,10n**18n))
-    for(const grant of [0n,1n,1001n*10n**18n])assert.ok(!valid('Genesis','activateAtGrant',a[token],1000000n,1n,grant))
-    assert.ok(!valid('Genesis','activateAtGrant',a[token],0n,1n,1n))
-    assert.ok(!valid('Genesis','activateAtGrant',a[token],1000000n,1n,-1n))
-    assert.ok(!valid('Genesis','activate',a[token],1000000n,1n))
-    assert.ok(!valid(token,'approve',a.Workshop,1000000n))
-    assert.ok(!valid(token,'approve',a.Genesis,1000000001n))
-  }
+  assert.ok(valid('USDC','approve',a.Genesis,1000000n))
+  assert.ok(!valid('USDC','faucet'))
+  assert.ok(valid('Genesis','activateAtGrant',a.USDC,1000000n,1n,1000n*10n**18n))
+  assert.ok(valid('Genesis','activateAtGrant',a.USDC,1000000000n,1n,10n**18n))
+  for(const grant of [0n,1n,1001n*10n**18n])assert.ok(!valid('Genesis','activateAtGrant',a.USDC,1000000n,1n,grant))
+  assert.ok(!valid('Genesis','activateAtGrant',a.USDC,0n,1n,10n**18n))
+  assert.ok(!valid('Genesis','activateAtGrant',a.Seed,1000000n,1n,10n**18n))
+  assert.ok(!valid('Genesis','activate',a.USDC,1000000n,1n))
+  assert.ok(!valid('USDC','approve',a.Workshop,1000000n))
+  assert.ok(!valid('USDC','approve',a.Genesis,1000000001n))
   assert.ok(!valid('Seed','approve',a.Genesis,1n))
   assert.ok(!valid('Seed','approve',a.Workshop,(1n<<256n)-1n))
   assert.ok(!valid('Genesis','transferOwnership',a.Marketplace))
@@ -115,6 +115,15 @@ test('quest acceptance locks displayed units and reward, never just the NPC and 
   assert.ok(!valid('NpcBoard','acceptAtTerms',2n,0n,1n))
 })
 
+test('activation rechecks USDC code even with a previous allowance',async()=>{
+  const m={addresses:a,codeHashes:{Genesis:'game',USDC:'coin'}}
+  const steps=[{target:'Genesis',method:'activateAtGrant'}]
+  let coin='coin'
+  const rpc={getBlockNumber:()=>1,getCode:addr=>addr===a.Genesis?'game':coin}
+  await verifyTargets(a,m,steps,rpc,x=>x)
+  coin='other'
+  await assert.rejects(verifyTargets(a,m,steps,rpc,x=>x),/Contract changed/)
+})
 test('only whole SEED approvals bound to the reviewed purchase reach the wallet',()=>{
   const unit=10n**18n,account='0x'+'a'.repeat(40)
   const approval={target:'Seed',method:'approve',args:[a.Marketplace,10n*unit]}
@@ -129,10 +138,13 @@ test('only whole SEED approvals bound to the reviewed purchase reach the wallet'
   assert.ok(!valid('Workshop','buyToolAt',2n,7002,unit,-1n))
   assert.ok(valid('Workshop','buyToolAt',2n,7002,unit,0n))
   assert.ok(!valid('NpcBoard','acceptAtTerms',1n,2n,1n,unit+1n))
-  const testPayment={target:'MockUSDC',method:'approve',args:[a.Genesis,1000000n]}
-  const activate={target:'Genesis',method:'activateAtGrant',args:[a.MockUSDC,1000000n,1n,1000n*unit]}
+  const testPayment={target:'USDC',method:'approve',args:[a.Genesis,1000000n]}
+  const activate={target:'Genesis',method:'activateAtGrant',args:[a.USDC,1000000n,1n,1000n*unit]}
   assert.ok(validPlan(a,[testPayment,activate],account))
-  assert.ok(!validPlan(a,[{...testPayment,target:'MockUSDT'},activate],account))
+  assert.ok(!validPlan(a,[{...testPayment,target:'Seed'},activate],account))
+  assert.ok(!validPlan(a,[{...testPayment,args:[a.Genesis,1000001n]},activate],account))
+  assert.ok(!validPlan(a,[testPayment,activate,activate],account))
+  assert.ok(validPlan(a,[activate],account))
 })
 
 test('listing operators cannot request blanket ERC-721 access or change the collection',()=>{

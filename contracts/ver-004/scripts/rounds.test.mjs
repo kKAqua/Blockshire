@@ -3,7 +3,7 @@ import {issuanceState,planNextSeries,readGeneration} from './generations.mjs'
 import { storePlan } from './store-plan.mjs'
 import { kitData } from './browser-kit.mjs'
 import {session,unpack,guardedWallet,actions,remainingGas,supportsAtomic,submitBatch,batchHash} from './browser/wallet.mjs'
-import {physicalRoles,checkRoleLayout,releaseTag,previousTags,checkReleaseInterface,disposalQuote,genesisInput,wrapper,roundSpeed,checkSpeed,fundingPlan,fundIndex,verifyEffect,creationGasLimit,estimateCreation,atomicGroups,validateGroups} from './deploy-core.mjs'
+import {physicalRoles,checkRoleLayout,releaseTag,previousTags,checkReleaseInterface,disposalQuote,genesisInput,wrapper,circleUSDC,roundSpeed,checkSpeed,fundingPlan,fundIndex,verifyEffect,creationGasLimit,estimateCreation,atomicGroups,validateGroups} from './deploy-core.mjs'
 import { prepare, alignClearMaturity, advanceTicks } from './prepare.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -16,6 +16,17 @@ import { createServer } from 'node:net'
 import { setTimeout as delay } from 'node:timers/promises'
 import { AbiCoder, Contract, ContractFactory, Interface, JsonRpcProvider, parseEther } from 'ethers'
 import { deployRound, selectRound, directory, json, network } from './rounds.mjs'
+
+const priceCall=(token=circleUSDC,price=1_000_000n)=>new Interface(['function setPrice(address,uint256)'])
+  .encodeFunctionData('setPrice',[token,price])
+// Local faucet methods never enter the Base Sepolia ABI bundle.
+const localDollar=(address,signer)=>new Contract(address,json('out/TestDollar.sol/TestDollar.json').abi,signer)
+const installUSDC=async(provider,name='RehearsalUSDC',address=circleUSDC)=>{
+  assert.match(await provider.send('web3_clientVersion',[]),/anvil/i)
+  const artifact=json('out/RehearsalUSDC.sol/'+name+'.json')
+  await provider.send('anvil_setCode',[address,artifact.deployedBytecode.object])
+  return new Contract(address,artifact.abi,await provider.getSigner(0))
+}
 
 test('role aliases never merge unrelated contracts, old vaults or NFT collections',()=>{
   const keys=['GenesisPlan','Seed','TriggerRegistry','MintController','RoundPolicy','Marketplace','NpcBoard',
@@ -53,10 +64,12 @@ test('deployment speed, budget and transaction order use the same rules in both 
   }
   assert.throws(()=>checkSpeed({}),/missing round speed/)
   assert.throws(()=>checkSpeed({speed:'10'}),/round speed/)
-  assert.equal(actions.length,18)
+  assert.equal(actions.length,17)
   assert.deepEqual(actions.slice(0,3),['BalanceFactory','RoundFactory','RoundRandomness'])
   assert.equal(fundIndex,15)
-  assert.deepEqual(actions.slice(14),['configureRound','fund','open MockUSDC','open MockUSDT'])
+  assert.deepEqual(actions.slice(14),['configureRound','fund','open USDC'])
+  assert.deepEqual(atomicGroups[3],['fund','open USDC'])
+  assert.equal(circleUSDC.toLowerCase(),'0x036cbd53842c5426634e7929541ec2318f3dcf7e')
   assert.throws(()=>fundingPlan(0n,0n),/positive/)
   assert.throws(()=>fundingPlan(5n,6n),/sufficient/)
   assert.deepEqual(fundingPlan(100n,10n),{minimum:390n,covered:10n,shortfall:290n})
@@ -94,7 +107,7 @@ test('creation gas padding respects the transaction cap and recovery excludes co
   assert.equal(creationGasLimit(16_777_216n),16_777_216n)
   assert.throws(()=>creationGasLimit(16_777_217n),/estimate/)
   assert.throws(()=>creationGasLimit(0n),/estimate/)
-  assert.equal(remainingGas(0),112_750_000n)
+  assert.equal(remainingGas(0),129_375_000n)
   for(let i=1;i<=actions.length;i++) assert.ok(remainingGas(i)<remainingGas(i-1))
   assert.equal(remainingGas(actions.length),0n)
 })
@@ -158,7 +171,14 @@ test('wallet guard restricts policy binding and the only native transfer to thei
   m.receipts.push('configureRound')
   await assert.rejects(send({to:addresses.RoundRandomness,value:389}),/transfer amount/)
   await send({to:addresses.RoundRandomness,value:390})
-  assert.deepEqual(sent.map(tx=>tx.to),[addresses.Genesis,addresses.RoundRandomness])
+  m.receipts.push('fund')
+  const open=data=>send({to:addresses.Genesis,data})
+  await assert.rejects(open(priceCall()),/USDC address/)
+  addresses.USDC=circleUSDC
+  await assert.rejects(open(priceCall(deployer)),/USDC call/)
+  await assert.rejects(open(priceCall(circleUSDC,1n)),/USDC call/)
+  await open(priceCall())
+  assert.deepEqual(sent.map(tx=>tx.to),[addresses.Genesis,addresses.RoundRandomness,addresses.Genesis])
 })
 
 async function setup(t, rehearsal = false, accounts = 10) {
@@ -201,7 +221,7 @@ test('two full deployments, same wallet, old pending request, rewards and crop i
   await assert.rejects(network(provider,'sepolia'), /Wrong chain/)
   assert.throws(() => directory('local','../path', root), /Invalid round/)
   const send = async promise => assert.equal((await (await promise).wait()).status, 1)
-  async function fresh(tag, token) {
+  async function fresh(tag) {
     const speed = tag==='ui-001' ? 1 : 100
     const m = await deployRound(admin, 'local', tag, {root,speed})
     const path = directory('local', tag, root)
@@ -226,11 +246,18 @@ test('two full deployments, same wallet, old pending request, rewards and crop i
     assert.equal(await c.Genesis.active(who),false)
     assert.equal(await c.Seed.balanceOf(who),0n)
     assert.equal(await c.Farm.balanceOf(who,4000),0n)
-    await send(c[token].faucet())
-    const [price,version] = await c.Genesis.quotes(a[token])
-    await send(c[token].approve(a.Genesis,price))
-    await send(c.Genesis.activate(a[token],price,version))
-    assert.equal(await c[token].balanceOf(a.Treasury),1000000n)
+    assert.equal(await c.BalanceFactory.usdc(),a.USDC)
+    assert.equal(await c.RoundFactory.usdc(),a.USDC)
+    assert.equal(await c.Genesis.paymentTokens(0),a.USDC)
+    assert.equal(await c.Genesis.paymentTokens(1),'0x'+'0'.repeat(40))
+    assert.equal(await c.USDC.symbol(),'MockUSDC')
+    assert.equal(await c.USDC.decimals(),6n)
+    assert.notEqual(a.USDC,circleUSDC)
+    await send(localDollar(a.USDC,player).faucet())
+    const [price,version] = await c.Genesis.quotes(a.USDC)
+    await send(c.USDC.approve(a.Genesis,price))
+    await send(c.Genesis.activateAtGrant(a.USDC,price,version,parseEther('1000')))
+    assert.equal(await c.USDC.balanceOf(a.Treasury),1000000n)
     assert.equal(await c.Seed.balanceOf(who),parseEther('1000'))
     if(tag==='ui-002')await send(c.Genesis.drawGenesisBundle(7))
     else await send(c.Genesis.requestDraw(0))
@@ -244,9 +271,10 @@ test('two full deployments, same wallet, old pending request, rewards and crop i
     assert.equal((await c.RoundRandomness.requests(id)).state,3n)
     assert.equal(await c.Genesis.status(who,kind),4n)
   }
-  const a = await fresh('ui-001','MockUSDC')
+  const a = await fresh('ui-001')
   const snapshot = await provider.send('evm_snapshot',[])
-  const b = await fresh('ui-002','MockUSDT')
+  const b = await fresh('ui-002')
+  await assert.rejects(b.c.Genesis.connect(admin).setPrice.staticCall(a.m.addresses.USDC,1_000_000n))
   assert.notEqual(a.m.roundId,b.m.roundId)
   for (const key of Object.keys(a.m.addresses)) assert.notEqual(a.m.addresses[key],b.m.addresses[key])
   for (let request=1;request<=3;request++){
@@ -390,9 +418,9 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   const a = m.addresses
   const abi = json(join(directory('local',releaseTag,root).dir,'abi.json'))
   const at = name => new Contract(a[name],abi[name],buyer)
-  assert.equal(Object.keys(a).length,37)
-  assert.equal(checkRoleLayout(a,abi).length,30)
-  assert.equal(new Set(Object.values(a)).size,30)
+  assert.equal(Object.keys(a).length,36)
+  assert.equal(checkRoleLayout(a,abi).length,29)
+  assert.equal(new Set(Object.values(a)).size,29)
   for(const name of ['HouseVault','FarmVault','PetVault','ItemVault'])assert.equal(a[name],a.CharacterVault)
   assert.equal(a.MintController,a.TriggerRegistry)
   assert.equal(a.Seed,a.GenesisPlan)
@@ -408,6 +436,8 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   const {grower} = await prepare(provider,'local',releaseTag,root)
   await assert.rejects(prepare(provider,'local',releaseTag,root), /fresh local/)
   assert.equal(await at('Genesis').admitted(),2n)
+  assert.equal(await at('USDC').balanceOf(a.Treasury),2_000_000n)
+  for(const player of [grower,buyer.address]) assert.equal(await at('USDC').allowance(player,a.Genesis),0n)
   assert.equal(await at('Seed').balanceOf(grower),parseEther('35'))
   assert.equal(await at('GenesisCharacters').ownerOf(0),grower)
   const home = at('Homestead')
@@ -612,15 +642,15 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   assert.equal(await clock.speed(),5n)
   const newPlayer=await provider.getSigner(3)
   const entry=at('Genesis').connect(newPlayer)
-  const usdc=at('MockUSDC').connect(newPlayer)
-  await (await entry.connect(admin).setPrice(a.MockUSDC,2_000_000n)).wait()
+  const usdc=localDollar(a.USDC,newPlayer)
+  await (await entry.connect(admin).setPrice(a.USDC,2_000_000n)).wait()
   await (await usdc.faucet()).wait()
   assert.equal(await usdc.balanceOf(newPlayer.address),1_000_000_000n)
-  const [price,version]=await entry.quotes(a.MockUSDC)
+  const [price,version]=await entry.quotes(a.USDC)
   await (await usdc.approve(a.Genesis,price)).wait()
   await (await balance.setStarterGrant(parseEther('900'),3)).wait()
-  await assert.rejects(entry.activateAtGrant.staticCall(a.MockUSDC,price,version,parseEther('1000')))
-  await (await entry.activateAtGrant(a.MockUSDC,price,version,parseEther('900'))).wait()
+  await assert.rejects(entry.activateAtGrant.staticCall(a.USDC,price,version,parseEther('1000')))
+  await (await entry.activateAtGrant(a.USDC,price,version,parseEther('900'))).wait()
   assert.equal(await token.balanceOf(newPlayer.address),parseEther('900'))
   assert.equal(await usdc.balanceOf(newPlayer.address),998_000_000n)
   const verified=await selectRound(provider,'local',releaseTag,false,root)
@@ -630,7 +660,7 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   assert.equal(verified.genesis.breeds[0].cost,45)
 })
 
-test('browser deployment, eighteen transactions on an isolated Anvil chain with a read-only wrapper double', {timeout:120000}, async t => {
+test('browser deployment, seventeen transactions and Circle-only activation on an isolated Anvil chain', {timeout:120000}, async t => {
   const {provider} = await setup(t,true)
   assert.match(await provider.send('web3_clientVersion',[]),/anvil/i)
   const admin = await provider.getSigner(0)
@@ -663,19 +693,41 @@ test('browser deployment, eighteen transactions on an isolated Anvil chain with 
   const app = session(wallet, plan, {interval:50,save:m=>logs.push(structuredClone(m))})
   t.after(()=>app.provider.destroy())
   await assert.rejects(app.deploy(artifacts,'1','0.1'), /预算/)
+  await assert.rejects(app.deploy(artifacts,'0.001','0.0001'), /USDC has no code/)
+  for (const invalid of ['RehearsalWrongUSDCPrecision','RehearsalWrongUSDCSymbol']) {
+    await installUSDC(provider,invalid)
+    await assert.rejects(app.deploy(artifacts,'0.001','0.0001'), /USDC metadata/)
+  }
+  const usdc=await installUSDC(provider)
   await assert.rejects(app.deploy(artifacts,'0.001','0.0000000001'), /报价/)
   await provider.send('anvil_setBalance',[admin.address,'0x1'])
   await assert.rejects(app.deploy(artifacts,'0.001','0.0001'), /测试 ETH/)
   assert.equal(sent.length,0)
   await provider.send('anvil_setBalance',[admin.address,'0xde0b6b3a7640000'])
   const m = await app.deploy(artifacts,'0.001','0.0001')
-  assert.equal(sent.length,18)
+  assert.equal(sent.length,17)
   assert.deepEqual(m.receipts.map(r=>r.action),actions)
   assert(m.receipts.every(r=>r.block && r.gas))
   const at=name=>new Contract(m.addresses[name],artifacts[name].abi,provider)
   assert.equal(m.speed,10)
   assert.equal(await at('RoundPolicy').speed(),10n)
   assert.equal(await at('NpcBoard').game(),m.addresses.Genesis)
+  assert.equal(plan.bytecode.USDC,'0x')
+  assert.equal(m.addresses.USDC,circleUSDC)
+  assert.equal(await at('BalanceFactory').usdc(),circleUSDC)
+  assert.equal(await at('RoundFactory').usdc(),circleUSDC)
+  assert.equal(await at('Genesis').paymentTokens(0),circleUSDC)
+  assert.equal(await at('Genesis').paymentTokens(1),'0x'+'0'.repeat(40))
+  assert.equal(await at('USDC').symbol(),'USDC')
+  assert.equal(await at('USDC').decimals(),6n)
+  for(const old of ['MockUSDC','MockUSDT']) {
+    assert.equal(m.addresses[old],undefined)
+    assert.equal(artifacts[old],undefined)
+  }
+  for(const method of ['faucet','claimed','fundRehearsal','mint']) {
+    assert.equal(at('USDC').interface.hasFunction(method),false)
+  }
+  assert.equal(sent.at(-1).data,priceCall())
   assert.equal((await at('AttributeRegistry').profile(0,1,0)).bonuses.fertilize,1750n)
   assert.equal((await at('Houses').traits(0)).bonuses.firstWater,250n)
   assert.equal((await at('Farms').traits(0)).bonuses.growth,100n)
@@ -685,14 +737,30 @@ test('browser deployment, eighteen transactions on an isolated Anvil chain with 
   assert.equal((await at('Homestead').crops(0)).seedCost,9n)
   assert.equal((await at('Wildlife').breeds(0)).cost,25n)
   assert.equal((await at('Farm').traits(5000)).waterPerBlock,4n)
-  assert.equal(logs.length,41) // two per receipt and five sets of child contracts
+  assert.equal(logs.length,2*actions.length+5) // two per receipt and five sets of child contracts
   assert.equal(sent.filter(tx=>BigInt(tx.value || 0)>0n).length,1)
   assert.equal(await provider.getBalance(m.addresses.RoundRandomness),parseEther('0.001'))
   assert(sent.every(tx=>tx.chainId==='0x14a34'))
   await assert.rejects(app.deploy(artifacts,'0.001','0.0001'),/already started/)
   assert(m.receipts.every(r=>BigInt(r.gas)<=16_777_216n))
+  // Even another six-decimal token with matching metadata must be rejected.
+  const other='0x'+'77'.repeat(20)
+  await installUSDC(provider,'RehearsalUSDC',other)
+  await assert.rejects(at('Genesis').connect(admin).setPrice.staticCall(other,1_000_000n))
+  const player=await provider.getSigner(1)
+  const currency=at('USDC').connect(player), entry=at('Genesis').connect(player)
+  const [price,version]=await entry.quotes(circleUSDC)
+  assert.equal(price,1_000_000n)
+  await (await usdc.fundRehearsal(player.address)).wait()
+  await (await currency.approve(m.addresses.Genesis,price)).wait()
+  await (await entry.activateAtGrant(circleUSDC,price,version,parseEther('1000'))).wait()
+  assert.equal(await currency.allowance(player.address,m.addresses.Genesis),0n)
+  assert.equal(await currency.balanceOf(m.addresses.Treasury),price)
+  assert.equal(await at('Seed').balanceOf(player.address),parseEther('1000'))
   t.diagnostic('Peak transaction gas '+Math.max(...m.receipts.map(r=>Number(r.gas))))
-  t.diagnostic('18 transactions, gas '+m.receipts.reduce((a,r)=>a+BigInt(r.gas),0n))
+  const consumed=m.receipts.reduce((a,r)=>a+BigInt(r.gas),0n)
+  assert.ok(remainingGas(0)>=consumed,'Refresh the preflight estimate for the current build')
+  t.diagnostic('17 transactions, gas '+consumed)
 })
 
 test('browser wallet blocks wrong account, chain, target, transfer and signature method', async () => {
@@ -745,11 +813,12 @@ test('wallet detection keeps EIP-6963 choices distinct and read-only checks neve
   await assert.rejects(authorize({request:async()=>[]},true),/没有向此页面开放账户/)
 })
 
-test('verify ten receipts on Anvil, reject changed speed and resume with exactly eight sends', {timeout:120000},async t=>{
+test('verify ten receipts on Anvil, reject changed speed and resume with exactly seven sends', {timeout:120000},async t=>{
   const {provider}=await setup(t,true)
   assert.match(await provider.send('web3_clientVersion',[]),/anvil/i)
   await provider.send('anvil_setCode',[wrapper,json('out/RehearsalWrapper.sol/RehearsalWrapper.json').deployedBytecode.object])
   const admin=await provider.getSigner(0)
+  await installUSDC(provider)
   const relaySender=(await provider.getSigner(2)).address
   const {plan,abiText}=kitData(releaseTag,admin.address)
   const artifacts=unpack(plan,abiText)
@@ -789,6 +858,11 @@ test('verify ten receipts on Anvil, reject changed speed and resume with exactly
   const badPlan=structuredClone(plan)
   badPlan.genesis.characters[0].growth++
   await assert.rejects(start(badPlan).review(artifacts,saved),/Genesis configuration mismatch/)
+  const fakePayment=structuredClone(saved)
+  fakePayment.addresses.USDC=relaySender
+  await assert.rejects(start(spec).review(artifacts,fakePayment),/USDC address/)
+  fakePayment.addresses.MockUSDT=relaySender
+  await assert.rejects(start(spec).review(artifacts,fakePayment),/本版 USDC/)
   const fakeFactory=structuredClone(saved)
   fakeFactory.addresses.BalanceFactory=relaySender
   await assert.rejects(start(spec).review(artifacts,fakeFactory),/Unexpected checkpoint address BalanceFactory/)
@@ -805,17 +879,25 @@ test('verify ten receipts on Anvil, reject changed speed and resume with exactly
   substitute=true
   await assert.rejects(start(spec).review(artifacts,saved),/Prepared|HomesteadLinked|WildlifeLinked/)
   substitute=false
+  // A queued ownership change leaves owner() unchanged. Do not continue
+  // incomplete setup under a pending transfer, including the admission cashbox.
+  const cashbox=new Contract(saved.addresses.Treasury,artifacts.Treasury.abi,admin)
+  await (await cashbox.transferOwnership(relaySender)).wait()
+  await assert.rejects(start(spec).review(artifacts,saved),/Treasury pending ownership transfer/)
+  assert.equal(sent.length,10)
+  await (await cashbox.transferOwnership('0x'+'00'.repeat(20))).wait()
   const next=start(spec)
   const prefix=await next.review(artifacts,saved)
   assert.equal(prefix.receipts[9].sender,relaySender)
   assert.equal(sent.length,10)
   stopAt=99
   const finished=await next.resume(artifacts)
-  assert.equal(sent.length,18)
+  assert.equal(sent.length,17)
   assert.equal(sent[10].tx.to.toLowerCase(),saved.addresses.RoundRandomness.toLowerCase())
   assert(!sent[11].tx.to && !sent[12].tx.to)
   assert.equal(sent[14].tx.to.toLowerCase(),saved.addresses.Genesis.toLowerCase())
   assert.equal(BigInt(sent[15].tx.value),parseEther('0.001'))
+  assert.equal(sent[16].tx.data,priceCall())
   assert.equal(sent.filter(r=>BigInt(r.tx.value||0)>0n).length,1)
   assert.deepEqual(finished.receipts.map(r=>r.action),actions)
   assert(finished.receipts.every(r=>r.block))
@@ -824,8 +906,8 @@ test('verify ten receipts on Anvil, reject changed speed and resume with exactly
   beforeFunding.receipts=finished.receipts.slice(0,fundIndex)
   await assert.rejects(start(spec).review(artifacts,beforeFunding),/已有余额/)
   const last=await start(spec).review(artifacts,finished)
-  assert.equal(last.receipts.length,18)
-  assert.equal(sent.length,18)
+  assert.equal(last.receipts.length,17)
+  assert.equal(sent.length,17)
 })
 
 
@@ -838,13 +920,13 @@ test('NFT catalog mirrors all Genesis traits and production intervals', {timeout
   const abi = json(join(directory('local','catalog',root).dir,'abi.json'))
   const c = Object.fromEntries(Object.keys(a).map(k=>[k,new Contract(a[k],abi[k],admin)]))
   const send = async tx => assert.equal((await (await tx).wait()).status,1)
-  const [price,version] = await c.Genesis.quotes(a.MockUSDC)
+  const [price,version] = await c.Genesis.quotes(a.USDC)
   for (let i=1;i<=13;i++) {
     const user = await provider.getSigner(i)
-    const token = c.MockUSDC.connect(user), game = c.Genesis.connect(user)
+    const token = localDollar(a.USDC,user), game = c.Genesis.connect(user)
     await send(token.faucet())
     await send(token.approve(a.Genesis,price))
-    await send(game.activate(a.MockUSDC,price,version))
+    await send(game.activateAtGrant(a.USDC,price,version,parseEther('1000')))
     await send(game.requestDraw(0))
   }
   for(let i=13;i>=1;i--) await send(c.Wrapper.answer(i,0,{gasLimit:2700000}))
@@ -885,9 +967,9 @@ test('NFT catalog mirrors all Genesis traits and production intervals', {timeout
     const user=await provider.getSigner(i)
     const game=c.Genesis.connect(user)
     if(i===14){
-      await send(c.MockUSDC.connect(user).faucet())
-      await send(c.MockUSDC.connect(user).approve(a.Genesis,price))
-      await send(game.activate(a.MockUSDC,price,version))
+      await send(localDollar(a.USDC,user).faucet())
+      await send(c.USDC.connect(user).approve(a.Genesis,price))
+      await send(game.activateAtGrant(a.USDC,price,version,parseEther('1000')))
       await assert.rejects(game.requestDraw.staticCall(0))
       assert.equal(await c.Seed.balanceOf(user.address),parseEther('1000'))
     }
@@ -954,20 +1036,20 @@ test('player journey with dashboard Genesis, tool replacement and timed NPC deli
   const a = m.addresses
   const at = (name, signer = player) => new Contract(a[name], abi[name], signer)
   const game = at('Genesis'), home = at('Homestead'), wrap = at('Wrapper', admin)
-  const usdc = at('MockUSDC'), seed = at('Seed'), farm = at('Farm')
+  const usdc = localDollar(a.USDC,player), seed = at('Seed'), farm = at('Farm')
   const workshop = at('Workshop'), board = at('NpcBoard'), items = at('Items')
   const send = async job => assert.equal((await (await job).wait()).status, 1)
-  assert.equal(m.receipts.length, 19)
+  assert.equal(m.receipts.length, actions.length+1)
   assert.equal(await game.active(who), false)
   await assert.rejects(workshop.claimToolAt.staticCall(2, 7002))
   await send(usdc.faucet())
-  const [price, version] = await game.quotes(a.MockUSDC)
+  const [price, version] = await game.quotes(a.USDC)
   assert.equal(price, 1000000n)
   await send(usdc.approve(a.Genesis, price))
-  await send(game.activate(a.MockUSDC, price, version))
+  await send(game.activateAtGrant(a.USDC, price, version, parseEther('1000')))
   assert.equal(await usdc.balanceOf(a.Treasury), price)
   assert.equal(await seed.balanceOf(who), parseEther('1000'))
-  await assert.rejects(game.activate.staticCall(a.MockUSDC, price, version))
+  await assert.rejects(game.activateAtGrant.staticCall(a.USDC, price, version, parseEther('1000')))
   for (const tool of [7002, 7003, 7004, 7005, 7006]) {
     await send(workshop.claimToolAt(2, tool))
     assert.equal(await items.balanceOf(who, tool), 1n)
@@ -1124,7 +1206,7 @@ test('atomic wallet capabilities must already be enabled for this account on Bas
   assert.equal(await supportsAtomic({request:async()=>{throw Error('Unavailable')}},who),false)
 })
 
-test('four verified atomic groups reduce 18 actions to 12 requests without batching creations',()=>{
+test('four verified atomic groups reduce 17 actions to 12 requests without batching creations',()=>{
   const rows=actions.map((action,i)=>({action,hash:'0x'+String(i+1).padStart(64,'0')}))
   validateGroups(rows)
   for(const group of atomicGroups){
@@ -1133,17 +1215,19 @@ test('four verified atomic groups reduce 18 actions to 12 requests without batch
   }
   validateGroups(rows)
   assert.equal(new Set(rows.map(r=>r.hash)).size,12)
-  assert.throws(()=>validateGroups(rows.slice(0,-1)),/Incomplete/)
+  validateGroups(rows.slice(0,-1)) // Relay funding alone is a valid non-atomic checkpoint.
+  assert.throws(()=>validateGroups(rows.slice(0,10)),/Incomplete/)
+  assert.throws(()=>validateGroups([...rows,{action:'open MockUSDT',hash:'0x'+'ff'.repeat(32)}]),/Invalid checkpoint sequence/)
   assert.throws(()=>validateGroups([rows[0],{...rows[1],hash:rows[0].hash}]),/Incomplete/)
   rows.at(-1).hash=rows[0].hash
-  assert.throws(()=>validateGroups(rows),/Incomplete/)
+  assert.throws(()=>validateGroups(rows),/Invalid checkpoint sequence/)
 })
 
-test('wallet_sendCalls omits empty data for relay funding and keeps both activation payloads',async()=>{
+test('wallet_sendCalls omits empty relay data and includes exactly one Circle USDC call',async()=>{
   const deployer='0x'+'11'.repeat(20)
-  const addresses={Genesis:'0x'+'22'.repeat(20),RoundRandomness:'0x'+'33'.repeat(20)}
+  const addresses={Genesis:'0x'+'22'.repeat(20),RoundRandomness:'0x'+'33'.repeat(20),USDC:circleUSDC}
   const value=parseEther('0.0039')
-  const activation=['0x1234','0xabcd'].map(data=>({to:addresses.Genesis,data}))
+  const activation={to:addresses.Genesis,data:priceCall()}
   const group=atomicGroups.find(steps=>steps[0]==='fund')
   const id='0x42',hash='0x'+'ef'.repeat(32)
   for(const funding of [{to:addresses.RoundRandomness,value},{to:addresses.RoundRandomness,value,data:'0x'}]){
@@ -1161,7 +1245,7 @@ test('wallet_sendCalls omits empty data for relay funding and keeps both activat
       for(const call of calls)if('data' in call)assert.match(call.data,/^0x[0-9a-f]+$/)
       assert.deepEqual(calls,[
         {to:addresses.RoundRandomness,value:'0x'+value.toString(16)},
-        ...activation.map(tx=>({...tx,value:'0x0'}))
+        {...activation,value:'0x0'}
       ])
       assert.deepEqual(calls,review)
       return {id}
@@ -1169,13 +1253,19 @@ test('wallet_sendCalls omits empty data for relay funding and keeps both activat
     const submit=txs=>submitBatch(wallet,m,group,txs,{
       beforeSend:(_,tx)=>{review=structuredClone(tx.calls)},save:()=>{}
     })
-    await assert.rejects(submit([{...funding,data:'0x00'},...activation]),/transaction data/)
+    await assert.rejects(submit([{...funding,data:'0x00'},activation]),/transaction data/)
+    await assert.rejects(submit([funding,activation,activation]),/Unexpected atomic/)
     for(const data of [undefined,'0x']){
-      await assert.rejects(submit([funding,{...activation[0],data},activation[1]]),/transaction data/)
-      await assert.rejects(submit([funding,activation[0],{...activation[1],data}]),/transaction data/)
+      await assert.rejects(submit([funding,{...activation,data}]),/transaction data/)
     }
+    for(const data of [priceCall(deployer),priceCall(circleUSDC,2_000_000n)]){
+      await assert.rejects(submit([funding,{...activation,data}]),/USDC call/)
+    }
+    m.addresses.USDC=deployer
+    await assert.rejects(submit([funding,activation]),/USDC address/)
+    m.addresses.USDC=circleUSDC
     assert.equal(sent,0)
-    assert.equal(await submit([funding,...activation]),hash)
+    assert.equal(await submit([funding,activation]),hash)
     assert.equal(sent,1)
   }
 })
@@ -1183,9 +1273,9 @@ test('wallet_sendCalls omits empty data for relay funding and keeps both activat
 test('atomic wallet checks all destinations and value, persists the batch ID and never retries an ambiguous send',async()=>{
   const deployer='0x0000000000000000000000000000000000000001'
   const addresses={Genesis:'0x0000000000000000000000000000000000000002',
-    RoundRandomness:'0x0000000000000000000000000000000000000003'}
+    RoundRandomness:'0x0000000000000000000000000000000000000003',USDC:circleUSDC}
   const m={deployer,addresses,receipts:actions.slice(0,fundIndex),budgetWei:'390'}
-  const calls=[{to:addresses.RoundRandomness,value:390n},{to:addresses.Genesis,data:'0x1234'},{to:addresses.Genesis,data:'0xabcd'}]
+  const calls=[{to:addresses.RoundRandomness,value:390n},{to:addresses.Genesis,data:priceCall()}]
   const id='0x31',hash='0x'+'ef'.repeat(32)
   let sent=0,saved
   const wallet={request:async({method,params})=>{
@@ -1207,7 +1297,7 @@ test('atomic wallet checks all destinations and value, persists the batch ID and
   const submit=txs=>submitBatch(wallet,m,atomicGroups[3],txs,{save:r=>{saved=structuredClone(r)}})
   await assert.rejects(submit([{...calls[0],to:deployer},...calls.slice(1)]),/destination/)
   await assert.rejects(submit([{...calls[0],value:500n},...calls.slice(1)]),/transfer amount/)
-  await assert.rejects(submit([calls[0],calls[1],{...calls[2],value:1n}]),/transfer amount/)
+  await assert.rejects(submit([calls[0],{...calls[1],value:1n}]),/transfer amount/)
   assert.equal(sent,0)
   assert.equal(await submit(calls),hash)
   assert.equal(await batchHash(wallet,saved.pendingBatch),hash)
@@ -1284,8 +1374,11 @@ test('Ver. 004 RC4 checks inventory burning, live balance, revision guards, pen 
       'function setAnimalTerms(uint8,uint16[4],uint16,uint32,uint64)',
       'function animalQuote(uint256) view returns(uint256,uint64,uint8,uint8)',
       'function sellAnimalAt(uint256,uint256,uint256,uint64)']),
-    BalanceFactory:abi(['function implementation() view returns(address)','function mockUSDC() view returns(address)','function mockUSDT() view returns(address)']),
-    RoundFactory:abi(['function balanceFactory() view returns(address)']),
+    BalanceFactory:abi(['function implementation() view returns(address)','function usdc() view returns(address)']),
+    RoundFactory:abi(['function balanceFactory() view returns(address)','function usdc() view returns(address)']),
+    USDC:abi(['function symbol() view returns(string)','function decimals() view returns(uint8)',
+      'function balanceOf(address) view returns(uint256)','function allowance(address,address) view returns(uint256)',
+      'function approve(address,uint256) returns(bool)']),
     Marketplace:abi(['function feeRevision() view returns(uint64)','function setFee(uint256,uint64)',
       'function listAtFee(address,uint256,uint128,uint128,uint64,uint256) returns(uint256)']),
     NpcBoard:abi(['function acceptAtTerms(uint256,uint256,uint256,uint256)',
@@ -1295,8 +1388,11 @@ test('Ver. 004 RC4 checks inventory burning, live balance, revision guards, pen 
       'function setSpeed(uint8,uint64)','function animalNFT() view returns(address)',
       'function maxLifespan(uint256) view returns(uint32)','function setMaxLifespan(uint256,uint32,uint64)',
       'function lifespanRevision() view returns(uint64)',
+      'function liveCount() view returns(uint256)','function serialAt(address,uint8,uint8) view returns(uint256)',
+      'function animalCareTraits(uint256) view returns((uint32,uint32,uint32,uint32,uint16,uint8,uint8,uint32))',
       'function animalView(uint256) view returns(address,uint8,uint8,uint8,uint256,uint256,uint256,uint8,uint256,uint256)',
       'function animalSale(uint256) view returns(uint256,uint64,uint16,uint256)',
+      'function cancelAnimal(uint256)',
       'function listAnimal(uint256,uint256,uint64,uint256)','function buyAnimal(uint256,uint256,uint8,uint256,uint256)',
       'function disposeAnimal(uint256,uint256)','function withdrawAnimal(uint256)','function restable(uint256,uint8,uint8)',
       'function onERC1155Received(address,address,uint256,uint256,bytes) returns(bytes4)']),
@@ -1375,11 +1471,28 @@ test('Ver. 004 RC4 checks inventory burning, live balance, revision guards, pen 
       'function setBreedRule(uint8,'+breed+',uint16,uint8,uint64)'])
   }
   checkReleaseInterface(releaseTag,modules)
+  checkReleaseInterface(releaseTag,Object.fromEntries(Object.entries(modules).map(([name,abi])=>[name,{abi}])))
+  for(const legacy of ['MockUSDC','MockUSDT']) {
+    assert.throws(()=>checkReleaseInterface(releaseTag,{...modules,[legacy]:modules.USDC}),/Unsupported admission currency/)
+  }
+  for(const method of ['function faucet()','function claimed(address) view returns(bool)','function mint(address,uint256)']) {
+    const withFaucet={...modules,USDC:[...modules.USDC,...abi([method])]}
+    assert.throws(()=>checkReleaseInterface(releaseTag,withFaucet),/external token interface/)
+  }
   for(const [name,methods] of Object.entries(modules)) {
     for(const missing of methods) {
       assert.throws(()=>checkReleaseInterface(releaseTag,{...modules,[name]:methods.filter(m=>m!==missing)}),
         new RegExp('RC4.*'+name+'.'+missing.name))
     }
+  }
+  for(const signature of ['liveCount() view returns(uint64)','serialAt(address,uint8) view returns(uint256)',
+    'animalCareTraits(uint256) view returns(uint32,uint32,uint32,uint32,uint16,uint8,uint8,uint32)',
+    'animalCareTraits(uint256) view returns((uint32,uint32,uint32,uint32,uint8,uint8,uint8,uint32))',
+    'cancelAnimal(uint256) payable','cancelAnimal(uint256,uint256)']){
+    const [wrong]=abi(['function '+signature])
+    const changed=modules.RoundPolicy.map(m=>m.name===wrong.name?wrong:m)
+    assert.throws(()=>checkReleaseInterface(releaseTag,{...modules,RoundPolicy:{abi:changed}}),
+      new RegExp('RoundPolicy[.]'+wrong.name))
   }
   for(const methods of [[quote,clear+' payable'],[quote,clear.replace(',uint256','')],
     [quote.replace('view',''),clear],[quote.replace('uint256','uint8'),clear]]){

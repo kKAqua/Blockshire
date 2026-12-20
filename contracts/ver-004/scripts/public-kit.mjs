@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { keccak256, sha256, toUtf8Bytes } from 'ethers'
-import { publicCreations, deploymentCode, checkReleaseInterface, genesisInput, releaseTag } from './deploy-core.mjs'
+import { publicCreations, deploymentCode, checkReleaseInterface, circleUSDC, genesisInput, releaseTag } from './deploy-core.mjs'
 import { catalog, json } from './rounds.mjs'
 const destination = resolve(process.argv[2] || 'deployments/admin/deploy')
 const out = (p, data) => writeFileSync(join(destination,p), data)
@@ -38,8 +38,10 @@ const digest = text => sha256(toUtf8Bytes(text))
 const abi = Object.fromEntries(Object.entries(compiled).map(([name,v])=>[name,v.abi]))
 checkReleaseInterface(releaseTag,compiled)
 const code = deploymentCode(compiled,releaseTag)
+assert.equal(code.USDC,'0x','USDC must not be deployed by the browser')
 const release = {
   tag:releaseTag,
+  usdc:circleUSDC,
   buildSha256:digest(JSON.stringify(Object.entries(code))).slice(2),
   abiSha256:digest(JSON.stringify(abi,null,2)+'\n').slice(2),
   genesisDigest:genesisInput(abi.GenesisPlan,json('config/genesis.dashboard.json'),releaseTag).genesisDigest,

@@ -2,7 +2,7 @@
 // Display data, imported artwork and scene messages never describe calls.
 const actions={
   Genesis:'activateAtGrant drawGenesisBundle requestDraw requestAdminDraw claim',
-  MockUSDC:'faucet approve',MockUSDT:'faucet approve',Seed:'approve',
+  USDC:'approve',Seed:'approve',
   Workshop:'unlockChecked drawWater fillTrough craftAtCost buyToolAt claimToolAt',
   Homestead:'buyAtPrice plant water harvest fertilize equip',NpcBoard:'acceptAtTerms deliver recordRain',
   Marketplace:'listAtFee cancel buy',OfficialStore:'buyAt sellAt sellAnimalAt',RoundRandomness:'deliver',
@@ -131,10 +131,10 @@ export function playerAction(a,{target,method,args},account){
       typeof value==='bigint'&&value>=10n**18n&&value<=65535n*10n**18n&&value%10n**18n===0n
     if(target==='Seed')return [a.Workshop,a.Wildlife,a.Homestead,a.Marketplace,a.OfficialStore,a.RoundPolicy].includes(who)&&
       payment(value)
-    if(target.startsWith('Mock'))return args.length===2&&who===a.Genesis&&typeof value==='bigint'&&value>0n&&value<=1000000000n
+    if(target==='USDC')return !!a.USDC&&args.length===2&&!!who&&who===a.Genesis&&typeof value==='bigint'&&value>0n&&value<=1000000000n
     return [a.Marketplace,a.OfficialStore,zero].includes(who)&&validId(value)
   }
-  if(method==='activateAtGrant')return args.length===4&&!!who&&[a.MockUSDC,a.MockUSDT].includes(who)&&
+  if(method==='activateAtGrant')return args.length===4&&!!who&&who===a.USDC&&
     typeof value==='bigint'&&value>0n&&value<=1000000000n&&typeof args[2]==='bigint'&&args[2]>0n&&
     whole(args[3])&&args[3]<=1000n*unit
   if(method==='listAtFee')return args.length===6&&nft(a,who)&&validId(value)&&
@@ -168,7 +168,7 @@ function paired(a,{target,method,args:[operator,value]},next){
       default:return false
     }
   }
-  if(target.startsWith('Mock'))return action==='activateAtGrant'&&args[0]===a[target]&&value===args[1]
+  if(target==='USDC')return action==='activateAtGrant'&&args[0]===a[target]&&value===args[1]
   const same=(address,id)=>address===a[target]&&(method==='setApprovalForAll'||id===value)
   if(action==='listAtFee')return same(args[0],args[1])
   if(action==='sellAt')return same(args[1],args[2])
@@ -177,6 +177,8 @@ function paired(a,{target,method,args:[operator,value]},next){
 export function validPlan(a,steps,account){
   if(!Array.isArray(steps)||!steps.length||!steps.every(step=>playerAction(a,step,account)))return false
   if(steps.length!==1&&steps.some(s=>s.method==='sellAnimalAt'))return false
+  if(steps.some(s=>s.method==='activateAtGrant')&&(steps.at(-1).method!=='activateAtGrant'||
+    steps.length>2||(steps.length===2&&steps[0].target!=='USDC')))return false
   let next
   const approvals=new Set()
   for(let i=steps.length-1;i>=0;i--){
@@ -194,6 +196,7 @@ export function validPlan(a,steps,account){
 export async function verifyTargets(a,m,steps,provider,digest){
   const names=new Set(steps.map(s=>s.target))
   if(steps.some(s=>s.method==='sellAnimalAt'))names.add('RoundPolicy')
+  if(steps.some(s=>s.method==='activateAtGrant'))names.add('USDC')
   for(const s of steps)if(s.method==='safeTransferFrom')
     names.add(s.args[1]===a.RoundPolicy?'RoundPolicy':'FarmBalance')
   const block=await provider.getBlockNumber()

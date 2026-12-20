@@ -1,16 +1,10 @@
 // A shared record is only a candidate. Every connection still goes through
 // network, verifyLive, the Genesis receipt and the caller's own ABI.
-import { physicalRoles } from '../scripts/deploy-core.mjs?v=fixed1'
+import { atomicGroups, circleUSDC, files, physicalRoles, publicActions } from '../scripts/deploy-core.mjs?v=usdc1'
 
-export const roundKey = 'blockshire:ver-004-rc4:completed:v1'
+export const roundKey = 'blockshire:ver-004-rc4:usdc:completed:v1'
 const workspace = 'blockshire:qa002:toolbox:v1'
-const contracts = ('FarmBalance TalentLogic GenesisPlan TalentBook MintController OfficialStore BuybackTreasury TriggerRegistry ' +
-  'Habitat Workshop ItemVault CharacterVault HouseVault FarmVault PetVault BalanceFactory RoundFactory WorkshopFactory RoundPolicy ' +
-  'NpcBoard AttributeRegistry GameEngine RoundRandomness Genesis Homestead Wildlife Marketplace Seed ' +
-  'GenesisCharacters Houses Farms Farm Items Treasury MockUSDC MockUSDT Wrapper').split(' ')
-const steps = ('BalanceFactory|RoundFactory|RoundRandomness|Genesis|prepareGenesis|finalizeGenesis|Homestead|Wildlife|' +
-  'linkHomestead|linkWildlife|bind|Marketplace|MintController|bindEconomy|' +
-  'configureRound|fund|open MockUSDC|open MockUSDT').split('|')
+const contracts = [...Object.keys(files), 'Wrapper']
 const hash = x => typeof x === 'string' && /^0x[0-9a-fA-F]{64}$/.test(x)
 const address = x => typeof x === 'string' && /^0x[0-9a-fA-F]{40}$/.test(x) && !/^0x0+$/.test(x)
 const wei = x => typeof x === 'string' && /^[1-9][0-9]{0,77}$/.test(x)
@@ -48,14 +42,18 @@ export function publicRound(m) {
   const local = m?.profile === 'local'
   expect(m?.schema === 1 && (local || m.profile === 'sepolia') && m.chainId === (local ? 31337 : 84532))
   expect(m.tag === 'ver-004-rc4')
+  if (m.addresses?.MockUSDC || m.addresses?.MockUSDT)
+    throw Error('旧版模拟币清单无法用于当前 USDC 轮次。请保留原记录，勿重发已提交的交易。')
   expect(m.speed === 10 && hash(m.roundId) && hash(m.genesisDigest) && wei(m.maxFeeWei))
   const addresses = {}, codeHashes = {}
   expect(m.addresses && Object.keys(m.addresses).length === contracts.length)
+  expect(m.codeHashes && Object.keys(m.codeHashes).length === contracts.length)
   for (const name of contracts) {
     expect(address(m.addresses[name]) && hash(m.codeHashes?.[name]))
     addresses[name] = m.addresses[name]
     codeHashes[name] = m.codeHashes[name]
   }
+  if (!local) expect(addresses.USDC === circleUSDC)
   physicalRoles(addresses)
   const hashes = new Map()
   for (const name of contracts) {
@@ -64,7 +62,7 @@ export function publicRound(m) {
     expect(!hashes.has(key) || hashes.get(key) === digest)
     hashes.set(key, digest)
   }
-  const order = local ? ['Wrapper', ...steps] : steps
+  const order = local ? ['Wrapper', ...publicActions] : publicActions
   expect(Array.isArray(m.receipts) && m.receipts.length === order.length)
   const receipts = order.map((action,i) => {
     const r = m.receipts[i]
@@ -73,12 +71,7 @@ export function publicRound(m) {
   })
   // An atomic wallet batch records one confirmed transaction per complete group.
   // A partially completed group resumed with standalone calls has distinct hashes.
-  const allowed = new Set([
-    'prepareGenesis|finalizeGenesis',
-    'linkHomestead|linkWildlife|bind',
-    'bindEconomy|configureRound',
-    'fund|open MockUSDC|open MockUSDT',
-  ])
+  const allowed = new Set(atomicGroups.map(group => group.join('|')))
   const byHash = new Map()
   for (const receipt of receipts) {
     const key = receipt.hash.toLowerCase()

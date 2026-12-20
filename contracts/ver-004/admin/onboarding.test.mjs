@@ -2,49 +2,64 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readOnboarding, prepareStart, startOperation, onboardingView} from './onboarding.mjs'
 
-const a = {Genesis:'g',MockUSDC:'c',MockUSDT:'t'}
+const a = {Genesis:'g',USDC:'c'}
 const at = {blockTag:27}
 const state = (journey,active=true) => ({active, journey, playing:false, mint:false})
-const mock = (balance,allowance=0n,claimed=false) => ({claimed:()=>claimed,balanceOf:()=>balance,allowance:()=>allowance})
+const mock = (balance,allowance=0n) => ({balanceOf:()=>balance,allowance:()=>allowance})
 const gate = {
   Genesis:{active:()=>false,quotes:()=>({price:1000000n,version:3n}),seatsLeft:()=>4n},
   AttributeRegistry:{genesisAvailability:i=>({available:i===1?5n:0n})},
   RoundPolicy:{paused:()=>false,checkOpen:()=>{}},
   FarmBalance:{starterGrant:()=>1000n*10n**18n},
-  MockUSDC:mock(0n), MockUSDT:mock(1000000n),
+  USDC:mock(0n), Seed:{availableReserve:()=>1000n*10n**18n},
 }
-test('a verified inactive wallet chooses one mock faucet, exact Genesis approval or versioned activation',async()=>{
-  const read = c => readOnboarding(c,a,'player',at,false)
+test('a low USDC balance offers Circle on Base Sepolia only, without a wallet transaction',async()=>{
+  const read = (c,chain=84532) => readOnboarding(c,a,'player',at,false,chain)
   const s = await read(gate)
   const screen = onboardingView(state(s,false),[])
   assert.match(screen.html,/Character · 4 left.*Farm · 0 left/)
   assert.match(screen.html,/pool has sold out/)
-  const [faucet,approve]=screen.ops
-  assert.deepEqual(await prepareStart(faucet,gate,a,'player'), {target:'MockUSDC',method:'faucet',args:[]})
-  assert.deepEqual(await prepareStart(approve,gate,a,'player'), {target:'MockUSDT',method:'approve',args:['g',1000000n]})
-  const funded={...gate,MockUSDT:mock(1000000n,1000000n,true),MockUSDC:mock(0n,0n,true)}
-  const next=onboardingView(state(await read(funded),false),[])
+  assert.deepEqual(screen.ops,[])
+  assert.ok(screen.html.includes('href="https://faucet.circle.com/" target="_blank" rel="noopener noreferrer"'))
+  assert.match(screen.html,/Base Sepolia/)
+  const local = onboardingView(state(await read(gate,31337),false),[])
+  assert.deepEqual(local.ops,[])
+  assert.doesNotMatch(local.html,/https:/)
+  const paused = onboardingView(state({...s,paused:true},false),[])
+  assert.deepEqual(paused.ops,[])
+  assert.doesNotMatch(paused.html,/https:/)
+  assert.throws(()=>startOperation({...s.payment,action:'faucet'},a))
+})
+test('one exact USDC approval, then versioned Genesis activation when funded',async()=>{
+  const read = async c => onboardingView(state(await readOnboarding(c,a,'player',at,false),false),[])
+  const funded = {...gate,USDC:mock(1000000n)}
+  const [approve]=(await read(funded)).ops
+  assert.deepEqual(await prepareStart(approve,funded,a,'player'), {target:'USDC',method:'approve',args:['g',1000000n]})
+  await assert.rejects(prepareStart(approve,gate,a,'player'))
+  const approved={...gate,USDC:mock(1000000n,1000000n)}
+  const next=await read(approved)
   assert.equal(next.ops.length,1)
-  assert.deepEqual(await prepareStart(next.ops[0],funded,a,'player'), {target:'Genesis',method:'activateAtGrant',args:['t',1000000n,3n,1000n*10n**18n]})
-  await assert.rejects(prepareStart(approve,funded,a,'player'))
-  await assert.rejects(prepareStart({...next.ops[0],version:2n},funded,a,'player'))
+  assert.deepEqual(await prepareStart(next.ops[0],approved,a,'player'), {target:'Genesis',method:'activateAtGrant',args:['c',1000000n,3n,1000n*10n**18n]})
+  await assert.rejects(prepareStart(approve,approved,a,'player'))
+  await assert.rejects(prepareStart({...next.ops[0],version:2n},approved,a,'player'))
   assert.throws(()=>startOperation({...approve,token:'Seed'},a))
   assert.throws(()=>startOperation({...approve,price:1000000001n},a))
-  assert.deepEqual(onboardingView(state({...s,paused:true},false),[]).ops,[])
 })
 test('fixed SEED reserve is checked before activation, approval and wallet handoff',async()=>{
   const unit=10n**18n
   let cash=1000n*unit
   const blocks=[]
-  const c={...gate,MockUSDC:mock(1000000n,1000000n),
+  const c={...gate,USDC:mock(1000000n,1000000n),
     Seed:{FIXED_SUPPLY:()=>160000n*unit,availableReserve:block=>{blocks.push(block);return cash}}}
   const view=async()=>onboardingView(state(await readOnboarding(c,a,'player',at,false),false),[])
   const ready=await view()
   assert.deepEqual(blocks,[at])
-  assert.deepEqual(ready.ops.map(op=>op.action),['activate','authorize'])
-  await prepareStart(ready.ops[1],c,a,'player')
+  assert.deepEqual(ready.ops.map(op=>op.action),['activate'])
+  await prepareStart(ready.ops[0],c,a,'player')
   cash-=1n
-  for(const entry of ready.ops) await assert.rejects(prepareStart(entry,c,a,'player'),/reserve cannot cover/)
+  await assert.rejects(prepareStart(ready.ops[0],c,a,'player'),/reserve cannot cover/)
+  c.USDC=mock(1000000n)
+  await assert.rejects(prepareStart({...ready.ops[0],action:'authorize'},c,a,'player'),/reserve cannot cover/)
   const held=await view()
   assert.match(held.html,/Activation is on hold/)
   assert.deepEqual(held.ops,[])
@@ -145,17 +160,22 @@ test('an RPC with no revert bytes cannot hide a minted founder',async()=>{
   await assert.rejects(readOnboarding(c,a,'player',at,true),/Missing revert data/)
 })
 
-test('activation quotes carry six-decimal prices and exact grants even when the other token is disabled',async()=>{
-  let grant=1250n*10n**18n+1n
-  const c={...gate,FarmBalance:{starterGrant:()=>grant},MockUSDT:mock(5250000n,5250000n),
-    Genesis:{...gate.Genesis,quotes:token=>({version:6n,price:token===a.MockUSDC?0n:5250000n})}}
-  const s=await readOnboarding(c,a,'player',at,false)
-  const page=onboardingView(state(s,false),[])
-  assert.match(page.html,/Payment disabled.*Activate with 5.25 MockUSDT.*1,250.000000000000000001 SEED/)
+test('USDC supports six-decimal prices, exact grants and a disabled quote',async()=>{
+  const unit=10n**18n
+  let grant=500n*unit, price=5250001n
+  const c={...gate,FarmBalance:{starterGrant:()=>grant},USDC:mock(price,price),
+    Genesis:{...gate.Genesis,quotes:token=>{assert.equal(token,a.USDC);return {version:6n,price}}}}
+  const view=async()=>onboardingView(state(await readOnboarding(c,a,'player',at,false),false),[])
+  const page=await view()
+  assert.match(page.html,/Activate with 5.250001 test USDC.*500 SEED/)
   assert.equal(page.ops.length,1)
-  assert.deepEqual((await prepareStart(page.ops[0],c,a,'player')).args,[a.MockUSDT,5250000n,6n,grant])
-  ++grant
+  assert.deepEqual((await prepareStart(page.ops[0],c,a,'player')).args,[a.USDC,price,6n,grant])
+  grant+=unit
   await assert.rejects(prepareStart(page.ops[0],c,a,'player'))
+  price=0n
+  const disabled=await view()
+  assert.deepEqual(disabled.ops,[])
+  assert.match(disabled.html,/Payment disabled/)
 })
 
 test('bundle validates the actual mask, rejects stale eligibility and never substitutes another pool',async()=>{

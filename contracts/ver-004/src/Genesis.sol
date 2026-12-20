@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
+import {FarmRules} from "./FarmRules.sol";
 
 import {IBoard} from "./IRoundAccess.sol";
 
@@ -69,9 +70,9 @@ contract Genesis is Admission, Metadata {
 
     function maxLifespan(uint256 tokenId) external view returns (uint32) {
         if (address(policy) != address(0)) return policy.maxLifespan(tokenId);
-        if (tokenId >= 3000 && tokenId <= 3015) return 864000;
-        if (tokenId >= 5000 && tokenId <= 5010) return 6048000;
-        revert Unavailable();
+        uint32 initial = FarmRules.defaultLife(tokenId);
+        if (initial == 0) revert Unavailable();
+        return initial;
     }
 
     function checkOpen(uint8 module) public view override {

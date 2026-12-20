@@ -21,10 +21,13 @@ const [hungry, stop, critical, death, capacity] = [9000, 18000, 540000, 1296000,
 
 test('default clocks in the bound round and standalone game agree with the care windows', () => {
   const normalized = file => read('src/' + file + '.sol').replace(/[\s_]/g, '')
+  const defaults = normalized('FarmRules')
+  assert.ok(defaults.includes('CROPLIFETIME=' + cropLife + ';'))
+  assert.ok(defaults.includes('ANIMALLIFETIME=' + animalLife + ';'))
+  assert.ok(defaults.includes('if(tokenId>=3000&&tokenId<=3015)returnCROPLIFETIME;'))
+  assert.ok(defaults.includes('if(tokenId>=5000&&tokenId<=5010)returnANIMALLIFETIME;'))
   for (const file of ['AnimalLife', 'Genesis']) {
-    const source = normalized(file)
-    assert.ok(source.includes('if(tokenId>=3000&&tokenId<=3015)return' + cropLife + ';'), file)
-    assert.ok(source.includes('if(tokenId>=5000&&tokenId<=5010)return' + animalLife + ';'), file)
+    assert.ok(normalized(file).includes('initial=FarmRules.defaultLife(tokenId);'), file)
   }
   const care = normalized('FarmBalance')
   assert.ok(care.includes('return(' + [hungry, stop, critical, death, capacity].join(',') + ')'))

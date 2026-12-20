@@ -349,32 +349,30 @@ contract Homestead is WorldClock {
     }
 
     function inspect(address player, uint8 plot) public view returns (Bed memory bed, bool mature) {
-        if (plot >= PLOTS) revert InvalidPlot();
-        bed = beds[player][plot];
-        if (bed.clock.duration != 0) {
-            uint64 tick = gameTick().toUint64();
-            // Expiry also applies to ripe crops. No more weather or growth work is needed.
-            if (tick >= cropExpiresAt[player][plot]) {
-                bed.dead = true;
-                return (bed, false);
-            }
-            _settleBed(bed, player, tick);
-            mature = bed.matureAt != 0;
-            uint64 until = mature ? bed.matureAt : tick;
-            _hydrate(bed, _climate(player), until);
-            if (bed.dead) mature = false;
-            else if (mature) (,, bed.weatherDead) = _cropResult(player, plot, bed);
-        }
+        (bed, mature,,) = _inspect(player, plot);
     }
 
-    function _cropResult(address player, uint8 plot, Bed memory bed)
+    // Inspect, preview and harvest share one production roll at the original
+    // maturity tick. Weather casualties are mature, but dry or expired beds are not.
+    function _inspect(address player, uint8 plot)
         private
         view
-        returns (Weather weather, uint256 units, bool dead)
+        returns (Bed memory bed, bool mature, Weather weather, uint256 units)
     {
-        if (bed.dead) return (Weather.Clear, 0, true);
+        if (plot >= PLOTS) revert InvalidPlot();
+        bed = beds[player][plot];
+        if (bed.clock.duration == 0) return (bed, false, Weather.Clear, 0);
+        uint64 tick = gameTick().toUint64();
+        if (tick >= cropExpiresAt[player][plot]) {
+            bed.dead = true;
+            return (bed, false, Weather.Clear, 0);
+        }
+        _settleBed(bed, player, tick);
         Climate climate = _climate(player);
-        (weather, units, dead) = productionResult(
+        _hydrate(bed, climate, bed.matureAt == 0 ? tick : bed.matureAt);
+        if (bed.dead || bed.matureAt == 0) return (bed, false, Weather.Clear, 0);
+        mature = true;
+        (weather, units, bed.weatherDead) = productionResult(
             climate,
             bed.cropFactor,
             bed.matureAt,
@@ -382,7 +380,7 @@ contract Homestead is WorldClock {
             bed.cropUnits,
             bed.droughtDamaged
         );
-        if (!dead && units != 0 && bed.lucky) ++units;
+        if (!bed.weatherDead && units != 0 && bed.lucky) ++units;
     }
 
     function cropOutcome(address player, uint8 plot)
@@ -390,10 +388,10 @@ contract Homestead is WorldClock {
         view
         returns (bool resolved, Weather weather, uint256 units, bool dead)
     {
-        (Bed memory bed, bool mature) = inspect(player, plot);
-        if (!mature && !bed.dead) return (false, Weather.Clear, 0, false);
-        (weather, units, dead) = _cropResult(player, plot, bed);
-        return (true, weather, units, dead);
+        Bed memory bed;
+        (bed, resolved, weather, units) = _inspect(player, plot);
+        if (bed.dead) resolved = true;
+        dead = bed.dead || bed.weatherDead;
     }
 
     function water(uint8 plot) external playing nonReentrant {
@@ -447,9 +445,9 @@ contract Homestead is WorldClock {
     }
 
     function harvest(uint8 plot) external playing nonReentrant {
-        (Bed memory bed, bool mature) = inspect(msg.sender, plot);
+        (Bed memory bed, bool mature, Weather weather, uint256 units) = _inspect(msg.sender, plot);
         if (!mature && !bed.dead) revert NotMature();
-        (Weather weather, uint256 units, bool dead) = _cropResult(msg.sender, plot, bed);
+        bool dead = bed.dead || bed.weatherDead;
         // Both clearing and reaping consume the configured sickle wear. Death never issues goods.
         delete beds[msg.sender][plot];
         delete cropExpiresAt[msg.sender][plot];

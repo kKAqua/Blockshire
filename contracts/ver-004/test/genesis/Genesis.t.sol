@@ -12,6 +12,7 @@ import {GenesisIssued, GenesisCharacters, PropertyCollection, Seed} from "../../
 import {MockDollar, MockSource} from "../Fixtures.sol";
 
 interface Vm {
+    function etch(address target, bytes calldata code) external;
     function deployCode(string calldata artifact, bytes calldata args) external returns (address);
     function startPrank(address) external;
     function stopPrank() external;
@@ -148,8 +149,10 @@ contract GenesisTest {
     }
 
     function testInsufficientReceiptRollsBackEverything() public {
-        ShortPayment token = new ShortPayment();
-        game.setPrice(token, 1e6);
+        // Emulate an upgrade of the already registered external token, keeping its address.
+        ShortPayment replacement = new ShortPayment();
+        vm.etch(address(dollar), address(replacement).code);
+        ShortPayment token = ShortPayment(address(dollar));
         _approve(ALICE, token);
         vm.startPrank(ALICE);
         vm.expectRevert(Admission.IncorrectReceipt.selector);

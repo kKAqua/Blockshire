@@ -61,10 +61,9 @@ export function directory(scope,rules) {
     if(care && r) actions.push(action('生产','farmEdit',r.key,'生长 周期 基础产量 价格 成本 气候 地形 耗水 投喂 食材 数量 '+(group===2?'setBreedRule':'setCropRule')))
     add(group,name,text,actions,r?assetWords(r):'')
   }
-  for (const token of ['MockUSDC','MockUSDT']) {
-    const price=Number(s.quotes?.[token]??0)/1e6
-    add(0,token+' 激活单价',price?price+' '+token:'已关闭',[action(scope.live&&s.owners.Genesis!==s.account?'只读':'调整','quote',token,'Genesis.setPrice 激活费')])
-  }
+  const price=Number(s.quotes?.USDC??0)/1e6
+  add(0,'USDC 激活单价',price?price+' USDC':'已关闭',[
+    action(scope.live&&s.owners.Genesis!==s.account?'只读':'调整','quote','USDC','Genesis.setPrice 激活费')])
   for(const r of types) {
     const id=Number(r.id)
     if(r.c===3) {

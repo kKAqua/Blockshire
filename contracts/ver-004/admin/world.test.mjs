@@ -5,6 +5,7 @@ import {encodeTuning,decodeTuning,worldRules,longestCycle,lifespanTrait,worldFor
 import {applyDemo, design, draftPreview, metadata, farmStats, farmRule, farmChange, itemChange, validatePlan, units, gameSeed, seed, checkQuestBudgets, reserveTransfer} from './model.mjs'
 import {productPrices,toolPrices} from '../scripts/economy-data.mjs'
 import {mechanics} from './presets.mjs'
+import {readActivation,usdcTransfers} from './chain.mjs'
 
 const json=file=>JSON.parse(readFileSync(new URL(file,import.meta.url)))
 const fixture=()=>draftPreview({plan:json('../config/genesis.dashboard.json'),
@@ -407,4 +408,60 @@ test('pet odds retain every basis point and enforce distribution and team bounds
   next[12]=0;next[16]=0;next[15]=0
   applyDemo(s,worldChange(s,'petTuning',next))
   assert.deepEqual(s.world.petTuning,next)
+})
+
+test('USDC is the sole six-decimal activation quote and withdrawal currency in the dashboard',async()=>{
+  const s=fixture(),a={USDC:'0x'+'12'.repeat(20),Treasury:'0x'+'34'.repeat(20)},zero='0x'+'00'.repeat(20)
+  assert.deepEqual(s.quotes,{USDC:'1000000'})
+  assert.equal(s.totals.USDC,'18')
+  assert.equal(worldPage(context(s)).includes('USDT'),false)
+  const quote=(token,amount)=>applyDemo(s,{target:'Genesis',method:'setPrice',token,args:[a.USDC,amount]})
+  const withdraw=(token,amount)=>applyDemo(s,{target:'Treasury',method:'withdraw',token,args:[a.USDC,zero,amount]})
+  for(const old of ['MockUSDC','MockUSDT','USDT']){
+    assert.throws(()=>quote(old,'1250000'))
+    assert.throws(()=>withdraw(old,'1'))
+  }
+  assert.throws(()=>quote('USDC','1000000001'))
+  assert.throws(()=>withdraw('USDC','18000001'))
+  assert.throws(()=>withdraw('USDC','0'))
+  quote('USDC','1250001')
+  assert.deepEqual(s.quotes,{USDC:'1250001'})
+  quote('USDC','0')
+  assert.equal(s.quotes.USDC,'0')
+  withdraw('USDC','1')
+  assert.equal(s.totals.USDC,'17.999999')
+  const at={blockTag:42}
+  const pin=(v,b)=>{assert.equal(b,at);return v}
+  const c={
+    Genesis:{
+      paymentTokens:(slot,b)=>pin([a.USDC,zero][slot],b),
+      quotes:(token,b)=>{assert.equal(token,a.USDC);return pin({price:1000001n},b)},
+    },
+    USDC:{
+      decimals:b=>pin(6n,b),
+      balanceOf:(holder,b)=>{assert.equal(holder,a.Treasury);return pin(1234567n,b)},
+    },
+  }
+  assert.deepEqual(await readActivation(c,a,at),{price:'1000001',balance:'1.234567'})
+  for(const slots of [[zero,zero],[a.USDC,a.Treasury],[a.Treasury,zero]])
+    await assert.rejects(readActivation({...c,Genesis:{...c.Genesis,paymentTokens:i=>slots[i]}},a,at),/激活币种/)
+  await assert.rejects(readActivation({...c,USDC:{...c.USDC,decimals:()=>18n}},a,at),/精度/)
+})
+
+test('shared USDC history queries only round holders and counts transfers between vaults once',async()=>{
+  const a={USDC:'0x'+'11'.repeat(20),Treasury:'0x'+'22'.repeat(20),OfficialStore:'0x'+'33'.repeat(20)}
+  const pad=x=>'0x'+x.slice(2).padStart(64,'0')
+  const holders=[pad(a.Treasury),pad(a.OfficialStore)]
+  const internal={topics:['',...holders]},incoming={topics:['',pad('0x'+'44'.repeat(20)),holders[0]]}
+  let calls=0
+  const provider={getLogs:({address,fromBlock,toBlock,topics})=>{
+    assert.equal(address,a.USDC)
+    assert.deepEqual([fromBlock,toBlock],[10,25])
+    assert.equal(topics[0],'0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef')
+    assert.deepEqual(topics.at(-1),holders)
+    calls++
+    return topics[1]===null?[incoming,internal]:[internal]
+  }}
+  assert.deepEqual(await usdcTransfers(provider,a,10,25),[internal,incoming])
+  assert.equal(calls,2)
 })
