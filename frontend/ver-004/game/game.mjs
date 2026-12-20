@@ -10,7 +10,7 @@ import {capability} from './batch.mjs?v=003rc5'
 import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=editor7'
 import {renderDraw,unopenedBundle} from './draw/index.mjs?v=editor7'
 import {weatherIcon} from './forecast.mjs?v=studio3'
-import {mountWorld} from './world/index.mjs?v=forge2'
+import {mountWorld} from './world/index.mjs?v=forge3'
 import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs'
 import {scoutChanged} from './ranch.mjs?v=003rc5'
 import {node,button,units,heading,renderPanel} from './panels.mjs?v=harvest2'
@@ -395,7 +395,7 @@ async function enterPractice(afterOffer=false){
   connecting=true
   $('play').disabled=true
   try{
-    const {startPractice}=await import('./training.mjs?v=forge2')
+    const {startPractice}=await import('./training.mjs?v=forge3')
     const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=crossings4')).editorRoutes:undefined
     const leave=()=>{lesson=null;close();$('play').focus()}
     const enter=selection=>{
