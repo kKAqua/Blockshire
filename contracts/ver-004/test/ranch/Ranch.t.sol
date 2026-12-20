@@ -16,6 +16,16 @@ contract RanchFixture is Ranch {
         return occupiedPens[p] != 0;
     }
 
+    // GameEngine reads partyStats through Wildlife.habitat() even when
+    // there are no pets. This isolated ranch has an empty party at all times.
+    function habitat() external view returns (address) {
+        return address(this);
+    }
+
+    function partyStats(address, uint64, uint8) external pure returns (uint256) {
+        return 0;
+    }
+
     function boost(address) external pure returns (uint256) {
         return 0;
     }

@@ -2,6 +2,25 @@
 
 [遭遇条件](../../docs/ver-004/BALANCE.zh-CN.md) · [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) · [独立练习](https://kkaqua.github.io/Blockshire/ver-004/play/)
 
+## 广场许愿池候选合约
+
+[WishingPool](src/WishingPool.sol) 使用本轮已有 NFT 和同一套随机数中继。钱包功能需要重新构建和部署本轮合约。旧 RC4 地址与签名包不支持许愿。
+
+### 绑定和备货
+
+1. 在新候选轮完成经济模块和时钟绑定后，以本轮 Genesis 地址为唯一构造参数部署 WishingPool。检查池的 `game()`、`home()`、`store()`、`seed()` 和对应的链上代码。Genesis 所有者调用一次 `bindWishingPool(pool)`，复核双向绑定。独立记录地址、交易、ABI 和代码摘要。新版客户端通过已核验的 `Genesis.wishingPool()` 自动发现合约，确认代码存在并核对池地址、Genesis、官方商店和 SEED 的绑定后开放钱包交互。原有 RC4 部署包不会完成这一步。
+2. 家园管理员用 `OfficialStore.stock(asset,id)` 查库存和在售量，调用 `allocateWishes(asset,id,units)` 从未上架库存划拨。角色、宠物按 ERC-721 单件划拨，房屋、农场、农牧产品和道具按 ERC-1155 份数划拨。已上架的数量要先下架。每次同时最多 32 种“合约地址 + 代币编号”组合，空位可复用。管理员可用 `returnStock(index,asset,id,units)` 将未中奖的库存退回原商店。存在待开奖请求时禁止变更奖池。
+3. 通过 `treasury()` 读取总 SEED、NFT 数量、按官方售价估值的 SEED 和剩余可许愿份数。SEED 与估值采用 18 位小数。NFT 按商店、许愿池和五个合成金库内的六个游戏合集逐件计数，扣除已经中奖但还未领取的份额。SEED 另含回购池和激活金库。对于较大合集，可在同一区块用 `reserveBalance()`、`available()` 和 `inventoryPage(cursor,limit)` 查询，游标从 0 开始，最后一页返回的 next 为 0。总库存包含在售及合成库存，实际可抽范围仅为已划拨的份额。
+4. 新请求遵循 `RoundPolicy` 的官方商业开关 4。启用前检查中继的原生代币预付余额和单次费用上限。运营时需控制划拨量和回购预算，连续捐赠可耗尽可抽库存。关闭新交易不影响已付款的交付。
+
+### 付款、开奖与补领
+
+- `status(player)` 返回激活状态、激活后累计游戏刻、未结请求编号和可领取标记。以真实激活区块为起点，`RoundPolicy.wishTickAt` 按历史速率分段累计。游戏月为 30 × 900 刻，要求严格大于 27,000 刻。持续 10× 时最早可用区块为激活高度加 2,701。既有农牧时钟不变。
+- 向本轮 WishingPool 精确授权 1、5 或 10 SEED，调用 `wish(uint8)` 时传整币数。付款进入官方回购池，锁定一份库存和本次售价，随机数提交失败整笔回滚。每个地址在上次交付前只能有一个在途请求。
+- 单件权重为 `max(1, floor(10^36 / (官方售价最小单位 + (捐赠额 − 1) × 10^18)))`，同款总权重再乘剩余数量。高额捐赠缩小高低价单件间的概率差距。每次只发一件实际库存。
+- 使用 `latest(player)`、`wishes(id)` 检查结果。状态 1 等待，2 可领取，3 已交付。中继请求键由 `vrfId(Genesis, 2^255 | id)` 查询。已缓存的随机数可在中继调用 `deliver(key)` 重送。回调按请求顺序结算，`settle()` 可推进已收到随机数的队列。接收失败时，`claim(id)` 只向原捐赠者交付原中奖物品。上述恢复路径均不重抽、不重复收费。
+- [专项测试](test/economy/WishingPool.t.sol)可通过 `forge test --match-contract '^WishingPoolTest$' -vvv` 运行。上线前另在新轮次实测完整钱包授权、真实随机回调和故障恢复。
+
 ## 侦察与修复
 
 [Habitat](src/Wildlife.sol) 的 `repaired(player, region)` 记录本轮每个玩家在各地形的通行状态。平原、海岸和雪地依次编号 1、2、3。读取 `repairPrice()` 后，以最小单位精确授权 Habitat，传入地形与整 SEED 报价调用 `repair(expectedRegion, expectedPrice)`。费用转入官方商店。报价、地形变化或已付费时回滚。管理员调用 `setRepairPrice(price, expectedPetRevision)`，可设为 1–9,999，默认 100。
