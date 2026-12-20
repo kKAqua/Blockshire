@@ -1,13 +1,13 @@
 // The four districts use the native 1672 × 941 market as an atlas. All
 // compositing is write-only: Editor can supply an opaque-origin background.
-globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
+globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter,woodpath) {
   function canvas(w,h){
     const el=document.createElement('canvas')
     el.width=w;el.height=h
     el.getContext('2d').imageSmoothingEnabled=false
     return el
   }
-  const map=canvas(4672,2720)
+  const map=canvas(5024,2720)
   let c=map.getContext('2d'),seed=731
   c.save();c.translate(864,640)
   const {round,sin,cos,sqrt,abs,PI}=Math
@@ -808,6 +808,7 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
   verge([[541,1246,'berry',1.16],[587,1244,'flowers',.84],[1562,1404,'flowers',.83]])
   // Keep the east shore centred on wide displays, past the fish stall.
   glade(3190,-780,3840,2190)
+  glade(3760,-780,4260,2190)
   seed=48823
   // The river bends around a landing, a reedbed and a pair of gravel bars.
   // Rasterise the water once on the same two-pixel grid as the paving.
@@ -1057,7 +1058,6 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
   turf(2693,800,184,66)
   turf(2857,726,135,108)
   oak(3097,543,1.79,0,true)
-  oak(3024,748,1.61,1)
   borderCanopy([[3102,606,1.44],[3062,432,1.58],[3060,501,1.17]])
   verge([[2480,602,'berry',1.13],[2462,627,'moss',.95],[3065,629,'moss',1.32]])
   // Contact shadows follow the real step and the front edge of the ice chests.
@@ -1067,17 +1067,116 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
     oval(2929,645,88-i*4,20-i*3,'#231d3429')
     oval(2548,617,62-i*4,18-i*2,'#1d1d293d')
   }
-  c.drawImage(quarter,840,0,284,212,2480,260,568,424)
-  oak(2984,887,1.38,2,true)
   oak(2842,975,1.45,0)
-  borderCanopy([[3084,676,1.16],[3040,764,1.35],[3002,830,1.52],[2874,911,1.33],
+  borderCanopy([[3124,607,1.16],[3106,940,1.35],[2972,926,1.52],[2874,911,1.33],
     [2740,966,1.68],[2579,982,1.25]])
   verge([[2500,663,'moss',.87],[2526,682,'flowers',.69],[2537,660,'moss',.84],
-    [3000,661,'flowers',.81],[3011,696,'berry',1.1],[2986,730,'moss',.81],
     [2850,838,'berry',1.05],[2783,854,'moss',1.19],[2480,857,'moss',1.1],
     [2553,847,'berry',1.13],[2618,882,'young',1.17],[2730,859,'flowers',.92],
     [2567,887,'moss',1.3],[2664,898,'moss',1.1],[2709,887,'berry',1.32],
-    [2758,900,'young',1.08],[2812,878,'moss',1.38],[2952,804,'flowers',.92]])
+    [2758,900,'young',1.08],[2812,878,'moss',1.38]])
+  // Follow the walk mesh through the trees. Leave one last bend visible
+  // beyond the end of the walk, for the next scene to meet under the canopy.
+  function woodlandLane(){
+    const oldSeed=seed
+    seed=71546
+    const trail=[[2904,709,29],...woodpath,[3345,822,19],[3407,831,15]]
+    // Grassy verge, broad by the shop and shaded further down the path.
+    turf(3001,738,124,94)
+    turf(3110,776,154,100)
+    turf(3269,830,174,109)
+    borderCanopy([[2933,298,1.04],[3141,1027,1.51],[3036,1014,1.31],[2992,1054,1.39],[3230,430,1.33],[3340,445,1.11],[3431,404,1.36]])
+    for(const tree of [[3085,632,1.58,0],[3244,652,1.65,1],[3378,690,1.74,0,true],
+      [3066,682,1.56,1,true],[3168,736,1.83,0,true],[3280,784,1.76,1],
+      [3397,760,1.38,2],[3451,861,1.64,0]]){
+      oak(...tree)
+    }
+    // The farm's worn-earth strip is sampled in atlas pixels. The grass
+    // edges fray independently of the smoother centreline for walking.
+    const ground=canvas(402,76),g=ground.getContext('2d')
+    if(woods){
+      for(let i=0;i<402;i++){
+        const u=i<201?i:401-i
+        const v=round(639+.273*u+4*sin((u-39)*.03))
+        g.drawImage(woods,489+u,v-38,1,76,i,0,1,76)
+      }
+      const edge=g.createLinearGradient(0,0,0,76)
+      for(const [t,a] of [[0,0],[.16,1],[.84,1],[1,0]])edge.addColorStop(t,'rgba(0,0,0,'+a+')')
+      g.globalCompositeOperation='destination-in'
+      g.fillStyle=edge;g.fillRect(0,0,402,76)
+    }
+    let j=1
+    for(let x=2906;x<3406;x+=2){
+      while(x>trail[j][0])j++
+      const [x0,y0,h0]=trail[j-1],[x1,y1,h1]=trail[j]
+      const t=(x-x0)/(x1-x0),y=round(y0+(y1-y0)*t),h=round(h0+(h1-h0)*t)
+      const l=round(h+sin(x*.21)*3+random()*4),r=round(h+cos(x*.13)*2+random()*5)
+      dot(x,y-l,2,l+r,'#938140')
+      dot(x,y-l+3,2,l+r-6,'#b68356')
+      if(woods){
+        c.globalAlpha=Math.min(1,(x-2904)/102)
+        c.drawImage(ground,(x-2904)%402,0,2,76,x,y-h-17,2,2*h+34)
+        c.globalAlpha=1
+      }
+      if(random()<.11)tuft(x,y+(random()>.5?r:-l),x>3020)
+    }
+    verge([[3036,675,'moss',.76],[3000,672,'flowers',1.03],[3074,700,'berry',.89],
+      [3099,722,'moss',.76],[3121,697,'flowers',.92],[3136,738,'mushrooms',1.05],[3206,763,'berry',1.23],
+      [3243,810,'rock',1.04],[3218,788,'flowers',.88],[3268,801,'mushrooms',.85],[3298,782,'moss',.91],[3350,775,'mushrooms',1.02],
+      [2954,792,'berry',1.02],[2987,803,'moss',.84],[3033,832,'rock',.96],
+      [3057,825,'mushrooms',.97],[3088,836,'berry',.97],[3118,834,'moss',.83],[3154,882,'moss',1.13],[3212,910,'mushrooms',.88],
+      [3305,923,'berry',1.26],[3377,883,'moss',1.16]])
+    // The crown silhouettes belong to the edge of the woods, behind
+    // the shop. Leave the stair risers, posts and hanging sign clear.
+    borderCanopy([[2992,939,1.29],[3101,944,1.25],[3213,981,1.65],
+      [3340,979,1.62],[3441,921,1.6],[3496,820,1.9]])
+    const shade=c.createLinearGradient(2938,0,3430,0)
+    for(const [t,a] of [[0,0],[.24,.17],[.4,.39],[.59,.17],[.84,.44],[1,0]]){
+      shade.addColorStop(t,'rgba(7,30,50,'+a+')')
+    }
+    const layer=canvas(492,480),ink=layer.getContext('2d')
+    ink.translate(-2938,-510)
+    ink.fillStyle=shade;ink.fillRect(2938,510,492,480)
+    ink.globalCompositeOperation='destination-in'
+    const fade=ink.createLinearGradient(0,510,0,990)
+    for(const [t,a] of [[0,0],[.42,1],[.76,1],[1,0]])fade.addColorStop(t,'rgba(0,0,0,'+a+')')
+    ink.fillStyle=fade;ink.fillRect(2938,510,492,480)
+    c.drawImage(layer,2938,510)
+    seed=oldSeed
+    if(!grove)return
+    // Render just the overhanging branches above the actors. Punch a
+    // soft opening for each passing player, including visiting players.
+    const x=2950,y=504,w=611,h=520
+    const branches=canvas(w,h),b=branches.getContext('2d')
+    b.translate(-x,-y)
+    for(const [u,v,k,kind,flip] of [
+      [3054,902,1.14,'crown',false],[3137,901,1.33,'crown',true],
+      [3250,948,1.28,'young',true],[3349,931,1.49,'crown',true],
+      [3105,634,1.06,'young',false],[3219,659,1.28,'crown',false],
+      [3345,791,1.45,'young',true],[3426,832,1.63,'crown',false]
+    ])grove.place(b,grove[kind],u,v,k,flip)
+    b.globalCompositeOperation='source-atop'
+    b.fillStyle='#03193350';b.fillRect(x,y,w,h)
+    const cover=canvas(w,h),d=cover.getContext('2d')
+    map.trail={x,paint(ctx,actors,size){
+      let active=false
+      for(const p of actors){
+        if(p.x<x-72||p.x>x+w+72||p.y<y||p.y>y+h+size)continue
+        if(!active){
+          d.globalCompositeOperation='copy'
+          d.drawImage(branches,0,0)
+          d.globalCompositeOperation='destination-out'
+          active=true
+        }
+        const u=p.x-x,v=p.y-y-size*.42,r=Math.max(66,size*1.16)
+        const light=d.createRadialGradient(u,v,r*.52,u,v,r)
+        light.addColorStop(0,'#000');light.addColorStop(1,'#0000')
+        d.fillStyle=light;d.fillRect(u-r,v-r,2*r,2*r)
+      }
+      ctx.drawImage(active?cover:branches,x,y)
+    }}
+  }
+  woodlandLane()
   // An uneven dirt shoulder, with the same worn paving as the square.
   // Compute distance in the ground plane so the strip stays connected
   // where the market alley forks off the approach.
@@ -1190,11 +1289,16 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
       [2497,848,'berry',.93],[2013,797,'flowers',.77],[2499,792,'flowers',.8]])
   }
   stoneSpan()
+  for(const [x,y,w,h] of [[2958,713,28,13],[2989,734,25,12],[3020,752,20,11],[3054,775,17,9]]){
+    slab(x,y,w,h)
+  }
+  // Keep the approved silhouette above the planting on both sides.
+  c.drawImage(quarter,840,0,284,212,2480,260,568,424)
   for(const [x,y,u,v] of [[0,125,0,-511],[0,1447,0,2000],[122,0,-675,0],[2925,0,3650,0]]){
     const g=c.createLinearGradient(x,y,u,v)
     g.addColorStop(0,'#12243d00');g.addColorStop(.35,'#10243d49')
     g.addColorStop(1,'#0b1a31bf')
-    c.fillStyle=g;c.fillRect(-864,-640,4672,2720)
+    c.fillStyle=g;c.fillRect(-864,-640,5024,2720)
   }
   c.restore()
   return map
