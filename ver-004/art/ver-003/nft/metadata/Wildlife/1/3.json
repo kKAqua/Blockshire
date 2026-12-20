@@ -40,6 +40,58 @@
       "value": "Epic"
     },
     {
+      "trait_type": "Scout enabled",
+      "value": "Yes"
+    },
+    {
+      "trait_type": "Required harvests",
+      "value": 150
+    },
+    {
+      "trait_type": "Live crop types",
+      "value": 3
+    },
+    {
+      "trait_type": "Scout hours",
+      "value": "06:00–18:00"
+    },
+    {
+      "trait_type": "After-rain bonus hours",
+      "value": "None"
+    },
+    {
+      "trait_type": "Seasons",
+      "value": "Any"
+    },
+    {
+      "trait_type": "Weather",
+      "value": "Any"
+    },
+    {
+      "trait_type": "Mature crop",
+      "value": "None"
+    },
+    {
+      "trait_type": "Encounter weight",
+      "value": 12
+    },
+    {
+      "trait_type": "Max feed attempts",
+      "value": 3
+    },
+    {
+      "trait_type": "Visit (ticks)",
+      "value": 450
+    },
+    {
+      "trait_type": "Taming chance (bps)",
+      "value": 3000
+    },
+    {
+      "trait_type": "Taming meal",
+      "value": "Strawberry × 15"
+    },
+    {
       "trait_type": "Effect",
       "value": "Growth"
     },

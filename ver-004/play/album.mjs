@@ -1,5 +1,5 @@
-import {liveTraits} from './live-traits.mjs?v=2275c372c082cc6d'
-import {front} from './draw/markup.mjs?v=2275c372c082cc6d'
+import {liveTraits} from './live-traits.mjs?v=78aec7aa97babb57'
+import {front} from './draw/markup.mjs?v=78aec7aa97babb57'
 
 const groups=[
   ['GenesisCharacters','Characters'], ['Houses','Houses'], ['Farms','Farms'],
@@ -61,6 +61,19 @@ function estateTraits(kind,id){
   return []
 }
 
+// Keep the Studio artwork distinct from operational attributes. Only the
+// separately built Editor may read a draft, never the wallet or public game.
+const ruleFields=new Set([
+  'Rule source','Scout','Farm harvests','Live crop types','Game time','After rain','Seasons','Weather',
+  'Mature crop','Pool weight','Scout base rate','Scout cooldown','Visit duration','Feeding limit','Taming per feed','Meal',
+  'Scout enabled','Required harvests','Scout hours','After-rain bonus hours','Encounter weight',
+  'Max feed attempts','Visit (ticks)','Visit window (ticks)','Visitor meal','Taming chance (bps)',
+  'Base scout rate','Base taming chance'
+].map(key=>key.toLowerCase()))
+const appearance=rows=>rows.filter(([key])=>!ruleFields.has(String(key).trim().toLowerCase()))
+const editorPet=(card,ctx)=>card.collection==='Wildlife'&&ctx?.editorMode===true&&!ctx.c
+const editorRules=()=>import('../../toolbox/pet-rules.mjs?v=78aec7aa97babb57')
+
 // Studio supplies the latest artwork traits. Complete them with the matching
 // published metadata, including gameplay attributes, even for locked entries.
 export async function albumTraits(card,onError,ctx){
@@ -70,12 +83,20 @@ export async function albumTraits(card,onError,ctx){
     for(const [key,value] of await attributes(metadata))if(!result.has(key))result.set(key,value)
   }catch{onError?.()}
   const merged=[...new Map([...estateTraits(kind,id),...result])]
-  if(!ctx?.c||ctx.state?.blockTag==null)return merged
-  try{return await liveTraits(ctx,card,merged)}
+  if(editorPet(card,ctx)){
+    try{
+      const {ruleTraits}=await editorRules()
+      return [...ruleTraits(Number(id),undefined,'en'),...appearance(merged)]
+    }catch{onError?.();return appearance(merged)}
+  }
+  if(!ctx?.c)return merged
+  const visual=card.collection==='Wildlife'?appearance(traits):traits
+  if(ctx.state?.blockTag==null){onError?.();return visual}
+  try{return await liveTraits(ctx,card,card.collection==='Wildlife'?appearance(merged):merged)}
   catch{
     // Avoid presenting the launch settings as live when an RPC fails.
     onError?.()
-    return [...new Map([...estateTraits(kind,id),...traits])]
+    return [...new Map([...estateTraits(kind,id),...visual])]
   }
 }
 
@@ -133,20 +154,45 @@ export function renderCardDetail(host,row,{onBack,owned,ctx}){
       el(d,'span','',text(value))
     }
   }
-  list([...new Map([...estateTraits(card.kind,card.id),...card.traits])])
+  const initial=card.collection==='Wildlife'?appearance(card.traits):card.traits
+  list([...new Map([...estateTraits(card.kind,card.id),...initial])])
   back.focus({preventScroll:true})
   let failed=false
-  return albumTraits(card,()=>{failed=true},ctx).then(traits=>{
+  return albumTraits(card,()=>{failed=true},ctx).then(async traits=>{
     if(!info.isConnected)return
     list(traits)
-    if(failed)status.textContent='Some attributes could not load. Reopen this card to retry.'
+    if(editorPet(card,ctx)&&!failed){
+      const {subscribeRules,ruleTraits}=await editorRules()
+      if(!info.isConnected)return
+      const stable=traits.slice(ruleTraits(Number(card.id),undefined,'en').length)
+      status.textContent='Editor preview · Conditions are read only.'
+      const update=()=>{
+        if(!info.isConnected)return
+        list([...ruleTraits(Number(card.id),undefined,'en'),...stable])
+      }
+      subscribeCard(update,subscribeRules,host.closest('dialog'))
+    }
+    else if(failed)status.textContent='Some attributes could not load. Reopen this card to retry.'
     else if(!traits.length)status.textContent='No attributes listed.'
     else if(!ctx?.c)status.textContent=ctx?.practice?'Launch values · Practice does not unlock NFTs.':'Launch values · Connect your wallet for current game rules.'
     else status.remove()
   })
 }
 
+// The gallery has one active card. Release its listener on Back or Close.
+let stopWatching
+function subscribeCard(update,subscribe,panel){
+  stopWatching?.()
+  const unsubscribe=subscribe(topic=>{if(topic==='rules')update()})
+  stopWatching=()=>{
+    unsubscribe?.()
+    panel?.removeEventListener('close',stopWatching)
+    stopWatching=undefined
+  }
+  panel?.addEventListener('close',stopWatching,{once:true})
+}
 export function renderAlbum(host,ctx){
+  stopWatching?.()
   const {rows,state,open,detail={}}=ctx
   const [collection]=groups.find(([key])=>key===detail.collection)??groups[0]
   const set=rows.filter(r=>r.collection===collection)

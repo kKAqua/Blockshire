@@ -1,13 +1,13 @@
-import {presentOffer} from './admission.mjs?v=2275c372c082cc6d'
-import {node,button,units} from './panels.mjs?v=2275c372c082cc6d'
-import {tokenAmount} from '../onboarding.mjs?v=2275c372c082cc6d'
+import {presentOffer} from './admission.mjs?v=78aec7aa97babb57'
+import {node,button,units} from './panels.mjs?v=78aec7aa97babb57'
+import {tokenAmount} from '../onboarding.mjs?v=78aec7aa97babb57'
 import {paymentPlan} from './session.mjs?v=003rc5'
 const label={faucet:'Collect 1,000 test tokens',activateAtGrant:'Activate account',requestDraw:'Draw a pack',requestAdminDraw:'Draw again from shared supply',claim:'Collect your card',
   deliver:'Complete delivery',equip:'Equip',buy:'Buy',plant:'Plant',fertilize:'Fertilize',water:'Water',harvest:'Harvest',
   claimToolAt:'Claim a free tool',buyToolAt:'Buy a tool',drawWater:'Draw water',fillTrough:'Fill trough',craftAtCost:'Craft supplies',
   recordRain:'Record rain for today’s tasks',acceptAtTerms:'Accept task',listAtFee:'Create listing',cancel:'Cancel listing',buyAt:'Buy from shop',sellAt:'Sell to shop',
   buyAnimalAtPrice:'Buy animal',stableAnimalAt:'Move into pen',collectAt:'Collect produce',removeAnimalAt:'Remove animal',
-  feedAcceleratedAt:'Give feed',feedAnimalAt:'Feed animal',scout:'Explore',feed:'Offer food',expire:'End visit',claimPet:'Welcome pet'}
+  feedAcceleratedAt:'Give feed',feedAnimalAt:'Feed animal',repair:'Repair the route',scout:'Explore',feed:'Offer food',expire:'End visit',claimPet:'Welcome pet'}
 export function describe({target,method,args}){
   if(method==='approve'){
     if(target==='Seed')return 'Approve exactly '+units(args[1])+' SEED'
@@ -15,6 +15,7 @@ export function describe({target,method,args}){
     return (BigInt(args[0])?'Approve ':'Revoke approval for ')+target+' #'+args[1]
   }
   if(method==='setApprovalForAll')return (args[1]?'Allow transfers of all ':'Revoke operator access to all ')+target+' tokens'
+  if(method==='drawGenesisBundle')return 'Draw & equip · '+['Character','House','Farm'].filter((_,i)=>args[0]&(1<<i)).join(' + ')
   if(method==='requestDraw'||method==='requestAdminDraw'||method==='equip')return label[method]+' · '+['Character','House','Farm'][args[0]]
   if(method==='buyAtPrice')return 'Buy seed · Pay '+units(args[2])+' SEED'
   if(method==='buyAnimalAtPrice')return 'Buy animal · Pay '+units(args[1])+' SEED'

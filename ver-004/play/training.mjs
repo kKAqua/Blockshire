@@ -1,10 +1,10 @@
 // A small, disposable practice farm. No account, provider, signer or real inventory.
-import {createPractice,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat} from './practice.mjs?v=2275c372c082cc6d'
-import {mountWorld} from './world/index.mjs?v=2275c372c082cc6d'
-import {renderJournal,activity} from './journal.mjs?v=2275c372c082cc6d'
-import {node,button,renderPanel,heading} from './panels.mjs?v=2275c372c082cc6d'
-import {renderToolRack} from './errands.mjs?v=2275c372c082cc6d'
-import {weatherIcon} from './forecast.mjs?v=2275c372c082cc6d'
+import {createPractice,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat} from './practice.mjs?v=78aec7aa97babb57'
+import {mountWorld} from './world/index.mjs?v=78aec7aa97babb57'
+import {renderJournal,activity} from './journal.mjs?v=78aec7aa97babb57'
+import {node,button,renderPanel,heading} from './panels.mjs?v=78aec7aa97babb57'
+import {renderToolRack} from './errands.mjs?v=78aec7aa97babb57'
+import {weatherIcon} from './forecast.mjs?v=78aec7aa97babb57'
 
 const $=id=>document.getElementById(id)
 const time=ticks=>{
@@ -27,37 +27,15 @@ export function practiceRack(s){
   return {active:true,tools:gear,gearRules:{can:{uses:rules.canSize},bucket:{uses:1}},
     rules:{wear:{7002:1n,7003:1n,7006:1n}},npcs:[{id:2n,enabled:true,categories:0xf800n,actions:1n}]}
 }
-// Preview-only farm exit. Never write derived layers into the saved project.
-function trailPosition(region){
-  try{
-    const p=JSON.parse(localStorage.getItem('blockshire:encounter:dock:1:'+region))
-    if(Number.isFinite(p?.x)&&Number.isFinite(p?.y)&&p.x>=16&&p.x<=752&&p.y>=30&&p.y<=501)return p
-  }catch{}
-  return {x:686,y:317}
-}
-function withTrails(project){
-  return {...project,scenes:project.scenes.map(s=>{
-    if(s.kind!=='farm'||![0,1,2].includes(s.region))return s
-    const {x,y}=trailPosition(s.region)
-    const name=['Firefly Forest','Tidal Cavern','Aurora Ruins'][s.region]
-    const root='bs-trail-'+s.region,sign=root+'-sign'
-    const marker={id:root+'-star',type:'button',x,y:y-9,w:19,h:19,size:13,radius:6,anim:'float',
-      text:'✦',weight:700,color:'#b7ffcf',outline:'#ffda8e',fill:'#1e4245'}
-    const layers=[...(s.layers||[]),marker,
-      {id:root,name,type:'hot',x,y:y+9,w:24,h:18},
-      {id:sign,name,type:'hot',x,y:y-7,w:26,h:24}]
-    const links=[...(s.links||[]),...['enter','interact','click'].map(trigger=>({
-      id:root+'-'+trigger,trigger,source:trigger==='click'?sign:root,label:name,to:'$stay'
-    }))]
-    return {...s,layers,links}
-  })}
-}
-export function startPractice({design,editorMode=false,editorVisible=true,sheet,close,toast,journalBadge,back,leave}){
+import {practiceRoutes,mountPracticeGate,expedition} from './practice-trail.mjs?v=78aec7aa97babb57'
+import {realms,trailBadge} from './scout.mjs?v=78aec7aa97babb57'
+
+export function startPractice({design,previewRules,startRegion,editorMode=false,editorVisible=true,sheet,close,toast,journalBadge,back,leave}){
   const s=createPractice()
   let example=createShopExample(),lesson=createFeederExample()
   let site='',ended=false,world,hero=0,house=0,region=0,elapsed=0,last=performance.now()
   function selection(){
-    if(!editorMode||!design.selection)return 'farm'
+    if(!editorMode||!design.selection){region=startRegion??0;return 'farm'}
     ;({hero,house,region}=design.selection)
     return design.selection.scene
   }
@@ -77,29 +55,45 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
   const actionKey=key=>done.has(key)
   const timing=()=>s.tick%900
   const snapshot=()=>({plots:s.plots,pens:s.pens,weather:s.rain?'rain':'fair',night:timing()>=450,hasSickle:s.tools[4]>0})
-  const enableTrails=editorMode&&window.parent!==window
-  let originalProject,derivedProject,trailStamp
-  function previewProject(){
-    if(!enableTrails)return design.project
-    const stamp=JSON.stringify([0,1,2].map(trailPosition))
-    if(originalProject!==design.project||stamp!==trailStamp){
-      originalProject=design.project
-      trailStamp=stamp
-      derivedProject=withTrails(originalProject)
+  const embedded=editorMode&&window.parent!==window
+  const routes=embedded?previewRules:practiceRoutes()
+  const {paid,eligible}=routes
+  let visiting=false
+  let badge,gate
+  let assessed=0
+  function updateBalance(){
+    const n=paid(region)
+    if(assessed!==n){
+      s.seed+=assessed-n
+      assessed=n
     }
-    return derivedProject
   }
-  function visitTrail(e){
-    if(ended||!editorVisible||panel.open||site!=='farm'||e.origin!=='null')return
-    const frame=$('world').querySelector('iframe')
-    if(!frame||e.source!==frame.contentWindow||e.data?.channel!=='blockshire:world:3'||e.data.type!=='link')return
-    const match=/^bs-trail-([0-2])-(enter|interact|click)$/.exec(e.data.id)
-    if(match&&Number(match[1])===region)parent.postMessage({type:'blockshire:encounter:open',region,hero,house},location.origin)
+  updateBalance()
+  function showTrial(){
+    if(ended||!editorVisible||site!=='farm')return badge?.set('')
+    const ready=eligible(region).eligible>0
+    if(!badge){
+      badge=trailBadge($('game'),()=>{if(!panel.open)gate.walk()})
+      $('game').lastElementChild.title='Walk to the next stop. Interact there to continue.'
+    }
+    badge.set(paid(region)?ready?'Scout ready':'Follow trail':region===1?'Find the skiff':'Repair the bridge',realms[region])
   }
-  if(enableTrails)window.addEventListener('message',visitTrail)
-  const equipment=()=>({hero,house,region,cast:design.cast,project:previewProject(),art:design.art})
+  gate=mountPracticeGate({routes,
+    doc:document,frame:()=>$('world').querySelector('iframe'),region:()=>region,
+    active:()=>!visiting&&!ended&&editorVisible&&!panel.open&&site==='farm',
+    notice:toast,balance:()=>s.seed,debit:()=>{updateBalance();drawHud()},
+    changed:()=>{updateBalance();drawHud();showTrial()},
+    async go(){
+      if(embedded)return parent.postMessage({type:'blockshire:encounter:open',region,hero,house,scouted:true},location.origin)
+      visiting=true
+      try{await expedition({region,hero,house,notice:toast})}
+      finally{visiting=false;pin();world?.focus()}
+    }
+  })
+  const equipment=()=>({hero,house,region,cast:design.cast,project:design.project,art:design.art})
   const guide=node($('game'),'button',null,'practice-tip')
   guide.type='button'
+  guide.style.maxWidth='46vw'
   guide.onclick=()=>open('tasks')
   const tasks=dock.querySelector('[data-open="tasks"]')
   const oldSync=sync.textContent
@@ -122,7 +116,7 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
   const pin=()=>{last=performance.now()}
   const loop=()=>{
     const now=performance.now()
-    if(editorVisible&&!document.hidden&&!panel.open&&site&&!ended){
+    if(!visiting&&editorVisible&&!document.hidden&&!panel.open&&site&&!ended){
       elapsed+=Math.min(2000,now-last)
       const ticks=Math.floor(elapsed/200)
       if(ticks){elapsed-=ticks*200;advance(s,ticks);repaint()}
@@ -137,6 +131,7 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
   const handle=(action,d)=>{
     if(action==='scene'){
       site=d.kind
+      showTrial()
       $('world').setAttribute('aria-label',d.name)
       if(panel.open)panel.focus()
     }else if(!panel.open)open(action,d)
@@ -145,9 +140,10 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
     ended=true
     clearInterval(timer)
     document.removeEventListener('visibilitychange',pin)
-    if(enableTrails)window.removeEventListener('message',visitTrail)
+    gate.destroy()
     world.destroy()
     guide.remove()
+    badge?.remove()
     $('game').hidden=true
     $('splash').hidden=false
     sync.textContent=oldSync
@@ -221,7 +217,7 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
     if(notice)node(host,'div',notice,'study-result').setAttribute('role','status')
     if(['help','album','map'].includes(section)){
       const state=section==='album'?undefined:{playing:true,journey:{garden:{plots:s.plots},draws:[{equipped:hero},{equipped:house},{equipped:region}]}}
-      return renderPanel(host,{section,open,state,detail,travel,sceneKind:site,rows:design.rows,art:design.art,onBack:back,practice:true})
+      return renderPanel(host,{section,open,state,detail,travel,sceneKind:site,rows:design.rows,art:design.art,onBack:back,practice:true,editorMode})
         .catch(()=>{if(host.isConnected)line('Unable to load this page. Close it and try again.')})
     }
     if(section==='journal'){
@@ -308,7 +304,7 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
       return
     }
     if(section==='profile'){
-      line(editorMode?'Editor · Local practice with saved artwork. Use Scene Design to change the starting scene.':'Local practice · Emerald Plains. Progress resets when you leave or reload. Nothing is saved to a wallet.','study-note')
+      line(editorMode?'Editor · Local practice with saved artwork. Use Scene Design to change the starting scene.':'Local practice · '+['Emerald Plains','Sunshore','Snow Highlands'][region]+'. Progress resets when you leave or reload. Nothing is saved to a wallet.','study-note')
       line('Try wheat and chickens with the starting prices. This lesson uses fixed example yields and leaves out special abilities, market limits and random events.')
       const examples=nav()
       see(examples,'Try automatic feeding','feeder')
@@ -453,7 +449,14 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
       return
     }
     line(section==='camp'?'Visit the Collection to see all pets. Taming is available in wallet play.':'Player listings require wallet play. Sell wheat at the produce stall and eggs at the Tavern in practice.')
-    if(section==='camp')see(nav(),'View pets','album',{collection:'Wildlife'})
+    if(section==='camp'){
+      see(nav(),'View pets','album',{collection:'Wildlife'})
+      {
+        line(region===1?'Walk east to the end of the pier. Repair the skiff and tap it to Scout.':'Repair the stone bridge east of the crops and follow the forest trail to Scout.')
+        if(site==='farm')button(nav(),'Walk to the trail',()=>{close();gate.walk()})
+        else go(nav(),'Go to farm','farm')
+      }
+    }
     see(nav(),'Open map','map')
   }
   $('splash').hidden=true
@@ -475,11 +478,11 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
   drawHud()
   document.addEventListener('visibilitychange',pin)
   const timer=setInterval(loop,400)
-  toast('Local practice · No wallet. Open Goals to get started.')
+  toast('Practice · Walk east or tap the trail guide.')
   return {open,focus:()=>world.focus(),visible(value){
-    editorVisible=value;pin()
-    if(value&&enableTrails){
-      if(derivedProject!==previewProject())world.update(equipment())
+    editorVisible=value;pin();showTrial()
+    if(value){
+      gate.sync()
       if(!panel.open)world.focus()
     }
   },art(next){
@@ -487,7 +490,9 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
     design=next
     const target=jump&&selection()
     if(panel.open)close()
+    updateBalance()
     world.update(equipment())
     if(target)world.travel(target)
+    showTrial()
   }}
 }

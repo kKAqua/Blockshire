@@ -1,5 +1,5 @@
-import {installDock} from './dock.mjs?v=bank2'
-import {paid,reset,cost,fee,eligible} from './trails/gate.mjs?v=trail1'
+import {installDock} from './dock.mjs?v=crossings4'
+import {paid,reset,cost,fee,eligible} from './trails/gate.mjs?v=crossings4'
 const el = id => document.getElementById(id)
 const tabs = [...document.querySelectorAll('[role=tab]')]
 const url = new URL(location.href)
@@ -18,8 +18,8 @@ if (candidate) {
   el('version-switch').textContent = '试玩 003 ↗'
 }
 if(preview){
-  document.title='BlockShire Editor · 秘境路线预览'
-  el('tab-play').lastChild.textContent=['平原试玩','海边试玩','雪地试玩'][route]
+  document.title='BlockShire Editor · Ver. 004 秘境路线'
+  el('tab-play').lastChild.textContent=['004 平原试玩','004 海边试玩','004 雪地试玩'][route]
 }
 const views = new Map(tabs.map(tab => [tab.dataset.view, {
   tab, panel: el(tab.dataset.view), title: tab.textContent.trim()
@@ -62,7 +62,7 @@ function options(){
   list.replaceChildren()
   for(const [i,label] of ['平原 · 林间石桥','海边 · 码头小船','雪地 · 林间石桥'].entries()){
     const row=document.createElement('div'),a=document.createElement('a'),status=document.createElement('span'),undo=document.createElement('button')
-    a.href='?view=play&trail='+i
+    a.href='?view=play&version=004&trail='+i
     a.textContent=label+' →'
     status.textContent=paid(i)?'已修复 · '+paid(i)+' SEED':'尚未修复'
     undo.textContent='重置'
@@ -147,7 +147,7 @@ async function mount(name, view) {
       frame.src = './encounters/?'+params
     } else {
       frame.src = name === 'play'
-        ? (candidate ? './trails/preview.html?v=bank2'+(preview?'&trail='+route:'')+(url.searchParams.get('draw')==='1'?'&draw=1':'') : '../ver-003/play/editor.html')
+        ? (candidate ? '../ver-004/play/editor.html?v=crossings4'+(preview?'&trail='+route:'')+(url.searchParams.get('draw')==='1'?'&draw=1':'') : '../ver-003/play/editor.html')
         : (candidate ? '../toolbox/publish/?version=004' : '../toolbox/publish/')
     }
     await new Promise((resolve, reject) => {

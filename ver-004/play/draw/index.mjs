@@ -1,9 +1,9 @@
-import {albumTraits} from '../album.mjs?v=2275c372c082cc6d'
-import { paint } from './foil.mjs?v=2275c372c082cc6d'
-import { wheel } from './wheel.mjs?v=2275c372c082cc6d'
-import {pools, cardFor, view, drawOp, equipOp, batchFor, revealKey} from './pools.mjs?v=2275c372c082cc6d'
-import {shell, sleeve, heading, booster, deal, front, icon, action, escapeText} from './markup.mjs?v=2275c372c082cc6d'
-import { soundBank, sparkles, tilt, flatten } from './effects.mjs?v=2275c372c082cc6d'
+import {albumTraits} from '../album.mjs?v=78aec7aa97babb57'
+import { paint } from './foil.mjs?v=78aec7aa97babb57'
+import { wheel } from './wheel.mjs?v=78aec7aa97babb57'
+import {pools, cardFor, view, drawOp, equipOp, batchFor, starterFor, revealKey} from './pools.mjs?v=78aec7aa97babb57'
+import {shell, sleeve, heading, booster, deal, front, icon, action, escapeText} from './markup.mjs?v=78aec7aa97babb57'
+import { soundBank, sparkles, tilt, flatten } from './effects.mjs?v=78aec7aa97babb57'
 
 const prefs='blockshire:ver-004-rc4:pack-ui:v1:'
 function read(key,fallback){
@@ -14,6 +14,10 @@ function write(key,value){
 }
 const css=new URL('./pack.css?v=studio3',import.meta.url).href
 
+// Only a verified mint for this wallet can create an unopened pack.
+export function unopenedBundle(account,draws=[]){
+  return draws.some(e=>e.bundled&&e.state===4&&e.held.includes(e.tokenId)&&read(revealKey(account,e),false)!==true)
+}
 const active = new WeakMap()
 
 // Reconcile the same mounted gallery on each verified snapshot, including
@@ -90,11 +94,17 @@ function gallery(host,opts) {
 
   const entry=k=>opts.state.journey.draws.find(d=>d.pool===k)
   const getCard=(k,id)=>cardFor(opts.rows,k,id)
-  const seen=e=>revealed.has(revealKey(account,e))||!editor&&read(revealKey(account,e),false)===true
+  const seen=e=>revealed.has(revealKey(account,e))||(editor?opts.wasRevealed?.(e.pool):read(revealKey(account,e),false)===true)
   const describe=e=>view(e,seen(e),opts.state.mint,!!opts.state.journey.adminSupply)
   const all=()=>pools.map(({kind})=>{const e=entry(kind);return {e,v:describe(e)}})
-  const batch=()=>opts.performMany?batchFor(all()):[]
+  const starter=()=>opts.bundle?starterFor(all()):null
+  const batch=()=>{
+    const bundle=starter()
+    return bundle?[bundle]:opts.performMany?batchFor(all()):[]
+  }
+  const canVisit=()=>opts.state.playing&&opts.onEnter&&all().every(({e,v})=>!e.bundled||!v.canOpen&&!v.pending)
   const holdings=()=>all().flatMap(({e,v})=>e.held.map(id=>({e,id,wrapped:e.tokenId===id&&v.canOpen})))
+    .filter(({e,wrapped})=>!e.bundled||!wrapped)
   const count=()=>all().filter(({v})=>v.featured!=null).length
   const pendingText=e=>e.received?'Your pack is in the delivery queue.':
     e.relayReady?'Your result is ready for delivery.':
@@ -117,7 +127,7 @@ function gallery(host,opts) {
     album.innerHTML='<div class="album-head"><h2>BlockShire</h2>'+
       '<button class="control" data-op="dismiss" aria-label="Close menu">'+icon('close')+'</button></div>'+
       '<p>'+escapeText(account)+'</p><div class="menu-choices">'+
-      (opts.onExit?'<button class="control" data-op="exit">'+(editor?'Exit practice':'Back to game')+'</button>':'')+
+      (opts.onExit&&(editor||canVisit()||!opts.bundle)?'<button class="control" data-op="exit">'+(editor?'Exit practice':'Back to game')+'</button>':'')+
       (opts.openProfile?'<button class="control" data-op="profile">Account</button>':'')+
       (opts.openMarket?'<button class="control" data-op="market">Player market</button>':'')+
       (opts.refresh?'<button class="control" data-op="refresh">Refresh</button>':'')+'</div>'
@@ -221,17 +231,18 @@ function gallery(host,opts) {
   function lobby(force=false){
     const data=lobbyData(),list=all(),many=batch()
     const complete=list.every(({v})=>v.featured!=null)
-    const ready=opts.state.playing&&opts.onEnter
+    const ready=canVisit()
     const pending=list.find(({v})=>v.pending)
     const missing=list.find(({v})=>v.disabled)
     const opened=count()
+    const bundle=many[0]?.action==='bundle'?many[0]:null
     const nextKey=data+many.length+!!ready+busy
     if(!force&&phase==='lobby'&&lastLobby===nextKey)return
     const focus=phase!=='lobby'?pool:root.activeElement?.dataset?.kind
     lastLobby=nextKey
     reset('lobby')
     scene.classList.toggle('complete',complete)
-    $('.heading').innerHTML=heading(complete?'Your Homestead':'Choose a Collection',opened)
+    $('.heading').innerHTML=heading(complete?'Your Homestead':bundle?'Genesis Collection':'Choose a Collection',opened)
     main.innerHTML='<div class="pools">'+data+'</div>'
     paint(main)
     let text=opened?'Choose a remaining collection':'Open one pack from each collection'
@@ -239,7 +250,11 @@ function gallery(host,opts) {
     else if(pending)text=pendingText(pending.e)
     else if(complete)text=ready?'Your homestead is ready.':'Select a card to inspect or equip it.'
     else if(list.some(({v})=>v.canOpen&&v.operation?.action!=='draw'))text='Choose a pack to reveal your card.'
-    if(ready)actions.innerHTML=action('visit','Enter game')
+    if(bundle&&!ready){
+      text=bundle.mask===7?(editor?'One draw · Three packs · Editor preview':'One wallet confirmation · Three packs · Auto-equip'):
+        'Available · '+bundle.names+'. Other collections excluded.'
+      actions.innerHTML=action('batch',bundle.heading)
+    }else if(ready)actions.innerHTML=action('visit','Enter Game')
     else if(many.length)actions.innerHTML=action('batch',(many[0].action==='draw'?'Draw ':'Equip ')+many.length+(many[0].action==='draw'?' packs':' cards'))
     else if(pending&&opts.refresh)actions.innerHTML=action('refresh','Check delivery')
     if(missing&&opts.openMarket)actions.innerHTML+='<button class="go-back" data-op="market">Player market</button>'
@@ -249,8 +264,11 @@ function gallery(host,opts) {
   }
   function enter(kind){
     if(phase!=='lobby')return
-    const v=describe(entry(kind))
+    const e=entry(kind),v=describe(e)
     if(v.disabled)return
+    const bundle=starter()
+    if(bundle&&(bundle.mask&(1<<kind)))return submit([bundle])
+    if(e.bundled&&v.pending&&!v.operation)return spin(kind)
     sounds.tick(5)
     if(v.featured!=null)return inspect(kind,v.featured)
     if(v.canOpen)return spin(kind)
@@ -379,6 +397,8 @@ function gallery(host,opts) {
     if(e.state>=3)return tear()
     const op=drawOp(e,opts.state.mint)
     if(!op)return
+    const bundle=starter()
+    if(op.action==='draw'&&bundle&&(bundle.mask&(1<<pool)))return submit([bundle])
     drag=null
     const body=$('.booster')
     body.classList.remove('held','reverse')
@@ -423,6 +443,8 @@ function gallery(host,opts) {
       const key=revealKey(account,e)
       revealed.add(key)
       if(!editor)write(key,true)
+      else opts.onReveal?.(e.pool)
+      op('album').querySelector('b').textContent=albumCount()
     }
     flipped=true
     slot.querySelector('.result').innerHTML=front(card)
@@ -461,7 +483,7 @@ function gallery(host,opts) {
       actions.innerHTML=action('batch','Equip '+many.length+' cards')+'<button data-op="equip" class="go-back">Equip one</button>'
     }else if(op){
       actions.innerHTML=action('equip',op.heading)+'<button data-op="next" class="go-back">'+next+'</button>'
-    }else actions.innerHTML=opts.state.playing&&opts.onEnter?action('visit','Enter game'):action('next',next)
+    }else actions.innerHTML=canVisit()?action('visit','Enter Game'):action('next',next)
   }
 
   // A failed, rejected or delayed write is never retried here. Wait for a
@@ -531,7 +553,7 @@ function gallery(host,opts) {
       case 'pool':enter(Number(b.dataset.kind));break
       case 'next':
       case 'back':back();break
-      case 'visit':if(opts.state.playing)opts.onEnter?.();break
+      case 'visit':if(canVisit())opts.onEnter?.();break
       case 'batch':submit(batch());break
       case 'menu':menu();break
       case 'exit':album.close();opts.onExit?.();break

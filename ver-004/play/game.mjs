@@ -1,21 +1,23 @@
-import * as talents from '../talents.mjs?v=2275c372c082cc6d'
+import * as talents from '../talents.mjs?v=78aec7aa97babb57'
 import {formatEther} from '../ethers.min.js'
-import {clockLabels,readClock} from './clock.mjs?v=2275c372c082cc6d'
-import {title} from './title.mjs?v=2275c372c082cc6d'
-import {discover} from './connect.mjs?v=2275c372c082cc6d'
-import {readFailure} from './wallet-reads.mjs?v=2275c372c082cc6d'
-import {activity,renderJournal} from './journal.mjs?v=2275c372c082cc6d'
-import {resources,connect,practiceOnly,editorMode} from './session.mjs?v=0f07cb70d05f3e79'
-import {capability} from './batch.mjs?v=2275c372c082cc6d'
-import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=2275c372c082cc6d'
-import {renderDraw} from './draw/index.mjs?v=2275c372c082cc6d'
-import {weatherIcon} from './forecast.mjs?v=2275c372c082cc6d'
-import {mountWorld} from './world/index.mjs?v=2275c372c082cc6d'
-import {node,button,units,heading,renderPanel} from './panels.mjs?v=2275c372c082cc6d'
-import {checkout,message,renderAdmission} from './checkout.mjs?v=2275c372c082cc6d'
-import {rehearseOffer} from './admission.mjs?v=2275c372c082cc6d'
-import {prepareStart} from '../onboarding.mjs?v=2275c372c082cc6d'
-import {repeatOperation} from './repeat.mjs?v=2275c372c082cc6d'
+import {clockLabels,readClock} from './clock.mjs?v=78aec7aa97babb57'
+import {title} from './title.mjs?v=78aec7aa97babb57'
+import {discover} from './connect.mjs?v=78aec7aa97babb57'
+import {readFailure} from './wallet-reads.mjs?v=78aec7aa97babb57'
+import {activity,renderJournal} from './journal.mjs?v=78aec7aa97babb57'
+import {resources,connect,practiceOnly,editorMode} from './session.mjs?v=ed67bfa4b81c3967'
+import {capability} from './batch.mjs?v=78aec7aa97babb57'
+import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=78aec7aa97babb57'
+import {renderDraw,unopenedBundle} from './draw/index.mjs?v=78aec7aa97babb57'
+import {weatherIcon} from './forecast.mjs?v=78aec7aa97babb57'
+import {mountWorld} from './world/index.mjs?v=78aec7aa97babb57'
+import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=78aec7aa97babb57'
+import {scoutChanged} from './ranch.mjs?v=78aec7aa97babb57'
+import {node,button,units,heading,renderPanel} from './panels.mjs?v=78aec7aa97babb57'
+import {checkout,message,renderAdmission} from './checkout.mjs?v=78aec7aa97babb57'
+import {rehearseOffer} from './admission.mjs?v=78aec7aa97babb57'
+import {prepareStart} from '../onboarding.mjs?v=78aec7aa97babb57'
+import {repeatOperation} from './repeat.mjs?v=78aec7aa97babb57'
 
 const $=id=>document.getElementById(id)
 const weather=['Clear','Rain','Thunderstorm','Snow']
@@ -65,7 +67,8 @@ function open(section,detail={}){
   if(!design||!session&&!['album','help'].includes(section))return
   if(['well','plot'].includes(section)&&(detail.site!=='farm'||sceneKind!=='farm'))return
   const current=session
-  const host=sheet(section==='journal'?'Farm journal':heading(section,detail,current?.state),section)
+  const caption=section==='camp'&&detail.trail?realms[current?.state.ranch?.camp?.region]:null
+  const host=sheet(caption||(section==='journal'?'Farm journal':heading(section,detail,current?.state)),section)
   if(section==='journal'){
     if(!current?.state.playing)return close()
     dialog={section,detail}
@@ -75,7 +78,7 @@ function open(section,detail={}){
   }
   const page=dialog={section,detail}
   const valid=()=>current===session&&dialog===page&&host.isConnected
-  const ctx={...current,practice:practiceOnly,talents,formatEther,rows:design.rows,sceneKind,art:design.art,section,detail,open,close,travel,refresh,disconnect,
+  const ctx={...current,walkTrail:()=>{if(valid()){close();visitTrail()}},practice:practiceOnly,editorMode,talents,formatEther,rows:design.rows,sceneKind,art:design.art,section,detail,open,close,travel,refresh,disconnect,
     onBack:fn=>{if(valid())page.onBack=fn},
     onClock:fn=>{if(valid())page.onClock=fn},
     openPacks:()=>valid()&&setPacks(true),repeatPack:pool=>valid()&&repeatPack(pool),
@@ -114,6 +117,10 @@ function disconnect(){
   revision++
   const old=session
   sceneKind=selectedWallet=session=null
+  badge?.remove()
+  routeGate?.destroy()
+  badge=routeGate=null;walkOnArrival=false
+  lastScout=0
   submitting=false
   refreshing=null
   $('sync').disabled=false
@@ -156,11 +163,36 @@ function showClock(s){
   node(line,'span',labels.chain,'base-height')
   control.title='Weather forecast · Year '+c.year+' · '+weather[frame.weather]+' · '+s.speed+'× speed · 900 ticks per day · '+labels.chain
 }
+let routeGate,badge,lastScout=0,walkOnArrival=false
+function activeTrail(){
+  return !!session?.state.playing&&!packs&&!submitting&&!panel.open&&!review.open&&sceneKind==='farm'&&!session.pending()
+}
+function connectFarm(){
+  const current=()=>session?.state.ranch?.camp
+  return connectTrail({frame:()=>$('world').querySelector('iframe'),active:activeTrail,
+    region:()=>current()?.region,fixed:()=>current()?.repaired,
+    interact:type=>open('camp',type==='scout'?{trail:true}:{repair:true})})
+}
+function visitTrail(){
+  if(!session?.state.playing||packs||submitting||panel.open||review.open||session.pending())return
+  if(session.state.ranch?.camp?.visit.stage)return open('camp',{trail:true})
+  if(sceneKind!=='farm'){walkOnArrival=true;return travel('farm')}
+  routeGate?.walk()
+}
+function showTrail(){
+  const s=session?.state,r=s?.ranch
+  if(!s?.playing||!r?.camp||packs||!sceneKind||session.pending())return badge?.set('')
+  const label=trailNotice(r.camp,r.pets.length,(s.live||s).tick)
+  if(!label)return badge?.set('')
+  badge??=trailBadge($('game'),visitTrail)
+  badge.set(label,sceneKind==='farm'||r.camp.visit.stage?realms[r.camp.region]:'Go to farm')
+}
 function renderWorld(s){
   const stats=activity(s.journey.garden.plots,s.ranch.pens)
   journalBadge(stats)
   const [hero,house,region]=s.journey.draws.map(e=>Number(e.equipped))
   const frame=s.live||s
+  routeGate??=connectFarm()
   const options={hero,house,region,night:frame.calendar.night,weather:['fair','rain','thunder','snow'][frame.weather],
     plots:s.journey.garden.plots,hasSickle:s.items[6]>0n,pens:s.ranch.pens,follower:s.ranch.follower,
     project:design.project,cast:design.cast,art:design.art}
@@ -168,10 +200,17 @@ function renderWorld(s){
   else world=mountWorld($('world'),options,(action,detail)=>{
     if(action==='scene'){
       sceneKind=detail.kind
+      if(sceneKind==='farm'){
+        routeGate.sync()
+        if(walkOnArrival)routeGate.walk()
+      }
+      walkOnArrival=false
+      showTrail()
       $('world').setAttribute('aria-label',detail.name)
       if(panel.open||review.open)(review.open?review:panel).focus()
     }else if(!panel.open&&!review.open&&session?.state.playing)open(action,{...detail,site:sceneKind})
   })
+  if(sceneKind==='farm')routeGate.sync(true)
 }
 function render(){
   if(!session)return
@@ -187,14 +226,17 @@ function render(){
   $('admission').hidden=s.active
   showClock(s)
   if($('draw').hidden&&dispose){dispose();dispose=null}
-  if((!s.playing||packs)&&world){world.destroy();world=null;sceneKind=null}
+  if((!s.playing||packs)&&world){routeGate?.destroy();routeGate=null;world.destroy();world=null;sceneKind=null}
   if(!s.active)renderAdmission($('admission'),session,send,refresh)
   else if(!s.playing||packs)dispose=renderDraw($('draw'),{
+    bundle:session.c.Genesis.interface?.hasFunction('drawGenesisBundle(uint8)'),
+    onEnter:()=>setPacks(false),
     account,state:s,c:session.c,a:session.a,talents,formatEther,rows:design.rows,perform,performMany,refresh,project:design.project,art:design.art,
     openMarket:()=>open('market'),openProfile:()=>open('profile'),
     onExit:s.playing?()=>setPacks(false):undefined
   })
   else renderWorld(s)
+  showTrail()
 }
 async function refresh(force=false){
   const c=session
@@ -208,6 +250,7 @@ async function refresh(force=false){
       if(c!==session||ticket!==revision)return
       const entering=next.playing&&!c.state.playing
       c.state=next
+      if(entering&&unopenedBundle(c.account,next.journey.draws))packs=true
       render()
       if(entering)close()
       else if(dialog&&panel.open)open(dialog.section,dialog.detail)
@@ -226,6 +269,13 @@ async function send(plan){
   const c=session
   try{
     const ok=await checkout(c,plan,()=>refresh(true),()=>session===c)
+    if(ok&&session===c&&plan.steps?.some(t=>t.method==='scout')&&dialog?.detail?.trail){
+      if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+        panel.animate([{opacity:0},{opacity:1}],{duration:520})
+        $('game').animate([{filter:'brightness(1)'},{filter:'brightness(0)'},{filter:'brightness(1)'}],{duration:860})
+      }
+      open('camp',{trail:true})
+    }
     if(ok&&c===session&&c.mode==='ready'&&selectedWallet)c.mode=await capability(selectedWallet,c.account)
     return ok
   }catch(e){
@@ -244,6 +294,13 @@ async function performMany(entries){
   const solo=entries.length===1,draw=entries[0].action==='draw'
   try{
     await c.identity()
+    if(solo&&entries[0].action==='bundle'){
+      const intent=entries[0]
+      const validate=()=>prepareStart(intent,c.c,c.a,c.account)
+      const step=await validate()
+      if(session!==c)return
+      return await send({title:intent.heading,summary:intent.summary,steps:[step],validate})
+    }
     const steps=await Promise.all(entries.map(e=>prepareStart(e,c.c,c.a,c.account)))
     if(c!==session)return
     return await send({title:solo?entries[0].heading:draw?'Draw together':'Equip together',
@@ -264,6 +321,7 @@ async function start(entry){
       toast('Wallet changed. Connect again to load your account.')
     })
     session=connected
+    packs=connected.state.playing&&unopenedBundle(connected.account,connected.state.journey.draws)
     selectedWallet=entry.provider
     lastClock=waiting=Date.now()
     render()
@@ -315,14 +373,15 @@ async function enterPractice(afterOffer=false){
   connecting=true
   $('play').disabled=true
   try{
-    const {startPractice}=await import('./training.mjs?v=2275c372c082cc6d')
+    const {startPractice}=await import('./training.mjs?v=78aec7aa97babb57')
+    const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=78aec7aa97babb57')).editorRoutes:undefined
     const leave=()=>{lesson=null;close();$('play').focus()}
     const enter=selection=>{
-      lesson=startPractice({design:selection?{...design,selection}:design,editorMode,editorVisible,
+      lesson=startPractice({previewRules,startRegion,design:selection?{...design,selection}:design,editorMode,editorVisible,
         sheet,close,toast,journalBadge,back:fn=>{dialog={onBack:fn}},leave})
     }
     if(editorMode&&(afterOffer||design.selection.scene==='draw')){
-      const {startEditorDraw}=await import('./editor-draw.mjs?v=2275c372c082cc6d')
+      const {startEditorDraw}=await import('./editor-draw.mjs?v=78aec7aa97babb57')
       lesson=startEditorDraw({design,enter,leave,editorVisible})
     }else enter()
   }catch(e){toast('Could not open the practice farm. Reload the game and try again.')}
@@ -352,7 +411,7 @@ async function tick(){
   if(!c||document.hidden||review.open||refreshing||clockBusy||submitting)return
   const s=c.state,now=Date.now()
   if(!s.playing||packs){
-    if(!panel.open&&s.journey.draws?.some(e=>e.state===2)&&now-waiting>=9000){
+    if(!panel.open&&s.journey.draws?.some(e=>e.state===2)&&now-waiting>=(s.journey.draws.some(e=>e.bundled&&e.state===2)?3500:9000)){
       waiting=now
       await refresh()
     }
@@ -366,7 +425,22 @@ async function tick(){
     if(c!==session||s!==c.state||submitting||refreshing)return
     if(frame?.changed){await refresh();return}
     if(frame){
+      const before=s.live||s
+      const camp=s.ranch.camp
+      const waitingResult=camp.visit.stage===1||camp.visit.stage===3
+      const boundary=[camp.until,camp.visit.deadline].some(n=>n&&before.tick<n&&frame.tick>=n)
+      const phase=frame.calendar.phase!==before.calendar.phase
+      // Check the chain at every region time window and during VRF delivery. Keep idle farm polling light.
+      if(!panel.open||dialog?.section==='camp'||boundary||phase){
+        if(boundary||phase||now-lastScout>=(waitingResult?3300:9000)){
+          lastScout=now
+          const changed=await scoutChanged(c,frame)
+          if(c!==session||s!==c.state||submitting||refreshing||review.open)return
+          if(changed||boundary)return await refresh()
+        }
+      }
       s.live=frame
+      showTrail()
       showClock(s)
       world?.update({night:frame.calendar.night,weather:['fair','rain','thunder','snow'][frame.weather]})
     }
@@ -377,6 +451,7 @@ async function tick(){
     }else if(frame)dialog?.onClock?.(frame)
   }catch{
     if(c===session){
+      badge?.set('')
       lastClock=Date.now()+10000
       toast('Time sync paused. Refresh to reconnect.')
     }
@@ -394,14 +469,21 @@ $('full').onclick=async()=>{
   }catch{toast('Full screen is unavailable in this browser.')}
 }
 title()
+// A route link selects terrain only in practice. It never changes wallet equipment.
+const trail=practiceOnly?new URLSearchParams(location.search).get('trail'):null
+const startRegion=/^[012]$/.test(trail)?Number(trail):undefined
+function startingDesign(d){
+  if(!editorMode||startRegion===undefined)return d
+  return {...d,selection:{...d.selection,scene:'farm',region:startRegion}}
+}
 async function boot(){
   $('play').disabled=true
   try{
     assets=await resources()
-    design=editorMode?await readDesign(assets.data.rows):publishedDesign(assets.data.rows)
+    design=editorMode?startingDesign(await readDesign(assets.data.rows)):publishedDesign(assets.data.rows)
     menuArt()
     if(editorMode)watchDesign(assets.data.rows,next=>{
-      design=next
+      design=next=startingDesign(next)
       menuArt()
       if(lesson){lesson.art(next);return}
       if(!submitting)render()
@@ -411,7 +493,12 @@ async function boot(){
       if(!editorMode)playText.textContent='Practice Farm'
       $('network').textContent=editorMode?'Editor · No wallet':'Local practice · No wallet'
       $('play').onclick=()=>editorMode&&design.selection.scene==='entry'?tryActivation():enterPractice()
-      if(editorMode)button(document.querySelector('#splash header'),'Try activation',tryActivation,'local-offer')
+      if(editorMode){
+        button(document.querySelector('#splash header'),'Try activation',tryActivation,'local-offer')
+        const {resumeEditorDraw}=await import('./editor-draw.mjs?v=78aec7aa97babb57')
+        if(startRegion!==undefined)await enterPractice()
+        else if(new URLSearchParams(location.search).get('draw')==='1'||resumeEditorDraw(design))await enterPractice(true)
+      }else if(startRegion!==undefined)await enterPractice()
     }else{
       playText.textContent='Connect Wallet'
       $('play').onclick=select
