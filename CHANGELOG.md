@@ -91,4 +91,8 @@
 - **[集市与商队](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=camp)**　作物摊背后加入蓝瓦库房，商队旁有驮兽和彩旗。工坊放大并移近广场，铁匠和店员有了独立动作。北侧长椅后的栅栏采用工坊的双横木。
 - **[广场镜头与边界](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=south)**　四面扩成林地，镜头跟随人物中心，拓宽南侧通道并移除两截围栏。地面、树冠与照明覆盖新边界。
 
+### 2026-12-21 · 合约结构
+
+- **[合约与金库](contracts/ver-004/README.md#合约结构)**　候选版将创世配置、铸造条件和世界时钟分别并入 SEED、发行和玩家市场合约。五类配方共用一个金库。基础清单保留 37 个接口名称，对应 30 个不同地址。保留既有轮次和六个 NFT 合集。
+
 [农牧与商店规则](docs/ver-004/README.md) · [宠物与秘境](docs/ver-004/BALANCE.zh-CN.md) · [广场试玩](frontend/ver-004/README.md) · [许愿池合约](contracts/ver-004/README.md) · [工具箱](tools/README.md)

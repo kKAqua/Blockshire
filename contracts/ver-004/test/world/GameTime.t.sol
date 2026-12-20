@@ -5,6 +5,7 @@ import {WorkshopFixture} from "../workshop/Workshop.t.sol";
 import {WorldClock} from "../../src/WorldClock.sol";
 import {Homestead} from "../../src/Homestead.sol";
 import {Wildlife} from "../../src/Wildlife.sol";
+import {MintController} from "../../src/MintController.sol";
 import {TriggerRegistry} from "../../src/TriggerRegistry.sol";
 import {NpcBoard} from "../../src/NpcBoard.sol";
 
@@ -70,10 +71,12 @@ contract GameTimeTest is TimeFixture {
         r.activationAgeBlocks = 8;
         r.endBlock = uint64(height + 9);
         r.cooldown = 3;
-        bytes32 key = keccak256("calendar");
-        vm.startPrank(address(ctrl));
-        triggers.set(key, r);
-        vm.stopPrank();
+        uint256 id = _farm();
+        bytes32 key = shop.keyOf(FARM, 2, id);
+        ctrl.configureChecked(
+            FARM, 2, id, MintController.Terms(0, 0, true, false, false),
+            r, new MintController.Ingredient[](0), 0
+        );
 
         clock.warp(clock.getBlockTimestamp() + 18);
         assert(!triggers.passes(key, ALICE, 0));

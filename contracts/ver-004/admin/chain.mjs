@@ -1,7 +1,7 @@
 // No arbitrary contract calls or keys. A verified manifest and the app's own ABI
 // identify allowed destinations. The target contracts always enforce permissions.
 import { BrowserProvider, Contract, ZeroAddress, formatUnits, AbiCoder, keccak256, getAddress } from 'ethers'
-import { verifyLive, network, check } from '../scripts/deploy-core.mjs?v=tv1'
+import { verifyLive, network, check, physicalRoles } from '../scripts/deploy-core.mjs?v=layout1'
 import {
   initial,
   itemEffects, waterTools, materialIds,
@@ -17,7 +17,7 @@ import {
   ll,
   readable,
   addr,
-} from './model.mjs?v=wish1'
+} from './model.mjs?v=layout1'
 import { allFields, effectIds } from '../scripts/talents.mjs?v=tv1'
 
 import { unpackPalette, readWorld, worldMethods, revisionFor } from './world.mjs?v=wish1'
@@ -71,7 +71,23 @@ async function scan(provider, addresses, from, to) {
   return result.sort((a, b) => a.blockNumber - b.blockNumber || a.index - b.index)
 }
 export function indexEvents(s, logs, contracts, addresses) {
-  const byAddress = Object.fromEntries(Object.entries(addresses).map(([n, a]) => [ll(a), n]))
+  // One balance per physical holder, regardless of manifest key order.
+  const physical = physicalRoles(addresses)
+  const byAddress = Object.fromEntries(physical.map(n => [ll(addresses[n]), n]))
+  s.vaultRoles = vaults.filter(n => physical.includes(n))
+  // A merged address may emit events from both interfaces. Resolve the
+  // logical source by topic before parsing, so each log is applied once.
+  const eventRoles = new Map()
+  for (const [role, names] of [
+    ['RoundPolicy', ['SpeedChanged', 'PauseChanged', 'WishLimitsChanged']],
+    ['GenesisPlan', ['Prepared', 'Finalized']],
+  ]) {
+    if (!addresses[role] || physical.includes(role)) continue
+    for (const name of names) {
+      const event = contracts[role].interface.getEvent(name)
+      if (event) eventRoles.set(ll(addresses[role]) + '/' + event.topicHash, role)
+    }
+  }
   const rows = new Map(s.rows.map((r) => [r.key, r])),
     ids = new Map(),
     changes = [],
@@ -80,7 +96,7 @@ export function indexEvents(s, logs, contracts, addresses) {
   const token = (asset, id) => ids.get(tokenKey(asset, id))
   for (const r of s.rows) if (!unique(r.c)) ids.set(tokenKey(r.collection, r.id), r)
   for (const log of logs) {
-    const contract = byAddress[ll(log.address)],
+    const contract = eventRoles.get(ll(log.address) + '/' + log.topics[0]) ?? byAddress[ll(log.address)],
       event = contracts[contract].interface.parseLog(log)
     // Marketplace.Listed is a player order. Only OfficialStore.Listed can
     // modify the official inventory, even though both events share a name.
@@ -335,30 +351,14 @@ export async function snapshot(data, m, p, c, account) {
   const creation = m.receipts.find((x) => x.action === 'Genesis')
   const receipt = await p.getTransactionReceipt(creation.hash)
   check(receipt?.contractAddress === a.Genesis && receipt.status === 1, '部署收据与轮次不符')
+  const watched = [
+    ...groups, 'Homestead', 'Genesis', 'GenesisPlan', 'MintController', 'AttributeRegistry', 'TalentBook',
+    'FarmBalance', 'Habitat', 'TalentLogic', 'OfficialStore', 'NpcBoard', 'RoundPolicy', 'Marketplace',
+    'Seed', 'Treasury', 'MockUSDC', 'MockUSDT',
+  ]
   const logs = await scan(
     p,
-    [
-      ...groups,
-      ...[
-        'Homestead',
-        'Genesis',
-        'GenesisPlan',
-        'MintController',
-        'AttributeRegistry',
-        'TalentBook',
-        'FarmBalance',
-        'Habitat',
-        'TalentLogic',
-        'OfficialStore',
-        'NpcBoard',
-        'RoundPolicy',
-        'Marketplace',
-        'Seed',
-        'Treasury',
-        'MockUSDC',
-        'MockUSDT',
-      ],
-    ].map((n) => a[n]),
+    physicalRoles(a).filter(n => watched.includes(n)).map(n => a[n]),
     receipt.blockNumber,
     blockTag,
   )
@@ -420,7 +420,7 @@ export async function snapshot(data, m, p, c, account) {
     ...groups.map(async (n) => {
       s.uris[n] = await c.Genesis.baseURI(a[n], at)
     }),
-    ...vaults.map(async (n) => {
+    ...s.vaultRoles.map(async (n) => {
       s.vaultBalances[n] = String(await c.Seed.balanceOf(a[n], at))
     }),
     ...['MockUSDC', 'MockUSDT'].map(async (n) => {
@@ -462,9 +462,10 @@ export async function openRound(wallet, data, m, account) {
     const a = m.addresses
     const keys = Object.keys(data.abi)
     check(
-      Object.keys(a).length === keys.length && new Set(keys.map((n) => addr(a[n]))).size === keys.length,
-      '部署清单的合约地址缺失或重复',
+      Object.keys(a).length === keys.length && keys.every(n => Object.hasOwn(a, n)),
+      '部署清单的合约地址缺失或多余',
     )
+    physicalRoles(a)
     const c = Object.fromEntries(
       Object.keys(data.abi).map((n) => [n, new Contract(addr(a[n]), data.abi[n], provider)]),
     )
@@ -495,6 +496,7 @@ export async function openRound(wallet, data, m, account) {
     }
     async function prepare(op) {
       check(Object.hasOwn(allowed, op.target) && allowed[op.target].includes(op.method), '不支持的管理操作')
+      if (op.method === 'forward') check(state.vaultRoles.includes(op.target), '请使用当前轮次的配方金库')
       await assertSession()
       check((await c[role(op.target)].owner()) === account, '当前钱包没有该操作权限')
       if (op.method === 'burnProduce') {

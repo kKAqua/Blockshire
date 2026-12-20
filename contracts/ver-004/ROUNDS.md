@@ -10,7 +10,7 @@
 - [RC2 恢复页](https://kkaqua.github.io/Blockshire/ver-004/rc2/deploy/) · [RC2 合约和部署说明](https://github.com/kKAqua/Blockshire/tree/ba151f6366aeee53e2bc4e6cd9329819fc225aa2/contracts/ver-004/)
 - [RC1 恢复页](https://kkaqua.github.io/Blockshire/ver-004/rc1/deploy/) · [RC1 合约和部署说明](https://github.com/kKAqua/Blockshire/tree/4d011712505e7917ef575433e889fe96c44230bb/contracts/ver-004/)
 
-RC4 使用新的部署计划、ABI 和进度文件。不要导入旧版进度或重新发送已确认的交易。
+即使版本标识同为 RC4，合约合并前后的构建摘要、ABI 和地址对应关系也不同。在线旧签名包只对应原构建。请按原构建恢复已有进度，新轮次从同一次构建生成部署计划、ABI 和进度文件。不要导入旧版进度或重新发送已确认的交易。
 
 ## Base Sepolia 测试部署
 
@@ -19,7 +19,7 @@ RC4 使用新的部署计划、ABI 和进度文件。不要导入旧版进度或
 1. 按[构建步骤](README.md#构建与测试)生成本地管理台和部署包。核对[发布脚本](scripts/public-kit.mjs)导出的接口、字节码与发布摘要。静态发布仅使用本版 `deployments/admin/` 下的公开文件，目标为 `gh-pages` 的 `ver-004/`。
 2. 在部署页核对测试网络、部署账户、Genesis 配置和摘要。该账户取得初始管理权限。请在钱包内完成确认，网页无需私钥或助记词。
 3. 预检随机数服务、账户余额和当前报价。计划预算为 0.0039 测试 ETH，单次上限为 0.0001 测试 ETH。按上限可覆盖 39 次请求。部署 Gas、L1 数据费和后续额外抽取需另计。以本次预检和钱包显示为准。
-4. 逐项核对交易及金额。计划有 8 次直接创建，共 18 项操作，验收 37 个地址。普通钱包预计发起 18 笔交易。若网络与账户支持原子批量，启用合并后预计为 12 次请求。钱包的提示次数可能不同。只有第 16 项向随机数适配器转入测试 ETH 预算。
+4. 逐项核对交易及金额。计划有 8 次直接创建，共 18 项操作，验收 [37 个接口名称、30 个不同地址](README.md#合约结构)。许愿池在基础流程后单独部署并绑定。普通钱包预计发起 18 笔交易。若网络与账户支持原子批量，启用合并后预计为 12 次请求。钱包的提示次数可能不同。只有第 16 项向随机数适配器转入测试 ETH 预算。
 
 | 验收项 | 内容 | 普通请求 | 合并后请求 |
 | --- | --- | ---: | ---: |
@@ -44,7 +44,7 @@ RC4 使用新的部署计划、ABI 和进度文件。不要导入旧版进度或
 
 ## English
 
-This is a fresh Base Sepolia deployment candidate, chain ID 84532, release `ver-004-rc4`. Keep [RC3 progress](https://kkaqua.github.io/Blockshire/ver-004/rc3/deploy/), [RC2 progress](https://kkaqua.github.io/Blockshire/ver-004/rc2/deploy/), [RC1 progress](https://kkaqua.github.io/Blockshire/ver-004/rc1/deploy/) and Ver. 003 data separate. The initial clock runs at 10×, about three minutes per game day. The plan covers 18 operations, 37 addresses and eight direct creations. Four optional atomic groups can reduce 18 wallet requests to 12. Confirm actual capabilities and prices during preflight. The planned randomness budget is 0.0039 test ETH with a 0.0001 cap per request, plus separate gas, L1 data fees and any additional funding.
+This is a fresh Base Sepolia deployment candidate, chain ID 84532, release `ver-004-rc4`. Keep [RC3 progress](https://kkaqua.github.io/Blockshire/ver-004/rc3/deploy/), [RC2 progress](https://kkaqua.github.io/Blockshire/ver-004/rc2/deploy/), [RC1 progress](https://kkaqua.github.io/Blockshire/ver-004/rc1/deploy/) and Ver. 003 data separate. The initial clock runs at 10×, about three minutes per game day. The plan covers 18 operations, 37 logical roles at 30 distinct addresses and eight direct creations. The Wishing Pool has a separate deployment and binding step. Four optional atomic groups can reduce 18 wallet requests to 12. Confirm actual capabilities and prices during preflight. The planned randomness budget is 0.0039 test ETH with a 0.0001 cap per request, plus separate gas, L1 data fees and any additional funding.
 
 The factory uses OpenZeppelin ERC-1167 clones. Check that the home’s `balanceRules()` instance delegates to the fixed logic at `BalanceFactory.implementation()` and that the instance’s `home()` points back to this home. The clone has independent storage and is initialized once at creation. The implementation is fixed. This adds no wallet deployment step. Direct gameplay and admin actions to the instance.
 

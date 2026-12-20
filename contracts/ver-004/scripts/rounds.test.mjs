@@ -3,7 +3,7 @@ import {issuanceState,planNextSeries,readGeneration} from './generations.mjs'
 import { storePlan } from './store-plan.mjs'
 import { kitData } from './browser-kit.mjs'
 import {session,unpack,guardedWallet,actions,remainingGas,supportsAtomic,submitBatch,batchHash} from './browser/wallet.mjs'
-import {releaseTag,previousTags,checkReleaseInterface,disposalQuote,genesisInput,wrapper,roundSpeed,checkSpeed,fundingPlan,fundIndex,verifyEffect,creationGasLimit,estimateCreation,atomicGroups,validateGroups} from './deploy-core.mjs'
+import {physicalRoles,checkRoleLayout,releaseTag,previousTags,checkReleaseInterface,disposalQuote,genesisInput,wrapper,roundSpeed,checkSpeed,fundingPlan,fundIndex,verifyEffect,creationGasLimit,estimateCreation,atomicGroups,validateGroups} from './deploy-core.mjs'
 import { prepare, alignClearMaturity, advanceTicks } from './prepare.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -16,6 +16,26 @@ import { createServer } from 'node:net'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Contract, ContractFactory, Interface, JsonRpcProvider, parseEther } from 'ethers'
 import { deployRound, selectRound, directory, json, network } from './rounds.mjs'
+
+test('role aliases never merge unrelated contracts, old vaults or NFT collections',()=>{
+  const keys=['GenesisPlan','Seed','TriggerRegistry','MintController','RoundPolicy','Marketplace','NpcBoard',
+    'ItemVault','FarmVault','HouseVault','PetVault','CharacterVault','Houses','Farms','OfficialStore']
+  const before=Object.fromEntries(keys.map((k,i)=>[k,'0x'+(i+1).toString(16).padStart(40,'0')]))
+  const old=Object.fromEntries(keys.map(k=>[k,[]]))
+  assert.deepEqual(checkRoleLayout(before,old),keys)
+  const shared={...before,GenesisPlan:before.Seed,RoundPolicy:before.Marketplace,TriggerRegistry:before.MintController}
+  for (const name of keys.filter(n=>n.endsWith('Vault')))shared[name]=before.CharacterVault
+  const entry=name=>[{type:'function',name}]
+  const current={...old,Seed:entry('prepare'),Marketplace:entry('setSpeed'),MintController:entry('passes')}
+  const roles=checkRoleLayout(shared,current)
+  assert.deepEqual(roles,['Seed','MintController','Marketplace','NpcBoard','CharacterVault','Houses','Farms','OfficialStore'])
+  assert.throws(()=>checkRoleLayout(shared,old),/layout mismatch/)
+  assert.throws(()=>checkRoleLayout(before,current),/layout mismatch/)
+  for(const change of [{Houses:shared.Farms},{NpcBoard:shared.RoundPolicy},{HouseVault:before.HouseVault},
+    {OfficialStore:shared.CharacterVault},{ItemVault:'0x'+'00'.repeat(20)}]){
+    assert.throws(()=>physicalRoles({...shared,...change}))
+  }
+})
 
 test('deployment speed, budget and transaction order use the same rules in both kits', () => {
   assert.equal(roundSpeed(),10)
@@ -371,6 +391,17 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   const abi = json(join(directory('local',releaseTag,root).dir,'abi.json'))
   const at = name => new Contract(a[name],abi[name],buyer)
   assert.equal(Object.keys(a).length,37)
+  assert.equal(checkRoleLayout(a,abi).length,30)
+  assert.equal(new Set(Object.values(a)).size,30)
+  for(const name of ['HouseVault','FarmVault','PetVault','ItemVault'])assert.equal(a[name],a.CharacterVault)
+  assert.equal(a.MintController,a.TriggerRegistry)
+  assert.equal(a.Seed,a.GenesisPlan)
+  assert.equal(a.Marketplace,a.RoundPolicy)
+  assert.notEqual(a.NpcBoard,a.Marketplace)
+  assert.equal(await at('Seed').plan(),a.Seed)
+  assert.equal(await at('Marketplace').launchPolicy(),a.Marketplace)
+  assert.equal(await at('MintController').triggers(),a.MintController)
+  assert.equal(await at('TriggerRegistry').controller(),a.MintController)
   assert.equal(await at('FarmBalance').home(),a.Homestead)
   assert.equal(await at('Homestead').balanceRules(),a.FarmBalance)
   await assert.rejects(prepare(provider,'sepolia',releaseTag,root), /local Anvil/)
@@ -1198,7 +1229,8 @@ test('Ver. 004 RC4 refuses RC1, RC2, RC3 and all Ver. 003 signing and recovery p
 })
 
 test('Ver. 004 RC4 checks inventory burning, live balance, revision guards, pen snapshots and disposal before signing',()=>{
-  const abi=methods=>new Interface(methods).fragments
+  // Use compiler-style tuple[] outputs. Ethers omits the default mutability.
+  const abi=methods=>JSON.parse(new Interface(methods).formatJson()).map(f=>({stateMutability:'nonpayable',...f}))
   const quote='function disposalFee(uint8) view returns (uint256)'
   const clear='function clearDeadAnimalAt(uint8,uint8,uint256)'
   const crop='(uint32,uint16,uint16,uint8,uint8,uint8,uint8)'
@@ -1223,6 +1255,11 @@ test('Ver. 004 RC4 checks inventory burning, live balance, revision guards, pen 
     Homestead:abi(['function balanceRules() view returns(address)','function buyAtPrice(uint256,uint256,uint256)',
       'function equipStarter(address,uint8,uint256)']),
     Habitat:abi(['function petRevision() view returns(uint64)',
+      'function individual(uint256) view returns(uint64,uint64,uint16,bool)',
+      'function petOdds() view returns(uint256)','function petTuning() view returns(uint48)',
+      'function setPetTuning(uint256,uint48,uint64)',
+      'function equipLimit() view returns(uint8)','function setEquipLimit(uint8,uint64)',
+      'function setEquipped(uint256,bool)','function equipped(address) view returns((uint256,uint32,uint64)[])',
       'function spawnRule(uint8) view returns((uint32,uint8,uint16,uint16,uint8,uint8,uint8,uint16,uint8,bool))',
       'function setSpawnRule(uint8,(uint32,uint8,uint16,uint16,uint8,uint8,uint8,uint16,uint8,bool),uint64)',
       'function repairPrice() view returns(uint256)',
@@ -1244,6 +1281,7 @@ test('Ver. 004 RC4 checks inventory burning, live balance, revision guards, pen 
       'function setDurability(uint256,uint32,uint64)','function setMaterialCost(uint256,uint16,uint64)']),
     Farm:abi(['function safeTransferFrom(address,address,uint256,uint256,bytes)']),
     FarmBalance:abi(['function initialize(address,address)',
+      'function setPalette(uint8,uint112,uint168,uint64)','function paletteAt(uint8,uint64) view returns(uint112,uint168)',
       'function onERC1155Received(address,address,uint256,uint256,bytes) returns(bytes4)',
       'function home() view returns (address)','function balanceRevision() view returns(uint64)',
       'function weatherRevision() view returns(uint64)',

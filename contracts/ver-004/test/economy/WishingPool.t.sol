@@ -174,9 +174,10 @@ contract WishingPoolTest is EconomyFixture {
         vm.stopPrank();
         shop.setPrice(CHARACTER, 1, 0, 50 ether, 1 ether, false, 0, 0);
         shop.setPrice(CHARACTER, 1, 1, 80 ether, 1 ether, false, 0, 0);
-        // Count every ERC-1155 unit in each recipe vault, regardless of the
-        // issuing collection or whether official buybacks are enabled.
+        // Five logical routes, one physical vault. Deposits must not multiply
+        // by the number of role names, even with buybacks disabled.
         for (uint8 i; i < 4; ++i) {
+            assert(ctrl.vault(Traits.Category(i)) == ctrl.vault(ITEM));
             _grantStock(items, address(ctrl.vault(Traits.Category(i))), 4000, 2);
         }
         _grantStock(items, address(ctrl.vault(ITEM)), 4000, 2);

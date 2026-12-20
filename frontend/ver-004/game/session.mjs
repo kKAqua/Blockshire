@@ -76,11 +76,13 @@ async function verify(provider, m, c, abi, report) {
     GenesisCharacters:'issuer reader',MockUSDC:'symbol',MockUSDT:'symbol',
     Habitat:'wildlife registry',CharacterVault:'store',HouseVault:'store',FarmVault:'store',PetVault:'store',ItemVault:'store',
   }
-  const queries=[]
+  const uniqueQueries=new Map()
   function add(target,name,...args){
     const contract=c[target]
-    if(contract.interface.hasFunction(name))
-      queries.push({to:m.addresses[target],data:contract.interface.encodeFunctionData(name,args)})
+    if(contract.interface.hasFunction(name)){
+      const tx={to:m.addresses[target],data:contract.interface.encodeFunctionData(name,args)}
+      uniqueQueries.set(key(tx),tx)
+    }
   }
   for(const [target,names] of Object.entries(getters))for(const name of names.split(' '))add(target,name)
   add('AttributeRegistry','edition',9,1)
@@ -93,6 +95,7 @@ async function verify(provider, m, c, abi, report) {
     add(name,'supportsInterface',name==='Farm'||name==='Items'?'0xd9b67a26':'0x80ac58cd')
   // A wallet may disallow constructor simulations. In that case the very
   // same getters are fetched directly at the same height, never skipped.
+  const queries=[...uniqueQueries.values()]
   let grouping=true
   for(let i=0;i<queries.length;i+=36){
     const group=queries.slice(i,i+36)
@@ -108,7 +111,7 @@ async function verify(provider, m, c, abi, report) {
     group.forEach((tx,index)=>calls.set(key(tx),results[index]))
     report('Checking contracts… '+Math.floor(55*calls.size/queries.length)+'%')
   }
-  const addresses=Object.values(m.addresses)
+  const addresses=[...new Set(Object.values(m.addresses).map(address=>address.toLowerCase()))]
   await Promise.all(addresses.map(async addr=>{
     codes.set(addr.toLowerCase(),await provider.getCode(addr,blockTag))
     if(codes.size%4===0)report('Checking contracts… '+(55+Math.floor(40*codes.size/addresses.length))+'%')

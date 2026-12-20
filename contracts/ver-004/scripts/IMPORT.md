@@ -7,7 +7,9 @@ node --test scripts/import-deployment.test.mjs
 node scripts/import-deployment.mjs ~/Downloads/manifest.json ~/Downloads/abi.json
 ```
 
-默认只读。工具会核对 Base Sepolia、10× 初始倍率、37 个地址、18 项回执的顺序和批次、随机数预算、Genesis 配置及发布版构建与 ABI 摘要。可省略 ABI 文件，此时使用匹配发布摘要的本地编译结果。默认接受部署页的两套预设。使用工具箱定制配置时，两次导入命令都加上 `--plan /path/to/reviewed-genesis.json`，指定部署前独立确认的配置。
+[合并版清单](../README.md#合约结构)含 30 个不同地址。五类配方金库共用一个地址，其他三组别名分别对应创世配置、铸造条件和市场时钟。旧版清单保留 37 个不同地址。离线导入仍严格核对指定发布包的摘要，候选版测试摘要不可替代正式发布记录。
+
+默认只读。工具会核对 Base Sepolia、10× 初始倍率、37 个接口名称对应的地址和代码摘要、18 项回执的顺序和批次、随机数预算、Genesis 配置及发布版构建与 ABI 摘要。可省略 ABI 文件，此时使用匹配发布摘要的本地编译结果。默认接受部署页的两套预设。使用工具箱定制配置时，两次导入命令都加上 `--plan /path/to/reviewed-genesis.json`，指定部署前独立确认的配置。
 
 核对本轮家园 `balanceRules()` 对应的 FarmBalance 实例，及 `BalanceFactory.implementation()` 对应的固定实现。实例使用 ERC-1167 代理字节码，两处的运行时代码摘要应分别核对。家园关联、报价、授权和游戏状态均以本轮实例为准。
 

@@ -2,14 +2,14 @@ import { searchable, search, renderRows } from './directory.mjs?v=wish1'
 import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus } from './workspace.mjs?v=tv1'
 import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=pet5'
 import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText } from './world.mjs?v=wish1'
-import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=tv1'
+import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=layout1'
 import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=tv1'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from 'ethers'
 import { imageChange, imageIds } from './image-uri.mjs'
 import { icon } from './icons.mjs'
-import { openRound } from './chain.mjs?v=wish1'
+import { openRound } from './chain.mjs?v=layout1'
 import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from '../scripts/talents.mjs?v=tv1'
-import { genesisInput, releaseTag } from '../scripts/deploy-core.mjs?v=tv1'
+import { genesisInput, releaseTag } from '../scripts/deploy-core.mjs?v=layout1'
 import {
   key as designHash,
   groups,
@@ -23,7 +23,7 @@ import {
   effects,
   races,
   managed,
-  vaults,
+  vaultLabel,
   collections,
   uid,
   identity,
@@ -52,7 +52,7 @@ import {
   burnPlan,
   metadata,
   pathOf,
-} from './model.mjs?v=wish1'
+} from './model.mjs?v=layout1'
 
 const $ = (q) => document.querySelector(q),
   $$ = (q) => Array.from(document.querySelectorAll(q))
@@ -1480,7 +1480,7 @@ function talent(r = null, race = 0, i = 0) {
   F('mode').onchange = update
   update()
 }
-const ingredientAsset = (a) => Object.keys(addresses()).find((k) => ll(addresses()[k]) === ll(a))
+const ingredientAsset = (a) => ['Seed', ...groups].find((k) => ll(addresses()[k]) === ll(a))
 function addIngredient(part) {
   if ($$('.part').length >= 16) throw Error('最多 16 项')
   const name = part ? ingredientAsset(part.asset) : 'Seed'
@@ -2044,15 +2044,15 @@ function setPaused(id) {
 }
 function treasury() {
   const t = s.totals
-  const rows = vaults
-    .map((v, i) => {
+  const rows = s.vaultRoles
+    .map((v) => {
       const items = s.rows.flatMap((r) =>
         Object.entries(r.vaults?.[v] || {})
           .filter(([, n]) => BigInt(n))
           .map(([id, n]) => [r, id, n]),
       )
       return tr([
-        kindNames[managed[i]] + '金库',
+        vaultLabel(s, v),
         fmt(s.vaultBalances[v]),
         items.length,
         btn('vault', '查看与划转', 'mini', v),
@@ -2128,7 +2128,7 @@ function vault(v) {
   )
   const entries = [{ n: s.vaultBalances[v] || '0', id: '0' }, ...items]
   editor(
-    kindNames[managed[vaults.indexOf(v)]] + '配方金库',
+    vaultLabel(s, v),
     notice('SEED 转至 BuybackTreasury，NFT 转至 OfficialStore。目标固定。') +
       label(
         '资产和余额',
@@ -2153,7 +2153,7 @@ function vault(v) {
         [addresses()[token], id, qty],
         '配方金库划转',
         [
-          ['资产', v, r ? '官方库存' : '回购池'],
+          ['资产', vaultLabel(s, v), r ? '官方库存' : '回购池'],
           [token + ' #' + id, '划转数量', r ? qty : units(qty)],
         ],
         { token, key: r?.key },

@@ -21,7 +21,7 @@ import {
   validateNpc,
   pauseModules,
   applyDemo, burnPlan, isProduce,
-  draftPreview,
+  draftPreview, vaultLabel, vaults,
   design,
   initial,
   emptyTerms,
@@ -135,6 +135,63 @@ test('produce retirement uses unlisted units first and preserves cumulative issu
   assert.deepEqual(s.totals, totals)
 })
 
+test('the shared recipe vault handles both NFT and SEED payments without duplicate UI balances', () => {
+  const s = draftPreview(sample())
+  const wheat = s.rows.find(r => r.key === '5-1-4000')
+  assert.deepEqual(s.vaultRoles, ['CharacterVault'])
+  assert.equal(vaultLabel(s,s.vaultRoles[0]), '共享配方金库')
+  const pay = (target, token, id, qty) => applyDemo(s, {
+    method:'forward', target, token, key:wheat.key, args:[ZeroAddress, id, qty],
+  })
+  assert.throws(()=>pay('FarmVault', 'Farm', 4000, 1), /配方金库/)
+  pay('CharacterVault', 'Farm', 4000, 1)
+  pay('CharacterVault', 'Seed', 0, seed(20))
+  assert.deepEqual(wheat.vaults, { CharacterVault: { 4000: '1' } })
+  assert.equal(wheat.inventory[4000], '6')
+  assert.deepEqual(s.vaultBalances, { CharacterVault: seed(80) })
+  assert.equal(s.totals.reserve, seed(160020))
+})
+test('shared custody is attributed once and historical vaults keep their own balances', () => {
+  const address = n => '0x' + n.toString(16).padStart(40, '0')
+  const contracts = { Farm:{ interface:new Interface([
+    'event TransferSingle(address indexed operator,address indexed from,address indexed to,uint256 id,uint256 value)',
+  ]) } }
+  for (const shared of [true, false]) {
+    const s = initial(sample())
+    const addresses = { Farm:address(1) }
+    for (const [i,v] of [...vaults].reverse().entries()) addresses[v] = address(shared ? 2 : 2+i)
+    const move = (to, n) => ({ address:addresses.Farm, ...contracts.Farm.interface.encodeEventLog(
+      'TransferSingle',[address(20), ZeroAddress, to, 4000, n]) })
+    indexEvents(s,[move(addresses.ItemVault, 3), move(addresses.FarmVault, 2)],contracts,addresses)
+    const wheat = s.rows.find(r => r.key === '5-1-4000')
+    assert.equal(wheat.supply,'5')
+    assert.deepEqual(s.vaultRoles, shared ? ['CharacterVault'] : vaults)
+    assert.deepEqual(wheat.vaults, shared ? { CharacterVault: {4000:'5'} } :
+      { ItemVault:{4000:'3'}, FarmVault:{4000:'2'} })
+    if (!shared) assert.equal(vaultLabel(s,'FarmVault'), '农场配方金库')
+  }
+})
+test('merged ABI event topics preserve audit roles without duplicating the log', () => {
+  const s = initial(sample())
+  const market='0x'+'1'.repeat(40), seed='0x'+'2'.repeat(40)
+  const policy = 'event SpeedChanged(uint64 indexed revision,uint8 previous,uint8 speed,uint256 tick)'
+  const plan = 'event Finalized(bytes32 indexed digest)'
+  const contracts = {
+    RoundPolicy:{interface:new Interface([policy])},
+    Marketplace:{interface:new Interface([policy,'event FeeChanged(uint64 indexed revision,uint256 bps)'])},
+    GenesisPlan:{interface:new Interface([plan])},
+    Seed:{interface:new Interface([plan])},
+  }
+  const addresses = { GenesisPlan:seed, RoundPolicy:market, Marketplace:market, Seed:seed }
+  const log = (name,event,...args) => ({ address:addresses[name],
+    ...contracts[name].interface.encodeEventLog(event,args) })
+  indexEvents(s,[
+    log('Seed','Finalized','0x'+'1'.repeat(64)),
+    log('Marketplace','FeeChanged',1,200),
+    log('Marketplace','SpeedChanged',2,10,1,900),
+  ],contracts,addresses)
+  assert.deepEqual(s.history.map(x=>x.contract), ['RoundPolicy','Marketplace','GenesisPlan'])
+})
 test('official stock events count a repurchase, resale and burn exactly once', () => {
   const s = initial(sample())
   const farm = '0x'+'1'.repeat(40), store = '0x'+'2'.repeat(40), player = '0x'+'3'.repeat(40)
@@ -240,6 +297,9 @@ test(
     who = admin.address
     const x = await openRound(wallet, data, m, who)
     t.after(() => x.close())
+    assert.deepEqual(x.state.vaultRoles,['CharacterVault'])
+    assert.deepEqual(Object.keys(x.state.vaultBalances),x.state.vaultRoles)
+    await assert.rejects(x.prepare({target:'ItemVault',method:'forward',args:[]}), /配方金库/)
     assert.deepEqual(x.state.plan, genesis)
     const at = { blockTag: x.state.block }
     const tick = await x.contracts.Homestead.gameTick(at)

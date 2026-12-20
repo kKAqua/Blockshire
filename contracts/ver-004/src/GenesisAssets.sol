@@ -41,13 +41,16 @@ interface IRewardRates {
     function starterGrant() external view returns (uint256);
 }
 
-contract Seed is ERC20, Tavern {
-    GenesisPlan public immutable plan;
+/// @dev GenesisPlan has no minting authority. Its existing owner and one-way
+/// finalization checks apply to the same per-round state as the SEED token.
+contract Seed is ERC20, Tavern, GenesisPlan {
     error NotIssuer();
     uint256 public constant STARTER_GRANT = 1_000 ether;
 
-    constructor(address game) ERC20("Blockshire Seed", "SEED") Tavern(game) {
-        plan = new GenesisPlan(game);
+    constructor(address round) ERC20("Blockshire Seed", "SEED") Tavern(round) GenesisPlan(round) {}
+
+    function plan() external view returns (GenesisPlan) {
+        return this;
     }
 
     /// Only the once-only Genesis.configureRound path can capitalize the pool.

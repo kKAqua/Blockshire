@@ -1,5 +1,7 @@
 // A shared record is only a candidate. Every connection still goes through
 // network, verifyLive, the Genesis receipt and the caller's own ABI.
+import { physicalRoles } from '../scripts/deploy-core.mjs?v=layout1'
+
 export const roundKey = 'blockshire:ver-004-rc4:completed:v1'
 const workspace = 'blockshire:qa002:toolbox:v1'
 const contracts = ('FarmBalance TalentLogic GenesisPlan TalentBook MintController OfficialStore BuybackTreasury TriggerRegistry ' +
@@ -54,7 +56,14 @@ export function publicRound(m) {
     addresses[name] = m.addresses[name]
     codeHashes[name] = m.codeHashes[name]
   }
-  expect(new Set(Object.values(addresses).map(x => x.toLowerCase())).size === contracts.length)
+  physicalRoles(addresses)
+  const hashes = new Map()
+  for (const name of contracts) {
+    const key = addresses[name].toLowerCase()
+    const digest = codeHashes[name].toLowerCase()
+    expect(!hashes.has(key) || hashes.get(key) === digest)
+    hashes.set(key, digest)
+  }
   const order = local ? ['Wrapper', ...steps] : steps
   expect(Array.isArray(m.receipts) && m.receipts.length === order.length)
   const receipts = order.map((action,i) => {

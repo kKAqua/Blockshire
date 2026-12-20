@@ -296,6 +296,47 @@ export const files = {
   Farm:'GenesisAssets', Items:'GenesisAssets', Treasury: 'Admission', MockUSDC: 'TestDollar', MockUSDT: 'TestDollar'
 }
 export function check(ok, message) { if (!ok) throw Error(message) }
+
+// A manifest names ABI roles. Only the groups below can share an endpoint.
+// Keep their primary ABI independent of object insertion order (e.g. log scans).
+const sharedRoles = [
+  {names:['Seed', 'GenesisPlan'], marker:'prepare'},
+  {names:['Marketplace', 'RoundPolicy'], marker:'setSpeed'},
+  {names:['MintController', 'TriggerRegistry'], marker:'passes'},
+  {names:[...vaults, 'ItemVault'], source:'MintController', marker:'passes'},
+]
+export function physicalRoles(addresses) {
+  const owners = new Map()
+  for (const [name, address] of Object.entries(addresses)) {
+    check(typeof address === 'string' && /^0x[0-9a-f]{40}$/i.test(address) &&
+      address.toLowerCase() !== ZeroAddress, 'Invalid contract address for ' + name)
+    const key = address.toLowerCase()
+    if (!owners.has(key)) owners.set(key, [])
+    owners.get(key).push(name)
+  }
+  return [...owners.values()].map(names => {
+    if (names.length === 1) return names[0]
+    const group = sharedRoles.find(g => g.names.length === names.length && g.names.every(n => names.includes(n)))
+    check(group, 'Unexpected shared contract address for ' + names.join(', '))
+    return group.names[0]
+  })
+}
+
+// An older round must retain its own layout and ABI. Never let a new artifact
+// silently substitute a legacy role or a partly consolidated set of vaults.
+export function checkRoleLayout(addresses, abis) {
+  const roles = physicalRoles(addresses)
+  for (const {names:[first, ...others], source=first, marker} of sharedRoles) {
+    if (!abis[source]) continue
+    const merged = abis[source].some(e => e.type === 'function' && e.name === marker)
+    for (const other of others) {
+      check(addresses[first] && addresses[other] &&
+        (addresses[first].toLowerCase() === addresses[other].toLowerCase()) === merged,
+        'Deployment layout mismatch for ' + other)
+    }
+  }
+  return roles
+}
 export async function network(provider, profile) {
   const chain = Number(await provider.send('eth_chainId', []))
   check(chain === chains[profile], 'Wrong chain for ' + profile)
@@ -364,8 +405,12 @@ async function codeHashes(provider, addresses, legacy = false, prior = false, ta
     keys.push('FarmItems')
   }
   const names = legacy ? [...keys.filter(n => n !== 'Houses' && n !== 'Farms'), 'GenesisProperties'] : keys
+  const fetched = new Map()
   for (const name of [...names, 'Wrapper']) {
-    const code = await provider.getCode(addresses[name])
+    const address = addresses[name]
+    const key = address.toLowerCase()
+    if (!fetched.has(key)) fetched.set(key, await provider.getCode(address))
+    const code = fetched.get(key)
     check(code !== '0x', 'No deployed code for ' + name)
     if(tag===releaseTag && name==='OfficialStore') checkStoreRuntime(code)
     if(tag===releaseTag && name==='FarmBalance') await verifyBalanceBinding(provider,addresses,code)
@@ -385,6 +430,12 @@ export async function verifyLive(provider, profile, m, abis) {
   check(!legacy || prior,'Inconsistent collection layout')
   const managed=abis.AttributeRegistry?.some(e=>e.name==='bindEconomy')
   check(!!managed===!!a.MintController,'Missing or unexpected economy')
+  if (managed) checkRoleLayout(a, abis)
+  // Check a shared endpoint before calling it through either ABI.
+  const hashes = await codeHashes(provider, a, legacy, prior, m.tag)
+  for (const [name, digest] of Object.entries(hashes)) {
+    check(digest === m.codeHashes[name], 'Runtime code changed at ' + name)
+  }
   const configured=abis.Genesis.some(e=>e.type==='function' && e.name==='configureRound')
   check(['RoundFactory','WorkshopFactory','RoundPolicy','NpcBoard'].every(name=>
     configured===!!a[name] && configured===!!abis[name]) && configured===Object.hasOwn(m,'speed'),
@@ -473,7 +524,6 @@ export async function verifyLive(provider, profile, m, abis) {
       check(goods===a.Farm && tools===a.Items,'Engine inventories mismatch')
     }
   }
-  const hashes = await codeHashes(provider, a, legacy, prior, m.tag)
   if (!legacy) {
     const collections = ['GenesisCharacters', 'Houses', 'Farms', 'Wildlife', ...(split?['Farm','Items']:['FarmItems'])]
     check(new Set(collections.map(name => a[name].toLowerCase())).size === collections.length, 'Collections must be distinct')
@@ -482,9 +532,6 @@ export async function verifyLive(provider, profile, m, abis) {
       const standard = ['GenesisCharacters', 'Wildlife'].includes(name) ? '0x80ac58cd' : '0xd9b67a26'
       check(await contract(name).supportsInterface(standard), 'Unexpected token standard for ' + name)
     }
-  }
-  for (const [name, digest] of Object.entries(hashes)) {
-    check(digest === m.codeHashes[name], 'Runtime code changed at ' + name)
   }
   if(configured && abis.RoundFactory.some(e=>e.name==='mockUSDC')) {
     const expected={}
