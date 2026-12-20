@@ -12,6 +12,7 @@ import {Genesis} from "./Genesis.sol";
 import {Homestead} from "./Homestead.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
 import {OfficialStore} from "./OfficialStore.sol";
+import {Habitat} from "./Wildlife.sol";
 import {Traits} from "./Traits.sol";
 
 interface IWishVaults {
@@ -42,6 +43,12 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
     IERC20 public immutable seed;
     uint256 public constant MONTH = 30 * 900;
     uint256 public constant TIMEOUT = 1800;
+
+    struct Discard {
+        address asset;
+        uint256 id;
+        uint256 units;
+    }
 
     struct Lot {
         address asset;
@@ -99,6 +106,8 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
     error Unauthorized();
     error NotReady();
     error MonthlyLimit();
+    error InvalidDiscard();
+    error EquippedPet();
 
     event Requested(uint256 indexed id, address indexed player, uint8 amount);
     event Awarded(uint256 indexed id, address indexed asset, uint256 indexed tokenId);
@@ -106,6 +115,7 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
     event Refunded(uint256 indexed id, address indexed player);
     event Cancelled(uint256 indexed id, address indexed player);
     event SnapshotReady(uint256 indexed id, uint256 entries, uint256 deadline);
+    event Discarded(address indexed player, address indexed asset, uint256 indexed id, uint256 units);
 
     constructor(Genesis g) {
         game = g;
@@ -208,6 +218,43 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         bool unique = asset == address(home.characters()) || asset == address(home.wildlife());
         uint256 held = _held(Range(asset, 0, 0, unique), token, _holders());
         if (held - assigned[asset][token] + awards[asset][token] < units + floor.units) revert InvalidStock();
+    }
+
+    /// @notice Deposit wallet assets as unlisted treasury stock without payment,
+    /// minting, retirement or a wish. Sort by numeric collection address, then
+    /// token ID, so each selection has only one quantity and validation is linear.
+    function discard(Discard[] calldata entries) external nonReentrant {
+        game.checkOpen(4);
+        if (game.wishingPool() != address(this) || !game.active(msg.sender)) revert Ineligible();
+        if (entries.length == 0) revert InvalidDiscard();
+        address pets = address(home.wildlife());
+        address goods = address(home.farmGoods());
+        address items = address(home.items());
+        Habitat.Held[] memory team;
+        for (uint256 i; i < entries.length; ++i) {
+            Discard calldata row = entries[i];
+            if (row.units == 0) revert InvalidDiscard();
+            if (i != 0) {
+                Discard calldata prev = entries[i - 1];
+                if (row.asset < prev.asset || (row.asset == prev.asset && row.id <= prev.id)) revert InvalidDiscard();
+            }
+            if (row.asset == pets) {
+                if (row.units != 1) revert InvalidDiscard();
+                if (i == 0 || entries[i - 1].asset != pets) {
+                    team = Habitat(home.wildlife().habitat()).equipped(msg.sender);
+                }
+                for (uint256 j; j < team.length; ++j) {
+                    if (team[j].id == row.id) revert EquippedPet();
+                }
+                IERC721(pets).safeTransferFrom(msg.sender, address(store), row.id);
+            } else {
+                // Positive holdings can only come from the bound inventories'
+                // registered issuance paths. Their transfer hooks preserve tool wear.
+                if (row.asset != goods && row.asset != items) revert InvalidDiscard();
+                IERC1155(row.asset).safeTransferFrom(msg.sender, address(store), row.id, row.units, "");
+            }
+            emit Discarded(msg.sender, row.asset, row.id, row.units);
+        }
     }
 
     function wish(uint8 amount) external nonReentrant returns (uint256 id) {

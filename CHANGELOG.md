@@ -73,4 +73,6 @@
 - **[Pet Studio](https://github.com/kKAqua/Blockshire/commit/77aa51912f40284d200cc6d7eb8487ea841bf832)**　15 种宠物均支持四向预览，背景统一为 Punk Blue。两种龙与三种鸟在移动时展翅飞行，停下后落回原姿态。[飞行动画调整后](https://github.com/kKAqua/Blockshire/commit/1c54b42e8d80d48eff1c83eca48ebefe2a2bfbd0)仍保留大幅扇翼，主体大小接近待机状态。
 - **[许愿额度与官方定价](docs/ver-004/README.md#官方估值)**　激活超过一个游戏月后，默认每钱包每月可许愿 1 次，全服每月最多发放 13 件。三档共用额度，空池不扣款。官方备货遵守发行上限，许愿只转出已有库存。补齐 95 款创世 NFT 的默认售价，Dashboard 可调整限额并同步到 Editor 试算。
 
+- **[清晨与黄昏](frontend/ver-004/README.md#清晨与黄昏)**　2026-12-21，广场、农牧场、室内和参观场景随游戏时间渐变，灯光与萤火虫跟随天色。练习时可从时间面板快进至日出或日落前。
+
 [农牧与商店规则](docs/ver-004/README.md) · [宠物与秘境](docs/ver-004/BALANCE.zh-CN.md) · [广场试玩](frontend/ver-004/README.md) · [许愿池合约](contracts/ver-004/README.md) · [工具箱](tools/README.md)

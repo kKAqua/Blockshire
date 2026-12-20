@@ -39,6 +39,25 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
         assert.ok(luma(b)>luma(675)+3&&luma(b)<luma(225)-3,route+' no twilight at '+b)
       }
     }
+    const game=p.frameLocator('#play iframe'), scene=game.frameLocator('#world iframe')
+    const map=game.locator('button[data-open=map]')
+    for(const place of ['ranch','tavern','market']){
+      await map.click()
+      await game.locator('.atlas-pin[data-place='+place+']').click()
+      await scene.locator('#cover[hidden]').waitFor({state:'attached'})
+      await scene.locator('canvas#world').screenshot()
+      console.log('Visit',place,await game.locator('#world iframe').getAttribute('title'))
+    }
+    await game.locator('#clock').click()
+    await game.locator('#panel').getByText('Skip to dusk',{exact:false}).click()
+    await game.locator('#clock').filter({hasText:'16:00'}).waitFor()
+    await game.locator('#dismiss').click()
+    await p.waitForTimeout(2300)
+    await game.locator('#clock').click()
+    await game.locator('#panel').getByText('Skip to dawn',{exact:false}).click()
+    await game.locator('#clock').filter({hasText:'04:00'}).waitFor()
+    await game.locator('#dismiss').click()
+    console.log('Verified both practice time jumps')
     assert.deepEqual(errors,[])
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

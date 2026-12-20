@@ -60,16 +60,17 @@ test('ticking does not reload the scene. Only the day tick and cadence enter the
   const dom={document:{createElement:()=>({style:{},setAttribute(){},remove(){},
     contentWindow:{focus(){},postMessage:msg=>log.push(msg)},addEventListener:(k,v)=>handlers[k]=v})},
     addEventListener:(k,v)=>handlers[k]=v,removeEventListener(){}}
+  let world
+  t.after(()=>world?.destroy())
   for(const [k,v] of Object.entries(dom)){
     const old=globalThis[k]
     globalThis[k]=v
     t.after(()=>{if(old===undefined)delete globalThis[k];else globalThis[k]=old})
   }
   let frame
-  const world=mountWorld({replaceChildren:f=>{frame=f}},
+  world=mountWorld({replaceChildren:f=>{frame=f}},
     {project:{scenes:[{id:'farm-0-0',kind:'farm'}]},cast:[{}],hero:0,region:0,house:0,
       plaza:{syncLight:s=>sync.push(s),leave(){},destroy(){}},dayBlock:899,night:true,lightStep:400},()=>{})
-  t.after(()=>world.destroy())
   handlers.load()
   assert.equal(log[0].dayBlock,899)
   world.update({dayBlock:0,night:false})

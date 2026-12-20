@@ -2,6 +2,14 @@
 
 [遭遇条件](../../docs/ver-004/BALANCE.zh-CN.md) · [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) · [独立练习](https://kkaqua.github.io/Blockshire/ver-004/play/)
 
+## 清晨与黄昏
+
+[广场日出](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&lightTick=825) · [广场日落](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&lightTick=375) · [平原黄昏](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&trail=0&lightTick=375)
+
+清晨 04:00–08:00，蓝紫色的夜光转成偏金的晨光。黄昏 16:00–20:00，夕阳从另一侧照进来，窗灯和许愿池渐亮。雨雪天的日光更柔和。广场、三种农场及其秘境入口、牧场、房间与酒馆使用同一时钟。参观期间沿用访客当前的游戏时间。
+
+试玩每段持续约 30 秒。打开 **Time & rain**，选择 **Skip to dawn** 或 **Skip to dusk**，关闭面板继续。快进会一并推进作物生长、缺水和动物饥饿。上方链接仅为新练习指定起始刻度。钱包游戏按链上日历渲染。昼夜条件仍以 06:00 和 18:00 为界，照明变化不影响合约判定。
+
 ## 广场
 
 [直接进入 Editor 广场](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1) · [玩家练习版](https://kkaqua.github.io/Blockshire/ver-004/play/?plaza=1) · [合约与结算](../../contracts/ver-004/README.md) · [多人连接](../../tools/plaza-relay/README.md)
