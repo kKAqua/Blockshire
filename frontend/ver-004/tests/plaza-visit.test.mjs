@@ -5,13 +5,13 @@ import {runInNewContext} from 'node:vm'
 import {sharedProfile,visitOptions,releaseStatue} from '../game/plaza.mjs'
 import {mountWorld} from '../game/world/index.mjs'
 
-test('plaza walk graph goes around the fountain to all six old endpoints',()=>{
+test('plaza walk graph goes around the fountain to the market, smithy, bin, stalls and exits',()=>{
   const js=readFileSync(new URL('../game/world/runtime.js',import.meta.url),'utf8')
   const start=js.indexOf('const streets=(()=>')
   const nav=runInNewContext(js.slice(start,js.indexOf('})();',start)+5)+';streets')
   assert.equal(nav.can(1156,680),false)
   assert.equal(nav.can(1156,890),true)
-  for(const [x,y] of [[212,512],[487,1043],[1668,633],[1607,383],[1684,1294],[1492,359],[2190,484],[1156,402]]){
+  for(const [x,y] of [[212,512],[487,1043],[1660,830],[2045,441],[1505,770],[244,901],[672,1154],[1684,1294],[1492,359],[2190,484],[1156,402]]){
     const path=nav.route(1156,872,x,y)
     assert.ok(path.length,'missing route '+x+' '+y)
     assert.ok(Math.hypot(path.at(-1)[0]-x,path.at(-1)[1]-y)<24)

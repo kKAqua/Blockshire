@@ -35,7 +35,7 @@ globalThis.enterWorkshop=function({canvas,BS,smithId,people,drawGenesis,routePla
   function hit([x,y]){
     if((Math.abs(x-vendor.x)<37&&y>vendor.y-102&&y<=vendor.y)||
       (x>=490&&x<=774&&y>=320&&y<=424))return 'smith'
-    if(x>=502&&x<=650&&y>=632&&y<=712)return 'exit'
+    if(x>=502&&x<=650&&y>=622&&y<=722)return 'exit'
     return ''
   }
   function walk(pos){
@@ -120,6 +120,7 @@ globalThis.enterWorkshop=function({canvas,BS,smithId,people,drawGenesis,routePla
     const sx=canvas.width/vw,sy=canvas.height/vh
     c.setTransform(sx,0,0,sy,-view.x*sx,-view.y*sy)
     c.imageSmoothingEnabled=false
+    const id=!path.length&&stick.hidden&&nearby()
     room.draw(c,time,()=>{
       if(!pending&&path.length){
         const [x,y]=path.at(-1)
@@ -132,6 +133,7 @@ globalThis.enterWorkshop=function({canvas,BS,smithId,people,drawGenesis,routePla
       }
     },()=>{
       drawGenesis(c,people,smithId,vendor,time,2,reduced)
+      if(id==='smith')return
       const x=vendor.x,y=vendor.y-94
       c.fillStyle='#372236';c.fillRect(x-14,y,28,17);c.fillRect(x-4,y+17,6,4)
       c.fillStyle='#ffedbf';c.fillRect(x-12,y+2,24,13);c.fillRect(x-2,y+15,3,4)
@@ -139,10 +141,15 @@ globalThis.enterWorkshop=function({canvas,BS,smithId,people,drawGenesis,routePla
     },reduced,actor.y,actor.x)
     shade?.(c,width,height)
     BS.world({...view,actor,baseScale:2},c)
-    const id=!path.length&&stick.hidden&&nearby()
     near.hidden=!id
     if(id){
-      document.body.classList.toggle('south',(actor.y-view.y)*z>h-116)
+      // The red carpet and threshold must remain tappable after closing the shop.
+      const focus=id==='smith'?vendor:actor
+      const x=clamp((focus.x-view.x)*z,Math.min(92,w/2),Math.max(w-92,w/2))
+      const y=clamp((focus.y-94-view.y)*z-42,Math.min(114,h*.26),h-126)
+      near.style.left=Math.round(x)+'px'
+      near.style.top=Math.round(y)+'px'
+      near.style.bottom='auto'
       const caption=(fine?'E · ':'')+label(id)
       if(talk.textContent!==caption)talk.textContent=caption
     }
