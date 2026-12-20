@@ -214,7 +214,11 @@ async function publicPractice(browser,r){
    const visit=page.frameLocator('#scout-visit iframe')
    await visit.locator('#farm').waitFor()
    await page.waitForTimeout(1600)
-   await visit.locator('#scoutStatus').filter({hasText:'Scout complete'}).waitFor()
+   // The compact HUD hides the redundant caption. The scene and live controls
+   // must be visible on phones too, and the trip must have finished loading.
+   await visit.locator('#scoutStatus[data-ready="true"]').filter({hasText:'Scout complete'}).waitFor({state:'attached'})
+   await visit.locator('#world').waitFor({state:'visible'})
+   await visit.locator('#act').waitFor({state:'visible'})
    await visit.locator('#farm').click()
    await page.locator('#scout-visit').waitFor({state:'detached'})
    assert.equal(await page.locator('#money').textContent(),'900 SEED')
