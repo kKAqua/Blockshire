@@ -165,7 +165,7 @@
     renderBar()
   }
   const artwork = assets.has('Wildlife/1/1') && typeof Image==='function'
-    ? import(url('pet-release.mjs?v=flight1')).then(m=>m.install(assets,selected))
+    ? import(url('pet-release.mjs?v=studio5')).then(m=>m.install(assets,selected,tool))
       .catch(e=>console.warn('Pet artwork unavailable. Using the original catalog.',e))
     : Promise.resolve()
   const ready = Promise.all([start(),artwork]).then(()=>{renderBar()})

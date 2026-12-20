@@ -3,8 +3,8 @@
 import {study} from './pet-motion.mjs?v=flight1'
 import {layer,render,size} from './studio/house-model.mjs'
 
-export async function portrait(item){
-  const motion=study(item.id)
+export async function portrait(item,generate=study){
+  const motion=generate(item.id)
   const composition={version:1,size,background:'#3c5776',motion:'genesis-01',
     layers:[{...layer('source','Pet portrait'),zoom:82}]}
   const source=new Image()
@@ -19,13 +19,16 @@ export async function portrait(item){
       studio:{version:1,revision:item.revision,width:size,height:size}}}
 }
 
-export async function install(assets,selected){
+export async function install(assets,selected,tool){
+  // A Studio study must not silently replace the live game's movement clips.
+  const preview=tool==='studio'&&(selected?.startsWith('Wildlife/')||new URLSearchParams(location.search).get('studio')==='pet')
+  const generate=preview?(await import('./pet-flight.mjs?v=5')).study:study
   const pending=[...assets.values()].filter(a=>a.collection==='Wildlife'&&a.generation===1&&
     a.id>=1&&a.id<=15&&a.revision===1&&!a.composition)
   pending.sort((a,b)=>Number(b.key===selected)-Number(a.key===selected))
   // Yield to the browser between species. Swap the baseline as a unit, leaving
   // each user's IndexedDB overrides, personal revisions and saved scenes intact.
   const finals=[]
-  for(const item of pending)finals.push(await portrait(item))
+  for(const item of pending)finals.push(await portrait(item,generate))
   for(const item of finals)assets.set(item.key,item)
 }
