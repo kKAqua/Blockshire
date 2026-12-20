@@ -195,8 +195,8 @@
     bush(back,1192,305,.55,berry)
 
     // Broken intervals between crowns allow brief glimpses of the path.
-    row(393,869,.96,71,28,front)
-    row(450,848,1.06,81,38,front)
+    row(393,903,.96,71,28,front)
+    row(450,879,1.06,81,38,front)
     row(521,809,.98,75,41,front)
     for(let x=860;x<1540;x+=47+random()*41){
       bush(front,x,419+random()*44,.64+random()*.61)

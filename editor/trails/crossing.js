@@ -32,10 +32,10 @@
     if(!ready||s.ranch||s.indoor||!s.actor)return
     const {x,y:v}=p
     if(!atGate(s)){
-      if(x>628&&x<=798&&v>=267&&v<=354)return hit(s)
+      if((x>628&&x<=798&&v>=288&&v<=354)||(Math.abs(x-670)<24&&v>=242&&v<289))return hit(s)
     }else{
       const a=guide(s)
-      if((s.region===1?x>=1141&&x<=1268:x>=1139&&x<=1208)&&v>a.y-87&&v<a.y+32)return hit(s)
+      if((s.region===1?x>=1141&&x<=1268:x>=1139&&x<=1208)&&v>a.y-98&&v<a.y+32)return hit(s)
     }
   }
   function use(s,g){
@@ -114,7 +114,7 @@
       }
       c.restore()
     }
-    if(ready&&!s.editing&&(coast||!fixed||a.x>1055))sign(c,coast?1199:fixed?1170:670,coast?252:fixed?y(1170)-46:274,t,!fixed,!!near(s))
+    if(ready&&!s.editing&&(coast||!fixed||a.x>1055))sign(c,coast?1162:fixed?1187:670,coast?261:fixed?y(1170)-51:274,t,!fixed,!!near(s))
   }
   window.Crossing={get fixed(){return fixed},free,paint,pick,near,use,guide,y}
 })()

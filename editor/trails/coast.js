@@ -101,11 +101,11 @@ function headland(c,img,top){
 }
 function island(c,img){
   c.save()
-  c.translate(1281,179)
+  c.translate(1120,207);c.scale(.71,.71)
   const r=rng(787)
   const shoal=c.createRadialGradient(0,0,3,0,0,122)
   shoal.addColorStop(0,'#d9fabe');shoal.addColorStop(.4,'#47e4cebd');shoal.addColorStop(1,'#39ccda00')
-  oval(c,0,0,122,34,shoal)
+  c.save();c.scale(1,.32);oval(c,0,0,122,122,shoal);c.restore()
   for(let j=0;j<4;j++){
     const p=[]
     for(let i=0;i<73;i++){
@@ -365,7 +365,7 @@ function back(c,img,t=0,fixed=false){
   sea(c)
   for(const [x,y,p,w] of glitter){
     const a=sin(t*2.7+p+x)*.55+.34
-    if(a<.18||abs(x-1281)<65&&abs(y-157)<27)continue
+    if(a<.18||abs(x-1120)<65&&abs(y-188)<27)continue
     const u=x-3*sin(t+p),v=y+cos(t+p)
     c.globalAlpha=a*.75
     stroke(c,'#d5fff5',.75,[u,v],[u+w,v-.7])
@@ -374,7 +374,7 @@ function back(c,img,t=0,fixed=false){
   for(const [x,y,p,w] of whitecaps){
     const f=(.16*t+p)%1
     const power=sin(PI*f)**2
-    if(power<.075||abs(x-1281)<100&&abs(y-154)<45)continue
+    if(power<.075||abs(x-1120)<100&&abs(y-188)<45)continue
     for(let i=0;i<w;i+=1.5){
       const u=x-45*f+i,v=y+f*12-i*.29+sin(i*.31-t)*1.1+sin(t*1.65+i*.14)*1.65
       const a=cos(i*.52+t*2)+sin(i*2.3+t*2.4)
@@ -388,7 +388,7 @@ function back(c,img,t=0,fixed=false){
   c.globalAlpha=.65
   for(let i=0;i<2;i++){
     const phase=t*.36+i*.63
-    const u=1272+cos(phase)*74,v=101+sin(phase)*12+i*7
+    const u=1112+cos(phase)*72,v=148+sin(phase)*10+i*7
     const wing=1.4+sin(t*3.3+i*3.2)*1.8
     stroke(c,'#176689',1.2,[u-5,v-wing],[u-3,v-wing-.6],[u,v],[u+2,v-wing],[u+4,v-wing+.4])
     stroke(c,'#fffee5',.85,[u-5,v-wing-.7],[u-3,v-wing-1.3],[u,v-.6],[u+2,v-wing-.7],[u+4,v-wing-.4])

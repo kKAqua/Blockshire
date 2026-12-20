@@ -8,7 +8,7 @@ async function shot(p,name){
  console.log(lines.join('\n'))
 }
 async function run(browser,r){
- const context=await browser.newContext({viewport:{width:1120,height:742},deviceScaleFactor:1})
+ const context=await browser.newContext(r===4?{viewport:{width:402,height:836},deviceScaleFactor:1,hasTouch:true,isMobile:true}:{viewport:{width:1120,height:742},deviceScaleFactor:1})
  const p=await context.newPage()
  const log=(...v)=>console.log('T'+r,...v)
  const errors=[]
@@ -17,6 +17,23 @@ async function run(browser,r){
  p.on('console',m=>{if(['error','warning'].includes(m.type()))log('console',m.text().slice(0,240))})
  p.on('response',res=>{if(res.status()>=400)log('HTTP',res.status(),res.url().slice(-160))})
  try{
+ if(r===4){
+   await p.goto(home+'?view=play&trail=1')
+   const game=p.frameLocator('#play iframe')
+   await game.locator('button').filter({hasText:'Find the skiff'}).first().tap()
+   const act=game.frameLocator('#world iframe').locator('#talk')
+   await act.filter({hasText:'Repair skiff'}).waitFor({timeout:40000})
+   await shot(p,'mobile')
+   await act.tap()
+   await game.locator('#pay-repair').tap()
+   await act.filter({hasText:'Scout'}).waitFor()
+   await p.waitForTimeout(700);await shot(p,'mobiledone')
+   await act.tap()
+   await p.frameLocator('#encounters iframe').locator('#farm').waitFor()
+   assert.deepEqual(errors,[])
+   log('mobile PASS')
+   return
+ }
  if(r===3){
    await p.goto(home+'?scene=farm-0-0')
    const editor=p.frameLocator('#design iframe')
@@ -28,6 +45,20 @@ async function run(browser,r){
    await shot(p,'design')
    log('preview',await editor.locator('body').evaluate(()=>[window.BS_SCENE?.preview,window.BS_SCENE?.scene.id]))
    assert(await editor.locator('body').evaluate(()=>!!document.querySelector('#host iframe')?.contentWindow?.Crossing))
+   const work=editor.frameLocator('#host iframe')
+   const walk=()=>work.locator('body').evaluate(()=>window.dispatchEvent(new Event('crossing-walk')))
+   const interact=()=>work.locator('body').press('e')
+   await walk()
+   await p.waitForTimeout(5800)
+   await interact()
+   await editor.locator('#pay-repair').waitFor()
+   await editor.locator('#pay-repair').click()
+   await p.waitForTimeout(300)
+   await walk()
+   await p.waitForTimeout(8500)
+   await interact()
+   await p.frameLocator('#encounters iframe').locator('#farm').waitFor()
+   log('design PASS')
    assert.deepEqual(errors,[])
    return
  }
@@ -138,5 +169,5 @@ async function run(browser,r){
 }
 ;(async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true})
- try{await Promise.all([0,1,2,3].map(r=>run(browser,r)))}finally{await browser.close()}
+ try{await Promise.all([0,1,2,3].map(r=>run(browser,r)));await run(browser,4)}finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

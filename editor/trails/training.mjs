@@ -69,7 +69,10 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
   function showTrial(){
     if(ended||!editorVisible||site!=='farm')return badge?.set('')
     const ready=eligible(region).eligible>0
-    badge??=trailBadge($('game'),()=>{if(!panel.open)gate.walk()})
+    if(!badge){
+      badge=trailBadge($('game'),()=>{if(!panel.open)gate.walk()})
+      $('game').lastElementChild.title='Walk to the next stop. Interact there to continue.'
+    }
     badge.set(paid(region)?ready?'Scout ready':'Follow trail':region===1?'Find the skiff':'Repair the bridge',realms[region])
   }
   gate=mountGate({

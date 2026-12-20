@@ -30,6 +30,7 @@ export function mountGate({doc,frame,active,region,balance,debit,notice,go,chang
   const walk=()=>{if(active()){focus();send('walk')}}
   function ask(r){
     if(form?.open||inFlight||paid(r))return
+    form?.remove()
     const amount=cost(), canPay=balance()>=amount
     const dialog=form=doc.createElement('dialog')
     dialog.className='bs-repair'
@@ -55,14 +56,19 @@ export function mountGate({doc,frame,active,region,balance,debit,notice,go,chang
       <footer><button type="button" id="cancel-repair">Cancel</button><button type="button" id="pay-repair" ${canPay?'':'disabled'}>Pay ${amount} SEED</button></footer></section>`
     const target=frame()
     doc.body.append(dialog)
-    dialog.onclose=()=>{dialog.remove();if(form===dialog)form=null;focus()}
-    dialog.querySelector('#cancel-repair').onclick=()=>dialog.close()
+    const dismiss=()=>{
+      dialog.remove()
+      if(form===dialog){form=null;focus()}
+    }
+    const close=()=>{dialog.close();dismiss()}
+    dialog.onclose=dismiss
+    dialog.querySelector('#cancel-repair').onclick=close
     dialog.querySelector('#pay-repair').onclick=()=>{
       if(active()&&frame()===target&&r===region()&&!paid(r)&&cost()===amount&&balance()>=amount){
         set(r,amount);debit(amount);sync(true)
         notice(coast?'Skiff restored · Tap the boat to Scout.':'Bridge restored · Follow the trail east.')
       }else sync()
-      dialog.close()
+      close()
     }
     dialog.showModal()
   }
