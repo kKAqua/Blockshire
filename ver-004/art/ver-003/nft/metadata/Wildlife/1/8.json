@@ -1,6 +1,6 @@
 {
   "name": "Bubble Turtle",
-  "description": "BlockShire · Bubble Turtle · 泡泡龟",
+  "description": "Bubble Turtle is a companion from the Sunshore Coast in BlockShire.",
   "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ca273b212751c7f9ff7480c5053c60289d517b92/art/game-v1/nft/pets/bubble-turtle.png",
   "attributes": [
     {
@@ -29,7 +29,7 @@
     },
     {
       "trait_type": "Species",
-      "value": "M008"
+      "value": "Bubble Turtle"
     },
     {
       "trait_type": "Origin",

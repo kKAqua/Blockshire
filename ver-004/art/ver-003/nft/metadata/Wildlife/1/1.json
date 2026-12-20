@@ -1,6 +1,6 @@
 {
   "name": "Sprout Slime",
-  "description": "BlockShire · Sprout Slime · 萌芽史莱姆",
+  "description": "Sprout Slime is a companion from the Emerald Plains in BlockShire.",
   "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ca273b212751c7f9ff7480c5053c60289d517b92/art/game-v1/nft/pets/sprout-slime.png",
   "attributes": [
     {
@@ -29,7 +29,7 @@
     },
     {
       "trait_type": "Species",
-      "value": "M001"
+      "value": "Sprout Slime"
     },
     {
       "trait_type": "Origin",

@@ -1,6 +1,6 @@
 {
   "name": "Glacial Dragon",
-  "description": "BlockShire · Glacial Dragon · 极寒幼龙",
+  "description": "Glacial Dragon is a companion from the Frostpeak Highlands in BlockShire.",
   "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ca273b212751c7f9ff7480c5053c60289d517b92/art/game-v1/nft/pets/glacial-dragon.png",
   "attributes": [
     {
@@ -29,7 +29,7 @@
     },
     {
       "trait_type": "Species",
-      "value": "M015"
+      "value": "Glacial Dragon"
     },
     {
       "trait_type": "Origin",

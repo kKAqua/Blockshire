@@ -1,6 +1,6 @@
 {
   "name": "Coconut Crab",
-  "description": "BlockShire · Coconut Crab · 椰子蟹",
+  "description": "Coconut Crab is a companion from the Sunshore Coast in BlockShire.",
   "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ca273b212751c7f9ff7480c5053c60289d517b92/art/game-v1/nft/pets/coconut-crab.png",
   "attributes": [
     {
@@ -29,7 +29,7 @@
     },
     {
       "trait_type": "Species",
-      "value": "M006"
+      "value": "Coconut Crab"
     },
     {
       "trait_type": "Origin",

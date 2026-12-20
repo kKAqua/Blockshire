@@ -1,18 +1,18 @@
-import * as talents from '../talents.mjs?v=camp1'
+import * as talents from '../talents.mjs?v=genes1'
 import {formatEther} from '../ethers.min.js'
 import {clockLabels,readClock} from './clock.mjs?v=78aec7aa97babb57'
 import {title} from './title.mjs?v=78aec7aa97babb57'
 import {discover} from './connect.mjs?v=78aec7aa97babb57'
 import {readFailure} from './wallet-reads.mjs?v=78aec7aa97babb57'
 import {activity,renderJournal} from './journal.mjs?v=78aec7aa97babb57'
-import {resources,connect,practiceOnly,editorMode} from './editor-session.mjs?v=fee5f4055483b17a'
+import {resources,connect,practiceOnly,editorMode} from './editor-session.mjs?v=93ece7f22d1796f2'
 import {capability} from './batch.mjs?v=78aec7aa97babb57'
 import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=78aec7aa97babb57'
 import {renderDraw,unopenedBundle} from './draw/index.mjs?v=78aec7aa97babb57'
 import {weatherIcon} from './forecast.mjs?v=78aec7aa97babb57'
-import {mountWorld} from './world/index.mjs?v=78aec7aa97babb57'
-import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=camp1'
-import {scoutChanged} from './ranch.mjs?v=camp1'
+import {mountWorld} from './world/index.mjs?v=genes1'
+import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=genes1'
+import {scoutChanged} from './ranch.mjs?v=genes1'
 import {node,button,units,heading,renderPanel} from './panels.mjs?v=78aec7aa97babb57'
 import {checkout,message,renderAdmission} from './checkout.mjs?v=78aec7aa97babb57'
 import {rehearseOffer} from './admission.mjs?v=78aec7aa97babb57'
@@ -194,7 +194,7 @@ function renderWorld(s){
   const frame=s.live||s
   routeGate??=connectFarm()
   const options={hero,house,region,night:frame.calendar.night,weather:['fair','rain','thunder','snow'][frame.weather],
-    plots:s.journey.garden.plots,hasSickle:s.items[6]>0n,pens:s.ranch.pens,follower:s.ranch.follower,
+    plots:s.journey.garden.plots,hasSickle:s.items[6]>0n,pens:s.ranch.pens,followers:s.ranch.followers,
     project:design.project,cast:design.cast,art:design.art}
   if(world)world.update(options)
   else world=mountWorld($('world'),options,(action,detail)=>{

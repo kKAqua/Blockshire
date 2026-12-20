@@ -1,6 +1,6 @@
 {
   "name": "Frost Fox",
-  "description": "BlockShire · Frost Fox · 霜雪狐",
+  "description": "Frost Fox is a companion from the Frostpeak Highlands in BlockShire.",
   "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ca273b212751c7f9ff7480c5053c60289d517b92/art/game-v1/nft/pets/frost-fox.png",
   "attributes": [
     {
@@ -29,7 +29,7 @@
     },
     {
       "trait_type": "Species",
-      "value": "M012"
+      "value": "Frost Fox"
     },
     {
       "trait_type": "Origin",

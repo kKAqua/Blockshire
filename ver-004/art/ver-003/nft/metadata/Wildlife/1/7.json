@@ -1,6 +1,6 @@
 {
   "name": "Mango Parrot",
-  "description": "BlockShire · Mango Parrot · 芒果鹦鹉",
+  "description": "Mango Parrot is a companion from the Sunshore Coast in BlockShire.",
   "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ca273b212751c7f9ff7480c5053c60289d517b92/art/game-v1/nft/pets/mango-parrot.png",
   "attributes": [
     {
@@ -29,7 +29,7 @@
     },
     {
       "trait_type": "Species",
-      "value": "M007"
+      "value": "Mango Parrot"
     },
     {
       "trait_type": "Origin",

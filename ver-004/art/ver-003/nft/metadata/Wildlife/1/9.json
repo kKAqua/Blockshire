@@ -1,6 +1,6 @@
 {
   "name": "Coral Phoenix",
-  "description": "BlockShire · Coral Phoenix · 珊瑚凤凰",
+  "description": "Coral Phoenix is a companion from the Sunshore Coast in BlockShire.",
   "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ca273b212751c7f9ff7480c5053c60289d517b92/art/game-v1/nft/pets/coral-phoenix.png",
   "attributes": [
     {
@@ -29,7 +29,7 @@
     },
     {
       "trait_type": "Species",
-      "value": "M009"
+      "value": "Coral Phoenix"
     },
     {
       "trait_type": "Origin",

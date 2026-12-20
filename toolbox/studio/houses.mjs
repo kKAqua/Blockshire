@@ -1,7 +1,7 @@
 import {decorate} from './icons.mjs'
 import {effects,tools} from './linked.mjs?v=house-01'
 import {view,dialogBody} from './house-view.mjs?v=house-01'
-import {openDesign,packageDesign,validate,render,layer,clamp,size} from './house-model.mjs?v=wild1'
+import {openDesign,packageDesign,validate,render,layer,clamp,size} from './house-model.mjs?v=genes1'
 
 const bs=window.BS,$=id=>document.getElementById(id)
 const collection=$('studioType').value,pet=collection==='Wildlife'
@@ -28,7 +28,7 @@ if(pet){
   composition.classList.remove('frame')
   for(const el of main.querySelectorAll('[aria-label]'))el.ariaLabel=el.getAttribute('aria-label').replace(/house/ig,'Pet')
   main.querySelector('.hCounts').remove()
-  $('hBase').nextElementSibling.textContent='Visual traits are for display. Encounter rules use the original species ID.'
+  $('hBase').nextElementSibling.textContent='Individual traits are assigned at capture. Preview changes never replace the saved artwork.'
   const picker=node('select')
   picker.id='habitat'
   picker.className='metal'
@@ -361,6 +361,7 @@ function traitFields(){
     editField(value,v=>{t.value=v;t.numeric=kind.value==='number'})
     remove.onclick=()=>{checkpoint();d.attrs.splice(i,1);change();traitFields()}
     for(const [el,label] of [[name,'Trait'],[value,'Value'],[kind,'Type'],[remove,'Remove trait']])el.setAttribute('aria-label',label+' '+(i+1))
+    if(pet&&t.trait_type==='Species')for(const field of [name,value,kind,remove])field.disabled=true
     row.append(name,value,kind,remove)
     return row
   }))
@@ -661,7 +662,7 @@ addEventListener('beforeunload',e=>{
   if(dirty||busy){e.preventDefault();e.returnValue=''}
 })
 if(pet){
-  const {petStage}=await import('./pet-stage.mjs?v=camp1')
+  const {petStage}=await import('./pet-stage.mjs?v=genes1')
   stage=petStage({designs,get:k=>bs.get(k),library:()=>showLibrary(key),
     choose:async k=>{if(!busy&&(!dirty||await save()))choose(k)},
     editColor:hex=>{checkpoint();d.composition.background=hex;change();palette();draw()}

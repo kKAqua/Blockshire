@@ -1,6 +1,6 @@
 {
   "name": "Honey Bear",
-  "description": "BlockShire · Honey Bear · 蜜糖熊",
+  "description": "Honey Bear is a companion from the Emerald Plains in BlockShire.",
   "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ca273b212751c7f9ff7480c5053c60289d517b92/art/game-v1/nft/pets/honey-bear.png",
   "attributes": [
     {
@@ -29,7 +29,7 @@
     },
     {
       "trait_type": "Species",
-      "value": "M003"
+      "value": "Honey Bear"
     },
     {
       "trait_type": "Origin",

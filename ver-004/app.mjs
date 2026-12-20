@@ -1,15 +1,15 @@
-import { searchable, search, renderRows } from './directory.mjs?v=camp1'
-import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus } from './workspace.mjs?v=camp1'
+import { searchable, search, renderRows } from './directory.mjs?v=genes1'
+import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus } from './workspace.mjs?v=genes1'
 import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=pet5'
-import { entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText } from './world.mjs?v=camp1'
-import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=camp1'
-import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=camp1'
+import { entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText } from './world.mjs?v=genes1'
+import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=genes1'
+import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=genes1'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from './ethers.min.js'
 import { imageChange, imageIds } from './image-uri.mjs'
 import { icon } from './icons.mjs'
-import { openRound } from './chain.mjs?v=camp1'
-import { bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs?v=camp1'
-import { genesisInput, releaseTag } from './deploy-core.mjs?v=camp1'
+import { openRound } from './chain.mjs?v=genes1'
+import { bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs?v=genes1'
+import { genesisInput, releaseTag } from './deploy-core.mjs?v=genes1'
 import {
   key as designHash,
   groups,
@@ -52,7 +52,7 @@ import {
   burnPlan,
   metadata,
   pathOf,
-} from './model.mjs?v=camp1'
+} from './model.mjs?v=genes1'
 
 const $ = (q) => document.querySelector(q),
   $$ = (q) => Array.from(document.querySelectorAll(q))
@@ -931,17 +931,18 @@ async function petDetails(r,token) {
   if(r?.c!==3)return
   const session=live, snapshot=s, at={blockTag:s.block}
   const base=Number(current(s,r).growth||0)
-  const guide=table(['潜力','驯服分布','生长天赋'],[['B','70%',100],['A','25%',105],['S','5%',110]].map(([grade,odds,power])=>
+  const tune=s.world.petTuning
+  const guide=table(['潜力','驯服分布','生长天赋'],['B','A','S'].map((g,i)=>[g,pct(tune[8+i]),tune[21+i]]).map(([grade,odds,power])=>
     tr([grade,odds,pct(Math.min(65535,Math.floor(base*power/100)))])).join(''))
   const ids=(r.tokens||[]).map(String)
   if(!session||!ids.length)return show('个体属性 · '+r.zh,guide+
-    notice('表格按当前款式天赋试算，仅装配时生效。性别、性格、体型和色彩为展示属性。晨曦和暮色各约 10%，另有约 2% 的闪光机会。')+
+    notice('表格按当前款式天赋试算，仅装配时生效。性别、性格、体型和色彩为展示属性。8 种颜色独立于潜力，金色闪光概率为 '+pct(tune[20])+'。')+
     notice(session?'暂无存续个体。':'连接已部署轮次后可按 Token ID 核对驯服者、物种序号、出生刻、个体属性和装配状态。'))
   const id=token||ids[0]
   if(!ids.includes(id))return
   const {Wildlife,Habitat}=session.contracts
   const [owner,pet,profile,{individual}]=await Promise.all([Wildlife.ownerOf(id,at),Wildlife.pets(id,at),
-    Habitat.individual(id,at),import('./play/pet-profile.mjs')])
+    Habitat.individual(id,at),import('./play/pet-profile.mjs?v=genes1')])
   const team=await Habitat.equipped(owner,at)
   if(live!==session||s!==snapshot||page!=='nfts')return
   const x=individual(profile.appearance,profile.factor)
@@ -1105,7 +1106,16 @@ async function confirm() {
     op = null
     dialog.close()
     render()
-    notify(hash ? '已确认 · ' + hash : '已更新沙盒')
+    let synced=''
+    if(['setPetTuning','setEquipLimit'].includes(action.method)){
+      try{
+        const {resizeParty}=await import('../toolbox/pet-rules.mjs?v=genes1')
+        localStorage.setItem('blockshire:pet-tuning:1',JSON.stringify(s.world.petTuning))
+        resizeParty(s.world.equipLimit[0])
+        synced=' · 已同步本浏览器预览'
+      }catch{synced=' · 预览未同步，请使用参数页同步按钮'}
+    }
+    notify((hash ? '已确认 · ' + hash : '已更新沙盒')+synced)
   } catch (e) {
     if (session !== live) {
       if (hash) notify('请核对交易状态 · ' + hash)
@@ -2970,13 +2980,14 @@ document.addEventListener('click', (e) => {
       case 'petLab':
         return window.open('../toolbox/admin/pet-rules.html?asset='+encodeURIComponent('Wildlife/1/'+v),'_blank','noopener')
       case 'sendLimit': {
-        const {resizeParty,equipLimit}=await import('../toolbox/pet-rules.mjs?v=camp1')
+        const {resizeParty,equipLimit}=await import('../toolbox/pet-rules.mjs?v=genes1')
         const n=s.world.equipLimit[0]
-        return editor('同步到 Editor · 宠物装配上限',notice('仅更新当前浏览器的试装上限。超额宠物将留在练习收藏。')+
+        return editor('同步到工具箱 · 队伍与个体规则',notice('同步装配、跟随、加成上限和新个体分布。仅影响当前浏览器的预览，不重抽练习收藏。')+
           dl([['当前',equipLimit()+' 只'],['同步后',n+' 只']]),()=>{
+            localStorage.setItem('blockshire:pet-tuning:1',JSON.stringify(s.world.petTuning))
             resizeParty(n)
             dialog.close()
-            notify('已同步装配上限')
+            notify('已同步队伍和个体规则')
           },'同步试算')
       }
       case 'sendFee': {
@@ -3209,7 +3220,7 @@ function assetInUrl(){
 }
 async function sendTrial(id){
   const selected=s, ticket=nonce
-  const rules=await import('../toolbox/pet-rules.mjs?v=camp1')
+  const rules=await import('../toolbox/pet-rules.mjs?v=genes1')
   if(selected!==s||ticket!==nonce)return
   const rule=rules.validateRule({...s.spawnRules[id],...s.petRules[id]})
   const record=rules.draft(), rate=s.world.encounterRate[0], cooldown=s.world.scoutCooldown[0]

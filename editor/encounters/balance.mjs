@@ -1,5 +1,5 @@
 // Current rules and practice state are shared by Dashboard, Editor and Collections.
-import {harvests,weights,ingredients,secondary,scoutPlan,draft,rulesFor,phaseText,maskText,cropName} from '../../toolbox/pet-rules.mjs?v=camp1'
+import {harvests,weights,ingredients,secondary,scoutPlan,draft,rulesFor,phaseText,maskText,cropName} from '../../toolbox/pet-rules.mjs?v=genes1'
 export {harvests,weights,ingredients,secondary}
 export const slots=3, growthLimit=7500
 const baseline=[10,50,200,500,2000], oldWeights=[60,25,10,4,1]
@@ -7,7 +7,7 @@ const buyback=[4,6,7,9,8,25,11,5,9,18,42,26,8,20,37,34]
 export const bonus=(bs,keys,field)=>keys.flatMap(k=>bs.talent(k).list)
   .reduce((n,t)=>t.name===field?n+Number(t.bps):n,0)
 export const withBonus=(bps,extra)=>Math.min(10000,Math.floor(bps*(10000+extra)/10000))
-export const growth=values=>Math.min(growthLimit,values.reduce((sum,x)=>sum+x,0))
+export const growth=(values,cap=growthLimit)=>Math.min(cap,values.reduce((sum,x)=>sum+x,0))
 export function encounterPlan(region,input,rate,old=false){
   if(!old)return scoutPlan(region,input,rate)
   const {count,kinds,phase,mature,clear}=input
