@@ -7,6 +7,7 @@ play=out/'ver-004/play'
 # Keep the deployed runtime's data and contract binding untouched. Import only
 # changed resources. Existing version pins for unchanged files are preserved.
 version='square1'
+shutil.copyfile(g/'design/published.mjs',play/'design/published.mjs')
 for name in ['index.html','workspace.mjs']:
  shutil.copyfile(repo/'tools/editor'/name,out/'editor'/name)
 for src in [*g.glob('plaza*'),*g.glob('vendor/peerjs*'),*g.glob('world/plaza*'),*[g/'world'/p for p in ['statues.js','fountain.js','scene.html','runtime.js','index.mjs']]]:

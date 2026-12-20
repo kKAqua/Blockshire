@@ -13,6 +13,8 @@ function seed(wei){
 function ledger(s){
   if(!ledgers.has(s))ledgers.set(s,{
     reserve:160000n*unit,offset:0n,prizes:new Map(),latest:0n,
+    // Twelve more wheat units remain in the shop, outside the wish allocation.
+    shop:[{id:4000,price:8,count:12}],
     // Farm IDs with the initial sale quotes in Economy.sol, example counts only.
     stock:[[4000,8,16],[6000,20,9],[4005,50,5],[6010,92,2]]
       .map(([id,price,count])=>({id,price,count}))
@@ -25,7 +27,7 @@ export function wishRewards(s){
 }
 export function practiceQuote(s,amount){
   check(choices.includes(amount),'Choose 1, 5 or 10 SEED.')
-  const {reserve,offset,stock,latest,reward}=ledger(s)
+  const {reserve,offset,stock,shop,latest,reward}=ledger(s)
   let total=0n,count=0n,value=0n
   const entries=stock.map(item=>{
     const weight=unit/BigInt(item.price+amount-1)*BigInt(item.count)
@@ -34,7 +36,12 @@ export function practiceQuote(s,amount){
     value+=BigInt(item.price*item.count)*unit
     return {...item,weight}
   })
-  return {reserve,entries,total,count,value,available:count,latest,reward,
+  const available=count
+  for(const item of shop){
+    count+=BigInt(item.count)
+    value+=BigInt(item.price*item.count)*unit
+  }
+  return {reserve,entries,total,count,value,available,latest,reward,
     wallet:BigInt(s.seed)*unit,age:BigInt(s.tick)+offset,active:true,trial:offset>0n}
 }
 function randomWord(){
@@ -249,11 +256,12 @@ export function showWish({host,design,practice,session,editorMode,repaint,send})
     add(header,'h3','Game treasury')
     add(header,'small',practice?(editorMode?'Editor practice':'Local practice'):'Block '+num(q.block))
     const stats=add(root,'dl',null,'wish-stats')
-    for(const [label,value] of [['SEED balance',seed(q.reserve)],['NFTs held',num(q.count)],['NFT value in SEED',seed(q.value)]]){
+    for(const [label,value] of [['SEED balance',seed(q.reserve)],['Treasury NFTs',num(q.count)],['NFT value · SEED',seed(q.value)]]){
       const cell=add(stats,'div')
       add(cell,'dt',label)
       add(cell,'dd',value)
     }
+    add(root,'small','Total value uses the official sale price of every NFT held by the treasury.','wish-note')
     const info=add(root,'div',null,'wish-line')
     add(info,'small',num(q.available)+' available for wishes')
     add(info,'small','You have '+seed(q.wallet)+' SEED')

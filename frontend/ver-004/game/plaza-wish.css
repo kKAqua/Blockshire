@@ -8,7 +8,7 @@
 .wish-stats{display:grid;grid-template-columns:1.08fr .8fr 1.12fr;gap:2px;margin:0;background:#133a32;border:2px solid #102e28;border-radius:6px;overflow:hidden}
 .wish-stats div{display:grid;grid-template-rows:1fr auto;gap:5px;text-align:center;align-items:center;background:#245445;box-shadow:inset 0 2px #386754,inset 0 -3px #1d463c;padding:10px 3px 12px;min-width:0}
 .wish-stats dt{color:#ccdfc6;font-size:13px;line-height:1.25}
-.wish-stats dd{margin:0;font:700 clamp(17px,4.7vw,24px)/1.1 var(--pixel);color:#ffdd89;text-shadow:0 2px #17362d}
+.wish-stats dd{overflow-wrap:anywhere;margin:0;font:700 clamp(17px,4.7vw,24px)/1.1 var(--pixel);color:#ffdd89;text-shadow:0 2px #17362d}
 .wish-stats + .wish-line{margin-top:-8px}
 .wish-line small:last-child{color:#ffe7a0}
 #body .wish-rule,#body .wish-lock{font-size:14px}

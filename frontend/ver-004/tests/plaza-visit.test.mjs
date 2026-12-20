@@ -1,0 +1,64 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
+import {sharedProfile,visitOptions} from '../game/plaza.mjs'
+import {mountWorld} from '../game/world/index.mjs'
+
+test('plaza walk graph goes around the fountain to all six old endpoints',()=>{
+  const js=readFileSync(new URL('../game/world/runtime.js',import.meta.url),'utf8')
+  const start=js.indexOf('const streets=(()=>')
+  const nav=runInNewContext(js.slice(start,js.indexOf('})();',start)+5)+';streets')
+  assert.equal(nav.can(1156,680),false)
+  assert.equal(nav.can(1156,890),true)
+  for(const [x,y] of [[212,512],[487,1043],[1668,633],[1607,383],[1684,1294],[1492,359],[2190,484],[1156,402]]){
+    const path=nav.route(1156,872,x,y)
+    assert.ok(path.length,'missing route '+x+' '+y)
+    assert.ok(Math.hypot(path.at(-1)[0]-x,path.at(-1)[1]-y)<24)
+    let a=1156,b=872
+    for(const [u,v] of path){
+      for(let i=0;i<=100;i++)assert.ok(nav.can(a+(u-a)*i/100,b+(v-b)*i/100),'left the walk graph towards '+x+', '+y)
+      a=u;b=v
+    }
+  }
+})
+
+test('guest retains own avatar with the owner’s buildings, crops and paid route',()=>{
+  const owner=sharedProfile({hero:0,house:2,region:1,repaired:true,plots:[{used:true,crop:2,percent:70}],pens:[{species:'pig',count:3}]})
+  const snapshot=visitOptions(owner,{hero:4},{})
+  assert.equal(snapshot.hero,4)
+  assert.equal(snapshot.house,2)
+  assert.equal(snapshot.region,1)
+  assert.equal(snapshot.plots[0].crop,2)
+  assert.equal(snapshot.pens[0].species,'pig')
+  assert.ok(snapshot.visiting&&owner.repaired)
+  assert.equal(snapshot.session,undefined)
+})
+
+test('visit rejects actions, links to commerce and forged room and plaza messages',t=>{
+  const events=[],handlers={},no=()=>{}
+  const win={document:{createElement:()=>({style:{},contentWindow:{focus:no,postMessage:no},addEventListener:no,setAttribute:no,remove:no})},
+    addEventListener:(type,fn)=>{handlers[type]=fn},removeEventListener:no}
+  for(const [k,v] of Object.entries(win)){
+    const prior=globalThis[k]
+    globalThis[k]=v
+    t.after(()=>{if(prior)globalThis[k]=prior;else delete globalThis[k]})
+  }
+  let frame
+  const links=[{id:'home',trigger:'native',to:'room'},{id:'outside',trigger:'native',to:'market'}]
+  const scenes=[{id:'farm-0-0',kind:'farm',links},{id:'room-0-0',kind:'room'},{id:'market',kind:'market'}]
+  const world=mountWorld({replaceChildren:f=>{frame=f}},
+    {project:{scenes},cast:[{}],hero:0,region:0,house:0,visiting:true},
+    (kind,d)=>events.push([kind,d.kind]))
+  const send=data=>handlers.message({source:frame.contentWindow,origin:'null',data:{...data,channel:'blockshire:world:3'}})
+  send({type:'ready'})
+  for(const action of ['well','market','bag','camp','tasks','profile','plot','pen','npc'])send({type:'action',action,detail:{plot:0,pen:0,npcId:1}})
+  send({type:'plaza',cmd:'wish'})
+  send({type:'link',id:'outside'})
+  assert.equal(world.travel('market'),false)
+  assert.equal(world.travel('tavern'),false)
+  send({type:'link',id:'home'})
+  send({type:'ready'})
+  world.destroy()
+  assert.deepEqual(events,[['scene','farm'],['scene','room']])
+})
