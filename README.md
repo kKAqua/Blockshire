@@ -15,6 +15,12 @@
 | Ver. 003 RC5 | Base Sepolia · 初始 10×，12 笔交易，18 项核验通过 | [部署记录](deployments/84532/ver-003-rc5/) · [合约](contracts/ver-003/) · [游戏规则](docs/ver-003/) |
 | Ver. 004 RC4 | 候选版 · 待部署 | [照料规则](docs/ver-004/#care) · [商店规则](docs/ver-004/#store) · [合约](contracts/ver-004/) · [Editor 演练](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) |
 
+### Ver. 004 · 秘境路线试玩
+
+[平原石桥](https://kkaqua.github.io/Blockshire/ver-004/play/?trail=0) · [海边码头](https://kkaqua.github.io/Blockshire/ver-004/play/?trail=1) · [雪地石桥](https://kkaqua.github.io/Blockshire/ver-004/play/?trail=2)
+
+点击右上角提示走到石桥或小船，修复后在林间小路尽头或船边主动 Scout。公开练习使用模拟余额。候选合约默认按钱包、地形各收取一次 100 SEED。详见[游戏规则](docs/ver-004/)。
+
 ### Ver. 004 RC4 · 牧场照料与商店库存
 
 初始 10× 下，动物入栏或上次进食后约 30 分钟饥饿、1 小时停产、24 小时濒死、72 小时饿死。每个已建牧栏可选付 120 SEED 解锁自动喂食，同栏三只动物共享 48 餐，按进食到期顺序扣粮。同时到期且余粮不足时轮流优先。生产开始至收取前，每到饥饿时吃一餐。收取后空闲时，每到濒死时才吃一餐。自动喂食不启动新生产，也不自动收取。可在 [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) 选择 **Play scene → Practice → Try automatic feeding** 给同栏三只鸡存入 6 餐，比较收蛋前后的耗粮速度。

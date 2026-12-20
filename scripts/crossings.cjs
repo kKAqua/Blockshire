@@ -190,8 +190,10 @@ async function publicPractice(browser,r){
  page.on('response',res=>{if(res.status()>=400) console.log('HTTP',res.status(),res.url())})
  try{
    await page.addInitScript(region=>{
-     localStorage.setItem('blockshire:editor:crossings:1:'+region,'600')
-     localStorage.setItem('blockshire:editor:crossings:1:fee','900')
+     if(window===top){
+       localStorage.setItem('blockshire:editor:crossings:1:'+region,'600')
+       localStorage.setItem('blockshire:editor:crossings:1:fee','900')
+     }
      Object.defineProperty(window,'ethereum',{get(){throw Error('Practice discovered a wallet')}})
      if(location.pathname.endsWith('/expedition/index.html'))Math.random=()=>0
    },r)
@@ -212,6 +214,7 @@ async function publicPractice(browser,r){
    const visit=page.frameLocator('#scout-visit iframe')
    await visit.locator('#farm').waitFor()
    await page.waitForTimeout(1600)
+   await visit.locator('#scoutStatus').filter({hasText:'Scout complete'}).waitFor()
    await visit.locator('#farm').click()
    await page.locator('#scout-visit').waitFor({state:'detached'})
    assert.equal(await page.locator('#money').textContent(),'900 SEED')

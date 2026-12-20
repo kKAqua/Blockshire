@@ -5,6 +5,12 @@
 **This release candidate has not been deployed.** It adds [one shared feeder per pen](#care) and retains the [RC3 meal schedule](https://github.com/kKAqua/Blockshire/blob/859b1efa92ca452b1e8f96e47a1ab0c2504100fa/docs/ver-004/MECHANICS.en.md#care), the [RC2 care thresholds](https://github.com/kKAqua/Blockshire/blob/ba151f6366aeee53e2bc4e6cd9329819fc225aa2/docs/ver-004/MECHANICS.en.md) and the [RC1 store](https://github.com/kKAqua/Blockshire/blob/4d011712505e7917ef575433e889fe96c44230bb/docs/ver-004/MECHANICS.en.md). It retains the starting production cycles and artwork from [Ver. 003 RC5](../ver-003/MECHANICS.en.md) and requires a fresh deployment. Existing NFTs, SEED, orders and player progress stay in the [Ver. 003 game](https://kkaqua.github.io/Blockshire/ver-003/play/).
 
 <a id="care"></a>
+## Scouting routes
+
+Repair the stone bridge on the plains or in the highlands, then follow the path into the forest. On the coast, follow the pier and repair the skiff. A guide can walk you to the next stop. Only an explicit Scout request starts an encounter. Both the Camp and a direct contract call respect the repair requirement.
+
+The default fee is 100 SEED once per wallet and terrain in each round. A different farm of the same terrain keeps the route open for that wallet. The seller’s repair does not follow the NFT. An administrator can change the quote for future repairs from 1 to 9,999 whole SEED. Visitors, cooldowns and feeding remain separate from payment. A miss does not reset a repair.
+
 ## Animal care and automatic feeders
 
 **A chicken on the plains** needs one wheat and enough trough water to start a production cycle. Collect the egg after about six minutes. Before leaving, collect any finished batch and use `Return to bag`. An idle animal in the bag needs no food or water and produces nothing.

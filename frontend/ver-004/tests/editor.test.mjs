@@ -14,7 +14,10 @@ test('Editor, player and release identify the same scene set',()=>{
   assert.match(snapshot.latest,/^ver003\./)
   assert.ok(snapshot.previous.every(v=>v.startsWith('ver003-')))
   assert.match(read('../game/game.mjs'),/if\(editorMode\)watchDesign/)
-  assert.match(read('../game/game.mjs'),/editorMode\?await readDesign\(assets.data.rows\):publishedDesign/)
+  const entry=read('../game/game.mjs')
+  assert.match(entry,/editorMode\?startingDesign\(await readDesign\(assets\.data\.rows\)\):publishedDesign\(assets\.data\.rows\)/)
+  assert.match(entry,/if\(!editorMode\|\|startRegion===undefined\)return d/)
+  assert.match(entry,/const trail=practiceOnly\?new URLSearchParams\(location.search\).get\('trail'\):null/)
 })
 test('draft requires a matching review for the exact published baseline',async()=>{
   const base=publishedDesign(),draft=structuredClone(base)

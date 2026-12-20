@@ -1,12 +1,18 @@
-# BlockShire · Ver. 004 五宠与单次抽卡候选版
+# BlockShire · Ver. 004 秘境路线候选版
 
-[宠物遭遇规则](../../docs/ver-004/BALANCE.zh-CN.md) · [Dashboard 草稿](https://kkaqua.github.io/Blockshire/toolbox/admin/pet-rules.html) · [秘境演练](https://kkaqua.github.io/Blockshire/editor/?version=004&view=encounters)
+[遭遇条件](../../docs/ver-004/BALANCE.zh-CN.md) · [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) · [独立练习](https://kkaqua.github.io/Blockshire/ver-004/play/)
 
-本分支从单次抽卡候选版继承 RC4 基线，在共享喂食槽之上增加按物种独立设置的侦察规则。客户端只引导去秘境，玩家主动确认 Scout。正式合约绑定与工具箱演练完全隔离。单次抽卡基线的构建校验值不能用于本次候选版。
+## 侦察与修复
+
+[Habitat](src/Wildlife.sol) 的 `repaired(player, region)` 记录本轮每个玩家在各地形的通行状态。平原、海岸和雪地依次编号 1、2、3。读取 `repairPrice()` 后，以最小单位精确授权 Habitat，传入地形与整 SEED 报价调用 `repair(expectedRegion, expectedPrice)`。费用转入官方商店。报价、地形变化或已付费时回滚。管理员调用 `setRepairPrice(price, expectedPetRevision)`，可设为 1–9,999，默认 100。
+
+`Wildlife.scout()` 在 Habitat 预留候选名单前验证已修复。该步骤独立于条件查询，付款不会自动发起侦察。见 [修复测试](test/wildlife/Repair.t.sol)。
+
+本候选版合并了五宠、单次抽卡和共享喂食槽，尚未部署到测试网。已发布的旧钱包包和地址不能用于本构建。
 
 ## 继承的单次抽卡方案
 
-基于 RC4 的独立验证分支。保留现有部署包和已经绑定的轮次。当前 [Editor 演练](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&draw=1) 不发送交易。钱包启用前必须用新的版本标识重新构建、部署、绑定并验收整套模块，不能将旧 RC4 的地址或签名包当作本分支产物。
+本候选版基于 RC4。保留现有部署包和已经绑定的轮次。当前 [Editor 演练](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&draw=1) 不发送交易。钱包启用前必须用新的版本标识重新构建、部署、绑定并验收整套模块，不能将旧 RC4 的地址或签名包当作本候选版产物。
 
 ## 合约与验收
 
@@ -16,7 +22,7 @@
 
 ### 构建隔离
 
-单次抽卡分支的持续集成固定使用 Linux、Foundry v1.11.0 与 Solidity 0.8.30。测试链的 FarmBalance 运行码与同环境的 [RC4 源码](https://github.com/kKAqua/Blockshire/commit/f14509b44b7670836e865e1093652609872cf046) 重建结果一致。既有公开包与该环境重建的产物摘要不同，不能互换。测试只使用固定的候选构建摘要与临时目录。正式导入命令继续校验原发布包，拒绝候选版。此分支不直接制作对外签名包。
+单次抽卡分支的持续集成固定使用 Linux、Foundry v1.11.0 与 Solidity 0.8.30。测试链的 FarmBalance 运行码与同环境的 [RC4 源码](https://github.com/kKAqua/Blockshire/commit/f14509b44b7670836e865e1093652609872cf046) 重建结果一致。既有公开包与该环境重建的产物摘要不同，不能互换。测试只使用固定的候选构建摘要与临时目录。正式导入命令继续校验原发布包，拒绝候选版。此候选版不直接制作对外签名包。
 
 ## Ver. 004 RC4 基线说明
 

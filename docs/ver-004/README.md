@@ -5,6 +5,14 @@
 **候选版，尚未部署上链。** 本版在 [RC1](https://github.com/kKAqua/Blockshire/tree/4d011712505e7917ef575433e889fe96c44230bb/docs/ver-004/) 的商店规则和 [RC2](https://github.com/kKAqua/Blockshire/tree/ba151f6366aeee53e2bc4e6cd9329819fc225aa2/docs/ver-004/) 的动物照料时限基础上，沿用 [RC3](https://github.com/kKAqua/Blockshire/blob/859b1efa92ca452b1e8f96e47a1ab0c2504100fa/docs/ver-004/README.md#care) 的供餐间隔，改为[同栏共用一个喂食槽](#care)，保留 [Ver. 003 RC5](../ver-003/) 的初始生产周期与 NFT 美术。新规则需要独立部署，旧版的 NFT、SEED、订单和进度保留在原合约中。[Ver. 003 游戏](https://kkaqua.github.io/Blockshire/ver-003/play/)仍可使用。
 
 <a id="care"></a>
+## 秘境路线
+
+[平原石桥](https://kkaqua.github.io/Blockshire/ver-004/play/?trail=0) · [海边码头](https://kkaqua.github.io/Blockshire/ver-004/play/?trail=1) · [雪地石桥](https://kkaqua.github.io/Blockshire/ver-004/play/?trail=2)
+
+平原和雪地从农场向东，先修好石桥，再沿林间小路走到尽头。海边沿码头走到尽头，先修好小船。钓鱼台独立保留。点击右上角引导可自动走到下一处交互点。抵达后点击标记或按 **E**，修复和 **Scout** 分开确认。
+
+同一轮次内，同一钱包在每种地形只需支付一次修复费，初始为 100 SEED。修复后可以反复使用该路线，侦察条件、空位、冷却和投喂要求仍按[宠物规则](BALANCE.zh-CN.md)执行。空场不需要再次修复。更换同地形农场保留记录，转让农场不会把原主人的付款记录转给买家。
+
 ## 牧场照料与自动喂食槽
 
 **以平原上的鸡为例。** 手动喂 1 份小麦，约 6 分钟后可收鸡蛋。准备离开时，可以先收蛋，再用 `Return to bag` 把空闲的鸡放回背包。背包里的动物不消耗食物或水，也不生产。入栏后才开始计算照料时间。

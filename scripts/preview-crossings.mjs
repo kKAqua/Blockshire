@@ -22,7 +22,7 @@ for(const path of fs.readdirSync(out,{recursive:true}).sort()){
   changes.push([key,sha,stored,data.length])
   if(!stored){
     const encoded=data.toString('base64')
-    for(let i=0;i<encoded.length;i+=3500)console.log('SITEFILE',key,encoded.slice(i,i+3500))
+    for(let i=0;i<encoded.length;i+=2400)console.log('SITEFILE',key,encoded.slice(i,i+2400))
   }
   fs.mkdirSync(join(dest,'..'),{recursive:true})
   fs.writeFileSync(dest,data)
