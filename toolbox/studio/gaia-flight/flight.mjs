@@ -51,7 +51,8 @@ export function poseAt(time,continuous=false){
   const lift=Math.max(0,round(air*35+beat*4*full+1.2*air*Math.sin(tau*phase*2)))
   const shape=between(between(folded,stretch,unfold),cycle(Math.min(5.04,Math.max(.84,t))/.84%1),raise)
   const open=smooth(.3,.67,t)*(1-smooth(5.26,5.74,t))
-  return {t,phase,lift,shape,open,air,beat,full}
+  const drop=round(3*smooth(.89,1.15,t)*(1-smooth(4.93,5.32,t)))
+  return {t,phase,lift,shape,open,air,beat,full,drop}
 }
 const ink='#21152d'
 function line(ctx,color,a,b,width=1){
@@ -174,11 +175,46 @@ const bodies=idle.map((frame,v)=>{
   }
   return data
 })
+// The grounded cel is unchanged. Let the hocks extend once after takeoff.
+// Each row is drawn behind the forepaws and the curled tail.
+const pawInk={k:'#1b0c1f',s:'#225a3e',g:'#2d7640',m:'#468c34',l:'#599328',
+  h:'#68a926',p:'#80bc1f',a:'#e0a668',c:'#fce8b9',b:'#bb7a5d'}
+function hangingPaws(body,v,drop){
+  if(!drop)return body
+  const cel=body.slice()
+  // Only expose as much ankle as the current lift allows, then place the toes.
+  function rows(x,y,pattern){
+    pattern.forEach((row,j)=>{
+      for(let i=0;i<row.length;i++){
+        const code=row[i]
+        if(code!=='.')cel[(y+j)*64+x+i]=pawInk[code]||null
+      }
+    })
+  }
+  if(v===0){
+    // The rear toes emerge at the outside of the two stationary front paws.
+    rows(16,52,['kgmlk','kmhlk','klpgk'].slice(0,drop))
+    rows(39,52,['.sgmk','.mlhk','.ghlk'].slice(0,drop))
+    rows(16,52+drop,['kmhlk','klpmk','khllk','kcack',' kkk '])
+    rows(39,52+drop,['.gmlk','.lhlk','.mlhk','.cack',' kkk '])
+  }else if(v===1){
+    // Move the heel a pixel behind the hip and angle the claws down.
+    rows(24,52,['klhhhlmgskkk','kmhpplmgskkk','kmlhhlmgskk '].slice(0,drop))
+    rows(24,52+drop,['kmlhhlmgskk ','kglhhlmgsk  ',' kghhlmakk  ','  kmhacck   ','   kkkkk    '])
+  }else{
+    // Only the bottom of the far heel clears the curled tail.
+    rows(16,54,[' klhhhlgsk..',' kmlhhlgssk.',' kmllhlgssk.'].slice(0,drop))
+    rows(16,54+drop,[' kmlhhlgssk.',' kmlhllgssk.','  kmllmgsk  ','   kkkkkk   '])
+    rows(36,58,[' kgmlgssk ',' kgmgsssk ','  kkkkkk  '].slice(3-drop))
+  }
+  return cel
+}
+const airCels=bodies.map((body,v)=>[0,1,2,3].map(n=>hangingPaws(body,v,n)))
 function dragon(ctx,state,view){
   const {open,lift,t}=state,v=views.indexOf(view),side=v===1,back=v===2
   const x=side?84:80,y=98-lift
   const blinkNow=(t>.13&&t<.22)||(t>3.23&&t<3.32)||(t>5.78&&t<5.9)
-  const body=open>.025?bodies[v]:idle[v]
+  const body=open>.025?airCels[v][state.drop]:idle[v]
   function flap(sign,far=false){
     if(open<=.025)return
     ctx.save()
