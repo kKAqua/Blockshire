@@ -22,11 +22,23 @@ const uint = (value,bits=256,allowZero=false) => {
 const units = n => uint(n,128)
 const token = id => uint(id,256,true)
 const coin = 10n**18n
+const whole=n=>typeof n==='bigint' && n>0n && n%coin===0n
 export function parsePrice(input) {
   const v = String(input).trim()
-  check(/^(0|[1-9]\d{0,20})(?:\.\d{1,18})?$/.test(v),'Enter a SEED price with up to 18 decimal places.')
-  const [whole,part=''] = v.split('.')
-  return units(BigInt(whole)*coin + BigInt(part.padEnd(18,'0')))
+  check(/^[1-9]\d{0,20}$/.test(v),'Enter a positive whole SEED price.')
+  return units(BigInt(v)*coin)
+}
+function commission(gross,bps) {
+  check(whole(gross) && typeof bps==='bigint' && bps>0n && bps<10000n,'Invalid marketplace fee.')
+  return (gross/coin*bps+9999n)/10000n*coin
+}
+// Each fill pays one rounded fee. Show both ends, not an unconditional payout.
+function proceedsText(qty,cost,bps) {
+  const worst=commission(cost,bps)*qty, gross=qty*cost
+  check(worst<gross,'Minimum unit price at this fee is '+price((19999n-bps)/(10000n-bps)*coin)+'.')
+  const fee=commission(gross,bps)
+  return 'Receive '+price(gross-fee)+' after the '+Number(bps)/100+'% fee in one sale. The treasury receives '+price(fee)+
+    '. Fees round up per purchase.'+(worst>fee?' If sold one by one, you receive '+price(gross-worst)+' in total.':'')
 }
 function price(n) {
   const digits = (n % coin).toString().padStart(18,'0').replace(/0+$/,'')
@@ -53,7 +65,7 @@ async function player({c,account},service) {
   check(active,'Activate your account first.')
 }
 async function payment({c,a,account},operator,total) {
-  check(operators.includes(operator))
+  check(operators.includes(operator) && whole(total))
   const [balance,allowance] = await Promise.all([c.Seed.balanceOf(account),c.Seed.allowance(account,a[operator])])
   check(balance >= total,'You need '+price(total)+' to buy this.')
   return allowance < total ? [step('Seed','approve',a[operator],total)] : []
@@ -98,13 +110,15 @@ export async function listPlan(ctx,key,tokenId,count,asking,duration) {
   if (prior) check(![1n,6n].includes(await m.status(prior)),'Cancel listing #'+prior+' before relisting.')
   const {steps,warning} = await transfer(ctx,key,id,'Marketplace')
   const expiry = uint(BigInt(block)+blocks,64)
-  check(fee>0n&&fee<=10000n,'Invalid marketplace fee.')
-  check(cost*fee>=10000n,'Minimum unit price at this fee is '+price((9999n+fee)/fee)+'.')
+  const summary=proceedsText(qty,cost,fee)
   steps.push(step('Marketplace','listAtFee',a[key],id,qty,cost,expiry,fee))
-  const gross = cost*qty
   return {title:'List '+item(ctx,key,id,traits).name,
-    summary:qty+' × '+price(cost)+'. Receive '+price(gross-gross*fee/10000n)+' if fully sold after the '+Number(fee)/100+'% fee. The treasury receives '+price(gross*fee/10000n)+'. Expires at block '+expiry+'.'+warning,steps,
-    validate:async()=>check(await m.FEE_BPS()===fee,'Listing fee changed. Review the new quote.')}
+    summary:qty+' × '+price(cost)+'. '+summary+' Expires at block '+expiry+'.'+warning,steps,
+    validate:async()=>{
+      check(await m.FEE_BPS()===fee,'Listing fee changed. Review the new quote.')
+      check(await held(ctx,key,id)>=qty && await m.latest(account,a[key],id)===prior && BigInt(await provider.getBlockNumber())<expiry)
+      check((await transfer(ctx,key,id,'Marketplace')).steps.length===steps.length-1,'Permissions changed. Review the trade again.')
+    }}
 }
 
 export async function orderPlan(ctx,orderId,shown,count,action) {
@@ -120,14 +134,18 @@ export async function orderPlan(ctx,orderId,shown,count,action) {
   }
   const qty = units(count)
   check(action==='buy' && status===1n && !eq(account,order.seller) && qty<=order.remaining && (!unique(key) || qty===1n))
-  const [[paid,fee,proceeds],traits] = await Promise.all([
-    c.Marketplace.quote(id,qty),c.Genesis.assetTraits(order.asset,order.tokenId),player(ctx,3)
+  const [[paid,fee,proceeds],traits,bps] = await Promise.all([
+    c.Marketplace.quote(id,qty),c.Genesis.assetTraits(order.asset,order.tokenId),c.Marketplace.orderFeeBps(id),player(ctx,3)
   ])
-  check(paid===order.unitPrice*qty && fee>0n && paid===fee+proceeds)
+  check(whole(order.unitPrice) && paid===order.unitPrice*qty && fee===commission(paid,bps) && whole(proceeds) && paid===fee+proceeds)
   const steps = await payment(ctx,'Marketplace',paid)
   steps.push(step('Marketplace','buy',id,qty,paid,account))
-  return {title:'Buy '+item(ctx,key,order.tokenId,traits).name,
-    summary:qty+' × '+price(order.unitPrice)+' from listing #'+id+'. Total '+price(paid)+'. Seller receives '+price(proceeds)+'. Treasury receives '+price(fee)+'.',steps}
+  const summary=qty+' × '+price(order.unitPrice)+' from listing #'+id+'. Total '+price(paid)+'. Seller receives '+price(proceeds)+'. Treasury receives '+price(fee)+'.'
+  return {title:'Buy '+item(ctx,key,order.tokenId,traits).name,summary,steps,
+    validate:async()=>{
+      const next=await orderPlan(ctx,id,order,qty,'buy')
+      check(next.steps.length===steps.length && next.summary===summary)
+    }}
 }
 
 const has = (mask,index) => (BigInt(mask) & (1n << BigInt(index))) !== 0n
@@ -142,12 +160,12 @@ export async function shopQuote(ctx,npcId,key,tokenId) {
   const [vendor,traits,[hash,category,terms],[inventory,listed,stockKey],owned] = await Promise.all([
     c.NpcBoard.npcs(npc),c.Genesis.assetTraits(asset,id),market.quote(asset,id),market.stock(asset,id),held(ctx,key,id)
   ])
-  check(hash===stockKey && category===traits.category && terms.sale>0n && terms.buyback>0n && terms.buyback<=terms.sale)
+  check(hash===stockKey && category===traits.category && whole(terms.sale) && whole(terms.buyback) && terms.buyback<=terms.sale)
   const canBuy = serves(vendor,category,0), canSell = serves(vendor,category,1)
   let capacity = 0n
   if (canSell && terms.enabled) {
     const [[limits,budget,used,spent,categorySpent],reserve] = await Promise.all([
-      market.pricing(category,traits.generation,traits.typeId), c.Seed.balanceOf(a.BuybackTreasury)
+      market.pricing(category,traits.generation,traits.typeId), c.Seed.availableReserve()
     ])
     check(limits.version===terms.version && limits.buyback===terms.buyback)
     const left = min(terms.dailyUnits-used,(terms.dailyBudget-spent)/terms.buyback,
@@ -221,12 +239,12 @@ function button(parent,text,run,disabled=false) {
   node.onclick = run
   return node
 }
-function field(parent,label,value,decimal=false) {
+function field(parent,label,value,wide=false) {
   const node = el(el(parent,'label',label+' '),'input')
-  node.inputMode = decimal?'decimal':'numeric'
+  node.inputMode = 'numeric'
   node.value = value
   node.maxLength = 78
-  node.style.width = decimal?'10em':'6em'
+  node.style.width = wide?'10em':'6em'
   return node
 }
 function select(parent,label,values) {
@@ -282,12 +300,8 @@ async function listForm(parent,ui,key,id) {
     const net = note(parent,'')
     const update = () => {
       try {
-        const cost=parsePrice(asking.value)
-        if(fee<=0n){net.textContent='Listing fee unavailable.';return}
-        if(cost*fee<10000n){net.textContent='Minimum unit price at this fee is '+price((9999n+fee)/fee)+'.';return}
-        const gross = units(qty.value)*cost
-        net.textContent = 'Receive '+price(gross-gross*fee/10000n)+' after the '+Number(fee)/100+'% fee if fully sold. The treasury receives '+price(gross*fee/10000n)+'.'
-      } catch { net.textContent = 'Enter a quantity and price to see your proceeds.' }
+        net.textContent = proceedsText(units(qty.value),parsePrice(asking.value),fee)
+      } catch (error) { net.textContent = error.message }
     }
     qty.oninput = asking.oninput = update
     update()

@@ -296,7 +296,7 @@ contract HomesteadTest {
         vm.startPrank(ALICE);
         home.redeem(0, 3);
         assert(items.balanceOf(ALICE, 4000) == 0 && game.seed().balanceOf(ALICE) == 1001 ether);
-        assert(game.seed().totalSupply() == 2000 ether);
+        assert(game.seed().totalSupply() == 160_000 ether);
         vm.stopPrank();
     }
 

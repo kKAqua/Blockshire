@@ -31,6 +31,14 @@ abstract contract GenesisIssued {
     }
 }
 
+interface IRewardReserve {
+    function pay(address player, uint256 amount) external;
+}
+
+interface IRewardBoard {
+    function reservedRewards() external view returns (uint256);
+}
+
 interface IRewardWorld {
     function homestead() external view returns (IRewardHome);
 }
@@ -47,7 +55,13 @@ contract Seed is ERC20, Tavern, GenesisPlan {
     error NotIssuer();
     uint256 public constant STARTER_GRANT = 1_000 ether;
 
-    constructor(address round) ERC20("Blockshire Seed", "SEED") Tavern(round) GenesisPlan(round) {}
+    uint256 public constant FIXED_SUPPLY = 160_000 ether;
+    address public reservePool;
+
+    constructor(address round) ERC20("Blockshire Seed", "SEED") Tavern(round) GenesisPlan(round) {
+        // The only issuance. The reserve is not created until this round is bound.
+        _mint(address(this), FIXED_SUPPLY);
+    }
 
     function plan() external view returns (GenesisPlan) {
         return this;
@@ -55,24 +69,36 @@ contract Seed is ERC20, Tavern, GenesisPlan {
 
     /// Only the once-only Genesis.configureRound path can capitalize the pool.
     function fundBuybacks(address pool) external {
-        if (msg.sender != issuer) revert NotIssuer();
-        _mint(pool, 160_000 ether);
+        if (msg.sender != issuer || reservePool != address(0) || pool.code.length == 0) revert NotIssuer();
+        reservePool = pool;
+        _transfer(address(this), pool, balanceOf(address(this)));
+    }
+
+    /// Live NPC commitments remain backed even across budget changes and UTC midnight.
+    function availableReserve() public view returns (uint256) {
+        if (reservePool == address(0)) return balanceOf(address(this));
+        uint256 locked = IRewardBoard(IRoundAccess(issuer).npcBoard()).reservedRewards();
+        uint256 cash = balanceOf(reservePool);
+        return cash > locked ? cash - locked : 0;
     }
 
     function grant(address player) external returns (uint256 amount) {
         if (msg.sender != issuer) revert NotIssuer();
         IRewardHome farm = IRewardWorld(issuer).homestead();
         amount = address(farm) == address(0) ? STARTER_GRANT : farm.balanceRules().starterGrant();
-        _mint(player, amount);
+        _reward(player, amount);
     }
 
     function rewardQuest(address player, uint256 amount) external {
         if (msg.sender != IRoundAccess(issuer).npcBoard()) revert NotIssuer();
-        _mint(player, amount);
+        _reward(player, amount);
     }
 
     function _reward(address player, uint256 amount) internal override {
-        _mint(player, amount);
+        // Production admission opens only after binding. Standalone fixtures and
+        // the original tavern draw from the same finite balance before binding.
+        if (reservePool == address(0)) _transfer(address(this), player, amount);
+        else IRewardReserve(reservePool).pay(player, amount);
     }
 }
 

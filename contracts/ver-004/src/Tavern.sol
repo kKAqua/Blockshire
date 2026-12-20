@@ -189,7 +189,9 @@ abstract contract Tavern is ReentrancyGuard {
             uint256 limit = score >= 100 ? 1 : score >= 20 ? 2 : 4;
             if (5 - rarity < limit) limit = 5 - rarity;
             uint256 units = 1 + (roll >> 64) % limit;
-            uint256 reward = score * 1 ether + ((roll >> 128) % 100) * 0.01 ether;
+            // The legacy board also settles in whole SEED. Tiny configured
+            // base costs may round to zero when converted to difficulty.
+            uint256 reward = (score == 0 ? 1 : score) * 1 ether;
             requests[slot] = Request(c.asset, c.item, units, reward);
         }
     }

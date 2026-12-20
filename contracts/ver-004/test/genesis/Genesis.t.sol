@@ -99,7 +99,7 @@ contract GenesisTest {
         vm.stopPrank();
         assert(dollar.balanceOf(address(treasury)) == 1e6);
         assert(seed.balanceOf(ALICE) == 1_000 ether);
-        assert(seed.totalSupply() == 1_000 ether);
+        assert(seed.totalSupply() == 160_000 ether && seed.availableReserve() == 159_000 ether);
     }
 
     function testApprovalDoesNotReserveLastSeat() public {
@@ -117,7 +117,7 @@ contract GenesisTest {
         assert(game.status(ALICE, CHARACTER) == Genesis.State.Available);
         assert(dollar.balanceOf(ALICE) == 1e6);
         assert(game.assigned() == 0 && game.seatsLeft() == 13);
-        assert(seed.totalSupply() == 14_000 ether);
+        assert(seed.totalSupply() == 160_000 ether && seed.availableReserve() == 146_000 ether);
     }
 
     function testStaleQuoteAndDisabledToken() public {
@@ -144,7 +144,7 @@ contract GenesisTest {
         vm.expectRevert(abi.encodeWithSelector(IERC20Errors.ERC20InsufficientAllowance.selector, address(game), 0, 1e6));
         game.activate(dollar, 1e6, 1);
         vm.stopPrank();
-        assert(!game.active(ALICE) && game.admitted() == 0 && seed.totalSupply() == 0);
+        assert(!game.active(ALICE) && game.admitted() == 0 && seed.totalSupply() == 160_000 ether && seed.availableReserve() == 160_000 ether);
     }
 
     function testInsufficientReceiptRollsBackEverything() public {
@@ -157,7 +157,7 @@ contract GenesisTest {
         vm.stopPrank();
         assert(token.balanceOf(address(treasury)) == 0 && token.balanceOf(ALICE) == 2e6);
         assert(game.seatsLeft() == 13 && !game.active(ALICE));
-        assert(seed.totalSupply() == 0 && game.status(ALICE, HOUSE) == Genesis.State.Locked);
+        assert(seed.totalSupply() == 160_000 ether && seed.availableReserve() == 160_000 ether && game.status(ALICE, HOUSE) == Genesis.State.Locked);
     }
 
     function testPrivileges() public {

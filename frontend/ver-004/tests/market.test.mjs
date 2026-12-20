@@ -16,9 +16,9 @@ function setup() {
   const m = {npc,order,terms,status:1n,prior:0n,stock:4n,held:10n,balance:200n*unit,allowance:0n,
     reserve:30n*unit,used:1n,spent:4n*unit,groupSpent:20n*unit,budget:44n*unit,approved:false}
   const c = {
-    Seed:{balanceOf:who=>who===a.BuybackTreasury?m.reserve:m.balance,allowance:()=>m.allowance},
+    Seed:{availableReserve:()=>m.reserve,balanceOf:()=>m.balance,allowance:()=>m.allowance},
     Marketplace:{orderFeeBps:()=>200n,FEE_BPS:()=>m.fee??200n,runner:{getBlockNumber:()=>100},status:()=>m.status,order:()=>m.order,latest:()=>m.prior,
-      orderCount:()=>1n,page:()=>[[m.order],[m.status]],quote:(id,n)=>[n*5n*unit,n*unit/10n,n*49n*unit/10n]},
+      orderCount:()=>1n,page:()=>[[m.order],[m.status]],quote:(id,n)=>[n*5n*unit,unit,(5n*n-1n)*unit]},
     Genesis:{checkOpen:()=>{},requireService:()=>{},active:()=>true,
       assetTraits:(asset,id)=>asset===a.Wildlife?{typeId:2n,generation:1n,category:3n}:
         {typeId:id,generation:1n,category:5n}},
@@ -36,20 +36,20 @@ function setup() {
 }
 
 test('exact SEED pricing rejects exponent notation, rounding, zero and uint128 overflow',()=>{
-  assert.equal(parsePrice('1.000000000000000001'),unit+1n)
-  assert.equal(parsePrice('0.000000000000000001'),1n)
-  for(const v of ['0','-1','00','1.0000000000000000001','1e7','1,000','Infinity','0x12','',String(1n<<69n)])
+  assert.equal(parsePrice('1'),unit)
+  assert.equal(parsePrice('1000'),1000n*unit)
+  for(const v of ['1.000000000000000001','0.000000000000000001','2.5','1.0','0','-1','00','1.0000000000000000001','1e7','1,000','Infinity','0x12','',String(1n<<69n)])
     assert.throws(()=>parsePrice(v))
 })
 
 test('listings approve the market, bind exact terms and reject stale or excessive inventory',async()=>{
-  const ctx=setup(), list=()=>listPlan(ctx,'Farm',4000,'4','1.5',1800)
+  const ctx=setup(), list=()=>listPlan(ctx,'Farm',4000,'4','2',1800)
   const offer=await list()
   assert.deepEqual(offer.steps,[
     {target:'Farm',method:'setApprovalForAll',args:[a.Marketplace,true]},
-    {target:'Marketplace',method:'listAtFee',args:[a.Farm,4000n,4n,15n*unit/10n,1900n,200n]}
+    {target:'Marketplace',method:'listAtFee',args:[a.Farm,4000n,4n,2n*unit,1900n,200n]}
   ])
-  assert.match(offer.summary,/5.88 SEED/)
+  assert.match(offer.summary,/7 SEED.*one by one.*4 SEED/)
   assert.match(offer.summary,/ongoing transfer permission/)
   ctx.m.approved=true
   assert.equal((await list()).steps.length,1)
@@ -262,20 +262,44 @@ test('the listing fee shown to a seller is bound in calldata and checked at revi
   const ctx=setup()
   ctx.m.fee=759n
   const tx=await listPlan(ctx,'Farm',4000,'4','25',1800)
-  assert.match(tx.summary,/92.41 SEED.*7.59% fee/)
+  assert.match(tx.summary,/92 SEED.*7.59% fee/)
   assert.equal(tx.steps.at(-1).args[5],759n)
   await tx.validate()
   ctx.m.fee=0n
   await assert.rejects(tx.validate(),/fee changed/)
   await assert.rejects(listPlan(ctx,'Farm',4000,'4','25',1800),/Invalid marketplace fee/)
   ctx.m.fee=200n
-  await assert.rejects(listPlan(ctx,'Farm',4000,'4','0.000000000000000049',1800),/Minimum unit price/)
-  const min=await listPlan(ctx,'Farm',4000,'1','0.000000000000000050',1800)
-  assert.match(min.summary,/treasury receives 0.000000000000000001 SEED/)
+  await assert.rejects(listPlan(ctx,'Farm',4000,'4','0.000000000000000049',1800),/whole SEED/)
+  await assert.rejects(listPlan(ctx,'Farm',4000,'4','1',1800),/Minimum unit price at this fee is 2 SEED/)
+  const min=await listPlan(ctx,'Farm',4000,'1','2',1800)
+  assert.match(min.summary,/treasury receives 1 SEED/)
   const normal=await listPlan(ctx,'Farm',4000,'4','25',1800)
   assert.match(normal.summary,/98 SEED.*2% fee.*treasury receives 2 SEED/)
   const buy=await orderPlan(ctx,1,ctx.m.order,'2','buy')
-  assert.match(buy.summary,/Total 10 SEED.*Seller receives 9.8 SEED.*Treasury receives 0.2 SEED/)
+  assert.match(buy.summary,/Total 10 SEED.*Seller receives 9 SEED.*Treasury receives 1 SEED/)
   ctx.c.Marketplace.quote=()=>[10n*unit,0n,10n*unit]
   await assert.rejects(orderPlan(ctx,1,ctx.m.order,'2','buy'))
+})
+
+test('each partial sale must leave positive proceeds and pay the exact rounded fee',async()=>{
+  const ctx=setup()
+  ctx.m.fee=5001n
+  await assert.rejects(listPlan(ctx,'Farm',4000,'4','2',1800),/3 SEED/)
+  assert.match((await listPlan(ctx,'Farm',4000,'4','3',1800)).summary,/Receive 5 SEED.*one by one.*4 SEED/)
+  ctx.m.fee=9999n
+  await assert.rejects(listPlan(ctx,'Farm',4000,'4','9999',1800),/10000 SEED/)
+  await listPlan(ctx,'Farm',4000,'4','10000',1800)
+  ctx.m.fee=10000n
+  await assert.rejects(listPlan(ctx,'Farm',4000,'4','10000',1800),/Invalid marketplace fee/)
+  const plan=await orderPlan(ctx,1,ctx.m.order,2,'buy')
+  await plan.validate()
+  ctx.m.allowance=10n*unit
+  await assert.rejects(plan.validate)
+  ctx.m.allowance=0n
+  for(const fee of [unit/2n,2n*unit]){
+    ctx.c.Marketplace.quote=()=>[10n*unit,fee,10n*unit-fee]
+    await assert.rejects(orderPlan(ctx,1,ctx.m.order,2,'buy'))
+  }
+  ctx.m.terms.sale+=1n
+  await assert.rejects(shopQuote(ctx,3,'Farm',4000))
 })

@@ -220,7 +220,7 @@ contract EligibilityTest is EconomyFixture {
         Marketplace market = Marketplace(vm.deployCode("Marketplace.sol:Marketplace", abi.encode(game)));
         vm.startPrank(BOB);
         game.characters().approve(address(market), 0);
-        market.list(address(game.characters()), 0, 1, 1 ether, uint64(block.number + 500));
+        market.list(address(game.characters()), 0, 1, 2 ether, uint64(block.number + 500));
         vm.stopPrank();
         vm.startPrank(ALICE);
         home.equip(AssetRegistry.Kind.Farm, 0);
@@ -230,8 +230,8 @@ contract EligibilityTest is EconomyFixture {
         home.buy(3000, 1);
         vm.expectRevert();
         wild.buyAnimal(0);
-        seed.approve(address(market), 1 ether);
-        market.buy(1, 1, 1 ether, ALICE);
+        seed.approve(address(market), 2 ether);
+        market.buy(1, 1, 2 ether, ALICE);
         assert(!home.canPlay(ALICE));
         home.equip(AssetRegistry.Kind.Character, 0);
         assert(home.canPlay(ALICE));

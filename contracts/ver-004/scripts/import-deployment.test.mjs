@@ -12,8 +12,8 @@ import {offlineImporter} from './offline-import.mjs'
 
 // Independently pinned Linux/Foundry v1.11.0 rehearsal. It has no publication directory.
 const {checkDownload,importDeployment}=offlineImporter({
-  buildSha256:'a039475c27e9613622c5a728af0b2c6c57472cb018cf6558e06fcf422a0d39ff',
-  abiSha256:'cf36905c4c9b6577e0eb4cee03ef21d2c009afbb92978dd324e6e2d5be88d1ef',
+  buildSha256:'68fd80c4d9dcc7017719dffc42b8c96a4eb95fbac3c8f02b9d59fe1c77872de6',
+  abiSha256:'416f7e59ea60d5438e5424c25bfee1a89536cbbf16906be42655e23ec569331c',
   dashboard:'0xf5bc64d90daf83ee277ad3700570dec93aa97b9389ee58e510d54791b2625a34',
   original:'0x64c331d3871b9d5d8acb0a2cfc6b103dc331cf1979b48579676a202a743323bc',
 })

@@ -204,7 +204,7 @@ test('only the Editor can simulate a mature account, without aging the farm or c
       await currentTarget.onclick({currentTarget})
     }
     await showWish({host,design:{rows:[]},practice:s,editorMode,repaint:()=>refreshed++,send:()=>assert.fail()})
-    assert.ok(find('160,742 SEED'))
+    assert.ok(find('159,742 SEED'))
     assert.equal(find('Make a wish').disabled,true)
     assert.equal(!!find('Simulate'),editorMode)
     if(!editorMode)continue
@@ -374,6 +374,7 @@ test('saved repairs and official purchases credit the same practice treasury exa
   const s=createPractice(true)
   const quote=()=>practiceQuote(s,1).reserve
   const start=quote()
+  assert.equal(start+BigInt(s.seed)*unit,160000n*unit)
   let charged=syncPracticeRepair(s,100,0)
   charged=syncPracticeRepair(s,100,charged)
   assert.equal(quote(),start+100n*unit)

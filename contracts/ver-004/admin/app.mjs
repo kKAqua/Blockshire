@@ -1,15 +1,16 @@
+import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=fixed1'
 import { searchable, search, renderRows } from './directory.mjs?v=wish1'
 import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus } from './workspace.mjs?v=tv1'
 import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=pet5'
-import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText } from './world.mjs?v=wish1'
-import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=layout1'
+import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText } from './world.mjs?v=fixed1'
+import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=fixed1'
 import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=tv1'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from 'ethers'
 import { imageChange, imageIds } from './image-uri.mjs'
 import { icon } from './icons.mjs'
-import { openRound } from './chain.mjs?v=layout1'
+import { openRound } from './chain.mjs?v=fixed1'
 import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from '../scripts/talents.mjs?v=tv1'
-import { genesisInput, releaseTag } from '../scripts/deploy-core.mjs?v=layout1'
+import { genesisInput, releaseTag } from '../scripts/deploy-core.mjs?v=fixed1'
 import {
   key as designHash,
   groups,
@@ -30,7 +31,9 @@ import {
   unique,
   zeros,
   decimal,
-  seed,
+  gameSeed,
+  checkQuestBudgets,
+  reserveTransfer,
   units,
   addr,
   ll,
@@ -52,7 +55,7 @@ import {
   burnPlan,
   metadata,
   pathOf,
-} from './model.mjs?v=layout1'
+} from './model.mjs?v=fixed1'
 
 const $ = (q) => document.querySelector(q),
   $$ = (q) => Array.from(document.querySelectorAll(q))
@@ -226,7 +229,7 @@ const mode = () => (live ? '链上操作' : '本地沙盒')
 const addresses = () =>
   live?.manifest.addresses ??
   Object.fromEntries(
-    [...groups, 'Seed', 'MockUSDC', 'MockUSDT'].map((n, i) => [n, '0x' + String(i + 1).padStart(40, '0')]),
+    [...groups, 'Seed', 'MockUSDC', 'MockUSDT', 'BuybackTreasury'].map((n, i) => [n, '0x' + String(i + 1).padStart(40, '0')]),
   )
 function notify(text) {
   toast.textContent = text
@@ -476,8 +479,8 @@ function overview() {
   const cards =
     metric('user', '', '激活钱包', num(t.wallets), '个') +
     metric('layers', 'purple', '已登记款式', s.rows.length, '款') +
-    metric('sprout', 'gold', 'SEED 发行量', fmt(t.seed), 'SEED') +
-    metric('coins', 'blue', '回购资金池', fmt(t.reserve), 'SEED')
+    metric('sprout', 'gold', t.fixedSupply ? '固定发行量' : 'SEED 发行量', fmt(t.seed), 'SEED') +
+    metric('coins', 'blue', t.fixedSupply ? '可用储备' : '回购资金池', fmt(t.availableReserve ?? t.reserve), 'SEED')
   const listing = groups
     .map((group, i) => {
       const list = s.rows.filter((r) => r.collection === group),
@@ -1090,6 +1093,8 @@ async function review(next, restore) {
           ['网络', live.manifest.chainId],
           ['签名钱包', s.account],
           ['目标合约', tx.to],
+          ['方法选择器', tx.data.slice(0, 10)],
+          ['随交易发送的 ETH', '0（另付网络费）'],
           ['预估 Gas', tx.gas],
         ]) +
         '<details><summary>交易数据</summary><pre>' +
@@ -1611,7 +1616,7 @@ async function issue(r) {
       }
       const rules = emptyRules(),
         diff = []
-      for (const k of Object.keys(fields)) rules[k] = k === 'minSeed' ? seed(value(k)) : amount(value(k))
+      for (const k of Object.keys(fields)) rules[k] = k === 'minSeed' ? gameSeed(s, value(k)) : amount(value(k))
       rules.afterRain = checked('afterRain')
       rules.inventory = BigInt(rules.minUnits) ? addresses()[value('inventory')] : ZeroAddress
       for (const [k, [, ...choices]] of Object.entries(maskDefs))
@@ -1625,7 +1630,7 @@ async function issue(r) {
           !s.rows.some((o) => o.collection === name && (unique(o.c) ? o.tokens?.includes(id) : o.id === id))
         )
           throw Error('缺少该系列的有效 Token ID · ' + name + ' #' + id)
-        return { asset: addresses()[name], id, amount: name === 'Seed' ? seed(v, 256) : amount(v) }
+        return { asset: addresses()[name], id, amount: name === 'Seed' ? gameSeed(s, v, 256) : amount(v) }
       })
       if (
         BigInt(rules.minUnits) &&
@@ -1690,6 +1695,7 @@ async function price(r) {
     '官方定价 · ' + full(r),
     notice(
       '价格适用于同代同款所有副本。回购需同时具备单款额度、分类预算和资金池余额。' +
+      (s.totals.fixedSupply ? '售价和回购价须为正整数 SEED。' : '') +
       (s.world.wishLimits?'官方售价用于金库估值和许愿权重。种子和动物的初始售价取自创世购入价，后续独立调整。':'') +
       '仅农作物和畜产品回购后自动入库并按官方售价上架，其他类别沿用原有规则。' +
       (r.c >= 11 && r.c <= 15 ? '此售价也用于加工铺购买新工具，无需上架库存。' : ''),
@@ -1707,16 +1713,16 @@ async function price(r) {
         ['今日已回购', r.usage?.units || 0],
         ['单款今日已用', units(r.usage?.spent) + ' SEED'],
         ['分类今日已用', units(r.usage?.category) + ' SEED'],
-        ['回购池余额', fmt(s.totals.reserve) + ' SEED'],
+        [s.totals.fixedSupply ? '回购可用储备' : '回购池余额', fmt(s.totals.availableReserve ?? s.totals.reserve) + ' SEED'],
       ]) +
       '<hr>' +
       btn('budget', '管理分类预算', 'flat', r.c),
     () => {
-      const sale = seed(value('sale')),
-        buyback = seed(value('buyback')),
+      const sale = gameSeed(s, value('sale')),
+        buyback = gameSeed(s, value('buyback')),
         enabled = checked('enabled'),
         n = decimal(value('dailyUnits'), 64),
-        b = seed(value('dailyBudget'))
+        b = gameSeed(s, value('dailyBudget'))
       if (!BigInt(buyback) || BigInt(buyback) > BigInt(sale)) throw Error('回购价须大于零且不高于售价')
       if (enabled && (!BigInt(n) || BigInt(b) < BigInt(buyback)))
         throw Error('开启回购需要至少一份的数量和预算')
@@ -1735,7 +1741,7 @@ async function price(r) {
         {
           key: r.key,
           impact:
-            enabled && (BigInt(daily) < BigInt(buyback) || BigInt(s.totals.reserve) < BigInt(buyback))
+            enabled && (BigInt(daily) < BigInt(buyback) || BigInt(s.totals.availableReserve ?? s.totals.reserve) < BigInt(buyback))
               ? '目前分类预算或回购池不足，开启后仍无法回购。'
               : '每日限额按 UTC 零点重置。',
         },
@@ -1759,7 +1765,7 @@ function budget(c = 0) {
       '<hr>' +
       notice('同一类别的全部款式共用预算。设为 0 会阻止该类别的回购。'),
     () => {
-      const n = seed(value('daily'), 256)
+      const n = gameSeed(s, value('daily'), 256)
       return formOp('OfficialStore', 'setBudgetChecked', [c, n, prior], kindNames[c] + ' · 分类回购预算', [
         ['SEED / 日', units(prior), units(n)],
       ])
@@ -1925,7 +1931,10 @@ function npcPage() {
     budgetTable(s.questBudget, s.account) +
     '<p class="sub pad">全服与单钱包额度同时生效，所有 NPC 共用，UTC 零点重置已发统计，未到期的任务继续预留奖励。单钱包已发数量' +
     (live ? '仅显示当前连接钱包。' : '为沙盒示例。') +
-    '商城回购另计预算。</p></section></div>'
+    (s.totals.fixedSupply
+      ? '奖励、激活和回购共用储备，任务按接单金额预留。当前可用 '+fmt(s.totals.availableReserve)+' SEED。'
+      : '商城回购另计预算。') +
+    '</p></section></div>'
   )
 }
 function editNpc(id) {
@@ -1975,11 +1984,13 @@ function editQuestBudget() {
   const b = s.questBudget
   editor(
     '任务奖励日预算',
+    (s.totals.fixedSupply ? notice('请输入整数 SEED。全服每天最多 5,000，每个钱包每天最多 100。') : '') +
     grid(field('global', '全服 · SEED', units(b.globalLimit)) +
       field('wallet', '每个钱包 · SEED', units(b.walletLimit))) +
     '<hr>' + notice('任一上限设为 0 将暂停新接单。已接委托仍可按原金额交付，已发奖励不会清零。', true),
     () => {
-      const global = seed(value('global'), 256), wallet = seed(value('wallet'), 256)
+      const global = gameSeed(s, value('global'), 256), wallet = gameSeed(s, value('wallet'), 256)
+      checkQuestBudgets(s, global, wallet)
       return formOp('NpcBoard', 'setBudgets', [global, wallet], '任务奖励日预算', [
         ['全服 SEED / 日', units(b.globalLimit), units(global)],
         ['单钱包 SEED / 日', units(b.walletLimit), units(wallet)],
@@ -2065,10 +2076,19 @@ function treasury() {
     metric('coins', 'blue', '激活金库 USDC', t.USDC, 'USDC') +
     metric('coins', '', '激活金库 USDT', t.USDT, 'USDT') +
     metric('sprout', 'gold', '主金库 SEED', fmt(t.treasury), 'SEED') +
-    metric('bank', 'purple', '回购资金池', fmt(t.reserve), 'SEED') +
+    metric('bank', 'purple', t.fixedSupply ? '储备总余额' : '回购资金池', fmt(t.reserve), 'SEED') +
     '</div>' +
-    '<div class="stack"><section class="panel">' +
-    head('激活与主金库', btn('withdraw', icon('bank') + '提取资金', 'primary')) +
+    '<div class="stack">' +
+    (t.fixedSupply
+      ? '<section class="panel">' + head('SEED 固定发行', tag('仅创世发行')) +
+        table(['发行总量', '储备总余额', '已预留任务奖励', '可用储备'],
+          tr([fmt(t.seed), fmt(t.reserve), fmt(t.reservedRewards), fmt(t.availableReserve)])) +
+        '<p class="sub pad">每轮固定发行 ' + fmt(t.fixedSupply) + ' SEED。激活奖励、任务和回购从同一储备支付。可用储备已扣除未到期的任务奖励。储备不足时暂停接受无法支付的新任务。管理员不能从储备提款。</p></section>'
+      : '') +
+    '<section class="panel">' +
+    head('激活与主金库', '<div class="tools">' +
+      (t.fixedSupply ? btn('reserve', 'SEED 划入储备', 'mini', '', BigInt(t.treasury) < 10n**18n || (live && s.owners.Treasury !== s.account) ? 'disabled' : '') : '') +
+      btn('withdraw', icon('bank') + (t.fixedSupply ? '提取稳定币' : '提取资金'), 'primary', '', live && s.owners.Treasury !== s.account ? 'disabled' : '') + '</div>') +
     table(
       ['支付币种', '激活单价', '当前状态', '操作'],
       ['MockUSDC', 'MockUSDT']
@@ -2086,23 +2106,42 @@ function treasury() {
     head('配方金库') +
     table(['金库', 'SEED 余额', 'NFT 库存条目', '操作'], rows) +
     '</section>' +
-    notice('配方款项只能划入回购池，NFT 只能划入官方库存。回购池仅用于结算玩家售出，不提供管理员提款。') +
+    notice(t.fixedSupply ? '配方款项只能划入储备，NFT 只能划入官方库存。'
+      : '配方款项只能划入回购池，NFT 只能划入官方库存。回购池仅用于结算玩家售出，不提供管理员提款。') +
     '</div>'
   )
 }
+function moveToReserve() {
+  const t = s.totals
+  editor('主金库 SEED 划入储备',
+    notice('只能转至本轮回购池，划入后管理员不能提取。', true) +
+    dl([['主金库余额', fmt(t.treasury) + ' SEED'], ['储备地址', addresses().BuybackTreasury]]) +
+    field('qty', '划入数量 · 整 SEED', '', 'inputmode="numeric"'), () => {
+      const args = reserveTransfer(s, addresses(), value('qty'))
+      const qty = BigInt(args[2])
+      return formOp('Treasury', 'withdraw', args, '主金库 SEED 划入储备', [
+        ['储备地址', '—', args[1]],
+        ['划入 SEED', '—', fmt(qty)],
+        ['主金库余额', fmt(t.treasury), fmt(BigInt(t.treasury) - qty)],
+        ['可用储备', fmt(t.availableReserve), fmt(BigInt(t.availableReserve) + qty)],
+      ], { token: 'Seed' })
+    })
+}
 function withdraw() {
   const t = s.totals
+  const tokens = t.fixedSupply ? ['MockUSDC', 'MockUSDT'] : ['MockUSDC', 'MockUSDT', 'Seed']
   editor(
     '主金库提款',
     notice('仅限 Treasury 所有者。提款将实际转出金库资产，请独立核对收款地址。', true) +
-      grid(label('资产', sel('coin', ['MockUSDC', 'MockUSDT', 'Seed'])) + field('qty', '数量')) +
+      grid(label('资产', sel('coin', tokens)) + field('qty', '数量')) +
       '<br>' +
       field('recipient', '收款地址', '', 'placeholder="0x…"'),
     () => {
-      const token = value('coin'),
-        recipient = addr(value('recipient')),
+      const token = value('coin')
+      if (!tokens.includes(token)) throw Error('该资产不支持直接提款')
+      const recipient = addr(value('recipient')),
         dp = token === 'Seed' ? 18 : 6
-      const n = parseUnits(value('qty'), dp),
+      const n = token === 'Seed' ? BigInt(gameSeed(s, value('qty'), 256)) : parseUnits(value('qty'), dp),
         balance = dp === 18 ? BigInt(t.treasury) : parseUnits(t[token.slice(4)], 6)
       if (n <= 0n || n > balance) throw Error('数量须为正且不超过余额')
       return formOp(
@@ -2145,7 +2184,7 @@ function vault(v) {
     () => {
       const { r, id, n } = entries[+value('entry')],
         token = r?.collection || 'Seed',
-        qty = r ? amount(value('qty')) : seed(value('qty'), 256)
+        qty = r ? amount(value('qty')) : gameSeed(s, value('qty'), 256)
       if (!BigInt(qty) || BigInt(qty) > BigInt(n)) throw Error('请核对资产和余额')
       return formOp(
         v,
@@ -2919,8 +2958,7 @@ function connect() {
       const progress = dialog.querySelector('.err')
       try {
         progress.textContent = '请在钱包中连接账户…'
-        const [account] = await wallet.request({ method: 'eth_requestAccounts' })
-        if (!account) throw Error('未选择账户')
+        const account = await connectAccount(wallet, m.chainId)
         progress.textContent = '正在核对合约地址、部署收据和链上事件…'
         const session = await openRound(wallet, data, m, account)
         if (ticket !== nonce || !dialog.open) {
@@ -2941,7 +2979,7 @@ function connect() {
     },
     '连接并校验',
   )
-  const getManifest = chooseRound(F('manifest'), $('#deployment'), 'zh')
+  const getManifest = chooseRound(F('manifest'), $('#deployment'), 'zh', text => checkFile(text, '__WALLET_ROUND__'))
   F('manifest').onchange = () =>
     run(async () => {
       const dest = $('#deployment')
@@ -3201,6 +3239,8 @@ document.addEventListener('click', (e) => {
           ),
           () => stock(r),
         )
+      case 'reserve':
+        return moveToReserve()
       case 'withdraw':
         return withdraw()
       case 'quote':
@@ -3336,9 +3376,7 @@ window.addEventListener('popstate', () => {
   }
 })
 try {
-  const response = await fetch('./data.json',{cache:'no-store'})
-  if (!response.ok) throw Error('未找到构建数据')
-  data = await response.json()
+  data = await readCatalog('__WALLET_CATALOG__')
   requireReleaseCatalog(data)
   const bs=window.BS
   if(bs?.stats){

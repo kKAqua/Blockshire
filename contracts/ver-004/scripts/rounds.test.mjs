@@ -434,8 +434,8 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   await (await at('Marketplace').buy(1,1,parseEther('6'),buyer.address)).wait()
   assert.equal(await at('Farm').balanceOf(buyer.address,4000),1n)
   assert.equal(await at('Farm').balanceOf(grower,4000),5n)
-  assert.equal(await at('Seed').balanceOf(grower),parseEther('40.88'))
-  assert.equal(await at('Seed').balanceOf(a.Treasury),parseEther('0.12'))
+  assert.equal(await at('Seed').balanceOf(grower),parseEther('40'))
+  assert.equal(await at('Seed').balanceOf(a.Treasury),0n)
 
   // The pool is funded at launch and replenished by primary purchases.
   const seller = await provider.getSigner(1)
@@ -452,13 +452,15 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   await (await token.approve(a.Wildlife,0)).wait()
   const store = at('OfficialStore').connect(seller)
   assert.equal((await store.quote(a.Farm,4000)).terms.enabled,true)
-  assert.equal(await token.balanceOf(a.BuybackTreasury),parseEther('160965'))
+  assert.equal(await token.balanceOf(a.BuybackTreasury),parseEther('158966'))
   await (await home.connect(seller).harvest(1)).wait()
   assert.equal(await at('Workshop').wear(grower,7006),3n)
   assert.equal(await at('Farm').balanceOf(grower,4000),9n)
   assert.equal(await token.candidateCount(),0n)
   await assert.rejects(token.tavernBoard(grower))
   const supply = await token.totalSupply()
+  assert.equal(supply,parseEther('160000'))
+  assert.equal(await token.reservePool(),a.BuybackTreasury)
   const board = at('NpcBoard').connect(seller)
   let request
   for (let n=0; n<64; ++n) {
@@ -474,12 +476,15 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   await assert.rejects(board.acceptAtTerms.staticCall(3,request.day,request.units+1n,request.reward))
   await (await board.acceptAtTerms(3,request.day,request.units,request.reward)).wait()
   assert.equal((await board.activeTasks(grower)).length,1)
+  assert.equal(await board.reservedRewards(),request.reward)
+  assert.equal(await token.availableReserve(),parseEther('158966')-request.reward)
   await (await board.deliver(3,request.day)).wait()
   assert.equal((await board.activeTasks(grower)).length,0)
   assert.equal(await at('Farm').balanceOf(grower,4000),9n-request.units)
-  assert.equal(await token.balanceOf(grower),parseEther('40.88')+request.reward)
-  assert.equal(await token.totalSupply(),supply+request.reward)
-  assert.equal(await token.balanceOf(a.BuybackTreasury),parseEther('160965'))
+  assert.equal(await token.balanceOf(grower),parseEther('40')+request.reward)
+  assert.equal(request.reward,parseEther('25'))
+  assert.equal(await token.totalSupply(),supply)
+  assert.equal(await token.balanceOf(a.BuybackTreasury),parseEther('158966')-request.reward)
   await assert.rejects(board.deliver.staticCall(3,request.day))
 
   // Only an explicit disposal can release this slot. Payment goes to the shop.
@@ -497,7 +502,7 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   const beforeCleanup=await token.balanceOf(grower)
   await (await ranch.clearDeadAnimalAt(0,0,fee)).wait()
   assert.equal(await token.balanceOf(grower),beforeCleanup-fee)
-  assert.equal(await token.balanceOf(a.BuybackTreasury),parseEther('160965')+fee)
+  assert.equal(await token.balanceOf(a.BuybackTreasury),parseEther('158966')-request.reward+fee)
   assert.equal(await ranch.penCount(grower,0),0n)
   assert.equal((await at('Workshop').trough(grower,0)).rate,0n)
   assert.equal(await at('Farm').balanceOf(grower,5000),0n)
@@ -860,7 +865,7 @@ test('NFT catalog mirrors all Genesis traits and production intervals', {timeout
   await send(c.Genesis.connect(last).requestDraw(1))
   await send(c.Wrapper.answer(26,70,{gasLimit:2700000}))
   assert.equal(await c.Genesis.status(last.address,1),4n)
-  assert.equal(await c.Seed.balanceOf(a.BuybackTreasury),parseEther('160000'))
+  assert.equal(await c.Seed.balanceOf(a.BuybackTreasury),parseEther('146000'))
   assert.equal(await c.Houses.balanceOf(last.address,2),1n)
   assert.equal((await reg.genesisAvailability(1)).available,0n)
   assert.equal((await reg.edition(1,1)).totalMints,13n)
@@ -966,7 +971,7 @@ test('player journey with dashboard Genesis, tool replacement and timed NPC deli
   await send(workshop.buyToolAt(2, 7003, quote.sale, quote.version))
   assert.equal(await items.balanceOf(who, 7003), 1n)
   assert.equal(await workshop.wear(who, 7003), 0n)
-  assert.equal(await seed.balanceOf(a.BuybackTreasury), parseEther('160000') + land + pen + quote.sale)
+  assert.equal(await seed.balanceOf(a.BuybackTreasury), parseEther('159000') + land + pen + quote.sale)
 
   const start = await at('RoundPolicy').start()
   async function dawn(day) {

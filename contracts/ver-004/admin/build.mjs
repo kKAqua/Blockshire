@@ -115,6 +115,7 @@ for (const f of [
   'presets.mjs',
   'spawn.mjs',
   'chain.mjs',
+  'wallet-check.mjs',
   'icons.mjs',
   'image-uri.mjs',
   'directory.mjs',
@@ -127,7 +128,10 @@ for (const f of [
     .replaceAll("from 'ethers'", "from './ethers.min.js'")
     .replaceAll("from '../scripts/", "from './")
     .replaceAll("from '../../../frontend/ver-004/game/scout-rules.mjs'", "from './play/scout-rules.mjs?v=pet5'")
-  write(f.split('/').pop(), text)
+  const entry = f === 'app.mjs' || f === 'player.mjs'
+  const pinned = entry ? bind(bind(text, '__WALLET_CATALOG__', sha256(readFileSync(join(out, 'data.json')))),
+    '__WALLET_ROUND__', hasRound ? sha256(readFileSync(join(out, 'manifest.json'))) : 'unpublished') : text
+  write(f.split('/').pop(), pinned)
 }
 for (const file of ['dist/ethers.min.js', 'LICENSE.md'])
   copyFileSync(
@@ -165,6 +169,10 @@ session = bind(session, '__DATA_SHA256__', digest('data.json'))
 // replace the published project in the wallet build or change its addresses.
 const source = readFileSync(join(out,'play','game.mjs'), 'utf8')
 const html = readFileSync(join(out,'play','index.html'), 'utf8')
+// The editor can change its preview cache key independently of this release.
+const entries = [...html.matchAll(/<script\b[^>]*?\ssrc=(["'])(\.\/game\.mjs(?:\?v=[\w-]+)?)\1[^>]*>/gi)]
+if (entries.length !== 1) throw Error('Check player binding for ./game.mjs')
+const entry = entries[0][2]
 for (const editor of [false, true]) {
   const prefix = editor ? 'editor-' : ''
   const pin = editor ? 'editor' : hasRound ? digest('manifest.json') : launch
@@ -178,7 +186,7 @@ for (const editor of [false, true]) {
     './' + target + '?v=' + digest('play/' + target).slice(0,16)))
   const page = editor ? html.replace('Base Sepolia · Testnet','Editor · No wallet') : html
   write('play/' + (editor ? 'editor' : 'index') + '.html',
-    bind(page, './game.mjs?v=editor7', './' + game + '?v=' + digest('play/' + game).slice(0,16)))
+    bind(page, entry, './' + game + '?v=' + digest('play/' + game).slice(0,16)))
 }
 write('player.html', bind(readFileSync('admin/player.html', 'utf8'), '__PLAYER_MODE__', launch))
 console.log(out)

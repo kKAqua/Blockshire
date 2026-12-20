@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {playerAction} from '../game/actions.mjs'
+import {playerAction,validPlan,verifyTargets} from '../game/actions.mjs'
 import {resolveScene,readInteraction} from '../game/world/index.mjs'
 import {publishedDesign} from '../game/design.mjs'
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
@@ -29,7 +29,8 @@ test('starter permissions are limited to the published contracts and exact test 
   for(const token of ['MockUSDC','MockUSDT']){
     assert.ok(valid(token,'approve',a.Genesis,1000000n))
     assert.ok(valid('Genesis','activateAtGrant',a[token],1000000n,1n,1000n*10n**18n))
-    assert.ok(valid('Genesis','activateAtGrant',a[token],1000000000n,1n,0n))
+    assert.ok(valid('Genesis','activateAtGrant',a[token],1000000000n,1n,10n**18n))
+    for(const grant of [0n,1n,1001n*10n**18n])assert.ok(!valid('Genesis','activateAtGrant',a[token],1000000n,1n,grant))
     assert.ok(!valid('Genesis','activateAtGrant',a[token],0n,1n,1n))
     assert.ok(!valid('Genesis','activateAtGrant',a[token],1000000n,1n,-1n))
     assert.ok(!valid('Genesis','activate',a[token],1000000n,1n))
@@ -112,4 +113,57 @@ test('quest acceptance locks displayed units and reward, never just the NPC and 
   assert.ok(!valid('NpcBoard','accept',2n,0n))
   assert.ok(!valid('NpcBoard','acceptAtTerms',2n,0n,0n,1n))
   assert.ok(!valid('NpcBoard','acceptAtTerms',2n,0n,1n))
+})
+
+test('only whole SEED approvals bound to the reviewed purchase reach the wallet',()=>{
+  const unit=10n**18n,account='0x'+'a'.repeat(40)
+  const approval={target:'Seed',method:'approve',args:[a.Marketplace,10n*unit]}
+  const purchase={target:'Marketplace',method:'buy',args:[3n,2n,10n*unit,account]}
+  assert.ok(validPlan(a,[approval,purchase],account))
+  for(const amount of [1n,unit*5n,unit*10n+1n,unit*20n])assert.ok(!validPlan(a,[{...approval,args:[a.Marketplace,amount]},purchase],account))
+  assert.ok(!validPlan(a,[approval],account))
+  assert.ok(!validPlan(a,[approval,approval,purchase],account))
+  assert.ok(!validPlan(a,[approval,purchase],a.Genesis))
+  assert.ok(!valid('Seed','approve',a.Workshop,unit+1n))
+  assert.ok(!valid('Workshop','buyToolAt',2n,7002,unit-1n,1n))
+  assert.ok(!valid('Workshop','buyToolAt',2n,7002,unit,-1n))
+  assert.ok(valid('Workshop','buyToolAt',2n,7002,unit,0n))
+  assert.ok(!valid('NpcBoard','acceptAtTerms',1n,2n,1n,unit+1n))
+  const testPayment={target:'MockUSDC',method:'approve',args:[a.Genesis,1000000n]}
+  const activate={target:'Genesis',method:'activateAtGrant',args:[a.MockUSDC,1000000n,1n,1000n*unit]}
+  assert.ok(validPlan(a,[testPayment,activate],account))
+  assert.ok(!validPlan(a,[{...testPayment,target:'MockUSDT'},activate],account))
+})
+
+test('listing operators cannot request blanket ERC-721 access or change the collection',()=>{
+  const unit=10n**18n
+  const addresses={...a,Farm:'0x'+'a'.repeat(40)}
+  const approved={target:'Farm',method:'setApprovalForAll',args:[a.Marketplace,true]}
+  const list={target:'Marketplace',method:'listAtFee',args:[addresses.Farm,4000n,2n,2n*unit,1000n,200n]}
+  assert.ok(validPlan(addresses,[approved,list]))
+  assert.ok(!validPlan(addresses,[{...approved,target:'Items'},list]))
+  for(const c of ['GenesisCharacters','Wildlife']){
+    assert.ok(!valid(c,'setApprovalForAll',a.Marketplace,true))
+    assert.ok(valid(c,'setApprovalForAll',a.Marketplace,false))
+  }
+  for(const amount of [unit,unit+1n,2n*unit+1n]){
+    list.args[3]=amount
+    assert.ok(!validPlan(addresses,[approved,list]))
+  }
+})
+
+test('the pinned target and runtime code must agree again at sign time, even for an optional pool',async()=>{
+  const addresses={...a,WishingPool:'0x'+'f'.repeat(40)}
+  const m={addresses:a,codeHashes:{Seed:'seed',Marketplace:'market'}}
+  const code=new Map([[a.Seed,'seed'],[a.Marketplace,'market'],[addresses.WishingPool,'pool']])
+  const provider={getBlockNumber:()=>5,getCode:(address,block)=>{assert.equal(block,5);return code.get(address)}}
+  const verify=(...names)=>verifyTargets(addresses,m,names.map(target=>({target})),provider,x=>x)
+  await verify('Seed','Marketplace')
+  code.set(a.Marketplace,'changed')
+  await assert.rejects(verify('Seed','Marketplace'),/changed/)
+  await assert.rejects(verify('WishingPool'),/verified/)
+  m.wishingPool={address:addresses.WishingPool,codeHash:'pool'}
+  await verify('WishingPool')
+  m.wishingPool.address=a.Seed
+  await assert.rejects(verify('WishingPool'),/verified/)
 })

@@ -1,7 +1,7 @@
 // The bin only stages selections. A practice transfer or a verified wallet
 // checkout is the sole point at which inventory can leave the player.
 import {practiceDiscards,discardPractice} from './discard-practice.mjs'
-import {walletDiscards,submitDiscards} from './discard-wallet.mjs'
+import {walletDiscards,submitDiscards,discardRevocations} from './discard-wallet.mjs'
 
 const types=new Set(['Farm','Items','Wildlife'])
 const fmt=n=>n.toLocaleString('en-US')
@@ -50,9 +50,10 @@ export async function showDiscard({host,practice,design,session,send,repaint,edi
     const loading=add(root,'p','muted','Checking your backpack…')
     try{
       const rows=practice?practiceDiscards(practice,design):await walletDiscards(session,design)
+      const revoke=practice?[]:await discardRevocations(session)
       if(alive()){
         loading.remove()
-        render(discardRows(rows))
+        render(discardRows(rows),revoke)
       }
     }catch{
       if(!alive())return
@@ -61,7 +62,7 @@ export async function showDiscard({host,practice,design,session,send,repaint,edi
       button(root,'Refresh','secondary',()=>load())
     }finally{busy=false}
   }
-  function render(rows){
+  function render(rows,revoke){
     const board=add(root,'div','discard-board')
     const head=add(board,'div','discard-intro')
     add(head,'span',null,'Choose items to send to the game treasury.')
@@ -97,6 +98,21 @@ export async function showDiscard({host,practice,design,session,send,repaint,edi
       sync()
     })
     const review=button(actions,'Review transfer','discard-review',reviewBatch)
+    if(revoke.length){
+      const names=revoke.map(step=>step.target).join(' and ')
+      button(board,'Revoke bin access · '+names,'secondary',async()=>{
+        if(busy||!alive())return
+        busy=true
+        board.inert=true
+        try{
+          await send({title:'Revoke bin access',steps:revoke,
+            summary:'Remove Wishing Pool transfer permission for all '+names+' items. Your inventory stays unchanged.'})
+        }finally{
+          busy=false
+          if(alive())await load()
+        }
+      })
+    }
     const items=[]
     const selected=()=>items.filter(i=>i.amount>0n).map(i=>({...i.row,amount:i.amount}))
     function sync(){
@@ -215,7 +231,7 @@ export async function showDiscard({host,practice,design,session,send,repaint,edi
           sync()
         }
       }
-      if(receipt&&alive())await load(receipt)
+      if((receipt||!practice)&&alive())await load(receipt)
     }
 
     function reviewBatch(){

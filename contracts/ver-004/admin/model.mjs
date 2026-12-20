@@ -19,7 +19,7 @@ import {
   flatten,
   tagNames,
 } from '../scripts/talents.mjs?v=tv1'
-import { basePalette,unpackPalette,automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle } from './world.mjs?v=wish1'
+import { basePalette,unpackPalette,automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle } from './world.mjs?v=fixed1'
 import { productPrices, toolPrices, limits, cropWater } from '../scripts/economy-data.mjs?v=v4rc4'
 import { initialSpawnRule, spawnChange, spawnTuple, petTraits } from './spawn.mjs?v=pet5'
 // The same designs are shared across releases. Check the new care inputs and output widths too.
@@ -178,6 +178,28 @@ export const zeros = () => Object.fromEntries(bonusFields.map((k) => [k, 0]))
 export const decimal = (s, width = 256) => {
   if (!/^\d+$/.test(String(s)) || BigInt(s) >= 1n << BigInt(width)) throw Error('请填写范围内的非负整数')
   return String(BigInt(s))
+}
+// Preserve 18-decimal ERC-20 reads and old round edits. Only whole SEED may
+// enter game settings on the fixed-supply release. Zero is a budget/condition
+// switch, never a valid payment.
+export function gameSeed(state, input, width = 128) {
+  if (state.totals?.fixedSupply != null && !/^\d+$/.test(String(input))) throw Error('请填写整数 SEED，不可填写小数')
+  return seed(input, width)
+}
+export function reserveTransfer(state, addresses, input) {
+  const t = state.totals
+  if (t.fixedSupply == null) throw Error('该轮次没有固定储备')
+  const quantity = gameSeed(state, input, 256)
+  if (!BigInt(quantity) || BigInt(quantity) > BigInt(t.treasury)) throw Error('划入数量须为正且不超过主金库余额')
+  return [addr(addresses.Seed), addr(addresses.BuybackTreasury), quantity]
+}
+export function checkQuestBudgets(state, global, wallet) {
+  if (state.totals?.fixedSupply == null) return
+  for (const [label, value, cap] of [['全服', global, 5000], ['单钱包', wallet, 100]]) {
+    const amount = BigInt(value)
+    if (amount < 0n || amount > BigInt(seed(cap)) || amount % 10n**18n)
+      throw Error(label+'每日任务预算须为 0 至 '+cap+' 的整数 SEED')
+  }
 }
 export function seed(s, width = 128) {
   if (!/^\d+(\.\d{1,18})?$/.test(String(s))) throw Error('SEED 数量最多保留 18 位小数')
@@ -360,13 +382,19 @@ export function draftPreview(data) {
     utcDay: String(Math.floor(Date.now() / 86400000)),
     globalLimit: seed(5000),
     walletLimit: seed(100),
+    globalReserved: seed(36),
     globalSpent: '0',
     walletSpent: '0',
   }
   s.totals = {
     wallets: '18',
-    seed: seed(180000),
-    reserve: seed(160000),
+    // Sample outflow of 18 starter grants plus 2,000 in earlier payouts.
+    // The active task is a commitment inside the balance, not extra supply.
+    seed: seed(160000),
+    fixedSupply: seed(160000),
+    reserve: seed(140000),
+    reservedRewards: s.questBudget.globalReserved,
+    availableReserve: String(BigInt(seed(140000)) - BigInt(s.questBudget.globalReserved)),
     USDT: '11',
     USDC: '7',
     treasury: seed(395),
@@ -490,6 +518,7 @@ export function applyDemo(s, op) {
       s.paused[a] = b
       break
     case 'setBudgets':
+      checkQuestBudgets(s, a, b)
       Object.assign(s.questBudget, { globalLimit: a, walletLimit: b })
       break
     case 'addNpc':
@@ -585,8 +614,13 @@ export function applyDemo(s, op) {
     case 'withdraw': {
       const k = op.token === 'Seed' ? 'treasury' : op.token.slice(4),
         v = BigInt(c)
-      if (k === 'treasury') s.totals[k] = String(BigInt(s.totals[k]) - v)
-      else s.totals[k] = formatUnits(parseUnits(s.totals[k], 6) - v, 6)
+      if (k === 'treasury') {
+        if (s.totals.fixedSupply != null) {
+          s.totals.reserve = String(BigInt(s.totals.reserve) + v)
+          s.totals.availableReserve = String(BigInt(s.totals.availableReserve) + v)
+        }
+        s.totals[k] = String(BigInt(s.totals[k]) - v)
+      } else s.totals[k] = formatUnits(parseUnits(s.totals[k], 6) - v, 6)
       break
     }
     case 'forward': {
@@ -594,6 +628,8 @@ export function applyDemo(s, op) {
       if (op.token === 'Seed') {
         s.vaultBalances[op.target] = String(BigInt(s.vaultBalances[op.target] || 0) - BigInt(c))
         s.totals.reserve = String(BigInt(s.totals.reserve) + BigInt(c))
+        if (s.totals.availableReserve != null)
+          s.totals.availableReserve = String(BigInt(s.totals.availableReserve) + BigInt(c))
       } else {
         const vs = r.vaults[op.target]
         vs[b] = String(BigInt(vs[b]) - BigInt(c))

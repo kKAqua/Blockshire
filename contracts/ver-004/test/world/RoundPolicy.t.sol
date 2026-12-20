@@ -37,7 +37,7 @@ contract RoundPolicyTest is WorkshopFixture {
         vm.expectRevert();
         items.burnForQuest(BOB, 4000, 1);
         vm.stopPrank();
-        assert(seed.totalSupply() == 162_000 ether && seed.balanceOf(reserve) == 160_000 ether);
+        assert(seed.totalSupply() == 160_000 ether && seed.balanceOf(reserve) == 158_000 ether);
         assert(home.shop() == reserve);
         vm.expectRevert();
         seed.fundBuybacks(ALICE);
@@ -76,19 +76,19 @@ contract RoundPolicyTest is WorkshopFixture {
         address nft = address(game.characters());
         vm.startPrank(ALICE);
         game.characters().approve(address(market), 0);
-        uint256 order = market.list(nft, 0, 1, 1 ether, uint64(block.number + 200));
+        uint256 order = market.list(nft, 0, 1, 2 ether, uint64(block.number + 200));
         vm.stopPrank();
         control.setPaused(3, true);
         vm.startPrank(BOB);
-        seed.approve(address(market), 1 ether);
+        seed.approve(address(market), 2 ether);
         vm.expectRevert();
-        market.buy(order, 1, 1 ether, BOB);
+        market.buy(order, 1, 2 ether, BOB);
         vm.stopPrank();
         vm.startPrank(ALICE);
         market.cancel(order);
         assert(market.status(order) == Marketplace.Status.Cancelled);
         vm.expectRevert();
-        market.list(nft, 0, 1, 1 ether, uint64(block.number + 200));
+        market.list(nft, 0, 1, 2 ether, uint64(block.number + 200));
         vm.stopPrank();
         assert(game.characters().ownerOf(0) == ALICE && seed.balanceOf(BOB) == 1_000 ether);
     }

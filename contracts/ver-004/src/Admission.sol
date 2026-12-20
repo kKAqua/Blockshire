@@ -19,6 +19,7 @@ interface ITreasuryFactory {
 }
 
 interface IBoundWishes {
+    function seed() external view returns (Seed);
     function wishingPool() external view returns (address);
 }
 
@@ -40,6 +41,10 @@ contract Treasury is Ownable2Step {
 
     function withdraw(IERC20 token, address recipient, uint256 amount) external onlyOwner {
         require(recipient != address(0));
+        Seed currency = game.seed();
+        if (address(token) == address(currency)) {
+            require(recipient == currency.reservePool() && amount > 0 && amount % 1 ether == 0);
+        }
         token.safeTransfer(recipient, amount);
         emit Withdrawn(token, recipient, amount);
     }
@@ -107,7 +112,7 @@ abstract contract Admission is Ownable2Step, ReentrancyGuard {
         _activate(token, expectedPrice, expectedVersion);
     }
 
-    /// @notice Verify both sides of the offer. Any change rolls back payment, mint and activation.
+    /// @notice Verify both sides of the offer. Any change rolls back payment, grant and activation.
     function activateAtGrant(IERC20 token, uint256 expectedPrice, uint256 expectedVersion, uint256 expectedGrant)
         external
     {

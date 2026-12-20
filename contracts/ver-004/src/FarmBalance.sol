@@ -104,12 +104,15 @@ contract FarmBalance is WeatherRules, FeedReserve {
     function setPalette(uint8 species,uint112 weights,uint168 colors,uint64 expected) external checked(expected) {
         if (species == 0 || species > 15) revert InvalidTerms();
         uint256 sum = weights & 16383;
-        for (uint256 i; i < 7; ++i) {
-            uint256 weight = (weights >> (14*(i+1))) & 16383;
-            uint24 rgb = uint24(colors >> (24*i));
-            if (rgb == 0 && weight != 0) revert InvalidTerms();
-            for (uint256 j; j < i && rgb != 0; ++j) if (rgb == uint24(colors >> (24*j))) revert InvalidTerms();
-            sum += weight;
+        // At most eight 14-bit weights. Shift offsets are bounded by 144 bits.
+        unchecked {
+            for (uint256 i; i < 7; ++i) {
+                uint256 weight = (weights >> (14*(i+1))) & 16383;
+                uint24 rgb = uint24(colors >> (24*i));
+                if (rgb == 0 && weight != 0) revert InvalidTerms();
+                for (uint256 j; j < i && rgb != 0; ++j) if (rgb == uint24(colors >> (24*j))) revert InvalidTerms();
+                sum += weight;
+            }
         }
         if (sum != 10000) revert InvalidTerms();
         coats[species].push(Coat(balanceRevision,weights,colors));
@@ -191,7 +194,7 @@ contract FarmBalance is WeatherRules, FeedReserve {
 
     function cropCare(uint8 id) public view returns (uint16 intervalBps, uint16 damageBps, uint16 deathBps, uint8 tags) {
         if (id >= 16) revert InvalidCrop();
-        PlantCare memory r = growing[id];
+        PlantCare storage r = growing[id];
         if (r.intervalBps == 0) return (2500, 5000, 7500, plan.cropTags(id));
         return (r.intervalBps, r.damageBps, r.deathBps, r.tags);
     }
@@ -262,7 +265,7 @@ contract FarmBalance is WeatherRules, FeedReserve {
     function setDisposalRule(uint16 bps, uint16 minFee, uint16 maxFee, uint64 expectedRevision)
         external checked(expectedRevision)
     {
-        if (bps > 10000 || minFee > maxFee) revert InvalidTerms();
+        if (bps > 10000 || minFee == 0 || minFee > maxFee) revert InvalidTerms();
         (disposalBps, lowerFee, upperFee) = (bps, minFee, maxFee);
         emit DisposalRuleSet(balanceRevision, bps, minFee, maxFee);
     }
@@ -310,11 +313,13 @@ contract FarmBalance is WeatherRules, FeedReserve {
 
     function expansion(bool pen, uint8 index) public view returns (uint256 cost, uint256 points) {
         if (pen ? index >= 3 : (index == 0 || index >= 9)) revert InvalidTerms();
-        Tier memory t = tiers[pen][index];
+        Tier storage t = tiers[pen][index];
         if (t.wear != 0) return (uint256(t.price) * 1 ether, t.wear);
-        if (pen) return (uint256([uint16(350),1200,3200][index]) * 1 ether, 1);
-        cost = uint256([uint16(550),900,1400,2100,3000,4200,5600,7500][index - 1]) * 1 ether;
-        points = [uint8(5),10,15,20,25,30,40,55][index - 1];
+        // Low to high: eight additional plots, then the three pens.
+        // Two bytes per whole price, one per wear value. economy.mjs verifies each entry.
+        uint256 slot = pen ? uint256(index) + 8 : uint256(index) - 1;
+        cost = uint256(uint16(uint256(0x0c8004b0015e1d4c15e010680bb80834057803840226) >> (slot * 16))) * 1 ether;
+        points = uint8(uint256(0x01010137281e19140f0a05) >> (slot * 8));
     }
 
     function setExpansion(bool pen, uint8 index, uint256 cost, uint256 points, uint64 expectedRevision)
@@ -338,7 +343,7 @@ contract FarmBalance is WeatherRules, FeedReserve {
     }
 
     function setStarterGrant(uint256 amount, uint64 expectedRevision) external checked(expectedRevision) {
-        if (amount > 1_000_000 ether || amount % 1 ether != 0) revert InvalidTerms();
+        if (amount == 0 || amount > 1_000 ether || amount % 1 ether != 0) revert InvalidTerms();
         starterGrant = amount;
         emit StarterGrantSet(balanceRevision, amount);
     }

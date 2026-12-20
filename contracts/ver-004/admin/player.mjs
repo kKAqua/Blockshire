@@ -1,8 +1,9 @@
-import {chooseRound, publishRound, watchStudio} from './round-link.mjs?v=layout1'
+import {chooseRound, publishRound, watchStudio} from './round-link.mjs?v=fixed1'
+import {checkFile, readCatalog, connectAccount, checkTargets, approvalSpender, confirmWalletTx} from './wallet-check.mjs?v=fixed1'
 import {readGarden, prepareGarden, gardenView} from './garden.mjs?v=v4rc4'
-import {readOnboarding, prepareStart, onboardingView} from './onboarding.mjs'
+import {readOnboarding, prepareStart, onboardingView} from './onboarding.mjs?v=fixed1'
 import { BrowserProvider, Contract, formatEther, getAddress, ZeroAddress } from 'ethers'
-import { network, verifyLive, chains, check, physicalRoles } from '../scripts/deploy-core.mjs?v=layout1'
+import { network, verifyLive, chains, check, physicalRoles } from '../scripts/deploy-core.mjs?v=fixed1'
 import { icon } from './icons.mjs'
 
 // No user-provided ABIs, RPC endpoints, arbitrary calls or unrestricted approvals.
@@ -105,9 +106,8 @@ export function operation(action, entry, seller, addresses) {
 
 async function openPlayer(wallet, data, manifest) {
   validateManifest(manifest, data.abi)
-  const [first] = await wallet.request({method:'eth_requestAccounts'})
-  check(first, 'Select a wallet account.')
-  const account = getAddress(first), a = manifest.addresses, chainId = manifest.chainId
+  manifest = Object.freeze({...manifest, addresses:Object.freeze({...manifest.addresses}), codeHashes:Object.freeze({...manifest.codeHashes})})
+  const account = await connectAccount(wallet, manifest.chainId), a = manifest.addresses, chainId = manifest.chainId
   const provider = new BrowserProvider(wallet, undefined, {cacheTimeout:-1, pollingInterval:1000})
   let closed = false
   const close = () => { closed = true; provider.destroy() }
@@ -149,17 +149,24 @@ async function openPlayer(wallet, data, manifest) {
       const gas = relay ? options.gasLimit : await call.estimateGas(...args, options)
       const tx = await call.populateTransaction(...args)
       check(tx.to === a[target], 'Unexpected transaction destination.')
-      return {from:account, to:tx.to, data:tx.data, gas, chainId:'0x'+chainId.toString(16)}
+      let spender
+      if (method === 'approve') {
+        spender = approvalSpender({action,entry}, manifest, tx, !!c.Seed.FIXED_SUPPLY)
+        check(result === true && await c[target].balanceOf(account) >= args[1],
+          'Token approval failed or your balance changed. Refresh before approving.')
+      }
+      return {target, method, spender, from:account, to:tx.to, data:tx.data, gas, chainId:'0x'+chainId.toString(16)}
     }
     async function send(op, approved, submitted) {
-      const {gas, ...tx} = await prepare(op)
-      for (const key of Object.keys(tx)) check(tx[key] === approved[key], 'Transaction changed. Review it again.')
+      const {gas, target, method, spender, ...tx} = await prepare(op)
+      check(target === approved.target && method === approved.method && spender === approved.spender &&
+        Object.keys(tx).every(key => tx[key] === approved[key]), 'Transaction changed. Review it again.')
+      await checkTargets(provider, manifest, tx, target, spender ? [spender] : [])
       await assertSession()
       if (op.action === 'onboard' && op.entry.action === 'relay') tx.gas = '0x'+gas.toString(16)
       const hash = await wallet.request({method:'eth_sendTransaction', params:[tx]})
       submitted(hash)
-      const receipt = await provider.waitForTransaction(hash, 1, 120000)
-      check(receipt?.status === 1, 'Transaction failed. Check the wallet receipt.')
+      await confirmWalletTx(provider, tx, hash)
     }
     const state = await reload()
     return {account, manifest, wallet, state, reload, prepare, send, close}
@@ -354,7 +361,7 @@ function mount(data) {
       return m
     }
     const details=$('details')
-    const getManifest=chooseRound($('file'), details)
+    const getManifest=chooseRound($('file'), details, 'en', text => checkFile(text, '__WALLET_ROUND__'))
     $('file').onchange=async()=>{
       try {
         const m=await readFile()
@@ -395,6 +402,8 @@ function mount(data) {
       notify('')
       const heading=starting ? entry.heading : {accept:'Accept job', deliver:'Deliver job', claim:'Claim tool', approve:'Approve SEED', buy:'Buy tool'}[action]
       show(heading,summary+'<p>'+networkName(session.manifest)+' · '+approved.gas+(starting && entry.action==='relay'?' gas limit':' estimated gas')+'</p>'
+        +'<p>'+esc(approved.target+'.'+approved.method)+' · '+esc(approved.data.slice(0,10))+' · 0 ETH plus gas</p>'
+        +(approved.spender?'<p>The spending limit stays active until spent or revoked. Check the amount and spender in your wallet.</p>':'')
         +'<p>From<br><code>'+session.account+'</code></p><p>To<br><code>'+approved.to+'</code></p>',
         'Review in wallet',async status=>{
           status.textContent='Rechecking and waiting for your wallet…'
@@ -469,7 +478,7 @@ function mount(data) {
 }
 
 if (typeof document !== 'undefined') {
-  fetch('./data.json',{cache:'no-store'}).then(r=>{check(r.ok,'Failed to load the game catalog.');return r.json()})
+  readCatalog('__WALLET_CATALOG__')
     .then(mount).catch(()=>{document.getElementById('day').textContent='Could not load the player catalog. Refresh the page.'})
 }
 

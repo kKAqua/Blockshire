@@ -51,7 +51,7 @@ contract DiscardTest is EconomyFixture {
         well.discard(rows);
         vm.stopPrank();
         (uint256 cash, uint256 count, uint256 value, uint256 free) = well.treasury();
-        require(cash == 160000 ether && seed.balanceOf(ALICE) == 1000 ether, "unexpected SEED flow");
+        require(cash == 158000 ether && seed.balanceOf(ALICE) == 1000 ether, "unexpected SEED flow");
         require(count == 4 && free == 4, "treasury or available count");
         // EconomyFixture uses Examples.load: wheat sells at 4 SEED (2 buyback),
         // independently of the Dashboard configuration used by practice.
@@ -145,7 +145,7 @@ contract DiscardTest is EconomyFixture {
         vm.stopPrank();
         vm.startPrank(ALICE);
         gear.setApprovalForAll(address(market), true);
-        uint256 order = market.list(address(gear), 7006, 1, 1 ether, uint64(block.number + 500));
+        uint256 order = market.list(address(gear), 7006, 1, 2 ether, uint64(block.number + 500));
         gear.setApprovalForAll(address(well), true);
         well.discard(_one(address(gear), 7006, 1));
         vm.stopPrank();

@@ -1,7 +1,7 @@
 import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=1'
 import {aggregate} from './rpc-aggregate.mjs?v=1'
-import {playerAction} from './actions.mjs?v=003rc5'
-import {BrowserProvider, Contract, getAddress, sha256} from '../ethers.min.js'
+import {validPlan,verifyTargets} from './actions.mjs?v=003rc5'
+import {BrowserProvider, Contract, getAddress, sha256, keccak256} from '../ethers.min.js'
 import {verifyLive, network, check} from '../deploy-core.mjs'
 import {readOnboarding, startOperation, enabledPrice} from '../onboarding.mjs'
 import {readBoard} from './board.mjs?v=003rc5'
@@ -71,7 +71,7 @@ async function verify(provider, m, c, abi, report) {
     TriggerRegistry:'controller',GameEngine:'attributes factory inventories',AttributeRegistry:'game talents controller inventory',
     RoundRandomness:'roundId roundFactory genesis wildlife i_vrfV2PlusWrapper maxFee',
     Homestead:'balanceRules epochBlock gameTick admission wildlife items currency characters houses farms shop attributes engine farmGoods talentLogic',
-    Seed:'issuer plan',Wildlife:'habitat home source reader workshop',Marketplace:'game pets items seed treasury characters houses farms farmGoods launchPolicy launchBoard',
+    Seed:'issuer plan FIXED_SUPPLY totalSupply',Wildlife:'habitat home source reader workshop',Marketplace:'game pets items seed treasury characters houses farms farmGoods launchPolicy launchBoard',
     Workshop:'home ranch',Farm:'tools issuer reader',Items:'tools issuer reader',Houses:'isFarm issuer reader',Farms:'isFarm issuer reader',
     GenesisCharacters:'issuer reader',MockUSDC:'symbol',MockUSDT:'symbol',
     Habitat:'wildlife registry',CharacterVault:'store',HouseVault:'store',FarmVault:'store',PetVault:'store',ItemVault:'store',
@@ -117,6 +117,11 @@ async function verify(provider, m, c, abi, report) {
     if(codes.size%4===0)report('Checking contracts… '+(55+Math.floor(40*codes.size/addresses.length))+'%')
   }))
   await verifyLive(pinned,'sepolia',m,abi)
+  check(c.Seed.interface.hasFunction('FIXED_SUPPLY')&&c.Seed.interface.hasFunction('availableReserve'),
+    'This game requires the fixed-supply SEED deployment.')
+  const fixed=160000n*10n**18n
+  const [cap,supply]=await Promise.all([c.Seed.FIXED_SUPPLY({blockTag}),c.Seed.totalSupply({blockTag})])
+  check(cap===fixed&&supply===fixed,'The published SEED supply could not be confirmed.')
   const creation=m.receipts.find(r=>r.action==='Genesis')
   const receipt=await provider.getTransactionReceipt(creation.hash)
   check(receipt?.status===1 && receipt.contractAddress===m.addresses.Genesis && receipt.blockHash===creation.blockHash,
@@ -129,6 +134,7 @@ export async function loadState(c,a,account,provider,rows) {
     c.Genesis.active(account,at),c.Homestead.canPlay(account,at),c.Seed.balanceOf(account,at),c.RoundPolicy.paused(2,at)])
   if(!playing) {
     const journey=await readOnboarding(c,a,account,at,active)
+    if(!active)journey.unfunded=(await c.Seed.availableReserve(at))<journey.grant
     return {account,active,playing,balance,mint,journey,blockTag:at.blockTag}
   }
   const state=await readBoard(c,a,account,provider,readOnboarding)
@@ -196,9 +202,15 @@ export async function connect(wallet, assets, report, changed) {
       'The account or network changed. Reconnect your wallet.')
   }
   const pending=()=>pendingBatch(account) || (lastTx(account)?{hash:lastTx(account)}:null)
-  async function receipt(hash) {
+  async function receipt(hash,expected) {
     const receipt=await provider.waitForTransaction(hash,1,120000)
     check(receipt,'Check the pending transaction in your wallet.')
+    if(expected){
+      const mined=await provider.getTransaction(hash)
+      check(mined?.hash===hash && receipt.hash===hash && mined.blockHash===receipt.blockHash &&
+        mined.from===account && mined.chainId===84532n && mined.to===expected.to && mined.data===expected.data &&
+        mined.value===0n,'Wallet activity differs from the reviewed transaction. Check your wallet.')
+    }
     rememberTx(account,null)
     check(receipt.status===1,'Transaction failed. Refresh before retrying.')
   }
@@ -212,14 +224,23 @@ export async function connect(wallet, assets, report, changed) {
   async function execute(steps,mode,onStatus) {
     await identity()
     check(!pending(),'Check your previous wallet request before continuing.')
-    check(steps.length>0,'No actions to send.')
+    check(validPlan(a,steps,account),'Unknown action or approval. Check the amount and recipient.')
+    check(mode==='unsupported'||mode==='supported','Separate confirmations are required.')
+    const activation=steps.find(s=>s.method==='activateAtGrant')
+    if(activation)check(await c.Seed.availableReserve()>=activation.args[3],'Starter funds are temporarily unavailable.')
     const calls=await Promise.all(steps.map(async({target,method,args})=>{
-      check(Object.hasOwn(c,target) && playerAction(a,{target,method,args},account),'Unknown game action.')
+      check(Object.hasOwn(c,target),'Unknown game action.')
       const tx=await c[target][method].populateTransaction(...args)
       check(tx.to===a[target] && !tx.value,'Invalid transaction.')
       return {to:tx.to,data:tx.data}
     }))
-    if(mode!=='unsupported' && calls.length>1) {
+    if(mode==='supported' && calls.length>1) {
+      // Later batch calls can require state created by an earlier one.
+      // The wallet simulates the atomic batch. Check the first call here.
+      const {target,method,args}=steps[0]
+      await c[target][method].staticCall(...args,{from:account})
+      await verifyTargets(a,m,steps,provider,keccak256)
+      await identity()
       return sendBatch(wallet,account,calls,{onStatus,expectedCapability:mode})
     }
     for(const [i,call] of calls.entries()){
@@ -229,6 +250,8 @@ export async function connect(wallet, assets, report, changed) {
       onStatus('Checking action '+(i+1)+' of '+steps.length+'…')
       const result=await c[target][method].staticCall(...args,options)
       if(relay)check(result===true,'The result is not ready yet.')
+      // Verify approval recipients as well as the asset contract itself.
+      await verifyTargets(a,m,steps.slice(i),provider,keccak256)
       await identity()
       onStatus('Confirm action '+(i+1)+' of '+steps.length+' in your wallet.')
       const tx={from:account,chainId:chain,...call}
@@ -237,7 +260,7 @@ export async function connect(wallet, assets, report, changed) {
       check(/^0x[0-9a-f]{64}$/i.test(hash),'Check your wallet activity before continuing.')
       rememberTx(account,hash)
       onStatus('Waiting for confirmation '+(i+1)+' of '+steps.length+'…')
-      await receipt(hash)
+      await receipt(hash,call)
     }
   }
   async function reload(){
@@ -259,6 +282,7 @@ export async function connect(wallet, assets, report, changed) {
       await identity()
       await bindWish({a,c,provider},Contract,at)
     }
-    return {c,a,account,provider,state,mode,identity,close,pending,resume,reload,execute,discoverWish}
+    // 'ready' requires a wallet upgrade. Never propose changing account type.
+    return {c,a,account,provider,state,mode:mode==='supported'?mode:'unsupported',identity,close,pending,resume,reload,execute,discoverWish}
   }catch(e){close();throw e}
 }

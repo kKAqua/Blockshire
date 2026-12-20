@@ -1,7 +1,8 @@
 // No arbitrary contract calls or keys. A verified manifest and the app's own ABI
 // identify allowed destinations. The target contracts always enforce permissions.
+import { checkTargets, confirmWalletTx } from './wallet-check.mjs?v=fixed1'
 import { BrowserProvider, Contract, ZeroAddress, formatUnits, AbiCoder, keccak256, getAddress } from 'ethers'
-import { verifyLive, network, check, physicalRoles } from '../scripts/deploy-core.mjs?v=layout1'
+import { verifyLive, network, check, physicalRoles } from '../scripts/deploy-core.mjs?v=fixed1'
 import {
   initial,
   itemEffects, waterTools, materialIds,
@@ -17,10 +18,10 @@ import {
   ll,
   readable,
   addr,
-} from './model.mjs?v=layout1'
+} from './model.mjs?v=fixed1'
 import { allFields, effectIds } from '../scripts/talents.mjs?v=tv1'
 
-import { unpackPalette, readWorld, worldMethods, revisionFor } from './world.mjs?v=wish1'
+import { unpackPalette, readWorld, worldMethods, revisionFor } from './world.mjs?v=fixed1'
 import { decodeSpawnRule } from './spawn.mjs?v=pet5'
 const allowed = {
   AttributeRegistry: [
@@ -399,6 +400,14 @@ export async function snapshot(data, m, p, c, account) {
     USDC: formatUnits(usdc, 6),
     USDT: formatUnits(usdt, 6),
   }
+  if (c.Seed.FIXED_SUPPLY) {
+    const [cap, free, promised, pool] = await Promise.all([
+      c.Seed.FIXED_SUPPLY(at), c.Seed.availableReserve(at), c.NpcBoard.reservedRewards(at), c.Seed.reservePool(at),
+    ])
+    check(supply === cap, 'SEED 实际发行量与固定总量不符')
+    check(pool === a.BuybackTreasury && free + promised === reserve, 'SEED 储备地址或余额与任务预留不符')
+    Object.assign(s.totals, {fixedSupply:String(cap), availableReserve:String(free), reservedRewards:String(promised)})
+  }
   s.rev = String(revision)
   s.day = Number(day.dayIndex)
   s.clock = { night: day.night, minute: Number(day.minuteOfDay), dayBlock: Number(day.dayBlock) }
@@ -456,6 +465,8 @@ export async function openRound(wallet, data, m, account) {
     '仅支持 Ver. 004 RC4 部署清单',
   )
   account = addr(account)
+  m = {...m, addresses:Object.freeze({...m.addresses}), codeHashes:Object.freeze({...m.codeHashes})}
+  let closed = false
   const provider = new BrowserProvider(wallet, undefined, { cacheTimeout: -1, pollingInterval: 750 })
   try {
     await network(provider, m.profile)
@@ -492,7 +503,7 @@ export async function openRound(wallet, data, m, account) {
     const assertSession = async () => {
       check(Number(await wallet.request({ method: 'eth_chainId' })) === m.chainId, '网络已变更，请重新连接')
       const who = (await wallet.request({ method: 'eth_accounts' }))[0]
-      check(who && getAddress(who) === account, '钱包已变更，请重新连接')
+      check(!closed && who && getAddress(who) === account, '钱包已变更，请重新连接')
     }
     async function prepare(op) {
       check(Object.hasOwn(allowed, op.target) && allowed[op.target].includes(op.method), '不支持的管理操作')
@@ -564,14 +575,27 @@ export async function openRound(wallet, data, m, account) {
       const tx = await prepare(op)
       for (const k of ['chainId', 'from', 'data', 'to'])
         check(tx[k] === approved[k], '交易内容有变，请重新预览')
+      const related = []
+      if (['forward', 'withdraw', 'setPrice'].includes(op.method)) {
+        const assets = op.method === 'forward' ? ['Seed', ...groups] :
+          op.method === 'withdraw' ? ['Seed', 'MockUSDC', 'MockUSDT'] : ['MockUSDC', 'MockUSDT']
+        const name = assets.find(n => a[n] === op.args[0])
+        check(name && (!op.token || op.token === name), '资产与本轮清单或预览不匹配')
+        related.push(name)
+        if (op.method === 'withdraw' && name === 'Seed' && c.Seed.FIXED_SUPPLY) {
+          check(op.args[1] === a.BuybackTreasury, 'SEED 只能划入本轮储备')
+          related.push('BuybackTreasury')
+        }
+        if (op.method === 'forward') related.push(name === 'Seed' ? 'BuybackTreasury' : 'OfficialStore')
+      }
+      await checkTargets(provider, m, tx, op.target, related)
       await assertSession()
       const id = await wallet.request({
         method: 'eth_sendTransaction',
         params: [{ from: account, to: tx.to, data: tx.data, chainId: '0x' + m.chainId.toString(16) }],
       })
       submitted(id)
-      const receipt = await provider.waitForTransaction(id, 1, 120000)
-      check(receipt?.status === 1, '交易执行失败，请核对收据')
+      await confirmWalletTx(provider, tx, id)
       return id
     }
     async function detail(r, s) {
@@ -602,7 +626,7 @@ export async function openRound(wallet, data, m, account) {
       prepare,
       send,
       detail,
-      close: () => provider.destroy(),
+      close: () => { closed = true; provider.destroy() },
     }
   } catch (e) {
     provider.destroy()

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {playerAction} from '../game/actions.mjs'
-import {walletDiscards,submitDiscards} from '../game/discard-wallet.mjs'
+import {playerAction,validPlan} from '../game/actions.mjs'
+import {walletDiscards,submitDiscards,discardRevocations} from '../game/discard-wallet.mjs'
 import {bindWish} from '../game/plaza-wish.mjs'
 
 const addr=i=>'0x'+String(i).repeat(40)
@@ -51,6 +51,11 @@ test('checkout approves only where required then transfers all selected assets i
     ]]}
   ])
   assert.ok(plan.steps.every(step=>playerAction(a,step,account)))
+  assert.ok(validPlan(s.a,plan.steps,account))
+  assert.ok(!validPlan(s.a,plan.steps.slice(0,2),account))
+  const substituted=structuredClone(plan.steps)
+  substituted[1].args[1]+=1n
+  assert.ok(!validPlan(s.a,substituted,account))
   assert.match(plan.summary,/permanently/)
   assert.ok(plan.discardItems.some(line=>line.includes('2 × Wheat')))
   assert.ok(plan.discardItems.some(line=>line.includes('Wildlife #'+petId)))
@@ -107,4 +112,17 @@ test('action validation forbids unofficial destinations, protected tokens, dupli
   assert.ok(!discard()&&!discard(crop,crop)&&!discard(crop,[a.Items,7000n,1n]))
   for(const row of [[a.Wildlife,1n,2n],[a.Items,5000n,1n],[a.Farm,3000n,0n],[a.Farm,5020n,1n],
     [a.Farm,4000n,1n,'0x'],[a.Items,7001n,1n<<256n],null])assert.ok(!discard(row))
+})
+
+test('bin collection permissions remain revocable without loose items or an active market',async()=>{
+  const s=fixture()
+  s.c.RoundPolicy.paused=()=>true
+  s.storage={}
+  const steps=await discardRevocations(s)
+  assert.deepEqual(steps,[{target:'Items',method:'setApprovalForAll',args:[a.WishingPool,false]}])
+  assert.ok(validPlan(s.a,steps,account))
+  s.c.Items.isApprovedForAll=()=>false
+  assert.deepEqual(await discardRevocations(s),[])
+  s.c.Genesis.wishingPool=()=>addr('d')
+  await assert.rejects(discardRevocations(s),/verified/)
 })
