@@ -1,8 +1,8 @@
 const {chromium}=require('playwright-core')
 const assert=require('node:assert/strict')
 const home='http://127.0.0.1:8147/editor/'
-async function shot(p,name){
- const data=(await p.screenshot({type:'jpeg',quality:74})).toString('base64')
+async function shot(p,name,clip){
+ const data=(await p.screenshot({type:'jpeg',quality:clip?90:74,clip})).toString('base64')
  const lines=[]
  for(let i=0;i<data.length;i+=3500)lines.push('FRAME'+name+' '+data.slice(i,i+3500))
  console.log(lines.join('\n'))
@@ -102,6 +102,16 @@ async function run(browser,r){
  log('at repair',near)
  await p.waitForTimeout(440)
  await shot(p,'broken'+r)
+ if(r!==2){
+   const b=await canvas.boundingBox()
+   const v=await state()
+   const left=r===0?623:1033,top=r===0?282:135
+   const area={x:Math.round(b.x+(left-v.cam)*b.width/v.w),y:Math.round(b.y+(top-v.view)*b.height/v.h),width:Math.round((r===0?193:204)*b.width/v.w),height:Math.round((r===0?108:97)*b.height/v.h)}
+   for(let i=0;i<4;i++){
+     await shot(p,'wave'+r+i,area)
+     await p.waitForTimeout(150)
+   }
+ }
  const key=k=>canvas.press(k)
  if(r!==1){
    await canvas.focus();await p.keyboard.down('d');await p.waitForTimeout(650);await p.keyboard.up('d')
@@ -132,6 +142,12 @@ async function run(browser,r){
  await shot(p,'fixed'+r)
  if(r!==1){
    await canvas.focus();await p.keyboard.down('d')
+   if(r===0){
+     await until(v=>v.x>697)
+     await p.keyboard.up('d')
+     await shot(p,'onbridge')
+     await p.keyboard.down('d')
+   }
    const middle=await until(v=>v.x>913)
    log('middle',middle)
    await shot(p,'mid'+r)

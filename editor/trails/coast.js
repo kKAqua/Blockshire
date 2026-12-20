@@ -99,23 +99,53 @@ function headland(c,img,top){
   })
   tip(c)
 }
+// A crescent cay behind the pier. Cache the land, reefs and vegetation on
+// the sea layer; only the water outside the sand lip moves with the tide.
+const cayX=1133,cayY=202
+const shore=[[-85,-1,-1],[-80,-4,3],[-69,-8,7],[-65,-12,8],[-57,-14,13],
+  [-51,-16,14],[-40,-15,16],[-33,-18,14],[-26,-16,10],[-14,-15,7],[-10,-14,4],
+  [0,-14,3],[8,-13,4],[14,-10,7],[22,-11,12],[31,-9,15],[43,-8,16],
+  [52,-8,14],[59,-6,10],[68,-5,9],[76,-3,7],[80,0,6],[85,3,3]]
+function rimAt(x,j){
+  let k=1
+  while(k<shore.length-1&&x>shore[k][0])k++
+  const a=shore[k-1],b=shore[k]
+  return a[j]+(x-a[0])*(b[j]-a[j])/(b[0]-a[0])
+}
+const snap=x=>Math.round(x*2)/2
 function island(c,img){
   c.save()
-  c.translate(1120,207);c.scale(.71,.71)
+  c.translate(cayX,cayY)
   const r=rng(787)
-  const shoal=c.createRadialGradient(0,0,3,0,0,122)
-  shoal.addColorStop(0,'#d9fabe');shoal.addColorStop(.4,'#47e4cebd');shoal.addColorStop(1,'#39ccda00')
-  c.save();c.scale(1,.32);oval(c,0,0,122,122,shoal);c.restore()
-  for(let j=0;j<4;j++){
-    const p=[]
-    for(let i=0;i<73;i++){
-      const a=i/72*PI*2,h=sin(5*a)*.082+r()*.057
-      p.push([(66-j*3)*(1+h)*cos(a),(.91+h*1.8)*(17-j*1.8)*sin(a)+1])
-    }
-    poly(c,p,['#08ada65c','#eaffffcd','#64d6bf','#f7cd81'][j])
+  const dot=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(snap(x),snap(y),snap(w),snap(h))}
+  c.save();c.scale(1,.34)
+  const shelf=c.createRadialGradient(0,0,18,0,0,126)
+  shelf.addColorStop(0,'#72e4c3');shelf.addColorStop(.5,'#29d3babe');shelf.addColorStop(1,'#28bade00')
+  oval(c,0,0,126,126,shelf)
+  c.restore()
+  for(let i=0;i<68;i++){
+    const x=r()*200-100,y=r()*43-19
+    if(abs(x)+abs(y)*1.7<118)oval(c,x,y,1+r()*7,.6+r()*1.45,i%4?'#0c737b43':'#88ffe747')
   }
-  oval(c,-2,-2,52,11,'#fff3b0')
-  oval(c,5,-4,38,9,'#b6a575')
+  for(let x=-85;x<85;x+=.5){
+    const a=snap(rimAt(x,1)+r()*.7),b=snap(rimAt(x,2)+r()*.8)
+    const crest=snap(2+sin(x*.28)*.85+r()*1.6)
+    const tide=snap(1.5+cos(x*.16)+r()*.9)
+    dot(x,a-crest,.5,b-a+crest*2+tide,'#62e5ce89')
+    dot(x,a-1,.5,b-a+tide+1,'#bdf9dcbf')
+    dot(x,a,.5,b-a+.5,'#c99660')
+    dot(x,a+.5,.5,b-a,'#ffce7a')
+    dot(x,a+1,.5,max(.5,b-a-1-tide*.65),'#ffe9a7')
+    if(r()>.48)dot(x,b-1.5-r(),1,.5,'#fffae0')
+    if(r()>.76)dot(x,b+crest+1,1+r()*3,.5,'#d9ffffb5')
+    if(r()>.5)dot(x,a+r()*(b-a),.5+r()*1.5,.5,r()>.36?'#ce8d534c':'#fffae7')
+  }
+  // Borrow the coast's own palms, volcanic stone and hibiscus, including
+  // their highlights. The clipped atlas is never modified or read back.
+  function crop(x,y,k,ax,ay,d){
+    c.save();c.translate(x,y);c.scale(k,abs(k));c.translate(-ax,-ay)
+    c.clip(new Path2D(d));c.drawImage(img,0,0,1536,1024);c.restore()
+  }
   const crown=[[7,35],[13,23],[24,15],[39,9],[55,12],[69,20],[76,30],
     [80,15],[89,5],[106,2],[126,6],[141,10],[121,11],[110,19],
     [101,29],[119,22],[132,25],[146,34],[151,49],[138,41],[119,35],
@@ -124,23 +154,58 @@ function island(c,img){
     [73,68],[70,60],[57,52],[43,61],[38,67],[33,80],[35,57],
     [41,45],[50,40],[31,45],[26,50],[17,61],[12,79],[9,62],
     [15,47],[30,36],[45,33],[67,40],[52,24],[41,23],[29,25],[17,30]]
-  for(const [x,y,k] of [[-29,-6,-.27],[20,-5,.36],[-7,-7,.51]]){
+  function palm(x,y,k){
     c.save();c.translate(x,y);c.scale(k,abs(k));c.translate(-69,-114)
     clipArt(c,img,crown);c.restore()
   }
-  for(let i=0;i<29;i++){
-    const x=(r()-.5)*80,y=-5+r()*5,h=2+r()*5
-    oval(c,x,y,h,h*.62,'#386253')
-    oval(c,x-1,y-h*.4,h*.75,h*.5,['#6dac45','#a7c837','#6d9573'][i%3])
-    oval(c,x-2,y-h*.69,h*.36,h*.17,'#cfea8d')
+  function boulder(x,y,k){
+    oval(c,x,y,abs(k)*49,abs(k)*8,'#1939427d')
+    crop(x,y,k,1325,779,'M1282 762L1288 739L1296 727L1312 719L1331 720L1352 727L1360 742L1363 766L1337 780L1315 782L1308 773Z')
   }
-  for(let i=0;i<40;i++){
-    const x=(r()-.5)*155,y=2+r()*20
-    if(abs(x)+y*3>61)stroke(c,'#fafff78c',.4+r(),[x,y],[x+2+r()*7,y-.75])
+  function leaves(x,y,k){
+    crop(x,y,k,1192,819,'M1137 800L1141 784L1154 770L1151 756L1163 759L1157 743L1171 743L1186 757L1202 742L1223 740L1215 755L1227 754L1221 766L1242 769L1236 784L1244 802L1227 815L1207 820L1198 812L1187 824L1168 821L1157 814L1141 819Z')
   }
-  const veil=c.createRadialGradient(0,-19,12,0,-19,108)
-  veil.addColorStop(0,'#72d8e580');veil.addColorStop(1,'#73c9ee00')
-  oval(c,0,-19,108,108,veil)
+  function grass(x,y,k){
+    crop(x,y,k,1251,610,'M1204 597L1212 585L1233 591L1210 563L1228 568L1245 586L1222 546L1237 551L1252 573L1257 544L1266 556L1265 573L1277 553L1291 548L1274 575L1285 574L1261 611L1239 614L1226 597Z')
+  }
+  // Two masses with a low, open beach between them. Lower the contrast
+  // of the far tree line before adding trunks and the sunlit front edge.
+  poly(c,[[-73,0],[-63,-10],[-36,-17],[-4,-13],[16,-9],[42,-7],[61,1],[44,5],[16,-3],[-8,-2],[-46,7]],'#b6a563')
+  for(const [x,y,w] of [[-42,-3,31],[-11,-8,19],[30,-3,26]]){
+    oval(c,x+4,y+4,w+2,5,'#ac713e67');oval(c,x,y,w,6,'#466442')
+  }
+  palm(-4,-9,-.27);palm(-52,-5,.33);palm(17,-5,.23)
+  boulder(-31,-6,.39);boulder(-14,-4,-.25)
+  for(let i=0;i<11;i++)grass(-61+i*10,-4+r()*4,(i%2?1:-1)*(.19+r()*.12))
+  palm(-24,-5,.52);palm(-47,0,-.40);palm(36,0,-.39);palm(48,-1,.26)
+  boulder(-68,3,-.25);boulder(-56,4,.15);boulder(-16,-2,.21)
+  boulder(47,5,-.19);boulder(56,5,.13)
+  for(const [x,y,k] of [[-59,2,.17],[-38,1,-.25],[-22,1,.14],[6,-3,.13],[27,3,-.19],[42,4,.14]])leaves(x,y,k)
+  for(const [x,y,k] of [[-64,5,.18],[-46,4,-.16],[-31,3,.17],[-13,0,-.13],[21,3,.14],[36,5,.19],[51,6,-.15]])grass(x,y,k)
+  crop(-40,12,.10,1060,767,'M993 792L1036 765L1011 752L1016 747L1042 752L1076 744L1084 728L1089 730L1085 747L1111 727L1117 730L1101 749L1124 744L1120 753L1086 761L1102 771L1099 774L1067 767L1040 779L1011 801Z')
+  crop(32,10,.115,1255,465,'M1233 457L1249 456L1256 449L1260 458L1276 462L1262 466L1266 479L1253 471L1243 477L1245 464Z')
+  for(const [x,y,k] of [[-89,7,.135],[-81,9,.074],[68,4,-.14],[86,5,.105],[93,6,-.064]]){
+    oval(c,x,y+1,abs(k)*63,1.5,'#56e0ca')
+    boulder(x,y,k);dot(x-4,y+.5,4,.5,'#c3fff7')
+  }
+  c.restore()
+}
+function shoreBreak(c,t){
+  c.save();c.translate(cayX,cayY)
+  for(let i=0;i<181;i++){
+    const x=i-90,px=max(-85,min(85,x)),a=x*.23-t*1.5
+    const y=rimAt(px,2)+2+sin(a)*1.05+sin(x*.55-t)*.58
+    c.globalAlpha=.82
+    if(cos(a*1.7)+sin(i*2.5)>.05){
+      c.fillStyle='#f6fff4'
+      c.fillRect(x,snap(y),1.5,.5)
+      if(i%4===1)c.fillRect(x-1,snap(y+1),1,.5)
+    }
+    if(sin(a*.63)+cos(x*.41+t)>.25){
+      c.globalAlpha=.49;c.fillStyle='#bbfff4'
+      c.fillRect(x,snap(y+4+sin(a*.41)),2,.5)
+    }
+  }
   c.restore()
 }
 
@@ -363,32 +428,34 @@ function back(c,img,t=0,fixed=false){
   const {sea,deck,boats,glitter,whitecaps}=memo.get(img)||prepare(img)
   c.save();c.lineCap='round';c.lineJoin='round'
   sea(c)
+  const tide=floor(t*7)/7
+  shoreBreak(c,tide)
   for(const [x,y,p,w] of glitter){
     const a=sin(t*2.7+p+x)*.55+.34
-    if(a<.18||abs(x-1120)<65&&abs(y-188)<27)continue
+    if(a<.18||abs(x-cayX)<99&&abs(y-185)<48)continue
     const u=x-3*sin(t+p),v=y+cos(t+p)
     c.globalAlpha=a*.75
     stroke(c,'#d5fff5',.75,[u,v],[u+w,v-.7])
     if(a>.83&&w<2)stroke(c,'#fff7c5',.8,[u+1,v-2],[u+1,v+1.2])
   }
   for(const [x,y,p,w] of whitecaps){
-    const f=(.16*t+p)%1
+    const f=(.16*tide+p)%1
     const power=sin(PI*f)**2
-    if(power<.075||abs(x-1120)<100&&abs(y-188)<45)continue
+    if(power<.075||abs(x-cayX)<149&&abs(y-185)<61)continue
     for(let i=0;i<w;i+=1.5){
-      const u=x-45*f+i,v=y+f*12-i*.29+sin(i*.31-t)*1.1+sin(t*1.65+i*.14)*1.65
-      const a=cos(i*.52+t*2)+sin(i*2.3+t*2.4)
+      const u=x-45*f+i,v=y+f*12-i*.29+sin(i*.31-tide)*1.1+sin(tide*1.65+i*.14)*1.65
+      const a=cos(i*.52+tide*2)+sin(i*2.3+tide*2.4)
       if(a<-.4)continue
       c.globalAlpha=power*min(1,i/8,(w-i)/8)*.57
-      c.fillStyle='#bffbff';c.fillRect(u,v,1.8,.55+.41*a)
-      if(a>1.4)c.fillRect(u,v+2.35,1.2,.7)
+      c.fillStyle='#bffbff';c.fillRect(snap(u),snap(v),2,snap(.55+.41*a))
+      if(a>1.4)c.fillRect(snap(u),snap(v+2.35),1,.5)
     }
   }
   // Two gulls, just silhouettes beyond the outlying cay.
   c.globalAlpha=.65
   for(let i=0;i<2;i++){
     const phase=t*.36+i*.63
-    const u=1112+cos(phase)*72,v=148+sin(phase)*10+i*7
+    const u=1157+cos(phase)*76,v=140+sin(phase)*7+i*6
     const wing=1.4+sin(t*3.3+i*3.2)*1.8
     stroke(c,'#176689',1.2,[u-5,v-wing],[u-3,v-wing-.6],[u,v],[u+2,v-wing],[u+4,v-wing+.4])
     stroke(c,'#fffee5',.85,[u-5,v-wing-.7],[u-3,v-wing-1.3],[u,v-.6],[u+2,v-wing-.7],[u+4,v-wing-.4])

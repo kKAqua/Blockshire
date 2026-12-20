@@ -24,7 +24,7 @@
     const height=x=>Math.round(11*Math.max(0,1-((x-1429)/154)**2))
     // Jagged sections of deck cantilever beyond the surviving buttresses.
     function end(row,east){
-      return fixed?(east?1589:1258):east?[1470,1484,1479,1491,1477,1487][row]:[1377,1361,1381,1366,1373,1359][row]
+      return fixed?(east?1589:1258):east?[1476,1462,1452,1471,1464,1484][row]:[1374,1397,1381,1407,1395,1374][row]
     }
     function stone(x,Y,w,h,colors,hi,vertical=false){
       const y=Y-height(x),v=Y-height(x+w),k=rand(3)+1
@@ -45,8 +45,8 @@
         shape('#f1fbff',[[x+1,y+2],[x+3,y-2],[x+w-3,v-2],[x+w-1,v+1],[x+w-5,v+thick],[x+4,y+thick]])
       }
     }
-    function course(row,Y,h,colors,hi,vertical=false){
-      const ranges=fixed?[[1258,1589]]:[[1258,end(row,false)],[end(row,true),1589]]
+    function course(row,Y,h,colors,hi,vertical=false,edges){
+      const ranges=edges||(fixed?[[1258,1589]]:[[1258,end(row,false)],[end(row,true),1589]])
       for(let [a,b] of ranges){
         let x=a
         while(x<b){
@@ -58,12 +58,17 @@
     }
     function rail(front){
       const v=front?660:600
-      const ranges=fixed?[[1258,1589]]:[[1258,end(front?5:0,false)],[end(front?5:0,true),1589]]
+      const ranges=fixed?[[1258,1589]]:[[1258,front?1353:1358],[front?1496:1488,1589]]
       for(const [a,b] of ranges){
-        for(let k=a;k<b;k++)box(outline,k,v-14-height(k),1,25)
+        for(let k=a;k<b;k++){
+          const y=v-14-height(k)
+          box(outline,k,y,1,25)
+          box(mortar,k,y+2,1,21)
+          box(side[2],k,y+2,1,7)
+        }
       }
-      course(front?5:0,v-4,13,side,top[1],true)
-      course(front?5:0,v-13,10,top,light)
+      course(front?5:0,v-4,13,side,top[1],true,ranges)
+      course(front?5:0,v-13,10,top,light,false,ranges)
       for(const [a,b] of ranges)for(let x=a+4;x<b-3;x+=3+rand(5)){
         const y=v+5-height(x)
         if(rand(4))continue
@@ -192,6 +197,23 @@
         }
       }
     }
+    // Loose flagstones ease into the ground instead of ending in a vertical seam.
+    function thresholds(){
+      for(const east of [false,true]){
+        const dir=east?1:-1
+        for(let i=0;i<4;i++){
+          const x=east?1589:1258,y=608+i*10,w=[6,13,8,5][i]
+          const u=x+dir*w,v=x+dir*2,a=x-dir*5
+          shape(snow?'#918690':'#937556',[[a,y],[v,y],[u,y+2],[u,y+9],[v,y+11],[a,y+11]])
+          shape(top[(i+1)%top.length],[[a,y+1],[v,y+1],[u,y+3],[u-dir,y+7],[v,y+9],[a,y+8]])
+          box(light,Math.min(v,a),y+1,6,1)
+          for(let k=0;k<8;k++){
+            const j=u+dir*rand(9)
+            box(snow?'#eceef5a0':'#cfac7390',j,y+rand(10),1+rand(3),1+rand(2))
+          }
+        }
+      }
+    }
     if(front){rail(true);footings();return layer}
     // Restore the water behind the old timber landing. Its west post and
     // the stonework overlap. Transfer the landing uphill at native scale.
@@ -201,6 +223,10 @@
     const river=c.createLinearGradient(1350,600,1430,709)
     for(const [u,k] of [[0,snow?'#105684':'#087881'],[.45,snow?'#093963':'#08697a'],[1,snow?'#0c4b73':'#086276']])river.addColorStop(u,k)
     box(river,1270,579,210,159)
+    // Carry a little of the original upstream current into the open breach.
+    c.save();c.globalAlpha=.5
+    c.drawImage(img,1384,524,99,60,1353,588,130,98)
+    c.restore()
     for(let i=0;i<125;i++){
       const u=1310+rand(155),v=590+rand(135)
       box(rand(2)?'#4ee5d62b':'#08225129',u,v,2+rand(15),rand(4)+1)
@@ -226,7 +252,11 @@
       for(const [x,y,scale] of [[1393,659,.36],[1438,668,.26],[1415,681,.23],[1374,687,.45],[1459,701,.35],[1393,718,.28],[1424,720,.49],[1359,739,.24],[1443,741,.18]]){
         const w=Math.round(40*scale)
         pool(x,y,w+11,6,'#05253ac0')
-        box('#7de5e9a1',x-w-4,y-1,w*2+7,2)
+        for(let i=-w-3;i<w+4;i++){
+          const v=y+Math.round(2-5*(i/w)**2+Math.sin(i*.6))
+          box('#7de5e9a1',x+i,v-1,1,2)
+          if((i+x)%5)box('#d6fafaac',x+i,v,1,1)
+        }
         rock(x,y,scale,x%2===0)
         box('#c3fcfdd4',x-w+3,y,Math.round(w*.85),1)
       }
@@ -284,11 +314,33 @@
       box(rand(2)?'#4e31512b':'#ffedc64f',x,y,rand(5)+1,1+rand(2))
     }
     c.restore()
+    thresholds()
     // Only the centre falls away. Expose the fracture edge and loose rubble.
     if(!fixed){
+      // Expose the snapped blocks from the underside up. Keep their top
+      // faces sunlit and let a few project further than the parapet.
+      for(const east of [false,true]){
+        const d=east?-1:1
+        for(let row=0;row<6;row++){
+          const x=end(row,east),y=599+row*10-height(x)
+          const j=x-d*(row===5?18:13)
+          const next=row===5?j:end(row+1,east)
+          const span=Math.max(0,(x-next)*d)
+          if(span>0){
+            const h=13+rand(7)
+            const a=x-d*span
+            shape(outline,[[a,y+6],[x,y+6],[x,y+9+h],[x-5*d,y+h+13],[a,y+11+h]])
+            shape(side[2],[[a,y+8],[x-d,y+7],[x-d,y+7+h],[x-4*d,y+9+h],[a,y+8+h]])
+            shape(side[0],[[a,y+12],[x-8*d,y+14],[x-3*d,y+h+8],[a,y+9+h]])
+            box(top[2],x-3*d,y+10,2,6)
+          }
+          shape(top[(row+2)%5],[[j,y+1],[x-4*d,y],[x,y+3],[x-2*d,y+9],[j,y+10]])
+          box(light,x-5*d,y+1,3,2)
+        }
+      }
       for(let row=0;row<6;row++)for(const east of [false,true]){
         const u=end(row,east),v=599+row*10-height(u),dir=east?1:-1
-        for(let i=0;i<5;i++){
+        for(let i=0;i<3;i++){
           const x=u+dir*rand(5)
           box(mortar,x,v+rand(9),rand(4)+1,rand(3)+1)
           box(top[rand(4)],x,v+rand(6),3,2)
@@ -317,11 +369,11 @@
       // to the rocks and piers instead of forming a straight line across the arch.
       for(const [x,y,k] of [[676,364,1],[752,369,.85],[732,384,.75],...(fixed?[]:[[687,345,.8],[712,361,.8],[730,351,.66],[698,330,.45]])]){
         for(let i=0;i<12;i++){
-          const phase=i*2.4+Math.floor(t*7)/7*2.7+x*.7
+          const phase=i*.92+Math.floor(t*7)/7*2.7+x*.7
           const u=x-8*k+i*1.6*k+Math.sin(phase)*1.5
           const v=y+Math.cos(i*.45)*.7+Math.sin(phase*.73)*1.3
-          c.globalAlpha=.43+.39*Math.cos(phase)
-          c.fillStyle=i%3===0?'#74ebf9':'#ddffff'
+          c.globalAlpha=.49+.45*Math.cos(phase)
+          c.fillStyle=i%3===0?'#79daef':'#e6ffff'
           c.fillRect(Math.round(u*2)/2,Math.round(v*2)/2,1+(i%4),i%2?1:.5)
         }
       }
