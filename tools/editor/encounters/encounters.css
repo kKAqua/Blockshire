@@ -56,3 +56,27 @@ input{width:50%;accent-color:var(--mint)}
 .viewport{overflow:hidden}
 @media(min-width:960px){main{max-width:min(1550px,calc(116svh + 370px))}}
 @media(max-width:880px){.controls span{width:100%}#toast{max-width:62%;top:6px}}
+
+.party{margin-top:17px;padding:15px 18px;background:var(--panel);border:1px solid var(--line);border-radius:5px;box-shadow:0 3px #101321}
+.party .line{flex-wrap:wrap}
+.party strong,.odds strong{color:var(--mint);font-weight:500}
+.party button{font-size:16px}
+#slots{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0}
+#slots button{position:relative;background:#15192a;padding:2px;min-width:0;min-height:54px;color:var(--muted);font-size:22px}
+#slots button[aria-pressed=true]{border-color:var(--honey);background:#3a3140}
+#slots img{height:clamp(46px,5.6vw,74px);max-width:100%;object-fit:contain;image-rendering:pixelated;display:block;margin:auto}
+#slots i{color:var(--mint);font:16px Pixel;position:absolute;top:1px;left:4px}
+#equip,#roll{color:var(--mint);flex:1}
+#roll{width:100%;margin-top:11px}
+button:disabled{cursor:default}
+#check input[type=checkbox]{width:18px;height:18px;margin:0}
+.numbers,.odds{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.numbers label{display:grid;gap:4px;margin-bottom:0;min-width:0}
+.numbers input{min-width:0;width:100%;font:17px Pixel;color:var(--cream);background:var(--ink);border:1px solid var(--line);padding:6px}
+.odds>div{background:var(--ink);padding:8px}
+.odds span,.odds strong{display:block}
+.odds span{color:var(--muted);font-size:14px}
+.odds strong{font-size:23px}
+#rolled:empty{display:none}
+#rolled{color:var(--honey)}
+@media(max-width:480px){.party{padding:10px}.party button{padding:7px 8px}.party .line{gap:6px}}

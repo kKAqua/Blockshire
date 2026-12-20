@@ -6,12 +6,12 @@
 <meta name="robots" content="noindex">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Monster Encounters · BlockShire Editor</title>
-<link rel="stylesheet" href="./encounters.css?v=2">
+<link rel="stylesheet" href="./encounters.css?v=pet5">
 </head>
 <body>
 <main>
   <header>
-    <div><small>BlockShire &nbsp; / &nbsp; Encounter preview</small><h1 id="map">Firefly Forest</h1></div>
+    <div><small>BlockShire &nbsp; / &nbsp; Ver. 004 · Pet balance preview</small><h1 id="map">Firefly Forest</h1></div>
     <nav id="regions" aria-label="Habitat"></nav>
   </header>
   <section class="field">
@@ -22,6 +22,12 @@
     </div>
     <div class="controls"><span>Click to walk · WASD · Select a monster to feed</span><button id="farm">Farm</button><button id="camera">Follow</button><button id="pause">Pause</button><button id="reset">Restart</button></div>
     <div id="species" role="group" aria-label="Choose a visitor"></div>
+    <section class="party" aria-label="Pet loadout">
+      <div class="line"><small id="capacity">Equipped · 0 / 5</small><strong id="growth"></strong></div>
+      <div id="slots"></div>
+      <div class="line"><button id="equip" disabled>Equip visitor</button><button id="follow" disabled>Follow</button><button id="remove" disabled>Remove</button></div>
+      <p id="slotStatus" role="status"></p>
+    </section>
   </section>
   <aside>
     <div class="line"><small id="rarity"></small><a id="studio" target="_blank" rel="noopener">Pet Studio ↗</a></div>
@@ -40,6 +46,24 @@
       <option value="timeout">Time out</option>
       <option value="empty">Empty trail</option>
     </select></label>
+    <details id="check" open>
+      <summary>Scout calculator</summary>
+      <p id="conditions"></p>
+      <div class="numbers">
+        <label>Harvests<input id="harvests" type="number" min="0" max="999999" value="700"></label>
+        <label>Live types<input id="kinds" type="number" min="0" max="9" value="5"></label>
+      </div>
+      <label>World time<select id="phase"></select></label>
+      <label>Mature local specialty<input type="checkbox" id="mature" checked></label>
+      <label>Clear after rain or thunder<input type="checkbox" id="clear"></label>
+      <div class="odds">
+        <div><span>Per scout</span><strong id="spawn"></strong></div>
+        <div><span>Within 3 feeds</span><strong id="three"></strong></div>
+      </div>
+      <p id="compare"></p>
+      <button id="roll">Roll one scout</button>
+      <p id="rolled" role="status"></p>
+    </details>
     <details id="position">
       <summary>Scene layout</summary>
       <label>Pet size<output id="percent"></output><input id="size" type="range" min="65" max="165" step="5"></label>
@@ -48,12 +72,11 @@
       <div class="line"><button id="initial">Reset layout</button><button id="save">Save layout</button></div>
       <p id="layoutState" role="status">Per species · This browser only</p>
     </details>
-    <details><summary>Encounter conditions</summary><p id="conditions"></p></details>
-    <p class="note">Preview only · Choose any visitor. No wallet, items or NFT changes.</p>
+    <p class="note">Draft rules · 10× clock · Default prices. Visits are independent trials. No cooldown, wallet, NFT or inventory changes.</p>
   </aside>
 </main>
 <script src="../../toolbox/catalog.js?v=3e6cc020e4e3"></script>
-<script src="../../toolbox/bridge.js?v=wild1" data-tool="editor"></script>
-<script type="module" src="./encounters.mjs?v=pets2"></script>
+<script src="../../toolbox/bridge.js?v=genesis1" data-tool="editor"></script>
+<script type="module" src="./encounters.mjs?v=pet5"></script>
 </body>
 </html>

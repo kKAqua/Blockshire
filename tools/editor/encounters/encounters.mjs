@@ -1,5 +1,5 @@
 import {study,decodeMotion,drawPose,timing} from '../../toolbox/pet-motion.mjs?v=pets2'
-import {rules} from './rules.mjs?v=1'
+import {profile,encounterPlan,bonus,growth,slots,sample} from './balance.mjs?v=pet5'
 const $=id=>document.getElementById(id),bs=window.BS
 const world=$('world'),ctx=world.getContext('2d'),W=768,H=512
 const areas=['Firefly Forest','Tidal Cavern','Aurora Ruins']
@@ -55,21 +55,109 @@ function pickers(){
   }
   $('species').replaceChildren(...group)
 }
+// Only this preview tab owns the practice loadout. No writes to a player's wallet.
+const party=Array(slots).fill(0)
+let activeSlot=0,following=-1,trial
+const num=(field,max)=>Math.max(0,Math.min(max,Math.floor(Number($(field).value)||0)))
+const pct=value=>Number((value*100).toFixed(3))+'%'
+function calculate(){
+  const input={count:num('harvests',999999),kinds:num('kinds',9),phase:num('phase',11),
+    mature:$('mature').checked,clear:$('clear').checked}
+  trial=encounterPlan(region,input,recipe.rate)
+  const baseline=encounterPlan(region,input,recipe.rate,true),tier=(id-1)%5
+  const old=profile(bs,id,Number($('hero').value),true)
+  const full=party.every(Boolean)
+  $('spawn').textContent=full?'Full':pct(trial.odds[tier])
+  $('three').textContent=pct(recipe.three)
+  $('compare').textContent='RC2 at this time · '+pct(baseline.odds[tier])+' per scout before slot limits · '+pct(old.three)+' in 3 feeds. Meal value '+old.cost+' → '+recipe.cost+' SEED at preset buyback rates.'
+  $('roll').disabled=full||!trial.eligible||!loaded
+  $('rolled').textContent=full?'Remove a practice pet to free a slot.':!trial.eligible?'No visitors unlocked at this farm yet.':
+    trial.odds[tier]?'Any visitor · '+recipe.rate/100+'%. Selected species · '+pct(trial.odds[tier]*recipe.three)+' to tame per scout with up to 3 feeds.':'Selected visitor locked. A scout can still find a lower tier.'
+}
+function showParty(){
+  const count=party.filter(Boolean).length
+  const total=growth(party.filter(Boolean).map(n=>bonus(bs,[key(n)],'Growth')))
+  $('capacity').textContent='Equipped · '+count+' / '+slots
+  $('growth').textContent='+'+total/100+'% growth · 75% cap'
+  $('slots').replaceChildren(...party.map((n,i)=>{
+    const b=document.createElement('button')
+    b.setAttribute('aria-pressed',String(activeSlot===i))
+    b.title='Slot '+(i+1)
+    if(n){
+      const a=bs.get(key(n)),pic=new Image()
+      pic.src=art(a).front;pic.alt=a.name
+      b.append(pic);b.title+=' · '+a.name
+      if(following===i){
+        const mark=document.createElement('i');mark.textContent='★';b.append(mark);b.title+=' · Following'
+      }
+    }else b.textContent='+'
+    b.setAttribute('aria-label',b.title)
+    b.onclick=()=>{activeSlot=i;showParty()}
+    return b
+  }))
+  $('equip').disabled=!loaded||count===slots
+  $('remove').disabled=!party[activeSlot]
+  $('follow').disabled=!loaded||!party[activeSlot]
+  $('slotStatus').textContent=(following>=0?'★ '+bs.get(key(party[following])).name+' · ':'')+
+    (count===slots?'All five slots are in use. Remove one to try another.':'Practice slots · Pick a slot to follow or remove a pet. Only one follows.')
+  if(stage==='tamed'){
+    $('act').disabled=count===slots
+    $('act').textContent=count===slots?'All slots full':'Equip & follow'
+  }
+  calculate()
+}
+function equip(){
+  if(!loaded||party.every(Boolean))return false
+  if(party[activeSlot])activeSlot=party.indexOf(0)
+  party[activeSlot]=id
+  showParty()
+  return true
+}
+$('equip').onclick=()=>{equip()}
+$('remove').onclick=()=>{
+  party[activeSlot]=0
+  if(following===activeSlot){
+    following=-1
+    if(loaded&&stage==='follow')restart()
+  }
+  showParty()
+}
+$('follow').onclick=async()=>{
+  const slot=activeSlot,n=party[slot]
+  if(!n||!loaded)return
+  await select(n)
+  if(!loaded||id!==n||party[slot]!==n)return
+  following=slot
+  change('follow');showParty();world.focus({preventScroll:true})
+}
+$('roll').onclick=async()=>{
+  if(!loaded||party.every(Boolean)||!trial.eligible)return
+  const result=sample(trial.odds)
+  $('result').value=result?'random':'empty'
+  if(!result){restart();$('rolled').textContent='Empty trail. Try an independent scout.';return}
+  await select(region*5+result)
+  if(loaded)$('rolled').textContent='Found '+pet.name+'! Use the real feed odds in this preview.'
+}
+for(let i=0;i<12;i++)$('phase').add(new Option(String((6+2*i)%24).padStart(2,'0')+':00',i))
+for(const field of ['harvests','kinds','phase','mature','clear'])$(field).oninput=()=>{if(recipe)calculate()}
 function conditions(){
-  recipe=rules(bs,id,Number($('hero').value))
+  recipe=profile(bs,id,Number($('hero').value))
   $('odds').textContent=recipe.percent+'% per feed'
   $('rarity').textContent=code(id)+' · '+recipe.tier
-  $('conditions').textContent=recipe.requirement+' · '+recipe.ticks+' blocks'
+  $('conditions').textContent=recipe.requirement+' · '+recipe.ticks/5+'s visit at 10×'
   $('food').replaceChildren(...recipe.food.map(({name,count,image})=>{
     const row=document.createElement('div'),im=new Image(),n=document.createElement('b')
     im.src=image;im.alt='';n.textContent='× '+count
     row.append(im,document.createTextNode(name),n)
     return row
   }))
+  showParty()
 }
 async function select(next,keep=false){
   const n=++epoch
-  loaded=false;keys.clear();id=next;region=Math.floor((id-1)/5)
+  loaded=false;keys.clear();id=next;
+  for(const k of ['equip','roll','follow'])$(k).disabled=true
+  region=Math.floor((id-1)/5)
   $('act').disabled=true;$('toast').textContent='Loading the trail…'
   $('clock').hidden=true;ctx.clearRect(0,0,W,H)
   try{
@@ -78,7 +166,7 @@ async function select(next,keep=false){
     if(paused)toggle()
     pickers();conditions()
     $('map').textContent=areas[region];$('name').textContent=pet.name
-    $('version').textContent=native(pet)?'Motion study':'Studio v'+pet.revision
+    $('version').textContent=native(pet)?'Motion study':'Final · Studio v'+pet.revision
     $('studio').href=bs.link('studio',key(id))
     const u=new URL(location.href);u.searchParams.set('asset',key(id));history.replaceState(null,'',u)
     if(parent!==window)parent.postMessage({type:'blockshire:encounter:selected',asset:key(id)},location.origin)
@@ -86,7 +174,7 @@ async function select(next,keep=false){
     const assets=await Promise.all([img('../art/encounters/'+slug+'.png'),img(hero.sheet),decodeMotion(art(pet))])
     if(n!==epoch)return
     ;[map,sheet,atlas]=assets
-    loaded=true;restart()
+    loaded=true;restart();showParty()
   }catch(err){
     if(n!==epoch)return
     $('toast').textContent='Could not load this scene. Restart to retry.'
@@ -94,7 +182,7 @@ async function select(next,keep=false){
   }
 }
 function restart(){
-  elapsed=0;attempts=0;remaining=$('result').value==='timeout'?5:recipe.ticks*2
+  elapsed=0;attempts=0;remaining=$('result').value==='timeout'?5:recipe.ticks/5
   avatar=fromDock?actor(361,414,'back'):actor(313,302,'right')
   const start=inside({x:config.sx,y:config.sy})
   visitor=actor(start.x,start.y,'front')
@@ -112,12 +200,13 @@ function change(value){
     feeding:['Offering '+recipe.food[0].name+'…','Feeding…'],
     retry:['Still wary. Try another meal.','Feed again'],
     fled:['The visitor slipped away.','Try again'],
-    tamed:['A new bond with '+pet.name+'!','Claim & follow'],
+    tamed:['A new bond with '+pet.name+'!','Equip & follow'],
     follow:[pet.name+' is following you.','New encounter']
   }[value]
   $('toast').textContent=message
   $('act').textContent=cta
   $('act').disabled=value==='feeding'
+  if(value==='tamed')showParty()
   $('attempt').textContent=value==='empty'?'':attempts+' / 3 feeds'
   $('clock').hidden=!['wild','retry','approach','feeding'].includes(stage)
 }
@@ -132,7 +221,7 @@ $('act').onclick=()=>{
   if(!loaded)return
   if(paused)toggle()
   if(stage==='approach'){cancel();return}
-  if(stage==='tamed'){change('follow');world.focus({preventScroll:true});return}
+  if(stage==='tamed'){if(equip()){following=activeSlot;change('follow');showParty();world.focus({preventScroll:true})}return}
   if(stage==='empty'){$('result').value='success';restart();return}
   if(stage==='fled'||stage==='follow'){restart();return}
   approach()
@@ -349,7 +438,7 @@ bs.on(e=>{
   if(e.topic==='admin'&&pet)conditions()
   if(e.topic!=='final')return
   if([key(id),heroKey()].includes(e.key))select(id,true)
-  else if(e.key.startsWith('Wildlife/'))pickers()
+  else if(e.key.startsWith('Wildlife/')){pickers();showParty()}
   else if(e.key.startsWith('Farm/'))conditions()
 })
 readyToTravel()

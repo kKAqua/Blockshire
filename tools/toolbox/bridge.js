@@ -124,7 +124,11 @@
     }
     renderBar()
   }
-  const ready = start()
+  const artwork = assets.has('Wildlife/1/1') && typeof Image==='function'
+    ? import(url('pet-release.mjs?v=genesis1')).then(m=>m.install(assets,selected))
+      .catch(e=>console.warn('Pet artwork unavailable. Using the original catalog.',e))
+    : Promise.resolve()
+  const ready = Promise.all([start(),artwork]).then(()=>{renderBar()})
   async function write(topic,key,value,baseRevision,draftVersion){
     await ready
     if(unavailable||!db)throw Error('请允许浏览器使用本机存储再保存')

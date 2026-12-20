@@ -95,7 +95,7 @@ async function mount(name, view) {
       }
       frame.src = './app.html?' + query
     } else if (name === 'encounters') {
-      const params = new URLSearchParams({v:'2'})
+      const params = new URLSearchParams({v:'pet5'})
       const asset = url.searchParams.get('asset')
       if (/^Wildlife\/1\/([1-9]|1[0-5])$/.test(asset)) params.set('asset', asset)
       frame.src = './encounters/?'+params
