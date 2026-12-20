@@ -1,9 +1,13 @@
-import {installDock} from './dock.mjs?v=2'
+import {installDock} from './dock.mjs?v=trail1'
+import {paid,reset,cost,fee,eligible} from './trails/gate.mjs?v=trail1'
 const el = id => document.getElementById(id)
 const tabs = [...document.querySelectorAll('[role=tab]')]
 const url = new URL(location.href)
-const candidate = url.searchParams.get('version') === '004'
+const route=url.searchParams.get('trail')
+const preview=/^[012]$/.test(route)
+const candidate = preview||url.searchParams.get('version') === '004'
 const other = new URL(url)
+other.searchParams.delete('trail')
 other.searchParams.set('view', 'play')
 other.searchParams.set('version', candidate ? '003' : '004')
 el('version-switch').href = other.href
@@ -12,6 +16,10 @@ if (candidate) {
   document.querySelector('[role=tablist]').setAttribute('aria-label', 'Ver. 004 制作流程')
   el('tab-play').lastChild.textContent = 'Ver. 004 试玩'
   el('version-switch').textContent = '试玩 003 ↗'
+}
+if(preview){
+  document.title='BlockShire Editor · 秘境路线预览'
+  el('tab-play').lastChild.textContent=['平原试玩','海边试玩','雪地试玩'][route]
 }
 const views = new Map(tabs.map(tab => [tab.dataset.view, {
   tab, panel: el(tab.dataset.view), title: tab.textContent.trim()
@@ -25,14 +33,52 @@ function arrival(){
   view.frame.contentWindow.postMessage({type:'blockshire:encounter:arrive',...pending},location.origin)
   pending=null
 }
-function enter(origin,region,hero,house){
-  if(active!==origin||![0,1,2].includes(region)||!Number.isInteger(hero)||hero<0||hero>12)return
-  trip={origin,region,hero,house}
-  pending=trip
+let watchdog,designGate,curtain
+const veil=el('veil')
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+const delay=matchMedia('(prefers-reduced-motion: reduce)').matches?0:620
+function lift(){
+  clearTimeout(watchdog)
+  veil.classList.remove('dark')
+  clearTimeout(curtain)
+  curtain=setTimeout(()=>{veil.hidden=true},delay)
+}
+async function enter(origin,region,hero,house){
+  if(active!==origin||!veil.hidden||![0,1,2].includes(region)||!Number.isInteger(hero)||hero<0||hero>12||!paid(region)||!eligible(region).eligible)return
+  const next={origin,region,hero,house,scouted:true,tripId:crypto.randomUUID()}
+  veil.hidden=false
+  void veil.offsetWidth
+  veil.classList.add('dark')
+  await wait(delay)
+  if(active!==origin||!paid(region)){lift();return}
+  trip=pending=next
   url.searchParams.set('asset','Wildlife/1/'+(region*5+1))
+  watchdog=setTimeout(lift,8500)
   openView('encounters')
   arrival()
 }
+function options(){
+  const list=el('trail-list')
+  list.replaceChildren()
+  for(const [i,label] of ['平原 · 林间石桥','海边 · 码头小船','雪地 · 林间石桥'].entries()){
+    const row=document.createElement('div'),a=document.createElement('a'),status=document.createElement('span'),undo=document.createElement('button')
+    a.href='?view=play&trail='+i
+    a.textContent=label+' →'
+    status.textContent=paid(i)?'已修复 · '+paid(i)+' SEED':'尚未修复'
+    undo.textContent='重置'
+    undo.disabled=!paid(i)
+    undo.onclick=()=>{
+      reset(i);designGate?.sync()
+      if(play.ready)play.frame.contentWindow.postMessage({type:'blockshire:editor:visibility',visible:active==='play'},location.origin)
+      options()
+    }
+    a.append(status);row.append(a,undo);list.append(row)
+  }
+}
+el('repair-fee').oninput=e=>{if(e.target.validity.valid)fee(e.target.valueAsNumber)}
+el('repair-fee').onchange=e=>{e.target.value=cost()}
+el('routes').onclick=()=>{options();el('repair-fee').value=cost();el('route-options').showModal()}
+el('dismiss-routes').onclick=()=>el('route-options').close()
 for (const img of document.images) img.src = document.querySelector('link[rel=icon]').href
 
 function render() {
@@ -95,13 +141,13 @@ async function mount(name, view) {
       }
       frame.src = './app.html?' + query
     } else if (name === 'encounters') {
-      const params = new URLSearchParams({v:'pet6'})
+      const params = new URLSearchParams({v:'trail1'})
       const asset = url.searchParams.get('asset')
       if (/^Wildlife\/1\/([1-9]|1[0-5])$/.test(asset)) params.set('asset', asset)
       frame.src = './encounters/?'+params
     } else {
       frame.src = name === 'play'
-        ? (candidate ? '../ver-004/play/editor.html?v=pet6'+(url.searchParams.get('draw')==='1'?'&draw=1':'') : '../ver-003/play/editor.html')
+        ? (candidate ? './trails/preview.html?v=trail1'+(preview?'&trail='+route:'')+(url.searchParams.get('draw')==='1'?'&draw=1':'') : '../ver-003/play/editor.html')
         : (candidate ? '../toolbox/publish/?version=004' : '../toolbox/publish/')
     }
     await new Promise((resolve, reject) => {
@@ -114,7 +160,7 @@ async function mount(name, view) {
       const id = JSON.parse(doc.getElementById('seed').textContent).id
       if (id !== project || !doc.getElementById('editor')) throw Error('Release mismatch')
       watchSave(doc.getElementById('state'))
-      installDock(frame,enter,()=>active==='design')
+      designGate=installDock(frame,enter,()=>active==='design')
     } else if (!doc?.body || doc.title.startsWith('Page not found')) {
       throw Error('View unavailable')
     }
@@ -123,6 +169,7 @@ async function mount(name, view) {
   } catch (error) {
     frame.remove()
     view.error = true
+    if(name==='encounters')lift()
     console.error('BlockShire Editor', error)
   }
   view.loading = false
@@ -149,6 +196,7 @@ function openView(name) {
   if (view.ready) {
     view.frame.contentWindow.dispatchEvent(new Event('resize'))
     if (name==='encounters')arrival()
+    if(name==='design')designGate?.sync()
     if (name==='design'||name==='play') view.frame.contentDocument.querySelector('#host iframe, #world iframe')?.contentWindow?.focus()
     if (name === 'review') view.frame.contentDocument.getElementById('refresh')?.click()
   } else if (!view.loading) void mount(name, view)
@@ -174,10 +222,11 @@ addEventListener('message', event=>{
   if(event.origin!==location.origin)return
   const m=event.data
   if(candidate&&play.frame&&event.source===play.frame.contentWindow&&m?.type==='blockshire:encounter:open'){
-    enter('play',m.region,m.hero,m.house)
+    if(m.scouted)enter('play',m.region,m.hero,m.house)
     return
   }
   if(event.source!==views.get('encounters').frame?.contentWindow)return
+  if(m?.type==='blockshire:encounter:landed'&&trip&&m.tripId===trip.tripId){lift();return}
   if(m?.type==='blockshire:encounter:return'&&active==='encounters'){
     const region=m.region
     if(![0,1,2].includes(region))return
