@@ -6,6 +6,7 @@ import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
 import {IERC20, SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
+import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
 import {Seed} from "./GenesisAssets.sol";
 
 interface ISeedFactory {
@@ -17,15 +18,28 @@ interface ITreasuryFactory {
     function createTreasury(address admin) external returns (Treasury);
 }
 
+interface IBoundWishes {
+    function wishingPool() external view returns (address);
+}
+
 contract Treasury is Ownable2Step {
     using SafeERC20 for IERC20;
 
     event Withdrawn(IERC20 indexed token, address indexed recipient, uint256 amount);
 
-    constructor(address admin) Ownable(admin) {}
+    IBoundWishes private immutable game;
+
+    constructor(address admin, address admission) Ownable(admin) {
+        game = IBoundWishes(admission);
+    }
+
+    function releaseWish(address asset, uint256 id) external {
+        require(msg.sender == game.wishingPool());
+        IERC721(asset).transferFrom(address(this), msg.sender, id);
+    }
 
     function withdraw(IERC20 token, address recipient, uint256 amount) external onlyOwner {
-        require(recipient != address(0), "Zero recipient");
+        require(recipient != address(0));
         token.safeTransfer(recipient, amount);
         emit Withdrawn(token, recipient, amount);
     }

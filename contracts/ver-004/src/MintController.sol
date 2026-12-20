@@ -29,7 +29,7 @@ contract RecipeVault is ERC1155Holder, ERC721Holder {
     }
 
     function forward(address asset, uint256 id, uint256 units) external {
-        require(msg.sender == store.home().owner());
+        require(msg.sender == store.home().owner() || msg.sender == store.game().wishingPool());
         if (asset == address(store.seed())) {
             IERC20(asset).safeTransfer(address(store.pool()), units);
         } else {

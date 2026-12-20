@@ -6,6 +6,12 @@ import {RoundPolicy} from "../../src/RoundPolicy.sol";
 import {WishingPool} from "../../src/WishingPool.sol";
 import {OfficialStore} from "../../src/OfficialStore.sol";
 import {Genesis} from "../../src/Genesis.sol";
+import {Inventory} from "../../src/GenesisAssets.sol";
+import {Traits} from "../../src/Traits.sol";
+
+interface WishVM {
+    function mockCall(address target, bytes calldata data, bytes calldata result) external;
+}
 
 contract WishRecipient {
     bool public accepts;
@@ -51,7 +57,6 @@ contract WishingPoolTest is EconomyFixture {
 
     function _house() private {
         ctrl.mintStock(HOUSE, 1, 0);
-        shop.allocateWishes(houses, 0, 1);
     }
 
     function testStrictMonthAcrossSpeedChangesAndInactiveAccounts() public {
@@ -104,7 +109,6 @@ contract WishingPoolTest is EconomyFixture {
         _age();
         _house();
         ctrl.mintStock(CHARACTER, 1, 0);
-        shop.allocateWishes(actors, 0, 1);
         shop.setPrice(CHARACTER, 1, 0, 20 ether, 1 ether, false, 0, 0);
         (uint256 balance, uint256 count, uint256 value, uint256 available) = well.treasury();
         assert(balance == 160000 ether && count == 2 && value == 21 ether && available == 2);
@@ -116,15 +120,14 @@ contract WishingPoolTest is EconomyFixture {
         uint256 second = _submit(BOB, 10);
         assert(well.available() == 0);
         shop.setPrice(CHARACTER, 1, 0, 1 ether, 1 ether, false, 0, 0);
-        assert(well.snapshotPrice(first, 1) == 20 ether);
+        assert(well.snapshotPrice(first, 0) == 20 ether);
         vm.expectRevert(WishingPool.InvalidStock.selector);
-        well.returnStock(0, houses, 0, 1);
+        well.checkOutflow(houses, 0, 1);
         source.deliver(game, FLAG | second, 0);
         assert(well.resolved() == 0 && well.received(second));
         policy.setPaused(4, true);
-        // 0.25e18 modulo (0.2e18 + 1e36 / 24e18) lands on the house
-        // at the original price. At the edited price it would land on the actor.
-        source.deliver(game, FLAG | first, 25e16);
+        // The original character weight is below 0.1e18, the edited one above it.
+        source.deliver(game, FLAG | first, 1e17);
         assert(well.resolved() == 2 && home.characters().ownerOf(0) == BOB);
         assert(home.houses().balanceOf(ALICE, 0) == 1);
         assert(seed.balanceOf(reserve) == 160015 ether);
@@ -136,20 +139,142 @@ contract WishingPoolTest is EconomyFixture {
         assert(count == 0 && value == 0 && available == 0);
     }
 
-    function testListedStockTreasuryPagesAndReturnToStore() public {
+    function testListedStockTreasuryPagesAndAutomaticDelisting() public {
+        _age();
         ctrl.mintStock(HOUSE, 1, 0);
         ctrl.mintStock(HOUSE, 1, 0);
-        shop.list(houses, 0, 1);
-        vm.expectRevert(OfficialStore.Unavailable.selector);
-        shop.allocateWishes(houses, 0, 2);
-        shop.allocateWishes(houses, 0, 1);
+        shop.list(houses, 0, 2);
+        vm.expectRevert(OfficialStore.Unauthorized.selector);
+        shop.releaseWish(houses, 0);
         (uint256 count, uint256 value, uint256 next) = well.inventoryPage(0, 14);
         assert(count == 2 && value == 2 ether && next == 14);
         (count, value, next) = well.inventoryPage(next, 200);
         assert(count == 0 && value == 0 && next == 0);
-        well.returnStock(0, houses, 0, 1);
-        assert(home.houses().balanceOf(address(shop), 0) == 2 && shop.listed(houses, 0) == 1);
-        assert(well.available() == 0);
+        uint256 id = _submit(ALICE, 10);
+        source.deliver(game, FLAG | id, 0);
+        assert(home.houses().balanceOf(address(shop), 0) == 1 && shop.listed(houses, 0) == 1);
+        assert(home.houses().balanceOf(ALICE, 0) == 1 && well.available() == 1);
+    }
+
+    function testAllNineTreasuryAddressesCountPhysicalUnitsAtCurrentSalePrice() public {
+        // Direct transfers to the two currency treasuries bypass receiver hooks.
+        // Both must be valued and eligible without any administrator action.
+        _draw(ALICE, Genesis.Category.Character, 0);
+        _draw(BOB, Genesis.Category.Character, 1);
+        address fees = address(game.treasury());
+        vm.startPrank(ALICE);
+        home.characters().transferFrom(ALICE, fees, 0);
+        seed.transfer(fees, 3 ether);
+        seed.transfer(reserve, 2 ether);
+        vm.stopPrank();
+        vm.startPrank(BOB);
+        home.characters().transferFrom(BOB, reserve, 1);
+        vm.stopPrank();
+        shop.setPrice(CHARACTER, 1, 0, 50 ether, 1 ether, false, 0, 0);
+        shop.setPrice(CHARACTER, 1, 1, 80 ether, 1 ether, false, 0, 0);
+        // Count every ERC-1155 unit in each recipe vault, regardless of the
+        // issuing collection or whether official buybacks are enabled.
+        for (uint8 i; i < 4; ++i) {
+            _grantStock(items, address(ctrl.vault(Traits.Category(i))), 4000, 2);
+        }
+        _grantStock(items, address(ctrl.vault(ITEM)), 4000, 2);
+        _grantStock(items, address(well), 4000, 1);
+        shop.setPrice(Traits.Category.Crop, 1, 4000, 3 ether, 1 ether, false, 0, 0);
+
+        _house();
+        ctrl.mintStock(HOUSE, 1, 0);
+        shop.list(houses, 0, 1);
+        shop.setPrice(HOUSE, 1, 0, 5 ether, 1 ether, false, 0, 0);
+        (uint256 balance, uint256 count, uint256 value, uint256 free) = well.treasury();
+        assert(balance == 160005 ether);
+        assert(count == 15 && value == 173 ether && free == 15);
+        // Moving a lot between vaults leaves the total intact. Changing an
+        // official sale price updates every unit, even if it cannot be drawn.
+        ctrl.vault(ITEM).forward(address(items), 4000, 2);
+        shop.setPrice(Traits.Category.Crop, 1, 4000, 4 ether, 1 ether, false, 0, 0);
+        (, count, value, free) = well.treasury();
+        assert(count == 15 && value == 183 ether && free == 15);
+        _age();
+        uint256 id = _submit(ALICE, 1);
+        source.deliver(game, FLAG | id, 0);
+        assert(home.characters().ownerOf(0) == ALICE);
+        id = _submit(BOB, 1);
+        source.deliver(game, FLAG | id, 0);
+        assert(home.characters().ownerOf(1) == BOB);
+    }
+
+    function testRecipeStockCanWinAndOnlyExcessCanLeaveStore() public {
+        _age();
+        _grantStock(items, address(ctrl.vault(ITEM)), 4000, 1);
+        uint256 id = _submit(ALICE, 1);
+        source.deliver(game, FLAG | id, 0);
+        assert(items.balanceOf(ALICE, 4000) == 1 && well.available() == 0);
+        vm.startPrank(address(home));
+        items.issue(address(shop), 4000, 1, Inventory.Route.OfficialStock);
+        vm.stopPrank();
+        id = _submit(BOB, 5);
+        vm.expectRevert(WishingPool.InvalidStock.selector);
+        shop.burnProduce(4000, 1, 1, 0);
+        vm.startPrank(address(home));
+        items.issue(address(shop), 4000, 1, Inventory.Route.OfficialStock);
+        vm.stopPrank();
+        shop.burnProduce(4000, 1, 2, 0);
+        source.deliver(game, FLAG | id, 0);
+        assert(items.balanceOf(BOB, 4000) == 1);
+    }
+
+    function _relayHeight(uint256 id, uint256 height) private {
+        WishVM cheat = WishVM(address(vm));
+        cheat.mockCall(address(source), abi.encodeWithSignature("vrfId(address,uint256)",address(game), FLAG | id), abi.encode(id));
+        cheat.mockCall(address(source), abi.encodeWithSignature("receivedBlock(uint256)",id), abi.encode(height));
+    }
+
+    function testLateWordRefundAndOnTimeCachedWordCannotBeDiscarded() public {
+        _age();
+        _house();
+        uint256 id = _submit(ALICE, 5);
+        uint256 end = vm.getBlockNumber() + 1800;
+        vm.roll(end + 1);
+        _relayHeight(id, end + 1);
+        assert(well.expired(id));
+        well.settle();
+        source.deliver(game, FLAG | id, 0);
+        assert(seed.balanceOf(ALICE) == 1000 ether && well.available() == 1 && well.resolved() == id);
+        id = _submit(BOB, 10);
+        end = vm.getBlockNumber() + 1800;
+        _relayHeight(id, end);
+        vm.roll(end + 20);
+        assert(!well.expired(id));
+        vm.expectRevert(WishingPool.NotReady.selector);
+        well.settle();
+        source.deliver(game, FLAG | id, 0);
+        assert(home.houses().balanceOf(BOB, 0) == 1);
+    }
+
+    function testPagedSnapshotIncludesMoreThanThirtyTwoLotsBeforeRequestingRandomness() public {
+        _age();
+        vm.startPrank(address(home));
+        for (uint256 i; i < 16; ++i) {
+            items.issue(address(shop), 3000+i, 1, Inventory.Route.OfficialStock);
+            items.issue(address(shop), 4000+i, 1, Inventory.Route.OfficialStock);
+            if (i < 11) {
+                items.issue(address(shop), 5000+i, 1, Inventory.Route.OfficialStock);
+                items.issue(address(shop), 6000+i, 1, Inventory.Route.OfficialStock);
+            }
+        }
+        for (uint256 i; i < 3; ++i) home.items().issue(address(shop), 7000+i, 1, Inventory.Route.OfficialStock);
+        vm.stopPrank();
+        _fund(ALICE, 1);
+        vm.startPrank(ALICE);
+        uint256 id = well.wish(1);
+        vm.stopPrank();
+        assert(well.needsSnapshot(id) && !source.requested(address(game), FLAG | id));
+        well.settle();
+        assert(!well.needsSnapshot(id) && source.requested(address(game), FLAG | id));
+        assert(well.snapshotPrice(id, 56) > 0);
+        source.deliver(game, FLAG | id, 0);
+        if (well.resolved() < id) well.settle();
+        assert(well.resolved() == id && well.available() == 56);
     }
 
     function testRetryOneOriginalAwardAfterReceiverRefusal() public {
@@ -157,16 +282,17 @@ contract WishingPoolTest is EconomyFixture {
         _activate(address(receiver));
         _age();
         ctrl.mintStock(CHARACTER, 1, 0);
-        shop.allocateWishes(actors, 0, 1);
         uint256 id = _submit(address(receiver), 10);
         source.deliver(game, FLAG | id, 0);
         (,, uint256 pending, bool claimable) = well.status(address(receiver));
         assert(pending == id && claimable && well.available() == 0);
-        (, uint256 count,,) = well.treasury();
-        assert(count == 0 && well.assigned(actors, 0) == 1);
+        (, uint256 count, uint256 value, uint256 free) = well.treasury();
+        assert(count == 1 && value == 1 ether && free == 0 && well.assigned(actors, 0) == 1);
         receiver.enable();
         well.claim(id);
         assert(home.characters().ownerOf(0) == address(receiver) && well.assigned(actors, 0) == 0);
+        (, count, value, free) = well.treasury();
+        assert(count == 0 && value == 0 && free == 0);
         assert(source.deliveriesRequested(address(game), FLAG | id) == 1);
     }
 

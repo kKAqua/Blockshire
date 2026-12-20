@@ -26,7 +26,7 @@ contract RoundFactory {
     }
 
     function createTreasury(address admin) external returns (Treasury) {
-        return new Treasury(admin);
+        return new Treasury(admin, msg.sender);
     }
 
     function createTalentLogic() external returns (TalentLogic) {
