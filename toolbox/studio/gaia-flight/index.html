@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101226">
+<meta name="robots" content="noindex">
+<title>Gaia Dragon · Flight preview · BlockShire</title>
+<link rel="icon" href="../../sprout.svg">
+<style>
+@font-face{font-family:Pixel;src:url(../pixelify-sans.ttf) format('truetype');font-weight:400 700;font-display:swap}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#ffce76;--ink:#0a0b19;--paper:#fff2d6;--quiet:#b8bddb;--edge:#464e73}
+body{margin:0;min-height:100vh;min-height:100svh;background:radial-gradient(ellipse at 50% 38%,#262e50 0%,#13162f 52%,#0b0c1c 100%);display:grid;place-items:center;color:var(--paper);font:500 16px/1.2 Pixel,monospace;padding:16px 12px}
+main{width:min(100%,620px,max(330px,calc(111svh - 304px)));min-width:0}
+header,hgroup,nav,.playback,.timeline,a,button{display:flex;align-items:center}
+header{justify-content:space-between;color:var(--quiet);font-size:14px;gap:8px}
+a{gap:8px;text-decoration:none;color:var(--quiet);min-height:36px}
+a:hover{color:var(--paper)}
+a img{width:26px;height:26px;image-rendering:pixelated}
+hgroup{justify-content:space-between;margin:14px 1px 10px}
+h1{font-size:clamp(24px,6.8vw,33px);letter-spacing:-.04em;margin:0;font-weight:600;text-shadow:0 3px var(--ink)}
+small{font-size:13px;letter-spacing:.09em;color:var(--gold)}
+section{border:2px solid #626c92;padding:5px;background:#262c49;border-radius:9px;box-shadow:0 0 0 3px #08091a,0 6px #08091a,0 12px 38px #06071480,inset 0 2px #414b71}
+figure{margin:0;position:relative;border:2px solid var(--ink);background:#70b2d5;border-radius:4px;overflow:hidden}
+canvas{display:block;width:100%;aspect-ratio:10/9;image-rendering:pixelated;touch-action:manipulation}
+.timeline{gap:10px;padding:2px 7px 1px}
+output{min-width:50px;text-align:right;color:var(--quiet);font-variant-numeric:tabular-nums;font-size:14px}
+input{height:36px;margin:0;width:100%;accent-color:var(--gold);cursor:pointer;min-width:0}
+nav,.playback{gap:6px}
+button{justify-content:center;gap:7px;background:#202744;border:1px solid var(--edge);box-shadow:inset 0 2px #ffffff0d,0 2px #08091a;color:var(--quiet);border-radius:5px;cursor:pointer;font:inherit;min-height:42px;touch-action:manipulation;padding:0 10px}
+button svg{fill:currentColor;display:block;width:16px;height:16px}
+button:hover{border-color:#97a3cf;color:white}
+button:active{transform:translateY(1px)}
+button[aria-pressed=true]{color:var(--gold);background:#41312e;border-color:#de9c4b}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+nav{margin:0 2px 4px}
+nav button{flex:1;background:#171c34}
+.playback{margin:16px 0 2px}
+#play{color:#331e25;background:var(--gold);border-color:#ffe4a0;box-shadow:inset 0 -3px #e39d4b,0 2px var(--ink);flex:1;min-width:91px}
+#speed{min-width:66px}
+#hold{flex:1.4;white-space:nowrap}
+[hidden]{display:none}
+@media(max-width:360px){button{font-size:14px;padding:0 6px}small{letter-spacing:0}.playback{gap:4px}}
+@media(max-height:490px) and (orientation:landscape){
+ body{padding:8px 12px}
+ main{display:grid;grid-template-columns:min(103svh,55vw) 1fr;align-items:center;max-width:780px;width:100%;gap:2px 16px}
+ section{display:contents}
+ figure{grid-area:1/1/6/2;box-shadow:0 0 0 2px #626c92,0 0 0 5px var(--ink)}
+ header,hgroup,.playback,nav,.timeline{grid-column:2;margin:0;min-width:0}
+ header span{display:none}
+ hgroup{display:grid;gap:3px}
+ .playback{display:grid;grid-template-columns:1fr 1fr}
+ #hold{grid-column:1/-1}
+ button{min-height:35px;padding:0 4px;font-size:14px}
+ .timeline{padding:0}
+ h1{font-size:22px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><a href="../?asset=Wildlife%2F1%2F5"><img src="../../sprout.svg" alt="">‹ Pet Studio</a><span>GENESIS &nbsp; / &nbsp; M005</span></header>
+<hgroup><h1>Gaia Dragon</h1><small>FLIGHT PREVIEW</small></hgroup>
+<section aria-label="Motion preview">
+<figure><canvas id="scene" width="160" height="144" aria-label="Gaia Dragon unfolding its wings, flying and landing in a meadow"></canvas></figure>
+<div class="timeline"><input id="seek" type="range" aria-label="Animation position" min="0" max="6000" value="0" step="1"><output id="time" for="seek">0.00s</output></div>
+<nav aria-label="View"><button data-view="front" aria-pressed="true">Front</button><button data-view="side" aria-pressed="false">Side</button><button data-view="back" aria-pressed="false">Back</button></nav>
+</section>
+<div class="playback">
+<button id="play"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 1h4v14H2zM10 1h4v14h-4z"/></svg><span>Pause</span></button>
+<button id="speed" aria-label="Playback speed">1×</button>
+<button id="hold" aria-pressed="false">Keep flying</button>
+</div>
+</main>
+<script type="module">
+import {render,duration,views} from './flight.mjs'
+const $=id=>document.getElementById(id)
+const ctx=$('scene').getContext('2d',{alpha:false})
+let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches
+let t=playing?0:1.86,last=performance.now(),rate=1,view='front',hold=false
+const query=new URL(location.href).searchParams
+if(views.includes(query.get('view')))view=query.get('view')
+const length=()=>hold ? .84 : duration
+function paint(){
+  render(ctx,t,view,hold)
+  $('time').textContent=t.toFixed(2)+'s'
+  $('seek').value=Math.round(t*1000)
+}
+function tick(now){
+  if(playing&&!document.hidden){
+    t=(t+Math.min(.075,(now-last)/1000)*rate)%length()
+    paint()
+  }
+  last=now
+  requestAnimationFrame(tick)
+}
+function play(on){
+  playing=on
+  $('play').querySelector('span').textContent=on?'Pause':'Play'
+  $('play').querySelector('path').setAttribute('d',on?'M2 1h4v14H2zM10 1h4v14h-4z':'M3 1L15 8L3 15Z')
+}
+function select(next){
+  view=next
+  for(const el of document.querySelectorAll('[data-view]'))el.setAttribute('aria-pressed',String(view===el.dataset.view))
+  paint()
+}
+for(const el of document.querySelectorAll('[data-view]'))el.onclick=()=>select(el.dataset.view)
+$('play').onclick=$('scene').onclick=()=>play(!playing)
+$('speed').onclick=()=>{
+  rate=rate===1 ? .5 : rate===.5 ? .25 : 1
+  $('speed').textContent=rate+'×'
+}
+$('hold').onclick=()=>{
+  hold=!hold
+  $('hold').setAttribute('aria-pressed',String(hold))
+  $('seek').max=length()*1000
+  t=hold?t%.84:1.68+t
+  paint()
+}
+$('seek').oninput=e=>{play(false);t=Number(e.target.value)/1000;paint()}
+document.addEventListener('keydown',e=>{
+  if(e.target.closest('button,input,a'))return
+  if(e.code==='Space'){e.preventDefault();play(!playing)}
+  if(['ArrowLeft','ArrowRight'].includes(e.key)){
+    e.preventDefault();play(false)
+    t=(t+length()+(e.key==='ArrowLeft'?-1:1)/60)%length()
+    paint()
+  }
+})
+select(view);play(playing);requestAnimationFrame(tick)
+</script>
+</body>
+</html>
