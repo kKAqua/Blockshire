@@ -335,7 +335,7 @@ contract NpcBudgetTest is NpcFixture {
         assert(seed.balanceOf(BOB) == 1000 ether + reward && items.balanceOf(BOB, 4000) == 0);
     }
 
-    function testFailedDeliveryKeepsReservationAndExpiryReleasesItWithoutKeeper() public {
+    function testRejectedDeliveryKeepsReservationAndExpiryReleasesItWithoutKeeper() public {
         (, NpcBoard board) = _start();
         NpcBoard.Task memory t = _find(board, 4000);
         board.setBudgets(t.reward, t.reward);

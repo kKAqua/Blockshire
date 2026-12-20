@@ -1,4 +1,14 @@
-# BlockShire · Ver. 004 RC3 合约
+# BlockShire · Ver. 004 单次确认抽卡开发版
+
+基于 RC3 的独立验证分支。保留现有部署包和已经绑定的轮次。当前 [Editor 演练](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&draw=1) 不发送交易。钱包启用前必须用新的版本标识重新构建、部署、绑定并验收整套模块，不能将旧 RC3 的地址或签名包当作本分支产物。
+
+## 合约与验收
+
+- 已激活账户调用 `Genesis.drawGenesisBundle(uint8 mask)`。角色、房屋和农场的位值分别为 1、2 和 4，完整组合为 7。仅允许 1–7。每个指定类别都必须仍可抽取。任一项不满足或预付随机请求失败时，整笔交易及其中所有预留回滚。激活和授权单独处理。
+- 各池继续使用独立请求、供应上限和随机回调。按 `bundled(requestId)` 标记首次自动装配意愿。收到资产后核实所有权，保留已有装备及农场使用限制。自动装配失败不会撤销铸造。安全接收失败继续保留原结果供领取，禁止重抽。普通单抽、备货和管理员追加抽取不触发自动装配。
+- 使用 [Foundry 用例](test/genesis/GenesisBundle.t.sol) 验证反序交付、零号资产、重复请求、缺货、非本人调用和等待期间收到的礼物。使用 [本地轮次测试](scripts/rounds.test.mjs) 对照普通单抽与一次提交三张，通过 Mock Wrapper 完成真实合约交互。新部署前需复核预付余额足以支持三次请求，完成真实钱包与随机回调演练。
+
+## Ver. 004 RC3 基线说明
 
 [中文白皮书](../../docs/ver-004/) · [English](../../docs/ver-004/MECHANICS.en.md) · [模块索引](src/) · [管理台](admin/) · [部署与恢复](ROUNDS.md) · [玩家客户端](../../frontend/ver-004/)
 

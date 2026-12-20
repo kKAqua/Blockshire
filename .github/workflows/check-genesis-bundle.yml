@@ -29,8 +29,16 @@ jobs:
           node -e "for(const k of ['Genesis','Homestead','RoundRandomness','GameEngine']) {const fs=require('node:fs'); const f=fs.readdirSync('out').find(dir=>fs.existsSync('out/'+dir+'/'+k+'.json'));const a=require('./out/'+f+'/'+k+'.json');console.log(k,'runtime',(a.deployedBytecode.object.length-2)/2,'creation',(a.bytecode.object.length-2)/2)}"
       - run: npm run check:contracts
       - run: forge test --match-contract GenesisBundleTest -vvv
-      - run: forge test -vv
+      - run: forge test -vv --no-match-contract '^MythicTest$'
+      # Each historical simulation replays over 2,000 harvest transactions in one Forge test call.
+      # Change only the test runner budget, never the deployed chain or individual callback limits.
+      - run: forge test -vv --match-contract '^MythicTest$' --gas-limit 4000000000
+        if: ${{ !cancelled() }}
       - run: node --test admin/*.test.mjs scripts/*.test.mjs
+        if: ${{ !cancelled() }}
       - run: node --test ../../frontend/ver-004/tests/*.test.mjs
+        if: ${{ !cancelled() }}
       - run: node admin/build.mjs
+        if: ${{ !cancelled() }}
       - run: cd ../.. && node scripts/check-repository.mjs
+        if: ${{ !cancelled() }}
