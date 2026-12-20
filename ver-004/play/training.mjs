@@ -1,9 +1,9 @@
 // A small, disposable practice farm. No account, provider, signer or real inventory.
 import {createPractice,practiceTools,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat} from './practice.mjs?v=glow3'
-import {createPlaza,sharedProfile} from './plaza.mjs?v=glow3'
+import {createPlaza,sharedProfile} from './plaza.mjs?v=river4'
 import {showDiscard} from './discard.mjs?v=glow3'
 import {showWish,wishRewards} from './plaza-wish.mjs?v=glow3'
-import {mountWorld} from './world/index.mjs?v=glow3'
+import {mountWorld} from './world/index.mjs?v=river4'
 import {renderJournal,activity} from './journal.mjs?v=78aec7aa97babb57'
 import {node,button,renderPanel,heading} from './panels.mjs?v=78aec7aa97babb57'
 import {renderToolRack} from './errands.mjs?v=78aec7aa97babb57'
@@ -49,7 +49,7 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
   const panel=$('panel'),clock=$('clock'),dock=$('dock'),sync=$('sync')
   const done=new Set()
   const goals=[
-    ['claim','Collect five tools','Go to the Market and visit the Workshop.',7004,'market'],
+    ['claim','Collect five tools','Visit the striped counter outside the Workshop in the Market.',7004,'market'],
     ['plant','Plant wheat','Buy seeds on an open plot at the farm.',3000,'farm'],
     ['water','Water by hand','Fill the can at the well. Return to the plot for the first watering boost.',7002,'farm'],
     ['harvest','Harvest wheat','Keep the soil wet and use the sickle when ripe.',7006,'farm'],
@@ -128,8 +128,8 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
     }
     last=now
   }
-  const travel=where=>{
-    if(!world.travel(where))return toast('This path is closed.')
+  const travel=(where,gate)=>{
+    if(!world.travel(where,gate))return toast('This path is closed.')
     site=''
     close()
   }
@@ -159,7 +159,7 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
   function open(section,detail={},notice=''){
     if(ended)return
     if(['plot','well'].includes(section)&&site!=='farm'||section==='pen'&&site!=='ranch')return open('journal')
-    if(section==='npc'&&site!==[null,'tavern','workshop','market'][detail.npcId])return open('map')
+    if(section==='npc'&&site!==[null,'tavern','market','market'][detail.npcId])return open('map')
     const title=section==='npc'?npc[detail.npcId]:names[section]||heading(section,detail)
     const host=sheet(title,section)
     back(null)
@@ -209,9 +209,7 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
     const go=(box,label,to)=>button(box,label,()=>travel(to),'secondary')
     const see=(box,label,view,d)=>button(box,label,()=>open(view,d),'secondary')
     const store=(box)=>{
-      if(site==='workshop')see(box,'Talk to the smith','npc',{npcId:2})
-      else if(site==='market')go(box,'Visit Workshop','workshop')
-      else go(box,'Go to market','market')
+      button(box,'Find workshop counter',()=>travel('market','counter'),'secondary')
     }
     const timeButtons=()=>{
       if(section!=='forecast')node(host,'small','Practice paused · Skip time below or close to resume. A day takes 3 minutes.','study-info')

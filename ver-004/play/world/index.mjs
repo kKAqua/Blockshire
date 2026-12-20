@@ -20,7 +20,7 @@ export function resolveScene(project,gear,id) {
   if(scene?.kind!=='market')return id==='workshop'?null:scene||null
   if(id==='workshop')return {
     id,kind:id,name:'Workshop',layers:[],
-    settings:{props:{'npc-forge':scene.settings?.props?.['npc-forge']||{}}},
+    settings:{},
     links:[{id:'workshop-exit',trigger:'native',key:'market',to:'market'}]
   }
   const links=scene.links||[]
@@ -103,12 +103,13 @@ export function mountWorld(container,initial,interact) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=glow3',import.meta.url).href
+    frame.src=new URL('scene.html?v=river4',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return
       const {hero,house,region,art,cast}=data
-      const arrival=scene.kind==='market'&&prev?.kind==='workshop'?'workshop':
+      const arrival=scene.kind==='market'&&gate==='counter'?'counter':
+        scene.kind==='market'&&prev?.kind==='workshop'?'workshop':
         !prev&&scene.kind==='market'&&initial.plazaSpot?initial.plazaSpot:
         prev?.kind==='tavern'&&gate==='stairs'?'stairs':gate==='tavern'?'door':''
       const fromRoom=prev?.kind==='room'?prev.room:gate==='room-1'?-1:null
@@ -145,6 +146,7 @@ export function mountWorld(container,initial,interact) {
       if(link.to&&link.to!=='$stay')travel(link.to,link.key)
     }else if(!data.visiting&&m.type==='action'){
       const intent=readInteraction(m)
+      if(intent?.[0]==='npc'&&intent[1].npcId===2&&scene.kind!=='market')return
       if(intent)interact(...intent)
     }
   }
