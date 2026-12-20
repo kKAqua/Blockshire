@@ -89,7 +89,7 @@ contract MythicTest is FarmScenario {
         game.seed().approve(address(market), 180 ether);
         market.buy(id, 10, 180 ether, ALICE);
         vm.stopPrank();
-        assert(game.seed().balanceOf(ALICE) == 305 ether && game.seed().balanceOf(BOB) == 1096.4 ether);
+        assert(game.seed().balanceOf(ALICE) == 205 ether && game.seed().balanceOf(BOB) == 1096.4 ether);
         emit log_named_uint("Frost flowers delivered", home.farmGoods().balanceOf(ALICE, 4014));
     }
 
@@ -102,13 +102,13 @@ contract MythicTest is FarmScenario {
         game.seed().approve(address(market), 500 ether);
         market.buy(id, 1, 500 ether, BOB);
         vm.stopPrank();
-        assert(game.seed().balanceOf(ALICE) == 795 ether && game.seed().balanceOf(BOB) == 596.4 ether);
+        assert(game.seed().balanceOf(ALICE) == 695 ether && game.seed().balanceOf(BOB) == 596.4 ether);
         assert(wild.ownerOf(pet) == BOB && wild.slotsUsed(ALICE) == 0 && wild.slotsUsed(BOB) == 1);
-        assert(game.seed().balanceOf(address(game.treasury())) == 608.6 ether);
+        assert(game.seed().balanceOf(address(game.treasury())) == 708.6 ether);
         assert(game.seed().balanceOf(address(market)) == 0 && market.orderCount() == 2);
         emit log_named_uint(
             "Frost flower and dragon fees (milli-SEED)",
-            (game.seed().balanceOf(address(game.treasury())) - 595 ether) / 1e15
+            (game.seed().balanceOf(address(game.treasury())) - 695 ether) / 1e15
         );
     }
 
@@ -120,6 +120,7 @@ contract MythicTest is FarmScenario {
         _founder(BOB, 8, 12); // Void moved into pool entry 8
         _progress();
         _produce();
+        _repairRoute(wild, ALICE);
         (,, uint256 count, uint256 level, uint8 kinds, bool mature, uint8 tier) = wild.conditions(ALICE);
         assert(count == 2010 && level == 15 && kinds == 5 && mature && tier == 5);
         vm.startPrank(ALICE);

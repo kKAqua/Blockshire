@@ -2,6 +2,7 @@
 pragma solidity 0.8.30;
 import {Examples} from "../test/PlanFixture.sol";
 
+import {Wildlife, Habitat} from "../src/Wildlife.sol";
 import {Genesis} from "../src/Genesis.sol";
 import {Homestead} from "../src/Homestead.sol";
 import {AssetRegistry} from "../src/AssetRegistry.sol";
@@ -82,6 +83,17 @@ abstract contract FarmScenario {
             game.claim(Genesis.Category.House);
             vm.stopPrank();
         }
+    }
+
+    function _repairRoute(Wildlife token, address player) internal {
+        Habitat gate = token.habitat();
+        (, uint8 region) = token.workshop().farmOf(player);
+        if (gate.repaired(player, region)) return;
+        uint256 price = gate.repairPrice();
+        vm.startPrank(player);
+        game.seed().approve(address(gate), price * 1 ether);
+        gate.repair(region, price);
+        vm.stopPrank();
     }
 
     function _wheat(address player, uint256 count) internal {

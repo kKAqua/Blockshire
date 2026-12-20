@@ -19,7 +19,7 @@ import {
   flatten,
   tagNames,
 } from '../scripts/talents.mjs'
-import { automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle } from './world.mjs?v=v4rc4'
+import { automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle } from './world.mjs?v=v4rc4-trails'
 import { productPrices, toolPrices, limits, cropWater } from '../scripts/economy-data.mjs?v=v4rc4'
 import { initialSpawnRule, spawnChange, spawnTuple, petTraits } from './spawn.mjs?v=pet5'
 // The same designs are shared across releases. Check the new care inputs and output widths too.
@@ -44,6 +44,8 @@ export function requireReleaseCatalog(data) {
       habitat.getFunction('spawnRule(uint8)')?.outputs.map(v=>v.format('sighash')).join(',') !== spawnTuple ||
       !habitat.hasFunction('setSpawnRule(uint8,'+spawnTuple+',uint64)') ||
       !habitat.hasEvent('SpawnRuleChanged(uint8,uint64,'+spawnTuple+')') ||
+      habitat.getFunction('repairPrice()')?.outputs.map(x=>x.type).join(',') !== 'uint256' ||
+      !habitat.hasFunction('setRepairPrice(uint256,uint64)') || !habitat.hasEvent('RepairPriceChanged(uint64,uint256)') ||
       habitat.getFunction('scoutCooldown()')?.outputs.map(x=>x.type).join(',') !== 'uint16' ||
       !habitat.hasFunction('setScoutCooldown(uint16,uint64)') || !habitat.hasEvent('ScoutCooldownChanged(uint64,uint16)') ||
       !habitat.hasFunction('petRevision()') || !habitat.hasFunction('petRule(uint8)') ||

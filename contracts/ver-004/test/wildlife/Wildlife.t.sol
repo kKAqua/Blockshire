@@ -31,11 +31,13 @@ contract WildlifeTest is FarmScenario {
         super.setUp();
         wild = Wildlife(vm.deployCode("Wildlife.sol:Wildlife", abi.encode(home, source)));
         home.linkWildlife(IWildlife(address(wild)));
+        _repairRoute(wild, ALICE);
         _wheat(ALICE, 10);
         _sow(ALICE, 0, 0);
     }
 
     function _scout(address player, uint256 word) private returns (uint256 id) {
+        _repairRoute(wild, player);
         vm.startPrank(player);
         id = wild.scout();
         vm.stopPrank();

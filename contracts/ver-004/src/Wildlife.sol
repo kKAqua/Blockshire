@@ -321,7 +321,41 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
 
 /// @notice Bound pet ownership index and crop and region checks.
 contract Habitat {
+    using SafeERC20 for IERC20;
+
     address public immutable wildlife = msg.sender;
+
+    /// One permanent repair per player and climate in this round.
+    /// 1: Plains bridge, 2: Coast skiff, 3: Highlands bridge. Prices are whole SEED.
+    uint256 public repairPrice = 100;
+    mapping(address => mapping(uint8 => bool)) public repaired;
+
+    error RepairRequired();
+    error InvalidRepair();
+    event RepairPriceChanged(uint64 indexed revision, uint256 price);
+    event RouteRepaired(address indexed player, uint8 indexed region, uint256 price);
+
+    function setRepairPrice(uint256 price, uint64 expectedPetRevision) external {
+        if (msg.sender != Wildlife(wildlife).home().owner()) revert NotPetAdmin();
+        if (expectedPetRevision != petRevision) revert StalePetRule();
+        if (price == 0 || price > 9999) revert InvalidRepair();
+        repairPrice = price;
+        emit RepairPriceChanged(++petRevision, price);
+    }
+
+    function repair(uint8 expectedRegion, uint256 expectedPrice) external {
+        Wildlife token = Wildlife(wildlife);
+        Homestead home = token.home();
+        if (!home.canPlay(msg.sender) || expectedPrice != repairPrice) revert InvalidRepair();
+        IRoundAccess(address(home.admission())).checkOpen(6);
+        (, uint8 region) = token.workshop().farmOf(msg.sender);
+        if (expectedRegion != region || region == 0 || region > 3 || repaired[msg.sender][region]) {
+            revert InvalidRepair();
+        }
+        repaired[msg.sender][region] = true;
+        home.currency().safeTransferFrom(msg.sender, home.shop(), expectedPrice * 1 ether);
+        emit RouteRepaired(msg.sender, region, expectedPrice);
+    }
     AttributeRegistry public immutable registry;
 
 
@@ -564,6 +598,8 @@ contract Habitat {
         Pool memory p = _pool(home, player, farmId, region);
         rate = home.talentLogic().encounterBps(player);
         if (p.count == 0 || rate == 0) revert Wildlife.Ineligible();
+        // Leave conditions() and scoutPool() readable before purchase for discovery hints.
+        if (!repaired[player][region]) revert RepairRequired();
         pendingWeights[player] = p.weights;
         lockedCooldown[player] = scoutCooldown;
         return (farmId, region, p.count, rate, registry.activePetGeneration());

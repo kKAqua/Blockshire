@@ -233,6 +233,7 @@ test(
     await assert.rejects(user.prepare({target:'Habitat',method:'setPetRule',args:[]}),/权限/)
     await assert.rejects(user.prepare({target:'Habitat',method:'setSpawnRule',args:[]}),/权限/)
     await assert.rejects(user.prepare({target:'Habitat',method:'setScoutCooldown',args:[]}),/权限/)
+    await assert.rejects(user.prepare({target:'Habitat',method:'setRepairPrice',args:[150,0]}),/权限/)
     for(const [target,method] of [['FarmBalance','setDisposalRule'],['Marketplace','setFee'],['RoundPolicy','setSpeed'],['NpcBoard','setQuestScale']])
       await assert.rejects(user.prepare({target,method,args:[]}),/权限/)
     user.close()
@@ -437,7 +438,7 @@ test(
       ['cropCare-0',[2000,4500,8000,5]], ['animalCare-1',[15000,27500,500000,1500000,60]], ['feederPrice',[150]],
       ['disposalRule',[1000,1,20]], ['wellRecovery',[12000]], ['troughRule',[1100000,10]],
       ['actionWear-7006',[3]], ['expansion-false-1',[650,7]], ['expansion-true-0',[400,1]],
-      ['starterGrant',[1400]], ['scoutCooldown',[510]], ['encounterRate',[2500]], ['weights-1-1',[25,15,0]],
+      ['starterGrant',[1400]], ['scoutCooldown',[510]], ['repairPrice',[125]], ['encounterRate',[2500]], ['weights-1-1',[25,15,0]],
       ['productionRates-2',[8000,200]], ['speed',[7]], ['FEE_BPS',[100]], ['questScale',[9000]], ['questTerms-4000',[8,30]],
     ]
     const preview=structuredClone(s)
@@ -450,7 +451,7 @@ test(
     const edited=await x.reload()
     for (const [id,values] of rules) assert.deepEqual(edited.world[id],values,id)
     assert.equal(edited.speed,7)
-    for (const name of ['ScoutCooldownChanged','SpeedChanged','StarterGrantSet','ExpansionSet','CropCareSet','AnimalCareSet','FeederPriceSet','WeightsChanged','FeeChanged','QuestScaleChanged','QuestTermsChanged'])
+    for (const name of ['ScoutCooldownChanged','RepairPriceChanged','SpeedChanged','StarterGrantSet','ExpansionSet','CropCareSet','AnimalCareSet','FeederPriceSet','WeightsChanged','FeeChanged','QuestScaleChanged','QuestTermsChanged'])
       assert.ok(edited.history.some(e=>e.event===name),name)
     const reopened=await openRound(wallet,data,m,who)
     assert.equal(reopened.state.speed,7)
@@ -744,6 +745,8 @@ const balancesAbi = {
     'event SpawnRuleChanged(uint8 indexed species,uint64 indexed revision,(uint32,uint8,uint16,uint16,uint8,uint8,uint8,uint16,uint8,bool) rule)',
     'function scoutCooldown() view returns (uint16)','function setScoutCooldown(uint16,uint64)',
     'event ScoutCooldownChanged(uint64 indexed revision,uint16 ticks)',
+    'function repairPrice() view returns (uint256)','function setRepairPrice(uint256,uint64)',
+    'event RepairPriceChanged(uint64 indexed revision,uint256 price)',
     'function petRule(uint8) view returns ((uint8,uint8,uint8,uint8),uint16,uint16,uint256)',
     'function setPetRule(uint8,(uint8,uint8,uint8,uint8),uint16,uint16,uint256,uint64)'],
   Wildlife: ['function disposalFee(uint8) view returns (uint256)','function clearDeadAnimalAt(uint8,uint8,uint256)'],

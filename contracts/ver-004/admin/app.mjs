@@ -1,12 +1,12 @@
 import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=pet5'
-import { worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText } from './world.mjs?v=v4rc4'
+import { worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText } from './world.mjs?v=v4rc4-trails'
 import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft, saveDraft} from './round-link.mjs?v=v4rc4'
 import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=v4rc4'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from 'ethers'
 import { icon } from './icons.mjs'
-import { openRound } from './chain.mjs?v=v4rc4'
+import { openRound } from './chain.mjs?v=v4rc4-trails'
 import { bonusFields, allFields, effectIds, supports, specialFields } from '../scripts/talents.mjs'
-import { genesisInput, releaseTag } from '../scripts/deploy-core.mjs?v=v4rc4'
+import { genesisInput, releaseTag } from '../scripts/deploy-core.mjs?v=v4rc4-trails'
 import {
   key as designHash,
   groups,
@@ -49,7 +49,7 @@ import {
   burnPlan,
   metadata,
   pathOf,
-} from './model.mjs?v=v4rc4'
+} from './model.mjs?v=v4rc4-trails'
 
 const $ = (q) => document.querySelector(q),
   $$ = (q) => Array.from(document.querySelectorAll(q))
@@ -757,7 +757,7 @@ function assetLog(r) {
       return isProduce(r) && String(d.id) === r.id
     if (x.event === 'Listed' && x.contract === 'OfficialStore') return ll(d.asset) === collection &&
       (unique(r.c) ? r.tokens?.includes(String(d.id)) : String(d.id)===r.id)
-    if (x.contract==='Habitat' && x.event==='ScoutCooldownChanged') return r.c===3
+    if (x.contract==='Habitat' && ['ScoutCooldownChanged','RepairPriceChanged'].includes(x.event)) return r.c===3
     if (x.contract==='Habitat' && ['PetRuleChanged','SpawnRuleChanged'].includes(x.event))
       return r.c===3 && Number(d.species)===Number(r.variant)
     if (r.g!==1) return false
@@ -2389,7 +2389,8 @@ function petRulesPage() {
     ])
   }).join('')
   return '<div class="tools">'+btn('worldEdit','基础遭遇率 '+pct(s.world.encounterRate[0]),'mini','encounterRate')+
-    btn('worldEdit','结果冷却 '+elapsedText(s.world.scoutCooldown[0],s.speed),'mini','scoutCooldown')+'</div>'+
+    btn('worldEdit','结果冷却 '+elapsedText(s.world.scoutCooldown[0],s.speed),'mini','scoutCooldown')+
+    btn('worldEdit','秘境路线修复费 '+num(s.world.repairPrice[0])+' SEED','mini','repairPrice')+'</div>'+
     notice('当前 '+s.speed+' 倍速。'+scoutNotice)+
     '<section class="panel">'+table(['宠物','最低条件','开放时段 · 游戏时间','来访及单次投喂','参数'],rows)+
     '</section><br>'+notice(scoutImpact+petImpact)

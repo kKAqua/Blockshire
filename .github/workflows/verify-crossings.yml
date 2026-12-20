@@ -1,0 +1,60 @@
+name: Verify Ver. 004 crossings
+on:
+  push:
+    branches: [work/ver-004/scout-crossings]
+permissions:
+  contents: read
+concurrency:
+  group: ver-004-crossings
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: contracts/ver-004
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf
+        with:
+          version: v1.11.0
+          cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - name: Inspect changed modules
+        run: |
+          node -e "for(const k of ['Wildlife','Habitat','LaunchFactory','AttributeRegistry','BalanceFactory','GameEngine','RoundRandomness','Genesis','MintController']) {const fs=require('node:fs');const f=fs.readdirSync('out').find(dir=>fs.existsSync('out/'+dir+'/'+k+'.json'));const a=require('./out/'+f+'/'+k+'.json');console.log(k,'runtime',(a.deployedBytecode.object.length-2)/2,'creation',(a.bytecode.object.length-2)/2)}"
+      - name: Show build, ABI and implementation fingerprints
+        run: |
+          node scripts/public-kit.mjs "$RUNNER_TEMP/bundle-artifacts"
+          node --input-type=module - "$RUNNER_TEMP/bundle-artifacts/release.mjs" <<'NODE'
+          import { keccak256 } from 'ethers'
+          import { readFileSync } from 'node:fs'
+          const {default:r}=await import(process.argv[2])
+          const a=JSON.parse(readFileSync('./out/FarmBalance.sol/FarmBalance.json','utf8'))
+          const code=a.deployedBytecode.object
+          console.log('release',r.buildSha256,r.abiSha256,r.genesisDigest,r.originalDigest)
+          console.log('FarmBalance',keccak256(code),keccak256(code.slice(0,-4-parseInt(code.slice(-4),16)*2)),Object.keys(a.metadata.sources).filter(p=>p.startsWith('src/')))
+          NODE
+      - run: npm run check:contracts
+      - run: forge test --match-path 'test/wildlife/*.t.sol' --no-match-contract '^MythicTest$' -vvv
+        if: ${{ !cancelled() }}
+      - run: forge test -vv --no-match-contract '^MythicTest$'
+        if: ${{ !cancelled() }}
+      # Each historical simulation replays over 2,000 harvest transactions in one Forge test call.
+      # Change only the test runner budget, never the deployed chain or individual callback limits.
+      - run: forge test -vv --match-contract '^MythicTest$' --gas-limit 4000000000
+        if: ${{ !cancelled() }}
+      - run: node --test admin/*.test.mjs scripts/*.test.mjs
+        if: ${{ !cancelled() }}
+      - run: node --test ../../frontend/ver-004/tests/*.test.mjs
+        if: ${{ !cancelled() }}
+      - run: node --test ../../tools/editor/encounters/balance.test.mjs
+        if: ${{ !cancelled() }}
+      - run: node admin/build.mjs
+        if: ${{ !cancelled() }}
+      - run: cd ../.. && node scripts/check-repository.mjs
+        if: ${{ !cancelled() }}

@@ -38,10 +38,26 @@ test('all visible world and asset controls produce a replay-protected transactio
     assert.deepEqual(s.world[x.id],values)
     assert.throws(()=>applyDemo(s,change),/版本/)
   }
-  assert.equal(methods.size,17)
+  assert.equal(methods.size,18)
   assert.equal(s.speed,11)
   assert.match(worldPage(ctx),/次日生效/)
   assert.doesNotMatch(page,/undefined|NaN/)
+})
+test('bridge and skiff price uses whole SEED and shares the pet revision',()=>{
+  const s=fixture()
+  assert.deepEqual(s.world.repairPrice,[100])
+  for(const v of [0,-1,1.5,100,10000]) assert.throws(()=>worldChange(s,'repairPrice',[v]))
+  const stale=worldChange(s,'scoutCooldown',[500])
+  for (const v of [1,9999]){
+    const op=worldChange(s,'repairPrice',[v])
+    assert.equal(op.target,'Habitat')
+    assert.equal(op.method,'setRepairPrice')
+    assert.deepEqual(op.args,[v,s.petRevision])
+    applyDemo(s,op)
+    assert.deepEqual(s.world.repairPrice,[v])
+    assert.throws(()=>applyDemo(s,op),/版本/)
+  }
+  assert.throws(()=>applyDemo(s,stale),/版本/)
 })
 test('wrong owner is read-only while the two roles retain their own controls',()=>{
   const s=fixture(),ctx=context(s)
@@ -52,6 +68,7 @@ test('wrong owner is read-only while the two roles retain their own controls',()
     assert.equal(typeof worldEdit(ctx,'speed')==='function',account==='A')
     assert.equal(typeof worldEdit(ctx,'weights-1-0')==='function',account==='B')
     assert.equal(typeof worldEdit(ctx,'animalCare-0')==='function',account==='B')
+    assert.equal(typeof worldEdit(ctx,'repairPrice')==='function',account==='B')
     assert.equal(typeof worldEdit(ctx,'scoutCooldown')==='function',account==='B')
     assert.equal(typeof worldEdit(ctx,'feederPrice')==='function',account==='B')
     assert.equal(typeof worldEdit(ctx,'FEE_BPS')==='function',account==='B')
@@ -127,6 +144,7 @@ test('every rule uses the requested snapshot, pricing units and active vs pendin
       if (x.getter==='expansion'||x.getter==='starterGrant') values[0]=777n*10n**18n
       if (x.getter==='weights'&&args.at(-2)===s.day+1) values[0]=28n
       if (x.getter==='cropCare') values[3]=7n
+      if (x.getter==='repairPrice') values[0]=132n
       return pin(id,values.length===1?values[0]:values)(...args)
     }
   }
@@ -134,6 +152,7 @@ test('every rule uses the requested snapshot, pricing units and active vs pendin
   assert.equal(s.world['weights-1-0'][0],28)
   assert.equal(s.activeWeather['weights-1-0'][0],20)
   assert.equal(s.world.starterGrant[0],777)
+  assert.deepEqual(s.world.repairPrice,[132])
   assert.equal(s.world['expansion-false-1'][0],777)
   assert.ok(s.plan.cropTags.every(x=>x===7))
   assert.equal(s.weatherRevision,'3')

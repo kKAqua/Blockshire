@@ -18,6 +18,7 @@ contract PetBalanceTest is FarmScenario {
     }
 
     function _arrive() private {
+        _repairRoute(wild, ALICE);
         vm.startPrank(ALICE);
         uint256 request = wild.scout();
         vm.stopPrank();

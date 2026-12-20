@@ -38,6 +38,7 @@ contract SpawnRulesTest is FarmScenario {
     }
 
     function _scout(address who) private returns (uint256 request) {
+        _repairRoute(wild, who);
         vm.startPrank(who);
         request = wild.scout();
         vm.stopPrank();

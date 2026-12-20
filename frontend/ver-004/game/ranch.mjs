@@ -123,6 +123,16 @@ async function readVisit(c,a,account,at,visit,rows) {
 const managed=c=>!!c.Habitat.interface?.hasFunction('spawnRule')
 const petSlots=c=>managed(c)?5:3
 const scoutPeriod=300
+const crossingName=region=>region===1?'skiff':'bridge'
+// Wildlife and Habitat use region IDs 1..3. World scenes use indices 0..2.
+async function crossingTerms(c,account,region,at){
+  check(valid(region,3),'Unknown farm region. Refresh your farm.')
+  const [repaired,price]=await Promise.all([
+    c.Habitat.repaired(account,region+1,at),c.Habitat.repairPrice(at)
+  ])
+  check(typeof repaired==='boolean'&&typeof price==='bigint'&&price>0n&&price<=9999n,'Unexpected repair terms. Refresh your farm.')
+  return {repaired,repairPrice:Number(price)}
+}
 async function scoutTerms(c,account,at,conditions){
   const w=c.Wildlife
   const [pause,until,period,chance,pool,revision]=await Promise.all([
@@ -149,7 +159,10 @@ export async function scoutChanged({c,account,state},frame){
     return (Number(next.state)===2)!==v.cached
   }
   if(v.stage!==0)return false
-  const [conditions,held]=await Promise.all([w.conditions(account,at),w.balanceOf(account,at)])
+  const [conditions,held,route]=await Promise.all([
+    w.conditions(account,at),w.balanceOf(account,at),crossingTerms(c,account,camp.region,at)
+  ])
+  if(route.repaired!==camp.repaired||route.repairPrice!==camp.repairPrice||Number(conditions.region)!==camp.region+1)return true
   if(Number(held)!==pets.length||Number(conditions.eligible)!==camp.eligible||
     Number(conditions.harvests)!==camp.harvests||Number(conditions.kinds)!==camp.kinds||
     conditions.farmId!==camp.farmId)return true
@@ -194,8 +207,9 @@ export async function readRanch({c,a,account,at,state,rows}) {
   const key = companionKey(a,account)
   const v = await readVisit(c,a,account,at,visit,rows)
   const camp = {level:Number(conditions.level),kinds:Number(conditions.kinds),farmId:conditions.farmId,
-    region:Number(conditions.region??1n)-1,slots:petSlots(c),mask:0,
+    region:Number(conditions.region)-1,slots:petSlots(c),mask:0,
     harvests:Number(conditions.harvests),eligible:Number(conditions.eligible),visit:v}
+  Object.assign(camp,await crossingTerms(c,account,camp.region,at))
   if(v.stage===0&&camp.eligible&&pets.length<camp.slots){
     Object.assign(camp,await scoutTerms(c,account,at,conditions))
     const ids=Array.from({length:5},(_,i)=>i).filter(i=>camp.mask&(1<<i)).map(i=>camp.region*5+i+1)
@@ -344,14 +358,38 @@ export async function planCamp(ctx,kind) {
     Number(latest.stage) === v.stage && latest.request === v.request && Number(latest.species) === v.species &&
     Number(latest.deadline) === v.deadline && Number(latest.attempts) === v.attempts,
     'The encounter changed. Refresh the camp.')
+  if (kind === 'repair') {
+    const camp=state.ranch.camp
+    const changed='The route or repair terms changed. Refresh your farm.'
+    check(state.playing&&a.Habitat&&v.stage===0&&!camp.repaired,changed)
+    const [conditions,playing,route,balance,allowance]=await Promise.all([
+      w.conditions(account),c.Homestead.canPlay(account),crossingTerms(c,account,camp.region,{}),
+      c.Seed.balanceOf(account),c.Seed.allowance(account,a.Habitat)
+    ])
+    check(playing&&conditions.farmId===camp.farmId&&Number(conditions.region)===camp.region+1&&
+      !route.repaired&&route.repairPrice===camp.repairPrice,changed)
+    const price=BigInt(route.repairPrice),cost=amount(price),steps=[]
+    check(balance>=cost,'You need '+price+' SEED for this repair.')
+    if(allowance<cost)steps.push({target:'Seed',method:'approve',args:[a.Habitat,cost]})
+    steps.push({target:'Habitat',method:'repair',args:[camp.region+1,price]})
+    return {title:'Repair '+crossingName(camp.region)+' · '+realms[camp.region],
+      summary:(allowance<cost?'Approve Habitat for exactly '+price+' SEED. ':'')+
+        'Pay '+price+' SEED once for this region. Scouting is a separate action.',
+      steps,validate:async()=>{
+        const fresh=await planCamp(ctx,'repair')
+        check(fresh.steps.length===steps.length&&fresh.steps.at(-1).args[0]===camp.region+1&&
+          fresh.steps.at(-1).args[1]===price,changed)
+      }}
+  }
   if (kind === 'scout') {
     const camp = state.ranch.camp
     const changed='Scouting conditions changed. Refresh the camp.'
-    check(scoutReady(camp,state.ranch.pets.length,tick),changed)
-    const [conditions,held,playing]=await Promise.all([
-      w.conditions(account),c.Habitat.holdings(account),c.Homestead.canPlay(account)
+    check(camp.repaired&&scoutReady(camp,state.ranch.pets.length,tick),changed)
+    const [conditions,held,playing,repaired]=await Promise.all([
+      w.conditions(account),c.Habitat.holdings(account),c.Homestead.canPlay(account),
+      c.Habitat.repaired(account,camp.region+1)
     ])
-    check(playing&&held.length<camp.slots&&camp.farmId===conditions.farmId&&
+    check(playing&&repaired&&Number(conditions.region)===camp.region+1&&held.length<camp.slots&&camp.farmId===conditions.farmId&&
       Number(conditions.eligible)===camp.eligible,changed)
     const next=await scoutTerms(c,account,{},conditions)
     check(Object.keys(next).every(k=>next[k]===camp[k]),changed)
@@ -466,7 +504,7 @@ export function renderRanch(host,ctx) {
     }
     const book = element(host,'article',null,'tile')
     const realm=realms[camp.region]
-    if(detail?.trail&&realm){
+    if(detail?.trail&&camp.repaired&&realm){
       const banner=element(book,'img')
       banner.alt=realm
       banner.src='../../editor/art/encounters/'+realm.toLowerCase().replace(' ','-')+'.png'
@@ -482,12 +520,21 @@ export function renderRanch(host,ctx) {
       element(line,'strong',v.name)
     }
     if (v.stage === 0) {
+      if(!camp.repaired){
+        const name=crossingName(camp.region)
+        note(book,'Repair the '+name+' once for this region · '+camp.repairPrice+' SEED. Scout separately when conditions are met.')
+        if(detail?.repair)button(book,'Repair '+name+' · '+camp.repairPrice+' SEED',go('repair'))
+        else if(ctx.walkTrail)button(book,'Walk to the '+name,()=>ctx.walkTrail())
+      }else if(detail?.repair){
+        note(book,'Route restored. Follow the trail to Scout.')
+        if(ctx.walkTrail)button(book,'Follow trail',()=>ctx.walkTrail())
+      }
       if (pets.length >= camp.slots) note(book,'All '+camp.slots+' pet slots are taken. Free a slot before scouting.')
       else if (!camp.eligible) note(book,'No visitors meet the farm conditions right now. See Collection for crop and time requirements.')
       else if (camp.pause||!Number(camp.chance)) note(book,'Scouting is unavailable right now.')
       else if (camp.until > now) countdown(camp.until,left=>'Scout again in '+left+'.')
       else {
-        note(book,'Scout ready · '+perCent(camp.chance)+' chance of a visit.')
+        note(book,(camp.repaired?'Scout ready':'After repair')+' · '+perCent(camp.chance)+' chance of a visit.')
         note(book,'Possible visitors · '+camp.visitors.map(p=>p.name).join(' · '))
         if(detail?.trail){
           const stock=state.journey.garden.stock
@@ -503,8 +550,10 @@ export function renderRanch(host,ctx) {
             note(list,(enough(pet)?'✓ ':'')+pet.name+' · '+seconds(pet.window)+' · '+meal)
           }
         }
-        if(detail?.trail)button(book,'Scout',go('scout'))
-        else button(book,'Visit '+realm,()=>ctx.open('camp',{trail:true}))
+        if(camp.repaired&&!detail?.repair){
+          if(detail?.trail)button(book,'Scout',go('scout'))
+          else if(ctx.walkTrail)button(book,'Walk to '+realm,()=>ctx.walkTrail())
+        }
       }
       if(ctx.open)button(book,'Pet Collection',()=>ctx.open('album',{collection:'Wildlife'}),false,false)
     } else if (v.stage === 1 || v.stage === 3) {

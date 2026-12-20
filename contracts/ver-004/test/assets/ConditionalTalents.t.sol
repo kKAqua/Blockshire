@@ -177,6 +177,8 @@ contract ConditionalTalentsTest is WorkshopFixture {
         }
         assert(home.items().toolWear(ALICE, 7006, 0) == 10);
         home.plant(0, 0);
+        seed.approve(address(wild.habitat()), 100 ether);
+        wild.habitat().repair(1, 100);
         uint256 req = wild.scout();
         vm.stopPrank();
         assert(wild.encounter(ALICE).chance == 2200);

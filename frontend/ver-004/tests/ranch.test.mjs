@@ -4,7 +4,7 @@ import {playerAction,feedData} from '../game/actions.mjs'
 import {readRanch,planFeeder,planPen,planCamp,renderRanch,expectedDisposalFee,scoutChanged} from '../game/ranch.mjs'
 
 const unit=10n**18n
-const a={Wildlife:'0x'+'11'.repeat(20),FarmBalance:'0x'+'33'.repeat(20)}
+const a={Habitat:'0x'+'44'.repeat(20),Wildlife:'0x'+'11'.repeat(20),FarmBalance:'0x'+'33'.repeat(20)}
 const account='0x'+'22'.repeat(20)
 const rows=[['Farm',5000,'Chicken'],['Farm',6000,'Egg'],['Farm',4000,'Wheat'],['Wildlife',1,'Sprout Slime']]
   .map(([collection,id,name])=>({collection,id:String(id),name,image:'./'+id+'.png'}))
@@ -45,7 +45,7 @@ async function fixture(changes={}) {
       disposalFee:breed=>{assert.equal(breed,0);return m.fee},
       animalAt:(_,s,p)=>s===1&&present(p)?[0n,true,spot(p).ready]:[0n,false,0n],
       animalOutcome:(_,s,p)=>spot(p).status, pens:(_,s)=>[0n,m.animal&&s===1,m.ready],
-      conditions:()=>({level:1n,kinds:1n,harvests:11n,eligible:1n,...m.conditions}),
+      conditions:()=>({farmId:1n,region:1n,level:1n,kinds:1n,harvests:11n,eligible:1n,...m.conditions}),
       balanceOf:()=>BigInt(m.pets.length),
       encounter:()=>m.visit,recipe:()=>({crop:0n,units:5n,extra:0n,extraUnits:0n}),stats:()=>({chance:8000n}),
       cooldown:()=>m.until??0n,nextPeriod:()=>m.period??0n,breeds:()=>({cost:20n}),pets:()=>({species:1n,bonus:300n}),
@@ -55,7 +55,8 @@ async function fixture(changes={}) {
     Farm:contract({balanceOfBatch:(_,ids)=>ids.map(id=>id===5000?m.held:0n),
       balanceOf:(_,id)=>id===5000?m.held:m.food}),
     Homestead:contract({canPlay:()=>m.playing,gameTick:()=>m.tick,currentWorld:()=>[{},m.weather??0]}),RoundPolicy:contract({paused:index=>index===m.paused}),
-    Habitat:contract({holdings:()=>m.pets,petRevision:()=>m.petRevision??1n,
+    Habitat:contract({repaired:()=>m.repaired??true,repairPrice:()=>m.repairPrice??100n,
+      holdings:()=>m.pets,petRevision:()=>m.petRevision??1n,
       petRule:()=>[{crop:0n,units:5n,extra:0n,extraUnits:0n},900n,8000n,100n],
       scoutPool:()=>[m.visitors??1n,m.weights??1n],visitLimit:()=>m.limit??3n,
       visitMeal:()=>[m.meal??{crop:0n,units:5n,extra:0n,extraUnits:0n},m.chance??8000n]}),
@@ -610,4 +611,51 @@ test('a pinned visit may offer the fourth meal, while a full party cannot scout'
   assert.equal(t.state.ranch.camp.visit.limit,4)
   assert.deepEqual(methods(await planCamp(t,'tame')),['Wildlife.feed'])
   await assert.rejects(planCamp(await fixture({visit}),'tame'),/closed/)
+})
+
+test('each route quotes whole SEED once and requires a separate manual Scout',async()=>{
+  for(const region of [1,2,3]){
+    const ctx=await fixture({conditions:{region:BigInt(region)},repaired:false,balance:110n*unit})
+    const camp=ctx.state.ranch.camp
+    assert.equal(camp.region,region-1)
+    assert.equal(camp.repairPrice,100)
+    assert.equal(camp.repaired,false)
+    assert.deepEqual(ctx.calls.find(x=>x.name==='repaired').args,[account,region,ctx.at])
+    await assert.rejects(planCamp(ctx,'scout'))
+    const tx=await planCamp(ctx,'repair')
+    assert.deepEqual(tx.steps,[
+      {target:'Seed',method:'approve',args:[a.Habitat,100n*unit]},
+      {target:'Habitat',method:'repair',args:[region,100n]},
+    ])
+    assert.ok(tx.steps.every(x=>playerAction(a,x,account)))
+    await tx.validate()
+    ctx.m.approved=100n*unit
+    await assert.rejects(tx.validate(),/changed/)
+    const approved=await planCamp(ctx,'repair')
+    assert.deepEqual(approved.steps,[tx.steps[1]])
+    for(const [field,value] of Object.entries({repaired:true,repairPrice:80n,balance:99n*unit,playing:false,
+      conditions:{farmId:9n,region:BigInt(region)}})){
+      const old=ctx.m[field]
+      ctx.m[field]=value
+      await assert.rejects(approved.validate())
+      ctx.m[field]=old
+    }
+    ctx.m.repaired=true
+    assert.equal(await scoutChanged(ctx,{blockTag:45}),true)
+    ctx.state.ranch=await readRanch(ctx)
+    await assert.rejects(planCamp(ctx,'repair'))
+    const scout=await planCamp(ctx,'scout')
+    assert.deepEqual(methods(scout),['Wildlife.scout'])
+    ctx.m.repaired=false
+    await assert.rejects(scout.validate())
+  }
+})
+test('crossing allowlist enforces region, price units and spender',()=>{
+  for(const args of [[0,100n],[4,100n],[1,0n],[2,10000n],[1,100],[1,1n,10n],[1,100n*unit]]){
+    assert.equal(playerAction(a,{target:'Habitat',method:'repair',args},account),false)
+  }
+  for(const args of [[a.Habitat,unit+1n],[a.Habitat,10000n*unit],[a.Habitat,0n],[a.Habitat,unit,unit]]){
+    assert.equal(playerAction(a,{target:'Seed',method:'approve',args},account),false)
+  }
+  assert.equal(playerAction(a,{target:'Habitat',method:'scout',args:[]},account),false)
 })

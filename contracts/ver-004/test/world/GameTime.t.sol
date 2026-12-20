@@ -191,6 +191,8 @@ contract AnimalTimeTest is TimeFixture {
         vm.startPrank(ALICE);
         home.buy(3000, 1);
         home.plant(0, 0);
+        seed.approve(address(wild.habitat()), 100 ether);
+        wild.habitat().repair(1, 100);
         uint256 id = wild.scout();
         vm.roll(vm.getBlockNumber() + 5_000);
         clock.warp(start + 11);

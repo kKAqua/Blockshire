@@ -146,6 +146,8 @@ contract MarketAssetsTest is MarketScenario {
         _wheat(BOB, 10);
         _sow(ALICE, 0, 0);
         _sow(BOB, 0, 0);
+        _repairRoute(pets, ALICE);
+        _repairRoute(pets, BOB);
         vm.startPrank(ALICE);
         for (uint8 i; i < 4; ++i) {
             uint256 pet = _claim();
@@ -181,6 +183,7 @@ contract MarketAssetsTest is MarketScenario {
     }
 
     function testRecycledPetDoesNotBreakOrderHistory() public {
+        _repairRoute(pets, ALICE);
         _wheat(ALICE, 10);
         _sow(ALICE, 0, 0);
         vm.startPrank(ALICE);

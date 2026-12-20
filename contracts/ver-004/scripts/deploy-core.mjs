@@ -175,6 +175,10 @@ export function checkReleaseInterface(tag,modules,profile='sepolia') {
   requireMethod('TalentLogic','setDurability','uint256,uint32,uint64')
   requireMethod('TalentLogic','setMaterialCost','uint256,uint16,uint64')
   const food='(uint8,uint8,uint8,uint8)'
+  requireMethod('Habitat','repairPrice','','uint256')
+  requireMethod('Habitat','repaired','address,uint8','bool')
+  requireMethod('Habitat','repair','uint8,uint256')
+  requireMethod('Habitat','setRepairPrice','uint256,uint64')
   requireMethod('Habitat','petRevision','','uint64')
   const spawn='(uint32,uint8,uint16,uint16,uint8,uint8,uint8,uint16,uint8,bool)'
   requireMethod('Habitat','spawnRule','uint8',spawn)

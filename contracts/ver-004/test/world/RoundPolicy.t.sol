@@ -2,6 +2,7 @@
 pragma solidity 0.8.30;
 
 import {WorkshopFixture} from "../workshop/Workshop.t.sol";
+import {Habitat} from "../../src/Wildlife.sol";
 import {Genesis} from "../../src/Genesis.sol";
 import {Marketplace} from "../../src/Marketplace.sol";
 import {RoundPolicy} from "../../src/RoundPolicy.sol";
@@ -104,6 +105,10 @@ contract RoundPolicyTest is WorkshopFixture {
         home.buy(3000, 1);
         vm.expectRevert();
         wild.buyAnimal(0);
+        address habitat = address(wild.habitat());
+        seed.approve(habitat, 100 ether);
+        vm.expectRevert();
+        Habitat(habitat).repair(1, 100);
         vm.expectRevert();
         wild.scout();
         home.plant(0, 0);

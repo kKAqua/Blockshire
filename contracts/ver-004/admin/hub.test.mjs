@@ -94,6 +94,7 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
       assert.match(html,/data-act="petRule"/)
       assert.match(html,/data-act="spawnRule"/)
       assert.match(html,/scoutCooldown\|3-1-/)
+      assert.match(html,/repairPrice\|3-1-/)
     }
     if(r.c>=4 && r.c<=7) {
       const crop=r.c<6, i=Number(r.id)%1000
@@ -124,6 +125,12 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
   await click('assetLog','3-1-5')
   assert.match(dialog.innerHTML,/671/)
   await click('close')
+  await click('worldEdit','repairPrice|3-1-5')
+  assert.equal(fields.rule0.value,'100')
+  assert.match(dialog.innerHTML,/石桥.*小船/)
+  fields.rule0.value='125'
+  await accept()
+  assert.match(app.innerHTML,/125 SEED/)
   filter('collection','Items')
   assert.equal((el('#hub-list').innerHTML.match(/data-act="selectAsset"/g)||[]).length,7)
   filter('query','不存在的款式')
