@@ -15,14 +15,20 @@ contract LaunchFactory is RoundFactory {
     function mockUSDT() external view returns (TestDollar) { return balanceFactory.mockUSDT(); }
 }
 
-/// @notice The market, clock and NPC board share one creation transaction.
-/// The Genesis owner must still verify and bind the clock and board before launch.
-contract LaunchMarket is Marketplace {
-    RoundPolicy public immutable launchPolicy;
+/// @notice One trading and policy endpoint. The board alone retains permission
+/// to consume quest items and award SEED. Genesis still binds both addresses.
+contract LaunchMarket is Marketplace, RoundPolicy {
     NpcBoard public immutable launchBoard;
 
-    constructor(Genesis genesis, uint8 speed) Marketplace(genesis) {
-        launchPolicy = new RoundPolicy(address(genesis), speed);
+    constructor(Genesis genesis, uint8 multiplier) Marketplace(genesis) RoundPolicy(address(genesis), multiplier) {
         launchBoard = new NpcBoard(address(genesis));
+    }
+
+    function game() public view override(Marketplace, RoundPolicy) returns (address) {
+        return address(marketRound);
+    }
+
+    function launchPolicy() external view returns (RoundPolicy) {
+        return this;
     }
 }

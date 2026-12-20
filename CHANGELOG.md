@@ -83,4 +83,9 @@
 
 - **[广场垃圾箱](frontend/ver-004/README.md#广场垃圾箱)**　2026-12-21，在玩家市场旁按数量批量选择背包 NFT，确认后转入金库并计入许愿库存。角色、房屋和农场受保护。
 
+### 2026-12-21 · 广场布局调整
+
+- **[北侧与河岸](frontend/ver-004/README.md#集市与工坊)**　两张长椅并排靠北栅栏。移除花草摊、面包摊和闲逛的 NPC，保留原农作物摊。玩家市场和垃圾箱东移，草地连到河岸。
+- **[工坊与商贩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=forge)**　工坊外观与广场摊主改用提供的素材。工具服务移到右下角的室外棚台，屋内保留可走动的工坊，移除室内 NPC。练习任务同步指向棚台。
+
 [农牧与商店规则](docs/ver-004/README.md) · [宠物与秘境](docs/ver-004/BALANCE.zh-CN.md) · [广场试玩](frontend/ver-004/README.md) · [许愿池合约](contracts/ver-004/README.md) · [工具箱](tools/README.md)

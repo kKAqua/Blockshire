@@ -8,10 +8,11 @@ const gear={hero:0,house:0,region:0}
 const market={id:'market',kind:'market',links:[],settings:{props:{'npc-forge':{actor:6}}}}
 const project={scenes:[market]}
 
-test('the workshop inherits its smith from a valid equipped market',()=>{
+test('the workshop never inherits an old NPC override from the market',()=>{
   const workshop=resolveScene(project,gear,'workshop')
   assert.equal(workshop.kind,'workshop')
-  assert.equal(workshop.settings.props['npc-forge'].actor,6)
+  assert.deepEqual(workshop.settings,{})
+  assert.deepEqual(workshop.layers,[])
   assert.equal(resolveScene({scenes:[]},gear,'workshop'),null)
   assert.equal(resolveScene(project,{...gear,hero:13},'workshop'),null)
 })
@@ -53,7 +54,12 @@ test('Editor preview, both native doors and smith interaction use the real world
   door('workshop')
   assert.deepEqual(events,['workshop','market','workshop'])
   send('action',{action:'npc',detail:{npcId:2}})
+  assert.equal(events.at(-1),'workshop')
+  door('market')
+  send('action',{action:'npc',detail:{npcId:2}})
   assert.equal(events.at(-1),2)
+  world.travel('market','counter')
+  assert.equal(boot.arrival,'counter')
   assert.deepEqual(market.links,[],'opening the workshop must preserve saved Editor links')
 })
 
@@ -63,9 +69,12 @@ test('the threshold and counter share a clear aisle and furniture blocks footste
     lineTo:noop,closePath:noop,clip:noop,createRadialGradient:()=>({addColorStop:noop})}
   const document={createElement:()=>({getContext:()=>ctx})}
   const art=readFileSync(new URL('../game/world/workshop.js',import.meta.url),'utf8')
-  const {can,smith,spawn,exit,counter}=runInNewContext(art+'\nmakeWorkshop()',{document})
-  for(const [x,y] of [counter,exit]){
+  const room=runInNewContext(art+'\nmakeWorkshop()',{document})
+  assert.ok(!('smith' in room)&&!('counter' in room))
+  const {can,spawn,exit}=room
+  assert.ok(can(626,340))
+  for(const [x,y] of [[610,452],exit]){
     for(let i=0;i<=128;i++)assert.ok(can(spawn[0]+(x-spawn[0])*i/128,spawn[1]+(y-spawn[1])*i/128))
   }
-  for(const p of [smith,[277,452],[898,452],[exit[0]+80,exit[1]]])assert.ok(!can(...p))
+  for(const p of [[626,389],[277,452],[898,452],[exit[0]+80,exit[1]]])assert.ok(!can(...p))
 })

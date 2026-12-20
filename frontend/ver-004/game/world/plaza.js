@@ -49,11 +49,14 @@ globalThis.createSquare=function({scene,BS,people,reduced}){
   return {
     arrival(spawn){
       const entry=new URLSearchParams(BS.query).get('arrival')
-      if(entry==='workshop')return [2016,468]
-      if(entry==='forge')return [1882,498]
-      if(entry==='stalls')return [438,932]
+      if(entry==='workshop')return [2094,432]
+      if(entry==='forge')return [1868,540]
+      if(entry==='counter')return [1982,534]
+      if(entry==='benches')return [1084,420]
+      if(entry==='trade')return [1810,933]
+      if(entry==='stalls')return [285,931]
       if(spawn&&Number.isFinite(spawn.x)&&Number.isFinite(spawn.y)&&Math.hypot(spawn.x-756,spawn.y-668)>140){
-        if(spawn.x>=895&&spawn.x<=1296&&spawn.y>=400&&spawn.y<=643)return [spawn.x+605,spawn.y+182]
+        if(spawn.x>=895&&spawn.x<=1296&&spawn.y>=400&&spawn.y<=643)return [spawn.x+735,spawn.y+238]
         return [spawn.x+(spawn.x>845?640:0),spawn.y+(spawn.y>680?384:0)]
       }
       // Leave the front of the plinth clear and avoid identical join positions.
@@ -72,7 +75,7 @@ globalThis.createSquare=function({scene,BS,people,reduced}){
       if(id==='wish'||id==='discard')send({cmd:id})
       else send({cmd:'inspect',id:id.slice(7)})
     },
-    draw(c,t,player,scale,view,cast,showHero,hover,night,foreground=[]){
+    draw(c,t,player,scale,view,cast,showHero,hover,night){
       const now=performance.now()
       if(now-last>=80){
         last=now
@@ -101,33 +104,9 @@ globalThis.createSquare=function({scene,BS,people,reduced}){
       if(behind)c.globalAlpha=.65
       pool.paint(c,reduced?1:t,figure,art)
       c.globalAlpha=1
-      // Sort the planted seats and booths by their ground contact.
-      // Let a passing player remain visible behind tall awnings.
-      let layer=0,binDrawn=false
-      function drawProps(y){
-        if(!binDrawn&&y>=bin.y){
-          bin.paint(c,hover==='discard')
-          binDrawn=true
-        }
-        while(layer<foreground.length&&foreground[layer].y<=y){
-          const {art,x,y:base,front,top=160,vendor}=foreground[layer++]
-          const left=x-art.width/2
-          const obscured=vendor&&actors.some(a=>Math.abs(a.x-x)<114&&a.y<base&&a.y>base-top)
-          c.save()
-          if(obscured)c.globalAlpha=.47
-          c.drawImage(art,left,base-top)
-          if(vendor){
-            const {id,u,v,face}=vendor
-            const watching=Math.hypot(player.x-u,player.y-v)<156
-            const side=!reduced&&!watching&&(t+id*1.8)%8>6.2
-            cast(id,u,v,side?face:'front',66,false,0,false)
-            c.drawImage(front,left,base-top)
-          }
-          c.restore()
-        }
-      }
-      for(const a of actors)if(a.y>=680){drawProps(a.y);draw(a)}
-      drawProps(Infinity)
+      for(const a of actors)if(a.y>=680&&a.y<bin.y)draw(a)
+      bin.paint(c,hover==='discard')
+      for(const a of actors)if(a.y>=bin.y)draw(a)
     },
     afterLight(c,view,t,night){
       pool.lights(c,reduced?1:t,night)

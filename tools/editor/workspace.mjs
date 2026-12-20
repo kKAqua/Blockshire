@@ -16,7 +16,7 @@ other.searchParams.delete('workshop')
 other.searchParams.delete('spot')
 const spot=url.searchParams.get('spot')
 const plazaPreview=url.searchParams.get('workshop')==='1'?'&workshop=1':
-  url.searchParams.get('plaza')==='1'?'&plaza=1'+(['forge','stalls'].includes(spot)?'&spot='+spot:''):''
+  url.searchParams.get('plaza')==='1'?'&plaza=1'+(['forge','stalls','trade','benches'].includes(spot)?'&spot='+spot:''):''
 other.searchParams.set('view', 'play')
 other.searchParams.set('version', candidate ? '003' : '004')
 el('version-switch').href = other.href
@@ -31,7 +31,7 @@ if (candidate) {
   const workshop=plaza.cloneNode(false)
   workshop.href='?view=play&version=004&workshop=1'
   workshop.textContent='工坊 ↗'
-  workshop.title='Ver. 004 · 走入工坊，和铁匠交谈'
+  workshop.title='Ver. 004 · 工坊室内预览，交易在室外条纹棚'
   el('routes').before(plaza,workshop)
   document.querySelector('[role=tablist]').setAttribute('aria-label', 'Ver. 004 制作流程')
   el('tab-play').lastChild.textContent = 'Ver. 004 试玩'
@@ -173,7 +173,7 @@ async function mount(name, view) {
       frame.src = './encounters/?'+params
     } else {
       frame.src = name === 'play'
-        ? (candidate ? '../ver-004/play/editor.html?v=glow3'+lighting+plazaPreview+(preview?'&trail='+route:'')+(url.searchParams.get('draw')==='1'?'&draw=1':'') : '../ver-003/play/editor.html')
+        ? (candidate ? '../ver-004/play/editor.html?v=river4'+lighting+plazaPreview+(preview?'&trail='+route:'')+(url.searchParams.get('draw')==='1'?'&draw=1':'') : '../ver-003/play/editor.html')
         : (candidate ? '../toolbox/publish/?version=004' : '../toolbox/publish/')
     }
     await new Promise((resolve, reject) => {

@@ -14,7 +14,12 @@ interface IPolicyHome {
 /// @dev 1 admission, 2 draws and minting, 3 player trading, 4 official commerce,
 /// 5 new tasks, 6 wildlife scouting. Pending claims do not consult this switch.
 contract RoundPolicy {
-    address public immutable game;
+    address private immutable policyRound;
+
+    function game() public view virtual returns (address) {
+        return policyRound;
+    }
+
     uint8 public immutable initialSpeed;
     uint8 public speed;
     uint64 public speedRevision;
@@ -66,7 +71,7 @@ contract RoundPolicy {
 
     constructor(address game_, uint8 speed_) {
         if (speed_ != 1 && speed_ != 10 && speed_ != 100) revert InvalidSpeed();
-        game = game_;
+        policyRound = game_;
         speeds.push(SpeedAtBlock(block.number, block.number, speed_));
         initialSpeed = speed_;
         speed = speed_;
@@ -86,7 +91,7 @@ contract RoundPolicy {
     /// @notice Only time after this transaction runs at the new multiplier.
     /// A change at an odd second must not discard the fractional tick.
     function setSpeed(uint8 multiplier, uint64 expected) external {
-        if (msg.sender != IPolicyGame(game).owner()) revert Unauthorized();
+        if (msg.sender != IPolicyGame(game()).owner()) revert Unauthorized();
         if (expected != speedRevision) revert StaleSpeed();
         if (multiplier == 0 || multiplier > 100) revert InvalidSpeed();
         elapsedHalfTicks = _halfTicks();
@@ -98,7 +103,7 @@ contract RoundPolicy {
 
     /// A limit edit changes admission only. The pool retains all existing usage.
     function setWishLimits(uint32 playerLimit, uint32 globalLimit, uint64 expected) external {
-        if (msg.sender != IPolicyGame(game).owner()) revert Unauthorized();
+        if (msg.sender != IPolicyGame(game()).owner()) revert Unauthorized();
         if (expected != wishRevision) revert StaleWishLimits();
         if (playerLimit == 0) revert InvalidWishLimit();
         wishLimits = WishLimits(playerLimit, globalLimit);
@@ -106,7 +111,7 @@ contract RoundPolicy {
     }
 
     function setPaused(uint8 module, bool value) external {
-        if (msg.sender != IPolicyGame(game).owner()) revert Unauthorized();
+        if (msg.sender != IPolicyGame(game()).owner()) revert Unauthorized();
         if (module == 0 || module > 6) revert InvalidModule();
         paused[module] = value;
         emit PauseChanged(module, value);

@@ -1,8 +1,7 @@
-name: Verify Ver. 004 Plaza
+name: Verify Ver. 004 contract layout
 on:
   push:
     branches: [work/ver-004/plaza]
-    paths: ['contracts/**', '.github/workflows/verify-plaza.yml']
 permissions:
   contents: read
 concurrency:
@@ -27,7 +26,7 @@ jobs:
       - run: npm run build
       - name: Inspect creation and runtime sizes
         run: |
-          node -e "for(const k of ['WishingPool','Genesis','OfficialStore','MintController','Wildlife','RoundRandomness','LaunchFactory','AttributeRegistry','BalanceFactory','GameEngine','SeedFactory']) {const fs=require('node:fs');const f=fs.readdirSync('out').find(dir=>fs.existsSync('out/'+dir+'/'+k+'.json'));const a=require('./out/'+f+'/'+k+'.json');console.log(k,'runtime',(a.deployedBytecode.object.length-2)/2,'creation',(a.bytecode.object.length-2)/2)}"
+          node -e "for(const k of ['Seed','LaunchMarket','Marketplace','TriggerRegistry','RecipeVault','WishingPool','Genesis','OfficialStore','MintController','Wildlife','RoundRandomness','LaunchFactory','AttributeRegistry','BalanceFactory','GameEngine','SeedFactory']) {const fs=require('node:fs');const f=fs.readdirSync('out').find(dir=>fs.existsSync('out/'+dir+'/'+k+'.json'));const a=require('./out/'+f+'/'+k+'.json');console.log(k,'runtime',(a.deployedBytecode.object.length-2)/2,'creation',(a.bytecode.object.length-2)/2)}"
       - run: npm run check:contracts
       - run: forge test --match-contract '^WishingPoolTest$' -vvv
         if: ${{ !cancelled() }}

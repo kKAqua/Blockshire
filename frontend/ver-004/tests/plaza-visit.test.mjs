@@ -11,7 +11,7 @@ test('plaza walk graph goes around the fountain to the market, smithy, bin, stal
   const nav=runInNewContext(js.slice(start,js.indexOf('})();',start)+5)+';streets')
   assert.equal(nav.can(1156,680),false)
   assert.equal(nav.can(1156,890),true)
-  for(const [x,y] of [[212,512],[487,1043],[1660,830],[2045,441],[1505,770],[244,901],[672,1154],[1684,1294],[1492,359],[2190,484],[1156,402]]){
+  for(const [x,y] of [[212,512],[487,1043],[1790,886],[2094,410],[1635,826],[1982,507],[984,350],[1188,350],[1684,1294],[1492,359],[2190,484],[1156,402]]){
     const path=nav.route(1156,872,x,y)
     assert.ok(path.length,'missing route '+x+' '+y)
     assert.ok(Math.hypot(path.at(-1)[0]-x,path.at(-1)[1]-y)<24)

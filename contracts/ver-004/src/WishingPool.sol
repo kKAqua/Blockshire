@@ -284,7 +284,7 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
     function _snapshot(uint256 id, bool first) private {
         Snapshot storage s = snapshots[id];
         Range[9] memory ranges = _ranges();
-        address[9] memory holders = _holders();
+        address[5] memory holders = _holders();
         uint256 scanned;
         uint256 added;
         for (uint256 i = s.group; i < ranges.length; ++i) {
@@ -420,28 +420,23 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
     }
 
     function _take(address asset, uint256 token, bool unique) private {
-        address[9] memory holders = _holders();
+        address[5] memory holders = _holders();
         address owner;
         if (unique) {
             owner = IERC721(asset).ownerOf(token);
             if (owner == address(this)) return;
-            if (owner == holders[7]) {
+            if (owner == holders[3]) {
                 game.treasury().releaseWish(asset, token);
                 return;
             }
-            if (owner == holders[8]) {
+            if (owner == holders[4]) {
                 store.pool().forward(asset, token);
                 owner = address(store);
             }
         } else {
             if (IERC1155(asset).balanceOf(address(this), token) > assigned[asset][token]) return;
             if (IERC1155(asset).balanceOf(address(store), token) != 0) owner = address(store);
-            else for (uint256 i = 2; i <= 6; ++i) {
-                if (IERC1155(asset).balanceOf(holders[i], token) != 0) {
-                    owner = holders[i];
-                    break;
-                }
-            }
+            else owner = holders[2];
         }
         if (owner != address(store)) IWishForward(owner).forward(asset, token, 1);
         store.releaseWish(asset, token);
@@ -511,20 +506,18 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         r[8] = Range(address(home.items()), 7000, game.attributes().nextItem(), false);
     }
 
-    // The same nine addresses define both treasury totals. The admission
-    // treasury and buyback reserve normally hold currency, but an ERC-721
-    // transferFrom can also put registered NFTs there without a receiver hook.
-    function _holders() private view returns (address[9] memory holders) {
+    // Count each custody address exactly once. All managed recipe categories
+    // resolve to the same vault. A plain ERC-721 transfer can also put an NFT
+    // in a currency reserve without calling a receiver hook.
+    function _holders() private view returns (address[5] memory holders) {
         holders[0] = address(store);
         holders[1] = address(this);
-        IWishVaults controller = IWishVaults(game.attributes().controller());
-        for (uint8 i; i < 4; ++i) holders[2 + i] = controller.vault(Traits.Category(i));
-        holders[6] = controller.vault(Traits.Category.Item);
-        holders[7] = address(game.treasury());
-        holders[8] = address(store.pool());
+        holders[2] = IWishVaults(game.attributes().controller()).vault(Traits.Category.Item);
+        holders[3] = address(game.treasury());
+        holders[4] = address(store.pool());
     }
 
-    function _held(Range memory r, uint256 id, address[9] memory holders) private view returns (uint256 n) {
+    function _held(Range memory r, uint256 id, address[5] memory holders) private view returns (uint256 n) {
         if (r.unique) {
             // Genesis founder IDs are sparse and old pets may have been retired.
             try IERC721(r.asset).ownerOf(id) returns (address owner) {
@@ -544,7 +537,7 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
     {
         if (limit == 0) revert InvalidAmount();
         Range[9] memory ranges = _ranges();
-        address[9] memory holders = _holders();
+        address[5] memory holders = _holders();
         uint256 offset;
         for (uint256 i; i < ranges.length; ++i) {
             Range memory r = ranges[i];
@@ -567,7 +560,7 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
     }
 
     function reserveBalance() public view returns (uint256 balance) {
-        address[9] memory holders = _holders();
+        address[5] memory holders = _holders();
         for (uint256 i; i < holders.length; ++i) balance += seed.balanceOf(holders[i]);
     }
 

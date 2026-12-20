@@ -9,13 +9,14 @@ import {WorldClock} from "./WorldClock.sol";
 import {Wildlife} from "./Wildlife.sol";
 import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
 
-/// @notice Predicates are evaluated in the mint block, before any payment.
+/// @notice The mint controller inherits this rulebook and evaluates predicates before payment.
 /// Zero masks omit the predicate. Bits within a mask are alternatives.
 contract TriggerRegistry {
-    address public immutable controller = msg.sender;
-    Genesis public immutable game;
-    Homestead public immutable home;
-    Wildlife public immutable pets;
+    // Written once. Share the controller's links instead of embedding a copy
+    // of each address at every call site in the combined runtime.
+    Genesis public game;
+    Homestead public home;
+    Wildlife public pets;
 
     struct Rules {
         uint64 startBlock;
@@ -45,7 +46,7 @@ contract TriggerRegistry {
         uint256 item;
         uint128 minUnits;
     }
-    mapping(bytes32 => Rules) private rules;
+    mapping(bytes32 => Rules) private predicates;
     error InvalidRule();
 
     constructor(Genesis g) {
@@ -54,13 +55,18 @@ contract TriggerRegistry {
         pets = Wildlife(address(home.wildlife()));
     }
 
-    function get(bytes32 key) external view returns (Rules memory) {
-        return rules[key];
+    function controller() external view returns (address) {
+        return address(this);
     }
 
-    function set(bytes32 key, Rules calldata r) external {
+    function get(bytes32 key) public view returns (Rules memory) {
+        return predicates[key];
+    }
+
+    // Only the checked issuance path writes rules, terms and recipe in one revision.
+    function _setRules(bytes32 key, Rules calldata r) internal {
         if (
-            msg.sender != controller || r.seasons > 15 || r.climates > 7 || r.weather > 15 || r.phases > 4095
+            r.seasons > 15 || r.climates > 7 || r.weather > 15 || r.phases > 4095
                 || r.daylight > 3 || r.races > 8191 || r.animals > 2047 || r.minPets > Bestiary.SLOTS || r.minCropKinds > 9
                 || (r.endBlock != 0 && (r.endBlock < r.startBlock || r.endBlock < block.number))
                 || (r.petGeneration != 0 && r.petToken == 0)
@@ -69,7 +75,7 @@ contract TriggerRegistry {
             if (r.inventory != address(home.farmGoods()) && r.inventory != address(home.items())) revert InvalidRule();
             game.assetTraits(r.inventory, r.item);
         }
-        rules[key] = r;
+        predicates[key] = r;
     }
 
     function _allows(uint256 mask, uint256 index) private pure returns (bool) {
@@ -112,8 +118,8 @@ contract TriggerRegistry {
         return true;
     }
 
-    function passes(bytes32 key, address player, uint256 lastMint) external view returns (bool) {
-        Rules memory r = rules[key];
+    function passes(bytes32 key, address player, uint256 lastMint) public view returns (bool) {
+        Rules memory r = get(key);
         if (
             !game.active(player) || block.number < r.startBlock || (r.endBlock != 0 && block.number > r.endBlock)
                 || block.number < game.activationBlock(player) + r.activationAgeBlocks

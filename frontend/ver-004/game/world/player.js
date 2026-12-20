@@ -35,11 +35,11 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
   if(viewing)document.body.classList.add('visiting')
   if(scene.kind==='market')for(const n of scene.layers||[]){
     if(n.fixed)continue
-    if(n.x>=895&&n.x<=1296&&n.y>=400&&n.y<=643){n.x+=605;n.y+=182;continue}
+    if(n.x>=895&&n.x<=1296&&n.y>=400&&n.y<=643){n.x+=735;n.y+=238;continue}
     if(n.x>760)n.x+=640
     if(n.y>650)n.y+=384
   }
-  const layers=scene.layers||[],links=(scene.links||[]).filter(l=>!viewing||l.trigger==='native'&&!l.write)
+  const layers=(scene.layers||[]).filter(n=>scene.kind!=='market'||n.type!=='npc'),links=(scene.links||[]).filter(l=>!viewing||l.trigger==='native'&&!l.write)
   const visited=new Set([...seen,scene.id])
   const byId=new Map(layers.map(n=>[n.id,n]))
   const image=path=>allowed(Object.hasOwn(art??{},path)?art[path]:path)
@@ -146,10 +146,6 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
     e.preventDefault();e.stopImmediatePropagation()
   },true)
   const needed=new Set([gear.hero])
-  if(scene.kind==='market'){
-    for(const id of [0,1,3,4,6,7,8,11,12])needed.add(id)
-    for(const prop of Object.values(settings.props||{}))if(cast[prop.actor])needed.add(prop.actor)
-  }
   const path='studio/Houses/1/'+gear.house+'/'+settings.houseLayer
   const hasFacade=scene.kind==='farm'&&typeof settings.houseLayer==='string'&&!!art?.[path]
   async function facade(bg,load){
@@ -540,15 +536,14 @@ async function estate(){
   }
 }
 async function market(){
-  const {createWalk}=use('walk.mjs'),{paintLocals}=use('crowd.mjs')
+  const {createWalk}=use('walk.mjs')
   const state={hero:BS.loadout.hero,night:live.night,pet:-1}
-  const labels={home:'Farm',inn:'The Blue Lantern',seeds:'Produce Stall',herbs:'Flower Stall',baker:'Honey Bakery',forge:'Workshop',camp:'Caravan Camp',trade:'Player Market',river:'East Bridge'}
+  const labels={home:'Farm',inn:'The Blue Lantern',seeds:'Produce Stall',smith:'Workshop counter',forge:'Workshop',camp:'Caravan Camp',trade:'Player Market',river:'East Bridge'}
   function open(id){
     if(id==='home')return BS.link('home')
     if(id==='inn')return BS.link('tavern')
     if(id==='forge')return BS.link('workshop')
-    if(id==='herbs')return notice('Fresh blooms from the riverbank! The red stall sells produce just south of here.')
-    if(id==='baker')return notice('Honey rolls, fresh from the oven! We get our wheat from the red stall next door.')
+    if(id==='smith')return action('npc',{npcId:2})
     if(id==='seeds')return action('npc',{npcId:3})
     if(id==='trade')return action('market')
     if(id==='camp')return action('camp')
@@ -556,20 +551,17 @@ async function market(){
     if(id==='river')return notice('The path through the northern arch leads home.')
     notice('Walk up to a merchant or tap their stall.')
   }
-  const game=await createWalk({scene:canvas,state,paintLocals,tip:id=>labels[id],open,
+  const game=await createWalk({scene:canvas,state,tip:id=>labels[id],open,
     actors:[],pets:[],note:noop,ui:document.body,panel:{open:false},L:s=>s})
   refresh=game.update
 }
 async function workshop(){
   const {loadCast,drawGenesis}=use('genesis.mjs')
-  const id=BS.settings.props?.['npc-forge']?.actor
-  const smithId=Number.isInteger(id)&&BS.cast[id]?id:6
-  BS.needed.add(smithId)
   const people=await loadCast(BS.raster)
-  const game=enterWorkshop({canvas,BS,people,smithId,drawGenesis,reduced,
+  const game=enterWorkshop({canvas,BS,people,drawGenesis,reduced,
     shade:(ctx,width,height)=>paintSky(ctx,sunlight(),0,0,width,height,'#160f3563',true),
     routePlanner:use('estate/geometry.mjs').routePlanner,
-    interact:()=>action('npc',{npcId:2}),leave:()=>BS.link('market')})
+    leave:()=>BS.link('market')})
   refresh=game.update
 }
 async function tavern(){

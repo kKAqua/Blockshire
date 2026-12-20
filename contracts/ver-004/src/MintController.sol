@@ -9,16 +9,14 @@ import {ERC721Holder} from "@openzeppelin/contracts/token/ERC721/utils/ERC721Hol
 import {ERC1155Holder} from "@openzeppelin/contracts/token/ERC1155/utils/ERC1155Holder.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {Genesis} from "./Genesis.sol";
-import {Homestead} from "./Homestead.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
 import {AttributeRegistry} from "./AttributeRegistry.sol";
 import {Traits} from "./Traits.sol";
-import {Wildlife} from "./Wildlife.sol";
 import {TriggerRegistry} from "./TriggerRegistry.sol";
 import {OfficialStore} from "./OfficialStore.sol";
 import {IRoundAccess} from "./IRoundAccess.sol";
 
-/// @notice One recipe treasury per issuing collection. Assets can only be forwarded to
+/// @notice One shared recipe treasury per round. Assets can only be forwarded to
 /// the round's stock contract (NFTs) or its SEED reserve, never an arbitrary recipient.
 contract RecipeVault is ERC1155Holder, ERC721Holder {
     using SafeERC20 for IERC20;
@@ -43,16 +41,27 @@ contract RecipeVault is ERC1155Holder, ERC721Holder {
     }
 }
 
-contract MintController is ReentrancyGuard {
+contract MintController is TriggerRegistry, ReentrancyGuard {
     using SafeERC20 for IERC20;
-    Genesis public game;
-    Homestead public home;
     AttributeRegistry public registry;
     OfficialStore public store;
-    TriggerRegistry public triggers;
     TalentBook public talents;
-    mapping(Traits.Category => RecipeVault) public vault;
+    RecipeVault private recipeVault;
     mapping(address => bool) private custodians;
+
+    /// Existing clients can still resolve the rules through the controller.
+    function triggers() external view returns (TriggerRegistry) {
+        return this;
+    }
+
+    function _managed(Traits.Category c) private pure returns (bool) {
+        return c <= Traits.Category.Pet || c == Traits.Category.Item;
+    }
+
+    /// Category selects an issuance policy, not a separate balance.
+    function vault(Traits.Category c) external view returns (RecipeVault) {
+        return _managed(c) ? recipeVault : RecipeVault(address(0));
+    }
 
     function custody(address wallet) external view returns (bool) {
         return custodians[wallet] || (wallet != address(0) && wallet == game.wishingPool());
@@ -85,23 +94,16 @@ contract MintController is ReentrancyGuard {
     error AtLimit();
     error ConditionsNotMet();
 
-    constructor(Genesis g) {
-        game = g;
-        home = g.homestead();
+    constructor(Genesis g) TriggerRegistry(g) {
         registry = g.attributes();
-        require(address(home.wildlife()) != address(0));
-        talents = Wildlife(address(home.wildlife())).habitat().createTalentBook();
+        require(address(pets) != address(0));
+        talents = pets.habitat().createTalentBook();
         store = new OfficialStore(g);
-        triggers = new TriggerRegistry(g);
-        vault[Traits.Category.Item] = new RecipeVault(store);
-        custodians[address(vault[Traits.Category.Item])] = true;
+        recipeVault = new RecipeVault(store);
+        custodians[address(recipeVault)] = true;
         custodians[address(store)] = true;
         custodians[address(store.pool())] = true;
         custodians[address(game.treasury())] = true;
-        for (uint8 i; i < 4; ++i) {
-            vault[Traits.Category(i)] = new RecipeVault(store);
-            custodians[address(vault[Traits.Category(i)])] = true;
-        }
     }
     /// Called once by bindEconomy, moving initial quote writes out of deployment.
     function bindStore() external returns (address) {
@@ -134,11 +136,9 @@ contract MintController is ReentrancyGuard {
             Ingredient[] memory payment
         )
     {
-        if (g < 2 || (c > Traits.Category.Pet && c != Traits.Category.Item)) {
-            revert InvalidTerms();
-        }
+        if (g < 2 || !_managed(c)) revert InvalidTerms();
         bytes32 key = store.keyOf(c, g, id);
-        return (version[key], minted[key], terms[key], triggers.get(key), recipes[key]);
+        return (version[key], minted[key], terms[key], get(key), recipes[key]);
     }
 
     /// Make a reviewed change only while the displayed version is still current.
@@ -174,7 +174,7 @@ contract MintController is ReentrancyGuard {
         TriggerRegistry.Rules calldata rules,
         Ingredient[] calldata payment
     ) private nonReentrant {
-        if ((c > Traits.Category.Pet && c != Traits.Category.Item) || g < 2 || payment.length > 16) revert InvalidTerms();
+        if (!_managed(c) || g < 2 || payment.length > 16) revert InvalidTerms();
         bytes32 key = store.keyOf(c, g, id);
         Terms memory prior = terms[key];
         if (
@@ -182,7 +182,7 @@ contract MintController is ReentrancyGuard {
                 || (next.maxSupply != 0 && minted[key] > next.maxSupply)
         ) revert InvalidTerms();
         terms[key] = next;
-        triggers.set(key, rules);
+        _setRules(key, rules);
         delete recipes[key];
         for (uint256 i; i < payment.length; ++i) {
             Ingredient calldata part = payment[i];
@@ -200,13 +200,13 @@ contract MintController is ReentrancyGuard {
         emit Configured(key, ++version[key], next, payment);
     }
 
-    function _pay(Traits.Category c, bytes32 key, bool toPool) private {
-        address receiver = address(vault[c]);
+    function _pay(bytes32 key, bool toPool) private {
+        address receiver = address(recipeVault);
         for (uint256 i; i < recipes[key].length; ++i) {
             Ingredient memory part = recipes[key][i];
             if (part.asset == address(game.seed())) {
                 IERC20(part.asset).safeTransferFrom(msg.sender, toPool ? address(store.pool()) : receiver, part.amount);
-            } else if (part.asset == address(home.characters()) || part.asset == address(home.wildlife())) {
+            } else if (part.asset == address(home.characters()) || part.asset == address(pets)) {
                 IERC721(part.asset).safeTransferFrom(msg.sender, receiver, part.id);
             } else {
                 IERC1155(part.asset).safeTransferFrom(msg.sender, receiver, part.id, part.amount, "");
@@ -220,15 +220,15 @@ contract MintController is ReentrancyGuard {
         returns (uint256)
     {
         if (!game.active(msg.sender) || registry.controller() != address(this)) revert Unauthorized();
-        if (g < 2 || (c > Traits.Category.Pet && c != Traits.Category.Item)) revert Unavailable();
+        if (g < 2 || !_managed(c)) revert Unavailable();
         bytes32 key = store.keyOf(c, g, design);
         Terms memory p = terms[key];
         if (!p.enabled || version[key] != expectedVersion) revert Unavailable();
         if (p.perWallet != 0 && walletMints[key][msg.sender] >= p.perWallet) revert AtLimit();
-        if (!triggers.passes(key, msg.sender, lastMint[key][msg.sender])) revert ConditionsNotMet();
+        if (!passes(key, msg.sender, lastMint[key][msg.sender])) revert ConditionsNotMet();
         ++walletMints[key][msg.sender];
         lastMint[key][msg.sender] = block.number;
-        _pay(c, key, p.sendSeedToPool);
+        _pay(key, p.sendSeedToPool);
         return _issue(c, g, design, key, false);
     }
 
@@ -248,7 +248,7 @@ contract MintController is ReentrancyGuard {
             else id = home.issueCharacter(receiver, g, design);
         } else if (c == Traits.Category.Pet) {
             AttributeRegistry.Profile memory p = registry.profile(c, g, design);
-            id = Wildlife(address(home.wildlife())).issueCompanion(receiver, g, uint64(design), p.variant);
+            id = pets.issueCompanion(receiver, g, uint64(design), p.variant);
         } else if (c == Traits.Category.House || c == Traits.Category.Farm) {
             home.issueProperty(receiver, AssetRegistry.Kind(uint8(c)), design);
         } else {

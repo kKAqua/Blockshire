@@ -1,4 +1,4 @@
-// The furnace, sales desk, work tables and threshold share a half-size pixel
+// The furnace, workbench, work tables and threshold share a half-size pixel
 // grid. Only the fire, hot steel and lantern pools change between frames.
 globalThis.makeWorkshop=function makeWorkshop(){
   const W=576,H=380,{abs,cos,sin,round,floor,sqrt,PI}=Math
@@ -538,7 +538,8 @@ globalThis.makeWorkshop=function makeWorkshop(){
     if(y>320)return abs(x-288)<29
     if(x<92&&y<213||x>477&&y<224||x>406&&y<178)return false
     if(x<90&&y>263||x<168&&y>296||x>413&&y>299||x>482&&y>260)return false
-    if(x>234&&x<391&&y<217)return false
+    // A narrow passage remains open behind the central workbench.
+    if(x>234&&x<391&&y>174&&y<217)return false
     if(x>72&&x<207&&y>205&&y<256)return false
     if(x>393&&x<511&&y>208&&y<258)return false
     return true
@@ -594,14 +595,13 @@ globalThis.makeWorkshop=function makeWorkshop(){
     [247,workArt,370,162,162,114],
     [328,apron,0,180,W,200]
   ]
-  function draw(c,t,drawHero,drawSmith,reduced,heroY=560,heroX=576){
+  function draw(c,t,drawHero,reduced,heroY=560,heroX=576){
     c.save()
     c.imageSmoothingEnabled=false
     c.drawImage(floorArt,0,0,W*2,H*2)
     fire(reduced?0:t)
     c.drawImage(fireArt,52,62,318,168,104,124,636,336)
     c.drawImage(fireArt,202,267,168,87,404,534,336,174)
-    drawSmith()
     let shown=false
     for(const [z,art,x,y,w,h] of layers){
       if(!shown&&heroY<z*2){drawHero();shown=true}
@@ -615,5 +615,5 @@ globalThis.makeWorkshop=function makeWorkshop(){
     if(!shown)drawHero()
     c.restore()
   }
-  return {width:W*2,height:H*2,spawn:[576,560],smith:[626,340],counter:[626,452],exit:[576,668],can,draw}
+  return {width:W*2,height:H*2,spawn:[576,560],exit:[576,668],can,draw}
 }
