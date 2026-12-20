@@ -43,13 +43,13 @@ export function extendPlaza(source){
     [846,452],[901,368],[925,345],[1235,345],
     // Farm gate, workshop yard, smith's counter and the door steps.
     ${district('[761,367]','[891,361]',500)},
-    [1408,469],[1488,531],[1596,570],[1648,583],[1718,631],[1818,649],
-    [1863,632],[1938,583],[2006,513],
-    // The wooden quay ends at the boat. A separate apron south of it
-    // carries the lane onto the stone deck and the fishery forecourt.
-    [2012,554],[2048,570],[2093,577],[2093,616],[2052,617],[2017,633],[2012,653],[2023,677],
+    [1408,469],[1488,531],[1566,562],[1614,605],[1659,637],[1735,651],
+    [1813,623],[1879,578],[1896,531],[1912,470],[1946,451],[1977,469],[2012,497],
+    // The empty landing runs all the way to the workshop steps. Bend
+    // around the lamp post, then stop short of the reeds and water.
+    [2031,503],[2054,497],[2086,491],[2110,509],[2113,550],[2093,577],[2093,616],[2052,617],[2017,633],[2012,653],[2023,677],
     ${deckEdge(-1)},
-    [2501,696],[2550,705],[2610,703],[2688,711],[2774,705],[2830,698],
+    [2501,696],[2550,690],[2610,685],[2688,688],[2774,695],[2830,698],
     [2866,710],[2880,732],[2880,765],[2851,796],[2784,815],[2698,830],
     [2616,823],[2550,802],[2505,789],
     ${deckEdge(1)},
@@ -121,17 +121,17 @@ export function extendPlaza(source){
         ?bridgeHeight(x)-bridgeHeight(player.x):0
       const y=player.y+dy*step+rise`)
   patch("const points={","const points={news:[466,656,'back'],")
-  patch("forge:[967,383,'right']", "forge:[2058,530,'back'],smith:[1928,654,'back']")
-  patch(/forge:\[\[996,266\].*\]\],/,`smith:[[1763,528],[1782,476],[1920,410],[1938,407],[1940,438],[1987,450],[2020,537],[1964,580],[1902,618],[1796,606],[1757,568]],
-  forge:[[1532,314],[1568,130],[1679,127],[1730,70],[1788,19],[1837,46],[1894,83],[1960,200],[2042,276],[2040,397],[2089,453],[2089,508],[2033,534],[1957,500],[1726,474],[1522,458]],`)
+  patch("forge:[967,383,'right']", "forge:[1998,462,'back'],smith:[1928,654,'back']")
+  patch(/forge:\[\[996,266\].*\]\],/,`smith:[[1759,531],[1784,480],[1883,435],[1887,400],[1935,381],[1939,409],[1951,410],[1989,451],[1976,492],[2020,518],[2023,554],[1914,612],[1804,609],[1758,571]],
+  forge:[[1532,314],[1568,130],[1679,127],[1730,70],[1788,19],[1837,46],[1894,83],[1960,200],[2042,244],[2040,395],[2080,437],[2086,476],[2046,504],[1953,511],[1906,467],[1726,474],[1522,458]],`)
   patch("trade:[1028,633,'back']",`trade:[1055,657,'back']`)
   patch(/trade:\[\[970,430\].*\]\],/,`trade:${JSON.stringify(counter)},`)
   patch("river:[1550,484,'right']", "river:[2040,615,'right']")
   patch('river:[[1456,412],[1672,432],[1672,549],[1454,513]]',
-    'river:[[2026,465],[2094,455],[2161,498],[2158,552],[2100,556],[2033,548],[2019,518]]')
+    'river:[[2102,623],[2219,545],[2223,595],[2103,674]]')
   patch('[[178,393],[254,418],[276,496],[254,545],[145,509]],x,y)',
     '[[178,393],[254,418],[276,496],[254,545],[145,509]],x-offsets.inn[0],y-offsets.inn[1])')
-  patch('function hit(x,y,hosts){',`const offsets={inn:[110,18],seeds:[166,298],trade:[${tradeX},${tradeY}],camp:[548,382],home:[500,0],smith:[-62,12],forge:[-62,12]}
+  patch('function hit(x,y,hosts){',`const offsets={inn:[110,18],seeds:[166,298],trade:[${tradeX},${tradeY}],camp:[548,382],home:[500,0],smith:[-140,22],forge:[-62,12]}
 for(const [id,[dx,dy]] of Object.entries(offsets)){
   for(const p of [...areas[id],points[id]]){p[0]+=dx;p[1]+=dy}
 }
@@ -144,9 +144,9 @@ function hit(x,y,hosts){`)
   patch("const [board,people]=await Promise.all([load('plaza/plaza'),loadCast(path=>load(path.slice(0,-4)))])",`const [board,people,woodland,smithy,merchants,quarter]=await Promise.all([
     load('plaza/plaza'),loadCast(path=>load(path.slice(0,-4))),
     load('estate/plains.webp',true).catch(()=>null),
-    load(new URL('smithy.webp?v=quay4',location.href).href,true),
+    load(new URL('smithy.webp?v=wharf5',location.href).href,true),
     load(new URL('vendors.png',location.href).href,true),
-    load(new URL('quarter.png?v=quay4',location.href).href,true)
+    load(new URL('quarter.png?v=wharf5',location.href).href,true)
   ])`)
   patch('  // Never mutate the shared NPC catalogue.',`  const original=plazaGround(board,woodland,smithy,quarter)
   const square=createSquare({scene,BS,people,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches})
@@ -177,7 +177,7 @@ function hit(x,y,hosts){`)
   patch('c.clip();restore(803,199,164,69)', 'c.clip();c.translate(-500,0);restore(1303,199,164,69)')
   patch('if(!ui.hidden){\n      const active=pending', 'square.afterLight(c,view,t,state.night)\n    if(!ui.hidden){\n      const active=pending')
   patch("const active=pending||hover||near",`const active=pending||hover||near
-      speech({x:1848,y:530,size:55},active==='smith')`)
+      speech({x:1770,y:540,size:55},active==='smith')`)
   patch('if(showHero&&player.y>80*heroScale+52)','if(showHero&&!square.speaking()&&player.y>80*heroScale+52)')
   patch(/    paintLocals\(c,t,cast,restore,state.hero[^\n]*/,`    forgeEmbers(c,t,reduced,quarter)
     drawMerchants(c,t,reduced,local,merchants,restore)`)
@@ -194,11 +194,11 @@ function hit(x,y,hosts){`)
   for(const a of [lanterns,windows,hearths,candles,leaves,insects])for(const p of a){
     [p[0],p[1]]=relocate(p[0],p[1])
   }
-  lanterns.push([810,238,88],[1280,238,88],[1568,426,144],[1690,357,58],[2042,430,62],[1920,489,56],[2076,496,65])
+  lanterns.push([810,238,88],[1280,238,88],[1568,426,144],[1690,357,58],[2042,430,62],[1842,499,56])
   insects.push([826,326],[1240,304],[1830,949],[1037,1162],[1310,1221],[1028,252],[235,584],[497,586])
   // Bridge lanterns, shop lamp and two windows are painted in the atlas. Only add their pools of light.
   const bridgeLights=[[2072,639,69],[2448,639,69],
-    [2844,559,86],[2756,411,62],[2932,531,65]]
+    [2822,569,86],[2760,451,62],[2912,550,65]]
   let warmth, spark, nightMap, tint;`)
   patch('[...lanterns,...windows,...hearths', '[...lanterns,...bridgeLights,...windows,...hearths')
   patch('    lanterns.forEach(([x,y,r],i)=>{', `    for(const [x,y,r] of bridgeLights){
@@ -222,9 +222,9 @@ function hit(x,y,hosts){`)
   patch('pixel(566+48*f*f+sin(4*t+f*9)*4), y=pixel(26-f*43)',
     'pixel(x0+48*f*f+sin(4*t+f*9)*4), y=pixel(y0-f*rise)')
   patch('smoke(ctx,t,night);',`smoke(ctx,t,night);
-    smoke(ctx,t+.42,night,1736,48,56);
-    smoke(ctx,t+1.09,night,1766,91,84);
-    smoke(ctx,t+1.84,night,2684,278,58);`)
+    smoke(ctx,t+.42,night,1736,9,56);
+    smoke(ctx,t+1.09,night,1766,52,84);
+    smoke(ctx,t+1.84,night,2668,348,58);`)
   // Only the plaza's old bridge eddies go away. The estate has its own water pass.
   patch(/  \/\/ Separated little runs of whitewater[^\n]*\n  const stream = \[[\s\S]*?\n  const eddies = [^\n]*\n/,'')
   patch(/  function glimmer\(c,x,y,a\) \{[\s\S]*?  function water\(c,t,night\) \{[\s\S]*?\n  \}\n(?=  function smoke\()/,'')

@@ -97,11 +97,11 @@ var drawPlazaAir = (function () {
   for(const a of [lanterns,windows,hearths,candles,leaves,insects])for(const p of a){
     [p[0],p[1]]=relocate(p[0],p[1])
   }
-  lanterns.push([810,238,88],[1280,238,88],[1568,426,144],[1690,357,58],[2042,430,62],[1920,489,56],[2076,496,65])
+  lanterns.push([810,238,88],[1280,238,88],[1568,426,144],[1690,357,58],[2042,430,62],[1842,499,56])
   insects.push([826,326],[1240,304],[1830,949],[1037,1162],[1310,1221],[1028,252],[235,584],[497,586])
   // Bridge lanterns, shop lamp and two windows are painted in the atlas. Only add their pools of light.
   const bridgeLights=[[2072,639,69],[2448,639,69],
-    [2844,559,86],[2756,411,62],[2932,531,65]]
+    [2822,569,86],[2760,451,62],[2912,550,65]]
   let warmth, spark, nightMap, tint;
   function layer(w,h) {
     if (typeof OffscreenCanvas === 'function') return new OffscreenCanvas(w,h);
@@ -245,9 +245,9 @@ var drawPlazaAir = (function () {
     paintSky(ctx,sky,-864,-640,4608,2720);
     plazaRipples(ctx,t,night);
     smoke(ctx,t,night);
-    smoke(ctx,t+.42,night,1736,48,56);
-    smoke(ctx,t+1.09,night,1766,91,84);
-    smoke(ctx,t+1.84,night,2684,278,58);
+    smoke(ctx,t+.42,night,1736,9,56);
+    smoke(ctx,t+1.09,night,1766,52,84);
+    smoke(ctx,t+1.84,night,2668,348,58);
     fires(ctx,t,lamps);
     if(!reduced)breeze(ctx,t,night,fireflies);
     ctx.restore();
@@ -271,13 +271,13 @@ const streets=(()=>{
     [1477,166],[1478,145],[1504,119],[1502,100],[1528,97],
     [1530,125],[1497,157],[1491,184],[1474,205],[1441,225],
     [1395,264],[1374,290],[1373,345],[1391,361],
-    [1408,469],[1488,531],[1596,570],[1648,583],[1718,631],[1818,649],
-    [1863,632],[1938,583],[2006,513],
-    // The wooden quay ends at the boat. A separate apron south of it
-    // carries the lane onto the stone deck and the fishery forecourt.
-    [2012,554],[2048,570],[2093,577],[2093,616],[2052,617],[2017,633],[2012,653],[2023,677],
+    [1408,469],[1488,531],[1566,562],[1614,605],[1659,637],[1735,651],
+    [1813,623],[1879,578],[1896,531],[1912,470],[1946,451],[1977,469],[2012,497],
+    // The empty landing runs all the way to the workshop steps. Bend
+    // around the lamp post, then stop short of the reeds and water.
+    [2031,503],[2054,497],[2086,491],[2110,509],[2113,550],[2093,577],[2093,616],[2052,617],[2017,633],[2012,653],[2023,677],
     [2050,690],[2080,683.633],[2110,678.245],[2140,673.837],[2170,670.408],[2200,667.959],[2230,666.49],[2260,666],[2290,666.49],[2320,667.959],[2350,670.408],[2380,673.837],[2410,678.245],[2440,683.633],[2470,690],
-    [2501,696],[2550,705],[2610,703],[2688,711],[2774,705],[2830,698],
+    [2501,696],[2550,690],[2610,685],[2688,688],[2774,695],[2830,698],
     [2866,710],[2880,732],[2880,765],[2851,796],[2784,815],[2698,830],
     [2616,823],[2550,802],[2505,789],
     [2470,766],[2440,759.633],[2410,754.245],[2380,749.837],[2350,746.408],[2320,743.959],[2290,742.49],[2260,742],[2230,742.49],[2200,743.959],[2170,746.408],[2140,749.837],[2110,754.245],[2080,759.633],[2050,766],
@@ -4731,17 +4731,17 @@ const clamp=(x,l,h)=>max(l,min(x,h))
 const residents=Object.entries(npc)
 const points={news:[466,656,'back'],
   inn:[212,512,'back'],seeds:[487,659,'left'],trade:[1055,657,'back'],
-  forge:[2058,530,'back'],smith:[1928,654,'back'],camp:[1044,910,'right'],home:[852,359,'left'],river:[2040,615,'right']
+  forge:[1998,462,'back'],smith:[1928,654,'back'],camp:[1044,910,'right'],home:[852,359,'left'],river:[2040,615,'right']
 }
 const areas={
   inn:[[33,192],[217,135],[460,23],[618,47],[697,211],[738,418],[527,510],[400,554],[160,527],[53,409]],
-  smith:[[1763,528],[1782,476],[1920,410],[1938,407],[1940,438],[1987,450],[2020,537],[1964,580],[1902,618],[1796,606],[1757,568]],
-  forge:[[1532,314],[1568,130],[1679,127],[1730,70],[1788,19],[1837,46],[1894,83],[1960,200],[2042,276],[2040,397],[2089,453],[2089,508],[2033,534],[1957,500],[1726,474],[1522,458]],
+  smith:[[1759,531],[1784,480],[1883,435],[1887,400],[1935,381],[1939,409],[1951,410],[1989,451],[1976,492],[2020,518],[2023,554],[1914,612],[1804,609],[1758,571]],
+  forge:[[1532,314],[1568,130],[1679,127],[1730,70],[1788,19],[1837,46],[1894,83],[1960,200],[2042,244],[2040,395],[2080,437],[2086,476],[2046,504],[1953,511],[1906,467],[1726,474],[1522,458]],
   seeds:[[65,695],[154,622],[353,578],[478,651],[510,785],[265,865],[54,794]],
   trade:[[900,463],[900,413],[943,397],[966,417],[985,423],[1055,385],[1207,431],[1272,470],[1272,569],[1204,606],[1153,628],[1103,628],[959,581],[918,561],[892,564],[870,556],[869,539],[919,510],[919,469]],
   camp:[[955,784],[1065,684],[1479,589],[1565,678],[1565,864],[1280,923],[1047,898],[950,844]],
   home:[[777,239],[993,69],[1055,94],[942,319],[823,363]],
-  river:[[2026,465],[2094,455],[2161,498],[2158,552],[2100,556],[2033,548],[2019,518]]
+  river:[[2102,623],[2219,545],[2223,595],[2103,674]]
 }
 function inside(poly,x,y){
   let result=false
@@ -4751,7 +4751,7 @@ function inside(poly,x,y){
   }
   return result
 }
-const offsets={inn:[110,18],seeds:[166,298],trade:[610,301],camp:[548,382],home:[500,0],smith:[-62,12],forge:[-62,12]}
+const offsets={inn:[110,18],seeds:[166,298],trade:[610,301],camp:[548,382],home:[500,0],smith:[-140,22],forge:[-62,12]}
 for(const [id,[dx,dy]] of Object.entries(offsets)){
   for(const p of [...areas[id],points[id]]){p[0]+=dx;p[1]+=dy}
 }
@@ -4785,9 +4785,9 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
   const [board,people,woodland,smithy,merchants,quarter]=await Promise.all([
     load('plaza/plaza'),loadCast(path=>load(path.slice(0,-4))),
     load('estate/plains.webp',true).catch(()=>null),
-    load(new URL('smithy.webp?v=quay4',location.href).href,true),
+    load(new URL('smithy.webp?v=wharf5',location.href).href,true),
     load(new URL('vendors.png',location.href).href,true),
-    load(new URL('quarter.png?v=quay4',location.href).href,true)
+    load(new URL('quarter.png?v=wharf5',location.href).href,true)
   ])
   const original=plazaGround(board,woodland,smithy,quarter)
   const square=createSquare({scene,BS,people,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches})
@@ -5048,7 +5048,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
     square.afterLight(c,view,t,sky.lamps)
     if(!ui.hidden){
       const active=pending||hover||near
-      speech({x:1848,y:530,size:55},active==='smith')
+      speech({x:1770,y:540,size:55},active==='smith')
       for(const [id,p] of hosts)if(id!=='inn'&&!p.hidden)speech(p,id===active)
       if(showHero&&!square.speaking()&&player.y>80*heroScale+52)pin(player.x,player.y-80*heroScale-18,'#ffb831')
       if(hover==='river'&&!aim&&!panel.open)pin(points.river[0],points.river[1]-26,'#99ebbb')
