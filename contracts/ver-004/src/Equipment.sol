@@ -30,28 +30,35 @@ abstract contract Equipment is AssetRegistry, IEquipmentHooks {
     }
 
     function equip(Kind kind, uint256 id) external onlyPlayer nonReentrant {
-        Loadout storage current = equipped[msg.sender];
+        _equip(msg.sender, kind, id);
+    }
+
+    /// @dev Only the linked Genesis can opt a requested starter into an empty slot.
+    function equipStarter(address player, Kind kind, uint256 id) external nonReentrant {
+        if (msg.sender != address(admission)) revert InvalidHook();
+        Loadout storage current = equipped[player];
+        if (kind == Kind.Character ? current.hasCharacter : kind == Kind.House ? current.hasHouse : current.hasFarm) {
+            return;
+        }
+        _equip(player, kind, id);
+    }
+
+    function _equip(address player, Kind kind, uint256 id) private {
+        if (!admission.ownsSlot(player, uint8(kind), id)) revert MissingAsset();
+        Loadout storage current = equipped[player];
+        if (kind != Kind.Farm) _checkpoint(player);
         if (kind == Kind.Character) {
-            if (characters.ownerOf(id) != msg.sender) revert MissingAsset();
-            _checkpoint(msg.sender);
             current.hasCharacter = true;
             current.character = id;
+        } else if (kind == Kind.House) {
+            current.hasHouse = true;
+            current.house = id;
         } else {
-            if (
-                propertyInfo[kind][id].generation == 0
-                    || (kind == Kind.House ? houses : farms).balanceOf(msg.sender, id) == 0
-            ) revert MissingAsset();
-            if (kind == Kind.House) {
-                _checkpoint(msg.sender);
-                current.hasHouse = true;
-                current.house = id;
-            } else {
-                if ((!current.hasFarm || current.farm != id) && _inUse(msg.sender)) revert FarmInUse();
-                current.hasFarm = true;
-                current.farm = id;
-            }
+            if ((!current.hasFarm || current.farm != id) && _inUse(player)) revert FarmInUse();
+            current.hasFarm = true;
+            current.farm = id;
         }
-        emit SlotChanged(msg.sender, kind, true, id);
+        emit SlotChanged(player, kind, true, id);
     }
 
     function unequip(Kind kind) external onlyPlayer nonReentrant {

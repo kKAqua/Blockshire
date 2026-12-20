@@ -12,6 +12,7 @@ import {AttributeRegistry} from "./AttributeRegistry.sol";
 import {Traits, IGameEngine} from "./Traits.sol";
 
 interface IAdmission {
+    function ownsSlot(address player, uint8 kind, uint256 id) external view returns (bool);
     function seed() external view returns (Seed);
     function attributes() external view returns (AttributeRegistry);
     function engine() external view returns (IGameEngine);

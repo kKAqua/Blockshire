@@ -95,6 +95,9 @@ export function checkReleaseInterface(tag,modules,profile='sepolia') {
   requireMethod('OfficialStore','burnProduce','uint256,uint256,uint256,uint256')
   const runtime=modules.OfficialStore.deployedBytecode?.object
   if(runtime) checkStoreRuntime(runtime)
+  requireMethod('Genesis','drawGenesisBundle','uint8')
+  requireMethod('Genesis','bundled','uint256','bool')
+  requireMethod('Homestead','equipStarter','address,uint8,uint256')
   requireMethod('Genesis','activateAtGrant','address,uint256,uint256,uint256')
   requireMethod('TalentLogic','ratesForTags','address,uint8,uint64','uint256,uint256')
   requireMethod('Workshop','wellPeriod','address','uint32')

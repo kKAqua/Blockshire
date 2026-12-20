@@ -77,6 +77,8 @@ contract Genesis is Admission, Metadata {
 
     mapping(address => mapping(Category => uint256)) public requestOf;
     mapping(uint256 => Draw) public draws;
+    // Key by request, never by owner. Admin repeats must not inherit a starter's intent.
+    mapping(uint256 => bool) public bundled;
     uint256 public requestCount;
     uint256 public assigned;
     uint256[13] private characterQueue;
@@ -179,6 +181,27 @@ contract Genesis is Admission, Metadata {
         return _request(category);
     }
 
+    /// @notice Submit the exact reviewed subset in one transaction. Bits 0/1/2 = character/house/farm.
+    /// A stale selection reverts the entire transaction, including bookings and prepaid requests.
+    function drawGenesisBundle(uint8 mask) external nonReentrant {
+        if (mask == 0 || mask > 7 || address(homestead) == address(0)) revert Unavailable();
+        for (uint8 i; i < 3; ++i) {
+            if ((mask & (1 << i)) == 0) continue;
+            Category category = Category(i);
+            if (status(msg.sender, category) != State.Available) revert Unavailable();
+            uint256 id = _request(category);
+            bundled[id] = true;
+        }
+    }
+
+    /// @dev Homestead checks live balances after the recipient hook, including token ID zero.
+    function ownsSlot(address player, uint8 kind, uint256 id) external view returns (bool) {
+        if (kind == 0) return characters.ownerOf(id) == player;
+        if (kind > 2) return false;
+        (, uint32 gen,) = homestead.propertyInfo(AssetRegistry.Kind(kind), id);
+        return gen != 0 && (kind == 1 ? houses : farms).balanceOf(player, id) != 0;
+    }
+
     /// @notice Repeat a completed owner draw using the same finite player pool.
     /// @dev The first draw requires activation. Never replace an undelivered result.
     function requestAdminDraw(Category category) external onlyOwner nonReentrant returns (uint256 id) {
@@ -247,13 +270,15 @@ contract Genesis is Admission, Metadata {
         uint256 reserve = draw.category == Category.Character ? (queued - assigned) * 42_000 + 40_000 : 40_000;
         if (gasleft() > reserve + 140_000) {
             uint256 stipend = gasleft() - reserve - 8000;
-            if (stipend > 290_000) stipend = 290_000;
+            uint256 cap = bundled[id] ? 380_000 : 290_000;
+            if (stipend > cap) stipend = cap;
             try this.deliverAutomatic{gas: stipend}(draw.player, draw.category) {
                 return;
             } catch {}
         }
         emit DeliveryDeferred(id, draw.player);
     }
+    event StarterSkipped(uint256 indexed requestId, address indexed player);
     event DeliveryDeferred(uint256 indexed requestId, address indexed player);
 
     /// @dev A receiver rejection undoes only the isolated mint, never the recorded draw.
@@ -282,5 +307,16 @@ contract Genesis is Admission, Metadata {
             homestead.issueProperty(player, AssetRegistry.Kind(uint8(category)), draw.tokenId);
         }
         emit Claimed(id, player, draw.tokenId);
+        // Isolate optional first equip from minting, including late claim/owner delivery.
+        if (bundled[id]) {
+            uint256 left = gasleft();
+            if (left > 35_000) {
+                uint256 budget = left > 135_000 ? 115_000 : left - 20_000;
+                try homestead.equipStarter{gas: budget}(player, AssetRegistry.Kind(uint8(category)), draw.tokenId) {
+                    return;
+                } catch {}
+            }
+            emit StarterSkipped(id, player);
+        }
     }
 }

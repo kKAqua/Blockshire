@@ -5,7 +5,6 @@ import {AttributeRegistry} from "./AttributeRegistry.sol";
 import {GameEngine, EngineFactory} from "./GameEngine.sol";
 import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
 import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
-import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {Homestead} from "./Homestead.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
@@ -171,55 +170,8 @@ abstract contract Metadata is ITraitReader {
         }
     }
 
-    function _attribute(string memory key, string memory value) private pure returns (string memory) {
-        return string.concat('{"trait_type":"', key, '","value":"', value, '"}');
-    }
-
     function metadataURI(address collection, uint256 id) external view returns (string memory) {
         Traits.Data memory t = assetTraits(collection, id);
-        string memory base = baseURI[collection];
-        if (bytes(base).length != 0) {
-            if (t.category == Traits.Category.Character) return string.concat(base, id.toString(), ".json");
-            if (t.category == Traits.Category.Pet) {
-                // A pet ID is assigned at tame time. Every instance of a design in a generation
-                // shares its static description, never its ownership or equipment state.
-                return string.concat(base, uint256(t.generation).toString(), "/", t.typeId.toString(), ".json");
-            }
-            // Resolve the ERC-1155 {id} convention here, including the leading zeros.
-            bytes memory hexId = bytes(id.toHexString(32));
-            bytes memory filename = new bytes(64);
-            for (uint256 i; i < 64; ++i) {
-                filename[i] = hexId[i + 2];
-            }
-            return string.concat(base, string(filename), ".json");
-        }
-        (string memory category, string memory resources) =
-            engine.displayAttributes(t.category, t.waterCapacity, t.waterPerBlock, t.wellCostBps, t.usesPerFill);
-        string memory attrs = string.concat(
-            _attribute("Generation", t.generationLabel),
-            ',{"trait_type":"Generation ID","value":',
-            uint256(t.generation).toString(),
-            "}",
-            ",",
-            _attribute("Design ID", t.typeId.toString()),
-            ",",
-            _attribute("Category", category),
-            ",",
-            _attribute("Variant", t.variant.toString())
-        );
-        if (t.category == Traits.Category.Character) {
-            attrs = string.concat(attrs, ",", _attribute("Race", _registry().raceName(uint8(t.variant))));
-        }
-        if (t.climate != 0) {
-            string[4] memory climates = ["None", "Plains", "Coast", "Highlands"];
-            attrs = string.concat(attrs, ",", _attribute("Climate", climates[t.climate]));
-        }
-        attrs = string.concat(attrs, EngineFactory(engine.factory()).seedFactory().effectAttributes(t), resources);
-        string memory art = imageURI[collection][id];
-        string memory image = bytes(art).length == 0 ? "" : string.concat(',"image":"', art, '"');
-        bytes memory json = abi.encodePacked(
-            '{"name":"BlockShire ', category, " #", id.toString(), '"', image, ',"attributes":[', attrs, "]}"
-        );
-        return string.concat("data:application/json;base64,", Base64.encode(json));
+        return engine.renderURI(t, id, baseURI[collection], imageURI[collection][id]);
     }
 }

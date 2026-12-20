@@ -211,7 +211,8 @@ test('two full deployments, same wallet, old pending request, rewards and crop i
     await send(c.Genesis.activate(a[token],price,version))
     assert.equal(await c[token].balanceOf(a.Treasury),1000000n)
     assert.equal(await c.Seed.balanceOf(who),parseEther('1000'))
-    await send(c.Genesis.requestDraw(0))
+    if(tag==='ui-002')await send(c.Genesis.drawGenesisBundle(7))
+    else await send(c.Genesis.requestDraw(0))
     assert.equal(await c.RoundRandomness.vrfId(a.Genesis,1),1n)
     t.diagnostic(tag + ' ' + m.receipts.length + ' deployment tx, gas ' +
       m.receipts.reduce((sum,r) => sum + BigInt(r.gas), 0n))
@@ -227,7 +228,17 @@ test('two full deployments, same wallet, old pending request, rewards and crop i
   const b = await fresh('ui-002','MockUSDT')
   assert.notEqual(a.m.roundId,b.m.roundId)
   for (const key of Object.keys(a.m.addresses)) assert.notEqual(a.m.addresses[key],b.m.addresses[key])
+  for (let request=1;request<=3;request++){
+    assert.equal(await b.c.Genesis.bundled(request),true)
+    assert.equal(await b.c.RoundRandomness.vrfId(b.m.addresses.Genesis,request),BigInt(request))
+  }
+  await resolve(b.c,3,0,2)
   await resolve(b.c,1,12,0)
+  assert.equal(await b.c.Homestead.canPlay(who),false)
+  await resolve(b.c,2,95,1)
+  assert.equal(await b.c.Homestead.canPlay(who),true)
+  const starter=await b.c.Homestead.equipped(who)
+  assert.deepEqual([starter.character,starter.house,starter.farm],[12n,2n,0n])
   assert.equal(await b.c.GenesisCharacters.ownerOf(12),who)
   assert.equal((await a.c.RoundRandomness.requests(1)).state,1n)
   await resolve(a.c,1,0,0)
