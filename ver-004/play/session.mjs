@@ -1,22 +1,22 @@
-import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=78aec7aa97babb57'
-import {aggregate} from './rpc-aggregate.mjs?v=78aec7aa97babb57'
-import {playerAction} from './actions.mjs?v=glow3'
-import {BrowserProvider, Contract, getAddress, sha256} from '../ethers.min.js'
-import {verifyLive, network, check} from '../deploy-core.mjs?v=tv1'
-import {readOnboarding, startOperation, enabledPrice} from '../onboarding.mjs?v=78aec7aa97babb57'
-import {readBoard} from './board.mjs?v=78aec7aa97babb57'
-import {readFarmRules,readGearRules} from './balance.mjs?v=78aec7aa97babb57'
-import {validSpeed} from './clock.mjs?v=78aec7aa97babb57'
-import {readRanch} from './ranch.mjs?v=tv1'
-import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=78aec7aa97babb57'
+import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=f54536f4fc54a8e6'
+import {aggregate} from './rpc-aggregate.mjs?v=f54536f4fc54a8e6'
+import {validPlan,verifyTargets} from './actions.mjs?v=f54536f4fc54a8e6'
+import {BrowserProvider, Contract, getAddress, sha256, keccak256} from '../ops/ethers.min.js'
+import {verifyLive, network, check} from '../ops/deploy-core.mjs?v=f54536f4fc54a8e6'
+import {readOnboarding, startOperation, enabledPrice} from '../ops/onboarding.mjs?v=f54536f4fc54a8e6'
+import {readBoard} from './board.mjs?v=f54536f4fc54a8e6'
+import {readFarmRules,readGearRules} from './balance.mjs?v=f54536f4fc54a8e6'
+import {validSpeed} from './clock.mjs?v=f54536f4fc54a8e6'
+import {readRanch} from './ranch.mjs?v=f54536f4fc54a8e6'
+import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=f54536f4fc54a8e6'
 
 const chain = '0x14a34'
 const pins = {
   'manifest.json': 'practice',
-  'data.json': 'ccd8f567d02bc8e485130c78c3e99627214f01aaf6e5a20700e15a5839bcebec',
+  'data.json': '16cbc1c94afb31ed8ddc1e9f708675322f77c818e59a333e2f56b998c1b16f58',
 }
 async function load(name) {
-  const resp = await fetch(new URL('../'+name,import.meta.url), {mode:'same-origin',redirect:'error',cache:'no-cache'})
+  const resp = await fetch(new URL('../ops/'+name,import.meta.url), {mode:'same-origin',redirect:'error',cache:'no-cache'})
   if (!resp.ok) throw Error('Cannot load game data. Check your connection.')
   const bytes = new Uint8Array(await resp.arrayBuffer())
   check(sha256(bytes).slice(2)===pins[name],'The game files changed. Refresh the page to continue.')
@@ -71,16 +71,18 @@ async function verify(provider, m, c, abi, report) {
     TriggerRegistry:'controller',GameEngine:'attributes factory inventories',AttributeRegistry:'game talents controller inventory',
     RoundRandomness:'roundId roundFactory genesis wildlife i_vrfV2PlusWrapper maxFee',
     Homestead:'balanceRules epochBlock gameTick admission wildlife items currency characters houses farms shop attributes engine farmGoods talentLogic',
-    Seed:'issuer plan',Wildlife:'habitat home source reader workshop',Marketplace:'game pets items seed treasury characters houses farms farmGoods launchPolicy launchBoard',
+    Seed:'issuer plan FIXED_SUPPLY totalSupply',Wildlife:'habitat home source reader workshop',Marketplace:'game pets items seed treasury characters houses farms farmGoods launchPolicy launchBoard',
     Workshop:'home ranch',Farm:'tools issuer reader',Items:'tools issuer reader',Houses:'isFarm issuer reader',Farms:'isFarm issuer reader',
     GenesisCharacters:'issuer reader',MockUSDC:'symbol',MockUSDT:'symbol',
     Habitat:'wildlife registry',CharacterVault:'store',HouseVault:'store',FarmVault:'store',PetVault:'store',ItemVault:'store',
   }
-  const queries=[]
+  const uniqueQueries=new Map()
   function add(target,name,...args){
     const contract=c[target]
-    if(contract.interface.hasFunction(name))
-      queries.push({to:m.addresses[target],data:contract.interface.encodeFunctionData(name,args)})
+    if(contract.interface.hasFunction(name)){
+      const tx={to:m.addresses[target],data:contract.interface.encodeFunctionData(name,args)}
+      uniqueQueries.set(key(tx),tx)
+    }
   }
   for(const [target,names] of Object.entries(getters))for(const name of names.split(' '))add(target,name)
   add('AttributeRegistry','edition',9,1)
@@ -93,6 +95,7 @@ async function verify(provider, m, c, abi, report) {
     add(name,'supportsInterface',name==='Farm'||name==='Items'?'0xd9b67a26':'0x80ac58cd')
   // A wallet may disallow constructor simulations. In that case the very
   // same getters are fetched directly at the same height, never skipped.
+  const queries=[...uniqueQueries.values()]
   let grouping=true
   for(let i=0;i<queries.length;i+=36){
     const group=queries.slice(i,i+36)
@@ -108,12 +111,33 @@ async function verify(provider, m, c, abi, report) {
     group.forEach((tx,index)=>calls.set(key(tx),results[index]))
     report('Checking contracts… '+Math.floor(55*calls.size/queries.length)+'%')
   }
-  const addresses=Object.values(m.addresses)
+  const addresses=[...new Set(Object.values(m.addresses).map(address=>address.toLowerCase()))]
   await Promise.all(addresses.map(async addr=>{
     codes.set(addr.toLowerCase(),await provider.getCode(addr,blockTag))
     if(codes.size%4===0)report('Checking contracts… '+(55+Math.floor(40*codes.size/addresses.length))+'%')
   }))
   await verifyLive(pinned,'sepolia',m,abi)
+  // Earlier rounds do not have serialised livestock. For a lifecycle round
+  // the trading policy itself takes payment and receives the exact voucher.
+  const policy=c.RoundPolicy.interface
+  const store=c.OfficialStore.interface
+  if(store.hasFunction('animalQuote')||store.hasFunction('sellAnimalAt'))
+    check(policy.hasFunction('animalView')&&store.hasFunction('animalQuote(uint256)')&&
+      store.hasFunction('sellAnimalAt(uint256,uint256,uint256,uint64)'),
+      'The animal buyback interface is incomplete.')
+  if(policy.hasFunction('animalView')||policy.hasFunction('maxLifespan')||c.Homestead.interface.hasFunction('cropExpiresAt')){
+    const methods=['animalView','animalSale','animalCareTraits','serialAt','liveCount','maxLifespan','animalNFT',
+      'listAnimal','buyAnimal','cancelAnimal','disposeAnimal','restable','withdrawAnimal']
+    check(m.addresses.RoundPolicy===m.addresses.Marketplace&&m.codeHashes.RoundPolicy===m.codeHashes.Marketplace&&
+      methods.every(name=>policy.hasFunction(name))&&c.Homestead.interface.hasFunction('cropExpiresAt')&&
+      c.Farm.interface.hasFunction('safeTransferFrom(address,address,uint256,uint256,bytes)'),
+      'The animal market and farm contracts do not match this round.')
+  }
+  check(c.Seed.interface.hasFunction('FIXED_SUPPLY')&&c.Seed.interface.hasFunction('availableReserve'),
+    'This game requires the fixed-supply SEED deployment.')
+  const fixed=160000n*10n**18n
+  const [cap,supply]=await Promise.all([c.Seed.FIXED_SUPPLY({blockTag}),c.Seed.totalSupply({blockTag})])
+  check(cap===fixed&&supply===fixed,'The published SEED supply could not be confirmed.')
   const creation=m.receipts.find(r=>r.action==='Genesis')
   const receipt=await provider.getTransactionReceipt(creation.hash)
   check(receipt?.status===1 && receipt.contractAddress===m.addresses.Genesis && receipt.blockHash===creation.blockHash,
@@ -126,6 +150,7 @@ export async function loadState(c,a,account,provider,rows) {
     c.Genesis.active(account,at),c.Homestead.canPlay(account,at),c.Seed.balanceOf(account,at),c.RoundPolicy.paused(2,at)])
   if(!playing) {
     const journey=await readOnboarding(c,a,account,at,active)
+    if(!active)journey.unfunded=(await c.Seed.availableReserve(at))<journey.grant
     return {account,active,playing,balance,mint,journey,blockTag:at.blockTag}
   }
   const state=await readBoard(c,a,account,provider,readOnboarding)
@@ -193,9 +218,15 @@ export async function connect(wallet, assets, report, changed) {
       'The account or network changed. Reconnect your wallet.')
   }
   const pending=()=>pendingBatch(account) || (lastTx(account)?{hash:lastTx(account)}:null)
-  async function receipt(hash) {
+  async function receipt(hash,expected) {
     const receipt=await provider.waitForTransaction(hash,1,120000)
     check(receipt,'Check the pending transaction in your wallet.')
+    if(expected){
+      const mined=await provider.getTransaction(hash)
+      check(mined?.hash===hash && receipt.hash===hash && mined.blockHash===receipt.blockHash &&
+        mined.from===account && mined.chainId===84532n && mined.to===expected.to && mined.data===expected.data &&
+        mined.value===0n,'Wallet activity differs from the reviewed transaction. Check your wallet.')
+    }
     rememberTx(account,null)
     check(receipt.status===1,'Transaction failed. Refresh before retrying.')
   }
@@ -209,14 +240,23 @@ export async function connect(wallet, assets, report, changed) {
   async function execute(steps,mode,onStatus) {
     await identity()
     check(!pending(),'Check your previous wallet request before continuing.')
-    check(steps.length>0,'No actions to send.')
+    check(validPlan(a,steps,account),'Unknown action or approval. Check the amount and recipient.')
+    check(mode==='unsupported'||mode==='supported','Separate confirmations are required.')
+    const activation=steps.find(s=>s.method==='activateAtGrant')
+    if(activation)check(await c.Seed.availableReserve()>=activation.args[3],'Starter funds are temporarily unavailable.')
     const calls=await Promise.all(steps.map(async({target,method,args})=>{
-      check(Object.hasOwn(c,target) && playerAction(a,{target,method,args},account),'Unknown game action.')
+      check(Object.hasOwn(c,target),'Unknown game action.')
       const tx=await c[target][method].populateTransaction(...args)
       check(tx.to===a[target] && !tx.value,'Invalid transaction.')
       return {to:tx.to,data:tx.data}
     }))
-    if(mode!=='unsupported' && calls.length>1) {
+    if(mode==='supported' && calls.length>1) {
+      // Later batch calls can require state created by an earlier one.
+      // The wallet simulates the atomic batch. Check the first call here.
+      const {target,method,args}=steps[0]
+      await c[target][method].staticCall(...args,{from:account})
+      await verifyTargets(a,m,steps,provider,keccak256)
+      await identity()
       return sendBatch(wallet,account,calls,{onStatus,expectedCapability:mode})
     }
     for(const [i,call] of calls.entries()){
@@ -226,6 +266,8 @@ export async function connect(wallet, assets, report, changed) {
       onStatus('Checking action '+(i+1)+' of '+steps.length+'…')
       const result=await c[target][method].staticCall(...args,options)
       if(relay)check(result===true,'The result is not ready yet.')
+      // Verify approval recipients as well as the asset contract itself.
+      await verifyTargets(a,m,steps.slice(i),provider,keccak256)
       await identity()
       onStatus('Confirm action '+(i+1)+' of '+steps.length+' in your wallet.')
       const tx={from:account,chainId:chain,...call}
@@ -234,7 +276,7 @@ export async function connect(wallet, assets, report, changed) {
       check(/^0x[0-9a-f]{64}$/i.test(hash),'Check your wallet activity before continuing.')
       rememberTx(account,hash)
       onStatus('Waiting for confirmation '+(i+1)+' of '+steps.length+'…')
-      await receipt(hash)
+      await receipt(hash,call)
     }
   }
   async function reload(){
@@ -252,10 +294,11 @@ export async function connect(wallet, assets, report, changed) {
     opening=false
     for(const e of events)wallet.on?.(e,changed)
     async function discoverWish(at){
-      const {bindWish}=await import('./plaza-wish.mjs?v=glow3')
+      const {bindWish}=await import('./plaza-wish.mjs?v=f54536f4fc54a8e6')
       await identity()
       await bindWish({a,c,provider},Contract,at)
     }
-    return {c,a,account,provider,state,mode,identity,close,pending,resume,reload,execute,discoverWish}
+    // 'ready' requires a wallet upgrade. Never propose changing account type.
+    return {c,a,account,provider,state,mode:mode==='supported'?mode:'unsupported',identity,close,pending,resume,reload,execute,discoverWish}
   }catch(e){close();throw e}
 }

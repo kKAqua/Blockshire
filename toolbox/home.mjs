@@ -18,14 +18,15 @@ function render(){
   const editor=bs.read('editor')
   const items=bs.activity().slice(0,5).map(({topic,key,at})=>{
     const a=bs.get(key)
-    const name={final:'NFT Studio',draft:'Studio 草稿',editor:'Editor',admin:'Dashboard'}[topic]
+    const name={operating:'Dashboard',final:'NFT Studio',draft:'Studio 草稿',editor:'Editor',admin:'Dashboard'}[topic]
     const summary={
+      operating:'Ver. 004 · 已同步 11 种动物和 16 种作物的参数',
       final: a?.name+' · '+groups[a?.collection]+' #'+a?.id+' · 已定稿 v'+a?.revision,
       draft: (bs.read('draft',key)?.name||a?.name)+' · 已保存草稿',
       admin: (key==='ver-004-rc4'?'Ver. 004':'旧版')+' 运营配置 · '+Object.keys(bs.read('admin',key)?.assets||{}).length+' 款资产',
       editor: (editor?.currentName||typeof editor?.project==='string'&&editor.project||'场景项目')+' · '+(editor?.sceneCount??'—')+' 个场景'
     }[topic]
-    const row=assetLink(topic==='final'?'assets':topic==='draft'?'studio':topic,key,'','update')
+    const row=assetLink(topic==='operating'?'admin':topic==='final'?'assets':topic==='draft'?'studio':topic,key,'','update')
     row.append(node('b',name),node('span',summary),node('time',new Date(at).toLocaleString('zh-CN',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})))
     return row
   })

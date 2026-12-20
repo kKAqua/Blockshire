@@ -86,7 +86,37 @@
   const current = key => houseView(getRow('final', key)?.value.at(-1) ?? assets.get(key))
   const history = key => [...(getRow('final',key)?.value || [])].reverse().concat(assets.has(key)?[assets.get(key)]:[]).map(houseView)
   // Keep legacy deployments isolated. Only current consumers see the RC4 projection.
+  // An operating preview is separate from both a signed round and a Genesis draft.
+  const breedPrices=[45,165,105,95,55,125,145,185,155,200,240]
+  const farmKeys=[...Array.from({length:16},(_,i)=>3000+i),...breedPrices.map((_,i)=>5000+i)]
+  const operatingDefaults=()=>({
+    schema:1,release,savedAt:0,
+    lifespans:Object.fromEntries(farmKeys.map(id=>[id,id<5000?864000:6048000])),
+    animalCare:breedPrices.map(()=>[9000,18000,540000,1296000,48]),
+    animalTerms:breedPrices.map(()=>({rates:[5000,3500,2000,500],units:12,budget:600})),
+    animalCategoryBudget:3000,voucherPrices:[...breedPrices],ranchPrices:[...breedPrices],feederPrice:120
+  })
+  const positive=(v,min=1,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=min&&v<=max
+  const shape=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k))
+  const list=(o,n)=>Array.isArray(o)&&o.length===n&&Object.keys(o).length===n&&Array.from(o).every(v=>v!=null)
+  function validOperating(v){
+    if(!shape(v,Object.keys(operatingDefaults()))||v.schema!==1||v.release!==release||
+      !positive(v.savedAt,1,8640000000000000)||!positive(v.feederPrice,1,65535)||!positive(v.animalCategoryBudget,0)||
+      !shape(v.lifespans,farmKeys)||!farmKeys.every(id=>positive(v.lifespans[id],1,31536000)))return false
+    if(!['animalCare','animalTerms','ranchPrices','voucherPrices'].every(k=>list(v[k],11)))return false
+    return breedPrices.every((_,i)=>{
+      const c=v.animalCare[i],t=v.animalTerms[i]
+      return positive(v.ranchPrices[i],5,65535)&&positive(v.voucherPrices[i])&&
+        list(c,5)&&positive(c[4],1,144)&&c.slice(0,4).every((n,j)=>positive(n,1,31536000)&&(!j||n>c[j-1]))&&
+        shape(t,['rates','units','budget'])&&positive(t.units,0,65535)&&positive(t.budget,0,4294967295)&&
+        list(t.rates,4)&&t.rates.every((n,j)=>positive(n,0,10000)&&(!j||n<t.rates[j-1]))
+    })
+  }
   const read = (topic,key) => {
+    if(topic==='operating'){
+      const value=getRow(topic,key)?.value
+      return !legacy&&key===release&&validOperating(value)?value:null
+    }
     if (topic==='admin'&&!key&&!legacy) {
       const current=getRow('admin',release)?.value
       if(current?.schema===1 && current.assets) return current
@@ -112,7 +142,7 @@
   let selected = new URL(location.href).searchParams.get('asset')
   if (!assets.has(selected)) selected = ''
   let db,channel,renderBar = () => {}, unavailable = false
-  const badge = {final:'NFT Studio', draft:'Studio 草稿', admin:'Dashboard', editor:'Editor'}
+  const badge = {operating:'Dashboard · 农牧参数',final:'NFT Studio', draft:'Studio 草稿', admin:'Dashboard', editor:'Editor'}
   function announce(row,remote){
     const {key,topic,at,seq} = row
     renderBar()
@@ -243,6 +273,12 @@
     list:()=>clone([...assets.keys()].map(current)),
     get:key=>clone(current(key)),seed:key=>clone(assets.get(key)),history:key=>clone(history(key)),
     read:(topic,key)=>clone(read(topic,key)),version:(topic,key)=>getRow(topic,key)?.seq||0,
+    operatingDefaults,
+    saveOperating(value,expected){
+      if(legacy||tool!=='admin'||script.dataset.round!==release||!positive(expected,0)||!validOperating(value))
+        throw Error('请在 Ver. 004 Dashboard 核对农牧数据并重新同步')
+      return write('operating',release,clone(value),expected)
+    },
     savePlan(value,expected){
       if(tool!=='admin'||script.dataset.round!==release||value?.schema!==1||!value.assets)
         throw Error('请从当前版本的管理台保存部署草稿')

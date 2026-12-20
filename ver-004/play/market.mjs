@@ -1,4 +1,6 @@
-import {materials,readRecipes} from './balance.mjs?v=78aec7aa97babb57'
+import {animalPage,planAnimal,supportsAnimals,availableSpots,lifetime,
+  supportsAnimalBuyback,animalBuybackQuote,planAnimalBuyback} from './livestock.mjs?v=f54536f4fc54a8e6'
+import {materials,readRecipes} from './balance.mjs?v=f54536f4fc54a8e6'
 // Player orders use actual token IDs. A pet's species or a character's design
 // selects its artwork only, never the token transferred by a transaction.
 const categories = ['Character','House','Farm','Pet','Seed','Crop','Livestock','Product',
@@ -22,11 +24,23 @@ const uint = (value,bits=256,allowZero=false) => {
 const units = n => uint(n,128)
 const token = id => uint(id,256,true)
 const coin = 10n**18n
+const whole=n=>typeof n==='bigint' && n>0n && n%coin===0n
 export function parsePrice(input) {
   const v = String(input).trim()
-  check(/^(0|[1-9]\d{0,20})(?:\.\d{1,18})?$/.test(v),'Enter a SEED price with up to 18 decimal places.')
-  const [whole,part=''] = v.split('.')
-  return units(BigInt(whole)*coin + BigInt(part.padEnd(18,'0')))
+  check(/^[1-9]\d{0,20}$/.test(v),'Enter a positive whole SEED price.')
+  return units(BigInt(v)*coin)
+}
+function commission(gross,bps) {
+  check(whole(gross) && typeof bps==='bigint' && bps>0n && bps<10000n,'Invalid marketplace fee.')
+  return (gross/coin*bps+9999n)/10000n*coin
+}
+// Each fill pays one rounded fee. Show both ends, not an unconditional payout.
+function proceedsText(qty,cost,bps) {
+  const worst=commission(cost,bps)*qty, gross=qty*cost
+  check(worst<gross,'Minimum unit price at this fee is '+price((19999n-bps)/(10000n-bps)*coin)+'.')
+  const fee=commission(gross,bps)
+  return 'Receive '+price(gross-fee)+' after the '+Number(bps)/100+'% fee in one sale. The treasury receives '+price(fee)+
+    '. Fees round up per purchase.'+(worst>fee?' If sold one by one, you receive '+price(gross-worst)+' in total.':'')
 }
 function price(n) {
   const digits = (n % coin).toString().padStart(18,'0').replace(/0+$/,'')
@@ -42,7 +56,7 @@ function item(ctx,key,id,traits) {
   const design = traits?.typeId ?? id
   const row = (unique(key) && !traits) || (traits && traits.generation !== 1n) ? null :
     ctx.rows.find(r => r.collection === key && String(r.id) === String(design))
-  const name = row?.name || key
+  const name = (row?.name || key)+(key==='Farm'&&id>=5000n&&id<=5010n&&supportsAnimals(ctx.c)?' voucher':'')
   return {key,id,image:row?.image,name:unique(key) || !row ? name+' #'+id : name}
 }
 async function held({account,c},key,id) {
@@ -53,7 +67,7 @@ async function player({c,account},service) {
   check(active,'Activate your account first.')
 }
 async function payment({c,a,account},operator,total) {
-  check(operators.includes(operator))
+  check(operators.includes(operator) && whole(total))
   const [balance,allowance] = await Promise.all([c.Seed.balanceOf(account),c.Seed.allowance(account,a[operator])])
   check(balance >= total,'You need '+price(total)+' to buy this.')
   return allowance < total ? [step('Seed','approve',a[operator],total)] : []
@@ -98,13 +112,15 @@ export async function listPlan(ctx,key,tokenId,count,asking,duration) {
   if (prior) check(![1n,6n].includes(await m.status(prior)),'Cancel listing #'+prior+' before relisting.')
   const {steps,warning} = await transfer(ctx,key,id,'Marketplace')
   const expiry = uint(BigInt(block)+blocks,64)
-  check(fee>0n&&fee<=10000n,'Invalid marketplace fee.')
-  check(cost*fee>=10000n,'Minimum unit price at this fee is '+price((9999n+fee)/fee)+'.')
+  const summary=proceedsText(qty,cost,fee)
   steps.push(step('Marketplace','listAtFee',a[key],id,qty,cost,expiry,fee))
-  const gross = cost*qty
   return {title:'List '+item(ctx,key,id,traits).name,
-    summary:qty+' × '+price(cost)+'. Receive '+price(gross-gross*fee/10000n)+' if fully sold after the '+Number(fee)/100+'% fee. The treasury receives '+price(gross*fee/10000n)+'. Expires at block '+expiry+'.'+warning,steps,
-    validate:async()=>check(await m.FEE_BPS()===fee,'Listing fee changed. Review the new quote.')}
+    summary:qty+' × '+price(cost)+'. '+summary+' Expires at block '+expiry+'.'+warning,steps,
+    validate:async()=>{
+      check(await m.FEE_BPS()===fee,'Listing fee changed. Review the new quote.')
+      check(await held(ctx,key,id)>=qty && await m.latest(account,a[key],id)===prior && BigInt(await provider.getBlockNumber())<expiry)
+      check((await transfer(ctx,key,id,'Marketplace')).steps.length===steps.length-1,'Permissions changed. Review the trade again.')
+    }}
 }
 
 export async function orderPlan(ctx,orderId,shown,count,action) {
@@ -120,14 +136,18 @@ export async function orderPlan(ctx,orderId,shown,count,action) {
   }
   const qty = units(count)
   check(action==='buy' && status===1n && !eq(account,order.seller) && qty<=order.remaining && (!unique(key) || qty===1n))
-  const [[paid,fee,proceeds],traits] = await Promise.all([
-    c.Marketplace.quote(id,qty),c.Genesis.assetTraits(order.asset,order.tokenId),player(ctx,3)
+  const [[paid,fee,proceeds],traits,bps] = await Promise.all([
+    c.Marketplace.quote(id,qty),c.Genesis.assetTraits(order.asset,order.tokenId),c.Marketplace.orderFeeBps(id),player(ctx,3)
   ])
-  check(paid===order.unitPrice*qty && fee>0n && paid===fee+proceeds)
+  check(whole(order.unitPrice) && paid===order.unitPrice*qty && fee===commission(paid,bps) && whole(proceeds) && paid===fee+proceeds)
   const steps = await payment(ctx,'Marketplace',paid)
   steps.push(step('Marketplace','buy',id,qty,paid,account))
-  return {title:'Buy '+item(ctx,key,order.tokenId,traits).name,
-    summary:qty+' × '+price(order.unitPrice)+' from listing #'+id+'. Total '+price(paid)+'. Seller receives '+price(proceeds)+'. Treasury receives '+price(fee)+'.',steps}
+  const summary=qty+' × '+price(order.unitPrice)+' from listing #'+id+'. Total '+price(paid)+'. Seller receives '+price(proceeds)+'. Treasury receives '+price(fee)+'.'
+  return {title:'Buy '+item(ctx,key,order.tokenId,traits).name,summary,steps,
+    validate:async()=>{
+      const next=await orderPlan(ctx,id,order,qty,'buy')
+      check(next.steps.length===steps.length && next.summary===summary)
+    }}
 }
 
 const has = (mask,index) => (BigInt(mask) & (1n << BigInt(index))) !== 0n
@@ -138,16 +158,18 @@ function serves(npc,category,action) {
 export async function shopQuote(ctx,npcId,key,tokenId) {
   const {c,a} = ctx, id = token(tokenId), npc = uint(npcId)
   check(collections.includes(key) && a[key])
+  check(!(supportsAnimalBuyback(c)&&key==='Farm'&&id>=5000n&&id<=5010n),
+    'Redeem this voucher at the ranch. Only individual animals can be sold to this merchant.')
   const asset = a[key], market = c.OfficialStore
   const [vendor,traits,[hash,category,terms],[inventory,listed,stockKey],owned] = await Promise.all([
     c.NpcBoard.npcs(npc),c.Genesis.assetTraits(asset,id),market.quote(asset,id),market.stock(asset,id),held(ctx,key,id)
   ])
-  check(hash===stockKey && category===traits.category && terms.sale>0n && terms.buyback>0n && terms.buyback<=terms.sale)
+  check(hash===stockKey && category===traits.category && whole(terms.sale) && whole(terms.buyback) && terms.buyback<=terms.sale)
   const canBuy = serves(vendor,category,0), canSell = serves(vendor,category,1)
   let capacity = 0n
   if (canSell && terms.enabled) {
     const [[limits,budget,used,spent,categorySpent],reserve] = await Promise.all([
-      market.pricing(category,traits.generation,traits.typeId), c.Seed.balanceOf(a.BuybackTreasury)
+      market.pricing(category,traits.generation,traits.typeId), c.Seed.availableReserve()
     ])
     check(limits.version===terms.version && limits.buyback===terms.buyback)
     const left = min(terms.dailyUnits-used,(terms.dailyBudget-spent)/terms.buyback,
@@ -221,12 +243,12 @@ function button(parent,text,run,disabled=false) {
   node.onclick = run
   return node
 }
-function field(parent,label,value,decimal=false) {
+function field(parent,label,value,wide=false) {
   const node = el(el(parent,'label',label+' '),'input')
-  node.inputMode = decimal?'decimal':'numeric'
+  node.inputMode = 'numeric'
   node.value = value
   node.maxLength = 78
-  node.style.width = decimal?'10em':'6em'
+  node.style.width = wide?'10em':'6em'
   return node
 }
 function select(parent,label,values) {
@@ -282,12 +304,8 @@ async function listForm(parent,ui,key,id) {
     const net = note(parent,'')
     const update = () => {
       try {
-        const cost=parsePrice(asking.value)
-        if(fee<=0n){net.textContent='Listing fee unavailable.';return}
-        if(cost*fee<10000n){net.textContent='Minimum unit price at this fee is '+price((9999n+fee)/fee)+'.';return}
-        const gross = units(qty.value)*cost
-        net.textContent = 'Receive '+price(gross-gross*fee/10000n)+' after the '+Number(fee)/100+'% fee if fully sold. The treasury receives '+price(gross*fee/10000n)+'.'
-      } catch { net.textContent = 'Enter a quantity and price to see your proceeds.' }
+        net.textContent = proceedsText(units(qty.value),parsePrice(asking.value),fee)
+      } catch (error) { net.textContent = error.message }
     }
     qty.oninput = asking.oninput = update
     update()
@@ -340,8 +358,9 @@ function inBag(state,key,id) {
 async function picker(parent,ui,npc) {
   const {ctx} = ui, {state,rows} = ctx
   const options = rows.filter(r => collections.includes(r.collection) && !unique(r.collection) &&
+    !(npc&&supportsAnimalBuyback(ctx.c)&&r.collection==='Farm'&&Number(r.id)>=5000&&Number(r.id)<=5010)&&
     (!npc || has(npc.categories,categories.indexOf(r.category))))
-    .map(r=>[r.collection,BigInt(r.id),r.category+' · '+r.name])
+    .map(r=>[r.collection,BigInt(r.id),r.category+' · '+r.name+(r.category==='Livestock'&&supportsAnimals(ctx.c)?' voucher':'')])
   for (const [key,category] of [['GenesisCharacters',0],['Wildlife',3]]) {
     if (npc && !has(npc.categories,category)) continue
     const ids = category ? (state.ranch?.pets || []).map(p=>p.id) : state.journey?.draws?.[0]?.held || []
@@ -461,6 +480,133 @@ async function workshop(parent,ui,npc) {
   }
 }
 
+async function livestock(parent,ui,tab,end,focus,npc){
+  const {ctx}=ui, buyback=tab==='buyback',mine=tab==='mine'||buyback
+  const {animals,frame,count,first,last}=await animalPage(ctx,mine,end,focus)
+  const bps=tab==='mine'?await ctx.c.Marketplace.FEE_BPS(frame.at):0n
+  if(buyback){
+    note(parent,'Sell a living animal from a pen or your bag. The shop retires it permanently. Unused adoption vouchers stay in your bag.')
+    note(parent,'Offers use remaining lifespan and care history. Collecting produce while healthy can improve the grade by one step. Prices round down to whole SEED.')
+    for(let i=0;i<animals.length;i+=4)await Promise.all(animals.slice(i,i+4).map(async x=>{
+      x.quote=await animalBuybackQuote(ctx.c,x,frame.at)
+    }))
+  }
+  const nav=row(parent)
+  if(focus!=null)button(nav,mine?'All my animals':'All animal listings',()=>ui.view(tab))
+  else if(count){
+    note(nav,'Animals #'+first+'–'+last+' of '+count)
+    button(nav,'Newer',()=>ui.view(tab,last+8n),last===count)
+    button(nav,'Older',()=>ui.view(tab,first-1n),first===1n)
+    if(count>8n){
+      const serial=field(nav,'Animal #','')
+      const find=button(nav,'Find',()=>ui.view(tab,undefined,BigInt(serial.value)),true)
+      serial.oninput=()=>{find.disabled=!/^[1-9]\d{0,77}$/.test(serial.value)||BigInt(serial.value)>count}
+    }
+  }
+  if(!buyback)note(parent,'Age and hunger carry over when sold. An animal in a bag cannot eat or drink. A dead animal is destroyed at purchase.')
+  if(!animals.length)return note(parent,count?'No matching animals on this page.':'Adopt at the ranch to start raising animals.')
+  const grid=el(parent,'div',null,'grid')
+  const clocks=[]
+  for(const x of animals){
+    const card=tile(grid),own=eq(x.owner,ctx.account)
+    const {listing:o}=x, asset=item(ctx,'Farm',BigInt(5000+x.breed))
+    product(card,{...asset,name:asset.name.replace(/ voucher$/,'')+' #'+x.id})
+    note(card,(own?'Yours':x.owner.slice(0,6)+'…'+x.owner.slice(-4))+' · '+
+      (x.inBag?'Bag':'Pen '+(x.slot+1)+' · spot '+(x.position+1)))
+    const stage=['Healthy','Hungry','Production paused','Critical','Dead'][x.stage]
+    el(card,'strong',stage+(x.dead?' · Disposal '+price(x.fee):''),x.stage>=3?'warn':'')
+    const age=note(card,'')
+    const schedule=x.care
+    const hunger=schedule&&!x.dead?note(card,''):null
+    if(schedule){
+      const traits=el(card,'details',null,'ranch-notes')
+      const time=ticks=>lifetime(ticks,frame.speed)
+      const food=item(ctx,'Farm',4000n+schedule.food)
+      el(traits,'summary','Care & production traits')
+      note(traits,'Each meal · '+schedule.amount+' × '+food.name+' · Production cycle '+time(schedule.period))
+      note(traits,'Water use in pen · '+schedule.water+' units per tick, '+(900n*schedule.water)+
+        ' per game day ('+time(900n)+'). Check the trough in the pen.')
+      note(traits,'Time since a meal · Hungry after '+time(schedule.hungry)+', production stops after '+time(schedule.stop)+
+        ', critical after '+time(schedule.critical)+', starvation after '+time(schedule.starve)+'.')
+      note(traits,'A stocked feeder offers meals at hunger during production, or at critical health while idle.')
+      note(traits,'Adopted at tick '+x.born+' · Maximum age at tick '+x.expiresAt+'.'+
+        (x.dead?'':' Moving into a pen applies its care schedule. Age and last meal carry over.'))
+    }
+    const busy=!x.dead&&!!x.ready
+    if(busy&&!buyback)note(card,'Can be listed now. Collect the current cycle before sale or withdrawal.')
+    else if(!x.dead&&!hunger)note(card,'Hunger can shorten this lifespan.')
+    const controls=row(card)
+    const act=(kind,params)=>()=>ui.submit(()=>planAnimal(ctx,x,kind,params))
+    if(buyback){
+      const q=x.quote
+      if(!x.dead)el(card,'strong','Buyback grade · '+q.condition)
+      if(q.message){
+        el(card,'p',q.message,'warn')
+        if(o.open)button(controls,'Cancel listing',act('cancel'))
+        else if(x.dead)button(controls,'Manage animal',()=>ctx.open('market',{animalTab:'mine',animalSerial:x.id}))
+      }else{
+        note(card,'Offer · '+price(q.amount)+' · Block '+frame.height)
+        button(card,'Sell & retire · '+price(q.amount),()=>ui.submit(()=>planAnimalBuyback(ctx,BigInt(npc.id),x,q)))
+      }
+    }else if(o.open){
+      el(card,'strong','Price · '+price(o.price))
+      note(card,'Until block '+o.expiry+' · '+Number(o.bps)/100+'% fee')
+      if(own)button(controls,'Cancel listing',act('cancel'))
+      else if(!busy){
+        const total=o.price+x.fee
+        if(x.dead)el(card,'p','Includes no usable animal. Disposal adds '+price(x.fee)+'.','warn')
+        button(card,(x.dead?'Buy & destroy · ':'Buy · ')+price(total),act('buy'),total>ctx.state.balance)
+      }
+    }else if(own){
+      const line=row(card)
+      const ask=field(line,'SEED','')
+      const duration=select(line,'Duration',[[1800,'~1 hour'],[43200,'~1 day'],[302400,'~7 days']])
+      const estimate=note(card,'')
+      const send=button(card,'List animal',()=>ui.submit(()=>planAnimal(ctx,x,'list',
+        {price:parsePrice(ask.value),bps,duration:BigInt(duration.value)})),true)
+      ask.oninput=()=>{
+        try{
+          const value=parsePrice(ask.value)
+          check(value<=160000n*coin,'Price exceeds the SEED supply.')
+          estimate.textContent=proceedsText(1n,value,bps)
+          send.disabled=false
+        }catch(error){estimate.textContent=error.message;send.disabled=true}
+      }
+    }
+    if(own&&!x.dead&&!x.inBag)button(controls,'Visit pen',()=>ctx.open('pen',{pen:x.slot}))
+    if(own&&!o.open&&!buyback){
+      if(x.dead)button(controls,'Dispose · '+price(x.fee),act('dispose'),ctx.state.balance<x.fee)
+      else if(!x.inBag){
+        if(!busy)button(controls,'Move to bag',act('withdraw'))
+      }else{
+        const places=availableSpots(ctx,x)
+        if(places.length){
+          const pick=select(controls,'Return to',places.map(([s,p],i)=>[i,'Pen '+(s+1)+' · spot '+(p+1)]))
+          button(controls,'Move into pen',()=>{
+            const [slot,position]=places[Number(pick.value)]
+            return act('restable',{slot,position})()
+          })
+        }else note(card,'Open a suitable spot in your ranch first.')
+      }
+    }
+    clocks.push(({tick,blockTag})=>{
+      const expired=o.open&&BigInt(blockTag)>=o.expiry
+      const remaining=x.expiresAt>tick?x.expiresAt-tick:0n
+      age.textContent='Max lifespan · '+lifetime(x.expiresAt-x.born,frame.speed)+
+        (x.dead?'':' · '+lifetime(remaining,frame.speed)+' left')+' · Last fed at tick '+x.lastFed
+      if(hunger){
+        const left=x.lastFed+schedule.starve-tick
+        hunger.textContent=(left>0n?'Starvation in '+lifetime(left,frame.speed)+' without food.':'Refresh to check feeding status.')+
+          (x.inBag?' No meals in a bag.':' A feeder can extend this time.')
+      }
+      if(expired||!x.dead&&!remaining)age.textContent+=' · Refresh to check status.'
+    })
+  }
+  const update=frame=>clocks.forEach(fn=>fn(frame))
+  update({tick:frame.tick,blockTag:frame.height})
+  ctx.onClock?.(update)
+}
+
 export async function renderMarket(host,ctx) {
   const {state,section,detail} = ctx
   host.replaceChildren()
@@ -502,16 +648,35 @@ export async function renderMarket(host,ctx) {
     const plan = await build()
     if (host.contains(status) && host.isConnected!==false) await ctx.send(plan)
   })
-  ui.view = (name,end)=>ui.run(async()=>{
+  const live=!npc&&supportsAnimals(ctx.c)
+  const buyback=npc&&section==='store'&&serves(npc,6,1)&&supportsAnimalBuyback(ctx.c)
+  const animalTab=name=>live?['animals','mine'].includes(name):buyback&&name==='buyback'
+  ui.view = (name,end,focus)=>ui.run(async()=>{
+    ctx.onClock?.(null)
+    if((live||buyback)&&detail){
+      detail.animalTab=animalTab(name)?name:null
+      detail.animalEnd=end
+      detail.animalSerial=focus
+    }
     content.replaceChildren()
+    if(animalTab(name))return livestock(content,ui,name,end,focus,npc)
     if (name==='orders') return orders(content,ui,end)
     if (name==='craft') return workshop(content,ui,npc)
     return picker(tile(content),ui,npc)
   },'Loading goods…')
-  if (!npc) {
+  if(buyback){
+    button(nav,'Shop goods',()=>ui.view('store'))
+    button(nav,'Sell animals',()=>ui.view('buyback'))
+  }else if (!npc) {
     button(nav,'Listings',()=>ui.view('orders'))
     button(nav,'Sell',()=>ui.view('sell'))
+    if(live){
+      button(nav,'Animal listings',()=>ui.view('animals'))
+      button(nav,'My animals',()=>ui.view('mine'))
+    }
   }
   button(nav,'Refresh',()=>ui.run(()=>ctx.refresh()))
-  await ui.view(npc?section:'orders')
+  if(animalTab(detail?.animalTab))await ui.view(detail.animalTab,detail.animalEnd,detail.animalSerial)
+  else if(buyback&&BigInt(npc.categories)===64n)await ui.view('buyback')
+  else await ui.view(npc?section:'orders')
 }

@@ -1,8 +1,8 @@
-import {readGarden} from '../garden.mjs?v=78aec7aa97babb57'
-import {check} from '../deploy-core.mjs?v=78aec7aa97babb57'
+import {readGarden} from '../ops/garden.mjs?v=f54536f4fc54a8e6'
+import {check} from '../ops/deploy-core.mjs?v=f54536f4fc54a8e6'
 
-import {ids} from './tool-actions.mjs?v=78aec7aa97babb57'
-export {vendors,operation} from './tool-actions.mjs?v=78aec7aa97babb57'
+import {ids} from './tool-actions.mjs?v=f54536f4fc54a8e6'
+export {vendors,operation} from './tool-actions.mjs?v=f54536f4fc54a8e6'
 
 export async function readBoard(c, a, account, provider, onboarding) {
   const board = c.NpcBoard, blockTag = Number(await provider.send('eth_blockNumber', [])), at = {blockTag}

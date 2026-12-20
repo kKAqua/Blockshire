@@ -1,0 +1,107 @@
+{
+  "name": "Clover Bunny",
+  "description": "Clover Bunny is a companion from the Emerald Plains in BlockShire.",
+  "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ca273b212751c7f9ff7480c5053c60289d517b92/art/game-v1/nft/pets/clover-bunny.png",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": "Genesis"
+    },
+    {
+      "trait_type": "Generation ID",
+      "value": 1
+    },
+    {
+      "trait_type": "Design ID",
+      "value": "2"
+    },
+    {
+      "trait_type": "Category",
+      "value": "Pet"
+    },
+    {
+      "trait_type": "Variant",
+      "value": "2"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-721"
+    },
+    {
+      "trait_type": "Species",
+      "value": "Clover Bunny"
+    },
+    {
+      "trait_type": "Origin",
+      "value": "Plains"
+    },
+    {
+      "trait_type": "Rarity",
+      "value": "Rare"
+    },
+    {
+      "trait_type": "Scout enabled",
+      "value": "Yes"
+    },
+    {
+      "trait_type": "Required harvests",
+      "value": 50
+    },
+    {
+      "trait_type": "Live crop types",
+      "value": 2
+    },
+    {
+      "trait_type": "Scout hours",
+      "value": "All day"
+    },
+    {
+      "trait_type": "After-rain bonus hours",
+      "value": "None"
+    },
+    {
+      "trait_type": "Seasons",
+      "value": "Any"
+    },
+    {
+      "trait_type": "Weather",
+      "value": "Any"
+    },
+    {
+      "trait_type": "Mature crop",
+      "value": "None"
+    },
+    {
+      "trait_type": "Encounter weight",
+      "value": 25
+    },
+    {
+      "trait_type": "Max feed attempts",
+      "value": 3
+    },
+    {
+      "trait_type": "Visit (ticks)",
+      "value": 600
+    },
+    {
+      "trait_type": "Taming chance (bps)",
+      "value": 5000
+    },
+    {
+      "trait_type": "Taming meal",
+      "value": "Carrot × 10"
+    },
+    {
+      "trait_type": "Effect",
+      "value": "Lucky harvest"
+    },
+    {
+      "trait_type": "Bonus (bps)",
+      "value": 400
+    },
+    {
+      "trait_type": "Condition",
+      "value": "Chance of one extra unit from a surviving harvest, locked at sowing"
+    }
+  ]
+}

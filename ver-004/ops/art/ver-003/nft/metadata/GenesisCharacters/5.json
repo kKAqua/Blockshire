@@ -1,0 +1,140 @@
+{
+  "name": "Nyx",
+  "description": "BlockShire · Genesis · Nyx",
+  "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/ec1002489f5327c3061aca77a6c19e638c1705f7/art/qa-002/characters/genesis/05-nyx.png",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": "Genesis"
+    },
+    {
+      "trait_type": "Generation ID",
+      "value": 1
+    },
+    {
+      "trait_type": "Design ID",
+      "value": "5"
+    },
+    {
+      "trait_type": "Category",
+      "value": "Character"
+    },
+    {
+      "trait_type": "Variant",
+      "value": "5"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-721"
+    },
+    {
+      "trait_type": "Background Color",
+      "value": "#352d4d"
+    },
+    {
+      "trait_type": "Race",
+      "value": "Vampire"
+    },
+    {
+      "trait_type": "Gender",
+      "value": "Male"
+    },
+    {
+      "trait_type": "Skin Tone",
+      "value": "Petal"
+    },
+    {
+      "trait_type": "Hairstyle",
+      "value": "Side Bangs"
+    },
+    {
+      "trait_type": "Hair Color",
+      "value": "Custom"
+    },
+    {
+      "trait_type": "Hair Color Hex",
+      "value": "#713c64"
+    },
+    {
+      "trait_type": "Eyes",
+      "value": "Angry"
+    },
+    {
+      "trait_type": "Mouth",
+      "value": "Twin Fangs"
+    },
+    {
+      "trait_type": "Eye Color",
+      "value": "Ruby"
+    },
+    {
+      "trait_type": "Outfit",
+      "value": "High Collar Cloak"
+    },
+    {
+      "trait_type": "Headwear",
+      "value": "None"
+    },
+    {
+      "trait_type": "Effect",
+      "value": "Night growth"
+    },
+    {
+      "trait_type": "Bonus (bps)",
+      "value": 1500
+    },
+    {
+      "trait_type": "Condition",
+      "value": "Added to growth during night blocks only"
+    }
+  ],
+  "background_color": "352d4d",
+  "sprite_sheet": "https://raw.githubusercontent.com/kKAqua/Blockshire/ec1002489f5327c3061aca77a6c19e638c1705f7/art/qa-002/characters/nyx/5-sheet.png",
+  "motion": "https://raw.githubusercontent.com/kKAqua/Blockshire/ec1002489f5327c3061aca77a6c19e638c1705f7/art/qa-002/characters/nyx/5-motion.json",
+  "components": {
+    "race": {
+      "code": "RACE-06",
+      "name": "Vampire"
+    },
+    "gender": {
+      "code": "GENDER-01",
+      "name": "Male"
+    },
+    "skin": {
+      "code": "SKIN-03",
+      "name": "Petal"
+    },
+    "hair": {
+      "code": "HAIR-03",
+      "name": "Side Bangs"
+    },
+    "dye": {
+      "code": "DYE-09",
+      "name": "Custom",
+      "hex": "#713c64"
+    },
+    "eyes": {
+      "code": "EYES-04",
+      "name": "Angry"
+    },
+    "mouth": {
+      "code": "MOUTH-08",
+      "name": "Twin Fangs"
+    },
+    "iris": {
+      "code": "EYE-06",
+      "name": "Ruby"
+    },
+    "outfit": {
+      "code": "OUTFIT-08",
+      "name": "High Collar Cloak"
+    }
+  },
+  "studio": {
+    "generation": 1,
+    "tokenId": 5,
+    "revision": 2,
+    "catalogVersion": 23,
+    "fixed": false
+  }
+}

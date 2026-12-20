@@ -10,7 +10,7 @@ const uint=n=>typeof n==='bigint'&&n>=0n&&n<1n<<256n
 const goods=[3000,4000,5000,6000].flatMap(start=>
   Array.from({length:start<5000?16:11},(_,i)=>BigInt(start+i)))
 
-async function snapshot({a,c,account,provider,identity,discoverWish}){
+async function snapshot({a,c,account,provider,identity,discoverWish},allowPaused=false){
   await identity()
   const at={blockTag:Number(await provider.send('eth_blockNumber',[]))}
   check(Number.isSafeInteger(at.blockTag)&&at.blockTag>0,unavailable)
@@ -24,7 +24,7 @@ async function snapshot({a,c,account,provider,identity,discoverWish}){
   check(version===1n&&same(registered,a.WishingPool)&&same(game,a.Genesis)&&same(home,a.Homestead)&&
     same(store,a.OfficialStore),unavailable)
   check(active,'Activate your account first.')
-  check(!paused,'Treasury transfers are paused.')
+  if(paused&&!allowPaused)throw Error('Treasury transfers are paused.')
   return at
 }
 
@@ -63,8 +63,21 @@ async function inventory({c,account},at,rows=[]){
   return result
 }
 
+// Losing an item or cancelling the transfer does not revoke an ERC-1155
+// operator. Allow removal even after the backpack has become empty.
+export async function discardRevocations(session){
+  const {a,c,account,provider}=session
+  await session.identity()
+  const at={blockTag:Number(await provider.send('eth_blockNumber',[]))}
+  check(same(await c.Genesis.wishingPool(at),a.WishingPool),unavailable)
+  const keys=['Farm','Items']
+  const approved=await Promise.all(keys.map(k=>c[k].isApprovedForAll(account,a.WishingPool,at)))
+  await session.identity()
+  return keys.filter((_,i)=>approved[i]).map(k=>step(k,'setApprovalForAll',a.WishingPool,false))
+}
+
 export async function walletDiscards(session,design){
-  const at=await snapshot(session)
+  const at=await snapshot(session,true)
   const items=await inventory(session,at,design.rows)
   await session.identity()
   return items
@@ -116,7 +129,7 @@ export async function submitDiscards(session,selected,send){
     notes.push('Tools move in use order with wear. Any water in transferred tools is lost.')
   if(approvals.length){
     notes.push('The Wishing Pool handles this transfer. Separate approvals can remain even if you cancel later.')
-    if(approvals.some(x=>x.method==='setApprovalForAll'))notes.push('Collection approvals remain until revoked.')
+    if(approvals.some(x=>x.method==='setApprovalForAll'))notes.push('Collection permissions stay active. Reopen the bin to revoke access.')
     if(approvals.some(x=>x.method==='approve'))notes.push('Pet approvals replace earlier approvals for these pets.')
   }
   return send({

@@ -1,13 +1,13 @@
 // Only inventory represented by the practice game belongs here. Planted fields,
 // livestock already in a pen, feeder deposits and Editor preview pets are not bag NFTs.
-import {rules,practiceTools,setPracticeTools} from './practice.mjs?v=glow3'
+import {rules,practiceTools,setPracticeTools} from './practice.mjs?v=f54536f4fc54a8e6'
 
 const catalog=[
   {id:4000,name:'Wheat',price:rules.wheatSale,key:'wheat'},
   {id:6000,name:'Egg',price:rules.eggSale,key:'eggs'},
   {id:4005,name:'Pumpkin',price:50,initial:5},
   {id:6010,name:'Antler',price:92,initial:2},
-  {id:5000,name:'Chicken',price:rules.chickenCost,key:'chickens'},
+  {id:5000,name:'Chicken adoption voucher',price:rules.chickenCost,key:'chickens'},
   ...['Watering can','Bucket','Hoe','Hammer','Sickle'].map((name,i)=>
     ({id:7002+i,name,price:rules.toolCost[i],tool:i}))
 ].map(row=>({...row,collection:row.tool==null?'Farm':'Items'}))
@@ -27,7 +27,7 @@ export function practiceDiscards(s,design){
     if(!count)return []
     const {collection,id}=row
     const art=design?.rows?.find(r=>r.collection===collection&&Number(r.id)===id)
-    return [{collection,id,tokenId:BigInt(id),name:art?.name||row.name,image:art?.image,available:BigInt(count)}]
+    return [{collection,id,tokenId:BigInt(id),name:id===5000?row.name:art?.name||row.name,image:art?.image,available:BigInt(count)}]
   })
 }
 

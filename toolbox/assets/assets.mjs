@@ -1,5 +1,6 @@
 import {groups,node,icon,assetLink} from '../ui.mjs'
 import {ruleTraits,subscribeRules} from '../pet-rules.mjs?v=pet6'
+import {release,operatingView,displayTraits} from './operating.mjs?v=opbuy1'
 const bs=window.BS
 await bs.ready
 const q=s=>document.querySelector(s)
@@ -69,10 +70,24 @@ function download(name,source,caption){
   return link
 }
 function media(a){return {image:a.image,...a.assets,...(a.sheet?{sheet:a.sheet}:{})}}
+function showOperating(root,view){
+  if(view.error){
+    root.append(node('p',view.error,'warning'))
+    return
+  }
+  const subtitle=view.source+' · 只读'
+  root.append(section(view.voucher?'领养券参数':'种子参数',subtitle,facts(view.rows),true))
+  if(view.voucher){
+    const terms=node('div')
+    terms.append(facts(view.buyback),node('p','酒馆只收领养后的空闲活体。按领养时牧场券价、当前牧场券价和商店券标价中的最低价，乘以实际状态与恢复记录中较差一档的比例及剩余寿命占比。最后向下取整，低于 1 SEED 不收。'))
+    root.append(section('酒馆收购',view.paused?'额度为零 · 暂停收购':subtitle,terms,true))
+  }
+}
 function preview(){
   const key=state.key, history=bs.history(key), live=history[0], a=history.find(r=>r.revision===state.rev)||live
   bs.select(key)
-  const op=bs.read('admin')?.assets?.[key], scenes=bs.read('editor')?.usage?.[key]||[]
+  const view=operatingView(bs,a)
+  const op=(view?bs.read('admin',release):bs.read('admin'))?.assets?.[key], scenes=bs.read('editor')?.usage?.[key]||[]
   const draft=bs.read('draft',key), root=node('div'), title=node('div','','row title'), text=node('div')
   text.append(node('small',a.collection+' · #'+a.id+' · v'+a.revision),node('h2',label(a)),node('p',a.name+' · '+a.standard))
   title.append(icon(a.image,a.name),text);root.append(title)
@@ -95,7 +110,7 @@ function preview(){
   history.forEach((v,i)=>select.add(new Option('定稿 v'+v.revision+(i===0?' · 当前':''),v.revision,false,v===a)))
   select.onchange=()=>{state.rev=Number(select.value);preview()}
   const file=a.collection+'-'+a.generation+'-'+a.id+'-v'+a.revision
-  revisions.append(select,download(file+'.json','data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(a.metadata,null,2)),'导出元数据 ↓'))
+  revisions.append(select,download(file+'.json','data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(a.metadata,null,2)),view?'导出定稿原文 ↓':'导出元数据 ↓'))
   root.append(revisions)
   const gallery=node('div','','gallery')
   for(const [part,url] of Object.entries(media(a))){
@@ -108,17 +123,18 @@ function preview(){
     const rules=ruleTraits(Number(a.id),bs,'zh').map(([trait_type,value])=>({trait_type,value}))
     root.append(section('遭遇条件与投喂','只读',facts(rules),true))
   }
+  if(view)showOperating(root,view)
   root.append(section('图片素材','点击下载',gallery,true))
   const usage=node('p',scenes.length?scenes.join(' · '):'在 Editor 保存项目后显示引用位置。','usage')
   root.append(section('场景引用',scenes.length+' 个',usage,scenes.length>0))
   const sync=op?(op.revision===live.revision?'v'+op.revision:'源自 v'+op.revision+' · 待复核'):'尚未保存'
-  root.append(section('运营草稿',sync,op?facts(op.attributes):node('p','在 Dashboard 保存 Genesis 部署草稿后，此处会显示相关配置。')))
+  root.append(section(view?'Genesis 部署草稿':'运营草稿',sync,op?facts(displayTraits(op.attributes,view)):node('p','在 Dashboard 保存 Genesis 部署草稿后，此处会显示相关配置。')))
   const effect=bs.talent(key)
   if(['GenesisCharacters','Houses','Farms','Wildlife'].includes(a.collection)){
     const values=effect.list.map(t=>({trait_type:t.name,value:t.bps/100+'%'}))
     root.append(section('天赋 · 只读',effect.saved?'Dashboard 草稿':'Dashboard 预设',values.length?facts(values):node('p','无加成'),true))
   }
-  const listed=['GenesisCharacters','Houses','Farms','Wildlife'].includes(a.collection)?a.metadata.attributes.filter(t=>!bs.isTalent(t.trait_type)):a.metadata.attributes
+  const listed=['GenesisCharacters','Houses','Farms','Wildlife'].includes(a.collection)?a.metadata.attributes.filter(t=>!bs.isTalent(t.trait_type)):displayTraits(a.metadata.attributes,view)
   root.append(section('定稿属性',listed.length+' 项',facts(listed),true))
   const opened=[...detail.querySelectorAll('details')].map(el=>el.open)
   if(detail.dataset.key===key)root.querySelectorAll('details').forEach((e,i)=>{if(i<opened.length)e.open=opened[i]})
@@ -183,6 +199,6 @@ subscribeRules(topic=>{if(topic==='rules'&&bs.get(state.key)?.collection==='Wild
 bs.on(({topic,key,remote})=>{
   if(remote&&dialog.open&&key===editing?.key)q('#note').textContent='另一页已更新，请先保留当前修改再重新打开。'
   if(topic==='draft'||topic==='final')renderGrid()
-  if(topic==='admin'||topic==='editor'||key===state.key)preview()
+  if(topic==='admin'||topic==='editor'||(topic==='operating'&&key===release)||key===state.key)preview()
 })
 refresh()

@@ -5,12 +5,20 @@ const actions={
   MockUSDC:'faucet approve',MockUSDT:'faucet approve',Seed:'approve',
   Workshop:'unlockChecked drawWater fillTrough craftAtCost buyToolAt claimToolAt',
   Homestead:'buyAtPrice plant water harvest fertilize equip',NpcBoard:'acceptAtTerms deliver recordRain',
-  Marketplace:'listAtFee cancel buy',OfficialStore:'buyAt sellAt',RoundRandomness:'deliver',
+  Marketplace:'listAtFee cancel buy',OfficialStore:'buyAt sellAt sellAnimalAt',RoundRandomness:'deliver',
   FarmBalance:'unlockFeeder withdrawFeed',Habitat:'repair setEquipped',WishingPool:'wish claim settle discard',
+  RoundPolicy:'restable withdrawAnimal disposeAnimal listAnimal cancelAnimal buyAnimal',
   Farm:'setApprovalForAll safeTransferFrom',Items:'setApprovalForAll',Houses:'setApprovalForAll',Farms:'setApprovalForAll',
   GenesisCharacters:'approve setApprovalForAll',
   Wildlife:'approve setApprovalForAll scout claimPet expire feed buyAnimalAtPrice stableAnimalAt collectAt clearDeadAnimalAt removeAnimalAt feedAnimalAt feedAcceleratedAt',
 }
+const unit=10n**18n
+const whole=n=>positive(n)&&n%unit===0n
+const payment=n=>whole(n)&&n<=160000n*unit
+const validId=n=>typeof n==='bigint'&&n>=0n&&n<(1n<<256n)
+const revision=n=>validId(n)&&n<(1n<<64n)
+const zero='0x'+'0'.repeat(40)
+const nft=(a,x)=>!!x&&[a.Farm,a.Items,a.Houses,a.Farms,a.GenesisCharacters,a.Wildlife].includes(x)
 const position=n=>Number.isInteger(n)&&n>=0&&n<3
 const positive=n=>typeof n==='bigint'&&n>0n&&n<(1n<<256n)
 // Transfers are limited to Farm goods, Items and individual pets. "Farms"
@@ -47,6 +55,16 @@ export function playerAction(a,{target,method,args},account){
   if(method==='drawGenesisBundle')return args.length===1&&Number.isInteger(args[0])&&args[0]>0&&args[0]<=7
   if(method==='requestAdminDraw')return args.length===1&&[0,1,2].includes(args[0])
   const [who,value]=args
+  if(target==='RoundPolicy'){
+    if(!a.RoundPolicy||!positive(who))return false
+    if(method==='restable')return args.length===3&&position(value)&&position(args[2])
+    if(method==='disposeAnimal')return args.length===2&&payment(value)
+    if(method==='listAnimal')return args.length===4&&payment(value)&&positive(args[2])&&revision(args[2])&&
+      positive(args[3])&&args[3]<10000n&&value/unit*(10000n-args[3])>=10000n
+    if(method==='buyAnimal')return args.length===5&&validId(value)&&Number.isInteger(args[2])&&args[2]>=0&&args[2]<=4&&
+      payment(args[3])&&args[3]>=2n*unit&&validId(args[4])&&args[4]<(1n<<32n)&&(args[2]===4?args[4]===0n:args[4]>0n)
+    return args.length===1
+  }
   if(target==='WishingPool'){
     if(!a.WishingPool)return false
     if(method==='discard')return args.length===1&&discardEntries(a,who)
@@ -59,6 +77,12 @@ export function playerAction(a,{target,method,args},account){
   if(method==='withdrawFeed')return args.length===1&&position(who)
   if(method==='safeTransferFrom'){
     const [from,to,id,units,data]=args
+    if(a.RoundPolicy&&to===a.RoundPolicy){
+      if(args.length!==5||!account||from!==account||!Number.isInteger(id)||id<5000||id>5010||
+        units!==1n||typeof data!=='string'||!/^0x[0-9a-f]{192}$/.test(data))return false
+      const [slot,spot,life]=data.slice(2).match(/.{64}/g).map(x=>BigInt('0x'+x))
+      return slot<3n&&spot<3n&&life>0n&&life<(1n<<32n)
+    }
     if(args.length!==5||!account||from!==account||!a.FarmBalance||to!==a.FarmBalance||
       !Number.isInteger(id)||id<4000||id>4015||typeof units!=='bigint'||units<1n||
       typeof data!=='string'||!/^0x[0-9a-f]{256}$/.test(data))return false
@@ -78,7 +102,7 @@ export function playerAction(a,{target,method,args},account){
     (value>=4000n&&value<=4015n||value>=6000n&&value<=6010n)&&
     typeof args[2]==='bigint'&&args[2]>0n&&args[2]<=65535n
   if(method==='acceptAtTerms')return args.length===4&&
-    args.every(v=>typeof v==='bigint'&&v>=0n&&v<(1n<<256n))&&who>0n&&args[2]>0n
+    args.every(v=>typeof v==='bigint'&&v>=0n&&v<(1n<<256n))&&who>0n&&args[2]>0n&&whole(args[3])&&args[3]<=100n*unit
   if(method==='recordRain'||method==='scout')return args.length===0
   if(method==='clearDeadAnimalAt'){
     const fee=args[2],unit=10n**18n
@@ -88,12 +112,16 @@ export function playerAction(a,{target,method,args},account){
   if(method==='harvest')return args.length===1&&Number.isInteger(who)&&who>=0&&who<9
   if(method==='drawWater')return args.length===1&&[7002,7003].includes(who)
   if(method==='claimToolAt'||method==='buyToolAt')return args.length===(method==='claimToolAt'?2:4)&&
-    who>0n&&[7002,7003,7004,7005,7006].includes(value)
+    positive(who)&&[7002,7003,7004,7005,7006].includes(value)&&
+    (method==='claimToolAt'||payment(args[2])&&revision(args[3]))
   if(method==='setApprovalForAll'){
+    if(args.length!==2||!who||typeof value!=='boolean')return false
+    if(value&&['Wildlife','GenesisCharacters'].includes(target))return false
     if(a.WishingPool&&who===a.WishingPool)return args.length===2&&['Farm','Items'].includes(target)&&typeof value==='boolean'
     return [a.Marketplace,a.OfficialStore].includes(who)&&typeof value==='boolean'
   }
   if(method==='approve'){
+    if(args.length!==2||!who)return false
     if(target==='Wildlife'&&a.WishingPool&&who===a.WishingPool)return args.length===2&&positive(value)
     if(target==='Seed'&&a.WishingPool&&who===a.WishingPool)
       return args.length===2&&[1n,5n,10n].some(n=>value===n*10n**18n)
@@ -101,15 +129,80 @@ export function playerAction(a,{target,method,args},account){
       typeof value==='bigint'&&value>=10n**18n&&value<=9999n*10n**18n&&value%10n**18n===0n
     if(target==='Seed'&&a.FarmBalance&&who===a.FarmBalance)return args.length===2&&
       typeof value==='bigint'&&value>=10n**18n&&value<=65535n*10n**18n&&value%10n**18n===0n
-    if(target==='Seed')return [a.Workshop,a.Wildlife,a.Homestead,a.Marketplace,a.OfficialStore].includes(who)&&
-      typeof value==='bigint'&&value>0n&&value<(1n<<256n)-1n
+    if(target==='Seed')return [a.Workshop,a.Wildlife,a.Homestead,a.Marketplace,a.OfficialStore,a.RoundPolicy].includes(who)&&
+      payment(value)
     if(target.startsWith('Mock'))return args.length===2&&who===a.Genesis&&typeof value==='bigint'&&value>0n&&value<=1000000000n
-    return [a.Marketplace,a.OfficialStore,'0x'+'0'.repeat(40)].includes(who)
+    return [a.Marketplace,a.OfficialStore,zero].includes(who)&&validId(value)
   }
-  if(method==='activateAtGrant')return args.length===4&&[a.MockUSDC,a.MockUSDT].includes(who)&&
+  if(method==='activateAtGrant')return args.length===4&&!!who&&[a.MockUSDC,a.MockUSDT].includes(who)&&
     typeof value==='bigint'&&value>0n&&value<=1000000000n&&typeof args[2]==='bigint'&&args[2]>0n&&
-    typeof args[3]==='bigint'&&args[3]>=0n&&args[3]<=1000000n*10n**18n
-  if(method==='listAtFee')return args.length===6&&[a.Farm,a.Items,a.Houses,a.Farms,a.GenesisCharacters,a.Wildlife].includes(who)&&
-    !!who&&typeof args[5]==='bigint'&&args[5]>0n&&args[5]<=10000n&&typeof args[3]==='bigint'&&args[3]*args[5]>=10000n
+    whole(args[3])&&args[3]<=1000n*unit
+  if(method==='listAtFee')return args.length===6&&nft(a,who)&&validId(value)&&
+    positive(args[2])&&args[2]<(1n<<128n)&&whole(args[3])&&args[3]<(1n<<128n)&&
+    positive(args[4])&&revision(args[4])&&positive(args[5])&&args[5]<10000n&&
+    args[3]/unit*(10000n-args[5])>=10000n
+  if(method==='buy')return args.length===4&&positive(who)&&positive(value)&&value<(1n<<128n)&&
+    payment(args[2])&&args[2]%(value*unit)===0n&&!!account&&args[3]===account
+  if(method==='sellAnimalAt')return args.length===4&&!!a.OfficialStore&&!!a.RoundPolicy&&positive(who)&&
+    positive(value)&&payment(args[2])&&revision(args[3])
+  if(method==='buyAt'||method==='sellAt')return args.length===6&&positive(who)&&nft(a,value)&&
+    validId(args[2])&&positive(args[3])&&payment(args[4])&&args[4]%(args[3]*unit)===0n&&revision(args[5])
   return true
+}
+
+// A transaction may only grant permission for an action reviewed with it.
+// ERC-1155 has no per-token approval. Limit operators to the selected collection
+// and its matching sale, listing or discard. Revocations work independently.
+function paired(a,{target,method,args:[operator,value]},next){
+  if(method==='setApprovalForAll'&&!value||method==='approve'&&operator===zero)return true
+  if(!next||!a[next.target]||a[next.target]!==operator)return false
+  const {method:action,args}=next
+  if(target==='Seed'){
+    switch(action){
+      case 'wish':return value===BigInt(args[0])*unit
+      case 'repair':case 'unlockFeeder':return value===BigInt(args[1])*unit
+      case 'buyAnimal':return value===args[3]
+      case 'disposeAnimal':case 'buyAnimalAtPrice':return value===args[1]
+      case 'buyAtPrice':case 'buyToolAt':case 'unlockChecked':case 'clearDeadAnimalAt':case 'buy':return value===args[2]
+      case 'buyAt':return value===args[4]
+      default:return false
+    }
+  }
+  if(target.startsWith('Mock'))return action==='activateAtGrant'&&args[0]===a[target]&&value===args[1]
+  const same=(address,id)=>address===a[target]&&(method==='setApprovalForAll'||id===value)
+  if(action==='listAtFee')return same(args[0],args[1])
+  if(action==='sellAt')return same(args[1],args[2])
+  return action==='discard'&&args[0].some(([asset,id])=>same(asset,id))
+}
+export function validPlan(a,steps,account){
+  if(!Array.isArray(steps)||!steps.length||!steps.every(step=>playerAction(a,step,account)))return false
+  if(steps.length!==1&&steps.some(s=>s.method==='sellAnimalAt'))return false
+  let next
+  const approvals=new Set()
+  for(let i=steps.length-1;i>=0;i--){
+    const step=steps[i]
+    if(step.method!=='approve'&&step.method!=='setApprovalForAll'){next=step;continue}
+    const key=[step.target,step.method,step.args[0],step.args[1]].join('/')
+    if(approvals.has(key)||!paired(a,step,next))return false
+    approvals.add(key)
+  }
+  return true
+}
+
+// Verify actual bytecode again immediately before signing. Every address comes
+// from the SHA-256-pinned publication, including the separately deployed pool.
+export async function verifyTargets(a,m,steps,provider,digest){
+  const names=new Set(steps.map(s=>s.target))
+  if(steps.some(s=>s.method==='sellAnimalAt'))names.add('RoundPolicy')
+  for(const s of steps)if(s.method==='safeTransferFrom')
+    names.add(s.args[1]===a.RoundPolicy?'RoundPolicy':'FarmBalance')
+  const block=await provider.getBlockNumber()
+  await Promise.all([...names].map(async target=>{
+    const extra=target==='WishingPool'
+    const address=extra?m.wishingPool?.address:m.addresses[target]
+    const hash=extra?m.wishingPool?.codeHash:m.codeHashes[target]
+    if(!address||a[target]!==address||!hash)throw Error('No verified publication for '+target+'.')
+    const code=await provider.getCode(address,block)
+    if(!code||code==='0x'||digest(code)!==hash)throw Error('Contract changed. Reconnect before continuing.')
+  }))
 }

@@ -1,4 +1,4 @@
-import {AbiCoder, getAddress, toQuantity} from '../ethers.min.js'
+import {AbiCoder, getAddress, toQuantity} from '../ops/ethers.min.js'
 
 // Creation bytecode from ../tests/helpers/VerifyReads.sol. Rebuild with native solc 0.8.30
 // solc --bin --via-ir --optimize --optimize-runs 1 --evm-version cancun --no-cbor-metadata VerifyReads.sol

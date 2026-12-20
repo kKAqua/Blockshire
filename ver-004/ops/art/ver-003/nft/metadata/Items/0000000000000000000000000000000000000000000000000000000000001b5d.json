@@ -1,0 +1,71 @@
+{
+  "name": "Hammer",
+  "description": "BlockShire · Hammer · 锤子",
+  "image": "https://raw.githubusercontent.com/kKAqua/Blockshire/work/ver-003/gameplay/nft/ver-003/icons/7005.svg",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": "Genesis"
+    },
+    {
+      "trait_type": "Generation ID",
+      "value": 1
+    },
+    {
+      "trait_type": "Design ID",
+      "value": "7005"
+    },
+    {
+      "trait_type": "Category",
+      "value": "Hammer"
+    },
+    {
+      "trait_type": "Variant",
+      "value": "0"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    },
+    {
+      "trait_type": "Mint route",
+      "value": "Tool claim"
+    },
+    {
+      "trait_type": "Effect",
+      "value": "None"
+    },
+    {
+      "trait_type": "Bonus (bps)",
+      "value": 0
+    },
+    {
+      "trait_type": "Condition",
+      "value": "Unlock one 3-slot pen with SEED and hammer durability"
+    },
+    {
+      "trait_type": "Durability",
+      "value": 1
+    },
+    {
+      "trait_type": "At zero durability",
+      "value": "Burned"
+    },
+    {
+      "trait_type": "Free claims per wallet",
+      "value": 1
+    },
+    {
+      "trait_type": "Pen 1",
+      "value": "350 SEED, 1 durability"
+    },
+    {
+      "trait_type": "Pen 2",
+      "value": "1200 SEED, 1 durability"
+    },
+    {
+      "trait_type": "Pen 3",
+      "value": "3200 SEED, 1 durability"
+    }
+  ]
+}
