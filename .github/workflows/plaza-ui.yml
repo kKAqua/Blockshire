@@ -31,6 +31,7 @@ jobs:
           rtc=$!
           node .github/plaza/smoke.cjs || fail=1
           wait "$rtc" || fail=1
+          node .github/plaza/daylight.cjs || fail=1
           exit "${fail:-0}"
   regression:
     runs-on: ubuntu-24.04

@@ -4,11 +4,14 @@ const el = id => document.getElementById(id)
 const tabs = [...document.querySelectorAll('[role=tab]')]
 const url = new URL(location.href)
 const route=url.searchParams.get('trail')
+const tick=url.searchParams.get('lightTick')
+const lighting=/^[0-8]?[0-9]{1,2}$/.test(tick)?'&lightTick='+tick:''
 const preview=/^[012]$/.test(route)
 const candidate = preview||url.searchParams.get('version') === '004'
 const other = new URL(url)
 other.searchParams.delete('trail')
 other.searchParams.delete('plaza')
+other.searchParams.delete('lightTick')
 other.searchParams.set('view', 'play')
 other.searchParams.set('version', candidate ? '003' : '004')
 el('version-switch').href = other.href
@@ -161,7 +164,7 @@ async function mount(name, view) {
       frame.src = './encounters/?'+params
     } else {
       frame.src = name === 'play'
-        ? (candidate ? '../ver-004/play/editor.html?v=wish1'+(url.searchParams.get('plaza')==='1'?'&plaza=1':'')+(preview?'&trail='+route:'')+(url.searchParams.get('draw')==='1'?'&draw=1':'') : '../ver-003/play/editor.html')
+        ? (candidate ? '../ver-004/play/editor.html?v=dawn1'+lighting+(url.searchParams.get('plaza')==='1'?'&plaza=1':'')+(preview?'&trail='+route:'')+(url.searchParams.get('draw')==='1'?'&draw=1':'') : '../ver-003/play/editor.html')
         : (candidate ? '../toolbox/publish/?version=004' : '../toolbox/publish/')
     }
     await new Promise((resolve, reject) => {

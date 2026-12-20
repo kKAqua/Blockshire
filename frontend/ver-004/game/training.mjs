@@ -2,7 +2,7 @@
 import {createPractice,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat} from './practice.mjs?v=square2'
 import {createPlaza,sharedProfile} from './plaza.mjs'
 import {showWish,wishRewards} from './plaza-wish.mjs'
-import {mountWorld} from './world/index.mjs?v=003rc5'
+import {mountWorld} from './world/index.mjs?v=dawn1'
 import {renderJournal,activity} from './journal.mjs?v=harvest2'
 import {node,button,renderPanel,heading} from './panels.mjs?v=harvest2'
 import {renderToolRack} from './errands.mjs?v=harvest2'
@@ -34,6 +34,8 @@ import {realms,trailBadge} from './scout.mjs'
 
 export function startPractice({design,previewRules,startRegion,startPlaza=false,editorMode=false,editorVisible=true,sheet,close,toast,journalBadge,back,leave}){
   const s=createPractice(true)
+  const startTick=new URLSearchParams(location.search).get('lightTick')
+  if(/^[0-8]?[0-9]{1,2}$/.test(startTick))advance(s,Number(startTick))
   let example=createShopExample(),lesson=createFeederExample()
   let site='',ended=false,world,hero=0,house=0,region=0,elapsed=0,last=performance.now()
   function selection(){
@@ -57,7 +59,7 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
   ]
   const actionKey=key=>done.has(key)
   const timing=()=>s.tick%900
-  const snapshot=()=>({plots:s.plots,pens:s.pens,weather:s.rain?'rain':'fair',night:timing()>=450,hasSickle:s.tools[4]>0})
+  const snapshot=()=>({plots:s.plots,pens:s.pens,weather:s.rain?'rain':'fair',night:timing()>=450,dayBlock:timing(),lightStep:400,hasSickle:s.tools[4]>0})
   const embedded=editorMode&&window.parent!==window
   const routes=embedded?previewRules:practiceRoutes()
   const {paid,eligible}=routes
@@ -359,6 +361,9 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
       line('Day '+(Math.floor(s.tick/900)+1)+' · '+timing()+' / 900 ticks · 3 min per day. Practice pauses while a menu is open.')
       bar(timing()/9)
       timeButtons()
+      const sky=nav()
+      doIt(sky,'Skip to dawn · 04:00','skip',(825-timing()+900)%900||900)
+      doIt(sky,'Skip to dusk · 16:00','skip',(375-timing()+900)%900||900)
       line('Skipping time advances growth, thirst and hunger together. In wallet play the clock shows the seven-day forecast instead.')
       return
     }

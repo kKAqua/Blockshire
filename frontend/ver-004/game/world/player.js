@@ -9,6 +9,8 @@ const noop=()=>{}
 const clamp=(n,min,max)=>Math.min(max,Math.max(n,min))
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 let BS,live,refresh,noticeTimer
+const sunClock=createSunClock()
+const sunlight=()=>sunAt(sunClock.at(performance.now()),live.weather)
 function notice(message){
   const el=$('#notice')
   clearTimeout(noticeTimer)
@@ -562,6 +564,7 @@ async function tavern(){
   refresh=game.update
 }
 async function boot(data){
+  sunClock.set(data.dayBlock??(data.state.night?675:225),performance.now(),data.lightStep)
   BS=globalThis.BS=buildScene(data)
   BS.environment()
   if(BS.scene.kind==='market')await market()
@@ -576,6 +579,7 @@ addEventListener('message',event=>{
   const data=event.data
   if(parent===window||event.source!==parent||event.origin!==location.origin||data?.channel!==channel)return
   if(data.type==='boot'&&!BS)boot(data).catch(report)
+  else if(data.type==='light'&&BS)sunClock.set(data.dayBlock,performance.now(),data.lightStep)
   else if(data.type==='update'&&refresh){
     live=data.state
     BS.environment()
