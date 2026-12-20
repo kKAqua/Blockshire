@@ -5,8 +5,8 @@ import {showDiscard} from './discard.mjs'
 import {showWish,wishRewards} from './plaza-wish.mjs'
 import {mountWorld} from './world/index.mjs?v=wharf5'
 import {renderJournal,activity} from './journal.mjs?v=harvest2'
-import {node,button,renderPanel,heading} from './panels.mjs?v=harvest2'
-import {renderToolRack} from './errands.mjs?v=harvest2'
+import {node,button,renderPanel,heading} from './panels.mjs?v=buyback1'
+import {renderToolRack} from './errands.mjs?v=buyback1'
 import {weatherIcon} from './forecast.mjs?v=studio3'
 
 const $=id=>document.getElementById(id)

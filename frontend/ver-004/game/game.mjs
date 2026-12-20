@@ -5,7 +5,7 @@ import {title} from './title.mjs?v=market2'
 import {discover} from './connect.mjs'
 import {readFailure} from './wallet-reads.mjs?v=1'
 import {activity,renderJournal} from './journal.mjs?v=harvest2'
-import {resources,connect,practiceOnly,editorMode} from './session.mjs?v=003rc5'
+import {resources,connect,practiceOnly,editorMode} from './session.mjs?v=buyback1'
 import {capability} from './batch.mjs?v=003rc5'
 import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=editor7'
 import {renderDraw,unopenedBundle} from './draw/index.mjs?v=editor7'
@@ -13,8 +13,8 @@ import {weatherIcon} from './forecast.mjs?v=studio3'
 import {mountWorld} from './world/index.mjs?v=wharf5'
 import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs'
 import {scoutChanged} from './ranch.mjs?v=003rc5'
-import {node,button,units,heading,renderPanel} from './panels.mjs?v=harvest2'
-import {checkout,message,renderAdmission} from './checkout.mjs?v=genesis1'
+import {node,button,units,heading,renderPanel} from './panels.mjs?v=buyback1'
+import {checkout,message,renderAdmission} from './checkout.mjs?v=buyback1'
 import {rehearseOffer} from './admission.mjs?v=genesis1'
 import {prepareStart} from '../onboarding.mjs'
 import {repeatOperation} from './repeat.mjs'
@@ -403,7 +403,7 @@ async function enterPractice(afterOffer=false){
   connecting=true
   $('play').disabled=true
   try{
-    const {startPractice}=await import('./training.mjs?v=wharf5')
+    const {startPractice}=await import('./training.mjs?v=buyback1')
     const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=crossings4')).editorRoutes:undefined
     const leave=()=>{lesson=null;close();$('play').focus()}
     const enter=selection=>{

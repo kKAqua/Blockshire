@@ -6,7 +6,6 @@ import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {IERC20, SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
-import {GenesisPlan} from "./GenesisPlan.sol";
 import {FarmBalance} from "./FarmBalance.sol";
 
 interface ILifeRegistry { function inventory() external view returns (address); }
@@ -19,7 +18,9 @@ interface ILifeRound {
     function checkOpen(uint8 module) external view;
     function imageURI(address,uint256) external view returns (string memory);
 }
+interface ILifeDuration { function validLife(uint256 tokenId,uint32 ticks) external view returns (bool); }
 interface ILifeHome {
+    function animalAppraisal() external view returns (ILifeDuration);
     function balanceRules() external view returns (FarmBalance);
     function farmGoods() external view returns (address);
     function gameTick() external view returns (uint256);
@@ -111,22 +112,9 @@ abstract contract AnimalLife {
         revert InvalidLife();
     }
 
-    function _longest(uint256 base, uint8 a, uint8 b, uint8 c) private pure returns (uint256) {
-        return (base * Math.max(Math.max(a,b),c) + 9) / 10;
-    }
-
     function setMaxLifespan(uint256 tokenId,uint32 ticks,uint64 expected) external {
         if (msg.sender != lifeRound.owner() || expected != lifespanRevision || ticks > 31536000) revert InvalidLife();
-        FarmBalance rules = lifeRound.homestead().balanceRules();
-        uint256 longest;
-        if (tokenId >= 3000 && tokenId <= 3015) {
-            (GenesisPlan.Crop memory c,) = rules.cropRule(uint8(tokenId-3000));
-            longest = _longest(c.baseBlocks,c.plains,c.coast,c.highlands);
-        } else if (tokenId >= 5000 && tokenId <= 5010) {
-            (GenesisPlan.Breed memory a,,) = rules.breedRule(uint8(tokenId-5000));
-            longest = _longest(a.blocks,a.plains,a.coast,a.highlands);
-        } else revert InvalidLife();
-        if (ticks <= longest) revert InvalidLife();
+        if (!lifeRound.homestead().animalAppraisal().validLife(tokenId,ticks)) revert InvalidLife();
         limits[tokenId] = ticks;
         emit MaxLifespanChanged(tokenId, ++lifespanRevision, ticks);
     }

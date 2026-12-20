@@ -1,14 +1,14 @@
 import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=fixed1'
-import { searchable, search, renderRows } from './directory.mjs?v=life1'
-import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus } from './workspace.mjs?v=life1'
+import { searchable, search, renderRows } from './directory.mjs?v=animals1'
+import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus } from './workspace.mjs?v=animals1'
 import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=pet5'
-import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText } from './world.mjs?v=life1'
+import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText } from './world.mjs?v=animals1'
 import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=fixed1'
-import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=life1'
+import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=animals1'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from 'ethers'
 import { imageChange, imageIds } from './image-uri.mjs'
 import { icon } from './icons.mjs'
-import { openRound } from './chain.mjs?v=life1'
+import { openRound } from './chain.mjs?v=animals1'
 import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from '../scripts/talents.mjs?v=tv1'
 import { genesisInput, releaseTag } from '../scripts/deploy-core.mjs?v=fixed1'
 import {
@@ -55,7 +55,7 @@ import {
   burnPlan,
   metadata,
   pathOf,
-} from './model.mjs?v=life1'
+} from './model.mjs?v=animals1'
 
 const $ = (q) => document.querySelector(q),
   $$ = (q) => Array.from(document.querySelectorAll(q))
@@ -2304,7 +2304,7 @@ function historyPage() {
       (historyTab === 'cash'
         ? x.cash
         : historyTab === 'farm'
-          ? ['FarmBalance','TalentLogic','Habitat','RoundPolicy','Marketplace'].includes(x.contract) || ['QuestScaleChanged','QuestTermsChanged','QuoteChanged'].includes(x.event) || x.method==='setPrice' || x.method?.startsWith('setQuest')
+          ? ['FarmBalance','TalentLogic','Habitat','RoundPolicy','Marketplace'].includes(x.contract) || ['QuestScaleChanged','QuestTermsChanged','QuoteChanged','AnimalTermsChanged','AnimalRepurchased'].includes(x.event) || x.method==='setAnimalTerms' || x.method==='setPrice' || x.method?.startsWith('setQuest')
         : historyTab === 'talent'
           ? x.event === 'TalentChanged' || x.event.includes('天赋') || x.contract === 'TalentBook'
           : !x.cash),

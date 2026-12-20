@@ -2,11 +2,22 @@
 pragma solidity 0.8.30;
 
 import {IRoundAccess} from "./IRoundAccess.sol";
-import {AnimalLife, ILifeRanch} from "./AnimalLife.sol";
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
+import {AnimalLife, ILifeRanch, ILifeRegistry} from "./AnimalLife.sol";
 import {FarmBalance} from "./FarmBalance.sol";
 import {GenesisPlan} from "./GenesisPlan.sol";
 
+interface IAppraisalStore {
+    struct Reference { uint128 sale; uint128 buyback; uint64 units; uint128 budget; bool enabled; uint64 version; }
+    function pricing(uint8 category,uint32 generation,uint256 design) external view returns (
+        Reference memory,uint256,uint256,uint256,uint256
+    );
+    function animalTerms(uint8 breed) external view returns (uint16[4] memory,uint16,uint32,uint64,uint256,uint256);
+}
+interface IAppraisalReserve { function availableReserve() external view returns (uint256); }
 interface IAppraisalHome {
+    function attributes() external view returns (ILifeRegistry);
+    function currency() external view returns (IAppraisalReserve);
     function admission() external view returns (IRoundAccess);
     function balanceRules() external view returns (FarmBalance);
     function wildlife() external view returns (ILifeRanch);
@@ -17,6 +28,24 @@ interface IAppraisalHome {
 /// cannot transfer assets, edit shop policy, mint, burn or pay out SEED.
 contract AnimalAppraisal {
     IAppraisalHome private home = IAppraisalHome(msg.sender);
+
+    function _longest(uint256 base, uint8 a, uint8 b, uint8 c) private pure returns (uint256) {
+        return (base * Math.max(Math.max(a,b),c) + 9) / 10;
+    }
+
+    /// A fresh lifetime must leave time to finish a cycle in every supported climate.
+    function validLife(uint256 tokenId,uint32 ticks) external view returns (bool) {
+        FarmBalance rules = home.balanceRules();
+        uint256 longest;
+        if (tokenId >= 3000 && tokenId <= 3015) {
+            (GenesisPlan.Crop memory c,) = rules.cropRule(uint8(tokenId-3000));
+            longest = _longest(c.baseBlocks,c.plains,c.coast,c.highlands);
+        } else if (tokenId >= 5000 && tokenId <= 5010) {
+            (GenesisPlan.Breed memory a,,) = rules.breedRule(uint8(tokenId-5000));
+            longest = _longest(a.blocks,a.plains,a.coast,a.highlands);
+        } else return false;
+        return ticks > longest;
+    }
 
     struct History {
         uint16 entryPrice;
@@ -72,9 +101,8 @@ contract AnimalAppraisal {
         uint8 breed;
         uint8 grade;
         uint8 reason;
-        uint16 base;
-        uint256 left;
-        uint256 life;
+        uint64 version;
+        uint256 amount;
     }
     function assess(uint256 id) external view returns (Quote memory q) {
         AnimalLife policy = AnimalLife(home.admission().policy());
@@ -92,9 +120,24 @@ contract AnimalAppraisal {
         (uint256 price,,,) = policy.animalSale(id);
         if (price != 0) q.reason = 2;
         else if (ready != 0) q.reason = 3;
-        q.left = end - home.gameTick();
-        q.life = end - born;
-        q.base = _price(q.breed);
-        if (record.entryPrice < q.base) q.base = record.entryPrice;
+        if (q.reason == 0) {
+            uint256 base = Math.min(_price(q.breed),record.entryPrice);
+            _value(q,base,end - home.gameTick(),end - born);
+        }
+    }
+
+    function _value(Quote memory q,uint256 base,uint256 left,uint256 life) private view {
+        IAppraisalStore store = IAppraisalStore(home.attributes().inventory());
+        (uint16[4] memory rates,uint16 units,uint32 budget,uint64 version,uint256 used,uint256 spent) =
+            store.animalTerms(q.breed);
+        q.version = version;
+        (IAppraisalStore.Reference memory sale,uint256 categoryLimit,,,uint256 categorySpent) =
+            store.pricing(6,1,5000 + uint256(q.breed));
+        base = Math.min(base,sale.sale / 1 ether);
+        uint256 whole = base * rates[q.grade] * left / (10000 * life);
+        q.amount = whole * 1 ether;
+        if (whole == 0) q.reason = 4;
+        else if (used >= units || spent + whole > budget || categorySpent + q.amount > categoryLimit) q.reason = 5;
+        else if (q.amount > home.currency().availableReserve()) q.reason = 6;
     }
 }

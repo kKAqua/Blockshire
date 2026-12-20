@@ -1,5 +1,5 @@
 import {animalPage,planAnimal,supportsAnimals,availableSpots,lifetime,
-  supportsAnimalBuyback,animalBuybackQuote,planAnimalBuyback} from './livestock.mjs'
+  supportsAnimalBuyback,animalBuybackQuote,planAnimalBuyback} from './livestock.mjs?v=buyback1'
 import {materials,readRecipes} from './balance.mjs?v=003rc5'
 // Player orders use actual token IDs. A pet's species or a character's design
 // selects its artwork only, never the token transferred by a transaction.
@@ -486,7 +486,7 @@ async function livestock(parent,ui,tab,end,focus,npc){
   const bps=tab==='mine'?await ctx.c.Marketplace.FEE_BPS(frame.at):0n
   if(buyback){
     note(parent,'Sell a living animal from a pen or your bag. The shop retires it permanently. Unused adoption vouchers stay in your bag.')
-    note(parent,'Buyback uses remaining lifespan and care history. Feeding can improve health before the buyback grade recovers. Prices round down to whole SEED.')
+    note(parent,'Offers use remaining lifespan and care history. Collecting produce while healthy can improve the grade by one step. Prices round down to whole SEED.')
     for(let i=0;i<animals.length;i+=4)await Promise.all(animals.slice(i,i+4).map(async x=>{
       x.quote=await animalBuybackQuote(ctx.c,x,frame.at)
     }))
@@ -539,12 +539,12 @@ async function livestock(parent,ui,tab,end,focus,npc){
     const act=(kind,params)=>()=>ui.submit(()=>planAnimal(ctx,x,kind,params))
     if(buyback){
       const q=x.quote
+      if(!x.dead)el(card,'strong','Buyback grade · '+q.condition)
       if(q.message){
         el(card,'p',q.message,'warn')
         if(o.open)button(controls,'Cancel listing',act('cancel'))
         else if(x.dead)button(controls,'Manage animal',()=>ctx.open('market',{animalTab:'mine',animalSerial:x.id}))
       }else{
-        el(card,'strong','Buyback grade · '+q.condition)
         note(card,'Offer · '+price(q.amount)+' · Block '+frame.height)
         button(card,'Sell & retire · '+price(q.amount),()=>ui.submit(()=>planAnimalBuyback(ctx,BigInt(npc.id),x,q)))
       }

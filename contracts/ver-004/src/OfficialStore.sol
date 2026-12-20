@@ -455,27 +455,11 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         emit AnimalTermsChanged(breed,rates,units,budget,expected + 1);
     }
 
-    function _offer(AnimalAppraisal.Quote memory q) private view returns (uint256 amount,uint64 revision,uint8 grade,uint8 reason) {
-        grade = q.grade;
-        if (q.reason != 0) return (0,0,grade,q.reason);
-        (uint16[4] memory rates,uint16 units,uint32 budget,uint64 version,uint256 used,uint256 spent) = animalTerms(q.breed);
-        revision = version;
-        Traits.Category c = Traits.Category.Livestock;
-        uint256 sale = prices[keccak256(abi.encode(c,uint32(1),5000 + uint256(q.breed)))].sale / 1 ether;
-        uint256 base = sale < q.base ? sale : q.base;
-        uint256 whole = base * rates[grade] * q.left / (10000 * q.life);
-        amount = whole * 1 ether;
-        Usage storage group = categoryUsage[c];
-        uint256 total = group.day == block.timestamp / 1 days ? group.spent : 0;
-        if (whole == 0) reason = 4;
-        else if (used >= units || spent + whole > budget || total + amount > categoryBudget[c]) reason = 5;
-        else if (amount > IReserveSeed(address(seed)).availableReserve()) reason = 6;
-    }
-
     /// Reasons 1..6: absent/dead, listed, pending cycle, sub-unit value,
     /// daily quota, insufficient reserve. Only zero permits a sale.
     function animalQuote(uint256 id) external view returns (uint256 amount,uint64 version,uint8 grade,uint8 reason) {
-        return _offer(home.animalAppraisal().assess(id));
+        AnimalAppraisal.Quote memory q = home.animalAppraisal().assess(id);
+        return (q.amount,q.version,q.grade,q.reason);
     }
 
     function sellAnimalAt(uint256 npcId,uint256 id,uint256 minPayment,uint64 version) external nonReentrant player {
@@ -484,14 +468,13 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         _service(npcId,c,1);
         AnimalAppraisal.Quote memory q = home.animalAppraisal().assess(id);
         if (q.owner != msg.sender) revert Unauthorized();
-        (uint256 amount,uint64 revision,uint8 grade,uint8 reason) = _offer(q);
-        if (version != revision || amount < minPayment || reason != 0) revert StaleQuote();
-        // The per-breed limits were checked in _offer before any external write.
-        _charge(herdUsage[q.breed],1,amount / 1 ether,type(uint32).max);
-        _charge(categoryUsage[c],1,amount,categoryBudget[c]);
+        if (version != q.version || q.amount < minPayment || q.reason != 0) revert StaleQuote();
+        // The immutable appraisal reads current limits and usage before any write.
+        _charge(herdUsage[q.breed],1,q.amount / 1 ether,type(uint32).max);
+        _charge(categoryUsage[c],1,q.amount,categoryBudget[c]);
         game.policy().retireForStore(id,msg.sender);
-        pool.pay(msg.sender,amount);
-        emit AnimalRepurchased(msg.sender,id,q.breed,grade,amount,revision);
+        pool.pay(msg.sender,q.amount);
+        emit AnimalRepurchased(msg.sender,id,q.breed,q.grade,q.amount,version);
     }
 
     function sell(address asset, uint256 id, uint256 units, uint256 minPayment, uint64 version) external {

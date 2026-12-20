@@ -45,7 +45,7 @@ jobs:
           import {keccak256} from 'ethers'
           const code=JSON.parse(fs.readFileSync('out/FarmBalance.sol/FarmBalance.json')).deployedBytecode.object
           console.log('FarmBalance logic:',keccak256(code))
-          if (keccak256(code) !== '0xda3b1ac10ea68b1ef30b4bc1b9c4e5989fbe61ffdbeae837343e41f2b034ad18') throw Error('FarmBalance pin mismatch')
+          if (keccak256(code) !== '0xbabde4b02b4f3544c7e108282646332fb41d9eaa34cda740f6852e0db7934681') throw Error('FarmBalance pin mismatch')
           JS
       - run: npm run check:contracts
         if: ${{ !cancelled() }}

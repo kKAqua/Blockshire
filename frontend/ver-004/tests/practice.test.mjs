@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {act,advance,createPractice,createShopExample,createFeederExample,rules,feedSchedule,canEat,listChicken,chickenQuote,tradeChicken,animalBudget,animalQuote,sellChicken} from '../game/practice.mjs'
-import {cropPrices,productPrices,toolPrices,disposalFee} from '../../../contracts/ver-004/scripts/economy-data.mjs'
+import {cropPrices,productPrices,toolPrices,disposalFee,animalLimits} from '../../../contracts/ver-004/scripts/economy-data.mjs'
 
 function blocked(s,...args){
   const before=JSON.stringify(s)
@@ -26,6 +26,7 @@ test('practice uses starter costs and cannot access a wallet, network or saved d
   const module=readFileSync(new URL('../game/practice.mjs',import.meta.url),'utf8')
   assert.doesNotMatch(module,/\b(?:import|window|document|fetch|localStorage|sessionStorage|ethereum|XMLHttpRequest|indexedDB)\b/)
   assert.deepEqual(rules.toolCost,Object.values(toolPrices))
+  assert.deepEqual(rules.livestock,animalLimits)
   assert.equal(rules.wheatPrice,cropPrices[0].buyback)
   assert.equal(rules.wheatSale,cropPrices[0].sale)
   assert.equal(rules.eggSale,productPrices[0].sale)
@@ -683,6 +684,7 @@ test('the shop rejects listings, active or uncollected cycles, dead or unowned a
   const reject=reason=>{
     const q=animalQuote(s,1)
     assert.equal(q.reason,reason)
+    if(reason<=3)assert.equal(q.payout,0)
     const before=JSON.stringify(s)
     assert.throws(()=>sellChicken(s,q))
     assert.equal(JSON.stringify(s),before)

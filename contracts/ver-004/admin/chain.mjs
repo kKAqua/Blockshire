@@ -4,7 +4,7 @@ import { checkTargets, confirmWalletTx } from './wallet-check.mjs?v=fixed1'
 import { BrowserProvider, Contract, ZeroAddress, formatUnits, AbiCoder, keccak256, getAddress } from 'ethers'
 import { verifyLive, network, check, physicalRoles } from '../scripts/deploy-core.mjs?v=fixed1'
 import {
-  initial, animalTermsArgs,
+  initial, animalTermsArgs, animalStages, units,
   itemEffects, waterTools, materialIds,
   design,
   uid,
@@ -18,10 +18,10 @@ import {
   ll,
   readable,
   addr,
-} from './model.mjs?v=life1'
+} from './model.mjs?v=animals1'
 import { allFields, effectIds } from '../scripts/talents.mjs?v=tv1'
 
-import { unpackPalette, readWorld, worldMethods, revisionFor } from './world.mjs?v=life1'
+import { unpackPalette, readWorld, worldMethods, revisionFor } from './world.mjs?v=animals1'
 import { decodeSpawnRule } from './spawn.mjs?v=pet5'
 const allowed = {
   AttributeRegistry: [
@@ -173,6 +173,7 @@ export function indexEvents(s, logs, contracts, addresses) {
         'Listed',
         'ProduceBurned',
         'AnimalTermsChanged',
+        'AnimalRepurchased',
         'Budget',
         'TalentChanged',
         'BaseURIChanged',
@@ -194,6 +195,10 @@ export function indexEvents(s, logs, contracts, addresses) {
         block: log.blockNumber,
         tx: log.transactionHash,
         cash,
+      }
+      if (contract==='OfficialStore' && name==='AnimalRepurchased') {
+        item.key=uid(6,1,5000+Number(a[2]))
+        item.label='收购活体 #'+a[1]+' · 品种 #'+(5000+Number(a[2]))+' · '+animalStages[Number(a[3])]+' · '+units(a[4])+' SEED'
       }
       if (contract==='OfficialStore' && name==='AnimalTermsChanged') {
         item.key=uid(6,1,5000+Number(a[0]))
@@ -535,6 +540,7 @@ export async function openRound(wallet, data, m, account) {
       if (op.method==='setAnimalTerms') {
         check(c.OfficialStore.animalTerms && op.args.length===5,'本轮不支持该活体收购操作')
         const [breed,,,,expected]=animalTermsArgs(...op.args)
+        check(!op.key || op.key===uid(6,1,5000+breed),'预览品种与提交参数不一致')
         const terms=await c.OfficialStore.animalTerms(breed)
         check(String(terms[3])===expected,'动物收购参数已被更新，请刷新后重新预览')
       }
@@ -604,6 +610,7 @@ export async function openRound(wallet, data, m, account) {
       for (const k of ['chainId', 'from', 'data', 'to'])
         check(tx[k] === approved[k], '交易内容有变，请重新预览')
       const related = []
+      if (op.method==='setAnimalTerms' || op.method==='setBudgetChecked') related.push('Homestead')
       if (['forward', 'withdraw', 'setPrice'].includes(op.method)) {
         const assets = op.method === 'forward' ? ['Seed', ...groups] :
           op.method === 'withdraw' ? ['Seed', 'MockUSDC', 'MockUSDT'] : ['MockUSDC', 'MockUSDT']

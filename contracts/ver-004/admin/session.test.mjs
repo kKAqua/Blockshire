@@ -253,6 +253,8 @@ test('official stock events count a repurchase, resale and burn exactly once', (
     ]) },
     OfficialStore: { interface: new Interface([
       'event Listed(address indexed asset,uint256 indexed id,uint256 units)',
+      'event AnimalRepurchased(address indexed player,uint256 indexed id,uint8 indexed breed,uint8 grade,uint256 amount,uint64 version)',
+      'event AnimalTermsChanged(uint8 indexed breed,uint16[4] rates,uint16 units,uint32 budget,uint64 version)',
       'event Settled(address indexed player,address indexed asset,uint256 indexed id,bool repurchase,uint256 units,uint256 amount,uint64 version)',
       'event ProduceBurned(uint256 indexed id,uint256 units,uint256 remaining)',
     ]) },
@@ -262,6 +264,8 @@ test('official stock events count a repurchase, resale and burn exactly once', (
   const event = (name, ...args) => ({ address: store,
     ...contracts.OfficialStore.interface.encodeEventLog(name,args) })
   indexEvents(s, [
+    event('AnimalTermsChanged',7,[6000,3500,1000,0],20,800,1),
+    event('AnimalRepurchased',player,15,7,1,seed(13),1),
     move(ZeroAddress, store, 3), event('Listed', farm, 4000, 1),
     move(ZeroAddress, player, 5), move(player, store, 5),
     event('Listed', farm, 4000, 6), event('Settled', player, farm, 4000, true, 5, 500, 1),
@@ -270,6 +274,11 @@ test('official stock events count a repurchase, resale and burn exactly once', (
   ], contracts, { Farm: farm, OfficialStore: store })
   const r = s.rows.find(r => r.key === '5-1-4000')
   assert.deepEqual([r.inventory[4000], r.listed[4000], r.supply, r.issued], ['5', '4', '7', '8'])
+  const paid=s.history.find(e=>e.event==='AnimalRepurchased')
+  assert.equal(paid.key,'6-1-5007')
+  assert.match(paid.label,/#15.*#5007.*饥饿.*13 SEED/)
+  assert.equal(JSON.parse(paid.detail).amount,seed(13))
+  assert.equal(s.history.find(e=>e.event==='AnimalTermsChanged').key,paid.key)
   assert.equal(s.history[0].event, 'ProduceBurned')
   assert.match(s.history[0].label, /#4000 × 1 · 剩余 5 份/)
   assert.equal(JSON.parse(s.history[0].detail).id, '4000')
@@ -972,6 +981,8 @@ test('RC4 refuses stale catalogs without feeding, stock retirement, full balance
     'function animalTerms(uint8) view returns(uint16[4],uint16,uint32,uint64,uint256,uint256)',
     'function setAnimalTerms(uint8,uint16[4],uint16,uint32,uint64)',
     'event AnimalTermsChanged(uint8 indexed breed,uint16[4] rates,uint16 units,uint32 budget,uint64 version)',
+    'event AnimalRepurchased(address indexed player,uint256 indexed id,uint8 indexed breed,uint8 grade,uint256 amount,uint64 version)',
+    'function setBudgetChecked(uint8,uint256,uint256)',
   ]
   const checkAnimals=methods=>requireReleaseCatalog({abi:{...abi,OfficialStore:[...abi.OfficialStore,...methods]},rows})
   assert.doesNotThrow(()=>checkAnimals(animalMethods))

@@ -19,7 +19,7 @@ import {
   flatten,
   tagNames,
 } from '../scripts/talents.mjs?v=tv1'
-import { basePalette,unpackPalette,automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle, lifespanTrait, voucherRoute, legacyAnimalRoute, voucherTraits } from './world.mjs?v=life1'
+import { basePalette,unpackPalette,automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle, lifespanTrait, voucherRoute, legacyAnimalRoute, voucherTraits } from './world.mjs?v=animals1'
 import { productPrices, toolPrices, limits, cropWater } from '../scripts/economy-data.mjs?v=v4rc4'
 import { initialSpawnRule, spawnChange, spawnTuple, petTraits } from './spawn.mjs?v=pet5'
 // The same designs are shared across releases. Check the new care inputs and output widths too.
@@ -62,9 +62,12 @@ export function requireReleaseCatalog(data) {
     'materialCost(uint256)', 'setEffectBps(uint256,uint16,uint64)', 'setFill(uint256,uint16,uint8,uint64)',
     'setDurability(uint256,uint32,uint64)', 'setMaterialCost(uint256,uint16,uint64)']
   const store = new Interface(data?.abi?.OfficialStore || [])
-  if (store.hasFunction('animalTerms') || store.hasFunction('setAnimalTerms') || store.hasEvent('AnimalTermsChanged')) {
-    const event=store.getEvent('AnimalTermsChanged')
-    if (!store.hasFunction('setAnimalTerms(uint8,uint16[4],uint16,uint32,uint64)') ||
+  if (store.hasFunction('animalTerms') || store.hasFunction('setAnimalTerms') || store.hasEvent('AnimalTermsChanged') || store.hasEvent('AnimalRepurchased')) {
+    const event=store.getEvent('AnimalTermsChanged'),sale=store.getEvent('AnimalRepurchased')
+    if (sale?.format('sighash')!=='AnimalRepurchased(address,uint256,uint8,uint8,uint256,uint64)' ||
+        sale.inputs.some((v,i)=>Boolean(v.indexed)!==(i<3)) ||
+        !store.hasFunction('setBudgetChecked(uint8,uint256,uint256)') ||
+        !store.hasFunction('setAnimalTerms(uint8,uint16[4],uint16,uint32,uint64)') ||
         store.getFunction('animalTerms(uint8)')?.outputs.map(x=>x.type).join(',')!=='uint16[4],uint16,uint32,uint64,uint256,uint256' ||
         event?.format('sighash')!=='AnimalTermsChanged(uint8,uint16[4],uint16,uint32,uint64)' ||
         !event.inputs[0].indexed || event.inputs.slice(1).some(x=>x.indexed))

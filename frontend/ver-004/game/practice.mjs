@@ -513,11 +513,12 @@ export function animalQuote(s,serial,day=utcDay()){
   if(!item||item.a.dead)return {serial,day,reason:1,grade:4,payout:0}
   const {a,pen}=item
   const grade=Math.max(a.stage,a.careGrade),bps=rules.buybackBps[grade]
+  if(a.sale||a.ready)return {serial,day,grade,bps,reason:a.sale?2:3,payout:0}
   const base=Math.min(a.adoptionCost,s.chickenCost,s.officialChickenPrice)
   const left=a.expiresAt-s.tick,lifetime=a.expiresAt-a.born
   const payout=Number(BigInt(base)*BigInt(bps)*BigInt(left)/(10000n*BigInt(lifetime)))
   const {units,budget,dailyCategoryBudget}=animalBudget(s,day)
-  const reason=a.sale?2:a.ready?3:payout<1?4:
+  const reason=payout<1?4:
     units<1||payout>budget||payout>dailyCategoryBudget?5:s.treasury<payout?6:0
   const refund=pen?.count===1?pen.meals:0
   return {serial,day,grade,bps,base,left,lifetime,payout,reason,refund,nonce:a.nonce}

@@ -1,7 +1,7 @@
 import {toolGauge} from './balance.mjs?v=003rc5'
 import {rainNow,dayLength} from './clock.mjs'
 import {operation, vendors} from './tool-actions.mjs?v=003rc5'
-import {supportsAnimalBuyback} from './livestock.mjs'
+import {supportsAnimalBuyback} from './livestock.mjs?v=buyback1'
 
 const unit=10n**18n
 const money=value=>{
