@@ -39,6 +39,7 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
 
     Genesis public immutable game;
     OfficialStore public immutable store;
+    address private immutable recipeVault;
     Homestead public immutable home;
     IERC20 public immutable seed;
     uint256 public constant MONTH = 30 * 900;
@@ -124,6 +125,13 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         seed = g.seed();
         store = OfficialStore(g.attributes().inventory());
         if (address(store) == address(0) || store.game() != g) revert InvalidStock();
+        IWishVaults controller = IWishVaults(g.attributes().controller());
+        recipeVault = controller.vault(Traits.Category.Item);
+        if (recipeVault.code.length == 0 || recipeVault == address(store) || recipeVault == address(store.pool())
+            || recipeVault == address(g.treasury())) revert InvalidStock();
+        for (uint8 i; i < 4; ++i) {
+            if (controller.vault(Traits.Category(i)) != recipeVault) revert InvalidStock();
+        }
     }
 
     function reserved() public view returns (uint256) {
@@ -512,7 +520,7 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
     function _holders() private view returns (address[5] memory holders) {
         holders[0] = address(store);
         holders[1] = address(this);
-        holders[2] = IWishVaults(game.attributes().controller()).vault(Traits.Category.Item);
+        holders[2] = recipeVault;
         holders[3] = address(game.treasury());
         holders[4] = address(store.pool());
     }

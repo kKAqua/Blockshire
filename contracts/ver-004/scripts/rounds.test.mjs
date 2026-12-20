@@ -3,7 +3,7 @@ import {issuanceState,planNextSeries,readGeneration} from './generations.mjs'
 import { storePlan } from './store-plan.mjs'
 import { kitData } from './browser-kit.mjs'
 import {session,unpack,guardedWallet,actions,remainingGas,supportsAtomic,submitBatch,batchHash} from './browser/wallet.mjs'
-import {releaseTag,previousTags,checkReleaseInterface,disposalQuote,genesisInput,wrapper,roundSpeed,checkSpeed,fundingPlan,fundIndex,verifyEffect,creationGasLimit,estimateCreation,atomicGroups,validateGroups} from './deploy-core.mjs'
+import {physicalRoles,checkRoleLayout,releaseTag,previousTags,checkReleaseInterface,disposalQuote,genesisInput,wrapper,roundSpeed,checkSpeed,fundingPlan,fundIndex,verifyEffect,creationGasLimit,estimateCreation,atomicGroups,validateGroups} from './deploy-core.mjs'
 import { prepare, alignClearMaturity, advanceTicks } from './prepare.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -16,6 +16,26 @@ import { createServer } from 'node:net'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Contract, ContractFactory, Interface, JsonRpcProvider, parseEther } from 'ethers'
 import { deployRound, selectRound, directory, json, network } from './rounds.mjs'
+
+test('role aliases never merge unrelated contracts, old vaults or NFT collections',()=>{
+  const keys=['GenesisPlan','Seed','TriggerRegistry','MintController','RoundPolicy','Marketplace','NpcBoard',
+    'ItemVault','FarmVault','HouseVault','PetVault','CharacterVault','Houses','Farms','OfficialStore']
+  const before=Object.fromEntries(keys.map((k,i)=>[k,'0x'+(i+1).toString(16).padStart(40,'0')]))
+  const old=Object.fromEntries(keys.map(k=>[k,[]]))
+  assert.deepEqual(checkRoleLayout(before,old),keys)
+  const shared={...before,GenesisPlan:before.Seed,RoundPolicy:before.Marketplace,TriggerRegistry:before.MintController}
+  for (const name of keys.filter(n=>n.endsWith('Vault')))shared[name]=before.CharacterVault
+  const entry=name=>[{type:'function',name}]
+  const current={...old,Seed:entry('prepare'),Marketplace:entry('setSpeed'),MintController:entry('passes')}
+  const roles=checkRoleLayout(shared,current)
+  assert.deepEqual(roles,['Seed','MintController','Marketplace','NpcBoard','CharacterVault','Houses','Farms','OfficialStore'])
+  assert.throws(()=>checkRoleLayout(shared,old),/layout mismatch/)
+  assert.throws(()=>checkRoleLayout(before,current),/layout mismatch/)
+  for(const change of [{Houses:shared.Farms},{NpcBoard:shared.RoundPolicy},{HouseVault:before.HouseVault},
+    {OfficialStore:shared.CharacterVault},{ItemVault:'0x'+'00'.repeat(20)}]){
+    assert.throws(()=>physicalRoles({...shared,...change}))
+  }
+})
 
 test('deployment speed, budget and transaction order use the same rules in both kits', () => {
   assert.equal(roundSpeed(),10)
@@ -371,6 +391,17 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   const abi = json(join(directory('local',releaseTag,root).dir,'abi.json'))
   const at = name => new Contract(a[name],abi[name],buyer)
   assert.equal(Object.keys(a).length,37)
+  assert.equal(checkRoleLayout(a,abi).length,30)
+  assert.equal(new Set(Object.values(a)).size,30)
+  for(const name of ['HouseVault','FarmVault','PetVault','ItemVault'])assert.equal(a[name],a.CharacterVault)
+  assert.equal(a.MintController,a.TriggerRegistry)
+  assert.equal(a.Seed,a.GenesisPlan)
+  assert.equal(a.Marketplace,a.RoundPolicy)
+  assert.notEqual(a.NpcBoard,a.Marketplace)
+  assert.equal(await at('Seed').plan(),a.Seed)
+  assert.equal(await at('Marketplace').launchPolicy(),a.Marketplace)
+  assert.equal(await at('MintController').triggers(),a.MintController)
+  assert.equal(await at('TriggerRegistry').controller(),a.MintController)
   assert.equal(await at('FarmBalance').home(),a.Homestead)
   assert.equal(await at('Homestead').balanceRules(),a.FarmBalance)
   await assert.rejects(prepare(provider,'sepolia',releaseTag,root), /local Anvil/)

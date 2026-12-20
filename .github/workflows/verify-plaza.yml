@@ -27,6 +27,17 @@ jobs:
       - name: Inspect creation and runtime sizes
         run: |
           node -e "for(const k of ['Seed','LaunchMarket','Marketplace','TriggerRegistry','RecipeVault','WishingPool','Genesis','OfficialStore','MintController','Wildlife','RoundRandomness','LaunchFactory','AttributeRegistry','BalanceFactory','GameEngine','SeedFactory']) {const fs=require('node:fs');const f=fs.readdirSync('out').find(dir=>fs.existsSync('out/'+dir+'/'+k+'.json'));const a=require('./out/'+f+'/'+k+'.json');console.log(k,'runtime',(a.deployedBytecode.object.length-2)/2,'creation',(a.bytecode.object.length-2)/2)}"
+      - name: Check rehearsal build and interface digests
+        run: |
+          node --input-type=module <<'JS'
+          import {kitData} from './scripts/browser-kit.mjs'
+          import {releaseTag} from './scripts/deploy-core.mjs'
+          import {json} from './scripts/rounds.mjs'
+          for(const name of ['dashboard','example']){
+            const {buildSha256,abiSha256,genesisDigest}=kitData(releaseTag,'0x'+'01'.repeat(20),json('config/genesis.'+name+'.json'),10).plan
+            console.log('Pins:',name,buildSha256,abiSha256,genesisDigest)
+          }
+          JS
       - run: npm run check:contracts
       - run: forge test --match-contract '^WishingPoolTest$' -vvv
         if: ${{ !cancelled() }}
@@ -46,4 +57,11 @@ jobs:
           assert.equal(keccak256(code),'0x38fec1dac5be39a75f496b3a151a3c0ff1feefcaf9add27198b241d184547930')
           JS
       - run: node --test admin/*.test.mjs
+        if: ${{ !cancelled() }}
+      - run: node --test scripts/rounds.test.mjs
+        if: ${{ !cancelled() }}
+      - run: node --test ../../frontend/ver-004/tests/*.test.mjs
+        if: ${{ !cancelled() }}
+      - run: cd ../.. && node scripts/check-repository.mjs
+        working-directory: contracts/ver-004
         if: ${{ !cancelled() }}

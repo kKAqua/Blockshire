@@ -1,8 +1,8 @@
-import {chooseRound, publishRound, watchStudio} from './round-link.mjs?v=v4rc4'
+import {chooseRound, publishRound, watchStudio} from './round-link.mjs?v=layout1'
 import {readGarden, prepareGarden, gardenView} from './garden.mjs?v=v4rc4'
 import {readOnboarding, prepareStart, onboardingView} from './onboarding.mjs'
 import { BrowserProvider, Contract, formatEther, getAddress, ZeroAddress } from 'ethers'
-import { network, verifyLive, chains, check } from '../scripts/deploy-core.mjs?v=v4rc4'
+import { network, verifyLive, chains, check, physicalRoles } from '../scripts/deploy-core.mjs?v=layout1'
 import { icon } from './icons.mjs'
 
 // No user-provided ABIs, RPC endpoints, arbitrary calls or unrestricted approvals.
@@ -28,8 +28,9 @@ export function validateManifest(m, abi) {
     'Choose a completed Ver. 004 RC4 round manifest for Base Sepolia or local Anvil.')
   const keys = Object.keys(abi)
   const addresses = keys.map(key => getAddress(m.addresses[key]))
-  check(keys.length === Object.keys(m.addresses).length && !addresses.includes(ZeroAddress)
-    && new Set(addresses).size === keys.length, 'The manifest has missing or duplicate contracts.')
+  check(keys.length === Object.keys(m.addresses).length && !addresses.includes(ZeroAddress),
+    'The manifest has missing or unexpected contracts.')
+  physicalRoles(m.addresses)
 }
 
 export function vendors(npcs, id) {

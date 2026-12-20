@@ -165,6 +165,9 @@ export const races = [
 ]
 export const managed = [0, 1, 2, 3, 9]
 export const vaults = ['CharacterVault', 'HouseVault', 'FarmVault', 'PetVault', 'ItemVault']
+export const vaultLabel = (s, name) => s.vaultRoles.length === 1
+  ? '共享配方金库'
+  : kindNames[managed[vaults.indexOf(name)]] + '配方金库'
 export const collections = (c) => groups[c <= 3 ? c : c < 8 ? 4 : 5]
 export const uid = (c, g, id) => [c, g, id].join('-')
 export const identity = (r) => [r.c, r.g, r.id]
@@ -295,6 +298,7 @@ export function initial(data, p = data.plan) {
     budgets: {},
     uris: {},
     imageUris: {},
+    vaultRoles: [vaults[0]],
     vaultBalances: {},
     quotes: { MockUSDC: '1000000', MockUSDT: '1000000' },
     day: 0,
@@ -376,10 +380,10 @@ export function draftPreview(data) {
     if (n && r.c === 3) r.tokens = [String(pet++)]
     if (n && r.c === 0) r.tokens = [r.id]
   }
-  s.vaultBalances.CharacterVault = seed(100)
+  s.vaultBalances[vaults[0]] = seed(100)
   const house = s.rows.find((r) => r.key === '1-1-0')
   const wheat = s.rows.find((r) => r.key === '5-1-4000')
-  wheat.vaults = { FarmVault: { 4000: '2' } }
+  wheat.vaults = { [vaults[0]]: { 4000: '2' } }
   wheat.inventory[4000] = '5'
   wheat.listed[4000] = '3'
   const eggs = s.rows.find((r) => r.key === '7-1-6000')
@@ -586,6 +590,7 @@ export function applyDemo(s, op) {
       break
     }
     case 'forward': {
+      if (!s.vaultRoles.includes(op.target)) throw Error('请使用当前轮次的配方金库')
       if (op.token === 'Seed') {
         s.vaultBalances[op.target] = String(BigInt(s.vaultBalances[op.target] || 0) - BigInt(c))
         s.totals.reserve = String(BigInt(s.totals.reserve) + BigInt(c))

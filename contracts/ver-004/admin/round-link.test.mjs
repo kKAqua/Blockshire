@@ -54,6 +54,22 @@ test('reject a partial or mismatched round and preserve the last valid candidate
     assert.deepEqual(storedRound(env),fixture())
   }
 })
+test('shared recipe roles require a complete group and matching runtime hashes',()=>{
+  const m=fixture()
+  function share(source,role) {
+    m.addresses[role]=m.addresses[source]
+    m.codeHashes[role]=m.codeHashes[source]
+  }
+  share('CharacterVault','FarmVault')
+  assert.throws(()=>publicRound(m))
+  for (const n of ['ItemVault','HouseVault','PetVault']) share('CharacterVault',n)
+  assert.deepEqual(publicRound(m),m)
+  m.codeHashes.PetVault=hex(9999)
+  assert.throws(()=>publicRound(m))
+  share('CharacterVault','PetVault')
+  share('Farm','Items')
+  assert.throws(()=>publicRound(m))
+})
 test('malformed local data and storage refusal degrade to manual file selection',()=>{
   const env=mockEnv()
   env.saved.set(roundKey,'not json')
