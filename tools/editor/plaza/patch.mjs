@@ -33,8 +33,8 @@ export function extendPlaza(source){
     [1408,469],[1488,531],[1596,570],[1648,583],[1718,631],[1818,649],
     [1863,632],[1938,583],[2006,513],
     // Round the beached boat. Stop on the quay, short of the waterline.
-    [2012,554],[2048,570],[2093,577],[2093,624],[2068,658],[1988,689],
-    [1891,733],[1745,686],[1675,724],[1656,718],[1633,698],[1590,714],
+    [2012,554],[2048,570],[2093,577],[2093,616],[2052,617],[2017,633],[1984,676],
+    [1891,717],[1745,686],[1675,724],[1656,718],[1633,698],[1590,714],
     [1590,764],[1609,770],[1609,811],[1559,840],[1560,857],[1582,865],
     [1608,862],[1649,882],[1793,929],[1843,929],[1845,954],[1772,976],[1688,977],
     ${district('[1032,682]','[1104,900]',548,314)},
@@ -92,9 +92,9 @@ function hit(x,y,hosts){`)
   patch("const [board,people]=await Promise.all([load('plaza/plaza'),loadCast(path=>load(path.slice(0,-4)))])",`const [board,people,woodland,smithy,merchants,quarter]=await Promise.all([
     load('plaza/plaza'),loadCast(path=>load(path.slice(0,-4))),
     load('estate/plains.webp',true).catch(()=>null),
-    load(new URL('smithy.webp?v=quay2',location.href).href,true),
+    load(new URL('smithy.webp?v=quay3',location.href).href,true),
     load(new URL('vendors.png',location.href).href,true),
-    load(new URL('quarter.png?v=quay2',location.href).href,true)
+    load(new URL('quarter.png?v=quay3',location.href).href,true)
   ])`)
   patch('  // Never mutate the shared NPC catalogue.',`  const original=plazaGround(board,woodland,smithy,quarter)
   const square=createSquare({scene,BS,people,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches})

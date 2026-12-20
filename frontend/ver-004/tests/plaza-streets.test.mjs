@@ -57,7 +57,7 @@ test('the west flagstones run from the tavern steps to the forest edge, past the
 })
 
 test('the river quay ends on dry land and the old bridge is no longer walkable',()=>{
-  for(const p of [[2060,500],[2090,548],[2190,484],[2240,505],[2130,610],[2050,900],[2160,1130]]){
+  for(const p of [[2060,500],[2090,548],[2190,484],[2240,505],[2130,610],[2050,657],[2068,650],[2020,658],[2050,900],[2160,1130]]){
     assert.ok(!can(...p),'water or boat '+p)
   }
   for(const point of [[1996,542],[1866,666],[1745,958],[1156,863]]){
@@ -65,7 +65,7 @@ test('the river quay ends on dry land and the old bridge is no longer walkable',
     walk([2093,600],point)
   }
   assert.deepEqual([...nearest(2300,600)],[2093,600])
-  assert.equal(walk([1730,666],[2030,666]).length,1)
+  assert.equal(walk([1730,666],[1985,666]).length,1)
 })
 
 test('the market bin has a solid base and free approaches from the fountain and trading counter',()=>{
