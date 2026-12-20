@@ -17,6 +17,10 @@
 <link rel="stylesheet" href="../../ver-004/play/tools.css?v=2275c372c082cc6d">
 <link rel="stylesheet" href="../../ver-004/play/homestead.css?v=2275c372c082cc6d">
 <link rel="stylesheet" href="../../ver-004/play/admission.css?v=2275c372c082cc6d">
+<style>
+/* Let the interaction control stay visible while a route notice is up. */
+#toast:not([hidden]){bottom:max(calc(136px + env(safe-area-inset-bottom)),18vh);pointer-events:none}
+</style>
 </head><body>
 <section id="splash" aria-label="BlockShire">
 <div class="splash-air" aria-hidden="true"></div>

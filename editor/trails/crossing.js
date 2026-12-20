@@ -45,7 +45,10 @@
   }
   addEventListener('message',e=>{
     const d=e.data
-    if(e.source!==parent||e.origin!==origin||d?.channel!==channel||d.region!==region)return
+    // Design is an inline frame hosted by the scene editor. Its gate runs
+    // in the enclosing workspace. The isolated play frame accepts only its parent.
+    const sourceOK=e.source===parent||(location.protocol==='about:'&&e.source===parent.parent)
+    if(!sourceOK||e.origin!==origin||d?.channel!==channel||d.region!==region)return
     if(d.type==='walk'){dispatchEvent(new Event('crossing-walk'));return}
     if(d.type!=='sync')return
     const changed=fixed!==!!d.fixed

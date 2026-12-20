@@ -14,7 +14,7 @@ async function run(browser,r){
  const errors=[]
  p.setDefaultTimeout(13500)
  p.on('pageerror',e=>{errors.push(e.message);log('ERROR',e.message,e.stack?.slice(0,350))})
- p.on('console',m=>{if(['error','warning'].includes(m.type()))log('console',m.text().slice(0,240))})
+ p.on('console',m=>{if(['error','warning'].includes(m.type())||m.text().includes('gate'))log('console',m.text().slice(0,240))})
  p.on('response',res=>{if(res.status()>=400)log('HTTP',res.status(),res.url().slice(-160))})
  try{
  if(r===4){
@@ -47,16 +47,26 @@ async function run(browser,r){
    assert(await editor.locator('body').evaluate(()=>!!document.querySelector('#host iframe')?.contentWindow?.Crossing))
    const work=editor.frameLocator('#host iframe')
    const walk=()=>work.locator('body').evaluate(()=>window.dispatchEvent(new Event('crossing-walk')))
-   const interact=()=>work.locator('body').press('e')
+   const interact=()=>work.locator('canvas').first().press('e')
+   await work.locator('body').evaluate(()=>{
+     const c=window.Crossing,paint=c.paint
+     c.paint=(ctx,s,v,t,fg)=>{
+       window.here=[s.region,s.editing,s.actor.x,s.actor.y,c.fixed,!!c.near(s),location.protocol,parent.location.origin]
+       return paint(ctx,s,v,t,fg)
+     }
+     addEventListener('message',e=>{if(e.data.channel==='bs:crossing:1')console.log('state from gate',e.origin,e.source===parent,e.source===parent.parent,e.data.type,e.data.region)})
+   })
+   const where=async()=>log('actor',await work.locator('body').evaluate(()=>window.here))
+   await editor.locator('body').evaluate(()=>addEventListener('message',e=>{if(e.data.channel==='bs:crossing:1')console.log('gate from scene',e.origin,e.source===document.querySelector('#host iframe').contentWindow,e.data.type,e.data.region)}))
    await walk()
-   await p.waitForTimeout(5800)
-   await interact()
+   await p.waitForTimeout(6300)
+   await where();await interact()
    await editor.locator('#pay-repair').waitFor()
    await editor.locator('#pay-repair').click()
    await p.waitForTimeout(300)
    await walk()
-   await p.waitForTimeout(8500)
-   await interact()
+   await p.waitForTimeout(9200)
+   await where();await interact()
    await p.frameLocator('#encounters iframe').locator('#farm').waitFor()
    log('design PASS')
    assert.deepEqual(errors,[])
