@@ -1,19 +1,19 @@
 import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=78aec7aa97babb57'
 import {aggregate} from './rpc-aggregate.mjs?v=78aec7aa97babb57'
-import {playerAction} from './actions.mjs?v=genes1'
+import {playerAction} from './actions.mjs?v=tv1'
 import {BrowserProvider, Contract, getAddress, sha256} from '../ethers.min.js'
-import {verifyLive, network, check} from '../deploy-core.mjs?v=genes1'
+import {verifyLive, network, check} from '../deploy-core.mjs?v=tv1'
 import {readOnboarding, startOperation, enabledPrice} from '../onboarding.mjs?v=78aec7aa97babb57'
 import {readBoard} from './board.mjs?v=78aec7aa97babb57'
 import {readFarmRules,readGearRules} from './balance.mjs?v=78aec7aa97babb57'
 import {validSpeed} from './clock.mjs?v=78aec7aa97babb57'
-import {readRanch} from './ranch.mjs?v=genes1'
+import {readRanch} from './ranch.mjs?v=tv1'
 import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=78aec7aa97babb57'
 
 const chain = '0x14a34'
 const pins = {
   'manifest.json': 'editor',
-  'data.json': '7f5bc2bbbda56a45145074343314ba764b2d7deff10137fcc8e589faf251a23d',
+  'data.json': 'ccd8f567d02bc8e485130c78c3e99627214f01aaf6e5a20700e15a5839bcebec',
 }
 async function load(name) {
   const resp = await fetch(new URL('../'+name,import.meta.url), {mode:'same-origin',redirect:'error',cache:'no-cache'})

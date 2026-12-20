@@ -63,7 +63,7 @@ export function subscribeRules(callback){
   const changed=event=>{
     const key=event.type===updates?event.detail:event.key
     if(key===null||key===KEY)callback('rules')
-    else if(key==='blockshire:pet-tuning:1'||key===PARTY||key===TRIAL+'limit')callback('party')
+    else if(key==='blockshire:pet-tuning:2'||key==='blockshire:pet-design:2'||key===PARTY||key===TRIAL+'limit')callback('party')
     else if(key?.startsWith(TRIAL))callback('trial',Number(key.slice(TRIAL.length)))
   }
   const events=['storage',updates]
@@ -149,12 +149,14 @@ export function resizeParty(n){
 }
 export function practiceParty(){
   const row=read(PARTY)
-  const collection=Array.isArray(row?.collection)?row.collection.filter(x=>x&&clamp(x.species,15)&&Number.isSafeInteger(x.seed)&&clamp(x.factor,200)>0):[]
+  const collection=Array.isArray(row?.collection)?row.collection.filter(x=>x&&clamp(x.species,15)&&Number.isSafeInteger(x.seed)&&(x.talentValue==null?clamp(x.factor,200)>0:Number.isInteger(x.talentValue)&&x.talentValue>=0&&x.talentValue<1000))
+    .map(x=>x.talentValue!=null?x:{...x,seed:(x.seed&2047)+2048*[0,0xe11f41,0xf9930a,0x14c178,0x1e8eff,0x8943ee,0xfb5fb3,0x99e4fa][x.seed>>5&7],
+      talentValue:Math.max(0,Math.min(999,(x.factor-100)*10))}):[]
   const ids=[],members=[]
   for(let i=0;i<5;i++){
     const species=clamp(row?.members?.[i],15)
     let id=clamp(row?.ids?.[i],collection.length)
-    if(species&&!row?.ids)id=collection.push({species,seed:6553600,factor:100})
+    if(species&&!row?.ids)id=collection.push({species,seed:0,talentValue:0})
     if(i>=equipLimit())continue
     if(!species||collection[id-1]?.species!==species||ids.includes(id))id=0
     ids.push(id);members.push(id?species:0)

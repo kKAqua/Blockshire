@@ -93,15 +93,15 @@
     },
     {
       "trait_type": "Effect",
-      "value": "Growth"
+      "value": "Cold growth"
     },
     {
       "trait_type": "Bonus (bps)",
-      "value": 300
+      "value": 500
     },
     {
       "trait_type": "Condition",
-      "value": "Added to crop growth rate while equipped"
+      "value": "Added to growth of cold crops"
     }
   ]
 }

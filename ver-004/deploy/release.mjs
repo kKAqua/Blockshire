@@ -1,49 +1,49 @@
 export default {
   "tag": "ver-004-rc4",
-  "buildSha256": "1028ddc13e9b43061d9a488b3967e36a6e18678f255d6ded4bf1609211650aef",
-  "abiSha256": "e9c00689edefafb7d57b40027b22eb5a8b247181bda7fe35bb01d063ee6206e9",
-  "genesisDigest": "0x4a22ad0ab2d65a053433bb0ebd0abff9c9efd93470af771a4347d1df8d0c2a7c",
-  "originalDigest": "0x8abd16a953f5bd9879263f32f28aa21ab9028b3e103478f89aa20815fcdf24a6",
+  "buildSha256": "dd015b6aa3a714cc1e8c4f3c739aef73bca486e24c2adc652268dea734e929a6",
+  "abiSha256": "7311d2f1af9ee5ba6f55ebb8ce21c9e8aa8eb7d5445bdee4bff7a3f8f91dd1d6",
+  "genesisDigest": "0xf5bc64d90daf83ee277ad3700570dec93aa97b9389ee58e510d54791b2625a34",
+  "originalDigest": "0x64c331d3871b9d5d8acb0a2cfc6b103dc331cf1979b48579676a202a743323bc",
   "contracts": {
     "BalanceFactory": {
       "source": "src/FarmBalance.sol",
       "contract": "BalanceFactory",
-      "sha256": "0x0cb2e17b2f2bea1ecbd98a46f31b013e01b7f077779fc046b727dbf444cb7a2f"
+      "sha256": "0x68b447299153b8fac3ffe7c06db832238a069e8a5f01da7db50aa4771c60e987"
     },
     "RoundFactory": {
       "source": "src/Launch.sol",
       "contract": "LaunchFactory",
-      "sha256": "0x95c35eaa71ec4ea30f1d9d0174ab9bcd8b3e4d2f83f8b9e45a23705ff6a4cec4"
+      "sha256": "0x36e232d319175e45625325ae7292f1b995fd99d1099e116d756181234a8c53e3"
     },
     "RoundRandomness": {
       "source": "src/testnet/RoundRandomness.sol",
       "contract": "RoundRandomness",
-      "sha256": "0x7e4b6a14ce0428fd3e4390faa65c0adb30393dede4d88d5793f794fa7ab5af45"
+      "sha256": "0x6e6729f803268f90e2683247c6f4a01ef63a9823dfad6c8f55f1c80ff97b89c4"
     },
     "Genesis": {
       "source": "src/Genesis.sol",
       "contract": "Genesis",
-      "sha256": "0xc8aab624a1d75bc9707d8c6281cb2222bd46313b975823e387e3ad88ebbd4d90"
+      "sha256": "0xc1a04b7261f1590000b36b90a5e1bba45e3ea80ecf78c7d0924f0f8cd05d4e10"
     },
     "Homestead": {
       "source": "src/Homestead.sol",
       "contract": "Homestead",
-      "sha256": "0x0af2af0476524dd140ec80a38460476b27f6e4349241b9d984585a997601c70e"
+      "sha256": "0xdf753c356bc0ad5b87e2dea7b69f96aecf0c3e5c060b8f18cd3e9f74987f0f06"
     },
     "Wildlife": {
       "source": "src/Wildlife.sol",
       "contract": "Wildlife",
-      "sha256": "0x8e5d239e92cc2fedbf7584dba5ca509af30ca2874813ba0def333b8450e14f85"
+      "sha256": "0x80d33df21e8cfd73e3622f9be21f2101dcc4cecaccbd51c39818154a63719e59"
     },
     "Marketplace": {
       "source": "src/Launch.sol",
       "contract": "LaunchMarket",
-      "sha256": "0x5f8fba241b03d36c3d0a09545307d9befe33a463ed0b1225a1a91ef5e1a7ac16"
+      "sha256": "0x822ec767ee85f9fcd86cad42f3e8ba01b7a4f9fb4526763166b77880cc81c182"
     },
     "MintController": {
       "source": "src/MintController.sol",
       "contract": "MintController",
-      "sha256": "0x2aab7930a02928dbc015a54ecff0381c25129a83ea355e541335c04293922ba6"
+      "sha256": "0xf25e60031374af4cc1dbcee0c3186ff7a092870a085e5f3a9bce0d14928134aa"
     }
   }
 }

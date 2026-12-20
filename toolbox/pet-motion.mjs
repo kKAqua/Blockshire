@@ -73,8 +73,85 @@ function build(id,v){
 const pulse=[0,1,1,1,0,-1,-1,-1],rise=[0,0,-1,-1,-1,0,0,0]
 const tread=[3,1,0,-2,-3,-2,1,3],arc=[0,0,0,0,0,2,3,2]
 const lights=['#fff6bd','#fffde5','#ffffff']
+// Genesis flight uses the original resting cel. Shoulders, wrists and tips
+// lead one another through an eight-pose cycle, mirrored about the body.
+const wings={
+  5:[73,'281934','426b27','89bf2d','d4ed55','fff5a6'],
+  7:[44,'271334','153e78','008fbd','62dcd9','ffd343'],
+  9:[55,'401537','be2044','fa5438','ffad39','fff48d'],
+  13:[65,'251638','483182','7755aa','ae91ed','73f1eb'],
+  15:[80,'23183e','4153ab','6499ee','9aeaff','ecffff']
+}
+export const flying=id=>Object.hasOwn(wings,id)
+export const cadence=(id,action)=>action==='walk'&&flying(id)?wings[id][0]:timing[action]
+export const flightStep=(level,moving,dt)=>Math.min(1,Math.max(0,level+dt*(moving?5:-3.8)))
+export const altitude=h=>h*h*(3-2*h)
+function flight(id,v,f){
+  const {src,addons,owners}=build(id,v),out=Array(4096).fill(null)
+  const colors=wings[id].slice(1).map(c=>'#'+c)
+  const side=v===1,dragon=id===5||id===15,center=id===5?29:id===15?27:id===9?30:32
+  const bodyY=[0,1,1,0,-1,-2,-2,-1][f]
+  const put=(x,y,c)=>{if(x>0&&x<63&&y>0&&y<63)out[idx(x,y)]=c}
+  // Integer scanlines keep the feather edges and membrane ribs crisp.
+  function polygon(points,color){
+    const ys=points.map(p=>p[1])
+    for(let y=Math.min(...ys);y<=Math.max(...ys);y++){
+      const xs=[]
+      for(let i=0;i<points.length;i++){
+        const [a,b]=points[i],[c,d]=points[(i+1)%points.length]
+        if((b<=y&&d>y)||(d<=y&&b>y))xs.push(Math.round(a+(c-a)*(y-b)/(d-b)))
+      }
+      xs.sort((a,b)=>a-b)
+      for(let j=0;j+1<xs.length;j+=2)for(let x=xs[j];x<=xs[j+1];x++)put(x,y,colors[color])
+    }
+  }
+  function wing(sign,far=false){
+    const root=side?(far?40:32):center+sign*(dragon?9:10)
+    const y=bodyY+(id===13?35:39)-(far?4:0)
+    const reach=(side?26:Math.min(21,sign===1?61-root:root-2))*(far?.8:1)
+    const wrist=[-13,-12,-7,2,7,5,-2,-9][f],tip=[-18,-21,-16,0,13,16,5,-8][f]
+    const span=[.72,.86,1,1,.87,.64,.59,.61][f]
+    const pt=(u,d=0)=>[Math.round(root+sign*reach*span*u),Math.round(y+(u<.52?wrist*u/.52:wrist+(tip-wrist)*(u-.52)/.48)+d)]
+    const poly=(c,...pts)=>polygon(pts.map(p=>pt(...p)),c)
+    const shade=far?1:2
+    if(dragon){
+      poly(0,[-.10,1],[.39,-2],[.53,-3],[.65,-1],[1,1],[.96,11],[.79,8],[.65,12],[.48,9],[.28,12],[0,6])
+      poly(shade,[0,1],[.43,-1],[.55,-1],[.94,2],[.92,8],[.77,6],[.64,10],[.48,7],[.28,10],[0,5])
+      for(const u of [.28,.65,.94])poly(1,[.49,0],[u,11],[u-.09,9])
+      poly(3,[0,0],[.47,-1],[.93,2],[.52,2],[0,3])
+      poly(4,[.41,0],[.52,-2],[.59,1],[.47,2])
+    }else{
+      for(let k=3;k>=0;k--){
+        const u=1-.11*k,d=k*3
+        poly(0,[-.07,2],[.46,d-2],[u,d-1],[u-.04,d+3],[.45,d+5],[0,8])
+        poly(k===0?3:shade,[0,3],[.46,d],[u-.06,d],[u-.14,d+2],[.39,d+4],[.02,6])
+      }
+      poly(1,[0,0],[.44,-2],[.66,1],[.5,6],[.34,5],[.26,8],[0,6])
+      poly(far?2:4,[0,1],[.44,0],[.59,1],[.41,4],[.31,3],[.19,6],[0,4])
+    }
+  }
+  if(side)wing(-1,true)
+  if(!side&&v===0){wing(-1);wing(1)}
+  for(let n=0;n<src.length;n++)if(src[n]){
+    const x=n%64,y=n>>6,part=owners[n]-10
+    const folded=part>=0&&(side?part===(addons.length-1):part<2)
+    if(folded&&!side&&Math.abs(x-center)>12&&y>=34&&y<=(dragon?46:52))continue
+    if(side&&folded&&y>=37&&x<19&&id!==9)continue
+    if(side&&!dragon&&id!==9&&x<21&&y>=36&&y<54)continue
+    if(!dragon&&y>55)continue
+    if(!side&&!dragon&&id!==9&&y>36&&Math.abs(x-center)>13)continue
+    // Tuck the toes into the belly while preserving the uncompressed tail.
+    const feet=owners[n]>0&&owners[n]<10
+    const tuck=feet||dragon&&y>49&&x>=(side?20:12)&&x<=(side?48:39)
+    put(x,y+bodyY-(tuck?Math.max(0,Math.floor((y-49)*.55)):0),src[n])
+  }
+  if(side)wing(-1)
+  if(v===2){wing(-1);wing(1)}
+  return connectedBody(out)
+}
 export function pixels(id,face,action,frame){
   const v=faces.indexOf(face),side=v===1,walk=action==='walk',f=frame&7
+  if(walk&&flying(id))return flight(id,v,f)
   const {src,owners,legs,addons}=build(id,v),g=Array(4096).fill(null)
   const bird=[7,9,13].includes(id),bounce=id===1||id===2||id===11
   const wave=pulse[f]
@@ -146,6 +223,9 @@ export function pixels(id,face,action,frame){
     const q=candidates[Math.floor(candidates.length*.26)]
     if(q)for(const o of (f===2?[0]:[0,1,-1,-64,64]))if(g[q+o])g[q+o]=lights[id%3]
   }
+  return connectedBody(g)
+}
+function connectedBody(g){
   // Trim isolated flecks at the edges of moving plumes. Keep the connected silhouette.
   const connected=new Uint8Array(4096),stack=[],group=[]
   let main=[]

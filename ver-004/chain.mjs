@@ -1,7 +1,7 @@
 // No arbitrary contract calls or keys. A verified manifest and the app's own ABI
 // identify allowed destinations. The target contracts always enforce permissions.
 import { BrowserProvider, Contract, ZeroAddress, formatUnits, AbiCoder, keccak256, getAddress } from './ethers.min.js'
-import { verifyLive, network, check } from './deploy-core.mjs?v=genes1'
+import { verifyLive, network, check } from './deploy-core.mjs?v=tv1'
 import {
   initial,
   itemEffects, waterTools, materialIds,
@@ -17,10 +17,10 @@ import {
   ll,
   readable,
   addr,
-} from './model.mjs?v=genes1'
-import { allFields, effectIds } from './talents.mjs?v=genes1'
+} from './model.mjs?v=tv1'
+import { allFields, effectIds } from './talents.mjs?v=tv1'
 
-import { readWorld, worldMethods, revisionFor } from './world.mjs?v=genes1'
+import { unpackPalette, readWorld, worldMethods, revisionFor } from './world.mjs?v=tv1'
 import { decodeSpawnRule } from './spawn.mjs?v=pet5'
 const allowed = {
   AttributeRegistry: [
@@ -32,7 +32,7 @@ const allowed = {
   ],
   Homestead: ['registerPropertyWithBonuses'],
   Habitat: ['setPetRule','setSpawnRule','setScoutCooldown','setEquipLimit','setPetTuning','setRepairPrice'],
-  FarmBalance: ['setCropRule', 'setBreedRule',...worldMethods],
+  FarmBalance: ['setPalette','setCropRule', 'setBreedRule',...worldMethods],
   TalentLogic: ['setEffectBps', 'setFill', 'setDurability', 'setMaterialCost'],
   TalentBook: ['editRaceChecked', 'editDesignChecked'],
   MintController: ['configureChecked', 'mintStock'],
@@ -404,6 +404,7 @@ export async function snapshot(data, m, p, c, account) {
   check(BigInt(s.history.filter((e) => e.event === 'TalentChanged').length) >= revision, '天赋事件记录不完整')
   await Promise.all([
     readFarmRules(s, c.FarmBalance, at),
+    Promise.all(Object.keys(s.palettes).map(async id=>{s.palettes[id]=unpackPalette(...await c.FarmBalance.paletteAt(id,2n**64n-1n,at))})),
     readWorld(s,c,at),
     readPetRules(s, c.Habitat, at),
     readItemRules(s, c.TalentLogic, at),

@@ -24,7 +24,7 @@
   const identity = ['Generation','Generation ID','Design ID','Category','Variant','Standard']
   const traitId = value=>String(value).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'')
   const protectedKeys=new Set(identity.map(traitId))
-  const effectLabels=new Set(['Growth','First watering','Fertilizing','Coastal growth','Taming','Pet amplifier','Tropical growth','Lucky harvest','Encounter','Night growth','Flower growth','Wear reduction','Cold growth'].map(traitId))
+  const effectLabels=new Set(['Growth','First watering','Fertilizing','Coastal growth','Taming','Pet amplifier','Tropical growth','Lucky harvest','Encounter','Night growth','Flower growth','Wear reduction','Cold growth','Plains growth','Highlands growth'].map(traitId))
   const isTalent = name=>{
     const k=traitId(name)
     return effectLabels.has(k)||/^(effect|effects|condition|conditions|bonus|bonuses|talent|talents|talenteffect|天赋|天赋效果|效果|加成|加成数值|触发条件)$|bps$/.test(k)
@@ -34,6 +34,11 @@
   const managed = a=>['GenesisCharacters','Houses','Farms','Wildlife'].includes(a?.collection)
   function talent(key){
     const seed=assets.get(key),draft=read('admin')?.assets?.[key]
+    if(seed?.collection==='Wildlife'){
+      let preview
+      try{preview=JSON.parse(localStorage.getItem('blockshire:pet-design:2'))?.[seed.id]}catch{}
+      if(preview)return {source:'Dashboard',saved:true,list:preview.talents,condition:'While equipped'}
+    }
     const rows=draft?.attributes||seed?.metadata?.attributes||[]
     const get=k=>rows.find(t=>t.trait_type===k)?.value
     // Probability and price fields can use bps too. Only known effects are talents.
@@ -160,7 +165,7 @@
     renderBar()
   }
   const artwork = assets.has('Wildlife/1/1') && typeof Image==='function'
-    ? import(url('pet-release.mjs?v=genesis1')).then(m=>m.install(assets,selected))
+    ? import(url('pet-release.mjs?v=flight1')).then(m=>m.install(assets,selected))
       .catch(e=>console.warn('Pet artwork unavailable. Using the original catalog.',e))
     : Promise.resolve()
   const ready = Promise.all([start(),artwork]).then(()=>{renderBar()})

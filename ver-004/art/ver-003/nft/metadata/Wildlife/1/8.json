@@ -93,15 +93,15 @@
     },
     {
       "trait_type": "Effect",
-      "value": "Growth"
+      "value": "First watering"
     },
     {
       "trait_type": "Bonus (bps)",
-      "value": 1000
+      "value": 1200
     },
     {
       "trait_type": "Condition",
-      "value": "Added to crop growth rate while equipped"
+      "value": "Relative increase to the first watering credit while equipped"
     }
   ]
 }

@@ -67,6 +67,8 @@ export function directory(scope,rules) {
       const code='M'+String(r.variant).padStart(3,'0')
       add(3,r.zh+' · '+code,(spawn.enabled?'权重 '+spawn.weight:'已暂停')+' · 驯服率 '+pet.chance/100+'% · 最多 '+spawn.maxFeeds+' 餐',[
         action('侦察','spawnRule',r.key,'最大投喂次数 条件 收获 时段 权重 天气 季节 成熟 雨后 开放 setSpawnRule'),
+        action('颜色','palette',r.key,'色板 颜色概率 Color setPalette'),
+        action('基础天赋','talent',r.key,'加成类型 基础值 Base Value Talent'),
         action('驯服','petRule',r.key,'来访期限 概率 回收 配方 食物 食材 投喂 setPetRule'),
         action('试算','petLab',r.variant,'本机 Editor 模拟 遭遇草稿'),
       ],assetWords(r))

@@ -93,15 +93,15 @@
     },
     {
       "trait_type": "Effect",
-      "value": "Growth"
+      "value": "Night growth"
     },
     {
       "trait_type": "Bonus (bps)",
-      "value": 1000
+      "value": 1200
     },
     {
       "trait_type": "Condition",
-      "value": "Added to crop growth rate while equipped"
+      "value": "Added to growth during night blocks only"
     }
   ]
 }

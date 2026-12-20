@@ -1,4 +1,4 @@
-import {faces,actions,drawPose,decodeMotion,timing,study} from '../pet-motion.mjs?v=pets2'
+import {faces,actions,drawPose,decodeMotion,timing,study,cadence,flying} from '../pet-motion.mjs?v=flight1'
 const $=id=>document.getElementById(id)
 const title=t=>t[0].toUpperCase()+t.slice(1)
 const cache=new Map()
@@ -32,6 +32,8 @@ export function motionPanel({stage,edit,swap,restore,download,report}){
   const close=()=>dialog.close()
   dialog.querySelector('button').onclick=close
   let atlas,art,code,epoch=0,t=0,last=0,paused=false,mirror=false,zoom=null,prev=-1
+  const species=()=>Number(code?.slice(1))
+  const duration=a=>cadence(species(),a)
   for(const action of actions){
     const line=document.createElement('div')
     line.className='poseLabel'
@@ -61,7 +63,7 @@ export function motionPanel({stage,edit,swap,restore,download,report}){
     stage.update(atlas,t)
     if(!atlas)return
     for(const c of cells){
-      const f=Math.floor(t/timing[c.action])%8
+      const f=Math.floor(t/duration(c.action))%8
       draw(c.canvas,c,f)
       if(c.face==='front')c.out.textContent=(f+1)+' / 8'
       if(dialog.open&&zoom===c){
@@ -73,8 +75,8 @@ export function motionPanel({stage,edit,swap,restore,download,report}){
   function tick(now){
     requestAnimationFrame(tick)
     if(!paused&&!document.hidden){
-      t=(t+Math.min(now-last,100)*Number($('playSpeed').value))%1760
-      if(prev!==Math.floor(t/110)){paint();prev=Math.floor(t/110)}
+      t=(t+Math.min(now-last,100)*Number($('playSpeed').value))
+      if(prev!==Math.floor(t/Math.min(55,duration("walk")))){paint();prev=Math.floor(t/Math.min(55,duration("walk")))}
     }
     last=now
   }
@@ -82,10 +84,10 @@ export function motionPanel({stage,edit,swap,restore,download,report}){
   stage.bind({pause,step,reset:()=>{t=0;paint()}})
   pause(matchMedia('(prefers-reduced-motion:reduce)').matches)
   $('playPose').onclick=()=>pause(!paused)
-  function step(amount){pause(true);t=(Math.floor(t/110+amount)+16)%16*110;paint()}
+  function step(amount){pause(true);t=t+amount*110;if(t<0)t+=8*Math.abs(amount*110);paint()}
   $('zoomPlay').onclick=()=>pause(!paused)
-  $('zoomPrev').onclick=()=>step(-timing[zoom.action]/110)
-  $('zoomNext').onclick=()=>step(timing[zoom.action]/110)
+  $('zoomPrev').onclick=()=>step(-duration(zoom.action)/110)
+  $('zoomNext').onclick=()=>step(duration(zoom.action)/110)
   $('stepPose').onclick=()=>step(1)
   $('prevPose').onclick=()=>step(-1)
   $('flipPose').onclick=e=>{mirror=!mirror;e.currentTarget.setAttribute('aria-pressed',String(mirror));paint()}
@@ -99,7 +101,12 @@ export function motionPanel({stage,edit,swap,restore,download,report}){
   requestAnimationFrame(tick)
   return async function refresh(a,id){
     const n=++epoch
-    art=a;code=id;t=0;atlas=null;stage.update(null,t)
+    art=a;code=id
+    const row=grid.querySelectorAll('.poseLabel')[1],label=flying(species())?'Fly':'Walk'
+    row.firstChild.textContent=label
+    row.children[1].textContent=duration('walk')+' ms'
+    for(const opt of clip.options)if(opt.value.endsWith('-walk'))opt.textContent=label+' · '+title(opt.value.split('-')[0])
+    t=0;atlas=null;stage.update(null,t)
     if(dialog.open)close()
     for(const c of cells)c.canvas.getContext('2d').clearRect(0,0,160,160)
     try{

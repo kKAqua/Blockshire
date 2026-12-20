@@ -9,9 +9,9 @@ export const specialFields = [
   'wearReduction',
   'coldGrowth',
 ]
-export const allFields = [...bonusFields, ...specialFields]
-export const effectIds = [1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14, 15]
-export const supports = (category, i) => category !== 3 || i === 0 || i >= 6
+export const allFields = [...bonusFields, ...specialFields,'plainsGrowth','highlandGrowth']
+export const effectIds = [1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+export const supports = (category, i) => category === 3 || i < 13
 export const flatten = (v) => Object.fromEntries(specialFields.map((k, i) => [k, Number(v[i])]))
 export const specialRow = (c, id) => [0, 13, 16, 18][c] + Number(id)
 export const tagNames = (mask, names = ['Tropical', 'Flower', 'Cold']) =>
@@ -32,7 +32,7 @@ const names = [
   'Coastal growth',
   'Taming',
   'Pet amplifier',
-  ...specialNames,
+  ...specialNames,'Plains growth','Highlands growth',
 ]
 export const conditions = [
   'Added to crop growth rate while equipped',
@@ -47,8 +47,11 @@ export const conditions = [
   'Added to growth during night blocks only',
   'Added to growth of flower crops',
   'Reduction of tool wear per successful use',
-  'Added to growth of cold crops',
+  'Added to growth of cold crops','Added to growth on Plains farms','Added to growth on Highlands farms',
 ]
+export const petPrimary=['growth','growth','fertilize','growth','plainsGrowth','growth','growth','firstWater','coastGrowth','taming','growth','growth','growth','petAmplifier','highlandGrowth']
+export const petBase=(p,id)=>({...Object.fromEntries(allFields.map(k=>[k,0])),[petPrimary[id-1]]:p.petGrowth[id-1]})
+export const talentNames=names
 const numeric = (name) => name + ' (bps)'
 const dynamic = new Set(['Effect', 'Bonus (bps)', 'Condition', ...names.map(numeric)])
 const attribute = (trait_type, value) => ({ trait_type, value })
@@ -56,7 +59,7 @@ const attribute = (trait_type, value) => ({ trait_type, value })
 // Read a design, including a registered design with no minted copies.
 // Keep all reads at the same block. Revision 0 is the approved template.
 export async function talentProfile(
-  { AttributeRegistry: reg, TalentBook: book, TalentLogic: logic },
+  { AttributeRegistry: reg, TalentBook: book, TalentLogic: logic, Habitat: camp },
   category,
   generation,
   designId,
@@ -74,8 +77,12 @@ export async function talentProfile(
   const talents = await Promise.all(
     fields.map(async (field) => {
       const effect = effectIds[allFields.indexOf(field)]
-      const [local] = await book.overrideAt(designKey, effect, revision, at)
+      const [local,value] = await book.overrideAt(designKey, effect, revision, at)
       const [race] = raceKey ? await book.overrideAt(raceKey, effect, revision, at) : [false]
+      if(category==3&&effect>=16){
+        const initial=camp?Number(await camp.terrain(generation,designId,0,effect===16?1:3,at)):0
+        return {field,effect,bps:local?Number(value):initial,baseBps:initial,source:local?'design':'template'}
+      }
       return {
         field,
         effect,

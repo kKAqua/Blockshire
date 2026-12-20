@@ -1,7 +1,7 @@
 import {decorate} from './icons.mjs'
 import {effects,tools} from './linked.mjs?v=house-01'
 import {view,dialogBody} from './house-view.mjs?v=house-01'
-import {openDesign,packageDesign,validate,render,layer,clamp,size} from './house-model.mjs?v=genes1'
+import {openDesign,packageDesign,validate,render,layer,clamp,size} from './house-model.mjs?v=tv1'
 
 const bs=window.BS,$=id=>document.getElementById(id)
 const collection=$('studioType').value,pet=collection==='Wildlife'
@@ -71,7 +71,7 @@ $('getMetadata').removeAttribute('href')
 for(const box of [library,confirmBox])box.querySelector('.close').onclick=()=>box.close()
 decorate()
 await bs.ready
-const motion=pet?await import('./motion-panel.mjs?v=pets2'):null
+const motion=pet?await import('./motion-panel.mjs?v=flight1'):null
 const guide=pet?await import('../pet-rules.mjs?v=pet6'):null
 // Scout settings follow the selected species across archived art revisions.
 // Never serialize a local rule draft as a signed or finalized Studio record.
@@ -662,7 +662,7 @@ addEventListener('beforeunload',e=>{
   if(dirty||busy){e.preventDefault();e.returnValue=''}
 })
 if(pet){
-  const {petStage}=await import('./pet-stage.mjs?v=genes1')
+  const {petStage}=await import('./pet-stage.mjs?v=tv1')
   stage=petStage({designs,get:k=>bs.get(k),library:()=>showLibrary(key),
     choose:async k=>{if(!busy&&(!dirty||await save()))choose(k)},
     editColor:hex=>{checkpoint();d.composition.background=hex;change();palette();draw()}

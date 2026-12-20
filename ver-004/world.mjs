@@ -1,4 +1,4 @@
-import {categories, directory, renderRows} from './directory.mjs?v=genes1'
+import {categories, directory, renderRows} from './directory.mjs?v=tv1'
 // One descriptor drives the sandbox, the pinned chain reads and the signed operation.
 // All UI values here are integral. Expansion and starter amounts use wei in the ABI.
 export const automaticFeeding = 'Shared pen stock. One meal at hunger until collection or at critical health when idle. Earliest due first. Priority rotates when a tie exceeds stock.'
@@ -38,25 +38,50 @@ const quests=[
   [limits(id?'交付数量 · 份':'连续浇水天数',1,id?65535:7),limits('基础奖励 · SEED',1,65535)],[id],
   {target:'NpcBoard',revision:'questRevision'}))
 // Keep all choices visible in the form, even when the contract derives the last weight.
-const distributions=[[0,8,'颜色'],[8,11,'潜力'],[11,13,'性别'],[13,17,'性格'],[17,20,'体型']]
-const lanes=[0,1,2,3,4,5,6,8,9,11,13,14,15,17,18,20]
+const distributions=[[0,3,'潜力'],[3,5,'性别'],[5,9,'性格'],[9,12,'体型']]
+const lanes=[0,1,3,5,6,7,9,10,12]
 export function encodeTuning(v) {
-  const odds=lanes.reduce((a,k,i)=>a|(BigInt(v[k])<<BigInt(16*i)),0n)
-  const tuning=[0,8,16,24,40].reduce((a,k,i)=>a|(BigInt(v[21+i])<<BigInt(k)),0n)
+  const odds=lanes.reduce((a,k,i)=>a|(BigInt(v[k])<<BigInt(112+16*i)),0n)
+  const tuning=[0,10,24,40].reduce((a,k,i)=>a|(BigInt(v[13+i])<<BigInt(k)),0n)
   return [String(odds),String(tuning)]
 }
 export function decodeTuning(odds,tuning) {
   const v=[]
-  lanes.forEach((k,i)=>v[k]=Number((BigInt(odds)>>BigInt(16*i))&65535n))
+  lanes.forEach((k,i)=>v[k]=Number((BigInt(odds)>>BigInt(112+16*i))&65535n))
   for(const [a,b] of distributions)v[b-1]=10000-v.slice(a,b-1).reduce((s,x)=>s+x,0)
-  return v.concat([0,8,16,24,40].map(k=>Number((BigInt(tuning)>>BigInt(k))&(k===24?65535n:255n))))
+  return v.concat([0,10,24,40].map(k=>Number((BigInt(tuning)>>BigInt(k))&(k===24?65535n:1023n))))
 }
-const tuningFields=['原色 Original','红宝石 Ruby','琥珀 Amber','翡翠 Emerald','蔚蓝 Azure','紫罗兰 Violet','玫瑰 Rose','冰霜 Frost',
-  'B','A','S','雄性','雌性','沉稳','勇敢','好奇','活泼','小型','中型','大型','金色闪光 Shimmer'].map(k=>points(k))
+const tv=n=>(n/1000).toFixed(3)
+const tuningFields=['B','A','S','雄性','雌性','沉稳','勇敢','好奇','活泼','小型','中型','大型','金色闪光 Shimmer'].map(k=>points(k))
+export const basePalette=()=>[[0,6000],[0xe11f41,1400],[0xf9930a,1100],[0x14c178,800],[0x1e8eff,700]]
+export function packPalette(rows){
+  validate(rows.length>0&&rows.length<=8&&rows[0][0]===0,'每个物种保留原色，最多 8 色')
+  let sum=0,weights=0n,colors=0n
+  const used=new Set()
+  rows.forEach(([rgb,w],i)=>{
+    validate(Number.isInteger(rgb)&&rgb>=0&&rgb<=0xffffff&&!used.has(rgb),'色值重复或无效，纯黑保留给原色')
+    validate(Number.isInteger(w)&&w>=0&&w<=10000,'概率须在 0–100% 之间')
+    used.add(rgb);sum+=w
+    weights|=BigInt(w)<<BigInt(14*i)
+    if(i)colors|=BigInt(rgb)<<BigInt(24*(i-1))
+  })
+  validate(sum===10000,'颜色概率合计 '+pct(sum)+'，应为 100%')
+  return [String(weights),String(colors)]
+}
+export function unpackPalette(weights,colors){
+  const rows=[]
+  for(let i=0;i<8;i++){
+    const rgb=i?Number((BigInt(colors)>>BigInt(24*(i-1)))&0xffffffn):0
+    const w=Number(BigInt(weights)>>BigInt(14*i)&16383n)
+    if(!i||rgb||w)rows.push([rgb,w])
+  }
+  packPalette(rows)
+  return rows
+}
 const resources = [
-  spec('petTuning','宠物与秘境','个体概率、倍率与跟随','各组概率分别合计 100%。金色闪光独立抽取。侦察时锁定个体规则，已获得的个体保留原属性与倍率。跟随数量受装配数限制，队伍上限在角色与房屋放大前生效。',
-    [6000,1000,900,700,500,400,300,200,7000,2500,500,5000,5000,2500,2500,2500,2500,3333,3334,3333,200,100,105,110,7500,1],
-    [...tuningFields,...['B','A','S'].map(k=>limits(k+' 倍率 · %',1,200,x=>x+'%')),points('生长加成叠加上限'),limits('跟随数量 · 只',0,5)],[],{target:'Habitat',revision:'petRevision'}),
+  spec('petTuning','宠物与秘境','潜力、个体概率与跟随','Talent Value 为三位小数，越大越稀有。每项基础值乘以 1 + Talent Value，潜力不重复加成。侦察锁定本次分布。颜色和基础天赋在下方各物种行配置。',
+    [7000,2500,500,5000,5000,2500,2500,2500,2500,3333,3334,3333,200,200,500,7500,1],
+    [...tuningFields,limits('A 档起点',1,998,tv),limits('S 档起点',2,999,tv),points('生长加成叠加上限'),limits('跟随数量 · 只',0,5)],[],{target:'Habitat',revision:'petRevision'}),
   spec('speed','时间与水源','游戏速度','修改后游戏时钟从当前进度以新倍率运行。进行中的作物和动物也会受影响。现实时间的每日预算、激活等待和抽卡冷却保持原规则。',[10],
     [limits('时钟倍率 · 1 至 100',1,100,x=>x+'×')],[],{target:'RoundPolicy',revision:'speedRevision'}),
   spec('starterGrant','市场与奖励','新手奖励','新激活账号按新额度领取 SEED，已激活钱包不补发。',[1000],
@@ -175,7 +200,9 @@ function validateRule(s,x,values) {
       const total=values.slice(start,end).reduce((s,n)=>s+n,0)
       validate(total===10000,title+'合计为 '+pct(total)+'，应为 100%')
     }
-    validate(values[21]<=values[22]&&values[22]<=values[23],'倍率须满足 B ≤ A ≤ S')
+    const [B,A,S]=values, a=values[13], h=values[14], mass=(i,j)=>(j-i)*(2001-i-j)/2
+    validate(a<h,'S 档起点须高于 A 档')
+    validate(S>0&&B*(1001-a)*mass(a,h)>A*(1000-a)*mass(0,a)&&A*(1001-h)*mass(h,1000)>S*(1000-h)*mass(a,h),'请调整档位概率或边界，保证高值更稀有且各档都有机会出现')
   }
   const [a,b,d] = values
   if(x.tool) validate(values.at(-1)<=s.durability[x.tool],'单次耐久消耗不能超过工具耐久上限')
@@ -211,7 +238,7 @@ function display(s,x,i,v) {
   return (x.getter==='animalCare' && i<4 || x.getter==='scoutCooldown') ? formatted+' 刻（约 '+elapsedText(v,s.speed)+'）' : formatted
 }
 function format(s,x,v) {
-  if(x.id==='petTuning')return '8 色 · 金色闪光 '+pct(v[20])+' · B / A / S '+v.slice(8,11).map(pct).join(' / ')+' · 平均倍率 '+Number((v.slice(8,11).reduce((a,w,i)=>a+w*v[21+i],0)/10000).toFixed(3))+'% · 加成上限 '+pct(v[24])+' · 跟随 '+Math.min(v[25],s.world.equipLimit[0])+' 只'
+  if(x.id==='petTuning')return 'B / A / S '+v.slice(0,3).map(pct).join(' / ')+' · A ≥ '+tv(v[13])+' · S ≥ '+tv(v[14])+' · 金色闪光 '+pct(v[12])+' · 加成上限 '+pct(v[15])+' · 跟随 '+Math.min(v[16],s.world.equipLimit[0])+' 只'
   const parts = x.fields.flatMap((f,i)=>{
     if (!f.max) return []
     const [name,unit]=f.name.split(' · ')
@@ -354,9 +381,9 @@ export function worldEdit(scope,payload) {
         return label(f.name,sel(k,tags.map((tag,j)=>[j,tag]),before[i],extra))
       const range=f.max ? ' <small>'+n(f.min)+'–'+n(x.tool&&i===x.fields.length-1?s.durability[x.tool]:f.max)+'</small>' : ' · 固定'
       if(id==='petTuning'){
-        const title=({0:'颜色',8:'潜力',11:'性别',13:'性格',17:'体型',20:'独立变异',21:'潜力倍率',24:'队伍规则'})[i]
+        const title=({0:'潜力概率',3:'性别',5:'性格',9:'体型',12:'独立变异',13:'Talent Value · 分档边界',15:'队伍规则'})[i]
         return (title?'<b style="grid-column:1/-1;margin-top:10px">'+title+'</b>':'')+
-          field(k,esc(f.name.replace(' · 基点',' · %'))+(i>20&&i!==24?range:''),i<=20||i===24?before[i]/100:before[i],extra.replace('numeric','decimal'))
+          field(k,esc(f.name.replace(' · 基点',' · %'))+(i===16?range:''),i===13||i===14?tv(before[i]):i===16?before[i]:before[i]/100,extra.replace('numeric','decimal'))
       }
       return field(k,esc(f.name)+range,before[i],extra)
     }).join('')+'</div>'+
@@ -364,7 +391,11 @@ export function worldEdit(scope,payload) {
   if(!allowed) return show(name,content)
   const numbers=()=>x.fields.map((f,i)=>{
     const v=value('rule'+i)
-    if(id==='petTuning'&&(i<=20||i===24)){
+    if(id==='petTuning'&&(i===13||i===14)){
+      validate(/^0?\.\d{1,3}$/.test(v),'请填写 0.001 至 0.999 之间的小数')
+      return Math.round(Number(v)*1000)
+    }
+    if(id==='petTuning'&&i!==16){
       validate(/^\d+(?:\.\d{1,2})?$/.test(v),f.name.split(' · ')[0]+'请填写百分比，最多两位小数')
       return Math.round(Number(v)*100)
     }
