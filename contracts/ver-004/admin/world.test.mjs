@@ -2,7 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {encodeTuning,decodeTuning,worldRules,worldFor,worldPage,worldEdit,worldChange,readWorld} from './world.mjs'
-import {applyDemo, draftPreview, metadata, farmStats, farmRule, farmChange, itemChange, validatePlan} from './model.mjs'
+import {applyDemo, design, draftPreview, metadata, farmStats, farmRule, farmChange, itemChange, validatePlan, units} from './model.mjs'
+import {productPrices,toolPrices} from '../scripts/economy-data.mjs'
 import {mechanics} from './presets.mjs'
 
 const json=file=>JSON.parse(readFileSync(new URL(file,import.meta.url)))
@@ -39,10 +40,63 @@ test('all visible world and asset controls produce a replay-protected transactio
     assert.deepEqual(s.world[x.id],values)
     assert.throws(()=>applyDemo(s,change),/版本/)
   }
-  assert.equal(methods.size,20)
+  assert.equal(methods.size,21)
   assert.equal(s.speed,11)
   assert.match(worldPage(ctx),/次日生效/)
   assert.doesNotMatch(page,/undefined|NaN/)
+})
+test('monthly wishes share one rule across all tiers, without changing speed or stock issuance',()=>{
+  const s=fixture()
+  assert.deepEqual(s.world.wishLimits,[1,13])
+  for(const v of [[0,0],[1,-1],[4294967296,0],[1,4294967296],[1.5,0],[1,1.1],[1,13]])
+    assert.throws(()=>worldChange(s,'wishLimits',v))
+  const op=worldChange(s,'wishLimits',[2,10])
+  assert.equal(op.target,'RoundPolicy')
+  assert.equal(op.method,'setWishLimits')
+  assert.deepEqual(op.args,[2,10,'0'])
+  applyDemo(s,op)
+  assert.deepEqual(s.world.wishLimits,[2,10])
+  assert.equal(s.wishRevision,'1')
+  assert.equal(s.speedRevision,'0')
+  assert.throws(()=>applyDemo(s,op),/版本/)
+  applyDemo(s,worldChange(s,'wishLimits',[4294967295,0]))
+  const cottage=s.rows.find(r=>r.key==='1-1-0')
+  const add={target:'MintController',method:'mintStock',args:[1,1,0],key:cottage.key}
+  for(let i=0;i<3;i++)applyDemo(s,add)
+  assert.equal(cottage.issued,'8')
+  assert.equal(cottage.inventory[0],'5')
+  assert.equal(cottage.listed[0],'1')
+  assert.throws(()=>applyDemo(s,add),/上限/)
+  assert.deepEqual(s.world.wishLimits,[4294967295,0])
+})
+test('all Genesis designs use the official launch prices and later designs start at 1000 SEED',()=>{
+  const s=fixture()
+  assert.equal(s.rows.length,95)
+  for(const {c,id,key,price} of s.rows){
+    const i=Number(id)
+    let sale,buyback=1,version='0',enabled=false
+    if(c===0)sale=8000
+    else if(c===1)sale=[1000,2000,8000][i]
+    else if(c===2)sale=[1600,2000,2000][i]
+    else if(c===3){
+      sale=buyback=[100,500,2000,10000,50000][(i-1)%5]
+      version='1'
+    }else if(c===4)sale=s.plan.crops[i-3000].seedCost
+    else if(c===6)sale=s.plan.breeds[i-5000].cost
+    else if(c===5||c===7){
+      buyback=c===5?s.plan.crops[i-4000].buyback:productPrices[i-6000].buyback
+      sale=buyback*2
+      enabled=true
+      version='1'
+    }else if(i===7000||i===7001)sale=i===7000?40:16
+    else {sale=toolPrices[i];version='1'}
+    assert.deepEqual([Number(units(price.sale)),Number(units(price.buyback)),price.version,price.enabled],
+      [sale,buyback,version,enabled],key)
+  }
+  for(const c of [0,1,2,3,9]){
+    const price=design(c,2,19).price
+    assert.deepEqual([units(price.sale),units(price.buyback),price.version,price.enabled],['1000','1','0',false])
+  }
 })
 test('bridge and skiff price uses whole SEED and shares the pet revision',()=>{
   const s=fixture()
@@ -67,6 +121,7 @@ test('wrong owner is read-only while the two roles retain their own controls',()
   for (const account of ['A','B','C']){
     s.account=account
     assert.equal(typeof worldEdit(ctx,'speed')==='function',account==='A')
+    assert.equal(typeof worldEdit(ctx,'wishLimits')==='function',account==='A')
     assert.equal(typeof worldEdit(ctx,'weights-1-0')==='function',account==='B')
     assert.equal(typeof worldEdit(ctx,'animalCare-0')==='function',account==='B')
     assert.equal(typeof worldEdit(ctx,'repairPrice')==='function',account==='B')
@@ -132,7 +187,7 @@ test('every rule uses the requested snapshot, pricing units and active vs pendin
   const calls=[], initial=structuredClone(s.world)
   const pin=(name,output)=>(...args)=>{assert.equal(args.at(-1),at);calls.push(name);return output}
   const c={
-    RoundPolicy:{speedRevision:pin('speedRevision',6n)},
+    RoundPolicy:{speedRevision:pin('speedRevision',6n),wishRevision:pin('wishRevision',8n)},
     Marketplace:{feeRevision:pin('feeRevision',2n)},
     Habitat:{},
     FarmBalance:{weatherRevision:pin('weatherRevision',3n)},
@@ -148,6 +203,7 @@ test('every rule uses the requested snapshot, pricing units and active vs pendin
       if (x.getter==='weights'&&args.at(-2)===s.day+1) values[0]=28n
       if (x.getter==='cropCare') values[3]=7n
       if (x.getter==='repairPrice') values[0]=132n
+      if (x.getter==='wishLimits') values.splice(0,2,3n,22n)
       return pin(id,values.length===1?values[0]:values)(...args)
     }
   }
@@ -162,7 +218,14 @@ test('every rule uses the requested snapshot, pricing units and active vs pendin
   assert.equal(s.questRevision,'7')
   assert.equal(s.speedRevision,'6')
   assert.equal(s.feeRevision,'2')
+  assert.equal(s.wishRevision,'8')
+  assert.deepEqual(s.world.wishLimits,[3,22])
   for(const x of worldRules) if(x.id!=='speed') assert.ok(calls.includes(x.id),x.id)
+  delete c.RoundPolicy.wishRevision
+  delete c.RoundPolicy.wishLimits
+  await readWorld(s,c,at)
+  assert.equal(s.world.wishLimits,undefined)
+  assert.throws(()=>worldEdit(context(s),'wishLimits'),/不支持/)
   c.FarmBalance.animalCare=()=>{throw Error('missing state')}
   await assert.rejects(readWorld(s,c,at),/missing state/)
 })

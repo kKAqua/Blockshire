@@ -1,4 +1,4 @@
-import {categories, directory, renderRows} from './directory.mjs?v=tv1'
+import {categories, directory, renderRows} from './directory.mjs?v=wish1'
 // One descriptor drives the sandbox, the pinned chain reads and the signed operation.
 // All UI values here are integral. Expansion and starter amounts use wei in the ABI.
 export const automaticFeeding = 'Shared pen stock. One meal at hunger until collection or at critical health when idle. Earliest due first. Priority rotates when a tie exceeds stock.'
@@ -96,6 +96,9 @@ const resources = [
     [points('基础概率')]),
   spec('FEE_BPS','市场与奖励','玩家交易手续费','每笔成交从卖款中收取并转入金库。最低 1 基点，默认 200 基点（2%）。调整只影响新订单。',[200],
     [points('手续费率',1)],[],{target:'Marketplace',revision:'feeRevision',method:'setFee'}),
+  spec('wishLimits','市场与任务','许愿池每月限额',
+    '激活超过 30 个游戏日后可许愿。全服从创世区块起每 27,000 刻重置，三个捐赠档共用次数。每月默认每个钱包 1 次，全服共 13 件。全服填 0 表示仅受库存和个人限额约束。调整立即生效，保留本月用量及在途请求。退款归还原月份额度。每次发放一件金库库存，空池不收取 SEED。',[1,13],
+    [limits('每个钱包 · 次',1,4294967295,v=>n(v)+' 次'),limits('全服发奖 · 件',0,4294967295,v=>v?n(v)+' 件':'不限')],[],{target:'RoundPolicy',revision:'wishRevision'}),
   spec('questScale','市场与奖励','委托奖励','新委托按新倍率计算，已接任务的奖励保持不变。实际支付仍受委托预算约束。',[10000],
     [points('奖励倍率',1,65535)],[],{target:'NpcBoard',revision:'questRevision'}),
   spec('wellRecovery','时间与水源','水井恢复','调整空井恢复至满井所需的游戏刻数。每次取水后按当时的恢复周期回水。水壶和水桶取水比例在对应道具内调整。',[10800],
@@ -145,7 +148,7 @@ export const revisionFor = method => worldRules.find(x=>x.method===method)?.revi
 export function worldDefaults(plan) {
   const world = Object.fromEntries(worldRules.map(x => [x.id,[...x.defaults]]))
   for (let i=0;i<16;i++) world['cropCare-'+i][3] = plan.cropTags[i]
-  return {world, activeWeather:{}, speedRevision:'0', weatherRevision:'0', feeRevision:'0', questRevision:'0'}
+  return {world, activeWeather:{}, speedRevision:'0', weatherRevision:'0', feeRevision:'0', questRevision:'0', wishRevision:'0'}
 }
 export function cleanupFee(cost,rule=[500,2,10]) {
   return Math.min(rule[2],Math.max(rule[1],Math.floor(cost*rule[0]/10000)))
@@ -156,9 +159,13 @@ export function tiers(s,pen) {
 export const scale = (ticks,bps) => Math.ceil(ticks*bps/10000)
 export async function readWorld(s,c,at) {
   const f=c.FarmBalance, p=c.RoundPolicy
-  const [speedRevision,weatherRevision,feeRevision,questRevision]=await Promise.all([
+  // Older RC4 releases have no pool quota. Never use sandbox defaults as live values.
+  const [speedRevision,weatherRevision,feeRevision,questRevision,wishRevision]=await Promise.all([
     p.speedRevision(at),f.weatherRevision(at),c.Marketplace.feeRevision(at),c.NpcBoard.questRevision(at),
+    p.wishRevision ? p.wishRevision(at) : null,
   ])
+  s.wishRevision=wishRevision===null?null:String(wishRevision)
+  if(wishRevision===null)delete s.world.wishLimits
   s.feeRevision=String(feeRevision)
   s.questRevision=String(questRevision)
   s.speedRevision=String(speedRevision)
@@ -179,6 +186,7 @@ export async function readWorld(s,c,at) {
   const jobs = []
   for(const x of worldRules) {
     if(x.getter==='speed') {s.world.speed=[s.speed];continue}
+    if(x.id==='wishLimits'&&wishRevision===null)continue
     const weatherRule=x.revision==='weatherRevision'
     jobs.push(async()=>{
       const v=await read(x,weatherRule ? s.day+1 : undefined)
@@ -253,7 +261,7 @@ function format(s,x,v) {
 }
 export function worldChange(s,id,values) {
   const x=byId.get(id)
-  validate(x,'未知规则')
+  validate(x&&s.world[id],'本轮不支持此规则')
   validateRule(s,x,values)
   const before=s.world[id]
   const diff=x.fields.flatMap((f,i)=>values[i]===before[i]?[]:[[f.name,display(s,x,i,before[i]),display(s,x,i,values[i])]])
@@ -314,7 +322,7 @@ function section(scope,title,items,open=true,key='') {
 }
 export function entries(scope) {
   const {s}=scope
-  return directory(scope,worldRules.map(x=>{
+  return directory(scope,worldRules.filter(x=>x.id!=='wishLimits'||s.wishRevision!==null).map(x=>{
     const next=s.world[x.id], active=s.activeWeather[x.id]
     let text=format(s,x,next)
     if(active&&!same(active,next)) text='今日 '+format(s,x,active)+' → 次日 '+text
@@ -364,7 +372,7 @@ export function worldEdit(scope,payload) {
   const {s,field,sel,label,show,editor,notice,formOp,esc,value}=scope
   const [id,key]=payload.split('|')
   const x=byId.get(id)
-  validate(x,'未找到此参数')
+  validate(x&&s.world[id],'本轮不支持此参数')
   const before=s.world[id]
   const allowed=canEdit(scope,x)
   const name=heading(s,x)

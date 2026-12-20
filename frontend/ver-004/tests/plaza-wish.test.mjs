@@ -15,6 +15,7 @@ test('strict practice age and finite stock, no charge on failure or per-farm lea
   const q=practiceQuote(s,1)
   assert.equal(q.count,32n)
   assert.equal(q.available,32n)
+  assert.equal(q.globalLimit,13n)
   assert.equal(q.value,(16n*8n+9n*20n+5n*50n+2n*92n)*unit)
   const top=practiceWish(s,10,practiceQuote(s,10).total-1n)
   assert.equal(top.id,6010)
@@ -23,11 +24,23 @@ test('strict practice age and finite stock, no charge on failure or per-farm lea
   assert.equal(after.value,q.value-92n*unit)
   assert.equal(after.reserve,q.reserve+10n*unit)
   assert.equal(after.count,q.count-1n)
+  assert.equal(after.playerUsed,1n)
+  assert.equal(after.ticksLeft,26999n)
+  s.tick=53999
+  for(const n of [1,5,10])assert.throws(()=>practiceWish(s,n,0n),/this game month/)
+  assert.equal(practiceQuote(s,1).count,after.count)
+  assert.equal(practiceQuote(s,1).reserve,after.reserve)
+  assert.equal(s.seed,990)
+  s.tick=54000
+  assert.equal(practiceQuote(s,1).ticksLeft,27000n)
   const balance=s.seed
   s.seed=0
   assert.throws(()=>practiceWish(s,1,0n),/more SEED/)
   s.seed=balance
-  for(let i=0;i<31;i++)practiceWish(s,1,0n)
+  for(let i=0;i<31;i++){
+    practiceWish(s,1,0n)
+    s.tick+=27000
+  }
   assert.equal(s.wheat,16)
   assert.equal(s.eggs,9)
   assert.deepEqual(wishRewards(s),[{id:6010,count:2},{id:4005,count:5}])
@@ -36,6 +49,7 @@ test('strict practice age and finite stock, no charge on failure or per-farm lea
   assert.equal(practiceQuote(s,1).value,0n)
   assert.equal(practiceQuote(s,1).count,0n)
   assert.equal(practiceQuote(s,1).available,0n)
+  assert.equal(practiceQuote(s,1).playerUsed,0n)
   assert.equal(practiceQuote(createPractice(true),1).count,32n)
 })
 
@@ -59,7 +73,8 @@ function fixture(){
     Genesis:{wishingPool:pinned(a.WishingPool)},
     WishingPool:{
       target:a.WishingPool,game:pinned(a.Genesis),home:pinned(a.Homestead),seed:pinned(a.Seed),store:pinned(a.OfficialStore),
-      treasury:pinned([160000n*unit,9n,123n*unit,8n]),status:pinned([true,27001n,0n,false]),latest:pinned(0n),requested:pinned(0n)
+      treasury:pinned([160000n*unit,9n,123n*unit,8n]),status:pinned([true,27001n,0n,false]),latest:pinned(0n),requested:pinned(0n),
+      quota:(player,at)=>{assert.equal(player,account);return pinned([1n,26999n,0n,1n,7n,0n])(at)}
     },
     RoundPolicy:{paused:pinned(false)},
     Seed:{balanceOf:pinned(10n*unit),allowance:pinned(0n)}
@@ -90,6 +105,28 @@ test('wallet plans require verified registration, an active account, available i
   for(const x of [0n,2n*unit,unit+1n,11n*unit])assert.equal(playerAction(s.a,{target:'Seed',method:'approve',args:[s.a.WishingPool,x]}),false)
   for(const x of [0n,-1n,1n<<255n])assert.equal(playerAction(s.a,{target:'WishingPool',method:'claim',args:[x]}),false)
 })
+test('one shared quota per month across tiers, rechecked before wallet confirmation',async()=>{
+  const s=fixture(),p=s.c.WishingPool
+  const q=await walletQuote(s)
+  const plan=wishPlan(s,q,1)
+  assert.match(plan.summary,/only after the inventory check/)
+  for(const n of [1,5,10]){
+    assert.throws(()=>wishPlan(s,{...q,playerUsed:1n},n),/this game month/)
+    assert.throws(()=>wishPlan(s,{...q,globalLimit:7n},n),/reserved/)
+  }
+  p.quota=()=>[1n,26998n,0n,1n,8n,8n]
+  await assert.rejects(plan.validate,/reserved/)
+  p.quota=()=>[1n,26997n,1n,2n,8n,9n]
+  await assert.rejects(plan.validate,/Monthly wishes changed/)
+  await wishPlan(s,await walletQuote(s),5).validate()
+  p.quota=()=>[2n,27000n,0n,1n,0n,0n]
+  await assert.rejects(plan.validate,/Monthly wishes changed/)
+  p.quota=()=>[2n,27000n]
+  await assert.rejects(walletQuote(s),/unavailable/)
+  delete p.quota
+  await assert.rejects(plan.validate,/unavailable/)
+  assert.throws(()=>wishPlan(s,{...q,playerLimit:undefined},5),/unavailable/)
+})
 test('fallback reads paginated treasury at a fixed block',async()=>{
   const s=fixture()
   Object.assign(s.c.WishingPool,{
@@ -108,6 +145,7 @@ test('queued, relay retry, collection and delivery never prompt for a second don
   const s=fixture(),p=s.c.WishingPool
   let resolved=1n,stage=1n
   Object.assign(p,{
+    quota:()=>[1n,26998n,1n,1n,8n,8n],
     status:()=>[true,27002n,stage===3n?0n:3n,stage===2n],latest:()=>3n,
     wishes:()=>[s.account,5n,stage,s.a.Farm,6000n,0n],
     resolved:()=>resolved,received:()=>resolved===1n,expired:()=>false,needsSnapshot:()=>false
@@ -131,9 +169,10 @@ test('queued, relay retry, collection and delivery never prompt for a second don
   const q=await walletQuote(s)
   assert.equal(q.pending,0n)
   assert.deepEqual(q.reward,{collection:'Farm',id:6000n,token:6000n})
+  assert.throws(()=>wishPlan(s,q,10),/this game month/)
 })
 
-test('only the Editor can simulate a mature account, without aging the farm or calling a wallet',async t=>{
+function mockDocument(t){
   class Element {
     isConnected=true
     children=[]
@@ -149,6 +188,11 @@ test('only the Editor can simulate a mature account, without aging the farm or c
   const before=globalThis.document
   globalThis.document={createElement:()=>new Element()}
   t.after(()=>{if(before)globalThis.document=before;else delete globalThis.document})
+  return Element
+}
+
+test('only the Editor can simulate a mature account, without aging the farm or calling a wallet',async t=>{
+  const Element=mockDocument(t)
   const s=createPractice(true)
   let refreshed=0
   for(const editorMode of [false,true]){
@@ -173,9 +217,60 @@ test('only the Editor can simulate a mature account, without aging the farm or c
     assert.equal(s.seed,995)
     assert.equal(refreshed,1)
     assert.equal(practiceQuote(s,5).count,31n)
+    assert.ok(find('Monthly wishes · 1 / 1 used'))
+    assert.ok(find('All players · 1 / 13'))
+    assert.equal(find('Make a wish').disabled,true)
+    await click('+10 SEED')
+    assert.equal(find('Make a wish').disabled,true)
     await click('Use actual practice age')
     assert.equal(find('Make a wish').disabled,true)
+    await click('Simulate an account')
+    assert.equal(find('Make a wish').disabled,true)
+    await click('Simulate next month')
+    assert.ok(find('Monthly wishes · 0 / 1 used'))
+    assert.ok(find('All players · 0 / 13'))
+    await click('Make a wish · 10 SEED')
+    assert.equal(s.tick,0)
+    assert.equal(s.seed,985)
+    assert.equal(practiceQuote(s,1).count,30n)
   }
+})
+
+test('only Editor practice imports valid Dashboard limits, with no reset of previous usage',async t=>{
+  const Element=mockDocument(t)
+  const old=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  let saved='[3,2]'
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem(key){assert.equal(key,'blockshire:wish-limits:1');return saved}
+  }})
+  t.after(()=>{if(old)Object.defineProperty(globalThis,'localStorage',old);else delete globalThis.localStorage})
+  const s=createPractice(true)
+  s.tick=27001
+  const open=async editorMode=>{
+    const host=new Element()
+    await showWish({host,design:{rows:[]},practice:s,editorMode})
+    return host.flat().map(el=>el.textContent).join(' ')
+  }
+  assert.match(await open(false),/Monthly wishes · 0 \/ 1 used/)
+  assert.match(await open(true),/All players · 0 \/ 2/)
+  practiceWish(s,1,0n)
+  practiceWish(s,5,0n)
+  assert.throws(()=>practiceWish(s,10,0n),/reserved/)
+  saved='[3,0]'
+  assert.match(await open(true),/Monthly wishes · 2 \/ 3 used/)
+  for(const value of ['[0,5]','[4294967296,0]','[1,-1]','[1,2.2]','{}','oops']){
+    saved=value
+    assert.match(await open(true),/Monthly wishes · 2 \/ 1 used/)
+  }
+})
+
+test('an unpaid inventory cancellation is never labelled as a refund',async t=>{
+  const Element=mockDocument(t),host=new Element(),session=fixture()
+  Object.assign(session.c.WishingPool,{latest:()=>1n,wishes:()=>[session.account,0n,4n,null,0n]})
+  await showWish({host,design:{rows:[]},session})
+  const copy=host.flat().map(el=>el.textContent).join(' ')
+  assert.match(copy,/cancelled. No SEED charged/)
+  assert.equal(copy.includes('refunded'),false)
 })
 
 test('only a nonempty, mutually bound pool in this session may become a wallet target',async()=>{
@@ -193,6 +288,7 @@ test('only a nonempty, mutually bound pool in this session may become a wallet t
     assert.equal(address,'pool')
     assert.equal(provider,s.provider)
     assert.ok(abi.includes('function claim(uint256)'))
+    assert.ok(abi.some(method=>method.startsWith('function quota(address)')))
     return pool
   }
   s.discoverWish=at=>bindWish(s,Contract,at)
@@ -230,12 +326,14 @@ test('listed wheat and eggs share the treasury with wishes, including restocks',
   assert.equal(q().available,q().count)
   act(s,'sellWheat')
   assert.equal(q().available,start.count)
+  assert.throws(()=>practiceWish(s,1,0n),/this game month/)
 })
 
 test('large inventories and late draws advance without another payment',async()=>{
   const s=fixture(),pool=s.c.WishingPool
   let mode='inventory'
   Object.assign(pool,{
+    quota:()=>[1n,26000n,mode==='refunded'?0n:1n,1n,mode==='refunded'?0n:1n,1n],
     requested:()=>1n,status:()=>[true,28000n,mode==='refunded'?0n:1n,false],latest:()=>1n,
     wishes:()=>[s.account,10n,mode==='refunded'?4n:1n,null,0n],
     resolved:()=>0n,needsSnapshot:()=>mode==='inventory',expired:()=>mode==='timeout'
@@ -251,6 +349,12 @@ test('large inventories and late draws advance without another payment',async()=
   const refunded=await walletQuote(s)
   assert.equal(refunded.refunded,10n)
   assert.equal(refunded.reward,undefined)
+  await wishPlan(s,refunded,1).validate()
+  pool.wishes=()=>[s.account,0n,4n,null,0n]
+  const cancelled=await walletQuote(s)
+  assert.equal(cancelled.cancelled,true)
+  assert.equal(cancelled.refunded,undefined)
+  await wishPlan(s,cancelled,1).validate()
 })
 
 test('any player can complete another outstanding inventory scan without a pledge',async()=>{

@@ -7,6 +7,7 @@ import {WishingPool} from "../../src/WishingPool.sol";
 import {OfficialStore} from "../../src/OfficialStore.sol";
 import {Genesis} from "../../src/Genesis.sol";
 import {Inventory} from "../../src/GenesisAssets.sol";
+import {MintController} from "../../src/MintController.sol";
 import {Traits} from "../../src/Traits.sol";
 
 interface WishVM {
@@ -109,6 +110,7 @@ contract WishingPoolTest is EconomyFixture {
         _age();
         _house();
         ctrl.mintStock(CHARACTER, 1, 0);
+        shop.setPrice(HOUSE, 1, 0, 1 ether, 1 ether, false, 0, 0);
         shop.setPrice(CHARACTER, 1, 0, 20 ether, 1 ether, false, 0, 0);
         (uint256 balance, uint256 count, uint256 value, uint256 available) = well.treasury();
         assert(balance == 160000 ether && count == 2 && value == 21 ether && available == 2);
@@ -147,7 +149,7 @@ contract WishingPoolTest is EconomyFixture {
         vm.expectRevert(OfficialStore.Unauthorized.selector);
         shop.releaseWish(houses, 0);
         (uint256 count, uint256 value, uint256 next) = well.inventoryPage(0, 14);
-        assert(count == 2 && value == 2 ether && next == 14);
+        assert(count == 2 && value == 2000 ether && next == 14);
         (count, value, next) = well.inventoryPage(next, 200);
         assert(count == 0 && value == 0 && next == 0);
         uint256 id = _submit(ALICE, 10);
@@ -287,13 +289,127 @@ contract WishingPoolTest is EconomyFixture {
         (,, uint256 pending, bool claimable) = well.status(address(receiver));
         assert(pending == id && claimable && well.available() == 0);
         (, uint256 count, uint256 value, uint256 free) = well.treasury();
-        assert(count == 1 && value == 1 ether && free == 0 && well.assigned(actors, 0) == 1);
+        assert(count == 1 && value == 8000 ether && free == 0 && well.assigned(actors, 0) == 1);
         receiver.enable();
         well.claim(id);
         assert(home.characters().ownerOf(0) == address(receiver) && well.assigned(actors, 0) == 0);
         (, count, value, free) = well.treasury();
         assert(count == 0 && value == 0 && free == 0);
         assert(source.deliveriesRequested(address(game), FLAG | id) == 1);
+    }
+
+    function testAllPledgesShareOneSlotAcrossSpeedChangesAndResetAtBoundary() public {
+        _age();
+        _house();
+        _house();
+        (uint256 period, uint256 left, uint256 used, uint256 limit, uint256 issued, uint256 cap) = well.quota(ALICE);
+        assert(period == 1 && left == 26990 && used == 0 && limit == 1 && issued == 0 && cap == 13);
+        uint256 id = _submit(ALICE, 1);
+        source.deliver(game, FLAG | id, 0);
+        policy.setSpeed(5, 0);
+        vm.roll(vm.getBlockNumber() + left / 5 - 1);
+        (period, left, used,, issued,) = well.quota(ALICE);
+        assert(period == 1 && left == 5 && used == 1 && issued == 1);
+        _fund(ALICE, 10);
+        vm.startPrank(ALICE);
+        vm.expectRevert(WishingPool.MonthlyLimit.selector);
+        well.wish(10);
+        vm.stopPrank();
+        assert(well.requested() == 1 && seed.balanceOf(ALICE) == 999 ether);
+        vm.roll(vm.getBlockNumber() + 1);
+        (period, left, used,, issued,) = well.quota(ALICE);
+        assert(period == 2 && left == 27000 && used == 0 && issued == 0);
+        id = _submit(ALICE, 10);
+        source.deliver(game, FLAG | id, 0);
+        assert(well.monthlyTotal(1) == 1 && well.monthlyTotal(2) == 1);
+    }
+
+    function testOwnerLimitsApplyToPendingAndKeepPriorUsage() public {
+        _age();
+        _house();
+        _house();
+        vm.startPrank(BOB);
+        vm.expectRevert(RoundPolicy.Unauthorized.selector);
+        policy.setWishLimits(2, 1, 0);
+        vm.stopPrank();
+        vm.expectRevert(RoundPolicy.InvalidWishLimit.selector);
+        policy.setWishLimits(0, 1, 0);
+        policy.setWishLimits(2, 1, 0);
+        vm.expectRevert(RoundPolicy.StaleWishLimits.selector);
+        policy.setWishLimits(2, 0, 0);
+        uint256 id = _submit(ALICE, 1);
+        _fund(BOB, 5);
+        vm.startPrank(BOB);
+        vm.expectRevert(WishingPool.MonthlyLimit.selector);
+        well.wish(5);
+        vm.stopPrank();
+        policy.setWishLimits(2, 0, 1);
+        source.deliver(game, FLAG | id, 0);
+        id = _submit(ALICE, 5);
+        policy.setWishLimits(1, 1, 2);
+        source.deliver(game, FLAG | id, 0);
+        assert(well.monthlyUsage(1, ALICE) == 2 && well.monthlyTotal(1) == 2);
+        assert(home.houses().balanceOf(ALICE, 0) == 2 && seed.balanceOf(BOB) == 1000 ether);
+    }
+
+    function testTimeoutReleasesOnlyOriginalPeriod() public {
+        vm.roll(game.activationBlock(ALICE) + 5399);
+        _house();
+        _house();
+        uint256 id = _submit(ALICE, 5);
+        _relayHeight(id, 0);
+        vm.roll(vm.getBlockNumber() + 1801);
+        uint256 second = _submit(BOB, 10);
+        well.settle();
+        assert(well.monthlyTotal(1) == 0 && well.monthlyUsage(1, ALICE) == 0);
+        assert(well.monthlyTotal(2) == 1 && seed.balanceOf(ALICE) == 1000 ether);
+        source.deliver(game, FLAG | second, 0);
+        assert(well.available() == 1);
+    }
+
+    function testEmptyLaterPageAndRevokedApprovalNeverChargeOrConsumeQuota() public {
+        _age();
+        WishVM(address(vm)).mockCall(actors, abi.encodeWithSignature("nextCharacter()"), abi.encode(uint256(150)));
+        for (uint256 pass; pass < 2; ++pass) {
+            if (pass == 1) _house();
+            _fund(ALICE, 5);
+            vm.startPrank(ALICE);
+            uint256 id = well.wish(5);
+            if (pass == 1) seed.approve(address(well), 0);
+            vm.stopPrank();
+            assert(well.needsSnapshot(id) && seed.balanceOf(ALICE) == 1000 ether);
+            well.settle();
+            (,uint8 paid,uint8 state,,,) = well.wishes(id);
+            assert(paid == 0 && state == 4 && well.reserved() == 0);
+            assert(!source.requested(address(game), FLAG | id) && well.monthlyTotal(1) == 0);
+            assert(seed.balanceOf(ALICE) == 1000 ether && seed.balanceOf(address(well)) == 0);
+        }
+    }
+
+    function testLimitedStockIsTransferredNeverReissued() public {
+        _age();
+        reg.setGeneration(ITEM, 2);
+        reg.setDesignCapacity(ITEM, 1);
+        uint256 token = reg.registerItem(2);
+        _noCost(ITEM, 2, token, 1, 0, true);
+        ctrl.mintStock(ITEM, 2, token);
+        bytes32 key = shop.keyOf(ITEM, 2, token);
+        assert(shop.price(key).sale == 1000 ether && !shop.price(key).enabled);
+        shop.setPrice(ITEM, 2, token, 7500 ether, 1 ether, false, 0, 0);
+        uint256 id = _submit(ALICE, 1);
+        assert(well.snapshotPrice(id, 0) == 7500 ether);
+        source.deliver(game, FLAG | id, 0);
+        assert(ctrl.minted(key) == 1 && home.items().balanceOf(ALICE, token) == 1 && well.available() == 0);
+        vm.expectRevert(MintController.AtLimit.selector);
+        ctrl.mintStock(ITEM, 2, token);
+        Inventory gear = home.items();
+        vm.startPrank(ALICE);
+        gear.safeTransferFrom(ALICE, address(shop), token, 1, "");
+        vm.stopPrank();
+        assert(well.available() == 1 && ctrl.minted(key) == 1);
+        id = _submit(BOB, 5);
+        source.deliver(game, FLAG | id, 0);
+        assert(ctrl.minted(key) == 1 && gear.balanceOf(BOB, token) == 1);
     }
 
     function testPriceAndPledgeMonotonicityAndAuthentication() public {

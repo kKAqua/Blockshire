@@ -102,8 +102,19 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         }
         categoryBudget[Traits.Category.Crop] = 50_000 ether;
         categoryBudget[Traits.Category.Product] = 30_000 ether;
+        // The cheapest recipe is two eggs or two wheat at the official sale price.
+        _reference(Traits.Category.Fertilizer, 7000, 40);
+        _reference(Traits.Category.Feed, 7001, 16);
         for (uint8 i = 0; i < 16; ++i) {
-            (,, uint16 value,,,,) = home.crops(i);
+            (, uint16 seedCost, uint16 value,,,,) = home.crops(i);
+            _reference(Traits.Category.Seed, 3000 + i, seedCost);
+            if (i < 11) _reference(Traits.Category.Livestock, 5000 + i, home.plan().breed(i).cost);
+            // Equal initial value per founder design, divided by its immutable cap.
+            if (i < 13) _reference(Traits.Category.Character, i, 8000);
+            if (i < 3) {
+                _reference(Traits.Category.House, i, i == 0 ? 1000 : i == 1 ? 2000 : 8000);
+                _reference(Traits.Category.Farm, i, i == 0 ? 1600 : 2000);
+            }
             _produce(Traits.Category.Crop, 4000 + i, value, 5000, 20_000 ether);
             if (i < 11) _produce(Traits.Category.Product, 6000 + i, Economy.productPrice(i), 1200, 12_000 ether);
             if (i < 5) {
@@ -117,6 +128,12 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
                 _default(Traits.Category.Pet, i, uint128(amount));
             }
         }
+    }
+
+    // Keep initial unlisted designs on revision zero. Setting a valuation
+    // never turns on a buyback or lists anything for sale.
+    function _reference(Traits.Category c, uint256 id, uint128 whole) private {
+        prices[keccak256(abi.encode(c, uint32(1), id))].sale = whole * 1 ether;
     }
 
     function _produce(Traits.Category c, uint256 id, uint128 value, uint64 units, uint128 budget) private {
@@ -156,7 +173,8 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
     function price(bytes32 key) public view returns (Price memory p) {
         p = prices[key];
         if (p.version == 0) {
-            p.sale = 1 ether;
+            // Later designs start at one grant until the owner sets a quote.
+            if (p.sale == 0) p.sale = 1000 ether;
             p.buyback = 1 ether;
         }
     }

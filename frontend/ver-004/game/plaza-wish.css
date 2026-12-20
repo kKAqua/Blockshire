@@ -13,6 +13,11 @@
 .wish-total strong{color:#ffdd89;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .wish-total+.wish-line{margin-top:-6px}
 .wish-line small:last-child{color:#ffe7a0}
+.wish-usage{border-top:1px solid #3c6958;padding-top:6px;color:#b6eee4}
+.wish-usage small{overflow-wrap:anywhere;min-width:0}
+.wish-controls{display:flex;flex-wrap:wrap;gap:6px}
+.wish-controls:empty{display:none}
+.wish-controls button{flex:1 1 auto}
 #body .wish-rule,#body .wish-lock{font-size:14px}
 .wish-rule{color:#dcf0d8}
 .wish-tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}

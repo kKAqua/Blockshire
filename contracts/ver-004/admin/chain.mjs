@@ -17,10 +17,10 @@ import {
   ll,
   readable,
   addr,
-} from './model.mjs?v=tv1'
+} from './model.mjs?v=wish1'
 import { allFields, effectIds } from '../scripts/talents.mjs?v=tv1'
 
-import { unpackPalette, readWorld, worldMethods, revisionFor } from './world.mjs?v=tv1'
+import { unpackPalette, readWorld, worldMethods, revisionFor } from './world.mjs?v=wish1'
 import { decodeSpawnRule } from './spawn.mjs?v=pet5'
 const allowed = {
   AttributeRegistry: [
@@ -38,7 +38,7 @@ const allowed = {
   MintController: ['configureChecked', 'mintStock'],
   OfficialStore: ['listChecked', 'burnProduce', 'setPriceChecked', 'setBudgetChecked'],
   NpcBoard: ['addNpc', 'editNpc', 'removeNpc', 'setBudgets', 'setQuestScale', 'setQuestTerms'],
-  RoundPolicy: ['setPaused','setSpeed'],
+  RoundPolicy: ['setPaused','setSpeed','setWishLimits'],
   Marketplace: ['setFee'],
   Genesis: ['setBaseURI', 'setImageURI', 'setPrice'],
   Treasury: ['withdraw'],
@@ -363,6 +363,8 @@ export async function snapshot(data, m, p, c, account) {
     blockTag,
   )
   indexEvents(s, logs, c, a)
+  // Earlier RC4 contracts used a flat 1 SEED price for all unquoted designs.
+  if(!c.RoundPolicy.wishLimits)for(const row of s.rows)if(row.price.version==='0')row.price.sale=row.price.buyback
   s.block = blockTag
   s.account = account
   s.owners = {}

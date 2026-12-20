@@ -18,6 +18,12 @@ contract RoundPolicy {
     uint8 public immutable initialSpeed;
     uint8 public speed;
     uint64 public speedRevision;
+    uint64 public wishRevision;
+    struct WishLimits {
+        uint32 playerLimit;
+        uint32 globalLimit; // zero leaves the treasury inventory as the only global cap
+    }
+    WishLimits public wishLimits = WishLimits(1, 13);
     uint256 private lastChange;
     uint256 private elapsedHalfTicks;
     uint256 public immutable start;
@@ -49,6 +55,9 @@ contract RoundPolicy {
 
     event PauseChanged(uint8 indexed module, bool paused);
     event SpeedChanged(uint64 indexed revision, uint8 previous, uint8 speed, uint256 tick);
+    event WishLimitsChanged(uint64 indexed revision, uint32 playerLimit, uint32 globalLimit);
+    error InvalidWishLimit();
+    error StaleWishLimits();
     error InvalidSpeed();
     error StaleSpeed();
     error InvalidModule();
@@ -85,6 +94,15 @@ contract RoundPolicy {
         emit SpeedChanged(++speedRevision, speed, multiplier, epoch + elapsedHalfTicks / 2);
         speeds.push(SpeedAtBlock(block.number, wishTickAt(block.number), multiplier));
         speed = multiplier;
+    }
+
+    /// A limit edit changes admission only. The pool retains all existing usage.
+    function setWishLimits(uint32 playerLimit, uint32 globalLimit, uint64 expected) external {
+        if (msg.sender != IPolicyGame(game).owner()) revert Unauthorized();
+        if (expected != wishRevision) revert StaleWishLimits();
+        if (playerLimit == 0) revert InvalidWishLimit();
+        wishLimits = WishLimits(playerLimit, globalLimit);
+        emit WishLimitsChanged(++wishRevision, playerLimit, globalLimit);
     }
 
     function setPaused(uint8 module, bool value) external {

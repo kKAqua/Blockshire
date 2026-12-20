@@ -33,7 +33,10 @@
 .petMode #houseMain{align-items:start}
 .petMode .preview{position:sticky;top:56px;height:clamp(440px,calc(100svh - 184px),680px);min-width:0}
 .petMode .preview .world{container-type:size;aspect-ratio:auto;flex:1 1 auto;min-height:0;max-height:none}
-.petMode .preview .identity,.petMode .transport,.petMode #bgControls{flex:none}
+.petMode .preview .identity,.petMode .transport{flex:none}
+.petMode .preview .world,.petMode .hHouses img,.petMode #petViews img,
+.petMode .preview .mini canvas,.petMode #poseDialog canvas,
+.petMode #houseMain #motionPane .pose{background:var(--pet-bg);color:#11142b}
 .petMode .preview :is(#actor,#partner){width:min(53cqw,65cqh);height:auto;top:50%;transform:translate(-50%,-50%)}
 .petMode .preview .comparing :is(#actor,#partner){width:min(33cqw,48cqh);top:51%}
 .petMode .preview .comparing #actor{left:33%}
@@ -91,3 +94,14 @@
 .petMode .petRuleBook dt{color:var(--lilac)}
 .petMode .petRuleBook dd{text-align:right;color:var(--paper);margin:0}
 .petMode .petRuleBook dd:first-of-type{color:#9be6c6}
+
+/* Keep the side controls out of the wing sweep, including comparison mode. */
+.petMode .preview .world.winged .turn{top:auto;bottom:4%}
+.petMode .preview .world.winged .pairNames{width:96%;top:73%}
+.petMode .preview .world.winged.comparing .pairNames span{font-size:14px;padding-block:1px}
+/* Anchor the camera at the feet so the animal keeps its footing as the view widens. */
+.petMode .preview .world :is(#actor,#partner).wideFlight{width:min(94cqw,101cqh);max-height:none;top:48%;transform:translate(-50%,-22%) scale(var(--wing-zoom,1)) translateY(-28%)}
+.petMode .preview .world.comparing :is(#actor,#partner).wideFlight{width:min(48cqw,75cqh)}
+.petMode .preview .world.comparing #actor.wideFlight{left:25%}
+.petMode .preview .world.comparing #partner.wideFlight{left:75%}
+.petMode .preview .world .flightShadow{pointer-events:none;position:absolute;background:#13112752;border-radius:50%;height:3%;width:22%;left:39%;top:calc(48% + min(26cqw,28cqh))}
