@@ -94,13 +94,15 @@ export function birdBody(id,v,standing,drop){
   }
   if(id===9){
     if(v===0){
-      // The upright plume behind the right cheek and the lower tail flare
-      // belong to the tail. Reconnect both through the newly revealed flank.
+      // Hide the upright idle plume behind the open wing. Trace the cheek
+      // outline down to the collar, keeping the lower tail on the other side.
+      const cheekEdge=[21,21,21,22,21,20,20,19,19,19,19,17,18,18,18,20,21,21,20,19]
+      cheekEdge.forEach((x,i)=>clear(0,20+i,x,1))
       clear(10,40,4,18)
       clear(8,46,2,5)
       clear(14,53,7,3)
       stamp(14,40,[
-        'kkk..kkr', '....ksrh', '....krhh', '...ksrhhhr',
+        '.....kkr', '....ksrh', '....krhh', '...ksrhhhr',
         '...krhhhhr', '...krhhhhr', '...krhhhrh', '...ksrhrhh',
         '...ksrrrh', '....ksrrr', '....kdsrr', '.....kds',
         '.....kks', '.......kk'

@@ -1,7 +1,7 @@
 import {paletteFor,colorName,designKey,effective,tinted,sparkle,previewRules,previewKey} from '../../ver-004/play/pet-profile.mjs?v=tv1'
 import {icon} from './icons.mjs'
 import {createBackground} from './background.mjs'
-import {cadence,flying,generatedFlight,frameAt,flightAtlas,restOrigin,viewport} from '../pet-flight.mjs?v=5'
+import {cadence,flying,generatedFlight,frameAt,flightAtlas,restOrigin,viewport} from '../pet-flight.mjs?v=6'
 import {drawPose,decodeMotion} from '../pet-motion.mjs?v=flight1'
 
 const $=id=>document.getElementById(id)

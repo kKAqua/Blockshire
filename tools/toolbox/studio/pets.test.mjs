@@ -118,3 +118,20 @@ test('Studio flight folds back to the original cel and holds its feet through th
     assert.ok(Math.max(...tips.map(a=>a[3]))-Math.min(...tips.map(a=>a[3]))>=102)
   }
 })
+
+test('Coral Phoenix tucks the raised plume behind the cheek in front flight only',()=>{
+  const idle=pixels(9,'front','idle',0)
+  assert.ok(idle[22*cell+14])
+  for(let drop=0;drop<4;drop++){
+    const air=studio.airBody(9,0,drop)
+    for(let y=20;y<=40;y++){
+      const row=air.slice(y*cell,(y+1)*cell)
+      assert.ok(row.findIndex(Boolean)>=17,'stray plume at row '+y)
+    }
+    for(const [x,y] of [[20,26],[17,31],[18,34],[21,37],[43,38],[49,48]]){
+      assert.ok(idle[y*cell+x])
+      assert.equal(air[y*cell+x],idle[y*cell+x])
+    }
+  }
+  assert.deepEqual(pixels(9,'front','idle',0),idle)
+})

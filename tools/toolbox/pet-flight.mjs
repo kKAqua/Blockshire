@@ -4,7 +4,7 @@
 import {pixels,faces,study as groundStudy,timing} from './pet-motion.mjs?v=flight1'
 import {gaiaBody} from './flight-gaia.mjs?v=5'
 import {glacialBody} from './flight-glacial.mjs?v=5'
-import {birdBody} from './flight-birds.mjs?v=5'
+import {birdBody} from './flight-birds.mjs?v=6'
 
 // Period in ms, then the native spine anchors (front, side, back).
 const rigs={
