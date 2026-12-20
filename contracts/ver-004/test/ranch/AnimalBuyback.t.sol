@@ -2,6 +2,7 @@
 pragma solidity 0.8.30;
 
 import {AnimalLifecycleFixture} from "./AnimalLifecycle.t.sol";
+import {AnimalAppraisal} from "../../src/AnimalAppraisal.sol";
 import {Traits} from "../../src/Traits.sol";
 import {FarmBalance} from "../../src/FarmBalance.sol";
 import {GenesisPlan} from "../../src/GenesisPlan.sol";
@@ -147,6 +148,27 @@ contract AnimalBuybackTermsTest is AnimalBuybackFixture {
 }
 
 contract AnimalBuybackSettlementTest is AnimalBuybackFixture {
+    function testOwnerAndOperatorCannotForgeRetirementOrHealthyCollections() public {
+        _one();
+        vm.startPrank(ALICE);
+        livestock.approve(BOB,1);
+        vm.expectRevert();
+        market.retireForStore(1,ALICE);
+        vm.stopPrank();
+        vm.startPrank(BOB);
+        vm.expectRevert();
+        market.retireForStore(1,ALICE);
+        vm.expectRevert();
+        home.observeCare(ALICE,0,0,3);
+        vm.stopPrank();
+        AnimalAppraisal book = home.animalAppraisal();
+        vm.expectRevert();
+        book.observe(ALICE,0,0,3);
+        _checkQuote(1,10,0);
+        assert(livestock.ownerOf(1) == ALICE && items.balanceOf(address(policy),5000) == 1);
+        _usage(0,0,0);
+    }
+
     function testDirectSaleChecksOwnerNpcPauseMinimumAndVersionThenRetiresBothTokens() public {
         _one();
         _reason(999, 1);

@@ -458,11 +458,6 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
   verge([[1598,276,'berry',1.35],[1632,297,'moss',1.72,true],[1591,309,'flowers',1.08],
     [2064,214,'berry',1.31],[2091,241,'moss',1.63],[2105,283,'flowers',1.02]])
   verge([[1547,275,'berry',1.03]])
-  c.save();c.translate(-62,12)
-  paintForge(c,smithy)
-  verge([[1442,457,'moss',.89],[1452,478,'flowers',.86]])
-  for(const [x,y] of [[1488,502],[1536,524],[1567,514],[1686,603],[1784,642],[1969,581],[2071,509]])tuft(x,y)
-  c.restore()
   // The greengrocer and the wagon preserve their original footprint.
   c.save();c.translate(166,-86)
   turf(45,965,110,49)
@@ -686,8 +681,7 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
   borderCanopy([[290,1342,1.19],[1973,1416,1.01],[354,1368,.92]])
   verge([[1826,1407,'flowers',.87],[1864,1454,'flowers',.95],[1764,1504,'mushrooms',1.01]])
 
-  // Forest outside the walking area. Keep the first few rows of shingles and
-  // the chimney rim in front of the trees behind them, including roof shadows.
+  // Blend the original northern tree line into the extended forest.
   seed=62837
   const skyline=canvas(2520,185),edge=skyline.getContext('2d')
   edge.drawImage(map,760,640,2520,185,0,0,2520,185)
@@ -801,6 +795,14 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
     [1382,1729,1.61,0,1],[1478,1764,1.83,1,1],[2334,1501,1.72,2,1],
     [2418,1362,1.39,0,2],[2533,1517,1.61,0,1]
   ])leaves(...tree)
+
+  // The raised chimney extends above the skyline blend (world y = 0).
+  // Composite the smithy after the canopy so its cap stays fully opaque.
+  c.save();c.translate(-62,12)
+  paintForge(c,smithy)
+  verge([[1442,457,'moss',.89],[1452,478,'flowers',.86]])
+  for(const [x,y] of [[1488,502],[1536,524],[1567,514],[1686,603],[1784,642],[1969,581],[2071,509]])tuft(x,y)
+  c.restore()
 
   verge([[1883,1304,'moss',1.36],[1931,1318,'young',1.27],[1867,1317,'flowers',.98]])
   verge([[541,1246,'berry',1.16],[587,1244,'flowers',.84],[1562,1404,'flowers',.83]])
