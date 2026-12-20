@@ -1,12 +1,12 @@
 import {formatEther} from '../ethers.min.js'
-import {renderMarket} from './market.mjs?v=2275c372c082cc6d'
-import {renderRanch} from './ranch.mjs?v=2275c372c082cc6d'
-import {renderAtlas} from './atlas.mjs?v=2275c372c082cc6d'
-import {renderAlbum} from './album.mjs?v=2275c372c082cc6d'
-import {renderForecast} from './forecast.mjs?v=2275c372c082cc6d'
-import {renderField,renderFertilizer} from './field.mjs?v=2275c372c082cc6d'
-import {renderErrands,renderToolRack} from './errands.mjs?v=2275c372c082cc6d'
-import {equipOp} from './draw/pools.mjs?v=2275c372c082cc6d'
+import {renderMarket} from './market.mjs?v=78aec7aa97babb57'
+import {renderRanch} from './ranch.mjs?v=78aec7aa97babb57'
+import {renderAtlas} from './atlas.mjs?v=78aec7aa97babb57'
+import {renderAlbum} from './album.mjs?v=78aec7aa97babb57'
+import {renderForecast} from './forecast.mjs?v=78aec7aa97babb57'
+import {renderField,renderFertilizer} from './field.mjs?v=78aec7aa97babb57'
+import {renderErrands,renderToolRack} from './errands.mjs?v=78aec7aa97babb57'
+import {equipOp} from './draw/pools.mjs?v=78aec7aa97babb57'
 
 export function node(host,tag,value,cls){
   const el=document.createElement(tag)

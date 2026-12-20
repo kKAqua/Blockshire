@@ -1,6 +1,6 @@
-import {toolGauge} from './balance.mjs?v=2275c372c082cc6d'
-import {rainNow,dayLength} from './clock.mjs?v=2275c372c082cc6d'
-import {operation, vendors} from './tool-actions.mjs?v=2275c372c082cc6d'
+import {toolGauge} from './balance.mjs?v=78aec7aa97babb57'
+import {rainNow,dayLength} from './clock.mjs?v=78aec7aa97babb57'
+import {operation, vendors} from './tool-actions.mjs?v=78aec7aa97babb57'
 
 const unit=10n**18n
 const money=value=>{

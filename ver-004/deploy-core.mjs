@@ -49,7 +49,8 @@ export function checkFeederRuntime(code) {
 // The first CREATE inside BalanceFactory's constructor is the locked logic.
 // The clone's 45-byte ERC-1167 runtime must point to this exact target. The
 // logic contains no immutable substitutions, so its runtime is release-pinned.
-const logicHash = '0x70b32e9551070c2bedf0fa63fc7b5faedb08d90b6e7c79a0003509ea44b5e59e'
+// Linux, Foundry v1.11.0. This candidate includes the pet rules and talent book factory.
+const logicHash = '0x7df5c2cc2ec51a4efe78d0490635592c3179f70a95bdcb86e47b0cf5cc1493f0'
 export function balanceProxyRuntime(factory) {
   const target = getCreateAddress({from:factory,nonce:1}).slice(2).toLowerCase()
   return '0x363d3d373d3d3d363d73'+target+'5af43d82803e903d91602b57fd5bf3'
@@ -95,6 +96,9 @@ export function checkReleaseInterface(tag,modules,profile='sepolia') {
   requireMethod('OfficialStore','burnProduce','uint256,uint256,uint256,uint256')
   const runtime=modules.OfficialStore.deployedBytecode?.object
   if(runtime) checkStoreRuntime(runtime)
+  requireMethod('Genesis','drawGenesisBundle','uint8')
+  requireMethod('Genesis','bundled','uint256','bool')
+  requireMethod('Homestead','equipStarter','address,uint8,uint256')
   requireMethod('Genesis','activateAtGrant','address,uint256,uint256,uint256')
   requireMethod('TalentLogic','ratesForTags','address,uint8,uint64','uint256,uint256')
   requireMethod('Workshop','wellPeriod','address','uint32')
@@ -171,7 +175,19 @@ export function checkReleaseInterface(tag,modules,profile='sepolia') {
   requireMethod('TalentLogic','setDurability','uint256,uint32,uint64')
   requireMethod('TalentLogic','setMaterialCost','uint256,uint16,uint64')
   const food='(uint8,uint8,uint8,uint8)'
+  requireMethod('Habitat','repairPrice','','uint256')
+  requireMethod('Habitat','repaired','address,uint8','bool')
+  requireMethod('Habitat','repair','uint8,uint256')
+  requireMethod('Habitat','setRepairPrice','uint256,uint64')
   requireMethod('Habitat','petRevision','','uint64')
+  const spawn='(uint32,uint8,uint16,uint16,uint8,uint8,uint8,uint16,uint8,bool)'
+  requireMethod('Habitat','spawnRule','uint8',spawn)
+  requireMethod('Habitat','setSpawnRule','uint8,'+spawn+',uint64')
+  requireMethod('Habitat','scoutPool','address','uint8,uint80')
+  requireMethod('Habitat','visitLimit','address','uint8')
+  requireMethod('Habitat','scoutCooldown','','uint16')
+  requireMethod('Habitat','setScoutCooldown','uint16,uint64')
+  requireMethod('Habitat','petAttributes','uint8','string')
   requireMethod('Habitat','petRule','uint8',food+',uint16,uint16,uint256')
   requireMethod('Habitat','setPetRule','uint8,'+food+',uint16,uint16,uint256,uint64')
   requireMethod('Habitat','visitMeal','address',food+',uint16')

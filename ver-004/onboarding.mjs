@@ -57,6 +57,10 @@ async function loadPool(c, a, account, pool, at) {
   requireState(states[state] && ((state < 2) === (request === 0n)))
   if (request) {
     const draw = await c.Genesis.draws(request, at)
+    if(c.Genesis.interface?.hasFunction('bundled(uint256)')) {
+      entry.bundled=await c.Genesis.bundled(request,at)
+      entry.genesis=a.Genesis
+    }
     requireState(draw.player === account && Number(draw.category) === pool && draw.state === status)
     if (state >= 3) entry.tokenId = draw.tokenId
     if (state === 2) {
@@ -111,6 +115,10 @@ export function startOperation(entry, a) {
     requireState(typeof entry.grant==='bigint'&&entry.grant>=0n&&entry.grant<=1000000n*10n**18n)
     return {target:'Genesis',method:'activateAtGrant',args:[a[token],price,version,entry.grant]}
   }
+  if(action==='bundle'){
+    requireState(Number.isInteger(entry.mask)&&entry.mask>0&&entry.mask<=7)
+    return {target:'Genesis',method:'drawGenesisBundle',args:[entry.mask]}
+  }
   requireState(Number.isInteger(pool) && pool >= 0 && pool <= 2)
   if (action === 'draw') return {target:'Genesis',method:'requestDraw',args:[pool]}
   if (action === 'repeat' && typeof entry.request === 'bigint' && entry.request > 0n)
@@ -125,6 +133,17 @@ export function startOperation(entry, a) {
 // Called on simulation and again just before wallet submission.
 export async function prepareStart(entry, c, a, account) {
   const op = startOperation(entry, a)
+  if(entry.action==='bundle'){
+    requireState(c.Genesis.interface?.hasFunction('drawGenesisBundle(uint8)'))
+    const [active,paused,journey]=await Promise.all([
+      c.Genesis.active(account),c.RoundPolicy.paused(2),readOnboarding(c,a,account,{},true)
+    ])
+    requireState(active&&!paused,'Draws are unavailable. Refresh your collections.')
+    for(const e of journey.draws){
+      if(entry.mask & (1<<e.pool))requireState(e.state===1 && e.request===0n &&
+        !e.held.length && e.equipped==null,'Your inventory or the supply changed. Review the available packs again.')
+    }
+  }
   if (['faucet','authorize','activate'].includes(entry.action)) {
     const [live, active, grant] = await Promise.all([
       payment(c,a,account,entry.token,{}), c.Genesis.active(account), c.FarmBalance.starterGrant(), c.RoundPolicy.checkOpen(1),

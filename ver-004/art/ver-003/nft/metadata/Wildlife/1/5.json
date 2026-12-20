@@ -40,6 +40,58 @@
       "value": "Mythic"
     },
     {
+      "trait_type": "Scout enabled",
+      "value": "Yes"
+    },
+    {
+      "trait_type": "Required harvests",
+      "value": 700
+    },
+    {
+      "trait_type": "Live crop types",
+      "value": 5
+    },
+    {
+      "trait_type": "Scout hours",
+      "value": "06:00–10:00"
+    },
+    {
+      "trait_type": "After-rain bonus hours",
+      "value": "10:00–14:00 · Clear after rain or thunder"
+    },
+    {
+      "trait_type": "Seasons",
+      "value": "Any"
+    },
+    {
+      "trait_type": "Weather",
+      "value": "Any"
+    },
+    {
+      "trait_type": "Mature crop",
+      "value": "Clover"
+    },
+    {
+      "trait_type": "Encounter weight",
+      "value": 3
+    },
+    {
+      "trait_type": "Max feed attempts",
+      "value": 3
+    },
+    {
+      "trait_type": "Visit (ticks)",
+      "value": 450
+    },
+    {
+      "trait_type": "Taming chance (bps)",
+      "value": 1000
+    },
+    {
+      "trait_type": "Taming meal",
+      "value": "Clover × 25 + Frost Flower × 5"
+    },
+    {
       "trait_type": "Effect",
       "value": "Growth"
     },

@@ -66,12 +66,14 @@ export function careFacts(crop, ratios, cost=1) {
   facts.push(['收获与清理', '每格消耗镰刀 '+cost+' 点耐久。清理死亡作物没有产出。'])
   return facts
 }
+import { initialSpawnRule, spawnFacts } from './spawn.mjs?v=pet5'
 const tierNames = ['普通', '稀有', '史诗', '传说', '神话']
 export function provenance(data, s, r, live) {
   if (live) return '链上'
   if (r.g !== 1) return '自定义'
   if (r.c < 4) {
-    if (r.c === 3 && Object.entries(initialPetRule(Number(r.id))).some(([k,v])=>s.petRules[r.id][k] !== v))
+    if (r.c === 3 && (Object.entries(initialPetRule(Number(r.id))).some(([k,v])=>s.petRules[r.id][k] !== v) ||
+        Object.entries(initialSpawnRule(Number(r.id))).some(([k,v])=>s.spawnRules[r.id][k] !== v)))
       return '已调整'
     const matches = (p) => {
       const id = Number(r.id)
@@ -138,9 +140,10 @@ export function mechanics(s, r) {
       const extra = rule.extraUnits ? ' + ' + crop(rule.extra) + ' × ' + rule.extraUnits : ''
       facts.push(
         ['栖息地', regions[Math.floor((id - 1) / 5)] + ' · ' + tierNames[tier]],
+        ...spawnFacts(s.spawnRules[id],crop),
         ['驯服材料', crop(rule.crop) + ' × ' + rule.units + extra],
         ['基础驯服率', pct(rule.chance) + ' · ' + rule.window + ' 个游戏刻内投喂'],
-        ['生效方式', '持有即生效，跟随选择不影响加成'],
+        ['生效方式', '持有即装配，最多 5 只。跟随选择不影响加成'],
         ['官方回购价', price],
       )
     }

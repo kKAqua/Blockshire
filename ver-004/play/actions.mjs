@@ -1,12 +1,12 @@
 // Only the player's published contracts can be destinations or operators.
 // Display data, imported artwork and scene messages never describe calls.
 const actions={
-  Genesis:'activateAtGrant requestDraw requestAdminDraw claim',
+  Genesis:'activateAtGrant drawGenesisBundle requestDraw requestAdminDraw claim',
   MockUSDC:'faucet approve',MockUSDT:'faucet approve',Seed:'approve',
   Workshop:'unlockChecked drawWater fillTrough craftAtCost buyToolAt claimToolAt',
   Homestead:'buyAtPrice plant water harvest fertilize equip',NpcBoard:'acceptAtTerms deliver recordRain',
   Marketplace:'listAtFee cancel buy',OfficialStore:'buyAt sellAt',RoundRandomness:'deliver',
-  FarmBalance:'unlockFeeder withdrawFeed',
+  FarmBalance:'unlockFeeder withdrawFeed',Habitat:'repair',
   Farm:'setApprovalForAll safeTransferFrom',Items:'setApprovalForAll',Houses:'setApprovalForAll',Farms:'setApprovalForAll',
   GenesisCharacters:'approve setApprovalForAll',
   Wildlife:'approve setApprovalForAll scout claimPet expire feed buyAnimalAtPrice stableAnimalAt collectAt clearDeadAnimalAt removeAnimalAt feedAnimalAt feedAcceleratedAt',
@@ -21,8 +21,10 @@ export function feedData(slot,revision,expectedMeals,portion){
 }
 export function playerAction(a,{target,method,args},account){
   if(!Object.hasOwn(actions,target)||!actions[target].split(' ').includes(method)||!Array.isArray(args))return false
+  if(method==='drawGenesisBundle')return args.length===1&&Number.isInteger(args[0])&&args[0]>0&&args[0]<=7
   if(method==='requestAdminDraw')return args.length===1&&[0,1,2].includes(args[0])
   const [who,value]=args
+  if(method==='repair')return args.length===2&&[1,2,3].includes(who)&&typeof value==='bigint'&&value>=1n&&value<=9999n
   if(method==='unlockFeeder')return args.length===2&&position(who)&&Number.isInteger(value)&&value>=1&&value<=65535
   if(method==='withdrawFeed')return args.length===1&&position(who)
   if(method==='safeTransferFrom'){
@@ -47,7 +49,7 @@ export function playerAction(a,{target,method,args},account){
     typeof args[2]==='bigint'&&args[2]>0n&&args[2]<=65535n
   if(method==='acceptAtTerms')return args.length===4&&
     args.every(v=>typeof v==='bigint'&&v>=0n&&v<(1n<<256n))&&who>0n&&args[2]>0n
-  if(method==='recordRain')return args.length===0
+  if(method==='recordRain'||method==='scout')return args.length===0
   if(method==='clearDeadAnimalAt'){
     const fee=args[2],unit=10n**18n
     return args.length===3&&[who,value].every(n=>Number.isInteger(n)&&n>=0&&n<3)&&
@@ -59,6 +61,8 @@ export function playerAction(a,{target,method,args},account){
     who>0n&&[7002,7003,7004,7005,7006].includes(value)
   if(method==='setApprovalForAll')return [a.Marketplace,a.OfficialStore].includes(who)&&typeof value==='boolean'
   if(method==='approve'){
+    if(target==='Seed'&&a.Habitat&&who===a.Habitat)return args.length===2&&
+      typeof value==='bigint'&&value>=10n**18n&&value<=9999n*10n**18n&&value%10n**18n===0n
     if(target==='Seed'&&a.FarmBalance&&who===a.FarmBalance)return args.length===2&&
       typeof value==='bigint'&&value>=10n**18n&&value<=65535n*10n**18n&&value%10n**18n===0n
     if(target==='Seed')return [a.Workshop,a.Wildlife,a.Homestead,a.Marketplace,a.OfficialStore].includes(who)&&

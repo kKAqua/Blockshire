@@ -1625,6 +1625,7 @@ function walkable({indoor,region,house,room=0,furnishings}){
   const obstacles=furnishings??furniture(region,house),home=footprint(house,region)
   const gates=entrances({house,region})
   return (x,y)=>{
+    const lane=window.Crossing?.free(x,y,region);if(lane!=null)return lane
     if(!contains(edge,x,y)&&!(home&&contains(riverGate.neck,x,y)))return false
     if(home?.awning&&contains(home.awning,x,y))return false
     if(home&&contains(home.base,x,y)&&!gates.some(({at})=>Math.abs(x-at.x)<17&&y>=at.y-8))return false
@@ -1638,7 +1639,7 @@ function pickField({x,y},centers=fields,scale=1){
 // corner cutting, then string-pull to remove unnecessary turns.
 function routePlanner(state,free=walkable(state)){
   const step=state.indoor?4:5
-  const cols=Math.ceil((state.indoor?836:768)/step),rows=Math.ceil((state.indoor?470:512)/step),n=rows*cols
+  const cols=Math.ceil((state.indoor?836:state.ranch||!window.Crossing?768:1480)/step),rows=Math.ceil((state.indoor?470:512)/step),n=rows*cols
   const point=k=>({x:(k%cols)*step,y:Math.floor(k/cols)*step})
   const valid=Uint8Array.from({length:n},(_,i)=>{const p=point(i);return +free(p.x,p.y)})
   const queue=new Int32Array(n),from=new Int32Array(n)
@@ -1694,7 +1695,7 @@ function routePlanner(state,free=walkable(state)){
 // The low-pass response uses elapsed time so high refresh displays match mobile.
 function frameFor(actor,aspect,indoor,house,zoom,prev,dt){
   if(indoor)return interiorFrame(actor,720*aspect,720,roomUnit,prev,dt,false,zoom)
-  const maxW=768,maxH=512
+  const maxW=window.Crossing?1480:768,maxH=512
   const w=Math.round(Math.min(710,Math.max(363,Math.min(454,515-110*aspect))*aspect/zoom,512*aspect,Math.max(530,333*aspect)/zoom))
   const h=Math.min(512,Math.round(w/aspect))
   const follow=(p,to,bound)=>bound<0?bound/2:clamp(p==null?to:p+(to-p)*(1-Math.exp(-dt*9.5)),0,bound)
@@ -3741,7 +3742,7 @@ async function loadScene(region,character,load=imageFor,house=0){
   if(home){
     try{bg=landscape(home,house,region,terrain)}catch(error){if(error?.name!=='SecurityError')throw error;bg=home}
   }
-  return {bg,rooms:null,sprite}
+  return {bg,terrain,rooms:null,sprite}
 }
 function oval(c,x,y,w,h,color){
   c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,2*Math.PI);c.fill()
@@ -3912,6 +3913,7 @@ function render(ctx,s,v){
   const home=id>=0&&!s.customBG?footprint(id,r):null
   if(!s.customBG&&!s.reduced)nature(ctx,{region:r,t,view:v,bg:art.bg,weather,garden:home?.garden})
   if(!s.customBG)flow(ctx,t,r)
+  window.Crossing?.paint(ctx,s,v,t,false)
   const depth=[]
   const add=(y,draw)=>depth.push({y,draw})
   if(home?.chimney)smoke(ctx,...home.chimney,t,1)
@@ -3945,8 +3947,9 @@ function render(ctx,s,v){
   if(a)add(a.y,()=>hero(ctx,s))
   depth.sort((a,b)=>a.y-b.y).forEach(p=>p.draw())
   rail(ctx,s)
+  window.Crossing?.paint(ctx,s,v,t,true)
   if(night){
-    ctx.fillStyle='#0e164d8c';ctx.fillRect(0,0,768,512)
+    ctx.fillStyle='#0e164d8c';ctx.fillRect(0,0,1480,512)
     if(a&&!s.heroHidden)glow(ctx,a.x,a.y-12,46,'#ffce694d')
   }
   if(home){
@@ -4193,6 +4196,18 @@ function createEstate(canvas,hooks={}){
   }
   // Rebuild the nav grid only when an edited obstacle footprint changes.
   // While dragging, a point check is enough. Defer the route graph to play.
+  on(window,'crossing-change',()=>{
+    if(s.art&&!s.indoor&&!s.ranch){
+      stop()
+      nav=null
+      if(s.actor&&s.region!==1&&s.actor.x>659&&!window.Crossing?.fixed)
+        Object.assign(s.actor,{x:640,y:317})
+      hover(null)
+    }
+  })
+  on(window,'crossing-walk',()=>{
+    if(!editing()&&!blocked()&&s.actor&&!s.ranch&&!s.indoor)go(window.Crossing.guide(s))
+  })
   function rebuild(){
     free=s.ranch?ranchWalkable(s.region):walkable(s)
     nav=editing()?null:routePlanner(s,free)
@@ -4326,6 +4341,7 @@ function createEstate(canvas,hooks={}){
       return pickRanch(s,p)
     }
     if(canVisit()&&x>=321&&x<=389&&y>445)return {kind:'market',at:{x:355,y:469}}
+    const gate=window.Crossing?.pick(s,p);if(gate)return gate
     if(canVisit()&&gateHit(s,p))return backGate(s)
     if(s.furnishings){
       for(const [kind,u,v,w,,scale=1] of s.furnishings){
@@ -4348,12 +4364,14 @@ function createEstate(canvas,hooks={}){
     if(!s.actor)return
     if(s.indoor)return nearestPassage(s)
     if(s.ranch)return nearestPen(s)
+    const gate=window.Crossing?.near(s);if(gate)return gate
     const all=(s.plotCenters??fields).map((at,plot)=>({kind:'plot',at,plot,scale:s.bedScale??1}))
     all.push(...entrances(s),{kind:'market',at:{x:355,y:475}})
     for(const [kind,x,y,,,scale=1] of s.furnishings??furniture(s.region,s.house))all.push({kind,at:{x,y},scale})
     return all.filter(h=>dist(h.at,s.actor)<47*Math.max(1,h.scale??1)).sort((a,b)=>dist(a.at,s.actor)-dist(b.at,s.actor))[0]
   }
   function execute(hit){
+    if(hit?.kind==='crossing'){stop();window.Crossing.use(s,hit);return}
     if(!hit)return
     if(s.indoor)return switchRoom(hit.to>=0,hit.to,s.room)
     if(hit.kind==='ranch'||hit.kind==='farm')return visitRanch(hit.kind==='ranch')
@@ -4383,7 +4401,7 @@ function createEstate(canvas,hooks={}){
     if(blocked()||s.climbing)return
     if(!s.actor)return execute(hit)
     const b=hit?{...hit.at}:{...p}
-    if(!s.indoor&&!s.ranch&&hit&&!['door','stairs','ranch'].includes(hit.kind))b.y+=(hit.kind==='plot'?14:16)*(hit.scale??1)
+    if(!s.indoor&&!s.ranch&&hit&&!['crossing','door','stairs','ranch'].includes(hit.kind))b.y+=(hit.kind==='plot'?14:16)*(hit.scale??1)
     const approach=hit?.kind==='ranch'&&s.actor.y>hit.approach.y?hit.approach:
       !s.indoor&&hit?.kind==='door'&&footprint(s.house,s.region)?.stone
     nav??=routePlanner(s,free)
@@ -4475,7 +4493,10 @@ function createEstate(canvas,hooks={}){
       if(!d){if(manual)break;s.route.shift();continue}
       const step=Math.min(1.2,budget,manual?Infinity:d)
       const x=a.x+step*dx/d,y=a.y+step*dy/d
-      if(!manual||free(x,y)){a.x=x;a.y=y}
+      if(manual&&!s.ranch&&!s.indoor&&s.region!==1&&window.Crossing?.fixed&&Math.min(x,a.x)>=798&&Math.abs(dx)>Math.abs(dy)*2&&free(x,window.Crossing.y(x))){
+        const lane=window.Crossing.y(x)
+        a.x=x;a.y=clamp(y+lane-window.Crossing.y(x-step*dx/d),lane-11,lane+11)
+      }else if(!manual||free(x,y)){a.x=x;a.y=y}
       else if(free(x,a.y))a.x=x
       else if(free(a.x,y))a.y=y
       if(!manual&&step>=d-1e-6)s.route.shift()

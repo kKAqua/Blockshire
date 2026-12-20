@@ -1,30 +1,43 @@
 // The renderer can only request a view. Entering a trail never invokes a wallet method.
 export const realms=['Firefly Forest','Tidal Cavern','Aurora Ruins']
-export function trailPosition(region){
-  try{
-    const p=JSON.parse(localStorage.getItem('blockshire:encounter:dock:1:'+region))
-    if(Number.isFinite(p?.x)&&Number.isFinite(p?.y)&&p.x>=16&&p.x<=752&&p.y>=30&&p.y<=501)return {x:p.x,y:p.y}
-  }catch{}
-  return {x:686,y:317}
+
+// Only the currently mounted scene may ask the parent to show an interaction.
+// Neither positions nor messages confer payment or a transaction authorization.
+const channel='bs:crossing:1'
+export function atCrossing(m,r,fixed){
+  if(!Number.isInteger(r)||r<0||r>2||m?.channel!==channel||m.region!==r)return false
+  const x=r===1||fixed?1162:652
+  return m.type===(fixed?'scout':'repair')&&Number.isFinite(m.x)&&Number.isFinite(m.y)&&
+    Math.hypot(m.x-x,m.y-317)<=(fixed||r===1?31:26)
 }
-export function withTrails(project){
-  return {...project,scenes:project.scenes.map(s=>{
-    if(s.kind!=='farm'||![0,1,2].includes(s.region))return s
-    const {x,y}=trailPosition(s.region)
-    const name=realms[s.region],root='bs-trail-'+s.region,sign=root+'-sign'
-    const marker={id:root+'-star',type:'button',x,y:y-9,w:19,h:19,size:13,radius:6,anim:'float',
-      text:'✦',weight:700,color:'#b7ffcf',outline:'#ffda8e',fill:'#1e4245'}
-    const layers=[...(s.layers||[]),marker,
-      {id:root,name,type:'hot',x,y:y+9,w:24,h:18},
-      {id:sign,name,type:'hot',x,y:y-7,w:26,h:24}]
-    const links=[...(s.links||[]),...['enter','interact','click'].map(trigger=>({
-      id:root+'-'+trigger,trigger,source:trigger==='click'?sign:root,label:name,to:'$stay'
-    }))]
-    return {...s,layers,links}
-  })}
+export function connectTrail({win=window,frame,active,region,fixed,interact}){
+  let current,walking=false
+  const send=(type,animate=false)=>{
+    const target=frame()?.contentWindow
+    if(!target||current!==target)return false
+    target.postMessage({channel,type,region:region(),fixed:!!fixed(),animate},'*')
+    return true
+  }
+  const sync=(animate=false)=>send('sync',animate)
+  const walk=()=>{
+    if(!active())return
+    frame()?.contentWindow?.focus()
+    walking=!send('walk')
+  }
+  function receive(e){
+    const m=e.data,r=region()
+    if(!e.source||e.source!==frame()?.contentWindow||m?.channel!==channel||m.region!==r||
+      !Number.isInteger(r)||r<0||r>2||(e.origin!=='null'&&e.origin!==win.location.origin))return
+    if(m.type==='init'){
+      current=e.source;sync()
+      if(walking&&active())walk()
+      return
+    }
+    if(current===e.source&&active()&&atCrossing(m,r,!!fixed()))interact(m.type,r)
+  }
+  win.addEventListener('message',receive)
+  return {walk,sync,destroy(){current=null;win.removeEventListener('message',receive)}}
 }
-export const trailLink=(id,region)=>Number.isInteger(region)&&region>=0&&region<=2&&
-  ['enter','interact','click'].some(trigger=>id==='bs-trail-'+region+'-'+trigger)
 
 export function scoutReady(camp,held,tick){
   return !!camp&&camp.visit.stage===0&&held<camp.slots&&camp.eligible>0&&camp.mask>0&&
@@ -36,14 +49,15 @@ export function trailNotice(camp,held,tick){
   if(v.stage===1||v.stage===3)return v.cached?'Reveal result':v.stage===1?'Scouting…':'Offering food…'
   if(v.stage===2)return Number(tick)<v.deadline?'Visitor waiting':'Visit ended'
   if(v.stage===4)return 'Claim pet'
-  return scoutReady(camp,held,tick)?'Scout ready':''
+  if(!camp.repaired)return camp.region===1?'Find the skiff':'Repair the bridge'
+  return scoutReady(camp,held,tick)?'Scout ready':'Follow trail'
 }
 export function trailBadge(host,route){
   const button=document.createElement('button')
   button.type='button'
   button.hidden=true
   button.setAttribute('aria-live','polite')
-  button.title='Follow the star on your farm or use this shortcut.'
+  button.title='Walk to the next stop. Interact there to continue.'
   button.setAttribute('aria-atomic','true')
   button.style.cssText='position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 68px);right:max(8px,env(safe-area-inset-right));z-index:2;display:grid;justify-items:start;gap:1px;min-height:40px;max-width:min(47vw,260px);padding:6px 10px;border-radius:4px;border:2px solid #26191e;background:#143e37f5;box-shadow:inset 0 0 0 2px #dfa758,0 3px #150e1da6;color:#ffde8a;font-family:var(--pixel);font-size:clamp(12px,2vw,16px);line-height:1.3;cursor:pointer;text-align:left'
   const title=document.createElement('strong'),line=document.createElement('span')
