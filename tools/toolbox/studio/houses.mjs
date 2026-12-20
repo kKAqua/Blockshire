@@ -14,9 +14,18 @@ const href=new URL(location.href)
 const art=$('collectionLink')
 document.body.classList.add('houseMode')
 main.id='houseMain'
+const characterStage=pet?main.querySelector('.preview'):null
 main.innerHTML=view
 if(pet){
   document.body.classList.add('petMode')
+  const composition=main.querySelector('.hPreview')
+  main.prepend(characterStage)
+  $('hLayout').prepend(composition)
+  const identity=$('hName').closest('.hInputs')
+  $('hName').parentElement.remove()
+  $('hFacts').prepend(identity)
+  main.querySelector('.hTabs').before($('hHouses'))
+  composition.classList.remove('frame')
   for(const el of main.querySelectorAll('[aria-label]'))el.ariaLabel=el.getAttribute('aria-label').replace(/house/ig,'Pet')
   main.querySelector('.hCounts').remove()
   $('hBase').nextElementSibling.textContent='Visual traits are for display. Encounter rules use the original species ID.'
@@ -62,12 +71,12 @@ $('getMetadata').removeAttribute('href')
 for(const box of [library,confirmBox])box.querySelector('.close').onclick=()=>box.close()
 decorate()
 await bs.ready
-const motion=pet?await import('./motion-panel.mjs?v=1'):null
+const motion=pet?await import('./motion-panel.mjs?v=pets2'):null
 const designs=bs.list().filter(a=>a.collection===collection&&a.generation===1).map(a=>a.key)
 const canvas=$('hCanvas')
 let key,live,d,base,seq,active,dirty=false,hasDraft=false,busy=false,broken=false,compare=false
 let staged=null,shown,conflict=false,loading=false,visibleArt=false,loadEpoch=0
-let studying=false,motionRefresh
+let studying=false,motionRefresh,stage
 let past=[],future=[],images=new Map(),drag
 const status=(msg='',error=false)=>{
   const p=$('hMessage')
@@ -77,6 +86,7 @@ const status=(msg='',error=false)=>{
 const state=()=>{
   const badge=$('hState')
   badge.textContent=studying&&!dirty&&!conflict?'Motion study':conflict?'Review changes':dirty?'Unsaved':hasDraft?'Draft saved':'Final · v'+live.revision
+  stage?.status(conflict?'Review':dirty||hasDraft?'Draft':studying?'Study':'Saved')
   badge.toggleAttribute('data-draft',dirty||hasDraft||conflict)
   $('hUndo').disabled=!past.length
   $('hRedo').disabled=!future.length
@@ -124,6 +134,7 @@ const layers=()=>d.composition.layers
 const selected=()=>layers().find(l=>l.id===active)
 function draw(){
   visibleArt=render(canvas,d.composition,images)
+  stage?.portrait(canvas)
 }
 function decode(source){
   const im=new Image()
@@ -199,7 +210,7 @@ function applyStudy(){
   Object.assign(d.art,poses,{source:poses.front})
   const baseLayer=layers().find(l=>l.id==='source')
   Object.assign(baseLayer,{name:'Motion study',visible:true,zoom:82,x:0,y:0})
-  d.composition.motion='study-01'
+  d.composition.motion='study-02'
 }
 function choose(k){
   key=k
@@ -212,7 +223,8 @@ function choose(k){
   conflict=base!==live.revision
   d=saved?.design?structuredClone(saved.design):openDesign(saved?.item||live,bs)
   studying=pet&&!saved&&live.revision===1&&!live.composition
-  if(studying)applyStudy()
+  if(studying){applyStudy();d.composition.background='#3c5776'}
+  stage?.select(live)
   active=layers().at(-1).id
   dirty=false
   past=[];future=[]
@@ -290,7 +302,7 @@ function controls(){
   $('hX').value=l.x
   $('hY').value=l.y
 }
-const bindings={hName:'name',hZh:'nameZh',hDesc:'description',...(pet?{}:{hRooms:'rooms',hFloors:'floors'})}
+const bindings={[pet?'characterName':'hName']:'name',hZh:'nameZh',hDesc:'description',...(pet?{}:{hRooms:'rooms',hFloors:'floors'})}
 function editField(input,set){
   let started=false
   input.oninput=()=>{
@@ -364,6 +376,7 @@ for(const [id,delta] of [['hUp',1],['hDown',-1]])$(id).onclick=()=>modify(l=>{
 })
 function palette(){
   const color=d.composition.background
+  stage?.color(color)
   $('hColor').value=color
   $('hHex').textContent=color.toUpperCase()
   $('hBase').textContent=live.standard+' · Genesis #'+live.id+' · Background '+color.toUpperCase()
@@ -609,7 +622,12 @@ addEventListener('beforeunload',e=>{
   if(dirty||busy){e.preventDefault();e.returnValue=''}
 })
 if(pet){
-  motionRefresh=motion.motionPanel({edit:editTab,swap:clip=>{mode=clip;$('hFile').value='';$('hFile').click()},
+  const {petStage}=await import('./pet-stage.mjs?v=pets2')
+  stage=petStage({designs,get:k=>bs.get(k),library:()=>showLibrary(key),
+    choose:async k=>{if(!busy&&(!dirty||await save()))choose(k)},
+    editColor:hex=>{checkpoint();d.composition.background=hex;change();palette();draw()}
+  })
+  motionRefresh=motion.motionPanel({stage,edit:editTab,swap:clip=>{mode=clip;$('hFile').value='';$('hFile').click()},
     restore:()=>{checkpoint();applyStudy();change();fill()},download,report:status})
   editTab('motion')
 }

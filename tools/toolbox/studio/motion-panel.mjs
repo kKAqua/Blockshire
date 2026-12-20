@@ -1,4 +1,4 @@
-import {faces,actions,drawPose,decodeMotion,timing,study} from '../pet-motion.mjs?v=1'
+import {faces,actions,drawPose,decodeMotion,timing,study} from '../pet-motion.mjs?v=pets2'
 const $=id=>document.getElementById(id)
 const title=t=>t[0].toUpperCase()+t.slice(1)
 const cache=new Map()
@@ -6,7 +6,7 @@ export function proposal(id){
   if(!cache.has(id))cache.set(id,study(id))
   return cache.get(id)
 }
-export function motionPanel({edit,swap,restore,download,report}){
+export function motionPanel({stage,edit,swap,restore,download,report}){
   const tab=document.createElement('button'),box=document.createElement('section')
   tab.id='hMotion';tab.className='metal';tab.textContent='Motion'
   tab.onclick=()=>edit('motion')
@@ -23,7 +23,7 @@ export function motionPanel({edit,swap,restore,download,report}){
     <select id="clipName" aria-label="Animation clip"></select>
     <button id="exportStrip" class="metal">PNG strip</button>
     <button id="swapStrip" class="metal">Replace</button>
-    <button id="studyReset" class="metal">Use study</button>
+    <button id="studyReset" class="metal" title="Load the new portrait and all six clips into this draft">Use new art</button>
   </div><div class="motionHelp">8 square frames per strip · Select a pose to enlarge.</div>
   <dialog id="poseDialog"><div class="motionRow"><strong></strong><button class="metal">Close</button></div><canvas width="320" height="320"></canvas>
       <div class="motionRow"><button class="metal" id="zoomPrev" aria-label="Previous pose">◀</button><button class="metal" id="zoomPlay">Pause</button><button class="metal" id="zoomNext" aria-label="Next pose">▶</button><output id="zoomStep"></output></div></dialog>`
@@ -58,6 +58,7 @@ export function motionPanel({edit,swap,restore,download,report}){
     ctx.restore()
   }
   function paint(){
+    stage.update(atlas,t)
     if(!atlas)return
     for(const c of cells){
       const f=Math.floor(t/timing[c.action])%8
@@ -71,14 +72,15 @@ export function motionPanel({edit,swap,restore,download,report}){
   }
   function tick(now){
     requestAnimationFrame(tick)
-    if(!paused&&!document.hidden&&!box.hidden){
+    if(!paused&&!document.hidden){
       t=(t+Math.min(now-last,100)*Number($('playSpeed').value))%1760
       if(prev!==Math.floor(t/110)){paint();prev=Math.floor(t/110)}
     }
     last=now
   }
-  function pause(v){paused=v;$('zoomPlay').textContent=$('playPose').textContent=paused?'Play':'Pause'}
-  pause(false)
+  function pause(v){paused=v;stage.playback(v);$('zoomPlay').textContent=$('playPose').textContent=paused?'Play':'Pause'}
+  stage.bind({pause,step,reset:()=>{t=0;paint()}})
+  pause(matchMedia('(prefers-reduced-motion:reduce)').matches)
   $('playPose').onclick=()=>pause(!paused)
   function step(amount){pause(true);t=(Math.floor(t/110+amount)+16)%16*110;paint()}
   $('zoomPlay').onclick=()=>pause(!paused)
@@ -91,13 +93,13 @@ export function motionPanel({edit,swap,restore,download,report}){
   $('studyReset').onclick=restore
   $('exportStrip').onclick=()=>{
     const k=clip.value
-    if(!art[k])return report('This direction uses a single still. Choose Use study or replace the strip.',true)
+    if(!art[k])return report('This direction uses a single still. Choose Use new art or replace the strip.',true)
     download(art[k],code+'-'+k+'.png')
   }
   requestAnimationFrame(tick)
   return async function refresh(a,id){
     const n=++epoch
-    art=a;code=id;t=0;atlas=null
+    art=a;code=id;t=0;atlas=null;stage.update(null,t)
     if(dialog.open)close()
     for(const c of cells)c.canvas.getContext('2d').clearRect(0,0,160,160)
     try{
