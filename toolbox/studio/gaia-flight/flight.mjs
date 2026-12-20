@@ -175,60 +175,116 @@ const bodies=idle.map((frame,v)=>{
   }
   return data
 })
-// Tuck the heels towards the belly while the paws settle. The three cels
-// follow lift-off and landing only, independent of the wingbeat.
-const pawInk={k:'#1b0c1f',s:'#225a3e',g:'#2d7640',m:'#468c34',l:'#599328',
-  h:'#68a926',p:'#80bc1f',a:'#e0a668',c:'#fce8b9',b:'#bb7a5d'}
-function hangingPaws(body,v,drop){
+// Three lift-off poses, played backwards on landing. Keep the hip anchored,
+// turn the knee in under the belly and let the toes hang below the hock.
+// No part of the pose is driven by wing phase.
+const legInk={k:'#1b0c1f',s:'#225a3e',g:'#2d7640',m:'#468c34',l:'#599328',
+  h:'#68a926',p:'#80bc1f',t:'#97cf1c',a:'#e0a668',c:'#fce8b9',b:'#bb7a5d',
+  w:'#7e954d',u:'#f8cb77',r:'#d68c5f',d:'#95584d',j:'#f7d9a0'}
+function flightLegs(body,v,drop){
   if(!drop)return body
   const cel=body.slice()
-  const tuck=n=>round(n*drop/3)
-  function row(x,y,pattern){
-    for(let i=0;i<pattern.length;i++)cel[y*64+x+i]=pawInk[pattern[i]]||null
-  }
-  if(v===0){
-    // Draw the hind legs behind the foreground toes, with the ankles
-    // slightly farther apart than the claws.
-    const start=52+drop
-    for(let y=50;y<=56+drop;y++){
-      const n=y-start
-      const dx=tuck(Math.max(0,Math.min(4,(y-50)*.48)))
-      const band=n<0?'kmhlgk':['kmlhgk','kghhlk','kglhmgk','kbacbk',' kkkk '][n]
-      row(16,y,'       ')
-      row(37,y,'       ')
-      row(16+dx,y,band)
-      row(44-dx-band.length,y,band.split('').reverse().join(''))
-      // Reveal the base of the tail where the right thigh used to hide it.
-      if(y>=51&&y<=55){
-        const tail=['kmg','ksm','kgm',' kg','  k'][y-51]
-        const from=Math.max(41,44-dx)
-        if(from<44)row(from,y,tail.slice(from-41))
+  function paint(x,y,rows,reverse=false){
+    for(const row of rows){
+      for(let i=0;i<row.length;i++){
+        if(row[i]!=='.')cel[64*y+x+(reverse?-i:i)]=legInk[row[i]]
       }
-      if(y<=56)for(let x=20;x<=39;x++)cel[y*64+x]=body[y*64+x]
+      y++
     }
+  }
+  function clear(x,y,w,h){
+    for(let i=y;i<y+h;i++)cel.fill(null,64*i+x,64*i+x+w)
+  }
+  function restore(x,y,end){
+    for(let i=x;i<=end;i++)cel[y*64+i]=body[y*64+i]
+  }
+  // Columns show release, flexion and the held pose. Dots reveal the layer below.
+  function key(rows){return rows.map(row=>row[drop-1])}
+  if(v===0){
+    // Front. Reveal the tail root as the far thigh leaves its standing pose.
+    clear(16,44,28,14)
+    paint(40,48,['kkk','ggsk','mlmg','lmml','lwwb','abrr','rdbb','kkkk'])
+    const rear=key([
+      [''               , ''               , ''],
+      [''               , ''               , ''],
+      ['..kk'           , ''               , ''],
+      ['..kmg'          , '...kk'          , ''],
+      ['.kmhlgk'        , '...kmgk'        , '....kk'],
+      ['.kmlhlgk'       , '..kmlmgk'       , '...kgmgk'],
+      ['.kmlhlgk'       , '..kmlhmgk'      , '...kglmk'],
+      ['.kmlhmgk'       , '..kglhmgk'      , '...kglmgk'],
+      ['..kglmgk'       , '...kgmlmgk'     , '....kgmlgk'],
+      ['..kgmlgk'       , '...kgmlmgk'     , '.....kgmlgk'],
+      ['..kghmgk'       , '....kmlmgk'     , '.....kgmlmgk'],
+      ['..kmlhgk'       , '....kgmlgk'     , '......kglmgsk'],
+      ['..kbajbk'       , '.....kmlhgk'    , '......kmlhmgk'],
+      ['...kkkk'        , '.....kbajbk'    , '.......kmlmgk'],
+      [''               , '......kkkk'     , '.......kgbabk'],
+      [''               , ''               , '........kkkk']
+    ])
+    paint(16,44,rear)
+    paint(43,44,rear,true)
+    // The forelegs and breast stay in front of both knees.
+    for(let y=44;y<=55;y++)restore(20,y,39)
+    restore(20,56,28)
+    restore(31,56,39)
   }else if(v===1){
-    // A bent hock, with toes hanging just below the abdomen.
-    const lines=['klhhlmgsk','kmlhhlmgsk','kglhhlmgsk','kglhhlmgk','kmlhhlmgk','kmlhhlgk','kmhlhmak',' kghlack','  kkkk  ']
-    for(let j=0;j<6+drop;j++){
-      const y=51+j,dx=tuck([0,0,0,1,1,2,3,4,4][j])
-      row(24,y,'            ')
-      if(y<=55)row(24,y,['kllllllllgsk','kmllllllgskk','kgggssskkk  ','kgsgkk      ','kk          '][j])
-      row(24+dx,y,lines[j<drop?j:3+j-drop])
-    }
+    // Side. The thigh rotates forward, the hock folds back, then the small
+    // paw turns down. Reveal the tail and belly behind this shorter haunch.
+    clear(22,44,14,13)
+    paint(22,44,['..kkmgmlhhhppp','..ksgmllhhphhp','..kmllhhlshphl',
+      'kkgmllllmgsghh','ksmllllmgsskkk','hmlllllmgsskkk',
+      'lhhllllmgsskkk','mmllmggsskkkkk','gmmwwwbkkk',
+      'wrrrbkk','rbddkk','ddkk','k'])
+    const near=key([
+      ['.kkgmlhhpp'     , '..kgmlhhpp'     , '...gmlhhpp'],
+      ['..klhpplmhp'    , '...kmlhhppl'    , '....gmhhppp'],
+      ['..khpttphsk'    , '...klhpptphk'   , '....klhpptphk'],
+      ['..khppttpplk'   , '...klhptttphk'  , '....kmhptttphk'],
+      ['..klhpptpphk'   , '...kmhppppphk'  , '.....klhpppphk'],
+      ['..kmhpppphlk'   , '...kglhppphlk'  , '.....kmhppphlk'],
+      ['..kmhhhhhmgk'   , '....kmhhhhlgk'  , '......kmhhlmgk'],
+      ['...kmlhlmgk'    , '....kgmlmlgk'   , '.....kgmllmgk'],
+      ['...kgmmmgk'     , '....kgmmmgk'    , '....kgmlmgsk'],
+      ['...kgmlhgk'     , '....kmlhmgk'    , '....kmlhmgk'],
+      ['...kmlhhmwk'    , '....kmlhhgk'    , '....kmlhmgk'],
+      ['....klhlucak'   , '.....khlhmwk'   , '.....kmlhlgk'],
+      ['....kgmhabak'   , '.....kmlhuak'   , '......kmlhlgk'],
+      ['.....kkkkkk'    , '......kgmajbk'  , '.......kgmhwk'],
+      [''               , '.......kkkkk'   , '........kgaak'],
+      [''               , ''               , '.........kkk']
+    ])
+    paint(22,44,near)
   }else{
-    // The curled tail occludes the tops of both heels.
-    const lines=['kmlhhhlgsk','kmlhhlgsk','kmlhhlmgsk','kmlhhlmgsk','kmlhllgsk','kmlhllgsk',' kmllmgsk','  kkkkkk ']
-    for(let j=0;j<5+drop;j++){
-      const y=53+j,dx=tuck([0,1,2,3,4,4,5,5][j])
-      row(16,y,'            ')
-      row(17+dx,y,lines[j<drop?j:3+j-drop])
-      if(y<=57)for(let x=[25,26,27,30,32][j];x<=32;x++)cel[y*64+x]=body[y*64+x]
-    }
-    for(let j=0;j<drop;j++)row(36-tuck(3+j),58+j,['kgmlgssk','kgmgsssk',' kkkkkk '][3-drop+j])
+    // Back. Paint behind the tail so its curve stays intact in every pose.
+    clear(16,44,32,17)
+    const rear=key([
+      ['...ksmppphl'    , '...ksmppphl'    , '...ksmppphl'],
+      ['..kmlpppphl'    , '...kmlppphl'    , '...kgmlhphl'],
+      ['..klhptphhl'    , '...klhppphl'    , '....kmlhphl'],
+      ['..khpttpphl'    , '...klhppphl'    , '....kmlhphl'],
+      ['..klhpppphl'    , '...kmhppphl'    , '....kmlhphl'],
+      ['..klhhppphm'    , '...kmhhpphm'    , '....kgmlhhm'],
+      ['..kmlhhhhlg'    , '...kgmlhhlg'    , '....kmlhlg'],
+      ['..kgmllhlmg'    , '....kmlhlmg'    , '.....kgmlmg'],
+      ['...kmlhhmgsk'   , '....kgmlhmgk'   , '......kmlhmgk'],
+      ['...kmlhlmgsk'   , '.....kmlhmgk'   , '......kmlhmgk'],
+      ['...kgmlhmgsk'   , '.....kmlhlgsk'  , '......kgmlmgsk'],
+      ['...kglllmggk'   , '......kmlhlgsk' , '.......kmlhlgsk'],
+      ['...kgmlmmgsk'   , '......kmlhmgsk' , '.......kgmlhlgk'],
+      ['....kgggssk'    , '......kglmggsk' , '.......kgmlhgsk'],
+      ['.....kkkkk'     , '.......kgmgsk'  , '........kmlmgsk'],
+      [''               , '........kkkk'   , '........kglmgsk'],
+      [''               , ''               , '.........kkkkk']
+    ])
+    paint(16,44,rear)
+    paint(47,44,rear,true)
+    const tail=[24,24,24,24,23,22,22,23,24,25,26,27,30,32]
+    tail.forEach((x,i)=>restore(x,44+i,47))
   }
   return cel
 }
-const airCels=bodies.map((body,v)=>[0,1,2,3].map(n=>hangingPaws(body,v,n)))
+const airCels=bodies.map((body,v)=>[0,1,2,3].map(n=>flightLegs(body,v,n)))
 function dragon(ctx,state,view){
   const {open,lift,t}=state,v=views.indexOf(view),side=v===1,back=v===2
   const x=side?84:80,y=98-lift
