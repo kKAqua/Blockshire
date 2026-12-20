@@ -1,10 +1,10 @@
 // A small, disposable practice farm. No account, provider, signer or real inventory.
-import {createPractice,createShopExample,createFeederExample,rules,act,advance,feedInterval,canStore} from './practice.mjs?v=e61a56a17ae127f1'
-import {mountWorld} from './world/index.mjs?v=e61a56a17ae127f1'
-import {renderJournal,activity} from './journal.mjs?v=e61a56a17ae127f1'
-import {node,button,renderPanel,heading} from './panels.mjs?v=e61a56a17ae127f1'
-import {renderToolRack} from './errands.mjs?v=e61a56a17ae127f1'
-import {weatherIcon} from './forecast.mjs?v=e61a56a17ae127f1'
+import {createPractice,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat} from './practice.mjs?v=2275c372c082cc6d'
+import {mountWorld} from './world/index.mjs?v=2275c372c082cc6d'
+import {renderJournal,activity} from './journal.mjs?v=2275c372c082cc6d'
+import {node,button,renderPanel,heading} from './panels.mjs?v=2275c372c082cc6d'
+import {renderToolRack} from './errands.mjs?v=2275c372c082cc6d'
+import {weatherIcon} from './forecast.mjs?v=2275c372c082cc6d'
 
 const $=id=>document.getElementById(id)
 const time=ticks=>{
@@ -180,23 +180,22 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
       const rail=node(host,'div',null,'study-bar'+(water?' water':''))
       node(rail,'div').style.width=Math.max(0,Math.min(100,portion))+'%'
     }
-    const run=(action,i=0,j=0,meals=1)=>{
+    const run=(action,i=0,j)=>{
       if(!host.isConnected||ended)return
       try{
         if(section==='restock')return open(section,detail,act(example,action))
         if(section==='feeder'){
           if(action==='skip'){
-            const spots=lesson.pens[0].animals
-            const before=spots.map(a=>a.meals)
+            const pen=lesson.pens[0],before=pen.meals
             advance(lesson,i)
-            const used=spots.flatMap((a,j)=>before[j]>a.meals?['Spot '+(j+1)+' ate '+(before[j]-a.meals)+' wheat']:[])
-            return open(section,detail,['Advanced '+time(i),...used].join(' · ')+'.')
+            const used=before-pen.meals
+            return open(section,detail,'Advanced '+time(i)+(used?' · Shared feeder used '+used+' wheat.':'.'))
           }
-          return open(section,detail,act(lesson,action,i,j,meals))
+          return open(section,detail,act(lesson,action,i,j))
         }
         let result
         if(action==='skip'){advance(s,i);result='Advanced '+i+' ticks.'}
-        else {result=act(s,action,i,j,meals);if(action!=='harvest'||result.startsWith('Harvested'))done.add(action)}
+        else {result=act(s,action,i,j);if(action!=='harvest'||result.startsWith('Harvested'))done.add(action)}
         repaint()
         open(section,detail,result)
       }catch(error){open(section,detail,error.message)}
@@ -249,23 +248,38 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
     function feeder(farm,pen,i){
       const box=node(host,'div',null,'feeder-panel')
       const controls=node(box,'div',null,'study-controls')
-      if(pen.feeder)node(controls,'strong','Automatic feeder · All 3 spots unlocked')
-      else doIt(controls,'Unlock feeder · '+rules.feederPrice+' SEED','unlockFeeder',i,0,farm.seed<rules.feederPrice)
-      node(box,'small',pen.feeder?'Each chicken eats 1 stored wheat every 30 min until you collect its egg, then once every 24h. Feed by hand with water to start another egg.':
-        'Optional · Pay once per pen. All 3 spots share this unlock. Manual feeding is free and still needs food and water.')
+      const plan=feedSchedule(pen,farm.tick)
+      if(!pen.feeder){
+        doIt(controls,'Unlock feeder · '+rules.feederPrice+' SEED','unlockFeeder',i,0,farm.seed<rules.feederPrice)
+        node(box,'small','Optional · Pay once per pen. All 3 chickens share up to '+rules.mealCapacity+' meals. Manual feeding still needs wheat and water.')
+      }else{
+        node(controls,'strong','Shared feeder · '+pen.meals+' / '+rules.mealCapacity+' meals')
+        const next=Math.min(...plan.next.filter(Boolean))
+        if(Number.isFinite(next)){
+          const count=plan.next.filter(t=>t===next).length
+          node(controls,'small','Next in '+time(next-farm.tick)+' · '+count+' wheat')
+        }
+        node(box,'small','Each chicken eats 1 wheat every 30 min until you collect its egg, then once every 24h. The earliest meal comes first. If food runs short at a tie, priority rotates.')
+        const actions=node(box,'div',null,'study-controls')
+        const max=Math.min(rules.mealCapacity-pen.meals,farm.wheat)
+        if(!pen.animals.some(canEat))node(actions,'small',pen.count?'Finish missed cycles or feed idle chickens by hand.':'Move in a chicken first.')
+        else if(max){
+          for(const n of new Set([1,3,6,max]))if(n<=max)doIt(actions,'Store '+n,'deposit',i,n)
+        }else if(!farm.wheat&&pen.meals<rules.mealCapacity)node(actions,'small','No wheat in bag.')
+        if(pen.meals)doIt(actions,'Withdraw '+pen.meals,'withdraw',i)
+      }
+      for(const [j,a] of pen.animals.entries())if(a.occupied)showChicken(farm,pen,i,j,plan)
     }
-    function showChicken(farm,pen,i,j){
+    function showChicken(farm,pen,i,j,plan){
       const a=pen.animals[j]
-      if(!a.occupied)return
       const stage=['Healthy','Hungry','Production paused','Critical','Deceased'][a.stage]
       const until=offset=>time(a.lastFed+offset-farm.tick)
       const production=a.dead?'':a.resolved?(a.units?' · Egg ready':' · Cycle lost'):a.ready?' · Egg in '+time(a.ready-farm.tick):' · Idle'
-      const interval=feedInterval(a)
       const next=['Hungry in '+until(rules.hunger),
         'Production stops in '+until(rules.stop),'Critical in '+until(rules.critical),'Feed now to prevent starvation'][a.stage]
-      const schedule='Next meal in '+until(interval)
-      const warning=!a.meals?next:(a.ready||a.stage>=2)?schedule:next+' · '+schedule
-      const info=a.dead?'Clear this spot to use it again.':warning+' · Death in '+until(rules.death+a.meals*interval)
+      const schedule='Next meal in '+time(plan.next[j]-farm.tick)
+      const warning=plan.next[j]?schedule:next
+      const info=a.dead?'Clear this spot to use it again.':warning+' · Death in '+time(plan.lastFed[j]+rules.death-farm.tick)
       const box=entry(a.units?6000:5000,'Spot '+(j+1)+' · '+stage+production,info)
       if(a.dead){doIt(box,'Clear · 2 SEED','clear',i,j,farm.seed<2);return}
       if(a.resolved)doIt(box,a.units?'Collect egg':'Clear cycle','collect',i,j)
@@ -274,33 +288,20 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
         doIt(box,blocked||'Feed','feed',i,j,!!blocked)
         if(section!=='feeder')doIt(box,'Return','remove',i,j)
       }
-      if(!pen.feeder)return
-      const controls=nav()
-      node(controls,'small',a.meals+' / '+rules.mealCapacity+' meals stored')
-      const max=Math.min(rules.mealCapacity-a.meals,farm.wheat)
-      if(!canStore(a))node(controls,'small',a.ready?'Clear this cycle before storing wheat.':'Feed by hand to resume.')
-      else if(max){
-        const stock=n=>button(controls,'Store '+n,()=>run('deposit',i,j,n))
-        stock(1)
-        if(max>=2)stock(2)
-        if(max>2)stock(max)
-      }else if(!farm.wheat&&a.meals<rules.mealCapacity)node(controls,'small','No wheat in bag.')
-      if(a.meals)doIt(controls,'Withdraw '+a.meals,'withdraw',i,j)
+      if(pen.feeder&&!canEat(a))node(box,'small',a.ready?'Clear this cycle to resume automatic feeding.':'Feed by hand to resume automatic feeding.')
     }
     if(section==='feeder'){
       back(()=>open('profile'))
       const pen=lesson.pens[0]
       line('Separate example · '+lesson.seed+' SEED · '+lesson.wheat+' wheat · '+lesson.eggs+' egg'+(lesson.eggs===1?'':'s')+' in bag · '+time(lesson.tick)+' elapsed','study-note')
-      if(!lesson.tick&&!pen.feeder)line('Both chickens just ate. Unlock the feeder, store 2 wheat on spot 1 and skip 1 hour. Your practice farm stays unchanged.')
-      else if(!lesson.tick)line(pen.animals.some(a=>a.meals>=2)?'Skip 1 hour and compare the eggs.':'Store 2 wheat on spot 1 and skip 1 hour.')
-      else if(pen.animals.some(a=>a.units))line('Collect the egg to slow down feeding. The next meal is due 24 hours after the last one.')
-      else if(pen.feeder&&pen.animals.some(a=>!a.ready&&canStore(a)))line(pen.animals.some(a=>!a.ready&&a.meals)
-        ?'An idle chicken eats once every 24 hours. Withdraw unused wheat at any time.'
-        :'Store 2 wheat on an idle spot and skip 24 hours. It eats just once and produces no new egg.')
-      feeder(lesson,pen,0)
+      if(!lesson.tick&&!pen.feeder)line('All 3 chickens just ate. Unlock the shared feeder, store 6 wheat and skip 1 hour. Your practice farm stays unchanged.')
+      else if(!lesson.tick)line(pen.meals>=6?'Skip 1 hour. Each of the three chickens will eat twice.':'Store 6 wheat together, then skip 1 hour.')
+      else if(pen.animals.some(a=>a.units))line('Collect each egg. Idle chickens wait 24 hours from their last meal.')
+      else if(lesson.eggs===3&&lesson.tick>=rules.stop+rules.critical)line('Idle chickens eat just once a day. Withdraw any unused wheat or feed by hand with water to start another egg.')
+      else if(lesson.eggs===3)line(pen.meals>=3?'Skip 24 hours and check the shared feeder.':'Store 6 wheat again and skip 24 hours. The three idle chickens will eat just 3 wheat in total.')
       const skip=nav()
       for(const [label,ticks] of [['30m',rules.hunger],['1h',rules.stop],['24h',rules.critical],['72h',rules.death]])doIt(skip,'+ '+label,'skip',ticks)
-      for(const j of [0,1])showChicken(lesson,pen,0,j)
+      feeder(lesson,pen,0)
       const controls=nav()
       if(pen.level<rules.minimum)doIt(controls,lesson.rain?'Stop rain':'Refill with rain','rain')
       button(controls,'Reset example',()=>{lesson=createFeederExample();open('feeder')},'secondary')
@@ -446,7 +447,6 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
         }
         line(p.count+' / 3 spots · '+s.wheat+' wheat in bag · Feed costs 1 wheat. A full cycle needs at least '+(100*rules.minimum/p.capacity).toFixed(2)+'% water.')
         feeder(s,p,i)
-        for(const j of [0,1,2])showChicken(s,p,i,j)
         timeButtons()
       }
       see(nav(),'Back to journal','journal')

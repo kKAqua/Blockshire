@@ -1,11 +1,11 @@
-import {albumTraits} from '../album.mjs?v=e61a56a17ae127f1'
-import { paint } from './foil.mjs?v=e61a56a17ae127f1'
-import { wheel } from './wheel.mjs?v=e61a56a17ae127f1'
-import {pools, cardFor, view, drawOp, equipOp, batchFor, revealKey} from './pools.mjs?v=e61a56a17ae127f1'
-import {shell, sleeve, heading, booster, deal, front, icon, action, escapeText} from './markup.mjs?v=e61a56a17ae127f1'
-import { soundBank, sparkles, tilt, flatten } from './effects.mjs?v=e61a56a17ae127f1'
+import {albumTraits} from '../album.mjs?v=2275c372c082cc6d'
+import { paint } from './foil.mjs?v=2275c372c082cc6d'
+import { wheel } from './wheel.mjs?v=2275c372c082cc6d'
+import {pools, cardFor, view, drawOp, equipOp, batchFor, revealKey} from './pools.mjs?v=2275c372c082cc6d'
+import {shell, sleeve, heading, booster, deal, front, icon, action, escapeText} from './markup.mjs?v=2275c372c082cc6d'
+import { soundBank, sparkles, tilt, flatten } from './effects.mjs?v=2275c372c082cc6d'
 
-const prefs='blockshire:ver-004-rc3:pack-ui:v1:'
+const prefs='blockshire:ver-004-rc4:pack-ui:v1:'
 function read(key,fallback){
   try{return JSON.parse(localStorage.getItem(prefs+key))??fallback}catch{return fallback}
 }

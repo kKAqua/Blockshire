@@ -85,10 +85,10 @@
     },
     {
       "trait_type": "Automatic feeding",
-      "value": "One meal at hunger from the start of production until collection. One meal at critical health when idle."
+      "value": "Shared pen stock. One meal at hunger until collection or at critical health when idle. Earliest due first. Priority rotates when a tie exceeds stock."
     },
     {
-      "trait_type": "Feeder capacity (meals)",
+      "trait_type": "Feeder capacity per pen (meals)",
       "value": 48
     },
     {

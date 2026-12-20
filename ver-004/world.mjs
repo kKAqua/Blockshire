@@ -1,6 +1,6 @@
 // One descriptor drives the sandbox, the pinned chain reads and the signed operation.
 // All UI values here are integral. Expansion and starter amounts use wei in the ABI.
-export const automaticFeeding = 'One meal at hunger from the start of production until collection. One meal at critical health when idle.'
+export const automaticFeeding = 'Shared pen stock. One meal at hunger until collection or at critical health when idle. Earliest due first. Priority rotates when a tie exceeds stock.'
 const regions = ['','平原','海岸','高地']
 const seasons = ['春季','夏季','秋季','冬季']
 const weather = ['晴天','降雨','雷雨','平原降雪','高地降雪','高地降雪 · 适性系数 8','照料不足']
@@ -51,7 +51,7 @@ const resources = [
     [limits('恢复时长 · 游戏刻',900,1944000)]),
   spec('troughRule','时间与水源','牧栏蓄水槽','容量与蒸发量适用于所有品种，现有牧栏按入栏时的规则结算。须确保各适生地区满栏单轮需水量不超过容量的 80%。',[1036800,8],
     [limits('每栏容量',900,2073600),limits('空栏每刻蒸发',8,65535)]),
-  spec('feederPrice','时间与水源','自动喂食槽解锁','每位玩家按栏支付一次，覆盖该栏 3 个槽位。已解锁的栏不补扣费用。解锁不附送动物或食物，也不影响手动喂食。',[120],
+  spec('feederPrice','时间与水源','自动喂食槽解锁','每位玩家按栏支付一次，该栏 3 个位置共用一个储粮上限。已解锁的栏不补扣费用。解锁不附送动物或食物，也不影响手动喂食。',[120],
     [limits('每栏解锁价 · SEED',1,65535)]),
   spec('disposalRule','时间与水源','动物死亡处理费','各品种基于当前购价计算，向下取整后限制在最低和最高费用之间。已死亡但尚未清理的动物也适用。',[500,2,10],
     [points('购价比例'),limits('最低费用 · SEED',0,65535),limits('最高费用 · SEED',0,65535)]),
@@ -83,9 +83,9 @@ export function elapsedText(ticks,speed=10) {
 const care = [
   ...list(16,i=>spec('cropCare','作物照料','浇水、缺水与标签','新播种时按当地生长周期计算。提醒、减产、枯死的比例须逐级升高。标签用于匹配作物天赋。',[2500,5000,7500,0],
     [points('浇水提醒',1),points('连续缺水减产',2),points('连续缺水枯死',3),limits('作物标签',0,7,x=>tags[x])],[i])),
-  ...list(11,i=>spec('animalCare','动物照料','照料与自动喂食','各阶段均从入栏或上次进食起算。首只动物入栏时锁定全栏规则，清空再入栏后才使用新值。每只动物独立存粮。从启动生产到收取产物，动物在饥饿时自动进食。空闲时到濒死门槛才进食。请在对应门槛前存粮。收取不会重置进食时间。喂食槽不启动生产、不收取产物、不补水，天气风险仍在。',initialAnimalCare,
+  ...list(11,i=>spec('animalCare','动物照料','照料与自动喂食','各阶段均从入栏或上次进食起算。首只动物入栏时锁定全栏规则，清空再入栏后才使用新值。同栏共享储粮，每只独立计时。先到进食时间的先吃。同一刻余粮不足时，首次从位置 1 开始，之后从上次最后吃到的下一位开始。从启动生产到收取产物，动物在饥饿时自动进食。空闲时到濒死门槛才进食。漏餐不追补。若生产中的动物已饥饿，先收取产物。空闲且已濒死的动物需手动喂食。收取不会重置进食时间。喂食槽不启动生产、不收取产物、不补水，天气风险仍在。',initialAnimalCare,
     [limits('饥饿减产 · 游戏刻',1,31535997),limits('停止生产 · 游戏刻',2,31535998),
-     limits('濒死 · 游戏刻',3,31535999),limits('饿死 · 游戏刻',4,31536000),limits('每只可存 · 餐',1,144)],[i])),
+     limits('濒死 · 游戏刻',3,31535999),limits('饿死 · 游戏刻',4,31536000),limits('每栏共享上限 · 餐',1,144)],[i])),
 ]
 export const worldRules = [...resources,...care]
 const byId = new Map(worldRules.map(x=>[x.id,x]))
@@ -165,7 +165,12 @@ function validateRule(s,x,values) {
 function careSummary(s,i,values) {
   const [hunger,,critical,,capacity] = values
   const amount=s.plan.breeds[i].amount
-  return '每只存满需 '+n(capacity*amount)+' 份作物。按 '+s.speed+'× 计算，从上次进食起，若本轮一直未收取，满槽约 '+elapsedText(hunger*capacity,s.speed)+' 用完。若一直空闲，约 '+elapsedText(critical*capacity,s.speed)+' 用完。'
+  const fullRounds=Math.floor(capacity/3), extra=capacity%3
+  const shared='每栏存满需 '+n(capacity*amount)+' 份作物。'
+  if(!fullRounds)return shared+'若 3 只同时进食，首轮仅够 '+capacity+' 只。'
+  return shared+'按 '+s.speed+'× 计算，3 只同步进食可供 '+fullRounds+' 轮。若一直未收取，可供约 '+
+    elapsedText(hunger*fullRounds,s.speed)+'。若一直空闲，可供约 '+elapsedText(critical*fullRounds,s.speed)+'。'+
+    (extra?'下一轮还够 '+extra+' 只。':'')
 }
 function display(s,x,i,v) {
   const formatted=x.fields[i].fmt(v)
@@ -192,7 +197,7 @@ export function worldChange(s,id,values) {
   const diff=x.fields.flatMap((f,i)=>values[i]===before[i]?[]:[[f.name,display(s,x,i,before[i]),display(s,x,i,values[i])]])
   validate(diff.length,'数值没有变化')
   if (x.getter==='animalCare' && [0,2,4].some(i=>before[i]!==values[i]))
-    diff.push(['每只满槽',careSummary(s,x.params[0],before),careSummary(s,x.params[0],values)])
+    diff.push(['每栏满槽',careSummary(s,x.params[0],before),careSummary(s,x.params[0],values)])
   const encoded=values.map((v,i)=>(x.getter==='expansion'||x.getter==='starterGrant')&&i===0 ? String(BigInt(v)*wei) : v)
   if(x.getter==='weights') diff.push(['晴天概率',100-before.reduce((a,b)=>a+b)+'%',100-values.reduce((a,b)=>a+b)+'%'])
   if(x.getter==='speed') diff.push(['每游戏日 · 约秒数',Number((1800/before[0]).toFixed(1)),Number((1800/values[0]).toFixed(1))])

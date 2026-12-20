@@ -1,4 +1,4 @@
-import {materials,readRecipes} from './balance.mjs?v=e61a56a17ae127f1'
+import {materials,readRecipes} from './balance.mjs?v=2275c372c082cc6d'
 // Player orders use actual token IDs. A pet's species or a character's design
 // selects its artwork only, never the token transferred by a transaction.
 const categories = ['Character','House','Farm','Pet','Seed','Crop','Livestock','Product',

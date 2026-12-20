@@ -1,11 +1,11 @@
-import { worldPage, worldEdit, worldFor, initialAnimalCare } from './world.mjs?v=v4rc3'
-import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft, saveDraft} from './round-link.mjs?v=v4rc3'
-import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=v4rc3'
+import { worldPage, worldEdit, worldFor, initialAnimalCare } from './world.mjs?v=v4rc4'
+import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft, saveDraft} from './round-link.mjs?v=v4rc4'
+import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=v4rc4'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from './ethers.min.js'
 import { icon } from './icons.mjs'
-import { openRound } from './chain.mjs?v=v4rc3'
+import { openRound } from './chain.mjs?v=v4rc4'
 import { bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs'
-import { genesisInput, releaseTag } from './deploy-core.mjs?v=v4rc3'
+import { genesisInput, releaseTag } from './deploy-core.mjs?v=v4rc4'
 import {
   key as designHash,
   groups,
@@ -48,7 +48,7 @@ import {
   burnPlan,
   metadata,
   pathOf,
-} from './model.mjs?v=v4rc3'
+} from './model.mjs?v=v4rc4'
 
 const $ = (q) => document.querySelector(q),
   $$ = (q) => Array.from(document.querySelectorAll(q))
@@ -290,7 +290,7 @@ function render() {
     ['policy', 'genesis', 'history'].map(navlink).join('') +
     '<div class="foot"><a href="https://github.com/kKAqua/Blockshire/blob/master/docs/ver-004/README.md" target="_blank" rel="noopener">' +
     icon('book') +
-    '游戏白皮书</a><div>BlockShire &nbsp; / &nbsp; Ver. 004 RC3</div></div></aside>' +
+    '游戏白皮书</a><div>BlockShire &nbsp; / &nbsp; Ver. 004 RC4</div></div></aside>' +
     '<header class="top"><div class="crumb">' +
     btn('menu', icon('menu'), 'square', '', 'id="menu" aria-label="导航"') +
     '<span>管理后台</span><i>/</i><b>' +
@@ -397,7 +397,7 @@ function presetsPage() {
     '默认 1 格农田，从第 2 格起逐格开拓至 9 格。牧场起始 0 栏，最多 3 栏，每栏 3 个槽位。',
     '生长加成按持有的宠物合计，每个钱包最多持有 3 只。驯服率为基础概率。',
     '周期按游戏刻计算。实际收获量会受天气和照料情况影响。收获或清理作物均消耗镰刀耐久。死亡作物没有产出。产出物可交易、投喂或合成。',
-    '每栏最多养 3 只同品种动物，共用水槽，雨天和雷雨天自动补水。玩家可按栏解锁自动喂食槽，再给每只动物存粮。本轮产物收取前，动物在饥饿时自动进食。空闲时到濒死门槛才进食。启动生产和收取产物仍需手动操作。死亡动物需支付 SEED 清理。',
+    '每栏最多养 3 只同品种动物，共用水槽，雨天和雷雨天自动补水。按栏解锁自动喂食槽。同栏共享储粮，各自计时，先到进食时间的先吃。同一刻余粮不足时轮流优先。本轮产物收取前，动物在饥饿时自动进食。空闲时到濒死门槛才进食。启动生产和收取产物仍需手动操作。死亡动物需支付 SEED 清理。',
     '下方为 3 款房屋和 3 款农场的建议加成，按单件计算。',
   ][presetTab]
   const cards = rows
@@ -513,7 +513,7 @@ function overview() {
   return (
     '<section class="hero"><img alt="" src="' +
     esc(data.scene) +
-    '"><div class="eyebrow">BLOCKSHIRE &nbsp; / &nbsp; Ver. 004 RC3</div><h1>运营总览</h1><p>' +
+    '"><div class="eyebrow">BLOCKSHIRE &nbsp; / &nbsp; Ver. 004 RC4</div><h1>运营总览</h1><p>' +
     (live
       ? '世界第 ' + (s.day + 1) + ' 天 · ' + hhmm + (s.clock.night ? ' 夜间' : ' 白天') + ' · 区块 ' + s.block
       : '沙盒使用示例数据，修改只在当前页面生效。') +
@@ -2496,7 +2496,7 @@ function planPage() {
               'data-path="cropTags.' + i + '"',
             ),
           )
-        if (c === 6) html += edit('每游戏刻耗水', 'thirst.' + i) + '<small>各适生地周期须短于 '+num(initialAnimalCare[0])+' 刻。部署后在 NFT 管理中按品种设置饥饿、停产、濒死、饿死时间和自动喂食槽容量。</small>'
+        if (c === 6) html += edit('每游戏刻耗水', 'thirst.' + i) + '<small>各适生地周期须短于 '+num(initialAnimalCare[0])+' 刻。部署后在 NFT 管理中按品种设置饥饿、停产、濒死、饿死时间和每栏共享储粮上限。</small>'
       }
       if (c === 8)
         html =
@@ -2649,7 +2649,7 @@ function connect() {
       wallets.set(w, '浏览器钱包 ' + (wallets.size + 1))
   const choices = Array.from(wallets)
   const msg = notice(
-    '选择与此运营台版本匹配的 Ver. 004 RC3 轮次，或导入可信的部署清单。请独立核对轮次与合约地址。无需输入私钥或助记词。连接会替换本地沙盒数据和草稿。',
+    '选择与此运营台版本匹配的 Ver. 004 RC4 轮次，或导入可信的部署清单。请独立核对轮次与合约地址。无需输入私钥或助记词。连接会替换本地沙盒数据和草稿。',
     true,
   )
   if (!choices.length) {
@@ -2943,14 +2943,14 @@ document.addEventListener('click', (e) => {
         return resetPlan()
       case 'saveWorkspacePlan':
         digest()
-        return show('保存 Ver. 004 RC3 部署草稿', notice('将替换本机同一站点的 Ver. 004 RC3 部署草稿。请在部署页载入并核对摘要。保存不会发起交易。'),
+        return show('保存 Ver. 004 RC4 部署草稿', notice('将替换本机同一站点的 Ver. 004 RC4 部署草稿。请在部署页载入并核对摘要。保存不会发起交易。'),
           () => {
             const hash = saveDraft(draft, digest)
-            notify('已保存 Ver. 004 RC3 草稿 · ' + hash.slice(0,12))
+            notify('已保存 Ver. 004 RC4 草稿 · ' + hash.slice(0,12))
           }, '保存')
       case 'workspacePlan': {
         const saved = await sharedDraft(digest)
-        return resetPlan(saved,'Ver. 004 RC3 工具箱草稿（摘要 '+digest(saved)+'）')
+        return resetPlan(saved,'Ver. 004 RC4 工具箱草稿（摘要 '+digest(saved)+'）')
       }
       case 'importPlan':
         return importPlan()

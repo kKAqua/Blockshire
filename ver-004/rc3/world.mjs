@@ -1,0 +1,324 @@
+// One descriptor drives the sandbox, the pinned chain reads and the signed operation.
+// All UI values here are integral. Expansion and starter amounts use wei in the ABI.
+export const automaticFeeding = 'One meal at hunger from the start of production until collection. One meal at critical health when idle.'
+const regions = ['','平原','海岸','高地']
+const seasons = ['春季','夏季','秋季','冬季']
+const weather = ['晴天','降雨','雷雨','平原降雪','高地降雪','高地降雪 · 适性系数 8','照料不足']
+const tags = ['无','热带','花卉','热带、花卉','耐寒','热带、耐寒','花卉、耐寒','热带、花卉、耐寒']
+const wei = 10n ** 18n
+const n = (x) => x.toLocaleString('en-US')
+const pct = bps => bps / 100 + '%'
+const nextDay = '天气参数从交易确认后的下一个游戏日生效。当天与历史天气保留原值。同一项再次提交会覆盖尚未生效的设置。'
+const limits = (name,min,max,fmt=n) => ({name,min,max,fmt})
+const points = (name,min=0,max=10000) => limits(name + ' · 基点',min,max,pct)
+const roleOf = x => x.target === 'RoundPolicy' ? 'Genesis' : 'Homestead'
+const canEdit = ({s,live},x) => !live || s.owners[roleOf(x)] === s.account
+const same = (a,b) => a.length === b.length && a.every((v,i)=>v===b[i])
+const validate = (ok,error) => { if (!ok) throw Error(error) }
+const list = (count,f) => Array.from({length:count},(_,i)=>f(i))
+const spec = (getter,group,title,impact,defaults,fields,params=[],extra={}) => ({
+  id:[getter,...params].join('-'), getter, params, title, group, defaults, fields, impact,
+  target:'FarmBalance', revision:'balanceRevision', method:'set'+getter[0].toUpperCase()+getter.slice(1),
+  ...extra,
+})
+const weatherOptions = {revision:'weatherRevision'}
+const areas = (pen) => (pen?[350,1200,3200]:[550,900,1400,2100,3000,4200,5600,7500]).map((cost,i)=>{
+  const id = pen ? 7005 : 7004
+  const index = pen ? i : i+1
+  return spec('expansion',pen?'牧栏解锁':'农田开拓',(pen?'牧栏 ':'地块 ')+(index+1),
+    '所有玩家下一次解锁该等级时按新价格和耐久结算。已解锁的区域保留。',[cost,pen?1:[5,10,15,20,25,30,40,55][i]],
+    [limits('解锁价格 · SEED',1,1000000), limits((pen?'锤子':'锄头')+'消耗 · 点',1,10000)],[pen,index],{tool:id})
+})
+const quests=[
+  [0,'连续浇水',3,12], [4000,'小麦',5,25], [6000,'鸡蛋',3,36], [7001,'饲料',2,20],
+  [7000,'肥料',2,48], [4001,'胡萝卜',2,16], [4002,'土豆',2,20], [6001,'牛奶',1,44], [4004,'玉米',1,10],
+].map(([id,name,count,reward])=>spec('questTerms','委托模板',name+(id?' #'+id:''),
+  '影响所有 NPC 的同类新委托，已接受的委托沿用接取时的条件。基础奖励另加 0 至 0.99 SEED 的浮动额，再应用委托奖励倍率。',[count,reward],
+  [limits(id?'交付数量 · 份':'连续浇水天数',1,id?65535:7),limits('基础奖励 · SEED',1,65535)],[id],
+  {target:'NpcBoard',revision:'questRevision'}))
+const resources = [
+  spec('speed','时间与水源','游戏速度','修改后游戏时钟从当前进度以新倍率运行。进行中的作物和动物也会受影响。现实时间的每日预算、激活等待和抽卡冷却保持原规则。',[10],
+    [limits('时钟倍率 · 1 至 100',1,100,x=>x+'×')],[],{target:'RoundPolicy',revision:'speedRevision'}),
+  spec('starterGrant','市场与奖励','新手奖励','新激活账号按新额度领取 SEED，已激活钱包不补发。',[1000],
+    [limits('奖励 · 整 SEED',0,1000000)]),
+  spec('encounterRate','市场与奖励','野生动物遭遇率','作用于下一次侦察。天赋仍会提高基础概率，最终概率不超过 100%。',[2000],
+    [points('基础概率')]),
+  spec('FEE_BPS','市场与奖励','玩家交易手续费','只影响新订单。官方商城售价和回购预算独立管理。',[200],
+    [points('手续费率')],[],{target:'Marketplace',revision:'feeRevision',method:'setFee'}),
+  spec('questScale','市场与奖励','委托奖励','新委托按新倍率计算，已接任务的奖励保持不变。实际支付仍受委托预算约束。',[10000],
+    [points('奖励倍率',1,65535)],[],{target:'NpcBoard',revision:'questRevision'}),
+  spec('wellRecovery','时间与水源','水井恢复','调整空井恢复至满井所需的游戏刻数。每次取水后按当时的恢复周期回水。水壶和水桶取水比例在对应道具内调整。',[10800],
+    [limits('恢复时长 · 游戏刻',900,1944000)]),
+  spec('troughRule','时间与水源','牧栏蓄水槽','容量与蒸发量适用于所有品种，现有牧栏按入栏时的规则结算。须确保各适生地区满栏单轮需水量不超过容量的 80%。',[1036800,8],
+    [limits('每栏容量',900,2073600),limits('空栏每刻蒸发',8,65535)]),
+  spec('feederPrice','时间与水源','自动喂食槽解锁','每位玩家按栏支付一次，覆盖该栏 3 个槽位。已解锁的栏不补扣费用。解锁不附送动物或食物，也不影响手动喂食。',[120],
+    [limits('每栏解锁价 · SEED',1,65535)]),
+  spec('disposalRule','时间与水源','动物死亡处理费','各品种基于当前购价计算，向下取整后限制在最低和最高费用之间。已死亡但尚未清理的动物也适用。',[500,2,10],
+    [points('购价比例'),limits('最低费用 · SEED',0,65535),limits('最高费用 · SEED',0,65535)]),
+  ...[7002,7003,7006].map((id,i)=>spec('actionWear','工具消耗',['水壶 · 浇一格','水桶 · 补一栏','镰刀 · 收获或清理一格'][i],
+    '下一次操作按新消耗结算。已有磨损保留。水壶和水桶仍受减损天赋影响。',[1],[limits('每次消耗 · 点',1,10000)],[id],{tool:id})),
+  ...areas(false),...areas(true),...quests,
+  ...weather.map((name,mode)=>spec('productionRates','产量与死亡率',name,nextDay,
+    [[10000,0],[12000,0],[7000,500],[6000,800],[7500,300],[12000,0],[7500,0]][mode],
+    [points(mode===6?'减产后保留比例':'产量倍率',0,mode===6?10000:30000),points('死亡概率',0,mode===6?0:10000)],
+    [mode], weatherOptions)),
+  ...[1,2,3].flatMap(climate=>seasons.map((season,i)=>{
+    const thunder = i===1 && climate!==3, snow = climate===3 || (climate===1 && i===3)
+    return spec('weights','季节天气 · '+regions[climate],season,nextDay+' 晴天概率为扣除其他天气后的余量，三项之和不能超过 100%。',
+      [20,thunder?10:0,snow?climate===3?30:25:0],
+      ['雨','雷雨','雪'].map((v,j)=>limits(v+' · %',0,[100,thunder?100:0,snow?100:0][j],x=>x+'%')),
+      [climate,i],weatherOptions)
+  })),
+]
+// Care uses elapsed game ticks. Keep the current real-time estimates out of transaction arguments.
+export const initialAnimalCare = Object.freeze([9000,18000,432000,1296000,48])
+export const longestCycle = b => Math.ceil(b.blocks*Math.max(b.plains,b.coast,b.highlands)/10)
+export function elapsedText(ticks,speed=10) {
+  const seconds = ticks * 2 / speed
+  const hours=Math.floor(seconds/3600)
+  const days=hours>72?Math.floor(hours/24):0
+  const h=hours-days*24, m=Math.floor(seconds/60)%60, sec=Number((seconds%60).toFixed(3))
+  return [days && n(days)+' 天',h && h+' 小时',m && m+' 分钟',sec && sec+' 秒'].filter(Boolean).join(' ')
+}
+const care = [
+  ...list(16,i=>spec('cropCare','作物照料','浇水、缺水与标签','新播种时按当地生长周期计算。提醒、减产、枯死的比例须逐级升高。标签用于匹配作物天赋。',[2500,5000,7500,0],
+    [points('浇水提醒',1),points('连续缺水减产',2),points('连续缺水枯死',3),limits('作物标签',0,7,x=>tags[x])],[i])),
+  ...list(11,i=>spec('animalCare','动物照料','照料与自动喂食','各阶段均从入栏或上次进食起算。首只动物入栏时锁定全栏规则，清空再入栏后才使用新值。每只动物独立存粮。从启动生产到收取产物，动物在饥饿时自动进食。空闲时到濒死门槛才进食。请在对应门槛前存粮。收取不会重置进食时间。喂食槽不启动生产、不收取产物、不补水，天气风险仍在。',initialAnimalCare,
+    [limits('饥饿减产 · 游戏刻',1,31535997),limits('停止生产 · 游戏刻',2,31535998),
+     limits('濒死 · 游戏刻',3,31535999),limits('饿死 · 游戏刻',4,31536000),limits('每只可存 · 餐',1,144)],[i])),
+]
+export const worldRules = [...resources,...care]
+const byId = new Map(worldRules.map(x=>[x.id,x]))
+export const worldMethods = [...new Set(worldRules.filter(x=>x.target==='FarmBalance').map(x=>x.method))]
+export const revisionFor = method => worldRules.find(x=>x.method===method)?.revision
+export function worldDefaults(plan) {
+  const world = Object.fromEntries(worldRules.map(x => [x.id,[...x.defaults]]))
+  for (let i=0;i<16;i++) world['cropCare-'+i][3] = plan.cropTags[i]
+  return {world, activeWeather:{}, speedRevision:'0', weatherRevision:'0', feeRevision:'0', questRevision:'0'}
+}
+export function cleanupFee(cost,rule=[500,2,10]) {
+  return Math.min(rule[2],Math.max(rule[1],Math.floor(cost*rule[0]/10000)))
+}
+export function tiers(s,pen) {
+  return resources.filter(x=>x.getter==='expansion' && x.params[0]===pen).map(x=>s.world[x.id])
+}
+export const scale = (ticks,bps) => Math.ceil(ticks*bps/10000)
+export async function readWorld(s,c,at) {
+  const f=c.FarmBalance, p=c.RoundPolicy
+  const [speedRevision,weatherRevision,feeRevision,questRevision]=await Promise.all([
+    p.speedRevision(at),f.weatherRevision(at),c.Marketplace.feeRevision(at),c.NpcBoard.questRevision(at),
+  ])
+  s.feeRevision=String(feeRevision)
+  s.questRevision=String(questRevision)
+  s.speedRevision=String(speedRevision)
+  s.weatherRevision=String(weatherRevision)
+  const read=async(x,day)=>{
+    const args=day===undefined?x.params:[...x.params,day]
+    const values=await c[x.target][x.getter](...args,at)
+    const raw=x.fields.length===1?[values]:Array.from(values)
+    if ((x.getter==='expansion'||x.getter==='starterGrant')) {
+      validate(raw[0]%wei===0n,'链上价格需要使用整数 SEED')
+      raw[0]/=wei
+    }
+    const output=raw.map(Number)
+    validate(output.length===x.fields.length && output.every(Number.isSafeInteger),'链上规则与当前管理台不匹配')
+    return output
+  }
+  const jobs = []
+  for(const x of worldRules) {
+    if(x.getter==='speed') {s.world.speed=[s.speed];continue}
+    const weatherRule=x.revision==='weatherRevision'
+    jobs.push(async()=>{
+      const v=await read(x,weatherRule ? s.day+1 : undefined)
+      s.world[x.id]=v
+      if(x.getter==='cropCare') s.plan.cropTags[x.params[0]]=v[3]
+      if(weatherRule) s.activeWeather[x.id]=weatherRevision===0n?v:await read(x,s.day)
+    })
+  }
+  for(let start=0;start<jobs.length;start+=6) await Promise.all(jobs.slice(start,start+6).map(job=>job()))
+}
+function validateRule(s,x,values) {
+  validate(values.length===x.fields.length,'缺少规则参数')
+  values.forEach((v,i)=>{
+    const f=x.fields[i]
+    validate(Number.isSafeInteger(v) && v>=f.min && v<=f.max, f.name+'须为 '+f.min+' 至 '+f.max+' 的整数')
+  })
+  const [a,b,d] = values
+  if(x.tool) validate(values.at(-1)<=s.durability[x.tool],'单次耐久消耗不能超过工具耐久上限')
+  if(x.getter==='weights') validate(a+b+d<=100,'雨、雷雨与雪的概率之和不能超过 100%')
+  if(x.getter==='disposalRule') validate(b<=d,'最低费用不能高于最高费用')
+  if(x.getter==='cropCare') validate(a<b&&b<d,'提醒、减产和枯死的比例需依次升高')
+  if(x.getter==='animalCare') {
+    const longest=longestCycle(s.plan.breeds[x.params[0]])
+    validate(a>longest,'开始饥饿须晚于各适生地最长基础周期（'+n(longest)+' 刻）')
+    validate(a<b && b<d && d<values[3],'饥饿、停产、濒死和饿死的时间须严格递增')
+  }
+  if(x.getter==='troughRule') {
+    s.plan.breeds.forEach((breed,i)=>{
+      for(const key of ['plains','coast','highlands']) {
+        const ticks=Math.ceil(breed.blocks*breed[key]/10)
+        validate(ticks*3*s.plan.thirst[i]*5<=a*4,'动物 #'+(5000+i)+' 满栏需水超过 80%，请调整容量或先降低耗水')
+      }
+    })
+  }
+}
+function careSummary(s,i,values) {
+  const [hunger,,critical,,capacity] = values
+  const amount=s.plan.breeds[i].amount
+  return '每只存满需 '+n(capacity*amount)+' 份作物。按 '+s.speed+'× 计算，从上次进食起，若本轮一直未收取，满槽约 '+elapsedText(hunger*capacity,s.speed)+' 用完。若一直空闲，约 '+elapsedText(critical*capacity,s.speed)+' 用完。'
+}
+function display(s,x,i,v) {
+  const formatted=x.fields[i].fmt(v)
+  return x.getter==='animalCare' && i<4 ? formatted+' 刻（约 '+elapsedText(v,s.speed)+'）' : formatted
+}
+function format(s,x,v) {
+  const parts = x.fields.flatMap((f,i)=>{
+    if (!f.max) return []
+    const [name,unit]=f.name.split(' · ')
+    if (x.getter==='animalCare' && i<4) return [name+' '+display(s,x,i,v[i])]
+    const suffix=unit==='整 SEED'?' SEED':['SEED','游戏刻','份','点','餐'].includes(unit)?' '+unit:''
+    return [name+' '+f.fmt(v[i])+suffix]
+  })
+  if (x.getter==='animalCare') parts.push(careSummary(s,x.params[0],v))
+  if (x.getter==='weights') parts.unshift('晴 '+(100-v[0]-v[1]-v[2])+'%')
+  if (x.getter==='speed') parts.push('每游戏日约 '+Number((1800/v[0]).toFixed(1))+' 秒')
+  return parts.join(' · ')
+}
+export function worldChange(s,id,values) {
+  const x=byId.get(id)
+  validate(x,'未知规则')
+  validateRule(s,x,values)
+  const before=s.world[id]
+  const diff=x.fields.flatMap((f,i)=>values[i]===before[i]?[]:[[f.name,display(s,x,i,before[i]),display(s,x,i,values[i])]])
+  validate(diff.length,'数值没有变化')
+  if (x.getter==='animalCare' && [0,2,4].some(i=>before[i]!==values[i]))
+    diff.push(['每只满槽',careSummary(s,x.params[0],before),careSummary(s,x.params[0],values)])
+  const encoded=values.map((v,i)=>(x.getter==='expansion'||x.getter==='starterGrant')&&i===0 ? String(BigInt(v)*wei) : v)
+  if(x.getter==='weights') diff.push(['晴天概率',100-before.reduce((a,b)=>a+b)+'%',100-values.reduce((a,b)=>a+b)+'%'])
+  if(x.getter==='speed') diff.push(['每游戏日 · 约秒数',Number((1800/before[0]).toFixed(1)),Number((1800/values[0]).toFixed(1))])
+  if(x.getter==='questTerms') {
+    const range=([,base])=>[base,base+.99].map(n=>Number((n*s.world.questScale[0]/10000).toFixed(6))).join('–')
+    diff.push(['含倍率奖励范围 · SEED',range(before),range(values)])
+  }
+  if(x.getter==='disposalRule') {
+    s.plan.breeds.forEach((b,i)=>{
+      const old=cleanupFee(b.cost,before), next=cleanupFee(b.cost,values)
+      if(old!==next) diff.push(['动物 #'+(5000+i)+' · SEED',old,next])
+    })
+  }
+  const revision=s[x.revision]
+  diff.push(['参数版本',revision,String(BigInt(revision)+1n)])
+  return {target:x.target, method:x.method, args:[...x.params,...encoded,revision], diff}
+}
+export function applyWorld(s,op) {
+  const x=worldRules.find(x=>x.method===op.method && x.params.every((p,i)=>p===op.args[i]))
+  validate(x && (!op.target||op.target===x.target),'无效的规则调用')
+  validate(String(op.args.at(-1))===s[x.revision],'参数版本已更新，请刷新后重试')
+  const values=op.args.slice(x.params.length,-1)
+  if((x.getter==='expansion'||x.getter==='starterGrant')) {
+    validate(BigInt(values[0])%wei===0n,'SEED 数量须为整数')
+    values[0]=Number(BigInt(values[0])/wei)
+  }
+  worldChange(s,x.id,values)
+  if (x.revision==='weatherRevision') s.activeWeather[x.id] ??= s.world[x.id]
+  s.world[x.id]=values
+  if(x.getter==='speed') s.speed=values[0]
+  if(x.getter==='cropCare') s.plan.cropTags[x.params[0]]=values[3]
+  s[x.revision]=String(BigInt(s[x.revision])+1n)
+}
+
+// Shared by the asset inspector and global settings. Reuse the dashboard's
+// review dialog, permission checks and wallet flow for every write.
+function section(scope,title,items,open=true,key='') {
+  const {s,btn,esc,tag,table,tr}=scope
+  if(!items.length) return ''
+  const rows=items.map(x=>{
+    const v=s.world[x.id], active=s.activeWeather[x.id]
+    const queued=active&&!same(v,active)
+    const notes=queued
+      ? '今日 '+esc(format(s,x,active))+'<small>'+tag('次日生效','amber')+' '+esc(format(s,x,v))+'</small>'
+      : esc(format(s,x,v))
+    return tr([esc(x.title),notes,btn('worldEdit',canEdit(scope,x)?'调整':'查看','mini',x.id+(key?'|'+key:''))])
+  }).join('')
+  const body=table(['参数','当前设置','操作'],rows,'diff')
+  const marker='world-'+items[0].id
+  if (!key) open=globalThis.document?.getElementById?.(marker)?.open ?? open
+  return '<section class="panel pad"><details id="'+marker+'"'+(open?' open':'')+'><summary>'+esc(title)+' · '+items.length+'</summary>'+body+'</details></section>'
+}
+export function worldPage(scope) {
+  const {s,live,title,tag,notice}=scope
+  const groups=[...new Set(resources.map(x=>x.group))]
+  return title('全局参数','一个游戏日 900 刻。修改前可预览影响范围，100 基点等于 1%。',
+    tag(s.speed+'× · 约 '+Number((1800/s.speed).toFixed(1))+' 秒 / 天')+tag(live?'区块 '+s.block:'本地试算','grey'))+
+    notice('游戏速度由 Genesis 管理员调整，其他参数由 Homestead 管理员调整。单个品种的生长、用水、适生地区及照料周期可在 <a href="#nfts">NFT 管理</a> 中修改。<br>相关设置　<a href="#treasury">激活单价</a>　<a href="#npcs">委托预算</a>　<a href="#store">官方商城与回购</a>')+
+    '<br>'+groups.map((g,i)=>section(scope,g,resources.filter(x=>x.group===g),i<3)).join('<br>')+
+    '<br>'+notice('天气和产量规则从次日生效。季节天气按地区分别配置，晴天概率由系统自动计算。')
+}
+export function worldFor(scope,r) {
+  if (!r || r.g!==1) return ''
+  const i=Number(r.id)%1000
+  let items=[]
+  if(r.c===2) items=resources.filter(x=>x.getter==='weights'&&x.params[0]===Number(r.climate))
+  if(r.c===3) items=[byId.get('encounterRate')]
+  if([4,5].includes(r.c)) items=[byId.get('cropCare-'+i),byId.get('productionRates-6')]
+  if([6,7].includes(r.c)) items=[byId.get('animalCare-'+i),byId.get('feederPrice'),byId.get('troughRule'),byId.get('disposalRule')]
+  if(r.c>=11 && r.c<=15) {
+    items=resources.filter(x=>x.tool===Number(r.id))
+    if(r.c<=12) items.push(byId.get('wellRecovery'))
+    if(r.c===12) items.push(byId.get('troughRule'))
+  }
+  const quest=byId.get('questTerms-'+(r.c===11 ? 0 : r.id))
+  if(quest && r.c>=4) items.push(quest)
+  return section(scope,'关联规则',items.filter(Boolean),true,r.key)
+}
+function heading(s,x) {
+  if(['cropCare','animalCare'].includes(x.getter)){
+    const id=(x.getter==='cropCare'?3000:5000)+x.params[0]
+    const r=s.rows.find(r=>r.collection==='Farm'&&Number(r.id)===id)
+    return (r?.zh??'')+' #'+id+' · '+x.title
+  }
+  return x.group+' · '+x.title
+}
+export function worldEdit(scope,payload) {
+  const {s,field,sel,label,show,editor,notice,formOp,esc,value}=scope
+  const [id,key]=payload.split('|')
+  const x=byId.get(id)
+  validate(x,'未找到此参数')
+  const before=s.world[id]
+  const allowed=canEdit(scope,x)
+  const name=heading(s,x)
+  const impact=(x.getter==='cropCare'||x.getter==='animalCare'?'当前品种。':x.getter==='weights'?x.group+'。':'全服生效。')+x.impact
+  const queued=s.activeWeather[x.id]&&!same(s.activeWeather[x.id],before)
+  const isAnimal = x.getter==='animalCare'
+  const content=notice(esc(impact),!care.includes(x))+
+    (queued ? notice('今日 '+esc(format(s,x,s.activeWeather[x.id]))+'。下方为已排定的次日设置。') : '')+
+    '<p class="hint">'+roleOf(x)+' 管理员 · 版本 '+s[x.revision]+(x.fields.some(f=>f.name.includes('基点'))?' · 100 基点等于 1%':'')+'</p>'+
+    (isAnimal?'<p class="hint">各适生地最长基础周期为 '+n(longestCycle(s.plan.breeds[x.params[0]]))+' 刻，须在此之后才开始饥饿。</p>':'')+
+    '<div class="grid two" id="rule-fields">'+x.fields.map((f,i)=>{
+      const k='rule'+i,extra=allowed && f.max?'inputmode="numeric"':'disabled'
+      if(x.getter==='cropCare'&&i===3)
+        return label(f.name,sel(k,tags.map((tag,j)=>[j,tag]),before[i],extra))
+      const range=f.max ? ' <small>'+n(f.min)+'–'+n(x.tool&&i===x.fields.length-1?s.durability[x.tool]:f.max)+'</small>' : ' · 固定'
+      return field(k,esc(f.name)+range,before[i],extra)
+    }).join('')+'</div>'+
+    (isAnimal?'<p class="hint" id="care-preview" aria-live="polite">'+esc(format(s,x,before))+'</p>':'')
+  if(!allowed) return show(name,content)
+  const numbers=()=>x.fields.map((f,i)=>{
+    const v=value('rule'+i)
+    validate(/^\d+$/.test(v),f.name+'需填写非负整数')
+    return Number(v)
+  })
+  const result=editor(name,content,()=>{
+    const op=worldChange(s,id,numbers())
+    return formOp(op.target,op.method,op.args,name,op.diff,{key,impact})
+  })
+  if(isAnimal) globalThis.document?.getElementById?.('rule-fields')?.addEventListener('input',()=>{
+    const preview=document.getElementById('care-preview')
+    try {
+      const v=numbers()
+      validateRule(s,x,v)
+      preview.textContent=format(s,x,v)
+    } catch(error) { preview.textContent=error.message }
+  })
+  return result
+}

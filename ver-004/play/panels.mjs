@@ -1,12 +1,12 @@
 import {formatEther} from '../ethers.min.js'
-import {renderMarket} from './market.mjs?v=e61a56a17ae127f1'
-import {renderRanch} from './ranch.mjs?v=e61a56a17ae127f1'
-import {renderAtlas} from './atlas.mjs?v=e61a56a17ae127f1'
-import {renderAlbum} from './album.mjs?v=e61a56a17ae127f1'
-import {renderForecast} from './forecast.mjs?v=e61a56a17ae127f1'
-import {renderField,renderFertilizer} from './field.mjs?v=e61a56a17ae127f1'
-import {renderErrands,renderToolRack} from './errands.mjs?v=e61a56a17ae127f1'
-import {equipOp} from './draw/pools.mjs?v=e61a56a17ae127f1'
+import {renderMarket} from './market.mjs?v=2275c372c082cc6d'
+import {renderRanch} from './ranch.mjs?v=2275c372c082cc6d'
+import {renderAtlas} from './atlas.mjs?v=2275c372c082cc6d'
+import {renderAlbum} from './album.mjs?v=2275c372c082cc6d'
+import {renderForecast} from './forecast.mjs?v=2275c372c082cc6d'
+import {renderField,renderFertilizer} from './field.mjs?v=2275c372c082cc6d'
+import {renderErrands,renderToolRack} from './errands.mjs?v=2275c372c082cc6d'
+import {equipOp} from './draw/pools.mjs?v=2275c372c082cc6d'
 
 export function node(host,tag,value,cls){
   const el=document.createElement(tag)
@@ -98,7 +98,7 @@ function help(host,{open,state:s,rows=[],practice=false}){
       [5000,'Move animals in','Buy livestock at a pen, then choose Move from bag. The first animal locks in care rules until the pen is empty.'],
       [7003,'Fill the trough','Fill a bucket at your farm well and bring it to the pen. The minimum water level for feeding covers a full pen, even with just one animal.'],
       [7001,'Feed on time','Hunger reduces yield before production stops. Check the deadlines in your pen. Feed by hand before starvation or return idle animals to your bag. Rain fills water only.'],
-      [4000,'Automatic feeder','Unlock once per pen with SEED. Stock each spot with its own crops. The feeder uses a meal at hunger until you collect, then waits until the animal becomes critical. Feed by hand with water to start another cycle.'],
+      [4000,'Automatic feeder','Unlock with SEED and stock one feeder for all three spots. The animal due first eats first. If there is too little food for a tie, priority rotates. Collect by hand and feed with water to start a new cycle.'],
       [6000,'Collect and care','Collect produce as it becomes ready. A dead animal occupies its spot until you pay a disposal fee. Check the fee for each breed and keep SEED in reserve.']
     ]],
     ['Town & sky',[

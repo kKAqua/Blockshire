@@ -1,4 +1,4 @@
-import {demand,duration,dueTicks,feeInSeed,readBreed,readCrop,readGearRules,readRecipes} from './balance.mjs?v=e61a56a17ae127f1'
+import {demand,duration,dueTicks,feeInSeed,readBreed,readCrop,readGearRules,readRecipes} from './balance.mjs?v=2275c372c082cc6d'
 
 // NFT appearance comes from Studio. Numerical game rules are read at the
 // wallet snapshot block, including for designs the player does not own.
@@ -48,7 +48,8 @@ export async function liveTraits(ctx,card,traits) {
       set('Feed item ID',4000+spec.food)
       set('Feed units',spec.amount)
       set('Care basis','Game ticks since entry or last meal, independent of climate and production boosts')
-      set('Feeder capacity (meals)',spec.mealCapacity)
+      values.delete('Feeder capacity (meals)')
+      set('Feeder capacity per pen (meals)',spec.mealCapacity)
       set('Feeder unlock per pen (SEED)',state.rules?.feederPrice??await c.FarmBalance.feederPrice(at))
       set('Water per tick',spec.thirst)
       set('Water per game day',900*spec.thirst)

@@ -1,8 +1,8 @@
-import {checkRules,readBreed,duration,feedingTerms,feeInSeed,checkedWear} from './balance.mjs?v=e61a56a17ae127f1'
-import {readFeeder,planFeeder,interval,canDeposit} from './feeding.mjs?v=e61a56a17ae127f1'
+import {checkRules,readBreed,duration,feedingTerms,feeInSeed,checkedWear} from './balance.mjs?v=2275c372c082cc6d'
+import {readFeeder,readFeedStock,planFeeder} from './feeding.mjs?v=2275c372c082cc6d'
 export {planFeeder}
-import {renderExpansion} from './expansion.mjs?v=e61a56a17ae127f1'
-import {realSeconds,rainNow,rainAtFarm} from './clock.mjs?v=e61a56a17ae127f1'
+import {renderExpansion} from './expansion.mjs?v=2275c372c082cc6d'
+import {realSeconds,rainNow,rainAtFarm} from './clock.mjs?v=2275c372c082cc6d'
 // Positions in Wildlife are fixed. Position 0 remains empty if its occupant leaves.
 const breeds = ['chicken','cow','sheep','pig','duck','bee','peacock','buffalo','alpaca','yak','reindeer']
 const slots = [0,1,2]
@@ -17,7 +17,7 @@ const work = (method, ...args) => ({target:'Workshop',method,args})
 const same = (a,b) => String(a).toLowerCase() === String(b).toLowerCase()
 const display = (rows,group,id) => rows.find(r => r.collection === group && Number(r.id) === id)
 const title = (rows,id) => display(rows,'Farm',id)?.name || 'Item #' + id
-const companionKey = (a,account) => 'blockshire:ver-004-rc3:companion:' + a.Wildlife.toLowerCase() + ':' + account.toLowerCase()
+const companionKey = (a,account) => 'blockshire:ver-004-rc4:companion:' + a.Wildlife.toLowerCase() + ':' + account.toLowerCase()
 
 // Only the visual preference belongs to this browser. All bonuses and ownership
 // come from Habitat, including holdings transferred since the last visit.
@@ -57,6 +57,10 @@ async function readPen(who,slot,at,c,occupied,water,opened) {
   pen.feeder=unlocked
   if(occupied){
     pen.care=feedingTerms(terms)
+    if(unlocked){
+      pen.stock=await readFeedStock(c,who,slot,at)
+      check(pen.stock.meals<=pen.care.mealCapacity)
+    }
     check(pen.care.hungryAfter===Number(hungryAfter)&&pen.care.dieAfter===Number(dieAfter)&&rules.period<pen.care.hungryAfter)
   }
   check(capacity>0n&&evaporation>0n&&typeof unlocked==='boolean')
@@ -71,11 +75,17 @@ async function readPen(who,slot,at,c,occupied,water,opened) {
     const [o,feeding]=await Promise.all([
       c.Wildlife.animalOutcome(who,slot,position,at),readFeeder(c,who,slot,position,at),
     ])
-    check(feeding.meals<=pen.care.mealCapacity&&(!feeding.meals||pen.feeder)&&
-      (o.dead||Number(o.lastFed)===feeding.lastFed&&feeding.stage<4))
+    check(o.dead||Number(o.lastFed)===feeding.lastFed&&feeding.stage<4)
+    if(feeding.nextMeal)check(!o.dead&&pen.stock?.meals&&(pen.stock.eligible&(1<<position))&&
+      feeding.nextMeal===feeding.lastFed+(ready?pen.care.hungryAfter:pen.care.criticalAfter))
     return {position,occupied:true,ready:Number(ready),...feeding,hungry:o.hungry,
       resolved:o.resolved,dead:o.dead,units:Number(o.units)}
   }))
+  if(pen.stock){
+    const due=pen.animals.filter(p=>p.nextMeal)
+    check(due.length<=pen.stock.meals)
+    for(const p of pen.animals)if(pen.stock.eligible&(1<<p.position))check(p.occupied&&!p.dead)
+  }
   return pen
 }
 
@@ -227,6 +237,7 @@ export async function planPen(ctx,slot,position,kind,breed) {
   check(Number(current) === pen.animal)
   const status = await w.animalOutcome(account,slot,position)
   check(Number(status.lastFed)===p.lastFed&&status.resolved===p.resolved&&status.dead===p.dead)
+  const foodReturn=pen.stock?.meals?(pen.count===1?' Unused meals return to your bag.':' Unused meals stay in this pen.'):''
   if (kind === 'clear') {
     check(p.dead && p.resolved,'Only dead animals can be cleared.')
     const [fee,allowed,balance,playing]=await Promise.all([
@@ -242,7 +253,7 @@ export async function planPen(ctx,slot,position,kind,breed) {
     steps.push(step('clearDeadAnimalAt',slot,position,fee))
     const summary=location+' · '+title(rows,5000+pen.animal)+' has died. '+
       (allowed<fee?'Approve Wildlife for exactly '+price+'. ':'')+
-      'Pay '+price+' to remove the animal and free this spot. No animal or produce will be returned.'+(p.meals?' Unused meals return to your bag.':'')
+      'Pay '+price+' to remove the animal and free this spot. No animal or produce will be returned.'+foodReturn
     return {title:'Clear a dead animal',summary,steps,validate:async()=>{
       const live=await planPen(ctx,slot,position,'clear')
       check(live.steps.length===steps.length&&live.steps.at(-1).args[2]===fee,
@@ -257,7 +268,7 @@ export async function planPen(ctx,slot,position,kind,breed) {
       steps:[step('collectAt',slot,position)],validate}
   }
   check(!p.ready&&!p.resolved)
-  if (kind === 'remove') return {title:'Return to bag',summary:location+' · Return this animal'+(p.meals?' and any unused meals':'')+' to your bag.',
+  if (kind === 'remove') return {title:'Return to bag',summary:location+' · Return this animal to your bag.'+foodReturn,
     steps:[step('removeAnimalAt',slot,position)],validate}
   check(kind === 'feed' || kind === 'boost')
   const boost = kind === 'boost'
@@ -279,7 +290,7 @@ export async function planCamp(ctx,kind) {
   const {c,state,account,rows,a} = ctx
   const v = state.ranch.camp.visit, w = c.Wildlife
   const [latest,tick] = await Promise.all([w.encounter(account),c.Homestead.gameTick()])
-  check(same(a.Wildlife + ':' + account,state.ranch.key.slice('blockshire:ver-004-rc3:companion:'.length)) &&
+  check(same(a.Wildlife + ':' + account,state.ranch.key.slice('blockshire:ver-004-rc4:companion:'.length)) &&
     Number(latest.stage) === v.stage && latest.request === v.request && Number(latest.species) === v.species &&
     Number(latest.deadline) === v.deadline && Number(latest.attempts) === v.attempts,
     'The encounter changed. Refresh the camp.')
@@ -553,23 +564,46 @@ export function renderRanch(host,ctx) {
         (boosted.ticks<meal.ticks?' · '+waterSummary(boosted,pen)+' with Feed':'')+'. This covers three animals. They drink over time.')
       note(careGuide,'Hunger starts after '+seconds(hungryAfter)+' and can reduce yield. Production stops after '+seconds(stopAfter)+
         '. An animal becomes critical after '+seconds(criticalAfter)+' and dies after '+seconds(dieAfter)+' without food.')
-      note(careGuide,'Feed by hand to start production. Clear any finished cycle first. Returning an idle animal to your bag pauses all care and returns unused food.')
+      note(careGuide,'Feed by hand to start production. Clear any finished cycle first. An animal in your bag needs no care. Emptying the pen returns all unused food.')
       const fee=expectedDisposalFee(spec.cost,r.disposal)
       note(careGuide,'A dead '+name+' keeps its spot until cleared. '+(fee?'Clearing costs '+fee/amount(1)+' SEED.':'No SEED fee applies.'))
       const feeder=element(details,'section',null,'feeder-panel')
       const price=state.rules.feederPrice
-      const feederAction=(pos,kind,meals)=>()=>submit(()=>planFeeder(ctx,s,pos,kind,meals))
+      const feederAction=(kind,meals)=>()=>submit(()=>planFeeder(ctx,s,kind,meals))
       if(!pen.feeder){
         const controls=row(feeder)
         element(controls,'strong','Automatic feeder')
         const short=state.balance<amount(price)
-        button(controls,'Unlock · '+price+' SEED',feederAction(0,'unlock'),short||state.trade)
+        button(controls,'Unlock · '+price+' SEED',feederAction('unlock'),short||state.trade)
         element(feeder,'small',(state.trade?'Shop paused. ':short?'Not enough SEED. ':'')+
-          'Optional · Pay once for all 3 spots in this pen. Manual feeding needs food and water only.')
+          'Optional · One shared feeder for all 3 spots. Manual feeding needs food and water only.')
+      }else if(!pen.count){
+        element(feeder,'strong','Shared feeder · Unlocked')
+        element(feeder,'small','Move an animal into this pen before adding food.')
       }else{
-        element(feeder,'strong','Automatic feeder · Unlocked')
-        element(feeder,'small','One meal every '+seconds(hungryAfter)+' until you collect, then every '+seconds(criticalAfter)+' while idle. Time is counted from the last meal.')
-        element(feeder,'small','Store up to '+care.mealCapacity+' meals per spot. Collect by hand to save food. Automatic feeding cannot start production or prevent weather losses.')
+        const {meals,eligible}=pen.stock
+        const room=care.mealCapacity-meals
+        const max=Math.min(room,Number(stock/BigInt(meal.units)))
+        const header=row(feeder)
+        element(header,'strong','Shared feeder · '+meals+' / '+care.mealCapacity+' meals')
+        element(header,'small',meals*meal.units+' × '+foodName+' stored')
+        quantity(feeder,meals,care.mealCapacity,'Shared food reserve').className='food-gauge'
+        const controls=element(feeder,'div',null,'feeder-controls')
+        if(!eligible)element(controls,'small','No animal can eat automatically yet. Check each spot below.')
+        else if(!max)element(controls,'small',room?'Need '+meal.units+' × '+foodName+' in your bag.':'Feeder full.')
+        else{
+          const count=element(controls,'select')
+          count.setAttribute('aria-label','Meals for pen '+(s+1))
+          for(let n=1;n<=max;n++)element(count,'option',n+' meal'+(n===1?'':'s')+' · '+(n*meal.units)+' × '+foodName).value=String(n)
+          count.value='1'
+          button(controls,'Store meals',()=>feederAction('deposit',Number(count.value))())
+        }
+        if(meals)button(controls,'Withdraw unused',feederAction('withdraw'),false,false).className='secondary'
+        element(feeder,'small','Each animal eats every '+seconds(hungryAfter)+' until collection and every '+seconds(criticalAfter)+' while idle. Count from its last meal.')
+        const help=element(feeder,'details',null,'ranch-notes')
+        element(help,'summary','How meals are shared')
+        note(help,'The earliest meal goes first. If there is too little food for a tie, priority starts at spot 1 and rotates to the spot after the last animal fed.')
+        note(help,'Missed meals cannot be made up. Feed by hand to start a cycle. Collect by hand to save food. Weather can still affect production.')
       }
       const boxes = element(details,'div',null,'grid pen-spots')
       for (const p of pen.animals) {
@@ -578,23 +612,32 @@ export function renderRanch(host,ctx) {
         element(box,'strong','Spot '+(pos+1)+' · '+(p.occupied ? name : 'Empty'))
         if(p.occupied&&!p.dead){
           const message=note(box,'')
-          const span=dieAfter+p.meals*interval(care,p.ready)
-          const life=quantity(box,0,span,'Time left before starvation')
+          // A shared reserve can cover another spot first. Trust the next
+          // meal from the contract, never assign the entire reserve to this animal.
+          const scheduled=p.nextMeal>0
+          const span=scheduled?p.nextMeal-p.lastFed:dieAfter
+          const life=quantity(box,0,span,scheduled?'Time to next automatic meal':'Time to starvation without food')
           const deadlines=[hungryAfter,stopAfter,criticalAfter,dieAfter]
           const stageName=['Healthy','Hungry','Production paused','Critical']
           timers.push(()=>{
             const until=p.lastFed+span-now
             const remaining=p.lastFed+deadlines[p.stage]-now
-            const next=p.nextMeal&&p.nextMeal-now
             life.value=Math.max(0,until)
-            const change=remaining<=0||!!p.nextMeal&&next<=0
-            life.className=p.stage>0?'care-life urgent':'care-life'
-            message.className=p.stage>0?'warn':'muted'
-            const stage=p.stage===0?(p.meals&&p.ready?'Healthy':'Hungry in '+seconds(remaining)):stageName[p.stage]
-            message.textContent=change?'Checking care…':stage+(next?' · Meal in '+seconds(next):'')+
-              ' · Starvation in '+seconds(until)
+            const change=remaining<=0||until<=0
+            const urgent=!scheduled&&p.stage>0
+            life.className=urgent?'care-life urgent':'care-life'
+            message.className=urgent?'warn':'muted'
+            const stage=p.stage===0&&!scheduled?'Hungry in '+seconds(remaining):stageName[p.stage]
+            message.textContent=change?'Checking care…':stage+(scheduled?' · Meal in ':' · Starvation in ')+seconds(until)
             return change
           })
+          if(pen.feeder&&!scheduled){
+            const eligible=pen.stock.eligible&(1<<pos)
+            const hint=eligible?
+              (pen.stock.meals>=care.mealCapacity?'No meal scheduled. Collect produce to stretch the shared stock.':'No meal scheduled. Add food to the shared feeder.'):
+              p.ready?'Finish this cycle to resume automatic feeding.':'Feed by hand to resume automatic feeding.'
+            element(box,'small',hint,'warn')
+          }
         }
         if (!p.occupied) {
           const have = r.animals[breed] > 0n
@@ -631,36 +674,6 @@ export function renderRanch(host,ctx) {
           })
           button(box,'Return to bag',go(pos,'remove'),false,false).className='secondary'
         }
-        if(!pen.feeder||!p.occupied||p.dead&&!p.meals)continue
-        const controls=element(box,'details',null,'feeder-controls')
-        const label=p.meals?'Stored · '+p.meals+' / '+care.mealCapacity+' meals':'Store food'
-        element(controls,'summary',label)
-        const room=care.mealCapacity-p.meals
-        const max=Math.min(room,Number(stock/BigInt(meal.units)))
-        if(p.meals){
-          element(controls,'small',p.meals*meal.units+' × '+foodName+' stored.')
-          button(controls,'Withdraw unused',feederAction(pos,'withdraw'),false,false).className='secondary'
-        }
-        if(p.dead)continue
-        if(!canDeposit(p.stage,p.ready)){
-          element(controls,'small',p.ready?'Finish this cycle before stocking.':'Feed by hand before stocking.')
-          continue
-        }
-        if(!max){
-          element(controls,'small',room?'Need '+meal.units+' × '+foodName+' in your bag.':'Feeder full for this spot.')
-          continue
-        }
-        const count=element(controls,'select')
-        count.setAttribute('aria-label','Meals for spot '+(pos+1))
-        for(let n=1;n<=max;n++)element(count,'option',n+' meal'+(n===1?'':'s')+' · '+(n*meal.units)+' × '+foodName).value=String(n)
-        count.value='1'
-        const hint=element(controls,'small')
-        count.onchange=()=>{
-          const duration=interval(care,p.ready)
-          hint.textContent=(p.ready?'Until collection':'While idle')+' · Adds '+seconds(Number(count.value)*duration)+' at one meal every '+seconds(duration)+'.'
-        }
-        count.onchange()
-        button(controls,'Store meals',()=>feederAction(pos,'deposit',Number(count.value))())
       }
       updateTimers(state.live||state)
     }
