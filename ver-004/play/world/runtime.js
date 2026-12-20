@@ -99,8 +99,9 @@ var drawPlazaAir = (function () {
   }
   lanterns.push([810,238,88],[1280,238,88],[1568,426,144],[1690,357,58],[2042,430,62],[1920,489,56],[2076,496,65])
   insects.push([826,326],[1240,304],[1830,949],[1037,1162],[1310,1221],[1028,252],[235,584],[497,586])
-  // These lanterns are drawn on the stonework. Only add their pools of light.
-  const bridgeLights=[[2090,619,65],[2440,679,65],[2697,661,65]]
+  // Bridge lanterns, shop lamp and two windows are painted in the atlas. Only add their pools of light.
+  const bridgeLights=[[2072,639,69],[2448,639,69],
+    [2844,559,86],[2756,411,62],[2932,531,65]]
   let warmth, spark, nightMap, tint;
   function layer(w,h) {
     if (typeof OffscreenCanvas === 'function') return new OffscreenCanvas(w,h);
@@ -128,14 +129,14 @@ var drawPlazaAir = (function () {
   }
   // Bake the cool canopy, lantern pools and moonlit openings once at half size.
   function dusk() {
-    nightMap = layer(2276,1360); tint = layer(2276,1360);
+    nightMap = layer(2304,1360); tint = layer(2304,1360);
     const m = nightMap.getContext('2d'), b = tint.getContext('2d');
     for (const c of [m,b]) {
       c.scale(.5,.5);c.translate(864,640);
       const g=c.createLinearGradient(0,-640,0,2080);
       const a=c===m ? ['#566bb3','#5f79ce','#525fa4'] : ['#172453','#10234a','#161c3a'];
       a.forEach((v,i)=>g.addColorStop(i/2,v));
-      c.fillStyle=g; c.fillRect(-864,-640,4552,2720);
+      c.fillStyle=g; c.fillRect(-864,-640,4608,2720);
     }
     soft(m,1156,680,630,[[0,'#9ebdf288'],[1,'#a8d6ff00']]);
     soft(m,2280,590,675,[[0,'#a5c6ff54'],[1,'#a3c4ff00']]);
@@ -234,18 +235,19 @@ var drawPlazaAir = (function () {
     if(night) {
       ctx.globalAlpha=night;
       ctx.globalCompositeOperation='multiply';
-      ctx.drawImage(nightMap,-864,-640,4552,2720);
+      ctx.drawImage(nightMap,-864,-640,4608,2720);
       ctx.globalCompositeOperation='screen';
       ctx.globalAlpha=.48*night;
-      ctx.drawImage(tint,-864,-640,4552,2720);
+      ctx.drawImage(tint,-864,-640,4608,2720);
     }
     ctx.globalCompositeOperation='source-over';
     ctx.globalAlpha=1;
-    paintSky(ctx,sky,-864,-640,4552,2720);
+    paintSky(ctx,sky,-864,-640,4608,2720);
     plazaRipples(ctx,t,night);
     smoke(ctx,t,night);
     smoke(ctx,t+.42,night,1736,48,56);
     smoke(ctx,t+1.09,night,1766,91,84);
+    smoke(ctx,t+1.84,night,2684,278,58);
     fires(ctx,t,lamps);
     if(!reduced)breeze(ctx,t,night,fireflies);
     ctx.restore();
@@ -273,13 +275,14 @@ const streets=(()=>{
     [1863,632],[1938,583],[2006,513],
     // The wooden quay ends at the boat. A separate apron south of it
     // carries the lane onto the stone deck and the fishery forecourt.
-    [2012,554],[2048,570],[2093,577],[2093,616],[2052,617],[2017,633],[2012,653],
-    [2050,658],[2080,653.592],[2110,650.653],[2140,649.184],[2170,649.184],[2200,650.653],[2230,653.592],[2260,658],[2290,663.878],[2320,671.224],[2350,680.041],[2380,690.327],[2410,702.082],[2440,715.306],[2470,730],
-    [2500,715],[2540,730],[2600,739],[2655,729],[2693,723],
-    [2723,760],[2715,812],[2640,839],[2525,825],
-    [2470,802],[2440,787.306],[2410,774.082],[2380,762.327],[2350,752.041],[2320,743.224],[2290,735.878],[2260,730],[2230,725.592],[2200,722.653],[2170,721.184],[2140,721.184],[2110,722.653],[2080,725.592],[2050,730],
+    [2012,554],[2048,570],[2093,577],[2093,616],[2052,617],[2017,633],[2012,653],[2023,677],
+    [2050,690],[2080,683.633],[2110,678.245],[2140,673.837],[2170,670.408],[2200,667.959],[2230,666.49],[2260,666],[2290,666.49],[2320,667.959],[2350,670.408],[2380,673.837],[2410,678.245],[2440,683.633],[2470,690],
+    [2501,696],[2550,705],[2610,703],[2688,711],[2774,705],[2830,698],
+    [2866,710],[2880,732],[2880,765],[2851,796],[2784,815],[2698,830],
+    [2616,823],[2550,802],[2505,789],
+    [2470,766],[2440,759.633],[2410,754.245],[2380,749.837],[2350,746.408],[2320,743.959],[2290,742.49],[2260,742],[2230,742.49],[2200,743.959],[2170,746.408],[2140,749.837],[2110,754.245],[2080,759.633],[2050,766],
     // The footpath bends between the counter and the edge of the river.
-    [2014,726],[2001,758],[1992,804],[1978,855],[1962,925],
+    [2017,758],[2001,776],[1992,804],[1978,855],[1962,925],
     [1933,966],[1890,1004],[1844,1017],[1700,1025],[1655,1045],
     [1580,1064],[1540,1065],
     // West side of the camp, stopping before crates and the fire ring.
@@ -378,8 +381,7 @@ const streets=(()=>{
     const d=len(a,b)
     graph[i].push([j,d]);graph[j].push([i,d])
   }
-  function route(x,y,tx,ty){
-    const from=nearest(x,y),to=nearest(tx,ty)
+  function shortest(from,to){
     if(!from||!to)return []
     if(clear(from,to))return [to]
     const count=corners.length,prev=new Int16Array(count).fill(-1)
@@ -405,6 +407,28 @@ const streets=(()=>{
         if(cost[i]+d<cost[j]){cost[j]=cost[i]+d;prev[j]=i}
       }
     }
+  }
+  const deck=[[2050,728],[2080,721.633],[2110,716.245],[2140,711.837],[2170,708.408],[2200,705.959],[2230,704.49],[2260,704],[2290,704.49],[2320,705.959],[2350,708.408],[2380,711.837],[2410,716.245],[2440,721.633],[2470,728]]
+  const elevation=function deckY(x){
+    const t=Math.max(0,Math.min(1,(x-2050)/420))
+    return 728-96*t*(1-t)
+  }
+  const offset=([x,y])=>Math.min(38,Math.max(-38,y-elevation(x)))
+  const ramp=p=>p[0]<2050||p[1]<640?deck[0]:p[0]>2470?deck.at(-1):p
+  function route(x,y,tx,ty){
+    const from=nearest(x,y),to=nearest(tx,ty)
+    if(!from||!to)return []
+    const a=ramp(from),b=ramp(to),dx=b[0]-a[0]
+    if(!dx)return shortest(from,to)
+    const path=a===from?[]:shortest(from,a)
+    const tail=b===to?[]:shortest(b,to)
+    if((a!==from&&!path.length)||(b!==to&&!tail.length))return []
+    const start=offset(a),end=offset(b)
+    for(const [u,v] of dx>0?deck:[...deck].reverse()){
+      const t=(u-a[0])/dx
+      if(t>0&&t<1)path.push([u,v+start+(end-start)*t])
+    }
+    return [...path,[...b],...tail]
   }
   return {can,nearest,route}
 })();
@@ -4702,7 +4726,7 @@ const {asset}=use("paths.mjs")
 // All positions here are in background pixels at the soles of each sprite.
 const {npc,residentVisible}=use("npc.mjs")
 
-const W=2824,H=1325,west=-864,north=-640,east=3688,south=2080,{min,max,round,hypot,sin,cos,abs}=Math
+const W=3020,H=1325,west=-864,north=-640,east=3744,south=2080,{min,max,round,hypot,sin,cos,abs}=Math
 const clamp=(x,l,h)=>max(l,min(x,h))
 const residents=Object.entries(npc)
 const points={news:[466,656,'back'],
@@ -4761,9 +4785,9 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
   const [board,people,woodland,smithy,merchants,quarter]=await Promise.all([
     load('plaza/plaza'),loadCast(path=>load(path.slice(0,-4))),
     load('estate/plains.webp',true).catch(()=>null),
-    load(new URL('smithy.webp?v=arch1',location.href).href,true),
+    load(new URL('smithy.webp?v=quay4',location.href).href,true),
     load(new URL('vendors.png',location.href).href,true),
-    load(new URL('quarter.png?v=arch1',location.href).href,true)
+    load(new URL('quarter.png?v=quay4',location.href).href,true)
   ])
   const original=plazaGround(board,woodland,smithy,quarter)
   const square=createSquare({scene,BS,people,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches})
@@ -4893,7 +4917,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
   talk.onclick=interact
   const bridgeHeight=function deckY(x){
     const t=Math.max(0,Math.min(1,(x-2050)/420))
-    return 694+72*t-144*t*(1-t)
+    return 728-96*t*(1-t)
   }
   function advance(dt){
     let dx=Number(held.has('KeyD')||held.has('ArrowRight'))-Number(held.has('KeyA')||held.has('ArrowLeft'))
@@ -5020,7 +5044,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
     }
     const sky=sunlight()
     if(bg===original)drawPlazaAir(c,t,sky,reduced)
-    else paintSky(c,sky,-864,-640,4552,2720,'#11184880')
+    else paintSky(c,sky,-864,-640,4608,2720,'#11184880')
     square.afterLight(c,view,t,sky.lamps)
     if(!ui.hidden){
       const active=pending||hover||near
