@@ -1,6 +1,6 @@
 import {paletteFor,colorName,designKey,effective,tinted,sparkle,previewRules,previewKey} from '../../ver-004/play/pet-profile.mjs?v=tv1'
 import {icon} from './icons.mjs'
-import {cadence,flying,generatedFlight,frameAt,flightAtlas,restOrigin,viewport} from '../pet-flight.mjs?v=6'
+import {cadence,flying,generatedFlight,frameAt,flightAtlas,restOrigin,framing,previewSize} from '../pet-flight.mjs?v=8'
 import {drawPose,decodeMotion} from '../pet-motion.mjs?v=flight1'
 
 const $=id=>document.getElementById(id)
@@ -76,10 +76,18 @@ export function petStage({choose,library,designs,get}){
   function clear(canvas){canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height)}
   const keyOf=idx=>idx===1||idx===3?'side':directions[idx]
   let generated=new Set(),savedFlight=new Set()
+  // Keep just one high-resolution colour pass per pose on mobile.
+  let coat,painted=new WeakMap()
+  function previewImage(view,color){
+    if(coat!==color){coat=color;painted=new WeakMap()}
+    if(!color)return view.frame.img
+    if(!painted.has(view))painted.set(view,tinted({frame:view.frame},color).frame.img)
+    return painted.get(view)
+  }
   function render(canvas,data,idx){
     const id=live?.id,dir=keyOf(idx),saved=canvas===partner
     const native=(saved?savedFlight:generated).has(dir)&&(lift>0||canvas===actor||saved)
-    const size=native?viewport:64
+    const size=native?previewSize:64
     if(canvas.width!==size)canvas.width=canvas.height=size
     canvas.classList.toggle('wideFlight',native)
     clear(canvas)
@@ -88,15 +96,15 @@ export function petStage({choose,library,designs,get}){
     ctx.save()
     if(idx===1){ctx.translate(size,0);ctx.scale(-1,1)}
     const color=saved?0:rows[variant.selectedIndex]?.[0]||0
-    if(!saved&&shine.checked)ctx.filter='drop-shadow(0 0 2px #ffbe16)'
+    if(!saved&&shine.checked)ctx.filter=native?'drop-shadow(0 0 4px #ffbe16)':'drop-shadow(0 0 2px #ffbe16)'
     if(native&&lift>0){
       const view=flightAtlas(id,dir,frameAt(id,t),lift)
-      ctx.drawImage(tinted(view,color).frame.img,0,0)
+      ctx.drawImage(saved?view.frame.img:previewImage(view,color),0,0)
     }else{
       const strip=tinted(data,color)
       if(native){
         const [x,y]=restOrigin(id,dir)
-        drawPose(ctx,strip,dir,'idle',frame(),x,y,64)
+        drawPose(ctx,strip,dir,'idle',frame(),2*x,2*y,128)
       }else drawPose(ctx,strip,dir,action,frame(),0,0,64)
     }
     ctx.restore()
@@ -112,9 +120,8 @@ export function petStage({choose,library,designs,get}){
     if(!flying(live?.id))lift=0
     else if(!paused)lift=Math.min(1,Math.max(0,lift+dt/(moving?540:-590)))
     const h=lift*lift*(3-2*lift)
-    // Ease back from the portrait scale before the wings spread.
-    const u=Math.min(1,lift/.4)
-    world.style.setProperty('--wing-zoom',String(1+.55*(1-u*u*(3-2*u))))
+    const camera=framing(lift)
+    world.style.setProperty('--wing-zoom',String(camera.zoom))
     actor.dataset.lift=String(h)
     shadow.hidden=!lift||compare
     shadow.style.opacity=String(.8*h)
@@ -126,8 +133,8 @@ export function petStage({choose,library,designs,get}){
       el.style.translate=h&&el.width===64?'0 -'+(h*14)+'%':''
     }
     if(shine.checked&&atlas){
-      const wide=actor.width===viewport
-      sparkle(actor.getContext('2d'),t/1000,wide?80:32,wide?98-28*h:32,wide?78:64)
+      const wide=actor.width===previewSize
+      sparkle(actor.getContext('2d'),t/1000,wide?160:32,wide?2*(98-28*h+camera.offset):32,wide?156*camera.scale:64)
     }
     const label=title(directions[face])+(paused?' · '+(frame()+1)+' / 8':'')
     if($('frameName').textContent!==label)$('frameName').textContent=label

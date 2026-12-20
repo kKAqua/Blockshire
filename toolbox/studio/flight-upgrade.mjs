@@ -1,5 +1,5 @@
 import {faces} from '../pet-motion.mjs?v=flight1'
-import {study,flying} from '../pet-flight.mjs?v=6'
+import {study,flying} from '../pet-flight.mjs?v=8'
 
 // Saved finals and drafts embed their strips. Match the full decoded RGBA
 // (not the platform-specific PNG compression) before replacing a legacy clip.

@@ -260,17 +260,28 @@ export function poseAt(id,frame,level=1){
   const shape=between(between(folded,stretch,spread),stroke,up)
   return {phase,lift,open,shape,drop:round(3*smooth(.36,.93,level))}
 }
-export function paintFlight(ctx,id,face,frame,level=1){
+// The Studio camera pulls back to fit both wingtips. Counter that movement
+// on the body, pinning the feet until the first stroke lifts them clear.
+export const previewSize=viewport*2
+export function framing(level){
+  const spread=smooth(0,.4,level),air=smooth(.33,1,level)
+  const zoom=mix(1.55,1,spread)
+  const scale=mix(1.55,1.5,spread)/zoom
+  const offset=round(mix(-17*(scale-1),8,air))
+  return {zoom,scale,offset}
+}
+export function paintFlight(ctx,id,face,frame,level=1,view=null){
   const v=faces.indexOf(face),side=v===1,back=v===2
   const state=poseAt(id,frame,level)
-  const x=side?84:80,y=108-state.lift
+  const x=side?84:80,y=108-state.lift+(view?.offset??0)
+  const scale=view?.scale??1
   const [cx,cy]=rigs[id][v+1]
   const body=state.open>.025?airBody(id,v,state.drop):pixels(id,face,'idle',0)
   function flap(sign,far=false){
     if(state.open<=.025)return
     ctx.save()
     const near=id===5?8:12
-    ctx.translate(x+(side?(far?near+10:near):0),y+(far?-3:0))
+    ctx.translate(x+(side?round((far?near+10:near)*scale):0),y+(far?-3:0))
     ctx.scale(sign,1)
     if(side)ctx.transform(far?.68:1,0,far?-.05:.11,far?.92:1,0,0)
     if(id===5||id===15)membrane(ctx,state,far,back,id===15)
@@ -279,9 +290,14 @@ export function paintFlight(ctx,id,face,frame,level=1){
   }
   if(side)flap(-1,true)
   else if(!back){flap(-1);flap(1)}
+  // At cruise a preview body pixel is exactly 3×3 and a wing pixel is 2×2.
+  // Shared rounded edges prevent seams. Unzoomed strips stay at 1:1.
+  const edge=n=>round(n*scale*2)/2
   for(let i=0;i<4096;i++){
-    const c=body[i]
-    if(c){ctx.fillStyle=c;ctx.fillRect(x-cx+i%64,y-cy+(i>>6),1,1)}
+    if(!body[i])continue
+    const col=i%64-cx,row=(i>>6)-cy,left=edge(col),top=edge(row)
+    ctx.fillStyle=body[i]
+    ctx.fillRect(x+left,y+top,edge(col+1)-left,edge(row+1)-top)
   }
   if(side)flap(-1)
   else if(back){flap(-1);flap(1)}
@@ -294,15 +310,19 @@ function canvas(w,h){
 }
 // Cache a small working set. Keep the same object when applying a tint so
 // the existing palette cache can reuse the result on the next wingbeat.
-const frames=new Map()
+const frames=new Map(),transition=new Map()
 export function flightAtlas(id,face,frame,level=1){
   const k=[id,face,frame,level].join('/')
-  if(frames.has(k))return frames.get(k)
-  const img=canvas(viewport,viewport)
-  paintFlight(img.getContext('2d'),id,face,frame,level)
-  const data={frame:{img,n:1,w:viewport,h:viewport}}
-  if(frames.size>=144)frames.delete(frames.keys().next().value)
-  frames.set(k,data)
+  const cache=level===1?frames:transition
+  if(cache.has(k))return cache.get(k)
+  const img=canvas(previewSize,previewSize),ctx=img.getContext('2d')
+  ctx.scale(2,2)
+  paintFlight(ctx,id,face,frame,level,framing(level))
+  const data={frame:{img,n:1,w:previewSize,h:previewSize}}
+  // Keep a full cycle and one transition step. The four direction buttons
+  // reuse the main view and mirror the same side pose.
+  if(cache.size>=(level===1?96:3))cache.delete(cache.keys().next().value)
+  cache.set(k,data)
   return data
 }
 const releases=new Map()
