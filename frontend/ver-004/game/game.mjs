@@ -10,7 +10,7 @@ import {capability} from './batch.mjs?v=003rc5'
 import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=editor7'
 import {renderDraw,unopenedBundle} from './draw/index.mjs?v=editor7'
 import {weatherIcon} from './forecast.mjs?v=studio3'
-import {mountWorld} from './world/index.mjs?v=forge3'
+import {mountWorld} from './world/index.mjs?v=glow3'
 import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs'
 import {scoutChanged} from './ranch.mjs?v=003rc5'
 import {node,button,units,heading,renderPanel} from './panels.mjs?v=harvest2'
@@ -20,6 +20,7 @@ import {prepareStart} from '../onboarding.mjs'
 import {repeatOperation} from './repeat.mjs'
 
 import {createPlaza,sharedProfile} from './plaza.mjs'
+import {showDiscard} from './discard.mjs'
 import {showWish} from './plaza-wish.mjs'
 
 const $=id=>document.getElementById(id)
@@ -70,6 +71,13 @@ function open(section,detail={}){
   if(!design||!session&&!['album','help'].includes(section))return
   if(['well','plot'].includes(section)&&(detail.site!=='farm'||sceneKind!=='farm'))return
   const current=session
+  if(section==='discard'){
+    if(sceneKind!=='market'||!current?.state.playing)return
+    const host=sheet('Trash Bin','discard')
+    const page=dialog={section,detail}
+    const valid=()=>session===current&&dialog===page&&panel.open&&host.isConnected&&sceneKind==='market'
+    return showDiscard({host,design,session:current,send:plan=>valid()&&send(plan),toast,close})
+  }
   if(section==='wish'){
     if(sceneKind!=='market'||!current?.state.playing)return
     const host=sheet('Wishing Pool','wish')
@@ -202,14 +210,14 @@ function renderWorld(s){
   const [hero,house,region]=s.journey.draws.map(e=>Number(e.equipped))
   const frame=s.live||s
   routeGate??=connectFarm()
-  const options={hero,house,region,night:frame.calendar.night,weather:['fair','rain','thunder','snow'][frame.weather],
+  const options={hero,house,region,night:frame.calendar.night,dayBlock:Number(frame.calendar.dayBlock),weather:['fair','rain','thunder','snow'][frame.weather],
     plots:s.journey.garden.plots,hasSickle:s.items[6]>0n,pens:s.ranch.pens,followers:s.ranch.followers,
     project:design.project,cast:design.cast,art:design.art}
   if(world)world.update(options)
   else {
     options.plaza=createPlaza({
       sheet,close,toast,back:fn=>{dialog={section:'plaza',onBack:fn}},
-      wish:()=>open('wish'),getDesign:()=>design,session,talents,
+      wish:()=>open('wish'),discard:()=>open('discard'),getDesign:()=>design,session,talents,
       worldFocus:()=>world?.focus(),profile:()=>{
         const s=session.state
         const [hero,house,region]=s.journey.draws.map(e=>Number(e.equipped))
@@ -275,7 +283,7 @@ async function refresh(force=false){
       if(entering&&unopenedBundle(c.account,next.journey.draws))packs=true
       render()
       if(entering)close()
-      else if(dialog&&dialog.section!=='plaza'&&panel.open)open(dialog.section,dialog.detail)
+      else if(dialog&&!['plaza','discard'].includes(dialog.section)&&panel.open)open(dialog.section,dialog.detail)
       lastClock=waiting=Date.now()
     }catch(e){
       if(c===session&&ticket===revision)toast(message(e))
@@ -395,7 +403,7 @@ async function enterPractice(afterOffer=false){
   connecting=true
   $('play').disabled=true
   try{
-    const {startPractice}=await import('./training.mjs?v=forge3')
+    const {startPractice}=await import('./training.mjs?v=glow3')
     const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=crossings4')).editorRoutes:undefined
     const leave=()=>{lesson=null;close();$('play').focus()}
     const enter=selection=>{
@@ -464,7 +472,7 @@ async function tick(){
       s.live=frame
       showTrail()
       showClock(s)
-      world?.update({night:frame.calendar.night,weather:['fair','rain','thunder','snow'][frame.weather]})
+      world?.update({night:frame.calendar.night,dayBlock:Number(frame.calendar.dayBlock),weather:['fair','rain','thunder','snow'][frame.weather]})
     }
     const live=s.live||s
     if(live.calendar.dayIndex!==s.calendar.dayIndex&&

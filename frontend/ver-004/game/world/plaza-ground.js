@@ -415,6 +415,10 @@ globalThis.plazaGround = function plazaGround(original,woods) {
   // counter, crates and ledger, with a new verge behind the detached awning.
   turf(1707,741,188,80)
   turf(1694,675,178,65)
+  // Blend the bin into the market lawn without reseeding other decorations.
+  const marketSeed=seed
+  turf(1524,726,63,32)
+  seed=marketSeed
   verge([[1614,659,'berry',1.2],[1827,685,'moss',1.4],[1866,751,'flowers',1.1]])
   cut(605,182,[[981,446],[1003,429],[1031,420],[1057,395],[1088,404],[1121,414],[1164,428],
     [1180,432],[1196,439],[1225,452],[1256,473],[1268,514],[1296,538],[1296,569],[1270,592],

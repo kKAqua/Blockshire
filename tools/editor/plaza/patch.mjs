@@ -21,7 +21,7 @@ export function extendPlaza(source){
   const [tradeX,tradeY]=[605,182]
   const counter=[[900,463],[900,413],[943,397],[966,417],[985,423],
     [1055,385],[1207,431],[1272,470],[1272,569],[1204,606],
-    [1153,628],[1103,628],[959,581],[918,551],[919,469]]
+    [1153,628],[1103,628],[959,581],[918,561],[892,564],[870,556],[869,539],[919,510],[919,469]]
   patch(boundary,`const rim=[
     // Tavern porch and north tree line.
     ${district('[25,461]','[678,493]')},
@@ -89,19 +89,20 @@ function hit(x,y,hosts){`)
   patch('if(!p.ambient)spots[id]=p.moved',`const shift=offsets[id]||[0,0]
       p.x+=shift[0];p.y+=shift[1]
       if(!p.ambient)spots[id]=p.moved`)
-  patch("const caption=id=>id==='inn'?", "const caption=id=>id==='wish'?'Wishing Pool':id.startsWith('player:')?'View character':id==='inn'||id==='forge'?")
+  patch("const caption=id=>id==='inn'?", "const caption=id=>id==='discard'?'Trash Bin':id==='wish'?'Wishing Pool':id.startsWith('player:')?'View character':id==='inn'||id==='forge'?")
   patch('const target=(x,y)=>state.pet>=0&&beasts[state.pet]&&hypot(x-pet.x,y-pet.y+21)<24?\'camp\':hit(x,y,hosts)',`const target=(x,y)=>square.pick(x,y,player,heroScale)||hit(x,y,hosts)`)
   patch('const sx=Number.isFinite(spawn?.x)?spawn.x:756,sy=Number.isFinite(spawn?.y)?spawn.y:668',`const [sx,sy]=square.arrival(spawn)`)
   patch('const base=max(w/W,h/H)','const base=max(w/1672,h/941)')
   patch('function go(id){start(...spots[id].slice(0,2),id)}',`function go(id){
-    if(id==='wish'||id.startsWith('player:')){stop();square.inspect(id);return}
+    if(id==='wish'||id==='discard'||id.startsWith('player:')){stop();square.inspect(id);return}
     start(...spots[id].slice(0,2),id)
   }`)
-  patch(/\/\/ Also accept E at the workshop[^\n]*\n    let d=hypot\(player.x-1376,player.y-455\).*\n    d=min\(d,108\)/,`if(square.nextTo(player))return "wish"
+  patch(/\/\/ Also accept E at the workshop[^\n]*\n    let d=hypot\(player.x-1376,player.y-455\).*\n    d=min\(d,108\)/,`if(square.nearBin(player))return "discard"
+    if(square.nextTo(player))return "wish"
     let d=108,id=''`)
   patch('if(player.y<336&&player.x>810&&player.x<1045)', 'if(player.y<336&&player.x>1450&&player.x<1685)')
   patch('if(player.y>876&&player.x>=548&&player.x<=900)', 'if(player.y>1260&&player.x>=850&&player.x<=1460)')
-  patch('stop();player.face=spots[id][2];open(id)', "stop();if(id==='wish')return square.inspect(id);player.face=spots[id][2];open(id)")
+  patch('stop();player.face=spots[id][2];open(id)', "stop();if(id==='wish'||id==='discard')return square.inspect(id);player.face=spots[id][2];open(id)")
   patch('player.x>=839&&player.x<=1029','player.x>=1479&&player.x<=1669')
   patch('if(showHero)BS.follow(c,player,t,2*heroScale)\n    if(showHero)cast(state.hero,player.x,player.y,player.face,80*heroScale,player.walk,player.stride,true)',`square.draw(c,t,player,heroScale,view,cast,showHero,hover,state.night,bg.foreground)`)
   patch('c.save();c.beginPath();c.moveTo(804,199)', 'c.save();c.translate(640,0);c.beginPath();c.moveTo(804,199)')

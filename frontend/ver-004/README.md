@@ -2,6 +2,14 @@
 
 [遭遇条件](../../docs/ver-004/BALANCE.zh-CN.md) · [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) · [独立练习](https://kkaqua.github.io/Blockshire/ver-004/play/)
 
+## 清晨与黄昏
+
+[广场日出](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&lightTick=825) · [广场日落](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&lightTick=375) · [平原黄昏](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&trail=0&lightTick=375)
+
+清晨 04:00–08:00，蓝紫色的夜光转成偏金的晨光。黄昏 16:00–20:00，夕阳从另一侧照进来，窗灯和许愿池渐亮。雨雪天的日光更柔和。广场、三种农场及其秘境入口、牧场、房间与酒馆使用同一时钟。参观期间沿用访客当前的游戏时间。
+
+试玩每段持续约 30 秒。打开 **Time & rain**，选择 **Skip to dawn** 或 **Skip to dusk**，关闭面板继续。快进会一并推进作物生长、缺水和动物饥饿。上方链接仅为新练习指定起始刻度。钱包游戏按链上日历渲染。昼夜条件仍以 06:00 和 18:00 为界，照明变化不影响合约判定。
+
 ## 广场
 
 [直接进入 Editor 广场](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1) · [玩家练习版](https://kkaqua.github.io/Blockshire/ver-004/play/?plaza=1) · [合约与结算](../../contracts/ver-004/README.md) · [多人连接](../../tools/plaza-relay/README.md)
@@ -11,6 +19,14 @@
 - 同一浏览器打开两个标签页可测试本地同屏。跨设备练习的参与者都要点 **Join online**，了解公开连接说明后加入。用输入框发送文字，或在场景按回车开始输入。气泡只显示在当前广场，离开后不保留。
 - 点击自己或其他玩家，或在人数列表中选人。**Still / Idle / Walk** 和方向按钮切换人物展示。下方可查看已装备的房屋、农场与宠物。Editor 右上角 **Practice → Equip preview pets** 可演示宠物。
 - 从其他玩家资料中的 **Visit farm** 参观，保留自己的角色，显示对方的农场、农牧状态、修复记录和房屋。可走进房屋或用顶部导航切换场景，点 **Back to plaza** 返回。参观载入只读快照，访客无法开启农务、交易和修理面板。农场内暂不转发广场聊天与位置。
+
+### 广场垃圾箱
+
+[前往广场](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1)。许愿池右侧，玩家市场的路灯边有一只带绿色盖子的木桶。点击 **Trash Bin** 或走近按 **E**。在左侧 **Backpack** 点选多件物品，右侧 **To discard** 可调整份数、移除或清空。点 **Review transfer** 复核清单，确认后才会转出。关闭面板会取消未确认的选择。
+
+角色、房屋和农场整类受保护。背包内的种子、作物、未入栏动物、畜产品、道具和已卸下的宠物可丢弃。装备中的宠物需先在 Camp 卸下。转入金库后不可撤回，不发 SEED，不消耗许愿次数。物品可被其他玩家许愿抽走。转出会使关联挂单失效，工具保留磨损，水壶和水桶的存水清空。
+
+试玩可先点 **Goals → Visit Workshop**，进入工坊后点 **Goals → Talk to the smith → Claim all five tools**，再通过 **Map → Market** 回到广场。打开垃圾箱，选锄头和锤子。取消复核时库存不变。两件都确认后，初始金库从 32 件、742 SEED 估值变成 34 件、942 SEED 估值，玩家和金库 SEED 余额均不变。练习版只处理当前模拟背包，预览宠物没有链上所有权。
 
 ### 集市与工坊
 

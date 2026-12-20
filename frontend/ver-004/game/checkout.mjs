@@ -10,6 +10,7 @@ const label={faucet:'Collect 1,000 test tokens',activateAtGrant:'Activate accoun
   feedAcceleratedAt:'Give feed',feedAnimalAt:'Feed animal',repair:'Repair the route',scout:'Explore',feed:'Offer food',expire:'End visit',claimPet:'Welcome pet'}
 export function describe({target,method,args}){
   if(target==='WishingPool'){
+    if(method==='discard')return 'Transfer selected NFTs to the game treasury'
     if(method==='settle')return 'Process queued wishes in order'
     return method==='claim'?'Collect wish #'+args[0]:'Donate '+args[0]+' SEED to the Wishing Pool'
   }
@@ -69,6 +70,11 @@ export async function checkout(session,plan,refresh,valid){
   host.replaceChildren()
   node(host,'h2',prior?'Previous request':plan.title).id='question'
   node(host,'p',prior?(unknown?'The wallet did not return a receipt. Review its activity and check that no request is still pending before clearing this notice.':'Check the status of your last request. This does not submit it again.'):plan.summary)
+  if(!prior&&plan.discardItems){
+    const selection=node(host,'ul')
+    selection.style.overflowWrap='anywhere'
+    for(const line of plan.discardItems)node(selection,'li',line)
+  }
   const status=node(host,'p',null,'muted')
   status.setAttribute('role','status')
   const actions=node(host,'div',null,'actions')

@@ -54,6 +54,13 @@ export function mountWorld(container,initial,interact) {
     }
     return clips.get(n)
   }
+  // The clock has its own small message. A lighting tick must not rebuild
+  // the scene's edited layers or reset a walk, speech bubble or animation.
+  let sentTick
+  function lighting(){
+    return {dayBlock:valid(data.dayBlock,0,899)?data.dayBlock:data.night?675:225,
+      lightStep:data.lightStep===400?400:2000}
+  }
   function snapshot(){
     const {night,weather,plots,pens,followers=[]}=data
     // Keep contract IDs, BigInt block times and balances in the parent.
@@ -96,7 +103,7 @@ export function mountWorld(container,initial,interact) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=forge3',import.meta.url).href
+    frame.src=new URL('scene.html?v=glow3',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return
@@ -107,7 +114,8 @@ export function mountWorld(container,initial,interact) {
       const fromRoom=prev?.kind==='room'?prev.room:gate==='room-1'?-1:null
       const state=snapshot()
       stamp=JSON.stringify(state)
-      send({type:'boot',scene,arrival,fromRoom,flags,seen:[...seen],cast,art,gear:{hero,house,region},state})
+      sentTick=lighting().dayBlock
+      send({type:'boot',...lighting(),scene,arrival,fromRoom,flags,seen:[...seen],cast,art,gear:{hero,house,region},state})
     },{once:true})
     frame.addEventListener('error',()=>{if(target===frame)fail()},{once:true})
     timer=setTimeout(fail,35000)
@@ -124,7 +132,7 @@ export function mountWorld(container,initial,interact) {
       interact('scene',{id:scene.id,name:title(scene),kind:scene.kind})
       if(scene.kind==='market'&&!data.visiting)data.plaza?.join(payload=>send({...payload,type:'square'}))
       focus()
-      if(JSON.stringify(snapshot())!==stamp)update({})
+      update({})
       return
     }
     if(!loaded)return
@@ -145,6 +153,10 @@ export function mountWorld(container,initial,interact) {
     const old=data
     data={...data,...patch}
     for(const key of ['hero','house','region'])if(typeof data[key]==='bigint')data[key]=Number(data[key])
+    const sky=lighting()
+    if(data.plaza&&(!old.plaza||old.dayBlock!==data.dayBlock||old.night!==data.night)){
+      data.plaza.syncLight?.({...sky,night:!!data.night})
+    }
     const equipped=['hero','house','region'].some(key=>old[key]!==data[key])
     const changed=['project','art','cast'].some(key=>old[key]!==data[key])
     if(!flags||old.project!==data.project||equipped){
@@ -154,6 +166,10 @@ export function mountWorld(container,initial,interact) {
     if(equipped||changed||!scene){
       if(!travel(!scene&&initial.startWorkshop?'workshop':!scene&&initial.startPlaza?'market':equipped?'farm':scene?.id||'farm')&&!travel('farm')&&data.project&&data.cast)fail()
     }else if(loaded){
+      if(sentTick!==sky.dayBlock){
+        sentTick=sky.dayBlock
+        send({type:'light',...sky})
+      }
       const state=snapshot(),next=JSON.stringify(state)
       if(next!==stamp){stamp=next;send({type:'update',state})}
     }

@@ -47,6 +47,12 @@ test('both ends of the arrival strip can reach every shop, gate and the river br
   walk([1932,590],[1890,880])
 })
 
+test('the market bin has a solid base and free approaches from the fountain and trading counter',()=>{
+  for(const point of [[1479,731],[1505,735],[1531,731]])assert.ok(!can(...point))
+  walk([1156,868],[1505,770])
+  walk([1471,746],[1660,830])
+})
+
 test('the relocated market is an island with walkable lanes on every side',()=>{
   for(const p of [[1546,711],[1679,738],[1650,610],[1754,798],[1846,733]])assert.ok(!can(...p))
   const lanes=[[1450,515],[1900,515],[1900,850],[1450,850]]
@@ -61,10 +67,11 @@ test('clicking the roof, door or stairs and pressing E at the threshold target t
   const proximity=walkCode.slice(walkCode.indexOf('function nearest(){'),walkCode.indexOf('function interact(){'))
   const {hit,points,at}=runInNewContext(controls+'\nconst spots=points\n'+
     'function at(x,y){const player={x,y}\n'+proximity+'\nreturn nearest()}\n({hit,points,at})',
-    {streets:{can},hypot:Math.hypot,square:{nextTo:()=>false}})
+    {streets:{can},hypot:Math.hypot,square:{nearBin:p=>Math.hypot(p.x-1505,p.y-735)<80,nextTo:()=>false}})
   assert.deepEqual([...points.forge],[2045,441,'back'])
   assert.deepEqual([...points.trade],[1660,830,'back'])
   for(const p of [[1810,79],[1690,328],[1960,310],[1996,381],[2094,438]])assert.equal(hit(...p,[]),'forge')
+  assert.equal(at(1505,770),'discard')
   assert.equal(at(2045,441),'forge')
   assert.equal(at(1660,830),'trade')
   assert.equal(hit(1679,738,[]),'trade')
