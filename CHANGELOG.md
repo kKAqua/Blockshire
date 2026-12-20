@@ -75,4 +75,6 @@
 
 - **[清晨与黄昏](frontend/ver-004/README.md#清晨与黄昏)**　2026-12-21，广场、农牧场、室内和参观场景随游戏时间渐变，灯光与萤火虫跟随天色。练习时可从时间面板快进至日出或日落前。
 
+- **[广场垃圾箱](frontend/ver-004/README.md#广场垃圾箱)**　2026-12-21，在玩家市场旁按数量批量选择背包 NFT，确认后转入金库并计入许愿库存。角色、房屋和农场受保护。
+
 [农牧与商店规则](docs/ver-004/README.md) · [宠物与秘境](docs/ver-004/BALANCE.zh-CN.md) · [广场试玩](frontend/ver-004/README.md) · [许愿池合约](contracts/ver-004/README.md) · [工具箱](tools/README.md)

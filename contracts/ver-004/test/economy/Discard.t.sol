@@ -51,12 +51,15 @@ contract DiscardTest is EconomyFixture {
         well.discard(rows);
         vm.stopPrank();
         (uint256 cash, uint256 count, uint256 value, uint256 free) = well.treasury();
-        assert(cash == 160000 ether && seed.balanceOf(ALICE) == 1000 ether);
-        assert(count == 4 && free == 4 && value == (50000 + 40 + 2 * 8) * 1 ether);
-        assert(well.requested() == 0 && well.monthlyTotal(0) == 0);
-        assert(shop.listed(address(items), 4000) == 0);
-        assert(items.balanceOf(ALICE, 4000) == 1 && items.balanceOf(address(shop), 4000) == 2);
-        assert(gear.balanceOf(address(shop), 7000) == 1 && wild.ownerOf(pet) == address(shop));
+        require(cash == 160000 ether && seed.balanceOf(ALICE) == 1000 ether, "unexpected SEED flow");
+        require(count == 4 && free == 4, "treasury or available count");
+        // EconomyFixture uses Examples.load: wheat sells at 4 SEED (2 buyback),
+        // independently of the Dashboard configuration used by practice.
+        require(value == (50000 + 40 + 2 * 4) * 1 ether, "official valuation");
+        require(well.requested() == 0 && well.monthlyTotal(0) == 0, "unexpected wish quota");
+        require(shop.listed(address(items), 4000) == 0, "unexpected listing");
+        require(items.balanceOf(ALICE, 4000) == 1 && items.balanceOf(address(shop), 4000) == 2, "wheat balances");
+        require(gear.balanceOf(address(shop), 7000) == 1 && wild.ownerOf(pet) == address(shop), "gear or pet");
     }
 
     function testProtectedCollectionsAndForeignAssetsRejectedRegardlessOfQuantity() public {

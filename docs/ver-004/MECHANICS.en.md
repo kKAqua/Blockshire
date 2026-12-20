@@ -12,6 +12,10 @@ Activation must be more than 27,000 game ticks in the past. All wallets share ca
 
 Each unit has weight inversely proportional to its price plus the donation minus one, in SEED. Donating more increases the relative chance of expensive items. If only one design remains, every successful draw gives that design. For initial valuations and cash-flow examples, see the [price table](README.md#官方估值). Only crops and animal products have buybacks enabled by default. A high valuation does not guarantee a cash payout.
 
+### Plaza trash bin
+
+Use the green bin by the Player Market lamp, northeast of the fountain. Choose backpack NFTs, edit quantities and review the batch before confirming. Characters, houses and farms are protected. Unequip pets at Camp first. The transfer is final. You receive no SEED or prize and spend no monthly wish. Incoming NFTs join the treasury at their official prices and are available for future wishes. They start unlisted. Transfers invalidate affected listings. Tools keep their wear and lose stored water. Separate approvals can remain if you cancel the final transfer.
+
 <a id="care"></a>
 ## Scouting routes
 
