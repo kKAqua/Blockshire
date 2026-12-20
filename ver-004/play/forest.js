@@ -20,12 +20,8 @@
     g.addColorStop(0,tint);g.addColorStop(1,tint.slice(0,7)+'00')
     c.globalAlpha*=alpha;c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore()
   }
-  function build(img,snow){
-    // Work only with drawImage and alpha mattes, also in the opaque-origin player.
-    const back=surface(width*2,1024),front=surface(width*2,1024)
-    for(const c of [back,front])c.setTransform(2,0,0,2,-start*2,0)
-    let seed=28152
-    const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+  // Both the stone crossing and the square use the original forest sprites.
+  function woodland(img,snow,random){
     const pick=a=>a[Math.floor(random()*a.length)]
     function sprite(x,y,w,h,ax,ay,outline){
       const c=surface(w,h)
@@ -82,6 +78,16 @@
       }else place(c,young,x,a,k*1.16,mirror)
     }
 
+    return {place,tree,bush,rock,moss,berry,mushrooms,flowers,crown,young,shade}
+  }
+  function build(img,snow){
+    // Work only with drawImage and alpha mattes, also in the opaque-origin player.
+    const back=surface(width*2,1024),front=surface(width*2,1024)
+    for(const c of [back,front])c.setTransform(2,0,0,2,-start*2,0)
+    let seed=28152
+    const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+    const pick=a=>a[Math.floor(random()*a.length)]
+    const {place,tree,bush,rock,moss,berry,mushrooms,flowers,crown,young,shade}=woodland(img,snow,random)
     // Unbuilt floor, then a separate cut of the north bank for the bridge landing.
     // Its shoreline lies at x≈784; the old fishing deck is outside the samples.
     back.save();back.beginPath();back.rect(768,0,width,512);back.clip()
@@ -268,5 +274,5 @@
     hole.fillStyle=fade;hole.fillRect(0,0,352,352)
     c.drawImage(hole.canvas,l,b,176,176)
   }
-  window.forestTrail={back,front,path}
+  window.forestTrail={back,front,path,woodland}
 })()
