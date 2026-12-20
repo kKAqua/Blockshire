@@ -203,7 +203,7 @@ test(
     const admin = await p.getSigner(0),
       guest = await p.getSigner(1)
     const genesis = json('config/genesis.dashboard.json')
-    const m = await deployRound(admin, 'local', 'ver-004-rc3', { root, genesis, speed: 10 })
+    const m = await deployRound(admin, 'local', 'ver-004-rc4', { root, genesis, speed: 10 })
     const data = {
       ...sample(),
       abi: Object.fromEntries(Object.entries(catalog(true)).map(([name, a]) => [name, a.abi])),
@@ -647,6 +647,13 @@ test('all 95 catalog IDs and paths agree, all care and tool files reproduce thei
       assert.ok(diff.some(([key])=>key==='Care basis'))
       const {livestockSnapshot}=await import('../scripts/nft-catalog.mjs')
       const published=livestockSnapshot(legacy,id,s.plan)
+      assert.deepEqual(livestockSnapshot(published,id,s.plan),published)
+      const prior=structuredClone(published)
+      prior.attributes.find(a=>a.trait_type==='Feeder capacity per pen (meals)').trait_type='Feeder capacity (meals)'
+      assert.deepEqual(livestockSnapshot(prior,id,s.plan),published)
+      const updated=(await metadata(s,r,prior)).doc
+      assert.ok(!updated.attributes.some(a=>a.trait_type==='Feeder capacity (meals)'))
+      assert.equal(updated.attributes.find(a=>a.trait_type==='Feeder capacity per pen (meals)').value,48)
       assert.deepEqual((await metadata(s,r,published)).diff,[],name)
     }
     const attrs = Object.fromEntries(doc.attributes.map(a=>[a.trait_type,a.value]))
@@ -678,8 +685,9 @@ test('all 95 catalog IDs and paths agree, all care and tool files reproduce thei
       assert.equal(attrs['Disposal fee (SEED)'],Math.min(10,Math.max(2,Math.floor(cost*5/100))))
       assert.equal(attrs['Dead animals'],'Occupy a slot until paid removal')
       assert.equal(attrs['Feed interval (blocks)'],undefined)
-      assert.match(attrs['Automatic feeding'], /hunger.*until collection.*critical health when idle/)
-      assert.equal(attrs['Feeder capacity (meals)'],48)
+      assert.match(attrs['Automatic feeding'], /Shared pen stock.*hunger.*until collection.*critical health when idle.*rotates/)
+      assert.equal(attrs['Feeder capacity (meals)'],undefined)
+      assert.equal(attrs['Feeder capacity per pen (meals)'],48)
       assert.equal(attrs['Feeder unlock per pen (SEED)'],120)
       assert.match(attrs['Care basis'], /since entry or last meal/)
       for (const climate of ['Plains','Coast','Highlands']) {
@@ -731,8 +739,10 @@ const balancesAbi = {
     'function animalCare(uint8) view returns(uint32,uint32,uint32,uint32,uint16)',
     'function setAnimalCare(uint8,uint32,uint32,uint32,uint32,uint16,uint64)',
     'function feederPrice() view returns(uint32)', 'function setFeederPrice(uint32,uint64)',
-    'function feederState(address,uint8,uint8) view returns(uint8,uint256,uint16,uint256)',
-    'event FeedStored(address indexed player,uint8 indexed slot,uint8 indexed position,uint256 units)',
+    'function feedStock(address,uint8) view returns(uint16,uint256,uint8)',
+    'function feederState(address,uint8,uint8) view returns(uint8,uint256,uint256)',
+    'function withdrawFeed(uint8)',
+    'event FeedStored(address indexed player,uint8 indexed slot,uint256 units)',
     'function disposalRule()', 'function setDisposalRule(uint16,uint16,uint16,uint64)',
     'function troughRule()', 'function setTroughRule(uint32,uint16,uint64)',
     'function wellRecovery()', 'function setWellRecovery(uint32,uint64)',
@@ -754,24 +764,28 @@ const balancesAbi = {
   ],
 }
 
-test('RC3 refuses stale catalogs without feeding, stock retirement, full balance, item and livestock methods',()=>{
+test('RC4 refuses stale catalogs without feeding, stock retirement, full balance, item and livestock methods',()=>{
   const rows=sample().rows, abi=balancesAbi
   assert.doesNotThrow(()=>requireReleaseCatalog({abi,rows}))
   for (const [method,legacy] of [
     ['function animalCare(', 'function animalCare(uint8) view returns(uint32,uint32)'],
     ['function setAnimalCare(', 'function setAnimalCare(uint8,uint32,uint32,uint64)'],
     ['function feederPrice(', 'function feederPrice() view returns(uint256)'],
+    ['function feedStock(', 'function feedStock(address,uint8) view returns(uint16,uint256)'],
+    ['function feederState(', 'function feederState(address,uint8,uint8) view returns(uint8,uint256,uint16,uint256)'],
+    ['function withdrawFeed(', 'function withdrawFeed(uint8,uint8)'],
+    ['event FeedStored(', 'event FeedStored(address indexed player,uint8 indexed slot,uint8 indexed position,uint256 units)'],
     ['function feederState(', 'function feederState(address,uint8,uint8) view returns(uint8,uint256,uint16,uint256,bool)'],
     ['event FeedStored(', 'event FeedStored(address indexed player,uint8 indexed slot,uint8 indexed position,uint256 units,bool conserve)'],
     ['function setFeederPrice(', 'function setFeederPrice(uint256,uint64)'],
   ]) {
     const FarmBalance=abi.FarmBalance.map(f=>f.startsWith(method)?legacy:f)
-    assert.throws(()=>requireReleaseCatalog({abi:{...abi,FarmBalance},rows}),/RC3/)
+    assert.throws(()=>requireReleaseCatalog({abi:{...abi,FarmBalance},rows}),/RC4/)
   }
   for (const [key, methods] of Object.entries(abi))
     for (const missing of methods)
-      assert.throws(()=>requireReleaseCatalog({abi:{...abi,[key]:methods.filter(f=>f!==missing)},rows}),/RC3/)
-  assert.throws(()=>requireReleaseCatalog({abi,rows:rows.filter(r=>r.id!==7006)}),/RC3/)
+      assert.throws(()=>requireReleaseCatalog({abi:{...abi,[key]:methods.filter(f=>f!==missing)},rows}),/RC4/)
+  assert.throws(()=>requireReleaseCatalog({abi,rows:rows.filter(r=>r.id!==7006)}),/RC4/)
 })
 
 test('farm rules retain the Genesis record, validate all 27 defaults, pin revisions and preserve at least one habitat',()=>{

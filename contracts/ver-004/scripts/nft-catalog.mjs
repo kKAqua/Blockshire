@@ -41,7 +41,7 @@ const bytes = v => JSON.stringify(v,null,2)+'\n'
 
 const careBasis = 'Game ticks since entry or last meal, independent of climate and production boosts'
 const stages = ['hunger','production stop','critical','starvation']
-// Keep the original art and the earlier metadata immutable. RC3's offline
+// Keep the original art and the earlier metadata immutable. RC4's offline
 // snapshot reads the same defaults as the sandbox. The catalog integration
 // compares these attributes with independently queried contract values below.
 export function livestockSnapshot(doc,id,plan) {
@@ -53,12 +53,13 @@ export function livestockSnapshot(doc,id,plan) {
   const add=(trait_type,value)=>attributes.push({trait_type,value})
   for(const item of doc.attributes) {
     const key=item.trait_type
+    if(['Automatic feeding','Feeder capacity (meals)','Feeder capacity per pen (meals)','Feeder unlock per pen (SEED)'].includes(key)) continue
     if(key==='Care basis') {
       add(key,careBasis)
       add('Automatic feeding',automaticFeeding)
-      add('Feeder capacity (meals)',rule[4])
+      add('Feeder capacity per pen (meals)',rule[4])
       add('Feeder unlock per pen (SEED)',world.feederPrice[0])
-    } else if(!/ (?:hunger|starvation) \(ticks\)$/.test(key)) {
+    } else if(!/ (?:hunger|production stop|critical|starvation) \(ticks\)$/.test(key)) {
       attributes.push(item)
       const region=climates.find(n=>key===n+' duration (blocks)')
       if(region) {
@@ -211,7 +212,7 @@ export async function catalog(c,addresses,artDir,out) {
           add('Feed units',spec.amount)
           add('Care basis',careBasis)
           add('Automatic feeding',automaticFeeding)
-          add('Feeder capacity (meals)',care[4])
+          add('Feeder capacity per pen (meals)',care[4])
           add('Feeder unlock per pen (SEED)',await c.FarmBalance.feederPrice())
         }
         for (const [i,region] of climates.entries()) {

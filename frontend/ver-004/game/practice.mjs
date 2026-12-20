@@ -16,10 +16,38 @@ const names=['Watering can','Bucket','Hoe','Hammer','Sickle']
 const check=(ok,reason)=>{if(!ok)throw Error(reason)}
 const field=locked=>({locked,used:false,crop:0,percent:0,mature:false,dead:false,
   watered:false,boosted:false,damaged:false,lastWater:0,ready:0,units:0})
-const spot=()=>({occupied:false,dead:false,hungry:false,resolved:false,ready:0,lastFed:0,units:0,stage:0,meals:0})
+const spot=()=>({occupied:false,dead:false,hungry:false,resolved:false,ready:0,lastFed:0,units:0,stage:0})
 // Collection changes the next deadline, but only a meal changes lastFed.
 export const feedInterval=a=>a.ready?rules.hunger:rules.critical
-export const canStore=a=>a.occupied&&a.stage<(a.ready?1:3)
+export const canEat=a=>a.occupied&&!a.dead&&a.stage<(a.ready?1:3)
+// Use the same timeline to forecast meals and to settle elapsed time. Each pass
+// spends at least one of the pen's 48 meals, independent of time away.
+export function feedSchedule(pen,from,until=Number.MAX_SAFE_INTEGER){
+  const {animals}=pen
+  let {meals,cursor}=pen
+  const lastFed=animals.map(a=>a.lastFed),next=animals.map(()=>0)
+  const due=animals.map(a=>canEat(a)&&a.lastFed+feedInterval(a)>from?a.lastFed+feedInterval(a):Infinity)
+  while(meals){
+    const tick=Math.min(...due)
+    if(tick>until||!Number.isFinite(tick))break
+    const tied=[]
+    for(let n=0;n<animals.length;n++){
+      const j=(cursor+n)%animals.length
+      if(due[j]===tick)tied.push(j)
+    }
+    // Only a shortage rotates priority. No meal is owed for a missed deadline.
+    const served=Math.min(meals,tied.length)
+    if(served<tied.length)cursor=(tied[served-1]+1)%animals.length
+    for(let n=0;n<served;n++){
+      const j=tied[n]
+      if(!next[j])next[j]=tick
+      lastFed[j]=tick
+      due[j]+=feedInterval(animals[j])
+    }
+    meals-=served
+  }
+  return {meals,cursor,lastFed,next}
+}
 export function createPractice(){
   return {
     tick:0,seed:1000,rain:false,claimed:false,tools:[0,0,0,0,0],
@@ -27,22 +55,22 @@ export function createPractice(){
     can:0,bucket:0,wheat:0,eggs:0,chickens:0,stock:{wheat:0,eggs:0},
     plots:Array.from({length:9},(_,i)=>field(i!==0)),
     pens:Array.from({length:3},()=>({locked:true,feeder:false,species:'chicken',level:0,capacity:rules.capacity,
-      count:0,animals:Array.from({length:3},spot)}))
+      count:0,meals:0,cursor:0,animals:Array.from({length:3},spot)}))
   }
 }
 // A fresh, self-contained lesson. Its items never enter the practice farm.
 export function createShopExample(){
   return {seed:100,wheat:2,eggs:2,stock:{wheat:0,eggs:0}}
 }
-// Two identical chickens make it possible to compare protected and unprotected spots.
+// Three chickens start together so every half hour uses three shared meals.
 export function createFeederExample(){
   const s=createPractice()
   act(s,'claim')
   act(s,'unlockPen')
   act(s,'fillBucket')
   act(s,'trough')
-  s.wheat=14
-  for(let j=0;j<2;j++){
+  s.wheat=15
+  for(let j=0;j<3;j++){
     act(s,'buyChicken')
     act(s,'move')
     act(s,'feed',0,j)
@@ -66,15 +94,13 @@ function grow(s,p){
 }
 function tend(s,pen,from){
   if(pen.locked)return
+  const plan=feedSchedule(pen,from,s.tick)
+  pen.meals=plan.meals
+  pen.cursor=plan.cursor
   let drink=0,last=from
-  for(const a of pen.animals){
+  for(const [j,a] of pen.animals.entries()){
     if(!a.occupied||a.dead)continue
-    // A time jump settles only the food stocked for this spot, even with a
-    // pending egg. Automatic meals protect the animal and never start a cycle.
-    const interval=feedInterval(a)
-    const used=Math.min(a.meals,Math.floor((s.tick-a.lastFed)/interval))
-    a.meals-=used
-    a.lastFed+=used*interval
+    a.lastFed=plan.lastFed[j]
     const end=Math.min(s.tick,a.lastFed+rules.death)
     drink+=(end-from)*rules.thirst
     last=Math.max(last,end)
@@ -145,7 +171,7 @@ function buyProduce(s,egg){
   s[key]++
   return 'Bought one '+(egg?'egg':'wheat')+' for '+cost+' SEED.'
 }
-export function act(s,action,i=0,j=0,meals=1){
+export function act(s,action,i=0,j=action==='deposit'?1:0){
   check(Number.isInteger(i)&&Number.isInteger(j),'Select a valid spot.')
   switch(action){
     case 'rain':
@@ -236,23 +262,24 @@ export function act(s,action,i=0,j=0,meals=1){
     Object.assign(vacant,{occupied:true,lastFed:s.tick})
     return 'Chicken moved into pen '+(i+1)+'.'
   }
-  const a=pen.animals[j]
-  check(a?.occupied,'Choose an occupied spot.')
   if(action==='deposit'){
+    const meals=j
     check(pen.feeder,'Unlock the feeder first.')
-    check(canStore(a),a.dead?'Clear this spot first.':a.ready?'Finish this cycle first.':'Feed this chicken by hand first.')
-    check(Number.isInteger(meals)&&meals>0&&meals+a.meals<=rules.mealCapacity,'Check the number of meals.')
+    check(pen.animals.some(canEat),'Choose a pen with a chicken that can eat automatically.')
+    check(meals>0&&meals+pen.meals<=rules.mealCapacity,'Check the number of meals.')
     check(s.wheat>=meals,'You need more wheat.')
     s.wheat-=meals
-    a.meals+=meals
-    return 'Added '+meals+' wheat to spot '+(j+1)+'.'
+    pen.meals+=meals
+    return 'Added '+meals+' wheat to pen '+(i+1)+'.'
   }
   if(action==='withdraw'){
-    check(a.meals>0,'No stored wheat to withdraw.')
-    s.wheat+=a.meals
-    a.meals=0
+    check(pen.meals>0,'No stored wheat to withdraw.')
+    s.wheat+=pen.meals
+    pen.meals=0
     return 'Unused wheat returned to your bag.'
   }
+  const a=pen.animals[j]
+  check(a?.occupied,'Choose an occupied spot.')
   if(action==='remove'||action==='clear'){
     if(action==='remove'){
       check(!a.dead&&!a.ready,'Only idle, living chickens can return to the bag.')
@@ -261,10 +288,14 @@ export function act(s,action,i=0,j=0,meals=1){
       check(a.dead,'Only dead chickens require disposal.')
       pay(s,rules.clearFee)
     }
-    s.wheat+=a.meals
     pen.count--
     pen.animals[j]=spot()
-    return action==='remove'?'Chicken returned to your bag.':'Spot cleared.'
+    const result=action==='remove'?'Chicken returned to your bag.':'Spot cleared.'
+    if(pen.count)return result
+    const refund=pen.meals
+    s.wheat+=refund
+    pen.meals=pen.cursor=0
+    return result+(refund?' Returned '+refund+' unused wheat to your bag.':'')
   }
   check(!a.dead,'Clear this spot first.')
   if(action==='feed'){

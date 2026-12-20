@@ -1,6 +1,6 @@
-# Ver. 004 RC3 公开部署记录导入
+# Ver. 004 RC4 公开部署记录导入
 
-**仅在本版部署完成后使用。** 在 `contracts/ver-004/` 执行，使用 `ver-004-rc3` 对应的编译产物、ABI 和公开清单。分别保留 RC1、RC2 的文件和进度供原版核验。先安装锁定依赖并完成当前版本的 `npm run build`。部署页显示 18 项验收完成后，下载 `manifest.json` 和 `abi.json`。进度文件、钱包备份和带密钥的配置不能导入。
+**仅在本版部署完成后使用。** 在 `contracts/ver-004/` 执行，使用 `ver-004-rc4` 对应的编译产物、ABI 和公开清单。分别保留 RC1、RC2、RC3 的文件和进度供原版核验。先安装锁定依赖并完成当前版本的 `npm run build`。部署页显示 18 项验收完成后，下载 `manifest.json` 和 `abi.json`。进度文件、钱包备份和带密钥的配置不能导入。
 
 ```sh
 node --test scripts/import-deployment.test.mjs
@@ -11,11 +11,11 @@ node scripts/import-deployment.mjs ~/Downloads/manifest.json ~/Downloads/abi.jso
 
 核对本轮家园 `balanceRules()` 对应的 FarmBalance 实例，及 `BalanceFactory.implementation()` 对应的固定实现。实例使用 ERC-1167 代理字节码，两处的运行时代码摘要应分别核对。家园关联、报价、授权和游戏状态均以本轮实例为准。
 
-离线检查无法证明交易已上链。发布前用部署页的进度恢复功能核对原始交易和链上状态，确认部署钱包、Genesis 地址和本次实际部署一致。确认 FarmBalance 提供分阶段照料、自动喂食槽解锁及余粮查询接口，并核对 `feederState` 的四个返回值。无需重发交易。
+离线检查无法证明交易已上链。发布前用部署页的进度恢复功能核对原始交易和链上状态，确认部署钱包、Genesis 地址和本次实际部署一致。确认 FarmBalance 提供分阶段照料、自动喂食槽解锁及余粮查询接口，并核对 `feedStock` 的整栏余粮、版本和资格掩码，以及 `feederState` 的单只阶段、最近进食和下一餐三个返回值。无需重发交易。
 
 ```sh
 node scripts/import-deployment.mjs --write ~/Downloads/manifest.json ~/Downloads/abi.json
 node admin/build.mjs
 ```
 
-只向仓库根目录下的 `deployments/84532/ver-004-rc3/` 新增两个公开文件，内容相同则跳过。目标目录已有不同记录或不完整文件时会停止。保留 `current.json` 及所有历史部署目录。管理台构建会将部署记录和 ABI 绑定到本地输出的 Ver. 004 客户端，仍需单独测试并发布。
+只向仓库根目录下的 `deployments/84532/ver-004-rc4/` 新增两个公开文件，内容相同则跳过。目标目录已有不同记录或不完整文件时会停止。保留 `current.json` 及所有历史部署目录。管理台构建会将部署记录和 ABI 绑定到本地输出的 Ver. 004 客户端，仍需单独测试并发布。

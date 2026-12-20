@@ -19,8 +19,8 @@ import {
   flatten,
   tagNames,
 } from '../scripts/talents.mjs'
-import { automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle } from './world.mjs?v=v4rc3'
-import { productPrices, toolPrices, limits, cropWater } from '../scripts/economy-data.mjs?v=v4rc3'
+import { automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle } from './world.mjs?v=v4rc4'
+import { productPrices, toolPrices, limits, cropWater } from '../scripts/economy-data.mjs?v=v4rc4'
 // The same designs are shared across releases. Check the new care inputs and output widths too.
 export function requireReleaseCatalog(data) {
   const interfaces = new Map()
@@ -28,7 +28,7 @@ export function requireReleaseCatalog(data) {
     if(!interfaces.has(x.target)) interfaces.set(x.target,new Interface(data?.abi?.[x.target] || []))
     const abi=interfaces.get(x.target)
     if(![x.method,x.revision,x.getter].every(f=>abi.hasFunction(f)))
-      throw Error('合约数据缺少 '+x.target+' 新版调参接口，请重新加载 Ver. 004 RC3 管理台。')
+      throw Error('合约数据缺少 '+x.target+' 新版调参接口，请重新加载 Ver. 004 RC4 管理台。')
   }
   const wildlife = new Interface(data?.abi?.Wildlife || [])
   const farm = new Interface(data?.abi?.FarmBalance || [])
@@ -48,13 +48,14 @@ export function requireReleaseCatalog(data) {
       farm.getFunction('animalCare(uint8)')?.outputs.map(x=>x.type).join(',') !== 'uint32,uint32,uint32,uint32,uint16' ||
       !farm.hasFunction('setFeederPrice(uint32,uint64)') ||
       farm.getFunction('feederPrice()')?.outputs.map(x=>x.type).join(',') !== 'uint32' ||
-      farm.getFunction('feederState(address,uint8,uint8)')?.outputs.map(x=>x.type).join(',') !== 'uint8,uint256,uint16,uint256' ||
-      !farm.hasEvent('FeedStored(address,uint8,uint8,uint256)') ||
+      farm.getFunction('feedStock(address,uint8)')?.outputs.map(x=>x.type).join(',') !== 'uint16,uint256,uint8' ||
+      farm.getFunction('feederState(address,uint8,uint8)')?.outputs.map(x=>x.type).join(',') !== 'uint8,uint256,uint256' ||
+      !farm.hasFunction('withdrawFeed(uint8)') || !farm.hasEvent('FeedStored(address,uint8,uint256)') ||
       !farm.hasFunction('setCropRule(uint8,(uint32,uint16,uint16,uint8,uint8,uint8,uint8),uint8,uint64)') ||
       !farm.hasFunction('setBreedRule(uint8,(uint16,uint16,uint8,uint8,uint8,uint8,uint8,uint8),uint16,uint8,uint64)') ||
       !wildlife.hasFunction('disposalFee(uint8)') || !wildlife.hasFunction('clearDeadAnimalAt(uint8,uint8,uint256)') ||
       !data?.rows?.some(r => r.collection === 'Items' && Number(r.id) === 7006 && r.category === 'Sickle'))
-    throw Error('合约或素材数据与 Ver. 004 RC3 不匹配，请重新加载管理台。')
+    throw Error('合约或素材数据与 Ver. 004 RC4 不匹配，请重新加载管理台。')
 }
 export const groups = ['GenesisCharacters', 'Houses', 'Farms', 'Wildlife', 'Farm', 'Items']
 export const captions = ['角色', '房屋', '农场', '宠物', '生产物资', '道具']
@@ -861,10 +862,10 @@ export async function metadata(s, r, doc) {
       put('Base production (units)', s.breedUnits[index])
       put('Feed item ID', item.food + 4000)
       put('Feed units', item.amount)
-      doc.attributes = doc.attributes.filter(a => a.trait_type !== 'Feed interval (blocks)')
+      doc.attributes = doc.attributes.filter(a => !['Feed interval (blocks)','Feeder capacity (meals)'].includes(a.trait_type))
       put('Care basis', 'Game ticks since entry or last meal, independent of climate and production boosts')
       put('Automatic feeding', automaticFeeding)
-      put('Feeder capacity (meals)', s.world['animalCare-'+index][4])
+      put('Feeder capacity per pen (meals)', s.world['animalCare-'+index][4])
       put('Feeder unlock per pen (SEED)', s.world.feederPrice[0])
     }
     for (const n of climates) {

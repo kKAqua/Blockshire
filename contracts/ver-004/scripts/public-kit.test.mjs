@@ -11,7 +11,7 @@ import { catalog } from './rounds.mjs'
 import { kitData } from './browser-kit.mjs'
 import { publicCreations, previousTags, releaseTag, checkStoreRuntime, checkFeederRuntime, checkBalanceBinding, balanceProxyRuntime } from './deploy-core.mjs'
 
-test('public Ver. 004 RC3 release matches the CLI with exactly eight creation artifacts and no account',async t=>{
+test('public Ver. 004 RC4 release matches the CLI with exactly eight creation artifacts and no account',async t=>{
   const base=mkdtempSync(join(tmpdir(),'blockshire-check-'))
   const dest=join(base,'deploy')
   t.after(()=>rmSync(base,{recursive:true,force:true}))
@@ -29,8 +29,10 @@ test('public Ver. 004 RC3 release matches the CLI with exactly eight creation ar
   for(const row of animals) {
     const snapshot=JSON.parse(readFileSync(join(base,row.metadata)))
     const values=Object.fromEntries(snapshot.attributes.map(a=>[a.trait_type,a.value]))
-    assert.equal(values['Feeder capacity (meals)'],48)
+    assert.equal(values['Feeder capacity per pen (meals)'],48)
     assert.equal(values['Feeder unlock per pen (SEED)'],120)
+    assert.equal(values['Feeder capacity (meals)'],undefined)
+    assert.match(values['Automatic feeding'],/^Shared pen stock/)
     for(const region of ['Plains','Coast','Highlands']){
       const enabled=values[region+' duration (blocks)']!=='Unavailable'
       assert.deepEqual(['hunger','production stop','critical','starvation'].map(key=>values[region+' '+key+' (ticks)']),
@@ -51,11 +53,11 @@ test('public Ver. 004 RC3 release matches the CLI with exactly eight creation ar
   assert.ok(version.startsWith(release.buildSha256.slice(0,16)+'-'))
   assert.ok(page('page.mjs').includes('./wallet.mjs?v='+version))
   assert.ok(page('index.html').includes('style.css?v='+version))
-  assert.match(page('index.html'),/<h1>部署 Ver\. 004 RC3<\/h1>/)
-  assert.doesNotMatch(page('index.html')+page('page.mjs'),/ver-003|RC[1245]|\.\/rc\d+\/deploy|showPrevious|recover-links/)
+  assert.match(page('index.html'),/<h1>部署 Ver\. 004 RC4<\/h1>/)
+  assert.doesNotMatch(page('index.html')+page('page.mjs'),/ver-003|RC[1235]|\.\/rc\d+\/deploy|showPrevious|recover-links/)
   assert.ok(page('page.mjs').includes('/Blockshire/ver-004/deploy/'))
   assert.ok(page('page.mjs').includes("['BlockShire','ver-004','deploy',plan.chainId,plan.tag,account]"))
-  assert.equal(release.tag,'ver-004-rc3')
+  assert.equal(release.tag,'ver-004-rc4')
   assert.equal(data.abi.OfficialStore.some(e=>e.type==='event' && e.name==='ProduceBurned'),true)
   const kit=await decodeKit(release,data,read)
   const cli=kitData(releaseTag,'0x0000000000000000000000000000000000000001',data.plan,10)
@@ -78,8 +80,9 @@ test('public Ver. 004 RC3 release matches the CLI with exactly eight creation ar
   assert.throws(()=>checkBalanceBinding(factory,implementation,proxy,logic+'00'),/implementation code/)
   assert.throws(()=>checkFeederRuntime(store),/FarmBalance runtime/)
   assert.equal(data.abi.FarmBalance.find(e=>e.name==='animalCare').outputs.length,5)
-  assert.deepEqual(data.abi.FarmBalance.find(e=>e.name==='feederState').outputs.map(o=>o.type),['uint8','uint256','uint16','uint256'])
-  assert.deepEqual(data.abi.FarmBalance.find(e=>e.name==='FeedStored').inputs.map(o=>o.type),['address','uint8','uint8','uint256'])
+  assert.deepEqual(data.abi.FarmBalance.find(e=>e.name==='feederState').outputs.map(o=>o.type),['uint8','uint256','uint256'])
+  assert.deepEqual(data.abi.FarmBalance.find(e=>e.name==='feedStock').outputs.map(o=>o.type),['uint16','uint256','uint8'])
+  assert.deepEqual(data.abi.FarmBalance.find(e=>e.name==='FeedStored').inputs.map(o=>o.type),['address','uint8','uint256'])
   assert.throws(()=>checkStoreRuntime(compiled.Marketplace.deployedBytecode.object),/OfficialStore runtime/)
   assert.throws(()=>checkStoreRuntime(store.replaceAll('5d6db412','00000000')),/OfficialStore runtime/)
   for(const [key,obj] of Object.entries(kit.artifacts)){
@@ -89,9 +92,9 @@ test('public Ver. 004 RC3 release matches the CLI with exactly eight creation ar
       ['bytecode','compiler','contractName','evmVersion','optimizer','sourceKeccak256','sourceName','viaIR'])
   }
   await assert.rejects(decodeKit(release,data,name=>read(name)+' '))
-  for (const tag of [...previousTags,'ver-004-rc4','qa-002']){
+  for (const tag of [...previousTags,'ver-004-rc5','qa-002']){
     await assert.rejects(decodeKit({...release,tag},data,read))
-    assert.throws(()=>checkPrior({...kit.plan,tag},kit.plan,kit),/Ver\. 004 RC3/)
+    assert.throws(()=>checkPrior({...kit.plan,tag},kit.plan,kit),/Ver\. 004 RC4/)
   }
   const abi={...data.abi,OfficialStore:data.abi.OfficialStore.filter(e=>e.name!=='burnProduce')}
   const abiSha256=createHash('sha256').update(JSON.stringify(abi,null,2)+'\n').digest('hex')

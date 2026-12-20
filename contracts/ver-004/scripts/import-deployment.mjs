@@ -1,4 +1,4 @@
-// Offline import of the public Ver. 004 RC3 wallet kit's completed manifest. Never sign or use RPC.
+// Offline import of the public Ver. 004 RC4 wallet kit's completed manifest. Never sign or use RPC.
 import {lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs'
 import {join, resolve} from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
@@ -12,8 +12,8 @@ import {directory, json} from './rounds.mjs'
 
 // Pin the release deployed by the browser. Local recompilation alone cannot identify a release.
 const release = {
-  buildSha256:'db0b41ac00a3017b38ed5ee4d21014c664b9cfbae9120dcccc2899db25963f10',
-  abiSha256:'0849cd6a455875fd50c015dfd3f8920eff0ebacebaeb2ea83688d56076cb76b0',
+  buildSha256:'287a3a5effdec10a75f27132821375340c430f7e2b626cce836256460bf4de77',
+  abiSha256:'4af73d88d874ec0ede96625c58cfb37b55947a307ffe4c9cf38db17b302f466d',
   dashboard:'0x4a22ad0ab2d65a053433bb0ebd0abff9c9efd93470af771a4347d1df8d0c2a7c',
   original:'0x8abd16a953f5bd9879263f32f28aa21ab9028b3e103478f89aa20815fcdf24a6',
 }
@@ -44,7 +44,7 @@ function receiptDetails(m,rows) {
 }
 export function checkDownload(m,abi,reviewed) {
   const clean=publicRound(m)
-  check(m.profile==='sepolia' && releaseTag==='ver-004-rc3' && m.addresses.Wrapper===wrapper,'Expected Ver. 004 RC3 Base Sepolia wrapper')
+  check(m.profile==='sepolia' && releaseTag==='ver-004-rc4' && m.addresses.Wrapper===wrapper,'Expected Ver. 004 RC4 Base Sepolia wrapper')
   publicAddress(m.deployer)
   for(const value of Object.values(clean.addresses)) publicAddress(value)
   check(!Object.values(clean.addresses).includes(m.deployer) && nonzero(m.roundId) &&
@@ -65,8 +65,8 @@ export function checkDownload(m,abi,reviewed) {
   validatePlan(clean.genesis,dashboard)
   const {abiText,plan:{bytecode,...plan}}=kitData(releaseTag,m.deployer,clean.genesis,10)
   check(plan.buildSha256===release.buildSha256 && plan.abiSha256===release.abiSha256 &&
-    (preset==='custom' || plan.genesisDigest===release[preset]),'Local build differs from published Ver. 004 RC3 kit')
-  check(abi===undefined || Buffer.from(abi).equals(Buffer.from(abiText)),'ABI differs from Ver. 004 RC3 kit')
+    (preset==='custom' || plan.genesisDigest===release[preset]),'Local build differs from published Ver. 004 RC4 kit')
+  check(abi===undefined || Buffer.from(abi).equals(Buffer.from(abiText)),'ABI differs from Ver. 004 RC4 kit')
   // Never copy a caller-supplied object into the publication directory.
   const manifest={...plan,created:m.created,roundId:clean.roundId,addresses:clean.addresses,receipts,
     budgetWei:m.budgetWei,maxFeeWei:clean.maxFeeWei,codeHashes:clean.codeHashes}

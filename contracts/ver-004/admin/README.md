@@ -1,24 +1,28 @@
-# Ver. 004 RC3 · 管理台
+# Ver. 004 RC4 · 管理台
 
 [中文白皮书](../../../docs/ver-004/README.md#store) · [部署与恢复](../ROUNDS.md) · [公开记录导入](../scripts/IMPORT.md) · [English](#english)
 
-[管理台](https://kkaqua.github.io/Blockshire/ver-004/#nfts)默认使用沙盒。**RC3 尚未部署，沙盒演练只修改本地数据。** [Genesis 预设](../config/genesis.dashboard.json)与[原始示例](../config/genesis.example.json)可用于核对初始配置。真实操作需先连接对应部署并核对网络、合约地址和权限。
+[管理台](https://kkaqua.github.io/Blockshire/ver-004/#nfts)默认使用沙盒。**RC4 尚未部署，沙盒演练只修改本地数据。** [Genesis 预设](../config/genesis.dashboard.json)与[原始示例](../config/genesis.example.json)可用于核对初始配置。真实操作需先连接对应部署并核对网络、合约地址和权限。
 
 农牧参数、自动喂食槽状态及预存食物归属于本轮家园的 `balanceRules()` 实例。与 `BalanceFactory.implementation()` 核对实现后，使用实例地址读取规则、提交交易并检查事件。
 
 ## 动物照料与喂食槽报价
 
-在「NFT 管理」选中动物或对应畜产品，进入「关联规则」查看[品种照料参数](../../../docs/ver-004/README.md#care)。家园所有者可以按品种调整四个时间点及每只动物的储粮餐数。也可在[全局参数](https://kkaqua.github.io/Blockshire/ver-004/#world)的「时间与水源 → 自动喂食槽解锁」调整所有牧栏共用的解锁报价。
+在「NFT 管理」选中动物或对应畜产品，进入「关联规则」查看[品种照料参数](../../../docs/ver-004/README.md#care)。家园所有者可以按品种调整四个时间点及每栏的共享储粮上限。也可在[全局参数](https://kkaqua.github.io/Blockshire/ver-004/#world)的「时间与水源 → 自动喂食槽解锁」调整所有牧栏共用的解锁报价。
 
-| 参数 | RC3 初始值 | 修改后何时生效 |
+| 参数 | RC4 初始值 | 修改后何时生效 |
 | --- | --- | --- |
 | 饥饿、停产、濒死、饿死 | 9,000、18,000、432,000、1,296,000 游戏刻 | 空栏首次入栏时锁定，原栏清空后才采用新值 |
-| 储粮上限 | 每只 48 餐，可设 1–144 餐 | 与照料时限一起锁定，同栏各位置单独存粮 |
+| 储粮上限 | 每栏共 48 餐，可设 1–144 餐 | 与照料时限一起锁定，栏内最多 3 只动物共用同一个喂食槽 |
 | 自动喂食槽价格 | 每栏 120 整 SEED，可设 1–65,535 | 未解锁的牧栏使用新报价。已解锁的牧栏无须补差价 |
 
 四个时间点严格递增，首个必须晚于该品种所有可用地形的最长生产周期，最后一个最多 31,536,000 刻。改变生产周期或地形系数时一并检查饥饿时间。10× 时每秒 5 刻，初始时限对应约 30 分钟、1 小时、24 小时和 72 小时。调速会改变实际等待时间。预览时确认单位、角色、地址和当前版本号。
 
-**自动喂食只需存粮。** 已启动生产且尚未收取时，玩家需在饥饿前存粮，之后每到饥饿门槛就消耗一餐。收取时结算已吃掉的食物。动物空闲时可在濒死前存粮，到濒死门槛才消耗一餐。收取不会重置进食时间。喂食槽不会启动下一轮生产、收取产物或补水。天气仍会影响动物。
+**按栏存粮，逐只计时。** 每只动物从入栏或最近一次进食起算。本轮产物收取前，到饥饿门槛吃一餐。空闲时，到濒死门槛才吃一餐。收取产物不会重置进食时间。48 餐可供 3 只同时进食 16 次。按初始设置，若 3 只同时开始生产且一直未收取，约 8 小时用完。若 3 只同时入栏后一直空闲，约 16 天用完。实际耗粮随各自的进食时间和生产状态变化。
+
+先到进食时间的动物先吃。同一刻余粮不足时，首次从位置 1 开始，跳过无需进食的位置。下次遇到同刻缺粮时，从上次最后吃到的下一位开始。补粮不追补漏餐。生产中的动物已饥饿，先收取产物。空闲的动物已濒死，需手动喂食。喂食槽不启动生产、不代收产物、不补水，天气风险仍在。
+
+单只离栏后余粮仍留在栏内，清空整栏时自动退还。玩家也可主动取回整栏余粮。调用 `feedStock` 查看剩余餐数、版本和可自动进食的位置掩码，最低三位依次对应位置 1–3。`feederState` 显示单只动物的阶段、上次进食和下次进食时间。
 
 `FarmBalance.setAnimalCare` 与 `setFeederPrice` 均校验 `balanceRevision`。交易确认后核对最新 `animalCare` 和 `feederPrice`。已入住牧栏请读 `penFeeding`，避免把新参数当成已有牧栏的期限。自动槽内的粮食由玩家单独管理，官方库存销毁操作不能动用这些食物。
 
@@ -40,8 +44,12 @@
 
 ## English
 
-The [NFT dashboard](https://kkaqua.github.io/Blockshire/ver-004/#nfts) starts in a local sandbox. RC3 is pending deployment. With a verified deployment selected, open a crop or animal product and choose inventory management. A successful buyback adds exactly the purchased quantity to inventory and listings. Direct transfers and minted stock need separate listing.
+The [NFT dashboard](https://kkaqua.github.io/Blockshire/ver-004/#nfts) starts in a local sandbox. RC4 is pending deployment. With a verified deployment selected, open a crop or animal product and choose inventory management. A successful buyback adds exactly the purchased quantity to inventory and listings. Direct transfers and minted stock need separate listing.
 
-The Homestead owner can tune hunger, production stop, critical health, starvation and reserve meals per breed. Use ascending game ticks, starting later than the longest enabled local production cycle. The initial values are 9,000, 18,000, 432,000 and 1,296,000 ticks with 48 meals per animal. Check the locked terms of each occupied pen via `penFeeding`. Players simply store food. During production and until collection, a meal is consumed at the hunger threshold. Once idle, the next meal is due at the critical threshold measured from the last meal. Players must stock food before the applicable threshold. Collection settles the meals already eaten and leaves the feeding clock unchanged. The feeder cannot start production, collect produce or refill water. The global feeder price starts at 120 whole SEED per pen. A later quote applies only to future unlocks. A player's stored food is outside official stock.
+The Homestead owner can tune hunger, production stop, critical health, starvation and reserve meals per breed. Use ascending game ticks, starting later than the longest enabled local production cycle. The initial values are 9,000, 18,000, 432,000 and 1,296,000 ticks with 48 shared meals per pen. Check the locked terms of each occupied pen via `penFeeding`. Up to three animals share a feeder. Each has a separate clock that starts on entry or at its last meal. Feed is due at hunger during production and until collection, or at critical health when idle. Collecting does not restart the clock.
+
+Animals eat in order of their scheduled meal times. If meals are due together and there is too little food, priority starts at spot 1. At the next shortage with a tie, start after the last animal that ate. Restocking cannot make up missed meals. Collect a hungry animal’s pending produce first. Feed a critically hungry idle animal by hand. The remaining animals keep the shared stock when one leaves. A player can withdraw the remaining stock, and the contract automatically returns any leftovers when the pen is emptied.
+
+The feeder cannot start production, collect produce or refill water. The global feeder price starts at 120 whole SEED per pen. A later quote applies only to future unlocks. A player's stored food is outside official stock.
 
 Set the listed total to zero to take stock off sale. Disable buybacks first if new purchases should also stop. Only the Homestead owner can call `burnProduce` to permanently destroy produce held by the official store. Check both current quantities before signing. A change to either value invalidates the request. Unlisted units are consumed first. The new listing is capped at the remaining inventory. The burn leaves player balances and SEED untouched. Read stock again after confirmation.

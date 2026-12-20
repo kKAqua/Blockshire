@@ -33,8 +33,23 @@ abstract contract FeederFixture is WorkshopFixture {
         wild.stableAnimalAt(0, pos, breed);
     }
 
-    function _supply(uint8 pos, uint256 last, uint256 quantity, uint256 ready) internal {
-        items.safeTransferFrom(ALICE, address(rules), 4000, quantity, abi.encode(uint8(0), pos, last, uint8(1), ready));
+    function _quote(uint8 portion) internal view returns (bytes memory) {
+        (uint16 meals, uint256 revision,) = rules.feedStock(ALICE, 0);
+        return abi.encode(uint8(0), revision, meals, portion);
+    }
+
+    function _supply(uint256 units) internal {
+        items.safeTransferFrom(ALICE, address(rules), 4000, units, _quote(1));
+    }
+
+    function _rejectQuote(uint256 units, bytes memory data) internal {
+        vm.expectRevert();
+        items.safeTransferFrom(ALICE, address(rules), 4000, units, data);
+    }
+
+    function _mask(uint8 expected) internal view {
+        (,,uint8 eligible) = rules.feedStock(ALICE, 0);
+        assert(eligible == expected);
     }
 
     function _ready(uint8 pos) internal view returns (uint256 ready) {
@@ -52,12 +67,13 @@ abstract contract FeederFixture is WorkshopFixture {
     }
 
     function _check(uint8 pos, uint8 stage, uint256 last, uint256 stock) internal view {
-        (uint8 actual, uint256 fed, uint16 meals,) = rules.feederState(ALICE, 0, pos);
+        (uint8 actual, uint256 fed,) = rules.feederState(ALICE, 0, pos);
+        (uint16 meals,,) = rules.feedStock(ALICE, 0);
         assert(actual == stage && fed == last && meals == stock);
     }
 
     function _checkNext(uint8 pos, uint256 due) internal view {
-        (,,, uint256 next) = rules.feederState(ALICE, 0, pos);
+        (,, uint256 next) = rules.feederState(ALICE, 0, pos);
         assert(next == due);
     }
 
@@ -154,7 +170,7 @@ contract FeederUnlockTest is FeederFixture {
         rules.setAnimalCare(0, 1000, 1100, 1200, 1300, 1, 0);
         vm.startPrank(ALICE);
         _place(1, 0);
-        _supply(1, start, 2, 0);
+        _supply(2);
         (uint32 h, uint32 s, uint32 c, uint32 d, uint16 cap) = rules.penFeeding(ALICE, 0);
         assert(h == HUNGRY && s == STOP && c == CRITICAL && d == DEATH && cap == 48);
         _advance(1300);
@@ -165,9 +181,8 @@ contract FeederUnlockTest is FeederFixture {
         wild.stableAnimalAt(0, 1, 0);
         (h, s, c, d, cap) = rules.penFeeding(ALICE, 0);
         assert(h == 1000 && s == 1100 && c == 1200 && d == 1300 && cap == 1);
-        vm.expectRevert();
-        _supply(1, start + 1300, 2, 0);
-        _supply(1, start + 1300, 1, 0);
+        _rejectQuote(2, _quote(1));
+        _supply(1);
         _advance(1000);
         _check(1, 1, start + 1300, 1);
         _advance(200);
@@ -183,26 +198,22 @@ contract FeederDepositTest is FeederFixture {
         vm.startPrank(ALICE);
         _place(0, 0);
         uint256 start = home.gameTick();
-        vm.expectRevert();
-        _supply(0, start, 1, 0);
+        _rejectQuote(1, _quote(1));
         _unlock();
-        vm.expectRevert();
-        _supply(1, start, 1, 0); // Empty position.
-        vm.expectRevert();
-        _supply(0, start + 1, 1, 0);
-        vm.expectRevert();
-        _supply(0, start, 49, 0);
-        vm.expectRevert();
-        _supply(0, start, 0, 0);
-        bytes memory data = abi.encode(uint8(0), uint8(0), start, uint8(1), uint256(0));
+        _rejectQuote(1, _quote(2)); // Correct crop but incorrect units per meal.
+        _rejectQuote(1, abi.encode(0, 0, start, 1, 0)); // Obsolete per-position encoding.
+        _rejectQuote(49, _quote(1));
+        _rejectQuote(0, _quote(1));
+        bytes memory data = _quote(1);
         vm.expectRevert();
         items.safeTransferFrom(ALICE, address(rules), 4001, 1, data);
         vm.expectRevert();
         items.safeTransferFrom(ALICE, address(rules), 4000, 1, "");
         vm.expectRevert();
         tools.safeTransferFrom(ALICE, address(rules), 7002, 1, data);
-        vm.expectRevert();
-        items.safeTransferFrom(ALICE, address(rules), 4000, 2, abi.encode(0, 0, start, 2, uint256(0)));
+        (uint16 meals, uint256 revision,) = rules.feedStock(ALICE, 0);
+        _rejectQuote(1, abi.encode(0, revision, meals + 1, 1));
+        _rejectQuote(1, abi.encode(0, revision + 1, meals, 1));
         uint256[] memory ids = new uint256[](2);
         uint256[] memory amounts = new uint256[](2);
         ids[0] = 4000;
@@ -219,23 +230,22 @@ contract FeederDepositTest is FeederFixture {
         vm.stopPrank();
         assert(items.balanceOf(ALICE, 4000) == 52 && items.balanceOf(address(rules), 4000) == 0);
         vm.startPrank(ALICE);
-        _supply(0, start, 46, 0);
-        _supply(0, start, 2, 0);
-        vm.expectRevert();
-        _supply(0, start, 1, 0);
+        _supply(46);
+        _supply(2);
+        _rejectQuote(1, _quote(1));
+        data = _quote(1);
         _advance(CRITICAL);
-        vm.expectRevert();
-        _supply(0, start, 1, 0); // The first automatic meal invalidated this quote.
-        _supply(0, start + CRITICAL, 1, 0);
+        _rejectQuote(1, data); // The first automatic meal invalidated this quote.
+        _supply(1);
         _check(0, 0, start + CRITICAL, 48);
         assert(items.balanceOf(ALICE, 4000) == 3);
         vm.stopPrank();
         vm.startPrank(BOB);
         vm.expectRevert();
-        rules.withdrawFeed(0, 0);
+        rules.withdrawFeed(0);
         vm.stopPrank();
         vm.startPrank(ALICE);
-        rules.withdrawFeed(0, 0);
+        rules.withdrawFeed(0);
         assert(items.balanceOf(address(rules), 4000) == 0 && items.balanceOf(ALICE, 4000) == 51);
         assert(items.issued(4000) == 52);
         vm.stopPrank();
@@ -249,9 +259,8 @@ contract FeederPortionTest is FeederFixture {
         _unlock();
         _place(2, 2); // Sheep eat two wheat per meal.
         uint256 start = home.gameTick();
-        bytes memory data = abi.encode(uint8(0), uint8(2), start, uint8(2), uint256(0));
-        vm.expectRevert();
-        _supply(2, start, 2, 0);
+        bytes memory data = _quote(2);
+        _rejectQuote(2, _quote(1));
         vm.expectRevert();
         items.safeTransferFrom(ALICE, address(rules), 4000, 3, data);
         items.safeTransferFrom(ALICE, address(rules), 4000, 8, data);
@@ -263,33 +272,172 @@ contract FeederPortionTest is FeederFixture {
         vm.stopPrank();
     }
 
-    function testOneUnlockServesThreeSpotsWithoutSharedMealsOrFreeProduction() public {
-        uint256 start = _begin(12);
+    function testOneUnlockServesThreeSpotsSharingOneLimitAndNoFreeProduction() public {
+        uint256 start = _begin(52);
         _place(1, 0);
         _place(2, 0);
-        _supply(0, start, 1, 0);
-        _supply(1, start, 4, 0);
-        _supply(2, start, 2, 0);
+        _mask(7);
+        _supply(20);
+        _supply(28);
+        _rejectQuote(1, _quote(1));
         _advance(CRITICAL + STOP);
-        _check(0, 2, start + CRITICAL, 0);
-        _check(1, 2, start + CRITICAL, 3);
-        _check(2, 2, start + CRITICAL, 1);
-        _checkNext(0, 0);
-        _checkNext(1, start + 2 * CRITICAL);
-        _checkNext(2, start + 2 * CRITICAL);
         for (uint8 i; i < 3; ++i) {
-            (,,uint256 ready) = wild.animalAt(ALICE, 0, i);
-            assert(ready == 0);
+            _check(i, 2, start + CRITICAL, 45);
+            _checkNext(i, start + 2 * CRITICAL);
+            assert(_ready(i) == 0);
             vm.expectRevert();
             wild.collectAt(0, i);
         }
-        rules.withdrawFeed(0, 1);
-        _check(2, 2, start + CRITICAL, 1);
         wild.removeAnimalAt(0, 2);
         wild.removeAnimalAt(0, 1);
+        _check(0, 2, start + CRITICAL, 45);
+        assert(items.balanceOf(ALICE, 4000) == 4 && items.balanceOf(address(rules), 4000) == 45);
         wild.removeAnimalAt(0, 0);
-        assert(items.balanceOf(ALICE, 4000) == 9 && items.balanceOf(address(rules), 4000) == 0);
+        _mask(0);
+        _rejectQuote(1, _quote(1));
+        assert(items.balanceOf(ALICE, 4000) == 49 && items.balanceOf(address(rules), 4000) == 0);
         assert(items.balanceOf(ALICE, 6000) == 0 && items.balanceOf(ALICE, 5000) == 3);
+        vm.stopPrank();
+    }
+}
+
+contract FeederSharingTest is FeederFixture {
+    function testEarlierDeadlineWinsAndARefillNeverPaysForAMissedMeal() public {
+        uint256 start = _begin(12);
+        _advance(10);
+        _place(2, 0);
+        wild.feedAnimalAt(0, 2);
+        _advance(10);
+        _place(1, 0);
+        wild.feedAnimalAt(0, 1);
+        _supply(3);
+        // First, second, third due meals go to positions 2, 1, 2. None remains for the idle bird.
+        _checkNext(0, 0);
+        _checkNext(2, start + HUNGRY + 10);
+        _checkNext(1, start + HUNGRY + 20);
+        _advance(2 * HUNGRY);
+        _check(1, 1, start + HUNGRY + 20, 0);
+        _check(2, 0, start + 2 * HUNGRY + 10, 0);
+        _mask(5);
+        _supply(3);
+        _checkNext(1, 0);
+        _checkNext(2, start + 3 * HUNGRY + 10);
+        _advance(HUNGRY);
+        _check(0, 2, start, 2);
+        _check(1, 2, start + HUNGRY + 20, 2);
+        _check(2, 0, start + 3 * HUNGRY + 10, 2);
+        _output(1, 0);
+        _output(2, 1);
+        wild.collectAt(0, 1);
+        _mask(7);
+        rules.withdrawFeed(0);
+        assert(items.balanceOf(ALICE, 4000) == 6 && items.balanceOf(address(rules), 4000) == 0);
+        vm.stopPrank();
+    }
+
+    function _restartAll() private {
+        for (uint8 i; i < 3; ++i) {
+            wild.collectAt(0, i);
+            wild.feedAnimalAt(0, i);
+        }
+    }
+
+    function testShortageRotatesAfterLastServedAndAFullMealDoesNotResetPriority() public {
+        uint256 start = _begin(24);
+        _place(1, 0);
+        _place(2, 0);
+        for (uint8 i; i < 3; ++i) wild.feedAnimalAt(0, i);
+        _supply(2);
+        _checkNext(0, start + HUNGRY);
+        _checkNext(1, start + HUNGRY);
+        _checkNext(2, 0);
+        _advance(HUNGRY);
+        _mask(3);
+        _check(2, 1, start, 0);
+        _restartAll();
+        _supply(4);
+        _advance(HUNGRY);
+        _checkNext(0, 0);
+        _checkNext(1, 0);
+        _checkNext(2, start + 3 * HUNGRY);
+        _advance(HUNGRY);
+        _mask(4);
+        _check(2, 0, start + 3 * HUNGRY, 0);
+        _restartAll();
+        _supply(1);
+        _advance(HUNGRY);
+        _mask(1);
+        _check(0, 0, start + 4 * HUNGRY, 0);
+        _check(1, 1, start + 3 * HUNGRY, 0);
+        _check(2, 1, start + 3 * HUNGRY, 0);
+        assert(items.balanceOf(ALICE, 4000) == 8);
+        vm.stopPrank();
+    }
+
+    function testMissedIdleDeadlineNeedsManualFeedingEvenWithOtherHealthyOccupants() public {
+        uint256 start = _begin(10);
+        _advance(1);
+        _place(2, 0);
+        _advance(CRITICAL - 1);
+        _mask(4);
+        _supply(3);
+        _checkNext(0, 0);
+        _checkNext(2, start + CRITICAL + 1);
+        _advance(1);
+        _check(0, 3, start, 2);
+        _check(2, 0, start + CRITICAL + 1, 2);
+        station.drawWater(7003);
+        station.fillTrough(0);
+        wild.feedAnimalAt(0, 0);
+        _mask(5);
+        _checkNext(0, start + CRITICAL + 1 + HUNGRY);
+        _checkNext(2, 0);
+        _advance(HUNGRY);
+        _check(0, 0, start + CRITICAL + 1 + HUNGRY, 1);
+        vm.stopPrank();
+    }
+}
+
+contract FeederScheduleTest is FeederFixture {
+    // Reference schedule for two active chickens and one idle chicken. A shortage is the
+    // final event in an uninterrupted projection. Ties can therefore start at position 0.
+    function testFuzzSharedStockMatchesChronologicalMeals(uint8 raw, uint32 span) public {
+        home.balanceRules().setAnimalCare(0, 400, 500, 600, 700, 144, 0);
+        uint256 count = uint256(raw) % 144 + 1;
+        uint256 start = _begin(count + 2);
+        _place(1, 0);
+        _place(2, 0);
+        wild.feedAnimalAt(0, 1);
+        wild.feedAnimalAt(0, 2);
+        _supply(count);
+        uint256 elapsed = uint256(span) % (count * 160 + 1200);
+        _advance(elapsed);
+        uint256[3] memory due = [uint256(600), 400, 400];
+        uint256[3] memory last;
+        uint256[3] memory next;
+        uint256 remaining = count;
+        for (uint256 n; n < count; ++n) {
+            uint8 pos = due[0] <= due[1] ? 0 : 1;
+            if (due[2] < due[pos]) pos = 2;
+            if (due[pos] <= elapsed) {
+                last[pos] = due[pos];
+                --remaining;
+            } else if (next[pos] == 0) next[pos] = start + due[pos];
+            due[pos] += pos == 0 ? 600 : 400;
+        }
+        uint8 mask;
+        for (uint8 i; i < 3; ++i) {
+            uint256 age = elapsed - last[i];
+            uint8 stage = age < 400 ? 0 : age < 500 ? 1 : age < 600 ? 2 : age < 700 ? 3 : 4;
+            _check(i, stage, start + last[i], remaining);
+            _checkNext(i, next[i]);
+            if (age < (i == 0 ? 600 : 400)) mask |= uint8(1 << i);
+        }
+        _mask(mask);
+        if (remaining != 0) {
+            rules.withdrawFeed(0);
+            assert(items.balanceOf(ALICE, 4000) == remaining && items.balanceOf(address(rules), 4000) == 0);
+        }
         vm.stopPrank();
     }
 }
@@ -301,15 +449,14 @@ contract FeederCareTest is FeederFixture {
         _check(0, 0, start, 0);
         _advance(1);
         _check(0, 1, start, 0);
-        _supply(0, start, 1, 0);
+        _supply(1);
         _check(0, 1, start, 1);
-        rules.withdrawFeed(0, 0);
+        rules.withdrawFeed(0);
         _advance(STOP - HUNGRY);
         _check(0, 2, start, 0);
         _advance(CRITICAL - STOP);
         _check(0, 3, start, 0);
-        vm.expectRevert();
-        _supply(0, start, 1, 0);
+        _rejectQuote(1, _quote(1));
         _advance(DEATH - CRITICAL - 1);
         _check(0, 3, start, 0);
         // The feeder does not replace a bucket, even in an emergency.
@@ -324,8 +471,7 @@ contract FeederCareTest is FeederFixture {
         assert(items.balanceOf(ALICE, 4000) == 3);
         _advance(DEATH - 1);
         _check(0, 4, start + DEATH - 1, 0);
-        vm.expectRevert();
-        _supply(0, start + DEATH - 1, 1, start + DEATH - 1 + 240);
+        _rejectQuote(1, _quote(1));
         assert(items.balanceOf(ALICE, 4000) == 3);
         vm.stopPrank();
     }
@@ -333,7 +479,7 @@ contract FeederCareTest is FeederFixture {
     function testStoredFoodProtectsExactlyOneCycleAndManualFeedingResetsDeadline() public {
         uint256 start = _begin(8);
         wild.feedAnimalAt(0, 0);
-        _supply(0, start, 5, _ready(0));
+        _supply(5);
         _advance(3 * HUNGRY + 100);
         _check(0, 0, start + 3 * HUNGRY, 2);
         _output(0, 1);
@@ -360,27 +506,48 @@ contract FeederCareTest is FeederFixture {
 }
 
 contract FeederTransitionTest is FeederFixture {
-    function testRejectStaleReadyTickAtBothTransitionsEvenIfLastMealDidNotChange() public {
+    function testQuoteExpiresOnRosterOrStockChangeEvenWithSameMealCount() public {
+        _begin(5);
+        bytes memory quote = _quote(1);
+        _place(1, 0);
+        _rejectQuote(1, quote);
+        quote = _quote(1);
+        wild.removeAnimalAt(0, 1);
+        _rejectQuote(1, quote);
+        quote = _quote(1);
+        _supply(1);
+        rules.withdrawFeed(0);
+        _rejectQuote(1, quote);
+        _supply(2);
+        quote = _quote(1);
+        rules.withdrawFeed(0);
+        _supply(2);
+        _rejectQuote(1, quote);
+        assert(items.balanceOf(ALICE, 4000) == 3);
+        vm.stopPrank();
+    }
+
+    function testRejectStaleRevisionAtBothTransitionsEvenIfLastMealDidNotChange() public {
         uint256 start = _begin(7);
-        _supply(0, start, 1, 0);
+        _supply(1);
         _checkNext(0, start + CRITICAL);
+        bytes memory quote = _quote(1);
         wild.feedAnimalAt(0, 0);
         uint256 ready = _ready(0);
         _checkNext(0, start + HUNGRY);
-        vm.expectRevert();
-        _supply(0, start, 1, 0);
-        _supply(0, start, 1, ready);
+        _rejectQuote(1, quote);
+        _supply(1);
         _advance(ready - start);
+        quote = _quote(1);
         wild.collectAt(0, 0);
-        vm.expectRevert();
-        _supply(0, start, 1, ready);
-        _supply(0, start, 1, 0);
+        _rejectQuote(1, quote);
+        _supply(1);
         _checkNext(0, start + CRITICAL);
         _advance(CRITICAL - (ready - start) - 1);
         _check(0, 2, start, 3);
         _advance(1);
         _check(0, 0, start + CRITICAL, 2);
-        rules.withdrawFeed(0, 0);
+        rules.withdrawFeed(0);
         assert(items.balanceOf(ALICE, 4000) == 5 && items.balanceOf(ALICE, 6000) == 1);
         vm.stopPrank();
     }
@@ -388,7 +555,7 @@ contract FeederTransitionTest is FeederFixture {
     function testCollectOnMealDeadlineSettlesOnceThenIdleSpendsNothingUntilCritical() public {
         uint256 start = _begin(9);
         wild.feedAnimalAt(0, 0);
-        _supply(0, start, 6, _ready(0));
+        _supply(6);
         _advance(2 * HUNGRY);
         wild.collectAt(0, 0);
         uint256 fed = start + 2 * HUNGRY;
@@ -399,7 +566,7 @@ contract FeederTransitionTest is FeederFixture {
         _check(0, 2, fed, 4);
         _advance(1);
         _check(0, 0, fed + CRITICAL, 3);
-        rules.withdrawFeed(0, 0);
+        rules.withdrawFeed(0);
         _check(0, 0, fed + CRITICAL, 0);
         _checkNext(0, 0);
         assert(items.balanceOf(ALICE, 4000) == 5 && items.balanceOf(address(rules), 4000) == 0);
@@ -410,21 +577,19 @@ contract FeederTransitionTest is FeederFixture {
     function testDepositCannotReviveExpiredOutputEvenAfterWithdrawalAndCollection() public {
         uint256 start = _begin(8);
         wild.feedAnimalAt(0, 0);
-        uint256 ready = _ready(0);
         _advance(HUNGRY);
-        vm.expectRevert();
-        _supply(0, start, 1, ready);
+        _mask(0);
+        _rejectQuote(1, _quote(1));
         _advance(STOP - HUNGRY);
         _check(0, 2, start, 0);
         _output(0, 0);
-        vm.expectRevert();
-        _supply(0, start, 1, ready);
+        _rejectQuote(1, _quote(1));
         wild.collectAt(0, 0);
-        _supply(0, start, 3, 0);
+        _supply(3);
         _checkNext(0, start + CRITICAL);
         _advance(CRITICAL - STOP);
         _check(0, 0, start + CRITICAL, 2);
-        rules.withdrawFeed(0, 0);
+        rules.withdrawFeed(0);
         assert(_ready(0) == 0 && items.balanceOf(ALICE, 6000) == 0);
         assert(items.balanceOf(ALICE, 4000) == 6);
         station.drawWater(7003);
@@ -441,7 +606,7 @@ contract FeederIdleTest is FeederFixture {
     function testIdleStockCanStartBeforeCriticalThenExhaustsAndStopsDrinking() public {
         uint256 start = _begin(2);
         _advance(STOP + 1);
-        _supply(0, start, 2, 0);
+        _supply(2);
         _check(0, 2, start, 2);
         _checkNext(0, start + CRITICAL);
         _advance(2 * CRITICAL - STOP - 1);
@@ -467,18 +632,34 @@ contract FeederDeathTest is FeederFixture {
         return "WaterAfterDeath.t.sol:LostProductionHome";
     }
 
+    function testWeatherCasualtyNeverTakesItsNeighboursFood() public {
+        uint256 start = _begin(7);
+        _place(1, 0);
+        wild.feedAnimalAt(0, 0);
+        _supply(5);
+        _advance(CRITICAL);
+        _mask(2);
+        _check(0, 4, start, 4);
+        _checkNext(0, 0);
+        _check(1, 0, start + CRITICAL, 4);
+        wild.clearDeadAnimalAt(0, 0, 2 ether);
+        assert(items.balanceOf(ALICE, 4000) == 1 && items.balanceOf(address(rules), 4000) == 4);
+        wild.removeAnimalAt(0, 1);
+        assert(items.balanceOf(ALICE, 4000) == 5 && items.balanceOf(address(rules), 4000) == 0);
+        vm.stopPrank();
+    }
+
     function testWeatherDeathBeforeFirstMealReturnsAllUnusedRations() public {
         uint256 start = _begin(7);
         wild.feedAnimalAt(0, 0);
-        _supply(0, start, 5, _ready(0));
+        _supply(5);
         _advance(DEATH + 2 * HUNGRY);
         (,, bool resolved,,, bool dead) = wild.animalOutcome(ALICE, 0, 0);
         assert(resolved && dead);
         _check(0, 4, start, 5);
         _checkNext(0, 0);
-        uint256 ready = _ready(0);
-        vm.expectRevert();
-        _supply(0, start, 1, ready);
+        _mask(0);
+        _rejectQuote(1, _quote(1));
         wild.clearDeadAnimalAt(0, 0, 2 ether);
         assert(items.balanceOf(ALICE, 4000) == 6 && items.balanceOf(address(rules), 4000) == 0);
         assert(items.balanceOf(ALICE, 6000) == 0 && items.balanceOf(ALICE, 5000) == 0);
@@ -495,7 +676,7 @@ contract FeederOfflineTest is FeederFixture {
         uint256 grain = producing ? count + 1 : count;
         uint256 start = _begin(grain);
         if (producing) wild.feedAnimalAt(0, 0);
-        _supply(0, start, count, _ready(0));
+        _supply(count);
         uint256 period = producing ? 400 : 600;
         uint256 elapsed = uint256(span) % (count * period + 1500);
         _advance(elapsed);
@@ -507,7 +688,7 @@ contract FeederOfflineTest is FeederFixture {
         _check(0, stage, last, count - used);
         _checkNext(0, used < count ? last + period : 0);
         if (stage == 4) wild.clearDeadAnimalAt(0, 0, 2 ether);
-        else if (producing) rules.withdrawFeed(0, 0);
+        else if (producing) rules.withdrawFeed(0);
         else wild.removeAnimalAt(0, 0);
         assert(items.balanceOf(ALICE, 4000) + used == count && items.balanceOf(address(rules), 4000) == 0);
         assert(items.issued(4000) == grain && items.balanceOf(ALICE, 6000) == 0);
@@ -567,7 +748,7 @@ contract FeederSnowSettlementTest is FeederFixture {
         station.fillTrough(0);
         wild.feedAnimalAt(0, 0);
         uint256 start = home.gameTick();
-        items.safeTransferFrom(ALICE, address(rules), 4000, 6, abi.encode(0, 0, start, 2, _ready(0)));
+        items.safeTransferFrom(ALICE, address(rules), 4000, 6, _quote(2));
         _advance(2 * HUNGRY);
         _check(0, 4, start, 3);
         wild.clearDeadAnimalAt(0, 0, wild.disposalFee(2));

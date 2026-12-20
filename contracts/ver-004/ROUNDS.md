@@ -1,19 +1,20 @@
-# Ver. 004 RC3 部署与恢复
+# Ver. 004 RC4 部署与恢复
 
 [合约与构建](README.md) · [管理台](admin/) · [公开记录导入](scripts/IMPORT.md) · [English](#english)
 
-**尚未部署。** 本次计划从新的 Ver. 004 RC3 合约开始，无需先部署历史版本。Ver. 003 的钱包授权、资产、游戏进度和部署进度均留在原版。部署前可以进入 [Editor 练习](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004)。
+**尚未部署。** 本次计划从新的 Ver. 004 RC4 合约开始，无需先部署历史版本。Ver. 003 的钱包授权、资产、游戏进度和部署进度均留在原版。部署前可以进入 [Editor 练习](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004)。
 
 已有旧版进度的账户请按版本核对交易。
 
+- [RC3 恢复页](https://kkaqua.github.io/Blockshire/ver-004/rc3/deploy/) · [RC3 合约和部署说明](https://github.com/kKAqua/Blockshire/tree/859b1efa92ca452b1e8f96e47a1ab0c2504100fa/contracts/ver-004/)
 - [RC2 恢复页](https://kkaqua.github.io/Blockshire/ver-004/rc2/deploy/) · [RC2 合约和部署说明](https://github.com/kKAqua/Blockshire/tree/ba151f6366aeee53e2bc4e6cd9329819fc225aa2/contracts/ver-004/)
 - [RC1 恢复页](https://kkaqua.github.io/Blockshire/ver-004/rc1/deploy/) · [RC1 合约和部署说明](https://github.com/kKAqua/Blockshire/tree/4d011712505e7917ef575433e889fe96c44230bb/contracts/ver-004/)
 
-RC3 使用新的部署计划、ABI 和进度文件。不要导入旧版进度或重新发送已确认的交易。
+RC4 使用新的部署计划、ABI 和进度文件。不要导入旧版进度或重新发送已确认的交易。
 
 ## Base Sepolia 测试部署
 
-[RC3 部署页](https://kkaqua.github.io/Blockshire/ver-004/deploy/)的目标链为 Base Sepolia（84532），发布标识为 `ver-004-rc3`。初始倍率为 10×，900 游戏刻约 3 分钟。区块确认、随机数回调和 UTC 日预算使用各自的真实时间。
+[RC4 部署页](https://kkaqua.github.io/Blockshire/ver-004/deploy/)的目标链为 Base Sepolia（84532），发布标识为 `ver-004-rc4`。初始倍率为 10×，900 游戏刻约 3 分钟。区块确认、随机数回调和 UTC 日预算使用各自的真实时间。
 
 1. 按[构建步骤](README.md#构建与测试)生成本地管理台和部署包。核对[发布脚本](scripts/public-kit.mjs)导出的接口、字节码与发布摘要。静态发布仅使用本版 `deployments/admin/` 下的公开文件，目标为 `gh-pages` 的 `ver-004/`。
 2. 在部署页核对测试网络、部署账户、Genesis 配置和摘要。该账户取得初始管理权限。请在钱包内完成确认，网页无需私钥或助记词。
@@ -39,11 +40,11 @@ RC3 使用新的部署计划、ABI 和进度文件。不要导入旧版进度或
 
 全部验收后下载 `manifest.json` 与 `abi.json`，按[导入手册](scripts/IMPORT.md)检查并归档。复核部署账户、地址、代码摘要、权限、配置、时间倍率、回购池与商店关系。再绑定 Ver. 004 玩家端，使用两个测试账户分别卖出和买入小麦、鸡蛋，核对在售量、库存、SEED 流向与每日已用额度。先在本地测试销毁的权限和数量边界。真实销毁需要管理员另行决定。
 
-在牧场验收时，先从 FarmBalance 读取自动喂食槽报价、11 个品种的照料时限与餐数上限。默认每栏 120 SEED、每只 48 餐。检查手动喂食仍能独立运行。用新建牧栏核对解锁费进入回购池，同栏三个位置共享解锁状态。按位置存粮，在饥饿门槛后收取，检查下一餐从上一次进食时刻按濒死门槛计算，核对余粮可取回。验证自动进食后手动生产仍需原料和水。时间边界和死亡清理优先在本地模拟，不改动公共时钟。
+在牧场验收时，先从 FarmBalance 读取自动喂食槽报价、11 个品种的照料时限与餐数上限。默认每栏 120 SEED，同栏共用 48 餐。检查手动喂食仍能独立运行。用新建牧栏核对解锁费进入回购池，同栏三个位置共享解锁状态。按栏存粮，核对 `feedStock` 的余粮、版本、资格掩码，以及 `feederState` 的单只计时。测试同时到期且缺粮时的轮转、错峰供餐、漏餐不补、收取后节粮、单只移出留粮和最后清栏退粮。验证自动进食后手动生产仍需原料和水。时间边界和死亡清理优先在本地模拟，不改动公共时钟。
 
 ## English
 
-This is a fresh Base Sepolia deployment candidate, chain ID 84532, release `ver-004-rc3`. Keep [RC2 progress](https://kkaqua.github.io/Blockshire/ver-004/rc2/deploy/), [RC1 progress](https://kkaqua.github.io/Blockshire/ver-004/rc1/deploy/) and Ver. 003 data separate. The initial clock runs at 10×, about three minutes per game day. The plan covers 18 operations, 37 addresses and eight direct creations. Four optional atomic groups can reduce 18 wallet requests to 12. Confirm actual capabilities and prices during preflight. The planned randomness budget is 0.0039 test ETH with a 0.0001 cap per request, plus separate gas, L1 data fees and any additional funding.
+This is a fresh Base Sepolia deployment candidate, chain ID 84532, release `ver-004-rc4`. Keep [RC3 progress](https://kkaqua.github.io/Blockshire/ver-004/rc3/deploy/), [RC2 progress](https://kkaqua.github.io/Blockshire/ver-004/rc2/deploy/), [RC1 progress](https://kkaqua.github.io/Blockshire/ver-004/rc1/deploy/) and Ver. 003 data separate. The initial clock runs at 10×, about three minutes per game day. The plan covers 18 operations, 37 addresses and eight direct creations. Four optional atomic groups can reduce 18 wallet requests to 12. Confirm actual capabilities and prices during preflight. The planned randomness budget is 0.0039 test ETH with a 0.0001 cap per request, plus separate gas, L1 data fees and any additional funding.
 
 The factory uses OpenZeppelin ERC-1167 clones. Check that the home’s `balanceRules()` instance delegates to the fixed logic at `BalanceFactory.implementation()` and that the instance’s `home()` points back to this home. The clone has independent storage and is initialized once at creation. The implementation is fixed. This adds no wallet deployment step. Direct gameplay and admin actions to the instance.
 
