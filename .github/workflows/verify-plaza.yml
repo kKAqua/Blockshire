@@ -1,0 +1,36 @@
+name: Verify Ver. 004 Plaza
+on:
+  push:
+    branches: [work/ver-004/plaza]
+permissions:
+  contents: read
+concurrency:
+  group: ver-004-plaza
+  cancel-in-progress: true
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: contracts/ver-004
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf
+        with:
+          version: v1.11.0
+          cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - name: Inspect creation and runtime sizes
+        run: |
+          node -e "for(const k of ['WishingPool','Genesis','OfficialStore','MintController','Wildlife','RoundRandomness','LaunchFactory','AttributeRegistry','BalanceFactory','GameEngine','SeedFactory']) {const fs=require('node:fs');const f=fs.readdirSync('out').find(dir=>fs.existsSync('out/'+dir+'/'+k+'.json'));const a=require('./out/'+f+'/'+k+'.json');console.log(k,'runtime',(a.deployedBytecode.object.length-2)/2,'creation',(a.bytecode.object.length-2)/2)}"
+      - run: npm run check:contracts
+      - run: forge test --match-contract '^WishingPoolTest$' -vvv
+        if: ${{ !cancelled() }}
+      - run: forge test -vv --no-match-contract '^MythicTest$'
+        if: ${{ !cancelled() }}
+      - run: forge test -vv --match-contract '^MythicTest$' --gas-limit 4000000000
+        if: ${{ !cancelled() }}

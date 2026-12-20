@@ -277,6 +277,15 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         emit Listed(asset, id, units);
     }
 
+    /// @notice Only unlisted, already owned stock can enter the round's
+    /// dedicated wish reserve. The administrator cannot choose a recipient.
+    function allocateWishes(address asset, uint256 id, uint256 units) external admin nonReentrant {
+        (uint256 held, uint256 onSale,) = stock(asset, id);
+        address recipient = game.wishingPool();
+        if (recipient == address(0) || units == 0 || units + onSale > held) revert Unavailable();
+        _move(asset, address(this), recipient, id, units);
+    }
+
     function _produceCategory(Traits.Category c) private pure returns (bool) {
         return c == Traits.Category.Crop || c == Traits.Category.Product;
     }

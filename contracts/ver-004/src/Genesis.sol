@@ -18,6 +18,11 @@ interface IRandomSource {
     function requestFounder(uint256 requestId) external;
 }
 
+interface IWishReceiver {
+    function game() external view returns (address);
+    function fulfill(uint256 id, uint256 word) external;
+}
+
 contract Genesis is Admission, Metadata {
     enum Category {
         Character,
@@ -71,6 +76,22 @@ contract Genesis is Admission, Metadata {
     }
 
     IRandomSource public immutable source;
+    address public wishingPool;
+    uint256 private constant WISH_FLAG = 1 << 255;
+    event WishingPoolBound(address indexed pool);
+
+    /// @dev One pool per round. The existing authenticated relay still has
+    /// just two consumers. The top bit separates wishes from starter draws.
+    function bindWishingPool(address pool_) external onlyOwner {
+        if (wishingPool != address(0) || IWishReceiver(pool_).game() != address(this)) revert Unavailable();
+        wishingPool = pool_;
+        emit WishingPoolBound(pool_);
+    }
+
+    function requestWish(uint256 id) external {
+        if (msg.sender != wishingPool || id >= WISH_FLAG) revert Unavailable();
+        source.request(WISH_FLAG | id);
+    }
     GenesisCharacters public characters;
     PropertyCollection public houses;
     PropertyCollection public farms;
@@ -228,6 +249,10 @@ contract Genesis is Admission, Metadata {
     /// @notice Store randomness separately from all ERC receiver calls.
     function fulfill(uint256 id, uint256 word) external nonReentrant {
         if (msg.sender != address(source)) revert UnauthorizedSource();
+        if (id >= WISH_FLAG) {
+            IWishReceiver(wishingPool).fulfill(id ^ WISH_FLAG, word);
+            return;
+        }
         Draw storage draw = draws[id];
         if (draw.state != State.Pending || draw.received) revert InvalidCallback();
         draw.received = true;
