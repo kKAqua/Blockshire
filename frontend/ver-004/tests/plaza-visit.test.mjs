@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
-import {sharedProfile,visitOptions} from '../game/plaza.mjs'
+import {sharedProfile,visitOptions,releaseStatue} from '../game/plaza.mjs'
 import {mountWorld} from '../game/world/index.mjs'
 
 test('plaza walk graph goes around the fountain to all six old endpoints',()=>{
@@ -61,4 +61,14 @@ test('visit rejects actions, links to commerce and forged room and plaza message
   send({type:'ready'})
   world.destroy()
   assert.deepEqual(events,[['scene','farm'],['scene','room']])
+})
+
+test('sculpture export only includes the selected design and rejects external image URLs',()=>{
+  const selected={id:'one',name:'First',png:'data:image/png;base64,iVBORw0KGgo='}
+  const saved=[selected,{id:'two',name:'Other',png:'https://untrusted.invalid/image.png'}]
+  const release=releaseStatue({figure:'one',saved})
+  assert.deepEqual(release,{figure:'import',saved:[{...selected,id:'import'}]})
+  assert.deepEqual(releaseStatue(release),release)
+  assert.deepEqual(releaseStatue({figure:'two',saved}),{figure:'sprout',saved:[]})
+  assert.deepEqual(releaseStatue({figure:'crystal',saved}),{figure:'crystal',saved:[]})
 })

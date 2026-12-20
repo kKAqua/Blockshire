@@ -61,18 +61,33 @@ function tour(owner,guest,design,finish){
 
 const sculptureKey='BlockShire.Ver004.Editor.sculptures'
 const defaults={figure:'sprout',saved:[]}
+export function releaseStatue(art){
+  const custom=art?.saved?.find?.(s=>s.id===art.figure)
+  if(custom&&typeof custom.png==='string'&&custom.png.length<350000&&/^data:image\/png;base64,iVBORw0K[A-Za-z0-9+/]+=*$/.test(custom.png)){
+    return {figure:'import',saved:[{id:'import',name:String(custom.name||'Sculpture').slice(0,32),png:custom.png}]}
+  }
+  return {figure:art?.figure==='crystal'?'crystal':'sprout',saved:[]}
+}
 function loadSculptures(){
   try{
     const data=JSON.parse(localStorage.getItem(sculptureKey))
     if(data&&typeof data.figure==='string'&&Array.isArray(data.saved))return data
   }catch{}
-  return {...defaults}
+  return null
 }
 
 export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus,wish,session,talents,editorMode=false}){
   let send,network,chat,entry,status,mode,latest,leaveTour,publicPractice=false,onlineButton,active=true
   const peers=new Map()
-  let art=editorMode?loadSculptures():{...defaults}
+  let art=editorMode&&loadSculptures()||defaults
+  let loading
+  function release(){
+    if(art!==defaults||loading)return
+    loading=fetch(new URL('./plaza-statue.json',import.meta.url),{cache:'no-cache',credentials:'omit'})
+      .then(reply=>reply.json()).then(value=>{
+        if(active&&art===defaults){art=releaseStatue(value);apply()}
+      }).catch(()=>{})
+  }
   function apply(){
     const png=art.saved.find(s=>s.id===art.figure)?.png
     send?.({cmd:'statue',figure:art.figure,png})
@@ -116,7 +131,14 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
       }catch{message.textContent='Choose a valid PNG within the size limits.'}
     }
     if(art.saved.some(s=>s.id===art.figure))btn(host,'Remove selected import',()=>update({figure:'sprout',saved:art.saved.filter(s=>s.id!==art.figure)}))
-    add(host,'small','Saved on this device. Published scenes use the release selection.')
+    btn(host,'Export selected statue',()=>{
+      const url=URL.createObjectURL(new Blob([JSON.stringify(releaseStatue(art))+'\n'],{type:'application/json'}))
+      const link=document.createElement('a')
+      link.href=url;link.download='plaza-statue.json'
+      link.click()
+      setTimeout(()=>URL.revokeObjectURL(url),2000)
+    })
+    add(host,'small','Your choice is saved here. Export it to include this statue in a game release.')
   }
 
   async function inspect(id){
@@ -238,5 +260,5 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     send=latest=null
     end?.()
   }
-  return {join(post){send=post;apply();connect()},leave,receive,statues,destroy(){active=false;leave()}}
+  return {join(post){send=post;apply();release();connect()},leave,receive,statues,destroy(){active=false;leave()}}
 }

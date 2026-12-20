@@ -1,5 +1,6 @@
 // Runs in the opaque scene frame. No storage, network or wallet access.
 globalThis.createSquare=function({scene,BS,people,reduced}){
+  document.body.classList?.add('in-plaza')
   const pool=makeWishingPool(),peers=new Map(),bubbles=new Map()
   const send=payload=>parent.postMessage({channel:'blockshire:world:3',type:'plaza',...payload},location.origin)
   const dist=(x,y)=>Math.hypot((x-1156)/238,(y-680)/132)
