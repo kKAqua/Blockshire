@@ -101,7 +101,7 @@ test('care, speed, water and disposal changes propagate to summaries and exporte
   assert.equal(chicken['Coast production stop (ticks)'],20000)
   assert.equal(chicken['Highlands critical (ticks)'],25000)
   assert.equal(chicken['Plains starvation (ticks)'],30000)
-  assert.equal(chicken['Feeder capacity (meals)'],11)
+  assert.equal(chicken['Feeder capacity per pen (meals)'],11)
   assert.equal(chicken['Feeder unlock per pen (SEED)'],135)
   assert.match(JSON.stringify(mechanics(s,byId(5000))),/1 小时 40 分钟/)
   assert.ok(JSON.stringify(mechanics(s,byId(5000))).includes('17 SEED'))
@@ -159,7 +159,11 @@ test('four elapsed thresholds and feeder capacity preserve the production window
   assert.deepEqual(s.world[key],[9000,18000,432000,1296000,48])
   const summary=worldFor(context(s),s.rows.find(r=>r.key==='6-1-5000'))
   assert.match(summary,/饥饿减产 9,000 刻（约 30 分钟）/)
-  assert.match(summary,/每只存满需 48 份作物.*一直未收取.*24 小时.*一直空闲.*48 天/)
+  assert.match(summary,/每栏存满需 48 份作物.*3 只同步进食可供 16 轮.*一直未收取.*8 小时.*一直空闲.*16 天/)
+  for(const [capacity,expected] of [[1,/首轮仅够 1 只/],[2,/首轮仅够 2 只/],[4,/可供 1 轮.*下一轮还够 1 只/],[11,/可供 3 轮.*下一轮还够 2 只/],[144,/可供 48 轮/]]){
+    const op=worldChange(s,key,[9000,18000,432000,1296000,capacity])
+    assert.match(op.diff.find(d=>d[0]==='每栏满槽')[2],expected)
+  }
   assert.doesNotMatch(summary,/保活模式|照料模式|Survival/)
   for(const a of [[2250,4000,5000,6000,1],[2251,2251,5000,6000,1],[2251,4000,4000,6000,1],
     [2251,4000,5000,4999,1],[2251,4000,5000,31536001,1],[2251,4000,5000,6000,0],[2251,4000,5000,6000,145]])
@@ -177,7 +181,7 @@ test('four elapsed thresholds and feeder capacity preserve the production window
   assert.throws(()=>validatePlan(plan,s.plan),/饥饿/)
 })
 
-test('feeder unlock price is quoted in whole SEED independently of the per-spot food and slots',()=>{
+test('feeder unlock price is quoted in whole SEED independently of meal size and shared capacity',()=>{
   const s=fixture()
   assert.deepEqual(s.world.feederPrice,[120])
   for(const value of [0,65536,1.2]) assert.throws(()=>worldChange(s,'feederPrice',[value]))

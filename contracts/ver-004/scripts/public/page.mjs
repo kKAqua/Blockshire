@@ -170,7 +170,7 @@ async function main() {
     } catch { /* Files can still be downloaded. */ }
     status(new Set(m.receipts.map(r=>r.hash)).size+' 笔交易、18 项验收完成，链上校验通过。'+
       (shared?'同一浏览器的运营后台可读取本轮部署记录。':'请在运营后台手动导入本轮 manifest.json。')+
-      '请下载本轮 Ver. 004 RC3 的 manifest.json 和 abi.json，交给维护者校验并发布。发布前，正式游戏入口仅开放练习模式。')
+      '请下载本轮 Ver. 004 RC4 的 manifest.json 和 abi.json，交给维护者校验并发布。发布前，正式游戏入口仅开放练习模式。')
     controls()
   }
   $('save').onclick=()=>record && download(completed?'manifest.json':'progress.json',record)

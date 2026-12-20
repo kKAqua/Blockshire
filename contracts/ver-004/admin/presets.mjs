@@ -1,8 +1,8 @@
 import { allFields, flatten, specialRow, tagNames } from '../scripts/talents.mjs'
-import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates, initialPetRule, recipesFor, initialDurability, initialMaterial } from './model.mjs?v=v4rc3'
+import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates, initialPetRule, recipesFor, initialDurability, initialMaterial } from './model.mjs?v=v4rc4'
 
-import { cleanupFee, tiers, worldDefaults, elapsedText } from './world.mjs?v=v4rc3'
-import { cropWater } from '../scripts/economy-data.mjs?v=v4rc3'
+import { cleanupFee, tiers, worldDefaults, elapsedText } from './world.mjs?v=v4rc4'
+import { cropWater } from '../scripts/economy-data.mjs?v=v4rc4'
 
 export const labels = ['热带', '花卉', '寒带']
 export const tagText = (mask) => tagNames(mask, labels) || '无标签'
@@ -198,8 +198,9 @@ export function mechanics(s, r) {
         ['购买', x.cost + ' SEED / 只'],
         ['基础投喂', crop(x.food) + ' × ' + x.amount],
         ['照料期限 · '+(s.speed??10)+'×', '从入栏或上次进食起约 '+when(hunger)+' 饥饿减产、'+when(stop)+' 停产、'+when(critical)+' 濒死、'+when(death)+' 饿死。'],
-        ['自动喂食槽', '每栏一次性支付 '+s.world.feederPrice[0]+' SEED，手动喂食不收 SEED。每只最多存 '+capacity+' 餐，共 '+x.amount*capacity+' 份'+crop(x.food)+'。'],
-        ['自动进食', '从启动生产到收取产物，每到饥饿门槛（约 '+when(hunger)+'）吃一餐。空闲时到濒死门槛（约 '+when(critical)+'）才吃一餐。请在对应门槛前存粮。'],
+        ['自动喂食槽', '每栏一次性支付 '+s.world.feederPrice[0]+' SEED，手动喂食不收 SEED。每栏最多存 '+capacity+' 餐，供 3 只共用，合计 '+x.amount*capacity+' 份'+crop(x.food)+'。'],
+        ['自动进食', '从启动生产到收取产物，每到饥饿门槛（约 '+when(hunger)+'）吃一餐。空闲时到濒死门槛（约 '+when(critical)+'）才吃一餐。每只单独计时，先到进食时间的先吃。'],
+        ['共享储粮', '同一刻余粮不足时轮流优先，补粮不追补漏餐。单只离栏时余粮留在栏内，整栏清空时自动退还。'],
         ['手动操作', '玩家仍需启动生产、收取产物和补水。收取不会重置进食时间。天气仍会影响动物。'],
         ['水槽耗水', '每只每刻 ' + p.thirst[i] + '，雨天和雷雨天持续自动补满'],
         ['地区周期 · 刻', durations(x, x.blocks)],

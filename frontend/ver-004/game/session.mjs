@@ -36,7 +36,7 @@ export async function resources() {
   if(practiceOnly)return {data:catalog(await load('data.json'))}
   check(Object.values(pins).every(hash=>/^[a-f0-9]{64}$/.test(hash)),'Ver. 004 is waiting for a verified deployment.')
   const [m,data] = await Promise.all([load('manifest.json'),load('data.json')])
-  check(m.chainId===84532 && m.speed===10 && m.tag==='ver-004-rc3' && m.receipts.length===18 && m.addresses?.BalanceFactory,'Unsupported game configuration.')
+  check(m.chainId===84532 && m.speed===10 && m.tag==='ver-004-rc4' && m.receipts.length===18 && m.addresses?.BalanceFactory,'Unsupported game configuration.')
   return {m,data:catalog(data)}
 }
 
@@ -152,7 +152,7 @@ export async function loadState(c,a,account,provider,rows) {
   return Object.assign(state,{calendar,weather:Number(weather),ranch,items,goods,tick})
 }
 
-const txKey=who=>'bs:84532:004-rc3:tx:'+who.toLowerCase()
+const txKey=who=>'bs:84532:004-rc4:tx:'+who.toLowerCase()
 const last=new Map()
 function rememberTx(account,hash) {
   if(hash)last.set(account,hash)
@@ -164,7 +164,7 @@ function lastTx(account) {
 }
 
 export async function connect(wallet, assets, report, changed) {
-  check(!practiceOnly && assets?.m?.tag==='ver-004-rc3','Wallet play is unavailable in practice.')
+  check(!practiceOnly && assets?.m?.tag==='ver-004-rc4','Wallet play is unavailable in practice.')
   const {m,data}=assets, a=m.addresses
   const req=(method,params=[])=>wallet.request({method,params})
   let opening=true,account

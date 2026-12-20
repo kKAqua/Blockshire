@@ -103,19 +103,12 @@ assert.equal(care.critical / care.hunger, care.capacity)
 assert.equal(care.death, 3 * care.critical)
 assert.ok(care.capacity >= 1 && care.capacity <= 144)
 assert.ok(unlockPrice >= 1 && unlockPrice <= 65535)
-const feeder = solidity('FeedReserve')
 requireIncludes(balance, 'return(' + [care.hunger, care.pause, care.critical, care.death, care.capacity] + ')')
 // Clone state comes from initialize(), never the implementation's constructor.
 const init = balance.match(/functioninitialize\([^{]+\{([^}]+)\}/)?.[1] ?? ''
 for (const word of ['home=IFarmOwner(farm)', '_initReserve()', 'disposalBps=500', 'lowerFee=2', 'upperFee=10',
   'volume=FarmRules.TROUGH_CAPACITY', 'evaporation=' + evaporation, 'wellRecovery=FarmRules.REFILL_BLOCKS',
   'encounterRate=2000', 'starterGrant=' + grant + 'ether', 'plan=source']) requireIncludes(init, word)
-requireIncludes(feeder, '_initReserve()internal{feederPrice=' + unlockPrice)
-requireIncludes(feeder, 'burnHeld(4000+uint256(r.food),used)')
-requireIncludes(feeder, 'ready==0?c.criticalAfter:c.hungryAfter')
-requireIncludes(feeder, 'ready!=expectedReady||stage>=(ready==0?3:1)')
-requireIncludes(feeder, 'safeTransferFrom(msg.sender,h.shop(),uint256(expectedPrice)*1ether)')
-requireIncludes(feeder, 'if(stage>=2)units=0')
 requireIncludes(solidity('WeatherRules'), 'if(mode==6)base=7500')
 requireIncludes(board, 'questScale=10000')
 requireIncludes(solidity('Marketplace'), 'FEE_BPS=200')
@@ -453,6 +446,94 @@ assert.equal(project(hour, { pending: true, remaining: 2 }).stage, 0)
 assert.equal(project(40 * ticksPerMinute, { pending: true, remaining: 1 }).stage, 0)
 const delayedEggMargin = chickenMargin - project(hour, producingSpot).eaten * reserveMealValue
 assert.equal(delayedEggMargin, -2)
+// Independent event simulation for the whole pen. Each spot has its own clock.
+// A due time at or before the last settlement was already served or missed.
+const intervalFor = a => a.pending ? care.hunger : care.critical
+const flock = (n, pending) => Array.from({ length: n }, () => ({ lastFed: 0, pending }))
+function settlePen(tick, { animals, remaining, cursor = 0, settledAt = 0 }) {
+  assert.ok(tick >= settledAt && remaining >= 0 && remaining <= care.capacity)
+  const positions = animals.map(a => a && { ...a })
+  const due = positions.map(a => a && a.lastFed + intervalFor(a) > settledAt
+    ? a.lastFed + intervalFor(a) : Infinity)
+  const used = [0, 0, 0]
+  while (remaining) {
+    const next = Math.min(...due)
+    if (next > tick) break
+    const group = [0, 1, 2].map(i => (cursor + i) % 3).filter(i => due[i] === next)
+    const shortage = remaining < group.length
+    for (const i of group.slice(0, remaining)) {
+      positions[i].lastFed = next
+      due[i] += intervalFor(positions[i])
+      used[i]++
+      remaining--
+      if (shortage) cursor = (i + 1) % 3
+    }
+  }
+  return { animals: positions, remaining, cursor, settledAt: tick, used }
+}
+const coverageRows = [1, 2, 3].map(n => {
+  const rounds = care.capacity / n
+  const full = pending => ({ animals: flock(n, pending), remaining: care.capacity })
+  for (const pending of [true, false]) {
+    const pen = full(pending)
+    const emptyAt = rounds * intervalFor(pen.animals[0])
+    assert.equal(settlePen(emptyAt - 1, pen).remaining, n)
+    const done = settlePen(emptyAt, pen)
+    assert.equal(done.remaining, 0)
+    assert.ok(done.animals.every(a => a.lastFed === emptyAt))
+    assert.ok(done.used.slice(0, n).every(eaten => eaten === rounds))
+    // Every possible initial fill, including a final partial simultaneous meal.
+    for (let remaining = 0; remaining <= care.capacity; remaining++) {
+      const end = settlePen(emptyAt, { ...pen, remaining })
+      assert.equal(sum(end.used), remaining)
+      assert.equal(end.remaining, 0)
+      assert.equal(end.cursor, remaining % n)
+      for (let i = 0; i < n; i++) {
+        const expected = Math.floor(remaining / n) + Number(i < remaining % n)
+        assert.equal(end.used[i], expected)
+        if (n === 1) assert.equal(end.used[i], project(emptyAt, { remaining, pending }).eaten)
+      }
+    }
+  }
+  const hourUsed = sum(settlePen(hour, full(true)).used)
+  const dayUsed = sum(settlePen(dayAway, full(false)).used)
+  assert.equal(hourUsed, 2 * n)
+  assert.equal(dayUsed, n)
+  return [n, hourUsed, rounds * care.hunger / hour + ' 小时', dayUsed, rounds * care.critical / dayAway + ' 天']
+})
+// Two chickens started ten minutes apart, one idle. Collection slows feeding
+// from the last meal, even though both eggs are collected at the same time.
+const mixed = settlePen(hour, {
+  animals: [{ pending: true, lastFed: 0 }, { pending: true, lastFed: 10 * ticksPerMinute },
+    { pending: false, lastFed: 0 }],
+  remaining: care.capacity, settledAt: 10 * ticksPerMinute
+})
+assert.deepEqual(mixed.used, [2, 1, 0])
+assert.equal(mixed.remaining, 45)
+mixed.animals.forEach(a => { a.pending = false })
+assert.deepEqual(settlePen(dayAway, mixed).used, [0, 0, 1])
+assert.deepEqual(settlePen(dayAway + 40 * ticksPerMinute, mixed).used, [0, 1, 1])
+assert.deepEqual(settlePen(dayAway + hour, mixed).used, [1, 1, 1])
+// A shortage rotates priority only on ties. Later deposits do not backfill.
+const firstTie = settlePen(care.hunger, { animals: flock(3, true), remaining: 2 })
+assert.deepEqual(firstTie.used, [1, 1, 0])
+assert.equal(firstTie.cursor, 2)
+const topUp = settlePen(hour, { ...firstTie, remaining: 2 })
+assert.deepEqual(topUp.used, [1, 1, 0])
+assert.equal(topUp.cursor, 2)
+const nextTie = settlePen(care.hunger, { animals: flock(3, true), remaining: 1, cursor: topUp.cursor })
+assert.deepEqual(nextTie.used, [0, 0, 1])
+assert.equal(nextTie.cursor, 0)
+const staggered = settlePen(hour, {
+  animals: [null, { pending: true, lastFed: 0 }, { pending: true, lastFed: 1 }],
+  remaining: 1, cursor: 2, settledAt: 1
+})
+assert.deepEqual(staggered.used, [0, 1, 0])
+assert.equal(staggered.cursor, 2)
+const practicePen = settlePen(hour, { animals: flock(3, true), remaining: 6 })
+assert.equal(practicePen.remaining, 0)
+practicePen.animals.forEach(a => { a.pending = false })
+assert.equal(settlePen(hour + dayAway, { ...practicePen, remaining: 6 }).remaining, 3)
 const offlineRows = breeds.map((b, i) => {
   const cost = b.amount * crops[b.food].buyback
   const gross = productPrices[i].buyback
@@ -466,7 +547,7 @@ function table(columns, rows) {
   const line = row => '| ' + row.join(' | ') + ' |'
   return [line(columns), line(columns.map(() => '---')), ...rows.map(line)].join('\n')
 }
-const report = `# BlockShire Ver. 004 RC3 农牧经济测算
+const report = `# BlockShire Ver. 004 RC4 农牧经济测算
 
 适用于默认测试服配置。所有价格以游戏内 SEED 计，时间以游戏日计。10× 时钟按区块时间戳每秒推进 5 刻，900 刻为 1 天，约合 3 分钟。收益表按当地基础周期测算，未计人物、房屋、宠物、首浇和加速道具。供水表另列现实分秒与首浇后的压力测试。
 
@@ -509,11 +590,23 @@ ${table(['动物', '平原', '海岸', '高地', '满栏粮田', '每 tick 耗�
 - 按开局晴天案例，第 ${unlockCycle} 轮收完后约过去 ${unlockCycle * 2 * minutes} 分钟。此时多留一份小麦作储粮，付解锁费并补买两袋种子，手头还有 ${unlockRemaining} SEED。若继续手动收蛋喂鸡、暂不卖出这份储粮，达到第三块地和周转金目标会从第 ${n} 轮推迟到第 ${delayed} 轮，约多 ${(delayed - n) * minutes * 2} 分钟。
 - 晴天一枚蛋回购 ${productPrices[0].buyback}，扣一份自产小麦的机会成本 ${reserveMealValue}，每只每轮毛利 ${chickenMargin}。解锁费相当于一只鸡 ${Math.ceil(unlockPrice / chickenMargin)} 轮、三只鸡同批 ${Math.ceil(unlockPrice / (3 * chickenMargin))} 轮毛利。**这仅衡量开支大小。** 自动进食不会多生产一枚蛋，手动养殖也能获得同样的正常产量。
 
-### 一只鸡该存多少小麦？
+### 满槽能供同栏动物吃多久？
+
+一栏共用 **${care.capacity} 餐**，鸡每餐吃 1 份小麦，奶牛每餐吃 2 份玉米。鸡栏装满一槽需 48 份小麦，奶牛栏装满一槽需 96 份玉米。建议离开前先收取当轮产物。新一轮仍需手动投喂，不能靠储粮循环生产。
+
+下表按 10×、全栏同一时刻入栏或开始生产、没有补粮和天气损失计算。时间取现实时间，天按现实 24 小时算。供餐时长指从入栏或手动喂食到最后一餐的时间。粮尽后，饥饿和死亡仍按各只动物最近一餐计时。
+
+${table(['同栏只数', '未收取 1 小时耗餐数', '一直未收取可供多久', '空闲 24 小时耗餐数', '一直空闲可供多久'], coverageRows)}
+
+**同一栏也可以错开生产。** 第一只鸡 12 点开始生产，第二只 12 点 10 分开始，第三只 12 点入栏后一直空闲。到 13 点收取前，第一只在 12 点 30 分和 13 点吃了两餐，第二只在 12 点 40 分吃了一餐，第三只还没吃。满槽还剩 45 餐。此时收完两枚蛋，三只都空闲，下一批到期顺序为次日 12 点的第三只、12 点 40 分的第二只、13 点的第一只。
+
+喂食槽按到期顺序分粮。三只同时到期却只剩两餐时，首次先给位置 1 和 2。下一次同时到期且粮不够时，从位置 3 开始轮转。错过的餐不会补发。储粮用完后，生产中已饥饿的动物先结算当轮，空闲已濒死的动物需手动喂食。详见[牧场照料](README.md#care)。
+
+### 只养一只鸡，该存多少小麦？
 
 **先看还有多久收蛋。** 按初始 10×，从手动喂食算起，不到 30 分钟收蛋无需储粮。40 分钟后收蛋存 1 份，正好 1 小时后收蛋存 2 份。若打算离开整天，建议先收蛋，给空闲的鸡存 1 份小麦，或直接把鸡放回背包。按晴天回购价，一枚蛋值 10 SEED，扣掉启动生产的 1 份小麦和另存且吃掉的 2 份，毛利已降至 ${delayedEggMargin} SEED。
 
-默认每个位置最多存 ${care.capacity} 餐。生产开始后须在饥饿前存粮，空闲时须在濒死前存粮。下面分别从鸡刚入栏和刚开始生产算起。两只鸡都存满粮，天气未致死，期间没有再次投喂或收取。按现实时间计，恰好达到门槛时计入该餐。
+假设一栏只养一只鸡。下面对比入栏后始终空闲和启动生产后始终未收蛋的情况。两次均从满槽开始，天气未致死，期间没有再次投喂或收取。按现实时间计，恰好达到门槛时计入该餐。
 
 | 经过时间 | 刚入栏后一直空闲 | 启动生产后一直没收蛋 | 喂食槽对本轮产物的影响 |
 | --- | --- | --- | --- |
@@ -523,15 +616,15 @@ ${table(['动物', '平原', '海岸', '高地', '满栏粮田', '每 tick 耗�
 | 24 小时 | 1 餐 | 48 餐 | 空闲时消耗价值 4 SEED 的小麦。未收蛋时用完价值 192 SEED 的小麦，仍只有原来那一轮产物 |
 | 72 小时 | 3 餐 | 48 餐 | 没收蛋的鸡在第 24 小时吃完储粮，到第 72 小时已濒死，原来的蛋也已损失 |
 
-**一收蛋就自动节粮。** 假设中午 12 点手动喂鸡，12 点 30 分自动吃掉一餐，12 点 40 分收蛋。此后若一直空闲且仍有储粮，下一餐在次日 12 点 30 分。收取和存粮都不重置计时。喂食槽仅消耗本位置的储粮，余粮可取，粮尽后从最后一次进食起计时。
+**一收蛋就自动节粮。** 假设中午 12 点手动喂鸡，12 点 30 分自动吃掉一餐，12 点 40 分收蛋。此后若一直空闲且仍有储粮，下一餐在次日 12 点 30 分。收取和存粮都不重置计时。喂食槽只消耗本栏的储粮，可一次取回整栏余粮。移出一只动物后，余粮留给同栏其他动物，清空最后一个位置时自动退还。
 
 ### 各品种离开一天的代价
 
-下表按每只动物的正常餐量计算。空闲和未收取两列为 **24 小时消耗食物的回购价值**。若全部从官方买粮且有货，按预设售价应再乘 2。未计启动生产已吃掉的一餐、解锁费、天气损失和网络费。末列为解锁费相当于三只同品种动物同时正常生产的晴天毛利轮数，向上取整。
+下表按每栏仅养一只、从满槽开始计算。空闲和未收取两列为 **24 小时消耗食物的回购价值**。若全部从官方买粮且有货，按预设售价应再乘 2。未计启动生产已吃掉的一餐、解锁费、天气损失和网络费。末列为解锁费相当于三只同品种动物同时正常生产的晴天毛利轮数，向上取整。
 
 ${table(['品种', '每餐原料', '空闲 1 餐', '未收取 48 餐', '每只一轮基准产值', '解锁费折合满栏轮数'], offlineRows)}
 
-全部 11 个品种放满储粮却整天不收取，消耗的食物价值都会超过一轮基准产值。以一栏三只鸡为例，全天空闲共用 3 份小麦，启动生产后整天不收蛋则会用掉 144 份。自动喂食槽不补水，恢复生产前还需检查水位和背包食物。
+一栏只养一只时，全部 11 个品种整天不收取所消耗的食物价值都会超过一轮基准产值。换成同栏三只鸡，全天空闲共用 3 份小麦。三只都启动生产并一直不收蛋，8 小时就会吃完一整槽 48 份小麦。之后若不补粮，再过 30 分钟开始减产，1 小时后这轮产量归零。自动喂食槽不补水，恢复生产前还需检查水位和背包食物。
 
 ## 死亡清理与周转金
 
@@ -592,7 +685,7 @@ ${table(['动物', '每只日耗', '满栏日耗', '满槽续航（分:秒）', 
 
 ## 复算
 
-在 contracts/ver-004 下运行 \`node scripts/economy.mjs --check\` 校验双份默认配置、价格、任务、扩建、供水、清理费、照料边界、自动槽预算及本表。调整默认值后运行 \`node scripts/economy.mjs --write\` 更新报告。只依赖 Node.js，不连接钱包。本表只描述初始状态。管理员调整生产、资源、天气、奖励、倍率或价格后，应按链上实际条件重新测算。
+在 contracts/ver-004 下运行 \`node scripts/economy.mjs --check\` 校验双份默认配置、价格、任务、扩建、供水、清理费、照料边界、整栏储粮、错峰与同刻扣粮、自动槽预算及本表。调整默认值后运行 \`node scripts/economy.mjs --write\` 更新报告。只依赖 Node.js，不连接钱包。本表只描述初始状态。管理员调整生产、资源、天气、奖励、倍率或价格后，应按链上实际条件重新测算。
 `
 const dir = new URL('../../../docs/ver-004/', import.meta.url)
 const dest = new URL('ECONOMY.zh-CN.md', dir)

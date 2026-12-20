@@ -1161,10 +1161,10 @@ test('creation simulation and wallet gas use the same ceiling and fail closed',a
   await assert.rejects(guarded.request({method:'eth_sendTransaction',params:[{from,...request,gas:'0x1000001'}]}),/Gas limit out of range/)
 })
 
-test('Ver. 004 RC3 refuses RC1, RC2 and all Ver. 003 signing and recovery packages before any wallet or RPC request',async()=>{
+test('Ver. 004 RC4 refuses RC1, RC2, RC3 and all Ver. 003 signing and recovery packages before any wallet or RPC request',async()=>{
   const account='0x0000000000000000000000000000000000000001'
-  assert.equal(releaseTag,'ver-004-rc3')
-  assert.deepEqual(previousTags,['ver-004-rc2','ver-004-rc1','ver-003-rc5','ver-003-rc4','ver-003-rc3','ver-003-rc2','ver-003-rc1'])
+  assert.equal(releaseTag,'ver-004-rc4')
+  assert.deepEqual(previousTags,['ver-004-rc3','ver-004-rc2','ver-004-rc1','ver-003-rc5','ver-003-rc4','ver-003-rc3','ver-003-rc2','ver-003-rc1'])
   const wallet={request:async()=>assert.fail('unexpected wallet call')}
   const {restorePrefix}=await import('./deploy-core.mjs')
   for(const tag of previousTags){
@@ -1176,16 +1176,16 @@ test('Ver. 004 RC3 refuses RC1, RC2 and all Ver. 003 signing and recovery packag
     await assert.rejects(selectRound({},'sepolia',tag,true),expected)
     await assert.rejects(restorePrefix({}, {}, {tag:releaseTag}, {tag}),expected)
   }
-  for(const tag of [undefined,'qa-002','ver-003','ver-004-rc4','ver-003-rc6','other']){
-    assert.throws(()=>kitData(tag,account,{}),/Ver\. 004 RC3/)
-    assert.throws(()=>session(wallet,{tag,speed:10}),/Ver\. 004 RC3/)
-    await assert.rejects(deployRound({},'sepolia',tag),/Ver\. 004 RC3/)
-    await assert.rejects(selectRound({},'sepolia',tag,true),/Ver\. 004 RC3/)
-    await assert.rejects(restorePrefix({}, {}, {tag:releaseTag}, {tag}),/Ver\. 004 RC3/)
+  for(const tag of [undefined,'qa-002','ver-003','ver-004-rc5','ver-003-rc6','other']){
+    assert.throws(()=>kitData(tag,account,{}),/Ver\. 004 RC4/)
+    assert.throws(()=>session(wallet,{tag,speed:10}),/Ver\. 004 RC4/)
+    await assert.rejects(deployRound({},'sepolia',tag),/Ver\. 004 RC4/)
+    await assert.rejects(selectRound({},'sepolia',tag,true),/Ver\. 004 RC4/)
+    await assert.rejects(restorePrefix({}, {}, {tag:releaseTag}, {tag}),/Ver\. 004 RC4/)
   }
 })
 
-test('Ver. 004 RC3 checks inventory burning, live balance, revision guards, pen snapshots and disposal before signing',()=>{
+test('Ver. 004 RC4 checks inventory burning, live balance, revision guards, pen snapshots and disposal before signing',()=>{
   const abi=methods=>new Interface(methods).fragments
   const quote='function disposalFee(uint8) view returns (uint256)'
   const clear='function clearDeadAnimalAt(uint8,uint8,uint256)'
@@ -1202,25 +1202,25 @@ test('Ver. 004 RC3 checks inventory burning, live balance, revision guards, pen 
       'function setQuestTerms(uint256,uint16,uint16,uint64)','function questRevision() view returns(uint64)','function setQuestScale(uint16,uint64)']),
     RoundPolicy:abi(['function initialSpeed() view returns(uint8)','function speedRevision() view returns(uint64)',
       'function setSpeed(uint8,uint64)']),
-    Genesis:abi(['function activateAtGrant(address,uint256,uint256,uint256)',
-      'function drawGenesisBundle(uint8)','function bundled(uint256) view returns(bool)']),
+    Genesis:abi(['function activateAtGrant(address,uint256,uint256,uint256)']),
     Workshop:abi(['function wellPeriod(address) view returns(uint32)','function penCare(address,uint8) view returns(uint32,uint32,uint32,uint16)',
       'function unlockChecked(bool,uint8,uint256,uint256)','function spendSickle(address)','function craftAtCost(uint256,uint256,uint256)',
       'function penRules(address,uint8) view returns(uint32,uint16,uint8,uint8,uint8,uint8)']),
     Wildlife:abi([quote,clear,'function buyAnimalAtPrice(uint8,uint256)']),
-    Homestead:abi(['function balanceRules() view returns(address)','function buyAtPrice(uint256,uint256,uint256)',
-      'function equipStarter(address,uint8,uint256)']),
+    Homestead:abi(['function balanceRules() view returns(address)','function buyAtPrice(uint256,uint256,uint256)']),
     Habitat:abi(['function petRevision() view returns(uint64)',
       'function petRule(uint8) view returns((uint8,uint8,uint8,uint8),uint16,uint16,uint256)',
       'function setPetRule(uint8,(uint8,uint8,uint8,uint8),uint16,uint16,uint256,uint64)',
       'function visitMeal(address) view returns((uint8,uint8,uint8,uint8),uint16)']),
     TalentLogic:abi(['function ratesForTags(address,uint8,uint64) view returns(uint256,uint256)','function itemRevision() view returns(uint64)',
-      'function effectBps(uint256) view returns(uint16)','function fill(uint256) view returns(uint16,uint8)',
+    Genesis:abi(['function activateAtGrant(address,uint256,uint256,uint256)',
+      'function drawGenesisBundle(uint8)','function bundled(uint256) view returns(bool)']),
       'function durability(uint256) view returns(uint32)','function materialCost(uint256) view returns(uint16)',
       'function setEffectBps(uint256,uint16,uint64)','function setFill(uint256,uint16,uint8,uint64)',
       'function setDurability(uint256,uint32,uint64)','function setMaterialCost(uint256,uint16,uint64)']),
     Farm:abi(['function safeTransferFrom(address,address,uint256,uint256,bytes)']),
-    FarmBalance:abi(['function initialize(address,address)',
+    Homestead:abi(['function balanceRules() view returns(address)','function buyAtPrice(uint256,uint256,uint256)',
+      'function equipStarter(address,uint8,uint256)']),
       'function onERC1155Received(address,address,uint256,uint256,bytes) returns(bytes4)',
       'function home() view returns (address)','function balanceRevision() view returns(uint64)',
       'function weatherRevision() view returns(uint64)',
@@ -1233,8 +1233,9 @@ test('Ver. 004 RC3 checks inventory burning, live balance, revision guards, pen 
       'function setFeederPrice(uint32,uint64)',
       'function feederUnlocked(address,uint8) view returns(bool)',
       'function unlockFeeder(uint8,uint32)',
-      'function withdrawFeed(uint8,uint8)',
-      'function feederState(address,uint8,uint8) view returns(uint8,uint256,uint16,uint256)',
+      'function withdrawFeed(uint8)',
+      'function feedStock(address,uint8) view returns(uint16,uint256,uint8)',
+      'function feederState(address,uint8,uint8) view returns(uint8,uint256,uint256)',
       'function disposalRule() view returns(uint16,uint16,uint16)',
       'function setDisposalRule(uint16,uint16,uint16,uint64)',
       'function expansion(bool,uint8) view returns(uint256,uint256)',
@@ -1262,12 +1263,12 @@ test('Ver. 004 RC3 checks inventory burning, live balance, revision guards, pen 
   for(const [name,methods] of Object.entries(modules)) {
     for(const missing of methods) {
       assert.throws(()=>checkReleaseInterface(releaseTag,{...modules,[name]:methods.filter(m=>m!==missing)}),
-        new RegExp('RC3.*'+name+'.'+missing.name))
+        new RegExp('RC4.*'+name+'.'+missing.name))
     }
   }
   for(const methods of [[quote,clear+' payable'],[quote,clear.replace(',uint256','')],
     [quote.replace('view',''),clear],[quote.replace('uint256','uint8'),clear]]){
-    assert.throws(()=>checkReleaseInterface(releaseTag,{...modules,Wildlife:abi([...methods,'function buyAnimalAtPrice(uint8,uint256)'])}),/RC3/)
+    assert.throws(()=>checkReleaseInterface(releaseTag,{...modules,Wildlife:abi([...methods,'function buyAnimalAtPrice(uint8,uint256)'])}),/RC4/)
   }
   for(const method of ['burnProduce(uint256,uint256)','burnProduce(uint256,uint256,uint256,uint256) payable',
     'burnProduce(uint256,uint256,uint256,uint256) returns(uint256)']) {
@@ -1276,6 +1277,8 @@ test('Ver. 004 RC3 checks inventory burning, live balance, revision guards, pen 
   }
   for (const signature of ['animalCare(uint8) view returns(uint32,uint32)',
     'feederState(address,uint8,uint8) view returns(uint8,uint256,uint16,uint256,bool)',
+    'feederState(address,uint8,uint8) view returns(uint8,uint256,uint16,uint256)',
+    'feedStock(address,uint8) view returns(uint16,uint256)', 'withdrawFeed(uint8,uint8)',
     'unlockFeeder(uint8)', 'unlockFeeder(uint8,uint256)', 'setFeederPrice(uint32)']) {
     const [wrong]=abi(['function '+signature])
     const changed=modules.FarmBalance.map(m=>m.name===wrong.name?wrong:m)

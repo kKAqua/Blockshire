@@ -73,10 +73,10 @@
 
 /* The food reserve is separate from the water meter and production bar. */
 .feeder-panel{display:grid;gap:8px;padding:13px 14px;background:#203d32;border:2px solid #907945;border-radius:7px;box-shadow:inset 0 2px #425639,0 2px #092821}
-.feeder-panel strong,.pen-spot .feeder-controls summary{color:#ffdf93;font:700 17px/1.25 var(--pixel)}
-.feeder-panel small,.pen-spot .feeder-controls small{display:block;color:#d4e2ce;line-height:1.45}
+.feeder-panel strong{color:#ffdf93;font:700 17px/1.25 var(--pixel)}
+.feeder-panel small{display:block;color:#d4e2ce;line-height:1.45}
 .feeder-panel .study-controls{margin:0}
-.pen-spot .feeder-controls {border-top:1px solid #62775d;padding-top:7px}
-.pen-spot .feeder-controls summary{cursor:pointer;padding-block:5px}
-.pen-spot .feeder-controls[open]{display:grid;gap:7px}
-.pen-spot .feeder-controls select{width:100%;min-width:0}
+.care-pane .food-gauge{--fill:#ffda78;--edge:#ce8a39;height:12px}
+.feeder-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.feeder-controls select{flex:1 1 12em;min-width:0;max-width:100%}
+.feeder-controls button{flex:1 0 auto}

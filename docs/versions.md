@@ -8,9 +8,11 @@
 
 ## Ver. 004
 
-**Ver. 004 RC3** 为待部署候选版。目标为 Base Sepolia、初始 10×。动物从入栏或上次进食起分阶段进入饥饿、停产、濒死和死亡。自动喂食槽按已建牧栏一次性付费解锁，初始每栏 120 SEED，覆盖同栏三个位置。RC3 取消模式选择，生产开始后按饥饿间隔补喂，收取后自动改为按濒死间隔补喂。详见[动物照料](ver-004/README.md#care)和[开局预算](ver-004/ECONOMY.zh-CN.md)。
+**Ver. 004 RC4** 为待部署候选版。目标为 Base Sepolia、初始 10×。动物从入栏或上次进食起分阶段进入饥饿、停产、濒死和死亡。自动喂食槽按已建牧栏一次性付费解锁，初始每栏 120 SEED，整栏共享 48 餐。按每只动物的进食时间分配，同时到期又缺粮时轮流优先。生产开始后按饥饿间隔补喂，收取后自动改为按濒死间隔补喂。详见[动物照料](ver-004/README.md#care)和[开局预算](ver-004/ECONOMY.zh-CN.md)。
 
-[Ver. 004 RC2 源码](https://github.com/kKAqua/Blockshire/tree/ba151f6366aeee53e2bc4e6cd9329819fc225aa2/contracts/ver-004/)引入按栏解锁和分阶段照料。仅已有 RC2 部署记录的账户使用 [RC2 恢复页](https://kkaqua.github.io/Blockshire/ver-004/rc2/deploy/)。新测试直接从 RC3 开始。
+[Ver. 004 RC3 源码](https://github.com/kKAqua/Blockshire/tree/859b1efa92ca452b1e8f96e47a1ab0c2504100fa/contracts/ver-004/)取消喂食模式选择，仍按单只存粮。仅已有 RC3 部署进度的账户使用 [RC3 恢复页](https://kkaqua.github.io/Blockshire/ver-004/rc3/deploy/)。
+
+[Ver. 004 RC2 源码](https://github.com/kKAqua/Blockshire/tree/ba151f6366aeee53e2bc4e6cd9329819fc225aa2/contracts/ver-004/)引入按栏解锁和分阶段照料。仅已有 RC2 部署记录的账户使用 [RC2 恢复页](https://kkaqua.github.io/Blockshire/ver-004/rc2/deploy/)。新测试直接从 RC4 开始。
 
 [Ver. 004 RC1 源码](https://github.com/kKAqua/Blockshire/tree/4d011712505e7917ef575433e889fe96c44230bb/contracts/ver-004/)与[当时的游戏规则](https://github.com/kKAqua/Blockshire/tree/4d011712505e7917ef575433e889fe96c44230bb/docs/ver-004/)保留在原提交。该版本引入农作物和畜产品回购后自动入库上架、管理员销毁官方库存的规则。后续候选版沿用这些交易规则，部署进度、地址和授权均独立。
 

@@ -1,6 +1,6 @@
 # Blockshire Project Documentation
 
-**[Ver. 004 RC3](ver-004/MECHANICS.en.md) · Pending deployment.** Players may spend 120 SEED to unlock an automatic feeder for all three spots in a pen. The feeder uses a stored meal at the hunger threshold until you collect, then only at the critical threshold while idle. Start each cycle and collect by hand. Official produce buybacks still restock the shop. [Try feeding in Editor](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004).
+**[Ver. 004 RC4](ver-004/MECHANICS.en.md) · Pending deployment.** Players may spend 120 SEED to unlock an automatic feeder for all three spots in a pen. The pen holds 48 meals in total. Earlier deadlines take priority, with rotating priority when tied animals compete for the last meals. The feeder uses a stored meal at the hunger threshold until you collect, then only at the critical threshold while idle. Start each cycle and collect by hand. Official produce buybacks still restock the shop. [Try feeding in Editor](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004).
 
 **Ver. 003 RC5** is live on Base Sepolia at an initial 10× speed. A total of 12 transactions completed 18 deployment steps. The [public record](../deployments/84532/ver-003-rc5/manifest.json) lists 37 addresses.
 

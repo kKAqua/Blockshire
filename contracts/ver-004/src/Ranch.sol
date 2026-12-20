@@ -212,6 +212,7 @@ abstract contract Ranch is ReentrancyGuard {
         ++pen.count;
         AnimalSlot storage entry = pen.animals[position];
         workshop.resize(msg.sender, slot, animal, 1, pen.count);
+        _sync(slot, position, 0, 4);
         entry.occupied = true;
         entry.lastFed = _tick();
         emit PenChanged(msg.sender, slot, animal, true);

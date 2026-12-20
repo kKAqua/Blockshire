@@ -5,7 +5,7 @@ import {Clones} from "@openzeppelin/contracts/proxy/Clones.sol";
 import {GenesisPlan} from "./GenesisPlan.sol";
 import {FarmRules} from "./FarmRules.sol";
 
-import {FeedReserve, IFeedHome} from "./FeedReserve.sol";
+import {FeedReserve, IFeedHome, FeedPlanner} from "./FeedReserve.sol";
 import {WeatherRules} from "./WeatherRules.sol";
 import {TestDollar} from "./testnet/TestDollar.sol";
 
@@ -69,10 +69,14 @@ contract FarmBalance is WeatherRules, FeedReserve {
     }
 
     modifier checked(uint64 expected) {
+        _advance(expected);
+        _;
+    }
+
+    function _advance(uint64 expected) private {
         if (msg.sender != home.owner()) revert Unauthorized();
         if (expected != balanceRevision) revert StaleRevision();
         ++balanceRevision;
-        _;
     }
 
     function cropRule(uint8 id) public view returns (GenesisPlan.Crop memory spec, uint8 water) {
@@ -340,7 +344,7 @@ contract FarmBalance is WeatherRules, FeedReserve {
 
 /// @notice Isolates the tuning bytecode from Homestead's creation code.
 /// Only the instance returned to a home's constructor is ever used by that home.
-contract BalanceFactory {
+contract BalanceFactory is FeedPlanner {
     FarmBalance public immutable implementation = new FarmBalance();
     TestDollar public immutable mockUSDC = new TestDollar(true);
     TestDollar public immutable mockUSDT = new TestDollar(false);
