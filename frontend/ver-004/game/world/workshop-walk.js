@@ -1,10 +1,8 @@
-// The workshop runs inside the same sandbox as the market. Only the smith
-// forwards an interaction to the parent, never the doorway or room load.
-globalThis.enterWorkshop=function({canvas,BS,smithId,people,drawGenesis,routePlanner,interact,leave,reduced,shade}){
+// The public workshop is open for free exploration. The only exit is south.
+globalThis.enterWorkshop=function({canvas,BS,people,drawGenesis,routePlanner,leave,reduced,shade}){
   const room=makeWorkshop(),c=canvas.getContext('2d',{alpha:false})
-  const {width,height,spawn,smith,counter,exit,can}=room
+  const {width,height,spawn,exit,can}=room
   const actor={x:spawn[0],y:spawn[1],stride:0,face:'front',walk:false}
-  const vendor={x:smith[0],y:smith[1],face:'front'}
   // Use the estate's indoor pathfinder in half-resolution board units.
   const plan=routePlanner({indoor:true},(x,y)=>can(x*2,y*2))
   const half=p=>({x:p.x/2,y:p.y/2})
@@ -12,40 +10,31 @@ globalThis.enterWorkshop=function({canvas,BS,smithId,people,drawGenesis,routePla
   const near=$('near'),talk=$('talk'),hint=$('hint'),stick=$('stick')
   const clamp=(v,lo,hi)=>Math.min(Math.max(lo,v),hi)
   const distance=([x,y])=>Math.hypot(x-actor.x,y-actor.y)
-  const nearby=()=>distance(counter)<=86?'smith':distance(exit)<=78?'exit':''
-  const label=id=>id==='smith'?'Talk to '+(BS.cast[smithId]?.name||'the smith'):'Return to plaza'
+  const nearExit=()=>distance(exit)<=78
+  const label='Return to plaza'
   const keys=new Set(),fine=matchMedia('(pointer:fine)').matches
-  let view,press,path=[],pending='',time=0,last=0,leaving=false
+  let view,press,path=[],exiting=false,time=0,last=0,leaving=false
   function unhover(){
     hint.hidden=true;canvas.style.cursor=''
   }
   function stop(){
-    keys.clear();press=null;stick.hidden=true;path=[];pending='';actor.walk=false;unhover()
+    keys.clear();press=null;stick.hidden=true;path=[];exiting=false;actor.walk=false;unhover()
   }
-  function use(id){
-    if(!id||id!==nearby()||leaving)return
-    stop()
-    if(id==='exit'){leaving=true;leave();return}
-    actor.face='back'
-    interact()
+  function useExit(){
+    if(leaving||!nearExit())return
+    stop();leaving=true;leave()
   }
   function point(e){
     return [view.x+e.clientX/view.z,view.y+e.clientY/view.z]
   }
-  function hit([x,y]){
-    if((Math.abs(x-vendor.x)<37&&y>vendor.y-102&&y<=vendor.y)||
-      (x>=490&&x<=774&&y>=320&&y<=424))return 'smith'
-    if(x>=502&&x<=650&&y>=622&&y<=722)return 'exit'
-    return ''
-  }
+  const threshold=([x,y])=>x>=502&&x<=650&&y>=622&&y<=722
   function walk(pos){
-    pending=hit(pos)
-    if(pending==='smith'&&nearby()===pending)return use(pending)
-    const [x,y]=pending==='smith'?counter:pending==='exit'?exit:pos
+    exiting=threshold(pos)
+    const [x,y]=exiting?exit:pos
     path=plan(half(actor),half({x,y})).map(p=>[p.x*2,p.y*2])
-    if(!path.length){const id=pending;pending='';use(id)}
+    if(!path.length&&exiting)useExit()
   }
-  talk.onclick=()=>{canvas.focus({preventScroll:true});use(nearby())}
+  talk.onclick=()=>{canvas.focus({preventScroll:true});useExit()}
   canvas.addEventListener('pointerdown',e=>{
     if(e.button!==0||!e.isPrimary||leaving)return
     stop();canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId)
@@ -60,9 +49,8 @@ globalThis.enterWorkshop=function({canvas,BS,smithId,people,drawGenesis,routePla
       const f=Math.min(1,28/(len||1))
       stick.firstElementChild.style.transform='translate('+x*f+'px,'+y*f+'px)'
     }else if(e.pointerType==='mouse'){
-      const id=hit(point(e))
-      if(!id)return unhover()
-      canvas.style.cursor='pointer';hint.hidden=false;hint.textContent=label(id)
+      if(!threshold(point(e)))return unhover()
+      canvas.style.cursor='pointer';hint.hidden=false;hint.textContent=label
       const x=clamp(e.clientX+12,6,innerWidth-hint.offsetWidth-6)
       hint.style.transform='translate('+x+'px,'+Math.max(6,e.clientY-hint.offsetHeight-10)+'px)'
     }
@@ -76,10 +64,10 @@ globalThis.enterWorkshop=function({canvas,BS,smithId,people,drawGenesis,routePla
   })
   addEventListener('keydown',e=>{
     if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey)return
-    if(e.code==='KeyE'&&!e.repeat){e.preventDefault();use(nearby());return}
+    if(e.code==='KeyE'&&!e.repeat){e.preventDefault();useExit();return}
     if(!/^(Arrow(Left|Right|Up|Down)|Key[WASD]|Shift(Left|Right))$/.test(e.code))return
     e.preventDefault();keys.add(e.code)
-    if(!e.code.startsWith('Shift')){path=[];pending='';unhover()}
+    if(!e.code.startsWith('Shift')){path=[];exiting=false;unhover()}
   })
   addEventListener('keyup',e=>keys.delete(e.code))
   addEventListener('blur',stop)
@@ -100,13 +88,13 @@ globalThis.enterWorkshop=function({canvas,BS,smithId,people,drawGenesis,routePla
       else if(can(x,y+dy*f))actor.y+=dy*f
       const d=Math.hypot(actor.x-x,actor.y-y)
       actor.stride+=d;actor.walk=d>.001
-      if(target&&d<.001&&n>.01){path=[];pending=''}
+      if(target&&d<.001&&n>.01){path=[];exiting=false}
     }
     if(target&&distance(target)<.01){
       path.shift()
-      if(!path.length&&pending){const id=pending;pending='';use(id);return}
+      if(!path.length&&exiting)return useExit()
     }
-    if(actor.walk&&distance(exit)<18)use('exit')
+    if(actor.walk&&distance(exit)<18)useExit()
   }
   function render(dt){
     const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight),z=Math.max(w/width,h/height)
@@ -120,9 +108,8 @@ globalThis.enterWorkshop=function({canvas,BS,smithId,people,drawGenesis,routePla
     const sx=canvas.width/vw,sy=canvas.height/vh
     c.setTransform(sx,0,0,sy,-view.x*sx,-view.y*sy)
     c.imageSmoothingEnabled=false
-    const id=!path.length&&stick.hidden&&nearby()
     room.draw(c,time,()=>{
-      if(!pending&&path.length){
+      if(!exiting&&path.length){
         const [x,y]=path.at(-1)
         c.strokeStyle='#ffe49e';c.lineWidth=2;c.beginPath()
         c.moveTo(x-14,y);c.lineTo(x,y-7);c.lineTo(x+14,y);c.lineTo(x,y+7);c.closePath();c.stroke()
@@ -131,26 +118,17 @@ globalThis.enterWorkshop=function({canvas,BS,smithId,people,drawGenesis,routePla
         BS.follow(c,actor,time,2)
         drawGenesis(c,people,BS.loadout.hero,actor,time,2,reduced)
       }
-    },()=>{
-      drawGenesis(c,people,smithId,vendor,time,2,reduced)
-      if(id==='smith')return
-      const x=vendor.x,y=vendor.y-94
-      c.fillStyle='#372236';c.fillRect(x-14,y,28,17);c.fillRect(x-4,y+17,6,4)
-      c.fillStyle='#ffedbf';c.fillRect(x-12,y+2,24,13);c.fillRect(x-2,y+15,3,4)
-      c.fillStyle='#532931';for(const i of [-7,0,7])c.fillRect(x+i-2,y+7,4,4)
     },reduced,actor.y,actor.x)
     shade?.(c,width,height)
     BS.world({...view,actor,baseScale:2},c)
-    near.hidden=!id
-    if(id){
-      // The red carpet and threshold must remain tappable after closing the shop.
-      const focus=id==='smith'?vendor:actor
-      const x=clamp((focus.x-view.x)*z,Math.min(92,w/2),Math.max(w-92,w/2))
-      const y=clamp((focus.y-94-view.y)*z-42,Math.min(114,h*.26),h-126)
+    near.hidden=!!path.length||!stick.hidden||!nearExit()
+    if(!near.hidden){
+      const x=clamp((actor.x-view.x)*z,Math.min(92,w/2),Math.max(w-92,w/2))
+      const y=clamp((actor.y-94-view.y)*z-42,Math.min(114,h*.26),h-126)
       near.style.left=Math.round(x)+'px'
       near.style.top=Math.round(y)+'px'
       near.style.bottom='auto'
-      const caption=(fine?'E · ':'')+label(id)
+      const caption=(fine?'E · ':'')+label
       if(talk.textContent!==caption)talk.textContent=caption
     }
   }

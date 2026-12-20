@@ -26,8 +26,8 @@ function walk(from,to){
   return path
 }
 
-test('pool and both garden benches block straight walks and project taps to their rims',()=>{
-  for(const [x,y,rx,ry] of [[1156,680,238,132],[640,825,144,58],[1490,966,141,54]]){
+test('the pool still blocks straight walks and projects taps to its rim',()=>{
+  for(const [x,y,rx,ry] of [[1156,680,238,132]]){
     assert.ok(!can(x,y))
     const [u,v]=nearest(x,y)
     assert.ok(can(u,v))
@@ -38,64 +38,77 @@ test('pool and both garden benches block straight walks and project taps to thei
 })
 
 test('both ends of the arrival strip can reach every shop, gate and the river bridge',()=>{
-  const targets=[[212,512],[487,1043],[1660,830],[2045,441],[1684,1294],[1492,359],[2190,484]]
+  const targets=[[212,512],[487,1043],[1790,886],[2094,410],[1982,507],[1684,1294],[1492,359],[2190,484]]
   for(const point of targets){
     walk([1030,861],point)
     walk(point,[1282,889])
   }
   walk([1500,279],[1090,1300])
-  walk([1932,590],[1890,880])
+  walk([1932,590],[1835,898])
 })
 
 test('the market bin has a solid base and free approaches from the fountain and trading counter',()=>{
-  for(const point of [[1479,731],[1505,735],[1531,731]])assert.ok(!can(...point))
-  walk([1156,868],[1505,770])
-  walk([1471,746],[1660,830])
+  for(const point of [[1609,786],[1635,791],[1661,786]])assert.ok(!can(...point))
+  walk([1156,868],[1635,826])
+  walk([1601,802],[1790,886])
 })
 
-test('the relocated market is an island with walkable lanes on every side',()=>{
-  for(const p of [[1546,711],[1679,738],[1650,610],[1754,798],[1846,733]])assert.ok(!can(...p))
-  const lanes=[[1450,515],[1900,515],[1900,850],[1450,850]]
-  for(const [i,p] of lanes.entries())assert.equal(walk(p,lanes[(i+1)%4]).length,1)
-  assert.ok(walk([1450,690],[1900,690]).length>1)
-  walk([2045,441],[1660,830])
+test('the trading post meets the east bank and leaves the fountain ring open',()=>{
+  for(const p of [[1676,767],[1809,794],[1790,666],[1865,853],[1965,789],[2050,797]])assert.ok(!can(...p))
+  assert.equal(walk([1510,550],[1510,930]).length,1)
+  walk([2094,410],[1790,886])
+  walk([1790,886],[2190,484])
 })
 
-test('clicking the roof, door or stairs and pressing E at the threshold target the workshop',()=>{
+test('the awning opens the service and the wooden door leads inside by click or E',()=>{
   const walkCode=runtime.slice(runtime.indexOf('"walk.mjs":()=>{'))
   const controls=walkCode.slice(walkCode.indexOf('const points='),walkCode.indexOf('const dir='))
   const proximity=walkCode.slice(walkCode.indexOf('function nearest(){'),walkCode.indexOf('function interact(){'))
   const {hit,points,at}=runInNewContext(controls+'\nconst spots=points\n'+
     'function at(x,y){const player={x,y}\n'+proximity+'\nreturn nearest()}\n({hit,points,at})',
-    {streets:{can},hypot:Math.hypot,square:{nearBin:p=>Math.hypot(p.x-1505,p.y-735)<80,nextTo:()=>false}})
-  assert.deepEqual([...points.forge],[2045,441,'back'])
-  assert.deepEqual([...points.trade],[1660,830,'back'])
-  for(const p of [[1810,79],[1690,328],[1960,310],[1996,381],[2094,438]])assert.equal(hit(...p,[]),'forge')
-  assert.equal(at(1505,770),'discard')
-  assert.equal(at(2045,441),'forge')
-  assert.equal(at(1660,830),'trade')
-  assert.equal(hit(1679,738,[]),'trade')
-  for(const [name,x,y] of [['herbs',240,790],['baker',664,1051],['seeds',287,1100]]){
+    {streets:{can},hypot:Math.hypot,square:{nearBin:p=>Math.hypot(p.x-1635,p.y-791)<80,nextTo:()=>false}})
+  assert.deepEqual([...points.forge],[2094,410,'back'])
+  assert.deepEqual([...points.smith],[1982,507,'back'])
+  assert.deepEqual([...points.trade],[1790,886,'back'])
+  for(const p of [[1895,135],[2019,320],[2094,377],[2094,410]])assert.equal(hit(...p,[]),'forge')
+  for(const p of [[1970,423],[1993,453],[1890,385],[1958,486],[2018,391]])assert.equal(hit(...p,[]),'smith')
+  assert.equal(at(1635,826),'discard')
+  assert.equal(at(2094,432),'forge')
+  assert.equal(at(1982,534),'smith')
+  assert.equal(at(1790,886),'trade')
+  for(const [name,x,y] of [['trade',1813,764],['seeds',287,1100],['camp',1765,1243]]){
     assert.equal(hit(x,y,[]),name)
     const [u,v]=points[name]
     assert.equal(at(u,v),name)
-    walk([438,932],[u,v])
+    walk([285,931],[u,v])
   }
-  assert.equal(hit(1668,520,[]),undefined)
+  for(const p of [[240,790],[664,1051],[1668,520]])assert.equal(hit(...p,[]),undefined)
   assert.equal(hit(1492,290,[]),'home')
   assert.equal(hit(2190,484,[]),'river')
 })
 
-test('vendors have clear approaches and both Editor arrival points lead back to the square',()=>{
-  for(const point of [[2016,468],[1882,498],[438,932],[244,901],[672,1154]]){
+test('north seats hug the fence and previous seats and extra booths are clear',()=>{
+  for(const x of [984,1188]){
+    assert.ok(!can(x,324))
+    walk([x,350],[1084,420])
+  }
+  for(const point of [[2094,432],[1868,540],[285,931],[1084,420],[1810,933],[1982,534],
+    [640,825],[1490,966],[240,810],[664,1071]]){
     walk(point,[1156,863])
     walk(point,[212,512])
   }
-  assert.ok(!can(240,810))
-  assert.ok(!can(664,1071))
-  walk([244,901],[487,1043])
-  walk([487,1043],[672,1154])
-  walk([672,1154],[1660,830])
+  assert.equal(walk([500,825],[790,825]).length,1)
+  assert.equal(walk([1370,966],[1660,966]).length,1)
+  walk([240,810],[487,1043])
+  walk([487,1043],[664,1071])
+  walk([664,1071],[1790,886])
+})
+test('service roles are independent of the player collection',()=>{
+  const source=runtime.slice(runtime.indexOf('"npc.mjs":()=>{'),runtime.indexOf('"walk.mjs":()=>{'))
+  const npc=runInNewContext(source.slice(source.indexOf('const npc='),source.indexOf('function residentVisible'))+';npc')
+  assert.deepEqual(Object.keys(npc),['seeds','trade','camp'])
+  for(const p of Object.values(npc))assert.ok(!('actor' in p))
+  assert.doesNotMatch(runtime,/paintLocals|Honey Bakery|Flower Stall/)
 })
 test('south fences keep the exit open and the side paths connected around both gardens',()=>{
   for(const point of [[855,1250],[1380,1260],[2010,780],[98,742],[1110,280]])assert.ok(!can(...point))
