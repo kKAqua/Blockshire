@@ -1,6 +1,6 @@
 # Blockshire 项目文档
 
-**[Ver. 004 RC2](ver-004/#care) · 待部署**　每栏可选付 120 SEED 解锁自动喂食。保活与照料各自按需消耗储粮，均不自动生产。沿用官方回购入库及上架规则。[前往 Editor 演练](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004)。
+**[Ver. 004 RC3](ver-004/#care) · 待部署**　每栏可选付 120 SEED 解锁自动喂食。从开始生产到收取前，每到饥饿时消耗一餐。空闲时到濒死才消耗一餐。生产和收取仍需手动操作。沿用官方回购入库及上架规则。[前往 Editor 演练](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004)。
 
 **Ver. 003 RC5** 已部署至 Base Sepolia，初始倍率 10×。12 笔交易完成 18 项部署操作，[公开记录](../deployments/84532/ver-003-rc5/manifest.json)列出 37 个地址。
 

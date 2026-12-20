@@ -122,7 +122,9 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
   await click('linkedAsset','6-1-5000')
   await click('worldEdit','animalCare-0|6-1-5000')
   assert.match(dialog.innerHTML,/30 分钟.*1 小时.*24 小时.*72 小时/)
-  assert.match(dialog.innerHTML,/满槽预计额外覆盖/)
+  assert.match(dialog.innerHTML,/一直未收取.*24 小时.*一直空闲.*48 天/)
+  assert.match(dialog.innerHTML,/收取不会重置进食时间/)
+  assert.doesNotMatch(dialog.innerHTML,/保活模式|照料模式|Survival/)
   assert.equal(fields.rule4.value,'48')
   fields.rule0.value='2250'
   await click('submit','',true)

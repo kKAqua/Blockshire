@@ -1,8 +1,8 @@
-# Ver. 004 RC2 · 管理台
+# Ver. 004 RC3 · 管理台
 
 [中文白皮书](../../../docs/ver-004/README.md#store) · [部署与恢复](../ROUNDS.md) · [公开记录导入](../scripts/IMPORT.md) · [English](#english)
 
-[管理台](https://kkaqua.github.io/Blockshire/ver-004/#nfts)默认使用沙盒。**RC2 尚未部署，沙盒演练只修改本地数据。** [Genesis 预设](../config/genesis.dashboard.json)与[原始示例](../config/genesis.example.json)可用于核对初始配置。真实操作需先连接对应部署并核对网络、合约地址和权限。
+[管理台](https://kkaqua.github.io/Blockshire/ver-004/#nfts)默认使用沙盒。**RC3 尚未部署，沙盒演练只修改本地数据。** [Genesis 预设](../config/genesis.dashboard.json)与[原始示例](../config/genesis.example.json)可用于核对初始配置。真实操作需先连接对应部署并核对网络、合约地址和权限。
 
 农牧参数、自动喂食槽状态及预存食物归属于本轮家园的 `balanceRules()` 实例。与 `BalanceFactory.implementation()` 核对实现后，使用实例地址读取规则、提交交易并检查事件。
 
@@ -10,13 +10,15 @@
 
 在「NFT 管理」选中动物或对应畜产品，进入「关联规则」查看[品种照料参数](../../../docs/ver-004/README.md#care)。家园所有者可以按品种调整四个时间点及每只动物的储粮餐数。也可在[全局参数](https://kkaqua.github.io/Blockshire/ver-004/#world)的「时间与水源 → 自动喂食槽解锁」调整所有牧栏共用的解锁报价。
 
-| 参数 | RC2 初始值 | 修改后何时生效 |
+| 参数 | RC3 初始值 | 修改后何时生效 |
 | --- | --- | --- |
 | 饥饿、停产、濒死、饿死 | 9,000、18,000、432,000、1,296,000 游戏刻 | 空栏首次入栏时锁定，原栏清空后才采用新值 |
 | 储粮上限 | 每只 48 餐，可设 1–144 餐 | 与照料时限一起锁定，同栏各位置单独存粮 |
 | 自动喂食槽价格 | 每栏 120 整 SEED，可设 1–65,535 | 未解锁的牧栏使用新报价。已解锁的牧栏无须补差价 |
 
-四个时间点严格递增，首个必须晚于该品种所有可用地形的最长生产周期，最后一个最多 31,536,000 刻。改变生产周期或地形系数时一并检查饥饿时间。10× 时每秒 5 刻，初始时限对应约 30 分钟、1 小时、24 小时和 72 小时。调速会改变实际等待时间。预览时确认单位、角色、地址和当前版本号。照料模式在饥饿门槛用餐，保活模式在濒死门槛用餐。调整这两个门槛也会改变对应模式的耗粮速度。
+四个时间点严格递增，首个必须晚于该品种所有可用地形的最长生产周期，最后一个最多 31,536,000 刻。改变生产周期或地形系数时一并检查饥饿时间。10× 时每秒 5 刻，初始时限对应约 30 分钟、1 小时、24 小时和 72 小时。调速会改变实际等待时间。预览时确认单位、角色、地址和当前版本号。
+
+**自动喂食只需存粮。** 已启动生产且尚未收取时，玩家需在饥饿前存粮，之后每到饥饿门槛就消耗一餐。收取时结算已吃掉的食物。动物空闲时可在濒死前存粮，到濒死门槛才消耗一餐。收取不会重置进食时间。喂食槽不会启动下一轮生产、收取产物或补水。天气仍会影响动物。
 
 `FarmBalance.setAnimalCare` 与 `setFeederPrice` 均校验 `balanceRevision`。交易确认后核对最新 `animalCare` 和 `feederPrice`。已入住牧栏请读 `penFeeding`，避免把新参数当成已有牧栏的期限。自动槽内的粮食由玩家单独管理，官方库存销毁操作不能动用这些食物。
 
@@ -38,8 +40,8 @@
 
 ## English
 
-The [NFT dashboard](https://kkaqua.github.io/Blockshire/ver-004/#nfts) starts in a local sandbox. RC2 is pending deployment. With a verified deployment selected, open a crop or animal product and choose inventory management. A successful buyback adds exactly the purchased quantity to inventory and listings. Direct transfers and minted stock need separate listing.
+The [NFT dashboard](https://kkaqua.github.io/Blockshire/ver-004/#nfts) starts in a local sandbox. RC3 is pending deployment. With a verified deployment selected, open a crop or animal product and choose inventory management. A successful buyback adds exactly the purchased quantity to inventory and listings. Direct transfers and minted stock need separate listing.
 
-The Homestead owner can tune hunger, production stop, critical health, starvation and reserve meals per breed. Use ascending game ticks, starting later than the longest enabled local production cycle. The initial values are 9,000, 18,000, 432,000 and 1,296,000 ticks with 48 meals per animal. Check the locked terms of each occupied pen via `penFeeding`. The hunger threshold sets the Care meal interval. The critical threshold sets the Survival meal interval. The global feeder price starts at 120 whole SEED per pen. A later quote applies only to future unlocks. A player's stored food is outside official stock.
+The Homestead owner can tune hunger, production stop, critical health, starvation and reserve meals per breed. Use ascending game ticks, starting later than the longest enabled local production cycle. The initial values are 9,000, 18,000, 432,000 and 1,296,000 ticks with 48 meals per animal. Check the locked terms of each occupied pen via `penFeeding`. Players simply store food. During production and until collection, a meal is consumed at the hunger threshold. Once idle, the next meal is due at the critical threshold measured from the last meal. Players must stock food before the applicable threshold. Collection settles the meals already eaten and leaves the feeding clock unchanged. The feeder cannot start production, collect produce or refill water. The global feeder price starts at 120 whole SEED per pen. A later quote applies only to future unlocks. A player's stored food is outside official stock.
 
 Set the listed total to zero to take stock off sale. Disable buybacks first if new purchases should also stop. Only the Homestead owner can call `burnProduce` to permanently destroy produce held by the official store. Check both current quantities before signing. A change to either value invalidates the request. Unlisted units are consumed first. The new listing is capped at the remaining inventory. The burn leaves player balances and SEED untouched. Read stock again after confirmation.

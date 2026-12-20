@@ -13,11 +13,11 @@
 | Ver. 001 | 原版游戏和部署记录保留 | [合约](contracts/ver-001/) · [部署记录](deployments/84532/qa-001/) · [ABI](deployments/84532/qa-001/abi.json) |
 | Ver. 002 RC1 | Base Sepolia · 1× 已部署，21 笔交易已确认 | [部署记录](deployments/84532/qa-002/) · [合约](contracts/ver-002/) · [NPC、工具与委托](contracts/ver-002/RC1.zh-CN.md) · [配置](contracts/ver-002/config/) |
 | Ver. 003 RC5 | Base Sepolia · 初始 10×，12 笔交易，18 项核验通过 | [部署记录](deployments/84532/ver-003-rc5/) · [合约](contracts/ver-003/) · [游戏规则](docs/ver-003/) |
-| Ver. 004 RC2 | 候选版 · 待部署 | [照料规则](docs/ver-004/#care) · [商店规则](docs/ver-004/#store) · [合约](contracts/ver-004/) · [Editor 演练](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) |
+| Ver. 004 RC3 | 候选版 · 待部署 | [照料规则](docs/ver-004/#care) · [商店规则](docs/ver-004/#store) · [合约](contracts/ver-004/) · [Editor 演练](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) |
 
-### Ver. 004 RC2 · 牧场照料与商店库存
+### Ver. 004 RC3 · 牧场照料与商店库存
 
-初始 10× 下，动物入栏或上次进食后约 30 分钟饥饿、1 小时停产、24 小时濒死、72 小时饿死。每个已建牧栏可选付 120 SEED 解锁自动喂食，三个位置分别存粮。**Survival** 到濒死时才喂一餐，**Care** 在饥饿时喂一餐。两种模式都不会自动开始生产。可在 [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) 选择 **Play scene → Practice → Try automatic feeding** 对照两种模式。
+初始 10× 下，动物入栏或上次进食后约 30 分钟饥饿、1 小时停产、24 小时濒死、72 小时饿死。每个已建牧栏可选付 120 SEED 解锁自动喂食，三个位置分别存粮。存好粮即可。生产开始至收取前，每到饥饿时吃一餐。收取后空闲时，每到濒死时才吃一餐。自动喂食不启动新生产，也不自动收取。可在 [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) 选择 **Play scene → Practice → Try automatic feeding** 对比两只鸡的收成和耗粮。
 
 官方回购的农作物和畜产品自动入库并上架。家园管理员可销毁商店库存，优先扣未上架的部分。目标为 Base Sepolia，初始倍率 10×。在新合约部署和核验前，使用 [Editor](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) 的 **Play scene → Practice → Try shop restocking** 练习卖出和买回。旧版账户、余额与进度保留在原合约。
 

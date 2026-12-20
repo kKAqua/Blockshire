@@ -31,7 +31,7 @@ async function fixture(changes={}) {
       penFeeding:()=>m.terms??[m.care?.[0]??480n,540n,600n,m.care?.[1]??720n,48n],
       feederPrice:()=>m.feederPrice??120n,
       feederUnlocked:(_,slot)=>slot===1&&!!m.feeder,
-      feederState:()=>[m.status.dead?4n:m.stage??0n,m.status.lastFed,m.meals??0n,m.next??0n,m.conserve??false],
+      feederState:()=>[m.status.dead?4n:m.stage??0n,m.status.lastFed,m.meals??0n,m.next??0n],
     }),
     Wildlife:contract({
       cycle:(breed,region)=>{assert.equal(breed,0);assert.equal(region,1);return 240n},
@@ -282,14 +282,19 @@ test('no disposal charge for living animals, including a loss during wallet revi
     await assert.rejects(tx.validate())
   }
 })
-test('ranch shows a blocked occupied spot until the player can pay the displayed price',async t=>{
+function installRanchDOM(t){
   const original=globalThis.document
-  const make=tag=>({tag,children:[],style:{},setAttribute(){},append(el){this.children.push(el)},
+  const make=tag=>({tag,children:[],style:{},setAttribute(key,value){this[key]=value},append(el){this.children.push(el)},
     contains(el){return this===el||this.children.some(x=>x.contains(el))},replaceChildren(){this.children=[]},
     querySelectorAll(){return this.all().filter(x=>x.tag==='button'&&!x.disabled)},
     all(){return [this,...this.children.flatMap(x=>x.all())]}})
   globalThis.document={createElement:make}
   t.after(()=>{globalThis.document=original})
+  return make
+}
+
+test('ranch shows a blocked occupied spot until the player can pay the displayed price',async t=>{
+  const make=installRanchDOM(t)
   for(const balance of [unit,2n*unit]){
     const ctx=await fixture({animal:true,balance,status:loss()}),host=make('main'),sent=[]
     renderRanch(host,{...ctx,section:'pen',detail:{pen:1},send:tx=>sent.push(tx)})
@@ -384,13 +389,7 @@ test('pen care rejects colliding stages and mismatched snapshot clocks',async()=
 })
 
 test('spot gauges track production independently of starvation and rain blocks bucket use',async t=>{
-  const original=globalThis.document
-  const make=tag=>({tag,children:[],style:{},setAttribute(){},append(el){this.children.push(el)},
-    contains(el){return this===el||this.children.some(x=>x.contains(el))},replaceChildren(){this.children=[]},
-    querySelectorAll(){return this.all().filter(x=>x.tag==='button'&&!x.disabled)},
-    all(){return [this,...this.children.flatMap(x=>x.all())]}})
-  globalThis.document={createElement:make}
-  t.after(()=>{globalThis.document=original})
+  const make=installRanchDOM(t)
   const ctx=await fixture({animal:true,ready:250n,weather:2,charges:2n})
   const host=make('main')
   let clock,refreshes=0
@@ -411,6 +410,33 @@ test('spot gauges track production independently of starvation and rain blocks b
   clock({tick:251n})
   assert.equal(meter('care-production').value,240)
   assert.equal(refreshes,1)
+})
+
+test('only meal count is selectable and the last meal anchors both production and idle countdowns',async t=>{
+  const make=installRanchDOM(t)
+  for(const ready of [250n,80n,0n]){
+    const gap=ready?480n:600n
+    const ctx=await fixture({animal:true,feeder:true,meals:2n,ready,next:10n+gap,
+      status:{...status(),resolved:ready===80n,units:ready===80n?1n:0n}})
+    const host=make('main'),sent=[]
+    renderRanch(host,{...ctx,section:'pen',detail:{pen:1},send:tx=>sent.push(tx)})
+    const nodes=host.all()
+    const controls=nodes.find(n=>n.className==='feeder-controls').all()
+    const selectors=controls.filter(n=>n.tag==='select')
+    assert.deepEqual(selectors.map(n=>n['aria-label']),['Meals for spot 3'])
+    assert.equal(nodes.find(n=>n.className==='care-life').value,640+2*Number(gap))
+    const displayed=()=>nodes.map(n=>n.textContent).join(' ')
+    assert.match(displayed(),ready?/Meal in 1m 20s/:/Meal in 1m 44s/)
+    assert.doesNotMatch(displayed(),/switch modes|Survival|Care feeds/)
+    const [count]=selectors
+    count.value='3'
+    count.onchange()
+    assert.match(displayed(),ready?/Until collection · Adds 4m 48s/:/While idle · Adds 6m 0s/)
+    assert.equal(sent.length,0)
+    await controls.find(el=>el.textContent==='Store meals').onclick()
+    assert.deepEqual(methods(sent[0]),['Farm.safeTransferFrom'])
+    assert.deepEqual(sent[0].steps[0].args,[account,a.FarmBalance,4000,3n,feedData(1,2,10,1,Number(ready))])
+  }
 })
 
 test('optional feeder unlock approves exact SEED and rechecks price, allowance, pen, account, pause and affordability',async()=>{
@@ -437,17 +463,17 @@ test('optional feeder unlock approves exact SEED and rechecks price, allowance, 
   await assert.rejects(planFeeder(await fixture({feeder:true}),1,0,'unlock'))
 })
 
-test('food goes directly to the reserve in whole meals, bound to owner, slot, crop, exact portion, clock and mode',async()=>{
-  const ctx=await fixture({animal:true,feeder:true,penRules:[240n,3n,0n,2n,8n,1n]})
+test('food goes directly to the reserve in whole meals, bound to owner, slot, crop, exact portion, last meal and production tick',async()=>{
+  const ctx=await fixture({animal:true,feeder:true,ready:250n,penRules:[240n,3n,0n,2n,8n,1n]})
   const tx=await planFeeder(ctx,1,2,'deposit',3)
   const hex=n=>n.toString(16).padStart(64,'0')
-  const data='0x'+[1,2,10,2,1].map(hex).join('')
+  const data='0x'+[1,2,10,2,250].map(hex).join('')
   assert.deepEqual(tx.steps,[{target:'Farm',method:'safeTransferFrom',args:[account,a.FarmBalance,4000,6n,data]}])
   const step=tx.steps[0]
   assert.ok(playerAction(a,step,account))
   assert.ok(!playerAction(a,step))
   assert.ok(!playerAction(a,step,a.Wildlife))
-  for(const [field,value] of [[0,a.Wildlife],[1,a.Wildlife],[2,5000],[3,5n],[3,290n],[4,'0x'],[4,data+'00'],[4,'0x'+[3,2,10,2,1].map(hex).join('')],[4,'0x'+[1,2,10,0,1].map(hex).join('')],[4,'0x'+[1,2,10,2,2].map(hex).join('')]]){
+  for(const [field,value] of [[0,a.Wildlife],[1,a.Wildlife],[2,5000],[3,5n],[3,290n],[4,'0x'],[4,data+'00'],[4,'0x'+[3,2,10,2,250].map(hex).join('')],[4,'0x'+[1,2,10,0,250].map(hex).join('')],[4,'0x'+[1,2,10,2,2n**53n].map(hex).join('')]]){
     const args=[...step.args];args[field]=value
     assert.ok(!playerAction(a,{...step,args},account))
   }
@@ -458,24 +484,30 @@ test('food goes directly to the reserve in whole meals, bound to owner, slot, cr
   ctx.m.status.lastFed++
   await assert.rejects(tx.validate(),/Feeder changed/)
   ctx.m.status.lastFed--
+  ctx.m.ready=0n
+  await assert.rejects(tx.validate(),/Feeder changed/)
+  ctx.m.ready=250n
   ctx.m.penRules[3]=1n
   await assert.rejects(tx.validate())
-  assert.throws(()=>feedData(1,3,10,1,true))
+  assert.throws(()=>feedData(1,3,10,1,250))
+  for(const invalid of [true,false,-1,2.5,Number.MAX_SAFE_INTEGER+1])assert.throws(()=>feedData(1,2,10,1,invalid))
 })
 
-test('protection cannot be backdated, overfilled or switched without withdrawal',async()=>{
+test('storage is tied to the current cycle and cannot backdate a meal or exceed capacity',async()=>{
   for(const stage of [0,1,2,3,4]){
-    const ctx=await fixture({animal:true,feeder:true,stage,food:100n,status:{...status(),dead:stage===4}})
-    for(const conserve of [true,false]){
-      const quote=planFeeder(ctx,1,2,'deposit',1,conserve)
-      if(stage<(conserve?3:1))await (await quote).validate()
-      else await assert.rejects(quote)
+    for(const ready of [0n,80n,250n]){
+      const ctx=await fixture({animal:true,ready,feeder:true,stage,food:100n,status:{...status(),resolved:ready===80n,dead:stage===4}})
+      const quote=planFeeder(ctx,1,2,'deposit',1)
+      if(stage<(ready?1:3)){
+        const tx=await quote
+        assert.equal(BigInt('0x'+tx.steps[0].args[4].slice(-64)),ready)
+        await tx.validate()
+      }else await assert.rejects(quote)
     }
   }
-  const ctx=await fixture({animal:true,feeder:true,food:100n,meals:47n,conserve:true,next:610n})
-  await (await planFeeder(ctx,1,2,'deposit',1,true)).validate()
-  for(const n of [0,-1,1.2,2,49])await assert.rejects(planFeeder(ctx,1,2,'deposit',n,true))
-  await assert.rejects(planFeeder(ctx,1,2,'deposit',1,false),/Withdraw/)
+  const ctx=await fixture({animal:true,feeder:true,food:100n,meals:47n,next:610n})
+  await (await planFeeder(ctx,1,2,'deposit',1)).validate()
+  for(const n of [0,-1,1.2,2,49])await assert.rejects(planFeeder(ctx,1,2,'deposit',n))
   const withdraw=await planFeeder(ctx,1,2,'withdraw')
   assert.deepEqual(withdraw.steps,[{target:'FarmBalance',method:'withdrawFeed',args:[1,2]}])
   assert.ok(playerAction(a,withdraw.steps[0],account))

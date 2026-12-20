@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {act,advance,createPractice,createShopExample,createFeederExample,rules} from '../game/practice.mjs'
+import {act,advance,createPractice,createShopExample,createFeederExample,rules,feedInterval,canStore} from '../game/practice.mjs'
 import {cropPrices,productPrices,toolPrices,disposalFee} from '../../../contracts/ver-004/scripts/economy-data.mjs'
 
 function blocked(s,...args){
@@ -251,8 +251,8 @@ test('120 SEED opens a feeder once for all three spots and no other pen',()=>{
   blocked(s,'deposit',0,0,0)
   blocked(s,'deposit',0,2)
   act(s,'deposit',0,0,2)
-  act(s,'deposit',0,1,3,false)
-  blocked(s,'deposit',0,1,1,true)
+  act(s,'deposit',0,1,1)
+  act(s,'deposit',0,1,2)
   assert.equal(s.wheat,7)
   act(s,'withdraw',0,1)
   assert.equal(s.wheat,10)
@@ -264,32 +264,81 @@ test('120 SEED opens a feeder once for all three spots and no other pen',()=>{
   assert.equal(s.pens[0].animals[0].meals,0)
 })
 
-test('survival feeds at critical without recovering a lost egg, and each chicken has separate stock',()=>{
+test('the lesson protects an egg for one hour and then needs only one wheat for the next day',()=>{
+  const s=createFeederExample()
+  const [a,b]=s.pens[0].animals
+  act(s,'unlockFeeder')
+  act(s,'deposit',0,0,2)
+  assert.equal(feedInterval(a),rules.hunger)
+  advance(s,rules.hunger-1)
+  assert.deepEqual([a.meals,a.lastFed,a.units],[2,0,1])
+  advance(s,1)
+  assert.deepEqual([a.meals,a.lastFed,a.units],[1,rules.hunger,1])
+  assert.equal(canStore(b),false)
+  blocked(s,'deposit',0,1)
+  advance(s,rules.hunger)
+  assert.deepEqual([a.meals,a.stage,a.units],[0,0,1])
+  assert.deepEqual([b.meals,b.stage,b.units],[0,2,0])
+  act(s,'collect')
+  assert.equal(feedInterval(a),rules.critical)
+  act(s,'deposit',0,0,2)
+  advance(s,rules.critical)
+  assert.deepEqual([a.stage,a.meals,a.units,a.ready,s.eggs],[0,1,0,0,1])
+  assert.equal(b.stage,3)
+  act(s,'withdraw')
+  assert.equal(s.wheat,9)
+  assert.equal(s.pens[0].level,0)
+  blocked(s,'feed')
+})
+
+test('collect keeps the last meal clock and manual feeding reactivates protection without moving stock',()=>{
+  const s=createFeederExample(),a=s.pens[0].animals[0]
+  act(s,'unlockFeeder')
+  act(s,'deposit',0,0,6)
+  advance(s,rules.hunger+123)
+  act(s,'collect')
+  assert.deepEqual([a.lastFed,a.meals],[rules.hunger,5])
+  advance(s,rules.critical-124)
+  assert.deepEqual([a.meals,a.stage],[5,2])
+  advance(s,1)
+  assert.deepEqual([a.meals,a.stage,a.lastFed],[4,0,rules.hunger+rules.critical])
+  act(s,'rain')
+  advance(s,456)
+  act(s,'feed')
+  assert.deepEqual([a.meals,a.lastFed,s.wheat],[4,s.tick,5])
+  advance(s,rules.hunger)
+  assert.deepEqual([a.meals,a.units,a.lastFed],[3,1,s.tick])
+  act(s,'withdraw')
+  assert.deepEqual([a.meals,s.wheat],[0,8])
+})
+
+test('a late deposit cannot rescue an expired egg or an already critical animal',()=>{
   const s=createFeederExample()
   const [a,b]=s.pens[0].animals
   act(s,'unlockFeeder')
   advance(s,rules.stop)
-  blocked(s,'deposit',0,0,1,false)
-  act(s,'deposit',0,0,1,true)
+  blocked(s,'deposit')
+  act(s,'collect')
+  act(s,'collect',0,1)
+  assert.equal(s.eggs,0)
+  act(s,'deposit')
   advance(s,rules.critical-rules.stop)
   assert.deepEqual([a.stage,a.meals,a.units,a.lastFed],[0,0,0,rules.critical])
   assert.equal(b.stage,3)
   blocked(s,'deposit',0,1)
   advance(s,rules.death-rules.critical)
   assert.ok(!a.dead&&b.dead)
-  act(s,'collect')
-  assert.equal(s.eggs,0)
   act(s,'rain')
   act(s,'feed')
   assert.equal(a.stage,0)
 })
 
-test('care protects one pending egg over 24h and never creates more produce',()=>{
+test('48 meals protect one pending egg over 24h and never creates more produce',()=>{
   const s=createFeederExample(),a=s.pens[0].animals[0]
   s.wheat=50
   act(s,'unlockFeeder')
-  act(s,'deposit',0,0,48,false)
-  blocked(s,'deposit',0,0,1,false)
+  act(s,'deposit',0,0,48)
+  blocked(s,'deposit',0,0,1)
   advance(s,rules.critical-1)
   assert.equal(a.meals,1)
   advance(s,1)

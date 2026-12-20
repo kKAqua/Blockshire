@@ -232,7 +232,7 @@ abstract contract Ranch is ReentrancyGuard {
         // The old slot is still readable while the trough settles its historical drain.
         --pen.count;
         workshop.resize(msg.sender, slot, animal, dead ? int8(0) : int8(-1), pen.count);
-        balance.syncFeeder(msg.sender, slot, position, fed, pen.count == 0 ? 2 : 1);
+        _sync(slot, position, fed, pen.count == 0 ? 2 : 1);
         delete pen.animals[position];
         if (pen.count == 0) {
             pen.animal = 0;
@@ -282,7 +282,7 @@ abstract contract Ranch is ReentrancyGuard {
     function _feedAnimal(uint8 slot, uint8 position, bool boost) private {
         (AnimalSlot storage entry, uint256 fed) = _idle(slot, position);
         uint256 tick = _tick();
-        balance.syncFeeder(msg.sender, slot, position, fed, 0);
+        _sync(slot, position, fed, 0);
         entry.lastFed = tick;
         (uint256 duration, uint256 food, uint256 amount) = workshop.production(msg.sender, slot, position, boost);
         home.takeItem(msg.sender, 4000 + food, amount);
@@ -325,13 +325,18 @@ abstract contract Ranch is ReentrancyGuard {
         (,,,,,,end) = balance.livestockState(player, slot, position, pen.animal, entry.lastFed, entry.ready, tick);
     }
 
+    function _sync(uint8 slot, uint8 position, uint256 fed, uint8 action) private {
+        balance.syncFeeder(msg.sender, slot, position, fed, action);
+    }
+
     function _collect(uint8 slot, uint8 position) private {
-        (,, bool resolved, WorldClock.Weather weather, uint256 units, bool dead) =
+        (uint256 fed,, bool resolved, WorldClock.Weather weather, uint256 units, bool dead) =
             animalOutcome(msg.sender, slot, position);
         AnimalSlot storage entry = _occupied(slot, position);
         if (!resolved || dead) revert NotReady();
         uint8 animal = _pens[msg.sender][slot].animal;
         emit AnimalResolved(msg.sender, slot, position, animal, weather, units, false);
+        _sync(slot, position, fed, 3);
         entry.ready = 0;
         uint256 item = 6000 + uint256(animal);
         for (uint256 i; i < units; ++i) {

@@ -1,7 +1,7 @@
 // No arbitrary contract calls or keys. A verified manifest and the app's own ABI
 // identify allowed destinations. The target contracts always enforce permissions.
 import { BrowserProvider, Contract, ZeroAddress, formatUnits, AbiCoder, keccak256, getAddress } from 'ethers'
-import { verifyLive, network, check } from '../scripts/deploy-core.mjs?v=v4rc2'
+import { verifyLive, network, check } from '../scripts/deploy-core.mjs?v=v4rc3'
 import {
   initial,
   itemEffects, waterTools, materialIds,
@@ -17,10 +17,10 @@ import {
   ll,
   readable,
   addr,
-} from './model.mjs?v=v4rc2'
+} from './model.mjs?v=v4rc3'
 import { allFields, effectIds } from '../scripts/talents.mjs'
 
-import { readWorld, worldMethods, revisionFor } from './world.mjs?v=v4rc2'
+import { readWorld, worldMethods, revisionFor } from './world.mjs?v=v4rc3'
 const allowed = {
   AttributeRegistry: [
     'setGeneration',
@@ -437,11 +437,11 @@ export async function openRound(wallet, data, m, account) {
   check(
     ['local', 'sepolia'].includes(m.profile) &&
       m.chainId === (m.profile === 'local' ? 31337 : 84532) &&
-      m.schema === 1 && m.tag === 'ver-004-rc2' && m.speed === 10 &&
+      m.schema === 1 && m.tag === 'ver-004-rc3' && m.speed === 10 &&
       m.addresses?.FarmBalance && m.addresses.TalentBook &&
       m.addresses.NpcBoard &&
       m.addresses.RoundPolicy,
-    '仅支持 Ver. 004 RC2 部署清单',
+    '仅支持 Ver. 004 RC3 部署清单',
   )
   account = addr(account)
   const provider = new BrowserProvider(wallet, undefined, { cacheTimeout: -1, pollingInterval: 750 })

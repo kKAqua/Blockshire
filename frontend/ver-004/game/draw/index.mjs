@@ -5,7 +5,7 @@ import {pools, cardFor, view, drawOp, equipOp, batchFor, revealKey} from './pool
 import {shell, sleeve, heading, booster, deal, front, icon, action, escapeText} from './markup.mjs?v=studio3'
 import { soundBank, sparkles, tilt, flatten } from './effects.mjs'
 
-const prefs='blockshire:ver-004-rc2:pack-ui:v1:'
+const prefs='blockshire:ver-004-rc3:pack-ui:v1:'
 function read(key,fallback){
   try{return JSON.parse(localStorage.getItem(prefs+key))??fallback}catch{return fallback}
 }

@@ -53,8 +53,7 @@ abstract contract FeedReserve is ReentrancyGuard {
         uint16 meals;
         uint8 food;
         uint8 portion;
-        bool conserve;
-        bool spoiled;
+        uint32 interval; // locked to the current production state, never chosen by a player
         uint256 anchor;
     }
 
@@ -66,7 +65,7 @@ abstract contract FeedReserve is ReentrancyGuard {
     function _initReserve() internal { feederPrice = 120; }
 
     event FeederUnlocked(address indexed player, uint8 indexed slot, uint32 price);
-    event FeedStored(address indexed player, uint8 indexed slot, uint8 indexed position, uint256 units, bool conserve);
+    event FeedStored(address indexed player, uint8 indexed slot, uint8 indexed position, uint256 units);
     event FeedConsumed(address indexed player, uint8 indexed slot, uint8 indexed position, uint256 units);
     event FeedReturned(address indexed player, uint8 indexed slot, uint8 indexed position, uint256 units);
     error InvalidFeeder();
@@ -90,8 +89,8 @@ abstract contract FeedReserve is ReentrancyGuard {
         return gap >= c.hungryAfter ? 1 : 0;
     }
 
-    function _interval(FeedCare storage c, bool conserve) private view returns (uint256) {
-        return conserve ? c.criticalAfter : c.hungryAfter;
+    function _interval(FeedCare storage c, uint256 ready) private view returns (uint256) {
+        return ready == 0 ? c.criticalAfter : c.hungryAfter;
     }
 
     // The first meal is always later than production. Evaluate weather using the
@@ -104,10 +103,11 @@ abstract contract FeedReserve is ReentrancyGuard {
         FeedCare storage c = penFeeding[player][slot];
         Reserve storage r = bins[player][slot][position];
         lastFed = r.anchor > manual ? r.anchor : manual;
-        uint256 interval = _interval(c, r.conserve);
-        uint256 count = (tick - lastFed) / interval;
-        if (count > r.meals) count = r.meals;
-        lastFed += count * interval;
+        if (r.meals != 0) {
+            uint256 count = (tick - lastFed) / r.interval;
+            if (count > r.meals) count = r.meals;
+            lastFed += count * r.interval;
+        }
         uint8 stage = _stage(c, tick - lastFed);
         hungry = stage != 0;
         drinkEnd = lastFed + c.dieAfter;
@@ -117,43 +117,41 @@ abstract contract FeedReserve is ReentrancyGuard {
             );
             if (dead) return (manual, false, true, weather, 0, true, ready);
             resolved = true;
-            if (stage >= 2 || r.spoiled || (r.conserve && count != 0)) units = 0;
+            if (stage >= 2) units = 0;
         }
         if (stage == 4) return (lastFed, true, true, 0, 0, true, drinkEnd);
     }
 
     /// @notice Stage 0 healthy, 1 hungry, 2 paused, 3 critical, 4 dead.
     function feederState(address player, uint8 slot, uint8 position) public view returns (
-        uint8 stage, uint256 lastFed, uint16 meals, uint256 nextMeal, bool conserve
+        uint8 stage, uint256 lastFed, uint16 meals, uint256 nextMeal
     ) {
         IFeedHome h = _feedHome();
         IFeedRanch ranch = h.wildlife();
         (,bool occupied,) = ranch.animalAt(player, slot, position);
-        if (!occupied) return (0,0,0,0,false);
+        if (!occupied) return (0,0,0,0);
         bool dead;
         (lastFed,,,,,dead) = ranch.animalOutcome(player, slot, position);
         FeedCare storage c = penFeeding[player][slot];
         stage = dead ? 4 : _stage(c, h.gameTick() - lastFed);
         Reserve storage r = bins[player][slot][position];
-        conserve = r.conserve;
         if (r.meals != 0) {
-            uint256 gap = _interval(c, conserve);
+            uint256 gap = r.interval;
             meals = r.meals - uint16((lastFed - r.anchor) / gap);
             if (!dead && meals != 0) nextMeal = lastFed + gap;
         }
     }
 
     function _settle(address player, uint8 slot, uint8 position) private returns (uint8 stage, uint256 lastFed) {
-        (stage,lastFed,,,) = feederState(player, slot, position);
+        (stage,lastFed,,) = feederState(player, slot, position);
         if (bins[player][slot][position].meals != 0) _burnTo(player, slot, position, lastFed);
     }
 
     function _burnTo(address player, uint8 slot, uint8 position, uint256 lastFed) private {
         Reserve storage r = bins[player][slot][position];
         if (lastFed > r.anchor) {
-            uint256 count = (lastFed - r.anchor) / _interval(penFeeding[player][slot], r.conserve);
+            uint256 count = (lastFed - r.anchor) / r.interval;
             uint256 used = count * r.portion;
-            if (r.conserve) r.spoiled = true;
             r.meals -= uint16(count);
             r.anchor = lastFed;
             _feedHome().farmGoods().burnHeld(4000 + uint256(r.food), used);
@@ -169,24 +167,24 @@ abstract contract FeedReserve is ReentrancyGuard {
         IFeedHome h = _feedHome();
         if (msg.sender != address(h.farmGoods()) || from != operator || units == 0 || data.length != 160
             || !h.canPlay(from)) revert InvalidFeeder();
-        (uint8 slot, uint8 pos, uint256 expected, uint8 size, bool conserve) =
-            abi.decode(data, (uint8, uint8, uint256, uint8, bool));
+        (uint8 slot, uint8 pos, uint256 expected, uint8 size, uint256 expectedReady) =
+            abi.decode(data, (uint8, uint8, uint256, uint8, uint256));
         if (!feederUnlocked[from][slot]) revert InvalidFeeder();
         IFeedRanch ranch = h.wildlife();
-        (, bool occupied,) = ranch.animalAt(from, slot, pos);
+        (, bool occupied, uint256 ready) = ranch.animalAt(from, slot, pos);
         (,,uint8 food,uint8 portion,,) = ranch.workshop().penRules(from, slot);
         if (!occupied || id != 4000 + uint256(food) || size != portion || units % portion != 0) revert InvalidFeeder();
         (uint8 stage, uint256 fed) = _settle(from, slot, pos);
         Reserve storage r = bins[from][slot][pos];
         uint256 total = uint256(r.meals) + units / portion;
-        if (fed != expected || stage >= (conserve ? 3 : 1) || (r.meals != 0 && conserve != r.conserve)
+        if (fed != expected || ready != expectedReady || stage >= (ready == 0 ? 3 : 1)
             || total > penFeeding[from][slot].capacity) revert InvalidFeeder();
         r.anchor = fed;
         r.food = food;
         r.portion = portion;
         r.meals = uint16(total);
-        r.conserve = conserve;
-        emit FeedStored(from, slot, pos, units, conserve);
+        r.interval = uint32(_interval(penFeeding[from][slot], ready));
+        emit FeedStored(from, slot, pos, units);
         return this.onERC1155Received.selector;
     }
 
@@ -209,17 +207,21 @@ abstract contract FeedReserve is ReentrancyGuard {
     /// @dev The ranch supplies the last effective meal from the outcome it
     /// already verified, before resize clears the final animal's climate factor.
     /// Action 0 starts a cycle, 1 releases one spot, 2 empties a pen.
+    /// Action 3 collects. Settle the old interval before switching to idle;
+    /// collection never grants free food or restarts the hunger timer.
     function syncFeeder(address player, uint8 slot, uint8 pos, uint256 fed, uint8 action) external nonReentrant {
         if (msg.sender != address(_feedHome().wildlife())) revert InvalidFeeder();
         Reserve storage r = bins[player][slot][pos];
         if (r.meals != 0) _burnTo(player, slot, pos, fed);
-        if (action != 0) {
+        if (action == 3) {
+            if (r.meals != 0) r.interval = penFeeding[player][slot].criticalAfter;
+        } else if (action != 0) {
             _refund(player, slot, pos);
             delete bins[player][slot][pos];
             if (action == 2) delete penFeeding[player][slot];
         } else {
             r.anchor = _feedHome().gameTick();
-            r.spoiled = false;
+            if (r.meals != 0) r.interval = penFeeding[player][slot].hungryAfter;
         }
     }
 }

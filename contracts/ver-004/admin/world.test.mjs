@@ -159,8 +159,8 @@ test('four elapsed thresholds and feeder capacity preserve the production window
   assert.deepEqual(s.world[key],[9000,18000,432000,1296000,48])
   const summary=worldFor(context(s),s.rows.find(r=>r.key==='6-1-5000'))
   assert.match(summary,/饥饿减产 9,000 刻（约 30 分钟）/)
-  assert.match(summary,/每只存满需 48 份作物.*保活 48 天/)
-  assert.match(summary,/照料 24 小时/)
+  assert.match(summary,/每只存满需 48 份作物.*一直未收取.*24 小时.*一直空闲.*48 天/)
+  assert.doesNotMatch(summary,/保活模式|照料模式|Survival/)
   for(const a of [[2250,4000,5000,6000,1],[2251,2251,5000,6000,1],[2251,4000,4000,6000,1],
     [2251,4000,5000,4999,1],[2251,4000,5000,31536001,1],[2251,4000,5000,6000,0],[2251,4000,5000,6000,145]])
     assert.throws(()=>worldChange(s,key,a))

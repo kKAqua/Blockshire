@@ -1,4 +1,4 @@
-// Player-only entry to a verified Ver. 004 RC2 round. All reads use the same block as the town board.
+// Player-only entry to a verified Ver. 004 RC3 round. All reads use the same block as the town board.
 const pools = ['Character', 'House', 'Farm']
 const collections = ['GenesisCharacters', 'Houses', 'Farms']
 const tokens = ['MockUSDC', 'MockUSDT']

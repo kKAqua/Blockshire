@@ -18,7 +18,7 @@
 
 在仓库根目录使用 `node --test tools/toolbox/studio/pets.test.mjs` 检查帧边界、方向、动作和预览配方。
 
-## Ver. 004 RC2 自动喂食与库存演练
+## Ver. 004 RC3 自动喂食与库存演练
 
 [场景制作](https://kkaqua.github.io/Blockshire/editor/?version=004) → [Ver. 004 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) → [定稿核对](https://kkaqua.github.io/Blockshire/editor/?view=review&version=004)。默认入口仍对应已部署的 Ver. 003，可在 Editor 顶部另开一个版本进行对照。两版读取同一份场景和 NFT 定稿，练习进度与链上交易相互独立。
 

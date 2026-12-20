@@ -1,5 +1,6 @@
 // One descriptor drives the sandbox, the pinned chain reads and the signed operation.
 // All UI values here are integral. Expansion and starter amounts use wei in the ABI.
+export const automaticFeeding = 'One meal at hunger from the start of production until collection. One meal at critical health when idle.'
 const regions = ['','平原','海岸','高地']
 const seasons = ['春季','夏季','秋季','冬季']
 const weather = ['晴天','降雨','雷雨','平原降雪','高地降雪','高地降雪 · 适性系数 8','照料不足']
@@ -82,7 +83,7 @@ export function elapsedText(ticks,speed=10) {
 const care = [
   ...list(16,i=>spec('cropCare','作物照料','浇水、缺水与标签','新播种时按当地生长周期计算。提醒、减产、枯死的比例须逐级升高。标签用于匹配作物天赋。',[2500,5000,7500,0],
     [points('浇水提醒',1),points('连续缺水减产',2),points('连续缺水枯死',3),limits('作物标签',0,7,x=>tags[x])],[i])),
-  ...list(11,i=>spec('animalCare','动物照料','照料与自动喂食','各阶段均从入栏或上次进食起算。首只动物入栏时锁定全栏规则，清空再入栏后才使用新值。每只动物独立存粮。保活模式在濒死时吃一餐，已损失的产物无法恢复。照料模式在饥饿时吃一餐，避免因饥饿减产。两种模式都不启动生产、不补水，天气风险仍在。',initialAnimalCare,
+  ...list(11,i=>spec('animalCare','动物照料','照料与自动喂食','各阶段均从入栏或上次进食起算。首只动物入栏时锁定全栏规则，清空再入栏后才使用新值。每只动物独立存粮。从启动生产到收取产物，动物在饥饿时自动进食。空闲时到濒死门槛才进食。请在对应门槛前存粮。收取不会重置进食时间。喂食槽不启动生产、不收取产物、不补水，天气风险仍在。',initialAnimalCare,
     [limits('饥饿减产 · 游戏刻',1,31535997),limits('停止生产 · 游戏刻',2,31535998),
      limits('濒死 · 游戏刻',3,31535999),limits('饿死 · 游戏刻',4,31536000),limits('每只可存 · 餐',1,144)],[i])),
 ]
@@ -164,7 +165,7 @@ function validateRule(s,x,values) {
 function careSummary(s,i,values) {
   const [hunger,,critical,,capacity] = values
   const amount=s.plan.breeds[i].amount
-  return '每只存满需 '+n(capacity*amount)+' 份作物。按 '+s.speed+'× 计算，满槽预计额外覆盖时长为保活 '+elapsedText(critical*capacity,s.speed)+'、照料 '+elapsedText(hunger*capacity,s.speed)+'。'
+  return '每只存满需 '+n(capacity*amount)+' 份作物。按 '+s.speed+'× 计算，从上次进食起，若本轮一直未收取，满槽约 '+elapsedText(hunger*capacity,s.speed)+' 用完。若一直空闲，约 '+elapsedText(critical*capacity,s.speed)+' 用完。'
 }
 function display(s,x,i,v) {
   const formatted=x.fields[i].fmt(v)

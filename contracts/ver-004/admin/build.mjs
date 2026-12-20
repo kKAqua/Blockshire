@@ -132,7 +132,7 @@ cpSync(client, join(out, 'play'), {
   recursive: true,
   filter: path => !['build.mjs','test.mjs','player.js'].some(name => path.endsWith(join('world',name))),
 })
-// RC1 and RC2 use the same public editor and game URLs. Refresh nested
+// Release candidates share the public editor and game URLs. Refresh nested
 // imports as a unit, including lazy practice actions and the published CSS.
 // The HTML entry and the bound session already have content-specific pins.
 const clientFiles = readdirSync(join(out,'play'),{recursive:true})
@@ -156,7 +156,10 @@ for (const editor of [false, true]) {
   const target = prefix + 'session.mjs'
   const game = prefix + 'game.mjs'
   write('play/' + target, bind(session, '__MANIFEST_SHA256__', pin))
-  write('play/' + game, bind(source, './session.mjs?v=003rc5',
+  // Keep the published Editor entry while sharing the tested practice rules.
+  if (editor) write('play/editor-training.mjs', `export {startPractice} from './training.mjs?v=${build}'\n`)
+  const clientSource = editor ? bind(source, "'./training.mjs?v=", "'./editor-training.mjs?v=") : source
+  write('play/' + game, bind(clientSource, './session.mjs?v=003rc5',
     './' + target + '?v=' + digest('play/' + target).slice(0,16)))
   const page = editor ? html.replace('Base Sepolia · Testnet','Editor · No wallet') : html
   write('play/' + (editor ? 'editor' : 'index') + '.html',

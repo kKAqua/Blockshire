@@ -39,5 +39,9 @@ test('practice cannot discover a wallet, submit calls or write into player progr
   assert.match(code('game'),/practiceOnly\?null:discover/)
   assert.match(code('session'),/check\(!practiceOnly && assets/)
   assert.match(code('session'),/practiceOnly=pins\['manifest.json'\]==='practice'/)
-  assert.doesNotMatch(code('practice')+code('training'),/localStorage|sessionStorage|indexedDB|sendTransaction|eth_requestAccounts|wallet_sendCalls|\.request\(/)
+  // Only the saved trail coordinates are visible to this local lesson.
+  const dockRead="localStorage.getItem('blockshire:encounter:dock:1:'+region)"
+  const training=code('training')
+  assert.ok(training.includes(dockRead))
+  assert.doesNotMatch(code('practice')+training.replace(dockRead,''),/localStorage|sessionStorage|indexedDB|sendTransaction|eth_requestAccounts|wallet_sendCalls|\.request\(/)
 })

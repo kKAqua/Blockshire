@@ -29,7 +29,7 @@
     const options = {mode:'same-origin',credentials:'omit',redirect:'error',cache:'no-store'}
     try {
       if (launch === 'live') {
-        const {publicRound} = await import('./round-link.mjs?v=v4rc2')
+        const {publicRound} = await import('./round-link.mjs?v=v4rc3')
         const response = await fetch('./manifest.json',options)
         if (!response.ok) throw Error()
         const round = publicRound(await response.json())

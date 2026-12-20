@@ -1,6 +1,6 @@
 # 游戏前端
 
-当前开发版为 [Ver. 004 RC2](ver-004/)，沿用 Ver. 003 已定稿的美术资源。[场景制作](https://kkaqua.github.io/Blockshire/editor/?version=004) → [Ver. 004 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) → [定稿核对](https://kkaqua.github.io/Blockshire/editor/?view=review&version=004)。部署前可在 **Play scene → Practice** 选择 **Try automatic feeding** 演练喂食，或点 **Try shop restocking** 演练交易。详见[发布说明](ver-004/#editor)。
+当前开发版为 [Ver. 004 RC3](ver-004/)，沿用 Ver. 003 已定稿的美术资源。[场景制作](https://kkaqua.github.io/Blockshire/editor/?version=004) → [Ver. 004 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) → [定稿核对](https://kkaqua.github.io/Blockshire/editor/?view=review&version=004)。部署前可在 **Play scene → Practice** 选择 **Try automatic feeding** 演练喂食，或点 **Try shop restocking** 演练交易。详见[发布说明](ver-004/#editor)。
 
 已部署版本为 [Ver. 003](ver-003/)。[场景制作](https://kkaqua.github.io/Blockshire/editor/) → [Ver. 003 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play) → [定稿核对](https://kkaqua.github.io/Blockshire/editor/?view=review)。使用[发布说明](ver-003/#editor)核对本机草稿与公开版本，旧版客户端继续分目录维护。
 

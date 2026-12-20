@@ -1149,10 +1149,10 @@ test('creation simulation and wallet gas use the same ceiling and fail closed',a
   await assert.rejects(guarded.request({method:'eth_sendTransaction',params:[{from,...request,gas:'0x1000001'}]}),/Gas limit out of range/)
 })
 
-test('Ver. 004 RC2 refuses RC1 and all Ver. 003 signing and recovery packages before any wallet or RPC request',async()=>{
+test('Ver. 004 RC3 refuses RC1, RC2 and all Ver. 003 signing and recovery packages before any wallet or RPC request',async()=>{
   const account='0x0000000000000000000000000000000000000001'
-  assert.equal(releaseTag,'ver-004-rc2')
-  assert.deepEqual(previousTags,['ver-004-rc1','ver-003-rc5','ver-003-rc4','ver-003-rc3','ver-003-rc2','ver-003-rc1'])
+  assert.equal(releaseTag,'ver-004-rc3')
+  assert.deepEqual(previousTags,['ver-004-rc2','ver-004-rc1','ver-003-rc5','ver-003-rc4','ver-003-rc3','ver-003-rc2','ver-003-rc1'])
   const wallet={request:async()=>assert.fail('unexpected wallet call')}
   const {restorePrefix}=await import('./deploy-core.mjs')
   for(const tag of previousTags){
@@ -1164,16 +1164,16 @@ test('Ver. 004 RC2 refuses RC1 and all Ver. 003 signing and recovery packages be
     await assert.rejects(selectRound({},'sepolia',tag,true),expected)
     await assert.rejects(restorePrefix({}, {}, {tag:releaseTag}, {tag}),expected)
   }
-  for(const tag of [undefined,'qa-002','ver-003','ver-004-rc3','ver-003-rc6','other']){
-    assert.throws(()=>kitData(tag,account,{}),/Ver\. 004 RC2/)
-    assert.throws(()=>session(wallet,{tag,speed:10}),/Ver\. 004 RC2/)
-    await assert.rejects(deployRound({},'sepolia',tag),/Ver\. 004 RC2/)
-    await assert.rejects(selectRound({},'sepolia',tag,true),/Ver\. 004 RC2/)
-    await assert.rejects(restorePrefix({}, {}, {tag:releaseTag}, {tag}),/Ver\. 004 RC2/)
+  for(const tag of [undefined,'qa-002','ver-003','ver-004-rc4','ver-003-rc6','other']){
+    assert.throws(()=>kitData(tag,account,{}),/Ver\. 004 RC3/)
+    assert.throws(()=>session(wallet,{tag,speed:10}),/Ver\. 004 RC3/)
+    await assert.rejects(deployRound({},'sepolia',tag),/Ver\. 004 RC3/)
+    await assert.rejects(selectRound({},'sepolia',tag,true),/Ver\. 004 RC3/)
+    await assert.rejects(restorePrefix({}, {}, {tag:releaseTag}, {tag}),/Ver\. 004 RC3/)
   }
 })
 
-test('Ver. 004 RC2 checks inventory burning, live balance, revision guards, pen snapshots and disposal before signing',()=>{
+test('Ver. 004 RC3 checks inventory burning, live balance, revision guards, pen snapshots and disposal before signing',()=>{
   const abi=methods=>new Interface(methods).fragments
   const quote='function disposalFee(uint8) view returns (uint256)'
   const clear='function clearDeadAnimalAt(uint8,uint8,uint256)'
@@ -1220,7 +1220,7 @@ test('Ver. 004 RC2 checks inventory burning, live balance, revision guards, pen 
       'function feederUnlocked(address,uint8) view returns(bool)',
       'function unlockFeeder(uint8,uint32)',
       'function withdrawFeed(uint8,uint8)',
-      'function feederState(address,uint8,uint8) view returns(uint8,uint256,uint16,uint256,bool)',
+      'function feederState(address,uint8,uint8) view returns(uint8,uint256,uint16,uint256)',
       'function disposalRule() view returns(uint16,uint16,uint16)',
       'function setDisposalRule(uint16,uint16,uint16,uint64)',
       'function expansion(bool,uint8) view returns(uint256,uint256)',
@@ -1248,12 +1248,12 @@ test('Ver. 004 RC2 checks inventory burning, live balance, revision guards, pen 
   for(const [name,methods] of Object.entries(modules)) {
     for(const missing of methods) {
       assert.throws(()=>checkReleaseInterface(releaseTag,{...modules,[name]:methods.filter(m=>m!==missing)}),
-        new RegExp('RC2.*'+name+'.'+missing.name))
+        new RegExp('RC3.*'+name+'.'+missing.name))
     }
   }
   for(const methods of [[quote,clear+' payable'],[quote,clear.replace(',uint256','')],
     [quote.replace('view',''),clear],[quote.replace('uint256','uint8'),clear]]){
-    assert.throws(()=>checkReleaseInterface(releaseTag,{...modules,Wildlife:abi([...methods,'function buyAnimalAtPrice(uint8,uint256)'])}),/RC2/)
+    assert.throws(()=>checkReleaseInterface(releaseTag,{...modules,Wildlife:abi([...methods,'function buyAnimalAtPrice(uint8,uint256)'])}),/RC3/)
   }
   for(const method of ['burnProduce(uint256,uint256)','burnProduce(uint256,uint256,uint256,uint256) payable',
     'burnProduce(uint256,uint256,uint256,uint256) returns(uint256)']) {
@@ -1261,7 +1261,7 @@ test('Ver. 004 RC2 checks inventory burning, live balance, revision guards, pen 
       /OfficialStore\.burnProduce/)
   }
   for (const signature of ['animalCare(uint8) view returns(uint32,uint32)',
-    'feederState(address,uint8,uint8) view returns(uint8,uint256,uint16,uint256)',
+    'feederState(address,uint8,uint8) view returns(uint8,uint256,uint16,uint256,bool)',
     'unlockFeeder(uint8)', 'unlockFeeder(uint8,uint256)', 'setFeederPrice(uint32)']) {
     const [wrong]=abi(['function '+signature])
     const changed=modules.FarmBalance.map(m=>m.name===wrong.name?wrong:m)

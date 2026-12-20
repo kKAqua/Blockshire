@@ -1,23 +1,29 @@
-# BlockShire · Ver. 004 RC2
+# BlockShire · Ver. 004 RC3
 
 [合约工程](../../contracts/ver-004/) · [部署与绑定](../../contracts/ver-004/admin/) · [发布核对](../../tools/toolbox/publish/)
 
-Ver. 004 RC2 正在准备 Base Sepolia 测试，部署核验前仅开放本机练习。保留 [Ver. 003 游戏](https://kkaqua.github.io/Blockshire/ver-003/play/) 和 [Ver. 002 游戏](https://kkaqua.github.io/Blockshire/ver-002/play/)，各版钱包交易与进度分开记录。
+Ver. 004 RC3 正在准备 Base Sepolia 测试，部署核验前仅开放本机练习。保留 [Ver. 003 游戏](https://kkaqua.github.io/Blockshire/ver-003/play/) 和 [Ver. 002 游戏](https://kkaqua.github.io/Blockshire/ver-002/play/)，各版钱包交易与进度分开记录。
 
 ## 自动喂食槽与离线照料
 
-从 [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) 进入场景，点 **Practice → Try automatic feeding**。两只鸡都刚吃过一餐。点 **Unlock feeder · 120 SEED**，只给第一只鸡选 **Survival → Store 1**，再点 **+ 72h**。第一只鸡在第 24 小时吃掉一份小麦，仍然存活但已危急，第二只鸡因断食死亡。点 **Reset example** 重试。示例独立于练习农场，不会唤起钱包。
+从 [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) 进入 **Play scene → Practice → Try automatic feeding**。这个独立示例不会唤起钱包或改变练习农场。
 
-每个已开放牧栏可选购一个自动喂食槽，默认一次支付 **120 SEED**。该栏三个位置永久共用解锁权限，换动物无需重买。每个位置独立存粮，默认最多 48 餐。每餐消耗该品种普通喂食所需的作物和数量。下表按 10×、每秒约 5 刻度，从刚喂饱的一只动物开始估算。
+1. 两只鸡都刚开始生产。点 **Unlock feeder · 120 SEED**，只在 Spot 1 点 **Store 2**，然后点 **+ 1h**。
+2. 第一只鸡每半小时吃掉一份小麦，保住了这轮鸡蛋。第二只鸡没有储粮，这轮产量已经归零。
+3. 在 Spot 1 点 **Collect egg**，再点 **Store 2 → + 24h**。收取后第一只鸡已经空闲，一天只用一份小麦。用 **Withdraw 1** 取回剩下的一份。点 **Reset example** 可以重试。
 
-| 模式 | 何时可存粮 | 何时自动吃一餐 | 现实 24 小时消耗 | 适用情形 |
-| --- | --- | --- | ---: | --- |
-| Survival（默认） | 进入危急前 | 到达危急时，约每 24 小时 | 1 餐 | 离线保活，已损失的产物不会恢复 |
-| Care | 仍健康时 | 到达饥饿时，约每 30 分钟 | 48 餐 | 避免因饥饿损失待收的产物 |
+每个已开放牧栏可选购一个自动喂食槽，默认一次支付 **120 SEED**。该栏三个位置永久共用解锁权限，换动物无需重买。每个位置独立存粮，默认最多 48 餐。每餐消耗该品种普通喂食所需的作物和数量。喂食槽根据各位置的生产进度自动供餐，玩家只需存粮。默认 10× 下，间隔从入栏或最近一餐起算。
+
+| 当前位置 | 何时可存粮 | 何时自动吃一餐 | 连续 24 小时最多消耗 |
+| --- | --- | --- | --- |
+| 已启动生产，尚未收取 | 仍健康时 | 达到饥饿门槛，约每 30 分钟 | 48 餐 |
+| 刚入栏或已收取，处于空闲 | 进入危急前 | 达到危急门槛，约每 24 小时 | 1 餐 |
+
+收取时先结清当轮消耗的粮，再从上次进食起计算空闲期间的下一餐。重新手动喂食后恢复生产期间的间隔。收取和存粮都不会重置照料时间。
 
 入栏或最近一次进食后，默认 9,000 刻度（约 30 分钟）开始饥饿减产，18,000 刻度（约 1 小时）停产、待收数量清零，432,000 刻度（约 24 小时）进入危急，1,296,000 刻度（约 72 小时）饿死。11 个品种的照料时限独立于气候、生产周期和加速效果。进食会重新计时。自动进食无需水，不会启动下一轮生产、收取产物或抵御天气灾害。手动喂食仍需背包食物和足量饮水，不消耗储粮，也无需额外支付 SEED。停产后先结清产量为零的旧周期，再手动喂食。长期不生产时可将活体放回背包，避免持续消耗。
 
-钱包模式按链上报价购买，授权不足时仅向 `FarmBalance` 授权本次所需金额。存粮直接转入对应数量的作物，无需整套 NFT 授权。用 **Withdraw** 取回剩余储粮后可切换模式。动物离栏或清理槽位时，余粮自动返还。管理员可调整价格、时限和容量。已入栏的动物沿用该栏锁定的照料参数，空栏后下次入栏使用最新值。
+钱包模式按链上报价购买，授权不足时仅向 `FarmBalance` 授权本次所需金额。存粮直接转入对应数量的作物，无需整套 NFT 授权。可以用 **Withdraw** 取回剩余储粮。动物离栏或清理槽位时，余粮自动返还。管理员可调整价格、时限和容量。已入栏的动物沿用该栏锁定的照料参数，空栏后下次入栏使用最新值。
 
 ## 官方商店回购与再上架
 
@@ -129,10 +135,10 @@ node frontend/ver-004/game/world/build.mjs
 cd contracts/ver-004
 npm ci
 npm run build
-node admin/build.mjs ../../dist/ver-004-rc2
+node admin/build.mjs ../../dist/ver-004-rc3
 ```
 
-[构建脚本](../../contracts/ver-004/admin/build.mjs)读取 `deployments/84532/ver-004-rc2/` 中的部署记录。未取得该版本的部署记录时，使用干净的输出目录，生成后台和练习客户端。练习版只校验资源摘要，绝不读取旧钱包进度。游戏模式由构建决定，网址参数和连接失败均不能改变模式。正式构建时校验新 ABI 并自动写入部署记录、客户端数据的 SHA-256。场景重建默认使用仓库内共用的 Editor 场景引擎源码。游戏依赖同站根目录的 `editor/art/`、`toolbox/studio/`、`art/` 和 `public/`。把构建结果叠加到保留这些资源的 Pages 站点中。保留根目录游戏、运营台和部署记录。独立渲染测试需要可解析的 `@napi-rs/canvas`，在仓库根目录运行 `node frontend/ver-004/game/world/test.mjs tools/editor/art`。
+[构建脚本](../../contracts/ver-004/admin/build.mjs)读取 `deployments/84532/ver-004-rc3/` 中的部署记录。未取得该版本的部署记录时，使用干净的输出目录，生成后台和练习客户端。练习版只校验资源摘要，绝不读取旧钱包进度。游戏模式由构建决定，网址参数和连接失败均不能改变模式。正式构建时校验新 ABI 并自动写入部署记录、客户端数据的 SHA-256。场景重建默认使用仓库内共用的 Editor 场景引擎源码。游戏依赖同站根目录的 `editor/art/`、`toolbox/studio/`、`art/` 和 `public/`。把构建结果叠加到保留这些资源的 Pages 站点中。保留根目录游戏、运营台和部署记录。独立渲染测试需要可解析的 `@napi-rs/canvas`，在仓库根目录运行 `node frontend/ver-004/game/world/test.mjs tools/editor/art`。
 
 <a id="editor"></a>
 ## 从 Editor 到公开游戏
