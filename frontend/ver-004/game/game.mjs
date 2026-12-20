@@ -10,7 +10,7 @@ import {capability} from './batch.mjs?v=003rc5'
 import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=editor7'
 import {renderDraw,unopenedBundle} from './draw/index.mjs?v=editor7'
 import {weatherIcon} from './forecast.mjs?v=studio3'
-import {mountWorld} from './world/index.mjs?v=003rc5'
+import {mountWorld} from './world/index.mjs?v=forge2'
 import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs'
 import {scoutChanged} from './ranch.mjs?v=003rc5'
 import {node,button,units,heading,renderPanel} from './panels.mjs?v=harvest2'
@@ -395,11 +395,11 @@ async function enterPractice(afterOffer=false){
   connecting=true
   $('play').disabled=true
   try{
-    const {startPractice}=await import('./training.mjs?v=004rc4')
+    const {startPractice}=await import('./training.mjs?v=forge2')
     const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=crossings4')).editorRoutes:undefined
     const leave=()=>{lesson=null;close();$('play').focus()}
     const enter=selection=>{
-      lesson=startPractice({previewRules,startRegion,startPlaza,design:selection?{...design,selection}:design,editorMode,editorVisible,
+      lesson=startPractice({previewRules,startRegion,startPlaza,startWorkshop,plazaSpot,design:selection?{...design,selection}:design,editorMode,editorVisible,
         sheet,close,toast,journalBadge,back:fn=>{dialog={onBack:fn}},leave})
     }
     if(editorMode&&!startPlaza&&(afterOffer||design.selection.scene==='draw')){
@@ -493,7 +493,10 @@ $('full').onclick=async()=>{
 title()
 // A route link selects terrain only in practice. It never changes wallet equipment.
 const trail=practiceOnly?new URLSearchParams(location.search).get('trail'):null
-const startPlaza=practiceOnly&&new URLSearchParams(location.search).get('plaza')==='1'
+const previewLocation=new URLSearchParams(location.search)
+const startWorkshop=practiceOnly&&previewLocation.get('workshop')==='1'
+const startPlaza=startWorkshop||practiceOnly&&previewLocation.get('plaza')==='1'
+const plazaSpot=startPlaza&&['forge','stalls'].includes(previewLocation.get('spot'))?previewLocation.get('spot'):''
 const startRegion=/^[012]$/.test(trail)?Number(trail):undefined
 function startingDesign(d){
   if(!editorMode||startRegion===undefined)return d

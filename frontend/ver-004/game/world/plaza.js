@@ -48,7 +48,12 @@ globalThis.createSquare=function({scene,BS,people,reduced}){
   })
   return {
     arrival(spawn){
+      const entry=new URLSearchParams(BS.query).get('arrival')
+      if(entry==='workshop')return [2016,468]
+      if(entry==='forge')return [1882,498]
+      if(entry==='stalls')return [438,932]
       if(spawn&&Number.isFinite(spawn.x)&&Number.isFinite(spawn.y)&&Math.hypot(spawn.x-756,spawn.y-668)>140){
+        if(spawn.x>=895&&spawn.x<=1296&&spawn.y>=400&&spawn.y<=643)return [spawn.x+605,spawn.y+182]
         return [spawn.x+(spawn.x>845?640:0),spawn.y+(spawn.y>680?384:0)]
       }
       // Leave the front of the plinth clear and avoid identical join positions.
@@ -62,7 +67,7 @@ globalThis.createSquare=function({scene,BS,people,reduced}){
       if(dist(x,y)<1||Math.abs(x-1156)<87&&y>=441&&y<640)return 'wish'
     },
     inspect(id){send({cmd:id==='wish'?'wish':'inspect',id:id.slice(7)})},
-    draw(c,t,player,scale,view,cast,showHero,hover,night){
+    draw(c,t,player,scale,view,cast,showHero,hover,night,foreground=[]){
       const now=performance.now()
       if(now-last>=80){
         last=now
@@ -91,7 +96,29 @@ globalThis.createSquare=function({scene,BS,people,reduced}){
       if(behind)c.globalAlpha=.65
       pool.paint(c,reduced?1:t,figure,art)
       c.globalAlpha=1
-      for(const a of actors)if(a.y>=680)draw(a)
+      // Sort the planted seats and booths by their ground contact.
+      // Let a passing player remain visible behind tall awnings.
+      let layer=0
+      function drawProps(y){
+        while(layer<foreground.length&&foreground[layer].y<=y){
+          const {art,x,y:base,front,top=160,vendor}=foreground[layer++]
+          const left=x-art.width/2
+          const obscured=vendor&&actors.some(a=>Math.abs(a.x-x)<114&&a.y<base&&a.y>base-top)
+          c.save()
+          if(obscured)c.globalAlpha=.47
+          c.drawImage(art,left,base-top)
+          if(vendor){
+            const {id,u,v,face}=vendor
+            const watching=Math.hypot(player.x-u,player.y-v)<156
+            const side=!reduced&&!watching&&(t+id*1.8)%8>6.2
+            cast(id,u,v,side?face:'front',66,false,0,false)
+            c.drawImage(front,left,base-top)
+          }
+          c.restore()
+        }
+      }
+      for(const a of actors)if(a.y>=680){drawProps(a.y);draw(a)}
+      drawProps(Infinity)
     },
     afterLight(c,view,t,night){
       pool.lights(c,reduced?1:t,night)

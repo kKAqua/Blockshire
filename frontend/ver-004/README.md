@@ -12,6 +12,12 @@
 - 点击自己或其他玩家，或在人数列表中选人。**Still / Idle / Walk** 和方向按钮切换人物展示。下方可查看已装备的房屋、农场与宠物。Editor 右上角 **Practice → Equip preview pets** 可演示宠物。
 - 从其他玩家资料中的 **Visit farm** 参观，保留自己的角色，显示对方的农场、农牧状态、修复记录和房屋。可走进房屋或用顶部导航切换场景，点 **Back to plaza** 返回。参观载入只读快照，访客无法开启农务、交易和修理面板。农场内暂不转发广场聊天与位置。
 
+### 集市与工坊
+
+- [西南集市](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=stalls)里，红白棚仍是原农作物摊。青绿棚的花商和金黄棚的面包师可以交谈，沿摊位间的小路往北到酒馆，往东到许愿池。
+- [东北工坊](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=forge)的入口在铁砧旗右侧。点建筑、门或石阶，或站在石阶前按 **E** 进门。绿色条纹的玩家市场移到了工坊西南侧。
+- [工坊室内](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&workshop=1)支持点地行走、拖动摇杆、方向键和 **WASD**。点柜台或铁匠，或靠近后按 **E** 打开原来的工具服务。点击下方门槛、走到出口或按 **Esc** 返回广场。
+
 ### 金库与费用
 
 金库 SEED 余额与 NFT 官方售价总值分别显示，合计为两者之和。每一份游戏 NFT 均按当前官方售价计价。商店在售、未上架及合成金库中的 NFT 共用同一份抽取库存。已承诺的奖励不会再抽中。玩家挂单在成交前仍属玩家。
