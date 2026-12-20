@@ -521,12 +521,10 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
 
   turf(1778,800,119,75)
   turf(1674,847,64,34)
-  verge([[2149,640,'young',1.31],[2077,675,'moss',1.24],[2123,683,'berry',1.24],
-    [2197,620,'rock',1.15],[2119,964,'berry',1.12],[2184,949,'rock',1.01,true]])
-  oak(2130,737,1.21,1,true)
-
-  verge([[2147,749,'rock',1.27],[2086,748,'berry',1.37],
-    [1989,763,'moss',1.01]])
+  // Keep tree crowns below the walking line to the boat. A gap
+  // between the lamp and the hull lets the player reach the pilings.
+  verge([[2119,964,'berry',1.12],[2184,949,'rock',1.01,true],
+    [2114,759,'berry',1.1],[1989,763,'moss',1.01]])
   oak(2080,966,1.39)
   verge([[1982,924,'flowers',.97],[2071,922,'mushrooms',1.25],
     [2064,969,'moss',1.34],[2012,966,'rock',1.3],[1948,968,'berry',1.39],[1798,937,'flowers',.82]])
@@ -998,7 +996,7 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
     }
     // Break the seam between the long cut bank and the meadow.
     for(const [x,y,k,s] of [[2033,144,1.55,1],[2091,251,1.2,2],[2071,351,1.29,0],
-      [2016,814,1,1],[2104,1100,1.26,2],[2138,1290,1.28,1],[2108,1457,1.8,0],
+      [2016,831,.78,1],[2104,1100,1.26,2],[2138,1290,1.28,1],[2108,1457,1.8,0],
       [2470,336,1.48,1],[2520,440,1.65,0],[2594,617,1.28,2],[2421,876,1.38,0],
       [2467,1015,1.8,1],[2533,1122,1.32,2],[2633,1341,1.86,1],[2676,1455,1.32,2]])
       oak(x,y,k,s,x%2===0)
@@ -1007,11 +1005,11 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
     // The bank meets old ground beneath the landing. Leave both the
     // lantern and the boat in silhouette against a narrow strip of turf.
     verge([[2118,372,'moss',.86],[2078,381,'moss',.84],[2090,415,'young',.76],[2124,443,'moss',.62],
-      [1984,673,'moss',1.1],[2006,651,'moss',.85],[2023,678,'young',1.08],[2027,656,'flowers',.71],
+      [1978,737,'moss',.98],[2005,720,'moss',.82],[2023,744,'young',.95],[2027,685,'flowers',.71],
       [2087,1139,'moss',1.22],[2090,1239,'young',1.38],[2160,1420,'moss',1.29],
       [2163,1467,'berry',.94],[2208,1490,'young',1.22]])
     verge([[2084,356,'berry',1.22],[2063,402,'flowers',.94],[2134,485,'flowers',.85],
-      [2070,612,'flowers',.87],[2073,668,'moss',1.28],[2093,709,'berry',1.1],[2015,795,'berry',1.19]])
+      [2070,612,'flowers',.87],[2070,706,'moss',1.04],[2074,753,'berry',1.17],[2015,795,'berry',1.19]])
   }
   streambank()
 
