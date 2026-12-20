@@ -95,13 +95,13 @@ async function mount(name, view) {
       }
       frame.src = './app.html?' + query
     } else if (name === 'encounters') {
-      const params = new URLSearchParams({v:'pet5'})
+      const params = new URLSearchParams({v:'pet6'})
       const asset = url.searchParams.get('asset')
       if (/^Wildlife\/1\/([1-9]|1[0-5])$/.test(asset)) params.set('asset', asset)
       frame.src = './encounters/?'+params
     } else {
       frame.src = name === 'play'
-        ? (candidate ? '../ver-004/play/editor.html?v=starter1-rc4'+(url.searchParams.get('draw')==='1'?'&draw=1':'') : '../ver-003/play/editor.html')
+        ? (candidate ? '../ver-004/play/editor.html?v=pet6'+(url.searchParams.get('draw')==='1'?'&draw=1':'') : '../ver-003/play/editor.html')
         : (candidate ? '../toolbox/publish/?version=004' : '../toolbox/publish/')
     }
     await new Promise((resolve, reject) => {

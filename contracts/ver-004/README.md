@@ -1,4 +1,10 @@
-# BlockShire · Ver. 004 单次确认抽卡开发版
+# BlockShire · Ver. 004 五宠与单次抽卡候选版
+
+[宠物遭遇规则](../../docs/ver-004/BALANCE.zh-CN.md) · [Dashboard 草稿](https://kkaqua.github.io/Blockshire/toolbox/admin/pet-rules.html) · [秘境演练](https://kkaqua.github.io/Blockshire/editor/?version=004&view=encounters)
+
+本分支从单次抽卡候选版继承 RC4 基线，在共享喂食槽之上增加按物种独立设置的侦察规则。客户端只引导去秘境，玩家主动确认 Scout。正式合约绑定与工具箱演练完全隔离。单次抽卡基线的构建校验值不能用于本次候选版。
+
+## 继承的单次抽卡方案
 
 基于 RC4 的独立验证分支。保留现有部署包和已经绑定的轮次。当前 [Editor 演练](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&draw=1) 不发送交易。钱包启用前必须用新的版本标识重新构建、部署、绑定并验收整套模块，不能将旧 RC4 的地址或签名包当作本分支产物。
 

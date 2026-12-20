@@ -58,3 +58,25 @@ jobs:
         if: ${{ !cancelled() }}
       - run: cd ../.. && node scripts/check-repository.mjs
         if: ${{ !cancelled() }}
+  editor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: 52b74f64b39818d0147d2c16803d73ab3d199cee
+          path: preview
+      - name: Check Dashboard, Library, Collection and manual Scout
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/browser" playwright-core@1.56.1
+          python3 -m http.server 8147 --bind 127.0.0.1 --directory preview >"$RUNNER_TEMP/requests" 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          export CHROME_PATH="$(which google-chrome)"
+          export NODE_PATH="$RUNNER_TEMP/browser/node_modules"
+          node scripts/pet-encounters-smoke.cjs

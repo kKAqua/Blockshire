@@ -39,9 +39,13 @@ test('practice cannot discover a wallet, submit calls or write into player progr
   assert.match(code('game'),/practiceOnly\?null:discover/)
   assert.match(code('session'),/check\(!practiceOnly && assets/)
   assert.match(code('session'),/practiceOnly=pins\['manifest.json'\]==='practice'/)
-  // Only the saved trail coordinates are visible to this local lesson.
+  // The shared marker can read its coordinates. The lesson can only read the Editor trial.
   const dockRead="localStorage.getItem('blockshire:encounter:dock:1:'+region)"
-  const training=code('training')
-  assert.ok(training.includes(dockRead))
+  const training=code('training')+code('scout')
+  assert.ok(code('scout').includes(dockRead))
+  const trial=readFileSync(new URL('../../../tools/toolbox/pet-rules.mjs',import.meta.url),'utf8')
+  assert.doesNotMatch(trial.replace('globalThis.navigator.locks.request(KEY,commit)',''),/sendTransaction|eth_requestAccounts|wallet_sendCalls|\.request\(|indexedDB|sessionStorage|ethereum/i)
+  assert.doesNotMatch(code('training'),/saveCandidate|saveParty|saveTrial/)
+  assert.match(code('training'),/if\(enableTrails\)import\('\.\.\/\.\.\/toolbox\/pet-rules\.mjs/)
   assert.doesNotMatch(code('practice')+training.replace(dockRead,''),/localStorage|sessionStorage|indexedDB|sendTransaction|eth_requestAccounts|wallet_sendCalls|\.request\(/)
 })
