@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
+
+import {Bestiary} from "./Bestiary.sol";
 import {Genesis} from "./Genesis.sol";
 import {Homestead} from "./Homestead.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
@@ -59,7 +61,7 @@ contract TriggerRegistry {
     function set(bytes32 key, Rules calldata r) external {
         if (
             msg.sender != controller || r.seasons > 15 || r.climates > 7 || r.weather > 15 || r.phases > 4095
-                || r.daylight > 3 || r.races > 8191 || r.animals > 2047 || r.minPets > 3 || r.minCropKinds > 9
+                || r.daylight > 3 || r.races > 8191 || r.animals > 2047 || r.minPets > Bestiary.SLOTS || r.minCropKinds > 9
                 || (r.endBlock != 0 && (r.endBlock < r.startBlock || r.endBlock < block.number))
                 || (r.petGeneration != 0 && r.petToken == 0)
         ) revert InvalidRule();

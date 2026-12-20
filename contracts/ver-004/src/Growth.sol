@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {Bestiary} from "./Bestiary.sol";
+
 /// @notice A caller must derive rates and timestamps from authoritative game state.
 /// @dev Use block × 10,000 as the progress unit to preserve fractional progress.
 library Growth {
@@ -19,11 +21,12 @@ library Growth {
         pure
         returns (Plot memory next, bool mature)
     {
-        if (petBoostsBps.length > 3) revert TooManyPets();
+        if (petBoostsBps.length > Bestiary.SLOTS) revert TooManyPets();
         uint256 rate = SCALE;
         for (uint256 i; i < petBoostsBps.length; i++) {
             rate += petBoostsBps[i];
         }
+        if (rate > SCALE + Bestiary.GROWTH_CAP) rate = SCALE + Bestiary.GROWTH_CAP;
         return atRate(prior, atBlock, rate);
     }
 

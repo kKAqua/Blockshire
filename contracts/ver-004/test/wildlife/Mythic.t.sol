@@ -139,11 +139,11 @@ contract MythicTest is FarmScenario {
         }
         vm.startPrank(ALICE);
         uint256 meal = wild.feed();
-        assert(home.farmGoods().balanceOf(ALICE, 4015) == 0 && home.farmGoods().balanceOf(ALICE, 4014) == 0);
-        assert(wild.encounter(ALICE).chance == 575);
+        assert(home.farmGoods().balanceOf(ALICE, 4015) == 25 && home.farmGoods().balanceOf(ALICE, 4014) == 5);
+        assert(wild.encounter(ALICE).chance == 1150);
         emit log_named_uint("Fenrir chance in basis points", wild.encounter(ALICE).chance);
         home.unequip(AssetRegistry.Kind.Character);
-        source.answer(address(wild), meal, 574);
+        source.answer(address(wild), meal, 1149);
         uint256 pet = wild.claimPet();
         assert(wild.boost(ALICE) == 2500);
         if (!trade) wild.transferFrom(ALICE, BOB, pet);

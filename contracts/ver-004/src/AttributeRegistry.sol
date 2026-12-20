@@ -496,8 +496,16 @@ contract AttributeRegistry {
         if (tier == 0) return (0, 0, 0, 0);
         species = (region - 1) * 5 + tier;
         (window,,) = Bestiary.stats(tier);
+        (generation, typeId) = petDesign(snapshot, species, word);
+    }
+
+    /// Select a design from the exact roster active at scout time, including legacy species.
+    function petDesign(uint32 snapshot, uint8 species, uint256 word)
+        public view returns (uint32 generation, uint64 typeId)
+    {
+        if (snapshot == 0 || snapshot > activePetGeneration || species == 0 || species > 15) revert InvalidGeneration();
         generation = sourceEdition[snapshot][species];
-        if (generation == 0) return (species, window, 1, species);
+        if (generation == 0) return (1, species);
         uint64[] storage choices = petDesigns[generation][species];
         typeId = choices[uint256(keccak256(abi.encode(word, snapshot, species))) % choices.length];
     }

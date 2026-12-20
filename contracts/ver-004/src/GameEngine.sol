@@ -13,6 +13,7 @@ import {AssetRegistry} from "./AssetRegistry.sol";
 
 /// @notice Extension interface for separate gameplay features. No callback into core settlement.
 interface IPetBoost {
+    function petAttributes(uint8 species) external view returns (string memory);
     function boostAt(address player, uint64 version) external view returns (uint256);
 }
 
@@ -133,6 +134,9 @@ contract GameEngine is IGameEngine {
         );
         if (t.category == Traits.Category.Character) {
             attrs = string.concat(attrs, ",", _attribute("Race", _home().raceName(uint8(t.variant))));
+        }
+        if (t.category == Traits.Category.Pet) {
+            attrs = string.concat(attrs, IPetBoost(_home().wildlife().habitat()).petAttributes(uint8(t.variant)));
         }
         if (t.climate != 0) {
             string[4] memory climates = ["None", "Plains", "Coast", "Highlands"];

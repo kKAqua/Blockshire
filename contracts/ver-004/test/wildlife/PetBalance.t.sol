@@ -67,7 +67,7 @@ contract PetBalanceTest is FarmScenario {
 
     function testRulesFollowCurrentHomeOwnerAndRejectStalePreview() external {
         (Bestiary.Recipe memory f, uint16 window, uint16 chance, uint256 price) = habitat.petRule(15);
-        assert(f.crop == 14 && f.extra == 10 && window == 150 && chance == 500 && price == 50000 ether);
+        assert(f.crop == 14 && f.extra == 10 && window == 450 && chance == 1000 && price == 50000 ether);
         vm.startPrank(ALICE);
         vm.expectRevert(Habitat.NotPetAdmin.selector);
         habitat.setPetRule(15, f, window, chance, price, 0);
@@ -87,7 +87,7 @@ contract PetBalanceTest is FarmScenario {
         (,window,chance,price) = habitat.petRule(15);
         assert(window == 40 && chance == 10000 && price == 1 ether);
         (,window,chance,price) = habitat.petRule(5);
-        assert(window == 150 && chance == 500 && price == 50000 ether);
+        assert(window == 450 && chance == 1000 && price == 50000 ether);
     }
 
     function testInvalidVisitorTermsRollBack() external {

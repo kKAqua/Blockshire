@@ -8,7 +8,8 @@ import {TalentBook} from "./TalentBook.sol";
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import {SafeERC20, IERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {IRandomSource} from "./Genesis.sol";
-import {Homestead} from "./Homestead.sol";
+import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
+import {Homestead, IInventoryFactory, ITalentLogicFactory} from "./Homestead.sol";
 import {Bestiary} from "./Bestiary.sol";
 import {Outflow} from "./Outflow.sol";
 import {AttributeRegistry} from "./AttributeRegistry.sol";
@@ -172,24 +173,20 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         if (visits[msg.sender].stage != Stage.Idle || period < nextPeriod[msg.sender] || tick < cooldown[msg.sender]) {
             revert Busy();
         }
-        if (slotsUsed(msg.sender) >= 3) revert NoSlot();
-        (uint256 farmId, uint8 region,,,,, uint8 eligible) = conditions(msg.sender);
-        if (eligible == 0) revert Ineligible();
+        if (slotsUsed(msg.sender) >= Bestiary.SLOTS) revert NoSlot();
         Encounter storage visit = visits[msg.sender];
+        uint256 farmId;
+        (farmId, visit.region, visit.eligible, visit.chance, visit.generation) = habitat.reserve(msg.sender);
         visit.stage = Stage.Scouting;
-        visit.chance = home.talentLogic().encounterBps(msg.sender);
-        visit.generation = generation();
-        visit.region = region;
-        visit.eligible = eligible;
         nextPeriod[msg.sender] = period + 1;
-        emit Scouted(msg.sender, farmId, eligible, period);
+        emit Scouted(msg.sender, farmId, visit.eligible, period);
         return _request(visit, tick);
     }
 
     function feed() external admitted nonReentrant returns (uint256) {
         Encounter storage visit = visits[msg.sender];
         uint256 tick = _tick();
-        if (visit.stage != Stage.Visiting || tick >= visit.deadline || visit.attempts >= 3) {
+        if (visit.stage != Stage.Visiting || tick >= visit.deadline) {
             revert OutsideWindow();
         }
         (Bestiary.Recipe memory food, uint16 chance) = habitat.visitMeal(msg.sender);
@@ -232,19 +229,9 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         delete requester[id];
         visit.request = 0;
         if (visit.stage == Stage.Scouting) {
-            // Separate the boosted encounter roll from the unchanged conditional species roll.
-            if (visit.chance != 2000) {
-                if (word % 10000 >= visit.chance) {
-                    _end(player, tick);
-                    return;
-                }
-                // Drop the four encounter digits and reserve 00 for Bestiary's legacy spawn gate.
-                // forge-lint: disable-next-line(divide-before-multiply)
-                word = (word / 10000) * 100;
-            }
+            (visit.species, visit.generation, visit.design) =
+                habitat.resolve(player, visit.generation, visit.region, visit.chance, word);
             visit.chance = 0;
-            (visit.species,, visit.generation, visit.design) =
-                attributes.resolvePet(visit.generation, visit.region, visit.eligible, word);
             if (visit.species == 0) {
                 _end(player, tick);
                 return;
@@ -259,8 +246,8 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
             if (success) {
                 visit.stage = Stage.Won;
                 visit.wonAt = tick;
-                cooldown[player] = tick + PERIOD;
-            } else if (visit.attempts == 3 || tick >= visit.deadline) {
+                cooldown[player] = tick + habitat.lockedCooldown(player);
+            } else if (visit.attempts >= habitat.visitLimit(player) || tick >= visit.deadline) {
                 _end(player, tick);
             } else {
                 visit.stage = Stage.Visiting;
@@ -277,7 +264,7 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
 
     function _end(address player, uint256 tick) private {
         delete visits[player];
-        cooldown[player] = tick + PERIOD;
+        cooldown[player] = tick + habitat.lockedCooldown(player);
         emit Departed(player, cooldown[player]);
     }
 
@@ -341,6 +328,7 @@ contract Habitat {
     // A meal and its base chance are fixed for all attempts of a single visit.
     // Fitness boosts are still evaluated on feed, before the VRF request.
     struct Meal {
+        uint8 limit;
         Bestiary.Recipe food;
         uint16 chance;
     }
@@ -398,7 +386,15 @@ contract Habitat {
         Bestiary.Recipe memory food;
         uint16 chance;
         (food, window, chance,) = petRule(species);
-        meals[player] = Meal(food, chance);
+        meals[player] = Meal(spawnRule(species).maxFeeds, food, chance);
+    }
+
+    function visitLimit(address player) external view returns (uint8) {
+        if (msg.sender != wildlife) {
+            Wildlife.Stage stage = Wildlife(wildlife).encounter(player).stage;
+            if (stage != Wildlife.Stage.Visiting && stage != Wildlife.Stage.Feeding) return 0;
+        }
+        return meals[player].limit;
     }
 
     /// @notice No active visitor returns an empty meal. Pending feeds retain their quote.
@@ -433,7 +429,9 @@ contract Habitat {
     /// Split deployment bytecode across creation frames. The registry binds
     /// only the book returned by the owner-selected controller. No binding here.
     function createTalentBook() external returns (TalentBook) {
-        return new TalentBook(address(registry), address(Wildlife(wildlife).home()), msg.sender);
+        Homestead home = Wildlife(wildlife).home();
+        address factory = IInventoryFactory(home.engine().factory()).roundFactory();
+        return ITalentLogicFactory(factory).balanceFactory().createTalentBook(address(registry), address(home), msg.sender);
     }
 
     function current(uint256 id, uint32 gen) external view returns (uint16) {
@@ -450,7 +448,7 @@ contract Habitat {
             _remove(from, id);
         }
         if (to != address(0) && (control == address(0) || !ICustody(control).custody(to))) {
-            if (token.slotsUsed(to) >= 3) revert Wildlife.NoSlot();
+            if (token.slotsUsed(to) >= Bestiary.SLOTS) revert Wildlife.NoSlot();
             token.checkpointPets(to);
             held[to].push(Held(id, gen, registry.petDesignOf(id)));
         }
@@ -478,29 +476,151 @@ contract Habitat {
             Held storage a = list[i];
             amount += registry.profileAt(Traits.Category.Pet, a.generation, a.design, version).bonuses.growth;
         }
+        if (amount > Bestiary.GROWTH_CAP) amount = Bestiary.GROWTH_CAP;
     }
 
-    function scan(Homestead home, address player, uint256 farmId, uint8 region)
-        external
-        view
-        returns (uint256, uint8, uint256 harvests, uint256 level, uint8 kinds, bool matureLocal, uint8 eligible)
+    // A nonzero weight distinguishes a saved rule, even when the species is disabled.
+    mapping(uint8 => Bestiary.Spawn) private rules;
+    mapping(address => uint80) private pendingWeights;
+    event SpawnRuleChanged(uint8 indexed species, uint64 indexed revision, Bestiary.Spawn rule);
+
+    function spawnRule(uint8 species) public view returns (Bestiary.Spawn memory rule) {
+        rule = rules[species];
+        if (rule.weight == 0) return Bestiary.defaults(species);
+    }
+
+    function setSpawnRule(uint8 species, Bestiary.Spawn calldata rule, uint64 expectedRevision) external {
+        if (msg.sender != Wildlife(wildlife).home().owner()) revert NotPetAdmin();
+        if (expectedRevision != petRevision) revert StalePetRule();
+        if (species == 0 || species > 15 || rule.harvests > 1_000_000 || rule.kinds > 9
+            || (rule.phases | rule.clearPhases) == 0 || (rule.phases | rule.clearPhases) > 4095
+            || rule.seasons == 0 || rule.seasons > 15 || rule.weather == 0 || rule.weather > 15
+            || (rule.matureCrop != 255 && rule.matureCrop >= 16) || rule.weight == 0 || rule.weight > 10_000
+            || rule.maxFeeds == 0 || rule.maxFeeds > 5) revert InvalidPetRule();
+        rules[species] = rule;
+        emit SpawnRuleChanged(species, ++petRevision, rule);
+    }
+
+    struct Pool {
+        uint256 harvests;
+        uint8 kinds;
+        uint16 ripe;
+        uint8 mask;
+        uint80 weights;
+        uint8 count;
+    }
+
+    function _pool(Homestead home, address player, uint256 farmId, uint8 region)
+        private view returns (Pool memory p)
     {
-        harvests = home.harvests(player, farmId);
-        level = harvests >= 350 ? 15 : 1 + harvests / 25;
-        uint8 local = region == 1 ? 15 : region == 2 ? 10 : 14;
+        p.harvests = home.harvests(player, farmId);
         uint256 seen;
         for (uint8 i; i < 9; ++i) {
             (Homestead.Bed memory bed, bool mature) = home.inspect(player, i);
             if (bed.clock.duration == 0 || bed.dead || bed.weatherDead) continue;
             uint256 bit = uint256(1) << bed.crop;
             if ((seen & bit) == 0) {
-                ++kinds;
+                ++p.kinds;
                 seen |= bit;
             }
-            if (mature && bed.crop == local) matureLocal = true;
+            if (mature) p.ripe |= uint16(bit);
         }
-        (WorldClock.Calendar memory calendar,, bool clearedAfterRain) = home.currentWorld(farmId);
-        eligible = Bestiary.ceiling(harvests, kinds, matureLocal, calendar.phase, clearedAfterRain);
-        return (farmId, region, harvests, level, kinds, matureLocal, eligible);
+        (WorldClock.Calendar memory cal, WorldClock.Weather weather, bool cleared) = home.currentWorld(farmId);
+        for (uint8 i; i < 5; ++i) {
+            Bestiary.Spawn memory r = spawnRule((region - 1) * 5 + i + 1);
+            if (!r.enabled || p.harvests < r.harvests || p.kinds < r.kinds) continue;
+            if (r.seasons & (1 << uint8(cal.season)) == 0 || r.weather & (1 << uint8(weather)) == 0) continue;
+            if ((r.phases | (cleared ? r.clearPhases : 0)) & (1 << cal.phase) == 0) continue;
+            if (r.matureCrop != 255 && p.ripe & (1 << r.matureCrop) == 0) continue;
+            p.mask |= uint8(1 << i);
+            p.weights |= uint80(r.weight) << (16 * i);
+            ++p.count;
+        }
+    }
+
+    function scan(Homestead home, address player, uint256 farmId, uint8 region)
+        external view returns (uint256, uint8, uint256 harvests, uint256 level, uint8 kinds, bool matureLocal, uint8 eligible)
+    {
+        Pool memory p = _pool(home, player, farmId, region);
+        level = p.harvests >= 350 ? 15 : 1 + p.harvests / 25;
+        uint8 local = region == 1 ? 15 : region == 2 ? 10 : 14;
+        return (farmId, region, p.harvests, level, p.kinds, p.ripe & (1 << local) != 0, p.count);
+    }
+
+    /// Local species 1..5 use bits 0..4, and 16-bit weight lanes in the same order.
+    function scoutPool(address player) external view returns (uint8 mask, uint80 weights) {
+        Wildlife token = Wildlife(wildlife);
+        (uint256 id, uint8 region) = token.workshop().farmOf(player);
+        Pool memory p = _pool(token.home(), player, id, region);
+        return (p.mask, p.weights);
+    }
+
+    function reserve(address player) external returns (uint256 farmId, uint8 region, uint8 count, uint16 rate, uint32 gen) {
+        if (msg.sender != wildlife) revert NotPetAdmin();
+        Wildlife token = Wildlife(wildlife);
+        Homestead home = token.home();
+        (farmId, region) = token.workshop().farmOf(player);
+        Pool memory p = _pool(home, player, farmId, region);
+        rate = home.talentLogic().encounterBps(player);
+        if (p.count == 0 || rate == 0) revert Wildlife.Ineligible();
+        pendingWeights[player] = p.weights;
+        lockedCooldown[player] = scoutCooldown;
+        return (farmId, region, p.count, rate, registry.activePetGeneration());
+    }
+
+    /// No live rules are consulted to change a previously requested draw.
+    function resolve(address player, uint32 gen, uint8 region, uint16 rate, uint256 word)
+        external returns (uint8 species, uint32 generation, uint64 design)
+    {
+        if (msg.sender != wildlife) revert NotPetAdmin();
+        uint80 weights = pendingWeights[player];
+        delete pendingWeights[player];
+        uint256 scale = rate == 2000 ? 100 : 10_000;
+        if (word % scale >= (scale == 100 ? 20 : rate)) return (0, 0, 0);
+        uint256 total;
+        for (uint8 i; i < 5; ++i) total += uint16(weights >> (16 * i));
+        uint256 roll = (word / scale) % total;
+        for (uint8 i; i < 5; ++i) {
+            uint16 weight = uint16(weights >> (16 * i));
+            if (roll < weight) {
+                species = (region - 1) * 5 + i + 1;
+                (generation, design) = registry.petDesign(gen, species, word);
+                return (species, generation, design);
+            }
+            roll -= weight;
+        }
+        revert InvalidPetRule();
+    }
+
+    uint16 public scoutCooldown = 300;
+    mapping(address => uint16) public lockedCooldown;
+    event ScoutCooldownChanged(uint64 indexed revision, uint16 ticks);
+
+    function setScoutCooldown(uint16 ticks, uint64 expectedRevision) external {
+        if (msg.sender != Wildlife(wildlife).home().owner()) revert NotPetAdmin();
+        if (expectedRevision != petRevision) revert StalePetRule();
+        if (ticks == 0) revert InvalidPetRule();
+        scoutCooldown = ticks;
+        emit ScoutCooldownChanged(++petRevision, ticks);
+    }
+
+    function _trait(string memory label, uint256 value) private pure returns (string memory) {
+        return string.concat(',{"trait_type":"', label, '","value":', Strings.toString(value), '}');
+    }
+
+    /// Live species traits for the collection's inline JSON. No personal timers or private loadout.
+    function petAttributes(uint8 species) external view returns (string memory) {
+        Bestiary.Spawn memory r = spawnRule(species);
+        (Bestiary.Recipe memory food, uint16 window, uint16 chance,) = petRule(species);
+        string memory json = string.concat(
+            _trait("Scout enabled", r.enabled ? 1 : 0), _trait("Region", (species - 1) / 5 + 1),
+            _trait("Harvests required", r.harvests), _trait("Live crop types", r.kinds),
+            _trait("Hours mask from 06:00", r.phases), _trait("After rain extra mask", r.clearPhases));
+        json = string.concat(json, _trait("Season mask", r.seasons), _trait("Weather mask", r.weather),
+            r.matureCrop == 255 ? "" : _trait("Ripe crop ID", 4000 + uint256(r.matureCrop)),
+            _trait("Encounter weight", r.weight), _trait("Visit ticks", window), _trait("Max feeds", r.maxFeeds));
+        return string.concat(json, _trait("Taming bps", chance), _trait("Meal crop ID", 4000 + uint256(food.crop)),
+            _trait("Meal quantity", food.units), food.extraUnits == 0 ? "" : string.concat(
+                _trait("Extra crop ID", 4000 + uint256(food.extra)), _trait("Extra quantity", food.extraUnits)));
     }
 }

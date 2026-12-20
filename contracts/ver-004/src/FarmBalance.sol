@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {TalentBook} from "./TalentBook.sol";
 import {Clones} from "@openzeppelin/contracts/proxy/Clones.sol";
 import {GenesisPlan} from "./GenesisPlan.sol";
 import {FarmRules} from "./FarmRules.sol";
@@ -348,6 +349,12 @@ contract BalanceFactory is FeedPlanner {
     FarmBalance public immutable implementation = new FarmBalance();
     TestDollar public immutable mockUSDC = new TestDollar(true);
     TestDollar public immutable mockUSDT = new TestDollar(false);
+
+    // Separate creation frame so the habitat can host the editable encounter rules.
+    // No permissions: the controller and registry still verify each other's bindings.
+    function createTalentBook(address registry, address home, address controller) external returns (TalentBook) {
+        return new TalentBook(registry, home, controller);
+    }
 
     function create(GenesisPlan plan) external returns (FarmBalance) {
         FarmBalance instance = FarmBalance(Clones.clone(address(implementation)));

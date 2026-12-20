@@ -147,37 +147,37 @@ contract MarketAssetsTest is MarketScenario {
         _sow(ALICE, 0, 0);
         _sow(BOB, 0, 0);
         vm.startPrank(ALICE);
-        for (uint8 i; i < 2; ++i) {
+        for (uint8 i; i < 4; ++i) {
             uint256 pet = _claim();
             pets.transferFrom(ALICE, BOB, pet);
             vm.roll(vm.getBlockNumber() + 300);
         }
-        uint256 third = _claim();
-        pets.approve(address(market), third);
-        uint256 id = market.list(address(pets), third, 1, 100 ether, _expiry());
+        uint256 fifth = _claim();
+        pets.approve(address(market), fifth);
+        uint256 id = market.list(address(pets), fifth, 1, 100 ether, _expiry());
         vm.stopPrank();
         _sow(ALICE, 1, 0);
         _sow(BOB, 1, 0);
         vm.startPrank(BOB);
         uint256 pending = pets.scout();
         vm.stopPrank();
-        assert(pets.slotsUsed(BOB) == 3 && pets.balanceOf(BOB) == 2);
+        assert(pets.slotsUsed(BOB) == 5 && pets.balanceOf(BOB) == 4);
         _allow(CAROL, 100 ether);
         vm.startPrank(CAROL);
         vm.expectRevert(Wildlife.NoSlot.selector);
         market.buy(id, 1, 100 ether, BOB);
-        assert(pets.ownerOf(third) == ALICE && market.status(id) == Marketplace.Status.Open);
+        assert(pets.ownerOf(fifth) == ALICE && market.status(id) == Marketplace.Status.Open);
         assert(seed.balanceOf(CAROL) == 1000 ether && seed.allowance(CAROL, address(market)) == 100 ether);
         source.answer(address(pets), pending, 20);
         vm.roll(vm.getBlockNumber() + 20);
         market.buy(id, 1, 100 ether, BOB);
         vm.stopPrank();
-        assert(pets.ownerOf(third) == BOB && pets.boost(ALICE) == 0 && pets.boost(BOB) == 900);
-        assert(pets.slotsUsed(ALICE) == 0 && pets.slotsUsed(BOB) == 3);
+        assert(pets.ownerOf(fifth) == BOB && pets.boost(ALICE) == 0 && pets.boost(BOB) == 1500);
+        assert(pets.slotsUsed(ALICE) == 0 && pets.slotsUsed(BOB) == 5);
         vm.roll(vm.getBlockNumber() + 20);
         (Homestead.Bed memory a,) = home.inspect(ALICE, 1);
         (Homestead.Bed memory b,) = home.inspect(BOB, 1);
-        assert(a.clock.progress == 406000 && b.clock.progress == 430000);
+        assert(a.clock.progress == 406000 && b.clock.progress == 454000);
     }
 
     function testRecycledPetDoesNotBreakOrderHistory() public {
