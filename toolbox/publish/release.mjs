@@ -1,8 +1,8 @@
 const candidate = new URL(location.href).searchParams.get('version') === '004'
 const root = candidate ? '../../ver-004/play/' : '../../ver-003/play/'
 if (candidate) {
-  document.title = 'Ver. 004 RC2 定稿核对 · BlockShire 工具箱'
-  document.querySelector('h1').textContent = 'Ver. 004 RC2 定稿核对'
+  document.title = 'Ver. 004 RC3 定稿核对 · BlockShire 工具箱'
+  document.querySelector('h1').textContent = 'Ver. 004 RC3 定稿核对'
   document.querySelector('header a[href="../../editor/"]').href = '../../editor/?version=004'
   const practice = document.getElementById('practice')
   practice.href = '../../editor/?view=play&version=004'
@@ -96,7 +96,7 @@ $('download').onclick=async()=>{
     const payload=await freezeReview(baseline,delta)
     if(ticket!==revision)return
     const link=document.createElement('a')
-    link.download=candidate?'BlockShire-Ver004-RC2-Scenes.json':'BlockShire-Ver003-Scenes.json'
+    link.download=candidate?'BlockShire-Ver004-RC3-Scenes.json':'BlockShire-Ver003-Scenes.json'
     link.href=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}))
     link.click()
     setTimeout(()=>URL.revokeObjectURL(link.href),2000)

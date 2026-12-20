@@ -84,6 +84,10 @@
       "value": "Game ticks since entry or last meal, independent of climate and production boosts"
     },
     {
+      "trait_type": "Automatic feeding",
+      "value": "One meal at hunger from the start of production until collection. One meal at critical health when idle."
+    },
+    {
       "trait_type": "Feeder capacity (meals)",
       "value": 48
     },

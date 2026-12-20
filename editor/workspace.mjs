@@ -8,7 +8,7 @@ other.searchParams.set('view', 'play')
 other.searchParams.set('version', candidate ? '003' : '004')
 el('version-switch').href = other.href
 if (candidate) {
-  document.title = 'BlockShire Editor · Ver. 004 RC2'
+  document.title = 'BlockShire Editor · Ver. 004 RC3'
   document.querySelector('[role=tablist]').setAttribute('aria-label', 'Ver. 004 制作流程')
   el('tab-play').lastChild.textContent = 'Ver. 004 试玩'
   el('version-switch').textContent = '试玩 003 ↗'

@@ -1,5 +1,5 @@
-import {feedData} from './actions.mjs?v=768f7f0e91e38f27'
-import {checkRules,feedingTerms} from './balance.mjs?v=768f7f0e91e38f27'
+import {feedData} from './actions.mjs?v=e61a56a17ae127f1'
+import {checkRules,feedingTerms} from './balance.mjs?v=e61a56a17ae127f1'
 
 const check=(ok,message='Feeder changed. Refresh your ranch.')=>{if(!ok)throw Error(message)}
 const index=n=>Number.isInteger(n)&&n>=0&&n<3
@@ -7,18 +7,20 @@ const wei=n=>BigInt(n)*10n**18n
 const action=(method,...args)=>({target:'FarmBalance',method,args})
 
 export async function readFeeder(c,player,slot,spot,at={}){
-  const [stage,lastFed,meals,nextMeal,conserve]=await c.FarmBalance.feederState(player,slot,spot,at)
-  const values=[stage,lastFed,meals,nextMeal].map(Number)
-  check(values.every(n=>Number.isSafeInteger(n)&&n>=0)&&stage<=4&&meals<=144&&typeof conserve==='boolean')
-  return {stage:values[0],lastFed:values[1],meals:values[2],nextMeal:values[3],conserve}
+  const result=await c.FarmBalance.feederState(player,slot,spot,at)
+  check(result.length===4)
+  const values=result.map(Number)
+  const [stage,lastFed,meals,nextMeal]=values
+  check(values.every(n=>Number.isSafeInteger(n)&&n>=0)&&stage<=4&&meals<=144)
+  return {stage,lastFed,meals,nextMeal}
 }
-export const modeName=conserve=>conserve?'Survival':'Care'
-export const interval=(care,conserve)=>conserve?care.criticalAfter:care.hungryAfter
-export const canDeposit=(stage,conserve)=>stage<(conserve?3:1)
+// A nonzero ready tick covers the entire cycle through collection, even after maturity.
+export const interval=(care,ready)=>ready?care.hungryAfter:care.criticalAfter
+export const canDeposit=(stage,ready)=>stage<(ready?1:3)
 
 // Reserve quantities are full meals. The Farm transfer contains only the
 // exact crop units and the spot's current feeding terms. No blanket approval.
-export async function planFeeder(ctx,slot,position,kind,meals=1,conserve=true){
+export async function planFeeder(ctx,slot,position,kind,meals=1){
   const {c,a,account,state,rows}=ctx
   const pen=state.ranch?.pens[slot]
   check(state.playing&&state.account===account&&index(slot)&&index(position)&&pen&&!pen.locked&&a.FarmBalance)
@@ -26,7 +28,7 @@ export async function planFeeder(ctx,slot,position,kind,meals=1,conserve=true){
     c.FarmBalance.feederUnlocked(account,slot),c.Workshop.unlockedPens(account),c.Homestead.canPlay(account),
   ])
   check(playing&&Number(open)>slot&&pen.feeder===unlocked)
-  const validate=()=>planFeeder(ctx,slot,position,kind,meals,conserve)
+  const validate=()=>planFeeder(ctx,slot,position,kind,meals)
   const location='Pen '+(slot+1)
   if(kind==='unlock'){
     check(!unlocked,'This feeder is already unlocked.')
@@ -65,15 +67,14 @@ export async function planFeeder(ctx,slot,position,kind,meals=1,conserve=true){
       ' to your bag. Only unused meals are returned. Automatic feeding stops for this spot.',
       steps:[action('withdrawFeed',slot,position)],validate}
   }
-  check(kind==='deposit'&&typeof conserve==='boolean'&&!p.dead&&canDeposit(live.stage,conserve),
+  check(kind==='deposit'&&!p.dead&&canDeposit(live.stage,p.ready),
     'Check this animal’s condition before adding food.')
-  check(!live.meals||live.conserve===conserve,'Withdraw unused meals to switch modes.')
   check(Number.isInteger(meals)&&meals>0&&live.meals+meals<=pen.care.mealCapacity,'Check the number of meals.')
   const units=BigInt(meals*amount)
   check(await c.Farm.balanceOf(account,id)>=units,'Not enough '+crop+' in your bag.')
-  const data=feedData(slot,position,live.lastFed,amount,conserve)
-  return {title:'Store food · '+modeName(conserve),summary:spot+' · Move '+units+' × '+crop+' from your bag into '+
-    meals+' stored meal'+(meals===1?'':'s')+'. '+(conserve?'Feeds at critical. You can still lose produce.':'Feeds at hunger.')+
+  const data=feedData(slot,position,live.lastFed,amount,p.ready)
+  return {title:'Store food',summary:spot+' · Move '+units+' × '+crop+' from your bag into '+
+    meals+' stored meal'+(meals===1?'':'s')+'. While stocked, the feeder uses one meal at hunger until you collect, then waits until critical.'+
     ' No new production starts. Unused meals can be withdrawn.',
     steps:[{target:'Farm',method:'safeTransferFrom',args:[account,a.FarmBalance,id,units,data]}],validate}
 }

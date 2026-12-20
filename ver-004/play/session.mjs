@@ -1,19 +1,19 @@
-import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=768f7f0e91e38f27'
-import {aggregate} from './rpc-aggregate.mjs?v=768f7f0e91e38f27'
-import {playerAction} from './actions.mjs?v=768f7f0e91e38f27'
+import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=e61a56a17ae127f1'
+import {aggregate} from './rpc-aggregate.mjs?v=e61a56a17ae127f1'
+import {playerAction} from './actions.mjs?v=e61a56a17ae127f1'
 import {BrowserProvider, Contract, getAddress, sha256} from '../ethers.min.js'
-import {verifyLive, network, check} from '../deploy-core.mjs?v=768f7f0e91e38f27'
-import {readOnboarding, startOperation, enabledPrice} from '../onboarding.mjs?v=768f7f0e91e38f27'
-import {readBoard} from './board.mjs?v=768f7f0e91e38f27'
-import {readFarmRules,readGearRules} from './balance.mjs?v=768f7f0e91e38f27'
-import {validSpeed} from './clock.mjs?v=768f7f0e91e38f27'
-import {readRanch} from './ranch.mjs?v=768f7f0e91e38f27'
-import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=768f7f0e91e38f27'
+import {verifyLive, network, check} from '../deploy-core.mjs?v=e61a56a17ae127f1'
+import {readOnboarding, startOperation, enabledPrice} from '../onboarding.mjs?v=e61a56a17ae127f1'
+import {readBoard} from './board.mjs?v=e61a56a17ae127f1'
+import {readFarmRules,readGearRules} from './balance.mjs?v=e61a56a17ae127f1'
+import {validSpeed} from './clock.mjs?v=e61a56a17ae127f1'
+import {readRanch} from './ranch.mjs?v=e61a56a17ae127f1'
+import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=e61a56a17ae127f1'
 
 const chain = '0x14a34'
 const pins = {
   'manifest.json': 'practice',
-  'data.json': '91077fe151aa56a3e461181c15f3fd953d96bac2d374fd3c1824736417caac9f',
+  'data.json': '4b11d051c6acdaaf80323a82d0fb8dfc4adb82532dba5a3071d75cb0f006e155',
 }
 async function load(name) {
   const resp = await fetch(new URL('../'+name,import.meta.url), {mode:'same-origin',redirect:'error',cache:'no-cache'})
@@ -36,7 +36,7 @@ export async function resources() {
   if(practiceOnly)return {data:catalog(await load('data.json'))}
   check(Object.values(pins).every(hash=>/^[a-f0-9]{64}$/.test(hash)),'Ver. 004 is waiting for a verified deployment.')
   const [m,data] = await Promise.all([load('manifest.json'),load('data.json')])
-  check(m.chainId===84532 && m.speed===10 && m.tag==='ver-004-rc2' && m.receipts.length===18 && m.addresses?.BalanceFactory,'Unsupported game configuration.')
+  check(m.chainId===84532 && m.speed===10 && m.tag==='ver-004-rc3' && m.receipts.length===18 && m.addresses?.BalanceFactory,'Unsupported game configuration.')
   return {m,data:catalog(data)}
 }
 
@@ -152,7 +152,7 @@ export async function loadState(c,a,account,provider,rows) {
   return Object.assign(state,{calendar,weather:Number(weather),ranch,items,goods,tick})
 }
 
-const txKey=who=>'bs:84532:004-rc2:tx:'+who.toLowerCase()
+const txKey=who=>'bs:84532:004-rc3:tx:'+who.toLowerCase()
 const last=new Map()
 function rememberTx(account,hash) {
   if(hash)last.set(account,hash)
@@ -164,7 +164,7 @@ function lastTx(account) {
 }
 
 export async function connect(wallet, assets, report, changed) {
-  check(!practiceOnly && assets?.m?.tag==='ver-004-rc2','Wallet play is unavailable in practice.')
+  check(!practiceOnly && assets?.m?.tag==='ver-004-rc3','Wallet play is unavailable in practice.')
   const {m,data}=assets, a=m.addresses
   const req=(method,params=[])=>wallet.request({method,params})
   let opening=true,account

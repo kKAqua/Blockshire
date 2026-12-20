@@ -16,7 +16,10 @@ const names=['Watering can','Bucket','Hoe','Hammer','Sickle']
 const check=(ok,reason)=>{if(!ok)throw Error(reason)}
 const field=locked=>({locked,used:false,crop:0,percent:0,mature:false,dead:false,
   watered:false,boosted:false,damaged:false,lastWater:0,ready:0,units:0})
-const spot=()=>({occupied:false,dead:false,hungry:false,resolved:false,ready:0,lastFed:0,units:0,stage:0,meals:0,conserve:true,lost:false})
+const spot=()=>({occupied:false,dead:false,hungry:false,resolved:false,ready:0,lastFed:0,units:0,stage:0,meals:0})
+// Collection changes the next deadline, but only a meal changes lastFed.
+export const feedInterval=a=>a.ready?rules.hunger:rules.critical
+export const canStore=a=>a.occupied&&a.stage<(a.ready?1:3)
 export function createPractice(){
   return {
     tick:0,seed:1000,rain:false,claimed:false,tools:[0,0,0,0,0],
@@ -68,9 +71,8 @@ function tend(s,pen,from){
     if(!a.occupied||a.dead)continue
     // A time jump settles only the food stocked for this spot, even with a
     // pending egg. Automatic meals protect the animal and never start a cycle.
-    const interval=a.conserve?rules.critical:rules.hunger
+    const interval=feedInterval(a)
     const used=Math.min(a.meals,Math.floor((s.tick-a.lastFed)/interval))
-    if(a.ready&&((a.conserve&&used)||s.tick-a.lastFed-used*interval>=rules.stop))a.lost=true
     a.meals-=used
     a.lastFed+=used*interval
     const end=Math.min(s.tick,a.lastFed+rules.death)
@@ -82,7 +84,7 @@ function tend(s,pen,from){
     a.dead=a.stage===4
     a.resolved=!a.dead&&a.ready>0&&s.tick>=a.ready
     // Training rounds down late eggs. Wallet play uses the live yield rule.
-    a.units=a.resolved&&!a.hungry&&!a.lost?1:0
+    a.units=a.resolved&&!a.hungry?1:0
   }
   pen.level=s.rain?pen.capacity:Math.max(0,pen.level-drink-8*(s.tick-last))
 }
@@ -143,7 +145,7 @@ function buyProduce(s,egg){
   s[key]++
   return 'Bought one '+(egg?'egg':'wheat')+' for '+cost+' SEED.'
 }
-export function act(s,action,i=0,j=0,meals=1,conserve=true){
+export function act(s,action,i=0,j=0,meals=1){
   check(Number.isInteger(i)&&Number.isInteger(j),'Select a valid spot.')
   switch(action){
     case 'rain':
@@ -238,12 +240,10 @@ export function act(s,action,i=0,j=0,meals=1,conserve=true){
   check(a?.occupied,'Choose an occupied spot.')
   if(action==='deposit'){
     check(pen.feeder,'Unlock the feeder first.')
-    check(typeof conserve==='boolean'&&(!a.meals||conserve===a.conserve),'Withdraw before switching modes.')
-    check(a.stage<(conserve?3:1),'Feed this chicken by hand first.')
+    check(canStore(a),a.dead?'Clear this spot first.':a.ready?'Finish this cycle first.':'Feed this chicken by hand first.')
     check(Number.isInteger(meals)&&meals>0&&meals+a.meals<=rules.mealCapacity,'Check the number of meals.')
     check(s.wheat>=meals,'You need more wheat.')
     s.wheat-=meals
-    a.conserve=conserve
     a.meals+=meals
     return 'Added '+meals+' wheat to spot '+(j+1)+'.'
   }
@@ -272,14 +272,14 @@ export function act(s,action,i=0,j=0,meals=1,conserve=true){
     check(pen.level>=rules.minimum,'Add water to the trough first.')
     check(s.wheat>0,'Harvest wheat to feed a chicken.')
     s.wheat--
-    Object.assign(a,{lastFed:s.tick,stage:0,hungry:false,lost:false,ready:s.tick+rules.period})
+    Object.assign(a,{lastFed:s.tick,stage:0,hungry:false,ready:s.tick+rules.period})
     return 'Fed one wheat.'
   }
   if(action==='collect'){
     check(a.resolved,'No egg ready yet.')
     s.eggs+=a.units
     const result=a.units?'Collected one egg.':'Cycle cleared. Feed again to start a new one.'
-    Object.assign(a,{ready:0,units:0,resolved:false,lost:false})
+    Object.assign(a,{ready:0,units:0,resolved:false})
     return result
   }
   throw Error('Unknown practice action.')

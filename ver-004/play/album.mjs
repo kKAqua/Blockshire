@@ -1,5 +1,5 @@
-import {liveTraits} from './live-traits.mjs?v=768f7f0e91e38f27'
-import {front} from './draw/markup.mjs?v=768f7f0e91e38f27'
+import {liveTraits} from './live-traits.mjs?v=e61a56a17ae127f1'
+import {front} from './draw/markup.mjs?v=e61a56a17ae127f1'
 
 const groups=[
   ['GenesisCharacters','Characters'], ['Houses','Houses'], ['Farms','Farms'],
