@@ -8,6 +8,10 @@
 - 各池继续使用独立请求、供应上限和随机回调。按 `bundled(requestId)` 标记首次自动装配意愿。收到资产后核实所有权，保留已有装备及农场使用限制。自动装配失败不会撤销铸造。安全接收失败继续保留原结果供领取，禁止重抽。普通单抽、备货和管理员追加抽取不触发自动装配。
 - 使用 [Foundry 用例](test/genesis/GenesisBundle.t.sol) 验证反序交付、零号资产、重复请求、缺货、非本人调用和等待期间收到的礼物。使用 [本地轮次测试](scripts/rounds.test.mjs) 对照普通单抽与一次提交三张，通过 Mock Wrapper 完成真实合约交互。新部署前需复核预付余额足以支持三次请求，完成真实钱包与随机回调演练。
 
+### 构建隔离
+
+单次抽卡分支的持续集成固定使用 Linux、Foundry v1.11.0 与 Solidity 0.8.30。测试链的 FarmBalance 运行码与同环境的 [RC3 源码](https://github.com/kKAqua/Blockshire/commit/859b1efa92ca452b1e8f96e47a1ab0c2504100fa) 重建结果一致。既有公开包与该环境重建的产物摘要不同，不能互换。测试只使用固定的候选构建摘要与临时目录。正式导入命令继续校验原发布包，拒绝候选版。此分支不直接制作对外签名包。
+
 ## Ver. 004 RC3 基线说明
 
 [中文白皮书](../../docs/ver-004/) · [English](../../docs/ver-004/MECHANICS.en.md) · [模块索引](src/) · [管理台](admin/) · [部署与恢复](ROUNDS.md) · [玩家客户端](../../frontend/ver-004/)

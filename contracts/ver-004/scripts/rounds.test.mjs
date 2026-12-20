@@ -150,7 +150,7 @@ async function setup(t, rehearsal = false, accounts = 10) {
   const { port } = server.address()
   server.close()
   await once(server,'close')
-  const node = spawn('anvil', ['--silent','--accounts',String(accounts),'--hardfork','cancun','--host','127.0.0.1','--port', String(port), '--chain-id',rehearsal ? '84532' : '31337'])
+  const node = spawn('anvil', ['--silent','--accounts',String(accounts),...(rehearsal ? [] : ['--hardfork','cancun']),'--host','127.0.0.1','--port', String(port), '--chain-id',rehearsal ? '84532' : '31337'])
   node.stderr.pipe(process.stderr)
   let failed
   node.on('error', err => { failed = err })

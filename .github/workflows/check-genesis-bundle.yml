@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
       - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf
         with:
-          version: stable
+          version: v1.11.0
           cache: false
       - run: npm ci --ignore-scripts
       - run: npm run build
@@ -54,33 +54,3 @@ jobs:
         if: ${{ !cancelled() }}
       - run: cd ../.. && node scripts/check-repository.mjs
         if: ${{ !cancelled() }}
-  released:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    defaults:
-      run:
-        working-directory: contracts/ver-004
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-          ref: 859b1efa92ca452b1e8f96e47a1ab0c2504100fa
-      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf
-        with:
-          version: stable
-          cache: false
-      - run: npm ci --ignore-scripts
-      - run: npm run build
-      - name: Show build, ABI and implementation fingerprints
-        run: |
-          node scripts/public-kit.mjs "$RUNNER_TEMP/bundle-artifacts"
-          node --input-type=module - "$RUNNER_TEMP/bundle-artifacts/release.mjs" <<'NODE'
-          import { keccak256 } from 'ethers'
-          import { readFileSync } from 'node:fs'
-          const {default:r}=await import(process.argv[2])
-          const a=JSON.parse(readFileSync('./out/FarmBalance.sol/FarmBalance.json','utf8'))
-          const code=a.deployedBytecode.object
-          console.log('release',r.buildSha256,r.abiSha256,r.genesisDigest,r.originalDigest)
-          console.log('FarmBalance',keccak256(code),keccak256(code.slice(0,-4-parseInt(code.slice(-4),16)*2)),Object.keys(a.metadata.sources).filter(p=>p.startsWith('src/')))
-          NODE
-      - run: node --test scripts/import-deployment.test.mjs scripts/public-kit.test.mjs

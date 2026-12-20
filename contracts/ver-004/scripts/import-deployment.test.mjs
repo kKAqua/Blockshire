@@ -7,7 +7,16 @@ import {getAddress,keccak256} from 'ethers'
 import {kitData} from './browser-kit.mjs'
 import {atomicGroups,balanceProxyRuntime, publicActions, releaseTag, wrapper} from './deploy-core.mjs'
 import {directory, json} from './rounds.mjs'
-import {checkDownload, importDeployment} from './import-deployment.mjs'
+import {checkDownload as publishedCheck} from './import-deployment.mjs'
+import {offlineImporter} from './offline-import.mjs'
+
+// Independently pinned Linux/Foundry v1.11.0 rehearsal. It has no publication directory.
+const {checkDownload,importDeployment}=offlineImporter({
+  buildSha256:'b769b2dc7e9a74ce1de3fd24554cdc566db3be8c27989a03d0effd52073561ea',
+  abiSha256:'f92ec5ef7a8ed0baa8463f0cd910b8fe3e1617ff12731656d94c3de0b0b6571f',
+  dashboard:'0x4a22ad0ab2d65a053433bb0ebd0abff9c9efd93470af771a4347d1df8d0c2a7c',
+  original:'0x8abd16a953f5bd9879263f32f28aa21ab9028b3e103478f89aa20815fcdf24a6',
+})
 
 const hash=i=>'0x'+i.toString(16).padStart(64,'0')
 const address=i=>getAddress('0x'+i.toString(16).padStart(40,'0'))
@@ -31,7 +40,10 @@ function sample(genesis=dashboard,atomic=false) {
   return {...meta,created:'2026-12-19T00:00:00.000Z',roundId:hash(50),addresses,receipts,
     budgetWei:'10000000000000000',maxFeeWei:'100000000000000',codeHashes}
 }
-test('accepts both released presets, full receipts and atomic wallet batches',()=>{
+test('the published RC3 importer refuses bundle builds before any writes',()=>{
+  assert.throws(()=>publishedCheck(sample(),Buffer.from(abiText)),/Local build differs from published/)
+})
+test('candidate accepts both reviewed presets, full receipts and atomic wallet batches',()=>{
   for(const [plan,atomic,preset] of [[dashboard,false,'dashboard'],[json('config/genesis.example.json'),true,'original']]) {
     const m=sample(plan,atomic)
     const data=checkDownload(m,Buffer.from(abiText))
