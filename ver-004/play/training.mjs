@@ -1,5 +1,5 @@
 // A small, disposable practice farm. No account, provider, signer or real inventory.
-import {createPractice,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat} from './practice.mjs?v=square1'
+import {createPractice,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat} from './practice.mjs?v=square2'
 import {createPlaza,sharedProfile} from './plaza.mjs?v=square1'
 import {showWish,wishRewards} from './plaza-wish.mjs?v=square1'
 import {mountWorld} from './world/index.mjs?v=square1'
@@ -67,8 +67,7 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
   function updateBalance(){
     const n=paid(region)
     if(assessed!==n){
-      s.seed+=assessed-n
-      assessed=n
+      assessed=syncPracticeRepair(s,n,assessed)
     }
   }
   updateBalance()

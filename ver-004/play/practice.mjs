@@ -128,6 +128,15 @@ export function advance(s,ticks){
 function pay(s,n){
   check(s.seed>=n,'You need '+(n-s.seed)+' more SEED.')
   s.seed-=n
+  if(s.treasury!=null)s.treasury+=n
+}
+// Editor route previews can switch terrain or reset a saved repair.
+// Apply only the difference so refreshes never charge the player twice.
+export function syncPracticeRepair(s,paid,assessed){
+  const change=paid-assessed
+  s.seed-=change
+  s.treasury+=change
+  return paid
 }
 function tool(s,i,n=1){
   check(s.tools[i]>=n,'Visit the Workshop in the Market for '+names[i].toLowerCase()+' durability.')
@@ -171,7 +180,6 @@ function buyProduce(s,egg){
   const key=egg?'eggs':'wheat',cost=egg?rules.eggSale:rules.wheatSale
   check(s.stock[key]>0,'Out of stock. Sell produce to restock the shop.')
   pay(s,cost)
-  if(s.treasury!=null)s.treasury+=cost
   s.stock[key]--
   s[key]++
   return 'Bought one '+(egg?'egg':'wheat')+' for '+cost+' SEED.'
