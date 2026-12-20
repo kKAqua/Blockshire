@@ -3,7 +3,7 @@ import {createPractice,practiceTools,syncPracticeRepair,createShopExample,create
 import {createPlaza,sharedProfile} from './plaza.mjs?v=dawn1'
 import {showDiscard} from './discard.mjs?v=dawn1'
 import {showWish,wishRewards} from './plaza-wish.mjs?v=dawn1'
-import {mountWorld} from './world/index.mjs?v=forge2'
+import {mountWorld} from './world/index.mjs?v=forge3'
 import {renderJournal,activity} from './journal.mjs?v=78aec7aa97babb57'
 import {node,button,renderPanel,heading} from './panels.mjs?v=78aec7aa97babb57'
 import {renderToolRack} from './errands.mjs?v=78aec7aa97babb57'
