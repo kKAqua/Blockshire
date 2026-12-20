@@ -12,10 +12,9 @@ export function withDaylight(source,sunlight){
     const {dark:night,lamps,fireflies}=sky;`)
   edit("      ctx.globalCompositeOperation='multiply';","      ctx.globalAlpha=night;\n      ctx.globalCompositeOperation='multiply';")
   edit('ctx.globalAlpha=.48;','ctx.globalAlpha=.48*night;')
-  edit('ctx.save();ctx.translate(640,0);water(ctx,t,night);',`ctx.globalAlpha=1;
+  edit('plazaRipples(ctx,t,night);',`ctx.globalAlpha=1;
     paintSky(ctx,sky,-864,-640,4040,2720);
-    ctx.save();ctx.translate(640,0);water(ctx,t,night);`)
-  edit('(night ? .58:.78)','(.78-.20*night)')
+    plazaRipples(ctx,t,night);`)
   edit("night?'#9a9db8':'#fceada'","'rgb('+round(252-98*night)+','+round(234-77*night)+','+round(218-34*night)+')'")
   edit('fires(ctx,t,night);','fires(ctx,t,lamps);')
   edit('(night ? .83:.41)','(.41+.42*night)')

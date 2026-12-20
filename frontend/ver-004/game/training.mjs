@@ -1,9 +1,9 @@
 // A small, disposable practice farm. No account, provider, signer or real inventory.
 import {createPractice,practiceTools,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat} from './practice.mjs?v=square2'
-import {createPlaza,sharedProfile} from './plaza.mjs?v=west1'
+import {createPlaza,sharedProfile} from './plaza.mjs?v=quay2'
 import {showDiscard} from './discard.mjs'
 import {showWish,wishRewards} from './plaza-wish.mjs'
-import {mountWorld} from './world/index.mjs?v=west1'
+import {mountWorld} from './world/index.mjs?v=quay2'
 import {renderJournal,activity} from './journal.mjs?v=harvest2'
 import {node,button,renderPanel,heading} from './panels.mjs?v=harvest2'
 import {renderToolRack} from './errands.mjs?v=harvest2'

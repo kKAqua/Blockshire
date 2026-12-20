@@ -95,4 +95,9 @@
 
 - **[合约与金库](contracts/ver-004/README.md#合约结构)**　候选版将创世配置、铸造条件和世界时钟分别并入 SEED、发行和玩家市场合约。五类配方共用一个金库。基础清单保留 37 个接口名称，对应 30 个不同地址。保留既有轮次和六个 NFT 合集。
 
+### 2026-12-21 · 广场河湾
+
+- **[河埠与鱼铺](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=east&lightTick=200&v=quay2)**　宽河绕过工坊东侧，近岸增加木桩护岸、渔船和渔网。旧木桥移除，对岸的蓝瓦鱼铺作为远景，暂未开放通行。
+- **[广场与西路](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=west&lightTick=200&v=quay2)**　酒馆、工坊、市场、作物摊与营地向喷泉靠拢，保留外围跟随视野。沿酒馆台阶铺设向西延伸的石板路，重排树冠、幼树和林下灌木。
+
 [农牧与商店规则](docs/ver-004/README.md) · [宠物与秘境](docs/ver-004/BALANCE.zh-CN.md) · [广场试玩](frontend/ver-004/README.md) · [许愿池合约](contracts/ver-004/README.md) · [工具箱](tools/README.md)
