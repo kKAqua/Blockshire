@@ -29,4 +29,55 @@
 @media(max-width:790px){.petMode .hStage{width:min(52vw,32svh)}.petMode .hPreview{position:relative;top:auto}.petMode #houseMain .hTabs button{font-size:14px}.motionRow{gap:5px}}
 
 #zoomStep{margin-left:auto;color:var(--gold)}
-@media(max-width:790px){.petMode #houseMain:has(#motionPane:not([hidden])) .hPreview{display:flex;flex-direction:column}.petMode #houseMain:has(#motionPane:not([hidden])) #habitat{order:-2}.petMode #houseMain:has(#motionPane:not([hidden])) .hHouses{order:-1;margin-bottom:10px}.petMode #houseMain:has(#motionPane:not([hidden])) .hStage{width:min(36vw,24svh)}}
+
+.petMode #houseMain{align-items:start}
+.petMode .preview{position:sticky;top:56px;height:clamp(440px,calc(100svh - 184px),680px);min-width:0}
+.petMode .preview .world{container-type:size;aspect-ratio:auto;flex:1 1 auto;min-height:0;max-height:none}
+.petMode .preview .identity,.petMode .transport,.petMode #bgControls{flex:none}
+.petMode .preview :is(#actor,#partner){width:min(53cqw,65cqh);height:auto;top:50%;transform:translate(-50%,-50%)}
+.petMode .preview .comparing :is(#actor,#partner){width:min(33cqw,48cqh);top:51%}
+.petMode .preview .comparing #actor{left:33%}
+.petMode .preview .comparing #partner{left:67%}
+.petMode .preview .pairNames{width:68%}
+.petMode .preview .mini canvas{width:94%;height:auto;aspect-ratio:1}
+.petMode .preview .species{max-width:45%;min-width:0;gap:8px;font-size:clamp(13px,3.6cqw,19px);padding-inline:9px;line-height:1.02;text-align:center}
+.petMode .preview .species i{flex-shrink:0}
+.petMode .hHouses{padding:0;margin:3px 0 15px;border-top:none}
+.petMode .hHouses img{width:clamp(40px,6svh,58px)}
+.petMode #hLayout .hPreview{position:static;display:block;padding:0;box-shadow:none;background:none;border:0}
+.petMode .hStrip{margin-top:15px}
+.petMode #hFacts>.hInputs{grid-template-columns:1fr}
+.petMode .hDesign{min-width:0}
+.petMode #habitat{padding-inline:9px}
+.petMode .hBar{flex-wrap:wrap}
+.petMode #poseGrid .pose canvas{width:min(100%,117px,13svh)}
+.petMode #motionPane select{max-width:100%}
+.petMode .motionRow{gap:6px}
+@media (min-width:943px) and (max-height:760px){
+ .petMode .shell{padding-top:12px}
+ .petMode .topbar{margin-bottom:15px;padding-bottom:12px}
+ .petMode .preview{height:clamp(405px,calc(100svh - 146px),610px)}
+ .petMode .hDesign{padding-block:15px}
+}
+@media(max-width:942px){
+ .petMode .preview{position:relative;top:0;z-index:1;height:clamp(408px,min(96vw,calc(100svh - 205px)),575px)}
+ .petMode .preview .species{max-width:41%;font-size:clamp(12px,3.6cqw,17px)}
+ .petMode .hDesign{width:100%}
+}
+@media(max-width:430px){
+ .petMode .preview .species i{display:none}
+ .petMode .preview .species{max-width:42%;padding-inline:4px}
+ .petMode .transport{gap:1.4%}
+ .petMode .preview .world #actor{max-height:64cqh}
+ .petMode .preview .identity{grid-template-columns:1fr .84fr 1.24fr;gap:7px}
+ .petMode .identity .metal,.petMode .identity .racePicker .metal{font-size:14px;padding-left:5px}
+}
+
+.petMode .preview .turn,.petMode .preview #compare,.petMode .preview #portraitCard,.petMode .preview .species,.petMode .preview #direction{z-index:2}
+@media (min-width:943px) and (max-width:1020px){
+ .petMode #compare .compareText{display:none}
+ .petMode .preview .mini{width:36px}
+}
+@media(max-height:600px) and (min-width:943px){
+ .petMode .preview{position:relative;top:auto}
+}

@@ -1,4 +1,4 @@
-import {study,decodeMotion,drawPose,timing} from '../../toolbox/pet-motion.mjs?v=1'
+import {study,decodeMotion,drawPose,timing} from '../../toolbox/pet-motion.mjs?v=pets2'
 import {rules} from './rules.mjs?v=1'
 const $=id=>document.getElementById(id),bs=window.BS
 const world=$('world'),ctx=world.getContext('2d'),W=768,H=512
