@@ -8,7 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; frame-src 'self'; style-src 'self'; script-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
 <title>BlockShire Editor · Ver. 003</title>
 <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQBAMAAADt3eJSAAAAKlBMVEVMaXEiESeWyiSe0SWXQSjF5juKviDGZTayVS9npRq03Cna71tifx1LTSDC7athAAAAAXRSTlMAQObYZgAAAAlwSFlzAAAD6AAAA+gBtXtSawAAAGZJREFUCJljYIABRkFBAQZGMBYUYBQNVWQQtl5lKBq6WJFByCjJRipS2ZCBUUhJU3KSoQCIYSmWpCgA0iarKCgAMSERZhSUwSiYKAimxUskOkBqGNvLSzwcwTIiLo5gXYKCIHvhAAD7jQ12/xAf1wAAAABJRU5ErkJggg==">
-<link rel="stylesheet" href="./workspace.css?v=wild1">
+<link rel="stylesheet" href="./workspace.css?v=trail1">
 </head>
 <body>
 <header class="workspace">
@@ -31,6 +31,7 @@
     </button>
   </nav>
   <div class="actions">
+    <button id="routes" title="预览秘境路线与修复条件">秘境路线</button>
     <a id="version-switch" href="?view=play&amp;version=004" target="_blank" rel="noopener" title="在新标签页试玩另一版本，保留当前编辑进度">试玩 004 ↗</a>
     <span id="hint" role="status">请先保存场景，再试玩和核对</span>
     <button id="refresh" aria-label="重新读取本机已保存的场景" hidden title="重新读取本机已保存的场景和 NFT 定稿">
@@ -47,6 +48,15 @@
   <div id="status" role="status"><img width="40" height="40" alt=""><p>正在载入 BlockShire Editor…</p><button id="retry" hidden>重新载入</button></div>
   <noscript>请启用 JavaScript。</noscript>
 </main>
-<script type="module" src="./workspace.mjs?v=pet6"></script>
+<script type="module" src="./workspace.mjs?v=trail1"></script>
+<dialog id="route-options" aria-labelledby="routes-label">
+  <button id="dismiss-routes" aria-label="关闭">×</button>
+  <h2 id="routes-label">秘境路线</h2>
+  <p>从农场出发，沿途修复设施，走到尽头发起 Scout。仅在 Editor 中模拟，修复进度按农场保存在当前浏览器。</p>
+  <label for="repair-fee">首次修复费用 <input type="number" min="1" max="9999" step="1" id="repair-fee" required> SEED</label>
+  <div id="trail-list"></div>
+  <small>点农场名称开始试玩。重置只撤销这条路线的修复，便于重新查看受损状态。</small>
+</dialog>
+<div id="veil" aria-hidden="true" hidden></div>
 </body>
 </html>

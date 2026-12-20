@@ -1,0 +1,30 @@
+name: Verify Editor crossings
+on:
+  push:
+    branches: ['work/editor/scout-crossings']
+permissions:
+  contents: read
+jobs:
+  walk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Practice-only journeys
+        run: |
+          set -eu
+          for f in editor/trails/*.mjs editor/trails/*.js editor/trails/world/*.js editor/{workspace,dock,encounters/encounters}.mjs; do node --check "$f"; done
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/browser" playwright-core@1.56.1
+          export CHROME_PATH="$(which google-chrome)"
+          export NODE_PATH="$RUNNER_TEMP/browser/node_modules"
+          python3 -u -c '
+          from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+          class Server(SimpleHTTPRequestHandler):
+              def end_headers(self):
+                  self.send_header("Access-Control-Allow-Origin","*")
+                  super().end_headers()
+          ThreadingHTTPServer(("127.0.0.1",8147),Server).serve_forever()
+          ' > "$RUNNER_TEMP/requests" 2>&1 &
+          node scripts/crossings.cjs

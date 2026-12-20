@@ -51,14 +51,14 @@ function pickers(){
     const a=bs.get(key(i)),b=document.createElement('button'),pic=new Image()
     pic.src=art(a).front;pic.alt='';b.title=code(i)+' · '+a.name
     b.append(pic,document.createTextNode(a.name));b.setAttribute('aria-pressed',String(i===id))
-    b.onclick=()=>{waitingAtGate=false;$('result').value='success';select(i)}
+    b.onclick=()=>{if(!expedition){$('result').value='success';select(i)}}
     group.push(b)
   }
   $('species').replaceChildren(...group)
 }
 // Only this preview tab owns the practice loadout. No writes to a player's wallet.
 const savedParty=practiceParty(),party=savedParty.members
-let activeSlot=0,following=savedParty.slot,trial,trialRegion=-1,waitingAtGate=false,liveVisit,writing=false
+let activeSlot=0,following=savedParty.slot,trial,trialRegion=-1,liveVisit,writing=false
 function storeParty(){
   writing=true
   try{saveParty(party,following)}finally{writing=false}
@@ -105,7 +105,7 @@ function calculate(){
   $('feedLimit').textContent='Within '+recipe.maxFeeds+(recipe.maxFeeds===1?' feed':' feeds')
   $('three').textContent=pct(recipe.overall)
   $('compare').textContent='RC2 at this time · '+pct(baseline.odds[tier])+' per scout before slot limits · '+pct(old.three)+' in 3 feeds. Meal value '+old.cost+' → '+recipe.cost+' SEED at preset buyback rates.'
-  const ready=!!trial.eligible&&loaded
+  const ready=!expedition&&!!trial.eligible&&loaded
   $('roll').disabled=$('scout').disabled=!ready
   const target=trial.problems[tier],hint=trial.blocked||target
   $('scoutStatus').dataset.ready=String(ready)
@@ -113,10 +113,9 @@ function calculate(){
     !loaded?'Reading the trail…':full?'Pet slots full':'Scout locked'
   $('trailHint').textContent=ready?(target?pet.name+' · '+target:'Any visit '+pct(recipe.rate/10000)+' · '+pet.name+' '+pct(trial.odds[tier])):
     (hint||'Check the calculator')+'.'
-  if(loaded&&stage==='empty'){
+  if(!expedition&&loaded&&stage==='empty'){
     $('act').textContent='Scout'
     $('act').disabled=!ready
-    if(waitingAtGate)$('toast').textContent=ready?'Tracks nearby · Choose Scout to search.':hint
   }
   Array.from($('species').children).forEach((b,j)=>{
     b.dataset.open=String(!!trial.odds[j])
@@ -146,9 +145,9 @@ function showParty(){
     b.onclick=()=>{activeSlot=i;showParty()}
     return b
   }))
-  $('equip').disabled=!loaded||count===slots
-  $('remove').disabled=!party[activeSlot]
-  $('follow').disabled=!loaded||!party[activeSlot]
+  $('equip').disabled=!!expedition||!loaded||count===slots
+  $('remove').disabled=!!expedition||!party[activeSlot]
+  $('follow').disabled=!!expedition||!loaded||!party[activeSlot]
   $('slotStatus').textContent=(following>=0?'★ '+bs.get(key(party[following])).name+' · ':'')+
     (count===slots?'All five slots are in use. Remove one to try another.':'Practice slots · Pick a slot to follow or remove a pet. Only one follows.')
   if(stage==='tamed'){
@@ -156,6 +155,7 @@ function showParty(){
     $('act').textContent=count===slots?'All slots full':'Equip & follow'
   }
   calculate()
+  if(expedition)journeyHUD()
 }
 function equip(){
   if(!loaded||party.every(Boolean))return false
@@ -185,8 +185,7 @@ $('follow').onclick=async()=>{
   change('follow');showParty();world.focus({preventScroll:true})
 }
 $('scout').onclick=$('roll').onclick=async()=>{
-  if(!loaded||party.every(Boolean)||!trial.eligible)return
-  waitingAtGate=false
+  if(expedition||!loaded||party.every(Boolean)||!trial.eligible)return
   const result=sample(trial.odds)
   $('result').value=result?'random':'empty'
   if(!result){restart();$('rolled').textContent='Empty trail. Try an independent scout.';return}
@@ -218,13 +217,14 @@ function conditions(){
   }))
   showParty()
 }
-async function select(next,keep=false){
+async function select(next,keep=false,visit=null){
+  if(expedition!==visit)return
   const n=++epoch
   loaded=false;keys.clear();id=next;
   for(const k of ['equip','scout','roll','follow'])$(k).disabled=true
   region=Math.floor((id-1)/5)
   $('act').disabled=true;$('toast').textContent='Loading the trail…'
-  $('clock').hidden=true;ctx.clearRect(0,0,W,H)
+  $('clock').hidden=true;ctx.clearRect(0,0,world.width,world.height)
   try{
     bs.select(key(id));pet=bs.get(key(id));hero=bs.get(heroKey())
     if(!keep)layout()
@@ -239,22 +239,23 @@ async function select(next,keep=false){
     const assets=await Promise.all([img('../art/encounters/'+slug+'.png'),img(hero.sheet),decodeMotion(art(pet))])
     if(n!==epoch)return
     ;[map,sheet,atlas]=assets
-    loaded=true;restart();showParty()
+    loaded=true;restart(visit);showParty()
   }catch(err){
     if(n!==epoch)return
     $('toast').textContent='Could not load this scene. Restart to retry.'
     console.error(err)
   }
 }
-function restart(){
+function restart(visit=null){
+  if(expedition!==visit)return
   liveVisit=recipe
   elapsed=0;attempts=0;remaining=$('result').value==='timeout'?5:recipe.ticks/5
-  avatar=fromDock?actor(361,414,'back'):actor(313,302,'right')
+  avatar=expedition?actor(361,414,'back'):actor(313,302,'right')
   const start=inside({x:config.sx,y:config.sy})
   visitor=actor(start.x,start.y,'front')
-  camX=zoom===1?384:avatar.x;camY=zoom===1?256:Math.min(avatar.y-30,H-H/(2*zoom))
-  aim=fromDock?{x:363,y:333}:null;approaching=false;keys.clear();leaving=false
-  change(waitingAtGate||$('result').value==='empty'?'empty':'wild')
+  camX=clamp(avatar.x,vw/(2*zoom),W-vw/(2*zoom));camY=clamp(avatar.y-30,vh/(2*zoom),H-vh/(2*zoom))
+  aim=expedition?{x:363,y:333}:null;approaching=false;keys.clear();leaving=false
+  change($('result').value==='empty'?'empty':'wild')
   conditions()
   paint()
 }
@@ -276,6 +277,7 @@ function change(value){
   if(value==='tamed')showParty()
   $('attempt').textContent=value==='empty'?'':attempts+' / '+liveVisit.maxFeeds+' feeds'
   $('clock').hidden=!['wild','retry','approach','feeding'].includes(stage)
+  if(expedition)journeyHUD()
 }
 function approach(){
   if(!['wild','retry'].includes(stage))return
@@ -285,6 +287,7 @@ function cancel(){
   if(approaching){approaching=false;change(attempts?'retry':'wild')}
 }
 $('act').onclick=()=>{
+  if(expedition&&(!loaded||finished()))return leave()
   if(!loaded)return
   if(paused)toggle()
   if(stage==='approach'){cancel();return}
@@ -295,11 +298,10 @@ $('act').onclick=()=>{
 }
 function toggle(){paused=!paused;$('pause').textContent=paused?'Resume':'Pause';keys.clear()}
 $('pause').onclick=toggle
-$('reset').onclick=()=>{if(paused)toggle();loaded?restart():select(id)}
+$('reset').onclick=()=>{if(expedition)return;if(paused)toggle();loaded?restart():select(id)}
 $('hero').onchange=()=>select(id,true)
 $('result').onchange=()=>{
-  if(!loaded)return
-  waitingAtGate=false
+  if(!loaded||expedition)return
   if(paused)toggle()
   if(stage==='retry'&&['random','success','fail'].includes($('result').value))return
   restart()
@@ -316,12 +318,44 @@ function inside(p){
   const i=profile.findIndex((k,i)=>i>0&&k[0]>=x),a=profile[i-1],b=profile[i],t=(x-a[0])/(b[0]-a[0])
   return {x,y:clamp(p.y,a[1]+t*(b[1]-a[1]),a[2]+t*(b[2]-a[2]))}
 }
-let zoom=1,fromDock=false,leaving=false,overRoad=false
+let zoom=1,expedition=null,leaving=false,overRoad=false,vw=W,vh=H
+// Keep the farm visit separate from the sandbox. A visit has one immutable roll.
+const finished=()=>['empty','fled','follow'].includes(stage)||(stage==='tamed'&&party.every(Boolean))
+function journeyHUD(){
+  const feeding=loaded&&['wild','retry','approach','feeding'].includes(stage)
+  document.body.toggleAttribute('data-meal',feeding)
+  $('scoutStatus').textContent=expedition.blocked?'Scout unavailable':'Scout complete'
+  $('scoutStatus').dataset.ready=String(!expedition.blocked)
+  $('trailHint').textContent=expedition.blocked||'Return to the farm before scouting again.'
+  if(expedition.blocked)$('toast').textContent=expedition.blocked
+  if(loaded&&finished()){
+    $('act').disabled=false
+    $('act').textContent='Return to farm'
+  }
+}
+// Widen the same pixel grid to fit the viewport without stretching the art.
+function fitWindow(){
+  vw=W;vh=H
+  if(expedition&&zoom>1){
+    const aspect=innerWidth/Math.max(1,innerHeight)
+    vw=Math.floor(clamp(H*aspect,W,W*zoom))
+    vh=Math.floor(clamp(W/aspect,H,H*zoom))
+  }
+  if(world.width!==2*vw||world.height!==2*vh){
+    world.width=2*vw;world.height=2*vh
+  }
+  document.body.style.setProperty('--stage-width',(100*vw/vh)+'svh')
+  if(!loaded)return
+  camX=clamp(camX,vw/(2*zoom),W-vw/(2*zoom))
+  camY=clamp(camY,vh/(2*zoom),H-vh/(2*zoom))
+  paint()
+}
+addEventListener('resize',fitWindow)
 function camera(follow){
   zoom=follow?W/530:1
   $('camera').textContent=follow?'Full map':'Follow'
   if(!follow){camX=W/2;camY=H/2}
-  if(loaded)paint()
+  fitWindow()
 }
 $('camera').onclick=()=>camera(zoom===1)
 function leave(){
@@ -333,7 +367,7 @@ function leave(){
 $('farm').onclick=leave
 function ground(e){
   const r=world.getBoundingClientRect()
-  return {x:camX+((e.clientX-r.left)*W/r.width-W/2)/zoom,y:camY+((e.clientY-r.top)*H/r.height-H/2)/zoom}
+  return {x:camX+((e.clientX-r.left)*vw/r.width-vw/2)/zoom,y:camY+((e.clientY-r.top)*vh/r.height-vh/2)/zoom}
 }
 const atExit=p=>p.x>313&&p.x<414&&p.y>404
 world.onpointermove=e=>{
@@ -362,22 +396,53 @@ addEventListener('keydown',e=>{
 })
 addEventListener('keyup',e=>keys.delete(e.key.length===1?e.key.toLowerCase():e.key))
 addEventListener('blur',()=>keys.clear())
+const arrivals=new Set()
 let readyToTravel
 const mounted=new Promise(resolve=>{readyToTravel=resolve})
 addEventListener('message',async e=>{
   if(e.origin!==location.origin||e.source!==parent)return
   if(e.data?.type==='blockshire:encounter:arrive'){
     await mounted
-    const {region:r,hero:h}=e.data
-    if(!Number.isInteger(r)||r<0||r>2||!Number.isInteger(h)||h<0||h>12)return
-    fromDock=true;waitingAtGate=true;$('hero').value=String(h);$('result').value='random';camera(true)
-    select(r*5+1)
-    world.focus({preventScroll:true})
+    const {region:r,hero:h,tripId,scouted}=e.data
+    if(scouted!==true||!Number.isInteger(r)||r<0||r>2||!Number.isInteger(h)||h<0||h>12)return
+    if(tripId!=null?arrivals.has(tripId):expedition&&!leaving)return
+    if(tripId!=null)arrivals.add(tripId)
+    const input=trialFor(r)
+    const plan=encounterPlan(r,input,profile(bs,r*5+1,h).rate)
+    const roll=plan.eligible?sample(plan.odds):0
+    const visit={tripId,blocked:plan.eligible?'':plan.blocked||plan.problems[0]||'No available visitors.'}
+    expedition=visit;leaving=false;trialRegion=-1
+    const current=practiceParty()
+    following=current.slot
+    party.splice(0,party.length,...current.members)
+    $('hero').value=String(h);$('result').value=roll?'random':'empty'
+    document.body.dataset.expedition=String(r)
+    document.body.style.setProperty('--landscape','url("../art/encounters/'+areas[r].toLowerCase().replace(' ','-')+'.png")')
+    window.scrollTo(0,0)
+    camera(true)
+    await select(r*5+(roll||1),false,visit)
+    if(expedition!==visit)return
+    if(!loaded){
+      $('toast').textContent='Could not load the trail. Return to the farm to try again.'
+      $('act').textContent='Return to farm';$('act').disabled=false
+    }else{
+      journeyHUD();paint()
+      world.focus({preventScroll:true})
+    }
+    parent.postMessage({type:'blockshire:encounter:landed',region:r,tripId},location.origin)
     return
   }
   if(e.data?.type!=='blockshire:encounter:visible')return
   visible=!!e.data.visible;keys.clear()
-  if(visible&&loaded&&leaving){fromDock=false;restart()}
+  if(visible&&leaving){
+    expedition=null;leaving=false
+    delete document.body.dataset.expedition
+    document.body.removeAttribute('data-meal')
+    document.body.style.removeProperty('--landscape')
+    $('result').value='success'
+    camera(false)
+    select(id)
+  }
 })
 function look(a,dx,dy){
   if(Math.abs(dx)+Math.abs(dy)>.1)a.dir=Math.abs(dx)>Math.abs(dy)?dx>0?'right':'left':dy>0?'front':'back'
@@ -431,13 +496,13 @@ function update(dt){
     else if(!avatar.walking)visitor.dir='front'
   }
   const blend=1-Math.exp(-dt*9.5)
-  camX+=(clamp(avatar.x-.012*W/zoom,W/(2*zoom),W-W/(2*zoom))-camX)*blend
-  camY+=(clamp(avatar.y-.087*H/zoom,H/(2*zoom),H-H/(2*zoom))-camY)*blend
+  camX+=(clamp(avatar.x-.012*vw/zoom,vw/(2*zoom),W-vw/(2*zoom))-camX)*blend
+  camY+=(clamp(avatar.y-.087*vh/zoom,vh/(2*zoom),H-vh/(2*zoom))-camY)*blend
   for(const a of [avatar,visitor]){if(a.walking!==a.prev)a.time=0;a.prev=a.walking;a.time+=dt*1000}
 }
 function paint(){
   ctx.imageSmoothingEnabled=false
-  ctx.setTransform(2*zoom,0,0,2*zoom,Math.round(W-2*camX*zoom),Math.round(H-2*camY*zoom))
+  ctx.setTransform(2*zoom,0,0,2*zoom,Math.round(vw-2*camX*zoom),Math.round(vh-2*camY*zoom))
   ctx.drawImage(map,0,0,W,H)
   const t=elapsed
   for(let i=0;i<37;i++){
@@ -498,13 +563,13 @@ await bs.ready
 for(let i=0;i<3;i++){
   const btn=document.createElement('button')
   btn.textContent=bs.get('Farms/1/'+i).name
-  btn.onclick=()=>select(i*5+1)
+  btn.onclick=()=>{if(!expedition)select(i*5+1)}
   $('regions').append(btn)
 }
 for(let i=0;i<13;i++)$('hero').add(new Option(bs.get('GenesisCharacters/1/'+i).name,i))
 bs.on(e=>{
   if(e.topic==='admin'&&pet)conditions()
-  if(e.topic!=='final')return
+  if(e.topic!=='final'||expedition)return
   if([key(id),heroKey()].includes(e.key))select(id,true)
   else if(e.key.startsWith('Wildlife/')){pickers();showParty()}
   else if(e.key.startsWith('Farm/'))conditions()
@@ -516,7 +581,7 @@ subscribeRules((topic,r)=>{
     const current=practiceParty()
     following=current.slot
     party.splice(0,party.length,...current.members)
-    if(loaded&&stage==='follow'&&party[following]!==id)restart()
+    if(loaded&&stage==='follow'&&party[following]!==id)expedition?change('empty'):restart()
     showParty()
     return
   }

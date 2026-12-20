@@ -7,16 +7,57 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Monster Encounters · BlockShire Editor</title>
 <link rel="stylesheet" href="./encounters.css?v=pet6">
+<style>
+/* A farm trip is a single encounter. Keep editing and reroll controls in the independent lab. */
+[data-expedition]{overflow:hidden;background:#0c2423}
+[data-expedition]::before{content:"";position:fixed;inset:-20px;background:var(--landscape) center/cover;filter:blur(16px) brightness(.4)}
+[data-expedition] main{position:fixed;inset:0;isolation:isolate;max-width:none;padding:12px;display:grid;grid-template-columns:max-content 1fr auto;grid-template-rows:auto 1fr auto auto;gap:12px;align-items:center;pointer-events:none}
+[data-expedition] .field,[data-expedition] .viewport{display:contents}
+[data-expedition] #world{position:absolute;left:50%;top:50%;width:min(100vw,var(--stage-width));transform:translate(-50%,-50%);z-index:-1;pointer-events:auto;outline:none}
+[data-expedition] header{grid-area:1/1}
+[data-expedition] header :is(small,nav),[data-expedition] .trail :is(small,button,p),
+[data-expedition] :is(#species,.party,#reset),[data-expedition] .controls span,
+[data-expedition] aside>:not(.meal),[data-expedition]:not([data-meal]) .meal>:not(#act){display:none}
+[data-expedition] .trail{grid-area:1/2;justify-self:start;margin:0;padding:0 0 0 4px;box-shadow:none;border:0;background:none}
+[data-expedition] #scoutStatus{font-size:15px;color:#ffebae;text-shadow:1px 1px #0a2a22,0 0 5px #0a2a22}
+[data-expedition] #scoutStatus::before{content:'◆ ';color:var(--mint)}
+[data-expedition] .controls{grid-area:1/3;margin:0;gap:7px;flex-wrap:nowrap}
+[data-expedition] :is(#map,#clock,#toast,.controls button,.meal){background:#163a33f5;color:#fff4d4;border:2px solid #142d27;border-radius:7px;box-shadow:inset 0 0 0 2px #648765,0 3px #0a221ea6;font-size:17px;line-height:22px;padding:7px 14px}
+[data-expedition] #map{letter-spacing:0;font-size:19px;color:#ffda78}
+[data-expedition] button{pointer-events:auto}
+[data-expedition] button:hover:enabled{filter:brightness(1.16)}
+[data-expedition] #toast{grid-area:3/1/4/-1;justify-self:center;position:static;max-width:100%;transform:none}
+[data-expedition] #clock{left:12px;top:60px;right:auto;color:#ffda78;padding:4px 12px}
+[data-expedition] aside{grid-area:4/1/5/-1;justify-self:center;padding:0;border:0;background:none;box-shadow:none;margin-bottom:6px}
+[data-expedition] .meal{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;margin:0;padding:9px 13px;gap:6px 14px}
+[data-expedition] .meal .line{display:none}
+[data-expedition] #food{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 13px;margin:0}
+[data-expedition] #food div{gap:6px;font-size:15px}
+[data-expedition] #food img{width:28px;height:28px}
+[data-expedition]:not([data-meal]) .meal{background:none;box-shadow:none;border:0;padding:0}
+[data-expedition] #act{width:auto;min-height:38px;font-weight:700;font-size:18px;background:linear-gradient(#ffda74 50%,#ffc85a 50%);color:#432817;border:2px solid #482819;box-shadow:inset 0 0 0 2px #fff2af,0 3px #a3572b,0 5px #42271c;padding:6px 18px}
+@media(max-width:710px),(max-height:420px){
+  [data-expedition] main{gap:8px;padding:7px}
+  [data-expedition] .trail{display:none}
+  [data-expedition] :is(#map,#toast,#clock,.controls button){font-size:14px;padding:6px 9px;line-height:19px}
+  [data-expedition] #clock{top:46px;left:7px}
+  [data-expedition] .controls{gap:4px}
+  [data-expedition] #act{font-size:16px;padding:4px 10px;min-height:34px}
+  [data-expedition] #food div{font-size:14px}
+  [data-expedition] .meal{padding:6px 10px}
+}
+@media(max-width:395px){[data-expedition] #camera{display:none}}
+</style>
 </head>
 <body>
 <main>
   <header>
-    <div><small>BlockShire &nbsp; / &nbsp; Ver. 004 · Pet balance preview</small><h1 id="map">Firefly Forest</h1></div>
+    <div><small>BlockShire &nbsp; / &nbsp; Ver. 004 · Encounter lab</small><h1 id="map">Firefly Forest</h1></div>
     <nav id="regions" aria-label="Habitat"></nav>
   </header>
   <section class="field">
     <div class="trail">
-      <div><small>Practice · No wallet</small><strong id="scoutStatus" role="status">Reading the trail…</strong><p id="trailHint"></p></div>
+      <div><small>Sandbox · No wallet</small><strong id="scoutStatus" role="status">Reading the trail…</strong><p id="trailHint"></p></div>
       <button id="scout" disabled>Scout</button>
     </div>
     <div class="viewport">
@@ -80,11 +121,11 @@
       <p id="layoutState" role="status">Per species · This browser only</p>
     </details>
     <p class="note" id="cadence"></p>
-    <p class="note">Use Scout to test visits. Selecting a pet directly opens an art preview, even if locked. No wallet, NFT or inventory changes.</p>
+    <p class="note">This lab tests encounter odds and pet artwork separately from farm travel. In the farm preview, repair the bridge or boat and scout at the end of the route.</p>
   </aside>
 </main>
 <script src="../../toolbox/catalog.js?v=3e6cc020e4e3"></script>
 <script src="../../toolbox/bridge.js?v=genesis1" data-tool="editor"></script>
-<script type="module" src="./encounters.mjs?v=pet6"></script>
+<script type="module" src="./encounters.mjs?v=trail1"></script>
 </body>
 </html>
