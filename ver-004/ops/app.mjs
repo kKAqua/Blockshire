@@ -1,17 +1,17 @@
-import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=6d0b13eab488'
-import { searchable, search, renderRows } from './directory.mjs?v=6d0b13eab488'
+import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=0044bd42d5be'
+import { searchable, search, renderRows } from './directory.mjs?v=0044bd42d5be'
 import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus,
-  operatingVersion, operatingSnapshot, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=6d0b13eab488'
-import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=6d0b13eab488'
-import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText } from './world.mjs?v=6d0b13eab488'
-import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=6d0b13eab488'
-import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=6d0b13eab488'
+  operatingVersion, operatingSnapshot, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=0044bd42d5be'
+import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=0044bd42d5be'
+import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText } from './world.mjs?v=0044bd42d5be'
+import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=0044bd42d5be'
+import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=0044bd42d5be'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from './ethers.min.js'
-import { imageChange, imageIds } from './image-uri.mjs?v=6d0b13eab488'
-import { icon } from './icons.mjs?v=6d0b13eab488'
-import { openRound } from './chain.mjs?v=6d0b13eab488'
-import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs?v=6d0b13eab488'
-import { genesisInput, releaseTag } from './deploy-core.mjs?v=6d0b13eab488'
+import { imageChange, imageIds } from './image-uri.mjs?v=0044bd42d5be'
+import { icon } from './icons.mjs?v=0044bd42d5be'
+import { openRound } from './chain.mjs?v=0044bd42d5be'
+import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs?v=0044bd42d5be'
+import { genesisInput, releaseTag } from './deploy-core.mjs?v=0044bd42d5be'
 import {
   key as designHash,
   groups,
@@ -56,7 +56,7 @@ import {
   burnPlan,
   metadata,
   pathOf,
-} from './model.mjs?v=6d0b13eab488'
+} from './model.mjs?v=0044bd42d5be'
 
 const $ = (q) => document.querySelector(q),
   $$ = (q) => Array.from(document.querySelectorAll(q))
@@ -230,7 +230,7 @@ const mode = () => (live ? '链上操作' : '本地沙盒')
 const addresses = () =>
   live?.manifest.addresses ??
   Object.fromEntries(
-    [...groups, 'Seed', 'MockUSDC', 'MockUSDT', 'BuybackTreasury'].map((n, i) => [n, '0x' + String(i + 1).padStart(40, '0')]),
+    [...groups, 'Seed', 'USDC', 'BuybackTreasury'].map((n, i) => [n, '0x' + String(i + 1).padStart(40, '0')]),
   )
 function notify(text) {
   toast.textContent = text
@@ -403,7 +403,7 @@ function systemPage(){
     '<section class="panel system-list">'+options.map(([id,name,note])=>
       '<a href="#'+id+'"><span class="setting-icon">'+icon(pages[id][0])+'</span><div><b>'+name+'</b><small>'+note+'</small></div><span>→</span></a>').join('')+
     '</section><div class="external tools">'+
-    [['./deploy/','原部署包 · 独立版本'],['./player.html','玩家入口'],['../toolbox/','工具箱'],['../toolbox/admin/legacy.html','旧版资料'],
+    [['./usdc-deploy/','USDC 部署准备'],['./play/','玩家试玩'],['../toolbox/','工具箱'],['../toolbox/admin/legacy.html','旧版资料'],
      ['https://github.com/kKAqua/Blockshire/blob/master/docs/ver-004/README.md','游戏白皮书']].map(([url,label])=>
       '<a href="'+url+'" target="_blank" rel="noopener">'+label+' ↗</a>').join('')+'</div>'
 }
@@ -1072,7 +1072,7 @@ async function petDetails(r,token) {
   if(!ids.includes(id))return
   const {Wildlife,Habitat}=session.contracts
   const [owner,pet,profile,{individual}]=await Promise.all([Wildlife.ownerOf(id,at),Wildlife.pets(id,at),
-    Habitat.individual(id,at),import('../play/pet-profile.mjs?v=6d0b13eab488')])
+    Habitat.individual(id,at),import('../play/pet-profile.mjs?v=0044bd42d5be')])
   const team=await Habitat.equipped(owner,at)
   if(live!==session||s!==snapshot||page!=='nfts')return
   const x=individual(profile.appearance,profile.talentValue)
@@ -1256,7 +1256,7 @@ async function confirm() {
     let synced=''
     if(['setPetTuning','setPalette','setEquipLimit'].includes(action.method)||(action.method==='editDesignChecked'&&Number(action.args[0])===3)){
       try{
-        const {resizeParty}=await import('../../toolbox/pet-rules.mjs?v=6d0b13eab488')
+        const {resizeParty}=await import('../../toolbox/pet-rules.mjs?v=0044bd42d5be')
         syncPetPreview()
         resizeParty(s.world.equipLimit[0])
         synced=' · 已同步本浏览器预览'
@@ -2203,7 +2203,7 @@ function treasury() {
     title('资金金库', '激活收入、配方材料和回购资金分别核算。', btn('cash', '资金流水')) +
     '<div class="metrics">' +
     metric('coins', 'blue', '激活金库 USDC', t.USDC, 'USDC') +
-    metric('coins', '', '激活金库 USDT', t.USDT, 'USDT') +
+    metric('coins', '', '激活单价', activationPrice(), 'USDC') +
     metric('sprout', 'gold', '主金库 SEED', fmt(t.treasury), 'SEED') +
     metric('bank', 'purple', t.fixedSupply ? '储备总余额' : '回购资金池', fmt(t.reserve), 'SEED') +
     '</div>' +
@@ -2217,19 +2217,15 @@ function treasury() {
     '<section class="panel">' +
     head('激活与主金库', '<div class="tools">' +
       (t.fixedSupply ? btn('reserve', 'SEED 划入储备', 'mini', '', BigInt(t.treasury) < 10n**18n || (live && s.owners.Treasury !== s.account) ? 'disabled' : '') : '') +
-      btn('withdraw', icon('bank') + (t.fixedSupply ? '提取稳定币' : '提取资金'), 'primary', '', live && s.owners.Treasury !== s.account ? 'disabled' : '') + '</div>') +
+      btn('withdraw', icon('bank') + '提取 USDC', 'primary', '', live && s.owners.Treasury !== s.account ? 'disabled' : '') + '</div>') +
     table(
       ['支付币种', '激活单价', '当前状态', '操作'],
-      ['MockUSDC', 'MockUSDT']
-        .map((t) =>
-          tr([
-            t,
-            formatUnits(s.quotes[t],6).replace(/\.0$/,'') + ' ' + t,
-            tag(flag(+s.quotes[t]), +s.quotes[t] ? '' : 'grey'),
-            btn('quote', '调整单价', 'mini', t, live && s.owners.Genesis!==s.account ? 'disabled' : ''),
-          ]),
-        )
-        .join(''),
+      tr([
+        'USDC<small>'+activationSource()+'</small>',
+        activationPrice()+' USDC',
+        tag(flag(+s.quotes.USDC),+s.quotes.USDC?'':'grey'),
+        btn('quote','调整单价','mini','USDC',live&&s.owners.Genesis!==s.account?'disabled':''),
+      ]),
     ) +
     '</section><section class="panel">' +
     head('配方金库') +
@@ -2256,35 +2252,30 @@ function moveToReserve() {
       ], { token: 'Seed' })
     })
 }
+function activationSource() {
+  if(!live)return '本地沙盒'
+  return (live.manifest.chainId===84532?'Base Sepolia · Circle 测试 USDC':'本地链测试 USDC')+
+    ' · '+esc(addresses().USDC)
+}
+const activationPrice=()=>formatUnits(s.quotes.USDC,6).replace(/\.0$/,'')
 function withdraw() {
-  const t = s.totals
-  const tokens = t.fixedSupply ? ['MockUSDC', 'MockUSDT'] : ['MockUSDC', 'MockUSDT', 'Seed']
+  const balance=parseUnits(s.totals.USDC,6)
   editor(
-    '主金库提款',
-    notice('仅限 Treasury 所有者。提款将实际转出金库资产，请独立核对收款地址。', true) +
-      grid(label('资产', sel('coin', tokens)) + field('qty', '数量')) +
-      '<br>' +
-      field('recipient', '收款地址', '', 'placeholder="0x…"'),
-    () => {
-      const token = value('coin')
-      if (!tokens.includes(token)) throw Error('该资产不支持直接提款')
-      const recipient = addr(value('recipient')),
-        dp = token === 'Seed' ? 18 : 6
-      const n = token === 'Seed' ? BigInt(gameSeed(s, value('qty'), 256)) : parseUnits(value('qty'), dp),
-        balance = dp === 18 ? BigInt(t.treasury) : parseUnits(t[token.slice(4)], 6)
-      if (n <= 0n || n > balance) throw Error('数量须为正且不超过余额')
-      return formOp(
-        'Treasury',
-        'withdraw',
-        [addresses()[token], recipient, String(n)],
-        '主金库提款',
-        [
-          ['收款地址', '—', recipient],
-          [token + ' 余额', formatUnits(balance, dp), formatUnits(balance - n, dp)],
-          ['转出数量', '—', formatUnits(n, dp)],
-        ],
-        { token, impact: '请确认网络与收款人。转出后无法撤回。' },
-      )
+    '提取 USDC',
+    notice('仅限 Treasury 所有者。请核对收款地址，转出后无法撤回。',true)+
+    dl([['支付币种','USDC · '+activationSource()],['可提余额',s.totals.USDC+' USDC']])+
+    field('qty','数量 · USDC','','inputmode="decimal"')+
+    field('recipient','收款地址','','placeholder="0x…"'),
+    ()=>{
+      const recipient=addr(value('recipient')),input=value('qty')
+      if(!/^\d+(?:\.\d{1,6})?$/.test(input))throw Error('USDC 数量最多保留 6 位小数')
+      const n=parseUnits(input,6)
+      if(n<=0n||n>balance)throw Error('数量须为正且不超过余额')
+      return formOp('Treasury','withdraw',[addresses().USDC,recipient,String(n)],'提取 USDC',[
+        ['收款地址','—',recipient],
+        ['USDC 余额',formatUnits(balance,6),formatUnits(balance-n,6)],
+        ['转出数量','—',formatUnits(n,6)+' USDC'],
+      ],{token:'USDC',impact:'请确认网络与收款人。转出后无法撤回。'})
     },
   )
 }
@@ -3156,15 +3147,15 @@ async function refresh() {
   }
 }
 function quote(v) {
-  if (!['MockUSDC','MockUSDT'].includes(v)) throw Error('激活币种无效')
+  if (v!=='USDC') throw Error('激活币种无效')
   const prior = s.quotes[v]
   const showQuote = n => BigInt(n) ? formatUnits(n,6).replace(/\.0$/,'')+' '+v : '关闭'
   if (live && s.owners.Genesis !== s.account) return show('激活单价 · '+v,dl([['当前报价',showQuote(prior)],['可修改角色','Genesis 管理员']]))
   editor(
     '激活单价 · ' + v,
-    notice('仅影响之后使用该币种激活的玩家。已激活账户不受影响。') +
+    notice(activationSource()+'。仅影响新激活的玩家。已激活账户不受影响。') +
       field('quotePrice','激活费用 · '+v,formatUnits(prior,6).replace(/\.0$/,''),'inputmode="decimal"') +
-      '<p class="hint">最多 6 位小数，最高 1,000。填 0 将关闭该币种的激活入口。</p>',
+      '<p class="hint">最多 6 位小数，最高 1,000。填 0 将暂停所有新激活。</p>',
     () => {
       const input = value('quotePrice')
       if (!/^\d{1,4}(?:\.\d{1,6})?$/.test(input)) throw Error('请输入非负金额，最多保留 6 位小数')
@@ -3217,7 +3208,7 @@ document.addEventListener('click', (e) => {
       case 'petLab':
         return window.open('../toolbox/admin/pet-rules.html?asset='+encodeURIComponent('Wildlife/1/'+v),'_blank','noopener')
       case 'sendLimit': {
-        const {resizeParty,equipLimit}=await import('../../toolbox/pet-rules.mjs?v=6d0b13eab488')
+        const {resizeParty,equipLimit}=await import('../../toolbox/pet-rules.mjs?v=0044bd42d5be')
         const n=s.world.equipLimit[0]
         return editor('同步到工具箱 · 队伍与个体规则',notice('同步装配、跟随、加成上限和新个体分布。仅影响当前浏览器的预览，不重抽练习收藏。')+
           dl([['当前',equipLimit()+' 只'],['同步后',n+' 只']]),()=>{
@@ -3478,7 +3469,7 @@ function assetInUrl(){
 }
 async function sendTrial(id){
   const selected=s, ticket=nonce
-  const rules=await import('../../toolbox/pet-rules.mjs?v=6d0b13eab488')
+  const rules=await import('../../toolbox/pet-rules.mjs?v=0044bd42d5be')
   if(selected!==s||ticket!==nonce)return
   const rule=rules.validateRule({...s.spawnRules[id],...s.petRules[id]})
   const record=rules.draft(), rate=s.world.encounterRate[0], cooldown=s.world.scoutCooldown[0]
@@ -3512,7 +3503,7 @@ window.addEventListener('popstate', () => {
   }
 })
 try {
-  data = await readCatalog('0x16cbc1c94afb31ed8ddc1e9f708675322f77c818e59a333e2f56b998c1b16f58')
+  data = await readCatalog('0xc507aca2e12305c4c07eeb7f7d5b6dd272ad5a5f35a89ad95fb718dcb35fd98a')
   requireReleaseCatalog(data)
   const bs=window.BS
   if(bs?.stats){

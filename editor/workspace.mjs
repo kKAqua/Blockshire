@@ -173,7 +173,7 @@ async function mount(name, view) {
       frame.src = './encounters/?'+params
     } else {
       frame.src = name === 'play'
-        ? (candidate ? '../ver-004/play/editor.html?v=6d0b13eab488'+lighting+plazaPreview+(preview?'&trail='+route:'')+(url.searchParams.get('draw')==='1'?'&draw=1':'') : '../ver-003/play/editor.html')
+        ? (candidate ? '../ver-004/play/editor.html?v=0044bd42d5be'+lighting+plazaPreview+(preview?'&trail='+route:'')+(url.searchParams.get('draw')==='1'?'&draw=1':'') : '../ver-003/play/editor.html')
         : (candidate ? '../toolbox/publish/?version=004' : '../toolbox/publish/')
     }
     await new Promise((resolve, reject) => {

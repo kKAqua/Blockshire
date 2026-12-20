@@ -1,8 +1,8 @@
 // No arbitrary contract calls or keys. A verified manifest and the app's own ABI
 // identify allowed destinations. The target contracts always enforce permissions.
-import { checkTargets, confirmWalletTx } from './wallet-check.mjs?v=6d0b13eab488'
-import { BrowserProvider, Contract, ZeroAddress, formatUnits, AbiCoder, keccak256, getAddress } from './ethers.min.js'
-import { verifyLive, network, check, physicalRoles } from './deploy-core.mjs?v=6d0b13eab488'
+import { checkTargets, confirmWalletTx } from './wallet-check.mjs?v=0044bd42d5be'
+import { BrowserProvider, Contract, ZeroAddress, formatUnits, AbiCoder, keccak256, getAddress, zeroPadValue, id as topicHash } from './ethers.min.js'
+import { verifyLive, network, check, physicalRoles, circleUSDC } from './deploy-core.mjs?v=0044bd42d5be'
 import {
   initial, animalTermsArgs, animalStages, units,
   itemEffects, waterTools, materialIds,
@@ -18,11 +18,11 @@ import {
   ll,
   readable,
   addr,
-} from './model.mjs?v=6d0b13eab488'
-import { allFields, effectIds } from './talents.mjs?v=6d0b13eab488'
+} from './model.mjs?v=0044bd42d5be'
+import { allFields, effectIds } from './talents.mjs?v=0044bd42d5be'
 
-import { unpackPalette, readWorld, worldMethods, revisionFor } from './world.mjs?v=6d0b13eab488'
-import { decodeSpawnRule } from './spawn.mjs?v=6d0b13eab488'
+import { unpackPalette, readWorld, worldMethods, revisionFor } from './world.mjs?v=0044bd42d5be'
+import { decodeSpawnRule } from './spawn.mjs?v=0044bd42d5be'
 const allowed = {
   AttributeRegistry: [
     'setGeneration',
@@ -55,13 +55,13 @@ const add = (x, n) => String(BigInt(x || 0) + BigInt(n))
 
 // Restrict scans to contracts created for the selected round. Split requests when
 // an RPC enforces shorter ranges. Never display a partial result as the full supply.
-async function scan(provider, addresses, from, to) {
+async function scan(provider, addresses, from, to, topics) {
   const result = []
   let range = 10000
   while (from <= to) {
     const end = Math.min(to, from + range - 1)
     try {
-      const logs = await provider.getLogs({ address: addresses, fromBlock: from, toBlock: end })
+      const logs = await provider.getLogs({ address: addresses, fromBlock: from, toBlock: end, topics })
       result.push(...logs)
       from = end + 1
     } catch (err) {
@@ -69,8 +69,31 @@ async function scan(provider, addresses, from, to) {
       range = Math.floor(range / 2)
     }
   }
-  return result.sort((a, b) => a.blockNumber - b.blockNumber || a.index - b.index)
+  return result
 }
+// Circle USDC is shared by every application on the test network. Query
+// only transfers to or from this round's custodians and count internal moves once.
+export async function usdcTransfers(provider,a,from,to) {
+  const holders=[...new Set(['Treasury','BuybackTreasury','OfficialStore',...vaults]
+    .filter(k=>a[k]).map(k=>zeroPadValue(a[k],32).toLowerCase()))]
+  check(holders.length>0 && a.USDC,'缺少本轮 USDC 或金库地址')
+  const transfer=topicHash('Transfer(address,address,uint256)')
+  const [outgoing,incoming]=await Promise.all([
+    scan(provider,a.USDC,from,to,[transfer,holders]),
+    scan(provider,a.USDC,from,to,[transfer,null,holders]),
+  ])
+  return outgoing.concat(incoming.filter(log=>!holders.includes(log.topics[1].toLowerCase())))
+}
+
+export async function readActivation(c,a,at) {
+  const [currency,other,decimals,quote,balance]=await Promise.all([
+    c.Genesis.paymentTokens(0,at), c.Genesis.paymentTokens(1,at), c.USDC.decimals(at),
+    c.Genesis.quotes(a.USDC,at), c.USDC.balanceOf(a.Treasury,at),
+  ])
+  check(getAddress(currency)===addr(a.USDC) && other===ZeroAddress && decimals===6n,'激活币种或 USDC 精度与本轮不符')
+  return {price:String(quote.price),balance:formatUnits(balance,6)}
+}
+
 export function indexEvents(s, logs, contracts, addresses) {
   // One balance per physical holder, regardless of manifest key order.
   const physical = physicalRoles(addresses)
@@ -196,6 +219,8 @@ export function indexEvents(s, logs, contracts, addresses) {
         tx: log.transactionHash,
         cash,
       }
+      if (contract==='USDC' && name==='Transfer')
+        item.label='USDC 划转 · '+formatUnits(a[2],6)+' USDC'
       if (contract==='OfficialStore' && name==='AnimalRepurchased') {
         item.key=uid(6,1,5000+Number(a[2]))
         item.label='收购活体 #'+a[1]+' · 品种 #'+(5000+Number(a[2]))+' · '+animalStages[Number(a[3])]+' · '+units(a[4])+' SEED'
@@ -380,27 +405,25 @@ export async function snapshot(data, m, p, c, account) {
   const watched = [
     ...groups, 'Homestead', 'Genesis', 'GenesisPlan', 'MintController', 'AttributeRegistry', 'TalentBook',
     'FarmBalance', 'Habitat', 'TalentLogic', 'OfficialStore', 'NpcBoard', 'RoundPolicy', 'Marketplace',
-    'Seed', 'Treasury', 'MockUSDC', 'MockUSDT',
+    'Seed', 'Treasury',
   ]
-  const logs = await scan(
-    p,
-    physicalRoles(a).filter(n => watched.includes(n)).map(n => a[n]),
-    receipt.blockNumber,
-    blockTag,
-  )
+  const [gameLogs,transfers]=await Promise.all([
+    scan(p,physicalRoles(a).filter(n=>watched.includes(n)).map(n=>a[n]),receipt.blockNumber,blockTag),
+    usdcTransfers(p,a,receipt.blockNumber,blockTag),
+  ])
+  const logs=gameLogs.concat(transfers).sort((a,b)=>a.blockNumber-b.blockNumber||a.index-b.index)
   indexEvents(s, logs, c, a)
   // Earlier RC4 contracts used a flat 1 SEED price for all unquoted designs.
   if(!c.RoundPolicy.wishLimits)for(const row of s.rows)if(row.price.version==='0')row.price.sale=row.price.buyback
   s.block = blockTag
   s.account = account
   s.owners = {}
-  const [wallets, supply, reserve, treasury, usdc, usdt, revision, tick, seats, speed, count, questBudget, vrf, outstanding] = await Promise.all([
+  const [wallets, supply, reserve, treasury, activation, revision, tick, seats, speed, count, questBudget, vrf, outstanding] = await Promise.all([
     c.Genesis.admitted(at),
     c.Seed.totalSupply(at),
     c.Seed.balanceOf(a.BuybackTreasury, at),
     c.Seed.balanceOf(a.Treasury, at),
-    c.MockUSDC.balanceOf(a.Treasury, at),
-    c.MockUSDT.balanceOf(a.Treasury, at),
+    readActivation(c,a,at),
     c.TalentBook.revision(at),
     c.Homestead.gameTick(at),
     c.Genesis.seatsLeft(at),
@@ -411,6 +434,7 @@ export async function snapshot(data, m, p, c, account) {
     c.RoundRandomness.outstanding(at),
   ])
   const day = await c.Homestead.calendarAt(tick, at)
+  s.quotes.USDC=activation.price
   s.tick = String(tick)
   s.speed = Number(speed)
   s.npcCount = Number(count)
@@ -422,8 +446,7 @@ export async function snapshot(data, m, p, c, account) {
     seed: String(supply),
     reserve: String(reserve),
     treasury: String(treasury),
-    USDC: formatUnits(usdc, 6),
-    USDT: formatUnits(usdt, 6),
+    USDC: activation.balance,
   }
   if (c.Seed.FIXED_SUPPLY) {
     const [cap, free, promised, pool] = await Promise.all([
@@ -458,9 +481,6 @@ export async function snapshot(data, m, p, c, account) {
     ...s.vaultRoles.map(async (n) => {
       s.vaultBalances[n] = String(await c.Seed.balanceOf(a[n], at))
     }),
-    ...['MockUSDC', 'MockUSDT'].map(async (n) => {
-      s.quotes[n] = String((await c.Genesis.quotes(a[n], at)).price)
-    }),
     ...[1, 2].map(async (i) => {
       s.free[i] = String((await c.AttributeRegistry.genesisAvailability(i, at)).available)
     }),
@@ -486,7 +506,8 @@ export async function openRound(wallet, data, m, account) {
       m.chainId === (m.profile === 'local' ? 31337 : 84532) &&
       m.schema === 1 && m.tag === 'ver-004-rc4' && m.speed === 10 &&
       m.addresses?.FarmBalance && m.addresses.TalentBook &&
-      m.addresses.NpcBoard &&
+      m.addresses.NpcBoard && m.addresses.USDC &&
+      (m.chainId===31337||addr(m.addresses.USDC)===circleUSDC) &&
       m.addresses.RoundPolicy,
     '仅支持 Ver. 004 RC4 部署清单',
   )
@@ -533,6 +554,12 @@ export async function openRound(wallet, data, m, account) {
     }
     async function prepare(op) {
       check(Object.hasOwn(allowed, op.target) && allowed[op.target].includes(op.method), '不支持的管理操作')
+      if (op.method==='setPrice'||op.method==='withdraw') {
+        const [token]=op.args
+        const currency=token===a.USDC?'USDC':op.method==='withdraw'&&token===a.Seed?'Seed':null
+        check(currency&&(!op.token||op.token===currency),'资产与本轮清单或预览不匹配')
+        if(currency==='Seed')check(op.args[1]===a.BuybackTreasury,'SEED 只能划入本轮储备')
+      }
       if (op.method === 'setMaxLifespan') check(c.RoundPolicy.lifespanRevision,'本轮不支持极限寿命')
       if (op.method === 'forward') check(state.vaultRoles.includes(op.target), '请使用当前轮次的配方金库')
       await assertSession()
@@ -613,7 +640,7 @@ export async function openRound(wallet, data, m, account) {
       if (op.method==='setAnimalTerms' || op.method==='setBudgetChecked') related.push('Homestead')
       if (['forward', 'withdraw', 'setPrice'].includes(op.method)) {
         const assets = op.method === 'forward' ? ['Seed', ...groups] :
-          op.method === 'withdraw' ? ['Seed', 'MockUSDC', 'MockUSDT'] : ['MockUSDC', 'MockUSDT']
+          op.method === 'withdraw' ? ['Seed', 'USDC'] : ['USDC']
         const name = assets.find(n => a[n] === op.args[0])
         check(name && (!op.token || op.token === name), '资产与本轮清单或预览不匹配')
         related.push(name)

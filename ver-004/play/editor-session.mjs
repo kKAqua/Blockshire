@@ -1,19 +1,19 @@
-import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=f54536f4fc54a8e6'
-import {aggregate} from './rpc-aggregate.mjs?v=f54536f4fc54a8e6'
-import {validPlan,verifyTargets} from './actions.mjs?v=f54536f4fc54a8e6'
+import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=9d4d2694e3ec3ed3'
+import {aggregate} from './rpc-aggregate.mjs?v=9d4d2694e3ec3ed3'
+import {validPlan,verifyTargets} from './actions.mjs?v=9d4d2694e3ec3ed3'
 import {BrowserProvider, Contract, getAddress, sha256, keccak256} from '../ops/ethers.min.js'
-import {verifyLive, network, check} from '../ops/deploy-core.mjs?v=f54536f4fc54a8e6'
-import {readOnboarding, startOperation, enabledPrice} from '../ops/onboarding.mjs?v=f54536f4fc54a8e6'
-import {readBoard} from './board.mjs?v=f54536f4fc54a8e6'
-import {readFarmRules,readGearRules} from './balance.mjs?v=f54536f4fc54a8e6'
-import {validSpeed} from './clock.mjs?v=f54536f4fc54a8e6'
-import {readRanch} from './ranch.mjs?v=f54536f4fc54a8e6'
-import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=f54536f4fc54a8e6'
+import {verifyLive, network, check, circleUSDC} from '../ops/deploy-core.mjs?v=9d4d2694e3ec3ed3'
+import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../ops/onboarding.mjs?v=9d4d2694e3ec3ed3'
+import {readBoard} from './board.mjs?v=9d4d2694e3ec3ed3'
+import {readFarmRules,readGearRules} from './balance.mjs?v=9d4d2694e3ec3ed3'
+import {validSpeed} from './clock.mjs?v=9d4d2694e3ec3ed3'
+import {readRanch} from './ranch.mjs?v=9d4d2694e3ec3ed3'
+import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=9d4d2694e3ec3ed3'
 
 const chain = '0x14a34'
 const pins = {
   'manifest.json': 'editor',
-  'data.json': '16cbc1c94afb31ed8ddc1e9f708675322f77c818e59a333e2f56b998c1b16f58',
+  'data.json': 'c507aca2e12305c4c07eeb7f7d5b6dd272ad5a5f35a89ad95fb718dcb35fd98a',
 }
 async function load(name) {
   const resp = await fetch(new URL('../ops/'+name,import.meta.url), {mode:'same-origin',redirect:'error',cache:'no-cache'})
@@ -36,15 +36,16 @@ export async function resources() {
   if(practiceOnly)return {data:catalog(await load('data.json'))}
   check(Object.values(pins).every(hash=>/^[a-f0-9]{64}$/.test(hash)),'Ver. 004 is waiting for a verified deployment.')
   const [m,data] = await Promise.all([load('manifest.json'),load('data.json')])
-  check(m.chainId===84532 && m.speed===10 && m.tag==='ver-004-rc4' && m.receipts.length===18 && m.addresses?.BalanceFactory,'Unsupported game configuration.')
+  check(m.chainId===84532 && m.speed===10 && m.tag==='ver-004-rc4' && m.receipts.length===17 &&
+    m.addresses?.BalanceFactory && m.addresses.USDC===circleUSDC,'Unsupported game configuration.')
   return {m,data:catalog(data)}
 }
 
 export function paymentPlan(payment, addresses) {
-  const {claimed,balance,allowance,price}=payment
-  check(enabledPrice(price),'This payment method is unavailable.')
-  check(balance>=price || !claimed,'This faucet has already been used. Try the other test token.')
-  return [...(balance<price?['faucet']:[]),...(allowance<price?['authorize']:[]),'activate']
+  const {token,balance,allowance,price}=payment
+  check(token==='USDC'&&addresses.USDC===circleUSDC&&enabledPrice(price),'USDC activation is unavailable.')
+  check(balance>=price,'Get test USDC from the Circle faucet and refresh.')
+  return [...(allowance<price?['authorize']:[]),'activate']
     .map(action=>startOperation({...payment,action},addresses))
 }
 
@@ -64,7 +65,7 @@ async function verify(provider, m, c, abi, report) {
   // still validates each reply, and reads any unlisted getter directly.
   const getters={
     Genesis:'policy npcBoard source homestead characters houses farms treasury seed attributes engine playTime',
-    RoundFactory:'workshopFactory balanceFactory mockUSDC mockUSDT',BalanceFactory:'mockUSDC mockUSDT',
+    RoundFactory:'workshopFactory balanceFactory usdc',BalanceFactory:'usdc',
     RoundPolicy:'game initialSpeed gameTick',NpcBoard:'game currentDay',
     FarmBalance:'home',TalentLogic:'home',TalentBook:'registry home controller',GenesisPlan:'game digest finalized',
     MintController:'game talents registry triggers store',OfficialStore:'game pool',BuybackTreasury:'store seed',
@@ -73,7 +74,7 @@ async function verify(provider, m, c, abi, report) {
     Homestead:'balanceRules epochBlock gameTick admission wildlife items currency characters houses farms shop attributes engine farmGoods talentLogic',
     Seed:'issuer plan FIXED_SUPPLY totalSupply',Wildlife:'habitat home source reader workshop',Marketplace:'game pets items seed treasury characters houses farms farmGoods launchPolicy launchBoard',
     Workshop:'home ranch',Farm:'tools issuer reader',Items:'tools issuer reader',Houses:'isFarm issuer reader',Farms:'isFarm issuer reader',
-    GenesisCharacters:'issuer reader',MockUSDC:'symbol',MockUSDT:'symbol',
+    GenesisCharacters:'issuer reader',USDC:'symbol decimals',
     Habitat:'wildlife registry',CharacterVault:'store',HouseVault:'store',FarmVault:'store',PetVault:'store',ItemVault:'store',
   }
   const uniqueQueries=new Map()
@@ -85,6 +86,7 @@ async function verify(provider, m, c, abi, report) {
     }
   }
   for(const [target,names] of Object.entries(getters))for(const name of names.split(' '))add(target,name)
+  for(const i of [0,1])add('Genesis','paymentTokens',i)
   add('AttributeRegistry','edition',9,1)
   add('Items','traits',7006)
   add('FarmBalance','breedRule',0)
@@ -150,7 +152,7 @@ export async function loadState(c,a,account,provider,rows) {
     c.Genesis.active(account,at),c.Homestead.canPlay(account,at),c.Seed.balanceOf(account,at),c.RoundPolicy.paused(2,at)])
   if(!playing) {
     const journey=await readOnboarding(c,a,account,at,active)
-    if(!active)journey.unfunded=(await c.Seed.availableReserve(at))<journey.grant
+    if(!active)journey.unfunded=journey.available<journey.grant
     return {account,active,playing,balance,mint,journey,blockTag:at.blockTag}
   }
   const state=await readBoard(c,a,account,provider,readOnboarding)
@@ -243,7 +245,11 @@ export async function connect(wallet, assets, report, changed) {
     check(validPlan(a,steps,account),'Unknown action or approval. Check the amount and recipient.')
     check(mode==='unsupported'||mode==='supported','Separate confirmations are required.')
     const activation=steps.find(s=>s.method==='activateAtGrant')
-    if(activation)check(await c.Seed.availableReserve()>=activation.args[3],'Starter funds are temporarily unavailable.')
+    if(activation){
+      const [,price,version,grant]=activation.args
+      check(a.USDC===circleUSDC,'Unexpected USDC address.')
+      await prepareStart({action:steps.length===2?'authorize':'activate',token:'USDC',price,version,grant},c,a,account)
+    }
     const calls=await Promise.all(steps.map(async({target,method,args})=>{
       check(Object.hasOwn(c,target),'Unknown game action.')
       const tx=await c[target][method].populateTransaction(...args)
@@ -254,7 +260,8 @@ export async function connect(wallet, assets, report, changed) {
       // Later batch calls can require state created by an earlier one.
       // The wallet simulates the atomic batch. Check the first call here.
       const {target,method,args}=steps[0]
-      await c[target][method].staticCall(...args,{from:account})
+      const result=await c[target][method].staticCall(...args,{from:account})
+      if(target==='USDC')check(result===true,'USDC approval failed. Refresh before retrying.')
       await verifyTargets(a,m,steps,provider,keccak256)
       await identity()
       return sendBatch(wallet,account,calls,{onStatus,expectedCapability:mode})
@@ -265,6 +272,7 @@ export async function connect(wallet, assets, report, changed) {
       const options=relay?{from:account,gasLimit:2500000n}:{from:account}
       onStatus('Checking action '+(i+1)+' of '+steps.length+'…')
       const result=await c[target][method].staticCall(...args,options)
+      if(target==='USDC')check(result===true,'USDC approval failed. Refresh before retrying.')
       if(relay)check(result===true,'The result is not ready yet.')
       // Verify approval recipients as well as the asset contract itself.
       await verifyTargets(a,m,steps.slice(i),provider,keccak256)
@@ -294,7 +302,7 @@ export async function connect(wallet, assets, report, changed) {
     opening=false
     for(const e of events)wallet.on?.(e,changed)
     async function discoverWish(at){
-      const {bindWish}=await import('./plaza-wish.mjs?v=f54536f4fc54a8e6')
+      const {bindWish}=await import('./plaza-wish.mjs?v=9d4d2694e3ec3ed3')
       await identity()
       await bindWish({a,c,provider},Contract,at)
     }

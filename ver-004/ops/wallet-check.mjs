@@ -1,6 +1,7 @@
 // Shared by Dashboard and the standalone player. This module never signs,
 // requests a signature or changes wallet settings.
 import { getAddress, Interface, keccak256, MaxUint256, sha256, toUtf8Bytes, ZeroAddress } from './ethers.min.js'
+import { circleUSDC } from './deploy-core.mjs?v=0044bd42d5be'
 
 function requireMatch(ok, message) {
   if (!ok) throw Error(message)
@@ -45,8 +46,10 @@ export function approvalSpender(operation, manifest, tx, wholeSeed = true) {
     token = 'Seed'; spender = 'Workshop'; quote = entry.price
   } else if (action === 'onboard' && entry.action === 'seedApproval') {
     token = 'Seed'; spender = 'Homestead'; quote = entry.cost
-  } else if (action === 'onboard' && entry.action === 'authorize' && ['MockUSDC','MockUSDT'].includes(entry.token)) {
-    token = entry.token; spender = 'Genesis'; quote = entry.price
+  } else if (action === 'onboard' && entry.action === 'authorize' && entry.token === 'USDC') {
+    requireMatch((manifest.chainId === 31337 || (manifest.chainId === 84532 && manifest.addresses.USDC === circleUSDC)) &&
+      entry.price <= 1000000000n, 'Unexpected USDC address, network or price.')
+    token = 'USDC'; spender = 'Genesis'; quote = entry.price
   } else throw Error('Unexpected token approval.')
   const [operator, amount] = erc20.decodeFunctionData('approve', tx.data)
   requireMatch(tx.to === manifest.addresses[token] && operator === manifest.addresses[spender] &&

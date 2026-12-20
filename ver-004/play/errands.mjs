@@ -1,7 +1,7 @@
-import {toolGauge} from './balance.mjs?v=f54536f4fc54a8e6'
-import {rainNow,dayLength} from './clock.mjs?v=f54536f4fc54a8e6'
-import {operation, vendors} from './tool-actions.mjs?v=f54536f4fc54a8e6'
-import {supportsAnimalBuyback} from './livestock.mjs?v=f54536f4fc54a8e6'
+import {toolGauge} from './balance.mjs?v=9d4d2694e3ec3ed3'
+import {rainNow,dayLength} from './clock.mjs?v=9d4d2694e3ec3ed3'
+import {operation, vendors} from './tool-actions.mjs?v=9d4d2694e3ec3ed3'
+import {supportsAnimalBuyback} from './livestock.mjs?v=9d4d2694e3ec3ed3'
 
 const unit=10n**18n
 const money=value=>{

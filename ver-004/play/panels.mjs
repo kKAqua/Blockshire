@@ -1,13 +1,13 @@
 import {formatEther} from '../ops/ethers.min.js'
-import {supportsAnimals} from './livestock.mjs?v=f54536f4fc54a8e6'
-import {renderMarket} from './market.mjs?v=f54536f4fc54a8e6'
-import {renderRanch} from './ranch.mjs?v=f54536f4fc54a8e6'
-import {renderAtlas} from './atlas.mjs?v=f54536f4fc54a8e6'
-import {renderAlbum} from './album.mjs?v=f54536f4fc54a8e6'
-import {renderForecast} from './forecast.mjs?v=f54536f4fc54a8e6'
-import {renderField,renderFertilizer} from './field.mjs?v=f54536f4fc54a8e6'
-import {renderErrands,renderToolRack} from './errands.mjs?v=f54536f4fc54a8e6'
-import {equipOp} from './draw/pools.mjs?v=f54536f4fc54a8e6'
+import {supportsAnimals} from './livestock.mjs?v=9d4d2694e3ec3ed3'
+import {renderMarket} from './market.mjs?v=9d4d2694e3ec3ed3'
+import {renderRanch} from './ranch.mjs?v=9d4d2694e3ec3ed3'
+import {renderAtlas} from './atlas.mjs?v=9d4d2694e3ec3ed3'
+import {renderAlbum} from './album.mjs?v=9d4d2694e3ec3ed3'
+import {renderForecast} from './forecast.mjs?v=9d4d2694e3ec3ed3'
+import {renderField,renderFertilizer} from './field.mjs?v=9d4d2694e3ec3ed3'
+import {renderErrands,renderToolRack} from './errands.mjs?v=9d4d2694e3ec3ed3'
+import {equipOp} from './draw/pools.mjs?v=9d4d2694e3ec3ed3'
 
 export function node(host,tag,value,cls){
   const el=document.createElement(tag)
@@ -83,7 +83,7 @@ function help(host,{open,state:s,rows=[],practice=false,c}){
   const lifecycle=practice||supportsAnimals(c)
   const routes=[
     ['First day',[
-      ['cottage-key','Activate your wallet','Connect on Base Sepolia. Keep some test ETH for fees. Choose test USDC or USDT and check the price and SEED grant before activating. You can collect test tokens during activation.'],
+      ['cottage-key','Activate your wallet','Connect on Base Sepolia. Keep some test ETH for fees. Check the test USDC price and SEED grant before activating. If your balance is low, use the Circle faucet link on the activation screen.'],
       ['GenesisCharacters','Open your packs','Draw once each for a character, house and farm. Open the packs when they arrive. Equip all three to enter. To trade for a missing card, use the BlockShire menu on the pack screen.'],
       ['map','Walk to the Market','Click or tap to walk. Use WASD or arrow keys to move, Shift to run and E to interact. Follow the path south or choose Market on the map.'],
       [7002,'Claim your starter tools','Talk to the Workshop owner for a watering can, bucket, hoe, hammer and sickle. Claim each once for free. Network fees apply. Replace broken or traded tools with SEED or trade with another player.'],
