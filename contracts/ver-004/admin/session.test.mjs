@@ -839,7 +839,7 @@ test('each species has independent live terms and protects its food combination 
   assert.equal(edit.args[4],seed(60000))
   applyDemo(s,edit)
   assert.equal(s.petRevision,'1')
-  assert.equal(s.petRules[10].chance,500)
+  assert.equal(s.petRules[10].chance,1000)
   assert.match(JSON.stringify(mechanics(s,pet)),/7.5%/)
   assert.throws(()=>applyDemo(s,edit),/版本/)
   for(const patch of [{crop:14},{extra:15},{price:0},{price:1.5},{window:65536},{chance:10001},{units:0}])

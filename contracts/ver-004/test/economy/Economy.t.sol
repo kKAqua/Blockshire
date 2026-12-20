@@ -523,10 +523,10 @@ contract ManagedDesignsTest is EconomyFixture {
     }
 
     function testStockNoSlotsOrBoostAndLaterPetClaim() public {
-        for (uint256 i; i < 4; ++i) {
+        for (uint256 i; i < 6; ++i) {
             ctrl.mintStock(PET, 1, 5);
         }
-        assert(wild.balanceOf(address(shop)) == 4 && wild.boost(address(shop)) == 0);
+        assert(wild.balanceOf(address(shop)) == 6 && wild.boost(address(shop)) == 0);
         reg.setGeneration(PET, 2);
         reg.setDesignCapacity(PET, 2);
         uint64 id = reg.registerPet(2, 1, 820);

@@ -141,7 +141,7 @@ export async function readRanch({c,a,account,at,state,rows}) {
   const v = await readVisit(c,a,account,at,visit,rows)
   const camp = {level:Number(conditions.level),kinds:Number(conditions.kinds),
     harvests:Number(conditions.harvests),eligible:Number(conditions.eligible),visit:v}
-  if (v.stage === 0 && camp.eligible && pets.length < 3) {
+  if (v.stage === 0 && camp.eligible && pets.length < 5) {
     const [pause,until,period,chance] = await Promise.all([
       c.RoundPolicy.paused(6,at),w.cooldown(account,at),w.nextPeriod(account,at),c.TalentLogic.encounterBps(account,at),
     ])
@@ -285,7 +285,7 @@ export async function planCamp(ctx,kind) {
     'The encounter changed. Refresh the camp.')
   if (kind === 'scout') {
     const camp = state.ranch.camp
-    check(!v.stage && camp.eligible && !camp.pause && state.ranch.pets.length < 3 && Number(tick) >= camp.until)
+    check(!v.stage && camp.eligible && !camp.pause && state.ranch.pets.length < 5 && Number(tick) >= camp.until)
     return {title:'Scout the woods',summary:'Reserve one pet slot while scouting. Keep this farm equipped until the encounter ends.',
       steps:[step('scout')]}
   }
@@ -399,8 +399,8 @@ export function renderRanch(host,ctx) {
       element(line,'strong',v.name)
     }
     if (v.stage === 0) {
-      if (pets.length >= 3) note(book,'All three pet places are taken.')
-      else if (!camp.eligible) note(book,'Make 10 harvests on this farm and keep at least one crop growing to start scouting.')
+      if (pets.length >= 5) note(book,'All five pet slots are occupied. Transfer a pet before scouting again.')
+      else if (!camp.eligible) note(book,'Keep a crop growing here after 10 harvests on the Plains, 8 on the Coast or 6 in the Highlands.')
       else if (camp.pause) note(book,'Scouting is paused.')
       else if (camp.until > r.tick) note(book,'Scout again in '+seconds(camp.until-r.tick)+'.')
       else {
@@ -426,8 +426,8 @@ export function renderRanch(host,ctx) {
       button(book,'Claim pet',go('claim'))
     }
     button(book,'Refresh',update,false,false)
-    element(host,'h3','Companions · '+pets.length+' / 3')
-    if (pets.length) note(host,'All owned pets contribute their bonuses. Your choice of walking companion is saved on this device.')
+    element(host,'h3','Equipped · '+pets.length+' / 5'+(v.stage?' · 1 reserved':''))
+    if (pets.length) note(host,'Owned pets equip automatically. Combined pet growth is capped at +75% before amplification. Pick one walking companion on this device.')
     const list = element(host,'div',null,'grid')
     for (const pet of pets) {
       const card = element(list,'article',null,'tile')

@@ -1,4 +1,8 @@
-# BlockShire · Ver. 004 RC2 合约
+# BlockShire · Ver. 004 宠物平衡开发分支
+
+> 此分支以 RC2 为基础，增加五个宠物位、区域门槛和新食谱。[平衡评审](../../docs/ver-004/BALANCE.zh-CN.md)列出调整和验收要求。源码尚待独立编译、Foundry 及本地部署验证，不能与 RC2 的部署包、构建摘要、ABI 或进度混用。下文保留 RC2 基线操作说明。
+
+## Ver. 004 RC2 合约
 
 [中文白皮书](../../docs/ver-004/) · [English](../../docs/ver-004/MECHANICS.en.md) · [模块索引](src/) · [管理台](admin/) · [部署与恢复](ROUNDS.md) · [玩家客户端](../../frontend/ver-004/)
 

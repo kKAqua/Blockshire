@@ -189,13 +189,14 @@ contract WildlifeTest is FarmScenario {
         game.holdsGeneration(BOB, address(wild), pet, 1);
     }
 
-    function testSlotsIncludePendingAttemptAndFullWalletRejectsFourth() public {
+    function testSlotsIncludePendingAttemptAndFullWalletRejectsSixth() public {
         uint256 one = _tame();
+        for (uint256 i = 1; i < 5; ++i) {
+            vm.roll(vm.getBlockNumber() + 300);
+            _tame();
+        }
         vm.roll(vm.getBlockNumber() + 300);
-        _tame();
-        vm.roll(vm.getBlockNumber() + 300);
-        _tame();
-        vm.roll(vm.getBlockNumber() + 300);
+        _sow(ALICE, 1, 0);
         vm.startPrank(ALICE);
         vm.expectRevert(Wildlife.NoSlot.selector);
         wild.scout();
@@ -209,11 +210,11 @@ contract WildlifeTest is FarmScenario {
         wild.transferFrom(BOB, ALICE, one);
         vm.stopPrank();
         source.answer(address(wild), meal, 0);
-        assert(wild.slotsUsed(ALICE) == 3 && wild.balanceOf(ALICE) == 2);
+        assert(wild.slotsUsed(ALICE) == 5 && wild.balanceOf(ALICE) == 4);
         vm.startPrank(ALICE);
         wild.claimPet();
         vm.stopPrank();
-        assert(wild.boost(ALICE) == 900 && wild.slotsUsed(ALICE) == 3);
+        assert(wild.boost(ALICE) == 1500 && wild.slotsUsed(ALICE) == 5);
         vm.startPrank(BOB);
         vm.expectRevert(Wildlife.NoSlot.selector);
         wild.safeTransferFrom(BOB, ALICE, one);

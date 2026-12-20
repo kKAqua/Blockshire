@@ -172,7 +172,7 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         if (visits[msg.sender].stage != Stage.Idle || period < nextPeriod[msg.sender] || tick < cooldown[msg.sender]) {
             revert Busy();
         }
-        if (slotsUsed(msg.sender) >= 3) revert NoSlot();
+        if (slotsUsed(msg.sender) >= Bestiary.SLOTS) revert NoSlot();
         (uint256 farmId, uint8 region,,,,, uint8 eligible) = conditions(msg.sender);
         if (eligible == 0) revert Ineligible();
         Encounter storage visit = visits[msg.sender];
@@ -450,7 +450,7 @@ contract Habitat {
             _remove(from, id);
         }
         if (to != address(0) && (control == address(0) || !ICustody(control).custody(to))) {
-            if (token.slotsUsed(to) >= 3) revert Wildlife.NoSlot();
+            if (token.slotsUsed(to) >= Bestiary.SLOTS) revert Wildlife.NoSlot();
             token.checkpointPets(to);
             held[to].push(Held(id, gen, registry.petDesignOf(id)));
         }
@@ -478,6 +478,7 @@ contract Habitat {
             Held storage a = list[i];
             amount += registry.profileAt(Traits.Category.Pet, a.generation, a.design, version).bonuses.growth;
         }
+        if (amount > Bestiary.GROWTH_CAP) amount = Bestiary.GROWTH_CAP;
     }
 
     function scan(Homestead home, address player, uint256 farmId, uint8 region)
@@ -500,7 +501,7 @@ contract Habitat {
             if (mature && bed.crop == local) matureLocal = true;
         }
         (WorldClock.Calendar memory calendar,, bool clearedAfterRain) = home.currentWorld(farmId);
-        eligible = Bestiary.ceiling(harvests, kinds, matureLocal, calendar.phase, clearedAfterRain);
+        eligible = Bestiary.ceiling(region, harvests, kinds, matureLocal, calendar.phase, clearedAfterRain);
         return (farmId, region, harvests, level, kinds, matureLocal, eligible);
     }
 }

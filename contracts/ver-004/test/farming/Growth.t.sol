@@ -25,6 +25,17 @@ contract GrowthTest {
         assert(!early && ready);
     }
 
+    function testFiveSlotsRespectCombinedGrowthCap() public pure {
+        Growth.Plot memory plot = Growth.Plot(0, 1000, 0);
+        uint16[] memory boosts = new uint16[](5);
+        for (uint256 i; i < 5; ++i) boosts[i] = 300;
+        (Growth.Plot memory regular,) = Growth.settle(plot, 1, boosts);
+        assert(regular.progress == 11500);
+        for (uint256 i; i < 5; ++i) boosts[i] = 2500;
+        (Growth.Plot memory capped,) = Growth.settle(plot, 1, boosts);
+        assert(capped.progress == 17500);
+    }
+
     function testFuzzSplittingAnIntervalPreservesFractions(uint32 duration, uint32 split, uint32 tail, uint16 rate)
         public
         pure
@@ -45,8 +56,8 @@ contract GrowthTest {
     }
 
     function testRejectInvalidInputs() public view {
-        try this.preview(0, 1, 1, 4) {
-            revert("Fourth pet accepted");
+        try this.preview(0, 1, 1, 6) {
+            revert("Sixth pet accepted");
         } catch (bytes memory reason) {
             assert(keccak256(reason) == keccak256(abi.encodeWithSelector(Growth.TooManyPets.selector)));
         }

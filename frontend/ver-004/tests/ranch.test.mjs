@@ -136,6 +136,9 @@ test('only living animals allow ordinary collection',async ()=>{
 test('camp uses the on-chain meal, deadline, attempt count and exact earned claim',async ()=>{
   const scout=await fixture()
   assert.deepEqual(methods(await planCamp(scout,'scout')),['Wildlife.scout'])
+  const team=Array.from({length:5},(_,i)=>({id:BigInt(i+1),design:1n,generation:1n}))
+  assert.deepEqual(methods(await planCamp(await fixture({pets:team.slice(0,4)}),'scout')),['Wildlife.scout'])
+  await assert.rejects(planCamp(await fixture({pets:team}),'scout'))
   const paused=await fixture({paused:6})
   await assert.rejects(planCamp(paused,'scout'))
   const visit={...blank(),stage:2n,species:1n,deadline:95n}

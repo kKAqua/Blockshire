@@ -356,7 +356,7 @@ export function validateTerms(r, t, rules, payment) {
   if (r.terms.frozen && (!t.frozen || r.terms.maxSupply !== t.maxSupply)) throw Error('总量已永久冻结')
   if (BigInt(t.maxSupply) && BigInt(t.maxSupply) < BigInt(r.issued)) throw Error('上限低于累计发行量')
   if (
-    +rules.minPets > 3 ||
+    +rules.minPets > 5 ||
     +rules.minCropKinds > 9 ||
     (+rules.petGeneration && !+rules.petToken) ||
     (BigInt(rules.endBlock) && BigInt(rules.endBlock) < BigInt(rules.startBlock))
@@ -576,9 +576,9 @@ export function initialPetRule(i) {
   const tier = (i-1) % 5
   const extra = ({5:14,10:15,15:10})[i] || 0
   return {
-    crop:[0,1,6,15,15,7,8,9,10,10,2,12,13,14,14][i-1], units:[5,10,15,30,50][tier],
-    extra, extraUnits:extra ? 10 : 0,
-    window:[900,600,450,300,150][tier], chance:[8000,5000,3000,1500,500][tier],
+    crop:[0,1,6,15,15,7,8,9,10,10,2,12,13,14,14][i-1], units:[5,10,15,20,25][tier],
+    extra, extraUnits:extra ? 5 : 0,
+    window:[900,600,450,375,300][tier], chance:[8000,5000,3000,2000,1000][tier],
     price:[100,500,2000,10000,50000][tier],
   }
 }
