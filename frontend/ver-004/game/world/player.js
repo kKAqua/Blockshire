@@ -35,9 +35,8 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
   if(viewing)document.body.classList.add('visiting')
   if(scene.kind==='market')for(const n of scene.layers||[]){
     if(n.fixed)continue
-    if(n.x>=895&&n.x<=1296&&n.y>=400&&n.y<=643){n.x+=755;n.y+=303;continue}
-    if(n.x>760)n.x+=n.x<=1055&&n.y<400?560:640
-    if(n.y>650)n.y+=384
+    const [x,y]=plazaPosition(n.x,n.y)
+    n.x=x;n.y=y
   }
   const layers=(scene.layers||[]).filter(n=>scene.kind!=='market'||n.type!=='npc'),links=(scene.links||[]).filter(l=>!viewing||l.trigger==='native'&&!l.write)
   const visited=new Set([...seen,scene.id])
@@ -551,7 +550,7 @@ async function market(){
     if(id==='trade')return action('market')
     if(id==='camp')return action('camp')
     if(id==='hero')return send({type:'plaza',cmd:'inspect',id:'self'})
-    if(id==='river')return notice('River Landing · Follow the path north of the fountain to return to your farm.')
+    if(id==='river')return notice('River Landing · Cross the stone bridge to reach the fishery.')
     notice('Walk up to a merchant or tap their stall.')
   }
   const game=await createWalk({scene:canvas,state,tip:id=>labels[id],open,

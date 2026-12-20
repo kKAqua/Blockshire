@@ -38,7 +38,7 @@ test('the pool still blocks straight walks and projects taps to its rim',()=>{
 })
 
 test('both ends of the arrival strip can reach every shop, gate and the quay',()=>{
-  const targets=[[20,580],[322,530],[466,656],[653,957],[1745,958],[1996,542],[1866,666],[1592,1224],[1352,359],[2040,615]]
+  const targets=[[20,580],[322,530],[466,656],[653,957],[1665,958],[1996,542],[1866,666],[1592,1292],[1352,359],[2040,615]]
   for(const point of targets){
     walk([1030,861],point)
     walk(point,[1282,889])
@@ -56,29 +56,87 @@ test('the west flagstones run from the tavern steps to the forest edge, past the
   for(const y of [555,580,610])assert.equal(walk([10,y],[280,y]).length,1)
 })
 
-test('the river quay ends on dry land and the old bridge is no longer walkable',()=>{
-  for(const p of [[2060,500],[2090,548],[2190,484],[2240,505],[2130,610],[2050,657],[2068,650],[2020,658],[2050,900],[2160,1130]]){
+test('the timber landing and the new stone bridge leave a gap of water for the boat',()=>{
+  for(const p of [[2060,500],[2090,548],[2190,484],[2240,505],[2130,610],[2050,657],[2068,650],[2020,645],[2050,900],[2160,1130]]){
     assert.ok(!can(...p),'water or boat '+p)
   }
-  for(const point of [[1996,542],[1866,666],[1745,958],[1156,863]]){
+  for(const point of [[1996,542],[1866,666],[1665,958],[1156,863]]){
     walk(point,[2040,615])
     walk([2093,600],point)
   }
-  assert.deepEqual([...nearest(2300,600)],[2093,600])
+  assert.deepEqual([...nearest(2120,605)],[2093,605])
   assert.equal(walk([1730,666],[1985,666]).length,1)
 })
 
-test('the market bin has a solid base and free approaches from the fountain and trading counter',()=>{
-  for(const point of [[1564,849],[1590,854],[1616,849]])assert.ok(!can(...point))
-  walk([1156,868],[1590,889])
-  walk([1556,865],[1745,958])
+test('taps cross both ways between the landing and fishery without entering the river',()=>{
+  for(let x=2050;x<=2470;x+=5){
+    const t=(x-2050)/420,y=694+72*t-144*t*(1-t)
+    for(const side of [-1,1]){
+      assert.ok(can(x,y+35*side),'deck too narrow at '+x)
+      assert.ok(!can(x,y+37*side),'walk beyond railing at '+x)
+    }
+  }
+  for(const p of [[2040,615],[2093,605],[2040,694],[1665,958],[1592,1292],[1868,679]]){
+    walk(p,[2580,765])
+    walk([2580,765],p)
+  }
+  walk([2040,694],[2480,766])
+  walk([2580,765],[2723,760])
+  for(const p of [[2510,700],[2600,850],[2740,760]])assert.ok(!can(...p))
 })
 
-test('the trading post meets the east bank and leaves the fountain ring open',()=>{
-  for(const p of [[1631,830],[1764,857],[1745,729],[1820,916],[1920,852],[2005,860]])assert.ok(!can(...p))
-  assert.equal(walk([1510,550],[1510,930]).length,1)
-  walk([1996,542],[1745,958])
-  walk([1745,958],[2040,615])
+test('holding left or right follows the arch, with room to steer across the deck',()=>{
+  const walkCode=runtime.slice(runtime.indexOf('"walk.mjs":()=>{'))
+  const input=walkCode.slice(walkCode.indexOf('const bridgeHeight='),walkCode.indexOf('}else if(path.length){'))+'}}'
+  const held=new Set(),player={x:2040,y:694}
+  const advance=runInNewContext(input+'\nadvance',{
+    held,player,stick:null,max:Math.max,hypot:Math.hypot,streets:{can,nearest},dir:()=>''
+  })
+  function hold(key,steps){
+    held.add(key)
+    for(let i=0;i<steps;i++){
+      advance(5/278)
+      assert.ok(can(player.x,player.y))
+    }
+    held.clear()
+  }
+  hold('KeyD',88)
+  assert.ok(Math.hypot(player.x-2480,player.y-766)<.01)
+  hold('KeyA',88)
+  assert.ok(Math.hypot(player.x-2040,player.y-694)<.01)
+  Object.assign(player,{x:2260,y:694})
+  hold('KeyW',6)
+  assert.equal(player.y,664)
+  hold('KeyS',12)
+  assert.equal(player.y,724)
+})
+
+test('riverside shortcuts connect the bridge, market and caravan in either direction',()=>{
+  const lane=[[2040,694],[1990,687],[1968,757],[1944,855],[1927,922],[1870,972],[1714,981],[1665,958]]
+  for(let i=1;i<lane.length;i++){
+    assert.equal(walk(lane[i-1],lane[i]).length,1)
+    assert.equal(walk(lane[i],lane[i-1]).length,1)
+  }
+  const path=walk(lane[0],lane.at(-1))
+  assert.ok(path.length>1&&path.some(([x,y])=>x>=1880&&y>800))
+  walk(lane.at(-1),[1592,1292])
+  walk([1592,1292],lane.at(-1))
+  assert.equal(walk([1455,664],[1990,676]).length,1)
+  for(const y of [964,981,1010])assert.equal(walk([1600,y],[1860,y]).length,1)
+  for(let x=1400;x<=1475;x+=5)assert.ok(can(x,715))
+})
+
+test('the market bin has a solid base and free approaches from the fountain and trading counter',()=>{
+  for(const point of [[1484,849],[1510,854],[1536,849]])assert.ok(!can(...point))
+  walk([1156,868],[1510,889])
+  walk([1476,865],[1665,958])
+})
+
+test('the market has a solid footprint with a clear path around all four sides',()=>{
+  for(const p of [[1551,830],[1684,857],[1665,729],[1740,916],[1870,852],[2005,860]])assert.ok(!can(...p))
+  assert.equal(walk([1440,550],[1440,930]).length,1)
+  walk([1996,542],[1665,958])
+  walk([1665,958],[2040,615])
 })
 
 test('the awning, workshop door and notice board have distinct tap and keyboard actions',()=>{
@@ -87,10 +145,10 @@ test('the awning, workshop door and notice board have distinct tap and keyboard 
   const proximity=walkCode.slice(walkCode.indexOf('function nearest(){'),walkCode.indexOf('function interact(){'))
   const {hit,points,at}=runInNewContext(controls+'\nconst spots=points\n'+
     'function at(x,y){const player={x,y}\n'+proximity+'\nreturn nearest()}\n({hit,points,at})',
-    {streets:{can},hypot:Math.hypot,square:{nearBin:p=>Math.hypot(p.x-1590,p.y-854)<80,nextTo:()=>false}})
+    {streets:{can},hypot:Math.hypot,square:{nearBin:p=>Math.hypot(p.x-1510,p.y-854)<80,nextTo:()=>false}})
   assert.deepEqual([...points.forge],[1996,542,'back'])
   assert.deepEqual([...points.smith],[1866,666,'back'])
-  assert.deepEqual([...points.trade],[1745,958,'back'])
+  assert.deepEqual([...points.trade],[1665,958,'back'])
   assert.deepEqual([...points.news],[466,656,'back'])
   for(const p of [[1752,184],[1913,394],[1996,462]])assert.equal(hit(...p,[]),'forge','door or forge '+p)
   for(const p of [[1846,533],[1857,592],[1788,513],[1872,501]])assert.equal(hit(...p,[]),'smith','awning '+p)
@@ -99,13 +157,13 @@ test('the awning, workshop door and notice board have distinct tap and keyboard 
   assert.equal(at(322,530),'inn')
   assert.equal(hit(322,513,[]),'inn')
   assert.equal(hit(20,580,[]),undefined)
-  assert.equal(at(1590,889),'discard')
+  assert.equal(at(1510,889),'discard')
   assert.equal(at(1996,542),'forge')
   assert.equal(at(1868,679),'smith')
-  assert.equal(at(1745,958),'trade')
+  assert.equal(at(1665,958),'trade')
   assert.equal(at(1100,1449),'home')
   for(const p of [[1100,1380],[925,1410],[1240,1410]])assert.notEqual(at(...p),'home')
-  for(const [name,x,y] of [['trade',1768,827],['seeds',453,1014],['camp',1673,1173]]){
+  for(const [name,x,y] of [['trade',1688,827],['seeds',453,1014],['camp',1673,1241]]){
     assert.equal(hit(x,y,[]),name)
     const [u,v]=points[name]
     assert.equal(at(u,v),name)
@@ -113,7 +171,13 @@ test('the awning, workshop door and notice board have distinct tap and keyboard 
   }
   for(const p of [[491,704],[830,965],[1606,636]])assert.equal(hit(...p,[]),undefined)
   assert.equal(hit(1352,290,[]),'home')
-  assert.equal(hit(2160,615,[]),'river')
+  assert.equal(hit(2090,516,[]),'river')
+  assert.equal(hit(2160,615,[]),undefined)
+  assert.equal(at(2093,605),'river')
+  for(const p of [[1968,757],[1944,855],[2040,694],[2260,694],[2580,765]]){
+    assert.equal(hit(...p,[]),undefined)
+    assert.notEqual(at(...p),'river')
+  }
   assert.equal(at(2040,615),'river')
   assert.equal(hit(2190,484,[]),undefined)
   assert.equal(hit(2040,615,[]),undefined)
@@ -126,7 +190,7 @@ test('north seats hug the fence and previous seats and extra booths are clear',(
     assert.ok(!can(x,324))
     walk([x,350],[1045,420])
   }
-  for(const point of [[1996,542],[1683,661],[451,845],[1045,420],[1745,976],[1868,679],
+  for(const point of [[1996,542],[1683,661],[451,845],[1045,420],[1665,976],[1868,679],
     [640,825],[1490,966],[491,724],[830,985]]){
     walk(point,[1156,863])
     walk(point,[322,530])
@@ -135,7 +199,7 @@ test('north seats hug the fence and previous seats and extra booths are clear',(
   assert.equal(walk([1370,966],[1660,966]).length,1)
   walk([491,724],[653,957])
   walk([653,957],[830,985])
-  walk([830,985],[1745,958])
+  walk([830,985],[1665,958])
 })
 test('service roles are independent of the player collection',()=>{
   const source=runtime.slice(runtime.indexOf('"npc.mjs":()=>{'),runtime.indexOf('"walk.mjs":()=>{'))
@@ -146,7 +210,7 @@ test('service roles are independent of the player collection',()=>{
 })
 test('the south road runs uninterrupted from the produce stall to the caravan',()=>{
   for(const point of [[2010,780],[98,742],[1110,280],[450,1405],[1100,1480],[1700,1430]])assert.ok(!can(...point))
-  for(const point of [[525,1184],[1592,1224],[617,1164],[1544,1210],[855,1250],[1380,1260],[1100,1380]]){
+  for(const point of [[525,1184],[1592,1292],[617,1164],[1544,1278],[855,1250],[1380,1260],[1100,1380]]){
     walk(point,[1100,1449])
   }
   assert.equal(walk([492,1334],[1630,1334]).length,1)
@@ -160,18 +224,22 @@ test('all Editor arrivals are on the street before nearest-point correction',()=
   const square=runInNewContext(plaza+'\ncreateSquare({BS})',{
     BS,URLSearchParams,addEventListener(){},document:{body:{}},makeWishingPool(){},makePlazaBin(){return {}}
   })
-  for(const spot of ['workshop','forge','counter','benches','trade','west','news','stalls','camp','north','east','south']){
+  for(const spot of ['workshop','forge','counter','benches','trade','west','news','stalls','camp','north','east','bridge','fishery','south']){
     BS.query='?arrival='+spot
     const [x,y]=square.arrival()
     assert.ok(can(x,y),spot+' off street at '+[x,y])
     if(spot==='east')assert.deepEqual([x,y],[2040,615])
+    if(spot==='bridge')assert.deepEqual([x,y],[2260,694])
+    if(spot==='fishery')assert.deepEqual([x,y],[2580,765])
+    if(spot==='trade')assert.deepEqual([x,y],[1665,976])
+    if(spot==='camp')assert.deepEqual([x,y],[1592,1292])
     if(spot==='west')assert.deepEqual([x,y],[260,606])
   }
 })
 
 test('plaza daylight uses the new river and warms the relocated doors, windows and fire',()=>{
   const source=runtime.slice(runtime.indexOf('var drawPlazaAir ='),runtime.indexOf('const streets='))
-  const glow=[],water=[]
+  const glow=[],water=[],maps=[]
   const gradient=()=>({addColorStop(){}})
   function context(){
     return {
@@ -181,12 +249,13 @@ test('plaza daylight uses the new river and warms the relocated doors, windows a
     }
   }
   const draw=runInNewContext(source+'\ndrawPlazaAir',{
-    OffscreenCanvas:class{getContext(){return context()}},
+    OffscreenCanvas:class{constructor(w,h){maps.push([w,h])}getContext(){return context()}},
     paintSky(){},plazaRipples(_ctx,t,dark){water.push([t,dark])}
   })
   for(const dark of [0,.5,1])draw(context(),3,{dark,lamps:dark,fireflies:dark},false)
+  assert.deepEqual(maps.slice(-2),[[2276,1360],[2276,1360]])
   assert.deepEqual(water,[[3,0],[3,.5],[3,1]])
-  for(const [x,y] of [[169,253],[341,473],[1602,750],[363,1010],[1616,1154],[1568,426],[2076,496]]){
+  for(const [x,y] of [[169,253],[341,473],[1522,750],[363,1010],[1616,1222],[1568,426],[2076,496],[2090,619],[2440,679],[2697,661]]){
     assert.ok(glow.some(([u,v])=>u===x&&v===y),'missing light at '+[x,y])
   }
 })

@@ -100,6 +100,11 @@
 - **[河埠与鱼铺](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=east&lightTick=200&v=quay2)**　宽河绕过工坊东侧，近岸增加木桩护岸、渔船和渔网。旧木桥移除，对岸的蓝瓦鱼铺作为远景，暂未开放通行。
 - **[广场与西路](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=west&lightTick=200&v=quay2)**　酒馆、工坊、市场、作物摊与营地向喷泉靠拢，保留外围跟随视野。沿酒馆台阶铺设向西延伸的石板路，重排树冠、幼树和林下灌木。
 
+### 2026-12-21 · 鱼铺石桥
+
+- **[跨河石桥](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=bridge&lightTick=200&v=arch1)**　从喷泉往东，沿渔船南面的石板路上桥，走到[鱼铺门前](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=fishery&lightTick=200&v=arch1)。桥面随拱顶起伏，两端有灯。鱼铺暂未开放交易。
+- **[市场沿河小路](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=trade&lightTick=200&v=arch1)**　玩家市场向喷泉靠拢，商队营地略向南移。从西桥头可以绕过摊位去营地，再沿摊前的路回到喷泉。工坊台阶和柜台保留独立通道。
+
 ### 2026-12-21 · SEED 与钱包
 
 - **[固定发行](contracts/ver-004/SECURITY.zh-CN.md)**　Ver. 004 新轮次一次发行 160,000 SEED。激活、任务和官方回购从储备支付，已接任务优先预留。游戏内用整枚 SEED 结算，市场每次成交向上取整收取手续费。
