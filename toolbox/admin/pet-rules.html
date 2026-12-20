@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>宠物遭遇 · BlockShire Dashboard</title>
+<link rel="icon" href="../sprout.svg">
+<link rel="stylesheet" href="./pet-rules.css?v=pet6">
+<script src="../catalog.js?v=3e6cc020e4e3"></script>
+<script src="../bridge.js?v=genesis1" data-tool="admin"></script>
+<script type="module" src="./pet-rules.mjs?v=pet6"></script>
+</head>
+<body>
+<main>
+  <header><div><a href="./">← Dashboard</a><h1>宠物遭遇参数</h1></div><div class="tags"><span>Ver. 004 · 候选草稿</span><a id="trail" target="_blank" rel="noopener">在秘境试算 ↗</a></div></header>
+  <p class="intro">按 Genesis 物种设置。保存后在同一浏览器同步到 Editor 和图鉴，不会连接钱包或改动链上参数。</p>
+  <div class="workspace">
+    <nav aria-label="选择物种" id="roster"><p>正在载入宠物…</p></nav>
+    <section id="details" hidden>
+      <div class="focus">
+        <img id="portrait" alt="">
+        <div><small id="code"></small><h2 id="pet"></h2><span id="place"></span></div>
+        <label class="switch"><input type="checkbox" id="enabled"> 开放遭遇</label>
+      </div>
+      <section class="card">
+        <h3>侦察条件</h3>
+        <div class="fields">
+          <label>本农场累计收获次数<input id="harvests" type="number" min="0" max="1000000" step="1"></label>
+          <label>田中存活作物种数<input id="kinds" type="number" min="0" max="9" step="1"></label>
+          <label>成熟未收的作物<select id="matureCrop"></select></label>
+          <label>物种权重<input id="weight" type="number" min="1" max="10000" step="1"></label>
+        </div>
+        <p>收获按当前农场单独累计。同种只计一次。每次侦察仅在符合条件的物种中分配权重。</p>
+        <div class="pair">
+          <fieldset><legend>季节</legend><div class="options" id="seasons"></div></fieldset>
+          <fieldset><legend>天气</legend><div class="options" id="weather"></div></fieldset>
+        </div>
+        <fieldset><legend>游戏时段</legend><div class="hours" id="phases"></div></fieldset>
+        <fieldset><legend>昨日雨或雷雨、今日转晴时额外开放</legend><div class="hours" id="clearPhases"></div></fieldset>
+        <p>每格从标注的起点起算 2 小时，按游戏时间计算。清空常规时段后，可以设置仅雨后放晴才出现。</p>
+        <p id="warning" role="status"></p>
+      </section>
+      <section class="card">
+        <h3>到访与驯服</h3>
+        <div class="fields">
+          <label>停留刻数<input id="window" type="number" min="1" max="65535" step="1"></label>
+          <label>投喂次数上限<input id="maxFeeds" type="number" min="1" max="5" step="1"></label>
+          <label>单次基础驯服率 (%)<input id="chance" type="number" min="0" max="100" step="0.01"></label>
+        </div>
+        <div class="fields">
+          <label>主料<select id="crop"></select></label>
+          <label>每次主料数量<input id="units" type="number" min="1" max="255" step="1"></label>
+          <label>副料<select id="extra"></select></label>
+          <label>每次副料数量<input id="extraUnits" type="number" min="0" max="255" step="1"></label>
+        </div>
+        <p>副料数量设为 0 时无需副料。10× 下现实 1 秒走 5 刻。</p>
+      </section>
+      <section class="card global">
+        <div><h3>全局侦察</h3><p>影响全部 15 种宠物。0% 暂停新遭遇。结束后开始冷却，每 300 刻的固定区间仍最多侦察一次。</p></div>
+        <label>每次侦察 (%)<input id="rate" type="number" min="0" max="100" step="0.01"></label>
+        <label>结束冷却（刻）<input id="cooldown" type="number" step="1" min="1" max="65535"></label>
+        <button id="resetRate">恢复全局预设</button>
+      </section>
+      <section class="stats" aria-label="参数预演">
+        <div><small>停留 · 10×</small><b id="seconds">—</b></div>
+        <div><small>此次侦察出现</small><b id="single">—</b></div>
+        <div><small>到访后喂满成功</small><b id="capture">—</b></div>
+        <p id="assumption"></p>
+      </section>
+      <footer>
+        <span id="status" role="status"></span>
+        <button id="reload">重新载入</button>
+        <button id="reset">恢复本物种预设</button>
+        <button id="save" class="primary">保存草稿</button>
+      </footer>
+    </section>
+  </div>
+</main>
+</body>
+</html>

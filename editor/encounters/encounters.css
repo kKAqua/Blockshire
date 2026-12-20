@@ -80,3 +80,18 @@ button:disabled{cursor:default}
 #rolled:empty{display:none}
 #rolled{color:var(--honey)}
 @media(max-width:480px){.party{padding:10px}.party button{padding:7px 8px}.party .line{gap:6px}}
+
+.trail{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line);border-radius:4px;background:var(--panel);padding:10px 16px;margin-bottom:16px}
+.trail strong{display:block;font-weight:600;font-size:21px;color:var(--cream)}
+.trail strong[data-ready=true],#species button[data-open=true]:after{color:var(--mint)}
+.trail p{padding-top:0}
+#scout{background:#96dcaf;border-color:#9de7b6;color:#142831;box-shadow:inset 0 3px #baf4c6,0 3px #357970;font-size:21px;padding:8px 23px}
+#scout:disabled{background:#383e54;color:var(--muted);box-shadow:none;border-color:var(--line)}
+#species button[data-open=true]:after{content:"◆";position:absolute;top:5px;right:5px;font-size:13px}
+#check fieldset{padding:7px 9px;margin:10px 0;border:1px solid var(--line);min-width:0}
+#check legend{font-size:15px;color:var(--muted)}
+#check fieldset label{margin:4px 0;flex-wrap:wrap;gap:5px;justify-content:flex-start}
+#check fieldset label:has(input:checked){color:var(--mint)}
+#dashboard{margin:8px 0}
+#scout:hover:not(:disabled){filter:brightness(1.08)}
+@media(max-width:480px){.trail{padding:9px}.trail strong{font-size:17px}#scout{font-size:18px;padding:8px 14px}.trail p{font-size:12px}}

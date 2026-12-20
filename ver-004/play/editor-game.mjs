@@ -11,7 +11,7 @@ import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=2275c372c08
 import {renderDraw,unopenedBundle} from './draw/starter-index.mjs?v=bundle1'
 import {weatherIcon} from './forecast.mjs?v=2275c372c082cc6d'
 import {mountWorld} from './world/index.mjs?v=2275c372c082cc6d'
-import {node,button,units,heading,renderPanel} from './panels.mjs?v=2275c372c082cc6d'
+import {node,button,units,heading,renderPanel} from './editor-panels.mjs?v=petguide1'
 import {checkout,message,renderAdmission} from './checkout.mjs?v=2275c372c082cc6d'
 import {rehearseOffer} from './admission.mjs?v=2275c372c082cc6d'
 import {prepareStart} from '../onboarding.mjs?v=2275c372c082cc6d'
@@ -75,7 +75,7 @@ function open(section,detail={}){
   }
   const page=dialog={section,detail}
   const valid=()=>current===session&&dialog===page&&host.isConnected
-  const ctx={...current,practice:practiceOnly,talents,formatEther,rows:design.rows,sceneKind,art:design.art,section,detail,open,close,travel,refresh,disconnect,
+  const ctx={...current,practice:practiceOnly,editorMode,talents,formatEther,rows:design.rows,sceneKind,art:design.art,section,detail,open,close,travel,refresh,disconnect,
     onBack:fn=>{if(valid())page.onBack=fn},
     onClock:fn=>{if(valid())page.onClock=fn},
     openPacks:()=>valid()&&setPacks(true),repeatPack:pool=>valid()&&repeatPack(pool),
@@ -326,7 +326,7 @@ async function enterPractice(afterOffer=false){
   connecting=true
   $('play').disabled=true
   try{
-    const {startPractice}=await import('./editor-training.mjs?v=2275c372c082cc6d')
+    const {startPractice}=await import('./editor-training.mjs?v=pet6')
     const leave=()=>{lesson=null;close();$('play').focus()}
     const enter=selection=>{
       lesson=startPractice({design:selection?{...design,selection}:design,editorMode,editorVisible,

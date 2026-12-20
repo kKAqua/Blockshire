@@ -72,6 +72,36 @@ for(const box of [library,confirmBox])box.querySelector('.close').onclick=()=>bo
 decorate()
 await bs.ready
 const motion=pet?await import('./motion-panel.mjs?v=pets2'):null
+const guide=pet?await import('../pet-rules.mjs?v=pet6'):null
+// Scout settings follow the selected species across archived art revisions.
+// Never serialize a local rule draft as a signed or finalized Studio record.
+function scoutSection(parent){
+  if(!pet)return
+  const box=node('section'),head=node('div'),title=node('h3','Encounter rules'),link=node('a','Dashboard ↗')
+  link.target='_blank'
+  link.rel='noopener'
+  box.className='petRuleBook'
+  head.append(title,link)
+  const dl=node('dl')
+  dl.setAttribute('aria-label','Encounter rules · read only')
+  box.append(head,dl)
+  parent.append(box)
+  return item=>{
+    link.href='../admin/pet-rules.html?asset='+encodeURIComponent(item.key)
+    const pairs=guide.ruleTraits(Number(item.id),bs,'en')
+    dl.replaceChildren(...pairs.flatMap(([label,value])=>[node('dt',label),node('dd',value)]))
+  }
+}
+const editorRules=scoutSection($('hFacts'))
+const libraryRules=scoutSection($('libraryNotice').parentElement)
+if(pet)$('libraryNotice').before(library.querySelector('.petRuleBook'))
+const ruleKeys=pet?new Set([
+  ...['en','zh'].flatMap(lang=>guide.ruleTraits(1,bs,lang).map(([key])=>key)),
+  'Scout enabled','Required harvests','Scout hours','After-rain bonus hours',
+  'Encounter weight','Max feed attempts','Visit (ticks)','Visit window (ticks)',
+  'Base scout rate','Visitor meal','Base taming chance'
+].map(bs.traitId)):null
+const governed=label=>pet&&ruleKeys.has(bs.traitId(label))
 const designs=bs.list().filter(a=>a.collection===collection&&a.generation===1).map(a=>a.key)
 const canvas=$('hCanvas')
 let key,live,d,base,seq,active,dirty=false,hasDraft=false,busy=false,broken=false,compare=false
@@ -178,6 +208,7 @@ $('hCompose').onclick=()=>editTab(true)
 $('hAttributes').onclick=()=>editTab(false)
 function refreshLinks(){
   effects(key,$('hBonuses'),$('hAdmin'),$('hSource'))
+  editorRules?.(live)
   tools(key,sceneLink)
   art.href=bs.link('assets',key)
   if(library.open&&shown){
@@ -525,6 +556,7 @@ $('hFinalize').onclick=()=>{
   if(!visibleArt){status('Move a visible layer onto the canvas.',true);return}
   if(bs.get(key).revision!==base||bs.version('draft',key)!==seq)return warnConflict()
   try{
+    if(pet&&d.attrs.some(t=>governed(t.trait_type)))throw Error('Encounter rules are read only. Change them in Dashboard.')
     validate(d,bs)
     const photo=png()
     staged=packageDesign(live,d,photo,bs)
@@ -570,7 +602,9 @@ function showLibrary(id,rev){
   picker.onchange=()=>showLibrary(id,Number(picker.value))
   const dl=$('attributes')
   dl.replaceChildren()
+  libraryRules?.(shown)
   for(const {trait_type,value} of bs.designTraits(shown)){
+    if(governed(trait_type))continue
     const dd=node('dd',String(value))
     if(trait_type==='Background Color'&&/^#[0-9a-f]{6}$/i.test(value)){
       dd.className='bgValue';dd.style.setProperty('--tint',value)
@@ -585,7 +619,7 @@ function showLibrary(id,rev){
   $('getMetadata').href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(shown.metadata,null,2))
   $('getMetadata').download=stem+'.json'
   $('libraryNotice').hidden=false
-  $('libraryNotice').textContent='Scene layouts stay in Editor. Talent values always reflect the current Dashboard plan.'
+  $('libraryNotice').textContent=pet?'Scout settings follow the current Dashboard preview. Metadata JSON keeps the selected artwork revision.':'Scene layouts stay in Editor. Talent values always reflect the current Dashboard plan.'
   if(!library.open)library.showModal()
 }
 $('library').onclick=()=>showLibrary(key)
@@ -605,6 +639,11 @@ $('loadAsset').onclick=async()=>{
   change();fill()
   status('Loaded revision '+a.revision+'. Save a draft or finalize to keep it.')
 }
+guide?.subscribeRules(topic=>{
+  if(topic!=='rules')return
+  if(live)editorRules(live)
+  if(shown&&library.open)libraryRules(shown)
+})
 bs.on(event=>{
   if(event.topic==='admin'||event.topic==='editor'){refreshLinks();return}
   if(!event.remote||!designs.includes(event.key))return
