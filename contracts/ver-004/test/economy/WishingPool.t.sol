@@ -158,7 +158,7 @@ contract WishingPoolTest is EconomyFixture {
         assert(home.houses().balanceOf(ALICE, 0) == 1 && well.available() == 1);
     }
 
-    function testAllNineTreasuryAddressesCountPhysicalUnitsAtCurrentSalePrice() public {
+    function testAllFiveTreasuryAddressesCountPhysicalUnitsAtCurrentSalePrice() public {
         // Direct transfers to the two currency treasuries bypass receiver hooks.
         // Both must be valued and eligible without any administrator action.
         _draw(ALICE, Genesis.Category.Character, 0);
@@ -189,7 +189,7 @@ contract WishingPoolTest is EconomyFixture {
         shop.list(houses, 0, 1);
         shop.setPrice(HOUSE, 1, 0, 5 ether, 1 ether, false, 0, 0);
         (uint256 balance, uint256 count, uint256 value, uint256 free) = well.treasury();
-        assert(balance == 160005 ether);
+        assert(balance == 158005 ether);
         assert(count == 15 && value == 173 ether && free == 15);
         // Moving a lot between vaults leaves the total intact. Changing an
         // official sale price updates every unit, even if it cannot be drawn.

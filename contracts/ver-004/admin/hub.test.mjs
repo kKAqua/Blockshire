@@ -2,6 +2,9 @@
 // encoding using a small DOM adapter. A sandbox change must never ask a wallet.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { sha256, toUtf8Bytes } from 'ethers'
 import { catalog, json } from '../scripts/rounds.mjs'
 import { draftPreview } from './model.mjs'
 
@@ -58,7 +61,14 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
     t.after(()=>{ if(was) Object.defineProperty(globalThis,name,was); else delete globalThis[name] })
     globalThis[name]=v
   }
-  await import('./app.mjs')
+  // As in build.mjs, pin the exact bytes served to the browser. The test
+  // module keeps relative imports intact and never modifies the source.
+  const entry = new URL('./.hub-'+randomUUID()+'.mjs',import.meta.url)
+  const source = readFileSync(new URL('./app.mjs',import.meta.url),'utf8')
+  const pin = sha256(toUtf8Bytes(JSON.stringify(data)))
+  writeFileSync(entry, source.replace('__WALLET_CATALOG__',pin), {flag:'wx'})
+  t.after(()=>unlinkSync(entry))
+  await import(entry.href)
   assert.ok(!app.textContent,app.textContent)
   const click=async (act,v='',invalid=false) => {
     const target={dataset:{act,v},closest:q=>q==='[data-act]'?target:null}
@@ -215,6 +225,10 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
   filter('tier','2')
   assert.equal((el('#hub-list').innerHTML.match(/data-act="selectAsset"/g)||[]).length,1)
   await click('price','0-2-19')
+  fields.sale.value='81.1'
+  await click('submit','',true)
+  assert.match(el('.err').textContent,/整数 SEED/)
+  el('.err').textContent=''
   fields.sale.value='81'
   fields.buyback.value='32'
   await accept()
@@ -258,6 +272,21 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
   await accept()
   assert.match(app.innerHTML,/360 秒/)
   page('#treasury')
+  assert.match(app.innerHTML,/固定发行/)
+  assert.match(app.innerHTML,/139,964/)
+  await click('withdraw')
+  assert.doesNotMatch(dialog.innerHTML,/option value="Seed"/)
+  await click('close')
+  await click('reserve')
+  assert.equal(fields.recipient,undefined)
+  fields.qty.value='1.25'
+  await click('submit','',true)
+  assert.match(el('.err').textContent,/整数 SEED/)
+  el('.err').textContent=''
+  fields.qty.value='20'
+  await accept()
+  assert.match(app.innerHTML,/139,984/)
+  assert.match(app.innerHTML,/160,000/)
   await click('quote','MockUSDC')
   for(const invalid of ['0.0000001','1000.000001','-1','1e2','']) {
     fields.quotePrice.value=invalid

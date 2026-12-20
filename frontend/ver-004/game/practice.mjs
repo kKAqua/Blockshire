@@ -54,7 +54,7 @@ export function createPractice(withPlaza=false){
     water:rules.wellCapacity,get well(){return 100*this.water/rules.wellCapacity},
     can:0,bucket:0,wheat:0,eggs:0,chickens:0,
     stock:withPlaza?{wheat:16,eggs:9}:{wheat:0,eggs:0},
-    treasury:160000,
+    treasury:160000-1000, // The starter grant is paid from the fixed reserve.
     plots:Array.from({length:9},(_,i)=>field(i!==0)),
     pens:Array.from({length:3},()=>({locked:true,feeder:false,species:'chicken',level:0,capacity:rules.capacity,
       count:0,meals:0,cursor:0,animals:Array.from({length:3},spot)}))

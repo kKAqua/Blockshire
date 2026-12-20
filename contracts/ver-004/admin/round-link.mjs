@@ -1,6 +1,6 @@
 // A shared record is only a candidate. Every connection still goes through
 // network, verifyLive, the Genesis receipt and the caller's own ABI.
-import { physicalRoles } from '../scripts/deploy-core.mjs?v=layout1'
+import { physicalRoles } from '../scripts/deploy-core.mjs?v=fixed1'
 
 export const roundKey = 'blockshire:ver-004-rc4:completed:v1'
 const workspace = 'blockshire:qa002:toolbox:v1'
@@ -114,7 +114,7 @@ export function storedRound(env = globalThis) {
   } catch { return null }
 }
 
-export function chooseRound(file, label, locale = 'en') {
+export function chooseRound(file, label, locale = 'en', checkPublished = () => {}) {
   const cn = locale === 'zh'
   const online = document.createElement('button')
   online.type = 'button'
@@ -154,6 +154,7 @@ export function chooseRound(file, label, locale = 'en') {
       expect(response.ok)
       const text = await response.text()
       expect(text.length < 200000)
+      checkPublished(text)
       const candidate = publicRound(JSON.parse(text))
       expect(candidate.profile === 'sepolia')
       if (turn !== revision) return

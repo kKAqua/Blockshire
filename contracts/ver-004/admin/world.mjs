@@ -34,7 +34,7 @@ const quests=[
   [0,'连续浇水',3,12], [4000,'小麦',5,25], [6000,'鸡蛋',3,36], [7001,'饲料',2,20],
   [7000,'肥料',2,48], [4001,'胡萝卜',2,16], [4002,'土豆',2,20], [6001,'牛奶',1,44], [4004,'玉米',1,10],
 ].map(([id,name,count,reward])=>spec('questTerms','委托模板',name+(id?' #'+id:''),
-  '影响所有 NPC 的同类新委托，已接受的委托沿用接取时的条件。基础奖励另加 0 至 0.99 SEED 的浮动额，再应用委托奖励倍率。',[count,reward],
+  '影响所有 NPC 的同类新委托，已接受的委托沿用接取时的条件。基础奖励乘以倍率后向下取整，每单至少 1 SEED。接单时预留奖励。',[count,reward],
   [limits(id?'交付数量 · 份':'连续浇水天数',1,id?65535:7),limits('基础奖励 · SEED',1,65535)],[id],
   {target:'NpcBoard',revision:'questRevision'}))
 // Keep all choices visible in the form, even when the contract derives the last weight.
@@ -84,8 +84,8 @@ const resources = [
     [...tuningFields,limits('A 档起点',1,998,tv),limits('S 档起点',2,999,tv),points('生长加成叠加上限'),limits('跟随数量 · 只',0,5)],[],{target:'Habitat',revision:'petRevision'}),
   spec('speed','时间与水源','游戏速度','修改后游戏时钟从当前进度以新倍率运行。进行中的作物和动物也会受影响。现实时间的每日预算、激活等待和抽卡冷却保持原规则。',[10],
     [limits('时钟倍率 · 1 至 100',1,100,x=>x+'×')],[],{target:'RoundPolicy',revision:'speedRevision'}),
-  spec('starterGrant','市场与奖励','新手奖励','新激活账号按新额度领取 SEED，已激活钱包不补发。',[1000],
-    [limits('奖励 · 整 SEED',0,1000000)]),
+  spec('starterGrant','市场与奖励','新手奖励','新激活账号从储备领取整 SEED。余额不足时激活交易会回退，不扣款。已激活钱包不补发。',[1000],
+    [limits('奖励 · 整 SEED',1,1000)]),
   spec('equipLimit','宠物与秘境','宠物装配上限','持有和捕捉不限数量。只计算 Camp 已装配宠物的天赋。下调后按装配顺序保留前几只，超额宠物留在收藏中。',[3],
     [limits('每位玩家可装配 · 只',1,5)],[],{target:'Habitat',revision:'petRevision'}),
   spec('repairPrice','市场与奖励','秘境路线修复费','每个钱包在每种地区首次修复时支付一次。平原和雪地分别修复石桥，海边修复小船。已修复的路线无需补差价，之后侦察不再收取修复费。',[100],
@@ -94,8 +94,8 @@ const resources = [
     [limits('冷却 · 游戏刻',1,65535)],[],{target:'Habitat',revision:'petRevision'}),
   spec('encounterRate','市场与奖励','野生动物遭遇率','作用于下一次侦察。天赋仍会提高基础概率，最终概率不超过 100%。',[2000],
     [points('基础概率')]),
-  spec('FEE_BPS','市场与奖励','玩家交易手续费','每笔成交从卖款中收取并转入金库。最低 1 基点，默认 200 基点（2%）。调整只影响新订单。',[200],
-    [points('手续费率',1)],[],{target:'Marketplace',revision:'feeRevision',method:'setFee'}),
+  spec('FEE_BPS','市场与奖励','玩家交易手续费','默认 2%。每笔成交从卖款中扣除手续费并转入金库，向上取整，至少 1 SEED。卖家至少获得 1 SEED。调整只影响新订单。',[200],
+    [points('手续费率',1,9999)],[],{target:'Marketplace',revision:'feeRevision',method:'setFee'}),
   spec('wishLimits','市场与任务','许愿池每月限额',
     '激活超过 30 个游戏日后可许愿。全服从创世区块起每 27,000 刻重置，三个捐赠档共用次数。每月默认每个钱包 1 次，全服共 13 件。全服填 0 表示仅受库存和个人限额约束。调整立即生效，保留本月用量及在途请求。退款归还原月份额度。每次发放一件金库库存，空池不收取 SEED。',[1,13],
     [limits('每个钱包 · 次',1,4294967295,v=>n(v)+' 次'),limits('全服发奖 · 件',0,4294967295,v=>v?n(v)+' 件':'不限')],[],{target:'RoundPolicy',revision:'wishRevision'}),
@@ -108,7 +108,7 @@ const resources = [
   spec('feederPrice','时间与水源','自动喂食槽解锁','每位玩家按栏支付一次，该栏 3 个位置共用一个储粮上限。已解锁的栏不补扣费用。解锁不附送动物或食物，也不影响手动喂食。',[120],
     [limits('每栏解锁价 · SEED',1,65535)]),
   spec('disposalRule','时间与水源','动物死亡处理费','各品种基于当前购价计算，向下取整后限制在最低和最高费用之间。已死亡但尚未清理的动物也适用。',[500,2,10],
-    [points('购价比例'),limits('最低费用 · SEED',0,65535),limits('最高费用 · SEED',0,65535)]),
+    [points('购价比例'),limits('最低费用 · SEED',1,65535),limits('最高费用 · SEED',1,65535)]),
   ...[7002,7003,7006].map((id,i)=>spec('actionWear','工具消耗',['水壶 · 浇一格','水桶 · 补一栏','镰刀 · 收获或清理一格'][i],
     '下一次操作按新消耗结算。已有磨损保留。水壶和水桶仍受减损天赋影响。',[1],[limits('每次消耗 · 点',1,10000)],[id],{tool:id})),
   ...areas(false),...areas(true),...quests,
@@ -143,6 +143,18 @@ const care = [
 ]
 export const worldRules = [...resources,...care]
 const byId = new Map(worldRules.map(x=>[x.id,x]))
+// Use the verified round's capabilities. Archived rounds retain their original
+// bounds and decimal reward previews, even when opened from the new dashboard.
+function forRound(s,x) {
+  if (!x || s.totals?.fixedSupply != null) return x
+  if (x.id==='starterGrant') return {...x,fields:[limits('奖励 · 整 SEED',0,1000000)],impact:'已激活钱包不补发。'}
+  if (x.id==='FEE_BPS') return {...x,fields:[points('手续费率',1)],impact:'调整只影响新订单。'}
+  if (x.id==='disposalRule') return {...x,fields:x.fields.map(f=>({...f,min:0}))}
+  if (x.getter==='questTerms') return {...x,impact:'旧版委托先加 0 至 0.99 SEED 的浮动额，再应用奖励倍率。'}
+  return x
+}
+const minimumListing = bps => Math.ceil(10000 / (10000 - bps))
+const reward = (base,bps) => Math.max(1, Math.floor(base * bps / 10000))
 export const worldMethods = [...new Set(worldRules.filter(x=>x.target==='FarmBalance').map(x=>x.method))]
 export const revisionFor = method => worldRules.find(x=>x.method===method)?.revision
 export function worldDefaults(plan) {
@@ -256,11 +268,13 @@ function format(s,x,v) {
   })
   if (x.getter==='animalCare') parts.push(careSummary(s,x.params[0],v))
   if (x.getter==='weights') parts.unshift('晴 '+(100-v[0]-v[1]-v[2])+'%')
+  if (s.totals?.fixedSupply && x.id==='FEE_BPS') parts.push('最低单价 '+n(minimumListing(v[0]))+' SEED')
+  if (s.totals?.fixedSupply && x.getter==='questTerms') parts.push('实发 '+n(reward(v[1],s.world.questScale[0]))+' SEED')
   if (x.getter==='speed') parts.push('每游戏日约 '+Number((1800/v[0]).toFixed(1))+' 秒')
   return parts.join(' · ')
 }
 export function worldChange(s,id,values) {
-  const x=byId.get(id)
+  const x=forRound(s,byId.get(id))
   validate(x&&s.world[id],'本轮不支持此规则')
   validateRule(s,x,values)
   const before=s.world[id]
@@ -271,9 +285,21 @@ export function worldChange(s,id,values) {
   const encoded=id==="petTuning"?encodeTuning(values):values.map((v,i)=>(x.getter==='expansion'||x.getter==='starterGrant')&&i===0 ? String(BigInt(v)*wei) : v)
   if(x.getter==='weights') diff.push(['晴天概率',100-before.reduce((a,b)=>a+b)+'%',100-values.reduce((a,b)=>a+b)+'%'])
   if(x.getter==='speed') diff.push(['每游戏日 · 约秒数',Number((1800/before[0]).toFixed(1)),Number((1800/values[0]).toFixed(1))])
-  if(x.getter==='questTerms') {
+  if (s.totals?.fixedSupply && x.id==='FEE_BPS')
+    diff.push(['最低单价 · SEED', minimumListing(before[0]), minimumListing(values[0])])
+  if (s.totals?.fixedSupply && x.getter==='questTerms') {
+    const scale=s.world.questScale[0]
+    diff.push(['实际奖励 · SEED',reward(before[1],scale),reward(values[1],scale)])
+  } else if(x.getter==='questTerms') {
     const range=([,base])=>[base,base+.99].map(n=>Number((n*s.world.questScale[0]/10000).toFixed(6))).join('–')
     diff.push(['含倍率奖励范围 · SEED',range(before),range(values)])
+  }
+  if (s.totals?.fixedSupply && x.id==='questScale') {
+    for (const q of quests) {
+      const base = s.world[q.id][1]
+      const previous = reward(base,before[0]), updated = reward(base,values[0])
+      if (previous!==updated) diff.push([q.title+' · SEED',previous,updated])
+    }
   }
   if(x.getter==='disposalRule') {
     s.plan.breeds.forEach((b,i)=>{
@@ -327,7 +353,7 @@ export function entries(scope) {
     let text=format(s,x,next)
     if(active&&!same(active,next)) text='今日 '+format(s,x,active)+' → 次日 '+text
     if(x.getter==='animalCare') text=['饥饿','停产','濒死','饿死'].map((k,i)=>k+' '+elapsedText(next[i],s.speed)).join(' · ')+' · 每栏 '+next[4]+' 餐'
-    return {x,text,allowed:canEdit(scope,x)}
+    return {x:forRound(s,x),text,allowed:canEdit(scope,x)}
   }))
 }
 export function worldPage(scope) {
@@ -371,7 +397,7 @@ function heading(s,x) {
 export function worldEdit(scope,payload) {
   const {s,field,sel,label,show,editor,notice,formOp,esc,value}=scope
   const [id,key]=payload.split('|')
-  const x=byId.get(id)
+  const x=forRound(s,byId.get(id))
   validate(x&&s.world[id],'本轮不支持此参数')
   const before=s.world[id]
   const allowed=canEdit(scope,x)

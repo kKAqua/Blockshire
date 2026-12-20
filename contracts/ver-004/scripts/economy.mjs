@@ -142,8 +142,13 @@ requireIncludes(ranch, 'if(expectedFee!=disposalFee(animal))revertInvalidAnimal(
 requireIncludes(ranch, 'safeTransferFrom(msg.sender,home.shop(),amount)')
 requireIncludes(home, 'IProceeds(store).pool()')
 assert.equal(ranch.match(/_exit\(slot,position,true(?:,|\))/g)?.length, 1)
-for (const row of [plots, wear, pens]) requireIncludes(balance, '[' + row + ']')
-requireIncludes(assets, '_mint(pool,' + initial + 'ether)')
+const pack = (row, bytes) => '0x' + [...row].reverse().map(n => n.toString(16).padStart(2 * bytes, '0')).join('')
+requireIncludes(balance, pack([...plots, ...pens], 2))
+requireIncludes(balance, pack([...wear, 1, 1, 1], 1))
+requireIncludes(assets, 'FIXED_SUPPLY=' + initial + 'ether')
+requireIncludes(assets, '_mint(address(this),FIXED_SUPPLY)')
+assert.equal(assets.split('contractSeedFactory')[0].split('_mint(').length, 2)
+requireIncludes(assets, '_transfer(address(this),pool,balanceOf(address(this)))')
 requireIncludes(assets, 'STARTER_GRANT=' + grant + 'ether')
 requireIncludes(solidity('FarmRules'), 'REFILL_BLOCKS=' + well)
 requireIncludes(solidity('FarmRules'), 'TROUGH_CAPACITY=24*43200')
@@ -249,7 +254,7 @@ assert.ok(Math.max(...waterNeeds) * 4 >= 3 * trough)
 assert.ok(Math.max(...extraHarvestCost) <= 0.00181 && Math.max(...extraDisposalCost) <= 0.09)
 const precise = value => Number(value.toFixed(5))
 
-// Check the NPC path as well as the store spread. A ticket can add at most 0.99 SEED.
+// Check the NPC path as well as the store spread. Task payouts are whole SEED.
 // Crafting may use either recipe, so compare to the cheaper alternative.
 const deliverables = new Map()
 for (const [base, table] of [[4000, cropPrices], [6000, productPrices]]) {
@@ -267,12 +272,12 @@ const jobs = [...board.matchAll(/if\(item==([467]00\d)\)return\((\d+),(\d+)\)/g)
 assert.equal(jobs.length, 8)
 requireIncludes(board, 'if(item==0)return(3,12)')
 requireIncludes(board, '[0,0,0,0,4000,4000,4000,6000,6000,7001,7001,7000,4001,4002,6001,4004][ticket]')
-requireIncludes(board, 't.reward=uint256(base)*1ether')
-requireIncludes(board, 't.reward=t.reward*questScale/10000')
+requireIncludes(board, 'uint256whole=uint256(base)*questScale/10000')
+requireIncludes(board, 't.reward=(whole==0?1:whole)*1ether')
 for (const [, id, units, base] of jobs) {
   const value = deliverables.get(Number(id)) * Number(units)
   const reward = Number(base)
-  assert.ok(reward > value && reward + 0.99 < 2 * value, 'Task imbalance ' + id)
+  assert.ok(reward > value && reward < 2 * value, 'Task imbalance ' + id)
 }
 const totalBudget = limits[5].dailyCategoryBudget + limits[7].dailyCategoryBudget
 const beforeChicken = grant - plots[0] - pens[0] - 2 * crops[0].seedCost
@@ -679,9 +684,9 @@ ${table(['动物', '每只日耗', '满栏日耗', '满槽续航（分:秒）', 
 
 按四季等长、成熟日均匀分布估算。雨占 20%，产量乘 1.2。平原、海岸夏季雷暴占 10%，死亡率 5%，存活产量乘 0.7。平原冬季雪占 25%，死亡率 8%，存活产量乘 0.6。高地全年雪占 30%，适生系数为 8 的品种产量乘 1.2，其余死亡率 3%，存活产量乘 0.75。天气死亡时本轮产量为零。恢复同等畜牧产能需清理原槽并补购动物。合约对非整数产量按余数概率进位。受损或饥饿乘 0.75，不计入正常经营表。
 
-- 官方回购池初始化 ${initial}。种子、动物、开拓、自动喂食槽解锁、工具、动物清理和购买官方挂牌商品的款项回流池中。作物每个 UTC 日全服限 ${limits[5].dailyCategoryBudget}，每种同时限 ${limits[5].units} 件和 ${limits[5].budget}。畜产全服限 ${limits[7].dailyCategoryBudget}，每种同时限 ${limits[7].units} 件和 ${limits[7].budget}。日额度于 UTC 零点重置，池余额不会自动恢复。无回流且每天付满时，初始池能支付 ${initial / totalBudget} 个整日的最高额度。
+- 全轮固定发行并一次划入回购池的 SEED 共 ${initial}。种子、动物、开拓、自动喂食槽解锁、工具、动物清理和购买官方挂牌商品的款项回流池中。作物每个 UTC 日全服限 ${limits[5].dailyCategoryBudget}，每种同时限 ${limits[5].units} 件和 ${limits[5].budget}。畜产全服限 ${limits[7].dailyCategoryBudget}，每种同时限 ${limits[7].units} 件和 ${limits[7].budget}。日额度于 UTC 零点重置，池余额不会自动恢复。仅按回购日上限计算，扣除任何激活与任务支出前的理论覆盖期为 ${initial / totalBudget} 个整日。13 个钱包各领取 1000 后剩 147000，仅可覆盖 1 个满额回购日并余 67000，实际还要扣除任务承诺。
 - 13 人都按上述开局推进到第 3 块地，同日需卖 ${13 * n * wheatSold} 份麦和 ${13 * (n - 1)} 枚蛋，低于单品及品类上限。若 13 人全开 9 块地、晴天首浇后全天无间断单种小麦，约有 ${fullDayWheat} 份产量，当日官方最多接收 ${wheatCap} 份，约占 ${fmt(wheatCap * 100 / fullDayWheat)}%。满级农场需要分散品种、留粮养殖或进行玩家交易。表中按回购价估值的利润只在成交时兑现。
-- 8 类交付任务逐一核对材料成本，包括两条合成路线。奖励计入最高 0.99 浮动后仍低于从官方买齐原料的最低成本，且高于按回购价直接出售自产材料。任务奖励单独铸造，默认每个 UTC 日限每人 100、全服 5000，不能替代回购池。
+- 8 类交付任务逐一核对材料成本，包括两条合成路线。默认整枚奖励低于从官方买齐原料的最低成本，且高于按回购价直接出售自产材料。接单时由回购池预留任务奖励，按 UTC 日计算的默认及最高额度为每人 100、全服 5000。激活与回购只能使用扣除未过期任务预留后的余额。未接任务和过期任务不占用资金。
 
 ## 复算
 

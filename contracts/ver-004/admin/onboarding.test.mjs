@@ -32,6 +32,27 @@ test('a verified inactive wallet chooses one mock faucet, exact Genesis approval
   assert.throws(()=>startOperation({...approve,price:1000000001n},a))
   assert.deepEqual(onboardingView(state({...s,paused:true},false),[]).ops,[])
 })
+test('fixed SEED reserve is checked before activation, approval and wallet handoff',async()=>{
+  const unit=10n**18n
+  let cash=1000n*unit
+  const blocks=[]
+  const c={...gate,MockUSDC:mock(1000000n,1000000n),
+    Seed:{FIXED_SUPPLY:()=>160000n*unit,availableReserve:block=>{blocks.push(block);return cash}}}
+  const view=async()=>onboardingView(state(await readOnboarding(c,a,'player',at,false),false),[])
+  const ready=await view()
+  assert.deepEqual(blocks,[at])
+  assert.deepEqual(ready.ops.map(op=>op.action),['activate','authorize'])
+  await prepareStart(ready.ops[1],c,a,'player')
+  cash-=1n
+  for(const entry of ready.ops) await assert.rejects(prepareStart(entry,c,a,'player'),/reserve cannot cover/)
+  const held=await view()
+  assert.match(held.html,/Activation is on hold/)
+  assert.deepEqual(held.ops,[])
+  for(const grant of [0n,unit+1n,1001n*unit]) {
+    c.FarmBalance={starterGrant:()=>grant}
+    await assert.rejects(view(),/Invalid SEED/)
+  }
+})
 function inventory() {
   return {
     Genesis:{

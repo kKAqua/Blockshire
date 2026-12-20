@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {encodeTuning,decodeTuning,worldRules,worldFor,worldPage,worldEdit,worldChange,readWorld} from './world.mjs'
-import {applyDemo, design, draftPreview, metadata, farmStats, farmRule, farmChange, itemChange, validatePlan, units} from './model.mjs'
+import {applyDemo, design, draftPreview, metadata, farmStats, farmRule, farmChange, itemChange, validatePlan, units, gameSeed, seed, checkQuestBudgets, reserveTransfer} from './model.mjs'
 import {productPrices,toolPrices} from '../scripts/economy-data.mjs'
 import {mechanics} from './presets.mjs'
 
@@ -19,7 +19,8 @@ const context=s=>{
 function alternatives(x,before) {
   const v=[...before]
   if(x.id==='petTuning'){v[0]--;v[1]++;v[12]=400;v[16]=3;return v}
-  if(x.getter==='troughRule') v[0]+=10000
+  if(x.id==='starterGrant') v[0]--
+  else if(x.getter==='troughRule') v[0]+=10000
   else v[0]++
   return v
 }
@@ -44,6 +45,53 @@ test('all visible world and asset controls produce a replay-protected transactio
   assert.equal(s.speed,11)
   assert.match(worldPage(ctx),/次日生效/)
   assert.doesNotMatch(page,/undefined|NaN/)
+})
+test('reserve transfers preserve fixed supply and cannot use a caller-supplied recipient',()=>{
+  const s=fixture(), t=s.totals, a={Seed:'0x'+'12'.repeat(20),BuybackTreasury:'0x'+'24'.repeat(20)}
+  assert.equal(t.fixedSupply,seed(160000))
+  assert.equal(t.seed,t.fixedSupply)
+  assert.equal(BigInt(t.availableReserve)+BigInt(t.reservedRewards), BigInt(t.reserve))
+  for (const v of ['0','396','1.5','1.0','-1','1e3',''])
+    assert.throws(()=>reserveTransfer(s,a,v))
+  const args=reserveTransfer(s,a,395)
+  assert.deepEqual(args,[a.Seed,a.BuybackTreasury,seed(395)])
+  applyDemo(s,{method:'withdraw',token:'Seed',target:'Treasury',args})
+  assert.equal(t.treasury,'0')
+  assert.equal(t.reserve,seed(140395))
+  assert.equal(t.availableReserve,seed(140359))
+  assert.equal(t.seed,t.fixedSupply)
+})
+test('game payments and quest budgets use whole SEED while balances retain full precision',()=>{
+  const s=fixture()
+  for (const v of ['-1','.1','1.0','1.000000000000000001','1e2',''])
+    assert.throws(()=>gameSeed(s,v))
+  assert.equal(gameSeed(s,'100'),'100'+'0'.repeat(18))
+  assert.equal(gameSeed(s,'0'),'0')
+  assert.doesNotThrow(()=>checkQuestBudgets(s,seed(5000),seed(100)))
+  assert.doesNotThrow(()=>checkQuestBudgets(s,0,0))
+  for(const [g,w] of [['5001',100],['0.5',0],[0,'0.01'],[5000,101]])
+    assert.throws(()=>checkQuestBudgets(s,seed(g),seed(w)))
+  delete s.totals.fixedSupply
+  assert.equal(units(gameSeed(s,'100.000000000000000001')),'100.000000000000000001')
+  assert.throws(()=>reserveTransfer(s,{},1))
+  assert.doesNotThrow(()=>checkQuestBudgets(s,seed('7500.5'),seed(101)))
+})
+test('reward, starter grant, cleanup and fee changes use the fixed release bounds and integer rounding',()=>{
+  const s=fixture()
+  for(const [k,v] of [['FEE_BPS',[10000]],['starterGrant',[0]],['starterGrant',[1001]],['disposalRule',[500,0,25]]])
+    assert.throws(()=>worldChange(s,k,v))
+  const fee=worldChange(s,'FEE_BPS',[9999])
+  assert.deepEqual(fee.diff.find(row=>row[0]==='最低单价 · SEED'),['最低单价 · SEED',2,10000])
+  const starter=worldChange(s,'starterGrant',[1])
+  assert.equal(starter.args[0],seed(1))
+  const reward=base=>worldChange(s,'questTerms-4000',[1,base]).diff.find(row=>row[0]==='实际奖励 · SEED')
+  applyDemo(s,worldChange(s,'questScale',[5000]))
+  assert.deepEqual(reward(7),['实际奖励 · SEED',12,3])
+  assert.equal(reward(1)[2],1)
+  delete s.totals.fixedSupply
+  assert.doesNotThrow(()=>worldChange(s,'starterGrant',[1400]))
+  assert.doesNotThrow(()=>worldChange(s,'FEE_BPS',[10000]))
+  assert.ok(worldChange(s,'questTerms-4000',[1,7]).diff.some(row=>row[0]==='含倍率奖励范围 · SEED'))
 })
 test('monthly wishes share one rule across all tiers, without changing speed or stock issuance',()=>{
   const s=fixture()

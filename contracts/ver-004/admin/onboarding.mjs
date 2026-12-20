@@ -86,14 +86,31 @@ export async function ownerSupply(c,account,at) {
   return [actors,houses.available,farms.available]
 }
 
+// Recheck the actual backing before asking for even a token approval.
+// Older verified rounds have neither a fixed supply nor this reserve API.
+const shortfall = 'Activation is on hold. The SEED reserve cannot cover the starter grant yet.'
+async function starter(c, at) {
+  const fixed = Boolean(c.Seed?.FIXED_SUPPLY)
+  const [grant, available] = await Promise.all([
+    c.FarmBalance.starterGrant(at),
+    fixed ? c.Seed.availableReserve(at) : null,
+  ])
+  if (fixed) {
+    const unit = 10n ** 18n
+    requireState(typeof grant === 'bigint' && grant > 0n && grant <= 1000n * unit &&
+      grant % unit === 0n && typeof available === 'bigint', 'Invalid SEED reserve or starter grant.')
+  }
+  return {grant, available}
+}
+
 export async function readOnboarding(c, a, account, at, active) {
   if (!active) {
-    const [paused, seats, houses, farms, payments, grant] = await Promise.all([
+    const [paused, seats, houses, farms, payments, {grant, available}] = await Promise.all([
       c.RoundPolicy.paused(1,at), c.Genesis.seatsLeft(at),
       c.AttributeRegistry.genesisAvailability(1,at), c.AttributeRegistry.genesisAvailability(2,at),
-      Promise.all(tokens.map(token => payment(c,a,account,token,at))),c.FarmBalance.starterGrant(at),
+      Promise.all(tokens.map(token => payment(c,a,account,token,at))),starter(c,at),
     ])
-    return {paused, supply:[seats,houses.available,farms.available], grant, payments:payments.map(p=>({...p,grant}))}
+    return {paused, supply:[seats,houses.available,farms.available], grant, available, payments:payments.map(p=>({...p,grant}))}
   }
   const [equipment, draws, adminSupply] = await Promise.all([
     c.Homestead.equipped(account,at), Promise.all(pools.map((_,i) => loadPool(c,a,account,i,at))),
@@ -145,9 +162,10 @@ export async function prepareStart(entry, c, a, account) {
     }
   }
   if (['faucet','authorize','activate'].includes(entry.action)) {
-    const [live, active, grant] = await Promise.all([
-      payment(c,a,account,entry.token,{}), c.Genesis.active(account), c.FarmBalance.starterGrant(), c.RoundPolicy.checkOpen(1),
+    const [live, active, {grant, available}] = await Promise.all([
+      payment(c,a,account,entry.token,{}), c.Genesis.active(account), starter(c,{}), c.RoundPolicy.checkOpen(1),
     ])
+    requireState(available === null || available >= grant, shortfall)
     requireState(!active && grant===entry.grant && live.price === entry.price && live.version === entry.version)
     if (entry.action === 'faucet') requireState(!live.claimed && live.balance < entry.price)
     if (entry.action === 'authorize') requireState(live.balance >= entry.price && live.allowance < entry.price)
@@ -182,6 +200,9 @@ export function onboardingView(s, rows) {
   if (!s.active) {
     const copy = 'Pick one test token. Each step needs a separate wallet confirmation.'
     const award=tokenAmount(j.grant,18)
+    if (j.available != null && j.available < j.grant)
+      return frame('Activate your wallet','On hold',shortfall,
+        '<p class="callout">Available · '+tokenAmount(j.available,18)+' SEED<br>Required · '+award+' SEED</p>','tools')
     const cards = j.payments.map(e => {
       const {token,price,claimed,balance,allowance} = e
       const cost=tokenAmount(price)

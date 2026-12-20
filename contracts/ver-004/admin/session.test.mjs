@@ -77,7 +77,7 @@ test('NPC services, retired IDs, exact daily caps, pauses and all inventory type
   assert.throws(() => board('editNpc', 4, '商人', '', 0, 0, true))
   board('addNpc', '新店', '', 1, 3)
   assert.equal(s.npcs.at(-1).id, 5)
-  const global = seed('2345.000000000000000001', 256)
+  const global = seed(2345, 256)
   s.questBudget.globalSpent = seed(8)
   board('setBudgets', global, '0')
   assert.equal(s.questBudget.globalLimit, global)
@@ -95,9 +95,9 @@ test('NPC services, retired IDs, exact daily caps, pauses and all inventory type
     mint(r)
     assert.equal(r.inventory[r.id], String(before+1n))
     if (r.c < 11) continue
-    r.price.sale = seed('3.75')
+    r.price.sale = seed(4)
     const facts = JSON.stringify(mechanics(s, r).facts)
-    assert.match(facts, /3.75 SEED/)
+    assert.match(facts, /4 SEED/)
     assert.match(facts, /销毁/)
     assert.doesNotMatch(facts, /免费维护/)
     const { doc } = await metadata(s, r, { attributes: [] })
@@ -149,7 +149,9 @@ test('the shared recipe vault handles both NFT and SEED payments without duplica
   assert.deepEqual(wheat.vaults, { CharacterVault: { 4000: '1' } })
   assert.equal(wheat.inventory[4000], '6')
   assert.deepEqual(s.vaultBalances, { CharacterVault: seed(80) })
-  assert.equal(s.totals.reserve, seed(160020))
+  assert.equal(s.totals.reserve, seed(140020))
+  assert.equal(s.totals.availableReserve, seed(139984))
+  assert.equal(s.totals.seed, seed(160000))
 })
 test('shared custody is attributed once and historical vaults keep their own balances', () => {
   const address = n => '0x' + n.toString(16).padStart(40, '0')
@@ -266,9 +268,15 @@ test(
       ...sample(),
       abi: Object.fromEntries(Object.entries(catalog(true)).map(([name, a]) => [name, a.abi])),
     }
-    let who = admin.address
+    let who = admin.address, changedCode = false, changedChain = false, sent = 0
     const wallet = {
-      request: ({ method, params }) => (method === 'eth_accounts' ? [who] : p.send(method, params || [])),
+      request: ({ method, params }) => {
+        if (method === 'eth_accounts') return [who]
+        if (method === 'eth_chainId' && changedChain) return '0x1'
+        if (method === 'eth_getCode' && changedCode) return '0x6000'
+        if (method === 'eth_sendTransaction') sent++
+        return p.send(method, params || [])
+      },
     }
     const extra = structuredClone(m)
     extra.addresses.Other = m.addresses.Seed
@@ -383,6 +391,10 @@ test(
     assert.equal(liveRules.history.filter(e=>['FarmBalance','TalentLogic'].includes(e.contract)).length,6)
     const old = { block: x.state.block, target: 'NpcBoard' }
     assert.equal(x.state.npcCount, 3)
+    assert.equal(x.state.totals.fixedSupply, seed(160000))
+    assert.equal(x.state.totals.seed, x.state.totals.fixedSupply)
+    assert.equal(x.state.totals.reservedRewards, '0')
+    assert.equal(x.state.totals.availableReserve, x.state.totals.reserve)
     assert.equal(x.state.questBudget.globalLimit, seed(5000))
     assert.equal(x.state.questBudget.walletLimit, seed(100))
     await write('NpcBoard', 'addNpc', 'Scout', 'scout', 1, 1)
@@ -393,7 +405,8 @@ test(
     assert.equal(snapshot.npcs.at(-1).name, 'Vendor')
     await write('NpcBoard', 'removeNpc', 4)
     await assert.rejects(x.prepare({ ...old, block: snapshot.block, method: 'removeNpc', args: [4] }), /链上设置/)
-    await write('NpcBoard', 'setBudgets', seed('75.5'), seed(25))
+    await assert.rejects(x.prepare({target:'NpcBoard',method:'setBudgets',args:[seed('75.5'),seed(25)]}))
+    await write('NpcBoard', 'setBudgets', seed(75), seed(25))
     await assert.rejects(x.prepare({ ...old, method: 'setBudgets', args: [0, 0] }), /链上设置/)
     await write('RoundPolicy', 'setPaused', 5, true)
     await assert.rejects(x.prepare({
@@ -401,12 +414,21 @@ test(
     }), /链上设置/)
     const op = { target: 'AttributeRegistry', method: 'setGeneration', args: [2, 2] }
     const tx = await x.prepare(op)
+    const sentBefore = sent
+    changedChain = true
+    await assert.rejects(x.send(op, tx), /网络已变更/)
+    changedChain = false
+    changedCode = true
+    await assert.rejects(x.send(op, tx), /合约代码有变/)
+    changedCode = false
     who = guest.address
     await assert.rejects(x.send(op, tx), /变更/)
     who = admin.address
     await assert.rejects(x.send(op, { ...tx, data: '0x' }), /有变/)
     await assert.rejects(x.prepare({ target: 'Seed', method: 'transfer', args: [who, 100] }), /不支持/)
+    assert.equal(sent, sentBefore)
     await x.send(op, tx)
+    assert.equal(sent, sentBefore + 1)
     await write('AttributeRegistry', 'setDesignCapacity', 2, 2)
     await assert.rejects(x.prepare({ ...op, block: x.state.block }), /链上设置/)
     await write('Homestead', 'registerPropertyWithBonuses', 2, 2, 1, Object.values(zeros()))
@@ -485,7 +507,7 @@ test(
     assert.equal(s.npcCount, 4)
     assert.equal(s.npcs.length, 3)
     assert.equal(s.paused[5], true)
-    assert.equal(s.questBudget.globalLimit, seed('75.5'))
+    assert.equal(s.questBudget.globalLimit, seed(75))
     assert.equal((await x.questBudget(guest.address, s.block)).walletLimit, seed(25))
     for (const name of ['NpcChanged', 'NpcRemoved', 'BudgetsChanged', 'PauseChanged'])
       assert.ok(s.history.some((e) => e.event === name))
@@ -501,7 +523,7 @@ test(
       ['cropCare-0',[2000,4500,8000,5]], ['animalCare-1',[15000,27500,500000,1500000,60]], ['feederPrice',[150]],
       ['disposalRule',[1000,1,20]], ['wellRecovery',[12000]], ['troughRule',[1100000,10]],
       ['actionWear-7006',[3]], ['expansion-false-1',[650,7]], ['expansion-true-0',[400,1]],
-      ['starterGrant',[1400]], ['scoutCooldown',[510]], ['equipLimit',[4]], ['petTuning',[...s.world.petTuning.slice(0,12),370,180,490,6500,3]], ['repairPrice',[125]], ['encounterRate',[2500]], ['weights-1-1',[25,15,0]],
+      ['starterGrant',[750]], ['scoutCooldown',[510]], ['equipLimit',[4]], ['petTuning',[...s.world.petTuning.slice(0,12),370,180,490,6500,3]], ['repairPrice',[125]], ['encounterRate',[2500]], ['weights-1-1',[25,15,0]],
       ['productionRates-2',[8000,200]], ['speed',[7]], ['wishLimits',[2,9]], ['FEE_BPS',[100]], ['questScale',[9000]], ['questTerms-4000',[8,30]],
     ]
     const preview=structuredClone(s)
@@ -783,7 +805,8 @@ test('prices and UTC caps follow the selected plan with independent tool prices'
   const data = sample()
   const { cropPrices,productPrices,toolPrices,limits } = await import('../scripts/economy-data.mjs')
   const s = draftPreview(data)
-  assert.equal(s.totals.reserve,seed(160000))
+  assert.equal(s.totals.fixedSupply,seed(160000))
+  assert.equal(s.totals.reserve,seed(140000))
   for (const r of s.rows.filter(r=>r.c===5 || r.c===7)) {
     const price = (r.c===5 ? cropPrices : productPrices)[Number(r.id)%1000]
     const caps = limits[r.c]

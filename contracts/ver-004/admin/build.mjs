@@ -115,6 +115,7 @@ for (const f of [
   'presets.mjs',
   'spawn.mjs',
   'chain.mjs',
+  'wallet-check.mjs',
   'icons.mjs',
   'image-uri.mjs',
   'directory.mjs',
@@ -127,7 +128,10 @@ for (const f of [
     .replaceAll("from 'ethers'", "from './ethers.min.js'")
     .replaceAll("from '../scripts/", "from './")
     .replaceAll("from '../../../frontend/ver-004/game/scout-rules.mjs'", "from './play/scout-rules.mjs?v=pet5'")
-  write(f.split('/').pop(), text)
+  const entry = f === 'app.mjs' || f === 'player.mjs'
+  const pinned = entry ? bind(bind(text, '__WALLET_CATALOG__', sha256(readFileSync(join(out, 'data.json')))),
+    '__WALLET_ROUND__', hasRound ? sha256(readFileSync(join(out, 'manifest.json'))) : 'unpublished') : text
+  write(f.split('/').pop(), pinned)
 }
 for (const file of ['dist/ethers.min.js', 'LICENSE.md'])
   copyFileSync(

@@ -50,21 +50,22 @@ export function checkFeederRuntime(code) {
 // The clone's 45-byte ERC-1167 runtime must point to this exact target. The
 // logic contains no immutable substitutions, so its runtime is release-pinned.
 // Linux, Foundry v1.7.1, solc 0.8.30. Includes the individual pet metadata renderer.
-const logicHash = '0x38fec1dac5be39a75f496b3a151a3c0ff1feefcaf9add27198b241d184547930'
+const fixedLogicHash = 'FIXED_LOGIC_HASH'
+const legacyLogicHash = '0x38fec1dac5be39a75f496b3a151a3c0ff1feefcaf9add27198b241d184547930'
 export function balanceProxyRuntime(factory) {
   const target = getCreateAddress({from:factory,nonce:1}).slice(2).toLowerCase()
   return '0x363d3d373d3d3d363d73'+target+'5af43d82803e903d91602b57fd5bf3'
 }
-export function checkBalanceBinding(factory,implementation,proxy,logic) {
+export function checkBalanceBinding(factory,implementation,proxy,logic,fixed=true) {
   check(getCreateAddress({from:factory,nonce:1})===implementation,'Wrong FarmBalance implementation origin')
   check(proxy.toLowerCase()===balanceProxyRuntime(factory),'Wrong FarmBalance proxy')
   checkFeederRuntime(logic)
-  check(keccak256(logic)===logicHash,'Wrong FarmBalance implementation code')
+  check(keccak256(logic)===(fixed ? fixedLogicHash : legacyLogicHash),'Wrong FarmBalance implementation code')
 }
-async function verifyBalanceBinding(provider,a,proxy) {
+async function verifyBalanceBinding(provider,a,proxy,fixed) {
   const factory = new Contract(a.BalanceFactory,['function implementation() view returns(address)'],provider)
   const implementation = await factory.implementation()
-  checkBalanceBinding(a.BalanceFactory,implementation,proxy,await provider.getCode(implementation))
+  checkBalanceBinding(a.BalanceFactory,implementation,proxy,await provider.getCode(implementation),fixed)
   const logic = new Contract(implementation,['function home() view returns(address)'],provider)
   check(await logic.home()===implementation,'FarmBalance implementation must be locked')
 }
@@ -394,7 +395,7 @@ function oldLinks() {
   return old
 }
 
-async function codeHashes(provider, addresses, legacy = false, prior = false, tag) {
+async function codeHashes(provider, addresses, legacy = false, prior = false, tag, fixed) {
   const result = {}
   const keys = Object.keys(files).filter(k=>addresses.RoundPolicy || !['RoundFactory','WorkshopFactory','RoundPolicy','NpcBoard'].includes(k))
     .filter(k=>addresses.BalanceFactory || k!=='BalanceFactory')
@@ -413,7 +414,7 @@ async function codeHashes(provider, addresses, legacy = false, prior = false, ta
     const code = fetched.get(key)
     check(code !== '0x', 'No deployed code for ' + name)
     if(tag===releaseTag && name==='OfficialStore') checkStoreRuntime(code)
-    if(tag===releaseTag && name==='FarmBalance') await verifyBalanceBinding(provider,addresses,code)
+    if(tag===releaseTag && name==='FarmBalance') await verifyBalanceBinding(provider,addresses,code,fixed)
     result[name] = keccak256(code)
   }
   return result
@@ -432,7 +433,8 @@ export async function verifyLive(provider, profile, m, abis) {
   check(!!managed===!!a.MintController,'Missing or unexpected economy')
   if (managed) checkRoleLayout(a, abis)
   // Check a shared endpoint before calling it through either ABI.
-  const hashes = await codeHashes(provider, a, legacy, prior, m.tag)
+  const fixed=abis.Seed.some(e=>e.type==='function' && e.name==='FIXED_SUPPLY')
+  const hashes = await codeHashes(provider, a, legacy, prior, m.tag, fixed)
   for (const [name, digest] of Object.entries(hashes)) {
     check(digest === m.codeHashes[name], 'Runtime code changed at ' + name)
   }
@@ -488,6 +490,15 @@ export async function verifyLive(provider, profile, m, abis) {
   }
   if(managed){
     const reg=contract('AttributeRegistry'), controller=contract('MintController'), store=contract('OfficialStore')
+    if(fixed){
+      const seed=contract('Seed'), at={blockTag:await provider.getBlockNumber()}
+      const [cap,total,pool,cash,held,free] = await Promise.all([
+        seed.FIXED_SUPPLY(at),seed.totalSupply(at),seed.reservePool(at),seed.balanceOf(a.BuybackTreasury,at),
+        contract('NpcBoard').reservedRewards(at),seed.availableReserve(at)
+      ])
+      check(cap===160_000n * 10n ** 18n && total===cap && pool===a.BuybackTreasury &&
+        held+free===cash,'Inconsistent fixed supply or unbacked SEED commitments')
+    }
     if (m.tag===releaseTag) {
       const {registered}=await reg.edition(9,1)
       check(registered===7n && (await contract('Items').traits(7006)).category===15n,
@@ -593,8 +604,10 @@ export async function verifyEffect(action, receipt, m, clients) {
       break
     case 'configureRound':
       event(game,'RoundConfigured',[a.RoundPolicy,a.NpcBoard])
-      if (clients.seed?.interface.hasFunction('fundBuybacks'))
-        event(clients.seed,'Transfer',[ZeroAddress,a.BuybackTreasury,160_000n * 10n ** 18n])
+      if (clients.seed?.interface.hasFunction('fundBuybacks')) {
+        const from = clients.seed.interface.hasFunction('FIXED_SUPPLY') ? a.Seed : ZeroAddress
+        event(clients.seed,'Transfer',[from,a.BuybackTreasury,160_000n * 10n ** 18n])
+      }
       check(await game.policy()===a.RoundPolicy && await game.npcBoard()===a.NpcBoard,'Wrong round binding')
       break
     case 'fund':
@@ -727,7 +740,7 @@ export async function restorePrefix(provider, artifacts, meta, prior, notify=()=
   if(game) check(await game.source()===a.RoundRandomness,'Wrong game wiring')
   if(home) {
     check(await home.admission()===a.Genesis,'Wrong home wiring')
-    if(m.tag===releaseTag) await verifyBalanceBinding(provider,a,await provider.getCode(a.FarmBalance))
+    if(m.tag===releaseTag) await verifyBalanceBinding(provider,a,await provider.getCode(a.FarmBalance),artifacts.Seed.abi.some(e=>e.name==='FIXED_SUPPLY'))
     check(await new Contract(a.FarmBalance,artifacts.FarmBalance.abi,provider).home()===a.Homestead,
       'Wrong farm balance binding')
   }
