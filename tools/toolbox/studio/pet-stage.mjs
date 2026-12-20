@@ -1,7 +1,8 @@
 import {paletteFor,colorName,designKey,effective,tinted,sparkle,previewRules,previewKey} from '../../ver-004/play/pet-profile.mjs?v=tv1'
 import {icon} from './icons.mjs'
 import {createBackground} from './background.mjs'
-import {drawPose,decodeMotion,cadence,flying,altitude,flightStep} from '../pet-motion.mjs?v=flight1'
+import {cadence,flying,generatedFlight,frameAt,flightAtlas,restOrigin,viewport} from '../pet-flight.mjs?v=5'
+import {drawPose,decodeMotion} from '../pet-motion.mjs?v=flight1'
 
 const $=id=>document.getElementById(id)
 const directions=['front','left','back','right']
@@ -14,7 +15,7 @@ export function petStage({editColor,choose,library,designs,get}){
   const base={background:'#3c5776'}
   const thumbs=[]
   let live,revision,previous=null,epoch=0,atlas,t=0,paused=false,compare=false
-  let face=Math.max(0,directions.indexOf(query.get('view'))),action=query.get('motion')==='walk'?'walk':'idle'
+  let face=Math.max(0,directions.indexOf(query.get('view')==='side'?'right':query.get('view'))),action=['walk','fly'].includes(query.get('motion'))?'walk':'idle'
   const frame=()=>Math.floor(t/cadence(live?.id,action))%8
   for(const node of [actor,partner,$('miniArt')])node.width=node.height=64
   // Preview filters never alter the source atlas, composition or exported NFT.
@@ -75,43 +76,63 @@ export function petStage({editColor,choose,library,designs,get}){
     token.value=live.key
   }
   function clear(canvas){canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height)}
+  const keyOf=idx=>idx===1||idx===3?'side':directions[idx]
+  let generated=new Set(),savedFlight=new Set()
   function render(canvas,data,idx){
+    const id=live?.id,dir=keyOf(idx),saved=canvas===partner
+    const native=(saved?savedFlight:generated).has(dir)&&(lift>0||canvas===actor||saved)
+    const size=native?viewport:64
+    if(canvas.width!==size)canvas.width=canvas.height=size
+    canvas.classList.toggle('wideFlight',native)
     clear(canvas)
     if(!data)return
-    const ctx=canvas.getContext('2d'),dir=directions[idx]
+    const ctx=canvas.getContext('2d')
     ctx.save()
-    if(dir==='left'){ctx.translate(64,0);ctx.scale(-1,1)}
-    if(canvas!==partner){
-      data=tinted(data,rows[variant.selectedIndex][0])
-      if(shine.checked)ctx.filter='drop-shadow(0 0 2px #ffbe16)'
+    if(idx===1){ctx.translate(size,0);ctx.scale(-1,1)}
+    const color=saved?0:rows[variant.selectedIndex]?.[0]||0
+    if(!saved&&shine.checked)ctx.filter='drop-shadow(0 0 2px #ffbe16)'
+    if(native&&lift>0){
+      const view=flightAtlas(id,dir,frameAt(id,t),lift)
+      ctx.drawImage(tinted(view,color).frame.img,0,0)
+    }else{
+      const strip=tinted(data,color)
+      if(native){
+        const [x,y]=restOrigin(id,dir)
+        drawPose(ctx,strip,dir,'idle',frame(),x,y,64)
+      }else drawPose(ctx,strip,dir,action,frame(),0,0,64)
     }
-    const landing=flying(live?.id)&&action==='idle'&&lift>.25
-    drawPose(ctx,data,dir==='left'||dir==='right'?'side':dir,landing?'walk':action,landing?Math.round(3+(1-lift)*4):frame(),0,0,64)
     ctx.restore()
   }
   const shadow=document.createElement('div')
-  shadow.style.cssText='pointer-events:none;position:absolute;background:#13112752;border-radius:50%;height:3%;width:31%;left:34.5%;bottom:22%;display:none'
+  shadow.className='flightShadow'
   actor.before(shadow)
   let lift=0,lastTime=0
   function draw(){
     const dt=Math.min(100,Math.max(0,t-lastTime))
     lastTime=t
-    lift=!flying(live?.id)?0:paused?Number(action==='walk'):flightStep(lift,action==='walk',dt/1000)
-    const h=altitude(lift)
-    for(const el of [actor,partner,...thumbs]){
-      el.style.translate=h?'0 -'+(h*(14+1.8*Math.cos(frame()*Math.PI/4)))+'%':''
-    }
-    shadow.style.display=h?'block':'none'
+    const moving=action==='walk'
+    if(!flying(live?.id))lift=0
+    else if(!paused)lift=Math.min(1,Math.max(0,lift+dt/(moving?540:-590)))
+    const h=lift*lift*(3-2*lift)
+    // Ease back from the portrait scale before the wings spread.
+    const u=Math.min(1,lift/.4)
+    world.style.setProperty('--wing-zoom',String(1+.55*(1-u*u*(3-2*u))))
+    actor.dataset.lift=String(h)
+    shadow.hidden=!lift||compare
     shadow.style.opacity=String(.8*h)
     shadow.style.transform='scaleX('+(1-.24*h)+')'
-    actor.dataset.lift=String(h)
-
     render(actor,atlas,face)
-    if(shine.checked)sparkle(actor.getContext('2d'),t/1000,32,32,64)
     if(compare)render(partner,previous,face)
     thumbs.forEach((n,i)=>render(n,atlas,i))
-    const s=title(directions[face])+(paused?' · '+(frame()+1)+' / 8':'')
-    if($('frameName').textContent!==s)$('frameName').textContent=s
+    for(const el of [actor,partner,...thumbs]){
+      el.style.translate=h&&el.width===64?'0 -'+(h*14)+'%':''
+    }
+    if(shine.checked&&atlas){
+      const wide=actor.width===viewport
+      sparkle(actor.getContext('2d'),t/1000,wide?80:32,wide?98-28*h:32,wide?78:64)
+    }
+    const label=title(directions[face])+(paused?' · '+(frame()+1)+' / 8':'')
+    if($('frameName').textContent!==label)$('frameName').textContent=label
   }
   function turn(i){
     face=(i+4)%4
@@ -161,7 +182,11 @@ export function petStage({editColor,choose,library,designs,get}){
       $('play').onclick=()=>pause(!paused)
       $('previousPose').onclick=()=>step(-cadence(live?.id,action)/110)
       $('nextPose').onclick=()=>step(cadence(live?.id,action)/110)
-      for(const k of ['idle','walk'])$(k).onclick=()=>{action=k;reset();pause(false);sync()}
+      for(const k of ['idle','walk'])$(k).onclick=()=>{
+        action=k
+        if(!flying(live.id))reset()
+        pause(false)
+      }
       addEventListener('keydown',e=>{
         if(e.ctrlKey||e.metaKey||e.altKey||document.querySelector('dialog[open]')||
             e.target.closest('input,select,textarea,[contenteditable],#hCanvas'))return
@@ -172,7 +197,11 @@ export function petStage({editColor,choose,library,designs,get}){
         }
       })
     },
-    update(data,time){atlas=data;t=time;draw()},
+    update(data,time,faces){
+      generated=faces
+      if(data&&!atlas&&paused)lift=Number(flying(live?.id)&&action==='walk')
+      atlas=data;t=time;draw()
+    },
     playback(value){paused=value;sync()},
     color(hex){backdrop.set(base,hex.toLowerCase())},
     status(label){$('badge').textContent=label;$('badge').classList.toggle('final',label==='Saved')},
@@ -182,7 +211,7 @@ export function petStage({editColor,choose,library,designs,get}){
       c.drawImage(canvas,0,0,64,64)
     },
     select(item){
-      live=item;odds();lift=0;lastTime=0
+      live=item;odds()
       $('walk').lastChild.textContent=flying(item.id)?'Fly':'Walk'
       selection()
       const name=item.name
@@ -190,6 +219,10 @@ export function petStage({editColor,choose,library,designs,get}){
       $('speciesName').parentNode.title='M'+String(live.id).padStart(3,'0')+' · '+name
       const k=item.key+'@'+item.revision
       if(revision===k)return
+      world.classList.toggle('winged',flying(item.id))
+      lift=0;lastTime=0
+      generated=new Set()
+      savedFlight=new Set(['front','side','back'].filter(dir=>generatedFlight(item.id,item.assets,dir)))
       revision=k
       const n=++epoch
       atlas=previous=null
