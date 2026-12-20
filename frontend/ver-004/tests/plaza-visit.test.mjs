@@ -11,7 +11,7 @@ test('plaza walk graph goes around the fountain to the market, smithy, bin, stal
   const nav=runInNewContext(js.slice(start,js.indexOf('})();',start)+5)+';streets')
   assert.equal(nav.can(1156,680),false)
   assert.equal(nav.can(1156,890),true)
-  for(const [x,y] of [[212,512],[487,1043],[1790,886],[2094,410],[1635,826],[1982,507],[984,350],[1188,350],[1684,1294],[1492,359],[2190,484],[1156,402]]){
+  for(const [x,y] of [[20,540],[212,512],[356,638],[487,1043],[1810,960],[2058,530],[1655,891],[1928,654],[943,350],[1147,350],[1684,1294],[1412,359],[2190,484],[1156,402]]){
     const path=nav.route(1156,872,x,y)
     assert.ok(path.length,'missing route '+x+' '+y)
     assert.ok(Math.hypot(path.at(-1)[0]-x,path.at(-1)[1]-y)<24)
@@ -35,8 +35,8 @@ test('guest retains own avatar with the owner’s buildings, crops and paid rout
   assert.equal(snapshot.session,undefined)
 })
 
-test('visit rejects actions, links to commerce and forged room and plaza messages',t=>{
-  const events=[],handlers={},no=()=>{}
+function mockFrames(t){
+  const handlers={},no=()=>{}
   const win={document:{createElement:()=>({style:{},contentWindow:{focus:no,postMessage:no},addEventListener:no,setAttribute:no,remove:no})},
     addEventListener:(type,fn)=>{handlers[type]=fn},removeEventListener:no}
   for(const [k,v] of Object.entries(win)){
@@ -45,12 +45,38 @@ test('visit rejects actions, links to commerce and forged room and plaza message
     t.after(()=>{if(prior)globalThis[k]=prior;else delete globalThis[k]})
   }
   let frame
+  const container={style:{zIndex:'2'},replaceChildren:f=>{frame=f}}
+  const send=data=>handlers.message({source:frame.contentWindow,origin:'null',data:{...data,channel:'blockshire:world:3'}})
+  return {container,send}
+}
+
+test('the bulletin hides the plaza HUD only while the board is open',t=>{
+  const {container,send}=mockFrames(t)
+  const scenes=[{id:'market',kind:'market'},{id:'farm-0-0',kind:'farm'}]
+  const world=mountWorld(container,{project:{scenes},cast:[{}],hero:0,region:0,house:0,startPlaza:true},()=>{})
+  const board=visible=>send({type:'bulletin',visible})
+  send({type:'ready'})
+  board(true)
+  assert.ok(Number(container.style.zIndex)>2)
+  board(false)
+  assert.equal(container.style.zIndex,'2')
+  board(true)
+  world.travel('farm')
+  assert.equal(container.style.zIndex,'2')
+  send({type:'ready'})
+  board(true)
+  assert.equal(container.style.zIndex,'2')
+  world.destroy()
+})
+
+test('visit rejects actions, links to commerce and forged room and plaza messages',t=>{
+  const {container,send}=mockFrames(t)
+  const events=[]
   const links=[{id:'home',trigger:'native',to:'room'},{id:'outside',trigger:'native',to:'market'}]
   const scenes=[{id:'farm-0-0',kind:'farm',links},{id:'room-0-0',kind:'room'},{id:'market',kind:'market'}]
-  const world=mountWorld({replaceChildren:f=>{frame=f}},
+  const world=mountWorld(container,
     {project:{scenes},cast:[{}],hero:0,region:0,house:0,visiting:true},
     (kind,d)=>events.push([kind,d.kind]))
-  const send=data=>handlers.message({source:frame.contentWindow,origin:'null',data:{...data,channel:'blockshire:world:3'}})
   send({type:'ready'})
   for(const action of ['well','market','bag','camp','tasks','profile','plot','pen','npc'])send({type:'action',action,detail:{plot:0,pen:0,npcId:1}})
   send({type:'plaza',cmd:'wish'})

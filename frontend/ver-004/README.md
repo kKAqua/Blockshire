@@ -14,7 +14,7 @@
 
 [直接进入 Editor 广场](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1) · [玩家练习版](https://kkaqua.github.io/Blockshire/ver-004/play/?plaza=1) · [合约与结算](../../contracts/ver-004/README.md) · [多人连接](../../tools/plaza-relay/README.md)
 
-- 农场下方的小路通向市场。广场沿用原建筑和角色比例，四周扩展到 2312 × 1325。点击许愿池或中央芽苗雕塑打开 **Wishing Pool**。靠近水池也可按 **E**。
+- 农场下方的小路通向市场。广场背景扩展至 4040 × 2720，四面都有林地。镜头跟随角色身体中心。点击许愿池或中央芽苗雕塑打开 **Wishing Pool**。靠近水池也可按 **E**。
 - **Statue** 可以切换雕塑或导入透明 PNG。选择保存在当前浏览器里。要更换全服默认雕塑，点 **Export selected statue**，复核后用导出的同名文件替换 [plaza-statue.json](game/plaza-statue.json) 并发布。该文件只含选中的设计。水池、碰撞范围、库存和概率都不变。
 - 同一浏览器打开两个标签页可测试本地同屏。跨设备练习的参与者都要点 **Join online**，了解公开连接说明后加入。用输入框发送文字，或在场景按回车开始输入。气泡只显示在当前广场，离开后不保留。
 - 点击自己或其他玩家，或在人数列表中选人。**Still / Idle / Walk** 和方向按钮切换人物展示。下方可查看已装备的房屋、农场与宠物。Editor 右上角 **Practice → Equip preview pets** 可演示宠物。
@@ -30,11 +30,14 @@
 
 ### 集市与工坊
 
-- [北侧长椅](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=benches)在最北侧的木栅栏前并排朝南。广场中央和原来两处座位前的路均可通行。
+- [西侧林间路](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=west)从酒馆台阶向西延伸。可以走到树荫下，尚未开放下一场景。酒馆保留空桌，后坡蓝瓦已经补齐。
+- [酒馆公告牌](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=news)可点击或靠近按 **E** 阅读。**Close** 或 **Esc** 返回广场。发版时将 [更新日志](../../CHANGELOG.md) 的玩家可见内容同步到 [英文公告](game/world/notice.js) 的 updates 列表，日期按新加坡时间填写。公告随游戏加载，离线可读。
+- [南边的路](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=south)连接作物摊和[商队营地](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=camp)，不再有栅栏挡路。摊后为库房，篷车旁有两只驮兽。交易入口保持原样。
+- [北侧长椅](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=benches)在同一排双横木栅栏前朝南。栅栏与工坊使用同一套木柱和横木。广场中央和原来两处座位前的路均可通行。
 - [西南集市](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=stalls)只保留原来的红白农作物摊。[玩家市场](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=trade)靠东岸草地，垃圾箱仍在市场左侧的路灯旁。
 - [东北工坊](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=forge)右下角的条纹棚提供工具领取、购买和加工。点棚台或摊主，或靠近柜台按 **E**。点后方木门、屋顶或台阶进入工坊。
 - [工坊室内](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&workshop=1)保留工作台和炉火，无 NPC。点地、拖动摇杆、方向键和 **WASD** 均可移动。点击下方门槛、走到出口或按 **Esc** 回到台阶外。
-- 广场服务人员取自项目提供的工坊图和视频。角色 NFT 只用于玩家与在线访客。渲染使用同目录下的 `smithy.webp` 和 `vendors.png`，更换装备不影响摊主。
+- 广场服务人员取自项目提供的工坊图和视频。角色 NFT 只用于玩家与在线访客。渲染使用同目录下的 `smithy.webp`、`quarter.png` 和 `vendors.png`，更换装备不影响摊主。
 
 ### 金库与费用
 

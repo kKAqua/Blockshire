@@ -12,10 +12,10 @@ import {offlineImporter} from './offline-import.mjs'
 
 // Independently pinned Linux/Foundry v1.11.0 rehearsal. It has no publication directory.
 const {checkDownload,importDeployment}=offlineImporter({
-  buildSha256:'cd7f4c69e683cdb775833246e58e3bb4b06e9a137a0a70c6ab7221dafd609d7b',
-  abiSha256:'9ff0e42835f82a128b0e605409854f871ceb278e16b763c6f6e29da51cad1ece',
-  dashboard:'0x4a22ad0ab2d65a053433bb0ebd0abff9c9efd93470af771a4347d1df8d0c2a7c',
-  original:'0x8abd16a953f5bd9879263f32f28aa21ab9028b3e103478f89aa20815fcdf24a6',
+  buildSha256:'a039475c27e9613622c5a728af0b2c6c57472cb018cf6558e06fcf422a0d39ff',
+  abiSha256:'cf36905c4c9b6577e0eb4cee03ef21d2c009afbb92978dd324e6e2d5be88d1ef',
+  dashboard:'0xf5bc64d90daf83ee277ad3700570dec93aa97b9389ee58e510d54791b2625a34',
+  original:'0x64c331d3871b9d5d8acb0a2cfc6b103dc331cf1979b48579676a202a743323bc',
 })
 
 const hash=i=>'0x'+i.toString(16).padStart(64,'0')
@@ -28,6 +28,15 @@ function sample(genesis=dashboard,atomic=false) {
   const names=Object.keys(bytecode)
   const addresses=Object.fromEntries(names.map((name,i)=>[name,name==='Wrapper'?wrapper:address(i+1)]))
   const codeHashes=Object.fromEntries(names.map((name,i)=>[name,hash(i+1)]))
+  for (const [primary, ...aliases] of [
+    ['Seed','GenesisPlan'], ['Marketplace','RoundPolicy'], ['MintController','TriggerRegistry'],
+    ['CharacterVault','HouseVault','FarmVault','PetVault','ItemVault']
+  ]) {
+    for (const alias of aliases) {
+      addresses[alias]=addresses[primary]
+      codeHashes[alias]=codeHashes[primary]
+    }
+  }
   codeHashes.FarmBalance=keccak256(balanceProxyRuntime(addresses.BalanceFactory))
   let block=1000
   const receipts=publicActions.map(action=>{
@@ -50,6 +59,7 @@ test('candidate accepts both reviewed presets, full receipts and atomic wallet b
     assert.equal(data.preset,preset)
     assert.equal(data.abiText,abiText)
     assert.deepEqual(data.manifest,m)
+    assert.equal(new Set(Object.values(m.addresses)).size,30)
     assert.equal(new Set(m.receipts.map(r=>r.hash)).size,atomic?12:18)
   }
 })
@@ -70,6 +80,8 @@ test('rejects incomplete records, stale releases, mismatched ABI, fields outside
     m=>m.tag='ver-003-rc5',m=>m.tag='ver-003-rc4',m=>m.tag='ver-004-rc1',m=>m.tag='ver-004-rc2',m=>m.tag='ver-004-rc3',m=>m.tag='ver-004-rc5',m=>m.chainId=31337,m=>m.speed=1,m=>m.schema=2,
     m=>m.receipts.pop(),m=>m.receipts[0].sender=address(123),m=>m.receipts[1].block=1,
     m=>m.receipts[5].gas='100',m=>m.receipts[5].sender=deployer,m=>m.receipts[4].hash=m.receipts[0].hash,
+    m=>m.codeHashes.TriggerRegistry=hash(555),m=>m.addresses.ItemVault=address(129),
+    m=>m.addresses.GenesisPlan=address(130),m=>m.addresses.NpcBoard=m.addresses.RoundPolicy,
     m=>m.codeHashes.FarmBalance=hash(10),m=>m.addresses.BalanceFactory=address(128),
     m=>m.codeHashes.Genesis=hash(0),m=>m.addresses.Wrapper=address(77),m=>m.addresses.Seed=m.addresses.Farm,
     m=>m.maxFeeWei='12000000000000000',m=>m.budgetWei='10000000000000001',m=>m.created='now',

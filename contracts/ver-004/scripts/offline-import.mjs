@@ -5,7 +5,7 @@ import {getAddress, keccak256, ZeroAddress} from 'ethers'
 import {publicRound} from '../admin/round-link.mjs'
 import {validatePlan} from '../admin/model.mjs'
 import {kitData} from './browser-kit.mjs'
-import {balanceProxyRuntime, check, fundingPlan, releaseTag, validateGroups, wrapper} from './deploy-core.mjs'
+import {balanceProxyRuntime, check, checkRoleLayout, fundingPlan, releaseTag, validateGroups, wrapper} from './deploy-core.mjs'
 import {directory, json} from './rounds.mjs'
 
 // Bind the expected hashes once. The CLI uses only the published pins, never a manifest or environment override.
@@ -60,6 +60,7 @@ export function offlineImporter(expected,root) {
     check(plan.buildSha256===release.buildSha256 && plan.abiSha256===release.abiSha256 &&
       (preset==='custom' || plan.genesisDigest===release[preset]),'Local build differs from published Ver. 004 RC4 kit')
     check(abi===undefined || Buffer.from(abi).equals(Buffer.from(abiText)),'ABI differs from Ver. 004 RC4 kit')
+    checkRoleLayout(clean.addresses, JSON.parse(abiText))
     // Never copy a caller-supplied object into the publication directory.
     const manifest={...plan,created:m.created,roundId:clean.roundId,addresses:clean.addresses,receipts,
       budgetWei:m.budgetWei,maxFeeWei:clean.maxFeeWei,codeHashes:clean.codeHashes}

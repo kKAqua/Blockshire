@@ -1229,7 +1229,8 @@ test('Ver. 004 RC4 refuses RC1, RC2, RC3 and all Ver. 003 signing and recovery p
 })
 
 test('Ver. 004 RC4 checks inventory burning, live balance, revision guards, pen snapshots and disposal before signing',()=>{
-  const abi=methods=>new Interface(methods).fragments
+  // Use compiler-style tuple[] outputs. Ethers omits the default mutability.
+  const abi=methods=>JSON.parse(new Interface(methods).formatJson()).map(f=>({stateMutability:'nonpayable',...f}))
   const quote='function disposalFee(uint8) view returns (uint256)'
   const clear='function clearDeadAnimalAt(uint8,uint8,uint256)'
   const crop='(uint32,uint16,uint16,uint8,uint8,uint8,uint8)'
@@ -1254,6 +1255,11 @@ test('Ver. 004 RC4 checks inventory burning, live balance, revision guards, pen 
     Homestead:abi(['function balanceRules() view returns(address)','function buyAtPrice(uint256,uint256,uint256)',
       'function equipStarter(address,uint8,uint256)']),
     Habitat:abi(['function petRevision() view returns(uint64)',
+      'function individual(uint256) view returns(uint64,uint64,uint16,bool)',
+      'function petOdds() view returns(uint256)','function petTuning() view returns(uint48)',
+      'function setPetTuning(uint256,uint48,uint64)',
+      'function equipLimit() view returns(uint8)','function setEquipLimit(uint8,uint64)',
+      'function setEquipped(uint256,bool)','function equipped(address) view returns((uint256,uint32,uint64)[])',
       'function spawnRule(uint8) view returns((uint32,uint8,uint16,uint16,uint8,uint8,uint8,uint16,uint8,bool))',
       'function setSpawnRule(uint8,(uint32,uint8,uint16,uint16,uint8,uint8,uint8,uint16,uint8,bool),uint64)',
       'function repairPrice() view returns(uint256)',
@@ -1275,6 +1281,7 @@ test('Ver. 004 RC4 checks inventory burning, live balance, revision guards, pen 
       'function setDurability(uint256,uint32,uint64)','function setMaterialCost(uint256,uint16,uint64)']),
     Farm:abi(['function safeTransferFrom(address,address,uint256,uint256,bytes)']),
     FarmBalance:abi(['function initialize(address,address)',
+      'function setPalette(uint8,uint112,uint168,uint64)','function paletteAt(uint8,uint64) view returns(uint112,uint168)',
       'function onERC1155Received(address,address,uint256,uint256,bytes) returns(bytes4)',
       'function home() view returns (address)','function balanceRevision() view returns(uint64)',
       'function weatherRevision() view returns(uint64)',

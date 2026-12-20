@@ -56,9 +56,7 @@ jobs:
           const code=JSON.parse(fs.readFileSync('out/FarmBalance.sol/FarmBalance.json')).deployedBytecode.object
           assert.equal(keccak256(code),'0x38fec1dac5be39a75f496b3a151a3c0ff1feefcaf9add27198b241d184547930')
           JS
-      - run: node --test admin/*.test.mjs
-        if: ${{ !cancelled() }}
-      - run: node --test scripts/rounds.test.mjs
+      - run: node --test --test-concurrency=3 admin/*.test.mjs scripts/*.test.mjs
         if: ${{ !cancelled() }}
       - run: node --test ../../frontend/ver-004/tests/*.test.mjs
         if: ${{ !cancelled() }}

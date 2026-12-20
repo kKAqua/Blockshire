@@ -1,14 +1,37 @@
-// User-supplied forge cutout. The roof, smith, anvil and counter share a
-// single transform so that the apprentice stays underneath the striped awning.
+// Both workers use separate cutouts so the canopy and counter stay fixed.
 globalThis.paintForge=function(c,atlas){
-  c.drawImage(atlas,1538,-20,639,542)
+  c.drawImage(atlas,1368,-22,798,678)
 }
-globalThis.forgeEmbers=function(c,t,reduced){
+globalThis.forgeEmbers=function(c,t,reduced,sheet){
   if(reduced)t=0
   c.save()
+  c.imageSmoothingEnabled=false
+  function shade(x,y,r,h){
+    c.fillStyle='#3f27395e'
+    c.beginPath();c.ellipse(x,y,r,h,0,0,Math.PI*2);c.fill()
+  }
+  shade(1666,521,28,7)
+  shade(1724,524,11,4)
+  const strike=[15,18,20,23,25,28,30,33,35].findIndex(end=>Math.floor(t*30)%35<end)
+  c.drawImage(sheet,690,0,24,30,1712,497,24,30)
+  c.drawImage(sheet,210+strike*48,112,48,44,1634,441,96,88)
+  c.drawImage(sheet,Math.floor(t*11)%10*84,182,84,80,1889,491,67,64)
+  function gull(x,y,row,ends){
+    shade(x,y-2,17,4)
+    const frame=ends.findIndex(end=>t*1000%ends.at(-1)<end)
+    c.drawImage(sheet,434+32*frame,28*row,32,28,x-24,y-40,48,42)
+  }
+  gull(786,511,0,[2400,2535,2725,2835,2945,3095,3205,3325])
+  gull(835,482,1,[950,2300,2420,2520,2685,2825,2945,3625])
+  const pack=t*1000%3265
+  const tail=pack<1550?0:pack<1795?1:pack<3045?0:2
+  shade(1835,1418,39,9);shade(1886,1390,33,8)
+  c.drawImage(sheet,337+128*tail,268,128,120,1782,1305,174,148)
+  c.restore()
+  c.save()
   c.globalCompositeOperation='lighter'
-  c.translate(1747,329)
-  c.scale(1,.65)
+  c.translate(1630,414)
+  c.scale(1.23,.8)
   const fire=c.createRadialGradient(0,0,3,0,0,54)
   fire.addColorStop(0,'#ff8b2977')
   fire.addColorStop(.65,'#ff532216')
@@ -30,7 +53,7 @@ const vendorLoops=[
 ]
 const vendorEdges=[
   [[396,1094],[407,1092],[411,1079],[418,1083],[422,1073],[427,1083],[431,1077],[436,1090],[444,1083],[447,1093],[451,1091],[461,1079],[475,1094]],
-  [[1774,770],[1787,762],[1803,766],[1810,774],[1820,774],[1830,773],[1843,779]],
+  [[1794,835],[1807,827],[1823,831],[1830,839],[1840,839],[1850,838],[1863,844]],
   [[1745,1280],[1765,1274],[1772,1261],[1785,1259],[1800,1263],[1804,1274]]
 ]
 const vendorTimes=[125,360,120]

@@ -299,12 +299,11 @@ export function check(ok, message) { if (!ok) throw Error(message) }
 
 // A manifest names ABI roles. Only the groups below can share an endpoint.
 // Keep their primary ABI independent of object insertion order (e.g. log scans).
-const recipeRoles = [...vaults, 'ItemVault']
 const sharedRoles = [
-  ['Seed', 'GenesisPlan'],
-  ['Marketplace', 'RoundPolicy'],
-  ['MintController', 'TriggerRegistry'],
-  recipeRoles,
+  {names:['Seed', 'GenesisPlan'], marker:'prepare'},
+  {names:['Marketplace', 'RoundPolicy'], marker:'setSpeed'},
+  {names:['MintController', 'TriggerRegistry'], marker:'passes'},
+  {names:[...vaults, 'ItemVault'], source:'MintController', marker:'passes'},
 ]
 export function physicalRoles(addresses) {
   const owners = new Map()
@@ -317,9 +316,9 @@ export function physicalRoles(addresses) {
   }
   return [...owners.values()].map(names => {
     if (names.length === 1) return names[0]
-    const group = sharedRoles.find(g => g.length === names.length && g.every(n => names.includes(n)))
+    const group = sharedRoles.find(g => g.names.length === names.length && g.names.every(n => names.includes(n)))
     check(group, 'Unexpected shared contract address for ' + names.join(', '))
-    return group[0]
+    return group.names[0]
   })
 }
 
@@ -327,13 +326,12 @@ export function physicalRoles(addresses) {
 // silently substitute a legacy role or a partly consolidated set of vaults.
 export function checkRoleLayout(addresses, abis) {
   const roles = physicalRoles(addresses)
-  const includes = (name, method) => abis[name]?.some(e => e.type === 'function' && e.name === method)
-  const merged = [includes('Seed', 'prepare'), includes('Marketplace', 'setSpeed'),
-    includes('MintController', 'passes'), includes('MintController', 'passes')]
-  for (const [i, [first, ...others]] of sharedRoles.entries()) {
-    if (!addresses[first] || !abis[first]) continue
+  for (const {names:[first, ...others], source=first, marker} of sharedRoles) {
+    if (!abis[source]) continue
+    const merged = abis[source].some(e => e.type === 'function' && e.name === marker)
     for (const other of others) {
-      if (addresses[other]) check((addresses[first].toLowerCase() === addresses[other].toLowerCase()) === !!merged[i],
+      check(addresses[first] && addresses[other] &&
+        (addresses[first].toLowerCase() === addresses[other].toLowerCase()) === merged,
         'Deployment layout mismatch for ' + other)
     }
   }

@@ -2,7 +2,11 @@
 pragma solidity 0.8.30;
 
 import {EconomyFixture} from "./Economy.t.sol";
-import {AssetRegistry} from "../../src/AssetRegistry.sol";
+import {LaunchMarket} from "../../src/Launch.sol";
+import {Marketplace} from "../../src/Marketplace.sol";
+import {RoundPolicy} from "../../src/RoundPolicy.sol";
+import {GenesisPlan} from "../../src/GenesisPlan.sol";
+import {Seed} from "../../src/GenesisAssets.sol";
 import {MintController, RecipeVault} from "../../src/MintController.sol";
 import {TriggerRegistry} from "../../src/TriggerRegistry.sol";
 import {Traits} from "../../src/Traits.sol";
@@ -12,6 +16,50 @@ interface ILegacyTriggerWriter {
 }
 
 contract ConsolidationTest is EconomyFixture {
+    function testMarketAndClockShareOneEndpointButNotTheQuestRole() public {
+        LaunchMarket market = LaunchMarket(vm.deployCode("Launch.sol:LaunchMarket", abi.encode(game, uint8(10))));
+        RoundPolicy policy = market.launchPolicy();
+        address board = address(market.launchBoard());
+        assert(address(policy) == address(market) && board != address(market));
+        assert(market.game() == address(game) && policy.game() == address(game));
+        game.configureRound(address(policy), board);
+        assert(game.npcBoard() == board && game.playTime() == policy.gameTick());
+        vm.startPrank(ALICE);
+        vm.expectRevert(RoundPolicy.Unauthorized.selector);
+        policy.setPaused(3, true);
+        vm.expectRevert(Marketplace.InvalidTerms.selector);
+        market.setFee(125, 0);
+        vm.stopPrank();
+        vm.startPrank(address(market));
+        vm.expectRevert(Seed.NotIssuer.selector);
+        seed.rewardQuest(ALICE, 1 ether);
+        vm.stopPrank();
+        policy.setPaused(3, true);
+        try game.checkOpen(3) { revert(); } catch (bytes memory reason) {
+            assert(keccak256(reason) == keccak256(abi.encodeWithSelector(RoundPolicy.Paused.selector, uint8(3))));
+        }
+        game.checkOpen(4);
+        policy.setSpeed(5, 0);
+        assert(policy.speedRevision() == 1 && market.feeRevision() == 0);
+        market.setFee(125, 0);
+        assert(policy.speed() == 5 && market.FEE_BPS() == 125 && policy.paused(3));
+    }
+
+    function testPlanFinalizationAndTokenTransfersRemainIndependent() public {
+        GenesisPlan plan = seed.plan();
+        assert(address(plan) == address(seed) && plan.game() == seed.issuer());
+        bytes32 digest = plan.digest();
+        assert(plan.finalized() && digest != bytes32(0));
+        vm.startPrank(ALICE);
+        vm.expectRevert(GenesisPlan.Unauthorized.selector);
+        plan.finalize(digest);
+        uint256 balance = seed.balanceOf(ALICE);
+        assert(seed.transfer(BOB, 1 ether));
+        vm.stopPrank();
+        assert(seed.balanceOf(ALICE) == balance - 1 ether);
+        assert(plan.digest() == digest && plan.finalized());
+    }
+
     function testRuleBookSharesControllerAndCannotBypassRevision() public {
         TriggerRegistry book = ctrl.triggers();
         assert(address(book) == address(ctrl) && book.controller() == address(ctrl));
