@@ -26,6 +26,7 @@ globalThis.paintForge=function(c,atlas){
     [998,847],[908,817],[824,737],[804,659],[761,621],[772,573],[798,552]])
   // The upper-storey lift exposes another length of wall over the side window.
   c.drawImage(atlas,286,344,41,76,307,360,62,75)
+  c.drawImage(atlas,379,450,10,8,365,369,10,8)
   c.drawImage(atlas,373,447,65,66,365,374,73,106)
   c.drawImage(atlas,300,424,67,49,300,424,67,49)
   c.drawImage(atlas,487,453,31,48,430,391,86,70)
@@ -33,12 +34,19 @@ globalThis.paintForge=function(c,atlas){
   layer([[365,448],[392,441],[425,478],[441,510],[438,552],[369,545]])
   c.drawImage(atlas,806,494,40,64,806,443,40,90)
   c.drawImage(atlas,840,439,26,68,840,434,26,78)
+  // Keep tower stone behind the stepped tile edge after the roof lift.
+  c.drawImage(atlas,306,384,20,22,328,344,20,22)
+  // Carry the original slate edge up behind the rear stack. This strip
+  // follows the pitch of the intact verge, with the stonework in front.
+  layer([[411,247],[412,180],[478,180],[478,229],[444,247]],58,-112)
   // Raise both roof planes as a unit. Preserve the gable, dormer,
   // forge stack and the maker's shields at their original resolution.
-  layer([[406,268],[412,175],[492,49],[583,42],[764,148],[756,291],[786,349],
-    [853,380],[853,447],[844,497],[805,500],[798,477],[713,517],[696,522],
-    [675,508],[521,450],[437,445],[437,446],[410,446],[383,442],[370,422],[346,415],[341,392],[313,392],[314,375],[384,344],
-    [408,288]],0,-49)
+  layer([[406,268],[412,175],[492,49],[583,42],[764,148],[756,291],[717,303],[712,317],[792,352],
+    [836,375],[839,379],[839,405],[834,409],[833,424],[851,437],[853,447],[844,497],[805,500],[798,477],[713,517],[696,522],
+    [675,508],[521,450],[437,445],[410,446],[378,442],[367,417],[344,418],[333,395],
+    [325,395],[325,357],[342,357],[348,336],[360,318],[370,316],[370,278],[407,278]],0,-49)
+  // The ridge runs behind the original stone collar and hanging banner.
+  layer([[276,205],[403,205],[403,262],[373,264],[370,295],[328,318],[309,312],[278,282]])
   // Rasterise the cladding on a whole-pixel grid before scaling.
   const wall=document.createElement('canvas')
   wall.width=538
