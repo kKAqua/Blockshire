@@ -49,15 +49,26 @@ export async function animalRecord(c,id,at){
   return {id,owner,breed:Number(breed),slot:Number(slot),position:Number(position),born,lastFed,expiresAt,
     stage:Number(stage),ready,nonce,dead:stage===4n,inBag:slot===3n}
 }
+export async function animalListing(c,animal,at){
+  const [price,expiry,bps,nonce]=await c.RoundPolicy.animalSale(animal.id,at)
+  check([price,expiry,bps,nonce].every(unsigned)&&nonce===animal.nonce)
+  const open=price>0n&&expiry>BigInt(at.blockTag)
+  if(open)check(full(price)&&bps>0n&&bps<10000n&&price/unit*(10000n-bps)>=10000n)
+  return {price,expiry,bps,nonce,open}
+}
+async function traits(c,animal,at){
+  if(!c.RoundPolicy.animalCareTraits)return
+  const [hungry,stop,critical,starve,water,food,amount,period]=await c.RoundPolicy.animalCareTraits(animal.id,at)
+  check([hungry,stop,critical,starve,water,food,amount,period].every(unsigned)&&
+    hungry>0n&&hungry<stop&&stop<critical&&critical<starve&&water>0n&&food<=15n&&amount>0n&&period>0n)
+  return {hungry,stop,critical,starve,water,food,amount,period}
+}
 async function sale(ctx,animal,frame){
   const {c}=ctx
-  const [price,expiry,bps,nonce]=await c.RoundPolicy.animalSale(animal.id,frame.at)
-  check([price,expiry,bps,nonce].every(unsigned))
-  const open=price>0n&&expiry>frame.height
-  if(open)check(full(price)&&bps>0n&&bps<10000n&&price/unit*(10000n-bps)>=10000n)
+  const listing=await animalListing(c,animal,frame.at)
   const fee=animal.dead?await c.Wildlife.disposalFee(animal.breed,frame.at):0n
   check(!animal.dead||full(fee))
-  return {...animal,listing:{price,expiry,bps,nonce,open},fee}
+  return {...animal,listing,fee}
 }
 
 // Scan only the requested eight serials, at a single block. No unbounded
@@ -74,7 +85,8 @@ export async function animalPage(ctx,mine,end,focus){
   for(let i=last;i>=first;i-=4n){
     const block=await Promise.all(Array.from({length:Number(i-first>=3n?4n:i-first+1n)},(_,j)=>animalRecord(ctx.c,i-BigInt(j),frame.at)))
     const rows=await Promise.all(block.filter(x=>x&&(!mine||same(x.owner,ctx.account))).map(x=>sale(ctx,x,frame)))
-    animals.push(...rows.filter(x=>mine||x.listing.open))
+    const visible=rows.filter(x=>mine||x.listing.open)
+    animals.push(...await Promise.all(visible.map(async x=>({...x,care:await traits(ctx.c,x,frame.at)}))))
   }
   return {animals,frame,count,first,last}
 }
@@ -110,7 +122,9 @@ export async function planAnimal(ctx,shown,kind,params={}){
   const mine=same(x.owner,account)
   check(kind==='buy'?!mine:mine)
   const current=await sale(ctx,x,frame),offer=current.listing
-  if(shown.listing)check(['price','expiry','bps','nonce','open'].every(k=>shown.listing[k]===offer[k])&&shown.fee===current.fee)
+  if(shown.listing)check(['price','expiry','bps','nonce','open'].every(k=>shown.listing[k]===offer[k]))
+  if(shown.fee!=null)check(shown.fee===current.fee)
+  if(offer.open)check(kind==='buy'||kind==='cancel','Cancel the listing before moving or disposing of this animal.')
   const name=title(ctx,x),steps=[]
   let label,summary
   const settings={...params}

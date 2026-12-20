@@ -19,7 +19,7 @@ import {
   flatten,
   tagNames,
 } from '../scripts/talents.mjs?v=tv1'
-import { basePalette,unpackPalette,automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle, lifespanTrait } from './world.mjs?v=life1'
+import { basePalette,unpackPalette,automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle, lifespanTrait, voucherRoute, legacyAnimalRoute, voucherTraits } from './world.mjs?v=life1'
 import { productPrices, toolPrices, limits, cropWater } from '../scripts/economy-data.mjs?v=v4rc4'
 import { initialSpawnRule, spawnChange, spawnTuple, petTraits } from './spawn.mjs?v=pet5'
 // The same designs are shared across releases. Check the new care inputs and output widths too.
@@ -1041,6 +1041,12 @@ export async function metadata(s, r, doc) {
   }
   if (r.c === 4 || r.c === 5) put('Crop tags', tagNames(s.plan.cropTags[Number(r.id) % 1000]) || 'None')
   const lifetime=s.world['maxLifespan-'+id]?.[0]
+  if (r.c===6) {
+    const i=id-5000, traits=voucherTraits(s.world['animalCare-'+i],p.thirst[i])
+    put('Mint route',lifetime==null?legacyAnimalRoute:voucherRoute)
+    doc.attributes=doc.attributes.filter(a=>!traits.some(([key])=>key===a.trait_type))
+    if (lifetime!=null) for (const [key,value] of traits) put(key,value)
+  }
   if ([4,6].includes(r.c) && lifetime!=null) put(lifespanTrait,lifetime)
   if (r.c < 4) doc = withTalents(doc, current(s, r), r.c === 3)
   const map = (d) => Object.fromEntries(d.attributes.map((x) => [x.trait_type, x.value]))

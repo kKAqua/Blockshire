@@ -48,6 +48,7 @@ jobs:
           if (keccak256(code) !== '0x21c447797941b2999a11337dd6d5fe240475ffb412acf7af2540582d11eea0db') throw Error('FarmBalance pin mismatch')
           JS
       - run: npm run check:contracts
+        if: ${{ !cancelled() }}
       - run: forge test -vv --no-match-contract '^MythicTest$'
         if: ${{ !cancelled() }}
       - run: forge test -vv --match-contract '^MythicTest$' --gas-limit 4000000000

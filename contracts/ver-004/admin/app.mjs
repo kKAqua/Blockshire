@@ -598,7 +598,7 @@ function hubRows() {
   return s.rows.filter(r => {
     if (hub.collection && r.collection !== hub.collection) return false
     if (hub.tier && String(r.g) !== hub.tier) return false
-    const search = ll([full(r),r.name,nameOf(r.collection),kindNames[r.c],r.category,
+    const search = ll([full(r),r.name,nameOf(r.collection),kindNames[r.c],r.category,r.c===6 && s.lifespanRevision!=null?'领养券':'',
       r.c === 0 ? races[r.variant] : '',r.studioName].join(' '))
     return words.every(word =>
       /^#?\d+$/.test(word) ? word.replace(/^#?0*(?=\d)/,'')===String(r.id) : search.includes(word) || word===r.key)
@@ -607,7 +607,7 @@ function hubRows() {
 function hubList(list) {
   return list.map(r => {
     const chosen = r.key === hub.selected
-    const sub = [kindNames[r.c], '#' + r.id, gen(r.g)].join(' · ')
+    const sub = [r.c===6 && s.lifespanRevision!=null?'动物领养券':kindNames[r.c], '#' + r.id, gen(r.g)].join(' · ')
     return btn('selectAsset',thumb(r).replace('<img ','<img loading="lazy" decoding="async" ') +
       '<span><b>'+esc(r.zh)+'</b><small>'+esc(sub)+'</small></span>', 'hub-entry', r.key, 'aria-pressed="'+chosen+'"')
   }).join('')
@@ -742,7 +742,7 @@ function recipeList(r) {
 function hubDetail(r) {
   const p = r.price
   const total = obj => num(Object.values(obj).reduce((n,x)=>n+BigInt(x),0n))
-  const subtitle = [kindNames[r.c],gen(r.g),'#'+r.id,unique(r.c)?'ERC-721':'ERC-1155']
+  const subtitle = [r.c===6 && s.lifespanRevision!=null?'动物领养券':kindNames[r.c],gen(r.g),'#'+r.id,unique(r.c)?'ERC-721':'ERC-1155']
   if (r.c === 0) subtitle.push(races[r.variant])
   if (r.c === 2) subtitle.push(masks.climates[r.climate])
   const safety = live && !farmAccess() ? tag('运营参数只读','grey') : ''

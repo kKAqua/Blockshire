@@ -177,10 +177,11 @@ test('merged ABI event topics preserve audit roles without duplicating the log',
   const s = initial(sample())
   const market='0x'+'1'.repeat(40), seed='0x'+'2'.repeat(40)
   const policy = 'event SpeedChanged(uint64 indexed revision,uint8 previous,uint8 speed,uint256 tick)'
+  const life = 'event MaxLifespanChanged(uint256 indexed tokenId,uint64 indexed revision,uint32 ticks)'
   const plan = 'event Finalized(bytes32 indexed digest)'
   const contracts = {
-    RoundPolicy:{interface:new Interface([policy])},
-    Marketplace:{interface:new Interface([policy,'event FeeChanged(uint64 indexed revision,uint256 bps)'])},
+    RoundPolicy:{interface:new Interface([policy,life])},
+    Marketplace:{interface:new Interface([policy,life,'event FeeChanged(uint64 indexed revision,uint256 bps)'])},
     GenesisPlan:{interface:new Interface([plan])},
     Seed:{interface:new Interface([plan])},
   }
@@ -191,8 +192,9 @@ test('merged ABI event topics preserve audit roles without duplicating the log',
     log('Seed','Finalized','0x'+'1'.repeat(64)),
     log('Marketplace','FeeChanged',1,200),
     log('Marketplace','SpeedChanged',2,10,1,900),
+    log('Marketplace','MaxLifespanChanged',5000,1,6000000),
   ],contracts,addresses)
-  assert.deepEqual(s.history.map(x=>x.contract), ['RoundPolicy','Marketplace','GenesisPlan'])
+  assert.deepEqual(s.history.map(x=>x.contract), ['RoundPolicy','RoundPolicy','Marketplace','GenesisPlan'])
 })
 test('official stock events count a repurchase, resale and burn exactly once', () => {
   const s = initial(sample())
@@ -760,6 +762,10 @@ test('all 95 catalog IDs and paths agree, all care and tool files reproduce thei
       assert.ok(diff.some(([key,,value])=>key==='Maximum Lifespan (ticks)' && value===6048000))
       const {livestockSnapshot}=await import('../scripts/nft-catalog.mjs')
       const published=livestockSnapshot(legacy,id,s.plan)
+      const archived=livestockSnapshot(published,id,s.plan,false)
+      assert.ok(!archived.attributes.some(a=>a.trait_type==='Maximum Lifespan (ticks)'))
+      assert.ok(archived.attributes.some(a=>a.trait_type.endsWith(' critical (ticks)') && a.value===432000))
+      assert.deepEqual(livestockSnapshot(archived,id,s.plan),published)
       assert.deepEqual(livestockSnapshot(published,id,s.plan),published)
       const prior=structuredClone(published)
       prior.attributes.find(a=>a.trait_type==='Feeder capacity per pen (meals)').trait_type='Feeder capacity (meals)'
@@ -798,6 +804,9 @@ test('all 95 catalog IDs and paths agree, all care and tool files reproduce thei
       assert.equal(attrs['Feed units'],amount)
       assert.equal(attrs['Water capacity'],s.world.troughRule[0])
       assert.equal(attrs['Water per block'],s.plan.thirst[id-5000])
+      assert.equal(attrs['Water per tick'],s.plan.thirst[id-5000])
+      assert.equal(attrs['Mint route'],'Animal adoption voucher')
+      assert.deepEqual(['Hunger','Production stop','Critical','Starvation'].map(k=>attrs[k+' (ticks)']),[9000,18000,540000,1296000])
       assert.equal(attrs['Base production (units)'],s.breedUnits[id-5000])
       assert.equal(attrs['Disposal fee (SEED)'],Math.min(10,Math.max(2,Math.floor(cost*5/100))))
       assert.equal(attrs['Dead animals'],'Occupy a slot until paid removal')
@@ -809,7 +818,7 @@ test('all 95 catalog IDs and paths agree, all care and tool files reproduce thei
       assert.match(attrs['Care basis'], /since entry or last meal/)
       for (const climate of ['Plains','Coast','Highlands']) {
         const cycle = attrs[climate+' duration (blocks)']
-        for(const [k,ticks] of Object.entries({hunger:9000,'production stop':18000,critical:432000,starvation:1296000}))
+        for(const [k,ticks] of Object.entries({hunger:9000,'production stop':18000,critical:540000,starvation:1296000}))
           assert.equal(attrs[climate+' '+k+' (ticks)'],cycle==='Unavailable'?cycle:ticks)
       }
     }

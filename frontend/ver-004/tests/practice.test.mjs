@@ -226,7 +226,7 @@ test('separate feeder lesson demonstrates the four unprotected deadlines at 10×
   const s=createFeederExample(),a=s.pens[0].animals[0]
   assert.equal(s.seed,515)
   assert.equal(s.wheat,12)
-  for(const [time,stage] of [[1800,0],[9000,1],[18000,2],[432000,3],[1296000,4]]){
+  for(const [time,stage] of [[1800,0],[9000,1],[18000,2],[540000,3],[1296000,4]]){
     advance(s,time-s.tick-1)
     assert.equal(a.stage,Math.max(0,stage-1))
     advance(s,1)
@@ -272,7 +272,7 @@ test('120 SEED opens one shared 48-meal feeder. Other pens stay locked',()=>{
   blocked(s,'withdraw')
 })
 
-test('three chickens share six meals in one hour, then just three in the day after collection',()=>{
+test('three chickens share six meals in one hour, then none at 24h and three at 30h after collection',()=>{
   const s=lesson(),p=s.pens[0]
   assert.equal(s.seed,395)
   act(s,'deposit',0,6)
@@ -291,7 +291,11 @@ test('three chickens share six meals in one hour, then just three in the day aft
   assert.equal(s.eggs,3)
   blocked(s,'collect')
   act(s,'deposit',0,6)
-  advance(s,rules.critical-1)
+  advance(s,432000) // Next-day login at 10×, still six hours before an idle meal.
+  assert.equal(p.meals,6)
+  assert.deepEqual(values(s,'stage'),[2,2,2])
+  assert.deepEqual(feedSchedule(p,s.tick).next,[558000,558000,558000])
+  advance(s,108000-1)
   assert.equal(p.meals,6)
   advance(s,1)
   assert.equal(p.meals,3)
@@ -403,13 +407,13 @@ test('dead and overdue animals cannot consume food or refund food meant for thei
   act(s,'deposit',0,6)
   advance(s,rules.death-rules.hunger)
   assert.deepEqual(values(s,'dead'),[false,true,true])
-  assert.equal(p.meals,3)
+  assert.equal(p.meals,4)
   act(s,'clear',0,1)
   act(s,'clear',0,2)
-  assert.equal(p.meals,3)
+  assert.equal(p.meals,4)
   assert.equal(s.wheat,6)
   act(s,'remove',0,0)
-  assert.equal(s.wheat,9)
+  assert.equal(s.wheat,10)
   assert.equal(p.meals,0)
   act(s,'restable',0,s.loose[0].serial)
   advance(s,rules.critical)
@@ -476,21 +480,23 @@ test('planting locks the lifetime and ripe wheat eventually dies even under rain
   assert.ok(stock>0&&s.wheat===stock)
 })
 
-test('a meal exactly at maximum age is skipped even in a full, well-watered pen',()=>{
-  const s=lesson(),p=s.pens[0]
-  s.wheat=48
-  act(s,'rain')
-  act(s,'deposit',0,48)
-  advance(s,rules.period)
-  collectAll(s)
-  advance(s,rules.animalLife-s.tick-1)
-  assert.ok(p.animals.every(a=>!a.dead&&a.stage===2))
-  assert.equal(p.meals,9)
-  advance(s,1)
-  assert.ok(p.animals.every(a=>a.dead&&a.expiresAt===s.tick))
-  assert.equal(p.meals,9)
-  assert.equal(p.level,rules.capacity)
-  blocked(s,'feed')
+test('lifespan takes precedence over meals at both the default cutoff and an exact tie',()=>{
+  for(const lifespan of [rules.animalLife,12*rules.critical]){
+    const s=lesson(lifespan),p=s.pens[0]
+    s.wheat=48
+    act(s,'rain')
+    act(s,'deposit',0,48)
+    advance(s,rules.period)
+    collectAll(s)
+    advance(s,lifespan-s.tick-1)
+    assert.ok(p.animals.every(a=>!a.dead&&a.stage===2))
+    assert.equal(p.meals,15) // Eleven complete meals per chicken at 30h intervals.
+    advance(s,1)
+    assert.ok(p.animals.every(a=>a.dead&&a.expiresAt===s.tick))
+    assert.equal(p.meals,15)
+    assert.equal(p.level,rules.capacity)
+    blocked(s,'feed')
+  }
 })
 
 test('unused vouchers do not age and moving out never resets age or hunger',()=>{

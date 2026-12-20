@@ -1,5 +1,5 @@
 // A local UI fixture. Uses actual Anvil transactions and never changes the current pointer.
-import { Contract, parseEther } from 'ethers'
+import { AbiCoder, Contract, parseEther } from 'ethers'
 import { join } from 'node:path'
 import { directory, json, selectRound } from './rounds.mjs'
 
@@ -106,7 +106,11 @@ export async function prepare(provider, profile, tag, root) {
   await send(craft.fillTrough(0))
   await send(seed.approve(a.Wildlife,parseEther(String(m.genesis.breeds[0].cost))))
   await send(ranch.buyAnimal(0))
-  await send(ranch.stableAnimalAt(0,0,0))
+  const policy=at('RoundPolicy')
+  if(policy.maxLifespan) {
+    const payload=AbiCoder.defaultAbiCoder().encode(['uint8','uint8','uint32'],[0,0,await policy.maxLifespan(5000)])
+    await send(at('Farm').safeTransferFrom(grower.address,a.RoundPolicy,5000,1,payload))
+  } else await send(ranch.stableAnimalAt(0,0,0))
   for(let i=0;i<2;i++) {
     await send(ranch.feedAnimalAt(0,0))
     await advanceTicks(provider,cycle,speed)

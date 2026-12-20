@@ -70,7 +70,7 @@ test('all 27 seed and voucher lifespans exceed every regional cycle and round-tr
     assert.deepEqual(doc.attributes.filter(x=>x.trait_type===lifespanTrait),[{trait_type:lifespanTrait,value:floor+1}])
     assert.deepEqual((await metadata(s,r,doc)).diff,[])
     const product=s.rows.find(x=>x.c===r.c+1&&Number(x.id)===id+1000)
-    assert.doesNotMatch(worldFor(ctx,product),/极限寿命/)
+    assert.doesNotMatch(worldFor(ctx,product),/maxLifespan-/)
     const output=await metadata(s,product,{attributes:[stale]})
     assert.equal(output.doc.attributes.some(a=>a.trait_type===lifespanTrait),false)
   }
@@ -289,6 +289,7 @@ test('every rule uses the requested snapshot, pricing units and active vs pendin
       if (x.getter==='expansion'||x.getter==='starterGrant') values[0]=777n*10n**18n
       if (x.getter==='weights'&&args.at(-2)===s.day+1) values[0]=28n
       if (x.getter==='cropCare') values[3]=7n
+      if (x.getter==='animalCare') values[2]=c.RoundPolicy.maxLifespan?499999n:432000n
       if (x.getter==='repairPrice') values[0]=132n
       if (x.getter==='wishLimits') values.splice(0,2,3n,22n)
       return pin(id,values.length===1?values[0]:values)(...args)
@@ -307,6 +308,7 @@ test('every rule uses the requested snapshot, pricing units and active vs pendin
   assert.equal(s.feeRevision,'2')
   assert.equal(s.wishRevision,'8')
   assert.equal(s.lifespanRevision,'9')
+  assert.equal(s.world['animalCare-0'][2],499999)
   assert.deepEqual(s.world['maxLifespan-5010'],[6048000])
   assert.deepEqual(s.world.wishLimits,[3,22])
   for(const x of worldRules) if(x.id!=='speed') assert.ok(calls.includes(x.id),x.id)
@@ -317,6 +319,7 @@ test('every rule uses the requested snapshot, pricing units and active vs pendin
   await readWorld(s,c,at)
   assert.equal(s.world.wishLimits,undefined)
   assert.equal(s.world['maxLifespan-3000'],undefined)
+  assert.equal(s.world['animalCare-0'][2],432000)
   assert.throws(()=>worldEdit(context(s),'maxLifespan-3000'),/不支持/)
   assert.doesNotMatch(worldPage(context(s)),/极限寿命/)
   assert.throws(()=>worldEdit(context(s),'wishLimits'),/不支持/)
@@ -338,12 +341,14 @@ test('each regional crop period stays at or below one game year in the launch pl
 
 test('four elapsed thresholds and feeder capacity preserve the production window in both directions',()=>{
   const s=fixture(), key='animalCare-0', chicken=farmRule(s,false,0)
-  assert.deepEqual(s.world[key],[9000,18000,432000,1296000,48])
+  assert.deepEqual(s.world[key],[9000,18000,540000,1296000,48])
   const summary=worldFor(context(s),s.rows.find(r=>r.key==='6-1-5000'))
   assert.match(summary,/饥饿减产 9,000 刻（约 30 分钟）/)
-  assert.match(summary,/每栏存满需 48 份作物.*3 只同步进食可供 16 轮.*一直未收取.*8 小时.*一直空闲.*16 天/)
+  assert.match(summary,/濒死 540,000 刻（约 30 小时）/)
+  for(let i=0;i<11;i++)assert.deepEqual(s.world['animalCare-'+i],[9000,18000,540000,1296000,48])
+  assert.match(summary,/每栏存满需 48 份作物.*3 只同步进食可供 16 轮.*一直未收取.*8 小时.*一直空闲.*20 天.*极限寿命 14 天.*11 轮，共 33 餐/)
   for(const [capacity,expected] of [[1,/首轮仅够 1 只/],[2,/首轮仅够 2 只/],[4,/可供 1 轮.*下一轮还够 1 只/],[11,/可供 3 轮.*下一轮还够 2 只/],[144,/可供 48 轮/]]){
-    const op=worldChange(s,key,[9000,18000,432000,1296000,capacity])
+    const op=worldChange(s,key,[9000,18000,540000,1296000,capacity])
     assert.match(op.diff.find(d=>d[0]==='每栏满槽')[2],expected)
   }
   assert.doesNotMatch(summary,/保活模式|照料模式|Survival/)
@@ -374,7 +379,7 @@ test('feeder unlock price is quoted in whole SEED independently of meal size and
     assert.deepEqual(op.args,[value,s.balanceRevision])
     applyDemo(s,op)
     assert.deepEqual(s.world.feederPrice,[value])
-    assert.deepEqual(s.world['animalCare-0'],[9000,18000,432000,1296000,48])
+    assert.deepEqual(s.world['animalCare-0'],[9000,18000,540000,1296000,48])
   }
 })
 

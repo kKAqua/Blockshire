@@ -5,6 +5,7 @@ import {animalPage,planAnimal,voucherStep,availableSpots} from '../game/livestoc
 import {renderMarket} from '../game/market.mjs'
 import {planField} from '../game/field.mjs'
 import {planPen} from '../game/ranch.mjs'
+import {liveTraits} from '../game/live-traits.mjs'
 const addr=n=>'0x'+String(n).repeat(40),unit=10n**18n
 const a={Seed:addr(1),Farm:addr(2),Marketplace:addr(3),RoundPolicy:addr(3),Wildlife:addr(4)}
 const account=addr('a'),seller=addr('b')
@@ -16,6 +17,7 @@ function fixture(changes={}){
   const c={
     RoundPolicy:{
       speed:()=>10n,maxLifespan:()=>m.life,paused:()=>false,liveCount:()=>m.count,serialAt:()=>0n,
+      animalCareTraits:()=>[9000n,18000n,540000n,1296000n,18n,0n,2n,1800n],
       animalView:(id,at)=>{
         assert.equal(at.blockTag,m.height)
         m.read.push(id)
@@ -30,6 +32,31 @@ function fixture(changes={}){
   return {account,a,c,state,m,provider:{getBlockNumber:()=>m.height},rows:[{collection:'Farm',id:'5000',name:'Chicken'}]}
 }
 const first=async ctx=>(await animalPage(ctx,ctx.m.owner===account)).animals[0]
+test('the album uses the published block for lifespan and care, including custom changes',async()=>{
+  const ctx=fixture()
+  Object.assign(ctx.state,{blockTag:110,rules:{
+    feederPrice:120,disposal:{bps:1500,minFee:1,maxFee:300},
+    breeds:[{blocks:1000,cost:40,thirst:18,amount:2,food:1,units:1,plains:10,coast:9,highlands:7,
+      hungryAfter:9000,stopAfter:18000,criticalAfter:540000,dieAfter:1296000,mealCapacity:48}],
+    crops:[{baseBlocks:3000,seedCost:5,units:1,water:2,plains:10,coast:9,highlands:7,
+      intervalBps:2500,damageBps:5000,deathBps:7500,tags:1}]
+  }})
+  ctx.c.RoundPolicy.maxLifespan=(id,at)=>{
+    assert.equal(at.blockTag,110)
+    return id===5000?6048000n:864000n
+  }
+  const traits=async id=>new Map(await liveTraits(ctx,{collection:'Farm',id,kind:3},[]))
+  const voucher=await traits(5000)
+  assert.equal(voucher.get('Maximum Lifespan (ticks)'),'6048000')
+  assert.equal(voucher.get('Mint route'),'Animal adoption voucher')
+  assert.equal(voucher.get('Critical (ticks)'),'540000')
+  assert.match(voucher.get('Feeder while idle'),/1d 6h/)
+  assert.equal((await traits(3000)).get('Maximum Lifespan (ticks)'),'864000')
+  ctx.state.rules.breeds[0].criticalAfter=432000
+  assert.equal((await traits(5000)).get('Critical (ticks)'),'432000')
+  delete ctx.c.RoundPolicy.maxLifespan
+  assert.ok(!(await traits(3000)).has('Maximum Lifespan (ticks)'))
+})
 test('one voucher goes straight to the selected spot with locked life and no operator approval',async()=>{
   const ctx=fixture()
   const {step}=await voucherStep(ctx,1,2,0)
@@ -103,6 +130,8 @@ test('buying a dead animal adds the exact disposal quote and destroys it immedia
   ctx.state.balance=10n*unit
   await assert.rejects(planAnimal(ctx,await first(ctx),'buy'),/13 SEED/)
   ctx.m.owner=account
+  await assert.rejects(planAnimal(ctx,await first(ctx),'dispose'),/Cancel the listing/)
+  ctx.m.price=0n
   const own=await first(ctx)
   const clear=await planAnimal(ctx,own,'dispose')
   assert.ok(validPlan(a,clear.steps,account))
@@ -115,6 +144,7 @@ test('owners can list in a pen while producing but cannot withdraw or sell until
   ctx.m.owner=account
   let x=await first(ctx)
   assert.ok(validPlan(a,(await planAnimal(ctx,x,'cancel')).steps,account))
+  await assert.rejects(planAnimal(ctx,x,'withdraw'),/Cancel the listing/)
   ctx.m.price=0n
   x=await first(ctx)
   const create=()=>planAnimal(ctx,x,'list',{price:25n*unit,bps:200n,duration:1800n})
@@ -142,6 +172,8 @@ test('animal listings show dead settlement before any wallet prompt',async t=>{
   const host=make('main')
   await renderMarket(host,{...ctx,section:'market',detail:{animalTab:'animals'},send:x=>sent.push(x)})
   assert.ok(host.all().some(el=>el.textContent?.includes('Disposal adds 2 SEED')))
+  assert.ok(host.all().some(el=>el.textContent?.includes('critical after 1d 6h')))
+  assert.ok(host.all().some(el=>el.textContent?.includes('18 units per tick, 16200 per game day')))
   assert.equal(sent.length,0)
   await host.all().find(el=>el.textContent==='Buy & destroy · 12 SEED').onclick()
   assert.equal(sent.at(-1).steps.at(-1).method,'buyAnimal')

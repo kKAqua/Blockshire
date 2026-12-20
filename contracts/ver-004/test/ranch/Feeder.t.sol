@@ -13,7 +13,7 @@ abstract contract FeederFixture is WorkshopFixture {
     FarmBalance internal rules;
     uint32 internal constant HUNGRY = 9_000;
     uint32 internal constant STOP = 18_000;
-    uint32 internal constant CRITICAL = 432_000;
+    uint32 internal constant CRITICAL = 540_000;
     uint32 internal constant DEATH = 1_296_000;
 
     function _prepare(uint8 pens, uint256 grain) internal {
@@ -609,7 +609,16 @@ contract FeederIdleTest is FeederFixture {
         _supply(2);
         _check(0, 2, start, 2);
         _checkNext(0, start + CRITICAL);
-        _advance(2 * CRITICAL - STOP - 1);
+        // At 10x, an idle animal still has both meals after 24 hours.
+        uint256 dailyCheck = 24 hours * 5;
+        _advance(dailyCheck - STOP - 1);
+        _check(0, 2, start, 2);
+        _advance(CRITICAL - dailyCheck - 1);
+        _check(0, 2, start, 2);
+        _advance(1);
+        _check(0, 0, start + CRITICAL, 1);
+        _checkNext(0, start + 2 * CRITICAL);
+        _advance(CRITICAL);
         _check(0, 0, start + 2 * CRITICAL, 0);
         _advance(DEATH - 1);
         _check(0, 3, start + 2 * CRITICAL, 0);

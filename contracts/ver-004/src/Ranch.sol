@@ -182,26 +182,21 @@ abstract contract Ranch is ReentrancyGuard {
         if (!entry.occupied) revert PenUnavailable();
     }
 
-    modifier unbound() {
-        if (IRoundAccess(address(home.admission())).policy() != address(0)) revert NotAdmitted();
-        _;
-    }
-
     /// @notice With no position specified, fill the first vacancy without moving any animals.
-    function stableAnimal(uint8 slot, uint8 animal) external admitted nonReentrant unbound {
+    function stableAnimal(uint8 slot, uint8 animal) external {
         if (slot >= PEN_SLOTS) revert PenUnavailable();
         Pen storage pen = _pens[msg.sender][slot];
         for (uint8 i; i < PEN_CAPACITY; ++i) {
             if (!pen.animals[i].occupied) {
-                _stableAnimal(msg.sender, slot, i, animal, 0);
+                this.moveLivestock(msg.sender, slot, i, animal, 0);
                 return;
             }
         }
         revert PenUnavailable();
     }
 
-    function stableAnimalAt(uint8 slot, uint8 position, uint8 animal) external admitted nonReentrant unbound {
-        _stableAnimal(msg.sender, slot, position, animal, 0);
+    function stableAnimalAt(uint8 slot, uint8 position, uint8 animal) external {
+        this.moveLivestock(msg.sender, slot, position, animal, 0);
     }
 
     // The bound policy holds the voucher, owns the individual record and validates
@@ -209,7 +204,10 @@ abstract contract Ranch is ReentrancyGuard {
     function moveLivestock(address player, uint8 slot, uint8 position, uint8 animal, uint256 clock)
         external nonReentrant
     {
-        if (msg.sender != IRoundAccess(address(home.admission())).policy()) revert NotAdmitted();
+        address policy = IRoundAccess(address(home.admission())).policy();
+        if (policy == address(0)) {
+            if (msg.sender != address(this) || !home.canPlay(player)) revert NotAdmitted();
+        } else if (msg.sender != policy) revert NotAdmitted();
         if (animal < 11) _stableAnimal(player, slot, position, animal, clock);
         else _exit(player, slot, position, animal == 12, clock);
     }
@@ -234,11 +232,11 @@ abstract contract Ranch is ReentrancyGuard {
         emit AnimalSlotChanged(player, slot, position, animal, true, 0);
     }
 
-    function removeAnimal(uint8 slot) external admitted nonReentrant unbound {
+    function removeAnimal(uint8 slot) external {
         _removeAnimal(slot, _singlePosition(slot, _pens[msg.sender][slot]));
     }
 
-    function removeAnimalAt(uint8 slot, uint8 position) external admitted nonReentrant unbound {
+    function removeAnimalAt(uint8 slot, uint8 position) external {
         _removeAnimal(slot, position);
     }
 
@@ -254,13 +252,13 @@ abstract contract Ranch is ReentrancyGuard {
             pen.animal = 0;
             --occupiedPens[player];
         }
-        if (!dead && player == msg.sender) home.giveItem(player, 5000 + uint256(animal));
+        if (!dead && msg.sender == address(this)) home.giveItem(player, 5000 + uint256(animal));
         emit PenChanged(player, slot, animal, pen.count != 0);
         emit AnimalSlotChanged(player, slot, position, animal, false, 0);
     }
 
     /// @notice The sole paid exit. Ordinary feeding, collecting and withdrawal never debit SEED.
-    function clearDeadAnimalAt(uint8 slot, uint8 position, uint256 expectedFee) external admitted nonReentrant unbound {
+    function clearDeadAnimalAt(uint8 slot, uint8 position, uint256 expectedFee) external {
         (uint256 fed,,, WorldClock.Weather weather,, bool dead) = animalOutcome(msg.sender, slot, position);
         if (!dead) revert NotReady();
         uint8 animal = _pens[msg.sender][slot].animal;
@@ -268,12 +266,12 @@ abstract contract Ranch is ReentrancyGuard {
         _pay(expectedFee);
         emit AnimalResolved(msg.sender, slot, position, animal, weather, 0, true);
         emit AnimalDisposed(msg.sender, slot, position, animal, expectedFee);
-        _exit(msg.sender, slot, position, true, fed);
+        this.moveLivestock(msg.sender, slot, position, 12, fed);
     }
 
     function _removeAnimal(uint8 slot, uint8 position) private {
         (,uint256 fed) = _idle(slot, position);
-        _exit(msg.sender, slot, position, false, fed);
+        this.moveLivestock(msg.sender, slot, position, 11, fed);
     }
 
     function _idle(uint8 slot, uint8 position) private view returns (AnimalSlot storage entry, uint256 fed) {

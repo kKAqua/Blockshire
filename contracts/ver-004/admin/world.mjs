@@ -125,7 +125,7 @@ const resources = [
   })),
 ]
 // Care uses elapsed game ticks. Keep the current real-time estimates out of transaction arguments.
-export const initialAnimalCare = Object.freeze([9000,18000,432000,1296000,48])
+export const initialAnimalCare = Object.freeze([9000,18000,540000,1296000,48])
 export const longestCycle = b => Math.ceil((b.baseBlocks ?? b.blocks)*Math.max(b.plains,b.coast,b.highlands)/10)
 export function elapsedText(ticks,speed=10) {
   const seconds = ticks * 2 / speed
@@ -144,6 +144,17 @@ const care = [
 // Maximum age is separate from hunger, drought and harvest timers. Only
 // seeds and adoption vouchers have a setting, keyed by the actual Farm ID.
 export const lifespanTrait = 'Maximum Lifespan (ticks)'
+export const voucherRoute = 'Animal adoption voucher'
+export const legacyAnimalRoute = 'Animal purchase or live return'
+// Share numeric care keys with the individual ERC-721. The voucher describes
+// current breed defaults. The individual uses the rules locked by its pen.
+export function voucherTraits(care,water) {
+  return [
+    ['Hunger (ticks)',Number(care[0])], ['Production stop (ticks)',Number(care[1])],
+    ['Critical (ticks)',Number(care[2])], ['Starvation (ticks)',Number(care[3])],
+    ['Water per tick',Number(water)],
+  ]
+}
 const lifespan = (seed) => list(seed ? 16 : 11, i => spec('maxLifespan',
   seed ? '种子' : '动物领养券', '极限寿命',
   seed ? '播种时锁定寿命。背包种子不计时，浇水不会重置寿命。已收获的作物不会枯萎。'
@@ -267,9 +278,15 @@ function careSummary(s,i,values) {
   const fullRounds=Math.floor(capacity/3), extra=capacity%3
   const shared='每栏存满需 '+n(capacity*amount)+' 份作物。'
   if(!fullRounds)return shared+'若 3 只同时进食，首轮仅够 '+capacity+' 只。'
-  return shared+'按 '+s.speed+'× 计算，3 只同步进食可供 '+fullRounds+' 轮。若一直未收取，可供约 '+
-    elapsedText(hunger*fullRounds,s.speed)+'。若一直空闲，可供约 '+elapsedText(critical*fullRounds,s.speed)+'。'+
-    (extra?'下一轮还够 '+extra+' 只。':'')
+  const lifespan=s.world['maxLifespan-'+(5000+i)]?.[0]
+  const idleRounds=lifespan==null?null:Math.floor((lifespan-1)/critical)
+  const limit=idleRounds!=null && idleRounds*3<capacity
+    ? '按当前极限寿命 '+elapsedText(lifespan,s.speed)+' 计算，3 只同批入栏后一直空闲，最多进食 '+idleRounds+' 轮，共 '+idleRounds*3+' 餐。'
+    : ''
+  return shared+'按 '+s.speed+'× 计算，3 只同步进食可供 '+fullRounds+' 轮。'+
+    (extra?'下一轮还够 '+extra+' 只。':'')+
+    '仅按存粮估算，一直未收取时约 '+elapsedText(hunger*fullRounds,s.speed)+'，一直空闲时约 '+
+    elapsedText(critical*fullRounds,s.speed)+'。'+limit
 }
 function display(s,x,i,v) {
   const formatted=x.fields[i].fmt(v)

@@ -69,7 +69,7 @@ async function verifyBalanceBinding(provider,a,proxy,fixed) {
   const logic = new Contract(implementation,['function home() view returns(address)'],provider)
   check(await logic.home()===implementation,'FarmBalance implementation must be locked')
 }
-async function verifyFeedingTerms(rules,at) {
+async function verifyFeedingTerms(rules,at,life) {
   const [revision,price]=await Promise.all([rules.balanceRevision(at),rules.feederPrice(at)])
   check(revision===0n ? price===120n : price>0n && price<=65535n,'Invalid feeder unlock price')
   // Read from the same block as the disposal quote. Later revisions are valid
@@ -77,7 +77,7 @@ async function verifyFeedingTerms(rules,at) {
   for(let start=0;start<11;start+=3) {
     const reads=Array.from({length:Math.min(3,11-start)},(_,i)=>rules.animalCare(start+i,at))
     for(const [h,s,c,d,k] of await Promise.all(reads)) {
-      check(revision===0n ? h===9000n && s===18000n && c===432000n && d===1296000n && k===48n :
+      check(revision===0n ? h===9000n && s===18000n && c===(life?540000n:432000n) && d===1296000n && k===48n :
         0n<h && h<s && s<c && c<d && d<=31536000n && k>0n && k<=144n,'Invalid animal care rules')
     }
   }
@@ -118,6 +118,19 @@ export function checkReleaseInterface(tag,modules,profile='sepolia') {
   requireMethod('NpcBoard','questRevision','','uint64')
   requireMethod('NpcBoard','setQuestScale','uint16,uint64')
   requireMethod('RoundPolicy','initialSpeed','','uint8')
+  requireMethod('RoundPolicy','animalNFT','','address')
+  requireMethod('RoundPolicy','maxLifespan','uint256','uint32')
+  requireMethod('RoundPolicy','setMaxLifespan','uint256,uint32,uint64')
+  requireMethod('RoundPolicy','lifespanRevision','','uint64')
+  requireMethod('RoundPolicy','animalView','uint256','address,uint8,uint8,uint8,uint256,uint256,uint256,uint8,uint256,uint256')
+  requireMethod('RoundPolicy','animalSale','uint256','uint256,uint64,uint16,uint256')
+  requireMethod('RoundPolicy','buyAnimal','uint256,uint256,uint8,uint256,uint256')
+  requireMethod('RoundPolicy','listAnimal','uint256,uint256,uint64,uint256')
+  requireMethod('RoundPolicy','disposeAnimal','uint256,uint256')
+  requireMethod('RoundPolicy','withdrawAnimal','uint256')
+  requireMethod('RoundPolicy','restable','uint256,uint8,uint8')
+  requireMethod('RoundPolicy','onERC1155Received','address,address,uint256,uint256,bytes','bytes4','nonpayable')
+  requireMethod('Homestead','cropExpiresAt','address,uint8','uint256')
   requireMethod('RoundPolicy','speedRevision','','uint64')
   requireMethod('RoundPolicy','setSpeed','uint8,uint64')
   requireMethod('Workshop','penCare','address,uint8','uint32,uint32,uint32,uint16')
@@ -508,7 +521,15 @@ export async function verifyLive(provider, profile, m, abis) {
       const at={blockTag:await provider.getBlockNumber()}
       check(await contract('Habitat').wildlife()===a.Wildlife &&
         await contract('Habitat').registry()===a.AttributeRegistry,'Wrong habitat binding')
-      await verifyFeedingTerms(contract('FarmBalance'),at)
+      const life=abis.RoundPolicy.some(e=>e.type==='function' && e.name==='animalNFT')
+      await verifyFeedingTerms(contract('FarmBalance'),at,life)
+      if(life){
+        const policy=contract('RoundPolicy')
+        const live=await policy.animalNFT(at)
+        check(live===getCreateAddress({from:a.RoundPolicy,nonce:1}) && await provider.getCode(live,at.blockTag)!=='0x','Wrong livestock collection origin')
+        const nft=new Contract(live,['function policy() view returns(address)'],provider)
+        check(await nft.policy(at)===a.RoundPolicy,'Wrong livestock collection policy')
+      }
       const [breed]=await contract('FarmBalance').breedRule(0,at)
       const rule=await contract('FarmBalance').disposalRule(at)
       check(await contract('Wildlife').disposalFee(0,at)===disposalQuote(breed.cost,rule),

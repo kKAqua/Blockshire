@@ -151,7 +151,7 @@ contract AnimalTimeTest is TimeFixture {
         station.drawWater(7003);
         station.fillTrough(0);
         wild.buyAnimal(0);
-        wild.stableAnimalAt(0, 0, 0);
+        items.safeTransferFrom(ALICE, address(game.policy()), 5000, 1, abi.encode(uint8(0), uint8(0), game.maxLifespan(5000)));
         wild.feedAnimalAt(0, 0);
         vm.stopPrank();
         (,, uint256 ready) = wild.animalAt(ALICE, 0, 0);

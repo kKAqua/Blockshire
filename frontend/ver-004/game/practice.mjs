@@ -8,7 +8,7 @@ export const rules = Object.freeze({
   toolLife: [100,100,100,1,100], toolCost: [20,20,120,80,20],
   day: 900, period: 1800, reminder: 450, damage: 900, wither: 1350,
   cropLife:864000, animalLife:6048000, feeBps:200, ticksPerBlock:10,
-  hunger: 9000, stop: 18000, critical: 432000, death: 1296000,
+  hunger: 9000, stop: 18000, critical: 540000, death: 1296000,
   feederPrice: 120, mealCapacity: 48, canSize: 3, bucketSize: 1, wellCapacity: 10800,
   thirst: 16, minimum: 86400, capacity: 1036800, seedCost: 5,
   chickenCost: 45, clearFee: 2, wheatPrice: 4, eggPrice: 10, wheatSale: 8, eggSale: 20

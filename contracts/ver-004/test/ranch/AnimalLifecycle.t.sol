@@ -44,6 +44,7 @@ interface IAnimalPolicy {
 abstract contract AnimalLifecycleFixture is WorkshopFixture {
     IAnimalClock internal constant clock = IAnimalClock(address(vm));
     uint32 internal constant LIFE = 6_048_000;
+    uint32 internal constant CRITICAL = 540_000;
     uint32 internal constant STARVE = 1_296_000;
     LaunchMarket internal market;
     IAnimalPolicy internal policy;
@@ -441,7 +442,11 @@ contract AnimalMarketTest is AnimalLifecycleFixture {
         policy.withdrawAnimal(1);
         vm.stopPrank();
         uint256 nonce = _list();
-        _ticks(STARVE - 1);
+        _ticks(CRITICAL - 1);
+        assert(policy.animalView(1).stage == 2);
+        _ticks(1);
+        assert(policy.animalView(1).stage == 3);
+        _ticks(STARVE - CRITICAL - 1);
         assert(policy.animalView(1).stage == 3);
         _ticks(1);
         assert(policy.animalView(1).stage == 4);

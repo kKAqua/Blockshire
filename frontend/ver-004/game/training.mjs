@@ -267,7 +267,7 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
           const count=plan.next.filter(t=>t===next).length
           node(controls,'small','Next in '+time(next-farm.tick)+' · '+count+' wheat')
         }
-        node(box,'small','Each chicken eats 1 wheat every 30 min until you collect its egg, then once every 24h. The earliest meal comes first. If food runs short at a tie, priority rotates.')
+        node(box,'small','Each chicken eats 1 wheat every 30 min until you collect its egg, then once every 30h from the last meal. The earliest meal comes first. If food runs short at a tie, priority rotates.')
         const actions=node(box,'div',null,'study-controls')
         const max=Math.min(rules.mealCapacity-pen.meals,farm.wheat)
         if(!pen.animals.some(canEat))node(actions,'small',pen.count?'Finish missed cycles or feed idle chickens by hand.':'Move in a chicken first.')
@@ -408,11 +408,16 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
       line('Separate example · '+lesson.seed+' SEED · '+lesson.wheat+' wheat · '+lesson.eggs+' egg'+(lesson.eggs===1?'':'s')+' in bag · '+time(lesson.tick)+' elapsed','study-note')
       if(!lesson.tick&&!pen.feeder)line('All 3 chickens just ate. Unlock the shared feeder, store 6 wheat and skip 1 hour. Your practice farm stays unchanged.')
       else if(!lesson.tick)line(pen.meals>=6?'Skip 1 hour. Each of the three chickens will eat twice.':'Store 6 wheat together, then skip 1 hour.')
-      else if(pen.animals.some(a=>a.units))line('Collect each egg. Idle chickens wait 24 hours from their last meal.')
-      else if(lesson.eggs===3&&lesson.tick>=rules.stop+rules.critical)line('Idle chickens eat just once a day. Withdraw any unused wheat or feed by hand with water to start another egg.')
-      else if(lesson.eggs===3)line(pen.meals>=3?'Skip 24 hours and check the shared feeder.':'Store 6 wheat again and skip 24 hours. The three idle chickens will eat just 3 wheat in total.')
+      else if(pen.animals.some(a=>a.units))line('Collect each egg. Idle chickens wait 30 hours from their last meal.')
+      else if(lesson.eggs===3&&lesson.tick>=rules.stop+rules.critical)line('Idle chickens eat every 30 hours. Withdraw any unused wheat or feed by hand with water to start another egg.')
+      else if(lesson.eggs===3&&pen.meals>=3){
+        const next=Math.min(...feedSchedule(pen,lesson.tick).next.filter(Boolean))-lesson.tick
+        if(next===6*rules.stop)line('No wheat spent after 24 hours. Skip another 6 hours for the next meal.')
+        else if(next===rules.critical)line('Skip 24 hours to check the balance, then another 6 hours for the next meal.')
+        else line('Idle chickens eat every 30 hours from their last meal.')
+      }else if(lesson.eggs===3)line('Store 6 wheat again and skip 30 hours. The three idle chickens will eat just 3 wheat in total.')
       const skip=nav()
-      for(const [label,ticks] of [['30m',rules.hunger],['1h',rules.stop],['24h',rules.critical],['72h',rules.death]])doIt(skip,'+ '+label,'skip',ticks)
+      for(const [label,ticks] of [['30m',rules.hunger],['1h',rules.stop],['6h',6*rules.stop],['24h',24*rules.stop],['30h',rules.critical],['72h',rules.death]])doIt(skip,'+ '+label,'skip',ticks)
       feeder(lesson,pen,0)
       const controls=nav()
       if(pen.level<rules.minimum)doIt(controls,lesson.rain?'Stop rain':'Refill with rain','rain')

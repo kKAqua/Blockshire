@@ -377,7 +377,7 @@ export function renderField(host,ctx) {
       el(text,'h3',title(rows,3000+crop))
       const duration=(BigInt(spec.baseBlocks)*BigInt(spec[g.climate])+9n)/10n
       el(text,'small','Base growth '+time(duration)+' · Base yield '+spec.units)
-      if(ctx.c.RoundPolicy?.maxLifespan){
+      if(ctx.c?.RoundPolicy?.maxLifespan){
         const life=el(card,'small','Checking crop lifespan…')
         Promise.resolve(ctx.c.RoundPolicy.maxLifespan(3000+crop)).then(n=>{
           life.textContent='Maximum lifespan · '+time(n)+' from planting, including time after maturity.'

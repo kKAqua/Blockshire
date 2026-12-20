@@ -43,8 +43,8 @@ interface IFeeReader { function FEE_BPS() external view returns (uint256); }
 /// one numbered animal. The market and the pen use the same identity.
 abstract contract AnimalLife {
     using SafeERC20 for IERC20;
-    ILifeRound private immutable lifeRound;
-    AnimalNFT public immutable animalNFT;
+    ILifeRound private lifeRound;
+    AnimalNFT public animalNFT;
     uint64 public lifespanRevision;
     mapping(uint256 => uint32) private limits;
     uint256 public liveCount; // high water mark. Never reuse a retired serial.
@@ -317,7 +317,7 @@ abstract contract AnimalLife {
 /// create this NFT. An animal never becomes an unredeemed voucher again.
 contract AnimalNFT is ERC721 {
     using Strings for uint256;
-    AnimalLife public immutable policy;
+    AnimalLife public policy;
     error OnlyPolicy();
 
     constructor() ERC721("BlockShire Livestock","BSL") { policy = AnimalLife(msg.sender); }

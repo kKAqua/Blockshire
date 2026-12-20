@@ -1,4 +1,4 @@
-import {animalRecord,supportsAnimals,planAnimal,voucherStep,lifetime} from './livestock.mjs'
+import {animalRecord,animalListing,supportsAnimals,planAnimal,voucherStep,lifetime} from './livestock.mjs'
 import {individual,effective} from './pet-profile.mjs'
 import {checkRules,readBreed,duration,feedingTerms,feeInSeed,checkedWear} from './balance.mjs?v=004rc4'
 import {readFeeder,readFeedStock,planFeeder} from './feeding.mjs?v=004rc4'
@@ -84,6 +84,7 @@ async function readPen(who,slot,at,c,occupied,water,opened) {
       individual=await animalRecord(c,serial,at)
       check(individual&&same(individual.owner,who)&&individual.breed===Number(breed)&&
         individual.slot===slot&&individual.position===position)
+      individual.listing=await animalListing(c,individual,at)
     }
     const dead=individual?.dead??o.dead
     check(dead||Number(o.lastFed)===feeding.lastFed&&feeding.stage<4)
@@ -814,6 +815,7 @@ export function renderRanch(host,ctx) {
       for (const p of pen.animals) {
         const box = element(boxes,'article',null,'tile pen-spot '+(!p.occupied?'vacant':p.dead?'lost':p.resolved?'ready':'occupied'))
         const pos = p.position
+        const listed=p.individual?.listing?.open
         element(box,'strong','Spot '+(pos+1)+' · '+(p.occupied ? name : 'Empty'))
         if(p.individual){
           const x=p.individual
@@ -826,6 +828,7 @@ export function renderRanch(host,ctx) {
           }
           remaining()
           timers.push(remaining)
+          if(listed)note(box,'Listed · Cancel the listing before moving or clearing this animal.')
           if(ctx.open)button(box,'Animal market · #'+x.id,()=>ctx.open('market',{animalTab:'mine',animalSerial:x.id}),false,false).className='secondary'
         }
         if(p.occupied&&!p.dead){
@@ -869,7 +872,7 @@ export function renderRanch(host,ctx) {
           element(box,'p','Dead · Spot occupied','warn')
           note(box,(fee?'Pay '+price+' to free this spot.':'No SEED fee to free this spot.')+' No animal or produce will be returned.')
           if(short)element(box,'small','Not enough SEED. Refresh after topping up.','warn')
-          button(box,fee?'Clear spot · '+price:'Clear spot · No SEED fee',go(pos,'clear'),short)
+          if(!listed)button(box,fee?'Clear spot · '+price:'Clear spot · No SEED fee',go(pos,'clear'),short)
         } else if (p.resolved) {
           element(box,'b',p.units?p.units+' × '+product+' ready':'No produce this cycle')
           note(box,p.units?'Collect before feeding again.':'Clear the cycle, then feed again.')
@@ -892,7 +895,7 @@ export function renderRanch(host,ctx) {
             feed.disabled=!!blocked
             if(boost)boost.disabled=stock<BigInt(meal.units)||level<boosted.water
           })
-          button(box,'Return to bag',go(pos,'remove'),false,false).className='secondary'
+          if(!listed)button(box,'Return to bag',go(pos,'remove'),false,false).className='secondary'
         }
       }
       updateTimers(state.live||state)

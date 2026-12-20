@@ -500,9 +500,24 @@ async function livestock(parent,ui,tab,end,focus){
     const stage=['Healthy','Hungry','Production paused','Critical','Dead'][x.stage]
     el(card,'strong',stage+(x.dead?' · Disposal '+price(x.fee):''),x.stage>=3?'warn':'')
     const age=note(card,'')
+    const schedule=x.care
+    const hunger=schedule&&!x.dead?note(card,''):null
+    if(schedule){
+      const traits=el(card,'details',null,'ranch-notes')
+      const time=ticks=>lifetime(ticks,frame.speed)
+      const food=item(ctx,'Farm',4000n+schedule.food)
+      el(traits,'summary','Care & production traits')
+      note(traits,'Each meal · '+schedule.amount+' × '+food.name+' · Production cycle '+time(schedule.period))
+      note(traits,'Water use in pen · '+schedule.water+' units per tick, '+(900n*schedule.water)+
+        ' per game day ('+time(900n)+'). Check the trough in the pen.')
+      note(traits,'Time since a meal · Hungry after '+time(schedule.hungry)+', production stops after '+time(schedule.stop)+
+        ', critical after '+time(schedule.critical)+', starvation after '+time(schedule.starve)+'.')
+      note(traits,'Adopted at tick '+x.born+' · Maximum age at tick '+x.expiresAt+'.'+
+        (x.dead?'':' Moving into a pen applies its care schedule. Age and last meal carry over.'))
+    }
     const busy=!x.dead&&!!x.ready
     if(busy)note(card,'Can be listed now. Collect the current cycle before sale or withdrawal.')
-    else if(!x.dead)note(card,'Hunger can shorten this lifespan.')
+    else if(!x.dead&&!hunger)note(card,'Hunger can shorten this lifespan.')
     const controls=row(card)
     const act=(kind,params)=>()=>ui.submit(()=>planAnimal(ctx,x,kind,params))
     if(o.open){
@@ -530,10 +545,10 @@ async function livestock(parent,ui,tab,end,focus){
         }catch(error){estimate.textContent=error.message;send.disabled=true}
       }
     }
-    if(own){
+    if(own&&!x.dead&&!x.inBag)button(controls,'Visit pen',()=>ctx.open('pen',{pen:x.slot}))
+    if(own&&!o.open){
       if(x.dead)button(controls,'Dispose · '+price(x.fee),act('dispose'),ctx.state.balance<x.fee)
       else if(!x.inBag){
-        button(controls,'Visit pen',()=>ctx.open('pen',{pen:x.slot}))
         if(!busy)button(controls,'Move to bag',act('withdraw'))
       }else{
         const places=availableSpots(ctx,x)
@@ -551,6 +566,11 @@ async function livestock(parent,ui,tab,end,focus){
       const remaining=x.expiresAt>tick?x.expiresAt-tick:0n
       age.textContent='Max lifespan · '+lifetime(x.expiresAt-x.born,frame.speed)+
         (x.dead?'':' · '+lifetime(remaining,frame.speed)+' left')+' · Last fed at tick '+x.lastFed
+      if(hunger){
+        const left=x.lastFed+schedule.starve-tick
+        hunger.textContent=(left>0n?'Starvation in '+lifetime(left,frame.speed)+' without food.':'Refresh to check feeding status.')+
+          (x.inBag?' No meals in a bag.':' A feeder can extend this time.')
+      }
       if(expired||!x.dead&&!remaining)age.textContent+=' · Refresh to check status.'
     })
   }

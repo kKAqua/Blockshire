@@ -117,6 +117,17 @@ async function verify(provider, m, c, abi, report) {
     if(codes.size%4===0)report('Checking contracts… '+(55+Math.floor(40*codes.size/addresses.length))+'%')
   }))
   await verifyLive(pinned,'sepolia',m,abi)
+  // Earlier rounds do not have serialised livestock. For a lifecycle round
+  // the trading policy itself takes payment and receives the exact voucher.
+  const policy=c.RoundPolicy.interface
+  if(policy.hasFunction('animalView')||policy.hasFunction('maxLifespan')||c.Homestead.interface.hasFunction('cropExpiresAt')){
+    const methods=['animalView','animalSale','animalCareTraits','serialAt','liveCount','maxLifespan','animalNFT',
+      'listAnimal','buyAnimal','cancelAnimal','disposeAnimal','restable','withdrawAnimal']
+    check(m.addresses.RoundPolicy===m.addresses.Marketplace&&m.codeHashes.RoundPolicy===m.codeHashes.Marketplace&&
+      methods.every(name=>policy.hasFunction(name))&&c.Homestead.interface.hasFunction('cropExpiresAt')&&
+      c.Farm.interface.hasFunction('safeTransferFrom(address,address,uint256,uint256,bytes)'),
+      'The animal market and farm contracts do not match this round.')
+  }
   check(c.Seed.interface.hasFunction('FIXED_SUPPLY')&&c.Seed.interface.hasFunction('availableReserve'),
     'This game requires the fixed-supply SEED deployment.')
   const fixed=160000n*10n**18n

@@ -4,7 +4,7 @@ import {scoutTraits,cropName} from '../../../frontend/ver-004/game/scout-rules.m
 import { assetPath } from '../../../scripts/asset-paths-v3.mjs'
 import {withTalents,flatten,specialNames,tagNames,conditions as talentConditions} from './talents.mjs'
 import assert from 'node:assert/strict'
-import { automaticFeeding, worldDefaults, lifespanTrait } from '../admin/world.mjs'
+import { automaticFeeding, worldDefaults, lifespanTrait, voucherRoute, legacyAnimalRoute, voucherTraits } from '../admin/world.mjs'
 import { disposalQuote, releaseTag } from './deploy-core.mjs'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -20,7 +20,7 @@ const tools = {
   7005:{name:'Hammer', nameZh:'锤子', path:'ver-003/nft/icons/7005.svg'},
   7006:{name:'Sickle', nameZh:'镰刀', path:'ver-003/nft/icons/7006.svg'}
 }
-const routes = ['Seed shop','Harvest','Animal purchase or live return','Collect','Craft','Tool claim','Later item']
+const routes = ['Seed shop','Harvest',legacyAnimalRoute,'Collect','Craft','Tool claim','Later item']
 const categories = ['Character','House','Farm','Pet','Seed','Crop','Livestock','Product','Fertilizer','Item','Feed','Watering can','Bucket','Hoe','Hammer','Sickle']
 const effects = ['None','Growth','First watering','Fertilizing','Coastal growth','Taming','Pet amplifier','Fertilizer credit','Feed credit',...specialNames]
 const conditions = [
@@ -55,11 +55,17 @@ export function livestockSnapshot(doc,id,plan,includeLifespan=true) {
   const {world}=worldDefaults(plan)
   const rule=world['animalCare-'+(id-5000)]
   assert.equal(rule?.length,5)
+  // Pre-lifespan RC4 used a 24-hour idle interval at 10×. Live exports read
+  // the active breed rule directly and keep any operator override.
+  if (!includeLifespan) rule[2]=432000
   const climatesSeen=new Set()
+  const traits=voucherTraits(rule,plan.thirst[id-5000])
   const attributes=[]
   const add=(trait_type,value)=>attributes.push({trait_type,value})
   for(const item of doc.attributes) {
     const key=item.trait_type
+    if (key===lifespanTrait||traits.some(([name])=>key===name)) continue
+    if (key==='Mint route') { add(key,includeLifespan?voucherRoute:legacyAnimalRoute); continue }
     if(['Automatic feeding','Feeder capacity (meals)','Feeder capacity per pen (meals)','Feeder unlock per pen (SEED)'].includes(key)) continue
     if(key==='Care basis') {
       add(key,careBasis)
@@ -77,6 +83,7 @@ export function livestockSnapshot(doc,id,plan,includeLifespan=true) {
   }
   assert.equal(climatesSeen.size,3)
   assert.ok(attributes.some(a=>a.trait_type==='Care basis'))
+  if (includeLifespan) for(const [key,value] of traits) add(key,value)
   const snapshot={...doc,attributes}
   return includeLifespan?lifespanSnapshot(snapshot,id,plan):snapshot
 }
@@ -157,7 +164,8 @@ export async function catalog(c,addresses,artDir,out) {
       add('Standard',standard)
       for(const [name,n] of resources) add(name,n)
       if(collection==='Farm'||collection==='Items') {
-        add('Mint route',routes[Number(await c[collection].mintRoute(id))])
+        const route=Number(await c[collection].mintRoute(id))
+        add('Mint route',lifespan!=null&&route===2?voucherRoute:routes[route])
         if (id===7000 || id===7001) {
           const ingredients=[]
           const base=id===7000 ? 6000 : 4000
@@ -261,7 +269,13 @@ export async function catalog(c,addresses,artDir,out) {
           add('Dead animals','Occupy a slot until paid removal')
           add('Disposal fee (SEED)',fee / 10n**18n)
         }
-        if(lifespan!=null) add(lifespanTrait,lifespan)
+        if(lifespan!=null) {
+          if (!seed) {
+            const water=resources.find(([key])=>key==='Water per block')[1]
+            for (const [key,value] of voucherTraits(care,water)) add(key,value)
+          }
+          add(lifespanTrait,lifespan)
+        }
       }
       const file = pet ? gen+'/'+id : standard==='ERC-721' ? String(id) : padded(id)
       records.push({collection,id,category,standard,attributes,bonuses,path:'metadata/'+collection+'/'+file+'.json'})

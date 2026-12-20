@@ -2,6 +2,7 @@ import {demand,duration,dueTicks,feeInSeed,readBreed,readCrop,readGearRules,read
 
 import {scoutTraits,cropName} from './scout-rules.mjs'
 import {realSeconds} from './clock.mjs'
+import {lifetime} from './livestock.mjs'
 
 // NFT appearance comes from Studio. Numerical game rules are read at the
 // wallet snapshot block, including for designs the player does not own.
@@ -53,6 +54,26 @@ export async function liveTraits(ctx,card,traits) {
     const spec=seed?state.rules?.crops[index]??await readCrop(c,index,at):
       state.rules?.breeds[index]??await readBreed(c,index,at)
     set('Applies to',seed?'New plantings':'New pens')
+    const modern=typeof c.RoundPolicy?.maxLifespan==='function'
+    if(modern){
+      const limit=await c.RoundPolicy.maxLifespan(id,at)
+      set('Maximum Lifespan (ticks)',limit)
+      if(state.speed)set('Maximum lifespan at '+state.speed+'×',lifetime(limit,state.speed))
+      set('Age begins',seed?'At planting. Harvest before expiry.':'At adoption in a pen. Feeding and transfer never reset age.')
+      if(!seed){
+        set('Mint route','Animal adoption voucher')
+        set('Applies to','New adoptions. Each occupied pen keeps its care schedule.')
+        set('Hunger (ticks)',spec.hungryAfter)
+        set('Production stop (ticks)',spec.stopAfter)
+        set('Critical (ticks)',spec.criticalAfter)
+        set('Starvation (ticks)',spec.dieAfter)
+        if(state.speed){
+          set('Feeder while producing',lifetime(spec.hungryAfter,state.speed)+' since last meal')
+          set('Feeder while idle',lifetime(spec.criticalAfter,state.speed)+' since last meal')
+          set('Starvation without food',lifetime(spec.dieAfter,state.speed)+' since last meal')
+        }
+      }
+    }
     set('Shop price (SEED)',seed?spec.seedCost:spec.cost)
     values.delete('Base duration (blocks)')
     values.delete('Water per block')
@@ -67,7 +88,8 @@ export async function liveTraits(ctx,card,traits) {
       set('Base production (units)',spec.units)
       set('Feed item ID',4000+spec.food)
       set('Feed units',spec.amount)
-      set('Care basis','Game ticks since entry or last meal, independent of climate and production boosts')
+      set('Care basis',modern?'Time since adoption or last meal. In a bag the clock runs without food or water.':
+        'Game ticks since entry or last meal, independent of climate and production boosts')
       values.delete('Feeder capacity (meals)')
       set('Feeder capacity per pen (meals)',spec.mealCapacity)
       set('Feeder unlock per pen (SEED)',state.rules?.feederPrice??await c.FarmBalance.feederPrice(at))
