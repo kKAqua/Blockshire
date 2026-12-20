@@ -77,6 +77,12 @@ function options(){
 }
 el('repair-fee').oninput=e=>{if(e.target.validity.valid)fee(e.target.valueAsNumber)}
 el('repair-fee').onchange=e=>{e.target.value=cost()}
+addEventListener('storage',event=>{
+  if(event.key!=='blockshire:editor:crossings:1:fee')return
+  if(el('route-options').open)el('repair-fee').value=cost()
+  designGate?.sync()
+  if(active==='play')notify(!document.hidden,true)
+})
 el('routes').onclick=()=>{options();el('repair-fee').value=cost();el('route-options').showModal()}
 el('dismiss-routes').onclick=()=>el('route-options').close()
 for (const img of document.images) img.src = document.querySelector('link[rel=icon]').href

@@ -4,7 +4,8 @@ const bs=window.BS
 await bs.ready
 function render(){
   const all=bs.list()
-  $('#count').textContent=all.length+' 款'
+  const x=bs.stats()
+  $('#count').textContent=x.total+' 款 · 本机定稿 '+x.finals+' · 素材草稿 '+x.drafts+' · 场景引用 '+x.linked+' 款 · 待复核 '+x.stale+' 款'
   const party=[4,7,0].map(i=>bs.get('GenesisCharacters/1/'+i)).map(a=>icon(a.image))
   $('#party').replaceChildren(...party)
   const chosen=['GenesisCharacters/1/7','Houses/1/0','Farms/1/1','Wildlife/1/1','Farm/1/4000','Items/1/7002']
@@ -14,15 +15,15 @@ function render(){
     link.append(icon(a.image),node('b',groups[c]),node('small',all.filter(x=>x.collection===c).length+' 款'))
     return link
   }))
-  const editor=bs.read('editor'),admin=bs.read('admin')
+  const editor=bs.read('editor')
   const items=bs.activity().slice(0,5).map(({topic,key,at})=>{
     const a=bs.get(key)
     const name={final:'NFT Studio',draft:'Studio 草稿',editor:'Editor',admin:'Dashboard'}[topic]
     const summary={
       final: a?.name+' · '+groups[a?.collection]+' #'+a?.id+' · 已定稿 v'+a?.revision,
       draft: (bs.read('draft',key)?.name||a?.name)+' · 已保存草稿',
-      admin: '运营配置 · '+Object.keys(admin?.assets||{}).length+' 款资产',
-      editor: (editor?.currentName||editor?.project||'场景项目')+' · '+editor?.sceneCount+' 个场景'
+      admin: (key==='ver-004-rc4'?'Ver. 004':'旧版')+' 运营配置 · '+Object.keys(bs.read('admin',key)?.assets||{}).length+' 款资产',
+      editor: (editor?.currentName||typeof editor?.project==='string'&&editor.project||'场景项目')+' · '+(editor?.sceneCount??'—')+' 个场景'
     }[topic]
     const row=assetLink(topic==='final'?'assets':topic==='draft'?'studio':topic,key,'','update')
     row.append(node('b',name),node('span',summary),node('time',new Date(at).toLocaleString('zh-CN',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})))

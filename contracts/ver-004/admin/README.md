@@ -2,19 +2,23 @@
 
 [中文白皮书](../../../docs/ver-004/README.md#store) · [部署与恢复](../ROUNDS.md) · [公开记录导入](../scripts/IMPORT.md) · [English](#english)
 
-[管理台](https://kkaqua.github.io/Blockshire/ver-004/#nfts)默认使用沙盒。**RC4 尚未部署，沙盒演练只修改本地数据。** [Genesis 预设](../config/genesis.dashboard.json)与[原始示例](../config/genesis.example.json)可用于核对初始配置。真实操作需先连接对应部署并核对网络、合约地址和权限。
+[管理台](https://kkaqua.github.io/Blockshire/ver-004/)默认使用沙盒。**RC4 尚未部署，沙盒调整只在当前页面生效。** [Genesis 预设](../config/genesis.dashboard.json)与[原始示例](../config/genesis.example.json)可用于核对初始配置。真实操作需先连接对应部署并核对网络、合约地址和权限。
+
+总览统计工具箱使用情况和运营数据。按 `/` 搜索参数、资产编号或合约方法。「参数」将规则分为七组。「资产」提供单款编辑和批量对照。「系统」集中管理轮次、金库、操作记录和部署草稿。
+
+在「系统 → 部署草稿」中选择「保存并同步」，同一浏览器、同一站点下的 Studio 和 Editor 可读取新配置。若定稿有更新，总览会列出需要复核的款式。保存前请核对定稿属性和配置差异。换设备前请导出配置。
 
 农牧参数、自动喂食槽状态及预存食物归属于本轮家园的 `balanceRules()` 实例。与 `BalanceFactory.implementation()` 核对实现后，使用实例地址读取规则、提交交易并检查事件。
 
 ## 秘境路线修复费
 
-在「全局参数 → 市场与奖励」或宠物的「关联规则」中查看修复费。平原与雪地各有一座石桥，海边有一艘小船。每个钱包按地区首次修复时付费，初始报价为 100 SEED。已修复的路线保留通行资格。每次侦察仍需满足遭遇条件并手动发起 Scout。
+在「参数 → 宠物与秘境」或宠物的「关联规则」中查看修复费。平原与雪地各有一座石桥，海边有一艘小船。每个钱包按地区首次修复时付费，初始报价为 100 SEED。已修复的路线保留通行资格。每次侦察仍需满足遭遇条件并手动发起 Scout。
 
 Homestead 管理员可将全服统一报价调整为 1 至 9,999 整 SEED。管理台读取同一区块的 `Habitat.repairPrice()` 和 `petRevision()`。执行 `setRepairPrice(price, expectedPetRevision)` 前核对差异，确认后检查 `RepairPriceChanged` 和新报价。宠物参数版本已变化时，刷新后再预览。
 
 ## 动物照料与喂食槽报价
 
-在「NFT 管理」选中动物或对应畜产品，进入「关联规则」查看[品种照料参数](../../../docs/ver-004/README.md#care)。家园所有者可以按品种调整四个时间点及每栏的共享储粮上限。也可在[全局参数](https://kkaqua.github.io/Blockshire/ver-004/#world)的「时间与水源 → 自动喂食槽解锁」调整所有牧栏共用的解锁报价。
+在「NFT 管理」选中动物或对应畜产品，进入「关联规则」查看[品种照料参数](../../../docs/ver-004/README.md#care)。家园所有者可以按品种调整四个时间点及每栏的共享储粮上限。也可在[参数](https://kkaqua.github.io/Blockshire/ver-004/#world)的「养殖与喂食 → 自动喂食槽解锁」调整所有牧栏共用的解锁报价。
 
 | 参数 | RC4 初始值 | 修改后何时生效 |
 | --- | --- | --- |
@@ -50,7 +54,7 @@ Homestead 管理员可将全服统一报价调整为 1 至 9,999 整 SEED。管�
 
 ## English
 
-The Homestead owner can change the one-time route repair price under global market settings or linked pet rules. A wallet pays once per region for the Plains bridge, Snow bridge or Coast skiff. The shared price starts at 100 whole SEED and can range from 1 to 9,999. Existing repairs remain valid. A repair does not automatically start a Scout.
+The Homestead owner can change the one-time route repair price under Settings → Pets and encounters or linked pet rules. A wallet pays once per region for the Plains bridge, Snow bridge or Coast skiff. The shared price starts at 100 whole SEED and can range from 1 to 9,999. Existing repairs remain valid. A repair does not automatically start a Scout.
 
 The [NFT dashboard](https://kkaqua.github.io/Blockshire/ver-004/#nfts) starts in a local sandbox. RC4 is pending deployment. With a verified deployment selected, open a crop or animal product and choose inventory management. A successful buyback adds exactly the purchased quantity to inventory and listings. Direct transfers and minted stock need separate listing.
 

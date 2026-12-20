@@ -385,6 +385,7 @@ test(
     await write('OfficialStore', 'setPriceChecked', 2, 2, 3, seed(200), seed(100), true, 3, seed(300), 0)
     await write('OfficialStore', 'setBudgetChecked', 2, seed(900), 0)
     await write('OfficialStore', 'listChecked', m.addresses.Farms, 3, 1, 0, 1)
+    await write('Genesis', 'setImageURI', m.addresses.Farms, 3, 'ipfs://example/3.png')
     await write('Genesis', 'setBaseURI', m.addresses.Farms, 'ipfs://example/')
     await write('Genesis', 'setPrice', m.addresses.MockUSDT, 0)
     await write('AttributeRegistry', 'setGeneration', 9, 2)
@@ -393,6 +394,8 @@ test(
     await write('MintController', 'mintStock', 9, 2, 7007)
     const s = await x.reload()
     const row = (id) => s.rows.find((r) => r.key === id)
+    assert.equal(s.imageUris['Farms/3'],'ipfs://example/3.png')
+    assert.ok(s.history.some(e=>e.event==='ImageChanged'&&e.key==='2-2-3'))
     const r = row('2-2-3')
     await x.detail(r, s)
     assert.equal(r.inventory[3], '1')
@@ -734,6 +737,8 @@ test('prices and UTC caps follow the selected plan with independent tool prices'
 })
 
 const balancesAbi = {
+  Genesis:['function setImageURI(address,uint256,string)','function imageURI(address,uint256) view returns (string)',
+    'event ImageChanged(address indexed collection,uint256 indexed id,string uri)'],
   OfficialStore: ['function burnProduce(uint256,uint256,uint256,uint256)',
     'event ProduceBurned(uint256 indexed id,uint256 units,uint256 remaining)'],
   RoundPolicy:['function setSpeed(uint8,uint64)','function speed()','function speedRevision()'],

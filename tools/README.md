@@ -6,9 +6,15 @@
 | --- | --- | --- |
 | 工具箱首页 | [toolbox/](toolbox/) | [Toolbox](https://kkaqua.github.io/Blockshire/toolbox/) |
 | 场景、交互点和 NPC 编辑 | [editor/](editor/) | [Scene Editor](https://kkaqua.github.io/Blockshire/editor/) |
-| NFT 角色与组件编辑 | [toolbox/studio/](toolbox/studio/) | [NFT Studio](https://kkaqua.github.io/Blockshire/toolbox/studio/) |
-| 已发布的运营后台 | [toolbox/admin/](toolbox/admin/) | [Admin](https://kkaqua.github.io/Blockshire/toolbox/admin/) |
+| 角色、房屋和宠物编辑 | [toolbox/studio/](toolbox/studio/) | [NFT Studio](https://kkaqua.github.io/Blockshire/toolbox/studio/) |
+| Ver. 004 运营管理与配置 | [admin/](../contracts/ver-004/admin/) | [Dashboard](https://kkaqua.github.io/Blockshire/ver-004/) |
 | 查看工具间共享的素材 | [toolbox/assets/](toolbox/assets/) | [Assets](https://kkaqua.github.io/Blockshire/toolbox/assets/) |
+
+## 三个工具如何协作
+
+[Dashboard](https://kkaqua.github.io/Blockshire/ver-004/) 管理参数和天赋。进入「系统 → 部署草稿」保存并同步后，Studio 和 Editor 可读取配置。沙盒调整为临时试算，宠物试算可单独发送至 Editor。Studio 管理美术与展示属性，定稿后同步给其他工具。Editor 保存场景引用，总览按不同款式统计引用数，并列出配置保存后又更新过的定稿。
+
+同步范围是同一浏览器中同一站点的页面。保存不会发布游戏或提交链上交易。[原管理入口](https://kkaqua.github.io/Blockshire/toolbox/admin/) 会保留查询参数并跳转到新管理台。[旧版资料](https://kkaqua.github.io/Blockshire/toolbox/admin/legacy.html) 仍可单独打开。
 
 ## 宠物动作和秘境预览
 
