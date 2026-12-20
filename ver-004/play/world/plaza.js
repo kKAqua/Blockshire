@@ -96,17 +96,19 @@ globalThis.createSquare=function({scene,BS,people,reduced}){
         if(a===me)BS.follow(c,player,t,2*scale)
         cast(a.hero,a.x,a.y,a.face,size,a.walk,a.stride,true)
       }
-      for(const a of actors)if(a.y<bin.y)draw(a)
-      bin.paint(c,hover==='discard')
-      for(const a of actors)if(a.y>=bin.y&&a.y<680)draw(a)
+      for(const a of actors)if(a.y<680)draw(a)
       const behind=actors.some(a=>Math.abs(a.x-1156)<95&&a.y>445&&a.y<570)
       if(behind)c.globalAlpha=.65
       pool.paint(c,reduced?1:t,figure,art)
       c.globalAlpha=1
       // Sort the planted seats and booths by their ground contact.
       // Let a passing player remain visible behind tall awnings.
-      let layer=0
+      let layer=0,binDrawn=false
       function drawProps(y){
+        if(!binDrawn&&y>=bin.y){
+          bin.paint(c,hover==='discard')
+          binDrawn=true
+        }
         while(layer<foreground.length&&foreground[layer].y<=y){
           const {art,x,y:base,front,top=160,vendor}=foreground[layer++]
           const left=x-art.width/2

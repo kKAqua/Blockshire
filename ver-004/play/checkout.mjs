@@ -1,7 +1,7 @@
 import {presentOffer} from './admission.mjs?v=78aec7aa97babb57'
 import {node,button,units} from './panels.mjs?v=78aec7aa97babb57'
 import {tokenAmount} from '../onboarding.mjs?v=78aec7aa97babb57'
-import {paymentPlan} from './session.mjs?v=348284d001362480'
+import {paymentPlan} from './session.mjs?v=729543dddb2377aa'
 const label={faucet:'Collect 1,000 test tokens',activateAtGrant:'Activate account',requestDraw:'Draw a pack',requestAdminDraw:'Draw again from shared supply',claim:'Collect your card',
   deliver:'Complete delivery',equip:'Equip',buy:'Buy',plant:'Plant',fertilize:'Fertilize',water:'Water',harvest:'Harvest',
   claimToolAt:'Claim a free tool',buyToolAt:'Buy a tool',drawWater:'Draw water',fillTrough:'Fill trough',craftAtCost:'Craft supplies',

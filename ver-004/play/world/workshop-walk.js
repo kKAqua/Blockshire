@@ -1,6 +1,6 @@
 // The workshop runs inside the same sandbox as the market. Only the smith
 // forwards an interaction to the parent, never the doorway or room load.
-globalThis.enterWorkshop=function({canvas,BS,smithId,people,drawGenesis,routePlanner,interact,leave,reduced}){
+globalThis.enterWorkshop=function({canvas,BS,smithId,people,drawGenesis,routePlanner,interact,leave,reduced,shade}){
   const room=makeWorkshop(),c=canvas.getContext('2d',{alpha:false})
   const {width,height,spawn,smith,counter,exit,can}=room
   const actor={x:spawn[0],y:spawn[1],stride:0,face:'front',walk:false}
@@ -139,6 +139,7 @@ globalThis.enterWorkshop=function({canvas,BS,smithId,people,drawGenesis,routePla
       c.fillStyle='#ffedbf';c.fillRect(x-12,y+2,24,13);c.fillRect(x-2,y+15,3,4)
       c.fillStyle='#532931';for(const i of [-7,0,7])c.fillRect(x+i-2,y+7,4,4)
     },reduced,actor.y,actor.x)
+    shade?.(c,width,height)
     BS.world({...view,actor,baseScale:2},c)
     near.hidden=!id
     if(id){
