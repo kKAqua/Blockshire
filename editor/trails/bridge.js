@@ -177,6 +177,7 @@
       rock(1590,698,.72,true,true)
       rock(1548,747,.63);cover(1618,705,.68,true)
       rock(1644,688,.44);flowers(1594,681,.61,true)
+      rock(1611,671,.47,true);flowers(1614,666,.53,true)
       for(const [x,y,k,flip] of [[1311,741,.48,false],[1567,763,.61,true]]){
         stamp(x,y,k,1354,538,'M1316 505L1320 504L1336 520L1329 477L1335 469L1348 507L1347 455L1357 448L1361 499L1371 461L1378 463L1372 514L1391 485L1396 486L1376 536L1356 548L1332 537Z',flip)
       }
@@ -315,6 +316,12 @@
     }
     c.restore()
     thresholds()
+    // Tufts and grit creep over the shaded corners of the outermost slabs.
+    for(const x of [1258,1586])for(let i=0;i<23;i++){
+      const u=x+rand(14)-6,v=(i%2?611:646)+rand(8)-4
+      box(snow?'#cdddea':i%3?'#7c8548':'#a5b242',u,v,2+rand(3),1+rand(2))
+      if(!(i%4))box(snow?'#f6fdff':'#bac75c',u,v-2,2,3)
+    }
     // Only the centre falls away. Expose the fracture edge and loose rubble.
     if(!fixed){
       // Expose the snapped blocks from the underside up. Keep their top
@@ -342,10 +349,10 @@
         const u=end(row,east),v=599+row*10-height(u),dir=east?1:-1
         for(let i=0;i<3;i++){
           const x=u+dir*rand(5)
-          box(mortar,x,v+rand(9),rand(4)+1,rand(3)+1)
+          box(side[2],x,v+rand(9),rand(3)+1,rand(2)+1)
           box(top[rand(4)],x,v+rand(6),3,2)
         }
-        box(outline,u-1,v+11,3,rand(4)+3)
+        box(mortar,u-1,v+11,2,rand(4)+3)
       }
     }
     // The parapet shades the first row of paving. Interrupted seams keep
@@ -371,7 +378,7 @@
         for(let i=0;i<12;i++){
           const phase=i*.92+Math.floor(t*7)/7*2.7+x*.7
           const u=x-8*k+i*1.6*k+Math.sin(phase)*1.5
-          const v=y+Math.cos(i*.45)*.7+Math.sin(phase*.73)*1.3
+          const v=y+Math.cos((i-5)*.39)*1.3+Math.sin(phase*.73)*.95
           c.globalAlpha=.49+.45*Math.cos(phase)
           c.fillStyle=i%3===0?'#79daef':'#e6ffff'
           c.fillRect(Math.round(u*2)/2,Math.round(v*2)/2,1+(i%4),i%2?1:.5)

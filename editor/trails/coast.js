@@ -101,11 +101,11 @@ function headland(c,img,top){
 }
 // A crescent cay behind the pier. Cache the land, reefs and vegetation on
 // the sea layer; only the water outside the sand lip moves with the tide.
-const cayX=1133,cayY=202
-const shore=[[-85,-1,-1],[-80,-4,3],[-69,-8,7],[-65,-12,8],[-57,-14,13],
-  [-51,-16,14],[-40,-15,16],[-33,-18,14],[-26,-16,10],[-14,-15,7],[-10,-14,4],
-  [0,-14,3],[8,-13,4],[14,-10,7],[22,-11,12],[31,-9,15],[43,-8,16],
-  [52,-8,14],[59,-6,10],[68,-5,9],[76,-3,7],[80,0,6],[85,3,3]]
+const cayX=1139,cayY=201
+const shore=[[-85,-1,-1],[-80,-4,3],[-69,-8,7],[-65,-12,8],[-57,-14,12],
+  [-51,-16,15],[-40,-15,17],[-33,-18,17],[-28,-16,14],[-18,-15,12],[-11,-14,8],
+  [-5,-14,7],[2,-14,4],[9,-13,4],[14,-10,5],[22,-11,9],[31,-9,11],[43,-8,11],
+  [52,-8,10],[59,-6,12],[68,-5,13],[76,-3,10],[80,0,7],[85,3,3]]
 function rimAt(x,j){
   let k=1
   while(k<shore.length-1&&x>shore[k][0])k++
@@ -118,14 +118,17 @@ function island(c,img){
   c.translate(cayX,cayY)
   const r=rng(787)
   const dot=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(snap(x),snap(y),snap(w),snap(h))}
-  c.save();c.scale(1,.34)
+  c.save();c.scale(1,.36)
   const shelf=c.createRadialGradient(0,0,18,0,0,126)
   shelf.addColorStop(0,'#72e4c3');shelf.addColorStop(.5,'#29d3babe');shelf.addColorStop(1,'#28bade00')
   oval(c,0,0,126,126,shelf)
   c.restore()
   for(let i=0;i<68;i++){
     const x=r()*200-100,y=r()*43-19
-    if(abs(x)+abs(y)*1.7<118)oval(c,x,y,1+r()*7,.6+r()*1.45,i%4?'#0c737b43':'#88ffe747')
+    if(abs(x)+abs(y)*1.7<118){
+      const w=1+r()*7,h=.6+r()*1.45
+      for(let j=0;j<3;j++)dot(x+j*1.5,y+j,w*(1+sin(x+j)*.5),h*.55,i%4?'#0c737b35':'#88ffe739')
+    }
   }
   for(let x=-85;x<85;x+=.5){
     const a=snap(rimAt(x,1)+r()*.7),b=snap(rimAt(x,2)+r()*.8)
@@ -136,6 +139,7 @@ function island(c,img){
     dot(x,a,.5,b-a+.5,'#c99660')
     dot(x,a+.5,.5,b-a,'#ffce7a')
     dot(x,a+1,.5,max(.5,b-a-1-tide*.65),'#ffe9a7')
+    if(sin(x*.14)+cos(x*.43)>.35)dot(x,b+3+crest,.5,1.5+cos(x*.87),'#0874772f')
     if(r()>.48)dot(x,b-1.5-r(),1,.5,'#fffae0')
     if(r()>.76)dot(x,b+crest+1,1+r()*3,.5,'#d9ffffb5')
     if(r()>.5)dot(x,a+r()*(b-a),.5+r()*1.5,.5,r()>.36?'#ce8d534c':'#fffae7')
@@ -147,7 +151,7 @@ function island(c,img){
     c.clip(new Path2D(d));c.drawImage(img,0,0,1536,1024);c.restore()
   }
   const crown=[[7,35],[13,23],[24,15],[39,9],[55,12],[69,20],[76,30],
-    [80,15],[89,5],[106,2],[126,6],[141,10],[121,11],[110,19],
+    [80,24],[85,14],[96,10],[110,9],[123,10],[139,17],[125,14],[115,17],[106,21],
     [101,29],[119,22],[132,25],[146,34],[151,49],[138,41],[119,35],
     [105,39],[122,48],[130,60],[133,76],[124,65],[113,57],[99,57],
     [91,69],[87,69],[85,81],[80,95],[76,115],[61,115],[67,91],
@@ -175,15 +179,19 @@ function island(c,img){
     oval(c,x+4,y+4,w+2,5,'#ac713e67');oval(c,x,y,w,6,'#466442')
   }
   palm(-4,-9,-.27);palm(-52,-5,.33);palm(17,-5,.23)
+  boulder(-43,-3,.37);boulder(25,-3,-.22)
   boulder(-31,-6,.39);boulder(-14,-4,-.25)
-  for(let i=0;i<11;i++)grass(-61+i*10,-4+r()*4,(i%2?1:-1)*(.19+r()*.12))
-  palm(-24,-5,.52);palm(-47,0,-.40);palm(36,0,-.39);palm(48,-1,.26)
+  for(let i=0;i<7;i++){
+    crop(-50+i*15,-1+r()*3,(i%2?1:-1)*(.17+r()*.09),648,141,
+      'M571 118L577 90L599 84L608 61L636 69L660 47L683 58L710 93L702 118L691 132L665 139L639 129L616 139L585 133Z')
+  }
+  palm(-24,-5,.52);palm(-47,0,-.38);palm(31,0,.35);palm(50,-1,-.25)
   boulder(-68,3,-.25);boulder(-56,4,.15);boulder(-16,-2,.21)
   boulder(47,5,-.19);boulder(56,5,.13)
   for(const [x,y,k] of [[-59,2,.17],[-38,1,-.25],[-22,1,.14],[6,-3,.13],[27,3,-.19],[42,4,.14]])leaves(x,y,k)
   for(const [x,y,k] of [[-64,5,.18],[-46,4,-.16],[-31,3,.17],[-13,0,-.13],[21,3,.14],[36,5,.19],[51,6,-.15]])grass(x,y,k)
   crop(-40,12,.10,1060,767,'M993 792L1036 765L1011 752L1016 747L1042 752L1076 744L1084 728L1089 730L1085 747L1111 727L1117 730L1101 749L1124 744L1120 753L1086 761L1102 771L1099 774L1067 767L1040 779L1011 801Z')
-  crop(32,10,.115,1255,465,'M1233 457L1249 456L1256 449L1260 458L1276 462L1262 466L1266 479L1253 471L1243 477L1245 464Z')
+  crop(34,8.5,.10,1255,465,'M1233 457L1249 456L1256 449L1260 458L1276 462L1262 466L1266 479L1253 471L1243 477L1245 464Z')
   for(const [x,y,k] of [[-89,7,.135],[-81,9,.074],[68,4,-.14],[86,5,.105],[93,6,-.064]]){
     oval(c,x,y+1,abs(k)*63,1.5,'#56e0ca')
     boulder(x,y,k);dot(x-4,y+.5,4,.5,'#c3fff7')
@@ -412,7 +420,14 @@ function prepare(img){
   const sea=layer(731,0,749,512,c=>{
     water(c)
     headland(c,img,true);headland(c,img,false)
-    island(c,img)
+    // Cool the distant land independently from the foreground boat.
+    const land=layer(cayX-130,cayY-70,260,128,d=>{
+      island(d,img)
+      d.globalCompositeOperation='source-atop'
+      d.fillStyle=shade(d,0,cayY-60,0,cayY+20,'#6bc5e123','#46aed31d','#9acee215')
+      d.fillRect(cayX-130,cayY-70,260,128)
+    })
+    land(c)
   })
   const deck=layer(614,163,582,221,c=>jetty(c,img))
   const rail=layer(635,312,550,58,closeRail)
