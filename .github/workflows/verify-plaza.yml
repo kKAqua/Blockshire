@@ -35,3 +35,7 @@ jobs:
         if: ${{ !cancelled() }}
       - run: forge test -vv --match-contract '^MythicTest$' --gas-limit 4000000000
         if: ${{ !cancelled() }}
+      - run: node admin/build.mjs ../../dist/ver-004-rc4
+        if: ${{ !cancelled() }}
+      - run: node --test admin/world.test.mjs
+        if: ${{ !cancelled() }}

@@ -23,7 +23,7 @@ contract BuybackTreasury {
 
     using SafeERC20 for IERC20;
     address public immutable store = msg.sender;
-    IERC20 public immutable seed;
+    IERC20 public seed;
 
     constructor(IERC20 currency) {
         seed = currency;
@@ -43,10 +43,12 @@ interface IWishStock {
 /// Prices and budgets are shared by every individual of the same registered design.
 contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
     using SafeERC20 for IERC20;
-    Genesis public immutable game;
-    Homestead public immutable home;
-    BuybackTreasury public immutable pool;
-    IERC20 public immutable seed;
+    // These constructor-only links are stored once to keep MintController's
+    // combined creation code within the chain's initcode limit.
+    Genesis public game;
+    Homestead public home;
+    BuybackTreasury public pool;
+    IERC20 public seed;
 
     struct Price {
         uint128 sale;

@@ -2,6 +2,8 @@
 pragma solidity 0.8.30;
 
 import {MarketScenario, Marketplace} from "../MarketScenario.sol";
+import {EconomyFixture} from "./Economy.t.sol";
+import {WishingPool} from "../../src/WishingPool.sol";
 
 interface EventCheck {
     function expectEmit(bool, bool, bool, bool, address) external;
@@ -82,24 +84,24 @@ contract MarketplaceTest is MarketScenario {
         uint64 end = _expiry();
         uint64 nowBlock = uint64(vm.getBlockNumber());
         vm.expectRevert(Marketplace.Inactive.selector);
-        market.list(address(items), 4000, 1, 1, end);
+        market.list(address(items), 4000, 1, 50, end);
         vm.startPrank(ALICE);
         vm.expectRevert(Marketplace.UnknownAsset.selector);
-        market.list(address(seed), 4000, 1, 1, end);
+        market.list(address(seed), 4000, 1, 50, end);
         vm.expectRevert(Marketplace.InvalidTerms.selector);
-        market.list(address(items), 4000, 0, 1, end);
+        market.list(address(items), 4000, 0, 50, end);
         vm.expectRevert(Marketplace.InvalidTerms.selector);
         market.list(address(items), 4000, 1, 0, end);
         vm.expectRevert(Marketplace.InvalidTerms.selector);
-        market.list(address(items), 4000, 1, 1, nowBlock);
+        market.list(address(items), 4000, 1, 50, nowBlock);
         vm.expectRevert(Marketplace.InsufficientInventory.selector);
-        market.list(address(items), 4000, 4, 1, end);
+        market.list(address(items), 4000, 4, 50, end);
         vm.expectRevert(Marketplace.MissingApproval.selector);
-        market.list(address(items), 4000, 1, 1, end);
+        market.list(address(items), 4000, 1, 50, end);
         items.setApprovalForAll(address(market), true);
-        uint256 id = market.list(address(items), 4000, 1, 1, end);
+        uint256 id = market.list(address(items), 4000, 1, 50, end);
         vm.expectRevert(Marketplace.AlreadyListed.selector);
-        market.list(address(items), 4000, 1, 2, end);
+        market.list(address(items), 4000, 1, 51, end);
         assert(market.orderCount() == 1 && market.latest(ALICE, address(items), 4000) == id);
         vm.stopPrank();
     }
@@ -218,7 +220,7 @@ contract MarketplaceTest is MarketScenario {
     }
 
     function testFuzzPartialFillsPreserveExactCumulativeFee(uint96 rawPrice, uint8 split) public {
-        uint128 price = uint128(uint256(rawPrice) % (100 ether)) + 1;
+        uint128 price = uint128(uint256(rawPrice) % (100 ether - 49)) + 50;
         uint128 part = uint128(split % 5) + 1;
         _wheat(ALICE, 2);
         uint256 id = _offer(4000, 6, price);
@@ -234,21 +236,50 @@ contract MarketplaceTest is MarketScenario {
         assert(seed.balanceOf(address(market)) == 0 && market.status(id) == Marketplace.Status.Filled);
     }
 
+    function testEveryUnitMustPayTheTreasuryAtItsLockedRate() public {
+        _wheat(ALICE, 1);
+        vm.expectRevert(Marketplace.InvalidTerms.selector);
+        market.setFee(0, 0);
+        assert(market.FEE_BPS() == 200 && market.feeRevision() == 0);
+        uint64 end = _expiry();
+        vm.startPrank(ALICE);
+        items.setApprovalForAll(address(market), true);
+        vm.expectRevert(Marketplace.InvalidTerms.selector);
+        market.list(address(items), 4000, 1, 1, end);
+        // A batch that earns a fee as a whole must still be safe to split.
+        vm.expectRevert(Marketplace.InvalidTerms.selector);
+        market.listAtFee(address(items), 4000, 3, 49, end, 200);
+        uint256 id = market.list(address(items), 4000, 3, 50, end);
+        vm.stopPrank();
+        market.setFee(1, 0);
+        (, uint256 fee,) = market.quote(id, 1);
+        assert(fee == 1 && market.orderFeeBps(id) == 200);
+        vm.startPrank(ALICE);
+        market.cancel(id);
+        vm.expectRevert(Marketplace.InvalidTerms.selector);
+        market.list(address(items), 4000, 1, 9999, end);
+        id = market.listAtFee(address(items), 4000, 1, 10000, end, 1);
+        vm.stopPrank();
+        (, fee,) = market.quote(id, 1);
+        assert(fee == 1 && market.orderFeeBps(id) == 1);
+    }
+
     function testFeeRoundingAtOneSmallestSeedUnit() public {
         _wheat(ALICE, 17);
-        uint256 id = _offer(4000, 51, 1);
-        _allow(BOB, 51);
+        uint256 id = _offer(4000, 51, 51);
+        _allow(BOB, 2601);
         vm.startPrank(BOB);
-        market.buy(id, 49, 49, BOB);
+        market.buy(id, 49, 2499, BOB);
+        assert(seed.balanceOf(treasury) == 85 ether + 49);
         (uint256 cost, uint256 fee, uint256 net) = market.quote(id, 1);
-        assert(cost == 1 && fee == 1 && net == 0);
-        market.buy(id, 1, 1, BOB);
+        assert(cost == 51 && fee == 2 && net == 49);
+        market.buy(id, 1, 51, BOB);
         (, fee, net) = market.quote(id, 1);
-        assert(fee == 0 && net == 1);
-        market.buy(id, 1, 1, BOB);
+        assert(fee == 1 && net == 50);
+        market.buy(id, 1, 51, BOB);
         vm.stopPrank();
-        assert(seed.balanceOf(treasury) == 85 ether + 1 && seed.balanceOf(ALICE) == 915 ether + 50);
-        assert(seed.balanceOf(BOB) == 1000 ether - 51 && market.status(id) == Marketplace.Status.Filled);
+        assert(seed.balanceOf(treasury) == 85 ether + 52 && seed.balanceOf(ALICE) == 915 ether + 2549);
+        assert(seed.balanceOf(BOB) == 1000 ether - 2601 && market.status(id) == Marketplace.Status.Filled);
     }
 
     function testRevocationIsAPauseUnlessSellerCancels() public {
@@ -262,5 +293,37 @@ contract MarketplaceTest is MarketScenario {
         market.cancel(id);
         vm.stopPrank();
         assert(market.status(id) == Marketplace.Status.Cancelled);
+    }
+}
+
+contract MarketplaceTreasuryTest is EconomyFixture {
+    WishingPool well;
+
+    function _beforeOpen() internal override {
+        _configureRound(10);
+        well = WishingPool(vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game)));
+        game.bindWishingPool(address(well));
+    }
+
+    function testOneHundredSeedTradeUpdatesThePlazaTreasury() public {
+        Marketplace market = Marketplace(vm.deployCode("Marketplace.sol:Marketplace", abi.encode(game)));
+        _grantStock(items, ALICE, 4000, 1);
+        vm.startPrank(ALICE);
+        items.setApprovalForAll(address(market), true);
+        uint256 id = market.listAtFee(address(items), 4000, 1, 100 ether, uint64(block.number + 500), 200);
+        vm.stopPrank();
+        (uint256 beforeTotal,,,) = well.treasury();
+        uint256 beforeVault = seed.balanceOf(address(game.treasury()));
+        uint256 beforeSeller = seed.balanceOf(ALICE);
+        uint256 beforeBuyer = seed.balanceOf(BOB);
+        vm.startPrank(BOB);
+        seed.approve(address(market), 100 ether);
+        market.buy(id, 1, 100 ether, BOB);
+        vm.stopPrank();
+        (uint256 afterTotal,,,) = well.treasury();
+        assert(seed.balanceOf(BOB) == beforeBuyer - 100 ether && items.balanceOf(BOB, 4000) == 1);
+        assert(seed.balanceOf(ALICE) == beforeSeller + 98 ether);
+        assert(seed.balanceOf(address(game.treasury())) == beforeVault + 2 ether);
+        assert(afterTotal == beforeTotal + 2 ether && seed.balanceOf(address(market)) == 0);
     }
 }

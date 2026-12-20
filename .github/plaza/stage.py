@@ -7,6 +7,9 @@ play=out/'ver-004/play'
 # Keep the deployed runtime's data and contract binding untouched. Import only
 # changed resources. Existing version pins for unchanged files are preserved.
 version='square1'
+shutil.copyfile(repo/'contracts/ver-004/admin/world.mjs',play.parent/'world.mjs')
+market=play/'market.mjs'
+market.write_text(market.read_text().splitlines(keepends=True)[0]+(g/'market.mjs').read_text().split('\n',1)[1])
 shutil.copyfile(g/'practice.mjs',play/'practice.mjs')
 shutil.copyfile(g/'design/published.mjs',play/'design/published.mjs')
 for name in ['index.html','workspace.mjs']:

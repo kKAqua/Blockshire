@@ -82,6 +82,6 @@ export function playerAction(a,{target,method,args},account){
     typeof value==='bigint'&&value>0n&&value<=1000000000n&&typeof args[2]==='bigint'&&args[2]>0n&&
     typeof args[3]==='bigint'&&args[3]>=0n&&args[3]<=1000000n*10n**18n
   if(method==='listAtFee')return args.length===6&&[a.Farm,a.Items,a.Houses,a.Farms,a.GenesisCharacters,a.Wildlife].includes(who)&&
-    !!who&&typeof args[5]==='bigint'&&args[5]>=0n&&args[5]<=10000n
+    !!who&&typeof args[5]==='bigint'&&args[5]>0n&&args[5]<=10000n&&typeof args[3]==='bigint'&&args[3]*args[5]>=10000n
   return true
 }

@@ -74,13 +74,16 @@ const wishABI=[
   'function store() view returns (address)',
   'function treasury() view returns (uint256,uint256,uint256,uint256)',
   'function reserveBalance() view returns (uint256)',
-  'function available() view returns (uint256)',
+  'function reserved() view returns (uint256)',
+  'function requested() view returns (uint256)',
   'function inventoryPage(uint256,uint256) view returns (uint256,uint256,uint256)',
   'function status(address) view returns (bool,uint256,uint256,bool)',
   'function latest(address) view returns (uint256)',
   'function wishes(uint256) view returns (address,uint8,uint8,address,uint256,uint256)',
   'function resolved() view returns (uint256)',
   'function received(uint256) view returns (bool)',
+  'function needsSnapshot(uint256) view returns (bool)',
+  'function expired(uint256) view returns (bool)',
   'function wish(uint8) returns (uint256)',
   'function claim(uint256)',
   'function settle()'
@@ -101,7 +104,7 @@ async function treasury(pool,at){
     // Large inventories can exceed an RPC's per-call gas budget. Never mix
     // blocks, estimate uncounted units or treat an incomplete scan as zero.
     if(!pool.inventoryPage||error.code==='ACTION_REJECTED')throw error
-    const [balance,available]=await Promise.all([pool.reserveBalance(at),pool.available(at)])
+    const [balance,reserved]=await Promise.all([pool.reserveBalance(at),pool.reserved(at)])
     let count=0n,value=0n,cursor=0n
     do{
       const [n,v,next]=await pool.inventoryPage(cursor,32,at)
@@ -110,7 +113,7 @@ async function treasury(pool,at){
       value+=v
       cursor=next
     }while(cursor)
-    return [balance,count,value,available]
+    return [balance,count,value,count>reserved?count-reserved:0n]
   }
 }
 export async function walletQuote({a,c,account,provider,discoverWish}){
@@ -122,14 +125,20 @@ export async function walletQuote({a,c,account,provider,discoverWish}){
     c.Genesis.wishingPool(at),pool.game(at),pool.home(at),pool.store(at),pool.seed(at)
   ])
   check(same(registered,a.WishingPool)&&same(game,a.Genesis)&&same(home,a.Homestead)&&same(store,a.OfficialStore)&&same(currency,a.Seed),binding)
-  const [[reserve,count,value,available],[active,age,pending,claimable],latest,wallet,allowance,paused]=await Promise.all([
+  const [[reserve,count,value,available],[active,age,pending,claimable],latest,wallet,allowance,paused,requested]=await Promise.all([
     treasury(pool,at),pool.status(account,at),pool.latest(account,at),
-    c.Seed.balanceOf(account,at),c.Seed.allowance(account,a.WishingPool,at),c.RoundPolicy.paused(4,at)
+    c.Seed.balanceOf(account,at),c.Seed.allowance(account,a.WishingPool,at),c.RoundPolicy.paused(4,at),pool.requested(at)
   ])
   const q={reserve,count,value,available,active,age,pending,claimable,latest,wallet,allowance,paused,block:at.blockTag}
+  // settle() always completes an outstanding inventory scan first.
+  if(!claimable&&requested&&await pool.needsSnapshot(requested,at)){
+    const expired=await pool.expired(requested,at)
+    return {...q,settle:true,snapshot:true,scanId:requested,expired}
+  }
   if(!latest)return q
-  const [player,,state,asset,token]=await pool.wishes(latest,at)
+  const [player,pledge,state,asset,token]=await pool.wishes(latest,at)
   check(same(player,account)&&(!pending||pending===latest),'The wish changed. Refresh the pool.')
+  if(state===4n)return {...q,refunded:pledge}
   if(state===2n||state===3n){
     const collection=['Farm','Items','Wildlife','Houses','Farms','GenesisCharacters'].find(key=>same(asset,a[key]))
     let id=token
@@ -143,14 +152,15 @@ export async function walletQuote({a,c,account,provider,discoverWish}){
       }catch{}
     }
     q.reward={collection,id,token}
-  }else if(pending&&!claimable){
+  }else if(pending){
     // Genesis routes wishes under its high bit. Delivery is permissionless
     // and always goes to the original donor, in submission order.
     const next=await pool.resolved(at)+1n
-    if(next<pending){
-      q.ahead=next
-      if(await pool.received(next,at))return {...q,settle:true}
-    }
+    if(next<pending)q.ahead=next
+    const [snapshot,expired]=await Promise.all([pool.needsSnapshot(next,at),pool.expired(next,at)])
+    if(expired||snapshot)return {...q,settle:true,expired,snapshot}
+    if(claimable)return q
+    if(await pool.received(next,at))return {...q,settle:true}
     const request=(1n<<255n)|next
     const key=await c.RoundRandomness.vrfId(a.Genesis,request,at)
     if(key){
@@ -172,11 +182,24 @@ function blocked(q,amount){
 export function wishPlan(session,q,amount){
   const steps=[]
   let title,summary
-  if(q.pending&&(q.claimable||q.relay||q.settle)){
+  if(q.settle||q.pending&&(q.claimable||q.relay)){
     title=q.ahead?'Advance the wish queue':'Collect wish #'+q.pending
     summary=q.ahead?'Process earlier wishes first, starting with #'+q.ahead+'. Each reward goes to its original donor. Only network fees apply.':
       'Complete the existing draw. No additional SEED is charged.'
-    if(q.settle)steps.push({target:'WishingPool',method:'settle',args:[]})
+    if(q.settle){
+      const id=q.scanId||q.ahead||q.pending
+      if(q.expired&&q.scanId){
+        title='Close expired inventory check'
+        summary='Release the inventory lock. The original donor receives a full refund when this wish reaches the front of the queue.'
+      }else if(q.expired){
+        title='Refund wish #'+id
+        summary='The random draw timed out. The original donor receives the full donation back.'
+      }else if(q.snapshot){
+        title='Continue wish #'+id
+        summary='Finish checking the treasury inventory before drawing. No additional SEED is charged.'
+      }else if(!q.ahead)title='Complete wish #'+id
+      steps.push({target:'WishingPool',method:'settle',args:[]})
+    }
     else if(q.claimable)steps.push({target:'WishingPool',method:'claim',args:[q.pending]})
     else steps.push({target:'RoundRandomness',method:'deliver',args:[q.relay]})
   }else{
@@ -193,9 +216,9 @@ export function wishPlan(session,q,amount){
     await session.identity()
     const next=await walletQuote(session)
     check(next.latest===q.latest&&next.pending===q.pending&&next.claimable===q.claimable&&next.relay===q.relay&&
-      next.ahead===q.ahead&&next.settle===q.settle,
+      next.ahead===q.ahead&&next.settle===q.settle&&next.snapshot===q.snapshot&&next.expired===q.expired&&next.scanId===q.scanId,
       'Your wish changed. Review the latest result.')
-    if(!q.pending){
+    if(!q.pending&&!q.settle){
       const reason=blocked(next,amount)
       check(!reason,reason)
       check(next.allowance===q.allowance,'Your SEED approval changed. Review the updated request.')
@@ -258,10 +281,13 @@ export function showWish({host,design,practice,session,editorMode,repaint,send})
       add(cell,'dt',label)
       add(cell,'dd',value)
     }
-    add(root,'small','Total value uses the official sale price of every NFT held by the treasury.','wish-note')
+    const total=add(root,'div',null,'wish-total')
+    add(total,'span','SEED + NFTs at official prices')
+    add(total,'strong',seed(q.reserve+q.value)+' SEED')
     const info=add(root,'div',null,'wish-line')
     if(q.available<q.count)add(info,'small',num(q.count-q.available)+' reserved for pending wishes')
     add(info,'small','You have '+seed(q.wallet)+' SEED')
+    if(q.refunded)add(root,'p','Wish #'+q.latest+' timed out. '+q.refunded+' SEED returned to your wallet.','wish-lock')
     if(q.reward){
       const box=add(root,'div',null,'wish-won')
       box.setAttribute('role','status')
@@ -271,7 +297,7 @@ export function showWish({host,design,practice,session,editorMode,repaint,send})
       add(caption,'h3',name)
       add(box,'b','#'+q.latest)
     }
-    if(q.pending){
+    if(q.pending||q.settle){
       if(q.ahead)add(root,'small','Wish #'+q.pending+' is queued behind #'+q.ahead+'.')
       if(!q.claimable&&!q.relay&&!q.settle){
         add(root,'p',blocked(q,amount),'muted')
@@ -279,7 +305,10 @@ export function showWish({host,design,practice,session,editorMode,repaint,send})
         timer=setTimeout(load,8000)
         return
       }
-      button(root,q.ahead?'Advance the queue':q.claimable?'Collect NFT':'Complete draw',submit,'wish-go')
+      if(q.snapshot&&!q.expired)add(root,'p','Wish #'+q.scanId+' is checking the treasury. Anyone can continue this check. Only network fees apply.','muted')
+      if(q.expired)add(root,'p','A wish timed out. Refunds go to the original donor in queue order.','muted')
+      button(root,q.expired?'Process refund':q.snapshot?'Continue inventory check':q.ahead?'Advance the queue':q.claimable?'Collect NFT':'Complete draw',submit,'wish-go')
+      button(root,'Refresh treasury',load,'text')
       return
     }
     add(root,'p','Each wish draws one NFT from the full treasury, including shop listings. Higher-priced NFTs are rarer. Donating more improves your odds of receiving one.','wish-rule')

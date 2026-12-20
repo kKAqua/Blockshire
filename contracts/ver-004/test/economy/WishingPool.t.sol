@@ -193,7 +193,7 @@ contract WishingPoolTest is EconomyFixture {
         ctrl.vault(ITEM).forward(address(items), 4000, 2);
         shop.setPrice(Traits.Category.Crop, 1, 4000, 4 ether, 1 ether, false, 0, 0);
         (, count, value, free) = well.treasury();
-        assert(count == 15 && value == 183 ether && free == 15);
+        assert(count == 15 && value == 184 ether && free == 15);
         _age();
         uint256 id = _submit(ALICE, 1);
         source.deliver(game, FLAG | id, 0);

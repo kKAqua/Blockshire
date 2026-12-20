@@ -267,5 +267,15 @@ test('the listing fee shown to a seller is bound in calldata and checked at revi
   await tx.validate()
   ctx.m.fee=0n
   await assert.rejects(tx.validate(),/fee changed/)
-  assert.match((await listPlan(ctx,'Farm',4000,'4','25',1800)).summary,/100 SEED.*0% fee/)
+  await assert.rejects(listPlan(ctx,'Farm',4000,'4','25',1800),/Invalid marketplace fee/)
+  ctx.m.fee=200n
+  await assert.rejects(listPlan(ctx,'Farm',4000,'4','0.000000000000000049',1800),/Minimum unit price/)
+  const min=await listPlan(ctx,'Farm',4000,'1','0.000000000000000050',1800)
+  assert.match(min.summary,/treasury receives 0.000000000000000001 SEED/)
+  const normal=await listPlan(ctx,'Farm',4000,'4','25',1800)
+  assert.match(normal.summary,/98 SEED.*2% fee.*treasury receives 2 SEED/)
+  const buy=await orderPlan(ctx,1,ctx.m.order,'2','buy')
+  assert.match(buy.summary,/Total 10 SEED.*Seller receives 9.8 SEED.*Treasury receives 0.2 SEED/)
+  ctx.c.Marketplace.quote=()=>[10n*unit,0n,10n*unit]
+  await assert.rejects(orderPlan(ctx,1,ctx.m.order,'2','buy'))
 })

@@ -22,7 +22,7 @@ import {IRoundAccess} from "./IRoundAccess.sol";
 /// the round's stock contract (NFTs) or its SEED reserve, never an arbitrary recipient.
 contract RecipeVault is ERC1155Holder, ERC721Holder {
     using SafeERC20 for IERC20;
-    OfficialStore public immutable store;
+    OfficialStore public store;
 
     constructor(OfficialStore market) {
         store = market;
@@ -45,14 +45,18 @@ contract RecipeVault is ERC1155Holder, ERC721Holder {
 
 contract MintController is ReentrancyGuard {
     using SafeERC20 for IERC20;
-    Genesis public immutable game;
-    Homestead public immutable home;
-    AttributeRegistry public immutable registry;
-    OfficialStore public immutable store;
-    TriggerRegistry public immutable triggers;
-    TalentBook public immutable talents;
+    Genesis public game;
+    Homestead public home;
+    AttributeRegistry public registry;
+    OfficialStore public store;
+    TriggerRegistry public triggers;
+    TalentBook public talents;
     mapping(Traits.Category => RecipeVault) public vault;
-    mapping(address => bool) public custody;
+    mapping(address => bool) private custodians;
+
+    function custody(address wallet) external view returns (bool) {
+        return custodians[wallet] || (wallet != address(0) && wallet == game.wishingPool());
+    }
 
     struct Terms {
         uint128 maxSupply; // zero = unlimited
@@ -90,11 +94,13 @@ contract MintController is ReentrancyGuard {
         store = new OfficialStore(g);
         triggers = new TriggerRegistry(g);
         vault[Traits.Category.Item] = new RecipeVault(store);
-        custody[address(vault[Traits.Category.Item])] = true;
-        custody[address(store)] = true;
+        custodians[address(vault[Traits.Category.Item])] = true;
+        custodians[address(store)] = true;
+        custodians[address(store.pool())] = true;
+        custodians[address(game.treasury())] = true;
         for (uint8 i; i < 4; ++i) {
             vault[Traits.Category(i)] = new RecipeVault(store);
-            custody[address(vault[Traits.Category(i)])] = true;
+            custodians[address(vault[Traits.Category(i)])] = true;
         }
     }
     /// Called once by bindEconomy, moving initial quote writes out of deployment.

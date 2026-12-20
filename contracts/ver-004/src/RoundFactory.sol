@@ -11,14 +11,14 @@ import {Workshop, WorkshopFactory} from "./Workshop.sol";
 /// @notice Separate creation frames keep the relay and gameplay contracts deployable.
 /// The factory has no issuance or administrative permissions. Each caller binds its own instances.
 contract RoundFactory {
-    BalanceFactory public immutable balanceFactory;
+    BalanceFactory public balanceFactory;
 
     constructor(address tuning) {
         require(tuning.code.length != 0);
         balanceFactory = BalanceFactory(tuning);
     }
 
-    WorkshopFactory public immutable workshopFactory = new WorkshopFactory();
+    WorkshopFactory public workshopFactory = new WorkshopFactory();
 
     function createInventories(address game) external returns (Inventory goods, Inventory tools) {
         goods = new Inventory(game, false);

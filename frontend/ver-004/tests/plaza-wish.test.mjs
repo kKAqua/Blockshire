@@ -59,7 +59,7 @@ function fixture(){
     Genesis:{wishingPool:pinned(a.WishingPool)},
     WishingPool:{
       target:a.WishingPool,game:pinned(a.Genesis),home:pinned(a.Homestead),seed:pinned(a.Seed),store:pinned(a.OfficialStore),
-      treasury:pinned([160000n*unit,9n,123n*unit,8n]),status:pinned([true,27001n,0n,false]),latest:pinned(0n)
+      treasury:pinned([160000n*unit,9n,123n*unit,8n]),status:pinned([true,27001n,0n,false]),latest:pinned(0n),requested:pinned(0n)
     },
     RoundPolicy:{paused:pinned(false)},
     Seed:{balanceOf:pinned(10n*unit),allowance:pinned(0n)}
@@ -94,7 +94,7 @@ test('fallback reads paginated treasury at a fixed block',async()=>{
   const s=fixture()
   Object.assign(s.c.WishingPool,{
     treasury:()=>{throw Error('RPC cap')},
-    reserveBalance:()=>150n*unit,available:()=>2n,
+    reserveBalance:()=>150n*unit,reserved:()=>1n,
     inventoryPage:(cursor,limit,at)=>{
       assert.equal(limit,32)
       assert.equal(at.blockTag,999)
@@ -110,7 +110,7 @@ test('queued, relay retry, collection and delivery never prompt for a second don
   Object.assign(p,{
     status:()=>[true,27002n,stage===3n?0n:3n,stage===2n],latest:()=>3n,
     wishes:()=>[s.account,5n,stage,s.a.Farm,6000n,0n],
-    resolved:()=>resolved,received:()=>true
+    resolved:()=>resolved,received:()=>resolved===1n,expired:()=>false,needsSnapshot:()=>false
   })
   s.c.RoundRandomness={
     vrfId:(consumer,local)=>{assert.equal(consumer,s.a.Genesis);assert.equal(local,(1n<<255n)|3n);return 123n},
@@ -160,6 +160,7 @@ test('only the Editor can simulate a mature account, without aging the farm or c
       await currentTarget.onclick({currentTarget})
     }
     await showWish({host,design:{rows:[]},practice:s,editorMode,repaint:()=>refreshed++,send:()=>assert.fail()})
+    assert.ok(find('160,742 SEED'))
     assert.equal(find('Make a wish').disabled,true)
     assert.equal(!!find('Simulate'),editorMode)
     if(!editorMode)continue
@@ -229,4 +230,38 @@ test('listed wheat and eggs share the treasury with wishes, including restocks',
   assert.equal(q().available,q().count)
   act(s,'sellWheat')
   assert.equal(q().available,start.count)
+})
+
+test('large inventories and late draws advance without another payment',async()=>{
+  const s=fixture(),pool=s.c.WishingPool
+  let mode='inventory'
+  Object.assign(pool,{
+    requested:()=>1n,status:()=>[true,28000n,mode==='refunded'?0n:1n,false],latest:()=>1n,
+    wishes:()=>[s.account,10n,mode==='refunded'?4n:1n,null,0n],
+    resolved:()=>0n,needsSnapshot:()=>mode==='inventory',expired:()=>mode==='timeout'
+  })
+  for(const state of ['inventory','timeout']){
+    mode=state
+    const plan=wishPlan(s,await walletQuote(s),5)
+    assert.deepEqual(plan.steps,[{target:'WishingPool',method:'settle',args:[]}])
+    await plan.validate()
+    mode='refunded'
+    await assert.rejects(plan.validate,/wish changed/)
+  }
+  const refunded=await walletQuote(s)
+  assert.equal(refunded.refunded,10n)
+  assert.equal(refunded.reward,undefined)
+})
+
+test('any player can complete another outstanding inventory scan without a pledge',async()=>{
+  const s=fixture(),pool=s.c.WishingPool
+  Object.assign(pool,{requested:()=>2n,needsSnapshot:n=>n===2n,expired:()=>false})
+  const q=await walletQuote(s)
+  assert.equal(q.scanId,2n)
+  assert.equal(q.pending,0n)
+  const plan=wishPlan(s,q,10)
+  assert.deepEqual(plan.steps,[{target:'WishingPool',method:'settle',args:[]}])
+  await plan.validate()
+  pool.needsSnapshot=()=>false
+  await assert.rejects(plan.validate,/wish changed/)
 })
