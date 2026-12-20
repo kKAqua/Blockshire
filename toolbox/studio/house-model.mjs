@@ -1,4 +1,5 @@
 export const size=768
+export const petBackground='#638596'
 export const clamp=(v,min,max)=>Math.min(max,Math.max(min,v))
 export const layer=(id,name,fit='contain')=>({id,name,fit,x:0,y:0,zoom:100,opacity:100,flip:false,visible:true})
 export function openDesign(item,store){
@@ -18,12 +19,11 @@ export function openDesign(item,store){
     }
     if(!item.composition){
       composition.layers[0].zoom=68
-      composition.background=get('Background Color')||['#254842','#23435d','#3d3f68'][Math.floor((item.id-1)/5)]
     }
   }
   for(const l of composition.layers)if(l.id!=='source')art[l.id]=item.assets[l.id]
   return structuredClone({...(pet?{pet:true}:{}),name:item.name,nameZh:item.nameZh||item.name,description:item.metadata.description||'',
-    rooms:get('Rooms'),floors:get('Floors'),attrs,composition,art})
+    rooms:get('Rooms'),floors:get('Floors'),attrs,composition:pet?{...composition,background:petBackground}:composition,art})
 }
 function text(s,max,what){
   const v=String(s??'').trim()
