@@ -25,6 +25,7 @@ interface IFeedRanch {
 }
 
 interface IFeedHome {
+    function observeCare(address player,uint8 slot,uint8 position,uint8 action) external;
     function canPlay(address player) external view returns (bool);
     function currency() external view returns (IERC20);
     function farmGoods() external view returns (IFeedGoods);
@@ -214,6 +215,7 @@ abstract contract FeedReserve is ReentrancyGuard {
     function syncFeeder(address player, uint8 slot, uint8 pos, uint256 fed, uint8 action) external nonReentrant {
         IFeedRanch ranch = _feedHome().wildlife();
         if (msg.sender != address(ranch)) revert InvalidFeeder();
+        _feedHome().observeCare(player,slot,pos,action);
         Reserve storage r = bins[player][slot];
         if (action == 2) {
             if (r.meals != 0) {

@@ -62,6 +62,14 @@ export function requireReleaseCatalog(data) {
     'materialCost(uint256)', 'setEffectBps(uint256,uint16,uint64)', 'setFill(uint256,uint16,uint8,uint64)',
     'setDurability(uint256,uint32,uint64)', 'setMaterialCost(uint256,uint16,uint64)']
   const store = new Interface(data?.abi?.OfficialStore || [])
+  if (store.hasFunction('animalTerms') || store.hasFunction('setAnimalTerms') || store.hasEvent('AnimalTermsChanged')) {
+    const event=store.getEvent('AnimalTermsChanged')
+    if (!store.hasFunction('setAnimalTerms(uint8,uint16[4],uint16,uint32,uint64)') ||
+        store.getFunction('animalTerms(uint8)')?.outputs.map(x=>x.type).join(',')!=='uint16[4],uint16,uint32,uint64,uint256,uint256' ||
+        event?.format('sighash')!=='AnimalTermsChanged(uint8,uint16[4],uint16,uint32,uint64)' ||
+        !event.inputs[0].indexed || event.inputs.slice(1).some(x=>x.indexed))
+      throw Error('动物收购接口与当前版本不匹配，请核对合约版本。')
+  }
   if (!store.hasFunction('burnProduce(uint256,uint256,uint256,uint256)') ||
       !store.hasEvent('ProduceBurned(uint256,uint256,uint256)') ||
       habitat.getFunction('spawnRule(uint8)')?.outputs.map(v=>v.format('sighash')).join(',') !== spawnTuple ||
@@ -329,6 +337,7 @@ export function initial(data, p = data.plan) {
     totals: { wallets: '0', seed: '0', reserve: '0', USDT: '0', USDC: '0', treasury: '0' },
     history: [],
     budgets: {},
+    animalTerms:null,
     uris: {},
     imageUris: {},
     vaultRoles: [vaults[0]],
@@ -384,11 +393,16 @@ export function draftPreview(data) {
   s.tick = '0'
   s.paused = Object.fromEntries(pauseModules.map(([id]) => [id, false]))
   s.npcs = [
-    { id: 1, name: 'Tavern Maid', art: 'tavern-maid', categories: 1 << 7, actions: 3, enabled: true },
+    { id: 1, name: 'Tavern Maid', art: 'tavern-maid', categories: (1 << 6) | (1 << 7), actions: 3, enabled: true },
     { id: 2, name: 'Workshop Master', art: 'workshop-master', categories: 0xff00, actions: 7, enabled: true },
     { id: 3, name: 'Produce Vendor', art: 'produce-vendor', categories: 1 << 5, actions: 3, enabled: true },
   ]
   s.npcCount = s.npcs.length
+  s.animalTerms=Array.from({length:11},()=>({
+    rates:[5000,3500,2000,500],units:12,budget:600,version:'0',used:'0',spent:'0',
+  }))
+  s.budgets[6]=seed(3000)
+  s.animalCategorySpent='0'
   s.questBudget = {
     utcDay: String(Math.floor(Date.now() / 86400000)),
     globalLimit: seed(5000),
@@ -469,6 +483,16 @@ export function burnPlan(r, id, amount, expectedHeld, expectedListed) {
   }
 }
 
+export const animalStages=['健康','饥饿','停产','濒死']
+export function animalTermsArgs(breed,rates,units,budget,expected) {
+  if(!Number.isInteger(breed)||breed<0||breed>10) throw Error('本轮不支持该品种的活体收购')
+  if(!Array.isArray(rates)||rates.length!==4)throw Error('须填写四档收购比例')
+  const values=Array.from(rates,v=>Number(decimal(v,16)))
+  if(values[0]>10000||values.some((v,i)=>i>0&&v>=values[i-1]))
+    throw Error('健康档最多 10,000 基点，四档须严格递减，濒死档可设为 0')
+  // Both limits are plain integers. Only the shared category budget uses wei.
+  return [breed,values,Number(decimal(units,16)),Number(decimal(budget,32)),decimal(expected,64)]
+}
 export function applyDemo(s, op) {
   const [a, b, c, d, e, f, g, h] = op.args
   const r = s.rows.find((x) => x.key === op.key)
@@ -575,7 +599,16 @@ export function applyDemo(s, op) {
       s.rev = String(BigInt(s.rev) + 1n)
       break
     }
+    case 'setAnimalTerms': {
+      if (op.target!=='OfficialStore'||op.args.length!==5)throw Error('无效的活体收购操作')
+      const [breed,rates,units,budget,version]=animalTermsArgs(...op.args)
+      if (s.animalTerms?.[breed]?.version!==version)throw Error('动物收购参数已被更新，请刷新后重新预览')
+      Object.assign(s.animalTerms[breed],{rates,units,budget,version:String(BigInt(version)+1n)})
+      break
+    }
     case 'setBudgetChecked':
+      if (String(c)!==String(s.budgets[a]||'0')) throw Error('分类预算已被更新，请刷新后重新预览')
+      if (s.totals.fixedSupply!=null&&BigInt(decimal(b))%10n**18n!==0n) throw Error('分类预算须为整数 SEED')
       s.budgets[a] = b
       break
     case 'setPriceChecked':

@@ -1,6 +1,6 @@
 # BlockShire · Ver. 004 秘境路线候选版
 
-[遭遇条件](../../docs/ver-004/BALANCE.zh-CN.md) · [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) · [独立练习](https://kkaqua.github.io/Blockshire/ver-004/play/)
+[酒馆活体收购](../../docs/ver-004/LIVESTOCK.zh-CN.md#tavern) · [遭遇条件](../../docs/ver-004/BALANCE.zh-CN.md) · [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) · [独立练习](https://kkaqua.github.io/Blockshire/ver-004/play/)
 
 ## SEED 固定发行候选版
 
@@ -97,7 +97,7 @@
 
 ## 领养与单只动物交易
 
-[动物交易规则](../../docs/ver-004/LIVESTOCK.zh-CN.md)由本轮策略的 [AnimalLife](src/AnimalLife.sol) 和独立的 AnimalNFT 共同执行。所有编号都要连同本轮合集地址使用。
+[动物交易规则](../../docs/ver-004/LIVESTOCK.zh-CN.md)由本轮策略的 [AnimalLife](src/AnimalLife.sol) 和独立的 AnimalNFT 共同执行。酒馆收购另走本轮官方商店。所有编号都要连同本轮合集地址使用。
 
 1. 玩家在牧场选择已解锁的同品种空位或空栏，无需经过 Camp。持有人直接调用 Farm 的 `safeTransferFrom(player, policy, tokenId, 1, data)`，接收方取 `Genesis.policy()`，附带 `abi.encode(uint8(slot), uint8(position), uint32(life))`。`life` 为当前品种期限。兑换无需批量授权，原券托管，给玩家铸造 1 只 ERC-721。若位置、期限或接收校验失败，整笔回滚。
 2. `serialAt(player, slot, position)` 查询栏位编号。`animalView(id)` 返回持有人、品种、栏位、位置、出生刻、最近进食刻、截止刻、阶段、生产完成刻和订单版本。先检查持有人非零。`slot == 3` 表示背包，`stage == 4` 表示死亡。`withdrawAnimal(id)` 仅允许未挂单且空闲的活体出栏。`restable(id, slot, position)` 将背包活体放回牧场。两者都保留编号、出生、进食和截止刻。背包中无法喂食、补水或生产，饥饿与寿命继续计时。
@@ -119,12 +119,21 @@
 - `withdrawFeed(uint8 slot)` 一次取回整栏余粮。移出或清理一只后若栏中仍有动物，余粮留在栏中。清空最后一个位置自动退粮并重置轮转，保留解锁权限。`FeedStored`、`FeedConsumed` 和 `FeedReturned` 事件按牧栏记录农作物份数。状态变更时结算已吃掉的粮，无需逐餐发交易。查询余粮使用 `feedStock`，因为合约余额可能包含已消耗但尚未销毁的粮。
 - [Ranch](src/Ranch.sol) 与 [Workshop](src/Workshop.sol) 分别处理动物状态和生产资源。自动进食不会启动新一轮生产或代收产物。生产需要玩家手动投喂，检查水位并消耗本轮食物。因天气、饥饿或寿命到期死亡的动物均按编号付费清理。
 
+## 酒馆侍女收购活体
+
+Ver. 004 候选源码尚未部署。[酒馆收购](../../docs/ver-004/LIVESTOCK.zh-CN.md#tavern)由 Tavern Maid 通过 `OfficialStore.sellAnimalAt` 结算，分类为 `Traits.Category.Livestock`（6）。玩家按编号出售自己在栏或背包内的一只空闲活体。有效挂单、生产中、待收、死亡以及未兑换的券都不能成交。签名前重读规则版本和实时报价，检查最低收款。此入口无需额外资产授权，无玩家市场手续费或死畜清理费。
+
+- **估价**　基准价取领养时的牧场券价、当前牧场售券价和当前商店同品种券标价的最小值。用整 SEED 基准价乘档位基点和剩余游戏刻，再除以 10,000 与锁定总寿命刻数的乘积。最后向下取整一次，低于 1 SEED 不收。例如三价均为 165、健康且余寿 80% 时，结算 66 SEED。
+- **恢复**　按实际状态和恢复记录中较差一档定价。默认健康、饥饿、停产、濒死各为 5,000、3,500、2,000、500 基点。补喂、转移和重新入栏不恢复档位。健康收取且产量大于零时，一轮最多恢复一档。准时自动进食可阻止进入下一档，空闲第 30 小时供餐仍保留此前的停产档。
+- **额度**　默认每 UTC 日全服每品种 12 只、600 SEED，两项都要满足。所有品种与分类 6 的其他回购共享 3,000 SEED 日预算，无单钱包限额。Dashboard 可按品种设置严格递减的四档比例、数量和金额，另设分类日预算。品种或分类预算为 0 时暂停相应收购。
+- **结算**　只从 `Seed.availableReserve()` 支付。成交时销毁编号动物和一份托管券，在栏卖出结清照料，最后一只离栏退回余粮。商店库存、上架量和许愿奖池不增加。版本失效、金额低于最低收款、资金或额度不足时整笔回滚。
+
 ## 官方商店
 
 [OfficialStore](src/OfficialStore.sol) 持有 NFT，同一文件中的 BuybackTreasury 持有回购用的 SEED。农场合约发行的 ERC-1155 农作物和畜产品分别属于 `Crop` 与 `Product`。
 
-- 玩家卖给官方时，商店收到原 NFT，按成交数量追加上架，回购池支付 SEED。任一步失败则整笔回滚。NPC 业务权限、报价版本、数量限制和每日 SEED 预算继续生效。
-- 玩家向官方购买时，商店交付在售库存，付款进入回购池。当日已用额度保持不变。手动铸入或直接转入商店的货物仍需管理员单独上架。其他类别沿用旧规则。
+- 玩家把农作物或畜产品卖给官方时，商店收到原 NFT，按成交数量追加上架，回购池支付 SEED。任一步失败则整笔回滚。NPC 业务权限、报价版本、数量限制和每日 SEED 预算继续生效。
+- 玩家向官方购买时，商店交付在售库存，付款进入回购池。当日已用额度保持不变。手动铸入或直接转入商店的货物仍需管理员单独上架。酒馆收购的编号动物不进入再销售流程。
 - 家园所有者可通过 `burnProduce(id, units, expectedHeld, expectedListed)` 永久销毁商店持有的上述两类库存。合约先校验库存与在售量，然后优先扣除未上架份额。只想暂停销售时使用 `listChecked` 调整在售总量。详见[库存操作和事件](admin/)。
 
 库存查询使用 `stock(address(home.farmGoods()), id)`。客户端应在成交或管理交易确认后重新读取库存、在售数量和报价。示例见[小麦回购与再销售](../../docs/ver-004/README.md#store)。

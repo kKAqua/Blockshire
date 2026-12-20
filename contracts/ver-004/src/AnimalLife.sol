@@ -9,7 +9,9 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {GenesisPlan} from "./GenesisPlan.sol";
 import {FarmBalance} from "./FarmBalance.sol";
 
+interface ILifeRegistry { function inventory() external view returns (address); }
 interface ILifeRound {
+    function attributes() external view returns (ILifeRegistry);
     function owner() external view returns (address);
     function policy() external view returns (address);
     function homestead() external view returns (ILifeHome);
@@ -153,10 +155,10 @@ abstract contract AnimalLife {
     function _place(ILifeHome h,address player,uint256 id,uint8 slot,uint8 position) private {
         Record storage a = herd[id];
         ILifeRanch ranch = h.wildlife();
+        serialAt[player][slot][position] = id;
         ranch.moveLivestock(player,slot,position,a.breed,(uint256(a.end)<<128) | a.last);
         a.slot = slot;
         a.position = position;
-        serialAt[player][slot][position] = id;
         Care storage c = a.care;
         (c.hungry,c.stop,c.critical,c.starve,) = h.balanceRules().penFeeding(player,slot);
         (c.period,c.water,c.food,c.amount,,) = ranch.workshop().penRules(player,slot);
@@ -234,11 +236,23 @@ abstract contract AnimalLife {
     }
 
     function withdrawAnimal(uint256 id) external animalAction {
-        _requireFree(id,msg.sender);
+        _release(id,msg.sender,false);
+    }
+
+    /// Only the bound store may retire an animal as part of its atomic
+    /// purchase. ERC-721 approvals do not confer this authority.
+    function retireForStore(uint256 id,address seller) external animalAction {
+        if (msg.sender != lifeRound.attributes().inventory()) revert InvalidLife();
+        _release(id,seller,true);
+    }
+
+    function _release(uint256 id,address seller,bool purchased) private {
+        _requireFree(id,seller);
         Record storage a = herd[id];
-        (uint256 fed,uint8 stage,uint256 ready) = _state(a,msg.sender);
-        if (stage == 4 || ready != 0 || a.slot == BAG) revert InvalidLife();
-        _leave(id,msg.sender,fed,false);
+        (uint256 fed,uint8 stage,uint256 ready) = _state(a,seller);
+        if (stage == 4 || ready != 0 || (!purchased && a.slot == BAG)) revert InvalidLife();
+        _leave(id,seller,fed,false);
+        if (purchased) _retire(id,seller,0);
     }
 
     function _retire(uint256 id,address owner,uint256 cost) private {

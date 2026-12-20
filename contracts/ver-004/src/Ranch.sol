@@ -227,8 +227,10 @@ abstract contract Ranch is ReentrancyGuard {
         ++pen.count;
         AnimalSlot storage entry = pen.animals[position];
         workshop.resize(player, slot, animal, 1, pen.count);
-        balance.syncFeeder(player, slot, position, clock, 4);
+        // The balance checkpoint reads the arriving breed. Its clock is
+        // initialized only after already-budgeted meals have been settled.
         entry.occupied = true;
+        balance.syncFeeder(player, slot, position, clock, 4);
         entry.lastFed = clock == 0 ? _tick() : uint128(clock);
         emit PenChanged(player, slot, animal, true);
         emit AnimalSlotChanged(player, slot, position, animal, true, 0);

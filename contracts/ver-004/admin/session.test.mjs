@@ -12,7 +12,7 @@ import { once } from 'node:events'
 import { Interface, JsonRpcProvider, ZeroAddress } from 'ethers'
 import { json, catalog, deployRound } from '../scripts/rounds.mjs'
 import {
-  metadata,
+  metadata, animalTermsArgs,
   requireReleaseCatalog, farmRule, validateFarmRule, farmStats, farmChange, itemChange, petChange,
   pathOf,
   validatePlan,
@@ -32,7 +32,7 @@ import {
   units,
 } from './model.mjs'
 import { worldChange } from './world.mjs'
-import { openRound, readFarmRules, readItemRules, readPetRules, indexEvents } from './chain.mjs'
+import { openRound, readAnimalTerms, readFarmRules, readItemRules, readPetRules, indexEvents } from './chain.mjs'
 import { initialSpawnRule, spawnChange, spawnWarnings } from './spawn.mjs'
 const sample = () => ({
   plan: json('config/genesis.example.json'),
@@ -61,7 +61,7 @@ test('NPC services, retired IDs, exact daily caps, pauses and all inventory type
   const s = draftPreview(sample())
   const board = (method, ...args) => applyDemo(s, { target: 'NpcBoard', method, args })
   assert.deepEqual(s.npcs.map((x) => [x.id, x.categories, x.actions]), [
-    [1, 1 << 7, 3], [2, 0xff00, 7], [3, 1 << 5, 3],
+    [1, 192, 3], [2, 0xff00, 7], [3, 1 << 5, 3],
   ])
   validateNpc('店'.repeat(32), 'a'.repeat(512), 65535, 7)
   assert.throws(() => validateNpc('店'.repeat(33), '', 1, 1))
@@ -104,6 +104,54 @@ test('NPC services, retired IDs, exact daily caps, pauses and all inventory type
     assert.equal(doc.attributes.find((a) => a.trait_type === 'Durability').value, r.c === 14 ? 1 : 100)
   }
 })
+test('living animal terms are independent of voucher pricing, retain UTC usage and reject stale versions',async()=>{
+  const s=draftPreview(sample())
+  assert.equal(s.animalTerms.length,11)
+  assert.equal(s.budgets[6],seed(3000))
+  const rates=[5000,3500,2000,500]
+  const vouchers=s.rows.filter(r=>r.c===6)
+  const initial=structuredClone(vouchers.map(r=>r.price))
+  assert.ok(initial.every(p=>!p.enabled))
+  for(let i=0;i<11;i++){
+    const terms=s.animalTerms[i]
+    assert.deepEqual(terms,{rates,units:12,budget:600,version:'0',used:'0',spent:'0'})
+    const args=animalTermsArgs(i,[10000,8000,2500,0],i===0?0:65535,i===1?0:4294967295,'0')
+    const op={target:'OfficialStore',method:'setAnimalTerms',args}
+    applyDemo(s,op)
+    assert.throws(()=>applyDemo(s,op),/已被更新/)
+    assert.deepEqual(terms.rates,args[1])
+    assert.equal(terms.units,args[2])
+    assert.equal(terms.budget,args[3])
+    assert.equal(terms.version,'1')
+  }
+  assert.deepEqual(vouchers.map(r=>r.price),initial)
+  for(const bad of [[10001,3500,2000,500],[5000,5000,2000,500],[5000,400,2000,500],
+    [5000,3000,1000,-1],[5000,1000,0,0],[1,2],[5000.5,3500,2000,500]])
+    assert.throws(()=>animalTermsArgs(0,bad,12,600,0))
+  for(const [i,u,b] of [[-1,1,1],[11,1,1],[0,65536,1],[0,1,4294967296],[0,1,'1.0'],[0,'1e3',1]])
+    assert.throws(()=>animalTermsArgs(i,rates,u,b,0))
+  const at={blockTag:120},calls=[]
+  const store={
+    pricing:(c,g,id,block)=>{assert.deepEqual([c,g,id],[6,1,5000]);assert.equal(block,at);return [{},BigInt(seed(2100)),0n,0n,BigInt(seed(87))]},
+    animalTerms:(i,block)=>{assert.equal(block,at);calls.push(i);return [rates.map(BigInt),BigInt(i),257n,50n,2n,87n]},
+  }
+  await readAnimalTerms(s,store,at)
+  assert.equal(new Set(calls).size,11)
+  assert.equal(s.budgets[6],seed(2100))
+  assert.equal(s.animalCategorySpent,seed(87))
+  assert.deepEqual(s.animalTerms[10],{rates,units:10,budget:257,version:'50',used:'2',spent:'87'})
+  applyDemo(s,{target:'OfficialStore',method:'setAnimalTerms',args:[10,rates,0,0,50]})
+  assert.deepEqual(s.animalTerms[10],{rates,units:0,budget:0,version:'51',used:'2',spent:'87'})
+  const category={target:'OfficialStore',method:'setBudgetChecked',args:[6,seed(1200),seed(2100)]}
+  applyDemo(s,category)
+  assert.equal(s.budgets[6],seed(1200))
+  assert.throws(()=>applyDemo(s,category),/已被更新/)
+  assert.deepEqual(vouchers.map(r=>r.price),initial)
+  await assert.rejects(readAnimalTerms(s,{...store,animalTerms:()=>{throw Error('RPC unavailable')}},at),/RPC unavailable/)
+  await readAnimalTerms(s,{},at)
+  assert.equal(s.animalTerms,null)
+})
+
 test('produce retirement uses unlisted units first and preserves cumulative issuance and SEED', () => {
   const s = draftPreview(sample()), totals = { ...s.totals }
   const burn = (r, args) => applyDemo(s, { target: 'OfficialStore', method: 'burnProduce', key: r.key, args })
@@ -294,6 +342,7 @@ test(
     )
     await assert.rejects(user.prepare({ target: 'NpcBoard', method: 'removeNpc', args: [1] }), /权限/)
     await assert.rejects(user.prepare({ target: 'RoundPolicy', method: 'setPaused', args: [4, true] }), /权限/)
+    await assert.rejects(user.prepare({target:'OfficialStore',method:'setAnimalTerms',args:[0,[5000,4000,2500,0],12,700,0]}),/权限/)
     await assert.rejects(user.prepare({target:'OfficialStore',method:'burnProduce',args:[4000,1,1,0]}),/权限/)
     await assert.rejects(user.prepare({target:'FarmBalance',method:'setCropRule',args:[]}),/权限/)
     await assert.rejects(user.prepare({target:'TalentLogic',method:'setMaterialCost',args:[]}),/权限/)
@@ -468,6 +517,13 @@ test(
     await write('MintController', 'mintStock', 15, 1, 7006)
     await write('OfficialStore', 'setPriceChecked', 2, 2, 3, seed(200), seed(100), true, 3, seed(300), 0)
     await write('OfficialStore', 'setBudgetChecked', 2, seed(900), 0)
+    assert.equal(x.state.budgets[6],seed(3000))
+    assert.equal(x.state.npcs.find(n=>n.name==='Tavern Maid').categories,192)
+    assert.deepEqual(x.state.animalTerms[0],{rates:[5000,3500,2000,500],units:12,budget:600,version:'0',used:'0',spent:'0'})
+    const trade={target:'OfficialStore',method:'setAnimalTerms',args:[0,[5500,3800,2100,0],10,420,'0']}
+    await write(trade.target,trade.method,...trade.args)
+    await assert.rejects(x.prepare(trade),/已被更新/)
+    await write('OfficialStore','setBudgetChecked',6,seed(2400),seed(3000))
     await write('OfficialStore', 'listChecked', m.addresses.Farms, 3, 1, 0, 1)
     await write('Genesis', 'setImageURI', m.addresses.Farms, 3, 'ipfs://example/3.png')
     await write('Genesis', 'setBaseURI', m.addresses.Farms, 'ipfs://example/')
@@ -488,6 +544,13 @@ test(
     assert.equal(r.listed[3], '1')
     assert.equal(r.price.buyback, seed(100))
     assert.equal(s.budgets[2], seed(900))
+    assert.equal(s.budgets[6], seed(2400))
+    assert.deepEqual(s.animalTerms[0],{rates:[5500,3800,2100,0],units:10,budget:420,version:'1',used:'0',spent:'0'})
+    assert.equal(s.animalTerms[1].version,'0')
+    assert.ok(s.history.some(e=>e.event==='AnimalTermsChanged'&&e.key==='6-1-5000'))
+    const voucher=row('6-1-5000')
+    await x.detail(voucher,s)
+    assert.equal(voucher.price.enabled,false)
     assert.equal(r.terms.maxSupply, '9')
     assert.equal(r.recipe[0].amount, seed(100))
     assert.equal(r.rules.seasons, '2')
@@ -905,6 +968,15 @@ const balancesAbi = {
 
 test('RC4 refuses stale catalogs without feeding, stock retirement, full balance, item and livestock methods',()=>{
   const rows=sample().rows, abi=balancesAbi
+  const animalMethods=[
+    'function animalTerms(uint8) view returns(uint16[4],uint16,uint32,uint64,uint256,uint256)',
+    'function setAnimalTerms(uint8,uint16[4],uint16,uint32,uint64)',
+    'event AnimalTermsChanged(uint8 indexed breed,uint16[4] rates,uint16 units,uint32 budget,uint64 version)',
+  ]
+  const checkAnimals=methods=>requireReleaseCatalog({abi:{...abi,OfficialStore:[...abi.OfficialStore,...methods]},rows})
+  assert.doesNotThrow(()=>checkAnimals(animalMethods))
+  for(const missing of animalMethods)assert.throws(()=>checkAnimals(animalMethods.filter(x=>x!==missing)),/动物收购接口/)
+  assert.throws(()=>checkAnimals(animalMethods.map(x=>x.replace('uint16[4]','uint16[]'))),/动物收购接口/)
   const lifespan=[
     'function setMaxLifespan(uint256,uint32,uint64)',
     'function maxLifespan(uint256) view returns(uint32)',

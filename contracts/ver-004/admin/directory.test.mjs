@@ -19,6 +19,8 @@ test('settings and search cover each rule, type, material and design without dup
   assert.deepEqual(world.sort(),worldRules.map(x=>x.id).sort())
   assert.equal(world.length,110)
   assert.equal(search(all,'极限寿命').length,27)
+  assert.equal(search(all,'setAnimalTerms').length,11)
+  assert.equal(search(all,'活体收购 鸡')[0].actions[0].v,'6-1-5000')
   assert.equal(search(all,'Maximum Lifespan').length,27)
   assert.equal(search(all,'鸡 领养券 极限寿命')[0].actions[0].v.split('|')[0],'maxLifespan-5000')
   for(const x of worldRules)assert.ok(search(all,x.method).some(row=>row.actions.some(a=>a.v.split('|')[0]===x.id)),x.id)

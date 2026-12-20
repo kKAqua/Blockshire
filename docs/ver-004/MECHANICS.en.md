@@ -36,7 +36,7 @@ Open the [plaza](https://kkaqua.github.io/Blockshire/editor/?view=play&version=0
 
 Activation must be more than 27,000 game ticks in the past. All wallets share calendar months of 27,000 ticks starting from the world epoch. The block clock preserves past speed changes. A month takes roughly 15 hours at 1× or 90 minutes at 10× with two-second blocks. The 1, 5 and 10 SEED tiers share one wish per wallet and 13 awards across the round each month by default. Unused slots expire. A refund or unpaid cancellation releases the original month's slot. An unclaimed prize counts toward physical stock and valuation but remains reserved for its winner.
 
-Each unit has weight inversely proportional to its price plus the donation minus one, in SEED. Donating more increases the relative chance of expensive items. If only one design remains, every successful draw gives that design. For initial valuations and cash-flow examples, see the [price table](README.md#官方估值). Only crops and animal products have buybacks enabled by default. A high valuation does not guarantee a cash payout.
+Each unit has weight inversely proportional to its price plus the donation minus one, in SEED. Donating more increases the relative chance of expensive items. If only one design remains, every successful draw gives that design. For initial valuations and cash-flow examples, see the [price table](README.md#官方估值). Of the items you can win, only harvested crops and animal products qualify for immediate buyback by default. Redeeming a voucher at the ranch may later let you sell the numbered animal to the Tavern Maid. The linked wish estimates exclude this second step. A high valuation does not guarantee a cash payout.
 
 ### Plaza trash bin
 
@@ -86,6 +86,16 @@ The [feeder](../../contracts/ver-004/src/FeedReserve.sol) calculates meals due u
 - **Buy a live animal** after checking the ID, condition and remaining lifespan. Settlement checks the order version, maximum total, worst acceptable stage and minimum remaining ticks. The same ID goes to your bag. Return it to a pen for care.
 - **Buy a dead animal** only after explicitly confirming its death. You pay the disposal charge on top of the price. Disposal is immediate. For a dead chicken listed at 10 SEED, the default total is 12. The seller gets 9 and the reserve receives a market fee of 1 plus 2 for disposal.
 
+### Selling a live animal to the Tavern Maid
+
+Select a living, idle animal by ID in the pen or bag. Cancel any open listing and finish collecting or settling the current batch. The Tavern Maid rejects vouchers, dead animals and animals with production in progress or awaiting collection. Refresh the quote and check your minimum payout and the rule version before signing. No separate asset approval, player market fee or disposal fee applies. The sale burns the numbered animal and its escrowed voucher. Emptying a pen returns leftover food.
+
+Start with the lowest of three voucher prices for that breed, using the ranch price at adoption, the current ranch price and the current official store price. Multiply by the condition rate and the fraction of the original lifespan remaining at settlement. Round down once at the end. Offers below 1 SEED cannot settle. For example, a healthy cow with all three prices at 165 and 80% of its lifespan left pays **165 × 50% × 80% = 66 SEED**.
+
+The worse of current condition and recorded recovery determines the rate. Defaults are 50% for healthy, 35% for hungry, 20% for paused and 5% for critical. Feeding and transfers preserve the recovery record. Each batch collected while healthy with positive output can restore at most one grade. An automatic meal exactly at a threshold prevents the next decline. An idle animal fed at hour 30 avoids critical condition but has already reached the paused grade at hour 1.
+
+The default daily limits per breed are 12 animals and 600 SEED across all players. All breeds share the 3,000 SEED daily category 6 budget with other purchases in that category. Limits reset by UTC date. There is no per-wallet quota. The reserve must cover the payout after quest reservations. Stale terms, a payout below your minimum or insufficient funds or quota revert the sale. See the [price ceilings for all 11 breeds](LIVESTOCK.zh-CN.md#tavern).
+
 ### Optional feeder
 
 After building a pen, spend **120 SEED** once to unlock its feeder. Payment goes to the buyback pool. The unlock covers all three positions for that player and pen. It persists when the pen is empty or the player changes farms. All three pens together cost an additional 360 SEED. Manual feeding remains available without a feeder fee.
@@ -116,7 +126,7 @@ Three chickens need six wheat in reserve if you collect exactly one hour after s
 <a id="store"></a>
 ## Official buybacks and resale
 
-Sell harvested crops to the Produce Vendor and animal products to the Tavern Maid. Each successful buyback adds the exact quantity purchased to both stock and the quantity listed for sale. Other players can buy the goods at the official sale price. Existing unlisted units remain off the shelf.
+Sell harvested crops to the Produce Vendor and animal products to the Tavern Maid. Each successful crop or product buyback adds the exact quantity purchased to both stock and the quantity listed for sale. Other players can buy the goods at the official sale price. Existing unlisted units remain off the shelf.
 
 | Action | Store inventory | SEED reserve |
 | --- | --- | --- |
@@ -137,7 +147,7 @@ Sell harvested crops to the Produce Vendor and animal products to the Tavern Mai
 
 The reserve returns to its starting balance. Four units and 16 SEED still count toward the day's buyback limits. The counters reset at midnight UTC independently of game time.
 
-- Only harvested crops and animal products in the Farm collection qualify. Seed purchases still mint seeds on demand. Planting consumes a seed NFT. Vouchers, numbered animals, tools, pets and player listings fall outside this resale rule.
+- Only harvested crops and animal products in the Farm collection qualify for automatic relisting. Seed purchases still mint seeds on demand. Planting consumes a seed NFT. Vouchers, numbered animals, tools, pets and player listings fall outside this resale rule.
 - Purchases require available listings and an enabled NPC service. Buybacks also depend on the active price, product limits, category budget and available reserve after quest reservations. A failed settlement rolls back transfers, listings and budget usage together.
 - Only the Homestead owner may burn this produce from the official store. If the stock or listing count changes before execution, the transaction fails. A burn never touches player inventory or SEED. To pause existing sales, delist units instead. Future successful buybacks will list the new arrivals.
 - [OfficialStore](../../contracts/ver-004/src/OfficialStore.sol) holds the NFTs. BuybackTreasury holds the shared reserve for activation grants, quests and buybacks. Resale transfers existing tokens. The starting sale price is twice the buyback price. The owner can adjust these prices while keeping the buyback price at or below the sale price.
@@ -179,11 +189,11 @@ The 10× clock advances five ticks per second of block timestamp. A day is 900 t
 - Crop care is tied to the base cycle in the equipped climate. Water every quarter cycle. Dry spells cause damage at half a cycle and death at three quarters. Prior damage persists. The first manual watering grants 10% base growth credit before bonuses.
 - Rain and thunderstorms keep living crops hydrated and unlocked troughs full, including time spent offline. Rain refills use no well water or durability. Snow provides no water. A player with a live growing crop can record a rainy day for an accepted watering streak once that day.
 - Production cycles depend on the breed and region. The [care thresholds](#care) depend on the breed and count elapsed game ticks since adoption or the last meal.
-- UTC buyback budgets for crops and animal products start at 50,000 and 30,000 SEED a day. Individual products have separate caps. Production estimates assume the buyer has available funds and quota.
+- UTC buyback budgets for crops and animal products start at 50,000 and 30,000 SEED a day. Individual products have separate caps. Live animals draw on the separate category 6 budget. Production estimates assume the buyer has available funds and quota.
 
 ## NFT settings after deployment
 
-These tables show the RC4 defaults. The Homestead owner can submit revision-checked transactions in the [admin panel](https://kkaqua.github.io/Blockshire/ver-004/#nfts). TalentBook manages race and design bonuses. FarmBalance controls seed and adoption voucher costs, regional production cycles, yields, water demand and animal diets. TalentLogic exposes ItemBalance for recipes, tool life, water refills and action credits. Habitat manages meals, taming odds and visit windows per species. OfficialStore quotes and budgets remain separate.
+These tables show the RC4 defaults. The Homestead owner can submit revision-checked transactions in the [admin panel](https://kkaqua.github.io/Blockshire/ver-004/#nfts). TalentBook manages race and design bonuses. FarmBalance controls seed and adoption voucher costs, regional production cycles, yields, water demand and animal diets. TalentLogic exposes ItemBalance for recipes, tool life, water refills and action credits. Habitat manages meals, taming odds and visit windows per species. OfficialStore quotes and budgets remain separate. In the Dashboard, the administrator can adjust the four strictly descending animal rates and daily quantity and spending limits for each breed, plus the shared category budget. A zero breed or category budget suspends the corresponding buybacks.
 
 The Genesis owner can set each seed or voucher lifespan above the longest supported regional base cycle and up to 31,536,000 ticks. Existing crops and animals retain their original deadlines. A plot keeps the terms set at planting. The first occupant of an empty pen sets the terms for that pen until it empties. Arrivals retain their meal, deadline and base odds. Tools keep their wear and stored water. If the cap falls below recorded wear, one standard point remains usable. New purchases and actions use current terms. The game reads the active chain rules even when external NFT metadata describes the original launch settings.
 

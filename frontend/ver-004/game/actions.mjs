@@ -5,7 +5,7 @@ const actions={
   MockUSDC:'faucet approve',MockUSDT:'faucet approve',Seed:'approve',
   Workshop:'unlockChecked drawWater fillTrough craftAtCost buyToolAt claimToolAt',
   Homestead:'buyAtPrice plant water harvest fertilize equip',NpcBoard:'acceptAtTerms deliver recordRain',
-  Marketplace:'listAtFee cancel buy',OfficialStore:'buyAt sellAt',RoundRandomness:'deliver',
+  Marketplace:'listAtFee cancel buy',OfficialStore:'buyAt sellAt sellAnimalAt',RoundRandomness:'deliver',
   FarmBalance:'unlockFeeder withdrawFeed',Habitat:'repair setEquipped',WishingPool:'wish claim settle discard',
   RoundPolicy:'restable withdrawAnimal disposeAnimal listAnimal cancelAnimal buyAnimal',
   Farm:'setApprovalForAll safeTransferFrom',Items:'setApprovalForAll',Houses:'setApprovalForAll',Farms:'setApprovalForAll',
@@ -143,6 +143,8 @@ export function playerAction(a,{target,method,args},account){
     args[3]/unit*(10000n-args[5])>=10000n
   if(method==='buy')return args.length===4&&positive(who)&&positive(value)&&value<(1n<<128n)&&
     payment(args[2])&&args[2]%(value*unit)===0n&&!!account&&args[3]===account
+  if(method==='sellAnimalAt')return args.length===4&&!!a.OfficialStore&&!!a.RoundPolicy&&positive(who)&&
+    positive(value)&&payment(args[2])&&revision(args[3])
   if(method==='buyAt'||method==='sellAt')return args.length===6&&positive(who)&&nft(a,value)&&
     validId(args[2])&&positive(args[3])&&payment(args[4])&&args[4]%(args[3]*unit)===0n&&revision(args[5])
   return true
@@ -174,6 +176,7 @@ function paired(a,{target,method,args:[operator,value]},next){
 }
 export function validPlan(a,steps,account){
   if(!Array.isArray(steps)||!steps.length||!steps.every(step=>playerAction(a,step,account)))return false
+  if(steps.length!==1&&steps.some(s=>s.method==='sellAnimalAt'))return false
   let next
   const approvals=new Set()
   for(let i=steps.length-1;i>=0;i--){
@@ -190,6 +193,7 @@ export function validPlan(a,steps,account){
 // from the SHA-256-pinned publication, including the separately deployed pool.
 export async function verifyTargets(a,m,steps,provider,digest){
   const names=new Set(steps.map(s=>s.target))
+  if(steps.some(s=>s.method==='sellAnimalAt'))names.add('RoundPolicy')
   for(const s of steps)if(s.method==='safeTransferFrom')
     names.add(s.args[1]===a.RoundPolicy?'RoundPolicy':'FarmBalance')
   const block=await provider.getBlockNumber()

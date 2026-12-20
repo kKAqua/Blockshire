@@ -23,6 +23,7 @@ export function describe({target,method,args},addresses){
     if(method==='cancelAnimal')return 'Cancel listing for '+name
   }
   if(method==='safeTransferFrom'&&args[1]===addresses?.RoundPolicy)return 'Redeem 1 adoption voucher · Farm #'+args[2]
+  if(method==='sellAnimalAt')return 'Sell & retire animal #'+args[1]+' · Merchant #'+args[0]+' · Receive at least '+units(args[2])+' SEED'
   if(target==='WishingPool'){
     if(method==='discard')return 'Transfer selected NFTs to the game treasury'
     if(method==='settle')return 'Process queued wishes in order'

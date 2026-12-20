@@ -7,6 +7,7 @@ import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
 import {ERC721Holder} from "@openzeppelin/contracts/token/ERC721/utils/ERC721Holder.sol";
 import {ERC1155Holder} from "@openzeppelin/contracts/token/ERC1155/utils/ERC1155Holder.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {AnimalAppraisal} from "./AnimalAppraisal.sol";
 import {Economy} from "./Economy.sol";
 import {GenesisPlan} from "./GenesisPlan.sol";
 import {Genesis} from "./Genesis.sol";
@@ -108,6 +109,7 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         }
         categoryBudget[Traits.Category.Crop] = 50_000 ether;
         categoryBudget[Traits.Category.Product] = 30_000 ether;
+        categoryBudget[Traits.Category.Livestock] = 3000 ether;
         // The cheapest recipe is two eggs or two wheat at the official sale price.
         _reference(Traits.Category.Fertilizer, 7000, 40);
         _reference(Traits.Category.Feed, 7001, 16);
@@ -411,6 +413,85 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         u.units += units;
         u.spent += cost;
         if (u.spent > budget) revert Limit();
+    }
+
+    // Live individuals are never merchant inventory. Buying one retires the
+    // original ERC-721 and the voucher held against it, atomically with payout.
+    struct AnimalTerms {
+        uint16[4] rates;
+        uint16 units;
+        uint32 budget;
+        uint64 version;
+    }
+    mapping(uint8 => AnimalTerms) private herdTerms;
+    mapping(uint8 => Usage) private herdUsage;
+
+    event AnimalTermsChanged(uint8 indexed breed,uint16[4] rates,uint16 units,uint32 budget,uint64 version);
+    event AnimalRepurchased(address indexed player,uint256 indexed id,uint8 indexed breed,uint8 grade,uint256 amount,uint64 version);
+
+    /// Per-breed budget and spent are whole SEED. The shared category budget,
+    /// settlement minimum and animalQuote amounts use the usual token units.
+    function animalTerms(uint8 breed) public view returns (
+        uint16[4] memory rates,uint16 units,uint32 budget,uint64 version,uint256 used,uint256 spent
+    ) {
+        if (breed >= 11) revert InvalidTerms();
+        AnimalTerms storage terms = herdTerms[breed];
+        Usage storage u = herdUsage[breed];
+        if (u.day == block.timestamp / 1 days) {
+            used = u.units;
+            spent = u.spent;
+        }
+        if (terms.version == 0) return ([uint16(5000),3500,2000,500],12,600,0,used,spent);
+        return (terms.rates,terms.units,terms.budget,terms.version,used,spent);
+    }
+
+    function setAnimalTerms(uint8 breed,uint16[4] calldata rates,uint16 units,uint32 budget,uint64 expected)
+        external admin
+    {
+        if (breed >= 11 || rates[0] > 10000 || rates[0] <= rates[1] ||
+            rates[1] <= rates[2] || rates[2] <= rates[3]) revert InvalidTerms();
+        if (herdTerms[breed].version != expected) revert StaleQuote();
+        herdTerms[breed] = AnimalTerms(rates,units,budget,expected + 1);
+        emit AnimalTermsChanged(breed,rates,units,budget,expected + 1);
+    }
+
+    function _offer(AnimalAppraisal.Quote memory q) private view returns (uint256 amount,uint64 revision,uint8 grade,uint8 reason) {
+        grade = q.grade;
+        if (q.reason != 0) return (0,0,grade,q.reason);
+        (uint16[4] memory rates,uint16 units,uint32 budget,uint64 version,uint256 used,uint256 spent) = animalTerms(q.breed);
+        revision = version;
+        Traits.Category c = Traits.Category.Livestock;
+        uint256 sale = prices[keccak256(abi.encode(c,uint32(1),5000 + uint256(q.breed)))].sale / 1 ether;
+        uint256 base = sale < q.base ? sale : q.base;
+        uint256 whole = base * rates[grade] * q.left / (10000 * q.life);
+        amount = whole * 1 ether;
+        Usage storage group = categoryUsage[c];
+        uint256 total = group.day == block.timestamp / 1 days ? group.spent : 0;
+        if (whole == 0) reason = 4;
+        else if (used >= units || spent + whole > budget || total + amount > categoryBudget[c]) reason = 5;
+        else if (amount > IReserveSeed(address(seed)).availableReserve()) reason = 6;
+    }
+
+    /// Reasons 1..6: absent/dead, listed, pending cycle, sub-unit value,
+    /// daily quota, insufficient reserve. Only zero permits a sale.
+    function animalQuote(uint256 id) external view returns (uint256 amount,uint64 version,uint8 grade,uint8 reason) {
+        return _offer(home.animalAppraisal().assess(id));
+    }
+
+    function sellAnimalAt(uint256 npcId,uint256 id,uint256 minPayment,uint64 version) external nonReentrant player {
+        Traits.Category c = Traits.Category.Livestock;
+        if (npcId == 0 || minPayment == 0 || minPayment % 1 ether != 0) revert InvalidTerms();
+        _service(npcId,c,1);
+        AnimalAppraisal.Quote memory q = home.animalAppraisal().assess(id);
+        if (q.owner != msg.sender) revert Unauthorized();
+        (uint256 amount,uint64 revision,uint8 grade,uint8 reason) = _offer(q);
+        if (version != revision || amount < minPayment || reason != 0) revert StaleQuote();
+        // The per-breed limits were checked in _offer before any external write.
+        _charge(herdUsage[q.breed],1,amount / 1 ether,type(uint32).max);
+        _charge(categoryUsage[c],1,amount,categoryBudget[c]);
+        game.policy().retireForStore(id,msg.sender);
+        pool.pay(msg.sender,amount);
+        emit AnimalRepurchased(msg.sender,id,q.breed,grade,amount,revision);
     }
 
     function sell(address asset, uint256 id, uint256 units, uint256 minPayment, uint64 version) external {

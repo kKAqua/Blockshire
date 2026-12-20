@@ -4,7 +4,7 @@ import { checkTargets, confirmWalletTx } from './wallet-check.mjs?v=fixed1'
 import { BrowserProvider, Contract, ZeroAddress, formatUnits, AbiCoder, keccak256, getAddress } from 'ethers'
 import { verifyLive, network, check, physicalRoles } from '../scripts/deploy-core.mjs?v=fixed1'
 import {
-  initial,
+  initial, animalTermsArgs,
   itemEffects, waterTools, materialIds,
   design,
   uid,
@@ -37,7 +37,7 @@ const allowed = {
   TalentLogic: ['setEffectBps', 'setFill', 'setDurability', 'setMaterialCost'],
   TalentBook: ['editRaceChecked', 'editDesignChecked'],
   MintController: ['configureChecked', 'mintStock'],
-  OfficialStore: ['listChecked', 'burnProduce', 'setPriceChecked', 'setBudgetChecked'],
+  OfficialStore: ['listChecked', 'burnProduce', 'setPriceChecked', 'setBudgetChecked','setAnimalTerms'],
   NpcBoard: ['addNpc', 'editNpc', 'removeNpc', 'setBudgets', 'setQuestScale', 'setQuestTerms'],
   RoundPolicy: ['setPaused','setSpeed','setWishLimits','setMaxLifespan'],
   Marketplace: ['setFee'],
@@ -172,6 +172,7 @@ export function indexEvents(s, logs, contracts, addresses) {
         'Priced',
         'Listed',
         'ProduceBurned',
+        'AnimalTermsChanged',
         'Budget',
         'TalentChanged',
         'BaseURIChanged',
@@ -193,6 +194,10 @@ export function indexEvents(s, logs, contracts, addresses) {
         block: log.blockNumber,
         tx: log.transactionHash,
         cash,
+      }
+      if (contract==='OfficialStore' && name==='AnimalTermsChanged') {
+        item.key=uid(6,1,5000+Number(a[0]))
+        item.label='活体动物收购 · #'+(5000+Number(a[0]))+' · 版本 '+a[4]
       }
       if (contract === 'OfficialStore' && name === 'ProduceBurned')
         item.label = '销毁库存 · #' + a.id + ' × ' + a.units + ' · 剩余 ' + a.remaining + ' 份'
@@ -290,6 +295,21 @@ async function readNpcs(board, count, at) {
 
 // Pin every value and the shared revision to the same block. A failed read
 // invalidates the entire snapshot, so no launch defaults leak into live edits.
+export async function readAnimalTerms(s,store,at) {
+  if(!store.animalTerms) {s.animalTerms=null;return}
+  // Read UTC usage and category budget from the same block as all 11 breeds.
+  const [[,shared,,,spent],...breeds]=await Promise.all([
+    store.pricing(6,1,5000,at),
+    ...Array.from({length:11},(_,breed)=>store.animalTerms(breed,at)),
+  ])
+  s.budgets[6]=String(shared)
+  s.animalCategorySpent=String(spent)
+  s.animalTerms=breeds.map(([rates,units,budget,version,used,spent])=>({
+    rates:Array.from(rates,Number),units:Number(units),budget:Number(budget),
+    version:String(version),used:String(used),spent:String(spent),
+  }))
+}
+
 export async function readFarmRules(s, rules, at) {
   s.balanceRevision = String(await rules.balanceRevision(at))
   const reads = [
@@ -415,6 +435,7 @@ export async function snapshot(data, m, p, c, account) {
   check(BigInt(s.history.filter((e) => e.event === 'TalentChanged').length) >= revision, '天赋事件记录不完整')
   await Promise.all([
     readFarmRules(s, c.FarmBalance, at),
+    readAnimalTerms(s,c.OfficialStore,at),
     Promise.all(Object.keys(s.palettes).map(async id=>{s.palettes[id]=unpackPalette(...await c.FarmBalance.paletteAt(id,2n**64n-1n,at))})),
     readWorld(s,c,at),
     readPetRules(s, c.Habitat, at),
@@ -511,6 +532,12 @@ export async function openRound(wallet, data, m, account) {
       if (op.method === 'forward') check(state.vaultRoles.includes(op.target), '请使用当前轮次的配方金库')
       await assertSession()
       check((await c[role(op.target)].owner()) === account, '当前钱包没有该操作权限')
+      if (op.method==='setAnimalTerms') {
+        check(c.OfficialStore.animalTerms && op.args.length===5,'本轮不支持该活体收购操作')
+        const [breed,,,,expected]=animalTermsArgs(...op.args)
+        const terms=await c.OfficialStore.animalTerms(breed)
+        check(String(terms[3])===expected,'动物收购参数已被更新，请刷新后重新预览')
+      }
       if (op.method === 'burnProduce') {
         // prepare runs once for preview and again immediately before requesting a signature.
         const [id, units, expectedHeld, expectedListed] = op.args

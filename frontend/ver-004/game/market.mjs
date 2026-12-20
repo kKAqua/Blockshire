@@ -1,4 +1,5 @@
-import {animalPage,planAnimal,supportsAnimals,availableSpots,lifetime} from './livestock.mjs'
+import {animalPage,planAnimal,supportsAnimals,availableSpots,lifetime,
+  supportsAnimalBuyback,animalBuybackQuote,planAnimalBuyback} from './livestock.mjs'
 import {materials,readRecipes} from './balance.mjs?v=003rc5'
 // Player orders use actual token IDs. A pet's species or a character's design
 // selects its artwork only, never the token transferred by a transaction.
@@ -157,6 +158,8 @@ function serves(npc,category,action) {
 export async function shopQuote(ctx,npcId,key,tokenId) {
   const {c,a} = ctx, id = token(tokenId), npc = uint(npcId)
   check(collections.includes(key) && a[key])
+  check(!(supportsAnimalBuyback(c)&&key==='Farm'&&id>=5000n&&id<=5010n),
+    'Redeem this voucher at the ranch. Only individual animals can be sold to this merchant.')
   const asset = a[key], market = c.OfficialStore
   const [vendor,traits,[hash,category,terms],[inventory,listed,stockKey],owned] = await Promise.all([
     c.NpcBoard.npcs(npc),c.Genesis.assetTraits(asset,id),market.quote(asset,id),market.stock(asset,id),held(ctx,key,id)
@@ -355,6 +358,7 @@ function inBag(state,key,id) {
 async function picker(parent,ui,npc) {
   const {ctx} = ui, {state,rows} = ctx
   const options = rows.filter(r => collections.includes(r.collection) && !unique(r.collection) &&
+    !(npc&&supportsAnimalBuyback(ctx.c)&&r.collection==='Farm'&&Number(r.id)>=5000&&Number(r.id)<=5010)&&
     (!npc || has(npc.categories,categories.indexOf(r.category))))
     .map(r=>[r.collection,BigInt(r.id),r.category+' · '+r.name+(r.category==='Livestock'&&supportsAnimals(ctx.c)?' voucher':'')])
   for (const [key,category] of [['GenesisCharacters',0],['Wildlife',3]]) {
@@ -476,10 +480,17 @@ async function workshop(parent,ui,npc) {
   }
 }
 
-async function livestock(parent,ui,tab,end,focus){
-  const {ctx}=ui, mine=tab==='mine'
+async function livestock(parent,ui,tab,end,focus,npc){
+  const {ctx}=ui, buyback=tab==='buyback',mine=tab==='mine'||buyback
   const {animals,frame,count,first,last}=await animalPage(ctx,mine,end,focus)
-  const bps=mine?await ctx.c.Marketplace.FEE_BPS(frame.at):0n
+  const bps=tab==='mine'?await ctx.c.Marketplace.FEE_BPS(frame.at):0n
+  if(buyback){
+    note(parent,'Sell a living animal from a pen or your bag. The shop retires it permanently. Unused adoption vouchers stay in your bag.')
+    note(parent,'Buyback uses remaining lifespan and care history. Feeding can improve health before the buyback grade recovers. Prices round down to whole SEED.')
+    for(let i=0;i<animals.length;i+=4)await Promise.all(animals.slice(i,i+4).map(async x=>{
+      x.quote=await animalBuybackQuote(ctx.c,x,frame.at)
+    }))
+  }
   const nav=row(parent)
   if(focus!=null)button(nav,mine?'All my animals':'All animal listings',()=>ui.view(tab))
   else if(count){
@@ -492,7 +503,7 @@ async function livestock(parent,ui,tab,end,focus){
       serial.oninput=()=>{find.disabled=!/^[1-9]\d{0,77}$/.test(serial.value)||BigInt(serial.value)>count}
     }
   }
-  note(parent,'Age and hunger carry over when sold. An animal in a bag cannot eat or drink. A dead animal is destroyed at purchase.')
+  if(!buyback)note(parent,'Age and hunger carry over when sold. An animal in a bag cannot eat or drink. A dead animal is destroyed at purchase.')
   if(!animals.length)return note(parent,count?'No matching animals on this page.':'Adopt at the ranch to start raising animals.')
   const grid=el(parent,'div',null,'grid')
   const clocks=[]
@@ -522,11 +533,22 @@ async function livestock(parent,ui,tab,end,focus){
         (x.dead?'':' Moving into a pen applies its care schedule. Age and last meal carry over.'))
     }
     const busy=!x.dead&&!!x.ready
-    if(busy)note(card,'Can be listed now. Collect the current cycle before sale or withdrawal.')
+    if(busy&&!buyback)note(card,'Can be listed now. Collect the current cycle before sale or withdrawal.')
     else if(!x.dead&&!hunger)note(card,'Hunger can shorten this lifespan.')
     const controls=row(card)
     const act=(kind,params)=>()=>ui.submit(()=>planAnimal(ctx,x,kind,params))
-    if(o.open){
+    if(buyback){
+      const q=x.quote
+      if(q.message){
+        el(card,'p',q.message,'warn')
+        if(o.open)button(controls,'Cancel listing',act('cancel'))
+        else if(x.dead)button(controls,'Manage animal',()=>ctx.open('market',{animalTab:'mine',animalSerial:x.id}))
+      }else{
+        el(card,'strong','Buyback grade · '+q.condition)
+        note(card,'Offer · '+price(q.amount)+' · Block '+frame.height)
+        button(card,'Sell & retire · '+price(q.amount),()=>ui.submit(()=>planAnimalBuyback(ctx,BigInt(npc.id),x,q)))
+      }
+    }else if(o.open){
       el(card,'strong','Price · '+price(o.price))
       note(card,'Until block '+o.expiry+' · '+Number(o.bps)/100+'% fee')
       if(own)button(controls,'Cancel listing',act('cancel'))
@@ -552,7 +574,7 @@ async function livestock(parent,ui,tab,end,focus){
       }
     }
     if(own&&!x.dead&&!x.inBag)button(controls,'Visit pen',()=>ctx.open('pen',{pen:x.slot}))
-    if(own&&!o.open){
+    if(own&&!o.open&&!buyback){
       if(x.dead)button(controls,'Dispose · '+price(x.fee),act('dispose'),ctx.state.balance<x.fee)
       else if(!x.inBag){
         if(!busy)button(controls,'Move to bag',act('withdraw'))
@@ -627,20 +649,25 @@ export async function renderMarket(host,ctx) {
     if (host.contains(status) && host.isConnected!==false) await ctx.send(plan)
   })
   const live=!npc&&supportsAnimals(ctx.c)
+  const buyback=npc&&section==='store'&&serves(npc,6,1)&&supportsAnimalBuyback(ctx.c)
+  const animalTab=name=>live?['animals','mine'].includes(name):buyback&&name==='buyback'
   ui.view = (name,end,focus)=>ui.run(async()=>{
     ctx.onClock?.(null)
-    if(live&&detail){
-      detail.animalTab=['animals','mine'].includes(name)?name:null
+    if((live||buyback)&&detail){
+      detail.animalTab=animalTab(name)?name:null
       detail.animalEnd=end
       detail.animalSerial=focus
     }
     content.replaceChildren()
-    if(live&&['animals','mine'].includes(name))return livestock(content,ui,name,end,focus)
+    if(animalTab(name))return livestock(content,ui,name,end,focus,npc)
     if (name==='orders') return orders(content,ui,end)
     if (name==='craft') return workshop(content,ui,npc)
     return picker(tile(content),ui,npc)
   },'Loading goods…')
-  if (!npc) {
+  if(buyback){
+    button(nav,'Shop goods',()=>ui.view('store'))
+    button(nav,'Sell animals',()=>ui.view('buyback'))
+  }else if (!npc) {
     button(nav,'Listings',()=>ui.view('orders'))
     button(nav,'Sell',()=>ui.view('sell'))
     if(live){
@@ -649,6 +676,7 @@ export async function renderMarket(host,ctx) {
     }
   }
   button(nav,'Refresh',()=>ui.run(()=>ctx.refresh()))
-  if(live&&['animals','mine'].includes(detail?.animalTab))await ui.view(detail.animalTab,detail.animalEnd,detail.animalSerial)
+  if(animalTab(detail?.animalTab))await ui.view(detail.animalTab,detail.animalEnd,detail.animalSerial)
+  else if(buyback&&BigInt(npc.categories)===64n)await ui.view('buyback')
   else await ui.view(npc?section:'orders')
 }

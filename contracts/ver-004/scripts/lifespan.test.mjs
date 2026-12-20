@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { cropPrices, productPrices, disposalFee, limits } from './economy-data.mjs'
+import { cropPrices, productPrices, disposalFee, limits, animalLimits } from './economy-data.mjs'
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
 const { crops, breeds, thirst } = JSON.parse(read('config/genesis.dashboard.json'))
@@ -116,4 +116,66 @@ test('the consolidated care table matches every breed, meal, water rate and prod
   })
   assert.equal(1036800/(3*thirst[0])/minute,72)
   assert.equal(1036800/(3*thirst[1])/minute,28.8)
+})
+
+// Independent integer check against both published tables. Zero is a refusal.
+function liveBid(prices, ticksLeft, state = 0, recovery = 0) {
+  if (state === 4 || ticksLeft <= 0) return 0
+  const rate = [5000, 3500, 2000, 500][Math.max(state, recovery)]
+  return Number(BigInt(Math.min(...prices)) * BigInt(rate) * BigInt(ticksLeft) / (10000n * BigInt(animalLife)))
+}
+
+test('all 11 live bid ladders and 25 first-cycle exits match the published figures', () => {
+  const ladder = read('../../docs/ver-004/LIVESTOCK.zh-CN.md').split(/\r?\n/)
+  const exits = read('../../docs/ver-004/ECONOMY.zh-CN.md').split(/\r?\n/)
+  const losses = [], rounds = []
+  breeds.forEach((b, i) => {
+    const prices = [b.cost, b.cost, b.cost]
+    const name = names.get(5000 + i)
+    const bids = [0, 1, 2, 3].map(stage => liveBid(prices, animalLife, stage))
+    assert.ok(ladder.includes('| ' + [name, b.cost, ...bids, disposalFee(b.cost)].join(' | ') + ' |'), name)
+    assert.equal(liveBid(prices, animalLife, 4), 0)
+    assert.ok(bids[0] < b.cost)
+    const margin = productPrices[i].buyback - crops[b.food].buyback * b.amount
+    const half = liveBid(prices, animalLife / 2)
+    const daily = Math.min(animalLimits.units, Math.floor(animalLimits.budget / bids[0]))
+    for (const ticks of periods(b).filter(Boolean)) {
+      const net = n => n * margin + liveBid(prices, animalLife - n * ticks) - b.cost
+      const count = [4, 5].find(n => net(n) >= 0 && net(n - 1) < 0)
+      assert.ok(count && net(1) < 0, name)
+      const expected = [name, -net(1), count, half, daily]
+      assert.ok(exits.includes('| ' + expected.join(' | ') + ' |'), name)
+      losses.push(-net(1))
+      rounds.push(count)
+    }
+  })
+  assert.equal(losses.length, 25)
+  assert.deepEqual(range(losses), [17, 91])
+  assert.deepEqual(range(rounds), [4, 5])
+})
+
+test('live bids take the lowest price and worse stage, rounding only after life depreciation', () => {
+  const left = animalLife * 4 / 5
+  assert.equal(liveBid([165, 165, 165], left), 66) // rounding 82.5 first would incorrectly pay 65
+  for (const prices of [[150, 165, 165], [165, 150, 165], [165, 165, 150]]) {
+    assert.equal(liveBid(prices, left), 60)
+  }
+  const chicken = [45, 45, 45]
+  assert.equal(liveBid(chicken, animalLife * 2 / 5, 3), 0)
+  assert.equal(liveBid(chicken, 0), 0)
+  assert.equal(liveBid(chicken, day), 1)
+  assert.equal(liveBid(chicken, animalLife, 3, 0), 2)
+  assert.equal(liveBid(chicken, animalLife, 0, 3), 2)
+  // Healthy harvests recover one tier at a time. Time keeps advancing.
+  const tick = periods(breeds[0])[0]
+  assert.deepEqual([3, 2, 1, 0].map((stage, n) => liveBid(chicken, animalLife - critical - n * tick, 0, stage)),
+    [2, 8, 14, 20])
+})
+
+test('live budgets are separate from voucher inventory and combined with both farm product categories', () => {
+  assert.deepEqual(animalLimits, { units: 12, budget: 600, dailyCategoryBudget: 3000 })
+  assert.equal(limits[6], undefined)
+  const total = limits[5].dailyCategoryBudget + animalLimits.dailyCategoryBudget + limits[7].dailyCategoryBudget
+  assert.equal(total, 83000)
+  assert.equal(160000 - 13 * 1000 - total, 64000)
 })

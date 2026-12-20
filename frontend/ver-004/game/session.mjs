@@ -120,6 +120,11 @@ async function verify(provider, m, c, abi, report) {
   // Earlier rounds do not have serialised livestock. For a lifecycle round
   // the trading policy itself takes payment and receives the exact voucher.
   const policy=c.RoundPolicy.interface
+  const store=c.OfficialStore.interface
+  if(store.hasFunction('animalQuote')||store.hasFunction('sellAnimalAt'))
+    check(policy.hasFunction('animalView')&&store.hasFunction('animalQuote(uint256)')&&
+      store.hasFunction('sellAnimalAt(uint256,uint256,uint256,uint64)'),
+      'The animal buyback interface is incomplete.')
   if(policy.hasFunction('animalView')||policy.hasFunction('maxLifespan')||c.Homestead.interface.hasFunction('cropExpiresAt')){
     const methods=['animalView','animalSale','animalCareTraits','serialAt','liveCount','maxLifespan','animalNFT',
       'listAnimal','buyAnimal','cancelAnimal','disposeAnimal','restable','withdrawAnimal']
