@@ -6,7 +6,7 @@ out=Path(sys.argv[2])
 play=out/'ver-004/play'
 # Keep the deployed runtime's data and contract binding untouched. Import only
 # changed resources. Existing version pins for unchanged files are preserved.
-version='square1'
+version='square2'
 shutil.copyfile(repo/'contracts/ver-004/admin/world.mjs',play.parent/'world.mjs')
 market=play/'market.mjs'
 market.write_text(market.read_text().splitlines(keepends=True)[0]+(g/'market.mjs').read_text().split('\n',1)[1])
@@ -19,7 +19,7 @@ for src in [*g.glob('plaza*'),*g.glob('vendor/peerjs*'),*g.glob('world/plaza*'),
  dest.parent.mkdir(exist_ok=True)
  if src.suffix=='.mjs':
   s=src.read_text()
-  s=re.sub(r'''((?:import\(|from )['"]\./plaza[\w-]*\.mjs)(?=['"])''',r'\1?v='+version,s)
+  s=re.sub(r'''((?:import\(|from )['"]\./plaza[\w-]*\.mjs)(?=['"])''',r'\1?v=square1',s)
   dest.write_text(s)
  else:shutil.copyfile(src,dest)
 for name,source in [('training.mjs','training.mjs'),('editor-game.mjs','game.mjs'),('game.mjs','game.mjs'),('index.html','index.html'),('editor.html','index.html')]:
@@ -30,7 +30,7 @@ for name,source in [('training.mjs','training.mjs'),('editor-game.mjs','game.mjs
  if name=='editor-game.mjs':data=data.replace('./session.mjs?', './editor-session.mjs?').replace("'./training.mjs?", "'./editor-training.mjs?")
  def swap(m):
   p=m[1]
-  if p.startswith('./plaza') or p in ['./practice.mjs','./world/index.mjs','./game.mjs','./editor-game.mjs','./training.mjs','./editor-training.mjs']:
+  if p in ['./plaza-wish.css','./practice.mjs','./game.mjs','./editor-game.mjs','./training.mjs','./editor-training.mjs']:
    return p+'?v='+version
   match=re.search(re.escape(p)+r'\?v=[a-zA-Z0-9_-]+',old)
   return match[0] if match else m[0]
