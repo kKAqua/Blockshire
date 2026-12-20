@@ -17,10 +17,10 @@ import {
   ll,
   readable,
   addr,
-} from './model.mjs?v=v4rc4-trails'
+} from './model.mjs?v=ops004'
 import { allFields, effectIds } from './talents.mjs'
 
-import { readWorld, worldMethods, revisionFor } from './world.mjs?v=v4rc4-trails'
+import { readWorld, worldMethods, revisionFor } from './world.mjs?v=ops004'
 import { decodeSpawnRule } from './spawn.mjs?v=pet5'
 const allowed = {
   AttributeRegistry: [
@@ -40,7 +40,7 @@ const allowed = {
   NpcBoard: ['addNpc', 'editNpc', 'removeNpc', 'setBudgets', 'setQuestScale', 'setQuestTerms'],
   RoundPolicy: ['setPaused','setSpeed'],
   Marketplace: ['setFee'],
-  Genesis: ['setBaseURI', 'setPrice'],
+  Genesis: ['setBaseURI', 'setImageURI', 'setPrice'],
   Treasury: ['withdraw'],
   ...Object.fromEntries(vaults.map((k) => [k, ['forward']])),
 }
@@ -158,6 +158,7 @@ export function indexEvents(s, logs, contracts, addresses) {
         'Budget',
         'TalentChanged',
         'BaseURIChanged',
+        'ImageChanged',
         'QuoteChanged',
         'Settled',
         'Withdrawn',
@@ -178,6 +179,12 @@ export function indexEvents(s, logs, contracts, addresses) {
       }
       if (contract === 'OfficialStore' && name === 'ProduceBurned')
         item.label = '销毁库存 · #' + a.id + ' × ' + a.units + ' · 剩余 ' + a.remaining + ' 份'
+      if (contract === 'Genesis' && name === 'ImageChanged') {
+        const collection = byAddress[ll(a[0])]
+        const row = token(collection,a[1])
+        if (row) item.key = row.key
+        s.imageUris[tokenKey(collection,a[1])] = a[2]
+      }
       if (name === 'TalentChanged') changes.push({ event: item, args: a })
       s.history.push(item)
     }
@@ -525,6 +532,8 @@ export async function openRound(wallet, data, m, account) {
             return [globalLimit, walletLimit]
           }
           if (op.method === 'setPrice') return c.Genesis.quotes(id, at)
+          if (op.method === 'setImageURI')
+            return Promise.all([c.Genesis.imageURI(id,op.args[1],at), c.Genesis.baseURI(id,at)])
           if (op.method === 'setBaseURI') return c.Genesis.baseURI(id, at)
           if (op.method === 'setGeneration' || op.method === 'setDesignCapacity') {
             const g = await reg.latest(id, at)

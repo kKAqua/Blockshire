@@ -1,3 +1,4 @@
+import {categories, directory, renderRows} from './directory.mjs'
 // One descriptor drives the sandbox, the pinned chain reads and the signed operation.
 // All UI values here are integral. Expansion and starter amounts use wei in the ABI.
 export const automaticFeeding = 'Shared pen stock. One meal at hunger until collection or at critical health when idle. Earliest due first. Priority rotates when a tie exceeds stock.'
@@ -254,14 +255,28 @@ function section(scope,title,items,open=true,key='') {
   if (!key) open=globalThis.document?.getElementById?.(marker)?.open ?? open
   return '<section class="panel pad"><details id="'+marker+'"'+(open?' open':'')+'><summary>'+esc(title)+' · '+items.length+'</summary>'+body+'</details></section>'
 }
+export function entries(scope) {
+  const {s}=scope
+  return directory(scope,worldRules.map(x=>{
+    const next=s.world[x.id], active=s.activeWeather[x.id]
+    let text=format(s,x,next)
+    if(active&&!same(active,next)) text='今日 '+format(s,x,active)+' → 次日 '+text
+    if(x.getter==='animalCare') text=['饥饿','停产','濒死','饿死'].map((k,i)=>k+' '+elapsedText(next[i],s.speed)).join(' · ')+' · 每栏 '+next[4]+' 餐'
+    return {x,text,allowed:canEdit(scope,x)}
+  }))
+}
 export function worldPage(scope) {
-  const {s,live,title,tag,notice}=scope
-  const groups=[...new Set(resources.map(x=>x.group))]
-  return title('全局参数','一个游戏日 900 刻。修改前可预览影响范围，100 基点等于 1%。',
-    tag(s.speed+'× · 约 '+Number((1800/s.speed).toFixed(1))+' 秒 / 天')+tag(live?'区块 '+s.block:'本地试算','grey'))+
-    notice('游戏速度由 Genesis 管理员调整，其他参数由 Homestead 管理员调整。单个品种的生长、用水、适生地区及照料周期可在 <a href="#nfts">NFT 管理</a> 中修改。<br>相关设置　<a href="#treasury">激活单价</a>　<a href="#npcs">委托预算</a>　<a href="#store">官方商城与回购</a>')+
-    '<br>'+groups.map((g,i)=>section(scope,g,resources.filter(x=>x.group===g),i<3)).join('<br>')+
-    '<br>'+notice('天气和产量规则从次日生效。季节天气按地区分别配置，晴天概率由系统自动计算。')
+  const {s,title,tag,btn,esc}=scope
+  const rows=entries(scope)
+  return title('游戏参数','按业务展开。修改前核对差异和生效时间，天气与产量调整次日生效。',
+    tag(s.speed+'× · 每天约 '+Number((1800/s.speed).toFixed(1))+' 秒')+btn('search','查找参数','primary'))+
+    '<div class="settings panel">'+categories.map(([name,icon,note],i)=>{
+      const id='rules-'+i, open=globalThis.document?.getElementById?.(id)?.open
+      const list=rows.filter(row=>row.group===i)
+      return '<details id="'+id+'"'+(open?' open':'')+'><summary><span class="setting-icon">'+(scope.icon?.(icon,20)||'')+
+        '</span><span><b>'+esc(name)+'</b><small>'+esc(note)+'</small></span><span class="count">'+list.length+' 项</span></summary>'+
+        renderRows(scope,list)+'</details>'
+    }).join('')+'</div><p class="hint scope-note">按品种调整生产与照料。单款定价、天赋、库存及发行可在 <a href="#nfts">资产管理 ↗</a> 中查看。</p>'
 }
 export function worldFor(scope,r) {
   if (!r || r.g!==1) return ''

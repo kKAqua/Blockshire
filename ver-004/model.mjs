@@ -19,11 +19,14 @@ import {
   flatten,
   tagNames,
 } from './talents.mjs'
-import { automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle } from './world.mjs?v=v4rc4-trails'
+import { automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle } from './world.mjs?v=ops004'
 import { productPrices, toolPrices, limits, cropWater } from './economy-data.mjs?v=v4rc4'
 import { initialSpawnRule, spawnChange, spawnTuple, petTraits } from './spawn.mjs?v=pet5'
 // The same designs are shared across releases. Check the new care inputs and output widths too.
 export function requireReleaseCatalog(data) {
+  const images=new Interface(data?.abi?.Genesis||[])
+  if(!images.hasFunction('setImageURI(address,uint256,string)')||!images.hasFunction('imageURI(address,uint256)')||!images.hasEvent('ImageChanged(address,uint256,string)'))
+    throw Error('Ver. 004 RC4 合约数据缺少单件图片接口')
   const interfaces = new Map()
   for(const x of worldRules) {
     if(!interfaces.has(x.target)) interfaces.set(x.target,new Interface(data?.abi?.[x.target] || []))
@@ -273,6 +276,7 @@ export function initial(data, p = data.plan) {
     history: [],
     budgets: {},
     uris: {},
+    imageUris: {},
     vaultBalances: {},
     quotes: { MockUSDC: '1000000', MockUSDT: '1000000' },
     day: 0,
@@ -535,6 +539,11 @@ export function applyDemo(s, op) {
     }
     case 'listChecked':
       r.listed[b] = c
+      break
+    case 'setImageURI':
+      if (!r || r.collection!==op.collection || !(unique(r.c) ? r.tokens?.includes(b) : r.id===b))
+        throw Error('Token 与款式不匹配')
+      s.imageUris[r.collection+'/'+b] = c
       break
     case 'setBaseURI':
       s.uris[op.collection] = b

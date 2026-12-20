@@ -1,10 +1,13 @@
+import { searchable, search, renderRows } from './directory.mjs'
+import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus } from './workspace.mjs'
 import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=pet5'
-import { worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText } from './world.mjs?v=v4rc4-trails'
-import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft, saveDraft} from './round-link.mjs?v=v4rc4'
-import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=v4rc4'
+import { entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText } from './world.mjs?v=ops004'
+import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=ops004'
+import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=ops004'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from './ethers.min.js'
+import { imageChange, imageIds } from './image-uri.mjs'
 import { icon } from './icons.mjs'
-import { openRound } from './chain.mjs?v=v4rc4-trails'
+import { openRound } from './chain.mjs?v=ops004'
 import { bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs'
 import { genesisInput, releaseTag } from './deploy-core.mjs?v=v4rc4-trails'
 import {
@@ -49,7 +52,7 @@ import {
   burnPlan,
   metadata,
   pathOf,
-} from './model.mjs?v=v4rc4-trails'
+} from './model.mjs?v=ops004'
 
 const $ = (q) => document.querySelector(q),
   $$ = (q) => Array.from(document.querySelectorAll(q))
@@ -190,8 +193,9 @@ const checked = (k) => F(k).checked
 const pages = {
   overview: ['home', '运营总览'],
   presets: ['book', '机制预设'],
-  farm: ['settings','游戏参数'],
-  world: ['settings', '全局参数'],
+  farm: ['settings','农牧与道具对照'],
+  world: ['settings', '游戏参数'],
+  system: ['shield', '系统管理'],
   nfts: ['cube', 'NFT 管理'],
   talents: ['star', '天赋管理'],
   store: ['shop', '官方商城'],
@@ -214,7 +218,10 @@ let data,
   tokenWallet,
   toastTimer,
   pending = false,
-  nonce = 0
+  nonce = 0,
+  projectVersion = 0,
+  writingPlan = false,
+  refreshQueued = false
 const mode = () => (live ? '链上操作' : '本地沙盒')
 const addresses = () =>
   live?.manifest.addresses ??
@@ -266,37 +273,22 @@ function show(t, html, action, actionText = '预览更改', alt = '', cl = 'prim
   if (!dialog.open) dialog.showModal()
   dialog.scrollTop = 0
 }
-const navlink = (p) =>
-  '<a href="#' +
-  p +
-  '" class="' +
-  (page === p || (p==='nfts' && inHub(page)) ? 'active' : '') +
-  '">' +
-  icon(pages[p][0]) +
-  pages[p][1] +
-  '</a>'
+const primary = {overview:['home','总览'],world:['settings','参数'],nfts:['cube','资产'],system:['shield','系统']}
+function owner(p) {
+  if(p==='npcs')return 'world'
+  if(['farm','talents','store','metadata','presets'].includes(p))return 'nfts'
+  return Object.hasOwn(primary,p)?p:'system'
+}
+const navlink = ([id,[glyph,name]]) => '<a href="#'+id+'"'+(owner(page)===id?' aria-current="page"':'')+'>'+icon(glyph,17)+name+'</a>'
 function render() {
   const round = live?.manifest
+  if(window.BS && s.rows.some(r=>r.g===1&&!r.studioRev))decorate(s.rows,window.BS)
   document.title = pages[page][1] + ' · BlockShire Admin'
   app.innerHTML =
-    '<aside><a class="brand" href="#overview"><img alt="" src="' +
-    data.logo +
-    '"><span>BlockShire<small>ADMIN CONSOLE</small></span></a>' +
-    '<div class="navlabel">工作台</div>' +
-    ['overview', 'nfts', 'world', 'presets', 'npcs', 'treasury'].map(navlink).join('') +
-    '<a href="./player.html" target="_blank" rel="noopener">' + icon('book') + '玩家入口 ↗</a>' +
-    '<a href="./deploy/" target="_blank" rel="noopener">' + icon('box') + '部署测试轮次 ↗</a>' +
-    '<a href="../toolbox/">' + icon('book') + '返回工具箱</a>' +
-    '<div class="navlabel">系统管理</div>' +
-    ['policy', 'genesis', 'history'].map(navlink).join('') +
-    '<div class="foot"><a href="https://github.com/kKAqua/Blockshire/blob/master/docs/ver-004/README.md" target="_blank" rel="noopener">' +
-    icon('book') +
-    '游戏白皮书</a><div>BlockShire &nbsp; / &nbsp; Ver. 004 RC4</div></div></aside>' +
-    '<header class="top"><div class="crumb">' +
-    btn('menu', icon('menu'), 'square', '', 'id="menu" aria-label="导航"') +
-    '<span>管理后台</span><i>/</i><b>' +
-    pages[page][1] +
-    '</b></div><div class="tools">' +
+    '<header class="mast"><div class="mast-inner"><a class="brand" href="../toolbox/" title="返回工具箱"><img alt="" src="'+
+    esc(data.logo)+'"><span>BlockShire<small>VER. 004 RC4</small></span></a>'+
+    '<nav class="primary-nav" aria-label="管理导航">'+Object.entries(primary).map(navlink).join('')+'</nav>'+
+    '<div class="tools">'+btn('search',icon('search',18)+'<span>搜索参数</span><kbd>/</kbd>','find-control','','aria-label="搜索参数"')+
     (live ? tag(esc(round.tag) + ' · ' + round.chainId) : tag(icon('box', 16) + '沙盒演示', 'amber')) +
     btn(
       'refresh',
@@ -306,7 +298,7 @@ function render() {
       'title="' + (live ? '刷新链上数据' : '沙盒选项') + '" aria-label="刷新"',
     ) +
     btn('connect', icon('wallet', 18) + (live ? esc(short(s.account)) : '连接钱包'), 'primary') +
-    '</div></header>' +
+    '</div></div></header>' +
     '<main><div class="wrap">' +
     (live
       ? '<div class="row" style="margin-bottom:15px">' +
@@ -314,9 +306,10 @@ function render() {
         tag(Object.values(s.owners).includes(s.account) ? '管理钱包' : '只读钱包', 'dark') +
         '</div>'
       : '') +
-    (inHub(page) ? hubNav() : '') +
+    (inHub(page) ? hubNav() : !primary[page]?backLink(owner(page)):'') +
     {
       overview,
+      system: systemPage,
       world: () => worldPage(worldScope()),
       presets: presetsPage,
       farm: farmPage,
@@ -333,11 +326,48 @@ function render() {
     '</div></main>'
   if (page === 'genesis') updateDigest()
   if (page === 'nfts') scrollHub()
-  if (inHub(page)) {
-    const bar = $('.hub-nav'), current = $('.hub-nav [aria-current]')
-    if (bar && current && current.offsetLeft + current.offsetWidth > bar.clientWidth)
-      bar.scrollLeft = current.offsetLeft - 12
+}
+function backLink(id) {
+  return '<a class="backlink" href="#'+id+'">← '+pages[id][1]+'</a>'
+}
+function systemPage(){
+  const options=[
+    ['policy','轮次控制','暂停或恢复各项业务，检查游戏时钟与随机数余额'],
+    ['treasury','资金金库','核对激活收入、回购资金及各金库资产'],
+    ['history','操作记录','按业务筛选变更、交易和资金流水'],
+    ['genesis','部署草稿','设置新轮次初始参数，同步到 Studio、Editor 与部署页'],
+  ]
+  return title('系统管理','资金操作与部署配置分开管理。')+
+    '<section class="panel system-list">'+options.map(([id,name,note])=>
+      '<a href="#'+id+'"><span class="setting-icon">'+icon(pages[id][0])+'</span><div><b>'+name+'</b><small>'+note+'</small></div><span>→</span></a>').join('')+
+    '</section><div class="external tools">'+
+    [['./deploy/','部署准备'],['./player.html','玩家入口'],['../toolbox/','工具箱'],['../toolbox/admin/legacy.html','旧版资料'],
+     ['https://github.com/kKAqua/Blockshire/blob/master/docs/ver-004/README.md','游戏白皮书']].map(([url,label])=>
+      '<a href="'+url+'" target="_blank" rel="noopener">'+label+' ↗</a>').join('')+'</div>'
+}
+function openSearch(){
+  const scope=worldScope(), items=searchable(scope,entries(scope))
+  show('搜索参数与资产','<input id="lookup" type="search" autocomplete="off" aria-label="参数关键词" placeholder="如 喂食槽、修桥、鸡蛋、Token ID、setFee">'+
+    '<p class="hint" id="results-total" aria-live="polite"></p><div id="results"></div>')
+  const input=$('#lookup'), out=$('#results')
+  function update(){
+    const found=search(items,input.value)
+    $('#results-total').textContent=found.length?'共 '+found.length+' 项 · 可按名称、编号或合约方法查询':'没有匹配项，请换一个关键词'
+    out.innerHTML=renderRows(scope,found)
+    out.scrollTop=0
   }
+  input.addEventListener('input',update)
+  input.addEventListener('keydown',e=>{
+    if(e.isComposing)return
+    if(e.key==='Enter'||e.key==='ArrowDown'){
+      e.preventDefault()
+      const first=out.querySelector('button')
+      if(e.key==='Enter')first?.click()
+      else first?.focus()
+    }
+  })
+  update()
+  input.focus()
 }
 function goto(p, group = '') {
   page = Object.hasOwn(pages, p) ? p : 'overview'
@@ -349,6 +379,7 @@ function goto(p, group = '') {
   query = ''
   tier = ''
   historyTab = ''
+  nonce++
   if (location.hash !== '#' + page) history.pushState(null, '', '#' + page)
   if (dialog.open) dialog.close()
   render()
@@ -392,7 +423,7 @@ function presetFacts(r) {
 function presetsPage() {
   const rows = presetRows(s, presetTab)
   const noticeText = [
-    '每位已装配玩家使用一口井，换房不重置。五种工具各可免费领取一次。水井恢复速度可在全局参数中调整。',
+    '每位已装配玩家使用一口井，换房不重置。五种工具各可免费领取一次。水井恢复速度可在游戏参数中调整。',
     '原始示例包含 13 位角色的天赋。下方显示当前单件效果，作物标签和地区独立判定。',
     '装配后生效。首次浇水、施肥和宠物增幅均为相对加成。',
     '默认 1 格农田，从第 2 格起逐格开拓至 9 格。牧场起始 0 栏，最多 3 栏，每栏 3 个槽位。',
@@ -425,18 +456,7 @@ function presetsPage() {
       presetSummary() + '。' + (live ? '数据来自当前轮次。' : '当前为沙盒，调整仅在本页生效。'),
       btn('editPlan', '编辑部署草稿') + (!live ? btn('savePreset', '导出建议配置', 'primary') : ''),
     ) +
-    '<div class="tabs preset-tabs">' +
-    sections
-      .map(([t], i) =>
-        btn(
-          'presetTab',
-          (live && i === 7 ? '原空白款式' : t) + ' ' + presetRows(s, i).length,
-          presetTab === i ? 'on' : '',
-          i,
-        ),
-      )
-      .join('') +
-    '</div>' +
+    scopePicker('presetTab',sections.map(([t],i)=>[i,(live&&i===7?'原空白款式':t)+' · '+presetRows(s,i).length]),presetTab,'预设分类')+
     '<div class="preset-tip">' +
     icon('book', 17) +
     '<span>' +
@@ -521,7 +541,7 @@ function overview() {
     ' · 游戏速度 ' + s.speed + '×</p></section><div class="metrics">' +
     cards +
     '</div>' +
-    presetBar() +
+    workspaceStatus(window.BS,esc) +
     '<div class="split"><section class="panel">' +
     head('NFT 系列', tag('6 个系列', 'grey')) +
     table(['系列', '标准', '款式', '累计铸造', '存量', ''], listing, 'mainlist') +
@@ -533,11 +553,11 @@ function overview() {
     '<hr><small>普通玩家每类限抽一次，管理员可重复抽取。官方库存与玩家抽取共用上限。</small></section>' +
     '<section class="panel pad"><h2>快捷操作</h2><div class="shortcuts">' +
     [
-      ['genesis', '初始配置'],
+      ['world', '游戏参数'],
       ['talents', '调整天赋'],
       ['store', '商城定价'],
       ['npcs', 'NPC 与任务'],
-      ['policy', '轮次控制'],
+      ['history', '操作记录'],
       ['metadata', '管理 URI'],
     ]
       .map(([p, t]) => '<a href="#' + p + '">' + icon(pages[p][0], 17) + t + '</a>')
@@ -547,14 +567,23 @@ function overview() {
 }
 // The catalog, operation forms and comparisons all point at the same design key.
 // Only keep the key between renders. Never retain a stale row across wallet changes.
-const worldScope = () => ({s, live, editor, show, formOp, btn, title, head, label, field, sel, table, tr, tag, notice, esc, value, dl})
-const hubViews = { nfts:'按款管理', farm:'农牧与道具', talents:'天赋', store:'官方商城', metadata:'元数据' }
+const worldScope = () => ({s, live, editor, show, formOp, btn, title, head, label, field, sel, table, tr, tag, notice, esc, value, dl, icon, effects})
+const hubViews = {nfts:'按款式管理',farm:'农牧与道具对照',talents:'天赋对照',store:'商城与回购',metadata:'元数据与导出',presets:'机制预设'}
 const inHub = p => Object.hasOwn(hubViews,p)
 const hub = { selected:'', collection:'', tier:'', query:'' }
 function hubNav() {
-  return '<nav class="hub-nav" aria-label="NFT 管理">' +
-    Object.entries(hubViews).map(([p,label]) =>
-      '<a href="#'+p+'"'+(p===page?' aria-current="page"':'')+'>'+label+'</a>').join('') + '</nav>'
+  return '<div class="hub-nav">'+(page==='nfts'?'<small>资产视图</small>':backLink(owner(page)))+
+    sel('viewMode',Object.entries(hubViews),page,'aria-label="资产视图"')+'</div>'
+}
+function scopePicker(name,items,selected,label){
+  return '<div class="picker">'+label+' '+sel(name,items,selected,'aria-label="'+label+'"')+'</div>'
+}
+function rememberAsset(r){
+  if(!location.href||!history.replaceState)return
+  const url=new URL(location.href)
+  if(r.g===1) url.searchParams.set('asset',keyFor(r))
+  else url.searchParams.delete('asset')
+  if(url.href!==location.href)history.replaceState(null,'',url)
 }
 function selectHub(r) {
   if (!r) return
@@ -567,7 +596,7 @@ function hubRows() {
     if (hub.collection && r.collection !== hub.collection) return false
     if (hub.tier && String(r.g) !== hub.tier) return false
     const search = ll([full(r),r.name,nameOf(r.collection),kindNames[r.c],r.category,
-      r.c === 0 ? races[r.variant] : ''].join(' '))
+      r.c === 0 ? races[r.variant] : '',r.studioName].join(' '))
     return words.every(word =>
       /^#?\d+$/.test(word) ? word.replace(/^#?0*(?=\d)/,'')===String(r.id) : search.includes(word) || word===r.key)
   })
@@ -582,7 +611,7 @@ function hubList(list) {
 }
 function hubData(list) {
   const r = list.find(x => x.key === hub.selected) || list[0]
-  if (r) hub.selected = r.key
+  if (r) { hub.selected = r.key; rememberAsset(r) }
   return {
     count: list.length + ' / ' + s.rows.length + ' 款',
     list: hubList(list),
@@ -621,6 +650,7 @@ function updateHub() {
 function inspectAsset(r) {
   // Keep the filtered list, keyboard focus and loaded thumbnails intact.
   hub.selected = r.key
+  rememberAsset(r)
   for (const el of $$('#hub-list .hub-entry'))
     el.setAttribute('aria-pressed', String(el.dataset.v===r.key))
   const pane = $('#hub-detail')
@@ -643,12 +673,14 @@ function hubRules(r) {
     const values = current(s,r)
     const talents = allFields.flatMap((k,i)=>supports(c,i) && Number(values[k]) ? [tag(esc(describe(k, values[k])))] : [])
     actions.push(btn('talent','款式天赋','mini',r.key))
+    if(r.g===1)actions.push(btn('draftAsset','部署初值','mini',r.key))
     if (c === 0) actions.push(btn('race','种族天赋','mini',r.variant))
     let content = '<div class="tools">'+(talents.join('') || '<small>当前没有额外加成</small>')+'</div>'
     if (c === 3) {
       const i=Number(r.variant), v=s.petRules[i]
       const food = farmFood(v.crop)+' × '+v.units+(v.extraUnits?' + '+farmFood(v.extra)+' × '+v.extraUnits:'')
       actions.push(btn('spawnRule','侦察条件','mini',r.key),btn('petRule','来访与驯服','mini',r.key))
+      actions.push(btn('petLab','遭遇试算','mini',i),btn('sendTrial','同步到 Editor','mini',i))
       content += hubStats([...spawnFacts(s.spawnRules[i],farmFood),['驯服食材',food],['基础驯服率',pct(v.chance)],['来访期限',visitLength(v)]])
       content += spawnWarnings(s,i,s.spawnRules[i]).map(t=>notice(esc(t),true)).join('')
     }
@@ -710,7 +742,7 @@ function hubDetail(r) {
   const safety = live && !farmAccess() ? tag('运营参数只读','grey') : ''
   const summary = '<section class="panel hub-summary"><div class="row"><div class="flex">'+thumb(r,true)+
     '<div><small>'+esc(subtitle.join(' · '))+'</small><h2>'+esc(r.zh)+'</h2>'+(r.zh===r.name?'':'<small>'+esc(r.name)+'</small>')+
-    '</div></div><div class="tools">'+safety+btn('info','完整属性','mini',r.key)+'</div></div></section>'
+    '</div></div><div class="tools">'+safety+btn('info','完整属性','mini',r.key)+'</div></div>'+studioPanel(window.BS,r,esc)+'</section>'
   const issuance = hubSection('发行与库存',hubStats([
     ['累计 / 上限',num(r.issued)+' / '+(cap(r)==='0'?'不限':num(cap(r)))],['现存数量',num(r.supply)],
     ['库存 / 在售',total(r.inventory)+' / '+total(r.listed)],
@@ -722,7 +754,7 @@ function hubDetail(r) {
   ]),btn('price','定价与回购','mini',r.key)+btn('budget','分类预算','mini',r.c))
   const metadata = hubSection('元数据', '<small>'+esc(r.collection)+' · 全系列共用目录</small><code>'+
     esc(s.uris[r.collection] || '合约内置 JSON')+'</code>',
-    btn('metadataOne','核对与导出 JSON','mini',r.key)+btn('uri','系列目录','mini',r.collection))
+    btn('metadataOne','核对与导出 JSON','mini',r.key)+btn('imageUri','单件图片','mini',r.key)+btn('uri','系列目录','mini',r.collection))
   const history = hubSection('操作记录','<small>查看该款式、相关生产规则和系列目录的变更。</small>',
     btn('assetLog','查看记录','mini',r.key))
   return summary+hubRules(r)+(r.g===1 ? worldFor(worldScope(),r) : '')+pricing+issuance+metadata+history
@@ -1022,6 +1054,13 @@ async function confirm() {
         const row = next.rows.find(x => x.key === action.key)
         await verifyStock(session, next.block, row, action.args[0])
         if (session !== live) return
+      }
+      if (action.method === 'setImageURI') {
+        const [collection,id,url]=action.args
+        const saved=await session.contracts.Genesis.imageURI(collection,id,{blockTag:next.block})
+        if (session !== live) return
+        if (saved!==url || next.imageUris[action.collection+'/'+id]!==url)
+          throw Error('单件图片事件或地址与预览不一致，请核对收据')
       }
       s = next
     } else {
@@ -1864,7 +1903,7 @@ function policyPage() {
     btn('pause', s.paused[id] ? '恢复' : '暂停', 'mini', id),
   ])).join('')
   return (
-    title('轮次控制', 'Genesis 所有者可单独暂停或恢复各项业务，并在全局参数中调整游戏速度。') +
+    title('轮次控制', 'Genesis 所有者可单独暂停或恢复各项业务，并在游戏参数中调整游戏速度。') +
     '<div class="stack"><section class="panel pad"><div class="row"><h2>游戏时钟</h2>' +
     tag('速度 ' + s.speed + '×') + '</div><hr>' +
     dl([
@@ -1872,7 +1911,7 @@ function policyPage() {
       ['当前游戏日', '第 ' + (s.day + 1) + ' 天'],
       ['每游戏日', '900 刻 · 约 ' + Math.round(1800 / s.speed) + ' 秒'],
     ]) + '<hr>' +
-    notice('游戏速度影响日历与生产，不改变 UTC 日预算或链上区块高度。<a href="#world">调整全局参数 ↗</a>') +
+    notice('游戏速度影响日历与生产，不改变 UTC 日预算或链上区块高度。<a href="#world">调整游戏参数 ↗</a>') +
     '</section><section class="panel">' +
     (s.vrf ? head('随机数余额与投递', tag(BigInt(s.vrf.atCap) === 0n ? '余额不足一次上限' : '按单次费用上限估算',
       BigInt(s.vrf.atCap) === 0n ? 'amber' : 'grey')) +
@@ -2062,17 +2101,8 @@ function historyPage() {
       '操作记录',
       live ? '按区块倒序排列。展开查看交易哈希和事件参数。' : '展示本次沙盒中已应用的变更。',
     ) +
-    '<div class="tabs">' +
-    [
-      ['', '全部'],
-      ['admin', '配置与发行'],
-      ['talent', '天赋调整'],
-      ['farm', '游戏参数'],
-      ['cash', '资金流水'],
-    ]
-      .map(([v, n]) => btn('historyTab', n, v === historyTab ? 'on' : '', v))
-      .join('') +
-    '</div><section class="panel pad">' +
+    scopePicker('historyTab',[['','全部'],['admin','配置与发行'],['talent','天赋调整'],['farm','游戏参数'],['cash','资金流水']],historyTab,'记录类型')+
+    '<section class="panel pad">'+
     historyRows(list) +
     '</section>'
   )
@@ -2109,6 +2139,28 @@ function metaPage() {
     rowsHTML() +
     '</div></section></div>'
   )
+}
+function imageUri(r,selected) {
+  const ids = imageIds(r)
+  if (!ids.length) return show('单件图片',asset(r,true)+notice('这款 ERC-721 尚无存续的 Token。铸造后可按实际 Token ID 指定图片。'))
+  const id = selected ?? ids[0]
+  if (!ids.includes(id)) throw Error('请选择当前款式的 Token ID')
+  const prior = s.imageUris[r.collection+'/'+id] || ''
+  const allowed = !live || s.owners.Genesis === s.account
+  const impact = s.uris[r.collection]
+    ? '当前系列优先使用外部 BaseURI。仅在恢复合约内置 JSON 后才会显示此图片。'
+    : '仅影响这个编号的合约内置 JSON。清空地址可恢复默认图，Studio 原稿和游戏参数保持不变。'
+  const html=asset(r,true)+'<hr>'+notice(impact,!!s.uris[r.collection])+
+    label('实际 Token ID',sel('tokenId',ids,id,ids.length===1?'disabled':''))+
+    field('imageUrl','图片地址 · HTTPS / IPFS',prior,allowed?'placeholder="ipfs://…"':'readonly')+
+    '<p class="hint">Genesis 管理员 · 最长 512 字节</p>'
+  if (!allowed) show('单件图片 · 只读',html)
+  else editor('单件图片 · '+r.zh,html,()=>{
+    const next=imageChange(r,id,prior,value('imageUrl'))
+    return formOp('Genesis','setImageURI',[addresses()[r.collection],id,next.uri],
+      '单件图片 · '+r.collection+' #'+id,next.diff,{key:r.key,collection:r.collection,impact})
+  })
+  F('tokenId').onchange=()=>imageUri(r,value('tokenId'))
 }
 function uri(collection) {
   const prev = s.uris[collection] || ''
@@ -2418,15 +2470,12 @@ function editPetRule(r) {
 
 function farmPage() {
   const crop = farmTab === 4, items = farmTab === 5 || farmTab === 8
-  const header = title('游戏参数',
+  const header = title('农牧与道具对照',
     items || farmTab === 3 ? '单项调整经确认后生效。每次修改都需核对当前参数版本。'
       : '每个游戏日 900 刻，约 '+Number((1800/s.speed).toFixed(1))+' 秒。表中时间为现实分秒，不计天气、天赋及道具加成。',
     tag(farmTab === 3 ? '宠物版本 ' + s.petRevision : items ? '道具版本 ' + s.itemRevision : '农牧版本 ' + s.balanceRevision) +
     tag(live ? farmAccess() ? 'Homestead 管理员' : '只读钱包' : '本地试算', 'grey')) +
-    '<div class="tabs">' +
-    [[4,'作物 · 16'],[6,'动物 · 11'],[8,'道具 · 7'],[5,'合成配方 · 27'],[3,'宠物 · 15']].map(([id,name]) =>
-      btn('farmTab', name, farmTab === id ? 'on' : '', id)).join('') +
-    '</div>'
+    scopePicker('farmTab',[[4,'作物 · 16'],[6,'动物 · 11'],[8,'道具 · 7'],[5,'合成配方 · 27'],[3,'宠物 · 15']],farmTab,'对照分类')
   if (items) return header + itemPage()
   if (farmTab === 3) return header + petRulesPage()
   const rows = s.rows.filter(r => r.c === farmTab && r.g === 1).map(r => {
@@ -2586,7 +2635,7 @@ function planPage() {
           edit('水桶取水比例', 'bucket.costBps') +
           edit('水桶每次取水可用次数', 'bucket.uses')
       return (
-        '<section class="panel pad">' +
+        '<section class="panel pad" id="draft-'+r.key+'">' +
         (c === 8 ? '<h2>肥料、饲料与水具</h2>' : asset(r, true)) +
         '<hr><div class="grid tri">' +
         html +
@@ -2596,7 +2645,7 @@ function planPage() {
       )
     })
     .join('')
-  const msg = '本页编辑新部署的初始配置。运行中的游戏请前往 <a href="#nfts">NFT 管理</a> 或 <a href="#world">全局参数</a>。'
+  const msg = '本页编辑新部署的初始配置。运行中的游戏请前往 <a href="#nfts">NFT 管理</a> 或 <a href="#world">游戏参数</a>。'
   return (
     title(
       'Genesis 配置',
@@ -2604,16 +2653,15 @@ function planPage() {
       (live ? btn('resetPlan', '复制链上初值') : btn('originalPlan', '载入原始示例')) +
         btn('suggestedPlan', '载入建议值') +
         btn('workspacePlan', '载入本机草稿') +
-        btn('saveWorkspacePlan', '保存到部署页') +
+        btn('saveWorkspacePlan', '保存并同步','primary') +
         btn('importPlan', '导入 JSON') +
-        btn('exportPlan', '导出配置', 'primary'),
+        btn('exportPlan', '导出配置'),
     ) +
     '<div class="panel pad"><div class="row"><h2>部署草稿</h2>' +
     (!live ? btn('tryPlan', '在沙盒试用', 'mini') : tag('用于新轮次')) +
     '</div><p class="sub" id="digest"></p><p class="hint">加成和取水比例用基点表示，100 基点为 1%。气候系数 10 为原时长，0 表示不适用。可保存到同一浏览器的部署页或导出 JSON。</p></div><br>' +
-    '<div class="tabs">' +
-    titles.map((t, i) => btn('planSection', t, i === section ? 'on' : '', i)).join('') +
-    '</div><div class="stack">' +
+    scopePicker('planSection',titles.map((t,i)=>[i,t]),section,'部署分类')+
+    '<div class="stack">'+
     items +
     '</div>'
   )
@@ -2638,12 +2686,13 @@ function updateDigest() {
     el.textContent = explain(e)
   }
 }
-function resetPlan(p = live ? live.manifest.genesis : data.plan, source = live ? '当前链上定稿' : '建议配置') {
+function resetPlan(p = live ? live.manifest.genesis : data.plan, source = live ? '当前链上定稿' : '建议配置',version = projectVersion) {
   editor(
     '重置部署草稿',
     notice('将用' + source + '替换本地修改。', true),
     () => {
       draft = structuredClone(p)
+      projectVersion=version
       dialog.close()
       render()
     },
@@ -2699,7 +2748,6 @@ function disconnect() {
   live?.close()
   live = null
   s = draftPreview(data)
-  draft = structuredClone(data.plan)
   goto('overview')
   notify('已结束连接，回到沙盒')
 }
@@ -2716,7 +2764,7 @@ function connect() {
         ...Object.entries(s.owners).map(([k, v]) => [k + ' 管理员', v]),
       ]) +
         '<hr>' +
-        notice('断开连接后会恢复沙盒数据。请先保存未导出的部署草稿。'),
+        notice('断开连接后会恢复沙盒数据。部署草稿保持不变。'),
       'disconnect',
       '断开连接',
     )
@@ -2727,7 +2775,7 @@ function connect() {
       wallets.set(w, '浏览器钱包 ' + (wallets.size + 1))
   const choices = Array.from(wallets)
   const msg = notice(
-    '选择与此运营台版本匹配的 Ver. 004 RC4 轮次，或导入可信的部署清单。请独立核对轮次与合约地址。无需输入私钥或助记词。连接会替换本地沙盒数据和草稿。',
+    '选择与此运营台版本匹配的 Ver. 004 RC4 轮次，或导入可信的部署清单。请独立核对轮次与合约地址。无需输入私钥或助记词。连接会替换沙盒数据，保留部署草稿。',
     true,
   )
   if (!choices.length) {
@@ -2776,7 +2824,6 @@ function connect() {
         live = session
         publishRound(session.manifest)
         s = live.state
-        draft = structuredClone(live.manifest.genesis)
         for (const k of sessionEvents) wallet.on?.(k, disconnect)
         goto('overview')
         notify('已载入链上数据')
@@ -2809,10 +2856,9 @@ async function refresh() {
   if (!live) {
     editor(
       '重置沙盒',
-      notice('清空模拟操作和部署草稿，恢复示例数据。', true),
+      notice('清空本页的模拟操作，恢复示例数据。部署草稿和工具箱定稿会保留。', true),
       () => {
         s = draftPreview(data)
-        draft = structuredClone(data.plan)
         goto(page)
         notify('已重置沙盒')
       },
@@ -2836,9 +2882,9 @@ async function refresh() {
 }
 function quote(v) {
   if (!['MockUSDC','MockUSDT'].includes(v)) throw Error('激活币种无效')
-  if (live && s.owners.Genesis !== s.account) throw Error('需要 Genesis 管理员权限')
   const prior = s.quotes[v]
   const showQuote = n => BigInt(n) ? formatUnits(n,6).replace(/\.0$/,'')+' '+v : '关闭'
+  if (live && s.owners.Genesis !== s.account) return show('激活单价 · '+v,dl([['当前报价',showQuote(prior)],['可修改角色','Genesis 管理员']]))
   editor(
     '激活单价 · ' + v,
     notice('仅影响之后使用该币种激活的玩家。已激活账户不受影响。') +
@@ -2860,21 +2906,55 @@ document.addEventListener('click', (e) => {
     el = e.target.closest('[data-act]')
   if (a) e.preventDefault()
   if (pending || !s) return
-  const aside = $('aside.open')
-  if (aside && !aside.contains(e.target)) {
-    aside.classList.remove('open')
-    return
-  }
   if (a) {
     if (a.getAttribute('href') === '#presets') presetTab = 0
     goto(a.getAttribute('href').slice(1))
     return
   }
   if (!el) return
+  if(el.closest('#results') && dialog.open) dialog.close()
   const v = el.dataset.v,
     r = find(v)
   run(async () => {
     switch (el.dataset.act) {
+      case 'route':
+        return goto(v)
+      case 'search':
+        return openSearch()
+      case 'draftAsset':
+        planSection=r.c
+        goto('genesis')
+        return document.getElementById?.('draft-'+r.key)?.scrollIntoView?.({block:'start'})
+      case 'stale': {
+        const bs=window.BS,old=bs.read('admin',releaseTag).assets
+        return show('待复核的定稿',notice('这些款式在上次保存部署草稿后有新定稿。请检查定稿属性，在部署草稿中核对后再保存。')+
+          table(['款式','草稿引用','最新定稿'],outstanding(bs,s.rows).map(r=>
+            tr([linkedAsset(r),'v'+old[keyFor(r)].revision,'v'+r.studioRev])).join(''))+
+          '<hr><a class="btn" href="#genesis">核对部署草稿 →</a>')
+      }
+      case 'studioInfo': {
+        const item=window.BS.get(keyFor(r))
+        return show('Studio 定稿 · v'+item.revision,asset(r,true)+
+          '<p class="sub">'+esc(item.name)+' · '+esc(item.nameZh)+'</p><hr>'+
+          dl(item.metadata.attributes.filter(t=>!window.BS.isTalent(t.trait_type)).map(t=>[t.trait_type,t.value]))+
+          notice('展示属性来自 Studio 定稿。天赋与游戏规则由管理台单独设置。'))
+      }
+      case 'petLab':
+        return window.open('../toolbox/admin/pet-rules.html?asset='+encodeURIComponent('Wildlife/1/'+v),'_blank','noopener')
+      case 'sendFee': {
+        const store='blockshire:editor:crossings:1:fee', before=localStorage.getItem(store)
+        const fee=s.world.repairPrice[0]
+        return editor('同步到 Editor · 路线修复费',
+          notice('仅替换当前浏览器的 Editor 试算报价。已修复路线会保留，公开游戏和合约不受影响。')+
+          dl([['Editor 当前报价',(before||100)+' SEED'],['同步后',fee+' SEED']]),()=>{
+            if(localStorage.getItem(store)!==before)throw Error('Editor 报价已变化，请重新核对')
+            localStorage.setItem(store,String(fee))
+            dialog.close()
+            notify('已同步路线修复试算报价')
+          },'同步试算')
+      }
+      case 'sendTrial':
+        return sendTrial(+v)
       case 'worldEdit':
         return worldEdit(worldScope(),v)
       case 'selectAsset':
@@ -2894,9 +2974,6 @@ document.addEventListener('click', (e) => {
       case 'clearHub':
         hub.collection = hub.tier = hub.query = ''
         return render()
-      case 'farmTab':
-        farmTab = Number(v)
-        return render()
       case 'spawnRule':
         return editSpawnRule(r)
       case 'petRule':
@@ -2910,9 +2987,6 @@ document.addEventListener('click', (e) => {
       case 'pickTab':
         presetTab = Number(v)
         return goto('presets')
-      case 'presetTab':
-        presetTab = Number(v)
-        return render()
       case 'editPlan':
         planSection = [6, 0, 1, 2, 3, 4, 5, 0][presetTab]
         return goto('genesis')
@@ -2924,9 +2998,6 @@ document.addEventListener('click', (e) => {
         digest(data.plan)
         save('genesis.dashboard.json', data.plan)
         return notify('已导出完整建议配置，不含临时调整')
-      case 'menu':
-        $('aside').classList.toggle('open')
-        break
       case 'close':
         nonce++
         dialog.close()
@@ -3007,30 +3078,40 @@ document.addEventListener('click', (e) => {
         goto('history')
         historyTab = 'cash'
         return render()
-      case 'historyTab':
-        historyTab = v
-        return render()
+      case 'imageUri':
+        return imageUri(r)
       case 'uri':
         return uri(v)
       case 'batch':
         return batch()
       case 'metadataOne':
         return metadataOne(r)
-      case 'planSection':
-        planSection = +v
-        return render()
       case 'resetPlan':
         return resetPlan()
-      case 'saveWorkspacePlan':
-        digest()
-        return show('保存 Ver. 004 RC4 部署草稿', notice('将替换本机同一站点的 Ver. 004 RC4 部署草稿。请在部署页载入并核对摘要。保存不会发起交易。'),
-          () => {
-            const hash = saveDraft(draft, digest)
-            notify('已保存 Ver. 004 RC4 草稿 · ' + hash.slice(0,12))
-          }, '保存')
+      case 'saveWorkspacePlan': {
+        const hash=digest(), stale=outstanding(window.BS,s.rows)
+        const revisions=s.rows.filter(r=>r.g===1).map(r=>r.studioRev).join('/')
+        return editor('保存 Ver. 004 RC4 部署草稿', notice('用当前初始配置更新本浏览器的部署草稿和工具箱属性。不会保存临时沙盒操作，也不会发起交易。')+
+          (stale.length?notice('本次将确认 '+stale.length+' 款新定稿的引用版本。'+stale.map(r=>esc(r.zh)+' v'+r.studioRev).join('、'),true):'')+
+          '<p class="mono">'+esc(hash)+'</p>',async()=>{
+            if(revisions!==s.rows.filter(r=>r.g===1).map(r=>r.studioRev).join('/'))throw Error('Studio 定稿已更新，请重新核对。')
+            if(writingPlan)return
+            if(hash!==digest())throw Error('草稿已改变，请重新预览')
+            writingPlan=true
+            try{
+              await syncPlan(data,draft,window.BS,digest,projectVersion)
+              projectVersion=versionOf(window.BS)
+              dialog.close()
+              render()
+              notify(window.BS?.savePlan?'已同步部署草稿与工具箱 · '+hash.slice(0,12):'已保存部署草稿 · '+hash.slice(0,12))
+            }finally{writingPlan=false}
+          },'保存并同步')
+      }
       case 'workspacePlan': {
-        const saved = await sharedDraft(digest)
-        return resetPlan(saved,'Ver. 004 RC4 工具箱草稿（摘要 '+digest(saved)+'）')
+        const stored=window.BS?.read?.('admin',releaseTag)
+        if(stored&&(stored.schema!==1||digest(stored.plan)!==stored.digest))throw Error('版本草稿校验失败')
+        const saved = stored?.plan ?? await sharedDraft(digest)
+        return resetPlan(saved,'Ver. 004 RC4 工具箱草稿（摘要 '+digest(saved)+'）',versionOf(window.BS))
       }
       case 'importPlan':
         return importPlan()
@@ -3042,8 +3123,22 @@ document.addEventListener('click', (e) => {
     }
   })
 })
+document.addEventListener('change',e=>{
+  const {name,value}=e.target
+  if(pending||dialog.open||!s)return
+  switch(name){
+    case 'viewMode':return goto(value)
+    case 'farmTab':farmTab=Number(value);break
+    case 'presetTab':presetTab=Number(value);break
+    case 'historyTab':historyTab=value;break
+    case 'planSection':planSection=Number(value);break
+    default:return
+  }
+  render()
+})
 document.addEventListener('input', (e) => {
   const el = e.target
+  if (dialog.open) return
   if (page === 'nfts' && el.closest('.hub-filters') && ['collection','tier','query'].includes(el.name)) {
     nonce++
     hub[el.name] = el.value
@@ -3065,23 +3160,85 @@ dialog.addEventListener('cancel', (e) => {
   else nonce++
 })
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') $('aside.open')?.classList.remove('open')
+  if(!s||pending||dialog.open||e.isComposing||e.target?.matches?.('input,select,textarea,[contenteditable]'))return
+  if(e.key==='/'||((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k')){e.preventDefault();openSearch()}
 })
+function assetInUrl(){
+  const key=new URLSearchParams(location.search).get('asset')
+  return key&&s.rows.find(r=>keyFor(r)===key)
+}
+async function sendTrial(id){
+  const selected=s, ticket=nonce
+  const rules=await import('../toolbox/pet-rules.mjs?v=pet6')
+  if(selected!==s||ticket!==nonce)return
+  const rule=rules.validateRule({...s.spawnRules[id],...s.petRules[id]})
+  const record=rules.draft(), rate=s.world.encounterRate[0], cooldown=s.world.scoutCooldown[0]
+  const prior=rules.rulesFor(id,record)
+  const changes=Object.entries(rule).filter(([k,v])=>v!==prior[k])
+  const fields={...spawnLabels,window:'来访期限',chance:'驯服率 · 基点',crop:'主食材编号',units:'主食数量',extra:'附加食材编号',extraUnits:'附加食材数量'}
+  const rows=[['全局遭遇率',pct(record.rate),pct(rate)],['全局冷却 · 刻',record.cooldown,cooldown],
+    ...changes.map(([k,v])=>[fields[k]||k,prior[k],v])]
+  editor('同步到 Editor · M'+String(id).padStart(3,'0'),
+    notice('将此物种的侦察与驯服参数、全局遭遇率和冷却复制到当前浏览器的遭遇试算。其余物种、部署草稿与链上规则保持不变。')+
+    table(['参数','试算原值','同步后'],rows.map(row=>tr(row.map(esc))).join(''),'diff'),async()=>{
+      if(selected!==s)throw Error('会话已切换，请重新核对')
+      await rules.saveCandidate(id,rule,rate,record.version,cooldown)
+      dialog.close()
+      notify('已同步到 Editor 遭遇试算和图鉴')
+    },'同步试算')
+}
+function flushWorkspace(){
+  if(refreshQueued&&!dialog.open&&!pending&&s&&!document.activeElement?.matches?.('input,select,textarea')){
+    refreshQueued=false
+    render()
+  }
+}
+dialog.addEventListener('close',flushWorkspace)
+document.addEventListener('focusout',()=>queueMicrotask(flushWorkspace))
 window.addEventListener('popstate', () => {
-  if (s && !pending) goto(location.hash.slice(1))
+  if (s && !pending) {
+    const r=assetInUrl()
+    if(r)selectHub(r)
+    goto(location.hash.slice(1))
+  }
 })
 try {
   const response = await fetch('./data.json',{cache:'no-store'})
   if (!response.ok) throw Error('未找到构建数据')
   data = await response.json()
   requireReleaseCatalog(data)
-  watchStudio(data.rows, changed => {
+  const bs=window.BS
+  if(bs?.stats){
+    await bs.ready
+    decorate(data.rows,bs)
+    projectVersion=versionOf(bs)
+    bs.on(event=>{
+      if(event.topic==='final'){
+        decorate(data.rows,bs)
+        decorate(s.rows,bs)
+      }
+      if(event.topic==='admin' && event.remote && event.key===releaseTag && projectVersion!==versionOf(bs))
+        notify('另一页更新了部署草稿。请先导出未保存的修改，再载入新草稿。')
+      if(pending||dialog.open||document.activeElement?.matches?.('input,select,textarea')){
+        refreshQueued=true
+      } else render()
+    })
+  } else watchStudio(data.rows, changed => {
     for (const record of changed) applyFinal(s.rows, record)
     if (!pending && !dialog.open && !document.activeElement?.matches?.('input,select,textarea')) render()
   })
   s = draftPreview(data)
   draft = structuredClone(data.plan)
-  goto(location.hash.slice(1))
+  const saved=bs?.read?.('admin',releaseTag)
+  if(saved){
+    try{
+      if(saved.schema!==1||digest(saved.plan)!==saved.digest)throw Error()
+      draft=structuredClone(saved.plan)
+    }catch{notify('已保存的部署草稿未通过校验，当前显示建议配置。')}
+  }
+  const selected=assetInUrl()
+  if(selected)selectHub(selected)
+  goto(location.hash.slice(1)||(selected?'nfts':'overview'))
 } catch (e) {
   app.textContent = '无法加载后台 · ' + explain(e)
 }

@@ -6,6 +6,8 @@
   const script = document.currentScript
   const root = new URL('.', script.src)
   const tool = script.dataset.tool || 'home'
+  const release='ver-004-rc4'
+  const legacy=script.dataset.legacy==='true'
   const dbName = 'blockshire:qa002:toolbox:v1'
   const url = path => new URL(path,root).href
   const clone = v => v == null ? v : structuredClone(v)
@@ -34,10 +36,11 @@
     const seed=assets.get(key),draft=read('admin')?.assets?.[key]
     const rows=draft?.attributes||seed?.metadata?.attributes||[]
     const get=k=>rows.find(t=>t.trait_type===k)?.value
-    const named=rows.filter(t=>t.trait_type.endsWith(' (bps)')&&t.trait_type!=='Bonus (bps)'&&Number(t.value)>0)
+    // Probability and price fields can use bps too. Only known effects are talents.
+    const named=rows.filter(t=>t.trait_type.endsWith(' (bps)')&&effectLabels.has(traitId(t.trait_type.slice(0,-6)))&&Number(t.value)>0)
     const first=get('Effect')
     const list=!managed(seed)?[]:named.length?named.map(t=>({name:t.trait_type.slice(0,-6),bps:Number(t.value)})):
-      first&&first!=='None'&&Number(get('Bonus (bps)'))>0?[{name:first,bps:Number(get('Bonus (bps)'))}]:[]
+      first&&effectLabels.has(traitId(first))&&Number(get('Bonus (bps)'))>0?[{name:first,bps:Number(get('Bonus (bps)'))}]:[]
     return {source:draft?'Dashboard':'Preset',saved:!!draft,list,condition:list.length===1?get('Condition')||'':''}
   }
   // Older assets and drafts can predate the split. Keep the historic square
@@ -68,7 +71,30 @@
   const getRow = (topic,key) => rows.get(rowKey(topic,key))
   const current = key => houseView(getRow('final', key)?.value.at(-1) ?? assets.get(key))
   const history = key => [...(getRow('final',key)?.value || [])].reverse().concat(assets.has(key)?[assets.get(key)]:[]).map(houseView)
-  const read = (topic,key) => getRow(topic,key)?.value ?? null
+  // Keep legacy deployments isolated. Only current consumers see the RC4 projection.
+  const read = (topic,key) => {
+    if (topic==='admin'&&!key&&!legacy) {
+      const current=getRow('admin',release)?.value
+      if(current?.schema===1 && current.assets) return current
+    }
+    return getRow(topic,key)?.value ?? null
+  }
+  function stats(){
+    const plan=getRow('admin',release)?.value?.assets||{}, editor=read('editor')
+    let finals=0,drafts=0,linked=0,covered=0,stale=0
+    for(const key of assets.keys()){
+      const final=read('final',key)?.at(-1)
+      if(final)finals++
+      if(read('draft',key))drafts++
+      if(Array.isArray(editor?.usage?.[key])&&editor.usage[key].length)linked++
+      if(plan[key]){
+        covered++
+        if(plan[key].revision!==(final||assets.get(key)).revision)stale++
+      }
+    }
+    return {total:assets.size,finals,drafts,linked,covered,stale,
+      scenes:Number.isSafeInteger(editor?.sceneCount)?editor.sceneCount:null}
+  }
   let selected = new URL(location.href).searchParams.get('asset')
   if (!assets.has(selected)) selected = ''
   let db,channel,renderBar = () => {}, unavailable = false
@@ -184,9 +210,10 @@
     return clone(final?changed[0].value.at(-1):changed[0].value)
   }
   function link(target,key=selected){
-    const page={home:'./',studio:key&&!/^(GenesisCharacters|Houses|Wildlife)\//.test(key)?'assets/':'studio/',assets:'assets/',editor:'../editor/',admin:'admin/'}[target]
+    const page={home:'./',studio:key&&!/^(GenesisCharacters|Houses|Wildlife)\//.test(key)?'assets/':'studio/',assets:'assets/',editor:'../editor/',admin:'../ver-004/'}[target]
     const u=new URL(page,root)
     if(key&&target!=='home'&&assets.has(key))u.searchParams.set('asset',key)
+    if(target==='editor')u.searchParams.set('version','004')
     if(target==='editor'&&key?.startsWith('Wildlife/')&&assets.has(key)){
       u.searchParams.set('version','004')
       u.searchParams.set('view','encounters')
@@ -195,13 +222,18 @@
   }
   const activity=()=>[...rows.values()].filter(r=>r.value).sort((a,b)=>b.at-a.at).map(({topic,key,at,seq})=>({topic,key,at,seq}))
   const api=window.BS=Object.freeze({
-    ready, link, activity, talent, isTalent, reserved, designTraits, traitId,
+    ready, link, activity, stats, talent, isTalent, reserved, designTraits, traitId,
     get writable(){return !!db&&!unavailable},
     get selected(){return selected},
     select(key){selected=assets.has(key)?key:'';renderBar()},
     list:()=>clone([...assets.keys()].map(current)),
     get:key=>clone(current(key)),seed:key=>clone(assets.get(key)),history:key=>clone(history(key)),
     read:(topic,key)=>clone(read(topic,key)),version:(topic,key)=>getRow(topic,key)?.seq||0,
+    savePlan(value,expected){
+      if(tool!=='admin'||script.dataset.round!==release||value?.schema!==1||!value.assets)
+        throw Error('请从当前版本的管理台保存部署草稿')
+      return write('admin',release,clone(value),expected)
+    },
     save(topic,value,key='',expected){
       if(!['editor','admin','draft'].includes(topic)||topic!=='draft'&&key)throw Error('Invalid record')
       return write(topic,key,clone(value),expected)
@@ -246,10 +278,13 @@
       q('button span').textContent=unavailable?'只读':top?'已同步 · '+badge[top.topic]:'本机同步'
       q('aside b').textContent=unavailable?'无法写入本机存储':'同一浏览器 · 本机同步'
       q('p').textContent=unavailable?'请允许此站点使用本机存储后刷新。':'三个工具共享当前浏览器的本地数据。清除网站数据会移除本地修改。定稿和保存均不会提交链上交易。'
+      const count=stats()
+      q('p').textContent+=' '+count.total+' 款 · 本机定稿 '+count.finals+' · 素材草稿 '+count.drafts+' · 场景引用 '+count.linked+' 款 · 004 配置 '+count.covered+' 款 · 待复核 '+count.stale+' 款'
       q('aside div').textContent=top?[badge[top.topic],current(top.key)?.name,new Date(top.at).toLocaleString()].filter(Boolean).join(' · '):'当前使用仓库定稿'
     }
     document.body.append(host);renderBar()
   }
+  if(script.dataset.bar==='off')return
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true})
   else mount()
 })()
