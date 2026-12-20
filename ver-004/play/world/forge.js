@@ -10,27 +10,30 @@ globalThis.forgeEmbers=function(c,t,reduced,sheet){
     c.fillStyle='#3f27395e'
     c.beginPath();c.ellipse(x,y,r,h,0,0,Math.PI*2);c.fill()
   }
+  c.save();c.translate(-62,12)
   shade(1666,521,28,7)
   shade(1724,524,11,4)
   const strike=[15,18,20,23,25,28,30,33,35].findIndex(end=>Math.floor(t*30)%35<end)
   c.drawImage(sheet,690,0,24,30,1712,497,24,30)
   c.drawImage(sheet,210+strike*48,112,48,44,1634,441,96,88)
   c.drawImage(sheet,Math.floor(t*11)%10*84,182,84,80,1889,491,67,64)
+  c.restore()
   function gull(x,y,row,ends){
     shade(x,y-2,17,4)
     const frame=ends.findIndex(end=>t*1000%ends.at(-1)<end)
     c.drawImage(sheet,434+32*frame,28*row,32,28,x-24,y-40,48,42)
   }
-  gull(786,511,0,[2400,2535,2725,2835,2945,3095,3205,3325])
-  gull(835,482,1,[950,2300,2420,2520,2685,2825,2945,3625])
+  gull(852,543,0,[2400,2535,2725,2835,2945,3095,3205,3325])
+  gull(898,515,1,[950,2300,2420,2520,2685,2825,2945,3625])
   const pack=t*1000%3265
   const tail=pack<1550?0:pack<1795?1:pack<3045?0:2
+  c.translate(-92,-70)
   shade(1835,1418,39,9);shade(1886,1390,33,8)
   c.drawImage(sheet,337+128*tail,268,128,120,1782,1305,174,148)
   c.restore()
   c.save()
   c.globalCompositeOperation='lighter'
-  c.translate(1630,414)
+  c.translate(1568,426)
   c.scale(1.23,.8)
   const fire=c.createRadialGradient(0,0,3,0,0,54)
   fire.addColorStop(0,'#ff8b2977')
@@ -73,7 +76,8 @@ globalThis.drawMerchants=function(c,t,reduced,local,sheet,restore){
     // The sheaves, open ledger and stump sit in front of the hosts.
     c.save()
     c.beginPath()
-    for(const [u,v] of vendorEdges[row])c.lineTo(u,v)
+    const [dx,dy]=[[166,-86],[-65,-2],[-92,-70]][row]
+    for(const [u,v] of vendorEdges[row])c.lineTo(u+dx,v+dy)
     c.lineTo(x+46,y+12);c.lineTo(x-46,y+12)
     c.closePath();c.clip()
     restore(x-46,y-40,92,52)

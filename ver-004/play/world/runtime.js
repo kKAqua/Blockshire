@@ -79,15 +79,6 @@ var drawPlazaAir = (function () {
   const windows = [[231,455,79],[364,456,65],[466,421,66],[594,357,67],[614,267,38]];
   const candles = [[1015,745],[1338,632]];
   const hearths = [[1068,848,100,37]];
-  // Separated little runs of whitewater skip the bridge, reeds and boulders.
-  const stream = [
-    [1650,84,1622,119],[1668,119,1606,153],[1623,142,1585,193],
-    [1587,200,1603,242],[1617,240,1628,284],[1638,267,1620,307],
-    [1609,307,1550,340],[1566,318,1519,348],[1546,340,1558,392],
-    [1578,373,1587,413],[1558,384,1547,436],[1618,422,1600,446],
-    [1557,543,1524,580],[1495,539,1512,579],[1522,576,1580,620],[1550,598,1573,636]
-  ];
-  const eddies = [[1583,130],[1607,213],[1614,294],[1545,309],[1587,412],[1505,562],[1566,595],[1634,667]];
   const leaves = [
     [709,81,111,252,8.9],[1398,67,72,243,10.4],[25,321,87,201,11.5],
     [847,74,120,249,12.3],[456,522,113,149,15.6],[1263,392,110,148,14.4]
@@ -95,17 +86,19 @@ var drawPlazaAir = (function () {
   const insects = [[774,339],[760,270],[955,231],[881,146],[1437,405],
     [1468,297],[95,530],[505,565],[449,858],[845,831],[898,793],[941,692],[1249,627]];
   function relocate(x,y){
-    if(x===1100&&y===380)return [1630,453]
-    if(x>=740&&x<=1040&&y<400)return [x+560,y]
-    // Move both hanging lights and their pools of light with the market.
-    if(x>=900&&x<=1060&&y>=400&&y<=575)return [x+755,y+303]
-    return [x+(x>=740?640:0),y+(y>575?384:0)]
+    if(x<740)return y<=575?[x+110,y+18]:[x+166,y+298]
+    if(y>575)return [x+548,y+314]
+    if(x>=900&&x<=1060&&y>=400)return [x+690,y+301]
+    if(x<=1040)return [x+500,y]
+    if(x===1100&&y===380)return [1568,465]
+    return [x+578,y+12]
   }
-  for(const a of [lanterns,hearths,candles,leaves,insects])for(const p of a){
+  // Keep the warm windows and baked pools in the same space as live flames.
+  for(const a of [lanterns,windows,hearths,candles,leaves,insects])for(const p of a){
     [p[0],p[1]]=relocate(p[0],p[1])
   }
-  lanterns.push([810,238,88],[1280,238,88],[1630,414,144],[1752,345,58],[2104,418,62],[1982,477,56])
-  insects.push([826,326],[1240,304],[1975,951],[871,1248],[1402,1223],[1028,252],[125,566],[387,568])
+  lanterns.push([810,238,88],[1280,238,88],[1568,426,144],[1690,357,58],[2042,430,62],[1920,489,56],[2076,496,65])
+  insects.push([826,326],[1240,304],[1910,949],[1037,1162],[1310,1153],[1028,252],[235,584],[497,586])
   let warmth, spark, nightMap, tint;
   function layer(w,h) {
     if (typeof OffscreenCanvas === 'function') return new OffscreenCanvas(w,h);
@@ -143,7 +136,7 @@ var drawPlazaAir = (function () {
       c.fillStyle=g; c.fillRect(-864,-640,4040,2720);
     }
     soft(m,1156,680,630,[[0,'#9ebdf288'],[1,'#a8d6ff00']]);
-    soft(m,1527,358,590,[[0,'#a5c6ff54'],[1,'#a3c4ff00']]);
+    soft(m,2280,590,675,[[0,'#a5c6ff54'],[1,'#a3c4ff00']]);
     for (const [x,y,r] of [...lanterns,...windows,...hearths,...candles.map(([u,v])=>[u,v,44])]) {
       soft(m,x,y,r*1.5,[[0,'#fff2bf'],[.2,'#ffd699d8'],[.65,'#ffaa6c41'],[1,'#ff9b5b00']]);
       light(b,warmth,x,y,r*1.85,.88);
@@ -157,31 +150,7 @@ var drawPlazaAir = (function () {
       light(b,warmth,x,y,w,.61,h);
     }
   }
-  function glimmer(c,x,y,a) {
-    x=round(x); y=round(y);
-    c.globalAlpha=a; c.fillStyle='#e8ffff';
-    c.fillRect(x-3,y,8,2);
-    if (a>.5) c.fillRect(x,y-3,2,8);
-    if (a>.82) c.fillRect(x,y-5,2,12);
-  }
-  function water(c,t,night) {
-    for(let i=0;i<42;i++) {
-      const [x0,y0,x1,y1]=stream[i%stream.length];
-      const f=frac(t*(.53+.32*frac(i*.37))+i*.618);
-      const a=sin(PI*f)**2*(.78-.20*night);
-      if(a<.08)continue;
-      const x=round(x0+(x1-x0)*f+sin(i*2.34+t*2.1)*6), y=round(y0+(y1-y0)*f);
-      c.globalAlpha=a;
-      c.fillStyle=i%3?'#a7fff4':'#f1fff6';
-      c.fillRect(x,y,3+round(7*a),2);
-      if(a>.41)c.fillRect(x+(x1>x0?4:-2),y+2,3,2);
-    }
-    eddies.forEach(([x,y],i)=>{
-      const f=frac(t*(.31+i%4*.057)+i*.719);
-      if(f<.35)glimmer(c,x+sin(i+t*.8)*8,y+f*10,Math.pow(sin(f*PI/.35),2)*.94);
-    });
-  }
-  function smoke(c,t,night,x0=566,y0=26,rise=43) {
+  function smoke(c,t,night,x0=676,y0=44,rise=43) {
     // Small stepped puffs drift just clear of the stone flue.
     for(let i=6;i>=0;i--) {
       const f=frac(t*.295+i/7), r=round(3+5*f);
@@ -268,58 +237,55 @@ var drawPlazaAir = (function () {
     ctx.globalCompositeOperation='source-over';
     ctx.globalAlpha=1;
     paintSky(ctx,sky,-864,-640,4040,2720);
-    ctx.save();ctx.translate(640,0);water(ctx,t,night);ctx.restore();
+    plazaRipples(ctx,t,night);
     smoke(ctx,t,night);
-    smoke(ctx,t+.42,night,1798,36,56);
-    smoke(ctx,t+1.09,night,1828,79,84);
+    smoke(ctx,t+.42,night,1736,48,56);
+    smoke(ctx,t+1.09,night,1766,91,84);
     fires(ctx,t,lamps);
     if(!reduced)breeze(ctx,t,night,fireflies);
     ctx.restore();
   };
 })();
 
-// Feet, in the same 1672 × 941 map space as the background.  The square, gate,
-// side roads and bridge form one walkable outline, traced clockwise.
+// Street coordinates follow the square, gate, western road and east quay clockwise.
 const streets=(()=>{
   const rim=[
     // The future west road passes the steps, then bends around the board.
-    [10,506],[60,514],[118,523],[155,525],[160,519],[188,486],
-    [243,506],[244,538],
-    [282,573],[307,590],[380,599],[413,585],[426,570],
-    [495,556],[533,552],[593,515],[613,512],[652,487],[669,481],
-    [678,493],
-    [770,430],[840,363],[925,345],[1235,345],[1300,358],
-    // Farm gate, workshop yard, counter, steps and river crossing.
-    [1321,367],[1329,346],
+    [10,538],[73,531],[159,535],[228,543],[265,543],[270,537],[298,504],
+    [353,524],[354,556],
+    [392,591],[417,608],[490,617],[523,603],[536,588],
+    [605,574],[643,570],[703,533],[723,530],[762,505],[779,499],
+    [788,511],
+    [846,452],[901,368],[925,345],[1235,345],
+    // Farm gate, workshop yard, smith's counter and the door steps.
+    [1261,367],[1269,346],
     // The two gateposts and the narrow trail into the woods.
-    [1395,331],[1411,313],[1411,280],[1430,252],[1487,207],[1515,194],
-    [1537,166],[1538,145],[1564,119],[1562,100],[1588,97],
-    [1590,125],[1557,157],[1551,184],[1534,205],[1501,225],
-    [1455,264],[1434,290],[1433,345],[1451,361],
-    [1470,457],[1550,519],[1658,558],[1710,571],[1780,619],[1880,637],
-    [1925,620],[2000,571],[2068,501],[2104,451],
-    [2139,471],[2222,487],[2248,497],[2244,511],[2170,496],
-    [2113,485],[2077,496],
-    // Keep the gap between the stall roof and the counter open to the bridge.
-    [2066,540],[2020,598],[1993,641],[1956,735],[1810,688],[1740,726],
-    [1721,720],[1698,700],[1655,716],[1655,766],[1674,772],[1674,813],
-    [1624,842],[1625,859],[1647,867],[1673,864],[1714,884],[1858,931],
-    [1908,931],[1910,956],[1867,1020],[1780,1044],
-    [1672,1066],[1632,1067],
+    [1335,331],[1351,313],[1351,280],[1370,252],[1427,207],[1455,194],
+    [1477,166],[1478,145],[1504,119],[1502,100],[1528,97],
+    [1530,125],[1497,157],[1491,184],[1474,205],[1441,225],
+    [1395,264],[1374,290],[1373,345],[1391,361],
+    [1408,469],[1488,531],[1596,570],[1648,583],[1718,631],[1818,649],
+    [1863,632],[1938,583],[2006,513],
+    // Round the beached boat. Stop on the quay, short of the waterline.
+    [2012,554],[2048,570],[2093,577],[2093,624],[2068,658],[1988,689],
+    [1891,733],[1745,686],[1675,724],[1656,718],[1633,698],[1590,714],
+    [1590,764],[1609,770],[1609,811],[1559,840],[1560,857],[1582,865],
+    [1608,862],[1649,882],[1793,929],[1843,929],[1845,954],[1772,976],[1688,977],
+    [1580,996],[1540,997],
     // West side of the camp, stopping before crates and the fire ring.
-    [1574,1096],[1543,1128],[1531,1171],[1548,1199],[1571,1218],[1579,1236],
-    [1618,1243],[1641,1242],[1660,1270],[1700,1282],[1744,1284],
+    [1482,1026],[1451,1058],[1439,1101],[1456,1129],[1479,1148],[1487,1166],
+    [1526,1173],[1549,1172],[1568,1200],[1608,1212],[1652,1214],
     // Open southern apron linking the caravan, farm lane and produce stall.
-    [1810,1315],[1760,1364],[1610,1404],[1420,1426],[1270,1436],[1208,1472],
-    [1000,1472],[921,1435],[740,1417],[560,1402],[415,1353],[366,1310],
-    [322,1287],[311,1263],[385,1235],
-    [476,1208],[509,1220],[525,1247],[544,1254],[573,1249],[595,1228],
-    [603,1156],[588,1113],[536,1095],[504,1069],
+    [1718,1245],[1680,1322],[1600,1388],[1420,1426],[1270,1436],[1208,1472],
+    [1000,1472],[921,1435],[740,1417],[560,1375],[446,1318],[466,1244],
+    [488,1201],[477,1177],[551,1149],
+    [642,1122],[675,1134],[691,1161],[710,1168],[739,1163],[761,1142],
+    [769,1070],[754,1027],[702,1009],[670,983],
     // Fruit stall and west road.
-    [461,1037],[433,1030],[419,1003],[371,980],[344,972],
-    [227,982],[191,945],[162,923],
-    [281,935],[284,878],[262,820],[271,743],[249,678],[220,640],[191,621],
-    [136,601],[70,586],[10,578]
+    [627,951],[599,944],[585,917],[537,894],[510,886],
+    [393,896],[357,859],[328,837],
+    [432,837],[419,780],[388,701],[349,665],[272,644],
+    [208,641],[127,622],[70,619],[10,624]
   ]
   // All islands have closed footprints. Use the same vertices
   // for footsteps, projection of taps and the visibility graph.
@@ -4728,9 +4694,9 @@ const {npc,residentVisible}=use("npc.mjs")
 const W=2312,H=1325,west=-864,north=-640,east=3176,south=2080,{min,max,round,hypot,sin,cos,abs}=Math
 const clamp=(x,l,h)=>max(l,min(x,h))
 const residents=Object.entries(npc)
-const points={news:[356,638,'back'],
+const points={news:[466,656,'back'],
   inn:[212,512,'back'],seeds:[487,659,'left'],trade:[1055,657,'back'],
-  forge:[2058,530,'back'],smith:[1928,654,'back'],camp:[1044,910,'right'],home:[852,359,'left'],river:[1550,484,'right']
+  forge:[2058,530,'back'],smith:[1928,654,'back'],camp:[1044,910,'right'],home:[852,359,'left'],river:[2040,615,'right']
 }
 const areas={
   inn:[[33,192],[217,135],[460,23],[618,47],[697,211],[738,418],[527,510],[400,554],[160,527],[53,409]],
@@ -4740,7 +4706,7 @@ const areas={
   trade:[[900,463],[900,413],[943,397],[966,417],[985,423],[1055,385],[1207,431],[1272,470],[1272,569],[1204,606],[1153,628],[1103,628],[959,581],[918,561],[892,564],[870,556],[869,539],[919,510],[919,469]],
   camp:[[955,784],[1065,684],[1479,589],[1565,678],[1565,864],[1280,923],[1047,898],[950,844]],
   home:[[777,239],[993,69],[1055,94],[942,319],[823,363]],
-  river:[[1456,412],[1672,432],[1672,549],[1454,513]]
+  river:[[2060,535],[2200,535],[2200,680],[2060,680]]
 }
 function inside(poly,x,y){
   let result=false
@@ -4750,7 +4716,7 @@ function inside(poly,x,y){
   }
   return result
 }
-const offsets={seeds:[0,384],trade:[755,303],camp:[640,384],home:[560,0],river:[640,0]}
+const offsets={inn:[110,18],seeds:[166,298],trade:[690,301],camp:[548,314],home:[500,0],smith:[-62,12],forge:[-62,12]}
 for(const [id,[dx,dy]] of Object.entries(offsets)){
   for(const p of [...areas[id],points[id]]){p[0]+=dx;p[1]+=dy}
 }
@@ -4759,9 +4725,9 @@ function hit(x,y,hosts){
     if(!p.hidden&&abs(x-p.x)<=max(30,p.size*.4)&&y>=p.y-p.size-34&&y<=p.y+2)return id
   }
   // Include the stone steps, which are also walkable for keyboard players.
-  if(inside([[178,393],[254,418],[276,496],[254,545],[145,509]],x,y))return 'inn'
+  if(inside([[178,393],[254,418],[276,496],[254,545],[145,509]],x-offsets.inn[0],y-offsets.inn[1]))return 'inn'
   // Building silhouettes may overlap the lane. Keep its paving walkable.
-  if(x>=294&&x<=423&&y>=476&&y<=590)return 'news'
+  if(x>=404&&x<=533&&y>=494&&y<=608)return 'news'
   if(inside(areas.smith,x,y))return 'smith'
   if(inside(areas.forge,x,y))return 'forge'
   if(inside(areas.river,x,y))return 'river'
@@ -4784,9 +4750,9 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
   const [board,people,woodland,smithy,merchants,quarter]=await Promise.all([
     load('plaza/plaza'),loadCast(path=>load(path.slice(0,-4))),
     load('estate/plains.webp',true).catch(()=>null),
-    load(new URL('smithy.webp?v=west1',location.href).href,true),
+    load(new URL('smithy.webp?v=quay2',location.href).href,true),
     load(new URL('vendors.png',location.href).href,true),
-    load(new URL('quarter.png',location.href).href,true)
+    load(new URL('quarter.png?v=quay2',location.href).href,true)
   ])
   const original=plazaGround(board,woodland,smithy,quarter)
   const square=createSquare({scene,BS,people,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches})
@@ -4903,7 +4869,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
       const a=hypot(player.x-x,player.y-y)
       if(a<d){d=a;id=k}
     }
-    if(player.y<336&&player.x>1370&&player.x<1605)id='home'
+    if(player.y<336&&player.x>1310&&player.x<1545)id='home'
     if(player.y>1390&&player.x>=1000&&player.x<=1208)id='home'
     return id
   }
@@ -4954,7 +4920,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
       timer+=dt;player.face=spots[pending][2]
       if(timer>.13){const n=pending;pending=null;note(72);note(76,.24,.03,.1);open(n)}
     }
-    if(player.walk&&!pending&&player.y<293&&player.x>=1399&&player.x<=1589){stop();open('home');return}
+    if(player.walk&&!pending&&player.y<293&&player.x>=1339&&player.x<=1529){stop();open('home');return}
     const n=nearest()
     if(n!==near||(n&&!talk.textContent.includes(caption(n)))){
       near=n
@@ -5027,9 +4993,9 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
     square.draw(c,t,player,heroScale,view,cast,showHero,hover,state.night,bg.fringe)
     if(state.pet>=0&&pet.y>=player.y)buddy()
     if(player.y<345||(state.pet>=0&&pet.y<345)){
-      c.save();c.translate(560,0);c.beginPath();c.moveTo(804,199);c.lineTo(870,230);c.lineTo(906,230);c.lineTo(960,205);c.lineTo(966,252)
+      c.save();c.translate(500,0);c.beginPath();c.moveTo(804,199);c.lineTo(870,230);c.lineTo(906,230);c.lineTo(960,205);c.lineTo(966,252)
       c.lineTo(939,238);c.lineTo(927,260);c.lineTo(917,239);c.lineTo(902,259);c.lineTo(892,242);c.lineTo(882,263);c.lineTo(873,242);c.lineTo(858,260);c.lineTo(847,235);c.lineTo(838,254);c.lineTo(807,220)
-      c.closePath();c.clip();c.translate(-560,0);restore(1363,199,164,69);c.restore()
+      c.closePath();c.clip();c.translate(-500,0);restore(1303,199,164,69);c.restore()
     }
     const sky=sunlight()
     if(bg===original)drawPlazaAir(c,t,sky,reduced)
@@ -5037,7 +5003,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
     square.afterLight(c,view,t,sky.lamps)
     if(!ui.hidden){
       const active=pending||hover||near
-      speech({x:1910,y:518,size:55},active==='smith')
+      speech({x:1848,y:530,size:55},active==='smith')
       for(const [id,p] of hosts)if(id!=='inn'&&!p.hidden)speech(p,id===active)
       if(showHero&&!square.speaking()&&player.y>80*heroScale+52)pin(player.x,player.y-80*heroScale-18,'#ffb831')
       if(hover==='river'&&!aim&&!panel.open)pin(points.river[0],points.river[1]-26,'#99ebbb')
@@ -6224,7 +6190,7 @@ async function market(){
   const {createWalk}=use('walk.mjs')
   const state={hero:BS.loadout.hero,night:live.night,pet:-1}
   const board=createNoticeBoard(visible=>send({type:'bulletin',visible}))
-  const labels={news:'Game updates',home:'Farm',inn:'The Blue Lantern',seeds:'Produce Stall',smith:'Workshop counter',forge:'Workshop',camp:'Caravan Camp',trade:'Player Market',river:'East Bridge'}
+  const labels={news:'Game updates',home:'Farm',inn:'The Blue Lantern',seeds:'Produce Stall',smith:'Workshop counter',forge:'Workshop',camp:'Caravan Camp',trade:'Player Market',river:'River Landing'}
   function open(id){
     if(id==='news'){game.stop();return board.open()}
     if(id==='home')return BS.link('home')
@@ -6235,7 +6201,7 @@ async function market(){
     if(id==='trade')return action('market')
     if(id==='camp')return action('camp')
     if(id==='hero')return send({type:'plaza',cmd:'inspect',id:'self'})
-    if(id==='river')return notice('The path through the northern arch leads home.')
+    if(id==='river')return notice('River Landing · Follow the path north of the fountain to return to your farm.')
     notice('Walk up to a merchant or tap their stall.')
   }
   const game=await createWalk({scene:canvas,state,tip:id=>labels[id],open,

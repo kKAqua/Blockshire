@@ -3,6 +3,14 @@
 globalThis.createNoticeBoard=function(onVisible){
   const updates=[
     {
+      version:'004',date:'2026-12-21',stage:'Editor preview',title:'The river bend',
+      notes:[
+        'Follow the stones past the workshop to the fishing boat. Look across the river for a blue roof and a striped fish stall.',
+        'The old footbridge is gone. The path north of the Wishing Pool leads back to your farm.',
+        'The market and camp are closer to the pool. Walk west past the tavern steps to explore the shaded trail.'
+      ]
+    },
+    {
       version:'004',date:'2026-12-21',stage:'Editor preview',title:'A new path through the woods',
       notes:[
         'Follow the flagstones west from The Blue Lantern. The camera now stays with you at the edge of the woods.',
