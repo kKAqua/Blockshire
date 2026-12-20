@@ -4,7 +4,7 @@ pragma solidity 0.8.30;
 import {Traits} from "../../src/Traits.sol";
 import {AttributeRegistry} from "../../src/AttributeRegistry.sol";
 
-import {Wildlife} from "../../src/Wildlife.sol";
+import {Wildlife, Habitat} from "../../src/Wildlife.sol";
 import {ERC1155Holder} from "@openzeppelin/contracts/token/ERC1155/utils/ERC1155Holder.sol";
 import {Homestead, IWildlife} from "../../src/Homestead.sol";
 import {AssetRegistry} from "../../src/AssetRegistry.sol";
@@ -50,6 +50,7 @@ contract WildlifeTest is FarmScenario {
         uint256 meal = wild.feed();
         source.answer(address(wild), meal, 7999);
         pet = wild.claimPet();
+        if (wild.slotsUsed(ALICE) < 3) wild.habitat().setEquipped(pet, true);
         vm.stopPrank();
     }
 
@@ -96,7 +97,7 @@ contract WildlifeTest is FarmScenario {
         wild.expire(ALICE);
         wild.retry(id);
         assert(source.deliveriesRequested(address(wild), id) == 2 && wild.requestCount() == 2);
-        assert(home.farmGoods().balanceOf(ALICE, 4000) == 25 && wild.slotsUsed(ALICE) == 1);
+        assert(home.farmGoods().balanceOf(ALICE, 4000) == 25 && wild.slotsUsed(ALICE) == 0);
         source.answer(address(wild), id, 7999);
         vm.expectRevert(Wildlife.InvalidRequest.selector);
         source.answer(address(wild), id, 9000);
@@ -107,7 +108,7 @@ contract WildlifeTest is FarmScenario {
         vm.stopPrank();
         (address tamer, uint32 generation, uint8 species, uint16 bonus, uint256 born) = wild.pets(pet);
         assert(tamer == ALICE && generation == 1 && species == 1 && bonus == 300 && born == vm.getBlockNumber());
-        assert(wild.ownerOf(pet) == ALICE && wild.slotsUsed(ALICE) == 1);
+        assert(wild.ownerOf(pet) == ALICE && wild.slotsUsed(ALICE) == 0);
     }
 
     function testThreeFailuresConsumeExactlyThreeMeals() public {
@@ -160,6 +161,10 @@ contract WildlifeTest is FarmScenario {
         vm.startPrank(ALICE);
         wild.transferFrom(ALICE, BOB, pet);
         vm.stopPrank();
+        assert(wild.boost(BOB) == 0);
+        vm.startPrank(BOB);
+        wild.habitat().setEquipped(pet, true);
+        vm.stopPrank();
         vm.roll(start + 80);
         (Homestead.Bed memory a,) = home.inspect(ALICE, 0);
         (Homestead.Bed memory b,) = home.inspect(BOB, 0);
@@ -191,36 +196,64 @@ contract WildlifeTest is FarmScenario {
         game.holdsGeneration(BOB, address(wild), pet, 1);
     }
 
-    function testSlotsIncludePendingAttemptAndFullWalletRejectsSixth() public {
-        uint256 one = _tame();
-        for (uint256 i = 1; i < 5; ++i) {
+    function testSixCapturesThreeActiveAndAdminResize() public {
+        Habitat camp = wild.habitat();
+        assert(camp.equipLimit() == 3);
+        for (uint256 i; i < 6; ++i) {
+            if (i == 5) _sow(ALICE, 1, 0);
+            assert(_tame() == i + 1);
             vm.roll(vm.getBlockNumber() + 300);
-            _tame();
         }
-        vm.roll(vm.getBlockNumber() + 300);
-        _sow(ALICE, 1, 0);
+        assert(wild.balanceOf(ALICE) == 6 && camp.holdings(ALICE).length == 6);
+        assert(wild.slotsUsed(ALICE) == 3 && wild.boost(ALICE) == 900);
         vm.startPrank(ALICE);
         vm.expectRevert(Wildlife.NoSlot.selector);
-        wild.scout();
-        wild.transferFrom(ALICE, BOB, one);
-        uint256 id = wild.scout();
-        source.answer(address(wild), id, 0);
+        camp.setEquipped(4, true);
+        vm.expectRevert(Habitat.InvalidLoadout.selector);
+        camp.setEquipped(1, true);
+        vm.expectRevert(Habitat.NotPetAdmin.selector);
+        camp.setEquipLimit(5, 0);
+        camp.setEquipped(2, false);
+        camp.setEquipped(4, true);
+        vm.stopPrank();
+        vm.expectRevert(Habitat.InvalidLoadout.selector);
+        camp.setEquipLimit(6, 0);
+        camp.setEquipLimit(5, 0);
+        vm.expectRevert(Habitat.StalePetRule.selector);
+        camp.setEquipLimit(1, 0);
+        vm.startPrank(ALICE);
+        camp.setEquipped(5, true);
+        camp.setEquipped(6, true);
+        vm.stopPrank();
+        assert(wild.boost(ALICE) == 1500);
+        camp.setEquipLimit(2, 1);
+        assert(wild.boost(ALICE) == 600 && camp.equipped(ALICE)[1].id == 3);
+        camp.setEquipLimit(5, 2);
+        assert(wild.slotsUsed(ALICE) == 2);
+        vm.startPrank(ALICE);
+        wild.transferFrom(ALICE, BOB, 1);
+        vm.expectRevert(Habitat.InvalidLoadout.selector);
+        camp.setEquipped(1, true);
+        camp.setEquipped(6, true);
+        vm.stopPrank();
+        assert(wild.boost(BOB) == 0 && wild.boost(ALICE) == 600);
+    }
+
+    function testPotentialUsesWinningRollAndSurvivesTransfer() public {
+        _scout(ALICE, 0);
+        vm.startPrank(ALICE);
         uint256 meal = wild.feed();
+        source.answer(address(wild), meal, 950000);
+        uint256 id = wild.claimPet();
+        Habitat camp = wild.habitat();
+        (uint64 serial, uint64 seed, uint8 factor, bool caught) = camp.individual(id);
+        assert(serial == 1 && factor == 110 && caught && wild.boost(ALICE) == 0);
+        camp.setEquipped(id, true);
+        assert(wild.boost(ALICE) == 330 && wild.traits(id).bonusBps == 330);
+        wild.transferFrom(ALICE, BOB, id);
         vm.stopPrank();
-        vm.startPrank(BOB);
-        vm.expectRevert(Wildlife.NoSlot.selector);
-        wild.transferFrom(BOB, ALICE, one);
-        vm.stopPrank();
-        source.answer(address(wild), meal, 0);
-        assert(wild.slotsUsed(ALICE) == 5 && wild.balanceOf(ALICE) == 4);
-        vm.startPrank(ALICE);
-        wild.claimPet();
-        vm.stopPrank();
-        assert(wild.boost(ALICE) == 1500 && wild.slotsUsed(ALICE) == 5);
-        vm.startPrank(BOB);
-        vm.expectRevert(Wildlife.NoSlot.selector);
-        wild.safeTransferFrom(BOB, ALICE, one);
-        vm.stopPrank();
+        (, uint64 afterSeed,,) = camp.individual(id);
+        assert(afterSeed == seed && wild.boost(ALICE) == 0);
     }
 
     function testRepeatPetDesignCountsOnceAndUnlimitedRosterSize() public {
@@ -278,6 +311,7 @@ contract WildlifeTest is FarmScenario {
         uint256 meal = wild.feed();
         source.answer(address(wild), meal, 0);
         uint256 one = wild.claimPet();
+        wild.habitat().setEquipped(one, true);
         vm.stopPrank();
         vm.roll(vm.getBlockNumber() + 300);
         uint256 two = _tame();
@@ -299,7 +333,7 @@ contract WildlifeTest is FarmScenario {
         vm.stopPrank();
         assert(!game.holdsGeneration(ALICE, address(wild), two, 2));
         assert(game.holdsGeneration(BOB, address(wild), two, 2));
-        assert(wild.boost(ALICE) == 300 && wild.boost(BOB) == 800);
+        assert(wild.boost(ALICE) == 300 && wild.boost(BOB) == 0);
         assert(keccak256(bytes(wild.traits(two).generationLabel)) == keccak256("2"));
     }
 
@@ -315,12 +349,12 @@ contract WildlifeTest is FarmScenario {
         source.answer(address(wild), id, 0);
         vm.expectRevert();
         wild.claimPet();
-        assert(wild.encounter(player).stage == Wildlife.Stage.Won && wild.slotsUsed(player) == 1);
+        assert(wild.encounter(player).stage == Wildlife.Stage.Won && wild.slotsUsed(player) == 0);
         assert(wild.issued() == 0 && wild.boost(player) == 0);
         assert(game.attributes().edition(Traits.Category.Pet, 1).completed == 0);
         wallet.allow();
         uint256 pet = wild.claimPet();
-        assert(wild.ownerOf(pet) == player && wild.issued() == 1 && wild.boost(player) == 300);
+        assert(wild.ownerOf(pet) == player && wild.issued() == 1 && wild.boost(player) == 0);
         vm.expectRevert(Wildlife.NotWon.selector);
         wild.claimPet();
         vm.stopPrank();

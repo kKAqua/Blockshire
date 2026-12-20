@@ -38,7 +38,7 @@ test('all visible world and asset controls produce a replay-protected transactio
     assert.deepEqual(s.world[x.id],values)
     assert.throws(()=>applyDemo(s,change),/版本/)
   }
-  assert.equal(methods.size,18)
+  assert.equal(methods.size,19)
   assert.equal(s.speed,11)
   assert.match(worldPage(ctx),/次日生效/)
   assert.doesNotMatch(page,/undefined|NaN/)
@@ -216,4 +216,14 @@ test('feeder unlock price is quoted in whole SEED independently of meal size and
     assert.deepEqual(s.world.feederPrice,[value])
     assert.deepEqual(s.world['animalCare-0'],[9000,18000,432000,1296000,48])
   }
+})
+
+test('equipment limit defaults to three and only accepts one to five slots',()=>{
+  const s=fixture()
+  assert.deepEqual(s.world.equipLimit,[3])
+  for(const n of [0,6,3,1.2])assert.throws(()=>worldChange(s,'equipLimit',[n]))
+  const op=worldChange(s,'equipLimit',[5])
+  assert.equal(op.method,'setEquipLimit')
+  applyDemo(s,op)
+  assert.deepEqual(s.world.equipLimit,[5])
 })

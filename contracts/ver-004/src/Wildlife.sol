@@ -2,7 +2,6 @@
 pragma solidity 0.8.30;
 
 import {IRoundAccess} from "./IRoundAccess.sol";
-import {GenesisPlan} from "./GenesisPlan.sol";
 import {TalentBook} from "./TalentBook.sol";
 
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
@@ -17,7 +16,7 @@ import {Traits, IGameEngine, ReadableAsset} from "./Traits.sol";
 import {Ranch} from "./Ranch.sol";
 import {WorldClock} from "./WorldClock.sol";
 
-/// @notice A wallet reserves one pet slot from scouting until loss, expiry, or successful claim.
+/// @notice Custodial inventory is never part of a player loadout.
 /// @dev An adapter must key requests by consumer and id. Replays must serve the SAME random word.
 interface ICustody {
     function custody(address wallet) external view returns (bool);
@@ -63,7 +62,6 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
     IRandomSource public source; // Set once at creation.
     AttributeRegistry private attributes;
     IGameEngine private engine;
-    GenesisPlan private rules;
     uint256 public requestCount;
     uint256 public issued;
     mapping(address => Encounter) private visits;
@@ -71,6 +69,7 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
     mapping(address => uint256) public nextPeriod;
     mapping(address => uint256) public cooldown;
     mapping(uint256 => Pet) private records;
+    mapping(address => uint256) private wins;
 
     function pets(uint256 id)
         external
@@ -115,7 +114,6 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         attributes = farm.attributes();
         habitat = new Habitat(attributes);
         engine = farm.engine();
-        rules = farm.plan();
     }
 
     function tokenURI(uint256 id) public view override returns (string memory) {
@@ -136,16 +134,11 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
     }
 
     function slotsUsed(address player) public view returns (uint256) {
-        return balanceOf(player) + (visits[player].stage == Stage.Idle ? 0 : 1);
+        return habitat.activeCount(player);
     }
 
     function recipe(uint8 species) public view returns (Bestiary.Recipe memory) {
         return habitat.recipe(species);
-    }
-
-    /// @notice Original tier defaults. Read Habitat.petRule for live species terms.
-    function stats(uint8 tier) public view returns (uint16 window, uint16 chance, uint256 price) {
-        return rules.stats(tier);
     }
 
     /// @notice Derived from on-chain crops, harvests and the shared farm calendar.
@@ -172,7 +165,6 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         if (visits[msg.sender].stage != Stage.Idle || period < nextPeriod[msg.sender] || tick < cooldown[msg.sender]) {
             revert Busy();
         }
-        if (slotsUsed(msg.sender) >= Bestiary.SLOTS) revert NoSlot();
         Encounter storage visit = visits[msg.sender];
         uint256 farmId;
         (farmId, visit.region, visit.eligible, visit.chance, visit.generation) = habitat.reserve(msg.sender);
@@ -244,6 +236,9 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
             bool success = word % 10000 < visit.chance;
             emit Result(player, id, success);
             if (success) {
+                // The win uses the remainder. Reserve independent upper digits for potential.
+                // Neither claim timing nor the order of other claims changes this roll.
+                wins[player] = word / 10000 + 1;
                 visit.stage = Stage.Won;
                 visit.wonAt = tick;
                 cooldown[player] = tick + habitat.lockedCooldown(player);
@@ -274,6 +269,8 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         if (visit.stage != Stage.Won) revert NotWon();
         delete visits[msg.sender];
         id = ++issued;
+        habitat.birth(id, visit.species, wins[msg.sender], msg.sender, visit.wonAt);
+        delete wins[msg.sender];
         _deliver(msg.sender, id, visit.generation, visit.design, visit.species, visit.wonAt);
     }
 
@@ -284,6 +281,7 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
     {
         if (msg.sender != attributes.controller()) revert NotOwner();
         id = ++issued;
+        habitat.birth(id, species, 0, player, _tick());
         _deliver(player, id, gen, design, species, _tick());
     }
 
@@ -463,41 +461,102 @@ contract Habitat {
     /// Split deployment bytecode across creation frames. The registry binds
     /// only the book returned by the owner-selected controller. No binding here.
     function createTalentBook() external returns (TalentBook) {
-        Homestead home = Wildlife(wildlife).home();
-        address factory = IInventoryFactory(home.engine().factory()).roundFactory();
-        return ITalentLogicFactory(factory).balanceFactory().createTalentBook(address(registry), address(home), msg.sender);
+        return _factory().balanceFactory().createTalentBook(address(registry), address(Wildlife(wildlife).home()), msg.sender);
+    }
+
+    // Keep an O(1) ownership index separate from the ordered, bounded party.
+    mapping(uint256 => uint256) private position;
+    mapping(address => Held[]) private party;
+    mapping(address => uint64) private synced;
+    mapping(uint256 => uint64) private removedAt;
+    uint8 public equipLimit = 3;
+    event EquipLimitChanged(uint64 indexed revision, uint8 limit);
+    event Equipped(address indexed player, uint256 indexed tokenId, bool enabled);
+    error InvalidLoadout();
+
+    function setEquipLimit(uint8 n, uint64 expected) external {
+        if (msg.sender != Wildlife(wildlife).home().owner()) revert NotPetAdmin();
+        if (expected != petRevision) revert StalePetRule();
+        if (n == 0 || n > Bestiary.SLOTS || n == equipLimit) revert InvalidLoadout();
+        ++petRevision;
+        for (uint256 i = n; i < equipLimit; ++i) removedAt[i] = petRevision;
+        equipLimit = n;
+        emit EquipLimitChanged(petRevision, n);
+    }
+
+    // A later expansion never silently re-equips a previously dropped pet.
+    function activeCount(address player) public view returns (uint256 n) {
+        n = party[player].length;
+        while (n != 0 && removedAt[n-1] > synced[player]) --n;
+    }
+
+    function equipped(address player) external view returns (Held[] memory list) {
+        list = new Held[](activeCount(player));
+        for (uint256 i; i < list.length; ++i) list[i] = party[player][i];
+    }
+
+    function setEquipped(uint256 id, bool enable) external {
+        if (position[id] == 0 || Wildlife(wildlife).ownerOf(id) != msg.sender) revert InvalidLoadout();
+        _change(msg.sender, id, enable, false);
+    }
+
+    function _change(address player, uint256 id, bool enable, bool leaving) private {
+        Held[] storage team = party[player];
+        uint256 n = activeCount(player);
+        uint256 i;
+        while (i < n && team[i].id != id) ++i;
+        if (i == n && leaving) return;
+        if (enable != (i == n)) revert InvalidLoadout();
+        if (enable && n >= equipLimit) revert Wildlife.NoSlot();
+        Wildlife(wildlife).checkpointPets(player);
+        while (team.length > n) team.pop();
+        synced[player] = petRevision;
+        if (enable) team.push(held[player][position[id]-1]);
+        else {
+            for (; i + 1 < n; ++i) team[i] = team[i+1];
+            team.pop();
+        }
+        emit Equipped(player, id, enable);
+    }
+
+    struct Individual { uint64 serial; uint64 appearance; uint8 factor; bool caught; }
+    mapping(uint8 => uint64) public issuedBySpecies;
+    mapping(uint256 => Individual) public individual;
+
+    function birth(uint256 id, uint8 species, uint256 roll, address player, uint256 tick) external {
+        require(msg.sender == wildlife);
+        uint256 digit = roll == 0 ? 0 : (roll-1) % 100;
+        uint8 factor = digit < 70 ? 100 : digit < 95 ? 105 : 110;
+        uint64 appearance = uint64(uint256(keccak256(abi.encode(roll, species, player, tick, roll == 0 ? id : 0))));
+        individual[id] = Individual(++issuedBySpecies[species], appearance, factor, roll != 0);
+    }
+
+    function _adjust(uint256 id, uint256 value) private view returns (uint16) {
+        uint256 bps = value * individual[id].factor / 100;
+        return bps > type(uint16).max ? type(uint16).max : uint16(bps);
     }
 
     function current(uint256 id, uint32 gen) external view returns (uint16) {
-        return registry.petBonus(gen, registry.petDesignOf(id));
+        return _adjust(id, registry.petBonus(gen, registry.petDesignOf(id)));
     }
 
     function move(address from, address to, uint256 id, uint32 gen) external returns (bool outgoing) {
         require(msg.sender == wildlife);
         address control = registry.controller();
-        Wildlife token = Wildlife(wildlife);
-        if (from != address(0) && (control == address(0) || !ICustody(control).custody(from))) {
+        if (from != address(0) && position[id] != 0) {
             outgoing = true;
-            token.checkpointPets(from);
-            _remove(from, id);
+            _change(from, id, false, true);
+            Held[] storage list = held[from];
+            uint256 index = position[id]-1;
+            list[index] = list[list.length-1];
+            position[list[index].id] = index+1;
+            list.pop();
+            delete position[id];
         }
         if (to != address(0) && (control == address(0) || !ICustody(control).custody(to))) {
-            if (token.slotsUsed(to) >= Bestiary.SLOTS) revert Wildlife.NoSlot();
-            token.checkpointPets(to);
             held[to].push(Held(id, gen, registry.petDesignOf(id)));
+            position[id] = held[to].length;
         }
-    }
-
-    function _remove(address player, uint256 id) private {
-        Held[] storage list = held[player];
-        for (uint256 i; i < list.length; ++i) {
-            if (list[i].id == id) {
-                list[i] = list[list.length - 1];
-                list.pop();
-                return;
-            }
-        }
-        revert();
     }
 
     function holdings(address player) external view returns (Held[] memory) {
@@ -505,10 +564,10 @@ contract Habitat {
     }
 
     function boostAt(address player, uint64 version) external view returns (uint256 amount) {
-        Held[] storage list = held[player];
-        for (uint256 i; i < list.length; ++i) {
-            Held storage a = list[i];
-            amount += registry.profileAt(Traits.Category.Pet, a.generation, a.design, version).bonuses.growth;
+        uint256 n = activeCount(player);
+        for (uint256 i; i < n; ++i) {
+            Held storage a = party[player][i];
+            amount += _adjust(a.id, registry.profileAt(Traits.Category.Pet, a.generation, a.design, version).bonuses.growth);
         }
         if (amount > Bestiary.GROWTH_CAP) amount = Bestiary.GROWTH_CAP;
     }
@@ -641,23 +700,15 @@ contract Habitat {
         emit ScoutCooldownChanged(++petRevision, ticks);
     }
 
-    function _trait(string memory label, uint256 value) private pure returns (string memory) {
-        return string.concat(',{"trait_type":"', label, '","value":', Strings.toString(value), '}');
+    function _factory() private view returns (ITalentLogicFactory) {
+        return ITalentLogicFactory(IInventoryFactory(Wildlife(wildlife).home().engine().factory()).roundFactory());
     }
 
-    /// Live species traits for the collection's inline JSON. No personal timers or private loadout.
     function petAttributes(uint8 species) external view returns (string memory) {
-        Bestiary.Spawn memory r = spawnRule(species);
-        (Bestiary.Recipe memory food, uint16 window, uint16 chance,) = petRule(species);
-        string memory json = string.concat(
-            _trait("Scout enabled", r.enabled ? 1 : 0), _trait("Region", (species - 1) / 5 + 1),
-            _trait("Harvests required", r.harvests), _trait("Live crop types", r.kinds),
-            _trait("Hours mask from 06:00", r.phases), _trait("After rain extra mask", r.clearPhases));
-        json = string.concat(json, _trait("Season mask", r.seasons), _trait("Weather mask", r.weather),
-            r.matureCrop == 255 ? "" : _trait("Ripe crop ID", 4000 + uint256(r.matureCrop)),
-            _trait("Encounter weight", r.weight), _trait("Visit ticks", window), _trait("Max feeds", r.maxFeeds));
-        return string.concat(json, _trait("Taming bps", chance), _trait("Meal crop ID", 4000 + uint256(food.crop)),
-            _trait("Meal quantity", food.units), food.extraUnits == 0 ? "" : string.concat(
-                _trait("Extra crop ID", 4000 + uint256(food.extra)), _trait("Extra quantity", food.extraUnits)));
+        return _factory().balanceFactory().speciesAttributes(address(this), species);
+    }
+
+    function tokenAttributes(uint256 id) external view returns (string memory) {
+        return _factory().balanceFactory().tokenAttributes(wildlife, address(this), id);
     }
 }

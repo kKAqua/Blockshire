@@ -48,7 +48,7 @@ async function fixture(changes={}) {
       conditions:()=>({farmId:1n,region:1n,level:1n,kinds:1n,harvests:11n,eligible:1n,...m.conditions}),
       balanceOf:()=>BigInt(m.pets.length),
       encounter:()=>m.visit,recipe:()=>({crop:0n,units:5n,extra:0n,extraUnits:0n}),stats:()=>({chance:8000n}),
-      cooldown:()=>m.until??0n,nextPeriod:()=>m.period??0n,breeds:()=>({cost:20n}),pets:()=>({species:1n,bonus:300n}),
+      cooldown:()=>m.until??0n,nextPeriod:()=>m.period??0n,breeds:()=>({cost:20n}),ownerOf:()=>account,pets:()=>({species:1n,bonus:300n,born:1n,tamer:account}),
     }),
     Seed:contract({allowance:()=>m.approved,balanceOf:()=>m.balance}),
     Items:contract({balanceOf:(_,id)=>id===7003?1n:m.feed}),
@@ -56,7 +56,8 @@ async function fixture(changes={}) {
       balanceOf:(_,id)=>id===5000?m.held:m.food}),
     Homestead:contract({canPlay:()=>m.playing,gameTick:()=>m.tick,currentWorld:()=>[{},m.weather??0]}),RoundPolicy:contract({paused:index=>index===m.paused}),
     Habitat:contract({repaired:()=>m.repaired??true,repairPrice:()=>m.repairPrice??100n,
-      holdings:()=>m.pets,petRevision:()=>m.petRevision??1n,
+      holdings:()=>m.pets,equipLimit:()=>m.equipLimit??3n,equipped:()=>m.pets.slice(0,m.equipped??0),
+      individual:()=>({serial:1n,appearance:6553600n,factor:100n,caught:true}),petRevision:()=>m.petRevision??1n,
       petRule:()=>[{crop:0n,units:5n,extra:0n,extraUnits:0n},900n,8000n,100n],
       scoutPool:()=>[m.visitors??1n,m.weights??1n],visitLimit:()=>m.limit??3n,
       visitMeal:()=>[m.meal??{crop:0n,units:5n,extra:0n,extraUnits:0n},m.chance??8000n]}),
@@ -182,7 +183,7 @@ test('camp and pen controls render real data, follow preference is scoped to own
     all(){return [this,...this.children.flatMap(x=>x.all())]}})
   globalThis.document={createElement:make}
   t.after(()=>{globalThis.localStorage=nativeStorage;globalThis.document=nativeDocument})
-  const host=make('main'),ctx=await fixture({animal:true,pets:[{id:12n}]})
+  const host=make('main'),ctx=await fixture({animal:true,equipped:1,pets:[{id:12n}]})
   const click=async label=>{const el=host.all().find(b=>b.textContent===label);assert.ok(el,label);await el.onclick()}
   renderRanch(host,{...ctx,section:'camp',refresh:async()=>{}})
   await click('Follow me')
@@ -582,7 +583,7 @@ test('a paused cycle can be cleared at zero yield without a disposal payment',as
 
 test('a non-contiguous local pool uses the correct species and never scouts from a stale quote',async()=>{
   const t=await fixture({managed:true,conditions:{region:2n,eligible:2n,farmId:1n},visitors:18n,weights:123n,
-    pets:Array.from({length:4},(_,i)=>({id:BigInt(i+1)}))})
+    equipLimit:5n,pets:Array.from({length:4},(_,i)=>({id:BigInt(i+1)}))})
   const camp=t.state.ranch.camp
   assert.equal(camp.slots,5)
   assert.deepEqual(camp.visitors.map(p=>p.name),['M007','M010'])
@@ -600,12 +601,17 @@ test('a non-contiguous local pool uses the correct species and never scouts from
     t.m[field]=old
   }
   t.m.pets.push({id:8n})
-  await assert.rejects(plan.validate(),/changed/)
+  await plan.validate()
   assert.equal((await fixture()).state.ranch.camp.slots,3)
 })
-test('a pinned visit may offer the fourth meal, while a full party cannot scout',async()=>{
-  const full=await fixture({managed:true,pets:Array.from({length:5},(_,i)=>({id:BigInt(11+i)}))})
-  await assert.rejects(planCamp(full,'scout'))
+test('a pinned visit may offer the fourth meal, and a full party can still scout',async()=>{
+  const full=await fixture({managed:true,equipped:3,pets:Array.from({length:5},(_,i)=>({id:BigInt(11+i)}))})
+  await planCamp(full,'scout')
+  await assert.rejects(planCamp(full,{pet:full.state.ranch.pets[3]}),/Unequip/)
+  const off=await planCamp(full,{pet:full.state.ranch.pets[0]})
+  assert.deepEqual(off.steps,[{target:'Habitat',method:'setEquipped',args:[11n,false]}])
+  assert.ok(playerAction(a,off.steps[0],account))
+  for(const args of [[0n,true],[3n,1],[3n,false,1]])assert.ok(!playerAction(a,{...off.steps[0],args},account))
   const visit={...blank(),stage:2n,species:1n,deadline:95n,attempts:3n}
   const t=await fixture({managed:true,visit,limit:4n})
   assert.equal(t.state.ranch.camp.visit.limit,4)
@@ -658,4 +664,11 @@ test('crossing allowlist enforces region, price units and spender',()=>{
     assert.equal(playerAction(a,{target:'Seed',method:'approve',args},account),false)
   }
   assert.equal(playerAction(a,{target:'Habitat',method:'scout',args:[]},account),false)
+})
+
+test('coat matches the contract even above the safe integer range',async()=>{
+  const {individual}=await import('../game/pet-profile.mjs')
+  const seed=70000000000000000n
+  for(const [digit,color] of [[79n,'Original'],[80n,'Dawn'],[89n,'Dawn'],[90n,'Dusk'],[99n,'Dusk']])
+    assert.equal(individual((seed+digit)<<8n).color,color)
 })

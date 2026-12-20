@@ -1,3 +1,4 @@
+import {individual} from './pet-profile.mjs'
 import {checkRules,readBreed,duration,feedingTerms,feeInSeed,checkedWear} from './balance.mjs?v=004rc4'
 import {readFeeder,readFeedStock,planFeeder} from './feeding.mjs?v=004rc4'
 export {planFeeder}
@@ -25,7 +26,7 @@ const companionKey = (a,account) => 'blockshire:ver-004-rc4:companion:' + a.Wild
 function companion(key,pets) {
   let selected
   try { selected = localStorage.getItem(key) } catch {}
-  const p = pets.find(p => String(p.id) === selected)
+  const p = pets.find(p => p.active && String(p.id) === selected)
   return p ? {species:p.species - 1, name:p.name, image:p.image} : null
 }
 
@@ -121,7 +122,7 @@ async function readVisit(c,a,account,at,visit,rows) {
 
 // RC4 only exposed a prefix of three-slot-era eligibility. New rule sets can skip any species.
 const managed=c=>!!c.Habitat.interface?.hasFunction('spawnRule')
-const petSlots=c=>managed(c)?5:3
+
 const scoutPeriod=300
 const crossingName=region=>region===1?'skiff':'bridge'
 // Wildlife and Habitat use region IDs 1..3. World scenes use indices 0..2.
@@ -151,7 +152,10 @@ async function scoutTerms(c,account,at,conditions){
 export async function scoutChanged({c,account,state},frame){
   const {camp,pets}=state.ranch,w=c.Wildlife
   const at={blockTag:frame.blockTag}
-  const v=camp.visit,latest=await w.encounter(account,at)
+  const [latest,team,limit]=await Promise.all([w.encounter(account,at),c.Habitat.equipped(account,at),c.Habitat.equipLimit(at)])
+  if(Number(limit)!==camp.slots||team.length!==pets.filter(p=>p.active).length||
+    team.some((x,i)=>!pets.some(p=>p.id===x.id&&p.slot===i)))return true
+  const v=camp.visit
   if(Number(latest.stage)!==v.stage||latest.request!==v.request||Number(latest.attempts)!==v.attempts||
     Number(latest.species)!==v.species||Number(latest.deadline)!==v.deadline)return true
   if(v.stage===1||v.stage===3){
@@ -166,7 +170,7 @@ export async function scoutChanged({c,account,state},frame){
   if(Number(held)!==pets.length||Number(conditions.eligible)!==camp.eligible||
     Number(conditions.harvests)!==camp.harvests||Number(conditions.kinds)!==camp.kinds||
     conditions.farmId!==camp.farmId)return true
-  if(!camp.eligible||pets.length>=camp.slots)return false
+  if(!camp.eligible)return false
   const next=await scoutTerms(c,account,at,conditions)
   return Object.keys(next).some(k=>next[k]!==camp[k])
 }
@@ -175,8 +179,8 @@ export async function readRanch({c,a,account,at,state,rows}) {
   const garden = state.journey?.garden
   if (!state.playing || !garden) return {pens:[],pets:[],follower:null}
   const w = c.Wildlife
-  const [tick,occupied,visit,holdings] = await Promise.all([
-    c.Homestead.gameTick(at),w.occupiedPens(account,at),w.encounter(account,at),c.Habitat.holdings(account,at),
+  const [tick,occupied,visit,holdings,party,limit] = await Promise.all([
+    c.Homestead.gameTick(at),w.occupiedPens(account,at),w.encounter(account,at),c.Habitat.holdings(account,at),c.Habitat.equipped(account,at),c.Habitat.equipLimit(at),
   ])
   const waters=await Promise.all(slots.map(i=>i<garden.unlockedPens?c.Workshop.trough(account,i,at):[0n,0n]))
   const ids = breeds.map((_,i)=>5000+i)
@@ -199,18 +203,20 @@ export async function readRanch({c,a,account,at,state,rows}) {
   }
   check(BigInt(pens.filter(p=>p.count).length) === occupied,'The ranch changed. Refresh the farm.')
   const pets = await Promise.all(holdings.map(async held => {
-    const info = await w.pets(held.id,at), species = Number(info.species)
+    const [info,identity]=await Promise.all([w.pets(held.id,at),c.Habitat.individual(held.id,at)])
+    const species=Number(info.species),slot=party.findIndex(x=>x.id===held.id)
+    const traits=individual(identity.appearance,identity.factor)
     const asset = display(rows,'Wildlife',species)
     return {id:held.id,species,generation:Number(held.generation),design:Number(held.design),
-      bonus:info.bonus,name:asset?.name || 'Pet #'+held.id,image:asset?.image}
+      active:slot>=0,slot,traits,serial:identity.serial,tamer:identity.caught?info.tamer:null,born:info.born,bonus:info.bonus,name:asset?.name || 'Pet #'+held.id,image:asset?.image}
   }))
   const key = companionKey(a,account)
   const v = await readVisit(c,a,account,at,visit,rows)
   const camp = {level:Number(conditions.level),kinds:Number(conditions.kinds),farmId:conditions.farmId,
-    region:Number(conditions.region)-1,slots:petSlots(c),mask:0,
+    region:Number(conditions.region)-1,slots:Number(limit),mask:0,
     harvests:Number(conditions.harvests),eligible:Number(conditions.eligible),visit:v}
   Object.assign(camp,await crossingTerms(c,account,camp.region,at))
-  if(v.stage===0&&camp.eligible&&pets.length<camp.slots){
+  if(v.stage===0&&camp.eligible){
     Object.assign(camp,await scoutTerms(c,account,at,conditions))
     const ids=Array.from({length:5},(_,i)=>i).filter(i=>camp.mask&(1<<i)).map(i=>camp.region*5+i+1)
     camp.visitors=await Promise.all(ids.map(async id=>{
@@ -358,6 +364,16 @@ export async function planCamp(ctx,kind) {
     Number(latest.stage) === v.stage && latest.request === v.request && Number(latest.species) === v.species &&
     Number(latest.deadline) === v.deadline && Number(latest.attempts) === v.attempts,
     'The encounter changed. Refresh the camp.')
+  if (typeof kind==='object' && kind?.pet) {
+    const pet=kind.pet,enable=!pet.active
+    const [owner,team,limit]=await Promise.all([w.ownerOf(pet.id),c.Habitat.equipped(account),c.Habitat.equipLimit()])
+    check(same(owner,account)&&team.some(x=>x.id===pet.id)===pet.active&&Number(limit)===state.ranch.camp.slots,
+      'Your party changed. Refresh Camp.')
+    check(!enable||team.length<Number(limit),'Unequip another pet first.')
+    return {title:(enable?'Equip ':'Unequip ')+pet.name+' #'+pet.id,
+      summary:'Growth +'+perCent(pet.bonus)+' · '+(team.length+(enable?1:-1))+' / '+limit+' equipped. Ownership stays with you.',
+      steps:[{target:'Habitat',method:'setEquipped',args:[pet.id,enable]}],validate:()=>planCamp(ctx,kind)}
+  }
   if (kind === 'repair') {
     const camp=state.ranch.camp
     const changed='The route or repair terms changed. Refresh your farm.'
@@ -385,16 +401,16 @@ export async function planCamp(ctx,kind) {
     const camp = state.ranch.camp
     const changed='Scouting conditions changed. Refresh the camp.'
     check(camp.repaired&&scoutReady(camp,state.ranch.pets.length,tick),changed)
-    const [conditions,held,playing,repaired]=await Promise.all([
-      w.conditions(account),c.Habitat.holdings(account),c.Homestead.canPlay(account),
+    const [conditions,playing,repaired]=await Promise.all([
+      w.conditions(account),c.Homestead.canPlay(account),
       c.Habitat.repaired(account,camp.region+1)
     ])
-    check(playing&&repaired&&Number(conditions.region)===camp.region+1&&held.length<camp.slots&&camp.farmId===conditions.farmId&&
+    check(playing&&repaired&&Number(conditions.region)===camp.region+1&&camp.farmId===conditions.farmId&&
       Number(conditions.eligible)===camp.eligible,changed)
     const next=await scoutTerms(c,account,{},conditions)
     check(Object.keys(next).every(k=>next[k]===camp[k]),changed)
     return {title:'Scout · '+realms[camp.region],summary:perCent(camp.chance)+
-      ' chance of a visit. One pet slot is reserved until you finish. Keep this farm equipped. Gas applies even if no pet appears.',
+      ' chance of a visit. Full equipment slots do not block captures. Keep this farm equipped. Gas applies even if no pet appears.',
       steps:[step('scout')],validate:()=>planCamp(ctx,'scout')}
   }
   if (kind === 'claim') {
@@ -411,7 +427,7 @@ export async function planCamp(ctx,kind) {
   check(v.stage === 2)
   if (kind === 'expire') {
     check(tick >= latest.deadline)
-    return {title:'End visit',summary:'Release the reserved pet slot after the visit.',steps:[step('expire',account)]}
+    return {title:'End visit',summary:'Close this expired visit to scout again.',steps:[step('expire',account)]}
   }
   check(kind === 'tame' && tick < latest.deadline && Number(latest.attempts)<v.limit,'The feeding window has closed.')
   const [meal,chance]=await c.Habitat.visitMeal(account)
@@ -529,8 +545,7 @@ export function renderRanch(host,ctx) {
         note(book,'Route restored. Follow the trail to Scout.')
         if(ctx.walkTrail)button(book,'Follow trail',()=>ctx.walkTrail())
       }
-      if (pets.length >= camp.slots) note(book,'All '+camp.slots+' pet slots are taken. Free a slot before scouting.')
-      else if (!camp.eligible) note(book,'No visitors meet the farm conditions right now. See Collection for crop and time requirements.')
+      if (!camp.eligible) note(book,'No visitors meet the farm conditions right now. See Collection for crop and time requirements.')
       else if (camp.pause||!Number(camp.chance)) note(book,'Scouting is unavailable right now.')
       else if (camp.until > now) countdown(camp.until,left=>'Scout again in '+left+'.')
       else {
@@ -561,7 +576,7 @@ export function renderRanch(host,ctx) {
       else note(book,v.stage === 1 ? 'Scouting in progress. Check back for a visitor.' : 'Meal sent. Waiting for a taming result.')
     } else if (v.stage === 2) {
       if (now >= v.deadline) {
-        note(book,'The visitor has left. Release the reserved pet slot.')
+        note(book,'The visitor has left. End this visit to scout again.')
         button(book,'End visit',go('expire'))
       } else {
         countdown(v.deadline,left=>left+' left · '+(v.limit-v.attempts)+' attempts left · '+perCent(v.chance)+' chance per meal')
@@ -575,14 +590,21 @@ export function renderRanch(host,ctx) {
       button(book,'Claim pet',go('claim'))
     }
     button(book,'Refresh',update,false,false)
-    element(host,'h3','Companions · '+pets.length+' / '+camp.slots)
-    if (pets.length) note(host,'All owned pets contribute their bonuses. Your choice of walking companion is saved on this device.')
+    const count=pets.filter(p=>p.active).length
+    element(host,'h3',pets.length+' owned · '+count+' / '+camp.slots+' equipped')
+    if (pets.length) note(host,'Only equipped pets grant bonuses. You can still tame more when full. Your choice of walking companion is saved on this device.')
     const list = element(host,'div',null,'grid')
     for (const pet of pets) {
       const card = element(list,'article',null,'tile')
       portrait(card,pet.image,pet.name)
       element(card,'strong',pet.name+' #'+pet.id)
-      note(card,'Growth +'+perCent(pet.bonus))
+      const img=card.querySelector?.('img')
+      if(img)img.style.filter=pet.traits.filter
+      note(card,'Species serial #'+pet.serial+' · '+pet.traits.text)
+      note(card,'Born at tick '+pet.born+(pet.tamer?' · Tamer '+pet.tamer.slice(0,6)+'…'+pet.tamer.slice(-4):' · Issued'))
+      note(card,'Growth +'+perCent(pet.bonus)+(pet.active?' · Slot '+(pet.slot+1):' · In collection'))
+      button(card,pet.active?'Unequip':'Equip',go({pet}),!pet.active&&count>=camp.slots,!pet.active)
+      if(!pet.active)continue
       let selected = false
       try { selected = localStorage.getItem(r.key) === String(pet.id) } catch {}
       button(card,selected?'Stay at camp':'Follow me',()=>act(async()=>{

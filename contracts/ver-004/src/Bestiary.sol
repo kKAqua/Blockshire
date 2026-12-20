@@ -5,7 +5,7 @@ pragma solidity 0.8.30;
 library Bestiary {
     error UnknownSpecies();
 
-    // Ownership auto-equips. A live visit reserves one slot until it settles.
+    // Safety ceiling for equipment only. Neither visits nor inventory consume slots.
     uint8 internal constant SLOTS = 5;
     uint256 internal constant GROWTH_CAP = 7500; // before house and character amplification
 

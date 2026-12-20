@@ -32,14 +32,14 @@ test('only the current renderer can request a view and practice starts with no p
   one.record(0,one.cost())
   assert.equal(one.paid(0),100);assert.equal(one.paid(1),0);assert.equal(practiceRoutes().paid(0),0)
 })
-test('show ready only when an active, unreserved slot and an eligible visitor coincide',()=>{
+test('a full party does not prevent scouting',()=>{
   const camp={repaired:true,slots:5,visit:{stage:0},eligible:1,mask:8,chance:2000n,pause:false,until:300}
   assert.equal(trailNotice({...camp,repaired:false,region:1},4,300n),'Find the skiff')
   assert.equal(trailNotice({...camp,repaired:false,region:2},4,300n),'Repair the bridge')
   assert.equal(trailNotice(camp,4,300n),'Scout ready')
-  assert.equal(trailNotice(camp,5,300n),'Follow trail')
+  assert.equal(trailNotice(camp,5,300n),'Scout ready')
   assert.equal(trailNotice(camp,4,299n),'Follow trail')
-  for(const delta of [{eligible:0},{mask:0},{pause:true},{chance:0n},{slots:3}])
+  for(const delta of [{eligible:0},{mask:0},{pause:true},{chance:0n}])
     assert.equal(trailNotice({...camp,...delta},4,300n),'Follow trail')
   const hint=visit=>trailNotice({...camp,visit},4,300n)
   assert.equal(hint({stage:1}),'Scouting…')

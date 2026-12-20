@@ -342,6 +342,6 @@ contract SpawnRulesTest is FarmScenario {
         assert(_contains(changed, "777777") && !_contains(habitat.petAttributes(2), "777777"));
         assert(keccak256(bytes(changed)) != keccak256(bytes(traits)));
         assert(keccak256(bytes(wild.tokenURI(token))) != keccak256(bytes(original)));
-        assert(wild.ownerOf(token) == ALICE && wild.slotsUsed(ALICE) == 1);
+        assert(wild.ownerOf(token) == ALICE && wild.slotsUsed(ALICE) == 0);
     }
 }

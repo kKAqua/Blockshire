@@ -441,7 +441,7 @@ test(
       ['cropCare-0',[2000,4500,8000,5]], ['animalCare-1',[15000,27500,500000,1500000,60]], ['feederPrice',[150]],
       ['disposalRule',[1000,1,20]], ['wellRecovery',[12000]], ['troughRule',[1100000,10]],
       ['actionWear-7006',[3]], ['expansion-false-1',[650,7]], ['expansion-true-0',[400,1]],
-      ['starterGrant',[1400]], ['scoutCooldown',[510]], ['repairPrice',[125]], ['encounterRate',[2500]], ['weights-1-1',[25,15,0]],
+      ['starterGrant',[1400]], ['scoutCooldown',[510]], ['equipLimit',[4]], ['repairPrice',[125]], ['encounterRate',[2500]], ['weights-1-1',[25,15,0]],
       ['productionRates-2',[8000,200]], ['speed',[7]], ['FEE_BPS',[100]], ['questScale',[9000]], ['questTerms-4000',[8,30]],
     ]
     const preview=structuredClone(s)
@@ -750,6 +750,7 @@ const balancesAbi = {
     'event SpawnRuleChanged(uint8 indexed species,uint64 indexed revision,(uint32,uint8,uint16,uint16,uint8,uint8,uint8,uint16,uint8,bool) rule)',
     'function scoutCooldown() view returns (uint16)','function setScoutCooldown(uint16,uint64)',
     'event ScoutCooldownChanged(uint64 indexed revision,uint16 ticks)',
+    'function equipLimit() view returns (uint8)','function setEquipLimit(uint8,uint64)','event EquipLimitChanged(uint64,uint8)',
     'function repairPrice() view returns (uint256)','function setRepairPrice(uint256,uint64)',
     'event RepairPriceChanged(uint64 indexed revision,uint256 price)',
     'function petRule(uint8) view returns ((uint8,uint8,uint8,uint8),uint16,uint16,uint256)',

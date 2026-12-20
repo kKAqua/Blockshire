@@ -14,7 +14,7 @@ interface IHeldPets {
         uint32 generation;
         uint64 design;
     }
-    function holdings(address player) external view returns (Held[] memory);
+    function equipped(address player) external view returns (Held[] memory);
 }
 
 /// @notice Conditional effects 9..15. Resolve from the same historical revision as the
@@ -78,7 +78,7 @@ contract TalentLogic is ItemBalance {
             _add(total, Traits.Category.Farm, g, farm, version);
         }
         if (address(home.wildlife()) != address(0) && address(home.attributes().talents()) != address(0)) {
-            IHeldPets.Held[] memory pets = IHeldPets(home.wildlife().habitat()).holdings(player);
+            IHeldPets.Held[] memory pets = IHeldPets(home.wildlife().habitat()).equipped(player);
             for (uint256 i; i < pets.length; ++i) {
                 _add(total, Traits.Category.Pet, pets[i].generation, pets[i].design, version);
             }

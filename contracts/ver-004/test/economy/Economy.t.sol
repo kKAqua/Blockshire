@@ -533,6 +533,7 @@ contract ManagedDesignsTest is EconomyFixture {
         _noCost(PET, 2, id, 10, 0, false);
         vm.startPrank(ALICE);
         uint256 pet = ctrl.mint(PET, 2, id, 1);
+        wild.habitat().setEquipped(pet, true);
         vm.stopPrank();
         assert(wild.boost(ALICE) == 820 && wild.ownerOf(pet) == ALICE && wild.traits(pet).generation == 2);
         assert(wild.generation() == 1);

@@ -1,7 +1,7 @@
-import { allFields, flatten, specialRow, tagNames } from '../scripts/talents.mjs'
-import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates, initialPetRule, recipesFor, initialDurability, initialMaterial } from './model.mjs?v=ops004'
+import { allFields, flatten, specialRow, tagNames } from '../scripts/talents.mjs?v=camp1'
+import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates, initialPetRule, recipesFor, initialDurability, initialMaterial } from './model.mjs?v=camp1'
 
-import { cleanupFee, tiers, worldDefaults, elapsedText } from './world.mjs?v=ops004'
+import { cleanupFee, tiers, worldDefaults, elapsedText } from './world.mjs?v=camp1'
 import { cropWater } from '../scripts/economy-data.mjs?v=v4rc4'
 
 export const labels = ['热带', '花卉', '寒带']
@@ -143,7 +143,7 @@ export function mechanics(s, r) {
         ...spawnFacts(s.spawnRules[id],crop),
         ['驯服材料', crop(rule.crop) + ' × ' + rule.units + extra],
         ['基础驯服率', pct(rule.chance) + ' · ' + rule.window + ' 个游戏刻内投喂'],
-        ['生效方式', '持有即装配，最多 5 只。跟随选择不影响加成'],
+        ['生效方式', '仅装配生效，最多 '+s.world.equipLimit[0]+' 只。跟随选择不影响加成'],
         ['官方回购价', price],
       )
     }

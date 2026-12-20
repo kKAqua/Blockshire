@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {PetMetadata} from "./PetMetadata.sol";
+
 import {TalentBook} from "./TalentBook.sol";
 import {Clones} from "@openzeppelin/contracts/proxy/Clones.sol";
 import {GenesisPlan} from "./GenesisPlan.sol";
@@ -345,7 +347,7 @@ contract FarmBalance is WeatherRules, FeedReserve {
 
 /// @notice Isolates the tuning bytecode from Homestead's creation code.
 /// Only the instance returned to a home's constructor is ever used by that home.
-contract BalanceFactory is FeedPlanner {
+contract BalanceFactory is FeedPlanner, PetMetadata {
     FarmBalance public immutable implementation = new FarmBalance();
     TestDollar public immutable mockUSDC = new TestDollar(true);
     TestDollar public immutable mockUSDT = new TestDollar(false);

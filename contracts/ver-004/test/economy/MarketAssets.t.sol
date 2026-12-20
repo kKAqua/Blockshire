@@ -141,7 +141,7 @@ contract MarketAssetsTest is MarketScenario {
         return pets.claimPet();
     }
 
-    function testPetGiftChecksActualRecipientIncludingPendingSlotAndGrowth() public {
+    function testPetGiftDuringPendingScoutDoesNotAutoEquip() public {
         _wheat(ALICE, 10);
         _wheat(BOB, 10);
         _sow(ALICE, 0, 0);
@@ -163,23 +163,21 @@ contract MarketAssetsTest is MarketScenario {
         vm.startPrank(BOB);
         uint256 pending = pets.scout();
         vm.stopPrank();
-        assert(pets.slotsUsed(BOB) == 5 && pets.balanceOf(BOB) == 4);
+        assert(pets.slotsUsed(BOB) == 0 && pets.balanceOf(BOB) == 4);
         _allow(CAROL, 100 ether);
         vm.startPrank(CAROL);
-        vm.expectRevert(Wildlife.NoSlot.selector);
-        market.buy(id, 1, 100 ether, BOB);
-        assert(pets.ownerOf(fifth) == ALICE && market.status(id) == Marketplace.Status.Open);
-        assert(seed.balanceOf(CAROL) == 1000 ether && seed.allowance(CAROL, address(market)) == 100 ether);
-        source.answer(address(pets), pending, 20);
-        vm.roll(vm.getBlockNumber() + 20);
         market.buy(id, 1, 100 ether, BOB);
         vm.stopPrank();
-        assert(pets.ownerOf(fifth) == BOB && pets.boost(ALICE) == 0 && pets.boost(BOB) == 1500);
-        assert(pets.slotsUsed(ALICE) == 0 && pets.slotsUsed(BOB) == 5);
+        assert(pets.ownerOf(fifth) == BOB && pets.boost(BOB) == 0 && pets.balanceOf(BOB) == 5);
+        source.answer(address(pets), pending, 20);
+        vm.roll(vm.getBlockNumber() + 20);
+        vm.startPrank(BOB);
+        pets.habitat().setEquipped(fifth, true);
+        vm.stopPrank();
         vm.roll(vm.getBlockNumber() + 20);
         (Homestead.Bed memory a,) = home.inspect(ALICE, 1);
         (Homestead.Bed memory b,) = home.inspect(BOB, 1);
-        assert(a.clock.progress == 406000 && b.clock.progress == 454000);
+        assert(a.clock.progress == 400000 && b.clock.progress == 406000);
     }
 
     function testRecycledPetDoesNotBreakOrderHistory() public {

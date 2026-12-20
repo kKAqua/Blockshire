@@ -103,7 +103,7 @@ contract MythicTest is FarmScenario {
         market.buy(id, 1, 500 ether, BOB);
         vm.stopPrank();
         assert(game.seed().balanceOf(ALICE) == 695 ether && game.seed().balanceOf(BOB) == 596.4 ether);
-        assert(wild.ownerOf(pet) == BOB && wild.slotsUsed(ALICE) == 0 && wild.slotsUsed(BOB) == 1);
+        assert(wild.ownerOf(pet) == BOB && wild.slotsUsed(ALICE) == 0 && wild.slotsUsed(BOB) == 0);
         assert(game.seed().balanceOf(address(game.treasury())) == 708.6 ether);
         assert(game.seed().balanceOf(address(market)) == 0 && market.orderCount() == 2);
         emit log_named_uint(
@@ -146,10 +146,14 @@ contract MythicTest is FarmScenario {
         home.unequip(AssetRegistry.Kind.Character);
         source.answer(address(wild), meal, 1149);
         uint256 pet = wild.claimPet();
+        wild.habitat().setEquipped(pet, true);
         assert(wild.boost(ALICE) == 2500);
         if (!trade) wild.transferFrom(ALICE, BOB, pet);
         vm.stopPrank();
         if (trade) _tradeDragon(pet);
+        vm.startPrank(BOB);
+        wild.habitat().setEquipped(pet, true);
+        vm.stopPrank();
         _sow(BOB, 0, 0);
         vm.roll(vm.getBlockNumber() + 100);
         (Homestead.Bed memory bed,) = home.inspect(BOB, 0);

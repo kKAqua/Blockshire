@@ -1,4 +1,4 @@
-import {presetFor,draft,rulesFor,saveCandidate,subscribeRules,validateRule,trialFor,scoutPlan,validWeather,phaseText,cropName} from '../pet-rules.mjs?v=pet6'
+import {presetFor,draft,rulesFor,saveCandidate,subscribeRules,validateRule,trialFor,scoutPlan,validWeather,phaseText,cropName} from '../pet-rules.mjs?v=camp1'
 
 const $=s=>document.getElementById(s),bs=window.BS,key=i=>'Wildlife/1/'+i
 const regions=['翠绿平原','阳光海岸','霜雪高地'],tiers=['普通','稀有','史诗','传说','神话']
@@ -117,7 +117,7 @@ function preview(){
     $('seconds').textContent=rule.window/5+' 秒'
     $('single').textContent=pct(plan.odds[(id-1)%5])
     $('capture').textContent=pct(1-(1-rule.chance/10000)**rule.maxFeeds)
-    $('assumption').textContent='10× 下结束冷却 '+cooldown/5+' 秒。按 Editor 最近一次试算，未计天赋。'+trial.count+' 次收获 · '+trial.kinds+' 种活作物 · '+phaseText(1<<trial.phase,true)+' · 当前可遇 '+plan.eligible+' 种。'+(trial.full?'试装已满，请先在 Editor 移除一只。':'')
+    $('assumption').textContent='10× 下结束冷却 '+cooldown/5+' 秒。按 Editor 最近一次试算，未计天赋。'+trial.count+' 次收获 · '+trial.kinds+' 种活作物 · '+phaseText(1<<trial.phase,true)+' · 当前可遇 '+plan.eligible+' 种。'
     $('warning').textContent=warning(region,rule)
     valid=true
   }catch(e){

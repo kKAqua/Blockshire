@@ -1,4 +1,4 @@
-import {categories, directory, renderRows} from './directory.mjs'
+import {categories, directory, renderRows} from './directory.mjs?v=camp1'
 // One descriptor drives the sandbox, the pinned chain reads and the signed operation.
 // All UI values here are integral. Expansion and starter amounts use wei in the ABI.
 export const automaticFeeding = 'Shared pen stock. One meal at hunger until collection or at critical health when idle. Earliest due first. Priority rotates when a tie exceeds stock.'
@@ -42,6 +42,8 @@ const resources = [
     [limits('时钟倍率 · 1 至 100',1,100,x=>x+'×')],[],{target:'RoundPolicy',revision:'speedRevision'}),
   spec('starterGrant','市场与奖励','新手奖励','新激活账号按新额度领取 SEED，已激活钱包不补发。',[1000],
     [limits('奖励 · 整 SEED',0,1000000)]),
+  spec('equipLimit','宠物与秘境','宠物装配上限','持有和捕捉不限数量。只计算 Camp 已装配宠物的天赋。下调后按装配顺序保留前几只，超额宠物留在收藏中。',[3],
+    [limits('每位玩家可装配 · 只',1,5)],[],{target:'Habitat',revision:'petRevision'}),
   spec('repairPrice','市场与奖励','秘境路线修复费','每个钱包在每种地区首次修复时支付一次。平原和雪地分别修复石桥，海边修复小船。已修复的路线无需补差价，之后侦察不再收取修复费。',[100],
     [limits('每条路线 · 整 SEED',1,9999)],[],{target:'Habitat',revision:'petRevision'}),
   spec('scoutCooldown','市场与奖励','侦察结果冷却','每 300 刻为一个固定侦察周期，每周期最多一次。此处调整结果后的冷却时长，按发起侦察时的值锁定。下一次侦察须同时满足周期和冷却要求。',[300],
@@ -283,7 +285,7 @@ export function worldFor(scope,r) {
   const i=Number(r.id)%1000
   let items=[]
   if(r.c===2) items=resources.filter(x=>x.getter==='weights'&&x.params[0]===Number(r.climate))
-  if(r.c===3) items=[byId.get('encounterRate'),byId.get('scoutCooldown'),byId.get('repairPrice')]
+  if(r.c===3) items=[byId.get('equipLimit'),byId.get('encounterRate'),byId.get('scoutCooldown'),byId.get('repairPrice')]
   if([4,5].includes(r.c)) items=[byId.get('cropCare-'+i),byId.get('productionRates-6')]
   if([6,7].includes(r.c)) items=[byId.get('animalCare-'+i),byId.get('feederPrice'),byId.get('troughRule'),byId.get('disposalRule')]
   if(r.c>=11 && r.c<=15) {

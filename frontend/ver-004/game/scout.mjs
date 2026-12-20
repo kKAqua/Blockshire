@@ -40,7 +40,7 @@ export function connectTrail({win=window,frame,active,region,fixed,interact}){
 }
 
 export function scoutReady(camp,held,tick){
-  return !!camp&&camp.visit.stage===0&&held<camp.slots&&camp.eligible>0&&camp.mask>0&&
+  return !!camp&&camp.visit.stage===0&&camp.eligible>0&&camp.mask>0&&
     !camp.pause&&Number(camp.chance)>0&&Number(tick)>=camp.until
 }
 export function trailNotice(camp,held,tick){

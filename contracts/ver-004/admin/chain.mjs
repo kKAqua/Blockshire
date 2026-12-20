@@ -1,7 +1,7 @@
 // No arbitrary contract calls or keys. A verified manifest and the app's own ABI
 // identify allowed destinations. The target contracts always enforce permissions.
 import { BrowserProvider, Contract, ZeroAddress, formatUnits, AbiCoder, keccak256, getAddress } from 'ethers'
-import { verifyLive, network, check } from '../scripts/deploy-core.mjs?v=v4rc4-trails'
+import { verifyLive, network, check } from '../scripts/deploy-core.mjs?v=camp1'
 import {
   initial,
   itemEffects, waterTools, materialIds,
@@ -17,10 +17,10 @@ import {
   ll,
   readable,
   addr,
-} from './model.mjs?v=ops004'
-import { allFields, effectIds } from '../scripts/talents.mjs'
+} from './model.mjs?v=camp1'
+import { allFields, effectIds } from '../scripts/talents.mjs?v=camp1'
 
-import { readWorld, worldMethods, revisionFor } from './world.mjs?v=ops004'
+import { readWorld, worldMethods, revisionFor } from './world.mjs?v=camp1'
 import { decodeSpawnRule } from './spawn.mjs?v=pet5'
 const allowed = {
   AttributeRegistry: [
@@ -31,7 +31,7 @@ const allowed = {
     'registerItem',
   ],
   Homestead: ['registerPropertyWithBonuses'],
-  Habitat: ['setPetRule','setSpawnRule','setScoutCooldown','setRepairPrice'],
+  Habitat: ['setPetRule','setSpawnRule','setScoutCooldown','setEquipLimit','setRepairPrice'],
   FarmBalance: ['setCropRule', 'setBreedRule',...worldMethods],
   TalentLogic: ['setEffectBps', 'setFill', 'setDurability', 'setMaterialCost'],
   TalentBook: ['editRaceChecked', 'editDesignChecked'],
@@ -145,7 +145,7 @@ export function indexEvents(s, logs, contracts, addresses) {
       cash ||
       contract === 'RoundPolicy' ||
       (contract === 'Marketplace' && name==='FeeChanged') ||
-      (contract === 'Habitat' && ['PetRuleChanged','SpawnRuleChanged','ScoutCooldownChanged','RepairPriceChanged'].includes(name)) ||
+      (contract === 'Habitat' && ['PetRuleChanged','SpawnRuleChanged','ScoutCooldownChanged','EquipLimitChanged','RepairPriceChanged'].includes(name)) ||
       contract === 'FarmBalance' ||
       (contract === 'TalentLogic' && ['EffectSet','FillSet','DurabilitySet','MaterialSet'].includes(name)) ||
       (contract === 'NpcBoard' && ['NpcChanged', 'NpcRemoved', 'BudgetsChanged', 'QuestScaleChanged', 'QuestTermsChanged'].includes(name)) ||

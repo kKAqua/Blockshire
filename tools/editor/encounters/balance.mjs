@@ -1,7 +1,7 @@
 // Current rules and practice state are shared by Dashboard, Editor and Collections.
-import {harvests,weights,ingredients,secondary,scoutPlan,draft,rulesFor,phaseText,maskText,cropName} from '../../toolbox/pet-rules.mjs?v=pet6'
+import {harvests,weights,ingredients,secondary,scoutPlan,draft,rulesFor,phaseText,maskText,cropName} from '../../toolbox/pet-rules.mjs?v=camp1'
 export {harvests,weights,ingredients,secondary}
-export const slots=5, growthLimit=7500
+export const slots=3, growthLimit=7500
 const baseline=[10,50,200,500,2000], oldWeights=[60,25,10,4,1]
 const buyback=[4,6,7,9,8,25,11,5,9,18,42,26,8,20,37,34]
 export const bonus=(bs,keys,field)=>keys.flatMap(k=>bs.talent(k).list)

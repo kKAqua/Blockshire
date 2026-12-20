@@ -91,6 +91,7 @@ contract TalentTest is WorkshopFixture {
         _noCost(PET, 2, d, 10, 0, false);
         vm.startPrank(ALICE);
         uint256 id = ctrl.mint(PET, 2, d, 1);
+        wild.habitat().setEquipped(id, true);
         vm.stopPrank();
         book.setTalent(PET, 2, d, GROW, 900);
         assert(wild.boost(ALICE) == 900 && wild.traits(id).bonuses.growth == 900);
@@ -99,7 +100,11 @@ contract TalentTest is WorkshopFixture {
         vm.startPrank(ALICE);
         wild.transferFrom(ALICE, BOB, id);
         vm.stopPrank();
-        assert(wild.boost(ALICE) == 0 && wild.boost(BOB) == 900);
+        assert(wild.boost(ALICE) == 0 && wild.boost(BOB) == 0);
+        vm.startPrank(BOB);
+        wild.habitat().setEquipped(id, true);
+        vm.stopPrank();
+        assert(wild.boost(BOB) == 900);
         book.clearTalent(PET, 2, d, GROW);
         assert(wild.boost(BOB) == 820);
     }

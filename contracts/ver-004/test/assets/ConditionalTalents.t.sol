@@ -259,9 +259,15 @@ contract ConditionalTalentsTest is WorkshopFixture {
         vm.startPrank(ALICE);
         uint256 token = ctrl.mint(PET, 2, d, 1);
         assert(wild.traits(token).special[1] == 800);
+        assert(home.talentLogic().activeAt(ALICE, NOW)[1] == 0);
+        wild.habitat().setEquipped(token, true);
         assert(home.talentLogic().activeAt(ALICE, NOW)[1] == 800);
         wild.transferFrom(ALICE, BOB, token);
         assert(home.talentLogic().activeAt(ALICE, NOW)[1] == 0);
+        assert(home.talentLogic().activeAt(BOB, NOW)[1] == 0);
+        vm.stopPrank();
+        vm.startPrank(BOB);
+        wild.habitat().setEquipped(token, true);
         assert(home.talentLogic().activeAt(BOB, NOW)[1] == 800);
         vm.stopPrank();
     }

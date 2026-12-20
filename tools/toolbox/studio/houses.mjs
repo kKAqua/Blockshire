@@ -661,7 +661,7 @@ addEventListener('beforeunload',e=>{
   if(dirty||busy){e.preventDefault();e.returnValue=''}
 })
 if(pet){
-  const {petStage}=await import('./pet-stage.mjs?v=pets2')
+  const {petStage}=await import('./pet-stage.mjs?v=camp1')
   stage=petStage({designs,get:k=>bs.get(k),library:()=>showLibrary(key),
     choose:async k=>{if(!busy&&(!dirty||await save()))choose(k)},
     editColor:hex=>{checkpoint();d.composition.background=hex;change();palette();draw()}

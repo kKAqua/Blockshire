@@ -63,7 +63,7 @@ export function subscribeRules(callback){
   const changed=event=>{
     const key=event.type===updates?event.detail:event.key
     if(key===null||key===KEY)callback('rules')
-    else if(key===PARTY)callback('party')
+    else if(key===PARTY||key===TRIAL+'limit')callback('party')
     else if(key?.startsWith(TRIAL))callback('trial',Number(key.slice(TRIAL.length)))
   }
   const events=['storage',updates]
@@ -134,14 +134,36 @@ export function ruleTraits(id,bs,language='en'){
 }
 
 const PARTY=TRIAL+'party'
+export function equipLimit(){
+  return clamp(read(TRIAL+'limit'),5,3)||3
+}
+export function resizeParty(n){
+  if(!Number.isInteger(n)||n<1||n>5)throw Error('Invalid equipment limit')
+  const old=practiceParty()
+  const keep=old.ids.filter(Boolean).slice(0,n)
+  const slot=keep.indexOf(old.ids[old.slot])
+  const members=keep.map(k=>old.collection[k-1].species)
+  if(!saveParty(members,slot,old.collection,keep))throw Error('无法保存试装队伍')
+  globalThis.localStorage.setItem(TRIAL+'limit',String(n))
+  signal(PARTY)
+}
 export function practiceParty(){
   const row=read(PARTY)
-  const members=Array.from({length:5},(_,i)=>clamp(row?.members?.[i],15))
+  const collection=Array.isArray(row?.collection)?row.collection.filter(x=>x&&clamp(x.species,15)&&Number.isSafeInteger(x.seed)&&[100,105,110].includes(x.factor)):[]
+  const ids=[],members=[]
+  for(let i=0;i<5;i++){
+    const species=clamp(row?.members?.[i],15)
+    let id=clamp(row?.ids?.[i],collection.length)
+    if(species&&!row?.ids)id=collection.push({species,seed:6553600,factor:100})
+    if(i>=equipLimit())continue
+    if(!species||collection[id-1]?.species!==species||ids.includes(id))id=0
+    ids.push(id);members.push(id?species:0)
+  }
   const slot=clamp(row?.slot,4,-1)
-  return {members,slot:members[slot]?slot:-1}
+  return {members,slot:members[slot]?slot:-1,collection,ids}
 }
-export function saveParty(members,slot){
-  try{globalThis.localStorage.setItem(PARTY,JSON.stringify({members,slot}))}catch{return false}
+export function saveParty(members,slot,collection,ids){
+  try{globalThis.localStorage.setItem(PARTY,JSON.stringify({members,slot,collection,ids}))}catch{return false}
   signal(PARTY)
   return true
 }
@@ -153,7 +175,7 @@ function sanitize(region,v){
     weather,clear:weather===0&&v?.clear===true,mature:!!(matureMask&(1<<localCrop[region])),matureMask}
 }
 export function trialFor(region){
-  return {...sanitize(region,read(TRIAL+region)),full:practiceParty().members.every(Boolean)}
+  return {...sanitize(region,read(TRIAL+region))}
 }
 export function saveTrial(region,values){
   try{globalThis.localStorage.setItem(TRIAL+region,JSON.stringify(sanitize(region,values)))}catch{return false}
@@ -167,10 +189,9 @@ export function validWeather(region,season,weather){
 // Check each species independently. A blocked common visitor never suppresses the rarer ones.
 export function scoutPlan(region,input,rate,record=draft()){
   if(!Number.isInteger(region)||region<0||region>2)throw RangeError('Unknown region')
-  const {count,kinds,phase,mature,season=0,weather=0,clear=false,full=false}=input
+  const {count,kinds,phase,mature,season=0,weather=0,clear=false}=input
   const matureMask=input.matureMask??(mature?1<<localCrop[region]:0)
-  const blocked=full?'All five slots are occupied':
-    !validWeather(region,season,weather)?'This weather cannot occur here in this season':
+  const blocked=!validWeather(region,season,weather)?'This weather cannot occur here in this season':
     (matureMask.toString(2).match(/1/g)||[]).length>kinds?'More mature crops than live types':
     (rate??record.rate)===0?'The base encounter rate is zero':''
   const problems=[]

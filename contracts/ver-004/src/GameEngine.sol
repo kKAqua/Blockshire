@@ -13,7 +13,7 @@ import {AssetRegistry} from "./AssetRegistry.sol";
 
 /// @notice Extension interface for separate gameplay features. No callback into core settlement.
 interface IPetBoost {
-    function petAttributes(uint8 species) external view returns (string memory);
+    function tokenAttributes(uint256 id) external view returns (string memory);
     function boostAt(address player, uint64 version) external view returns (uint256);
 }
 
@@ -21,7 +21,7 @@ interface IGameplayModule {
     function evaluate(address game, address player, bytes calldata context) external view returns (uint256);
 }
 
-/// @notice Immutable settlement rules over the player's actual equipment and held pets.
+/// @notice Immutable settlement rules over the player's actual equipment and equipped pets.
 contract GameEngine is IGameEngine {
     using Strings for uint256;
     AttributeRegistry public immutable attributes;
@@ -136,7 +136,7 @@ contract GameEngine is IGameEngine {
             attrs = string.concat(attrs, ",", _attribute("Race", _home().raceName(uint8(t.variant))));
         }
         if (t.category == Traits.Category.Pet) {
-            attrs = string.concat(attrs, IPetBoost(_home().wildlife().habitat()).petAttributes(uint8(t.variant)));
+            attrs = string.concat(attrs, IPetBoost(_home().wildlife().habitat()).tokenAttributes(id));
         }
         if (t.climate != 0) {
             string[4] memory climates = ["None", "Plains", "Coast", "Highlands"];

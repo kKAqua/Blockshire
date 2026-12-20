@@ -1,4 +1,4 @@
-import {presetFor,scoutPlan,validateRule,ruleTraits,draft,saveCandidate,rulesFor,trialFor,saveTrial,saveParty} from '../../toolbox/pet-rules.mjs'
+import {presetFor,scoutPlan,validateRule,ruleTraits,draft,saveCandidate,rulesFor,trialFor,saveTrial,saveParty,practiceParty,resizeParty} from '../../toolbox/pet-rules.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {encounterPlan,profile,harvests,growth,slots,sample} from './balance.mjs'
@@ -40,7 +40,7 @@ test('all pools conserve total rate and never draw locked tiers',()=>{
   assert.equal(encounterPlan(0,max).odds[4],.006)
   assert.equal(encounterPlan(0,max,2000,true).odds[4],.002)
 })
-test('15 profiles, cross-region meals, relative talents and five-slot growth cap',()=>{
+test('15 profiles, cross-region meals, relative talents and three-slot growth cap',()=>{
   for(let id=1;id<=15;id++){
     const t=(id-1)%5,p=profile(bs,id,0)
     assert.equal(p.ticks,[900,600,450,450,450][t])
@@ -50,8 +50,8 @@ test('15 profiles, cross-region meals, relative talents and five-slot growth cap
   }
   assert.equal(profile(bs,15,8).percent,12)
   assert.ok(Math.abs(profile(bs,5,0).three-.271)<1e-9)
-  assert.equal(slots,5)
-  assert.equal(growth(Array(slots).fill(300)),1500)
+  assert.equal(slots,3)
+  assert.equal(growth(Array(slots).fill(300)),900)
   assert.equal(growth(Array(slots).fill(2500)),7500)
 })
 test('a missing low tier cannot lock another species and only eligible weights count',()=>{
@@ -60,7 +60,7 @@ test('a missing low tier cannot lock another species and only eligible weights c
   assert.equal(p.eligible,4)
   assert.equal(p.odds[0],0)
   assert.ok(Math.abs(p.odds[4]-.2*31/(25+12+6+31))<1e-10)
-  assert.equal(scoutPlan(0,{...max,full:true},2000,config).eligible,0)
+  assert.equal(scoutPlan(0,{...max,full:true},2000,config).eligible,4)
   assert.equal(scoutPlan(0,max,0,config).eligible,0)
 })
 test('time, season, local crop, weather and clear hours can be changed independently',()=>{
@@ -94,5 +94,12 @@ test('saving and resetting a Dashboard draft reaches the album and scout calcula
   saveTrial(0,{count:10,kinds:1,phase:5})
   assert.equal(scoutPlan(0,trialFor(0)).eligible,1)
   saveParty([1,2,3,4,5],1)
-  assert.equal(scoutPlan(0,trialFor(0)).eligible,0)
+  assert.equal(scoutPlan(0,trialFor(0)).eligible,1)
+  assert.equal(practiceParty().collection.length,5)
+  assert.deepEqual(practiceParty().members,[1,2,3])
+  resizeParty(1)
+  resizeParty(5)
+  assert.deepEqual(practiceParty().members,[1,0,0,0,0])
+  assert.equal(practiceParty().collection.length,5)
+  assert.throws(()=>resizeParty(6))
 })
