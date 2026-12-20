@@ -27,7 +27,7 @@ globalThis.forgeEmbers=function(c,t,reduced,sheet){
   gull(898,515,1,[950,2300,2420,2520,2685,2825,2945,3625])
   const pack=t*1000%3265
   const tail=pack<1550?0:pack<1795?1:pack<3045?0:2
-  c.translate(-92,-70)
+  c.translate(-92,-2)
   shade(1835,1418,39,9);shade(1886,1390,33,8)
   c.drawImage(sheet,337+128*tail,268,128,120,1782,1305,174,148)
   c.restore()
@@ -76,7 +76,7 @@ globalThis.drawMerchants=function(c,t,reduced,local,sheet,restore){
     // The sheaves, open ledger and stump sit in front of the hosts.
     c.save()
     c.beginPath()
-    const [dx,dy]=[[166,-86],[-65,-2],[-92,-70]][row]
+    const [dx,dy]=[[166,-86],[-145,-2],[-92,-2]][row]
     for(const [u,v] of vendorEdges[row])c.lineTo(u+dx,v+dy)
     c.lineTo(x+46,y+12);c.lineTo(x-46,y+12)
     c.closePath();c.clip()

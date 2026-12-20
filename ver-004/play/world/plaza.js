@@ -1,4 +1,13 @@
 // Runs in the opaque scene frame. No storage, network or wallet access.
+// Project saved Editor coordinates once for both layers and spawn points.
+// Coordinates beyond the old 1672 × 941 atlas are already world positions.
+globalThis.plazaPosition=function(x,y){
+  if(x>1672||y>941)return [x,y]
+  if(x>=895&&x<=1296&&y>=400&&y<=643)return [x+610,y+301]
+  if(x>760&&x<=1055&&y<400)return [x+500,y]
+  if(x<=760)return y<605?[x+110,y+18]:[x+166,y+298]
+  return y>575?[x+548,y+382]:[x+578,y+12]
+}
 globalThis.createSquare=function({scene,BS,people,reduced}){
   document.body.classList?.add('in-plaza')
   const pool=makeWishingPool(),bin=makePlazaBin(),peers=new Map(),bubbles=new Map()
@@ -53,19 +62,18 @@ globalThis.createSquare=function({scene,BS,people,reduced}){
       if(entry==='forge')return [1683,661]
       if(entry==='counter')return [1868,679]
       if(entry==='benches')return [1045,420]
-      if(entry==='trade')return [1745,976]
+      if(entry==='trade')return [1665,976]
       if(entry==='west')return [260,606]
       if(entry==='news')return [496,712]
       if(entry==='stalls')return [525,1184]
-      if(entry==='camp')return [1592,1224]
+      if(entry==='camp')return [1592,1292]
       if(entry==='north')return [1352,359]
       if(entry==='east')return [2040,615]
+      if(entry==='bridge')return [2260,694]
+      if(entry==='fishery')return [2580,765]
       if(entry==='south')return [1100,1380]
       if(spawn&&Number.isFinite(spawn.x)&&Number.isFinite(spawn.y)&&Math.hypot(spawn.x-756,spawn.y-668)>140){
-        if(spawn.x>=895&&spawn.x<=1296&&spawn.y>=400&&spawn.y<=643)return [spawn.x+690,spawn.y+301]
-        if(spawn.x>760&&spawn.x<=1055&&spawn.y<400)return [spawn.x+500,spawn.y]
-        if(spawn.x<=760)return spawn.y<605?[spawn.x+110,spawn.y+18]:[spawn.x+166,spawn.y+298]
-        return spawn.y>575?[spawn.x+548,spawn.y+314]:[spawn.x+578,spawn.y+12]
+        return plazaPosition(spawn.x,spawn.y)
       }
       // Leave the front of the plinth clear and avoid identical join positions.
       return [1156+Math.round((Math.random()-.5)*252),861+Math.round(Math.random()*28)]
@@ -83,7 +91,7 @@ globalThis.createSquare=function({scene,BS,people,reduced}){
       if(id==='wish'||id==='discard')send({cmd:id})
       else send({cmd:'inspect',id:id.slice(7)})
     },
-    draw(c,t,player,scale,view,cast,showHero,hover,night,fringe){
+    draw(c,t,player,scale,view,cast,showHero,hover,night,fringe,bridgeFront){
       const now=performance.now()
       if(now-last>=80){
         last=now
@@ -125,6 +133,10 @@ globalThis.createSquare=function({scene,BS,people,reduced}){
           }
         }else c.drawImage(fringe,-190,435)
         c.restore()
+      }
+      // The south parapet occludes both the local party and visitors.
+      if(bridgeFront&&view.x<2010+bridgeFront.width&&view.x+view.w>2010){
+        c.drawImage(bridgeFront,2010,575)
       }
     },
     afterLight(c,view,t,night){
