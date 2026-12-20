@@ -6,13 +6,12 @@ import {Marketplace} from "./Marketplace.sol";
 import {Genesis} from "./Genesis.sol";
 import {RoundPolicy} from "./RoundPolicy.sol";
 import {NpcBoard} from "./NpcBoard.sol";
-import {TestDollar} from "./testnet/TestDollar.sol";
+import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 
-/// @notice Test-only deployment preset. The linked balance factory hosts the two faucets. No extra account receives any owner permissions.
+/// @notice The factory only forwards the round currency address. No token is issued on Base Sepolia.
 contract LaunchFactory is RoundFactory {
     constructor(address tuning) RoundFactory(tuning) {}
-    function mockUSDC() external view returns (TestDollar) { return balanceFactory.mockUSDC(); }
-    function mockUSDT() external view returns (TestDollar) { return balanceFactory.mockUSDT(); }
+    function usdc() external view returns (IERC20Metadata) { return balanceFactory.usdc(); }
 }
 
 /// @notice One trading and policy endpoint. The board alone retains permission

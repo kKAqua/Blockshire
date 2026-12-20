@@ -112,8 +112,16 @@ export function checkReleaseInterface(tag,modules,profile='sepolia') {
   requireMethod('BalanceFactory','implementation','','address')
   requireMethod('FarmBalance','initialize','address,address')
   requireMethod('FarmBalance','onERC1155Received','address,address,uint256,uint256,bytes','bytes4','nonpayable')
-  requireMethod('BalanceFactory','mockUSDC','','address')
-  requireMethod('BalanceFactory','mockUSDT','','address')
+  requireMethod('BalanceFactory','usdc','','address')
+  requireMethod('RoundFactory','usdc','','address')
+  requireMethod('USDC','symbol','','string')
+  requireMethod('USDC','decimals','','uint8')
+  requireMethod('USDC','balanceOf','address','uint256')
+  requireMethod('USDC','allowance','address,address','uint256')
+  requireMethod('USDC','approve','address,uint256','bool','nonpayable')
+  check(!modules.MockUSDC && !modules.MockUSDT,'Unsupported admission currency')
+  if(profile==='sepolia')check(!(modules.USDC?.abi??modules.USDC).some(e=>['faucet','claimed','mint'].includes(e.name)),
+    'Public USDC must use the external token interface')
   requireMethod('RoundFactory','balanceFactory','','address')
   requireMethod('Marketplace','feeRevision','','uint64')
   requireMethod('Marketplace','setFee','uint256,uint64')
@@ -128,8 +136,14 @@ export function checkReleaseInterface(tag,modules,profile='sepolia') {
   requireMethod('RoundPolicy','maxLifespan','uint256','uint32')
   requireMethod('RoundPolicy','setMaxLifespan','uint256,uint32,uint64')
   requireMethod('RoundPolicy','lifespanRevision','','uint64')
+  // A livestock page needs both the serial index and the individual care
+  // tuple. Verify the complete reader and cancellation path before deployment.
+  requireMethod('RoundPolicy','liveCount','','uint256')
+  requireMethod('RoundPolicy','serialAt','address,uint8,uint8','uint256')
+  requireMethod('RoundPolicy','animalCareTraits','uint256','(uint32,uint32,uint32,uint32,uint16,uint8,uint8,uint32)')
   requireMethod('RoundPolicy','animalView','uint256','address,uint8,uint8,uint8,uint256,uint256,uint256,uint8,uint256,uint256')
   requireMethod('RoundPolicy','animalSale','uint256','uint256,uint64,uint16,uint256')
+  requireMethod('RoundPolicy','cancelAnimal','uint256')
   requireMethod('RoundPolicy','buyAnimal','uint256,uint256,uint8,uint256,uint256')
   requireMethod('RoundPolicy','listAnimal','uint256,uint256,uint64,uint256')
   requireMethod('RoundPolicy','disposeAnimal','uint256,uint256')
@@ -227,6 +241,12 @@ export function disposalQuote(cost,rule=[500n,2n,10n]) {
   const fee=BigInt(cost)*bps/10000n
   return (fee<minimum ? minimum : fee>maximum ? maximum : fee) * 10n ** 18n
 }
+export const circleUSDC='0x036CbD53842c5426634e7929541eC2318f3dCF7e'
+export async function checkCircleUSDC(provider) {
+  check(await provider.getCode(circleUSDC)!=='0x','Base Sepolia USDC has no code')
+  const token=new Contract(circleUSDC,['function decimals() view returns(uint8)','function symbol() view returns(string)'],provider)
+  check(await token.decimals()===6n && await token.symbol()==='USDC','Unexpected Base Sepolia USDC metadata')
+}
 export const chains = { local: 31337, sepolia: 84532 }
 export const wrapper = '0x7a1BaC17Ccc5b313516C5E16fb24f7659aA5ebed'
 // Each action has one independently verified effect. A compatible wallet may
@@ -235,7 +255,7 @@ export const atomicGroups = [
   ['prepareGenesis','finalizeGenesis'],
   ['linkHomestead','linkWildlife','bind'],
   ['bindEconomy','configureRound'],
-  ['fund','open MockUSDC','open MockUSDT']
+  ['fund','open USDC']
 ]
 export const publicActions = ['BalanceFactory','RoundFactory','RoundRandomness','Genesis', ...atomicGroups[0],
   'Homestead','Wildlife',...atomicGroups[1],'Marketplace','MintController',...atomicGroups[2],...atomicGroups[3]]
@@ -313,7 +333,7 @@ export const files = {
   RoundRandomness: 'RoundRandomness', Genesis: 'Genesis', Homestead: 'Homestead',
   Wildlife: 'Wildlife', Marketplace: 'Launch', Seed: 'GenesisAssets',
   GenesisCharacters: 'GenesisAssets', Houses: 'GenesisAssets', Farms: 'GenesisAssets',
-  Farm:'GenesisAssets', Items:'GenesisAssets', Treasury: 'Admission', MockUSDC: 'TestDollar', MockUSDT: 'TestDollar'
+  Farm:'GenesisAssets', Items:'GenesisAssets', Treasury: 'Admission', USDC:'IERC20Metadata'
 }
 export function check(ok, message) { if (!ok) throw Error(message) }
 
@@ -420,6 +440,8 @@ async function codeHashes(provider, addresses, legacy = false, prior = false, ta
     .filter(k=>addresses.BalanceFactory || k!=='BalanceFactory')
     .filter(k=>addresses.FarmBalance || k!=='FarmBalance')
     .filter(k=>addresses.TalentLogic || k!=='TalentLogic').filter(k=>addresses.GenesisPlan || !['GenesisPlan','TalentBook'].includes(k)).filter(k=>addresses.MintController || !(k in managedFiles)).filter(n => !prior || !['AttributeRegistry','GameEngine'].includes(n))
+  if (!addresses.USDC && tag!==releaseTag && addresses.MockUSDC && addresses.MockUSDT)
+    keys.splice(keys.indexOf('USDC'),1,'MockUSDC','MockUSDT')
   if (!addresses.Items) {
     for (const k of ['Items','Farm','Workshop']) if(keys.includes(k)) keys.splice(keys.indexOf(k),1)
     keys.push('FarmItems')
@@ -470,7 +492,8 @@ export async function verifyLive(provider, profile, m, abis) {
     if(dynamic) {
       const factory=contract('BalanceFactory')
       check(await contract('RoundFactory').balanceFactory()===a.BalanceFactory &&
-        await factory.mockUSDC()===a.MockUSDC && await factory.mockUSDT()===a.MockUSDT,'Wrong balance factory')
+        (a.USDC ? await factory.usdc()===a.USDC :
+          m.tag!==releaseTag && await factory.mockUSDC()===a.MockUSDC && await factory.mockUSDT()===a.MockUSDT),'Wrong balance factory')
     }
     check(await contract('RoundRandomness').roundFactory()===a.RoundFactory &&
       await contract('RoundFactory').workshopFactory()===a.WorkshopFactory,'Wrong round factory')
@@ -579,9 +602,9 @@ export async function verifyLive(provider, profile, m, abis) {
       check(await contract(name).supportsInterface(standard), 'Unexpected token standard for ' + name)
     }
   }
-  if(configured && abis.RoundFactory.some(e=>e.name==='mockUSDC')) {
+  if(configured && abis.RoundFactory.some(e=>e.name==='usdc'||e.name==='mockUSDC')) {
     const expected={}
-    await factoryAddresses(expected,contract('RoundFactory'))
+    await factoryAddresses(expected,contract('RoundFactory'),!a.USDC && m.tag!==releaseTag)
     await marketAddresses(expected,contract('Marketplace'))
     for (const [name,addr] of Object.entries(expected)) check(a[name]===addr,'Launch binding mismatch '+name)
   }
@@ -592,8 +615,19 @@ export async function verifyLive(provider, profile, m, abis) {
       check(await client[getter]() === a[key], name + '.' + getter + ' mismatch')
     }
   }
-  check(await contract('MockUSDC').symbol() === 'MockUSDC' &&
-    await contract('MockUSDT').symbol() === 'MockUSDT' && a.MockUSDC !== a.MockUSDT, 'Invalid faucets')
+  if (a.USDC) {
+    check(!a.MockUSDC && !a.MockUSDT && (profile==='local'||a.USDC===circleUSDC),'Wrong admission currency')
+    if(profile==='local')check(await contract('USDC').symbol()==='MockUSDC' && await contract('USDC').decimals()===6n,'Invalid local USDC')
+    else await checkCircleUSDC(provider)
+    const entry=contract('Genesis')
+    const [first,second]=await Promise.all([entry.paymentTokens(0),entry.paymentTokens(1)])
+    const opened=m.receipts?.some(r=>r.action==='open USDC')
+    check(first===(opened?a.USDC:ZeroAddress) && second===ZeroAddress,'Unexpected admission token slots')
+  } else {
+    // Read-only historical rounds retain the original role bindings.
+    check(m.tag!==releaseTag && await contract('MockUSDC').symbol() === 'MockUSDC' &&
+      await contract('MockUSDT').symbol() === 'MockUSDT' && a.MockUSDC !== a.MockUSDT, 'Invalid historical faucets')
+  }
   check(await contract('RoundRandomness').maxFee() === BigInt(m.maxFeeWei), 'Fee cap mismatch')
   return m
 }
@@ -648,8 +682,7 @@ export async function verifyEffect(action, receipt, m, clients) {
     case 'fund':
       event(relay,'Funded',[deployer,BigInt(m.budgetWei)])
       break
-    case 'open MockUSDC':
-    case 'open MockUSDT': {
+    case 'open USDC': {
       const token = a[action.slice(5)]
       event(game,'QuoteChanged',[token,1000000n,1n])
       const [price,version] = await game.quotes(token)
@@ -668,11 +701,13 @@ function confirmed(rec, mined) {
     gas:mined.gasUsed.toString(),sender:mined.from}
 }
 
-async function factoryAddresses(a,factory) {
+async function factoryAddresses(a,factory,historical=false) {
   if(a.BalanceFactory) check(await factory.balanceFactory()===a.BalanceFactory,'Wrong balance factory')
   a.WorkshopFactory=await factory.workshopFactory()
-  a.MockUSDC=await factory.mockUSDC()
-  a.MockUSDT=await factory.mockUSDT()
+  if(historical) {
+    a.MockUSDC=await factory.mockUSDC()
+    a.MockUSDT=await factory.mockUSDT()
+  } else a.USDC=await factory.usdc()
 }
 async function marketAddresses(a,market) {
   a.RoundPolicy=await market.launchPolicy()
@@ -713,7 +748,7 @@ export async function restorePrefix(provider, artifacts, meta, prior, notify=()=
   for (const k of ['schema','chainId','profile','deployer','tag','buildSha256','abiSha256','genesisDigest','speed']) {
     check(prior[k]===meta[k],'Wrong checkpoint '+k)
   }
-  check(Array.isArray(records) && records.length>=1 && records.length<=publicActions.length,'Expected 1–18 records')
+  check(Array.isArray(records) && records.length>=1 && records.length<=publicActions.length,'Expected 1–17 records')
   validateGroups(records)
   check(/^0x[0-9a-f]{64}$/.test(prior.roundId),'Invalid round ID')
   check(BigInt(prior.maxFeeWei)>0n && BigInt(prior.budgetWei)>=BigInt(prior.maxFeeWei),'Invalid fee settings')
@@ -804,9 +839,7 @@ async function checkRemaining(provider,m,{game,relay,registry,home,plan}) {
   if(game && pending(n,'configureRound')) check(await game.policy()===ZeroAddress && await game.npcBoard()===ZeroAddress,
     '轮次配置已绑定，请使用更新的进度记录。')
   if (relay && n<=fundIndex) check(await provider.getBalance(m.addresses.RoundRandomness)===0n,'随机数合约已有余额，停止重复拨款。')
-  for (const [i,name] of ['MockUSDC','MockUSDT'].entries()) {
-    if (game && n<=fundIndex+1+i) check((await game.quotes(m.addresses[name]))[1]===0n,'报价已设置，请使用更新的进度记录。')
-  }
+  if (game && n<=fundIndex+1) check((await game.quotes(m.addresses.USDC))[1]===0n,'报价已设置，请使用更新的进度记录。')
 }
 
 
@@ -828,6 +861,7 @@ export async function deployContracts(signer, artifacts, m, options) {
   const clients={}
   check(await signer.getAddress() === deployer, 'Wrong deployer')
   await network(provider, profile)
+  if (!local) await checkCircleUSDC(provider)
   const abis = Object.fromEntries(Object.entries(artifacts).map(([k,v]) => [k,v.abi]))
   async function record(action, tx) {
     const rec = { action, hash: tx.hash }
@@ -891,6 +925,7 @@ export async function deployContracts(signer, artifacts, m, options) {
     await factoryAddresses(a,await create('RoundFactory',a.BalanceFactory))
     options.save(m)
   }
+  check(local || a.USDC===circleUSDC,'Unexpected USDC address')
   if(pending(prefix,'RoundRandomness')) clients.relay=await create('RoundRandomness',a.Wrapper,roundId,maxFee,a.RoundFactory)
   if(pending(prefix,'Genesis')) {
     clients.game=await create('Genesis',deployer,a.RoundRandomness)

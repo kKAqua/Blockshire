@@ -2,17 +2,20 @@
 pragma solidity 0.8.30;
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
-/// @notice Zero-value admission fixture. One claim of 1,000 units per wallet per token per deployment.
+// Circle's six-decimal test USDC on Base Sepolia. Never accept a symbol alone.
+address constant BASE_SEPOLIA_USDC = 0x036CbD53842c5426634e7929541eC2318f3dCF7e;
+
+/// @notice Local Anvil fixture. No public chain may deploy this faucet.
 contract TestDollar is ERC20 {
     mapping(address => bool) public claimed;
     error TestNetworksOnly();
     error AlreadyClaimed();
 
-    constructor(bool usdc) ERC20("Blockshire Test Only", usdc ? "MockUSDC" : "MockUSDT") {
-        if (block.chainid != 31337 && block.chainid != 84532) revert TestNetworksOnly();
+    constructor() ERC20("Blockshire Local Only", "MockUSDC") {
+        if (block.chainid != 31337) revert TestNetworksOnly();
     }
 
-    function decimals() public pure override returns (uint8) {
+    function decimals() public view override returns (uint8) {
         return 6;
     }
 

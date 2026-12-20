@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
-/// @notice Ver.003 initial quotes in whole SEED. Only the store converts them to token units.
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
+
+/// @notice Ver. 004 shared settlement rules. Initial product and tool quotes use whole SEED.
 /// @dev Keep in sync with scripts/economy-data.mjs and both genesis plans using scripts/economy.mjs.
 library Economy {
     function productPrice(uint256 i) internal pure returns (uint128) {
@@ -14,9 +16,9 @@ library Economy {
         return prices[id - 7002];
     }
 
-    function salePrice(uint256 id) internal pure returns (uint128) {
-        if (id >= 6000) return 2 * productPrice(id - 6000);
-        uint8[16] memory prices = [uint8(4), 6, 7, 9, 8, 25, 11, 5, 9, 18, 42, 26, 8, 20, 37, 34];
-        return 2 * uint128(prices[id - 4000]);
+    // Paid is a whole-token amount in base units. Charge once per fill,
+    // including livestock, using the fee locked by that individual order.
+    function marketFee(uint256 paid, uint256 rate) internal pure returns (uint256) {
+        return Math.ceilDiv((paid / 1 ether) * rate, 10_000) * 1 ether;
     }
 }

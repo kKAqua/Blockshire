@@ -9,16 +9,16 @@ export { chains, network }
 // Direct creations use the same source and symbol as the browser kit.
 const aliases = {
   Farm: 'Inventory', Items: 'Inventory', Houses: 'PropertyCollection', Farms: 'PropertyCollection',
-  MockUSDC: 'TestDollar', MockUSDT: 'TestDollar'
+  USDC: 'IERC20Metadata'
 }
 export const artifactPath = (source, symbol) => join('out', basename(source), symbol + '.json')
 export function artifactPaths(local = false) {
-  const names = { ...files, Wrapper: local ? 'LocalWrapper' : 'IVRFV2PlusWrapper' }
+  const names = { ...files, ...(local ? {USDC:'TestDollar'} : {}), Wrapper: local ? 'LocalWrapper' : 'IVRFV2PlusWrapper' }
   return Object.fromEntries(Object.entries(names).map(([name, file]) => {
     const direct = publicCreations[name]
     const source = direct?.[0] ?? file + '.sol'
     check(basename(source) === file + '.sol', 'Deployment source mismatch for ' + name)
-    const symbol = direct?.[1] ?? aliases[name] ??
+    const symbol = (local && name==='USDC' ? 'TestDollar' : direct?.[1]) ?? aliases[name] ??
       (name.endsWith('Vault') ? 'RecipeVault' : name === 'Wrapper' ? file : name)
     return [name, artifactPath(source, symbol)]
   }))

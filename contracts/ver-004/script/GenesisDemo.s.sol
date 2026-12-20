@@ -5,7 +5,9 @@ import {Examples} from "../test/PlanFixture.sol";
 import {AssetRegistry} from "../src/AssetRegistry.sol";
 import {Homestead} from "../src/Homestead.sol";
 import {Genesis} from "../src/Genesis.sol";
-import {MockDollar, MockSource} from "../test/Fixtures.sol";
+import {MockSource} from "../test/Fixtures.sol";
+import {RoundFactory} from "../src/RoundFactory.sol";
+import {TestDollar} from "../src/testnet/TestDollar.sol";
 
 interface Simulation {
     function deployCode(string calldata artifact, bytes calldata args) external returns (address);
@@ -26,33 +28,32 @@ contract GenesisDemo {
         vm.startPrank(admin);
         Examples.load(game);
         vm.stopPrank();
-        MockDollar usdt = new MockDollar("MockUSDT");
-        MockDollar usdc = new MockDollar("MockUSDC");
+        TestDollar usdc = TestDollar(address(RoundFactory(source.roundFactory()).balanceFactory().usdc()));
         Homestead home = Homestead(
             vm.deployCode("Fixtures.sol:BaselineHomestead", abi.encode(admin, game.seed(), game.treasury(), game))
         );
         vm.startPrank(admin);
         game.linkHomestead(home);
-        game.setPrice(usdt, 1e6);
         game.setPrice(usdc, 1e6);
         vm.stopPrank();
-        _play(game, source, usdt, address(0xA11CE), 0);
+        _play(game, source, usdc, address(0xA11CE), 0);
         _play(game, source, usdc, address(0xB0B), 99);
-        require(usdt.balanceOf(address(game.treasury())) == 1e6);
-        require(usdc.balanceOf(address(game.treasury())) == 1e6);
-        _grow(game, admin);
+        require(usdc.balanceOf(address(game.treasury())) == 2e6);
+        _grow(game);
+        require(game.seed().totalSupply() == 160_000 ether);
         return (game.admitted(), game.assigned(), game.seed().totalSupply(), game.seed().balanceOf(address(0xA11CE)));
     }
 
-    function _grow(Genesis game, address admin) private {
+    function _grow(Genesis game) private {
         Homestead farm = game.homestead();
         address alice = address(0xA11CE);
-        // Both buyers contribute shop proceeds. The treasury funds a separate redemption budget.
         vm.startPrank(alice);
         farm.plant(0, 0);
         vm.stopPrank();
-        vm.startPrank(admin);
-        game.treasury().withdraw(game.seed(), address(farm), 6 ether);
+        // This local fixture has no bound buyback pool. Bob funds the isolated
+        // redemption example from his grant. The treasury keeps both purchases.
+        vm.startPrank(address(0xB0B));
+        require(game.seed().transfer(address(farm), 6 ether));
         vm.stopPrank();
 
         // Aster gives +5% on Plains wheat; calculate the exact maturity boundary.
@@ -68,14 +69,18 @@ contract GenesisDemo {
         farm.redeem(0, 3);
         require(farm.farmGoods().balanceOf(alice, 4000) == 0);
         require(game.seed().balanceOf(alice) == 1_001 ether);
+        require(game.seed().balanceOf(address(farm)) == 0);
+        require(game.seed().balanceOf(address(game.treasury())) == 10 ether);
+        require(game.seed().balanceOf(address(0xB0B)) == 989 ether);
         vm.stopPrank();
     }
 
-    function _play(Genesis game, MockSource source, MockDollar token, address player, uint256 word) private {
-        token.faucet(player, 1e6);
+    function _play(Genesis game, MockSource source, TestDollar token, address player, uint256 word) private {
         vm.startPrank(player);
+        token.faucet();
         token.approve(address(game), 1e6);
-        game.activate(token, 1e6, 1);
+        game.activateAtGrant(token, 1e6, 1, 1_000 ether);
+        require(token.balanceOf(player) == 999e6);
         for (uint8 i; i < 3; i++) {
             Genesis.Category category = Genesis.Category(i);
             uint256 id = game.requestDraw(category);

@@ -37,7 +37,7 @@ contract Workshop is ReentrancyGuard {
     uint256 public constant HOE = 7004;
     uint256 public constant HAMMER = 7005;
     uint256 public constant SICKLE = 7006;
-    uint256 private constant DAY = 900;
+    uint256 private constant DAY = FarmRules.DAY_TICKS;
     uint256 public constant EVAPORATION = 8;
     uint256 private constant WORKSHOP_NPC = 2;
 

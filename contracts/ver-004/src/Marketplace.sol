@@ -4,6 +4,7 @@ pragma solidity 0.8.30;
 import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
 import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
 import {IERC20, SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {Economy} from "./Economy.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {Genesis} from "./Genesis.sol";
@@ -166,7 +167,7 @@ contract Marketplace is ReentrancyGuard {
         uint256 rate = FEE_BPS;
         if (
             quantity == 0 || (unique && quantity != 1) || expiry <= block.number
-                || unitPrice % 1 ether != 0 || unitPrice <= _fee(unitPrice, rate)
+                || unitPrice % 1 ether != 0 || unitPrice <= Economy.marketFee(unitPrice, rate)
         ) {
             revert InvalidTerms();
         }
@@ -230,12 +231,6 @@ contract Marketplace is ReentrancyGuard {
         }
     }
 
-    // Round up once per fill, not per item. Dividing the whole-unit price
-    // first leaves enough headroom for any locked rate below 10,000 bps.
-    function _fee(uint256 paid, uint256 rate) private pure returns (uint256) {
-        return Math.ceilDiv((paid / 1 ether) * rate, 10_000) * 1 ether;
-    }
-
     /// @notice Whole-SEED settlement. Buying several units at once incurs a
     /// single fee. Separate purchases can cost the seller more in total.
     function quote(uint256 id, uint128 units) public view returns (uint256 paid, uint256 fee, uint256 proceeds) {
@@ -243,7 +238,7 @@ contract Marketplace is ReentrancyGuard {
         Order storage o = orders[id];
         if (units == 0 || units > o.remaining) revert InvalidQuantity();
         paid = uint256(units) * o.unitPrice;
-        fee = _fee(paid, orderFeeBps[id]);
+        fee = Economy.marketFee(paid, orderFeeBps[id]);
         proceeds = paid - fee;
     }
 

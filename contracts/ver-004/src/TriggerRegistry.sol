@@ -106,16 +106,18 @@ contract TriggerRegistry {
             }
             if (kinds < r.minCropKinds || (r.plantedCrops != 0 && mask & r.plantedCrops == 0)) return false;
         }
-        if (r.animals != 0) {
-            for (uint8 i; i < 3; ++i) {
-                for (uint8 j; j < 3; ++j) {
-                    (uint8 animal, bool occupied,) = pets.animalAt(player, i, j);
-                    if (occupied && _allows(r.animals, animal)) return true;
-                }
+        if (r.animals == 0) return true;
+        uint256 tick = home.gameTick();
+        for (uint8 i; i < 3; ++i) {
+            // Each pen holds one breed. Empty positions return zero and dead
+            // occupants stop drinking at starvation, weather loss or expiry.
+            (uint8 animal, bool occupied,) = pets.pens(player, i);
+            if (!occupied || !_allows(r.animals, animal)) continue;
+            for (uint8 j; j < 3; ++j) {
+                if (pets.drinkUntil(player, i, j, tick) > tick) return true;
             }
-            return false;
         }
-        return true;
+        return false;
     }
 
     function passes(bytes32 key, address player, uint256 lastMint) public view returns (bool) {

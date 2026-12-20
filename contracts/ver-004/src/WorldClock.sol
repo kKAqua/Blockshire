@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
+import {FarmRules} from "./FarmRules.sol";
 
 import {Equipment} from "./Equipment.sol";
 import {IPlayTime} from "./GameTime.sol";
@@ -8,8 +9,8 @@ import {FarmBalance} from "./FarmBalance.sol";
 /// @notice The sole on-chain calendar for one world.
 /// @dev Calendar heights and legacy block-named fields are expressed in game ticks.
 abstract contract WorldClock is Equipment {
-    uint32 public constant BLOCKS_PER_DAY = 900;
-    uint32 public constant BLOCKS_PER_HALF_DAY = 450;
+    uint32 public constant BLOCKS_PER_DAY = FarmRules.DAY_TICKS;
+    uint32 public constant BLOCKS_PER_HALF_DAY = BLOCKS_PER_DAY / 2;
     uint256 public epochBlock;
     FarmBalance public balanceRules;
 

@@ -10,7 +10,8 @@ import {FarmRules} from "./FarmRules.sol";
 
 import {FeedReserve, IFeedHome, FeedPlanner} from "./FeedReserve.sol";
 import {WeatherRules} from "./WeatherRules.sol";
-import {TestDollar} from "./testnet/TestDollar.sol";
+import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
+import {TestDollar, BASE_SEPOLIA_USDC} from "./testnet/TestDollar.sol";
 
 interface IToolLimits {
     function durability(uint256 id) external view returns (uint32);
@@ -400,8 +401,17 @@ contract FarmBalance is WeatherRules, FeedReserve {
 /// Only the instance returned to a home's constructor is ever used by that home.
 contract BalanceFactory is FeedPlanner, PetMetadata {
     FarmBalance public immutable implementation = new FarmBalance();
-    TestDollar public immutable mockUSDC = new TestDollar(true);
-    TestDollar public immutable mockUSDT = new TestDollar(false);
+    IERC20Metadata public immutable usdc;
+
+    constructor() {
+        if (block.chainid == 31337) {
+            usdc = new TestDollar();
+        } else {
+            require(block.chainid == 84532);
+            usdc = IERC20Metadata(BASE_SEPOLIA_USDC);
+            require(usdc.decimals() == 6);
+        }
+    }
 
     // Separate creation frame so the habitat can host the editable encounter rules.
     // No permissions: the controller and registry still verify each other's bindings.

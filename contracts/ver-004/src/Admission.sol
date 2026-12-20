@@ -7,6 +7,7 @@ import {IERC20, SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeE
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
+import {BASE_SEPOLIA_USDC} from "./testnet/TestDollar.sol";
 import {Seed} from "./GenesisAssets.sol";
 
 interface ISeedFactory {
@@ -90,6 +91,8 @@ abstract contract Admission is Ownable2Step, ReentrancyGuard {
     /// @dev Prices use token base units. Zero disables the token, invalidating prior quotes.
     function setPrice(IERC20 token, uint256 price) external onlyOwner {
         _requireSetup();
+        // Even a valid six-decimal imitation must never become a public admission option.
+        if (block.chainid == 84532 && address(token) != BASE_SEPOLIA_USDC) revert InvalidToken();
         if (address(token).code.length == 0 || price > 1_000e6) revert InvalidToken();
         if (price != 0 && quotes[token].version == 0) {
             if (IERC20Metadata(address(token)).decimals() != 6) revert InvalidToken();
