@@ -16,7 +16,7 @@ other.searchParams.delete('workshop')
 other.searchParams.delete('spot')
 const spot=url.searchParams.get('spot')
 const plazaPreview=url.searchParams.get('workshop')==='1'?'&workshop=1':
-  url.searchParams.get('plaza')==='1'?'&plaza=1'+(['forge','stalls','trade','benches','news','west','camp','south','north','east','bridge','fishery'].includes(spot)?'&spot='+spot:''):''
+  url.searchParams.get('plaza')==='1'?'&plaza=1'+(['forge','stalls','trade','benches','news','west','camp','south','north','east','bridge','fishery','riverfront'].includes(spot)?'&spot='+spot:''):''
 other.searchParams.set('view', 'play')
 other.searchParams.set('version', candidate ? '003' : '004')
 el('version-switch').href = other.href
@@ -173,7 +173,7 @@ async function mount(name, view) {
       frame.src = './encounters/?'+params
     } else {
       frame.src = name === 'play'
-        ? (candidate ? '../ver-004/play/editor.html?v=eaves6'+lighting+plazaPreview+(preview?'&trail='+route:'')+(url.searchParams.get('draw')==='1'?'&draw=1':'') : '../ver-003/play/editor.html')
+        ? (candidate ? '../ver-004/play/editor.html?v=harbor7'+lighting+plazaPreview+(preview?'&trail='+route:'')+(url.searchParams.get('draw')==='1'?'&draw=1':'') : '../ver-003/play/editor.html')
         : (candidate ? '../toolbox/publish/?version=004' : '../toolbox/publish/')
     }
     await new Promise((resolve, reject) => {

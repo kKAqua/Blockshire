@@ -3,6 +3,13 @@
 globalThis.createNoticeBoard=function(onVisible){
   const updates=[
     {
+      version:'004',date:'2026-12-21',stage:'Editor preview',title:'The fishmonger’s loft',
+      notes:[
+        'Cross the stone bridge from the workshop. The catch is on display under the striped canopy, next to the drying nets.',
+        'The flagstones now lead to the steps below the silver fish sign. The lantern and round loft window light up after dusk. The shop remains closed for trade.'
+      ]
+    },
+    {
       version:'004',date:'2026-12-21',stage:'Editor preview',title:'A clear path to the workshop',
       notes:[
         'The old boat has moved away. Follow the flagstones up the workshop steps and open the timber door. For tools and crafting, speak to the smith under the awning on the left.',

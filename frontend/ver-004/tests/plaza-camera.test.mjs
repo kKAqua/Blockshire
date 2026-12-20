@@ -29,7 +29,7 @@ test('the player stays centered at every street edge on portrait, wide and tall 
         close(u,x)
         close(v,y-36*scale)
         assert.ok(view.x>=-864&&view.y>=-640)
-        assert.ok(view.x+view.w<=3744&&view.y+view.h<=2080)
+        assert.ok(view.x+view.w<=3808&&view.y+view.h<=2080)
       }
     }
   }
@@ -37,7 +37,7 @@ test('the player stays centered at every street edge on portrait, wide and tall 
 
 test('the camera tracks the final steps in all directions without exposing blank scenery',()=>{
   const {view,player,resize,camera}=mount(390,844)
-  for(const [x,y,dx,dy] of [[20,580,-10,0],[2083,600,10,0],[2870,755,10,0],[1360,295,0,-10],[1100,1462,0,10]]){
+  for(const [x,y,dx,dy] of [[20,580,-10,0],[2083,600,10,0],[2950,684,10,0],[1360,295,0,-10],[1100,1462,0,10]]){
     Object.assign(player,{x,y})
     resize()
     const before={...view}
@@ -55,6 +55,29 @@ test('the camera tracks the final steps in all directions without exposing blank
   close(view.y,-640)
   Object.assign(player,{x:1e4,y:1e4})
   resize()
-  close(view.x+view.w,3744)
+  close(view.x+view.w,3808)
   close(view.y+view.h,2080)
+})
+
+test('riverfront arrival frames both roofs and the arch, then hands off to the player',()=>{
+  for(const [w,h] of [[390,844],[844,340],[1156,700],[2560,1080]]){
+    const {player,view,resize,camera,project}=mount(w,h)
+    Object.assign(player,{x:2110,y:716,walk:false})
+    view.overview=1
+    resize()
+    for(const [x,y] of [[1390,-45],[3030,655],[2260,847]]){
+      const clientX=(x-view.x)*view.z,clientY=(y-view.y)*view.z
+      assert.ok(clientX>0&&clientX<w&&clientY>0&&clientY<h)
+      const [u,v]=project({clientX,clientY})
+      close(u,x);close(v,y)
+    }
+    player.walk=true
+    camera(1/60)
+    player.walk=false
+    for(let i=0;i<30;i++)camera(1/60)
+    const [x,y]=project({clientX:w/2,clientY:h/2})
+    close(view.overview,0);close(x,player.x);close(y,player.y-36)
+    resize()
+    close(view.x+view.w/2,player.x)
+  }
 })

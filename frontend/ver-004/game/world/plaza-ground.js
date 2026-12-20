@@ -7,7 +7,7 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
     el.getContext('2d').imageSmoothingEnabled=false
     return el
   }
-  const map=canvas(4608,2720)
+  const map=canvas(4672,2720)
   let c=map.getContext('2d'),seed=731
   c.save();c.translate(864,640)
   const {round,sin,cos,sqrt,abs,PI}=Math
@@ -1045,38 +1045,39 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
   for(const [x,y] of [[1973,535],[1935,554],[1970,554],[1920,573],[1954,573],
     [1936,592],[1970,592],[1922,611]])slab(x,y,28,14)
   lane([[2016,580],[2048,556],[2082,529]],22,.66)
-  // Give the shop its own bank. The trees behind the blue roof are painted
-  // first so they cannot hide the counter, side window or sign.
+  // Give the shop its own bank. The trees behind the slate roof are painted
+  // first so they cannot hide the counter, loft window or sign.
   seed=48822
   borderCanopy([[2781,206,1.35],[2871,189,1.1],[2980,228,1.61],[2856,243,1.14]])
   seed=48822
-  turf(2793,669,313,196)
+  turf(2793,669,326,196)
+  turf(2544,626,84,66)
   turf(2581,738,151,115)
   turf(2507,734,73,86)
   turf(2693,800,184,66)
   turf(2857,726,135,108)
   oak(3097,543,1.79,0,true)
   oak(3024,748,1.61,1)
-  borderCanopy([[3046,606,1.44],[3062,432,1.58],[3020,501,1.17]])
-  verge([[2489,604,'berry',1.13],[2488,640,'moss',.95],[3047,629,'moss',1.32]])
+  borderCanopy([[3102,606,1.44],[3062,432,1.58],[3060,501,1.17]])
+  verge([[2480,602,'berry',1.13],[2462,627,'moss',.95],[3065,629,'moss',1.32]])
   // Contact shadows follow the real step and the front edge of the ice chests.
   for(let i=0;i<4;i++){
-    oval(2753,610,222-i*7,65-i*4,'#2520392a')
-    oval(2641,657,89-i*4,17-i*3,'#251c2c2a')
-    oval(2851,662,73-i*4,22-i*3,'#231d3429')
-    oval(2772,674,53-i*4,11-i*2,'#1d1d293d')
+    oval(2774,601,227-i*7,49-i*4,'#2520392a')
+    oval(2681,661,91-i*4,19-i*3,'#251c2c2a')
+    oval(2929,645,88-i*4,20-i*3,'#231d3429')
+    oval(2548,617,62-i*4,18-i*2,'#1d1d293d')
   }
-  c.drawImage(quarter,840,100,224,174,2532,332,448,348)
+  c.drawImage(quarter,840,0,284,212,2480,260,568,424)
   oak(2984,887,1.38,2,true)
   oak(2842,975,1.45,0)
-  borderCanopy([[3010,676,1.16],[2980,764,1.35],[2950,830,1.52],[2874,911,1.33],
+  borderCanopy([[3084,676,1.16],[3040,764,1.35],[3002,830,1.52],[2874,911,1.33],
     [2740,966,1.68],[2579,982,1.25]])
   verge([[2500,663,'moss',.87],[2526,682,'flowers',.69],[2537,660,'moss',.84],
-    [2921,676,'flowers',.81],[2944,703,'berry',1.1],[2921,728,'moss',.81],
+    [3000,661,'flowers',.81],[3011,696,'berry',1.1],[2986,730,'moss',.81],
     [2850,838,'berry',1.05],[2783,854,'moss',1.19],[2480,857,'moss',1.1],
     [2553,847,'berry',1.13],[2618,882,'young',1.17],[2730,859,'flowers',.92],
     [2567,887,'moss',1.3],[2664,898,'moss',1.1],[2709,887,'berry',1.32],
-    [2758,900,'young',1.08],[2812,878,'moss',1.38],[2910,777,'flowers',.92]])
+    [2758,900,'young',1.08],[2812,878,'moss',1.38],[2952,804,'flowers',.92]])
   // An uneven dirt shoulder, with the same worn paving as the square.
   // Compute distance in the ground plane so the strip stays connected
   // where the market alley forks off the approach.
@@ -1118,10 +1119,10 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
   footpath([[2470,728],[2570,754],[2696,765],[2780,751],[2840,738]],61,37,.77)
   for(const [x,y] of [[2607,729],[2628,722],[2652,716],[2542,759],[2007,748],[1939,910],[1900,924],[1944,779],[1847,973]])grain(x,y)
   // A little paved entrance branches away from the traffic to the doorstep.
-  footpath([[2777,706],[2770,749]],43,28,.90)
+  footpath([[2932,688],[2838,743]],43,28,.90)
   // Lay flagstones after all shoulders, including both intersections.
   // Keep the closely spaced rows at the base of the stairs.
-  for(const [x,y] of [[2775,686],[2756,703],[2793,703],[2775,722],[2756,741],[2793,741]]){
+  for(const [x,y] of [[2924,674],[2888,694],[2926,694],[2870,712],[2907,712],[2850,731]]){
     laid.add(y*4096+x)
     slab(x,y,32,14)
   }
@@ -1193,7 +1194,7 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
     const g=c.createLinearGradient(x,y,u,v)
     g.addColorStop(0,'#12243d00');g.addColorStop(.35,'#10243d49')
     g.addColorStop(1,'#0b1a31bf')
-    c.fillStyle=g;c.fillRect(-864,-640,4608,2720)
+    c.fillStyle=g;c.fillRect(-864,-640,4672,2720)
   }
   c.restore()
   return map
