@@ -3,6 +3,13 @@
 globalThis.createNoticeBoard=function(onVisible){
   const updates=[
     {
+      version:'004',date:'2026-12-21',stage:'Editor preview',title:'Over the stone bridge',
+      notes:[
+        'Head east from the Wishing Pool. Cross the stone bridge just south of the fishing boat to visit the fish stall. Trading is not open yet.',
+        'Back on the west bank, follow the riverside path behind the Player Market to Caravan Camp. Take the lane past the counter to return to the pool.'
+      ]
+    },
+    {
       version:'004',date:'2026-12-21',stage:'Editor preview',title:'The river bend',
       notes:[
         'Follow the stones past the workshop to the fishing boat. Look across the river for a blue roof and a striped fish stall.',
