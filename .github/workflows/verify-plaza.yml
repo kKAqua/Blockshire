@@ -45,20 +45,7 @@ jobs:
           import {keccak256} from 'ethers'
           const code=JSON.parse(fs.readFileSync('out/FarmBalance.sol/FarmBalance.json')).deployedBytecode.object
           console.log('FarmBalance logic:',keccak256(code))
-          JS
-      - name: Rehearse candidate bytecode on the runner before independently pinning it
-        run: |
-          node --input-type=module <<'JS'
-          import fs from 'node:fs'
-          import {keccak256} from 'ethers'
-          import {kitData} from './scripts/browser-kit.mjs'
-          import {releaseTag} from './scripts/deploy-core.mjs'
-          import {json} from './scripts/rounds.mjs'
-          const {buildSha256,abiSha256}=kitData(releaseTag,'0x'+'01'.repeat(20),json('config/genesis.dashboard.json'),10).plan
-          const logic=keccak256(json('out/FarmBalance.sol/FarmBalance.json').deployedBytecode.object)
-          const patch=(p,f)=>fs.writeFileSync(p,f(fs.readFileSync(p,'utf8')))
-          patch('scripts/deploy-core.mjs',s=>s.replace('FIXED_LOGIC_HASH',logic))
-          patch('scripts/import-deployment.test.mjs',s=>s.replace(/buildSha256:'[a-f0-9]{64}'/,"buildSha256:'"+buildSha256+"'").replace(/abiSha256:'[a-f0-9]{64}'/,"abiSha256:'"+abiSha256+"'"))
+          if (keccak256(code) !== '0x21c447797941b2999a11337dd6d5fe240475ffb412acf7af2540582d11eea0db') throw Error('FarmBalance pin mismatch')
           JS
       - run: npm run check:contracts
       - run: forge test -vv --no-match-contract '^MythicTest$'

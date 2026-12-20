@@ -1,4 +1,4 @@
-import {mountWorld} from './world/index.mjs?v=west1'
+import {mountWorld} from './world/index.mjs?v=quay3'
 import {connectTrail} from './scout.mjs'
 import {createPlazaNetwork,plazaText} from './plaza-network.mjs'
 import {showProfile,readPlazaProfile} from './plaza-profile.mjs'

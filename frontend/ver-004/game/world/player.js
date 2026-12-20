@@ -540,7 +540,7 @@ async function market(){
   const {createWalk}=use('walk.mjs')
   const state={hero:BS.loadout.hero,night:live.night,pet:-1}
   const board=createNoticeBoard(visible=>send({type:'bulletin',visible}))
-  const labels={news:'Game updates',home:'Farm',inn:'The Blue Lantern',seeds:'Produce Stall',smith:'Workshop counter',forge:'Workshop',camp:'Caravan Camp',trade:'Player Market',river:'East Bridge'}
+  const labels={news:'Game updates',home:'Farm',inn:'The Blue Lantern',seeds:'Produce Stall',smith:'Workshop counter',forge:'Workshop',camp:'Caravan Camp',trade:'Player Market',river:'River Landing'}
   function open(id){
     if(id==='news'){game.stop();return board.open()}
     if(id==='home')return BS.link('home')
@@ -551,7 +551,7 @@ async function market(){
     if(id==='trade')return action('market')
     if(id==='camp')return action('camp')
     if(id==='hero')return send({type:'plaza',cmd:'inspect',id:'self'})
-    if(id==='river')return notice('The path through the northern arch leads home.')
+    if(id==='river')return notice('River Landing · Follow the path north of the fountain to return to your farm.')
     notice('Walk up to a merchant or tap their stall.')
   }
   const game=await createWalk({scene:canvas,state,tip:id=>labels[id],open,

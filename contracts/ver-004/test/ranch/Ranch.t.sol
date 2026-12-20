@@ -77,6 +77,28 @@ contract RanchTest is FarmScenario {
         ranch.buyAnimal(0);
     }
 
+    function testTenIdleRoundTripsKeepOneAnimalAndRecordEachReturn() public {
+        vm.startPrank(ALICE);
+        ranch.buyAnimal(0);
+        uint256 issued = home.farmGoods().issued(5000);
+        uint256 balance = game.seed().balanceOf(ALICE);
+        uint256 initial = vm.getBlockNumber();
+        for (uint256 i; i < 10; ++i) {
+            vm.roll(initial + 100 * i);
+            ranch.stableAnimal(0, 0);
+            assert(home.farmGoods().balanceOf(ALICE, 5000) == 0);
+            (uint256 fed, bool hungry,,,,) = ranch.animalOutcome(ALICE, 0, 0);
+            // The current rules start a fresh care clock at every placement.
+            assert(fed == home.gameTick() && !hungry);
+            ranch.removeAnimal(0);
+            assert(home.farmGoods().balanceOf(ALICE, 5000) == 1 && ranch.penCount(ALICE, 0) == 0);
+        }
+        assert(home.farmGoods().issued(5000) == issued + 10);
+        assert(home.farmGoods().balanceOf(ALICE, 6000) == 0);
+        assert(game.seed().balanceOf(ALICE) == balance && game.seed().totalSupply() == 160_000 ether);
+        vm.stopPrank();
+    }
+
     function testAnimalAndProduceOnlyCirculateOnce() public {
         PropertyCollection properties = game.farms();
         _wheat(ALICE, 1);

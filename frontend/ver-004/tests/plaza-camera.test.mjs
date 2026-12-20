@@ -37,7 +37,7 @@ test('the player stays centered at every street edge on portrait, wide and tall 
 
 test('the camera tracks the final steps in all directions without exposing blank scenery',()=>{
   const {view,player,resize,camera}=mount(390,844)
-  for(const [x,y,dx,dy] of [[20,540,-10,0],[2230,500,10,0],[1420,295,0,-10],[1100,1462,0,10]]){
+  for(const [x,y,dx,dy] of [[20,580,-10,0],[2083,600,10,0],[1360,295,0,-10],[1100,1462,0,10]]){
     Object.assign(player,{x,y})
     resize()
     const before={...view}

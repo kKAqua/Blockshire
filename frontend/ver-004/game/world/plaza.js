@@ -49,22 +49,23 @@ globalThis.createSquare=function({scene,BS,people,reduced}){
   return {
     arrival(spawn){
       const entry=new URLSearchParams(BS.query).get('arrival')
-      if(entry==='workshop')return [2058,530]
-      if(entry==='forge')return [1745,649]
-      if(entry==='counter')return [1930,667]
+      if(entry==='workshop')return [1996,542]
+      if(entry==='forge')return [1683,661]
+      if(entry==='counter')return [1868,679]
       if(entry==='benches')return [1045,420]
-      if(entry==='trade')return [1810,978]
-      if(entry==='west')return [221,631]
-      if(entry==='news')return [386,694]
-      if(entry==='stalls')return [359,1270]
-      if(entry==='camp')return [1684,1294]
-      if(entry==='north')return [1412,359]
-      if(entry==='east')return [2190,484]
+      if(entry==='trade')return [1745,976]
+      if(entry==='west')return [260,606]
+      if(entry==='news')return [496,712]
+      if(entry==='stalls')return [525,1184]
+      if(entry==='camp')return [1592,1224]
+      if(entry==='north')return [1352,359]
+      if(entry==='east')return [2040,615]
       if(entry==='south')return [1100,1380]
       if(spawn&&Number.isFinite(spawn.x)&&Number.isFinite(spawn.y)&&Math.hypot(spawn.x-756,spawn.y-668)>140){
-        if(spawn.x>=895&&spawn.x<=1296&&spawn.y>=400&&spawn.y<=643)return [spawn.x+755,spawn.y+303]
-        if(spawn.x>760&&spawn.x<=1055&&spawn.y<400)return [spawn.x+560,spawn.y]
-        return [spawn.x+(spawn.x>845?640:0),spawn.y+(spawn.y>680?384:0)]
+        if(spawn.x>=895&&spawn.x<=1296&&spawn.y>=400&&spawn.y<=643)return [spawn.x+690,spawn.y+301]
+        if(spawn.x>760&&spawn.x<=1055&&spawn.y<400)return [spawn.x+500,spawn.y]
+        if(spawn.x<=760)return spawn.y<605?[spawn.x+110,spawn.y+18]:[spawn.x+166,spawn.y+298]
+        return spawn.y>575?[spawn.x+548,spawn.y+314]:[spawn.x+578,spawn.y+12]
       }
       // Leave the front of the plinth clear and avoid identical join positions.
       return [1156+Math.round((Math.random()-.5)*252),861+Math.round(Math.random()*28)]
