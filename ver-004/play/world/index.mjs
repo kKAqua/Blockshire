@@ -48,7 +48,7 @@ export function mountWorld(container,initial,interact) {
     const {night,weather,plots,pens,followers=[]}=data
     // Keep contract IDs, BigInt block times and balances in the parent.
     return {
-      night:!!night,weather,hasSickle:!!data.hasSickle,
+      visiting:!!data.visiting,night:!!night,weather,hasSickle:!!data.hasSickle,
       plots:(plots||[]).slice(0,9).map(p=>({
         locked:!!p?.locked,used:!!p?.used,crop:Number(p?.crop),mature:!!p?.mature,dead:!!p?.dead,
         percent:Number(p?.percent||0),watered:!!p?.watered
@@ -76,6 +76,8 @@ export function mountWorld(container,initial,interact) {
     if(closed)return false
     const dest=resolveScene(data.project,data,id)
     if(!dest||!data.cast?.length)return false
+    if(data.visiting&&!['farm','ranch','room'].includes(dest.kind))return false
+    data.plaza?.leave()
     const prev=scene
     scene=dest;loaded=false
     clearTimeout(timer)
@@ -84,7 +86,7 @@ export function mountWorld(container,initial,interact) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=flight1',import.meta.url).href
+    frame.src=new URL('scene.html?v=square1',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return
@@ -108,17 +110,20 @@ export function mountWorld(container,initial,interact) {
       clearTimeout(timer)
       loaded=true;seen.add(scene.id)
       interact('scene',{id:scene.id,name:title(scene),kind:scene.kind})
+      if(scene.kind==='market'&&!data.visiting)data.plaza?.join(payload=>send({...payload,type:'square'}))
       focus()
       if(JSON.stringify(snapshot())!==stamp)update({})
       return
     }
     if(!loaded)return
+    if(data.visiting&&m.type==='end-visit')return data.exitVisit?.()
+    if(!data.visiting&&scene.kind==='market'&&m.type==='plaza')return data.plaza?.receive(m)
     if(m.type==='link'){
       const link=scene.links?.find(l=>l.id===m.id&&!l.disabled)
-      if(!link)return
+      if(!link||data.visiting&&(link.trigger!=='native'||link.write))return
       if(link.write)flags[link.write]=link.value==='toggle'?!flags[link.write]:link.value!=='false'
       if(link.to&&link.to!=='$stay')travel(link.to,link.key)
-    }else if(m.type==='action'){
+    }else if(!data.visiting&&m.type==='action'){
       const intent=readInteraction(m)
       if(intent)interact(...intent)
     }
@@ -135,7 +140,7 @@ export function mountWorld(container,initial,interact) {
       seen.clear()
     }
     if(equipped||changed||!scene){
-      if(!travel(equipped?'farm':scene?.id||'farm')&&!travel('farm')&&data.project&&data.cast)fail()
+      if(!travel(!scene&&initial.startPlaza?'market':equipped?'farm':scene?.id||'farm')&&!travel('farm')&&data.project&&data.cast)fail()
     }else if(loaded){
       const state=snapshot(),next=JSON.stringify(state)
       if(next!==stamp){stamp=next;send({type:'update',state})}
@@ -144,7 +149,7 @@ export function mountWorld(container,initial,interact) {
   addEventListener('message',receive)
   update(initial)
   return {update,travel,focus,destroy(){
-    closed=true;clearTimeout(timer)
+    closed=true;clearTimeout(timer);data.plaza?.destroy()
     removeEventListener('message',receive)
     frame?.remove()
     container.replaceChildren()

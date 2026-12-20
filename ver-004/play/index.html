@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#163f36">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; frame-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; frame-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' wss://0.peerjs.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>BlockShire · Ver. 004</title>
 <link rel="icon" href="../../art/items/crops/sprout.png">
 <link rel="preload" as="image" href="../../editor/art/plaza/plaza.png">
@@ -22,6 +22,9 @@
 #toast:not([hidden]){bottom:max(calc(136px + env(safe-area-inset-bottom)),18vh);pointer-events:none}
 
 </style>
+<link rel="stylesheet" href="./plaza.css?v=square1">
+<link rel="stylesheet" href="./plaza-profile.css?v=square1">
+<link rel="stylesheet" href="./plaza-wish.css?v=square1">
 </head><body>
 <section id="splash" aria-label="BlockShire">
 <div class="splash-air" aria-hidden="true"></div>
@@ -64,5 +67,5 @@
 <dialog id="review" aria-labelledby="question"><div id="reviewBody"></div></dialog>
 <div id="toast" role="status" hidden></div>
 <noscript>Please enable JavaScript to play BlockShire.</noscript>
-<script type="module" src="./game.mjs?v=88ad55cda819b827"></script>
+<script type="module" src="./game.mjs?v=square1"></script>
 </body></html>
