@@ -44,19 +44,26 @@ globalThis.createSquare=function({scene,BS,people,reduced}){
   }
   addEventListener('message',receive)
   addEventListener('keydown',e=>{
-    if(e.key==='Enter'&&!e.repeat){e.preventDefault();send({cmd:'chat'})}
+    if(e.key==='Enter'&&!e.repeat&&!document.getElementById('plaza-notices')?.open){e.preventDefault();send({cmd:'chat'})}
   })
   return {
     arrival(spawn){
       const entry=new URLSearchParams(BS.query).get('arrival')
-      if(entry==='workshop')return [2094,432]
-      if(entry==='forge')return [1868,540]
-      if(entry==='counter')return [1982,534]
-      if(entry==='benches')return [1084,420]
-      if(entry==='trade')return [1810,933]
-      if(entry==='stalls')return [285,931]
+      if(entry==='workshop')return [2058,530]
+      if(entry==='forge')return [1745,649]
+      if(entry==='counter')return [1930,667]
+      if(entry==='benches')return [1045,420]
+      if(entry==='trade')return [1810,978]
+      if(entry==='west')return [221,631]
+      if(entry==='news')return [386,694]
+      if(entry==='stalls')return [359,1270]
+      if(entry==='camp')return [1684,1294]
+      if(entry==='north')return [1412,359]
+      if(entry==='east')return [2190,484]
+      if(entry==='south')return [1100,1380]
       if(spawn&&Number.isFinite(spawn.x)&&Number.isFinite(spawn.y)&&Math.hypot(spawn.x-756,spawn.y-668)>140){
-        if(spawn.x>=895&&spawn.x<=1296&&spawn.y>=400&&spawn.y<=643)return [spawn.x+735,spawn.y+238]
+        if(spawn.x>=895&&spawn.x<=1296&&spawn.y>=400&&spawn.y<=643)return [spawn.x+755,spawn.y+303]
+        if(spawn.x>760&&spawn.x<=1055&&spawn.y<400)return [spawn.x+560,spawn.y]
         return [spawn.x+(spawn.x>845?640:0),spawn.y+(spawn.y>680?384:0)]
       }
       // Leave the front of the plinth clear and avoid identical join positions.
@@ -75,7 +82,7 @@ globalThis.createSquare=function({scene,BS,people,reduced}){
       if(id==='wish'||id==='discard')send({cmd:id})
       else send({cmd:'inspect',id:id.slice(7)})
     },
-    draw(c,t,player,scale,view,cast,showHero,hover,night){
+    draw(c,t,player,scale,view,cast,showHero,hover,night,fringe){
       const now=performance.now()
       if(now-last>=80){
         last=now
@@ -107,6 +114,17 @@ globalThis.createSquare=function({scene,BS,people,reduced}){
       for(const a of actors)if(a.y>=680&&a.y<bin.y)draw(a)
       bin.paint(c,hover==='discard')
       for(const a of actors)if(a.y>=bin.y)draw(a)
+      if(fringe&&view.x<fringe.width){
+        c.save()
+        // Keep walkers visible under the western boughs.
+        if(actors.some(a=>a.x<125&&a.y<653)){
+          for(let y=0;y<fringe.height;y+=6){
+            c.globalAlpha=.55+.45*Math.max(0,Math.min(1,(y-120)/48))
+            c.drawImage(fringe,0,y,fringe.width,6,-190,435+y,fringe.width,6)
+          }
+        }else c.drawImage(fringe,-190,435)
+        c.restore()
+      }
     },
     afterLight(c,view,t,night){
       pool.lights(c,reduced?1:t,night)

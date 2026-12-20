@@ -10,7 +10,7 @@ import {capability} from './batch.mjs?v=78aec7aa97babb57'
 import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=78aec7aa97babb57'
 import {renderDraw,unopenedBundle} from './draw/index.mjs?v=78aec7aa97babb57'
 import {weatherIcon} from './forecast.mjs?v=78aec7aa97babb57'
-import {mountWorld} from './world/index.mjs?v=river4'
+import {mountWorld} from './world/index.mjs?v=west1'
 import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=tv1'
 import {scoutChanged} from './ranch.mjs?v=tv1'
 import {node,button,units,heading,renderPanel} from './panels.mjs?v=78aec7aa97babb57'
@@ -19,7 +19,7 @@ import {rehearseOffer} from './admission.mjs?v=78aec7aa97babb57'
 import {prepareStart} from '../onboarding.mjs?v=78aec7aa97babb57'
 import {repeatOperation} from './repeat.mjs?v=78aec7aa97babb57'
 
-import {createPlaza,sharedProfile} from './plaza.mjs?v=river4'
+import {createPlaza,sharedProfile} from './plaza.mjs?v=west1'
 import {showDiscard} from './discard.mjs?v=glow3'
 import {showWish} from './plaza-wish.mjs?v=glow3'
 
@@ -403,7 +403,7 @@ async function enterPractice(afterOffer=false){
   connecting=true
   $('play').disabled=true
   try{
-    const {startPractice}=await import('./training.mjs?v=river4')
+    const {startPractice}=await import('./training.mjs?v=west1')
     const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=78aec7aa97babb57')).editorRoutes:undefined
     const leave=()=>{lesson=null;close();$('play').focus()}
     const enter=selection=>{
@@ -504,7 +504,7 @@ const trail=practiceOnly?new URLSearchParams(location.search).get('trail'):null
 const previewLocation=new URLSearchParams(location.search)
 const startWorkshop=practiceOnly&&previewLocation.get('workshop')==='1'
 const startPlaza=startWorkshop||practiceOnly&&previewLocation.get('plaza')==='1'
-const plazaSpot=startPlaza&&['forge','stalls','trade','benches'].includes(previewLocation.get('spot'))?previewLocation.get('spot'):''
+const plazaSpot=startPlaza&&['forge','stalls','trade','benches','news','west','camp','south','north','east'].includes(previewLocation.get('spot'))?previewLocation.get('spot'):''
 const startRegion=/^[012]$/.test(trail)?Number(trail):undefined
 function startingDesign(d){
   if(!editorMode||startRegion===undefined)return d
