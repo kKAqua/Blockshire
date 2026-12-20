@@ -1,4 +1,4 @@
-import {installDock} from './dock.mjs?v=trail1'
+import {installDock} from './dock.mjs?v=bank2'
 import {paid,reset,cost,fee,eligible} from './trails/gate.mjs?v=trail1'
 const el = id => document.getElementById(id)
 const tabs = [...document.querySelectorAll('[role=tab]')]
@@ -147,7 +147,7 @@ async function mount(name, view) {
       frame.src = './encounters/?'+params
     } else {
       frame.src = name === 'play'
-        ? (candidate ? './trails/preview.html?v=trail1'+(preview?'&trail='+route:'')+(url.searchParams.get('draw')==='1'?'&draw=1':'') : '../ver-003/play/editor.html')
+        ? (candidate ? './trails/preview.html?v=bank2'+(preview?'&trail='+route:'')+(url.searchParams.get('draw')==='1'?'&draw=1':'') : '../ver-003/play/editor.html')
         : (candidate ? '../toolbox/publish/?version=004' : '../toolbox/publish/')
     }
     await new Promise((resolve, reject) => {

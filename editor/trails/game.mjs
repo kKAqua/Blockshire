@@ -326,7 +326,7 @@ async function enterPractice(afterOffer=false){
   connecting=true
   $('play').disabled=true
   try{
-    const {startPractice}=await import('./training.mjs?v=trail1')
+    const {startPractice}=await import('./training.mjs?v=bank2')
     const leave=()=>{lesson=null;close();$('play').focus()}
     const enter=selection=>{
       lesson=startPractice({design:selection?{...design,selection}:design,editorMode,editorVisible,
