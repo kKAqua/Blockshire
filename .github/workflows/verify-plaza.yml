@@ -47,26 +47,6 @@ jobs:
           const code=JSON.parse(fs.readFileSync('out/FarmBalance.sol/FarmBalance.json')).deployedBytecode.object
           console.log('FarmBalance logic:',keccak256(code))
           JS
-      - name: Rehearse import validation in an isolated checkout with candidate-only build pins
-        run: |
-          node --input-type=module <<'JS'
-          import fs from 'node:fs'
-          import {keccak256} from 'ethers'
-          import {kitData} from './scripts/browser-kit.mjs'
-          import {releaseTag} from './scripts/deploy-core.mjs'
-          import {json} from './scripts/rounds.mjs'
-          const logic=keccak256(json('out/FarmBalance.sol/FarmBalance.json').deployedBytecode.object)
-          const plan=name=>kitData(releaseTag,'0x'+'01'.repeat(20),json('config/genesis.'+name+'.json'),10).plan
-          const {buildSha256,abiSha256,genesisDigest:dashboard}=plan('dashboard')
-          const original=plan('example').genesisDigest
-          for (const p of ['scripts/import-deployment.mjs','scripts/import-deployment.test.mjs']) {
-            let s=fs.readFileSync(p,'utf8')
-            for(const [k,v] of Object.entries({buildSha256,abiSha256,dashboard,original})) s=s.replace(new RegExp(k+":'[0-9a-fx]{64,66}'"),k+":'"+v+"'")
-            fs.writeFileSync(p,s)
-          }
-          const p='scripts/deploy-core.mjs'
-          fs.writeFileSync(p,fs.readFileSync(p,'utf8').replace(/const fixedLogicHash = '0x[a-f0-9]{64}'/,"const fixedLogicHash = '"+logic+"'"))
-          JS
       - run: node --test ../../frontend/ver-004/tests/*.test.mjs
         if: ${{ !cancelled() }}
       - run: cd ../.. && node --test tools/toolbox/assets/operating.test.mjs tools/toolbox/studio/pets.test.mjs

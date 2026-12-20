@@ -50,7 +50,7 @@ export function checkFeederRuntime(code) {
 // The clone's 45-byte ERC-1167 runtime must point to this exact target. The
 // logic contains no immutable substitutions, so its runtime is release-pinned.
 // Linux, Foundry v1.11.0, solc 0.8.30. Includes the natural lifetime cutoff.
-const fixedLogicHash = '0xbabde4b02b4f3544c7e108282646332fb41d9eaa34cda740f6852e0db7934681'
+const fixedLogicHash = '0x79857f12bd4a5bc290d355b00004a0f7597094e67b4a11f4b3fab645b5ec4bf9'
 const legacyLogicHash = '0x38fec1dac5be39a75f496b3a151a3c0ff1feefcaf9add27198b241d184547930'
 export function balanceProxyRuntime(factory) {
   const target = getCreateAddress({from:factory,nonce:1}).slice(2).toLowerCase()
@@ -818,7 +818,7 @@ export async function restorePrefix(provider, artifacts, meta, prior, notify=()=
     const pets=new Contract(a.Wildlife,artifacts.Wildlife.abi,provider)
     check(await pets.source()===a.RoundRandomness && await pets.home()===a.Homestead,'Wrong wildlife wiring')
   }
-  for(const c of [game,home,relay]) if(c) check(await c.owner()===m.deployer,'Unexpected owner')
+  await verifyInitialOwners(provider,artifacts,a,m.deployer)
   await checkRemaining(provider,m,clients)
   if (records.length>=fundIndex) {
     m.codeHashes=await codeHashes(provider,a)
@@ -842,6 +842,20 @@ async function checkRemaining(provider,m,{game,relay,registry,home,plan}) {
   if (game && n<=fundIndex+1) check((await game.quotes(m.addresses.USDC))[1]===0n,'报价已设置，请使用更新的进度记录。')
 }
 
+
+// The setup checkpoint is distinct from live play. Once a round is live,
+// transfer of ownership remains a normal two-step operator action.
+async function verifyInitialOwners(provider,artifacts,addresses,deployer) {
+  const roles=['Genesis','Homestead','Treasury','RoundRandomness'].filter(k=>addresses[k])
+  if (!roles.length) return
+  const at={blockTag:await provider.getBlockNumber()}
+  await Promise.all(roles.map(async name=>{
+    const c=new Contract(addresses[name],artifacts[name].abi,provider)
+    const [owner,pending]=await Promise.all([c.owner(at),c.pendingOwner(at)])
+    check(owner===deployer,name+' unexpected initial owner')
+    check(pending===ZeroAddress,name+' pending ownership transfer')
+  }))
+}
 
 // Shared executor for Anvil, encrypted test keystores and browser wallets.
 // The caller saves each transaction hash before waiting for confirmations.
@@ -961,10 +975,7 @@ export async function deployContracts(signer, artifacts, m, options) {
   await execute(atomicGroups[2],action=>action==='bindEconomy'
     ? clients.registry.bindEconomy.populateTransaction(a.MintController)
     : game.configureRound.populateTransaction(a.RoundPolicy,a.NpcBoard))
-  for (const name of ['Genesis', 'Homestead', 'Treasury', 'RoundRandomness']) {
-    const owner = await new Contract(a[name], artifacts[name].abi, provider).owner()
-    check(owner === deployer, name + ' unexpected initial owner')
-  }
+  await verifyInitialOwners(provider,artifacts,a,deployer)
   m.codeHashes = await codeHashes(provider, a)
   await verifyLive(provider, profile, m, abis)
   await execute(atomicGroups[3],async action=>{

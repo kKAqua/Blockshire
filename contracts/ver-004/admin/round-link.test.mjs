@@ -76,6 +76,11 @@ test('RC4 requires the selected chain USDC layout and preserves older browser re
     assert.throws(()=>publicRound(old),/USDC/)
     assert.equal(publishRound(old,env),false)
     assert.equal(env.saved.get(roundKey),saved)
+    const legacyKey='blockshire:ver-004-rc4:completed:v1'
+    env.saved.set(legacyKey,saved)
+    assert.equal(publishRound(m,env),true)
+    assert.equal(env.saved.get(legacyKey),saved)
+    assert.deepEqual(storedRound(env),m)
     assert.throws(()=>publicRound({...m,receipts:old.receipts}))
     assert.throws(()=>publicRound({...m,codeHashes:{...m.codeHashes,MockUSDT:hex(8)}}))
   }
@@ -307,7 +312,7 @@ test('Ver. 004 saves a separate deployment draft, rejects changed values and lea
   storage.set('blockshire:ver-003-rc4:draft:v1','rc4 draft')
   storage.set('blockshire:ver-003-rc5:draft:v1','rc5 draft')
   storage.set('blockshire:ver-003-rc2:completed:v1','rc2 deployment')
-  assert.equal(roundKey,'blockshire:ver-004-rc4:completed:v1')
+  assert.equal(roundKey,'blockshire:ver-004-rc4:usdc:completed:v1')
   const localStorage={setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k)}
   Object.defineProperty(globalThis,'localStorage',{value:localStorage,configurable:true})
   t.after(()=>{if(old)Object.defineProperty(globalThis,'localStorage',old);else delete globalThis.localStorage})

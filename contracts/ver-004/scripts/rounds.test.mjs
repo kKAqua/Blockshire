@@ -877,6 +877,13 @@ test('verify ten receipts on Anvil, reject changed speed and resume with exactly
   substitute=true
   await assert.rejects(start(spec).review(artifacts,saved),/Prepared|HomesteadLinked|WildlifeLinked/)
   substitute=false
+  // A queued ownership change leaves owner() unchanged. Do not continue
+  // incomplete setup under a pending transfer, including the admission cashbox.
+  const cashbox=new Contract(saved.addresses.Treasury,artifacts.Treasury.abi,admin)
+  await (await cashbox.transferOwnership(relaySender)).wait()
+  await assert.rejects(start(spec).review(artifacts,saved),/Treasury pending ownership transfer/)
+  assert.equal(sent.length,10)
+  await (await cashbox.transferOwnership('0x'+'00'.repeat(20))).wait()
   const next=start(spec)
   const prefix=await next.review(artifacts,saved)
   assert.equal(prefix.receipts[9].sender,relaySender)

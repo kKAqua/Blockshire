@@ -753,8 +753,16 @@ contract FeederSnowSettlementTest is FeederFixture {
         home.equip(AssetRegistry.Kind.Farm, 2);
         _unlock();
         _place(0, 2); // Sheep have the adapted highland factor of 8.
-        station.drawWater(7003);
-        station.fillTrough(0);
+        // The preceding climate may already have filled the trough at dawn.
+        // Keep the full-water precondition independent of the fixture addresses.
+        (uint256 water,) = station.trough(ALICE, 0);
+        (,,uint32 cap,) = station.penCare(ALICE, 0);
+        if (water < cap) {
+            station.drawWater(7003);
+            station.fillTrough(0);
+        }
+        (water,) = station.trough(ALICE, 0);
+        assert(water == cap);
         wild.feedAnimalAt(0, 0);
         uint256 start = home.gameTick();
         items.safeTransferFrom(ALICE, address(rules), 4000, 6, _quote(2));

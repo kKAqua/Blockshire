@@ -7,10 +7,10 @@ import {offlineImporter} from './offline-import.mjs'
 
 // Pin the release deployed by the browser. Local recompilation alone cannot identify a release.
 const release = {
-  buildSha256:'287a3a5effdec10a75f27132821375340c430f7e2b626cce836256460bf4de77',
-  abiSha256:'4af73d88d874ec0ede96625c58cfb37b55947a307ffe4c9cf38db17b302f466d',
-  dashboard:'0x4a22ad0ab2d65a053433bb0ebd0abff9c9efd93470af771a4347d1df8d0c2a7c',
-  original:'0x8abd16a953f5bd9879263f32f28aa21ab9028b3e103478f89aa20815fcdf24a6',
+  buildSha256:'5b2c00385079488526952d34a3c5b4147a13eabd08be819064a70b96f22a770e',
+  abiSha256:'50abc1eb539ab2e815721a7942b119d29f4b81ebb75e293c599e2ed5f8c009d2',
+  dashboard:'0xf5bc64d90daf83ee277ad3700570dec93aa97b9389ee58e510d54791b2625a34',
+  original:'0x64c331d3871b9d5d8acb0a2cfc6b103dc331cf1979b48579676a202a743323bc',
 }
 const root = fileURLToPath(new URL('../../../deployments',import.meta.url))
 export const {checkDownload, importDeployment}=offlineImporter(release,root)

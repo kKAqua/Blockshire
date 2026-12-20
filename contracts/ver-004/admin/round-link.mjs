@@ -2,7 +2,7 @@
 // network, verifyLive, the Genesis receipt and the caller's own ABI.
 import { atomicGroups, circleUSDC, files, physicalRoles, publicActions } from '../scripts/deploy-core.mjs?v=usdc1'
 
-export const roundKey = 'blockshire:ver-004-rc4:completed:v1'
+export const roundKey = 'blockshire:ver-004-rc4:usdc:completed:v1'
 const workspace = 'blockshire:qa002:toolbox:v1'
 const contracts = [...Object.keys(files), 'Wrapper']
 const hash = x => typeof x === 'string' && /^0x[0-9a-fA-F]{64}$/.test(x)
