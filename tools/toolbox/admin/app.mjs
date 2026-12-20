@@ -271,6 +271,7 @@ function render() {
     '"><span>BlockShire<small>ADMIN CONSOLE</small></span></a>' +
     '<div class="navlabel">工作台</div>' +
     ['overview', 'studio', 'presets', 'nfts', 'talents', 'store', 'treasury'].map(navlink).join('') +
+    '<a href="./pet-rules.html">'+icon('layers')+'宠物遭遇草稿</a>' +
     '<div class="navlabel">系统管理</div>' +
     ['metadata', 'genesis', 'history'].map(navlink).join('') +
     '<div class="foot"><a href="https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#admin-dashboard" target="_blank" rel="noopener">' +
@@ -366,7 +367,7 @@ function presetsPage() {
     '原始示例包含 13 位角色的天赋。下方显示当前单件效果，作物标签和地区独立判定。',
     '装配后生效。首次浇水、施肥和宠物增幅均为相对加成。',
     '装配后生效。原有地区生产周期与可种植范围继续适用。',
-    'Ver. 003 和 Ver. 004 RC2 的宠物上限为 3 只。Editor 新方案可装配 5 只，最多 1 只跟随，基础成长加成合计最高 75%。新方案尚未部署。',
+    'Ver. 003 和 Ver. 004 RC4 的宠物上限为 3 只。Editor 新方案可装配 5 只，最多 1 只跟随，基础成长加成合计最高 75%。新方案尚未部署。',
     '周期以区块为单位。实际收获量会受天气和照料情况影响。产出物可交易，部分还可用于投喂或合成。',
     '每栏最多放 3 只同品种动物，共用 1 个水槽。实际产量受天气与照料情况影响。',
     '下方为 3 款房屋和 3 款农场的建议加成，按单件计算。',
@@ -2264,7 +2265,8 @@ function openAsset(key){
 }
 function targetLinks(a){
   return '<div class="asset-links"><a class="btn" href="'+esc(bs.link('studio',a.key))+'">'+icon('photo',16)+'Studio 编辑</a>'+
-    '<a class="btn" href="'+esc(bs.link('editor',a.key))+'">'+icon('layers',16)+'场景预览</a></div>'
+    '<a class="btn" href="'+esc(bs.link('editor',a.key))+'">'+icon('layers',16)+'场景预览</a>'+
+    (a.collection==='Wildlife'&&a.generation===1?'<a class="btn" href="./pet-rules.html?asset='+encodeURIComponent(a.key)+'">遭遇参数</a>':'')+'</div>'
 }
 function assetChoices(){
   const list=catalogue().filter(a=>(!category||a.collection===category) &&

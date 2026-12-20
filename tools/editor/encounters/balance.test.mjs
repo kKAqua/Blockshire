@@ -1,3 +1,4 @@
+import {presetFor,scoutPlan,validateRule,ruleTraits,draft,saveCandidate,rulesFor,trialFor,saveTrial,saveParty} from '../../toolbox/pet-rules.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {encounterPlan,profile,harvests,growth,slots,sample} from './balance.mjs'
@@ -42,7 +43,7 @@ test('all pools conserve total rate and never draw locked tiers',()=>{
 test('15 profiles, cross-region meals, relative talents and five-slot growth cap',()=>{
   for(let id=1;id<=15;id++){
     const t=(id-1)%5,p=profile(bs,id,0)
-    assert.equal(p.ticks,[900,600,450,375,300][t])
+    assert.equal(p.ticks,[900,600,450,450,450][t])
     assert.equal(p.cost,[20,60,165,680,1035,25,90,270,840,1220,35,80,300,740,1135][id-1])
     assert.deepEqual(p.food.map(a=>a.count),t===4?[25,5]:[[5],[10],[15],[20]][t])
     assert.equal(profile(bs,id,4).rate,2200)
@@ -52,4 +53,46 @@ test('15 profiles, cross-region meals, relative talents and five-slot growth cap
   assert.equal(slots,5)
   assert.equal(growth(Array(slots).fill(300)),1500)
   assert.equal(growth(Array(slots).fill(2500)),7500)
+})
+test('a missing low tier cannot lock another species and only eligible weights count',()=>{
+  const config={rate:2000,rules:{1:{...presetFor(1),enabled:false},5:{...presetFor(5),weight:31}}}
+  const p=scoutPlan(0,max,undefined,config)
+  assert.equal(p.eligible,4)
+  assert.equal(p.odds[0],0)
+  assert.ok(Math.abs(p.odds[4]-.2*31/(25+12+6+31))<1e-10)
+  assert.equal(scoutPlan(0,{...max,full:true},2000,config).eligible,0)
+  assert.equal(scoutPlan(0,max,0,config).eligible,0)
+})
+test('time, season, local crop, weather and clear hours can be changed independently',()=>{
+  const config={rate:2000,rules:{1:{...presetFor(1),phases:0,clearPhases:1<<11,seasons:2,weather:1,matureCrop:3}}}
+  const input={...max,phase:11,clear:true,weather:0,season:1,matureMask:8}
+  const can=change=>scoutPlan(1,{...input,...change},2000,{...config,rules:{6:config.rules[1]}}).odds[0]>0
+  assert.ok(can({}))
+  for(const change of [{season:0},{weather:1},{clear:false},{phase:10},{matureMask:1}])assert.ok(!can(change))
+  assert.equal(scoutPlan(1,{...input,weather:3}).eligible,0)
+  for(const change of [{phases:0,clearPhases:0},{matureCrop:20},{chance:10001},{weight:0},{maxFeeds:6},
+    {seasons:0},{weather:16},{window:0},{units:0},{extra:0,extraUnits:3}])assert.throws(()=>validateRule({...presetFor(1),...change}))
+})
+test('saving and resetting a Dashboard draft reaches the album and scout calculator, never the wallet',async t=>{
+  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  const map=new Map()
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)}})
+  t.after(()=>{if(original)Object.defineProperty(globalThis,'localStorage',original);else delete globalThis.localStorage})
+  const record=await saveCandidate(5,{...presetFor(5),maxFeeds:5,window:555,chance:2300,units:7},3300,0,440)
+  assert.equal(record.version,1)
+  assert.equal(draft().cooldown,440)
+  assert.equal(profile(bs,5,0).maxFeeds,5)
+  assert.equal(profile(bs,5,0).percent,23)
+  assert.equal(profile(bs,5,0).rate,3300)
+  assert.equal(profile(bs,5,0).food[0].count,7)
+  assert.equal(profile(bs,5,0,true).rate,2000)
+  assert.equal(Object.fromEntries(ruleTraits(5,undefined))['Visit duration'],'555 ticks · 111 s at 10×')
+  assert.equal(rulesFor(2).window,600)
+  await assert.rejects(saveCandidate(5,null,2000,0))
+  await saveCandidate(5,null,2000,record.version,300)
+  assert.equal(profile(bs,5,0).ticks,450)
+  saveTrial(0,{count:10,kinds:1,phase:5})
+  assert.equal(scoutPlan(0,trialFor(0)).eligible,1)
+  saveParty([1,2,3,4,5],1)
+  assert.equal(scoutPlan(0,trialFor(0)).eligible,0)
 })

@@ -38,7 +38,7 @@ test('all visible world and asset controls produce a replay-protected transactio
     assert.deepEqual(s.world[x.id],values)
     assert.throws(()=>applyDemo(s,change),/版本/)
   }
-  assert.equal(methods.size,16)
+  assert.equal(methods.size,17)
   assert.equal(s.speed,11)
   assert.match(worldPage(ctx),/次日生效/)
   assert.doesNotMatch(page,/undefined|NaN/)
@@ -52,6 +52,7 @@ test('wrong owner is read-only while the two roles retain their own controls',()
     assert.equal(typeof worldEdit(ctx,'speed')==='function',account==='A')
     assert.equal(typeof worldEdit(ctx,'weights-1-0')==='function',account==='B')
     assert.equal(typeof worldEdit(ctx,'animalCare-0')==='function',account==='B')
+    assert.equal(typeof worldEdit(ctx,'scoutCooldown')==='function',account==='B')
     assert.equal(typeof worldEdit(ctx,'feederPrice')==='function',account==='B')
     assert.equal(typeof worldEdit(ctx,'FEE_BPS')==='function',account==='B')
   }
@@ -60,6 +61,7 @@ test('wrong owner is read-only while the two roles retain their own controls',()
 test('bad changes fail before generating the approval and cannot invalidate tools or occupied regions',()=>{
   const s=fixture()
   for(const [key,params] of [
+    ['scoutCooldown',[0]],['scoutCooldown',[65536]],['scoutCooldown',[1.1]],
     ['speed',[0]],['speed',[101]],['speed',[1.5]],['weights-1-0',[20,10,0]],
     ['weights-1-1',[90,11,0]],['weights-2-3',[20,0,5]],['productionRates-6',[10000,1]],
     ['productionRates-6',[10001,0]],['animalCare-0',[10000,30000]],['cropCare-0',[5000,5000,7500,0]],
@@ -114,6 +116,7 @@ test('every rule uses the requested snapshot, pricing units and active vs pendin
   const c={
     RoundPolicy:{speedRevision:pin('speedRevision',6n)},
     Marketplace:{feeRevision:pin('feeRevision',2n)},
+    Habitat:{},
     FarmBalance:{weatherRevision:pin('weatherRevision',3n)},
     NpcBoard:{questRevision:pin('questRevision',7n)},
   }

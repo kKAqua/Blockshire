@@ -7,6 +7,10 @@ import {Bestiary} from "../../src/Bestiary.sol";
 import {Wildlife, Habitat} from "../../src/Wildlife.sol";
 import {IWildlife} from "../../src/Homestead.sol";
 
+interface RuleJson {
+    function parseJsonString(string calldata json, string calldata key) external pure returns (string memory);
+}
+
 /// @dev No storage edits. Harvest progress, appearance rules, requests and callbacks use the public contracts.
 contract SpawnRulesTest is FarmScenario {
     Wildlife private wild;
@@ -265,5 +269,78 @@ contract SpawnRulesTest is FarmScenario {
         _save(1, s);
         assert(habitat.petRevision() == 1);
         assert(keccak256(abi.encode(habitat.spawnRule(1))) == keccak256(abi.encode(s)));
+    }
+
+    function testCooldownLockedAtScoutAndSharedRevision() public {
+        assert(habitat.scoutCooldown() == 300);
+        vm.startPrank(BOB);
+        vm.expectRevert(Habitat.NotPetAdmin.selector);
+        habitat.setScoutCooldown(17, 0);
+        vm.stopPrank();
+        vm.expectRevert();
+        habitat.setScoutCooldown(0, 0);
+        _save(1, _open(1));
+        vm.expectRevert(Habitat.StalePetRule.selector);
+        habitat.setScoutCooldown(90, 0);
+        habitat.setScoutCooldown(type(uint16).max, 1);
+        assert(habitat.petRevision() == 2);
+        uint256 a = _scout(ALICE);
+        habitat.setScoutCooldown(1, 2);
+        source.answer(address(wild), a, 20); // miss, counted at the prior setting
+        uint256 ready = vm.getBlockNumber() + type(uint16).max;
+        assert(wild.cooldown(ALICE) == ready);
+        vm.roll(ready - 1);
+        vm.startPrank(ALICE);
+        vm.expectRevert(Wildlife.Busy.selector);
+        wild.scout();
+        vm.stopPrank();
+        vm.roll(ready);
+        uint256 b = _scout(ALICE);
+        habitat.setScoutCooldown(300, 3);
+        source.answer(address(wild), b, 20);
+        assert(wild.cooldown(ALICE) == ready + 1 && habitat.petRevision() == 4);
+    }
+
+    function _contains(string memory value, string memory field) private pure returns (bool) {
+        bytes memory data = bytes(value);
+        bytes memory target = bytes(field);
+        for (uint256 i; i + target.length <= data.length; ++i) {
+            if (data[i] != target[0]) continue;
+            uint256 j = 1;
+            while (j < target.length && data[i + j] == target[j]) ++j;
+            if (j == target.length) return true;
+        }
+        return false;
+    }
+
+    function testInlineNftAndCollectionReadCurrentSpeciesRules() public {
+        _wheat(ALICE, 10);
+        _sow(ALICE, 0, 0);
+        uint256 scan = _scout(ALICE);
+        source.answer(address(wild), scan, 0);
+        vm.startPrank(ALICE);
+        uint256 meal = wild.feed();
+        source.answer(address(wild), meal, 0);
+        uint256 token = wild.claimPet();
+        vm.stopPrank();
+
+        string memory original = wild.tokenURI(token);
+        string memory traits = habitat.petAttributes(1);
+        assert(_contains(traits, "Harvests required") && _contains(traits, "Live crop types"));
+        assert(_contains(traits, "Scout enabled") && _contains(traits, "Max feeds"));
+        assert(_contains(traits, "Visit ticks") && _contains(traits, "Taming bps"));
+        assert(_contains(traits, "Encounter weight") && _contains(traits, "Season mask"));
+        assert(_contains(traits, "Weather mask"));
+        string memory json = string.concat('{"attributes":[{"trait_type":"Species","value":1}', traits, ']}');
+        assert(bytes(RuleJson(address(vm)).parseJsonString(json, ".attributes[1].trait_type")).length != 0);
+
+        Bestiary.Spawn memory s = habitat.spawnRule(1);
+        s.harvests = 777777;
+        _save(1, s);
+        string memory changed = habitat.petAttributes(1);
+        assert(_contains(changed, "777777") && !_contains(habitat.petAttributes(2), "777777"));
+        assert(keccak256(bytes(changed)) != keccak256(bytes(traits)));
+        assert(keccak256(bytes(wild.tokenURI(token))) != keccak256(bytes(original)));
+        assert(wild.ownerOf(token) == ALICE && wild.slotsUsed(ALICE) == 1);
     }
 }

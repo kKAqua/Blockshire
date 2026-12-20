@@ -1,5 +1,8 @@
 import {demand,duration,dueTicks,feeInSeed,readBreed,readCrop,readGearRules,readRecipes} from './balance.mjs?v=003rc5'
 
+import {scoutTraits,cropName} from './scout-rules.mjs'
+import {realSeconds} from './clock.mjs'
+
 // NFT appearance comes from Studio. Numerical game rules are read at the
 // wallet snapshot block, including for designs the player does not own.
 export async function liveTraits(ctx,card,traits) {
@@ -17,12 +20,29 @@ export async function liveTraits(ctx,card,traits) {
     const attributes=traits.map(([trait_type,value])=>({trait_type,value}))
     const result=new Map(talents.withTalents({attributes},bonuses,category===3).attributes.map(t=>[t.trait_type,t.value]))
     if(category===3){
-      const [meal,window,chance]=await c.Habitat.petRule(id,at)
-      const ingredients=meal.units+' × Farm #'+(4000+Number(meal.crop))
-      result.set('Visitor meal',ingredients+(meal.extraUnits?' + '+meal.extraUnits+' × Farm #'+(4000+Number(meal.extra)):''))
+      // A species is keyed by its Genesis design, not the ERC-721 token ID.
+      // A previously arrived visitor keeps the terms locked for that visit.
+      const modern=typeof c.Habitat.spawnRule==='function'
+      const [[meal,window,chance],rule,rate,cooldown]=await Promise.all([
+        c.Habitat.petRule(id,at),
+        modern?c.Habitat.spawnRule(id,at):null,
+        modern&&c.FarmBalance?.encounterRate?c.FarmBalance.encounterRate(at):null,
+        modern&&c.Habitat.scoutCooldown?c.Habitat.scoutCooldown(at):null
+      ])
+      if(modern){
+        result.set('Rule source','On-chain · block '+state.blockTag)
+        for(const [name,value] of Object.entries(scoutTraits(rule)))result.set(name,value)
+        if(rate!=null)result.set('Base scout rate',Number(rate)/100+'% · any eligible visitor')
+        const atSpeed=ticks=>realSeconds(ticks,state.speed)+'s at '+state.speed+'×'
+        if(cooldown!=null)result.set('Scout cooldown',cooldown+' ticks'+(state.speed?' · '+atSpeed(cooldown):''))
+        if(state.speed)result.set('Visit duration',atSpeed(window))
+      }
+      const name=n=>modern?cropName(n):'Farm #'+(4000+Number(n))
+      const ingredients=meal.units+' × '+name(meal.crop)
+      result.set('Visitor meal',ingredients+(meal.extraUnits?' + '+meal.extraUnits+' × '+name(meal.extra):''))
       result.set('Visit window (ticks)',String(window))
       result.set('Base taming chance',Number(chance)/100+'%')
-      result.set('Applies to','New visits')
+      result.set('Applies to',modern?'New scouts and visits':'New visits')
     }
     return [...result]
   }

@@ -1,5 +1,6 @@
 import {study,decodeMotion,drawPose,timing} from '../../toolbox/pet-motion.mjs?v=pets2'
-import {profile,encounterPlan,bonus,growth,slots,sample} from './balance.mjs?v=pet5'
+import {profile,encounterPlan,bonus,growth,slots,sample} from './balance.mjs?v=pet6'
+import {trialFor,saveTrial,subscribeRules,practiceParty,saveParty,draft,rulesFor,cropName,localCrop} from '../../toolbox/pet-rules.mjs?v=pet6'
 const $=id=>document.getElementById(id),bs=window.BS
 const world=$('world'),ctx=world.getContext('2d'),W=768,H=512
 const areas=['Firefly Forest','Tidal Cavern','Aurora Ruins']
@@ -50,29 +51,79 @@ function pickers(){
     const a=bs.get(key(i)),b=document.createElement('button'),pic=new Image()
     pic.src=art(a).front;pic.alt='';b.title=code(i)+' · '+a.name
     b.append(pic,document.createTextNode(a.name));b.setAttribute('aria-pressed',String(i===id))
-    b.onclick=()=>select(i)
+    b.onclick=()=>{waitingAtGate=false;$('result').value='success';select(i)}
     group.push(b)
   }
   $('species').replaceChildren(...group)
 }
 // Only this preview tab owns the practice loadout. No writes to a player's wallet.
-const party=Array(slots).fill(0)
-let activeSlot=0,following=-1,trial
+const savedParty=practiceParty(),party=savedParty.members
+let activeSlot=0,following=savedParty.slot,trial,trialRegion=-1,waitingAtGate=false,liveVisit,writing=false
+function storeParty(){
+  writing=true
+  try{saveParty(party,following)}finally{writing=false}
+}
 const num=(field,max)=>Math.max(0,Math.min(max,Math.floor(Number($(field).value)||0)))
 const pct=value=>Number((value*100).toFixed(3))+'%'
+function readTrial(){
+  const v=trialFor(region)
+  trialRegion=region
+  for(const k of ['kinds','phase','season','weather'])$(k).value=v[k]
+  $('harvests').value=v.count
+  $('clear').checked=v.clear
+  const fields=$('matureCrops')
+  fields.replaceChildren()
+  const crops=new Set([localCrop[region]])
+  for(let i=1;i<=5;i++){
+    const crop=rulesFor(region*5+i).matureCrop
+    if(crop!==255)crops.add(crop)
+  }
+  for(const crop of crops){
+    const check=document.createElement('input'),label=document.createElement('label')
+    check.type='checkbox';check.value=crop
+    check.checked=!!(v.matureMask&(1<<crop))
+    label.append(check,document.createTextNode(cropName(crop,bs)))
+    fields.append(label)
+  }
+}
+function parameters(){
+  let matureMask=0
+  for(const el of $('matureCrops').querySelectorAll('input:checked'))matureMask|=1<<Number(el.value)
+  const weather=num('weather',3)
+  $('clear').disabled=weather!==0
+  if(weather!==0)$('clear').checked=false
+  return {count:num('harvests',1000000),kinds:num('kinds',9),phase:num('phase',11),
+    season:num('season',3),weather,matureMask,mature:!!(matureMask&(1<<localCrop[region])),
+    clear:$('clear').checked,full:party.every(Boolean)}
+}
 function calculate(){
-  const input={count:num('harvests',999999),kinds:num('kinds',9),phase:num('phase',11),
-    mature:$('mature').checked,clear:$('clear').checked}
+  const input=parameters(),full=input.full
   trial=encounterPlan(region,input,recipe.rate)
-  const baseline=encounterPlan(region,input,recipe.rate,true),tier=(id-1)%5
   const old=profile(bs,id,Number($('hero').value),true)
-  const full=party.every(Boolean)
+  const baseline=encounterPlan(region,input,old.rate,true),tier=(id-1)%5
   $('spawn').textContent=full?'Full':pct(trial.odds[tier])
-  $('three').textContent=pct(recipe.three)
+  $('feedLimit').textContent='Within '+recipe.maxFeeds+(recipe.maxFeeds===1?' feed':' feeds')
+  $('three').textContent=pct(recipe.overall)
   $('compare').textContent='RC2 at this time · '+pct(baseline.odds[tier])+' per scout before slot limits · '+pct(old.three)+' in 3 feeds. Meal value '+old.cost+' → '+recipe.cost+' SEED at preset buyback rates.'
-  $('roll').disabled=full||!trial.eligible||!loaded
-  $('rolled').textContent=full?'Remove a practice pet to free a slot.':!trial.eligible?'No visitors unlocked at this farm yet.':
-    trial.odds[tier]?'Any visitor · '+recipe.rate/100+'%. Selected species · '+pct(trial.odds[tier]*recipe.three)+' to tame per scout with up to 3 feeds.':'Selected visitor locked. A scout can still find a lower tier.'
+  const ready=!!trial.eligible&&loaded
+  $('roll').disabled=$('scout').disabled=!ready
+  const target=trial.problems[tier],hint=trial.blocked||target
+  $('scoutStatus').dataset.ready=String(ready)
+  $('scoutStatus').textContent=ready?'Scout ready · '+trial.eligible+(trial.eligible===1?' eligible visitor':' eligible visitors'):
+    !loaded?'Reading the trail…':full?'Pet slots full':'Scout locked'
+  $('trailHint').textContent=ready?(target?pet.name+' · '+target:'Any visit '+pct(recipe.rate/10000)+' · '+pet.name+' '+pct(trial.odds[tier])):
+    (hint||'Check the calculator')+'.'
+  if(loaded&&stage==='empty'){
+    $('act').textContent='Scout'
+    $('act').disabled=!ready
+    if(waitingAtGate)$('toast').textContent=ready?'Tracks nearby · Choose Scout to search.':hint
+  }
+  Array.from($('species').children).forEach((b,j)=>{
+    b.dataset.open=String(!!trial.odds[j])
+    b.title=bs.get(key(region*5+1+j)).name+' · '+(trial.problems[j]||pct(trial.odds[j])+' per scout')
+  })
+  $('rolled').textContent=full?'Remove a practice pet to free a slot.':!trial.eligible?hint:
+    trial.odds[tier]?'Any visitor · '+recipe.rate/100+'%. Selected species · '+pct(trial.odds[tier]*recipe.overall)+' to tame per scout with up to '+recipe.maxFeeds+' feeds.':target+'. Other visitors are still eligible.'
 }
 function showParty(){
   const count=party.filter(Boolean).length
@@ -110,6 +161,7 @@ function equip(){
   if(!loaded||party.every(Boolean))return false
   if(party[activeSlot])activeSlot=party.indexOf(0)
   party[activeSlot]=id
+  storeParty()
   showParty()
   return true
 }
@@ -120,6 +172,7 @@ $('remove').onclick=()=>{
     following=-1
     if(loaded&&stage==='follow')restart()
   }
+  storeParty()
   showParty()
 }
 $('follow').onclick=async()=>{
@@ -128,10 +181,12 @@ $('follow').onclick=async()=>{
   await select(n)
   if(!loaded||id!==n||party[slot]!==n)return
   following=slot
+  storeParty()
   change('follow');showParty();world.focus({preventScroll:true})
 }
-$('roll').onclick=async()=>{
+$('scout').onclick=$('roll').onclick=async()=>{
   if(!loaded||party.every(Boolean)||!trial.eligible)return
+  waitingAtGate=false
   const result=sample(trial.odds)
   $('result').value=result?'random':'empty'
   if(!result){restart();$('rolled').textContent='Empty trail. Try an independent scout.';return}
@@ -139,13 +194,23 @@ $('roll').onclick=async()=>{
   if(loaded)$('rolled').textContent='Found '+pet.name+'! Use the real feed odds in this preview.'
 }
 for(let i=0;i<12;i++)$('phase').add(new Option(String((6+2*i)%24).padStart(2,'0')+':00',i))
-for(const field of ['harvests','kinds','phase','mature','clear'])$(field).oninput=()=>{if(recipe)calculate()}
+for(const field of ['harvests','kinds','phase','season','weather','matureCrops','clear'])$(field).oninput=()=>{
+  if(!recipe)return
+  writing=true
+  try{saveTrial(region,parameters())}finally{writing=false}
+  calculate()
+}
 function conditions(){
+  if(trialRegion!==region)readTrial()
   recipe=profile(bs,id,Number($('hero').value))
-  $('odds').textContent=recipe.percent+'% per feed'
+  $('dashboard').href='../../toolbox/admin/pet-rules.html?asset='+encodeURIComponent(key(id))
+  $('cadence').textContent='10× preview · One scout per 60s interval. Cooldown after the encounter · '+draft().cooldown/5+'s. No waiting in practice.'
+  const visiting=loaded&&['wild','approach','feeding','retry'].includes(stage)
+  const display=visiting?liveVisit:recipe
+  $('odds').textContent=display.percent+'% per feed'
   $('rarity').textContent=code(id)+' · '+recipe.tier
   $('conditions').textContent=recipe.requirement+' · '+recipe.ticks/5+'s visit at 10×'
-  $('food').replaceChildren(...recipe.food.map(({name,count,image})=>{
+  $('food').replaceChildren(...display.food.map(({name,count,image})=>{
     const row=document.createElement('div'),im=new Image(),n=document.createElement('b')
     im.src=image;im.alt='';n.textContent='× '+count
     row.append(im,document.createTextNode(name),n)
@@ -156,7 +221,7 @@ function conditions(){
 async function select(next,keep=false){
   const n=++epoch
   loaded=false;keys.clear();id=next;
-  for(const k of ['equip','roll','follow'])$(k).disabled=true
+  for(const k of ['equip','scout','roll','follow'])$(k).disabled=true
   region=Math.floor((id-1)/5)
   $('act').disabled=true;$('toast').textContent='Loading the trail…'
   $('clock').hidden=true;ctx.clearRect(0,0,W,H)
@@ -182,13 +247,15 @@ async function select(next,keep=false){
   }
 }
 function restart(){
+  liveVisit=recipe
   elapsed=0;attempts=0;remaining=$('result').value==='timeout'?5:recipe.ticks/5
   avatar=fromDock?actor(361,414,'back'):actor(313,302,'right')
   const start=inside({x:config.sx,y:config.sy})
   visitor=actor(start.x,start.y,'front')
   camX=zoom===1?384:avatar.x;camY=zoom===1?256:Math.min(avatar.y-30,H-H/(2*zoom))
   aim=fromDock?{x:363,y:333}:null;approaching=false;keys.clear();leaving=false
-  change($('result').value==='empty'?'empty':'wild')
+  change(waitingAtGate||$('result').value==='empty'?'empty':'wild')
+  conditions()
   paint()
 }
 function change(value){
@@ -197,7 +264,7 @@ function change(value){
     empty:['No tracks this time.','Find visitor'],
     wild:[pet.name+' appeared!','Approach & feed'],
     approach:['Approaching '+pet.name+'…','Cancel approach'],
-    feeding:['Offering '+recipe.food[0].name+'…','Feeding…'],
+    feeding:['Offering '+liveVisit.food[0].name+'…','Feeding…'],
     retry:['Still wary. Try another meal.','Feed again'],
     fled:['The visitor slipped away.','Try again'],
     tamed:['A new bond with '+pet.name+'!','Equip & follow'],
@@ -207,7 +274,7 @@ function change(value){
   $('act').textContent=cta
   $('act').disabled=value==='feeding'
   if(value==='tamed')showParty()
-  $('attempt').textContent=value==='empty'?'':attempts+' / 3 feeds'
+  $('attempt').textContent=value==='empty'?'':attempts+' / '+liveVisit.maxFeeds+' feeds'
   $('clock').hidden=!['wild','retry','approach','feeding'].includes(stage)
 }
 function approach(){
@@ -221,8 +288,8 @@ $('act').onclick=()=>{
   if(!loaded)return
   if(paused)toggle()
   if(stage==='approach'){cancel();return}
-  if(stage==='tamed'){if(equip()){following=activeSlot;change('follow');showParty();world.focus({preventScroll:true})}return}
-  if(stage==='empty'){$('result').value='success';restart();return}
+  if(stage==='tamed'){if(equip()){following=activeSlot;storeParty();change('follow');showParty();world.focus({preventScroll:true})}return}
+  if(stage==='empty'){$('scout').click();return}
   if(stage==='fled'||stage==='follow'){restart();return}
   approach()
 }
@@ -232,6 +299,7 @@ $('reset').onclick=()=>{if(paused)toggle();loaded?restart():select(id)}
 $('hero').onchange=()=>select(id,true)
 $('result').onchange=()=>{
   if(!loaded)return
+  waitingAtGate=false
   if(paused)toggle()
   if(stage==='retry'&&['random','success','fail'].includes($('result').value))return
   restart()
@@ -302,7 +370,7 @@ addEventListener('message',async e=>{
     await mounted
     const {region:r,hero:h}=e.data
     if(!Number.isInteger(r)||r<0||r>2||!Number.isInteger(h)||h<0||h>12)return
-    fromDock=true;$('hero').value=String(h);$('result').value='success';camera(true)
+    fromDock=true;waitingAtGate=true;$('hero').value=String(h);$('result').value='random';camera(true)
     select(r*5+1)
     world.focus({preventScroll:true})
     return
@@ -355,8 +423,8 @@ function update(dt){
     if(phase>=10)visitor.dir='front'
   }
   if(stage==='feeding'&&stageTime>1.1){
-    const mode=$('result').value,win=mode==='success'||(mode==='random'&&Math.random()*100<recipe.percent)
-    change(win?'tamed':attempts>=3?'fled':'retry')
+    const mode=$('result').value,win=mode==='success'||(mode==='random'&&Math.random()*100<liveVisit.percent)
+    change(win?'tamed':attempts>=liveVisit.maxFeeds?'fled':'retry')
   }
   if(stage==='follow'){
     if(distance(visitor,avatar)>38)move(visitor,avatar,129,dt,30)
@@ -440,6 +508,23 @@ bs.on(e=>{
   if([key(id),heroKey()].includes(e.key))select(id,true)
   else if(e.key.startsWith('Wildlife/')){pickers();showParty()}
   else if(e.key.startsWith('Farm/'))conditions()
+})
+subscribeRules((topic,r)=>{
+  if(writing||!recipe)return
+  if(topic==='trial'&&r!==region)return
+  if(topic==='party'){
+    const current=practiceParty()
+    following=current.slot
+    party.splice(0,party.length,...current.members)
+    if(loaded&&stage==='follow'&&party[following]!==id)restart()
+    showParty()
+    return
+  }
+  readTrial()
+  conditions()
+  if(topic==='rules'&&loaded&&['wild','retry','approach','feeding'].includes(stage)){
+    $('rolled').textContent='Dashboard updated · Existing visitor keeps its meal, timer and feed limit. Restart for the new visit.'
+  }
 })
 readyToTravel()
 const initial=bs.get(bs.selected)

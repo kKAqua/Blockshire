@@ -27,31 +27,8 @@ export function practiceRack(s){
   return {active:true,tools:gear,gearRules:{can:{uses:rules.canSize},bucket:{uses:1}},
     rules:{wear:{7002:1n,7003:1n,7006:1n}},npcs:[{id:2n,enabled:true,categories:0xf800n,actions:1n}]}
 }
-// Preview-only farm exit. Never write derived layers into the saved project.
-function trailPosition(region){
-  try{
-    const p=JSON.parse(localStorage.getItem('blockshire:encounter:dock:1:'+region))
-    if(Number.isFinite(p?.x)&&Number.isFinite(p?.y)&&p.x>=16&&p.x<=752&&p.y>=30&&p.y<=501)return p
-  }catch{}
-  return {x:686,y:317}
-}
-function withTrails(project){
-  return {...project,scenes:project.scenes.map(s=>{
-    if(s.kind!=='farm'||![0,1,2].includes(s.region))return s
-    const {x,y}=trailPosition(s.region)
-    const name=['Firefly Forest','Tidal Cavern','Aurora Ruins'][s.region]
-    const root='bs-trail-'+s.region,sign=root+'-sign'
-    const marker={id:root+'-star',type:'button',x,y:y-9,w:19,h:19,size:13,radius:6,anim:'float',
-      text:'✦',weight:700,color:'#b7ffcf',outline:'#ffda8e',fill:'#1e4245'}
-    const layers=[...(s.layers||[]),marker,
-      {id:root,name,type:'hot',x,y:y+9,w:24,h:18},
-      {id:sign,name,type:'hot',x,y:y-7,w:26,h:24}]
-    const links=[...(s.links||[]),...['enter','interact','click'].map(trigger=>({
-      id:root+'-'+trigger,trigger,source:trigger==='click'?sign:root,label:name,to:'$stay'
-    }))]
-    return {...s,layers,links}
-  })}
-}
+import {realms,withTrails,trailPosition,trailLink,trailBadge} from './scout.mjs'
+
 export function startPractice({design,editorMode=false,editorVisible=true,sheet,close,toast,journalBadge,back,leave}){
   const s=createPractice()
   let example=createShopExample(),lesson=createFeederExample()
@@ -78,7 +55,28 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
   const timing=()=>s.tick%900
   const snapshot=()=>({plots:s.plots,pens:s.pens,weather:s.rain?'rain':'fair',night:timing()>=450,hasSickle:s.tools[4]>0})
   const enableTrails=editorMode&&window.parent!==window
-  let originalProject,derivedProject,trailStamp
+  let originalProject,derivedProject,trailStamp,trial,badge,stopTrial
+  function openTrial(){
+    if(!enableTrails||ended||!editorVisible||site!=='farm')return
+    if(panel.open)close()
+    parent.postMessage({type:'blockshire:encounter:open',region,hero,house},location.origin)
+  }
+  // Eligibility here belongs to the Editor's encounter simulator, not the wallet
+  // or the disposable wheat tutorial. A click only navigates to that preview.
+  function showTrial(){
+    if(!trial||ended||!editorVisible||site!=='farm')return badge?.set('')
+    const farm=trial.trialFor(region)
+    const plan=trial.scoutPlan(region,farm)
+    const ready=!farm.full&&plan.odds.some(chance=>chance>0)
+    badge??=trailBadge($('game'),openTrial)
+    badge.set(ready?'Scout ready · Preview':'',realms[region])
+  }
+  if(enableTrails)import('../../toolbox/pet-rules.mjs?v=pet6').then(api=>{
+    if(ended)return
+    trial=api
+    stopTrial=api.subscribeRules(showTrial)
+    showTrial()
+  }).catch(()=>{trial=null;badge?.set('')})
   function previewProject(){
     if(!enableTrails)return design.project
     const stamp=JSON.stringify([0,1,2].map(trailPosition))
@@ -93,13 +91,13 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
     if(ended||!editorVisible||panel.open||site!=='farm'||e.origin!=='null')return
     const frame=$('world').querySelector('iframe')
     if(!frame||e.source!==frame.contentWindow||e.data?.channel!=='blockshire:world:3'||e.data.type!=='link')return
-    const match=/^bs-trail-([0-2])-(enter|interact|click)$/.exec(e.data.id)
-    if(match&&Number(match[1])===region)parent.postMessage({type:'blockshire:encounter:open',region,hero,house},location.origin)
+    if(trailLink(e.data.id,region))openTrial()
   }
   if(enableTrails)window.addEventListener('message',visitTrail)
   const equipment=()=>({hero,house,region,cast:design.cast,project:previewProject(),art:design.art})
   const guide=node($('game'),'button',null,'practice-tip')
   guide.type='button'
+  if(enableTrails)guide.style.maxWidth='46vw'
   guide.onclick=()=>open('tasks')
   const tasks=dock.querySelector('[data-open="tasks"]')
   const oldSync=sync.textContent
@@ -137,6 +135,7 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
   const handle=(action,d)=>{
     if(action==='scene'){
       site=d.kind
+      showTrial()
       $('world').setAttribute('aria-label',d.name)
       if(panel.open)panel.focus()
     }else if(!panel.open)open(action,d)
@@ -148,6 +147,8 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
     if(enableTrails)window.removeEventListener('message',visitTrail)
     world.destroy()
     guide.remove()
+    if(typeof stopTrial==='function')stopTrial()
+    badge?.remove()
     $('game').hidden=true
     $('splash').hidden=false
     sync.textContent=oldSync
@@ -221,7 +222,7 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
     if(notice)node(host,'div',notice,'study-result').setAttribute('role','status')
     if(['help','album','map'].includes(section)){
       const state=section==='album'?undefined:{playing:true,journey:{garden:{plots:s.plots},draws:[{equipped:hero},{equipped:house},{equipped:region}]}}
-      return renderPanel(host,{section,open,state,detail,travel,sceneKind:site,rows:design.rows,art:design.art,onBack:back,practice:true})
+      return renderPanel(host,{section,open,state,detail,travel,sceneKind:site,rows:design.rows,art:design.art,onBack:back,practice:true,editorMode})
         .catch(()=>{if(host.isConnected)line('Unable to load this page. Close it and try again.')})
     }
     if(section==='journal'){
@@ -453,7 +454,14 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
       return
     }
     line(section==='camp'?'Visit the Collection to see all pets. Taming is available in wallet play.':'Player listings require wallet play. Sell wheat at the produce stall and eggs at the Tavern in practice.')
-    if(section==='camp')see(nav(),'View pets','album',{collection:'Wildlife'})
+    if(section==='camp'){
+      see(nav(),'View pets','album',{collection:'Wildlife'})
+      if(enableTrails){
+        line('The star by the fishing dock leads to '+realms[region]+'. Try Scout in the encounter preview.')
+        if(site==='farm')button(nav(),'Visit '+realms[region],openTrial)
+        else go(nav(),'Go to farm','farm')
+      }
+    }
     see(nav(),'Open map','map')
   }
   $('splash').hidden=true
@@ -477,7 +485,7 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
   const timer=setInterval(loop,400)
   toast('Local practice · No wallet. Open Goals to get started.')
   return {open,focus:()=>world.focus(),visible(value){
-    editorVisible=value;pin()
+    editorVisible=value;pin();showTrial()
     if(value&&enableTrails){
       if(derivedProject!==previewProject())world.update(equipment())
       if(!panel.open)world.focus()
@@ -489,5 +497,6 @@ export function startPractice({design,editorMode=false,editorVisible=true,sheet,
     if(panel.open)close()
     world.update(equipment())
     if(target)world.travel(target)
+    showTrial()
   }}
 }

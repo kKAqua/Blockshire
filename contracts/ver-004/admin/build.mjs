@@ -5,6 +5,7 @@ import { keccak256, sha256 } from 'ethers'
 import { checkReleaseInterface, releaseTag } from '../scripts/deploy-core.mjs'
 import { livestockSnapshot } from '../scripts/nft-catalog.mjs'
 import { publicRound } from './round-link.mjs'
+import { initial, metadata } from './model.mjs'
 import { catalog, json } from '../scripts/rounds.mjs'
 const out = resolve(process.argv[2] || 'deployments/admin')
 import { assetPath } from '../../../scripts/asset-paths-v3.mjs'
@@ -89,6 +90,15 @@ const data = {
   original: json('config/genesis.example.json'),
   abi: Object.fromEntries(Object.entries(artifacts).map(([n, a]) => [n, a.abi])),
 }
+// Snapshot the candidate defaults without rewriting historical NFT files.
+// Connected views and exports use live Habitat values at one verified block.
+const preset = initial(data)
+for (const row of preset.rows.filter(r=>r.c===3)) {
+  const path='ver-003/nft/'+row.path
+  const source = art==='repo' ? join('../..',assetPath(path)) : join(art,path)
+  const {doc}=await metadata(preset,row,json(source))
+  write(row.metadata,JSON.stringify(doc,null,2)+'\n')
+}
 if (assetList) writeFileSync(assetList, JSON.stringify([...assets]))
 write('data.json', JSON.stringify(data))
 for (const f of [
@@ -103,6 +113,7 @@ for (const f of [
   'round-link.mjs',
   'model.mjs',
   'presets.mjs',
+  'spawn.mjs',
   'chain.mjs',
   'icons.mjs',
   '../scripts/talents.mjs',
@@ -112,6 +123,7 @@ for (const f of [
   const text = readFileSync('admin/' + f, 'utf8')
     .replaceAll("from 'ethers'", "from './ethers.min.js'")
     .replaceAll("from '../scripts/", "from './")
+    .replaceAll("from '../../../frontend/ver-004/game/scout-rules.mjs'", "from './play/scout-rules.mjs?v=pet5'")
   write(f.split('/').pop(), text)
 }
 for (const file of ['dist/ethers.min.js', 'LICENSE.md'])

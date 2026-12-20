@@ -11,6 +11,8 @@ import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=editor7'
 import {renderDraw,unopenedBundle} from './draw/index.mjs?v=editor7'
 import {weatherIcon} from './forecast.mjs?v=studio3'
 import {mountWorld} from './world/index.mjs?v=003rc5'
+import {realms,withTrails,trailNotice,trailBadge} from './scout.mjs'
+import {scoutChanged} from './ranch.mjs?v=003rc5'
 import {node,button,units,heading,renderPanel} from './panels.mjs?v=harvest2'
 import {checkout,message,renderAdmission} from './checkout.mjs?v=genesis1'
 import {rehearseOffer} from './admission.mjs?v=genesis1'
@@ -65,7 +67,8 @@ function open(section,detail={}){
   if(!design||!session&&!['album','help'].includes(section))return
   if(['well','plot'].includes(section)&&(detail.site!=='farm'||sceneKind!=='farm'))return
   const current=session
-  const host=sheet(section==='journal'?'Farm journal':heading(section,detail,current?.state),section)
+  const caption=section==='camp'&&detail.trail?realms[current?.state.ranch?.camp?.region]:null
+  const host=sheet(caption||(section==='journal'?'Farm journal':heading(section,detail,current?.state)),section)
   if(section==='journal'){
     if(!current?.state.playing)return close()
     dialog={section,detail}
@@ -75,7 +78,7 @@ function open(section,detail={}){
   }
   const page=dialog={section,detail}
   const valid=()=>current===session&&dialog===page&&host.isConnected
-  const ctx={...current,practice:practiceOnly,talents,formatEther,rows:design.rows,sceneKind,art:design.art,section,detail,open,close,travel,refresh,disconnect,
+  const ctx={...current,practice:practiceOnly,editorMode,talents,formatEther,rows:design.rows,sceneKind,art:design.art,section,detail,open,close,travel,refresh,disconnect,
     onBack:fn=>{if(valid())page.onBack=fn},
     onClock:fn=>{if(valid())page.onClock=fn},
     openPacks:()=>valid()&&setPacks(true),repeatPack:pool=>valid()&&repeatPack(pool),
@@ -114,6 +117,9 @@ function disconnect(){
   revision++
   const old=session
   sceneKind=selectedWallet=session=null
+  badge?.remove()
+  badge=projectSource=trailProject=null
+  lastScout=0
   submitting=false
   refreshing=null
   $('sync').disabled=false
@@ -156,18 +162,37 @@ function showClock(s){
   node(line,'span',labels.chain,'base-height')
   control.title='Weather forecast · Year '+c.year+' · '+weather[frame.weather]+' · '+s.speed+'× speed · 900 ticks per day · '+labels.chain
 }
+let projectSource,trailProject,badge,lastScout=0
+function visitTrail(){
+  if(!session?.state.playing||packs||submitting||panel.open||review.open||session.pending())return
+  if(sceneKind!=='farm')return travel('farm')
+  open('camp',{trail:true})
+}
+function showTrail(){
+  const s=session?.state,r=s?.ranch
+  if(!s?.playing||!r?.camp||packs||!sceneKind||session.pending())return badge?.set('')
+  const label=trailNotice(r.camp,r.pets.length,(s.live||s).tick)
+  if(!label)return badge?.set('')
+  badge??=trailBadge($('game'),visitTrail)
+  badge.set(label,sceneKind==='farm'?realms[r.camp.region]:'Go to farm')
+}
 function renderWorld(s){
   const stats=activity(s.journey.garden.plots,s.ranch.pens)
   journalBadge(stats)
   const [hero,house,region]=s.journey.draws.map(e=>Number(e.equipped))
   const frame=s.live||s
+  if(projectSource!==design.project){
+    projectSource=design.project
+    trailProject=withTrails(projectSource)
+  }
   const options={hero,house,region,night:frame.calendar.night,weather:['fair','rain','thunder','snow'][frame.weather],
     plots:s.journey.garden.plots,hasSickle:s.items[6]>0n,pens:s.ranch.pens,follower:s.ranch.follower,
-    project:design.project,cast:design.cast,art:design.art}
+    project:trailProject,scoutTrails:true,cast:design.cast,art:design.art}
   if(world)world.update(options)
   else world=mountWorld($('world'),options,(action,detail)=>{
     if(action==='scene'){
       sceneKind=detail.kind
+      showTrail()
       $('world').setAttribute('aria-label',detail.name)
       if(panel.open||review.open)(review.open?review:panel).focus()
     }else if(!panel.open&&!review.open&&session?.state.playing)open(action,{...detail,site:sceneKind})
@@ -197,6 +222,7 @@ function render(){
     onExit:s.playing?()=>setPacks(false):undefined
   })
   else renderWorld(s)
+  showTrail()
 }
 async function refresh(force=false){
   const c=session
@@ -377,7 +403,22 @@ async function tick(){
     if(c!==session||s!==c.state||submitting||refreshing)return
     if(frame?.changed){await refresh();return}
     if(frame){
+      const before=s.live||s
+      const camp=s.ranch.camp
+      const waitingResult=camp.visit.stage===1||camp.visit.stage===3
+      const boundary=[camp.until,camp.visit.deadline].some(n=>n&&before.tick<n&&frame.tick>=n)
+      const phase=frame.calendar.phase!==before.calendar.phase
+      // Check the chain at every region time window and during VRF delivery. Keep idle farm polling light.
+      if(!panel.open||dialog?.section==='camp'||boundary||phase){
+        if(boundary||phase||now-lastScout>=(waitingResult?3300:9000)){
+          lastScout=now
+          const changed=await scoutChanged(c,frame)
+          if(c!==session||s!==c.state||submitting||refreshing||review.open)return
+          if(changed||boundary)return await refresh()
+        }
+      }
       s.live=frame
+      showTrail()
       showClock(s)
       world?.update({night:frame.calendar.night,weather:['fair','rain','thunder','snow'][frame.weather]})
     }
@@ -388,6 +429,7 @@ async function tick(){
     }else if(frame)dialog?.onClock?.(frame)
   }catch{
     if(c===session){
+      badge?.set('')
       lastClock=Date.now()+10000
       toast('Time sync paused. Refresh to reconnect.')
     }

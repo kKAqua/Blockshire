@@ -1,4 +1,5 @@
-import { worldPage, worldEdit, worldFor, initialAnimalCare } from './world.mjs?v=v4rc4'
+import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=pet5'
+import { worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText } from './world.mjs?v=v4rc4'
 import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft, saveDraft} from './round-link.mjs?v=v4rc4'
 import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=v4rc4'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from 'ethers'
@@ -395,7 +396,7 @@ function presetsPage() {
     '原始示例包含 13 位角色的天赋。下方显示当前单件效果，作物标签和地区独立判定。',
     '装配后生效。首次浇水、施肥和宠物增幅均为相对加成。',
     '默认 1 格农田，从第 2 格起逐格开拓至 9 格。牧场起始 0 栏，最多 3 栏，每栏 3 个槽位。',
-    '生长加成按持有的宠物合计，每个钱包最多持有 3 只。驯服率为基础概率。',
+    '持有即装配，每个钱包最多 5 只。侦察到领取期间预留 1 位。宠物生长加成合计最高 75%，再计算角色和房屋增幅。驯服率为单次投喂的基础概率。',
     '周期按游戏刻计算。实际收获量会受天气和照料情况影响。收获或清理作物均消耗镰刀耐久。死亡作物没有产出。产出物可交易、投喂或合成。',
     '每栏最多养 3 只同品种动物，共用水槽，雨天和雷雨天自动补水。按栏解锁自动喂食槽。同栏共享储粮，各自计时，先到进食时间的先吃。同一刻余粮不足时轮流优先。本轮产物收取前，动物在饥饿时自动进食。空闲时到濒死门槛才进食。启动生产和收取产物仍需手动操作。死亡动物需支付 SEED 清理。',
     '下方为 3 款房屋和 3 款农场的建议加成，按单件计算。',
@@ -410,7 +411,7 @@ function presetsPage() {
         presetFacts(r) +
         '<div class="card-actions">' +
         btn('linkedAsset', '管理此款', 'mini', r.key) +
-        (r.c === 3 ? btn('petRule','来访规则','flat',r.key) : '') +
+        (r.c === 3 ? btn('spawnRule','侦察条件','flat',r.key)+btn('petRule','来访规则','flat',r.key) : '') +
         ([4, 6].includes(r.c) ? btn('farmEdit', farmAccess() ? '调整参数' : '查看参数', 'flat', r.key) : '') +
         (r.c < 4
           ? btn('talent', '调整天赋', 'flat', r.key)
@@ -644,13 +645,14 @@ function hubRules(r) {
     actions.push(btn('talent','款式天赋','mini',r.key))
     if (c === 0) actions.push(btn('race','种族天赋','mini',r.variant))
     let content = '<div class="tools">'+(talents.join('') || '<small>当前没有额外加成</small>')+'</div>'
-    if (c === 3 && r.g === 1) {
-      const v = s.petRules[id]
+    if (c === 3) {
+      const i=Number(r.variant), v=s.petRules[i]
       const food = farmFood(v.crop)+' × '+v.units+(v.extraUnits?' + '+farmFood(v.extra)+' × '+v.extraUnits:'')
-      actions.push(btn('petRule','来访与驯服','mini',r.key))
-      content += hubStats([['驯服食材',food],['基础驯服率',pct(v.chance)],['来访期限',num(v.window)+' 刻']])
+      actions.push(btn('spawnRule','侦察条件','mini',r.key),btn('petRule','来访与驯服','mini',r.key))
+      content += hubStats([...spawnFacts(s.spawnRules[i],farmFood),['驯服食材',food],['基础驯服率',pct(v.chance)],['来访期限',visitLength(v)]])
+      content += spawnWarnings(s,i,s.spawnRules[i]).map(t=>notice(esc(t),true)).join('')
     }
-    return block(c === 3 && r.g === 1 ? '天赋与驯服' : '生效天赋',content)
+    return block(c === 3 ? '天赋、侦察与驯服' : '生效天赋',content)
   }
   if (r.g !== 1) return ''
   if ([4,5,6,7].includes(c)) {
@@ -735,6 +737,7 @@ function assetLog(r) {
   const list = s.history.filter(x => {
     if (x.key) {
       if (x.key===r.key) return true
+      if (r.c===3 && x.contract==='Habitat') return Number(find(x.key)?.variant)===Number(r.variant)
       if (x.contract==='TalentLogic' && (r.c===8||r.c===10))
         return x.key.startsWith(r.c===8 ? '7-1-' : '5-1-')
       return ['TalentLogic','FarmBalance'].includes(x.contract) && related.has(x.key)
@@ -754,9 +757,11 @@ function assetLog(r) {
       return isProduce(r) && String(d.id) === r.id
     if (x.event === 'Listed' && x.contract === 'OfficialStore') return ll(d.asset) === collection &&
       (unique(r.c) ? r.tokens?.includes(String(d.id)) : String(d.id)===r.id)
+    if (x.contract==='Habitat' && x.event==='ScoutCooldownChanged') return r.c===3
+    if (x.contract==='Habitat' && ['PetRuleChanged','SpawnRuleChanged'].includes(x.event))
+      return r.c===3 && Number(d.species)===Number(r.variant)
     if (r.g!==1) return false
     if (x.event==='QuestTermsChanged') return Number(d.item)===0 ? r.c===11 : r.c>=4 && String(d.item)===r.id
-    if (x.event==='PetRuleChanged') return r.c===3 && String(d.species)===r.id
     if (x.contract==='FarmBalance' && d.id != null) {
       const family = ['CropRuleChanged','CropCareSet'].includes(x.event) ? [4,5] : ['BreedRuleChanged','AnimalCareSet'].includes(x.event) ? [6,7] : []
       return family.includes(r.c) && Number(d.id)===Number(r.id)%1000
@@ -905,7 +910,7 @@ function info(r) {
         ...(unique(r.c) ? [['Token ID', (r.tokens || []).join(', ') || '暂无']] : []),
       ]) +
       '<hr>' +
-      (r.g === 1 ? presetFacts(r) + '<hr>' : '') +
+      (r.g === 1 ? presetFacts(r) + '<hr>' : r.c===3 ? dl(spawnFacts(s.spawnRules[r.variant],farmFood)) : '') +
       (r.c < 4
         ? table(
             ['天赋', '来源', '生效值'],
@@ -929,6 +934,7 @@ function info(r) {
       '<div class="tools" style="margin-top:16px">' +
       (page === 'nfts' ? '' : btn('linkedAsset','管理此款','primary',r.key)) +
       (r.c < 4 ? btn('talent', '调整天赋', '', r.key) : '') +
+      (r.c === 3 ? btn('spawnRule','侦察条件','',r.key) : '') +
       btn('price', '商城定价', '', r.key) +
       btn('stock', '库存管理', '', r.key) +
       btn('metadataOne', '核对 JSON', '', r.key) +
@@ -979,7 +985,7 @@ async function review(next, restore) {
         esc(op.target + '.' + op.method) +
         '</p><hr>' +
         table(['变更项', '当前', '提交后'], rows, 'diff') +
-        (op.impact ? notice(esc(op.impact), op.method === 'burnProduce') : '') +
+        (op.impact ? notice(esc(op.impact), op.warning || op.method === 'burnProduce') : '') +
         more +
         '<details><summary>完整参数</summary><pre>' +
         esc(readable(op.args)) +
@@ -2304,21 +2310,92 @@ function editItem(method, r) {
   refresh()
 }
 
-const petImpact = '新来访的宠物按新配方、基础驯服概率和期限计算。已有来访保留原条件。旧版回收价只作用于旧入口，本轮正式回购价在「官方商城」设置。'
+const scoutImpact = '调整按物种作用于所有世代。已发送的侦察保留原判定，变更从下一次侦察起生效。'
+const scoutNotice = '资格按玩家在本农场的累计收获次数和田中同时存活的作物种类计算。成熟特产需留在田里，可计入种类数。权重只在该地区当前满足条件的物种间分配。'
+const visitLength = x => num(x.window)+' 刻 · '+elapsedText(x.window,s.speed)
+const scoutFields = ['seasons','weather','phases','clearPhases']
+const scoutOptions = k => {
+  if(k==='seasons'||k==='weather') return masks[k].slice(1)
+  const times=masks.phases.slice(1)
+  return times.map((t,n)=>t+'–'+times[(n+1)%12])
+}
+function editSpawnRule(r) {
+  const i=Number(r.variant), before=s.spawnRules[i], version=s.petRevision
+  const heading='侦察条件 · M'+String(i).padStart(3,'0')+' · '+r.zh
+  const editable=farmAccess()
+  const attrs=editable?'':'disabled'
+  const number=(k,range)=>field(k,spawnLabels[k]+' · '+range,before[k],attrs+' inputmode="numeric"')
+  const foods=[[255,'不限'],...Array.from({length:16},(_,n)=>[n,farmFood(n)+' · #'+(4000+n)])]
+  const region=masks.climates[1+Math.floor((i-1)/5)]
+  const body=notice(region+'秘境 · '+scoutImpact)+
+    grid(label('开放状态',sel('spawnEnabled',[[1,'开放'],[0,'暂停此物种']],Number(before.enabled),attrs))+
+      label(spawnLabels.matureCrop,sel('matureCrop',foods,before.matureCrop,attrs))+
+      number('harvests','0–1,000,000')+number('kinds','0–9')+
+      number('weight','1–10,000')+number('maxFeeds','1–5'))+
+    '<p class="hint">'+scoutNotice+'</p><hr>'+
+    '<p class="hint">按游戏时钟选择。每格两小时，起点包含、结束不含。仅勾选雨后时段可设置为雨后专属。前一日下雨或雷雨且今日转晴时，两个时段合并生效，天气需勾选晴。</p>'+
+    scoutFields.map(k=>'<h3>'+spawnLabels[k]+'</h3><div class="grid tri">'+
+      scoutOptions(k).map((name,n)=>check('scout-'+k+n,name,before[k]&(1<<n),attrs)).join('')+'</div>').join('')+
+    '<div id="spawn-summary" aria-live="polite"></div>'
+  const values=()=>({
+    enabled:value('spawnEnabled')==='1',
+    ...Object.fromEntries(['harvests','kinds','matureCrop','weight','maxFeeds'].map(k=>[k,Number(decimal(value(k)))])),
+    ...Object.fromEntries(scoutFields.map(k=>[k,readMask(scoutOptions(k),'scout-'+k)])),
+  })
+  function summary() {
+    const target=dialog.querySelector('#spawn-summary')
+    try {
+      const x=editable?values():before
+      validateSpawnRule(x)
+      const warnings=spawnWarnings(s,i,x)
+      target.innerHTML=dl(spawnFacts(x,farmFood))+warnings.map(t=>notice(esc(t),true)).join('')
+    } catch(e) { target.innerHTML=notice(esc(explain(e)),true) }
+  }
+  if (!editable) show(heading,body)
+  else {
+    editor(heading,body,()=>{
+      if(s.petRevision!==version) throw Error('宠物参数版本已更新，请重新打开')
+      const next=values()
+      const {args,method,fields}=spawnChange(s,i,next)
+      const previous=spawnText(before,farmFood), current=spawnText(next,farmFood)
+      const diff=fields.map(k=>[spawnLabels[k],previous[k],current[k]])
+      diff.push(['宠物版本',version,String(BigInt(version)+1n)])
+      const warnings=spawnWarnings(s,i,next)
+      return formOp('Habitat',method,args,heading,diff,{key:r.key,
+        impact:[...warnings,scoutImpact].join(' '),warning:warnings.length>0})
+    })
+    // Listen on the form elements, not the long-lived modal, which also hosts unrelated editors.
+    for (const el of $$('#dialog input, #dialog select')) el.addEventListener('input',summary)
+  }
+  summary()
+}
+
+const petImpact = '同一物种各世代共用来访规则。新来访的宠物按新配方、基础驯服概率和期限计算。已有来访保留原条件。旧版回收价只作用于旧入口，本轮正式回购价在「官方商城」设置。'
 function petRulesPage() {
   const rows = s.rows.filter(r=>r.c===3 && r.g===1).map(r => {
-    const x = s.petRules[r.id]
+    const i=Number(r.variant), x=s.petRules[i], rule=s.spawnRules[i], v=spawnText(rule,farmFood)
+    const warnings=spawnWarnings(s,i,rule)
+    const food=esc(farmFood(x.crop))+' × '+x.units+(x.extraUnits?' + '+esc(farmFood(x.extra))+' × '+x.extraUnits:'')
     return tr([
-      btn('linkedAsset',asset(r),'flat hub-row',r.key), btn('petRule', farmAccess() ? '调整' : '查看', 'mini', r.key),
-      esc(farmFood(x.crop)) + ' × ' + x.units + (x.extraUnits ? '<small>' + esc(farmFood(x.extra)) + ' × ' + x.extraUnits + '</small>' : ''),
-      pct(x.chance), num(x.window) + ' 刻', btn('talent', '查看天赋', 'flat', r.key),
+      btn('linkedAsset',asset(r),'flat hub-row',r.key)+
+        '<small>'+masks.climates[1+Math.floor((i-1)/5)]+' · '+v.enabled+' · 权重 '+v.weight+'</small>',
+      '收获 ≥ '+v.harvests+' · 活作物 ≥ '+v.kinds+
+        '<small>在田成熟作物 · '+esc(v.matureCrop)+'</small>'+warnings.map(t=>'<small>'+esc(t)+'</small>').join(''),
+      esc(v.phases)+(rule.clearPhases?'<small>雨后另开 '+esc(v.clearPhases)+'</small>':'')+
+        '<small>季节 '+v.seasons+' · 天气 '+v.weather+'</small>',
+      visitLength(x)+'<small>'+food+' · '+pct(x.chance)+' / 次，最多 '+rule.maxFeeds+' 次</small>',
+      '<div class="tools">'+btn('spawnRule','侦察条件','mini',r.key)+btn('petRule','来访与驯服','mini',r.key)+
+        btn('talent','天赋','flat',r.key)+'</div>',
     ])
   }).join('')
-  return '<section class="panel">' + table(['宠物','参数','驯服食材','基础驯服概率','来访期限','天赋'], rows) +
-    '</section><br>' + notice(petImpact)
+  return '<div class="tools">'+btn('worldEdit','基础遭遇率 '+pct(s.world.encounterRate[0]),'mini','encounterRate')+
+    btn('worldEdit','结果冷却 '+elapsedText(s.world.scoutCooldown[0],s.speed),'mini','scoutCooldown')+'</div>'+
+    notice('当前 '+s.speed+' 倍速。'+scoutNotice)+
+    '<section class="panel">'+table(['宠物','最低条件','开放时段 · 游戏时间','来访及单次投喂','参数'],rows)+
+    '</section><br>'+notice(scoutImpact+petImpact)
 }
 function editPetRule(r) {
-  const i=Number(r.id), before=s.petRules[i], heading='来访与驯服 · ' + r.zh
+  const i=Number(r.variant), before=s.petRules[i], heading='来访与驯服 · ' + r.zh
   const names = {crop:'主食材',units:'主食数量 · 1–255',extra:'附加食材',extraUnits:'附加数量 · 0–255',
     window:'期限 · 1–65,535 刻',chance:'概率 · 0–10,000 基点',price:'旧版回收价 · 整 SEED'}
   const foods = Array.from({length:16}, (_,n) => [n, farmFood(n) + ' · #' + (4000 + n)])
@@ -2819,6 +2896,8 @@ document.addEventListener('click', (e) => {
       case 'farmTab':
         farmTab = Number(v)
         return render()
+      case 'spawnRule':
+        return editSpawnRule(r)
       case 'petRule':
         return editPetRule(r)
       case 'itemEdit': {

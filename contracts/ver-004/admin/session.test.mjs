@@ -32,7 +32,8 @@ import {
   units,
 } from './model.mjs'
 import { worldChange } from './world.mjs'
-import { openRound, readFarmRules, readItemRules, indexEvents } from './chain.mjs'
+import { openRound, readFarmRules, readItemRules, readPetRules, indexEvents } from './chain.mjs'
+import { initialSpawnRule, spawnChange, spawnWarnings } from './spawn.mjs'
 const sample = () => ({
   plan: json('config/genesis.example.json'),
   rows: json('admin/catalog.json').map(([collection, id, category, name, zh]) => ({
@@ -230,6 +231,8 @@ test(
     await assert.rejects(user.prepare({target:'FarmBalance',method:'setCropRule',args:[]}),/权限/)
     await assert.rejects(user.prepare({target:'TalentLogic',method:'setMaterialCost',args:[]}),/权限/)
     await assert.rejects(user.prepare({target:'Habitat',method:'setPetRule',args:[]}),/权限/)
+    await assert.rejects(user.prepare({target:'Habitat',method:'setSpawnRule',args:[]}),/权限/)
+    await assert.rejects(user.prepare({target:'Habitat',method:'setScoutCooldown',args:[]}),/权限/)
     for(const [target,method] of [['FarmBalance','setDisposalRule'],['Marketplace','setFee'],['RoundPolicy','setSpeed'],['NpcBoard','setQuestScale']])
       await assert.rejects(user.prepare({target,method,args:[]}),/权限/)
     user.close()
@@ -303,6 +306,14 @@ test(
     assert.equal(liveRules.petRules[5].chance,800)
     assert.equal(liveRules.petRules[5].price,60000)
     assert.equal(liveRules.history.filter(e=>e.event==='PetRuleChanged').length,1)
+    for(let i=1;i<=15;i++)assert.deepEqual(liveRules.spawnRules[i],initialSpawnRule(i))
+    const gate=spawnChange(liveRules,5,{...liveRules.spawnRules[5],harvests:675,weight:8,maxFeeds:4})
+    await write('Habitat',gate.method,...gate.args)
+    await assert.rejects(x.prepare({target:'Habitat',...gate}),/已被更新/)
+    const scout=await x.reload()
+    assert.deepEqual(scout.spawnRules[5],gate.args[1])
+    assert.equal(scout.history.filter(e=>e.event==='SpawnRuleChanged').length,1)
+    assert.equal(scout.petRules[5].chance,800)
     assert.equal(liveRules.plan.wateringBps,900)
     assert.equal(liveRules.breedUnits[0],2)
     assert.equal(liveRules.plan.can.uses,6)
@@ -426,7 +437,7 @@ test(
       ['cropCare-0',[2000,4500,8000,5]], ['animalCare-1',[15000,27500,500000,1500000,60]], ['feederPrice',[150]],
       ['disposalRule',[1000,1,20]], ['wellRecovery',[12000]], ['troughRule',[1100000,10]],
       ['actionWear-7006',[3]], ['expansion-false-1',[650,7]], ['expansion-true-0',[400,1]],
-      ['starterGrant',[1400]], ['encounterRate',[2500]], ['weights-1-1',[25,15,0]],
+      ['starterGrant',[1400]], ['scoutCooldown',[510]], ['encounterRate',[2500]], ['weights-1-1',[25,15,0]],
       ['productionRates-2',[8000,200]], ['speed',[7]], ['FEE_BPS',[100]], ['questScale',[9000]], ['questTerms-4000',[8,30]],
     ]
     const preview=structuredClone(s)
@@ -439,7 +450,7 @@ test(
     const edited=await x.reload()
     for (const [id,values] of rules) assert.deepEqual(edited.world[id],values,id)
     assert.equal(edited.speed,7)
-    for (const name of ['SpeedChanged','StarterGrantSet','ExpansionSet','CropCareSet','AnimalCareSet','FeederPriceSet','WeightsChanged','FeeChanged','QuestScaleChanged','QuestTermsChanged'])
+    for (const name of ['ScoutCooldownChanged','SpeedChanged','StarterGrantSet','ExpansionSet','CropCareSet','AnimalCareSet','FeederPriceSet','WeightsChanged','FeeChanged','QuestScaleChanged','QuestTermsChanged'])
       assert.ok(edited.history.some(e=>e.event===name),name)
     const reopened=await openRound(wallet,data,m,who)
     assert.equal(reopened.state.speed,7)
@@ -728,6 +739,11 @@ const balancesAbi = {
   Marketplace:['function setFee(uint256,uint64)','function FEE_BPS()','function feeRevision()'],
   NpcBoard:['function questTerms(uint256)','function setQuestTerms(uint256,uint16,uint16,uint64)','function setQuestScale(uint16,uint64)','function questScale()','function questRevision()'],
   Habitat: ['function petRevision() view returns (uint64)',
+    'function spawnRule(uint8) view returns ((uint32,uint8,uint16,uint16,uint8,uint8,uint8,uint16,uint8,bool))',
+    'function setSpawnRule(uint8,(uint32,uint8,uint16,uint16,uint8,uint8,uint8,uint16,uint8,bool),uint64)',
+    'event SpawnRuleChanged(uint8 indexed species,uint64 indexed revision,(uint32,uint8,uint16,uint16,uint8,uint8,uint8,uint16,uint8,bool) rule)',
+    'function scoutCooldown() view returns (uint16)','function setScoutCooldown(uint16,uint64)',
+    'event ScoutCooldownChanged(uint64 indexed revision,uint16 ticks)',
     'function petRule(uint8) view returns ((uint8,uint8,uint8,uint8),uint16,uint16,uint256)',
     'function setPetRule(uint8,(uint8,uint8,uint8,uint8),uint16,uint16,uint256,uint64)'],
   Wildlife: ['function disposalFee(uint8) view returns (uint256)','function clearDeadAnimalAt(uint8,uint8,uint256)'],
@@ -850,6 +866,68 @@ test('item rules have an independent version and update effects, durability, fil
   ]) assert.throws(()=>bump(...args))
 })
 
+test('species-specific Scout gates work without a tier prefix and serialize identically across generations',async()=>{
+  const data=sample(), s=draftPreview(data)
+  assert.deepEqual([1,6,11].map(n=>s.spawnRules[n].harvests),[10,8,6])
+  assert.deepEqual([5,10,15].map(n=>s.spawnRules[n].matureCrop),[15,10,14])
+  assert.deepEqual([1,2,3,4,5].map(n=>s.petRules[n].window),[900,600,450,450,450])
+  const before=structuredClone(s.spawnRules[5])
+  assert.throws(()=>spawnChange(s,0,before))
+  assert.throws(()=>spawnChange(s,16,before))
+  assert.throws(()=>spawnChange(s,5,before),/没有变化/)
+  for(const patch of [{harvests:-1},{harvests:1000001},{kinds:10},{phases:4096},{clearPhases:4096},
+    {phases:0,clearPhases:0},{seasons:0},{seasons:16},{weather:0},{weather:16},{enabled:1},
+    {weight:0},{weight:10001},{maxFeeds:0},{maxFeeds:6},{matureCrop:16},{matureCrop:256},{matureCrop:1.5}])
+    assert.throws(()=>spawnChange(s,5,{...before,...patch}),undefined,JSON.stringify(patch))
+  const next={harvests:0,kinds:0,phases:0,clearPhases:3,seasons:2,weather:1,
+    matureCrop:255,weight:10000,maxFeeds:5,enabled:true}
+  const edit=spawnChange(s,5,next), stale=worldChange(s,'scoutCooldown',[310])
+  assert.deepEqual(edit.args,[5,next,'0'])
+  applyDemo(s,edit)
+  assert.throws(()=>applyDemo(s,stale),/版本/)
+  assert.deepEqual(s.spawnRules[5],next)
+  assert.deepEqual(s.spawnRules[4],initialSpawnRule(4))
+  const r=s.rows.find(x=>x.c===3&&x.variant===5)
+  assert.equal(provenance(data,s,r,false),'已调整')
+  assert.match(JSON.stringify(mechanics(s,r)),/雨后转晴/)
+  for (const row of [r,{...r,id:'1',g:2}]) {
+    const {doc}=await metadata(s,row,{attributes:[]})
+    const attrs=Object.fromEntries(doc.attributes.map(a=>[a.trait_type,a.value]))
+    assert.equal(attrs['Scout hours'],'None')
+    assert.match(attrs['After-rain bonus hours'],/06:00–10:00/)
+    assert.equal(attrs.Seasons,'Summer')
+    assert.equal(attrs.Weather,'Clear')
+    assert.equal(attrs['Mature crop'],'None')
+    assert.equal(attrs['Encounter weight'],10000)
+    assert.equal(attrs['Max feed attempts'],5)
+    assert.equal(attrs['Visit (ticks)'],450)
+    assert.deepEqual((await metadata(s,row,doc)).diff,[])
+  }
+  assert.equal(spawnWarnings(s,5,next).length,0)
+  assert.match(spawnWarnings(s,5,{...next,weather:2}).join(''),/雨后/)
+  assert.match(spawnWarnings(s,10,{...before,weather:8}).join(''),/季节与天气/)
+  assert.match(spawnWarnings(s,15,{...before,enabled:false}).join(''),/关闭/)
+  const cooldown=worldChange(s,'scoutCooldown',[550])
+  applyDemo(s,cooldown)
+  assert.deepEqual(s.world.scoutCooldown,[550])
+  assert.equal(s.petRevision,'2')
+  assert.throws(()=>applyDemo(s,edit),/版本/)
+})
+
+test('every Habitat read is pinned to one block and cannot fall back to a draft if one call fails',async()=>{
+  const s=draftPreview(sample()), at={blockTag:998}
+  const pin=(tag,v)=>{assert.equal(tag,at);return v}
+  const habitat={
+    petRevision:t=>pin(t,12n),
+    petRule:(i,t)=>pin(t,[{crop:1,units:5,extra:0,extraUnits:0},450n,5500n,10n**18n]),
+    spawnRule:(i,t)=>pin(t,Object.values({...initialSpawnRule(i),weight:i+20})),
+  }
+  await readPetRules(s,habitat,at)
+  for(let i=1;i<=15;i++)assert.equal(s.spawnRules[i].weight,i+20)
+  assert.equal(s.petRevision,'12')
+  await assert.rejects(readPetRules(s,{...habitat,spawnRule:()=>{throw Error('missing gate')}},at),/missing gate/)
+})
+
 test('each species has independent live terms and protects its food combination and legacy quote',()=>{
   const s=draftPreview(sample())
   const pet=s.rows.find(r=>r.key==='3-1-5')
@@ -858,7 +936,7 @@ test('each species has independent live terms and protects its food combination 
   assert.equal(edit.args[4],seed(60000))
   applyDemo(s,edit)
   assert.equal(s.petRevision,'1')
-  assert.equal(s.petRules[10].chance,500)
+  assert.equal(s.petRules[10].chance,1000)
   assert.match(JSON.stringify(mechanics(s,pet)),/7.5%/)
   assert.throws(()=>applyDemo(s,edit),/版本/)
   for(const patch of [{crop:14},{extra:15},{price:0},{price:1.5},{window:65536},{chance:10001},{units:0}])

@@ -1,6 +1,7 @@
 import {checkRules,readBreed,duration,feedingTerms,feeInSeed,checkedWear} from './balance.mjs?v=004rc4'
 import {readFeeder,readFeedStock,planFeeder} from './feeding.mjs?v=004rc4'
 export {planFeeder}
+import {realms,scoutReady} from './scout.mjs'
 import {renderExpansion} from './expansion.mjs?v=003rc5'
 import {realSeconds,rainNow,rainAtFarm} from './clock.mjs'
 // Positions in Wildlife are fixed. Position 0 remains empty if its occupant leaves.
@@ -106,12 +107,55 @@ async function readVisit(c,a,account,at,visit,rows) {
   }
   if (v.stage === 2) {
     // The visitor keeps its arrival terms when the species catalog changes.
-    const [food,chance]=await c.Habitat.visitMeal(account,at)
+    const [terms,limit]=await Promise.all([c.Habitat.visitMeal(account,at),
+      managed(c)?c.Habitat.visitLimit(account,at):3])
+    const [food,chance]=terms
+    v.limit=Number(limit)
+    check(v.limit>=1&&v.limit<=5,'Unexpected meal limit. Refresh the camp.')
     v.meal = [[Number(food.crop),food.units]]
     if (food.extraUnits) v.meal.push([Number(food.extra),food.extraUnits])
     v.chance = v.stage===3?visit.chance:await c.GameEngine.tamingChance(account,chance,at)
   }
   return v
+}
+
+// RC4 only exposed a prefix of three-slot-era eligibility. New rule sets can skip any species.
+const managed=c=>!!c.Habitat.interface?.hasFunction('spawnRule')
+const petSlots=c=>managed(c)?5:3
+const scoutPeriod=300
+async function scoutTerms(c,account,at,conditions){
+  const w=c.Wildlife
+  const [pause,until,period,chance,pool,revision]=await Promise.all([
+    c.RoundPolicy.paused(6,at),w.cooldown(account,at),w.nextPeriod(account,at),c.TalentLogic.encounterBps(account,at),
+    managed(c)?c.Habitat.scoutPool(account,at):null,
+    c.Habitat.petRevision?.(at)
+  ])
+  const mask=pool?Number(pool[0]):(1<<Number(conditions.eligible))-1
+  check(valid(mask,32)&&mask.toString(2).split('1').length-1===Number(conditions.eligible),
+    'The visitor pool changed. Refresh your farm.')
+  return {pause,until:Math.max(Number(until),Number(period)*scoutPeriod),chance,mask,weights:pool?.[1],revision}
+}
+
+// Poll only encounter reads between full game snapshots. An arrival or a changed pool
+// asks the shell to reload its pinned snapshot, never to sign a transaction.
+export async function scoutChanged({c,account,state},frame){
+  const {camp,pets}=state.ranch,w=c.Wildlife
+  const at={blockTag:frame.blockTag}
+  const v=camp.visit,latest=await w.encounter(account,at)
+  if(Number(latest.stage)!==v.stage||latest.request!==v.request||Number(latest.attempts)!==v.attempts||
+    Number(latest.species)!==v.species||Number(latest.deadline)!==v.deadline)return true
+  if(v.stage===1||v.stage===3){
+    const next=await c.RoundRandomness.requests(v.key,at)
+    return (Number(next.state)===2)!==v.cached
+  }
+  if(v.stage!==0)return false
+  const [conditions,held]=await Promise.all([w.conditions(account,at),w.balanceOf(account,at)])
+  if(Number(held)!==pets.length||Number(conditions.eligible)!==camp.eligible||
+    Number(conditions.harvests)!==camp.harvests||Number(conditions.kinds)!==camp.kinds||
+    conditions.farmId!==camp.farmId)return true
+  if(!camp.eligible||pets.length>=camp.slots)return false
+  const next=await scoutTerms(c,account,at,conditions)
+  return Object.keys(next).some(k=>next[k]!==camp[k])
 }
 
 export async function readRanch({c,a,account,at,state,rows}) {
@@ -149,13 +193,19 @@ export async function readRanch({c,a,account,at,state,rows}) {
   }))
   const key = companionKey(a,account)
   const v = await readVisit(c,a,account,at,visit,rows)
-  const camp = {level:Number(conditions.level),kinds:Number(conditions.kinds),
+  const camp = {level:Number(conditions.level),kinds:Number(conditions.kinds),farmId:conditions.farmId,
+    region:Number(conditions.region??1n)-1,slots:petSlots(c),mask:0,
     harvests:Number(conditions.harvests),eligible:Number(conditions.eligible),visit:v}
-  if (v.stage === 0 && camp.eligible && pets.length < 3) {
-    const [pause,until,period,chance] = await Promise.all([
-      c.RoundPolicy.paused(6,at),w.cooldown(account,at),w.nextPeriod(account,at),c.TalentLogic.encounterBps(account,at),
-    ])
-    Object.assign(camp,{pause,until:Math.max(Number(until),Number(period)*300),chance})
+  if(v.stage===0&&camp.eligible&&pets.length<camp.slots){
+    Object.assign(camp,await scoutTerms(c,account,at,conditions))
+    const ids=Array.from({length:5},(_,i)=>i).filter(i=>camp.mask&(1<<i)).map(i=>camp.region*5+i+1)
+    camp.visitors=await Promise.all(ids.map(async id=>{
+      const pet=display(rows,'Wildlife',id),name=pet?.name||'M'+String(id).padStart(3,'0')
+      const [food,window]=await c.Habitat.petRule(id,at)
+      const meal=[[Number(food.crop),food.units]]
+      if(food.extraUnits)meal.push([Number(food.extra),food.extraUnits])
+      return {name,meal,window}
+    }))
   }
   return {pens,pets,animals,feed,allowance,disposal:state.rules.disposal,tick:Number(tick),camp,key,
     follower:companion(key,pets),breeds:state.rules.breeds,feedBps:state.gearRules.feedBps}
@@ -296,9 +346,18 @@ export async function planCamp(ctx,kind) {
     'The encounter changed. Refresh the camp.')
   if (kind === 'scout') {
     const camp = state.ranch.camp
-    check(!v.stage && camp.eligible && !camp.pause && state.ranch.pets.length < 3 && Number(tick) >= camp.until)
-    return {title:'Scout the woods',summary:'Reserve one pet slot while scouting. Keep this farm equipped until the encounter ends.',
-      steps:[step('scout')]}
+    const changed='Scouting conditions changed. Refresh the camp.'
+    check(scoutReady(camp,state.ranch.pets.length,tick),changed)
+    const [conditions,held,playing]=await Promise.all([
+      w.conditions(account),c.Habitat.holdings(account),c.Homestead.canPlay(account)
+    ])
+    check(playing&&held.length<camp.slots&&camp.farmId===conditions.farmId&&
+      Number(conditions.eligible)===camp.eligible,changed)
+    const next=await scoutTerms(c,account,{},conditions)
+    check(Object.keys(next).every(k=>next[k]===camp[k]),changed)
+    return {title:'Scout · '+realms[camp.region],summary:perCent(camp.chance)+
+      ' chance of a visit. One pet slot is reserved until you finish. Keep this farm equipped. Gas applies even if no pet appears.',
+      steps:[step('scout')],validate:()=>planCamp(ctx,'scout')}
   }
   if (kind === 'claim') {
     check(v.stage === 4)
@@ -316,7 +375,7 @@ export async function planCamp(ctx,kind) {
     check(tick >= latest.deadline)
     return {title:'End visit',summary:'Release the reserved pet slot after the visit.',steps:[step('expire',account)]}
   }
-  check(kind === 'tame' && tick < latest.deadline && latest.attempts < 3n,'The feeding window has closed.')
+  check(kind === 'tame' && tick < latest.deadline && Number(latest.attempts)<v.limit,'The feeding window has closed.')
   const [meal,chance]=await c.Habitat.visitMeal(account)
   check(await c.GameEngine.tamingChance(account,chance)===v.chance,
     'The visitor changed. Refresh the camp.')
@@ -400,8 +459,21 @@ export function renderRanch(host,ctx) {
   const update = ()=>act(()=>refresh())
   if (section === 'camp') {
     const {camp,pets} = r, v = camp.visit
+    const now=Number(state.live?.tick??r.tick)
+    const countdown=(deadline,label)=>{
+      const timer=note(book,label(seconds(deadline-now)))
+      ctx.onClock?.(frame=>{timer.textContent=label(seconds(deadline-Number(frame.tick)))})
+    }
     const book = element(host,'article',null,'tile')
-    element(book,'h3','Wildlife')
+    const realm=realms[camp.region]
+    if(detail?.trail&&realm){
+      const banner=element(book,'img')
+      banner.alt=realm
+      banner.src='../../editor/art/encounters/'+realm.toLowerCase().replace(' ','-')+'.png'
+      banner.style.cssText='display:block;width:100%;height:clamp(95px,19vh,172px);object-fit:cover;image-rendering:pixelated;border:2px solid #8b5935'
+      banner.onerror=()=>banner.remove()
+    }
+    element(book,'h3',realm||'Wildlife')
     note(book,'Farm level '+camp.level+' · '+camp.harvests+' harvests · '+camp.kinds+' crops growing')
     const go = kind=>()=>submit(()=>planCamp(ctx,kind))
     if (v.name) {
@@ -410,23 +482,40 @@ export function renderRanch(host,ctx) {
       element(line,'strong',v.name)
     }
     if (v.stage === 0) {
-      if (pets.length >= 3) note(book,'All three pet places are taken.')
-      else if (!camp.eligible) note(book,'Make 10 harvests on this farm and keep at least one crop growing to start scouting.')
-      else if (camp.pause) note(book,'Scouting is paused.')
-      else if (camp.until > r.tick) note(book,'Scout again in '+seconds(camp.until-r.tick)+'.')
+      if (pets.length >= camp.slots) note(book,'All '+camp.slots+' pet slots are taken. Free a slot before scouting.')
+      else if (!camp.eligible) note(book,'No visitors meet the farm conditions right now. See Collection for crop and time requirements.')
+      else if (camp.pause||!Number(camp.chance)) note(book,'Scouting is unavailable right now.')
+      else if (camp.until > now) countdown(camp.until,left=>'Scout again in '+left+'.')
       else {
-        note(book,'Eligible through tier '+camp.eligible+' · '+perCent(camp.chance)+' chance of a visit.')
-        button(book,'Scout the woods',go('scout'))
+        note(book,'Scout ready · '+perCent(camp.chance)+' chance of a visit.')
+        note(book,'Possible visitors · '+camp.visitors.map(p=>p.name).join(' · '))
+        if(detail?.trail){
+          const stock=state.journey.garden.stock
+          const enough=pet=>pet.meal.every(([crop,n])=>stock[16+crop]>=n)
+          const ready=camp.visitors.filter(enough).length
+          const list=element(book,'details')
+          const summary=element(list,'summary','Meal check · '+ready+' / '+camp.visitors.length+' recipes ready')
+          summary.style.cursor='pointer'
+          list.open=ready===0
+          note(list,'Bring food before scouting. Each offer uses one meal. A visit starts when the result arrives.')
+          for(const pet of camp.visitors){
+            const meal=pet.meal.map(([crop,n])=>title(rows,4000+crop)+' '+stock[16+crop]+'/'+n).join(' + ')
+            note(list,(enough(pet)?'✓ ':'')+pet.name+' · '+seconds(pet.window)+' · '+meal)
+          }
+        }
+        if(detail?.trail)button(book,'Scout',go('scout'))
+        else button(book,'Visit '+realm,()=>ctx.open('camp',{trail:true}))
       }
+      if(ctx.open)button(book,'Pet Collection',()=>ctx.open('album',{collection:'Wildlife'}),false,false)
     } else if (v.stage === 1 || v.stage === 3) {
       if (v.cached) button(book,'Reveal result',go('deliver'))
       else note(book,v.stage === 1 ? 'Scouting in progress. Check back for a visitor.' : 'Meal sent. Waiting for a taming result.')
     } else if (v.stage === 2) {
-      if (r.tick >= v.deadline) {
+      if (now >= v.deadline) {
         note(book,'The visitor has left. Release the reserved pet slot.')
         button(book,'End visit',go('expire'))
       } else {
-        note(book,seconds(v.deadline-r.tick)+' left · '+(3-v.attempts)+' attempts left · '+perCent(v.chance)+' chance per meal')
+        countdown(v.deadline,left=>left+' left · '+(v.limit-v.attempts)+' attempts left · '+perCent(v.chance)+' chance per meal')
         const stock = state.journey.garden.stock
         for (const [crop,n] of v.meal) note(book,title(rows,4000+crop)+' · '+stock[16+crop]+' in bag · '+n+' needed')
         const short = v.meal.some(([crop,n])=>stock[16+crop]<n)
@@ -437,7 +526,7 @@ export function renderRanch(host,ctx) {
       button(book,'Claim pet',go('claim'))
     }
     button(book,'Refresh',update,false,false)
-    element(host,'h3','Companions · '+pets.length+' / 3')
+    element(host,'h3','Companions · '+pets.length+' / '+camp.slots)
     if (pets.length) note(host,'All owned pets contribute their bonuses. Your choice of walking companion is saved on this device.')
     const list = element(host,'div',null,'grid')
     for (const pet of pets) {

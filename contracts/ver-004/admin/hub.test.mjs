@@ -90,7 +90,11 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
     for(const name of ['issue','stock','price','metadataOne','assetLog','info'])
       assert.ok(html.includes('data-act="'+name+'" class="mini" data-v="'+r.key+'"'),name+' '+r.key)
     if(r.c<4) assert.match(html,/data-act="talent"/)
-    if(r.c===3) assert.match(html,/data-act="petRule"/)
+    if(r.c===3) {
+      assert.match(html,/data-act="petRule"/)
+      assert.match(html,/data-act="spawnRule"/)
+      assert.match(html,/scoutCooldown\|3-1-/)
+    }
     if(r.c>=4 && r.c<=7) {
       const crop=r.c<6, i=Number(r.id)%1000
       assert.ok(html.includes('data-v="'+(crop?'4-1-':'6-1-')+((crop?3000:5000)+i)+'"'))
@@ -100,6 +104,26 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
     }
     if(r.c>=11) assert.ok(html.includes('setDurability|'+r.key))
   }
+  await click('linkedAsset','3-1-5')
+  await click('spawnRule','3-1-5')
+  assert.equal(fields.matureCrop.value,'15')
+  assert.equal(fields['scout-clearPhases2'].checked,true)
+  assert.equal(fields['scout-phases1'].checked,true)
+  fields.weight.value='0'
+  await click('submit','',true)
+  assert.match(el('.err').textContent,/权重/)
+  fields.weight.value='31'
+  fields.harvests.value='671'
+  fields['scout-phases1'].checked=false
+  await accept()
+  assert.match(app.innerHTML,/671 次/)
+  await click('spawnRule','3-1-5')
+  assert.equal(fields.weight.value,'31')
+  assert.equal(fields['scout-phases1'].checked,false)
+  await click('close')
+  await click('assetLog','3-1-5')
+  assert.match(dialog.innerHTML,/671/)
+  await click('close')
   filter('collection','Items')
   assert.equal((el('#hub-list').innerHTML.match(/data-act="selectAsset"/g)||[]).length,7)
   filter('query','不存在的款式')

@@ -21,6 +21,7 @@ import {
 import { allFields, effectIds } from '../scripts/talents.mjs'
 
 import { readWorld, worldMethods, revisionFor } from './world.mjs?v=v4rc4'
+import { decodeSpawnRule } from './spawn.mjs?v=pet5'
 const allowed = {
   AttributeRegistry: [
     'setGeneration',
@@ -30,7 +31,7 @@ const allowed = {
     'registerItem',
   ],
   Homestead: ['registerPropertyWithBonuses'],
-  Habitat: ['setPetRule'],
+  Habitat: ['setPetRule','setSpawnRule','setScoutCooldown'],
   FarmBalance: ['setCropRule', 'setBreedRule',...worldMethods],
   TalentLogic: ['setEffectBps', 'setFill', 'setDurability', 'setMaterialCost'],
   TalentBook: ['editRaceChecked', 'editDesignChecked'],
@@ -144,7 +145,7 @@ export function indexEvents(s, logs, contracts, addresses) {
       cash ||
       contract === 'RoundPolicy' ||
       (contract === 'Marketplace' && name==='FeeChanged') ||
-      (contract === 'Habitat' && name === 'PetRuleChanged') ||
+      (contract === 'Habitat' && ['PetRuleChanged','SpawnRuleChanged','ScoutCooldownChanged'].includes(name)) ||
       contract === 'FarmBalance' ||
       (contract === 'TalentLogic' && ['EffectSet','FillSet','DurabilitySet','MaterialSet'].includes(name)) ||
       (contract === 'NpcBoard' && ['NpcChanged', 'NpcRemoved', 'BudgetsChanged', 'QuestScaleChanged', 'QuestTermsChanged'].includes(name)) ||
@@ -311,6 +312,7 @@ export async function readPetRules(s, habitat, at) {
     await Promise.all(Array.from({length:5}, async (_,offset) => {
       const i=first+offset
       const [food,window,chance,price]=await habitat.petRule(i,at)
+      s.spawnRules[i]=decodeSpawnRule(await habitat.spawnRule(i,at))
       s.petRules[i]={crop:Number(food.crop),units:Number(food.units),extra:Number(food.extra),
         extraUnits:Number(food.extraUnits),window:Number(window),chance:Number(chance),price:Number(formatUnits(price,18))}
     }))
@@ -500,7 +502,7 @@ export async function openRound(wallet, data, m, account) {
         check(String(await c.FarmBalance.balanceRevision()) === String(op.args.at(-1)),
           '农牧参数已被更新，请刷新后重新预览')
       }
-      if (op.target === 'Habitat') {
+      if (op.target === 'Habitat' && !revision) {
         check(String(await c.Habitat.petRevision()) === String(op.args.at(-1)),
           '宠物参数已被更新，请刷新后重新预览')
       }

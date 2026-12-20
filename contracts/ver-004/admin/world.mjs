@@ -41,6 +41,8 @@ const resources = [
     [limits('时钟倍率 · 1 至 100',1,100,x=>x+'×')],[],{target:'RoundPolicy',revision:'speedRevision'}),
   spec('starterGrant','市场与奖励','新手奖励','新激活账号按新额度领取 SEED，已激活钱包不补发。',[1000],
     [limits('奖励 · 整 SEED',0,1000000)]),
+  spec('scoutCooldown','市场与奖励','侦察结果冷却','每 300 刻为一个固定侦察周期，每周期最多一次。此处调整结果后的冷却时长，按发起侦察时的值锁定。下一次侦察须同时满足周期和冷却要求。',[300],
+    [limits('冷却 · 游戏刻',1,65535)],[],{target:'Habitat',revision:'petRevision'}),
   spec('encounterRate','市场与奖励','野生动物遭遇率','作用于下一次侦察。天赋仍会提高基础概率，最终概率不超过 100%。',[2000],
     [points('基础概率')]),
   spec('FEE_BPS','市场与奖励','玩家交易手续费','只影响新订单。官方商城售价和回购预算独立管理。',[200],
@@ -174,13 +176,13 @@ function careSummary(s,i,values) {
 }
 function display(s,x,i,v) {
   const formatted=x.fields[i].fmt(v)
-  return x.getter==='animalCare' && i<4 ? formatted+' 刻（约 '+elapsedText(v,s.speed)+'）' : formatted
+  return (x.getter==='animalCare' && i<4 || x.getter==='scoutCooldown') ? formatted+' 刻（约 '+elapsedText(v,s.speed)+'）' : formatted
 }
 function format(s,x,v) {
   const parts = x.fields.flatMap((f,i)=>{
     if (!f.max) return []
     const [name,unit]=f.name.split(' · ')
-    if (x.getter==='animalCare' && i<4) return [name+' '+display(s,x,i,v[i])]
+    if (x.getter==='animalCare' && i<4 || x.getter==='scoutCooldown') return [name+' '+display(s,x,i,v[i])]
     const suffix=unit==='整 SEED'?' SEED':['SEED','游戏刻','份','点','餐'].includes(unit)?' '+unit:''
     return [name+' '+f.fmt(v[i])+suffix]
   })
@@ -264,7 +266,7 @@ export function worldFor(scope,r) {
   const i=Number(r.id)%1000
   let items=[]
   if(r.c===2) items=resources.filter(x=>x.getter==='weights'&&x.params[0]===Number(r.climate))
-  if(r.c===3) items=[byId.get('encounterRate')]
+  if(r.c===3) items=[byId.get('encounterRate'),byId.get('scoutCooldown')]
   if([4,5].includes(r.c)) items=[byId.get('cropCare-'+i),byId.get('productionRates-6')]
   if([6,7].includes(r.c)) items=[byId.get('animalCare-'+i),byId.get('feederPrice'),byId.get('troughRule'),byId.get('disposalRule')]
   if(r.c>=11 && r.c<=15) {

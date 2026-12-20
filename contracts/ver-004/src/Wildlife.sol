@@ -167,7 +167,6 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
     }
 
     function scout() external admitted nonReentrant returns (uint256) {
-        IRoundAccess(address(home.admission())).checkOpen(6);
         uint256 tick = _tick();
         uint256 period = tick / PERIOD;
         if (visits[msg.sender].stage != Stage.Idle || period < nextPeriod[msg.sender] || tick < cooldown[msg.sender]) {
@@ -229,7 +228,8 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         delete requester[id];
         visit.request = 0;
         if (visit.stage == Stage.Scouting) {
-            (visit.species, visit.generation, visit.design) =
+            uint16 window;
+            (visit.species, visit.generation, visit.design, window) =
                 habitat.resolve(player, visit.generation, visit.region, visit.chance, word);
             visit.chance = 0;
             if (visit.species == 0) {
@@ -237,7 +237,7 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
                 return;
             }
             visit.stage = Stage.Visiting;
-            visit.deadline = tick + habitat.arrive(player, visit.species);
+            visit.deadline = tick + window;
             emit Arrived(player, visit.species, visit.deadline);
         } else {
             if (visit.stage != Stage.Feeding) revert InvalidRequest();
@@ -381,7 +381,7 @@ contract Habitat {
         emit PetRuleChanged(species, ++petRevision, food, window, chance, price);
     }
 
-    function arrive(address player, uint8 species) external returns (uint16 window) {
+    function arrive(address player, uint8 species) public returns (uint16 window) {
         if (msg.sender != wildlife) revert NotPetAdmin();
         Bestiary.Recipe memory food;
         uint16 chance;
@@ -559,6 +559,7 @@ contract Habitat {
         if (msg.sender != wildlife) revert NotPetAdmin();
         Wildlife token = Wildlife(wildlife);
         Homestead home = token.home();
+        IRoundAccess(address(home.admission())).checkOpen(6);
         (farmId, region) = token.workshop().farmOf(player);
         Pool memory p = _pool(home, player, farmId, region);
         rate = home.talentLogic().encounterBps(player);
@@ -570,13 +571,13 @@ contract Habitat {
 
     /// No live rules are consulted to change a previously requested draw.
     function resolve(address player, uint32 gen, uint8 region, uint16 rate, uint256 word)
-        external returns (uint8 species, uint32 generation, uint64 design)
+        external returns (uint8 species, uint32 generation, uint64 design, uint16 window)
     {
         if (msg.sender != wildlife) revert NotPetAdmin();
         uint80 weights = pendingWeights[player];
         delete pendingWeights[player];
         uint256 scale = rate == 2000 ? 100 : 10_000;
-        if (word % scale >= (scale == 100 ? 20 : rate)) return (0, 0, 0);
+        if (word % scale >= (scale == 100 ? 20 : rate)) return (0, 0, 0, 0);
         uint256 total;
         for (uint8 i; i < 5; ++i) total += uint16(weights >> (16 * i));
         uint256 roll = (word / scale) % total;
@@ -585,7 +586,7 @@ contract Habitat {
             if (roll < weight) {
                 species = (region - 1) * 5 + i + 1;
                 (generation, design) = registry.petDesign(gen, species, word);
-                return (species, generation, design);
+                return (species, generation, design, arrive(player, species));
             }
             roll -= weight;
         }

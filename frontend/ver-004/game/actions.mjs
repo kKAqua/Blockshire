@@ -48,7 +48,7 @@ export function playerAction(a,{target,method,args},account){
     typeof args[2]==='bigint'&&args[2]>0n&&args[2]<=65535n
   if(method==='acceptAtTerms')return args.length===4&&
     args.every(v=>typeof v==='bigint'&&v>=0n&&v<(1n<<256n))&&who>0n&&args[2]>0n
-  if(method==='recordRain')return args.length===0
+  if(method==='recordRain'||method==='scout')return args.length===0
   if(method==='clearDeadAnimalAt'){
     const fee=args[2],unit=10n**18n
     return args.length===3&&[who,value].every(n=>Number.isInteger(n)&&n>=0&&n<3)&&

@@ -1,4 +1,5 @@
 import {groups,node,icon,assetLink} from '../ui.mjs'
+import {ruleTraits,subscribeRules} from '../pet-rules.mjs?v=pet6'
 const bs=window.BS
 await bs.ready
 const q=s=>document.querySelector(s)
@@ -83,6 +84,11 @@ function preview(){
     else {edit.textContent='历史版本'; edit.href+='&library=1&revision='+a.revision;actions.append(edit)}
   }else actions.append(edit)
   actions.append(assetLink('editor',key,'场景预览'),assetLink('admin',key,'运营配置'))
+  if(a.collection==='Wildlife'){
+    const rules=node('a','遭遇配置 ↗','action')
+    rules.href='../admin/pet-rules.html?asset='+encodeURIComponent(a.key)
+    actions.append(rules)
+  }
   root.append(actions)
   const revisions=node('div','','row versions'), select=node('select')
   select.setAttribute('aria-label','历史版本')
@@ -98,6 +104,10 @@ function preview(){
     link.prepend(icon(url));gallery.append(link)
   }
   if(a.rawMotion)gallery.append(download(file+'-motion.json','data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(a.rawMotion,null,2)),'动作参数 ↓'))
+  if(a.collection==='Wildlife'){
+    const rules=ruleTraits(Number(a.id),bs,'zh').map(([trait_type,value])=>({trait_type,value}))
+    root.append(section('遭遇条件与投喂','只读',facts(rules),true))
+  }
   root.append(section('图片素材','点击下载',gallery,true))
   const usage=node('p',scenes.length?scenes.join(' · '):'在 Editor 保存项目后显示引用位置。','usage')
   root.append(section('场景引用',scenes.length+' 个',usage,scenes.length>0))
@@ -169,6 +179,7 @@ form.onsubmit=async e=>{
 q('#close').onclick=()=>dialog.close()
 dialog.oncancel=e=>{if(busy)e.preventDefault()}
 search.oninput=renderGrid
+subscribeRules(topic=>{if(topic==='rules'&&bs.get(state.key)?.collection==='Wildlife')preview()})
 bs.on(({topic,key,remote})=>{
   if(remote&&dialog.open&&key===editing?.key)q('#note').textContent='另一页已更新，请先保留当前修改再重新打开。'
   if(topic==='draft'||topic==='final')renderGrid()

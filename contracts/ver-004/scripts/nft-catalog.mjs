@@ -1,5 +1,6 @@
 // Verify the shared Ver. 003 display catalog against this isolated Ver. 004 round.
 // Inputs from the art repository provide only names and image paths.
+import {scoutTraits,cropName} from '../../../frontend/ver-004/game/scout-rules.mjs'
 import { assetPath } from '../../../scripts/asset-paths-v3.mjs'
 import {withTalents,flatten,specialNames,tagNames,conditions as talentConditions} from './talents.mjs'
 import assert from 'node:assert/strict'
@@ -162,6 +163,13 @@ export async function catalog(c,addresses,artDir,out) {
         add('Species','M'+String(id).padStart(3,'0'))
         add('Origin',climates[Math.floor((id-1)/5)])
         add('Rarity',['Common','Rare','Epic','Legendary','Mythic'][tier-1])
+        // Read the linked habitat. Do not publish local Editor overrides or a player's live timers.
+        const [rule,terms]=await Promise.all([c.Habitat.spawnRule(id),c.Habitat.petRule(id)])
+        for (const [key,value] of Object.entries(scoutTraits(rule))) add(key,value)
+        add('Visit ticks',terms.window)
+        add('Taming bps',terms.chance)
+        const meal=terms.food
+        add('Meal',meal.units+' × '+cropName(meal.crop)+(meal.extraUnits?' + '+meal.extraUnits+' × '+cropName(meal.extra):''))
       }
       add('Effect',effects[effect])
       add('Bonus (bps)',bonus)

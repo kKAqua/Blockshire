@@ -21,6 +21,7 @@ import {
 } from '../scripts/talents.mjs'
 import { automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle } from './world.mjs?v=v4rc4'
 import { productPrices, toolPrices, limits, cropWater } from '../scripts/economy-data.mjs?v=v4rc4'
+import { initialSpawnRule, spawnChange, spawnTuple, petTraits } from './spawn.mjs?v=pet5'
 // The same designs are shared across releases. Check the new care inputs and output widths too.
 export function requireReleaseCatalog(data) {
   const interfaces = new Map()
@@ -40,6 +41,11 @@ export function requireReleaseCatalog(data) {
   const store = new Interface(data?.abi?.OfficialStore || [])
   if (!store.hasFunction('burnProduce(uint256,uint256,uint256,uint256)') ||
       !store.hasEvent('ProduceBurned(uint256,uint256,uint256)') ||
+      habitat.getFunction('spawnRule(uint8)')?.outputs.map(v=>v.format('sighash')).join(',') !== spawnTuple ||
+      !habitat.hasFunction('setSpawnRule(uint8,'+spawnTuple+',uint64)') ||
+      !habitat.hasEvent('SpawnRuleChanged(uint8,uint64,'+spawnTuple+')') ||
+      habitat.getFunction('scoutCooldown()')?.outputs.map(x=>x.type).join(',') !== 'uint16' ||
+      !habitat.hasFunction('setScoutCooldown(uint16,uint64)') || !habitat.hasEvent('ScoutCooldownChanged(uint64,uint16)') ||
       !habitat.hasFunction('petRevision()') || !habitat.hasFunction('petRule(uint8)') ||
       !habitat.hasFunction('setPetRule(uint8,(uint8,uint8,uint8,uint8),uint16,uint16,uint256,uint64)') ||
       !checks.every(f => items.hasFunction(f)) || !farm.hasFunction('cropRule(uint8)') || !farm.hasFunction('breedRule(uint8)') ||
@@ -251,6 +257,7 @@ export function initial(data, p = data.plan) {
     balanceRevision: '0',
     itemRevision: '0',
     petRevision: '0',
+    spawnRules: Object.fromEntries(Array.from({length:15}, (_,i)=>[i+1,initialSpawnRule(i+1)])),
     petRules: Object.fromEntries(Array.from({length:15}, (_,i)=>[i+1,initialPetRule(i+1)])),
     durability: {...initialDurability},
     materialCost: Object.fromEntries(materialIds.map(id=>[id,initialMaterial[id] || 0])),
@@ -359,7 +366,7 @@ export function validateTerms(r, t, rules, payment) {
   if (r.terms.frozen && (!t.frozen || r.terms.maxSupply !== t.maxSupply)) throw Error('总量已永久冻结')
   if (BigInt(t.maxSupply) && BigInt(t.maxSupply) < BigInt(r.issued)) throw Error('上限低于累计发行量')
   if (
-    +rules.minPets > 3 ||
+    +rules.minPets > 5 ||
     +rules.minCropKinds > 9 ||
     (+rules.petGeneration && !+rules.petToken) ||
     (BigInt(rules.endBlock) && BigInt(rules.endBlock) < BigInt(rules.startBlock))
@@ -396,6 +403,12 @@ export function applyDemo(s, op) {
   const [a, b, c, d, e, f, g, h] = op.args
   const r = s.rows.find((x) => x.key === op.key)
   switch (op.method) {
+    case 'setSpawnRule': {
+      if (String(c) !== s.petRevision) throw Error('宠物参数版本已更新，请刷新')
+      s.spawnRules[a] = spawnChange(s,a,b).args[1]
+      s.petRevision = String(BigInt(s.petRevision) + 1n)
+      break
+    }
     case 'setPetRule': {
       if (String(f) !== s.petRevision) throw Error('宠物参数版本已更新，请刷新')
       const rule = {...b,window:c,chance:d,price:Number(units(e))}
@@ -579,9 +592,9 @@ export function initialPetRule(i) {
   const tier = (i-1) % 5
   const extra = ({5:14,10:15,15:10})[i] || 0
   return {
-    crop:[0,1,6,15,15,7,8,9,10,10,2,12,13,14,14][i-1], units:[5,10,15,30,50][tier],
-    extra, extraUnits:extra ? 10 : 0,
-    window:[900,600,450,300,150][tier], chance:[8000,5000,3000,1500,500][tier],
+    crop:[0,1,6,15,15,7,8,9,10,10,2,12,13,14,14][i-1], units:[5,10,15,20,25][tier],
+    extra, extraUnits:extra ? 5 : 0,
+    window:[900,600,450,450,450][tier], chance:[8000,5000,3000,2000,1000][tier],
     price:[100,500,2000,10000,50000][tier],
   }
 }
@@ -926,6 +939,7 @@ export async function metadata(s, r, doc) {
   if (r.c === 9) put('Mint route', 'MintController')
   if (r.c === 3) {
     const species = Number(r.variant)
+    for (const [k,v] of Object.entries(petTraits(s,species))) put(k,v)
     put('Species', 'M' + String(species).padStart(3, '0'))
     put('Origin', ['Plains', 'Coast', 'Highlands'][Math.floor((species - 1) / 5)])
     put('Rarity', ['Common', 'Rare', 'Epic', 'Legendary', 'Mythic'][(species - 1) % 5])

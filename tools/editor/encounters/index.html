@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Monster Encounters · BlockShire Editor</title>
-<link rel="stylesheet" href="./encounters.css?v=pet5">
+<link rel="stylesheet" href="./encounters.css?v=pet6">
 </head>
 <body>
 <main>
@@ -15,6 +15,10 @@
     <nav id="regions" aria-label="Habitat"></nav>
   </header>
   <section class="field">
+    <div class="trail">
+      <div><small>Practice · No wallet</small><strong id="scoutStatus" role="status">Reading the trail…</strong><p id="trailHint"></p></div>
+      <button id="scout" disabled>Scout</button>
+    </div>
     <div class="viewport">
       <canvas id="world" tabindex="0" width="1536" height="1024" aria-label="Encounter. Move with WASD, arrows or tap a destination. Select a monster to approach and feed."></canvas>
       <div id="toast" role="status">Loading the trail…</div>
@@ -32,6 +36,7 @@
   <aside>
     <div class="line"><small id="rarity"></small><a id="studio" target="_blank" rel="noopener">Pet Studio ↗</a></div>
     <h2 id="name">Visitor</h2>
+    <div class="line"><a id="dashboard" target="_blank" rel="noopener">Dashboard · Edit rules ↗</a></div>
     <div class="line"><span id="version"></span><span id="attempt"></span></div>
     <div class="meal">
       <div class="line"><strong>Favorite food</strong><span id="odds"></span></div>
@@ -50,15 +55,17 @@
       <summary>Scout calculator</summary>
       <p id="conditions"></p>
       <div class="numbers">
-        <label>Harvests<input id="harvests" type="number" min="0" max="999999" value="700"></label>
+        <label>Harvests<input id="harvests" type="number" min="0" max="1000000" value="700"></label>
         <label>Live types<input id="kinds" type="number" min="0" max="9" value="5"></label>
       </div>
       <label>World time<select id="phase"></select></label>
-      <label>Mature local specialty<input type="checkbox" id="mature" checked></label>
+      <label>Season<select id="season"><option value="0">Spring</option><option value="1">Summer</option><option value="2">Autumn</option><option value="3">Winter</option></select></label>
+      <label>Weather<select id="weather"><option value="0">Clear</option><option value="1">Rain</option><option value="2">Thunderstorm</option><option value="3">Snow</option></select></label>
+      <fieldset><legend>Mature crops still in the field</legend><div id="matureCrops"></div></fieldset>
       <label>Clear after rain or thunder<input type="checkbox" id="clear"></label>
       <div class="odds">
         <div><span>Per scout</span><strong id="spawn"></strong></div>
-        <div><span>Within 3 feeds</span><strong id="three"></strong></div>
+        <div><span id="feedLimit">Within 3 feeds</span><strong id="three"></strong></div>
       </div>
       <p id="compare"></p>
       <button id="roll">Roll one scout</button>
@@ -72,11 +79,12 @@
       <div class="line"><button id="initial">Reset layout</button><button id="save">Save layout</button></div>
       <p id="layoutState" role="status">Per species · This browser only</p>
     </details>
-    <p class="note">Draft rules · 10× clock · Default prices. Visits are independent trials. No cooldown, wallet, NFT or inventory changes.</p>
+    <p class="note" id="cadence"></p>
+    <p class="note">Use Scout to test visits. Selecting a pet directly opens an art preview, even if locked. No wallet, NFT or inventory changes.</p>
   </aside>
 </main>
 <script src="../../toolbox/catalog.js?v=3e6cc020e4e3"></script>
 <script src="../../toolbox/bridge.js?v=genesis1" data-tool="editor"></script>
-<script type="module" src="./encounters.mjs?v=pet5"></script>
+<script type="module" src="./encounters.mjs?v=pet6"></script>
 </body>
 </html>

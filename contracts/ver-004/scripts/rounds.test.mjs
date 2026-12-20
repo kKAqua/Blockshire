@@ -516,6 +516,18 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   await (await pets.setPetRule(1,meal,600,1500,parseEther('12'),0)).wait()
   assert.equal((await pets.petRule(1)).food.units,6n)
   assert.equal(await pets.petRevision(),1n)
+  const spawn=await pets.spawnRule(5)
+  assert.equal(spawn.harvests,700n)
+  const changed={...spawn.toObject(),harvests:625,kinds:4,phases:6}
+  await assert.rejects(pets.setSpawnRule.staticCall(5,changed,0))
+  await (await pets.setSpawnRule(5,changed,1)).wait()
+  assert.equal((await pets.spawnRule(5)).harvests,625n)
+  assert.equal((await pets.spawnRule(10)).harvests,560n)
+  await (await pets.setScoutCooldown(450,2)).wait()
+  assert.equal(await pets.scoutCooldown(),450n)
+  assert.equal(await pets.petRevision(),3n)
+  const attrs=JSON.parse('[{}'+await pets.petAttributes(5)+']')
+  assert.equal(attrs.find(a=>a.trait_type==='Harvests required').value,625)
   assert.equal(await balance.balanceRevision(),2n)
   // Updating live speed and disposal economics must leave the launch record valid.
   await (await balance.setDisposalRule(700,1,20,2)).wait()
@@ -1211,6 +1223,13 @@ test('Ver. 004 RC4 checks inventory burning, live balance, revision guards, pen 
     Homestead:abi(['function balanceRules() view returns(address)','function buyAtPrice(uint256,uint256,uint256)',
       'function equipStarter(address,uint8,uint256)']),
     Habitat:abi(['function petRevision() view returns(uint64)',
+      'function spawnRule(uint8) view returns((uint32,uint8,uint16,uint16,uint8,uint8,uint8,uint16,uint8,bool))',
+      'function setSpawnRule(uint8,(uint32,uint8,uint16,uint16,uint8,uint8,uint8,uint16,uint8,bool),uint64)',
+      'function scoutPool(address) view returns(uint8,uint80)',
+      'function visitLimit(address) view returns(uint8)',
+      'function scoutCooldown() view returns(uint16)',
+      'function setScoutCooldown(uint16,uint64)',
+      'function petAttributes(uint8) view returns(string)',
       'function petRule(uint8) view returns((uint8,uint8,uint8,uint8),uint16,uint16,uint256)',
       'function setPetRule(uint8,(uint8,uint8,uint8,uint8),uint16,uint16,uint256,uint64)',
       'function visitMeal(address) view returns((uint8,uint8,uint8,uint8),uint16)']),
