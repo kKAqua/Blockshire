@@ -24,6 +24,29 @@ contract RoundPolicy {
     uint256 private immutable epoch;
     mapping(uint8 => bool) public paused;
 
+    // Wishes use actual blocks. Checkpoints keep historical heights valid
+    // across speed changes without altering the existing farming calendar.
+    struct SpeedAtBlock {
+        uint256 height;
+        uint256 tick;
+        uint8 multiplier;
+    }
+    SpeedAtBlock[] private speeds;
+
+    function wishTickAt(uint256 height) public view returns (uint256) {
+        require(height <= block.number);
+        uint256 low;
+        uint256 high = speeds.length;
+        while (low < high) {
+            uint256 mid = (low + high) / 2;
+            if (speeds[mid].height <= height) low = mid + 1;
+            else high = mid;
+        }
+        if (low == 0) return height;
+        SpeedAtBlock storage point = speeds[low - 1];
+        return point.tick + (height - point.height) * point.multiplier;
+    }
+
     event PauseChanged(uint8 indexed module, bool paused);
     event SpeedChanged(uint64 indexed revision, uint8 previous, uint8 speed, uint256 tick);
     error InvalidSpeed();
@@ -35,6 +58,7 @@ contract RoundPolicy {
     constructor(address game_, uint8 speed_) {
         if (speed_ != 1 && speed_ != 10 && speed_ != 100) revert InvalidSpeed();
         game = game_;
+        speeds.push(SpeedAtBlock(block.number, block.number, speed_));
         initialSpeed = speed_;
         speed = speed_;
         lastChange = block.timestamp;
@@ -59,6 +83,7 @@ contract RoundPolicy {
         elapsedHalfTicks = _halfTicks();
         lastChange = block.timestamp;
         emit SpeedChanged(++speedRevision, speed, multiplier, epoch + elapsedHalfTicks / 2);
+        speeds.push(SpeedAtBlock(block.number, wishTickAt(block.number), multiplier));
         speed = multiplier;
     }
 

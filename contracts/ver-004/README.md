@@ -2,6 +2,27 @@
 
 [遭遇条件](../../docs/ver-004/BALANCE.zh-CN.md) · [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) · [独立练习](https://kkaqua.github.io/Blockshire/ver-004/play/)
 
+## 广场许愿池候选合约
+
+[WishingPool](src/WishingPool.sol) 使用本轮已有 NFT 和同一套随机数中继。钱包功能需要重新构建和部署本轮合约。旧 RC4 地址与签名包不支持许愿。
+
+### 全金库统计与抽取
+
+1. 新轮完成经济模块和时钟绑定后，以 Genesis 地址为唯一构造参数部署 WishingPool。核对池的 `game()`、`home()`、`store()`、`seed()` 和对应代码。Genesis 所有者只需调用一次 `bindWishingPool(pool)`。独立记录地址、交易、ABI 和代码摘要，客户端通过 `Genesis.wishingPool()` 自动发现并核验绑定。原有 RC4 部署包不会完成这一步。
+2. `treasury()` 依次返回 SEED 余额、NFT 总件数、按当前官方售价计算的 NFT 总价值和剩余可抽件数。SEED 和总价值均采用 18 位小数。统计覆盖官方商店、许愿池、五个合成金库、激活金库和回购池这九个地址。角色、房屋、农场、宠物、农牧物品和道具六个合集全部参加。ERC-721 按实际持有的编号计件，ERC-1155 按持有份数计件。总价值为各份数量乘以 `OfficialStore.quote(...).sale` 后求和。
+3. 在售、未上架、合成收到和直接转入的游戏 NFT 全部自动参与抽取，同一件资产在金库间移动不改变总数。可抽数等于总件数扣除 `reserved()` 所列的待开奖和待交付份数，最低为零。拒收后等待补领的 NFT 仍在金库中，实际交付时从总数和估值中扣除。大型库存可在同一区块分别查询 `reserveBalance()`、`reserved()` 和 `inventoryPage(cursor,limit)`，从游标 0 起累计每页数量和估值，直到返回的 next 为 0。
+4. 新请求遵循官方商业开关 4。启用前检查中继的原生代币预付余额、单次费用上限和库存价值。商店在售资产也可能被抽走，连续低额捐赠可能耗尽高价库存。关闭新交易不影响已付款的结算和领取。
+
+### 付款、开奖、补领与退款
+
+- `status(player)` 返回激活状态、累计游戏刻、未结请求编号和可领取标记。`RoundPolicy.wishTickAt` 从真实激活区块按历史速率分段累计。严格超过 30 × 900 刻后解锁，持续 10× 时最早在激活高度加 2,701 个区块后许愿。
+- 向池子精确授权 1、5 或 10 SEED，`wish(uint8)` 传整币数。捐赠暂存于池内，开奖后转入回购池。每个地址同时只能有一个未交付请求。当前候选轮的初始 80 个编号可一次扫描。每笔最多检查 128 个编号或记录 56 种有余额的资产，超过时任何人都可调用 `settle()` 继续。仅在整份快照完成后提交随机数请求。
+- 扫描时暂缓商店出库。快照完成后保护承诺的库存，同款新入库的额外份数仍可售卖或销毁。每份按快照中的官方售价计权，权重为 `max(1, floor(10^36 / (售价最小单位 + (捐赠额 − 1) × 10^18)))`。同款权重再乘以扣除先前中奖后的剩余数量。高额捐赠缩小高低价物品间的单件概率差距，每笔只能获得一件。
+- `latest(player)` 和 `wishes(id)` 记录状态。1 为等待，2 为可领取，3 为已交付，4 为已退款。回调先保存原始随机数，再尝试自动结算。按请求顺序开奖，大库存分步完成权重求和与选取。中奖资产先转入池内保管，商店上架量超过余额时自动下调。接收失败可用 `claim(id)` 向原捐赠者补发原物，无需再次支付 SEED。
+- 如 `needsSnapshot(requested())` 为真，调用 `settle()` 完成余下快照。接着检查队首 `resolved()+1`，如 `received(id)` 或 `expired(id)` 为真，继续调用 `settle()`。若随机数停留在中继，可用 `vrfId(Genesis, 2^255 | id)` 取得键，再调用中继的 `deliver(key)`。以上恢复操作均为公开调用。
+- 快照阶段与随机数阶段分别有 1,800 个真实区块的处理期限。快照逾期、扫描后无库存，或截止区块仍未收到随机数时，按队列原额退还 SEED。以中继首次写入的 `receivedBlock(key)` 为准。在截止区块或之前已经到达中继的结果必须按原结果结算，延迟转交无法改为退款。逾期才到达的结果永久失效。
+- [专项测试](test/economy/WishingPool.t.sol)可通过 `forge test --match-contract '^WishingPoolTest$' -vvv` 运行。上线前另在新轮次实测钱包授权、真实随机数回调和故障恢复。
+
 ## 侦察与修复
 
 [Habitat](src/Wildlife.sol) 的 `repaired(player, region)` 记录本轮每个玩家在各地形的通行状态。平原、海岸和雪地依次编号 1、2、3。读取 `repairPrice()` 后，以最小单位精确授权 Habitat，传入地形与整 SEED 报价调用 `repair(expectedRegion, expectedPrice)`。费用转入官方商店。报价、地形变化或已付费时回滚。管理员调用 `setRepairPrice(price, expectedPetRevision)`，可设为 1–9,999，默认 100。

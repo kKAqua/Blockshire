@@ -57,19 +57,34 @@ abstract contract Metadata is ITraitReader {
         return uint256(generation).toString();
     }
 
+    // Keep the allowlist identical for metadata editing and treasury quotes.
+    // Share the registry reads so Genesis stays below the initcode limit.
+    enum Collection { Character, House, Farm, Pet, Goods, Item }
+
+    function _collection(Homestead home, address token) private view returns (Collection) {
+        if (token == address(0) || address(home) == address(0)) revert UnknownCollection();
+        if (token == address(home.characters())) return Collection.Character;
+        if (token == address(home.houses())) return Collection.House;
+        if (token == address(home.farms())) return Collection.Farm;
+        if (token == address(home.wildlife())) return Collection.Pet;
+        if (token == address(home.farmGoods())) return Collection.Goods;
+        if (token == address(home.items())) return Collection.Item;
+        revert UnknownCollection();
+    }
+
     /// @notice ERC-1155 reads describe registered types even at zero supply.
     /// ERC-721 reads require a minted, unburned token, including for archived pets.
     function assetTraits(address collection, uint256 id) public view returns (Traits.Data memory t) {
         Homestead home = _registry();
-        if (collection == address(0) || address(home) == address(0)) revert UnknownCollection();
-        if (collection == address(home.characters())) {
+        Collection group = _collection(home, collection);
+        if (group == Collection.Character) {
             (t.generation, t.typeId) = home.characters().designOf(id);
             t.category = Traits.Category.Character;
             AttributeRegistry.Profile memory design = attributes.profile(t.category, t.generation, t.typeId);
             t.variant = design.variant;
             t.bonuses = design.bonuses;
-        } else if (collection == address(home.houses()) || collection == address(home.farms())) {
-            bool farm = collection == address(home.farms());
+        } else if (group == Collection.House || group == Collection.Farm) {
+            bool farm = group == Collection.Farm;
             t.category = farm ? Traits.Category.Farm : Traits.Category.House;
             AssetRegistry.Kind kind = farm ? AssetRegistry.Kind.Farm : AssetRegistry.Kind.House;
             (, uint32 gen, AssetRegistry.Climate climate) = home.propertyInfo(kind, id);
@@ -79,7 +94,7 @@ abstract contract Metadata is ITraitReader {
             t.climate = uint8(climate);
             t.typeId = id;
             t.bonuses = attributes.profile(t.category, gen, id).bonuses;
-        } else if (collection == address(home.wildlife())) {
+        } else if (group == Collection.Pet) {
             IPetRecords pet = IPetRecords(collection);
             pet.ownerOf(id);
             (, uint32 gen, uint8 species,,) = pet.pets(id);
@@ -88,16 +103,16 @@ abstract contract Metadata is ITraitReader {
             t.variant = species;
             t.typeId = attributes.petDesignOf(id);
             t.bonuses = attributes.profile(t.category,gen,t.typeId).bonuses;
-        } else if (collection == address(home.farmGoods()) || collection == address(home.items())) {
-            t = engine.inventoryTraits(collection == address(home.items()), id);
         } else {
-            revert UnknownCollection();
+            t = engine.inventoryTraits(group == Collection.Item, id);
         }
         if (t.category <= Traits.Category.Pet) {
             t.special = home.talentLogic().specialAt(t.category, t.generation, t.typeId, type(uint64).max);
+            IPetValues camp;
+            uint16 tv;
             if (t.category == Traits.Category.Pet) {
-                IPetValues camp = IPetValues(home.wildlife().habitat());
-                (,,uint16 tv,) = camp.individual(id);
+                camp = IPetValues(home.wildlife().habitat());
+                (,,tv,) = camp.individual(id);
                 Traits.Bonuses memory b = t.bonuses;
                 b.growth = Traits.scaled(b.growth,tv);
                 b.firstWater = Traits.scaled(b.firstWater,tv);
@@ -109,8 +124,6 @@ abstract contract Metadata is ITraitReader {
             }
             (t.effect, t.bonusBps) = Traits.primary(t.bonuses);
             if (t.category == Traits.Category.Pet && t.effect == Traits.Effect.None) {
-                IPetValues camp = IPetValues(home.wildlife().habitat());
-                (,,uint16 tv,) = camp.individual(id);
                 for (uint8 j=1;j<=3;j+=2) {
                     uint16 bonus = camp.terrain(t.generation,uint64(t.typeId),type(uint64).max,j);
                     if (bonus == 0) continue;
@@ -166,16 +179,7 @@ abstract contract Metadata is ITraitReader {
     /// @notice One directory per collection. An empty string restores the on-chain renderer.
     function setBaseURI(address collection, string calldata uri) external {
         _checkEditor();
-        Homestead home = _registry();
-        if (
-            collection == address(0) || address(home) == address(0)
-                || (collection != address(home.characters())
-                    && collection != address(home.houses())
-                    && collection != address(home.farms())
-                    && collection != address(home.wildlife())
-                    && collection != address(home.items())
-                    && collection != address(home.farmGoods()))
-        ) revert UnknownCollection();
+        _collection(_registry(), collection);
         _validate(uri);
         bytes calldata path = bytes(uri);
         if (path.length != 0 && path[path.length - 1] != "/") revert InvalidImage();

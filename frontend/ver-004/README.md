@@ -1,6 +1,31 @@
-# BlockShire · Ver. 004 秘境路线候选版
+# BlockShire · Ver. 004 广场候选版
 
 [遭遇条件](../../docs/ver-004/BALANCE.zh-CN.md) · [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) · [独立练习](https://kkaqua.github.io/Blockshire/ver-004/play/)
+
+## 广场
+
+[直接进入 Editor 广场](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1) · [玩家练习版](https://kkaqua.github.io/Blockshire/ver-004/play/?plaza=1) · [合约与结算](../../contracts/ver-004/README.md) · [多人连接](../../tools/plaza-relay/README.md)
+
+- 农场下方的小路通向市场。广场沿用原建筑和角色比例，四周扩展到 2312 × 1325。点击许愿池或中央芽苗雕塑打开 **Wishing Pool**。靠近水池也可按 **E**。
+- **Statue** 可以切换雕塑或导入透明 PNG。选择保存在当前浏览器里。要更换全服默认雕塑，点 **Export selected statue**，复核后用导出的同名文件替换 [plaza-statue.json](game/plaza-statue.json) 并发布。该文件只含选中的设计。水池、碰撞范围、库存和概率都不变。
+- 同一浏览器打开两个标签页可测试本地同屏。跨设备练习的参与者都要点 **Join online**，了解公开连接说明后加入。用输入框发送文字，或在场景按回车开始输入。气泡只显示在当前广场，离开后不保留。
+- 点击自己或其他玩家，或在人数列表中选人。**Still / Idle / Walk** 和方向按钮切换人物展示。下方可查看已装备的房屋、农场与宠物。Editor 右上角 **Practice → Equip preview pets** 可演示宠物。
+- 从其他玩家资料中的 **Visit farm** 参观，保留自己的角色，显示对方的农场、农牧状态、修复记录和房屋。可走进房屋或用顶部导航切换场景，点 **Back to plaza** 返回。参观载入只读快照，访客无法开启农务、交易和修理面板。农场内暂不转发广场聊天与位置。
+
+### 金库与费用
+
+金库 SEED 余额与 NFT 官方售价总值分别显示，合计为两者之和。每一份游戏 NFT 均按当前官方售价计价。商店在售、未上架及合成金库中的 NFT 共用同一份抽取库存。已承诺的奖励不会再抽中。玩家挂单在成交前仍属玩家。
+
+| 操作 | 金库 SEED 余额变动 | 金库 NFT 数量变动 | 金库 NFT 估值变动 |
+| --- | ---: | ---: | ---: |
+| 官方商店按初始售价卖出 1 份小麦 | +8 | −1 | −8 SEED |
+| 官方商店按初始回购价收进 1 份小麦 | −4 | +1 | +8 SEED |
+| 玩家市场以 100 SEED 成交，费率 2% | +2 | 0 | 0 |
+| 许愿捐赠 5 SEED，抽到并收到 1 份小麦 | +5 | −1 | −8 SEED |
+
+玩家市场默认 200 基点，每笔成交从卖款中扣取手续费并直接转给金库。费率在挂单时锁定，分批成交按累计金额计算差额。Dashboard 的「市场与奖励 → 玩家交易手续费」只影响新挂单，最低为 1 基点。若单件价格不足以产生一个 SEED 最小单位的手续费，合约拒绝挂单。
+
+激活后累计游戏时间必须严格超过 30 个游戏日。许愿可选 **+1 / +5 / +10 SEED**，每次获得一件现有 NFT。价格越高，单件基础概率越低。加大捐赠会提高高价物品相对低价物品的权重。Editor 可点 **Simulate an account over 30 days old** 测试资格，不改变练习农场的时间。演练账户、库存和概率仅用于当前练习。合约版读取同一区块的持仓和报价，待部署并绑定后才可使用真实钱包。
 
 ## 秘境路线
 

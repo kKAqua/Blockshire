@@ -48,11 +48,13 @@ export function feedSchedule(pen,from,until=Number.MAX_SAFE_INTEGER){
   }
   return {meals,cursor,lastFed,next}
 }
-export function createPractice(){
+export function createPractice(withPlaza=false){
   return {
     tick:0,seed:1000,rain:false,claimed:false,tools:[0,0,0,0,0],
     water:rules.wellCapacity,get well(){return 100*this.water/rules.wellCapacity},
-    can:0,bucket:0,wheat:0,eggs:0,chickens:0,stock:{wheat:0,eggs:0},
+    can:0,bucket:0,wheat:0,eggs:0,chickens:0,
+    stock:withPlaza?{wheat:16,eggs:9}:{wheat:0,eggs:0},
+    treasury:160000,
     plots:Array.from({length:9},(_,i)=>field(i!==0)),
     pens:Array.from({length:3},()=>({locked:true,feeder:false,species:'chicken',level:0,capacity:rules.capacity,
       count:0,meals:0,cursor:0,animals:Array.from({length:3},spot)}))
@@ -156,10 +158,12 @@ function sell(s,action){
   const w=action==='sellEggs'?0:s.wheat,e=action==='sellWheat'?0:s.eggs
   const price=w*rules.wheatPrice+e*rules.eggPrice
   check(price>0,'No produce to sell.')
+  check(s.treasury==null||s.treasury>=price,'The treasury needs more SEED.')
   s.wheat-=w
   s.eggs-=e
   s.stock.wheat+=w
   s.stock.eggs+=e
+  if(s.treasury!=null)s.treasury-=price
   s.seed+=price
   return 'Received '+price+' SEED. The shop put your produce on sale.'
 }
@@ -167,6 +171,7 @@ function buyProduce(s,egg){
   const key=egg?'eggs':'wheat',cost=egg?rules.eggSale:rules.wheatSale
   check(s.stock[key]>0,'Out of stock. Sell produce to restock the shop.')
   pay(s,cost)
+  if(s.treasury!=null)s.treasury+=cost
   s.stock[key]--
   s[key]++
   return 'Bought one '+(egg?'egg':'wheat')+' for '+cost+' SEED.'

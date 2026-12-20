@@ -19,6 +19,9 @@ import {rehearseOffer} from './admission.mjs?v=genesis1'
 import {prepareStart} from '../onboarding.mjs'
 import {repeatOperation} from './repeat.mjs'
 
+import {createPlaza,sharedProfile} from './plaza.mjs'
+import {showWish} from './plaza-wish.mjs'
+
 const $=id=>document.getElementById(id)
 const weather=['Clear','Rain','Thunderstorm','Snow']
 const seasons=['Spring','Summer','Autumn','Winter']
@@ -67,6 +70,12 @@ function open(section,detail={}){
   if(!design||!session&&!['album','help'].includes(section))return
   if(['well','plot'].includes(section)&&(detail.site!=='farm'||sceneKind!=='farm'))return
   const current=session
+  if(section==='wish'){
+    if(sceneKind!=='market'||!current?.state.playing)return
+    const host=sheet('Wishing Pool','wish')
+    dialog={section,detail}
+    return showWish({host,design,session:current,send,toast,close})
+  }
   const caption=section==='camp'&&detail.trail?realms[current?.state.ranch?.camp?.region]:null
   const host=sheet(caption||(section==='journal'?'Farm journal':heading(section,detail,current?.state)),section)
   if(section==='journal'){
@@ -197,7 +206,19 @@ function renderWorld(s){
     plots:s.journey.garden.plots,hasSickle:s.items[6]>0n,pens:s.ranch.pens,followers:s.ranch.followers,
     project:design.project,cast:design.cast,art:design.art}
   if(world)world.update(options)
-  else world=mountWorld($('world'),options,(action,detail)=>{
+  else {
+    options.plaza=createPlaza({
+      sheet,close,toast,back:fn=>{dialog={section:'plaza',onBack:fn}},
+      wish:()=>open('wish'),getDesign:()=>design,session,talents,
+      worldFocus:()=>world?.focus(),profile:()=>{
+        const s=session.state
+        const [hero,house,region]=s.journey.draws.map(e=>Number(e.equipped))
+        const petDetails=s.ranch.pets.filter(p=>p.active).sort((a,b)=>a.slot-b.slot)
+        return {...sharedProfile({hero,house,region,plots:s.journey.garden.plots,pens:s.ranch.pens,repaired:s.ranch.camp?.repaired}),
+          wallet:session.account,pets:petDetails.map(p=>p.species-1),petDetails}
+      }
+    })
+    world=mountWorld($('world'),options,(action,detail)=>{
     if(action==='scene'){
       sceneKind=detail.kind
       if(sceneKind==='farm'){
@@ -209,7 +230,8 @@ function renderWorld(s){
       $('world').setAttribute('aria-label',detail.name)
       if(panel.open||review.open)(review.open?review:panel).focus()
     }else if(!panel.open&&!review.open&&session?.state.playing)open(action,{...detail,site:sceneKind})
-  })
+    })
+  }
   if(sceneKind==='farm')routeGate.sync(true)
 }
 function render(){
@@ -253,7 +275,7 @@ async function refresh(force=false){
       if(entering&&unopenedBundle(c.account,next.journey.draws))packs=true
       render()
       if(entering)close()
-      else if(dialog&&panel.open)open(dialog.section,dialog.detail)
+      else if(dialog&&dialog.section!=='plaza'&&panel.open)open(dialog.section,dialog.detail)
       lastClock=waiting=Date.now()
     }catch(e){
       if(c===session&&ticket===revision)toast(message(e))
@@ -377,10 +399,10 @@ async function enterPractice(afterOffer=false){
     const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=crossings4')).editorRoutes:undefined
     const leave=()=>{lesson=null;close();$('play').focus()}
     const enter=selection=>{
-      lesson=startPractice({previewRules,startRegion,design:selection?{...design,selection}:design,editorMode,editorVisible,
+      lesson=startPractice({previewRules,startRegion,startPlaza,design:selection?{...design,selection}:design,editorMode,editorVisible,
         sheet,close,toast,journalBadge,back:fn=>{dialog={onBack:fn}},leave})
     }
-    if(editorMode&&(afterOffer||design.selection.scene==='draw')){
+    if(editorMode&&!startPlaza&&(afterOffer||design.selection.scene==='draw')){
       const {startEditorDraw}=await import('./editor-draw.mjs?v=editor7')
       lesson=startEditorDraw({design,enter,leave,editorVisible})
     }else enter()
@@ -471,6 +493,7 @@ $('full').onclick=async()=>{
 title()
 // A route link selects terrain only in practice. It never changes wallet equipment.
 const trail=practiceOnly?new URLSearchParams(location.search).get('trail'):null
+const startPlaza=practiceOnly&&new URLSearchParams(location.search).get('plaza')==='1'
 const startRegion=/^[012]$/.test(trail)?Number(trail):undefined
 function startingDesign(d){
   if(!editorMode||startRegion===undefined)return d
@@ -496,9 +519,9 @@ async function boot(){
       if(editorMode){
         button(document.querySelector('#splash header'),'Try activation',tryActivation,'local-offer')
         const {resumeEditorDraw}=await import('./editor-draw.mjs?v=editor7')
-        if(startRegion!==undefined)await enterPractice()
+        if(startPlaza||startRegion!==undefined)await enterPractice()
         else if(new URLSearchParams(location.search).get('draw')==='1'||resumeEditorDraw(design))await enterPractice(true)
-      }else if(startRegion!==undefined)await enterPractice()
+      }else if(startPlaza||startRegion!==undefined)await enterPractice()
     }else{
       playText.textContent='Connect Wallet'
       $('play').onclick=select

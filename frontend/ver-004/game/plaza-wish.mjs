@@ -1,0 +1,370 @@
+// The Editor has no signer and never reads wallet funds. Practice outcomes live
+// only as long as their training farm. The wallet build reads a single block.
+const unit=10n**18n
+const month=30n*900n
+const choices=[1,5,10]
+const ledgers=new WeakMap()
+const check=(ok,message)=>{if(!ok)throw Error(message)}
+const num=n=>n.toLocaleString('en-US')
+function seed(wei){
+  const part=String(wei%unit).padStart(18,'0').replace(/0+$/,'')
+  return num(wei/unit)+(part?'.'+part:'')
+}
+function ledger(s){
+  if(!ledgers.has(s))ledgers.set(s,{
+    offset:0n,prizes:new Map(),latest:0n,
+    // Farm IDs with the initial sale quotes in Economy.sol, example counts only.
+    stock:[{id:4000,price:8,key:'wheat'},{id:6000,price:20,key:'eggs'},
+      {id:4005,price:50,count:5},{id:6010,price:92,count:2}]
+  })
+  return ledgers.get(s)
+}
+export function wishRewards(s){
+  // Wheat and eggs go straight into the existing, usable practice supplies.
+  return [...ledger(s).prizes].map(([id,count])=>({id,count}))
+}
+export function practiceQuote(s,amount){
+  check(choices.includes(amount),'Choose 1, 5 or 10 SEED.')
+  const reserve=BigInt(s.treasury)*unit
+  const {offset,stock,latest,reward}=ledger(s)
+  let total=0n,count=0n,value=0n
+  const entries=stock.map(row=>{
+    const item=row.key?{...row,count:s.stock[row.key]}:row
+    const weight=unit/BigInt(item.price+amount-1)*BigInt(item.count)
+    total+=weight
+    count+=BigInt(item.count)
+    value+=BigInt(item.price*item.count)*unit
+    return {...item,weight}
+  })
+  const available=count
+  return {reserve,entries,total,count,value,available,latest,reward,
+    wallet:BigInt(s.seed)*unit,age:BigInt(s.tick)+offset,active:true,trial:offset>0n}
+}
+function randomWord(){
+  return crypto.getRandomValues(new Uint32Array(8)).reduce((v,n)=>(v<<32n)+BigInt(n),0n)
+}
+export function practiceWish(s,amount,word=randomWord()){
+  const q=practiceQuote(s,amount)
+  check(q.age>month,'Your account must be more than 30 game days old.')
+  check(q.total>0n,'The pool is empty.')
+  check(s.seed>=amount,'You need more SEED.')
+  const book=ledger(s)
+  let ticket=word%q.total
+  const i=q.entries.findIndex(e=>(ticket-=e.weight)<0n)
+  const item=book.stock[i]
+  if(item.key)s.stock[item.key]--
+  else item.count--
+  book.latest++
+  s.treasury+=amount
+  s.seed-=amount
+  if(item.id===4000)s.wheat++
+  else if(item.id===6000)s.eggs++
+  else book.prizes.set(item.id,(book.prizes.get(item.id)||0)+1)
+  return book.reward={collection:'Farm',id:item.id,token:item.id,price:item.price}
+}
+
+const same=(a,b)=>!!a&&!!b&&a.toLowerCase()===b.toLowerCase()
+const binding='The Wishing Pool is unavailable on this deployment.'
+// The pool may be installed once, after the round is deployed. Its only
+// discovery source is the verified Genesis contract, never URL or scene data.
+const wishABI=[
+  'function game() view returns (address)',
+  'function home() view returns (address)',
+  'function seed() view returns (address)',
+  'function store() view returns (address)',
+  'function treasury() view returns (uint256,uint256,uint256,uint256)',
+  'function reserveBalance() view returns (uint256)',
+  'function reserved() view returns (uint256)',
+  'function requested() view returns (uint256)',
+  'function inventoryPage(uint256,uint256) view returns (uint256,uint256,uint256)',
+  'function status(address) view returns (bool,uint256,uint256,bool)',
+  'function latest(address) view returns (uint256)',
+  'function wishes(uint256) view returns (address,uint8,uint8,address,uint256,uint256)',
+  'function resolved() view returns (uint256)',
+  'function received(uint256) view returns (bool)',
+  'function needsSnapshot(uint256) view returns (bool)',
+  'function expired(uint256) view returns (bool)',
+  'function wish(uint8) returns (uint256)',
+  'function claim(uint256)',
+  'function settle()'
+]
+export async function bindWish({a,c,provider},Contract,at){
+  check(c.Genesis.interface.hasFunction('wishingPool'),binding)
+  const target=await c.Genesis.wishingPool(at)
+  check(!/^0x0{40}$/i.test(target)&&(!a.WishingPool||same(target,a.WishingPool)),binding)
+  check(await provider.getCode(target,at.blockTag)!=='0x',binding)
+  const pool=new Contract(target,wishABI,provider)
+  const [game,home,store,currency]=await Promise.all([pool.game(at),pool.home(at),pool.store(at),pool.seed(at)])
+  check(same(game,a.Genesis)&&same(home,a.Homestead)&&same(store,a.OfficialStore)&&same(currency,a.Seed),binding)
+  a.WishingPool=target
+  c.WishingPool=pool
+}
+async function treasury(pool,at){
+  try{return await pool.treasury(at)}catch(error){
+    // Large inventories can exceed an RPC's per-call gas budget. Never mix
+    // blocks, estimate uncounted units or treat an incomplete scan as zero.
+    if(!pool.inventoryPage||error.code==='ACTION_REJECTED')throw error
+    const [balance,reserved]=await Promise.all([pool.reserveBalance(at),pool.reserved(at)])
+    let count=0n,value=0n,cursor=0n
+    do{
+      const [n,v,next]=await pool.inventoryPage(cursor,32,at)
+      check(!next||next>cursor,'Inventory scan failed.')
+      count+=n
+      value+=v
+      cursor=next
+    }while(cursor)
+    return [balance,count,value,count>reserved?count-reserved:0n]
+  }
+}
+export async function walletQuote({a,c,account,provider,discoverWish}){
+  const at={blockTag:Number(await provider.send('eth_blockNumber',[]))}
+  if(!c.WishingPool&&discoverWish)await discoverWish(at)
+  const pool=c.WishingPool
+  check(same(pool?.target,a.WishingPool)&&c.Genesis.wishingPool,binding)
+  const [registered,game,home,store,currency]=await Promise.all([
+    c.Genesis.wishingPool(at),pool.game(at),pool.home(at),pool.store(at),pool.seed(at)
+  ])
+  check(same(registered,a.WishingPool)&&same(game,a.Genesis)&&same(home,a.Homestead)&&same(store,a.OfficialStore)&&same(currency,a.Seed),binding)
+  const [[reserve,count,value,available],[active,age,pending,claimable],latest,wallet,allowance,paused,requested]=await Promise.all([
+    treasury(pool,at),pool.status(account,at),pool.latest(account,at),
+    c.Seed.balanceOf(account,at),c.Seed.allowance(account,a.WishingPool,at),c.RoundPolicy.paused(4,at),pool.requested(at)
+  ])
+  const q={reserve,count,value,available,active,age,pending,claimable,latest,wallet,allowance,paused,block:at.blockTag}
+  // settle() always completes an outstanding inventory scan first.
+  if(!claimable&&requested&&await pool.needsSnapshot(requested,at)){
+    const expired=await pool.expired(requested,at)
+    return {...q,settle:true,snapshot:true,scanId:requested,expired}
+  }
+  if(!latest)return q
+  const [player,pledge,state,asset,token]=await pool.wishes(latest,at)
+  check(same(player,account)&&(!pending||pending===latest),'The wish changed. Refresh the pool.')
+  if(state===4n)return {...q,refunded:pledge}
+  if(state===2n||state===3n){
+    const collection=['Farm','Items','Wildlife','Houses','Farms','GenesisCharacters'].find(key=>same(asset,a[key]))
+    let id=token
+    if(collection==='Wildlife'||collection==='GenesisCharacters'){
+      // A token serial number is not a design ID. A missing/burned token
+      // must not hide a confirmed delivery or prevent a subsequent wish.
+      id=null
+      try{
+        const traits=await c.Genesis.assetTraits(asset,token,at)
+        if(traits.generation===1n)id=traits.typeId
+      }catch{}
+    }
+    q.reward={collection,id,token}
+  }else if(pending){
+    // Genesis routes wishes under its high bit. Delivery is permissionless
+    // and always goes to the original donor, in submission order.
+    const next=await pool.resolved(at)+1n
+    if(next<pending)q.ahead=next
+    const [snapshot,expired]=await Promise.all([pool.needsSnapshot(next,at),pool.expired(next,at)])
+    if(expired||snapshot)return {...q,settle:true,expired,snapshot}
+    if(claimable)return q
+    if(await pool.received(next,at))return {...q,settle:true}
+    const request=(1n<<255n)|next
+    const key=await c.RoundRandomness.vrfId(a.Genesis,request,at)
+    if(key){
+      const [consumer,stage,local]=await c.RoundRandomness.requests(key,at)
+      if(same(consumer,a.Genesis)&&stage===2n&&local===request)q.relay=key
+    }
+  }
+  return q
+}
+function blocked(q,amount){
+  if(!q.active)return 'Activate your account first.'
+  if(q.age<=month)return 'Wishes unlock after 30 game days. '+num(month+1n-q.age)+' ticks left.'
+  if(q.pending)return 'Waiting for the random draw. Your donation is recorded.'
+  if(q.paused)return 'New wishes are paused.'
+  if(!q.available)return 'The pool is empty. Check back when the treasury restocks.'
+  if(q.wallet<BigInt(amount)*unit)return 'You need more SEED for this wish.'
+  return ''
+}
+export function wishPlan(session,q,amount){
+  const steps=[]
+  let title,summary
+  if(q.settle||q.pending&&(q.claimable||q.relay)){
+    title=q.ahead?'Advance the wish queue':'Collect wish #'+q.pending
+    summary=q.ahead?'Process earlier wishes first, starting with #'+q.ahead+'. Each reward goes to its original donor. Only network fees apply.':
+      'Complete the existing draw. No additional SEED is charged.'
+    if(q.settle){
+      const id=q.scanId||q.ahead||q.pending
+      if(q.expired&&q.scanId){
+        title='Close expired inventory check'
+        summary='Release the inventory lock. The original donor receives a full refund when this wish reaches the front of the queue.'
+      }else if(q.expired){
+        title='Refund wish #'+id
+        summary='The random draw timed out. The original donor receives the full donation back.'
+      }else if(q.snapshot){
+        title='Continue wish #'+id
+        summary='Finish checking the treasury inventory before drawing. No additional SEED is charged.'
+      }else if(!q.ahead)title='Complete wish #'+id
+      steps.push({target:'WishingPool',method:'settle',args:[]})
+    }
+    else if(q.claimable)steps.push({target:'WishingPool',method:'claim',args:[q.pending]})
+    else steps.push({target:'RoundRandomness',method:'deliver',args:[q.relay]})
+  }else{
+    check(choices.includes(amount),'Choose 1, 5 or 10 SEED.')
+    const reason=blocked(q,amount)
+    check(!reason,reason)
+    title='Make a wish'
+    summary='Donate '+amount+' SEED for one random NFT from the treasury. Your reward may arrive after confirmation.'
+    const price=BigInt(amount)*unit
+    if(q.allowance<price)steps.push({target:'Seed',method:'approve',args:[session.a.WishingPool,price]})
+    steps.push({target:'WishingPool',method:'wish',args:[amount]})
+  }
+  return {title,summary,steps,validate:async()=>{
+    await session.identity()
+    const next=await walletQuote(session)
+    check(next.latest===q.latest&&next.pending===q.pending&&next.claimable===q.claimable&&next.relay===q.relay&&
+      next.ahead===q.ahead&&next.settle===q.settle&&next.snapshot===q.snapshot&&next.expired===q.expired&&next.scanId===q.scanId,
+      'Your wish changed. Review the latest result.')
+    if(!q.pending&&!q.settle){
+      const reason=blocked(next,amount)
+      check(!reason,reason)
+      check(next.allowance===q.allowance,'Your SEED approval changed. Review the updated request.')
+    }
+  }}
+}
+
+function add(parent,tag,text,cls){
+  const el=document.createElement(tag)
+  if(cls)el.className=cls
+  if(text!=null)el.textContent=text
+  parent.append(el)
+  return el
+}
+function button(parent,text,click,cls='secondary'){
+  const el=add(parent,'button',text,cls)
+  el.type='button'
+  el.onclick=click
+  return el
+}
+export function showWish({host,design,practice,session,editorMode,repaint,send}){
+  const root=add(host,'div',null,'wish-pool')
+  const art=(p,reward)=>{
+    const row=design.rows.find(r=>r.collection===reward.collection&&String(r.id)===String(reward.id))
+    if(row?.image){
+      const img=add(p,'img')
+      img.alt=''
+      img.src=row.image
+    }
+    return row?.name||((reward.collection||'NFT')+' #'+reward.token)
+  }
+  let amount=1,busy=false,timer
+  const alive=()=>root.isConnected&&(!root.closest('dialog')||root.closest('dialog').open)
+  async function load(){
+    clearTimeout(timer)
+    if(!alive()||busy)return
+    busy=true
+    root.setAttribute('aria-busy','true')
+    try{
+      const q=practice?practiceQuote(practice,amount):await walletQuote(session)
+      if(alive())render(q)
+    }catch(e){
+      root.replaceChildren()
+      add(root,'p',e.message===binding?binding:'Could not verify the treasury. Check your wallet and refresh.','warn')
+      button(root,'Refresh',load)
+    }finally{
+      busy=false
+      root.removeAttribute('aria-busy')
+    }
+  }
+  function render(q){
+    clearTimeout(timer)
+    root.replaceChildren()
+    const header=add(root,'div',null,'wish-line')
+    add(header,'h3','Game treasury')
+    add(header,'small',practice?(editorMode?'Editor practice':'Local practice'):'Block '+num(q.block))
+    const stats=add(root,'dl',null,'wish-stats')
+    for(const [label,value] of [['SEED balance',seed(q.reserve)],['Treasury NFTs',num(q.count)],['NFT value · SEED',seed(q.value)]]){
+      const cell=add(stats,'div')
+      add(cell,'dt',label)
+      add(cell,'dd',value)
+    }
+    const total=add(root,'div',null,'wish-total')
+    add(total,'span','SEED + NFTs at official prices')
+    add(total,'strong',seed(q.reserve+q.value)+' SEED')
+    const info=add(root,'div',null,'wish-line')
+    if(q.available<q.count)add(info,'small',num(q.count-q.available)+' reserved for pending wishes')
+    add(info,'small','You have '+seed(q.wallet)+' SEED')
+    if(q.refunded)add(root,'p','Wish #'+q.latest+' timed out. '+q.refunded+' SEED returned to your wallet.','wish-lock')
+    if(q.reward){
+      const box=add(root,'div',null,'wish-won')
+      box.setAttribute('role','status')
+      const name=art(box,q.reward)
+      const caption=add(box,'div')
+      add(caption,'small',q.pending?'Your wish is ready':'Last wish · Delivered to your '+(practice?'practice bag':'wallet'))
+      add(caption,'h3',name)
+      add(box,'b','#'+q.latest)
+    }
+    if(q.pending||q.settle){
+      if(q.ahead)add(root,'small','Wish #'+q.pending+' is queued behind #'+q.ahead+'.')
+      if(!q.claimable&&!q.relay&&!q.settle){
+        add(root,'p',blocked(q,amount),'muted')
+        button(root,'Check wish #'+q.pending,load)
+        timer=setTimeout(load,8000)
+        return
+      }
+      if(q.snapshot&&!q.expired)add(root,'p','Wish #'+q.scanId+' is checking the treasury. Anyone can continue this check. Only network fees apply.','muted')
+      if(q.expired)add(root,'p','A wish timed out. Refunds go to the original donor in queue order.','muted')
+      button(root,q.expired?'Process refund':q.snapshot?'Continue inventory check':q.ahead?'Advance the queue':q.claimable?'Collect NFT':'Complete draw',submit,'wish-go')
+      button(root,'Refresh treasury',load,'text')
+      return
+    }
+    add(root,'p','Each wish draws one NFT from the full treasury, including shop listings. Higher-priced NFTs are rarer. Donating more improves your odds of receiving one.','wish-rule')
+    const choose=add(root,'div',null,'wish-tiers')
+    choose.setAttribute('role','group')
+    choose.setAttribute('aria-label','Donation in SEED')
+    for(const n of choices){
+      const b=button(choose,'+'+n+' SEED',()=>{
+        if(busy)return
+        amount=n
+        render(practice?practiceQuote(practice,amount):q)
+        root.querySelector('[aria-pressed="true"]').focus({preventScroll:true})
+      },'')
+      b.setAttribute('aria-pressed',String(amount===n))
+    }
+    if(practice&&q.available){
+      const odds=add(root,'div',null,'wish-odds')
+      for(const entry of q.entries){
+        const cell=add(odds,'div')
+        const name=art(cell,{...entry,collection:'Farm'})
+        add(cell,'span',name)
+        add(cell,'strong',(Number(entry.weight)/Number(q.total)*100).toFixed(1)+'%')
+        add(cell,'small',entry.price+' SEED · ×'+entry.count)
+      }
+      add(root,'small','Practice inventory and odds. No wallet transaction.','wish-note')
+    }
+    const reason=blocked(q,amount)
+    if(reason)add(root,'p',reason,'wish-lock')
+    if(editorMode&&practice&&(q.age<=month||q.trial)){
+      button(root,q.trial?'Use actual practice age':'Simulate an account over 30 days old',()=>{
+        ledger(practice).offset=q.trial?0n:month+1n
+        load()
+      },'secondary wish-demo')
+    }
+    const main=button(root,'Make a wish · '+amount+' SEED',submit,'wish-go')
+    main.disabled=!!reason
+    if(!practice){
+      button(root,'Refresh treasury',load,'text')
+      if(q.active&&q.age<=month)timer=setTimeout(load,15000)
+    }
+    async function submit(e){
+      if(busy||!alive())return
+      clearTimeout(timer)
+      busy=true
+      e.currentTarget.disabled=true
+      try{
+        if(practice){
+          practiceWish(practice,amount)
+          repaint()
+        }else await send(wishPlan(session,q,amount))
+      }finally{
+        busy=false
+        if(alive())load()
+      }
+    }
+  }
+  add(root,'p','Reading treasury…','muted')
+  return load()
+}

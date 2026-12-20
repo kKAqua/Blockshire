@@ -45,6 +45,8 @@ contract RoundRandomness is EngineFactory, VRFV2PlusWrapperConsumerBase, IRandom
     mapping(address consumer => mapping(uint256 localId => uint256)) public vrfId;
     mapping(uint256 => Request) public requests;
     mapping(uint256 => uint256) public requestedAt;
+    // Preserve the oracle arrival block independently of delayed delivery.
+    mapping(uint256 => uint256) public receivedBlock;
     mapping(uint256 => bool) public alerted;
     uint256 public outstanding; // Pending plus Ready, including zero words.
 
@@ -157,6 +159,7 @@ contract RoundRandomness is EngineFactory, VRFV2PlusWrapperConsumerBase, IRandom
     function fulfillRandomWords(uint256 key, uint256[] memory words) internal override {
         Request storage r = requests[key];
         if (r.state != State.Pending || words.length != 1) return;
+        receivedBlock[key] = block.number;
         r.word = words[0];
         r.state = State.Ready;
         emit Stored(key);

@@ -28,6 +28,11 @@ var drawPlazaAir = (function () {
   ];
   const insects = [[774,339],[760,270],[955,231],[881,146],[1437,405],
     [1468,297],[95,530],[505,565],[449,858],[845,831],[898,793],[941,692],[1249,627]];
+  for(const a of [lanterns,hearths,candles,leaves,insects])for(const p of a){
+    if(p[0]>=740)p[0]+=640
+    if(p[1]>575)p[1]+=384
+  }
+  lanterns.push([929,250,88],[1324,250,88])
   let warmth, spark, nightMap, tint;
   function layer(w,h) {
     if (typeof OffscreenCanvas === 'function') return new OffscreenCanvas(w,h);
@@ -55,23 +60,24 @@ var drawPlazaAir = (function () {
   }
   // Bake the cool canopy, lantern pools and moonlit openings once at half size.
   function dusk() {
-    nightMap = layer(836,471); tint = layer(836,471);
+    nightMap = layer(1156,663); tint = layer(1156,663);
     const m = nightMap.getContext('2d'), b = tint.getContext('2d');
     for (const c of [m,b]) {
       c.scale(.5,.5);
       const g=c.createLinearGradient(0,0,0,942);
       const a=c===m ? ['#566bb3','#5f79ce','#525fa4'] : ['#172453','#10234a','#161c3a'];
       a.forEach((v,i)=>g.addColorStop(i/2,v));
-      c.fillStyle=g; c.fillRect(0,0,1672,942);
+      c.fillStyle=g; c.fillRect(0,0,2312,1326);
     }
-    soft(m,775,649,542,[[0,'#9ebdf288'],[1,'#a8d6ff00']]);
+    soft(m,1156,680,630,[[0,'#9ebdf288'],[1,'#a8d6ff00']]);
     soft(m,1527,358,590,[[0,'#a5c6ff54'],[1,'#a3c4ff00']]);
     for (const [x,y,r] of [...lanterns,...windows,...hearths,...candles.map(([u,v])=>[u,v,44])]) {
       soft(m,x,y,r*1.5,[[0,'#fff2bf'],[.2,'#ffd699d8'],[.65,'#ffaa6c41'],[1,'#ff9b5b00']]);
       light(b,warmth,x,y,r*1.85,.88);
     }
-    for (const [x,y,w,h] of [[207,515,144,61],[586,455,159,59],[925,522,115,60],
+    for (let [x,y,w,h] of [[207,515,144,61],[586,455,159,59],[925,522,115,60],
       [1021,555,126,62],[564,845,131,67],[1063,860,209,96],[1100,380,129,58],[241,810,158,84]]) {
+      if(x>=740)x+=640;if(y>575)y+=384
       m.save(); m.translate(x,y); m.scale(1,h/w);
       soft(m,0,0,w,[[0,'#ffb55ece'],[.47,'#ffae5971'],[1,'#ed863c00']]);
       m.restore();
@@ -180,13 +186,13 @@ var drawPlazaAir = (function () {
     ctx.globalAlpha=1;
     if(night) {
       ctx.globalCompositeOperation='multiply';
-      ctx.drawImage(nightMap,0,0,1672,941);
+      ctx.drawImage(nightMap,0,0,2312,1325);
       ctx.globalCompositeOperation='screen';
       ctx.globalAlpha=.48;
-      ctx.drawImage(tint,0,0,1672,941);
+      ctx.drawImage(tint,0,0,2312,1325);
     }
     ctx.globalCompositeOperation='source-over';
-    water(ctx,t,night);
+    ctx.save();ctx.translate(640,0);water(ctx,t,night);ctx.restore();
     smoke(ctx,t,night);
     fires(ctx,t,night);
     if(!reduced)breeze(ctx,t,night);
@@ -233,11 +239,21 @@ const streets=(()=>{
     [461,653],[433,646],[419,619],[371,596],[344,588],
     [227,598],[191,561],[162,539],[88,546],[64,530],[25,523]
   ]
+  const east=640,south=384
+  for(const [i,p] of rim.entries()){
+    if(i>=22&&i<106)p[0]+=east
+    if(i>=91&&i<130)p[1]+=south
+  }
+  rim.splice(87,5,[1930,647],[1870,724],[1895,831],[1864,914],[1890,956],[1867,1020],[1780,1044])
+  rim.splice(19,3,[770,430],[840,381],[967,358],[1150,365],[1300,361])
+  rim.splice(-2,2,[155,890],[194,814],[187,651],[138,567],[58,536],[25,523])
+  const pool=Array.from({length:32},(_,i)=>[1156+238*Math.cos(i*Math.PI/16),680-132*Math.sin(i*Math.PI/16)])
   const n=rim.length, eps=1e-7
-  const edge=rim.map(([x,y],i)=>{
-    const [u,v]=rim[(i+1)%n],dx=u-x,dy=v-y
+  const edges=loop=>loop.map(([x,y],i)=>{
+    const [u,v]=loop[(i+1)%loop.length],dx=u-x,dy=v-y
     return {x,y,u,v,dx,dy,dd:dx*dx+dy*dy}
   })
+  const edge=edges(rim).concat(edges(pool))
   function can(x,y){
     if(!Number.isFinite(x)||!Number.isFinite(y))return false
     let inside=false
@@ -297,6 +313,7 @@ const streets=(()=>{
     return a.dx*b.dy-a.dy*b.dx<0
   })
   const len=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
+  corners.push(...pool)
   const graph=corners.map(()=>[])
   for(let i=0;i<corners.length;i++)for(let j=0;j<i;j++){
     const a=corners[i],b=corners[j]
@@ -4371,6 +4388,7 @@ function createEstate(canvas,hooks={}){
     return all.filter(h=>dist(h.at,s.actor)<47*Math.max(1,h.scale??1)).sort((a,b)=>dist(a.at,s.actor)-dist(b.at,s.actor))[0]
   }
   function execute(hit){
+    if(globalThis.BS?.visiting&&!s.indoor&&!['door','stairs','landing','ranch','farm'].includes(hit?.kind)){stop();return}
     if(hit?.kind==='crossing'){stop();window.Crossing.use(s,hit);return}
     if(!hit)return
     if(s.indoor)return switchRoom(hit.to>=0,hit.to,s.room)
@@ -4663,7 +4681,7 @@ const {asset}=use("paths.mjs")
 // All positions here are in background pixels at the soles of each sprite.
 const {npc,residentVisible}=use("npc.mjs")
 
-const W=1672,H=941,{min,max,round,hypot,sin,cos,abs}=Math
+const W=2312,H=1325,{min,max,round,hypot,sin,cos,abs}=Math
 const clamp=(x,l,h)=>max(l,min(x,h))
 const residents=Object.entries(npc)
 const points={
@@ -4686,6 +4704,10 @@ function inside(poly,x,y){
     if((b>y)!=(d>y)&&x<(c-a)*(y-b)/(d-b)+a)result=!result
   }
   return result
+}
+const offsets={seeds:[0,384],trade:[640,0],forge:[640,0],camp:[640,384],home:[640,0],river:[640,0]}
+for(const [id,[dx,dy]] of Object.entries(offsets)){
+  for(const p of [...areas[id],points[id]]){p[0]+=dx;p[1]+=dy}
 }
 function hit(x,y,hosts){
   for(const [id,p] of hosts){
@@ -4711,7 +4733,9 @@ async function createWalk({scene,state,actors,pets,paintLocals,tip,open,note,ui,
   const studio=globalThis.BS?.studio===true?globalThis.BS:null
   const editing=()=>studio&&!studio.active
   const scaleOf=n=>Number.isFinite(n)?clamp(n,.05,20):1
-  const [original,people]=await Promise.all([load('plaza/plaza'),loadCast(path=>load(path.slice(0,-4)))])
+  const [board,people]=await Promise.all([load('plaza/plaza'),loadCast(path=>load(path.slice(0,-4)))])
+  const original=plazaGround(board)
+  const square=createSquare({scene,BS,people,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches})
   // Never mutate the shared NPC catalogue. Server actions and menu portraits
   // use the same identity even when an editor moves the corresponding host.
   const props=residents.map(([id,p])=>({key:'npc-'+id,name:p.name,actor:p.actor,x:p.x,y:p.y,w:p.size*.8,h:p.size}))
@@ -4725,7 +4749,7 @@ async function createWalk({scene,state,actors,pets,paintLocals,tip,open,note,ui,
     background=path
     try{
       const image=path?await load(path,true):original
-      if(request===id)bg=image
+      if(request===id)bg=path?plazaGround(image):original
     }catch(e){
       if(request===id){bg=original;background=null;console.warn('Could not load the market backdrop.',e)}
     }
@@ -4741,6 +4765,8 @@ async function createWalk({scene,state,actors,pets,paintLocals,tip,open,note,ui,
       p.custom=p.moved||p.size!==base.size||bg!==original
       p.hidden=id==='home'||!residentVisible(id,studio)
       // A shop still has its original entrance when its host is removed.
+      const shift=offsets[id]||[0,0]
+      p.x+=shift[0];p.y+=shift[1]
       if(!p.ambient)spots[id]=p.moved&&!p.hidden?[...streets.nearest(p.x,p.y+p.size*.52),'back']:points[id]
     }
   }
@@ -4761,9 +4787,9 @@ async function createWalk({scene,state,actors,pets,paintLocals,tip,open,note,ui,
   const held=new Set(),dust=[],view={x:0,y:0,z:1}
   let path=[],pending=null,t=0,prev=performance.now(),stick=null,hover=null,near='',timer=0,zoom=1,aim=null,press=null
   const stickUI=$('#stick'),hint=$('#hint'),talk=$('#talk'),prompt=$('#near')
-  const caption=id=>id==='inn'?L('Enter ','进入')+tip(id):local[id]&&!local[id].hidden?local[id].name+' · '+tip(id):tip(id)
-  const target=(x,y)=>state.pet>=0&&beasts[state.pet]&&hypot(x-pet.x,y-pet.y+21)<24?'camp':hit(x,y,hosts)
-  const restore=(x,y,w,h)=>{if(bg===original)c.drawImage(bg,x,y,w,h,x,y,w,h)}
+  const caption=id=>id==='wish'?'Wishing Pool':id.startsWith('player:')?'View character':id==='inn'?L('Enter ','进入')+tip(id):local[id]&&!local[id].hidden?local[id].name+' · '+tip(id):tip(id)
+  const target=(x,y)=>square.pick(x,y,player,heroScale)||hit(x,y,hosts)
+  const restore=(x,y,w,h,u=x,v=y)=>{if(bg===original)c.drawImage(bg,x,y,w,h,u,v,w,h)}
   function update(){
     if(!studio)return
     const settings=studio.settings||{},spawn=settings.spawn
@@ -4771,7 +4797,7 @@ async function createWalk({scene,state,actors,pets,paintLocals,tip,open,note,ui,
     const tag=(spawn?spawn.x+'|'+spawn.y+'|'+face:'default')+'|'+studio.active
     if(tag!==lastSpawn){
       lastSpawn=tag;stop()
-      const sx=Number.isFinite(spawn?.x)?spawn.x:756,sy=Number.isFinite(spawn?.y)?spawn.y:668
+      const [sx,sy]=square.arrival(spawn)
       const [x,y]=editing()?[sx,sy]:streets.nearest(sx,sy)
       Object.assign(player,{x,y,face,stride:0})
       Object.assign(pet,{x:x-59,y:y+21,steps:0})
@@ -4791,7 +4817,7 @@ async function createWalk({scene,state,actors,pets,paintLocals,tip,open,note,ui,
       Object.assign(view,{x:0,y:0,w:W,h:H,z:w/W})
       return
     }
-    const base=max(w/W,h/H)
+    const base=max(w/1672,h/941)
     // Fill the viewport without stretching the map. The camera follows on either cropped axis.
     const z=base*zoom
     view.w=w/z;view.h=h/z;view.z=z
@@ -4813,23 +4839,27 @@ async function createWalk({scene,state,actors,pets,paintLocals,tip,open,note,ui,
     if(!path.length){if(id&&hypot(player.x-x,player.y-y)<80)open(id);return}
     pending=id;aim=path.at(-1);timer=0;note(65,.12,.022)
   }
-  function go(id){start(...spots[id].slice(0,2),id)}
+  function go(id){
+    if(id==='wish'||id.startsWith('player:')){stop();square.inspect(id);return}
+    start(...spots[id].slice(0,2),id)
+  }
   function nearest(){
     // Also accept E at the workshop's east stairs, away from the anvil.
-    let d=hypot(player.x-1376,player.y-455),id=d<108?'forge':''
+    if(square.nextTo(player))return "wish"
+    let d=hypot(player.x-2016,player.y-455),id=d<108?'forge':''
     d=min(d,108)
     for(const [k,[x,y]] of Object.entries(spots)){
       const a=hypot(player.x-x,player.y-y)
       if(a<d){d=a;id=k}
     }
-    if(player.y<336&&player.x>810&&player.x<1045)id='home'
-    if(player.y>876&&player.x>=548&&player.x<=900)id='home'
+    if(player.y<336&&player.x>1450&&player.x<1685)id='home'
+    if(player.y>1260&&player.x>=850&&player.x<=1460)id='home'
     return id
   }
   function interact(){
     const id=nearest()
     if(!id)return open('map')
-    stop();player.face=spots[id][2];open(id)
+    stop();if(id==='wish')return square.inspect(id);player.face=spots[id][2];open(id)
   }
   talk.onclick=interact
   function advance(dt){
@@ -4873,7 +4903,7 @@ async function createWalk({scene,state,actors,pets,paintLocals,tip,open,note,ui,
       timer+=dt;player.face=spots[pending][2]
       if(timer>.13){const n=pending;pending=null;note(72);note(76,.24,.03,.1);open(n)}
     }
-    if(player.walk&&!pending&&player.y<293&&player.x>=839&&player.x<=1029){stop();open('home');return}
+    if(player.walk&&!pending&&player.y<293&&player.x>=1479&&player.x<=1669){stop();open('home');return}
     const n=nearest()
     if(n!==near||(n&&!talk.textContent.includes(caption(n)))){
       near=n
@@ -4942,20 +4972,20 @@ async function createWalk({scene,state,actors,pets,paintLocals,tip,open,note,ui,
     if(state.pet>=0&&pet.y<player.y)buddy()
     studio?.world({x:view.x,y:view.y,w:view.w,h:view.h,actor:{x:player.x,y:player.y,face:player.face},baseScale:2,props},c)
     const showHero=studio?.visible?.('hero')!==false
-    if(showHero)BS.follow(c,player,t,2*heroScale)
-    if(showHero)cast(state.hero,player.x,player.y,player.face,80*heroScale,player.walk,player.stride,true)
+    square.draw(c,t,player,heroScale,view,cast,showHero,hover,state.night)
     if(state.pet>=0&&pet.y>=player.y)buddy()
     if(player.y<345||(state.pet>=0&&pet.y<345)){
-      c.save();c.beginPath();c.moveTo(804,199);c.lineTo(870,230);c.lineTo(906,230);c.lineTo(960,205);c.lineTo(966,252)
+      c.save();c.translate(640,0);c.beginPath();c.moveTo(804,199);c.lineTo(870,230);c.lineTo(906,230);c.lineTo(960,205);c.lineTo(966,252)
       c.lineTo(939,238);c.lineTo(927,260);c.lineTo(917,239);c.lineTo(902,259);c.lineTo(892,242);c.lineTo(882,263);c.lineTo(873,242);c.lineTo(858,260);c.lineTo(847,235);c.lineTo(838,254);c.lineTo(807,220)
-      c.closePath();c.clip();restore(803,199,164,69);c.restore()
+      c.closePath();c.clip();c.translate(-640,0);restore(1443,199,164,69);c.restore()
     }
     if(bg===original)drawPlazaAir(c,t,state.night,reduced)
     else if(state.night){c.fillStyle='#11184880';c.fillRect(0,0,W,H)}
+    square.afterLight(c,view,t,state.night)
     if(!ui.hidden){
       const active=pending||hover||near
       for(const [id,p] of hosts)if(id!=='inn'&&!p.hidden)speech(p,id===active)
-      if(showHero&&player.y>80*heroScale+52)pin(player.x,player.y-80*heroScale-18,'#ffb831')
+      if(showHero&&!square.speaking()&&player.y>80*heroScale+52)pin(player.x,player.y-80*heroScale-18,'#ffb831')
       if(hover==='river'&&!aim&&!panel.open)pin(points.river[0],points.river[1]-26,'#99ebbb')
     }
   }
@@ -5043,6 +5073,7 @@ function paintLocals(c,t,cast,restore,hero,reduced,hosts=npc,customBackground=fa
   const {round,sin,cos,PI}=Math
   const person=(id,...args)=>cast(!globalThis.BS?.studio&&id===Number(hero)?5:id,...args)
   // Keep merchants matched to their portraits even if a player switches hero.
+  const restorePiece=restore
   const resident=({actor,x,y,size,hidden,custom},direction,shadow=false)=>{
     if(!hidden)cast(actor,x,y,direction,size,false,0,shadow||custom)
   }
@@ -5086,8 +5117,11 @@ function paintLocals(c,t,cast,restore,hero,reduced,hosts=npc,customBackground=fa
     c.globalAlpha=1
   }
 
-  // A fruit seller takes a bite and then lowers the apple again.
-  resident(hosts.seeds,'left')
+  {c.save();c.translate(0,384)
+    const lower=p=>({...p,x:p.x-0,y:p.y-384})
+    const restore=(u,v,w,h)=>{if(!customBackground)restorePiece(u+0,v+384,w,h,u,v)}
+    // A fruit seller takes a bite and then lowers the apple again.
+  resident(lower(hosts.seeds),'left')
   if(!hosts.seeds.custom&&!hosts.seeds.hidden){
     const bite=(f+2.3)%7.7
     const lift=Math.max(0,Math.min(1,(bite-1.9)*2,(3.5-bite)*2))
@@ -5106,8 +5140,12 @@ function paintLocals(c,t,cast,restore,hero,reduced,hosts=npc,customBackground=fa
     restore(450,688,14,6)
   }
 
-  // Brasswork beside the hearth. Short bursts, followed by a rest.
-  resident(hosts.forge,'right',true)
+  c.restore()}
+  {c.save();c.translate(640,0)
+    const lower=p=>({...p,x:p.x-640,y:p.y-0})
+    const restore=(u,v,w,h)=>{if(!customBackground)restorePiece(u+640,v+0,w,h,u,v)}
+    // Brasswork beside the hearth. Short bursts, followed by a rest.
+  resident(lower(hosts.forge),'right',true)
   if(!hosts.forge.custom&&!hosts.forge.hidden){
     restore(1071,337,17,31)
     const beat=(f+1.4)%5.2
@@ -5124,15 +5162,23 @@ function paintLocals(c,t,cast,restore,hero,reduced,hosts=npc,customBackground=fa
     }
   }
 
-  // The overhanging canvas and ledger frame the clerk.
-  resident(hosts.trade,blink(8,2)?'right':'front')
+  c.restore()}
+  {c.save();c.translate(640,0)
+    const lower=p=>({...p,x:p.x-640,y:p.y-0})
+    const restore=(u,v,w,h)=>{if(!customBackground)restorePiece(u+640,v+0,w,h,u,v)}
+    // The overhanging canvas and ledger frame the clerk.
+  resident(lower(hosts.trade),blink(8,2)?'right':'front')
   if(!hosts.trade.custom&&!hosts.trade.hidden){
     restore(1043,484,57,5)
     restore(1043,532,60,28)
   }
 
-  // Camp musician and a little pixel lute with a moving strumming hand.
-  resident(hosts.camp,'front',true)
+  c.restore()}
+  {c.save();c.translate(640,384)
+    const lower=p=>({...p,x:p.x-640,y:p.y-384})
+    const restore=(u,v,w,h)=>{if(!customBackground)restorePiece(u+640,v+384,w,h,u,v)}
+    // Camp musician and a little pixel lute with a moving strumming hand.
+  resident(lower(hosts.camp),'front',true)
   if(!hosts.camp.custom&&!hosts.camp.hidden){
     restore(1102,852,14,20)
     restore(1136,852,14,24)
@@ -5160,6 +5206,7 @@ function paintLocals(c,t,cast,restore,hero,reduced,hosts=npc,customBackground=fa
     }
   }
 
+  c.restore()}
   // A guide watches the road from the grassy verge beside the north gate.
   resident(hosts.home,(f+2)%9>6?'right':'front',true)
 
@@ -5774,7 +5821,14 @@ function allowed(path){
 function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
   live=state
   const settings={...scene.settings}
-  const layers=scene.layers||[],links=scene.links||[]
+  const viewing=!!state.visiting
+  if(viewing)document.body.classList.add('visiting')
+  if(scene.kind==='market')for(const n of scene.layers||[]){
+    if(n.fixed)continue
+    if(n.x>760)n.x+=640
+    if(n.y>650)n.y+=384
+  }
+  const layers=scene.layers||[],links=(scene.links||[]).filter(l=>!viewing||l.trigger==='native'&&!l.write)
   const visited=new Set([...seen,scene.id])
   const byId=new Map(layers.map(n=>[n.id,n]))
   const image=path=>allowed(Object.hasOwn(art??{},path)?art[path]:path)
@@ -5862,6 +5916,7 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
   }
   addEventListener('keydown',e=>{
     if(!ready||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return
+    if(viewing&&e.code==='Escape'){send({type:'end-visit'});return}
     if(e.code==='KeyE'){
       const near=links.find(l=>{
         const n=byId.get(l.source),p=view?.actor
@@ -5899,7 +5954,7 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
     c.drawImage(home,Math.round(x*2-w/2),Math.round(y*2-hh),w,hh)
     return map
   }
-  return {studio:true,active:true,cast,art:image,raster,loadout:gear,settings,scene,link:go,world,visible,needed,hasFacade,facade,
+  return {studio:true,active:true,visiting:viewing,cast,art:image,raster,loadout:gear,settings,scene,link:go,world,visible,needed,hasFacade,facade,
     fromRoom,query:'arrival='+arrival,environment,done,follow:followCompanion(image),
     storage:{getItem:key=>memory.get(key),setItem:(key,value)=>memory.set(key,value),removeItem:key=>memory.delete(key)}}
 }
@@ -6230,10 +6285,12 @@ async function estate(){
       wet:!!plot?.used&&!plot?.dead&&isRaining(),kind:kinds[plot?.crop]??null,dead:!!plot?.dead,
       phase:!plot?.used?0:plot.dead?0:plot.mature?3:Number(plot.percent)>=35?2:1}
   })
+  const visitPass=hit=>!live.visiting||BS.scene.kind==='room'||['door','stairs','landing','ranch','farm'].includes(hit?.kind)
   const stick=$('#stick'),near=$('#near'),talk=$('#talk')
   const game=createEstate(canvas,{
     onRanch:noop,
     onAction(hit){
+      if(live.visiting)return
       if(hit.kind==='pen')return action('pen',{pen:hit.pen})
       if(hit.kind==='plot')return action('plot',{plot:hit.plot})
       if(hit.kind==='well')return action('well')
@@ -6242,7 +6299,7 @@ async function estate(){
       if(hit.kind==='sign'||hit.kind==='lantern')return action('profile')
       action('bag')
     },
-    onHover:(hit,event)=>hint(hit,event,label(hit)),
+    onHover:(hit,event)=>hint(visitPass(hit)?hit:null,event,visitPass(hit)?label(hit):''),
     onStick(d){
       stick.hidden=!d
       if(!d)return
@@ -6251,7 +6308,7 @@ async function estate(){
       stick.firstElementChild.style.transform='translate('+d.dx*scale+'px,'+d.dy*scale+'px)'
     },
     onTick(dt,state,hit){
-      const text=!state.route.length&&!state.actor?.walk&&label(hit)
+      const text=!state.route.length&&!state.actor?.walk&&visitPass(hit)&&label(hit)
       near.hidden=!text||!stick.hidden
       if(!near.hidden){
         const caption=(matchMedia('(pointer:fine)').matches?'E · ':'')+text
@@ -6282,7 +6339,7 @@ async function market(){
     if(id==='seeds')return action('npc',{npcId:3})
     if(id==='trade')return action('market')
     if(id==='camp')return action('camp')
-    if(id==='hero')return action('profile')
+    if(id==='hero')return send({type:'plaza',cmd:'inspect',id:'self'})
     if(id==='river')return notice('The path through the northern arch leads home.')
     notice('Walk up to a merchant or tap their stall.')
   }

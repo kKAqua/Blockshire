@@ -6,7 +6,7 @@ const actions={
   Workshop:'unlockChecked drawWater fillTrough craftAtCost buyToolAt claimToolAt',
   Homestead:'buyAtPrice plant water harvest fertilize equip',NpcBoard:'acceptAtTerms deliver recordRain',
   Marketplace:'listAtFee cancel buy',OfficialStore:'buyAt sellAt',RoundRandomness:'deliver',
-  FarmBalance:'unlockFeeder withdrawFeed',Habitat:'repair setEquipped',
+  FarmBalance:'unlockFeeder withdrawFeed',Habitat:'repair setEquipped',WishingPool:'wish claim settle',
   Farm:'setApprovalForAll safeTransferFrom',Items:'setApprovalForAll',Houses:'setApprovalForAll',Farms:'setApprovalForAll',
   GenesisCharacters:'approve setApprovalForAll',
   Wildlife:'approve setApprovalForAll scout claimPet expire feed buyAnimalAtPrice stableAnimalAt collectAt clearDeadAnimalAt removeAnimalAt feedAnimalAt feedAcceleratedAt',
@@ -24,6 +24,11 @@ export function playerAction(a,{target,method,args},account){
   if(method==='drawGenesisBundle')return args.length===1&&Number.isInteger(args[0])&&args[0]>0&&args[0]<=7
   if(method==='requestAdminDraw')return args.length===1&&[0,1,2].includes(args[0])
   const [who,value]=args
+  if(target==='WishingPool'){
+    if(!a.WishingPool)return false
+    if(method==='settle')return args.length===0
+    return args.length===1&&(method==='wish'?[1,5,10].includes(who):typeof who==='bigint'&&who>0n&&who<(1n<<255n))
+  }
   if(method==='setEquipped')return args.length===2&&typeof who==='bigint'&&who>0n&&who<(1n<<256n)&&typeof value==='boolean'
   if(method==='repair')return args.length===2&&[1,2,3].includes(who)&&typeof value==='bigint'&&value>=1n&&value<=9999n
   if(method==='unlockFeeder')return args.length===2&&position(who)&&Number.isInteger(value)&&value>=1&&value<=65535
@@ -62,6 +67,8 @@ export function playerAction(a,{target,method,args},account){
     who>0n&&[7002,7003,7004,7005,7006].includes(value)
   if(method==='setApprovalForAll')return [a.Marketplace,a.OfficialStore].includes(who)&&typeof value==='boolean'
   if(method==='approve'){
+    if(target==='Seed'&&a.WishingPool&&who===a.WishingPool)
+      return args.length===2&&[1n,5n,10n].some(n=>value===n*10n**18n)
     if(target==='Seed'&&a.Habitat&&who===a.Habitat)return args.length===2&&
       typeof value==='bigint'&&value>=10n**18n&&value<=9999n*10n**18n&&value%10n**18n===0n
     if(target==='Seed'&&a.FarmBalance&&who===a.FarmBalance)return args.length===2&&
@@ -75,6 +82,6 @@ export function playerAction(a,{target,method,args},account){
     typeof value==='bigint'&&value>0n&&value<=1000000000n&&typeof args[2]==='bigint'&&args[2]>0n&&
     typeof args[3]==='bigint'&&args[3]>=0n&&args[3]<=1000000n*10n**18n
   if(method==='listAtFee')return args.length===6&&[a.Farm,a.Items,a.Houses,a.Farms,a.GenesisCharacters,a.Wildlife].includes(who)&&
-    !!who&&typeof args[5]==='bigint'&&args[5]>=0n&&args[5]<=10000n
+    !!who&&typeof args[5]==='bigint'&&args[5]>0n&&args[5]<=10000n&&typeof args[3]==='bigint'&&args[3]*args[5]>=10000n
   return true
 }

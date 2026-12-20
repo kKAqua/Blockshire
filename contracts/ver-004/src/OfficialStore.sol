@@ -16,9 +16,14 @@ import {IRoundAccess} from "./IRoundAccess.sol";
 
 /// @dev No allowance, withdrawal or mint authority. Only settled buybacks spend reserves.
 contract BuybackTreasury {
+    /// Recover misdirected non-safe ERC-721 transfers into the official store only.
+    function forward(address asset, uint256 id) external {
+        IERC721(asset).transferFrom(address(this), store, id);
+    }
+
     using SafeERC20 for IERC20;
     address public immutable store = msg.sender;
-    IERC20 public immutable seed;
+    IERC20 public seed;
 
     constructor(IERC20 currency) {
         seed = currency;
@@ -30,14 +35,20 @@ contract BuybackTreasury {
     }
 }
 
+interface IWishStock {
+    function checkOutflow(address asset, uint256 id, uint256 units) external view;
+}
+
 /// @notice Stock held here is not player equipment. Listings identify actual tokens.
 /// Prices and budgets are shared by every individual of the same registered design.
 contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
     using SafeERC20 for IERC20;
-    Genesis public immutable game;
-    Homestead public immutable home;
-    BuybackTreasury public immutable pool;
-    IERC20 public immutable seed;
+    // These constructor-only links are stored once to keep MintController's
+    // combined creation code within the chain's initcode limit.
+    Genesis public game;
+    Homestead public home;
+    BuybackTreasury public pool;
+    IERC20 public seed;
 
     struct Price {
         uint128 sale;
@@ -277,6 +288,19 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         emit Listed(asset, id, units);
     }
 
+    function _checkOutflow(address asset, uint256 id, uint256 units) private view {
+        address well = game.wishingPool();
+        if (well != address(0)) IWishStock(well).checkOutflow(asset, id, units);
+    }
+
+    /// @notice Release exactly one reserved unit to this round's bound pool.
+    function releaseWish(address asset, uint256 id) external nonReentrant {
+        if (msg.sender != game.wishingPool()) revert Unauthorized();
+        _move(asset, address(this), msg.sender, id, 1);
+        uint256 n = listed[asset][id];
+        if (n != 0 && (unique(asset) || IERC1155(asset).balanceOf(address(this), id) < n)) _list(asset, id, n - 1);
+    }
+
     function _produceCategory(Traits.Category c) private pure returns (bool) {
         return c == Traits.Category.Crop || c == Traits.Category.Product;
     }
@@ -295,6 +319,7 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         uint256 onSale = listed[asset][id];
         if (held != expectedHeld || onSale != expectedListed) revert StaleQuote();
         if (units > held) revert Unavailable();
+        _checkOutflow(asset, id, units);
         uint256 remaining = held - units;
         if (onSale > remaining) _list(asset, id, remaining);
         home.farmGoods().burnHeld(id, units);
@@ -336,6 +361,7 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         _service(npcId, category, 0);
         uint256 cost = units * p.sale;
         if (units == 0 || units > listed[asset][id] || cost > maxPayment || p.version != version) revert Unavailable();
+        _checkOutflow(asset, id, units);
         listed[asset][id] -= units;
         seed.safeTransferFrom(msg.sender, address(pool), cost);
         _move(asset, address(this), msg.sender, id, units);

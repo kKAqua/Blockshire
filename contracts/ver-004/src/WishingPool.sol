@@ -1,0 +1,477 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.30;
+
+import {IERC20, SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
+import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
+import {ERC1155Holder} from "@openzeppelin/contracts/token/ERC1155/utils/ERC1155Holder.sol";
+import {ERC721Holder} from "@openzeppelin/contracts/token/ERC721/utils/ERC721Holder.sol";
+import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {RoundPolicy} from "./RoundPolicy.sol";
+import {Genesis} from "./Genesis.sol";
+import {Homestead} from "./Homestead.sol";
+import {AssetRegistry} from "./AssetRegistry.sol";
+import {OfficialStore} from "./OfficialStore.sol";
+import {Traits} from "./Traits.sol";
+
+interface IWishVaults {
+    function vault(Traits.Category category) external view returns (address);
+}
+
+interface IWishRelay {
+    function vrfId(address consumer, uint256 localId) external view returns (uint256);
+    function receivedBlock(uint256 key) external view returns (uint256);
+}
+
+interface IWishForward {
+    function forward(address asset, uint256 id, uint256 units) external;
+}
+
+interface IWishPets {
+    function issued() external view returns (uint256);
+}
+
+/// @notice Inventory-backed wishes. No mint authority. A pending request reserves
+/// one unit, freezes its own official prices and settles in submission order.
+contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
+    using SafeERC20 for IERC20;
+
+    Genesis public immutable game;
+    OfficialStore public immutable store;
+    Homestead public immutable home;
+    IERC20 public immutable seed;
+    uint256 public constant MONTH = 30 * 900;
+    uint256 public constant TIMEOUT = 1800;
+
+    struct Lot {
+        address asset;
+        uint96 priorAwards;
+        uint256 id;
+        uint128 units;
+        uint128 sale;
+    }
+
+    struct Wish {
+        address player;
+        uint8 amount;
+        uint8 state; // 1 waiting, 2 awarded, 3 delivered, 4 refunded
+        address asset;
+        uint256 tokenId;
+        uint256 word;
+    }
+
+    struct Snapshot {
+        uint256 deadline;
+        uint256 group;
+        uint256 nextId;
+        uint256 units;
+        uint256 cursor;
+        uint256 total;
+        bool ready;
+        bool picking;
+        bool empty;
+    }
+
+    struct Floor {
+        uint64 through;
+        uint192 units;
+    }
+
+    uint256 public requested;
+    uint256 public resolved;
+    uint256 public unclaimed;
+    mapping(address => uint256) public latest;
+    mapping(uint256 => Wish) public wishes;
+    mapping(uint256 => bool) public received;
+    mapping(uint256 => Snapshot) public snapshots;
+    mapping(uint256 => Lot[]) public lots;
+    mapping(address => mapping(uint256 => uint256)) public assigned;
+    mapping(address => mapping(uint256 => uint96)) private awards;
+    mapping(address => mapping(uint256 => Floor)) private floors;
+
+    error InvalidStock();
+    error InvalidAmount();
+    error Ineligible();
+    error Unavailable();
+    error Unauthorized();
+    error NotReady();
+
+    event Requested(uint256 indexed id, address indexed player, uint8 amount);
+    event Awarded(uint256 indexed id, address indexed asset, uint256 indexed tokenId);
+    event Delivered(uint256 indexed id, address indexed player);
+    event Refunded(uint256 indexed id, address indexed player);
+    event SnapshotReady(uint256 indexed id, uint256 entries, uint256 deadline);
+
+    constructor(Genesis g) {
+        game = g;
+        home = g.homestead();
+        seed = g.seed();
+        store = OfficialStore(g.attributes().inventory());
+        if (address(store) == address(0) || store.game() != g) revert InvalidStock();
+    }
+
+    function reserved() public view returns (uint256) {
+        return requested - resolved + unclaimed;
+    }
+
+    function available() public view returns (uint256) {
+        (uint256 count,,) = inventoryPage(0, type(uint256).max);
+        return count > reserved() ? count - reserved() : 0;
+    }
+
+    function needsSnapshot(uint256 id) public view returns (bool) {
+        return wishes[id].state == 1 && !snapshots[id].ready;
+    }
+
+    /// The relay records the original receipt height before attempting any
+    /// callback. A cached on-time word is binding even after a long delay.
+    function expired(uint256 id) public view returns (bool) {
+        Snapshot storage s = snapshots[id];
+        if (wishes[id].state != 1 || received[id]) return false;
+        if (s.empty) return true;
+        if (block.number <= s.deadline) return false;
+        if (!s.ready) return true;
+        IWishRelay relay = IWishRelay(address(game.source()));
+        uint256 key = relay.vrfId(address(game), (1 << 255) | id);
+        uint256 arrived = relay.receivedBlock(key);
+        return arrived == 0 || arrived > s.deadline;
+    }
+
+    function status(address player)
+        public view returns (bool active, uint256 ageTicks, uint256 pendingId, bool claimable)
+    {
+        active = game.active(player);
+        if (active) {
+            uint256 start = game.activationBlock(player);
+            RoundPolicy policy = game.policy();
+            ageTicks = address(policy) == address(0)
+                ? block.number - start
+                : policy.wishTickAt(block.number) - policy.wishTickAt(start);
+        }
+        uint256 id = latest[player];
+        if (id != 0 && wishes[id].state < 3) {
+            pendingId = id;
+            claimable = wishes[id].state == 2;
+        }
+    }
+
+    function weight(uint128 sale, uint8 amount) public pure returns (uint256) {
+        if (amount != 1 && amount != 5 && amount != 10) revert InvalidAmount();
+        uint256 value = 1e36 / (uint256(sale) + (uint256(amount) - 1) * 1 ether);
+        return value == 0 ? 1 : value;
+    }
+
+    /// While a page is incomplete, outbound sales and burns wait. Once sealed,
+    /// only stock promised to pending snapshots is protected. Subsequent
+    /// deposits can still be sold. Moving between treasury addresses is neutral.
+    function checkOutflow(address asset, uint256 token, uint256 units) external view {
+        if (requested == resolved) return;
+        if (needsSnapshot(requested)) revert InvalidStock();
+        Floor memory floor = floors[asset][token];
+        if (floor.through <= resolved) return;
+        bool unique = asset == address(home.characters()) || asset == address(home.wildlife());
+        uint256 held = _held(Range(asset, 0, 0, unique), token, _holders());
+        if (held - assigned[asset][token] + awards[asset][token] < units + floor.units) revert InvalidStock();
+    }
+
+    function wish(uint8 amount) external nonReentrant returns (uint256 id) {
+        if (amount != 1 && amount != 5 && amount != 10) revert InvalidAmount();
+        game.checkOpen(4);
+        (bool active, uint256 age, uint256 pending,) = status(msg.sender);
+        if (!active || age <= MONTH || pending != 0) revert Ineligible();
+        if (needsSnapshot(requested) || game.wishingPool() != address(this)) revert Unavailable();
+        id = ++requested;
+        latest[msg.sender] = id;
+        wishes[id] = Wish(msg.sender, amount, 1, address(0), 0, 0);
+        snapshots[id].deadline = block.number + TIMEOUT;
+        emit Requested(id, msg.sender, amount);
+        _snapshot(id, true);
+        seed.safeTransferFrom(msg.sender, address(this), uint256(amount) * 1 ether);
+    }
+
+    /// Scan registered token identities, retaining just nonempty positions.
+    /// The limits bound one transaction, never the number of eligible lots.
+    function _snapshot(uint256 id, bool first) private {
+        Snapshot storage s = snapshots[id];
+        Range[9] memory ranges = _ranges();
+        address[9] memory holders = _holders();
+        uint256 scanned;
+        uint256 added;
+        for (uint256 i = s.group; i < ranges.length; ++i) {
+            Range memory r = ranges[i];
+            uint256 start = i == s.group && s.nextId != 0 ? s.nextId : r.start;
+            for (uint256 token = start; token < r.end; ++token) {
+                if (scanned == 128 || added == 56) {
+                    s.group = i;
+                    s.nextId = token;
+                    return;
+                }
+                ++scanned;
+                uint256 units = _held(r, token, holders) - assigned[r.asset][token];
+                if (units == 0) continue;
+                if (units > type(uint128).max) revert InvalidStock();
+                (,, OfficialStore.Price memory p) = store.quote(r.asset, token);
+                uint96 previous = awards[r.asset][token];
+                lots[id].push(Lot(r.asset, previous, token, uint128(units), p.sale));
+                floors[r.asset][token] = Floor(uint64(id), uint192(units + previous));
+                s.units += units;
+                ++added;
+            }
+        }
+        s.ready = true;
+        if (s.units < id - resolved) {
+            if (first) revert Unavailable();
+            s.empty = true;
+            return;
+        }
+        s.deadline = block.number + TIMEOUT;
+        game.requestWish(id);
+        emit SnapshotReady(id, lots[id].length, s.deadline);
+    }
+
+    function snapshotPrice(uint256 id, uint256 index) external view returns (uint128) {
+        return lots[id][index].sale;
+    }
+
+    /// Always save the word first. If the optional small automatic settlement
+    /// runs out of gas the word survives, and settle() resumes permissionlessly.
+    function fulfill(uint256 id, uint256 word) external nonReentrant {
+        if (msg.sender != address(game)) revert Unauthorized();
+        if (wishes[id].state == 4 || expired(id)) return;
+        if (!snapshots[id].ready || wishes[id].state != 1 || received[id]) revert NotReady();
+        received[id] = true;
+        wishes[id].word = word;
+        if (id == resolved + 1 && !needsSnapshot(requested) && gasleft() > 200_000) {
+            try this.advance{gas: gasleft() - 65_000}() {} catch {}
+        }
+    }
+
+    function advance() external {
+        if (msg.sender != address(this)) revert Unauthorized();
+        _resolve(resolved + 1);
+        uint256 next = resolved + 1;
+        if (received[next] && gasleft() > 400_000) _resolve(next);
+    }
+
+    function settle() external nonReentrant {
+        bool building = needsSnapshot(requested);
+        if (building) {
+            if (!expired(requested)) {
+                _snapshot(requested, false);
+                if (!snapshots[requested].empty) return;
+            } else {
+                snapshots[requested].ready = true;
+                snapshots[requested].empty = true;
+            }
+        }
+        uint256 id = resolved + 1;
+        if (expired(id)) {
+            Wish storage w = wishes[id];
+            w.state = 4;
+            resolved = id;
+            seed.safeTransfer(w.player, uint256(w.amount) * 1 ether);
+            emit Refunded(id, w.player);
+        } else if (received[id]) {
+            _resolve(id);
+        } else if (!building) revert NotReady();
+    }
+
+    function _mass(Lot storage lot, uint8 amount) private view returns (uint256) {
+        uint256 spent = awards[lot.asset][lot.id] - lot.priorAwards;
+        return (uint256(lot.units) - spent) * weight(lot.sale, amount);
+    }
+
+    /// Bounded two-pass weighted selection. Earlier awards are removed in
+    /// FIFO order. Price edits and new deposits cannot alter a sealed draw.
+    function _resolve(uint256 id) private {
+        Snapshot storage s = snapshots[id];
+        Wish storage w = wishes[id];
+        Lot[] storage rows = lots[id];
+        uint256 cursor = s.cursor;
+        uint256 total = s.total;
+        uint256 budget = 48;
+        if (!s.picking) {
+            while (cursor < rows.length && budget != 0) {
+                total += _mass(rows[cursor++], w.amount);
+                --budget;
+            }
+            if (cursor == rows.length) {
+                s.picking = true;
+                cursor = 0;
+                total = w.word % total;
+            }
+        }
+        if (s.picking) {
+            while (cursor < rows.length && budget != 0) {
+                uint256 value = _mass(rows[cursor], w.amount);
+                if (total < value) {
+                    _award(id, rows[cursor]);
+                    return;
+                }
+                total -= value;
+                ++cursor;
+                --budget;
+            }
+        }
+        s.cursor = cursor;
+        s.total = total;
+    }
+
+    function _take(address asset, uint256 token, bool unique) private {
+        address[9] memory holders = _holders();
+        address owner;
+        if (unique) {
+            owner = IERC721(asset).ownerOf(token);
+            if (owner == address(this)) return;
+            if (owner == holders[7]) {
+                game.treasury().releaseWish(asset, token);
+                return;
+            }
+            if (owner == holders[8]) {
+                store.pool().forward(asset, token);
+                owner = address(store);
+            }
+        } else {
+            if (IERC1155(asset).balanceOf(address(this), token) > assigned[asset][token]) return;
+            if (IERC1155(asset).balanceOf(address(store), token) != 0) owner = address(store);
+            else for (uint256 i = 2; i <= 6; ++i) {
+                if (IERC1155(asset).balanceOf(holders[i], token) != 0) {
+                    owner = holders[i];
+                    break;
+                }
+            }
+        }
+        if (owner != address(store)) IWishForward(owner).forward(asset, token, 1);
+        store.releaseWish(asset, token);
+    }
+
+    function _award(uint256 id, Lot storage lot) private {
+        Wish storage w = wishes[id];
+        bool unique = lot.asset == address(home.characters()) || lot.asset == address(home.wildlife());
+        _take(lot.asset, lot.id, unique);
+        ++awards[lot.asset][lot.id];
+        ++assigned[lot.asset][lot.id];
+        ++unclaimed;
+        resolved = id;
+        w.asset = lot.asset;
+        w.tokenId = lot.id;
+        w.state = 2;
+        seed.safeTransfer(address(store.pool()), uint256(w.amount) * 1 ether);
+        emit Awarded(id, w.asset, w.tokenId);
+        if (gasleft() > 200_000) {
+            try this.deliverAutomatic{gas: 155_000}(id) {} catch {}
+        }
+    }
+
+    function deliverAutomatic(uint256 id) external {
+        if (msg.sender != address(this)) revert Unauthorized();
+        _deliver(id);
+    }
+
+    function claim(uint256 id) external nonReentrant {
+        _deliver(id);
+    }
+
+    function _deliver(uint256 id) private {
+        Wish storage w = wishes[id];
+        if (w.state != 2) revert NotReady();
+        w.state = 3;
+        --assigned[w.asset][w.tokenId];
+        --unclaimed;
+        if (w.asset == address(home.characters()) || w.asset == address(home.wildlife())) {
+            IERC721(w.asset).safeTransferFrom(address(this), w.player, w.tokenId);
+        } else {
+            IERC1155(w.asset).safeTransferFrom(address(this), w.player, w.tokenId, 1, "");
+        }
+        emit Delivered(id, w.player);
+    }
+
+    // Enumerate the six registered collections by their on-chain ID bounds.
+    // These read-only scans are never on the gas path of a wish or callback.
+    struct Range {
+        address asset;
+        uint256 start;
+        uint256 end;
+        bool unique;
+    }
+
+    function _ranges() private view returns (Range[9] memory r) {
+        r[0] = Range(address(home.characters()), 0, home.characters().nextCharacter(), true);
+        r[1] = Range(address(home.houses()), 0, home.nextPropertyId(AssetRegistry.Kind.House), false);
+        r[2] = Range(address(home.farms()), 0, home.nextPropertyId(AssetRegistry.Kind.Farm), false);
+        address pets = address(home.wildlife());
+        r[3] = Range(pets, 1, IWishPets(pets).issued() + 1, true);
+        address goods = address(home.farmGoods());
+        r[4] = Range(goods, 3000, 3016, false);
+        r[5] = Range(goods, 4000, 4016, false);
+        r[6] = Range(goods, 5000, 5011, false);
+        r[7] = Range(goods, 6000, 6011, false);
+        r[8] = Range(address(home.items()), 7000, game.attributes().nextItem(), false);
+    }
+
+    // The same nine addresses define both treasury totals. The admission
+    // treasury and buyback reserve normally hold currency, but an ERC-721
+    // transferFrom can also put registered NFTs there without a receiver hook.
+    function _holders() private view returns (address[9] memory holders) {
+        holders[0] = address(store);
+        holders[1] = address(this);
+        IWishVaults controller = IWishVaults(game.attributes().controller());
+        for (uint8 i; i < 4; ++i) holders[2 + i] = controller.vault(Traits.Category(i));
+        holders[6] = controller.vault(Traits.Category.Item);
+        holders[7] = address(game.treasury());
+        holders[8] = address(store.pool());
+    }
+
+    function _held(Range memory r, uint256 id, address[9] memory holders) private view returns (uint256 n) {
+        if (r.unique) {
+            // Genesis founder IDs are sparse and old pets may have been retired.
+            try IERC721(r.asset).ownerOf(id) returns (address owner) {
+                for (uint256 i; i < holders.length; ++i) if (owner == holders[i]) return 1;
+            } catch {}
+            return 0;
+        }
+        for (uint256 i; i < holders.length; ++i) n += IERC1155(r.asset).balanceOf(holders[i], id);
+    }
+
+    /// @notice Physical inventory includes listed items and unclaimed awards
+    /// until their actual transfer. Only available() reports unreserved draws.
+    /// Pin pages to the same block. Cursor zero starts at character #0.
+    /// next == 0 means the final ID has been counted.
+    function inventoryPage(uint256 cursor, uint256 limit)
+        public view returns (uint256 count, uint256 value, uint256 next)
+    {
+        if (limit == 0) revert InvalidAmount();
+        Range[9] memory ranges = _ranges();
+        address[9] memory holders = _holders();
+        uint256 offset;
+        for (uint256 i; i < ranges.length; ++i) {
+            Range memory r = ranges[i];
+            uint256 length = r.end - r.start;
+            if (cursor < offset + length) {
+                for (uint256 id = r.start + (cursor - offset); id < r.end; ++id) {
+                    if (limit == 0) return (count, value, cursor);
+                    ++cursor;
+                    --limit;
+                    uint256 units = _held(r, id, holders);
+                    if (units != 0) {
+                        (,, OfficialStore.Price memory p) = store.quote(r.asset, id);
+                        count += units;
+                        value += units * p.sale;
+                    }
+                }
+            }
+            offset += length;
+        }
+    }
+
+    function reserveBalance() public view returns (uint256 balance) {
+        address[9] memory holders = _holders();
+        for (uint256 i; i < holders.length; ++i) balance += seed.balanceOf(holders[i]);
+    }
+
+    function treasury() external view returns (uint256 seedBalance, uint256 nftCount, uint256 nftValue, uint256 free) {
+        seedBalance = reserveBalance();
+        (nftCount, nftValue,) = inventoryPage(0, type(uint256).max);
+        free = nftCount > reserved() ? nftCount - reserved() : 0;
+    }
+}

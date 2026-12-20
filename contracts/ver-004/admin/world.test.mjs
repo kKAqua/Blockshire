@@ -85,7 +85,7 @@ test('bad changes fail before generating the approval and cannot invalidate tool
     ['productionRates-6',[10001,0]],['animalCare-0',[10000,30000]],['cropCare-0',[5000,5000,7500,0]],
     ['cropCare-0',[2500,5000,7500,8]],['troughRule',[900,8]],['disposalRule',[0,12,10]],
     ['expansion-true-0',[450,2]],['actionWear-7002',[101]],['actionWear-7006',[0]],
-    ['starterGrant',[1000001]],['encounterRate',[10001]],['questScale',[0]],['FEE_BPS',[10001]],['questTerms-0',[8,20]],['questTerms-7000',[2,0]],
+    ['starterGrant',[1000001]],['encounterRate',[10001]],['questScale',[0]],['FEE_BPS',[0]],['FEE_BPS',[10001]],['questTerms-0',[8,20]],['questTerms-7000',[2,0]],
   ]) assert.throws(()=>worldChange(s,key,params),undefined,key)
   applyDemo(s,worldChange(s,'actionWear-7006',[25]))
   assert.throws(()=>itemChange(s,'setDurability',7006,[24]),/25/)

@@ -98,11 +98,12 @@ export async function listPlan(ctx,key,tokenId,count,asking,duration) {
   if (prior) check(![1n,6n].includes(await m.status(prior)),'Cancel listing #'+prior+' before relisting.')
   const {steps,warning} = await transfer(ctx,key,id,'Marketplace')
   const expiry = uint(BigInt(block)+blocks,64)
-  check(fee>=0n&&fee<=10000n,'Invalid marketplace fee.')
+  check(fee>0n&&fee<=10000n,'Invalid marketplace fee.')
+  check(cost*fee>=10000n,'Minimum unit price at this fee is '+price((9999n+fee)/fee)+'.')
   steps.push(step('Marketplace','listAtFee',a[key],id,qty,cost,expiry,fee))
   const gross = cost*qty
   return {title:'List '+item(ctx,key,id,traits).name,
-    summary:qty+' × '+price(cost)+'. Receive '+price(gross-gross*fee/10000n)+' if fully sold after the '+Number(fee)/100+'% fee. Expires at block '+expiry+'.'+warning,steps,
+    summary:qty+' × '+price(cost)+'. Receive '+price(gross-gross*fee/10000n)+' if fully sold after the '+Number(fee)/100+'% fee. The treasury receives '+price(gross*fee/10000n)+'. Expires at block '+expiry+'.'+warning,steps,
     validate:async()=>check(await m.FEE_BPS()===fee,'Listing fee changed. Review the new quote.')}
 }
 
@@ -122,11 +123,11 @@ export async function orderPlan(ctx,orderId,shown,count,action) {
   const [[paid,fee,proceeds],traits] = await Promise.all([
     c.Marketplace.quote(id,qty),c.Genesis.assetTraits(order.asset,order.tokenId),player(ctx,3)
   ])
-  check(paid===order.unitPrice*qty && paid>0n && paid===fee+proceeds)
+  check(paid===order.unitPrice*qty && fee>0n && paid===fee+proceeds)
   const steps = await payment(ctx,'Marketplace',paid)
   steps.push(step('Marketplace','buy',id,qty,paid,account))
   return {title:'Buy '+item(ctx,key,order.tokenId,traits).name,
-    summary:qty+' × '+price(order.unitPrice)+' from listing #'+id+'. Total '+price(paid)+'.',steps}
+    summary:qty+' × '+price(order.unitPrice)+' from listing #'+id+'. Total '+price(paid)+'. Seller receives '+price(proceeds)+'. Treasury receives '+price(fee)+'.',steps}
 }
 
 const has = (mask,index) => (BigInt(mask) & (1n << BigInt(index))) !== 0n
@@ -281,8 +282,11 @@ async function listForm(parent,ui,key,id) {
     const net = note(parent,'')
     const update = () => {
       try {
-        const gross = units(qty.value)*parsePrice(asking.value)
-        net.textContent = 'Receive '+price(gross-gross*fee/10000n)+' after the '+Number(fee)/100+'% fee if fully sold.'
+        const cost=parsePrice(asking.value)
+        if(fee<=0n){net.textContent='Listing fee unavailable.';return}
+        if(cost*fee<10000n){net.textContent='Minimum unit price at this fee is '+price((9999n+fee)/fee)+'.';return}
+        const gross = units(qty.value)*cost
+        net.textContent = 'Receive '+price(gross-gross*fee/10000n)+' after the '+Number(fee)/100+'% fee if fully sold. The treasury receives '+price(gross*fee/10000n)+'.'
       } catch { net.textContent = 'Enter a quantity and price to see your proceeds.' }
     }
     qty.oninput = asking.oninput = update

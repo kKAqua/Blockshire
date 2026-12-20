@@ -21,7 +21,9 @@ interface IHeldPets {
 /// @notice Conditional effects 9..15. Resolve from the same historical revision as the
 /// six basic fields. Only the paired Homestead can commit a harvest roll.
 contract TalentLogic is ItemBalance {
-    Homestead public immutable home;
+    // Constructor-only link. One storage reference replaces repeated embedded
+    // addresses in the round factory's size-constrained creation bytecode.
+    Homestead public home;
 
     constructor(Homestead farm) {
         home = farm;

@@ -43,7 +43,7 @@ contract Marketplace is ReentrancyGuard {
     event FeeChanged(uint64 indexed revision, uint256 bps);
 
     function setFee(uint256 bps, uint64 expectedRevision) external {
-        if (msg.sender != game.homestead().owner() || feeRevision != expectedRevision || bps > 10000) {
+        if (msg.sender != game.homestead().owner() || feeRevision != expectedRevision || bps == 0 || bps > 10000) {
             revert InvalidTerms();
         }
         FEE_BPS = bps;
@@ -155,7 +155,10 @@ contract Marketplace is ReentrancyGuard {
     {
         game.checkOpen(3);
         bool unique = _is721(asset);
-        if (quantity == 0 || (unique && quantity != 1) || unitPrice == 0 || expiry <= block.number) {
+        // Every order may be filled one unit at a time. Require that even a
+        // single unit earns at least one wei of SEED at the locked rate.
+        uint256 rate = FEE_BPS;
+        if (quantity == 0 || (unique && quantity != 1) || uint256(unitPrice) * rate < 10000 || expiry <= block.number) {
             revert InvalidTerms();
         }
         if (unique) {
@@ -167,7 +170,7 @@ contract Marketplace is ReentrancyGuard {
         uint256 prior = latest[msg.sender][asset][tokenId];
         if (prior != 0 && status(prior) == Status.Open) revert AlreadyListed();
         id = ++orderCount;
-        orderFeeBps[id] = FEE_BPS;
+        orderFeeBps[id] = rate;
         latest[msg.sender][asset][tokenId] = id;
         orders[id] = Order(
             msg.sender,
@@ -259,7 +262,7 @@ contract Marketplace is ReentrancyGuard {
         o.remaining -= units;
         ++o.version;
         if (proceeds != 0) seed.safeTransferFrom(msg.sender, o.seller, proceeds);
-        if (fee != 0) seed.safeTransferFrom(msg.sender, treasury, fee);
+        seed.safeTransferFrom(msg.sender, treasury, fee);
         if (unique) IERC721(o.asset).safeTransferFrom(o.seller, recipient, o.tokenId);
         else IERC1155(o.asset).safeTransferFrom(o.seller, recipient, o.tokenId, units, "");
         emit Filled(id, o.seller, msg.sender, recipient, units, paid, fee, o.remaining);
