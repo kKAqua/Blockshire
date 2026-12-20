@@ -5,7 +5,7 @@ import {title} from './title.mjs?v=78aec7aa97babb57'
 import {discover} from './connect.mjs?v=78aec7aa97babb57'
 import {readFailure} from './wallet-reads.mjs?v=78aec7aa97babb57'
 import {activity,renderJournal} from './journal.mjs?v=78aec7aa97babb57'
-import {resources,connect,practiceOnly,editorMode} from './session.mjs?v=c6d67728c63faecf'
+import {resources,connect,practiceOnly,editorMode} from './session.mjs?v=eadeac7300c26e2a'
 import {capability} from './batch.mjs?v=78aec7aa97babb57'
 import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=78aec7aa97babb57'
 import {renderDraw,unopenedBundle} from './draw/index.mjs?v=78aec7aa97babb57'
@@ -20,7 +20,7 @@ import {prepareStart} from '../onboarding.mjs?v=78aec7aa97babb57'
 import {repeatOperation} from './repeat.mjs?v=78aec7aa97babb57'
 
 import {createPlaza,sharedProfile} from './plaza.mjs?v=square1'
-import {showWish} from './plaza-wish.mjs?v=square1'
+import {showWish} from './plaza-wish.mjs?v=wish1'
 
 const $=id=>document.getElementById(id)
 const weather=['Clear','Rain','Thunderstorm','Snow']
@@ -395,7 +395,7 @@ async function enterPractice(afterOffer=false){
   connecting=true
   $('play').disabled=true
   try{
-    const {startPractice}=await import('./training.mjs?v=square2')
+    const {startPractice}=await import('./training.mjs?v=wish1')
     const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=78aec7aa97babb57')).editorRoutes:undefined
     const leave=()=>{lesson=null;close();$('play').focus()}
     const enter=selection=>{

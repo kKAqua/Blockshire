@@ -3,6 +3,7 @@
 const unit=10n**18n
 const month=30n*900n
 const choices=[1,5,10]
+const defaults={playerLimit:1n,globalLimit:13n}
 const ledgers=new WeakMap()
 const check=(ok,message)=>{if(!ok)throw Error(message)}
 const num=n=>n.toLocaleString('en-US')
@@ -12,12 +13,21 @@ function seed(wei){
 }
 function ledger(s){
   if(!ledgers.has(s))ledgers.set(s,{
-    offset:0n,prizes:new Map(),latest:0n,
+    mature:false,calendarOffset:0n,monthly:new Map(),limits:defaults,prizes:new Map(),latest:0n,
     // Farm IDs with the initial sale quotes in Economy.sol, example counts only.
     stock:[{id:4000,price:8,key:'wheat'},{id:6000,price:20,key:'eggs'},
       {id:4005,price:50,count:5},{id:6010,price:92,count:2}]
   })
   return ledgers.get(s)
+}
+function editorLimits(){
+  try{
+    const v=JSON.parse(localStorage.getItem('blockshire:wish-limits:1'))
+    if(Array.isArray(v)&&v.length===2&&v[0]>0&&v.every(n=>Number.isInteger(n)&&n>=0&&n<=0xffffffff)){
+      return {playerLimit:BigInt(v[0]),globalLimit:BigInt(v[1])}
+    }
+  }catch{}
+  return defaults
 }
 export function wishRewards(s){
   // Wheat and eggs go straight into the existing, usable practice supplies.
@@ -26,7 +36,12 @@ export function wishRewards(s){
 export function practiceQuote(s,amount){
   check(choices.includes(amount),'Choose 1, 5 or 10 SEED.')
   const reserve=BigInt(s.treasury)*unit
-  const {offset,stock,latest,reward}=ledger(s)
+  const {mature,calendarOffset,monthly,limits,stock,latest,reward}=ledger(s)
+  // The age switch changes eligibility only. Moving the pool calendar forward
+  // never ages crops or animals, and switching back cannot restore a used wish.
+  const tick=BigInt(s.tick)+calendarOffset
+  const monthIndex=tick/month
+  const playerUsed=monthly.get(monthIndex)||0n
   let total=0n,count=0n,value=0n
   const entries=stock.map(row=>{
     const item=row.key?{...row,count:s.stock[row.key]}:row
@@ -38,22 +53,23 @@ export function practiceQuote(s,amount){
   })
   const available=count
   return {reserve,entries,total,count,value,available,latest,reward,
-    wallet:BigInt(s.seed)*unit,age:BigInt(s.tick)+offset,active:true,trial:offset>0n}
+    monthIndex,ticksLeft:month-tick%month,playerUsed,globalUsed:playerUsed,...limits,
+    wallet:BigInt(s.seed)*unit,age:BigInt(s.tick)+(mature?month+1n:0n),active:true,trial:mature}
 }
 function randomWord(){
   return crypto.getRandomValues(new Uint32Array(8)).reduce((v,n)=>(v<<32n)+BigInt(n),0n)
 }
 export function practiceWish(s,amount,word=randomWord()){
   const q=practiceQuote(s,amount)
-  check(q.age>month,'Your account must be more than 30 game days old.')
-  check(q.total>0n,'The pool is empty.')
-  check(s.seed>=amount,'You need more SEED.')
+  const reason=blocked(q,amount)
+  check(!reason,reason)
   const book=ledger(s)
   let ticket=word%q.total
   const i=q.entries.findIndex(e=>(ticket-=e.weight)<0n)
   const item=book.stock[i]
   if(item.key)s.stock[item.key]--
   else item.count--
+  book.monthly.set(q.monthIndex,q.playerUsed+1n)
   book.latest++
   s.treasury+=amount
   s.seed-=amount
@@ -78,6 +94,7 @@ const wishABI=[
   'function requested() view returns (uint256)',
   'function inventoryPage(uint256,uint256) view returns (uint256,uint256,uint256)',
   'function status(address) view returns (bool,uint256,uint256,bool)',
+  'function quota(address) view returns (uint256,uint256,uint256,uint256,uint256,uint256)',
   'function latest(address) view returns (uint256)',
   'function wishes(uint256) view returns (address,uint8,uint8,address,uint256,uint256)',
   'function resolved() view returns (uint256)',
@@ -120,16 +137,19 @@ export async function walletQuote({a,c,account,provider,discoverWish}){
   const at={blockTag:Number(await provider.send('eth_blockNumber',[]))}
   if(!c.WishingPool&&discoverWish)await discoverWish(at)
   const pool=c.WishingPool
-  check(same(pool?.target,a.WishingPool)&&c.Genesis.wishingPool,binding)
+  check(same(pool?.target,a.WishingPool)&&c.Genesis.wishingPool&&typeof pool.quota==='function',binding)
   const [registered,game,home,store,currency]=await Promise.all([
     c.Genesis.wishingPool(at),pool.game(at),pool.home(at),pool.store(at),pool.seed(at)
   ])
   check(same(registered,a.WishingPool)&&same(game,a.Genesis)&&same(home,a.Homestead)&&same(store,a.OfficialStore)&&same(currency,a.Seed),binding)
-  const [[reserve,count,value,available],[active,age,pending,claimable],latest,wallet,allowance,paused,requested]=await Promise.all([
-    treasury(pool,at),pool.status(account,at),pool.latest(account,at),
+  const [[reserve,count,value,available],[active,age,pending,claimable],quota,latest,wallet,allowance,paused,requested]=await Promise.all([
+    treasury(pool,at),pool.status(account,at),pool.quota(account,at),pool.latest(account,at),
     c.Seed.balanceOf(account,at),c.Seed.allowance(account,a.WishingPool,at),c.RoundPolicy.paused(4,at),pool.requested(at)
   ])
-  const q={reserve,count,value,available,active,age,pending,claimable,latest,wallet,allowance,paused,block:at.blockTag}
+  const [monthIndex,ticksLeft,playerUsed,playerLimit,globalUsed,globalLimit]=quota
+  const q={reserve,count,value,available,active,age,pending,claimable,latest,wallet,allowance,paused,block:at.blockTag,
+    monthIndex,ticksLeft,playerUsed,playerLimit,globalUsed,globalLimit}
+  check(validQuota(q),binding)
   // settle() always completes an outstanding inventory scan first.
   if(!claimable&&requested&&await pool.needsSnapshot(requested,at)){
     const expired=await pool.expired(requested,at)
@@ -138,7 +158,7 @@ export async function walletQuote({a,c,account,provider,discoverWish}){
   if(!latest)return q
   const [player,pledge,state,asset,token]=await pool.wishes(latest,at)
   check(same(player,account)&&(!pending||pending===latest),'The wish changed. Refresh the pool.')
-  if(state===4n)return {...q,refunded:pledge}
+  if(state===4n)return pledge?{...q,refunded:pledge}:{...q,cancelled:true}
   if(state===2n||state===3n){
     const collection=['Farm','Items','Wildlife','Houses','Farms','GenesisCharacters'].find(key=>same(asset,a[key]))
     let id=token
@@ -170,12 +190,24 @@ export async function walletQuote({a,c,account,provider,discoverWish}){
   }
   return q
 }
+function validQuota(q){
+  return [q.monthIndex,q.ticksLeft,q.playerUsed,q.playerLimit,q.globalUsed,q.globalLimit].every(n=>typeof n==='bigint'&&n>=0n)
+    &&q.ticksLeft>0n&&q.ticksLeft<=month&&q.playerLimit>0n
+}
+function monthlyLimit(q){
+  if(q.playerUsed>=q.playerLimit)return 'You’ve used all your wishes this game month.'
+  if(q.globalLimit&&q.globalUsed>=q.globalLimit)return 'All rewards for this game month have been reserved.'
+  return ''
+}
 function blocked(q,amount){
+  if(q.pending)return 'Waiting for the random draw.'
+  if(!validQuota(q))return binding
   if(!q.active)return 'Activate your account first.'
   if(q.age<=month)return 'Wishes unlock after 30 game days. '+num(month+1n-q.age)+' ticks left.'
-  if(q.pending)return 'Waiting for the random draw. Your donation is recorded.'
   if(q.paused)return 'New wishes are paused.'
   if(!q.available)return 'The pool is empty. Check back when the treasury restocks.'
+  const limit=monthlyLimit(q)
+  if(limit)return limit
   if(q.wallet<BigInt(amount)*unit)return 'You need more SEED for this wish.'
   return ''
 }
@@ -190,13 +222,13 @@ export function wishPlan(session,q,amount){
       const id=q.scanId||q.ahead||q.pending
       if(q.expired&&q.scanId){
         title='Close expired inventory check'
-        summary='Release the inventory lock. The original donor receives a full refund when this wish reaches the front of the queue.'
+        summary='Release the inventory lock. No SEED is charged for an incomplete inventory check.'
       }else if(q.expired){
-        title='Refund wish #'+id
-        summary='The random draw timed out. The original donor receives the full donation back.'
+        title='Close wish #'+id
+        summary='Release the original monthly wish and return any SEED collected to the donor.'
       }else if(q.snapshot){
         title='Continue wish #'+id
-        summary='Finish checking the treasury inventory before drawing. No additional SEED is charged.'
+        summary='Finish checking treasury inventory. The original donor pays the pledged SEED when the check succeeds.'
       }else if(!q.ahead)title='Complete wish #'+id
       steps.push({target:'WishingPool',method:'settle',args:[]})
     }
@@ -207,7 +239,7 @@ export function wishPlan(session,q,amount){
     const reason=blocked(q,amount)
     check(!reason,reason)
     title='Make a wish'
-    summary='Donate '+amount+' SEED for one random NFT from the treasury. Your reward may arrive after confirmation.'
+    summary='Donate '+amount+' SEED for one existing treasury NFT. This uses one monthly wish. Large inventories may take several steps. Payment occurs only after the inventory check succeeds.'
     const price=BigInt(amount)*unit
     if(q.allowance<price)steps.push({target:'Seed',method:'approve',args:[session.a.WishingPool,price]})
     steps.push({target:'WishingPool',method:'wish',args:[amount]})
@@ -221,6 +253,8 @@ export function wishPlan(session,q,amount){
     if(!q.pending&&!q.settle){
       const reason=blocked(next,amount)
       check(!reason,reason)
+      check(next.monthIndex===q.monthIndex&&next.playerUsed===q.playerUsed&&next.playerLimit===q.playerLimit&&next.globalLimit===q.globalLimit,
+        'Monthly wishes changed. Review your updated limit.')
       check(next.allowance===q.allowance,'Your SEED approval changed. Review the updated request.')
     }
   }}
@@ -240,6 +274,7 @@ function button(parent,text,click,cls='secondary'){
   return el
 }
 export function showWish({host,design,practice,session,editorMode,repaint,send}){
+  if(practice)ledger(practice).limits=editorMode?editorLimits():defaults
   const root=add(host,'div',null,'wish-pool')
   const art=(p,reward)=>{
     const row=design.rows.find(r=>r.collection===reward.collection&&String(r.id)===String(reward.id))
@@ -287,7 +322,12 @@ export function showWish({host,design,practice,session,editorMode,repaint,send})
     const info=add(root,'div',null,'wish-line')
     if(q.available<q.count)add(info,'small',num(q.count-q.available)+' reserved for pending wishes')
     add(info,'small','You have '+seed(q.wallet)+' SEED')
-    if(q.refunded)add(root,'p','Wish #'+q.latest+' timed out. '+q.refunded+' SEED returned to your wallet.','wish-lock')
+    const usage=add(root,'div',null,'wish-line wish-usage')
+    add(usage,'small','Monthly wishes · '+num(q.playerUsed)+' / '+num(q.playerLimit)+' used')
+    if(q.globalLimit)add(usage,'small','All players · '+num(q.globalUsed)+' / '+num(q.globalLimit))
+    add(usage,'small','Next month in '+num(q.ticksLeft)+' ticks')
+    if(q.cancelled)add(root,'p','Wish #'+q.latest+' cancelled. No SEED charged. The original month’s wish was restored.','wish-lock')
+    if(q.refunded)add(root,'p','Wish #'+q.latest+' refunded. '+q.refunded+' SEED returned and the original month’s wish restored.','wish-lock')
     if(q.reward){
       const box=add(root,'div',null,'wish-won')
       box.setAttribute('role','status')
@@ -305,13 +345,13 @@ export function showWish({host,design,practice,session,editorMode,repaint,send})
         timer=setTimeout(load,8000)
         return
       }
-      if(q.snapshot&&!q.expired)add(root,'p','Wish #'+q.scanId+' is checking the treasury. Anyone can continue this check. Only network fees apply.','muted')
-      if(q.expired)add(root,'p','A wish timed out. Refunds go to the original donor in queue order.','muted')
-      button(root,q.expired?'Process refund':q.snapshot?'Continue inventory check':q.ahead?'Advance the queue':q.claimable?'Collect NFT':'Complete draw',submit,'wish-go')
+      if(q.snapshot&&!q.expired)add(root,'p','Wish #'+q.scanId+' is checking the treasury. Anyone can continue. The donor pays only when the check succeeds.','muted')
+      if(q.expired)add(root,'p',q.scanId?'Inventory check expired. No SEED charged.':'Closing this wish returns any SEED collected to the original donor.','muted')
+      button(root,q.expired?'Close expired wish':q.snapshot?'Continue inventory check':q.ahead?'Advance the queue':q.claimable?'Collect NFT':'Complete draw',submit,'wish-go')
       button(root,'Refresh treasury',load,'text')
       return
     }
-    add(root,'p','Each wish draws one NFT from the full treasury, including shop listings. Higher-priced NFTs are rarer. Donating more improves your odds of receiving one.','wish-rule')
+    add(root,'p','Each wish draws one existing treasury NFT, including shop listings. Higher-priced NFTs are rarer. Larger donations improve your odds. All amounts share the same limit.','wish-rule')
     const choose=add(root,'div',null,'wish-tiers')
     choose.setAttribute('role','group')
     choose.setAttribute('aria-label','Donation in SEED')
@@ -337,9 +377,14 @@ export function showWish({host,design,practice,session,editorMode,repaint,send})
     }
     const reason=blocked(q,amount)
     if(reason)add(root,'p',reason,'wish-lock')
-    if(editorMode&&practice&&(q.age<=month||q.trial)){
-      button(root,q.trial?'Use actual practice age':'Simulate an account over 30 days old',()=>{
-        ledger(practice).offset=q.trial?0n:month+1n
+    if(editorMode&&practice){
+      const controls=add(root,'div',null,'wish-controls')
+      if(q.age<=month||q.trial)button(controls,q.trial?'Use actual practice age':'Simulate an account over 30 days old',()=>{
+        ledger(practice).mature=!q.trial
+        load()
+      },'secondary wish-demo')
+      if(q.age>month&&q.available&&monthlyLimit(q))button(controls,'Simulate next month',()=>{
+        ledger(practice).calendarOffset+=q.ticksLeft
         load()
       },'secondary wish-demo')
     }
@@ -347,7 +392,7 @@ export function showWish({host,design,practice,session,editorMode,repaint,send})
     main.disabled=!!reason
     if(!practice){
       button(root,'Refresh treasury',load,'text')
-      if(q.active&&q.age<=month)timer=setTimeout(load,15000)
+      if(q.active&&(q.age<=month||monthlyLimit(q)))timer=setTimeout(load,15000)
     }
     async function submit(e){
       if(busy||!alive())return
