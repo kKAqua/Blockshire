@@ -1,0 +1,114 @@
+// Runs in the opaque scene frame. No storage, network or wallet access.
+globalThis.createSquare=function({scene,BS,people,reduced}){
+  const pool=makeWishingPool(),peers=new Map(),bubbles=new Map()
+  const send=payload=>parent.postMessage({channel:'blockshire:world:3',type:'plaza',...payload},location.origin)
+  const dist=(x,y)=>Math.hypot((x-1156)/238,(y-680)/132)
+  const faces={left:'left',right:'right',down:'front',up:'back'}
+  let last=-Infinity,figure='sprout',art,actors=[],size,me
+  const look=who=>who.id==='self'?me:peers.get(who.id)
+  function bubble(id,text){
+    bubbles.get(id)?.el.remove()
+    const el=document.createElement('div')
+    el.className='speech'
+    el.textContent=text
+    el.dir='auto'
+    document.body.append(el)
+    bubbles.set(id,{id,el,expires:performance.now()+6200})
+  }
+  function remove(id){
+    peers.delete(id)
+    bubbles.get(id)?.el.remove()
+    bubbles.delete(id)
+  }
+  function receive({data,origin,source}){
+    if(source!==parent||origin!==location.origin||data?.channel!=='blockshire:world:3'||data.type!=='square')return
+    const {cmd,id,pose}=data
+    if(cmd==='leave')return remove(id)
+    if(cmd==='speech')return bubble(id,data.text)
+    if(cmd==='statue'){
+      figure=data.figure;art=null
+      if(data.png&&/^data:image\/png;base64,/.test(data.png)){
+        art=new Image()
+        art.src=data.png
+      }
+    }
+    if(cmd==='peer'&&BS.cast[pose.hero]){
+      const current=peers.get(id)||{id,x:pose.x,y:pose.y,stride:0}
+      if(!people[pose.hero]&&!current.loading){
+        current.loading=true
+        BS.raster(BS.cast[pose.hero].sheet).then(img=>{people[pose.hero]=img}).catch(()=>{}).finally(()=>{current.loading=false})
+      }
+      peers.set(id,Object.assign(current,{hero:pose.hero,tx:pose.x,ty:pose.y,face:faces[pose.dir],moving:pose.moving,at:performance.now()}))
+    }
+  }
+  addEventListener('message',receive)
+  addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&!e.repeat){e.preventDefault();send({cmd:'chat'})}
+  })
+  return {
+    arrival(spawn){
+      if(spawn&&Number.isFinite(spawn.x)&&Number.isFinite(spawn.y)&&Math.hypot(spawn.x-756,spawn.y-668)>140){
+        return [spawn.x+(spawn.x>845?640:0),spawn.y+(spawn.y>680?384:0)]
+      }
+      // Leave the front of the plinth clear and avoid identical join positions.
+      return [1156+Math.round((Math.random()-.5)*252),861+Math.round(Math.random()*28)]
+    },
+    speaking:()=>bubbles.has('self'),
+    nextTo:p=>dist(p.x,p.y)<1.32,
+    pick(x,y){
+      const hit=actors.findLast(a=>Math.abs(a.x-x)<size*.38&&y>=a.y-size&&y<a.y+5)
+      if(hit)return 'player:'+hit.id
+      if(dist(x,y)<1||Math.abs(x-1156)<87&&y>=441&&y<640)return 'wish'
+    },
+    inspect(id){send({cmd:id==='wish'?'wish':'inspect',id:id.slice(7)})},
+    draw(c,t,player,scale,view,cast,showHero,hover,night){
+      const now=performance.now()
+      if(now-last>=80){
+        last=now
+        send({cmd:'pose',x:player.x,y:player.y,dir:({front:'down',back:'up'})[player.face]||player.face,moving:player.walk})
+      }
+      size=80*scale
+      actors=[]
+      for(const p of peers.values()){
+        const d=Math.hypot(p.tx-p.x,p.ty-p.y),speed=d>120||d<.6?1:.33
+        p.stride+=d*speed
+        p.walk=d>1||p.moving&&now-p.at<300
+        p.x+=(p.tx-p.x)*speed;p.y+=(p.ty-p.y)*speed
+        if(people[p.hero])actors.push(p)
+      }
+      if(showHero){
+        me={...player,hero:BS.loadout.hero,id:'self'}
+        actors.push(me)
+      }
+      actors.sort((a,b)=>a.y-b.y)
+      const draw=a=>{
+        if(a===me)BS.follow(c,player,t,2*scale)
+        cast(a.hero,a.x,a.y,a.face,size,a.walk,a.stride,true)
+      }
+      for(const a of actors)if(a.y<680)draw(a)
+      const behind=actors.some(a=>Math.abs(a.x-1156)<95&&a.y>445&&a.y<570)
+      if(behind)c.globalAlpha=.65
+      pool.paint(c,reduced?1:t,figure,art)
+      c.globalAlpha=1
+      for(const a of actors)if(a.y>=680)draw(a)
+    },
+    afterLight(c,view,t,night){
+      pool.lights(c,reduced?1:t,night)
+      const placed=[]
+      for(const [id,b] of bubbles){
+        const a=look(b)
+        if(!a||b.expires<performance.now()){b.el.remove();bubbles.delete(id);continue}
+        const x=(a.x-view.x)*view.z,y=(a.y-size-15-view.y)*view.z
+        b.el.hidden=x<0||x>innerWidth||y>innerHeight||y<0
+        if(b.el.hidden)continue
+        const w=b.el.offsetWidth,h=b.el.offsetHeight
+        const l=Math.max(6,Math.min(innerWidth-w-6,x-w/2))
+        let top=y-h
+        for(const p of placed)if(l<p.r&&l+w>p.l&&top+h>p.t&&top<p.b)top=p.t-h-6
+        top=Math.max(5,top)
+        placed.push({l,r:l+w,t:top,b:top+h})
+        b.el.style.transform='translate('+Math.round(l)+'px,'+Math.round(top)+'px)'
+      }
+    }
+  }
+}

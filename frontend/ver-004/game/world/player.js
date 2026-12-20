@@ -29,7 +29,14 @@ function allowed(path){
 function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
   live=state
   const settings={...scene.settings}
-  const layers=scene.layers||[],links=scene.links||[]
+  const viewing=!!state.visiting
+  if(viewing)document.body.classList.add('visiting')
+  if(scene.kind==='market')for(const n of scene.layers||[]){
+    if(n.fixed)continue
+    if(n.x>760)n.x+=640
+    if(n.y>650)n.y+=384
+  }
+  const layers=scene.layers||[],links=(scene.links||[]).filter(l=>!viewing||l.trigger==='native'&&!l.write)
   const visited=new Set([...seen,scene.id])
   const byId=new Map(layers.map(n=>[n.id,n]))
   const image=path=>allowed(Object.hasOwn(art??{},path)?art[path]:path)
@@ -117,6 +124,7 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
   }
   addEventListener('keydown',e=>{
     if(!ready||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return
+    if(viewing&&e.code==='Escape'){send({type:'end-visit'});return}
     if(e.code==='KeyE'){
       const near=links.find(l=>{
         const n=byId.get(l.source),p=view?.actor
@@ -154,7 +162,7 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
     c.drawImage(home,Math.round(x*2-w/2),Math.round(y*2-hh),w,hh)
     return map
   }
-  return {studio:true,active:true,cast,art:image,raster,loadout:gear,settings,scene,link:go,world,visible,needed,hasFacade,facade,
+  return {studio:true,active:true,visiting:viewing,cast,art:image,raster,loadout:gear,settings,scene,link:go,world,visible,needed,hasFacade,facade,
     fromRoom,query:'arrival='+arrival,environment,done,follow:followCompanion(image),
     storage:{getItem:key=>memory.get(key),setItem:(key,value)=>memory.set(key,value),removeItem:key=>memory.delete(key)}}
 }
@@ -485,10 +493,12 @@ async function estate(){
       wet:!!plot?.used&&!plot?.dead&&isRaining(),kind:kinds[plot?.crop]??null,dead:!!plot?.dead,
       phase:!plot?.used?0:plot.dead?0:plot.mature?3:Number(plot.percent)>=35?2:1}
   })
+  const visitPass=hit=>!live.visiting||BS.scene.kind==='room'||['door','stairs','landing','ranch','farm'].includes(hit?.kind)
   const stick=$('#stick'),near=$('#near'),talk=$('#talk')
   const game=createEstate(canvas,{
     onRanch:noop,
     onAction(hit){
+      if(live.visiting)return
       if(hit.kind==='pen')return action('pen',{pen:hit.pen})
       if(hit.kind==='plot')return action('plot',{plot:hit.plot})
       if(hit.kind==='well')return action('well')
@@ -497,7 +507,7 @@ async function estate(){
       if(hit.kind==='sign'||hit.kind==='lantern')return action('profile')
       action('bag')
     },
-    onHover:(hit,event)=>hint(hit,event,label(hit)),
+    onHover:(hit,event)=>hint(visitPass(hit)?hit:null,event,visitPass(hit)?label(hit):''),
     onStick(d){
       stick.hidden=!d
       if(!d)return
@@ -506,7 +516,7 @@ async function estate(){
       stick.firstElementChild.style.transform='translate('+d.dx*scale+'px,'+d.dy*scale+'px)'
     },
     onTick(dt,state,hit){
-      const text=!state.route.length&&!state.actor?.walk&&label(hit)
+      const text=!state.route.length&&!state.actor?.walk&&visitPass(hit)&&label(hit)
       near.hidden=!text||!stick.hidden
       if(!near.hidden){
         const caption=(matchMedia('(pointer:fine)').matches?'E · ':'')+text
@@ -537,7 +547,7 @@ async function market(){
     if(id==='seeds')return action('npc',{npcId:3})
     if(id==='trade')return action('market')
     if(id==='camp')return action('camp')
-    if(id==='hero')return action('profile')
+    if(id==='hero')return send({type:'plaza',cmd:'inspect',id:'self'})
     if(id==='river')return notice('The path through the northern arch leads home.')
     notice('Walk up to a merchant or tap their stall.')
   }

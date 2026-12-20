@@ -9,6 +9,10 @@ const label={faucet:'Collect 1,000 test tokens',activateAtGrant:'Activate accoun
   buyAnimalAtPrice:'Buy animal',stableAnimalAt:'Move into pen',collectAt:'Collect produce',removeAnimalAt:'Remove animal',
   feedAcceleratedAt:'Give feed',feedAnimalAt:'Feed animal',repair:'Repair the route',scout:'Explore',feed:'Offer food',expire:'End visit',claimPet:'Welcome pet'}
 export function describe({target,method,args}){
+  if(target==='WishingPool'){
+    if(method==='settle')return 'Process queued wishes in order'
+    return method==='claim'?'Collect wish #'+args[0]:'Donate '+args[0]+' SEED to the Wishing Pool'
+  }
   if(method==='approve'){
     if(target==='Seed')return 'Approve exactly '+units(args[1])+' SEED'
     if(target.startsWith('Mock'))return 'Approve exactly '+tokenAmount(args[1])+' test '+target.slice(4)

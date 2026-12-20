@@ -1,5 +1,7 @@
 // A small, disposable practice farm. No account, provider, signer or real inventory.
 import {createPractice,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat} from './practice.mjs?v=004rc4'
+import {createPlaza,sharedProfile} from './plaza.mjs'
+import {showWish,wishRewards} from './plaza-wish.mjs'
 import {mountWorld} from './world/index.mjs?v=003rc5'
 import {renderJournal,activity} from './journal.mjs?v=harvest2'
 import {node,button,renderPanel,heading} from './panels.mjs?v=harvest2'
@@ -30,7 +32,7 @@ export function practiceRack(s){
 import {practiceRoutes,mountPracticeGate,expedition} from './practice-trail.mjs'
 import {realms,trailBadge} from './scout.mjs'
 
-export function startPractice({design,previewRules,startRegion,editorMode=false,editorVisible=true,sheet,close,toast,journalBadge,back,leave}){
+export function startPractice({design,previewRules,startRegion,startPlaza=false,editorMode=false,editorVisible=true,sheet,close,toast,journalBadge,back,leave}){
   const s=createPractice()
   let example=createShopExample(),lesson=createFeederExample()
   let site='',ended=false,world,hero=0,house=0,region=0,elapsed=0,last=performance.now()
@@ -40,6 +42,7 @@ export function startPractice({design,previewRules,startRegion,editorMode=false,
     return design.selection.scene
   }
   const start=selection()
+  const trialPets=[]
   const panel=$('panel'),clock=$('clock'),dock=$('dock'),sync=$('sync')
   const done=new Set()
   const goals=[
@@ -304,6 +307,16 @@ export function startPractice({design,previewRules,startRegion,editorMode=false,
       return
     }
     if(section==='profile'){
+      if(editorMode){
+        const group=nav()
+        button(group,'Plaza',()=>travel('market'))
+        button(group,'Sculptures',()=>plaza.statues())
+        button(group,trialPets.length?'Remove preview pets':'Equip preview pets',()=>{
+          if(trialPets.length)trialPets.length=0
+          else trialPets.push(0,6)
+          open('profile')
+        },'secondary')
+      }
       line(editorMode?'Editor · Local practice with saved artwork. Use Scene Design to change the starting scene.':'Local practice · '+['Emerald Plains','Sunshore','Snow Highlands'][region]+'. Progress resets when you leave or reload. Nothing is saved to a wallet.','study-note')
       line('Try wheat and chickens with the starting prices. This lesson uses fixed example yields and leaves out special abilities, market limits and random events.')
       const examples=nav()
@@ -355,6 +368,10 @@ export function startPractice({design,previewRules,startRegion,editorMode=false,
       if(shop&&!s.claimed)doIt(host,'Claim all five tools · Free','claim')
       if(!shop){
         entry(4000,s.seed+' SEED · Practice supplies',s.wheat+' wheat · '+s.eggs+(s.eggs===1?' egg':' eggs')+' · '+s.chickens+(s.chickens===1?' chicken':' chickens')+' in bag')
+        for(const {id,count} of wishRewards(s)){
+          const item=design.rows.find(r=>r.collection==='Farm'&&Number(r.id)===id)
+          entry(id,(item?.name||'Farm #'+id)+' × '+count,'Wishing Pool')
+        }
       }
       renderToolRack(host,{state:practiceRack(s),rows:design.rows})
       const links=nav()
@@ -473,12 +490,16 @@ export function startPractice({design,previewRules,startRegion,editorMode=false,
   tasks.textContent='Goals'
   $('user').textContent='Practice'
   $('user').title='Character, home and exit'
-  world=mountWorld($('world'),{...equipment(),...snapshot()},handle)
-  if(start!=='farm')world.travel(start)
+  const plaza=createPlaza({editorMode,sheet,back,close,toast,getDesign:()=>design,worldFocus:()=>world?.focus(),
+    wish:()=>{back(null);showWish({host:sheet('Wishing Pool','wish'),practice:s,design,editorMode,repaint,toast,close})},
+    profile:()=>({...sharedProfile({hero,house,region,plots:s.plots,pens:s.pens,repaired:!!paid(region)}),pets:trialPets.slice()})
+  })
+  world=mountWorld($('world'),{...equipment(),...snapshot(),plaza,startPlaza},handle)
+  if(!startPlaza&&start!=='farm')world.travel(start)
   drawHud()
   document.addEventListener('visibilitychange',pin)
   const timer=setInterval(loop,400)
-  toast('Practice · Walk east or tap the trail guide.')
+  if(!startPlaza)toast('Practice · Walk east or tap the trail guide.')
   return {open,focus:()=>world.focus(),visible(value){
     editorVisible=value;pin();showTrial()
     if(value){

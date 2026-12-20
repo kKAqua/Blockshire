@@ -2,6 +2,7 @@
 pragma solidity 0.8.30;
 
 import {Ranch} from "../../src/Ranch.sol";
+import {IHeldPets} from "../../src/TalentLogic.sol";
 import {Homestead, IWildlife} from "../../src/Homestead.sol";
 import {Equipment} from "../../src/Equipment.sol";
 import {AssetRegistry} from "../../src/AssetRegistry.sol";
@@ -16,14 +17,18 @@ contract RanchFixture is Ranch {
         return occupiedPens[p] != 0;
     }
 
-    // GameEngine reads partyStats through Wildlife.habitat() even when
-    // there are no pets. This isolated ranch has an empty party at all times.
+    // GameEngine and TalentLogic now read the party through Wildlife.habitat().
+    // This isolated ranch has no pets and therefore no bonuses.
     function habitat() external view returns (address) {
         return address(this);
     }
 
     function partyStats(address, uint64, uint8) external pure returns (uint256) {
         return 0;
+    }
+
+    function equipped(address) external pure returns (IHeldPets.Held[] memory) {
+        return new IHeldPets.Held[](0);
     }
 
     function boost(address) external pure returns (uint256) {

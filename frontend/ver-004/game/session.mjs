@@ -165,7 +165,7 @@ function lastTx(account) {
 
 export async function connect(wallet, assets, report, changed) {
   check(!practiceOnly && assets?.m?.tag==='ver-004-rc4','Wallet play is unavailable in practice.')
-  const {m,data}=assets, a=m.addresses
+  const {m,data}=assets, a={...m.addresses}
   const req=(method,params=[])=>wallet.request({method,params})
   let opening=true,account
   const reads=walletReads(wallet,{onRetry:()=>{if(opening)report('Syncing with Base Sepolia…')}})
@@ -251,6 +251,11 @@ export async function connect(wallet, assets, report, changed) {
     const state=await reload()
     opening=false
     for(const e of events)wallet.on?.(e,changed)
-    return {c,a,account,provider,state,mode,identity,close,pending,resume,reload,execute}
+    async function discoverWish(at){
+      const {bindWish}=await import('./plaza-wish.mjs')
+      await identity()
+      await bindWish({a,c,provider},Contract,at)
+    }
+    return {c,a,account,provider,state,mode,identity,close,pending,resume,reload,execute,discoverWish}
   }catch(e){close();throw e}
 }

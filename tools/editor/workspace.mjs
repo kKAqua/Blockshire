@@ -8,11 +8,19 @@ const preview=/^[012]$/.test(route)
 const candidate = preview||url.searchParams.get('version') === '004'
 const other = new URL(url)
 other.searchParams.delete('trail')
+other.searchParams.delete('plaza')
 other.searchParams.set('view', 'play')
 other.searchParams.set('version', candidate ? '003' : '004')
 el('version-switch').href = other.href
 if (candidate) {
   document.title = 'BlockShire Editor · Ver. 004 RC4'
+  const plaza=document.createElement('a')
+  plaza.href='?view=play&version=004&plaza=1'
+  plaza.textContent='广场 ↗'
+  plaza.target='_blank'
+  plaza.rel='noopener'
+  plaza.title='Ver. 004 · 广场、许愿池和在线参观'
+  el('routes').before(plaza)
   document.querySelector('[role=tablist]').setAttribute('aria-label', 'Ver. 004 制作流程')
   el('tab-play').lastChild.textContent = 'Ver. 004 试玩'
   el('version-switch').textContent = '试玩 003 ↗'
@@ -153,7 +161,7 @@ async function mount(name, view) {
       frame.src = './encounters/?'+params
     } else {
       frame.src = name === 'play'
-        ? (candidate ? '../ver-004/play/editor.html?v=crossings4'+(preview?'&trail='+route:'')+(url.searchParams.get('draw')==='1'?'&draw=1':'') : '../ver-003/play/editor.html')
+        ? (candidate ? '../ver-004/play/editor.html?v=square1'+(url.searchParams.get('plaza')==='1'?'&plaza=1':'')+(preview?'&trail='+route:'')+(url.searchParams.get('draw')==='1'?'&draw=1':'') : '../ver-003/play/editor.html')
         : (candidate ? '../toolbox/publish/?version=004' : '../toolbox/publish/')
     }
     await new Promise((resolve, reject) => {
