@@ -1,5 +1,6 @@
 import {faces,actions,drawPose,decodeMotion,timing} from '../pet-motion.mjs?v=flight1'
 import {study,cadence,flying,generatedFlight,frameAt,flightAtlas} from '../pet-flight.mjs?v=6'
+import {resolveFlight,previewFlight} from './flight-upgrade.mjs?v=1'
 const $=id=>document.getElementById(id)
 const title=t=>t[0].toUpperCase()+t.slice(1)
 const cache=new Map()
@@ -7,7 +8,7 @@ export function proposal(id){
   if(!cache.has(id))cache.set(id,study(id))
   return cache.get(id)
 }
-export function motionPanel({stage,edit,swap,restore,download,report}){
+export function motionPanel({stage,edit,swap,restore,download,report,upgrade}){
   const tab=document.createElement('button'),box=document.createElement('section')
   tab.id='hMotion';tab.className='metal';tab.textContent='Motion'
   tab.onclick=()=>edit('motion')
@@ -25,6 +26,7 @@ export function motionPanel({stage,edit,swap,restore,download,report}){
     <button id="exportStrip" class="metal">PNG strip</button>
     <button id="swapStrip" class="metal">Replace</button>
     <button id="studyReset" class="metal" title="Load the new portrait and all six clips into this draft">Use new art</button>
+    <button id="flightPreview" class="metal" hidden>Preview latest flight</button>
   </div><div class="motionHelp">8 square frames per strip · Select a pose to enlarge.</div>
   <dialog id="poseDialog"><div class="motionRow"><strong></strong><button class="metal">Close</button></div><canvas width="320" height="320"></canvas>
       <div class="motionRow"><button class="metal" id="zoomPrev" aria-label="Previous pose">◀</button><button class="metal" id="zoomPlay">Pause</button><button class="metal" id="zoomNext" aria-label="Next pose">▶</button><output id="zoomStep"></output></div></dialog>`
@@ -33,6 +35,8 @@ export function motionPanel({stage,edit,swap,restore,download,report}){
   const close=()=>dialog.close()
   dialog.querySelector('button').onclick=close
   let atlas,art,code,epoch=0,t=0,last=0,paused=false,mirror=false,zoom=null,generated=new Set()
+  const preview=$('flightPreview'),params=new URLSearchParams(location.search)
+  let latest=params.get('flight')==='latest',initial=true,working
   const species=()=>Number(code?.slice(1))
   const duration=a=>cadence(species(),a)
   for(const action of actions){
@@ -119,9 +123,17 @@ export function motionPanel({stage,edit,swap,restore,download,report}){
     download(art[k],code+'-'+name+'.png')
   }
   requestAnimationFrame(tick)
-  return async function refresh(a,id){
+  preview.onclick=()=>{
+    latest=!latest
+    refresh(working,code,true)
+  }
+  async function refresh(a,id,toggle=false){
     const n=++epoch
-    art=a;code=id
+    if(!initial&&!toggle)latest=false
+    initial=false
+    art=null;code=id
+    preview.hidden=true
+    $('exportStrip').disabled=true
     const row=grid.querySelectorAll('.poseLabel')[1],label=flying(species())?'Fly':'Walk'
     row.firstChild.textContent=label
     row.children[1].textContent=duration('walk')+' ms'
@@ -134,11 +146,25 @@ export function motionPanel({stage,edit,swap,restore,download,report}){
     if(dialog.open)close()
     for(const c of cells)c.canvas.getContext('2d').clearRect(0,0,160,160)
     try{
-      const result=await decodeMotion(a)
+      const pet=species(),resolved=await resolveFlight(pet,a)
       if(n!==epoch)return
-      if(flying(species()))generated=new Set(faces.filter(face=>generatedFlight(species(),a,face)))
+      working=resolved
+      const custom=flying(pet)&&faces.some(face=>!generatedFlight(pet,resolved,face))
+      const showing=custom&&latest
+      const display=showing?previewFlight(pet,resolved):resolved
+      const result=await decodeMotion(display)
+      if(n!==epoch)return
+      if(resolved!==a)upgrade(a,resolved)
+      art=display
+      preview.hidden=!custom
+      preview.textContent=showing?'Show my clips':'Preview latest flight'
+      preview.setAttribute('aria-pressed',String(showing))
+      $('exportStrip').disabled=false
+      if(flying(pet))generated=new Set(faces.filter(face=>generatedFlight(pet,art,face)))
       atlas=result;paint()
-      box.querySelector('.motionHelp').textContent=(cells.every(c=>a[c.name])?'8 square frames per strip':'Missing strips use the still view')+' · Select a pose to enlarge.'
+      box.querySelector('.motionHelp').textContent=showing?'Preview only · Your saved clips are unchanged.':
+        (cells.every(c=>art[c.name])?'8 square frames per strip':'Missing strips use the still view')+' · Select a pose to enlarge.'
     }catch(e){if(n===epoch)report('Motion could not load. Check your six strips.',true)}
   }
+  return refresh
 }

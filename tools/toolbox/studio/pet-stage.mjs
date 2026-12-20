@@ -1,6 +1,5 @@
 import {paletteFor,colorName,designKey,effective,tinted,sparkle,previewRules,previewKey} from '../../ver-004/play/pet-profile.mjs?v=tv1'
 import {icon} from './icons.mjs'
-import {createBackground} from './background.mjs'
 import {cadence,flying,generatedFlight,frameAt,flightAtlas,restOrigin,viewport} from '../pet-flight.mjs?v=6'
 import {drawPose,decodeMotion} from '../pet-motion.mjs?v=flight1'
 
@@ -8,11 +7,10 @@ const $=id=>document.getElementById(id)
 const directions=['front','left','back','right']
 const title=s=>s[0].toUpperCase()+s.slice(1)
 const pressed=(b,v)=>b.setAttribute('aria-pressed',String(v))
-export function petStage({editColor,choose,library,designs,get}){
+export function petStage({choose,library,designs,get}){
   const query=new URL(location.href).searchParams
   const world=$('world'),actor=$('actor'),partner=$('partner'),token=$('tokenId')
-  const backdrop=createBackground(()=>editColor(backdrop.value))
-  const base={background:'#3c5776'}
+  $('bgControls').remove()
   const thumbs=[]
   let live,revision,previous=null,epoch=0,atlas,t=0,paused=false,compare=false
   let face=Math.max(0,directions.indexOf(query.get('view')==='side'?'right':query.get('view'))),action=['walk','fly'].includes(query.get('motion'))?'walk':'idle'
@@ -203,7 +201,6 @@ export function petStage({editColor,choose,library,designs,get}){
       atlas=data;t=time;draw()
     },
     playback(value){paused=value;sync()},
-    color(hex){backdrop.set(base,hex.toLowerCase())},
     status(label){$('badge').textContent=label;$('badge').classList.toggle('final',label==='Saved')},
     portrait(canvas){
       const c=$('miniArt').getContext('2d')

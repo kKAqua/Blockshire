@@ -1,11 +1,11 @@
 // Approved Genesis artwork for the toolbox only. No changes to historical token URIs.
 // Keep the three directions and six strips in the same format as a Studio final.
 import {study} from './pet-motion.mjs?v=flight1'
-import {layer,render,size} from './studio/house-model.mjs'
+import {layer,render,size,petBackground} from './studio/house-model.mjs?v=studio7'
 
 export async function portrait(item,generate=study){
   const motion=generate(item.id)
-  const composition={version:1,size,background:'#3c5776',motion:'genesis-01',
+  const composition={version:1,size,background:petBackground,motion:'genesis-01',
     layers:[{...layer('source','Pet portrait'),zoom:82}]}
   const source=new Image()
   source.src=motion.front
@@ -15,7 +15,7 @@ export async function portrait(item,generate=study){
   render(canvas,composition,new Map([['source',source]]))
   const image=canvas.toDataURL()
   return {...item,artworkRelease:'genesis-01',image,composition,assets:{...motion,source:motion.front},
-    metadata:{...item.metadata,image,background_color:'3c5776',
+    metadata:{...item.metadata,image,background_color:petBackground.slice(1),
       studio:{version:1,revision:item.revision,width:size,height:size}}}
 }
 

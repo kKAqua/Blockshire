@@ -33,7 +33,10 @@
 .petMode #houseMain{align-items:start}
 .petMode .preview{position:sticky;top:56px;height:clamp(440px,calc(100svh - 184px),680px);min-width:0}
 .petMode .preview .world{container-type:size;aspect-ratio:auto;flex:1 1 auto;min-height:0;max-height:none}
-.petMode .preview .identity,.petMode .transport,.petMode #bgControls{flex:none}
+.petMode .preview .identity,.petMode .transport{flex:none}
+.petMode .preview .world,.petMode .hHouses img,.petMode #petViews img,
+.petMode .preview .mini canvas,.petMode #poseDialog canvas,
+.petMode #houseMain #motionPane .pose{background:var(--pet-bg);color:#11142b}
 .petMode .preview :is(#actor,#partner){width:min(53cqw,65cqh);height:auto;top:50%;transform:translate(-50%,-50%)}
 .petMode .preview .comparing :is(#actor,#partner){width:min(33cqw,48cqh);top:51%}
 .petMode .preview .comparing #actor{left:33%}

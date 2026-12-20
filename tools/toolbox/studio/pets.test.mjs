@@ -135,3 +135,34 @@ test('Coral Phoenix tucks the raised plume behind the cheek in front flight only
   }
   assert.deepEqual(pixels(9,'front','idle',0),idle)
 })
+
+test('old pet compositions reopen on Punk Blue without changing stored finals or houses',()=>{
+  const store={get:()=>item,designTraits:a=>a.metadata.attributes}
+  const item={id:9,key:'Wildlife/1/9',collection:'Wildlife',name:'Coral Phoenix',revision:2,
+    image:'gold portrait',metadata:{attributes:[{trait_type:'Background Color',value:'#eab978'}]},
+    composition:{background:'#eab978',layers:[{id:'source',zoom:82}]},
+    assets:{source:'layer',front:'f',side:'s',back:'b','front-walk':'imported'}}
+  const original=structuredClone(item)
+  const d=openDesign(item,store)
+  assert.equal(d.composition.background,'#638596')
+  assert.deepEqual(d.art,item.assets)
+  assert.deepEqual(item,original)
+  assert.equal(openDesign({...item,collection:'Houses'},store).composition.background,'#eab978')
+})
+
+test('recognize legacy motion by exact pixels, even if a browser re-encodes the PNG',async()=>{
+  const {matchesLegacy,resolveFlight}=await import('./flight-upgrade.mjs')
+  for(const id of [5,7,9,13,15])for(const face of faces){
+    const rgba=new Uint8ClampedArray(cell*cell*8*4)
+    for(let frame=0;frame<8;frame++)pixels(id,face,'walk',frame).forEach((color,i)=>{
+      if(!color)return
+      const j=4*((i>>6)*cell*8+frame*cell+i%cell),rgb=parseInt(color.slice(1),16)
+      rgba.set([rgb>>16,rgb>>8&255,rgb&255,255],j)
+    })
+    assert.ok(await matchesLegacy(id,face,rgba),id+'/'+face)
+    rgba[3]=255
+    assert.equal(await matchesLegacy(id,face,rgba),false)
+  }
+  const art={'front-walk':'keep'}
+  assert.equal(await resolveFlight(1,art),art)
+})

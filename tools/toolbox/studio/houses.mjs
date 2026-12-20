@@ -1,7 +1,7 @@
 import {decorate} from './icons.mjs'
 import {effects,tools} from './linked.mjs?v=house-01'
 import {view,dialogBody} from './house-view.mjs?v=house-01'
-import {openDesign,packageDesign,validate,render,layer,clamp,size} from './house-model.mjs?v=tv1'
+import {openDesign,packageDesign,validate,render,layer,clamp,size,petBackground} from './house-model.mjs?v=studio7'
 
 const bs=window.BS,$=id=>document.getElementById(id)
 const collection=$('studioType').value,pet=collection==='Wildlife'
@@ -18,6 +18,8 @@ const characterStage=pet?main.querySelector('.preview'):null
 main.innerHTML=view
 if(pet){
   document.body.classList.add('petMode')
+  document.body.style.setProperty('--pet-bg',petBackground)
+  $('hLayout').querySelector('.hBg').remove()
   const composition=main.querySelector('.hPreview')
   main.prepend(characterStage)
   $('hLayout').prepend(composition)
@@ -71,7 +73,7 @@ $('getMetadata').removeAttribute('href')
 for(const box of [library,confirmBox])box.querySelector('.close').onclick=()=>box.close()
 decorate()
 await bs.ready
-const motion=pet?await import('./motion-panel.mjs?v=studio6'):null
+const motion=pet?await import('./motion-panel.mjs?v=studio7'):null
 const guide=pet?await import('../pet-rules.mjs?v=pet6'):null
 // Scout settings follow the selected species across archived art revisions.
 // Never serialize a local rule draft as a signed or finalized Studio record.
@@ -115,8 +117,8 @@ const status=(msg='',error=false)=>{
 }
 const state=()=>{
   const badge=$('hState')
-  badge.textContent=studying&&!dirty&&!conflict?'Motion study':conflict?'Review changes':dirty?'Unsaved':hasDraft?'Draft saved':'Final · v'+live.revision
-  stage?.status(conflict?'Review':dirty||hasDraft?'Draft':studying?'Study':'Saved')
+  badge.textContent=studying&&!dirty&&!conflict?'Updated preview':conflict?'Review changes':dirty?'Unsaved':hasDraft?'Draft saved':'Final · v'+live.revision
+  stage?.status(conflict?'Review':dirty||hasDraft?'Draft':studying?'Preview':'Saved')
   badge.toggleAttribute('data-draft',dirty||hasDraft||conflict)
   $('hUndo').disabled=!past.length
   $('hRedo').disabled=!future.length
@@ -223,7 +225,7 @@ function switcher(){
   $('hHouses').replaceChildren(...visible.map(k=>{
     const a=bs.get(k),b=node('button'),pic=new Image()
     pic.alt=''
-    pic.src=pet&&a.revision===1&&!a.composition?motion.proposal(a.id).front:a.image
+    pic.src=pet?(a.assets?.front||motion.proposal(a.id).front):a.image
     b.append(pic,node('span',pet?code(a.id):a.name))
     b.setAttribute('aria-label',a.name)
     b.title=a.name+' · #'+a.id
@@ -254,7 +256,12 @@ function choose(k){
   conflict=base!==live.revision
   d=saved?.design?structuredClone(saved.design):openDesign(saved?.item||live,bs)
   studying=pet&&!saved&&live.revision===1&&!live.composition
-  if(studying){applyStudy();d.composition.background='#3c5776'}
+  if(studying)applyStudy()
+  if(pet){
+    const prior=saved?.design?.composition||saved?.item?.composition||live.composition
+    if(prior&&prior.background!==petBackground)studying=true
+    d.composition.background=petBackground
+  }
   stage?.select(live)
   active=layers().at(-1).id
   dirty=false
@@ -287,7 +294,6 @@ function spriteButtons(){
 function fill(){
   spriteButtons()
   for(const [id,field] of Object.entries(bindings))$(id).value=d[field]
-  $('hBase').textContent=live.standard+' · Genesis #'+live.id+' · Background '+d.composition.background.toUpperCase()
   rows()
   palette()
   controls()
@@ -408,20 +414,25 @@ for(const [id,delta] of [['hUp',1],['hDown',-1]])$(id).onclick=()=>modify(l=>{
 })
 function palette(){
   const color=d.composition.background
-  stage?.color(color)
+  if(pet){
+    $('hBase').textContent=live.standard+' · Genesis #'+live.id+' · Punk Blue '+petBackground.toUpperCase()
+    return
+  }
   $('hColor').value=color
   $('hHex').textContent=color.toUpperCase()
   $('hBase').textContent=live.standard+' · Genesis #'+live.id+' · Background '+color.toUpperCase()
   for(const b of $('hColors').children)press(b,b.title===color)
 }
-for(const color of ['#24304a','#293f42','#586a51','#8f5447','#a87c50','#d9be8f']){
-  const b=node('button')
-  b.title=color;b.style.background=color
-  b.setAttribute('aria-label','Set backdrop '+color)
-  b.onclick=()=>{checkpoint();d.composition.background=color;change();palette();draw()}
-  $('hColors').append(b)
+if(!pet){
+  for(const color of ['#24304a','#293f42','#586a51','#8f5447','#a87c50','#d9be8f']){
+    const b=node('button')
+    b.title=color;b.style.background=color
+    b.setAttribute('aria-label','Set backdrop '+color)
+    b.onclick=()=>{checkpoint();d.composition.background=color;change();palette();draw()}
+    $('hColors').append(b)
+  }
+  editField($('hColor'),color=>{d.composition.background=color;palette();draw()})
 }
-editField($('hColor'),color=>{d.composition.background=color;palette();draw()})
 $('hGuide').onclick=()=>{const grid=$('hGrid');grid.hidden=!grid.hidden;press($('hGuide'),!grid.hidden)}
 $('hCompare').onclick=()=>preview(!compare)
 canvas.onpointerdown=e=>{
@@ -662,12 +673,17 @@ addEventListener('beforeunload',e=>{
   if(dirty||busy){e.preventDefault();e.returnValue=''}
 })
 if(pet){
-  const {petStage}=await import('./pet-stage.mjs?v=studio6')
+  const {petStage}=await import('./pet-stage.mjs?v=studio7')
   stage=petStage({designs,get:k=>bs.get(k),library:()=>showLibrary(key),
-    choose:async k=>{if(!busy&&(!dirty||await save()))choose(k)},
-    editColor:hex=>{checkpoint();d.composition.background=hex;change();palette();draw()}
+    choose:async k=>{if(!busy&&(!dirty||await save()))choose(k)}
   })
   motionRefresh=motion.motionPanel({stage,edit:editTab,swap:clip=>{mode=clip;$('hFile').value='';$('hFile').click()},
+    upgrade:(source,updated)=>{
+      if(d.art!==source)return
+      d.art=updated
+      studying=true
+      state()
+    },
     restore:()=>{checkpoint();applyStudy();change();fill()},download,report:status})
   editTab('motion')
 }
