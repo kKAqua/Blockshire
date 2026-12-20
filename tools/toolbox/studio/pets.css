@@ -96,12 +96,20 @@
 .petMode .petRuleBook dd:first-of-type{color:#9be6c6}
 
 /* Keep the side controls out of the wing sweep, including comparison mode. */
+.petMode .preview .world.winged :is(#portraitCard,.species,#compare){top:2.6%;height:min(10cqh,36px)}
+.petMode .preview .world.winged #portraitCard{display:flex;align-items:center;gap:5px;padding:2px 6px 2px 2px}
+.petMode .preview .world.winged #portraitCard canvas{height:100%;width:auto}
+.petMode .preview .world.winged #badge{padding:0}
+@container (max-width:370px){
+ .petMode .preview .world.winged #portraitCard{padding:2px}
+ .petMode .preview .world.winged #badge{display:none}
+}
 .petMode .preview .world.winged .turn{top:auto;bottom:4%}
-.petMode .preview .world.winged .pairNames{width:96%;top:73%}
+.petMode .preview .world.winged .pairNames{width:96%;top:77%}
 .petMode .preview .world.winged.comparing .pairNames span{font-size:14px;padding-block:1px}
 /* Anchor the camera at the feet so the animal keeps its footing as the view widens. */
 .petMode .preview .world :is(#actor,#partner).wideFlight{width:min(94cqw,101cqh);max-height:none;top:48%;transform:translate(-50%,-22%) scale(var(--wing-zoom,1)) translateY(-28%)}
 .petMode .preview .world.comparing :is(#actor,#partner).wideFlight{width:min(48cqw,75cqh)}
 .petMode .preview .world.comparing #actor.wideFlight{left:25%}
 .petMode .preview .world.comparing #partner.wideFlight{left:75%}
-.petMode .preview .world .flightShadow{pointer-events:none;position:absolute;background:#13112752;border-radius:50%;height:3%;width:22%;left:39%;top:calc(48% + min(26cqw,28cqh))}
+.petMode .preview .world .flightShadow{pointer-events:none;position:absolute;background:#13112752;border-radius:50%;height:3%;width:24%;left:38%;top:calc(48% + min(30cqw,32cqh))}

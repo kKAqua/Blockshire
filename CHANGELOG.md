@@ -1,0 +1,76 @@
+# BlockShire 更新日志
+
+[仓库首页](README.md) · [版本归档](docs/versions.md)
+
+按时间从早到晚排列，日期使用新加坡时间（UTC+8）。RC 表示发布候选版。前三轮已部署至 Base Sepolia 测试网，Ver. 004 可在 Editor 试玩。
+
+| 日期 | 版本 | 核心变化 | 状态 |
+| --- | --- | --- | --- |
+| 2026-12-15 | [Ver. 001](#ver-001) | 创世抽取、农牧经营与玩家交易 | [已部署](deployments/84532/qa-001/README.md) |
+| 2026-12-19 | [Ver. 002](#ver-002) | 四季天气、六类 NFT 与市场委托 | [RC1 已部署](deployments/84532/qa-002/README.md) |
+| 2026-12-19 | [Ver. 003](#ver-003) | 农场扩建、工具耐久与生产规则 | [RC5 已部署](deployments/84532/ver-003-rc5/manifest.json) |
+| 2026-12-20 | [Ver. 004](#ver-004) | 共享喂食槽、秘境捕宠与多人广场 | [RC4 待部署](contracts/ver-004/ROUNDS.md) |
+
+## Ver. 001
+
+**2026-12-15 · 首轮链上测试（qa-001）**
+
+- 开放 13 个创世席位。玩家激活钱包后，从角色、房屋和农场三个卡池抽取资产，完成装配进入游戏。
+- 开放种植、收获、牧场养殖和限时投喂驯宠。玩家可通过官方回收获得 SEED，也可在市场挂单交易。
+- [首批 NFT 归档](nft/ver-001/README.md)收录 89 条记录，含 15 个宠物物种模板。13 位创世角色另有独立的 IPFS 原图和元数据包。
+
+## Ver. 002
+
+**2026-12-19 · [RC1](https://github.com/kKAqua/Blockshire/commit/3575a990c81aff5515cb71e4c9be62dfd9504ee7)（qa-002） · 1× 速度下每个游戏日约 30 分钟**
+
+- **世界与农场**　引入昼夜、四季和地区天气。作物与动物的产量和存活受天气及照料影响，玩家可查看未来六个游戏日的天气预报。
+- **资产与天赋**　角色、房屋、农场、宠物、农牧物资和道具分为六个合集。[图鉴](nft/ver-002/README.md)收录 92 款，管理员可按种族和款式配置天赋。
+- **市场与委托**　酒馆侍女、加工铺老板和蔬菜摊老板分管销售、回购与加工。每位营业中的 NPC 每个游戏日发布一份委托，玩家完成后获得 SEED。
+- **工具与照料**　新增共用水井。每个钱包可免费领取水壶和水桶各一件，之后可补购或转让，转手后保留剩余耐久。加工铺支持合成肥料和饲料。
+- **客户端**　支持钱包批量操作和交互地图导航，创世卡包与 Editor 试玩同步。玩家可查看藏品、作物成熟进度和委托状态。
+
+[RC1 操作说明](contracts/ver-002/RC1.zh-CN.md) · [部署清单](deployments/84532/qa-002/manifest.json)
+
+## Ver. 003
+
+**2026-12-19 · RC1 至 RC5 · RC5 初始 10×，每个游戏日约 3 分钟**
+
+本轮使用独立合约，Ver. 002 的资产与进度保留在原测试世界。
+
+| 候选版 | 核心更新 |
+| --- | --- |
+| [RC1](https://github.com/kKAqua/Blockshire/commit/18cf50e99ed258a348f4f03e28533f235527458b) | 从 1 块田、0 个牧栏起步，用锄头和锤子逐步扩建至 9 块田、3 个牧栏。调整季节照料和产出，允许管理员在库存和冷却限制内重复抽取创世资产。 |
+| [RC2](https://github.com/kKAqua/Blockshire/commit/47eaaf0946f1ea22eac02019ad20324ddefd2479) | 引入镰刀。每收获一格作物消耗 1 点耐久，同格多份产出只扣一次。 |
+| [RC3](https://github.com/kKAqua/Blockshire/commit/f9077ebc873a7d1e0e041ea80aeff5927a07b252) | 枯株须用镰刀清理，死亡动物按只收取清理费。完善牧栏用水结算。 |
+| [RC4](https://github.com/kKAqua/Blockshire/commit/f20d0fedbcb89d315fb186c36ca423aee5ba4550) | 不同作物每格消耗 1、2 或 3 份水。开始生产时锁定当期参数，后续调参不追溯已开始的周期。 |
+| [RC5](https://github.com/kKAqua/Blockshire/commit/6d77a8d93bfee6f454b4df6d491f2129a6dc0878) | 统一管理 95 款 NFT，开放链上生产、照料、时间、天气和经济参数。玩家端加入农场日志、工具架和田地、牧栏照料面板。 |
+
+**2026-12-20 · [客户端修复](https://github.com/kKAqua/Blockshire/commit/1e222b8d4d48c85937f681e5990e6bd420671f2f)**　钱包读取短暂失败后可自动恢复，Editor 试玩同步未开启的创世卡包。
+
+[游戏规则](docs/ver-003/README.md) · [部署与核验](deployments/84532/ver-003-rc5/README.md)
+
+## Ver. 004
+
+**2026-12-20 · RC1 至 RC4 · 合约待部署**
+
+| 候选版 | 核心更新 |
+| --- | --- |
+| [RC1](https://github.com/kKAqua/Blockshire/commit/4d011712505e7917ef575433e889fe96c44230bb) | 官方回购的农作物和畜产品自动入库并重新上架。管理员可销毁官方库存，Dashboard 记录库存变化。 |
+| [RC2](https://github.com/kKAqua/Blockshire/commit/ba151f6366aeee53e2bc4e6cd9329819fc225aa2) | 动物缺食后依次进入饥饿、停产、濒死和死亡阶段。玩家可按牧栏付费解锁自动喂食槽。 |
+| [RC3](https://github.com/kKAqua/Blockshire/commit/859b1efa92ca452b1e8f96e47a1ab0c2504100fa) | 取消手动选择喂食模式。生产中按饥饿间隔补喂，收取产物后自动改按濒死间隔补喂。此版仍按单只动物存粮。 |
+| [RC4](https://github.com/kKAqua/Blockshire/commit/f14509b44b7670836e865e1093652609872cf046) | 改为每栏共享 48 餐，默认每栏一次性支付 120 SEED 解锁。先喂最早到期的动物，同时到期且余粮不足时轮流优先。 |
+
+### 同期玩法与工具箱更新
+
+以下改动可在候选源码、[Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004)和工具箱中查看。已部署的 Ver. 003 沿用原规则。
+
+- **[创世开局](https://github.com/kKAqua/Blockshire/commit/4497e078b09e3aefc828cf736abee2a3c0e6053a)**　一次钱包交易同时抽取角色、房屋和农场，空位自动装配。三个卡包可分别开启，离开后可恢复未开的卡包。
+- **[秘境探索](https://github.com/kKAqua/Blockshire/commit/43dff63b4375821faa513ae879e55f9fcb8aad36)**　平原和雪地修桥，海边修船。每个钱包在本轮每个地区只需修复一次，默认费用为 100 SEED。每处秘境对应 5 种宠物，侦察时锁定本次候选物种和概率。
+- **[工具箱](https://github.com/kKAqua/Blockshire/commit/a1e059b7ef8e96a09ace834ff3794899b7f0686b)**　Dashboard 合并为总览、参数、资产、系统四个管理区。Studio 管理 NFT 属性和美术，Editor 验证场景与交互，三个工具可在同一浏览器、同一站点同步草稿和定稿。
+- **[宠物收藏](https://github.com/kKAqua/Blockshire/commit/e867885ada5e8962e8fbe415abad885f46e10697)**　同种宠物可重复捕捉，每只拥有独立的 ERC-721 编号。收藏数量不限，默认最多装配 3 只，管理员可调整上限。
+- **[宠物属性](https://github.com/kKAqua/Blockshire/commit/1e77a09a2c14820f2634c815c084b46d6c0606d6)**　新增性别、颜色、闪光变异、物种内序号和捕捉时刻。潜力分 B、A、S 三档，实际加成按「基础值 ×（1 + 天赋值）」计算。每个品种预设 5 种颜色，管理员可扩充色板，调整概率、加成类型和基础值。
+- **[多人广场](https://github.com/kKAqua/Blockshire/commit/e1712b5ea34fe21d0d6fdef73306a921cd3f5701)**　支持同屏、聊天、查看装配和拜访农场。许愿池从金库可用库存中抽取奖励，金库分别显示 SEED 余额、NFT 总件数、按官方售价计算的总价值和可抽件数。
+- **[Pet Studio](https://github.com/kKAqua/Blockshire/commit/77aa51912f40284d200cc6d7eb8487ea841bf832)**　15 种宠物均支持四向预览，背景统一为 Punk Blue。两种龙与三种鸟在移动时展翅飞行，停下后落回原姿态。[飞行动画调整后](https://github.com/kKAqua/Blockshire/commit/1c54b42e8d80d48eff1c83eca48ebefe2a2bfbd0)仍保留大幅扇翼，主体大小接近待机状态。
+- **[许愿额度与官方定价](docs/ver-004/README.md#官方估值)**　激活超过一个游戏月后，默认每钱包每月可许愿 1 次，全服每月最多发放 13 件。三档共用额度，空池不扣款。官方备货遵守发行上限，许愿只转出已有库存。补齐 95 款创世 NFT 的默认售价，Dashboard 可调整限额并同步到 Editor 试算。
+
+[农牧与商店规则](docs/ver-004/README.md) · [宠物与秘境](docs/ver-004/BALANCE.zh-CN.md) · [广场试玩](frontend/ver-004/README.md) · [许愿池合约](contracts/ver-004/README.md) · [工具箱](tools/README.md)

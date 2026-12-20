@@ -22,7 +22,7 @@ export async function portrait(item,generate=study){
 export async function install(assets,selected,tool){
   // A Studio study must not silently replace the live game's movement clips.
   const preview=tool==='studio'&&(selected?.startsWith('Wildlife/')||new URLSearchParams(location.search).get('studio')==='pet')
-  const generate=preview?(await import('./pet-flight.mjs?v=6')).study:study
+  const generate=preview?(await import('./pet-flight.mjs?v=8')).study:study
   const pending=[...assets.values()].filter(a=>a.collection==='Wildlife'&&a.generation===1&&
     a.id>=1&&a.id<=15&&a.revision===1&&!a.composition)
   pending.sort((a,b)=>Number(b.key===selected)-Number(a.key===selected))

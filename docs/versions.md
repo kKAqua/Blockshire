@@ -1,6 +1,6 @@
 # BlockShire 版本归档
 
-[返回仓库首页](../README.md) · [Ver. 002 实测清单](../deployments/84532/qa-002/manifest.json) · [Ver. 001 原游戏清单](../deployments/84532/current.json) · [分支规范](../CONTRIBUTING.md)
+[返回仓库首页](../README.md) · [更新日志](../CHANGELOG.md) · [Ver. 002 实测清单](../deployments/84532/qa-002/manifest.json) · [Ver. 001 原游戏清单](../deployments/84532/current.json) · [分支规范](../CONTRIBUTING.md)
 
 归档链接固定到具体提交。点击版本可以查看当时的完整目录，点击资料可以直接进入对应模块。合约是否已部署，请核对目标链的部署记录。
 

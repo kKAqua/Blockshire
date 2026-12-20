@@ -73,7 +73,7 @@ $('getMetadata').removeAttribute('href')
 for(const box of [library,confirmBox])box.querySelector('.close').onclick=()=>box.close()
 decorate()
 await bs.ready
-const motion=pet?await import('./motion-panel.mjs?v=studio7'):null
+const motion=pet?await import('./motion-panel.mjs?v=studio8'):null
 const guide=pet?await import('../pet-rules.mjs?v=pet6'):null
 // Scout settings follow the selected species across archived art revisions.
 // Never serialize a local rule draft as a signed or finalized Studio record.
@@ -673,7 +673,7 @@ addEventListener('beforeunload',e=>{
   if(dirty||busy){e.preventDefault();e.returnValue=''}
 })
 if(pet){
-  const {petStage}=await import('./pet-stage.mjs?v=studio7')
+  const {petStage}=await import('./pet-stage.mjs?v=studio8')
   stage=petStage({designs,get:k=>bs.get(k),library:()=>showLibrary(key),
     choose:async k=>{if(!busy&&(!dirty||await save()))choose(k)}
   })
