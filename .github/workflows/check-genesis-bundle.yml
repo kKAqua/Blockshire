@@ -24,10 +24,13 @@ jobs:
           cache: false
       - run: npm ci --ignore-scripts
       - run: npm run build
+      - name: Inspect deployment sizes
+        run: |
+          node -e "for(const k of ['Genesis','Homestead','RoundRandomness','GameEngine']) {const fs=require('node:fs'); const f=fs.readdirSync('out').find(dir=>fs.existsSync('out/'+dir+'/'+k+'.json'));const a=require('./out/'+f+'/'+k+'.json');console.log(k,'runtime',(a.deployedBytecode.object.length-2)/2,'creation',(a.bytecode.object.length-2)/2)}"
       - run: npm run check:contracts
       - run: forge test --match-contract GenesisBundleTest -vvv
       - run: forge test -vv
       - run: node --test admin/*.test.mjs scripts/*.test.mjs
       - run: node --test ../../frontend/ver-004/tests/*.test.mjs
       - run: node admin/build.mjs
-      - run: node ../../scripts/check-repository.mjs
+      - run: cd ../.. && node scripts/check-repository.mjs

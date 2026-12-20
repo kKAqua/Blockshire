@@ -1,7 +1,7 @@
 // Only the player's published contracts can be destinations or operators.
 // Display data, imported artwork and scene messages never describe calls.
 const actions={
-  Genesis:'activateAtGrant requestDraw requestAdminDraw claim',
+  Genesis:'activateAtGrant drawGenesisBundle requestDraw requestAdminDraw claim',
   MockUSDC:'faucet approve',MockUSDT:'faucet approve',Seed:'approve',
   Workshop:'unlockChecked drawWater fillTrough craftAtCost buyToolAt claimToolAt',
   Homestead:'buyAtPrice plant water harvest fertilize equip',NpcBoard:'acceptAtTerms deliver recordRain',
@@ -22,6 +22,7 @@ export function feedData(slot,spot,lastFed,portion,ready){
 }
 export function playerAction(a,{target,method,args},account){
   if(!Object.hasOwn(actions,target)||!actions[target].split(' ').includes(method)||!Array.isArray(args))return false
+  if(method==='drawGenesisBundle')return args.length===1&&Number.isInteger(args[0])&&args[0]>0&&args[0]<=7
   if(method==='requestAdminDraw')return args.length===1&&[0,1,2].includes(args[0])
   const [who,value]=args
   if(method==='unlockFeeder')return args.length===2&&position(who)&&Number.isInteger(value)&&value>=1&&value<=65535

@@ -15,6 +15,7 @@ export function describe({target,method,args}){
     return (BigInt(args[0])?'Approve ':'Revoke approval for ')+target+' #'+args[1]
   }
   if(method==='setApprovalForAll')return (args[1]?'Allow transfers of all ':'Revoke operator access to all ')+target+' tokens'
+  if(method==='drawGenesisBundle')return 'Draw & equip · '+['Character','House','Farm'].filter((_,i)=>args[0]&(1<<i)).join(' + ')
   if(method==='requestDraw'||method==='requestAdminDraw'||method==='equip')return label[method]+' · '+['Character','House','Farm'][args[0]]
   if(method==='buyAtPrice')return 'Buy seed · Pay '+units(args[2])+' SEED'
   if(method==='buyAnimalAtPrice')return 'Buy animal · Pay '+units(args[1])+' SEED'

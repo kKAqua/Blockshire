@@ -15,7 +15,7 @@ export function cardFor(rows,kind,id){
     name:row?.name || pool.label+' #'+id,url:row?.image || '',metadata:row?.metadata,traits}
 }
 
-export const revealKey=(account,e)=>['ver-004-rc3',String(account).toLowerCase(),e.pool,e.request,e.tokenId].join(':')
+export const revealKey=(account,e)=>['ver-004-rc3',String(account).toLowerCase(),...(e.genesis?[e.genesis.toLowerCase()]:[]),e.pool,e.request,e.tokenId].join(':')
 export function drawOp(e,paused=false){
   const {pool,request,key,state}=e
   const label=pools[pool].label
@@ -42,7 +42,7 @@ export function view(e,seen,paused=false,repeatOwner=false){
   const {state,tokenId,held,equipped,pool}=e
   const label=pools[pool].label
   const drawn=state>=3&&tokenId!=null
-  const visible=drawn&&(seen||(!repeatOwner&&equipped===tokenId))
+  const visible=drawn&&(seen||(!e.bundled&&!repeatOwner&&equipped===tokenId))
   const result=state===3||held.includes(tokenId)
   const featured=state===0||state===4&&!result ? equipped??held[0] : visible ? tokenId : undefined
   const canOpen=state===1&&!paused||drawn&&!visible&&result
@@ -58,6 +58,16 @@ export function view(e,seen,paused=false,repeatOwner=false){
   }
   if(canOpen)return {status:state===1?'Free draw':'Open pack',canOpen,operation}
   return {status:state===1?'Paused':state===4?'Transferred':'Sold out',disabled:true}
+}
+
+// One exact intent. Never spend the free draw for an already owned category implicitly.
+export function starterFor(list){
+  const selected=list.filter(({e,v})=>v.operation?.action==='draw'&&!e.held.length&&e.equipped==null)
+  if(!selected.length)return null
+  const mask=selected.reduce((value,{e})=>value|(1<<e.pool),0)
+  const names=selected.map(({e})=>pools[e.pool].label).join(' + ')
+  return {action:'bundle',mask,names,heading:mask===7?'Draw Genesis':'Draw '+selected.length+' available pack'+(selected.length===1?'':'s'),
+    summary:names+'. One transaction. Each selected collection uses its free draw. Cards arrive separately and fill empty slots automatically. Gas applies.'}
 }
 
 export function batchFor(list){

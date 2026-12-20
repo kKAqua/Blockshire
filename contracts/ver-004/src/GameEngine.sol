@@ -111,27 +111,12 @@ contract GameEngine is IGameEngine {
         return string.concat('{"trait_type":"', key, '","value":"', value, '"}');
     }
 
-    /// @dev Serialize only the immutable input supplied by the linked metadata reader.
-    function renderURI(Traits.Data calldata t, uint256 id, string calldata base, string calldata art)
+    /// @dev Render the inline JSON from the verified traits supplied by the linked metadata reader.
+    function renderURI(Traits.Data calldata t, uint256 id, string calldata art)
         external
         view
         returns (string memory)
     {
-        if (bytes(base).length != 0) {
-            if (t.category == Traits.Category.Character) return string.concat(base, id.toString(), ".json");
-            if (t.category == Traits.Category.Pet) {
-                // A pet ID is assigned at tame time. Every instance of a design in a generation
-                // shares its static description, never its ownership or equipment state.
-                return string.concat(base, uint256(t.generation).toString(), "/", t.typeId.toString(), ".json");
-            }
-            // Resolve the ERC-1155 {id} convention here, including the leading zeros.
-            bytes memory hexId = bytes(id.toHexString(32));
-            bytes memory filename = new bytes(64);
-            for (uint256 i; i < 64; ++i) {
-                filename[i] = hexId[i + 2];
-            }
-            return string.concat(base, string(filename), ".json");
-        }
         (string memory category, string memory resources) =
             displayAttributes(t.category, t.waterCapacity, t.waterPerBlock, t.wellCostBps, t.usesPerFill);
         string memory attrs = string.concat(

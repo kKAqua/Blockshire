@@ -136,3 +136,24 @@ test('activation quotes carry six-decimal prices and exact grants even when the 
   ++grant
   await assert.rejects(prepareStart(page.ops[0],c,a,'player'))
 })
+
+test('bundle validates the actual mask, rejects stale eligibility and never substitutes another pool',async()=>{
+  const c=inventory()
+  let stock=[1n,1n,1n],owned=0n,paused=false
+  Object.assign(c.Genesis,{active:()=>true,interface:{hasFunction:s=>s==='drawGenesisBundle(uint8)'},
+    status:(_,pool)=>stock[pool],requestOf:()=>0n})
+  c.RoundPolicy={paused:()=>paused}
+  c.Homestead.equipped=()=>({})
+  c.GenesisCharacters.balanceOf=()=>0n
+  c.Farms.balanceOfBatch=()=>[owned,0n,0n]
+  const plan=mask=>prepareStart({action:'bundle',mask},c,a,'player')
+  for(const mask of [7,6,5,4,3,2,1])assert.deepEqual(await plan(mask),{target:'Genesis',method:'drawGenesisBundle',args:[mask]})
+  for(const mask of [0,8,-1,2.5,'7',7n])await assert.rejects(plan(mask))
+  stock[0]=0n
+  await assert.rejects(plan(7))
+  assert.deepEqual((await plan(6)).args,[6])
+  owned=1n
+  await assert.rejects(plan(6))
+  paused=true
+  await assert.rejects(plan(2))
+})

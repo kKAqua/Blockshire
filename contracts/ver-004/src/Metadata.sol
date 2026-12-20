@@ -172,6 +172,22 @@ abstract contract Metadata is ITraitReader {
 
     function metadataURI(address collection, uint256 id) external view returns (string memory) {
         Traits.Data memory t = assetTraits(collection, id);
-        return engine.renderURI(t, id, baseURI[collection], imageURI[collection][id]);
+        string memory base = baseURI[collection];
+        if (bytes(base).length != 0) {
+            if (t.category == Traits.Category.Character) return string.concat(base, id.toString(), ".json");
+            if (t.category == Traits.Category.Pet) {
+                // A pet ID is assigned at tame time. Every instance of a design in a generation
+                // shares its static description, never its ownership or equipment state.
+                return string.concat(base, uint256(t.generation).toString(), "/", t.typeId.toString(), ".json");
+            }
+            // Resolve the ERC-1155 {id} convention here, including the leading zeros.
+            bytes memory hexId = bytes(id.toHexString(32));
+            bytes memory filename = new bytes(64);
+            for (uint256 i; i < 64; ++i) {
+                filename[i] = hexId[i + 2];
+            }
+            return string.concat(base, string(filename), ".json");
+        }
+        return engine.renderURI(t, id, imageURI[collection][id]);
     }
 }
