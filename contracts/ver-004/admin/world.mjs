@@ -1,4 +1,4 @@
-import {categories, directory, renderRows} from './directory.mjs?v=animals1'
+import {categories, directory, renderRows} from './directory.mjs?v=usdc1'
 // One descriptor drives the sandbox, the pinned chain reads and the signed operation.
 // All UI values here are integral. Expansion and starter amounts use wei in the ABI.
 export const automaticFeeding = 'Shared pen stock. One meal at hunger until collection or at critical health when idle. Earliest due first. Priority rotates when a tie exceeds stock.'

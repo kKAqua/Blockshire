@@ -1,5 +1,5 @@
-import {initial, metadata, animalTermsArgs, seed} from './model.mjs?v=animals1'
-import {longestCycle} from './world.mjs?v=animals1'
+import {initial, metadata, animalTermsArgs, seed} from './model.mjs?v=usdc1'
+import {longestCycle} from './world.mjs?v=usdc1'
 import {releaseTag} from '../scripts/deploy-core.mjs?v=tv1'
 import {saveDraft} from './round-link.mjs?v=tv1'
 

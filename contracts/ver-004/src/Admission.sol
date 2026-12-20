@@ -60,6 +60,7 @@ abstract contract Admission is Ownable2Step, ReentrancyGuard {
     uint256 public admitted;
 
     mapping(address => uint256) public activationBlock;
+    // Keep the original read ABI for older clients. Index one always stays empty.
     IERC20[2] public paymentTokens;
 
     mapping(address => bool) public active;
@@ -96,9 +97,8 @@ abstract contract Admission is Ownable2Step, ReentrancyGuard {
         if (address(token).code.length == 0 || price > 1_000e6) revert InvalidToken();
         if (price != 0 && quotes[token].version == 0) {
             if (IERC20Metadata(address(token)).decimals() != 6) revert InvalidToken();
-            if (address(paymentTokens[0]) == address(0)) paymentTokens[0] = token;
-            else if (address(paymentTokens[1]) == address(0)) paymentTokens[1] = token;
-            else revert InvalidToken();
+            if (address(paymentTokens[0]) != address(0)) revert InvalidToken();
+            paymentTokens[0] = token;
         }
         if (price == 0 && quotes[token].version == 0) revert InvalidToken();
         Quote storage quote = quotes[token];

@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {getAddress,keccak256} from 'ethers'
 import {kitData} from './browser-kit.mjs'
-import {atomicGroups,balanceProxyRuntime, publicActions, releaseTag, wrapper} from './deploy-core.mjs'
+import {atomicGroups,balanceProxyRuntime,circleUSDC,publicActions,releaseTag,wrapper} from './deploy-core.mjs'
 import {directory, json} from './rounds.mjs'
 import {checkDownload as publishedCheck} from './import-deployment.mjs'
 import {offlineImporter} from './offline-import.mjs'
@@ -26,7 +26,7 @@ const {abiText}=kitData(releaseTag,deployer,dashboard,10)
 function sample(genesis=dashboard,atomic=false) {
   const {bytecode,...meta}=kitData(releaseTag,deployer,structuredClone(genesis),10).plan
   const names=Object.keys(bytecode)
-  const addresses=Object.fromEntries(names.map((name,i)=>[name,name==='Wrapper'?wrapper:address(i+1)]))
+  const addresses=Object.fromEntries(names.map((name,i)=>[name,name==='Wrapper'?wrapper:name==='USDC'?circleUSDC:address(i+1)]))
   const codeHashes=Object.fromEntries(names.map((name,i)=>[name,hash(i+1)]))
   for (const [primary, ...aliases] of [
     ['Seed','GenesisPlan'], ['Marketplace','RoundPolicy'], ['MintController','TriggerRegistry'],
@@ -49,8 +49,42 @@ function sample(genesis=dashboard,atomic=false) {
   return {...meta,created:'2026-12-19T00:00:00.000Z',roundId:hash(50),addresses,receipts,
     budgetWei:'10000000000000000',maxFeeWei:'100000000000000',codeHashes}
 }
-test('the published RC4 importer refuses bundle builds before any writes',()=>{
-  assert.throws(()=>publishedCheck(sample(),Buffer.from(abiText)),/Local build differs from published/)
+test('the published RC4 importer refuses a mismatched bundle before any writes',()=>{
+  const m=sample()
+  m.buildSha256='0'.repeat(64)
+  assert.throws(()=>publishedCheck(m,Buffer.from(abiText)),/Manifest differs from published/)
+})
+test('Base Sepolia imports use one external USDC contract with a standard token ABI',()=>{
+  assert.equal(circleUSDC,'0x036CbD53842c5426634e7929541eC2318f3dCF7e')
+  const abi=JSON.parse(abiText)
+  assert.ok(!abi.MockUSDC && !abi.MockUSDT)
+  const methods=abi.USDC.filter(e=>e.type==='function').map(e=>e.name)
+  for(const method of ['symbol','decimals','balanceOf','allowance','approve','transfer','transferFrom'])
+    assert.ok(methods.includes(method))
+  assert.ok(!methods.some(name=>['faucet','claimed','mint'].includes(name)))
+  for(const factory of ['BalanceFactory','RoundFactory']){
+    assert.ok(abi[factory].some(e=>e.type==='function' && e.name==='usdc' && !e.inputs.length && e.outputs[0]?.type==='address'))
+    assert.ok(!abi[factory].some(e=>e.name==='mockUSDC' || e.name==='mockUSDT'))
+  }
+  const m=sample()
+  assert.equal(m.addresses.USDC,circleUSDC)
+  assert.deepEqual(m.receipts.slice(-2).map(r=>r.action),['fund','open USDC'])
+  assert.deepEqual(atomicGroups[3],['fund','open USDC'])
+  for(const legacy of [false,true]){
+    const old=structuredClone(m)
+    if(legacy){
+      old.addresses.MockUSDC=address(91)
+      old.addresses.MockUSDT=address(92)
+      old.codeHashes.MockUSDC=hash(91)
+      old.codeHashes.MockUSDT=hash(92)
+      delete old.addresses.USDC
+      delete old.codeHashes.USDC
+      old.receipts.at(-1).action='open MockUSDC'
+      old.receipts.push({...old.receipts.at(-1),action:'open MockUSDT',hash:hash(2000)})
+    } else old.addresses.USDC=address(91)
+    assert.throws(()=>checkDownload(old,Buffer.from(abiText)))
+    assert.throws(()=>publishedCheck(old,Buffer.from(abiText)))
+  }
 })
 test('candidate accepts both reviewed presets, full receipts and atomic wallet batches',()=>{
   for(const [plan,atomic,preset] of [[dashboard,false,'dashboard'],[json('config/genesis.example.json'),true,'original']]) {
@@ -59,8 +93,8 @@ test('candidate accepts both reviewed presets, full receipts and atomic wallet b
     assert.equal(data.preset,preset)
     assert.equal(data.abiText,abiText)
     assert.deepEqual(data.manifest,m)
-    assert.equal(new Set(Object.values(m.addresses)).size,30)
-    assert.equal(new Set(m.receipts.map(r=>r.hash)).size,atomic?12:18)
+    assert.equal(new Set(Object.values(m.addresses)).size,29)
+    assert.equal(new Set(m.receipts.map(r=>r.hash)).size,atomic?12:17)
   }
 })
 test('custom toolbox plan needs explicit independent match and a valid configuration',()=>{
@@ -78,7 +112,8 @@ test('rejects incomplete records, stale releases, mismatched ABI, fields outside
   assert.throws(()=>checkDownload(good,abiText+' '),/ABI differs/)
   for(const change of [
     m=>m.tag='ver-003-rc5',m=>m.tag='ver-003-rc4',m=>m.tag='ver-004-rc1',m=>m.tag='ver-004-rc2',m=>m.tag='ver-004-rc3',m=>m.tag='ver-004-rc5',m=>m.chainId=31337,m=>m.speed=1,m=>m.schema=2,
-    m=>m.receipts.pop(),m=>m.receipts[0].sender=address(123),m=>m.receipts[1].block=1,
+    m=>m.receipts.pop(),m=>m.receipts.at(-1).action='open MockUSDT',m=>m.codeHashes.USDC=hash(0),
+    m=>m.addresses.USDC=address(123),m=>m.receipts[0].sender=address(123),m=>m.receipts[1].block=1,
     m=>m.receipts[5].gas='100',m=>m.receipts[5].sender=deployer,m=>m.receipts[4].hash=m.receipts[0].hash,
     m=>m.codeHashes.TriggerRegistry=hash(555),m=>m.addresses.ItemVault=address(129),
     m=>m.addresses.GenesisPlan=address(130),m=>m.addresses.NpcBoard=m.addresses.RoundPolicy,

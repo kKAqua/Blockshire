@@ -71,6 +71,7 @@ globalThis.createSquare=function({scene,BS,people,reduced}){
       if(entry==='east')return [2040,615]
       if(entry==='riverfront')return [2110,716]
       if(entry==='bridge')return [2260,704]
+      if(entry==='woodpath')return [2990,738]
       if(entry==='fishery')return [2700,755]
       if(entry==='south')return [1100,1380]
       if(spawn&&Number.isFinite(spawn.x)&&Number.isFinite(spawn.y)&&Math.hypot(spawn.x-756,spawn.y-668)>140){
@@ -92,7 +93,7 @@ globalThis.createSquare=function({scene,BS,people,reduced}){
       if(id==='wish'||id==='discard')send({cmd:id})
       else send({cmd:'inspect',id:id.slice(7)})
     },
-    draw(c,t,player,scale,view,cast,showHero,hover,night,fringe,bridgeFront){
+    draw(c,t,player,scale,view,cast,showHero,hover,night,fringe,bridgeFront,trail){
       const now=performance.now()
       if(now-last>=80){
         last=now
@@ -135,6 +136,7 @@ globalThis.createSquare=function({scene,BS,people,reduced}){
         }else c.drawImage(fringe,-190,435)
         c.restore()
       }
+      if(trail&&view.x+view.w>trail.x)trail.paint(c,actors,size)
       // The south parapet occludes both the local party and visitors.
       if(bridgeFront&&view.x<2010+bridgeFront.width&&view.x+view.w>2010){
         c.drawImage(bridgeFront,2010,575)

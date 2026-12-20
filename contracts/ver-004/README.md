@@ -6,11 +6,17 @@
 
 本轮一次发行 **160,000 SEED**。激活、任务和官方回购均使用储备转账。已接任务优先预留，余额不足时新付款整笔回滚。游戏以整枚计价，ERC-20 钱包转账保留 18 位精度。玩家市场每笔向上取整收手续费，默认费率 2%，最低单价 2。详见[合约审查与签名前检查](SECURITY.zh-CN.md)、[经济测算](../../docs/ver-004/ECONOMY.zh-CN.md)。
 
-本次修改只适用于按本版代码重建的全新轮次。已发布的旧签名包不能使用这些规则。
+**Base Sepolia 新轮次尚未部署，回购池和许愿池均未创建。** 使用[USDC 新轮次部署包](https://kkaqua.github.io/Blockshire/ver-004/usdc-deploy/)（`ver-004/usdc-deploy/`）核对计划。[历史部署包](https://kkaqua.github.io/Blockshire/ver-004/deploy/)（`ver-004/deploy/`）仅用于核对和恢复旧版进度。
+
+## 测试 USDC 激活
+
+- Base Sepolia（84532）只接受 Circle 官方测试 USDC，地址为 `0x036CbD53842c5426634e7929541eC2318f3dCF7e`。部署清单统一使用 `USDC` 角色，通过 `IERC20Metadata` 读取外部代币，核对 6 位小数。该网络不部署测试稳定币，不开放 USDT。
+- 玩家从[Circle 测试币水龙头](https://faucet.circle.com/)领取 Base Sepolia 测试 USDC。默认激活价为 1 USDC（1,000,000 个最小单位），新手奖励为 1,000 SEED。按 [Admission](src/Admission.sol) 的最新报价向 Genesis 授权。收到的 USDC 存入激活金库，SEED 奖励来自回购池。
+- 仅本地链（31337）额外独立部署一枚 `MockUSDC`，清单仍使用 `USDC` 角色，不部署 `MockUSDT`。
 
 ## 合约结构
 
-新版保留 37 个接口名称，基础部署清单对应 **30 个不同地址**。原先每个名称对应一个地址。少创建的 7 个实例原本由构造函数在内部部署，因此基础流程仍有 8 次直接创建和 18 项操作。清单包含随机数服务的 Wrapper，未列出各工厂内部的全部辅助合约。按需部署的许愿池另计。
+Base Sepolia 基础清单含 **36 个接口名称、29 个不同地址**，包括已存在的随机数 Wrapper 和 USDC。基础流程共 **17 项操作**，其中 8 次直接创建。普通钱包提交 17 笔交易，支持原子批量时可合并为 12 批。工厂内部创建的部分辅助合约未单列，许愿池另行部署和绑定。
 
 | 功能 | 实际承载合约 | 保留的入口与边界 |
 | --- | --- | --- |
@@ -25,11 +31,11 @@
 
 ## 广场许愿池候选合约
 
-[WishingPool](src/WishingPool.sol) 使用本轮已有 NFT 和同一套随机数中继。钱包功能需要重新构建和部署本轮合约。旧 RC4 地址与签名包不支持许愿。
+[WishingPool](src/WishingPool.sol) 使用本轮已有 NFT 和同一套随机数中继。钱包功能需要重新构建和部署本轮合约。部署完成后还需单独创建并绑定许愿池。
 
 ### 全金库统计与抽取
 
-1. 新轮完成经济模块和时钟绑定后，以 Genesis 地址为唯一构造参数部署 WishingPool。核对池的 `game()`、`home()`、`store()`、`seed()` 和对应代码。Genesis 所有者只需调用一次 `bindWishingPool(pool)`。独立记录地址、交易、ABI 和代码摘要，客户端通过 `Genesis.wishingPool()` 自动发现并核验绑定。原有 RC4 部署包不会完成这一步。
+1. 新轮完成经济模块和时钟绑定后，以 Genesis 地址为唯一构造参数部署 WishingPool。核对池的 `game()`、`home()`、`store()`、`seed()` 和对应代码。Genesis 所有者只需调用一次 `bindWishingPool(pool)`。独立记录地址、交易、ABI 和代码摘要，客户端通过 `Genesis.wishingPool()` 自动发现并核验绑定。基础部署的 17 项操作不含这一步。
 2. `treasury()` 依次返回 SEED 余额、NFT 总件数、按当前官方售价计算的 NFT 总价值和剩余可抽件数。SEED 和总价值均采用 18 位小数。统计覆盖官方商店、许愿池、共享配方金库、激活金库和回购池五个地址。部署许愿池时会校验五类配方是否指向同一金库。角色、房屋、农场、宠物、农牧物品和道具六个合集全部参加。ERC-721 按实际持有的编号计件，ERC-1155 按持有份数计件。总价值为各份数量乘以 `OfficialStore.quote(...).sale` 后求和。未使用的 Farm 领养券可计入库存，策略托管的券及独立 AnimalNFT 不计入件数、价值或抽取。
 3. 在售、未上架、合成收到和直接转入的游戏 NFT 全部自动参与抽取，同一件资产在金库间移动不改变总数。可抽数等于总件数扣除 `reserved()` 所列的待开奖和待交付份数，最低为零。拒收后等待补领的 NFT 仍在金库中，实际交付时从总数和估值中扣除。大型库存可在同一区块分别查询 `reserveBalance()`、`reserved()` 和 `inventoryPage(cursor,limit)`，从游标 0 起累计每页数量和估值，直到返回的 next 为 0。
 4. 新请求遵循官方商业开关 4。启用前检查中继的原生代币预付余额、单次费用上限和库存价值。商店在售资产也可能被抽走，连续低额捐赠可能耗尽高价库存。关闭新交易不影响已付款的结算和领取。
@@ -66,7 +72,7 @@
 
 ## 继承的单次抽卡方案
 
-本候选版基于 RC4。保留现有部署包和已经绑定的轮次。当前 [Editor 演练](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&draw=1) 不发送交易。钱包启用前必须用新的版本标识重新构建、部署、绑定并验收整套模块，不能将旧 RC4 的地址或签名包当作本候选版产物。
+本轮继承 RC4 的单次抽卡方案。[Editor 演练](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&draw=1) 不发送交易。钱包功能启用前，需使用本轮的构建、部署清单与 ABI 完成绑定和验收。
 
 ## 合约与验收
 
@@ -76,7 +82,7 @@
 
 ### 构建隔离
 
-单次抽卡分支的持续集成固定使用 Linux、Foundry v1.11.0 与 Solidity 0.8.30。测试链的 FarmBalance 运行码与同环境的 [RC4 源码](https://github.com/kKAqua/Blockshire/commit/f14509b44b7670836e865e1093652609872cf046) 重建结果一致。既有公开包与该环境重建的产物摘要不同，不能互换。测试只使用固定的候选构建摘要与临时目录。正式导入命令继续校验原发布包，拒绝候选版。此候选版不直接制作对外签名包。
+单次抽卡分支的持续集成固定使用 Linux、Foundry v1.11.0 与 Solidity 0.8.30。历史 [RC4 源码](https://github.com/kKAqua/Blockshire/commit/f14509b44b7670836e865e1093652609872cf046)及其构建摘要仅供对照。新轮次按本次发布的摘要核验部署包、ABI 和清单。测试使用临时目录，演练摘要不能替代正式发布摘要。
 
 ## Ver. 004 RC4 基线说明
 
@@ -158,4 +164,4 @@ node scripts/public-kit.mjs
 
 ## 部署与恢复
 
-按[部署手册](ROUNDS.md)独立核对 Base Sepolia 的 RC4 计划。部署完成并确认链上状态后，按[导入说明](scripts/IMPORT.md)保存本版公开清单与 ABI，重新构建并验收前端。Ver. 003 的清单和站点继续保留。
+按[部署手册](ROUNDS.md)独立核对 Base Sepolia 的 USDC 新轮次计划。部署完成并确认链上状态后，按[导入说明](scripts/IMPORT.md)保存本版公开清单与 ABI，重新构建并验收前端。Ver. 003 的清单和站点继续保留。

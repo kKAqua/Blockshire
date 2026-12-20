@@ -18,7 +18,7 @@ function action(parent,cls,text,run){
   return el
 }
 
-export function presentOffer(host,{award,supply,payments,selected,paused,mode,submit,refresh,exit}){
+export function presentOffer(host,{award,supply,payment,paused,mode,submit,refresh,exit}){
   const local=!!exit
   const box=document.createElement('div')
   box.className='genesis-offer'
@@ -43,28 +43,22 @@ export function presentOffer(host,{award,supply,payments,selected,paused,mode,su
   add(label,'h3','','Activation')
   add(label,'span','',local?'Editor · Local only':'Base Sepolia')
   if(supply.some(n=>!n))add(panel,'p','warn','Sold-out collections require trading for missing equipment.')
-  const nav=add(panel,'div','offer-coins')
-  nav.setAttribute('role','group')
-  nav.setAttribute('aria-label','Choose a test token')
-  const buttons=payments.map((p,i)=>{
-    const b=action(nav,'offer-choice',null,()=>select(i))
-    add(b,'span','coin-mark').setAttribute('aria-hidden','true')
-    add(b,'span','',p.price?p.price+' test '+p.coin:'Test '+p.coin+' · Paused')
-    b.disabled=!p.price
-    return b
-  })
+  const p=payment
+  const price=add(panel,'div','offer-price')
+  add(price,'strong','',p.price?p.price+' test USDC':'USDC payment paused')
+  if(!local)add(price,'span','','Balance · '+p.balance+' test USDC')
   const summary=add(panel,'div','offer-plan')
   const controls=add(panel,'div','offer-controls')
-  function select(index){
-    const p=payments[index]
-    buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)))
-    summary.replaceChildren()
-    controls.replaceChildren()
-    if(paused||!p?.steps.length){
-      add(summary,'p','warn',paused?'Activation is paused.':'Try another test token or top up your balance.')
-      action(controls,'offer-primary','Refresh',refresh)
-      return
-    }
+  if(paused||!p.price||p.low||!p.steps.length){
+    if(!local&&!paused&&p.price&&p.low){
+      add(summary,'p','warn','Insufficient test USDC. Choose Base Sepolia on Circle’s faucet, then return here and refresh.')
+      const link=add(controls,'a','offer-alternative','Get test USDC from Circle ↗')
+      link.href='https://faucet.circle.com/'
+      link.target='_blank'
+      link.rel='noopener noreferrer'
+    }else add(summary,'p','warn',paused?'Activation is paused.':'Activation is unavailable.')
+    action(controls,'offer-primary','Refresh',refresh)
+  }else{
     const list=add(summary,'ol','offer-steps')
     for(const step of p.steps)add(list,'li','',step)
     const group=p.steps.length>1?mode:'single'
@@ -74,19 +68,17 @@ export function presentOffer(host,{award,supply,payments,selected,paused,mode,su
       single:'One wallet confirmation. Gas is paid in test ETH.'}
     add(summary,'p',group==='ready'?'warn':'',local?'Editor practice. No wallet, fees or real draws.':copy[group])
     action(controls,'offer-primary',local?'Try Genesis Draw':group==='ready'?'Review grouped activation':'Activate & get '+award+' SEED',
-      ()=>submit(p,mode))
+      ()=>submit(mode))
     if(local)action(controls,'offer-alternative','Back to menu',exit)
     else if(['ready','supported'].includes(group))
-      action(controls,'offer-alternative','Confirm separately',()=>submit(p,'unsupported'))
+      action(controls,'offer-alternative','Confirm separately',()=>submit('unsupported'))
   }
-  select(selected)
   host.replaceChildren(box)
 }
 
 // Local UI rehearsal only. These controls never receive a provider or signer.
 export function rehearseOffer(host,enter,exit){
-  presentOffer(host,{award:'1,000',supply:[13n,13n,13n],mode:'supported',selected:0,
-    payments:['USDC','USDT'].map(coin=>({coin,price:'1',
-      steps:['Collect 1,000 test tokens','Approve exactly 1 test '+coin,'Activate account']})),
+  presentOffer(host,{award:'1,000',supply:[13n,13n,13n],mode:'supported',
+    payment:{price:'1',steps:['Approve exactly 1 test USDC','Activate with 1 test USDC']},
     submit:enter,exit})
 }

@@ -43,27 +43,29 @@ export async function prepare(provider, profile, tag, root) {
   const grower = await provider.getSigner(1)
   const buyer = await provider.getSigner(2)
   const at = (name, signer=grower) => new Contract(a[name],abi[name],signer)
+  // Faucet methods belong exclusively to the per-round Anvil fixture.
+  const faucet=new Contract(a.USDC,['function faucet()','function claimed(address) view returns(bool)'],grower)
   const speed = await at('RoundPolicy').speed()
   const game = at('Genesis')
   const home = at('Homestead')
   const market = at('Marketplace')
   if (admin.address !== m.deployer || await at('Wrapper').operator() !== admin.address ||
-      await game.admitted() !== 0n || await at('MockUSDC').claimed(grower.address) ||
-      await at('MockUSDT',buyer).claimed(buyer.address)) throw Error('Use a fresh local round')
+      await game.admitted() !== 0n || await faucet.claimed(grower.address) ||
+      await faucet.claimed(buyer.address)) throw Error('Use a fresh local round')
   async function send(job) {
     const receipt = await (await job).wait()
     if (receipt?.status !== 1) throw Error('Fixture transaction failed')
     return receipt
   }
-  async function enter(player, name) {
-    const token = at(name,player)
-    await send(token.faucet())
-    const [price,version] = await game.quotes(a[name])
-    await send(token.approve(a.Genesis,price))
-    await send(game.connect(player).activate(a[name], price, version))
+  async function enter(player) {
+    await send(faucet.connect(player).faucet())
+    const [price,version] = await game.quotes(a.USDC)
+    const grant=await at('FarmBalance').starterGrant()
+    await send(at('USDC',player).approve(a.Genesis,price))
+    await send(game.connect(player).activateAtGrant(a.USDC,price,version,grant))
   }
-  await enter(grower,'MockUSDC')
-  await enter(buyer,'MockUSDT')
+  await enter(grower)
+  await enter(buyer)
   for (const kind of [0,1,2]) {
     await send(game.requestDraw(kind))
     const id = await game.requestOf(grower.address,kind)

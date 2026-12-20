@@ -1,13 +1,14 @@
 import { getAddress, ZeroAddress, sha256, toUtf8Bytes, parseEther } from '../ethers.min.js'
-import { check, checkDeploymentTag, publicCreations, files, releaseTag, genesisInput, roundSpeed, fundingPlan, publicActions } from '../deploy-core.mjs'
+import { check, checkDeploymentTag, publicCreations, files, releaseTag, genesisInput, roundSpeed, fundingPlan, circleUSDC } from '../deploy-core.mjs'
 import { validatePlan } from '../model.mjs'
-import { unpack } from './wallet.mjs'
+import { unpack, checkUSDCProgress } from './wallet.mjs'
 
 // Resolve only the fixed public artifact names. Neither a user nor a downloaded
 // configuration can supply URLs, target addresses, method names or transaction data.
 export async function decodeKit(release, data, readArtifact) {
   check(release.tag===releaseTag && Object.keys(release.contracts).length===Object.keys(publicCreations).length,
     '构建版本或合约数量不符')
+  check(release.usdc===circleUSDC,'部署包的 Base Sepolia USDC 地址不符')
   const expectedNames=[...Object.keys(files),'Wrapper']
   check(JSON.stringify(Object.keys(data.abi))===JSON.stringify(expectedNames),'接口列表不符')
   const abiText=JSON.stringify(data.abi,null,2)+'\n'
@@ -50,8 +51,7 @@ export function checkPrior(m,plan,kit){
   checkDeploymentTag(m.tag)
   for(const k of ['schema','profile','chainId','tag','deployer','genesisDigest','speed','buildSha256','abiSha256','randomness'])check(m[k]===plan[k],'进度不匹配 · '+k)
   check(checkedDigest(kit,m.genesis)===plan.genesisDigest,'进度中的 Genesis 配置与原摘要不符')
-  check(Array.isArray(m.receipts) && m.receipts.length>=1 && m.receipts.length<=publicActions.length &&
-    m.receipts.every((r,i)=>r.action===publicActions[i] && /^0x[0-9a-f]{64}$/.test(r.hash)), '交易进度格式有误')
+  checkUSDCProgress(m)
   check(BigInt(m.budgetWei)<=parseEther('0.01'),'随机数预算超过上限')
   fundingPlan(BigInt(m.budgetWei),BigInt(m.maxFeeWei))
   return m

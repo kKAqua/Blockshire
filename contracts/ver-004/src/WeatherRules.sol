@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
-import {FarmRules} from "./FarmRules.sol";
 
 interface IWeatherHome {
     function owner() external view returns (address);
@@ -40,7 +39,7 @@ abstract contract WeatherRules {
         if (msg.sender != farm.owner()) revert WeatherUnauthorized();
         if (expected != weatherRevision) revert StaleWeather();
         ++weatherRevision;
-        uint256 dawn = (farm.gameTick() - farm.epochBlock()) / FarmRules.DAY_TICKS + 1;
+        uint256 dawn = (farm.gameTick() - farm.epochBlock()) / 900 + 1;
         if (dawn > type(uint64).max) revert InvalidWeather();
         day = uint64(dawn);
         Entry[] storage changes = history[key];
@@ -96,7 +95,7 @@ abstract contract WeatherRules {
     {
         if (climate == 0) revert InvalidClimate();
         IWeatherHome farm = IWeatherHome(_weatherHome());
-        (rain, thunder, snow) = weights(climate, season, (farm.gameTick() - farm.epochBlock()) / FarmRules.DAY_TICKS);
+        (rain, thunder, snow) = weights(climate, season, (farm.gameTick() - farm.epochBlock()) / 900);
         clear = 100 - rain - thunder - snow;
     }
 

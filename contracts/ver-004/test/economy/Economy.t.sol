@@ -42,7 +42,6 @@ abstract contract EconomyFixture {
     Traits.Category constant ITEM = Traits.Category.Item;
     MockSource source;
     MockDollar usdc;
-    MockDollar usdt;
     Genesis game;
     Homestead home;
     AttributeRegistry reg;
@@ -104,7 +103,6 @@ abstract contract EconomyFixture {
     function setUp() public {
         source = MockSource(vm.deployCode("Fixtures.sol:MockSource", ""));
         usdc = new MockDollar("MockUSDC");
-        usdt = new MockDollar("MockUSDT");
         game = Genesis(vm.deployCode(_gameArtifact(), abi.encode(address(this), source)));
         Examples.load(game);
         seed = game.seed();
@@ -123,7 +121,6 @@ abstract contract EconomyFixture {
         reg.bindEconomy(address(ctrl));
         _beforeOpen();
         game.setPrice(usdc, 1e6);
-        game.setPrice(usdt, 1e6);
         _activate(ALICE);
         _activate(BOB);
     }
@@ -170,17 +167,19 @@ abstract contract EconomyFixture {
 }
 
 contract EligibilityTest is EconomyFixture {
-    function testOneActivationAcrossBothTokensAndPriceBounds() public {
+    function testOneCurrencyAndPriceBounds() public {
         vm.expectRevert(Admission.InvalidToken.selector);
         game.setPrice(usdc, 1_000e6 + 1);
         game.setPrice(usdc, 2e6);
-        usdt.faucet(ALICE, 1e6);
+        MockDollar other = new MockDollar("SAMPLE");
+        vm.expectRevert(Admission.InvalidToken.selector);
+        game.setPrice(other, 1e6);
+        assert(address(game.paymentTokens(0)) == address(usdc) && address(game.paymentTokens(1)) == address(0));
         vm.startPrank(ALICE);
-        usdt.approve(address(game), 1e6);
         vm.expectRevert(Admission.AlreadyActive.selector);
-        game.activate(usdt, 1e6, 1);
+        game.activate(usdc, 2e6, 2);
         vm.stopPrank();
-        assert(usdt.balanceOf(ALICE) == 1e6 && seed.balanceOf(ALICE) == 1000 ether && game.admitted() == 2);
+        assert(seed.balanceOf(ALICE) == 1000 ether && game.admitted() == 2);
         assert(usdc.balanceOf(address(game.treasury())) == 2e6);
     }
 

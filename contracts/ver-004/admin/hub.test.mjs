@@ -335,9 +335,18 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
   page('#treasury')
   assert.match(app.innerHTML,/固定发行/)
   assert.match(app.innerHTML,/139,964/)
+  assert.equal((app.innerHTML.match(/data-act="quote"/g)||[]).length,1)
+  assert.doesNotMatch(app.innerHTML,/MockUSD|USDT/)
   await click('withdraw')
-  assert.doesNotMatch(dialog.innerHTML,/option value="Seed"/)
-  await click('close')
+  assert.equal(fields.coin,undefined)
+  assert.match(dialog.innerHTML,/18 USDC/)
+  fields.recipient.value='0x'+'99'.repeat(20)
+  fields.qty.value='0.0000001'
+  await click('submit','',true)
+  assert.match(el('.err').textContent,/6 位小数/)
+  fields.qty.value='0.000001'
+  await accept()
+  assert.match(app.innerHTML,/17\.999999/)
   await click('reserve')
   assert.equal(fields.recipient,undefined)
   fields.qty.value='1.25'
@@ -348,7 +357,7 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
   await accept()
   assert.match(app.innerHTML,/139,984/)
   assert.match(app.innerHTML,/160,000/)
-  await click('quote','MockUSDC')
+  await click('quote','USDC')
   for(const invalid of ['0.0000001','1000.000001','-1','1e2','']) {
     fields.quotePrice.value=invalid
     await click('submit','',true)
@@ -358,8 +367,8 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
   for(const value of ['0.000001','1000','0']) {
     fields.quotePrice.value=value
     await accept()
-    assert.ok(app.innerHTML.includes('>'+value+' MockUSDC<'))
-    assert.ok(app.innerHTML.includes('>1 MockUSDT<'))
-    await click('quote','MockUSDC')
+    assert.ok(app.innerHTML.includes('>'+value+' USDC<'))
+    assert.equal((app.innerHTML.match(/data-act="quote"/g)||[]).length,1)
+    await click('quote','USDC')
   }
 })

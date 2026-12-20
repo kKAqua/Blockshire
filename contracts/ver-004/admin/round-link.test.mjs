@@ -7,16 +7,17 @@ const config = JSON.parse(readFileSync(new URL('../config/genesis.dashboard.json
 const names = ('FarmBalance TalentLogic GenesisPlan TalentBook MintController OfficialStore BuybackTreasury TriggerRegistry ' +
   'Habitat Workshop ItemVault CharacterVault HouseVault FarmVault PetVault BalanceFactory RoundFactory WorkshopFactory RoundPolicy ' +
   'NpcBoard AttributeRegistry GameEngine RoundRandomness Genesis Homestead Wildlife Marketplace Seed ' +
-  'GenesisCharacters Houses Farms Farm Items Treasury MockUSDC MockUSDT Wrapper').split(' ')
+  'GenesisCharacters Houses Farms Farm Items Treasury USDC Wrapper').split(' ')
 const actions = ('BalanceFactory|RoundFactory|RoundRandomness|Genesis|prepareGenesis|finalizeGenesis|Homestead|Wildlife|' +
   'linkHomestead|linkWildlife|bind|Marketplace|MintController|bindEconomy|' +
-  'configureRound|fund|open MockUSDC|open MockUSDT').split('|')
+  'configureRound|fund|open USDC').split('|')
+const sepoliaUSDC = '0x036CbD53842c5426634e7929541eC2318f3dCF7e'
 const hex = (n,digits=64) => '0x' + n.toString(16).padStart(digits,'0')
 function fixture(local=false) {
   return {
     schema:1,profile:local?'local':'sepolia',chainId:local?31337:84532,speed:10,tag:'ver-004-rc4',roundId:hex(300),
     maxFeeWei:'250000000', genesis:structuredClone(config),genesisDigest:hex(301),
-    addresses:Object.fromEntries(names.map((n,i)=>[n,hex(i+1,40)])),
+    addresses:Object.fromEntries(names.map((n,i)=>[n,!local && n==='USDC' ? sepoliaUSDC : hex(i+1,40)])),
     codeHashes:Object.fromEntries(names.map((n,i)=>[n,hex(200+i)])),
     receipts:(local?['Wrapper',...actions]:actions).map((action,i)=>({action,hash:hex(i+1),block:i+1,blockHash:hex(100+i)})),
   }
@@ -53,6 +54,35 @@ test('reject a partial or mismatched round and preserve the last valid candidate
     assert.equal(publishRound(m,env),false)
     assert.deepEqual(storedRound(env),fixture())
   }
+})
+test('RC4 requires the selected chain USDC layout and preserves older browser records',()=>{
+  const env=mockEnv()
+  for (const local of [false,true]) {
+    const m=fixture(local)
+    assert.equal(m.receipts.length,17+Number(local))
+    assert.deepEqual(m.receipts.slice(-2).map(r=>r.action),['fund','open USDC'])
+    assert.deepEqual(publicRound(m),m)
+    const old=structuredClone(m)
+    for(const field of ['addresses','codeHashes']){
+      old[field].MockUSDC=old[field].USDC
+      old[field].MockUSDT=hex(888,field==='addresses'?40:64)
+      delete old[field].USDC
+    }
+    old.receipts.at(-1).action='open MockUSDC'
+    old.receipts.push({...old.receipts.at(-1),action:'open MockUSDT',hash:hex(999)})
+    const saved=JSON.stringify(old)
+    env.saved.set(roundKey,saved)
+    assert.equal(storedRound(env),null)
+    assert.throws(()=>publicRound(old),/USDC/)
+    assert.equal(publishRound(old,env),false)
+    assert.equal(env.saved.get(roundKey),saved)
+    assert.throws(()=>publicRound({...m,receipts:old.receipts}))
+    assert.throws(()=>publicRound({...m,codeHashes:{...m.codeHashes,MockUSDT:hex(8)}}))
+  }
+  const wrong=fixture()
+  wrong.addresses.USDC=hex(887,40)
+  assert.throws(()=>publicRound(wrong))
+  assert.equal(publishRound(wrong,env),false)
 })
 test('shared recipe roles require a complete group and matching runtime hashes',()=>{
   const m=fixture()
@@ -207,7 +237,7 @@ test('older checkpoints, complete manifests and browser data cannot replace Ver.
 test('receipt reuse is limited to complete atomic groups in a single block', () => {
   for (const local of [false,true]) {
     const m=fixture(local), rows=m.receipts, offset=Number(local)
-    for (const [start,count] of [[4,2],[8,3],[13,2],[15,3]]) {
+    for (const [start,count] of [[4,2],[8,3],[13,2],[15,2]]) {
       const group=rows.slice(offset+start,offset+start+count)
       for (const r of group.slice(1)) {
         Object.assign(r,group[0],{action:r.action})
@@ -221,6 +251,7 @@ test('receipt reuse is limited to complete atomic groups in a single block', () 
       changed.receipts[offset+start+1].block++
       assert.throws(()=>publicRound(changed))
     }
+    assert.equal(new Set(rows.map(row=>row.hash)).size,12+offset)
     const other=rows[offset+11]
     Object.assign(other,rows[offset+4],{action:other.action})
     assert.throws(()=>publicRound(m))
@@ -304,7 +335,7 @@ async function enter(mode, record, type='text/html') {
   const template = readFileSync(new URL('./player.html',import.meta.url),'utf8')
   const script = template.match(/<script type="module">([\s\S]+?)<\/script>/)[1]
     .replace('__PLAYER_MODE__',mode)
-    .replace("await import('./round-link.mjs?v=v4rc4')", 'checks')
+    .replace(/await import\('\.\/round-link\.mjs\?v=[^']+'\)/, 'checks')
   const requests = [], redirects = [], retry = {hidden:true}
   await runInNewContext('(async()=>{'+script+'})()', {
     checks:{publicRound},

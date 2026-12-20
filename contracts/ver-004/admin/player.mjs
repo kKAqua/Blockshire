@@ -1,9 +1,9 @@
-import {chooseRound, publishRound, watchStudio} from './round-link.mjs?v=fixed1'
-import {checkFile, readCatalog, connectAccount, checkTargets, approvalSpender, confirmWalletTx} from './wallet-check.mjs?v=fixed1'
+import {chooseRound, publishRound, watchStudio} from './round-link.mjs?v=usdc1'
+import {checkFile, readCatalog, connectAccount, checkTargets, approvalSpender, confirmWalletTx} from './wallet-check.mjs?v=usdc1'
 import {readGarden, prepareGarden, gardenView} from './garden.mjs?v=v4rc4'
-import {readOnboarding, prepareStart, onboardingView} from './onboarding.mjs?v=fixed1'
+import {readOnboarding, prepareStart, onboardingView} from './onboarding.mjs?v=usdc1'
 import { BrowserProvider, Contract, formatEther, getAddress, ZeroAddress } from 'ethers'
-import { network, verifyLive, chains, check, physicalRoles } from '../scripts/deploy-core.mjs?v=fixed1'
+import { network, verifyLive, chains, check, physicalRoles, circleUSDC, publicActions } from '../scripts/deploy-core.mjs?v=usdc1'
 import { icon } from './icons.mjs'
 
 // No user-provided ABIs, RPC endpoints, arbitrary calls or unrestricted approvals.
@@ -24,8 +24,10 @@ const networkName = m => m.profile === 'local' ? 'Local Anvil' : 'Base Sepolia'
 export function validateManifest(m, abi) {
   check(m?.schema === 1 && ['local','sepolia'].includes(m.profile) && m.chainId === chains[m.profile]
     && m.speed === 10 && m.tag === 'ver-004-rc4' && m.addresses?.RoundPolicy && m.addresses.NpcBoard
+    && m.addresses.USDC && (m.profile === 'local' || m.addresses.USDC === circleUSDC)
     && m.addresses.BalanceFactory && m.addresses.FarmBalance && m.addresses.RoundFactory && m.addresses.WorkshopFactory && m.codeHashes
-    && Array.isArray(m.receipts) && m.receipts.some(r => r.action === 'Genesis' && r.hash),
+    && Array.isArray(m.receipts) && m.receipts.length === publicActions.length + (m.profile === 'local' ? 1 : 0)
+    && m.receipts.some(r => r.action === 'Genesis' && r.hash),
     'Choose a completed Ver. 004 RC4 round manifest for Base Sepolia or local Anvil.')
   const keys = Object.keys(abi)
   const addresses = keys.map(key => getAddress(m.addresses[key]))
@@ -125,7 +127,7 @@ async function openPlayer(wallet, data, manifest) {
     const c = Object.fromEntries(Object.keys(data.abi).map(n => [n,new Contract(a[n], data.abi[n], provider)]))
     const reload = async () => {
       await assertSession()
-      const state = await readBoard(c, a, account, provider, readOnboarding)
+      const state = await readBoard(c, a, account, provider, (...args) => readOnboarding(...args, chainId))
       await assertSession()
       return state
     }
@@ -161,7 +163,7 @@ async function openPlayer(wallet, data, manifest) {
       const {gas, target, method, spender, ...tx} = await prepare(op)
       check(target === approved.target && method === approved.method && spender === approved.spender &&
         Object.keys(tx).every(key => tx[key] === approved[key]), 'Transaction changed. Review it again.')
-      await checkTargets(provider, manifest, tx, target, spender ? [spender] : [])
+      await checkTargets(provider, manifest, tx, target, spender ? [spender] : method === 'activateAtGrant' ? ['USDC'] : [])
       await assertSession()
       if (op.action === 'onboard' && op.entry.action === 'relay') tx.gas = '0x'+gas.toString(16)
       const hash = await wallet.request({method:'eth_sendTransaction', params:[tx]})

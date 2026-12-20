@@ -1,7 +1,6 @@
 // Player-only entry to a verified Ver. 004 RC4 round. All reads use the same block as the town board.
 const pools = ['Character', 'House', 'Farm']
 const collections = ['GenesisCharacters', 'Houses', 'Farms']
-const tokens = ['MockUSDC', 'MockUSDT']
 const maxTestPrice=1000000000n
 export const enabledPrice=n=>typeof n==='bigint'&&n>0n&&n<=maxTestPrice
 export function tokenAmount(n,places=6){
@@ -14,12 +13,11 @@ function requireState(ok, msg = 'The round changed. Refresh to check your wallet
   if (!ok) throw new Error(msg)
 }
 
-async function payment(c, a, account, token, at) {
-  const [quote, claimed, balance, allowance] = await Promise.all([
-    c.Genesis.quotes(a[token], at), c[token].claimed(account, at),
-    c[token].balanceOf(account, at), c[token].allowance(account, a.Genesis, at),
+async function payment(c, a, account, at) {
+  const [quote, balance, allowance] = await Promise.all([
+    c.Genesis.quotes(a.USDC, at), c.USDC.balanceOf(account, at), c.USDC.allowance(account, a.Genesis, at),
   ])
-  return { token, claimed, balance, allowance, price:quote.price, version:quote.version }
+  return { token:'USDC', balance, allowance, price:quote.price, version:quote.version }
 }
 
 async function ownership(c, account, pool, minted, at, entry) {
@@ -87,30 +85,23 @@ export async function ownerSupply(c,account,at) {
 }
 
 // Recheck the actual backing before asking for even a token approval.
-// Older verified rounds have neither a fixed supply nor this reserve API.
 const shortfall = 'Activation is on hold. The SEED reserve cannot cover the starter grant yet.'
+const unit = 10n ** 18n
+const validGrant = grant => typeof grant === 'bigint' && grant > 0n && grant <= 1000n * unit && grant % unit === 0n
 async function starter(c, at) {
-  const fixed = Boolean(c.Seed?.FIXED_SUPPLY)
-  const [grant, available] = await Promise.all([
-    c.FarmBalance.starterGrant(at),
-    fixed ? c.Seed.availableReserve(at) : null,
-  ])
-  if (fixed) {
-    const unit = 10n ** 18n
-    requireState(typeof grant === 'bigint' && grant > 0n && grant <= 1000n * unit &&
-      grant % unit === 0n && typeof available === 'bigint', 'Invalid SEED reserve or starter grant.')
-  }
+  const [grant, available] = await Promise.all([c.FarmBalance.starterGrant(at), c.Seed.availableReserve(at)])
+  requireState(validGrant(grant) && typeof available === 'bigint', 'Invalid SEED reserve or starter grant.')
   return {grant, available}
 }
 
-export async function readOnboarding(c, a, account, at, active) {
+export async function readOnboarding(c, a, account, at, active, chainId=84532) {
   if (!active) {
-    const [paused, seats, houses, farms, payments, {grant, available}] = await Promise.all([
+    const [paused, seats, houses, farms, offer, {grant, available}] = await Promise.all([
       c.RoundPolicy.paused(1,at), c.Genesis.seatsLeft(at),
       c.AttributeRegistry.genesisAvailability(1,at), c.AttributeRegistry.genesisAvailability(2,at),
-      Promise.all(tokens.map(token => payment(c,a,account,token,at))),starter(c,at),
+      payment(c,a,account,at),starter(c,at),
     ])
-    return {paused, supply:[seats,houses.available,farms.available], grant, available, payments:payments.map(p=>({...p,grant}))}
+    return {paused, supply:[seats,houses.available,farms.available], grant, available, chainId, payment:{...offer,grant}}
   }
   const [equipment, draws, adminSupply] = await Promise.all([
     c.Homestead.equipped(account,at), Promise.all(pools.map((_,i) => loadPool(c,a,account,i,at))),
@@ -125,12 +116,11 @@ export async function readOnboarding(c, a, account, at, active) {
 
 export function startOperation(entry, a) {
   const {action, token, price, version, pool, id, key} = entry
-  if (['faucet','authorize','activate'].includes(action)) {
-    requireState(tokens.includes(token) && enabledPrice(price) && version > 0n && a[token] && a.Genesis)
-    if (action === 'faucet') return {target:token,method:'faucet',args:[]}
-    if (action === 'authorize') return {target:token,method:'approve',args:[a.Genesis,price]}
-    requireState(typeof entry.grant==='bigint'&&entry.grant>=0n&&entry.grant<=1000000n*10n**18n)
-    return {target:'Genesis',method:'activateAtGrant',args:[a[token],price,version,entry.grant]}
+  if (['authorize','activate'].includes(action)) {
+    requireState(token === 'USDC' && enabledPrice(price) && typeof version === 'bigint' && version > 0n &&
+      validGrant(entry.grant) && a.USDC && a.Genesis)
+    if (action === 'authorize') return {target:'USDC',method:'approve',args:[a.Genesis,price]}
+    return {target:'Genesis',method:'activateAtGrant',args:[a.USDC,price,version,entry.grant]}
   }
   if(action==='bundle'){
     requireState(Number.isInteger(entry.mask)&&entry.mask>0&&entry.mask<=7)
@@ -161,13 +151,12 @@ export async function prepareStart(entry, c, a, account) {
         !e.held.length && e.equipped==null,'Your inventory or the supply changed. Review the available packs again.')
     }
   }
-  if (['faucet','authorize','activate'].includes(entry.action)) {
+  if (['authorize','activate'].includes(entry.action)) {
     const [live, active, {grant, available}] = await Promise.all([
-      payment(c,a,account,entry.token,{}), c.Genesis.active(account), starter(c,{}), c.RoundPolicy.checkOpen(1),
+      payment(c,a,account,{}), c.Genesis.active(account), starter(c,{}), c.RoundPolicy.checkOpen(1),
     ])
-    requireState(available === null || available >= grant, shortfall)
+    requireState(available >= grant, shortfall)
     requireState(!active && grant===entry.grant && live.price === entry.price && live.version === entry.version)
-    if (entry.action === 'faucet') requireState(!live.claimed && live.balance < entry.price)
     if (entry.action === 'authorize') requireState(live.balance >= entry.price && live.allowance < entry.price)
     if (entry.action === 'activate') requireState(live.balance >= entry.price && live.allowance >= entry.price)
   }
@@ -198,32 +187,30 @@ export function onboardingView(s, rows) {
   if (!s?.journey) return {html:'',ops}
   const j = s.journey
   if (!s.active) {
-    const copy = 'Pick one test token. Each step needs a separate wallet confirmation.'
+    const copy = 'Pay in test USDC. Each step needs a separate wallet confirmation.'
     const award=tokenAmount(j.grant,18)
     if (j.available != null && j.available < j.grant)
       return frame('Activate your wallet','On hold',shortfall,
         '<p class="callout">Available · '+tokenAmount(j.available,18)+' SEED<br>Required · '+award+' SEED</p>','tools')
-    const cards = j.payments.map(e => {
-      const {token,price,claimed,balance,allowance} = e
-      const cost=tokenAmount(price)
-      const heading = j.paused ? 'Activation paused' : !enabledPrice(price) ? 'Payment disabled'
-        : balance < price ? claimed ? 'Faucet used' : 'Get 1,000 '+token
-        : allowance < price ? 'Approve '+cost+' '+token : 'Activate with '+cost+' '+token
-      const locked = j.paused || !enabledPrice(price) || (balance < price && claimed)
-      const action = balance < price ? 'faucet' : allowance < price ? 'authorize' : 'activate'
-      const low = j.supply.some(n => !n)
-      const summary = {
-        faucet:'Mint 1,000 test tokens to this wallet. Each faucet can be used once per account in this round.',
-        authorize:'Allow Genesis to spend exactly '+cost+' '+token+' for activation. This approval does not activate your wallet.',
-        activate:'Spend '+cost+' '+token+' to activate permanently for this round and receive '+award+' SEED. No draw is reserved by activation.',
-      }[action]
-      return '<article><div class="label">Test token · '+token+'</div><h3>'+heading+'</h3>'
-        +'<small>Balance · '+tokenAmount(balance)+' '+token+'</small>'
-        +'<div class="actions">'+(locked?'<small>Use the other mock token if available.</small>':button({...e,action,heading,summary:summary+(low?' A pool is empty. You may need to acquire assets from another player.':'')},heading,action==='activate'?'gold':''))+'</div></article>'
-    }).join('')
+    const e = j.payment
+    const {price,balance,allowance} = e
+    const cost=tokenAmount(price)+' test USDC'
+    const action = allowance < price ? 'authorize' : 'activate'
+    const locked = j.paused ? 'Activation paused' : !enabledPrice(price) ? 'Payment disabled' : ''
+    const heading = locked || (balance < price ? 'Insufficient USDC' : action==='authorize' ? 'Approve '+cost : 'Activate with '+cost)
+    const summary = action==='authorize'
+      ? 'Allow Genesis to spend exactly '+cost+' for activation. This approval does not activate your wallet.'
+      : 'Spend '+cost+' to activate permanently for this round and receive '+award+' SEED. No draw is reserved by activation.'
+    const controls = locked ? '' : balance >= price
+      ? button({...e,action,heading,summary:summary+(j.supply.some(n=>!n)?' A pool is empty. You may need to acquire assets from another player.':'')},heading,action==='activate'?'gold':'')
+      : j.chainId===84532
+        ? '<a href="https://faucet.circle.com/" target="_blank" rel="noopener noreferrer">Get test USDC from Circle ↗</a><small>Choose Base Sepolia, then return here and refresh.</small>'
+        : '<small>Fund this local account with test USDC and refresh.</small>'
+    const cards = '<article><div class="label">Activation · '+cost+'</div><h3>'+heading+'</h3>'
+      +'<small>Balance · '+tokenAmount(balance)+' test USDC</small><div class="actions">'+controls+'</div></article>'
     const supply = j.supply.map((n,i) => pools[i]+' · '+n+' left').join(' / ')
     const page = frame('Activate your wallet','Step 1',copy,cards,'tools')
-    page.html += '<p class="callout">'+html(supply)+'<br>Activation gives '+award+' SEED. It does not reserve a draw. '+(j.supply.some(n=>!n)?'A pool has sold out. You may need to trade to enter the game. ':'')+'Only mock tokens are accepted. Keep test ETH for gas.</p>'
+    page.html += '<p class="callout">'+html(supply)+'<br>Activation gives '+award+' SEED. It does not reserve a draw. '+(j.supply.some(n=>!n)?'A pool has sold out. You may need to trade to enter the game. ':'')+'Keep test ETH for gas.</p>'
     return page
   }
   const cards = j.draws.map(e => {

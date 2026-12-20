@@ -58,14 +58,13 @@
 .offer-label{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .offer-label h3{font:700 26px/1.2 var(--pixel)}
 .offer-label span{color:#b4bddf;font-size:13px}
-.offer-coins{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
-.offer-choice{
-  color:var(--dim);font:600 16px/1.22 var(--pixel);min-height:50px;background:#222944;
-  border:2px solid #545c80;box-shadow:0 3px #0a0d22,inset 0 -3px #10162e;padding:8px 4px;border-radius:5px
+.offer-price{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;
+  font:600 16px/1.22 var(--pixel);min-height:50px;background:#403548;color:var(--honey);
+  border:2px solid var(--honey);box-shadow:0 3px #0a0d22,inset 0 -3px #332339;padding:9px 12px;border-radius:5px
 }
-.offer-choice[aria-pressed=true]{background:#403548;border-color:var(--honey);box-shadow:0 3px #0a0d22,inset 0 -3px #332339;color:var(--honey)}
-.offer-choice .coin-mark{border:2px solid currentColor;width:14px;height:14px;padding:2px;flex:none;border-radius:50%}
-.offer-choice[aria-pressed=true] .coin-mark{background:var(--honey) content-box}
+.offer-price span{font-size:13px;color:#c9d1ef;overflow-wrap:anywhere}
+.offer-controls a.offer-alternative{text-align:center}
 .offer-plan{display:grid;gap:16px;font-size:14px}
 .offer-steps{display:grid;gap:12px;list-style:none;counter-reset:step;padding:0;margin:0}
 .offer-steps li{display:flex;align-items:center;gap:12px;font-size:15px;counter-increment:step}
@@ -91,7 +90,7 @@
   .offer-reward strong{font-size:20px}
   .offer-panel{padding:15px clamp(12px,4vw,25px) 8px;gap:12px}
   .offer-label h3{font-size:21px}
-  .offer-choice{min-height:43px;font-size:clamp(13px,3.7vw,17px);gap:5px}
+  .offer-price{min-height:43px;font-size:clamp(13px,3.7vw,17px);gap:5px}
   .offer-plan,.offer-steps{gap:8px}
   .offer-steps li{font-size:14px;gap:8px}
   .offer-steps li:before{font-size:14px;line-height:18px;width:18px}

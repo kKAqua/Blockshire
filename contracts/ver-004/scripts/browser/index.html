@@ -23,24 +23,26 @@ li.done span{color:#12764a}li.current{color:#9c4614;font-weight:600}li.current s
 <main>
 <header><b>Blockshire</b><span class="chip">Base Sepolia · 84532 · Ver. 004 RC4</span></header>
 <h1 id="heading">部署测试轮次 <span id="tag"></span></h1>
-<p class="muted" id="summary">普通钱包 18 笔交易，已启用原子批量的兼容钱包可合为 12 次请求。本包仅核对 Ver. 004 RC4 的进度，勿重发已提交的交易。这个页面不接收私钥、助记词或密码。</p>
-<p><strong id="speed"></strong> · 部署后无法更改本轮游戏速度。</p>
+<p class="muted" id="summary">普通钱包需确认 17 笔交易，已启用原子批量的兼容钱包可合为 12 次请求。本包仅核对 Ver. 004 RC4 的 USDC 轮次，勿重发已提交的交易。这个页面不接收私钥、助记词或密码。</p>
+<p><strong id="speed"></strong> · 部署后可在运营后台调整倍率。</p>
+<p>玩家激活仅收 Base Sepolia USDC，初始价格 1 USDC。签名前核对以下代币地址和 6 位小数。</p>
+<code id="usdc"></code>
 <section class="card">
 <h2>部署钱包与初始管理权限</h2>
 <code id="owner"></code>
 <div class="row" style="margin:14px 0 8px"><label style="min-width:215px">选择钱包扩展<select id="wallet" disabled><option>正在查找钱包…</option></select></label><button class="link" id="scan" disabled>重新检测</button></div>
-<p id="metrics" class="muted sub">连接后检查地址、网络、余额和 Chainlink VRF 报价。</p>
+<p id="metrics" class="muted sub">连接后检查账户、网络、USDC 合约、测试 ETH 余额和 Chainlink VRF 报价。</p>
 <div class="row"><button id="connect" disabled>连接钱包并检查</button><button id="recheck" disabled>检查已有连接</button><a class="link" href="abi.json" download>下载 ABI</a></div>
 <div class="row" id="fund"><label>随机数预算（测试 ETH）<input id="budget" inputmode="decimal" value="0.0039"></label>
 <label>单次请求上限（测试 ETH）<input id="cap" inputmode="decimal" value="0.0001"></label></div>
 <label style="display:flex;align-items:center"><input type="checkbox" id="atomic" disabled style="width:18px">合并关联操作和激活设置（连接后检测钱包是否支持）</label>
 <p id="coverage" class="sub" role="status"></p>
-<p class="sub muted">宠物随机数和交易 Gas 另计。仅第 16 项向本轮随机数合约拨款。最后两项开放模拟币入场，激活不限人数，创世角色、房屋、农场各限 13 份，普通玩家每钱包每类限一次，管理员重复抽取同样占用总量，任何人均可领取测试币。</p>
+<p class="sub muted">第 16 项用测试 ETH 为本轮随机数合约拨款，创世与宠物抽取共用预算，Gas 和 L1 数据费另计。第 17 项开放 USDC 激活。部署者无需支付或授权 USDC。创世角色、房屋、农场各限 13 份，普通玩家每钱包每类限一次，管理员重复抽取同样占用总量。</p>
 <div class="row"><button id="start" disabled>开始核对</button><button id="save" disabled>下载进度</button></div>
 </section>
 <p role="status" id="status">正在检查本地部署包… 若此提示一直不变，请用 Chrome 打开 http://127.0.0.1:18765/ ，并确认本地服务仍在运行。</p>
 <section class="card"><a href="/plan.json" download>下载并核对 Genesis 配置</a><code id="genesis"></code></section>
-<section class="card"><div class="row"><h2>交易记录</h2><small id="count">0 / 18</small></div><ol id="steps"></ol></section>
+<section class="card"><div class="row"><h2>交易记录</h2><small id="count">0 / 17</small></div><ol id="steps"></ol></section>
 <p class="sub muted">签名期间请保持页面开启，勿切换账户或发送其他交易。已确认的交易不会因关闭页面而撤销。部署后保存清单，合约地址和交易哈希可用于链上核验。</p>
 <small>构建指纹 SHA-256</small><br><code id="build"></code>
 </main>

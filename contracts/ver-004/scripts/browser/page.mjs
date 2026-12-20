@@ -1,14 +1,14 @@
 import {authorize,discover,timeout} from './connect.mjs'
 import {formatEther,parseEther} from 'ethers'
-import {actions,session,unpack,supportsAtomic} from './wallet.mjs'
-import {fundIndex,fundingPlan} from '../deploy-core.mjs'
+import {actions,session,unpack,supportsAtomic,checkUSDCProgress} from './wallet.mjs'
+import {circleUSDC,fundIndex,fundingPlan} from '../deploy-core.mjs'
 
 const $ = id=>document.getElementById(id)
 const titles = [
-  '部署规则工厂及两种测试币','部署游戏工厂','部署随机数适配器','部署 Genesis、SEED 和金库',
+  '部署规则工厂','部署游戏工厂并核对 USDC','部署随机数适配器','部署 Genesis、SEED 和金库',
   '提交创世配置','确认配置并部署引擎','部署家园与 NFT','部署牧场与宠物','关联家园','关联牧场','授权随机数调用',
   '部署玩家市场、时钟和 NPC 委托板','部署铸造与官方商城','绑定发行规则','绑定时钟和委托板',
-  '拨付随机数预算','开放 MockUSDC 激活','开放 MockUSDT 激活'
+  '拨付随机数预算','开放 USDC 激活（每次 1 USDC）'
 ]
 const rows = titles.map(title=>{
   const row=document.createElement('li')
@@ -36,6 +36,8 @@ function message(e) {
 }
 async function main() {
   if (location.origin!=='http://127.0.0.1:18765') throw Error('请先运行本地 serve.py')
+  if(titles.length!==actions.length)throw Error('部署步骤不一致')
+  $('usdc').textContent=circleUSDC
   const plan=await (await fetch('/plan.json')).json()
   const artifacts=unpack(plan,await (await fetch('/abi.json')).text())
   $('tag').textContent=plan.tag
@@ -43,7 +45,7 @@ async function main() {
   $('owner').textContent=plan.deployer
   $('build').textContent=plan.buildSha256
   $('genesis').textContent=plan.genesisDigest
-  const key=['Blockshire',plan.chainId,plan.tag,plan.deployer].join('/')
+  const key=['Blockshire','usdc-deploy',plan.chainId,plan.tag,plan.deployer].join('/')
   let record=JSON.parse(localStorage.getItem(key) || 'null')
   let app,quote,busy=false
   const checkpoint=plan.checkpoint
@@ -55,6 +57,7 @@ async function main() {
     if (!record || record.m.receipts.length===checkpoint.receipts.length) record={m:checkpoint,complete:false}
   }
   const recovering=Boolean(record?.m?.receipts?.length)
+  if(recovering)checkUSDCProgress(record.m)
   if (recovering && record.m.speed!==plan.speed) throw Error('进度与部署包的游戏速度不一致，请核对原部署包。')
   let reviewed=false,finished=false
   const historyKey=()=>localStorage.getItem(key)
@@ -87,11 +90,6 @@ async function main() {
     show(m)
     $('save').disabled=false
     $('save').textContent=record.complete ? '下载 manifest.json':'下载进度'
-    if (record.complete) {
-      lock()
-      tell('本轮已完成。请保存合约清单和 ABI。')
-      return
-    }
     $('heading').textContent='恢复部署 · '+plan.tag
     $('summary').textContent='保留原合约。先从链上核对已提交的交易，核对期间不会请求交易签名。'
     $('budget').value=formatEther(m.budgetWei)
@@ -139,7 +137,7 @@ async function main() {
     $('start').disabled=true
     $('atomic').disabled=true
     $('atomic').checked=false
-    $('metrics').textContent='连接后检查地址、网络、余额和 Chainlink VRF 报价。'
+    $('metrics').textContent='连接后检查账户、网络、USDC 合约、测试 ETH 余额和 Chainlink VRF 报价。'
   }
   function render(entries) {
     if (busy || finished) return
@@ -194,7 +192,7 @@ async function main() {
         const end=i+(tx.calls?.length || 1)
         tell('第 '+(i+1)+(end>i+1?'–'+end:'')+' / '+actions.length+' 项 · '+titles.slice(i,end).join('、')+'。签名后请等待两个区块确认。')
       }})
-      tell('账户授权成功。正在检查网络、部署地址、余额和 VRF 合约…')
+      tell('正在检查网络、部署地址、USDC 合约、余额和 VRF 合约…')
       if(recovering) {
         unchanged()
         tell('正在核对本轮收据、合约地址和部署参数…')
@@ -210,7 +208,7 @@ async function main() {
         reviewed=true
       }
       quote=await timeout(app.quote(),30000,'钱包已连接，网络预检超时。请确认 Base Sepolia 可用，再点「检查已有连接」。')
-      $('metrics').textContent='余额 '+formatEther(quote.balance)+' ETH  ·  单次随机数参考价 '+formatEther(quote.word)+
+      $('metrics').textContent='USDC 地址与 6 位小数已核对  ·  余额 '+formatEther(quote.balance)+' 测试 ETH  ·  单次随机数参考价 '+formatEther(quote.word)+
         ' ETH  ·  剩余部署 Gas 估计 '+formatEther(quote.indicativeGas)+' ETH（不含 L1 数据费）'
       update()
     } catch(e) {tell(message(e),true)}

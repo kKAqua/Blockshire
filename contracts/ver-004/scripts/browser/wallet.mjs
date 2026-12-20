@@ -1,9 +1,12 @@
-import {BrowserProvider, Contract, getAddress, hexlify, parseEther, randomBytes, sha256, toUtf8Bytes, toQuantity} from 'ethers'
-import {check, checkDeploymentTag, checkReleaseInterface, checkSpeed, deployContracts, network, wrapper, restorePrefix, publicActions, atomicGroups, creationGasCeiling} from '../deploy-core.mjs'
+import {BrowserProvider, Contract, Interface, getAddress, hexlify, parseEther, randomBytes, sha256, toUtf8Bytes, toQuantity} from 'ethers'
+import {check, checkCircleUSDC, circleUSDC, checkDeploymentTag, checkReleaseInterface, checkSpeed, deployContracts,
+  network, wrapper, restorePrefix, publicActions, atomicGroups, creationGasCeiling, files, validateGroups} from '../deploy-core.mjs'
 
 export const actions = publicActions
 const destinations = {prepareGenesis:'GenesisPlan',finalizeGenesis:'Genesis',bindEconomy:'AttributeRegistry',linkHomestead:'Genesis',linkWildlife:'Homestead', bind:'RoundRandomness', configureRound:'Genesis',fund:'RoundRandomness',
-  'open MockUSDC':'Genesis','open MockUSDT':'Genesis'}
+  'open USDC':'Genesis'}
+const openingData = new Interface(['function setPrice(address,uint256)'])
+  .encodeFunctionData('setPrice',[circleUSDC,1_000_000n])
 const digest = text => sha256(toUtf8Bytes(text)).slice(2)
 
 // Approximate L2 gas, in thousands, with room for execution above code and storage costs.
@@ -12,10 +15,24 @@ const gasThousands = {
   BalanceFactory:7500,RoundFactory:11000,RoundRandomness:10000,Genesis:16500,
   prepareGenesis:2000,finalizeGenesis:10000,Homestead:14000,linkHomestead:250,Wildlife:15500,
   linkWildlife:250,bind:250,Marketplace:6000,MintController:15000,bindEconomy:3500,
-  configureRound:250,fund:250,'open MockUSDC':250,'open MockUSDT':250
+  configureRound:250,fund:250,'open USDC':250
 }
 export function remainingGas(confirmed) {
   return actions.slice(confirmed).reduce((gas,name)=>gas+BigInt(gasThousands[name])*1000n,0n)
+}
+
+// An interruption can leave only the creation hash before RoundFactory.usdc()
+// was read. restorePrefix reconstructs that address from the confirmed receipt.
+export function checkUSDCProgress(m) {
+  const {addresses,receipts}=m
+  check(Array.isArray(receipts) && receipts.length>=1 && receipts.length<=actions.length,
+    'Recovery requires 1–'+actions.length+' deployment records')
+  validateGroups(receipts)
+  const known=k=>k==='Wrapper' || Object.hasOwn(files,k)
+  check(addresses && Object.keys(addresses).every(known) && Object.keys(m.codeHashes||{}).every(known),
+    '仅可恢复本版 USDC 轮次，请使用原部署包核对旧记录。')
+  if(Object.hasOwn(addresses,'USDC') || receipts.length>actions.indexOf('RoundFactory')+1)
+    check(addresses.USDC===circleUSDC,'Unexpected USDC address')
 }
 
 export function unpack(plan, abiText) {
@@ -26,6 +43,8 @@ export function unpack(plan, abiText) {
   check(plan.buildSha256 === digest(JSON.stringify(Object.entries(plan.bytecode))), 'Bytecode checksum mismatch')
   const abi = JSON.parse(abiText)
   checkReleaseInterface(plan.tag,abi)
+  check(plan.bytecode.USDC==='0x','USDC must be an external token')
+  if(plan.checkpoint)checkUSDCProgress(plan.checkpoint)
   return Object.fromEntries(Object.entries(plan.bytecode).map(([k,object]) => [k,{abi:abi[k],bytecode:{object}}]))
 }
 
@@ -41,6 +60,10 @@ function checkTarget(m,action,tx) {
   const funding=action==='fund'
   check(BigInt(tx.value||0)===(funding ? BigInt(m.budgetWei) : 0n),'Unexpected transfer amount')
   check(funding ? !tx.data || tx.data==='0x' : tx.data?.length>2,'Unexpected transaction data')
+  if(action==='open USDC') {
+    check(m.addresses.USDC===circleUSDC,'Unexpected USDC address')
+    check(tx.data===openingData,'Unexpected USDC call')
+  }
 }
 
 // Never ask a wallet to upgrade or switch the deployment account. Atomic
@@ -143,6 +166,7 @@ export function session(wallet, plan, hooks = {}) {
   const quote = async () => {
     await identity(wallet,m.deployer)
     await network(provider,'sepolia')
+    await checkCircleUSDC(provider)
     const vrf = new Contract(wrapper,
       ['function estimateRequestPriceNative(uint32,uint32,uint256) view returns(uint256)'],provider)
     const price = BigInt(await provider.send('eth_gasPrice',[]))
@@ -162,6 +186,7 @@ export function session(wallet, plan, hooks = {}) {
   return {m,provider,quote,async review(artifacts,prior) {
     checkDeploymentTag(prior.tag)
     check(!m.receipts.length,'Session already in use')
+    checkUSDCProgress(prior)
     await identity(wallet,m.deployer)
     if(checkpoint) {
       check(prior.roundId===checkpoint.roundId && prior.budgetWei===checkpoint.budgetWei &&

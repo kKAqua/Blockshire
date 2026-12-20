@@ -63,10 +63,24 @@ for(const path of files(build)){
     const code=pin(read(src),p=>p.startsWith('./play/')?'../play/'+p.slice(7):
       p.startsWith('../toolbox/')?'../'+p:p)
       .replace("fetch('./data.json'", "fetch('./ops/data.json'")
-      .replace("['./deploy/','部署准备']","['./deploy/','原部署包 · 独立版本']")
+      .replace("['./deploy/','部署准备']","['./usdc-deploy/','USDC 部署准备']")
+      .replace("['./player.html','玩家入口']","['./play/','玩家试玩']")
     write(join(ops,path),code)
   }else copy(src,join(ops,path))
 }
+// New kit only. The original deploy/ entry and all its imports remain available for recovery.
+const kit=resolve(build,'../usdc-deploy')
+const kitTarget=join(target,'usdc-deploy')
+assert(catalog.abi.USDC && !catalog.abi.MockUSDC && !catalog.abi.MockUSDT)
+assert(!catalog.abi.USDC.some(e=>['mint','faucet','claimed'].includes(e.name)))
+for(const p of files(kit)){
+  const src=join(kit,p),dest=join(kitTarget,p)
+  if(!p.endsWith('.mjs')){copy(src,dest);continue}
+  const code=read(src).replace(/(['"])\.\.\/(ethers\.min\.js|[\w-]+\.mjs|data\.json)(?=['"?])/g,'$1../ops/$2')
+  write(dest,code)
+}
+assert(read(join(kitTarget,'page.mjs')).includes('../ops/data.json'))
+assert(read(join(kitTarget,'release.mjs')).includes('0x036CbD53842c5426634e7929541eC2318f3dCF7e'))
 const required=['toolbox/bridge.js','toolbox/index.html','toolbox/home.mjs','toolbox/studio/index.html',
   'toolbox/assets/index.html','toolbox/assets/operating.mjs','toolbox/assets/assets.mjs',
   'editor/index.html','editor/workspace.mjs']
@@ -96,7 +110,7 @@ for(const p of ['toolbox/studio/index.html','toolbox/assets/index.html','editor/
 for(const row of catalog.rows){
   for(const field of ['image','metadata'])if(row[field].startsWith('./'))assert(existsSync(join(target,row[field])),row[field])
 }
-for(const folder of [ops,join(target,'play')]){
+for(const folder of [ops,join(target,'play'),kitTarget]){
   for(const path of files(folder).filter(x=>x.endsWith('.mjs'))){
     const full=join(folder,path)
     for(const [, ,rel] of read(full).matchAll(imports))assert(existsSync(resolve(dirname(full),rel)),path+' → '+rel)

@@ -25,7 +25,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.met
     const result=importDeployment({...values,manifest,abi})
     const {deployer,addresses,receipts}=result.manifest
     console.log(JSON.stringify({status:result.status,offline:true,tag:releaseTag,chainId:84532,
-      preset:result.preset,deployer,Genesis:addresses.Genesis,transactions:new Set(receipts.map(r=>r.hash)).size}))
+      preset:result.preset,deployer,Genesis:addresses.Genesis,USDC:addresses.USDC,transactions:new Set(receipts.map(r=>r.hash)).size}))
   } catch (error) {
     console.error('Import failed:',error.message)
     process.exitCode=1

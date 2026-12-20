@@ -104,6 +104,8 @@ const animalLife = 6048000
 const life = solidity('AnimalLife')
 const farmRules = solidity('FarmRules')
 requireIncludes(farmRules,'DAY_TICKS='+day)
+// Preserve the weather engine's compact division by a literal. Check both uses against the calendar.
+assert.equal(solidity('WeatherRules').split('farm.epochBlock())/'+day).length,3)
 requireIncludes(farmRules,'ANIMAL_LIFETIME='+animalLife)
 requireIncludes(farmRules,'CROP_LIFETIME=864000')
 for(const owner of [life,solidity('Genesis')])requireIncludes(owner,'FarmRules.defaultLife(tokenId)')
