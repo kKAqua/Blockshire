@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { cropPrices, productPrices, disposalFee, limits } from './economy-data.mjs'
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
-const { crops, breeds } = JSON.parse(read('config/genesis.dashboard.json'))
+const { crops, breeds, thirst } = JSON.parse(read('config/genesis.dashboard.json'))
 const names = new Map(JSON.parse(read('admin/catalog.json'))
   .filter(([collection]) => collection === 'Farm').map(([, id, , , zh]) => [id, zh]))
 const report = read('../../docs/ver-004/LIFESPAN.zh-CN.md').split(/\r?\n/)
@@ -106,4 +106,14 @@ test('continuous sunny production stops before expiry and can exceed the egg buy
   const accepted = Math.min(units, Math.floor(Math.min(budget, dailyCategoryBudget) / price))
   assert.deepEqual([accepted, accepted * price, dailyCategoryBudget], [1200, 12000, 30000])
   assert.equal((100 * accepted / eggs).toFixed(2), '4.27')
+})
+
+test('the consolidated care table matches every breed, meal, water rate and production time', () => {
+  breeds.forEach((b,i) => {
+    const type=5000+i
+    row([names.get(type),type,b.amount+' × '+names.get(4000+b.food),thirst[i],
+      ...periods(b).map(t=>t?t/minute:'—')])
+  })
+  assert.equal(1036800/(3*thirst[0])/minute,72)
+  assert.equal(1036800/(3*thirst[1])/minute,28.8)
 })

@@ -3,6 +3,13 @@
 globalThis.createNoticeBoard=function(onVisible){
   const updates=[
     {
+      version:'004',date:'2026-12-21',stage:'Editor preview',title:'A clear path to the workshop',
+      notes:[
+        'The old boat has moved away. Follow the flagstones up the workshop steps and open the timber door. For tools and crafting, speak to the smith under the awning on the left.',
+        'Across the bridge, the fishmonger now displays the catch in low wooden trays under a slate roof. Trading is still closed.'
+      ]
+    },
+    {
       version:'004',date:'2026-12-21',stage:'Editor preview',title:'The fishmonger’s new shop',
       notes:[
         'Follow the lanterns across the low stone arch. The bridge now rises gently in the middle and meets both banks at the same height.',

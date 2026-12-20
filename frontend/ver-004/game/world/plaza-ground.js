@@ -461,7 +461,7 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
   c.save();c.translate(-62,12)
   paintForge(c,smithy)
   verge([[1442,457,'moss',.89],[1452,478,'flowers',.86]])
-  for(const [x,y] of [[1488,502],[1536,524],[1567,514],[1764,593],[1862,632],[1992,560],[2039,526]])tuft(x,y)
+  for(const [x,y] of [[1488,502],[1536,524],[1567,514],[1686,603],[1784,642],[1969,581],[2071,509]])tuft(x,y)
   c.restore()
   // The greengrocer and the wagon preserve their original footprint.
   c.save();c.translate(166,-86)
@@ -1013,8 +1013,7 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
       oak(x,y,k,s,x%2===0)
     for(const [x,y,k] of [[2077,368,.84],[2054,851,.84],[2443,908,.92]])
       set('bulrush',x,y,k)
-    // The bank meets old ground beneath the landing. Leave both the
-    // lantern and the boat in silhouette against a narrow strip of turf.
+    // Low plants follow the high bank. Keep the workshop approach open.
     verge([[2118,372,'moss',.86],[2078,381,'moss',.84],[2090,415,'young',.76],[2124,443,'moss',.62],
       [2044,823,'moss',.89],[2010,868,'berry',.91],[2461,864,'young',.94],
       [2087,1139,'moss',1.22],[2090,1239,'young',1.38],[2160,1420,'moss',1.29],
@@ -1024,9 +1023,26 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
   }
   streambank()
 
-  oval(2080,531,63,17,'#25263865')
-  oval(2060,543,42,9,'#25263853')
-  c.drawImage(quarter,840,0,144,100,2018,453,144,100)
+  // The stair foot and quay share an open stretch of paving. Keep the
+  // plants at the porch ends so the walk from the bridge stays visible.
+  seed=83520
+  verge([[1898,526,'moss',.88],[1902,547,'flowers',.64],[1868,581,'moss',.69],
+    [1874,603,'flowers',.63],[2082,458,'moss',.72],[2107,480,'flowers',.62]])
+  // Overlap the foot of the steps with a dirt shoulder, following their
+  // angle. No slabs should cover a stair riser or float on the hedge.
+  for(let y=506;y<622;y+=2){
+    const d=y-506
+    const l=round(Math.max(1904,1997-d*2.05)+5*sin(.21*y)+6*random())
+    const r=round(2014+6*sin(.18*y)+5*random()+d*.12)
+    const grass=y<568
+    dot(l,y,r-l,2,grass?'#a28d45':'#b68356')
+    dot(l+4,y,r-l-9,2,'#b68356')
+    if(grass&&random()<.26)tuft(r,y)
+    if(random()<.38)grain(l+5+random()*(r-l-6),y+3)
+  }
+  for(const [x,y] of [[1973,535],[1935,554],[1970,554],[1920,573],[1954,573],
+    [1936,592],[1970,592],[1922,611]])slab(x,y,28,14)
+  lane([[2016,580],[2048,556],[2082,529]],22,.66)
   // Give the shop its own bank. The trees behind the blue roof are painted
   // first so they cannot hide the counter, side window or sign.
   seed=48822
@@ -1043,18 +1059,18 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
   verge([[2489,604,'berry',1.13],[2488,640,'moss',.95],[3047,629,'moss',1.32]])
   // Contact shadows follow the real step and the front edge of the ice chests.
   for(let i=0;i<4;i++){
-    oval(2768,598,251-i*7,79-i*4,'#2520392a')
-    oval(2633,637,106-i*4,35-i*3,'#251c2c2a')
-    oval(2842,661,113-i*4,26-i*3,'#231d3429')
-    oval(2779,678,65-i*4,13-i*2,'#1d1d293d')
+    oval(2753,610,222-i*7,65-i*4,'#2520392a')
+    oval(2641,657,89-i*4,17-i*3,'#251c2c2a')
+    oval(2851,662,73-i*4,22-i*3,'#231d3429')
+    oval(2772,674,53-i*4,11-i*2,'#1d1d293d')
   }
-  c.drawImage(quarter,840,100,256,214,2510,256,512,428)
+  c.drawImage(quarter,840,100,224,174,2532,332,448,348)
   oak(2984,887,1.38,2,true)
   oak(2842,975,1.45,0)
   borderCanopy([[3010,676,1.16],[2980,764,1.35],[2950,830,1.52],[2874,911,1.33],
     [2740,966,1.68],[2579,982,1.25]])
-  verge([[2500,663,'moss',.87],[2526,682,'flowers',.69],[2660,688,'flowers',.7],
-    [2877,682,'flowers',.81],[2944,703,'berry',1.1],[2921,728,'moss',.81],
+  verge([[2500,663,'moss',.87],[2526,682,'flowers',.69],[2537,660,'moss',.84],
+    [2921,676,'flowers',.81],[2944,703,'berry',1.1],[2921,728,'moss',.81],
     [2850,838,'berry',1.05],[2783,854,'moss',1.19],[2480,857,'moss',1.1],
     [2553,847,'berry',1.13],[2618,882,'young',1.17],[2730,859,'flowers',.92],
     [2567,887,'moss',1.3],[2664,898,'moss',1.1],[2709,887,'berry',1.32],
@@ -1103,7 +1119,7 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
   footpath([[2777,706],[2770,749]],43,28,.90)
   // Lay flagstones after all shoulders, including both intersections.
   // Keep the closely spaced rows at the base of the stairs.
-  for(const [x,y] of [[2775,684],[2756,703],[2793,703],[2775,722],[2756,741],[2793,741]]){
+  for(const [x,y] of [[2775,686],[2756,703],[2793,703],[2775,722],[2756,741],[2793,741]]){
     laid.add(y*4096+x)
     slab(x,y,32,14)
   }

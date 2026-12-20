@@ -58,9 +58,9 @@ globalThis.createSquare=function({scene,BS,people,reduced}){
   return {
     arrival(spawn){
       const entry=new URLSearchParams(BS.query).get('arrival')
-      if(entry==='workshop')return [1996,542]
-      if(entry==='forge')return [1683,661]
-      if(entry==='counter')return [1868,679]
+      if(entry==='workshop')return [1936,474]
+      if(entry==='forge')return [1910,596]
+      if(entry==='counter')return [1788,688]
       if(entry==='benches')return [1045,420]
       if(entry==='trade')return [1665,976]
       if(entry==='west')return [260,606]
