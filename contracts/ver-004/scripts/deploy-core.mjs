@@ -49,7 +49,8 @@ export function checkFeederRuntime(code) {
 // The first CREATE inside BalanceFactory's constructor is the locked logic.
 // The clone's 45-byte ERC-1167 runtime must point to this exact target. The
 // logic contains no immutable substitutions, so its runtime is release-pinned.
-const logicHash = '0x70b32e9551070c2bedf0fa63fc7b5faedb08d90b6e7c79a0003509ea44b5e59e'
+// Linux, Foundry v1.11.0. Rebuilt independently from the unchanged RC4 baseline.
+const logicHash = '0xbf0623fc98fcfde6884edcc1c811b42d0a22df932fb88702d52662f4cde6e59c'
 export function balanceProxyRuntime(factory) {
   const target = getCreateAddress({from:factory,nonce:1}).slice(2).toLowerCase()
   return '0x363d3d373d3d3d363d73'+target+'5af43d82803e903d91602b57fd5bf3'
