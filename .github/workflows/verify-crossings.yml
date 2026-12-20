@@ -58,3 +58,36 @@ jobs:
         if: ${{ !cancelled() }}
       - run: cd ../.. && node scripts/check-repository.mjs
         if: ${{ !cancelled() }}
+      - name: Check the frozen design, world renderer and player build
+        if: ${{ !cancelled() }}
+        run: |
+          cd ../..
+          node frontend/ver-004/tests/design-build.mjs --check
+          node frontend/ver-004/game/world/build.mjs
+          git diff --exit-code --stat -- frontend/ver-004/game/world/runtime.js
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        if: ${{ !cancelled() }}
+        with:
+          persist-credentials: false
+          ref: 4b91b1df512afaa45120c6505907ee37efdc8362
+          path: preview
+      - name: Browser journeys through the actual practice build
+        if: ${{ !cancelled() }}
+        working-directory: .
+        run: |
+          set -eu
+          node scripts/preview-crossings.mjs preview
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/browser" playwright-core@1.56.1
+          export CHROME_PATH="$(which google-chrome)"
+          export NODE_PATH="$RUNNER_TEMP/browser/node_modules"
+          cd preview
+          python3 -u -c '
+          from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+          class Server(SimpleHTTPRequestHandler):
+              def end_headers(self):
+                  self.send_header("Access-Control-Allow-Origin","*")
+                  super().end_headers()
+          ThreadingHTTPServer(("127.0.0.1",8147),Server).serve_forever()
+          ' > "$RUNNER_TEMP/requests" 2>&1 &
+          cd ..
+          node scripts/crossings.cjs

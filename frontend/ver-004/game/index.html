@@ -17,6 +17,11 @@
 <link rel="stylesheet" href="./tools.css?v=harvest1">
 <link rel="stylesheet" href="./homestead.css?v=harvest1">
 <link rel="stylesheet" href="./admission.css?v=genesis1">
+<style>
+/* Let the interaction control stay visible while a route notice is up. */
+#toast:not([hidden]){bottom:max(calc(136px + env(safe-area-inset-bottom)),18vh);pointer-events:none}
+
+</style>
 </head><body>
 <section id="splash" aria-label="BlockShire">
 <div class="splash-air" aria-hidden="true"></div>

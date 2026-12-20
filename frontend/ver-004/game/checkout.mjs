@@ -7,7 +7,7 @@ const label={faucet:'Collect 1,000 test tokens',activateAtGrant:'Activate accoun
   claimToolAt:'Claim a free tool',buyToolAt:'Buy a tool',drawWater:'Draw water',fillTrough:'Fill trough',craftAtCost:'Craft supplies',
   recordRain:'Record rain for today’s tasks',acceptAtTerms:'Accept task',listAtFee:'Create listing',cancel:'Cancel listing',buyAt:'Buy from shop',sellAt:'Sell to shop',
   buyAnimalAtPrice:'Buy animal',stableAnimalAt:'Move into pen',collectAt:'Collect produce',removeAnimalAt:'Remove animal',
-  feedAcceleratedAt:'Give feed',feedAnimalAt:'Feed animal',scout:'Explore',feed:'Offer food',expire:'End visit',claimPet:'Welcome pet'}
+  feedAcceleratedAt:'Give feed',feedAnimalAt:'Feed animal',repair:'Repair the route',scout:'Explore',feed:'Offer food',expire:'End visit',claimPet:'Welcome pet'}
 export function describe({target,method,args}){
   if(method==='approve'){
     if(target==='Seed')return 'Approve exactly '+units(args[1])+' SEED'

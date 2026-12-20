@@ -1,6 +1,5 @@
 // The read-only renderer has an opaque origin, no RPC access and no transaction API.
 // Only these interaction intents can open a panel in the wallet-owning shell.
-import {trailLink} from '../scout.mjs'
 const channel='blockshire:world:3'
 const simple=new Set(['well','market','camp','bag','tasks','profile','help'])
 const choices={npc:['npcId',1,3],plot:['plot',0,8],pen:['pen',0,2]}
@@ -69,7 +68,7 @@ export function mountWorld(container,initial,interact) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=003rc5-2',import.meta.url).href
+    frame.src=new URL('scene.html?v=crossings4',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return
@@ -101,10 +100,6 @@ export function mountWorld(container,initial,interact) {
     if(m.type==='link'){
       const link=scene.links?.find(l=>l.id===m.id&&!l.disabled)
       if(!link)return
-      if(data.scoutTrails&&scene.kind==='farm'&&trailLink(link.id,data.region)){
-        interact('camp',{trail:true})
-        return
-      }
       if(link.write)flags[link.write]=link.value==='toggle'?!flags[link.write]:link.value!=='false'
       if(link.to&&link.to!=='$stay')travel(link.to,link.key)
     }else if(m.type==='action'){
