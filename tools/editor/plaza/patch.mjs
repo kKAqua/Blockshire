@@ -29,6 +29,13 @@ export function extendPlaza(source){
     })
     return samples.map(p=>JSON.stringify(p)).join(',')
   }
+  // [x, foot line, half width] along the east forest track. The painter
+  // uses these same bends, then continues under leaves beyond the walk limit.
+  const woodpath=[[2960,717,25],[2986,731,26],[3016,756,24],[3050,775,24],
+    [3088,782,23],[3125,785,22],[3150,803,23],[3192,836,24],
+    [3232,855,22],[3266,857,23],[3300,846,21]]
+  const bank=side=>woodpath.map(([x,y,r])=>[x,y+side*r])
+  const track=bank(-1).concat(bank(1).reverse())
   // The market stands on its own footprint between the fountain and the river.
   const [tradeX,tradeY]=[610,301]
   const counter=[[900,463],[900,413],[943,397],[966,417],[985,423],
@@ -52,7 +59,8 @@ export function extendPlaza(source){
     // Curve around the ice trays and rope coils, then up to the door.
     [2501,696],[2550,691],[2610,688],[2688,690],[2750,696],
     [2790,661],[2840,666],[2876,675],[2912,664],[2944,665],[2960,684],
-    [2954,714],[2919,747],[2880,767],[2851,796],[2784,815],[2698,830],
+    ${track.map(p=>JSON.stringify(p)).join(',')},
+    [2919,747],[2880,767],[2851,796],[2784,815],[2698,830],
     [2616,823],[2550,802],[2505,789],
     ${deckEdge(1)},
     // The footpath bends between the counter and the edge of the river.
@@ -103,10 +111,10 @@ export function extendPlaza(source){
     }
     return [...path,[...b],...tail]
   }
-  return {can,nearest,route}`)
+  return {can,nearest,route,woodpath:${JSON.stringify(woodpath)}}`)
   // Editor placements and network poses stay in street coordinates. Center
   // the camera on the body, measuring from the anchor at the character's feet.
-  patch('const W=1672,H=941,','const W=3020,H=1325,west=-864,north=-640,east=3808,south=2080,')
+  patch('const W=1672,H=941,','const W=3420,H=1325,west=-864,north=-640,east=4160,south=2080,')
   patch('c.drawImage(bg,0,0,W,H)',`if(view.overview){
       // Portrait and ultrawide previews may extend past the painted forest.
       c.fillStyle='#0b1a31'
@@ -155,10 +163,10 @@ function hit(x,y,hosts){`)
     load(new URL('vendors.png',location.href).href,true),
     load(new URL('quarter.png?v=harbor7',location.href).href,true)
   ])`)
-  patch('  // Never mutate the shared NPC catalogue.',`  const original=plazaGround(board,woodland,smithy,quarter)
+  patch('  // Never mutate the shared NPC catalogue.',`  const original=plazaGround(board,woodland,smithy,quarter,streets.woodpath)
   const square=createSquare({scene,BS,people,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches})
   // Never mutate the shared NPC catalogue.`)
-  patch('if(request===id)bg=image','if(request===id)bg=path?plazaGround(image,woodland,smithy,quarter):original')
+  patch('if(request===id)bg=image','if(request===id)bg=path?plazaGround(image,woodland,smithy,quarter,streets.woodpath):original')
   patch('if(!p.ambient)spots[id]=p.moved',`const shift=offsets[id]||[0,0]
       p.x+=shift[0];p.y+=shift[1]
       if(!p.ambient)spots[id]=p.moved`)
@@ -177,11 +185,11 @@ function hit(x,y,hosts){`)
         view.overview=reduced?0:max(0,view.overview-dt/.44)
       }
       const t=view.overview,wide=t*t*(3-2*t)
-      const fit=min(innerWidth/1900,innerHeight/1190)
+      const fit=min(innerWidth/2200,innerHeight/1190)
       view.z=fit*wide+view.followZ*(1-wide)
       view.w=innerWidth/view.z;view.h=innerHeight/view.z
       // Center the forest in any extra space on tall or ultrawide screens.
-      const cx=clamp(east-view.w/2,(west+east)/2,2220)
+      const cx=clamp(east-view.w/2,(west+east)/2,2340)
       const cy=clamp(north+view.h/2,457,(north+south)/2)
       view.x=cx*wide+player.x*(1-wide)-view.w/2
       view.y=cy*wide+(player.y-36*heroScale)*(1-wide)-view.h/2
@@ -199,7 +207,7 @@ function hit(x,y,hosts){`)
   patch('if(player.y>876&&player.x>=548&&player.x<=900)', 'if(player.y>1390&&player.x>=1000&&player.x<=1208)')
   patch('stop();player.face=spots[id][2];open(id)', "stop();if(id==='wish'||id==='discard')return square.inspect(id);player.face=spots[id][2];open(id)")
   patch('player.x>=839&&player.x<=1029','player.x>=1339&&player.x<=1529')
-  patch('if(showHero)BS.follow(c,player,t,2*heroScale)\n    if(showHero)cast(state.hero,player.x,player.y,player.face,80*heroScale,player.walk,player.stride,true)',`square.draw(c,t,player,heroScale,view,cast,showHero,hover,state.night,bg.fringe,bg.bridgeFront)`)
+  patch('if(showHero)BS.follow(c,player,t,2*heroScale)\n    if(showHero)cast(state.hero,player.x,player.y,player.face,80*heroScale,player.walk,player.stride,true)',`square.draw(c,t,player,heroScale,view,cast,showHero,hover,state.night,bg.fringe,bg.bridgeFront,bg.trail)`)
   patch('c.save();c.beginPath();c.moveTo(804,199)', 'c.save();c.translate(500,0);c.beginPath();c.moveTo(804,199)')
   patch('c.clip();restore(803,199,164,69)', 'c.clip();c.translate(-500,0);restore(1303,199,164,69)')
   patch('if(!ui.hidden){\n      const active=pending', 'square.afterLight(c,view,t,state.night)\n    if(!ui.hidden){\n      const active=pending')
@@ -223,6 +231,7 @@ function hit(x,y,hosts){`)
   }
   lanterns.push([810,238,88],[1280,238,88],[1568,426,144],[1690,357,58],[2042,430,62],[1842,499,56])
   insects.push([826,326],[1240,304],[1830,949],[1037,1162],[1310,1221],[1028,252],[235,584],[497,586])
+  insects.push([3035,725],[3088,795],[3124,749],[3188,800],[3224,843],[3289,800])
   // Bridge lanterns, shop lamp and loft window are painted in the atlas. Only add their pools of light.
   const bridgeLights=[[2072,639,69],[2448,639,69],
     [2978,543,86],[2920,386,68]]
@@ -233,12 +242,12 @@ function hit(x,y,hosts){`)
     }
     lanterns.forEach(([x,y,r],i)=>{`)
   // Cover the full painting, including the four margins beyond the streets.
-  patch('nightMap = layer(836,471); tint = layer(836,471);','nightMap = layer(2336,1360); tint = layer(2336,1360);')
+  patch('nightMap = layer(836,471); tint = layer(836,471);','nightMap = layer(2512,1360); tint = layer(2512,1360);')
   patch('c.scale(.5,.5);\n      const g=c.createLinearGradient(0,0,0,942);',
     'c.scale(.5,.5);c.translate(864,640);\n      const g=c.createLinearGradient(0,-640,0,2080);')
-  patch('c.fillRect(0,0,1672,942)','c.fillRect(-864,-640,4672,2720)')
-  patch('nightMap,0,0,1672,941','nightMap,-864,-640,4672,2720')
-  patch('tint,0,0,1672,941','tint,-864,-640,4672,2720')
+  patch('c.fillRect(0,0,1672,942)','c.fillRect(-864,-640,5024,2720)')
+  patch('nightMap,0,0,1672,941','nightMap,-864,-640,5024,2720')
+  patch('tint,0,0,1672,941','tint,-864,-640,5024,2720')
   patch('soft(m,775,649,542','soft(m,1156,680,630')
   patch('soft(m,1527,358,590','soft(m,2280,590,675')
   patch('for (const [x,y,w,h] of [[207','for (let [x,y,w,h] of [[207')

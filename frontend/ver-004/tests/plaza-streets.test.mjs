@@ -107,6 +107,16 @@ test('the fish trays and door share a paved approach but keep separate footprint
   assert.ok(Math.abs(x-2930)<8&&y>=664&&y<673&&can(x,y))
 })
 
+test('the short forest walk curves beyond the fishery and stops before the future exit',()=>{
+  const end=[3300,846]
+  for(const p of [[2260,704],[2670,699],[2930,672],[2990,738],[3050,775],[3150,803],[3288,850]]){
+    walk(p,end);walk(end,p)
+  }
+  for(const p of [[2980,677],[3070,740],[3070,817],[3160,767],[3266,903],[3301,846]])assert.ok(!can(...p))
+  assert.deepEqual([...nearest(3430,846)],end)
+  assert.ok(walk([2990,738],end).length>1)
+})
+
 test('touch paths follow the crest symmetrically, including taps from the deck itself',()=>{
   for(const offset of [-37,0,37]){
     const west=[2050,728+offset],east=[2470,728+offset]
@@ -272,13 +282,14 @@ test('all Editor arrivals are on the street before nearest-point correction',()=
   const square=runInNewContext(plaza+'\ncreateSquare({BS})',{
     BS,URLSearchParams,addEventListener(){},document:{body:{}},makeWishingPool(){},makePlazaBin(){return {}}
   })
-  for(const spot of ['workshop','forge','counter','benches','trade','west','news','stalls','camp','north','east','bridge','riverfront','fishery','south']){
+  for(const spot of ['workshop','forge','counter','benches','trade','west','news','stalls','camp','north','east','bridge','riverfront','fishery','woodpath','south']){
     BS.query='?arrival='+spot
     const [x,y]=square.arrival()
     assert.ok(can(x,y),spot+' off street at '+[x,y])
     if(spot==='east')assert.deepEqual([x,y],[2040,615])
     if(spot==='bridge')assert.deepEqual([x,y],[2260,704])
     if(spot==='riverfront')assert.deepEqual([x,y],[2110,716])
+    if(spot==='woodpath')assert.deepEqual([x,y],[2990,738])
     if(spot==='fishery')assert.deepEqual([x,y],[2700,755])
     if(spot==='trade')assert.deepEqual([x,y],[1665,976])
     if(spot==='camp')assert.deepEqual([x,y],[1592,1292])
@@ -302,7 +313,7 @@ test('plaza daylight uses the new river and warms the relocated doors, windows a
     paintSky(){},plazaRipples(_ctx,t,dark){water.push([t,dark])}
   })
   for(const dark of [0,.5,1])draw(context(),3,{dark,lamps:dark,fireflies:dark},false)
-  assert.deepEqual(maps.slice(-2),[[2336,1360],[2336,1360]])
+  assert.deepEqual(maps.slice(-2),[[2512,1360],[2512,1360]])
   assert.deepEqual(water,[[3,0],[3,.5],[3,1]])
   for(const [x,y] of [[169,253],[341,473],[1522,750],[363,1010],[1616,1222],[1568,426],[1842,499],[2042,430],[2072,639],[2448,639],[2978,543],[2920,386]]){
     assert.ok(glow.some(([u,v])=>u===x&&v===y),'missing light at '+[x,y])

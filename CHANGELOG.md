@@ -125,4 +125,8 @@
 - **[两岸全景](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=riverfront&lightTick=200&v=harbor7)**　从石桥看两岸，工坊、石拱桥和鱼铺同框。移动后镜头恢复跟随角色。修复工坊烟囱与树冠的遮挡，补齐屋面和炉塔旁的瓦片。
 - **[鱼铺门前](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=fishery&lightTick=200&v=harbor7)**　鱼铺换成错层瓦顶和木阁楼。沿桥头石板路可走到条纹棚下的鱼箱和右侧门阶。阁楼圆窗与壁灯在入夜后亮起。暂未开放室内或交易。
 
+### 2026-12-21 · 鱼铺林径
+
+- **[鱼铺门前](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=woodpath&lightTick=200&v=copse8)**　清理门阶和墙角重叠的灌木，石板路向右下方接入林间土径。沿路的树叶会随人物靠近淡开，入夜后有萤火虫。尽头预留后续场景入口，暂不跳转。
+
 [农牧与商店规则](docs/ver-004/README.md) · [宠物与秘境](docs/ver-004/BALANCE.zh-CN.md) · [广场试玩](frontend/ver-004/README.md) · [许愿池合约](contracts/ver-004/README.md) · [工具箱](tools/README.md)

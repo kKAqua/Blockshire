@@ -99,6 +99,7 @@ var drawPlazaAir = (function () {
   }
   lanterns.push([810,238,88],[1280,238,88],[1568,426,144],[1690,357,58],[2042,430,62],[1842,499,56])
   insects.push([826,326],[1240,304],[1830,949],[1037,1162],[1310,1221],[1028,252],[235,584],[497,586])
+  insects.push([3035,725],[3088,795],[3124,749],[3188,800],[3224,843],[3289,800])
   // Bridge lanterns, shop lamp and loft window are painted in the atlas. Only add their pools of light.
   const bridgeLights=[[2072,639,69],[2448,639,69],
     [2978,543,86],[2920,386,68]]
@@ -129,14 +130,14 @@ var drawPlazaAir = (function () {
   }
   // Bake the cool canopy, lantern pools and moonlit openings once at half size.
   function dusk() {
-    nightMap = layer(2336,1360); tint = layer(2336,1360);
+    nightMap = layer(2512,1360); tint = layer(2512,1360);
     const m = nightMap.getContext('2d'), b = tint.getContext('2d');
     for (const c of [m,b]) {
       c.scale(.5,.5);c.translate(864,640);
       const g=c.createLinearGradient(0,-640,0,2080);
       const a=c===m ? ['#566bb3','#5f79ce','#525fa4'] : ['#172453','#10234a','#161c3a'];
       a.forEach((v,i)=>g.addColorStop(i/2,v));
-      c.fillStyle=g; c.fillRect(-864,-640,4672,2720);
+      c.fillStyle=g; c.fillRect(-864,-640,5024,2720);
     }
     soft(m,1156,680,630,[[0,'#9ebdf288'],[1,'#a8d6ff00']]);
     soft(m,2280,590,675,[[0,'#a5c6ff54'],[1,'#a3c4ff00']]);
@@ -235,14 +236,14 @@ var drawPlazaAir = (function () {
     if(night) {
       ctx.globalAlpha=night;
       ctx.globalCompositeOperation='multiply';
-      ctx.drawImage(nightMap,-864,-640,4672,2720);
+      ctx.drawImage(nightMap,-864,-640,5024,2720);
       ctx.globalCompositeOperation='screen';
       ctx.globalAlpha=.48*night;
-      ctx.drawImage(tint,-864,-640,4672,2720);
+      ctx.drawImage(tint,-864,-640,5024,2720);
     }
     ctx.globalCompositeOperation='source-over';
     ctx.globalAlpha=1;
-    paintSky(ctx,sky,-864,-640,4672,2720);
+    paintSky(ctx,sky,-864,-640,5024,2720);
     plazaRipples(ctx,t,night);
     smoke(ctx,t,night);
     smoke(ctx,t+.42,night,1736,9,56);
@@ -280,7 +281,8 @@ const streets=(()=>{
     // Curve around the ice trays and rope coils, then up to the door.
     [2501,696],[2550,691],[2610,688],[2688,690],[2750,696],
     [2790,661],[2840,666],[2876,675],[2912,664],[2944,665],[2960,684],
-    [2954,714],[2919,747],[2880,767],[2851,796],[2784,815],[2698,830],
+    [2960,692],[2986,705],[3016,732],[3050,751],[3088,759],[3125,763],[3150,780],[3192,812],[3232,833],[3266,834],[3300,825],[3300,867],[3266,880],[3232,877],[3192,860],[3150,826],[3125,807],[3088,805],[3050,799],[3016,780],[2986,757],[2960,742],
+    [2919,747],[2880,767],[2851,796],[2784,815],[2698,830],
     [2616,823],[2550,802],[2505,789],
     [2470,766],[2440,759.633],[2410,754.245],[2380,749.837],[2350,746.408],[2320,743.959],[2290,742.49],[2260,742],[2230,742.49],[2200,743.959],[2170,746.408],[2140,749.837],[2110,754.245],[2080,759.633],[2050,766],
     // The footpath bends between the counter and the edge of the river.
@@ -432,7 +434,7 @@ const streets=(()=>{
     }
     return [...path,[...b],...tail]
   }
-  return {can,nearest,route}
+  return {can,nearest,route,woodpath:[[2960,717,25],[2986,731,26],[3016,756,24],[3050,775,24],[3088,782,23],[3125,785,22],[3150,803,23],[3192,836,24],[3232,855,22],[3266,857,23],[3300,846,21]]}
 })();
 
 const factories={"interior.mjs":()=>{
@@ -4728,7 +4730,7 @@ const {asset}=use("paths.mjs")
 // All positions here are in background pixels at the soles of each sprite.
 const {npc,residentVisible}=use("npc.mjs")
 
-const W=3020,H=1325,west=-864,north=-640,east=3808,south=2080,{min,max,round,hypot,sin,cos,abs}=Math
+const W=3420,H=1325,west=-864,north=-640,east=4160,south=2080,{min,max,round,hypot,sin,cos,abs}=Math
 const clamp=(x,l,h)=>max(l,min(x,h))
 const residents=Object.entries(npc)
 const points={news:[466,656,'back'],
@@ -4791,7 +4793,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
     load(new URL('vendors.png',location.href).href,true),
     load(new URL('quarter.png?v=harbor7',location.href).href,true)
   ])
-  const original=plazaGround(board,woodland,smithy,quarter)
+  const original=plazaGround(board,woodland,smithy,quarter,streets.woodpath)
   const square=createSquare({scene,BS,people,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches})
   // Never mutate the shared NPC catalogue. Server actions and menu portraits
   // use the same identity even when an editor moves the corresponding host.
@@ -4806,7 +4808,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
     background=path
     try{
       const image=path?await load(path,true):original
-      if(request===id)bg=path?plazaGround(image,woodland,smithy,quarter):original
+      if(request===id)bg=path?plazaGround(image,woodland,smithy,quarter,streets.woodpath):original
     }catch(e){
       if(request===id){bg=original;background=null;console.warn('Could not load the market backdrop.',e)}
     }
@@ -4884,11 +4886,11 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
         view.overview=reduced?0:max(0,view.overview-dt/.44)
       }
       const t=view.overview,wide=t*t*(3-2*t)
-      const fit=min(innerWidth/1900,innerHeight/1190)
+      const fit=min(innerWidth/2200,innerHeight/1190)
       view.z=fit*wide+view.followZ*(1-wide)
       view.w=innerWidth/view.z;view.h=innerHeight/view.z
       // Center the forest in any extra space on tall or ultrawide screens.
-      const cx=clamp(east-view.w/2,(west+east)/2,2220)
+      const cx=clamp(east-view.w/2,(west+east)/2,2340)
       const cy=clamp(north+view.h/2,457,(north+south)/2)
       view.x=cx*wide+player.x*(1-wide)-view.w/2
       view.y=cy*wide+(player.y-36*heroScale)*(1-wide)-view.h/2
@@ -5057,7 +5059,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
     if(state.pet>=0&&pet.y<player.y)buddy()
     studio?.world({x:view.x,y:view.y,w:view.w,h:view.h,actor:{x:player.x,y:player.y,face:player.face},baseScale:2,props},c)
     const showHero=studio?.visible?.('hero')!==false
-    square.draw(c,t,player,heroScale,view,cast,showHero,hover,state.night,bg.fringe,bg.bridgeFront)
+    square.draw(c,t,player,heroScale,view,cast,showHero,hover,state.night,bg.fringe,bg.bridgeFront,bg.trail)
     if(state.pet>=0&&pet.y>=player.y)buddy()
     if(player.y<345||(state.pet>=0&&pet.y<345)){
       c.save();c.translate(500,0);c.beginPath();c.moveTo(804,199);c.lineTo(870,230);c.lineTo(906,230);c.lineTo(960,205);c.lineTo(966,252)
@@ -5066,7 +5068,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
     }
     const sky=sunlight()
     if(bg===original)drawPlazaAir(c,t,sky,reduced)
-    else paintSky(c,sky,-864,-640,4672,2720,'#11184880')
+    else paintSky(c,sky,-864,-640,5024,2720,'#11184880')
     square.afterLight(c,view,t,sky.lamps)
     if(!ui.hidden){
       const active=pending||hover||near

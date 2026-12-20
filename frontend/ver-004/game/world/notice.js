@@ -3,6 +3,13 @@
 globalThis.createNoticeBoard=function(onVisible){
   const updates=[
     {
+      version:'004',date:'2026-12-21',stage:'Editor preview',title:'Past the fishmonger',
+      notes:[
+        'Follow the flagstones past the fishmonger’s steps. A short dirt path winds southeast under the trees.',
+        'Watch for fireflies at dusk. The path ends in the woods for now.'
+      ]
+    },
+    {
       version:'004',date:'2026-12-21',stage:'Editor preview',title:'The fishmonger’s loft',
       notes:[
         'Cross the stone bridge from the workshop. The catch is on display under the striped canopy, next to the drying nets.',
