@@ -150,7 +150,8 @@ async function setup(t, rehearsal = false, accounts = 10) {
   const { port } = server.address()
   server.close()
   await once(server,'close')
-  const node = spawn('anvil', ['--silent','--accounts',String(accounts),'--hardfork','cancun','--transaction-block-keeper','64','--prune-history','64','--host','127.0.0.1','--port', String(port), '--chain-id',rehearsal ? '84532' : '31337'])
+  const node = spawn('anvil', ['--silent','--accounts',String(accounts),'--hardfork','cancun','--host','127.0.0.1','--port', String(port), '--chain-id',rehearsal ? '84532' : '31337'])
+  node.stderr.pipe(process.stderr)
   let failed
   node.on('error', err => { failed = err })
   const url = 'http://127.0.0.1:' + port
@@ -1201,12 +1202,14 @@ test('Ver. 004 RC3 checks inventory burning, live balance, revision guards, pen 
       'function setQuestTerms(uint256,uint16,uint16,uint64)','function questRevision() view returns(uint64)','function setQuestScale(uint16,uint64)']),
     RoundPolicy:abi(['function initialSpeed() view returns(uint8)','function speedRevision() view returns(uint64)',
       'function setSpeed(uint8,uint64)']),
-    Genesis:abi(['function activateAtGrant(address,uint256,uint256,uint256)']),
+    Genesis:abi(['function activateAtGrant(address,uint256,uint256,uint256)',
+      'function drawGenesisBundle(uint8)','function bundled(uint256) view returns(bool)']),
     Workshop:abi(['function wellPeriod(address) view returns(uint32)','function penCare(address,uint8) view returns(uint32,uint32,uint32,uint16)',
       'function unlockChecked(bool,uint8,uint256,uint256)','function spendSickle(address)','function craftAtCost(uint256,uint256,uint256)',
       'function penRules(address,uint8) view returns(uint32,uint16,uint8,uint8,uint8,uint8)']),
     Wildlife:abi([quote,clear,'function buyAnimalAtPrice(uint8,uint256)']),
-    Homestead:abi(['function balanceRules() view returns(address)','function buyAtPrice(uint256,uint256,uint256)']),
+    Homestead:abi(['function balanceRules() view returns(address)','function buyAtPrice(uint256,uint256,uint256)',
+      'function equipStarter(address,uint8,uint256)']),
     Habitat:abi(['function petRevision() view returns(uint64)',
       'function petRule(uint8) view returns((uint8,uint8,uint8,uint8),uint16,uint16,uint256)',
       'function setPetRule(uint8,(uint8,uint8,uint8,uint8),uint16,uint16,uint256,uint64)',
