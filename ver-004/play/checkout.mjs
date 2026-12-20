@@ -1,6 +1,6 @@
-import {presentOffer} from './admission.mjs?v=9d4d2694e3ec3ed3'
-import {node,button,units} from './panels.mjs?v=9d4d2694e3ec3ed3'
-import {tokenAmount, enabledPrice} from '../ops/onboarding.mjs?v=9d4d2694e3ec3ed3'
+import {presentOffer} from './admission.mjs?v=61d66a40fb41c068'
+import {node,button,units} from './panels.mjs?v=61d66a40fb41c068'
+import {tokenAmount, enabledPrice} from '../ops/onboarding.mjs?v=61d66a40fb41c068'
 import {paymentPlan} from './session.mjs?v=buyback1'
 const label={requestDraw:'Draw a pack',requestAdminDraw:'Draw again from shared supply',claim:'Collect your card',
   deliver:'Complete delivery',equip:'Equip',buy:'Buy',plant:'Plant',fertilize:'Fertilize',water:'Water',harvest:'Harvest',

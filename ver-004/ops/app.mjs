@@ -1,17 +1,17 @@
-import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=0044bd42d5be'
-import { searchable, search, renderRows } from './directory.mjs?v=0044bd42d5be'
+import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=3541f1ee98cd'
+import { searchable, search, renderRows } from './directory.mjs?v=3541f1ee98cd'
 import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus,
-  operatingVersion, operatingSnapshot, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=0044bd42d5be'
-import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=0044bd42d5be'
-import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText } from './world.mjs?v=0044bd42d5be'
-import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=0044bd42d5be'
-import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=0044bd42d5be'
+  operatingVersion, operatingSnapshot, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=3541f1ee98cd'
+import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=3541f1ee98cd'
+import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText } from './world.mjs?v=3541f1ee98cd'
+import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=3541f1ee98cd'
+import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=3541f1ee98cd'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from './ethers.min.js'
-import { imageChange, imageIds } from './image-uri.mjs?v=0044bd42d5be'
-import { icon } from './icons.mjs?v=0044bd42d5be'
-import { openRound } from './chain.mjs?v=0044bd42d5be'
-import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs?v=0044bd42d5be'
-import { genesisInput, releaseTag } from './deploy-core.mjs?v=0044bd42d5be'
+import { imageChange, imageIds } from './image-uri.mjs?v=3541f1ee98cd'
+import { icon } from './icons.mjs?v=3541f1ee98cd'
+import { openRound } from './chain.mjs?v=3541f1ee98cd'
+import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs?v=3541f1ee98cd'
+import { genesisInput, releaseTag } from './deploy-core.mjs?v=3541f1ee98cd'
 import {
   key as designHash,
   groups,
@@ -56,7 +56,7 @@ import {
   burnPlan,
   metadata,
   pathOf,
-} from './model.mjs?v=0044bd42d5be'
+} from './model.mjs?v=3541f1ee98cd'
 
 const $ = (q) => document.querySelector(q),
   $$ = (q) => Array.from(document.querySelectorAll(q))
@@ -1072,7 +1072,7 @@ async function petDetails(r,token) {
   if(!ids.includes(id))return
   const {Wildlife,Habitat}=session.contracts
   const [owner,pet,profile,{individual}]=await Promise.all([Wildlife.ownerOf(id,at),Wildlife.pets(id,at),
-    Habitat.individual(id,at),import('../play/pet-profile.mjs?v=0044bd42d5be')])
+    Habitat.individual(id,at),import('../play/pet-profile.mjs?v=3541f1ee98cd')])
   const team=await Habitat.equipped(owner,at)
   if(live!==session||s!==snapshot||page!=='nfts')return
   const x=individual(profile.appearance,profile.talentValue)
@@ -1256,7 +1256,7 @@ async function confirm() {
     let synced=''
     if(['setPetTuning','setPalette','setEquipLimit'].includes(action.method)||(action.method==='editDesignChecked'&&Number(action.args[0])===3)){
       try{
-        const {resizeParty}=await import('../../toolbox/pet-rules.mjs?v=0044bd42d5be')
+        const {resizeParty}=await import('../../toolbox/pet-rules.mjs?v=3541f1ee98cd')
         syncPetPreview()
         resizeParty(s.world.equipLimit[0])
         synced=' · 已同步本浏览器预览'
@@ -3208,7 +3208,7 @@ document.addEventListener('click', (e) => {
       case 'petLab':
         return window.open('../toolbox/admin/pet-rules.html?asset='+encodeURIComponent('Wildlife/1/'+v),'_blank','noopener')
       case 'sendLimit': {
-        const {resizeParty,equipLimit}=await import('../../toolbox/pet-rules.mjs?v=0044bd42d5be')
+        const {resizeParty,equipLimit}=await import('../../toolbox/pet-rules.mjs?v=3541f1ee98cd')
         const n=s.world.equipLimit[0]
         return editor('同步到工具箱 · 队伍与个体规则',notice('同步装配、跟随、加成上限和新个体分布。仅影响当前浏览器的预览，不重抽练习收藏。')+
           dl([['当前',equipLimit()+' 只'],['同步后',n+' 只']]),()=>{
@@ -3469,7 +3469,7 @@ function assetInUrl(){
 }
 async function sendTrial(id){
   const selected=s, ticket=nonce
-  const rules=await import('../../toolbox/pet-rules.mjs?v=0044bd42d5be')
+  const rules=await import('../../toolbox/pet-rules.mjs?v=3541f1ee98cd')
   if(selected!==s||ticket!==nonce)return
   const rule=rules.validateRule({...s.spawnRules[id],...s.petRules[id]})
   const record=rules.draft(), rate=s.world.encounterRate[0], cooldown=s.world.scoutCooldown[0]

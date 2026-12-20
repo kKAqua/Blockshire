@@ -3,6 +3,13 @@
 globalThis.createNoticeBoard=function(onVisible){
   const updates=[
     {
+      version:'004',date:'2026-12-21',stage:'Editor preview',title:'A new world map',
+      notes:[
+        'Follow the road from the farm up to the windmill, or head south to the square. The fishmonger is across the stone bridge.',
+        'Hover over a landmark to see its name. On touch screens, tap to preview it, then tap again to visit.'
+      ]
+    },
+    {
       version:'004',date:'2026-12-21',stage:'Editor preview',title:'Past the fishmonger',
       notes:[
         'Follow the flagstones past the fishmonger’s steps. A short dirt path winds southeast under the trees.',

@@ -14,8 +14,10 @@ other.searchParams.delete('plaza')
 other.searchParams.delete('lightTick')
 other.searchParams.delete('workshop')
 other.searchParams.delete('spot')
+other.searchParams.delete('map')
 const spot=url.searchParams.get('spot')
-const plazaPreview=url.searchParams.get('workshop')==='1'?'&workshop=1':
+const plazaPreview=url.searchParams.get('map')==='1'?'&plaza=1&map=1':
+  url.searchParams.get('workshop')==='1'?'&workshop=1':
   url.searchParams.get('plaza')==='1'?'&plaza=1'+(['forge','stalls','trade','benches','news','west','camp','south','north','east','bridge','fishery','riverfront','woodpath'].includes(spot)?'&spot='+spot:''):''
 other.searchParams.set('view', 'play')
 other.searchParams.set('version', candidate ? '003' : '004')
@@ -173,7 +175,7 @@ async function mount(name, view) {
       frame.src = './encounters/?'+params
     } else {
       frame.src = name === 'play'
-        ? (candidate ? '../ver-004/play/editor.html?v=0044bd42d5be'+lighting+plazaPreview+(preview?'&trail='+route:'')+(url.searchParams.get('draw')==='1'?'&draw=1':'') : '../ver-003/play/editor.html')
+        ? (candidate ? '../ver-004/play/editor.html?v=3541f1ee98cd'+lighting+plazaPreview+(preview?'&trail='+route:'')+(url.searchParams.get('draw')==='1'?'&draw=1':'') : '../ver-003/play/editor.html')
         : (candidate ? '../toolbox/publish/?version=004' : '../toolbox/publish/')
     }
     await new Promise((resolve, reject) => {
