@@ -1,13 +1,13 @@
-import { searchable, search, renderRows } from './directory.mjs?v=tv1'
+import { searchable, search, renderRows } from './directory.mjs?v=wish1'
 import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus } from './workspace.mjs?v=tv1'
 import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=pet5'
-import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText } from './world.mjs?v=tv1'
+import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText } from './world.mjs?v=wish1'
 import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=tv1'
 import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=tv1'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from 'ethers'
 import { imageChange, imageIds } from './image-uri.mjs'
 import { icon } from './icons.mjs'
-import { openRound } from './chain.mjs?v=tv1'
+import { openRound } from './chain.mjs?v=wish1'
 import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from '../scripts/talents.mjs?v=tv1'
 import { genesisInput, releaseTag } from '../scripts/deploy-core.mjs?v=tv1'
 import {
@@ -52,7 +52,7 @@ import {
   burnPlan,
   metadata,
   pathOf,
-} from './model.mjs?v=tv1'
+} from './model.mjs?v=wish1'
 
 const $ = (q) => document.querySelector(q),
   $$ = (q) => Array.from(document.querySelectorAll(q))
@@ -855,7 +855,7 @@ function escQuery() {
 function catalogPage() {
   const notes = {
     talents: '宠物可组合 15 项天赋，其他款式可组合 13 项。按种族或指定世代的款式设置，已铸造资产同步生效。',
-    store: '农作物和畜产品回购后自动入库并上架。其他类别沿用原有规则。',
+    store: '农作物和畜产品回购后自动入库并上架。'+(s.world.wishLimits?'补充许愿池时，选择对应款式的「库存」。已入库的 NFT 无需上架即可参与后续许愿。':''),
   }
   const actions =
     page === 'talents'
@@ -1071,7 +1071,12 @@ async function review(next, restore) {
   if (pending) return
   pending = true
   try {
-    new Interface(data.abi[next.target]).encodeFunctionData(next.method, next.args)
+    // The public practice catalog predates the quota setter. Validate the same
+    // widths in sandbox previews, without adding a method to a wallet's ABI.
+    const abi = new Interface(data.abi[next.target])
+    const preview = !live && next.target === 'RoundPolicy' && next.method === 'setWishLimits' &&
+      !abi.hasFunction(next.method) ? new Interface(['function setWishLimits(uint32,uint32,uint64)']) : abi
+    preview.encodeFunctionData(next.method, next.args)
     if (live) dialog.querySelector('.err').textContent = '正在核对权限并模拟交易…'
     const tx = live ? await live.prepare(next) : null
     if (active !== live || ticket !== nonce || !dialog.open) return
@@ -1294,7 +1299,8 @@ function edition(register = false, c = managed.find((x) => collections(x) === (p
     editor(
       '新增款式',
       html +
-        '<p class="sub">登记后默认关闭公开铸造。可在对应款式内追加天赋并配置铸造条件。</p>',
+        '<p class="sub">登记后默认关闭公开铸造。可在对应款式内追加天赋并配置铸造条件。'+
+        (s.world.wishLimits?'新款默认售价为 1,000 SEED，回购关闭。投放前请核对官方定价。':'')+'</p>',
       () => {
         const id = amount(value('id')),
           variant = F('variant') ? +value('variant') : 0,
@@ -1684,6 +1690,7 @@ async function price(r) {
     '官方定价 · ' + full(r),
     notice(
       '价格适用于同代同款所有副本。回购需同时具备单款额度、分类预算和资金池余额。' +
+      (s.world.wishLimits?'官方售价用于金库估值和许愿权重。种子和动物的初始售价取自创世购入价，后续独立调整。':'') +
       '仅农作物和畜产品回购后自动入库并按官方售价上架，其他类别沿用原有规则。' +
       (r.c >= 11 && r.c <= 15 ? '此售价也用于加工铺购买新工具，无需上架库存。' : ''),
     ) +
@@ -1789,9 +1796,12 @@ async function stock(r) {
       (isProduce(r)
         ? notice('官方回购的农作物和畜产品自动入库并上架。仅增加本次回购的在售数量，原来下架的库存保持下架。手动铸入的库存仍需单独上架。')
         : '') +
+      (s.world.wishLimits ? notice('许愿池启用后，上架和未上架的金库库存都可抽取。可直接转入已有 NFT，或在发行额度内铸入库存。许愿时不会增发。') : '') +
       (items ? table(['Token ID', '库存', '在售', '操作'], items) : notice('官方库存暂无此款。')) +
       '<hr>' +
-      (s.paused[2]
+      (!farmAccess()
+        ? notice('仅 Homestead 管理员可铸入库存。')
+        : s.paused[2]
         ? notice('本轮已暂停铸造。可在「轮次控制」中查看。', true)
         : can
           ? notice('每次铸造 1 份至官方商城，仍占用发行上限。创世抽取的在途名额受合约保护。', true) +
@@ -3049,6 +3059,18 @@ document.addEventListener('click', (e) => {
             notify('已同步队伍和个体规则')
           },'同步试算')
       }
+      case 'sendWish': {
+        const store='blockshire:wish-limits:1', before=localStorage.getItem(store)
+        const [personal,global]=s.world.wishLimits
+        return editor('同步到 Editor · 许愿池每月限额',
+          notice('仅影响本浏览器的 Editor 练习，重新打开许愿池即可生效。保留本月已用次数，公开游戏与合约不受影响。')+
+          dl([['每个钱包',num(personal)+' 次'],['全服发奖',global?num(global)+' 件':'不限']]),()=>{
+            if(localStorage.getItem(store)!==before)throw Error('试算限额已变化，请重新核对')
+            localStorage.setItem(store,JSON.stringify([personal,global]))
+            dialog.close()
+            notify('已同步许愿池试算限额')
+          },'同步试算')
+      }
       case 'sendFee': {
         const store='blockshire:editor:crossings:1:fee', before=localStorage.getItem(store)
         const fee=s.world.repairPrice[0]
@@ -3175,7 +3197,7 @@ document.addEventListener('click', (e) => {
             identity(r),
             '铸入官方库存 · ' + full(r),
             [['累计铸造', r.issued, String(BigInt(r.issued) + 1n)]],
-            { key: r.key, impact: '占用铸造额度，入库后仍需单独上架。' },
+            { key: r.key, impact: '占用铸造额度。如要在商城出售，入库后仍需单独上架。'+(s.world.wishLimits?'许愿池启用后，入库即可参与后续抽取。':'') },
           ),
           () => stock(r),
         )

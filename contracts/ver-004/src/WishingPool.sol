@@ -81,6 +81,9 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
     uint256 public resolved;
     uint256 public unclaimed;
     mapping(address => uint256) public latest;
+    mapping(uint256 => uint256) public requestMonth;
+    mapping(uint256 => mapping(address => uint256)) public monthlyUsage;
+    mapping(uint256 => uint256) public monthlyTotal;
     mapping(uint256 => Wish) public wishes;
     mapping(uint256 => bool) public received;
     mapping(uint256 => Snapshot) public snapshots;
@@ -95,11 +98,13 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
     error Unavailable();
     error Unauthorized();
     error NotReady();
+    error MonthlyLimit();
 
     event Requested(uint256 indexed id, address indexed player, uint8 amount);
     event Awarded(uint256 indexed id, address indexed asset, uint256 indexed tokenId);
     event Delivered(uint256 indexed id, address indexed player);
     event Refunded(uint256 indexed id, address indexed player);
+    event Cancelled(uint256 indexed id, address indexed player);
     event SnapshotReady(uint256 indexed id, uint256 entries, uint256 deadline);
 
     constructor(Genesis g) {
@@ -155,6 +160,37 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         }
     }
 
+    /// Months are shared by all accounts. Eligibility remains personal and
+    /// strictly greater than MONTH. Neither clock uses the current speed retroactively.
+    function quota(address player) public view returns (
+        uint256 monthIndex, uint256 ticksLeft, uint256 playerUsed,
+        uint256 playerLimit, uint256 globalUsed, uint256 globalLimit
+    ) {
+        RoundPolicy policy = game.policy();
+        uint256 epoch = home.epochBlock();
+        uint256 elapsed;
+        if (address(policy) == address(0)) {
+            elapsed = block.number - epoch;
+            playerLimit = 1;
+            globalLimit = 13;
+        } else {
+            elapsed = policy.wishTickAt(block.number) - policy.wishTickAt(epoch);
+            (playerLimit, globalLimit) = policy.wishLimits();
+        }
+        monthIndex = elapsed / MONTH;
+        ticksLeft = MONTH - elapsed % MONTH;
+        playerUsed = monthlyUsage[monthIndex][player];
+        globalUsed = monthlyTotal[monthIndex];
+    }
+
+    function _reserveQuota(uint256 id) private {
+        (uint256 period,, uint256 used, uint256 limit, uint256 total, uint256 cap) = quota(msg.sender);
+        if (used >= limit || (cap != 0 && total >= cap)) revert MonthlyLimit();
+        requestMonth[id] = period;
+        monthlyUsage[period][msg.sender] = used + 1;
+        monthlyTotal[period] = total + 1;
+    }
+
     function weight(uint128 sale, uint8 amount) public pure returns (uint256) {
         if (amount != 1 && amount != 5 && amount != 10) revert InvalidAmount();
         uint256 value = 1e36 / (uint256(sale) + (uint256(amount) - 1) * 1 ether);
@@ -181,12 +217,18 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         if (!active || age <= MONTH || pending != 0) revert Ineligible();
         if (needsSnapshot(requested) || game.wishingPool() != address(this)) revert Unavailable();
         id = ++requested;
+        _reserveQuota(id);
         latest[msg.sender] = id;
         wishes[id] = Wish(msg.sender, amount, 1, address(0), 0, 0);
         snapshots[id].deadline = block.number + TIMEOUT;
         emit Requested(id, msg.sender, amount);
         _snapshot(id, true);
-        seed.safeTransferFrom(msg.sender, address(this), uint256(amount) * 1 ether);
+        if (needsSnapshot(id) && !_funded(wishes[id])) revert Unavailable();
+    }
+
+    function _funded(Wish storage w) private view returns (bool) {
+        uint256 cost = uint256(w.amount) * 1 ether;
+        return seed.allowance(w.player, address(this)) >= cost && seed.balanceOf(w.player) >= cost;
     }
 
     /// Scan registered token identities, retaining just nonempty positions.
@@ -219,11 +261,15 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
             }
         }
         s.ready = true;
-        if (s.units < id - resolved) {
+        Wish storage w = wishes[id];
+        if (s.units < id - resolved || (!first && !_funded(w))) {
             if (first) revert Unavailable();
             s.empty = true;
             return;
         }
+        // Empty paginated inventories never debit the player. Payment and
+        // the randomness request are atomic even when another wallet finishes the scan.
+        seed.safeTransferFrom(w.player, address(this), uint256(w.amount) * 1 ether);
         s.deadline = block.number + TIMEOUT;
         game.requestWish(id);
         emit SnapshotReady(id, lots[id].length, s.deadline);
@@ -269,8 +315,16 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
             Wish storage w = wishes[id];
             w.state = 4;
             resolved = id;
-            seed.safeTransfer(w.player, uint256(w.amount) * 1 ether);
-            emit Refunded(id, w.player);
+            uint256 period = requestMonth[id];
+            --monthlyUsage[period][w.player];
+            --monthlyTotal[period];
+            if (snapshots[id].empty) {
+                w.amount = 0;
+                emit Cancelled(id, w.player);
+            } else {
+                seed.safeTransfer(w.player, uint256(w.amount) * 1 ether);
+                emit Refunded(id, w.player);
+            }
         } else if (received[id]) {
             _resolve(id);
         } else if (!building) revert NotReady();

@@ -7,7 +7,7 @@ export const categories = [
   ['宠物与秘境','star','个体生成、装配、跟随、侦察与驯服'],
   ['天气与产量','sprout','四季天气、地形、增减产与死亡率'],
   ['道具与合成','box','耐久、取水、加速、原料配方'],
-  ['市场与任务','shop','交易费、商城、回购、NPC 与委托'],
+  ['市场与任务','shop','许愿池、交易费、商城、回购、NPC 与委托'],
 ]
 const bands = [
   ['speed','starterGrant'],
@@ -16,7 +16,7 @@ const bands = [
   ['equipLimit','petTuning','repairPrice','scoutCooldown','encounterRate'],
   ['productionRates','weights'],
   ['actionWear'],
-  ['FEE_BPS','questScale','questTerms'],
+  ['FEE_BPS','wishLimits','questScale','questTerms'],
 ]
 const synonyms = {
   speed:'时间 时钟 倍速 一天 昼夜',starterGrant:'激活 赠送 初始 SEED',
@@ -26,6 +26,7 @@ const synonyms = {
   cropCare:'浇水间隔 枯萎 生长',repairPrice:'桥 船 码头 修理 修桥 修船 通行费',
   scoutCooldown:'Scout 探索',encounterRate:'出现概率 刷新率 怪物',
   weights:'气候 春夏秋冬 雪地',FEE_BPS:'交易费 手续费 市场费率',
+  wishLimits:'广场 许愿池 次数 每月 月度 福利预算 份数 额度 奖池 捐赠 金库 Wishing Pool',
   questTerms:'NPC 任务 酒馆 每日请求',questScale:'NPC 任务 酒馆 奖励',
 }
 export function bandOf(rule) {
@@ -53,6 +54,7 @@ export function directory(scope,rules) {
       [x.title,x.group,x.id,x.method,x.target,synonyms[x.getter],...x.fields.map(f=>f.name)].join(' '))]
     if(x.id==='equipLimit'||x.id==='petTuning')actions.push(action('同步到 Editor','sendLimit','','装配试算'))
     if(x.id==='repairPrice')actions.push(action('同步到 Editor','sendFee','','修桥 修船 试算'))
+    if(x.id==='wishLimits')actions.push(action('同步到 Editor','sendWish','','许愿试算'),route('补充库存','store','金库 许愿池 官方投放 入库 mintStock'))
     if(r) actions.push(action('生产','farmEdit',r.key,'生长 周期 基础产量 价格 成本 气候 地形 耗水 投喂 食材 数量 '+(group===2?'setBreedRule':'setCropRule')))
     add(group,name,text,actions,r?assetWords(r):'')
   }

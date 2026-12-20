@@ -19,7 +19,7 @@ import {
   flatten,
   tagNames,
 } from '../scripts/talents.mjs?v=tv1'
-import { basePalette,unpackPalette,automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle } from './world.mjs?v=tv1'
+import { basePalette,unpackPalette,automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle } from './world.mjs?v=wish1'
 import { productPrices, toolPrices, limits, cropWater } from '../scripts/economy-data.mjs?v=v4rc4'
 import { initialSpawnRule, spawnChange, spawnTuple, petTraits } from './spawn.mjs?v=pet5'
 // The same designs are shared across releases. Check the new care inputs and output widths too.
@@ -31,6 +31,15 @@ export function requireReleaseCatalog(data) {
   for(const x of worldRules) {
     if(!interfaces.has(x.target)) interfaces.set(x.target,new Interface(data?.abi?.[x.target] || []))
     const abi=interfaces.get(x.target)
+    // Older RC4 catalogs omit this entire feature. A partial or mismatched
+    // quota ABI must not be used to sign a parameter update.
+    if(x.id==='wishLimits'){
+      if(![x.method,x.revision,x.getter].some(f=>abi.hasFunction(f)))continue
+      if(!abi.hasFunction('setWishLimits(uint32,uint32,uint64)') ||
+         abi.getFunction('wishLimits()')?.outputs.map(v=>v.type).join(',')!=='uint32,uint32' ||
+         abi.getFunction('wishRevision()')?.outputs.map(v=>v.type).join(',')!=='uint64')
+        throw Error('许愿池限额接口与当前版本不匹配，请核对合约版本。')
+    }
     if(![x.method,x.revision,x.getter].every(f=>abi.hasFunction(f)))
       throw Error('合约数据缺少 '+x.target+' 新版调参接口，请重新加载 Ver. 004 RC4 管理台。')
   }
@@ -223,8 +232,14 @@ export const emptyTerms = () => ({
   sendSeedToPool: false,
 })
 export function design(c, g, id, base = zeros(), variant = 0, extra = {}) {
-  let price = '1'
-  if (c === 3 && g === 1) price = String([100, 500, 2000, 10000, 50000][(Number(id) - 1) % 5])
+  // OfficialStore uses a distinct sale value even when buybacks are disabled.
+  let price = g > 1 ? 1000 : 1
+  if (g === 1) {
+    if (c <= 2) price = 8000 / Number(cap({c,g,id}))
+    if (c === 3) price = [100, 500, 2000, 10000, 50000][(Number(id) - 1) % 5]
+    if (c === 8) price = 40
+    if (c === 10) price = 16
+  }
   return {
     c,
     g,
@@ -246,7 +261,7 @@ export function design(c, g, id, base = zeros(), variant = 0, extra = {}) {
     version: '0',
     price: {
       sale: seed(price),
-      buyback: seed(price),
+      buyback: seed(c === 3 && g === 1 ? price : 1),
       enabled: false,
       dailyUnits: '0',
       dailyBudget: '0',
@@ -298,6 +313,9 @@ export function initial(data, p = data.plan) {
     )
     if (c < 4) Object.assign(r.base, flatten(p.special[specialRow(c, i)]))
     if (c === 2) r.climate = p.climates[i]
+    // Snapshot the original launch costs. Later farm rule changes do not reprice stock.
+    if (c === 4) r.price.sale = seed(p.crops[i - 3000].seedCost)
+    if (c === 6) r.price.sale = seed(p.breeds[i - 5000].cost)
     if (c === 5 || c === 7) {
       const buyback = c === 5 ? p.crops[i - 4000].buyback : productPrices[i - 6000].buyback
       const { units, budget, dailyCategoryBudget } = limits[c]

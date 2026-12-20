@@ -354,6 +354,26 @@ contract CommerceTest is EconomyFixture {
         vm.stopPrank();
     }
 
+    function _reference(Traits.Category c, uint256 id, uint256 sale) private view {
+        OfficialStore.Price memory p = shop.price(shop.keyOf(c, 1, id));
+        assert(p.sale == sale * 1 ether && !p.enabled && p.buyback == 1 ether && p.version == 0);
+    }
+
+    function testGenesisReferencePricesRespectSupplyAndInputCosts() public view {
+        for (uint8 i; i < 16; ++i) {
+            if (i < 13) _reference(CHARACTER, i, 8000);
+            if (i < 3) {
+                _reference(HOUSE, i, i == 0 ? 1000 : i == 1 ? 2000 : 8000);
+                _reference(FARM, i, i == 0 ? 1600 : 2000);
+            }
+            (,uint16 price,,,,,) = home.crops(i);
+            _reference(Traits.Category.Seed, 3000+i, price);
+            if (i < 11) _reference(Traits.Category.Livestock, 5000+i, home.plan().breed(i).cost);
+        }
+        _reference(Traits.Category.Fertilizer, 7000, 40);
+        _reference(Traits.Category.Feed, 7001, 16);
+    }
+
     function testShopFundedBuybackAndVersionedBudgets() public {
         address h = address(home.houses());
         ctrl.mintStock(HOUSE, 1, 0);
