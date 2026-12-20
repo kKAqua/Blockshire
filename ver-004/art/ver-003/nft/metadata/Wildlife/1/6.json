@@ -101,7 +101,7 @@
     },
     {
       "trait_type": "Condition",
-      "value": "Added to crop growth rate while held"
+      "value": "Added to crop growth rate while equipped"
     }
   ]
 }

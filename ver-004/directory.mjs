@@ -13,7 +13,7 @@ const bands = [
   ['speed','starterGrant'],
   ['wellRecovery','cropCare'],
   ['feederPrice','troughRule','disposalRule','animalCare'],
-  ['repairPrice','scoutCooldown','encounterRate'],
+  ['equipLimit','repairPrice','scoutCooldown','encounterRate'],
   ['productionRates','weights'],
   ['actionWear'],
   ['FEE_BPS','questScale','questTerms'],
@@ -21,6 +21,7 @@ const bands = [
 const synonyms = {
   speed:'时间 时钟 倍速 一天 昼夜',starterGrant:'激活 赠送 初始 SEED',
   feederPrice:'储粮 价格 解锁费用 共享 自动喂食槽价格',animalCare:'自动喂食槽 喂食槽容量 喂食槽上限 食物 粮食 喂食间隔 餐数 容量 共享 储粮上限 停产 死亡时限',
+  equipLimit:'装配 宠物上限 上阵 栏位 数量 配额 Camp equip slots',
   cropCare:'浇水间隔 枯萎 生长',repairPrice:'桥 船 码头 修理 修桥 修船 通行费',
   scoutCooldown:'Scout 探索',encounterRate:'出现概率 刷新率 怪物',
   weights:'气候 春夏秋冬 雪地',FEE_BPS:'交易费 手续费 市场费率',
@@ -49,6 +50,7 @@ export function directory(scope,rules) {
     const name=r?r.zh+' #'+r.id:area+x.title
     const actions=[action(r?'照料':allowed?'调整':'查看','worldEdit',x.id+(r?'|'+r.key:''),
       [x.title,x.group,x.id,x.method,x.target,synonyms[x.getter],...x.fields.map(f=>f.name)].join(' '))]
+    if(x.id==='equipLimit')actions.push(action('同步到 Editor','sendLimit','','装配试算'))
     if(x.id==='repairPrice')actions.push(action('同步到 Editor','sendFee','','修桥 修船 试算'))
     if(r) actions.push(action('生产','farmEdit',r.key,'生长 周期 基础产量 价格 成本 气候 地形 耗水 投喂 食材 数量 '+(group===2?'setBreedRule':'setCropRule')))
     add(group,name,text,actions,r?assetWords(r):'')

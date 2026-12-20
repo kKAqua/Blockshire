@@ -40,7 +40,7 @@ export const conditions = [
   'Relative increase to the fertilizer credit while equipped',
   'Added to crop growth rate while equipped on a Coast farm',
   'Relative increase to taming chance at feeding while equipped',
-  'Relative increase to the sum of held pet bonuses while equipped',
+  'Relative increase to the sum of equipped pet bonuses while equipped',
   'Added to growth of tropical crops',
   'Chance of one extra unit from a surviving harvest, locked at sowing',
   'Relative increase to encounter probability at scouting',
@@ -99,7 +99,7 @@ export function withTalents(doc, bonuses, pet = false) {
     first === -1
       ? 'No active bonus'
       : pet && first === 0
-        ? 'Added to crop growth rate while held'
+        ? 'Added to crop growth rate while equipped'
         : conditions[first]
   const entries = [
     attribute('Effect', names[first] ?? 'None'),

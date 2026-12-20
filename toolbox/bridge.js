@@ -41,7 +41,7 @@
     const first=get('Effect')
     const list=!managed(seed)?[]:named.length?named.map(t=>({name:t.trait_type.slice(0,-6),bps:Number(t.value)})):
       first&&effectLabels.has(traitId(first))&&Number(get('Bonus (bps)'))>0?[{name:first,bps:Number(get('Bonus (bps)'))}]:[]
-    return {source:draft?'Dashboard':'Preset',saved:!!draft,list,condition:list.length===1?get('Condition')||'':''}
+    return {source:draft?'Dashboard':'Preset',saved:!!draft,list,condition:list.length===1?String(get('Condition')||'').replace('while held','while equipped'):''}
   }
   // Older assets and drafts can predate the split. Keep the historic square
   // artwork as the source until a Studio recipe supplies its own source.

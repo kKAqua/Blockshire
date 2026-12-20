@@ -1,6 +1,6 @@
-import {initial, metadata} from './model.mjs?v=ops004'
-import {releaseTag} from './deploy-core.mjs?v=v4rc4-trails'
-import {saveDraft} from './round-link.mjs?v=ops004'
+import {initial, metadata} from './model.mjs?v=camp1'
+import {releaseTag} from './deploy-core.mjs?v=camp1'
+import {saveDraft} from './round-link.mjs?v=camp1'
 
 export const keyFor=r=>[r.collection,r.g??1,r.id].join('/')
 export function decorate(rows,bs) {

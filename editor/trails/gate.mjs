@@ -1,5 +1,5 @@
 import {mountPracticeGate} from '../../ver-004/play/practice-trail.mjs?v=crossings4'
-import {trialFor,scoutPlan,subscribeRules} from '../../toolbox/pet-rules.mjs?v=pet6'
+import {trialFor,scoutPlan,subscribeRules} from '../../toolbox/pet-rules.mjs?v=camp1'
 const key='blockshire:editor:crossings:1:'
 export const names=['Firefly Forest','Tidal Cavern','Aurora Ruins']
 const memo=new Map()

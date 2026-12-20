@@ -49,8 +49,8 @@ export function checkFeederRuntime(code) {
 // The first CREATE inside BalanceFactory's constructor is the locked logic.
 // The clone's 45-byte ERC-1167 runtime must point to this exact target. The
 // logic contains no immutable substitutions, so its runtime is release-pinned.
-// Linux, Foundry v1.11.0. This candidate includes the pet rules and talent book factory.
-const logicHash = '0x7df5c2cc2ec51a4efe78d0490635592c3179f70a95bdcb86e47b0cf5cc1493f0'
+// Linux, Foundry v1.7.1, solc 0.8.30. Includes the individual pet metadata renderer.
+const logicHash = '0xbedf49e644d0b4239afac248b3e5780e9e6e66d4bcb01f5c3d01f00c344ae160'
 export function balanceProxyRuntime(factory) {
   const target = getCreateAddress({from:factory,nonce:1}).slice(2).toLowerCase()
   return '0x363d3d373d3d3d363d73'+target+'5af43d82803e903d91602b57fd5bf3'
@@ -175,6 +175,10 @@ export function checkReleaseInterface(tag,modules,profile='sepolia') {
   requireMethod('TalentLogic','setDurability','uint256,uint32,uint64')
   requireMethod('TalentLogic','setMaterialCost','uint256,uint16,uint64')
   const food='(uint8,uint8,uint8,uint8)'
+  requireMethod('Habitat','equipLimit','','uint8')
+  requireMethod('Habitat','setEquipLimit','uint8,uint64')
+  requireMethod('Habitat','setEquipped','uint256,bool','')
+  requireMethod('Habitat','equipped','address','tuple[]')
   requireMethod('Habitat','repairPrice','','uint256')
   requireMethod('Habitat','repaired','address,uint8','bool')
   requireMethod('Habitat','repair','uint8,uint256')

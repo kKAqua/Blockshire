@@ -68,9 +68,12 @@
     <div class="controls"><span>Click to walk · WASD · Select a monster to feed</span><button id="farm">Farm</button><button id="camera">Follow</button><button id="pause">Pause</button><button id="reset">Restart</button></div>
     <div id="species" role="group" aria-label="Choose a visitor"></div>
     <section class="party" aria-label="Pet loadout">
-      <div class="line"><small id="capacity">Equipped · 0 / 5</small><strong id="growth"></strong></div>
+      <div class="line"><small id="capacity">Equipped · 0 / 3</small><strong id="growth"></strong></div>
       <div id="slots"></div>
-      <div class="line"><button id="equip" disabled>Equip visitor</button><button id="follow" disabled>Follow</button><button id="remove" disabled>Remove</button></div>
+      <div class="line"><button id="equip" disabled>Equip preview</button><button id="follow" disabled>Follow</button><button id="remove" disabled>Remove</button></div>
+      <label>Practice collection<select id="roster"></select></label>
+      <div class="line"><button id="wear">Equip selected</button><small id="owned"></small></div>
+      <p id="identity"></p>
       <p id="slotStatus" role="status"></p>
     </section>
   </section>
@@ -125,7 +128,7 @@
   </aside>
 </main>
 <script src="../../toolbox/catalog.js?v=3e6cc020e4e3"></script>
-<script src="../../toolbox/bridge.js?v=ops004" data-tool="editor"></script>
-<script type="module" src="./encounters.mjs?v=trail1"></script>
+<script src="../../toolbox/bridge.js?v=camp1" data-tool="editor"></script>
+<script type="module" src="./encounters.mjs?v=camp1"></script>
 </body>
 </html>

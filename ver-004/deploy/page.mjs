@@ -1,10 +1,10 @@
 import { formatEther } from '../ethers.min.js'
-import { check, checkDeploymentTag, fundIndex, publicActions } from '../deploy-core.mjs?v=287a3a5effdec10a-1da52514c430'
-import { authorize, discover, timeout } from './connect.mjs?v=287a3a5effdec10a-1da52514c430'
-import { session, identity, supportsAtomic } from './wallet.mjs?v=287a3a5effdec10a-1da52514c430'
-import { bindPlan, decodeKit, checkPrior, checkedDigest, fees } from './release-check.mjs?v=287a3a5effdec10a-1da52514c430'
-import release from './release.mjs?v=287a3a5effdec10a-1da52514c430'
-import { publishRound, sharedDraft } from '../round-link.mjs?v=287a3a5effdec10a-1da52514c430'
+import { check, checkDeploymentTag, fundIndex, publicActions } from '../deploy-core.mjs?v=4f8364831512ed1d-1da52514c430'
+import { authorize, discover, timeout } from './connect.mjs?v=4f8364831512ed1d-1da52514c430'
+import { session, identity, supportsAtomic } from './wallet.mjs?v=4f8364831512ed1d-1da52514c430'
+import { bindPlan, decodeKit, checkPrior, checkedDigest, fees } from './release-check.mjs?v=4f8364831512ed1d-1da52514c430'
+import release from './release.mjs?v=4f8364831512ed1d-1da52514c430'
+import { publishRound, sharedDraft } from '../round-link.mjs?v=4f8364831512ed1d-1da52514c430'
 
 const $ = id => document.getElementById(id)
 const descriptions = [

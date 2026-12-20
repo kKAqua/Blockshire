@@ -16,6 +16,16 @@ export function petStage({editColor,choose,library,designs,get}){
   let face=Math.max(0,directions.indexOf(query.get('view'))),action=query.get('motion')==='walk'?'walk':'idle'
   const frame=()=>Math.floor(t/timing[action])%8
   for(const node of [actor,partner,$('miniArt')])node.width=node.height=64
+  // Preview filters never alter the source atlas, composition or exported NFT.
+  const variant=document.createElement('select')
+  variant.id='petVariant';variant.className='metal'
+  variant.setAttribute('aria-label','Variant preview only')
+  variant.style.cssText='width:100%;min-height:32px;color:inherit;padding:4px 10px'
+  for(const k of ['Original','Dawn','Dusk','Shimmer'])variant.add(new Option('Preview · '+k,k))
+  $('hBase').nextElementSibling.after(variant)
+  variant.onchange=()=>{
+    actor.style.filter=({Original:'none',Dawn:'hue-rotate(-24deg) saturate(1.15)',Dusk:'hue-rotate(32deg)',Shimmer:'brightness(1.12) drop-shadow(0 0 3px #ffe699)'})[variant.value]
+  }
   actor.setAttribute('aria-label','Pet sprite')
   partner.setAttribute('aria-label','Saved pet')
   $('firstForm').textContent='Preview';$('firstForm').nextElementSibling.textContent='Saved'

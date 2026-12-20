@@ -6,7 +6,7 @@ const actions={
   Workshop:'unlockChecked drawWater fillTrough craftAtCost buyToolAt claimToolAt',
   Homestead:'buyAtPrice plant water harvest fertilize equip',NpcBoard:'acceptAtTerms deliver recordRain',
   Marketplace:'listAtFee cancel buy',OfficialStore:'buyAt sellAt',RoundRandomness:'deliver',
-  FarmBalance:'unlockFeeder withdrawFeed',Habitat:'repair',
+  FarmBalance:'unlockFeeder withdrawFeed',Habitat:'repair setEquipped',
   Farm:'setApprovalForAll safeTransferFrom',Items:'setApprovalForAll',Houses:'setApprovalForAll',Farms:'setApprovalForAll',
   GenesisCharacters:'approve setApprovalForAll',
   Wildlife:'approve setApprovalForAll scout claimPet expire feed buyAnimalAtPrice stableAnimalAt collectAt clearDeadAnimalAt removeAnimalAt feedAnimalAt feedAcceleratedAt',
@@ -24,6 +24,7 @@ export function playerAction(a,{target,method,args},account){
   if(method==='drawGenesisBundle')return args.length===1&&Number.isInteger(args[0])&&args[0]>0&&args[0]<=7
   if(method==='requestAdminDraw')return args.length===1&&[0,1,2].includes(args[0])
   const [who,value]=args
+  if(method==='setEquipped')return args.length===2&&typeof who==='bigint'&&who>0n&&who<(1n<<256n)&&typeof value==='boolean'
   if(method==='repair')return args.length===2&&[1,2,3].includes(who)&&typeof value==='bigint'&&value>=1n&&value<=9999n
   if(method==='unlockFeeder')return args.length===2&&position(who)&&Number.isInteger(value)&&value>=1&&value<=65535
   if(method==='withdrawFeed')return args.length===1&&position(who)

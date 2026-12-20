@@ -1,5 +1,5 @@
 import {installDock} from './dock.mjs?v=crossings4'
-import {paid,reset,cost,fee,eligible} from './trails/gate.mjs?v=crossings4'
+import {paid,reset,cost,fee,eligible} from './trails/gate.mjs?v=camp1'
 const el = id => document.getElementById(id)
 const tabs = [...document.querySelectorAll('[role=tab]')]
 const url = new URL(location.href)
