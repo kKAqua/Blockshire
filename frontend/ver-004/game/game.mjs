@@ -62,8 +62,8 @@ function sheet(name,section=""){
   panel.scrollTop=0
   return host
 }
-function travel(id){
-  if(world?.travel(id))close()
+function travel(id,gate){
+  if(world?.travel(id,gate))close()
   else toast('This path is closed.')
 }
 function open(section,detail={}){

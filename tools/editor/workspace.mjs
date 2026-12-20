@@ -14,8 +14,10 @@ other.searchParams.delete('plaza')
 other.searchParams.delete('lightTick')
 other.searchParams.delete('workshop')
 other.searchParams.delete('spot')
+other.searchParams.delete('map')
 const spot=url.searchParams.get('spot')
-const plazaPreview=url.searchParams.get('workshop')==='1'?'&workshop=1':
+const plazaPreview=url.searchParams.get('map')==='1'?'&plaza=1&map=1':
+  url.searchParams.get('workshop')==='1'?'&workshop=1':
   url.searchParams.get('plaza')==='1'?'&plaza=1'+(['forge','stalls','trade','benches','news','west','camp','south','north','east','bridge','fishery','riverfront','woodpath'].includes(spot)?'&spot='+spot:''):''
 other.searchParams.set('view', 'play')
 other.searchParams.set('version', candidate ? '003' : '004')

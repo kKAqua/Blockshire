@@ -116,12 +116,12 @@ export function mountWorld(container,initial,interact) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=copse8',import.meta.url).href
+    frame.src=new URL('scene.html?v=atlas9',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return
       const {hero,house,region,art,cast}=data
-      const arrival=scene.kind==='market'&&gate==='counter'?'counter':
+      const arrival=scene.kind==='market'&&['counter','fishery','bridge','stalls'].includes(gate)?gate:
         scene.kind==='market'&&prev?.kind==='workshop'?'workshop':
         !prev&&scene.kind==='market'&&initial.plazaSpot?initial.plazaSpot:
         prev?.kind==='tavern'&&gate==='stairs'?'stairs':gate==='tavern'?'door':''

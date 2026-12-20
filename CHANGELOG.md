@@ -129,4 +129,9 @@
 
 - **[鱼铺门前](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=woodpath&lightTick=200&v=copse8)**　清理门阶和墙角重叠的灌木，石板路向右下方接入林间土径。沿路的树叶会随人物靠近淡开，入夜后有萤火虫。尽头预留后续场景入口，暂不跳转。
 
+### 2026-12-21 · 森林世界地图
+
+- **[世界地图](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&map=1&v=atlas9)**　远山的河流绕过牧场，在工坊和鱼铺之间穿过石桥，从东南入海。农场后门通往东北的风车牧场，南边小路接广场。保留酒馆向西与鱼铺向东南的林间小径。
+- **地标导航**　悬停显示名称并点亮建筑，点击可前往。触屏先点选，再点一次或按下方按钮。农场和牧场的预览沿用当前装配。点击玩家市场、营地仍打开原有功能，鱼铺只到门前。
+
 [农牧与商店规则](docs/ver-004/README.md) · [宠物与秘境](docs/ver-004/BALANCE.zh-CN.md) · [广场试玩](frontend/ver-004/README.md) · [许愿池合约](contracts/ver-004/README.md) · [工具箱](tools/README.md)

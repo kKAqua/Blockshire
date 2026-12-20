@@ -137,11 +137,16 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
     site=''
     close()
   }
+  let previewMap=editorMode&&startPlaza&&new URLSearchParams(location.search).get('map')==='1'
   const handle=(action,d)=>{
     if(action==='scene'){
       site=d.kind
       showTrial()
       $('world').setAttribute('aria-label',d.name)
+      if(previewMap){
+        previewMap=false
+        if(!panel.open)open('map')
+      }
       if(panel.open)panel.focus()
     }else if(!panel.open)open(action,d)
   }

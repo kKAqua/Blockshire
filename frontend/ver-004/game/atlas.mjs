@@ -1,43 +1,69 @@
-// All coordinates use the same 4:3 atlas. Art is read-only. Only these six
-// destinations can emit a navigation intent, regardless of the saved project.
-const W=1200,H=900
+// The relief, outlines, label anchors and navigation use one north-up coordinate system.
+// An Editor save can supply a preview image but never a link or a travel instruction.
+const W=1536,H=1024
+const world=new URL('./woodlands-05e1a15ac.webp',import.meta.url).href
+const artRoot=new URL('../../editor/art/',import.meta.url)
 const houses=['cabin','hall','tree']
 const regions=['plains','coast','highlands']
 const ranches=['windmill','palm','snowpine']
-const artRoot=new URL('../../editor/art/',import.meta.url)
 const destinations=[
-  ['farm','Farm',215,191,'Home, crops and well'],
-  ['ranch','Ranch',876,186,'Livestock and troughs'],
-  ['tavern','Tavern',201,610,'Maid and animal produce'],
-  ['market','Market',464,749,'Stalls and Workshop'],
-  ['trade','Player market',818,666,'Open player listings'],
-  ['camp','Camp',970,816,'Choose a companion']
-]
+  ['farm','Farm',268,320,'House, well and fields',
+    [112,354,125,300,162,268,178,257,178,234,203,230,207,248,246,231,298,282,354,281,379,266,414,271,449,301,458,342,446,378,326,395,264,382,194,391]],
+  ['ranch','Ranch',694,227,'Pens and feeding troughs',
+    [551,275,564,241,630,222,654,218,625,193,664,161,632,121,654,100,685,134,726,106,748,129,704,163,730,185,785,198,800,216,834,221,847,269,796,306,721,330,649,322,578,300]],
+  ['tavern','Tavern',270,555,'Requests and the official shop',
+    [154,583,162,504,237,466,303,456,338,472,375,506,375,531,395,568,403,592,323,632,263,643,200,625]],
+  ['market','Market',500,661,'The wishing pool and town square',
+    [405,667,421,635,460,614,479,614,468,589,481,581,500,591,529,581,535,599,521,611,563,625,591,652,593,679,566,707,517,722,466,717,424,701]],
+  ['trade','Player market',704,709,'Browse player listings',
+    [610,729,626,674,662,661,686,654,776,686,779,735,725,758,660,750]],
+  ['camp','Camp',703,856,'Choose a companion',
+    [570,883,580,854,611,846,615,824,652,816,684,798,719,806,754,808,757,775,791,779,815,804,818,869,763,906,629,918]],
+  // These stops enter the existing plaza at the matching outdoor landing.
+  ['forge','Workshop',707,493,'Arrive at the smith’s counter',
+    [574,548,590,493,622,485,616,436,648,428,681,405,687,379,712,380,716,397,764,429,770,453,803,474,806,497,818,553,759,599,700,621,651,606,656,574,608,569],'counter'],
+  ['stalls','Produce stall',312,783,'Visit the produce stand',
+    [226,803,242,777,236,732,277,709,310,733,344,727,390,773,418,781,414,825,327,843,264,831],'stalls'],
+  ['bridge','Stone bridge',880,644,'Cross to the east bank',
+    [786,671,797,596,813,587,819,605,879,596,947,606,950,588,969,594,981,676,947,698,929,676,893,665,856,668,823,695],'bridge'],
+  ['fishery','Fishmonger',1099,563,'East bank · Outside the shop',
+    [980,613,985,553,1005,536,1072,522,1100,488,1102,463,1126,460,1135,479,1179,510,1185,535,1205,547,1190,610,1132,630,1071,640,1017,629],'fishery']
+].map(([id,label,x,y,hint,edge,gate])=>({id,label,x,y,hint,edge,gate,top:Math.min(...edge.filter((_,i)=>i%2))}))
+
 export function atlasPlan({state,sceneKind,rows=[]}){
-  const draws=state?.journey?.draws
-  const slot=i=>[0n,1n,2n,0,1,2].includes(draws?.[i]?.equipped)?Number(draws[i].equipped):0
+  const slot=i=>{
+    const n=state?.journey?.draws?.[i]?.equipped
+    return [0n,1n,2n,0,1,2].includes(n)?Number(n):0
+  }
   const region=slot(2),house=slot(1)
-  const farmName=rows.find(r=>r.collection==='Farms'&&String(r.id)===String(region))?.name
-  const here=sceneKind==='room'?'farm':sceneKind
+  const farm=rows.find(r=>r.collection==='Farms'&&String(r.id)===String(region))?.name
+  const here=sceneKind==='room'?'farm':sceneKind==='workshop'?'forge':sceneKind
   return {
     layers:['estate/'+houses[house]+'-'+regions[region]+'.webp','estate/ranch-'+ranches[region]+'.webp','plaza/plaza.png'],
-    places:destinations.map(([id,label,x,y,hint])=>({
-      id,label,x,y,current:here===id,
-      hint:id==='farm'&&farmName?farmName+' · '+hint:hint
-    }))
+    places:destinations.map(p=>({...p,current:p.id===here,
+      hint:p.id==='farm'&&farm?farm+' · Fields and well':p.hint}))
   }
 }
-// The artwork itself accepts a click, including on the market's smithy,
-// produce stand and gate. The same intents also have native keyboard buttons.
-export function atlasHit(x,y){
-  if(x<0||x>W||y<0||y>H)return
-  if(y<267)return x<522?'farm':x>642?'ranch':undefined
-  if(y<349)return
-  if(y<661&&x<475)return 'tavern'
-  if(y>706&&x>678)return 'camp'
-  if(x>673&&x<917&&y>561&&y<=706)return 'trade'
-  if(y>407&&x<1080)return 'market'
+
+// Test the actual silhouette. A small halo is allowed on touch screens,
+// but open water, trees and the roads between buildings are not destinations.
+export function atlasHit(x,y,pad=8){
+  if(!(x>=0&&x<W&&y>=0&&y<H))return
+  let nearest,best=pad*pad
+  for(const {id,edge} of destinations){
+    let inside=false
+    for(let i=0,j=edge.length-2;i<edge.length;j=i,i+=2){
+      const u=edge[j],v=edge[j+1],dx=edge[i]-u,dy=edge[i+1]-v
+      if((v>y)!==(v+dy>y)&&x<u+(y-v)*dx/dy)inside=!inside
+      const f=Math.max(0,Math.min(1,((x-u)*dx+(y-v)*dy)/(dx*dx+dy*dy)))
+      const d=(x-u-f*dx)**2+(y-v-f*dy)**2
+      if(d<best){best=d;nearest=id}
+    }
+    if(inside)return id
+  }
+  return nearest
 }
+
 function add(host,tag,cls,label){
   const el=document.createElement(tag)
   el.className=cls
@@ -46,266 +72,187 @@ function add(host,tag,cls,label){
   return el
 }
 
+async function load(src){
+  try{
+    const img=new Image()
+    img.src=src
+    await img.decode()
+    return img
+  }catch{return null}
+}
+
+// The inset uses the actual equipped estate, including the player's nine plots.
+function inset(c,img,plots){
+  const {width:w,height:h}=c.canvas
+  c.drawImage(img,0,0,w,h)
+  if(!plots)return
+  const tile=(x,y,r,fill)=>{
+    c.fillStyle=fill
+    c.beginPath()
+    c.moveTo(x-r,y);c.lineTo(x,y-r/2);c.lineTo(x+r,y);c.lineTo(x,y+r/2);c.fill()
+  }
+  for(let n=0;n<9;n++){
+    const i=n%3,j=Math.floor(n/3),x=w*.60+(i-j)*w*.05,y=h*.50+(i+j-2)*w*.025,p=plots[n]
+    tile(x,y,w*.051,'#d99956')
+    tile(x,y,w*.044,'#703723')
+    if(!p?.used||p.dead)continue
+    tile(x,y-3,w*.037,'#95d945')
+    if(p.mature)tile(x,y-8,w*.026,'#ffd75a')
+  }
+}
+
+function light(c,img,p){
+  c.drawImage(img,0,0,W,H)
+  if(!p)return
+  const {edge}=p
+  c.save()
+  c.fillStyle='rgba(4,18,38,.25)'
+  c.fillRect(0,0,W,H)
+  c.beginPath()
+  for(let i=0;i<edge.length;i+=2)c.lineTo(edge[i],edge[i+1])
+  c.closePath()
+  c.lineJoin='round'
+  c.shadowColor='#ffb323'
+  c.shadowBlur=23
+  c.strokeStyle='#ffcb45'
+  c.lineWidth=10
+  c.stroke()
+  c.shadowBlur=0
+  c.strokeStyle='#fff0a4'
+  c.lineWidth=5
+  c.stroke()
+  c.clip()
+  c.drawImage(img,0,0,W,H)
+  c.globalCompositeOperation='screen'
+  c.fillStyle='rgba(255,199,86,.18)'
+  c.fillRect(0,0,W,H)
+  c.restore()
+}
+
 export function renderAtlas(host,ctx){
   const {places,layers}=atlasPlan(ctx)
+  const here=places.find(p=>p.current)
   const map=add(host,'nav','atlas')
   map.setAttribute('aria-label','World map')
   const canvas=add(map,'canvas','atlas-landscape')
   canvas.setAttribute('aria-hidden','true')
-  canvas.width=W
-  canvas.height=H
+  canvas.width=W;canvas.height=H
+  const c=canvas.getContext?.('2d')
   const footer=add(host,'div','atlas-legend')
-  const here=places.find(p=>p.current)
-  if(here)add(footer,'span','atlas-here','Here · '+(ctx.sceneKind==='room'?'Home':here.label))
-  const idle='Select a landmark'
-  const note=add(footer,'span','atlas-note',idle)
-  const pins=places.map(p=>{
+  const thumb=add(footer,'canvas','atlas-preview')
+  thumb.width=240;thumb.height=160
+  thumb.setAttribute('aria-hidden','true')
+  const caption=add(footer,'div','atlas-caption')
+  const name=add(caption,'strong','atlas-here')
+  const note=add(caption,'span','atlas-note')
+  const action=add(footer,'button','atlas-action')
+  action.type='button'
+  action.hidden=true
+  let img,active,armed
+  const previews=new Map()
+  function preview(p){
+    const g=thumb.getContext?.('2d')
+    if(!g||!img)return
+    const w=Math.max(230,Math.max(...p.edge.filter((_,i)=>!(i%2)))-Math.min(...p.edge.filter((_,i)=>!(i%2)))+66)
+    const h=w*2/3
+    g.drawImage(img,p.x-w/2,p.y-h/2,w,h,0,0,thumb.width,thumb.height)
+    const i=['farm','ranch'].indexOf(p.id)
+    if(i<0)return
+    if(!previews.has(i)){
+      const path=layers[i],fallback=new URL(path,artRoot).href,src=ctx.art?.[path]
+      const custom=typeof src==='string'&&(src.startsWith(artRoot.href)||/^data:image\/(png|webp|jpeg);base64,/.test(src))
+      previews.set(i,custom&&src!==fallback?load(src).then(a=>a||load(fallback)):load(fallback))
+    }
+    previews.get(i).then(a=>{
+      if(a&&thumb.isConnected&&(active||here)===p)inset(g,a,i===0?ctx.state?.journey?.garden?.plots:undefined)
+    })
+  }
+  function visit(p){
+    if(p.id==='trade')ctx.open('market')
+    else if(p.id==='camp')ctx.open('camp')
+    else if(p.gate)ctx.travel('market',p.gate)
+    else ctx.travel(p.id)
+  }
+  function show(p,touch=false){
+    active=p
+    armed=touch?p:undefined
+    if(c&&img)light(c,img,p)
+    for(const [i,pin] of pins.entries()){
+      pin.dataset.show=p===places[i]?'yes':'no'
+    }
+    const info=p||here
+    thumb.hidden=!info||!img
+    if(info)preview(info)
+    name.textContent=p?p.label:here?'Here · '+(ctx.sceneKind==='room'?'Home':here.label):'BlockShire'
+    note.textContent=p?p.hint:'Select a landmark'
+    action.hidden=!armed
+    if(armed)action.textContent=(p.id==='trade'||p.id==='camp'?'Open':'Go')+' ›'
+  }
+  action.onclick=()=>{if(armed)visit(armed)}
+  let touch=false
+  map.onkeydown=()=>{touch=false}
+  map.onpointerdown=e=>{touch=e.pointerType==='touch'||e.pointerType==='pen'}
+  function select(p,e){
+    if(!p)return show()
+    if(e?.detail!==0&&(touch||e?.pointerType==='touch')&&armed!==p)return show(p,true)
+    visit(p)
+  }
+  const pins=places.map((p,i)=>{
     const pin=add(map,'button','atlas-pin')
     pin.type='button'
     pin.dataset.place=p.id
     pin.style.left=(p.x*100/W)+'%'
     pin.style.top=(p.y*100/H)+'%'
-    if(p.current)pin.setAttribute('aria-current','location')
+    pin.style.setProperty?.('--rise',((p.y-p.top)/W*100)+'cqw')
+    pin.setAttribute('aria-label',p.label)
     pin.setAttribute('aria-description',p.hint)
+    if(p.current)pin.setAttribute('aria-current','location')
     add(pin,'span','atlas-sign',p.label)
-    pin.onfocus=pin.onpointerenter=()=>{note.textContent=p.hint}
-    pin.onblur=pin.onpointerleave=()=>{note.textContent=idle}
-    pin.onclick=()=>{
-      if(p.id==='trade')ctx.open('market')
-      else if(p.id==='camp')ctx.open('camp')
-      else ctx.travel(p.id)
-    }
-    return pin
-  })
-  // Tab follows the painted landmarks in reading order. Arrow keys move to
-  // the nearest landmark in that direction instead of cycling a flat list.
-  pins.forEach((pin,i)=>{
+    pin.onclick=e=>select(p,e)
+    pin.onfocus=()=>{if(!touch||pin.matches?.(':focus-visible'))show(p)}
+    pin.onblur=()=>{if(!armed)show()}
+    pin.onpointerenter=e=>{if(e.pointerType==='mouse')show(p)}
     pin.onkeydown=e=>{
       const direction={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]
       if(!direction||e.ctrlKey||e.altKey||e.metaKey)return
+      touch=false
       e.preventDefault()
       const [dx,dy]=direction
       let best=Infinity,target=i
       places.forEach(({x,y},j)=>{
-        const a=x-places[i].x,b=y-places[i].y
+        const a=x-p.x,b=y-p.y
         const forward=a*dx+b*dy,side=Math.abs(a*dy-b*dx)
-        if(forward>0&&forward+side*2<best){
-          best=forward+side*2
-          target=j
-        }
+        if(forward<=0)return
+        const score=forward+side+side*side/forward
+        if(score<best){best=score;target=j}
       })
       pins[target].focus()
+      show(places[target])
     }
+    return pin
   })
   const locate=e=>{
     const box=canvas.getBoundingClientRect()
-    const id=atlasHit((e.clientX-box.left)*W/box.width,(e.clientY-box.top)*H/box.height)
-    return pins.find(pin=>pin.dataset.place===id)
+    const id=atlasHit((e.clientX-box.left)*W/box.width,(e.clientY-box.top)*H/box.height,
+      touch?Math.min(48,10*W/box.width):8)
+    return places.find(p=>p.id===id)
   }
-  let pointed
   canvas.onpointermove=e=>{
-    const next=locate(e)
-    if(pointed===next)return
-    canvas.onpointerleave()
-    pointed=next
-    if(pointed){
-      canvas.style.cursor='pointer'
-      pointed.classList.add('pointed')
-      pointed.onpointerenter()
-    }
+    if(e.pointerType!=='mouse')return
+    touch=false
+    const p=locate(e)
+    canvas.style.cursor=p?'pointer':''
+    if(p!==active||armed)show(p)
   }
-  canvas.onpointerleave=()=>{
-    if(!pointed)return
-    pointed.classList.remove('pointed')
-    pointed.onpointerleave()
-    pointed=null
-    canvas.style.cursor=''
-  }
-  canvas.onclick=e=>locate(e)?.click()
-  const c=canvas.getContext?.('2d')
+  map.onpointerleave=e=>{if(e.pointerType==='mouse'&&!armed)show()}
+  canvas.onclick=e=>select(locate(e),e)
+  show()
+  // Keep all native controls usable on slow connections and if the map is offline.
   if(!c||typeof Image==='undefined')return
-  const plots=ctx.state?.journey?.garden?.plots||[]
-  // Navigation is immediately available, including on a slow or offline
-  // connection. A late load can paint only this particular dialog instance.
-  return Promise.all(layers.map(path=>loadLayer(path,ctx.art))).then(images=>{
+  return load(world).then(a=>{
     if(canvas.isConnected===false)return
-    paintAtlas(c,images,plots)
+    img=a
+    map.dataset.state=a?'ready':'offline'
+    show(active,!!armed)
   })
-}
-
-async function loadLayer(path,art){
-  const fallback=new URL(path,artRoot).href
-  const src=art?.[path]
-  for(const url of new Set([src,fallback])){
-    if(typeof url!=='string'||!url.startsWith(artRoot.href)&&!/^data:image\/(png|webp|jpeg);base64,/.test(url))continue
-    try{
-      const img=new Image()
-      img.src=url
-      await img.decode()
-      return img
-    }catch{}
-  }
-  return null
-}
-
-function paintAtlas(c,[farm,ranch,plaza],plots){
-  let seed=47
-  const random=n=>{seed=seed*16807%2147483647;return seed%n}
-  function rect(color,x,y,w,h){
-    c.fillStyle=color
-    c.fillRect(x,y,w,h)
-  }
-  function patch(color,x,y,w,h){
-    c.fillStyle=color
-    c.beginPath()
-    c.ellipse(x,y,w,h,0,0,Math.PI*2)
-    c.fill()
-  }
-  function diamond(color,x,y,w,h){
-    c.fillStyle=color
-    c.beginPath()
-    c.moveTo(x-w,y)
-    c.lineTo(x,y-h)
-    c.lineTo(x+w,y)
-    c.lineTo(x,y+h)
-    c.fill()
-  }
-  function polygon(points){
-    c.beginPath()
-    c.moveTo(...points[0])
-    for(const p of points.slice(1))c.lineTo(...p)
-    c.closePath()
-  }
-  // Reuse several different crowns from the market painting. Their uneven
-  // silhouettes hide the old scene boundaries without tiling a straight row.
-  const crowns=[[698,0,136,84],[916,0,78,50],[1240,0,96,49],[15,839,68,66],[1580,848,78,63]]
-  function tree(x,y,r){
-    patch('#1a3637',x,y+5,r*.9,r*.6)
-    if(plaza){
-      const points=[]
-      for(let i=0;i<24;i++){
-        const angle=i*Math.PI/12,d=r*(.77+random(24)/100)
-        points.push([x+Math.round(d*Math.cos(angle)),y+Math.round(d*.74*Math.sin(angle))])
-      }
-      c.save()
-      polygon(points)
-      c.clip()
-      c.drawImage(plaza,...crowns[random(crowns.length)],x-r,y-r*.75,r*2,r*1.5)
-      c.restore()
-    }else{
-      patch('#195947',x,y,r,r*.7)
-      patch('#468550',x-4,y-5,r*.72,r*.5)
-    }
-  }
-  rect('#86a257',0,0,W,H)
-  c.imageSmoothingEnabled=true
-  c.imageSmoothingQuality='high'
-  if(farm)c.drawImage(farm,-20,-20,620,390)
-  if(ranch)c.drawImage(ranch,600,-20,620,390)
-  // Nine beds at the same diamond anchors as the farm. Show the player's
-  // planted and mature plots without implying another way to work a field.
-  for(let n=0;n<9;n++){
-    const i=n%3,j=Math.floor(n/3),x=352+(i-j)*30,y=177+(i+j-2)*15,p=plots[n]
-    diamond('#663e2f',x,y+3,29,14)
-    diamond('#d19356',x,y,29,14)
-    diamond('#92512f',x,y,24,11)
-    for(let k=-1;k<=1;k++)diamond('#643b2a',x+k*10,y,6,4)
-    if(!p?.used||p.dead)continue
-    rect('#26492a',x-2,y-11,5,12)
-    diamond('#72ad36',x-5,y-10,8,5)
-    diamond('#aedd39',x+5,y-14,8,5)
-    if(p.mature)diamond('#ffcc47',x,y-20,7,9)
-  }
-  // River bank between the two estates and the woods around the junction.
-  for(let y=-5;y<348;y+=17)tree(603+random(16),y,25+random(17))
-  if(plaza)c.drawImage(plaza,0,310,W,590)
-  for(let x=0;x<W;x+=17){
-    const roof=x>336&&x<449||x>791&&x<871
-    tree(x,296+random(15),roof?26:30+random(17))
-  }
-  for(let i=0;i<42;i++){
-    const x=random(W)
-    tree(x,268+random(40),19+random(19))
-  }
-  for(let y=218;y<=326;y+=2){
-    const x=556+Math.round(11*Math.sin(y*.04))
-    rect('#096e78',x-25,y,50,2)
-    rect('#06999d',x-19+random(3),y,39,2)
-    rect('#55dbcc',x+random(40)-21,y,2+random(9),2)
-  }
-  // The two paths meet above the market gate, crossing the stream by a
-  // plank bridge. The terrain and road texture are stable across opens.
-  function trail(points){
-    const route=[]
-    for(let i=1;i<points.length;i++){
-      const [x,y,r]=points[i-1],[u,v,w]=points[i]
-      const steps=Math.ceil(Math.hypot(u-x,v-y)/4)
-      for(let n=0;n<steps;n++)route.push([Math.round(x+(u-x)*n/steps),Math.round(y+(v-y)*n/steps),r+(w-r)*n/steps])
-    }
-    for(const [x,y,r] of route){
-      patch('#735d35',x,y+2,r+random(5),r*.65+random(4))
-      for(let k=0;k<7;k++){
-        const u=x+random(Math.floor(r*2+14))-r-6,v=y+random(Math.floor(r*1.6+12))-r*.8-5
-        rect(['#547131','#769435','#9ca546','#bcc253'][random(4)],u,v,2+random(4),2+random(3))
-      }
-    }
-    for(const [x,y,r] of route)patch('#b98048',x,y,r+random(3),r*.65+random(2))
-    for(const [x,y,r] of route)patch('#c99055',x,y,r-1,r*.6)
-    for(const [x,y,r] of route){
-      rect(random(3)?'#d69f5e':'#b87842',x,y+random(Math.floor(r))-r/2,2+random(7),2)
-      if(!random(8)){
-        patch('#996440',x,y+2,5,3)
-        patch('#d6a971',x,y,5,3)
-      }
-      if(!random(8)){
-        const v=y+(random(2)?1:-1)*(r*.7+6)
-        rect('#f4eed5',x-3,v,7,3)
-        rect('#f4eed5',x-1,v-2,3,7)
-        rect('#ffca52',x-1,v,3,3)
-      }
-    }
-  }
-  trail([[889,224,10],[880,246,13],[838,275,13],[764,280,14],[714,300,10]])
-  trail([[246,238,8],[267,260,13],[320,284,13],[370,292,13],[456,274,15],
-    [519,273,16],[604,290,16],[656,287,15],[707,293,14],[733,311,11],[736,337,8],[727,367,4]])
-  // A two-tone compass rose marks north, over the ranch's riverbank.
-  patch('#2b2430',1134,62,41,41)
-  patch('#e7a754',1134,62,38,38)
-  patch('#1d3943',1134,62,34,34)
-  for(let i=0;i<8;i++){
-    const a=i*Math.PI/4,l=i===0?48:i%2?19:30
-    const point=(angle,r)=>[1134+Math.round(Math.sin(angle)*r),62-Math.round(Math.cos(angle)*r)]
-    for(const side of [-1,1]){
-      polygon([[1134,62],point(a+side*.7,10),point(a,l)])
-      c.fillStyle=i===0?(side<0?'#ff9881':'#ef523f'):(side<0?'#fff1bb':'#d89243')
-      c.fill()
-    }
-  }
-  diamond('#ffdb65',1134,62,6,6)
-  if(plaza){
-    // Keep the bridge's posts and undercut shadow. Clip away its old banks.
-    const outline=[[1444,470],[1479,445],[1482,427],[1498,420],[1510,425],[1510,431],[1615,451],[1624,447],[1640,453],[1640,486],[1628,484],[1604,510],[1604,538],[1584,547],[1573,543],[1571,528],[1471,502],[1462,512],[1444,507]]
-    c.save()
-    polygon(outline.map(([x,y])=>[467+(x-1444)*.82,232+(y-420)*.82]))
-    c.clip()
-    c.drawImage(plaza,1444,420,198,128,467,232,198*.82,128*.82)
-    c.restore()
-    return
-  }
-  rect('#3c2825',489,259,116,51)
-  for(let i=0;i<12;i++){
-    const x=491+i*9
-    rect(i%2?'#b76936':'#c57b40',x,261,8,41)
-    rect('#e19b54',x,261,3,40)
-  }
-  for(const y of [250,295]){
-    rect('#492527',478,y,136,10)
-    rect('#b56331',479,y+1,134,4)
-    rect('#ffbb67',479,y+1,134,2)
-    for(const x of [477,544,605]){
-      rect('#4a2827',x,y-6,13,22)
-      rect('#8f4829',x+2,y-4,7,18)
-      rect('#f9b765',x+2,y-4,9,5)
-    }
-  }
 }
