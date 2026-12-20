@@ -40,6 +40,8 @@ jobs:
         with:
           persist-credentials: false
       - run: node scripts/check-repository.mjs
+      - run: node contracts/ver-004/scripts/economy.mjs --check
+        if: always()
       - run: node frontend/ver-004/tests/design-build.mjs --check
         if: always()
       - run: node --test frontend/ver-004/tests/*.test.mjs

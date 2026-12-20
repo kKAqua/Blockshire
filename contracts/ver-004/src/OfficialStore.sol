@@ -8,7 +8,7 @@ import {ERC721Holder} from "@openzeppelin/contracts/token/ERC721/utils/ERC721Hol
 import {ERC1155Holder} from "@openzeppelin/contracts/token/ERC1155/utils/ERC1155Holder.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {Economy} from "./Economy.sol";
-import {Bestiary} from "./Bestiary.sol";
+import {GenesisPlan} from "./GenesisPlan.sol";
 import {Genesis} from "./Genesis.sol";
 import {Homestead} from "./Homestead.sol";
 import {Traits} from "./Traits.sol";
@@ -105,10 +105,12 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         // The cheapest recipe is two eggs or two wheat at the official sale price.
         _reference(Traits.Category.Fertilizer, 7000, 40);
         _reference(Traits.Category.Feed, 7001, 16);
+        GenesisPlan plan = home.plan();
         for (uint8 i = 0; i < 16; ++i) {
             (, uint16 seedCost, uint16 value,,,,) = home.crops(i);
+            (uint16 animalCost, uint256 petWei) = plan.stockPrices(i);
             _reference(Traits.Category.Seed, 3000 + i, seedCost);
-            if (i < 11) _reference(Traits.Category.Livestock, 5000 + i, home.plan().breed(i).cost);
+            if (i < 11) _reference(Traits.Category.Livestock, 5000 + i, animalCost);
             // Equal initial value per founder design, divided by its immutable cap.
             if (i < 13) _reference(Traits.Category.Character, i, 8000);
             if (i < 3) {
@@ -123,10 +125,7 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
                 prices[keccak256(abi.encode(c, uint32(1), id))] =
                     Price(Economy.toolPrice(id) * 1 ether, 1 ether, 0, 0, false, 1);
             }
-            if (i != 0) {
-                (,, uint256 amount) = Bestiary.stats((i - 1) % 5 + 1);
-                _default(Traits.Category.Pet, i, uint128(amount));
-            }
+            if (i != 0) _default(Traits.Category.Pet, i, uint128(petWei));
         }
     }
 
