@@ -442,7 +442,7 @@ test(
       ['disposalRule',[1000,1,20]], ['wellRecovery',[12000]], ['troughRule',[1100000,10]],
       ['actionWear-7006',[3]], ['expansion-false-1',[650,7]], ['expansion-true-0',[400,1]],
       ['starterGrant',[1400]], ['scoutCooldown',[510]], ['equipLimit',[4]], ['petTuning',[...s.world.petTuning.slice(0,12),370,180,490,6500,3]], ['repairPrice',[125]], ['encounterRate',[2500]], ['weights-1-1',[25,15,0]],
-      ['productionRates-2',[8000,200]], ['speed',[7]], ['FEE_BPS',[100]], ['questScale',[9000]], ['questTerms-4000',[8,30]],
+      ['productionRates-2',[8000,200]], ['speed',[7]], ['wishLimits',[2,9]], ['FEE_BPS',[100]], ['questScale',[9000]], ['questTerms-4000',[8,30]],
     ]
     const preview=structuredClone(s)
     for (const [id,values] of rules) {
@@ -461,6 +461,7 @@ test(
     for (const name of ['ScoutCooldownChanged','PetTuningChanged','RepairPriceChanged','SpeedChanged','StarterGrantSet','ExpansionSet','CropCareSet','AnimalCareSet','FeederPriceSet','WeightsChanged','FeeChanged','QuestScaleChanged','QuestTermsChanged'])
       assert.ok(edited.history.some(e=>e.event===name),name)
     const reopened=await openRound(wallet,data,m,who)
+    assert.deepEqual(reopened.state.world.wishLimits,[2,9])
     assert.equal(reopened.state.speed,7)
     assert.equal(reopened.manifest.speed,10)
     reopened.close()

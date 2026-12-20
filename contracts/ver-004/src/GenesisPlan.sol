@@ -282,14 +282,6 @@ contract GenesisPlan {
         return draft.breeds[id];
     }
 
-    /// Store initialization iterates 0..15. Animals start at 0 and pets at 1.
-    /// Keep the breed record decoder and the pet price table out of the nested
-    /// store creation code. Only the two cost fields cross this boundary.
-    function stockPrices(uint8 i) external view returns (uint16 animalCost, uint256 petWei) {
-        if (i < 11) animalCost = draft.breeds[i].cost;
-        if (i != 0) (,, petWei) = Bestiary.stats((i - 1) % 5 + 1);
-    }
-
     function thirst(uint8 id) external view returns (uint16) {
         return draft.thirst[id];
     }

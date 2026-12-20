@@ -108,9 +108,8 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         GenesisPlan plan = home.plan();
         for (uint8 i = 0; i < 16; ++i) {
             (, uint16 seedCost, uint16 value,,,,) = home.crops(i);
-            (uint16 animalCost, uint256 petWei) = plan.stockPrices(i);
             _reference(Traits.Category.Seed, 3000 + i, seedCost);
-            if (i < 11) _reference(Traits.Category.Livestock, 5000 + i, animalCost);
+            if (i < 11) _reference(Traits.Category.Livestock, 5000 + i, plan.breed(i).cost);
             // Equal initial value per founder design, divided by its immutable cap.
             if (i < 13) _reference(Traits.Category.Character, i, 8000);
             if (i < 3) {
@@ -125,14 +124,20 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
                 prices[keccak256(abi.encode(c, uint32(1), id))] =
                     Price(Economy.toolPrice(id) * 1 ether, 1 ether, 0, 0, false, 1);
             }
-            if (i != 0) _default(Traits.Category.Pet, i, uint128(petWei));
+            if (i != 0) {
+                (,, uint256 petWei) = plan.stats((i - 1) % 5 + 1);
+                _default(Traits.Category.Pet, i, uint128(petWei));
+            }
         }
     }
 
     // Keep initial unlisted designs on revision zero. Setting a valuation
     // never turns on a buyback or lists anything for sale.
-    function _reference(Traits.Category c, uint256 id, uint128 whole) private {
-        prices[keccak256(abi.encode(c, uint32(1), id))].sale = whole * 1 ether;
+    function _reference(Traits.Category c, uint256 id, uint16 whole) private {
+        // A uint16 whole-unit quote always fits into uint128 after scaling.
+        unchecked {
+            prices[keccak256(abi.encode(c, uint32(1), id))].sale = uint128(whole) * 1 ether;
+        }
     }
 
     function _produce(Traits.Category c, uint256 id, uint128 value, uint64 units, uint128 budget) private {
