@@ -1,12 +1,12 @@
 import {formatEther} from '../ethers.min.js'
-import {supportsAnimals} from './livestock.mjs'
-import {renderMarket} from './market.mjs?v=003rc5'
+import {supportsAnimals} from './livestock.mjs?v=buyback1'
+import {renderMarket} from './market.mjs?v=buyback1'
 import {renderRanch} from './ranch.mjs?v=003rc5'
 import {renderAtlas} from './atlas.mjs?v=studio3'
 import {renderAlbum} from './album.mjs?v=003rc5'
 import {renderForecast} from './forecast.mjs?v=studio3'
 import {renderField,renderFertilizer} from './field.mjs?v=003rc5'
-import {renderErrands,renderToolRack} from './errands.mjs?v=harvest2'
+import {renderErrands,renderToolRack} from './errands.mjs?v=buyback1'
 import {equipOp} from './draw/pools.mjs?v=003rc5'
 
 export function node(host,tag,value,cls){

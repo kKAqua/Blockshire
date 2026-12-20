@@ -85,3 +85,25 @@ test('the bag uses singular labels for the last water unit and bucket charge',as
   assert.match(toolStatus({...tool,id:7003}),/1 bucket charge$/)
   assert.match(toolStatus({...tool,id:7002,uses:2n}),/2 water units$/)
 })
+
+test('only a livestock buyer with live animal quotes offers the tavern shortcut',async t=>{
+  const {host,ctx,state,text}=setup(t),opened=[]
+  const npc={id:1n,name:'Tavern Maid',categories:192n,enabled:true,actions:3n}
+  state.npcs=[npc]
+  ctx.detail={npcId:1,site:'tavern'}
+  ctx.open=(...args)=>opened.push(args)
+  ctx.c={RoundPolicy:{animalView(){}},OfficialStore:{}}
+  renderErrands(host,ctx)
+  assert.doesNotMatch(text(),/Sell animals/)
+  ctx.c.OfficialStore.animalQuote=()=>{}
+  renderErrands(host,ctx)
+  await host.all().find(n=>n.textContent==='Sell animals').onclick()
+  assert.deepEqual(opened,[['store',{npcId:1,animalTab:'buyback'}]])
+  npc.categories=128n
+  renderErrands(host,ctx)
+  assert.doesNotMatch(text(),/Sell animals/)
+  npc.categories=192n
+  npc.actions=1n
+  renderErrands(host,ctx)
+  assert.doesNotMatch(text(),/Sell animals/)
+})

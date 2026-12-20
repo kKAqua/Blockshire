@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {AnimalAppraisal} from "./AnimalAppraisal.sol";
 import {IRoundAccess, IBoard} from "./IRoundAccess.sol";
 
 import {FarmBalance, BalanceFactory} from "./FarmBalance.sol";
@@ -47,6 +48,12 @@ interface IWildlife {
 }
 
 contract Homestead is WorldClock {
+    AnimalAppraisal public animalAppraisal;
+    function observeCare(address player,uint8 slot,uint8 position,uint8 action) external {
+        if (msg.sender != address(balanceRules)) revert InvalidModule();
+        if (action == 0 || action >= 3) animalAppraisal.observe(player,slot,position,action);
+    }
+
     TalentLogic public talentLogic;
     IWildlife public wildlife;
     ICare private care;
@@ -160,6 +167,7 @@ contract Homestead is WorldClock {
         IInventoryFactory factory = IInventoryFactory(engine.factory());
         talentLogic = ITalentLogicFactory(factory.roundFactory()).createTalentLogic();
         require(address(talentLogic.home()) == address(this));
+        animalAppraisal = new AnimalAppraisal();
         currency = token;
         treasury = shopTreasury;
         (farmGoods, items) = IEngineInventory(address(engine)).inventories();

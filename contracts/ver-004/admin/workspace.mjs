@@ -1,4 +1,4 @@
-import {initial, metadata} from './model.mjs?v=life1'
+import {initial, metadata} from './model.mjs?v=animals1'
 import {releaseTag} from '../scripts/deploy-core.mjs?v=tv1'
 import {saveDraft} from './round-link.mjs?v=tv1'
 

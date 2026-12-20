@@ -136,7 +136,7 @@ contract NpcBoard is ReentrancyGuard {
         epoch = home.epochBlock();
         dayLength = home.BLOCKS_PER_DAY();
 
-        _write(++npcCount, Npc("Tavern Maid", "tavern-maid", PRODUCT, 3, true));
+        _write(++npcCount, Npc("Tavern Maid", "tavern-maid", PRODUCT | (uint16(1) << uint8(Traits.Category.Livestock)), 3, true));
         _write(++npcCount, Npc("Workshop Master", "workshop-master", ITEMS, 7, true));
         _write(++npcCount, Npc("Produce Vendor", "produce-vendor", CROP, 3, true));
     }

@@ -1,13 +1,13 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {validPlan,playerAction,verifyTargets} from '../game/actions.mjs'
-import {animalPage,planAnimal,voucherStep,availableSpots} from '../game/livestock.mjs'
-import {renderMarket} from '../game/market.mjs'
+import {animalPage,planAnimal,voucherStep,availableSpots,animalBuybackQuote,planAnimalBuyback} from '../game/livestock.mjs'
+import {renderMarket,shopQuote} from '../game/market.mjs'
 import {planField} from '../game/field.mjs'
 import {planPen} from '../game/ranch.mjs'
 import {liveTraits} from '../game/live-traits.mjs'
 const addr=n=>'0x'+String(n).repeat(40),unit=10n**18n
-const a={Seed:addr(1),Farm:addr(2),Marketplace:addr(3),RoundPolicy:addr(3),Wildlife:addr(4)}
+const a={Seed:addr(1),Farm:addr(2),Marketplace:addr(3),RoundPolicy:addr(3),Wildlife:addr(4),OfficialStore:addr(5)}
 const account=addr('a'),seller=addr('b')
 function fixture(changes={}){
   const state={account,playing:true,active:true,speed:10,balance:100n*unit,journey:{garden:{climate:'plains',unlockedPens:1}},
@@ -32,6 +32,112 @@ function fixture(changes={}){
   return {account,a,c,state,m,provider:{getBlockNumber:()=>m.height},rows:[{collection:'Farm',id:'5000',name:'Chicken'}]}
 }
 const first=async ctx=>(await animalPage(ctx,ctx.m.owner===account)).animals[0]
+function tavern(changes={}){
+  const ctx=fixture({owner:account,price:0n,grade:2n,reason:0n,amount:8n*unit,version:50n,...changes})
+  const {c,m}=ctx
+  const npc={id:1n,name:'Tavern Maid',enabled:true,categories:192n,actions:3n}
+  ctx.state.npcs=[npc]
+  c.NpcBoard={npcs:(id,at)=>{assert.equal(id,npc.id);assert.equal(at.blockTag,m.height);return npc}}
+  c.Genesis={
+    active:who=>who===account,
+    checkOpen:(id,at)=>{assert.equal(id,4);assert.equal(at.blockTag,m.height)},
+    requireService:(id,category,service,at)=>assert.deepEqual([id,category,service,at.blockTag],[1n,6,1,m.height])
+  }
+  c.OfficialStore={animalQuote:(id,at)=>{
+    assert.equal(at.blockTag,m.height)
+    assert.equal(id,1n)
+    return [m.amount,m.version,m.grade,m.reason]
+  }}
+  return ctx
+}
+test('tavern accepts an individual in a bag or pen with no approvals and a full quote floor',async()=>{
+  for(const slot of [0n,3n]){
+    const version=slot===0n?50n:0n
+    const ctx=tavern({slot,version}),x=await first(ctx)
+    const q=await animalBuybackQuote(ctx.c,x,{blockTag:110})
+    const p=await planAnimalBuyback(ctx,1n,x,q)
+    assert.match(p.summary,/Healthy.*grade · Production paused.*permanently destroys/)
+    assert.deepEqual(p.steps,[{target:'OfficialStore',method:'sellAnimalAt',args:[1n,1n,8n*unit,version]}])
+    assert.ok(validPlan(a,p.steps,account))
+    assert.ok(!validPlan(a,[{target:'Farm',method:'setApprovalForAll',args:[a.OfficialStore,true]},...p.steps],account))
+    for(const [k,v] of [[0,0n],[1,0n],[2,0n],[2,unit+1n],[2,160001n*unit],[3,1n<<64n]]){
+      const args=[...p.steps[0].args];args[k]=v
+      assert.ok(!validPlan(a,[{...p.steps[0],args}],account))
+    }
+    const verified=[]
+    await verifyTargets(a,{addresses:a,codeHashes:a},p.steps,{
+      getBlockNumber:()=>110,getCode:key=>{verified.push(key);return key}
+    },code=>code)
+    assert.deepEqual(verified,[a.OfficialStore,a.RoundPolicy])
+    await p.validate()
+    await assert.rejects(shopQuote(ctx,1n,'Farm',5000n),/voucher/)
+  }
+})
+test('the wallet review rejects stale animal, service, grade, limits and payout',async()=>{
+  const ctx=tavern(),x=await first(ctx)
+  const q=await animalBuybackQuote(ctx.c,x,{blockTag:110})
+  const p=await planAnimalBuyback(ctx,1n,x,q)
+  for(const [key,value] of Object.entries({owner:seller,slot:3n,ready:100n,stage:1n,lastFed:499n,nonce:20n,
+    tick:3501n,price:8n*unit,amount:7n*unit,grade:1n,reason:6n,version:51n,removed:1n})){
+    const was=ctx.m[key]
+    ctx.m[key]=value
+    await assert.rejects(p.validate)
+    ctx.m[key]=was
+  }
+  ctx.state.npcs[0].categories=128n
+  await assert.rejects(p.validate,/merchant/)
+  ctx.state.npcs[0].categories=192n
+  ctx.state.npcs[0].actions=1n
+  await assert.rejects(p.validate,/merchant/)
+})
+test('unavailable or malformed buyback quotes cannot produce a sale',async()=>{
+  const ctx=tavern(),x=await first(ctx)
+  const read=()=>animalBuybackQuote(ctx.c,x,{blockTag:110})
+  const messages=[null,/living/,/Cancel/,/Collect/,/less than 1 SEED/,/daily/,/treasury/]
+  for(let i=1;i<=6;i++){
+    ctx.m.reason=BigInt(i)
+    const q=await read()
+    assert.match(q.message,messages[i])
+    await assert.rejects(planAnimalBuyback(ctx,1n,x,q))
+  }
+  ctx.m.reason=0n
+  for(const [key,value] of Object.entries({amount:1n,grade:4n,reason:7n,version:1n<<64n})){
+    const was=ctx.m[key];ctx.m[key]=value
+    await assert.rejects(read)
+    ctx.m[key]=was
+  }
+  for(const changes of [{stage:4n},{price:12n*unit},{ready:123n}]){
+    const other=tavern(changes)
+    const q=await animalBuybackQuote(other.c,await first(other),{blockTag:110})
+    assert.ok(q.message)
+  }
+})
+test('the animal tab shows the effective grade and retirement terms before submitting',async t=>{
+  const before=globalThis.document,ctx=tavern(),sent=[]
+  const make=tag=>({tag,style:{},children:[],append(child){this.children.push(child)},setAttribute(){},replaceChildren(){this.children=[]},
+    all(){return [this,...this.children.flatMap(c=>c.all())]},contains(node){return this.all().includes(node)},querySelectorAll(){return []}})
+  globalThis.document={createElement:make};t.after(()=>{globalThis.document=before})
+  const host=make('main')
+  const show=()=>renderMarket(host,{...ctx,section:'store',detail:{npcId:1,animalTab:'buyback'},send:p=>sent.push(p)})
+  const find=text=>host.all().find(el=>el.textContent?.includes(text))
+  await show()
+  assert.ok(find('Buyback grade · Production paused'))
+  assert.ok(find('retires it permanently'))
+  assert.equal(sent.length,0)
+  await find('Sell & retire · 8 SEED').onclick()
+  assert.equal(sent[0].steps[0].method,'sellAnimalAt')
+  ctx.m.reason=6n
+  await show()
+  assert.ok(find('treasury'))
+  assert.ok(!find('Sell & retire'))
+  ctx.m.stage=4n
+  await show()
+  assert.ok(find('Only living'))
+  assert.ok(!find('Sell & retire'))
+  delete ctx.c.OfficialStore.animalQuote
+  await show()
+  assert.ok(!find('Sell animals'))
+})
 test('the album uses the published block for lifespan and care, including custom changes',async()=>{
   const ctx=fixture()
   Object.assign(ctx.state,{blockTag:110,rules:{

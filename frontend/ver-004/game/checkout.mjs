@@ -1,7 +1,7 @@
 import {presentOffer} from './admission.mjs?v=genesis1'
-import {node,button,units} from './panels.mjs?v=003rc5'
+import {node,button,units} from './panels.mjs?v=buyback1'
 import {tokenAmount} from '../onboarding.mjs'
-import {paymentPlan} from './session.mjs?v=003rc5'
+import {paymentPlan} from './session.mjs?v=buyback1'
 const label={faucet:'Collect 1,000 test tokens',activateAtGrant:'Activate account',requestDraw:'Draw a pack',requestAdminDraw:'Draw again from shared supply',claim:'Collect your card',
   deliver:'Complete delivery',equip:'Equip',buy:'Buy',plant:'Plant',fertilize:'Fertilize',water:'Water',harvest:'Harvest',
   claimToolAt:'Claim a free tool',buyToolAt:'Buy a tool',drawWater:'Draw water',fillTrough:'Fill trough',craftAtCost:'Craft supplies',
@@ -23,6 +23,7 @@ export function describe({target,method,args},addresses){
     if(method==='cancelAnimal')return 'Cancel listing for '+name
   }
   if(method==='safeTransferFrom'&&args[1]===addresses?.RoundPolicy)return 'Redeem 1 adoption voucher · Farm #'+args[2]
+  if(method==='sellAnimalAt')return 'Sell & retire animal #'+args[1]+' · Merchant #'+args[0]+' · Receive at least '+units(args[2])+' SEED'
   if(target==='WishingPool'){
     if(method==='discard')return 'Transfer selected NFTs to the game treasury'
     if(method==='settle')return 'Process queued wishes in order'

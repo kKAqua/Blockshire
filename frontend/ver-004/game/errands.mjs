@@ -1,6 +1,7 @@
 import {toolGauge} from './balance.mjs?v=003rc5'
 import {rainNow,dayLength} from './clock.mjs'
 import {operation, vendors} from './tool-actions.mjs?v=003rc5'
+import {supportsAnimalBuyback} from './livestock.mjs?v=buyback1'
 
 const unit=10n**18n
 const money=value=>{
@@ -357,6 +358,8 @@ export function renderErrands(host,ctx){
   const tools=s.tools.some(t=>vendors(s.npcs,t.id).includes(npc))
   const atWorkshop=detail?.site==='market'
   if(trade&&(!tools||atWorkshop))button(actions,bits(npc.actions,1)?(bits(npc.actions,2)?'Buy & sell':'Shop'):'Sell goods',()=>open('store',{npcId}))
+  if(bits(npc.actions,2)&&bits(npc.categories,64)&&supportsAnimalBuyback(ctx.c))
+    button(actions,'Sell animals',()=>open('store',{npcId,animalTab:'buyback'}))
   if(craft)button(actions,'Craft supplies',()=>open('craft',{npcId}))
   button(actions,'My tasks',()=>open('tasks'),true)
   if(tools){

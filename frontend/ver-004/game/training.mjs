@@ -1,12 +1,12 @@
 // A small, disposable practice farm. No account, provider, signer or real inventory.
-import {createPractice,practiceTools,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat,listChicken,animalFee,chickenQuote,tradeChicken} from './practice.mjs?v=animal1'
+import {createPractice,practiceTools,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat,listChicken,animalFee,chickenQuote,tradeChicken,animalBudget,animalQuote,sellChicken} from './practice.mjs?v=buyback1'
 import {createPlaza,sharedProfile} from './plaza.mjs?v=eaves6'
 import {showDiscard} from './discard.mjs'
 import {showWish,wishRewards} from './plaza-wish.mjs'
 import {mountWorld} from './world/index.mjs?v=eaves6'
 import {renderJournal,activity} from './journal.mjs?v=harvest2'
-import {node,button,renderPanel,heading} from './panels.mjs?v=harvest2'
-import {renderToolRack} from './errands.mjs?v=harvest2'
+import {node,button,renderPanel,heading} from './panels.mjs?v=buyback1'
+import {renderToolRack} from './errands.mjs?v=buyback1'
 import {weatherIcon} from './forecast.mjs?v=studio3'
 
 const $=id=>document.getElementById(id)
@@ -181,12 +181,12 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
       const rail=node(host,'div',null,'study-bar'+(water?' water':''))
       node(rail,'div').style.width=Math.max(0,Math.min(100,portion))+'%'
     }
-    const order=(fn,view='market')=>{
+    const order=(fn,view='market',params={})=>{
       if(!host.isConnected||ended)return
       try{
         const result=fn()
         repaint()
-        open(view,{},result)
+        open(view,params,result)
       }catch(error){open(section,detail,error.message)}
     }
     const run=(action,i=0,j)=>{
@@ -310,10 +310,14 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
       const offer=a.sale?' · '+a.sale.price+' SEED · Expires in '+time(a.sale.expiry*rules.ticksPerBlock-s.tick):''
       entry(5000,'Chicken #'+a.serial+' · '+status,where+offer+' · '+deadline)
     }
-    if(['market','animalOrder','animalReview'].includes(section)){
+    function ownedAnimals(){
       const own=s.loose.map(a=>({a,where:'In bag'}))
       for(const [i,p] of s.pens.entries())for(const a of p.animals)
         if(a.occupied)own.push({a,where:'In pen '+(i+1),inside:true})
+      return own
+    }
+    if(['market','animalOrder','animalReview'].includes(section)){
+      const own=ownedAnimals()
       const neighbor=s.neighbor?.loose.filter(a=>a.sale).map(a=>({a,where:'Neighbor’s bag',neighbor:true}))||[]
       line('Local animal market · '+s.seed+' SEED · No wallet or online trades.','study-note')
       if(section==='animalOrder'){
@@ -331,7 +335,7 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
         price.min='2'
         price.max='160000'
         price.step='1'
-        price.value=String(rules.chickenCost)
+        price.value=String(s.chickenCost)
         const until=node(node(inputs,'label','Duration '),'select')
         for(const [n,label] of [[1800,'1 hour'],[43200,'1 day'],[302400,'7 days']]){
           node(until,'option',label).value=String(n)
@@ -379,7 +383,7 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
         return
       }
       if(!s.neighbor){
-        line('Invite a practice neighbor to buy or sell. They receive one 1,000 SEED grant from the same reserve and adopt one chicken for 45 SEED.')
+        line('Invite a practice neighbor to buy or sell. They receive one 1,000 SEED grant from the same reserve and adopt one chicken for '+s.chickenCost+' SEED.')
         doIt(nav(),'Invite practice neighbor','invite')
       }else line('Practice neighbor · '+s.neighbor.seed+' SEED · Their first listing starts outside a pen.')
       if(!neighbor.length&&s.neighbor)line('No other listings right now.')
@@ -436,7 +440,7 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
         },'secondary')
       }
       line(editorMode?'Editor · Local practice with saved artwork. Use Scene Design to change the starting scene.':'Local practice · '+['Emerald Plains','Sunshore','Snow Highlands'][region]+'. Progress resets when you leave or reload. Nothing is saved to a wallet.','study-note')
-      line('Try wheat and chickens with the starting prices. This lesson uses fixed example yields and leaves out special abilities, market limits and random events.')
+      line('Try wheat and chickens with the starting prices. This lesson uses fixed example yields and leaves out special abilities, produce limits and random events.')
       const examples=nav()
       see(examples,'Try automatic feeding','feeder')
       see(examples,'Try shop restocking','restock')
@@ -519,10 +523,48 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
     }
     if(section==='npc'){
       const eggs=detail.npcId===1
+      const buyback={npcId:1,category:6}
+      if(eggs&&detail.category===6){
+        const available=animalBudget(s),review=detail.serial!=null
+        const items=ownedAnimals().filter(({a})=>!review||a.serial===detail.serial)
+        if(review&&!items.length)return open('npc',buyback,'That chicken is no longer available.')
+        back(()=>open('npc',review?buyback:{npcId:1}))
+        line('Tavern Maid · Animal buyback · '+s.seed+' SEED','study-note')
+        line('Today · '+available.units+' chickens left · '+available.budget+' SEED for chickens · '+
+          available.dailyCategoryBudget+' SEED for all animals. Resets at 00:00 UTC.')
+        if(!items.length)line('Use a chicken adoption voucher at the ranch first. You can sell from your bag or pen.')
+        const blocked=['','The shop only buys living animals.','Cancel the market listing first.',
+          'Finish production and collect or clear the cycle first.','Worth less than 1 SEED.',
+          'Daily buyback limit reached.','The treasury has insufficient SEED.']
+        for(const {a,where} of items){
+          chickenCard(a,where)
+          const q=animalQuote(s,a.serial,available.day)
+          const grade=['Healthy','Hungry','Production paused','Critical','Dead'][q.grade]
+          line('Buyback grade · '+grade+(q.bps?' · '+q.bps/100+'%':''))
+          if(q.reason){line(blocked[q.reason],'warn');continue}
+          if(!review){
+            see(nav(),'Review sale · '+q.payout+' SEED','npc',{...buyback,serial:a.serial})
+            continue
+          }
+          line('Adoption price '+a.adoptionCost+' · Current voucher '+s.chickenCost+' · Shop price '+s.officialChickenPrice+' SEED')
+          line(q.base+' SEED × '+q.bps/100+'% × '+q.left+' / '+q.lifetime+' lifetime ticks = '+q.payout+' SEED, rounded down.','study-note')
+          line('The shop permanently destroys this animal and its backing voucher. No produce or voucher is returned.','warn')
+          if(q.refund)line('The empty pen returns '+q.refund+' unused wheat to your bag.')
+          button(nav(),'Sell & retire · '+q.payout+' SEED',()=>order(()=>sellChicken(s,q),'npc',buyback))
+        }
+        if(review)see(nav(),'Back to animals','npc',buyback)
+        else{
+          line('Feeding alone cannot restore the buyback grade. Each egg collected while healthy improves it by one grade.')
+          go(nav(),'Go to ranch','ranch')
+          see(nav(),'Back to Tavern Maid','npc',{npcId:1})
+        }
+        return
+      }
       line('Practice shop · '+s.seed+' SEED · Produce you sell goes straight back on sale.','study-note')
       if(!eggs)line('Chickens eat one wheat per feeding. Save some before selling.')
       produce(s,eggs)
-      if(!eggs)store(nav())
+      if(eggs)see(nav(),'Sell animals','npc',buyback)
+      else store(nav())
       go(nav(),'Go to farm','farm')
       return
     }
@@ -587,7 +629,7 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
         if(!s.rain&&s.bucket&&p.level<p.capacity)doIt(host,'Fill trough','trough',i)
         const buy=nav()
         if(p.count<3){
-          doIt(buy,'Buy voucher · '+rules.chickenCost+' SEED','buyChicken',i,0,s.seed<rules.chickenCost)
+          doIt(buy,'Buy voucher · '+s.chickenCost+' SEED','buyChicken',i,0,s.seed<s.chickenCost)
           if(s.chickens)doIt(buy,'Use voucher · '+s.chickens+' owned','move',i)
           for(const a of s.loose)if(!a.dead&&!a.sale)doIt(buy,'Move in #'+a.serial,'restable',i,a.serial)
           line('Use one voucher here to raise a chicken. Its '+time(s.lifespans[5000])+' lifespan starts at adoption. Returning animals keep their age and hunger.')
@@ -607,7 +649,7 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
       see(nav(),'Back to journal','journal')
       return
     }
-    line(section==='camp'?'Visit the Collection to see all pets. Taming is available in wallet play.':'Sell wheat at the produce stall and eggs at the Tavern in practice.')
+    line(section==='camp'?'Visit the Collection to see all pets. Taming is available in wallet play.':'Sell wheat at the produce stall and eggs or live chickens at the Tavern in practice.')
     if(section==='camp'){
       see(nav(),'View pets','album',{collection:'Wildlife'})
       {

@@ -50,7 +50,7 @@ export function checkFeederRuntime(code) {
 // The clone's 45-byte ERC-1167 runtime must point to this exact target. The
 // logic contains no immutable substitutions, so its runtime is release-pinned.
 // Linux, Foundry v1.11.0, solc 0.8.30. Includes the natural lifetime cutoff.
-const fixedLogicHash = '0xda3b1ac10ea68b1ef30b4bc1b9c4e5989fbe61ffdbeae837343e41f2b034ad18'
+const fixedLogicHash = '0xbabde4b02b4f3544c7e108282646332fb41d9eaa34cda740f6852e0db7934681'
 const legacyLogicHash = '0x38fec1dac5be39a75f496b3a151a3c0ff1feefcaf9add27198b241d184547930'
 export function balanceProxyRuntime(factory) {
   const target = getCreateAddress({from:factory,nonce:1}).slice(2).toLowerCase()
@@ -95,6 +95,12 @@ export function checkReleaseInterface(tag,modules,profile='sepolia') {
     check(valid,'Ver. 004 RC4 缺少或不兼容的接口 '+name+'.'+method+'，请重新构建部署包。')
   }
   requireMethod('OfficialStore','burnProduce','uint256,uint256,uint256,uint256')
+  requireMethod('OfficialStore','animalTerms','uint8','uint16[4],uint16,uint32,uint64,uint256,uint256')
+  requireMethod('OfficialStore','setAnimalTerms','uint8,uint16[4],uint16,uint32,uint64')
+  requireMethod('OfficialStore','animalQuote','uint256','uint256,uint64,uint8,uint8')
+  requireMethod('OfficialStore','sellAnimalAt','uint256,uint256,uint256,uint64')
+  requireMethod('Homestead','animalAppraisal','','address')
+  requireMethod('RoundPolicy','retireForStore','uint256,address')
   const runtime=modules.OfficialStore.deployedBytecode?.object
   if(runtime) checkStoreRuntime(runtime)
   requireMethod('Genesis','drawGenesisBundle','uint8')
@@ -529,6 +535,14 @@ export async function verifyLive(provider, profile, m, abis) {
         check(live===getCreateAddress({from:a.RoundPolicy,nonce:1}) && await provider.getCode(live,at.blockTag)!=='0x','Wrong livestock collection origin')
         const nft=new Contract(live,['function policy() view returns(address)'],provider)
         check(await nft.policy(at)===a.RoundPolicy,'Wrong livestock collection policy')
+      }
+      if(abis.OfficialStore.some(e=>e.type==='function' && e.name==='animalQuote')){
+        // AssetRegistry creates the three founder collections first.
+        const book = await contract('Homestead').animalAppraisal(at)
+        check(book===getCreateAddress({from:a.Homestead,nonce:4}) && await provider.getCode(book,at.blockTag)!=='0x',
+          'Wrong livestock appraisal origin')
+        const [rates]=await store.animalTerms(0,at)
+        check(rates[0]<=10000n&&rates[0]>rates[1]&&rates[1]>rates[2]&&rates[2]>rates[3], 'Invalid livestock quote bands')
       }
       const [breed]=await contract('FarmBalance').breedRule(0,at)
       const rule=await contract('FarmBalance').disposalRule(at)

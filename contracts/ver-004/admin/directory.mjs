@@ -108,6 +108,7 @@ export function searchable(scope,rows) {
       action('库存','stock',r.key,'mintStock 上架 下架 铸入 在售 listChecked '+([5,7].includes(r.c)?'销毁 burnProduce':'')),
       action('发行','issue',r.key,'铸造 供应量 上限 '+(r.g>1?'配方 触发条件 configureChecked 冻结':'')),
       action('单件图片','imageUri',r.key,'图片地址 Token ID setImageURI 元数据')]
+    if(r.c===6&&r.g===1&&s.animalTerms)actions.push(action('活体收购','animalTerms',r.key,'动物收购 牧场 回购 健康 饥饿 停产 濒死 每日限量 日预算 setAnimalTerms'))
     if(r.c<4)actions.push(action('天赋','talent',r.key,'加成 editDesignChecked '+(scope.effects||[]).join(' ')))
     add(r.zh+' #'+r.id,r.collection+' · '+(r.g===1?'Genesis':'第 '+r.g+' 代'),actions,assetWords(r))
   }

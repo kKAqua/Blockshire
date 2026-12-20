@@ -1,7 +1,7 @@
 // Recompute the Ver. 004 default economy using Node only. No RPC, wallet or signing.
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
-import { cropPrices, productPrices, toolPrices, sickle, limits, disposalFee, cropWater } from './economy-data.mjs'
+import { cropPrices, productPrices, toolPrices, sickle, limits, animalLimits, disposalFee, cropWater } from './economy-data.mjs'
 
 const text = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8')
 const json = file => JSON.parse(text(file))
@@ -262,6 +262,28 @@ assert.equal(cropProfit.length, 37)
 assert.equal(animalProfit.length, 25)
 assert.ok(Math.max(...waterNeeds) * 4 >= 3 * trough)
 assert.ok(Math.max(...extraHarvestCost) <= 0.00181 && Math.max(...extraDisposalCost) <= 0.09)
+// The three price references agree at launch. Compute in one step so an
+// integer SEED threshold is never crossed by premature rounding.
+const liveRows = [], firstLosses = [], cashOutRounds = []
+const healthyBid = (cost, age) => Math.floor(cost * 5000 * (animalLife - age) / (10000 * animalLife))
+for (const [i, b] of breeds.entries()) {
+  const net = productPrices[i].buyback - b.amount * crops[b.food].buyback
+  const start = healthyBid(b.cost, 0)
+  const cases = herds.filter(h => h.i === i).map(({ ticks }) => {
+    const loss = n => b.cost - n * net - healthyBid(b.cost, n * ticks)
+    let rounds = 1
+    while (loss(rounds) > 0 && rounds < 12) rounds++
+    assert.ok(loss(1) > 0 && loss(rounds) <= 0 && rounds * ticks < animalLife)
+    firstLosses.push(loss(1))
+    cashOutRounds.push(rounds)
+    return [loss(1), rounds]
+  })
+  for (const pair of cases) assert.deepEqual(pair, cases[0], 'Different exit figures by region for breed ' + i)
+  liveRows.push([zh.get(5000 + i), ...cases[0], healthyBid(b.cost, animalLife / 2),
+    Math.min(animalLimits.units, Math.floor(animalLimits.budget / start))])
+}
+assert.equal(firstLosses.length, 25)
+assert.deepEqual([span(firstLosses), span(cashOutRounds)], ['17–91', '4–5'])
 const precise = value => Number(value.toFixed(5))
 
 // Check the NPC path as well as the store spread. Task payouts are whole SEED.
@@ -289,13 +311,15 @@ for (const [, id, units, base] of jobs) {
   const reward = Number(base)
   assert.ok(reward > value && reward < 2 * value, 'Task imbalance ' + id)
 }
-const totalBudget = limits[5].dailyCategoryBudget + limits[7].dailyCategoryBudget
+const totalBudget = limits[5].dailyCategoryBudget + animalLimits.dailyCategoryBudget + limits[7].dailyCategoryBudget
+const afterGrants = initial - 13 * grant
+assert.deepEqual([totalBudget, afterGrants, afterGrants - totalBudget], [83000, 147000, 64000])
 const beforeChicken = grant - plots[0] - pens[0] - 2 * crops[0].seedCost
 const remaining = beforeChicken - breeds[0].cost
 const fullBuild = sum(plots) + sum(pens) + toolPrices[7004] + 2 * toolPrices[7005]
 assert.equal(sum(wear), 200)
 assert.equal(fullBuild, 30280)
-assert.ok(initial >= 2 * totalBudget && beforeChicken >= reserve && remaining >= minimumRestart)
+assert.ok(afterGrants >= totalBudget && beforeChicken >= reserve && remaining >= minimumRestart)
 
 // Topping up a partially filled can replaces only the missing water. Simulate a
 // complete 100-use tool to count leftover water discarded on its last use.
@@ -610,6 +634,16 @@ ${table(['动物', '平原', '海岸', '高地', '满栏粮田', '每 tick 耗�
 - 额外加速饲料用 2 份小麦或 1 份玉米合成，最低放弃 ${deliverables.get(7001)}。仍要另交动物所需食物，只缩短 20% 的本轮生产时间。以晴天最高自产毛利 30 估算，节省的时间仅值约 6。更适合赶任务或调整天气窗口。
 - 商店购入食物再饲养，单轮毛利为 ${span(purchasedMargins)}。猪会亏损。其余动物仍需占栏、投入本金和等待，并承担天气损失。官方回购的农作物和畜产品自动入库并按回购数量追加上架。挂牌成交款回流回购池，不冲减当日已用额度。
 
+### 酒馆收购活体
+
+取领养时牧场券价、现行牧场券价和商场同品种官价的最低值。按实际状态和恢复记录中较差的一档，健康、饥饿、停产、濒死依次乘 50%、35%、20%、5%，再乘剩余寿命占比，最后向下取整。死亡或不足 1 SEED 不收。补喂不直接提价，健康收取有产出的一轮最多恢复一档。详见[各档报价](LIVESTOCK.zh-CN.md#tavern)。
+
+下表按晴天、领养后立即投喂、每轮及时收取并以官价卖出产物和健康个体计算。首轮亏损为购入加一餐自产粮价值，扣去产物收入和个体收购款。连续生产的回本轮数含最后一次卖出动物的收入，未计工具和建栏。逐一核对 ${firstLosses.length} 个适生组合，同品种跨地区结果一致。
+
+${table(['品种', '首轮卖出亏损', '连续生产回本轮数', '半寿命健康价', '满寿命健康限收只数'], liveRows)}
+
+平原鸡连续生产 4 轮约 24 分钟，卖蛋扣粮余 24，再卖鸡得 22，扣购入 45 后余 1。频繁换鸡会消耗活体回购额度。每个 UTC 日每品种最多 ${animalLimits.units} 只且支出不超过 ${animalLimits.budget} SEED，分类 6 共享 ${animalLimits.dailyCategoryBudget} SEED。末列假设其他品种未占额度，实际还受可用余额限制。
+
 <a id="feeder"></a>
 ## 自动喂食槽与离线成本
 
@@ -708,13 +742,13 @@ ${table(['动物', '每只日耗', '满栏日耗', '满槽续航（分:秒）', 
 
 按四季等长、成熟日均匀分布估算。雨占 20%，产量乘 1.2。平原、海岸夏季雷暴占 10%，死亡率 5%，存活产量乘 0.7。平原冬季雪占 25%，死亡率 8%，存活产量乘 0.6。高地全年雪占 30%，适生系数为 8 的品种产量乘 1.2，其余死亡率 3%，存活产量乘 0.75。天气死亡时本轮产量为零。恢复同等畜牧产能需清理原槽并补购动物。合约对非整数产量按余数概率进位。受损或饥饿乘 0.75，不计入正常经营表。
 
-- 全轮固定发行并一次划入回购池的 SEED 共 ${initial}。种子、动物、开拓、自动喂食槽解锁、工具、动物清理和购买官方挂牌商品的款项回流池中。作物每个 UTC 日全服限 ${limits[5].dailyCategoryBudget}，每种同时限 ${limits[5].units} 件和 ${limits[5].budget}。畜产全服限 ${limits[7].dailyCategoryBudget}，每种同时限 ${limits[7].units} 件和 ${limits[7].budget}。日额度于 UTC 零点重置，池余额不会自动恢复。仅按回购日上限计算，扣除任何激活与任务支出前的理论覆盖期为 ${initial / totalBudget} 个整日。13 个钱包各领取 1000 后剩 147000，仅可覆盖 1 个满额回购日并余 67000，实际还要扣除任务承诺。
+- 全轮固定发行并一次划入回购池的 SEED 共 ${initial}。种子、动物、开拓、自动喂食槽解锁、工具、动物清理和购买官方挂牌商品的款项回流池中。作物每个 UTC 日全服限 ${limits[5].dailyCategoryBudget}，每种同时限 ${limits[5].units} 件和 ${limits[5].budget}。畜产全服限 ${limits[7].dailyCategoryBudget}，每种同时限 ${limits[7].units} 件和 ${limits[7].budget}。活体另限 ${animalLimits.dailyCategoryBudget}。三类全服日上限合计 ${totalBudget}，只代表满额成交的压力情景，开局不会预扣。UTC 零点只重置额度。忽略回流和任务预留，初始余额能支付 ${Math.floor(initial / totalBudget)} 个满额回购日。13 个钱包各领取 ${grant} 后剩 ${afterGrants}，支付一个满额日后余 ${afterGrants - totalBudget}。
 - 13 人都按上述开局推进到第 3 块地，同日需卖 ${13 * n * wheatSold} 份麦和 ${13 * (n - 1)} 枚蛋，低于单品及品类上限。若 13 人全开 9 块地、晴天首浇后全天无间断单种小麦，约有 ${fullDayWheat} 份产量，当日官方最多接收 ${wheatCap} 份，约占 ${fmt(wheatCap * 100 / fullDayWheat)}%。满级农场需要分散品种、留粮养殖或进行玩家交易。表中按回购价估值的利润只在成交时兑现。
 - 8 类交付任务逐一核对材料成本，包括两条合成路线。默认整枚奖励低于从官方买齐原料的最低成本，且高于按回购价直接出售自产材料。接单时由回购池预留任务奖励，按 UTC 日计算的默认及最高额度为每人 100、全服 5000。激活与回购只能使用扣除未过期任务预留后的余额。未接任务和过期任务不占用资金。
 
 ## 复算
 
-在 contracts/ver-004 下运行 \`node scripts/economy.mjs --check\` 校验双份默认配置、价格、任务、扩建、供水、清理费、照料边界、整栏储粮、错峰与同刻扣粮、自动槽预算及本表。调整默认值后运行 \`node scripts/economy.mjs --write\` 更新报告。只依赖 Node.js，不连接钱包。本表只描述初始状态。管理员调整生产、资源、天气、奖励、倍率或价格后，应按链上实际条件重新测算。
+在 contracts/ver-004 下运行 \`node scripts/economy.mjs --check\` 校验双份默认配置、价格、任务、扩建、供水、清理费、照料边界、整栏储粮、错峰与同刻扣粮、自动槽预算、活体回购及本表。调整默认值后运行 \`node scripts/economy.mjs --write\` 更新报告。只依赖 Node.js，不连接钱包。本表只描述初始状态。管理员调整生产、资源、天气、奖励、倍率或价格后，应按链上实际条件重新测算。
 `
 const dir = new URL('../../../docs/ver-004/', import.meta.url)
 const dest = new URL('ECONOMY.zh-CN.md', dir)
@@ -730,6 +764,7 @@ console.log(JSON.stringify({
   maxTroughDemand: Math.max(...waterNeeds), dailyWater: canDrain + bucketDrain,
   dailyCan: canDrain, dailyBuckets: bucketDrain, dryScenarios: scenarios.length, minWell: lowPoint,
   starterRemaining: remaining, plotThreeCycle: n, unlockCycle, unlockRemaining, delayed, buildWithFeeders,
+  totalBudget, firstRoundLoss: span(firstLosses), cashOutRounds: span(cashOutRounds),
   idleMeals, pendingMeals, sickleWear, disposalFees: fees, emergencyFee, fullBuild, tasks: jobs.length
 }))
 

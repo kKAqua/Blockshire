@@ -1,6 +1,6 @@
 import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=1'
 import {aggregate} from './rpc-aggregate.mjs?v=1'
-import {validPlan,verifyTargets} from './actions.mjs?v=003rc5'
+import {validPlan,verifyTargets} from './actions.mjs?v=buyback1'
 import {BrowserProvider, Contract, getAddress, sha256, keccak256} from '../ethers.min.js'
 import {verifyLive, network, check} from '../deploy-core.mjs'
 import {readOnboarding, startOperation, enabledPrice} from '../onboarding.mjs'
@@ -120,6 +120,11 @@ async function verify(provider, m, c, abi, report) {
   // Earlier rounds do not have serialised livestock. For a lifecycle round
   // the trading policy itself takes payment and receives the exact voucher.
   const policy=c.RoundPolicy.interface
+  const store=c.OfficialStore.interface
+  if(store.hasFunction('animalQuote')||store.hasFunction('sellAnimalAt'))
+    check(policy.hasFunction('animalView')&&store.hasFunction('animalQuote(uint256)')&&
+      store.hasFunction('sellAnimalAt(uint256,uint256,uint256,uint64)'),
+      'The animal buyback interface is incomplete.')
   if(policy.hasFunction('animalView')||policy.hasFunction('maxLifespan')||c.Homestead.interface.hasFunction('cropExpiresAt')){
     const methods=['animalView','animalSale','animalCareTraits','serialAt','liveCount','maxLifespan','animalNFT',
       'listAnimal','buyAnimal','cancelAnimal','disposeAnimal','restable','withdrawAnimal']

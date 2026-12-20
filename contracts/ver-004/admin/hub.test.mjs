@@ -114,6 +114,7 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
       assert.equal(html.includes('maxLifespan-'+r.id+'|'+r.key),[4,6].includes(r.c))
       if (!crop) assert.ok(html.includes('feederPrice|'+r.key))
     }
+    assert.equal(html.includes('data-act="animalTerms"'),r.c===6)
     if(r.c>=11) assert.ok(html.includes('setDurability|'+r.key))
   }
   await click('linkedAsset','3-1-5')
@@ -162,6 +163,30 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
   assert.match(app.innerHTML,/23%/)
   assert.ok(app.innerHTML.includes('<h2>'+catalogRows.find(r=>r.key==='5-1-4000').zh+'</h2>'))
   await click('linkedAsset','6-1-5000')
+  await click('animalTerms','6-1-5000')
+  assert.match(dialog.innerHTML,/健康.*饥饿.*停产.*濒死/)
+  assert.equal(fields.enabled,undefined)
+  assert.deepEqual([0,1,2,3].map(i=>fields['animalRate'+i].value),['5000','3500','2000','500'])
+  assert.equal(fields.animalUnits.value,'12')
+  assert.equal(fields.animalBudget.value,'600')
+  fields.animalRate0.value='3500'
+  await click('submit','',true)
+  assert.match(el('.err').textContent,/严格递减/)
+  fields.animalRate0.value='5200'
+  fields.animalRate3.value='0'
+  fields.animalBudget.value='123'
+  await accept()
+  assert.match(app.innerHTML,/52%.*35%.*20%.*0%/)
+  await click('animalTerms','6-1-5000')
+  assert.equal(fields.animalBudget.value,'123')
+  await click('budget','6')
+  assert.equal(fields.daily.value,'3000')
+  fields.daily.value='2400'
+  await accept()
+  await click('price','6-1-5000')
+  assert.equal(fields.enabled.checked,false)
+  assert.match(dialog.innerHTML,/未兑换领养券回购/)
+  await click('close')
   await click('worldEdit','maxLifespan-5000|6-1-5000')
   assert.match(dialog.innerHTML,/牧场使用领养券入栏/)
   assert.equal(fields.rule0.value,'6048000')

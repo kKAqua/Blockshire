@@ -1,14 +1,14 @@
 import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=fixed1'
-import { searchable, search, renderRows } from './directory.mjs?v=life1'
-import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus } from './workspace.mjs?v=life1'
+import { searchable, search, renderRows } from './directory.mjs?v=animals1'
+import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus } from './workspace.mjs?v=animals1'
 import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=pet5'
-import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText } from './world.mjs?v=life1'
+import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText } from './world.mjs?v=animals1'
 import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=fixed1'
-import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=life1'
+import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=animals1'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from 'ethers'
 import { imageChange, imageIds } from './image-uri.mjs'
 import { icon } from './icons.mjs'
-import { openRound } from './chain.mjs?v=life1'
+import { openRound } from './chain.mjs?v=animals1'
 import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from '../scripts/talents.mjs?v=tv1'
 import { genesisInput, releaseTag } from '../scripts/deploy-core.mjs?v=fixed1'
 import {
@@ -31,7 +31,7 @@ import {
   unique,
   zeros,
   decimal,
-  gameSeed,
+  gameSeed, animalTermsArgs, animalStages,
   checkQuestBudgets,
   reserveTransfer,
   units,
@@ -55,7 +55,7 @@ import {
   burnPlan,
   metadata,
   pathOf,
-} from './model.mjs?v=life1'
+} from './model.mjs?v=animals1'
 
 const $ = (q) => document.querySelector(q),
   $$ = (q) => Array.from(document.querySelectorAll(q))
@@ -754,7 +754,14 @@ function hubDetail(r) {
     ['库存 / 在售',total(r.inventory)+' / '+total(r.listed)],
     ['获取方式',r.g===1?tip(r):'公开铸造'+flag(r.terms.enabled)],
   ]),btn('issue',r.g===1?'发行规则':'配置铸造','mini',r.key)+btn('stock','库存管理','mini',r.key))
-  const pricing = hubSection('官方商城',hubStats([
+  const animal=breedTerms(r)
+  const buyAnimals=animal?hubSection('活体动物收购',hubStats([
+    ['健康 / 饥饿 / 停产 / 濒死',animal.rates.map(pct).join(' / ')],
+    ['今日已收 / 限量 · 只',num(animal.used)+' / '+num(animal.units)],
+    ['今日已用 / 日预算 · SEED',num(animal.spent)+' / '+num(animal.budget)],
+    ['共享分类已用 / 日预算 · SEED',fmt(s.animalCategorySpent)+' / '+fmt(s.budgets[6])],
+  ]),btn('animalTerms',farmAccess()?'调整活体收购':'查看活体收购','mini',r.key)+btn('budget','分类预算','mini',6)):''
+  const pricing = hubSection(animal?'官方商城 · 领养券':'官方商城',hubStats([
     ['售价 · SEED',fmt(p.sale)],['回购 · SEED',p.enabled ? fmt(p.buyback):'关闭'],
     ['单款日限量',num(p.dailyUnits)],['单款日预算 · SEED',fmt(p.dailyBudget)],
   ]),btn('price','定价与回购','mini',r.key)+btn('budget','分类预算','mini',r.c))
@@ -763,7 +770,7 @@ function hubDetail(r) {
     btn('metadataOne','核对与导出 JSON','mini',r.key)+btn('imageUri','单件图片','mini',r.key)+btn('uri','系列目录','mini',r.collection))
   const history = hubSection('操作记录','<small>查看该款式、相关生产规则和系列目录的变更。</small>',
     btn('assetLog','查看记录','mini',r.key))
-  return summary+hubRules(r)+(r.g===1 ? worldFor(worldScope(),r) : '')+pricing+issuance+metadata+history
+  return summary+hubRules(r)+(r.g===1 ? worldFor(worldScope(),r) : '')+buyAnimals+pricing+issuance+metadata+history
 }
 function assetLog(r) {
   const hash = designHash(r), collection = ll(addresses()[r.collection])
@@ -918,7 +925,8 @@ function rowsHTML() {
             fmt(p.sale),
             fmt(p.buyback) + ' ' + tag(flag(p.enabled), p.enabled ? '' : 'grey'),
             stock(r.inventory) + ' / ' + stock(r.listed),
-            button('price', '定价') + ' ' + button('stock', '库存'),
+            button('price', breedTerms(r)?'券定价':'定价') + ' ' + button('stock', '库存') +
+              (breedTerms(r)?' '+button('animalTerms','活体收购'):''),
           ])
         return tr([
           item,
@@ -1078,7 +1086,9 @@ async function review(next, restore) {
     // Public practice catalogs can predate new RoundPolicy setters. Validate the same
     // widths in sandbox previews, without adding a method to a wallet's ABI.
     const abi = new Interface(data.abi[next.target])
-    const preview = !live && next.target === 'RoundPolicy' && ['setWishLimits','setMaxLifespan'].includes(next.method) &&
+    const preview = !live && next.target==='OfficialStore' && next.method==='setAnimalTerms' && !abi.hasFunction(next.method)
+      ? new Interface(['function setAnimalTerms(uint8,uint16[4],uint16,uint32,uint64)'])
+      : !live && next.target === 'RoundPolicy' && ['setWishLimits','setMaxLifespan'].includes(next.method) &&
       !abi.hasFunction(next.method) ? new Interface(['function setWishLimits(uint32,uint32,uint64)','function setMaxLifespan(uint256,uint32,uint64)']) : abi
     preview.encodeFunctionData(next.method, next.args)
     if (live) dialog.querySelector('.err').textContent = '正在核对权限并模拟交易…'
@@ -1149,6 +1159,14 @@ async function confirm() {
       if (session !== live) return
       const next = await session.reload()
       if (session !== live) return
+      if (action.method==='setAnimalTerms') {
+        const [i,rates,units,budget,version]=action.args
+        const terms=next.animalTerms?.[i]
+        if (!terms || BigInt(terms.version)<=BigInt(version)) throw Error('未读回动物收购新版本，请核对交易收据')
+        if (BigInt(terms.version)===BigInt(version)+1n &&
+          (terms.units!==units || terms.budget!==budget || terms.rates.some((v,j)=>v!==rates[j])))
+          throw Error('读回的动物收购参数与交易不符，请核对交易收据')
+      }
       if (action.method === 'burnProduce') {
         const row = next.rows.find(x => x.key === action.key)
         await verifyStock(session, next.block, row, action.args[0])
@@ -1688,12 +1706,58 @@ async function issue(r) {
   )
   r.recipe.forEach(addIngredient)
 }
+function breedTerms(r) {
+  return r?.c===6&&r.g===1?s.animalTerms?.[Number(r.id)-5000]:null
+}
+async function editAnimalTerms(r) {
+  const before=breedTerms(r)
+  if (!before) throw Error('该品种或轮次不支持活体动物收购')
+  await loadRow(r)
+  const breed=Number(r.id)-5000,allowed=farmAccess()
+  const attrs=allowed?'inputmode="numeric"':'disabled'
+  const title='活体动物收购 · '+r.zh+' #'+r.id
+  const body=notice('仅调整该品种已领养的活体动物。不会更改领养券定价或开启领养券回购。')+
+    dl([
+      ['使用版本',before.version],
+      ['今日已收 / 限量',num(before.used)+' / '+num(before.units)+' 只'],
+      ['品种已用 / 日预算',num(before.spent)+' / '+num(before.budget)+' SEED'],
+      ['共享分类已用 / 日预算',fmt(s.animalCategorySpent)+' / '+fmt(s.budgets[6])+' SEED'],
+      ['当前牧场券价 / 商城券价',num(s.plan.breeds[breed].cost)+' / '+fmt(r.price.sale)+' SEED'],
+      ['金库可用储备',fmt(s.totals.availableReserve??s.totals.reserve)+' SEED'],
+    ])+
+    '<hr>'+head('四档收购比例 · 基点')+
+    '<p class="sub">100 基点等于 1%。四档须严格递减，健康档最高 10,000，濒死档可设为 0。</p>'+
+    grid(animalStages.map((name,i)=>field('animalRate'+i,name+' · 当前 '+pct(before.rates[i]),before.rates[i],attrs)).join(''))+
+    grid(field('animalUnits','每日限量 · 只',before.units,attrs)+field('animalBudget','品种日预算 · 整 SEED',before.budget,attrs))+
+    '<p class="sub">数量或预算为 0 即暂停本品种收购。额度按 UTC 零点重置，调参保留当日用量。</p>'+
+    notice('基价取当前牧场券价、领养时牧场券价和官方商城券价中的最低值。基价乘以档位比例和剩余寿命占比，最后向下取整。不足 1 SEED 不收购。补喂不会立即恢复估价，每次健康收取产物最多恢复一档。')+
+    btn('budget','查看共享分类预算','flat',6)
+  if (!allowed) return show(title,notice('仅家园所有者可调整。')+body)
+  editor(title,body,()=>{
+    const args=animalTermsArgs(breed,animalStages.map((_,i)=>value('animalRate'+i)),value('animalUnits'),value('animalBudget'),before.version)
+    const [,rates,units,budget]=args
+    const diff=[
+      ...animalStages.map((name,i)=>[name,pct(before.rates[i]),pct(rates[i])]),
+      ['每日限量 · 只',before.units,units],['品种日预算 · SEED',before.budget,budget],
+    ].filter(([,a,b])=>a!==b)
+    if(!diff.length) throw Error('数值没有变化')
+    diff.push(['版本',before.version,String(BigInt(before.version)+1n)])
+    const stopped=!units||!budget
+    const full=BigInt(before.used)>=BigInt(units)||BigInt(before.spent)>=BigInt(budget)||
+      BigInt(s.animalCategorySpent)>=BigInt(s.budgets[6])
+    return formOp('OfficialStore','setAnimalTerms',args,title,diff,{
+      key:r.key,impact:(stopped?'暂停该品种的活体收购。':full?'当前品种或分类额度已用尽。':'仅影响后续活体收购。')+
+        '领养券回购开关与报价保持不变。',
+    })
+  })
+}
 async function price(r) {
   await loadRow(r)
   const p = r.price,
     daily = s.budgets[r.c] || 0
   editor(
     '官方定价 · ' + full(r),
+    (breedTerms(r)?notice('这里仅管理未兑换的领养券。活体动物使用独立的收购规则，两者共用牧场动物分类预算。',true):'') +
     notice(
       '价格适用于同代同款所有副本。回购需同时具备单款额度、分类预算和资金池余额。' +
       (s.totals.fixedSupply ? '售价和回购价须为正整数 SEED。' : '') +
@@ -1707,7 +1771,7 @@ async function price(r) {
           field('dailyUnits', '每日回购份数', p.dailyUnits) +
           field('dailyBudget', '单款日预算 · SEED', units(p.dailyBudget)),
       ) +
-      check('enabled', '开启官方回购', p.enabled) +
+      check('enabled', breedTerms(r)?'开启未兑换领养券回购':'开启官方回购', p.enabled) +
       '<hr>' +
       dl([
         ['分类日预算', units(daily) + ' SEED'],
@@ -1764,7 +1828,9 @@ function budget(c = 0) {
       ) + field('daily', '每日 SEED 预算', units(prior)),
     ) +
       '<hr>' +
-      notice('同一类别的全部款式共用预算。设为 0 会阻止该类别的回购。'),
+      notice(c===6&&s.animalTerms
+        ? '活体动物和未兑换领养券共用此预算，今日已用 '+fmt(s.animalCategorySpent)+' SEED。设为 0 会暂停两类收购。'
+        : '同一类别的全部款式共用预算。设为 0 会阻止该类别的回购。'),
     () => {
       const n = gameSeed(s, value('daily'), 256)
       return formOp('OfficialStore', 'setBudgetChecked', [c, n, prior], kindNames[c] + ' · 分类回购预算', [
@@ -2238,7 +2304,7 @@ function historyPage() {
       (historyTab === 'cash'
         ? x.cash
         : historyTab === 'farm'
-          ? ['FarmBalance','TalentLogic','Habitat','RoundPolicy','Marketplace'].includes(x.contract) || ['QuestScaleChanged','QuestTermsChanged','QuoteChanged'].includes(x.event) || x.method==='setPrice' || x.method?.startsWith('setQuest')
+          ? ['FarmBalance','TalentLogic','Habitat','RoundPolicy','Marketplace'].includes(x.contract) || ['QuestScaleChanged','QuestTermsChanged','QuoteChanged','AnimalTermsChanged','AnimalRepurchased'].includes(x.event) || x.method==='setAnimalTerms' || x.method==='setPrice' || x.method?.startsWith('setQuest')
         : historyTab === 'talent'
           ? x.event === 'TalentChanged' || x.event.includes('天赋') || x.contract === 'TalentBook'
           : !x.cash),
@@ -3205,6 +3271,8 @@ document.addEventListener('click', (e) => {
         return addIngredient()
       case 'remove':
         return el.closest('.part').remove()
+      case 'animalTerms':
+        return editAnimalTerms(r)
       case 'price':
         return price(r)
       case 'budget':

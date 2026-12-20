@@ -1,6 +1,6 @@
 // A disposable Plains training field, independent of accounts and transactions.
 // Use the Ver. 004 starting costs and deterministic example yields. No character
-// talents, weather deaths, rounding lottery, shared inventory or daily quotas.
+// talents, weather deaths, rounding lottery, shared inventory or produce quotas.
 export const rules = Object.freeze({
   plotCost: [0,550,900,1400,2100,3000,4200,5600,7500],
   hoeWear: [0,5,10,15,20,25,30,40,55],
@@ -11,6 +11,8 @@ export const rules = Object.freeze({
   hunger: 9000, stop: 18000, critical: 540000, death: 1296000,
   feederPrice: 120, mealCapacity: 48, canSize: 3, bucketSize: 1, wellCapacity: 10800,
   thirst: 16, minimum: 86400, capacity: 1036800, seedCost: 5,
+  livestock:Object.freeze({units:12,budget:600,dailyCategoryBudget:3000}),
+  buybackBps:Object.freeze([5000,3500,2000,500,0]),
   chickenCost: 45, clearFee: 2, wheatPrice: 4, eggPrice: 10, wheatSale: 8, eggSale: 20
 })
 const names=['Watering can','Bucket','Hoe','Hammer','Sickle']
@@ -60,6 +62,7 @@ export function createPractice(withPlaza=false){
     // Unused Farm #5000 vouchers never age. Each redeemed animal has its
     // own identity and moves between its pen and its owner's loose stock.
     can:0,bucket:0,wheat:0,eggs:0,chickens:0,loose:[],serial:0,neighbor:null,
+    chickenCost:rules.chickenCost,officialChickenPrice:rules.chickenCost,animalSales:null,
     lifespans:{3000:rules.cropLife,5000:rules.animalLife},
     stock:withPlaza?{wheat:16,eggs:9}:{wheat:0,eggs:0},
     treasury:160000-1000, // The starter grant is paid from the fixed reserve.
@@ -111,6 +114,7 @@ function age(a,tick){
   if(a.dead)return
   const idle=tick-a.lastFed
   a.stage=tick>=a.expiresAt||idle>=rules.death?4:idle>=rules.critical?3:idle>=rules.stop?2:idle>=rules.hunger?1:0
+  a.careGrade=Math.max(a.careGrade,a.stage)
   a.hungry=a.stage>0
   a.dead=a.stage===4
   a.resolved=!a.dead&&a.ready>0&&tick>=a.ready
@@ -125,6 +129,9 @@ function tend(s,pen,from){
   for(const [j,a] of pen.animals.entries()){
     if(!a.occupied)continue
     if(!a.dead){
+      // An on-time production meal prevents hunger. Before the idle meal
+      // the chicken has already crossed the stop threshold, even on a skip.
+      if(plan.lastFed[j]!==a.lastFed&&!a.ready)a.careGrade=Math.max(a.careGrade,2)
       a.lastFed=plan.lastFed[j]
       const end=Math.min(s.tick,a.expiresAt,a.lastFed+rules.death)
       drink+=(end-from)*rules.thirst
@@ -263,7 +270,7 @@ export function act(s,action,i=0,j=action==='deposit'?1:0){
       return 'Disposed of chicken #'+i+'.'
     }
     case 'buyChicken':
-      pay(s,rules.chickenCost)
+      pay(s,s.chickenCost)
       s.chickens++
       return 'One chicken adoption voucher added. Redeem it at the ranch.'
   }
@@ -381,6 +388,7 @@ export function act(s,action,i=0,j=action==='deposit'?1:0){
   }
   if(action==='collect'){
     check(a.resolved,'No egg ready yet.')
+    if(a.stage===0&&a.units>0)a.careGrade=Math.max(0,a.careGrade-1)
     s.eggs+=a.units
     const result=a.units?'Collected one egg.':'Cycle cleared. Feed again to start a new one.'
     Object.assign(a,{ready:0,units:0,resolved:false})
@@ -399,7 +407,7 @@ function expiry(s,id){
 }
 function hatch(s){
   const expiresAt=expiry(s,5000)
-  return {...spot(),occupied:true,serial:++s.serial,born:s.tick,expiresAt,lastFed:s.tick,nonce:0}
+  return {...spot(),occupied:true,serial:++s.serial,born:s.tick,expiresAt,lastFed:s.tick,nonce:0,adoptionCost:s.chickenCost,careGrade:0}
 }
 function vacate(s,pen,index){
   pen.animals[index]=spot()
@@ -410,16 +418,20 @@ function vacate(s,pen,index){
   return refund
 }
 
-function locate(s,serial,neighbor=false){
-  const actor=neighbor?s.neighbor:s
-  check(actor&&Number.isSafeInteger(serial)&&serial>0,'Choose a chicken.')
+function findChicken(actor,serial){
   for(const pen of actor.pens||[]){
     const index=pen.animals.findIndex(a=>a.serial===serial)
     if(index>=0)return {actor,pen,index,a:pen.animals[index]}
   }
   const index=actor.loose.findIndex(a=>a.serial===serial)
-  check(index>=0,'This chicken has moved. Review the market again.')
-  return {actor,index,a:actor.loose[index]}
+  if(index>=0)return {actor,index,a:actor.loose[index]}
+}
+function locate(s,serial,neighbor=false){
+  const actor=neighbor?s.neighbor:s
+  check(actor&&Number.isSafeInteger(serial)&&serial>0,'Choose a chicken.')
+  const item=findChicken(actor,serial)
+  check(item,'This chicken has moved. Review the market again.')
+  return item
 }
 const block=s=>Math.floor(s.tick/rules.ticksPerBlock)
 export function animalFee(price){
@@ -451,9 +463,9 @@ function invite(s){
   check(!s.neighbor,'Your practice neighbor is already here.')
   check(s.treasury>=1000,'Not enough SEED for a practice neighbor.')
   const a=hatch(s)
-  s.treasury-=1000-rules.chickenCost
-  s.neighbor={seed:1000-rules.chickenCost,loose:[a]}
-  offer(s,a,rules.chickenCost,302400)
+  s.treasury-=1000-s.chickenCost
+  s.neighbor={seed:1000-s.chickenCost,loose:[a]}
+  offer(s,a,s.chickenCost,302400)
   return 'Your practice neighbor listed a chicken. Both traders use the same clock.'
 }
 
@@ -488,4 +500,43 @@ export function tradeChicken(s,quote,acceptDisposal=false){
   if(!a.dead)buyer.loose.push(a)
   return (neighbor?'Bought':'Sold')+' chicken #'+serial+'. '+live.fee+' SEED fee.'+
     (a.dead?' Disposed immediately for '+live.cleanup+' SEED.':neighbor?' Move it into an open pen to resume care.':'')
+}
+
+// Training has one breed. Keep the breed and shared allowances separate.
+// Real UTC midnight resets both. Skipping game time cannot renew a quota.
+const utcDay=()=>Math.floor(Date.now()/86400000)
+export function animalBudget(s,day=utcDay()){
+  return s.animalSales?.day===day?{...s.animalSales}:{day,...rules.livestock}
+}
+export function animalQuote(s,serial,day=utcDay()){
+  const item=Number.isSafeInteger(serial)&&serial>0&&findChicken(s,serial)
+  if(!item||item.a.dead)return {serial,day,reason:1,grade:4,payout:0}
+  const {a,pen}=item
+  const grade=Math.max(a.stage,a.careGrade),bps=rules.buybackBps[grade]
+  if(a.sale||a.ready)return {serial,day,grade,bps,reason:a.sale?2:3,payout:0}
+  const base=Math.min(a.adoptionCost,s.chickenCost,s.officialChickenPrice)
+  const left=a.expiresAt-s.tick,lifetime=a.expiresAt-a.born
+  const payout=Number(BigInt(base)*BigInt(bps)*BigInt(left)/(10000n*BigInt(lifetime)))
+  const {units,budget,dailyCategoryBudget}=animalBudget(s,day)
+  const reason=payout<1?4:
+    units<1||payout>budget||payout>dailyCategoryBudget?5:s.treasury<payout?6:0
+  const refund=pen?.count===1?pen.meals:0
+  return {serial,day,grade,bps,base,left,lifetime,payout,reason,refund,nonce:a.nonce}
+}
+export function sellChicken(s,quote,day=utcDay()){
+  const q=animalQuote(s,quote.serial,day)
+  check(!q.reason&&Object.keys(q).every(key=>quote[key]===q[key]),'The buyback offer changed. Review it again.')
+  const {pen,index}=locate(s,q.serial)
+  const available=animalBudget(s,day)
+  // Retire the live identity and its backing voucher. No shop stock is created.
+  if(pen)vacate(s,pen,index)
+  else s.loose.splice(index,1)
+  available.units--
+  available.budget-=q.payout
+  available.dailyCategoryBudget-=q.payout
+  s.animalSales=available
+  s.treasury-=q.payout
+  s.seed+=q.payout
+  return 'Sold chicken #'+q.serial+' for '+q.payout+' SEED.'+
+    (q.refund?' Returned '+q.refund+' unused wheat to your bag.':'')
 }

@@ -14,7 +14,7 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createServer } from 'node:net'
 import { setTimeout as delay } from 'node:timers/promises'
-import { Contract, ContractFactory, Interface, JsonRpcProvider, parseEther } from 'ethers'
+import { AbiCoder, Contract, ContractFactory, Interface, JsonRpcProvider, parseEther } from 'ethers'
 import { deployRound, selectRound, directory, json, network } from './rounds.mjs'
 
 test('role aliases never merge unrelated contracts, old vaults or NFT collections',()=>{
@@ -519,6 +519,32 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   assert.equal(await at('Farm').balanceOf(a.RoundPolicy,5000),0n)
   await assert.rejects(certificate.ownerOf(serial))
   await assert.rejects(live.disposeAnimal.staticCall(serial,fee))
+
+  // An alternate admin rate takes effect at the store without changing the
+  // voucher price. A stale quote cannot burn the animal or spend the pool.
+  const official=store.connect(admin)
+  assert.equal(await store.categoryBudget(6),parseEther('3000'))
+  assert.deepEqual([...(await store.animalTerms(0))[0]],[5000n,3500n,2000n,500n])
+  await (await at('Seed').connect(buyer).transfer(grower,parseEther('45'))).wait()
+  await (await token.approve(a.Wildlife,parseEther('45'))).wait()
+  await (await ranch.buyAnimalAtPrice(0,parseEther('45'))).wait()
+  const data=AbiCoder.defaultAbiCoder().encode(['uint8','uint8','uint32'],[0,0,6048000])
+  await (await at('Farm').connect(seller).safeTransferFrom(grower,a.RoundPolicy,5000,1,data)).wait()
+  const resale=await live.serialAt(grower,0,0)
+  assert.equal((await store.animalQuote(resale))[0],parseEther('22'))
+  await (await official.setAnimalTerms(0,[4500,3200,1500,300],5,80,0)).wait()
+  await assert.rejects(store.sellAnimalAt.staticCall(1,resale,1n*10n**18n,0))
+  const [payout,rev,grade,reason]=await store.animalQuote(resale)
+  assert.deepEqual([payout,rev,grade,reason],[parseEther('20'),1n,0n,0n])
+  const beforeSale=await token.balanceOf(grower)
+  const treasuryBefore=await token.balanceOf(a.BuybackTreasury)
+  await (await store.sellAnimalAt(1,resale,payout,rev)).wait()
+  assert.equal(await token.balanceOf(grower),beforeSale+payout)
+  assert.equal(await token.balanceOf(a.BuybackTreasury),treasuryBefore-payout)
+  assert.equal(await token.totalSupply(),supply)
+  assert.equal(await at('Farm').balanceOf(a.RoundPolicy,5000),0n)
+  await assert.rejects(certificate.ownerOf(resale))
+  assert.deepEqual([...(await store.animalTerms(0))].slice(-2),[1n,20n])
 
   // Validate the exported ABI and default price reset on the isolated Anvil fixture.
   const adminNonce = await provider.getTransactionCount(admin.address)
@@ -1253,7 +1279,11 @@ test('Ver. 004 RC4 checks inventory burning, live balance, revision guards, pen 
   const crop='(uint32,uint16,uint16,uint8,uint8,uint8,uint8)'
   const breed='(uint16,uint16,uint8,uint8,uint8,uint8,uint8,uint8)'
   const modules={
-    OfficialStore:abi(['function burnProduce(uint256,uint256,uint256,uint256)']),
+    OfficialStore:abi(['function burnProduce(uint256,uint256,uint256,uint256)',
+      'function animalTerms(uint8) view returns(uint16[4],uint16,uint32,uint64,uint256,uint256)',
+      'function setAnimalTerms(uint8,uint16[4],uint16,uint32,uint64)',
+      'function animalQuote(uint256) view returns(uint256,uint64,uint8,uint8)',
+      'function sellAnimalAt(uint256,uint256,uint256,uint64)']),
     BalanceFactory:abi(['function implementation() view returns(address)','function mockUSDC() view returns(address)','function mockUSDT() view returns(address)']),
     RoundFactory:abi(['function balanceFactory() view returns(address)']),
     Marketplace:abi(['function feeRevision() view returns(uint64)','function setFee(uint256,uint64)',
@@ -1261,7 +1291,7 @@ test('Ver. 004 RC4 checks inventory burning, live balance, revision guards, pen 
     NpcBoard:abi(['function acceptAtTerms(uint256,uint256,uint256,uint256)',
       'function questTerms(uint256) view returns(uint16,uint16)',
       'function setQuestTerms(uint256,uint16,uint16,uint64)','function questRevision() view returns(uint64)','function setQuestScale(uint16,uint64)']),
-    RoundPolicy:abi(['function initialSpeed() view returns(uint8)','function speedRevision() view returns(uint64)',
+    RoundPolicy:abi(['function retireForStore(uint256,address)','function initialSpeed() view returns(uint8)','function speedRevision() view returns(uint64)',
       'function setSpeed(uint8,uint64)','function animalNFT() view returns(address)',
       'function maxLifespan(uint256) view returns(uint32)','function setMaxLifespan(uint256,uint32,uint64)',
       'function lifespanRevision() view returns(uint64)',
@@ -1276,7 +1306,7 @@ test('Ver. 004 RC4 checks inventory burning, live balance, revision guards, pen 
       'function unlockChecked(bool,uint8,uint256,uint256)','function spendSickle(address)','function craftAtCost(uint256,uint256,uint256)',
       'function penRules(address,uint8) view returns(uint32,uint16,uint8,uint8,uint8,uint8)']),
     Wildlife:abi([quote,clear,'function buyAnimalAtPrice(uint8,uint256)']),
-    Homestead:abi(['function balanceRules() view returns(address)','function buyAtPrice(uint256,uint256,uint256)',
+    Homestead:abi(['function animalAppraisal() view returns(address)','function balanceRules() view returns(address)','function buyAtPrice(uint256,uint256,uint256)',
       'function equipStarter(address,uint8,uint256)','function cropExpiresAt(address,uint8) view returns(uint256)']),
     Habitat:abi(['function petRevision() view returns(uint64)',
       'function individual(uint256) view returns(uint64,uint64,uint16,bool)',

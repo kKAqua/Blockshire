@@ -6,10 +6,11 @@ import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {IERC20, SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
-import {GenesisPlan} from "./GenesisPlan.sol";
 import {FarmBalance} from "./FarmBalance.sol";
 
+interface ILifeRegistry { function inventory() external view returns (address); }
 interface ILifeRound {
+    function attributes() external view returns (ILifeRegistry);
     function owner() external view returns (address);
     function policy() external view returns (address);
     function homestead() external view returns (ILifeHome);
@@ -17,7 +18,9 @@ interface ILifeRound {
     function checkOpen(uint8 module) external view;
     function imageURI(address,uint256) external view returns (string memory);
 }
+interface ILifeDuration { function validLife(uint256 tokenId,uint32 ticks) external view returns (bool); }
 interface ILifeHome {
+    function animalAppraisal() external view returns (ILifeDuration);
     function balanceRules() external view returns (FarmBalance);
     function farmGoods() external view returns (address);
     function gameTick() external view returns (uint256);
@@ -109,22 +112,9 @@ abstract contract AnimalLife {
         revert InvalidLife();
     }
 
-    function _longest(uint256 base, uint8 a, uint8 b, uint8 c) private pure returns (uint256) {
-        return (base * Math.max(Math.max(a,b),c) + 9) / 10;
-    }
-
     function setMaxLifespan(uint256 tokenId,uint32 ticks,uint64 expected) external {
         if (msg.sender != lifeRound.owner() || expected != lifespanRevision || ticks > 31536000) revert InvalidLife();
-        FarmBalance rules = lifeRound.homestead().balanceRules();
-        uint256 longest;
-        if (tokenId >= 3000 && tokenId <= 3015) {
-            (GenesisPlan.Crop memory c,) = rules.cropRule(uint8(tokenId-3000));
-            longest = _longest(c.baseBlocks,c.plains,c.coast,c.highlands);
-        } else if (tokenId >= 5000 && tokenId <= 5010) {
-            (GenesisPlan.Breed memory a,,) = rules.breedRule(uint8(tokenId-5000));
-            longest = _longest(a.blocks,a.plains,a.coast,a.highlands);
-        } else revert InvalidLife();
-        if (ticks <= longest) revert InvalidLife();
+        if (!lifeRound.homestead().animalAppraisal().validLife(tokenId,ticks)) revert InvalidLife();
         limits[tokenId] = ticks;
         emit MaxLifespanChanged(tokenId, ++lifespanRevision, ticks);
     }
@@ -153,10 +143,10 @@ abstract contract AnimalLife {
     function _place(ILifeHome h,address player,uint256 id,uint8 slot,uint8 position) private {
         Record storage a = herd[id];
         ILifeRanch ranch = h.wildlife();
+        serialAt[player][slot][position] = id;
         ranch.moveLivestock(player,slot,position,a.breed,(uint256(a.end)<<128) | a.last);
         a.slot = slot;
         a.position = position;
-        serialAt[player][slot][position] = id;
         Care storage c = a.care;
         (c.hungry,c.stop,c.critical,c.starve,) = h.balanceRules().penFeeding(player,slot);
         (c.period,c.water,c.food,c.amount,,) = ranch.workshop().penRules(player,slot);
@@ -234,11 +224,23 @@ abstract contract AnimalLife {
     }
 
     function withdrawAnimal(uint256 id) external animalAction {
-        _requireFree(id,msg.sender);
+        _release(id,msg.sender,false);
+    }
+
+    /// Only the bound store may retire an animal as part of its atomic
+    /// purchase. ERC-721 approvals do not confer this authority.
+    function retireForStore(uint256 id,address seller) external animalAction {
+        if (msg.sender != lifeRound.attributes().inventory()) revert InvalidLife();
+        _release(id,seller,true);
+    }
+
+    function _release(uint256 id,address seller,bool purchased) private {
+        _requireFree(id,seller);
         Record storage a = herd[id];
-        (uint256 fed,uint8 stage,uint256 ready) = _state(a,msg.sender);
-        if (stage == 4 || ready != 0 || a.slot == BAG) revert InvalidLife();
-        _leave(id,msg.sender,fed,false);
+        (uint256 fed,uint8 stage,uint256 ready) = _state(a,seller);
+        if (stage == 4 || ready != 0 || (!purchased && a.slot == BAG)) revert InvalidLife();
+        _leave(id,seller,fed,false);
+        if (purchased) _retire(id,seller,0);
     }
 
     function _retire(uint256 id,address owner,uint256 cost) private {

@@ -15,6 +15,7 @@ const stages=['Healthy','Hungry','Production paused','Critical','Dead']
 const validSpot=n=>Number.isSafeInteger(n)&&n>=0&&n<=2
 const unsigned=x=>typeof x==='bigint'&&x>=0n&&x<1n<<256n
 export const supportsAnimals=c=>typeof c?.RoundPolicy?.animalView==='function'
+export const supportsAnimalBuyback=c=>supportsAnimals(c)&&typeof c?.OfficialStore?.animalQuote==='function'
 export function lifetime(ticks,speed){
   const t=realSeconds(ticks,speed)
   return [Math.floor(t/86400)+'d',Math.floor(t/3600)%24+'h',Math.floor(t/60)%60+'m',t%60+'s']
@@ -92,6 +93,53 @@ export async function animalPage(ctx,mine,end,focus){
 }
 const unchanged=(shown,current)=>current&&same(shown.owner,current.owner)&&
   ['id','slot','position','breed','born','expiresAt','nonce','stage','lastFed','ready'].every(k=>shown[k]===current[k])
+
+const buybackReasons=[
+  '',
+  'Only living animals can be sold here.',
+  'Cancel the player listing before selling here.',
+  'Collect this production cycle before selling here.',
+  'The value rounds down to less than 1 SEED.',
+  'The daily buyback budget or quantity limit has been reached.',
+  'The treasury has too little available SEED for this purchase.'
+]
+// The store may retain a poorer grade for a recently fed animal. Read its
+// actual grade and integer payout together at the same block as animalView.
+export async function animalBuybackQuote(c,x,at){
+  const [amount,version,grade,reason]=await c.OfficialStore.animalQuote(x.id,at)
+  check([amount,version,grade,reason].every(unsigned)&&version<1n<<64n&&grade<=4n&&reason<=6n)
+  const blocked=x.dead?1:x.listing.open?2:x.ready?3:Number(reason)
+  if(!blocked)check(full(amount)&&amount<=160000n*unit&&grade>=BigInt(x.stage)&&grade<4n,
+    'Invalid animal quote. Refresh the shop.')
+  return {amount,version,grade,reason,condition:stages[Number(grade)],message:buybackReasons[blocked]}
+}
+
+export async function planAnimalBuyback(ctx,npc,shown,quote){
+  const {c,account}=ctx
+  check(unsigned(npc)&&npc>0n&&supportsAnimalBuyback(c)&&same(shown.owner,account)&&!quote.message)
+  const {at,tick}=await snapshot(ctx)
+  const [x,vendor,active]=await Promise.all([animalRecord(c,shown.id,at),c.NpcBoard.npcs(npc,at),
+    c.Genesis.active(account,at),c.Genesis.checkOpen(4,at),c.Genesis.requireService(npc,6,1,at)])
+  check(active&&vendor.enabled&&(BigInt(vendor.categories)&64n)&&(BigInt(vendor.actions)&2n),
+    'This merchant cannot buy animals now.')
+  check(unchanged(shown,x)&&!x.dead&&!x.ready&&x.expiresAt>tick)
+  x.listing=await animalListing(c,x,at)
+  const current=await animalBuybackQuote(c,x,at)
+  check(!current.message,current.message)
+  check(['amount','version','grade','reason'].every(k=>current[k]===quote[k]),
+    'The buyback quote changed. Refresh the shop before selling.')
+  const {amount,version,condition}=current
+  const name=title(ctx,x)
+  return {
+    title:'Sell '+name+' to the shop',
+    summary:'Receive at least '+price(amount)+' for '+name+' from '+(x.inBag?'your bag':location(x.slot,x.position))+
+      '. Condition · '+stages[x.stage]+'. Buyback grade · '+condition+
+      '. The shop permanently destroys this animal and its backing voucher. No produce or voucher is returned.',
+    steps:[{target:'OfficialStore',method:'sellAnimalAt',args:[npc,x.id,amount,version]}],
+    validate:async()=>{await planAnimalBuyback(ctx,npc,x,current)}
+  }
+}
+
 async function exact(ctx,total,at){
   check(full(total)&&total<=160000n*unit)
   const {c,a,account}=ctx
