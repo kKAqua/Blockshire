@@ -27,25 +27,15 @@ abstract contract PetMetadata {
     }
 
     function tokenAttributes(address token, address habitat, uint256 id) external view returns (string memory) {
-        (uint64 serial, uint64 seed, uint8 power, bool caught) =
-            IPetData(habitat).individual(id);
-        (address original,,uint8 species,uint16 bonus,uint256 born) = ICompanion(token).pets(id);
-        string[4] memory personalities = ["Calm", "Brave", "Curious", "Playful"];
-        string[3] memory sizes = ["Small", "Medium", "Large"];
-        bool shiny = (seed >> 16) % 100 < 2;
-        uint256 tone = (seed >> 8) % 100;
-        string memory a = string.concat(
+        (uint64 serial, uint64 seed,, bool caught) = IPetData(habitat).individual(id);
+        (,,uint8 species,,uint256 born) = ICompanion(token).pets(id);
+        string[8] memory colors = ["Original","Ruby","Amber","Emerald","Azure","Violet","Rose","Frost"];
+        return string.concat(_species(habitat,species), ",",
             _attribute("Gender", seed % 2 == 0 ? "Female" : "Male"), ",",
-            _attribute("Personality", personalities[(seed >> 1) % 4]), ",",
-            _attribute("Size", sizes[(seed >> 3) % 3]), ",",
-            _attribute("Color", tone < 80 ? "Original" : tone < 90 ? "Dawn" : "Dusk"), ",",
-            _attribute("Mutation", shiny ? "Shimmer" : "None"));
-        return string.concat(_species(habitat,species), ",", a, ",",
-            _attribute("Potential", power == 100 ? "B" : power == 105 ? "A" : "S"), ",",
-            _attribute("Talent value (bps)", uint256(bonus).toString()), ",",
-            _attribute("Serial number", uint256(serial).toString()), ",",
-            _attribute("Birth tick", born.toString()), ",",
-            _attribute("Original tamer", caught ? Strings.toHexString(original) : "Issued"));
+            _attribute("Color", colors[(seed >> 5) & 7]), ",",
+            _attribute("Mutation", seed & 256 != 0 ? "Shimmer" : "None"), ",",
+            _attribute("Serial Number", uint256(serial).toString()), ",",
+            _attribute("Birth Tick", caught ? born.toString() : "Issued"));
     }
 
     function _trait(string memory label, uint256 value) private pure returns (string memory) {
@@ -56,7 +46,8 @@ abstract contract PetMetadata {
     function _species(address habitat, uint8 species) internal view returns (string memory) {
         Bestiary.Spawn memory r = IPetData(habitat).spawnRule(species);
         (Bestiary.Recipe memory food, uint16 window, uint16 chance,) = IPetData(habitat).petRule(species);
-        string memory json = string.concat(
+        string[15] memory speciesNames = ["Sprout Slime", "Clover Bunny", "Honey Bear", "Emerald Stag", "Gaia Dragon", "Coconut Crab", "Mango Parrot", "Bubble Turtle", "Coral Phoenix", "Leviathan Cub", "Snow Puff", "Frost Fox", "Aurora Owl", "Crystal Wolf", "Glacial Dragon"];
+        string memory json = string.concat(",", _attribute("Species", speciesNames[species-1]),
             _trait("Scout enabled", r.enabled ? 1 : 0), _trait("Region", (species - 1) / 5 + 1),
             _trait("Harvests required", r.harvests), _trait("Live crop types", r.kinds),
             _trait("Hours mask from 06:00", r.phases), _trait("After rain extra mask", r.clearPhases));

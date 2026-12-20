@@ -63,7 +63,7 @@ export function subscribeRules(callback){
   const changed=event=>{
     const key=event.type===updates?event.detail:event.key
     if(key===null||key===KEY)callback('rules')
-    else if(key===PARTY||key===TRIAL+'limit')callback('party')
+    else if(key==='blockshire:pet-tuning:1'||key===PARTY||key===TRIAL+'limit')callback('party')
     else if(key?.startsWith(TRIAL))callback('trial',Number(key.slice(TRIAL.length)))
   }
   const events=['storage',updates]
@@ -149,7 +149,7 @@ export function resizeParty(n){
 }
 export function practiceParty(){
   const row=read(PARTY)
-  const collection=Array.isArray(row?.collection)?row.collection.filter(x=>x&&clamp(x.species,15)&&Number.isSafeInteger(x.seed)&&[100,105,110].includes(x.factor)):[]
+  const collection=Array.isArray(row?.collection)?row.collection.filter(x=>x&&clamp(x.species,15)&&Number.isSafeInteger(x.seed)&&clamp(x.factor,200)>0):[]
   const ids=[],members=[]
   for(let i=0;i<5;i++){
     const species=clamp(row?.members?.[i],15)

@@ -1,3 +1,4 @@
+import {colors,tinted,sparkle,previewRules,previewKey} from '../../ver-004/play/pet-profile.mjs?v=genes1'
 import {icon} from './icons.mjs'
 import {createBackground} from './background.mjs'
 import {drawPose,decodeMotion,timing} from '../pet-motion.mjs?v=pets2'
@@ -21,11 +22,22 @@ export function petStage({editColor,choose,library,designs,get}){
   variant.id='petVariant';variant.className='metal'
   variant.setAttribute('aria-label','Variant preview only')
   variant.style.cssText='width:100%;min-height:32px;color:inherit;padding:4px 10px'
-  for(const k of ['Original','Dawn','Dusk','Shimmer'])variant.add(new Option('Preview · '+k,k))
-  $('hBase').nextElementSibling.after(variant)
-  variant.onchange=()=>{
-    actor.style.filter=({Original:'none',Dawn:'hue-rotate(-24deg) saturate(1.15)',Dusk:'hue-rotate(32deg)',Shimmer:'brightness(1.12) drop-shadow(0 0 3px #ffe699)'})[variant.value]
+  const shine=document.createElement('input'),label=document.createElement('label'),info=document.createElement('div')
+  shine.type='checkbox';shine.id='petShimmer';label.append(shine,' Gold Shimmer')
+  info.style.cssText='font-size:13px;line-height:1.55;padding:8px 0;white-space:pre-line'
+  label.style.cssText='display:flex;gap:8px;align-items:center;padding-top:8px'
+  shine.style.cssText='width:18px;height:18px;appearance:auto;accent-color:#ffc338'
+  $('hBase').nextElementSibling.after(variant,label,info)
+  function odds(){
+    const v=previewRules(),i=Math.max(0,variant.selectedIndex)
+    variant.replaceChildren(...colors.map((k,j)=>new Option('Color · '+k+' · '+v[j]/100+'%',k)))
+    variant.selectedIndex=i
+    info.textContent=['Gender   Male '+v[11]/100+'% · Female '+v[12]/100+'%',
+      'Mutation   Gold Shimmer '+v[20]/100+'%','Serial Number   Assigned per species','Birth Tick   Successful capture'].join('\n')
   }
+  odds()
+  addEventListener('storage',e=>{if(!e.key||e.key===previewKey)odds()})
+  variant.onchange=shine.onchange=()=>draw()
   actor.setAttribute('aria-label','Pet sprite')
   partner.setAttribute('aria-label','Saved pet')
   $('firstForm').textContent='Preview';$('firstForm').nextElementSibling.textContent='Saved'
@@ -58,11 +70,16 @@ export function petStage({editColor,choose,library,designs,get}){
     const ctx=canvas.getContext('2d'),dir=directions[idx]
     ctx.save()
     if(dir==='left'){ctx.translate(64,0);ctx.scale(-1,1)}
+    if(canvas!==partner){
+      data=tinted(data,variant.selectedIndex)
+      if(shine.checked)ctx.filter='drop-shadow(0 0 2px #ffbe16)'
+    }
     drawPose(ctx,data,dir==='left'||dir==='right'?'side':dir,action,frame(),0,0,64)
     ctx.restore()
   }
   function draw(){
     render(actor,atlas,face)
+    if(shine.checked)sparkle(actor.getContext('2d'),t/1000,32,32,64)
     if(compare)render(partner,previous,face)
     thumbs.forEach((n,i)=>render(n,atlas,i))
     const s=title(directions[face])+(paused?' · '+(frame()+1)+' / 8':'')

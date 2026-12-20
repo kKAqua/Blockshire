@@ -239,6 +239,36 @@ contract WildlifeTest is FarmScenario {
         assert(wild.boost(BOB) == 0 && wild.boost(ALICE) == 600);
     }
 
+    function testTuningReservedAndBounded() public {
+        Habitat camp = wild.habitat();
+        uint48 tuning = uint48(90 | 120 << 8 | 150 << 16 | 100 << 24 | 3 << 40);
+        uint256 odds = (uint256(10000) << 240) | (uint256(10000) << 144);
+        vm.startPrank(BOB);
+        vm.expectRevert(Habitat.NotPetAdmin.selector);
+        camp.setPetTuning(odds,tuning,0);
+        vm.stopPrank();
+        vm.expectRevert(Habitat.InvalidLoadout.selector);
+        camp.setPetTuning(odds | 10000 | 1 << 16,tuning,0);
+        vm.expectRevert(Habitat.InvalidLoadout.selector);
+        camp.setPetTuning(odds,0,0);
+        uint48 initial = camp.petTuning();
+        camp.setPetTuning(odds,tuning,0);
+        vm.expectRevert(Habitat.StalePetRule.selector);
+        camp.setPetTuning(0,initial,0);
+        _scout(ALICE, 0);
+        camp.setPetTuning(0,initial,1);
+        vm.startPrank(ALICE);
+        uint256 meal = wild.feed();
+        source.answer(address(wild), meal, 0);
+        uint256 id = wild.claimPet();
+        camp.setEquipped(id,true);
+        vm.stopPrank();
+        (,uint64 look,uint8 power,) = camp.individual(id);
+        assert(look & 481 == 481 && power == 150 && wild.boost(ALICE) == 450);
+        camp.setPetTuning(0,tuning,2);
+        assert(wild.boost(ALICE) == 100);
+    }
+
     function testPotentialUsesWinningRollAndSurvivesTransfer() public {
         _scout(ALICE, 0);
         vm.startPrank(ALICE);

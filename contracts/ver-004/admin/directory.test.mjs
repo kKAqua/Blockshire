@@ -17,7 +17,7 @@ test('settings and search cover each rule, type, material and design without dup
   const ids=act=>actions.filter(a=>a.act===act).map(a=>a.v)
   const world=ids('worldEdit').map(k=>k.split('|')[0])
   assert.deepEqual(world.sort(),worldRules.map(x=>x.id).sort())
-  assert.equal(world.length,81)
+  assert.equal(world.length,82)
   for(const x of worldRules)assert.ok(search(all,x.method).some(row=>row.actions.some(a=>a.v.split('|')[0]===x.id)),x.id)
   for(const name of ['price','stock','issue','imageUri','linkedAsset'])assert.equal(new Set(ids(name)).size,95)
   assert.equal(ids('farmEdit').length,27)

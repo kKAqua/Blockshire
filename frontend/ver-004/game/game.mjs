@@ -194,7 +194,7 @@ function renderWorld(s){
   const frame=s.live||s
   routeGate??=connectFarm()
   const options={hero,house,region,night:frame.calendar.night,weather:['fair','rain','thunder','snow'][frame.weather],
-    plots:s.journey.garden.plots,hasSickle:s.items[6]>0n,pens:s.ranch.pens,follower:s.ranch.follower,
+    plots:s.journey.garden.plots,hasSickle:s.items[6]>0n,pens:s.ranch.pens,followers:s.ranch.followers,
     project:design.project,cast:design.cast,art:design.art}
   if(world)world.update(options)
   else world=mountWorld($('world'),options,(action,detail)=>{

@@ -57,7 +57,7 @@ async function fixture(changes={}) {
     Homestead:contract({canPlay:()=>m.playing,gameTick:()=>m.tick,currentWorld:()=>[{},m.weather??0]}),RoundPolicy:contract({paused:index=>index===m.paused}),
     Habitat:contract({repaired:()=>m.repaired??true,repairPrice:()=>m.repairPrice??100n,
       holdings:()=>m.pets,equipLimit:()=>m.equipLimit??3n,equipped:()=>m.pets.slice(0,m.equipped??0),
-      individual:()=>({serial:1n,appearance:6553600n,factor:100n,caught:true}),petRevision:()=>m.petRevision??1n,
+      petTuning:()=>BigInt(m.followLimit??1)<<40n,individual:()=>({serial:1n,appearance:6553600n,factor:100n,caught:true}),petRevision:()=>m.petRevision??1n,
       petRule:()=>[{crop:0n,units:5n,extra:0n,extraUnits:0n},900n,8000n,100n],
       scoutPool:()=>[m.visitors??1n,m.weights??1n],visitLimit:()=>m.limit??3n,
       visitMeal:()=>[m.meal??{crop:0n,units:5n,extra:0n,extraUnits:0n},m.chance??8000n]}),
@@ -666,9 +666,18 @@ test('crossing allowlist enforces region, price units and spender',()=>{
   assert.equal(playerAction(a,{target:'Habitat',method:'scout',args:[]},account),false)
 })
 
-test('coat matches the contract even above the safe integer range',async()=>{
-  const {individual}=await import('../game/pet-profile.mjs')
-  const seed=70000000000000000n
-  for(const [digit,color] of [[79n,'Original'],[80n,'Dawn'],[89n,'Dawn'],[90n,'Dusk'],[99n,'Dusk']])
-    assert.equal(individual((seed+digit)<<8n).color,color)
+test('all coat, tier and independent shimmer lanes match the stored appearance code',async()=>{
+  const {individual,colors,samplePet,defaults}=await import('../game/pet-profile.mjs')
+  for(let i=0;i<8;i++){
+    const v=defaults.slice()
+    v.fill(0,0,8);v[i]=10000;v[20]=10000
+    const x=samplePet(v,()=>.9999),traits=individual(x.seed,x.factor)
+    assert.equal(traits.color,colors[i])
+    assert.equal(traits.shimmer,true)
+    assert.equal(traits.potential,'S')
+    assert.equal(traits.gender,'Female')
+    assert.equal(traits.size,'Large')
+    assert.equal(traits.personality,'Playful')
+    assert.equal(x.factor,110)
+  }
 })

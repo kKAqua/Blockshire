@@ -36,6 +36,7 @@ function whole(v,what){
 }
 export function validate(d,store){
   const name=text(d.name,48,'name'),nameZh=text(d.nameZh,48,'local name')
+  if(d.pet&&/\p{Script=Han}/u.test(d.description))throw Error('Use an English pet description.')
   if(d.pet&&!['front','side','back'].every(k=>d.art[k]))throw Error('All three pet views are required.')
   const {layers,background}=d.composition
   if(!/^#[\da-f]{6}$/i.test(background))throw Error('Choose a valid background color.')
@@ -46,6 +47,7 @@ export function validate(d,store){
   const names=new Set(attrs.map(t=>store.traitId(t.trait_type)))
   for(const row of d.attrs){
     const trait_type=text(row.trait_type,48,'attribute name'),key=store.traitId(trait_type)
+    if(d.pet&&['gender','color','mutation','serialnumber','birthtick'].includes(key.replace(/[^a-z]/g,'')))throw Error('This trait is assigned per pet at capture.')
     if(store.reserved(trait_type))throw Error('Identity and Dashboard fields are read only.')
     if(!key||names.has(key)||['constructor','prototype','proto'].includes(key))throw Error('Use a unique attribute name.')
     names.add(key)
@@ -61,7 +63,13 @@ export function validate(d,store){
 export function packageDesign(current,d,photo,store){
   const {name,nameZh,attrs}=validate(d,store)
   const attributes=[...store.seed(current.key).metadata.attributes.filter(t=>store.reserved(t.trait_type)&&!store.isTalent(t.trait_type)),...attrs]
-  const metadata={...current.metadata,name,description:d.description.trim(),image:photo,attributes,
+  if(d.pet){
+    const species=store.seed(current.key).name
+    const trait=attributes.find(t=>t.trait_type==='Species')
+    if(trait)trait.value=species
+    else attributes.push({trait_type:'Species',value:species})
+  }
+  const metadata={...current.metadata,name,description:d.description.trim()||(d.pet?name+' is a BlockShire companion.':''),image:photo,attributes,
     background_color:d.composition.background.slice(1),studio:{version:1,revision:current.revision+1,width:size,height:size}}
   return {...current,name,nameZh,metadata,image:photo,assets:{...d.art},composition:structuredClone(d.composition)}
 }

@@ -46,6 +46,15 @@
   // Older assets and drafts can predate the split. Keep the historic square
   // artwork as the source until a Studio recipe supplies its own source.
   function houseView(a){
+    if(a?.collection==='Wildlife'){
+      const name=assets.get(a.key)?.name||a.name
+      const meta=a.metadata
+      const description=!meta.description||/\p{Script=Han}/u.test(meta.description)
+        ?name+' is a companion from the '+['Emerald Plains','Sunshore Coast','Frostpeak Highlands'][Math.floor((a.id-1)/5)]+' in BlockShire.':meta.description
+      const attributes=meta.attributes.filter(t=>t.trait_type!=='Species')
+      attributes.unshift({trait_type:'Species',value:name})
+      return {...a,metadata:{...meta,description,attributes}}
+    }
     if(a?.collection!=='Houses')return a
     const attributes=a.metadata.attributes.filter(t=>!isTalent(t.trait_type))
     if(a.generation===1 && a.id>=0 && a.id<3){

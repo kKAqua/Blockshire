@@ -23,11 +23,11 @@ const companionKey = (a,account) => 'blockshire:ver-004-rc4:companion:' + a.Wild
 
 // Only the visual preference belongs to this browser. All bonuses and ownership
 // come from Habitat, including holdings transferred since the last visit.
-function companion(key,pets) {
-  let selected
-  try { selected = localStorage.getItem(key) } catch {}
-  const p = pets.find(p => p.active && String(p.id) === selected)
-  return p ? {species:p.species - 1, name:p.name, image:p.image} : null
+function companions(key,pets,limit) {
+  let ids=[]
+  try { ids=(localStorage.getItem(key)||'').split(',') } catch {}
+  return [...new Set(ids)].map(id=>pets.find(p=>p.active&&String(p.id)===id)).filter(Boolean)
+    .slice(0,limit).map(p=>({id:String(p.id),species:p.species-1,name:p.name,image:p.image,filter:p.traits.filter,shimmer:p.traits.shimmer}))
 }
 
 function formatTime(ticks,speed) {
@@ -179,8 +179,8 @@ export async function readRanch({c,a,account,at,state,rows}) {
   const garden = state.journey?.garden
   if (!state.playing || !garden) return {pens:[],pets:[],follower:null}
   const w = c.Wildlife
-  const [tick,occupied,visit,holdings,party,limit] = await Promise.all([
-    c.Homestead.gameTick(at),w.occupiedPens(account,at),w.encounter(account,at),c.Habitat.holdings(account,at),c.Habitat.equipped(account,at),c.Habitat.equipLimit(at),
+  const [tick,occupied,visit,holdings,party,limit,tuning] = await Promise.all([
+    c.Homestead.gameTick(at),w.occupiedPens(account,at),w.encounter(account,at),c.Habitat.holdings(account,at),c.Habitat.equipped(account,at),c.Habitat.equipLimit(at),c.Habitat.petTuning(at),
   ])
   const waters=await Promise.all(slots.map(i=>i<garden.unlockedPens?c.Workshop.trough(account,i,at):[0n,0n]))
   const ids = breeds.map((_,i)=>5000+i)
@@ -211,6 +211,8 @@ export async function readRanch({c,a,account,at,state,rows}) {
       active:slot>=0,slot,traits,serial:identity.serial,tamer:identity.caught?info.tamer:null,born:info.born,bonus:info.bonus,name:asset?.name || 'Pet #'+held.id,image:asset?.image}
   }))
   const key = companionKey(a,account)
+  const followLimit=Math.min(Number(limit),Number(tuning>>40n))
+  const followers=companions(key,pets,followLimit)
   const v = await readVisit(c,a,account,at,visit,rows)
   const camp = {level:Number(conditions.level),kinds:Number(conditions.kinds),farmId:conditions.farmId,
     region:Number(conditions.region)-1,slots:Number(limit),mask:0,
@@ -228,7 +230,7 @@ export async function readRanch({c,a,account,at,state,rows}) {
     }))
   }
   return {pens,pets,animals,feed,allowance,disposal:state.rules.disposal,tick:Number(tick),camp,key,
-    follower:companion(key,pets),breeds:state.rules.breeds,feedBps:state.gearRules.feedBps}
+    followLimit,followers,follower:followers[0]||null,breeds:state.rules.breeds,feedBps:state.gearRules.feedBps}
 }
 
 // Check the live integer quote against the bound breed schedule before
@@ -592,7 +594,7 @@ export function renderRanch(host,ctx) {
     button(book,'Refresh',update,false,false)
     const count=pets.filter(p=>p.active).length
     element(host,'h3',pets.length+' owned · '+count+' / '+camp.slots+' equipped')
-    if (pets.length) note(host,'Only equipped pets grant bonuses. You can still tame more when full. Your choice of walking companion is saved on this device.')
+    if (pets.length) note(host,'Only equipped pets grant bonuses. You can still tame more when full. Following '+r.followers.length+' / '+r.followLimit+' · Saved on this device.')
     const list = element(host,'div',null,'grid')
     for (const pet of pets) {
       const card = element(list,'article',null,'tile')
@@ -600,17 +602,19 @@ export function renderRanch(host,ctx) {
       element(card,'strong',pet.name+' #'+pet.id)
       const img=card.querySelector?.('img')
       if(img)img.style.filter=pet.traits.filter
-      note(card,'Species serial #'+pet.serial+' · '+pet.traits.text)
-      note(card,'Born at tick '+pet.born+(pet.tamer?' · Tamer '+pet.tamer.slice(0,6)+'…'+pet.tamer.slice(-4):' · Issued'))
+      note(card,'Species · '+pet.name+' · Serial Number #'+pet.serial)
+      note(card,'Gender · '+pet.traits.gender+' · Color · '+pet.traits.color+' · Mutation · '+(pet.traits.shimmer?'✦ Shimmer':'None'))
+      note(card,'Birth Tick · '+(pet.tamer?pet.born:'Issued'))
       note(card,'Growth +'+perCent(pet.bonus)+(pet.active?' · Slot '+(pet.slot+1):' · In collection'))
       button(card,pet.active?'Unequip':'Equip',go({pet}),!pet.active&&count>=camp.slots,!pet.active)
       if(!pet.active)continue
-      let selected = false
-      try { selected = localStorage.getItem(r.key) === String(pet.id) } catch {}
+      const chosen=r.followers.map(f=>f.id),id=String(pet.id),selected=chosen.includes(id)
+      if(!r.followLimit)continue
       button(card,selected?'Stay at camp':'Follow me',()=>act(async()=>{
-        if (selected) localStorage.removeItem(r.key)
-        else localStorage.setItem(r.key,String(pet.id))
-        r.follower = companion(r.key,pets)
+        const next=selected?chosen.filter(x=>x!==id):[id,...chosen].slice(0,r.followLimit)
+        localStorage.setItem(r.key,next.join(','))
+        r.followers=companions(r.key,pets,r.followLimit)
+        r.follower=r.followers[0]||null
         await refresh()
       }),false,!selected)
     }

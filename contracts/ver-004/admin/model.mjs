@@ -18,8 +18,8 @@ import {
   specialRow,
   flatten,
   tagNames,
-} from '../scripts/talents.mjs?v=camp1'
-import { automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle } from './world.mjs?v=camp1'
+} from '../scripts/talents.mjs?v=genes1'
+import { automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle } from './world.mjs?v=genes1'
 import { productPrices, toolPrices, limits, cropWater } from '../scripts/economy-data.mjs?v=v4rc4'
 import { initialSpawnRule, spawnChange, spawnTuple, petTraits } from './spawn.mjs?v=pet5'
 // The same designs are shared across releases. Check the new care inputs and output widths too.
@@ -48,6 +48,7 @@ export function requireReleaseCatalog(data) {
       !habitat.hasFunction('setSpawnRule(uint8,'+spawnTuple+',uint64)') ||
       !habitat.hasEvent('SpawnRuleChanged(uint8,uint64,'+spawnTuple+')') ||
       habitat.getFunction('repairPrice()')?.outputs.map(x=>x.type).join(',') !== 'uint256' ||
+      !habitat.hasFunction('setPetTuning(uint256,uint48,uint64)') || !habitat.hasFunction('petOdds()') || !habitat.hasFunction('petTuning()') ||
       !habitat.hasFunction('setEquipLimit(uint8,uint64)') || !habitat.hasFunction('equipLimit()') || !habitat.hasEvent('EquipLimitChanged(uint64,uint8)') ||
       !habitat.hasFunction('setRepairPrice(uint256,uint64)') || !habitat.hasEvent('RepairPriceChanged(uint64,uint256)') ||
       habitat.getFunction('scoutCooldown()')?.outputs.map(x=>x.type).join(',') !== 'uint16' ||
@@ -952,7 +953,9 @@ export async function metadata(s, r, doc) {
   if (r.c === 3) {
     const species = Number(r.variant)
     for (const [k,v] of Object.entries(petTraits(s,species))) put(k,v)
-    put('Species', 'M' + String(species).padStart(3, '0'))
+    const name=s.rows.find(x=>x.g===1&&x.c===3&&Number(x.id)===species)?.name||r.name
+    put('Species', name)
+    if(!doc.description||/\p{Script=Han}/u.test(doc.description))doc.description=name+' is a companion from the '+['Emerald Plains','Sunshore Coast','Frostpeak Highlands'][Math.floor((species-1)/5)]+' in BlockShire.'
     put('Origin', ['Plains', 'Coast', 'Highlands'][Math.floor((species - 1) / 5)])
     put('Rarity', ['Common', 'Rare', 'Epic', 'Legendary', 'Mythic'][(species - 1) % 5])
   }

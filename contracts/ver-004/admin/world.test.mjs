@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {worldRules,worldFor,worldPage,worldEdit,worldChange,readWorld} from './world.mjs'
+import {encodeTuning,decodeTuning,worldRules,worldFor,worldPage,worldEdit,worldChange,readWorld} from './world.mjs'
 import {applyDemo, draftPreview, metadata, farmStats, farmRule, farmChange, itemChange, validatePlan} from './model.mjs'
 import {mechanics} from './presets.mjs'
 
@@ -17,6 +17,7 @@ const context=s=>{
 }
 function alternatives(x,before) {
   const v=[...before]
+  if(x.id==='petTuning'){v[0]--;v[7]++;v[20]=400;v[25]=3;return v}
   if(x.getter==='troughRule') v[0]+=10000
   else v[0]++
   return v
@@ -28,7 +29,7 @@ test('all visible world and asset controls produce a replay-protected transactio
   for(const x of worldRules){
     assert.ok(page.includes(x.id),x.id)
     const values=alternatives(x,s.world[x.id])
-    ctx.value=name=>String(values[Number(name.slice(4))])
+    ctx.value=name=>{const k=Number(name.slice(4));return String(values[k]/(x.id==='petTuning'&&(k<=20||k===24)?100:1))}
     const change=worldEdit(ctx,x.id)()
     const expected=worldChange(s,x.id,values)
     for(const k of ['target','method','args','diff']) assert.deepEqual(change[k],expected[k],x.id+' '+k)
@@ -38,7 +39,7 @@ test('all visible world and asset controls produce a replay-protected transactio
     assert.deepEqual(s.world[x.id],values)
     assert.throws(()=>applyDemo(s,change),/版本/)
   }
-  assert.equal(methods.size,19)
+  assert.equal(methods.size,20)
   assert.equal(s.speed,11)
   assert.match(worldPage(ctx),/次日生效/)
   assert.doesNotMatch(page,/undefined|NaN/)
@@ -137,9 +138,11 @@ test('every rule uses the requested snapshot, pricing units and active vs pendin
     FarmBalance:{weatherRevision:pin('weatherRevision',3n)},
     NpcBoard:{questRevision:pin('questRevision',7n)},
   }
+  c.Habitat.petOdds=pin('petOdds',BigInt(encodeTuning(initial.petTuning)[0]))
   for (const x of worldRules) {
     c[x.target][x.getter]=(...args)=>{
       const id=[x.getter,...args.slice(0,x.params.length)].join('-')
+      if(id==='petTuning')return pin(id,BigInt(encodeTuning(initial[id])[1]))(...args)
       const values=initial[id].map(BigInt)
       if (x.getter==='expansion'||x.getter==='starterGrant') values[0]=777n*10n**18n
       if (x.getter==='weights'&&args.at(-2)===s.day+1) values[0]=28n
@@ -226,4 +229,20 @@ test('equipment limit defaults to three and only accepts one to five slots',()=>
   assert.equal(op.method,'setEquipLimit')
   applyDemo(s,op)
   assert.deepEqual(s.world.equipLimit,[5])
+})
+
+test('pet odds retain every basis point and enforce distribution and team bounds',async()=>{
+  const s=fixture(), v=s.world.petTuning
+  const {defaults}=await import('../../../frontend/ver-004/game/pet-profile.mjs')
+  assert.deepEqual(v,defaults)
+  assert.deepEqual(decodeTuning(...encodeTuning(v)),v)
+  for(const i of [0,7,8,11,13,17,19,20,21,24,25]){
+    const bad=v.slice()
+    bad[i]=i===21?150:i===25?6:i>=20?10001:v[i]+1
+    assert.throws(()=>worldChange(s,'petTuning',bad))
+  }
+  const next=v.slice()
+  next[20]=0;next[25]=0;next[24]=0
+  applyDemo(s,worldChange(s,'petTuning',next))
+  assert.deepEqual(s.world.petTuning,next)
 })
