@@ -27,7 +27,11 @@ jobs:
           python3 .github/plaza/stage.py . preview/Blockshire
           npm install --ignore-scripts --no-audit --no-fund --prefix .github/plaza playwright-core@1.56.1
           python3 -m http.server --bind 127.0.0.1 --directory preview 8731 >/dev/null 2>&1 &
-          node .github/plaza/smoke.cjs
+          node .github/plaza/plaza-rtc.cjs &
+          rtc=$!
+          node .github/plaza/smoke.cjs || fail=1
+          wait "$rtc" || fail=1
+          exit "${fail:-0}"
   regression:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

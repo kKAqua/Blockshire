@@ -12,12 +12,10 @@ function seed(wei){
 }
 function ledger(s){
   if(!ledgers.has(s))ledgers.set(s,{
-    reserve:160000n*unit,offset:0n,prizes:new Map(),latest:0n,
-    // Twelve more wheat units remain in the shop, outside the wish allocation.
-    shop:[{id:4000,price:8,count:12}],
+    offset:0n,prizes:new Map(),latest:0n,
     // Farm IDs with the initial sale quotes in Economy.sol, example counts only.
-    stock:[[4000,8,16],[6000,20,9],[4005,50,5],[6010,92,2]]
-      .map(([id,price,count])=>({id,price,count}))
+    stock:[{id:4000,price:8,key:'wheat'},{id:6000,price:20,key:'eggs'},
+      {id:4005,price:50,count:5},{id:6010,price:92,count:2}]
   })
   return ledgers.get(s)
 }
@@ -27,9 +25,11 @@ export function wishRewards(s){
 }
 export function practiceQuote(s,amount){
   check(choices.includes(amount),'Choose 1, 5 or 10 SEED.')
-  const {reserve,offset,stock,shop,latest,reward}=ledger(s)
+  const reserve=BigInt(s.treasury)*unit
+  const {offset,stock,latest,reward}=ledger(s)
   let total=0n,count=0n,value=0n
-  const entries=stock.map(item=>{
+  const entries=stock.map(row=>{
+    const item=row.key?{...row,count:s.stock[row.key]}:row
     const weight=unit/BigInt(item.price+amount-1)*BigInt(item.count)
     total+=weight
     count+=BigInt(item.count)
@@ -37,10 +37,6 @@ export function practiceQuote(s,amount){
     return {...item,weight}
   })
   const available=count
-  for(const item of shop){
-    count+=BigInt(item.count)
-    value+=BigInt(item.price*item.count)*unit
-  }
   return {reserve,entries,total,count,value,available,latest,reward,
     wallet:BigInt(s.seed)*unit,age:BigInt(s.tick)+offset,active:true,trial:offset>0n}
 }
@@ -56,9 +52,10 @@ export function practiceWish(s,amount,word=randomWord()){
   let ticket=word%q.total
   const i=q.entries.findIndex(e=>(ticket-=e.weight)<0n)
   const item=book.stock[i]
-  item.count--
+  if(item.key)s.stock[item.key]--
+  else item.count--
   book.latest++
-  book.reserve+=BigInt(amount)*unit
+  s.treasury+=amount
   s.seed-=amount
   if(item.id===4000)s.wheat++
   else if(item.id===6000)s.eggs++
@@ -263,7 +260,7 @@ export function showWish({host,design,practice,session,editorMode,repaint,send})
     }
     add(root,'small','Total value uses the official sale price of every NFT held by the treasury.','wish-note')
     const info=add(root,'div',null,'wish-line')
-    add(info,'small',num(q.available)+' available for wishes')
+    if(q.available<q.count)add(info,'small',num(q.count-q.available)+' reserved for pending wishes')
     add(info,'small','You have '+seed(q.wallet)+' SEED')
     if(q.reward){
       const box=add(root,'div',null,'wish-won')
@@ -285,7 +282,7 @@ export function showWish({host,design,practice,session,editorMode,repaint,send})
       button(root,q.ahead?'Advance the queue':q.claimable?'Collect NFT':'Complete draw',submit,'wish-go')
       return
     }
-    add(root,'p','Each wish gives one NFT from the treasury. Higher-priced NFTs are rarer. Donating more improves your odds of receiving one.','wish-rule')
+    add(root,'p','Each wish draws one NFT from the full treasury, including shop listings. Higher-priced NFTs are rarer. Donating more improves your odds of receiving one.','wish-rule')
     const choose=add(root,'div',null,'wish-tiers')
     choose.setAttribute('role','group')
     choose.setAttribute('aria-label','Donation in SEED')

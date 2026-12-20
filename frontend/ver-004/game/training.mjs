@@ -1,5 +1,5 @@
 // A small, disposable practice farm. No account, provider, signer or real inventory.
-import {createPractice,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat} from './practice.mjs?v=004rc4'
+import {createPractice,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat} from './practice.mjs?v=square1'
 import {createPlaza,sharedProfile} from './plaza.mjs'
 import {showWish,wishRewards} from './plaza-wish.mjs'
 import {mountWorld} from './world/index.mjs?v=003rc5'
@@ -33,7 +33,7 @@ import {practiceRoutes,mountPracticeGate,expedition} from './practice-trail.mjs'
 import {realms,trailBadge} from './scout.mjs'
 
 export function startPractice({design,previewRules,startRegion,startPlaza=false,editorMode=false,editorVisible=true,sheet,close,toast,journalBadge,back,leave}){
-  const s=createPractice()
+  const s=createPractice(true)
   let example=createShopExample(),lesson=createFeederExample()
   let site='',ended=false,world,hero=0,house=0,region=0,elapsed=0,last=performance.now()
   function selection(){

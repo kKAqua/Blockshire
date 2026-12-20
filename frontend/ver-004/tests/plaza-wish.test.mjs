@@ -1,21 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {playerAction} from '../game/actions.mjs'
-import {createPractice} from '../game/practice.mjs'
+import {act,createPractice} from '../game/practice.mjs'
 import {practiceQuote,practiceWish,wishRewards,walletQuote,wishPlan,showWish,bindWish} from '../game/plaza-wish.mjs'
 
 const unit=10n**18n
 test('strict practice age and finite stock, no charge on failure or per-farm leakage',()=>{
-  const s=createPractice()
+  const s=createPractice(true)
   s.tick=27000
   assert.throws(()=>practiceWish(s,1,0n),/30 game days/)
   s.tick++
   assert.throws(()=>practiceWish(s,2,0n),/Choose/)
   assert.equal(s.seed,1000)
   const q=practiceQuote(s,1)
-  assert.equal(q.count,44n)
+  assert.equal(q.count,32n)
   assert.equal(q.available,32n)
-  assert.equal(q.value,(28n*8n+9n*20n+5n*50n+2n*92n)*unit)
+  assert.equal(q.value,(16n*8n+9n*20n+5n*50n+2n*92n)*unit)
   const top=practiceWish(s,10,practiceQuote(s,10).total-1n)
   assert.equal(top.id,6010)
   assert.deepEqual(wishRewards(s),[{id:6010,count:1}])
@@ -33,14 +33,14 @@ test('strict practice age and finite stock, no charge on failure or per-farm lea
   assert.deepEqual(wishRewards(s),[{id:6010,count:2},{id:4005,count:5}])
   assert.throws(()=>practiceWish(s,1,0n),/empty/)
   assert.equal(s.seed,959)
-  assert.equal(practiceQuote(s,1).value,96n*unit)
-  assert.equal(practiceQuote(s,1).count,12n)
+  assert.equal(practiceQuote(s,1).value,0n)
+  assert.equal(practiceQuote(s,1).count,0n)
   assert.equal(practiceQuote(s,1).available,0n)
-  assert.equal(practiceQuote(createPractice(),1).count,44n)
+  assert.equal(practiceQuote(createPractice(true),1).count,32n)
 })
 
 test('price lowers unit odds, increasing donation improves expensive-item odds at all tiers',()=>{
-  const s=createPractice()
+  const s=createPractice(true)
   let previous=0
   for(const amount of [1,5,10]){
     const {total,entries}=practiceQuote(s,amount)
@@ -149,7 +149,7 @@ test('only the Editor can simulate a mature account, without aging the farm or c
   const before=globalThis.document
   globalThis.document={createElement:()=>new Element()}
   t.after(()=>{if(before)globalThis.document=before;else delete globalThis.document})
-  const s=createPractice()
+  const s=createPractice(true)
   let refreshed=0
   for(const editorMode of [false,true]){
     const host=new Element()
@@ -167,12 +167,11 @@ test('only the Editor can simulate a mature account, without aging the farm or c
     await click('+5 SEED')
     await click('Make a wish · 5 SEED')
     assert.ok(find('Last wish'))
-    assert.ok(find('31 available for wishes'))
-    assert.ok(find('43'))
+    assert.ok(find('31'))
     assert.equal(s.tick,0)
     assert.equal(s.seed,995)
     assert.equal(refreshed,1)
-    assert.equal(practiceQuote(s,5).count,43n)
+    assert.equal(practiceQuote(s,5).count,31n)
     await click('Use actual practice age')
     assert.equal(find('Make a wish').disabled,true)
   }
@@ -210,4 +209,24 @@ test('only a nonempty, mutually bound pool in this session may become a wallet t
   assert.equal(plan.steps[0].args[0],'pool')
   s.c.Genesis.wishingPool=()=> 'stale deployment'
   await assert.rejects(plan.validate,/unavailable/)
+})
+
+test('listed wheat and eggs share the treasury with wishes, including restocks',()=>{
+  const s=createPractice(true)
+  s.tick=27001
+  const q=()=>practiceQuote(s,1)
+  const start=q()
+  act(s,'buyWheat')
+  assert.equal(q().count,start.count-1n)
+  assert.equal(q().value,start.value-8n*unit)
+  assert.equal(q().reserve,start.reserve+8n*unit)
+  act(s,'sellWheat')
+  assert.equal(q().count,start.count)
+  assert.equal(q().value,start.value)
+  assert.equal(q().reserve,start.reserve+4n*unit)
+  practiceWish(s,1,0n)
+  assert.equal(s.stock.wheat,15)
+  assert.equal(q().available,q().count)
+  act(s,'sellWheat')
+  assert.equal(q().available,start.count)
 })
