@@ -79,7 +79,8 @@ function bag(host,{state:s,rows,open,perform,performMany,c}){
   for(const p of s.ranch.pets)tile(supplies,find(rows,'Wildlife',p.species),'#'+p.id)
   if(!supplies.childElementCount)supplies.remove()
 }
-function help(host,{open,state:s,rows=[],practice=false}){
+function help(host,{open,state:s,rows=[],practice=false,c}){
+  const lifecycle=practice||supportsAnimals(c)
   const routes=[
     ['First day',[
       ['cottage-key','Activate your wallet','Connect on Base Sepolia. Keep some test ETH for fees. Choose test USDC or USDT and check the price and SEED grant before activating. You can collect test tokens during activation.'],
@@ -92,16 +93,22 @@ function help(host,{open,state:s,rows=[],practice=false}){
       [3000,'Choose a seed','Check the local growing time and water demand on the empty plot. Each watering uses one, two or three units, depending on the crop.'],
       [7002,'Visit the well','Fill the watering can at your farm well. You can top it up before it is empty. Return to the plot to water. The first manual watering can boost growth.'],
       [7000,'Watch the soil','Follow each plot’s watering schedule. Dry soil can cost you yield or kill the plant. Watering or rain resets the timer. Fertilizer in your bag speeds up growth without changing care intervals.'],
-      [7006,'Harvest or clear','Bring a sickle to harvest a ripe crop or clear a dead one. Both use durability. A dead crop gives no produce and blocks the plot until cleared.'],
+      [7006,'Harvest or clear','Bring a sickle to harvest a ripe crop or clear a dead one. Both use durability. A dead crop gives no produce and blocks the plot until cleared.'+
+        (lifecycle?' Harvest before the lifespan limit set at planting. Even a ripe, well-watered crop can expire.':'')],
       [7004,'Open more land','You start with one plot. Select the next locked plot to check its SEED and hoe cost. Expand in order up to nine plots.']
     ]],
     ['Ranch',[
       [7005,'Open a pen','You start without pens. Spend SEED and hammer durability at each gate. You can open three pens, each with three spots for one breed.'],
-      [5000,'Move animals in','Buy an adoption voucher at the ranch and redeem it in an empty spot. Its lifespan starts on adoption. Return an idle animal to your bag or list it directly in its pen.'],
+      [5000,'Move animals in',lifecycle?'Buy an adoption voucher at the ranch and redeem it in an empty spot. Its lifespan starts on adoption. Return an idle animal to your bag or list it directly in its pen.':
+        'Buy an animal at the ranch and move it from your bag into an empty spot.'],
       [7003,'Fill the trough','Fill a bucket at your farm well and bring it to the pen. The minimum water level for feeding covers a full pen, even with just one animal.'],
-      [7001,'Feed on time','Hunger reduces yield before production stops. Check the deadlines in your pen. Feed by hand before starvation or return idle animals to your bag. Rain fills water only. Animals cannot eat or drink in the bag. Care never extends their maximum lifespan.'],
+      [7001,'Feed on time','Hunger reduces yield before production stops. Check the deadlines in your pen. Rain fills water only. '+
+        (lifecycle?'Animals cannot eat or drink in the bag. Move them back to a pen in time to feed them. Care never extends their maximum lifespan.':
+        'Feed by hand before starvation or return idle animals to your bag.')],
       [4000,'Automatic feeder','Unlock with SEED and stock one feeder for all three spots. The animal due first eats first. If there is too little food for a tie, priority rotates. Collect by hand and feed with water to start a new cycle.'],
-      [6000,'Collect and care','Collect produce as it becomes ready. A dead animal occupies its spot until disposal or sale. Buyers pay for immediate disposal. Check the fee for each breed and keep SEED in reserve.']
+      [6000,'Collect and care','Collect produce as it becomes ready. '+(lifecycle?
+        'A dead animal occupies its spot until disposal or sale. Buyers pay for immediate disposal. ':'Clear a dead animal to free its spot. ')+
+        'Check the fee for each breed and keep SEED in reserve.']
     ]],
     ['Town & sky',[
       ['map','Travel and check your gear','Select a landmark on Map to travel. Press B for your bag. Select a tool to see its condition and water level. Open Collection to inspect any card.'],

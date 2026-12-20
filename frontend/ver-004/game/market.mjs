@@ -481,11 +481,16 @@ async function livestock(parent,ui,tab,end,focus){
   const {animals,frame,count,first,last}=await animalPage(ctx,mine,end,focus)
   const bps=mine?await ctx.c.Marketplace.FEE_BPS(frame.at):0n
   const nav=row(parent)
-  if(focus!=null)button(nav,'All my animals',()=>ui.view('mine'))
+  if(focus!=null)button(nav,mine?'All my animals':'All animal listings',()=>ui.view(tab))
   else if(count){
     note(nav,'Animals #'+first+'–'+last+' of '+count)
     button(nav,'Newer',()=>ui.view(tab,last+8n),last===count)
     button(nav,'Older',()=>ui.view(tab,first-1n),first===1n)
+    if(count>8n){
+      const serial=field(nav,'Animal #','')
+      const find=button(nav,'Find',()=>ui.view(tab,undefined,BigInt(serial.value)),true)
+      serial.oninput=()=>{find.disabled=!/^[1-9]\d{0,77}$/.test(serial.value)||BigInt(serial.value)>count}
+    }
   }
   note(parent,'Age and hunger carry over when sold. An animal in a bag cannot eat or drink. A dead animal is destroyed at purchase.')
   if(!animals.length)return note(parent,count?'No matching animals on this page.':'Adopt at the ranch to start raising animals.')
@@ -512,6 +517,7 @@ async function livestock(parent,ui,tab,end,focus){
         ' per game day ('+time(900n)+'). Check the trough in the pen.')
       note(traits,'Time since a meal · Hungry after '+time(schedule.hungry)+', production stops after '+time(schedule.stop)+
         ', critical after '+time(schedule.critical)+', starvation after '+time(schedule.starve)+'.')
+      note(traits,'A stocked feeder offers meals at hunger during production, or at critical health while idle.')
       note(traits,'Adopted at tick '+x.born+' · Maximum age at tick '+x.expiresAt+'.'+
         (x.dead?'':' Moving into a pen applies its care schedule. Age and last meal carry over.'))
     }

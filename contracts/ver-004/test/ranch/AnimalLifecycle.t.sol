@@ -516,3 +516,45 @@ contract AnimalCareTest is AnimalLifecycleFixture {
         _assertRetired();
     }
 }
+
+contract IndividualTransferTest is AnimalLifecycleFixture {
+    function testOnlyUnlistedLivingAnimalsInBagCanTransferAndNeverRefreshTheirClocks() public {
+        _one();
+        IAnimalPolicy.View memory birth = policy.animalView(1);
+        vm.startPrank(ALICE);
+        vm.expectRevert();
+        livestock.transferFrom(ALICE, BOB, 1);
+        policy.withdrawAnimal(1);
+        vm.stopPrank();
+        _list();
+        _ticks(9000);
+        vm.startPrank(ALICE);
+        vm.expectRevert();
+        livestock.transferFrom(ALICE, BOB, 1);
+        policy.cancelAnimal(1);
+        livestock.safeTransferFrom(ALICE, BOB, 1);
+        vm.stopPrank();
+        IAnimalPolicy.View memory nowOwned = policy.animalView(1);
+        assert(nowOwned.owner == BOB && nowOwned.stage == 1 && nowOwned.born == birth.born);
+        assert(nowOwned.lastFed == birth.lastFed && nowOwned.expiresAt == birth.expiresAt);
+        _ticks(STARVE);
+        vm.startPrank(BOB);
+        vm.expectRevert();
+        livestock.transferFrom(BOB, ALICE, 1);
+        vm.stopPrank();
+    }
+
+    function testVoucherCannotSilentlyRedeemOrOverwriteAnOccupiedSpot() public {
+        _prepareFarm(2);
+        _adopt(0,LIFE);
+        vm.startPrank(ALICE);
+        vm.expectRevert();
+        items.safeTransferFrom(ALICE,address(policy),5000,1,"");
+        vm.expectRevert();
+        items.safeTransferFrom(ALICE,address(policy),5000,1,abi.encode(uint8(0),uint8(0),LIFE));
+        vm.expectRevert();
+        items.safeTransferFrom(ALICE,address(policy),5000,1,abi.encode(uint8(0),uint8(3),LIFE));
+        vm.stopPrank();
+        assert(policy.liveCount()==1 && items.balanceOf(ALICE,5000)==1 && items.balanceOf(address(policy),5000)==1);
+    }
+}

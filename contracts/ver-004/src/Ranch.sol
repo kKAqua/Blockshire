@@ -184,6 +184,7 @@ abstract contract Ranch is ReentrancyGuard {
 
     /// @notice With no position specified, fill the first vacancy without moving any animals.
     function stableAnimal(uint8 slot, uint8 animal) external {
+        if (animal >= 11) revert InvalidAnimal();
         if (slot >= PEN_SLOTS) revert PenUnavailable();
         Pen storage pen = _pens[msg.sender][slot];
         for (uint8 i; i < PEN_CAPACITY; ++i) {
@@ -196,6 +197,7 @@ abstract contract Ranch is ReentrancyGuard {
     }
 
     function stableAnimalAt(uint8 slot, uint8 position, uint8 animal) external {
+        if (animal >= 11) revert InvalidAnimal();
         this.moveLivestock(msg.sender, slot, position, animal, 0);
     }
 
@@ -281,19 +283,21 @@ abstract contract Ranch is ReentrancyGuard {
         if (dead || entry.ready != 0) revert CyclePending();
     }
 
-    function feedAnimal(uint8 slot) external admitted nonReentrant {
-        _feedAnimal(slot, _singlePosition(slot, _pens[msg.sender][slot]), false);
+    function feedAnimal(uint8 slot) external {
+        _feedAnimal(slot, _singlePosition(slot, _pens[msg.sender][slot]));
     }
 
-    function feedAnimalAt(uint8 slot, uint8 position) external admitted nonReentrant {
-        _feedAnimal(slot, position, false);
+    function feedAnimalAt(uint8 slot, uint8 position) external {
+        _feedAnimal(slot, position);
     }
 
-    function feedAcceleratedAt(uint8 slot, uint8 position) external admitted nonReentrant {
-        _feedAnimal(slot, position, true);
+    function feedAcceleratedAt(uint8 slot, uint8 position) external {
+        _feedAnimal(slot, position);
     }
 
-    function _feedAnimal(uint8 slot, uint8 position, bool boost) private {
+    function _feedAnimal(uint8 slot, uint8 position) private admitted nonReentrant {
+        // All three entry points share the same checks and settlement.
+        bool boost = msg.sig == this.feedAcceleratedAt.selector;
         (AnimalSlot storage entry, uint256 fed) = _idle(slot, position);
         uint256 tick = _tick();
         _sync(slot, position, fed, 0);
@@ -305,11 +309,11 @@ abstract contract Ranch is ReentrancyGuard {
         emit AnimalSlotChanged(msg.sender, slot, position, _pens[msg.sender][slot].animal, true, entry.ready);
     }
 
-    function collect(uint8 slot) external admitted nonReentrant {
+    function collect(uint8 slot) external {
         _collect(slot, _singlePosition(slot, _pens[msg.sender][slot]));
     }
 
-    function collectAt(uint8 slot, uint8 position) external admitted nonReentrant {
+    function collectAt(uint8 slot, uint8 position) external {
         _collect(slot, position);
     }
 
@@ -343,7 +347,7 @@ abstract contract Ranch is ReentrancyGuard {
         balance.syncFeeder(msg.sender, slot, position, fed, action);
     }
 
-    function _collect(uint8 slot, uint8 position) private {
+    function _collect(uint8 slot, uint8 position) private admitted nonReentrant {
         (uint256 fed,, bool resolved, WorldClock.Weather weather, uint256 units, bool dead) =
             animalOutcome(msg.sender, slot, position);
         AnimalSlot storage entry = _occupied(slot, position);
