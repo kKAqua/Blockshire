@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {act,advance,createPractice,createShopExample,createFeederExample,rules,feedSchedule,canEat,listChicken,chickenQuote,tradeChicken,animalBudget,animalQuote,sellChicken} from '../game/practice.mjs'
+import {act,advance,createPractice,createShopExample,createFeederExample,rules,feedSchedule,canEat,listChicken,chickenQuote,tradeChicken,animalBudget,animalQuote,sellChicken,watchPracticeRules} from '../game/practice.mjs'
 import {cropPrices,productPrices,toolPrices,disposalFee,animalLimits} from '../../../contracts/ver-004/scripts/economy-data.mjs'
 
 function blocked(s,...args){
@@ -790,14 +790,169 @@ test('UTC day controls the 12 chicken, 600 SEED breed and 3000 SEED shared buyba
   const q=animalQuote(s,13,day+1)
   assert.equal(q.reason,0)
   assert.throws(()=>sellChicken(s,q,day+2))
-  for(const field of ['budget','dailyCategoryBudget']){
-    s.animalSales={...animalBudget(s,day+1),[field]:q.payout-1}
+  s.animalSales={day:day+1,units:0,spent:0,categorySpent:0}
+  for(const [field,cap] of [['spent',600],['categorySpent',3000]]){
+    s.animalSales[field]=cap-q.payout+1
     assert.equal(animalQuote(s,13,day+1).reason,5)
     assert.throws(()=>sellChicken(s,q,day+1))
-    s.animalSales[field]=q.payout
+    s.animalSales[field]--
     assert.equal(animalQuote(s,13,day+1).reason,0)
   }
   sellChicken(s,q,day+1)
   assert.deepEqual(animalBudget(s,day+1),{day:day+1,units:11,budget:0,dailyCategoryBudget:0})
   assert.deepEqual(animalBudget(s,day+2),{day:day+2,units:12,budget:600,dailyCategoryBudget:3000})
+})
+
+
+function operatingDraft(){
+  const lifespans={}
+  for(let i=0;i<16;i++)lifespans[3000+i]=12345
+  for(let i=0;i<11;i++)lifespans[5000+i]=2000000
+  return {
+    schema:1,release:'ver-004-rc4',savedAt:1750000000000,lifespans,
+    animalCare:Array.from({length:11},()=>[3600,7200,9000,15000,5]),
+    animalTerms:Array.from({length:11},()=>({rates:[6000,4000,3000,0],units:3,budget:80})),
+    animalCategoryBudget:100,ranchPrices:Array(11).fill(90),voucherPrices:Array(11).fill(40),
+    feederPrice:99
+  }
+}
+async function preview(s,draft=operatingDraft()){
+  let handler,reads=0,updates=0
+  const bs={
+    ready:Promise.resolve(),
+    read(topic,key){
+      assert.equal(topic,'operating')
+      assert.equal(key,'ver-004-rc4')
+      reads++
+      return draft
+    },
+    on(fn){handler=fn;return ()=>{handler=null}}
+  }
+  const stop=watchPracticeRules(s,bs,()=>updates++)
+  await bs.ready
+  assert.equal(reads,1)
+  return {stop,get updates(){return updates},get active(){return !!handler},
+    publish(value,topic='operating',key='ver-004-rc4'){
+      draft=value
+      handler?.({topic,key})
+    }}
+}
+
+test('Editor previews the published operating record, ignoring unrelated assets, stale snapshots and missing bridges',async()=>{
+  const s=ranch(),regular=ranch(),record=operatingDraft()
+  const untouched=JSON.stringify(regular)
+  const trial=await preview(s,record)
+  assert.equal(s.operatingAt,record.savedAt)
+  assert.equal(s.chickenCost,90)
+  assert.equal(s.clearFee,4)
+  assert.equal(s.officialChickenPrice,40)
+  assert.equal(animalQuote(s,1).payout,24)
+  assert.equal(s.pens[0].animals[0].adoptionCost,45)
+  assert.equal(s.seed,regular.seed)
+  assert.equal(s.treasury,regular.treasury)
+  assert.equal(trial.updates,1)
+  trial.publish(null,'admin')
+  trial.publish(null,'operating','ver-003')
+  trial.publish(record)
+  assert.equal(trial.updates,1)
+  record.animalTerms[0].rates[0]=9000
+  record.lifespans[3000]=9999
+  assert.equal(animalQuote(s,1).payout,24)
+  assert.equal(s.lifespans[3000],12345)
+  trial.stop()
+  assert.equal(trial.active,false)
+  trial.publish(record)
+  assert.equal(animalQuote(s,1).payout,24)
+  watchPracticeRules(regular,null,()=>assert.fail())()
+  assert.equal(JSON.stringify(regular),untouched)
+})
+
+test('published lifetimes apply to new wheat and chicks, and a pen schedule is locked until its last occupant leaves',async()=>{
+  const s=ranch(),pen=s.pens[0],old=pen.animals[0]
+  act(s,'rain')
+  act(s,'plant')
+  const cash=s.seed
+  const trial=await preview(s)
+  assert.equal(old.expiresAt,rules.animalLife)
+  assert.equal(s.plots[0].expiresAt,rules.cropLife)
+  advance(s,rules.period)
+  act(s,'harvest')
+  act(s,'plant')
+  assert.equal(s.plots[0].expiresAt,s.tick+12345)
+  act(s,'buyChicken')
+  act(s,'move')
+  const young=pen.animals[1]
+  assert.equal(young.adoptionCost,90)
+  assert.equal(young.expiresAt,s.tick+2000000)
+  assert.equal(young.care.hunger,rules.hunger)
+  act(s,'unlockFeeder')
+  assert.equal(s.seed,cash-5-90-99)
+  act(s,'remove')
+  act(s,'remove',0,1)
+  act(s,'restable',0,young.serial)
+  assert.equal(young.care.hunger,3600)
+  assert.equal(young.care.death,15000)
+  assert.equal(young.expiresAt,s.tick+2000000)
+  s.wheat=6
+  blocked(s,'deposit',0,6)
+  act(s,'deposit',0,5)
+  trial.publish(null)
+  assert.equal(s.chickenCost,45)
+  assert.equal(s.lifespans[3000],rules.cropLife)
+  assert.equal(s.plots[0].expiresAt,rules.period+12345)
+  assert.equal(young.care.critical,9000)
+  advance(s,9000)
+  assert.equal(pen.meals,4)
+  assert.equal(young.lastFed,s.tick)
+  assert.equal(young.careGrade,2)
+  assert.equal(young.stage,0)
+  trial.stop()
+})
+
+test('daily usage survives changes to published caps and a stale confirmation cannot pay out',async()=>{
+  const s=ranch(),trial=await preview(s),day=23456
+  sellChicken(s,animalQuote(s,1,day),day)
+  act(s,'buyChicken')
+  act(s,'move')
+  assert.deepEqual(animalBudget(s,day),{day,units:2,budget:56,dailyCategoryBudget:76})
+  const before=animalQuote(s,2,day),tight=operatingDraft()
+  tight.animalTerms[0].units=0
+  tight.animalTerms[0].budget=3
+  tight.animalCategoryBudget=0
+  trial.publish(tight)
+  assert.deepEqual(animalBudget(s,day),{day,units:0,budget:0,dailyCategoryBudget:0})
+  assert.equal(animalQuote(s,2,day).reason,5)
+  assert.throws(()=>sellChicken(s,before,day))
+  trial.publish(operatingDraft())
+  assert.throws(()=>sellChicken(s,before,day))
+  assert.deepEqual(animalBudget(s,day),{day,units:2,budget:56,dailyCategoryBudget:76})
+  trial.publish(null)
+  assert.deepEqual(animalBudget(s,day),{day,units:11,budget:576,dailyCategoryBudget:2976})
+  assert.deepEqual(animalBudget(s,day+1),{day:day+1,...rules.livestock})
+  trial.stop()
+})
+
+test('incompatible or corrupt Editor data falls back to all defaults and exiting before readiness attaches no listener',async()=>{
+  const s=ranch(),trial=await preview(s)
+  for(const change of [
+    r=>r.schema=2,r=>r.release='ver-003',r=>r.lifespans[3000]=1800,
+    r=>r.animalCare[0][0]=rules.period,r=>r.animalCare[0][1]=3600,r=>r.animalCare[0][4]=145,
+    r=>r.animalTerms[0].rates[0]=4000,r=>r.animalTerms[0].rates[3]=-1,r=>r.animalTerms[0].budget=2**32,
+    r=>r.animalTerms[0].units=1.1,r=>r.voucherPrices[0]=NaN,r=>r.ranchPrices[0]=4,
+    r=>r.animalCategoryBudget=Number.MAX_SAFE_INTEGER+1,r=>r.feederPrice=0
+  ]){
+    trial.publish(operatingDraft())
+    const invalid=operatingDraft()
+    change(invalid)
+    trial.publish(invalid)
+    assert.equal(s.operatingAt,0)
+    assert.equal(s.chickenCost,rules.chickenCost)
+    assert.equal(s.lifespans[3000],rules.cropLife)
+    assert.equal(s.feederPrice,rules.feederPrice)
+    assert.deepEqual(s.livestock,rules.livestock)
+  }
+  trial.stop()
+  const bs={ready:Promise.resolve(),read:()=>assert.fail(),on:()=>assert.fail()}
+  watchPracticeRules(s,bs,()=>assert.fail())()
+  await bs.ready
 })

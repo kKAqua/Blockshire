@@ -15,16 +15,71 @@ export const rules = Object.freeze({
   buybackBps:Object.freeze([5000,3500,2000,500,0]),
   chickenCost: 45, clearFee: 2, wheatPrice: 4, eggPrice: 10, wheatSale: 8, eggSale: 20
 })
+// Only the Editor may supply a Dashboard snapshot. The lesson models wheat
+// and chickens, so copy just those two designs and never copy live usage.
+const release='ver-004-rc4'
+const defaults=()=>({
+  operatingAt:0,livestock:rules.livestock,buybackBps:rules.buybackBps,
+  chickenCost:rules.chickenCost,officialChickenPrice:rules.chickenCost,clearFee:rules.clearFee,
+  lifespans:{3000:rules.cropLife,5000:rules.animalLife},feederPrice:rules.feederPrice,
+  care:{hunger:rules.hunger,stop:rules.stop,critical:rules.critical,death:rules.death,mealCapacity:rules.mealCapacity}
+})
+const amount=(v,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=min&&v<=max
+function previewTerms(record){
+  if(record?.schema!==1||record.release!==release||!amount(record.savedAt,1))return
+  const {lifespans,animalCategoryBudget,feederPrice}=record
+  const {rates,units,budget}=record.animalTerms?.[0]||{}
+  const chickenCost=record.ranchPrices?.[0],officialChickenPrice=record.voucherPrices?.[0]
+  const care=record.animalCare?.[0]
+  // The bridge validates the full release. Also require enough time for this
+  // lesson's fixed production cycle and check every number used in arithmetic.
+  if(!amount(lifespans?.[3000],rules.period+1,31536000)||!amount(lifespans?.[5000],rules.period+1,31536000)||
+    !Array.isArray(care)||care.length!==5||!amount(care[4],1,144)||
+    ![0,1,2,3].every(i=>amount(care[i],rules.period+1,31536000)&&(!i||care[i]>care[i-1]))||
+    !Array.isArray(rates)||rates.length!==4||
+    ![0,1,2,3].every(i=>amount(rates[i],0,10000)&&(!i||rates[i]<rates[i-1]))||
+    !amount(units,0,65535)||!amount(budget,0,0xffffffff)||!amount(animalCategoryBudget)||
+    !amount(chickenCost,5,65535)||!amount(officialChickenPrice,1)||!amount(feederPrice,1,65535))return
+  const [hunger,stop,critical,death,mealCapacity]=care
+  return {
+    operatingAt:record.savedAt,livestock:{units,budget,dailyCategoryBudget:animalCategoryBudget},
+    buybackBps:[...rates,0],chickenCost,officialChickenPrice,clearFee:Math.min(10,Math.max(2,Math.floor(chickenCost/20))),
+    lifespans:{3000:lifespans[3000],5000:lifespans[5000]},feederPrice,
+    care:{hunger,stop,critical,death,mealCapacity}
+  }
+}
+export function watchPracticeRules(s,bridge,changed){
+  let active=true,detach
+  const refresh=()=>{
+    if(!active)return
+    let next
+    try{next=previewTerms(bridge.read('operating',release))}catch{}
+    next??=defaults()
+    if(Object.keys(next).every(key=>JSON.stringify(next[key])===JSON.stringify(s[key])))return
+    Object.assign(s,next)
+    s.operatingRevision++
+    changed()
+  }
+  if(bridge?.read){
+    Promise.resolve(bridge.ready).then(()=>{
+      if(!active)return
+      detach=bridge.on?.(event=>{if(event.topic==='operating'&&event.key===release)refresh()})
+      refresh()
+    },()=>{})
+  }
+  return ()=>{active=false;detach?.()}
+}
+
 const names=['Watering can','Bucket','Hoe','Hammer','Sickle']
 const check=(ok,reason)=>{if(!ok)throw Error(reason)}
 const field=locked=>({locked,used:false,crop:0,percent:0,mature:false,dead:false,
   watered:false,boosted:false,damaged:false,plantedAt:0,expiresAt:0,lastWater:0,ready:0,units:0})
 const spot=()=>({occupied:false,dead:false,hungry:false,resolved:false,ready:0,lastFed:0,units:0,stage:0})
 // Collection changes the next deadline, but only a meal changes lastFed.
-export const feedInterval=a=>a.ready?rules.hunger:rules.critical
+export const feedInterval=a=>a.ready?(a.care||rules).hunger:(a.care||rules).critical
 export const canEat=a=>a.occupied&&!a.dead&&a.stage<(a.ready?1:3)
 // Use the same timeline to forecast meals and to settle elapsed time. Each pass
-// spends at least one of the pen's 48 meals, independent of time away.
+// spends at least one of the pen's stored meals, independent of time away.
 export function feedSchedule(pen,from,until=Number.MAX_SAFE_INTEGER){
   const {animals}=pen
   let {meals,cursor}=pen
@@ -62,8 +117,7 @@ export function createPractice(withPlaza=false){
     // Unused Farm #5000 vouchers never age. Each redeemed animal has its
     // own identity and moves between its pen and its owner's loose stock.
     can:0,bucket:0,wheat:0,eggs:0,chickens:0,loose:[],serial:0,neighbor:null,
-    chickenCost:rules.chickenCost,officialChickenPrice:rules.chickenCost,animalSales:null,
-    lifespans:{3000:rules.cropLife,5000:rules.animalLife},
+    ...defaults(),operatingRevision:0,animalSales:null,
     stock:withPlaza?{wheat:16,eggs:9}:{wheat:0,eggs:0},
     treasury:160000-1000, // The starter grant is paid from the fixed reserve.
     plots:Array.from({length:9},(_,i)=>field(i!==0)),
@@ -112,8 +166,8 @@ function grow(s,p){
 function age(a,tick){
   if(a.sale&&Math.floor(tick/rules.ticksPerBlock)>=a.sale.expiry)delete a.sale
   if(a.dead)return
-  const idle=tick-a.lastFed
-  a.stage=tick>=a.expiresAt||idle>=rules.death?4:idle>=rules.critical?3:idle>=rules.stop?2:idle>=rules.hunger?1:0
+  const idle=tick-a.lastFed,{death,critical,stop,hunger}=a.care
+  a.stage=tick>=a.expiresAt||idle>=death?4:idle>=critical?3:idle>=stop?2:idle>=hunger?1:0
   a.careGrade=Math.max(a.careGrade,a.stage)
   a.hungry=a.stage>0
   a.dead=a.stage===4
@@ -133,7 +187,7 @@ function tend(s,pen,from){
       // the chicken has already crossed the stop threshold, even on a skip.
       if(plan.lastFed[j]!==a.lastFed&&!a.ready)a.careGrade=Math.max(a.careGrade,2)
       a.lastFed=plan.lastFed[j]
-      const end=Math.min(s.tick,a.expiresAt,a.lastFed+rules.death)
+      const end=Math.min(s.tick,a.expiresAt,a.lastFed+a.care.death)
       drink+=(end-from)*rules.thirst
       last=Math.max(last,end)
     }
@@ -265,7 +319,7 @@ export function act(s,action,i=0,j=action==='deposit'?1:0){
     case 'disposeAnimal':{
       const {a,index,pen}=locate(s,i)
       check(!pen&&a.dead&&!a.sale,'Choose an unlisted dead chicken in your bag.')
-      pay(s,rules.clearFee)
+      pay(s,s.clearFee)
       s.loose.splice(index,1)
       return 'Disposed of chicken #'+i+'.'
     }
@@ -315,7 +369,7 @@ export function act(s,action,i=0,j=action==='deposit'?1:0){
   check(pen&&!pen.locked,'Unlock this pen first.')
   if(action==='unlockFeeder'){
     check(!pen.feeder,'Feeder already unlocked.')
-    pay(s,rules.feederPrice)
+    pay(s,s.feederPrice)
     pen.feeder=true
     return 'Automatic feeder unlocked for all three spots in pen '+(i+1)+'.'
   }
@@ -331,6 +385,8 @@ export function act(s,action,i=0,j=action==='deposit'?1:0){
   if(action==='move'||action==='restable'){
     const vacant=pen.animals.findIndex(a=>!a.occupied)
     check(vacant>=0,'All three spots are taken.')
+    // The first occupant locks the care rules until the whole pen is empty.
+    const care=pen.care||s.care
     let animal
     if(action==='move'){
       check(s.chickens>0,'Buy a chicken adoption voucher first.')
@@ -340,8 +396,11 @@ export function act(s,action,i=0,j=action==='deposit'?1:0){
       const index=s.loose.findIndex(a=>a.serial===j)
       animal=s.loose[index]
       check(animal&&!animal.dead&&!animal.sale,'Choose a living, unlisted chicken.')
+      check(s.tick-animal.lastFed<care.death,'This pen’s feeding schedule would not keep the chicken alive.')
       s.loose.splice(index,1)
     }
+    animal.care=pen.care=care
+    age(animal,s.tick)
     pen.animals[vacant]=animal
     pen.count++
     return 'Chicken #'+animal.serial+' moved into pen '+(i+1)+'.'
@@ -350,7 +409,7 @@ export function act(s,action,i=0,j=action==='deposit'?1:0){
     const meals=j
     check(pen.feeder,'Unlock the feeder first.')
     check(pen.animals.some(canEat),'Choose a pen with a chicken that can eat automatically.')
-    check(meals>0&&meals+pen.meals<=rules.mealCapacity,'Check the number of meals.')
+    check(meals>0&&meals+pen.meals<=pen.care.mealCapacity,'Check the number of meals.')
     check(s.wheat>=meals,'You need more wheat.')
     s.wheat-=meals
     pen.meals+=meals
@@ -371,7 +430,7 @@ export function act(s,action,i=0,j=action==='deposit'?1:0){
       s.loose.push(a)
     }else{
       check(a.dead,'Only dead chickens require disposal.')
-      pay(s,rules.clearFee)
+      pay(s,s.clearFee)
     }
     const refund=vacate(s,pen,j)
     const result=action==='remove'?'Chicken moved to your bag. Its clocks keep running.':'Spot cleared.'
@@ -407,13 +466,14 @@ function expiry(s,id){
 }
 function hatch(s){
   const expiresAt=expiry(s,5000)
-  return {...spot(),occupied:true,serial:++s.serial,born:s.tick,expiresAt,lastFed:s.tick,nonce:0,adoptionCost:s.chickenCost,careGrade:0}
+  return {...spot(),occupied:true,serial:++s.serial,born:s.tick,expiresAt,lastFed:s.tick,nonce:0,adoptionCost:s.chickenCost,careGrade:0,care:s.care}
 }
 function vacate(s,pen,index){
   pen.animals[index]=spot()
   if(--pen.count)return 0
   const refund=pen.meals
   s.wheat+=refund
+  delete pen.care
   pen.meals=pen.cursor=0
   return refund
 }
@@ -462,6 +522,7 @@ export function listChicken(s,serial,price,duration,outside=false){
 function invite(s){
   check(!s.neighbor,'Your practice neighbor is already here.')
   check(s.treasury>=1000,'Not enough SEED for a practice neighbor.')
+  check(s.chickenCost<=1000,'The practice neighbor cannot afford this voucher.')
   const a=hatch(s)
   s.treasury-=1000-s.chickenCost
   s.neighbor={seed:1000-s.chickenCost,loose:[a]}
@@ -474,7 +535,7 @@ export function chickenQuote(s,serial,neighbor=false){
   check(a.sale&&a.sale.expiry>block(s),'This listing is no longer active.')
   check(a.dead||!a.ready,'The seller must collect the egg or clear the cycle before a live sale.')
   const {price,nonce}=a.sale
-  const fee=animalFee(price),cleanup=a.dead?rules.clearFee:0
+  const fee=animalFee(price),cleanup=a.dead?s.clearFee:0
   const left=a.dead?0:a.expiresAt-s.tick
   const minimum=left-Math.min(Math.floor(left/20),rules.ticksPerBlock*15)
   return {serial,neighbor,nonce,price,fee,cleanup,total:price+cleanup,stage:a.stage,expiresAt:a.expiresAt,lastFed:a.lastFed,minimum}
@@ -506,13 +567,16 @@ export function tradeChicken(s,quote,acceptDisposal=false){
 // Real UTC midnight resets both. Skipping game time cannot renew a quota.
 const utcDay=()=>Math.floor(Date.now()/86400000)
 export function animalBudget(s,day=utcDay()){
-  return s.animalSales?.day===day?{...s.animalSales}:{day,...rules.livestock}
+  const used=s.animalSales?.day===day?s.animalSales:null
+  return {day,units:Math.max(0,s.livestock.units-(used?.units||0)),
+    budget:Math.max(0,s.livestock.budget-(used?.spent||0)),
+    dailyCategoryBudget:Math.max(0,s.livestock.dailyCategoryBudget-(used?.categorySpent||0))}
 }
 export function animalQuote(s,serial,day=utcDay()){
   const item=Number.isSafeInteger(serial)&&serial>0&&findChicken(s,serial)
   if(!item||item.a.dead)return {serial,day,reason:1,grade:4,payout:0}
   const {a,pen}=item
-  const grade=Math.max(a.stage,a.careGrade),bps=rules.buybackBps[grade]
+  const grade=Math.max(a.stage,a.careGrade),bps=s.buybackBps[grade]
   if(a.sale||a.ready)return {serial,day,grade,bps,reason:a.sale?2:3,payout:0}
   const base=Math.min(a.adoptionCost,s.chickenCost,s.officialChickenPrice)
   const left=a.expiresAt-s.tick,lifetime=a.expiresAt-a.born
@@ -521,20 +585,21 @@ export function animalQuote(s,serial,day=utcDay()){
   const reason=payout<1?4:
     units<1||payout>budget||payout>dailyCategoryBudget?5:s.treasury<payout?6:0
   const refund=pen?.count===1?pen.meals:0
-  return {serial,day,grade,bps,base,left,lifetime,payout,reason,refund,nonce:a.nonce}
+  return {serial,day,grade,bps,base,left,lifetime,payout,reason,refund,nonce:a.nonce,revision:s.operatingRevision}
 }
 export function sellChicken(s,quote,day=utcDay()){
   const q=animalQuote(s,quote.serial,day)
   check(!q.reason&&Object.keys(q).every(key=>quote[key]===q[key]),'The buyback offer changed. Review it again.')
   const {pen,index}=locate(s,q.serial)
-  const available=animalBudget(s,day)
+  const used=s.animalSales?.day===day?s.animalSales:{day,units:0,spent:0,categorySpent:0}
   // Retire the live identity and its backing voucher. No shop stock is created.
   if(pen)vacate(s,pen,index)
   else s.loose.splice(index,1)
-  available.units--
-  available.budget-=q.payout
-  available.dailyCategoryBudget-=q.payout
-  s.animalSales=available
+  // Count completed purchases, so lowering then raising a cap never resets usage.
+  used.units++
+  used.spent+=q.payout
+  used.categorySpent+=q.payout
+  s.animalSales=used
   s.treasury-=q.payout
   s.seed+=q.payout
   return 'Sold chicken #'+q.serial+' for '+q.payout+' SEED.'+

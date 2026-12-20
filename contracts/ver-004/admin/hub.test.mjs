@@ -163,6 +163,11 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
   assert.match(app.innerHTML,/23%/)
   assert.ok(app.innerHTML.includes('<h2>'+catalogRows.find(r=>r.key==='5-1-4000').zh+'</h2>'))
   await click('linkedAsset','6-1-5000')
+  let operating,version=0
+  window.BS={writable:true,get:()=>null,read:topic=>topic==='operating'?structuredClone(operating):null,
+    version:()=>version,savePlan:()=>assert.fail('Genesis draft must remain separate'),saveOperating:async(value,expected)=>{
+      assert.equal(version,expected);version++;operating=structuredClone(value)
+    }}
   await click('animalTerms','6-1-5000')
   assert.match(dialog.innerHTML,/健康.*饥饿.*停产.*濒死/)
   assert.equal(fields.enabled,undefined)
@@ -187,6 +192,30 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
   assert.equal(fields.enabled.checked,false)
   assert.match(dialog.innerHTML,/未兑换领养券回购/)
   await click('close')
+  assert.match(app.innerHTML,/同步到工具箱/)
+  assert.equal(operating,undefined)
+  await click('publishOperating')
+  assert.match(dialog.innerHTML,/当前沙盒.*工具箱/)
+  assert.equal(operating,undefined)
+  await click('submit')
+  assert.equal(version,1)
+  assert.equal(operating.animalCategoryBudget,2400)
+  assert.equal(operating.animalTerms[0].budget,123)
+  assert.equal(operating.lifespans[5000],6048000)
+  operating.animalTerms[0].budget=456
+  version++
+  await click('restoreOperating')
+  assert.match(dialog.innerHTML,/123.*456/)
+  version++
+  await click('submit','',true)
+  assert.match(el('.err').textContent,/已更新农牧快照/)
+  await click('close','',true)
+  await click('restoreOperating')
+  await click('submit')
+  await click('animalTerms','6-1-5000')
+  assert.equal(fields.animalBudget.value,'456')
+  await click('close')
+  delete window.BS
   await click('worldEdit','maxLifespan-5000|6-1-5000')
   assert.match(dialog.innerHTML,/牧场使用领养券入栏/)
   assert.equal(fields.rule0.value,'6048000')

@@ -1,0 +1,90 @@
+name: Release Ver. 004 toolbox
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - 'tools/editor/**'
+      - 'tools/toolbox/**'
+      - 'contracts/ver-004/**'
+      - 'frontend/ver-004/**'
+      - 'nft/**'
+      - 'scripts/toolbox-*'
+      - '.github/workflows/toolbox.yml'
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: ver-004-toolbox-release
+  cancel-in-progress: false
+jobs:
+  toolbox:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: contracts/ver-004
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf
+        with:
+          version: v1.11.0
+          cache: false
+      - run: npm ci --ignore-scripts
+      - run: node --test ../../frontend/ver-004/tests/*.test.mjs
+      - run: cd ../.. && node --test tools/toolbox/assets/operating.test.mjs tools/toolbox/studio/pets.test.mjs
+      - run: npm run build
+      - run: BLOCKSHIRE_TOOLBOX=1 node admin/build.mjs ../../dist/toolbox-004
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: gh-pages
+          path: .site
+          persist-credentials: false
+      - name: Stage coordinated Pages update
+        working-directory: .
+        run: node scripts/toolbox-site.mjs dist/toolbox-004 .site
+      - name: Test Dashboard, Studio and Editor in one browser
+        working-directory: .
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund --prefix .smoke playwright-core@1.55.0
+          cp scripts/toolbox-smoke.mjs .smoke/test.mjs
+          python3 -m http.server 18766 --bind 127.0.0.1 --directory .site > /tmp/toolbox-web.log 2>&1 &
+          trap 'kill $!' EXIT
+          node .smoke/test.mjs http://127.0.0.1:18766
+      - run: npm run check:contracts
+      - run: forge test -vv --no-match-contract '^MythicTest$'
+      - run: forge test -vv --match-contract '^MythicTest$' --gas-limit 4000000000
+      - run: node --test --test-concurrency=3 admin/*.test.mjs scripts/*.test.mjs
+      - run: node scripts/economy.mjs --check
+      - run: cd ../.. && node scripts/check-repository.mjs
+      - name: Publish tested files to the Pages branch
+        working-directory: .site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$GITHUB_SHA"
+          git add -- editor toolbox ver-004/index.html ver-004/ops ver-004/play
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "Sync Ver. 004 toolbox from $GITHUB_SHA"
+            git push origin HEAD:gh-pages
+          fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo 'Checking Pages directly'
+      - name: Confirm live version and shared bridge
+        working-directory: .site
+        run: |
+          url="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}"
+          for attempt in {1..20}; do
+            if curl -fsSL "$url/toolbox/sync.json?v=$GITHUB_SHA" | cmp - toolbox/sync.json && curl -fsSL "$url/toolbox/bridge.js?v=$GITHUB_SHA" | cmp - toolbox/bridge.js; then
+              echo "Live toolbox verified $GITHUB_SHA"
+              exit 0
+            fi
+            sleep 12
+          done
+          exit 1

@@ -1,6 +1,7 @@
 import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=fixed1'
 import { searchable, search, renderRows } from './directory.mjs?v=animals1'
-import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus } from './workspace.mjs?v=animals1'
+import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus,
+  operatingVersion, operatingSnapshot, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=operating1'
 import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=pet5'
 import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText } from './world.mjs?v=animals1'
 import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=fixed1'
@@ -309,6 +310,7 @@ function render() {
         tag(Object.values(s.owners).includes(s.account) ? '管理钱包' : '只读钱包', 'dark') +
         '</div>'
       : '') +
+    operatingBar() +
     (inHub(page) ? hubNav() : !primary[page]?backLink(owner(page)):'') +
     {
       overview,
@@ -332,6 +334,63 @@ function render() {
 }
 function backLink(id) {
   return '<a class="backlink" href="#'+id+'">← '+pages[id][1]+'</a>'
+}
+function operatingBar() {
+  const bs=window.BS
+  if (!bs?.saveOperating || !s.animalTerms || s.lifespanRevision==null ||
+      !['overview','nfts','world','store','farm','system'].includes(page)) return ''
+  const version=operatingVersion(bs)
+  let status=version?'本机快照 v'+version:'尚未同步'
+  if (version) {
+    try {
+      const prior=checkOperating(bs.read('operating',releaseTag))
+      const changes=operatingDiff(prior,operatingSnapshot(s)).length
+      status+=changes?' · 与当前设置有 '+changes+' 项差异':' · 已一致'
+    } catch {status+=' · 请核对快照格式与金额范围'}
+  }
+  return '<section class="panel pad row" style="margin-bottom:14px"><div><b>农牧参数与活体收购</b>'+
+    '<small>'+esc(status)+' · Editor 与 Studio 只读</small></div><div class="tools">'+
+    (version&&!live?btn('restoreOperating','载入沙盒','mini'):'')+
+    (bs.writable?btn('publishOperating','同步到工具箱','mini primary'):tag('本机存储只读','grey'))+
+    '</div></section>'
+}
+function reviewOperating(restore) {
+  const bs=window.BS,session=live,current=s,ticket=nonce
+  if(!bs?.saveOperating||!s.animalTerms)throw Error('当前版本不支持同步农牧快照')
+  if(restore&&live)throw Error('请先断开钱包，快照只能载入沙盒')
+  const expected=operatingVersion(bs)
+  const stored=bs.read('operating',releaseTag)
+  if(stored!=null)checkOperating(stored)
+  if(restore&&!stored)throw Error('未找到本机农牧快照')
+  const snapshot=operatingSnapshot(s)
+  const diff=restore?operatingDiff(snapshot,stored):operatingDiff(stored,snapshot)
+  const title=restore?'从工具箱载入沙盒':'同步到工具箱'
+  if(!diff.length)return show(title,notice('当前农牧参数与工具箱快照一致。'))
+  const body=notice((restore?'仅更新当前沙盒中的下列参数。库存、今日用量和领养券回购开关保持不变。':
+    '将'+(session?'区块 #'+num(s.block):'当前沙盒')+'的农牧参数写入本机工具箱，供同一浏览器的 Editor 和 Studio 读取。')+
+    '不会修改部署草稿、素材定稿和链上参数，不会请求钱包签名。')+
+    dl([['已有快照',stored?'v'+expected+' · '+new Date(stored.savedAt).toLocaleString():'无'],
+      ['范围','16 款种子、11 个动物品种、喂食槽价格和动物分类预算']])+
+    '<p class="hint">照料按饥饿、停产、濒死、饿死和每栏储粮上限排列。收购按健康、饥饿、停产、濒死排列。</p>'+
+    table(['参数 · '+diff.length+' 项',restore?'沙盒当前值':'本机快照',restore?'载入后':'同步后'],
+      diff.map(row=>tr(row.map(esc))).join(''),'diff')
+  editor(title,body,async()=>{
+    if(live!==session||s!==current||ticket!==nonce||bs!==window.BS)throw Error('当前会话已改变，请重新核对')
+    if(expected!==operatingVersion(bs))throw Error('其他页面已更新农牧快照，请重新预览')
+    if(operatingDiff(snapshot,operatingSnapshot(s)).length)throw Error('当前配置已变化，请重新预览')
+    if(writingPlan)return
+    writingPlan=true
+    try{
+      if(restore) {
+        if(live)throw Error('快照只能载入沙盒')
+        s=restoreOperating(s,stored)
+      } else await publishOperating(bs,s,snapshot,expected)
+      if(session!==live||ticket!==nonce)return
+      dialog.close()
+      render()
+      notify(restore?'农牧快照已载入沙盒':'农牧参数已同步到本机工具箱')
+    }finally{writingPlan=false}
+  },restore?'确认载入沙盒':'确认同步')
 }
 function systemPage(){
   const options=[
@@ -1203,6 +1262,9 @@ async function confirm() {
         synced=' · 已同步本浏览器预览'
       }catch{synced=' · 预览未同步，请使用参数页同步按钮'}
     }
+    const operating=['setAnimalTerms','setAnimalCare','setFeederPrice','setBreedRule','setMaxLifespan'].includes(action.method) ||
+      (['setBudgetChecked','setPriceChecked'].includes(action.method)&&Number(action.args[0])===6)
+    if(operating&&window.BS?.saveOperating&&window.BS?.writable)synced=' · 可点击「同步到工具箱」分享农牧设置'
     notify((hash ? '已确认 · ' + hash : '已更新沙盒')+synced)
   } catch (e) {
     if (session !== live) {
@@ -3331,6 +3393,10 @@ document.addEventListener('click', (e) => {
         return metadataOne(r)
       case 'resetPlan':
         return resetPlan()
+      case 'publishOperating':
+        return reviewOperating(false)
+      case 'restoreOperating':
+        return reviewOperating(true)
       case 'saveWorkspacePlan': {
         const hash=digest(), stale=outstanding(window.BS,s.rows)
         const revisions=s.rows.filter(r=>r.g===1).map(r=>r.studioRev).join('/')
@@ -3458,6 +3524,8 @@ try {
         decorate(data.rows,bs)
         decorate(s.rows,bs)
       }
+      if(event.topic==='operating' && event.remote && event.key===releaseTag)
+        notify('工具箱有新的农牧快照。当前设置已保留，可在沙盒核对差异。')
       if(event.topic==='admin' && event.remote && event.key===releaseTag && projectVersion!==versionOf(bs))
         notify('另一页更新了部署草稿。请先导出未保存的修改，再载入新草稿。')
       if(pending||dialog.open||document.activeElement?.matches?.('input,select,textarea')){

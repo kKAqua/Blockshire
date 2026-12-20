@@ -13,6 +13,10 @@ const art = process.env.BLOCKSHIRE_ART || 'repo'
 // An optional asset map lets a Git tree build reuse the original, pinned image blobs.
 const assetList = process.env.BLOCKSHIRE_ASSET_LIST
 const assets = new Set()
+// Toolbox previews share the site with the older, separately pinned wallet kit.
+// Only the preview build uses this namespace. Its data digest is computed below.
+const toolbox = process.env.BLOCKSHIRE_TOOLBOX === '1'
+const artRoot = toolbox ? './ops/art/' : './art/'
 const rev = '10c7be47a11dcaf853370f17e585a2aa2db29e86'
 const raw = 'https://raw.githubusercontent.com/kKAqua/Blockshire/' + rev + '/art/'
 const write = (p, x) => {
@@ -27,15 +31,15 @@ function material(path,animal) {
     // The path is stable within this release. Do not link the RC1 timers.
     const metadata = livestockSnapshot(json(file),animal,plan)
     write('art/' + path, JSON.stringify(metadata,null,2) + '\n')
-    return './art/' + path
+    return artRoot + path
   }
-  if (assetList) return './art/' + path
+  if (assetList) return artRoot + path
   if (!existsSync(file)) {
     if (path.startsWith('ver-003/')) throw Error('Missing Ver. 003 material '+path)
     return raw + path
   }
   write('art/' + path, readFileSync(file))
-  return './art/' + path
+  return artRoot + path
 }
 // Check every artifact before writing the site. Concurrent incremental builds
 // can leave a valid ABI from a different source revision in the same out/.
@@ -43,6 +47,7 @@ function material(path,animal) {
 const tag = releaseTag
 const published = '../../deployments/84532/' + tag
 const hasRound = existsSync(published + '/manifest.json')
+if (toolbox && hasRound) throw Error('A live round requires a separate verified release.')
 if (!hasRound && (existsSync(join(out,'manifest.json')) || existsSync(join(out,'play'))))
   throw Error('Build this candidate in a clean directory, separate from an existing release.')
 const artifacts = catalog(false)
@@ -97,7 +102,7 @@ for (const row of preset.rows.filter(r=>r.c===3||r.c===4)) {
   const path='ver-003/nft/'+row.path
   const source = art==='repo' ? join('../..',assetPath(path)) : join(art,path)
   const {doc}=await metadata(preset,row,json(source))
-  write(row.metadata,JSON.stringify(doc,null,2)+'\n')
+  write('art/'+path,JSON.stringify(doc,null,2)+'\n')
 }
 if (assetList) writeFileSync(assetList, JSON.stringify([...assets]))
 write('data.json', JSON.stringify(data))

@@ -32,6 +32,10 @@
 
 [动物照料](../docs/ver-004/#care) · [官方商店规则](../docs/ver-004/#store) · [NFT 管理沙盒](https://kkaqua.github.io/Blockshire/ver-004/#nfts) · [部署准备](https://kkaqua.github.io/Blockshire/ver-004/deploy/) · [部署手册](../contracts/ver-004/ROUNDS.md)
 
+## 农牧参数联调
+
+在 [Dashboard](https://kkaqua.github.io/Blockshire/ver-004/?asset=Farm%2F1%2F5000#nfts) 的 NFT 管理中调整农牧规则，选择「同步到工具箱」，核对差异后确认。此操作只写入当前浏览器的同源工作区。[NFT Studio 全部资产](https://kkaqua.github.io/Blockshire/toolbox/assets/?asset=Farm%2F1%2F5000) 只读显示 16 种种子与 11 种领养券的适用属性。[Editor](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) 的鸡和小麦演练随参数更新。库存、交易签名、游戏进度、部署草稿及每日用量保持独立。跨设备需单独迁移工作区。
+
 ## Ver. 003 设计与部署
 
 [场景制作](https://kkaqua.github.io/Blockshire/editor/) → [Ver. 003 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play) → [定稿核对](https://kkaqua.github.io/Blockshire/editor/?view=review)。保存只影响本机项目。公开游戏使用最后一次定稿。详见[前端发布步骤](../frontend/ver-003/#editor)。
@@ -47,6 +51,8 @@
 同一浏览器中，部署页可以载入 Dashboard 保存的 Genesis 草稿。核对配置摘要后才能用于新轮次。NFT Studio 定稿的角色图片可用于本地展示。场景调整仍由 Editor 保存。修改草稿不会更改既有合约的属性、元数据地址或公开游戏。
 
 ## 开发与发布
+
+主干的工具、Ver. 004 前端、合约或 NFT 更新会触发[工具箱发布](../.github/workflows/toolbox.yml)。工作流构建独立的 `ver-004/ops/`，在同一浏览器中测试联动后，将三个工具合并到一次 Pages 提交。通过 [sync.json](https://kkaqua.github.io/Blockshire/toolbox/sync.json) 核对来源提交和目录摘要。工具发布保留历史轮次、签名部署包和主游戏入口。若已有绑定轮次则终止自动覆盖，另行审核版本迁移。
 
 - [editor/](editor/) 与 [toolbox/](toolbox/) 采用[线上版本的目录结构](https://github.com/kKAqua/Blockshire/tree/07a6e5db7b3e41f73f6d43128561634ec27ac2b2)。编辑器包含打包后的 [app.html](editor/app.html)。两者在发布时保持同级，以保留工具跳转、素材路径和已有书签。
 - [bridge.js](toolbox/bridge.js) 负责工具间的数据交换，[catalog.js](toolbox/catalog.js) 提供素材目录。联调时请使用同一浏览器、协议、主机和端口。浏览器里的工作区与 Git 提交分别保存。
