@@ -30,8 +30,8 @@
 
 ### 集市与工坊
 
-- [东侧河埠](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=east&lightTick=200&v=arch1)在工坊东南侧。渔船南面是[石拱桥](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=bridge&lightTick=200&v=arch1)，过桥可以走到[鱼铺门前](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=fishery&lightTick=200&v=arch1)，暂未开放交易。回农场请走喷泉北面的小径。
-- 从西桥头向南，沿河绕过玩家市场，可以去营地或从市场柜台前回到喷泉。点地可寻路，方向键和 **WASD** 会沿桥面坡度移动。
+- [东侧河埠](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=east&lightTick=200&v=quay4)在工坊东南侧。渔船南面是[石拱桥](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=bridge&lightTick=200&v=quay4)，过桥可以走到[鱼铺门前](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=fishery&lightTick=200&v=quay4)。鱼铺有独立的冰鲜柜台、门阶和窗灯，暂未开放室内与交易。回农场请走喷泉北面的小径。
+- 从西桥头向南，沿河绕过玩家市场，可以去营地或从市场柜台前回到喷泉。点地、方向键和 **WASD** 都会沿桥面缓拱移动。两岸桥头等高，桥面中心比两端高 24 像素，前侧石栏会遮住靠近的脚部。
 - [西侧林间路](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=west)从酒馆台阶向西延伸。可以走到树荫下，尚未开放下一场景。酒馆保留空桌，后坡蓝瓦已经补齐。
 - [酒馆公告牌](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=news)可点击或靠近按 **E** 阅读。**Close** 或 **Esc** 返回广场。发版时将 [更新日志](../../CHANGELOG.md) 的玩家可见内容同步到 [英文公告](game/world/notice.js) 的 updates 列表，日期按新加坡时间填写。公告随游戏加载，离线可读。
 - [南边的路](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=south)连接作物摊和[商队营地](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=camp)，不再有栅栏挡路。摊后为库房，篷车旁有两只驮兽。交易入口保持原样。

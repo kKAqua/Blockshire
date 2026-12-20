@@ -69,8 +69,8 @@ globalThis.createSquare=function({scene,BS,people,reduced}){
       if(entry==='camp')return [1592,1292]
       if(entry==='north')return [1352,359]
       if(entry==='east')return [2040,615]
-      if(entry==='bridge')return [2260,694]
-      if(entry==='fishery')return [2580,765]
+      if(entry==='bridge')return [2260,704]
+      if(entry==='fishery')return [2700,755]
       if(entry==='south')return [1100,1380]
       if(spawn&&Number.isFinite(spawn.x)&&Number.isFinite(spawn.y)&&Math.hypot(spawn.x-756,spawn.y-668)>140){
         return plazaPosition(spawn.x,spawn.y)

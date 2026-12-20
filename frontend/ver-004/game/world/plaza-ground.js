@@ -7,7 +7,7 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
     el.getContext('2d').imageSmoothingEnabled=false
     return el
   }
-  const map=canvas(4552,2720)
+  const map=canvas(4608,2720)
   let c=map.getContext('2d'),seed=731
   c.save();c.translate(864,640)
   const {round,sin,cos,sqrt,abs,PI}=Math
@@ -836,7 +836,7 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
       const k=min(1,max(0,(abs(y-508)-114)/62))
       return v+(side===2?1:k)*(37*noise(y/69,11*side)+19*noise(y/21,9*side)+8*noise(y/6,side))
     }
-    const tile=canvas(901,1360),d=tile.getContext('2d'),frame=d.createImageData(901,1360)
+    const tile=canvas(929,1360),d=tile.getContext('2d'),frame=d.createImageData(929,1360)
     const rgb=frame.data
     const water=[0x102b42,0x12394d,0x124858,0x125969,0x156779,0x197485,0x1c8191,0x228e9c,0x2e9aa4,0x3aabb0,0x50b8b9,0x6ccac4,0x92d7ce]
     const shoal=[0x0d303a,0x0c4047,0x094e52,0x086063,0x056f70,0x007c78,0x078b81,0x0a9885,0x16ac91,0x32b99a,0x5bc7a3,0x71d5b7,0x89debe]
@@ -845,7 +845,7 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
       const y=2*j-640,l=shore(y),r=shore(y,2)
       const center=(l+r)/2,turn=26*sin(.013*y)+21*cos(y*.017)
       const sideLight=18*sin(y/29)+29*cos(.021*y)
-      for(let i=max(0,floor((l-2110)/2));i<901&&i*2+1886<r+154;i++){
+      for(let i=max(0,floor((l-2110)/2));i<929&&i*2+1886<r+154;i++){
         const x=i*2+1886,a=x-l,b=r-x,v=min(a,b),u=x-center
         const speck=noise(x*.45,y*.45),detail=noise(x*.13,y*.23)
         const bed=noise(x*.019,y*.025)
@@ -882,12 +882,12 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
           if(v<3+2*detail)color=wave>-.24?0x66c8c2:0x2f8d97
           else if(wave>.34&&tide>.13&&v>24)color=0x71c4c5
         }
-        const p=(j*901+i)*4
+        const p=(j*929+i)*4
         rgb[p]=color>>16;rgb[p+1]=(color>>8)&255;rgb[p+2]=color&255;rgb[p+3]=opacity
       }
     }
     d.putImageData(frame,0,0)
-    c.drawImage(tile,1886,-640,1802,2720)
+    c.drawImage(tile,1886,-640,1858,2720)
     // Shoreline cutouts retain the reeds, foaming rocks and stone faces
     // from Emerald Plains and the old market stream at their native scale.
     const parts={}
@@ -950,12 +950,12 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
       [2221,83,.93,'summit'],[2295,107,.65,'pebble'],[2237,147,.71,'pebble'],[2228,224,.84,'eddy'],
       [2398,261,.65,'pebble'],[2367,294,.98,'summit'],[2327,323,.66,'pebble'],
       [2440,541,.81,'pebble'],[2454,576,1.13,'eddy'],[2507,594,.68,'pebble'],
-      [2165,882,.73,'mossy'],[2340,891,.64,'pebble'],
+      [2177,896,.73,'mossy'],[2338,910,.61,'pebble'],
       [2309,940,.78,'eddy'],[2328,962,.48,'pebble'],[2335,1026,.67,'pebble'],[2284,1050,.88,'eddy'],
       [2213,1184,.7,'pebble'],[2260,1218,.93,'summit'],[2285,1244,.87,'pebble'],
       [2458,1450,.93,'eddy'],[2423,1476,.74,'pebble'],[2531,1530,.63,'pebble']])
       stone(x,y,k,kind,y%2===0)
-    for(const [x,y,k] of [[2260,178,.85],[2414,348,.66],[2190,903,.63],[2266,1015,.64],[2326,1274,.98]])
+    for(const [x,y,k] of [[2260,178,.85],[2414,348,.66],[2202,924,.63],[2266,1015,.64],[2326,1274,.98]])
       set('riffle',x,y,k)
     // Dark timber retaining quay with short capped piles, open to the river.
     for(const [y,k,kind] of [[412,.7,'summit'],[427,.83,'pebble'],[461,.86,'summit'],[482,.77,'pebble'],
@@ -1020,34 +1020,49 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
       [2087,1139,'moss',1.22],[2090,1239,'young',1.38],[2160,1420,'moss',1.29],
       [2163,1467,'berry',.94],[2208,1490,'young',1.22]])
     verge([[2084,356,'berry',1.22],[2063,402,'flowers',.94],[2134,485,'flowers',.85],
-      [2070,612,'flowers',.87],[2044,781,'berry',1.12],[2508,840,'moss',.86]])
+      [2070,612,'flowers',.87],[2044,824,'berry',1.12],[2508,840,'moss',.86]])
   }
   streambank()
 
   oval(2080,531,63,17,'#25263865')
   oval(2060,543,42,9,'#25263853')
   c.drawImage(quarter,840,0,144,100,2018,453,144,100)
-  // A broad grassy headland makes room for the shop, its approach and
-  // the foot of the east ramp. Keep enough turf in front of the fish boxes.
+  // Give the shop its own bank. The trees behind the blue roof are painted
+  // first so they cannot hide the counter, side window or sign.
   seed=48822
-  turf(2692,721,213,159)
-  turf(2581,750,153,119)
-  turf(2507,739,73,85)
-  turf(2636,830,126,52)
-  for(let i=0;i<4;i++)oval(2663,653,160-i*7,65-i*5,'#21313627')
-  oval(2641,685,98,26,'#21223648')
-  c.drawImage(quarter,840,100,390,300,2492,412,390,300)
-  verge([[2474,641,'berry',1.33],[2500,670,'moss',.83],[2510,693,'flowers',.85],
-    [2768,711,'moss',1.1],[2835,687,'berry',1.42],[2734,730,'flowers',.87]])
-  oak(2907,643,1.55,0,true)
-  oak(2874,799,1.67,1)
-  oak(2823,957,1.24,2,true)
-  borderCanopy([[2871,619,1.4],[2954,568,1.7],[2834,775,1.23],[2740,919,1.59],[2579,968,1.25]])
-  verge([[2744,810,'berry',1.04],[2712,844,'moss',1.06],[2480,867,'moss',1.1],
-    [2553,871,'berry',1.13],[2621,874,'young',.94],[2705,839,'flowers',1]])
+  borderCanopy([[2781,206,1.35],[2871,189,1.1],[2980,228,1.61],[2856,243,1.14]])
+  seed=48822
+  turf(2793,669,313,196)
+  turf(2581,738,151,115)
+  turf(2507,734,73,86)
+  turf(2693,800,184,66)
+  turf(2857,726,135,108)
+  oak(3097,543,1.79,0,true)
+  oak(3024,748,1.61,1)
+  borderCanopy([[3046,606,1.44],[3062,432,1.58],[3020,501,1.17]])
+  verge([[2489,604,'berry',1.13],[2488,640,'moss',.95],[3047,629,'moss',1.32]])
+  // Contact shadows follow the real step and the front edge of the ice chests.
+  for(let i=0;i<4;i++){
+    oval(2768,598,251-i*7,79-i*4,'#2520392a')
+    oval(2633,637,106-i*4,35-i*3,'#251c2c2a')
+    oval(2842,661,113-i*4,26-i*3,'#231d3429')
+    oval(2779,678,65-i*4,13-i*2,'#1d1d293d')
+  }
+  c.drawImage(quarter,840,100,256,214,2510,256,512,428)
+  oak(2984,887,1.38,2,true)
+  oak(2842,975,1.45,0)
+  borderCanopy([[3010,676,1.16],[2980,764,1.35],[2950,830,1.52],[2874,911,1.33],
+    [2740,966,1.68],[2579,982,1.25]])
+  verge([[2500,663,'moss',.87],[2526,682,'flowers',.69],[2660,688,'flowers',.7],
+    [2877,682,'flowers',.81],[2944,703,'berry',1.1],[2921,728,'moss',.81],
+    [2850,838,'berry',1.05],[2783,854,'moss',1.19],[2480,857,'moss',1.1],
+    [2553,847,'berry',1.13],[2618,882,'young',1.17],[2730,859,'flowers',.92],
+    [2567,887,'moss',1.3],[2664,898,'moss',1.1],[2709,887,'berry',1.32],
+    [2758,900,'young',1.08],[2812,878,'moss',1.38],[2910,777,'flowers',.92]])
   // An uneven dirt shoulder, with the same worn paving as the square.
   // Compute distance in the ground plane so the strip stays connected
   // where the market alley forks off the approach.
+  const paths=[]
   function footpath(points,radius,paving,density){
     const dist=(x,y)=>{
       let d=Infinity
@@ -1065,7 +1080,7 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
         if(edge<0)continue
         // At the square and the junction, blend into the existing earth
         // without a second grass lip across the middle of the street.
-        const grassy=x>2080||x>1990&&y<655||x>1995&&y>722||x>1910&&y>759||x>1820&&y>983
+        const grassy=x>2080&&!(x>2715&&x<2830&&y>704&&y<780)||x>1990&&y<655||x>1995&&y>722||x>1910&&y>759||x>1820&&y>983
         const tint=pick(['#b68356','#b78457','#b58255','#b68456'])
         dot(x,y,2,2,grassy&&edge<4?'#978441':tint)
         if(edge>10&&random()<.007)dot(x,y,6,3,random()<.5?'#cd9657':'#aa794e')
@@ -1077,15 +1092,24 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
       const y=Math.min(...ys)-18+random()*(Math.max(...ys)-Math.min(...ys)+36)
       if(dist(x,y)<radius-17)oval(x,y,11+random()*10,4+random()*3,pick(['#964c340a','#eaa3550d','#e9a64d0e']))
     }
-    lane(points,paving,density)
+    paths.push([points,paving,density])
   }
   // Turn south behind the market, then curve back to its counter and camp.
   footpath([[1974,692],[1968,755],[1944,852],[1920,916],[1870,968],[1774,978],[1714,971]],38,24,.76)
-  footpath([[1912,677],[1976,681],[2048,694]],54,32,.82)
-  footpath([[2484,766],[2556,786],[2640,763],[2688,748]],54,32,.79)
+  footpath([[1912,677],[1976,684],[2012,709],[2050,728]],60,32,.82)
+  footpath([[2470,728],[2570,754],[2696,765],[2780,751],[2840,738]],61,37,.77)
   for(const [x,y] of [[2607,729],[2628,722],[2652,716],[2542,759],[2007,748],[1939,910],[1900,924],[1944,779],[1847,973]])grain(x,y)
+  // A little paved entrance branches away from the traffic to the doorstep.
+  footpath([[2777,706],[2770,749]],43,28,.90)
+  // Lay flagstones after all shoulders, including both intersections.
+  // Keep the closely spaced rows at the base of the stairs.
+  for(const [x,y] of [[2775,684],[2756,703],[2793,703],[2775,722],[2756,741],[2793,741]]){
+    laid.add(y*4096+x)
+    slab(x,y,32,14)
+  }
+  for(const line of paths)lane(...line)
   // Short flared rows seat the ramps in their paths.
-  for(const [x,y,d] of [[2050,694,-1],[2470,766,1]]){
+  for(const [x,y,d] of [[2050,728,-1],[2470,728,1]]){
     for(let i=0;i<2;i++)for(let j=-2;j<=2;j++){
       const u=x+d*(14+26*i+(j%2)*4)
       slab(u,y+16*j+i*2,22+round(random()*4),14)
@@ -1097,182 +1121,61 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
   }
   verge([[2018,803,'moss',.95],[2010,833,'flowers',.85],[1985,918,'berry',1.01],
     [2017,926,'young',1.06],[1926,991,'flowers',1.03],[1908,774,'flowers',.68],
-    [2502,812,'flowers',.9],[2667,819,'flowers',.82],[2716,778,'flowers',.95]])
-  function lantern(x,y){
-    oval(x,y-13,5,4,'#3d2736')
-    dot(x-7,y-13,15,4,'#a36b40')
-    dot(x-11,y-10,23,5,'#352334')
-    dot(x-8,y-6,17,17,'#412938')
-    dot(x-6,y-5,13,13,'#e88136')
-    dot(x-4,y-4,8,10,'#ffd478')
-    dot(x-3,y-4,4,7,'#fff7bb')
-    dot(x+2,y-6,2,14,'#8f4a32')
-    dot(x-10,y+8,21,7,'#412837');dot(x-8,y+9,17,2,'#ad7044')
-    dot(x-6,y+15,13,6,'#4a3138')
-  }
-  lantern(2697,661)
-  // The town crossing uses the trail bridge's sandstone, staggered courses
-  // and mossy coping. All elevations are measured at the player's feet.
+    [2521,802,'flowers',.8],[2667,835,'flowers',.8],[2817,804,'flowers',.86]])
+  // Single-span dressed stone, viewed from the south. Keep the parapets
+  // and the voussoirs at the sprite's native 2x scale. Project just the
+  // walking surface onto the same gentle crown as the walk mesh.
   function stoneSpan(){
     seed=72813
-    const left=2050,right=2470,mid=2260
-    function deck(x){
-      const t=Math.max(0,Math.min(1,(x-left)/(right-left)))
-      return 694+72*t-144*t*(1-t)
+    const left=2020,top=322
+    const face=canvas(504,270)
+    const front=face.getContext('2d')
+    front.translate(-2010,-575)
+    map.bridgeFront=face
+    // Reflected vault and wet line, behind the masonry and under the arch.
+    for(let x=2058;x<2462;x+=2){
+      const dx=(x-2260)/121
+      const y=858-78*sqrt(Math.max(0,1-dx*dx))
+      dot(x,690,2,round(y)-690,'#122337a8')
+      for(let i=0;i<32;i+=2)dot(x,y+i,2,2,i<8?'#0c1836b8':i<18?'#0d203971':'#10233a39')
+      if(random()<.53)dot(x,y+28+random()*14,3+round(random()*8),2,'#10334b5c')
+      if(abs(dx)<.85&&random()<.32)dot(x,y+32+random()*13,3+round(random()*6),2,'#74e3e252')
     }
-    const ink='#392c3b',grout='#776259',light='#edd5a2'
-    const caps=['#bda57b','#cfb68b','#c4ad87','#c9af83','#b79c79','#d3b98e']
-    const road=['#bda57b','#b69b77','#bea483','#c9af83','#b79c79','#c2a37f']
-    const face=['#756257','#746260','#887469','#665864','#8d7465','#625563']
-    const facet=['#ad916d','#9c8073','#b3977a','#987961','#b59c7d']
-    const pickN=n=>Math.floor(random()*n)
-    function poly(col,pts,stroke){
-      c.beginPath()
-      for(const [x,y] of pts)c.lineTo(round(x),round(y))
-      c.closePath();c.fillStyle=col;c.fill()
-      if(stroke){c.lineWidth=2;c.strokeStyle=stroke;c.stroke()}
+    for(let col=0;col<240;col++){
+      const x=left+2*col,src=840+col
+      const q=Math.min(1,abs(x+1-2260)/210)**2
+      // The carved rails already rise 14 px. Add 10 more at the ends
+      // without rounding the two slopes separately at every course.
+      const base=600+round(10*q)
+      const far=round(28.5+7*q),near=round(54.5+7*q)
+      const frontBase=base+29
+      const from=base+2*far,to=frontBase+2*near
+      c.drawImage(quarter,src,top,1,far,x,base,2,far*2)
+      c.drawImage(quarter,src,top+far,1,near-far,x,from,2,to-from)
+      c.drawImage(quarter,src,top+near,1,117-near,x,to,2,2*(117-near))
+      for(let j=0;j<5;j++)dot(x,from+j*2,2,2,'rgba(63,37,63,'+(.25-.05*j)+')')
+      // The front coping occludes the last few pixels of the feet.
+      // At the two ends, the corner posts project above the coping.
+      const edge=col<26||col>=214?Math.min(near,56):near
+      const extra=round((near-edge)*(to-from)/(near-far))
+      if(extra)front.drawImage(quarter,src,top+edge,1,near-edge,x,to-extra,2,extra)
+      front.drawImage(quarter,src,top+near,1,20,x,to,2,40)
     }
-    // Scan the curve in two-pixel steps. Taper details into the bevels.
-    function strip(a,b,level,h,col){
-      for(let x=a;x<b;x+=2)dot(x,level(x),2,h,col)
-    }
-    function stone(a,b,level,h,colors,hi){
-      const color=pick(colors),chip=1+pickN(3)
-      for(let x=a;x<b-1;x+=2){
-        const i=x-a,j=b-x,y=level(x)+(i<chip||j<4?2:0)
-        dot(x,y,2,h-1-(i<chip||j<4?3:0),color)
-        if(i>1&&j>3)dot(x,y,2,2,hi)
-        if(j<=4)dot(x,y+1,2,h-4,'#35263854')
-        if(i<2)dot(x,y+1,2,4,'#ffdf9f50')
-      }
-      for(let i=0;i<(b-a)*.22;i++){
-        const x=a+3+pickN(b-a-8)
-        dot(x,level(x)+3+pickN(h-6),2+pickN(3),1+pickN(2),pick(['#fce6ad4c','#58334933','#68494530']))
-      }
-      if(random()<.14){
-        const x=a+6+pickN(b-a-13),y=level(x)+1
-        dot(x,y,2,4,'#4e3a435e');dot(x+1,y+4,4,2,'#4e3a435e')
-      }
-    }
-    function course(a,b,level,h,palette,hi,offset=0){
-      strip(a,b,level,h+1,palette===road?grout:'#443643')
-      for(let x=a;x<b;){
-        let w=x===a&&offset?offset:22+pickN(8)*2
-        if(x+w+13>=b)w=b-x
-        stone(x,x+w,level,h,palette,hi)
-        x+=w
+    for(const x of [2099,2421]){
+      for(let i=0;i<25;i++){
+        const u=x+round(random()*82)-41
+        dot(u,860+random()*9,2+round(random()*9),2,pick(['#84dee3','#c7fff4','#478dad','#58b9c5']))
       }
     }
-    // The arch's spring line follows the river, while its crown follows
-    // the raised roadway. The reflected shade breaks up below the keystone.
-    const spring=x=>841+(x-mid)*.10
-    const soffit=x=>spring(x)-75*sqrt(Math.max(0,1-((x-mid)/127)**2))
-    for(let x=2086;x<2444;x+=2){
-      const y=soffit(x)
-      dot(x,deck(x)-52,2,round(y-deck(x))+57,'#13233779')
-      for(let j=0;j<28;j+=2)dot(x,y+j,2,2,j<9?'#0917349e':j<18?'#0d203971':'#10233a39')
-      if(random()<.6)dot(x,y+27+pickN(18),3+pickN(10),2,'#072e4759')
-      if(x>2140&&x<2380&&random()<.38)dot(x,y+32+pickN(13),2+pickN(7),2,'#63e5db75')
-    }
-    c.save()
-    c.beginPath()
-    for(let x=2050;x<=2470;x+=2)c.lineTo(x,deck(x)+40)
-    for(let x=2470;x>=2050;x-=2){
-      const ramp=Math.min(1,(x-2050)/64,(2470-x)/70)
-      c.lineTo(x,Math.min(soffit(x),deck(x)+55+94*ramp))
-    }
-    c.closePath();c.clip()
-    for(let j=0;j<12;j++)course(left,right,x=>deck(x)+38+12*j,12,face,'#ad9071',j%2?14:0)
-    c.restore()
-    // Taper the voussoirs around the opening, leaving a shadow under
-    // their inner edge. The central stone is deeper than its neighbours.
-    const arch=(t,d)=>{
-      const x=mid-(127+d)*cos(t)
-      return [x,spring(x)-(75+d)*sin(t)]
-    }
-    for(let i=0;i<23;i++){
-      const a=PI*i/23,b=PI*(i+1)/23
-      const k=i===11?23:18
-      poly('#352b41',[arch(a,-4),arch(a,3),arch(b,3),arch(b,-4)])
-      poly(i===11?'#d5b582':pick(facet),[arch(a,0),arch(a,k),arch(b,k),arch(b,0)],'#4e3b42')
-      poly(i===11?'#ffda9c':'#cfaf82',[arch(a,k-4),arch(a,k),arch(b,k),arch(b,k-4)])
-      const [x,y]=arch((a+b)*.5,8)
-      dot(x,y,4,3,'#44234342')
-    }
-    // Squared end piers step out into the current. Bright eddies touch
-    // the wet stone course and darken under the bridge.
-    for(const x of [2112,2408]){
-      const y=round(spring(x)),cap=round(deck(x)+49)
-      oval(x,y+3,36,10,'#0c273e99')
-      dot(x-22,cap,44,y-cap,ink)
-      for(let j=cap;j<y-9;j+=13){
-        stone(x-20,x+21,()=>j,13,face,'#b49775')
-        dot(x+9,j+1,10,11,'#2c223848')
-      }
-      for(let j=0;j<2;j++){
-        const w=24+j*3
-        dot(x-w-1,y-15+j*10,w*2+2,12,ink)
-        stone(x-w,x+w,()=>y-14+j*10,10,j?face:facet,'#bdab83')
-      }
-      for(let j=0;j<17;j++){
-        const d=pickN(80)-40,v=y+(abs(d)<29?9:2)+pickN(6)
-        dot(x+d,v,3+pickN(7),2,j%4?'#7edfd9':'#d3ffeb')
-      }
-    }
-    // Worn flagstones on the path are lighter in the middle.
-    for(let row=0;row<8;row++)
-      course(left,right,x=>deck(x)-48+row*12,12,road,'#e2c899',row%2?14:0)
-    for(let i=0;i<7;i++){
-      strip(left,right,x=>deck(x)-48+i*2,2,'rgba(56,37,47,'+(.42-i*.055)+')')
-      strip(left,right,x=>deck(x)+46-i*2,2,'rgba(68,41,47,'+(.32-i*.04)+')')
-    }
-    for(let j=0;j<168;j++){
-      const x=left+pickN(418)
-      dot(x,deck(x)+pickN(52)-26,3+pickN(7),1+pickN(2),pick(['#64474924','#fff6bb5c','#d5b47559']))
-    }
-    // The near parapet is composited after actors, the far one before.
-    function rail(near){
-      const h=near?48:-48
-      strip(left,right,x=>deck(x)+h-17,30,ink)
-      course(left,right,x=>deck(x)+h-3,14,face,'#b89776',14)
-      course(left,right,x=>deck(x)+h-10,8,facet,'#c8a480')
-      course(left,right,x=>deck(x)+h-19,10,caps,light,near?16:0)
-      for(const x of [2058,2112,2408,2462]){
-        const y=round(deck(x))+h
-        dot(x-12,y-24,25,40,ink)
-        stone(x-10,x+12,()=>y+1,13,face,'#ad9477')
-        stone(x-10,x+12,()=>y-12,12,facet,'#cba777')
-        dot(x-14,y-26,29,16,ink)
-        stone(x-13,x+14,()=>y-24,13,caps,light)
-        dot(x+4,y-9,7,20,'#37253a3f')
-      }
-      for(let j=0;j<16;j++){
-        const x=left+pickN(414),y=round(deck(x))+h+9
-        if(abs(x-mid)<78)continue
-        const n=pickN(5)+2
-        for(let k=0;k<n;k++){
-          const u=x+k*3,v=y+pickN(4)
-          dot(u,v,5,3+pickN(9),'#365637')
-          dot(u,v,5,4,'#6d8635')
-          if(random()<.6)dot(u,v,3,2,'#b1bb53')
-        }
-      }
-    }
-    rail(false)
-    const floor=c
-    map.bridgeFront=canvas(504,270)
-    c=map.bridgeFront.getContext('2d');c.translate(-2010,-575)
-    rail(true)
-    c=floor
+    verge([[2046,844,'moss',.88],[2056,879,'flowers',.72],[2473,841,'moss',.88],
+      [2497,848,'berry',.93],[2013,797,'flowers',.77],[2499,792,'flowers',.8]])
   }
   stoneSpan()
-  lantern(2090,619)
-  lantern(2440,679)
-  for(const [x,y,u,v] of [[0,125,0,-511],[0,1447,0,2000],[122,0,-675,0],[2715,0,3480,0]]){
+  for(const [x,y,u,v] of [[0,125,0,-511],[0,1447,0,2000],[122,0,-675,0],[2925,0,3650,0]]){
     const g=c.createLinearGradient(x,y,u,v)
     g.addColorStop(0,'#12243d00');g.addColorStop(.35,'#10243d49')
     g.addColorStop(1,'#0b1a31bf')
-    c.fillStyle=g;c.fillRect(-864,-640,4552,2720)
+    c.fillStyle=g;c.fillRect(-864,-640,4608,2720)
   }
   c.restore()
   return map
@@ -1290,7 +1193,7 @@ globalThis.plazaRipples=function(c,t,night){
   c.save()
   c.fillStyle='#cafdf8'
   for(const [x,y,w,h] of [[2360,-74,62,88],[2371,123,71,117],[2258,316,61,91],
-    [2321,492,89,88],[2259,824,44,25],[2212,974,72,82],[2406,1158,48,121],
+    [2321,492,89,88],[2259,846,39,16],[2212,974,72,82],[2406,1158,48,121],
     [2418,1338,118,115],[2530,1552,46,73]]){
     if(outside(x,y,w,h))continue
     for(let i=0;i<19;i++){
@@ -1302,7 +1205,7 @@ globalThis.plazaRipples=function(c,t,night){
     }
   }
   for(const [x,y,w] of [[2221,83,42],[2260,166,46],[2228,224,24],[2367,294,44],[2250,578,12],
-    [2318,584,15],[2165,882,30],[2190,903,27],[2309,940,29],[2284,1050,26],[2260,1218,32],[2326,1262,41]]){
+    [2318,584,15],[2177,896,30],[2202,924,27],[2309,940,29],[2284,1050,26],[2260,1218,32],[2326,1262,41]]){
     if(outside(x,y,w,24))continue
     for(let i=0;i<14;i++){
       const p=(t*.89+i*.53+x*.011)%1
