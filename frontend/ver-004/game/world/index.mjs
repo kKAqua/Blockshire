@@ -15,7 +15,17 @@ export function resolveScene(project,gear,id) {
   if(['ranch','$ranch'].includes(id)||/^ranch-\d+$/.test(id))id=ranch
   if(['room','$room'].includes(id)||(/^room-\d+-\d+$/.test(id)&&!id.startsWith('room-'+house+'-')))id=room
   if(id==='tavern')id='tavern-0'
-  return project?.scenes?.find(s=>s.id===id&&kinds.has(s.kind))||null
+  // Provide the two doors to existing saves without rewriting the Editor project.
+  const scene=project?.scenes?.find(s=>s.id===(id==='workshop'?'market':id)&&kinds.has(s.kind))
+  if(scene?.kind!=='market')return id==='workshop'?null:scene||null
+  if(id==='workshop')return {
+    id,kind:id,name:'Workshop',layers:[],
+    settings:{props:{'npc-forge':scene.settings?.props?.['npc-forge']||{}}},
+    links:[{id:'workshop-exit',trigger:'native',key:'market',to:'market'}]
+  }
+  const links=scene.links||[]
+  if(links.some(l=>l.trigger==='native'&&l.key==='workshop'))return scene
+  return {...scene,links:[...links,{id:'workshop-enter',trigger:'native',key:'workshop',to:'workshop'}]}
 }
 export function readInteraction(message) {
   const k=message?.action
@@ -93,12 +103,14 @@ export function mountWorld(container,initial,interact) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=dawn1',import.meta.url).href
+    frame.src=new URL('scene.html?v=glow3',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return
       const {hero,house,region,art,cast}=data
-      const arrival=prev?.kind==='tavern'&&gate==='stairs'?'stairs':gate==='tavern'?'door':''
+      const arrival=scene.kind==='market'&&prev?.kind==='workshop'?'workshop':
+        !prev&&scene.kind==='market'&&initial.plazaSpot?initial.plazaSpot:
+        prev?.kind==='tavern'&&gate==='stairs'?'stairs':gate==='tavern'?'door':''
       const fromRoom=prev?.kind==='room'?prev.room:gate==='room-1'?-1:null
       const state=snapshot()
       stamp=JSON.stringify(state)
@@ -152,7 +164,7 @@ export function mountWorld(container,initial,interact) {
       seen.clear()
     }
     if(equipped||changed||!scene){
-      if(!travel(!scene&&initial.startPlaza?'market':equipped?'farm':scene?.id||'farm')&&!travel('farm')&&data.project&&data.cast)fail()
+      if(!travel(!scene&&initial.startWorkshop?'workshop':!scene&&initial.startPlaza?'market':equipped?'farm':scene?.id||'farm')&&!travel('farm')&&data.project&&data.cast)fail()
     }else if(loaded){
       if(sentTick!==sky.dayBlock){
         sentTick=sky.dayBlock

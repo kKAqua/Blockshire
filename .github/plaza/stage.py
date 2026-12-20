@@ -7,9 +7,9 @@ for name in ['index.html','workspace.mjs']:
  (out/'editor'/name).write_bytes((base/'tools/editor'/name).read_bytes())
 game=base/'frontend/ver-004/game'
 play=out/'ver-004/play'
-for f in ['world/runtime.js','world/index.mjs','world/scene.html','world/fountain.js','world/bin.js','world/plaza.js','discard.css']:
+for f in ['forest.js','world/forge.js','world/workshop.js','world/workshop-walk.js','world/plaza-ground.js','world/runtime.js','world/index.mjs','world/scene.html','world/fountain.js','world/bin.js','world/plaza.js','discard.css']:
  (play/f).write_bytes((game/f).read_bytes())
-def pin(data,dep,version='dawn1'):
+def pin(data,dep,version='glow3'):
  return re.sub('('+re.escape(dep)+r')(?:\?v=[\w-]+)?(?=[\x27\x22])',r'\1?v='+version,data)
 for session in ['session.mjs','editor-session.mjs']:
  path=play/session

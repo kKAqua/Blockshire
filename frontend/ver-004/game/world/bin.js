@@ -1,7 +1,7 @@
 // A barrel from the market cooper, tucked into the turf beside the west lamp.
-// Its footprint is entirely outside the existing street polygon.
+// The verge and market collision polygon follow the base of the barrel.
 globalThis.makePlazaBin=function(){
-  const x=1540,y=556
+  const x=1505,y=735
   const ink='#352636',brass='#e9ae55',shine='#fff19c'
   function tile(open){
     const canvas=document.createElement('canvas')

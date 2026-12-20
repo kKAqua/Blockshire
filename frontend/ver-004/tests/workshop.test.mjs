@@ -1,0 +1,71 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
+import {mountWorld,resolveScene} from '../game/world/index.mjs'
+
+const gear={hero:0,house:0,region:0}
+const market={id:'market',kind:'market',links:[],settings:{props:{'npc-forge':{actor:6}}}}
+const project={scenes:[market]}
+
+test('the workshop inherits its smith from a valid equipped market',()=>{
+  const workshop=resolveScene(project,gear,'workshop')
+  assert.equal(workshop.kind,'workshop')
+  assert.equal(workshop.settings.props['npc-forge'].actor,6)
+  assert.equal(resolveScene({scenes:[]},gear,'workshop'),null)
+  assert.equal(resolveScene(project,{...gear,hero:13},'workshop'),null)
+})
+
+test('Editor preview, both native doors and smith interaction use the real world adapter',t=>{
+  // Stand in for the iframe transport only. Follow the links sent to the renderer.
+  let receive,frame,boot,world
+  const events=[]
+  const env={
+    addEventListener(type,fn){if(type==='message')receive=fn},
+    removeEventListener(){},
+    document:{createElement:()=>({
+      style:{},setAttribute(){},remove(){},
+      addEventListener(type,fn){this[type]=fn},
+      contentWindow:{focus(){},postMessage(m){if(m.type==='boot')boot=m}}
+    })}
+  }
+  const names=Object.keys(env)
+  const original=Object.getOwnPropertyDescriptors(globalThis)
+  t.after(()=>{
+    world?.destroy()
+    for(const k of names)if(original[k])Object.defineProperty(globalThis,k,original[k]);else delete globalThis[k]
+  })
+  Object.assign(globalThis,env)
+  const container={replaceChildren(el){frame=el;frame?.load()}}
+  world=mountWorld(container,{...gear,project,cast:[{}],startWorkshop:true},
+    (action,detail)=>events.push(action==='scene'?detail.kind:detail.npcId))
+  const send=(type,data={})=>receive({origin:'null',source:frame.contentWindow,data:{channel:boot.channel,type,...data}})
+  function door(key){
+    const link=boot.scene.links.find(l=>l.trigger==='native'&&l.key===key)
+    assert.ok(link&&!link.disabled,'missing door to '+key)
+    send('link',{id:link.id})
+    send('ready')
+  }
+  send('ready')
+  assert.deepEqual(events,['workshop'])
+  door('market')
+  assert.equal(boot.arrival,'workshop')
+  door('workshop')
+  assert.deepEqual(events,['workshop','market','workshop'])
+  send('action',{action:'npc',detail:{npcId:2}})
+  assert.equal(events.at(-1),2)
+  assert.deepEqual(market.links,[],'opening the workshop must preserve saved Editor links')
+})
+
+test('the threshold and counter share a clear aisle and furniture blocks footsteps',()=>{
+  const noop=()=>{}
+  const ctx={fillRect:noop,save:noop,restore:noop,scale:noop,translate:noop,beginPath:noop,
+    lineTo:noop,closePath:noop,clip:noop,createRadialGradient:()=>({addColorStop:noop})}
+  const document={createElement:()=>({getContext:()=>ctx})}
+  const art=readFileSync(new URL('../game/world/workshop.js',import.meta.url),'utf8')
+  const {can,smith,spawn,exit,counter}=runInNewContext(art+'\nmakeWorkshop()',{document})
+  for(const [x,y] of [counter,exit]){
+    for(let i=0;i<=128;i++)assert.ok(can(spawn[0]+(x-spawn[0])*i/128,spawn[1]+(y-spawn[1])*i/128))
+  }
+  for(const p of [smith,[277,452],[898,452],[exit[0]+80,exit[1]]])assert.ok(!can(...p))
+})

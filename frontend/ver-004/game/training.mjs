@@ -3,7 +3,7 @@ import {createPractice,practiceTools,syncPracticeRepair,createShopExample,create
 import {createPlaza,sharedProfile} from './plaza.mjs'
 import {showDiscard} from './discard.mjs'
 import {showWish,wishRewards} from './plaza-wish.mjs'
-import {mountWorld} from './world/index.mjs?v=dawn1'
+import {mountWorld} from './world/index.mjs?v=glow3'
 import {renderJournal,activity} from './journal.mjs?v=harvest2'
 import {node,button,renderPanel,heading} from './panels.mjs?v=harvest2'
 import {renderToolRack} from './errands.mjs?v=harvest2'
@@ -33,7 +33,7 @@ export function practiceRack(s){
 import {practiceRoutes,mountPracticeGate,expedition} from './practice-trail.mjs'
 import {realms,trailBadge} from './scout.mjs'
 
-export function startPractice({design,previewRules,startRegion,startPlaza=false,editorMode=false,editorVisible=true,sheet,close,toast,journalBadge,back,leave}){
+export function startPractice({design,previewRules,startRegion,startPlaza=false,startWorkshop=false,plazaSpot,editorMode=false,editorVisible=true,sheet,close,toast,journalBadge,back,leave}){
   const s=createPractice(true)
   const startTick=new URLSearchParams(location.search).get('lightTick')
   if(/^[0-8]?[0-9]{1,2}$/.test(startTick))advance(s,Number(startTick))
@@ -159,7 +159,7 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
   function open(section,detail={},notice=''){
     if(ended)return
     if(['plot','well'].includes(section)&&site!=='farm'||section==='pen'&&site!=='ranch')return open('journal')
-    if(section==='npc'&&(detail.npcId===1?site!=='tavern':site!=='market'))return open('map')
+    if(section==='npc'&&site!==[null,'tavern','workshop','market'][detail.npcId])return open('map')
     const title=section==='npc'?npc[detail.npcId]:names[section]||heading(section,detail)
     const host=sheet(title,section)
     back(null)
@@ -209,7 +209,8 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
     const go=(box,label,to)=>button(box,label,()=>travel(to),'secondary')
     const see=(box,label,view,d)=>button(box,label,()=>open(view,d),'secondary')
     const store=(box)=>{
-      if(site==='market')see(box,'Visit Workshop','npc',{npcId:2})
+      if(site==='workshop')see(box,'Talk to the smith','npc',{npcId:2})
+      else if(site==='market')go(box,'Visit Workshop','workshop')
       else go(box,'Go to market','market')
     }
     const timeButtons=()=>{
@@ -349,8 +350,8 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
       for(const [key,name,hint,id,to] of [...remaining,...goals.filter(([key])=>actionKey(key))]){
         const box=entry(id,(done.has(key)?'✓  ':'')+name,hint)
         if(!done.has(key)){
-          if(site!==to)go(box,'Go to '+to,to)
-          else if(key==='claim')store(box)
+          if(key==='claim')store(box)
+          else if(site!==to)go(box,'Go to '+to,to)
           else see(box,'Journal','journal')
         }
       }
@@ -500,7 +501,7 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
     wish:()=>{back(null);showWish({host:sheet('Wishing Pool','wish'),practice:s,design,editorMode,repaint,toast,close})},
     profile:()=>({...sharedProfile({hero,house,region,plots:s.plots,pens:s.pens,repaired:!!paid(region)}),pets:trialPets.slice()})
   })
-  world=mountWorld($('world'),{...equipment(),...snapshot(),plaza,startPlaza},handle)
+  world=mountWorld($('world'),{...equipment(),...snapshot(),plaza,startPlaza,startWorkshop,plazaSpot},handle)
   if(!startPlaza&&start!=='farm')world.travel(start)
   drawHud()
   document.addEventListener('visibilitychange',pin)

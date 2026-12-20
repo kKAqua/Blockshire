@@ -22,11 +22,17 @@
 
 ### 广场垃圾箱
 
-[前往广场](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1)。许愿池右上方，玩家市场的路灯边有一只带绿色盖子的木桶。点击 **Trash Bin** 或走近按 **E**。在左侧 **Backpack** 点选多件物品，右侧 **To discard** 可调整份数、移除或清空。点 **Review transfer** 复核清单，确认后才会转出。关闭面板会取消未确认的选择。
+[前往广场](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1)。许愿池右侧，玩家市场的路灯边有一只带绿色盖子的木桶。点击 **Trash Bin** 或走近按 **E**。在左侧 **Backpack** 点选多件物品，右侧 **To discard** 可调整份数、移除或清空。点 **Review transfer** 复核清单，确认后才会转出。关闭面板会取消未确认的选择。
 
 角色、房屋和农场整类受保护。背包内的种子、作物、未入栏动物、畜产品、道具和已卸下的宠物可丢弃。装备中的宠物需先在 Camp 卸下。转入金库后不可撤回，不发 SEED，不消耗许愿次数。物品可被其他玩家许愿抽走。转出会使关联挂单失效，工具保留磨损，水壶和水桶的存水清空。
 
-试玩可先点 **Goals → Visit Workshop → Claim all five tools**，再选锄头和锤子。取消复核时库存不变。两件都确认后，初始金库从 32 件、742 SEED 估值变成 34 件、942 SEED 估值，玩家和金库 SEED 余额均不变。练习版只处理当前模拟背包，预览宠物没有链上所有权。
+试玩可先点 **Goals → Visit Workshop**，进入工坊后点 **Goals → Talk to the smith → Claim all five tools**，再通过 **Map → Market** 回到广场。打开垃圾箱，选锄头和锤子。取消复核时库存不变。两件都确认后，初始金库从 32 件、742 SEED 估值变成 34 件、942 SEED 估值，玩家和金库 SEED 余额均不变。练习版只处理当前模拟背包，预览宠物没有链上所有权。
+
+### 集市与工坊
+
+- [西南集市](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=stalls)里，红白棚仍是原农作物摊。青绿棚的花商和金黄棚的面包师可以交谈，沿摊位间的小路往北到酒馆，往东到许愿池。
+- [东北工坊](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=forge)的入口在铁砧旗右侧。点建筑、门或石阶，或站在石阶前按 **E** 进门。绿色条纹的玩家市场移到了工坊西南侧。
+- [工坊室内](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&workshop=1)支持点地行走、拖动摇杆、方向键和 **WASD**。点柜台或铁匠，或靠近后按 **E** 打开原来的工具服务。点击下方门槛、走到出口或按 **Esc** 返回广场。
 
 ### 金库与费用
 
