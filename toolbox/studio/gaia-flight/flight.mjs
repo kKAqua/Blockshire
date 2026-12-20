@@ -224,10 +224,21 @@ function flightLegs(body,v,drop){
     ])
     paint(16,44,rear)
     paint(43,44,rear,true)
-    // The forelegs and breast stay in front of both knees.
-    for(let y=44;y<=55;y++)restore(20,y,39)
-    restore(20,56,28)
-    restore(31,56,39)
+    // The elbows stay fixed. The wrists relax inwards while the visible
+    // part of each claw shortens to its tip. Keep the standing reach.
+    for(let y=44;y<=50;y++)restore(20,y,39)
+    for(let y=51;y<=55;y++)restore(28,y,31)
+    paint(39,53,['k','k','k'])
+    const paw=key([
+      ['kghhhhlk', 'kghhhhlk', 'kghhhhlk'],
+      ['kmlhhhlk', 'kmlhphlk', 'kmlhphlk'],
+      ['.klhphwk', '.klhphmk', '.kmhplmk'],
+      ['.kwjucak', '.kmhuwak', '.kmluhwk'],
+      ['.kacabjk', '.kjacak',  '..kcbjk'],
+      ['..kkkkk',  '..kkkk',   '...kkk']
+    ])
+    paint(20,51,paw)
+    paint(39,51,paw,true)
   }else if(v===1){
     // Side. The thigh rotates forward, the hock folds back, then the small
     // paw turns down. Reveal the tail and belly behind this shorter haunch.
@@ -255,6 +266,27 @@ function flightLegs(body,v,drop){
       [''               , ''               , '.........kkk']
     ])
     paint(22,44,near)
+    // The far paw sits higher in shadow. Angle the near wrist forward,
+    // then turn the toes back towards the chest as the forefoot unloads.
+    clear(36,51,12,6)
+    const far=key([
+      ['ksgsk',  'ksgsk',  'ksgsk'],
+      ['ksmgsk', 'ksmgsk', 'ksmgk'],
+      ['kgmlgk', 'kgmlgk', 'kglmk'],
+      ['kgmbak', 'kgmbk',  'kgbak'],
+      ['.kbbdk', '.kbbk',  '.kkk'],
+      ['..kkk',  '..kk',   '']
+    ])
+    const paw=key([
+      ['klhhhmk',   'klhhhmk',   'klhhhmk'],
+      ['kmhhphk',   '.kmhhplk',  '.kmlhphk'],
+      ['.klhphwk',  '.klhphmk',  '.kmlhphlk'],
+      ['.kmhwuack', '.kmhhuwk',  '.kmlhwk'],
+      ['..kbjacbk', '..kajcak',  '.kcawk'],
+      ['...kkkkk',  '...kkkk',   '..kkk']
+    ])
+    paint(42,51,far)
+    paint(36,51,paw)
   }else{
     // Back. Paint behind the tail so its curve stays intact in every pose.
     clear(16,44,32,17)
