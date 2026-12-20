@@ -234,11 +234,11 @@ function followCompanion(image){
   }
 }
 function walkCompanion(image){
-  let id,frames,x,y,face,steps=0,prev=0
+  let id,frames,flight,x,y,face,steps=0,prev=0,lift=0,clock=0
   return (c,actor,t,pitch,pet)=>{
     if(!Number.isInteger(pet?.species)||pet.species<0||pet.species>14){id=null;return}
     if(pet.species!==id){
-      id=pet.species
+      id=pet.species;flight=null;lift=clock=0
       x=actor.x-26*pitch;y=actor.y+6*pitch;face='side'
       frames={}
       for(const pose of ['front','back','side']){
@@ -258,8 +258,19 @@ function walkCompanion(image){
     }
     const frame=frames[face]
     if(!frame?.naturalWidth)return
-    const rising=[4,6,8,12,14].includes(id)
-    const bob=reduced?0:rising?4+Math.sin(t*3.3)*2:Math.abs(Math.sin(steps*.19)*2)
+    const winged=[4,6,8,12,14].includes(id),moving=dist>29*pitch
+    if(winged&&pet.flight&&!flight){
+      flight={}
+      for(const dir of ['front','side','back']){
+        const img=new Image()
+        img.src=allowed(pet.flight[dir])
+        flight[dir]=img
+      }
+    }
+    lift=winged?clamp(lift+dt*(moving?5:-3.8),0,1):0
+    clock=lift?clock+dt:0
+    const beat=clock*1000/(pet.flight?.ms||65)
+    const bob=winged?lift*lift*(3-2*lift)*(8+(reduced?0:Math.cos(beat*Math.PI/4))):reduced||!moving?0:Math.abs(Math.sin(steps*.19)*2)
     c.save()
     c.translate(Math.round(x),Math.round(y))
     c.scale(face==='side'&&dx<0?-pitch:pitch,pitch)
@@ -267,7 +278,10 @@ function walkCompanion(image){
     c.beginPath();c.ellipse(0,0,8,2.5,0,0,Math.PI*2);c.fill()
     c.imageSmoothingEnabled=false
     c.filter=pet.filter||'none'
-    c.drawImage(frame,-12,-24-Math.round(bob),24,24)
+    const strip=flight?.[face]
+    if(lift>.08&&strip?.naturalWidth===512){
+      c.drawImage(strip,(reduced?3:Math.floor(beat)%8)*64,0,64,64,-12,-24-Math.round(bob),24,24)
+    }else c.drawImage(frame,-12,-24-Math.round(bob),24,24)
     if(pet.shimmer){
       c.filter='none'
       for(let i=0;i<4;i++){

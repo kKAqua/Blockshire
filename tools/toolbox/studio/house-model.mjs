@@ -47,7 +47,7 @@ export function validate(d,store){
   const names=new Set(attrs.map(t=>store.traitId(t.trait_type)))
   for(const row of d.attrs){
     const trait_type=text(row.trait_type,48,'attribute name'),key=store.traitId(trait_type)
-    if(d.pet&&['gender','color','mutation','serialnumber','birthtick'].includes(key.replace(/[^a-z]/g,'')))throw Error('This trait is assigned per pet at capture.')
+    if(d.pet&&['gender','color','mutation','serialnumber','birthtick','talentvalue','potential'].includes(key.replace(/[^a-z]/g,'')))throw Error('This trait is assigned per pet at capture.')
     if(store.reserved(trait_type))throw Error('Identity and Dashboard fields are read only.')
     if(!key||names.has(key)||['constructor','prototype','proto'].includes(key))throw Error('Use a unique attribute name.')
     names.add(key)

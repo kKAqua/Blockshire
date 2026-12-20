@@ -190,6 +190,78 @@ contract GenesisPlan {
         return draft.farms[id];
     }
 
+    // The existing plan lane holds each species' primary core or terrain value.
+    // Seven conditional effects have their own editable columns in special.
+    function petBase(uint8 i) external view returns (Traits.Bonuses memory b) {
+        uint16 value = draft.petGrowth[i];
+        if (i == 2) b.fertilize = value;
+        else if (i == 7) b.firstWater = value;
+        else if (i == 8) b.coastGrowth = value;
+        else if (i == 9) b.taming = value;
+        else if (i == 13) b.petAmplifier = value;
+        else if (i != 4 && i != 14) b.growth = value;
+    }
+
+    // Unnormalised probability of [lo,hi) with weight 1000 - value.
+    function mass(uint256 lo, uint256 hi) private pure returns (uint256) {
+        return (hi-lo)*(2001-lo-hi)/2;
+    }
+
+    function _pick(uint256 odds, uint256 n, uint256 random) private pure returns (uint256 i) {
+        uint256 r = random % 10000;
+        while (i < n && r >= uint16(odds)) {
+            r -= uint16(odds);
+            odds >>= 16;
+            ++i;
+        }
+    }
+
+    function validCurve(uint256 odds, uint256 tuning) external pure returns (bool) {
+        uint256 total;
+        if (uint112(odds) != 0) return false;
+        for (uint256 i=7; i < 16; ++i) {
+            total += uint16(odds >> (16*i));
+            if (total > 10000) return false;
+            if (i == 8 || i == 9 || i == 12 || i == 14) total = 0;
+        }
+        uint256 a = tuning & 1023;
+        uint256 s = (tuning >> 10) & 1023;
+        if (a == 0 || s <= a || s >= 1000 || uint8(tuning >> 20) & 15 != 0) return false;
+        uint256 bpsB = uint16(odds >> 112);
+        uint256 bpsA = uint16(odds >> 128);
+        uint256 bpsS = 10000-bpsB-bpsA;
+        return bpsS > 0 && bpsB*(1001-a)*mass(a,s) > bpsA*(1000-a)*mass(0,a)
+            && bpsA*(1001-s)*mass(s,1000) > bpsS*(1000-s)*mass(a,s);
+    }
+
+    function drawValue(uint256 grade, uint256 tuning, uint256 entropy) public pure returns (uint16) {
+        uint256 a = tuning & 1023;
+        uint256 s = (tuning >> 10) & 1023;
+        uint256 start = grade == 0 ? 0 : grade == 1 ? a : s;
+        uint256 hi = grade == 0 ? a : grade == 1 ? s : 1000;
+        uint256 target = entropy % mass(start, hi);
+        uint256 lo = start;
+        while (lo+1 < hi) {
+            uint256 mid = (lo+hi)/2;
+            if (target < mass(start,mid)) hi = mid;
+            else lo = mid;
+        }
+        return uint16(lo);
+    }
+
+    function individualRoll(uint256 roll, uint256 odds, uint256 tuning, uint256 r)
+        external pure returns (uint64 appearance, uint16 tv)
+    {
+        // Preserve default 0..99 tier rolls while allowing hundredth-percent weights.
+        uint256 grade = roll == 0 ? 0 : _pick(odds >> 112, 2, (roll-1)%100*100 + (roll-1)/100%100);
+        tv = roll == 0 ? 0 : drawValue(grade, tuning, (roll-1)/10000);
+        appearance = uint64((r % 10000 < uint16(odds >> 144) ? 1 : 0)
+            | (_pick(odds >> 160, 3, r >> 48) << 1)
+            | (_pick(odds >> 208, 2, r >> 96) << 3)
+            | ((r >> 192) % 10000 < uint16(odds >> 240) ? 256 : 0)
+            | (grade << 9));
+    }
+
     function pet(uint8 index) external view returns (uint16) {
         return draft.petGrowth[index];
     }

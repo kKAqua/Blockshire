@@ -1,7 +1,7 @@
-import { allFields, flatten, specialRow, tagNames } from '../scripts/talents.mjs?v=camp1'
-import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates, initialPetRule, recipesFor, initialDurability, initialMaterial } from './model.mjs?v=camp1'
+import { petBase, allFields, flatten, specialRow, tagNames } from '../scripts/talents.mjs?v=tv1'
+import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates, initialPetRule, recipesFor, initialDurability, initialMaterial } from './model.mjs?v=tv1'
 
-import { cleanupFee, tiers, worldDefaults, elapsedText } from './world.mjs?v=camp1'
+import { cleanupFee, tiers, worldDefaults, elapsedText } from './world.mjs?v=tv1'
 import { cropWater } from '../scripts/economy-data.mjs?v=v4rc4'
 
 export const labels = ['热带', '花卉', '寒带']
@@ -23,7 +23,7 @@ export const hints = [
   '每 900 个游戏刻仅后 450 刻加速，跨昼夜分段结算。',
   '仅花卉标签，可叠加寒带等标签。',
   '减少水壶与水桶每次成功使用的损耗，保留小数。',
-  '仅寒带标签，与农场气候无关。',
+  '仅寒带标签，与农场气候无关。','仅平原农场。','仅高地农场。',
 ]
 export const sections = [
   ['道具', [8, 10, 11, 12, 13, 14, 15]],
@@ -77,11 +77,11 @@ export function provenance(data, s, r, live) {
       return '已调整'
     const matches = (p) => {
       const id = Number(r.id)
-      const t = r.c === 3 ? { growth: p.petGrowth[id - 1] } : [p.characters, p.houses, p.farms][r.c][id]
+      const t = r.c === 3 ? {...petBase(p,id),...flatten(p.special[specialRow(3,id)])} : [p.characters, p.houses, p.farms][r.c][id]
       return (
         !((r.c === 0 && p.races[id] !== r.variant) || (r.c === 2 && p.climates[id] !== r.climate)) &&
         allFields.every(
-          (k) => Number(current(s, r)[k]) === Number(t[k] ?? flatten(p.special[specialRow(r.c, id)])[k] ?? 0),
+          (k) => Number(current(s, r)[k]??0) === Number(t[k] ?? flatten(p.special[specialRow(r.c, id)])[k] ?? 0),
         )
       )
     }

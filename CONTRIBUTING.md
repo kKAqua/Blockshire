@@ -1,5 +1,9 @@
 # BlockShire 仓库规范
 
+## 视觉设计
+
+开始任何 UI、NFT、场景、角色、特效或动画设计前，先检索 [Pixel Barista 资源目录](https://github.com/cayden970207/pixel-barista)，查看相关分项是否适用。优先保留已定稿的像素轮廓、色阶与方向，按项目需要选用参考。NFT 在 Studio 试作，场景与交互在 Editor 验证，可调参数由 Dashboard 统一管理。
+
 ## 分支与版本
 
 | 分支 | 内容 | 更新方式 |

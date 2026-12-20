@@ -441,7 +441,7 @@ test(
       ['cropCare-0',[2000,4500,8000,5]], ['animalCare-1',[15000,27500,500000,1500000,60]], ['feederPrice',[150]],
       ['disposalRule',[1000,1,20]], ['wellRecovery',[12000]], ['troughRule',[1100000,10]],
       ['actionWear-7006',[3]], ['expansion-false-1',[650,7]], ['expansion-true-0',[400,1]],
-      ['starterGrant',[1400]], ['scoutCooldown',[510]], ['equipLimit',[4]], ['petTuning',[...s.world.petTuning.slice(0,20),370,95,105,120,6500,3]], ['repairPrice',[125]], ['encounterRate',[2500]], ['weights-1-1',[25,15,0]],
+      ['starterGrant',[1400]], ['scoutCooldown',[510]], ['equipLimit',[4]], ['petTuning',[...s.world.petTuning.slice(0,12),370,180,490,6500,3]], ['repairPrice',[125]], ['encounterRate',[2500]], ['weights-1-1',[25,15,0]],
       ['productionRates-2',[8000,200]], ['speed',[7]], ['FEE_BPS',[100]], ['questScale',[9000]], ['questTerms-4000',[8,30]],
     ]
     const preview=structuredClone(s)
@@ -453,6 +453,10 @@ test(
     }
     const edited=await x.reload()
     for (const [id,values] of rules) assert.deepEqual(edited.world[id],values,id)
+    await write('FarmBalance','setPalette',2,10000n<<14n,0x123456,edited.balanceRevision)
+    const colors=(await x.reload()).palettes
+    assert.deepEqual(colors[2],[[0,0],[0x123456,10000]])
+    assert.equal(colors[1].length,5)
     assert.equal(edited.speed,7)
     for (const name of ['ScoutCooldownChanged','PetTuningChanged','RepairPriceChanged','SpeedChanged','StarterGrantSet','ExpansionSet','CropCareSet','AnimalCareSet','FeederPriceSet','WeightsChanged','FeeChanged','QuestScaleChanged','QuestTermsChanged'])
       assert.ok(edited.history.some(e=>e.event===name),name)
@@ -758,6 +762,7 @@ const balancesAbi = {
     'function setPetRule(uint8,(uint8,uint8,uint8,uint8),uint16,uint16,uint256,uint64)'],
   Wildlife: ['function disposalFee(uint8) view returns (uint256)','function clearDeadAnimalAt(uint8,uint8,uint256)'],
   FarmBalance: [
+    'function paletteAt(uint8,uint64) view returns (uint112,uint168)','function setPalette(uint8,uint112,uint168,uint64)',
     'function balanceRevision() view returns (uint64)',
     'function weatherRevision()', 'function weights(uint8,uint8,uint256)', 'function productionRates(uint8,uint256)',
     'function setWeights(uint8,uint8,uint8,uint8,uint8,uint64)', 'function setProductionRates(uint8,uint16,uint16,uint64)',

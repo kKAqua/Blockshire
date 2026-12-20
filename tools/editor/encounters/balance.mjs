@@ -1,5 +1,5 @@
 // Current rules and practice state are shared by Dashboard, Editor and Collections.
-import {harvests,weights,ingredients,secondary,scoutPlan,draft,rulesFor,phaseText,maskText,cropName} from '../../toolbox/pet-rules.mjs?v=genes1'
+import {harvests,weights,ingredients,secondary,scoutPlan,draft,rulesFor,phaseText,maskText,cropName} from '../../toolbox/pet-rules.mjs?v=tv1'
 export {harvests,weights,ingredients,secondary}
 export const slots=3, growthLimit=7500
 const baseline=[10,50,200,500,2000], oldWeights=[60,25,10,4,1]
@@ -25,7 +25,7 @@ export function sample(odds,random=Math.random()){
   }
   return 0
 }
-export function profile(bs,id,hero,old=false){
+export function profile(bs,id,hero,old=false,party={}){
   if(!Number.isInteger(id)||id<1||id>15)throw RangeError('Unknown species')
   const i=id-1,t=i%5,region=Math.floor(i/5)
   const actor=['GenesisCharacters/1/'+hero,'Farms/1/'+region]
@@ -38,8 +38,8 @@ export function profile(bs,id,hero,old=false){
     return {name,image,count}
   })
   const ticks=old?[900,600,450,300,150][t]:rule.window
-  const rate=withBonus(old?2000:record.rate,bonus(bs,actor,'Encounter'))
-  const p=withBonus(old?[8000,5000,3000,1500,500][t]:rule.chance,bonus(bs,actor,'Taming'))/10000
+  const rate=withBonus(old?2000:record.rate,bonus(bs,actor,'Encounter')+(party.Encounter||0))
+  const p=withBonus(old?[8000,5000,3000,1500,500][t]:rule.chance,bonus(bs,actor,'Taming')+(party.Taming||0))/10000
   const parts=old?[baseline[t]+'+ harvests',(t+1)+'+ live types']:
     [rule.harvests+'+ harvests',rule.kinds+'+ live crop types',phaseText(rule.phases)]
   if(!old){

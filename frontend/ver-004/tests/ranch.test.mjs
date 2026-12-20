@@ -666,18 +666,27 @@ test('crossing allowlist enforces region, price units and spender',()=>{
   assert.equal(playerAction(a,{target:'Habitat',method:'scout',args:[]},account),false)
 })
 
-test('all coat, tier and independent shimmer lanes match the stored appearance code',async()=>{
-  const {individual,colors,samplePet,defaults}=await import('../game/pet-profile.mjs')
-  for(let i=0;i<8;i++){
+test('five colors, custom RGB, independent shimmer and descending talent probability',async()=>{
+  const {individual,colorName,samplePet,defaults,basePalette,mass,effective}=await import('../game/pet-profile.mjs')
+  assert.equal(basePalette.length,5)
+  assert.equal(effective(400,123),449)
+  for(const [rgb] of [...basePalette,[0xffffff],[0x123456],[0xff0001]]){
     const v=defaults.slice()
-    v.fill(0,0,8);v[i]=10000;v[20]=10000
-    const x=samplePet(v,()=>.9999),traits=individual(x.seed,x.factor)
-    assert.equal(traits.color,colors[i])
+    v[12]=10000
+    const x=samplePet(v,()=>.9999999,[[rgb,10000]]),traits=individual(x.seed,x.talentValue)
+    assert.equal(traits.color,colorName(rgb))
     assert.equal(traits.shimmer,true)
     assert.equal(traits.potential,'S')
     assert.equal(traits.gender,'Female')
     assert.equal(traits.size,'Large')
     assert.equal(traits.personality,'Playful')
-    assert.equal(x.factor,110)
+    assert.equal(x.talentValue,999)
+  }
+  let last=Infinity
+  for(let n=0;n<1000;n++){
+    const i=n<200?0:n<500?1:2
+    const prob=defaults[i]*(1000-n)/mass([0,200,500][i],[200,500,1000][i])
+    assert.ok(prob<last)
+    last=prob
   }
 })

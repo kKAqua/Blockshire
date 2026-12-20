@@ -109,6 +109,31 @@ contract TalentTest is WorkshopFixture {
         assert(wild.boost(BOB) == 820);
     }
 
+    function testPetTypeChangesAndTerrainStacking() public {
+        _open();
+        reg.setGeneration(PET,2);
+        reg.setDesignCapacity(PET,1);
+        uint64 d=reg.registerPet(2,1,0);
+        _noCost(PET,2,d,10,0,false);
+        vm.startPrank(ALICE);
+        uint256 id=ctrl.mint(PET,2,d,1);
+        wild.habitat().setEquipped(id,true);
+        vm.stopPrank();
+        TalentBook b=reg.talents();
+        b.setTalent(PET,2,d,Traits.Effect.PlainsGrowth,700);
+        b.setTalent(PET,2,d,Traits.Effect.HighlandGrowth,900);
+        b.setTalent(PET,2,d,Traits.Effect.Taming,800);
+        b.setTalent(PET,2,d,FERT,1000);
+        b.setTalent(PET,2,d,Traits.Effect.Encounter,1200);
+        (,uint256 pets,,uint256 fertilizer,uint256 taming)=home.activeEffects(ALICE);
+        assert(pets==700 && fertilizer==2200 && taming==10800);
+        assert(wild.traits(id).bonuses.taming==800 && wild.traits(id).special[2]==1200);
+        assert(home.talentLogic().activeAt(ALICE,type(uint64).max)[2]==1200);
+        b.setTalent(PET,2,d,Traits.Effect.Taming,0);
+        assert(wild.traits(id).bonuses.taming==0);
+        assert(uint32(wild.habitat().partyStats(ALICE,type(uint64).max,3))==900);
+    }
+
     function testPermissionsAndTargetValidation() public {
         TalentBook book = reg.talents();
         vm.startPrank(ALICE);
@@ -122,7 +147,7 @@ contract TalentTest is WorkshopFixture {
         vm.expectRevert(TalentBook.InvalidTarget.selector);
         book.setTalent(CHARACTER, 1, 500, GROW, 800);
         vm.expectRevert(TalentBook.InvalidTarget.selector);
-        book.setTalent(PET, 1, 1, FERT, 800);
+        book.setTalent(PET, 1, 1, Traits.Effect.FeedCredit, 800);
         vm.expectRevert(TalentBook.InvalidTarget.selector);
         book.setRaceTalent(0, Traits.Effect.None, 800);
         assert(book.revision() == 0);

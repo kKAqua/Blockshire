@@ -1,6 +1,6 @@
 // Approved Genesis artwork for the toolbox only. No changes to historical token URIs.
 // Keep the three directions and six strips in the same format as a Studio final.
-import {study} from './pet-motion.mjs?v=pets2'
+import {study} from './pet-motion.mjs?v=flight1'
 import {layer,render,size} from './studio/house-model.mjs'
 
 export async function portrait(item){

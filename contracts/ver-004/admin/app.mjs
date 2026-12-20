@@ -1,15 +1,15 @@
-import { searchable, search, renderRows } from './directory.mjs?v=genes1'
-import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus } from './workspace.mjs?v=genes1'
+import { searchable, search, renderRows } from './directory.mjs?v=tv1'
+import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus } from './workspace.mjs?v=tv1'
 import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=pet5'
-import { entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText } from './world.mjs?v=genes1'
-import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=genes1'
-import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=genes1'
+import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText } from './world.mjs?v=tv1'
+import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=tv1'
+import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=tv1'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from 'ethers'
 import { imageChange, imageIds } from './image-uri.mjs'
 import { icon } from './icons.mjs'
-import { openRound } from './chain.mjs?v=genes1'
-import { bonusFields, allFields, effectIds, supports, specialFields } from '../scripts/talents.mjs?v=genes1'
-import { genesisInput, releaseTag } from '../scripts/deploy-core.mjs?v=genes1'
+import { openRound } from './chain.mjs?v=tv1'
+import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from '../scripts/talents.mjs?v=tv1'
+import { genesisInput, releaseTag } from '../scripts/deploy-core.mjs?v=tv1'
 import {
   key as designHash,
   groups,
@@ -52,7 +52,7 @@ import {
   burnPlan,
   metadata,
   pathOf,
-} from './model.mjs?v=genes1'
+} from './model.mjs?v=tv1'
 
 const $ = (q) => document.querySelector(q),
   $$ = (q) => Array.from(document.querySelectorAll(q))
@@ -678,9 +678,9 @@ function hubRules(r) {
     let content = '<div class="tools">'+(talents.join('') || '<small>当前没有额外加成</small>')+'</div>'
     if (c === 3) {
       const i=Number(r.variant), v=s.petRules[i]
-      actions.push(btn('individuals','个体属性','mini',r.key))
+      actions.push(btn('individuals','个体属性','mini',r.key),btn('palette','颜色 · '+s.palettes[i].length+' 种','mini',r.key))
       actions.push(btn('worldEdit','装配上限 '+s.world.equipLimit[0]+' 只','mini','equipLimit|'+r.key))
-      content+=notice('同种可重复捕捉。仅已装配宠物生效。潜力按基础生长天赋的 100%、105% 或 110% 计算，合计上限 75%。')
+      content+=notice('同种可重复捕捉。仅已装配宠物生效。个体所有加成按基础值 × (1 + Talent Value) 计算。')
       const food = farmFood(v.crop)+' × '+v.units+(v.extraUnits?' + '+farmFood(v.extra)+' × '+v.extraUnits:'')
       actions.push(btn('spawnRule','侦察条件','mini',r.key),btn('petRule','来访与驯服','mini',r.key))
       actions.push(btn('petLab','遭遇试算','mini',i),btn('sendTrial','同步到 Editor','mini',i))
@@ -854,7 +854,7 @@ function escQuery() {
 }
 function catalogPage() {
   const notes = {
-    talents: '可组合 13 项天赋。按种族或指定世代的款式设置，已铸造资产同步生效。',
+    talents: '宠物可组合 15 项天赋，其他款式可组合 13 项。按种族或指定世代的款式设置，已铸造资产同步生效。',
     store: '农作物和畜产品回购后自动入库并上架。其他类别沿用原有规则。',
   }
   const actions =
@@ -927,30 +927,89 @@ function rowsHTML() {
       .join(''),
   )
 }
+const hexColor=rgb=>'#'+rgb.toString(16).padStart(6,'0').toUpperCase()
+const paletteText=rows=>rows.map(([c,w])=>(c?hexColor(c):'原色')+' '+pct(w)).join(' · ')
+function paletteEditor(r){
+  const id=Number(r.variant), before=s.palettes[id], rev=s.balanceRevision
+  const rows=structuredClone(before)
+  const allowed=!live||s.owners.Homestead===s.account
+  const content=notice('仅影响此物种之后发起的侦察。保留原色，可再配置 7 种颜色。设为 0% 可暂停出现。金色闪光独立抽取。')+
+    '<div id="coatRows"></div><p id="coatTotal" aria-live="polite"></p>'+
+    '<button type="button" id="moreCoats" class="mini">＋ 新增颜色</button>'
+  const read=()=>rows.map((row,i)=>{
+    const n=value('chance'+i)
+    if(!/^\d+(?:\.\d{1,2})?$/.test(n))throw Error('请输入百分数，最多保留两位小数')
+    return [i?parseInt(value('shade'+i).slice(1),16):0,Math.round(Number(n)*100)]
+  })
+  const preview=()=>{
+    const el=$('#coatTotal')
+    try{
+      const list=read()
+      list.forEach(([rgb],i)=>{if(i)$('#rgb'+i).textContent=hexColor(rgb)})
+      packPalette(list)
+      el.textContent='合计 100% · '+list.filter(x=>x[1]).length+' 种可出现'
+    }catch(e){el.textContent=e.message}
+  }
+  const paint=()=>{
+    $('#coatRows').innerHTML=rows.map(([rgb,w],i)=>'<div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center;margin:10px 0">'+
+      (i?'<label><span id="rgb'+i+'">'+hexColor(rgb)+'</span>'+input('shade'+i,hexColor(rgb),'type="color" style="padding:2px;height:38px;width:100%"')+'</label>':'<b>原色</b>')+
+      field('chance'+i,'概率 %',w/100,'inputmode="decimal"')+
+      (i&&allowed?'<button type="button" class="mini" data-drop="'+i+'">移除</button>':'')+'</div>').join('')
+    $('#moreCoats').hidden=!allowed||rows.length>=8
+    for(const el of $('#coatRows').querySelectorAll('input')){el.disabled=!allowed;el.oninput=preview}
+    for(const el of $('#coatRows').querySelectorAll('[data-drop]'))el.onclick=()=>{rows.splice(0,rows.length,...read());rows.splice(+el.dataset.drop,1);paint()}
+    preview()
+  }
+  const title=r.zh+' · 物种颜色'
+  if(allowed)editor(title,content,()=>{
+    const next=read(), args=packPalette(next)
+    if(rev!==s.balanceRevision)throw Error('参数已更新，请重新载入')
+    if(paletteText(before)===paletteText(next))throw Error('数值没有变化')
+    return formOp('FarmBalance','setPalette',[id,...args,rev],title,[['颜色分布',paletteText(before),paletteText(next)]],{key:r.key,impact:'已有个体与进行中的侦察保留原配色。'})
+  })
+  else show(title,content)
+  $('#moreCoats').onclick=()=>{
+    if(rows.length>=8)return
+    try{rows.splice(0,rows.length,...read());rows.push([[0x8943ee,0xfb5fb3,0x99e4fa,0xff6d31].find(c=>!rows.some(([x])=>x===c))||0x555555,0]);paint()}catch{preview()}
+  }
+  paint()
+}
+function syncPetPreview(){
+  const entries={}
+  for(const r of s.rows.filter(r=>r.c===3&&r.g===1)){
+    const values=current(s,r)
+    entries[r.id]={palette:s.palettes[r.id],talents:allFields.flatMap((k,i)=>values[k]?[{name:talentNames[i],bps:Number(values[k])}]:[])}
+  }
+  localStorage.setItem('blockshire:pet-design:2',JSON.stringify(entries))
+  localStorage.setItem('blockshire:pet-tuning:2',JSON.stringify(s.world.petTuning))
+}
 async function petDetails(r,token) {
   if(r?.c!==3)return
   const session=live, snapshot=s, at={blockTag:s.block}
-  const base=Number(current(s,r).growth||0)
-  const tune=s.world.petTuning
-  const guide=table(['潜力','驯服分布','生长天赋'],['B','A','S'].map((g,i)=>[g,pct(tune[8+i]),tune[21+i]]).map(([grade,odds,power])=>
-    tr([grade,odds,pct(Math.min(65535,Math.floor(base*power/100)))])).join(''))
+  const tune=s.world.petTuning, values=current(s,r)
+  const active=allFields.filter(k=>values[k])
+  const bands=[0,tune[13],tune[14],1000], number=x=>(x/1000).toFixed(3)
+  const actual=(k,x)=>pct(Math.min(65535,Math.floor(values[k]*(1000+x)/1000)))
+  const guide=table(['潜力','概率','Talent Value','实际加成范围'],['B','A','S'].map((g,i)=>
+    tr([g,pct(tune[i]),number(bands[i])+'–'+number(bands[i+1]-1),active.map(k=>effects[allFields.indexOf(k)]+' '+actual(k,bands[i])+'–'+actual(k,bands[i+1]-1)).join(' · ')||'无'])).join(''))
   const ids=(r.tokens||[]).map(String)
   if(!session||!ids.length)return show('个体属性 · '+r.zh,guide+
-    notice('表格按当前款式天赋试算，仅装配时生效。性别、性格、体型和色彩为展示属性。8 种颜色独立于潜力，金色闪光概率为 '+pct(tune[20])+'。')+
+    notice('每项加成 = 该项基础值 × (1 + Talent Value)，结算向下取整至基点。各档内高值更稀有。金色闪光 '+pct(tune[12])+'。')+
+    notice(paletteText(s.palettes[r.variant]))+
     notice(session?'暂无存续个体。':'连接已部署轮次后可按 Token ID 核对驯服者、物种序号、出生刻、个体属性和装配状态。'))
   const id=token||ids[0]
   if(!ids.includes(id))return
   const {Wildlife,Habitat}=session.contracts
   const [owner,pet,profile,{individual}]=await Promise.all([Wildlife.ownerOf(id,at),Wildlife.pets(id,at),
-    Habitat.individual(id,at),import('./play/pet-profile.mjs?v=genes1')])
+    Habitat.individual(id,at),import('./play/pet-profile.mjs?v=tv1')])
   const team=await Habitat.equipped(owner,at)
   if(live!==session||s!==snapshot||page!=='nfts')return
-  const x=individual(profile.appearance,profile.factor)
+  const x=individual(profile.appearance,profile.talentValue)
   show('个体属性 · '+r.zh,label('Token ID',sel('petId',ids.map(k=>[k,'#'+k]),id))+
     dl([['持有人',esc(owner)],['状态',team.some(p=>String(p.id)===id)?'已装配':'未装配'],
       ['物种内序号',String(profile.serial)],['原始驯服者',profile.caught?esc(pet.tamer):'直接发行'],
       ['出生游戏刻',String(pet.born)],['性别 · 性格 · 体型',[x.gender,x.personality,x.size].join(' · ')],
-      ['色彩',x.color+(x.shimmer?' · Shimmer':'')],['潜力',x.potential],['装配时生长加成',pct(pet.bonus)]])+guide)
+      ['色彩',x.color+(x.shimmer?' · Shimmer':'')],['潜力',x.potential],['Talent Value',number(Number(profile.talentValue))],...active.map(k=>[effects[allFields.indexOf(k)],actual(k,Number(profile.talentValue))])])+guide)
   F('petId').onchange=()=>petDetails(r,value('petId')).catch(e=>notify(e.message))
 }
 function info(r) {
@@ -1107,10 +1166,10 @@ async function confirm() {
     dialog.close()
     render()
     let synced=''
-    if(['setPetTuning','setEquipLimit'].includes(action.method)){
+    if(['setPetTuning','setPalette','setEquipLimit'].includes(action.method)||(action.method==='editDesignChecked'&&Number(action.args[0])===3)){
       try{
-        const {resizeParty}=await import('../toolbox/pet-rules.mjs?v=genes1')
-        localStorage.setItem('blockshire:pet-tuning:1',JSON.stringify(s.world.petTuning))
+        const {resizeParty}=await import('../toolbox/pet-rules.mjs?v=tv1')
+        syncPetPreview()
         resizeParty(s.world.equipLimit[0])
         synced=' · 已同步本浏览器预览'
       }catch{synced=' · 预览未同步，请使用参数页同步按钮'}
@@ -1353,10 +1412,10 @@ function talent(r = null, race = 0, i = 0) {
           ['off', '停用 · 显式为零'],
           ['clear', '清除设置并恢复继承'],
         ]),
-      ) + field('bps', '加成基点 · 100 = 1%', o[k] ?? fallback ?? 0),
+      ) + field('bps', r?.c===3?'本物种基础值 · 100 基点 = 1%':'加成基点 · 100 = 1%', o[k] ?? fallback ?? 0),
     ) +
     '<p id="effectHint" class="hint"></p><hr>' +
-    notice(all ? '单款已覆盖同项的角色保留原设置。' : '仅调整这一项。同款已铸造的所有副本同步生效。') +
+    notice(r?.c===3?'每种加成独立设置基础值。更换类型时先停用旧项，再设置新项。追加会保留其他加成。':all ? '单款已覆盖同项的角色保留原设置。' : '仅调整这一项。同款已铸造的所有副本同步生效。') +
     '<h3>影响预览</h3><div id="affected"></div>'
   const calc = () => {
     const mode = value('mode'),
@@ -2641,7 +2700,7 @@ function planPage() {
         html += bonusFields
           .map((k, n) => edit(effects[n], ['characters', 'houses', 'farms'][c] + '.' + i + '.' + k))
           .join('')
-      if (c === 3) html = edit('生长加成', 'petGrowth.' + i)
+      if (c === 3) html = edit(effects[allFields.indexOf(petPrimary[i])]+'基础值', 'petGrowth.' + i)
       if (c < 4)
         html += specialFields
           .map((_, j) => edit(effects[j + 6], 'special.' + ([0, 13, 16, 19][c] + i) + '.' + j))
@@ -2980,11 +3039,11 @@ document.addEventListener('click', (e) => {
       case 'petLab':
         return window.open('../toolbox/admin/pet-rules.html?asset='+encodeURIComponent('Wildlife/1/'+v),'_blank','noopener')
       case 'sendLimit': {
-        const {resizeParty,equipLimit}=await import('../toolbox/pet-rules.mjs?v=genes1')
+        const {resizeParty,equipLimit}=await import('../toolbox/pet-rules.mjs?v=tv1')
         const n=s.world.equipLimit[0]
         return editor('同步到工具箱 · 队伍与个体规则',notice('同步装配、跟随、加成上限和新个体分布。仅影响当前浏览器的预览，不重抽练习收藏。')+
           dl([['当前',equipLimit()+' 只'],['同步后',n+' 只']]),()=>{
-            localStorage.setItem('blockshire:pet-tuning:1',JSON.stringify(s.world.petTuning))
+            syncPetPreview()
             resizeParty(n)
             dialog.close()
             notify('已同步队伍和个体规则')
@@ -3065,6 +3124,7 @@ document.addEventListener('click', (e) => {
         return confirm()
       case 'collection':
         return goto('nfts', v)
+      case 'palette':return paletteEditor(r)
       case 'individuals':
         return await petDetails(r)
       case 'info':
@@ -3078,7 +3138,7 @@ document.addEventListener('click', (e) => {
       case 'race':
         return talent(null, Number(v) || 0)
       case 'talent':
-        return talent(r)
+        return talent(r,0,r?.c===3?Math.max(0,allFields.findIndex(k=>current(s,r)[k]>0)):0)
       case 'add':
         return addIngredient()
       case 'remove':
@@ -3220,7 +3280,7 @@ function assetInUrl(){
 }
 async function sendTrial(id){
   const selected=s, ticket=nonce
-  const rules=await import('../toolbox/pet-rules.mjs?v=genes1')
+  const rules=await import('../toolbox/pet-rules.mjs?v=tv1')
   if(selected!==s||ticket!==nonce)return
   const rule=rules.validateRule({...s.spawnRules[id],...s.petRules[id]})
   const record=rules.draft(), rate=s.world.encounterRate[0], cooldown=s.world.scoutCooldown[0]

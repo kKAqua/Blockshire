@@ -147,7 +147,7 @@ contract MythicTest is FarmScenario {
         source.answer(address(wild), meal, 1149);
         uint256 pet = wild.claimPet();
         wild.habitat().setEquipped(pet, true);
-        assert(wild.boost(ALICE) == 2500);
+        assert(uint32(wild.habitat().partyStats(ALICE,type(uint64).max,1)) == 2500);
         if (!trade) wild.transferFrom(ALICE, BOB, pet);
         vm.stopPrank();
         if (trade) _tradeDragon(pet);
@@ -158,8 +158,8 @@ contract MythicTest is FarmScenario {
         vm.roll(vm.getBlockNumber() + 100);
         (Homestead.Bed memory bed,) = home.inspect(BOB, 0);
         (uint256 rate, uint256 pets,,,) = home.activeEffects(BOB);
-        assert(rate == 12750 && pets == 2750 && wild.traits(pet).bonusBps == 2500);
-        assert(bed.clock.progress == 1275000 && wild.boost(ALICE) == 0);
+        assert(rate == 10000 && pets == 0 && wild.traits(pet).bonusBps == 2500);
+        assert(bed.clock.progress == 1000000 && wild.boost(ALICE) == 0);
         emit log_named_uint("Void progress after 100 blocks in ten-thousandths", bed.clock.progress);
     }
 }

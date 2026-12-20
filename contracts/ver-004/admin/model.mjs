@@ -10,7 +10,7 @@ import {
   keccak256,
 } from 'ethers'
 import {
-  bonusFields,
+  petBase, bonusFields,
   withTalents,
   allFields,
   effectIds,
@@ -18,8 +18,8 @@ import {
   specialRow,
   flatten,
   tagNames,
-} from '../scripts/talents.mjs?v=genes1'
-import { automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle } from './world.mjs?v=genes1'
+} from '../scripts/talents.mjs?v=tv1'
+import { basePalette,unpackPalette,automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle } from './world.mjs?v=tv1'
 import { productPrices, toolPrices, limits, cropWater } from '../scripts/economy-data.mjs?v=v4rc4'
 import { initialSpawnRule, spawnChange, spawnTuple, petTraits } from './spawn.mjs?v=pet5'
 // The same designs are shared across releases. Check the new care inputs and output widths too.
@@ -56,7 +56,7 @@ export function requireReleaseCatalog(data) {
       !habitat.hasFunction('petRevision()') || !habitat.hasFunction('petRule(uint8)') ||
       !habitat.hasFunction('setPetRule(uint8,(uint8,uint8,uint8,uint8),uint16,uint16,uint256,uint64)') ||
       !checks.every(f => items.hasFunction(f)) || !farm.hasFunction('cropRule(uint8)') || !farm.hasFunction('breedRule(uint8)') ||
-      !farm.hasFunction('balanceRevision()') ||
+      !farm.hasFunction('paletteAt(uint8,uint64)') || !farm.hasFunction('setPalette(uint8,uint112,uint168,uint64)') || !farm.hasFunction('balanceRevision()') ||
       !farm.hasFunction('setAnimalCare(uint8,uint32,uint32,uint32,uint32,uint16,uint64)') ||
       farm.getFunction('animalCare(uint8)')?.outputs.map(x=>x.type).join(',') !== 'uint32,uint32,uint32,uint32,uint16' ||
       !farm.hasFunction('setFeederPrice(uint32,uint64)') ||
@@ -137,7 +137,7 @@ export const effects = [
   '夜间生长',
   '花卉生长',
   '工具减损',
-  '寒带生长',
+  '寒带生长','平原生长','高地生长',
 ]
 export const races = [
   'Human',
@@ -233,7 +233,7 @@ export function design(c, g, id, base = zeros(), variant = 0, extra = {}) {
     key: uid(c, g, id),
     name: kinds[c] + ' #' + id,
     zh: kindNames[c] + ' #' + id,
-    base: { ...Object.fromEntries(specialFields.map((k) => [k, 0])), ...base },
+    base: { ...(c===3?{plainsGrowth:0,highlandGrowth:0}:{}), ...Object.fromEntries(specialFields.map((k) => [k, 0])), ...base },
     variant,
     over: {},
     issued: '0',
@@ -263,6 +263,7 @@ export function initial(data, p = data.plan) {
     ...worldDefaults(p),
     balanceRevision: '0',
     itemRevision: '0',
+    palettes:Object.fromEntries(Array.from({length:15},(_,i)=>[i+1,basePalette()])),
     petRevision: '0',
     spawnRules: Object.fromEntries(Array.from({length:15}, (_,i)=>[i+1,initialSpawnRule(i+1)])),
     petRules: Object.fromEntries(Array.from({length:15}, (_,i)=>[i+1,initialPetRule(i+1)])),
@@ -291,7 +292,7 @@ export function initial(data, p = data.plan) {
       c,
       1,
       i,
-      [p.characters, p.houses, p.farms][c]?.[i] ?? { ...zeros(), growth: c === 3 ? p.petGrowth[i - 1] : 0 },
+      [p.characters, p.houses, p.farms][c]?.[i] ?? (c === 3 ? petBase(p,i) : zeros()),
       c === 0 ? p.races[i] : c === 3 ? i : 0,
       { ...x, id: String(x.id) },
     )
@@ -411,6 +412,12 @@ export function applyDemo(s, op) {
   const [a, b, c, d, e, f, g, h] = op.args
   const r = s.rows.find((x) => x.key === op.key)
   switch (op.method) {
+    case 'setPalette': {
+      if(!s.palettes[a]||String(d)!==s.balanceRevision)throw Error('颜色设置已更新，请刷新')
+      s.palettes[a]=unpackPalette(b,c)
+      s.balanceRevision=String(BigInt(s.balanceRevision)+1n)
+      break
+    }
     case 'setSpawnRule': {
       if (String(c) !== s.petRevision) throw Error('宠物参数版本已更新，请刷新')
       s.spawnRules[a] = spawnChange(s,a,b).args[1]

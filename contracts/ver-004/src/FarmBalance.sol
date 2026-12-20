@@ -82,6 +82,52 @@ contract FarmBalance is WeatherRules, FeedReserve {
         ++balanceRevision;
     }
 
+    struct Coat { uint64 revision; uint112 weights; uint168 colors; }
+    mapping(uint8 => Coat[]) private coats;
+    event PaletteChanged(uint8 indexed species, uint64 revision, uint112 weights, uint168 colors);
+
+    // An append-only history pins the palette even when the species is not known at scout time.
+    function paletteAt(uint8 species, uint64 rev) public view returns (uint112 weights,uint168 colors) {
+        Coat[] storage list = coats[species];
+        uint256 lo;
+        uint256 hi = list.length;
+        while (lo < hi) {
+            uint256 mid = (lo+hi)/2;
+            if (list[mid].revision > rev) hi = mid;
+            else lo = mid+1;
+        }
+        if (lo == 0) return (0x2bc0c8044c15e1770,0x1e8eff14c178f9930ae11f41);
+        Coat storage entry = list[lo-1];
+        return (entry.weights,entry.colors);
+    }
+
+    function setPalette(uint8 species,uint112 weights,uint168 colors,uint64 expected) external checked(expected) {
+        if (species == 0 || species > 15) revert InvalidTerms();
+        uint256 sum = weights & 16383;
+        for (uint256 i; i < 7; ++i) {
+            uint256 weight = (weights >> (14*(i+1))) & 16383;
+            uint24 rgb = uint24(colors >> (24*i));
+            if (rgb == 0 && weight != 0) revert InvalidTerms();
+            for (uint256 j; j < i && rgb != 0; ++j) if (rgb == uint24(colors >> (24*j))) revert InvalidTerms();
+            sum += weight;
+        }
+        if (sum != 10000) revert InvalidTerms();
+        coats[species].push(Coat(balanceRevision,weights,colors));
+        emit PaletteChanged(species,balanceRevision,weights,colors);
+    }
+
+    function rollCoat(uint8 species,uint64 rev,uint256 random) external view returns (uint64) {
+        (uint112 weights,uint168 colors) = paletteAt(species,rev);
+        uint256 r = random % 10000;
+        for (uint256 i; i < 8; ++i) {
+            uint256 w = weights & 16383;
+            if (r < w) return i == 0 ? 0 : uint64(i << 5) | (uint64(uint24(colors >> (24*(i-1)))) << 11);
+            weights >>= 14;
+            r -= w;
+        }
+        revert InvalidTerms();
+    }
+
     function cropRule(uint8 id) public view returns (GenesisPlan.Crop memory spec, uint8 water) {
         if (id >= 16) revert InvalidCrop();
         SeedTerms storage s = seeds[id];

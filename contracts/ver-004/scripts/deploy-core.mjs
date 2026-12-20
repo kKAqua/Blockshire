@@ -50,7 +50,7 @@ export function checkFeederRuntime(code) {
 // The clone's 45-byte ERC-1167 runtime must point to this exact target. The
 // logic contains no immutable substitutions, so its runtime is release-pinned.
 // Linux, Foundry v1.7.1, solc 0.8.30. Includes the individual pet metadata renderer.
-const logicHash = '0xad170d0647b50cf13b992d96816125ffb2e64f8fd1a79912a2c1e1c5577d0e74'
+const logicHash = '0x38fec1dac5be39a75f496b3a151a3c0ff1feefcaf9add27198b241d184547930'
 export function balanceProxyRuntime(factory) {
   const target = getCreateAddress({from:factory,nonce:1}).slice(2).toLowerCase()
   return '0x363d3d373d3d3d363d73'+target+'5af43d82803e903d91602b57fd5bf3'
@@ -175,6 +175,9 @@ export function checkReleaseInterface(tag,modules,profile='sepolia') {
   requireMethod('TalentLogic','setDurability','uint256,uint32,uint64')
   requireMethod('TalentLogic','setMaterialCost','uint256,uint16,uint64')
   const food='(uint8,uint8,uint8,uint8)'
+  requireMethod('FarmBalance','setPalette','uint8,uint112,uint168,uint64')
+  requireMethod('FarmBalance','paletteAt','uint8,uint64','uint112,uint168')
+  requireMethod('Habitat','individual','uint256','uint64,uint64,uint16,bool')
   requireMethod('Habitat','petOdds','','uint256')
   requireMethod('Habitat','petTuning','','uint48')
   requireMethod('Habitat','setPetTuning','uint256,uint48,uint64')

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {FarmBalance} from "../../src/FarmBalance.sol";
 import {Traits} from "../../src/Traits.sol";
 import {AttributeRegistry} from "../../src/AttributeRegistry.sol";
 
@@ -239,10 +240,55 @@ contract WildlifeTest is FarmScenario {
         assert(wild.boost(BOB) == 0 && wild.boost(ALICE) == 600);
     }
 
+    function testCustomColorsAreIndependentAndPinnedBeforeCapture() public {
+        uint64 v = home.balanceRules().balanceRevision();
+        FarmBalance rules = home.balanceRules();
+        uint112 all = uint112(10000)<<14;
+        vm.startPrank(BOB);
+        vm.expectRevert(FarmBalance.Unauthorized.selector);
+        rules.setPalette(1,all,0x123456,v);
+        vm.stopPrank();
+        vm.expectRevert(FarmBalance.InvalidTerms.selector);
+        rules.setPalette(1,all+1,0x123456,v);
+        home.balanceRules().setPalette(1,all,0x123456,v);
+        _scout(ALICE,0);
+        home.balanceRules().setPalette(1,all,0x345678,v+1);
+        vm.startPrank(ALICE);
+        uint256 meal=wild.feed();
+        source.answer(address(wild),meal,0);
+        uint256 token=wild.claimPet();
+        vm.stopPrank();
+        (,uint64 look,,)=wild.habitat().individual(token);
+        assert(look>>11==0x123456);
+        assert(home.balanceRules().rollCoat(1,v+2,0)>>11==0x345678);
+        assert(home.balanceRules().rollCoat(2,v+2,0)==0);
+    }
+
+    function testTalentValueBoundariesAndSkew() public {
+        Habitat camp = wild.habitat();
+        uint48 t = camp.petTuning();
+        assert(home.plan().validCurve(camp.petOdds(),t));
+        assert(home.plan().drawValue(0,t,0)==0 && home.plan().drawValue(0,t,180099)==199);
+        assert(home.plan().drawValue(1,t,0)==200 && home.plan().drawValue(1,t,195149)==499);
+        assert(home.plan().drawValue(2,t,0)==500 && home.plan().drawValue(2,t,125249)==999);
+        assert(home.plan().drawValue(0,t,115497)==123);
+        assert(!home.plan().validCurve(uint256(1000)<<112|uint256(5000)<<128,t));
+        _scout(ALICE,0);
+        vm.startPrank(ALICE);
+        uint256 meal=wild.feed();
+        source.answer(address(wild),meal,115497*100000000);
+        uint256 token=wild.claimPet();
+        camp.setEquipped(token,true);
+        vm.stopPrank();
+        (,,uint16 value,)=camp.individual(token);
+        assert(value==123 && wild.boost(ALICE)==336 && wild.traits(token).bonusBps==336);
+        assert(Traits.scaled(1000,123)==1123);
+    }
+
     function testTuningReservedAndBounded() public {
         Habitat camp = wild.habitat();
-        uint48 tuning = uint48(90 | 120 << 8 | 150 << 16 | 100 << 24 | 3 << 40);
-        uint256 odds = (uint256(10000) << 240) | (uint256(10000) << 144);
+        uint48 tuning = uint48(150 | 500 << 10 | 100 << 24 | 3 << 40);
+        uint256 odds = (uint256(10000) << 240) | (uint256(10000) << 144) | (uint256(7000)<<112) | (uint256(2500)<<128);
         vm.startPrank(BOB);
         vm.expectRevert(Habitat.NotPetAdmin.selector);
         camp.setPetTuning(odds,tuning,0);
@@ -256,16 +302,16 @@ contract WildlifeTest is FarmScenario {
         vm.expectRevert(Habitat.StalePetRule.selector);
         camp.setPetTuning(0,initial,0);
         _scout(ALICE, 0);
-        camp.setPetTuning(0,initial,1);
+        camp.setPetTuning(camp.petOdds() & ((uint256(1)<<144)-1),initial,1);
         vm.startPrank(ALICE);
         uint256 meal = wild.feed();
         source.answer(address(wild), meal, 0);
         uint256 id = wild.claimPet();
         camp.setEquipped(id,true);
         vm.stopPrank();
-        (,uint64 look,uint8 power,) = camp.individual(id);
-        assert(look & 481 == 481 && power == 150 && wild.boost(ALICE) == 450);
-        camp.setPetTuning(0,tuning,2);
+        (,uint64 look,uint16 power,) = camp.individual(id);
+        assert(look & 257 == 257 && power == 0 && wild.boost(ALICE) == 300);
+        camp.setPetTuning(odds,tuning,2);
         assert(wild.boost(ALICE) == 100);
     }
 
@@ -276,10 +322,10 @@ contract WildlifeTest is FarmScenario {
         source.answer(address(wild), meal, 950000);
         uint256 id = wild.claimPet();
         Habitat camp = wild.habitat();
-        (uint64 serial, uint64 seed, uint8 factor, bool caught) = camp.individual(id);
-        assert(serial == 1 && factor == 110 && caught && wild.boost(ALICE) == 0);
+        (uint64 serial, uint64 seed, uint16 factor, bool caught) = camp.individual(id);
+        assert(serial == 1 && factor == 500 && caught && wild.boost(ALICE) == 0);
         camp.setEquipped(id, true);
-        assert(wild.boost(ALICE) == 330 && wild.traits(id).bonusBps == 330);
+        assert(wild.boost(ALICE) == 450 && wild.traits(id).bonusBps == 450);
         wild.transferFrom(ALICE, BOB, id);
         vm.stopPrank();
         (, uint64 afterSeed,,) = camp.individual(id);

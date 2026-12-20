@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {pixels,faces,actions,timing,cell} from '../pet-motion.mjs'
+import {flying,flightStep,cadence,pixels,faces,actions,timing,cell} from '../pet-motion.mjs'
 import {rules} from '../../editor/encounters/rules.mjs'
 import {openDesign,packageDesign} from './house-model.mjs'
 
@@ -52,4 +52,27 @@ test('finalizing and reopening a pet preserves all strips and keeps talents out 
   assert.deepEqual(openDesign(final,bs).art,d.art)
   assert.deepEqual(final.metadata.attributes[0],id)
   assert.ok(!final.metadata.attributes.some(t=>bs.isTalent(t.trait_type)))
+})
+
+test('winged companions use eight airborne poses then settle on the original idle cel',()=>{
+  const species=[5,7,9,13,15]
+  for(let id=1;id<=15;id++){
+    assert.equal(flying(id),species.includes(id))
+    if(!flying(id))continue
+    assert.ok(cadence(id,'walk')<timing.walk)
+    for(const face of faces){
+      const rest=pixels(id,face,'idle',0)
+      const poses=new Set(Array.from({length:8},(_,f)=>pixels(id,face,'walk',f).join(',')))
+      assert.equal(poses.size,8)
+      assert.equal(poses.has(rest.join(',')),false)
+      assert.deepEqual(pixels(id,face,'idle',0),rest)
+    }
+  }
+  let h=0
+  for(let i=0;i<6;i++)h=flightStep(h,true,.04)
+  assert.equal(h,1)
+  h=flightStep(h,false,.04)
+  assert.ok(h>0&&h<1)
+  for(let i=0;i<7;i++)h=flightStep(h,false,.04)
+  assert.equal(h,0)
 })

@@ -103,7 +103,10 @@ export async function catalog(c,addresses,artDir,out) {
         climate = 0
         bonus = await c.AttributeRegistry.petBonus(gen,id)
         effect = bonus ? 1 : 0
-        bonuses = {growth:bonus,...flatten(await c.TalentLogic.specialAt(3,gen,id,2n**64n-1n))}
+        const latest=2n**64n-1n
+        bonuses = {...(await c.AttributeRegistry.profileAt(3,gen,id,latest)).bonuses.toObject(),
+          ...flatten(await c.TalentLogic.specialAt(3,gen,id,latest)),
+          plainsGrowth:Number(await c.Habitat.terrain(gen,id,latest,1)),highlandGrowth:Number(await c.Habitat.terrain(gen,id,latest,3))}
       } else {
         const t = await game.assetTraits(addresses[collection],id)
         assert.deepEqual(t.toArray(true),(await c[collection].traits(id)).toArray(true))
@@ -160,7 +163,7 @@ export async function catalog(c,addresses,artDir,out) {
       if (category==='Character') add('Race',await home.raceName(variant))
       if (climate) add('Climate',climates[climate-1])
       if (pet) {
-        add('Species','M'+String(id).padStart(3,'0'))
+
         add('Origin',climates[Math.floor((id-1)/5)])
         add('Rarity',['Common','Rare','Epic','Legendary','Mythic'][tier-1])
         // Read the linked habitat. Do not publish local Editor overrides or a player's live timers.
@@ -292,7 +295,8 @@ export async function catalog(c,addresses,artDir,out) {
     const localIcon = id>=7004 && id<=7006
     const image = 'https://raw.githubusercontent.com/kKAqua/Blockshire/' + (localIcon
       ? candidate+'/'+assetPath(imagePath) : (extra?toolArtRevision:artRevision)+'/art/'+imagePath)
-    const description = name===nameZh ? 'BlockShire · Genesis · '+name : 'BlockShire · '+name+' · '+nameZh
+    if(kind==='pet')attributes.unshift({trait_type:'Species',value:name})
+    const description = kind==='pet'?name+' is a companion in BlockShire.':name===nameZh ? 'BlockShire · Genesis · '+name : 'BlockShire · '+name+' · '+nameZh
     const doc={name,description,image,attributes}
     files.set(path,bytes(bonuses ? withTalents(doc,bonuses,kind==='pet') : doc))
     index.entries.push({collection,standard,...(kind==='pet'?{species:id}:{tokenId:id}),category,name,nameZh,path,imagePath,...(extra ? {artRevision:localIcon ? candidate : toolArtRevision} : {})})

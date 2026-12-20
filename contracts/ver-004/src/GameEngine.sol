@@ -2,19 +2,20 @@
 pragma solidity 0.8.30;
 
 import {Inventory, Seed, SeedFactory} from "./GenesisAssets.sol";
+import {Bestiary} from "./Bestiary.sol";
 import {GenesisPlan} from "./GenesisPlan.sol";
 import {FarmRules} from "./FarmRules.sol";
 import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {AttributeRegistry} from "./AttributeRegistry.sol";
 import {Traits, IGameEngine} from "./Traits.sol";
-import {Homestead, IInventoryFactory} from "./Homestead.sol";
+import {Homestead, IInventoryFactory, ITalentLogicFactory} from "./Homestead.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
 
 /// @notice Extension interface for separate gameplay features. No callback into core settlement.
 interface IPetBoost {
     function tokenAttributes(uint256 id) external view returns (string memory);
-    function boostAt(address player, uint64 version) external view returns (uint256);
+    function partyStats(address player, uint64 version, uint8 climate) external view returns (uint256);
 }
 
 interface IGameplayModule {
@@ -25,6 +26,10 @@ interface IGameplayModule {
 contract GameEngine is IGameEngine {
     using Strings for uint256;
     AttributeRegistry public immutable attributes;
+
+    function defaultSpawn(uint8 species) external pure returns (Bestiary.Spawn memory) {
+        return Bestiary.defaults(species);
+    }
 
     struct Totals {
         uint256 growth;
@@ -142,7 +147,7 @@ contract GameEngine is IGameEngine {
             string[4] memory climates = ["None", "Plains", "Coast", "Highlands"];
             attrs = string.concat(attrs, ",", _attribute("Climate", climates[t.climate]));
         }
-        attrs = string.concat(attrs, EngineFactory(factory).seedFactory().effectAttributes(t), resources);
+        attrs = string.concat(attrs, ITalentLogicFactory(EngineFactory(factory).roundFactory()).balanceFactory().effectAttributes(t), resources);
         string memory image = bytes(art).length == 0 ? "" : string.concat(',"image":"', art, '"');
         bytes memory json = abi.encodePacked(
             '{"name":"BlockShire ', category, " #", id.toString(), '"', image, ',"attributes":[', attrs, "]}"
@@ -259,6 +264,7 @@ contract GameEngine is IGameEngine {
         (bool hasCharacter, uint256 character, uint256 house, uint256 farm, bool hasHouse, bool hasFarm) =
             home.equipped(player);
         Totals memory total;
+        uint8 region;
         if (hasCharacter) {
             (uint32 generation, uint256 typeId) = home.characters().designOf(character);
             _add(total, Traits.Category.Character, generation, typeId, version);
@@ -270,12 +276,16 @@ contract GameEngine is IGameEngine {
         if (hasFarm) {
             (, uint32 generation, AssetRegistry.Climate climate) = home.propertyInfo(AssetRegistry.Kind.Farm, farm);
             _add(total, Traits.Category.Farm, generation, farm, version);
+            region = uint8(climate);
             if (climate == AssetRegistry.Climate.Coast) total.growth += total.coast;
         }
         if (address(home.wildlife()) != address(0)) {
-            uint256 pets = address(attributes.talents()) == address(0)
-                ? home.wildlife().boost(player)
-                : IPetBoost(home.wildlife().habitat()).boostAt(player, version);
+            uint256 stats = IPetBoost(home.wildlife().habitat()).partyStats(player, version, region);
+            uint256 pets = uint32(stats);
+            total.water += uint32(stats >> 32);
+            total.fertilizer += uint32(stats >> 64);
+            total.taming += uint32(stats >> 96);
+            total.amplifier += uint32(stats >> 128);
             petBps = pets * (Traits.BASE + total.amplifier) / Traits.BASE;
         }
         growthBps = Traits.BASE + total.growth + petBps;

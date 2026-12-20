@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {GameEngine} from "./GameEngine.sol";
+import {GenesisPlan} from "./GenesisPlan.sol";
 import {IRoundAccess} from "./IRoundAccess.sol";
 import {TalentBook} from "./TalentBook.sol";
 
@@ -112,7 +114,7 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         if (address(randomSource).code.length == 0) revert WrongSource();
         source = randomSource;
         attributes = farm.attributes();
-        habitat = new Habitat(attributes);
+        habitat = new Habitat(attributes, farm);
         engine = farm.engine();
     }
 
@@ -334,7 +336,7 @@ contract Habitat {
     event RouteRepaired(address indexed player, uint8 indexed region, uint256 price);
 
     function setRepairPrice(uint256 price, uint64 expectedPetRevision) external {
-        if (msg.sender != Wildlife(wildlife).home().owner()) revert NotPetAdmin();
+        if (msg.sender != farm.owner()) revert NotPetAdmin();
         if (expectedPetRevision != petRevision) revert StalePetRule();
         if (price == 0 || price > 9999) revert InvalidRepair();
         repairPrice = price;
@@ -390,8 +392,8 @@ contract Habitat {
     {
         Terms storage t = visitor[species];
         if (t.window != 0) return (t.food, t.window, t.chance, t.price);
-        food = Bestiary.recipe(species);
-        (window, chance, price) = Bestiary.stats((species - 1) % 5 + 1);
+        food = plan.recipe(species);
+        (window, chance, price) = plan.stats((species-1)%5+1);
     }
 
     function setPetRule(
@@ -402,7 +404,7 @@ contract Habitat {
         uint256 price,
         uint64 expectedRevision
     ) external {
-        if (msg.sender != Wildlife(wildlife).home().owner()) revert NotPetAdmin();
+        if (msg.sender != farm.owner()) revert NotPetAdmin();
         if (expectedRevision != petRevision) revert StalePetRule();
         if (
             species == 0 || species > 15 || food.crop >= 16 || food.units == 0 || food.extra >= 16
@@ -454,14 +456,18 @@ contract Habitat {
     }
     mapping(address => Held[]) private held;
 
-    constructor(AttributeRegistry r) {
+    Homestead private farm;
+    GenesisPlan private plan;
+    constructor(AttributeRegistry r, Homestead h) {
+        farm = h;
+        plan = h.plan();
         registry = r;
     }
 
     /// Split deployment bytecode across creation frames. The registry binds
     /// only the book returned by the owner-selected controller. No binding here.
     function createTalentBook() external returns (TalentBook) {
-        return _factory().balanceFactory().createTalentBook(address(registry), address(Wildlife(wildlife).home()), msg.sender);
+        return _factory().balanceFactory().createTalentBook(address(registry), address(farm), msg.sender);
     }
 
     // Keep an O(1) ownership index separate from the ordered, bounded party.
@@ -475,7 +481,7 @@ contract Habitat {
     error InvalidLoadout();
 
     function setEquipLimit(uint8 n, uint64 expected) external {
-        if (msg.sender != Wildlife(wildlife).home().owner()) revert NotPetAdmin();
+        if (msg.sender != farm.owner()) revert NotPetAdmin();
         if (expected != petRevision) revert StalePetRule();
         if (n == 0 || n > Bestiary.SLOTS || n == equipLimit) revert InvalidLoadout();
         ++petRevision;
@@ -520,41 +526,25 @@ contract Habitat {
     }
 
     // 16 little-endian bps lanes. Last choice in each distribution takes the remainder.
-    // Color 0..6, potential 7..8, male 9, personality 10..12, size 13..14, Shimmer 15.
-    uint256 public petOdds = 0xc80d060d0509c409c409c4138809c41b58012c019001f402bc038403e81770;
-    // Three percent multipliers (8 bits each), growth cap (16 bps bits), follower slots (8 bits).
-    uint48 public petTuning = 0x11d4c6e6964;
+    // Reserved for palette snapshot 0..6, potential 7..8, male 9, personality 10..12, size 13..14, Shimmer 15.
+    uint256 public petOdds = 0xc80d060d0509c409c409c4138809c41b580000000000000000000000000000;
+    // A and S thresholds (10 bits each), growth cap (16 bps bits), follower slots (8 bits).
+    uint48 public petTuning = 0x11d4c07d0c8;
     mapping(address => uint256) private reservedOdds;
     mapping(address => uint48) private reservedTuning;
     event PetTuningChanged(uint64 indexed revision, uint256 odds, uint48 tuning);
 
     function setPetTuning(uint256 odds, uint48 tuning, uint64 expected) external {
-        if (msg.sender != Wildlife(wildlife).home().owner()) revert NotPetAdmin();
+        if (msg.sender != farm.owner()) revert NotPetAdmin();
         if (expected != petRevision) revert StalePetRule();
-        uint256 total;
-        for (uint256 i; i < 16; ++i) {
-            total += uint16(odds >> (16*i));
-            if (total > 10000) revert InvalidLoadout();
-            if (i == 6 || i == 8 || i == 9 || i == 12 || i == 14) total = 0;
-        }
-        if (uint8(tuning) == 0 || uint8(tuning) > uint8(tuning >> 8)
-            || uint8(tuning >> 8) > uint8(tuning >> 16) || uint8(tuning >> 16) > 200
+        if (!plan.validCurve(odds,tuning)
             || uint16(tuning >> 24) > 10000 || tuning >> 40 > Bestiary.SLOTS) revert InvalidLoadout();
         petOdds = odds;
         petTuning = tuning;
         emit PetTuningChanged(++petRevision, odds, tuning);
     }
 
-    function _pick(uint256 odds, uint256 n, uint256 random) private pure returns (uint256 i) {
-        uint256 r = random % 10000;
-        while (i < n && r >= uint16(odds)) {
-            r -= uint16(odds);
-            odds >>= 16;
-            ++i;
-        }
-    }
-
-    struct Individual { uint64 serial; uint64 appearance; uint8 factor; bool caught; }
+    struct Individual { uint64 serial; uint64 appearance; uint16 talentValue; bool caught; }
     mapping(uint8 => uint64) public issuedBySpecies;
     mapping(uint256 => Individual) public individual;
 
@@ -562,22 +552,14 @@ contract Habitat {
         require(msg.sender == wildlife);
         uint256 odds = roll == 0 ? petOdds : reservedOdds[player];
         uint256 tuning = roll == 0 ? petTuning : reservedTuning[player];
-        // Preserve default 0..99 tier rolls while allowing hundredth-percent weights.
-        uint256 grade = roll == 0 ? 0 : _pick(odds >> 112, 2, (roll-1)%100*100 + (roll-1)/100%100);
-        uint8 factor = uint8(tuning >> (grade*8));
         uint256 r = uint256(keccak256(abi.encode(roll, species, player, tick, roll == 0 ? id : 0)));
-        uint64 appearance = uint64((r % 10000 < uint16(odds >> 144) ? 1 : 0)
-            | (_pick(odds >> 160, 3, r >> 48) << 1)
-            | (_pick(odds >> 208, 2, r >> 96) << 3)
-            | (_pick(odds, 7, r >> 144) << 5)
-            | ((r >> 192) % 10000 < uint16(odds >> 240) ? 256 : 0)
-            | (grade << 9));
-        individual[id] = Individual(++issuedBySpecies[species], appearance, factor, roll != 0);
+        (uint64 appearance, uint16 tv) = plan.individualRoll(roll,odds,tuning,r);
+        appearance |= farm.balanceRules().rollCoat(species,roll == 0 ? type(uint64).max : uint64(odds),r >> 144);
+        individual[id] = Individual(++issuedBySpecies[species], appearance, tv, roll != 0);
     }
 
     function _adjust(uint256 id, uint256 value) private view returns (uint16) {
-        uint256 bps = value * individual[id].factor / 100;
-        return bps > type(uint16).max ? type(uint16).max : uint16(bps);
+        return Traits.scaled(value,individual[id].talentValue);
     }
 
     function current(uint256 id, uint32 gen) external view returns (uint16) {
@@ -607,14 +589,28 @@ contract Habitat {
         return held[player];
     }
 
-    function boostAt(address player, uint64 version) external view returns (uint256 amount) {
+    function terrain(uint32 gen, uint64 design, uint64 version, uint8 climate) public view returns (uint16) {
+        return _factory().balanceFactory().terrain(registry.talents(),plan,gen,design,version,climate);
+    }
+
+    // Five lanes of 32 bits. Only equipped pets benefit the player.
+    function partyStats(address player, uint64 version, uint8 climate) public view returns (uint256 stats) {
         uint256 n = activeCount(player);
+        uint256 growth;
         for (uint256 i; i < n; ++i) {
             Held storage a = party[player][i];
-            amount += _adjust(a.id, registry.profileAt(Traits.Category.Pet, a.generation, a.design, version).bonuses.growth);
+            Traits.Bonuses memory b = registry.profileAt(Traits.Category.Pet, a.generation, a.design, version).bonuses;
+            growth += _adjust(a.id,b.growth);
+            if (climate != 0) growth += _adjust(a.id,climate == 2 ? b.coastGrowth : terrain(a.generation,a.design,version,climate));
+            stats += (uint256(_adjust(a.id,b.firstWater)) << 32) | (uint256(_adjust(a.id,b.fertilize)) << 64)
+                | (uint256(_adjust(a.id,b.taming)) << 96) | (uint256(_adjust(a.id,b.petAmplifier)) << 128);
         }
         uint256 cap = uint16(petTuning >> 24);
-        if (amount > cap) amount = cap;
+        stats |= growth > cap ? cap : growth;
+    }
+
+    function boostAt(address player, uint64 version) external view returns (uint256) {
+        return uint32(partyStats(player,version,0));
     }
 
     // A nonzero weight distinguishes a saved rule, even when the species is disabled.
@@ -624,11 +620,11 @@ contract Habitat {
 
     function spawnRule(uint8 species) public view returns (Bestiary.Spawn memory rule) {
         rule = rules[species];
-        if (rule.weight == 0) return Bestiary.defaults(species);
+        if (rule.weight == 0) return GameEngine(address(farm.engine())).defaultSpawn(species);
     }
 
     function setSpawnRule(uint8 species, Bestiary.Spawn calldata rule, uint64 expectedRevision) external {
-        if (msg.sender != Wildlife(wildlife).home().owner()) revert NotPetAdmin();
+        if (msg.sender != farm.owner()) revert NotPetAdmin();
         if (expectedRevision != petRevision) revert StalePetRule();
         if (species == 0 || species > 15 || rule.harvests > 1_000_000 || rule.kinds > 9
             || (rule.phases | rule.clearPhases) == 0 || (rule.phases | rule.clearPhases) > 4095
@@ -704,7 +700,7 @@ contract Habitat {
         if (p.count == 0 || rate == 0) revert Wildlife.Ineligible();
         // Leave conditions() and scoutPool() readable before purchase for discovery hints.
         if (!repaired[player][region]) revert RepairRequired();
-        reservedOdds[player] = petOdds;
+        reservedOdds[player] = petOdds | home.balanceRules().balanceRevision();
         reservedTuning[player] = petTuning;
         pendingWeights[player] = p.weights;
         lockedCooldown[player] = scoutCooldown;
@@ -740,7 +736,7 @@ contract Habitat {
     event ScoutCooldownChanged(uint64 indexed revision, uint16 ticks);
 
     function setScoutCooldown(uint16 ticks, uint64 expectedRevision) external {
-        if (msg.sender != Wildlife(wildlife).home().owner()) revert NotPetAdmin();
+        if (msg.sender != farm.owner()) revert NotPetAdmin();
         if (expectedRevision != petRevision) revert StalePetRule();
         if (ticks == 0) revert InvalidPetRule();
         scoutCooldown = ticks;
@@ -748,7 +744,7 @@ contract Habitat {
     }
 
     function _factory() private view returns (ITalentLogicFactory) {
-        return ITalentLogicFactory(IInventoryFactory(Wildlife(wildlife).home().engine().factory()).roundFactory());
+        return ITalentLogicFactory(IInventoryFactory(farm.engine().factory()).roundFactory());
     }
 
     function petAttributes(uint8 species) external view returns (string memory) {

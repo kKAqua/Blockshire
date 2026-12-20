@@ -1,4 +1,4 @@
-import {individual} from './pet-profile.mjs'
+import {individual,effective} from './pet-profile.mjs'
 import {checkRules,readBreed,duration,feedingTerms,feeInSeed,checkedWear} from './balance.mjs?v=004rc4'
 import {readFeeder,readFeedStock,planFeeder} from './feeding.mjs?v=004rc4'
 export {planFeeder}
@@ -205,10 +205,17 @@ export async function readRanch({c,a,account,at,state,rows}) {
   const pets = await Promise.all(holdings.map(async held => {
     const [info,identity]=await Promise.all([w.pets(held.id,at),c.Habitat.individual(held.id,at)])
     const species=Number(info.species),slot=party.findIndex(x=>x.id===held.id)
-    const traits=individual(identity.appearance,identity.factor)
+    const traits=individual(identity.appearance,identity.talentValue)
+    const [t,plains,highlands]=await Promise.all([w.traits?.(held.id,at),...[1,3].map(i=>
+      c.Habitat.terrain?.(held.generation,held.design,2n**64n-1n,i,at))])
+    const points=[...(t?.bonuses||[info.bonus,0,0,0,0,0]),...(t?.special||Array(7).fill(0)),
+      effective(Number(plains||0),traits.talentValue),effective(Number(highlands||0),traits.talentValue)]
+    const labels=['Growth','First watering','Fertilizing','Coastal growth','Taming','Pet amplifier',
+      'Tropical growth','Lucky harvest','Encounter','Night growth','Flower growth','Wear reduction','Cold growth','Plains growth','Highlands growth']
+    const effects=points.flatMap((x,i)=>Number(x)?[labels[i]+' +'+perCent(x)]:[]).join(' · ')||'No bonus'
     const asset = display(rows,'Wildlife',species)
     return {id:held.id,species,generation:Number(held.generation),design:Number(held.design),
-      active:slot>=0,slot,traits,serial:identity.serial,tamer:identity.caught?info.tamer:null,born:info.born,bonus:info.bonus,name:asset?.name || 'Pet #'+held.id,image:asset?.image}
+      active:slot>=0,slot,effects,traits,serial:identity.serial,tamer:identity.caught?info.tamer:null,born:info.born,bonus:info.bonus,name:asset?.name || 'Pet #'+held.id,image:asset?.image}
   }))
   const key = companionKey(a,account)
   const followLimit=Math.min(Number(limit),Number(tuning>>40n))
@@ -373,7 +380,7 @@ export async function planCamp(ctx,kind) {
       'Your party changed. Refresh Camp.')
     check(!enable||team.length<Number(limit),'Unequip another pet first.')
     return {title:(enable?'Equip ':'Unequip ')+pet.name+' #'+pet.id,
-      summary:'Growth +'+perCent(pet.bonus)+' · '+(team.length+(enable?1:-1))+' / '+limit+' equipped. Ownership stays with you.',
+      summary:pet.effects+' · '+(team.length+(enable?1:-1))+' / '+limit+' equipped. Ownership stays with you.',
       steps:[{target:'Habitat',method:'setEquipped',args:[pet.id,enable]}],validate:()=>planCamp(ctx,kind)}
   }
   if (kind === 'repair') {
@@ -605,7 +612,8 @@ export function renderRanch(host,ctx) {
       note(card,'Species · '+pet.name+' · Serial Number #'+pet.serial)
       note(card,'Gender · '+pet.traits.gender+' · Color · '+pet.traits.color+' · Mutation · '+(pet.traits.shimmer?'✦ Shimmer':'None'))
       note(card,'Birth Tick · '+(pet.tamer?pet.born:'Issued'))
-      note(card,'Growth +'+perCent(pet.bonus)+(pet.active?' · Slot '+(pet.slot+1):' · In collection'))
+      note(card,'Potential '+pet.traits.potential+' · Talent Value '+(pet.traits.talentValue/1000).toFixed(3))
+      note(card,pet.effects+(pet.active?' · Slot '+(pet.slot+1):' · In collection'))
       button(card,pet.active?'Unequip':'Equip',go({pet}),!pet.active&&count>=camp.slots,!pet.active)
       if(!pet.active)continue
       const chosen=r.followers.map(f=>f.id),id=String(pet.id),selected=chosen.includes(id)

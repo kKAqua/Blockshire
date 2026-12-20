@@ -96,6 +96,8 @@ contract AdminTest is EconomyFixture {
         vm.expectRevert(TalentBook.StaleRevision.selector);
         b.editRaceChecked(0, e, 0, false, 2);
         vm.expectRevert(TalentBook.InvalidTarget.selector);
-        b.editDesignChecked(PET, 1, 1, e, 0, true, 3);
+        b.editDesignChecked(CHARACTER, 1, 1, Traits.Effect.PlainsGrowth, 0, true, 3);
+        b.editDesignChecked(PET, 1, 1, e, 700, true, 3);
+        assert(reg.profile(PET, 1, 1).bonuses.fertilize == 700);
     }
 }

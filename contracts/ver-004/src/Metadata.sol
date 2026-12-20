@@ -10,6 +10,10 @@ import {Homestead} from "./Homestead.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
 import {ITraitReader, Traits} from "./Traits.sol";
 
+interface IPetValues {
+    function individual(uint256) external view returns (uint64,uint64,uint16,bool);
+    function terrain(uint32,uint64,uint64,uint8) external view returns (uint16);
+}
 interface IPetRecords {
     function ownerOf(uint256 id) external view returns (address);
     function pets(uint256 id) external view returns (address, uint32, uint8, uint16, uint256);
@@ -78,12 +82,12 @@ abstract contract Metadata is ITraitReader {
         } else if (collection == address(home.wildlife())) {
             IPetRecords pet = IPetRecords(collection);
             pet.ownerOf(id);
-            (, uint32 gen, uint8 species, uint16 bonus,) = pet.pets(id);
+            (, uint32 gen, uint8 species,,) = pet.pets(id);
             t.category = Traits.Category.Pet;
             t.generation = gen;
             t.variant = species;
             t.typeId = attributes.petDesignOf(id);
-            t.bonuses.growth = bonus;
+            t.bonuses = attributes.profile(t.category,gen,t.typeId).bonuses;
         } else if (collection == address(home.farmGoods()) || collection == address(home.items())) {
             t = engine.inventoryTraits(collection == address(home.items()), id);
         } else {
@@ -91,7 +95,30 @@ abstract contract Metadata is ITraitReader {
         }
         if (t.category <= Traits.Category.Pet) {
             t.special = home.talentLogic().specialAt(t.category, t.generation, t.typeId, type(uint64).max);
+            if (t.category == Traits.Category.Pet) {
+                IPetValues camp = IPetValues(home.wildlife().habitat());
+                (,,uint16 tv,) = camp.individual(id);
+                Traits.Bonuses memory b = t.bonuses;
+                b.growth = Traits.scaled(b.growth,tv);
+                b.firstWater = Traits.scaled(b.firstWater,tv);
+                b.fertilize = Traits.scaled(b.fertilize,tv);
+                b.coastGrowth = Traits.scaled(b.coastGrowth,tv);
+                b.taming = Traits.scaled(b.taming,tv);
+                b.petAmplifier = Traits.scaled(b.petAmplifier,tv);
+                for (uint8 j; j < 7; ++j) t.special[j] = Traits.scaled(t.special[j],tv);
+            }
             (t.effect, t.bonusBps) = Traits.primary(t.bonuses);
+            if (t.category == Traits.Category.Pet && t.effect == Traits.Effect.None) {
+                IPetValues camp = IPetValues(home.wildlife().habitat());
+                (,,uint16 tv,) = camp.individual(id);
+                for (uint8 j=1;j<=3;j+=2) {
+                    uint16 bonus = camp.terrain(t.generation,uint64(t.typeId),type(uint64).max,j);
+                    if (bonus == 0) continue;
+                    t.effect = j == 1 ? Traits.Effect.PlainsGrowth : Traits.Effect.HighlandGrowth;
+                    t.bonusBps = Traits.scaled(bonus,tv);
+                    break;
+                }
+            }
             for (uint8 i; i < 7 && t.effect == Traits.Effect.None; ++i) {
                 if (t.special[i] != 0) {
                     t.effect = Traits.Effect(i + 9);

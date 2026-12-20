@@ -59,6 +59,7 @@ contract TalentBook {
     /// Keep a preview consistent across both inheritance layers.
     function editRaceChecked(uint8 race, Traits.Effect effect, uint16 bps, bool present, uint64 expected) public admin {
         if (revision != expected) revert StaleRevision();
+        if (effect > Traits.Effect.ColdGrowth) revert InvalidTarget();
         _edit(raceKey(race), effect, present ? bps : 0, present);
     }
 
@@ -72,7 +73,7 @@ contract TalentBook {
         uint64 expected
     ) public admin {
         if (revision != expected) revert StaleRevision();
-        if (c == Traits.Category.Pet && effect != Traits.Effect.Growth && effect < Traits.Effect.TropicalGrowth) {
+        if (c != Traits.Category.Pet && effect > Traits.Effect.ColdGrowth) {
             revert InvalidTarget();
         }
         _edit(_design(c, g, id), effect, present ? bps : 0, present);
@@ -107,7 +108,7 @@ contract TalentBook {
         }
         bool extended = e >= Traits.Effect.TropicalGrowth;
         Checkpoints.Trace160 storage history = extended ? special[key] : edits[key];
-        uint160 flag = uint160(1) << ((extended ? 112 : 96) + i);
+        uint160 flag = uint160(1) << ((extended ? 144 : 96) + i);
         uint160 next = history.latest() & ~(flag | (uint160(65535) << (16 * i)));
         if (present) next |= flag | (uint160(value) << (16 * i));
         history.push(++revision, next);
@@ -118,10 +119,7 @@ contract TalentBook {
     function replace(Traits.Category c, uint32 g, uint256 id, Traits.Bonuses calldata b) external {
         if (msg.sender != address(registry)) revert Unauthorized();
         bytes32 key = _design(c, g, id);
-        if (c == Traits.Category.Pet && (b.firstWater | b.fertilize | b.coastGrowth | b.taming | b.petAmplifier) != 0) {
-            revert InvalidTarget();
-        }
-        uint8 length = c == Traits.Category.Pet ? 1 : 6;
+        uint8 length = 6;
         uint16[6] memory vals = _values(b);
         uint160 next;
         ++revision;
@@ -144,7 +142,7 @@ contract TalentBook {
         uint8 i = _index(effect);
         bool extended = effect >= Traits.Effect.TropicalGrowth;
         uint160 word = (extended ? special[key] : edits[key]).upperLookupRecent(version);
-        return ((word & (uint160(1) << ((extended ? 112 : 96) + i))) != 0, uint16(word >> (16 * i)));
+        return ((word & (uint160(1) << ((extended ? 144 : 96) + i))) != 0, uint16(word >> (16 * i)));
     }
 
     function specialWords(Traits.Category c, uint32 g, uint256 id, uint8 race, uint64 version)

@@ -17,7 +17,7 @@ const context=s=>{
 }
 function alternatives(x,before) {
   const v=[...before]
-  if(x.id==='petTuning'){v[0]--;v[7]++;v[20]=400;v[25]=3;return v}
+  if(x.id==='petTuning'){v[0]--;v[1]++;v[12]=400;v[16]=3;return v}
   if(x.getter==='troughRule') v[0]+=10000
   else v[0]++
   return v
@@ -29,7 +29,7 @@ test('all visible world and asset controls produce a replay-protected transactio
   for(const x of worldRules){
     assert.ok(page.includes(x.id),x.id)
     const values=alternatives(x,s.world[x.id])
-    ctx.value=name=>{const k=Number(name.slice(4));return String(values[k]/(x.id==='petTuning'&&(k<=20||k===24)?100:1))}
+    ctx.value=name=>{const k=Number(name.slice(4));return String(values[k]/(x.id!=='petTuning'||k===16?1:k===13||k===14?1000:100))}
     const change=worldEdit(ctx,x.id)()
     const expected=worldChange(s,x.id,values)
     for(const k of ['target','method','args','diff']) assert.deepEqual(change[k],expected[k],x.id+' '+k)
@@ -236,13 +236,13 @@ test('pet odds retain every basis point and enforce distribution and team bounds
   const {defaults}=await import('../../../frontend/ver-004/game/pet-profile.mjs')
   assert.deepEqual(v,defaults)
   assert.deepEqual(decodeTuning(...encodeTuning(v)),v)
-  for(const i of [0,7,8,11,13,17,19,20,21,24,25]){
+  for(const i of [0,2,3,5,7,8,10,11,12,13,15,16]){
     const bad=v.slice()
-    bad[i]=i===21?150:i===25?6:i>=20?10001:v[i]+1
+    bad[i]=i===13?550:i===16?6:i>=12?10001:v[i]+1
     assert.throws(()=>worldChange(s,'petTuning',bad))
   }
   const next=v.slice()
-  next[20]=0;next[25]=0;next[24]=0
+  next[12]=0;next[16]=0;next[15]=0
   applyDemo(s,worldChange(s,'petTuning',next))
   assert.deepEqual(s.world.petTuning,next)
 })

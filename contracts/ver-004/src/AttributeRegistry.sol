@@ -250,8 +250,7 @@ contract AttributeRegistry {
             _addWeight(Traits.Category.Farm, 1, i, i == 0 ? 34 : 33);
         }
         for (uint8 species = 1; species <= 15; ++species) {
-            Traits.Bonuses memory b;
-            b.growth = plan.pet(species - 1);
+            Traits.Bonuses memory b = plan.petBase(species - 1);
             _write(Traits.Category.Pet, 1, species, species, b);
         }
     }

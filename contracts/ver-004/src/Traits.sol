@@ -38,7 +38,9 @@ library Traits {
         NightGrowth,
         FlowerGrowth,
         WearReduction,
-        ColdGrowth
+        ColdGrowth,
+        PlainsGrowth,
+        HighlandGrowth
     }
 
     /// @notice Independent modifiers in bps. Each field is optional and can be combined.
@@ -66,6 +68,11 @@ library Traits {
         uint16 wellCostBps;
         uint8 usesPerFill;
         uint16[7] special;
+    }
+
+    function scaled(uint256 base, uint256 talentValue) internal pure returns (uint16) {
+        uint256 value = base * (1000 + talentValue) / 1000;
+        return value > 65535 ? 65535 : uint16(value);
     }
 
     uint256 internal constant BASE = 10_000;

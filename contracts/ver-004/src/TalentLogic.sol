@@ -14,6 +14,7 @@ interface IHeldPets {
         uint32 generation;
         uint64 design;
     }
+    function individual(uint256 id) external view returns (uint64,uint64,uint16,bool);
     function equipped(address player) external view returns (Held[] memory);
 }
 
@@ -49,7 +50,7 @@ contract TalentLogic is ItemBalance {
         if (address(book) == address(0) || version == 0) return v;
         (uint160 one, uint160 all) = book.specialWords(c, g, id, race, version);
         for (uint8 i; i < 7; ++i) {
-            uint160 flag = uint160(1) << (112 + i);
+            uint160 flag = uint160(1) << (144 + i);
             if (one & flag != 0) v[i] = uint16(one >> (16 * i));
             else if (all & flag != 0) v[i] = uint16(all >> (16 * i));
         }
@@ -77,10 +78,12 @@ contract TalentLogic is ItemBalance {
             (, uint32 g,) = home.propertyInfo(AssetRegistry.Kind.Farm, farm);
             _add(total, Traits.Category.Farm, g, farm, version);
         }
-        if (address(home.wildlife()) != address(0) && address(home.attributes().talents()) != address(0)) {
+        if (address(home.wildlife()) != address(0)) {
             IHeldPets.Held[] memory pets = IHeldPets(home.wildlife().habitat()).equipped(player);
             for (uint256 i; i < pets.length; ++i) {
-                _add(total, Traits.Category.Pet, pets[i].generation, pets[i].design, version);
+                (,,uint16 tv,) = IHeldPets(home.wildlife().habitat()).individual(pets[i].id);
+                uint16[7] memory v = this.specialAt(Traits.Category.Pet, pets[i].generation, pets[i].design, version);
+                for (uint256 j; j < 7; ++j) total[j] += Traits.scaled(v[j], tv);
             }
         }
         if (total[1] > 10000) total[1] = 10000;
