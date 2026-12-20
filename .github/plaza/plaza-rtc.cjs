@@ -32,7 +32,7 @@ function signal(ws) {
 }
 
 async function open(browser,label) {
-  const ctx = await browser.newContext({viewport:{width:1360,height:860},serviceWorkers:'block'})
+  const ctx = await browser.newContext({viewport:{width:1360,height:860}})
   await ctx.routeWebSocket('**/*',signal)
   await ctx.route(/^https?:\/\//,r=>new URL(r.request().url()).origin === origin ? r.continue() : r.abort())
   await ctx.addInitScript(()=>{
