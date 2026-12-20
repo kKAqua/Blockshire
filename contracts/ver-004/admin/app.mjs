@@ -1071,7 +1071,12 @@ async function review(next, restore) {
   if (pending) return
   pending = true
   try {
-    new Interface(data.abi[next.target]).encodeFunctionData(next.method, next.args)
+    // The public practice catalog predates the quota setter. Validate the same
+    // widths in sandbox previews, without adding a method to a wallet's ABI.
+    const abi = new Interface(data.abi[next.target])
+    const preview = !live && next.target === 'RoundPolicy' && next.method === 'setWishLimits' &&
+      !abi.hasFunction(next.method) ? new Interface(['function setWishLimits(uint32,uint32,uint64)']) : abi
+    preview.encodeFunctionData(next.method, next.args)
     if (live) dialog.querySelector('.err').textContent = '正在核对权限并模拟交易…'
     const tx = live ? await live.prepare(next) : null
     if (active !== live || ticket !== nonce || !dialog.open) return

@@ -2,7 +2,7 @@ name: Verify Ver. 004 Plaza
 on:
   push:
     branches: [work/ver-004/plaza]
-    paths: ['contracts/**']
+    paths: ['contracts/ver-004/src/**', 'contracts/ver-004/test/**']
 permissions:
   contents: read
 concurrency:
