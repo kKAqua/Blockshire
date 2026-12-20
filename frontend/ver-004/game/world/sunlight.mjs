@@ -50,7 +50,7 @@ export function paintSky(ctx,sky,x,y,w,h,shade,indoors=false){
     ctx.fillRect(x,y,w,h)
   }
   if(shade&&dark)coat('source-over',shade,dark)
-  const strength=indoors?.42:1
+  const strength=indoors ? .42 : 1
   if(violet)coat('screen',dawn?'#495692':'#943e83',violet*strength*.23)
   if(sun){
     // Cool shadows opposite the low sun. East is on the right of the map.
@@ -59,7 +59,7 @@ export function paintSky(ctx,sky,x,y,w,h,shade,indoors=false){
     beam.addColorStop(.5,dawn?'#f99365':'#fa6036')
     beam.addColorStop(1,dawn?'#503f75':'#612654')
     coat('multiply',dawn?'#ffe1c2':'#ffb182',sun*strength*.85)
-    coat('screen',beam,sun*strength*(dawn?.33:.42))
+    coat('screen',beam,sun*strength*(dawn ? .24 : .38))
   }
   ctx.restore()
 }

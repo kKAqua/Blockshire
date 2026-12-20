@@ -76,7 +76,7 @@ function loadSculptures(){
   return null
 }
 
-export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus,wish,session,talents,editorMode=false}){
+export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus,wish,discard,session,talents,editorMode=false}){
   let send,network,chat,entry,status,mode,latest,sky,visit,publicPractice=false,onlineButton,active=true
   const peers=new Map()
   let art=editorMode&&loadSculptures()||defaults
@@ -252,6 +252,7 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     if($('panel').open||$('review').open)return
     if(m.cmd==='chat')entry?.focus()
     if(m.cmd==='wish')wish()
+    if(m.cmd==='discard')discard()
     if(m.cmd==='inspect'&&(m.id==='self'||peers.has(m.id)))inspect(m.id)
   }
   function leave(){

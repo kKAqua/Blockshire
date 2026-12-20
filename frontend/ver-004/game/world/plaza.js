@@ -1,7 +1,7 @@
 // Runs in the opaque scene frame. No storage, network or wallet access.
 globalThis.createSquare=function({scene,BS,people,reduced}){
   document.body.classList?.add('in-plaza')
-  const pool=makeWishingPool(),peers=new Map(),bubbles=new Map()
+  const pool=makeWishingPool(),bin=makePlazaBin(),peers=new Map(),bubbles=new Map()
   const send=payload=>parent.postMessage({channel:'blockshire:world:3',type:'plaza',...payload},location.origin)
   const dist=(x,y)=>Math.hypot((x-1156)/238,(y-680)/132)
   const faces={left:'left',right:'right',down:'front',up:'back'}
@@ -56,12 +56,17 @@ globalThis.createSquare=function({scene,BS,people,reduced}){
     },
     speaking:()=>bubbles.has('self'),
     nextTo:p=>dist(p.x,p.y)<1.32,
+    nearBin:bin.near,
     pick(x,y){
       const hit=actors.findLast(a=>Math.abs(a.x-x)<size*.38&&y>=a.y-size&&y<a.y+5)
+      if(bin.contains(x,y)&&(!hit||hit.y<bin.y))return 'discard'
       if(hit)return 'player:'+hit.id
       if(dist(x,y)<1||Math.abs(x-1156)<87&&y>=441&&y<640)return 'wish'
     },
-    inspect(id){send({cmd:id==='wish'?'wish':'inspect',id:id.slice(7)})},
+    inspect(id){
+      if(id==='wish'||id==='discard')send({cmd:id})
+      else send({cmd:'inspect',id:id.slice(7)})
+    },
     draw(c,t,player,scale,view,cast,showHero,hover,night){
       const now=performance.now()
       if(now-last>=80){
@@ -86,7 +91,9 @@ globalThis.createSquare=function({scene,BS,people,reduced}){
         if(a===me)BS.follow(c,player,t,2*scale)
         cast(a.hero,a.x,a.y,a.face,size,a.walk,a.stride,true)
       }
-      for(const a of actors)if(a.y<680)draw(a)
+      for(const a of actors)if(a.y<bin.y)draw(a)
+      bin.paint(c,hover==='discard')
+      for(const a of actors)if(a.y>=bin.y&&a.y<680)draw(a)
       const behind=actors.some(a=>Math.abs(a.x-1156)<95&&a.y>445&&a.y<570)
       if(behind)c.globalAlpha=.65
       pool.paint(c,reduced?1:t,figure,art)

@@ -52,7 +52,7 @@ function paintSky(ctx,sky,x,y,w,h,shade,indoors=false){
     ctx.fillRect(x,y,w,h)
   }
   if(shade&&dark)coat('source-over',shade,dark)
-  const strength=indoors?.42:1
+  const strength=indoors ? .42 : 1
   if(violet)coat('screen',dawn?'#495692':'#943e83',violet*strength*.23)
   if(sun){
     // Cool shadows opposite the low sun. East is on the right of the map.
@@ -61,7 +61,7 @@ function paintSky(ctx,sky,x,y,w,h,shade,indoors=false){
     beam.addColorStop(.5,dawn?'#f99365':'#fa6036')
     beam.addColorStop(1,dawn?'#503f75':'#612654')
     coat('multiply',dawn?'#ffe1c2':'#ffb182',sun*strength*.85)
-    coat('screen',beam,sun*strength*(dawn?.33:.42))
+    coat('screen',beam,sun*strength*(dawn ? .24 : .38))
   }
   ctx.restore()
 }
@@ -4857,7 +4857,7 @@ async function createWalk({scene,state,actors,pets,paintLocals,tip,open,note,ui,
   const held=new Set(),dust=[],view={x:0,y:0,z:1}
   let path=[],pending=null,t=0,prev=performance.now(),stick=null,hover=null,near='',timer=0,zoom=1,aim=null,press=null
   const stickUI=$('#stick'),hint=$('#hint'),talk=$('#talk'),prompt=$('#near')
-  const caption=id=>id==='wish'?'Wishing Pool':id.startsWith('player:')?'View character':id==='inn'?L('Enter ','进入')+tip(id):local[id]&&!local[id].hidden?local[id].name+' · '+tip(id):tip(id)
+  const caption=id=>id==='discard'?'Trash Bin':id==='wish'?'Wishing Pool':id.startsWith('player:')?'View character':id==='inn'?L('Enter ','进入')+tip(id):local[id]&&!local[id].hidden?local[id].name+' · '+tip(id):tip(id)
   const target=(x,y)=>square.pick(x,y,player,heroScale)||hit(x,y,hosts)
   const restore=(x,y,w,h,u=x,v=y)=>{if(bg===original)c.drawImage(bg,x,y,w,h,u,v,w,h)}
   function update(){
@@ -4910,11 +4910,12 @@ async function createWalk({scene,state,actors,pets,paintLocals,tip,open,note,ui,
     pending=id;aim=path.at(-1);timer=0;note(65,.12,.022)
   }
   function go(id){
-    if(id==='wish'||id.startsWith('player:')){stop();square.inspect(id);return}
+    if(id==='wish'||id==='discard'||id.startsWith('player:')){stop();square.inspect(id);return}
     start(...spots[id].slice(0,2),id)
   }
   function nearest(){
     // Also accept E at the workshop's east stairs, away from the anvil.
+    if(square.nearBin(player))return "discard"
     if(square.nextTo(player))return "wish"
     let d=hypot(player.x-2016,player.y-455),id=d<108?'forge':''
     d=min(d,108)
@@ -4929,7 +4930,7 @@ async function createWalk({scene,state,actors,pets,paintLocals,tip,open,note,ui,
   function interact(){
     const id=nearest()
     if(!id)return open('map')
-    stop();if(id==='wish')return square.inspect(id);player.face=spots[id][2];open(id)
+    stop();if(id==='wish'||id==='discard')return square.inspect(id);player.face=spots[id][2];open(id)
   }
   talk.onclick=interact
   function advance(dt){

@@ -43,6 +43,7 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
     IERC20 public immutable seed;
     uint256 public constant MONTH = 30 * 900;
     uint256 public constant TIMEOUT = 1800;
+    uint256 public constant DISCARD_VERSION = 1;
 
     struct Discard {
         address asset;

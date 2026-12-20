@@ -20,6 +20,7 @@ import {prepareStart} from '../onboarding.mjs'
 import {repeatOperation} from './repeat.mjs'
 
 import {createPlaza,sharedProfile} from './plaza.mjs'
+import {showDiscard} from './discard.mjs'
 import {showWish} from './plaza-wish.mjs'
 
 const $=id=>document.getElementById(id)
@@ -70,6 +71,13 @@ function open(section,detail={}){
   if(!design||!session&&!['album','help'].includes(section))return
   if(['well','plot'].includes(section)&&(detail.site!=='farm'||sceneKind!=='farm'))return
   const current=session
+  if(section==='discard'){
+    if(sceneKind!=='market'||!current?.state.playing)return
+    const host=sheet('Trash Bin','discard')
+    const page=dialog={section,detail}
+    const valid=()=>session===current&&dialog===page&&panel.open&&host.isConnected&&sceneKind==='market'
+    return showDiscard({host,design,session:current,send:plan=>valid()&&send(plan),toast,close})
+  }
   if(section==='wish'){
     if(sceneKind!=='market'||!current?.state.playing)return
     const host=sheet('Wishing Pool','wish')
@@ -209,7 +217,7 @@ function renderWorld(s){
   else {
     options.plaza=createPlaza({
       sheet,close,toast,back:fn=>{dialog={section:'plaza',onBack:fn}},
-      wish:()=>open('wish'),getDesign:()=>design,session,talents,
+      wish:()=>open('wish'),discard:()=>open('discard'),getDesign:()=>design,session,talents,
       worldFocus:()=>world?.focus(),profile:()=>{
         const s=session.state
         const [hero,house,region]=s.journey.draws.map(e=>Number(e.equipped))
@@ -275,7 +283,7 @@ async function refresh(force=false){
       if(entering&&unopenedBundle(c.account,next.journey.draws))packs=true
       render()
       if(entering)close()
-      else if(dialog&&dialog.section!=='plaza'&&panel.open)open(dialog.section,dialog.detail)
+      else if(dialog&&!['plaza','discard'].includes(dialog.section)&&panel.open)open(dialog.section,dialog.detail)
       lastClock=waiting=Date.now()
     }catch(e){
       if(c===session&&ticket===revision)toast(message(e))

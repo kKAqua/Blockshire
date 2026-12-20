@@ -37,18 +37,18 @@ function hit(x,y,hosts){`)
   patch('if(!p.ambient)spots[id]=p.moved',`const shift=offsets[id]||[0,0]
       p.x+=shift[0];p.y+=shift[1]
       if(!p.ambient)spots[id]=p.moved`)
-  patch("const caption=id=>id==='inn'?", "const caption=id=>id==='wish'?'Wishing Pool':id.startsWith('player:')?'View character':id==='inn'?")
+  patch("const caption=id=>id==='inn'?", "const caption=id=>id==='discard'?'Trash Bin':id==='wish'?'Wishing Pool':id.startsWith('player:')?'View character':id==='inn'?")
   patch('const target=(x,y)=>state.pet>=0&&beasts[state.pet]&&hypot(x-pet.x,y-pet.y+21)<24?\'camp\':hit(x,y,hosts)',`const target=(x,y)=>square.pick(x,y,player,heroScale)||hit(x,y,hosts)`)
   patch('const sx=Number.isFinite(spawn?.x)?spawn.x:756,sy=Number.isFinite(spawn?.y)?spawn.y:668',`const [sx,sy]=square.arrival(spawn)`)
   patch('const base=max(w/W,h/H)','const base=max(w/1672,h/941)')
   patch('function go(id){start(...spots[id].slice(0,2),id)}',`function go(id){
-    if(id==='wish'||id.startsWith('player:')){stop();square.inspect(id);return}
+    if(id==='wish'||id==='discard'||id.startsWith('player:')){stop();square.inspect(id);return}
     start(...spots[id].slice(0,2),id)
   }`)
-  patch('let d=hypot(player.x-1376,player.y-455)', 'if(square.nextTo(player))return "wish"\n    let d=hypot(player.x-2016,player.y-455)')
+  patch('let d=hypot(player.x-1376,player.y-455)', 'if(square.nearBin(player))return "discard"\n    if(square.nextTo(player))return "wish"\n    let d=hypot(player.x-2016,player.y-455)')
   patch('if(player.y<336&&player.x>810&&player.x<1045)', 'if(player.y<336&&player.x>1450&&player.x<1685)')
   patch('if(player.y>876&&player.x>=548&&player.x<=900)', 'if(player.y>1260&&player.x>=850&&player.x<=1460)')
-  patch('stop();player.face=spots[id][2];open(id)', "stop();if(id==='wish')return square.inspect(id);player.face=spots[id][2];open(id)")
+  patch('stop();player.face=spots[id][2];open(id)', "stop();if(id==='wish'||id==='discard')return square.inspect(id);player.face=spots[id][2];open(id)")
   patch('player.x>=839&&player.x<=1029','player.x>=1479&&player.x<=1669')
   patch('if(showHero)BS.follow(c,player,t,2*heroScale)\n    if(showHero)cast(state.hero,player.x,player.y,player.face,80*heroScale,player.walk,player.stride,true)',`square.draw(c,t,player,heroScale,view,cast,showHero,hover,state.night)`)
   patch('c.save();c.beginPath();c.moveTo(804,199)', 'c.save();c.translate(640,0);c.beginPath();c.moveTo(804,199)')

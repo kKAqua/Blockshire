@@ -1,6 +1,7 @@
 // A small, disposable practice farm. No account, provider, signer or real inventory.
-import {createPractice,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat} from './practice.mjs?v=square2'
+import {createPractice,practiceTools,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat} from './practice.mjs?v=square2'
 import {createPlaza,sharedProfile} from './plaza.mjs'
+import {showDiscard} from './discard.mjs'
 import {showWish,wishRewards} from './plaza-wish.mjs'
 import {mountWorld} from './world/index.mjs?v=dawn1'
 import {renderJournal,activity} from './journal.mjs?v=harvest2'
@@ -21,9 +22,9 @@ const unit=10n**18n
 export function practiceRack(s){
   const gear=s.tools.map((amount,i)=>{
     const max=rules.toolLife[i]
-    const held=Math.ceil(amount/max)
+    const stack=practiceTools(s,i),held=stack.length
     return {id:i+7002,held:BigInt(held),limit:BigInt(max),claimed:s.claimed,
-      wear:BigInt(max*held-amount)*(i<2?10000n:1n),price:BigInt(rules.toolCost[i])*unit,
+      wear:BigInt(held?max-stack[0]:0)*(i<2?10000n:1n),price:BigInt(rules.toolCost[i])*unit,
       uses:BigInt(i===0?s.can:i===1?s.bucket:0)}
   })
   return {active:true,tools:gear,gearRules:{can:{uses:rules.canSize},bucket:{uses:1}},
@@ -495,6 +496,7 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
   $('user').textContent='Practice'
   $('user').title='Character, home and exit'
   const plaza=createPlaza({editorMode,sheet,back,close,toast,getDesign:()=>design,worldFocus:()=>world?.focus(),
+    discard:()=>{back(null);showDiscard({host:sheet('Trash Bin','discard'),practice:s,design,editorMode,repaint,toast,close})},
     wish:()=>{back(null);showWish({host:sheet('Wishing Pool','wish'),practice:s,design,editorMode,repaint,toast,close})},
     profile:()=>({...sharedProfile({hero,house,region,plots:s.plots,pens:s.pens,repaired:!!paid(region)}),pets:trialPets.slice()})
   })
