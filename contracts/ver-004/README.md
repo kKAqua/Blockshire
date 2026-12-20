@@ -2,6 +2,12 @@
 
 [遭遇条件](../../docs/ver-004/BALANCE.zh-CN.md) · [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) · [独立练习](https://kkaqua.github.io/Blockshire/ver-004/play/)
 
+## SEED 固定发行候选版
+
+本轮一次发行 **160,000 SEED**。激活、任务和官方回购均使用储备转账。已接任务优先预留，余额不足时新付款整笔回滚。游戏以整枚计价，ERC-20 钱包转账保留 18 位精度。玩家市场每笔向上取整收手续费，默认费率 2%，最低单价 2。详见[合约审查与签名前检查](SECURITY.zh-CN.md)、[经济测算](../../docs/ver-004/ECONOMY.zh-CN.md)。
+
+本次修改只适用于按本版代码重建的全新轮次。已发布的旧签名包不能使用这些规则。
+
 ## 合约结构
 
 新版保留 37 个接口名称，基础部署清单对应 **30 个不同地址**。原先每个名称对应一个地址。少创建的 7 个实例原本由构造函数在内部部署，因此基础流程仍有 8 次直接创建和 18 项操作。清单包含随机数服务的 Wrapper，未列出各工厂内部的全部辅助合约。按需部署的许愿池另计。
@@ -52,7 +58,7 @@
 
 ## 侦察与修复
 
-[Habitat](src/Wildlife.sol) 的 `repaired(player, region)` 记录本轮每个玩家在各地形的通行状态。平原、海岸和雪地依次编号 1、2、3。读取 `repairPrice()` 后，以最小单位精确授权 Habitat，传入地形与整 SEED 报价调用 `repair(expectedRegion, expectedPrice)`。费用转入官方商店。报价、地形变化或已付费时回滚。管理员调用 `setRepairPrice(price, expectedPetRevision)`，可设为 1–9,999，默认 100。
+[Habitat](src/Wildlife.sol) 的 `repaired(player, region)` 记录本轮每个玩家在各地形的通行状态。平原、海岸和雪地依次编号 1、2、3。读取 `repairPrice()` 后，以最小单位精确授权 Habitat，传入地形与整 SEED 报价调用 `repair(expectedRegion, expectedPrice)`。费用转入回购池。报价、地形变化或已付费时回滚。管理员调用 `setRepairPrice(price, expectedPetRevision)`，可设为 1–9,999，默认 100。
 
 `Wildlife.scout()` 在 Habitat 预留候选名单前验证已修复。该步骤独立于条件查询，付款不会自动发起侦察。见 [修复测试](test/wildlife/Repair.t.sol)。
 

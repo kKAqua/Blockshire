@@ -12,6 +12,18 @@
 
 即使版本标识同为 RC4，合约合并前后的构建摘要、ABI 和地址对应关系也不同。在线旧签名包只对应原构建。请按原构建恢复已有进度，新轮次从同一次构建生成部署计划、ABI 和进度文件。不要导入旧版进度或重新发送已确认的交易。
 
+## 固定发行版验收
+
+新轮次按[审查记录](SECURITY.zh-CN.md)核对总量和未支付奖励。初始化时应看到零地址向 SEED 自身的发行记录，绑定时应看到 SEED 自身向回购池的等额转账。首次激活后总量不变。每次构建必须复核接口及字节码的独立摘要。离线导入仍固定在已发布的构建，禁止用测试中的演练摘要代替正式发布。
+
+单独部署许愿池并完成绑定后，由可信的基础清单和创建交易生成供审阅的扩展清单。工具在已最终确认的区块核对创建代码、构造参数、运行时代码和绑定地址。空地址、混用轮次或代码不符会中止。只读命令输出 JSON，不签名，不覆盖基础清单。
+
+```sh
+node scripts/verify-wishing-pool.mjs --rpc "$BASE_SEPOLIA_RPC" --base-sha256 "$BASE_SHA256" --tx "$CREATE_TX" "$MANIFEST" > manifest-with-wish.json
+```
+
+复核 `wishingPool.address` 和 `wishingPool.codeHash` 后，再用扩展清单固定玩家端摘要。未通过核验时禁用许愿及垃圾箱相关签名。
+
 ## Base Sepolia 测试部署
 
 [RC4 部署页](https://kkaqua.github.io/Blockshire/ver-004/deploy/)的目标链为 Base Sepolia（84532），发布标识为 `ver-004-rc4`。初始倍率为 10×，900 游戏刻约 3 分钟。区块确认、随机数回调和 UTC 日预算使用各自的真实时间。
