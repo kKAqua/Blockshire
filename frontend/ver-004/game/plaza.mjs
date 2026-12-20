@@ -1,4 +1,4 @@
-import {mountWorld} from './world/index.mjs?v=river4'
+import {mountWorld} from './world/index.mjs?v=west1'
 import {connectTrail} from './scout.mjs'
 import {createPlazaNetwork,plazaText} from './plaza-network.mjs'
 import {showProfile,readPlazaProfile} from './plaza-profile.mjs'
@@ -244,7 +244,7 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
   function receive(m){
     if(!send||visit||!active)return
     if(m.cmd==='pose'){
-      if(!Number.isFinite(m.x)||!Number.isFinite(m.y)||m.x<0||m.y<0||m.x>2312||m.y>1325)return
+      if(!Number.isFinite(m.x)||!Number.isFinite(m.y)||m.x<0||m.y<0||m.x>2312||m.y>1472)return
       latest={x:m.x,y:m.y,dir:m.dir,moving:!!m.moving}
       network?.update({...latest,profile:profile()})
       return

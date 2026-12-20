@@ -36,6 +36,17 @@ export function readInteraction(message) {
 }
 export function mountWorld(container,initial,interact) {
   let data={},frame,scene,loaded=false,closed=false,timer,stamp='',flags,seen=new Set()
+  // The in-scene reading panel sits above the shell's HUD until dismissal.
+  let priorLayer
+  function bulletin(visible){
+    if(visible&&priorLayer===undefined){
+      priorLayer=container.style.zIndex
+      container.style.zIndex='150'
+    }else if(!visible&&priorLayer!==undefined){
+      container.style.zIndex=priorLayer
+      priorLayer=undefined
+    }
+  }
   const focus=()=>{if(!closed&&loaded)frame?.contentWindow?.focus()}
   const send=payload=>frame?.contentWindow?.postMessage({channel,...payload},'*')
   // Pass only images into the isolated scene. Reuse Studio's original flight strips.
@@ -81,6 +92,7 @@ export function mountWorld(container,initial,interact) {
   function fail(){
     clearTimeout(timer)
     if(closed)return
+    bulletin(false)
     const retry=document.createElement('button')
     retry.type='button'
     retry.textContent='Reload scene'
@@ -94,6 +106,7 @@ export function mountWorld(container,initial,interact) {
     const dest=resolveScene(data.project,data,id)
     if(!dest||!data.cast?.length)return false
     if(data.visiting&&!['farm','ranch','room'].includes(dest.kind))return false
+    bulletin(false)
     data.plaza?.leave()
     const prev=scene
     scene=dest;loaded=false
@@ -103,7 +116,7 @@ export function mountWorld(container,initial,interact) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=river4',import.meta.url).href
+    frame.src=new URL('scene.html?v=west1',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return
@@ -137,6 +150,7 @@ export function mountWorld(container,initial,interact) {
       return
     }
     if(!loaded)return
+    if(!data.visiting&&scene.kind==='market'&&m.type==='bulletin')return bulletin(m.visible===true)
     if(data.visiting&&m.type==='end-visit')return data.exitVisit?.()
     if(!data.visiting&&scene.kind==='market'&&m.type==='plaza')return data.plaza?.receive(m)
     if(m.type==='link'){
@@ -179,6 +193,7 @@ export function mountWorld(container,initial,interact) {
   addEventListener('message',receive)
   update(initial)
   return {update,travel,focus,destroy(){
+    bulletin(false)
     closed=true;clearTimeout(timer);data.plaza?.destroy()
     removeEventListener('message',receive)
     frame?.remove()

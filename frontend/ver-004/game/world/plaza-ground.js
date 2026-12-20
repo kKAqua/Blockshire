@@ -1,14 +1,15 @@
 // The four districts use the native 1672 × 941 market as an atlas. All
 // compositing is write-only: Editor can supply an opaque-origin background.
-globalThis.plazaGround = function plazaGround(original,woods,smithy) {
+globalThis.plazaGround = function plazaGround(original,woods,smithy,quarter) {
   function canvas(w,h){
     const el=document.createElement('canvas')
     el.width=w;el.height=h
     el.getContext('2d').imageSmoothingEnabled=false
     return el
   }
-  const map=canvas(2312,1325)
+  const map=canvas(4040,2720)
   let c=map.getContext('2d'),seed=731
+  c.save();c.translate(864,640)
   const {round,sin,cos,sqrt,abs,PI}=Math
   const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
   const pick=list=>list[Math.floor(random()*list.length)]
@@ -118,30 +119,37 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy) {
       [574,760],[574,755],[564,755],[561,761],[559,762],[559,848],[550,854]],flip)
     tuft(x-10,y+3,true);tuft(x+12,y-2,true)
   }
-  // The rail caps follow the same two vanishing directions as the gate.
+  // Reuse the exact two boards and post from the smithy yard. Keep a real
+  // gap between the rails. The slope follows each run, but posts stay upright.
   function fence(points){
+    const posts=[points[0]]
     for(let i=1;i<points.length;i++){
       const [x,y]=points[i-1],[u,v]=points[i]
-      for(let n=x;n<=u;n+=2){
+      const count=Math.max(1,round(Math.hypot(u-x,v-y)/69))
+      for(let j=1;j<=count;j++)posts.push([round(x+(u-x)*j/count),round(y+(v-y)*j/count)])
+    }
+    for(let i=1;i<posts.length;i++){
+      const [x,y]=posts[i-1],[u,v]=posts[i]
+      for(let n=x;n<u;n+=2){
         const h=round((y+(v-y)*(n-x)/(u-x))*.5)*2
-        dot(n,h,2,9,'#42302945')
-        for(const o of [16,40]){
-          dot(n,h-o-8,2,17,'#291b29');dot(n,h-o-6,2,12,'#522f31')
-          dot(n,h-o-6,2,8,'#774339');dot(n,h-o-6,2,2,'#b67247')
-          if(random()<.32)dot(n,h-o-2,2,2,'#663738')
-        }
+        const s=410+Math.floor((n-x)*40/(u-x))
+        dot(n,h,2,6,'#43283033')
+        c.drawImage(smithy,s,711,2,11,n,h-26,2,9)
+        c.drawImage(smithy,s,724,2,11,n,h-14,2,9)
       }
     }
-    for(const [x,y] of points){
-      oval(x,y,18,6,'#32233169')
-      dot(x-10,y-53,21,55,'#291a29');dot(x-8,y-53,17,53,'#512c30')
-      dot(x-8,y-51,8,49,'#7c483a');dot(x-8,y-52,2,46,'#9b5e46')
-      oval(x,y-53,11,6,'#2a1a2b');oval(x,y-54,9,4,'#bd8051')
-      dot(x-4,y-55,6,3,'#915038')
-      for(const d of [17,40]){dot(x-5,y-d,4,5,'#301e2c');dot(x-5,y-d,3,2,'#bc9873')}
-      tuft(x-9,y);tuft(x+7,y+1,true)
+    for(const [x,y] of posts){
+      oval(x,y,14,4,'#36233850')
+      c.save()
+      c.translate(x-9,y-35)
+      c.scale(.82,.82)
+      c.clip(new Path2D('M0 5L6 0H14L22 5V37L17 43H7L0 34Z'))
+      c.drawImage(smithy,94,574,22,43,0,0,22,43)
+      c.restore()
+      tuft(x-6,y+1,true)
     }
   }
+
   // South-facing oak seats along the north fence. The origin is the front foot line.
   function bench(c,x,y){
     c.save()
@@ -228,25 +236,25 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy) {
     c.restore()
   }
 
-  // Broken courses of worn sandstone follow the basin in perspective.
-  // Small chips and shadow seams are baked rather than redrawn every tick.
-  function paver(x,y,r,bright=false){
-    const h=round(r*.48),skew=pick([-1,1]),base=pick(['#b18b62','#c29765','#c49a6d','#c59e75','#c59d71'])
-    const side=bright?'#97684f':'#a8714c'
-    const face=bright?pick(['#c69e78','#bc946a','#c9a676','#c39e77','#cfaa80']):base
-    for(let j=h;j>=-h;j-=2){
-      const w=round(r-abs(j)*.82-random()*1.6)
-      const u=x-w+round(j*skew*.35),v=y+j
-      dot(u,v+2,2*w,bright?4:3,side)
+  // Staggered courses of local flagstone. A slab is a small stepped polygon
+  // with a shadowed lower face and chips cut away from its upper corners.
+  function slab(x,y,w,h){
+    const face=pick(['#bf9b78','#cba87f','#bea07e','#c4a17d','#d0ae86','#b99777'])
+    const l=round(x-w/2),t=round(y-h/2)
+    const corner=pick([2,4,6]),end=pick([2,4,6])
+    for(let j=0;j<h;j+=2){
+      const a=Math.max(0,corner-j,j-h+6),b=Math.max(0,end-j,j-h+corner)
+      dot(l+a,t+j+2,w-a-b,3,'#a07153')
+      dot(l+a,t+j,w-a-b,2,face)
+      if(!j)dot(l+a,t+j,w-a-b,2,'#f6d69774')
+      else if(a>0||j<h/2)dot(l+a,t+j,2,2,'#e9c99399')
+      if(j>=h-2)dot(l+a,t+j,w-a-b,2,'#a87d5d8a')
     }
-    for(let j=-h;j<=h;j+=2){
-      const w=round(r-abs(j)*.85-random()*1.3)
-      const u=x-w+round(j*skew*.35),v=y+j
-      dot(u,v,2*w,2,face)
-      if(j<0)dot(u,v,bright?4:2,2,bright?'#e2bf8a':'#cda773')
-      if(j===-h)dot(u+2,v,w,2,'#edc88a82')
+    for(let j=0;j<4;j++)dot(l+5+random()*(w-11),t+3+random()*(h-7),pick([2,4,6]),2,pick(['#99795a5e','#fff4b330']))
+    if(random()<.14){
+      const u=round(x)+3
+      dot(u,t,4,3,'#9b7458');dot(u-2,t+3,3,2,'#ac8463');dot(u-4,t+5,2,2,'#ac8463')
     }
-    if(r>=12)for(let j=0;j<4;j++)dot(x+(random()-.5)*r,y+random()*h-3,3,2,pick(['#a872474f','#fff4b330']))
   }
   function grain(x,y){
     const r=pick([2,3,4,5,6,7]),h=Math.ceil(r*.51)
@@ -254,37 +262,65 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy) {
     oval(x,y,r,h,pick(['#c38d50','#c49352','#cb9353','#b77c4a']))
     if(r>4)dot(x-r-5,y+1,4,3,'#aa734e')
   }
-  function path(x,y,u,v,n){
-    for(let i=0;i<n;i++){
-      const a=(i+.45)/n,l=x+(u-x)*a+(random()-.5)*22,t=y+(v-y)*a+(random()-.5)*14
-      paver(l,t,pick([9,12,14,17,19,22]))
-      if(random()<.66)paver(l+pick([22,-20]),t+13,8)
-      grain(l+random()*75-32,t+random()*48-22)
+  // Grid the ground plane, then clip the paving to each curved lane.
+  const laid=new Set()
+  function lane(points,width,density){
+    const xs=points.map(p=>p[0]),ys=points.map(p=>p[1])
+    for(let row=Math.floor((Math.min(...ys)-width)/19);row*19<Math.max(...ys)+width;row++){
+      for(let col=Math.floor((Math.min(...xs)-2*width)/37);col*37<Math.max(...xs)+2*width;col++){
+        const x=col*37+(row%2)*18,y=row*19
+        let d=Infinity
+        for(let i=1;i<points.length;i++){
+          const [u,v]=points[i-1],a=points[i][0]-u,b=1.7*(points[i][1]-v)
+          const s=Math.max(0,Math.min(1,((x-u)*a+(y-v)*1.7*b)/(a*a+b*b)))
+          d=Math.min(d,Math.hypot(x-u-s*a,1.7*(y-v)-s*b))
+        }
+        if(d>width*1.95||laid.has(y*4096+x))continue
+        if(random()<density*Math.min(1,2.7-d/width*1.45)){
+          laid.add(y*4096+x)
+          slab(x+pick([-1,0,1]),y, pick([22,26,30,32,34,34]),pick([12,14,14,16]))
+        }else if(random()<.25)grain(x,y)
+      }
     }
   }
-  dot(0,0,map.width,map.height,'#b68356')
-  for(let i=0;i<1650;i++){
-    const x=round(random()*2200),y=round(315+random()*1020)
+  dot(-864,-640,map.width,map.height,'#173e40')
+  dot(0,0,2312,1496,'#b68356')
+  dot(-560,421,565,278,'#b68356')
+  dot(2310,413,338,165,'#b68356')
+  dot(948,1470,326,356,'#b68356')
+  for(let i=0;i<2010;i++){
+    const x=round(random()*2200),y=round(315+random()*1210)
     oval(x,y,14+round(random()*28),4+round(random()*9),pick(['#964c340a','#eaa3550d','#e9a64d0e']))
     if(random()<.31)grain(x,y)
   }
-  for(const [x,y,u,v,n] of [
-    [814,675,440,600,11],[428,600,206,545,6],[389,644,435,958,12],[815,728,443,982,14],
-    [909,559,639,514,7],[790,474,933,553,5],[1285,486,1480,362,8],
-    [1433,591,1687,518,7],[1660,519,2039,451,11],[1398,800,1660,841,8],
-    [1680,877,1710,1029,7],[1272,864,1497,1137,11],[1204,883,1074,1326,17],
-    [962,850,608,1137,14],[597,1194,952,1117,11],[1168,1070,1018,1104,5],
-    [903,613,761,624,5],[778,816,855,755,3]
-  ])path(x,y,u,v,n)
-  for(const [r,h,count] of [[318,179,59],[287,160,54]]){
-    for(let i=0;i<count;i++){
-      const a=i*PI*2/count+(h===160?.053:0)
-      const x=1156+cos(a)*r+random()*4,y=680+sin(a)*h+random()*3
-      if(random()<.11){grain(x,y);continue}
-      paver(x,y,pick([13,15,17,18,19,20]),true)
-      if(random()<.27)grain(x+17,y+7)
+  const ring=[]
+  for(let i=0;i<=56;i++){
+    const a=i*PI/28
+    ring.push([1156+319*cos(a),680+184*sin(a)])
+  }
+  lane(ring,34,.83)
+  turf(1156,680,251,143)
+  for(let i=0;i<53;i++){
+    const a=i*2*PI/53
+    if(random()<.45)patchRing(1156+242*cos(a),680+139*sin(a))
+  }
+  function patchRing(x,y){
+    for(let j=0;j<3;j++){
+      const u=x+random()*18-9,v=y+random()*7-4
+      dot(u-3,v,7,3,'#ffffcd');dot(u-1,v-2,3,6,'#ffffef');dot(u-1,v,3,2,'#eda231')
     }
   }
+  lane([[1310,509],[1384,414],[1419,348]],34,.78)
+  lane([[1466,617],[1612,583],[1721,614],[1867,662],[1963,636],[2050,537],[2112,472]],28,.66)
+  lane([[1398,812],[1555,887],[1722,958],[1800,972]],32,.63)
+  lane([[1292,868],[1467,1091],[1608,1172]],29,.51)
+  lane([[1156,891],[1132,1076],[1060,1327],[1093,1492],[1153,1627],[1115,1797]],34,.68)
+  lane([[741,1224],[717,1336],[900,1371],[1040,1373],[1332,1357],[1519,1313]],29,.51)
+  lane([[865,769],[611,857],[412,970]],30,.61)
+  lane([[424,690],[391,802],[410,951]],25,.46)
+  lane([[951,841],[771,1048],[600,1146]],27,.45)
+  lane([[947,517],[829,420],[685,503],[581,611]],28,.52)
+
   // North woodland, the tree line west of the tavern and the long east
   // bank use the very same terrain and cutouts as the stone bridge.
   const grove=woods&&globalThis.forestTrail?.woodland?.(woods,false,random)
@@ -332,20 +368,40 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy) {
   verge([[779,203,'moss',1.18],[884,197,'rock',1.28],[922,204,'mushrooms',1.39],
     [975,193,'berry',1.31,true],[1019,218,'flowers',1.07],[1140,192,'moss',1.22],
     [1239,214,'rock',1.29,true],[1278,224,'berry',1.6],[1366,223,'moss',1.25]])
-  fence([[766,279],[842,281],[918,269],[1000,269],[1083,269],[1165,269],[1246,269],[1320,275],[1409,260]])
-  // The west spur widens around an old oak and narrows into the market.
-  turf(15,642,145,117)
-  turf(12,807,181,164)
-  terrain(0,319,201,530,0,479,177,496,[0,60,45,35])
+  // One continuous rail with two equal bays. Its east return meets the gatepost.
+  verge([[895,212,'young',1.24],[1002,214,'young',1.43],[938,215,'berry',1.21],[1107,211,'young',1.16]])
+  turf(762,243,102,63)
+  turf(1549,221,87,128)
+  verge([[711,231,'berry',1.36],[763,215,'young',1.28],[1503,232,'young',1.35]])
+
   // Stagger the bend of the stream instead of stacking short strips of rapids.
   turf(2093,799,165,223)
   turf(2022,944,143,99)
   dot(2134,572,178,446,'#087682')
   terrain(1239,91,297,479,1986,550,326,511,[40,59,0,58])
   // The tavern, its porch and the lane below the steps.
-  cut(0,0,[[0,0],[732,0],[707,63],[737,121],[756,172],[779,202],[788,255],[782,294],[805,313],
+  cut(0,0,[[0,0],[732,0],[707,63],[737,121],[731,151],[687,196],[686,215],[687,245],[675,261],[739,289],[770,313],[796,324],
     [818,342],[844,376],[831,422],[758,481],[688,540],[578,584],[538,607],
     [450,606],[380,586],[303,573],[211,550],[167,531],[114,518],[79,521],[0,539]])
+  // An open west road runs right past the inn steps. Carry the stones over
+  // the small apron of dirt included in the original tavern silhouette.
+  c.save()
+  c.beginPath()
+  for(const [x,y] of [[0,509],[96,514],[148,513],[220,539],[276,555],[325,570],[416,591],[546,610],[844,560],[900,737],[0,736]])c.lineTo(x,y)
+  c.closePath();c.clip()
+  lane([[-46,545],[81,551],[163,556],[208,569],[274,597],[420,639],[600,660],[823,673]],39,.91)
+  c.restore()
+  lane([[-578,496],[-320,528],[-164,515],[-86,530],[-33,545]],31,.86)
+  turf(351,562,83,31)
+  turf(368,580,68,18)
+  c.drawImage(quarter,298,0,122,110,269,526,59,53)
+  c.drawImage(quarter,298,0,122,110,397,516,70,63)
+  oval(357,585,61,9,'#39223751')
+  c.drawImage(quarter,0,0,208,180,295,478,125,108)
+  verge([[288,573,'flowers',.86],[406,590,'flowers',.7]])
+  tuft(322,588,true);tuft(384,588)
+  c.save();c.translate(129,446);c.scale(-1,1)
+  c.drawImage(quarter,210,0,86,74,0,0,81,70);c.restore()
   // Keep the farm gate and riverbank, cutting around the former smithy.
   // Continue the forest and meadow behind the two chimneys.
   dot(1516,0,648,191,'#163d42')
@@ -358,9 +414,9 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy) {
   oak(1978,212,1.45,0)
   oak(2085,198,1.23,1,true)
   turf(1355,303,85,44)
-  cut(640,0,[[754,0],[1121,0],[1123,91],[1088,113],[1040,147],[1034,187],[1021,206],[991,203],[985,230],[969,244],[974,294],
-    [981,340],[978,382],[953,392],[792,384],[776,367],[761,361],[764,350],[758,346],[757,333],[741,334],[748,312],
-    [738,264],[747,220],[740,178],[770,112]])
+  cut(560,0,[[754,0],[1121,0],[1123,91],[1088,113],[1040,147],[1034,187],[1021,206],[991,203],[985,230],[969,244],[974,294],
+    [981,340],[978,382],[953,392],[792,384],[782,369],[761,361],[760,334],[784,326],
+    [789,318],[788,295],[804,287],[804,264],[802,228],[801,203],[760,198],[734,178],[770,112]])
   cut(640,0,[[1495,0],[1672,0],[1672,624],[1628,601],[1565,582],[1503,592],[1463,555],[1429,557],
     [1371,587],[1355,558],[1346,523],[1311,491],[1305,466],[1395,461],[1455,433],[1455,404],
     [1459,373],[1456,288],[1462,239],[1477,219],[1483,190],[1483,122],[1494,79]])
@@ -370,13 +426,14 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy) {
     [2099,212,'moss',1.32],[2100,252,'berry',1.12]])
   verge([[1598,276,'berry',1.35],[1632,297,'moss',1.72,true],[1591,309,'flowers',1.08],
     [2064,214,'berry',1.31],[2091,241,'moss',1.63],[2105,283,'flowers',1.02]])
+  verge([[1547,275,'berry',1.03]])
   paintForge(c,smithy)
-  verge([[1576,384,'moss',.87],[1589,396,'flowers',1.01],[1582,359,'flowers',.84]])
-  for(const [x,y] of [[1592,401],[1653,426],[1696,406],[2056,443],[2074,424]])tuft(x,y)
+  verge([[1442,457,'moss',.89],[1452,478,'flowers',.86]])
+  for(const [x,y] of [[1488,502],[1536,524],[1567,514],[1764,593],[1862,632],[1992,560],[2039,526]])tuft(x,y)
   // The greengrocer and the wagon preserve their original footprint.
   turf(45,965,110,49)
   turf(164,952,66,32)
-  cut(0,384,[[0,539],[41,533],[81,542],[96,549],[110,535],[161,534],[187,558],[256,569],[340,571],[380,580],[399,597],[435,629],
+  cut(0,384,[[0,600],[51,573],[111,575],[113,536],[126,535],[132,546],[176,537],[178,554],[164,559],[164,577],[204,567],[234,587],[252,609],[335,580],[353,581],[385,609],[438,637],
     [514,619],[564,667],[592,711],[757,722],[783,762],[813,835],[774,877],[773,941],[0,941]])
   cut(640,384,[[794,941],[806,864],[777,816],[797,774],[906,707],[995,664],[1059,657],
     [1111,654],[1154,651],[1228,624],[1284,596],[1341,592],[1438,552],[1541,536],[1576,553],[1600,569],[1615,578],[1642,594],[1654,611],
@@ -394,55 +451,292 @@ globalThis.plazaGround = function plazaGround(original,woods,smithy) {
   bend(1512,544,2152,544,160,143,[[0,1],[.39,1],[.7,1],[1,0]])
   bend(1480,489,2120,873,192,147,[[0,0],[.26,0],[.44,1],[1,1]])
   seed=93421
+  fence([[697,231],[763,266],[840,266],[1045,266],[1250,266],[1310,272],[1363,295]])
   // A single row against the north rail keeps the fountain ring open.
-  verge([[790,302,'berry',1.35],[814,309,'moss',.92],[854,322,'flowers',1.05],
-    [1082,298,'moss',.94],[1089,320,'flowers',.86,true],[1277,312,'mushrooms',1.1],
-    [1366,303,'rock',1.1],[1391,322,'moss',.86],[1372,87,'young',1.36,true],
-    [1407,342,'moss',.84],[1388,345,'flowers',.73]])
-  lamp(873,315,true);lamp(1298,315)
-  bench(c,984,324);bench(c,1188,324)
-  for(const [x,y] of [[1392,357],[1411,369],[1440,395],[1570,409],[1980,550],[2018,516],[2094,435]])grain(x,y)
-  for(const [x,y] of [[810,330],[887,332],[1335,305],[1350,319],[1416,354],[1400,346]])bloom(x,y)
-  oak(47,653,1.32,0,true)
-  oak(74,884,1.68,1)
-  fence([[98,623],[143,698],[139,774]])
-  verge([[79,681,'berry',1.4],[127,706,'mushrooms',1.32],[148,743,'moss',1.03],
-    [115,772,'rock',1.34],[135,804,'flowers',1.19],[25,908,'moss',1.43],[94,952,'young',1.24],[110,916,'berry',1.12,true]])
+  verge([[729,259,'young',1.06],[780,290,'berry',1.24],[811,301,'moss',.92],[863,317,'flowers',.82],
+    [1045,297,'moss',.94],[1047,321,'flowers',.84,true],[1226,323,'mushrooms',.84],
+    [1316,305,'berry',1.12],[1335,333,'moss',.94],[1336,347,'flowers',.82]])
+  lamp(840,310,true);lamp(1250,310)
+  bench(c,943,324);bench(c,1147,324)
+  for(const [x,y] of [[1312,357],[1331,369],[1360,395],[1556,559],[2018,545],[2094,500]])grain(x,y)
+  for(const [x,y] of [[820,329],[877,337],[1265,322],[1300,333]])bloom(x,y)
+  // In the west grove each layer has its own ground line. Only the nearest
+  // branches pass in front of a walker, and only at the mouth of the trail.
+  dot(-559,598,559,310,'#245344')
+  oak(-150,781,1.32,1)
+  turf(17,767,219,173)
+  turf(99,819,159,113)
+  turf(103,713,106,90)
+  oval(64,706,125,76,'#2043446e')
+  oval(44,831,137,69,'#20434475')
+  fence([[152,685],[207,735],[224,801]])
+  verge([[127,682,'berry',1.07],[172,719,'moss',1.22],[221,762,'flowers',.95],[203,840,'young',1.13]])
+  const shade=c.createRadialGradient(0,576,8,0,576,176)
+  shade.addColorStop(0,'#162034a3');shade.addColorStop(1,'#26234800')
+  c.fillStyle=shade;c.fillRect(-183,390,368,373)
+  for(let i=0;i<64;i++)oval(random()*139,520+random()*69,round(3+random()*9),3,'#ffda7f22')
+  // Bake the rear trees into the forest first, then lift only the overhang
+  // into a separate layer. Fading a crown can never expose a prop on a branch.
+  const floor=c
+  map.fringe=canvas(490,174)
+  c=map.fringe.getContext('2d');c.translate(190,-435)
+  oak(-26,687,1.28,1)
+  oak(63,743,1.18,0,true)
+  c=floor
+  c.save();c.beginPath();c.rect(-190,609,490,380);c.clip()
+  oak(-26,687,1.28,1)
+  oak(63,743,1.18,0,true)
+  c.restore()
+  oak(43,837,1.58,1,true)
+  oak(155,889,1.28,0)
+  verge([[34,853,'berry',1.36],[84,864,'mushrooms',1.14],[208,863,'berry',1.08],[217,883,'flowers',.94],
+    [76,924,'moss',1.57],[124,927,'flowers',.95],[162,910,'mushrooms',1.34],[14,907,'berry',1.31,true]])
   // Join the trading post to the river lawn underneath the bank trees.
   turf(1944,857,111,123)
-  turf(1891,803,243,96,{left:1841,top:877})
-  turf(1924,731,175,95)
+  turf(1911,868,243,96,{left:1841,top:877})
+  turf(1944,796,175,95)
 
-  turf(1758,735,119,75)
-  turf(1654,782,64,34)
+  turf(1778,800,119,75)
+  turf(1674,847,64,34)
   verge([[2149,640,'young',1.31],[2077,675,'moss',1.24],[2123,683,'berry',1.24],
     [2197,620,'rock',1.15],[2119,964,'berry',1.12],[2184,949,'rock',1.01,true]])
-  oak(2059,717,1.3,1,true)
+  oak(2130,737,1.21,1,true)
 
-  verge([[2074,714,'rock',1.27],[2032,740,'berry',1.37],
+  verge([[2147,749,'rock',1.27],[2086,748,'berry',1.37],
     [1989,763,'moss',1.01]])
   oak(2080,966,1.39)
   verge([[1982,924,'flowers',.97],[2071,922,'mushrooms',1.25],
     [2064,969,'moss',1.34],[1966,993,'rock',1.5],[1933,986,'berry',1.55],[1892,1018,'flowers',1.28]])
-  verge([[1735,688,'berry',1.26],[1954,701,'moss',1.42],[1974,859,'flowers',1.12],
-    [1934,884,'mushrooms',1.15],[1913,875,'flowers',.88],[1665,807,'flowers',.84]])
-  cut(735,238,[[982,439],[1005,428],[1031,412],[1055,389],[1062,389],[1123,414],[1198,439],
+  verge([[1755,753,'berry',1.26],[1974,766,'moss',1.42],[1994,924,'flowers',1.12],
+    [1954,949,'mushrooms',1.15],[1933,940,'flowers',.88],[1685,872,'flowers',.84]])
+  cut(755,303,[[982,439],[1005,428],[1031,412],[1055,389],[1062,389],[1123,414],[1198,439],
     [1208,443],[1212,453],[1228,465],[1264,477],[1264,513],[1279,524],[1291,545],[1288,559],
     [1261,572],[1248,582],[1210,600],[1190,616],[1142,629],[1097,623],[1045,605],[995,593],
     [950,570],[923,558],[924,520],[963,495],[972,455]])
   // The lamp and its hanging arm have a separate silhouette.
-  cut(735,238,[[899,436],[908,430],[908,413],[926,410],[930,404],[945,401],[952,413],
+  cut(755,303,[[899,436],[908,430],[908,413],[926,410],[930,404],[945,401],[952,413],
     [965,418],[964,444],[951,442],[952,512],[966,525],[961,561],[931,555],[930,437],
     [920,432],[929,444],[927,462],[916,468],[895,460]])
-  verge([[1929,887,'moss',1.13],[1977,897,'berry',1.22],[1883,885,'flowers',.99],
-    [1878,935,'flowers',.82],[2018,853,'moss',1.13]])
-  // Two low fenced gardens frame the way down without closing the side lanes.
-  turf(862,1310,82,112);turf(1406,1319,137,110)
-  fence([[802,1301],[841,1238],[878,1235],[923,1286]])
-  fence([[1284,1302],[1334,1250],[1403,1224],[1440,1247]])
-  verge([[832,1314,'rock',1.44],[809,1315,'moss',1.26],[853,1275,'berry',1.24],
-    [896,1294,'mushrooms',1.68],[921,1321,'flowers',1.02],[1311,1303,'moss',1.1],
-    [1346,1318,'berry',1.87,true],[1412,1268,'rock',1.12],[1390,1290,'mushrooms',1.46],
-    [1422,1321,'young',1.68]])
+  verge([[1949,952,'moss',1.13],[1997,962,'berry',1.22],[1903,950,'flowers',.99],
+    [1878,935,'flowers',.82],[2038,918,'moss',1.13]])
+  // Build beyond the walkable rim. Use the same oak, pine, canopy and
+  // understory masks as the trail. Stamp all scenery only at scene creation.
+  seed=14539
+  function copse(x0,y0,x1,y1){
+    const trees=[]
+    for(let y=y0;y<y1;y+=113)for(let x=x0;x<=x1;x+=112){
+      trees.push([x+round(random()*96)-47,y+round(random()*96),1.2+random()*.72,pick([0,0,1,1,2]),random()>.5])
+    }
+    for(const tree of trees.sort((a,b)=>a[1]-b[1]))oak(...tree)
+  }
+  // A fringe of real foreground leaves keeps the market open to the south.
+  function borderCanopy(points){
+    for(const [x,y,k] of points){
+      if(grove){
+        grove.place(c,grove.crown,x,y,k,random()>.5)
+        grove.place(c,grove.young,x+round(28*k),y+round(18*k),k*.75)
+      }else shrub(x,y+30,round(55*k))
+    }
+  }
+  // The far bank curves behind the bridge and the camp. Extend only the
+  // water under the new shoreline, never the bridge decking itself.
+  c.save()
+  c.translate(4624,0);c.scale(-1,1)
+  for(const [y,h] of [[0,415],[554,557]])c.drawImage(map,864+2232,y+640,80,h,2232,y,80,h)
+  c.restore()
+  copse(2480,20,2920,1380)
+  turf(2420,380,108,104)
+  turf(2366,433,61,34)
+  patch(2307,451,'moss',1.01)
+  tuft(2314,462);tuft(2328,470)
+  turf(2440,594,104,88)
+  for(let x=2288;x<2550;x+=2){
+    const y=round(502+sin((x-2320)*.021)*17)
+    const r=round(29+random()*5+6*cos(x*.073))
+    // Break the join with the existing apron of planks and earth.
+    const mix=Math.min(1,(x-2286)/44)
+    c.globalAlpha=mix
+    dot(x,y-r,2,2*r,'#ae8052')
+    c.globalAlpha=1
+    if(random()<.14)tuft(x,y-r-1)
+    if(random()<.13)grain(x,y+random()*32-14)
+  }
+  patch(2320,461,'berry',.95)
+  tuft(2295,477,true);tuft(2313,524);tuft(2331,530)
+  patch(2340,480,'flowers',.74)
+  patch(2308,564,'young',1.33)
+  lane([[2312,500],[2470,519],[2560,487]],23,.56)
+  for(const [x,y,k,kind] of [[2400,124,1.66,1],[2378,255,1.38,0],[2428,359,1.63,1],[2497,439,1.51,0],
+      [2400,711,1.48,0],[2460,817,1.53,1],[2393,963,1.64,1],[2345,1082,1.42,0],[2438,1202,1.66,0]])
+    oak(x,y,k,kind,x%2===0)
+  verge([[2364,145,'moss',1.8],[2347,247,'berry',1.36],[2384,308,'moss',1.81],[2366,375,'young',1.45],
+    [2325,423,'berry',1.29],[2385,461,'flowers',1.22],[2469,447,'moss',1.21],[2280,615,'moss',1.28],
+    [2353,720,'rock',1.5],[2370,791,'berry',1.58],[2360,851,'moss',1.58],[2321,969,'young',1.42],
+    [2404,1014,'berry',1.61]])
+  slab(2314,497,26,12);slab(2299,514,22,12)
+  seed=44323
+  // The west road continues beneath a canopy, ready for the next district.
+  for(let x=-560;x<=0;x+=2){
+    const y=round(465+11*sin(x*.021)+8*cos(x*.07)+random()*6)
+    const bottom=round(571+14*cos(.014*x)+random()*4)
+    dot(x,250,2,y-250,'#8b9b3d')
+    dot(x,bottom,2,40,'#36633f')
+    dot(x,y,2,5,'#91863c')
+    for(let i=0;i<17;i++)dot(x,y-random()*81,6,3,pick(['#7d9132','#617d3c','#a9b048']))
+    if(random()<.16)tuft(x,y-5)
+  }
+  const twilight=c.createLinearGradient(-560,0,40,0)
+  twilight.addColorStop(0,'#0d2639cc');twilight.addColorStop(.56,'#1528437f');twilight.addColorStop(1,'#14384300')
+  c.fillStyle=twilight;c.fillRect(-560,210,600,538)
+  copse(-550,45,-135,395)
+  oak(-165,389,1.48,1)
+  borderCanopy([[-466,330,1.52],[-287,312,1.53],[-95,301,1.32]])
+  verge([[-408,422,'young',1.23],[-226,451,'flowers',1.2],[-108,420,'berry',1.27],[-23,451,'young',1.32]])
+  oak(-29,165,1.31,1);oak(-78,314,1.76,0)
+  oak(-225,430,1.56,1);oak(-462,420,1.43,0)
+  verge([[-17,399,'berry',1.55],[-144,446,'rock',1.66],[-86,458,'young',1.38],
+    [-34,429,'flowers',.73],[-292,451,'young',1.43],[-374,441,'berry',1.18]])
+  copse(-559,769,-165,1288)
+  oak(-115,732,1.33,0)
+  oak(-79,837,1.55,1)
+  borderCanopy([[-20,662,1.13],[-123,666,1.45],[-112,808,1.43]])
+  // Inner trunks break the lip of the forest next to the stall.
+  oak(-95,1028,1.5,0);oak(-143,1165,1.38,0,true)
+  verge([[-8,964,'young',1.24],[-71,917,'young',1.39]])
+  verge([[-14,933,'young',1.36],[-53,1006,'berry',1.32],[6,1112,'young',1.33],
+    [-39,1184,'berry',1.33]])
+  borderCanopy([[-70,256,1.16],[-6,38,1.75],[-8,212,1.38],[-24,323,1.25],[-178,612,1.76],[-352,553,1.66],[-502,573,1.88],
+    [2312,18,1.8],[2403,53,1.46],[2347,1106,1.42]])
+  // Draw one continuous bank of lawn with a sinuous edge, down both sides
+  // of the southern lane. Blend the old lawn beneath the stall and wagon.
+  function vergeLine(x){
+    return 1334+149*Math.max(0,1-Math.abs(x-1097)/786)+8*sin(.038*x)+6*sin(.081*x)+11*sin(.019*x)
+  }
+  for(let x=0;x<2312;x+=2){
+    const y=round(vergeLine(x)+random()*5)
+    if(x>929&&x<1266)continue
+    dot(x,y,2,1828-y,'#a3ab42')
+    dot(x,y,2,4,'#948838')
+    if(random()<.12)tuft(x,y+3)
+    for(let i=0;i<13;i++)dot(x,y+random()*149,4,3,pick(['#858d3862','#d6d16479','#c4c96265']))
+  }
+  // Narrow and bend the exit into the canopy. The border is continuous
+  // with the verge and cut by shallow inlets where the footpath turns.
+  for(let y=1456;y<1826;y+=2){
+    const offset=Math.min(1,(y-1456)/128)
+    const mid=1096+offset*41+15*sin(y*.036)
+    const width=144-offset*79+4*sin(y*.182)+6*cos(y*.07)
+    for(const dir of [-1,1]){
+      const x=round(mid+dir*(width+random()*8))
+      const w=dir===1?1325-x:x-863
+      dot(dir===1?x:863,y,w,2,'#a3ab42')
+      dot(x-3,y,7,2,'#8f9136')
+      dot(x+dir*7,y,6,2,'#bdbf52')
+      if(random()<.18)tuft(x+dir*9,y+1)
+      for(let i=0;i<3;i++)dot(x+dir*random()*w,y,5,2,pick(['#79863470','#d6d16479']))
+    }
+  }
+  // The foreground shares the same grass as the original stall and wagon.
+  for(let y=1310;y<1444;y+=2){
+    const p=y-1310
+    const right=round(519-p*.8+sin(y*.12)*5+random()*10)
+    const left=round(1690+p*.49+sin(y*.07)*11+random()*9)
+    const a=round(346-1.68*p+sin(p*.24)*14+random()*6)
+    const b=round(1896+1.36*p+cos(p*.13)*14+random()*8)
+    for(const [x,w] of [[a,right-a],[left,b-left]]){
+      dot(x,y,w,2,'#a4ac42')
+      for(let j=0;j<12;j++)dot(x+random()*w,y,4,3,pick(['#78883566','#d6d16463']))
+    }
+    if(p>8&&random()<.25)tuft(right,y)
+    if(p>11&&random()<.24)tuft(left,y)
+  }
+  for(const [x,y] of [[480,1344],[520,1388],[636,1436],[687,1451],[856,1451],[930,1494],[1260,1482],
+    [1404,1460],[1506,1461],[1591,1419],[1745,1369],[1800,1344],[1950,1348]])patch(x,y,'flowers',.82+random()*.45)
+  // Keep the gaps between buildings as side streets. Low blossoms come
+  // first, then staggered shrubs. Only the far forest has dense tree crowns.
+  verge([[324,1371,'berry',1.48],[501,1410,'mushrooms',1.3],[563,1446,'berry',1.33],[735,1494,'moss',1.6],
+    [781,1508,'young',1.31],[897,1516,'berry',1.39],[961,1514,'mushrooms',1.24],
+    [1269,1530,'berry',1.52],[1395,1502,'rock',1.23],[1462,1510,'young',1.53],
+    [1567,1488,'berry',1.55],[1714,1468,'young',1.24],[2067,1429,'moss',1.58]])
+  copse(-565,1568,326,1957);copse(2048,1507,2940,1945)
+  copse(479,1840,870,1980);copse(1389,1731,1977,1950)
+  for(const [x,y,k,kind] of [[-47,1413,1.55,0],[76,1501,1.93,1],[259,1517,1.44,1],[394,1581,1.5,0],
+    [484,1610,1.43,1],[691,1684,1.31,0],[856,1748,1.46,1],[1324,1717,1.66,1],[1536,1661,1.39,0],
+    [1676,1645,1.3,1],[2018,1569,1.55,0],[2190,1454,1.35,1],[2318,1436,1.68,0]])
+    oak(x,y,k,kind,true)
+  borderCanopy([[11,1298,1.45],[126,1293,1.64],[223,1339,1.32],[282,1395,1.16],[421,1444,1.33],
+    [602,1507,1.26],[911,1598,1.33],[964,1701,1.72],[990,1847,1.88],[1057,1791,1.39],
+    [1196,1761,1.64],[1325,1687,1.94],[1486,1631,1.69],[1734,1600,1.62],[1885,1594,1.63],
+    [2036,1430,1.14],[2026,1334,1.66],[2108,1326,1.2],[2222,1299,1.43],[2360,1241,1.6]])
+  // Restore the striped canopy, crates and hanging flag ahead of the
+  // storehouse, letting the crown at the left cover its far gable.
+  turf(168,961,120,31)
+  oval(188,980,117,22,'#51353277')
+  c.drawImage(quarter,0,265,325,182,-53,834,325,182)
+  patch(251,976,'berry',1.08)
+  patch(284,981,'flowers',.77)
+  cut(0,384,[[0,572],[35,566],[86,582],[114,579],[114,551],[110,551],[116,535],[127,536],[131,546],[174,539],[177,552],[165,559],[165,571],[187,568],[215,578],[231,595],[239,609],[276,605],[297,636],[202,718],[0,709]])
+  borderCanopy([[-62,887,1.37],[-39,965,1.14],[-34,1060,1.19],[-105,1113,1.53],[-76,1252,1.86],[-182,1265,1.59],[-410,1246,1.69],[-329,1294,1.6],[-513,1314,1.67],[-216,1393,1.7],[-321,1449,1.68],[-415,1373,1.81],[-65,1474,1.45],
+    [174,1544,1.45],[345,1578,1.37],[450,1615,1.3],[608,1625,1.45],[779,1725,1.69],
+    [1556,1684,1.54],[1756,1691,1.45],[1972,1521,1.34]])
+  borderCanopy([[290,1342,1.19],[1973,1348,1.01],[354,1368,.92]])
+  verge([[1712,1331,'flowers',.77],[1864,1454,'flowers',.95],[1764,1436,'mushrooms',1.01]])
+
+  // The footpath stays in its original coordinate system. Paint past it by
+  // at least half a viewport on each side, including tall portrait screens.
+  // Deep woods are deliberately darker than the town-facing crowns.
+  seed=62837
+  function thicket(left,top,right,bottom){
+    for(let y=top;y<=bottom;y+=64+round(random()*22)){
+      for(let x=left;x<=right;x+=94+round(random()*33)){
+        const u=x+round(random()*54),v=y+round(random()*42)
+        const k=1.05+random()*.84
+        if(!grove){shrub(u,v,round(64*k));continue}
+        const flip=random()>.5
+        grove.place(c,grove.crown,u,v,k,flip,.87+random()*.41)
+        if(random()<.67)grove.place(c,grove.young,u-39,v+30,k*.89,!flip)
+      }
+    }
+  }
+  // Keep the standing rooflines and chimney mouths in front of distant
+  // treetops. Feather only the narrow strip of leaves along the top seam.
+  const skyline=canvas(2520,162),edge=skyline.getContext('2d')
+  edge.drawImage(map,760,640,2520,162,0,0,2520,162)
+  edge.globalCompositeOperation='destination-in'
+  const blend=edge.createLinearGradient(0,0,0,16)
+  blend.addColorStop(0,'#0000');blend.addColorStop(1,'#000')
+  edge.fillStyle=blend;edge.fillRect(0,0,2520,162)
+  thicket(-994,-760,3320,15)
+  thicket(-987,-105,-530,2210)
+  thicket(2810,-105,3320,2210)
+  thicket(-932,1812,3309,2220)
+  // Layer over the old painting edge with staggered crowns. Leave the
+  // chimney, ridge line, both flues and the northern footpath unobstructed.
+  for(let x=-812;x<3260;x+=81+round(random()*57)){
+    const nearRoof=(x>355&&x<670)||(x>1670&&x<1930)
+    const y=nearRoof?-51:round(-21+random()*20)
+    if(grove)grove.place(c,grove.crown,x,y,1.31+random()*.39,random()>.5,.93)
+  }
+  borderCanopy([[118,15,1.46],[725,-2,1.18],[878,12,1.18],[1141,17,1.53],[1350,-23,1.37],
+    [1482,-16,1.22],[1627,-14,1.24],[1994,8,1.62],[2177,24,1.5]])
+  c.drawImage(skyline,-104,0)
+  thicket(-960,1217,-479,1506)
+  thicket(151,1670,858,2023)
+  thicket(1180,1780,2399,2046)
+  thicket(2309,1512,3300,2133)
+  borderCanopy([[-485,991,1.84],[-533,1045,1.5],[-520,1161,1.57],
+    [-242,1473,1.59],[61,1545,1.44],[505,1649,1.36],[642,1710,1.32],
+    [997,1841,1.54],[1104,1800,1.62],[1382,1729,1.61],[1478,1764,1.83],
+    [2334,1501,1.72],[2418,1362,1.39],[2533,1517,1.61]])
+  // A low hedge hides the join to the stall lawn, clear of the route.
+  patch(379,1334,'berry',1.02)
+  patch(419,1332,'flowers',.73)
+  for(const [x,y,u,v] of [[0,125,0,-511],[0,1447,0,2000],[122,0,-675,0],[2252,0,3000,0]]){
+    const g=c.createLinearGradient(x,y,u,v)
+    g.addColorStop(0,'#12243d00');g.addColorStop(.35,'#10243d49')
+    g.addColorStop(1,'#0b1a31bf')
+    c.fillStyle=g;c.fillRect(-864,-640,4040,2720)
+  }
+  c.restore()
   return map
 }

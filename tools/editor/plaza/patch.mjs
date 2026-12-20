@@ -17,30 +17,32 @@ export function extendPlaza(source){
       (_,x,y)=>'['+(Number(x)+dx)+','+(Number(y)+dy)+']')
   }
   // The market shares its eastern edge with the bank.
-  const [tradeX,tradeY]=[735,238]
+  const [tradeX,tradeY]=[755,303]
   const counter=[[900,463],[900,413],[943,397],[966,417],[985,423],
     [1055,385],[1207,431],[1272,470],[1272,569],[1204,606],
     [1153,628],[1103,628],[959,581],[918,561],[892,564],[870,556],[869,539],[919,510],[919,469]]
   patch(boundary,`const rim=[
-    // Tavern porch and north tree line.
-    ${district('[25,461]','[678,493]')},
+    // The future west road passes the steps, then bends around the board.
+    [10,506],[60,514],[118,523],[155,525],${district('[160,519]','[244,538]')},
+    [282,573],[307,590],[380,599],[413,585],${district('[426,570]','[678,493]')},
     [770,430],[840,363],[925,345],[1235,345],[1300,358],
-    // Farm gate, workshop steps and river crossing.
-    ${district('[761,367]','[891,361]',640)},
-    [1572,403],[1640,427],[1691,435],[1761,434],[1810,455],[1850,480],
-    [1914,502],[1967,498],[2018,471],[2070,428],[2094,397],[2114,417],
-    ${district('[1464,451]','[1359,554]',640)},
-    // Follow the stall's upper edge west to its lamp, then the bin and crates.
-    [1960,610],[1936,670],[1790,623],[1720,661],[1701,655],[1678,635],[1635,651],
-    [1635,701],[1654,707],[1654,748],[1604,777],[1605,794],[1627,802],[1653,799],
-    [1694,819],[1838,866],[1888,866],[1936,849],[1888,912],[1890,956],[1867,1020],[1780,1044],
-    ${district('[1032,682]','[1101,926]',640,384)},
-    // South gardens leave a central exit and separate paths to both stalls.
-    [1480,1310],[1468,1230],[1455,1160],[1380,1185],[1280,1250],[1249,1310],
-    [951,1310],[922,1265],[884,1207],[845,1195],[805,1230],[775,1310],
-    ${district('[457,926]','[162,539]',0,384)},
-    [155,890],[194,814],
-    [187,651],[138,567],[58,536],[25,523]
+    // Farm gate, workshop yard, counter, steps and river crossing.
+    ${district('[761,367]','[891,361]',560)},
+    [1470,457],[1550,519],[1658,558],[1710,571],[1780,619],[1880,637],
+    [1925,620],[2000,571],[2068,501],[2104,451],
+    ${district('[1499,471]','[1437,496]',640)},
+    // Keep the gap between the stall roof and the counter open to the bridge.
+    [2066,540],[2020,598],[1993,641],[1956,735],[1810,688],[1740,726],
+    [1721,720],[1698,700],[1655,716],[1655,766],[1674,772],[1674,813],
+    [1624,842],[1625,859],[1647,867],[1673,864],[1714,884],[1858,931],
+    [1908,931],[1910,956],[1867,1020],[1780,1044],
+    ${district('[1032,682]','[1104,900]',640,384)},
+    // Open southern apron linking the caravan, farm lane and produce stall.
+    [1810,1315],[1760,1364],[1610,1404],[1420,1426],[1270,1436],[1208,1472],
+    [1000,1472],[921,1435],[740,1417],[560,1402],[415,1353],[366,1310],
+    ${district('[322,903]','[162,539]',0,384)},
+    [281,935],[284,878],[262,820],[271,743],[249,678],[220,640],[191,621],
+    [136,601],[70,586],[10,578]
   ]
   // All islands have closed footprints. Use the same vertices
   // for footsteps, projection of taps and the visibility graph.
@@ -55,31 +57,43 @@ export function extendPlaza(source){
   function can(x,y){
     if(!Number.isFinite(x)`)
   patch('const graph=corners.map', 'for(const loop of islands)corners.push(...loop)\n  const graph=corners.map')
-  patch('const W=1672,H=941,','const W=2312,H=1325,')
-  patch("forge:[967,383,'right']", "forge:[2094,410,'back'],smith:[1982,507,'back']")
-  patch(/forge:\[\[996,266\].*\]\],/,`smith:[[1854,420],[1869,378],[1980,326],[1994,323],[1996,348],[2033,358],[2060,427],[2015,462],[1965,492],[1880,482],[1849,452]],
-  forge:[[1669,249],[1698,102],[1787,99],[1828,54],[1874,13],[1913,34],[1959,64],[2012,158],[2077,218],[2076,315],[2115,360],[2115,417],[2070,425],[2009,398],[1824,392],[1661,364]],`)
-  patch("trade:[1028,633,'back']",`trade:[${1790-tradeX},${886-tradeY},'back']`)
+  // Editor placements and network poses stay in street coordinates. Center
+  // the camera on the body, measuring from the anchor at the character's feet.
+  patch('const W=1672,H=941,','const W=2312,H=1325,west=-864,north=-640,east=3176,south=2080,')
+  patch('c.drawImage(bg,0,0,W,H)','c.drawImage(bg,west,north)')
+  patch('c.drawImage(bg,x,y,w,h,x,y,w,h)','c.drawImage(bg,x-west,y-north,w,h,x,y,w,h)')
+  patch('const k=dt===1||reduced?1:1-Math.exp(-9*dt)','const k=dt===1||reduced?1:1-Math.exp(-28*dt)')
+  patch('const targetX=clamp(player.x-view.w*.5,0,max(0,W-view.w))',
+    'const targetX=clamp(player.x-view.w*.5,west,east-view.w)')
+  patch('const targetY=clamp(player.y-view.h*.63,0,max(0,H-view.h))',
+    'const targetY=clamp(player.y-36*heroScale-view.h*.5,north,south-view.h)')
+  patch("const points={","const points={news:[356,638,'back'],")
+  patch("forge:[967,383,'right']", "forge:[2058,530,'back'],smith:[1928,654,'back']")
+  patch(/forge:\[\[996,266\].*\]\],/,`smith:[[1763,528],[1782,476],[1920,410],[1938,407],[1940,438],[1987,450],[2020,537],[1964,580],[1902,618],[1796,606],[1757,568]],
+  forge:[[1532,314],[1568,130],[1679,127],[1730,70],[1788,19],[1837,46],[1894,83],[1960,200],[2042,276],[2040,397],[2089,453],[2089,508],[2033,534],[1957,500],[1726,474],[1522,458]],`)
+  patch("trade:[1028,633,'back']",`trade:[${1810-tradeX},${960-tradeY},'back']`)
   patch(/trade:\[\[970,430\].*\]\],/,`trade:${JSON.stringify(counter)},`)
-  patch('function hit(x,y,hosts){',`const offsets={seeds:[0,384],trade:[${tradeX},${tradeY}],camp:[640,384],home:[640,0],river:[640,0]}
+  patch('function hit(x,y,hosts){',`const offsets={seeds:[0,384],trade:[${tradeX},${tradeY}],camp:[640,384],home:[560,0],river:[640,0]}
 for(const [id,[dx,dy]] of Object.entries(offsets)){
   for(const p of [...areas[id],points[id]]){p[0]+=dx;p[1]+=dy}
 }
 function hit(x,y,hosts){`)
-  patch("if(inside(areas.river,x,y))return 'river'",`if(inside(areas.smith,x,y))return 'smith'
+  patch("if(inside(areas.river,x,y))return 'river'",`if(x>=294&&x<=423&&y>=476&&y<=590)return 'news'
+  if(inside(areas.smith,x,y))return 'smith'
   if(inside(areas.forge,x,y))return 'forge'
   if(inside(areas.river,x,y))return 'river'`)
   patch('const [original,people]=await Promise.all([load(\'plaza/plaza\')',"const [board,people]=await Promise.all([load('plaza/plaza')")
-  patch("const [board,people]=await Promise.all([load('plaza/plaza'),loadCast(path=>load(path.slice(0,-4)))])",`const [board,people,woodland,smithy,merchants]=await Promise.all([
+  patch("const [board,people]=await Promise.all([load('plaza/plaza'),loadCast(path=>load(path.slice(0,-4)))])",`const [board,people,woodland,smithy,merchants,quarter]=await Promise.all([
     load('plaza/plaza'),loadCast(path=>load(path.slice(0,-4))),
     load('estate/plains.webp',true).catch(()=>null),
-    load(new URL('smithy.webp',location.href).href,true),
-    load(new URL('vendors.png',location.href).href,true)
+    load(new URL('smithy.webp?v=west1',location.href).href,true),
+    load(new URL('vendors.png',location.href).href,true),
+    load(new URL('quarter.png',location.href).href,true)
   ])`)
-  patch('  // Never mutate the shared NPC catalogue.',`  const original=plazaGround(board,woodland,smithy)
+  patch('  // Never mutate the shared NPC catalogue.',`  const original=plazaGround(board,woodland,smithy,quarter)
   const square=createSquare({scene,BS,people,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches})
   // Never mutate the shared NPC catalogue.`)
-  patch('if(request===id)bg=image','if(request===id)bg=path?plazaGround(image,woodland,smithy):original')
+  patch('if(request===id)bg=image','if(request===id)bg=path?plazaGround(image,woodland,smithy,quarter):original')
   patch('if(!p.ambient)spots[id]=p.moved',`const shift=offsets[id]||[0,0]
       p.x+=shift[0];p.y+=shift[1]
       if(!p.ambient)spots[id]=p.moved`)
@@ -95,22 +109,23 @@ function hit(x,y,hosts){`)
   patch(/\/\/ Also accept E at the workshop[^\n]*\n    let d=hypot\(player.x-1376,player.y-455\).*\n    d=min\(d,108\)/,`if(square.nearBin(player))return "discard"
     if(square.nextTo(player))return "wish"
     let d=108,id=''`)
-  patch('if(player.y<336&&player.x>810&&player.x<1045)', 'if(player.y<336&&player.x>1450&&player.x<1685)')
-  patch('if(player.y>876&&player.x>=548&&player.x<=900)', 'if(player.y>1260&&player.x>=850&&player.x<=1460)')
+  patch('if(player.y<336&&player.x>810&&player.x<1045)', 'if(player.y<336&&player.x>1370&&player.x<1605)')
+  patch('if(player.y>876&&player.x>=548&&player.x<=900)', 'if(player.y>1390&&player.x>=1000&&player.x<=1208)')
   patch('stop();player.face=spots[id][2];open(id)', "stop();if(id==='wish'||id==='discard')return square.inspect(id);player.face=spots[id][2];open(id)")
-  patch('player.x>=839&&player.x<=1029','player.x>=1479&&player.x<=1669')
-  patch('if(showHero)BS.follow(c,player,t,2*heroScale)\n    if(showHero)cast(state.hero,player.x,player.y,player.face,80*heroScale,player.walk,player.stride,true)',`square.draw(c,t,player,heroScale,view,cast,showHero,hover,state.night)`)
-  patch('c.save();c.beginPath();c.moveTo(804,199)', 'c.save();c.translate(640,0);c.beginPath();c.moveTo(804,199)')
-  patch('c.clip();restore(803,199,164,69)', 'c.clip();c.translate(-640,0);restore(1443,199,164,69)')
+  patch('player.x>=839&&player.x<=1029','player.x>=1399&&player.x<=1589')
+  patch('if(showHero)BS.follow(c,player,t,2*heroScale)\n    if(showHero)cast(state.hero,player.x,player.y,player.face,80*heroScale,player.walk,player.stride,true)',`square.draw(c,t,player,heroScale,view,cast,showHero,hover,state.night,bg.fringe)`)
+  patch('c.save();c.beginPath();c.moveTo(804,199)', 'c.save();c.translate(560,0);c.beginPath();c.moveTo(804,199)')
+  patch('c.clip();restore(803,199,164,69)', 'c.clip();c.translate(-560,0);restore(1363,199,164,69)')
   patch('if(!ui.hidden){\n      const active=pending', 'square.afterLight(c,view,t,state.night)\n    if(!ui.hidden){\n      const active=pending')
   patch("const active=pending||hover||near",`const active=pending||hover||near
-      speech({x:1970,y:424,size:42},active==='smith')`)
+      speech({x:1910,y:518,size:55},active==='smith')`)
   patch('if(showHero&&player.y>80*heroScale+52)','if(showHero&&!square.speaking()&&player.y>80*heroScale+52)')
-  patch(/    paintLocals\(c,t,cast,restore,state.hero[^\n]*/,`    forgeEmbers(c,t,reduced)
+  patch(/    paintLocals\(c,t,cast,restore,state.hero[^\n]*/,`    forgeEmbers(c,t,reduced,quarter)
     drawMerchants(c,t,reduced,local,merchants,restore)`)
   patch('const hearths = [[1068,848,100,37],[1125,316,77,26]]','const hearths = [[1068,848,100,37]]')
-  patch('[1100,380,129,58]','[1084,350,129,58]')
   patch('let warmth, spark, nightMap, tint;',`function relocate(x,y){
+    if(x===1100&&y===380)return [1630,453]
+    if(x>=740&&x<=1040&&y<400)return [x+560,y]
     // Move both hanging lights and their pools of light with the market.
     if(x>=900&&x<=1060&&y>=400&&y<=575)return [x+${tradeX},y+${tradeY}]
     return [x+(x>=740?640:0),y+(y>575?384:0)]
@@ -118,16 +133,27 @@ function hit(x,y,hosts){`)
   for(const a of [lanterns,hearths,candles,leaves,insects])for(const p of a){
     [p[0],p[1]]=relocate(p[0],p[1])
   }
-  lanterns.push([843,243,88],[1328,243,88],[1747,329,120],[1845,281,49],[2126,336,59],[2030,377,54])
-  insects.push([856,326],[1250,304],[1955,886],[871,1248],[1402,1223],[1028,252])
+  lanterns.push([810,238,88],[1280,238,88],[1630,414,144],[1752,345,58],[2104,418,62],[1982,477,56])
+  insects.push([826,326],[1240,304],[1975,951],[871,1248],[1402,1223],[1028,252],[125,566],[387,568])
   let warmth, spark, nightMap, tint;`)
-  patch('nightMap = layer(836,471); tint = layer(836,471);','nightMap = layer(1156,663); tint = layer(1156,663);')
-  patch('0,0,1672,942','0,0,2312,1326')
-  patch('0,0,1672,941','0,0,2312,1325')
-  patch('tint,0,0,1672,941','tint,0,0,2312,1325')
+  // Cover the full painting, including the four margins beyond the streets.
+  patch('nightMap = layer(836,471); tint = layer(836,471);','nightMap = layer(2020,1360); tint = layer(2020,1360);')
+  patch('c.scale(.5,.5);\n      const g=c.createLinearGradient(0,0,0,942);',
+    'c.scale(.5,.5);c.translate(864,640);\n      const g=c.createLinearGradient(0,-640,0,2080);')
+  patch('c.fillRect(0,0,1672,942)','c.fillRect(-864,-640,4040,2720)')
+  patch('nightMap,0,0,1672,941','nightMap,-864,-640,4040,2720')
+  patch('tint,0,0,1672,941','tint,-864,-640,4040,2720')
   patch('soft(m,775,649,542','soft(m,1156,680,630')
   patch('for (const [x,y,w,h] of [[207','for (let [x,y,w,h] of [[207')
   patch('m.save(); m.translate(x,y);', '[x,y]=relocate(x,y)\n      m.save(); m.translate(x,y);')
+  // Keep the tavern flue and stagger the workshop's two smoke trails.
+  patch('      if(y+r*2<0)continue;\n','')
+  patch('function smoke(c,t,night) {','function smoke(c,t,night,x0=566,y0=26,rise=43) {')
+  patch('pixel(566+48*f*f+sin(4*t+f*9)*4), y=pixel(26-f*43)',
+    'pixel(x0+48*f*f+sin(4*t+f*9)*4), y=pixel(y0-f*rise)')
+  patch('smoke(ctx,t,night);',`smoke(ctx,t,night);
+    smoke(ctx,t+.42,night,1798,36,56);
+    smoke(ctx,t+1.09,night,1828,79,84);`)
   patch('water(ctx,t,night);','ctx.save();ctx.translate(640,0);water(ctx,t,night);ctx.restore();')
   patch("if(hit?.kind==='crossing'){stop();", "if(globalThis.BS?.visiting&&!s.indoor&&!['door','stairs','landing','ranch','farm'].includes(hit?.kind)){stop();return}\n    if(hit?.kind==='crossing'){stop();")
   return source

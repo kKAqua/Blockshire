@@ -13,7 +13,7 @@ export function withDaylight(source,sunlight){
   edit("      ctx.globalCompositeOperation='multiply';","      ctx.globalAlpha=night;\n      ctx.globalCompositeOperation='multiply';")
   edit('ctx.globalAlpha=.48;','ctx.globalAlpha=.48*night;')
   edit('ctx.save();ctx.translate(640,0);water(ctx,t,night);',`ctx.globalAlpha=1;
-    paintSky(ctx,sky,0,0,2312,1325);
+    paintSky(ctx,sky,-864,-640,4040,2720);
     ctx.save();ctx.translate(640,0);water(ctx,t,night);`)
   edit('(night ? .58:.78)','(.78-.20*night)')
   edit("night?'#9a9db8':'#fceada'","'rgb('+round(252-98*night)+','+round(234-77*night)+','+round(218-34*night)+')'")
@@ -31,7 +31,7 @@ export function withDaylight(source,sunlight){
     else if(state.night){c.fillStyle='#11184880';c.fillRect(0,0,W,H)}
     square.afterLight(c,view,t,state.night)`,`    const sky=sunlight()
     if(bg===original)drawPlazaAir(c,t,sky,reduced)
-    else paintSky(c,sky,0,0,W,H,'#11184880')
+    else paintSky(c,sky,-864,-640,4040,2720,'#11184880')
     square.afterLight(c,view,t,sky.lamps)`)
 
   // Farms, including the expanded bridge and pier, and ranches.

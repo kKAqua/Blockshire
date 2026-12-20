@@ -35,8 +35,8 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
   if(viewing)document.body.classList.add('visiting')
   if(scene.kind==='market')for(const n of scene.layers||[]){
     if(n.fixed)continue
-    if(n.x>=895&&n.x<=1296&&n.y>=400&&n.y<=643){n.x+=735;n.y+=238;continue}
-    if(n.x>760)n.x+=640
+    if(n.x>=895&&n.x<=1296&&n.y>=400&&n.y<=643){n.x+=755;n.y+=303;continue}
+    if(n.x>760)n.x+=n.x<=1055&&n.y<400?560:640
     if(n.y>650)n.y+=384
   }
   const layers=(scene.layers||[]).filter(n=>scene.kind!=='market'||n.type!=='npc'),links=(scene.links||[]).filter(l=>!viewing||l.trigger==='native'&&!l.write)
@@ -46,7 +46,8 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
   async function raster(path){
     // Pixel projection benefits from CORS-clean sheets. Some static mirrors
     // omit CORS, in which case use the complete original board for display.
-    const url=image(path)
+    let url=image(path)
+    if(path==='plaza/plaza.png'&&url.startsWith(root.href))url+=(url.includes('?')?'&':'?')+'tiles=1844a77'
     const load=async(src,cors)=>{
       const img=new Image()
       if(cors)img.crossOrigin='anonymous'
@@ -126,7 +127,7 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
     for(const l of links)if(l.trigger==='after'&&!l.disabled)setTimeout(()=>fire(l),clamp(l.delay??1500,100,120000))
   }
   addEventListener('keydown',e=>{
-    if(!ready||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return
+    if(!ready||e.repeat||e.ctrlKey||e.altKey||e.metaKey||$('#plaza-notices')?.open)return
     if(viewing&&e.code==='Escape'){send({type:'end-visit'});return}
     if(e.code==='KeyE'){
       const near=links.find(l=>{
@@ -538,8 +539,10 @@ async function estate(){
 async function market(){
   const {createWalk}=use('walk.mjs')
   const state={hero:BS.loadout.hero,night:live.night,pet:-1}
-  const labels={home:'Farm',inn:'The Blue Lantern',seeds:'Produce Stall',smith:'Workshop counter',forge:'Workshop',camp:'Caravan Camp',trade:'Player Market',river:'East Bridge'}
+  const board=createNoticeBoard(visible=>send({type:'bulletin',visible}))
+  const labels={news:'Game updates',home:'Farm',inn:'The Blue Lantern',seeds:'Produce Stall',smith:'Workshop counter',forge:'Workshop',camp:'Caravan Camp',trade:'Player Market',river:'East Bridge'}
   function open(id){
+    if(id==='news'){game.stop();return board.open()}
     if(id==='home')return BS.link('home')
     if(id==='inn')return BS.link('tavern')
     if(id==='forge')return BS.link('workshop')
@@ -552,7 +555,7 @@ async function market(){
     notice('Walk up to a merchant or tap their stall.')
   }
   const game=await createWalk({scene:canvas,state,tip:id=>labels[id],open,
-    actors:[],pets:[],note:noop,ui:document.body,panel:{open:false},L:s=>s})
+    actors:[],pets:[],note:noop,ui:document.body,panel:{get open(){return board.visible}},L:s=>s})
   refresh=game.update
 }
 async function workshop(){

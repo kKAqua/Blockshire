@@ -1,7 +1,7 @@
 // A barrel from the market cooper, tucked into the turf beside the west lamp.
 // The verge and market collision polygon follow the base of the barrel.
 globalThis.makePlazaBin=function(){
-  const x=1635,y=791
+  const x=1655,y=856
   const ink='#352636',brass='#e9ae55',shine='#fff19c'
   function tile(open){
     const canvas=document.createElement('canvas')
