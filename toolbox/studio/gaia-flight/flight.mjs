@@ -175,37 +175,56 @@ const bodies=idle.map((frame,v)=>{
   }
   return data
 })
-// The grounded cel is unchanged. Let the hocks extend once after takeoff.
-// Each row is drawn behind the forepaws and the curled tail.
+// Tuck the heels towards the belly while the paws settle. The three cels
+// follow lift-off and landing only, independent of the wingbeat.
 const pawInk={k:'#1b0c1f',s:'#225a3e',g:'#2d7640',m:'#468c34',l:'#599328',
   h:'#68a926',p:'#80bc1f',a:'#e0a668',c:'#fce8b9',b:'#bb7a5d'}
 function hangingPaws(body,v,drop){
   if(!drop)return body
   const cel=body.slice()
-  // Only expose as much ankle as the current lift allows, then place the toes.
-  function rows(x,y,pattern){
-    pattern.forEach((row,j)=>{
-      for(let i=0;i<row.length;i++){
-        const code=row[i]
-        if(code!=='.')cel[(y+j)*64+x+i]=pawInk[code]||null
-      }
-    })
+  const tuck=n=>round(n*drop/3)
+  function row(x,y,pattern){
+    for(let i=0;i<pattern.length;i++)cel[y*64+x+i]=pawInk[pattern[i]]||null
   }
   if(v===0){
-    // The rear toes emerge at the outside of the two stationary front paws.
-    rows(16,52,['kgmlk','kmhlk','klpgk'].slice(0,drop))
-    rows(39,52,['.sgmk','.mlhk','.ghlk'].slice(0,drop))
-    rows(16,52+drop,['kmhlk','klpmk','khllk','kcack',' kkk '])
-    rows(39,52+drop,['.gmlk','.lhlk','.mlhk','.cack',' kkk '])
+    // Draw the hind legs behind the foreground toes, with the ankles
+    // slightly farther apart than the claws.
+    const start=52+drop
+    for(let y=50;y<=56+drop;y++){
+      const n=y-start
+      const dx=tuck(Math.max(0,Math.min(4,(y-50)*.48)))
+      const band=n<0?'kmhlgk':['kmlhgk','kghhlk','kglhmgk','kbacbk',' kkkk '][n]
+      row(16,y,'       ')
+      row(37,y,'       ')
+      row(16+dx,y,band)
+      row(44-dx-band.length,y,band.split('').reverse().join(''))
+      // Reveal the base of the tail where the right thigh used to hide it.
+      if(y>=51&&y<=55){
+        const tail=['kmg','ksm','kgm',' kg','  k'][y-51]
+        const from=Math.max(41,44-dx)
+        if(from<44)row(from,y,tail.slice(from-41))
+      }
+      if(y<=56)for(let x=20;x<=39;x++)cel[y*64+x]=body[y*64+x]
+    }
   }else if(v===1){
-    // Move the heel a pixel behind the hip and angle the claws down.
-    rows(24,52,['klhhhlmgskkk','kmhpplmgskkk','kmlhhlmgskk '].slice(0,drop))
-    rows(24,52+drop,['kmlhhlmgskk ','kglhhlmgsk  ',' kghhlmakk  ','  kmhacck   ','   kkkkk    '])
+    // A bent hock, with toes hanging just below the abdomen.
+    const lines=['klhhlmgsk','kmlhhlmgsk','kglhhlmgsk','kglhhlmgk','kmlhhlmgk','kmlhhlgk','kmhlhmak',' kghlack','  kkkk  ']
+    for(let j=0;j<6+drop;j++){
+      const y=51+j,dx=tuck([0,0,0,1,1,2,3,4,4][j])
+      row(24,y,'            ')
+      if(y<=55)row(24,y,['kllllllllgsk','kmllllllgskk','kgggssskkk  ','kgsgkk      ','kk          '][j])
+      row(24+dx,y,lines[j<drop?j:3+j-drop])
+    }
   }else{
-    // Only the bottom of the far heel clears the curled tail.
-    rows(16,54,[' klhhhlgsk..',' kmlhhlgssk.',' kmllhlgssk.'].slice(0,drop))
-    rows(16,54+drop,[' kmlhhlgssk.',' kmlhllgssk.','  kmllmgsk  ','   kkkkkk   '])
-    rows(36,58,[' kgmlgssk ',' kgmgsssk ','  kkkkkk  '].slice(3-drop))
+    // The curled tail occludes the tops of both heels.
+    const lines=['kmlhhhlgsk','kmlhhlgsk','kmlhhlmgsk','kmlhhlmgsk','kmlhllgsk','kmlhllgsk',' kmllmgsk','  kkkkkk ']
+    for(let j=0;j<5+drop;j++){
+      const y=53+j,dx=tuck([0,1,2,3,4,4,5,5][j])
+      row(16,y,'            ')
+      row(17+dx,y,lines[j<drop?j:3+j-drop])
+      if(y<=57)for(let x=[25,26,27,30,32][j];x<=32;x++)cel[y*64+x]=body[y*64+x]
+    }
+    for(let j=0;j<drop;j++)row(36-tuck(3+j),58+j,['kgmlgssk','kgmgsssk',' kkkkkk '][3-drop+j])
   }
   return cel
 }
