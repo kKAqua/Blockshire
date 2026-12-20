@@ -9,6 +9,7 @@ import {GenesisPlan} from "../../src/GenesisPlan.sol";
 import {Seed} from "../../src/GenesisAssets.sol";
 import {MintController, RecipeVault} from "../../src/MintController.sol";
 import {TriggerRegistry} from "../../src/TriggerRegistry.sol";
+import {AssetRegistry} from "../../src/AssetRegistry.sol";
 import {Traits} from "../../src/Traits.sol";
 
 interface ILegacyTriggerWriter {
