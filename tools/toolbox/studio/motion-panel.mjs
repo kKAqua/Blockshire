@@ -1,6 +1,6 @@
 import {faces,actions,drawPose,decodeMotion,timing} from '../pet-motion.mjs?v=flight1'
-import {study,cadence,flying,generatedFlight,frameAt,flightAtlas} from '../pet-flight.mjs?v=6'
-import {resolveFlight,previewFlight} from './flight-upgrade.mjs?v=1'
+import {study,cadence,flying,generatedFlight,frameAt,flightAtlas} from '../pet-flight.mjs?v=8'
+import {resolveFlight,previewFlight} from './flight-upgrade.mjs?v=2'
 const $=id=>document.getElementById(id)
 const title=t=>t[0].toUpperCase()+t.slice(1)
 const cache=new Map()

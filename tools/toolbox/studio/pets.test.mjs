@@ -166,3 +166,36 @@ test('recognize legacy motion by exact pixels, even if a browser re-encodes the 
   const art={'front-walk':'keep'}
   assert.equal(await resolveFlight(1,art),art)
 })
+
+test('Studio keeps a steady body size and distinct, crisp wing and body pixels',()=>{
+  const rest=studio.framing(0)
+  assert.equal(rest.scale,1)
+  for(let i=0;i<=100;i++){
+    const {scale,zoom}=studio.framing(i/100)
+    const ratio=scale*zoom/rest.zoom
+    assert.ok(ratio>=.96&&ratio<=1.001)
+  }
+  const cruise=studio.framing(1)
+  assert.equal(cruise.zoom,1)
+  assert.equal(studio.previewSize,studio.viewport*2)
+  for(const id of [5,7,9,13,15])for(const [v,face] of faces.entries()){
+    const expected=studio.airBody(id,v,3).filter(Boolean)
+    for(const f of [0,6,14,25]){
+      let depth=0,count=0
+      const ctx={
+        save(){depth++},restore(){depth--},
+        scale(){},translate(){},transform(){},
+        fillRect(x,y,w,h){
+          if(depth)return
+          assert.equal(this.fillStyle,expected[count++])
+          assert.equal(w*2,3)
+          assert.equal(h*2,3)
+          assert.ok(Number.isInteger(x*2)&&Number.isInteger(y*2))
+          assert.ok(x>=0&&y>=0&&x+w<=studio.viewport&&y+h<=studio.viewport)
+        }
+      }
+      studio.paintFlight(ctx,id,face,f,1,cruise)
+      assert.equal(count,expected.length)
+    }
+  }
+})
