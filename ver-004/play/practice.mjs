@@ -141,6 +141,24 @@ export function syncPracticeRepair(s,paid,assessed){
 function tool(s,i,n=1){
   check(s.tools[i]>=n,'Visit the Workshop in the Market for '+names[i].toLowerCase()+' durability.')
 }
+// Keep the original total for farming actions. A tool received from the
+// treasury can already be worn, including behind a second worn copy.
+export function practiceTools(s,i){
+  const queue=s.toolUnits?.[i]
+  if(queue)return queue.slice()
+  const life=rules.toolLife[i],total=s.tools[i]
+  return Array.from({length:Math.ceil(total/life)},(_,j)=>j?life:total%life||life)
+}
+export function setPracticeTools(s,i,queue){
+  ;(s.toolUnits??=[])[i]=queue
+  s.tools[i]=queue.reduce((sum,life)=>sum+life,0)
+}
+function spendTool(s,i,points){
+  const queue=practiceTools(s,i)
+  while(points>=queue[0])points-=queue.shift()
+  if(points)queue[0]-=points
+  setPracticeTools(s,i,queue)
+}
 function fill(s,i){
   tool(s,i)
   const key=i?'bucket':'can',size=i?rules.bucketSize:rules.canSize
@@ -158,7 +176,7 @@ function expand(s,i,isPen){
   check(i===0||!slots[i-1].locked,'Open '+place+' '+(slots.findIndex(x=>x.locked)+1)+' first.')
   tool(s,id,n)
   pay(s,(isPen?rules.penCost:rules.plotCost)[i])
-  s.tools[id]-=n
+  spendTool(s,id,n)
   slot.locked=false
   if(isPen&&s.rain)slot.level=slot.capacity
   return isPen?'Pen '+(i+1)+' opened. The hammer broke.':'Plot '+(i+1)+' opened.'
@@ -202,7 +220,7 @@ export function act(s,action,i=0,j=action==='deposit'?1:0){
       // A second hoe can contribute to one unlock when the first runs low.
       check(!s.tools[i]||i===2,'Your tool still has durability.')
       pay(s,rules.toolCost[i])
-      s.tools[i]+=rules.toolLife[i]
+      setPracticeTools(s,i,[...practiceTools(s,i),rules.toolLife[i]])
       return names[i]+' added to your bag.'
     case 'fillCan':return fill(s,0)
     case 'fillBucket':return fill(s,1)
@@ -229,7 +247,7 @@ export function act(s,action,i=0,j=action==='deposit'?1:0){
     if(action==='harvest'){
       check(p.dead||p.mature,'The wheat is still growing.')
       tool(s,4)
-      s.tools[4]--
+      spendTool(s,4,1)
       s.wheat+=p.units
       const result=p.dead?'Withered wheat cleared.':'Harvested '+p.units+' wheat.'
       Object.assign(p,field(false))
@@ -241,7 +259,9 @@ export function act(s,action,i=0,j=action==='deposit'?1:0){
     tool(s,0)
     check(s.can>0,'Fill the watering can at the farm well.')
     s.can--
-    if(!--s.tools[0])s.can=0
+    const empty=practiceTools(s,0)[0]===1
+    spendTool(s,0,1)
+    if(empty)s.can=0
     const first=!p.boosted
     if(first)p.ready=Math.max(s.tick,p.ready-rules.period/10)
     p.boosted=true
@@ -262,7 +282,7 @@ export function act(s,action,i=0,j=action==='deposit'?1:0){
     tool(s,1)
     check(s.bucket>0,'Fill the bucket at the farm well.')
     s.bucket--
-    s.tools[1]--
+    spendTool(s,1,1)
     pen.level=pen.capacity
     return 'Trough filled.'
   }

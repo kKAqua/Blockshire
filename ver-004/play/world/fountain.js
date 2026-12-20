@@ -169,12 +169,16 @@ globalThis.makeWishingPool=function(){
     lights(c,t,night){
       c.save();c.globalCompositeOperation='screen'
       const f=floor(t*9)
+      c.globalAlpha=night
       if(night){
         glow(c,1156,500,174,'#aaff72a6');glow(c,1156,654,238,'#53e4fd91')
       }
       for(const s of [-1,1])for(const [x,y] of [[86,764],[216,676]]){
-        const a=night?78:31
-        glow(c,1156+s*x,y,a+sin(x*s+f)*4,night?'#ffb748ed':'#ffe47283')
+        const radius=31+47*night+sin(x*s+f)*4
+        c.globalAlpha=1-night
+        if(night<1)glow(c,1156+s*x,y,radius,'#ffe47283')
+        c.globalAlpha=night
+        if(night)glow(c,1156+s*x,y,radius,'#ffb748ed')
       }
       c.restore()
     }

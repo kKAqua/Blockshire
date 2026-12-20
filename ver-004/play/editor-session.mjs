@@ -1,6 +1,6 @@
 import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=78aec7aa97babb57'
 import {aggregate} from './rpc-aggregate.mjs?v=78aec7aa97babb57'
-import {playerAction} from './actions.mjs?v=tv1'
+import {playerAction} from './actions.mjs?v=dawn1'
 import {BrowserProvider, Contract, getAddress, sha256} from '../ethers.min.js'
 import {verifyLive, network, check} from '../deploy-core.mjs?v=tv1'
 import {readOnboarding, startOperation, enabledPrice} from '../onboarding.mjs?v=78aec7aa97babb57'
@@ -252,7 +252,7 @@ export async function connect(wallet, assets, report, changed) {
     opening=false
     for(const e of events)wallet.on?.(e,changed)
     async function discoverWish(at){
-      const {bindWish}=await import('./plaza-wish.mjs?v=wish1')
+      const {bindWish}=await import('./plaza-wish.mjs?v=dawn1')
       await identity()
       await bindWish({a,c,provider},Contract,at)
     }

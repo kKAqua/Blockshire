@@ -1,7 +1,7 @@
 import {presentOffer} from './admission.mjs?v=78aec7aa97babb57'
 import {node,button,units} from './panels.mjs?v=78aec7aa97babb57'
 import {tokenAmount} from '../onboarding.mjs?v=78aec7aa97babb57'
-import {paymentPlan} from './session.mjs?v=003rc5'
+import {paymentPlan} from './session.mjs?v=348284d001362480'
 const label={faucet:'Collect 1,000 test tokens',activateAtGrant:'Activate account',requestDraw:'Draw a pack',requestAdminDraw:'Draw again from shared supply',claim:'Collect your card',
   deliver:'Complete delivery',equip:'Equip',buy:'Buy',plant:'Plant',fertilize:'Fertilize',water:'Water',harvest:'Harvest',
   claimToolAt:'Claim a free tool',buyToolAt:'Buy a tool',drawWater:'Draw water',fillTrough:'Fill trough',craftAtCost:'Craft supplies',
@@ -9,6 +9,11 @@ const label={faucet:'Collect 1,000 test tokens',activateAtGrant:'Activate accoun
   buyAnimalAtPrice:'Buy animal',stableAnimalAt:'Move into pen',collectAt:'Collect produce',removeAnimalAt:'Remove animal',
   feedAcceleratedAt:'Give feed',feedAnimalAt:'Feed animal',repair:'Repair the route',scout:'Explore',feed:'Offer food',expire:'End visit',claimPet:'Welcome pet'}
 export function describe({target,method,args}){
+  if(target==='WishingPool'){
+    if(method==='discard')return 'Transfer selected NFTs to the game treasury'
+    if(method==='settle')return 'Process queued wishes in order'
+    return method==='claim'?'Collect wish #'+args[0]:'Donate '+args[0]+' SEED to the Wishing Pool'
+  }
   if(method==='approve'){
     if(target==='Seed')return 'Approve exactly '+units(args[1])+' SEED'
     if(target.startsWith('Mock'))return 'Approve exactly '+tokenAmount(args[1])+' test '+target.slice(4)
@@ -65,6 +70,11 @@ export async function checkout(session,plan,refresh,valid){
   host.replaceChildren()
   node(host,'h2',prior?'Previous request':plan.title).id='question'
   node(host,'p',prior?(unknown?'The wallet did not return a receipt. Review its activity and check that no request is still pending before clearing this notice.':'Check the status of your last request. This does not submit it again.'):plan.summary)
+  if(!prior&&plan.discardItems){
+    const selection=node(host,'ul')
+    selection.style.overflowWrap='anywhere'
+    for(const line of plan.discardItems)node(selection,'li',line)
+  }
   const status=node(host,'p',null,'muted')
   status.setAttribute('role','status')
   const actions=node(host,'div',null,'actions')

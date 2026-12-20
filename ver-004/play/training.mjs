@@ -1,8 +1,9 @@
 // A small, disposable practice farm. No account, provider, signer or real inventory.
-import {createPractice,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat} from './practice.mjs?v=square2'
-import {createPlaza,sharedProfile} from './plaza.mjs?v=square1'
-import {showWish,wishRewards} from './plaza-wish.mjs?v=wish1'
-import {mountWorld} from './world/index.mjs?v=square1'
+import {createPractice,practiceTools,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat} from './practice.mjs?v=dawn1'
+import {createPlaza,sharedProfile} from './plaza.mjs?v=dawn1'
+import {showDiscard} from './discard.mjs?v=dawn1'
+import {showWish,wishRewards} from './plaza-wish.mjs?v=dawn1'
+import {mountWorld} from './world/index.mjs?v=dawn1'
 import {renderJournal,activity} from './journal.mjs?v=78aec7aa97babb57'
 import {node,button,renderPanel,heading} from './panels.mjs?v=78aec7aa97babb57'
 import {renderToolRack} from './errands.mjs?v=78aec7aa97babb57'
@@ -21,9 +22,9 @@ const unit=10n**18n
 export function practiceRack(s){
   const gear=s.tools.map((amount,i)=>{
     const max=rules.toolLife[i]
-    const held=Math.ceil(amount/max)
+    const stack=practiceTools(s,i),held=stack.length
     return {id:i+7002,held:BigInt(held),limit:BigInt(max),claimed:s.claimed,
-      wear:BigInt(max*held-amount)*(i<2?10000n:1n),price:BigInt(rules.toolCost[i])*unit,
+      wear:BigInt(held?max-stack[0]:0)*(i<2?10000n:1n),price:BigInt(rules.toolCost[i])*unit,
       uses:BigInt(i===0?s.can:i===1?s.bucket:0)}
   })
   return {active:true,tools:gear,gearRules:{can:{uses:rules.canSize},bucket:{uses:1}},
@@ -34,6 +35,8 @@ import {realms,trailBadge} from './scout.mjs?v=78aec7aa97babb57'
 
 export function startPractice({design,previewRules,startRegion,startPlaza=false,editorMode=false,editorVisible=true,sheet,close,toast,journalBadge,back,leave}){
   const s=createPractice(true)
+  const startTick=new URLSearchParams(location.search).get('lightTick')
+  if(/^[0-8]?[0-9]{1,2}$/.test(startTick))advance(s,Number(startTick))
   let example=createShopExample(),lesson=createFeederExample()
   let site='',ended=false,world,hero=0,house=0,region=0,elapsed=0,last=performance.now()
   function selection(){
@@ -57,7 +60,7 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
   ]
   const actionKey=key=>done.has(key)
   const timing=()=>s.tick%900
-  const snapshot=()=>({plots:s.plots,pens:s.pens,weather:s.rain?'rain':'fair',night:timing()>=450,hasSickle:s.tools[4]>0})
+  const snapshot=()=>({plots:s.plots,pens:s.pens,weather:s.rain?'rain':'fair',night:timing()>=450,dayBlock:timing(),lightStep:400,hasSickle:s.tools[4]>0})
   const embedded=editorMode&&window.parent!==window
   const routes=embedded?previewRules:practiceRoutes()
   const {paid,eligible}=routes
@@ -359,6 +362,9 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
       line('Day '+(Math.floor(s.tick/900)+1)+' · '+timing()+' / 900 ticks · 3 min per day. Practice pauses while a menu is open.')
       bar(timing()/9)
       timeButtons()
+      const sky=nav()
+      doIt(sky,'Skip to dawn · 04:00','skip',(825-timing()+900)%900||900)
+      doIt(sky,'Skip to dusk · 16:00','skip',(375-timing()+900)%900||900)
       line('Skipping time advances growth, thirst and hunger together. In wallet play the clock shows the seven-day forecast instead.')
       return
     }
@@ -490,6 +496,7 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
   $('user').textContent='Practice'
   $('user').title='Character, home and exit'
   const plaza=createPlaza({editorMode,sheet,back,close,toast,getDesign:()=>design,worldFocus:()=>world?.focus(),
+    discard:()=>{back(null);showDiscard({host:sheet('Trash Bin','discard'),practice:s,design,editorMode,repaint,toast,close})},
     wish:()=>{back(null);showWish({host:sheet('Wishing Pool','wish'),practice:s,design,editorMode,repaint,toast,close})},
     profile:()=>({...sharedProfile({hero,house,region,plots:s.plots,pens:s.pens,repaired:!!paid(region)}),pets:trialPets.slice()})
   })

@@ -1,4 +1,4 @@
-import {mountWorld} from './world/index.mjs?v=square1'
+import {mountWorld} from './world/index.mjs?v=dawn1'
 import {connectTrail} from './scout.mjs'
 import {createPlazaNetwork,plazaText} from './plaza-network.mjs?v=square1'
 import {showProfile,readPlazaProfile} from './plaza-profile.mjs?v=square1'
@@ -33,7 +33,7 @@ export function visitOptions(owner,guest,design){
 
 // A visit is its own view-only renderer. No inventory, signer, menu handlers,
 // payment gates or mutable game state are handed to it.
-function tour(owner,guest,design,finish){
+function tour(owner,guest,design,sky,finish){
   const cover=add(document.body,'section',null,'plaza-tour')
   const viewport=add(cover,'div',null,'pt-scene')
   const nav=add(cover,'nav')
@@ -53,10 +53,10 @@ function tour(owner,guest,design,finish){
   $('game').inert=true
   for(const [label,where] of [['Farm','farm'],['House','room'],['Ranch','ranch']])btn(nav,label,()=>world.travel(where))
   btn(nav,'Back to plaza',leave,'')
-  world=mountWorld(viewport,{...visitOptions(owner,guest,design),exitVisit:leave},action=>{
+  world=mountWorld(viewport,{...visitOptions(owner,guest,design),...sky,exitVisit:leave},action=>{
     if(action==='scene')gate.sync()
   })
-  return leave
+  return {leave,syncLight:patch=>world.update(patch)}
 }
 
 const sculptureKey='BlockShire.Ver004.Editor.sculptures'
@@ -76,8 +76,8 @@ function loadSculptures(){
   return null
 }
 
-export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus,wish,session,talents,editorMode=false}){
-  let send,network,chat,entry,status,mode,latest,leaveTour,publicPractice=false,onlineButton,active=true
+export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus,wish,discard,session,talents,editorMode=false}){
+  let send,network,chat,entry,status,mode,latest,sky,visit,publicPractice=false,onlineButton,active=true
   const peers=new Map()
   let art=editorMode&&loadSculptures()||defaults
   let loading
@@ -156,13 +156,13 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     const design=getDesign()
     showProfile({host,design,profile:person,own,back,ctx:{...session,editorMode,talents},
       visit(){
-        if(own||leaveTour||!send||!host.isConnected)return
+        if(own||visit||!send||!host.isConnected)return
         close()
         const current=session?person:peers.get(id)?.profile
         if(!current)return toast('This player has left the plaza.')
         disconnect()
-        leaveTour=tour(current,profile(),design,()=>{
-          leaveTour=null
+        visit=tour(current,profile(),design,sky,()=>{
+          visit=null
           if(active&&send){connect();worldFocus()}
         })
       }
@@ -242,7 +242,7 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     if(latest)network.update({...latest,profile:profile()})
   }
   function receive(m){
-    if(!send||leaveTour||!active)return
+    if(!send||visit||!active)return
     if(m.cmd==='pose'){
       if(!Number.isFinite(m.x)||!Number.isFinite(m.y)||m.x<0||m.y<0||m.x>2312||m.y>1325)return
       latest={x:m.x,y:m.y,dir:m.dir,moving:!!m.moving}
@@ -252,13 +252,19 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     if($('panel').open||$('review').open)return
     if(m.cmd==='chat')entry?.focus()
     if(m.cmd==='wish')wish()
+    if(m.cmd==='discard')discard()
     if(m.cmd==='inspect'&&(m.id==='self'||peers.has(m.id)))inspect(m.id)
   }
   function leave(){
-    const end=leaveTour
+    const end=visit?.leave
     disconnect()
     send=latest=null
     end?.()
   }
-  return {join(post){send=post;apply();release();connect()},leave,receive,statues,destroy(){active=false;leave()}}
+  // Follow the observer's world clock without transmitting it to peers.
+  function syncLight(value){
+    sky=value
+    visit?.syncLight(value)
+  }
+  return {syncLight,join(post){send=post;apply();release();connect()},leave,receive,statues,destroy(){active=false;leave()}}
 }

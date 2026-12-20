@@ -1,5 +1,6 @@
 // The Editor has no signer and never reads wallet funds. Practice outcomes live
 // only as long as their training farm. The wallet build reads a single block.
+import {practiceInventory,deliverPracticePrize} from './discard-practice.mjs?v=dawn1'
 const unit=10n**18n
 const month=30n*900n
 const choices=[1,5,10]
@@ -13,10 +14,7 @@ function seed(wei){
 }
 function ledger(s){
   if(!ledgers.has(s))ledgers.set(s,{
-    mature:false,calendarOffset:0n,monthly:new Map(),limits:defaults,prizes:new Map(),latest:0n,
-    // Farm IDs with the initial sale quotes in Economy.sol, example counts only.
-    stock:[{id:4000,price:8,key:'wheat'},{id:6000,price:20,key:'eggs'},
-      {id:4005,price:50,count:5},{id:6010,price:92,count:2}]
+    mature:false,calendarOffset:0n,monthly:new Map(),limits:defaults,latest:0n
   })
   return ledgers.get(s)
 }
@@ -30,25 +28,24 @@ function editorLimits(){
   return defaults
 }
 export function wishRewards(s){
-  // Wheat and eggs go straight into the existing, usable practice supplies.
-  return [...ledger(s).prizes].map(([id,count])=>({id,count}))
+  // Produce, chickens and tools with native practice actions bypass this list.
+  return [...(s.practicePrizes||[])].map(([id,count])=>({id,count}))
 }
 export function practiceQuote(s,amount){
   check(choices.includes(amount),'Choose 1, 5 or 10 SEED.')
   const reserve=BigInt(s.treasury)*unit
-  const {mature,calendarOffset,monthly,limits,stock,latest,reward}=ledger(s)
+  const {mature,calendarOffset,monthly,limits,latest,reward}=ledger(s)
   // The age switch changes eligibility only. Moving the pool calendar forward
   // never ages crops or animals, and switching back cannot restore a used wish.
   const tick=BigInt(s.tick)+calendarOffset
   const monthIndex=tick/month
   const playerUsed=monthly.get(monthIndex)||0n
   let total=0n,count=0n,value=0n
-  const entries=stock.map(row=>{
-    const item=row.key?{...row,count:s.stock[row.key]}:row
+  const entries=practiceInventory(s).map(item=>{
     const weight=unit/BigInt(item.price+amount-1)*BigInt(item.count)
     total+=weight
     count+=BigInt(item.count)
-    value+=BigInt(item.price*item.count)*unit
+    value+=BigInt(item.price)*BigInt(item.count)*unit
     return {...item,weight}
   })
   const available=count
@@ -66,17 +63,13 @@ export function practiceWish(s,amount,word=randomWord()){
   const book=ledger(s)
   let ticket=word%q.total
   const i=q.entries.findIndex(e=>(ticket-=e.weight)<0n)
-  const item=book.stock[i]
-  if(item.key)s.stock[item.key]--
-  else item.count--
+  const item=q.entries[i]
+  deliverPracticePrize(s,item)
   book.monthly.set(q.monthIndex,q.playerUsed+1n)
   book.latest++
   s.treasury+=amount
   s.seed-=amount
-  if(item.id===4000)s.wheat++
-  else if(item.id===6000)s.eggs++
-  else book.prizes.set(item.id,(book.prizes.get(item.id)||0)+1)
-  return book.reward={collection:'Farm',id:item.id,token:item.id,price:item.price}
+  return book.reward={collection:item.collection,id:item.id,token:item.id,price:item.price}
 }
 
 const same=(a,b)=>!!a&&!!b&&a.toLowerCase()===b.toLowerCase()
@@ -102,6 +95,8 @@ const wishABI=[
   'function needsSnapshot(uint256) view returns (bool)',
   'function expired(uint256) view returns (bool)',
   'function wish(uint8) returns (uint256)',
+  'function DISCARD_VERSION() view returns (uint256)',
+  'function discard((address asset,uint256 id,uint256 units)[] entries)',
   'function claim(uint256)',
   'function settle()'
 ]
@@ -368,7 +363,7 @@ export function showWish({host,design,practice,session,editorMode,repaint,send})
       const odds=add(root,'div',null,'wish-odds')
       for(const entry of q.entries){
         const cell=add(odds,'div')
-        const name=art(cell,{...entry,collection:'Farm'})
+        const name=art(cell,entry)
         add(cell,'span',name)
         add(cell,'strong',(Number(entry.weight)/Number(q.total)*100).toFixed(1)+'%')
         add(cell,'small',entry.price+' SEED · ×'+entry.count)
