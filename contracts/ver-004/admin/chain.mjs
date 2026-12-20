@@ -18,10 +18,10 @@ import {
   ll,
   readable,
   addr,
-} from './model.mjs?v=fixed1'
+} from './model.mjs?v=life1'
 import { allFields, effectIds } from '../scripts/talents.mjs?v=tv1'
 
-import { unpackPalette, readWorld, worldMethods, revisionFor } from './world.mjs?v=fixed1'
+import { unpackPalette, readWorld, worldMethods, revisionFor } from './world.mjs?v=life1'
 import { decodeSpawnRule } from './spawn.mjs?v=pet5'
 const allowed = {
   AttributeRegistry: [
@@ -39,7 +39,7 @@ const allowed = {
   MintController: ['configureChecked', 'mintStock'],
   OfficialStore: ['listChecked', 'burnProduce', 'setPriceChecked', 'setBudgetChecked'],
   NpcBoard: ['addNpc', 'editNpc', 'removeNpc', 'setBudgets', 'setQuestScale', 'setQuestTerms'],
-  RoundPolicy: ['setPaused','setSpeed','setWishLimits'],
+  RoundPolicy: ['setPaused','setSpeed','setWishLimits','setMaxLifespan'],
   Marketplace: ['setFee'],
   Genesis: ['setBaseURI', 'setImageURI', 'setPrice'],
   Treasury: ['withdraw'],
@@ -80,7 +80,7 @@ export function indexEvents(s, logs, contracts, addresses) {
   // logical source by topic before parsing, so each log is applied once.
   const eventRoles = new Map()
   for (const [role, names] of [
-    ['RoundPolicy', ['SpeedChanged', 'PauseChanged', 'WishLimitsChanged']],
+    ['RoundPolicy', ['SpeedChanged', 'PauseChanged', 'WishLimitsChanged', 'MaxLifespanChanged']],
     ['GenesisPlan', ['Prepared', 'Finalized']],
   ]) {
     if (!addresses[role] || physical.includes(role)) continue
@@ -507,6 +507,7 @@ export async function openRound(wallet, data, m, account) {
     }
     async function prepare(op) {
       check(Object.hasOwn(allowed, op.target) && allowed[op.target].includes(op.method), '不支持的管理操作')
+      if (op.method === 'setMaxLifespan') check(c.RoundPolicy.lifespanRevision,'本轮不支持极限寿命')
       if (op.method === 'forward') check(state.vaultRoles.includes(op.target), '请使用当前轮次的配方金库')
       await assertSession()
       check((await c[role(op.target)].owner()) === account, '当前钱包没有该操作权限')

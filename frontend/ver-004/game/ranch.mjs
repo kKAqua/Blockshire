@@ -1,3 +1,4 @@
+import {animalRecord,supportsAnimals,planAnimal,voucherStep,lifetime} from './livestock.mjs'
 import {individual,effective} from './pet-profile.mjs'
 import {checkRules,readBreed,duration,feedingTerms,feeInSeed,checkedWear} from './balance.mjs?v=004rc4'
 import {readFeeder,readFeedStock,planFeeder} from './feeding.mjs?v=004rc4'
@@ -77,16 +78,24 @@ async function readPen(who,slot,at,c,occupied,water,opened) {
     const [o,feeding]=await Promise.all([
       c.Wildlife.animalOutcome(who,slot,position,at),readFeeder(c,who,slot,position,at),
     ])
-    check(o.dead||Number(o.lastFed)===feeding.lastFed&&feeding.stage<4)
-    if(feeding.nextMeal)check(!o.dead&&pen.stock?.meals&&(pen.stock.eligible&(1<<position))&&
+    let individual
+    if(supportsAnimals(c)){
+      const serial=await c.RoundPolicy.serialAt(who,slot,position,at)
+      individual=await animalRecord(c,serial,at)
+      check(individual&&same(individual.owner,who)&&individual.breed===Number(breed)&&
+        individual.slot===slot&&individual.position===position)
+    }
+    const dead=individual?.dead??o.dead
+    check(dead||Number(o.lastFed)===feeding.lastFed&&feeding.stage<4)
+    if(!dead&&feeding.nextMeal)check(!o.dead&&pen.stock?.meals&&(pen.stock.eligible&(1<<position))&&
       feeding.nextMeal===feeding.lastFed+(ready?pen.care.hungryAfter:pen.care.criticalAfter))
-    return {position,occupied:true,ready:Number(ready),...feeding,hungry:o.hungry,
-      resolved:o.resolved,dead:o.dead,units:Number(o.units)}
+    return {position,occupied:true,ready:Number(ready),...feeding,hungry:o.hungry,individual,
+      resolved:dead||o.resolved,dead,units:dead?0:Number(o.units)}
   }))
   if(pen.stock){
     const due=pen.animals.filter(p=>p.nextMeal)
     check(due.length<=pen.stock.meals)
-    for(const p of pen.animals)if(pen.stock.eligible&(1<<p.position))check(p.occupied&&!p.dead)
+    for(const p of pen.animals)if(pen.stock.eligible&(1<<p.position))check(p.occupied&&(!p.dead||p.individual?.dead))
   }
   return pen
 }
@@ -306,14 +315,28 @@ export async function planPen(ctx,slot,position,kind,breed) {
       if (allowed < cost) steps.push({target:'Seed',method:'approve',args:[a.Wildlife,cost]})
       steps.push(step('buyAnimalAtPrice',breed,cost))
       const reserve=balance-cost<amount(50)?' This leaves less than the suggested 50 SEED reserve. You can still buy.':''
-      return {title:'Buy '+name,summary:'Pay '+spec.cost+' SEED to put one '+name+' in your bag. Move it into a pen when you are ready.'+reserve,steps,
+      const voucher=supportsAnimals(c)
+      return {title:'Buy '+name+(voucher?' voucher':''),summary:'Pay '+spec.cost+' SEED to put one '+name+
+        (voucher?' voucher in your bag. Redeem at the ranch to start its lifespan.':' in your bag. Move it into a pen when you are ready.')+reserve,steps,
         validate:async()=>check((await validate()).steps.length===steps.length,'The allowance changed. Check the purchase again.')}
     } else check(kind === 'stable' && held > 0n,'No matching animal in your bag.')
+    if(supportsAnimals(c)){
+      const {step:adopt,life}=await voucherStep(ctx,slot,position,breed)
+      return {title:'Adopt '+name,summary:'Redeem one voucher directly into '+location+'. Its maximum lifespan of '+
+        lifetime(life,state.speed)+' starts now. Hunger can kill it sooner.',steps:[adopt],
+        validate:async()=>check((await validate()).steps[0].args[4]===adopt.args[4],'Adoption terms changed. Review the voucher again.')}
+    }
     steps.push(step('stableAnimalAt',slot,position,breed))
     const summaryText = 'Move one '+name+' from your bag'
     return {title:'House '+name,summary:summaryText+' in '+location+'. Keep this farm equipped while animals are housed.',steps,validate}
   }
   check(Number(current) === pen.animal)
+  if(p.individual){
+    check(await c.RoundPolicy.serialAt(account,slot,position)===p.individual.id)
+    if(kind==='clear')return planAnimal(ctx,p.individual,'dispose',{fee:pen.disposalFee})
+    if(kind==='remove')return planAnimal(ctx,p.individual,'withdraw')
+    check(!p.dead,'This animal is dead.')
+  }
   const status = await w.animalOutcome(account,slot,position)
   check(Number(status.lastFed)===p.lastFed&&status.resolved===p.resolved&&status.dead===p.dead)
   const foodReturn=pen.stock?.meals?(pen.count===1?' Unused meals return to your bag.':' Unused meals stay in this pen.'):''
@@ -634,6 +657,8 @@ export function renderRanch(host,ctx) {
   const garden = state.journey.garden
   const bucket = state.tools.find(t=>t.id===7003)
   element(host,'h3','Ranch · '+garden.unlockedPens+' / 3 pens · '+(3*garden.unlockedPens)+' spots')
+  const vouchers=supportsAnimals(ctx.c)
+  if(vouchers&&ctx.open)button(host,'My animals · Pens & bag',()=>ctx.open('market',{animalTab:'mine'}),false,false)
   const occupiedLosses=r.pens.filter(p=>p.disposalFee!=null)
   const due=occupiedLosses.reduce((sum,p)=>sum+p.disposalFee*BigInt(p.animals.filter(a=>a.occupied&&a.dead).length),0n)
   if(due)note(host,'All occupied spots with dead animals · '+(due/amount(1))+' SEED total. Clear one spot at a time.')
@@ -696,7 +721,7 @@ export function renderRanch(host,ctx) {
       const label = element(body,'label','Choose a breed ')
       const select = element(label,'select')
       for (const i of animalList) {
-        const option = element(select,'option',title(rows,5000+i)+' · '+r.animals[i]+' owned · '+r.breeds[i].cost+' SEED')
+        const option = element(select,'option',title(rows,5000+i)+' · '+r.animals[i]+(vouchers?' vouchers · ':' owned · ')+r.breeds[i].cost+' SEED')
         option.value = String(i)
         option.selected = i===breed
       }
@@ -736,7 +761,15 @@ export function renderRanch(host,ctx) {
         (boosted.ticks<meal.ticks?' · '+waterSummary(boosted,pen)+' with Feed':'')+'. This covers three animals. They drink over time.')
       note(careGuide,'Hunger starts after '+seconds(hungryAfter)+' and can reduce yield. Production stops after '+seconds(stopAfter)+
         '. An animal becomes critical after '+seconds(criticalAfter)+' and dies after '+seconds(dieAfter)+' without food.')
-      note(careGuide,'Feed by hand to start production. Clear any finished cycle first. An animal in your bag needs no care. Emptying the pen returns all unused food.')
+      note(careGuide,'Feed by hand to start production. Clear any finished cycle first. '+
+        (vouchers?'Animals in your bag continue aging without food or water. ':'An animal in your bag needs no care. ')+
+        'Emptying the pen returns all unused food.')
+      if(vouchers){
+        const info=element(card,'small','Checking voucher lifespan…')
+        Promise.resolve(ctx.c.RoundPolicy.maxLifespan(5000+breed)).then(t=>{
+          info.textContent='Redeem one voucher in an empty spot. Maximum lifespan from adoption · '+lifetime(t,state.speed)
+        }).catch(()=>{info.textContent='Refresh to check adoption terms.'})
+      }
       const fee=expectedDisposalFee(spec.cost,r.disposal)
       note(careGuide,'A dead '+name+' keeps its spot until cleared. '+(fee?'Clearing costs '+fee/amount(1)+' SEED.':'No SEED fee applies.'))
       const feeder=element(details,'section',null,'feeder-panel')
@@ -782,6 +815,19 @@ export function renderRanch(host,ctx) {
         const box = element(boxes,'article',null,'tile pen-spot '+(!p.occupied?'vacant':p.dead?'lost':p.resolved?'ready':'occupied'))
         const pos = p.position
         element(box,'strong','Spot '+(pos+1)+' · '+(p.occupied ? name : 'Empty'))
+        if(p.individual){
+          const x=p.individual
+          const limit=element(box,'small')
+          const maximum=seconds(Number(x.expiresAt-x.born))
+          const remaining=()=>{
+            const left=Number(x.expiresAt)-now
+            limit.textContent='#'+x.id+' · Max life '+maximum+(p.dead?'':' · '+seconds(left)+' left')
+            return !p.dead&&left<=0
+          }
+          remaining()
+          timers.push(remaining)
+          if(ctx.open)button(box,'Animal market · #'+x.id,()=>ctx.open('market',{animalTab:'mine',animalSerial:x.id}),false,false).className='secondary'
+        }
         if(p.occupied&&!p.dead){
           const message=note(box,'')
           // A shared reserve can cover another spot first. Trust the next
@@ -814,7 +860,9 @@ export function renderRanch(host,ctx) {
         if (!p.occupied) {
           const have = r.animals[breed] > 0n
           const reason = have ? '' : state.trade ? 'Shop paused' : state.balance < amount(spec.cost) ? 'Low SEED' : ''
-          button(box,reason || (have?'Move from bag':'Buy for bag · '+spec.cost+' SEED'),go(pos,have?'stable':'buy',breed),!!reason)
+          const choice=vouchers?(have?'Redeem voucher':'Buy voucher · '+spec.cost+' SEED'):(have?'Move from bag':'Buy for bag · '+spec.cost+' SEED')
+          button(box,reason||choice,go(pos,have?'stable':'buy',breed),!!reason)
+          if(vouchers&&ctx.open)button(box,'Choose animal from bag',()=>ctx.open('market',{animalTab:'mine'}),false,false).className='secondary'
         } else if (p.dead) {
           const fee=pen.disposalFee,price=(fee/amount(1))+' SEED'
           const short=state.balance<fee

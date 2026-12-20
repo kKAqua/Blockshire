@@ -1,9 +1,9 @@
 // A small, disposable practice farm. No account, provider, signer or real inventory.
-import {createPractice,practiceTools,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat} from './practice.mjs?v=square2'
-import {createPlaza,sharedProfile} from './plaza.mjs?v=arch1'
+import {createPractice,practiceTools,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat,listChicken,animalFee,chickenQuote,tradeChicken} from './practice.mjs?v=animal1'
+import {createPlaza,sharedProfile} from './plaza.mjs?v=quay4'
 import {showDiscard} from './discard.mjs'
 import {showWish,wishRewards} from './plaza-wish.mjs'
-import {mountWorld} from './world/index.mjs?v=arch1'
+import {mountWorld} from './world/index.mjs?v=quay4'
 import {renderJournal,activity} from './journal.mjs?v=harvest2'
 import {node,button,renderPanel,heading} from './panels.mjs?v=harvest2'
 import {renderToolRack} from './errands.mjs?v=harvest2'
@@ -15,7 +15,7 @@ const time=ticks=>{
   if(seconds>=3600)return Math.floor(seconds/3600)+'h '+Math.floor(seconds%3600/60)+'m'
   return Math.floor(seconds/60)+'m '+String(seconds%60).padStart(2,'0')+'s'
 }
-const names={journal:'Farm journal',profile:'Practice farm',restock:'Shop restocking',feeder:'Automatic feeding',forecast:'Time & rain',tasks:'First harvest',market:'Player market',camp:'Camp'}
+const names={journal:'Farm journal',profile:'Practice farm',restock:'Shop restocking',feeder:'Automatic feeding',forecast:'Time & rain',tasks:'First harvest',market:'Player market',animalOrder:'List a chicken',animalReview:'Review animal trade',camp:'Camp'}
 const npc=['','The Blue Lantern','Workshop','Produce stall']
 const tools=['Watering can','Bucket','Hoe','Hammer','Sickle']
 const unit=10n**18n
@@ -55,7 +55,7 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
     ['harvest','Harvest wheat','Keep the soil wet and use the sickle when ripe.',7006,'farm'],
     ['unlockPlot','Expand the farm','Use your hoe and 550 SEED on plot 2.',7004,'farm'],
     ['unlockPen','Build a pen','Spend 350 SEED and one hammer at the ranch.',7005,'ranch'],
-    ['feed','Feed a chicken','Move a chicken from the bag, fill the trough and feed it wheat.',5000,'ranch'],
+    ['feed','Feed a chicken','Use a chicken voucher at the ranch, fill the trough and feed one wheat.',5000,'ranch'],
     ['collect','Collect an egg','Return after two game days.',6000,'ranch']
   ]
   const actionKey=key=>done.has(key)
@@ -181,6 +181,14 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
       const rail=node(host,'div',null,'study-bar'+(water?' water':''))
       node(rail,'div').style.width=Math.max(0,Math.min(100,portion))+'%'
     }
+    const order=(fn,view='market')=>{
+      if(!host.isConnected||ended)return
+      try{
+        const result=fn()
+        repaint()
+        open(view,{},result)
+      }catch(error){open(section,detail,error.message)}
+    }
     const run=(action,i=0,j)=>{
       if(!host.isConnected||ended)return
       try{
@@ -279,16 +287,120 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
         'Production stops in '+until(rules.stop),'Critical in '+until(rules.critical),'Feed now to prevent starvation'][a.stage]
       const schedule='Next meal in '+time(plan.next[j]-farm.tick)
       const warning=plan.next[j]?schedule:next
-      const info=a.dead?'Clear this spot to use it again.':warning+' · Death in '+time(plan.lastFed[j]+rules.death-farm.tick)
-      const box=entry(a.units?6000:5000,'Spot '+(j+1)+' · '+stage+production,info)
-      if(a.dead){doIt(box,'Clear · 2 SEED','clear',i,j,farm.seed<2);return}
-      if(a.resolved)doIt(box,a.units?'Collect egg':'Clear cycle','collect',i,j)
+      const info=a.dead?'No further care. Clear the spot or sell for disposal.':warning+' · Starvation in '+time(plan.lastFed[j]+rules.death-farm.tick)+' · Lifetime left '+time(a.expiresAt-farm.tick)
+      const box=entry(a.units?6000:5000,'Spot '+(j+1)+' · Chicken #'+a.serial+' · '+stage+production,info)
+      const actions=nav()
+      if(section!=='feeder'){
+        if(a.sale)see(actions,'Listed · '+a.sale.price+' SEED','market')
+        else see(actions,'List for sale','animalOrder',{serial:a.serial})
+      }
+      if(a.dead){if(!a.sale)doIt(actions,'Clear · '+rules.clearFee+' SEED','clear',i,j,farm.seed<rules.clearFee);return}
+      if(a.resolved)doIt(actions,a.units?'Collect egg':'Clear cycle','collect',i,j)
       else if(!a.ready){
         const blocked=pen.level<rules.minimum?'Fill trough first':!farm.wheat?'Need wheat':''
-        doIt(box,blocked||'Feed','feed',i,j,!!blocked)
-        if(section!=='feeder')doIt(box,'Return','remove',i,j)
+        doIt(actions,blocked||'Feed','feed',i,j,!!blocked)
+        if(section!=='feeder'&&!a.sale)doIt(actions,'Move out','remove',i,j)
       }
       if(pen.feeder&&!canEat(a))node(box,'small',a.ready?'Clear this cycle to resume automatic feeding.':'Feed by hand to resume automatic feeding.')
+    }
+    function chickenCard(a,where){
+      const status=['Healthy','Hungry','Production paused','Critical','Deceased'][a.stage]
+      const deadline=a.dead?'Requires immediate disposal on purchase':
+        'Lifetime left '+time(a.expiresAt-s.tick)+' · Starvation in '+time(a.lastFed+rules.death-s.tick)
+      const offer=a.sale?' · '+a.sale.price+' SEED · Expires in '+time(a.sale.expiry*rules.ticksPerBlock-s.tick):''
+      entry(5000,'Chicken #'+a.serial+' · '+status,where+offer+' · '+deadline)
+    }
+    if(['market','animalOrder','animalReview'].includes(section)){
+      const own=s.loose.map(a=>({a,where:'In bag'}))
+      for(const [i,p] of s.pens.entries())for(const a of p.animals)
+        if(a.occupied)own.push({a,where:'In pen '+(i+1),inside:true})
+      const neighbor=s.neighbor?.loose.filter(a=>a.sale).map(a=>({a,where:'Neighbor’s bag',neighbor:true}))||[]
+      line('Local animal market · '+s.seed+' SEED · No wallet or online trades.','study-note')
+      if(section==='animalOrder'){
+        back(()=>open('market'))
+        const item=own.find(x=>x.a.serial===detail.serial)
+        if(!item||item.a.sale)return open('market')
+        const {a,inside,where}=item
+        chickenCard(a,where)
+        line(a.dead?'The buyer pays '+rules.clearFee+' extra SEED for immediate disposal.':
+          inside?'Keep caring for a listed chicken in its pen. Collect any egg before a sale.':'No feeding or water in your bag. Age and hunger keep advancing.')
+        const inputs=nav()
+        const priceLabel=node(inputs,'label','Asking price · SEED ')
+        const price=node(priceLabel,'input')
+        price.type='number'
+        price.min='2'
+        price.max='160000'
+        price.step='1'
+        price.value=String(rules.chickenCost)
+        const until=node(node(inputs,'label','Duration '),'select')
+        for(const [n,label] of [[1800,'1 hour'],[43200,'1 day'],[302400,'7 days']]){
+          node(until,'option',label).value=String(n)
+        }
+        until.value='302400'
+        const quote=node(host,'p','','study-info')
+        const amount=()=>/^[1-9][0-9]*$/.test(price.value)?Number(price.value):NaN
+        const submit=outside=>order(()=>listChicken(s,a.serial,amount(),Number(until.value),outside))
+        const actions=nav()
+        const keep=button(actions,inside?'List in pen':'List from bag',()=>submit(false))
+        const exit=inside&&!a.dead&&!a.ready?button(actions,'Move out & list',()=>submit(true),'secondary'):null
+        if(exit)line('Moving out frees the spot now. The chicken cannot eat or drink until you cancel or the listing ends and it returns to a pen.')
+        if(inside&&!a.dead&&a.ready)line('Collect the current cycle before moving out.')
+        price.oninput=()=>{
+          let valid=false
+          try{
+            const value=amount(),fee=animalFee(value)
+            quote.textContent='You receive '+(value-fee)+' SEED. Treasury fee '+fee+' SEED (2%, rounded up).'
+            valid=true
+          }catch(e){quote.textContent=e.message}
+          keep.disabled=!valid
+          if(exit)exit.disabled=!valid
+        }
+        price.oninput()
+        return
+      }
+      if(section==='animalReview'){
+        back(()=>open('market'))
+        const {serial}=detail
+        let q
+        try{q=chickenQuote(s,serial,detail.neighbor)}
+        catch(e){return open('market',{},e.message)}
+        const item=(q.neighbor?neighbor:own).find(x=>x.a.serial===serial)
+        chickenCard(item.a,item.where)
+        line('Buyer pays '+q.total+' SEED · Seller receives '+(q.price-q.fee)+' · Market fee '+q.fee+
+          (q.cleanup?' · Disposal fee '+q.cleanup:''),'study-note')
+        if(q.cleanup)line('This chicken is dead. Purchase destroys it immediately. No animal or voucher will be delivered.','warn')
+        else line('The chicken moves to the buyer’s bag with its age and hunger unchanged.')
+        if(!q.neighbor)line('Your practice neighbor is the buyer. This removes the chicken from your farm.')
+        const label=q.neighbor?(q.cleanup?'Buy & dispose':'Buy chicken'):(q.cleanup?'Confirm sale & disposal':'Confirm practice sale')
+        const confirm=button(nav(),label+' · '+q.total+' SEED',()=>order(()=>tradeChicken(s,q,!!q.cleanup)))
+        confirm.disabled=(q.neighbor?s:s.neighbor).seed<q.total
+        if(confirm.disabled)line('The buyer has insufficient SEED.')
+        see(nav(),'Back to listings','market')
+        return
+      }
+      if(!s.neighbor){
+        line('Invite a practice neighbor to buy or sell. They receive one 1,000 SEED grant from the same reserve and adopt one chicken for 45 SEED.')
+        doIt(nav(),'Invite practice neighbor','invite')
+      }else line('Practice neighbor · '+s.neighbor.seed+' SEED · Their first listing starts outside a pen.')
+      if(!neighbor.length&&s.neighbor)line('No other listings right now.')
+      for(const item of [...neighbor,...own]){
+        const {a,where}=item
+        chickenCard(a,where)
+        const actions=nav()
+        if(a.sale){
+          if(!item.neighbor)doIt(actions,'Cancel listing','cancelAnimal',a.serial)
+          if(!a.dead&&a.ready)line('Collect the egg or clear the cycle before the buyer can take this chicken.')
+          else if(s.neighbor)see(actions,item.neighbor?'Review purchase':'Review practice sale','animalReview',{serial:a.serial,neighbor:!!item.neighbor})
+        }else see(actions,'List for sale','animalOrder',{serial:a.serial})
+      }
+      if(!own.length)line('Use an adoption voucher in a ranch pen to start your first listing.')
+      if(site==='ranch')see(nav(),'Back to pens','journal')
+      else go(nav(),'Go to ranch','ranch')
+      line('Outside a pen, age and hunger continue without food or water. A dead chicken may still be sold for immediate disposal.')
+      timeButtons()
+      const skip=nav()
+      for(const [name,n] of [['30m',rules.hunger],['72h',rules.death]])doIt(skip,'+ '+name,'skip',n)
+      return
     }
     if(section==='feeder'){
       back(()=>open('profile'))
@@ -323,6 +435,7 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
       const examples=nav()
       see(examples,'Try automatic feeding','feeder')
       see(examples,'Try shop restocking','restock')
+      see(examples,'Animal market','market')
       const avatars=node(host,'div',null,'seed-tray')
       for(const r of design.rows.filter(r=>r.collection==='GenesisCharacters')){
         const b=button(avatars,'',()=>{if(Number(r.id)===hero)return close();hero=Number(r.id);site='';world.update(equipment());close()})
@@ -371,7 +484,17 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
       const shop=section==='npc'
       if(shop&&!s.claimed)doIt(host,'Claim all five tools · Free','claim')
       if(!shop){
-        entry(4000,s.seed+' SEED · Practice supplies',s.wheat+' wheat · '+s.eggs+(s.eggs===1?' egg':' eggs')+' · '+s.chickens+(s.chickens===1?' chicken':' chickens')+' in bag')
+        entry(4000,s.seed+' SEED · Practice supplies',s.wheat+' wheat · '+s.eggs+(s.eggs===1?' egg':' eggs')+' · '+s.chickens+' chicken voucher'+(s.chickens===1?'':'s'))
+        for(const a of s.loose){
+          chickenCard(a,'In bag')
+          const buttons=nav()
+          if(a.sale)see(buttons,'View listing','market')
+          else{
+            see(buttons,'List for sale','animalOrder',{serial:a.serial})
+            if(a.dead)doIt(buttons,'Dispose · '+rules.clearFee+' SEED','disposeAnimal',a.serial,0,s.seed<rules.clearFee)
+            else go(buttons,'Go to ranch','ranch')
+          }
+        }
         for(const {id,count} of wishRewards(s)){
           const item=design.rows.find(r=>r.collection==='Farm'&&Number(r.id)===id)
           entry(id,(item?.name||'Farm #'+id)+' × '+count,'Wishing Pool')
@@ -427,7 +550,7 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
         }
       }else if(field){
         if(!p.used){
-          entry(3000,'Wheat · 5 SEED','Emerald Plains · 2 days · 1 water per visit · 4 wheat in clear weather')
+          entry(3000,'Wheat · 5 SEED','2 days to grow · 4 wheat in clear weather · Maximum lifespan '+time(s.lifespans[3000]))
           doIt(host,'Buy & plant · 5 SEED','plant',i,0,s.seed<5)
         }else if(p.dead||p.mature){
           entry(7006,p.dead?'Withered wheat':p.units+' wheat ready','Sickle · '+s.tools[4]+' durability left. This uses one point.')
@@ -459,17 +582,27 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
         if(!s.rain&&s.bucket&&p.level<p.capacity)doIt(host,'Fill trough','trough',i)
         const buy=nav()
         if(p.count<3){
-          doIt(buy,'Buy chicken · 45 SEED','buyChicken',i,0,s.seed<45)
-          if(s.chickens)doIt(buy,'Move from bag · '+s.chickens,'move',i)
+          doIt(buy,'Buy voucher · '+rules.chickenCost+' SEED','buyChicken',i,0,s.seed<rules.chickenCost)
+          if(s.chickens)doIt(buy,'Use voucher · '+s.chickens+' owned','move',i)
+          for(const a of s.loose)if(!a.dead&&!a.sale)doIt(buy,'Move in #'+a.serial,'restable',i,a.serial)
+          line('Use one voucher here to raise a chicken. Its '+time(s.lifespans[5000])+' lifespan starts at adoption. Returning animals keep their age and hunger.')
         }
         line(p.count+' / 3 spots · '+s.wheat+' wheat in bag · Feed costs 1 wheat. A full cycle needs at least '+(100*rules.minimum/p.capacity).toFixed(2)+'% water.')
         feeder(s,p,i)
+        see(nav(),'Animal market','market')
         timeButtons()
+      }
+      if(field&&p.used&&!p.dead){
+        line('Lifetime left · '+time(p.expiresAt-s.tick)+' · Harvest before the crop dies, even in rain.','study-note')
+        if(p.mature){
+          timeButtons()
+          doIt(nav(),'Skip to crop expiry','skip',p.expiresAt-s.tick)
+        }
       }
       see(nav(),'Back to journal','journal')
       return
     }
-    line(section==='camp'?'Visit the Collection to see all pets. Taming is available in wallet play.':'Player listings require wallet play. Sell wheat at the produce stall and eggs at the Tavern in practice.')
+    line(section==='camp'?'Visit the Collection to see all pets. Taming is available in wallet play.':'Sell wheat at the produce stall and eggs at the Tavern in practice.')
     if(section==='camp'){
       see(nav(),'View pets','album',{collection:'Wildlife'})
       {

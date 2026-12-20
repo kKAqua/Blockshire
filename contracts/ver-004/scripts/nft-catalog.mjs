@@ -4,7 +4,7 @@ import {scoutTraits,cropName} from '../../../frontend/ver-004/game/scout-rules.m
 import { assetPath } from '../../../scripts/asset-paths-v3.mjs'
 import {withTalents,flatten,specialNames,tagNames,conditions as talentConditions} from './talents.mjs'
 import assert from 'node:assert/strict'
-import { automaticFeeding, worldDefaults } from '../admin/world.mjs'
+import { automaticFeeding, worldDefaults, lifespanTrait } from '../admin/world.mjs'
 import { disposalQuote, releaseTag } from './deploy-core.mjs'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -45,7 +45,13 @@ const stages = ['hunger','production stop','critical','starvation']
 // Keep the original art and the earlier metadata immutable. RC4's offline
 // snapshot reads the same defaults as the sandbox. The catalog integration
 // compares these attributes with independently queried contract values below.
-export function livestockSnapshot(doc,id,plan) {
+export function lifespanSnapshot(doc,id,plan) {
+  const value=worldDefaults(plan).world['maxLifespan-'+id]?.[0]
+  assert.ok(Number.isSafeInteger(value),'Unknown seed or adoption voucher '+id)
+  return {...doc,attributes:[...doc.attributes.filter(a=>a.trait_type!==lifespanTrait),{trait_type:lifespanTrait,value}]}
+}
+
+export function livestockSnapshot(doc,id,plan,includeLifespan=true) {
   const {world}=worldDefaults(plan)
   const rule=world['animalCare-'+(id-5000)]
   assert.equal(rule?.length,5)
@@ -71,7 +77,8 @@ export function livestockSnapshot(doc,id,plan) {
   }
   assert.equal(climatesSeen.size,3)
   assert.ok(attributes.some(a=>a.trait_type==='Care basis'))
-  return {...doc,attributes}
+  const snapshot={...doc,attributes}
+  return includeLifespan?lifespanSnapshot(snapshot,id,plan):snapshot
 }
 
 export async function catalog(c,addresses,artDir,out) {
@@ -92,7 +99,7 @@ export async function catalog(c,addresses,artDir,out) {
         assert.notEqual(value,undefined,trait_type)
         attributes.push({trait_type,value:typeof value==='bigint' ? Number(value) : value})
       }
-      let category,variant,gen,climate,effect,bonus,bonuses
+      let category,variant,gen,climate,effect,bonus,bonuses,lifespan
       const resources = []
       const tier = (id-1)%5+1
       if (pet) {
@@ -126,6 +133,9 @@ export async function catalog(c,addresses,artDir,out) {
           assert.equal(value(name) ?? 0,Number(t[field]))
           if(t[field]) resources.push([name,t[field]])
         }
+        if(c.RoundPolicy.maxLifespan && (category==='Seed'||category==='Livestock'))
+          lifespan=Number(await c.RoundPolicy.maxLifespan(id))
+        assert.equal(value(lifespanTrait),lifespan)
         if (id>=7002 && id<=7006) assert.equal(value('Durability'),Number(await c.TalentLogic.durability(id)))
         assert.equal(value('Generation'),t.generationLabel)
         assert.equal(value('Generation ID'),Number(gen))
@@ -251,6 +261,7 @@ export async function catalog(c,addresses,artDir,out) {
           add('Dead animals','Occupy a slot until paid removal')
           add('Disposal fee (SEED)',fee / 10n**18n)
         }
+        if(lifespan!=null) add(lifespanTrait,lifespan)
       }
       const file = pet ? gen+'/'+id : standard==='ERC-721' ? String(id) : padded(id)
       records.push({collection,id,category,standard,attributes,bonuses,path:'metadata/'+collection+'/'+file+'.json'})
@@ -269,6 +280,8 @@ export async function catalog(c,addresses,artDir,out) {
   const files = new Map()
   const basePlan=json('config/genesis.dashboard.json')
   const animals=new Map(records.filter(r=>r.category==='Livestock').map(r=>[r.path,r.id]))
+  const seeds=new Map(records.filter(r=>r.category==='Seed').map(r=>[r.path,r.id]))
+  assert.equal(seeds.size,16)
   assert.equal(animals.size,11)
   const index = {round:out?'Ver. 004':'Ver. 003',release:out?releaseTag:'ver-003-rc5',generation:1,artRevision,toolArtRevision,entries:[]}
   for (const {collection,id,category,standard,attributes,bonuses,path} of records) {
@@ -310,7 +323,8 @@ export async function catalog(c,addresses,artDir,out) {
       writeFileSync(join(out,rel),data,{flag:'wx'})
     } else {
       const original=json(local('ver-003/nft',rel))
-      const expected=animals.has(rel)?livestockSnapshot(original,animals.get(rel),basePlan):original
+      const expected=animals.has(rel)?livestockSnapshot(original,animals.get(rel),basePlan,Boolean(c.RoundPolicy.maxLifespan))
+        :seeds.has(rel)&&c.RoundPolicy.maxLifespan?lifespanSnapshot(original,seeds.get(rel),basePlan):original
       assert.deepEqual(expected,JSON.parse(data),rel)
     }
   }

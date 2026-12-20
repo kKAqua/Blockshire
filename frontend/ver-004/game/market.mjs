@@ -1,3 +1,4 @@
+import {animalPage,planAnimal,supportsAnimals,availableSpots,lifetime} from './livestock.mjs'
 import {materials,readRecipes} from './balance.mjs?v=003rc5'
 // Player orders use actual token IDs. A pet's species or a character's design
 // selects its artwork only, never the token transferred by a transaction.
@@ -54,7 +55,7 @@ function item(ctx,key,id,traits) {
   const design = traits?.typeId ?? id
   const row = (unique(key) && !traits) || (traits && traits.generation !== 1n) ? null :
     ctx.rows.find(r => r.collection === key && String(r.id) === String(design))
-  const name = row?.name || key
+  const name = (row?.name || key)+(key==='Farm'&&id>=5000n&&id<=5010n&&supportsAnimals(ctx.c)?' voucher':'')
   return {key,id,image:row?.image,name:unique(key) || !row ? name+' #'+id : name}
 }
 async function held({account,c},key,id) {
@@ -355,7 +356,7 @@ async function picker(parent,ui,npc) {
   const {ctx} = ui, {state,rows} = ctx
   const options = rows.filter(r => collections.includes(r.collection) && !unique(r.collection) &&
     (!npc || has(npc.categories,categories.indexOf(r.category))))
-    .map(r=>[r.collection,BigInt(r.id),r.category+' · '+r.name])
+    .map(r=>[r.collection,BigInt(r.id),r.category+' · '+r.name+(r.category==='Livestock'&&supportsAnimals(ctx.c)?' voucher':'')])
   for (const [key,category] of [['GenesisCharacters',0],['Wildlife',3]]) {
     if (npc && !has(npc.categories,category)) continue
     const ids = category ? (state.ranch?.pets || []).map(p=>p.id) : state.journey?.draws?.[0]?.held || []
@@ -475,6 +476,89 @@ async function workshop(parent,ui,npc) {
   }
 }
 
+async function livestock(parent,ui,tab,end,focus){
+  const {ctx}=ui, mine=tab==='mine'
+  const {animals,frame,count,first,last}=await animalPage(ctx,mine,end,focus)
+  const bps=mine?await ctx.c.Marketplace.FEE_BPS(frame.at):0n
+  const nav=row(parent)
+  if(focus!=null)button(nav,'All my animals',()=>ui.view('mine'))
+  else if(count){
+    note(nav,'Animals #'+first+'–'+last+' of '+count)
+    button(nav,'Newer',()=>ui.view(tab,last+8n),last===count)
+    button(nav,'Older',()=>ui.view(tab,first-1n),first===1n)
+  }
+  note(parent,'Age and hunger carry over when sold. An animal in a bag cannot eat or drink. A dead animal is destroyed at purchase.')
+  if(!animals.length)return note(parent,count?'No matching animals on this page.':'Adopt at the ranch to start raising animals.')
+  const grid=el(parent,'div',null,'grid')
+  const clocks=[]
+  for(const x of animals){
+    const card=tile(grid),own=eq(x.owner,ctx.account)
+    const {listing:o}=x, asset=item(ctx,'Farm',BigInt(5000+x.breed))
+    product(card,{...asset,name:asset.name.replace(/ voucher$/,'')+' #'+x.id})
+    note(card,(own?'Yours':x.owner.slice(0,6)+'…'+x.owner.slice(-4))+' · '+
+      (x.inBag?'Bag':'Pen '+(x.slot+1)+' · spot '+(x.position+1)))
+    const stage=['Healthy','Hungry','Production paused','Critical','Dead'][x.stage]
+    el(card,'strong',stage+(x.dead?' · Disposal '+price(x.fee):''),x.stage>=3?'warn':'')
+    const age=note(card,'')
+    const busy=!x.dead&&!!x.ready
+    if(busy)note(card,'Can be listed now. Collect the current cycle before sale or withdrawal.')
+    else if(!x.dead)note(card,'Hunger can shorten this lifespan.')
+    const controls=row(card)
+    const act=(kind,params)=>()=>ui.submit(()=>planAnimal(ctx,x,kind,params))
+    if(o.open){
+      el(card,'strong','Price · '+price(o.price))
+      note(card,'Until block '+o.expiry+' · '+Number(o.bps)/100+'% fee')
+      if(own)button(controls,'Cancel listing',act('cancel'))
+      else if(!busy){
+        const total=o.price+x.fee
+        if(x.dead)el(card,'p','Includes no usable animal. Disposal adds '+price(x.fee)+'.','warn')
+        button(card,(x.dead?'Buy & destroy · ':'Buy · ')+price(total),act('buy'),total>ctx.state.balance)
+      }
+    }else if(own){
+      const line=row(card)
+      const ask=field(line,'SEED','')
+      const duration=select(line,'Duration',[[1800,'~1 hour'],[43200,'~1 day'],[302400,'~7 days']])
+      const estimate=note(card,'')
+      const send=button(card,'List animal',()=>ui.submit(()=>planAnimal(ctx,x,'list',
+        {price:parsePrice(ask.value),bps,duration:BigInt(duration.value)})),true)
+      ask.oninput=()=>{
+        try{
+          const value=parsePrice(ask.value)
+          check(value<=160000n*coin,'Price exceeds the SEED supply.')
+          estimate.textContent=proceedsText(1n,value,bps)
+          send.disabled=false
+        }catch(error){estimate.textContent=error.message;send.disabled=true}
+      }
+    }
+    if(own){
+      if(x.dead)button(controls,'Dispose · '+price(x.fee),act('dispose'),ctx.state.balance<x.fee)
+      else if(!x.inBag){
+        button(controls,'Visit pen',()=>ctx.open('pen',{pen:x.slot}))
+        if(!busy)button(controls,'Move to bag',act('withdraw'))
+      }else{
+        const places=availableSpots(ctx,x)
+        if(places.length){
+          const pick=select(controls,'Return to',places.map(([s,p],i)=>[i,'Pen '+(s+1)+' · spot '+(p+1)]))
+          button(controls,'Move into pen',()=>{
+            const [slot,position]=places[Number(pick.value)]
+            return act('restable',{slot,position})()
+          })
+        }else note(card,'Open a suitable spot in your ranch first.')
+      }
+    }
+    clocks.push(({tick,blockTag})=>{
+      const expired=o.open&&BigInt(blockTag)>=o.expiry
+      const remaining=x.expiresAt>tick?x.expiresAt-tick:0n
+      age.textContent='Max lifespan · '+lifetime(x.expiresAt-x.born,frame.speed)+
+        (x.dead?'':' · '+lifetime(remaining,frame.speed)+' left')+' · Last fed at tick '+x.lastFed
+      if(expired||!x.dead&&!remaining)age.textContent+=' · Refresh to check status.'
+    })
+  }
+  const update=frame=>clocks.forEach(fn=>fn(frame))
+  update({tick:frame.tick,blockTag:frame.height})
+  ctx.onClock?.(update)
+}
+
 export async function renderMarket(host,ctx) {
   const {state,section,detail} = ctx
   host.replaceChildren()
@@ -516,8 +600,16 @@ export async function renderMarket(host,ctx) {
     const plan = await build()
     if (host.contains(status) && host.isConnected!==false) await ctx.send(plan)
   })
-  ui.view = (name,end)=>ui.run(async()=>{
+  const live=!npc&&supportsAnimals(ctx.c)
+  ui.view = (name,end,focus)=>ui.run(async()=>{
+    ctx.onClock?.(null)
+    if(live&&detail){
+      detail.animalTab=['animals','mine'].includes(name)?name:null
+      detail.animalEnd=end
+      detail.animalSerial=focus
+    }
     content.replaceChildren()
+    if(live&&['animals','mine'].includes(name))return livestock(content,ui,name,end,focus)
     if (name==='orders') return orders(content,ui,end)
     if (name==='craft') return workshop(content,ui,npc)
     return picker(tile(content),ui,npc)
@@ -525,7 +617,12 @@ export async function renderMarket(host,ctx) {
   if (!npc) {
     button(nav,'Listings',()=>ui.view('orders'))
     button(nav,'Sell',()=>ui.view('sell'))
+    if(live){
+      button(nav,'Animal listings',()=>ui.view('animals'))
+      button(nav,'My animals',()=>ui.view('mine'))
+    }
   }
   button(nav,'Refresh',()=>ui.run(()=>ctx.refresh()))
-  await ui.view(npc?section:'orders')
+  if(live&&['animals','mine'].includes(detail?.animalTab))await ui.view(detail.animalTab,detail.animalEnd,detail.animalSerial)
+  else await ui.view(npc?section:'orders')
 }

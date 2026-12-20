@@ -1,4 +1,5 @@
 import {formatEther} from '../ethers.min.js'
+import {supportsAnimals} from './livestock.mjs'
 import {renderMarket} from './market.mjs?v=003rc5'
 import {renderRanch} from './ranch.mjs?v=003rc5'
 import {renderAtlas} from './atlas.mjs?v=studio3'
@@ -38,7 +39,7 @@ function tile(host,asset,label){
   if(label)node(t,'span',label,'muted')
   return t
 }
-function bag(host,{state:s,rows,open,perform,performMany}){
+function bag(host,{state:s,rows,open,perform,performMany,c}){
   node(host,'h3',units(s.balance)+' SEED')
   if(!s.active)return
   if(s.playing)renderToolRack(host,{state:s,rows})
@@ -61,6 +62,7 @@ function bag(host,{state:s,rows,open,perform,performMany}){
   }
   if(!gear.childElementCount)node(host,'p','Your character, house and farm will appear here after they arrive.')
   if(choices.length>1)button(host,'Equip together',()=>performMany(choices))
+  if(supportsAnimals(c))button(host,'My animals · Pens & bag',()=>open('market',{animalTab:'mine'}))
   if(!s.playing)return
   if(s.items[0]>0n)button(host,'Use fertilizer · '+s.items[0]+' in bag',()=>open('fertilizer'),'secondary')
   const supplies=node(host,'div',null,'album')
@@ -68,7 +70,7 @@ function bag(host,{state:s,rows,open,perform,performMany}){
     amounts.forEach((value,i)=>{
       if(value<=0n)return
       const id=i<amounts.length/2||!second?first+i:second+i-amounts.length/2
-      tile(supplies,find(rows,key,id),'× '+value)
+      tile(supplies,find(rows,key,id),(key==='Farm'&&id>=5000&&id<=5010&&supportsAnimals(c)?'Adoption voucher · ':'')+'× '+value)
     })
   }
   stock('Farm',s.journey.garden.stock,3000,4000)
@@ -95,11 +97,11 @@ function help(host,{open,state:s,rows=[],practice=false}){
     ]],
     ['Ranch',[
       [7005,'Open a pen','You start without pens. Spend SEED and hammer durability at each gate. You can open three pens, each with three spots for one breed.'],
-      [5000,'Move animals in','Buy livestock at a pen, then choose Move from bag. The first animal locks in care rules until the pen is empty.'],
+      [5000,'Move animals in','Buy an adoption voucher at the ranch and redeem it in an empty spot. Its lifespan starts on adoption. Return an idle animal to your bag or list it directly in its pen.'],
       [7003,'Fill the trough','Fill a bucket at your farm well and bring it to the pen. The minimum water level for feeding covers a full pen, even with just one animal.'],
-      [7001,'Feed on time','Hunger reduces yield before production stops. Check the deadlines in your pen. Feed by hand before starvation or return idle animals to your bag. Rain fills water only.'],
+      [7001,'Feed on time','Hunger reduces yield before production stops. Check the deadlines in your pen. Feed by hand before starvation or return idle animals to your bag. Rain fills water only. Animals cannot eat or drink in the bag. Care never extends their maximum lifespan.'],
       [4000,'Automatic feeder','Unlock with SEED and stock one feeder for all three spots. The animal due first eats first. If there is too little food for a tie, priority rotates. Collect by hand and feed with water to start a new cycle.'],
-      [6000,'Collect and care','Collect produce as it becomes ready. A dead animal occupies its spot until you pay a disposal fee. Check the fee for each breed and keep SEED in reserve.']
+      [6000,'Collect and care','Collect produce as it becomes ready. A dead animal occupies its spot until disposal or sale. Buyers pay for immediate disposal. Check the fee for each breed and keep SEED in reserve.']
     ]],
     ['Town & sky',[
       ['map','Travel and check your gear','Select a landmark on Map to travel. Press B for your bag. Select a tool to see its condition and water level. Open Collection to inspect any card.'],

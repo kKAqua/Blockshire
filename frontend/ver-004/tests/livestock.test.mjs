@@ -1,0 +1,165 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {validPlan,playerAction,verifyTargets} from '../game/actions.mjs'
+import {animalPage,planAnimal,voucherStep,availableSpots} from '../game/livestock.mjs'
+import {renderMarket} from '../game/market.mjs'
+import {planField} from '../game/field.mjs'
+import {planPen} from '../game/ranch.mjs'
+const addr=n=>'0x'+String(n).repeat(40),unit=10n**18n
+const a={Seed:addr(1),Farm:addr(2),Marketplace:addr(3),RoundPolicy:addr(3),Wildlife:addr(4)}
+const account=addr('a'),seller=addr('b')
+function fixture(changes={}){
+  const state={account,playing:true,active:true,speed:10,balance:100n*unit,journey:{garden:{climate:'plains',unlockedPens:1}},
+    ranch:{breeds:[{plains:1}],pens:[{slot:0,count:0,animals:[{position:1,occupied:false}]}]}}
+  const m={owner:seller,tick:500n,height:110,count:1n,position:2n,slot:0n,lastFed:410n,born:100n,expiresAt:3500n,stage:0n,
+    nonce:15n,price:10n*unit,expiry:800n,bps:200n,ready:0n,allowance:0n,fee:2n*unit,life:3400n,read:[],...changes}
+  const c={
+    RoundPolicy:{
+      speed:()=>10n,maxLifespan:()=>m.life,paused:()=>false,liveCount:()=>m.count,serialAt:()=>0n,
+      animalView:(id,at)=>{
+        assert.equal(at.blockTag,m.height)
+        m.read.push(id)
+        return [m.removed===id?addr(0):m.owner,0n,m.slot,m.position,m.born,m.lastFed,m.expiresAt,m.stage,m.ready,m.nonce]
+      },
+      animalSale:()=>[m.price,m.expiry,m.bps,m.nonce]
+    },
+    Genesis:{checkOpen:()=>{}},Homestead:{gameTick:()=>m.tick},
+    Wildlife:{disposalFee:()=>m.fee},Marketplace:{FEE_BPS:()=>m.bps},
+    Seed:{allowance:()=>m.allowance,balanceOf:()=>state.balance},
+  }
+  return {account,a,c,state,m,provider:{getBlockNumber:()=>m.height},rows:[{collection:'Farm',id:'5000',name:'Chicken'}]}
+}
+const first=async ctx=>(await animalPage(ctx,ctx.m.owner===account)).animals[0]
+test('one voucher goes straight to the selected spot with locked life and no operator approval',async()=>{
+  const ctx=fixture()
+  const {step}=await voucherStep(ctx,1,2,0)
+  assert.ok(validPlan(a,[step],account))
+  assert.equal(step.args[3],1n)
+  assert.equal(step.args[4],'0x'+[1n,2n,ctx.m.life].map(x=>x.toString(16).padStart(64,'0')).join(''))
+  for(const [k,v] of [[0,seller],[1,addr(9)],[2,4000],[2,5011],[3,2n],[4,'0x'+'0'.repeat(192)]]){
+    const args=[...step.args];args[k]=v
+    assert.ok(!playerAction(a,{...step,args},account))
+  }
+  const ids=[]
+  await verifyTargets(a,{addresses:a,codeHashes:{Farm:a.Farm,RoundPolicy:a.RoundPolicy}},[step],{
+    getBlockNumber:()=>10,getCode:key=>{ids.push(key);return key}},v=>v)
+  assert.deepEqual(ids,[a.Farm,a.RoundPolicy])
+  ctx.m.life=0n
+  await assert.rejects(voucherStep(ctx,1,2,0))
+})
+test('the ranch redeems a held voucher and rejects a changed adoption lifespan',async()=>{
+  const ctx=fixture()
+  const spec={period:30,thirst:1,food:0,amount:1,factor:10,units:1}
+  Object.assign(ctx.state.ranch.pens[0],{animal:0,rules:spec,animals:[{position:0,occupied:false,ready:0}]})
+  ctx.c.Wildlife.animalAt=()=>[0n,false,0n]
+  ctx.c.Wildlife.pens=()=>[0n,true]
+  ctx.c.Workshop={penRules:()=>[30n,1n,0n,1n,10n,1n]}
+  ctx.c.Farm={balanceOf:()=>1n}
+  const tx=await planPen(ctx,0,0,'stable',0)
+  assert.deepEqual(tx.steps.map(x=>x.method),['safeTransferFrom'])
+  await tx.validate()
+  ctx.m.life++
+  await assert.rejects(tx.validate,/terms changed/)
+})
+test('paged scans stay bounded and keep stable cursors across destroyed serials',async()=>{
+  const ctx=fixture({count:20n,removed:16n})
+  const page=await animalPage(ctx,false)
+  assert.equal(page.animals.length,7)
+  assert.deepEqual(ctx.m.read,[20n,19n,18n,17n,16n,15n,14n,13n])
+  assert.equal((await animalPage(ctx,false,page.first-1n)).first,5n)
+  assert.equal((await animalPage(ctx,true)).animals.length,0)
+  ctx.m.count=0n
+  assert.deepEqual((await animalPage(ctx,false)).animals,[])
+})
+test('live purchases protect the listed animal, exact payment, status and remaining life',async()=>{
+  const ctx=fixture(),x=await first(ctx)
+  const plan=await planAnimal(ctx,x,'buy')
+  assert.deepEqual(plan.steps,[
+    {target:'Seed',method:'approve',args:[a.RoundPolicy,10n*unit]},
+    {target:'RoundPolicy',method:'buyAnimal',args:[1n,15n,0,10n*unit,2850n]}
+  ])
+  assert.ok(validPlan(a,plan.steps,account))
+  await plan.validate()
+  for(const [key,newValue] of Object.entries({stage:1n,owner:account,price:9n*unit,nonce:16n,tick:700n,slot:3n,ready:2000n})){
+    const old=ctx.m[key];ctx.m[key]=newValue
+    await assert.rejects(plan.validate)
+    ctx.m[key]=old
+  }
+  ctx.m.stage=4n
+  await assert.rejects(plan.validate)
+  const changed=structuredClone(plan.steps)
+  changed[1].args[2]=4
+  assert.ok(!validPlan(a,changed,account))
+})
+test('buying a dead animal adds the exact disposal quote and destroys it immediately',async()=>{
+  const ctx=fixture({stage:4n,ready:175n})
+  const plan=await planAnimal(ctx,await first(ctx),'buy')
+  assert.match(plan.summary,/destroyed immediately/)
+  assert.equal(plan.steps[0].args[1],12n*unit)
+  assert.deepEqual(plan.steps[1].args,[1n,15n,4,12n*unit,0n])
+  assert.ok(validPlan(a,plan.steps,account))
+  ctx.m.fee=3n*unit
+  await assert.rejects(plan.validate)
+  ctx.state.balance=10n*unit
+  await assert.rejects(planAnimal(ctx,await first(ctx),'buy'),/13 SEED/)
+  ctx.m.owner=account
+  const own=await first(ctx)
+  const clear=await planAnimal(ctx,own,'dispose')
+  assert.ok(validPlan(a,clear.steps,account))
+  assert.equal(clear.steps.at(-1).method,'disposeAnimal')
+  await assert.rejects(planAnimal(ctx,own,'withdraw'))
+})
+test('owners can list in a pen while producing but cannot withdraw or sell until collection',async()=>{
+  const ctx=fixture({ready:900n})
+  await assert.rejects(planAnimal(ctx,await first(ctx),'buy'),/collect/)
+  ctx.m.owner=account
+  let x=await first(ctx)
+  assert.ok(validPlan(a,(await planAnimal(ctx,x,'cancel')).steps,account))
+  ctx.m.price=0n
+  x=await first(ctx)
+  const create=()=>planAnimal(ctx,x,'list',{price:25n*unit,bps:200n,duration:1800n})
+  const plan=await create()
+  assert.deepEqual(plan.steps[0].args,[1n,25n*unit,1910n,200n])
+  assert.ok(validPlan(a,plan.steps,account))
+  await assert.rejects(planAnimal(ctx,x,'withdraw'))
+  ctx.m.ready=0n
+  x=await first(ctx)
+  const leave=await planAnimal(ctx,x,'withdraw')
+  assert.ok(validPlan(a,leave.steps,account))
+  await assert.rejects(planAnimal(ctx,x,'dispose'))
+  ctx.m.slot=3n
+  x=await first(ctx)
+  assert.ok(validPlan(a,(await create()).steps,account))
+  assert.deepEqual(availableSpots(ctx,x),[[0,1]])
+  assert.ok(validPlan(a,(await planAnimal(ctx,x,'restable',{slot:0,position:1})).steps,account))
+  await assert.rejects(planAnimal(ctx,x,'restable',{slot:0,position:0}))
+})
+test('animal listings show dead settlement before any wallet prompt',async t=>{
+  const before=globalThis.document,ctx=fixture({stage:4n}),sent=[]
+  const make=tag=>({tag,style:{},children:[],append(child){this.children.push(child)},setAttribute(){},replaceChildren(){this.children=[]},
+    all(){return [this,...this.children.flatMap(c=>c.all())]},contains(node){return this.all().includes(node)},querySelectorAll(){return []}})
+  globalThis.document={createElement:make};t.after(()=>{globalThis.document=before})
+  const host=make('main')
+  await renderMarket(host,{...ctx,section:'market',detail:{animalTab:'animals'},send:x=>sent.push(x)})
+  assert.ok(host.all().some(el=>el.textContent?.includes('Disposal adds 2 SEED')))
+  assert.equal(sent.length,0)
+  await host.all().find(el=>el.textContent==='Buy & destroy · 12 SEED').onclick()
+  assert.equal(sent.at(-1).steps.at(-1).method,'buyAnimal')
+})
+test('plant review includes maximum life and rejects reductions below base growth',async()=>{
+  const ctx=fixture()
+  Object.assign(ctx,{section:'plot',detail:{site:'farm',plot:0}})
+  const spec={baseBlocks:1000,plains:10,coast:9,highlands:9,units:4,seedCost:5,buyback:4,water:1,
+    intervalBps:2500,damageBps:5000,deathBps:7500,tags:1}
+  Object.assign(ctx.state.journey.garden,{plots:[{}],unlockedPlots:1,stock:[1n]})
+  ctx.state.rules={crops:[spec]}
+  ctx.c.Homestead.inspect=()=>[{clock:{duration:0n}},false]
+  ctx.c.FarmBalance={cropRule:()=>[spec,1n],cropCare:()=>[2500n,5000n,7500n,1n]}
+  ctx.c.Farm={balanceOf:()=>1n}
+  const plan=await planField(ctx,'plant',{plot:0,crop:0})
+  assert.match(plan.summary,/Maximum lifespan/)
+  ctx.m.life=3000n
+  await assert.rejects(plan.validate)
+  ctx.m.life=1000n
+  await assert.rejects(planField(ctx,'plant',{plot:0,crop:0}),/expire before harvest/)
+})

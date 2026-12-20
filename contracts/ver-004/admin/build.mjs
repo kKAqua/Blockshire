@@ -91,9 +91,9 @@ const data = {
   abi: Object.fromEntries(Object.entries(artifacts).map(([n, a]) => [n, a.abi])),
 }
 // Snapshot the candidate defaults without rewriting historical NFT files.
-// Connected views and exports use live Habitat values at one verified block.
+// Connected views and exports use live Habitat and RoundPolicy values at one verified block.
 const preset = initial(data)
-for (const row of preset.rows.filter(r=>r.c===3)) {
+for (const row of preset.rows.filter(r=>r.c===3||r.c===4)) {
   const path='ver-003/nft/'+row.path
   const source = art==='repo' ? join('../..',assetPath(path)) : join(art,path)
   const {doc}=await metadata(preset,row,json(source))

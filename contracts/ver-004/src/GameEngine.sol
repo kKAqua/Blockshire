@@ -11,6 +11,7 @@ import {AttributeRegistry} from "./AttributeRegistry.sol";
 import {Traits, IGameEngine} from "./Traits.sol";
 import {Homestead, IInventoryFactory, ITalentLogicFactory} from "./Homestead.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
+import {IRoundAccess} from "./IRoundAccess.sol";
 
 /// @notice Extension interface for separate gameplay features. No callback into core settlement.
 interface IPetBoost {
@@ -117,6 +118,10 @@ contract GameEngine is IGameEngine {
         return string.concat('{"trait_type":"', key, '","value":"', value, '"}');
     }
 
+    function _number(string memory key, uint256 value) private pure returns (string memory) {
+        return string.concat(',{"trait_type":"', key, '","value":', value.toString(), "}");
+    }
+
     /// @dev Render the inline JSON from the verified traits supplied by the linked metadata reader.
     function renderURI(Traits.Data calldata t, uint256 id, string calldata art)
         external
@@ -127,9 +132,7 @@ contract GameEngine is IGameEngine {
             displayAttributes(t.category, t.waterCapacity, t.waterPerBlock, t.wellCostBps, t.usesPerFill);
         string memory attrs = string.concat(
             _attribute("Generation", t.generationLabel),
-            ',{"trait_type":"Generation ID","value":',
-            uint256(t.generation).toString(),
-            "}",
+            _number("Generation ID", t.generation),
             ",",
             _attribute("Design ID", t.typeId.toString()),
             ",",
@@ -137,6 +140,12 @@ contract GameEngine is IGameEngine {
             ",",
             _attribute("Variant", t.variant.toString())
         );
+        if (t.category == Traits.Category.Seed || t.category == Traits.Category.Livestock) {
+            // The registry's immutable game is the linked Homestead's admission.
+            // This is the current design limit, never a planted bed's deadline.
+            uint32 life = IRoundAccess(address(attributes.game())).maxLifespan(id);
+            attrs = string.concat(attrs, _number("Maximum Lifespan (ticks)", life));
+        }
         if (t.category == Traits.Category.Character) {
             attrs = string.concat(attrs, ",", _attribute("Race", _home().raceName(uint8(t.variant))));
         }
@@ -180,38 +189,15 @@ contract GameEngine is IGameEngine {
             "Sickle"
         ];
         name = names[uint8(category)];
-        resources = _resourceAttributes(cap, rate, cost, uses);
+        if (cap != 0) {
+            resources = string.concat(_number("Water capacity", cap), _number("Water per block", rate));
+        } else if (cost != 0) {
+            resources = string.concat(_number("Well cost (bps)", cost), _number("Uses per fill", uses));
+        }
         if (category >= Traits.Category.WateringCan) {
             uint256 id = 7002 + uint256(uint8(category)) - uint8(Traits.Category.WateringCan);
-            uint256 durability = _home().talentLogic().durability(id);
-            resources = string.concat(resources, ',{"trait_type":"Durability","value":', Strings.toString(durability), "}");
+            resources = string.concat(resources, _number("Durability", _home().talentLogic().durability(id)));
         }
-    }
-
-    function _resourceAttributes(uint32 cap, uint16 rate, uint16 cost, uint8 uses)
-        private
-        pure
-        returns (string memory)
-    {
-        if (cap != 0) {
-            return string.concat(
-                ',{"trait_type":"Water capacity","value":',
-                Strings.toString(cap),
-                '},{"trait_type":"Water per block","value":',
-                Strings.toString(rate),
-                "}"
-            );
-        }
-        if (cost != 0) {
-            return string.concat(
-                ',{"trait_type":"Well cost (bps)","value":',
-                Strings.toString(cost),
-                '},{"trait_type":"Uses per fill","value":',
-                Strings.toString(uses),
-                "}"
-            );
-        }
-        return "";
     }
 
     function _home() private view returns (Homestead) {

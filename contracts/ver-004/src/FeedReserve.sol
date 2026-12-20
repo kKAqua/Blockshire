@@ -55,6 +55,8 @@ abstract contract FeedReserve is ReentrancyGuard {
         uint64 revision;
         uint256 checkpoint;
         uint256[3] last;
+        // High 128 bits: exclusive lifetime end. Low 128: manual meal tick.
+        // Keep the expiry independent of automatic meals and production resets.
         uint256[3] manual;
     }
 
@@ -94,7 +96,6 @@ abstract contract FeedReserve is ReentrancyGuard {
     }
 
     function _stage(FeedCare storage c, uint256 gap) private view returns (uint8) {
-        if (gap >= c.dieAfter) return 4;
         if (gap >= c.criticalAfter) return 3;
         if (gap >= c.stopAfter) return 2;
         return gap >= c.hungryAfter ? 1 : 0;
@@ -119,7 +120,9 @@ abstract contract FeedReserve is ReentrancyGuard {
         uint8 stage = _stage(c, tick - lastFed);
         hungry = stage != 0;
         drinkEnd = lastFed + c.dieAfter;
-        if (ready != 0 && tick >= ready) {
+        uint256 end = r.manual[position] >> 128;
+        if (end < drinkEnd) drinkEnd = end;
+        if (ready != 0 && tick >= ready && ready < drinkEnd) {
             (weather, units, dead) = _feedHome().wildlife().workshop().livestockResult(
                 player, slot, position, breed, manual, ready, hungry
             );
@@ -127,7 +130,7 @@ abstract contract FeedReserve is ReentrancyGuard {
             resolved = true;
             if (stage >= 2) units = 0;
         }
-        if (stage == 4) return (lastFed, true, true, 0, 0, true, drinkEnd);
+        if (tick >= drinkEnd) return (lastFed, true, true, 0, 0, true, drinkEnd);
     }
 
     /// @notice Eligible is a three-bit mask, not the number of occupants.
@@ -227,9 +230,14 @@ abstract contract FeedReserve is ReentrancyGuard {
             _settle(player, slot, r, false);
         }
         if (action != 3) {
-            uint256 anchor = action == 0 || action == 4 ? r.checkpoint : 0;
-            r.last[pos] = anchor;
-            r.manual[pos] = anchor;
+            // Re-entry restores the actual meal tick. A legacy zero entry starts
+            // now without a natural lifetime. Only a new meal resets hunger.
+            if (action == 0) fed = (r.manual[pos] >> 128 << 128) | r.checkpoint;
+            else if (action != 4) fed = 0;
+            else if (fed == 0) fed = (type(uint256).max << 128) | r.checkpoint;
+            if (uint128(fed) > r.checkpoint) revert InvalidFeeder();
+            r.last[pos] = uint128(fed);
+            r.manual[pos] = fed;
         }
     }
 }
@@ -240,6 +248,7 @@ abstract contract FeedPlanner {
     struct Schedule {
         uint256[3] due;
         uint256[3] period;
+        uint256[3] end;
         uint256 hungry;
         uint256 paused;
         uint256 critical;
@@ -259,15 +268,16 @@ abstract contract FeedPlanner {
         for (uint8 i; i < 3; ++i) {
             (uint8 breed, bool present, uint256 ready) = ranch.animalAt(player, slot, i);
             if (!present) continue;
+            s.end[i] = r.manual[i] >> 128;
             // Maturity always precedes hunger. Dead animals never compete for food.
-            if (ready != 0 && ready <= tick) {
-                (,,bool dead) = ranch.workshop().livestockResult(player, slot, i, breed, r.manual[i], ready, false);
+            if (ready != 0 && ready <= tick && ready < s.end[i]) {
+                (,,bool dead) = ranch.workshop().livestockResult(player, slot, i, breed, uint128(r.manual[i]), ready, false);
                 if (dead) { p.stage[i] = 4; continue; }
             }
             uint256 gap = ready == 0 ? s.critical : s.hungry;
             s.period[i] = gap;
             uint256 due = r.last[i] + gap;
-            if (due > r.checkpoint) s.due[i] = due;
+            if (due > r.checkpoint && due < s.end[i]) s.due[i] = due;
         }
         while (p.meals != 0) {
             uint256 due = _first(s.due);
@@ -276,6 +286,8 @@ abstract contract FeedPlanner {
         }
         for (uint8 i; i < 3; ++i) {
             if (s.period[i] == 0) continue;
+            // Resolve the eligible meals *before* declaring a late inspection dead.
+            if (tick >= s.end[i]) { p.stage[i] = 4; continue; }
             uint256 age = tick - p.last[i];
             p.stage[i] = age >= s.death ? 4 : age >= s.critical ? 3 : age >= s.paused ? 2 : age >= s.hungry ? 1 : 0;
             if (age < s.period[i]) p.eligible |= uint8(1 << i);
@@ -303,7 +315,8 @@ abstract contract FeedPlanner {
             --p.meals;
             last = i;
             p.last[i] = due;
-            s.due[i] = due + s.period[i];
+            uint256 next = due + s.period[i];
+            s.due[i] = next < s.end[i] ? next : 0;
         }
     }
 
@@ -319,10 +332,10 @@ abstract contract FeedPlanner {
                 uint8 other = (p.cursor + k) % 3;
                 uint256 first = s.due[other];
                 if (first == 0 || first > d) continue;
-                uint256 delta = d - first;
-                uint256 period = s.period[other];
-                before += delta / period;
-                if (delta % period != 0 || k < j) ++before;
+                // Include ties ahead of i, excluding all meals at or after death.
+                uint256 last = k < j ? d : d - 1;
+                if (last >= s.end[other]) last = s.end[other] - 1;
+                if (first <= last) before += 1 + (last - first) / s.period[other];
             }
             if (before < p.meals) p.next[i] = d;
         }

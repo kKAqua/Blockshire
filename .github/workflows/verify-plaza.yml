@@ -26,7 +26,7 @@ jobs:
       - run: npm run build
       - name: Inspect creation and runtime sizes
         run: |
-          node -e "for(const k of ['Seed','LaunchMarket','Marketplace','TriggerRegistry','RecipeVault','WishingPool','Genesis','OfficialStore','MintController','Wildlife','RoundRandomness','LaunchFactory','AttributeRegistry','BalanceFactory','GameEngine','SeedFactory']) {const fs=require('node:fs');const f=fs.readdirSync('out').find(dir=>fs.existsSync('out/'+dir+'/'+k+'.json'));const a=require('./out/'+f+'/'+k+'.json');console.log(k,'runtime',(a.deployedBytecode.object.length-2)/2,'creation',(a.bytecode.object.length-2)/2)}"
+          node -e "for(const k of ['Homestead','RoundPolicy','AnimalNFT','FarmBalance','Seed','LaunchMarket','Marketplace','TriggerRegistry','RecipeVault','WishingPool','Genesis','OfficialStore','MintController','Wildlife','RoundRandomness','LaunchFactory','AttributeRegistry','BalanceFactory','GameEngine','SeedFactory']) {const fs=require('node:fs');const f=fs.readdirSync('out').find(dir=>fs.existsSync('out/'+dir+'/'+k+'.json'));const a=require('./out/'+f+'/'+k+'.json');console.log(k,'runtime',(a.deployedBytecode.object.length-2)/2,'creation',(a.bytecode.object.length-2)/2)}"
       - name: Check rehearsal build and interface digests
         run: |
           node --input-type=module <<'JS'

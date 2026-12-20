@@ -110,4 +110,9 @@
 - **[固定发行](contracts/ver-004/SECURITY.zh-CN.md)**　Ver. 004 新轮次一次发行 160,000 SEED。激活、任务和官方回购从储备支付，已接任务优先预留。游戏内用整枚 SEED 结算，市场每次成交向上取整收取手续费。
 - **[签名前检查](contracts/ver-004/ROUNDS.md)**　玩家端和管理台核验账户、网络、交易对象与实际授权额。许愿池和垃圾箱写入需核对本轮独立部署的许愿池。旧轮次沿用原构建。
 
+### 2026-12-21 · 东岸鱼铺与石拱桥
+
+- **[鱼铺](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=fishery&lightTick=200&v=quay4)**　蓝瓦鱼铺改成独立木构店面，增设阁楼圆窗、鱼形吊牌和冰鲜柜台。铺前石板接到门阶，入夜后窗户和壁灯亮起。暂未开放室内或交易。
+- **[石拱桥](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=bridge&lightTick=200&v=quay4)**　两岸桥头等高，缓拱居中，重绘石栏、拱券与桥墩。点击寻路和方向键沿同一条拱线过桥，岸边保留通往工坊与营地的岔路。
+
 [农牧与商店规则](docs/ver-004/README.md) · [宠物与秘境](docs/ver-004/BALANCE.zh-CN.md) · [广场试玩](frontend/ver-004/README.md) · [许愿池合约](contracts/ver-004/README.md) · [工具箱](tools/README.md)

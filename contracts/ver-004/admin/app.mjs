@@ -1,14 +1,14 @@
 import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=fixed1'
-import { searchable, search, renderRows } from './directory.mjs?v=wish1'
-import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus } from './workspace.mjs?v=tv1'
+import { searchable, search, renderRows } from './directory.mjs?v=life1'
+import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus } from './workspace.mjs?v=life1'
 import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=pet5'
-import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText } from './world.mjs?v=fixed1'
+import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText } from './world.mjs?v=life1'
 import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=fixed1'
-import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=tv1'
+import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=life1'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from 'ethers'
 import { imageChange, imageIds } from './image-uri.mjs'
 import { icon } from './icons.mjs'
-import { openRound } from './chain.mjs?v=fixed1'
+import { openRound } from './chain.mjs?v=life1'
 import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from '../scripts/talents.mjs?v=tv1'
 import { genesisInput, releaseTag } from '../scripts/deploy-core.mjs?v=fixed1'
 import {
@@ -55,7 +55,7 @@ import {
   burnPlan,
   metadata,
   pathOf,
-} from './model.mjs?v=fixed1'
+} from './model.mjs?v=life1'
 
 const $ = (q) => document.querySelector(q),
   $$ = (q) => Array.from(document.querySelectorAll(q))
@@ -799,6 +799,7 @@ function assetLog(r) {
     if (x.contract==='Habitat' && ['PetRuleChanged','SpawnRuleChanged'].includes(x.event))
       return r.c===3 && Number(d.species)===Number(r.variant)
     if (r.g!==1) return false
+    if (x.event==='MaxLifespanChanged') return [4,6].includes(r.c) && String(d.tokenId)===String(r.id)
     if (x.event==='QuestTermsChanged') return Number(d.item)===0 ? r.c===11 : r.c>=4 && String(d.item)===r.id
     if (x.contract==='FarmBalance' && d.id != null) {
       const family = ['CropRuleChanged','CropCareSet'].includes(x.event) ? [4,5] : ['BreedRuleChanged','AnimalCareSet'].includes(x.event) ? [6,7] : []
@@ -1074,11 +1075,11 @@ async function review(next, restore) {
   if (pending) return
   pending = true
   try {
-    // The public practice catalog predates the quota setter. Validate the same
+    // Public practice catalogs can predate new RoundPolicy setters. Validate the same
     // widths in sandbox previews, without adding a method to a wallet's ABI.
     const abi = new Interface(data.abi[next.target])
-    const preview = !live && next.target === 'RoundPolicy' && next.method === 'setWishLimits' &&
-      !abi.hasFunction(next.method) ? new Interface(['function setWishLimits(uint32,uint32,uint64)']) : abi
+    const preview = !live && next.target === 'RoundPolicy' && ['setWishLimits','setMaxLifespan'].includes(next.method) &&
+      !abi.hasFunction(next.method) ? new Interface(['function setWishLimits(uint32,uint32,uint64)','function setMaxLifespan(uint256,uint32,uint64)']) : abi
     preview.encodeFunctionData(next.method, next.args)
     if (live) dialog.querySelector('.err').textContent = '正在核对权限并模拟交易…'
     const tx = live ? await live.prepare(next) : null
@@ -2665,10 +2666,11 @@ function editFarm(r) {
       if (!/^\d+$/.test(value(k))) throw Error(farmNames[k] + '须为非负整数')
       next[k] = Number(value(k))
     }
-    validateFarmRule(crop, before, next, s.plan.can.uses, s.world.troughRule[0],s.world['animalCare-'+i]?.[0])
+    validateFarmRule(crop, before, next, s.plan.can.uses, s.world.troughRule[0],s.world['animalCare-'+i]?.[0],s.world['maxLifespan-'+((crop?3000:5000)+i)]?.[0])
     return next
   }
-  const body = notice(farmImpact(crop)) +
+  const lifespan=s.world['maxLifespan-'+r.id]?.[0]
+  const body = notice(farmImpact(crop)+(lifespan==null?'':' 各适生地基础周期须短于极限寿命 '+lifespan.toLocaleString('en-US')+' 刻。')) +
     '<div class="grid tri" id="farm-form">' + fields + '</div>' +
     '<p class="hint">地区系数 10 代表原时长，0 禁用该地区。须保留至少一个适用地区，周期至少为 900 刻。' +
     (crop ? '当地生长周期不超过 324,000 刻（360 游戏日）。按周期的 '+pct(s.world['cropCare-'+i][0])+' 提醒浇水。' : '每只每刻至少耗水 8，满栏单轮用水不超过 80%。各适生地周期须短于开始饥饿的时间（'+num(s.world['animalCare-'+i][0])+' 刻）。') +

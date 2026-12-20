@@ -70,25 +70,47 @@ test('the timber landing and the new stone bridge leave a gap of water for the b
 
 test('taps cross both ways between the landing and fishery without entering the river',()=>{
   for(let x=2050;x<=2470;x+=5){
-    const t=(x-2050)/420,y=694+72*t-144*t*(1-t)
+    const t=(x-2050)/420,y=728-96*t*(1-t)
     for(const side of [-1,1]){
-      assert.ok(can(x,y+35*side),'deck too narrow at '+x)
-      assert.ok(!can(x,y+37*side),'walk beyond railing at '+x)
+      assert.ok(can(x,y+37*side),'deck too narrow at '+x)
+      assert.ok(!can(x,y+39*side),'walk beyond railing at '+x)
     }
   }
-  for(const p of [[2040,615],[2093,605],[2040,694],[1665,958],[1592,1292],[1868,679]]){
-    walk(p,[2580,765])
-    walk([2580,765],p)
+  for(const p of [[2040,615],[2093,605],[2040,728],[1665,958],[1592,1292],[1868,679]]){
+    walk(p,[2700,755])
+    walk([2700,755],p)
   }
-  walk([2040,694],[2480,766])
-  walk([2580,765],[2723,760])
-  for(const p of [[2510,700],[2600,850],[2740,760]])assert.ok(!can(...p))
+  walk([2040,728],[2480,728])
+  walk([2700,755],[2880,755])
+  for(const p of [[2510,683],[2600,850],[2881,760]])assert.ok(!can(...p))
+})
+
+test('touch paths follow the crest symmetrically, including taps from the deck itself',()=>{
+  for(const offset of [-37,0,37]){
+    const west=[2050,728+offset],east=[2470,728+offset]
+    const forward=[west,...walk(west,east)],back=[east,...walk(east,west)]
+    assert.equal(forward.length,15)
+    for(let i=0;i<forward.length;i++){
+      const [x,y]=forward[i],t=(x-2050)/420
+      assert.ok(Math.abs(y-(728-96*t*(1-t)+offset))<.001)
+      assert.deepEqual([...forward[i]],[...back[14-i]])
+    }
+    assert.deepEqual([...forward[7]],[2260,704+offset])
+  }
+  const approach=[[1930,670],[1995,694],[2050,728]]
+  const forecourt=[[2470,728],[2570,754],[2696,765],[2840,738],[2880,755]]
+  for(const points of [approach,forecourt]){
+    for(let i=1;i<points.length;i++)assert.equal(walk(points[i-1],points[i]).length,1)
+  }
+  for(const [a,b] of [[[2093,605],[2880,755]],[[2840,738],[1665,958]]]){
+    assert.ok(walk(a,b).some(([x,y])=>x===2260&&y===704))
+  }
 })
 
 test('holding left or right follows the arch, with room to steer across the deck',()=>{
   const walkCode=runtime.slice(runtime.indexOf('"walk.mjs":()=>{'))
   const input=walkCode.slice(walkCode.indexOf('const bridgeHeight='),walkCode.indexOf('}else if(path.length){'))+'}}'
-  const held=new Set(),player={x:2040,y:694}
+  const held=new Set(),player={x:2040,y:728}
   const advance=runInNewContext(input+'\nadvance',{
     held,player,stick:null,max:Math.max,hypot:Math.hypot,streets:{can,nearest},dir:()=>''
   })
@@ -101,18 +123,18 @@ test('holding left or right follows the arch, with room to steer across the deck
     held.clear()
   }
   hold('KeyD',88)
-  assert.ok(Math.hypot(player.x-2480,player.y-766)<.01)
+  assert.ok(Math.hypot(player.x-2480,player.y-728)<.01)
   hold('KeyA',88)
-  assert.ok(Math.hypot(player.x-2040,player.y-694)<.01)
-  Object.assign(player,{x:2260,y:694})
+  assert.ok(Math.hypot(player.x-2040,player.y-728)<.01)
+  Object.assign(player,{x:2260,y:704})
   hold('KeyW',6)
-  assert.equal(player.y,664)
+  assert.equal(player.y,674)
   hold('KeyS',12)
-  assert.equal(player.y,724)
+  assert.equal(player.y,734)
 })
 
 test('riverside shortcuts connect the bridge, market and caravan in either direction',()=>{
-  const lane=[[2040,694],[1990,687],[1968,757],[1944,855],[1927,922],[1870,972],[1714,981],[1665,958]]
+  const lane=[[2040,728],[1995,694],[1968,757],[1944,855],[1927,922],[1870,972],[1714,981],[1665,958]]
   for(let i=1;i<lane.length;i++){
     assert.equal(walk(lane[i-1],lane[i]).length,1)
     assert.equal(walk(lane[i],lane[i-1]).length,1)
@@ -174,7 +196,7 @@ test('the awning, workshop door and notice board have distinct tap and keyboard 
   assert.equal(hit(2090,516,[]),'river')
   assert.equal(hit(2160,615,[]),undefined)
   assert.equal(at(2093,605),'river')
-  for(const p of [[1968,757],[1944,855],[2040,694],[2260,694],[2580,765]]){
+  for(const p of [[1968,757],[1944,855],[2040,728],[2260,704],[2700,755]]){
     assert.equal(hit(...p,[]),undefined)
     assert.notEqual(at(...p),'river')
   }
@@ -229,8 +251,8 @@ test('all Editor arrivals are on the street before nearest-point correction',()=
     const [x,y]=square.arrival()
     assert.ok(can(x,y),spot+' off street at '+[x,y])
     if(spot==='east')assert.deepEqual([x,y],[2040,615])
-    if(spot==='bridge')assert.deepEqual([x,y],[2260,694])
-    if(spot==='fishery')assert.deepEqual([x,y],[2580,765])
+    if(spot==='bridge')assert.deepEqual([x,y],[2260,704])
+    if(spot==='fishery')assert.deepEqual([x,y],[2700,755])
     if(spot==='trade')assert.deepEqual([x,y],[1665,976])
     if(spot==='camp')assert.deepEqual([x,y],[1592,1292])
     if(spot==='west')assert.deepEqual([x,y],[260,606])
@@ -253,9 +275,9 @@ test('plaza daylight uses the new river and warms the relocated doors, windows a
     paintSky(){},plazaRipples(_ctx,t,dark){water.push([t,dark])}
   })
   for(const dark of [0,.5,1])draw(context(),3,{dark,lamps:dark,fireflies:dark},false)
-  assert.deepEqual(maps.slice(-2),[[2276,1360],[2276,1360]])
+  assert.deepEqual(maps.slice(-2),[[2304,1360],[2304,1360]])
   assert.deepEqual(water,[[3,0],[3,.5],[3,1]])
-  for(const [x,y] of [[169,253],[341,473],[1522,750],[363,1010],[1616,1222],[1568,426],[2076,496],[2090,619],[2440,679],[2697,661]]){
+  for(const [x,y] of [[169,253],[341,473],[1522,750],[363,1010],[1616,1222],[1568,426],[2076,496],[2072,639],[2448,639],[2844,559],[2756,411],[2932,531]]){
     assert.ok(glow.some(([u,v])=>u===x&&v===y),'missing light at '+[x,y])
   }
 })

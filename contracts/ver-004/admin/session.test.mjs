@@ -524,6 +524,7 @@ test(
       ['disposalRule',[1000,1,20]], ['wellRecovery',[12000]], ['troughRule',[1100000,10]],
       ['actionWear-7006',[3]], ['expansion-false-1',[650,7]], ['expansion-true-0',[400,1]],
       ['starterGrant',[750]], ['scoutCooldown',[510]], ['equipLimit',[4]], ['petTuning',[...s.world.petTuning.slice(0,12),370,180,490,6500,3]], ['repairPrice',[125]], ['encounterRate',[2500]], ['weights-1-1',[25,15,0]],
+      ['maxLifespan-3000',[900000]], ['maxLifespan-5000',[6000000]],
       ['productionRates-2',[8000,200]], ['speed',[7]], ['wishLimits',[2,9]], ['FEE_BPS',[100]], ['questScale',[9000]], ['questTerms-4000',[8,30]],
     ]
     const preview=structuredClone(s)
@@ -540,10 +541,13 @@ test(
     assert.deepEqual(colors[2],[[0,0],[0x123456,10000]])
     assert.equal(colors[1].length,5)
     assert.equal(edited.speed,7)
-    for (const name of ['ScoutCooldownChanged','PetTuningChanged','RepairPriceChanged','SpeedChanged','StarterGrantSet','ExpansionSet','CropCareSet','AnimalCareSet','FeederPriceSet','WeightsChanged','FeeChanged','QuestScaleChanged','QuestTermsChanged'])
+    for (const name of ['ScoutCooldownChanged','PetTuningChanged','RepairPriceChanged','SpeedChanged','MaxLifespanChanged','StarterGrantSet','ExpansionSet','CropCareSet','AnimalCareSet','FeederPriceSet','WeightsChanged','FeeChanged','QuestScaleChanged','QuestTermsChanged'])
       assert.ok(edited.history.some(e=>e.event===name),name)
     const reopened=await openRound(wallet,data,m,who)
     assert.deepEqual(reopened.state.world.wishLimits,[2,9])
+    assert.deepEqual(reopened.state.world['maxLifespan-3000'],[900000])
+    assert.deepEqual(reopened.state.world['maxLifespan-5000'],[6000000])
+    assert.equal(reopened.state.lifespanRevision,edited.lifespanRevision)
     assert.equal(reopened.state.speed,7)
     assert.equal(reopened.manifest.speed,10)
     reopened.close()
@@ -744,9 +748,16 @@ test('all 95 catalog IDs and paths agree, all care and tool files reproduce thei
     // The immutable Ver. 003 files retain their own care terms. Export only
     // the current values for Ver. 004, then re-export to verify idempotence.
     const {doc,diff} = await metadata(s,r,structuredClone(legacy))
-    if (r.c!==6) assert.deepEqual(diff,[],name)
+    if (r.c===4) {
+      assert.deepEqual(diff,[['Maximum Lifespan (ticks)','—',864000]],name)
+      const {lifespanSnapshot}=await import('../scripts/nft-catalog.mjs')
+      const published=lifespanSnapshot(legacy,id,s.plan)
+      assert.deepEqual(lifespanSnapshot(published,id,s.plan),published)
+      assert.deepEqual((await metadata(s,r,published)).diff,[],name)
+    } else if (r.c!==6) assert.deepEqual(diff,[],name)
     else {
       assert.ok(diff.some(([key])=>key==='Care basis'))
+      assert.ok(diff.some(([key,,value])=>key==='Maximum Lifespan (ticks)' && value===6048000))
       const {livestockSnapshot}=await import('../scripts/nft-catalog.mjs')
       const published=livestockSnapshot(legacy,id,s.plan)
       assert.deepEqual(livestockSnapshot(published,id,s.plan),published)
@@ -782,7 +793,11 @@ test('all 95 catalog IDs and paths agree, all care and tool files reproduce thei
       assert.equal(attrs['Dead crop yield (units)'],0)
     }
     if (r.c === 6) {
-      const cost=s.plan.breeds[id-5000].cost
+      const {cost,food,amount}=s.plan.breeds[id-5000]
+      assert.equal(attrs['Feed item ID'],4000+food)
+      assert.equal(attrs['Feed units'],amount)
+      assert.equal(attrs['Water capacity'],s.world.troughRule[0])
+      assert.equal(attrs['Water per block'],s.plan.thirst[id-5000])
       assert.equal(attrs['Base production (units)'],s.breedUnits[id-5000])
       assert.equal(attrs['Disposal fee (SEED)'],Math.min(10,Math.max(2,Math.floor(cost*5/100))))
       assert.equal(attrs['Dead animals'],'Occupy a slot until paid removal')
@@ -881,6 +896,17 @@ const balancesAbi = {
 
 test('RC4 refuses stale catalogs without feeding, stock retirement, full balance, item and livestock methods',()=>{
   const rows=sample().rows, abi=balancesAbi
+  const lifespan=[
+    'function setMaxLifespan(uint256,uint32,uint64)',
+    'function maxLifespan(uint256) view returns(uint32)',
+    'function lifespanRevision() view returns(uint64)',
+    'event MaxLifespanChanged(uint256 indexed tokenId,uint64 indexed revision,uint32 ticks)',
+  ]
+  const checkLife=methods=>requireReleaseCatalog({abi:{...abi,RoundPolicy:[...abi.RoundPolicy,...methods]},rows})
+  assert.doesNotThrow(()=>checkLife(lifespan))
+  for (const missing of lifespan)
+    assert.throws(()=>checkLife(lifespan.filter(f=>f!==missing)),/极限寿命/)
+  assert.throws(()=>checkLife(lifespan.map(f=>f.replace('indexed revision','revision'))),/极限寿命/)
   assert.doesNotThrow(()=>requireReleaseCatalog({abi,rows}))
   for (const [method,legacy] of [
     ['function animalCare(', 'function animalCare(uint8) view returns(uint32,uint32)'],

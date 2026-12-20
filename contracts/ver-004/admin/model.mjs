@@ -19,7 +19,7 @@ import {
   flatten,
   tagNames,
 } from '../scripts/talents.mjs?v=tv1'
-import { basePalette,unpackPalette,automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle } from './world.mjs?v=fixed1'
+import { basePalette,unpackPalette,automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle, lifespanTrait } from './world.mjs?v=life1'
 import { productPrices, toolPrices, limits, cropWater } from '../scripts/economy-data.mjs?v=v4rc4'
 import { initialSpawnRule, spawnChange, spawnTuple, petTraits } from './spawn.mjs?v=pet5'
 // The same designs are shared across releases. Check the new care inputs and output widths too.
@@ -31,6 +31,17 @@ export function requireReleaseCatalog(data) {
   for(const x of worldRules) {
     if(!interfaces.has(x.target)) interfaces.set(x.target,new Interface(data?.abi?.[x.target] || []))
     const abi=interfaces.get(x.target)
+    if (x.getter==='maxLifespan') {
+      if (x.params[0]!==3000) continue
+      const event=abi.getEvent('MaxLifespanChanged')
+      if (!event && ![x.method,x.revision,x.getter].some(f=>abi.hasFunction(f))) continue
+      if (!abi.hasFunction('setMaxLifespan(uint256,uint32,uint64)') ||
+          abi.getFunction('maxLifespan(uint256)')?.outputs.map(v=>v.type).join(',')!=='uint32' ||
+          abi.getFunction('lifespanRevision()')?.outputs.map(v=>v.type).join(',')!=='uint64' ||
+          event?.format('sighash')!=='MaxLifespanChanged(uint256,uint64,uint32)' ||
+          !event.inputs[0].indexed || !event.inputs[1].indexed || event.inputs[2].indexed)
+        throw Error('极限寿命接口与当前版本不匹配，请核对合约版本。')
+    }
     // Older RC4 catalogs omit this entire feature. A partial or mismatched
     // quota ABI must not be used to sign a parameter update.
     if(x.id==='wishLimits'){
@@ -501,7 +512,7 @@ export function applyDemo(s, op) {
       const rule = crop ? { ...b, water: c } : { ...b, thirst: c, units: d }
       if (String(crop ? d : e) !== s.balanceRevision) throw Error('农牧参数版本已更新，请刷新')
       const before = farmRule(s, crop, a)
-      validateFarmRule(crop, before, rule, s.plan.can.uses, s.world.troughRule[0],s.world['animalCare-'+a]?.[0])
+      validateFarmRule(crop, before, rule, s.plan.can.uses, s.world.troughRule[0],s.world['animalCare-'+a]?.[0],s.world['maxLifespan-'+((crop?3000:5000)+a)]?.[0])
       if (crop) {
         s.plan.crops[a] = { ...b }
         s.cropWater[a] = c
@@ -743,7 +754,7 @@ export function farmRule(s, crop, i) {
     ? { ...s.plan.crops[i], water: s.cropWater[i] }
     : { ...s.plan.breeds[i], thirst: s.plan.thirst[i], units: s.breedUnits[i] }
 }
-export function validateFarmRule(crop, before, next, canCapacity, capacity=1036800, hunger=initialAnimalCare[0]) {
+export function validateFarmRule(crop, before, next, canCapacity, capacity=1036800, hunger=initialAnimalCare[0], lifespan) {
   const range = (key, min, max, name) => {
     const value = next[key]
     if (!Number.isSafeInteger(value) || value < min || value > max)
@@ -771,6 +782,8 @@ export function validateFarmRule(crop, before, next, canCapacity, capacity=10368
     if (!crop && duration * 3 * next.thirst * 5 > capacity * 4)
       throw Error('满栏单轮需水超过蓄水槽的 80%，请降低耗水或缩短周期')
   }
+  if (lifespan!=null && longestCycle(next)>=lifespan)
+    throw Error('各适生地最长基础周期须短于极限寿命 '+lifespan+' 刻。请缩短周期，或先调高该品种的极限寿命。')
   if (!crop && longestCycle(next) >= hunger)
     throw Error('各适生地最长周期须短于 '+hunger+' 刻。请缩短周期，或先在关联规则中延后饥饿时间。')
 }
@@ -806,7 +819,7 @@ export function farmFacts(crop, x, s, i) {
 
 export function farmChange(s, crop, i, next) {
   const before = farmRule(s, crop, i)
-  validateFarmRule(crop, before, next, s.plan.can.uses, s.world.troughRule[0],s.world['animalCare-'+i]?.[0])
+  validateFarmRule(crop, before, next, s.plan.can.uses, s.world.troughRule[0],s.world['animalCare-'+i]?.[0],s.world['maxLifespan-'+((crop?3000:5000)+i)]?.[0])
   const fields = Object.keys(before).filter(k => before[k] !== next[k])
   if (!fields.length) throw Error('数值没有变化')
   if (crop) {
@@ -897,6 +910,7 @@ export async function metadata(s, r, doc) {
       : { name: r.name, attributes: [] }
   if (!Array.isArray(doc.attributes)) throw Error('缺少 attributes 数组')
   const prev = structuredClone(doc)
+  doc.attributes = doc.attributes.filter(x=>x.trait_type!==lifespanTrait)
   const put = (k, v) => {
     const prior = doc.attributes.find((x) => x.trait_type === k)
     if (prior) prior.value = v
@@ -1026,6 +1040,8 @@ export async function metadata(s, r, doc) {
     put('Rarity', ['Common', 'Rare', 'Epic', 'Legendary', 'Mythic'][(species - 1) % 5])
   }
   if (r.c === 4 || r.c === 5) put('Crop tags', tagNames(s.plan.cropTags[Number(r.id) % 1000]) || 'None')
+  const lifetime=s.world['maxLifespan-'+id]?.[0]
+  if ([4,6].includes(r.c) && lifetime!=null) put(lifespanTrait,lifetime)
   if (r.c < 4) doc = withTalents(doc, current(s, r), r.c === 3)
   const map = (d) => Object.fromEntries(d.attributes.map((x) => [x.trait_type, x.value]))
   const a = map(prev),

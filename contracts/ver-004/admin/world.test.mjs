@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {encodeTuning,decodeTuning,worldRules,worldFor,worldPage,worldEdit,worldChange,readWorld} from './world.mjs'
+import {encodeTuning,decodeTuning,worldRules,longestCycle,lifespanTrait,worldFor,worldPage,worldEdit,worldChange,readWorld} from './world.mjs'
 import {applyDemo, design, draftPreview, metadata, farmStats, farmRule, farmChange, itemChange, validatePlan, units, gameSeed, seed, checkQuestBudgets, reserveTransfer} from './model.mjs'
 import {productPrices,toolPrices} from '../scripts/economy-data.mjs'
 import {mechanics} from './presets.mjs'
@@ -41,11 +41,49 @@ test('all visible world and asset controls produce a replay-protected transactio
     assert.deepEqual(s.world[x.id],values)
     assert.throws(()=>applyDemo(s,change),/版本/)
   }
-  assert.equal(methods.size,21)
+  assert.equal(methods.size,22)
   assert.equal(s.speed,11)
   assert.match(worldPage(ctx),/次日生效/)
   assert.doesNotMatch(page,/undefined|NaN/)
 })
+test('all 27 seed and voucher lifespans exceed every regional cycle and round-trip as numeric NFT traits',async()=>{
+  const s=fixture(),ctx=context(s)
+  const designs=s.rows.filter(r=>[4,6].includes(r.c))
+  assert.equal(designs.length,27)
+  for (const r of designs) {
+    const crop=r.c===4,id=Number(r.id),key='maxLifespan-'+id,i=id%1000
+    const rule=farmRule(s,crop,i)
+    const floor=longestCycle(rule)
+    assert.equal(s.world[key][0],crop?864000:6048000)
+    assert.match(worldFor(ctx,r),/极限寿命/)
+    for(const v of [0,floor,floor+1.5,31536001])assert.throws(()=>worldChange(s,key,[v]))
+    assert.doesNotThrow(()=>worldChange(s,key,[31536000]))
+    const change=worldChange(s,key,[floor+1])
+    assert.equal(change.target,'RoundPolicy')
+    assert.equal(change.method,'setMaxLifespan')
+    assert.deepEqual(change.args,[id,floor+1,s.lifespanRevision])
+    applyDemo(s,change)
+    assert.throws(()=>applyDemo(s,change),/版本/)
+    assert.match(mechanics(s,r).facts.find(([k])=>k==='极限寿命')[1],crop?/播种时锁定/:/牧场用券入栏/)
+    const stale={trait_type:lifespanTrait,value:'stale'}
+    const {doc}=await metadata(s,r,{attributes:[stale,stale]})
+    assert.deepEqual(doc.attributes.filter(x=>x.trait_type===lifespanTrait),[{trait_type:lifespanTrait,value:floor+1}])
+    assert.deepEqual((await metadata(s,r,doc)).diff,[])
+    const product=s.rows.find(x=>x.c===r.c+1&&Number(x.id)===id+1000)
+    assert.doesNotMatch(worldFor(ctx,product),/极限寿命/)
+    const output=await metadata(s,product,{attributes:[stale]})
+    assert.equal(output.doc.attributes.some(a=>a.trait_type===lifespanTrait),false)
+  }
+  assert.equal(s.lifespanRevision,'27')
+  assert.equal(s.balanceRevision,'0')
+  for(const crop of [true,false]) {
+    const rule=farmRule(s,crop,0),k=crop?'baseBlocks':'blocks'
+    assert.throws(()=>farmChange(s,crop,0,{...rule,[k]:rule[k]+10}),/极限寿命/)
+  }
+  for (const id of [2999,3016,4000,4999,5011,6000])
+    assert.throws(()=>worldChange(s,'maxLifespan-'+id,[900000]),/不支持/)
+})
+
 test('reserve transfers preserve fixed supply and cannot use a caller-supplied recipient',()=>{
   const s=fixture(), t=s.totals, a={Seed:'0x'+'12'.repeat(20),BuybackTreasury:'0x'+'24'.repeat(20)}
   assert.equal(t.fixedSupply,seed(160000))
@@ -169,6 +207,7 @@ test('wrong owner is read-only while the two roles retain their own controls',()
   for (const account of ['A','B','C']){
     s.account=account
     assert.equal(typeof worldEdit(ctx,'speed')==='function',account==='A')
+    assert.equal(typeof worldEdit(ctx,'maxLifespan-3000')==='function',account==='A')
     assert.equal(typeof worldEdit(ctx,'wishLimits')==='function',account==='A')
     assert.equal(typeof worldEdit(ctx,'weights-1-0')==='function',account==='B')
     assert.equal(typeof worldEdit(ctx,'animalCare-0')==='function',account==='B')
@@ -235,7 +274,7 @@ test('every rule uses the requested snapshot, pricing units and active vs pendin
   const calls=[], initial=structuredClone(s.world)
   const pin=(name,output)=>(...args)=>{assert.equal(args.at(-1),at);calls.push(name);return output}
   const c={
-    RoundPolicy:{speedRevision:pin('speedRevision',6n),wishRevision:pin('wishRevision',8n)},
+    RoundPolicy:{speedRevision:pin('speedRevision',6n),wishRevision:pin('wishRevision',8n),lifespanRevision:pin('lifespanRevision',9n)},
     Marketplace:{feeRevision:pin('feeRevision',2n)},
     Habitat:{},
     FarmBalance:{weatherRevision:pin('weatherRevision',3n)},
@@ -267,12 +306,19 @@ test('every rule uses the requested snapshot, pricing units and active vs pendin
   assert.equal(s.speedRevision,'6')
   assert.equal(s.feeRevision,'2')
   assert.equal(s.wishRevision,'8')
+  assert.equal(s.lifespanRevision,'9')
+  assert.deepEqual(s.world['maxLifespan-5010'],[6048000])
   assert.deepEqual(s.world.wishLimits,[3,22])
   for(const x of worldRules) if(x.id!=='speed') assert.ok(calls.includes(x.id),x.id)
   delete c.RoundPolicy.wishRevision
   delete c.RoundPolicy.wishLimits
+  delete c.RoundPolicy.maxLifespan
+  delete c.RoundPolicy.lifespanRevision
   await readWorld(s,c,at)
   assert.equal(s.world.wishLimits,undefined)
+  assert.equal(s.world['maxLifespan-3000'],undefined)
+  assert.throws(()=>worldEdit(context(s),'maxLifespan-3000'),/不支持/)
+  assert.doesNotMatch(worldPage(context(s)),/极限寿命/)
   assert.throws(()=>worldEdit(context(s),'wishLimits'),/不支持/)
   c.FarmBalance.animalCare=()=>{throw Error('missing state')}
   await assert.rejects(readWorld(s,c,at),/missing state/)

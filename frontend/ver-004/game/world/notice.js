@@ -3,6 +3,13 @@
 globalThis.createNoticeBoard=function(onVisible){
   const updates=[
     {
+      version:'004',date:'2026-12-21',stage:'Editor preview',title:'The fishmonger’s new shop',
+      notes:[
+        'Follow the lanterns across the low stone arch. The bridge now rises gently in the middle and meets both banks at the same height.',
+        'Look for the blue fish sign and the striped awning on the east bank. Walk up to the ice counter or the steps. The shop is still closed for trade.'
+      ]
+    },
+    {
       version:'004',date:'2026-12-21',stage:'Editor preview',title:'Over the stone bridge',
       notes:[
         'Head east from the Wishing Pool. Cross the stone bridge just south of the fishing boat to visit the fish stall. Trading is not open yet.',

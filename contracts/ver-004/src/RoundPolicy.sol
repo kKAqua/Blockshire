@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {AnimalLife} from "./AnimalLife.sol";
+
 interface IPolicyGame {
     function owner() external view returns (address);
     function homestead() external view returns (IPolicyHome);
@@ -13,7 +15,7 @@ interface IPolicyHome {
 /// @notice Speed changes preserve the elapsed calendar. Only new business may be paused.
 /// @dev 1 admission, 2 draws and minting, 3 player trading, 4 official commerce,
 /// 5 new tasks, 6 wildlife scouting. Pending claims do not consult this switch.
-contract RoundPolicy {
+contract RoundPolicy is AnimalLife {
     address private immutable policyRound;
 
     function game() public view virtual returns (address) {
@@ -69,7 +71,7 @@ contract RoundPolicy {
     error Unauthorized();
     error Paused(uint8 module);
 
-    constructor(address game_, uint8 speed_) {
+    constructor(address game_, uint8 speed_) AnimalLife(game_) {
         if (speed_ != 1 && speed_ != 10 && speed_ != 100) revert InvalidSpeed();
         policyRound = game_;
         speeds.push(SpeedAtBlock(block.number, block.number, speed_));

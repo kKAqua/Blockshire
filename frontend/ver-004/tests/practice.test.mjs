@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {act,advance,createPractice,createShopExample,createFeederExample,rules,feedSchedule,canEat} from '../game/practice.mjs'
+import {act,advance,createPractice,createShopExample,createFeederExample,rules,feedSchedule,canEat,listChicken,chickenQuote,tradeChicken} from '../game/practice.mjs'
 import {cropPrices,productPrices,toolPrices,disposalFee} from '../../../contracts/ver-004/scripts/economy-data.mjs'
 
 function blocked(s,...args){
@@ -175,7 +175,8 @@ test('feeding requires enough water and one wheat, collect once, hatch no automa
   blocked(s,'collect')
   blocked(s,'feed')
   act(s,'remove')
-  assert.equal(s.chickens,1)
+  assert.equal(s.chickens,0)
+  assert.equal(s.loose.length,1)
   assert.equal(s.pens[0].count,0)
 })
 
@@ -237,8 +238,8 @@ test('separate feeder lesson demonstrates the four unprotected deadlines at 10×
   assert.equal(createPractice().seed,1000)
 })
 
-function lesson(){
-  const s=createFeederExample()
+function lesson(lifespan){
+  const s=createFeederExample(lifespan)
   act(s,'unlockFeeder')
   return s
 }
@@ -389,7 +390,7 @@ test('collection preserves the last meal, a new cycle uses bag food, single exit
   assert.equal(p.meals,0)
   assert.equal(s.wheat,5)
   blocked(s,'deposit')
-  act(s,'move')
+  act(s,'restable',0,s.loose[0].serial)
   assert.ok(p.feeder)
   assert.equal(p.cursor,0)
 })
@@ -410,7 +411,7 @@ test('dead and overdue animals cannot consume food or refund food meant for thei
   act(s,'remove',0,0)
   assert.equal(s.wheat,9)
   assert.equal(p.meals,0)
-  act(s,'move')
+  act(s,'restable',0,s.loose[0].serial)
   advance(s,rules.critical)
   assert.equal(canEat(p.animals[0]),false)
   blocked(s,'deposit')
@@ -419,9 +420,9 @@ test('dead and overdue animals cannot consume food or refund food meant for thei
   assert.equal(canEat(p.animals[0]),true)
 })
 
-test('a full feeder covers three active chickens for 8 hours or three idle ones for 16 days',()=>{
+test('a full feeder covers 16 meals per animal when the configured lifespan allows it',()=>{
   for(const idle of [false,true]){
-    const s=lesson(),p=s.pens[0]
+    const s=lesson(17*rules.critical),p=s.pens[0]
     s.wheat=48
     act(s,'deposit',0,48)
     advance(s,rules.period)
@@ -450,4 +451,159 @@ test('one long absence and repeated short skips produce identical shared balance
   advance(s,end-s.tick)
   while(other.tick<end)advance(other,Math.min(3113,end-other.tick))
   assert.deepEqual(s,other)
+})
+
+test('planting locks the lifetime and ripe wheat eventually dies even under rain',()=>{
+  const s=farmer(),p=s.plots[0]
+  s.lifespans[3000]=rules.period
+  blocked(s,'plant')
+  s.lifespans[3000]=rules.period+10
+  act(s,'rain')
+  act(s,'plant')
+  s.lifespans[3000]=rules.cropLife
+  advance(s,rules.period+9)
+  assert.ok(p.mature&&p.units>0)
+  advance(s,1)
+  assert.ok(p.dead&&!p.mature)
+  act(s,'harvest')
+  assert.equal(s.wheat,0)
+  act(s,'plant')
+  assert.equal(p.expiresAt-s.tick,rules.cropLife)
+  advance(s,rules.period)
+  act(s,'harvest')
+  const stock=s.wheat
+  advance(s,rules.cropLife)
+  assert.ok(stock>0&&s.wheat===stock)
+})
+
+test('a meal exactly at maximum age is skipped even in a full, well-watered pen',()=>{
+  const s=lesson(),p=s.pens[0]
+  s.wheat=48
+  act(s,'rain')
+  act(s,'deposit',0,48)
+  advance(s,rules.period)
+  collectAll(s)
+  advance(s,rules.animalLife-s.tick-1)
+  assert.ok(p.animals.every(a=>!a.dead&&a.stage===2))
+  assert.equal(p.meals,9)
+  advance(s,1)
+  assert.ok(p.animals.every(a=>a.dead&&a.expiresAt===s.tick))
+  assert.equal(p.meals,9)
+  assert.equal(p.level,rules.capacity)
+  blocked(s,'feed')
+})
+
+test('unused vouchers do not age and moving out never resets age or hunger',()=>{
+  const s=farmer()
+  act(s,'buyChicken')
+  advance(s,rules.animalLife)
+  act(s,'unlockPen')
+  s.lifespans[5000]=rules.hunger+12
+  act(s,'move')
+  const a=s.pens[0].animals[0]
+  assert.equal(a.born,s.tick)
+  s.lifespans[5000]=rules.animalLife
+  act(s,'remove')
+  advance(s,rules.hunger)
+  act(s,'restable',0,a.serial)
+  assert.equal(a.stage,1)
+  assert.equal(a.lastFed,a.born)
+  act(s,'rain')
+  s.wheat=1
+  act(s,'feed')
+  advance(s,12)
+  assert.ok(a.dead)
+  blocked(s,'collect')
+})
+
+test('a listed chicken can be fed in place and only the seller collects the outstanding egg',()=>{
+  const s=ranch(),p=s.pens[0],a=p.animals[0]
+  act(s,'invite')
+  act(s,'rain')
+  s.wheat=5
+  act(s,'unlockFeeder')
+  act(s,'deposit',0,3)
+  advance(s,rules.hunger)
+  act(s,'feed')
+  assert.throws(()=>listChicken(s,a.serial,51,302400,true))
+  listChicken(s,a.serial,51,302400)
+  assert.throws(()=>chickenQuote(s,a.serial))
+  blocked(s,'remove')
+  advance(s,rules.period)
+  act(s,'collect')
+  assert.equal(s.eggs,1)
+  const quote=chickenQuote(s,a.serial)
+  assert.equal(quote.fee,2)
+  act(s,'feed')
+  assert.throws(()=>tradeChicken(s,quote))
+  advance(s,rules.period)
+  act(s,'collect')
+  const cash=s.seed
+  tradeChicken(s,chickenQuote(s,a.serial))
+  assert.equal(s.seed,cash+49)
+  assert.equal(s.wheat,3)
+  assert.equal(p.count,0)
+  assert.equal(p.meals,0)
+  assert.equal(s.neighbor.loose.at(-1),a)
+  assert.equal(s.seed+s.treasury+s.neighbor.seed,160000)
+  assert.throws(()=>tradeChicken(s,quote))
+})
+
+test('out-of-pen offers keep aging, receive no care, expire and reject stale quotes',()=>{
+  const s=ranch(),p=s.pens[0],a=p.animals[0]
+  act(s,'invite')
+  for(const cost of [0,1,1.1,-1,NaN,160001])assert.throws(()=>listChicken(s,a.serial,cost,1800,true))
+  assert.equal(p.count,1)
+  listChicken(s,a.serial,45,1800,true)
+  assert.equal(p.count,0)
+  const first=chickenQuote(s,a.serial)
+  advance(s,151)
+  assert.throws(()=>tradeChicken(s,first))
+  act(s,'rain')
+  blocked(s,'feed')
+  blocked(s,'restable',0,a.serial)
+  advance(s,rules.hunger-s.tick)
+  assert.equal(a.stage,1)
+  assert.throws(()=>tradeChicken(s,first))
+  advance(s,1800*rules.ticksPerBlock-s.tick)
+  assert.equal(a.sale,undefined)
+  act(s,'restable',0,a.serial)
+  listChicken(s,a.serial,45,302400,true)
+  const next=chickenQuote(s,a.serial)
+  act(s,'cancelAnimal',a.serial)
+  listChicken(s,a.serial,45,302400)
+  assert.throws(()=>tradeChicken(s,next))
+  advance(s,rules.death-s.tick)
+  assert.ok(a.dead)
+  blocked(s,'disposeAnimal',a.serial)
+  act(s,'cancelAnimal',a.serial)
+  blocked(s,'restable',0,a.serial)
+  act(s,'disposeAnimal',a.serial)
+  assert.equal(s.loose.length,0)
+})
+
+test('living purchases preserve the serial and dead purchases require new consent and immediate disposal',()=>{
+  for(const dead of [false,true]){
+    const s=farmer()
+    act(s,'invite')
+    blocked(s,'invite')
+    const a=s.neighbor.loose[0],first=chickenQuote(s,a.serial,true)
+    advance(s,dead?rules.death:123)
+    if(dead)assert.throws(()=>tradeChicken(s,first,true))
+    const quote=chickenQuote(s,a.serial,true)
+    const before=s.treasury
+    if(dead)assert.throws(()=>tradeChicken(s,quote))
+    tradeChicken(s,quote,dead)
+    assert.equal(s.seed,1000-45-(dead?2:0))
+    assert.equal(s.loose.length,dead?0:1)
+    assert.equal(s.treasury,before+1+(dead?2:0))
+    assert.equal(s.neighbor.loose.length,0)
+    assert.equal(s.seed+s.treasury+s.neighbor.seed,160000)
+    if(!dead){
+      act(s,'unlockPen')
+      act(s,'restable',0,a.serial)
+      assert.equal(s.pens[0].animals[0],a)
+      assert.equal(a.born,0)
+    }
+  }
 })

@@ -23,6 +23,7 @@ const synonyms = {
   feederPrice:'储粮 价格 解锁费用 共享 自动喂食槽价格',animalCare:'自动喂食槽 喂食槽容量 喂食槽上限 食物 粮食 喂食间隔 餐数 容量 共享 储粮上限 停产 死亡时限',
   petTuning:'个体 潜力 色彩 颜色 变异 闪光 性别 性格 体型 叠加上限 跟随 Gender Color Mutation Shimmer',
   equipLimit:'装配 宠物上限 上阵 栏位 数量 配额 Camp equip slots',
+  maxLifespan:'极限寿命 生命期限 Maximum Lifespan 游戏刻',
   cropCare:'浇水间隔 枯萎 生长',repairPrice:'桥 船 码头 修理 修桥 修船 通行费',
   scoutCooldown:'Scout 探索',encounterRate:'出现概率 刷新率 怪物',
   weights:'气候 春夏秋冬 雪地',FEE_BPS:'交易费 手续费 市场费率',
@@ -30,6 +31,7 @@ const synonyms = {
   questTerms:'NPC 任务 酒馆 每日请求',questScale:'NPC 任务 酒馆 奖励',
 }
 export function bandOf(rule) {
+  if (rule.getter==='maxLifespan') return rule.params[0]<5000 ? 1 : 2
   if (rule.getter==='expansion') return rule.params[0]?2:1
   const index=bands.findIndex(list=>list.includes(rule.getter))
   if(index<0) throw Error('参数尚未归类 '+rule.id)
@@ -47,15 +49,16 @@ export function directory(scope,rules) {
   for(const {x,text,allowed} of rules) {
     const group=bandOf(x)
     const care=x.getter==='animalCare'||x.getter==='cropCare'
-    const r=care?byId.get((group===2?5000:3000)+x.params[0]):null
+    const lifespan=x.getter==='maxLifespan'
+    const r=lifespan?byId.get(x.params[0]):care?byId.get((group===2?5000:3000)+x.params[0]):null
     const area=x.getter==='weights'?x.group.split(' · ')[1]+' · ':''
-    const name=r?r.zh+' #'+r.id:area+x.title
-    const actions=[action(r?'照料':allowed?'调整':'查看','worldEdit',x.id+(r?'|'+r.key:''),
+    const name=r?r.zh+(lifespan&&group===2?'领养券':'')+' #'+r.id:area+x.title
+    const actions=[action(care?'照料':allowed?'调整':'查看','worldEdit',x.id+(r?'|'+r.key:''),
       [x.title,x.group,x.id,x.method,x.target,synonyms[x.getter],...x.fields.map(f=>f.name)].join(' '))]
     if(x.id==='equipLimit'||x.id==='petTuning')actions.push(action('同步到 Editor','sendLimit','','装配试算'))
     if(x.id==='repairPrice')actions.push(action('同步到 Editor','sendFee','','修桥 修船 试算'))
     if(x.id==='wishLimits')actions.push(action('同步到 Editor','sendWish','','许愿试算'),route('补充库存','store','金库 许愿池 官方投放 入库 mintStock'))
-    if(r) actions.push(action('生产','farmEdit',r.key,'生长 周期 基础产量 价格 成本 气候 地形 耗水 投喂 食材 数量 '+(group===2?'setBreedRule':'setCropRule')))
+    if(care && r) actions.push(action('生产','farmEdit',r.key,'生长 周期 基础产量 价格 成本 气候 地形 耗水 投喂 食材 数量 '+(group===2?'setBreedRule':'setCropRule')))
     add(group,name,text,actions,r?assetWords(r):'')
   }
   for (const token of ['MockUSDC','MockUSDT']) {

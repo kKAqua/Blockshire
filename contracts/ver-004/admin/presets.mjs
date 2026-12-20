@@ -1,7 +1,7 @@
 import { petBase, allFields, flatten, specialRow, tagNames } from '../scripts/talents.mjs?v=tv1'
-import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates, initialPetRule, recipesFor, initialDurability, initialMaterial } from './model.mjs?v=tv1'
+import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates, initialPetRule, recipesFor, initialDurability, initialMaterial } from './model.mjs?v=life1'
 
-import { cleanupFee, tiers, worldDefaults, elapsedText } from './world.mjs?v=tv1'
+import { cleanupFee, tiers, worldDefaults, elapsedText } from './world.mjs?v=life1'
 import { cropWater } from '../scripts/economy-data.mjs?v=v4rc4'
 
 export const labels = ['热带', '花卉', '寒带']
@@ -99,6 +99,7 @@ export function provenance(data, s, r, live) {
     (Number(n) < 6000 ? 7001 : 7000) === Number(r.id) && s.materialCost[n] !== (initialMaterial[n] || 0))) return '已调整'
   const {world}=worldDefaults(q)
   const changed=key=>!same(s.world[key],world[key])
+  if ([4,6].includes(r.c)&&s.world['maxLifespan-'+r.id]&&changed('maxLifespan-'+r.id)) return '已调整'
   if ([4,5].includes(r.c)&&changed('cropCare-'+i)) return '已调整'
   if ([6,7].includes(r.c)&&(changed('animalCare-'+i)||changed('feederPrice'))) return '已调整'
   if ([11,12,15].includes(r.c)&&changed('actionWear-'+r.id)) return '已调整'
@@ -177,12 +178,14 @@ export function mechanics(s, r) {
     if (r.c < 3) facts.push(['领取方式', '普通玩家每类一次，管理员可重复抽，均受创世余量限制'])
     return { value: active.join(' · ') || '无额外加成', facts }
   }
+  const lifespan=s.world['maxLifespan-'+r.id]?.[0]
   if (r.c === 4) {
     const x = p.crops[i]
     return {
       value: '基础收获 ' + x.units + ' 份' + crop(i),
       facts: [
         ['购买', x.seedCost + ' SEED / 份'],
+        ...(lifespan==null?[]:[['极限寿命',lifespan.toLocaleString('en-US')+' 刻 · 播种时锁定，背包中的种子不计时。浇水不会重置寿命，收获物不会枯萎。']]),
         ['作物标签', tagText(p.cropTags[i])],
         ['基础周期', x.baseBlocks.toLocaleString('en-US') + ' 个游戏刻'],
         ['地区周期 · 刻', durations(x, x.baseBlocks)],
@@ -198,7 +201,8 @@ export function mechanics(s, r) {
     return {
       value: '产出' + name(id + 1000) + ' · 基础 ' + s.breedUnits[i] + ' 份',
       facts: [
-        ['购买', x.cost + ' SEED / 只'],
+        [lifespan==null?'购买':'领养券', x.cost + (lifespan==null?' SEED / 只':' SEED / 张')],
+        ...(lifespan==null?[]:[['极限寿命',lifespan.toLocaleString('en-US')+' 刻 · 在牧场用券入栏时锁定。未兑换的券不计时，喂食和转让不会重置寿命。']]),
         ['基础投喂', crop(x.food) + ' × ' + x.amount],
         ['照料期限 · '+(s.speed??10)+'×', '从入栏或上次进食起约 '+when(hunger)+' 饥饿减产、'+when(stop)+' 停产、'+when(critical)+' 濒死、'+when(death)+' 饿死。'],
         ['自动喂食槽', '每栏一次性支付 '+s.world.feederPrice[0]+' SEED，手动喂食不收 SEED。每栏最多存 '+capacity+' 餐，供 3 只共用，合计 '+x.amount*capacity+' 份'+crop(x.food)+'。'],
