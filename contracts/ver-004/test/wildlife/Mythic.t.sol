@@ -13,6 +13,7 @@ import {AssetRegistry} from "../../src/AssetRegistry.sol";
 contract MythicTest is FarmScenario {
     Wildlife private wild;
     Marketplace private market;
+    uint256 private startingTreasury;
     event log_named_uint(string key, uint256 val);
 
     function _founder(address player, uint256 word, uint256 expected) private {
@@ -26,14 +27,28 @@ contract MythicTest is FarmScenario {
     }
 
     function _progress() private {
+        // This standalone legacy farm redeems from its own balance. Ten
+        // participating wallets contribute their starter funds through normal
+        // activation and ERC-20 transfers, without a treasury withdrawal.
+        uint256 supply = game.seed().totalSupply();
+        for (uint160 i; i < 10; ++i) {
+            address sponsor = address(0xF000 + i);
+            dollar.faucet(sponsor, 1e6);
+            vm.startPrank(sponsor);
+            dollar.approve(address(game), 1e6);
+            game.activate(dollar, 1e6, 1);
+            assert(game.seed().transfer(address(home), 1000 ether));
+            vm.stopPrank();
+        }
+        assert(game.seed().balanceOf(address(home)) == 10_000 ether);
         for (uint256 batch; batch < 20; ++batch) {
             _wheat(ALICE, 100);
-            // A batch costs 500 SEED. Return that amount to the crop reserve and redeem 250 wheat.
-            game.treasury().withdraw(game.seed(), address(home), 500 ether);
+            // A batch costs 500 SEED. Redeem 250 wheat against the funded farm.
             vm.startPrank(ALICE);
             home.redeem(0, 250);
             vm.stopPrank();
         }
+        assert(game.seed().balanceOf(address(home)) == 0 && game.seed().totalSupply() == supply);
         assert(home.harvests(ALICE, 0) == 2000 && game.seed().balanceOf(ALICE) == 1000 ether);
         emit log_named_uint("Wheat harvests", home.harvests(ALICE, 0));
     }
@@ -89,7 +104,7 @@ contract MythicTest is FarmScenario {
         game.seed().approve(address(market), 180 ether);
         market.buy(id, 10, 180 ether, ALICE);
         vm.stopPrank();
-        assert(game.seed().balanceOf(ALICE) == 205 ether && game.seed().balanceOf(BOB) == 1096.4 ether);
+        assert(game.seed().balanceOf(ALICE) == 205 ether && game.seed().balanceOf(BOB) == 1096 ether);
         emit log_named_uint("Frost flowers delivered", home.farmGoods().balanceOf(ALICE, 4014));
     }
 
@@ -102,13 +117,13 @@ contract MythicTest is FarmScenario {
         game.seed().approve(address(market), 500 ether);
         market.buy(id, 1, 500 ether, BOB);
         vm.stopPrank();
-        assert(game.seed().balanceOf(ALICE) == 695 ether && game.seed().balanceOf(BOB) == 596.4 ether);
+        assert(game.seed().balanceOf(ALICE) == 695 ether && game.seed().balanceOf(BOB) == 596 ether);
         assert(wild.ownerOf(pet) == BOB && wild.slotsUsed(ALICE) == 0 && wild.slotsUsed(BOB) == 0);
-        assert(game.seed().balanceOf(address(game.treasury())) == 708.6 ether);
+        assert(game.seed().balanceOf(address(game.treasury())) == startingTreasury + 709 ether);
         assert(game.seed().balanceOf(address(market)) == 0 && market.orderCount() == 2);
         emit log_named_uint(
-            "Frost flower and dragon fees (milli-SEED)",
-            (game.seed().balanceOf(address(game.treasury())) - 695 ether) / 1e15
+            "Frost flower and dragon fees (SEED)",
+            (game.seed().balanceOf(address(game.treasury())) - startingTreasury - 695 ether) / 1 ether
         );
     }
 
@@ -119,6 +134,7 @@ contract MythicTest is FarmScenario {
         _founder(ALICE, 8, 8); // Fenrir
         _founder(BOB, 8, 12); // Void moved into pool entry 8
         _progress();
+        startingTreasury = game.seed().balanceOf(address(game.treasury()));
         _produce();
         _repairRoute(wild, ALICE);
         (,, uint256 count, uint256 level, uint8 kinds, bool mature, uint8 tier) = wild.conditions(ALICE);

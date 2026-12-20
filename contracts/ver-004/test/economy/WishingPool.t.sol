@@ -80,7 +80,7 @@ contract WishingPoolTest is EconomyFixture {
         uint256 id = _submit(ALICE, 1);
         source.deliver(game, FLAG | id, 0);
         assert(home.houses().balanceOf(ALICE, 0) == 1);
-        assert(seed.balanceOf(reserve) == 160001 ether);
+        assert(seed.balanceOf(reserve) == 158001 ether);
     }
 
     function testNoPaymentForInvalidAmountsMissingStockPauseOrFailedApproval() public {
@@ -103,7 +103,7 @@ contract WishingPoolTest is EconomyFixture {
         vm.expectRevert();
         well.wish(10);
         vm.stopPrank();
-        assert(seed.balanceOf(reserve) == 160000 ether && well.available() == 1 && well.requested() == 0);
+        assert(seed.balanceOf(reserve) == 158000 ether && well.available() == 1 && well.requested() == 0);
     }
 
     function testPricingSnapshotAndFifoAcrossReverseCallbacks() public {
@@ -113,7 +113,7 @@ contract WishingPoolTest is EconomyFixture {
         shop.setPrice(HOUSE, 1, 0, 1 ether, 1 ether, false, 0, 0);
         shop.setPrice(CHARACTER, 1, 0, 20 ether, 1 ether, false, 0, 0);
         (uint256 balance, uint256 count, uint256 value, uint256 available) = well.treasury();
-        assert(balance == 160000 ether && count == 2 && value == 21 ether && available == 2);
+        assert(balance == 158000 ether && count == 2 && value == 21 ether && available == 2);
         uint256 first = _submit(ALICE, 5);
         vm.startPrank(ALICE);
         vm.expectRevert(WishingPool.Ineligible.selector);
@@ -132,7 +132,7 @@ contract WishingPoolTest is EconomyFixture {
         source.deliver(game, FLAG | first, 1e17);
         assert(well.resolved() == 2 && home.characters().ownerOf(0) == BOB);
         assert(home.houses().balanceOf(ALICE, 0) == 1);
-        assert(seed.balanceOf(reserve) == 160015 ether);
+        assert(seed.balanceOf(reserve) == 158015 ether);
         vm.expectRevert(WishingPool.NotReady.selector);
         source.deliver(game, FLAG | first, 0);
         vm.expectRevert(WishingPool.NotReady.selector);

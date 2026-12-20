@@ -23,6 +23,7 @@ interface INpcHome {
 }
 
 interface IQuestSeed {
+    function availableReserve() external view returns (uint256);
     function rewardQuest(address player, uint256 reward) external;
 }
 
@@ -216,6 +217,9 @@ contract NpcBoard is ReentrancyGuard {
     /// @notice Limits in SEED base units apply only to new acceptances. Today's spending
     /// and all live commitments survive a reduction, even when a limit is set to zero.
     function setBudgets(uint256 global, uint256 wallet) external admin {
+        if (global > 5_000 ether || wallet > 100 ether || global % 1 ether != 0 || wallet % 1 ether != 0) {
+            revert InvalidQuestTerms();
+        }
         globalBudget = global;
         walletBudget = wallet;
         emit BudgetsChanged(global, wallet);
@@ -255,15 +259,24 @@ contract NpcBoard is ReentrancyGuard {
         return _availability(player, currentDay());
     }
 
+    /// Expired claims are released lazily without iterating wallets.
+    function reservedRewards() external view returns (uint256) {
+        return _reserved(currentDay());
+    }
+
+    function _reserved(uint256 day) private view returns (uint256 amount) {
+        for (uint256 i; i < TASK_DAYS; ++i) {
+            Reservation storage bucket = reserved[i];
+            if (bucket.gameDay + TASK_DAYS > day) amount += bucket.amount;
+        }
+    }
+
     function _availability(address player, uint256 day)
         private
         view
         returns (uint256 globalReserved, uint256 walletReserved, uint256 globalAvailable, uint256 walletAvailable)
     {
-        for (uint256 i; i < TASK_DAYS; ++i) {
-            Reservation storage bucket = reserved[i];
-            if (bucket.gameDay + TASK_DAYS > day) globalReserved += bucket.amount;
-        }
+        globalReserved = _reserved(day);
         // The five slots already contain exactly the player's live obligations.
         Task[MAX_ACTIVE] storage slots = tasks[player];
         for (uint256 i; i < MAX_ACTIVE; ++i) {
@@ -274,6 +287,8 @@ contract NpcBoard is ReentrancyGuard {
         uint256 walletUsed = walletReserved + (personal[player].utcDay == utcDay ? personal[player].amount : 0);
         if (globalBudget > globalUsed) globalAvailable = globalBudget - globalUsed;
         if (walletBudget > walletUsed) walletAvailable = walletBudget - walletUsed;
+        uint256 cash = seed.availableReserve();
+        if (cash < globalAvailable) globalAvailable = cash;
     }
 
     function _reserve(Task memory t) private {
@@ -334,9 +349,8 @@ contract NpcBoard is ReentrancyGuard {
         else t.asset = t.item >= 7000 ? home.items() : home.farmGoods();
         (uint16 units, uint16 base) = questTerms(t.item);
         t.units = units;
-        t.reward = uint256(base) * 1 ether;
-        t.reward += ((roll >> 128) % 100) * 0.01 ether;
-        t.reward = t.reward * questScale / 10000;
+        uint256 whole = uint256(base) * questScale / 10000;
+        t.reward = (whole == 0 ? 1 : whole) * 1 ether;
     }
 
     /// @dev Expired tasks are invisible immediately and their slots are reused on acceptance.

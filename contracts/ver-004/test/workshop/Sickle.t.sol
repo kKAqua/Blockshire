@@ -38,7 +38,7 @@ contract SickleTest is WorkshopFixture {
         vm.expectRevert();
         station.drawWater(SICKLE);
         tools.setApprovalForAll(address(market), true);
-        market.list(address(tools), SICKLE, 1, 1 ether, uint64(vm.getBlockNumber() + 100));
+        market.list(address(tools), SICKLE, 1, 2 ether, uint64(vm.getBlockNumber() + 100));
         home.harvest(0);
         assert(home.planted(ALICE) == 0 && home.harvests(ALICE, 0) == 1);
         assert(items.balanceOf(ALICE, 4000) == 3 && station.wear(ALICE, SICKLE) == 1);

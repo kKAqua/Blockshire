@@ -29,6 +29,7 @@ contract RecipeVault is ERC1155Holder, ERC721Holder {
     function forward(address asset, uint256 id, uint256 units) external {
         require(msg.sender == store.home().owner() || msg.sender == store.game().wishingPool());
         if (asset == address(store.seed())) {
+            require(id == 0 && units > 0 && units % 1 ether == 0);
             IERC20(asset).safeTransfer(address(store.pool()), units);
         } else {
             if (store.uniqueToken(asset, id)) {
@@ -174,7 +175,7 @@ contract MintController is TriggerRegistry, ReentrancyGuard {
         TriggerRegistry.Rules calldata rules,
         Ingredient[] calldata payment
     ) private nonReentrant {
-        if (!_managed(c) || g < 2 || payment.length > 16) revert InvalidTerms();
+        if (!_managed(c) || g < 2 || payment.length > 16 || rules.minSeed % 1 ether != 0) revert InvalidTerms();
         bytes32 key = store.keyOf(c, g, id);
         Terms memory prior = terms[key];
         if (
@@ -191,7 +192,7 @@ contract MintController is TriggerRegistry, ReentrancyGuard {
                 if (part.asset == payment[j].asset && part.id == payment[j].id) revert InvalidTerms();
             }
             if (part.asset == address(game.seed())) {
-                if (part.id != 0) revert InvalidTerms();
+                if (part.id != 0 || part.amount % 1 ether != 0) revert InvalidTerms();
             } else if (store.uniqueToken(part.asset, part.id) && part.amount != 1) {
                 revert InvalidTerms();
             }

@@ -100,19 +100,19 @@ contract WorldEconomyTest is WorkshopFixture {
 contract WorldMarketTest is MarketScenario {
     function testOldOfferKeepsFeeAndNewOfferChecksQuote() public {
         _wheat(ALICE, 1);
-        uint256 id = _offer(4000, 3, 1 ether);
+        uint256 id = _offer(4000, 3, 50 ether);
         market.setFee(500, 0);
         (,uint256 fee,) = market.quote(id, 2);
-        assert(fee == 0.04 ether && market.orderFeeBps(id) == 200);
+        assert(fee == 2 ether && market.orderFeeBps(id) == 200);
         vm.startPrank(ALICE);
         market.cancel(id);
         uint64 until = _expiry();
         vm.expectRevert(Marketplace.InvalidTerms.selector);
-        market.listAtFee(address(items), 4000, 2, 1 ether, until, 200);
-        id = market.listAtFee(address(items), 4000, 2, 1 ether, until, 500);
+        market.listAtFee(address(items), 4000, 2, 50 ether, until, 200);
+        id = market.listAtFee(address(items), 4000, 2, 50 ether, until, 500);
         vm.stopPrank();
         (,fee,) = market.quote(id, 2);
-        assert(fee == 0.1 ether);
+        assert(fee == 5 ether);
         vm.expectRevert(Marketplace.InvalidTerms.selector);
         market.setFee(0, 0);
     }

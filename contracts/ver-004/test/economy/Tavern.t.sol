@@ -83,7 +83,7 @@ contract TavernTest is EconomyFixture {
             assert(r[i].asset == (ids[index] >= 7000 ? address(home.items()) : address(items)));
             uint256 score = bases[index] * 2;
             assert(r[i].units == 1 + (roll >> 64) % (score >= 20 ? 2 : 3));
-            assert(r[i].reward == score * 1 ether + ((roll >> 128) % 100) * 0.01 ether);
+            assert(r[i].reward == score * 1 ether);
             for (uint256 j = index; j + 1 < ids.length - i; ++j) {
                 ids[j] = ids[j + 1];
                 bases[j] = bases[j + 1];
@@ -179,7 +179,7 @@ contract TavernTest is EconomyFixture {
             seed.deliver(day, i);
         }
         vm.stopPrank();
-        assert(seed.totalSupply() == supply + paid && seed.balanceOf(ALICE) == 1000 ether + paid);
+        assert(seed.totalSupply() == supply && seed.balanceOf(ALICE) == 1000 ether + paid);
         assert(_mask(ALICE) == 7 && _mask(BOB) == 0);
         vm.startPrank(BOB);
         seed.deliver(day, 0);
@@ -281,13 +281,13 @@ contract TavernTest is EconomyFixture {
         assert(reserved == 5 ether);
         vm.startPrank(ALICE);
         items.setApprovalForAll(address(market), true);
-        market.list(address(items), 4000, 3, 1 ether, SafeCast.toUint64(end));
+        market.list(address(items), 4000, 3, 2 ether, SafeCast.toUint64(end));
         assert(!items.isApprovedForAll(ALICE, address(seed)));
         seed.deliver(day, slot);
         vm.stopPrank();
         assert(market.status(1) == Marketplace.Status.Moved);
         assert(items.balanceOf(ALICE, 4000) == 3 - r[slot].units && items.issued(4000) == 3);
-        assert(seed.balanceOf(reserve) == reserved && seed.totalSupply() == supply + r[slot].reward);
+        assert(seed.balanceOf(reserve) == reserved && seed.totalSupply() == supply);
         assert(seed.balanceOf(ALICE) == 995 ether + r[slot].reward);
     }
 }

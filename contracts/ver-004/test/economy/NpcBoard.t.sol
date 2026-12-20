@@ -129,7 +129,8 @@ contract NpcDirectoryTest is NpcFixture {
 
     function testSharedOfferAndLazyExpiry() public {
         (, NpcBoard board) = _start();
-        board.setBudgets(1000 ether, 1000 ether);
+        board.setBudgets(1000 ether, 100 ether);
+        board.setQuestScale(3000, 0);
         NpcBoard other = NpcBoard(vm.deployCode("NpcBoard.sol:NpcBoard", abi.encode(address(game))));
         uint256 start = clock.getBlockTimestamp();
         NpcBoard.Task memory t = board.dailyTask(1);
@@ -223,7 +224,7 @@ contract NpcSettlementTest is NpcFixture {
         board.deliver(feed.npcId, feed.day);
         vm.stopPrank();
         assert(items.balanceOf(ALICE, 4000) == remaining - 5 && tools.balanceOf(ALICE, 7001) == 0);
-        assert(seed.totalSupply() == supply + wheat.reward + feed.reward);
+        assert(seed.totalSupply() == supply);
         assert(seed.balanceOf(ALICE) == balance + wheat.reward + feed.reward);
         assert(board.activeTasks(ALICE).length == 0);
     }
@@ -299,7 +300,7 @@ contract NpcBudgetTest is NpcFixture {
         vm.expectRevert(NpcBoard.BudgetExceeded.selector);
         board.accept(more.npcId, more.day);
         vm.stopPrank();
-        board.setBudgets(2 * reward - 1, reward);
+        board.setBudgets(2 * reward - 1 ether, reward);
         vm.startPrank(BOB);
         vm.expectRevert(NpcBoard.BudgetExceeded.selector);
         board.accept(t.npcId, t.day);

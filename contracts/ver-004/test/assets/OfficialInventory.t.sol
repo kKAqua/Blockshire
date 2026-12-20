@@ -124,7 +124,7 @@ contract OfficialServiceTest is EconomyFixture {
         _offer();
         uint256 funding = seed.balanceOf(reserve);
         address asset = address(items);
-        assert(funding == 160_000 ether);
+        assert(funding == 158_000 ether);
         board.removeNpc(3);
         vm.startPrank(ALICE);
         vm.expectRevert(NpcBoard.ServiceUnavailable.selector);

@@ -14,7 +14,11 @@ import {Homestead} from "./Homestead.sol";
 import {Traits} from "./Traits.sol";
 import {IRoundAccess} from "./IRoundAccess.sol";
 
-/// @dev No allowance, withdrawal or mint authority. Only settled buybacks spend reserves.
+interface IReserveSeed {
+    function availableReserve() external view returns (uint256);
+}
+
+/// @dev No discretionary withdrawal. Store buybacks and SEED rewards share one reserve.
 contract BuybackTreasury {
     /// Recover misdirected non-safe ERC-721 transfers into the official store only.
     function forward(address asset, uint256 id) external {
@@ -30,7 +34,9 @@ contract BuybackTreasury {
     }
 
     function pay(address seller, uint256 amount) external {
-        require(msg.sender == store && seller != store && amount <= seed.balanceOf(address(this)));
+        require(msg.sender == store || msg.sender == address(seed));
+        require(seller != store && seller != address(this) && amount != 0 && amount % 1 ether == 0);
+        require(amount <= IReserveSeed(address(seed)).availableReserve());
         seed.safeTransfer(seller, amount);
     }
 }
@@ -184,6 +190,7 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
     }
 
     function setCategoryBudget(Traits.Category category, uint256 daily) public admin {
+        if (daily % 1 ether != 0) revert InvalidTerms();
         categoryBudget[category] = daily;
         emit Budget(category, daily);
     }
@@ -264,7 +271,11 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         uint128 budget
     ) public admin {
         bytes32 key = keyOf(c, gen, design);
-        if (sale == 0 || buyback == 0 || buyback > sale || (enabled && (units == 0 || budget < buyback))) {
+        if (
+            sale == 0 || buyback == 0 || buyback > sale || sale % 1 ether != 0
+                || buyback % 1 ether != 0 || budget % 1 ether != 0
+                || (enabled && (units == 0 || budget < buyback))
+        ) {
             revert InvalidTerms();
         }
         prices[key] = Price(sale, buyback, units, budget, enabled, prices[key].version + 1);

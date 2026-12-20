@@ -1,4 +1,4 @@
-name: Inventory SEED settlement tests
+name: Verify Ver. 004 fixed supply and wallet checks
 on:
   push:
     branches: [work/ver-004/plaza]
@@ -18,7 +18,45 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - run: |
-          git ls-files -s -- src script test scripts admin ../../frontend/ver-004/game ../../frontend/ver-004/tests ../../docs/ver-004
-          git grep -nEi "160[_,]?000|totalSupply|[.]grant[(]|[.]rewardQuest|setBudgets|setStarterGrant|[.]0[0-9] ether|[.]fee[(]|setFee[(]|reward [=]=|reward [>]|[.]list[(]" -- test | cut -c1-180
-          git grep -niE "160[_,]?000|增发|增铸|铸造 SEED|mint.* SEED|SEED.*mint|0[.]01 SEED" -- ../../docs/ver-004 | cut -c1-240
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf
+        with:
+          version: v1.11.0
+          cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - name: Inspect creation and runtime sizes
+        run: |
+          node -e "for(const k of ['Seed','LaunchMarket','Marketplace','TriggerRegistry','RecipeVault','WishingPool','Genesis','OfficialStore','MintController','Wildlife','RoundRandomness','LaunchFactory','AttributeRegistry','BalanceFactory','GameEngine','SeedFactory']) {const fs=require('node:fs');const f=fs.readdirSync('out').find(dir=>fs.existsSync('out/'+dir+'/'+k+'.json'));const a=require('./out/'+f+'/'+k+'.json');console.log(k,'runtime',(a.deployedBytecode.object.length-2)/2,'creation',(a.bytecode.object.length-2)/2)}"
+      - name: Check rehearsal build and interface digests
+        run: |
+          node --input-type=module <<'JS'
+          import {kitData} from './scripts/browser-kit.mjs'
+          import {releaseTag} from './scripts/deploy-core.mjs'
+          import {json} from './scripts/rounds.mjs'
+          for(const name of ['dashboard','example']){
+            const {buildSha256,abiSha256,genesisDigest}=kitData(releaseTag,'0x'+'01'.repeat(20),json('config/genesis.'+name+'.json'),10).plan
+            console.log('Pins:',name,buildSha256,abiSha256,genesisDigest)
+          }
+          JS
+      - name: Verify candidate FarmBalance fingerprint
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs'
+          import {keccak256} from 'ethers'
+          const code=JSON.parse(fs.readFileSync('out/FarmBalance.sol/FarmBalance.json')).deployedBytecode.object
+          console.log('FarmBalance logic:',keccak256(code))
+          JS
+      - run: npm run check:contracts
+      - run: forge test -vv --no-match-contract '^MythicTest$'
+        if: ${{ !cancelled() }}
+      - run: forge test -vv --match-contract '^MythicTest$' --gas-limit 4000000000
+        if: ${{ !cancelled() }}
+      - run: node admin/build.mjs ../../dist/ver-004-rc4
+        if: ${{ !cancelled() }}
+      - run: node --test --test-concurrency=3 admin/*.test.mjs scripts/*.test.mjs
+        if: ${{ !cancelled() }}
+      - run: node --test ../../frontend/ver-004/tests/*.test.mjs
+        if: ${{ !cancelled() }}
+      - run: cd ../.. && node scripts/check-repository.mjs
+        working-directory: contracts/ver-004
+        if: ${{ !cancelled() }}

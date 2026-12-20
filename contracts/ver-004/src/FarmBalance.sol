@@ -262,7 +262,7 @@ contract FarmBalance is WeatherRules, FeedReserve {
     function setDisposalRule(uint16 bps, uint16 minFee, uint16 maxFee, uint64 expectedRevision)
         external checked(expectedRevision)
     {
-        if (bps > 10000 || minFee > maxFee) revert InvalidTerms();
+        if (bps > 10000 || minFee == 0 || minFee > maxFee) revert InvalidTerms();
         (disposalBps, lowerFee, upperFee) = (bps, minFee, maxFee);
         emit DisposalRuleSet(balanceRevision, bps, minFee, maxFee);
     }
@@ -338,7 +338,7 @@ contract FarmBalance is WeatherRules, FeedReserve {
     }
 
     function setStarterGrant(uint256 amount, uint64 expectedRevision) external checked(expectedRevision) {
-        if (amount > 1_000_000 ether || amount % 1 ether != 0) revert InvalidTerms();
+        if (amount == 0 || amount > 1_000 ether || amount % 1 ether != 0) revert InvalidTerms();
         starterGrant = amount;
         emit StarterGrantSet(balanceRevision, amount);
     }

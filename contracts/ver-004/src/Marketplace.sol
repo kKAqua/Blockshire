@@ -10,7 +10,7 @@ import {Genesis} from "./Genesis.sol";
 import {Homestead} from "./Homestead.sol";
 import {Outflow} from "./Outflow.sol";
 
-/// @notice Non-custodial fixed-price SEED orders. The five collections and treasury come
+/// @notice Non-custodial fixed-price SEED orders. The six collections and treasury come
 /// from one Genesis deployment. The market cannot mint assets, change prices or withdraw.
 contract Marketplace is ReentrancyGuard {
     using SafeERC20 for IERC20;
@@ -43,7 +43,7 @@ contract Marketplace is ReentrancyGuard {
     event FeeChanged(uint64 indexed revision, uint256 bps);
 
     function setFee(uint256 bps, uint64 expectedRevision) external {
-        if (msg.sender != marketRound.homestead().owner() || feeRevision != expectedRevision || bps == 0 || bps > 10000) {
+        if (msg.sender != marketRound.homestead().owner() || feeRevision != expectedRevision || bps == 0 || bps >= 10000) {
             revert InvalidTerms();
         }
         FEE_BPS = bps;
@@ -56,6 +56,8 @@ contract Marketplace is ReentrancyGuard {
         return address(marketRound);
     }
     IERC20 public immutable seed;
+    // Stable activation treasury binding used to verify the round before the
+    // store exists. Actual settlement uses the live buyback reserve below.
     address public immutable treasury;
     address public immutable characters;
     address public immutable pets;
@@ -159,10 +161,13 @@ contract Marketplace is ReentrancyGuard {
     {
         marketRound.checkOpen(3);
         bool unique = _is721(asset);
-        // Every order may be filled one unit at a time. Require that even a
-        // single unit earns at least one wei of SEED at the locked rate.
+        // Every fill must leave at least one whole SEED for both the seller
+        // and the reserve, including a buyer purchasing just one unit.
         uint256 rate = FEE_BPS;
-        if (quantity == 0 || (unique && quantity != 1) || uint256(unitPrice) * rate < 10000 || expiry <= block.number) {
+        if (
+            quantity == 0 || (unique && quantity != 1) || expiry <= block.number
+                || unitPrice % 1 ether != 0 || unitPrice <= _fee(unitPrice, rate)
+        ) {
             revert InvalidTerms();
         }
         if (unique) {
@@ -225,16 +230,20 @@ contract Marketplace is ReentrancyGuard {
         }
     }
 
-    /// @notice Incremental fee = floor(total after * rate) - floor(total before * rate).
-    /// Price and quantity each fit 128 bits, so their full product fits 256.
+    // Round up once per fill, not per item. Dividing the whole-unit price
+    // first leaves enough headroom for any locked rate below 10,000 bps.
+    function _fee(uint256 paid, uint256 rate) private pure returns (uint256) {
+        return Math.ceilDiv((paid / 1 ether) * rate, 10_000) * 1 ether;
+    }
+
+    /// @notice Whole-SEED settlement. Buying several units at once incurs a
+    /// single fee. Separate purchases can cost the seller more in total.
     function quote(uint256 id, uint128 units) public view returns (uint256 paid, uint256 fee, uint256 proceeds) {
         if (status(id) != Status.Open) revert NotOpen();
         Order storage o = orders[id];
         if (units == 0 || units > o.remaining) revert InvalidQuantity();
-        uint256 previous = uint256(o.quantity - o.remaining) * o.unitPrice;
         paid = uint256(units) * o.unitPrice;
-        uint256 rate = orderFeeBps[id];
-        fee = Math.mulDiv(previous + paid, rate, 10000) - Math.mulDiv(previous, rate, 10000);
+        fee = _fee(paid, orderFeeBps[id]);
         proceeds = paid - fee;
     }
 
@@ -247,7 +256,7 @@ contract Marketplace is ReentrancyGuard {
         emit Cancelled(id, msg.sender, o.remaining);
     }
 
-    /// @notice The buyer authorizes the market to spend SEED. Seller and treasury are paid directly.
+    /// @notice The buyer authorizes the market to spend SEED. Seller and buyback reserve are paid directly.
     function buy(uint256 id, uint128 units, uint256 maxPayment, address recipient) external onlyPlayer nonReentrant {
         marketRound.checkOpen(3);
         (uint256 paid, uint256 fee, uint256 proceeds) = quote(id, units);
@@ -265,8 +274,8 @@ contract Marketplace is ReentrancyGuard {
         // departure during receiver callbacks invalidates the rest, even if inventory returns.
         o.remaining -= units;
         ++o.version;
-        if (proceeds != 0) seed.safeTransferFrom(msg.sender, o.seller, proceeds);
-        seed.safeTransferFrom(msg.sender, treasury, fee);
+        seed.safeTransferFrom(msg.sender, o.seller, proceeds);
+        seed.safeTransferFrom(msg.sender, marketRound.homestead().shop(), fee);
         if (unique) IERC721(o.asset).safeTransferFrom(o.seller, recipient, o.tokenId);
         else IERC1155(o.asset).safeTransferFrom(o.seller, recipient, o.tokenId, units, "");
         emit Filled(id, o.seller, msg.sender, recipient, units, paid, fee, o.remaining);

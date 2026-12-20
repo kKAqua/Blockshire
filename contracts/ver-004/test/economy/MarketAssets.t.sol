@@ -55,6 +55,7 @@ contract MarketAssetsTest is MarketScenario {
         vm.startPrank(don);
         farms.safeTransferFrom(don, ALICE, 0, 1, "");
         vm.stopPrank();
+        uint256 beforeVault = seed.balanceOf(treasury);
         _sow(ALICE, 0, 0);
         vm.startPrank(ALICE);
         farms.setApprovalForAll(address(market), true);
@@ -74,7 +75,7 @@ contract MarketAssetsTest is MarketScenario {
         vm.stopPrank();
         (,,, uint256 current,, bool mounted) = home.equipped(ALICE);
         assert(mounted && current == 0 && farms.balanceOf(ALICE, 0) == 1);
-        assert(seed.balanceOf(BOB) == 900 ether && seed.balanceOf(treasury) == 7 ether);
+        assert(seed.balanceOf(BOB) == 900 ether && seed.balanceOf(treasury) == beforeVault + 7 ether);
         assert(market.order(id).remaining == 1 && seed.allowance(BOB, address(market)) == 100 ether);
         vm.roll(vm.getBlockNumber() + home.duration(0, AssetRegistry.Climate.Plains));
         vm.startPrank(ALICE);
@@ -95,13 +96,14 @@ contract MarketAssetsTest is MarketScenario {
         houses.setApprovalForAll(address(market), true);
         uint256 id = market.list(address(houses), 0, 1, 50 ether, _expiry());
         vm.stopPrank();
+        uint256 beforeVault = seed.balanceOf(treasury);
         _allow(BOB, 50 ether);
         vm.startPrank(BOB);
         vm.expectRevert();
         market.buy(id, 1, 50 ether, address(this));
         (,, uint256 current,, bool mounted,) = home.equipped(ALICE);
         assert(mounted && current == 0 && market.status(id) == Marketplace.Status.Open);
-        assert(seed.balanceOf(BOB) == 1000 ether && seed.balanceOf(treasury) == 0);
+        assert(seed.balanceOf(BOB) == 1000 ether && seed.balanceOf(treasury) == beforeVault);
         market.buy(id, 1, 50 ether, BOB);
         vm.stopPrank();
         (,, current,, mounted,) = home.equipped(ALICE);

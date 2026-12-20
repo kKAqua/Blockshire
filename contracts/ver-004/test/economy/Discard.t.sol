@@ -145,7 +145,7 @@ contract DiscardTest is EconomyFixture {
         vm.stopPrank();
         vm.startPrank(ALICE);
         gear.setApprovalForAll(address(market), true);
-        uint256 order = market.list(address(gear), 7006, 1, 1 ether, uint64(block.number + 500));
+        uint256 order = market.list(address(gear), 7006, 1, 2 ether, uint64(block.number + 500));
         gear.setApprovalForAll(address(well), true);
         well.discard(_one(address(gear), 7006, 1));
         vm.stopPrank();
