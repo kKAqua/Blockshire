@@ -2,14 +2,16 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
 ;(async()=>{
   const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true})
   try{
-    const page=await browser.newPage({viewport:{width:1380,height:840},reducedMotion:'reduce'})
-    page.setDefaultTimeout(10000)
+    const live=process.env.LIVE==='1'
+    const page=await browser.newPage(live?{viewport:{width:1280,height:720}}:{viewport:{width:1380,height:840},reducedMotion:'reduce'})
+    page.setDefaultTimeout(live?32000:10000)
     const errors=[]
     page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
     await page.addInitScript(()=>addEventListener('message',e=>{
       if(e.data?.channel==='blockshire:world:3'&&e.data?.cmd==='pose')window.testPose=e.data
     }))
-    await page.goto('http://127.0.0.1:8731/Blockshire/editor/?view=play&version=004&plaza=1&lightTick=425')
+    const origin=live?'https://kkaqua.github.io':'http://127.0.0.1:8731'
+    await page.goto(origin+'/Blockshire/editor/?view=play&version=004&plaza=1&v=glow3&lightTick=375')
     const game=page.frameLocator('#play iframe'),scene=game.frameLocator('#world iframe')
     const canvas=scene.locator('canvas#world')
     const close=()=>game.locator('#dismiss').click()
@@ -25,7 +27,9 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
       return (u,v)=>({position:{x:(u-x)*z,y:(v-y)*z}})
     }
     let pos=await marketView()
+    console.log('public preview',live,await game.locator('#world iframe').getAttribute('src'))
     const open=async()=>{
+      console.log('bin pointer',pos(1505,703))
       await canvas.hover(pos(1505,703))
       await scene.locator('#hint').filter({hasText:'Trash Bin'}).waitFor()
       await canvas.click(pos(1505,703))
