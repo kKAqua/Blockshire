@@ -10,10 +10,10 @@
     if(x<609)return
     if(v>=206&&v<=222&&x<=(r===1?734:744))return true
     if(x>=626&&x<=1172){
-      if(x<800&&v>=305&&v<=328)return r===1||fixed||x<=674
+      if((r===1||x<800)&&v>=305&&v<=328)return r===1||fixed||x<=674
       if(r!==1&&x>=800)return fixed&&Math.abs(v-y(x))<=13
     }
-    if(x>630&&v>299&&v<333||x>650)return false
+    if((x>630&&v>299&&v<333)||x>650)return false
   }
   const atGate=(s)=>s.region===1||fixed
   function guide(s){
@@ -114,7 +114,7 @@
       }
       c.restore()
     }
-    if(ready&&!s.editing)sign(c,coast?1199:fixed?1170:670,coast?252:fixed?y(1170)-46:274,t,!fixed,!!near(s))
+    if(ready&&!s.editing&&(coast||!fixed||a.x>1055))sign(c,coast?1199:fixed?1170:670,coast?252:fixed?y(1170)-46:274,t,!fixed,!!near(s))
   }
   window.Crossing={get fixed(){return fixed},free,paint,pick,near,use,guide,y}
 })()

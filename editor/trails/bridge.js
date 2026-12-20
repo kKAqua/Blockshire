@@ -86,8 +86,22 @@
     // Restore the water behind the old timber landing. Its west post and
     // the stonework overlap. Transfer the landing uphill at native scale.
     c.save()
-    c.clip(new Path2D('M1300 628L1340 593L1450 609V710L1350 724L1300 678Z'))
-    c.drawImage(img,1428,518,53,103,1300,550,160,181)
+    c.clip(new Path2D('M1290 630L1340 603L1353 592L1376 592L1387 607L1411 612L1427 609L1436 618L1446 624L1442 644L1462 665L1452 691L1437 704L1412 703L1382 723L1350 724L1346 688L1300 678Z'))
+    // Remove piles without stretching the ice and foam under the broken span.
+    const river=c.createLinearGradient(1350,600,1430,709)
+    for(const [u,k] of [[0,snow?'#105684':'#087881'],[.45,snow?'#093963':'#08697a'],[1,snow?'#0c4b73':'#086276']])river.addColorStop(u,k)
+    box(river,1270,579,210,159)
+    for(let i=0;i<125;i++){
+      const u=1310+rand(155),v=590+rand(135)
+      box(rand(2)?'#4ee5d62b':'#08225129',u,v,2+rand(15),rand(4)+1)
+      if(i%3===0)box('#98f8f667',u+2,v-1,rand(6)+1,1)
+    }
+    if(snow){
+      shape('#407da1',[[1366,619],[1400,603],[1431,614],[1414,632],[1385,640],[1366,634]])
+      shape('#8fd0ec',[[1365,613],[1399,598],[1431,608],[1411,626],[1382,633],[1366,627]],'#d6f6ff')
+      shape('#b8eaff',[[1370,615],[1390,605],[1406,606],[1397,613],[1378,620]])
+    }
+    seed=18573
     c.restore()
     c.save();c.translate(84,-203)
     c.beginPath();c.ellipse(1370,680,72,27,.14,0,2*Math.PI);c.fillStyle='#11214470';c.fill()
@@ -145,6 +159,20 @@
         }
       }
       course(i,Y,11,top,light)
+    }
+    // Shadows, ivy and foam where the masonry meets the shore.
+    for(let i=0;i<56;i++){
+      const x=1252+rand(82),y=714+rand(6)
+      box('#192d379a',x,y,rand(11)+1,3)
+      if(x<1303){
+        box(snow?'#9cb6cf':'#536635',x,y-3,4+rand(7),5)
+        box(snow?'#ecf8ff':'#a4b952',x,y-3-rand(3),rand(6)+1,3)
+      }else box('#a6ebf0a1',x,y+3,rand(7)+1,1)
+    }
+    for(let i=0;i<19;i++){
+      const x=1254+rand(9),y=677+rand(40)
+      box(snow?'#c4d8f0':'#596438',x,y,4,6)
+      box(snow?'#f7fdff':'#a3ad54',x,y,5,2)
     }
     rail(false)
     return layer

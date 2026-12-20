@@ -2,7 +2,7 @@
 // The original 1536×1024 seasonal painting is also our texture atlas.
 // Keep masks in its pixel coordinates and place every prop by its roots.
 ;(()=>{
-  const start=742,width=1480-start
+  const start=701,width=1480-start
   const clamp=(n,l,h)=>Math.max(l,Math.min(h,n))
   const path=x=>{
     const u=clamp((x-803)/350,0,1)
@@ -215,6 +215,15 @@
     front.fillStyle=snow?'#1b316a28':'#03133338'
     front.fillRect(start,0,width,512)
 
+    // Feather the crowns nearest the west bank without trimming the river.
+    for(const plane of [back,front]){
+      plane.save()
+      plane.globalCompositeOperation='destination-in'
+      const g=plane.createLinearGradient(705,0,761,0)
+      g.addColorStop(0,'#0000');g.addColorStop(.5,'#0000');g.addColorStop(1,'#000')
+      plane.fillStyle=g;plane.fillRect(start,0,width,512)
+      plane.restore()
+    }
     return {img,snow,ground:back.canvas,leaves:front.canvas,hole:surface(352,352)}
   }
   let cache
