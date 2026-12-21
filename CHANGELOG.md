@@ -134,4 +134,9 @@
 - **[世界地图](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&map=1&v=atlas9)**　远山的河流绕过牧场，在工坊和鱼铺之间穿过石桥，从东南入海。农场后门通往东北的风车牧场，南边小路接广场。保留酒馆向西与鱼铺向东南的林间小径。
 - **地标导航**　悬停显示名称并点亮建筑，点击可前往。触屏先点选，再点一次或按下方按钮。农场和牧场的预览沿用当前装配。点击玩家市场、营地仍打开原有功能，鱼铺只到门前。
 
+### 2026-12-21 · 三座农庄与路线
+
+- **[三地地图](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&map=1&v=atlas10)**　广场西北经酒馆通往平原，向北沿工坊西侧上雪山，向东过石桥、经鱼铺抵达海岸。选中农庄时沿路显示指引。
+- **农牧合并**　同一片土地上的农场、牧场共用一个地标。未持有的农庄显示锁标，持有但未装配的引导至背包，已装配的可选择 Farm 或 Ranch。Editor 以当前选中的农场模拟装配。
+
 [农牧与商店规则](docs/ver-004/README.md) · [宠物与秘境](docs/ver-004/BALANCE.zh-CN.md) · [广场试玩](frontend/ver-004/README.md) · [许愿池合约](contracts/ver-004/README.md) · [工具箱](tools/README.md)

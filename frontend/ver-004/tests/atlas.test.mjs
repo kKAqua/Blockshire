@@ -3,78 +3,186 @@ import assert from 'node:assert/strict'
 import {atlasPlan,atlasHit,renderAtlas} from '../game/atlas.mjs'
 import {publishedDesign} from '../game/design.mjs'
 
-const journey=(house,region)=>({draws:[{},{equipped:house},{equipped:region}]})
-test('all equipped house and farm layouts use the same Editor scenes as the world',()=>{
+// Asset IDs follow the collection, not the order of the spots on the map.
+const estates=['plains','coast','highlands']
+const ranches=['windmill','palm','snowpine']
+const stateFor=(farm,house=0)=>({journey:{draws:[{},{equipped:house},farm]}})
+const index=places=>Object.fromEntries(places.map(p=>[p.id,p]))
+
+test('one marker covers the equipped farm, house and ranch in every Editor layout',()=>{
   const {art}=publishedDesign([])
   const layouts=new Set()
-  for(let house=0n;house<3n;house++)for(let region=0n;region<3n;region++){
-    const {layers,places}=atlasPlan({state:{journey:journey(house,region)},sceneKind:'room'})
-    for(const path of layers)assert.ok(art[path],path)
-    assert.match(layers[1],['windmill','palm','snowpine'].map(x=>new RegExp(x))[Number(region)])
-    layouts.add(layers[0])
-    assert.deepEqual(places.filter(p=>p.current).map(p=>p.id),['farm'])
+  for(let house=0;house<3;house++)for(const [region,id] of estates.entries()){
+    const state=stateFor({equipped:region},house)
+    for(const sceneKind of ['farm','room','ranch']){
+      const {places,layers}=atlasPlan({state,sceneKind})
+      for(const path of layers)assert.ok(art[path],path)
+      assert.equal(layers[1],'estate/ranch-'+ranches[region]+'.webp')
+      layouts.add(layers[0])
+      assert.deepEqual(places.filter(p=>p.current).map(p=>p.id),[id])
+      const at=index(places)
+      for(const [i,key] of estates.entries()){
+        assert.equal(at[key].region,i)
+        assert.equal(at[key].access,i===region?'equipped':'locked')
+      }
+    }
   }
   assert.equal(layouts.size,9)
 })
-test('each illustrated destination matches its keyboard landmark',()=>{
-  for(const p of atlasPlan({}).places)assert.equal(atlasHit(p.x,p.y),p.id)
-  // The hearth, the counter and the canvas roof belong to different stops.
-  for(const [x,y,id] of [[646,538,'forge'],[719,591,'forge'],[738,693,'trade'],[642,885,'camp'],
-    [334,772,'stalls'],[965,648,'bridge'],[1147,603,'fishery'],[390,332,'farm'],[698,166,'ranch']]){
-    assert.equal(atlasHit(x,y),id)
+
+test('wallet access uses current holdings independently of draw history or the selected terrain',()=>{
+  const access=farm=>{
+    const at=index(atlasPlan({state:stateFor(farm)}).places)
+    return estates.map(id=>at[id].access)
   }
-  for(const [x,y] of [[-10,4],[0,0],[900,445],[946,551],[1474,452],[1196,664],[100,591],[1536,1024],[NaN,55]]){
-    assert.equal(atlasHit(x,y),undefined)
+  assert.deepEqual(access({equipped:0n,held:[0n,2n],tokenId:1n}),['equipped','locked','held'])
+  assert.deepEqual(access({equipped:1n,held:[1n,0n]}),['held','equipped','locked'])
+  assert.deepEqual(access({equipped:2n,held:[1n,2n]}),['locked','held','equipped'])
+  assert.deepEqual(access({equipped:1n,held:[2n]}),['locked','locked','held'])
+  for(const farm of [undefined,{},{equipped:0n,held:[]},{equipped:3n},{equipped:0n,held:null}]){
+    assert.deepEqual(access(farm),['locked','locked','locked'])
+  }
+  const stale=atlasPlan({state:stateFor({equipped:2n,held:[]}),sceneKind:'ranch'})
+  assert.equal(stale.places.some(p=>p.current),false)
+})
+
+test('Studio names update each estate without granting travel or changing its location',()=>{
+  const rows=[{collection:'Houses',id:'1',name:'Villa'},{collection:'Farms',id:'1',name:'Summer Bay'}]
+  const {places}=atlasPlan({state:stateFor({equipped:0}),sceneKind:'farm',rows})
+  const {coast,plains}=index(places)
+  assert.equal(coast.label,'Summer Bay')
+  assert.equal(coast.access,'locked')
+  assert.equal(atlasHit(coast.x,coast.y),'coast')
+  assert.equal(plains.current,true)
+})
+
+test('each estate covers its cottage, fields and animal pen with one shared hit area',()=>{
+  const {places}=atlasPlan({})
+  assert.equal(places.length,11)
+  for(const p of places)assert.equal(atlasHit(p.x,p.y,0),p.id)
+  const samples={
+    plains:[[149,318],[252,346],[356,347]],
+    highlands:[[635,187],[753,158],[718,224],[781,225]],
+    coast:[[1223,525],[1310,578],[1383,560]],
+    tavern:[[215,632]],market:[[419,733]],forge:[[532,631],[592,665]],
+    stalls:[[262,830]],trade:[[584,766]],camp:[[604,881]],
+    bridge:[[729,711]],fishery:[[883,677],[943,649]]
+  }
+  for(const [id,points] of Object.entries(samples)){
+    for(const [x,y] of points)assert.equal(atlasHit(x,y,0),id,id+' at '+x+','+y)
+  }
+  // Roads, river, open sea and mountain peaks are scenery.
+  for(const [x,y] of [[280,477],[560,378],[1084,687],[990,392],[1483,448],
+    [746,48],[0,0],[-1,125],[1536,1024],[NaN,55]]){
+    assert.equal(atlasHit(x,y),undefined,x+','+y)
   }
 })
-test('the farm exits, west bank shops and eastern landing keep their relative positions',()=>{
-  const {places}=atlasPlan({sceneKind:'workshop'})
-  const at=Object.fromEntries(places.map(p=>[p.id,p]))
+
+test('three routes connect the square to the northwest field, northern pass and east coast',()=>{
+  const at=index(atlasPlan({sceneKind:'workshop'}).places)
   assert.equal(at.forge.current,true)
-  assert.ok(at.farm.x<at.ranch.x&&at.farm.y>at.ranch.y&&at.farm.y<at.market.y)
+  assert.ok(at.plains.x<at.market.x&&at.plains.y<at.tavern.y)
+  assert.ok(at.highlands.y<at.plains.y&&at.highlands.x>at.market.x&&at.highlands.x<at.fishery.x)
   assert.ok(at.tavern.x<at.market.x&&at.tavern.y<at.market.y)
   assert.ok(at.stalls.x<at.market.x&&at.stalls.y>at.market.y)
   assert.ok(at.forge.x>at.market.x&&at.forge.y<at.trade.y&&at.trade.y<at.camp.y)
-  assert.ok(at.bridge.x>Math.max(at.forge.x,at.trade.x,at.camp.x)&&at.bridge.x<at.fishery.x)
+  assert.ok(at.bridge.x>Math.max(at.forge.x,at.trade.x,at.camp.x))
+  assert.ok(at.bridge.x<at.fishery.x&&at.fishery.x<at.coast.x)
 })
-test('landmarks stay usable during image loads and trigger only navigation',async t=>{
+
+// Exercise both native landmark buttons and the scaled canvas without loading images.
+async function mount(t,farm){
   const original=globalThis.document
   t.after(()=>{globalThis.document=original})
-  let focused
-  const element=()=>({
-    style:{},dataset:{},children:[],
-    append(el){this.children.push(el)},
-    setAttribute(k,v){this[k]=v},
-    click(){this.onclick()},
-    focus(){focused=this}
+  const calls=[]
+  const element=tag=>({
+    tagName:tag.toUpperCase(),style:{setProperty(){}},dataset:{},children:[],
+    append(...nodes){this.children.push(...nodes)},
+    setAttribute(k,v){this[k]=String(v)},
+    click(){this.onclick({detail:0})},
+    focus(){globalThis.document.activeElement=this;this.onfocus?.()}
   })
   globalThis.document={createElement:element}
-  const host=element(),calls=[]
-  await renderAtlas(host,{sceneKind:'tavern',travel:(...args)=>calls.push('go '+args.join(' ')),open:id=>calls.push('open '+id)})
-  const [map]=host.children
-  const [canvas,...pins]=map.children
-  assert.equal(pins.length,10)
-  assert.equal(pins.find(p=>p['aria-current']==='location').dataset.place,'tavern')
-  pins[0].onkeydown({key:'ArrowRight',preventDefault(){}})
-  assert.equal(focused,pins[1])
-  pins.forEach(pin=>pin.click())
-  assert.deepEqual(calls,['go farm','go ranch','go tavern','go market','open market','open camp',
-    'go market counter','go market stalls','go market bridge','go market fishery'])
+  const host=element('div')
+  await renderAtlas(host,{sceneKind:'tavern',state:stateFor(farm),
+    travel:(...args)=>calls.push(['travel',...args]),open:id=>calls.push(['open',id])})
+  const [map,footer]=host.children
+  const [canvas,...buttons]=map.children
+  const pins=Object.fromEntries(buttons.map(p=>[p.dataset.place,p]))
+  const visibleActions=()=>footer.children.filter(el=>el.tagName==='BUTTON'&&!el.hidden)
   canvas.getBoundingClientRect=()=>({left:10,top:100,width:384,height:256})
-  const e={clientX:185,clientY:314,pointerType:'mouse',detail:1}
-  canvas.onpointermove(e)
-  assert.equal(pins[5].dataset.show,'yes')
-  map.onpointerleave(e)
-  assert.equal(pins[5].dataset.show,'no')
-  canvas.onclick(e)
-  assert.equal(calls.at(-1),'open camp')
-  const tap={clientX:281,clientY:241,pointerType:'touch',detail:1}
-  map.onpointerdown(tap)
-  canvas.onclick(tap)
-  assert.equal(pins.at(-1).dataset.show,'yes')
-  assert.equal(calls.length,11,'touch previews the destination before traveling')
-  canvas.onclick(tap)
-  assert.equal(calls.at(-1),'go market fishery')
-  canvas.onclick({clientX:380,clientY:200})
-  assert.equal(calls.length,12,'sea is scenery')
+  function point(x,y,pointerType='mouse'){
+    return {clientX:10+x/4,clientY:100+y/4,pointerType,detail:1}
+  }
+  function click(x,y,type){
+    const event=point(x,y,type)
+    map.onpointerdown(event)
+    canvas.onclick(event)
+  }
+  return {map,canvas,pins,calls,visibleActions,point,click}
+}
+
+test('locked estates can be previewed but never entered by keyboard, mouse or repeated taps',async t=>{
+  const {pins,calls,visibleActions,click}=await mount(t,{equipped:0n,held:[0n]})
+  for(const [id,x,y] of [['coast',1220,524],['highlands',634,181]]){
+    const pin=pins[id]
+    assert.equal(pin['aria-disabled'],'true')
+    pin.focus()
+    pin.click()
+    click(x,y)
+    click(x,y,'touch')
+    click(x,y,'touch')
+    assert.equal(pin.dataset.show,'yes')
+    assert.deepEqual(visibleActions(),[])
+    assert.deepEqual(calls,[])
+  }
+})
+
+test('a held but inactive farm opens equipment instead of silently switching land',async t=>{
+  const {pins,calls,click}=await mount(t,{equipped:2n,held:[1n,2n]})
+  pins.coast.click()
+  assert.deepEqual(calls,[['open','bag']])
+  click(1383,560)
+  assert.deepEqual(calls,[['open','bag'],['open','bag']])
+})
+
+test('the equipped marker offers separate farm and ranch destinations after selection',async t=>{
+  const {pins,calls,visibleActions,click,map}=await mount(t,{equipped:1})
+  pins.coast.click()
+  map.onpointerleave({pointerType:'mouse'})
+  const [farm,ranch]=visibleActions()
+  assert.match(farm.textContent,/Farm/)
+  assert.match(ranch.textContent,/Ranch/)
+  assert.deepEqual(calls,[])
+  farm.click()
+  assert.deepEqual(calls,[['travel','farm']])
+  click(1383,560,'touch')
+  assert.equal(visibleActions().length,2)
+  visibleActions()[1].click()
+  assert.deepEqual(calls,[['travel','farm'],['travel','ranch']])
+  click(632,188,'touch')
+  assert.deepEqual(visibleActions(),[],'a locked preview must clear earlier travel choices')
+})
+
+test('town landmarks preserve existing routes, directional focus and touch confirmation',async t=>{
+  const {map,canvas,pins,calls,point,click}=await mount(t,{equipped:0})
+  assert.equal(pins.tavern['aria-current'],'location')
+  pins.bridge.onkeydown({key:'ArrowRight',preventDefault(){}})
+  assert.equal(document.activeElement,pins.fishery)
+  for(const id of ['tavern','market','trade','camp','forge','stalls','bridge','fishery'])pins[id].click()
+  assert.deepEqual(calls,[['travel','tavern'],['travel','market'],['open','market'],['open','camp'],
+    ['travel','market','counter'],['travel','market','stalls'],['travel','market','bridge'],['travel','market','fishery']])
+  canvas.onpointermove(point(600,880))
+  assert.equal(pins.camp.dataset.show,'yes')
+  map.onpointerleave({pointerType:'mouse'})
+  assert.equal(pins.camp.dataset.show,'no')
+  click(600,880)
+  assert.deepEqual(calls.at(-1),['open','camp'])
+  click(883,677,'touch')
+  assert.equal(pins.fishery.dataset.show,'yes')
+  assert.equal(calls.length,9)
+  click(883,677,'touch')
+  assert.deepEqual(calls.at(-1),['travel','market','fishery'])
+  click(1483,448)
+  assert.equal(calls.length,10)
 })

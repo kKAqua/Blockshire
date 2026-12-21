@@ -3,10 +3,10 @@
 globalThis.createNoticeBoard=function(onVisible){
   const updates=[
     {
-      version:'004',date:'2026-12-21',stage:'Editor preview',title:'A new world map',
+      version:'004',date:'2026-12-21',stage:'Editor preview',title:'Three roads from the square',
       notes:[
-        'Follow the road from the farm up to the windmill, or head south to the square. The fishmonger is across the stone bridge.',
-        'Hover over a landmark to see its name. On touch screens, tap to preview it, then tap again to visit.'
+        'Look northwest for the plains and north for the snowy highlands. Cross the stone bridge and follow the road past the fishmonger to the coast.',
+        'Select your homestead on the map to choose Farm or Ranch. A lock marks land you do not own. Equip another farm from your bag.'
       ]
     },
     {

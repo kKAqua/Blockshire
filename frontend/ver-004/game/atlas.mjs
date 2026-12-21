@@ -1,47 +1,72 @@
-// The relief, outlines, label anchors and navigation use one north-up coordinate system.
-// An Editor save can supply a preview image but never a link or a travel instruction.
+// One north-up coordinate system for the illustration, routes and hit testing.
+// A landmark names a place, never an NFT to equip or a contractual action.
 const W=1536,H=1024
-const world=new URL('./woodlands-05e1a15ac.webp',import.meta.url).href
+const world=new URL('./woodlands-4df1dfacc.webp',import.meta.url).href
 const artRoot=new URL('../../editor/art/',import.meta.url)
 const houses=['cabin','hall','tree']
+// Farm IDs follow the inventory, not the order of the trails on the map.
 const regions=['plains','coast','highlands']
 const ranches=['windmill','palm','snowpine']
+const routes={
+  plains:'M377 674 Q338 658 328 621 C327 578 236 570 258 528 C290 482 307 484 218 441 Q166 419 205 388',
+  highlands:'M445 670 C476 637 506 585 480 548 C453 472 672 482 650 428 C636 408 553 409 562 373 C574 336 729 347 695 300 C677 279 576 277 635 236',
+  coast:'M496 726 L642 722 Q719 694 804 722 Q908 744 980 711 C1081 655 1204 741 1208 664 Q1208 632 1262 614'
+}
 const destinations=[
-  ['farm','Farm',268,320,'House, well and fields',
-    [112,354,125,300,162,268,178,257,178,234,203,230,207,248,246,231,298,282,354,281,379,266,414,271,449,301,458,342,446,378,326,395,264,382,194,391]],
-  ['ranch','Ranch',694,227,'Pens and feeding troughs',
-    [551,275,564,241,630,222,654,218,625,193,664,161,632,121,654,100,685,134,726,106,748,129,704,163,730,185,785,198,800,216,834,221,847,269,796,306,721,330,649,322,578,300]],
-  ['tavern','Tavern',270,555,'Requests and the official shop',
-    [154,583,162,504,237,466,303,456,338,472,375,506,375,531,395,568,403,592,323,632,263,643,200,625]],
-  ['market','Market',500,661,'The wishing pool and town square',
-    [405,667,421,635,460,614,479,614,468,589,481,581,500,591,529,581,535,599,521,611,563,625,591,652,593,679,566,707,517,722,466,717,424,701]],
-  ['trade','Player market',704,709,'Browse player listings',
-    [610,729,626,674,662,661,686,654,776,686,779,735,725,758,660,750]],
-  ['camp','Camp',703,856,'Choose a companion',
-    [570,883,580,854,611,846,615,824,652,816,684,798,719,806,754,808,757,775,791,779,815,804,818,869,763,906,629,918]],
-  // These stops enter the existing plaza at the matching outdoor landing.
-  ['forge','Workshop',707,493,'Arrive at the smith’s counter',
-    [574,548,590,493,622,485,616,436,648,428,681,405,687,379,712,380,716,397,764,429,770,453,803,474,806,497,818,553,759,599,700,621,651,606,656,574,608,569],'counter'],
-  ['stalls','Produce stall',312,783,'Visit the produce stand',
-    [226,803,242,777,236,732,277,709,310,733,344,727,390,773,418,781,414,825,327,843,264,831],'stalls'],
-  ['bridge','Stone bridge',880,644,'Cross to the east bank',
-    [786,671,797,596,813,587,819,605,879,596,947,606,950,588,969,594,981,676,947,698,929,676,893,665,856,668,823,695],'bridge'],
-  ['fishery','Fishmonger',1099,563,'East bank · Outside the shop',
-    [980,613,985,553,1005,536,1072,522,1100,488,1102,463,1126,460,1135,479,1179,510,1185,535,1205,547,1190,610,1132,630,1071,640,1017,629],'fishery']
+  ['plains','Emerald Plains',239,328,'Northwest · Beside the tavern',
+    [81,349,92,314,133,276,132,262,152,260,155,272,192,259,223,289,282,276,326,290,383,311,405,346,396,373,340,391,215,397,135,382,89,365]],
+  ['highlands','Frostpeak Highlands',708,187,'North · Up the mountain pass',
+    [552,214,561,187,593,148,595,124,616,124,619,134,663,132,702,171,723,155,701,149,725,130,707,108,724,90,751,116,779,89,798,104,769,133,793,156,778,176,781,180,837,197,859,215,852,241,807,264,726,265,644,248,587,234]],
+  ['coast','Sunshore Coast',1305,543,'East · Across the bridge, past the fishmonger',
+    [1154,565,1160,524,1154,507,1195,485,1193,470,1215,469,1220,483,1255,468,1288,503,1324,498,1412,522,1465,565,1444,590,1379,619,1324,630,1250,617,1206,591,1168,578]],
+  ['tavern','Tavern',228,642,'Requests and the official shop',
+    [128,677,128,608,166,588,239,560,267,561,311,600,305,625,328,653,336,682,269,710,210,718,153,699]],
+  ['market','Market',418,728,'The wishing pool and town square',
+    [339,743,351,712,391,695,402,695,387,675,394,666,418,675,442,665,448,675,433,695,471,707,496,731,493,754,464,773,419,782,380,775,349,761]],
+  ['trade','Player market',581,770,'Browse player listings',
+    [503,776,515,755,532,730,558,734,572,725,643,747,650,786,613,813,562,805,521,792]],
+  ['camp','Camp',579,891,'Choose a companion',
+    [469,910,478,886,509,880,527,853,570,844,608,851,630,843,636,815,660,826,661,848,679,851,682,918,624,941,550,949,502,933]],
+  ['forge','Workshop',578,615,'Arrive at the smith’s counter',
+    [491,643,501,609,504,556,535,550,563,533,564,513,594,510,596,533,624,546,638,574,665,592,673,638,645,672,593,706,529,688,526,661],'counter'],
+  ['stalls','Produce stall',272,830,'Visit the produce stand',
+    [195,852,204,823,193,786,229,769,255,793,296,783,326,813,354,826,354,862,275,886,221,873],'stalls'],
+  ['bridge','Stone bridge',725,721,'Cross to the east bank',
+    [647,741,653,683,670,678,675,689,723,683,774,688,779,674,794,679,805,749,777,767,758,750,723,741,698,748,680,765],'bridge'],
+  ['fishery','Fishmonger',894,655,'East bank · Outside the shop',
+    [802,695,808,637,836,628,900,617,905,573,931,573,940,592,974,611,973,630,991,641,978,694,943,713,876,721,826,713],'fishery']
 ].map(([id,label,x,y,hint,edge,gate])=>({id,label,x,y,hint,edge,gate,top:Math.min(...edge.filter((_,i)=>i%2))}))
 
-export function atlasPlan({state,sceneKind,rows=[]}){
-  const slot=i=>{
-    const n=state?.journey?.draws?.[i]?.equipped
-    return [0n,1n,2n,0,1,2].includes(n)?Number(n):0
+function slot(n){
+  return [0n,1n,2n,0,1,2].includes(n)?Number(n):undefined
+}
+function accessFor(state,region){
+  const farms=state?.journey?.draws?.[2]
+  const active=slot(farms?.equipped)===region
+  // The wallet supplies current balances. Practice supplies only its selected estate.
+  if(farms?.held!==undefined){
+    if(!Array.isArray(farms.held)||!farms.held.some(id=>slot(id)===region))return 'locked'
+    if(!active)return 'held'
   }
-  const region=slot(2),house=slot(1)
-  const farm=rows.find(r=>r.collection==='Farms'&&String(r.id)===String(region))?.name
-  const here=sceneKind==='room'?'farm':sceneKind==='workshop'?'forge':sceneKind
+  return active?'equipped':'locked'
+}
+
+export function atlasPlan({state,sceneKind,rows=[]}){
+  const draws=state?.journey?.draws
+  const region=slot(draws?.[2]?.equipped),house=slot(draws?.[1]?.equipped)??0
+  const atHome=['room','farm','ranch'].includes(sceneKind)
+  const here=sceneKind==='workshop'?'forge':sceneKind
+  const layers=region===undefined?[]:['estate/'+houses[house]+'-'+regions[region]+'.webp','estate/ranch-'+ranches[region]+'.webp']
   return {
-    layers:['estate/'+houses[house]+'-'+regions[region]+'.webp','estate/ranch-'+ranches[region]+'.webp','plaza/plaza.png'],
-    places:destinations.map(p=>({...p,current:p.id===here,
-      hint:p.id==='farm'&&farm?farm+' · Fields and well':p.hint}))
+    layers,
+    places:destinations.map(p=>{
+      const id=regions.indexOf(p.id)
+      if(id<0)return {...p,current:p.id===here}
+      const label=rows.find(r=>r.collection==='Farms'&&String(r.id)===String(id))?.name||p.label
+      const access=accessFor(state,id)
+      const hint=access==='locked'?'Locked · '+p.hint:access==='held'?'Owned · Equip in Bag':'Choose Farm or Ranch'
+      return {...p,label,region:id,access,hint,current:atHome&&access==='equipped'}
+    })
   }
 }
 
@@ -101,31 +126,54 @@ function inset(c,img,plots){
   }
 }
 
-function light(c,img,p){
+function light(c,img,p,places){
   c.drawImage(img,0,0,W,H)
-  if(!p)return
-  const {edge}=p
   c.save()
-  c.fillStyle='rgba(4,18,38,.25)'
-  c.fillRect(0,0,W,H)
-  c.beginPath()
-  for(let i=0;i<edge.length;i+=2)c.lineTo(edge[i],edge[i+1])
-  c.closePath()
-  c.lineJoin='round'
-  c.shadowColor='#ffb323'
-  c.shadowBlur=23
-  c.strokeStyle='#ffcb45'
-  c.lineWidth=10
-  c.stroke()
-  c.shadowBlur=0
-  c.strokeStyle='#fff0a4'
-  c.lineWidth=5
-  c.stroke()
-  c.clip()
-  c.drawImage(img,0,0,W,H)
-  c.globalCompositeOperation='screen'
-  c.fillStyle='rgba(255,199,86,.18)'
-  c.fillRect(0,0,W,H)
+  const outline=({edge})=>{
+    c.beginPath()
+    for(let i=0;i<edge.length;i+=2)c.lineTo(edge[i],edge[i+1])
+    c.closePath()
+  }
+  for(const place of places){
+    if(place.access!=='locked')continue
+    outline(place)
+    c.fillStyle='rgba(14,30,53,.28)'
+    c.fill()
+  }
+  if(p){
+    c.fillStyle='rgba(4,18,38,.25)'
+    c.fillRect(0,0,W,H)
+    c.lineJoin=c.lineCap='round'
+    const locked=p.access==='locked'
+    // Trace only the selected road, following the arch and all three bends.
+    if(p.access){
+      c.save()
+      const path=new Path2D(routes[p.id])
+      c.setLineDash([1,16])
+      c.lineWidth=11
+      c.strokeStyle='#412e28b0'
+      c.stroke(path)
+      c.lineWidth=7
+      c.strokeStyle=locked?'#e7ebe8':'#fff2a5'
+      c.stroke(path)
+      c.restore()
+    }
+    outline(p)
+    c.shadowColor=locked?'#6fa0bf':'#ffb323'
+    c.shadowBlur=21
+    c.strokeStyle=locked?'#86a6bb':'#ffcb45'
+    c.lineWidth=10
+    c.stroke()
+    c.shadowBlur=0
+    c.strokeStyle=locked?'#e9f0ef':'#fff0a4'
+    c.lineWidth=5
+    c.stroke()
+    c.clip()
+    c.drawImage(img,0,0,W,H)
+    if(!locked)c.globalCompositeOperation='screen'
+    c.fillStyle=locked?'rgba(15,34,54,.25)':'rgba(255,199,86,.18)'
+    c.fillRect(0,0,W,H)
+  }
   c.restore()
 }
 
@@ -143,59 +191,95 @@ export function renderAtlas(host,ctx){
   thumb.width=240;thumb.height=160
   thumb.setAttribute('aria-hidden','true')
   const caption=add(footer,'div','atlas-caption')
+  caption.setAttribute('aria-live','polite')
   const name=add(caption,'strong','atlas-here')
   const note=add(caption,'span','atlas-note')
   const action=add(footer,'button','atlas-action')
-  action.type='button'
-  action.hidden=true
+  const ranch=add(footer,'button','atlas-action secondary','Ranch')
+  action.type=ranch.type='button'
   let img,active,armed
   const previews=new Map()
-  function preview(p){
+  function preview(p,kind=ctx.sceneKind==='ranch'&&p.current?'ranch':'farm'){
     const g=thumb.getContext?.('2d')
     if(!g||!img)return
-    const w=Math.max(230,Math.max(...p.edge.filter((_,i)=>!(i%2)))-Math.min(...p.edge.filter((_,i)=>!(i%2)))+66)
-    const h=w*2/3
+    const xs=p.edge.filter((_,i)=>!(i%2))
+    const w=Math.max(230,Math.max(...xs)-Math.min(...xs)+60),h=w*2/3
     g.drawImage(img,p.x-w/2,p.y-h/2,w,h,0,0,thumb.width,thumb.height)
-    const i=['farm','ranch'].indexOf(p.id)
-    if(i<0)return
+    if(p.access!=='equipped')return
+    const i=kind==='ranch'?1:0
+    thumb.dataset.kind=kind
     if(!previews.has(i)){
       const path=layers[i],fallback=new URL(path,artRoot).href,src=ctx.art?.[path]
       const custom=typeof src==='string'&&(src.startsWith(artRoot.href)||/^data:image\/(png|webp|jpeg);base64,/.test(src))
       previews.set(i,custom&&src!==fallback?load(src).then(a=>a||load(fallback)):load(fallback))
     }
     previews.get(i).then(a=>{
-      if(a&&thumb.isConnected&&(active||here)===p)inset(g,a,i===0?ctx.state?.journey?.garden?.plots:undefined)
+      if(a&&thumb.isConnected&&(active||here)===p&&thumb.dataset.kind===kind)
+        inset(g,a,i===0?ctx.state?.journey?.garden?.plots:undefined)
     })
   }
-  function visit(p){
+  function visit(p,kind){
+    if(p.access){
+      // Re-read inventory at activation, including the two footer shortcuts.
+      const access=accessFor(ctx.state,p.region)
+      if(access!==p.access||access==='locked')return
+      if(access==='held')return ctx.open('bag')
+      if(kind==='farm'||kind==='ranch')ctx.travel(kind)
+      return
+    }
     if(p.id==='trade')ctx.open('market')
     else if(p.id==='camp')ctx.open('camp')
     else if(p.gate)ctx.travel('market',p.gate)
     else ctx.travel(p.id)
   }
-  function show(p,touch=false){
-    active=p
-    armed=touch?p:undefined
-    if(c&&img)light(c,img,p)
+  let highlighted
+  function highlight(p){
+    highlighted=p
+    if(c&&img)light(c,img,p,places)
     for(const [i,pin] of pins.entries()){
       pin.dataset.show=p===places[i]?'yes':'no'
     }
+  }
+  function show(p,choose=false){
+    active=p
+    armed=choose?p:undefined
+    highlight(p)
     const info=p||here
     thumb.hidden=!info||!img
     if(info)preview(info)
-    name.textContent=p?p.label:here?'Here · '+(ctx.sceneKind==='room'?'Home':here.label):'BlockShire'
-    note.textContent=p?p.hint:'Select a landmark'
-    action.hidden=!armed
-    if(armed)action.textContent=(p.id==='trade'||p.id==='camp'?'Open':'Go')+' ›'
+    const location=here?.access?({room:'Home',ranch:'Ranch',farm:'Farm'})[ctx.sceneKind]:here?.label
+    name.textContent=p?p.label:here?'Here · '+location:'BlockShire'
+    note.textContent=p?p.hint:here?.access?here.label:'Select a landmark'
+    const estate=armed?.access==='equipped'
+    action.hidden=!armed||armed.access==='locked'
+    ranch.hidden=!estate
+    footer.dataset.estate=estate?'yes':'no'
+    if(armed)action.textContent=estate?'Farm':p.access==='held'?'Bag ›':p.id==='trade'||p.id==='camp'?'Open ›':'Go ›'
   }
-  action.onclick=()=>{if(armed)visit(armed)}
+  action.onclick=()=>{if(armed)visit(armed,'farm')}
+  ranch.onclick=()=>{if(armed?.access==='equipped')visit(armed,'ranch')}
+  for(const [button,kind] of [[action,'farm'],[ranch,'ranch']]){
+    button.onfocus=button.onpointerenter=()=>{if(armed?.access==='equipped')preview(armed,kind)}
+  }
   let touch=false
   map.onkeydown=()=>{touch=false}
   map.onpointerdown=e=>{touch=e.pointerType==='touch'||e.pointerType==='pen'}
   function select(p,e){
     if(!p)return show()
+    if(p.access==='locked')return show(p)
+    if(p.access==='equipped'){
+      show(p,true)
+      if(e?.detail===0)action.focus()
+      return
+    }
     if(e?.detail!==0&&(touch||e?.pointerType==='touch')&&armed!==p)return show(p,true)
     visit(p)
+  }
+  // A chosen estate keeps its footer controls while the pointer crosses town.
+  function hover(p){
+    if(armed){
+      if(highlighted!==(p||armed))highlight(p||armed)
+    }else if(p!==active)show(p)
   }
   const pins=places.map((p,i)=>{
     const pin=add(map,'button','atlas-pin')
@@ -207,11 +291,15 @@ export function renderAtlas(host,ctx){
     pin.setAttribute('aria-label',p.label)
     pin.setAttribute('aria-description',p.hint)
     if(p.current)pin.setAttribute('aria-current','location')
+    if(p.access==='locked'){
+      pin.setAttribute('aria-disabled','true')
+      add(pin,'span','atlas-lock').setAttribute('aria-hidden','true')
+    }
     add(pin,'span','atlas-sign',p.label)
     pin.onclick=e=>select(p,e)
     pin.onfocus=()=>{if(!touch||pin.matches?.(':focus-visible'))show(p)}
     pin.onblur=()=>{if(!armed)show()}
-    pin.onpointerenter=e=>{if(e.pointerType==='mouse')show(p)}
+    pin.onpointerenter=e=>{if(e.pointerType==='mouse')hover(p)}
     pin.onkeydown=e=>{
       const direction={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]
       if(!direction||e.ctrlKey||e.altKey||e.metaKey)return
@@ -242,13 +330,13 @@ export function renderAtlas(host,ctx){
     touch=false
     const p=locate(e)
     canvas.style.cursor=p?'pointer':''
-    if(p!==active||armed)show(p)
+    hover(p)
   }
-  map.onpointerleave=e=>{if(e.pointerType==='mouse'&&!armed)show()}
+  map.onpointerleave=e=>{if(e.pointerType==='mouse')hover()}
   canvas.onclick=e=>select(locate(e),e)
   show()
-  // Keep all native controls usable on slow connections and if the map is offline.
-  if(!c||typeof Image==='undefined')return
+  // Keep native controls usable on slow connections and if the map is offline.
+  if(!c||typeof Image==='undefined'){map.dataset.state='offline';return}
   return load(world).then(a=>{
     if(canvas.isConnected===false)return
     img=a
