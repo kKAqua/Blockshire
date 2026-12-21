@@ -2,24 +2,47 @@
 
 [中文白皮书](../../../docs/ver-004/README.md#store) · [部署与恢复](../ROUNDS.md) · [公开记录导入](../scripts/IMPORT.md) · [English](#english)
 
-[管理台](https://kkaqua.github.io/Blockshire/ver-004/)默认使用沙盒。**RC4 尚未部署，沙盒调整只在当前页面生效。** [Genesis 预设](../config/genesis.dashboard.json)与[原始示例](../config/genesis.example.json)可用于核对初始配置。真实操作需先连接对应部署并核对网络、合约地址和权限。
+[管理台](https://kkaqua.github.io/Blockshire/ver-004/)默认使用沙盒。**RC4 尚未部署，沙盒调整只影响预览。** [Genesis 预设](../config/genesis.dashboard.json)与[原始示例](../config/genesis.example.json)可用于核对初始配置。真实操作需先连接对应部署并核对网络、合约地址和权限。
 
 总览统计工具箱使用情况和运营数据。按 `/` 搜索参数、资产编号或合约方法。「参数」将规则分为七组。「资产」提供单款编辑和批量对照。「系统」集中管理轮次、金库、操作记录和部署草稿。
 
-「系统 → 资金金库」按实际托管地址展示配方款项。新轮次的角色、房屋、农场、宠物与道具五类配方共用一个金库，SEED 和 NFT 余额各计一次。原有独立金库的清单仍按类别列出。划转时 SEED 只能进入回购池，NFT 只能进入官方库存。合约共用地址时，操作记录按事件所属功能归类，权限仍按操作分别校验。
+「系统 → 资金金库」按实际托管地址展示配方款项。新轮次的角色、房屋、农场、宠物与道具五类配方共用一个金库，SEED 和 NFT 余额各计一次。原有独立金库的清单仍按类别列出。内部划转将 SEED 送入回购池，将 NFT 送入官方库存。另有「提取资产」操作，可指定接收地址。合约共用地址时，操作记录按事件所属功能归类，权限仍按操作分别校验。
 
 在「系统 → 部署草稿」中选择「保存并同步」，同一浏览器、同一站点下的 Studio 和 Editor 可读取新配置。若定稿有更新，总览会列出需要复核的款式。保存前请核对定稿属性和配置差异。换设备前请导出配置。
+
+## 农场装配与地图
+
+在「参数 → 种植与灌溉 → 农场装配上限」管理每个钱包同时装配的总数和同款上限。默认分别为 3 和 1，可设 1–8，同款按款式 ID 区分且不得超过总数。每座农场单独绑定一栋房屋，多个角色不会叠加名额。下调只限制新增装配。创世代的平原、海岸、高地农场各限 13 枚。
+
+角色提供管理权限，农场和房屋分别为独立 ERC-721。激活后可以先装配农场，再为农场装配一栋房屋。装配角色后才能经营该农场。房屋规格固定。移除角色或房屋时，农场保留装配，缺少管理资格或房屋的农场不可游玩。各地块只计算本农场有效的加成。
+
+卸下农场会解除房屋、宠物与动物的关联。动物退回钱包、寿命继续计时，余粮返还。地块按基础速度生长，进度及永久解锁随农场 NFT 保留。出售资产时使用完整 Token ID，避免同一款式的不同资产混淆。房屋和农场的 Token ID 低 32 位是款式编号，高位是从 0 开始的序号。
+
+在「地图配置」新增预览地标，输入名称并在地图空白处点选坐标。预览复用平原、海岸或高地的气候与场景。保存后同浏览器的 Editor 和 Studio 资产库可读取。试玩入口按模拟库存打开世界地图，不会向钱包写入资产。
+
+正式新增款式时，先在「资产」开启后续世代并登记农场款式，再在该款的「地图名称」中输入最多 64 个 UTF-8 字节的名称。家园管理员通过 `Homestead.farmRoster()` 关联的合约执行 `setLimits` 和 `nameFarm`。签名前会复查当前值和目标合约。坐标属于工具箱预览，钱包端按登记 ID 安排默认位置。发行条件、定价及库存仍在该款的资产面板单独管理。
 
 农牧参数、自动喂食槽状态及预存食物归属于本轮家园的 `balanceRules()` 实例。与 `BalanceFactory.implementation()` 核对实现后，使用实例地址读取规则、提交交易并检查事件。
 
 ## 固定发行与可用储备
 
-本轮创世一次发行 160,000 SEED，绑定后存入回购池。SEED 保留 ERC-20 的 18 位精度，游戏收付使用整枚正数。激活、任务和回购从同一储备支付。「总览」显示扣除有效任务预留后的可用额。「系统 → 资金金库」分别显示总余额和预留额，不把两者相加。
+本轮创世一次发行 160,000 SEED，绑定后存入回购池。SEED 保留 ERC-20 的 18 位精度，游戏收付使用整枚正数。首次装配奖励、任务和回购从同一储备支付。「总览」显示扣除有效任务预留后的可用额。「系统 → 资金金库」分别显示总余额和预留额，不把两者相加。
 
-- 新手奖励为 1 至 1,000 SEED。可用储备不足时，玩家入口不再请求激活付款授权。提交前重新核对余额，若之后储备不足则激活交易整体回退。
+- 钱包激活时锁定新手奖励金额，范围为 1 至 1,000 SEED。每枚人物 NFT 跨钱包、跨交易仅首次装配发放一次，所有世代均适用。同一钱包可通过不同人物获得多次奖励。储备不足时照常激活和装配，延迟支付的金额在原钱包名下累计。储备恢复后每次可领取一份。「系统 → 资金金库」显示已发放和待领取总额，人物详情显示各个 Token ID 是否已经使用过奖励资格。待领取金额单独统计，未从可用储备中预扣。
+- 只有装配中的 Unnamed 人物可由当前持有人命名一次。名称限 1 至 10 位英文字母或数字。官方默认名仅供展示，提交与默认名相同的名称也会消耗次数。命名后 Name Status 变为 Named，Renamed 为 Yes。未用的命名机会和已设置的名称随 NFT 转让，与首装奖励分别记录。
 - 任务每天全服最多 5,000 SEED，每个钱包最多 100 SEED。任一预算设为 0 即停止接新单，已接任务继续预留。基础奖励乘以倍率后向下取整，最低 1 SEED。
 - 玩家成交费率为 1 至 9,999 基点，默认 2%。每次成交按总价计算，向上取整。手续费和卖家净收入各不少于 1 SEED。默认费率下最低单价为 2 SEED，单价 51 SEED 的一件商品成交时扣 2 SEED，卖家收到 49 SEED。
-- 主金库误收的 SEED 由 Treasury 管理员在「SEED 划入储备」中转至本轮回购池。目标固定，不能填写个人地址。回购池不提供管理员提款。沙盒余额为演示数据，旧轮次依照各自合约展示余额与额度。
+- 激活和付费抽卡收入进入主金库。Treasury 所有者可提取主金库资产或选择「SEED 划入储备」。Homestead 所有者可提取回购储备、官方库存和配方金库中的资产。若已绑定许愿池，刷新后还可提取池内的剩余资产。待结算或退款的 SEED 和已分配的奖品不可动用。
+- 在「系统 → 资金金库」点击来源旁的「提取资产」。选择游戏资产和具体编号，核对收款地址及余额变化。SEED 输入整枚，USDC 最多六位小数，ERC-721 每个编号一次一枚。需保留已承诺的任务奖励与待结算许愿占用的库存。转出官方库存时，在售数量自动压到剩余库存以内。
+- 转出后在「操作记录」核对 `Withdrawn` 或 `AssetWithdrawn`。沙盒余额为演示数据，旧轮次依照各自合约展示余额与额度。
+
+## Genesis 首抽与付费批次
+
+从总览或房屋、农场款式页打开「抽卡发行」。13 位创世角色各对应一套首抽资格。房屋三款上限分别为 24、12、3，默认权重依次为 70、25、5。农场三款各限 13，默认权重依次为 34、33、33。首抽权重必须为正，款式售罄后从候选中移除。
+
+分配完 13 位角色后，Genesis 所有者可从剩余供应开放一批房屋或农场。已受理的抽取和剩余首抽权益优先保留。填写本批权重、每抽价格、币种和总份数，权重为零的款式不参与本批。单价上限为 160,000 整 SEED 或 1,000 USDC，价格必须大于零。同一时间只开放一批。关闭批次后，已付款的请求仍会结算，全部开奖才能开启下一批。
+
+开放时向已装配的房屋发出通知。所有已激活钱包均可前往广场许愿池参与付费抽卡，无需持有人物。普通许愿仍使用官方库存。沙盒保存到同浏览器的 Editor 与 Studio 仅供预览，不会增加链上供应。
 
 ## 广场许愿与官方投放
 
@@ -29,7 +52,7 @@
 
 ## 秘境路线修复费
 
-在「参数 → 宠物与秘境」或宠物的「关联规则」中查看修复费。平原与雪地各有一座石桥，海边有一艘小船。每个钱包按地区首次修复时付费，初始报价为 100 SEED。已修复的路线保留通行资格。每次侦察仍需满足遭遇条件并手动发起 Scout。
+在「参数 → 宠物与秘境」或宠物的「关联规则」中查看修复费。平原与雪地各有一座石桥，海边有一艘小船。每座农场首次修复时付费，初始报价为 100 SEED。已修复的路线保留通行资格。每次侦察仍需满足遭遇条件并手动发起 Scout。
 
 Homestead 管理员可将全服统一报价调整为 1 至 9,999 整 SEED。管理台读取同一区块的 `Habitat.repairPrice()` 和 `petRevision()`。执行 `setRepairPrice(price, expectedPetRevision)` 前核对差异，确认后检查 `RepairPriceChanged` 和新报价。宠物参数版本已变化时，刷新后再预览。
 
@@ -37,7 +60,7 @@ Homestead 管理员可将全服统一报价调整为 1 至 9,999 整 SEED。管�
 
 在总览、资产、游戏参数或官方商城中，点击「同步到工具箱」可核对差异并发布本浏览器的农牧快照。Editor 和 Studio 读取最近一次确认的快照。管理台不会自动发布试算，也不会把接收到的快照写入合约。打开旧版工具箱时，原有部署草稿与独立试算继续可用。
 
-- 快照包括 16 款种子和 11 款动物的极限寿命、动物照料时间、每栏储粮上限、喂食槽解锁价、牧场及商城领养券价格、四档活体收购比例、每日限量、品种日预算和共享分类预算。金额均为整 SEED。
+- 快照包括新手奖励金额、16 款种子的采收次数与再生周期、16 款种子和 11 款动物的极限寿命、动物照料时间、每栏储粮上限、喂食槽解锁价、牧场及商城领养券价格、四档活体收购比例、每日限量、品种日预算和共享分类预算。金额均为整 SEED。
 - 「载入沙盒」会先展示差异，再按当前沙盒的生产周期和回购价校验。已连接钱包时，先断开连接再载入。库存、用量、回购开关和部署草稿保持原值。切换到其他页面更新快照后，先前的确认预览会失效。
 - 「系统 → 部署草稿 → 保存并同步」仍只保存部署初始配置和素材引用。农牧快照使用独立的版本记录，不包含地址、余额或玩家数据。换用不同浏览器或域名时，本地快照不会随账号迁移。
 
@@ -59,7 +82,9 @@ Homestead 管理员可将全服统一报价调整为 1 至 9,999 整 SEED。管�
 
 在「参数」搜索「极限寿命」或 Maximum Lifespan，或在种子与领养券的「关联规则」中打开。Genesis 所有者可按品种分别调整 16 款种子（#3000–3015，默认 864,000 刻）和 11 款动物领养券（#5000–5010，默认 6,048,000 刻）。取值须为整数，严格长于该品种所有适生地区的基础生产周期，最多 31,536,000 刻。延长生产周期时也要满足此限制。
 
-作物在播种时锁定寿命，动物在牧场使用领养券入栏时锁定寿命。后续调参、浇水、喂食或转让都不重置已有计时。背包种子和未兑换的领养券不计时，已收获的作物不会枯萎。元数据的 `Maximum Lifespan (ticks)` 是当前品种的数值参数，实际个体以锁定值为准。旧轮次没有这项参数时，管理台隐藏对应入口。
+在种子或作物的「采收与再生」设置每次播种最多收获 1–8 次，后续周期为首茬的 50%–200%。草莓、蓝莓和蔓越莓默认收获两次，第二茬用时 125%。其他种子默认仅一茬。播种时消耗种子，地块锁定寿命和再生参数。再生沿用原始寿命。
+
+领养券兑换为动物 ERC-721 时开始计时。死亡停止生产，可免费出栏后保留、转让或挂售，付费清理才会销毁个体。后续调参、浇水、喂食或转让都不重置已有计时。背包种子和未兑换的领养券不计时，已收获的作物不会枯萎。元数据的 `Maximum Lifespan (ticks)` 是当前品种的数值参数，实际个体以锁定值为准。旧轮次没有这项参数时，管理台隐藏对应入口。
 
 ## 动物照料与喂食槽报价
 
@@ -71,9 +96,9 @@ Homestead 管理员可将全服统一报价调整为 1 至 9,999 整 SEED。管�
 | 储粮上限 | 每栏共 48 餐，可设 1–144 餐 | 与照料时限一起锁定，栏内最多 3 只动物共用同一个喂食槽 |
 | 自动喂食槽价格 | 每栏 120 整 SEED，可设 1–65,535 | 未解锁的牧栏使用新报价。已解锁的牧栏无须补差价 |
 
-四个时间点严格递增，首个必须晚于该品种所有可用地形的最长生产周期，最后一个最多 31,536,000 刻。改变生产周期或地形系数时一并检查饥饿时间。10× 时每秒 5 刻，初始时限对应约 30 分钟、1 小时、30 小时和 72 小时。调速会改变实际等待时间。预览时确认单位、角色、地址和当前版本号。
+四个时间点严格递增，首个必须晚于该品种所有可用地形的最长生产周期，最后一个最多 31,536,000 刻。改变生产周期或地形系数时一并检查饥饿时间。默认 1× 时每 2 秒 1 刻，每个游戏日 900 刻约 30 分钟。初始时限对应约 5 小时、10 小时、12 天 12 小时和 30 天。调速会改变实际等待时间。预览时确认单位、角色、地址和当前版本号。
 
-**按栏存粮，逐只计时。** 每只动物从入栏或最近一次进食起算。本轮产物收取前，到饥饿门槛吃一餐。空闲时，到濒死门槛才吃一餐。收取产物不会重置进食时间。48 餐可供 3 只同时进食 16 次。按初始设置，若 3 只同时开始生产且一直未收取，约 8 小时用完。一直空闲时每 30 小时吃一餐，存粮理论上可供 20 天。按默认 14 天极限寿命，同批入栏的 3 只动物若一直空闲，最多吃 11 轮、共 33 餐。实际耗粮随各自的进食时间和生产状态变化。
+**按栏存粮，逐只计时。** 每只动物从领养或最近一次进食起算。本轮产物收取前，到饥饿门槛吃一餐。空闲时，到濒死门槛才吃一餐。收取产物不会重置进食时间。48 餐可供 3 只同时进食 16 次。按初始设置，若 3 只同时开始生产且一直未收取，约 3 天 8 小时用完。一直空闲时每 12 天 12 小时吃一餐，存粮理论上可供 200 天。按默认 140 天极限寿命，同批入栏的 3 只动物若一直空闲，最多吃 11 轮、共 33 餐。实际耗粮随各自的进食时间和生产状态变化。
 
 先到进食时间的动物先吃。同一刻余粮不足时，首次从位置 1 开始，跳过无需进食的位置。下次遇到同刻缺粮时，从上次最后吃到的下一位开始。补粮不追补漏餐。生产中的动物已饥饿，先收取产物。空闲的动物已濒死，需手动喂食。喂食槽不启动生产、不代收产物、不补水，天气风险仍在。
 
@@ -99,11 +124,11 @@ Homestead 管理员可将全服统一报价调整为 1 至 9,999 整 SEED。管�
 
 ## English
 
-The Homestead owner can change the one-time route repair price under Settings → Pets and encounters or linked pet rules. A wallet pays once per region for the Plains bridge, Snow bridge or Coast skiff. The shared price starts at 100 whole SEED and can range from 1 to 9,999. Existing repairs remain valid. A repair does not automatically start a Scout.
+The Homestead owner can change the one-time route repair price under Settings → Pets and encounters or linked pet rules. A farm retains its repair when transferred. The player pays once per farm for the Plains bridge, Snow bridge or Coast skiff. The shared price starts at 100 whole SEED and can range from 1 to 9,999. Existing repairs remain valid. A repair does not automatically start a Scout.
 
 The [NFT dashboard](https://kkaqua.github.io/Blockshire/ver-004/#nfts) starts in a local sandbox. RC4 is pending deployment. With a verified deployment selected, open a crop or animal product and choose inventory management. A successful buyback adds exactly the purchased quantity to inventory and listings. Direct transfers and minted stock need separate listing.
 
-The Homestead owner can tune hunger, production stop, critical health, starvation and reserve meals per breed. Use ascending game ticks, starting later than the longest enabled local production cycle. The initial values are 9,000, 18,000, 540,000 and 1,296,000 ticks with 48 shared meals per pen. Check the locked terms of each occupied pen via `penFeeding`. Up to three animals share a feeder. Each has a separate clock that starts on entry or at its last meal. Feed is due at hunger during production and until collection, or at critical health when idle. At 10× the initial idle interval is 30 hours. Collecting does not restart the clock.
+The Homestead owner can tune hunger, production stop, critical health, starvation and reserve meals per breed. Use ascending game ticks, starting later than the longest enabled local production cycle. The initial values are 9,000, 18,000, 540,000 and 1,296,000 ticks with 48 shared meals per pen. Check the locked terms of each occupied pen via `penFeeding`. Up to three animals share a feeder. Each has a separate clock that starts on adoption or at its last meal. Feed is due at hunger during production and until collection, or at critical health when idle. At the default 1× speed the initial idle interval is 12 days and 12 hours. Collecting does not restart the clock.
 
 Animals eat in order of their scheduled meal times. If meals are due together and there is too little food, priority starts at spot 1. At the next shortage with a tie, start after the last animal that ate. Restocking cannot make up missed meals. Collect a hungry animal’s pending produce first. Feed a critically hungry idle animal by hand. The remaining animals keep the shared stock when one leaves. A player can withdraw the remaining stock, and the contract automatically returns any leftovers when the pen is emptied.
 

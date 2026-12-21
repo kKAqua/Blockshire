@@ -12,11 +12,11 @@ function read(key,fallback){
 function write(key,value){
   try{localStorage.setItem(prefs+key,JSON.stringify(value))}catch{ /* storage is optional */ }
 }
-const css=new URL('./pack.css?v=studio3',import.meta.url).href
+const css=new URL('./pack.css?v=grant1',import.meta.url).href
 
 // Only a verified mint for this wallet can create an unopened pack.
 export function unopenedBundle(account,draws=[]){
-  return draws.some(e=>e.bundled&&e.state===4&&e.held.includes(e.tokenId)&&read(revealKey(account,e),false)!==true)
+  return draws.some(e=>e.bundled&&e.state===4&&!e.transferred&&e.held.includes(e.tokenId)&&read(revealKey(account,e),false)!==true)
 }
 const active = new WeakMap()
 
@@ -93,7 +93,12 @@ function gallery(host,opts) {
   }
 
   const entry=k=>opts.state.journey.draws.find(d=>d.pool===k)
-  const getCard=(k,id)=>cardFor(opts.rows,k,id)
+  const getCard=(k,id)=>{
+    const c=cardFor(opts.rows,k,id)
+    const name=k===0&&opts.state.journey.characterNames?.[id]
+    if(c&&name)c.name=name
+    return c
+  }
   const seen=e=>revealed.has(revealKey(account,e))||(editor?opts.wasRevealed?.(e.pool):read(revealKey(account,e),false)===true)
   const describe=e=>view(e,seen(e),opts.state.mint,!!opts.state.journey.adminSupply)
   const all=()=>pools.map(({kind})=>{const e=entry(kind);return {e,v:describe(e)}})
@@ -103,7 +108,7 @@ function gallery(host,opts) {
     return bundle?[bundle]:opts.performMany?batchFor(all()):[]
   }
   const canVisit=()=>opts.state.playing&&opts.onEnter&&all().every(({e,v})=>!e.bundled||!v.canOpen&&!v.pending)
-  const holdings=()=>all().flatMap(({e,v})=>e.held.map(id=>({e,id,wrapped:e.tokenId===id&&v.canOpen})))
+  const holdings=()=>all().flatMap(({e,v})=>e.held.filter(id=>id<pools[e.pool].count).map(id=>({e,id,wrapped:e.tokenId===id&&v.canOpen})))
     .filter(({e,wrapped})=>!e.bundled||!wrapped)
   const count=()=>all().filter(({v})=>v.featured!=null).length
   const pendingText=e=>e.received?'Your pack is in the delivery queue.':
@@ -128,7 +133,9 @@ function gallery(host,opts) {
       '<button class="control" data-op="dismiss" aria-label="Close menu">'+icon('close')+'</button></div>'+
       '<p>'+escapeText(account)+'</p><div class="menu-choices">'+
       (opts.onExit&&(editor||canVisit()||!opts.bundle)?'<button class="control" data-op="exit">'+(editor?'Exit practice':'Back to game')+'</button>':'')+
+      (opts.openBag?'<button class="control" data-op="bag">Equipment &amp; bag</button>':'')+
       (opts.openProfile?'<button class="control" data-op="profile">Account</button>':'')+
+      (opts.openWish?'<button class="control" data-op="wish">Wishing Pool</button>':'')+
       (opts.openMarket?'<button class="control" data-op="market">Player market</button>':'')+
       (opts.refresh?'<button class="control" data-op="refresh">Refresh</button>':'')+'</div>'
     album.showModal()
@@ -236,7 +243,7 @@ function gallery(host,opts) {
     const missing=list.find(({v})=>v.disabled)
     const opened=count()
     const bundle=many[0]?.action==='bundle'?many[0]:null
-    const nextKey=data+many.length+!!ready+busy
+    const nextKey=data+many.length+!!ready+busy+!!opts.openWish+String(opts.state.journey.pendingGrant)
     if(!force&&phase==='lobby'&&lastLobby===nextKey)return
     const focus=phase!=='lobby'?pool:root.activeElement?.dataset?.kind
     lastLobby=nextKey
@@ -257,7 +264,10 @@ function gallery(host,opts) {
     }else if(ready)actions.innerHTML=action('visit','Enter Game')
     else if(many.length)actions.innerHTML=action('batch',(many[0].action==='draw'?'Draw ':'Equip ')+many.length+(many[0].action==='draw'?' packs':' cards'))
     else if(pending&&opts.refresh)actions.innerHTML=action('refresh','Check delivery')
+    if(opts.openBag&&!ready&&!bundle&&list.some(({e})=>e.held.length))actions.innerHTML+='<button class="go-back" data-op="bag">Equipment &amp; bag</button>'
     if(missing&&opts.openMarket)actions.innerHTML+='<button class="go-back" data-op="market">Player market</button>'
+    if(opts.openWish)actions.innerHTML+='<button class="go-back" data-op="wish" title="Genesis farm and house draws for active wallets">Wishing Pool</button>'
+    if(opts.state.journey.pendingGrant>0n&&opts.openProfile)text='Starter grant pending. Check Account in the menu.'
     hint.innerHTML=icon('hand')+'<span>'+escapeText(text)+'</span>'
     spoken.textContent=opened+' of '+pools.length+' collections opened. '+text
     if(focus!=null)main.querySelector('[data-kind="'+focus+'"]')?.focus({preventScroll:true})
@@ -483,6 +493,9 @@ function gallery(host,opts) {
       actions.innerHTML=action('batch','Equip '+many.length+' cards')+'<button data-op="equip" class="go-back">Equip one</button>'
     }else if(op){
       actions.innerHTML=action('equip',op.heading)+'<button data-op="next" class="go-back">'+next+'</button>'
+    }else if(opts.openBag&&e.managed&&!morePacks&&!canVisit()){
+      hint.textContent='Equip a farm in your bag, then assign a house to that farm.'
+      actions.innerHTML=action('bag','Open bag')+'<button data-op="next" class="go-back">'+next+'</button>'
     }else actions.innerHTML=canVisit()?action('visit','Enter Game'):action('next',next)
   }
 
@@ -557,7 +570,9 @@ function gallery(host,opts) {
       case 'batch':submit(batch());break
       case 'menu':menu();break
       case 'exit':album.close();opts.onExit?.();break
+      case 'wish':album.close();opts.openWish?.();break
       case 'market':album.close();opts.openMarket?.();break
+      case 'bag':album.close();opts.openBag?.();break
       case 'profile':album.close();opts.openProfile?.();break
       case 'refresh':album.close();refresh();break
       case 'equip':if(flipped&&card)submit([currentAction()]);break

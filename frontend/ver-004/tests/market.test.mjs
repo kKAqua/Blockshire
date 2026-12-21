@@ -303,3 +303,41 @@ test('each partial sale must leave positive proceeds and pay the exact rounded f
   ctx.m.terms.sale+=1n
   await assert.rejects(shopQuote(ctx,3,'Farm',4000))
 })
+
+test('farm listings approve exactly one serial and show its live transferable progress before review',async()=>{
+  const ctx=setup(),id=9n*2n**32n+2n
+  ctx.rows=[{name:'Snow field',id:'2',collection:'Farms'}]
+  let planted=4n
+  Object.assign(ctx.c,{FarmRoster:{},Farms:ctx.c.Wildlife,Habitat:{repairedFarm:n=>n===id}})
+  ctx.c.Workshop.expansionOf=n=>{assert.equal(n,id);return [8n,3n]}
+  ctx.c.Homestead.plantedOn=()=>planted
+  ctx.c.Genesis.assetTraits=()=>({typeId:2n,generation:1n,category:2n})
+  const offer=await listPlan(ctx,'Farms',id,1,1800,1800)
+  assert.equal(offer.title,'List Snow field #'+id)
+  assert.match(offer.summary,/8\/9 plots · 3\/3 pens · 4 planted · Crossing repaired/)
+  assert.deepEqual(offer.steps[0],{target:'Farms',method:'approve',args:[a.Marketplace,id]})
+  assert.equal(offer.steps[1].args[1],id)
+  await offer.validate()
+  planted=3n
+  await assert.rejects(offer.validate(),/Farm progress changed/)
+  await assert.rejects(listPlan(ctx,'Farms',id,2,1800,1800),/unique token/)
+})
+test('listed characters disclose their single-use grant, even for character zero',async()=>{
+  const ctx=setup()
+  let granted=false,name=''
+  Object.assign(ctx.c,{FarmRoster:{},GenesisCharacters:ctx.c.Wildlife,
+    PaidDraw:{characterName:()=>name,characterGranted:id=>{assert.equal(id,0n);return granted}}})
+  ctx.c.Genesis.assetTraits=()=>({typeId:0n,generation:1n,category:0n})
+  const quote=()=>listPlan(ctx,'GenesisCharacters',0n,1,1800,1800)
+  const offer=await quote()
+  assert.match(offer.summary,/first equip earns a starter grant/)
+  assert.match(offer.summary,/Unnamed · Renamed · No/)
+  await offer.validate()
+  granted=true
+  await assert.rejects(offer.validate(),/Character status changed/)
+  const used=await quote()
+  assert.match(used.summary,/starter grant has already been used/)
+  name='Aqua'
+  await assert.rejects(used.validate(),/Character status changed/)
+  assert.match((await quote()).summary,/Named · Renamed · Yes · Aqua is permanent/)
+})

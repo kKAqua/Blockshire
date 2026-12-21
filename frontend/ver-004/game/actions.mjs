@@ -1,14 +1,16 @@
 // Only the player's published contracts can be destinations or operators.
 // Display data, imported artwork and scene messages never describe calls.
 const actions={
+  PaidDraw:'buyDraw claimPaid settlePaid claimGrant renameCharacter',
+  FarmRoster:'addFarm addWithHouse replaceWithHouse changeHouse clearHouse dropFarm',
   Genesis:'activateAtGrant drawGenesisBundle requestDraw requestAdminDraw claim',
   USDC:'approve',Seed:'approve',
   Workshop:'unlockChecked drawWater fillTrough craftAtCost buyToolAt claimToolAt',
-  Homestead:'buyAtPrice plant water harvest fertilize equip',NpcBoard:'acceptAtTerms deliver recordRain',
+  Homestead:'buyAtPrice plant water harvest fertilize equip unequip',NpcBoard:'acceptAtTerms deliver recordRain',
   Marketplace:'listAtFee cancel buy',OfficialStore:'buyAt sellAt sellAnimalAt',RoundRandomness:'deliver',
   FarmBalance:'unlockFeeder withdrawFeed',Habitat:'repair setEquipped',WishingPool:'wish claim settle discard',
   RoundPolicy:'restable withdrawAnimal disposeAnimal listAnimal cancelAnimal buyAnimal',
-  Farm:'setApprovalForAll safeTransferFrom',Items:'setApprovalForAll',Houses:'setApprovalForAll',Farms:'setApprovalForAll',
+  Farm:'setApprovalForAll safeTransferFrom',Items:'setApprovalForAll',Houses:'approve setApprovalForAll',Farms:'approve setApprovalForAll',
   GenesisCharacters:'approve setApprovalForAll',
   Wildlife:'approve setApprovalForAll scout claimPet expire feed buyAnimalAtPrice stableAnimalAt collectAt clearDeadAnimalAt removeAnimalAt feedAnimalAt feedAcceleratedAt',
 }
@@ -50,11 +52,32 @@ export function feedData(slot,revision,expectedMeals,portion){
     !Number.isInteger(portion)||portion<1||portion>255)throw Error('Invalid feeder details.')
   return '0x'+[slot,revision,expectedMeals,portion].map(n=>n.toString(16).padStart(64,'0')).join('')
 }
-export function playerAction(a,{target,method,args},account){
+export function playerAction(a,{target,method,args,farmKey},account){
   if(!Object.hasOwn(actions,target)||!actions[target].split(' ').includes(method)||!Array.isArray(args))return false
+  if(farmKey!==undefined&&(!a.FarmRoster||!Number.isSafeInteger(farmKey)||farmKey<0))return false
+  if(target==='FarmRoster'){
+    if(!a.FarmRoster||!args.every(validId))return false
+    const key=n=>n<=BigInt(Number.MAX_SAFE_INTEGER),farm=key,house=key
+    if(method==='addFarm')return args.length===1&&farm(args[0])
+    if(method==='dropFarm'||method==='clearHouse')return args.length===1&&key(args[0])
+    if(method==='changeHouse')return args.length===2&&key(args[0])&&house(args[1])
+    if(method==='addWithHouse')return args.length===2&&farm(args[0])&&house(args[1])
+    return args.length===3&&key(args[0])&&farm(args[1])&&house(args[2])
+  }
+  if(target==='PaidDraw'){
+    if(!a.PaidDraw)return false
+    if(method==='renameCharacter')return args.length===2&&validId(args[0])&&typeof args[1]==='string'&&/^[A-Za-z0-9]{1,10}$/.test(args[1])
+    if(method==='claimPaid'||method==='settlePaid'||method==='claimGrant')return args.length===0
+    const [batch,token,price]=args
+    return args.length===3&&positive(batch)&&!!token&&
+      (token===a.Seed?payment(price):token===a.USDC&&positive(price)&&price<=1000000000n)
+  }
+  if(method==='unequip')return !!a.FarmRoster&&args.length===1&&args[0]===0
+  if(method==='equip')return args.length===2&&(a.FarmRoster?args[0]===0:[0,1,2].includes(args[0]))&&validId(args[1])
   if(method==='drawGenesisBundle')return args.length===1&&Number.isInteger(args[0])&&args[0]>0&&args[0]<=7
   if(method==='requestAdminDraw')return args.length===1&&[0,1,2].includes(args[0])
   const [who,value]=args
+  if(target==='RoundRandomness')return method==='deliver'&&args.length===1&&positive(who)
   if(target==='RoundPolicy'){
     if(!a.RoundPolicy||!positive(who))return false
     if(method==='restable')return args.length===3&&position(value)&&position(args[2])
@@ -116,7 +139,7 @@ export function playerAction(a,{target,method,args},account){
     (method==='claimToolAt'||payment(args[2])&&revision(args[3]))
   if(method==='setApprovalForAll'){
     if(args.length!==2||!who||typeof value!=='boolean')return false
-    if(value&&['Wildlife','GenesisCharacters'].includes(target))return false
+    if(value&&['Wildlife','GenesisCharacters','Houses','Farms'].includes(target))return false
     if(a.WishingPool&&who===a.WishingPool)return args.length===2&&['Farm','Items'].includes(target)&&typeof value==='boolean'
     return [a.Marketplace,a.OfficialStore].includes(who)&&typeof value==='boolean'
   }
@@ -129,15 +152,16 @@ export function playerAction(a,{target,method,args},account){
       typeof value==='bigint'&&value>=10n**18n&&value<=9999n*10n**18n&&value%10n**18n===0n
     if(target==='Seed'&&a.FarmBalance&&who===a.FarmBalance)return args.length===2&&
       typeof value==='bigint'&&value>=10n**18n&&value<=65535n*10n**18n&&value%10n**18n===0n
-    if(target==='Seed')return [a.Workshop,a.Wildlife,a.Homestead,a.Marketplace,a.OfficialStore,a.RoundPolicy].includes(who)&&
+    if(target==='Seed')return [a.Workshop,a.Wildlife,a.Homestead,a.Marketplace,a.OfficialStore,a.RoundPolicy,a.PaidDraw].includes(who)&&
       payment(value)
-    if(target==='USDC')return !!a.USDC&&args.length===2&&!!who&&who===a.Genesis&&typeof value==='bigint'&&value>0n&&value<=1000000000n
+    if(target==='USDC')return !!a.USDC&&args.length===2&&!!who&&(who===a.Genesis||who===a.PaidDraw)&&typeof value==='bigint'&&value>0n&&value<=1000000000n
     return [a.Marketplace,a.OfficialStore,zero].includes(who)&&validId(value)
   }
   if(method==='activateAtGrant')return args.length===4&&!!who&&who===a.USDC&&
     typeof value==='bigint'&&value>0n&&value<=1000000000n&&typeof args[2]==='bigint'&&args[2]>0n&&
     whole(args[3])&&args[3]<=1000n*unit
   if(method==='listAtFee')return args.length===6&&nft(a,who)&&validId(value)&&
+    ([a.Farm,a.Items].includes(who)||args[2]===1n)&&
     positive(args[2])&&args[2]<(1n<<128n)&&whole(args[3])&&args[3]<(1n<<128n)&&
     positive(args[4])&&revision(args[4])&&positive(args[5])&&args[5]<10000n&&
     args[3]/unit*(10000n-args[5])>=10000n
@@ -146,7 +170,7 @@ export function playerAction(a,{target,method,args},account){
   if(method==='sellAnimalAt')return args.length===4&&!!a.OfficialStore&&!!a.RoundPolicy&&positive(who)&&
     positive(value)&&payment(args[2])&&revision(args[3])
   if(method==='buyAt'||method==='sellAt')return args.length===6&&positive(who)&&nft(a,value)&&
-    validId(args[2])&&positive(args[3])&&payment(args[4])&&args[4]%(args[3]*unit)===0n&&revision(args[5])
+    validId(args[2])&&positive(args[3])&&([a.Farm,a.Items].includes(value)||args[3]===1n)&&payment(args[4])&&args[4]%(args[3]*unit)===0n&&revision(args[5])
   return true
 }
 
@@ -157,6 +181,7 @@ function paired(a,{target,method,args:[operator,value]},next){
   if(method==='setApprovalForAll'&&!value||method==='approve'&&operator===zero)return true
   if(!next||!a[next.target]||a[next.target]!==operator)return false
   const {method:action,args}=next
+  if(action==='buyDraw')return ['Seed','USDC'].includes(target)&&args[1]===a[target]&&value===args[2]
   if(target==='Seed'){
     switch(action){
       case 'wish':return value===BigInt(args[0])*unit
@@ -176,7 +201,9 @@ function paired(a,{target,method,args:[operator,value]},next){
 }
 export function validPlan(a,steps,account){
   if(!Array.isArray(steps)||!steps.length||!steps.every(step=>playerAction(a,step,account)))return false
-  if(steps.length!==1&&steps.some(s=>s.method==='sellAnimalAt'))return false
+  if(steps.length!==1&&steps.some(s=>s.method==='sellAnimalAt'||s.target==='FarmRoster'))return false
+  if(steps.some(s=>s.target==='PaidDraw')&&!(steps.length===1||
+      steps.length===2&&steps[0].method==='approve'&&steps[1].method==='buyDraw'))return false
   if(steps.some(s=>s.method==='activateAtGrant')&&(steps.at(-1).method!=='activateAtGrant'||
     steps.length>2||(steps.length===2&&steps[0].target!=='USDC')))return false
   let next
@@ -195,15 +222,23 @@ export function validPlan(a,steps,account){
 // from the SHA-256-pinned publication, including the separately deployed pool.
 export async function verifyTargets(a,m,steps,provider,digest){
   const names=new Set(steps.map(s=>s.target))
+  if(m.farmRoster){names.add('Homestead');names.add('FarmRoster')}
   if(steps.some(s=>s.method==='sellAnimalAt'))names.add('RoundPolicy')
+  if(names.has('PaidDraw')||names.has('WishingPool'))names.add('Genesis')
   if(steps.some(s=>s.method==='activateAtGrant'))names.add('USDC')
+  if(steps.some(s=>s.method==='claimGrant'))names.add('Seed')
+  if(steps.some(s=>s.method==='renameCharacter')){
+    names.add('GenesisCharacters')
+    names.add('Homestead')
+  }
+  for(const s of steps)if(s.method==='buyDraw')names.add(s.args[1]===a.USDC?'USDC':'Seed')
   for(const s of steps)if(s.method==='safeTransferFrom')
     names.add(s.args[1]===a.RoundPolicy?'RoundPolicy':'FarmBalance')
   const block=await provider.getBlockNumber()
   await Promise.all([...names].map(async target=>{
-    const extra=target==='WishingPool'
-    const address=extra?m.wishingPool?.address:m.addresses[target]
-    const hash=extra?m.wishingPool?.codeHash:m.codeHashes[target]
+    const child=target==='WishingPool'?m.wishingPool:target==='FarmRoster'?m.farmRoster:target==='PaidDraw'?m.paidDraw:null
+    const address=child?child.address:m.addresses[target]
+    const hash=child?child.codeHash:m.codeHashes[target]
     if(!address||a[target]!==address||!hash)throw Error('No verified publication for '+target+'.')
     const code=await provider.getCode(address,block)
     if(!code||code==='0x'||digest(code)!==hash)throw Error('Contract changed. Reconnect before continuing.')

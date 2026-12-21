@@ -57,6 +57,41 @@ abstract contract EconomyFixture {
     }
 
     function _beforeOpen() internal virtual {}
+    function _afterOpen() internal virtual {}
+
+    /// Activation alone pays nothing. Use the real draw and equip path for
+    /// tests of onboarding, settlement, admission or grant eligibility.
+    function _firstEquip(address player) internal returns (uint256 id) {
+        _draw(player, Genesis.Category.Character, 0);
+        (,,,,, id) = game.draws(game.requestOf(player, Genesis.Category.Character));
+        vm.startPrank(player);
+        home.equip(AssetRegistry.Kind.Character, id);
+        vm.stopPrank();
+    }
+
+    function _openFarmFor(address player) internal {
+        _firstEquip(player);
+        for (uint8 i = 2; i > 0; --i) {
+            Genesis.Category kind = Genesis.Category(i);
+            _draw(player, kind, 0);
+            (,,,,, uint256 id) = game.draws(game.requestOf(player, kind));
+            vm.startPrank(player);
+            home.equip(AssetRegistry.Kind(i), id);
+            vm.stopPrank();
+        }
+        assert(home.canPlay(player));
+    }
+
+    /// Isolated item/market tests model prior earnings by moving existing
+    /// supply. This never creates a grant or changes eligibility.
+    function _earn(address player, uint256 amount) internal {
+        address from = seed.reservePool();
+        if (from == address(0)) from = address(seed);
+        require(amount <= seed.availableReserve());
+        vm.startPrank(from);
+        assert(seed.transfer(player, amount));
+        vm.stopPrank();
+    }
 
     /// @dev Isolate inventory tests from crop production. Only the bound shop may
     /// receive official stock. Transfer that existing stock to the wallet under test.
@@ -77,9 +112,7 @@ abstract contract EconomyFixture {
     /// Extra test grants model several prior seasons of earnings.
     function _expandFarm(uint8 plotCount, uint8 penCount) internal {
         Workshop work = wild.workshop();
-        vm.startPrank(address(game));
-        for (uint8 i; i < 3 + 3 * penCount; ++i) seed.grant(ALICE);
-        vm.stopPrank();
+        _earn(ALICE, 3000 ether * (1 + uint256(penCount)));
         vm.startPrank(ALICE);
         seed.approve(address(work), type(uint256).max);
         if (plotCount > 1) work.claimTool(7004);
@@ -123,6 +156,7 @@ abstract contract EconomyFixture {
         game.setPrice(usdc, 1e6);
         _activate(ALICE);
         _activate(BOB);
+        _afterOpen();
     }
 
     function _configureRound(uint8 speed) internal returns (RoundPolicy policy, NpcBoard board) {
@@ -179,7 +213,7 @@ contract EligibilityTest is EconomyFixture {
         vm.expectRevert(Admission.AlreadyActive.selector);
         game.activate(usdc, 2e6, 2);
         vm.stopPrank();
-        assert(seed.balanceOf(ALICE) == 1000 ether && game.admitted() == 2);
+        assert(seed.balanceOf(ALICE) == 0 && game.admitted() == 2);
         assert(usdc.balanceOf(address(game.treasury())) == 2e6);
     }
 
@@ -216,6 +250,7 @@ contract EligibilityTest is EconomyFixture {
         _draw(ALICE, Genesis.Category.Farm, 0);
         _draw(ALICE, Genesis.Category.House, 0);
         _draw(BOB, Genesis.Category.Character, 0);
+        _earn(ALICE, 2 ether); // Buy an unused pass with prior earnings.
         Marketplace market = Marketplace(vm.deployCode("Marketplace.sol:Marketplace", abi.encode(game)));
         vm.startPrank(BOB);
         game.characters().approve(address(market), 0);
@@ -233,10 +268,10 @@ contract EligibilityTest is EconomyFixture {
         market.buy(1, 1, 2 ether, ALICE);
         assert(!home.canPlay(ALICE));
         home.equip(AssetRegistry.Kind.Character, 0);
-        assert(home.canPlay(ALICE));
+        assert(home.canPlay(ALICE) && seed.balanceOf(ALICE) == 1000 ether);
         home.buy(3000, 1);
         home.plant(0, 0);
-        game.houses().safeTransferFrom(ALICE, BOB, 0, 1, "");
+        game.houses().safeTransferFrom(ALICE, BOB, 0);
         assert(!home.canPlay(ALICE));
         vm.expectRevert();
         home.water(0);
@@ -252,14 +287,63 @@ contract EligibilityTest is EconomyFixture {
             game.requestDraw(category);
             source.deliver(game, id, 0);
             if (k == 0) game.characters().transferFrom(ALICE, BOB, 0);
-            else if (k == 1) game.houses().safeTransferFrom(ALICE, BOB, 0, 1, "");
-            else game.farms().safeTransferFrom(ALICE, BOB, 0, 1, "");
+            else if (k == 1) game.houses().safeTransferFrom(ALICE, BOB, 0);
+            else game.farms().safeTransferFrom(ALICE, BOB, 0);
             vm.expectRevert(Genesis.Unavailable.selector);
             game.requestDraw(category);
             vm.stopPrank();
         }
-        assert(seed.balanceOf(reserve) == 0 && seed.balanceOf(ALICE) == 1000 ether);
+        assert(seed.balanceOf(reserve) == 0 && seed.balanceOf(ALICE) == 0);
         assert(game.requestCount() == 3);
+    }
+}
+
+contract CharacterIdentityTest is EconomyFixture {
+    function _digest(uint256 id) private view returns (bytes32) {
+        return keccak256(bytes(game.characters().tokenURI(id)));
+    }
+
+    function testNameAndFirstUseFollowTokenThroughTransferAndStudioLink() public {
+        _draw(ALICE, Genesis.Category.Character, 0);
+        address collection = address(game.characters());
+        game.setBaseURI(collection, "ipfs://studio/");
+        game.setImageURI(collection, 0, "ipfs://art/aqua.png");
+        bytes32 virgin = _digest(0);
+        vm.startPrank(ALICE);
+        home.equip(AssetRegistry.Kind.Character, 0);
+        bytes32 equipped = _digest(0);
+        assert(virgin != equipped && seed.balanceOf(ALICE) == 1000 ether);
+        // Even spelling the original display label spends the one naming right.
+        game.paidDraw().renameCharacter(0, "Aqua");
+        bytes32 named = _digest(0);
+        assert(equipped != named);
+        game.characters().safeTransferFrom(ALICE, BOB, 0);
+        vm.stopPrank();
+        vm.startPrank(BOB);
+        home.equip(AssetRegistry.Kind.Character, 0);
+        assert(named == _digest(0) && seed.balanceOf(BOB) == 0);
+        vm.stopPrank();
+    }
+
+    function testOneWalletEarnsOncePerLaterCharacterOfTheSameDesign() public {
+        reg.setGeneration(CHARACTER, 2);
+        reg.setDesignCapacity(CHARACTER, 1);
+        Traits.Bonuses memory empty;
+        reg.registerCharacter(2, 55, 1, empty);
+        _noCost(CHARACTER, 2, 55, 2, 2, false);
+        vm.startPrank(ALICE);
+        uint256 first = ctrl.mint(CHARACTER, 2, 55, 1);
+        uint256 second = ctrl.mint(CHARACTER, 2, 55, 1);
+        bytes32 untouched = _digest(second);
+        home.equip(AssetRegistry.Kind.Character, first);
+        game.paidDraw().renameCharacter(first, "River9");
+        assert(_digest(second) == untouched && seed.balanceOf(ALICE) == 1000 ether);
+        home.equip(AssetRegistry.Kind.Character, second);
+        home.equip(AssetRegistry.Kind.Character, first);
+        assert(_digest(second) != untouched && seed.balanceOf(ALICE) == 2000 ether);
+        assert(bytes(game.paidDraw().characterName(second)).length == 0);
+        assert(keccak256(bytes(game.paidDraw().characterName(first))) == keccak256("River9"));
+        vm.stopPrank();
     }
 }
 
@@ -272,8 +356,8 @@ contract GenesisCapsTest is EconomyFixture {
                 _draw(p, Genesis.Category(k), 0);
             }
         }
-        uint64[3] memory homes = [uint64(8), 4, 1];
-        uint64[3] memory farms = [uint64(5), 4, 4];
+        uint64[3] memory homes = [uint64(13), 0, 0];
+        uint64[3] memory farms = [uint64(13), 0, 0];
         for (uint256 i; i < 3; ++i) {
             assert(reg.drawPrize(HOUSE, 1, i).claimed == homes[i]);
             assert(reg.drawPrize(FARM, 1, i).claimed == farms[i]);
@@ -291,7 +375,7 @@ contract GenesisCapsTest is EconomyFixture {
             vm.expectRevert(Genesis.Unavailable.selector);
             game.requestDraw(Genesis.Category(k));
         }
-        assert(seed.balanceOf(ALICE) == 1000 ether && seed.balanceOf(reserve) == 0);
+        assert(seed.balanceOf(ALICE) == 0 && seed.balanceOf(reserve) == 0);
         vm.stopPrank();
     }
 
@@ -299,7 +383,7 @@ contract GenesisCapsTest is EconomyFixture {
         RejectOnce receiver = new RejectOnce();
         address target = address(receiver);
         _activate(target);
-        ctrl.mintStock(HOUSE, 1, 2);
+        for (uint8 i; i < 3; ++i) ctrl.mintStock(HOUSE, 1, 2);
         vm.expectRevert(AttributeRegistry.SoldOut.selector);
         ctrl.mintStock(HOUSE, 1, 2);
         vm.startPrank(target);
@@ -309,14 +393,14 @@ contract GenesisCapsTest is EconomyFixture {
         ctrl.mintStock(HOUSE, 1, 0);
         source.deliver(game, req, 94);
         assert(reg.drawPrize(HOUSE, 1, 1).drawn == 1 && reg.drawPrize(HOUSE, 1, 1).claimed == 0);
-        for (uint8 i; i < 3; ++i) {
+        for (uint8 i; i < 11; ++i) {
             ctrl.mintStock(HOUSE, 1, 1);
         }
         vm.expectRevert(AttributeRegistry.SoldOut.selector);
         ctrl.mintStock(HOUSE, 1, 1);
         receiver.accept();
         game.deliverReserved(target, Genesis.Category.House);
-        assert(game.houses().balanceOf(target, 1) == 1);
+        assert(game.houses().ownerOf((11 << 32) | 1) == target);
         vm.expectRevert(Genesis.NotReady.selector);
         game.deliverReserved(target, Genesis.Category.House);
     }
@@ -363,7 +447,7 @@ contract CommerceTest is EconomyFixture {
             if (i < 13) _reference(CHARACTER, i, 8000);
             if (i < 3) {
                 _reference(HOUSE, i, i == 0 ? 1000 : i == 1 ? 2000 : 8000);
-                _reference(FARM, i, i == 0 ? 1600 : 2000);
+                _reference(FARM, i, 1600);
             }
             (,uint16 price,,,,,) = home.crops(i);
             _reference(Traits.Category.Seed, 3000+i, price);
@@ -374,6 +458,7 @@ contract CommerceTest is EconomyFixture {
     }
 
     function testShopFundedBuybackAndVersionedBudgets() public {
+        _firstEquip(ALICE);
         address h = address(home.houses());
         ctrl.mintStock(HOUSE, 1, 0);
         shop.list(h, 0, 1);
@@ -390,17 +475,18 @@ contract CommerceTest is EconomyFixture {
         shop.sell(h, 0, 1, 8 ether, 1);
         shop.sell(h, 0, 1, 7 ether, 1);
         assert(seed.balanceOf(reserve) == 3 ether && seed.balanceOf(ALICE) == 997 ether);
-        assert(home.houses().balanceOf(address(shop), 0) == 1 && shop.listed(h, 0) == 0);
+        assert(home.houses().ownerOf(0) == address(shop) && shop.listed(h, 0) == 0);
         vm.stopPrank();
         _draw(ALICE, Genesis.Category.House, 0);
         shop.setPrice(HOUSE, 1, 0, 10 ether, 7 ether, true, 1, 7 ether);
         vm.startPrank(ALICE);
         vm.expectRevert(OfficialStore.Limit.selector);
-        shop.sell(h, 0, 1, 7 ether, 2);
+        shop.sell(h, 1 << 32, 1, 7 ether, 2);
         vm.stopPrank();
     }
 
     function testRevertingPayoutRollsBackRestockListingAndDailyCharges() public {
+        _firstEquip(ALICE);
         _buyItem(4000, Traits.Category.Crop, 1);
         shop.setPrice(Traits.Category.Crop, 1, 4000, 3 ether, 2 ether, true, 2, 4 ether);
         shop.setCategoryBudget(Traits.Category.Crop, 4 ether);
@@ -437,6 +523,7 @@ contract CommerceTest is EconomyFixture {
     }
 
     function testRecipeAndSummerGateRollbackAllPayments() public {
+        _firstEquip(ALICE);
         uint256 id = _farm();
         _buyItem(4000, Traits.Category.Crop, 25);
         _buyItem(6002, Traits.Category.Product, 25);
@@ -461,7 +548,7 @@ contract CommerceTest is EconomyFixture {
         vm.stopPrank();
         address v = address(ctrl.vault(FARM));
         assert(seed.balanceOf(v) == 100 ether && items.balanceOf(v, 4000) == 25 && items.balanceOf(v, 6002) == 25);
-        assert(game.farms().balanceOf(ALICE, id) == 1);
+        assert(game.farms().ownerOf(id) == ALICE);
     }
 }
 
@@ -498,6 +585,10 @@ contract ManagedDesignsTest is EconomyFixture {
         b.growth = 800;
         b.taming = 400;
         reg.setBonuses(FARM, 2, id, b);
+        vm.expectRevert(MintController.InvalidTerms.selector);
+        _noCost(FARM, 2, id, 2_097_153, 1, true);
+        vm.expectRevert(MintController.InvalidTerms.selector);
+        _noCost(FARM, 2, id, 0, 2_097_153, false);
         _noCost(FARM, 2, id, 2, 1, true);
         vm.expectRevert(MintController.Unauthorized.selector);
         ctrl.mint(FARM, 2, id, 1);
@@ -517,7 +608,7 @@ contract ManagedDesignsTest is EconomyFixture {
         _noCost(FARM, 2, id, 3, 1, true);
         assert(game.farms().traits(id).bonuses.growth == 900);
         assert(game.farms().traits(id).bonuses.taming == 400);
-        assert(game.farms().balanceOf(address(shop), id) == 1);
+        assert(game.farms().ownerOf((1 << 32) | id) == address(shop));
     }
 
     function testNewItemAndTwoCharacterIndividualsOneDesign() public {
@@ -542,6 +633,7 @@ contract ManagedDesignsTest is EconomyFixture {
     }
 
     function testStockNoSlotsOrBoostAndLaterPetClaim() public {
+        _openFarmFor(ALICE);
         for (uint256 i; i < 6; ++i) {
             ctrl.mintStock(PET, 1, 5);
         }
@@ -579,8 +671,8 @@ contract ManagedDesignsTest is EconomyFixture {
         vm.expectRevert(MintController.ConditionsNotMet.selector);
         ctrl.mint(FARM, 2, id, 1);
         home.equip(AssetRegistry.Kind.Character, 0);
-        home.equip(AssetRegistry.Kind.House, 0);
         home.equip(AssetRegistry.Kind.Farm, 0);
+        home.equip(AssetRegistry.Kind.House, 0);
         ctrl.mint(FARM, 2, id, 1);
         vm.expectRevert(MintController.ConditionsNotMet.selector);
         ctrl.mint(FARM, 2, id, 1);
@@ -606,7 +698,7 @@ contract AnimalTriggerTest is EconomyFixture {
         for (uint8 k; k < 3; ++k) _draw(ALICE, Genesis.Category(k), 0);
         Workshop station = wild.workshop();
         vm.startPrank(ALICE);
-        for (uint8 k; k < 3; ++k) home.equip(AssetRegistry.Kind(k), 0);
+        for (uint8 k; k < 3; ++k) home.equip(AssetRegistry.Kind(k == 0 ? 0 : 3 - k), 0);
         station.claimTool(7005);
         (uint256 cost,) = station.expansionCost(true, 0);
         seed.approve(address(station), cost);
@@ -692,8 +784,8 @@ contract RejectOnce {
         ready = true;
     }
 
-    function onERC1155Received(address, address, uint256, uint256, bytes calldata) external view returns (bytes4) {
+    function onERC721Received(address, address, uint256, bytes calldata) external view returns (bytes4) {
         require(ready);
-        return this.onERC1155Received.selector;
+        return this.onERC721Received.selector;
     }
 }

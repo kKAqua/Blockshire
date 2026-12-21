@@ -47,7 +47,13 @@ export async function animalRecord(c,id,at){
   }
   check([breed,slot,position,born,lastFed,expiresAt,stage,ready,nonce].every(unsigned)&&
     breed<=10n&&slot<=3n&&(slot===3n||position<=2n)&&stage<=4n&&expiresAt>born)
-  return {id,owner,breed:Number(breed),slot:Number(slot),position:Number(position),born,lastFed,expiresAt,
+  let farmKey
+  if(slot!==3n&&c.RoundPolicy.animalFarm){
+    const key=await c.RoundPolicy.animalFarm(id,at)
+    check(unsigned(key)&&Number.isSafeInteger(Number(key)))
+    farmKey=Number(key)
+  }
+  return {id,owner,farmKey,breed:Number(breed),slot:Number(slot),position:Number(position),born,lastFed,expiresAt,
     stage:Number(stage),ready,nonce,dead:stage===4n,inBag:slot===3n}
 }
 export async function animalListing(c,animal,at){
@@ -92,7 +98,7 @@ export async function animalPage(ctx,mine,end,focus){
   return {animals,frame,count,first,last}
 }
 const unchanged=(shown,current)=>current&&same(shown.owner,current.owner)&&
-  ['id','slot','position','breed','born','expiresAt','nonce','stage','lastFed','ready'].every(k=>shown[k]===current[k])
+  ['id','farmKey','slot','position','breed','born','expiresAt','nonce','stage','lastFed','ready'].every(k=>shown[k]===current[k])
 
 const buybackReasons=[
   '',
@@ -171,7 +177,7 @@ export async function planAnimal(ctx,shown,kind,params={}){
   check(kind==='buy'?!mine:mine)
   const current=await sale(ctx,x,frame),offer=current.listing
   if(shown.listing)check(['price','expiry','bps','nonce','open'].every(k=>shown.listing[k]===offer[k]))
-  if(shown.fee!=null)check(shown.fee===current.fee)
+  if(kind==='dispose'&&shown.fee!=null)check(shown.fee===current.fee)
   if(offer.open)check(kind==='buy'||kind==='cancel','Cancel the listing before moving or disposing of this animal.')
   const name=title(ctx,x),steps=[]
   let label,summary
@@ -181,8 +187,8 @@ export async function planAnimal(ctx,shown,kind,params={}){
     check(!await c.RoundPolicy.paused(3,at),'Trading is paused.')
   }
   if(kind==='buy'){
-    check(offer.open&&(x.dead||!x.ready),'The seller must collect this cycle before the sale.')
-    const total=offer.price+current.fee
+    check(offer.open)
+    const total=offer.price
     const left=x.expiresAt>tick?x.expiresAt-tick:0n
     // Bind the actual amount, condition and order nonce. A buyer can lose at
     // most 30 seconds of the displayed maximum life (or 5% if less).
@@ -191,9 +197,8 @@ export async function planAnimal(ctx,shown,kind,params={}){
     check(x.dead?settings.minimum===0n:settings.minimum>0n&&left>=settings.minimum,
       'This animal is closer to its lifespan limit. Review a fresh quote.')
     steps.push(...await exact(ctx,total,at),step('buyAnimal',x.id,offer.nonce,x.stage,total,settings.minimum))
-    label=(x.dead?'Buy and dispose of ':'Buy ')+name
-    summary=(x.dead?'Dead animal. It will be destroyed immediately. No animal or produce enters your bag. Price '+price(offer.price)+
-      ' plus '+price(current.fee)+' disposal.':stages[x.stage]+'. Moves to your bag. At least '+settings.minimum+
+    label=(x.dead?'Buy dead ':'Buy ')+name
+    summary=(x.dead?'Dead animal. The NFT moves to your bag and remains dead. Disposal is optional and costs extra.':stages[x.stage]+'. Moves to your bag. At least '+settings.minimum+
       ' life ticks at settlement. Hunger continues and can kill it sooner.')+' Total '+price(total)+'. '+split(offer.price,offer.bps)
   }else if(kind==='list'){
     const rate=await c.Marketplace.FEE_BPS(at)
@@ -202,8 +207,8 @@ export async function planAnimal(ctx,shown,kind,params={}){
     settings.expiry??=height+settings.duration
     check(settings.expiry>height)
     label='List '+name
-    summary=(x.dead?'Dead. The buyer pays for immediate disposal.':x.inBag?'In bag. Hunger and age continue without care.':
-      'In pen. Continue caring for it. Collect each cycle before a sale.')+' Asking '+price(settings.price)+'. '+
+    summary=(x.dead?'Dead. Ownership transfers with this status intact.':x.inBag?'In bag. Hunger and age continue without care.':
+      'In pen. Completed produce goes to you and unfinished production ends on sale.')+' Asking '+price(settings.price)+'. '+
       split(settings.price,rate)+' Expires at block '+settings.expiry+'.'
     steps.push(step('listAnimal',x.id,settings.price,settings.expiry,rate))
   }else if(kind==='cancel'){
@@ -217,9 +222,11 @@ export async function planAnimal(ctx,shown,kind,params={}){
     summary='Pay '+price(current.fee)+' to permanently remove this dead animal. No produce is returned.'
     steps.push(...await exact(ctx,current.fee,at),step('disposeAnimal',x.id,current.fee))
   }else if(kind==='withdraw'){
-    check(!x.inBag&&!x.dead&&!x.ready)
+    check(!x.inBag&&ctx.state.playing&&
+      (x.farmKey===undefined||x.farmKey===ctx.state.farmRoster?.active),'Visit the farm holding this animal first.')
     label='Return '+name+' to your bag'
-    summary='Your animal keeps its age and feeding history. It cannot eat or drink in your bag.'
+    summary=x.dead?'Keep this dead NFT in your bag. No disposal fee.':
+      'Age and hunger continue without food or water. Collect eligible completed produce and end unfinished production.'
     steps.push(step('withdrawAnimal',x.id))
   }else{
     const {slot,position}=params

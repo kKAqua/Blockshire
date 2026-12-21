@@ -2,7 +2,7 @@
 // design, artwork, recipe and motion data in a single revision.
 import {cleanName,editionFor,normalizeBackground,tokenFor} from './generations.mjs'
 import {describe,normalize} from './model.mjs'
-import {metadataFor} from './traits.mjs'
+import {metadataFor} from './traits.mjs?v=names1'
 import {frontIcon,renderSnapshot} from './snapshot.mjs'
 import {packFiles} from './bundle.mjs'
 
@@ -56,7 +56,7 @@ export async function saveDesign(store,input,timing){
   const image=url(art.portrait),sheet=url(art.sheet)
   // Only Studio-owned appearance traits are replaced. Gameplay traits and
   // the standard come from the selected design, never from its new art.
-  const prior=new Set(previous.recipe.attributes.map(t=>t.trait_type))
+  const prior=new Set([...previous.recipe.attributes,...recipe.attributes].map(t=>t.trait_type))
   const retained=previous.metadata.attributes.filter(t=>!prior.has(t.trait_type))
   const attributes=[...recipe.attributes.slice(0,5),...retained.filter(t=>t.trait_type==='Standard'),
     ...recipe.attributes.slice(5),...retained.filter(t=>t.trait_type!=='Standard')]

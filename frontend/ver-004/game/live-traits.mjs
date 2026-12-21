@@ -8,18 +8,28 @@ import {lifetime} from './livestock.mjs'
 // wallet snapshot block, including for designs the player does not own.
 export async function liveTraits(ctx,card,traits) {
   const {c,a,state,talents}=ctx
-  const at={blockTag:state.blockTag}, id=Number(card.id)
+  const at={blockTag:state.blockTag}, id=card.character?.design??Number(card.id), generation=card.character?.generation??1
   const category=card.kind<3?card.kind:card.collection==='Wildlife'?3:null
   if(category!=null){
     const revision=await c.AttributeRegistry.talentRevision(at)
     const [profile,extra]=await Promise.all([
-      c.AttributeRegistry.profileAt(category,1,id,revision,at),
-      c.TalentLogic.specialAt(category,1,id,revision,at)
+      c.AttributeRegistry.profileAt(category,generation,id,revision,at),
+      c.TalentLogic.specialAt(category,generation,id,revision,at)
     ])
     const bonuses={...talents.flatten(extra)}
     for(const key of talents.bonusFields)bonuses[key]=Number(profile.bonuses[key])
     const attributes=traits.map(([trait_type,value])=>({trait_type,value}))
     const result=new Map(talents.withTalents({attributes},bonuses,category===3).attributes.map(t=>[t.trait_type,t.value]))
+    if(category===0&&c.PaidDraw?.characterName){
+      const token=BigInt(card.character?.id??card.id)
+      const [name,used]=await Promise.all([c.PaidDraw.characterName(token,at),c.PaidDraw.characterGranted(token,at)])
+      if(typeof name!=='string'||name&&!/^[a-zA-Z0-9]{1,10}$/.test(name)||typeof used!=='boolean')throw Error('Invalid character traits.')
+      result.set('Character Name',name||card.name||'Character #'+token)
+      result.set('Name Status',name?'Named':'Unnamed')
+      result.set('Renamed',name?'Yes':'No')
+      result.set('Renames Remaining',name?'0':'1')
+      result.set('Ever Equipped',used?'Yes':'No')
+    }
     if(category===3){
       // A species is keyed by its Genesis design, not the ERC-721 token ID.
       // A previously arrived visitor keeps the terms locked for that visit.
@@ -54,6 +64,10 @@ export async function liveTraits(ctx,card,traits) {
     const spec=seed?state.rules?.crops[index]??await readCrop(c,index,at):
       state.rules?.breeds[index]??await readBreed(c,index,at)
     set('Applies to',seed?'New plantings':'New pens')
+    if(seed&&spec.harvestLimit){
+      set('Maximum harvests',spec.harvestLimit)
+      if(spec.harvestLimit>1)set('Regrowth time',spec.durationBps/100+'% of base duration, original lifespan')
+    }
     const modern=typeof c.RoundPolicy?.maxLifespan==='function'
     if(modern){
       const limit=await c.RoundPolicy.maxLifespan(id,at)

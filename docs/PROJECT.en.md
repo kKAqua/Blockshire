@@ -1,6 +1,6 @@
 # Blockshire Project Documentation
 
-**[Ver. 004 RC4](ver-004/MECHANICS.en.md) · Pending deployment.** Players may spend 120 SEED to unlock an automatic feeder for all three spots in a pen. The pen holds 48 meals in total. Earlier deadlines take priority, with rotating priority when tied animals compete for the last meals. The feeder uses a stored meal at the hunger threshold until you collect, then only at the critical threshold while idle. Start each cycle and collect by hand. Official produce buybacks still restock the shop. [Try feeding in Editor](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004).
+**[Ver. 004 RC4](ver-004/MECHANICS.en.md) · Pending a fresh deployment.** [White paper and diagrams](MECHANICS.en.md#v004) · [Practice in Editor](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) · [Release checks](ver-004/MECHANICS.en.md#release)
 
 **Ver. 003 RC5** is live on Base Sepolia at an initial 10× speed. A total of 12 transactions completed 18 deployment steps. The [public record](../deployments/84532/ver-003-rc5/manifest.json) lists 37 addresses.
 
@@ -8,11 +8,11 @@
 
 [简体中文](PROJECT.zh-CN.md) · English
 
-**[Read the full white paper · 48 sections covering gameplay, diagrams, catalogues and economics](MECHANICS.en.md)**
+**[Full white paper · Current rules, diagrams, catalogues and historical test records](MECHANICS.en.md)**
 
 **Ver. 002 RC1** is live on Base Sepolia at 1× speed. [View all 21 transactions](../deployments/84532/qa-002/) · [Join the playtest](MECHANICS.en.md#rc1-playtest)
 
-## Overview
+## Ver. 004 overview
 
 Blockshire is a pixel-art, fully on-chain farming game. Players own characters, houses and farms, grow crops, raise animals, tame monsters and trade with other players.
 
@@ -22,25 +22,27 @@ Contracts are authoritative for rules and saves. Admission, inventory, ownership
 
 ## Admission and draws
 
-The proposed production price is 1 USDT or 1 USDC, payable to the treasury. Round qa-001 accepts only 1 MockUSDC or 1 MockUSDT. Accepted tokens and prices are configurable. Each activated wallet receives 1,000 SEED and one character, house and farm draw each. On the Ver. 002 testnet, a draw request reserves capacity. Check supply before activation. Store draw outcomes on-chain and mint assets directly to player wallets. Prevent duplicate grants, duplicate mints and rerolls. Use mock payment tokens on testnet.
+Activation initially costs 1 Base Sepolia test USDC and locks a 1,000 SEED starter quote. The first equip of each character token in any generation earns one grant. A wallet can earn grants from multiple tokens. Transfers preserve that history. The original wallet can [claim later](ver-004/MECHANICS.en.md#grant) if the pool lacks funds. Check founder availability before activating. A founder application unlocks an initial house and farm draw for the same applicant. After allocation of all 13 founders, the administrator may offer remaining houses or farms in limited batches for SEED or test USDC. Each equipped house receives a notice. Every active wallet can open **Genesis draw** from the Wishing Pool, even without a character. [Supply and release rules](ver-004/MECHANICS.en.md#draw)
 
 ## Genesis and later generations
 
 The first generation of characters, houses, farms and pets is called Genesis. Each asset category can release generations independently, with permanent generation identities. Genesis has 13 unique ERC-721 characters with IDs 0–12, one for each original race. The [final roster](MECHANICS.en.md#s08) includes five male and six female characters, Void with neutral gender and Zero with only a race component. All future characters belong to these same 13 races. Cross-generation equipment and trading are design targets.
 
+Only equipped characters with `Name Status = Unnamed` may be named. Saving 1–10 ASCII letters or digits changes the status to `Named` permanently. The unused right follows the NFT. A recorded name persists on transfer and sets `Renamed = Yes` even if it matches the original. [Character grants and names](ver-004/MECHANICS.en.md#grant)
+
 ## Houses, farms and ranches
 
-Houses and farms are ERC-1155 assets. Players may equip one house and one farm at a time. The ranch is part of the farm. Genesis houses progress from Wooden Cottage to Country Manor to Mystic Treehouse in size and rarity, each with its own scene. Proposed Genesis farms are Emerald Plains, Sunshore Coast and Frostpeak Highlands, favoring grains and common livestock, tropical fruits and waterfowl, and cold-hardy crops and highland animals respectively.
+Genesis has 39 ERC-721 houses and 39 ERC-721 farms. Each wallet initially equips up to three farms, one per terrain. Attach a distinct house to each farm and equip one character to manage them. House sizes are fixed. Changing the character or a house keeps farm assignments intact. Farm transfers carry planted crops, plots, pens, feeder unlocks and route repairs. The original wallet keeps its animals, pets and houses. [Equipment diagrams](MECHANICS.en.md#v004-equipment)
 
 ## Farming and trading
 
-Planting, watering, fertilizing and harvesting are on-chain transactions. Crops advance based on elapsed blocks and growth modifiers without per-block transactions. When pets change, settle prior progress before applying the new rate to future blocks. Harvested crops enter inventory and can be sold to the official buyback contract or listed on the player market. The market supports non-custodial listings, purchases, cancellations and on-chain pagination. ERC-1155 allows partial fills. ERC-721 sells one unit per order. Payment and delivery settle atomically.
+One day lasts 30 minutes at the default 1× clock. Planted crops progress with elapsed ticks. Bonuses stay local to each farm. Removing a farm restores regional base growth. Three berries can yield twice under the same deadline. Adopted animals keep aging in the bag and remain tradeable after death. Player sales settle payment and delivery together. The 160,000 SEED supply is fixed. Treasury owners can withdraw free assets subject to [reservation checks](ver-004/MECHANICS.en.md#vault).
 
 ## Wild monsters and pets
 
-Wild encounters are possible only in compatible climates after strict farming conditions are met. Players feed specified crops within a deadline for a chance to tame the monster. Pets originate through player taming. The official game does not sell pets. Farm mascots boost crop growth, with higher rarity providing larger bonuses. Each player can keep up to three pets. A sale or official buyback frees a slot. The local build enforces the wallet cap and reserves a slot from scouting through claim.
+Scout using the repaired route on each farm, then feed compatible visitors before the deadline. You can tame the same species repeatedly. The default three-pet limit applies to equipment across the wallet. Each pet supports its assigned farm. [Livestock and pet rules](MECHANICS.en.md#v004-animals)
 
-## Progress and acceptance
+## Historical milestone checks through qa-001
 
 [White paper v0.10, sections 32–56](MECHANICS.en.md#s32) · [Contracts and reproduction](https://github.com/kKAqua/Blockshire/tree/3b43a649923b267494284aa636d60abc937f8cb2/contracts) · [Development record](https://github.com/kKAqua/Blockshire/pull/1)
 

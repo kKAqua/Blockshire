@@ -82,6 +82,7 @@ contract TalentTest is WorkshopFixture {
 
     function testPostMintEquipmentAndPetsTrackCurrentOwner() public {
         _open();
+        _openFarmFor(BOB);
         TalentBook book = reg.talents();
         book.setTalent(HOUSE, 1, 0, GROW, 200);
         book.setTalent(FARM, 1, 0, GROW, 100);

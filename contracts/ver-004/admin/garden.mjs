@@ -34,7 +34,7 @@ export async function readGarden(c,a,account,at,draws,{skipRules=false}={}) {
   ])
   const climate=kinds[Number(farm.climate)]
   check(climate && capacity>0n,'Unknown field conditions.')
-  const garden={farmId,unlockedPlots,unlockedPens,plots,stock,approved,level,capacity,climate,
+  const garden={farmId,farmKey:draws[2].equippedToken,unlockedPlots,unlockedPens,plots,stock,approved,level,capacity,climate,
     canCapacity:fill[1],fillCost:capacity*fill[0]/10000n}
   if(!skipRules) {
     garden.revision=await c.FarmBalance.balanceRevision(at)
@@ -112,7 +112,7 @@ export function gardenView(state,config,rows,ops,selection) {
   const name=i=>item(4000+i)?.name || 'Crop '+(i+1)
   const action=(key,heading,summary,disabled='')=>{
     if(disabled) return '<button disabled>'+esc(disabled)+'</button>'
-    const op={garden:true,revision:g.revision,itemRevision:g.itemRevision,uses:can.uses,sickleWear:sickle?.wear,farmId:g.farmId,action:key,plot,crop,cost,plantedAt:bed.plantedAt,hydratedAt:bed.hydratedAt,dead:bed.dead,heading,summary}
+    const op={garden:true,revision:g.revision,itemRevision:g.itemRevision,uses:can.uses,sickleWear:sickle?.wear,farmId:g.farmId,farmKey:g.farmKey,action:key,plot,crop,cost,plantedAt:bed.plantedAt,hydratedAt:bed.hydratedAt,dead:bed.dead,heading,summary}
     return '<button data-act="onboard" data-index="'+(ops.push(op)-1)+'">'+esc(heading)+'</button>'
   }
   const field=g.plots.map((p,i)=>{

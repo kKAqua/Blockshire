@@ -82,15 +82,15 @@ const resources = [
   spec('petTuning','宠物与秘境','潜力、个体概率与跟随','Talent Value 为三位小数，越大越稀有。每项基础值乘以 1 + Talent Value，潜力不重复加成。侦察锁定本次分布。颜色和基础天赋在下方各物种行配置。',
     [7000,2500,500,5000,5000,2500,2500,2500,2500,3333,3334,3333,200,200,500,7500,1],
     [...tuningFields,limits('A 档起点',1,998,tv),limits('S 档起点',2,999,tv),points('生长加成叠加上限'),limits('跟随数量 · 只',0,5)],[],{target:'Habitat',revision:'petRevision'}),
-  spec('speed','时间与水源','游戏速度','修改后游戏时钟从当前进度以新倍率运行。进行中的作物和动物也会受影响。现实时间的每日预算、激活等待和抽卡冷却保持原规则。',[10],
+  spec('speed','时间与水源','游戏速度','修改后游戏时钟从当前进度以新倍率运行。进行中的作物和动物也会受影响。现实时间的每日预算、激活等待和抽卡冷却保持原规则。',[1],
     [limits('时钟倍率 · 1 至 100',1,100,x=>x+'×')],[],{target:'RoundPolicy',revision:'speedRevision'}),
-  spec('starterGrant','市场与奖励','新手奖励','新激活账号从储备领取整 SEED。余额不足时激活交易会回退，不扣款。已激活钱包不补发。',[1000],
+  spec('starterGrant','市场与奖励','新手奖励','所有世代均按每枚人物首次装配发放，同一钱包可获多份，转手后不重置。每份金额在钱包激活时锁定，修改仅影响新激活的钱包。储备不足时累计到原钱包，补足后逐笔领取。',[1000],
     [limits('奖励 · 整 SEED',1,1000)]),
-  spec('equipLimit','宠物与秘境','宠物装配上限','持有和捕捉不限数量。只计算 Camp 已装配宠物的天赋。下调后按装配顺序保留前几只，超额宠物留在收藏中。',[3],
+  spec('equipLimit','宠物与秘境','宠物装配上限','持有和捕捉不限数量。已装配宠物的天赋仅作用于各自所属的农场。下调后按装配顺序保留前几只，超额宠物留在收藏中。',[3],
     [limits('每位玩家可装配 · 只',1,5)],[],{target:'Habitat',revision:'petRevision'}),
-  spec('repairPrice','市场与奖励','秘境路线修复费','每个钱包在每种地区首次修复时支付一次。平原和雪地分别修复石桥，海边修复小船。已修复的路线无需补差价，之后侦察不再收取修复费。',[100],
+  spec('repairPrice','市场与奖励','秘境路线修复费','每座农场首次修复时支付一次。修复进度跟随该农场转让。平原和雪地分别修复石桥，海边修复小船。已修复的路线无需补差价，之后侦察不再收取修复费。',[100],
     [limits('每条路线 · 整 SEED',1,9999)],[],{target:'Habitat',revision:'petRevision'}),
-  spec('scoutCooldown','市场与奖励','侦察结果冷却','每 300 刻为一个固定侦察周期，每周期最多一次。此处调整结果后的冷却时长，按发起侦察时的值锁定。下一次侦察须同时满足周期和冷却要求。',[300],
+  spec('scoutCooldown','市场与奖励','侦察结果冷却','每个钱包共享侦察冷却。每 300 刻为一个固定侦察周期，每周期最多一次。此处调整结果后的冷却时长，按发起侦察时的值锁定。下一次侦察须同时满足周期和冷却要求。',[300],
     [limits('冷却 · 游戏刻',1,65535)],[],{target:'Habitat',revision:'petRevision'}),
   spec('encounterRate','市场与奖励','野生动物遭遇率','作用于下一次侦察。天赋仍会提高基础概率，最终概率不超过 100%。',[2000],
     [points('基础概率')]),
@@ -127,7 +127,7 @@ const resources = [
 // Care uses elapsed game ticks. Keep the current real-time estimates out of transaction arguments.
 export const initialAnimalCare = Object.freeze([9000,18000,540000,1296000,48])
 export const longestCycle = b => Math.ceil((b.baseBlocks ?? b.blocks)*Math.max(b.plains,b.coast,b.highlands)/10)
-export function elapsedText(ticks,speed=10) {
+export function elapsedText(ticks,speed=1) {
   const seconds = ticks * 2 / speed
   const hours=Math.floor(seconds/3600)
   const days=hours>72?Math.floor(hours/24):0
@@ -137,13 +137,14 @@ export function elapsedText(ticks,speed=10) {
 const care = [
   ...list(16,i=>spec('cropCare','作物照料','浇水、缺水与标签','新播种时按当地生长周期计算。提醒、减产、枯死的比例须逐级升高。标签用于匹配作物天赋。',[2500,5000,7500,0],
     [points('浇水提醒',1),points('连续缺水减产',2),points('连续缺水枯死',3),limits('作物标签',0,7,x=>tags[x])],[i])),
-  ...list(11,i=>spec('animalCare','动物照料','照料与自动喂食','各阶段均从入栏或上次进食起算。首只动物入栏时锁定全栏规则，清空再入栏后才使用新值。同栏共享储粮，每只独立计时。先到进食时间的先吃。同一刻余粮不足时，首次从位置 1 开始，之后从上次最后吃到的下一位开始。从启动生产到收取产物，动物在饥饿时自动进食。空闲时到濒死门槛才进食。漏餐不追补。若生产中的动物已饥饿，先收取产物。空闲且已濒死的动物需手动喂食。收取不会重置进食时间。喂食槽不启动生产、不收取产物、不补水，天气风险仍在。',initialAnimalCare,
+  ...list(11,i=>spec('animalCare','动物照料','照料与自动喂食','各阶段均从领养或上次进食起算。首只动物入栏时锁定全栏规则，清空再入栏后才使用新值。同栏共享储粮，每只独立计时。先到进食时间的先吃。同一刻余粮不足时，首次从位置 1 开始，之后从上次最后吃到的下一位开始。从启动生产到收取产物，动物在饥饿时自动进食。空闲时到濒死门槛才进食。漏餐不追补。若生产中的动物已饥饿，先收取产物。空闲且已濒死的动物需手动喂食。收取不会重置进食时间。喂食槽不启动生产、不收取产物、不补水，天气风险仍在。',initialAnimalCare,
     [limits('饥饿减产 · 游戏刻',1,31535997),limits('停止生产 · 游戏刻',2,31535998),
      limits('濒死 · 游戏刻',3,31535999),limits('饿死 · 游戏刻',4,31536000),limits('每栏共享上限 · 餐',1,144)],[i])),
 ]
 // Maximum age is separate from hunger, drought and harvest timers. Only
 // seeds and adoption vouchers have a setting, keyed by the actual Farm ID.
 export const lifespanTrait = 'Maximum Lifespan (ticks)'
+export const deceasedAnimal = 'No production. Free withdrawal, sale or paid disposal.'
 export const voucherRoute = 'Animal adoption voucher'
 export const legacyAnimalRoute = 'Animal purchase or live return'
 // Share numeric care keys with the individual ERC-721. The voucher describes
@@ -158,7 +159,7 @@ export function voucherTraits(care,water) {
 const lifespan = (seed) => list(seed ? 16 : 11, i => spec('maxLifespan',
   seed ? '种子' : '动物领养券', '极限寿命',
   seed ? '播种时锁定寿命。背包种子不计时，浇水不会重置寿命。已收获的作物不会枯萎。'
-       : '在牧场使用领养券入栏时锁定寿命。未兑换的券不计时。喂食和转让不会重置寿命。',
+       : '兑换领养券铸造动物 NFT 时锁定寿命。出栏后照常计时。未兑换的券不计时。喂食和转让不会重置寿命。',
   [seed ? 864000 : 6048000], [limits('极限寿命 · 游戏刻',1,31536000)], [(seed ? 3000 : 5000)+i],
   {target:'RoundPolicy',revision:'lifespanRevision'}))
 const lifespans = [...lifespan(true),...lifespan(false)]
@@ -290,7 +291,7 @@ function careSummary(s,i,values) {
 }
 function display(s,x,i,v) {
   const formatted=x.fields[i].fmt(v)
-  if (x.getter==='maxLifespan') return formatted+' 刻（'+(s.speed??10)+'× 下约 '+elapsedText(v,s.speed)+'）'
+  if (x.getter==='maxLifespan') return formatted+' 刻（'+(s.speed??1)+'× 下约 '+elapsedText(v,s.speed)+'）'
   return (x.getter==='animalCare' && i<4 || x.getter==='scoutCooldown') ? formatted+' 刻（约 '+elapsedText(v,s.speed)+'）' : formatted
 }
 function format(s,x,v) {

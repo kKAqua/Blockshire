@@ -113,6 +113,7 @@ contract ExpansionToolsTest is WorkshopFixture {
 
     function testHoeListingIsInvalidatedByExpansionAndNewOrderTransfersWear() public {
         _open();
+        _firstEquip(BOB);
         Marketplace market = Marketplace(vm.deployCode("Marketplace.sol:Marketplace", abi.encode(game)));
         vm.startPrank(ALICE);
         station.claimTool(HOE);

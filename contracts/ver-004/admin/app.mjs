@@ -1,15 +1,18 @@
 import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=usdc1'
+import {drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs'
+import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs'
+import { world as atlasImage, farmPoint, atlasPlan, atlasHit } from '../../../frontend/ver-004/game/atlas.mjs'
 import { searchable, search, renderRows } from './directory.mjs?v=usdc1'
 import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus,
   operatingVersion, operatingSnapshot, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=usdc1'
 import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=pet5'
-import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText } from './world.mjs?v=usdc1'
+import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText, longestCycle } from './world.mjs?v=usdc1'
 import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=usdc1'
 import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=usdc1'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from 'ethers'
 import { imageChange, imageIds } from './image-uri.mjs'
 import { icon } from './icons.mjs'
-import { openRound } from './chain.mjs?v=usdc1'
+import { openRound,wishingAbi } from './chain.mjs?v=usdc1'
 import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from '../scripts/talents.mjs?v=tv1'
 import { genesisInput, releaseTag } from '../scripts/deploy-core.mjs?v=usdc1'
 import {
@@ -25,7 +28,7 @@ import {
   effects,
   races,
   managed,
-  vaultLabel,
+  vaultLabel, holders,holderLabel,custody,custodyUnits,withdrawalArgs,
   collections,
   uid,
   identity,
@@ -228,9 +231,9 @@ let data,
   refreshQueued = false
 const mode = () => (live ? '链上操作' : '本地沙盒')
 const addresses = () =>
-  live?.manifest.addresses ??
+  live?.custodyAddresses ?? live?.manifest.addresses ??
   Object.fromEntries(
-    [...groups, 'Seed', 'USDC', 'BuybackTreasury'].map((n, i) => [n, '0x' + String(i + 1).padStart(40, '0')]),
+    [...groups, 'Seed', 'USDC', ...holders(s),'Animals'].map((n, i) => [n, '0x' + String(i + 1).padStart(40, '0')]),
   )
 function notify(text) {
   toast.textContent = text
@@ -370,7 +373,7 @@ function reviewOperating(restore) {
     '将'+(session?'区块 #'+num(s.block):'当前沙盒')+'的农牧参数写入本机工具箱，供同一浏览器的 Editor 和 Studio 读取。')+
     '不会修改部署草稿、素材定稿和链上参数，不会请求钱包签名。')+
     dl([['已有快照',stored?'v'+expected+' · '+new Date(stored.savedAt).toLocaleString():'无'],
-      ['范围','16 款种子、11 个动物品种、喂食槽价格和动物分类预算']])+
+      ['范围','新手奖励、16 款种子、11 个动物品种、喂食槽价格和动物分类预算']])+
     '<p class="hint">照料按饥饿、停产、濒死、饿死和每栏储粮上限排列。收购按健康、饥饿、停产、濒死排列。</p>'+
     table(['参数 · '+diff.length+' 项',restore?'沙盒当前值':'本机快照',restore?'载入后':'同步后'],
       diff.map(row=>tr(row.map(esc))).join(''),'diff')
@@ -487,7 +490,7 @@ function presetsPage() {
   const noticeText = [
     '每位已装配玩家使用一口井，换房不重置。五种工具各可免费领取一次。水井恢复速度可在游戏参数中调整。',
     '原始示例包含 13 位角色的天赋。下方显示当前单件效果，作物标签和地区独立判定。',
-    '装配后生效。首次浇水、施肥和宠物增幅均为相对加成。',
+    '每座农场单独绑定一栋房屋，同一栋房屋不能同时绑定其他农场。首次浇水、施肥和宠物增幅均为相对加成。',
     '默认 1 格农田，从第 2 格起逐格开拓至 9 格。牧场起始 0 栏，最多 3 栏，每栏 3 个槽位。',
     '同种可重复捕捉，持有不限。Camp 默认装配 3 只，可在参数中调整。宠物生长加成合计最高 75%，再计算角色和房屋增幅。驯服率为单次投喂的基础概率。',
     '周期按游戏刻计算。实际收获量会受天气和照料情况影响。收获或清理作物均消耗镰刀耐久。死亡作物没有产出。产出物可交易、投喂或合成。',
@@ -577,18 +580,18 @@ function overview() {
           'issued',
         ),
       )
-      const left = Number(s.free?.[i] ?? 13 - n)
+      const total=supplyLimit(i),left=Number(s.free?.[i]??total-n)
       return (
         '<div class="progress"><div class="row"><span>' +
         captions[i] +
         '</span><strong>' +
         n +
-        ' <span class="hint">/ 13</span></strong></div><div class="bar"><i class="v' +
+        ' <span class="hint">/ '+total+'</span></strong></div><div class="bar"><i class="v' +
         i +
         '" style="width:' +
-        Math.min(100, (n / 13) * 100) +
+        Math.min(100, (n / total) * 100) +
         '%"></i></div>' +
-        (left !== 13 - n ? '<small>还可申请 ' + left + ' 份</small>' : '') +
+        ('<small>可用 '+left+' 份'+(s.starterLeft?' · 首抽余量 '+s.starterLeft[i]+' 份':'')+'</small>') +
         '</div>'
       )
     })
@@ -612,7 +615,8 @@ function overview() {
     icon('sprout', 22) +
     '</div>' +
     prog +
-    '<hr><small>普通玩家每类限抽一次，管理员可重复抽取。官方库存与玩家抽取共用上限。</small></section>' +
+    '<hr><small>首抽最多 13 套。付费抽卡与官方投放共用剩余供应。</small>'+
+    (s.starterWeights?btn('drawSettings','首抽与付费批次','primary'):'')+'</section>' +
     '<section class="panel pad"><h2>快捷操作</h2><div class="shortcuts">' +
     [
       ['world', '游戏参数'],
@@ -738,6 +742,18 @@ function hubRules(r) {
     if(r.g===1)actions.push(btn('draftAsset','部署初值','mini',r.key))
     if (c === 0) actions.push(btn('race','种族天赋','mini',r.variant))
     let content = '<div class="tools">'+(talents.join('') || '<small>当前没有额外加成</small>')+'</div>'
+    if(s.farmLimits&&c===0)content+=notice('农场装配上限按钱包计算，持有多个角色不会叠加名额。')
+    if(s.farmLimits&&c===1)content+=notice('每栋房屋独占一座已装配的农场。房型固定，换大房需获取另一栋房屋。')
+    if(c===2&&s.farmLimits){
+      const [limit,perType]=s.farmLimits
+      actions.push(btn('farmLimits','装配上限','mini'),btn('farmMap','地图配置','mini',id))
+      content+=hubStats([['每位玩家',limit+' 个'],['同款上限',perType+' 个'],['气候',masks.climates[r.climate]]])
+      if(r.g>1){
+        actions.push(btn('nameFarm','地图名称','mini',r.key))
+        content+=dl([['地图名称',r.mapName||'尚未设置']])
+      }
+    }
+    if (s.starterWeights&&r.g===1&&[1,2].includes(c))actions.push(btn('drawSettings','抽卡发行','mini',c))
     if (c === 3) {
       const i=Number(r.variant), v=s.petRules[i]
       actions.push(btn('individuals','个体属性','mini',r.key),btn('palette','颜色 · '+s.palettes[i].length+' 种','mini',r.key))
@@ -763,6 +779,11 @@ function hubRules(r) {
     const facts = [[crop?'种子价 · SEED':'购入价 · SEED',num(crop?x.seedCost:x.cost)],
       ['基础周期',num(crop?x.baseBlocks:x.blocks)+' 刻'],['基础产量',x.units+' 份'],
       crop ? ['手浇用水',x.water+' 份 / 格']:['每只每刻耗水',num(x.thirst)]]
+    if(crop&&s.regrowth){
+      const [limit,bps]=s.regrowth[i]
+      actions.push(btn('regrowth','采收与再生','mini',producer.key))
+      facts.push(['每次播种',limit+' 次采收'],['再生周期',limit===1?'不再生':pct(bps)])
+    }
     if (!crop) facts.push(['每次投喂',farmFood(x.food)+' × '+x.amount])
     facts.push([output+'原料',cost?num(cost)+' 份':'配方关闭'])
     return block(crop?'生产与合成':'养殖与合成',hubStats(facts) +
@@ -1099,6 +1120,9 @@ function info(r) {
         ['累计铸造', r.issued],
         ['当前存量', r.supply],
         ...(unique(r.c) ? [['Token ID', (r.tokens || []).join(', ') || '暂无']] : []),
+        ...(r.c===0&&r.tokens?.length&&s.grantCharacters?
+          [['人物新手奖励资格',r.tokens.map(id=>'#'+id+(s.grantCharacters[id]?' 已使用':' 未使用')).join(' · ')],
+           ['命名状态',r.tokens.map(id=>'#'+id+' '+(s.characterNames[id]?'Named · '+s.characterNames[id]+' · Renamed Yes':'Unnamed · Renamed No')).join(' · ')]]:[]),
       ]) +
       '<hr>' +
       (r.g === 1 ? presetFacts(r) + '<hr>' : r.c===3 ? dl(spawnFacts(s.spawnRules[r.variant],farmFood)) : '') +
@@ -1144,7 +1168,7 @@ async function review(next, restore) {
   try {
     // Public practice catalogs can predate new RoundPolicy setters. Validate the same
     // widths in sandbox previews, without adding a method to a wallet's ABI.
-    const abi = new Interface(data.abi[next.target])
+    const abi = new Interface(next.target==='FarmRoster'?rosterAbi:next.target==='PaidDraw'?drawAbi:next.target==='WishingPool'?wishingAbi:data.abi[next.target])
     const preview = !live && next.target==='OfficialStore' && next.method==='setAnimalTerms' && !abi.hasFunction(next.method)
       ? new Interface(['function setAnimalTerms(uint8,uint16[4],uint16,uint32,uint64)'])
       : !live && next.target === 'RoundPolicy' && ['setWishLimits','setMaxLifespan'].includes(next.method) &&
@@ -1218,6 +1242,26 @@ async function confirm() {
       if (session !== live) return
       const next = await session.reload()
       if (session !== live) return
+      if(['withdraw','withdraw721','withdraw1155'].includes(action.method)&&
+        !next.history.some(e=>e.tx===hash&&e.contract===action.target&&['Withdrawn','AssetWithdrawn'].includes(e.event)))
+        throw Error('未读回对应资产提取事件，请核对交易收据')
+      if(action.method==='setRegrowth'&&String(next.regrowth[action.args[0]])!==String(action.args.slice(1)))
+        throw Error('采收规则已变化，请核对交易收据')
+      if(action.target==='PaidDraw'){
+        const [id,,price,supply,weights]=action.args
+        if(action.method==='openBatch'&&(next.batch?.id!==action.priorBatch+1||next.batch.category!==id||
+          next.batch.currency!==action.currency||String(next.batch.weights)!==String(weights)||
+          next.batch.supply!==supply||parseUnits(next.batch.price,action.currency==='SEED'?18:6)!==BigInt(price)))
+          throw Error('抽卡批次已变化，请核对交易收据')
+        if(action.method==='setWeights'&&String(next.starterWeights[id-1])!==String(action.args[1]))
+          throw Error('首抽权重已变化，请核对交易收据')
+        if(action.method==='closeBatch'&&next.batch?.id===id&&next.batch.open)
+          throw Error('批次仍在开放，请核对交易收据')
+      }
+      if(action.method==='setLimits'&&String(next.farmLimits)!==String(action.args))
+        throw Error('读回的装配上限与提交内容不符，请核对交易记录')
+      if(action.method==='nameFarm'&&next.rows.find(r=>r.key===action.key)?.mapName!==action.args[1])
+        throw Error('读回的地图名称与提交内容不符，请核对交易记录')
       if (action.method==='setAnimalTerms') {
         const [i,rates,units,budget,version]=action.args
         const terms=next.animalTerms?.[i]
@@ -1254,15 +1298,30 @@ async function confirm() {
     dialog.close()
     render()
     let synced=''
+    if(action.target==='PaidDraw'&&s.batch&&window.BS?.writable&&window.BS.saveDraw){
+      try{
+        await window.BS.saveDraw(previewBatch(s),action.drawRevision)
+        synced=' · 已同步到本浏览器的 Editor 和 Studio'
+      } catch {synced=' · 抽卡预览未同步，请回到发行管理重新同步'}
+    }
+    if(action.target==='FarmRoster'&&action.method!=='setRegrowth'||action.row?.c===2&&action.method==='registerPropertyWithBonuses'){
+      const bs=window.BS
+      if(bs?.writable&&bs.saveFarms){
+        try{
+          await bs.saveFarms(mapCatalog(s,bs.read('farms'),farmPoint),action.farmRevision)
+          synced=' · 已同步到本浏览器的 Editor 和 Studio'
+        }catch{synced=' · 请在「地图配置」中核对并同步工具箱'}
+      }
+    }
     if(['setPetTuning','setPalette','setEquipLimit'].includes(action.method)||(action.method==='editDesignChecked'&&Number(action.args[0])===3)){
       try{
-        const {resizeParty}=await import('../toolbox/pet-rules.mjs?v=tv1')
+        const {resizeParty}=await import('../toolbox/pet-rules.mjs?v=estate4')
         syncPetPreview()
         resizeParty(s.world.equipLimit[0])
         synced=' · 已同步本浏览器预览'
       }catch{synced=' · 预览未同步，请使用参数页同步按钮'}
     }
-    const operating=['setAnimalTerms','setAnimalCare','setFeederPrice','setBreedRule','setMaxLifespan'].includes(action.method) ||
+    const operating=['setRegrowth','setAnimalTerms','setAnimalCare','setFeederPrice','setBreedRule','setMaxLifespan'].includes(action.method) ||
       (['setBudgetChecked','setPriceChecked'].includes(action.method)&&Number(action.args[0])===6)
     if(operating&&window.BS?.saveOperating&&window.BS?.writable)synced=' · 可点击「同步到工具箱」分享农牧设置'
     notify((hash ? '已确认 · ' + hash : '已更新沙盒')+synced)
@@ -1418,7 +1477,7 @@ function edition(register = false, c = managed.find((x) => collections(x) === (p
               c === 0 ? races[variant] : c === 2 ? masks.climates[variant] : variant || '—',
             ],
           ],
-          { row },
+          { row, farmRevision:window.BS?.version?.('farms') },
         )
       },
     )
@@ -1592,7 +1651,7 @@ function addIngredient(part) {
       v = div.querySelector('[name=amount]')
     id.disabled = n === 'Seed'
     if (id.disabled) id.value = 0
-    v.disabled = ['GenesisCharacters', 'Wildlife'].includes(n)
+    v.disabled = ['GenesisCharacters','Houses','Farms','Wildlife'].includes(n)
     if (v.disabled) v.value = 1
   }
   div.querySelector('select').onchange = sync
@@ -1616,7 +1675,7 @@ async function issue(r) {
   if (r.g === 1) {
     const msg =
       r.c < 3
-        ? '普通玩家每类限抽一次，管理员可重复抽取。已受理的抽取优先，官方库存占用同一限额。'
+        ? '首抽最多 13 套。剩余房屋和农场可分批开放付费抽卡，已受理的抽取优先，官方库存占用同一限额。'
         : r.c === 3
           ? '玩家通过侦察、投喂和驯服获得。官方可铸入库存。'
           : '玩家可通过下列方式获取，管理员也可铸入官方库存并单独上架。'
@@ -1632,7 +1691,7 @@ async function issue(r) {
         '<hr>' +
         notice(msg) +
         '<hr>' +
-        btn('stock', '查看官方库存', '', r.key),
+        btn('stock', '查看官方库存', '', r.key)+(s.starterWeights&&r.c<3?btn('drawSettings','抽卡发行','mini',r.c):''),
     )
     return
   }
@@ -1656,7 +1715,7 @@ async function issue(r) {
     .join('')
   editor(
     '配置铸造 · ' + full(r),
-    notice('版本 ' + r.version + ' · 累计 ' + r.issued + ' 份。数量上限填 0 表示不限。') +
+    notice('版本 ' + r.version + ' · 累计 ' + r.issued + ' 份。'+([1,2].includes(r.c)?'上限填 0 表示不另设限，单款最多 2,097,152 枚。':'数量上限填 0 表示不限。')) +
       grid(
         field('cap', '累计铸造上限', t.maxSupply, t.frozen ? 'disabled' : '') +
           field('wallet', '单钱包上限', t.perWallet) +
@@ -1906,6 +1965,8 @@ async function stock(r) {
   await loadRow(r)
   const tokens = Object.keys(r.inventory).filter((k) => BigInt(r.inventory[k]) > 0n)
   const rest = cap(r) === '0' ? null : BigInt(cap(r)) - BigInt(r.issued)
+  const reserved=r.g===1&&[1,2].includes(r.c)&&s.starterLeft&&(
+    (s.batch?.open&&s.batch.category===r.c)||s.drawPending?.[r.c]||Number(s.free?.[r.c])<=s.starterLeft[r.c])
   const can = rest === null || rest > 0n
   const items = tokens
     .map((id) =>
@@ -1938,6 +1999,7 @@ async function stock(r) {
         ? notice('仅 Homestead 管理员可铸入库存。')
         : s.paused[2]
         ? notice('本轮已暂停铸造。可在「轮次控制」中查看。', true)
+        : reserved ? notice('待结算抽取和首抽权益优先保留，同类批次开放期间暂停铸入。')
         : can
           ? notice('每次铸造 1 份至官方商城，仍占用发行上限。创世抽取的在途名额受合约保护。', true) +
             btn('mint', icon('plus') + '铸入一份库存', 'primary', r.key)
@@ -1993,7 +2055,7 @@ async function listing(r, id) {
       field('on', '在售总量 · 0 为下架，最多 ' + held, prior),
     () => {
       const n = amount(value('on'))
-      if (BigInt(n) > BigInt(held)) throw Error('上架数量超过库存')
+      if (BigInt(n) > BigInt(held)||unique(r.c)&&BigInt(n)>1n) throw Error('上架数量超过库存')
       return formOp(
         'OfficialStore',
         'listChecked',
@@ -2061,7 +2123,7 @@ function npcPage() {
     '<p class="sub pad">全服与单钱包额度同时生效，所有 NPC 共用，UTC 零点重置已发统计，未到期的任务继续预留奖励。单钱包已发数量' +
     (live ? '仅显示当前连接钱包。' : '为沙盒示例。') +
     (s.totals.fixedSupply
-      ? '奖励、激活和回购共用储备，任务按接单金额预留。当前可用 '+fmt(s.totals.availableReserve)+' SEED。'
+      ? '任务、新手奖励和回购共用储备，任务按接单金额预留。当前可用 '+fmt(s.totals.availableReserve)+' SEED。'
       : '商城回购另计预算。') +
     '</p></section></div>'
   )
@@ -2184,25 +2246,21 @@ function setPaused(id) {
 }
 function treasury() {
   const t = s.totals
-  const rows = s.vaultRoles
-    .map((v) => {
-      const items = s.rows.flatMap((r) =>
-        Object.entries(r.vaults?.[v] || {})
-          .filter(([, n]) => BigInt(n))
-          .map(([id, n]) => [r, id, n]),
-      )
-      return tr([
-        vaultLabel(s, v),
-        fmt(s.vaultBalances[v]),
-        items.length,
-        btn('vault', '查看与划转', 'mini', v),
-      ])
-    })
-    .join('')
+  const rows=holders(s).map(h=>{
+    const entries=custody(s,h), [seed,usdc,...items]=entries
+    const owner=h==='Treasury'?s.owners?.Treasury:s.owners?.Homestead
+    const disabled=(live&&owner!==s.account)||!entries.some(x=>BigInt(x.available)>0n)
+    return tr([
+      holderLabel(s,h),fmt(seed.held)+(BigInt(seed.held)!==BigInt(seed.available)?'<small>可用 '+fmt(seed.available)+'</small>':''),
+      custodyUnits('USDC',usdc.held),items.length,
+      '<div class="tools">'+(s.vaultRoles.includes(h)?btn('vault','内部划转','mini',h):'')+
+        btn('takeAsset','提取资产','mini',h,disabled?'disabled':'')+'</div>',
+    ])
+  }).join('')
   return (
-    title('资金金库', '激活收入、配方材料和回购资金分别核算。', btn('cash', '资金流水')) +
+    title('资金金库', '激活和抽卡收入进入主金库。配方材料、官方库存和回购资金分别核算。', btn('cash', '资金流水')) +
     '<div class="metrics">' +
-    metric('coins', 'blue', '激活金库 USDC', t.USDC, 'USDC') +
+    metric('coins', 'blue', '主金库 USDC', t.USDC, 'USDC') +
     metric('coins', '', '激活单价', activationPrice(), 'USDC') +
     metric('sprout', 'gold', '主金库 SEED', fmt(t.treasury), 'SEED') +
     metric('bank', 'purple', t.fixedSupply ? '储备总余额' : '回购资金池', fmt(t.reserve), 'SEED') +
@@ -2212,9 +2270,13 @@ function treasury() {
       ? '<section class="panel">' + head('SEED 固定发行', tag('仅创世发行')) +
         table(['发行总量', '储备总余额', '已预留任务奖励', '可用储备'],
           tr([fmt(t.seed), fmt(t.reserve), fmt(t.reservedRewards), fmt(t.availableReserve)])) +
-        '<p class="sub pad">每轮固定发行 ' + fmt(t.fixedSupply) + ' SEED。激活奖励、任务和回购从同一储备支付。可用储备已扣除未到期的任务奖励。储备不足时暂停接受无法支付的新任务。管理员不能从储备提款。</p></section>'
+        '<p class="sub pad">每轮固定发行 ' + fmt(t.fixedSupply) + ' SEED。首次有效装配的奖励、任务和回购从同一储备支付。可用储备已扣除未到期的任务奖励。储备不足时暂停接受无法支付的新任务。提取储备将减少任务、新手奖励和回购的可用额度。</p></section>'
       : '') +
     '<section class="panel">' +
+    (s.grantStats?head('人物首次装配奖励',btn('worldEdit','调整金额','mini','starterGrant'))+
+      table(['首装人物数','已发放次数','累计发放 · SEED','待领取 · SEED'],
+        tr([s.grantStats.earned,s.grantStats.paid,fmt(s.grantStats.paidAmount),fmt(s.grantStats.pendingAmount)]))+
+      '<p class="sub pad">激活只锁定每次奖励的金额。每个世代的每枚人物首次装配各奖励一次，同一钱包可多次获得。储备不足时累计到原钱包，补足后可逐笔领取。待领取总额未从可用储备中预扣。</p>':'')+
     head('激活与主金库', '<div class="tools">' +
       (t.fixedSupply ? btn('reserve', 'SEED 划入储备', 'mini', '', BigInt(t.treasury) < 10n**18n || (live && s.owners.Treasury !== s.account) ? 'disabled' : '') : '') +
       btn('withdraw', icon('bank') + '提取 USDC', 'primary', '', live && s.owners.Treasury !== s.account ? 'disabled' : '') + '</div>') +
@@ -2228,18 +2290,49 @@ function treasury() {
       ]),
     ) +
     '</section><section class="panel">' +
-    head('配方金库') +
-    table(['金库', 'SEED 余额', 'NFT 库存条目', '操作'], rows) +
+    head('资产提取') +
+    table(['来源','SEED 余额','USDC 余额','NFT 条目','操作'],rows) +
     '</section>' +
-    notice(t.fixedSupply ? '配方款项只能划入储备，NFT 只能划入官方库存。'
-      : '配方款项只能划入回购池，NFT 只能划入官方库存。回购池仅用于结算玩家售出，不提供管理员提款。') +
+    (s.wishingPool?notice('许愿池待结算与退款预留 '+fmt(s.wishEscrow)+' SEED。已分配的奖品不可提取。'):
+      notice('本轮尚未绑定许愿池。绑定后刷新即可查看。'))+
+    notice('主金库由 Treasury 所有者管理，其他账户由 Homestead 所有者管理。任务预留和待结算许愿占用的库存受到保护，提取官方库存时同步减少超出的在售数量。') +
     '</div>'
   )
+}
+function takeAsset(h){
+  const entries=custody(s,h).filter(x=>BigInt(x.available)>0n)
+  if(!entries.length)throw Error('没有可提取的资产')
+  const title=holderLabel(s,h)+' · 提取资产'
+  const impact='请核对网络、资产编号和收款地址。已预留奖励及待结算许愿占用的库存无法提取。转出后无法撤回。'+
+    (h==='BuybackTreasury'?'提取储备会影响后续任务、新手奖励和回购。':'')+
+    (h==='OfficialStore'?'库存不足时同步减少在售数量。':'')
+  const options=entries.map((x,i)=>[i,x.label+' · '+custodyUnits(x.token,x.available)])
+  editor(title,
+    notice(impact,true)+
+    dl([['转出账户',addresses()[h]]])+
+    label('资产 · 可用数量（最终以合约校验为准）',sel('asset',options,0))+
+    field('qty','数量 · SEED 与 NFT 限整数，USDC 最多 6 位小数','','inputmode="decimal"')+
+    field('recipient','收款地址','','placeholder="0x…"'),()=>{
+      const item=entries[Number(value('asset'))]
+      const {args,amount}=withdrawalArgs(s,addresses(),h,item,value('recipient'),value('qty'))
+      const diff=[
+        ['转出金库',holderLabel(s,h),addresses()[h]],['收款地址','—',args[1]],
+        ['资产',item.label,args[0]],['转出数量','—',custodyUnits(item.token,amount)],
+        ['转出后库存',custodyUnits(item.token,item.held),custodyUnits(item.token,BigInt(item.held)-BigInt(amount))],
+      ]
+      return formOp(h,item.method,args,title,diff,{token:item.token,outgoing:true,impact})
+    })
+  const asset=dialog.querySelector('[name="asset"]'),qty=dialog.querySelector('[name="qty"]')
+  asset.onchange=()=>{
+    qty.readOnly=entries[Number(asset.value)].method==='withdraw721'
+    qty.value=qty.readOnly?'1':''
+  }
+  asset.onchange()
 }
 function moveToReserve() {
   const t = s.totals
   editor('主金库 SEED 划入储备',
-    notice('只能转至本轮回购池，划入后管理员不能提取。', true) +
+    notice('转至本轮回购储备，任务预留部分不可提取。', true) +
     dl([['主金库余额', fmt(t.treasury) + ' SEED'], ['储备地址', addresses().BuybackTreasury]]) +
     field('qty', '划入数量 · 整 SEED', '', 'inputmode="numeric"'), () => {
       const args = reserveTransfer(s, addresses(), value('qty'))
@@ -2268,6 +2361,7 @@ function withdraw() {
     field('recipient','收款地址','','placeholder="0x…"'),
     ()=>{
       const recipient=addr(value('recipient')),input=value('qty')
+      if(recipient===addresses().Treasury)throw Error('请换用不同于转出金库的收款地址')
       if(!/^\d+(?:\.\d{1,6})?$/.test(input))throw Error('USDC 数量最多保留 6 位小数')
       const n=parseUnits(input,6)
       if(n<=0n||n>balance)throw Error('数量须为正且不超过余额')
@@ -2357,7 +2451,7 @@ function historyPage() {
       (historyTab === 'cash'
         ? x.cash
         : historyTab === 'farm'
-          ? ['FarmBalance','TalentLogic','Habitat','RoundPolicy','Marketplace'].includes(x.contract) || ['QuestScaleChanged','QuestTermsChanged','QuoteChanged','AnimalTermsChanged','AnimalRepurchased'].includes(x.event) || x.method==='setAnimalTerms' || x.method==='setPrice' || x.method?.startsWith('setQuest')
+          ? ['FarmRoster','FarmBalance','TalentLogic','Habitat','RoundPolicy','Marketplace'].includes(x.contract) || ['QuestScaleChanged','QuestTermsChanged','QuoteChanged','AnimalTermsChanged','AnimalRepurchased'].includes(x.event) || x.method==='setAnimalTerms' || x.method==='setPrice' || x.method?.startsWith('setQuest')
         : historyTab === 'talent'
           ? x.event === 'TalentChanged' || x.event.includes('天赋') || x.contract === 'TalentBook'
           : !x.cash),
@@ -2535,6 +2629,108 @@ const farmNames = {
 }
 const regions = ['plains', 'coast', 'highlands']
 const farmAccess = () => !live || s.account === s.owners.Homestead
+function nameFarm(r){
+  if(!s.farmLimits||r?.c!==2||r.g<2)throw Error('请先登记后续世代的农场款式')
+  const bs=window.BS,revision=bs?.version?.('farms')
+  const current=r.mapName||''
+  if(!farmAccess())return show('农场地图名称',dl([['款式',full(r)],['名称',current||'尚未命名']]))
+  const preview=bs?.read?.('farms')?.types.find(t=>t.id===Number(r.id))
+  editor('农场地图名称 · #'+r.id,field('farmName','地图名称',current||preview?.name||'','maxlength="64"')+
+    notice('最多 64 个 UTF-8 字节。只改变地图上的名称，NFT 标识、气候和发行量保持不变。'),()=>{
+    const name=farmName(r.id,value('farmName'))
+    if(name===current)throw Error('名称未变化')
+    return formOp('FarmRoster','nameFarm',[r.id,name],'农场地图名称 · #'+r.id,
+      [['名称',current||'未命名',name]],{key:r.key,farmRevision:revision})
+  })
+}
+function editFarmLimits(){
+  if(!s.farmLimits)throw Error('本轮仅支持单农场')
+  const [limit,perType]=s.farmLimits, revision=window.BS?.version?.('farms')
+  const title='农场装配上限',names=['同时装配 · 每位玩家','其中同款 · 每位玩家']
+  const impact='总上限按钱包计算，多个角色不叠加。每座农场单独绑定一栋房屋，与附属牧场共用一个名额。调低上限只限制新增装配，已装配农场、持有量和发行量不受影响。'
+  if(!farmAccess())return show(title,dl([[names[0],limit],[names[1],perType]])+notice(impact))
+  const attrs='type="number" min="1" max="8" step="1" inputmode="numeric"'
+  editor(title,grid(field('totalFarms',names[0],limit,attrs)+field('sameType',names[1],perType,attrs))+
+    notice(impact)+'<p class="hint">每项可设 1 至 8 个。同款按农场款式 ID 计算，同一气候可有不同款式。</p>',()=>{
+    const args=farmLimits(value('totalFarms'),value('sameType'))
+    const diff=names.flatMap((name,i)=>s.farmLimits[i]===args[i]?[]:[[name,s.farmLimits[i],args[i]]])
+    if(!diff.length)throw Error('装配上限未变化')
+    return formOp('FarmRoster','setLimits',args,title,diff,{impact,farmRevision:revision})
+  })
+}
+function farmMap(){
+  const bs=window.BS,revision=bs?.version?.('farms')
+  const snapshot=mapCatalog(s,bs?.read?.('farms'),farmPoint)
+  const {limit,types}=snapshot
+  const canSave=bs?.saveFarms&&bs.writable&&farmAccess()
+  const body=types.map(({id,name,region,x,y})=>{
+    const registered=s.rows.find(r=>r.c===2&&Number(r.id)===id)
+    const ids=[id,...types.map(t=>t.id).filter(n=>n!==id)].slice(0,64)
+    const url='../editor/?view=play&version=004&map=1&farms='+ids.slice(0,limit).join(',')+'&owned='+ids.join(',')
+    return tr(['#'+id+' · '+esc(name),registered?'已登记':'仅预览',masks.climates[region+1],
+      x+' × '+y,(id>2&&canSave?btn('mapPin','定位','mini',id)+' ':'')+
+      (id>2&&registered&&farmAccess()?btn('nameFarm','命名','mini',registered.key)+' ':'')+
+      '<a href="'+esc(url)+'" target="_blank" rel="noopener">试玩 ↗</a>'])
+  }).join('')
+  show('农场地图',notice('本浏览器的 Editor 和 Studio 共用地图设置。新地标可先试玩，正式发行需登记后续世代的农场款式。')+
+    table(['地标','款式','气候','坐标',''],body)+
+    '<div class="tools">'+(canSave?btn('mapPin','新增预览地标'):'')+
+    (farmAccess()?btn('farmRegister','登记农场款式'):'')+'</div>',
+    canSave?'submit':null,'同步到工具箱')
+  if(canSave)submit=()=>saveFarmMap(snapshot,revision)
+}
+async function saveFarmMap(snapshot,revision){
+  if(!farmAccess())throw Error('请使用家园管理员钱包')
+  await window.BS.saveFarms(snapshot,revision)
+  dialog.close()
+  notify('农场清单和装配上限已同步至本机 Editor 与 Studio')
+}
+function mapPin(raw){
+  const bs=window.BS
+  if(!farmAccess()||!bs?.writable||!bs.saveFarms)throw Error('地图配置只读')
+  const revision=bs.version('farms'),snapshot=mapCatalog(s,bs.read('farms'),farmPoint)
+  const {types}=snapshot
+  let id=raw?Number(raw):3
+  if(!raw)while(types.some(t=>t.id===id))id++
+  const before=types.find(t=>t.id===id)
+  if(id<3||raw&&!before)throw Error('请核对地标 ID')
+  const registered=s.rows.find(r=>r.c===2&&Number(r.id)===id)
+  const others=types.filter(t=>t.id!==id)
+  const {places}=atlasPlan({state:{farmRoster:{types:others}}})
+  const [x,y]=before?[before.x,before.y]:farmPoint(id)
+  const regions=masks.climates.slice(1).map((n,i)=>[i,n])
+  const pins=others.map(t=>'<span title="'+esc(t.name)+'" style="position:absolute;left:'+t.x/15.36+'%;top:'+t.y/10.24+'%;color:white;pointer-events:none;transform:translate(-50%,-50%);text-shadow:0 0 4px #000">◆</span>').join('')
+  editor('地图地标 · #'+id,grid(field('mapName','预览名称',before?.name??'',registered?.mapName?'disabled':'maxlength="64"')+
+    label('气候与试玩场景',sel('mapRegion',regions,before?.region??0,registered?'disabled':'')))+
+    '<p class="hint">点选地图空白处或输入坐标。新款沿用所选气候的农场与牧场场景。</p>'+
+    '<div id="mapBoard" style="position:relative;cursor:crosshair"><img src="'+esc(atlasImage)+'" alt="世界地图" style="display:block;width:100%">'+pins+
+    '<span id="farmSpot" style="position:absolute;transform:translate(-50%,-50%);border:3px solid white;border-radius:50%;background:#d17209;width:17px;height:17px;pointer-events:none"></span></div>'+
+    grid(field('mapX','X',x,'inputmode="numeric"')+field('mapY','Y',y,'inputmode="numeric"'))+
+    (before&&!registered?check('omitSite','移除此预览地标',false):'')+
+    notice('仅保存到本机工具箱。不会登记、铸造或修改链上资产。'),async()=>{
+      if(before&&!registered&&F('omitSite').checked)snapshot.types=others
+      else {
+        const site=farmSite(id,registered?.mapName||value('mapName'),registered?before.region:value('mapRegion'),value('mapX'),value('mapY'))
+        if(atlasHit(site.x,site.y,80,places))throw Error('这里距离已有地标太近，请重新选点')
+        snapshot.types=[...others,site].sort((a,b)=>a.id-b.id)
+      }
+      await saveFarmMap(snapshot,revision)
+      farmMap()
+    },'保存并同步')
+  const mark=()=>{
+    const pin=$('#farmSpot')
+    pin.style.left=Math.min(100,Math.max(0,Number(value('mapX'))/15.36))+'%'
+    pin.style.top=Math.min(100,Math.max(0,Number(value('mapY'))/10.24))+'%'
+  }
+  F('mapX').oninput=F('mapY').oninput=mark
+  mark()
+  $('#mapBoard').onclick=e=>{
+    const rect=e.currentTarget.getBoundingClientRect()
+    F('mapX').value=Math.round((e.clientX-rect.left)*1536/rect.width)
+    F('mapY').value=Math.round((e.clientY-rect.top)*1024/rect.height)
+    mark()
+  }
+}
 const farmFood = i => s.rows.find(r => r.c === 5 && Number(r.id) === 4000 + i)?.zh ?? '#' + (4000 + i)
 const farmImpact = crop => crop
   ? '确认后新购种子按新价格结算。新播种使用新参数，地里已有的作物保留原规则。回购价由官方商城单独管理。'
@@ -3153,7 +3349,7 @@ function quote(v) {
   if (live && s.owners.Genesis !== s.account) return show('激活单价 · '+v,dl([['当前报价',showQuote(prior)],['可修改角色','Genesis 管理员']]))
   editor(
     '激活单价 · ' + v,
-    notice(activationSource()+'。仅影响新激活的玩家。已激活账户不受影响。') +
+    notice(activationSource()+'。仅影响新激活的钱包。激活时锁定新手奖励金额，首次装配未触发过奖励的人物时才发放。') +
       field('quotePrice','激活费用 · '+v,formatUnits(prior,6).replace(/\.0$/,''),'inputmode="decimal"') +
       '<p class="hint">最多 6 位小数，最高 1,000。填 0 将暂停所有新激活。</p>',
     () => {
@@ -3208,7 +3404,7 @@ document.addEventListener('click', (e) => {
       case 'petLab':
         return window.open('../toolbox/admin/pet-rules.html?asset='+encodeURIComponent('Wildlife/1/'+v),'_blank','noopener')
       case 'sendLimit': {
-        const {resizeParty,equipLimit}=await import('../toolbox/pet-rules.mjs?v=tv1')
+        const {resizeParty,equipLimit}=await import('../toolbox/pet-rules.mjs?v=estate4')
         const n=s.world.equipLimit[0]
         return editor('同步到工具箱 · 队伍与个体规则',notice('同步装配、跟随、加成上限和新个体分布。仅影响当前浏览器的预览，不重抽练习收藏。')+
           dl([['当前',equipLimit()+' 只'],['同步后',n+' 只']]),()=>{
@@ -3244,6 +3440,28 @@ document.addEventListener('click', (e) => {
       }
       case 'sendTrial':
         return sendTrial(+v)
+      case 'drawSettings':
+        return drawSettings(Number(v))
+      case 'starterWeights':
+        return editStarter(Number(v))
+      case 'openBatch':
+        return openDraw(Number(v))
+      case 'closeBatch':
+        return closeDraw()
+      case 'syncDraw':
+        return syncDraw()
+      case 'regrowth':
+        return editRegrowth(r)
+      case 'farmLimits':
+        return editFarmLimits()
+      case 'nameFarm':
+        return nameFarm(r)
+      case 'farmMap':
+        return farmMap()
+      case 'mapPin':
+        return mapPin(v)
+      case 'farmRegister':
+        return edition(true,2)
       case 'worldEdit':
         return worldEdit(worldScope(),v)
       case 'selectAsset':
@@ -3364,6 +3582,8 @@ document.addEventListener('click', (e) => {
         )
       case 'reserve':
         return moveToReserve()
+      case 'takeAsset':
+        return takeAsset(v)
       case 'withdraw':
         return withdraw()
       case 'quote':
@@ -3469,7 +3689,7 @@ function assetInUrl(){
 }
 async function sendTrial(id){
   const selected=s, ticket=nonce
-  const rules=await import('../toolbox/pet-rules.mjs?v=tv1')
+  const rules=await import('../toolbox/pet-rules.mjs?v=estate4')
   if(selected!==s||ticket!==nonce)return
   const rule=rules.validateRule({...s.spawnRules[id],...s.petRules[id]})
   const record=rules.draft(), rate=s.world.encounterRate[0], cooldown=s.world.scoutCooldown[0]
@@ -3511,6 +3731,10 @@ try {
     decorate(data.rows,bs)
     projectVersion=versionOf(bs)
     bs.on(event=>{
+      if(event.topic==='farms'&&event.remote&&!live){
+        const rules=bs.read('farms')
+        if(rules)s.farmLimits=farmLimits(rules.limit,rules.perType)
+      }
       if(event.topic==='final'){
         decorate(data.rows,bs)
         decorate(s.rows,bs)
@@ -3529,6 +3753,8 @@ try {
   })
   s = draftPreview(data)
   draft = structuredClone(data.plan)
+  const map=bs?.read?.('farms')
+  if(map)s.farmLimits=farmLimits(map.limit,map.perType)
   const saved=bs?.read?.('admin',releaseTag)
   if(saved){
     try{
@@ -3541,4 +3767,127 @@ try {
   goto(location.hash.slice(1)||(selected?'nfts':'overview'))
 } catch (e) {
   app.textContent = '无法加载后台 · ' + explain(e)
+}
+
+// The existing Genesis panel and settings directory share one issuance editor.
+const drawAccess=()=>!live||s.account===s.owners.Genesis
+const drawVersion=()=>window.BS?.version?.('draw')??0
+const drawStatus=b=>!b?'未开放':b.open?'开放中':b.pending?'等待结算':b.sold===b.supply?'已售罄':'已关闭'
+const drawImpact='本批付款进入主金库。开放后，已装配的小屋收到通知。所有已激活钱包均可从广场许愿池参加，无需人物。关闭仅取消未售名额，已付款的请求继续结算。'
+function drawSettings(preferred){
+  if(!s.starterWeights)throw Error('该轮次尚未配置付费抽卡')
+  const b=s.batch
+  const current=b?dl([
+    ['当前批次','#'+b.id+' · '+captions[b.category]+' · '+drawStatus(b)],
+    ['每抽',b.price+' '+b.currency],
+    ['已售 / 本批发行',b.sold+' / '+b.supply+' 份'],
+    ['其中等待开奖',b.pending+' 份'],
+    ['仍可购买',b.open?b.supply-b.sold:0],
+    ['本批已收款',formatUnits(parseUnits(b.price,b.currency==='SEED'?18:6)*BigInt(b.sold),b.currency==='SEED'?18:6).replace(/\.0$/,'')+' '+b.currency],
+    ['款式权重',drawRows(s,b.category).map((r,i)=>r.zh+' '+b.weights[i]).join(' · ')],
+  ]):notice('付费批次暂未开放。')
+  const controls=(b?.open&&drawAccess()?btn('closeBatch','关闭本批','danger'):'')+
+    (b&&window.BS?.saveDraw?btn('syncDraw','同步预览','mini'):'')+
+    '<a href="../editor/?view=play&version=004&plaza=1" target="_blank" rel="noopener">Editor · 许愿池 ↗</a>'
+  const cards=(preferred===2?[2,1]:[1,2]).map(c=>{
+    const stock=drawStock(s,c),left=s.starterLeft[c]
+    const locked=b?.open||b?.pending||s.assigned!==13||s.drawPending?.[c]||!eligibleSupply(s,c,[1,1,1])
+    return '<hr><div class="row"><h3>'+captions[c]+'</h3><div class="tools">'+
+      (drawAccess()?btn('starterWeights','首抽权重','mini',c,s.drawPending?.[c]?'disabled':'')+
+        btn('openBatch','开放'+captions[c]+'抽卡','primary',c,locked?'disabled':''):'')+'</div></div>'+
+      table(['款式','累计铸造 / 上限','剩余','首抽权重'],drawRows(s,c).map((r,i)=>tr([
+        esc(r.zh),r.issued+' / '+cap(r),stock[i],s.starterWeights[c-1][i]
+      ])).join(''))+
+      '<small>首抽保留 '+left+' 份 · 待开奖 '+(s.drawPending?.[c]||0)+' 份 · 最多可安排 '+eligibleSupply(s,c,[1,1,1])+' 份</small>'
+  }).join('')
+  show('Genesis · 抽卡发行',current+'<div class="tools">'+controls+'</div><hr>'+
+    notice(drawImpact)+cards+
+    notice('首抽最多 13 套。角色已分配 '+s.assigned+' / 13，分配完才能开放付费批次。同一时间只开一批，上一批须先售罄或关闭，且没有未开奖的请求。首抽、付费批次和库存共用发行上限。')+
+    (drawAccess()?'':notice('当前为只读。开放、关闭和调整首抽权重需要 Genesis 所有者。')))
+}
+function drawFields(c,w,starter) {
+  const free=drawStock(s,c)
+  return '<div class="grid tri">'+drawRows(s,c).map((r,i)=>
+    field('weight'+i,esc(r.zh)+' · 余 '+free[i],!starter&&!free[i]?0:w[i],
+      !starter&&!free[i]?'disabled':'inputmode="numeric" maxlength="20"')).join('')+'</div>'
+}
+const readWeights=(c,starter)=>weightsFor(c,[0,1,2].map(i=>value('weight'+i)),starter)
+function editStarter(c){
+  if(!drawAccess()||![1,2].includes(c))throw Error('无首抽权重管理权限')
+  const prior=s.starterWeights[c-1],revision=drawVersion()
+  editor('首抽权重 · '+captions[c],drawFields(c,prior,true)+
+    notice('填正整数。抽取概率按尚有供应的款式权重归一化。新权重只影响之后的首抽，不修改付费批次。'),()=>{
+      const weights=readWeights(c,true)
+      if(String(prior)===String(weights))throw Error('权重没有变化')
+      return formOp('PaidDraw','setWeights',[c,weights],captions[c]+' · 首抽权重',
+        drawRows(s,c).map((r,i)=>[r.zh,prior[i],weights[i]]),{drawRevision:revision})
+    })
+}
+function openDraw(c){
+  if(!drawAccess()||![1,2].includes(c))throw Error('无抽卡发行权限')
+  const revision=drawVersion(),priorBatch=s.batch?.id??0
+  const title='开放第 '+(priorBatch+1)+' 批 · '+captions[c]
+  editor(title,notice('每抽铸造 1 枚。填写权重，0 表示不参与本批。达到发行上限的款式自动退出。')+
+    drawFields(c,s.starterWeights[c-1],false)+
+    '<div class="grid tri">'+label('每抽支付币种',sel('currency',['SEED','USDC'],'SEED'))+
+    field('drawPrice','单价','','inputmode="decimal" autocomplete="off"')+
+    field('drawSupply','本批供应量','','inputmode="numeric"')+'</div><p class="hint" id="draw-odds"></p>'+
+    notice('请按币种独立定价。SEED 为整数，USDC 最多 6 位小数。批次开放后不能改价。',true),()=>{
+      const currency=value('currency'),weights=readWeights(c,false)
+      const args=batchArgs(s,addresses(),c,currency,value('drawPrice'),value('drawSupply'),weights)
+      return formOp('PaidDraw','openBatch',args,title,[
+        ['单价','—',value('drawPrice')+' '+currency],['开放数量','—',args[3]+' 份'],
+        ...drawRows(s,c).map((r,i)=>[r.zh+' · 本批权重','—',weights[i]]),
+      ],{currency,priorBatch,drawRevision:revision,impact:drawImpact,warning:true})
+    })
+  const update=()=>{
+    try{
+      const w=readWeights(c,false),sum=w.reduce((a,b)=>a+BigInt(b),0n)
+      $('#draw-odds').textContent='最多开放 '+eligibleSupply(s,c,w)+' 份。本批第一抽概率约 '+
+        drawRows(s,c).map((r,i)=>r.zh+' '+Number(BigInt(w[i])*10000n/sum)/100+'%').join(' · ')
+    }catch(e){$('#draw-odds').textContent=e.message}
+  }
+  for(let i=0;i<3;i++)F('weight'+i).oninput=update
+  F('currency').onchange=()=>{F('drawPrice').value=''}
+  update()
+}
+function closeDraw(){
+  const b=s.batch,revision=drawVersion()
+  if(!drawAccess()||!b?.open)throw Error('没有可关闭的批次')
+  editor('关闭第 '+b.id+' 批',notice(drawImpact,true)+dl([
+    ['当前供应',captions[b.category]+' × '+b.supply],['已售',b.sold],['待开奖',b.pending]]),
+    ()=>formOp('PaidDraw','closeBatch',[b.id],'关闭第 '+b.id+' 批',[
+      ['剩余可购',b.supply-b.sold,0],['仍待开奖',b.pending,b.pending],
+    ],{drawRevision:revision,impact:drawImpact,warning:true}))
+}
+function syncDraw(){
+  const bs=window.BS,revision=drawVersion(),record=previewBatch(s)
+  if(!bs?.writable||!bs.saveDraw||!record)throw Error('抽卡预览不可用')
+  editor('同步抽卡预览',notice('只同步当前浏览器的试玩数据。不会转账或修改链上发行。')+
+    dl([['批次','#'+record.id+' · '+drawStatus(record)],['单价',record.price+' '+record.currency]]),async()=>{
+      if(JSON.stringify(previewBatch(s))!==JSON.stringify(record))throw Error('参数已变化，请重新核对')
+      await bs.saveDraw(record,revision)
+      dialog.close()
+      notify('已同步至 Editor 和 Studio')
+    },'同步预览')
+}
+function editRegrowth(r){
+  if(!s.regrowth||r?.g!==1||![4,5].includes(r.c))throw Error('请选择有效作物或种子')
+  const i=Number(r.id)%1000,[limit,bps]=s.regrowth[i]
+  const name='采收与再生 · '+r.zh,labels=['单次播种最多收获次数','再生周期 · 基点']
+  const text='次数包含首茬，1 表示采收一次即清空。再生周期按首茬基础周期计算，10,000 基点为 100%。极限寿命从第一次播种起算，再生不会重置。'
+  if(!farmAccess())return show(name,dl([[labels[0],limit],[labels[1],bps]])+notice(text))
+  editor(name,grid(field('harvestLimit',labels[0],limit,'type="number" min="1" max="8"')+
+    field('durationBps',labels[1],bps,'type="number" min="5000" max="20000"'))+notice(text),()=>{
+    const args=regrowthArgs(i,value('harvestLimit'),value('durationBps'))
+    const diff=labels.flatMap((label,k)=>s.regrowth[i][k]===args[k+1]?[]:[[label,s.regrowth[i][k],args[k+1]]])
+    if(!diff.length)throw Error('采收规则未变化')
+    const first=longestCycle(s.plan.crops[i]), life=s.world['maxLifespan-'+(3000+i)]?.[0]
+    const span=first+(args[1]-1)*Math.ceil(first*args[2]/10000)
+    const warning=life!=null&&span>=life
+    const impact=text+' 仅影响之后播种的地块。按最慢适生区、无加成且及时采收估计，收完需 '+
+      num(span)+' 刻（约 '+elapsedText(span,s.speed)+'）。'+
+      (warning?'预计超过或达到当前极限寿命，部分地块可能无法完成最后一茬。':'')
+    return formOp('FarmRoster','setRegrowth',args,name,diff,{key:r.key,impact,warning})
+  })
 }

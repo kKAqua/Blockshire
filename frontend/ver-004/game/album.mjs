@@ -51,7 +51,7 @@ async function attributes(path){
 }
 
 // The Editor pack catalog displays scenes in addition to NFT attributes.
-// Its 1000/2000 art offsets are not part of the ERC-1155 design IDs.
+// Its 1000/2000 art offsets are not part of the design IDs.
 function estateTraits(kind,id){
   const i=Number(id)
   if(!Number.isInteger(i)||i<0||i>2)return []
@@ -120,7 +120,7 @@ function badge(host,owned){
 export function albumCard(row){
   const group=groups.findIndex(([key])=>key===row.collection)
   return {collection:row.collection,kind:group>=0&&group<3?group:3,id:BigInt(row.id),category:row.category,
-    standard:group===0||group===5?'ERC-721':'ERC-1155',name:row.name,url:row.image,
+    standard:group<3||group===5?'ERC-721':'ERC-1155',name:row.name,url:row.image,
     metadata:row.metadata,traits:row.visualTraits??[]}
 }
 

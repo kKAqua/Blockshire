@@ -84,6 +84,7 @@ contract ReserveFlowTest is NpcFixture {
 
     function testListedWheatBacksWishesWhileTradingAndQuestDeliveryConserveCashAndStock() public {
         _open();
+        _firstEquip(BOB);
         vm.roll(game.activationBlock(BOB) + 271); // Strictly older than 27,000 wish ticks at 100x.
         NpcBoard.Task memory t = _accept(6);
         (,, OfficialStore.Price memory p) = shop.quote(address(items), WHEAT);
@@ -143,8 +144,9 @@ contract ReserveFlowTest is NpcFixture {
         assert(seed.balanceOf(BOB) == 1000 ether - 50 ether - p.sale - 5 ether);
     }
 
-    function testMarketFeeFundsAdmissionWhileQuestSurvivesUtcResetUntilGameExpiry() public {
+    function testMarketFeeFundsDeferredGrantWhileQuestSurvivesUtcResetUntilGameExpiry() public {
         _open();
+        _firstEquip(BOB);
         uint256 midnight = (clock.getBlockTimestamp() / 1 days + 1) * 1 days;
         clock.warp(midnight - 1);
         NpcBoard.Task memory t = _accept(3);
@@ -160,17 +162,19 @@ contract ReserveFlowTest is NpcFixture {
         usdc.faucet(CAROL, 1e6);
         vm.startPrank(CAROL);
         usdc.approve(address(game), 1e6);
-        vm.expectRevert();
         game.activateAtGrant(usdc, 1e6, 1, 1000 ether);
         vm.stopPrank();
-        assert(!game.active(CAROL) && usdc.balanceOf(CAROL) == 1e6);
+        assert(game.active(CAROL) && usdc.balanceOf(CAROL) == 0 && seed.balanceOf(CAROL) == 0);
+        _firstEquip(CAROL);
+        assert(game.paidDraw().pendingGrant(CAROL) == 1000 ether && seed.balanceOf(CAROL) == 0);
         _cash(t.reward + 999 ether, t.reward, 0);
 
         _tradeOne(1);
         _cash(t.reward + 1000 ether, t.reward, 0);
         vm.startPrank(CAROL);
-        game.activateAtGrant(usdc, 1e6, 1, 1000 ether);
+        game.paidDraw().claimGrant();
         vm.stopPrank();
+        assert(game.paidDraw().pendingGrant(CAROL) == 0);
         assert(seed.balanceOf(CAROL) == 1000 ether && usdc.balanceOf(CAROL) == 0);
         _cash(t.reward, t.reward, 0);
         shop.setPrice(CROP, 1, WHEAT, p.sale, p.buyback, true, p.dailyUnits, p.dailyBudget);

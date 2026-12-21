@@ -71,13 +71,13 @@ contract OfficialInventoryTest is EconomyFixture {
     function testPropertyLimitsAndPetCustodyRemainInForce() public {
         ctrl.mintStock(CHARACTER, 1, 2);
         ctrl.mintStock(HOUSE, 1, 2);
-        assert(home.characters().ownerOf(2) == address(shop) && home.houses().balanceOf(address(shop), 2) == 1);
-        for (uint256 i; i < 4; ++i) {
-            ctrl.mintStock(FARM, 1, 2);
+        assert(home.characters().ownerOf(2) == address(shop) && home.houses().ownerOf(2) == address(shop));
+        for (uint256 i; i < 13; ++i) {
+            assert(ctrl.mintStock(FARM, 1, 2) == ((i << 32) | 2));
         }
         vm.expectRevert(AttributeRegistry.SoldOut.selector);
         ctrl.mintStock(FARM, 1, 2);
-        assert(ctrl.minted(shop.keyOf(FARM, 1, 2)) == 4 && home.farms().balanceOf(address(shop), 2) == 4);
+        assert(ctrl.minted(shop.keyOf(FARM, 1, 2)) == 13 && home.farms().balanceOf(address(shop)) == 13);
         for (uint256 i = 1; i <= 15; ++i) {
             uint256 id = ctrl.mintStock(PET, 1, i);
             assert(wild.ownerOf(id) == address(shop) && reg.petDesignOf(id) == i);
@@ -107,6 +107,7 @@ contract OfficialServiceTest is EconomyFixture {
     Traits.Category constant CROP = Traits.Category.Crop;
 
     function _offer() private {
+        _firstEquip(ALICE);
         for (uint256 i; i < 3; ++i) {
             ctrl.mintStock(CROP, 1, 4000);
         }
@@ -124,7 +125,7 @@ contract OfficialServiceTest is EconomyFixture {
         _offer();
         uint256 funding = seed.balanceOf(reserve);
         address asset = address(items);
-        assert(funding == 158_000 ether);
+        assert(funding == 159_000 ether);
         board.removeNpc(3);
         vm.startPrank(ALICE);
         vm.expectRevert(NpcBoard.ServiceUnavailable.selector);

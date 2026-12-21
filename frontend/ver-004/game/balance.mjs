@@ -15,8 +15,12 @@ export const duration = (spec,region) => Math.ceil((spec.baseBlocks??spec.blocks
 export async function readCrop(c,id,at={}) {
   const [spec,water]=await c.FarmBalance.cropRule(id,at)
   const [intervalBps,damageBps,deathBps,tags]=await c.FarmBalance.cropCare(id,at)
+  const cycles=await c.FarmRoster?.regrowth?.(id,at)
+  const repeat=cycles?read({harvestLimit:cycles[0],durationBps:cycles[1]},['harvestLimit','durationBps']):{}
+  if(cycles&&(repeat.harvestLimit<1||repeat.harvestLimit>8||repeat.durationBps<5000||repeat.durationBps>20000))
+    throw Error('Invalid crop regrowth schedule.')
   if (!demand(water)) throw Error('Invalid crop water requirement.')
-  return {...read(spec,['baseBlocks','seedCost','buyback','units',...climates]),water:Number(water),
+  return {...repeat,...read(spec,['baseBlocks','seedCost','buyback','units',...climates]),water:Number(water),
     ...read({intervalBps,damageBps,deathBps,tags},['intervalBps','damageBps','deathBps','tags'])}
 }
 export function feedingTerms([hungryAfter,stopAfter,criticalAfter,dieAfter,mealCapacity]){
@@ -35,7 +39,8 @@ export async function readBreed(c,id,at={}) {
 export async function readFarmRules(c,at) {
   const revision=await c.FarmBalance.balanceRevision(at)
   const prior=cache.get(c.FarmBalance)
-  if (prior?.revision===revision) return prior
+  // Regrowth changes independently of the balance catalog.
+  if (prior?.revision===revision&&!c.FarmRoster?.regrowth) return prior
   const crops=[],breeds=[]
   // Only the first load of a revision needs the full catalog. Limit concurrent
   // requests on injected wallets. Do not cache incomplete reads.

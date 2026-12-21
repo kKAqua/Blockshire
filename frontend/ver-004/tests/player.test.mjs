@@ -12,7 +12,7 @@ test('player cannot fall back to older addresses and requires a verified Ver. 00
   const session=read('../game/session.mjs')
   assert.match(session,/'manifest.json': '__MANIFEST_SHA256__'/)
   assert.match(session,/'data.json': '__DATA_SHA256__'/)
-  assert.match(session,/m.chainId===84532 && m.speed===10 && m.tag==='ver-004-rc4' && m.receipts.length===17/)
+  assert.match(session,/m.chainId===84532 && m.speed===1 && m.tag==='ver-004-rc4' && m.receipts.length===publicActions\.length/)
   assert.match(session,/m.addresses.USDC===circleUSDC/)
   assert.doesNotMatch(session,/ver-003|ver-002|qa-002|[0-9a-f]{64}/)
   assert.match(session,/bs:84532:004-rc4:tx:/)
@@ -166,8 +166,8 @@ test('listing operators cannot request blanket ERC-721 access or change the coll
 
 test('the pinned target and runtime code must agree again at sign time, even for an optional pool',async()=>{
   const addresses={...a,WishingPool:'0x'+'f'.repeat(40)}
-  const m={addresses:a,codeHashes:{Seed:'seed',Marketplace:'market'}}
-  const code=new Map([[a.Seed,'seed'],[a.Marketplace,'market'],[addresses.WishingPool,'pool']])
+  const m={addresses:a,codeHashes:{Seed:'seed',Marketplace:'market',Genesis:'game'}}
+  const code=new Map([[a.Seed,'seed'],[a.Marketplace,'market'],[addresses.WishingPool,'pool'],[a.Genesis,'game']])
   const provider={getBlockNumber:()=>5,getCode:(address,block)=>{assert.equal(block,5);return code.get(address)}}
   const verify=(...names)=>verifyTargets(addresses,m,names.map(target=>({target})),provider,x=>x)
   await verify('Seed','Marketplace')
@@ -176,6 +176,9 @@ test('the pinned target and runtime code must agree again at sign time, even for
   await assert.rejects(verify('WishingPool'),/verified/)
   m.wishingPool={address:addresses.WishingPool,codeHash:'pool'}
   await verify('WishingPool')
+  code.set(a.Genesis,'changed')
+  await assert.rejects(verify('WishingPool'),/changed/)
+  code.set(a.Genesis,'game')
   m.wishingPool.address=a.Seed
   await assert.rejects(verify('WishingPool'),/verified/)
 })

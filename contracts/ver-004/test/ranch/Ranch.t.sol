@@ -14,7 +14,7 @@ contract RanchFixture is Ranch {
     constructor(Homestead farm) Ranch(farm) {}
 
     function locked(address p) external view returns (bool) {
-        return occupiedPens[p] != 0;
+        return occupiedPens(p) != 0;
     }
 
     // GameEngine and TalentLogic now read the party through Wildlife.habitat().
@@ -23,11 +23,13 @@ contract RanchFixture is Ranch {
         return address(this);
     }
 
+    function releasePets(address, uint256) external pure {}
+
     function partyStats(address, uint64, uint8) external pure returns (uint256) {
         return 0;
     }
 
-    function equipped(address) external pure returns (IHeldPets.Held[] memory) {
+    function equippedForFarm(address) external pure returns (IHeldPets.Held[] memory) {
         return new IHeldPets.Held[](0);
     }
 
@@ -68,7 +70,7 @@ contract RanchTest is FarmScenario {
         vm.expectRevert(Homestead.InvalidModule.selector);
         home.linkWildlife(IWildlife(address(ranch)));
         vm.expectRevert(Homestead.InvalidModule.selector);
-        home.giveItem(ALICE, 5000);
+        home.giveItem(ALICE, 5000, 1);
         vm.expectRevert(Homestead.InvalidModule.selector);
         home.takeItem(ALICE, 4000, 1);
         vm.expectRevert(Homestead.InvalidModule.selector);
@@ -110,7 +112,7 @@ contract RanchTest is FarmScenario {
         vm.expectRevert(Equipment.FarmInUse.selector);
         home.unequip(AssetRegistry.Kind.Farm);
         vm.expectRevert(Equipment.FarmInUse.selector);
-        properties.safeTransferFrom(ALICE, BOB, 0, 1, "");
+        properties.safeTransferFrom(ALICE, BOB, 0);
         ranch.feedAnimal(0);
         assert(home.farmGoods().balanceOf(ALICE, 4000) == 2);
         vm.expectRevert(Ranch.CyclePending.selector);

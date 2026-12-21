@@ -70,6 +70,9 @@ contract HomesteadTest {
             if (i == 0) game.settleCharacters();
             game.claim(kind);
         }
+        (,,,,,uint256 founder) = game.draws(game.requestOf(player, Genesis.Category.Character));
+        home.equip(AssetRegistry.Kind.Character, founder);
+        home.unequip(AssetRegistry.Kind.Character);
         game.seed().approve(address(home), 1000 ether);
         vm.stopPrank();
     }
@@ -96,12 +99,12 @@ contract HomesteadTest {
         assert(home.latest(FARM) == 1 && home.latest(CHARACTER) == 1);
         vm.startPrank(ALICE);
         home.equip(CHARACTER, 0);
+        home.equip(FARM, 0);
         home.equip(HOUSE, 0);
         home.equip(HOUSE, 3);
-        home.equip(FARM, 0);
         (bool occupied, uint256 id, uint256 house, uint256 farm, bool hasHouse, bool hasFarm) = home.equipped(ALICE);
         assert(hasHouse && hasFarm && occupied && id == 0 && house == 3 && farm == 0);
-        houses.safeTransferFrom(ALICE, BOB, 3, 1, "");
+        houses.safeTransferFrom(ALICE, BOB, 3);
         characters.transferFrom(ALICE, BOB, 0);
         (occupied,, house, farm, hasHouse, hasFarm) = home.equipped(ALICE);
         assert(!hasHouse && hasFarm && !occupied && house == 0 && farm == 0);
@@ -166,40 +169,29 @@ contract HomesteadTest {
         vm.stopPrank();
     }
 
-    function testLastUnitLockedEvenThroughBatchAndOperator() public {
+    function testOperatorTransferKeepsPlotsAndSerialsSeparate() public {
         _fillGenesis();
         home.openSeries(FARM, address(this), 2);
         home.registerProperty(FARM, 2, AssetRegistry.Climate.Coast);
         home.issueProperty(ALICE, FARM, 3);
-        home.issueProperty(ALICE, FARM, 3);
+        uint256 copy = home.issueProperty(ALICE, FARM, 3);
+        assert(copy == (1 << 32) + 3);
         vm.startPrank(ALICE);
         home.equip(FARM, 3);
         home.buy(3000, 1);
         home.plant(0, 0);
-        vm.expectRevert(Equipment.FarmInUse.selector);
-        home.equip(FARM, 0);
-        vm.expectRevert(Equipment.FarmInUse.selector);
-        home.unequip(FARM);
         farms.setApprovalForAll(BOB, true);
         vm.stopPrank();
-        uint256[] memory ids = new uint256[](2);
-        uint256[] memory amounts = new uint256[](2);
-        ids[0] = ids[1] = 3;
-        amounts[0] = amounts[1] = 1;
         vm.startPrank(BOB);
-        vm.expectRevert(Equipment.FarmInUse.selector);
-        farms.safeBatchTransferFrom(ALICE, BOB, ids, amounts, "");
-        farms.safeTransferFrom(ALICE, BOB, 3, 1, "");
-        vm.expectRevert(Equipment.FarmInUse.selector);
-        farms.safeTransferFrom(ALICE, BOB, 3, 1, "");
-        vm.stopPrank();
-        assert(farms.balanceOf(ALICE, 3) == 1);
+        farms.safeTransferFrom(ALICE, BOB, copy);
+        assert(home.planted(ALICE) == 1 && home.plantedOn(copy) == 0);
+        farms.safeTransferFrom(ALICE, BOB, 3);
+        assert(home.farmKey(ALICE) == type(uint256).max && home.planted(ALICE) == 0);
         vm.roll(1000 + home.duration(0, AssetRegistry.Climate.Coast));
-        vm.startPrank(ALICE);
+        home.equip(FARM, 3);
         home.harvest(0);
-        farms.safeTransferFrom(ALICE, BOB, 3, 1, "");
-        (,,, uint256 farm,, bool mounted) = home.equipped(ALICE);
-        assert(!mounted && farm == 0 && items.balanceOf(ALICE, 4000) == 3);
+        assert(home.plantedOn(3) == 0 && items.balanceOf(BOB, 4000) == 3);
+        assert(items.balanceOf(ALICE, 4000) == 0 && farms.ownerOf(copy) == BOB);
         vm.stopPrank();
     }
 

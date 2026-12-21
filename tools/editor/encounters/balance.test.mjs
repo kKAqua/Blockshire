@@ -74,6 +74,11 @@ test('time, season, local crop, weather and clear hours can be changed independe
     {seasons:0},{weather:16},{window:0},{units:0},{extra:0,extraUnits:3}])assert.throws(()=>validateRule({...presetFor(1),...change}))
 })
 test('saving and resetting a Dashboard draft reaches the album and scout calculator, never the wallet',async t=>{
+  const browser=Object.getOwnPropertyDescriptor(globalThis,'navigator')
+  Object.defineProperty(globalThis,'navigator',{configurable:true,value:{locks:{
+    request:async (name,fn)=>{assert.equal(name,'blockshire:toolbox:pet-rules:v1');return fn()}
+  }}})
+  t.after(()=>{if(browser)Object.defineProperty(globalThis,'navigator',browser);else delete globalThis.navigator})
   const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
   const map=new Map()
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)}})
@@ -86,7 +91,7 @@ test('saving and resetting a Dashboard draft reaches the album and scout calcula
   assert.equal(profile(bs,5,0).rate,3300)
   assert.equal(profile(bs,5,0).food[0].count,7)
   assert.equal(profile(bs,5,0,true).rate,2000)
-  assert.equal(Object.fromEntries(ruleTraits(5,undefined))['Visit duration'],'555 ticks · 111 s at 10×')
+  assert.equal(Object.fromEntries(ruleTraits(5,undefined))['Visit duration'],'555 ticks · 1110 s at 1×')
   assert.equal(rulesFor(2).window,600)
   await assert.rejects(saveCandidate(5,null,2000,0))
   await saveCandidate(5,null,2000,record.version,300)

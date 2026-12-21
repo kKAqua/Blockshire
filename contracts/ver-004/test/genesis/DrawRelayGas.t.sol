@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.30;
+
+import {Genesis} from "../../src/Genesis.sol";
+import {Homestead, IWildlife} from "../../src/Homestead.sol";
+import {PaidDraw} from "../../src/PaidDraw.sol";
+import {Traits} from "../../src/Traits.sol";
+import {RoundRandomness} from "../../src/testnet/RoundRandomness.sol";
+import {MockDollar} from "../Fixtures.sol";
+import {LocalWrapper} from "../LocalWrapper.sol";
+import {Examples} from "../PlanFixture.sol";
+
+interface IDrawVm {
+    function deal(address target, uint256 amount) external;
+    function deployCode(string calldata artifact, bytes calldata args) external returns (address);
+    function startPrank(address player) external;
+    function stopPrank() external;
+}
+
+/// Exercise the production relay and receiver gas caps. Only the external
+/// wrapper and payment token are simulated, with the wrapper's job stipend
+/// enforced on every individual callback.
+contract DrawRelayGasTest {
+    IDrawVm constant vm = IDrawVm(address(uint160(uint256(keccak256("hevm cheat code")))));
+    LocalWrapper private wrapper;
+    RoundRandomness private relay;
+    Genesis private game;
+    Homestead private home;
+    PaidDraw private draw;
+    address private constant PLAYER = address(0xA100);
+
+    function setUp() public {
+        address estates = vm.deployCode("EstateFactory.sol:EstateFactory", "");
+        address support = vm.deployCode("FarmSupport.sol:FarmSupport", abi.encode(estates));
+        address balance = vm.deployCode("FarmBalance.sol:BalanceFactory", abi.encode(support));
+        address factory = vm.deployCode("RoundFactory.sol:RoundFactory", abi.encode(balance));
+        wrapper = new LocalWrapper();
+        relay = RoundRandomness(payable(vm.deployCode("RoundRandomness.sol:RoundRandomness",
+            abi.encode(wrapper, keccak256("draw-gas"), 1 gwei, factory))));
+        game = Genesis(vm.deployCode("Genesis.sol:Genesis", abi.encode(address(this), relay)));
+        Examples.load(game);
+        home = Homestead(vm.deployCode("Homestead.sol:Homestead",
+            abi.encode(address(this), game.seed(), game.treasury(), game)));
+        game.linkHomestead(home);
+        address pets = vm.deployCode("Wildlife.sol:Wildlife", abi.encode(home, relay));
+        home.linkWildlife(IWildlife(pets));
+        relay.bind(address(game), pets);
+        vm.deal(address(relay), 65 gwei);
+        game.attributes().bindEconomy(vm.deployCode("MintController.sol:MintController", abi.encode(game)));
+        address policy = vm.deployCode("RoundPolicy.sol:RoundPolicy", abi.encode(game, uint8(1)));
+        address board = vm.deployCode("NpcBoard.sol:NpcBoard", abi.encode(game));
+        game.configureRound(policy, board);
+        MockDollar usdc = new MockDollar("MockUSDC");
+        game.setPrice(usdc, 1e6);
+        draw = game.paidDraw();
+        for (uint160 i; i < 13; ++i) {
+            address wallet = address(uint160(PLAYER) + i);
+            usdc.faucet(wallet, 1e6);
+            vm.startPrank(wallet);
+            usdc.approve(address(game), 1e6);
+            game.activate(usdc, 1e6, 1);
+            game.drawGenesisBundle(7);
+            vm.stopPrank();
+        }
+    }
+
+    function testThirteenStarterSetsThenTwentySixPaidFarmsAtActualWrapperGas() public {
+        for (uint256 key = 1; key <= 39; ++key) {
+            (, uint32 budget) = wrapper.jobs(key);
+            assert(budget == (key % 3 == 1 ? relay.FOUNDER_GAS() : relay.CALLBACK_GAS()));
+            wrapper.answer(key, 100);
+            (, RoundRandomness.State state,,) = relay.requests(key);
+            assert(state == RoundRandomness.State.Delivered);
+        }
+        assert(game.characters().balanceOf(PLAYER) == 1 && home.canPlay(PLAYER));
+        assert(game.seed().balanceOf(PLAYER) == 1000 ether && draw.characterGranted(100 % 13));
+        assert(game.houses().totalSupply() == 13 && game.farms().totalSupply() == 13);
+        assert(draw.starterLeft(0) + draw.starterLeft(1) + draw.starterLeft(2) == 0);
+        assert(relay.outstanding() == 0);
+        address currency = address(game.seed());
+        draw.openBatch(2, currency, 1 ether, 26, [uint64(0), 1, 1]);
+        vm.startPrank(PLAYER);
+        game.seed().approve(address(draw), 26 ether);
+        vm.stopPrank();
+        for (uint256 i = 1; i <= 26; ++i) {
+            vm.startPrank(PLAYER);
+            uint256 ticket = draw.buyDraw(1, currency, 1 ether);
+            vm.stopPrank();
+            uint256 key = relay.vrfId(address(game), (1 << 254) | ticket);
+            (, uint32 budget) = wrapper.jobs(key);
+            assert(key == i + 39 && budget == relay.CALLBACK_GAS());
+            wrapper.answer(key, type(uint256).max);
+            (,, uint8 state, uint256 id) = draw.tickets(ticket);
+            assert(state == 4 && game.farms().ownerOf(id) == PLAYER && uint32(id) != 0);
+        }
+        (,, uint256 left) = game.attributes().genesisAvailability(Traits.Category.Farm);
+        assert(left == 0 && game.farms().totalSupply() == 39);
+        assert(game.seed().balanceOf(address(game.treasury())) == 26 ether);
+        assert(wrapper.count() == 65 && relay.outstanding() == 0 && draw.settled() == 26);
+    }
+}

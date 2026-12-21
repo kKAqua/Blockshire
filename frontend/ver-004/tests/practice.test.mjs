@@ -166,7 +166,7 @@ test('feeding requires enough water and one wheat, collect once, hatch no automa
   act(s,'trough')
   act(s,'feed')
   assert.equal(s.wheat,0)
-  blocked(s,'remove')
+  blocked(s,'feed')
   blocked(s,'clear')
   blocked(s,'collect')
   advance(s,1800)
@@ -223,7 +223,7 @@ test('large training skips and single ticks give the same drought, death, evapor
   assert.equal(s.pens[0].level,rules.capacity-16*7000)
 })
 
-test('separate feeder lesson demonstrates the four unprotected deadlines at 10×',()=>{
+test('separate feeder lesson demonstrates the four unprotected deadlines at 1×',()=>{
   const s=createFeederExample(),a=s.pens[0].animals[0]
   assert.equal(s.seed,515)
   assert.equal(s.wheat,12)
@@ -273,7 +273,7 @@ test('120 SEED opens one shared 48-meal feeder. Other pens stay locked',()=>{
   blocked(s,'withdraw')
 })
 
-test('three chickens share six meals in one hour, then none at 24h and three at 30h after collection',()=>{
+test('three chickens share six meals in 10 hours, then none at 10d and three at 12.5d after collection',()=>{
   const s=lesson(),p=s.pens[0]
   assert.equal(s.seed,395)
   act(s,'deposit',0,6)
@@ -292,7 +292,7 @@ test('three chickens share six meals in one hour, then none at 24h and three at 
   assert.equal(s.eggs,3)
   blocked(s,'collect')
   act(s,'deposit',0,6)
-  advance(s,432000) // Next-day login at 10×, still six hours before an idle meal.
+  advance(s,432000) // Ten days at 1×, still 60 hours before an idle meal.
   assert.equal(p.meals,6)
   assert.deepEqual(values(s,'stage'),[2,2,2])
   assert.deepEqual(feedSchedule(p,s.tick).next,[558000,558000,558000])
@@ -532,9 +532,8 @@ test('a listed chicken can be fed in place and only the seller collects the outs
   act(s,'deposit',0,3)
   advance(s,rules.hunger)
   act(s,'feed')
-  assert.throws(()=>listChicken(s,a.serial,51,302400,true))
   listChicken(s,a.serial,51,302400)
-  assert.throws(()=>chickenQuote(s,a.serial))
+  assert.equal(chickenQuote(s,a.serial).price,51)
   blocked(s,'remove')
   advance(s,rules.period)
   act(s,'collect')
@@ -544,9 +543,10 @@ test('a listed chicken can be fed in place and only the seller collects the outs
   act(s,'feed')
   assert.throws(()=>tradeChicken(s,quote))
   advance(s,rules.period)
-  act(s,'collect')
   const cash=s.seed
   tradeChicken(s,chickenQuote(s,a.serial))
+  assert.equal(s.eggs,2)
+  assert.equal(a.ready,0)
   assert.equal(s.seed,cash+49)
   assert.equal(s.wheat,3)
   assert.equal(p.count,0)
@@ -561,7 +561,7 @@ test('out-of-pen offers keep aging, receive no care, expire and reject stale quo
   act(s,'invite')
   for(const cost of [0,1,1.1,-1,NaN,160001])assert.throws(()=>listChicken(s,a.serial,cost,1800,true))
   assert.equal(p.count,1)
-  listChicken(s,a.serial,45,1800,true)
+  listChicken(s,a.serial,45,43200,true)
   assert.equal(p.count,0)
   const first=chickenQuote(s,a.serial)
   advance(s,151)
@@ -572,7 +572,7 @@ test('out-of-pen offers keep aging, receive no care, expire and reject stale quo
   advance(s,rules.hunger-s.tick)
   assert.equal(a.stage,1)
   assert.throws(()=>tradeChicken(s,first))
-  advance(s,1800*rules.ticksPerBlock-s.tick)
+  advance(s,43200*rules.ticksPerBlock-s.tick)
   assert.equal(a.sale,undefined)
   act(s,'restable',0,a.serial)
   listChicken(s,a.serial,45,302400,true)
@@ -582,6 +582,8 @@ test('out-of-pen offers keep aging, receive no care, expire and reject stale quo
   assert.throws(()=>tradeChicken(s,next))
   advance(s,rules.death-s.tick)
   assert.ok(a.dead)
+  assert.equal(a.sale,undefined)
+  listChicken(s,a.serial,45,302400)
   blocked(s,'disposeAnimal',a.serial)
   act(s,'cancelAnimal',a.serial)
   blocked(s,'restable',0,a.serial)
@@ -589,21 +591,28 @@ test('out-of-pen offers keep aging, receive no care, expire and reject stale quo
   assert.equal(s.loose.length,0)
 })
 
-test('living purchases preserve the serial and dead purchases require new consent and immediate disposal',()=>{
+test('living and deceased animals retain identity, death needs consent and cleanup remains separate',()=>{
   for(const dead of [false,true]){
     const s=farmer()
+    if(dead)s.lifespans[5000]=rules.hunger
     act(s,'invite')
     blocked(s,'invite')
     const a=s.neighbor.loose[0],first=chickenQuote(s,a.serial,true)
-    advance(s,dead?rules.death:123)
+    advance(s,dead?rules.hunger:123)
     if(dead)assert.throws(()=>tradeChicken(s,first,true))
     const quote=chickenQuote(s,a.serial,true)
     const before=s.treasury
     if(dead)assert.throws(()=>tradeChicken(s,quote))
     tradeChicken(s,quote,dead)
-    assert.equal(s.seed,1000-45-(dead?2:0))
-    assert.equal(s.loose.length,dead?0:1)
-    assert.equal(s.treasury,before+1+(dead?2:0))
+    assert.equal(s.seed,1000-45)
+    assert.equal(s.loose.length,1)
+    assert.equal(s.loose[0],a)
+    assert.equal(s.treasury,before+1)
+    if(dead){
+      act(s,'disposeAnimal',a.serial)
+      assert.equal(s.loose.length,0)
+      assert.equal(s.seed,1000-45-2)
+    }
     assert.equal(s.neighbor.loose.length,0)
     assert.equal(s.seed+s.treasury+s.neighbor.seed,160000)
     if(!dead){
@@ -955,4 +964,42 @@ test('incompatible or corrupt Editor data falls back to all defaults and exiting
   const bs={ready:Promise.resolve(),read:()=>assert.fail(),on:()=>assert.fail()}
   watchPracticeRules(s,bs,()=>assert.fail())()
   await bs.ready
+})
+
+test('regrowth is locked at sowing and shares the original expiry with no carried watering credit',async()=>{
+  const s=farmer(),draft=operatingDraft()
+  draft.regrowth=Array.from({length:16},()=>[2,12500])
+  const trial=await preview(s,draft)
+  act(s,'plant')
+  act(s,'fillCan')
+  act(s,'water')
+  act(s,'rain')
+  const p=s.plots[0],expires=p.expiresAt
+  trial.publish(null)
+  advance(s,p.ready)
+  act(s,'harvest')
+  assert.equal(p.harvestsLeft,1)
+  assert.equal(p.ready,s.tick+2250)
+  assert.equal(p.boosted,false)
+  assert.equal(p.expiresAt,expires)
+  advance(s,2250)
+  act(s,'harvest')
+  assert.equal(p.used,false)
+  assert.equal(s.wheat,10)
+  act(s,'plant')
+  assert.equal(p.harvestsLeft,1)
+  trial.stop()
+})
+
+test('an early manual withdrawal cancels pending production but preserves its prior hunger clock',()=>{
+  const s=ranch()
+  act(s,'rain')
+  s.wheat=1
+  act(s,'feed')
+  advance(s,200)
+  act(s,'remove')
+  advance(s,rules.period)
+  assert.equal(s.eggs,0)
+  assert.equal(s.loose[0].ready,0)
+  assert.equal(s.loose[0].lastFed,0)
 })

@@ -38,7 +38,7 @@ contract GenesisBundleTest is EconomyFixture {
         assert(game.requestCount() == 1 && game.seatsLeft() == 13);
         assert(!source.requested(address(game), 2));
         (,, uint256 houses) = reg.genesisAvailability(HOUSE);
-        assert(houses == 13);
+        assert(houses == 39 && game.paidDraw().starterLeft(1) == 13);
         game.drawGenesisBundle(3);
         vm.stopPrank();
         source.deliver(game, 2, 0);

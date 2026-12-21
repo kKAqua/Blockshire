@@ -87,7 +87,7 @@ contract GenesisTest {
         vm.stopPrank();
     }
 
-    function testActivationGrantsExactlyOnce() public {
+    function testActivationOnlyLocksAStarterQuote() public {
         assert(game.status(ALICE, CHARACTER) == Genesis.State.Locked);
         _join(ALICE);
         assert(game.active(ALICE) && game.seatsLeft() == 13);
@@ -99,8 +99,8 @@ contract GenesisTest {
         game.activate(dollar, 1e6, 1);
         vm.stopPrank();
         assert(dollar.balanceOf(address(treasury)) == 1e6);
-        assert(seed.balanceOf(ALICE) == 1_000 ether);
-        assert(seed.totalSupply() == 160_000 ether && seed.availableReserve() == 159_000 ether);
+        assert(seed.balanceOf(ALICE) == 0 && game.paidDraw().grantAmount(ALICE) == 1_000 ether);
+        assert(seed.totalSupply() == 160_000 ether && seed.availableReserve() == 160_000 ether);
     }
 
     function testApprovalDoesNotReserveLastSeat() public {
@@ -114,11 +114,11 @@ contract GenesisTest {
 
         game.activate(dollar, 1e6, 1);
         vm.stopPrank();
-        assert(game.active(ALICE) && seed.balanceOf(ALICE) == 1000 ether);
+        assert(game.active(ALICE) && seed.balanceOf(ALICE) == 0);
         assert(game.status(ALICE, CHARACTER) == Genesis.State.Available);
         assert(dollar.balanceOf(ALICE) == 1e6);
         assert(game.assigned() == 0 && game.seatsLeft() == 13);
-        assert(seed.totalSupply() == 160_000 ether && seed.availableReserve() == 146_000 ether);
+        assert(seed.totalSupply() == 160_000 ether && seed.availableReserve() == 160_000 ether);
     }
 
     function testStaleQuoteAndDisabledToken() public {
@@ -203,7 +203,7 @@ contract GenesisTest {
         vm.expectRevert(Genesis.NotReady.selector);
         game.claim(HOUSE);
         vm.stopPrank();
-        assert(houses.balanceOf(ALICE, 2) == 1);
+        assert(houses.ownerOf(2) == ALICE);
     }
 
     function testReceiverRetryKeepsFounderZero() public {
@@ -264,8 +264,8 @@ contract GenesisTest {
             game.claim(HOUSE);
             game.claim(FARM);
             vm.stopPrank();
-            assert(houses.balanceOf(player, i < 6 ? 0 : (i < 8 ? 1 : 2)) == 1);
-            assert(farms.balanceOf(player, i < 2 ? 0 : (i < 4 ? 1 : 2)) == 1);
+            assert(houses.designOf(houses.tokenOfOwnerByIndex(player, 0)) == (i < 6 ? 0 : (i < 8 ? 1 : 2)));
+            assert(farms.designOf(farms.tokenOfOwnerByIndex(player, 0)) == (i < 2 ? 0 : (i < 4 ? 1 : 2)));
         }
     }
 }

@@ -1,4 +1,4 @@
-import {presetFor,draft,rulesFor,saveCandidate,subscribeRules,validateRule,trialFor,scoutPlan,validWeather,phaseText,cropName} from '../pet-rules.mjs?v=camp1'
+import {presetFor,draft,rulesFor,saveCandidate,subscribeRules,validateRule,trialFor,scoutPlan,validWeather,phaseText,cropName} from '../pet-rules.mjs?v=estate4'
 
 const $=s=>document.getElementById(s),bs=window.BS,key=i=>'Wildlife/1/'+i
 const regions=['翠绿平原','阳光海岸','霜雪高地'],tiers=['普通','稀有','史诗','传说','神话']
@@ -105,7 +105,7 @@ function warning(region,rule){
   }
   if(!combo)return '此地区无法同时满足选定的季节和天气。'
   if(rule.clearPhases&&!(rule.weather&1))return '未勾选晴天，雨后转晴时段不会生效。'
-  if(rule.window<75*rule.maxFeeds)return '10× 下平均每次投喂少于 15 秒，请留足钱包确认和回调时间。'
+  if(rule.window*2<15*rule.maxFeeds)return '1× 下平均每次投喂少于 15 秒，请留足钱包确认和回调时间。'
   return ''
 }
 function preview(){
@@ -114,10 +114,10 @@ function preview(){
     const rule=readRule(),rate=integer('rate'),cooldown=integer('cooldown'),region=Math.floor((id-1)/5)
     const trial=trialFor(region)
     const plan=scoutPlan(region,trial,rate,{...record,rules:{...record.rules,[id]:rule}})
-    $('seconds').textContent=rule.window/5+' 秒'
+    $('seconds').textContent=rule.window*2+' 秒'
     $('single').textContent=pct(plan.odds[(id-1)%5])
     $('capture').textContent=pct(1-(1-rule.chance/10000)**rule.maxFeeds)
-    $('assumption').textContent='10× 下结束冷却 '+cooldown/5+' 秒。按 Editor 最近一次试算，未计天赋。'+trial.count+' 次收获 · '+trial.kinds+' 种活作物 · '+phaseText(1<<trial.phase,true)+' · 当前可遇 '+plan.eligible+' 种。'
+    $('assumption').textContent='1× 下结束冷却 '+cooldown*2+' 秒。按 Editor 最近一次试算，未计天赋。'+trial.count+' 次收获 · '+trial.kinds+' 种活作物 · '+phaseText(1<<trial.phase,true)+' · 当前可遇 '+plan.eligible+' 种。'
     $('warning').textContent=warning(region,rule)
     valid=true
   }catch(e){

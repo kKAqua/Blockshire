@@ -19,13 +19,19 @@ interface IRegistryHome {
     function wildlife() external view returns (address);
 }
 
+interface IGenesisDistributor {
+    function stockAllowed(uint8 c) external view returns (bool);
+}
+
 interface IRegistryGame {
+    function paidDraw() external view returns (IGenesisDistributor);
     function homestead() external view returns (IRegistryHome);
 }
 
 /// @notice Permanent design identity. Talent updates are versioned independently of issuance.
 /// Genesis creates this registry once. The owner of its bound Homestead manages later designs.
 contract AttributeRegistry {
+    IGenesisDistributor private draws;
     address public controller;
     address public inventory;
     mapping(uint256 => uint32) public itemGeneration;
@@ -70,29 +76,18 @@ contract AttributeRegistry {
 
     /// @dev Reserve a slot before submitting randomness. Claims never spend a second slot.
     function book(Traits.Category c) external {
-        if (msg.sender != address(game)) revert Unauthorized();
+        if (msg.sender != address(draws)) revert Unauthorized();
         (,, uint256 available) = genesisAvailability(c);
         if (available == 0) revert SoldOut();
         ++genesisSupply[c].pending;
     }
 
-    function _pick(Traits.Category c, uint256 word, DrawPool.Pool storage p) private returns (uint256 id) {
+    /// In managed rounds the authenticated service has already applied
+    /// weights and holds. Recheck the hard cap before recording its choice.
+    function _reserve(Traits.Category c, uint256 id, DrawPool.Pool storage p) private {
         Supply storage s = genesisSupply[c];
         --s.pending;
-        uint256[3] memory weights;
-        uint256 total;
-        for (uint256 i; i < 3; ++i) {
-            DrawPool.Prize storage q = p.prizes[i];
-            if (q.drawn + s.stock[i] < s.limits[i]) {
-                weights[i] = q.weight;
-                total += q.weight;
-            }
-        }
-        uint256 ticket = word % total;
-        while (ticket >= weights[id]) {
-            ticket -= weights[id];
-            ++id;
-        }
+        if (p.prizes[id].drawn + s.stock[id] >= s.limits[id]) revert SoldOut();
         if (p.prizes[id].drawn++ == 0) ++p.distinct;
         ++p.resolved;
     }
@@ -119,8 +114,9 @@ contract AttributeRegistry {
         for (uint256 id = 7000; id <= 7006; ++id) {
             itemGeneration[id] = 1;
         }
-        genesisSupply[Traits.Category.House].limits = [uint64(8), 4, 1];
-        genesisSupply[Traits.Category.Farm].limits = [uint64(5), 4, 4];
+        genesisSupply[Traits.Category.House].limits = [uint64(24), 12, 3];
+        genesisSupply[Traits.Category.Farm].limits = [uint64(13), 13, 13];
+        draws = game.paidDraw();
         talents = IController(next).talents();
         if (address(talents.registry()) != address(this) || talents.controller() != next) revert InvalidSeries();
         controller = next;
@@ -211,7 +207,7 @@ contract AttributeRegistry {
         Traits.Category indexed category, uint32 indexed generation, uint256 indexed typeId, uint64 completed
     );
     event PetRosterActivated(uint32 indexed generation);
-    IRegistryGame public immutable game;
+    IRegistryGame public game;
     mapping(Traits.Category => mapping(uint32 => mapping(uint256 => Profile))) private profiles;
 
     error Unauthorized();
@@ -327,7 +323,8 @@ contract AttributeRegistry {
         returns (uint64 drawLimit, uint64 configured, uint64 resolved, uint64 distinct)
     {
         DrawPool.Pool storage p = pools[category][generation];
-        return (p.drawLimit, p.configured, p.resolved, p.distinct);
+        bool expanded = generation == 1 && controller != address(0) && p.drawLimit != 0;
+        return (expanded ? 39 : p.drawLimit, p.configured, p.resolved, p.distinct);
     }
 
     function drawPrize(Traits.Category category, uint32 generation, uint256 typeId)
@@ -341,10 +338,14 @@ contract AttributeRegistry {
     /// @dev The permanently selected distributor verifies randomness and binds the result to a recipient.
     function reserveDraw(Traits.Category category, uint32 generation, uint256 word) external returns (uint256 typeId) {
         Edition storage e = editions[category][generation];
-        if (msg.sender != e.distributor) revert NotDistributor();
+        if (msg.sender != (controller == address(0) ? e.distributor : address(draws))) revert NotDistributor();
         if (e.closed) revert SeriesUnavailable();
         DrawPool.Pool storage p = pools[category][generation];
-        typeId = controller == address(0) ? p.reserve(e.quantity, word) : _pick(category, word, p);
+        if (controller == address(0)) typeId = p.reserve(e.quantity, word);
+        else {
+            _reserve(category, word, p);
+            typeId = word;
+        }
         emit Reserved(category, generation, typeId, p.resolved);
     }
 
@@ -416,14 +417,15 @@ contract AttributeRegistry {
                 && (category == Traits.Category.House || category == Traits.Category.Farm)
         ) {
             Supply storage supply = genesisSupply[category];
-            if (supply.pending != 0) revert LockedSupply();
+            if (supply.pending != 0 || !draws.stockAllowed(uint8(category))) revert LockedSupply();
             if (supply.stock[typeId] + pools[category][1].prizes[typeId].drawn >= supply.limits[typeId]) {
                 revert SoldOut();
             }
             ++supply.stock[typeId];
             return _record(category, generation, typeId).variant;
         }
-        if (category > Traits.Category.Farm || editions[category][generation].distributor != issuer) {
+        if (category > Traits.Category.Farm || (editions[category][generation].distributor != issuer
+            && !(generation == 1 && category != Traits.Category.Character && issuer == address(draws)))) {
             revert NotDistributor();
         }
         DrawPool.Pool storage p = pools[category][generation];

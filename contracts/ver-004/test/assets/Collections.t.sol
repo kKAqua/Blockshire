@@ -28,7 +28,7 @@ contract CollectionsTest is FarmScenario {
         home.equip(HOUSE, 0);
         home.houses().setApprovalForAll(BOB, true);
         assert(!home.farms().isApprovedForAll(ALICE, BOB));
-        home.houses().safeTransferFrom(ALICE, BOB, 0, 1, "");
+        home.houses().safeTransferFrom(ALICE, BOB, 0);
         (,,, uint256 farm, bool hasHouse, bool hasFarm) = home.equipped(ALICE);
         assert(!hasHouse && hasFarm && farm == 0);
         home.unequip(FARM);
@@ -60,6 +60,8 @@ contract CollectionsTest is FarmScenario {
         assert(home.registerProperty(FARM, 2, AssetRegistry.Climate.Highlands) == 3);
         home.openSeries(HOUSE, address(this), 1);
         assert(home.registerProperty(HOUSE, 3, AssetRegistry.Climate.None) == 203);
+        home.issueProperty(ALICE, HOUSE, 203);
+        home.issueProperty(BOB, FARM, 3);
         assert(_eq(home.houses().traits(0).generationLabel, "Genesis"));
         assert(_eq(home.houses().traits(202).generationLabel, "2"));
         assert(_eq(home.houses().traits(203).generationLabel, "3"));
@@ -69,7 +71,7 @@ contract CollectionsTest is FarmScenario {
 
     function testOnlyAdminCanSwitchDisplayAndRestoreFallback() public {
         address farms = address(home.farms());
-        string memory beforeURI = home.farms().uri(0);
+        string memory beforeURI = home.farms().tokenURI(0);
         vm.startPrank(BOB);
         vm.expectRevert();
         game.setBaseURI(farms, "https://example.invalid/");
@@ -81,7 +83,7 @@ contract CollectionsTest is FarmScenario {
         game.setBaseURI(farms, "ipfs://root/");
         assert(
             _eq(
-                home.farms().uri(0), "ipfs://root/0000000000000000000000000000000000000000000000000000000000000000.json"
+                home.farms().tokenURI(0), "ipfs://root/0000000000000000000000000000000000000000000000000000000000000000.json"
             )
         );
         assert(_eq(game.baseURI(address(home.houses())), ""));
@@ -95,7 +97,7 @@ contract CollectionsTest is FarmScenario {
         assert(home.items().traits(7000).bonusBps == 2000);
         assert(home.farms().traits(0).climate == 1);
         game.setBaseURI(farms, "");
-        assert(_eq(home.farms().uri(0), beforeURI));
+        assert(_eq(home.farms().tokenURI(0), beforeURI));
     }
 
     function testUnknownTokenNeverGetsDisplayOrStats() public {
@@ -104,7 +106,7 @@ contract CollectionsTest is FarmScenario {
         vm.expectRevert(Metadata.UnknownType.selector);
         game.metadataURI(items, 3016);
         address farms = address(home.farms());
-        vm.expectRevert(Metadata.UnknownType.selector);
+        vm.expectRevert();
         game.assetTraits(farms, 3);
         address character = address(home.characters());
         vm.expectRevert();

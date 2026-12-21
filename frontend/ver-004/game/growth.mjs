@@ -11,7 +11,7 @@ function nights(t) {
 
 // Project only while the same crop and rates apply. The caller must confirm
 // harvestability and survival with Homestead.inspect, including at ETA zero.
-export function projectGrowth(bed, epochBlock, dayRate, nightRate, tick, speed=10) {
+export function projectGrowth(bed, epochBlock, dayRate, nightRate, tick, speed=1) {
   const {lastBlock, duration:total, progress:stored} = bed.clock
   if (bed.dead || bed.weatherDead || total <= 0n || stored < 0n || stored > total*SCALE ||
       lastBlock < epochBlock || tick < lastBlock || dayRate < SCALE || nightRate < dayRate)

@@ -97,3 +97,9 @@
   .offer-primary{min-height:45px;font-size:18px}
   .offer-controls{gap:8px}
 }
+.character-name{display:grid;gap:6px;min-width:0}
+.character-name summary{cursor:pointer;color:var(--gold,#ffdc91);font-weight:bold}
+.character-name label,.character-name details[open]>*+*{display:block;margin-top:8px}
+.character-name input{display:block;width:100%;max-width:22em;margin-top:5px;padding:10px;font:inherit}
+.character-name input:invalid:not(:placeholder-shown){border-color:#ffa388}
+.character-name button:disabled{opacity:.55;cursor:default}

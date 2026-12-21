@@ -474,13 +474,14 @@ contract WildlifeTest is FarmScenario {
             wild.removeAnimalAt(i / 3, i % 3);
         }
         assert(home.farmGoods().balanceOf(ALICE, 5000) == 9 && home.farmGoods().balanceOf(ALICE, 6000) == 9);
-        vm.expectRevert(Equipment.FarmInUse.selector);
         home.unequip(AssetRegistry.Kind.Farm);
+        assert(wild.slotsUsed(ALICE) == 0 && home.plantedOn(0) == 9);
+        home.equip(AssetRegistry.Kind.Farm, 0);
         vm.roll(vm.getBlockNumber() + home.duration(0, AssetRegistry.Climate.Plains));
         for (uint8 i; i < 9; ++i) {
             home.harvest(i);
         }
-        assert(home.planted(ALICE) == 0 && wild.occupiedPens(ALICE) == 0 && wild.slotsUsed(ALICE) == 3);
+        assert(home.planted(ALICE) == 0 && wild.occupiedPens(ALICE) == 0 && wild.slotsUsed(ALICE) == 0);
         home.unequip(AssetRegistry.Kind.Farm);
         vm.stopPrank();
     }
@@ -513,7 +514,7 @@ contract WildlifeTest is FarmScenario {
         vm.roll(vm.getBlockNumber() + home.duration(0, AssetRegistry.Climate.Plains));
         home.harvest(0);
         home.unequip(AssetRegistry.Kind.Farm);
-        assert(wild.boost(ALICE) == 900);
+        assert(wild.boost(ALICE) == 0);
         vm.stopPrank();
     }
 }

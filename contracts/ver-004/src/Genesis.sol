@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
+import {PaidDraw, PaidDrawFactory} from "./PaidDraw.sol";
 import {FarmRules} from "./FarmRules.sol";
 
 import {IBoard} from "./IRoundAccess.sol";
@@ -83,13 +84,15 @@ contract Genesis is Admission, Metadata {
         if (npcBoard != address(0)) IBoard(npcBoard).requireService(npcId, category, action);
     }
 
-    IRandomSource public immutable source;
+    IRandomSource public source;
+    PaidDraw public paidDraw;
+    uint256 private constant PAID_FLAG = 1 << 254;
     address public wishingPool;
     uint256 private constant WISH_FLAG = 1 << 255;
     event WishingPoolBound(address indexed pool);
 
     /// @dev One pool per round. The existing authenticated relay still has
-    /// just two consumers. The top bit separates wishes from starter draws.
+    /// just two consumers. Two top bits separate wishes, paid and starter draws.
     function bindWishingPool(address pool_) external onlyOwner {
         if (wishingPool != address(0) || IWishReceiver(pool_).game() != address(this)) revert Unavailable();
         wishingPool = pool_;
@@ -100,6 +103,12 @@ contract Genesis is Admission, Metadata {
         if (msg.sender != wishingPool || id >= WISH_FLAG) revert Unavailable();
         source.request(WISH_FLAG | id);
     }
+
+    function requestPaid(uint256 ticket) external {
+        if (msg.sender != address(paidDraw)) revert Unavailable();
+        source.request(PAID_FLAG | ticket);
+    }
+
     GenesisCharacters public characters;
     PropertyCollection public houses;
     PropertyCollection public farms;
@@ -154,6 +163,7 @@ contract Genesis is Admission, Metadata {
         characters = home.characters();
         houses = home.houses();
         farms = home.farms();
+        paidDraw = PaidDrawFactory(home.initializeLand()).create();
         emit HomesteadLinked(address(home));
     }
 
@@ -168,6 +178,10 @@ contract Genesis is Admission, Metadata {
     function _requireSetup() internal view virtual override {
         if (npcBoard == address(0)) revert InvalidHomestead();
     }
+    function _quoteGrant(address player) internal override returns (uint256) {
+        return paidDraw.quoteGrant(player);
+    }
+
     uint256 public administrativeFounders;
 
     function seatsLeft() public view returns (uint256) {
@@ -192,17 +206,11 @@ contract Genesis is Admission, Metadata {
     function status(address player, Category category) public view returns (State) {
         if (!active[player]) return State.Locked;
         uint256 id = requestOf[player][category];
-        return id == 0 ? _availability(category) : draws[id].state;
+        return id == 0 ? _availability(player, category) : draws[id].state;
     }
 
-    function _availability(Category category) private view returns (State) {
-        if (category == Category.Character) {
-            if (seatsLeft() == 0) return State.Locked;
-        } else if (attributes.controller() != address(0)) {
-            (,, uint256 available) = attributes.genesisAvailability(Traits.Category(uint8(category)));
-            if (available == 0) return State.Locked;
-        }
-        return State.Available;
+    function _availability(address player, Category category) private view returns (State) {
+        return paidDraw.canStart(player, uint8(category)) ? State.Available : State.Locked;
     }
 
     function requestDraw(Category category) external nonReentrant returns (uint256 id) {
@@ -227,14 +235,13 @@ contract Genesis is Admission, Metadata {
     function ownsSlot(address player, uint8 kind, uint256 id) external view returns (bool) {
         if (kind == 0) return characters.ownerOf(id) == player;
         if (kind > 2) return false;
-        (, uint32 gen,) = homestead.propertyInfo(AssetRegistry.Kind(kind), id);
-        return gen != 0 && (kind == 1 ? houses : farms).balanceOf(player, id) != 0;
+        return (kind == 1 ? houses : farms).ownedBy(player, id);
     }
 
     /// @notice Repeat a completed owner draw using the same finite player pool.
     /// @dev The first draw requires activation. Never replace an undelivered result.
     function requestAdminDraw(Category category) external onlyOwner nonReentrant returns (uint256 id) {
-        if (status(msg.sender, category) != State.Minted || _availability(category) != State.Available) {
+        if (status(msg.sender, category) != State.Minted || _availability(msg.sender, category) != State.Available) {
             revert Unavailable();
         }
         return _request(category);
@@ -242,9 +249,7 @@ contract Genesis is Admission, Metadata {
 
     function _request(Category category) private returns (uint256 id) {
         checkOpen(2);
-        if (category != Category.Character && attributes.controller() != address(0)) {
-            attributes.book(Traits.Category(uint8(category)));
-        }
+        paidDraw.bookStarter(msg.sender, uint8(category));
         id = ++requestCount;
         requestOf[msg.sender][category] = id;
         draws[id] = Draw(msg.sender, category, State.Pending, false, 0, 0);
@@ -261,6 +266,10 @@ contract Genesis is Admission, Metadata {
             IWishReceiver(wishingPool).fulfill(id ^ WISH_FLAG, word);
             return;
         }
+        if (id >= PAID_FLAG) {
+            paidDraw.fulfill(id ^ PAID_FLAG, word);
+            return;
+        }
         Draw storage draw = draws[id];
         if (draw.state != State.Pending || draw.received) revert InvalidCallback();
         draw.received = true;
@@ -270,7 +279,9 @@ contract Genesis is Admission, Metadata {
             if (attributes.controller() != address(0)) _settleCharacters();
             return;
         }
-        uint256 propertyId = attributes.reserveDraw(Traits.Category(uint8(draw.category)), 1, word);
+        uint256 propertyId = attributes.controller() == address(0)
+            ? attributes.reserveDraw(Traits.Category(uint8(draw.category)), 1, word)
+            : paidDraw.resolveStarter(uint8(draw.category), word);
         _resolve(id, propertyId);
     }
 
@@ -303,7 +314,7 @@ contract Genesis is Admission, Metadata {
         uint256 reserve = draw.category == Category.Character ? (queued - assigned) * 42_000 + 40_000 : 40_000;
         if (gasleft() > reserve + 140_000) {
             uint256 stipend = gasleft() - reserve - 8000;
-            uint256 cap = bundled[id] ? 380_000 : 290_000;
+            uint256 cap = bundled[id] || draw.category != Category.Character ? 560_000 : 290_000;
             if (stipend > cap) stipend = cap;
             try this.deliverAutomatic{gas: stipend}(draw.player, draw.category) {
                 return;
@@ -337,14 +348,14 @@ contract Genesis is Admission, Metadata {
         if (category == Category.Character) {
             homestead.issueFounder(player, draw.tokenId);
         } else {
-            homestead.issueProperty(player, AssetRegistry.Kind(uint8(category)), draw.tokenId);
+            draw.tokenId = homestead.issueProperty(player, AssetRegistry.Kind(uint8(category)), draw.tokenId);
         }
         emit Claimed(id, player, draw.tokenId);
         // Isolate optional first equip from minting, including late claim/owner delivery.
         if (bundled[id]) {
             uint256 left = gasleft();
             if (left > 35_000) {
-                uint256 budget = left > 135_000 ? 115_000 : left - 20_000;
+                uint256 budget = left > 315_000 ? 295_000 : left - 20_000;
                 try homestead.equipStarter{gas: budget}(player, AssetRegistry.Kind(uint8(category)), draw.tokenId) {
                     return;
                 } catch {}

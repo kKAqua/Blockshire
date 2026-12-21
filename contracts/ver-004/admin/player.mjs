@@ -1,8 +1,10 @@
 import {chooseRound, publishRound, watchStudio} from './round-link.mjs?v=usdc1'
 import {checkFile, readCatalog, connectAccount, checkTargets, approvalSpender, confirmWalletTx} from './wallet-check.mjs?v=usdc1'
 import {readGarden, prepareGarden, gardenView} from './garden.mjs?v=v4rc4'
+import {drawAbi} from './draw.mjs'
+import {rosterAbi} from './farm-roster.mjs'
 import {readOnboarding, prepareStart, onboardingView} from './onboarding.mjs?v=usdc1'
-import { BrowserProvider, Contract, formatEther, getAddress, ZeroAddress } from 'ethers'
+import { BrowserProvider, Contract, formatEther, getAddress, keccak256, ZeroAddress } from 'ethers'
 import { network, verifyLive, chains, check, physicalRoles, circleUSDC, publicActions } from '../scripts/deploy-core.mjs?v=usdc1'
 import { icon } from './icons.mjs'
 
@@ -23,11 +25,11 @@ const networkName = m => m.profile === 'local' ? 'Local Anvil' : 'Base Sepolia'
 
 export function validateManifest(m, abi) {
   check(m?.schema === 1 && ['local','sepolia'].includes(m.profile) && m.chainId === chains[m.profile]
-    && m.speed === 10 && m.tag === 'ver-004-rc4' && m.addresses?.RoundPolicy && m.addresses.NpcBoard
+    && m.speed === 1 && m.tag === 'ver-004-rc4' && m.addresses?.RoundPolicy && m.addresses.NpcBoard
     && m.addresses.USDC && (m.profile === 'local' || m.addresses.USDC === circleUSDC)
-    && m.addresses.BalanceFactory && m.addresses.FarmBalance && m.addresses.RoundFactory && m.addresses.WorkshopFactory && m.codeHashes
+    && m.addresses.EstateFactory && m.addresses.FarmSupport && m.addresses.BalanceFactory && m.addresses.FarmBalance && m.addresses.RoundFactory && m.addresses.WorkshopFactory && m.codeHashes
     && Array.isArray(m.receipts) && m.receipts.length === publicActions.length + (m.profile === 'local' ? 1 : 0)
-    && m.receipts.some(r => r.action === 'Genesis' && r.hash),
+    && (m.profile === 'local' ? ['Wrapper',...publicActions] : publicActions).every((action,i)=>m.receipts[i]?.action===action && m.receipts[i]?.hash),
     'Choose a completed Ver. 004 RC4 round manifest for Base Sepolia or local Anvil.')
   const keys = Object.keys(abi)
   const addresses = keys.map(key => getAddress(m.addresses[key]))
@@ -125,6 +127,17 @@ async function openPlayer(wallet, data, manifest) {
     const receipt = await provider.getTransactionReceipt(creation.hash)
     check(receipt?.status === 1 && receipt.contractAddress === a.Genesis, 'The Genesis deployment receipt does not match.')
     const c = Object.fromEntries(Object.keys(data.abi).map(n => [n,new Contract(a[n], data.abi[n], provider)]))
+    // Resolve child contracts from verified parents. Onboarding reads these
+    // at the same block as the primary ERC-721 selections.
+    const [roster,paid]=await Promise.all([c.Homestead.farmRoster(),c.Genesis.paidDraw()])
+    physicalRoles({...a,FarmRoster:roster,PaidDraw:paid})
+    c.FarmRoster=new Contract(roster,rosterAbi,provider)
+    c.PaidDraw=new Contract(paid,drawAbi,provider)
+    check(await c.FarmRoster.home()===a.Homestead&&await c.PaidDraw.game()===a.Genesis,
+      'Farm or draw contract belongs to another round.')
+    const drawCode=await provider.getCode(paid)
+    check(drawCode!=='0x','Missing starter grant contract.')
+    const targets={...manifest,addresses:{...a,PaidDraw:paid},codeHashes:{...manifest.codeHashes,PaidDraw:keccak256(drawCode)}}
     const reload = async () => {
       await assertSession()
       const state = await readBoard(c, a, account, provider, (...args) => readOnboarding(...args, chainId))
@@ -133,7 +146,14 @@ async function openPlayer(wallet, data, manifest) {
     }
     async function prepare({action, entry, seller}) {
       await assertSession()
-      const {target,method,args} = action === 'onboard' ? (entry.garden ? await prepareGarden(entry,c,a,account) : await prepareStart(entry,c,a,account)) : operation(action, entry, seller, a)
+      if(action==='onboard'&&entry.garden)
+        check(entry.farmKey!=null&&entry.farmKey===await c.Homestead.farmKey(account),
+          'The active farm changed. Refresh before continuing.')
+      let {target,method,args} = action === 'onboard' ? (entry.garden ? await prepareGarden(entry,c,a,account) : await prepareStart(entry,c,a,account)) : operation(action, entry, seller, a)
+      if(action==='onboard'&&entry.garden&&['Homestead','Workshop'].includes(target)){
+        args=[entry.farmKey,c[target].interface.encodeFunctionData(method,args)]
+        method='atFarm'
+      }
       if (action === 'approve' || action === 'buy') {
         const [, , current] = await c.OfficialStore.quote(a.Items, entry.id)
         check(current.sale === entry.price && current.version === entry.version,
@@ -150,7 +170,7 @@ async function openPlayer(wallet, data, manifest) {
       if (relay) check(result === true, 'The relay cannot finish this request yet.')
       const gas = relay ? options.gasLimit : await call.estimateGas(...args, options)
       const tx = await call.populateTransaction(...args)
-      check(tx.to === a[target], 'Unexpected transaction destination.')
+      check(tx.to === targets.addresses[target], 'Unexpected transaction destination.')
       let spender
       if (method === 'approve') {
         spender = approvalSpender({action,entry}, manifest, tx, !!c.Seed.FIXED_SUPPLY)
@@ -163,7 +183,10 @@ async function openPlayer(wallet, data, manifest) {
       const {gas, target, method, spender, ...tx} = await prepare(op)
       check(target === approved.target && method === approved.method && spender === approved.spender &&
         Object.keys(tx).every(key => tx[key] === approved[key]), 'Transaction changed. Review it again.')
-      await checkTargets(provider, manifest, tx, target, spender ? [spender] : method === 'activateAtGrant' ? ['USDC'] : [])
+      if(target==='PaidDraw')check(await c.Genesis.paidDraw()===paid,'The grant contract changed.')
+      const related=spender?[spender]:method==='activateAtGrant'?['USDC','PaidDraw']:
+        target==='PaidDraw'?['Genesis','Seed','GenesisCharacters','Homestead']:method==='equip'?['PaidDraw']:[]
+      await checkTargets(provider, targets, tx, target, related)
       await assertSession()
       if (op.action === 'onboard' && op.entry.action === 'relay') tx.gas = '0x'+gas.toString(16)
       const hash = await wallet.request({method:'eth_sendTransaction', params:[tx]})
@@ -376,8 +399,12 @@ function mount(data) {
     const starting = action === 'onboard'
     if (!live || busy || (!starting && !Object.hasOwn(methods,action))) return
     const session=live, key=++ticket, {state:s}=session
-    const entry=starting ? startOps[index] : (action==='accept'?s.offers:action==='deliver'?s.tasks:s.tools)[index]
+    let entry=starting ? startOps[index] : (action==='accept'?s.offers:action==='deliver'?s.tasks:s.tools)[index]
     if (!entry) return
+    if(starting&&entry.action==='renameCharacter'){
+      const name=$('renameCharacter').value
+      entry={...entry,name,heading:'Rename #'+entry.id+' to '+name}
+    }
     const seller=selected.get(entry.id), op={action,entry,seller}
     const provider=s.npcs.find(n=>n.id===(entry.npcId ?? seller))
     const label=provider?.name || 'NPC '+entry.npcId

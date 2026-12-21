@@ -1,6 +1,6 @@
 import {groups,node,icon,assetLink} from '../ui.mjs'
-import {ruleTraits,subscribeRules} from '../pet-rules.mjs?v=pet6'
-import {release,operatingView,displayTraits} from './operating.mjs?v=opbuy1'
+import {ruleTraits,subscribeRules} from '../pet-rules.mjs?v=estate4'
+import {release,operatingView,displayTraits} from './operating.mjs?v=estate4'
 const bs=window.BS
 await bs.ready
 const q=s=>document.querySelector(s)
@@ -124,6 +124,36 @@ function preview(){
     root.append(section('遭遇条件与投喂','只读',facts(rules),true))
   }
   if(view)showOperating(root,view)
+  if(['Houses','Farms'].includes(a.collection)){
+    const house=a.collection==='Houses',batch=bs.read('draw'),c=house?1:2
+    const rows=house?[['创世代发行上限',[24,12,3][a.id]+' 份'],['房型','固定，不支持升级或扩建'],['装配','每栋仅可绑定一座已装配农场']]:[]
+    rows.push(['资产标准','ERC-721 · 同款不同编号'])
+    if(batch?.category===c){
+      rows.push(['付费批次','#'+batch.id+(batch.open?' · 开放中':' · 已关闭')],
+        ['本款权重',batch.weights[a.id]],['每抽',batch.price+' '+batch.currency],
+        ['全批已售 / 供应量',batch.sold+' / '+batch.supply],['玩家入口','广场许愿池'])
+    }
+    root.append(section('发行与装配',batch?.category===c?'Dashboard 预览 · 只读':'默认规则 · 只读',
+      facts(rows.map(([trait_type,value])=>({trait_type,value}))),true))
+  }
+  if(a.collection==='Farms'){
+    const rules=bs.read('farms')
+    const maps=rules?.types??[]
+    const rows=[
+      ['同时装配',(rules?.limit??3)+' 个 / 钱包，角色不叠加'],
+      ['同款装配',(rules?.perType??1)+' 个 / 钱包'],
+      ['房屋绑定','每座农场独占一栋房屋'],
+      ...(Number(a.generation)===1&&Number(a.id)<=2?[['创世代发行上限','13 份'],['永久进度','开耕、牧栏、喂食槽、路线跟随农场转让'],['卸下','作物保留并自然生长，动物出栏']]:[]),
+      ...maps.filter(t=>t.id>2).map(t=>['地图预览 #'+t.id,t.name+' · '+['平原','海岸','高地'][t.region]+'气候'])
+    ]
+    const summary=facts(rows.map(([trait_type,value])=>({trait_type,value})))
+    const preview=node('a','在 Editor 查看全部农场 ↗','textlink')
+    const ids=maps.length?maps.map(t=>t.id):[0,1,2]
+    preview.href='../../editor/?version=004&view=play&map=1&farms='+ids.slice(0,rules?.limit??3).join(',')+'&owned='+ids.slice(0,64).join(',')
+    const block=node('div')
+    block.append(summary,preview)
+    root.append(section('农场与牧场',rules?'Dashboard 预览 · 只读':'默认规则 · 只读',block,true))
+  }
   root.append(section('图片素材','点击下载',gallery,true))
   const usage=node('p',scenes.length?scenes.join(' · '):'在 Editor 保存项目后显示引用位置。','usage')
   root.append(section('场景引用',scenes.length+' 个',usage,scenes.length>0))
@@ -199,6 +229,6 @@ subscribeRules(topic=>{if(topic==='rules'&&bs.get(state.key)?.collection==='Wild
 bs.on(({topic,key,remote})=>{
   if(remote&&dialog.open&&key===editing?.key)q('#note').textContent='另一页已更新，请先保留当前修改再重新打开。'
   if(topic==='draft'||topic==='final')renderGrid()
-  if(topic==='admin'||topic==='editor'||(topic==='operating'&&key===release)||key===state.key)preview()
+  if(topic==='admin'||topic==='editor'||topic==='farms'||topic==='draw'||(topic==='operating'&&key===release)||key===state.key)preview()
 })
 refresh()

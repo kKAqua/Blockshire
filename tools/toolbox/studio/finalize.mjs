@@ -4,8 +4,8 @@ import {portrait} from './snapshot.mjs'
 import {generations,editionFor,tokenFor,draftKey,cleanName,backgroundOf} from './generations.mjs'
 import {drawFixed} from './fixed-background.mjs'
 import {createBackground} from './background.mjs'
-import {designTraits,metadataFor} from './traits.mjs'
-import {assetKey,recordsFor,saveDesign,fileLinks,zipFor} from './archive.mjs'
+import {designTraits,metadataFor,identityTraits} from './traits.mjs?v=names1'
+import {assetKey,recordsFor,saveDesign,fileLinks,zipFor} from './archive.mjs?v=names1'
 const $=id=>document.getElementById(id)
 const store=window.BS
 function showPortrait(target,token,t,backgroundColor){
@@ -47,6 +47,7 @@ const newLook=token=>token?.code==='RACE-12'?nivaraPreset():
 
 export function connectFinal({current,notify,load,legacy,study,timing}){
  const generation=$('generation'),tokenId=$('tokenId'),name=$('characterName')
+ name.title='Design name. Player naming rights are shown in the Library.'
  const button=$('finalize'),dialog=$('revision'),library=$('assets')
  const params=new URLSearchParams(location.search)
  const requested=store.get(params.get('asset'))
@@ -298,7 +299,17 @@ export function connectFinal({current,notify,load,legacy,study,timing}){
    if(shown&&!traits.some(t=>t.trait_type==='Background Color')){
      traits.unshift({trait_type:'Background Color',value:backgroundOf(inspected,shown)})
    }
-   for(const item of traits){
+   const identity=identityTraits(shown?.name||inspected.name)
+   const reserved=new Set(identity.map(x=>x.trait_type))
+   const preview=new Map()
+   $('nameRights').hidden=!shown
+   $('nameRights').open=false
+   $('previewEquip').checked=false
+   $('previewName').value=''
+   const grant=store.read?.('operating','ver-004-rc4')?.starterGrant??1000
+   $('rewardHint').textContent='First equip earns '+grant.toLocaleString('en-US')+' SEED at the current activation rate. Each character can earn it once, across all generations and owners.'
+   for(const item of [...traits.filter(t=>!reserved.has(t.trait_type)),...(shown?identity:[])]){
+
      if(['Generation','Generation ID','Design ID','Category','Variant'].includes(item.trait_type))continue
      const k=document.createElement('dt'),v=document.createElement('dd')
      k.textContent=item.trait_type;v.textContent=item.value
@@ -306,8 +317,28 @@ export function connectFinal({current,notify,load,legacy,study,timing}){
        v.className='bgValue'
        v.style.setProperty('--tint',backgroundOf(inspected,shown))
      }
+     if(reserved.has(item.trait_type))preview.set(item.trait_type,v)
      $('attributes').append(k,v)
    }
+   const displayRights=()=>{
+     const field=$('previewName'),equip=$('previewEquip'),hint=$('rightsHint')
+     if(field.value)equip.checked=true
+     equip.disabled=!!field.value
+     const original=shown?.name||inspected.name
+     let rows
+     try{
+       rows=identityTraits(original,equip.checked,field.value)
+       field.setAttribute('aria-invalid','false')
+       hint.textContent=field.value?'Named · Renamed Yes · 0 remaining':'Unnamed · Renamed No · 1 remaining'
+     }catch(err){
+       field.setAttribute('aria-invalid','true')
+       hint.textContent=err.message
+       rows=identityTraits(original,equip.checked)
+     }
+     for(const row of rows)preview.get(row.trait_type).textContent=row.value
+   }
+   $('previewEquip').onchange=$('previewName').oninput=displayRights
+   if(shown)displayRights()
    const status=$('libraryNotice')
    status.textContent=!synced?'Library offline. Close and reopen to retry.':!shown?'No finalized design for this token yet.':
      oldFixed(shown)?'This archived design is preserved. Open it to use its name and background with the current artwork.':

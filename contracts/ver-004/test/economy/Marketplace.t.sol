@@ -322,6 +322,7 @@ contract MarketplaceTreasuryTest is EconomyFixture {
     }
 
     function testOneHundredSeedTradeUpdatesThePlazaTreasury() public {
+        _firstEquip(BOB);
         Marketplace market = Marketplace(vm.deployCode("Marketplace.sol:Marketplace", abi.encode(game)));
         _grantStock(items, ALICE, 4000, 1);
         vm.startPrank(ALICE);

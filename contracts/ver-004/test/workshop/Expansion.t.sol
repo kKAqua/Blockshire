@@ -63,9 +63,7 @@ contract ExpansionTest is WorkshopFixture {
 
     function testAllPlotsInsufficientWearThenCarryAndMaximum() public {
         _open();
-        vm.startPrank(address(game));
-        for (uint8 i; i < 26; ++i) seed.grant(ALICE);
-        vm.stopPrank();
+        _earn(ALICE, 26_000 ether);
         uint16[8] memory prices = [uint16(550), 900, 1400, 2100, 3000, 4200, 5600, 7500];
         uint8[8] memory wear = [uint8(5), 10, 15, 20, 25, 30, 40, 55];
         vm.startPrank(ALICE);
@@ -121,7 +119,7 @@ contract ExpansionTest is WorkshopFixture {
         vm.stopPrank();
     }
 
-    function testPausedExpansionAndToolTransfersDoNotMoveLand() public {
+    function testPausedExpansionToolWearAndProgressOnSale() public {
         (RoundPolicy policy,) = _configureRound(10);
         _open();
         policy.setPaused(4, true);
@@ -135,10 +133,13 @@ contract ExpansionTest is WorkshopFixture {
         vm.startPrank(ALICE);
         station.unlockPlot(1, 550 ether);
         tools.safeTransferFrom(ALICE, BOB, 7004, 1, "");
-        game.farms().safeTransferFrom(ALICE, BOB, 0, 1, "");
+        game.farms().safeTransferFrom(ALICE, BOB, 0);
         vm.stopPrank();
-        assert(station.unlockedPlots(ALICE) == 2 && station.unlockedPlots(BOB) == 1);
-        assert(station.wear(BOB, 7004) == 5);
+        assert(station.unlockedPlots(ALICE) == 1 && station.unlockedPlots(BOB) == 1);
+        vm.startPrank(BOB);
+        home.equip(AssetRegistry.Kind.Farm, 0);
+        vm.stopPrank();
+        assert(station.unlockedPlots(BOB) == 2 && station.wear(BOB, 7004) == 5);
     }
 
     function testDryEmptyTroughEvaporatesEvenAfterLongAbsence() public {
@@ -221,7 +222,7 @@ contract ExpansionRainTest is WorkshopFixture {
         _expandFarm(1, 1);
         _draw(BOB, Genesis.Category.Farm, 34);
         vm.startPrank(BOB);
-        game.farms().safeTransferFrom(BOB, ALICE, 1, 1, "");
+        game.farms().safeTransferFrom(BOB, ALICE, 1);
         vm.stopPrank();
         uint256 rain = _wetDawn(AssetRegistry.Climate.Plains, WorldClock.Weather.Rain, 1);
         vm.roll(rain + 500);
@@ -229,13 +230,22 @@ contract ExpansionRainTest is WorkshopFixture {
         home.unequip(AssetRegistry.Kind.Farm);
         _advance(100);
         (uint256 level,) = station.trough(ALICE, 0);
+        assert(level == 0); // no selected farm, including for token ID zero
+        home.equip(AssetRegistry.Kind.Farm, 0);
+        (level,) = station.trough(ALICE, 0);
         assert(level == station.TROUGH_CAPACITY() - 100 * station.EVAPORATION());
+        home.unequip(AssetRegistry.Kind.Farm);
         // Wait until even a full, unequipped pen would have evaporated.
         uint256 dryDays = station.TROUGH_CAPACITY() / station.EVAPORATION() / 900 + 1;
         uint256 coastal = _wetDawn(AssetRegistry.Climate.Coast, WorldClock.Weather.Rain,
             (rain - home.epochBlock()) / 900 + dryDays);
         vm.roll(coastal + 940);
         home.equip(AssetRegistry.Kind.Farm, 1);
+        home.equip(AssetRegistry.Kind.House, 0);
+        (level,) = station.trough(ALICE, 0);
+        assert(level == 0 && station.unlockedPens(ALICE) == 0);
+        home.equip(AssetRegistry.Kind.Farm, 0);
+        home.equip(AssetRegistry.Kind.House, 0);
         (level,) = station.trough(ALICE, 0);
         assert(level == 0 && station.unlockedPens(ALICE) == 1);
         vm.stopPrank();

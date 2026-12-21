@@ -224,17 +224,17 @@ test('live purchases protect the listed animal, exact payment, status and remain
   changed[1].args[2]=4
   assert.ok(!validPlan(a,changed,account))
 })
-test('buying a dead animal adds the exact disposal quote and destroys it immediately',async()=>{
+test('buying a dead animal transfers its status intact and disposal is a separate choice',async()=>{
   const ctx=fixture({stage:4n,ready:175n})
   const plan=await planAnimal(ctx,await first(ctx),'buy')
-  assert.match(plan.summary,/destroyed immediately/)
-  assert.equal(plan.steps[0].args[1],12n*unit)
-  assert.deepEqual(plan.steps[1].args,[1n,15n,4,12n*unit,0n])
+  assert.match(plan.summary,/remains dead/)
+  assert.equal(plan.steps[0].args[1],10n*unit)
+  assert.deepEqual(plan.steps[1].args,[1n,15n,4,10n*unit,0n])
   assert.ok(validPlan(a,plan.steps,account))
   ctx.m.fee=3n*unit
-  await assert.rejects(plan.validate)
-  ctx.state.balance=10n*unit
-  await assert.rejects(planAnimal(ctx,await first(ctx),'buy'),/13 SEED/)
+  await plan.validate()
+  ctx.state.balance=9n*unit
+  await assert.rejects(planAnimal(ctx,await first(ctx),'buy'),/10 SEED/)
   ctx.m.owner=account
   await assert.rejects(planAnimal(ctx,await first(ctx),'dispose'),/Cancel the listing/)
   ctx.m.price=0n
@@ -242,11 +242,11 @@ test('buying a dead animal adds the exact disposal quote and destroys it immedia
   const clear=await planAnimal(ctx,own,'dispose')
   assert.ok(validPlan(a,clear.steps,account))
   assert.equal(clear.steps.at(-1).method,'disposeAnimal')
-  await assert.rejects(planAnimal(ctx,own,'withdraw'))
+  assert.equal((await planAnimal(ctx,own,'withdraw')).steps[0].method,'withdrawAnimal')
 })
-test('owners can list in a pen while producing but cannot withdraw or sell until collection',async()=>{
+test('owners can list, withdraw or sell while producing',async()=>{
   const ctx=fixture({ready:900n})
-  await assert.rejects(planAnimal(ctx,await first(ctx),'buy'),/collect/)
+  assert.equal((await planAnimal(ctx,await first(ctx),'buy')).steps.at(-1).method,'buyAnimal')
   ctx.m.owner=account
   let x=await first(ctx)
   assert.ok(validPlan(a,(await planAnimal(ctx,x,'cancel')).steps,account))
@@ -257,7 +257,7 @@ test('owners can list in a pen while producing but cannot withdraw or sell until
   const plan=await create()
   assert.deepEqual(plan.steps[0].args,[1n,25n*unit,1910n,200n])
   assert.ok(validPlan(a,plan.steps,account))
-  await assert.rejects(planAnimal(ctx,x,'withdraw'))
+  assert.match((await planAnimal(ctx,x,'withdraw')).summary,/unfinished production/)
   ctx.m.ready=0n
   x=await first(ctx)
   const leave=await planAnimal(ctx,x,'withdraw')
@@ -277,11 +277,11 @@ test('animal listings show dead settlement before any wallet prompt',async t=>{
   globalThis.document={createElement:make};t.after(()=>{globalThis.document=before})
   const host=make('main')
   await renderMarket(host,{...ctx,section:'market',detail:{animalTab:'animals'},send:x=>sent.push(x)})
-  assert.ok(host.all().some(el=>el.textContent?.includes('Disposal adds 2 SEED')))
+  assert.ok(host.all().some(el=>el.textContent?.includes('Optional disposal costs 2 SEED')))
   assert.ok(host.all().some(el=>el.textContent?.includes('critical after 1d 6h')))
   assert.ok(host.all().some(el=>el.textContent?.includes('18 units per tick, 16200 per game day')))
   assert.equal(sent.length,0)
-  await host.all().find(el=>el.textContent==='Buy & destroy · 12 SEED').onclick()
+  await host.all().find(el=>el.textContent==='Buy dead NFT · 10 SEED').onclick()
   assert.equal(sent.at(-1).steps.at(-1).method,'buyAnimal')
 })
 test('plant review includes maximum life and rejects reductions below base growth',async()=>{
@@ -300,4 +300,21 @@ test('plant review includes maximum life and rejects reductions below base growt
   await assert.rejects(plan.validate)
   ctx.m.life=1000n
   await assert.rejects(planField(ctx,'plant',{plot:0,crop:0}),/expire before harvest/)
+})
+
+test('farm zero is a real pen location and withdrawal is bound to the exact selected farm',async()=>{
+  const ctx=fixture({price:0n,owner:account})
+  let key=0n
+  ctx.c.RoundPolicy.animalFarm=()=>key
+  ctx.state.farmRoster={active:2**32}
+  const animal=await first(ctx)
+  assert.equal(animal.farmKey,0)
+  await assert.rejects(planAnimal(ctx,animal,'withdraw'),/Visit the farm/)
+  ctx.state.farmRoster.active=0
+  const tx=await planAnimal(ctx,animal,'withdraw')
+  assert.equal(tx.steps[0].method,'withdrawAnimal')
+  key=2n**32n
+  await assert.rejects(tx.validate)
+  ctx.m.slot=3n
+  assert.equal((await first(ctx)).farmKey,undefined)
 })

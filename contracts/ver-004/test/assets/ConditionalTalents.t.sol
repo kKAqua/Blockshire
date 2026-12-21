@@ -20,8 +20,8 @@ contract ConditionalTalentsTest is WorkshopFixture {
         _draw(ALICE, Genesis.Category.Farm, region == 0 ? 0 : region == 1 ? 34 : 67);
         vm.startPrank(ALICE);
         home.equip(AssetRegistry.Kind.Character, character);
-        home.equip(AssetRegistry.Kind.House, 0);
         home.equip(AssetRegistry.Kind.Farm, region);
+        home.equip(AssetRegistry.Kind.House, 0);
         seed.approve(address(home), type(uint256).max);
         vm.stopPrank();
     }
@@ -231,6 +231,7 @@ contract ConditionalTalentsTest is WorkshopFixture {
 
     function testLaterGenerationInheritancePetsAndExplicitZero() public {
         _open();
+        _openFarmFor(BOB);
         TalentBook b = reg.talents();
         reg.setGeneration(CHARACTER, 2);
         reg.setDesignCapacity(CHARACTER, 1);

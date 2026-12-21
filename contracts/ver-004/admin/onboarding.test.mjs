@@ -45,7 +45,7 @@ test('one exact USDC approval, then versioned Genesis activation when funded',as
   assert.throws(()=>startOperation({...approve,token:'Seed'},a))
   assert.throws(()=>startOperation({...approve,price:1000000001n},a))
 })
-test('fixed SEED reserve is checked before activation, approval and wallet handoff',async()=>{
+test('low SEED reserve delays grant payout but allows approval and versioned activation',async()=>{
   const unit=10n**18n
   let cash=1000n*unit
   const blocks=[]
@@ -57,12 +57,13 @@ test('fixed SEED reserve is checked before activation, approval and wallet hando
   assert.deepEqual(ready.ops.map(op=>op.action),['activate'])
   await prepareStart(ready.ops[0],c,a,'player')
   cash-=1n
-  await assert.rejects(prepareStart(ready.ops[0],c,a,'player'),/reserve cannot cover/)
+  assert.equal((await prepareStart(ready.ops[0],c,a,'player')).method,'activateAtGrant')
   c.USDC=mock(1000000n)
-  await assert.rejects(prepareStart({...ready.ops[0],action:'authorize'},c,a,'player'),/reserve cannot cover/)
+  assert.equal((await prepareStart({...ready.ops[0],action:'authorize'},c,a,'player')).method,'approve')
   const held=await view()
-  assert.match(held.html,/Activation is on hold/)
-  assert.deepEqual(held.ops,[])
+  assert.match(held.html,/reserve is currently short/)
+  assert.match(held.html,/Equip a character to earn it/)
+  assert.equal(held.ops[0].action,'authorize')
   for(const grant of [0n,unit+1n,1001n*unit]) {
     c.FarmBalance={starterGrant:()=>grant}
     await assert.rejects(view(),/Invalid SEED/)
@@ -197,4 +198,114 @@ test('bundle validates the actual mask, rejects stale eligibility and never subs
   await assert.rejects(plan(6))
   paused=true
   await assert.rejects(plan(2))
+})
+
+test('managed starter rights use the free quota and prospective owners must include a founder',async()=>{
+  const c=inventory()
+  c.PaidDraw={starterLeft:i=>13n-BigInt(i),canStart:()=>true}
+  c.RoundPolicy={paused:()=>false}
+  c.FarmRoster={}
+  c.GenesisCharacters.balanceOf=()=>0n
+  c.Homestead.equipped=()=>({})
+  c.Houses=c.Farms={tokensOf:()=>[],balanceOf:()=>0n}
+  Object.assign(c.Genesis,{active:()=>true,interface:{hasFunction:k=>k==='drawGenesisBundle(uint8)'},status:()=>1n,requestOf:()=>0n})
+  assert.deepEqual((await readOnboarding({...gate,PaidDraw:c.PaidDraw},a,'player',at,false)).supply,[4n,12n,11n])
+  const first=await readOnboarding(c,a,'player',at,true)
+  assert.deepEqual(onboardingView(state(first),[]).ops.map(x=>x.pool),[0])
+  await assert.rejects(prepareStart({action:'draw',pool:1},c,a,'player'),/founder/)
+  await assert.rejects(prepareStart({action:'bundle',mask:6},c,a,'player'),/founder/)
+  assert.deepEqual(await prepareStart({action:'bundle',mask:7},c,a,'player'),
+    {target:'Genesis',method:'drawGenesisBundle',args:[7]})
+})
+
+test('a transferred starter cannot be redisplayed as owned merely because its design is still held',async()=>{
+  const c=inventory()
+  const house=11n*2n**32n+1n,farm=4n*2n**32n
+  c.FarmRoster={houseOf:()=>house}
+  c.Homestead={farmKey:()=>farm,equipped:()=>({hasCharacter:false,hasFarm:true,farm:0n,hasHouse:true,house:1n})}
+  c.Houses={tokensOf:()=>[house],balanceOf:()=>1n}
+  c.Farms={tokensOf:()=>[farm,0n],balanceOf:()=>2n}
+  c.Genesis.status=()=>4n
+  c.Genesis.draws=i=>({player:'player',category:i-1n,state:4n,tokenId:[0n,1n,farm][Number(i)-1]})
+  const j=await readOnboarding(c,a,'player',at,true)
+  const [,h,f]=j.draws
+  assert.equal(h.transferred,true)
+  assert.equal(h.equippedToken,house)
+  assert.equal(h.equipped,1n)
+  assert.equal(f.transferred,false)
+  assert.equal(f.mintedToken,farm)
+  assert.equal(f.equippedToken,farm)
+  assert.deepEqual(f.held,[0n])
+  assert.deepEqual(f.quantities,[2n,0n,0n])
+  assert.match(onboardingView(state(j),[]).html,/drawn asset left this wallet/)
+  c.Farms.tokensOf=()=>[farm,farm]
+  await assert.rejects(readOnboarding(c,a,'player',at,true),/changed/)
+})
+
+test('each character earns once and several delayed grants pay one at a time',async()=>{
+  const c=inventory(), grant=750n*10n**18n
+  let pending=0n,balance=grant
+  const seen=[]
+  const read=(x,b)=>{assert.equal(x,'player');seen.push(b)}
+  c.Homestead.equipped=()=>({})
+  c.PaidDraw={
+    grantAmount:(x,b)=>{read(x,b);return grant},
+    characterName:(id,b)=>{assert.equal(id,0n);seen.push(b);return ''},
+    pendingGrant:(x,b)=>{read(x,b);return pending},
+    characterGranted:(id,b)=>{assert.equal(id,0n);seen.push(b);return true},
+  }
+  c.Seed={availableReserve:b=>{seen.push(b);return balance}}
+  const view=async()=>onboardingView(state(await readOnboarding(c,a,'player',at,true)),[])
+  const initial=await readOnboarding(c,a,'player',at,true)
+  assert.deepEqual(seen,[at,at,at,at,at])
+  assert.equal(initial.characterNames[0],'')
+  assert.deepEqual(initial.usedCharacters,[0n])
+  const before=await view()
+  assert.match(before.html,/grant used/)
+  assert.match(before.ops.find(x=>x.action==='equip'&&x.pool===0).summary,/already earned/)
+  pending=2n*grant
+  assert.match((await view()).html,/Pending rewards · 1,500 SEED/)
+  const entry=(await view()).ops.find(x=>x.action==='claimGrant')
+  assert.deepEqual(await prepareStart(entry,c,a,'player'),{target:'PaidDraw',method:'claimGrant',args:[]})
+  await assert.rejects(prepareStart({...entry,amount:grant-10n**18n},c,a,'player'))
+  balance-=1n
+  assert.ok(!(await view()).ops.some(x=>x.action==='claimGrant'))
+  await assert.rejects(prepareStart(entry,c,a,'player'),/reserve cannot cover/)
+  balance=grant; pending=grant
+  assert.equal((await view()).ops.find(x=>x.action==='claimGrant').amount,grant)
+  pending=0n
+  await assert.rejects(prepareStart(entry,c,a,'player'),/Refresh/)
+  assert.doesNotMatch((await view()).html,/Pending rewards/)
+})
+
+test('later character IDs are discovered beyond sparse founders and support one name irrespective of grant history',async()=>{
+  const c=inventory(),grant=500n*10n**18n
+  let name='',equipped=45n
+  c.GenesisCharacters={
+    balanceOf:()=>2n,ownerOf:id=>[0n,45n].includes(id)?'player':'other',
+    nextCharacter:b=>{assert.equal(b,at);return 46n},
+    identity:(id,b)=>{assert.equal(b,at);assert.equal(id,45n);return [2n,4n]},
+    designOf:(id,b)=>{assert.equal(b,at);assert.equal(id,45n);return [2n,7n]},
+  }
+  c.Homestead.equipped=()=>({hasCharacter:true,character:equipped})
+  c.Seed={availableReserve:()=>grant}
+  c.PaidDraw={grantAmount:()=>grant,pendingGrant:()=>0n,characterGranted:id=>id===45n,
+    characterName:id=>id===45n?name:''}
+  const j=await readOnboarding(c,a,'player',at,true)
+  assert.deepEqual(j.draws[0].held,[0n,45n])
+  assert.deepEqual(j.usedCharacters,[45n])
+  assert.deepEqual(j.characterProfiles[45],{generation:2,race:4,design:7})
+  assert.equal((await prepareStart({action:'equip',pool:0,id:45n},c,a,'player')).method,'equip')
+  const view=onboardingView(state(j),[])
+  assert.match(view.html,/Unnamed · Renamed No/)
+  const action={...view.ops.find(x=>x.action==='renameCharacter'),name:'Aqua'}
+  for(const value of ['', '12345678901','😀','汉字','A-1',' A','A b','a_','\n'])assert.throws(()=>startOperation({...action,name:value},a))
+  assert.deepEqual(await prepareStart(action,c,a,'player'),{target:'PaidDraw',method:'renameCharacter',args:[45n,'Aqua']})
+  equipped=0n
+  await assert.rejects(prepareStart(action,c,a,'player'),/Equip/)
+  equipped=45n;name='Aqua'
+  await assert.rejects(prepareStart(action,c,a,'player'),/Equip/)
+  const named=onboardingView(state(await readOnboarding(c,a,'player',at,true)),[])
+  assert.match(named.html,/Named · Renamed Yes/)
+  assert.equal(named.ops.filter(x=>x.action==='renameCharacter').length,0)
 })

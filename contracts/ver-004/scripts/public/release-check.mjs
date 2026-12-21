@@ -29,7 +29,7 @@ export async function decodeKit(release, data, readArtifact) {
       && a.viaIR===true && a.optimizer.enabled===true && a.optimizer.runs===1,'编译参数不符 '+name)
     bytecode[name]=a.bytecode
   }))
-  const plan={...base,schema:1,chainId:84532,profile:'sepolia',tag:releaseTag,speed:10,
+  const plan={...base,schema:1,chainId:84532,profile:'sepolia',tag:releaseTag,speed:1,
     randomness:'chainlink-v2.5-native',buildSha256:release.buildSha256,abiSha256:release.abiSha256,
     abiPath:releaseTag+'/abi.json',bytecode}
   return {plan,abiText,original:data.original,artifacts:unpack(plan,abiText)}
@@ -39,7 +39,7 @@ export function checkedDigest(kit, genesis){
   return genesisInput(kit.artifacts.GenesisPlan.abi,genesis,releaseTag).genesisDigest
 }
 export function bindPlan(kit, account, preset, speed) {
-  check(roundSpeed(speed)===10, '本轮初始倍率为 10×，每个游戏日约 3 分钟')
+  check(roundSpeed(speed)===1, '本轮初始倍率为 1×，每个游戏日约 30 分钟')
   const deployer=getAddress(account)
   check(deployer!==ZeroAddress,'不能使用零地址')
   check(['dashboard','original','toolbox','resume'].includes(preset),'未知配置')

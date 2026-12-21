@@ -47,6 +47,7 @@ contract ConsolidationTest is EconomyFixture {
     }
 
     function testPlanFinalizationAndTokenTransfersRemainIndependent() public {
+        _firstEquip(ALICE);
         GenesisPlan plan = seed.plan();
         assert(address(plan) == address(seed) && plan.game() == seed.issuer());
         bytes32 digest = plan.digest();
@@ -108,6 +109,7 @@ contract ConsolidationTest is EconomyFixture {
     }
 
     function testSharedRecipeProceedsKeepIndependentTermsAndIssuance() public {
+        _firstEquip(ALICE);
         uint256 id = _farm();
         reg.setGeneration(HOUSE, 2);
         reg.setDesignCapacity(HOUSE, 1);

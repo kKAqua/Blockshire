@@ -2,9 +2,10 @@
 // Inputs from the art repository provide only names and image paths.
 import {scoutTraits,cropName} from '../../../frontend/ver-004/game/scout-rules.mjs'
 import { assetPath } from '../../../scripts/asset-paths-v3.mjs'
-import {withTalents,flatten,specialNames,tagNames,conditions as talentConditions} from './talents.mjs'
+import {allFields,effectIds,withTalents,flatten,specialNames,tagNames,conditions as talentConditions} from './talents.mjs'
 import assert from 'node:assert/strict'
-import { automaticFeeding, worldDefaults, lifespanTrait, voucherRoute, legacyAnimalRoute, voucherTraits } from '../admin/world.mjs'
+import {Contract} from 'ethers'
+import { automaticFeeding, deceasedAnimal, worldDefaults, lifespanTrait, voucherRoute, legacyAnimalRoute, voucherTraits } from '../admin/world.mjs'
 import { disposalQuote, releaseTag } from './deploy-core.mjs'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -40,7 +41,7 @@ const padded = id => id.toString(16).padStart(64,'0')
 const json = path => JSON.parse(readFileSync(path,'utf8'))
 const bytes = v => JSON.stringify(v,null,2)+'\n'
 
-const careBasis = 'Game ticks since entry or last meal, independent of climate and production boosts'
+const careBasis = 'Game ticks since adoption or last meal, independent of climate and production boosts'
 const stages = ['hunger','production stop','critical','starvation']
 // Keep the original art and the earlier metadata immutable. RC4's offline
 // snapshot reads the same defaults as the sandbox. The catalog integration
@@ -65,6 +66,7 @@ export function livestockSnapshot(doc,id,plan,includeLifespan=true) {
   for(const item of doc.attributes) {
     const key=item.trait_type
     if (key===lifespanTrait||traits.some(([name])=>key===name)) continue
+    if (key==='Dead animals' && includeLifespan) { add(key,deceasedAnimal); continue }
     if (key==='Mint route') { add(key,includeLifespan?voucherRoute:legacyAnimalRoute); continue }
     if(['Automatic feeding','Feeder capacity (meals)','Feeder capacity per pen (meals)','Feeder unlock per pen (SEED)'].includes(key)) continue
     if(key==='Care basis') {
@@ -91,6 +93,11 @@ export function livestockSnapshot(doc,id,plan,includeLifespan=true) {
 export async function catalog(c,addresses,artDir,out) {
   const records = []
   const {Genesis:game,Homestead:home,Wildlife:wild} = c
+  const roster = new Contract(await home.farmRoster(),['function regrowth(uint8) view returns(uint8,uint16)'],home.runner)
+  const characterLedger = new Contract(await game.paidDraw(),[
+    'function characterGranted(uint256) view returns(bool)', 'function characterName(uint256) view returns(string)'
+  ],home.runner)
+  const speed = await c.RoundPolicy.speed()
   const types = {
     GenesisCharacters:range(13), Houses:range(3), Farms:range(3),
     Farm:[...range(16).flatMap(i=>[3000+i,4000+i]),...range(11).flatMap(i=>[5000+i,6000+i])].sort((a,b)=>a-b),
@@ -100,7 +107,8 @@ export async function catalog(c,addresses,artDir,out) {
   for (const [collection,ids] of Object.entries(types)) {
     for (const id of ids) {
       const pet = collection==='Wildlife'
-      const standard = pet || collection==='GenesisCharacters' ? 'ERC-721' : 'ERC-1155'
+      const property = collection==='Houses'||collection==='Farms'
+      const standard = pet || property || collection==='GenesisCharacters' ? 'ERC-721' : 'ERC-1155'
       const attributes = []
       const add = (trait_type,value) => {
         assert.notEqual(value,undefined,trait_type)
@@ -108,6 +116,7 @@ export async function catalog(c,addresses,artDir,out) {
       }
       let category,variant,gen,climate,effect,bonus,bonuses,lifespan
       const resources = []
+      let character
       const tier = (id-1)%5+1
       if (pet) {
         // These are species, never hypothetical ERC-721 IDs.
@@ -121,6 +130,20 @@ export async function catalog(c,addresses,artDir,out) {
         bonuses = {...(await c.AttributeRegistry.profileAt(3,gen,id,latest)).bonuses.toObject(),
           ...flatten(await c.TalentLogic.specialAt(3,gen,id,latest)),
           plainsGrowth:Number(await c.Habitat.terrain(gen,id,latest,1)),highlandGrowth:Number(await c.Habitat.terrain(gen,id,latest,3))}
+      } else if (property) {
+        // Templates are available before mint. No fictitious token or owner
+        // is needed to read the design and talent rules from the registry.
+        const code = collection==='Houses' ? 1 : 2
+        const [,generation,region] = await home.propertyInfo(code,id)
+        const profile = await c.AttributeRegistry.profile(code,generation,id)
+        const special = await c.TalentLogic.specialAt(code,generation,id,2n**64n-1n)
+        ;[category,variant,gen,climate]=[categories[code],id,generation,Number(region)]
+        bonuses={...profile.bonuses.toObject(),...flatten(special)}
+        const primary=allFields.findIndex(k=>Number(bonuses[k]))
+        effect=effectIds[primary]??0
+        bonus=bonuses[allFields[primary]]??0
+        assert.equal(await c[collection].supportsInterface('0x80ac58cd'),true)
+        assert.equal(await c[collection].supportsInterface('0xd9b67a26'),false)
       } else {
         const t = await game.assetTraits(addresses[collection],id)
         assert.deepEqual(t.toArray(true),(await c[collection].traits(id)).toArray(true))
@@ -135,6 +158,17 @@ export async function catalog(c,addresses,artDir,out) {
         assert.ok(uri.startsWith('data:application/json;base64,'))
         const doc = JSON.parse(Buffer.from(uri.split(',')[1],'base64'))
         const value = k => doc.attributes.find(a=>a.trait_type===k)?.value
+        if (category==='Character') {
+          const used=await characterLedger.characterGranted(id)
+          const custom=await characterLedger.characterName(id)
+          assert.equal(value('Ever Equipped'),used ? 'Yes':'No')
+          assert.equal(value('Renamed'),custom ? 'Yes':'No')
+          assert.equal(value('Name Status'),custom ? 'Named':'Unnamed')
+          assert.equal(value('Renames Remaining'),custom ? 0:1)
+          assert.equal(value('Character Name'),doc.name)
+          if (custom) assert.equal(doc.name,custom)
+          character=doc.attributes.filter(a=>['Ever Equipped','Character Name','Renamed','Name Status','Renames Remaining'].includes(a.trait_type))
+        }
         for (const [name,field] of [['Water capacity','waterCapacity'],['Water per block','waterPerBlock'],
           ['Well cost (bps)','wellCostBps'],['Uses per fill','usesPerFill']]) {
           assert.equal(value(name) ?? 0,Number(t[field]))
@@ -143,6 +177,11 @@ export async function catalog(c,addresses,artDir,out) {
         if(c.RoundPolicy.maxLifespan && (category==='Seed'||category==='Livestock'))
           lifespan=Number(await c.RoundPolicy.maxLifespan(id))
         assert.equal(value(lifespanTrait),lifespan)
+        if (category==='Seed') {
+          const [limit,bps] = await roster.regrowth(variant)
+          assert.equal(value('Harvest limit'), Number(limit))
+          assert.equal(value('Regrowth duration (bps)'), Number(bps))
+        }
         if (id>=7002 && id<=7006) assert.equal(value('Durability'),Number(await c.TalentLogic.durability(id)))
         assert.equal(value('Generation'),t.generationLabel)
         assert.equal(value('Generation ID'),Number(gen))
@@ -162,6 +201,10 @@ export async function catalog(c,addresses,artDir,out) {
       add('Variant',String(variant))
       if(category==='Seed'||category==='Crop') add('Crop tags',tagNames(Number((await c.FarmBalance.cropCare(variant))[3]))||'None')
       add('Standard',standard)
+      if(property) {
+        const [s] = await c.AttributeRegistry.genesisAvailability(collection==='Houses'?1:2)
+        add('Supply cap',s.limits[id])
+      }
       for(const [name,n] of resources) add(name,n)
       if(collection==='Farm'||collection==='Items') {
         const route=Number(await c[collection].mintRoute(id))
@@ -227,8 +270,13 @@ export async function catalog(c,addresses,artDir,out) {
         const care=seed ? await c.FarmBalance.cropCare(variant) : await c.FarmBalance.animalCare(variant)
         const elapsed=(ticks,bps)=>(ticks*bps+9999n)/10000n
         const spec = seed ? await home.crops(variant) : await wild.breeds(variant)
+        if(seed) {
+          const [limit,bps]=await roster.regrowth(variant)
+          add('Harvest limit',limit)
+          add('Regrowth duration (bps)',bps)
+        }
         add('Time unit','Game tick (900 per day)')
-        add('Game speed',await c.RoundPolicy.speed())
+        add('Game speed',speed)
         add('Rain and thunderstorms',seed ? 'Automatic watering' : 'Automatic trough refill')
         add('Base duration (blocks)',seed ? spec.baseBlocks : spec.blocks)
         if (seed) {
@@ -266,7 +314,7 @@ export async function catalog(c,addresses,artDir,out) {
         } else {
           const fee = await wild.disposalFee(variant)
           assert.equal(fee, disposalQuote(spec.cost,await c.FarmBalance.disposalRule()))
-          add('Dead animals','Occupy a slot until paid removal')
+          add('Dead animals',deceasedAnimal)
           add('Disposal fee (SEED)',fee / 10n**18n)
         }
         if(lifespan!=null) {
@@ -277,7 +325,8 @@ export async function catalog(c,addresses,artDir,out) {
           add(lifespanTrait,lifespan)
         }
       }
-      const file = pet ? gen+'/'+id : standard==='ERC-721' ? String(id) : padded(id)
+      if(character) attributes.push(...character)
+      const file = pet ? gen+'/'+id : collection==='GenesisCharacters' ? String(id) : padded(id)
       records.push({collection,id,category,standard,attributes,bonuses,path:'metadata/'+collection+'/'+file+'.json'})
     }
   }
@@ -307,7 +356,13 @@ export async function catalog(c,addresses,artDir,out) {
       for(const a of attributes.slice(0,7)) {
         assert.equal(doc.attributes.find(item=>item.trait_type===a.trait_type)?.value,a.value,path+' '+a.trait_type)
       }
-      files.set(path,bytes(withTalents(doc,bonuses)))
+      const identity=attributes.slice(-5)
+      const named=identity.find(a=>a.trait_type==='Character Name').value
+      if(identity.find(a=>a.trait_type==='Renamed').value==='No')assert.equal(doc.name,named)
+      const display=withTalents(doc,bonuses)
+      display.name=named
+      display.attributes.push(...identity)
+      files.set(path,bytes(display))
       index.entries.push(entry)
       continue
     }
@@ -337,6 +392,32 @@ export async function catalog(c,addresses,artDir,out) {
       writeFileSync(join(out,rel),data,{flag:'wx'})
     } else {
       const original=json(local('ver-003/nft',rel))
+      // Preserve Ver. 003 art and all unchanged attributes. The current
+      // properties are unique, and crop clocks use the deployment speed.
+      if (rel==='index.json') {
+        for(const entry of original.entries) if(['Houses','Farms'].includes(entry.collection)) entry.standard='ERC-721'
+      } else if (/^metadata\/GenesisCharacters\//.test(rel)) {
+        // No characters have been equipped yet in the initial release fixture.
+        original.attributes.push(
+          {trait_type:'Ever Equipped',value:'No'}, {trait_type:'Character Name',value:original.name},
+          {trait_type:'Renamed',value:'No'}, {trait_type:'Name Status',value:'Unnamed'}, {trait_type:'Renames Remaining',value:1})
+      } else if (/^metadata\/(Houses|Farms)\//.test(rel)) {
+        const attrs=original.attributes
+        const standard=attrs.findIndex(a=>a.trait_type==='Standard')
+        attrs[standard].value='ERC-721'
+        const design=Number(attrs.find(a=>a.trait_type==='Design ID').value)
+        const cap=rel.includes('/Farms/') ? 13 : [24,12,3][design]
+        attrs.splice(standard+1,0,{trait_type:'Supply cap',value:cap})
+      }
+      if (animals.has(rel)||seeds.has(rel)) {
+        original.attributes.find(a=>a.trait_type==='Game speed').value=Number(speed)
+        if(seeds.has(rel)){
+          const repeat=[3006,3012,3013].includes(seeds.get(rel))
+          const i=original.attributes.findIndex(a=>a.trait_type==='Time unit')
+          original.attributes.splice(i,0,{trait_type:'Harvest limit',value:repeat?2:1},
+            {trait_type:'Regrowth duration (bps)',value:repeat?12500:10000})
+        }
+      }
       const expected=animals.has(rel)?livestockSnapshot(original,animals.get(rel),basePlan,Boolean(c.RoundPolicy.maxLifespan))
         :seeds.has(rel)&&c.RoundPolicy.maxLifespan?lifespanSnapshot(original,seeds.get(rel),basePlan):original
       assert.deepEqual(expected,JSON.parse(data),rel)

@@ -107,6 +107,28 @@ contract GenerationsTest is FarmScenario {
         reg.registerCharacter(2, 42, 7, b);
     }
 
+    function testTwoLaterCharactersOfSameRaceEachHaveIndependentRights() public {
+        _founders();
+        home.openSeries(CHARACTER, address(this), 2);
+        Traits.Bonuses memory bonuses;
+        reg.registerCharacter(2, 31, 0, bonuses);
+        reg.registerCharacter(2, 32, 0, bonuses);
+        uint256 first = home.issueCharacter(ALICE, 2, 31);
+        uint256 second = home.issueCharacter(ALICE, 2, 32);
+        uint256 balance = game.seed().balanceOf(ALICE);
+        vm.startPrank(ALICE);
+        home.equip(CHARACTER, first);
+        game.paidDraw().renameCharacter(first, "Gem1");
+        home.equip(CHARACTER, second);
+        game.paidDraw().renameCharacter(second, "Gem2");
+        home.equip(CHARACTER, first);
+        vm.stopPrank();
+        assert(game.seed().balanceOf(ALICE) == balance + 2000 ether);
+        assert(game.paidDraw().characterGranted(first) && game.paidDraw().characterGranted(second));
+        assert(keccak256(bytes(game.paidDraw().characterName(first))) == keccak256("Gem1"));
+        assert(keccak256(bytes(game.paidDraw().characterName(second))) == keccak256("Gem2"));
+    }
+
     function testNoBypassOfRegistrationOrIssuer() public {
         Traits.Bonuses memory b;
         vm.expectRevert(AttributeRegistry.InvalidGeneration.selector);
@@ -145,7 +167,9 @@ contract GenerationsTest is FarmScenario {
         uint256 farm = home.registerPropertyWithBonuses(FARM, 2, AssetRegistry.Climate.Coast, b);
         address houses = address(home.houses());
         address farms = address(home.farms());
-        assert(house == farm && !game.holdsGeneration(ALICE, houses, house, 2));
+        assert(house == farm);
+        vm.expectRevert();
+        game.holdsGeneration(ALICE, houses, house, 2);
         home.issueProperty(ALICE, HOUSE, house);
         home.issueProperty(ALICE, FARM, farm);
         game.setBaseURI(houses, "ipfs://changed/");
@@ -162,7 +186,7 @@ contract GenerationsTest is FarmScenario {
         vm.roll(1020);
         assert(game.engine().tamingChance(ALICE, 500) == 650);
         assert(game.engine().tamingChance(ALICE, 8000) == 10000);
-        home.houses().safeTransferFrom(ALICE, BOB, house, 1, "");
+        home.houses().safeTransferFrom(ALICE, BOB, house);
         vm.stopPrank();
         vm.roll(1030);
         (Homestead.Bed memory bed,) = home.inspect(ALICE, 0);

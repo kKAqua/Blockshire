@@ -54,7 +54,7 @@ contract AdminDrawTest is EconomyFixture {
         source.deliver(game, second, 0);
         vm.stopPrank();
         assert(game.characters().balanceOf(next) == 2 && game.seatsLeft() == 11);
-        assert(seed.balanceOf(next) == 1000 ether && game.admitted() == 3);
+        assert(seed.balanceOf(next) == 0 && game.admitted() == 3);
     }
 
     function testOwnershipMovesOnlyTheRightToStartFutureDraws() public {
@@ -95,6 +95,7 @@ contract AdminDrawTest is EconomyFixture {
         _activate(who);
         _owner(who);
         vm.startPrank(who);
+        uint256 founder = game.requestDraw(ACTOR);
         uint256 first = game.requestDraw(HOME);
         source.deliver(game, first, 0);
         assert(game.status(who, HOME) == Genesis.State.Fulfilled);
@@ -103,12 +104,14 @@ contract AdminDrawTest is EconomyFixture {
         assert(game.requestOf(who, HOME) == first);
         receiver.accept();
         game.claim(HOME);
+        source.deliver(game, founder, 1);
+        source.deliver(game, game.requestAdminDraw(ACTOR), 2);
         uint256 next = game.requestAdminDraw(HOME);
         vm.expectRevert(Genesis.InvalidCallback.selector);
         source.deliver(game, first, 99);
         source.deliver(game, next, 0);
         vm.stopPrank();
-        assert(game.houses().balanceOf(who, 0) == 2);
+        assert(game.houses().balanceOf(who) == 2);
         (address player, Genesis.Category pool, Genesis.State state,,, uint256 token) = game.draws(first);
         assert(player == who && pool == HOME && state == Genesis.State.Minted && token == 0);
         assert(game.requestOf(who, HOME) == next && game.status(who, HOME) == Genesis.State.Minted);
@@ -141,8 +144,8 @@ contract AdminDrawTest is EconomyFixture {
         }
         assert(game.seatsLeft() == 0 && game.characters().balanceOf(ALICE) == 11);
         assert(game.characters().ownerOf(2) == address(shop) && game.requestCount() == 36);
-        uint64[3] memory homes = [uint64(8), 4, 0];
-        uint64[3] memory farms = [uint64(5), 4, 3];
+        uint64[3] memory homes = [uint64(12), 0, 0];
+        uint64[3] memory farms = [uint64(12), 0, 0];
         for (uint256 i; i < 3; ++i) {
             assert(reg.drawPrize(HOUSE, 1, i).claimed == homes[i]);
             assert(reg.drawPrize(FARM, 1, i).claimed == farms[i]);

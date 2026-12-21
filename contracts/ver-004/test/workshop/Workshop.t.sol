@@ -28,9 +28,9 @@ abstract contract WorkshopFixture is EconomyFixture {
             _draw(ALICE, Genesis.Category(k), 0);
         }
         vm.startPrank(ALICE);
-        for (uint8 k; k < 3; ++k) {
-            home.equip(AssetRegistry.Kind(k), 0);
-        }
+        home.equip(AssetRegistry.Kind.Character, 0);
+        home.equip(AssetRegistry.Kind.Farm, 0);
+        home.equip(AssetRegistry.Kind.House, 0);
         seed.approve(address(home), type(uint256).max);
         seed.approve(address(wild), type(uint256).max);
         station.claimTool(7002);
@@ -221,7 +221,7 @@ contract SupplyTest is WorkshopFixture {
         vm.expectRevert();
         home.makeSupply(ALICE, 7002, 0, 0);
         vm.expectRevert();
-        home.giveItem(ALICE, 6001);
+        home.giveItem(ALICE, 6001, 1);
         vm.expectRevert();
         home.controllerItem(ALICE, 7003);
         vm.expectRevert();
@@ -284,6 +284,7 @@ contract SupplyTest is WorkshopFixture {
 
     function testToolsTradeAndActivationAreIndependent() public {
         _open();
+        _firstEquip(BOB);
         Marketplace market = Marketplace(vm.deployCode("Marketplace.sol:Marketplace", abi.encode(game)));
         vm.startPrank(ALICE);
         items.setApprovalForAll(address(market), true);
@@ -304,6 +305,7 @@ contract SupplyTest is WorkshopFixture {
 contract InventoryIntegrationTest is WorkshopFixture {
     function testBuybackBurnsBucketButCannotRestoreClaimOrWater() public {
         _open();
+        _firstEquip(BOB);
         shop.setPrice(Traits.Category.Bucket, 1, 7003, 1 ether, 1 ether, true, 1, 1 ether);
         shop.setCategoryBudget(Traits.Category.Bucket, 1 ether);
         vm.startPrank(BOB);

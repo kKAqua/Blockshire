@@ -8,7 +8,7 @@ import { publishRound, sharedDraft } from '../round-link.mjs'
 
 const $ = id => document.getElementById(id)
 const descriptions = [
-  '部署规则工厂','部署游戏工厂并核对 USDC','部署随机数适配器','部署 Genesis、SEED 和金库',
+  '部署农场管理与宠物属性支持合约','部署规则工厂','部署游戏工厂并核对 USDC','部署随机数适配器','部署 Genesis、SEED 和金库',
   '提交创世配置','确认配置并部署引擎','部署家园、农牧参数表与 NFT','部署牧场与宠物','关联家园','关联牧场','授权随机数调用',
   '部署玩家市场、时钟和 NPC 委托板','部署铸造与官方商城','绑定发行规则','绑定时钟和委托板',
   '拨付随机数预算','开放 USDC 激活（每次 1 USDC）'

@@ -9,7 +9,7 @@ const collections = ['GenesisCharacters','Houses','Farms','Wildlife','Farm','Ite
 const statuses = ['Unknown','Open','Sold','Cancelled','Expired','Moved','Approval removed']
 const operators = ['Marketplace','OfficialStore']
 const zero = '0x' + '0'.repeat(40)
-const unique = key => key === 'GenesisCharacters' || key === 'Wildlife'
+const unique = key => ['GenesisCharacters','Wildlife','Farms','Houses'].includes(key)
 const eq = (a,b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase()
 const step = (target,method,...args) => ({target,method,args})
 const min = (...args) => args.reduce((a,b) => a < b ? a : b)
@@ -98,6 +98,26 @@ async function revoke(ctx,key,id,operator) {
     steps:[all ? step(key,'setApprovalForAll',ctx.a[operator],false) : step(key,'approve',zero,id)]}
 }
 
+export async function transferDetails({c,provider},key,id){
+  if(!c.FarmRoster)return ''
+  if(key==='Houses')return ' The house transfers separately. The farm stays with its owner. Management requires another house.'
+  if(key==='GenesisCharacters'){
+    const note=' This pass transfers without farms or houses.'
+    if(!c.PaidDraw)return note
+    const at=provider?.getBlockNumber?{blockTag:await provider.getBlockNumber()}:{}
+    const [used,name]=await Promise.all([c.PaidDraw.characterGranted(id,at),c.PaidDraw.characterName(id,at)])
+    check(typeof used==='boolean'&&typeof name==='string'&&(!name||/^[a-zA-Z0-9]{1,10}$/.test(name)))
+    return note+(used?' Its starter grant has already been used.':' Its first equip earns a starter grant.')+
+      (name?' Name Status · Named · Renamed · Yes · '+name+' is permanent.':' Name Status · Unnamed · Renamed · No · The new owner can rename it once after equipping it.')
+  }
+  if(key!=='Farms')return ''
+  const at=provider?.getBlockNumber?{blockTag:await provider.getBlockNumber()}:{}
+  const [[plots,pens],planted,repaired]=await Promise.all([
+    c.Workshop.expansionOf(id,at),c.Homestead.plantedOn(id,at),c.Habitat.repairedFarm(id,at)])
+  check(plots>=1n&&plots<=9n&&pens<=3n&&planted<=plots&&typeof repaired==='boolean')
+  return ' Farm #'+id+' · '+plots+'/9 plots · '+pens+'/3 pens · '+planted+' planted · Crossing '+
+    (repaired?'repaired':'unrepaired')+'. Farm progress and planted crops transfer. Houses and pets detach. Animals return to the seller, and unfinished production stops.'
+}
 export async function listPlan(ctx,key,tokenId,count,asking,duration) {
   const {c,a,account} = ctx, id = token(tokenId), qty = units(count), cost = parsePrice(asking)
   const blocks = uint(duration,64)
@@ -112,11 +132,13 @@ export async function listPlan(ctx,key,tokenId,count,asking,duration) {
   if (prior) check(![1n,6n].includes(await m.status(prior)),'Cancel listing #'+prior+' before relisting.')
   const {steps,warning} = await transfer(ctx,key,id,'Marketplace')
   const expiry = uint(BigInt(block)+blocks,64)
-  const summary=proceedsText(qty,cost,fee)
+  const details=await transferDetails(ctx,key,id)
+  const summary=proceedsText(qty,cost,fee)+details
   steps.push(step('Marketplace','listAtFee',a[key],id,qty,cost,expiry,fee))
   return {title:'List '+item(ctx,key,id,traits).name,
     summary:qty+' × '+price(cost)+'. '+summary+' Expires at block '+expiry+'.'+warning,steps,
     validate:async()=>{
+      check(await transferDetails(ctx,key,id)===details,key==='GenesisCharacters'?'Character status changed. Review this listing again.':'Farm progress changed. Review this listing again.')
       check(await m.FEE_BPS()===fee,'Listing fee changed. Review the new quote.')
       check(await held(ctx,key,id)>=qty && await m.latest(account,a[key],id)===prior && BigInt(await provider.getBlockNumber())<expiry)
       check((await transfer(ctx,key,id,'Marketplace')).steps.length===steps.length-1,'Permissions changed. Review the trade again.')
@@ -142,7 +164,7 @@ export async function orderPlan(ctx,orderId,shown,count,action) {
   check(whole(order.unitPrice) && paid===order.unitPrice*qty && fee===commission(paid,bps) && whole(proceeds) && paid===fee+proceeds)
   const steps = await payment(ctx,'Marketplace',paid)
   steps.push(step('Marketplace','buy',id,qty,paid,account))
-  const summary=qty+' × '+price(order.unitPrice)+' from listing #'+id+'. Total '+price(paid)+'. Seller receives '+price(proceeds)+'. Treasury receives '+price(fee)+'.'
+  const summary=qty+' × '+price(order.unitPrice)+' from listing #'+id+'. Total '+price(paid)+'. Seller receives '+price(proceeds)+'. Treasury receives '+price(fee)+'.'+await transferDetails(ctx,key,order.tokenId)
   return {title:'Buy '+item(ctx,key,order.tokenId,traits).name,summary,steps,
     validate:async()=>{
       const next=await orderPlan(ctx,id,order,qty,'buy')
@@ -194,9 +216,10 @@ async function prepareTrade(ctx,shown,count,action) {
   const {steps,warning} = buy ? {steps:await payment(ctx,'OfficialStore',total),warning:''} :
     await transfer(ctx,key,id,'OfficialStore')
   steps.push(step('OfficialStore',buy?'buyAt':'sellAt',npc,asset,id,qty,total,terms.version))
+  const details=await transferDetails(ctx,key,id)
   const resale = !buy && live.restocks ? ' The shop automatically lists this produce for resale.' : ''
   return {title:(buy?'Buy ':'Sell ')+product.name,
-    summary:qty+' × '+product.name+'. '+(buy?'Pay ':'Receive ')+price(total)+'.'+resale+warning,steps}
+    summary:qty+' × '+product.name+'. '+(buy?'Pay ':'Receive ')+price(total)+'.'+resale+details+warning,steps}
 }
 export async function shopPlan(ctx,shown,count,action) {
   const prepare=()=>prepareTrade(ctx,shown,count,action)
@@ -205,6 +228,7 @@ export async function shopPlan(ctx,shown,count,action) {
   return {...plan,validate:async()=>{
     const fresh=await prepare()
     check(fresh.steps.length===plan.steps.length,'Permissions changed. Review the trade again.')
+    check(fresh.summary===plan.summary,'Farm progress changed. Review the trade again.')
   }}
 }
 
@@ -290,6 +314,8 @@ async function listForm(parent,ui,key,id) {
   const {ctx} = ui, {c,a,account} = ctx
   const [traits,owned,prior] = await Promise.all([c.Genesis.assetTraits(a[key],id),held(ctx,key,id),c.Marketplace.latest(account,a[key],id)])
   product(parent,item(ctx,key,id,traits))
+  const details=await transferDetails(ctx,key,id)
+  if(details)note(parent,details)
   note(parent,owned+' in your wallet. Equipped assets can be locked. Keep listed items until they sell.')
   if (prior && [1n,6n].includes(await c.Marketplace.status(prior))) {
     const order = await c.Marketplace.order(prior)
@@ -317,6 +343,8 @@ async function listForm(parent,ui,key,id) {
 async function shopForm(parent,ui,npc,key,id) {
   const {ctx} = ui, q = await shopQuote(ctx,npc.id,key,id), {terms} = q
   product(parent,q.product)
+  const details=await transferDetails(ctx,key,id)
+  if(details)note(parent,details)
   note(parent,q.owned+' in your wallet · '+q.stock+' for sale')
   if(q.restocks)note(parent,'The shop puts produce sold by players straight back on sale.')
   const qty = field(parent,'Quantity',1)
@@ -353,7 +381,8 @@ function inBag(state,key,id) {
     return state.goods?.[n<6000?n-5000:n-6000+11] || 0n
   }
   if (key==='Wildlife') return state.ranch?.pets?.some(p=>p.id===id)?1n:0n
-  return state.journey?.draws?.[collections.indexOf(key)]?.held?.includes(id)?1n:0n
+  const entry=state.journey?.draws?.[collections.indexOf(key)]
+  return (entry?.tokens??entry?.held)?.includes(id)?1n:0n
 }
 async function picker(parent,ui,npc) {
   const {ctx} = ui, {state,rows} = ctx
@@ -361,10 +390,14 @@ async function picker(parent,ui,npc) {
     !(npc&&supportsAnimalBuyback(ctx.c)&&r.collection==='Farm'&&Number(r.id)>=5000&&Number(r.id)<=5010)&&
     (!npc || has(npc.categories,categories.indexOf(r.category))))
     .map(r=>[r.collection,BigInt(r.id),r.category+' · '+r.name+(r.category==='Livestock'&&supportsAnimals(ctx.c)?' voucher':'')])
-  for (const [key,category] of [['GenesisCharacters',0],['Wildlife',3]]) {
+  for (const [key,category] of [['GenesisCharacters',0],['Houses',1],['Farms',2],['Wildlife',3]]) {
     if (npc && !has(npc.categories,category)) continue
-    const ids = category ? (state.ranch?.pets || []).map(p=>p.id) : state.journey?.draws?.[0]?.held || []
-    for (const id of ids) options.push([key,BigInt(id),categories[category]+' #'+id])
+    const entry=state.journey?.draws?.[category]
+    const ids = category===3 ? (state.ranch?.pets || []).map(p=>p.id) : entry?.tokens??entry?.held??[]
+    for (const id of ids){
+      const alias=category===0&&state.journey?.characterNames?.[id]
+      options.push([key,BigInt(id),categories[category]+' #'+id+(alias?' · '+alias:'')])
+    }
     options.push([key,null,categories[category]+' · Enter token ID'])
   }
   if (!options.length) return note(parent,'This merchant has no eligible goods.')
@@ -439,6 +472,11 @@ async function orders(parent,ui,end) {
         product(header,item(ctx,key,order.tokenId,traits))
       }).catch(()=>{}))
     }
+    if(state===1&&['Farms','GenesisCharacters'].includes(key)&&c.FarmRoster){
+      const details=note(card,key==='Farms'?'Reading farm progress…':'Checking character grant…')
+      portraits.push(transferDetails(ctx,key,order.tokenId).then(value=>{details.textContent=value})
+        .catch(()=>{details.textContent='Asset status unavailable.'}))
+    }
     const seller = mine?'Yours':order.seller.slice(0,6)+'…'+order.seller.slice(-4)
     note(card,'#'+id+' · '+statuses[state]+' · '+seller).title = order.seller
     el(card,'strong',price(order.unitPrice)+' each')
@@ -503,7 +541,7 @@ async function livestock(parent,ui,tab,end,focus,npc){
       serial.oninput=()=>{find.disabled=!/^[1-9]\d{0,77}$/.test(serial.value)||BigInt(serial.value)>count}
     }
   }
-  if(!buyback)note(parent,'Age and hunger carry over when sold. An animal in a bag cannot eat or drink. A dead animal is destroyed at purchase.')
+  if(!buyback)note(parent,'Age and hunger carry over when sold. An animal in a bag cannot eat or drink. Dead animals transfer as NFTs. Disposal is optional.')
   if(!animals.length)return note(parent,count?'No matching animals on this page.':'Adopt at the ranch to start raising animals.')
   const grid=el(parent,'div',null,'grid')
   const clocks=[]
@@ -533,7 +571,7 @@ async function livestock(parent,ui,tab,end,focus,npc){
         (x.dead?'':' Moving into a pen applies its care schedule. Age and last meal carry over.'))
     }
     const busy=!x.dead&&!!x.ready
-    if(busy&&!buyback)note(card,'Can be listed now. Collect the current cycle before sale or withdrawal.')
+    if(busy&&!buyback)note(card,'Completed produce goes to the seller. Unfinished production ends on sale or withdrawal.')
     else if(!x.dead&&!hunger)note(card,'Hunger can shorten this lifespan.')
     const controls=row(card)
     const act=(kind,params)=>()=>ui.submit(()=>planAnimal(ctx,x,kind,params))
@@ -552,10 +590,10 @@ async function livestock(parent,ui,tab,end,focus,npc){
       el(card,'strong','Price · '+price(o.price))
       note(card,'Until block '+o.expiry+' · '+Number(o.bps)/100+'% fee')
       if(own)button(controls,'Cancel listing',act('cancel'))
-      else if(!busy){
-        const total=o.price+x.fee
-        if(x.dead)el(card,'p','Includes no usable animal. Disposal adds '+price(x.fee)+'.','warn')
-        button(card,(x.dead?'Buy & destroy · ':'Buy · ')+price(total),act('buy'),total>ctx.state.balance)
+      else{
+        const total=o.price
+        if(x.dead)el(card,'p','This NFT remains dead. Optional disposal costs '+price(x.fee)+'.','warn')
+        button(card,(x.dead?'Buy dead NFT · ':'Buy · ')+price(total),act('buy'),total>ctx.state.balance)
       }
     }else if(own){
       const line=row(card)
@@ -573,12 +611,17 @@ async function livestock(parent,ui,tab,end,focus,npc){
         }catch(error){estimate.textContent=error.message;send.disabled=true}
       }
     }
-    if(own&&!x.dead&&!x.inBag)button(controls,'Visit pen',()=>ctx.open('pen',{pen:x.slot}))
+    const selected=x.farmKey===undefined||ctx.state.farmRoster?.active===x.farmKey
+    if(own&&!x.inBag&&ctx.state.playing){
+      if(selected)button(controls,'Visit pen',()=>ctx.open('pen',{pen:x.slot}))
+      else if(ctx.visitFarm)button(controls,'Visit farm #'+x.farmKey,()=>ctx.visitFarm(x.farmKey,'ranch'))
+    }
     if(own&&!o.open&&!buyback){
       if(x.dead)button(controls,'Dispose · '+price(x.fee),act('dispose'),ctx.state.balance<x.fee)
-      else if(!x.inBag){
-        if(!busy)button(controls,'Move to bag',act('withdraw'))
-      }else{
+      if(!x.inBag){
+        if(selected&&ctx.state.playing)button(controls,'Move to bag',act('withdraw'))
+        else note(card,'Enter farm #'+x.farmKey+' to withdraw this animal.')
+      }else if(!x.dead){
         const places=availableSpots(ctx,x)
         if(places.length){
           const pick=select(controls,'Return to',places.map(([s,p],i)=>[i,'Pen '+(s+1)+' · spot '+(p+1)]))

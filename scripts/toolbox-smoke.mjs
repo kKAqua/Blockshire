@@ -35,7 +35,7 @@ try{
   pages.push(kit)
   await kit.goto(base+'/ver-004/usdc-deploy/')
   await kit.waitForFunction(()=>document.querySelector('#usdc')?.textContent.includes('0x036CbD53842c5426634e7929541eC2318f3dCF7e'),null,{timeout:12000})
-  assert.equal(await kit.locator('#steps li').count(),17)
+  assert.equal(await kit.locator('#steps li').count(),19)
   assert.doesNotMatch(await kit.locator('body').innerText(),/MockUSDC|USDT/)
   assert.deepEqual(errors,[])
   console.log('Browser confirmed Dashboard to Studio and Editor sync and a running Ver. 004 frame')

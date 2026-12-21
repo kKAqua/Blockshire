@@ -87,6 +87,8 @@ abstract contract Metadata is ITraitReader {
             bool farm = group == Collection.Farm;
             t.category = farm ? Traits.Category.Farm : Traits.Category.House;
             AssetRegistry.Kind kind = farm ? AssetRegistry.Kind.Farm : AssetRegistry.Kind.House;
+            IERC721(collection).ownerOf(id);
+            id = uint32(id);
             (, uint32 gen, AssetRegistry.Climate climate) = home.propertyInfo(kind, id);
             if (gen == 0) revert UnknownType();
             t.generation = gen;
@@ -161,7 +163,7 @@ abstract contract Metadata is ITraitReader {
     {
         Traits.Data memory t = assetTraits(collection, id);
         if (player == address(0) || expected != t.generation) return false;
-        if (t.category == Traits.Category.Character || t.category == Traits.Category.Pet) {
+        if (t.category <= Traits.Category.Pet) {
             return IERC721(collection).ownerOf(id) == player;
         }
         return IERC1155(collection).balanceOf(player, id) != 0;
@@ -204,15 +206,17 @@ abstract contract Metadata is ITraitReader {
     function metadataURI(address collection, uint256 id) external view returns (string memory) {
         Traits.Data memory t = assetTraits(collection, id);
         string memory base = baseURI[collection];
-        if (bytes(base).length != 0) {
-            if (t.category == Traits.Category.Character) return string.concat(base, id.toString(), ".json");
+        // A static Studio file cannot reflect the character's lifetime flags.
+        // The inline document retains that file as its external_url.
+        if (bytes(base).length != 0 && t.category != Traits.Category.Character) {
             if (t.category == Traits.Category.Pet) {
                 // A pet ID is assigned at tame time. Every instance of a design in a generation
                 // shares its static description, never its ownership or equipment state.
                 return string.concat(base, uint256(t.generation).toString(), "/", t.typeId.toString(), ".json");
             }
-            // Resolve the ERC-1155 {id} convention here, including the leading zeros.
-            bytes memory hexId = bytes(id.toHexString(32));
+            // Property editions share their original per-design artwork path.
+            // Resolve the ERC-1155 {id} convention here, including leading zeros.
+            bytes memory hexId = bytes(t.typeId.toHexString(32));
             bytes memory filename = new bytes(64);
             for (uint256 i; i < 64; ++i) {
                 filename[i] = hexId[i + 2];

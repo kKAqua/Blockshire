@@ -36,7 +36,10 @@ export function rainPlan(ctx,t){
   const validate=async()=>{
     if(!canRecordRain(ctx.state,t)||await ctx.c.NpcBoard.currentDay()!==ctx.state.day)
       throw Error('Refresh your tasks before recording rain.')
-    await ctx.c.NpcBoard.recordRain.staticCall({from:ctx.account})
+    const board=ctx.c.NpcBoard
+    const key=ctx.state.farmRoster?.active
+    if(key!=null)await board.atFarm.staticCall(BigInt(key),board.interface.encodeFunctionData('recordRain',[]),{from:ctx.account})
+    else await board.recordRain.staticCall({from:ctx.account})
   }
   return {title:'Record rain',summary:'Count today’s rain toward all eligible watering streaks. No tool or SEED is spent. Network fees apply.',
     steps:[{target:'NpcBoard',method:'recordRain',args:[]}],validate}

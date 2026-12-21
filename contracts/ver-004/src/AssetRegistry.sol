@@ -135,6 +135,7 @@ abstract contract AssetRegistry is Ownable2Step, ReentrancyGuard {
     function _register(Kind kind, uint32 generation, Climate climate) private returns (uint256 id) {
         if (kind == Kind.Character || (kind == Kind.House) != (climate == Climate.None)) revert InvalidProperty();
         id = nextPropertyId[kind]++;
+        if (id > type(uint32).max) revert InvalidProperty();
         propertyInfo[kind][id] = Property(kind, generation, climate);
         emit PropertyRegistered(id, kind, generation, climate);
     }
@@ -158,11 +159,11 @@ abstract contract AssetRegistry is Ownable2Step, ReentrancyGuard {
         emit Issued(player, Kind.Character, generation, id);
     }
 
-    function issueProperty(address player, Kind kind, uint256 id) external nonReentrant {
+    function issueProperty(address player, Kind kind, uint256 id) external nonReentrant returns (uint256 tokenId) {
         Property memory info = propertyInfo[kind][id];
         if (info.generation == 0) revert InvalidProperty();
         attributes.recordMint(Traits.Category(uint8(kind)), info.generation, id, msg.sender);
-        (kind == Kind.House ? houses : farms).mint(player, id);
-        emit Issued(player, info.kind, info.generation, id);
+        tokenId = (kind == Kind.House ? houses : farms).mint(player, id);
+        emit Issued(player, info.kind, info.generation, tokenId);
     }
 }

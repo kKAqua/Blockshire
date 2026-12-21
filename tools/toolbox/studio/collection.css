@@ -164,3 +164,11 @@ body{padding-top:44px}
  .panel input,.panel select,.panel button{scroll-margin-top:calc(56svh + 100px)}
 }
 @media(max-width:375px){.linked{grid-template-columns:1fr}}
+#nameRights{margin:12px 0;padding:10px 14px;background:#161a32;border:2px solid #494b69;border-radius:8px;font-size:16px;line-height:1.4}
+#nameRights summary{color:#ffe1aa;cursor:pointer}
+#nameRights p{color:var(--lilac);margin:7px 0}
+#nameRights label{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+#nameRights input[type=checkbox]{accent-color:#ffca72}
+#previewName{max-width:100%;width:15ch}
+#previewName[aria-invalid=true]{border-color:#ff9c91}
+#nameRights #rightsHint{color:#9de5c0}

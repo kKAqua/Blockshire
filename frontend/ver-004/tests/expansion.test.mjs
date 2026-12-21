@@ -126,9 +126,9 @@ test('tools appear in Collection by current ownership, with independent durabili
   assert.equal(toolStatus({id:7004,limit:100n,wear:95n}),'5 / 100 durability')
   assert.match(toolStatus({id:7002,limit:100n,wear:20000n,uses:3n}),/^98 \/ 100/)
 })
-test('10× game days and rainy quests require a living growing crop and an uncredited day',async()=>{
-  assert.equal(realSeconds(900n),180)
-  assert.equal(realSeconds(1n),1)
+test('1× game days and rainy quests require a living growing crop and an uncredited day',async()=>{
+  assert.equal(realSeconds(900n),1800)
+  assert.equal(realSeconds(1n),2)
   const p={used:true},s={journey:{garden:{plots:[p]}},weather:1,day:2n}
   const task={expiresDay:7n,water:true,progress:1n,units:3n,lastWaterDay:1n}
   const board={currentDay:async()=>2n,recordRain:{staticCall:async options=>assert.equal(options.from,'player')}}

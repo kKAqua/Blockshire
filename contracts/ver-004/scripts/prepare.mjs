@@ -66,7 +66,7 @@ export async function prepare(provider, profile, tag, root) {
   }
   await enter(grower)
   await enter(buyer)
-  for (const kind of [0,1,2]) {
+  for (const kind of [0,2,1]) {
     await send(game.requestDraw(kind))
     const id = await game.requestOf(grower.address,kind)
     const key = await at('RoundRandomness').vrfId(a.Genesis,id)

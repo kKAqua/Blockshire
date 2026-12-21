@@ -19,7 +19,7 @@ test('the three collections use independent zero-based IDs and published Studio 
     assert.equal(c.name,label+' Zero')
     assert.equal(c.url,'/'+kind+'.png')
     assert.deepEqual(c.traits,[['Role',label]])
-    assert.equal(c.standard,kind?'ERC-1155':'ERC-721')
+    assert.equal(c.standard,'ERC-721')
     assert.equal(cardFor(rows,kind,BigInt(count)),null)
     assert.match(front(c),/No\. 000/)
     assert.match(deal(c),/data-op="flip"/)
@@ -216,4 +216,11 @@ test('a pending request survives polling, flips only its confirmed card and equi
   await new Promise(r=>setImmediate(r))
   assert.deepEqual(calls[2].map(x=>[x.action,x.pool,x.id]),[['equip',0,0n],['equip',1,0n],['equip',2,0n]])
   release()
+})
+
+test('later-generation holdings equip by their actual ID while the Genesis gallery stays at thirteen',()=>{
+  const entry={...minted(0),held:[97n]}
+  assert.equal(equipOp(entry,97n).id,97n)
+  assert.equal(equipOp(entry,0n),null)
+  assert.equal(cardFor(rows,0,97n),null)
 })

@@ -13,10 +13,25 @@ export function describe({target,method,args},addresses){
     const operator=Object.entries(addresses||{}).find(([,address])=>address===args[0])?.[0]
     return (operator||'Contract')+' · '+args[0].slice(0,6)+'…'+args[0].slice(-4)
   }
+  if(target==='FarmRoster'){
+    const farm='farm #'+args[0]
+    if(method==='addFarm')return 'Equip '+farm+' without a house'
+    if(method==='clearHouse')return 'Detach the house from '+farm
+    if(method==='addWithHouse')return 'Equip '+farm+' with house #'+args[1]
+    if(method==='changeHouse')return 'Bind house #'+args[1]+' to '+farm
+    if(method==='replaceWithHouse')return 'Replace '+farm+' with farm #'+args[1]+' and house #'+args[2]
+    return 'Unequip '+farm
+  }
+  if(method==='buyDraw')return 'Release #'+args[0]+' · Spend '+(args[1]===addresses.USDC?tokenAmount(args[2])+' test USDC':units(args[2])+' SEED')
+  if(method==='settlePaid')return 'Resolve paid draws in order'
+  if(method==='renameCharacter')return 'Character #'+args[0]+' · Permanent name · '+args[1]
+  if(method==='claimGrant')return 'Collect your pending starter grant'
+  if(method==='claimPaid')return 'Claim the reserved Genesis NFT'
+  if(method==='unequip')return 'Unequip character'
   if(target==='RoundPolicy'){
     const name='animal #'+args[0]
     if(method==='listAnimal')return 'List '+name+' for '+units(args[1])+' SEED'
-    if(method==='buyAnimal')return (args[2]===4?'Buy and destroy dead ':'Buy ')+name+' · '+units(args[3])+' SEED total'
+    if(method==='buyAnimal')return (args[2]===4?'Buy dead ':'Buy ')+name+' · '+units(args[3])+' SEED total'
     if(method==='restable')return 'House '+name+' in pen '+(args[1]+1)+', spot '+(args[2]+1)
     if(method==='withdrawAnimal')return 'Move '+name+' to bag'
     if(method==='disposeAnimal')return 'Dispose of '+name+' · '+units(args[1])+' SEED'
@@ -58,11 +73,6 @@ export function message(error){
 }
 export function renderAdmission(host,session,send,refresh){
   const {journey:j}=session.state
-  if(j.unfunded){
-    node(host,'p','Starter rewards are fully reserved. Activation is paused until the treasury refills.','warn')
-    button(host,'Refresh',refresh)
-    return
-  }
   const award=tokenAmount(j.grant,18)
   const quote=t=>{try{return paymentPlan(t,session.a)}catch{return []}}
   const payment=j.payment,steps=quote(payment)
@@ -70,11 +80,11 @@ export function renderAdmission(host,session,send,refresh){
     balance:tokenAmount(payment.balance),low:payment.balance<payment.price,steps:steps.map(step=>describe(step,session.a))}
   presentOffer(host,{award,supply:j.supply,paused:j.paused,mode:session.mode,payment:offer,refresh,
     submit:preference=>send({
-      title:'Activate your account',summary:'Pay '+offer.price+' test USDC to start playing and receive '+award+' SEED.',
+      title:'Activate your account',summary:'Pay '+offer.price+' test USDC to activate this wallet. The '+award+' SEED grant is earned when you equip an eligible character. Each character qualifies once. A wallet can earn several grants. Payment may be delayed if reserves are low.',
       steps,preference,validate:async()=>{
         const next=await session.reload()
         const live=next.journey.payment
-        if(next.active||next.journey.unfunded||next.journey.paused||!live||live.price!==payment.price||live.grant!==payment.grant||live.version!==payment.version||
+        if(next.active||next.journey.paused||!live||live.price!==payment.price||live.grant!==payment.grant||live.version!==payment.version||
           quote(live).map(step=>describe(step,session.a)).join()!==steps.map(step=>describe(step,session.a)).join())throw Error('Your account changed. Review the updated offer.')
       }})
   })
@@ -89,6 +99,14 @@ export async function checkout(session,plan,refresh,valid){
   host.replaceChildren()
   node(host,'h2',prior?'Previous request':plan.title).id='question'
   node(host,'p',prior?(unknown?'The wallet did not return a receipt. Review its activity and check that no request is still pending before clearing this notice.':'Check the status of your last request. This does not submit it again.'):plan.summary)
+  const roster=session.state?.farmRoster
+  if(!prior&&roster?.active!==undefined&&reviewed.some(s=>
+      ['Workshop','Homestead','Wildlife','Habitat','FarmBalance','NpcBoard'].includes(s.target)||
+      s.method==='restable'||s.method==='withdrawAnimal'||s.method==='safeTransferFrom')){
+    const key=roster.active,id=key%2**32
+    const name=roster.types.find(type=>type.id===id)?.name||'Farm #'+id
+    node(host,'p','Selected farm · '+name+' #'+key,'muted')
+  }
   if(!prior&&plan.discardItems){
     const selection=node(host,'ul')
     selection.style.overflowWrap='anywhere'
@@ -130,6 +148,7 @@ export async function checkout(session,plan,refresh,valid){
     else {
       await plan.validate?.()
       if(!valid())return false
+      if(session.state?.farmRoster!==roster)throw Error('Farm selection changed. Review your action again.')
       await session.execute(reviewed,mode,show)
     }
     done=true

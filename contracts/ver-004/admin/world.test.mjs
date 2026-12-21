@@ -43,7 +43,7 @@ test('all visible world and asset controls produce a replay-protected transactio
     assert.throws(()=>applyDemo(s,change),/版本/)
   }
   assert.equal(methods.size,22)
-  assert.equal(s.speed,11)
+  assert.equal(s.speed,2)
   assert.match(worldPage(ctx),/次日生效/)
   assert.doesNotMatch(page,/undefined|NaN/)
 })
@@ -65,7 +65,7 @@ test('all 27 seed and voucher lifespans exceed every regional cycle and round-tr
     assert.deepEqual(change.args,[id,floor+1,s.lifespanRevision])
     applyDemo(s,change)
     assert.throws(()=>applyDemo(s,change),/版本/)
-    assert.match(mechanics(s,r).facts.find(([k])=>k==='极限寿命')[1],crop?/播种时锁定/:/牧场用券入栏/)
+    assert.match(mechanics(s,r).facts.find(([k])=>k==='极限寿命')[1],crop?/播种时锁定/:/兑换领养券铸造 NFT/)
     const stale={trait_type:lifespanTrait,value:'stale'}
     const {doc}=await metadata(s,r,{attributes:[stale,stale]})
     assert.deepEqual(doc.attributes.filter(x=>x.trait_type===lifespanTrait),[{trait_type:lifespanTrait,value:floor+1}])
@@ -150,8 +150,11 @@ test('monthly wishes share one rule across all tiers, without changing speed or 
   const cottage=s.rows.find(r=>r.key==='1-1-0')
   const add={target:'MintController',method:'mintStock',args:[1,1,0],key:cottage.key}
   for(let i=0;i<3;i++)applyDemo(s,add)
-  assert.equal(cottage.issued,'8')
-  assert.equal(cottage.inventory[0],'5')
+  assert.equal(cottage.issued,'11')
+  assert.equal(Object.keys(cottage.inventory).length,5)
+  assert.ok(Object.values(cottage.inventory).every(v=>v==='1'))
+  assert.equal(cottage.inventory[String(10n<<32n)],'1')
+  for(let i=11;i<24;i++)applyDemo(s,add)
   assert.equal(cottage.listed[0],'1')
   assert.throws(()=>applyDemo(s,add),/上限/)
   assert.deepEqual(s.world.wishLimits,[4294967295,0])
@@ -164,7 +167,7 @@ test('all Genesis designs use the official launch prices and later designs start
     let sale,buyback=1,version='0',enabled=false
     if(c===0)sale=8000
     else if(c===1)sale=[1000,2000,8000][i]
-    else if(c===2)sale=[1600,2000,2000][i]
+    else if(c===2)sale=1600
     else if(c===3){
       sale=buyback=[100,500,2000,10000,50000][(i-1)%5]
       version='1'
@@ -344,10 +347,10 @@ test('four elapsed thresholds and feeder capacity preserve the production window
   const s=fixture(), key='animalCare-0', chicken=farmRule(s,false,0)
   assert.deepEqual(s.world[key],[9000,18000,540000,1296000,48])
   const summary=worldFor(context(s),s.rows.find(r=>r.key==='6-1-5000'))
-  assert.match(summary,/饥饿减产 9,000 刻（约 30 分钟）/)
-  assert.match(summary,/濒死 540,000 刻（约 30 小时）/)
+  assert.match(summary,/饥饿减产 9,000 刻（约 5 小时）/)
+  assert.match(summary,/濒死 540,000 刻（约 12 天 12 小时）/)
   for(let i=0;i<11;i++)assert.deepEqual(s.world['animalCare-'+i],[9000,18000,540000,1296000,48])
-  assert.match(summary,/每栏存满需 48 份作物.*3 只同步进食可供 16 轮.*一直未收取.*8 小时.*一直空闲.*20 天.*极限寿命 14 天.*11 轮，共 33 餐/)
+  assert.match(summary,/每栏存满需 48 份作物.*3 只同步进食可供 16 轮.*一直未收取.*3 天 8 小时.*一直空闲.*200 天.*极限寿命 140 天.*11 轮，共 33 餐/)
   for(const [capacity,expected] of [[1,/首轮仅够 1 只/],[2,/首轮仅够 2 只/],[4,/可供 1 轮.*下一轮还够 1 只/],[11,/可供 3 轮.*下一轮还够 2 只/],[144,/可供 48 轮/]]){
     const op=worldChange(s,key,[9000,18000,540000,1296000,capacity])
     assert.match(op.diff.find(d=>d[0]==='每栏满槽')[2],expected)

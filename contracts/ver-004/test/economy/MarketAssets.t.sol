@@ -49,44 +49,71 @@ contract MarketAssetsTest is MarketScenario {
         assert(market.status(id) == Marketplace.Status.Moved);
     }
 
-    function testPropertyPartialFillPreservesLastWorkingFarm() public {
+    function testSaleTransfersExactPlantedFarmWithoutTakingSellersOtherCopyOrHouse() public {
         address don = address(0xD04);
         _join(don, 0);
+        uint256 other = 1 << 32;
         vm.startPrank(don);
-        farms.safeTransferFrom(don, ALICE, 0, 1, "");
+        farms.safeTransferFrom(don, ALICE, other);
         vm.stopPrank();
-        uint256 beforeVault = seed.balanceOf(treasury);
+        _draw(Genesis.Category.House);
         _sow(ALICE, 0, 0);
         vm.startPrank(ALICE);
+        home.equip(AssetRegistry.Kind.House, 0);
         farms.setApprovalForAll(address(market), true);
-        uint256 id = market.list(
-            address(farms),
-            0,
-            2,
-            100 ether,
-            uint64(vm.getBlockNumber() + home.duration(0, AssetRegistry.Climate.Plains) + 1000)
-        );
+        uint64 end = _expiry();
+        vm.expectRevert(Marketplace.InvalidTerms.selector);
+        market.list(address(farms), 0, 2, 100 ether, end);
+        uint256 id = market.list(address(farms), 0, 1, 100 ether, end);
         vm.stopPrank();
-        _allow(BOB, 200 ether);
+        uint256 beforeVault = seed.balanceOf(treasury);
+        _allow(BOB, 100 ether);
+        vm.roll(vm.getBlockNumber() + 55);
         vm.startPrank(BOB);
         market.buy(id, 1, 100 ether, BOB);
-        vm.expectRevert(Equipment.FarmInUse.selector);
-        market.buy(id, 1, 100 ether, BOB);
+        assert(farms.ownerOf(0) == BOB && farms.ownerOf(other) == ALICE && houses.ownerOf(0) == ALICE);
+        assert(home.farmKey(BOB) == 2 && home.planted(BOB) == 0);
+        home.equip(AssetRegistry.Kind.Farm, 0);
+        (Homestead.Bed memory bed,) = home.inspect(BOB, 0);
+        assert(home.planted(BOB) == 1 && bed.clock.progress > 0);
         vm.stopPrank();
-        (,,, uint256 current,, bool mounted) = home.equipped(ALICE);
-        assert(mounted && current == 0 && farms.balanceOf(ALICE, 0) == 1);
-        assert(seed.balanceOf(BOB) == 900 ether && seed.balanceOf(treasury) == beforeVault + 7 ether);
-        assert(market.order(id).remaining == 1 && seed.allowance(BOB, address(market)) == 100 ether);
-        vm.roll(vm.getBlockNumber() + home.duration(0, AssetRegistry.Climate.Plains));
+        (,,,, bool hasHouse, bool mounted) = home.equipped(ALICE);
+        assert(!mounted && !hasHouse && farms.balanceOf(BOB) == 2);
+        assert(seed.balanceOf(BOB) == 900 ether && seed.balanceOf(treasury) == beforeVault + 2 ether);
+        assert(market.status(id) == Marketplace.Status.Filled);
+    }
+
+    function testInlineFarmTraitsTravelWithTheTokenIncludingRouteAndBeds() public {
+        bytes32 empty = keccak256(bytes(farms.tokenURI(0)));
+        _repairRoute(pets, ALICE);
+        bytes32 repaired = keccak256(bytes(farms.tokenURI(0)));
+        assert(empty != repaired);
+        _sow(ALICE, 0, 0);
+        bytes32 sown = keccak256(bytes(farms.tokenURI(0)));
+        assert(repaired != sown);
         vm.startPrank(ALICE);
-        home.harvest(0);
+        farms.transferFrom(ALICE, BOB, 0);
         vm.stopPrank();
+        assert(farms.ownerOf(0) == BOB && sown == keccak256(bytes(farms.tokenURI(0))));
+    }
+
+    function testSellerCannotRemoveCropsAfterListingAndTakeOldPrice() public {
+        _sow(ALICE, 0, 0);
+        vm.startPrank(ALICE);
+        farms.approve(address(market), 0);
+        uint256 maturity = vm.getBlockNumber() + home.duration(0, AssetRegistry.Climate.Plains);
+        uint256 id = market.list(address(farms), 0, 1, 100 ether, uint64(maturity + 1000));
+        vm.roll(maturity);
+        assert(market.status(id) == Marketplace.Status.Open);
+        home.harvest(0);
+        assert(market.status(id) == Marketplace.Status.Moved);
+        vm.stopPrank();
+        _allow(BOB, 100 ether);
         vm.startPrank(BOB);
+        vm.expectRevert(Marketplace.NotOpen.selector);
         market.buy(id, 1, 100 ether, BOB);
         vm.stopPrank();
-        (,,, current,, mounted) = home.equipped(ALICE);
-        assert(!mounted && current == 0 && farms.balanceOf(BOB, 0) == 2);
-        assert(seed.balanceOf(BOB) == 800 ether && market.status(id) == Marketplace.Status.Filled);
+        assert(farms.ownerOf(0) == ALICE && seed.balanceOf(BOB) == 1000 ether);
     }
 
     function testHouseSettlementAndReceiverRejection() public {
@@ -107,7 +134,7 @@ contract MarketAssetsTest is MarketScenario {
         market.buy(id, 1, 50 ether, BOB);
         vm.stopPrank();
         (,, current,, mounted,) = home.equipped(ALICE);
-        assert(!mounted && current == 0 && houses.balanceOf(BOB, 0) == 1);
+        assert(!mounted && current == 0 && houses.ownerOf(0) == BOB);
     }
 
     function testUsingLivestockInvalidatesOrderAndProduceCanTrade() public {

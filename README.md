@@ -19,15 +19,7 @@
 
 [平原石桥](https://kkaqua.github.io/Blockshire/ver-004/play/?trail=0) · [海边码头](https://kkaqua.github.io/Blockshire/ver-004/play/?trail=1) · [雪地石桥](https://kkaqua.github.io/Blockshire/ver-004/play/?trail=2)
 
-点击右上角提示走到石桥或小船，修复后在林间小路尽头或船边主动 Scout。公开练习使用模拟余额。候选合约默认按钱包、地形各收取一次 100 SEED。详见[游戏规则](docs/ver-004/)。
-
-### Ver. 004 RC4 · 牧场照料与商店库存
-
-初始 10× 下，动物入栏或上次进食后约 30 分钟饥饿、1 小时停产、24 小时濒死、72 小时饿死。每个已建牧栏可选付 120 SEED 解锁自动喂食，同栏三只动物共享 48 餐，按进食到期顺序扣粮。同时到期且余粮不足时轮流优先。生产开始至收取前，每到饥饿时吃一餐。收取后空闲时，每到濒死时才吃一餐。自动喂食不启动新生产，也不自动收取。可在 [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) 选择 **Play scene → Practice → Try automatic feeding** 给同栏三只鸡存入 6 餐，比较收蛋前后的耗粮速度。
-
-官方回购的农作物和畜产品自动入库并上架。家园管理员可销毁商店库存，优先扣未上架的部分。目标为 Base Sepolia，初始倍率 10×。在新合约部署和核验前，使用 [Editor](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) 的 **Play scene → Practice → Try shop restocking** 练习卖出和买回。旧版账户、余额与进度保留在原合约。
-
-[游戏规则](docs/ver-004/) · [客户端](frontend/ver-004/) · [管理台沙盒](https://kkaqua.github.io/Blockshire/ver-004/#nfts) · [部署准备](https://kkaqua.github.io/Blockshire/ver-004/deploy/) · [部署手册](contracts/ver-004/ROUNDS.md)
+点击右上角提示走到石桥或小船，修复后在林间小路尽头或船边主动 Scout。公开练习使用模拟余额。候选合约默认按钱包、地形各收取一次 100 SEED。详见[游戏规则](docs/ver-004/) · [客户端](frontend/ver-004/) · [管理台沙盒](https://kkaqua.github.io/Blockshire/ver-004/#nfts) · [部署准备](https://kkaqua.github.io/Blockshire/ver-004/deploy/) · [部署手册](contracts/ver-004/ROUNDS.md)
 
 ### Ver. 003 RC5 · 当前测试版
 

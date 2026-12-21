@@ -34,10 +34,10 @@ contract OutflowTest is FarmScenario {
         PropertyCollection property = game.farms();
         _sow(ALICE, 0, 0);
         vm.startPrank(ALICE);
-        vm.expectRevert(Equipment.FarmInUse.selector);
-        property.safeTransferFrom(ALICE, BOB, 0, 1, "");
+        vm.expectRevert();
+        property.safeTransferFrom(ALICE, address(this), 0);
         vm.stopPrank();
-        assert(property.outflow(ALICE, 0) == 0);
+        assert(property.outflow(ALICE, 0) == 0 && property.ownerOf(0) == ALICE && home.planted(ALICE) == 1);
     }
 
     function testFounderZeroTransferOutAndBack() public {

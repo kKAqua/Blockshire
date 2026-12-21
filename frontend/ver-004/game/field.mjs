@@ -152,8 +152,9 @@ export async function planField(ctx,action,{plot,crop,id}={}) {
       check(life>(BigInt(spec.baseBlocks)*BigInt(spec[g.climate])+9n)/10n,'This crop would expire before harvest.')
       summary+=' Maximum lifespan from planting · '+formatTime(life,state.speed)+'. Harvest before expiry.'
     }
+    if(spec.harvestLimit>1)summary+=' Up to '+spec.harvestLimit+' harvests. Regrowth takes '+spec.durationBps/100+'% of base time. The original expiry still applies.'
     steps.push(home('plant',plot,crop))
-    return {title:'Plant '+name,life,summary:summary+' '+waterHint(spec.water)+'. This farm stays equipped until all plots are clear.',steps,
+    return {title:'Plant '+name,life,summary:summary+' '+waterHint(spec.water)+'. Crops stay on the farm and grow at base speed while unequipped.',steps,
       validate:async()=>{
         const next=await planField(ctx,'plant',{plot,crop})
         check(next.steps.length===steps.length&&next.life===life,'Your seed allowance or crop lifespan changed. Review the purchase again.')
@@ -169,7 +170,9 @@ export async function planField(ctx,action,{plot,crop,id}={}) {
     const quote=await sickleLeft(ctx)
     if(quote.left<quote.cost)throw Object.assign(Error('Need '+quote.cost+' sickle durability. '+sickleHint(state)),{needsSickle:true})
     const summary=(dead?'Clear the lost crop on '+place+'. No produce will be collected. ':
-      'Collect '+outcome.units+' × '+name+' from '+place+'. ')+sickleCost(quote,state.gearRules.limits[sickle])
+      'Collect '+outcome.units+' × '+name+' from '+place+'. ')+sickleCost(quote,state.gearRules.limits[sickle])+
+      (!dead&&bed.harvestsLeft>1?' Regrows in '+formatTime(bed.regrowTicks,state.speed)+' at base speed. '+
+        (Number(bed.harvestsLeft)-1)+' more harvest'+(Number(bed.harvestsLeft)===2?'':'s')+' possible before the original expiry.':'')
     return {title:dead?'Clear plot':'Harvest '+name,summary,steps:[home('harvest',plot)],
       validate:async()=>{
         const current=await planField(ctx,'harvest',{plot})
@@ -377,6 +380,8 @@ export function renderField(host,ctx) {
       el(text,'h3',title(rows,3000+crop))
       const duration=(BigInt(spec.baseBlocks)*BigInt(spec[g.climate])+9n)/10n
       el(text,'small','Base growth '+time(duration)+' · Base yield '+spec.units)
+      if(spec.harvestLimit)el(card,'small',spec.harvestLimit===1?'Single harvest':
+        'Up to '+spec.harvestLimit+' harvests · Regrowth '+time((duration*BigInt(spec.durationBps)+9999n)/10000n)+' at base speed')
       if(ctx.c?.RoundPolicy?.maxLifespan){
         const life=el(card,'small','Checking crop lifespan…')
         Promise.resolve(ctx.c.RoundPolicy.maxLifespan(3000+crop)).then(n=>{
@@ -396,7 +401,7 @@ export function renderField(host,ctx) {
       const blocked=!owned && (state.trade?'Seed shop paused':state.balance<BigInt(spec.seedCost)*unit?'Not enough SEED':'')
       if(blocked) el(card,'small',blocked,'warn')
       button(card,owned?'Plant from bag':'Buy & plant · '+spec.seedCost+' SEED',run('plant',{plot,crop}),!!blocked)
-      el(card,'small','Planting locks this farm in place until all plots are clear.')
+      el(card,'small','Crops stay on the plot when the farm is unequipped or sold.')
     }
     select.onchange()
     return
@@ -472,7 +477,7 @@ export function renderField(host,ctx) {
   const guidance=el(waterInfo,'p')
   const wear=el(waterInfo,'small',null,'tool-cost')
   const number=x=>x.toLocaleString('en-US')
-  function terminal(dead,total,done,damaged,quote){
+  function terminal(dead,total,done,damaged,quote,crop){
     const {left,count,cost}=quote, short=left<cost
     settling=true
     actions.replaceChildren()
@@ -485,6 +490,8 @@ export function renderField(host,ctx) {
     bar.value=Number(done)
     if(dead)el(waterInfo,'small','Clear this plot to plant again. No produce will be collected.')
     else if(cycle&&damaged)el(waterInfo,'small',droughtPenalty,'warn')
+    if(!dead&&crop.harvestsLeft>1)el(waterInfo,'small',crop.harvestsLeft+' harvests left including this one. Regrows in '+
+      time(crop.regrowTicks)+' at base speed. Expiry stays the same.')
     const gear=el(waterInfo,'div',null,'row')
     picture(gear,item(rows,sickle))
     el(gear,'strong',count>1?count+' sickles · '+left+' durability':'Sickle · '+left+' / '+state.gearRules.limits[sickle]+' durability')
@@ -519,7 +526,7 @@ export function renderField(host,ctx) {
       expiresAt=expiry
       updateExpiry(state.live||state)
       if(refreshingLife)return
-      if(mature||p.dead)return terminal(p.dead,current.clock.duration,current.clock.progress/10000n,current.droughtDamaged,left)
+      if(mature||p.dead)return terminal(p.dead,current.clock.duration,current.clock.progress/10000n,current.droughtDamaged,left,current)
       // The current catalog only governs the next planting. Existing crops
       // keep the exact duration and per-watering cost set when planted.
       if(cycle)care=cropCare(current.clock.duration,current)

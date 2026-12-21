@@ -37,7 +37,7 @@ function tour(owner,guest,design,sky,finish){
   const cover=add(document.body,'section',null,'plaza-tour')
   const viewport=add(cover,'div',null,'pt-scene')
   const nav=add(cover,'nav')
-  add(nav,'span',(design.cast[owner.hero]?.name||'Guest')+' · View only')
+  add(nav,'span',(owner.name||design.cast[owner.hero]?.name||'Guest')+' · View only')
   const scene=()=>viewport.querySelector('iframe')
   const gate=connectTrail({frame:scene,active:()=>false,region:()=>owner.farm,fixed:()=>owner.repaired,interact:()=>{}})
   let world,closed=false
@@ -76,7 +76,7 @@ function loadSculptures(){
   return null
 }
 
-export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus,wish,discard,session,talents,editorMode=false}){
+export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus,wish,discard,session,talents,editorMode=false,characterSettings}){
   let send,network,chat,entry,status,mode,latest,sky,visit,publicPractice=false,onlineButton,active=true
   const peers=new Map()
   let art=editorMode&&loadSculptures()||defaults
@@ -154,7 +154,7 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     }
     if(!host.isConnected||!send)return
     const design=getDesign()
-    showProfile({host,design,profile:person,own,back,ctx:{...session,editorMode,talents},
+    showProfile({host,design,profile:person,own,back,characterSettings,ctx:{...session,editorMode,talents},
       visit(){
         if(own||visit||!send||!host.isConnected)return
         close()
@@ -192,7 +192,7 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     back(null)
     const list=add(host,'div',null,'plaza-roster')
     for(const [id,p] of [['self',profile()],...[...peers].map(([id,s])=>[id,s.profile])]){
-      const who=getDesign().cast[p.hero]?.name||'Character'
+      const who=p.name||getDesign().cast[p.hero]?.name||'Character'
       const item=btn(list,'',()=>inspect(id))
       const row=getDesign().rows.find(r=>r.collection==='GenesisCharacters'&&Number(r.id)===p.hero)
       if(row){const pic=add(item,'img');pic.alt='';pic.src=row.image}

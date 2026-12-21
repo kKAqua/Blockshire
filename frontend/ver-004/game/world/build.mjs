@@ -36,6 +36,7 @@ function source(name){
     s=patched(s,'hooks.onTick?.(dt,s)','hooks.onTick?.(dt,s,nearby())')
   }
   if(name==='estate/scene.mjs'){
+    s=patched(s,'if(scale===1)return drawProp(ctx,type,x,y,r,t)',"if(type==='mailbox')drawLetter(ctx,x,y,scale)\n    if(scale===1)return drawProp(ctx,type,x,y,r,t)")
     s=patched(s,/    const img=new Image\(\)[\s\S]*?cache.set\(path,img\.decode\(\).then\(\(\)=>img\)/,'    cache.set(path,BS.raster(path)')
     s=patched(s,'return {bg:home?landscape(home,house,region,terrain):terrain,rooms:null,sprite}',[
       'let bg=terrain',

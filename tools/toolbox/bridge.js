@@ -16,9 +16,16 @@
     ...item, image:url(item.image), ...(item.sheet ? {sheet:url(item.sheet)} : {}),
     assets:Object.fromEntries(Object.entries(item.assets||{}).map(([k,v])=>[k,url(v)]))
   })
+  // Preserve historical Ver. 003 packages. The current game mints a distinct
+  // ERC-721 for every house and farm, including subsequent copies of a design.
+  function currentProperty(a) {
+    if(legacy||!['Houses','Farms'].includes(a?.collection))return a
+    const attributes=a.metadata.attributes.map(t=>t.trait_type==='Standard'?{...t,value:'ERC-721'}:t)
+    return {...a,standard:'ERC-721',metadata:{...a.metadata,attributes}}
+  }
   for(const item of window.BS_CATALOG) {
     if(assets.has(item.key)||item.key!==[item.collection,item.generation,item.id].join('/'))throw Error('Invalid catalog key')
-    assets.set(item.key,source(item))
+    assets.set(item.key,source(currentProperty(item)))
   }
   // A published asset and a saved operating plan have independent revisions.
   const identity = ['Generation','Generation ID','Design ID','Category','Variant','Standard']
@@ -51,6 +58,7 @@
   // Older assets and drafts can predate the split. Keep the historic square
   // artwork as the source until a Studio recipe supplies its own source.
   function houseView(a){
+    a=currentProperty(a)
     if(a?.collection==='Wildlife'){
       const name=assets.get(a.key)?.name||a.name
       const meta=a.metadata
@@ -90,7 +98,8 @@
   const breedPrices=[45,165,105,95,55,125,145,185,155,200,240]
   const farmKeys=[...Array.from({length:16},(_,i)=>3000+i),...breedPrices.map((_,i)=>5000+i)]
   const operatingDefaults=()=>({
-    schema:1,release,savedAt:0,
+    schema:1,release,savedAt:0,starterGrant:1000,
+    regrowth:Array.from({length:16},(_,i)=>[6,12,13].includes(i)?[2,12500]:[1,10000]),
     lifespans:Object.fromEntries(farmKeys.map(id=>[id,id<5000?864000:6048000])),
     animalCare:breedPrices.map(()=>[9000,18000,540000,1296000,48]),
     animalTerms:breedPrices.map(()=>({rates:[5000,3500,2000,500],units:12,budget:600})),
@@ -100,7 +109,12 @@
   const shape=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k))
   const list=(o,n)=>Array.isArray(o)&&o.length===n&&Object.keys(o).length===n&&Array.from(o).every(v=>v!=null)
   function validOperating(v){
-    if(!shape(v,Object.keys(operatingDefaults()))||v.schema!==1||v.release!==release||
+    const keys=Object.keys(operatingDefaults())
+    if(v?.starterGrant===undefined)keys.splice(keys.indexOf('starterGrant'),1)
+    else if(!positive(v.starterGrant,1,1000))return false
+    if(v?.regrowth===undefined)keys.splice(keys.indexOf('regrowth'),1)
+    else if(!list(v.regrowth,16)||!v.regrowth.every(x=>list(x,2)&&positive(x[0],1,8)&&positive(x[1],5000,20000)))return false
+    if(!shape(v,keys)||v.schema!==1||v.release!==release||
       !positive(v.savedAt,1,8640000000000000)||!positive(v.feederPrice,1,65535)||!positive(v.animalCategoryBudget,0)||
       !shape(v.lifespans,farmKeys)||!farmKeys.every(id=>positive(v.lifespans[id],1,31536000)))return false
     if(!['animalCare','animalTerms','ranchPrices','voucherPrices'].every(k=>list(v[k],11)))return false
@@ -112,7 +126,39 @@
         list(t.rates,4)&&t.rates.every((n,j)=>positive(n,0,10000)&&(!j||n<t.rates[j-1]))
     })
   }
+  // Map metadata and equipment caps are independent of mint quantities and wallet holdings.
+  function validFarms(v){
+    if(!shape(v,['limit','perType','types'])||!positive(v.limit,1,8)||!positive(v.perType,1,v.limit)||
+      !Array.isArray(v.types)||v.types.length<3||!list(v.types,v.types.length))return false
+    const ids=new Set()
+    return v.types.every((r,i)=>{
+      if(!shape(r,['id','name','region','x','y'])||!positive(r.id,0,0xffffffff)||ids.has(r.id)||
+        !positive(r.region,0,2)||typeof r.name!=='string'||!r.name.trim()||r.name.length>64||
+        (i<3&&(r.id!==i||r.region!==i))||!positive(r.x,70,1466)||!positive(r.y,90,934))return false
+      ids.add(r.id)
+      return true
+    })
+  }
+  function validDraw(v){
+    const weights=(w,min)=>list(w,3)&&w.every(x=>typeof x==='string'&&/^\d{1,20}$/.test(x)&&BigInt(x)>=BigInt(min)&&BigInt(x)<(1n<<64n))
+    if(!shape(v,['id','category','currency','price','supply','sold','pending','open','weights','available','starterWeights'])||
+      !positive(v.id)||!positive(v.category,1,2)||!positive(v.supply,1,39)||!positive(v.sold,0,v.supply)||
+      !positive(v.pending,0,v.sold)||typeof v.open!=='boolean'||(v.open&&v.sold===v.supply)||
+      !weights(v.weights,0)||!v.weights.some(x=>BigInt(x)>0n)||!list(v.starterWeights,2)||!v.starterWeights.every(w=>weights(w,1))||
+      !list(v.available,3)||!v.available.every((x,i)=>positive(x,0,v.category===1?[24,12,3][i]:13))||
+      typeof v.price!=='string'||!(Number(v.price)>0))return false
+    return v.currency==='SEED'?/^\d{1,6}$/.test(v.price)&&Number(v.price)<=160000:
+      v.currency==='USDC'&&/^\d{1,4}(?:\.\d{1,6})?$/.test(v.price)&&Number(v.price)<=1000
+  }
   const read = (topic,key) => {
+    if(topic==='draw'){
+      const value=getRow(topic)?.value
+      return !legacy&&!key&&validDraw(value)?value:null
+    }
+    if(topic==='farms'){
+      const value=getRow(topic)?.value
+      return !legacy&&!key&&validFarms(value)?value:null
+    }
     if(topic==='operating'){
       const value=getRow(topic,key)?.value
       return !legacy&&key===release&&validOperating(value)?value:null
@@ -120,6 +166,10 @@
     if (topic==='admin'&&!key&&!legacy) {
       const current=getRow('admin',release)?.value
       if(current?.schema===1 && current.assets) return current
+    }
+    if(topic==='draft'&&!legacy){
+      const v=getRow(topic,key)?.value
+      if(v?.item)return {...v,item:currentProperty(v.item)}
     }
     return getRow(topic,key)?.value ?? null
   }
@@ -142,7 +192,7 @@
   let selected = new URL(location.href).searchParams.get('asset')
   if (!assets.has(selected)) selected = ''
   let db,channel,renderBar = () => {}, unavailable = false
-  const badge = {operating:'Dashboard · 农牧参数',final:'NFT Studio', draft:'Studio 草稿', admin:'Dashboard', editor:'Editor'}
+  const badge = {draw:'Dashboard · 创世抽卡',farms:'Dashboard · 农场',operating:'Dashboard · 农牧参数',final:'NFT Studio', draft:'Studio 草稿', admin:'Dashboard', editor:'Editor'}
   function announce(row,remote){
     const {key,topic,at,seq} = row
     renderBar()
@@ -274,6 +324,16 @@
     get:key=>clone(current(key)),seed:key=>clone(assets.get(key)),history:key=>clone(history(key)),
     read:(topic,key)=>clone(read(topic,key)),version:(topic,key)=>getRow(topic,key)?.seq||0,
     operatingDefaults,
+    saveDraw(value,expected){
+      if(legacy||tool!=='admin'||script.dataset.round!==release||!positive(expected,0)||!validDraw(value))
+        throw Error('请在 Ver. 004 Dashboard 核对抽卡批次和供应量')
+      return write('draw','',clone(value),expected)
+    },
+    saveFarms(value,expected){
+      if(legacy||tool!=='admin'||script.dataset.round!==release||!positive(expected,0)||!validFarms(value))
+        throw Error('请在 Ver. 004 Dashboard 核对农场装配上限和地图设置')
+      return write('farms','',clone(value),expected)
+    },
     saveOperating(value,expected){
       if(legacy||tool!=='admin'||script.dataset.round!==release||!positive(expected,0)||!validOperating(value))
         throw Error('请在 Ver. 004 Dashboard 核对农牧数据并重新同步')
