@@ -1,8 +1,8 @@
-import {demand,duration,dueTicks,feeInSeed,readBreed,readCrop,readGearRules,readRecipes} from './balance.mjs?v=249a598bcb6844b5'
+import {demand,duration,dueTicks,feeInSeed,readBreed,readCrop,readGearRules,readRecipes} from './balance.mjs?v=edeef8d041cbb4a2'
 
-import {scoutTraits,cropName} from './scout-rules.mjs?v=249a598bcb6844b5'
-import {realSeconds} from './clock.mjs?v=249a598bcb6844b5'
-import {lifetime} from './livestock.mjs?v=249a598bcb6844b5'
+import {scoutTraits,cropName} from './scout-rules.mjs?v=edeef8d041cbb4a2'
+import {realSeconds} from './clock.mjs?v=edeef8d041cbb4a2'
+import {lifetime} from './livestock.mjs?v=edeef8d041cbb4a2'
 
 // NFT appearance comes from Studio. Numerical game rules are read at the
 // wallet snapshot block, including for designs the player does not own.

@@ -143,7 +143,7 @@
   [data-place=plains] .atlas-sign::after,[data-place=tavern] .atlas-sign::after{left:29%}
   [data-place=coast] .atlas-sign{translate:-21% 0}
   [data-place=coast] .atlas-sign::after{left:71%}
-  .atlas-sign{max-width:47cqw;overflow-wrap:anywhere;white-space:normal}
+  .atlas-sign{width:max-content;max-width:47cqw;overflow-wrap:anywhere;white-space:normal}
   .atlas-here{font-size:15px;white-space:normal;overflow-wrap:anywhere}
   .atlas-legend[data-estate=yes] .atlas-preview{display:none}
   .atlas-legend[data-estate=yes] .atlas-note{display:none}

@@ -1,13 +1,13 @@
 // A small, disposable practice farm. No account, provider, signer or real inventory.
-import {createPractice,practiceTools,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat,listChicken,animalFee,chickenQuote,tradeChicken,animalBudget,animalQuote,sellChicken,watchPracticeRules} from './practice.mjs?v=249a598bcb6844b5'
-import {createPlaza,sharedProfile} from './plaza.mjs?v=249a598bcb6844b5'
-import {showDiscard} from './discard.mjs?v=249a598bcb6844b5'
-import {showWish,wishRewards} from './plaza-wish.mjs?v=249a598bcb6844b5'
-import {mountWorld} from './world/index.mjs?v=249a598bcb6844b5'
-import {renderJournal,activity} from './journal.mjs?v=249a598bcb6844b5'
-import {node,button,renderPanel,heading} from './panels.mjs?v=249a598bcb6844b5'
-import {renderToolRack} from './errands.mjs?v=249a598bcb6844b5'
-import {weatherIcon} from './forecast.mjs?v=249a598bcb6844b5'
+import {createPractice,practiceTools,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat,listChicken,animalFee,chickenQuote,tradeChicken,animalBudget,animalQuote,sellChicken,watchPracticeRules} from './practice.mjs?v=edeef8d041cbb4a2'
+import {createPlaza,sharedProfile} from './plaza.mjs?v=edeef8d041cbb4a2'
+import {showDiscard} from './discard.mjs?v=edeef8d041cbb4a2'
+import {showWish,wishRewards} from './plaza-wish.mjs?v=edeef8d041cbb4a2'
+import {mountWorld} from './world/index.mjs?v=edeef8d041cbb4a2'
+import {renderJournal,activity} from './journal.mjs?v=edeef8d041cbb4a2'
+import {node,button,renderPanel,heading} from './panels.mjs?v=edeef8d041cbb4a2'
+import {renderToolRack} from './errands.mjs?v=edeef8d041cbb4a2'
+import {weatherIcon} from './forecast.mjs?v=edeef8d041cbb4a2'
 
 const $=id=>document.getElementById(id)
 const time=ticks=>{
@@ -30,8 +30,8 @@ export function practiceRack(s){
   return {active:true,tools:gear,gearRules:{can:{uses:rules.canSize},bucket:{uses:1}},
     rules:{wear:{7002:1n,7003:1n,7006:1n}},npcs:[{id:2n,enabled:true,categories:0xf800n,actions:1n}]}
 }
-import {practiceRoutes,mountPracticeGate,expedition} from './practice-trail.mjs?v=249a598bcb6844b5'
-import {realms,trailBadge} from './scout.mjs?v=249a598bcb6844b5'
+import {practiceRoutes,mountPracticeGate,expedition} from './practice-trail.mjs?v=edeef8d041cbb4a2'
+import {realms,trailBadge} from './scout.mjs?v=edeef8d041cbb4a2'
 
 export function startPractice({design,previewRules,startRegion,startPlaza=false,startWorkshop=false,plazaSpot,editorMode=false,editorVisible=true,sheet,close,toast,journalBadge,back,leave}){
   const s=createPractice(true)

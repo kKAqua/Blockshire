@@ -1,14 +1,14 @@
-import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=249a598bcb6844b5'
-import {aggregate} from './rpc-aggregate.mjs?v=249a598bcb6844b5'
-import {validPlan,verifyTargets} from './actions.mjs?v=249a598bcb6844b5'
+import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=edeef8d041cbb4a2'
+import {aggregate} from './rpc-aggregate.mjs?v=edeef8d041cbb4a2'
+import {validPlan,verifyTargets} from './actions.mjs?v=edeef8d041cbb4a2'
 import {BrowserProvider, Contract, getAddress, sha256, keccak256} from '../ops/ethers.min.js'
-import {verifyLive, network, check, circleUSDC} from '../ops/deploy-core.mjs?v=249a598bcb6844b5'
-import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../ops/onboarding.mjs?v=249a598bcb6844b5'
-import {readBoard} from './board.mjs?v=249a598bcb6844b5'
-import {readFarmRules,readGearRules} from './balance.mjs?v=249a598bcb6844b5'
-import {validSpeed} from './clock.mjs?v=249a598bcb6844b5'
-import {readRanch} from './ranch.mjs?v=249a598bcb6844b5'
-import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=249a598bcb6844b5'
+import {verifyLive, network, check, circleUSDC} from '../ops/deploy-core.mjs?v=edeef8d041cbb4a2'
+import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../ops/onboarding.mjs?v=edeef8d041cbb4a2'
+import {readBoard} from './board.mjs?v=edeef8d041cbb4a2'
+import {readFarmRules,readGearRules} from './balance.mjs?v=edeef8d041cbb4a2'
+import {validSpeed} from './clock.mjs?v=edeef8d041cbb4a2'
+import {readRanch} from './ranch.mjs?v=edeef8d041cbb4a2'
+import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=edeef8d041cbb4a2'
 
 const chain = '0x14a34'
 const pins = {
@@ -302,7 +302,7 @@ export async function connect(wallet, assets, report, changed) {
     opening=false
     for(const e of events)wallet.on?.(e,changed)
     async function discoverWish(at){
-      const {bindWish}=await import('./plaza-wish.mjs?v=249a598bcb6844b5')
+      const {bindWish}=await import('./plaza-wish.mjs?v=edeef8d041cbb4a2')
       await identity()
       await bindWish({a,c,provider},Contract,at)
     }

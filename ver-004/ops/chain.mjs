@@ -1,8 +1,8 @@
 // No arbitrary contract calls or keys. A verified manifest and the app's own ABI
 // identify allowed destinations. The target contracts always enforce permissions.
-import { checkTargets, confirmWalletTx } from './wallet-check.mjs?v=86e3ce1de045'
+import { checkTargets, confirmWalletTx } from './wallet-check.mjs?v=57a8277df825'
 import { BrowserProvider, Contract, ZeroAddress, formatUnits, AbiCoder, keccak256, getAddress, zeroPadValue, id as topicHash } from './ethers.min.js'
-import { verifyLive, network, check, physicalRoles, circleUSDC } from './deploy-core.mjs?v=86e3ce1de045'
+import { verifyLive, network, check, physicalRoles, circleUSDC } from './deploy-core.mjs?v=57a8277df825'
 import {
   initial, animalTermsArgs, animalStages, units,
   itemEffects, waterTools, materialIds,
@@ -18,11 +18,11 @@ import {
   ll,
   readable,
   addr,
-} from './model.mjs?v=86e3ce1de045'
-import { allFields, effectIds } from './talents.mjs?v=86e3ce1de045'
+} from './model.mjs?v=57a8277df825'
+import { allFields, effectIds } from './talents.mjs?v=57a8277df825'
 
-import { unpackPalette, readWorld, worldMethods, revisionFor } from './world.mjs?v=86e3ce1de045'
-import { decodeSpawnRule } from './spawn.mjs?v=86e3ce1de045'
+import { unpackPalette, readWorld, worldMethods, revisionFor } from './world.mjs?v=57a8277df825'
+import { decodeSpawnRule } from './spawn.mjs?v=57a8277df825'
 const allowed = {
   AttributeRegistry: [
     'setGeneration',
