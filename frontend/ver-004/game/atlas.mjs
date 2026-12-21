@@ -1,16 +1,27 @@
 // One north-up coordinate system for the illustration, routes and hit testing.
 // A landmark names a place, never an NFT to equip or a contractual action.
 const W=1536,H=1024
-const world=new URL('./woodlands-4df1dfacc.webp',import.meta.url).href
+const world=new URL('./woodlands-873a94940.webp',import.meta.url).href
 const artRoot=new URL('../../editor/art/',import.meta.url)
 const houses=['cabin','hall','tree']
 // Farm IDs follow the inventory, not the order of the trails on the map.
 const regions=['plains','coast','highlands']
 const ranches=['windmill','palm','snowpine']
+// Each pair runs from the square and the farm gate toward the canopy.
+// Fade the last few paces at both ends. Never draw a line over the treetops.
 const routes={
-  plains:'M377 674 Q338 658 328 621 C327 578 236 570 258 528 C290 482 307 484 218 441 Q166 419 205 388',
-  highlands:'M445 670 C476 637 506 585 480 548 C453 472 672 482 650 428 C636 408 553 409 562 373 C574 336 729 347 695 300 C677 279 576 277 635 236',
-  coast:'M496 726 L642 722 Q719 694 804 722 Q908 744 980 711 C1081 655 1204 741 1208 664 Q1208 632 1262 614'
+  plains:[
+    ['M375 675 C338 652 318 642 328 608',331,650,328,608],
+    ['M208 388 Q175 409 211 441',200,397,209,441]
+  ],
+  highlands:[
+    ['M447 669 Q467 644 475 621 L486 605',464,646,486,605],
+    ['M635 237 Q606 253 632 278',628,241,631,278]
+  ],
+  coast:[
+    ['M496 726 L642 722 Q719 694 804 722 Q914 744 1006 705',947,719,1006,705],
+    ['M1262 616 Q1205 628 1207 657',1244,619,1207,657]
+  ]
 }
 const destinations=[
   ['plains','Emerald Plains',239,328,'Northwest · Beside the tavern',
@@ -145,17 +156,20 @@ function light(c,img,p,places){
     c.fillRect(0,0,W,H)
     c.lineJoin=c.lineCap='round'
     const locked=p.access==='locked'
-    // Trace only the selected road, following the arch and all three bends.
     if(p.access){
       c.save()
-      const path=new Path2D(routes[p.id])
-      c.setLineDash([1,16])
-      c.lineWidth=11
-      c.strokeStyle='#412e28b0'
-      c.stroke(path)
-      c.lineWidth=7
-      c.strokeStyle=locked?'#e7ebe8':'#fff2a5'
-      c.stroke(path)
+      c.setLineDash([1,15])
+      for(const [d,x0,y0,x1,y1] of routes[p.id]){
+        const path=new Path2D(d)
+        for(const [width,color] of [[10,'#412e28a8'],[6,locked?'#e7ebe8':'#fff2a5']]){
+          const fade=c.createLinearGradient(x0,y0,x1,y1)
+          fade.addColorStop(0,color)
+          fade.addColorStop(1,color.slice(0,7)+'00')
+          c.lineWidth=width
+          c.strokeStyle=fade
+          c.stroke(path)
+        }
+      }
       c.restore()
     }
     outline(p)

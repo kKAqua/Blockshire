@@ -136,7 +136,7 @@
 
 ### 2026-12-21 · 三座农庄与路线
 
-- **[三地地图](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&map=1&v=atlas10)**　广场西北经酒馆通往平原，向北沿工坊西侧上雪山，向东过石桥、经鱼铺抵达海岸。选中农庄时沿路显示指引。
+- **[三地地图](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&map=1&v=atlas11)**　广场西北经酒馆通往平原，向北沿工坊西侧上雪山，向东过石桥、经鱼铺抵达海岸。三条林道的中段藏在树冠下，选中农庄后，两端的指引随林荫渐隐。
 - **农牧合并**　同一片土地上的农场、牧场共用一个地标。未持有的农庄显示锁标，持有但未装配的引导至背包，已装配的可选择 Farm 或 Ranch。Editor 以当前选中的农场模拟装配。
 
 [农牧与商店规则](docs/ver-004/README.md) · [宠物与秘境](docs/ver-004/BALANCE.zh-CN.md) · [广场试玩](frontend/ver-004/README.md) · [许愿池合约](contracts/ver-004/README.md) · [工具箱](tools/README.md)
