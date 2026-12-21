@@ -1,3 +1,5 @@
+import {caps,starterDefaults,propertyToken,demoDraw} from './draw.mjs'
+import {farmLimits,farmName,regrowthDefaults,regrowthArgs} from './farm-roster.mjs'
 import {
   Interface,
   parseUnits,
@@ -19,7 +21,7 @@ import {
   flatten,
   tagNames,
 } from '../scripts/talents.mjs?v=tv1'
-import { basePalette,unpackPalette,automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle, lifespanTrait, voucherRoute, legacyAnimalRoute, voucherTraits } from './world.mjs?v=animals1'
+import { deceasedAnimal,basePalette,unpackPalette,automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle, lifespanTrait, voucherRoute, legacyAnimalRoute, voucherTraits } from './world.mjs?v=animals1'
 import { productPrices, toolPrices, limits, cropWater } from '../scripts/economy-data.mjs?v=v4rc4'
 import { initialSpawnRule, spawnChange, spawnTuple, petTraits } from './spawn.mjs?v=pet5'
 // The same designs are shared across releases. Check the new care inputs and output widths too.
@@ -193,7 +195,7 @@ export const vaultLabel = (s, name) => s.vaultRoles.length === 1
 export const collections = (c) => groups[c <= 3 ? c : c < 8 ? 4 : 5]
 export const uid = (c, g, id) => [c, g, id].join('-')
 export const identity = (r) => [r.c, r.g, r.id]
-export const unique = (c) => c === 0 || c === 3
+export const unique = (c) => [0,1,2,3].includes(c)
 export const key = (r) =>
   keccak256(AbiCoder.defaultAbiCoder().encode(['uint8', 'uint32', 'uint256'], identity(r)))
 export const zeros = () => Object.fromEntries(bonusFields.map((k) => [k, 0]))
@@ -282,7 +284,7 @@ export function design(c, g, id, base = zeros(), variant = 0, extra = {}) {
   // OfficialStore uses a distinct sale value even when buybacks are disabled.
   let price = g > 1 ? 1000 : 1
   if (g === 1) {
-    if (c <= 2) price = 8000 / Number(cap({c,g,id}))
+    if (c <= 2) price = c===0 ? 8000 : c===1 ? [1000,2000,8000][id] : 1600
     if (c === 3) price = [100, 500, 2000, 10000, 50000][(Number(id) - 1) % 5]
     if (c === 8) price = 40
     if (c === 10) price = 16
@@ -320,6 +322,9 @@ export function design(c, g, id, base = zeros(), variant = 0, extra = {}) {
 export function initial(data, p = data.plan) {
   const state = {
     rows: [],
+    farmLimits: [3,1],
+    regrowth:regrowthDefaults(),
+    starterLeft:[13,13,13], starterWeights:starterDefaults(), batch:null,
     // Keep live operating values separate from the immutable launch manifest.
     plan: structuredClone(p),
     ...worldDefaults(p),
@@ -387,12 +392,22 @@ export function current(s, r) {
   return { ...r.base, ...(r.c === 0 ? s.race[r.variant] : {}), ...r.over }
 }
 export function cap(r) {
-  if (r.g > 1) return r.terms.maxSupply
-  return String(r.c === 0 ? 1 : r.c === 1 ? [8, 4, 1][r.id] : r.c === 2 ? [5, 4, 4][r.id] : 0)
+  if (r.g > 1) return [1,2].includes(r.c)&&r.terms.maxSupply==='0'?String(2**21):r.terms.maxSupply
+  return String(r.c === 0 ? 1 : caps[r.c]?.[r.id] ?? 0)
 }
 export function draftPreview(data) {
   const s = initial(data)
-  s.speed = 10
+  s.speed = 1
+  s.starterLeft=[0,0,0]
+  s.assigned=13
+  s.free=["0","26","26"]
+  // A bound pool with ten SEED pending. No player keys are stored in a demo.
+  s.wishingPool=true
+  s.renameFee=100
+  s.renameStats={named:0,paid:0,income:'0'}
+  s.grantStats={earned:0,paid:0,paidAmount:'0',pendingAmount:'0'}
+  s.wishEscrow=seed(10)
+  s.custodyExtra={WishingPool:{Seed:seed(20),USDC:'0'}}
   s.tick = '0'
   s.paused = Object.fromEntries(pauseModules.map(([id]) => [id, false]))
   s.npcs = [
@@ -430,10 +445,11 @@ export function draftPreview(data) {
   let pet = 1
   for (const r of s.rows) {
     const i = Number(r.id),
-      n = [i < 9 ? 1 : 0, [5, 2, 1][i], [4, 3, 2][i], i % 3 === 0 ? 1 : 0][r.c] ?? ((i % 7) + 1) * 3
+      n = [1, [8, 4, 1][i], [5, 4, 4][i], i % 3 === 0 ? 1 : 0][r.c] ?? ((i % 7) + 1) * 3
     r.issued = r.supply = String(n)
     if (n && r.c === 3) r.tokens = [String(pet++)]
     if (n && r.c === 0) r.tokens = [r.id]
+    if ([1,2].includes(r.c)) r.tokens=Array.from({length:n},(_,j)=>propertyToken(r.id,j))
   }
   s.vaultBalances[vaults[0]] = seed(100)
   const house = s.rows.find((r) => r.key === '1-1-0')
@@ -443,12 +459,14 @@ export function draftPreview(data) {
   wheat.listed[4000] = '3'
   const eggs = s.rows.find((r) => r.key === '7-1-6000')
   eggs.inventory[6000] = eggs.listed[6000] = '3'
-  house.inventory[0] = '2'
+  house.inventory[house.tokens[0]] = house.inventory[house.tokens[1]] = '1'
   house.listed[0] = '1'
   return s
 }
 export function validateTerms(r, t, rules, payment) {
   if (r.g < 2 || !managed.includes(r.c)) throw Error('该款按 Genesis 专属来源发行')
+  if ([1,2].includes(r.c)&&[t.maxSupply,t.perWallet].some(n=>BigInt(n)>2n**21n))
+    throw Error('单款房屋或农场的累计上限和单钱包上限均不能超过 2,097,152')
   if (r.terms.frozen && (!t.frozen || r.terms.maxSupply !== t.maxSupply)) throw Error('总量已永久冻结')
   if (BigInt(t.maxSupply) && BigInt(t.maxSupply) < BigInt(r.issued)) throw Error('上限低于累计发行量')
   if (
@@ -499,6 +517,29 @@ export function applyDemo(s, op) {
   const [a, b, c, d, e, f, g, h] = op.args
   const r = s.rows.find((x) => x.key === op.key)
   switch (op.method) {
+    case 'setRegrowth': {
+      if(op.target!=='FarmRoster'||op.args.length!==3)throw Error('无效的再生设置')
+      const [i,limit,bps]=regrowthArgs(...op.args)
+      s.regrowth[i]=[limit,bps]
+      break
+    }
+    case 'setRenameFee':
+      demoDraw(s,op)
+      break
+    case 'openBatch':
+    case 'closeBatch':
+    case 'setWeights':
+      if(op.target==='PaidDraw'){demoDraw(s,op);break}
+      if(op.target==='FarmBalance'){applyWorld(s,op);break}
+      throw Error('无效的抽卡设置')
+    case 'nameFarm':
+      if(op.target!=='FarmRoster'||r?.c!==2||r.g<2||String(a)!==r.id)throw Error('请先登记后续世代的农场款式')
+      r.mapName=farmName(a,b)
+      break
+    case 'setLimits':
+      if(op.target!=='FarmRoster'||op.args.length!==2)throw Error('请核对农场装配参数')
+      s.farmLimits=farmLimits(a,b)
+      break
     case 'setPalette': {
       if(!s.palettes[a]||String(d)!==s.balanceRevision)throw Error('颜色设置已更新，请刷新')
       s.palettes[a]=unpackPalette(b,c)
@@ -626,7 +667,13 @@ export function applyDemo(s, op) {
     case 'mintStock': {
       if (s.paused[2]) throw Error('本轮已暂停铸造')
       if (cap(r) !== '0' && BigInt(r.issued) >= BigInt(cap(r))) throw Error('已达累计上限')
-      const token = r.c === 3 || (r.c === 0 && r.g > 1) ? String(100 + s.history.length) : r.id
+      if(r.g===1&&[1,2].includes(r.c)){
+        if((s.batch?.open&&s.batch.category===r.c)||s.drawPending?.[r.c]||Number(s.free[r.c])<=s.starterLeft[r.c])
+          throw Error('请保留首抽名额并先完成同类批次的结算')
+        s.free[r.c]=String(Number(s.free[r.c])-1)
+        if(s.availableByDesign?.[r.c])s.availableByDesign[r.c][Number(r.id)]--
+      }
+      const token = [1,2].includes(r.c) ? propertyToken(r.id,r.issued) : r.c === 3 || (r.c === 0 && r.g > 1) ? String(100 + s.history.length) : r.id
       if (unique(r.c)) (r.tokens ??= []).push(token)
       r.issued = String(BigInt(r.issued) + 1n)
       r.supply = String(BigInt(r.supply) + 1n)
@@ -658,7 +705,10 @@ export function applyDemo(s, op) {
       if(op.token!=='USDC'||BigInt(decimal(b))>1000000000n)throw Error('请核对 USDC 激活单价')
       s.quotes.USDC = String(b)
       break
+    case 'withdraw721':
+    case 'withdraw1155':
     case 'withdraw': {
+      if(op.outgoing||op.method!=='withdraw'){debitCustody(s,op);break}
       if (!['USDC','Seed'].includes(op.token))throw Error('该资产不支持提款')
       const k=op.token==='Seed'?'treasury':'USDC',v=BigInt(decimal(c))
       const balance=k==='treasury'?BigInt(s.totals.treasury):parseUnits(s.totals.USDC,6)
@@ -691,7 +741,7 @@ export function applyDemo(s, op) {
       applyWorld(s,op)
   }
   s.history.unshift({
-    cash: ['withdraw', 'forward'].includes(op.method),
+    cash: [...withdrawalMethods, 'forward'].includes(op.method),
     event: op.title,
     method: op.method,
     race: op.race,
@@ -828,7 +878,7 @@ export function validateFarmRule(crop, before, next, canCapacity, capacity=10368
 
 // Resolve the clock and water rules at the pinned block. Round water thresholds upward
 // so the displayed minimum always covers a full production cycle.
-const time = (ticks,speed=10) => {
+const time = (ticks,speed=1) => {
   const seconds = Math.round(ticks * 2 / speed)
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 }
@@ -972,6 +1022,7 @@ export async function metadata(s, r, doc) {
     ),
   )
   if (r.c === 0) put('Race', races[r.variant])
+  if ([1,2].includes(r.c)&&r.g===1) put('Supply cap',Number(cap(r)))
   if (r.c === 2) put('Climate', ['', 'Plains', 'Coast', 'Highlands'][r.climate])
   const p = s.plan,
     id = Number(r.id)
@@ -979,9 +1030,14 @@ export async function metadata(s, r, doc) {
     const seed = r.c === 4,
       index = id % 1000,
       item = (seed ? p.crops : p.breeds)[index]
+    if(seed&&s.regrowth){
+      const [limit,bps]=s.regrowth[index]
+      put('Harvest limit',limit)
+      put('Regrowth duration (bps)',bps)
+    }
     // Preserve legacy keys, but identify the units for this round's clock.
     put('Time unit', 'Game tick (900 per day)')
-    put('Game speed', s.speed ?? 10)
+    put('Game speed', s.speed ?? 1)
     put('Rain and thunderstorms', seed ? 'Automatic watering' : 'Automatic trough refill')
     put('Base duration (blocks)', seed ? item.baseBlocks : item.blocks)
     const regional = seed && !fixedWaterDays(item)
@@ -1007,7 +1063,7 @@ export async function metadata(s, r, doc) {
       put('Feed item ID', item.food + 4000)
       put('Feed units', item.amount)
       doc.attributes = doc.attributes.filter(a => !['Feed interval (blocks)','Feeder capacity (meals)'].includes(a.trait_type))
-      put('Care basis', 'Game ticks since entry or last meal, independent of climate and production boosts')
+      put('Care basis', 'Game ticks since adoption or last meal, independent of climate and production boosts')
       put('Automatic feeding', automaticFeeding)
       put('Feeder capacity per pen (meals)', s.world['animalCare-'+index][4])
       put('Feeder unlock per pen (SEED)', s.world.feederPrice[0])
@@ -1035,7 +1091,7 @@ export async function metadata(s, r, doc) {
       put('Sickle wear per plot', s.world['actionWear-7006'][0])
       put('Dead crop yield (units)', 0)
     } else {
-      put('Dead animals', 'Occupy a slot until paid removal')
+      put('Dead animals', deceasedAnimal)
       put('Disposal fee (SEED)', cleanupFee(item.cost,s.world.disposalRule))
     }
   }
@@ -1087,6 +1143,17 @@ export async function metadata(s, r, doc) {
   }
   if ([4,6].includes(r.c) && lifetime!=null) put(lifespanTrait,lifetime)
   if (r.c < 4) doc = withTalents(doc, current(s, r), r.c === 3)
+  if(r.c===0){
+    // A G2+ design can represent many different NFTs. Only project wallet
+    // events onto Genesis rows with one known, stable token per design.
+    const name=r.g===1?s.characterNames?.[r.id]:''
+    if(name)doc.name=name
+    put('Ever Equipped',r.g===1&&s.grantCharacters?.[r.id]?'Yes':'No')
+    put('Character Name',name||doc.name||r.name)
+    put('Renamed',name?'Yes':'No')
+    put('Name Status',name?'Named':'Unnamed')
+    put('Renames Remaining',name?0:1)
+  }
   const map = (d) => Object.fromEntries(d.attributes.map((x) => [x.trait_type, x.value]))
   const a = map(prev),
     b = map(doc),
@@ -1094,4 +1161,69 @@ export async function metadata(s, r, doc) {
       .filter((k) => a[k] !== b[k])
       .map((k) => [k, a[k] ?? '—', b[k] ?? '—'])
   return { diff, doc }
+}
+
+// Keep the supply ledger separate from custody. Transfers move a concrete ID,
+// never a design counter. Only allow known round tokens and physical vaults.
+export const withdrawalMethods=['withdraw','withdraw721','withdraw1155']
+export const holders=s=>['Treasury','BuybackTreasury','OfficialStore',...s.vaultRoles,...(s.wishingPool?['WishingPool']:[])]
+export const holderLabel=(s,h)=>({Treasury:'主金库',BuybackTreasury:'回购储备',OfficialStore:'官方库存',WishingPool:'许愿池'})[h]||vaultLabel(s,h)
+export const custodyUnits=(token,n)=>token==='Seed'?units(n):token==='USDC'?formatUnits(n,6).replace(/\.0$/,''):String(n)
+export function custody(s,h) {
+  if (!holders(s).includes(h)) throw Error('请核对金库地址')
+  const money=s.custodyExtra?.[h]||{}, t=s.totals
+  const seedHeld=h==='Treasury'?t.treasury:h==='BuybackTreasury'?t.reserve:s.vaultBalances[h]??money.Seed??'0'
+  const result=[
+    {token:'Seed',label:'SEED',held:seedHeld,available:h==='BuybackTreasury'?t.availableReserve??seedHeld:seedHeld,method:'withdraw'},
+    {token:'USDC',label:'USDC',held:h==='Treasury'?String(parseUnits(t.USDC,6)):money.USDC??'0',method:'withdraw'},
+  ]
+  function add(row,bag,token,asset,single){
+    for (const [id,n] of Object.entries(bag||{})) if(BigInt(n)>0n) result.push({
+      row,token,bag,id,held:n,label:asset+' · #'+id,method:single?'withdraw721':'withdraw1155',
+    })
+  }
+  add(null,s.livestock?.[h],'Animals','动物',true)
+  for(const r of s.rows)
+    add(r,h==='OfficialStore'?r.inventory:r.vaults?.[h],r.collection,r.zh||r.name,unique(r.c))
+  return result.map(x=>{
+    if(h!=='WishingPool')return {available:x.held,...x}
+    const reserved=BigInt(x.token==='Seed'?s.wishEscrow??0:s.wishAssigned?.[x.token+'/'+x.id]??0)
+    if(reserved>BigInt(x.held))throw Error('许愿池预留超过实际余额，请核对本轮合约')
+    return {...x,available:String(BigInt(x.held)-reserved)}
+  })
+}
+export function withdrawalArgs(s,addresses,h,entry,to,quantity) {
+  const target=addr(addresses[h]),recipient=addr(to),token=addr(addresses[entry.token])
+  if (target===recipient) throw Error('请换用不同于转出金库的收款地址')
+  const qty=String(quantity)
+  if (!(entry.token==='USDC'?/^\d{1,72}(?:\.\d{1,6})?$/:/^\d{1,78}$/).test(qty))
+    throw Error(entry.token==='USDC'?'USDC 最多保留 6 位小数':'请填写整数数量')
+  const n=entry.token==='Seed'?gameSeed(s,qty,256):entry.token==='USDC'?String(parseUnits(qty,6)):decimal(qty)
+  if(BigInt(n)<=0n||BigInt(n)>BigInt(entry.available)) throw Error('转出数量须为正且不超过可用余额')
+  const args=[token,recipient]
+  if(entry.id!=null)args.push(entry.id)
+  if(entry.method!=='withdraw721')args.push(n)
+  else if(n!=='1')throw Error('每个 ERC-721 只能转出一次')
+  return {args,amount:n}
+}
+function debitCustody(s,op) {
+  const h=op.target, [,,idOrAmount,qty]=op.args, currency=op.method==='withdraw'
+  const item=custody(s,h).find(x=>x.token===op.token&&x.method===op.method&&(currency||x.id===String(idOrAmount)))
+  const n=BigInt(decimal(currency?idOrAmount:op.method==='withdraw721'?1:qty))
+  if(!item||!n||n>BigInt(item.available))throw Error('库存不足或资产已变化')
+  const left=String(BigInt(item.held)-n)
+  if(!currency){
+    item.bag[item.id]=left
+    if(h==='OfficialStore' && item.row && BigInt(item.row.listed[item.id]||0)>BigInt(left))
+      item.row.listed[item.id]=left
+  }else if(item.token==='Seed'){
+    if(n%10n**18n)throw Error('请填写整数 SEED')
+    if(h==='Treasury')s.totals.treasury=left
+    else if(h==='BuybackTreasury'){
+      s.totals.reserve=left
+      s.totals.availableReserve=String(BigInt(item.available)-n)
+    } else if(s.vaultRoles.includes(h))s.vaultBalances[h]=left
+    else s.custodyExtra[h].Seed=left
+  }else if(h==='Treasury')s.totals.USDC=formatUnits(left,6)
+  else s.custodyExtra[h].USDC=left
 }

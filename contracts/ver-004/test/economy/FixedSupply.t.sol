@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {PaidDraw} from "../../src/PaidDraw.sol";
 import {NpcFixture} from "./NpcBoard.t.sol";
 import {NpcBoard} from "../../src/NpcBoard.sol";
 import {BuybackTreasury} from "../../src/OfficialStore.sol";
@@ -8,7 +9,7 @@ import {Treasury} from "../../src/Admission.sol";
 import {FarmBalance} from "../../src/FarmBalance.sol";
 
 contract FixedSupplyTest is NpcFixture {
-    function testLiveClaimSurvivesEmptyPoolAndFailedAdmission() public {
+    function testLiveClaimSurvivesEmptyPoolAndDeferredGrant() public {
         (, NpcBoard board) = _start();
         NpcBoard.Task memory t = _find(board, 4000);
         _stock(4000, t.units);
@@ -34,14 +35,23 @@ contract FixedSupplyTest is NpcFixture {
         board.accept(t.npcId, t.day);
         vm.stopPrank();
 
+        PaidDraw rewards = game.paidDraw();
         address newcomer = address(0xC002);
         usdc.faucet(newcomer, 1e6);
         vm.startPrank(newcomer);
         usdc.approve(address(game), 1e6);
-        vm.expectRevert();
         game.activateAtGrant(usdc, 1e6, 1, 1000 ether);
         vm.stopPrank();
-        assert(!game.active(newcomer) && usdc.balanceOf(newcomer) == 1e6 && game.admitted() == 2);
+        assert(game.active(newcomer) && usdc.balanceOf(newcomer) == 0 && game.admitted() == 3);
+        assert(seed.balanceOf(newcomer) == 0 && game.paidDraw().pendingGrant(newcomer) == 0);
+        uint256 id = _firstEquip(newcomer);
+        assert(game.paidDraw().characterGranted(id));
+        assert(game.paidDraw().pendingGrant(newcomer) == 1000 ether && seed.balanceOf(newcomer) == 0);
+        vm.startPrank(newcomer);
+        vm.expectRevert(PaidDraw.Unavailable.selector);
+        rewards.claimGrant();
+        vm.stopPrank();
+        assert(board.reservedRewards() == t.reward && seed.balanceOf(reserve) == t.reward);
 
         board.setBudgets(0, 0);
         uint256 before = seed.balanceOf(ALICE);
@@ -55,13 +65,16 @@ contract FixedSupplyTest is NpcFixture {
         assert(seed.transfer(reserve, 1000 ether));
         vm.stopPrank();
         vm.startPrank(newcomer);
-        game.activateAtGrant(usdc, 1e6, 1, 1000 ether);
+        rewards.claimGrant();
+        vm.expectRevert(PaidDraw.NotReady.selector);
+        rewards.claimGrant();
         vm.stopPrank();
+        assert(rewards.pendingGrant(newcomer) == 0);
         assert(seed.balanceOf(newcomer) == 1000 ether && seed.availableReserve() == 0);
         assert(seed.totalSupply() == 160_000 ether);
     }
 
-    function testExpiryFreesReserveAndNoOwnerWithdrawal() public {
+    function testExpiryFreesReserveAndOnlyOwnerMayWithdraw() public {
         (, NpcBoard board) = _start();
         NpcBoard.Task memory t = board.dailyTask(1);
         uint256 free = seed.availableReserve();
@@ -76,11 +89,15 @@ contract FixedSupplyTest is NpcFixture {
         BuybackTreasury pool = shop.pool();
         vm.expectRevert();
         pool.pay(ALICE, 1 ether);
+        vm.startPrank(ALICE);
         vm.expectRevert();
         treasury.withdraw(seed, ALICE, 2 ether);
+        vm.stopPrank();
         assert(seed.balanceOf(address(treasury)) == 2 ether);
-        treasury.withdraw(seed, reserve, 2 ether);
-        assert(seed.availableReserve() == free + 2 ether);
+        uint256 before = seed.balanceOf(ALICE);
+        treasury.withdraw(seed, ALICE, 1 ether);
+        treasury.withdraw(seed, reserve, 1 ether);
+        assert(seed.availableReserve() == free + 1 ether && seed.balanceOf(ALICE) == before + 1 ether);
     }
 
     function testRewardLimitsAndWholeUnitRounding() public {

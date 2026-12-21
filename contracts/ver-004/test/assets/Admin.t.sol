@@ -46,6 +46,7 @@ contract AdminTest is EconomyFixture {
 
     function testVersionedRetailAndListing() public {
         address asset = address(home.houses());
+        _firstEquip(ALICE);
         ctrl.mintStock(HOUSE, 1, 0);
         shop.setPriceChecked(HOUSE, 1, 0, 5 ether, 2 ether, true, 5, 10 ether, 0);
         shop.setBudgetChecked(HOUSE, 20 ether, 0);

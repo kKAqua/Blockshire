@@ -1,6 +1,128 @@
 # <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> BlockShire · Gameplay and Economy White Paper
 
-**[Ver. 004 RC4](ver-004/MECHANICS.en.md) · Pending deployment.** Players may spend 120 SEED to unlock an automatic feeder for all three spots in a pen. The pen holds 48 meals in total. Earlier deadlines take priority, with rotating priority when tied animals compete for the last meals. The feeder uses a stored meal at the hunger threshold until you collect, then only at the critical threshold while idle. Start each cycle and collect by hand. Official produce buybacks still restock the shop. [Try feeding in Editor](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004).
+<a id="v004"></a>
+## Ver. 004 RC4 · Multiple farms and asset transfers
+
+**Pending a fresh deployment.** The numbers below correspond to the original white paper chapters. [Full rules and defaults](ver-004/MECHANICS.en.md) · [简体中文](MECHANICS.zh-CN.md#v004) · [Editor practice](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004)
+
+[Genesis](#v004-draw) · [Equipment](#v004-equipment) · [Crops](#v004-crops) · [Livestock and pets](#v004-animals) · [Treasury and trading](#v004-trade)
+
+<a id="v004-draw"></a>
+### 04–05　Activation, initial sets and later releases
+
+Activation initially costs 1 test USDC on Base Sepolia. It locks the starter amount, initially 1,000 SEED, without paying it yet. The first equip of each character NFT earns a grant, in any generation. One wallet can earn multiple grants from different character IDs. Re-equipping or transferring a used token preserves its history. A short reserve allows equipment and a [later claim](ver-004/MECHANICS.en.md#grant) by the original wallet.
+
+```mermaid
+flowchart TD
+  A["Activate and lock grant terms"] --> B["Request a founder"]
+  A -->|Open batches available| F
+  B --> C["Applicant draws one house and one farm"]
+  B --> D{"All 13 founders allocated?"}
+  D -->|Yes| E["Open batch and notify equipped houses"]
+  E --> F["Genesis draw at pool, payment to Treasury"]
+  C --> G["Shared Genesis design caps"]
+  F --> G
+  G --> H["Allocate by stock and weights, then mint"]
+```
+
+Genesis has 13 characters, 39 houses (24 / 12 / 3) and 39 farms (13 / 13 / 13). Thirteen complete sets with no other mints leave 26 houses and 26 farms. The administrator can release unreserved inventory in batches. Each batch covers one collection and charges either SEED or test USDC. Any active wallet can choose **Genesis draw** at the Wishing Pool, even without owning or equipping a character. Ordinary wishes award existing assets on a separate quota. [Supply, notices, payments and claims](ver-004/MECHANICS.en.md#draw)
+
+<a id="v004-equipment"></a>
+### 06 and 09　Ownership and management
+
+```mermaid
+flowchart TD
+  W["Wallet"] --> A["Equip one character"]
+  A -->|First equip of this ID| R["Wallet earns starter grant"]
+  W --> F["Equip farms, initially up to three"]
+  W --> H["Separate houses"]
+  H -->|One per farm| F
+  F --> P["Land, pens, repairs and crops"]
+  W --> T["Pets and numbered livestock"]
+  T -->|Assign or stable| F
+  F -->|House attached| G["Manage this farm"]
+  A -->|Access| G
+```
+
+**Character names.** An equipped character with `Name Status = Unnamed` can be named once for free using 1–10 ASCII letters or digits. The status becomes `Named` and `Renamed` changes from `No` to `Yes` even if the name matches the artwork label. Later changes at the plaza noticeboard cost 100 SEED each by default and must differ from the current name. The latest name or unused free choice follows the NFT on sale. [Character rights and claims](ver-004/MECHANICS.en.md#grant)
+
+A character grants management access. An activated wallet can equip a farm first, then attach a house. Each farm needs its own house. Choose another house to change its fixed layout. The wallet shares the same slots across all characters, with one farm per terrain by default. The ranch shares its farm’s map destination. Switching destinations changes only the current focus.
+
+```mermaid
+flowchart TD
+  A["Remove, replace or transfer"] --> B["Settle prior effects"]
+  B --> C{"Which asset?"}
+  C -->|Character| D["Manual play pauses without a character"]
+  C -->|House| E["Pause manual actions only on that farm"]
+  C -->|Farm| F["Free house and pets, return livestock and feed"]
+  D --> G["Keep clocks and remaining effects"]
+  E --> G
+  F --> H["Regional base growth on the detached farm"]
+```
+
+A replacement removes the old asset before applying the new one. When replacing a plains farm with a coastal farm, the original crops remain on the plains. Changing a character or house keeps all livestock in place. [Equipment and settlement table](ver-004/MECHANICS.en.md#equipment)
+
+<a id="v004-crops"></a>
+### 10 and 13–14　Growth, harvest count and lifespan
+
+At 1× one tick lasts two seconds and a day lasts 900 ticks or 30 minutes. Each farm calculates growth independently. The character contributes separately on each farm. Houses and pets affect only their assigned farm. Changes apply from the moment of settlement. Detached farms still experience maturity, drought, weather and expiry.
+
+```mermaid
+flowchart TD
+  S["Consume one seed"] --> P["Crop on a farm plot"]
+  P --> M["Ripe crop"]
+  P -->|Death| X["Dead crop occupies plot"]
+  M -->|Expiry| X
+  M -->|Sickle harvest| C["Produce enters bag"]
+  C --> R{"Another harvest left?"}
+  R -->|Yes, keep deadline| P
+  R -->|No| E["Empty plot"]
+  X -->|Clear with sickle| E
+```
+
+Default expiry is 864,000 ticks (20 days) after sowing. Strawberries, blueberries and cranberries can yield twice, with regrowth at 125% of the regional duration. Other crops initially yield once. On sale, planted crops travel with the farm and the seller keeps produce already collected. [Regrowth and cleanup](ver-004/MECHANICS.en.md#cycles)
+
+<a id="v004-animals"></a>
+### 15 and 19　Adoption, withdrawal and pet assignments
+
+```mermaid
+flowchart TD
+  V["Stackable voucher"] -->|Escrow and adopt| A["Stabled ERC-721"]
+  A -->|Withdraw or detach farm| B["Owner’s bag"]
+  B -->|Restable live animal| A
+  A -->|Sale| C["Buyer’s bag, same ID"]
+  B -->|Sale| C
+  A -->|Death| D["Dead NFT keeps its ID"]
+  B -->|Death| D
+  D -->|Explicit sale as dead| C
+  D -->|Paid disposal| X["Burn animal and voucher"]
+```
+
+Adoption starts the clock. Default lifespan is 140 days at 1×. Storage, transfers and moves between pens preserve hunger and lifespan. Withdrawal settles eligible completed products and ends incomplete cycles. Emptying a pen returns leftover feed. Death is permanent. No disposal charge applies to a sale. The Tavern Maid buys only living, idle, unlisted animals and burns both animal and voucher. [Animal care and trading](ver-004/MECHANICS.en.md#care)
+
+Repeated taming is allowed. Each wallet initially equips up to three pets in total. Assign each to one farm. Removing the farm leaves the pets in the original wallet and releases the assignments. [Pet settings](ver-004/MECHANICS.en.md#balance)
+
+<a id="v004-trade"></a>
+### 20–22　Balances, stock and settlement
+
+```mermaid
+flowchart TD
+  A["Activation, paid draws and name changes"] --> T["Treasury"]
+  S["Official sales, market fees and settled wishes"] --> R["Buyback pool"]
+  R --> J["Grants, buybacks and quest rewards"]
+  N["Official inventory"] --> P["Shop sales and wish prizes"]
+  N -->|Free stock| W["Admin withdrawals"]
+  T -->|Available funds| W
+  R -->|After commitments| W
+```
+
+Supply is fixed at 160,000 SEED for the round. At the default rate the 13 founders can earn 13,000 SEED in total. Later character generations add potential grant costs. Houses and farms earn no grant. The combined view includes commitments and reserved prizes. Withdrawals reduce funds for future activity and exclude player escrow. The starting market fee is 2% per fill, rounded up to whole SEED. Houses and farms sell by unique ID. Separate assets stay with the seller. Permanent upgrades and crop state travel with the farm. [Treasury and settlement examples](ver-004/MECHANICS.en.md#vault)
+
+---
+
+## Earlier releases and original chapters
+
+The following record preserves earlier rules and playtests. Use the [current release rules](ver-004/MECHANICS.en.md) for Ver. 004.
 
 > **Ver. 003 RC5** is live on Base Sepolia at an initial 10× speed. A total of 12 transactions completed 18 deployment steps. The [public record](../deployments/84532/ver-003-rc5/manifest.json) lists 37 addresses.
 >

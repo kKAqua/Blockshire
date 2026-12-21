@@ -157,3 +157,53 @@
   .atlas-pin[aria-current]::before{animation:none}
 }
 .atlas[data-state=offline] .atlas-sign{translate:none;max-width:none}
+/* A future farm can use the matching scene thumbnail until it has a painted plot. */
+.atlas-seal{
+  position:absolute;left:50%;top:50%;translate:-50% -50%;pointer-events:none;
+  width:clamp(25px,7.2cqw,92px);aspect-ratio:1.3;image-rendering:pixelated;
+  background:#254d40 center/cover;border-radius:28%;
+  border:2px solid #ffe095;box-shadow:0 0 0 2px #322529,0 4px 4px #102223aa
+}
+.atlas-pin[data-show=yes] .atlas-seal{filter:brightness(1.2)}
+.atlas-pin[aria-disabled] .atlas-seal{filter:brightness(.72)}
+.atlas[data-state=offline] .atlas-seal{display:none}
+.atlas-copy{flex:none;font:700 16px var(--pixel);padding:6px 3px}
+.atlas-pin[data-extra] .atlas-sign{width:max-content;max-width:32cqw;white-space:normal;overflow-wrap:anywhere}
+.atlas-pin[data-side=left] .atlas-sign{translate:40% 0}
+.atlas-pin[data-side=left] .atlas-sign::after{left:10%}
+.atlas-pin[data-side=right] .atlas-sign{translate:-40% 0}
+.atlas-pin[data-side=right] .atlas-sign::after{left:90%}
+.atlas:not([data-state=offline]) [data-north] .atlas-sign{bottom:auto;top:calc(50% + 5cqw + 10px)}
+.atlas:not([data-state=offline]) [data-north] .atlas-sign::after{top:-4px;transform:translateX(-50%) rotate(225deg)}
+.atlas-here{white-space:normal;overflow-wrap:anywhere}
+.farm-bag{display:grid;gap:8px;container-type:inline-size}
+.farm-entry{
+  display:flex;align-items:center;gap:7px 14px;flex-wrap:wrap;
+  background:#10322d;border:1px solid #47715a;border-radius:9px;padding:9px 12px
+}
+.farm-entry[data-target=yes]{border-color:#efc06b}
+.farm-name,.farm-slot{display:flex;align-items:center;gap:9px}
+.farm-name{flex:1 1 205px}
+#body .farm-name img{width:52px;height:42px;border-radius:5px;object-fit:cover}
+.farm-name strong{font:700 17px/1.1 var(--pixel)}
+.farm-name small{display:block}
+.farm-slot{flex-wrap:wrap}
+.farm-slot span{margin-right:auto;font:600 14px var(--pixel)}
+#panel .farm-entry button{font-size:14px;padding:7px 11px}
+#panel .farm-entry button.text{color:#ffce94;padding-inline:4px}
+.farm-entry .warn{width:100%}
+@container(max-width:540px){
+  .farm-slot{width:100%;border-top:1px solid #345b4b;padding-top:5px;gap:6px}
+  #panel .farm-entry button{font-size:13px;padding-inline:8px}
+}
+.farm-slot small{display:block;font:500 13px/1.3 system-ui,sans-serif}
+.farm-picker,.farm-change{font-size:14px}
+.farm-picker{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.farm-picker select{font-size:14px;padding:8px;flex:1;min-width:110px}
+.farm-change{width:100%;text-align:right}
+.farm-change summary{cursor:pointer;color:var(--gold)}
+.farm-change .farm-picker{margin-top:7px;justify-content:flex-end}
+@container(max-width:540px){
+  .farm-picker{width:100%;justify-content:space-between}
+  .farm-change{text-align:left}
+}

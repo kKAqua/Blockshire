@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {FarmSupport} from "./FarmSupport.sol";
 import {Inventory, Seed, SeedFactory} from "./GenesisAssets.sol";
 import {Bestiary} from "./Bestiary.sol";
 import {GenesisPlan} from "./GenesisPlan.sol";
 import {FarmRules} from "./FarmRules.sol";
-import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {AttributeRegistry} from "./AttributeRegistry.sol";
 import {Traits, IGameEngine} from "./Traits.sol";
@@ -156,12 +156,12 @@ contract GameEngine is IGameEngine {
             string[4] memory climates = ["None", "Plains", "Coast", "Highlands"];
             attrs = string.concat(attrs, ",", _attribute("Climate", climates[t.climate]));
         }
-        attrs = string.concat(attrs, ITalentLogicFactory(EngineFactory(factory).roundFactory()).balanceFactory().effectAttributes(t), resources);
-        string memory image = bytes(art).length == 0 ? "" : string.concat(',"image":"', art, '"');
-        bytes memory json = abi.encodePacked(
-            '{"name":"BlockShire ', category, " #", id.toString(), '"', image, ',"attributes":[', attrs, "]}"
-        );
-        return string.concat("data:application/json;base64,", Base64.encode(json));
+        FarmSupport support = _support();
+        if (t.category == Traits.Category.Farm || t.category == Traits.Category.House || t.category == Traits.Category.Seed) {
+            attrs = string.concat(attrs, support.estates().extraAttributes(_home(), id, t.category));
+        }
+        attrs = string.concat(attrs, support.effectAttributes(t), resources);
+        return support.estates().inlineJSON(_home(), id, category, art, attrs, t.category == Traits.Category.Character);
     }
 
     /// @dev Static design metadata describes capacity, never a holder's live wear.
@@ -170,34 +170,11 @@ contract GameEngine is IGameEngine {
         view
         returns (string memory name, string memory resources)
     {
-        string[16] memory names = [
-            "Character",
-            "House",
-            "Farm",
-            "Pet",
-            "Seed",
-            "Crop",
-            "Livestock",
-            "Product",
-            "Fertilizer",
-            "Item",
-            "Feed",
-            "Watering can",
-            "Bucket",
-            "Hoe",
-            "Hammer",
-            "Sickle"
-        ];
-        name = names[uint8(category)];
-        if (cap != 0) {
-            resources = string.concat(_number("Water capacity", cap), _number("Water per block", rate));
-        } else if (cost != 0) {
-            resources = string.concat(_number("Well cost (bps)", cost), _number("Uses per fill", uses));
-        }
-        if (category >= Traits.Category.WateringCan) {
-            uint256 id = 7002 + uint256(uint8(category)) - uint8(Traits.Category.WateringCan);
-            resources = string.concat(resources, _number("Durability", _home().talentLogic().durability(id)));
-        }
+        return _support().estates().displayAttributes(_home(), category, cap, rate, cost, uses);
+    }
+
+    function _support() private view returns (FarmSupport) {
+        return ITalentLogicFactory(EngineFactory(factory).roundFactory()).balanceFactory().support();
     }
 
     function _home() private view returns (Homestead) {

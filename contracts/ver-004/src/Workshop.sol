@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
+import {FarmScope} from "./FarmScope.sol";
 
 import {GenesisPlan} from "./GenesisPlan.sol";
 
@@ -22,14 +23,15 @@ interface IWaterRanch {
 
 /// @notice Per-player production resources. A single immutable ranch owns animal hooks.
 /// Water is a gameplay balance, never a transferable asset or a mintable token.
-contract Workshop is ReentrancyGuard {
+contract Workshop is ReentrancyGuard, FarmScope {
+    function _focus(uint256 key) internal override { home.focusFarm(msg.sender, key); }
     using SafeERC20 for IERC20;
 
     // Assigned only in the constructor to keep factory initcode compact.
     Homestead public home;
     TalentLogic private talents;
     FarmBalance private balance;
-    address public immutable ranch;
+    address public ranch; // constructor only
     uint256 public constant WELL_CAPACITY = FarmRules.REFILL_BLOCKS;
     uint256 public constant TROUGH_CAPACITY = FarmRules.TROUGH_CAPACITY;
     uint256 public constant CAN = 7002;
@@ -59,6 +61,7 @@ contract Workshop is ReentrancyGuard {
         uint16 evaporation;
         uint32 hungryAfter;
         uint32 dieAfter;
+        bool dormant;
     }
 
     struct PenRules {
@@ -70,8 +73,32 @@ contract Workshop is ReentrancyGuard {
         uint8 units;
     }
 
+    // Farm NFT serials own permanent improvements. Well, tool charges and
+    // one-time tool claims belong to the wallet and never travel with a sale.
+    struct Land {
+        uint8 cleared;
+        uint8 pens;
+        mapping(uint8 => Trough) troughs;
+        mapping(uint8 => PenRules) rules;
+    }
+    mapping(uint256 => Land) private sites;
+
+    function _land(address player) private view returns (Land storage) {
+        return sites[home.farmKey(player)];
+    }
+
     /// @notice Locked on the first arrival and released after the last withdrawal or disposal.
-    mapping(address => mapping(uint8 => PenRules)) public penRules;
+    function penRules(address player, uint8 pen) external view returns (
+        uint32 period, uint16 thirst, uint8 food, uint8 amount, uint8 factor, uint8 units
+    ) {
+        PenRules storage r = _land(player).rules[pen];
+        return (r.period, r.thirst, r.food, r.amount, r.factor, r.units);
+    }
+
+    function unlockedPens(address player) external view returns (uint8) {
+        return _land(player).pens;
+    }
+
     error InvalidAnimal();
     error WrongHabitat();
 
@@ -82,10 +109,7 @@ contract Workshop is ReentrancyGuard {
     }
     mapping(address => Well) private wells;
     mapping(address => mapping(uint256 => Charge)) private charges;
-    mapping(address => mapping(uint8 => Trough)) private troughs;
     mapping(address => mapping(uint256 => bool)) public claimed;
-    mapping(address => uint8) private cleared;
-    mapping(address => uint8) public unlockedPens;
     error InvalidExpansion();
     error Forbidden();
     error InvalidRecipe();
@@ -199,9 +223,15 @@ contract Workshop is ReentrancyGuard {
         emit ToolPurchased(msg.sender, id, p.sale, version);
     }
 
-    /// @notice Land and pens stay with the wallet, including after unequipping or trading its farm.
+    /// @notice Inspect the farm by ERC-721 token ID, including while unequipped.
+    function expansionOf(uint256 key) external view returns (uint8 plots, uint8 pens) {
+        Land storage land = sites[key];
+        return (land.cleared + 1, land.pens);
+    }
+
+    /// @notice Each farm starts with one plot, even after changing owners.
     function unlockedPlots(address player) public view returns (uint8) {
-        return 1 + cleared[player];
+        return 1 + _land(player).cleared;
     }
 
     /// @notice Read both costs together. Indices are zero-based, including the free initial plot.
@@ -227,17 +257,18 @@ contract Workshop is ReentrancyGuard {
     }
 
     function _unlock(bool pen, uint8 index, uint256 expectedCost, uint256 expectedWear) private playing nonReentrant {
-        if (index != (pen ? unlockedPens[msg.sender] : unlockedPlots(msg.sender))) revert InvalidExpansion();
+        Land storage land = _land(msg.sender);
+        if (index != (pen ? land.pens : 1 + land.cleared)) revert InvalidExpansion();
         IRoundAccess(address(home.admission())).checkOpen(4);
         (uint256 cost, uint256 wearCost) = expansionCost(pen, index);
         if (cost != expectedCost || (expectedWear != 0 && wearCost != expectedWear)) revert InvalidExpansion();
         _wear(msg.sender, pen ? HAMMER : HOE, wearCost);
         home.currency().safeTransferFrom(msg.sender, home.shop(), cost);
         if (pen) {
-            unlockedPens[msg.sender] = index + 1;
+            land.pens = index + 1;
             // No rain credit from before construction.
             _save(msg.sender, index, 0, 0, _tick());
-        } else cleared[msg.sender] = index;
+        } else land.cleared = index;
         emit Expanded(msg.sender, pen, index, cost, wearCost);
     }
 
@@ -329,9 +360,7 @@ contract Workshop is ReentrancyGuard {
 
     function spendWater(address player, uint8 amount) external {
         if (msg.sender != address(home)) revert Forbidden();
-        (,,, uint256 farm,,) = home.equipped(player);
-        (,, AssetRegistry.Climate climate) = home.propertyInfo(AssetRegistry.Kind.Farm, farm);
-        if (_raining(climate, (_tick() - home.epochBlock()) / DAY)) revert AlreadyWatered();
+        if (_raining(_climate(home.farmKey(player)), (_tick() - home.epochBlock()) / DAY)) revert AlreadyWatered();
         _spend(player, CAN, amount);
     }
 
@@ -342,12 +371,14 @@ contract Workshop is ReentrancyGuard {
 
     error NoActiveFarm();
 
+    function _climate(uint256 key) private view returns (AssetRegistry.Climate region) {
+        if (key == type(uint256).max) revert NoActiveFarm();
+        (,, region) = home.propertyInfo(AssetRegistry.Kind.Farm, uint32(key));
+    }
+
     function farmOf(address player) public view returns (uint256 id, uint8 region) {
-        bool equipped;
-        (,,, id,, equipped) = home.equipped(player);
-        if (!equipped) revert NoActiveFarm();
-        (,, AssetRegistry.Climate climate) = home.propertyInfo(AssetRegistry.Kind.Farm, id);
-        region = uint8(climate);
+        uint256 key = home.farmKey(player);
+        return (uint32(key), uint8(_climate(key)));
     }
 
     function _rules(uint8 breed, uint8 region) private view returns (PenRules memory) {
@@ -367,6 +398,7 @@ contract Workshop is ReentrancyGuard {
 
     function livestockResult(
         address player,
+        uint256 key,
         uint8 pen,
         uint8 position,
         uint8 breed,
@@ -374,11 +406,10 @@ contract Workshop is ReentrancyGuard {
         uint256 ready,
         bool hungry
     ) external view returns (WorldClock.Weather, uint256, bool) {
-        (, uint8 region) = farmOf(player);
-        PenRules storage rules = penRules[player][pen];
+        PenRules storage rules = sites[key].rules[pen];
         return home.productionResult(
-            AssetRegistry.Climate(region), rules.factor, ready,
-            keccak256(abi.encode(player, pen, position, breed, lastFed)), rules.units, hungry
+            _climate(key), rules.factor, ready,
+            keccak256(abi.encode(player, key, pen, position, breed, lastFed)), rules.units, hungry
         );
     }
 
@@ -386,7 +417,7 @@ contract Workshop is ReentrancyGuard {
     function penCare(address player, uint8 pen) public view returns (
         uint32 hungryAfter, uint32 dieAfter, uint32 capacity, uint16 evaporation
     ) {
-        Trough storage t = troughs[player][pen];
+        Trough storage t = _land(player).troughs[pen];
         if (t.dieAfter != 0) return (t.hungryAfter, t.dieAfter, t.capacity, t.evaporation);
         (capacity, evaporation) = balance.troughRule();
     }
@@ -398,20 +429,19 @@ contract Workshop is ReentrancyGuard {
     }
 
     function _trough(address player, uint8 pen, uint256 tick) private view returns (uint256 level, uint256 rate) {
+        uint256 key = home.farmKey(player);
+        Land storage land = sites[key];
         if (pen >= 3) revert InvalidPen();
-        if (pen >= unlockedPens[player]) return (0, 0);
-        Trough storage t = troughs[player][pen];
+        if (pen >= land.pens) return (0, 0);
+        Trough storage t = land.troughs[pen];
         uint256 checkpoint = t.checkpoint;
         level = t.level;
-        (,,, uint256 farm,, bool equipped) = home.equipped(player);
-        AssetRegistry.Climate climate;
-        if (equipped) (,, climate) = home.propertyInfo(AssetRegistry.Kind.Farm, farm);
         Drinking memory d = _drinking(player, pen, tick);
         rate = d.liveRate;
-        if (equipped) {
+        if (!t.dormant) {
             // Even the slowest drain (one animal or evaporation) bounds the weather history.
             uint256 floor = d.thirst == 0 || d.thirst > t.evaporation ? t.evaporation : d.thirst;
-            uint256 dry = _dryTicks(climate, checkpoint, tick, floor, t.capacity);
+            uint256 dry = _dryTicks(_climate(key), checkpoint, tick, floor, t.capacity);
             if (dry != type(uint256).max) {
                 checkpoint = tick - dry;
                 level = dry == 0 ? type(uint256).max : t.capacity;
@@ -435,7 +465,7 @@ contract Workshop is ReentrancyGuard {
     function _drinking(address player, uint8 pen, uint256 tick)
         private view returns (Drinking memory d)
     {
-        d.thirst = penRules[player][pen].thirst;
+        d.thirst = _land(player).rules[pen].thirst;
         if (d.thirst == 0) return d;
         for (uint8 i; i < 3; ++i) {
             uint256 until = IWaterRanch(ranch).drinkUntil(player, pen, i, tick);
@@ -466,30 +496,33 @@ contract Workshop is ReentrancyGuard {
         }
     }
 
-    /// @dev Called before any change of farm, including automatic unequip after transfer.
-    /// Settle the previous climate so that the new one can never fill earlier dry days.
+    /// @dev Empty pens continue evaporating while detached. Rain credit resumes
+    /// on the first fill or new occupant. Visiting another farm never detaches this one.
     function checkpointFarm(address player) external {
-        if (msg.sender != address(home)) revert Forbidden();
-        uint8 pens = unlockedPens[player];
+        if (msg.sender != address(home.farmRoster())) revert Forbidden();
+        Land storage land = _land(player);
+        uint8 pens = land.pens;
         if (pens == 0) return;
         uint256 tick = _tick();
         for (uint8 pen; pen < pens; ++pen) {
             (uint256 level, uint256 rate) = _trough(player, pen, tick);
             _save(player, pen, level, rate, tick);
+            land.troughs[pen].dormant = true;
         }
     }
 
     function _save(address player, uint8 pen, uint256 level, uint256 rate, uint256 tick) private {
-        Trough storage t = troughs[player][pen];
+        Trough storage t = _land(player).troughs[pen];
         if (t.dieAfter == 0) (t.capacity, t.evaporation) = balance.troughRule();
         if (level > t.capacity) level = t.capacity;
         t.level = level;
         t.checkpoint = tick;
+        t.dormant = false;
         emit TroughChanged(player, pen, level, rate);
     }
 
     function fillTrough(uint8 pen) external playing nonReentrant {
-        if (pen >= unlockedPens[msg.sender]) revert InvalidPen();
+        if (pen >= _land(msg.sender).pens) revert InvalidPen();
         uint256 tick = _tick();
         (uint256 level, uint256 rate) = _trough(msg.sender, pen, tick);
         (,,uint32 cap,) = penCare(msg.sender, pen);
@@ -505,22 +538,23 @@ contract Workshop is ReentrancyGuard {
         onlyRanch
         returns (uint32 hungryAfter, uint32 dieAfter)
     {
-        bool unlocked = pen < unlockedPens[player];
+        Land storage land = _land(player);
+        bool unlocked = pen < land.pens;
         if (!unlocked && home.attributes().controller() != address(0)) revert InvalidPen();
         uint256 tick = _tick();
         (uint256 level, uint256 rate) = _trough(player, pen, tick);
-        Trough storage t = troughs[player][pen];
-        PenRules storage rules = penRules[player][pen];
+        Trough storage t = land.troughs[pen];
+        PenRules storage rules = land.rules[pen];
         if (delta > 0 && count == 1) {
             (, uint8 region) = farmOf(player);
-            penRules[player][pen] = _rules(breed, region);
+            land.rules[pen] = _rules(breed, region);
             (t.hungryAfter, t.dieAfter) = balance.lockFeeding(player, pen, breed);
             (t.capacity, t.evaporation) = balance.troughRule();
         }
         if (delta > 0) rate += rules.thirst;
         if (unlocked && delta < 0) rate -= rules.thirst;
         if (count == 0) {
-            delete penRules[player][pen];
+            delete land.rules[pen];
             t.hungryAfter = 0;
             t.dieAfter = 0;
         }
@@ -535,7 +569,7 @@ contract Workshop is ReentrancyGuard {
         onlyRanch
         returns (uint256 duration, uint256 food, uint256 amount)
     {
-        PenRules storage rules = penRules[player][pen];
+        PenRules storage rules = _land(player).rules[pen];
         duration = rules.period;
         food = rules.food;
         amount = rules.amount;

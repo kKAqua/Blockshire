@@ -38,6 +38,12 @@ contract WishingPoolTest is EconomyFixture {
         actors = address(home.characters());
     }
 
+    // Keep the founder pool untouched for tests awarding founder #0.
+    function _afterOpen() internal override {
+        _earn(ALICE, 1000 ether);
+        _earn(BOB, 1000 ether);
+    }
+
     function _fund(address player, uint8 amount) private {
         vm.startPrank(player);
         seed.approve(address(well), uint256(amount) * 1 ether);
@@ -79,7 +85,7 @@ contract WishingPoolTest is EconomyFixture {
         vm.stopPrank();
         uint256 id = _submit(ALICE, 1);
         source.deliver(game, FLAG | id, 0);
-        assert(home.houses().balanceOf(ALICE, 0) == 1);
+        assert(home.houses().balanceOf(ALICE) == 1);
         assert(seed.balanceOf(reserve) == 158001 ether);
     }
 
@@ -131,7 +137,7 @@ contract WishingPoolTest is EconomyFixture {
         // The original character weight is below 0.1e18, the edited one above it.
         source.deliver(game, FLAG | first, 1e17);
         assert(well.resolved() == 2 && home.characters().ownerOf(0) == BOB);
-        assert(home.houses().balanceOf(ALICE, 0) == 1);
+        assert(home.houses().balanceOf(ALICE) == 1);
         assert(seed.balanceOf(reserve) == 158015 ether);
         vm.expectRevert(WishingPool.NotReady.selector);
         source.deliver(game, FLAG | first, 0);
@@ -145,17 +151,21 @@ contract WishingPoolTest is EconomyFixture {
         _age();
         ctrl.mintStock(HOUSE, 1, 0);
         ctrl.mintStock(HOUSE, 1, 0);
+        vm.expectRevert(OfficialStore.Unavailable.selector);
         shop.list(houses, 0, 2);
+        shop.list(houses, 0, 1);
+        shop.list(houses, 1 << 32, 1);
         vm.expectRevert(OfficialStore.Unauthorized.selector);
         shop.releaseWish(houses, 0);
         (uint256 count, uint256 value, uint256 next) = well.inventoryPage(0, 14);
-        assert(count == 2 && value == 2000 ether && next == 14);
+        assert(count == 1 && value == 1000 ether && next == 14);
         (count, value, next) = well.inventoryPage(next, 200);
-        assert(count == 0 && value == 0 && next == 0);
+        assert(count == 1 && value == 1000 ether && next == 0);
         uint256 id = _submit(ALICE, 10);
         source.deliver(game, FLAG | id, 0);
-        assert(home.houses().balanceOf(address(shop), 0) == 1 && shop.listed(houses, 0) == 1);
-        assert(home.houses().balanceOf(ALICE, 0) == 1 && well.available() == 1);
+        assert(home.houses().ownerOf(1 << 32) == address(shop) && shop.listed(houses, 1 << 32) == 1);
+        assert(shop.listed(houses, 0) == 0 && home.houses().ownerOf(0) == ALICE);
+        assert(home.houses().balanceOf(ALICE) == 1 && well.available() == 1);
     }
 
     function testAllFiveTreasuryAddressesCountPhysicalUnitsAtCurrentSalePrice() public {
@@ -251,7 +261,7 @@ contract WishingPoolTest is EconomyFixture {
         vm.expectRevert(WishingPool.NotReady.selector);
         well.settle();
         source.deliver(game, FLAG | id, 0);
-        assert(home.houses().balanceOf(BOB, 0) == 1);
+        assert(home.houses().balanceOf(BOB) == 1);
     }
 
     function testPagedSnapshotIncludesMoreThanThirtyTwoLotsBeforeRequestingRandomness() public {
@@ -283,6 +293,7 @@ contract WishingPoolTest is EconomyFixture {
     function testRetryOneOriginalAwardAfterReceiverRefusal() public {
         WishRecipient receiver = new WishRecipient();
         _activate(address(receiver));
+        _earn(address(receiver), 10 ether);
         _age();
         ctrl.mintStock(CHARACTER, 1, 0);
         uint256 id = _submit(address(receiver), 10);
@@ -350,7 +361,7 @@ contract WishingPoolTest is EconomyFixture {
         policy.setWishLimits(1, 1, 2);
         source.deliver(game, FLAG | id, 0);
         assert(well.monthlyUsage(1, ALICE) == 2 && well.monthlyTotal(1) == 2);
-        assert(home.houses().balanceOf(ALICE, 0) == 2 && seed.balanceOf(BOB) == 1000 ether);
+        assert(home.houses().balanceOf(ALICE) == 2 && seed.balanceOf(BOB) == 1000 ether);
     }
 
     function testTimeoutReleasesOnlyOriginalPeriod() public {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {FarmScope} from "./FarmScope.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {IRoundAccess} from "./IRoundAccess.sol";
 import {Traits} from "./Traits.sol";
@@ -33,7 +34,10 @@ interface IQuestInventory {
 
 /// @notice Per-round NPC directory, shared daily offers and accepted player tasks.
 /// @dev The service masks govern commerce. Task offers are available at every enabled NPC.
-contract NpcBoard is ReentrancyGuard {
+contract NpcBoard is ReentrancyGuard, FarmScope {
+    function _focus(uint256 key) internal override {
+        Homestead(address(home)).focusFarm(msg.sender, key);
+    }
     address public immutable game;
     INpcHome private immutable home;
     IQuestSeed private immutable seed;

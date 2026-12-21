@@ -6,6 +6,8 @@ import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
 import {IERC20, SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
+import {ERC721Holder} from "@openzeppelin/contracts/token/ERC721/utils/ERC721Holder.sol";
+import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
 import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
 import {BASE_SEPOLIA_USDC} from "./testnet/TestDollar.sol";
 import {Seed} from "./GenesisAssets.sol";
@@ -24,10 +26,17 @@ interface IBoundWishes {
     function wishingPool() external view returns (address);
 }
 
-contract Treasury is Ownable2Step {
+interface IReservedAssets {
+    function checkOutflow(address token, uint256 id, uint256 amount) external view;
+}
+
+contract Treasury is Ownable2Step, ERC721Holder {
     using SafeERC20 for IERC20;
 
     event Withdrawn(IERC20 indexed token, address indexed recipient, uint256 amount);
+
+    event AssetWithdrawn(address indexed token, address indexed recipient, uint256 indexed id,
+        uint256 amount, bool unique);
 
     IBoundWishes private immutable game;
 
@@ -41,13 +50,30 @@ contract Treasury is Ownable2Step {
     }
 
     function withdraw(IERC20 token, address recipient, uint256 amount) external onlyOwner {
-        require(recipient != address(0));
-        Seed currency = game.seed();
-        if (address(token) == address(currency)) {
-            require(recipient == currency.reservePool() && amount > 0 && amount % 1 ether == 0);
-        }
+        require(recipient != address(0) && amount != 0);
+        if (address(token) == address(game.seed())) require(amount % 1 ether == 0);
         token.safeTransfer(recipient, amount);
         emit Withdrawn(token, recipient, amount);
+    }
+
+    function _available(address token, address recipient, uint256 id, uint256 amount) private view {
+        require(recipient != address(0) && amount != 0);
+        address pool = game.wishingPool();
+        if (pool != address(0)) IReservedAssets(pool).checkOutflow(token, id, amount);
+    }
+
+    function withdraw721(address token, address recipient, uint256 id) external onlyOwner {
+        _available(token, recipient, id, 1);
+        IERC721(token).safeTransferFrom(address(this), recipient, id);
+        emit AssetWithdrawn(token, recipient, id, 1, true);
+    }
+
+    /// Standard game items are held by the official store and its reserve.
+    /// This recovery path also covers foreign tokens credited without a callback.
+    function withdraw1155(address token, address recipient, uint256 id, uint256 amount) external onlyOwner {
+        _available(token, recipient, id, amount);
+        IERC1155(token).safeTransferFrom(address(this), recipient, id, amount, "");
+        emit AssetWithdrawn(token, recipient, id, amount, false);
     }
 }
 
@@ -55,8 +81,8 @@ abstract contract Admission is Ownable2Step, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     uint8 public constant CAPACITY = 13;
-    Seed public immutable seed;
-    Treasury public immutable treasury;
+    Seed public seed;
+    Treasury public treasury;
     uint256 public admitted;
 
     mapping(address => uint256) public activationBlock;
@@ -109,6 +135,7 @@ abstract contract Admission is Ownable2Step, ReentrancyGuard {
 
     function checkOpen(uint8 module) public view virtual;
     function _requireSetup() internal view virtual;
+    function _quoteGrant(address player) internal virtual returns (uint256);
 
     /// @notice Activation is permanent. Genesis supply is separate from activation.
     function activate(IERC20 token, uint256 expectedPrice, uint256 expectedVersion) external {
@@ -139,7 +166,8 @@ abstract contract Admission is Ownable2Step, ReentrancyGuard {
         active[msg.sender] = true;
         activationBlock[msg.sender] = block.number;
 
-        amount = seed.grant(msg.sender);
+        // Activation fixes the offer. Only a first eligible character equip can earn it.
+        amount = _quoteGrant(msg.sender);
         emit Activated(msg.sender, token, quote.price, quote.version);
     }
 }

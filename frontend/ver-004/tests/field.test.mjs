@@ -19,7 +19,7 @@ function context(){
     Items:{balanceOf:async(_,id)=>id===7002?inventory.can:inventory.fertilizer},
     Workshop:{usesLeft:async()=>inventory.water,wellLevel:async()=>inventory.well},
   }
-  const state={playing:true,account,journey:{garden,draws:[{},{},{equipped:0n}]},weather:0,items:[1n]}
+  const state={speed:10,playing:true,account,journey:{garden,draws:[{},{},{equipped:0n}]},weather:0,items:[1n]}
   const genesis={can:{costBps:1000,uses:3}}
   state.rules={wear:{7002:1n,7006:1n}}
   state.gearRules={can:genesis.can,limits:{7006:100n},wateringBps:1000,fertilizerBps:1500}

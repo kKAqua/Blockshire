@@ -151,3 +151,20 @@ test('dynamic talent and visitor cards preserve Studio appearance and fail close
   assert.equal(failed,true)
   assert.deepEqual(unavailable,[['Eye color','Violet']])
 })
+
+test('regrowth can change independently from the farm balance revision and belongs only to new crops',async()=>{
+  const {readCrop}=await import('../game/balance.mjs')
+  const at={blockTag:12}
+  let values=[2n,12500n]
+  const c={FarmBalance:{
+    cropRule:()=>[{baseBlocks:20n,seedCost:5n,buyback:1n,units:2n,plains:10n,coast:11n,highlands:0n},1n],
+    cropCare:()=>[2500n,5000n,7500n,0n]},
+    FarmRoster:{regrowth:(id,block)=>{assert.equal(id,6);assert.deepEqual(block,at);return values}}}
+  const old=await readCrop(c,6,at)
+  assert.deepEqual([old.harvestLimit,old.durationBps],[2,12500])
+  values=[1n,10000n]
+  const next=await readCrop(c,6,at)
+  assert.equal(next.harvestLimit,1)
+  assert.equal(old.harvestLimit,2)
+  for(values of [[0n,10000n],[9n,10000n],[1n,4999n],[2n,20001n]])await assert.rejects(readCrop(c,6,at),/regrowth/)
+})

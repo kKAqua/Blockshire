@@ -1,7 +1,7 @@
 import {paletteFor,effective,individual,tinted,samplePet,previewRules,sparkle} from '../../ver-004/play/pet-profile.mjs?v=tv1'
 import {study,decodeMotion,drawPose,cadence,flying,flightStep,altitude} from '../../toolbox/pet-motion.mjs?v=flight1'
-import {profile,encounterPlan,bonus,growth,sample} from './balance.mjs?v=tv1'
-import {trialFor,saveTrial,subscribeRules,practiceParty,saveParty,draft,rulesFor,cropName,localCrop} from '../../toolbox/pet-rules.mjs?v=tv1'
+import {profile,encounterPlan,bonus,growth,sample} from './balance.mjs?v=estate4'
+import {trialFor,saveTrial,subscribeRules,practiceParty,saveParty,draft,rulesFor,cropName,localCrop} from '../../toolbox/pet-rules.mjs?v=estate4'
 const $=id=>document.getElementById(id),bs=window.BS
 const world=$('world'),ctx=world.getContext('2d'),W=768,H=512
 const areas=['Firefly Forest','Tidal Cavern','Aurora Ruins']
@@ -74,7 +74,7 @@ function loadFollowers(){
 }
 function capture(rules=tuning,colors=paletteFor(id)){
   const serial=1+collection.filter(x=>x.species===id).length
-  const number=collection.push({species:id,...samplePet(rules,Math.random,colors),serial,tick:Math.floor(elapsed*5)})
+  const number=collection.push({species:id,...samplePet(rules,Math.random,colors),serial,tick:Math.floor(elapsed/2)})
   storeParty()
   return number
 }
@@ -260,12 +260,12 @@ function conditions(){
   if(trialRegion!==region)readTrial()
   recipe=profile(bs,id,Number($('hero').value),false,team())
   $('dashboard').href='../../toolbox/admin/pet-rules.html?asset='+encodeURIComponent(key(id))
-  $('cadence').textContent='10× preview · One scout per 60s interval. Cooldown after the encounter · '+draft().cooldown/5+'s. No waiting in practice.'
+  $('cadence').textContent='1× preview · One scout per 600s interval. Cooldown after the encounter · '+draft().cooldown*2+'s. No waiting in practice.'
   const visiting=loaded&&['wild','approach','feeding','retry'].includes(stage)
   const display=visiting?liveVisit:recipe
   $('odds').textContent=display.percent+'% per feed'
   $('rarity').textContent=code(id)+' · '+recipe.tier
-  $('conditions').textContent=recipe.requirement+' · '+recipe.ticks/5+'s visit at 10×'
+  $('conditions').textContent=recipe.requirement+' · '+recipe.ticks*2+'s visit at 1×'
   $('food').replaceChildren(...display.food.map(({name,count,image})=>{
     const row=document.createElement('div'),im=new Image(),n=document.createElement('b')
     im.src=image;im.alt='';n.textContent='× '+count
@@ -307,7 +307,7 @@ function restart(visit=null){
   if(expedition!==visit)return
   locked=tuning;lockedPalette=paletteFor(id)
   liveVisit=recipe
-  elapsed=0;attempts=0;remaining=$('result').value==='timeout'?5:recipe.ticks/5
+  elapsed=0;attempts=0;remaining=$('result').value==='timeout'?5:recipe.ticks*2
   avatar=expedition?actor(361,414,'back'):actor(313,302,'right')
   const start=inside({x:config.sx,y:config.sy})
   visitor=actor(start.x,start.y,'front')

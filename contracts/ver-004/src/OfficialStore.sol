@@ -19,26 +19,83 @@ interface IReserveSeed {
     function availableReserve() external view returns (uint256);
 }
 
-/// @dev No discretionary withdrawal. Store buybacks and SEED rewards share one reserve.
-contract BuybackTreasury {
+interface IPoolFactory {
+    function createPool() external returns (BuybackTreasury);
+}
+
+/// All three treasury locations share the same withdrawal policy. A transfer
+/// to the administrator is still an outflow for purposes of wish reservations.
+abstract contract TreasuryWithdrawals is ReentrancyGuard {
+    using SafeERC20 for IERC20;
+
+    event Withdrawn(address indexed token, address indexed recipient, uint256 id, uint256 amount);
+
+    function _market() internal view virtual returns (OfficialStore);
+
+    function _checkExit(address token, address recipient, uint256 id, uint256 units, uint8 kind) private {
+        OfficialStore market = _market();
+        require(msg.sender == market.home().owner() && units != 0);
+        require(recipient != address(0) && recipient != address(this));
+        if (kind == 0) {
+            if (token == address(market.seed())) {
+                require(units % 1 ether == 0);
+                if (address(this) == address(market.pool())) require(units <= IReserveSeed(token).availableReserve());
+            }
+        } else {
+            address well = market.game().wishingPool();
+            if (well != address(0)) IWishStock(well).checkOutflow(token, id, units);
+            _reduceListing(token, id, units, kind == 1);
+        }
+        emit Withdrawn(token, recipient, id, units);
+    }
+
+    function _reduceListing(address, uint256, uint256, bool) internal virtual {}
+
+    function withdraw(address token, address recipient, uint256 amount) external nonReentrant {
+        _checkExit(token, recipient, 0, amount, 0);
+        IERC20(token).safeTransfer(recipient, amount);
+    }
+
+    function withdraw721(address token, address recipient, uint256 id) external nonReentrant {
+        _checkExit(token, recipient, id, 1, 1);
+        IERC721(token).safeTransferFrom(address(this), recipient, id);
+    }
+
+    function withdraw1155(address token, address recipient, uint256 id, uint256 amount) external nonReentrant {
+        _checkExit(token, recipient, id, amount, 2);
+        IERC1155(token).safeTransferFrom(address(this), recipient, id, amount, "");
+    }
+}
+
+/// @dev Outstanding NPC rewards remain reserved against all pool outflows.
+contract BuybackTreasury is TreasuryWithdrawals {
     /// Recover misdirected non-safe ERC-721 transfers into the official store only.
     function forward(address asset, uint256 id) external {
         IERC721(asset).transferFrom(address(this), store, id);
     }
 
     using SafeERC20 for IERC20;
-    address public immutable store = msg.sender;
-    IERC20 public seed;
+    address public immutable store;
+    constructor(OfficialStore market) {
+        store = address(market);
+    }
 
-    constructor(IERC20 currency) {
-        seed = currency;
+    // Created while the store constructor is running. The store binds its
+    // SEED token before handing control back to any game module.
+    function seed() public view returns (IERC20) {
+        return OfficialStore(store).seed();
+    }
+
+    function _market() internal view override returns (OfficialStore) {
+        return OfficialStore(store);
     }
 
     function pay(address seller, uint256 amount) external {
-        require(msg.sender == store || msg.sender == address(seed));
+        IERC20 currency = seed();
+        require(msg.sender == store || msg.sender == address(currency));
         require(seller != store && seller != address(this) && amount != 0 && amount % 1 ether == 0);
-        require(amount <= IReserveSeed(address(seed)).availableReserve());
-        seed.safeTransfer(seller, amount);
+        require(amount <= IReserveSeed(address(currency)).availableReserve());
+        currency.safeTransfer(seller, amount);
     }
 }
 
@@ -48,7 +105,7 @@ interface IWishStock {
 
 /// @notice Stock held here is not player equipment. Listings identify actual tokens.
 /// Prices and budgets are shared by every individual of the same registered design.
-contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
+contract OfficialStore is ERC721Holder, ERC1155Holder, TreasuryWithdrawals {
     using SafeERC20 for IERC20;
     // These constructor-only links are stored once to keep MintController's
     // combined creation code within the chain's initcode limit.
@@ -94,11 +151,24 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
     error Limit();
     error Unavailable();
 
-    constructor(Genesis g) {
+    constructor(Genesis g, address vaultFactory) {
         game = g;
         home = g.homestead();
         seed = g.seed();
-        pool = new BuybackTreasury(seed);
+        pool = IPoolFactory(vaultFactory).createPool();
+    }
+
+    function _market() internal view override returns (OfficialStore) {
+        return this;
+    }
+
+    // Unlisted stock leaves first. A withdrawal can never leave a public
+    // listing promising more units than the store actually owns.
+    function _reduceListing(address token, uint256 id, uint256 units, bool single) internal override {
+        uint256 n = listed[token][id];
+        if (n == 0) return;
+        uint256 left = single ? 0 : IERC1155(token).balanceOf(address(this), id) - units;
+        if (left < n) _list(token, id, left);
     }
 
     /// Only the linked controller may initialize prices, inside the one-time
@@ -122,7 +192,7 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
             if (i < 13) _reference(Traits.Category.Character, i, 8000);
             if (i < 3) {
                 _reference(Traits.Category.House, i, i == 0 ? 1000 : i == 1 ? 2000 : 8000);
-                _reference(Traits.Category.Farm, i, i == 0 ? 1600 : 2000);
+                _reference(Traits.Category.Farm, i, 1600);
             }
             _produce(Traits.Category.Crop, 4000 + i, value, 5000, 20_000 ether);
             if (i < 11) _produce(Traits.Category.Product, 6000 + i, Economy.productPrice(i), 1200, 12_000 ether);
@@ -299,11 +369,11 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, ReentrancyGuard {
     /// Vaults and recipes need only its transfer standard, not the full trait record.
     function uniqueToken(address asset, uint256 id) external view returns (bool) {
         Traits.Category c = game.assetTraits(asset, id).category;
-        return c == Traits.Category.Pet || c == Traits.Category.Character;
+        return c <= Traits.Category.Pet;
     }
 
     function unique(address asset) private view returns (bool) {
-        return asset == address(home.characters()) || asset == address(home.wildlife());
+        return asset != address(home.farmGoods()) && asset != address(home.items());
     }
 
     function list(address asset, uint256 id, uint256 units) public admin nonReentrant {

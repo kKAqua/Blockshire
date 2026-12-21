@@ -10,18 +10,19 @@ import {capability} from './batch.mjs?v=003rc5'
 import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=editor7'
 import {renderDraw,unopenedBundle} from './draw/index.mjs?v=editor7'
 import {weatherIcon} from './forecast.mjs?v=studio3'
-import {mountWorld} from './world/index.mjs?v=copse8'
+import {mountWorld} from './world/index.mjs?v=multifarm1'
 import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs'
 import {scoutChanged} from './ranch.mjs?v=003rc5'
-import {node,button,units,heading,renderPanel} from './panels.mjs?v=harvest2'
+import {node,button,units,heading,renderPanel} from './panels.mjs?v=multifarm1'
 import {checkout,message,renderAdmission} from './checkout.mjs?v=genesis1'
-import {rehearseOffer} from './admission.mjs?v=genesis1'
+import {rehearseOffer,grantUpdate,characterGrant,validCharacterName} from './admission.mjs?v=genesis1'
 import {prepareStart} from '../onboarding.mjs'
 import {repeatOperation} from './repeat.mjs'
 
 import {createPlaza,sharedProfile} from './plaza.mjs?v=copse8'
 import {showDiscard} from './discard.mjs'
-import {showWish} from './plaza-wish.mjs'
+import {showWish} from './plaza-wish.mjs?v=multifarm1'
+import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=multifarm1'
 
 const $=id=>document.getElementById(id)
 const weather=['Clear','Rain','Thunderstorm','Snow']
@@ -29,6 +30,7 @@ const seasons=['Spring','Summer','Autumn','Winter']
 const playText=$('play').querySelector('span')
 const panel=$('panel')
 const review=$('review')
+let pendingPool=false,lastMail=0
 let packs=false,lesson,editorVisible=true
 if(editorMode)window.addEventListener('message',e=>{
   if(e.origin!==location.origin||e.source!==parent||parent===window)return
@@ -64,7 +66,57 @@ function sheet(name,section=""){
 }
 function travel(id,gate){
   if(world?.travel(id,gate))close()
-  else toast('This path is closed.')
+  else {pendingPool=false;toast('This path is closed.')}
+}
+function farmActions(current,valid){
+  if(!current?.state.farmRoster)return {}
+  const edit=(method,args,title,summary)=>valid()&&send({title,summary,
+    steps:[{target:'FarmRoster',method,args:args.map(BigInt)}]})
+  const release='Crops stay on their plots and grow at base speed. The house and pets detach. Animals return to your bag and keep aging. Completed produce is settled, unfinished cycles end, and unused feed returns to you.'
+  return {
+    allowLastRemoval:true,
+    lockedReason:(key,kind)=>{
+      const visit=current.state.ranch?.camp?.visit
+      if(kind!=='house'&&visit?.origin===key&&visit.stage>0&&visit.stage<4)return 'Finish this farm’s pet encounter first.'
+    },
+    renameCharacter:(id,name)=>{
+      if(!valid()||!validCharacterName(name)||current.state.journey.draws[0].equipped!==id)return
+      return perform({action:'renameCharacter',id,name,heading:'Rename character #'+id,
+        summary:'Set the first name to '+name+' for free. Future changes cost SEED. This uses the free rename, even if it matches the current name. It cancels any open listing for this character. The name follows the NFT on sale.'})
+    },
+    removeCharacter:()=>valid()&&send({title:'Unequip character',
+      summary:'Leave the world. Your farm and house assignments stay in place. Crops grow and animals keep aging. Equip a character again to manage them.',
+      steps:[{target:'Homestead',method:'unequip',args:[0]}]}),
+    equipFarm:(id,house)=>house==null?
+      edit('addFarm',[id],'Equip farm #'+id,'Assign a house in your bag to enter this farm.'):
+      edit('addWithHouse',[id,house],'Equip farm #'+id,'Assign house #'+house+' to this farm. Each farm needs its own house.'),
+    replaceFarm:(id,house,key=current.state.farmRoster.active)=>edit('replaceWithHouse',[key,id,house],
+      'Replace farm #'+key,'Equip farm #'+id+' with house #'+house+'. On the outgoing farm, the following changes take effect. '+release),
+    removeFarm:key=>edit('dropFarm',[key],'Unequip farm #'+key,release),
+    houseFarm:(key,house)=>edit('changeHouse',[key,house],'Assign house #'+house,
+      'Bind this house to farm #'+key+'. Its previous house returns to your bag. Crops and animals stay on this farm.'),
+    detachHouse:key=>edit('clearHouse',[key],'Unassign house',
+      'Farm #'+key+' stays equipped. Crops continue growing and animals keep aging. Attach a house to resume management.'),
+    async visitFarm(key,kind){
+      if(!valid()||submitting||refreshing||!['farm','ranch'].includes(kind))return
+      if(key===current.state.farmRoster.active&&current.state.playing)return travel(kind)
+      const ticket=++revision
+      $('sync').disabled=true
+      refreshing=(async()=>{
+        try{
+          const next=await current.reload(key)
+          if(!valid()||ticket!==revision||submitting)return
+          if(!next.playing||next.farmRoster?.active!==key)throw Error('That farm needs a house and an equipped character.')
+          current.state=next
+          packs=false
+          render()
+          travel(kind)
+        }catch(e){if(valid()&&ticket===revision)toast(message(e))}
+        finally{if(ticket===revision){refreshing=null;$('sync').disabled=false}}
+      })()
+      return refreshing
+    }
+  }
 }
 function open(section,detail={}){
   if(lesson)return lesson.open(section,detail)
@@ -79,12 +131,17 @@ function open(section,detail={}){
     return showDiscard({host,design,session:current,send:plan=>valid()&&send(plan),toast,close})
   }
   if(section==='wish'){
-    if(sceneKind!=='market'||!current?.state.playing)return
+    if(!canOpenPool(current?.state,sceneKind))return
     const host=sheet('Wishing Pool','wish')
     dialog={section,detail}
-    return showWish({host,design,session:current,send,toast,close})
+    return showWish({host,design,session:current,send,toast,close,
+      openRelease:current.c.PaidDraw?()=>host.isConnected&&open('release'):undefined})
   }
-  const caption=section==='camp'&&detail.trail?realms[current?.state.ranch?.camp?.region]:null
+  if(section==='release'&&(!canOpenPool(current?.state,sceneKind)||!current.c.PaidDraw||
+    !['wish','release'].includes(dialog?.section)))return close()
+  if(section==='paidRename'&&(!current?.state.playing||sceneKind!=='market'||!current.c.PaidDraw))return close()
+  if(section==='mailbox'&&(!current?.state.playing||sceneKind!=='farm'))return close()
+  const caption=section==='paidRename'?'Rename character':section==='release'?'Genesis draw':section==='mailbox'?'Mailbox':section==='camp'&&detail.trail?realms[current?.state.ranch?.camp?.region]:null
   const host=sheet(caption||(section==='journal'?'Farm journal':heading(section,detail,current?.state)),section)
   if(section==='journal'){
     if(!current?.state.playing)return close()
@@ -95,12 +152,17 @@ function open(section,detail={}){
   }
   const page=dialog={section,detail}
   const valid=()=>current===session&&dialog===page&&host.isConnected
-  const ctx={...current,walkTrail:()=>{if(valid()){close();visitTrail()}},practice:practiceOnly,editorMode,talents,formatEther,rows:design.rows,sceneKind,art:design.art,section,detail,open,close,travel,refresh,disconnect,
+  const ctx={...current,...farmActions(current,valid),
+    goToPool:()=>{if(valid()){pendingPool=true;travel('market')}},
+    readMail:()=>{if(valid()){current.state.mail=false;world?.update({mail:false})}},
+    walkTrail:()=>{if(valid()){close();visitTrail()}},practice:practiceOnly,editorMode,talents,formatEther,rows:design.rows,sceneKind,art:design.art,section,detail,open,close,travel,refresh,disconnect,
     onBack:fn=>{if(valid())page.onBack=fn},
     onClock:fn=>{if(valid())page.onClock=fn},
     openPacks:()=>valid()&&setPacks(true),repeatPack:pool=>valid()&&repeatPack(pool),
     send:plan=>valid()&&send(plan),perform,performMany}
-  renderPanel(host,ctx).catch(error=>{
+  if(section==='release')page.onBack=()=>open('wish')
+  const display=section==='paidRename'?renderPaidRename:section==='release'?renderRelease:section==='mailbox'?renderMail:renderPanel
+  display(host,ctx).catch(error=>{
     if(!valid())return
     host.replaceChildren()
     node(host,'p',message(error),'warn')
@@ -130,6 +192,7 @@ async function repeatPack(pool){
   }catch(e){if(current===session)toast(message(e))}
 }
 function disconnect(){
+  pendingPool=false;lastMail=0
   packs=false
   revision++
   const old=session
@@ -204,31 +267,43 @@ function showTrail(){
   badge??=trailBadge($('game'),visitTrail)
   badge.set(label,sceneKind==='farm'||r.camp.visit.stage?realms[r.camp.region]:'Go to farm')
 }
+function worldGear(s){
+  const [token,house,farm]=s.journey.draws.map(e=>Number(e.equipped))
+  const hero=s.journey.characterProfiles?.[token]?.race??token
+  const region=s.farmRoster?.types.find(t=>t.id===farm)?.region??farm
+  return [hero,house<3?house:0,region]
+}
 function renderWorld(s){
   const stats=activity(s.journey.garden.plots,s.ranch.pens)
   journalBadge(stats)
-  const [hero,house,region]=s.journey.draws.map(e=>Number(e.equipped))
+  const [hero,house,region]=worldGear(s)
   const frame=s.live||s
   routeGate??=connectFarm()
-  const options={hero,house,region,night:frame.calendar.night,dayBlock:Number(frame.calendar.dayBlock),weather:['fair','rain','thunder','snow'][frame.weather],
+  const options={hero,house,region,mail:s.mail,night:frame.calendar.night,dayBlock:Number(frame.calendar.dayBlock),weather:['fair','rain','thunder','snow'][frame.weather],
     plots:s.journey.garden.plots,hasSickle:s.items[6]>0n,pens:s.ranch.pens,followers:s.ranch.followers,
     project:design.project,cast:design.cast,art:design.art}
   if(world)world.update(options)
   else {
     options.plaza=createPlaza({
       sheet,close,toast,back:fn=>{dialog={section:'plaza',onBack:fn}},
-      wish:()=>open('wish'),discard:()=>open('discard'),getDesign:()=>design,session,talents,
+      wish:()=>open('wish'),characterSettings:()=>open('profile'),discard:()=>open('discard'),getDesign:()=>design,session,talents,
       worldFocus:()=>world?.focus(),profile:()=>{
         const s=session.state
-        const [hero,house,region]=s.journey.draws.map(e=>Number(e.equipped))
-        const petDetails=s.ranch.pets.filter(p=>p.active).sort((a,b)=>a.slot-b.slot)
+        const [hero,house,region]=worldGear(s)
+        const petDetails=s.ranch.pets.filter(p=>p.active&&!p.away).sort((a,b)=>a.slot-b.slot)
         return {...sharedProfile({hero,house,region,plots:s.journey.garden.plots,pens:s.ranch.pens,repaired:s.ranch.camp?.repaired}),
+          name:s.journey.characterNames?.[s.journey.draws[0].equipped],
+          characterId:String(s.journey.draws[0].equipped),characterProfile:s.journey.characterProfiles?.[s.journey.draws[0].equipped],
           wallet:session.account,pets:petDetails.map(p=>p.species-1),petDetails}
       }
     })
     world=mountWorld($('world'),options,(action,detail)=>{
     if(action==='scene'){
       sceneKind=detail.kind
+      if(pendingPool&&sceneKind==='market'){
+        pendingPool=false
+        open('wish')
+      }
       if(sceneKind==='farm'){
         routeGate.sync()
         if(walkOnArrival)routeGate.walk()
@@ -248,7 +323,7 @@ function render(){
   $('splash').hidden=true
   $('game').hidden=false
   $('money').textContent=units(s.balance)+' SEED'
-  $('user').textContent=account.slice(0,5)+'…'+account.slice(-4)
+  $('user').textContent=s.journey.characterNames?.[s.journey.draws?.[0]?.equipped]||account.slice(0,5)+'…'+account.slice(-4)
   $('user').title='Account · '+account
   if(!s.playing)packs=false
   $('world').hidden=$('dock').hidden=!s.playing||packs
@@ -262,7 +337,8 @@ function render(){
     bundle:session.c.Genesis.interface?.hasFunction('drawGenesisBundle(uint8)'),
     onEnter:()=>setPacks(false),
     account,state:s,c:session.c,a:session.a,talents,formatEther,rows:design.rows,perform,performMany,refresh,project:design.project,art:design.art,
-    openMarket:()=>open('market'),openProfile:()=>open('profile'),
+    openWish:!s.playing&&s.active&&session.c.PaidDraw?()=>open('wish'):undefined,
+    openBag:()=>open('bag'),openMarket:()=>open('market'),openProfile:()=>open('profile'),
     onExit:s.playing?()=>setPacks(false):undefined
   })
   else renderWorld(s)
@@ -278,12 +354,14 @@ async function refresh(force=false){
     try{
       const next=await c.reload()
       if(c!==session||ticket!==revision)return
+      const notice=grantUpdate(c.state.journey,next.journey)
       const entering=next.playing&&!c.state.playing
       c.state=next
       if(entering&&unopenedBundle(c.account,next.journey.draws))packs=true
       render()
       if(entering)close()
       else if(dialog&&!['plaza','discard'].includes(dialog.section)&&panel.open)open(dialog.section,dialog.detail)
+      if(notice)toast(notice)
       lastClock=waiting=Date.now()
     }catch(e){
       if(c===session&&ticket===revision)toast(message(e))
@@ -324,7 +402,7 @@ async function performMany(entries){
   const solo=entries.length===1,draw=entries[0].action==='draw'
   try{
     await c.identity()
-    if(solo&&entries[0].action==='bundle'){
+    if(solo&&['bundle','claimGrant','renameCharacter'].includes(entries[0].action)){
       const intent=entries[0]
       const validate=()=>prepareStart(intent,c.c,c.a,c.account)
       const step=await validate()
@@ -333,8 +411,11 @@ async function performMany(entries){
     }
     const steps=await Promise.all(entries.map(e=>prepareStart(e,c.c,c.a,c.account)))
     if(c!==session)return
+    const equip=entries.find(e=>e.action==='equip'&&e.pool===0)
+    const grant=equip&&characterGrant(c.state.journey,equip.id)
+    const summary=solo?entries[0].summary:draw?'Use one free draw in each selected collection. Open the packs after your cards arrive.':'Equip these cards on your homestead. They stay in your wallet.'
     return await send({title:solo?entries[0].heading:draw?'Draw together':'Equip together',
-      summary:solo?entries[0].summary:draw?'Use one free draw in each selected collection. Open the packs after your cards arrive.':'Equip these cards on your homestead. They stay in your wallet.',steps})
+      summary:summary+(grant?' '+grant+'. First equip cancels open listings for this character.':''),steps})
   }catch(e){if(c===session)toast(message(e))}
 }
 const perform=e=>performMany([e])
@@ -403,11 +484,12 @@ async function enterPractice(afterOffer=false){
   connecting=true
   $('play').disabled=true
   try{
-    const {startPractice}=await import('./training.mjs?v=copse8')
-    const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=crossings4')).editorRoutes:undefined
+    if(editorMode&&parent!==window)await parent.BS?.ready
+    const {startPractice}=await import('./training.mjs?v=multifarm1')
+    const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=multifarm1')).editorRoutes:undefined
     const leave=()=>{lesson=null;close();$('play').focus()}
     const enter=selection=>{
-      lesson=startPractice({previewRules,startRegion,startPlaza,startWorkshop,plazaSpot,design:selection?{...design,selection}:design,editorMode,editorVisible,
+      lesson=startPractice({previewRules,plan:assets.data.plan,startRegion,startPlaza,startWorkshop,plazaSpot,design:selection?{...design,selection}:design,editorMode,editorVisible,
         sheet,close,toast,journalBadge,back:fn=>{dialog={onBack:fn}},leave})
     }
     if(editorMode&&!startPlaza&&(afterOffer||design.selection.scene==='draw')){
@@ -455,6 +537,12 @@ async function tick(){
     if(c!==session||s!==c.state||submitting||refreshing)return
     if(frame?.changed){await refresh();return}
     if(frame){
+      if(now-lastMail>=10000&&c.c.PaidDraw&&dialog?.section!=='mailbox'){
+        lastMail=now
+        const mail=await hasMail(c,s.journey.draws[1].equippedToken,{blockTag:frame.blockTag})
+        if(c!==session||s!==c.state||submitting||refreshing)return
+        if(mail!==s.mail&&dialog?.section!=='mailbox'){s.mail=mail;world?.update({mail})}
+      }
       const before=s.live||s
       const camp=s.ranch.camp
       const waitingResult=camp.visit.stage===1||camp.visit.stage===3
@@ -530,9 +618,9 @@ async function boot(){
       if(editorMode){
         button(document.querySelector('#splash header'),'Try activation',tryActivation,'local-offer')
         const {resumeEditorDraw}=await import('./editor-draw.mjs?v=editor7')
-        if(startPlaza||startRegion!==undefined)await enterPractice()
+        if(startPlaza||startRegion!==undefined||previewLocation.has('farms'))await enterPractice()
         else if(new URLSearchParams(location.search).get('draw')==='1'||resumeEditorDraw(design))await enterPractice(true)
-      }else if(startPlaza||startRegion!==undefined)await enterPractice()
+      }else if(startPlaza||startRegion!==undefined||previewLocation.has('farms'))await enterPractice()
     }else{
       playText.textContent='Connect Wallet'
       $('play').onclick=select

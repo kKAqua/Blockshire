@@ -8,6 +8,9 @@
 
 | 功能 | 源码入口与依赖 | 回归测试与关键约束 |
 | --- | --- | --- |
+| 农场装配和交易 | [FarmRoster](FarmRoster.sol) · [Cropland](Cropland.sol) · [FarmScope](FarmScope.sol) | [Estates](../test/farming/Estates.t.sol) 覆盖零号、休耕和分段成长 |
+| 分批发行和信箱 | [PaidDraw](PaidDraw.sol) · [FarmSupport](FarmSupport.sol) | [PaidDraw](../test/genesis/PaidDraw.t.sol) 覆盖跨批、授权、余额、领取与信件 |
+| 资产与金库工厂 | [EstateFactory](EstateFactory.sol) · [VaultFactory](VaultFactory.sol) | [TreasuryExits](../test/assets/TreasuryExits.t.sol) 检查提款边界 |
 | 部署 | [Launch](Launch.sol) · [RoundFactory](RoundFactory.sol) · [测试币](testnet/TestDollar.sol) | [部署脚本](../scripts/deploy-core.mjs)与[演练手册](../ROUNDS.md)配合使用。切换环境前核对链、所有者及配置。 |
 | 激活与创世抽取 | [Admission](Admission.sol) · [Genesis](Genesis.sol) · [DrawPool](DrawPool.sol) · [GenesisPlan](GenesisPlan.sol) · [测试网随机数](testnet/RoundRandomness.sol) | [genesis](../test/genesis/) · 普通账户每类限抽一次。当前所有者可重复抽取，待发放份额与官方库存均计入总量。 |
 | 资产与天赋 | [AssetRegistry](AssetRegistry.sol) · [GenesisAssets](GenesisAssets.sol) · [Equipment](Equipment.sol) · [MintController](MintController.sol) · [TriggerRegistry](TriggerRegistry.sol) · [AttributeRegistry](AttributeRegistry.sol) · [Metadata](Metadata.sol) · [Traits](Traits.sol) · [TalentBook](TalentBook.sol) · [TalentLogic](TalentLogic.sol) | [assets](../test/assets/) · 不同系列中相同编号的 NFT 独立授权。更新展示信息与调整天赋分别验证。 |

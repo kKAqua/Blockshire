@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {FarmSupport} from "./FarmSupport.sol";
+import {Cropland} from "./Cropland.sol";
+import {FarmRoster} from "./FarmRoster.sol";
 import {AnimalAppraisal} from "./AnimalAppraisal.sol";
 import {IRoundAccess, IBoard} from "./IRoundAccess.sol";
 
@@ -57,7 +60,11 @@ contract Homestead is WorldClock {
     TalentLogic public talentLogic;
     IWildlife public wildlife;
     ICare private care;
-    mapping(address => mapping(uint256 => uint256)) public harvests;
+    Cropland public cropland;
+    function harvests(address, uint256 key) external view returns (uint256) { return cropland.harvests(key); }
+    function farmRevision(uint256 key) external view returns (uint256) { return cropland.revision(key); }
+    function plantedOn(uint256 key) public view returns (uint8) { return cropland.planted(key); }
+    function planted(address player) external view returns (uint8) { return plantedOn(farmKey(player)); }
     event WildlifeLinked(address indexed module);
     error WrongClimate();
     error InvalidModule();
@@ -77,14 +84,8 @@ contract Homestead is WorldClock {
         emit WildlifeLinked(address(module));
     }
 
-    function _inUse(address player) internal override returns (bool) {
-        if (planted[player] != 0 || (address(wildlife) != address(0) && wildlife.locked(player))) return true;
-        if (address(wildlife) != address(0)) care.checkpointFarm(player);
-        return false;
-    }
-
     function checkpointPets(address player) external onlyWildlife {
-        _checkpoint(player);
+        farmRoster.checkpoint(player);
     }
 
     function takeItem(address player, uint256 id, uint256 units) external onlyWildlife {
@@ -92,9 +93,9 @@ contract Homestead is WorldClock {
         farmGoods.consume(player, id, units);
     }
 
-    function giveItem(address player, uint256 id) external onlyWildlife {
+    function giveItem(address player, uint256 id, uint256 amount) external onlyWildlife {
         if (!((id >= 5000 && id <= 5010) || (id >= 6000 && id <= 6010))) revert InvalidModule();
-        farmGoods.issue(player, id, 1, id < 6000 ? Inventory.Route.AnimalShopOrReturn : Inventory.Route.Collect);
+        farmGoods.issue(player, id, amount, id < 6000 ? Inventory.Route.AnimalShopOrReturn : Inventory.Route.Collect);
     }
 
     using SafeERC20 for IERC20;
@@ -137,11 +138,13 @@ contract Homestead is WorldClock {
         uint16 damageBps;
         uint16 deathBps;
         uint8 tags;
+        uint8 harvestsLeft;
+        uint64 regrowTicks;
     }
 
-    mapping(address => mapping(uint8 => Bed)) private beds;
-    /// @notice Absolute game tick, locked when planted. Empty beds return zero.
-    mapping(address => mapping(uint8 => uint256)) public cropExpiresAt;
+    function cropExpiresAt(address player, uint8 plot) external view returns (uint256) {
+        return cropland.expiration(farmKey(player), plot);
+    }
 
     error InvalidCrop();
     error InvalidQuantity();
@@ -168,6 +171,7 @@ contract Homestead is WorldClock {
         talentLogic = ITalentLogicFactory(factory.roundFactory()).createTalentLogic();
         require(address(talentLogic.home()) == address(this));
         animalAppraisal = new AnimalAppraisal();
+        landFactory = ITalentLogicFactory(factory.roundFactory()).balanceFactory().support();
         currency = token;
         treasury = shopTreasury;
         (farmGoods, items) = IEngineInventory(address(engine)).inventories();
@@ -175,9 +179,20 @@ contract Homestead is WorldClock {
         require(address(balanceRules.home()) == address(this));
     }
 
+    FarmSupport private landFactory;
+    // Keep both creation frames below the per-transaction gas ceiling.
+    // Only the linked Genesis can initialize these ledgers, atomically.
+    function initializeLand() external returns (address) {
+        if (msg.sender != address(admission) || address(farmRoster) != address(0)) revert InvalidModule();
+        FarmSupport support = landFactory;
+        farmRoster = support.createRoster();
+        cropland = support.estates().createPlots();
+        return address(support.paidFactory());
+    }
+
     function canPlay(address player) public view returns (bool) {
         Loadout storage gear = equipped[player];
-        return admission.active(player)
+        return admission.active(player) && !farmRoster.releasing()
             && (attributes.controller() == address(0) || (gear.hasCharacter && gear.hasHouse && gear.hasFarm));
     }
     modifier playing() {
@@ -245,24 +260,8 @@ contract Homestead is WorldClock {
         if (plot >= (attributes.controller() == address(0) ? PLOTS : care.unlockedPlots(msg.sender))) {
             revert InvalidPlot();
         }
-        Bed storage bed = beds[msg.sender][plot];
-        if (bed.clock.duration != 0) revert Occupied();
-        uint64 target;
-        (target, bed.waterCost, bed.cropFactor, bed.cropUnits) = balanceRules.planting(crop, uint8(_climate(msg.sender)));
-        (bed.intervalBps, bed.damageBps, bed.deathBps, bed.tags) = balanceRules.cropCare(crop);
-        uint256 seedId = 3000 + uint256(crop);
-        uint256 life = IRoundAccess(address(admission)).maxLifespan(seedId);
-        // A new growth rule must leave at least one tick after ordinary maturity.
-        if (life <= target) revert InvalidCrop();
-        farmGoods.consume(msg.sender, seedId, 1);
-        uint64 tick = gameTick().toUint64();
-        unchecked { cropExpiresAt[msg.sender][plot] = tick + life; } // uint64 + uint32 fits uint256
-        bed.clock = Growth.Plot(tick, target, 0);
-        bed.crop = crop;
-        bed.talentVersion = attributes.talentRevision();
-        bed.plantedAt = bed.hydratedAt = bed.checkedAt = tick;
-        bed.lucky = talentLogic.lucky(msg.sender, bed.talentVersion);
-        unchecked { ++planted[msg.sender]; } // One occupied bed per slot, at most nine.
+        uint64 target = cropland.sow(msg.sender, plot, crop, _climate(msg.sender));
+        farmGoods.consume(msg.sender, 3000 + uint256(crop), 1);
         emit Planted(msg.sender, plot, crop, target);
     }
 
@@ -288,33 +287,8 @@ contract Homestead is WorldClock {
         return engine.activeEffects(player);
     }
 
-    // Lock the first maturity tick exactly, including when the interval is settled late.
-    function _settleBed(Bed memory bed, address player, uint64 tick) private view {
-        if (bed.matureAt == 0) {
-            (bed.clock.progress, bed.matureAt) =
-                talentLogic.settle(player, bed.talentVersion, bed.tags, bed.clock, tick);
-        }
-        bed.clock.lastBlock = tick;
-    }
-
-    // Only growth changes on an equipment checkpoint. Preserve all planted terms.
-    function _saveGrowth(Bed storage saved, Bed memory bed) private {
-        saved.clock = bed.clock;
-        saved.matureAt = bed.matureAt;
-    }
-
-    // Settle under the prior character before its slot changes. Work is bounded by nine plots.
-    // Hydration is independent of equipment and is evaluated during inspection/care/harvest.
-    function _checkpoint(address player) internal override {
-        if (planted[player] == 0) return;
-        uint64 tick = gameTick().toUint64();
-        for (uint8 i; i < PLOTS; ++i) {
-            if (tick >= cropExpiresAt[player][i]) continue; // includes empty plots
-            Bed storage saved = beds[player][i];
-            Bed memory bed = saved;
-            _settleBed(bed, player, tick);
-            _saveGrowth(saved, bed);
-        }
+    function _settleFarm(address player, uint256 key, bool dormant) internal override {
+        cropland.checkpoint(player, key, dormant);
     }
 
     /// @notice Recommended watering interval in ticks for the selected crop and climate.
@@ -324,63 +298,8 @@ contract Homestead is WorldClock {
         return (uint256(duration(crop, climate)) * interval + 9999) / 10000;
     }
 
-    function _dry(Bed memory bed, uint64 height) private pure {
-        // Compare before rounding. Each boundary applies at its first whole tick.
-        uint256 elapsed = uint256(height - bed.hydratedAt) * 10000;
-        uint256 target = bed.clock.duration;
-        if (elapsed >= bed.damageBps * target) bed.droughtDamaged = true;
-        if (elapsed >= bed.deathBps * target) bed.dead = true;
-    }
-
-    // Integrate just the growing interval, including partial rainy days while offline.
-    // Dry damage already incurred before a wet dawn cannot be reversed.
-    function _hydrate(Bed memory bed, Climate climate, uint64 until) private view {
-        if (bed.dead) return;
-        uint256 day = (uint256(bed.checkedAt) - epochBlock) / BLOCKS_PER_DAY;
-        uint256 last = (uint256(until) - epochBlock) / BLOCKS_PER_DAY;
-        for (; day <= last; ++day) {
-            uint64 end = day == last ? until : (epochBlock + (day + 1) * BLOCKS_PER_DAY).toUint64();
-            Weather w = weatherForDay(climate, day);
-            if (w == Weather.Rain || w == Weather.Thunderstorm) bed.hydratedAt = end;
-            else _dry(bed, end);
-            if (bed.dead) break;
-        }
-        bed.checkedAt = until;
-    }
-
     function inspect(address player, uint8 plot) public view returns (Bed memory bed, bool mature) {
-        (bed, mature,,) = _inspect(player, plot);
-    }
-
-    // Inspect, preview and harvest share one production roll at the original
-    // maturity tick. Weather casualties are mature, but dry or expired beds are not.
-    function _inspect(address player, uint8 plot)
-        private
-        view
-        returns (Bed memory bed, bool mature, Weather weather, uint256 units)
-    {
-        if (plot >= PLOTS) revert InvalidPlot();
-        bed = beds[player][plot];
-        if (bed.clock.duration == 0) return (bed, false, Weather.Clear, 0);
-        uint64 tick = gameTick().toUint64();
-        if (tick >= cropExpiresAt[player][plot]) {
-            bed.dead = true;
-            return (bed, false, Weather.Clear, 0);
-        }
-        _settleBed(bed, player, tick);
-        Climate climate = _climate(player);
-        _hydrate(bed, climate, bed.matureAt == 0 ? tick : bed.matureAt);
-        if (bed.dead || bed.matureAt == 0) return (bed, false, Weather.Clear, 0);
-        mature = true;
-        (weather, units, bed.weatherDead) = productionResult(
-            climate,
-            bed.cropFactor,
-            bed.matureAt,
-            keccak256(abi.encode(player, plot, bed.crop, bed.plantedAt)),
-            bed.cropUnits,
-            bed.droughtDamaged
-        );
-        if (!bed.weatherDead && units != 0 && bed.lucky) ++units;
+        (bed, mature,,) = cropland.inspect(player, plot);
     }
 
     function cropOutcome(address player, uint8 plot)
@@ -389,7 +308,7 @@ contract Homestead is WorldClock {
         returns (bool resolved, Weather weather, uint256 units, bool dead)
     {
         Bed memory bed;
-        (bed, resolved, weather, units) = _inspect(player, plot);
+        (bed, resolved, weather, units) = cropland.inspect(player, plot);
         if (bed.dead) resolved = true;
         dead = bed.dead || bed.weatherDead;
     }
@@ -411,53 +330,21 @@ contract Homestead is WorldClock {
     }
 
     function _tend(uint8 plot, bool fertilizer) private {
-        (Bed memory bed, bool mature) = inspect(msg.sender, plot);
-        if (bed.clock.duration == 0) revert InvalidPlot();
-        if (bed.dead) revert CropDead();
-        if (mature) revert AlreadyMature();
-        (,, uint256 waterCredit, uint256 fertilizerCredit,) = engine.activeEffects(msg.sender);
-        uint256 bonus;
-        Bed storage saved = beds[msg.sender][plot];
-        if (fertilizer) {
-            if (bed.fertilized) revert AlreadyTended();
-            items.consume(msg.sender, FERTILIZER, 1);
-            saved.fertilized = true;
-            bonus = fertilizerCredit;
-        } else {
-            if (bed.watered && bed.hydratedAt == bed.clock.lastBlock) revert AlreadyTended();
-            if (attributes.controller() != address(0)) care.spendWater(msg.sender, bed.waterCost);
+        (uint256 credit, uint8 cost) = cropland.tend(msg.sender, plot, fertilizer);
+        if (fertilizer) items.consume(msg.sender, FERTILIZER, 1);
+        else {
+            if (attributes.controller() != address(0)) care.spendWater(msg.sender, cost);
             address board = IRoundAccess(address(admission)).npcBoard();
             if (board != address(0)) IBoard(board).recordWater(msg.sender);
-            if (!bed.watered) bonus = waterCredit;
-            saved.watered = true;
-            bed.hydratedAt = bed.clock.lastBlock;
         }
-        uint256 target = uint256(bed.clock.duration) * Growth.SCALE;
-        uint256 credit = uint256(bed.clock.duration) * bonus;
-        if (credit > target - bed.clock.progress) credit = target - bed.clock.progress;
-        bed.clock.progress += credit;
-        if (bed.clock.progress == target) bed.matureAt = bed.clock.lastBlock;
-        _saveGrowth(saved, bed);
-        saved.hydratedAt = bed.hydratedAt;
-        saved.checkedAt = bed.checkedAt;
-        saved.droughtDamaged = bed.droughtDamaged;
         emit Tended(msg.sender, plot, fertilizer, credit);
     }
 
     function harvest(uint8 plot) external playing nonReentrant {
-        (Bed memory bed, bool mature, Weather weather, uint256 units) = _inspect(msg.sender, plot);
-        if (!mature && !bed.dead) revert NotMature();
-        bool dead = bed.dead || bed.weatherDead;
-        // Both clearing and reaping consume the configured sickle wear. Death never issues goods.
-        delete beds[msg.sender][plot];
-        delete cropExpiresAt[msg.sender][plot];
-        unchecked { --planted[msg.sender]; } // inspect confirmed an occupied bed
-        emit CropResolved(msg.sender, plot, bed.crop, weather, units, dead);
-        if (!dead) {
-            harvests[msg.sender][equipped[msg.sender].farm]++;
-            emit Harvested(msg.sender, plot, bed.crop, units);
-        }
-        farmGoods.issue(msg.sender, 4000 + uint256(bed.crop), units, Inventory.Route.Harvest);
+        (uint8 crop, Weather weather, uint256 units, bool dead) = cropland.reap(msg.sender, plot);
+        emit CropResolved(msg.sender, plot, crop, weather, units, dead);
+        if (!dead) emit Harvested(msg.sender, plot, crop, units);
+        farmGoods.issue(msg.sender, 4000 + uint256(crop), units, Inventory.Route.Harvest);
     }
 
     /// @notice Reserve consists solely of SEED explicitly transferred to this module.

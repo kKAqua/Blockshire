@@ -72,7 +72,7 @@ async function fixture(changes={}) {
     RoundRandomness:contract({vrfId:()=>77n,requests:()=>({consumer:a.Wildlife,state:2n,localId:m.visit.request})}),
   }
   const garden={unlockedPens:m.pens??3,climate:'plains',level:42000n,capacity:43200n,stock:Array(32).fill(m.food)}
-  const state={account,gearRules:{feedBps:2000},rules:{feederPrice:Number(m.feederPrice??120),wear:{7003:m.wear??1n},breeds:[{...rule}],disposal:m.disposal??defaults},playing:true,journey:{garden,draws:[{},{},{equipped:0n}]},weather:m.weather??0,tools:[{id:7003,held:1n,uses:m.charges}],balance:m.balance}
+  const state={account,speed:10,gearRules:{feedBps:2000},rules:{feederPrice:Number(m.feederPrice??120),wear:{7003:m.wear??1n},breeds:[{...rule}],disposal:m.disposal??defaults},playing:true,journey:{garden,draws:[{},{},{equipped:0n}]},weather:m.weather??0,tools:[{id:7003,held:1n,uses:m.charges}],balance:m.balance}
   if(m.managed)c.Habitat.interface={hasFunction:name=>name==='spawnRule'}
   const at={blockTag:44}
   const ctx={state,account,a,c,rows,genesis,at,m,calls,rule}
@@ -313,7 +313,7 @@ test('ranch shows a blocked occupied spot until the player can pay the displayed
     const texts=host.all().map(n=>n.textContent).join(' ')
     assert.match(texts,/2 SEED total.*one spot at a time/)
     assert.match(texts,/50 SEED.*nine dead animals.*90 SEED/)
-    assert.match(texts,/Pen 2 · 1\/3.*Dead · Spot occupied.*Pay 2 SEED/)
+    assert.match(texts,/Pen 2 · 1\/3.*Dead · Spot occupied.*Disposal costs 2 SEED/)
     assert.doesNotMatch(texts,/Return to bag|Collect|Use 1 Feed/)
     const b=host.all().find(n=>n.textContent==='Clear spot · 2 SEED')
     assert.equal(b.disabled,balance<2n*unit)
@@ -689,4 +689,42 @@ test('five colors, custom RGB, independent shimmer and descending talent probabi
     assert.ok(prob<last)
     last=prob
   }
+})
+
+test('pet slots are wallet-wide but only this copy’s pets can follow; zero is a valid key',async t=>{
+  const original=globalThis.localStorage
+  globalThis.localStorage={getItem:()=> '11,12,13'}
+  t.after(()=>{globalThis.localStorage=original})
+  const ctx=await fixture({managed:true,equipped:2,equipLimit:2n,followLimit:2,pets:[{id:11n},{id:12n},{id:13n}]})
+  ctx.state.farmRoster={active:0,types:[{id:0,name:'Plains'}]}
+  const second=2**32
+  ctx.c.Habitat.petFarm=async id=>id===11n?0n:BigInt(second)
+  ctx.state.ranch=await readRanch(ctx)
+  const first=ctx.state.ranch
+  assert.deepEqual(first.followers.map(p=>p.id),['11'])
+  assert.deepEqual(first.pets.map(p=>p.farmKey),[0,second,undefined])
+  await assert.rejects(planCamp(ctx,{pet:first.pets[2]}),/Unequip/)
+  ctx.state.farmRoster.active=second
+  ctx.state.ranch=await readRanch(ctx)
+  assert.notEqual(ctx.state.ranch.key,first.key)
+  assert.deepEqual(ctx.state.ranch.followers.map(p=>p.id),['12'])
+  assert.equal(await scoutChanged(ctx,{blockTag:48}),false)
+  ctx.c.Habitat.petFarm=async()=>0n
+  assert.equal(await scoutChanged(ctx,{blockTag:49}),true)
+  await assert.rejects(planCamp(ctx,{pet:ctx.state.ranch.pets[1]}),/party changed/)
+})
+
+test('a visitor remains associated with the exact scouting farm while the player travels',async()=>{
+  const visit={...blank(),stage:2n,species:1n,deadline:99n}
+  const ctx=await fixture({managed:true,visit})
+  ctx.state.farmRoster={active:1,types:[{id:0,name:'Plains'},{id:1,name:'Coast'}]}
+  ctx.c.Habitat.visitFarm=async()=>0n
+  ctx.state.ranch=await readRanch(ctx)
+  assert.equal(ctx.state.ranch.camp.visit.away,true)
+  await assert.rejects(planCamp(ctx,'tame'),/Return to the farm/)
+  ctx.state.farmRoster.active=0
+  ctx.state.ranch=await readRanch(ctx)
+  assert.equal(ctx.state.ranch.camp.visit.away,false)
+  const plan=await planCamp(ctx,'tame')
+  assert.equal(plan.steps.at(-1).method,'feed')
 })

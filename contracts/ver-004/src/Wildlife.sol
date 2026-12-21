@@ -14,9 +14,11 @@ import {Homestead, IInventoryFactory, ITalentLogicFactory} from "./Homestead.sol
 import {Bestiary} from "./Bestiary.sol";
 import {Outflow} from "./Outflow.sol";
 import {AttributeRegistry} from "./AttributeRegistry.sol";
-import {Traits, IGameEngine, ReadableAsset} from "./Traits.sol";
+import {Traits, ReadableAsset} from "./Traits.sol";
 import {Ranch} from "./Ranch.sol";
-import {WorldClock} from "./WorldClock.sol";
+import {FarmScope} from "./FarmScope.sol";
+import {PetMetadata} from "./PetMetadata.sol";
+import {Cropland} from "./Cropland.sol";
 
 /// @notice Custodial inventory is never part of a player loadout.
 /// @dev An adapter must key requests by consumer and id. Replays must serve the SAME random word.
@@ -63,7 +65,6 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
     Habitat public habitat;
     IRandomSource public source; // Set once at creation.
     AttributeRegistry private attributes;
-    IGameEngine private engine;
     uint256 public requestCount;
     uint256 public issued;
     mapping(address => Encounter) private visits;
@@ -82,8 +83,22 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         return (p.tamer, p.generation, p.species, p.generation == 0 ? 0 : habitat.current(id, p.generation), p.born);
     }
 
-    function boost(address player) external view returns (uint256) {
-        return habitat.boostAt(player, type(uint64).max);
+    // Keep the original token's public view ABI while delegating all decoding
+    // and reads to the linked Habitat with exactly matching view selectors.
+    function _habitatView() private view {
+        address target = address(habitat);
+        assembly ("memory-safe") {
+            let ptr := mload(0x40)
+            calldatacopy(ptr, 0, calldatasize())
+            let ok := staticcall(gas(), target, ptr, calldatasize(), 0, 0)
+            returndatacopy(ptr, 0, returndatasize())
+            if iszero(ok) { revert(ptr, returndatasize()) }
+            return(ptr, returndatasize())
+        }
+    }
+
+    function boost(address) external view returns (uint256) {
+        _habitatView();
     }
 
     error Ineligible();
@@ -115,7 +130,6 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         source = randomSource;
         attributes = farm.attributes();
         habitat = new Habitat(attributes, farm);
-        engine = farm.engine();
     }
 
     function tokenURI(uint256 id) public view override returns (string memory) {
@@ -132,20 +146,20 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
 
     function locked(address player) external view returns (bool) {
         Stage stage = visits[player].stage;
-        return occupiedPens[player] != 0 || (stage != Stage.Idle && stage != Stage.Won);
+        return occupiedPens(player) != 0 || (stage != Stage.Idle && stage != Stage.Won && habitat.visitingHere(player));
     }
 
-    function slotsUsed(address player) public view returns (uint256) {
-        return habitat.activeCount(player);
+    function slotsUsed(address) external view returns (uint256) {
+        _habitatView();
     }
 
-    function recipe(uint8 species) public view returns (Bestiary.Recipe memory) {
-        return habitat.recipe(species);
+    function recipe(uint8) external view returns (Bestiary.Recipe memory) {
+        _habitatView();
     }
 
     /// @notice Derived from on-chain crops, harvests and the shared farm calendar.
-    function conditions(address player)
-        public
+    function conditions(address)
+        external
         view
         returns (
             uint256 farmId,
@@ -157,8 +171,7 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
             uint8 eligible
         )
     {
-        (farmId, region) = _farm(player);
-        return habitat.scan(home, player, farmId, region);
+        _habitatView();
     }
 
     function scout() external admitted nonReentrant returns (uint256) {
@@ -185,7 +198,7 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
         (Bestiary.Recipe memory food, uint16 chance) = habitat.visitMeal(msg.sender);
         home.takeItem(msg.sender, 4000 + uint256(food.crop), food.units);
         if (food.extraUnits != 0) home.takeItem(msg.sender, 4000 + uint256(food.extra), food.extraUnits);
-        visit.chance = engine.tamingChance(msg.sender, chance);
+        visit.chance = chance;
         visit.stage = Stage.Feeding;
         emit Fed(msg.sender, visit.species, ++visit.attempts, visit.chance);
         return _request(visit, tick);
@@ -320,24 +333,37 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
 }
 
 /// @notice Bound pet ownership index and crop and region checks.
-contract Habitat {
+contract Habitat is FarmScope {
+    function _focus(uint256 key) internal override { farm.focusFarm(msg.sender, key); }
+
     using SafeERC20 for IERC20;
 
-    address public immutable wildlife = msg.sender;
+    // Constructor-only links in storage to keep deployment and runtime bytecode small.
+    address public wildlife = msg.sender;
 
-    /// One permanent repair per player and climate in this round.
+    /// One permanent repair per farm token, included in transfers.
     /// 1: Plains bridge, 2: Coast skiff, 3: Highlands bridge. Prices are whole SEED.
     uint256 public repairPrice = 100;
-    mapping(address => mapping(uint8 => bool)) public repaired;
+    mapping(uint256 => bool) public repairedFarm;
+    function repaired(address player, uint8 region) public view returns (bool) {
+        uint256 key = farm.farmKey(player);
+        if (!repairedFarm[key]) return false;
+        (,uint8 current) = Wildlife(wildlife).workshop().farmOf(player);
+        return current == region;
+    }
 
     error RepairRequired();
     error InvalidRepair();
     event RepairPriceChanged(uint64 indexed revision, uint256 price);
     event RouteRepaired(address indexed player, uint8 indexed region, uint256 price);
 
-    function setRepairPrice(uint256 price, uint64 expectedPetRevision) external {
+    function _checkAdmin(uint64 expected) private view {
         if (msg.sender != farm.owner()) revert NotPetAdmin();
-        if (expectedPetRevision != petRevision) revert StalePetRule();
+        if (expected != petRevision) revert StalePetRule();
+    }
+
+    function setRepairPrice(uint256 price, uint64 expectedPetRevision) external {
+        _checkAdmin(expectedPetRevision);
         if (price == 0 || price > 9999) revert InvalidRepair();
         repairPrice = price;
         emit RepairPriceChanged(++petRevision, price);
@@ -345,18 +371,18 @@ contract Habitat {
 
     function repair(uint8 expectedRegion, uint256 expectedPrice) external {
         Wildlife token = Wildlife(wildlife);
-        Homestead home = token.home();
+        Homestead home = farm;
         if (!home.canPlay(msg.sender) || expectedPrice != repairPrice) revert InvalidRepair();
         IRoundAccess(address(home.admission())).checkOpen(6);
         (, uint8 region) = token.workshop().farmOf(msg.sender);
-        if (expectedRegion != region || region == 0 || region > 3 || repaired[msg.sender][region]) {
+        if (expectedRegion != region || region == 0 || region > 3 || repairedFarm[home.farmKey(msg.sender)]) {
             revert InvalidRepair();
         }
-        repaired[msg.sender][region] = true;
+        repairedFarm[home.farmKey(msg.sender)] = true;
         home.currency().safeTransferFrom(msg.sender, home.shop(), expectedPrice * 1 ether);
         emit RouteRepaired(msg.sender, region, expectedPrice);
     }
-    AttributeRegistry public immutable registry;
+    AttributeRegistry public registry;
 
 
     // A meal and its base chance are fixed for all attempts of a single visit.
@@ -375,6 +401,14 @@ contract Habitat {
     uint64 public petRevision;
     mapping(uint8 => Terms) private visitor;
     mapping(address => Meal) private meals;
+    // One scouting clock per account. The requested encounter stays on its origin farm
+    // even when its owner is operating another farm during random delivery.
+    mapping(address => uint256) public visitFarm;
+    error WrongFarm();
+
+    function visitingHere(address player) public view returns (bool) {
+        return visitFarm[player] == farm.farmKey(player);
+    }
 
     error NotPetAdmin();
     error StalePetRule();
@@ -404,8 +438,7 @@ contract Habitat {
         uint256 price,
         uint64 expectedRevision
     ) external {
-        if (msg.sender != farm.owner()) revert NotPetAdmin();
-        if (expectedRevision != petRevision) revert StalePetRule();
+        _checkAdmin(expectedRevision);
         if (
             species == 0 || species > 15 || food.crop >= 16 || food.units == 0 || food.extra >= 16
                 || (food.extraUnits != 0 && food.extra == food.crop) || window == 0 || chance > 10_000
@@ -438,7 +471,11 @@ contract Habitat {
             if (stage != Wildlife.Stage.Visiting && stage != Wildlife.Stage.Feeding) return (food, 0);
         }
         Meal storage m = meals[player];
-        return (m.food, m.chance);
+        // Public quotes show the unmodified base rate. Apply the originating
+        // farm's talents exactly once, on the actual feed, before requesting VRF.
+        if (msg.sender != wildlife) return (m.food, m.chance);
+        if (!visitingHere(player)) revert WrongFarm();
+        return (m.food, farm.engine().tamingChance(player, m.chance));
     }
 
     function recipe(uint8 species) external view returns (Bestiary.Recipe memory food) {
@@ -473,6 +510,9 @@ contract Habitat {
     // Keep an O(1) ownership index separate from the ordered, bounded party.
     mapping(uint256 => uint256) private position;
     mapping(address => Held[]) private party;
+    // The account-wide party determines whether an assignment is active. Key 0
+    // is a real farm, so never infer membership from this mapping alone.
+    mapping(uint256 => uint256) public petFarm;
     mapping(address => uint64) private synced;
     mapping(uint256 => uint64) private removedAt;
     uint8 public equipLimit = 3;
@@ -481,8 +521,7 @@ contract Habitat {
     error InvalidLoadout();
 
     function setEquipLimit(uint8 n, uint64 expected) external {
-        if (msg.sender != farm.owner()) revert NotPetAdmin();
-        if (expected != petRevision) revert StalePetRule();
+        _checkAdmin(expected);
         if (n == 0 || n > Bestiary.SLOTS || n == equipLimit) revert InvalidLoadout();
         ++petRevision;
         for (uint256 i = n; i < equipLimit; ++i) removedAt[i] = petRevision;
@@ -501,7 +540,34 @@ contract Habitat {
         for (uint256 i; i < list.length; ++i) list[i] = party[player][i];
     }
 
+    function equippedForFarm(address player) public view returns (Held[] memory list) {
+        uint256 n = activeCount(player);
+        list = new Held[](n);
+        if (n == 0) return list;
+        uint256 key = farm.farmKey(player);
+        uint256 used;
+        for (uint256 i; i < n; ++i) {
+            Held storage pet = party[player][i];
+            if (petFarm[pet.id] == key) list[used++] = pet;
+        }
+        // The filtered prefix has at most n elements.
+        assembly ("memory-safe") { mstore(list, used) }
+    }
+
+    /// The roster already settled every planted plot at the old rate. Remove
+    /// only this farm's assignments, in reverse so that party order is stable.
+    function releasePets(address player, uint256 key) external {
+        if (msg.sender != address(farm.farmRoster())) revert InvalidLoadout();
+        Held[] storage team = party[player];
+        for (uint256 n = activeCount(player); n > 0; ) {
+            uint256 id = team[--n].id;
+            if (petFarm[id] == key) _change(player, id, false, false);
+        }
+    }
+
     function setEquipped(uint256 id, bool enable) external {
+        if (enable && (!farm.canPlay(msg.sender) || farm.farmKey(msg.sender) == type(uint256).max))
+            revert InvalidLoadout();
         if (position[id] == 0 || Wildlife(wildlife).ownerOf(id) != msg.sender) revert InvalidLoadout();
         _change(msg.sender, id, enable, false);
     }
@@ -511,14 +577,20 @@ contract Habitat {
         uint256 n = activeCount(player);
         uint256 i;
         while (i < n && team[i].id != id) ++i;
-        if (i == n && leaving) return;
+        if (i == n && leaving) {
+            delete petFarm[id];
+            return;
+        }
         if (enable != (i == n)) revert InvalidLoadout();
         if (enable && n >= equipLimit) revert Wildlife.NoSlot();
-        Wildlife(wildlife).checkpointPets(player);
+        if (msg.sender != address(farm.farmRoster())) Wildlife(wildlife).checkpointPets(player);
         while (team.length > n) team.pop();
         synced[player] = petRevision;
-        if (enable) team.push(held[player][position[id]-1]);
-        else {
+        if (enable) {
+            petFarm[id] = farm.farmKey(player);
+            team.push(held[player][position[id]-1]);
+        } else {
+            delete petFarm[id];
             for (; i + 1 < n; ++i) team[i] = team[i+1];
             team.pop();
         }
@@ -535,8 +607,7 @@ contract Habitat {
     event PetTuningChanged(uint64 indexed revision, uint256 odds, uint48 tuning);
 
     function setPetTuning(uint256 odds, uint48 tuning, uint64 expected) external {
-        if (msg.sender != farm.owner()) revert NotPetAdmin();
-        if (expected != petRevision) revert StalePetRule();
+        _checkAdmin(expected);
         if (!plan.validCurve(odds,tuning)
             || uint16(tuning >> 24) > 10000 || tuning >> 40 > Bestiary.SLOTS) revert InvalidLoadout();
         petOdds = odds;
@@ -590,15 +661,15 @@ contract Habitat {
     }
 
     function terrain(uint32 gen, uint64 design, uint64 version, uint8 climate) public view returns (uint16) {
-        return _factory().balanceFactory().terrain(registry.talents(),plan,gen,design,version,climate);
+        return _support().terrain(registry.talents(),plan,gen,design,version,climate);
     }
 
     // Five lanes of 32 bits. Only equipped pets benefit the player.
     function partyStats(address player, uint64 version, uint8 climate) public view returns (uint256 stats) {
-        uint256 n = activeCount(player);
+        Held[] memory petsHere = equippedForFarm(player);
         uint256 growth;
-        for (uint256 i; i < n; ++i) {
-            Held storage a = party[player][i];
+        for (uint256 i; i < petsHere.length; ++i) {
+            Held memory a = petsHere[i];
             Traits.Bonuses memory b = registry.profileAt(Traits.Category.Pet, a.generation, a.design, version).bonuses;
             growth += _adjust(a.id,b.growth);
             if (climate != 0) growth += _adjust(a.id,climate == 2 ? b.coastGrowth : terrain(a.generation,a.design,version,climate));
@@ -609,8 +680,12 @@ contract Habitat {
         stats |= growth > cap ? cap : growth;
     }
 
-    function boostAt(address player, uint64 version) external view returns (uint256) {
-        return uint32(partyStats(player,version,0));
+    function boost(address player) external view returns (uint256) {
+        return uint32(partyStats(player,type(uint64).max,0));
+    }
+
+    function slotsUsed(address player) external view returns (uint256) {
+        return activeCount(player);
     }
 
     // A nonzero weight distinguishes a saved rule, even when the species is disabled.
@@ -624,8 +699,7 @@ contract Habitat {
     }
 
     function setSpawnRule(uint8 species, Bestiary.Spawn calldata rule, uint64 expectedRevision) external {
-        if (msg.sender != farm.owner()) revert NotPetAdmin();
-        if (expectedRevision != petRevision) revert StalePetRule();
+        _checkAdmin(expectedRevision);
         if (species == 0 || species > 15 || rule.harvests > 1_000_000 || rule.kinds > 9
             || (rule.phases | rule.clearPhases) == 0 || (rule.phases | rule.clearPhases) > 4095
             || rule.seasons == 0 || rule.seasons > 15 || rule.weather == 0 || rule.weather > 15
@@ -635,47 +709,17 @@ contract Habitat {
         emit SpawnRuleChanged(species, ++petRevision, rule);
     }
 
-    struct Pool {
-        uint256 harvests;
-        uint8 kinds;
-        uint16 ripe;
-        uint8 mask;
-        uint80 weights;
-        uint8 count;
-    }
-
-    function _pool(Homestead home, address player, uint256 farmId, uint8 region)
-        private view returns (Pool memory p)
+    function _pool(address player)
+        private view returns (uint256 farmId, uint8 region, Cropland.Pool memory p)
     {
-        p.harvests = home.harvests(player, farmId);
-        uint256 seen;
-        for (uint8 i; i < 9; ++i) {
-            (Homestead.Bed memory bed, bool mature) = home.inspect(player, i);
-            if (bed.clock.duration == 0 || bed.dead || bed.weatherDead) continue;
-            uint256 bit = uint256(1) << bed.crop;
-            if ((seen & bit) == 0) {
-                ++p.kinds;
-                seen |= bit;
-            }
-            if (mature) p.ripe |= uint16(bit);
-        }
-        (WorldClock.Calendar memory cal, WorldClock.Weather weather, bool cleared) = home.currentWorld(farmId);
-        for (uint8 i; i < 5; ++i) {
-            Bestiary.Spawn memory r = spawnRule((region - 1) * 5 + i + 1);
-            if (!r.enabled || p.harvests < r.harvests || p.kinds < r.kinds) continue;
-            if (r.seasons & (1 << uint8(cal.season)) == 0 || r.weather & (1 << uint8(weather)) == 0) continue;
-            if ((r.phases | (cleared ? r.clearPhases : 0)) & (1 << cal.phase) == 0) continue;
-            if (r.matureCrop != 255 && p.ripe & (1 << r.matureCrop) == 0) continue;
-            p.mask |= uint8(1 << i);
-            p.weights |= uint80(r.weight) << (16 * i);
-            ++p.count;
-        }
+        (farmId, region) = Wildlife(wildlife).workshop().farmOf(player);
+        p = farm.cropland().scoutConditions(player, farmId, region);
     }
 
-    function scan(Homestead home, address player, uint256 farmId, uint8 region)
+    function conditions(address player)
         external view returns (uint256, uint8, uint256 harvests, uint256 level, uint8 kinds, bool matureLocal, uint8 eligible)
     {
-        Pool memory p = _pool(home, player, farmId, region);
+        (uint256 farmId, uint8 region, Cropland.Pool memory p) = _pool(player);
         level = p.harvests >= 350 ? 15 : 1 + p.harvests / 25;
         uint8 local = region == 1 ? 15 : region == 2 ? 10 : 14;
         return (farmId, region, p.harvests, level, p.kinds, p.ripe & (1 << local) != 0, p.count);
@@ -683,26 +727,24 @@ contract Habitat {
 
     /// Local species 1..5 use bits 0..4, and 16-bit weight lanes in the same order.
     function scoutPool(address player) external view returns (uint8 mask, uint80 weights) {
-        Wildlife token = Wildlife(wildlife);
-        (uint256 id, uint8 region) = token.workshop().farmOf(player);
-        Pool memory p = _pool(token.home(), player, id, region);
+        (,,Cropland.Pool memory p) = _pool(player);
         return (p.mask, p.weights);
     }
 
     function reserve(address player) external returns (uint256 farmId, uint8 region, uint8 count, uint16 rate, uint32 gen) {
         if (msg.sender != wildlife) revert NotPetAdmin();
-        Wildlife token = Wildlife(wildlife);
-        Homestead home = token.home();
+        Homestead home = farm;
         IRoundAccess(address(home.admission())).checkOpen(6);
-        (farmId, region) = token.workshop().farmOf(player);
-        Pool memory p = _pool(home, player, farmId, region);
+        Cropland.Pool memory p;
+        (farmId, region, p) = _pool(player);
         rate = home.talentLogic().encounterBps(player);
         if (p.count == 0 || rate == 0) revert Wildlife.Ineligible();
         // Leave conditions() and scoutPool() readable before purchase for discovery hints.
-        if (!repaired[player][region]) revert RepairRequired();
+        if (!repairedFarm[home.farmKey(player)]) revert RepairRequired();
         reservedOdds[player] = petOdds | home.balanceRules().balanceRevision();
         reservedTuning[player] = petTuning;
         pendingWeights[player] = p.weights;
+        visitFarm[player] = home.farmKey(player);
         lockedCooldown[player] = scoutCooldown;
         return (farmId, region, p.count, rate, registry.activePetGeneration());
     }
@@ -736,8 +778,7 @@ contract Habitat {
     event ScoutCooldownChanged(uint64 indexed revision, uint16 ticks);
 
     function setScoutCooldown(uint16 ticks, uint64 expectedRevision) external {
-        if (msg.sender != farm.owner()) revert NotPetAdmin();
-        if (expectedRevision != petRevision) revert StalePetRule();
+        _checkAdmin(expectedRevision);
         if (ticks == 0) revert InvalidPetRule();
         scoutCooldown = ticks;
         emit ScoutCooldownChanged(++petRevision, ticks);
@@ -747,11 +788,15 @@ contract Habitat {
         return ITalentLogicFactory(IInventoryFactory(farm.engine().factory()).roundFactory());
     }
 
+    function _support() private view returns (PetMetadata) {
+        return _factory().balanceFactory().support();
+    }
+
     function petAttributes(uint8 species) external view returns (string memory) {
-        return _factory().balanceFactory().speciesAttributes(address(this), species);
+        return _support().speciesAttributes(address(this), species);
     }
 
     function tokenAttributes(uint256 id) external view returns (string memory) {
-        return _factory().balanceFactory().tokenAttributes(wildlife, address(this), id);
+        return _support().tokenAttributes(wildlife, address(this), id);
     }
 }

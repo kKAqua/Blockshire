@@ -3,19 +3,17 @@ import {runInNewContext} from 'node:vm'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { roundKey, publicRound, publishRound, storedRound, applyFinal, chooseRound, sharedDraft, saveDraft } from './round-link.mjs'
+import { atomicGroups, publicActions as actions } from '../scripts/deploy-core.mjs'
 const config = JSON.parse(readFileSync(new URL('../config/genesis.dashboard.json', import.meta.url)))
 const names = ('FarmBalance TalentLogic GenesisPlan TalentBook MintController OfficialStore BuybackTreasury TriggerRegistry ' +
-  'Habitat Workshop ItemVault CharacterVault HouseVault FarmVault PetVault BalanceFactory RoundFactory WorkshopFactory RoundPolicy ' +
+  'Habitat Workshop ItemVault CharacterVault HouseVault FarmVault PetVault EstateFactory FarmSupport BalanceFactory RoundFactory WorkshopFactory RoundPolicy ' +
   'NpcBoard AttributeRegistry GameEngine RoundRandomness Genesis Homestead Wildlife Marketplace Seed ' +
   'GenesisCharacters Houses Farms Farm Items Treasury USDC Wrapper').split(' ')
-const actions = ('BalanceFactory|RoundFactory|RoundRandomness|Genesis|prepareGenesis|finalizeGenesis|Homestead|Wildlife|' +
-  'linkHomestead|linkWildlife|bind|Marketplace|MintController|bindEconomy|' +
-  'configureRound|fund|open USDC').split('|')
 const sepoliaUSDC = '0x036CbD53842c5426634e7929541eC2318f3dCF7e'
 const hex = (n,digits=64) => '0x' + n.toString(16).padStart(digits,'0')
 function fixture(local=false) {
   return {
-    schema:1,profile:local?'local':'sepolia',chainId:local?31337:84532,speed:10,tag:'ver-004-rc4',roundId:hex(300),
+    schema:1,profile:local?'local':'sepolia',chainId:local?31337:84532,speed:1,tag:'ver-004-rc4',roundId:hex(300),
     maxFeeWei:'250000000', genesis:structuredClone(config),genesisDigest:hex(301),
     addresses:Object.fromEntries(names.map((n,i)=>[n,!local && n==='USDC' ? sepoliaUSDC : hex(i+1,40)])),
     codeHashes:Object.fromEntries(names.map((n,i)=>[n,hex(200+i)])),
@@ -59,7 +57,8 @@ test('RC4 requires the selected chain USDC layout and preserves older browser re
   const env=mockEnv()
   for (const local of [false,true]) {
     const m=fixture(local)
-    assert.equal(m.receipts.length,17+Number(local))
+    assert.equal(m.receipts.length,actions.length+Number(local))
+    assert.deepEqual(m.receipts.slice(Number(local),Number(local)+3).map(r=>r.action),['EstateFactory','FarmSupport','BalanceFactory'])
     assert.deepEqual(m.receipts.slice(-2).map(r=>r.action),['fund','open USDC'])
     assert.deepEqual(publicRound(m),m)
     const old=structuredClone(m)
@@ -207,7 +206,7 @@ test('late site responses do not override local and manual selections',async t=>
 })
 
 test('reject older deployments, obsolete fixed timers and incompatible speeds', () => {
-  for (const mutate of [m=>m.tag='ver-003-rc1',m=>m.tag='ver-003-rc2',m=>m.tag='ver-003-rc3',m=>m.tag='ver-003-rc4',m=>m.tag='ver-003-rc5',m=>m.tag='ver-004-rc1',m=>m.tag='ver-004-rc2',m=>m.tag='ver-004-rc3',m=>m.tag='ver-004-rc5',m=>m.tag='ver-002-rc2',m=>m.speed=1,m=>m.genesis.crops[0].waterDays=2]) {
+  for (const mutate of [m=>m.tag='ver-003-rc1',m=>m.tag='ver-003-rc2',m=>m.tag='ver-003-rc3',m=>m.tag='ver-003-rc4',m=>m.tag='ver-003-rc5',m=>m.tag='ver-004-rc1',m=>m.tag='ver-004-rc2',m=>m.tag='ver-004-rc3',m=>m.tag='ver-004-rc5',m=>m.tag='ver-002-rc2',m=>m.speed=10,m=>m.genesis.crops[0].waterDays=2]) {
     const m=fixture()
     mutate(m)
     assert.throws(()=>publicRound(m))
@@ -242,7 +241,8 @@ test('older checkpoints, complete manifests and browser data cannot replace Ver.
 test('receipt reuse is limited to complete atomic groups in a single block', () => {
   for (const local of [false,true]) {
     const m=fixture(local), rows=m.receipts, offset=Number(local)
-    for (const [start,count] of [[4,2],[8,3],[13,2],[15,2]]) {
+    for (const batch of atomicGroups) {
+      const start=actions.indexOf(batch[0]),count=batch.length
       const group=rows.slice(offset+start,offset+start+count)
       for (const r of group.slice(1)) {
         Object.assign(r,group[0],{action:r.action})
@@ -256,9 +256,9 @@ test('receipt reuse is limited to complete atomic groups in a single block', () 
       changed.receipts[offset+start+1].block++
       assert.throws(()=>publicRound(changed))
     }
-    assert.equal(new Set(rows.map(row=>row.hash)).size,12+offset)
-    const other=rows[offset+11]
-    Object.assign(other,rows[offset+4],{action:other.action})
+    assert.equal(new Set(rows.map(row=>row.hash)).size,actions.length-atomicGroups.reduce((n,batch)=>n+batch.length-1,0)+offset)
+    const other=rows.find(r=>r.action==='Marketplace')
+    Object.assign(other,rows.find(r=>r.action==='prepareGenesis'),{action:other.action})
     assert.throws(()=>publicRound(m))
   }
 })

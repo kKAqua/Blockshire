@@ -158,7 +158,7 @@ contract TavernTest is EconomyFixture {
         assert(r.asset == address(home.items()) && r.item == id && r.reward / 1 ether == 140 && r.units == 1);
         seed.deliver(0, 0);
         vm.stopPrank();
-        assert(home.items().balanceOf(ALICE, id) == 0 && seed.balanceOf(ALICE) == 1000 ether + r.reward);
+        assert(home.items().balanceOf(ALICE, id) == 0 && seed.balanceOf(ALICE) == r.reward);
         assert(seed.candidateCount() == 1);
     }
 
@@ -179,7 +179,7 @@ contract TavernTest is EconomyFixture {
             seed.deliver(day, i);
         }
         vm.stopPrank();
-        assert(seed.totalSupply() == supply && seed.balanceOf(ALICE) == 1000 ether + paid);
+        assert(seed.totalSupply() == supply && seed.balanceOf(ALICE) == paid);
         assert(_mask(ALICE) == 7 && _mask(BOB) == 0);
         vm.startPrank(BOB);
         seed.deliver(day, 0);
@@ -243,7 +243,7 @@ contract TavernTest is EconomyFixture {
         _draw(ALICE, Genesis.Category.House, 0);
         vm.startPrank(ALICE);
         for (uint8 i; i < 3; ++i) {
-            home.equip(AssetRegistry.Kind(i), 0);
+            home.equip(AssetRegistry.Kind(i == 0 ? 0 : 3 - i), 0);
         }
         seed.approve(address(home), 5 ether);
         home.buy(3000, 1);

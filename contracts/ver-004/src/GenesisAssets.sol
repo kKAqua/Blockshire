@@ -9,6 +9,7 @@ import {GenesisPlan} from "./GenesisPlan.sol";
 
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
+import {ERC721Enumerable} from "@openzeppelin/contracts/token/ERC721/extensions/ERC721Enumerable.sol";
 import {ERC1155} from "@openzeppelin/contracts/token/ERC1155/ERC1155.sol";
 
 import {Outflow, Tracked1155} from "./Outflow.sol";
@@ -40,13 +41,10 @@ interface IRewardBoard {
 }
 
 interface IRewardWorld {
-    function homestead() external view returns (IRewardHome);
+    function paidDraw() external view returns (IStarterGrant);
 }
-interface IRewardHome {
-    function balanceRules() external view returns (IRewardRates);
-}
-interface IRewardRates {
-    function starterGrant() external view returns (uint256);
+interface IStarterGrant {
+    function grantAmount(address player) external view returns (uint256);
 }
 
 /// @dev GenesisPlan has no minting authority. Its existing owner and one-way
@@ -83,9 +81,9 @@ contract Seed is ERC20, Tavern, GenesisPlan {
     }
 
     function grant(address player) external returns (uint256 amount) {
-        if (msg.sender != issuer) revert NotIssuer();
-        IRewardHome farm = IRewardWorld(issuer).homestead();
-        amount = address(farm) == address(0) ? STARTER_GRANT : farm.balanceRules().starterGrant();
+        IStarterGrant draw = IRewardWorld(issuer).paidDraw();
+        if (msg.sender != address(draw)) revert NotIssuer();
+        amount = draw.grantAmount(player);
         _reward(player, amount);
     }
 
@@ -130,6 +128,17 @@ contract GenesisCharacters is ERC721, GenesisIssued, Outflow, ReadableAsset {
         return _metadata(id);
     }
 
+    /// The first grant changes the rights sold with a character. Cancel the
+    /// old market quote even if that character never left the seller.
+    function invalidateNameListing(address player, uint256 id) external {
+        if (msg.sender != address(IRewardWorld(address(reader)).paidDraw())) revert InvalidIdentity();
+        ++outflow[player][id];
+    }
+
+    function invalidateListing(address player, uint256 id) external onlyIssuer {
+        ++outflow[player][id];
+    }
+
     function mint(address player, uint256 tokenId) external onlyIssuer {
         if (tokenId >= 13) revert InvalidIdentity();
         // Founder identity is fully determined by its permanent ID. Avoid two writes in the VRF callback.
@@ -170,34 +179,54 @@ contract GenesisCharacters is ERC721, GenesisIssued, Outflow, ReadableAsset {
     }
 }
 
-/// @notice Two deployments, each with its own balances, approvals, metadata and outflow versions.
-contract PropertyCollection is Tracked1155, GenesisIssued, ReadableAsset {
+/// @notice One permanent ID per property. The low word selects the immutable
+/// design. The high word is the zero-based serial within that design.
+/// Collection enumeration is append-only, so a paged wish never skips a
+/// property when an owner sends another property to the treasury.
+contract PropertyCollection is ERC721Enumerable, GenesisIssued, Outflow, ReadableAsset {
     bool public immutable isFarm;
+    mapping(uint256 design => uint256 count) public issued;
+    error InvalidIdentity();
 
-    constructor(address game, bool farm) ERC1155("") ReadableAsset(game) {
+    constructor(address game, bool farm)
+        ERC721(farm ? "BlockShire Farms" : "BlockShire Houses", farm ? "BSF" : "BSH") ReadableAsset(game)
+    {
         isFarm = farm;
     }
 
-    function name() external view returns (string memory) {
-        return isFarm ? "BlockShire Farms" : "BlockShire Houses";
-    }
-
-    function symbol() external view returns (string memory) {
-        return isFarm ? "BSF" : "BSH";
-    }
-
-    function uri(uint256 id) public view override returns (string memory) {
+    function tokenURI(uint256 id) public view override returns (string memory) {
         return _metadata(id);
     }
 
-    function mint(address player, uint256 id) external onlyIssuer {
-        _mint(player, id, 1, "");
+    function designOf(uint256 id) external view returns (uint32) {
+        _requireOwned(id);
+        return uint32(id);
     }
 
-    // Inspect the final balance once, including when a batch contains repeated IDs.
-    function _update(address from, address to, uint256[] memory ids, uint256[] memory amounts) internal override {
-        super._update(from, to, ids, amounts);
-        if (from != address(0) && from != to) IEquipmentHooks(issuer).propertiesDeparted(from);
+    function ownedBy(address player, uint256 id) external view returns (bool) {
+        return player != address(0) && _ownerOf(id) == player;
+    }
+
+    function tokensOf(address player) external view returns (uint256[] memory ids) {
+        ids = new uint256[](balanceOf(player));
+        for (uint256 i; i < ids.length; ++i) ids[i] = tokenOfOwnerByIndex(player, i);
+    }
+
+    function mint(address player, uint256 design) external onlyIssuer returns (uint256 id) {
+        uint256 serial = issued[design]++;
+        // A 21-bit serial and 32-bit design keep every ID lossless in the
+        // Editor and wallet views, including the final serial of a design.
+        if (design > type(uint32).max || serial >= (1 << 21)) revert InvalidIdentity();
+        id = (serial << 32) | design;
+        _safeMint(player, id);
+    }
+
+    function _update(address to, uint256 id, address auth) internal override returns (address from) {
+        from = super._update(to, id, auth);
+        if (from != address(0) && from != to) {
+            ++outflow[from][id];
+            IEquipmentHooks(issuer).propertiesDeparted(from);
+        }
     }
 }
 

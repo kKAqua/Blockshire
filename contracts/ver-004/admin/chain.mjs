@@ -1,10 +1,13 @@
 // No arbitrary contract calls or keys. A verified manifest and the app's own ABI
 // identify allowed destinations. The target contracts always enforce permissions.
 import { checkTargets, confirmWalletTx } from './wallet-check.mjs?v=usdc1'
+import {readDraw,weightsFor,batchArgs,caps,drawAbi,renameValue} from './draw.mjs'
+import { rosterAbi, farmLimits, farmName, regrowthArgs } from './farm-roster.mjs'
 import { BrowserProvider, Contract, ZeroAddress, formatUnits, AbiCoder, keccak256, getAddress, zeroPadValue, id as topicHash } from 'ethers'
 import { verifyLive, network, check, physicalRoles, circleUSDC } from '../scripts/deploy-core.mjs?v=usdc1'
 import {
   initial, animalTermsArgs, animalStages, units,
+  holders,custody,withdrawalMethods,custodyUnits,
   itemEffects, waterTools, materialIds,
   design,
   uid,
@@ -23,6 +26,18 @@ import { allFields, effectIds } from '../scripts/talents.mjs?v=tv1'
 
 import { unpackPalette, readWorld, worldMethods, revisionFor } from './world.mjs?v=usdc1'
 import { decodeSpawnRule } from './spawn.mjs?v=pet5'
+// Discovered only from a verified Genesis. Most releases leave this address
+// unset. Unbound games need neither a manifest entry nor a dummy contract.
+export const wishingAbi=[
+  'function game() view returns(address)','function home() view returns(address)',
+  'function store() view returns(address)','function seed() view returns(address)',
+  'function assigned(address asset,uint256 id) view returns(uint256)',
+  'function escrowedSeed() view returns(uint256)',
+  'function withdraw(address token,address recipient,uint256 amount)',
+  'function withdraw721(address token,address recipient,uint256 id)',
+  'function withdraw1155(address token,address recipient,uint256 id,uint256 amount)',
+  'event Withdrawn(address indexed token,address indexed recipient,uint256 id,uint256 amount)',
+]
 const allowed = {
   AttributeRegistry: [
     'setGeneration',
@@ -32,21 +47,23 @@ const allowed = {
     'registerItem',
   ],
   Homestead: ['registerPropertyWithBonuses'],
+  FarmRoster: ['setLimits','nameFarm','setRegrowth'],
+  PaidDraw: ['setRenameFee','openBatch','setWeights','closeBatch'],
   Habitat: ['setPetRule','setSpawnRule','setScoutCooldown','setEquipLimit','setPetTuning','setRepairPrice'],
   FarmBalance: ['setPalette','setCropRule', 'setBreedRule',...worldMethods],
   TalentLogic: ['setEffectBps', 'setFill', 'setDurability', 'setMaterialCost'],
   TalentBook: ['editRaceChecked', 'editDesignChecked'],
   MintController: ['configureChecked', 'mintStock'],
-  OfficialStore: ['listChecked', 'burnProduce', 'setPriceChecked', 'setBudgetChecked','setAnimalTerms'],
+  OfficialStore: [...withdrawalMethods,'listChecked', 'burnProduce', 'setPriceChecked', 'setBudgetChecked','setAnimalTerms'],
   NpcBoard: ['addNpc', 'editNpc', 'removeNpc', 'setBudgets', 'setQuestScale', 'setQuestTerms'],
   RoundPolicy: ['setPaused','setSpeed','setWishLimits','setMaxLifespan'],
   Marketplace: ['setFee'],
   Genesis: ['setBaseURI', 'setImageURI', 'setPrice'],
-  Treasury: ['withdraw'],
-  ...Object.fromEntries(vaults.map((k) => [k, ['forward']])),
+  Treasury: withdrawalMethods, BuybackTreasury: withdrawalMethods, WishingPool:withdrawalMethods,
+  ...Object.fromEntries(vaults.map((k) => [k, ['forward',...withdrawalMethods]])),
 }
 const role = (target) =>
-  target === 'RoundPolicy' || target === 'Genesis' ? 'Genesis' : target === 'Treasury' ? 'Treasury' : 'Homestead'
+  target === 'PaidDraw' || target === 'RoundPolicy' || target === 'Genesis' ? 'Genesis' : target === 'Treasury' ? 'Treasury' : 'Homestead'
 const plain = (x) => JSON.parse(readable(x.toObject(true)))
 const hash = (types, args) => keccak256(AbiCoder.defaultAbiCoder().encode(types, args))
 const isZero = (x) => x === ZeroAddress
@@ -74,7 +91,7 @@ async function scan(provider, addresses, from, to, topics) {
 // Circle USDC is shared by every application on the test network. Query
 // only transfers to or from this round's custodians and count internal moves once.
 export async function usdcTransfers(provider,a,from,to) {
-  const holders=[...new Set(['Treasury','BuybackTreasury','OfficialStore',...vaults]
+  const holders=[...new Set(['Treasury','BuybackTreasury','OfficialStore','WishingPool',...vaults]
     .filter(k=>a[k]).map(k=>zeroPadValue(a[k],32).toLowerCase()))]
   check(holders.length>0 && a.USDC,'缺少本轮 USDC 或金库地址')
   const transfer=topicHash('Transfer(address,address,uint256)')
@@ -99,6 +116,15 @@ export function indexEvents(s, logs, contracts, addresses) {
   const physical = physicalRoles(addresses)
   const byAddress = Object.fromEntries(physical.map(n => [ll(addresses[n]), n]))
   s.vaultRoles = vaults.filter(n => physical.includes(n))
+  s.livestock={}
+  s.wishingPool=!!addresses.WishingPool
+  if(addresses.PaidDraw){
+    s.grantStats={earned:0,paid:0,paidAmount:'0',pendingAmount:'0'}
+    s.renameStats={named:0,paid:0,income:'0'}
+    s.grantCharacters={}
+    s.characterNames={}
+  }
+  const custodians=holders(s)
   // A merged address may emit events from both interfaces. Resolve the
   // logical source by topic before parsing, so each log is applied once.
   const eventRoles = new Map()
@@ -117,8 +143,9 @@ export function indexEvents(s, logs, contracts, addresses) {
     changes = [],
     moves = []
   const byDesign = new Map(s.rows.map((r) => [key(r), r]))
-  const token = (asset, id) => ids.get(tokenKey(asset, id))
-  for (const r of s.rows) if (!unique(r.c)) ids.set(tokenKey(r.collection, r.id), r)
+  // Property serials live in the upper 32 bits. Keep the full token ID for balances and listings.
+  const token = (asset, id) => ids.get(tokenKey(asset,[groups[1],groups[2]].includes(asset)?BigInt(id)&0xffffffffn:id))
+  for (const r of s.rows) if (!unique(r.c)||[1,2].includes(r.c)) ids.set(tokenKey(r.collection, r.id), r)
   for (const log of logs) {
     const contract = eventRoles.get(ll(log.address) + '/' + log.topics[0]) ?? byAddress[ll(log.address)],
       event = contracts[contract].interface.parseLog(log)
@@ -136,13 +163,13 @@ export function indexEvents(s, logs, contracts, addresses) {
       s.rows.push(r)
       rows.set(r.key, r)
       byDesign.set(key(r), r)
-      if (!unique(c)) ids.set(tokenKey(r.collection, id), r)
+      if (!unique(c)||[1,2].includes(c)) ids.set(tokenKey(r.collection, id), r)
     }
     if (name === 'CharacterBound') ids.set(tokenKey('GenesisCharacters', a[0]), rows.get(uid(0, a[1], a[2])))
     if (name === 'Tamed' && a[3] === 1n) ids.set(tokenKey('Wildlife', a[1]), rows.get(uid(3, 1, a[2])))
     if (contract === 'MintController' && name === 'Issued') {
       const r = byDesign.get(a[0])
-      if (r && unique(r.c)) ids.set(tokenKey(r.collection, a[2]), r)
+      if (r && [0,3].includes(r.c)) ids.set(tokenKey(r.collection, a[2]), r)
     }
     if (name === 'PropertyRegistered') {
       const r = rows.get(uid(a[1], a[2], a[0]))
@@ -162,6 +189,11 @@ export function indexEvents(s, logs, contracts, addresses) {
       if (r) r.price = plain(a[1])
     }
     if (name === 'Budget') s.budgets[Number(a[0])] = String(a[1])
+    if (name==='Transfer'&&contract==='Animals'){
+      const from=byAddress[ll(a[0])],to=byAddress[ll(a[1])]
+      if(custodians.includes(from))delete (s.livestock[from]??={})[a[2]]
+      if(custodians.includes(to))(s.livestock[to]??={})[a[2]]='1'
+    }
     if (name === 'Transfer' && groups.includes(contract)) moves.push([contract, a[0], a[1], a[2], 1n])
     if (name === 'TransferSingle') moves.push([contract, a[1], a[2], a[3], a[4]])
     if (name === 'TransferBatch') a[3].forEach((id, i) => moves.push([contract, a[1], a[2], id, a[4][i]]))
@@ -177,9 +209,9 @@ export function indexEvents(s, logs, contracts, addresses) {
       })
     const cash =
       name === 'Transfer' &&
-      !groups.includes(contract) &&
+      ['Seed','USDC'].includes(contract) &&
       [a[0], a[1]].some((x) =>
-        [...vaults, 'Treasury', 'OfficialStore', 'BuybackTreasury'].includes(byAddress[ll(x)]),
+        custodians.includes(byAddress[ll(x)]),
       )
     if (
       cash ||
@@ -187,6 +219,8 @@ export function indexEvents(s, logs, contracts, addresses) {
       (contract === 'Marketplace' && name==='FeeChanged') ||
       (contract === 'Habitat' && ['PetRuleChanged','SpawnRuleChanged','ScoutCooldownChanged','EquipLimitChanged','PetTuningChanged','RepairPriceChanged'].includes(name)) ||
       contract === 'FarmBalance' ||
+      contract === 'PaidDraw' ||
+      contract === 'FarmRoster' ||
       (contract === 'TalentLogic' && ['EffectSet','FillSet','DurabilitySet','MaterialSet'].includes(name)) ||
       (contract === 'NpcBoard' && ['NpcChanged', 'NpcRemoved', 'BudgetsChanged', 'QuestScaleChanged', 'QuestTermsChanged'].includes(name)) ||
       [
@@ -203,7 +237,7 @@ export function indexEvents(s, logs, contracts, addresses) {
         'ImageChanged',
         'QuoteChanged',
         'Settled',
-        'Withdrawn',
+        'Withdrawn','AssetWithdrawn',
         'EditionOpened',
         'DesignCapacity',
         'Prepared',
@@ -219,8 +253,57 @@ export function indexEvents(s, logs, contracts, addresses) {
         tx: log.transactionHash,
         cash,
       }
+      if(name==='Withdrawn'||name==='AssetWithdrawn'){
+        const asset=byAddress[ll(a[0])]||a[0]
+        const erc20=['Seed','USDC'].includes(asset)
+        const qty=contract==='Treasury'&&name==='Withdrawn'?a[2]:a[3]
+        item.label='管理员提取 · '+(asset==='Seed'?'SEED':asset)+(erc20?'':' #'+a[2])+' × '+custodyUnits(asset,qty)+' → '+a[1]
+        // ERC20 transfers have one separately indexed cash movement.
+        item.cash=!erc20
+      }
       if (contract==='USDC' && name==='Transfer')
         item.label='USDC 划转 · '+formatUnits(a[2],6)+' USDC'
+      if(contract==='PaidDraw'){
+        if(name==='CharacterRenamed'){
+          if(!s.characterNames[a[1]])++s.renameStats.named
+          check(/^[A-Za-z0-9]{1,10}$/.test(a[2]),'人物命名事件无效')
+          s.characterNames[a[1]]=a[2]
+          item.label='人物 #'+a[1]+' · 已命名为 '+a[2]+' · '+a[0]
+        }
+        if(name==='RenamePaid'){
+          ++s.renameStats.paid
+          s.renameStats.income=add(s.renameStats.income,a[2])
+          item.label='付费改名 · 人物 #'+a[1]+' · '+units(a[2])+' SEED · '+a[0]
+        }
+        if(name==='RenameFeeChanged')item.label='人物改名费用 · '+units(a[0])+' SEED'
+        if(name==='GrantEarned'){
+          check(!s.grantCharacters[a[1]],'人物奖励记录重复，请核对本轮合约')
+          s.grantCharacters[a[1]]=true
+          ++s.grantStats.earned
+          s.grantStats.pendingAmount=add(s.grantStats.pendingAmount,a[2])
+          item.label='首次有效装配 · 人物 #'+a[1]+' · '+units(a[2])+' SEED · '+a[0]
+        }
+        if(name==='GrantPaid'){
+          ++s.grantStats.paid
+          s.grantStats.pendingAmount=add(s.grantStats.pendingAmount,-a[1])
+          s.grantStats.paidAmount=add(s.grantStats.paidAmount,a[1])
+          item.label='发放新手奖励 · '+units(a[1])+' SEED → '+a[0]
+        }
+        if(name==='BatchOpened')item.label='开放第 '+a[0]+' 批 · '+(a[1]===1n?'房屋':'农场')+' × '+a[4]+
+          ' · '+(a[2]===addresses.Seed?units(a[3])+' SEED':formatUnits(a[3],6)+' USDC')
+        if(name==='BatchClosed')item.label='关闭第 '+a[0]+' 批'
+        if(name==='Purchased')item.label='付费抽卡 · 第 '+a[1]+' 批 #'+a[0]
+        if(name==='Reserved')item.label='已确定款式 · 抽卡 #'+a[0]+' 款式 #'+a[1]
+        if(name==='Delivered')item.label='铸造到账 · 抽卡 #'+a[0]+' Token #'+a[1]
+        if(name==='WeightsChanged')item.label='调整首抽权重 · '+(a[0]===1n?'房屋':'农场')
+      }
+      if(contract==='FarmRoster'&&name==='FarmNamed'){
+        const row=token('Farms',a[0])
+        if(row){
+          row.mapName=a[1]
+          item.key=row.key
+        }
+      }
       if (contract==='OfficialStore' && name==='AnimalRepurchased') {
         item.key=uid(6,1,5000+Number(a[2]))
         item.label='收购活体 #'+a[1]+' · 品种 #'+(5000+Number(a[2]))+' · '+animalStages[Number(a[3])]+' · '+units(a[4])+' SEED'
@@ -289,7 +372,7 @@ export function indexEvents(s, logs, contracts, addresses) {
     ]) {
       const name = byAddress[ll(wallet)]
       if (name === 'OfficialStore') r.inventory[id] = add(r.inventory[id], delta)
-      if (vaults.includes(name)) {
+      if (name!=='OfficialStore' && custodians.includes(name)) {
         const bag = ((r.vaults ??= {})[name] ??= {})
         bag[id] = add(bag[id], delta)
       }
@@ -393,6 +476,18 @@ export async function readPetRules(s, habitat, at) {
   }
 }
 
+export async function readPoolReservations(s,pool,a,at) {
+  s.wishEscrow=String(await pool.escrowedSeed(at))
+  s.wishAssigned={}
+  const items=custody(s,'WishingPool').filter(x=>x.id!=null)
+  for(let start=0;start<items.length;start+=12){
+    await Promise.all(items.slice(start,start+12).map(async x=>{
+      const reserved=await pool.assigned(a[x.token],x.id,at)
+      check(reserved<=BigInt(x.held),'许愿池分配记录与库存不匹配')
+      s.wishAssigned[x.token+'/'+x.id]=String(reserved)
+    }))
+  }
+}
 export async function snapshot(data, m, p, c, account) {
   const a = m.addresses,
     s = initial(data, m.genesis)
@@ -405,7 +500,7 @@ export async function snapshot(data, m, p, c, account) {
   const watched = [
     ...groups, 'Homestead', 'Genesis', 'GenesisPlan', 'MintController', 'AttributeRegistry', 'TalentBook',
     'FarmBalance', 'Habitat', 'TalentLogic', 'OfficialStore', 'NpcBoard', 'RoundPolicy', 'Marketplace',
-    'Seed', 'Treasury',
+    'Seed', 'Treasury', 'FarmRoster','PaidDraw','Animals','BuybackTreasury','WishingPool',...vaults,
   ]
   const [gameLogs,transfers]=await Promise.all([
     scan(p,physicalRoles(a).filter(n=>watched.includes(n)).map(n=>a[n]),receipt.blockNumber,blockTag),
@@ -416,8 +511,18 @@ export async function snapshot(data, m, p, c, account) {
   // Earlier RC4 contracts used a flat 1 SEED price for all unquoted designs.
   if(!c.RoundPolicy.wishLimits)for(const row of s.rows)if(row.price.version==='0')row.price.sale=row.price.buyback
   s.block = blockTag
+  s.custodyExtra={}
+  await Promise.all(holders(s).filter(n=>n!=='Treasury').map(async n=>{
+    const extra=s.custodyExtra[n]={}
+    extra.USDC=String(await c.USDC.balanceOf(a[n],at))
+    if(n==='OfficialStore'||n==='WishingPool')extra.Seed=String(await c.Seed.balanceOf(a[n],at))
+    if(n==='WishingPool')await readPoolReservations(s,c.WishingPool,a,at)
+  }))
   s.account = account
   s.owners = {}
+  s.regrowth=c.FarmRoster?await Promise.all(s.plan.crops.map(async (_,i)=>
+    regrowthArgs(i,...await c.FarmRoster.regrowth(i,at)).slice(1))):null
+  s.farmLimits=c.FarmRoster?farmLimits(...await c.FarmRoster.limits(at)):null
   const [wallets, supply, reserve, treasury, activation, revision, tick, seats, speed, count, questBudget, vrf, outstanding] = await Promise.all([
     c.Genesis.admitted(at),
     c.Seed.totalSupply(at),
@@ -460,8 +565,11 @@ export async function snapshot(data, m, p, c, account) {
   s.day = Number(day.dayIndex)
   s.clock = { night: day.night, minute: Number(day.minuteOfDay), dayBlock: Number(day.dayBlock) }
   s.free = [String(seats)]
+  s.availableByDesign={}
+  s.drawPending={}
   check(BigInt(s.history.filter((e) => e.event === 'TalentChanged').length) >= revision, '天赋事件记录不完整')
   await Promise.all([
+    readDraw(s,c,a,at),
     readFarmRules(s, c.FarmBalance, at),
     readAnimalTerms(s,c.OfficialStore,at),
     Promise.all(Object.keys(s.palettes).map(async id=>{s.palettes[id]=unpackPalette(...await c.FarmBalance.paletteAt(id,2n**64n-1n,at))})),
@@ -482,7 +590,11 @@ export async function snapshot(data, m, p, c, account) {
       s.vaultBalances[n] = String(await c.Seed.balanceOf(a[n], at))
     }),
     ...[1, 2].map(async (i) => {
-      s.free[i] = String((await c.AttributeRegistry.genesisAvailability(i, at)).available)
+      const [supply,free,available]=await c.AttributeRegistry.genesisAvailability(i, at)
+      check(String(supply.limits)===String(caps[i]),'创世发行上限与当前管理台不一致')
+      s.free[i]=String(available)
+      s.availableByDesign[i]=Array.from(free,Number)
+      s.drawPending[i]=Number(supply.pending)
     }),
     ...managed.map(async (i) => {
       const g = Number(await c.AttributeRegistry.latest(i, at))
@@ -504,7 +616,7 @@ export async function openRound(wallet, data, m, account) {
   check(
     ['local', 'sepolia'].includes(m.profile) &&
       m.chainId === (m.profile === 'local' ? 31337 : 84532) &&
-      m.schema === 1 && m.tag === 'ver-004-rc4' && m.speed === 10 &&
+      m.schema === 1 && m.tag === 'ver-004-rc4' && m.speed === 1 &&
       m.addresses?.FarmBalance && m.addresses.TalentBook &&
       m.addresses.NpcBoard && m.addresses.USDC &&
       (m.chainId===31337||addr(m.addresses.USDC)===circleUSDC) &&
@@ -528,6 +640,36 @@ export async function openRound(wallet, data, m, account) {
       Object.keys(data.abi).map((n) => [n, new Contract(addr(a[n]), data.abi[n], provider)]),
     )
     await verifyLive(provider, m.profile, m, data.abi)
+    // A child created by Homestead isn't a separately supplied manifest role.
+    // Pin its identity and code for final wallet checks without changing the published manifest.
+    let targets=m
+    if(c.Homestead.farmRoster){
+      const roster=addr(await c.Homestead.farmRoster())
+      const code=await provider.getCode(roster)
+      c.FarmRoster=new Contract(roster,rosterAbi,provider)
+      check(code!=='0x'&&getAddress(await c.FarmRoster.home())===getAddress(a.Homestead),'农场装配合约与当前家园不符')
+      targets={...m,addresses:{...a,FarmRoster:roster},codeHashes:{...m.codeHashes,FarmRoster:keccak256(code)}}
+      physicalRoles(targets.addresses)
+    }
+    if(c.Genesis.paidDraw){
+      const paid=addr(await c.Genesis.paidDraw())
+      const code=await provider.getCode(paid)
+      c.PaidDraw=new Contract(paid,drawAbi,provider)
+      check(code!=='0x'&&getAddress(await c.PaidDraw.game())===getAddress(a.Genesis),'抽卡合约与当前轮次不符')
+      targets={...targets,addresses:{...targets.addresses,PaidDraw:paid},codeHashes:{...targets.codeHashes,PaidDraw:keccak256(code)}}
+      physicalRoles(targets.addresses)
+    }
+    if(c.RoundPolicy.animalNFT){
+      const animals=addr(await c.RoundPolicy.animalNFT())
+      const code=await provider.getCode(animals)
+      c.Animals=new Contract(animals,[
+        'function policy() view returns(address)','function ownerOf(uint256 id) view returns(address)',
+        'event Transfer(address indexed from,address indexed to,uint256 indexed tokenId)',
+      ],provider)
+      check(code!=='0x'&&getAddress(await c.Animals.policy())===getAddress(a.RoundPolicy),'动物 NFT 与本轮不符')
+      targets={...targets,addresses:{...targets.addresses,Animals:animals},codeHashes:{...targets.codeHashes,Animals:keccak256(code)}}
+      physicalRoles(targets.addresses)
+    }
     check(getAddress(await c.Homestead.balanceRules()) === getAddress(a.FarmBalance), '农牧配置合约与本轮部署不符')
     try {
       await c.OfficialStore.pricing(0, 1, 0)
@@ -545,8 +687,29 @@ export async function openRound(wallet, data, m, account) {
       return Number(result)
     }
     normalized.genesis = unpack(genesis, c.GenesisPlan.interface.getFunction('read').outputs[0])
-    const reload = () => snapshot(data, normalized, provider, c, account)
-    const state = await reload()
+    let state
+    const reload=async()=>{
+      // Binding is optional and may occur after the initial deployment.
+      if(c.Genesis.wishingPool){
+        const address=await c.Genesis.wishingPool()
+        if(c.WishingPool)check(address===targets.addresses.WishingPool,'许愿池地址已变化，请重新连接')
+        else if(address!==ZeroAddress){
+          const pool=new Contract(address,wishingAbi,provider)
+          const [code,game,home,store,seed]=await Promise.all([
+            provider.getCode(address),pool.game(),pool.home(),pool.store(),pool.seed(),
+          ])
+          check(code!=='0x'&&game===a.Genesis&&home===a.Homestead&&store===a.OfficialStore&&seed===a.Seed,
+            '许愿池与本轮部署不符')
+          const next={...targets.addresses,WishingPool:address}
+          physicalRoles(next)
+          targets={...targets,addresses:next,codeHashes:{...targets.codeHashes,WishingPool:keccak256(code)}}
+          c.WishingPool=pool
+        }
+      }
+      state=await snapshot(data,{...normalized,addresses:targets.addresses},provider,c,account)
+      return state
+    }
+    await reload()
     const assertSession = async () => {
       check(Number(await wallet.request({ method: 'eth_chainId' })) === m.chainId, '网络已变更，请重新连接')
       const who = (await wallet.request({ method: 'eth_accounts' }))[0]
@@ -554,16 +717,70 @@ export async function openRound(wallet, data, m, account) {
     }
     async function prepare(op) {
       check(Object.hasOwn(allowed, op.target) && allowed[op.target].includes(op.method), '不支持的管理操作')
-      if (op.method==='setPrice'||op.method==='withdraw') {
+      if(withdrawalMethods.includes(op.method)){
+        const tokens=op.method==='withdraw'?['Seed','USDC']:op.method==='withdraw721'?[...groups.slice(0,4),'Animals']:groups.slice(4)
+        const [asset,to,id,qty]=op.args,token=op.token
+        check(holders(state).includes(op.target)&&tokens.includes(token)&&asset&&asset===targets.addresses[token],
+          '资产与本轮清单或预览不匹配')
+        const from=targets.addresses[op.target]
+        if(op.target==='WishingPool'){
+          check(c.WishingPool&&from===await c.Genesis.wishingPool(),'许愿池地址已变化，请重新连接')
+          if(token==='Seed')check(BigInt(id)+await c.WishingPool.escrowedSeed()<=await c.Seed.balanceOf(from),
+            '不得动用待结算或退款的 SEED')
+          if(op.method!=='withdraw')check(await c.WishingPool.assigned(asset,id)+BigInt(qty??1)<=
+            (op.method==='withdraw721'?1n:await c[token].balanceOf(from,id)),'该资产已分配给许愿玩家')
+        }
+        check(addr(to)!==from,'请换用不同于转出金库的收款地址')
+        if(op.method==='withdraw721'){
+          check(await c[token].ownerOf(id)===from,'该 NFT 已转出')
+        }else{
+          const n=BigInt(op.method==='withdraw'?id:qty)
+          check(n>0n&&n<=await c[token].balanceOf(from,...(op.method==='withdraw'?[]:[id])),'转出数量超过余额')
+          if(token==='Seed'){
+            check(n%10n**18n===0n,'请输入整数 SEED')
+            if(op.target==='BuybackTreasury')check(n<=await c.Seed.availableReserve(),'不得动用已预留任务奖励')
+            if(!op.outgoing)check(to===a.BuybackTreasury,'储备划转地址错误')
+          }
+        }
+      }
+      if (op.method==='setPrice') {
         const [token]=op.args
-        const currency=token===a.USDC?'USDC':op.method==='withdraw'&&token===a.Seed?'Seed':null
+        const currency=token===a.USDC?'USDC':null
         check(currency&&(!op.token||op.token===currency),'资产与本轮清单或预览不匹配')
-        if(currency==='Seed')check(op.args[1]===a.BuybackTreasury,'SEED 只能划入本轮储备')
       }
       if (op.method === 'setMaxLifespan') check(c.RoundPolicy.lifespanRevision,'本轮不支持极限寿命')
       if (op.method === 'forward') check(state.vaultRoles.includes(op.target), '请使用当前轮次的配方金库')
       await assertSession()
       check((await c[role(op.target)].owner()) === account, '当前钱包没有该操作权限')
+      if(op.target==='PaidDraw'){
+        check(c.PaidDraw&&op.block!=null&&await c.Genesis.paidDraw()===targets.addresses.PaidDraw,'付费抽卡合约与本轮不符')
+        if(op.method==='openBatch'){
+          const [kind,token,price,supply,weights]=op.args
+          const currency=token===a.Seed?'SEED':token===a.USDC?'USDC':null
+          check(currency&&op.currency===currency,'币种与本轮清单或预览不匹配')
+          const prev=await c.PaidDraw.currentBatch()
+          check(String(prev)===String(op.priorBatch),'批次已变化，请刷新后重新预览')
+          const shadow={}
+          await readDraw(shadow,c,a,{})
+          const [supplyInfo,free,available]=await c.AttributeRegistry.genesisAvailability(kind)
+          shadow.free={[kind]:String(available)}
+          shadow.drawPending={[kind]:Number(supplyInfo.pending)}
+          shadow.availableByDesign={[kind]:Array.from(free,Number)}
+          const cost=formatUnits(price,currency==='SEED'?18:6).replace(/\.0$/,'')
+          const args=batchArgs(shadow,a,kind,currency,cost,supply,weights)
+          check(String(args)===String(op.args),'抽卡参数与预览不符')
+        }else if(op.method==='setRenameFee'){
+          check(op.args.length===1&&renameValue(op.args[0])!==state.renameFee,'改名费用没有变化')
+        }else if(op.method==='setWeights')weightsFor(...op.args,true)
+        else check(String(await c.PaidDraw.currentBatch())===String(op.args[0]),'批次已变化')
+      }
+      if(op.target==='FarmRoster'){
+        check(c.FarmRoster&&op.args.length===(op.method==='setRegrowth'?3:2)&&op.block!=null,'本轮不支持农场装配设置')
+        if(op.method==='setRegrowth')regrowthArgs(...op.args)
+        else if(op.method==='setLimits')farmLimits(...op.args)
+        else check(farmName(...op.args)===op.args[1],'请核对农场名称')
+        check(getAddress(await c.Homestead.farmRoster())===targets.addresses.FarmRoster,'装配合约已变更，请重新连接')
+      }
       if (op.method==='setAnimalTerms') {
         check(c.OfficialStore.animalTerms && op.args.length===5,'本轮不支持该活体收购操作')
         const [breed,,,,expected]=animalTermsArgs(...op.args)
@@ -579,7 +796,7 @@ export async function openRound(wallet, data, m, account) {
           '库存或在售数量已变化，请刷新后重新预览')
         check(BigInt(units) > 0n && BigInt(units) <= held, '销毁数量必须大于 0 且不超过官方库存')
       }
-      const revision=revisionFor(op.method)
+      const revision=op.target==='PaidDraw'?null:revisionFor(op.method)
       if (revision) {
         check(String(await c[op.target][revision]())===String(op.args.at(-1)), '参数已被更新，请刷新后重新预览')
       } else if (op.target === 'FarmBalance') {
@@ -600,6 +817,26 @@ export async function openRound(wallet, data, m, account) {
         const [id] = op.args,
           reg = c.AttributeRegistry
         const context = async (at) => {
+          if(withdrawalMethods.includes(op.method)){
+            const holder=targets.addresses[op.target],asset=c[op.token],id=op.args[2]
+            if(op.method==='withdraw'){
+              const checks=[asset.balanceOf(holder,at)]
+              if(op.target==='BuybackTreasury'&&op.token==='Seed')checks.push(c.Seed.availableReserve(at))
+              if(op.target==='WishingPool'&&op.token==='Seed')checks.push(c.WishingPool.escrowedSeed(at))
+              return Promise.all(checks)
+            }
+            if(op.target==='OfficialStore'&&op.token!=='Animals')return c.OfficialStore.stock(op.args[0],id,at)
+            const held=op.method==='withdraw721'?asset.ownerOf(id,at):asset.balanceOf(holder,id,at)
+            return op.target==='WishingPool'?Promise.all([held,c.WishingPool.assigned(op.args[0],id,at)]):held
+          }
+          if(op.target==='PaidDraw'){
+            if(op.method==='setRenameFee')return c.PaidDraw.renameFee(at)
+            if(op.method==='setWeights')return c.PaidDraw.starterWeights(id,at)
+            if(op.method==='closeBatch')return c.PaidDraw.batch(id,at)
+            return Promise.all([c.PaidDraw.currentBatch(at),c.PaidDraw.starterLeft(id,at),c.AttributeRegistry.genesisAvailability(id,at)])
+          }
+          if(op.method==='setRegrowth')return c.FarmRoster.regrowth(id,at)
+          if(op.target==='FarmRoster')return op.method==='nameFarm'?c.FarmRoster.typeName(id,at):c.FarmRoster.limits(at)
           if (op.method === 'setPaused') return c.RoundPolicy.paused(id, at)
           if (op.method === 'addNpc') return c.NpcBoard.npcCount(at)
           if (op.method === 'editNpc' || op.method === 'removeNpc') return c.NpcBoard.npcs(id, at)
@@ -638,19 +875,26 @@ export async function openRound(wallet, data, m, account) {
         check(tx[k] === approved[k], '交易内容有变，请重新预览')
       const related = []
       if (op.method==='setAnimalTerms' || op.method==='setBudgetChecked') related.push('Homestead')
-      if (['forward', 'withdraw', 'setPrice'].includes(op.method)) {
-        const assets = op.method === 'forward' ? ['Seed', ...groups] :
-          op.method === 'withdraw' ? ['Seed', 'USDC'] : ['USDC']
+      if(withdrawalMethods.includes(op.method)){
+        related.push(op.token)
+        if(op.target!=='Treasury')related.push('Homestead')
+        if(op.target==='WishingPool')related.push('Genesis','OfficialStore')
+        if(op.token==='Animals')related.push('RoundPolicy')
+        if(op.args[1]===a.BuybackTreasury)related.push('BuybackTreasury')
+      }
+      if (['forward', 'setPrice'].includes(op.method)) {
+        const assets = op.method === 'forward' ? ['Seed', ...groups] : ['USDC']
         const name = assets.find(n => a[n] === op.args[0])
         check(name && (!op.token || op.token === name), '资产与本轮清单或预览不匹配')
         related.push(name)
-        if (op.method === 'withdraw' && name === 'Seed' && c.Seed.FIXED_SUPPLY) {
-          check(op.args[1] === a.BuybackTreasury, 'SEED 只能划入本轮储备')
-          related.push('BuybackTreasury')
-        }
         if (op.method === 'forward') related.push(name === 'Seed' ? 'BuybackTreasury' : 'OfficialStore')
       }
-      await checkTargets(provider, m, tx, op.target, related)
+      if(op.target==='PaidDraw'){
+        related.push('Genesis','AttributeRegistry')
+        if(op.method==='openBatch')related.push(op.currency==='SEED'?'Seed':'USDC','Treasury')
+      }
+      if(op.target==='FarmRoster')related.push('Homestead')
+      await checkTargets(provider, targets, tx, op.target, related)
       await assertSession()
       const id = await wallet.request({
         method: 'eth_sendTransaction',
@@ -681,6 +925,7 @@ export async function openRound(wallet, data, m, account) {
     return {
       state,
       contracts: c,
+      get custodyAddresses(){return targets.addresses},
       manifest: normalized,
       account,
       reload,

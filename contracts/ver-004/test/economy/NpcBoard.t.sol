@@ -37,11 +37,11 @@ abstract contract NpcFixture is WorkshopFixture {
 
     function _equipBob() internal {
         for (uint8 i; i < 3; ++i) {
-            Genesis.Category category = Genesis.Category(i);
+            Genesis.Category category = Genesis.Category(i == 0 ? 0 : 3 - i);
             _draw(BOB, category, 0);
             (,,,,, uint256 id) = game.draws(game.requestOf(BOB, category));
             vm.startPrank(BOB);
-            home.equip(AssetRegistry.Kind(i), id);
+            home.equip(AssetRegistry.Kind(uint8(category)), id);
             vm.stopPrank();
         }
     }

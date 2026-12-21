@@ -64,3 +64,17 @@ test('reads the latest breed terms without mutating the snapshot or Studio metad
   saved.release='ver-003'
   assert.ok(operatingView(bs,farm(5000)).error)
 })
+
+test('regrowth terms are per seed and overrule archived clock and harvest metadata',()=>{
+  for(let i=0;i<16;i++){
+    const view=operatingView(bridge,farm(3000+i))
+    assert.equal(map(view.rows)['单次播种最多收获'],[6,12,13].includes(i)?'2 次':'1 次')
+  }
+  const saved=defaults()
+  saved.regrowth=make(16,()=>[1,10000])
+  saved.regrowth[0]=[3,13250]
+  const view=operatingView({...bridge,saved},farm(3000))
+  assert.equal(map(view.rows)['再生周期'],'首茬周期的 132.5%')
+  const stale=['Game speed','Harvest limit','Regrowth duration (bps)'].map(trait_type=>({trait_type}))
+  assert.deepEqual(displayTraits(stale,view),[])
+})

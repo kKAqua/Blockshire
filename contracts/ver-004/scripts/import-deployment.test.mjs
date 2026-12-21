@@ -12,8 +12,8 @@ import {offlineImporter} from './offline-import.mjs'
 
 // Independently pinned Linux/Foundry v1.11.0 rehearsal. It has no publication directory.
 const {checkDownload,importDeployment}=offlineImporter({
-  buildSha256:'5b2c00385079488526952d34a3c5b4147a13eabd08be819064a70b96f22a770e',
-  abiSha256:'50abc1eb539ab2e815721a7942b119d29f4b81ebb75e293c599e2ed5f8c009d2',
+  buildSha256:'33f9c6f08d3f049384b234d8903c0d1a1c1f67f46c984d91f330cb965463c421',
+  abiSha256:'95235167484b962351f71633dcfd616e216e0b83754d7b05bfd7983898e15352',
   dashboard:'0xf5bc64d90daf83ee277ad3700570dec93aa97b9389ee58e510d54791b2625a34',
   original:'0x64c331d3871b9d5d8acb0a2cfc6b103dc331cf1979b48579676a202a743323bc',
 })
@@ -22,9 +22,9 @@ const hash=i=>'0x'+i.toString(16).padStart(64,'0')
 const address=i=>getAddress('0x'+i.toString(16).padStart(40,'0'))
 const deployer=address(100)
 const dashboard=json('config/genesis.dashboard.json')
-const {abiText}=kitData(releaseTag,deployer,dashboard,10)
+const {abiText}=kitData(releaseTag,deployer,dashboard,1)
 function sample(genesis=dashboard,atomic=false) {
-  const {bytecode,...meta}=kitData(releaseTag,deployer,structuredClone(genesis),10).plan
+  const {bytecode,...meta}=kitData(releaseTag,deployer,structuredClone(genesis),1).plan
   const names=Object.keys(bytecode)
   const addresses=Object.fromEntries(names.map((name,i)=>[name,name==='Wrapper'?wrapper:name==='USDC'?circleUSDC:address(i+1)]))
   const codeHashes=Object.fromEntries(names.map((name,i)=>[name,hash(i+1)]))
@@ -93,8 +93,8 @@ test('candidate accepts both reviewed presets, full receipts and atomic wallet b
     assert.equal(data.preset,preset)
     assert.equal(data.abiText,abiText)
     assert.deepEqual(data.manifest,m)
-    assert.equal(new Set(Object.values(m.addresses)).size,29)
-    assert.equal(new Set(m.receipts.map(r=>r.hash)).size,atomic?12:17)
+    assert.equal(new Set(Object.values(m.addresses)).size,31)
+    assert.equal(new Set(m.receipts.map(r=>r.hash)).size,atomic?14:19)
   }
 })
 test('custom toolbox plan needs explicit independent match and a valid configuration',()=>{
@@ -111,12 +111,13 @@ test('rejects incomplete records, stale releases, mismatched ABI, fields outside
   const good=sample(dashboard,true)
   assert.throws(()=>checkDownload(good,abiText+' '),/ABI differs/)
   for(const change of [
-    m=>m.tag='ver-003-rc5',m=>m.tag='ver-003-rc4',m=>m.tag='ver-004-rc1',m=>m.tag='ver-004-rc2',m=>m.tag='ver-004-rc3',m=>m.tag='ver-004-rc5',m=>m.chainId=31337,m=>m.speed=1,m=>m.schema=2,
+    m=>m.tag='ver-003-rc5',m=>m.tag='ver-003-rc4',m=>m.tag='ver-004-rc1',m=>m.tag='ver-004-rc2',m=>m.tag='ver-004-rc3',m=>m.tag='ver-004-rc5',m=>m.chainId=31337,m=>m.speed=10,m=>m.schema=2,
     m=>m.receipts.pop(),m=>m.receipts.at(-1).action='open MockUSDT',m=>m.codeHashes.USDC=hash(0),
     m=>m.addresses.USDC=address(123),m=>m.receipts[0].sender=address(123),m=>m.receipts[1].block=1,
-    m=>m.receipts[5].gas='100',m=>m.receipts[5].sender=deployer,m=>m.receipts[4].hash=m.receipts[0].hash,
+    m=>m.receipts[7].gas='100',m=>m.receipts[7].sender=deployer,m=>m.receipts[4].hash=m.receipts[0].hash,
     m=>m.codeHashes.TriggerRegistry=hash(555),m=>m.addresses.ItemVault=address(129),
     m=>m.addresses.GenesisPlan=address(130),m=>m.addresses.NpcBoard=m.addresses.RoundPolicy,
+    m=>delete m.codeHashes.FarmSupport,m=>m.addresses.FarmSupport=m.addresses.BalanceFactory,
     m=>m.codeHashes.FarmBalance=hash(10),m=>m.addresses.BalanceFactory=address(128),
     m=>m.codeHashes.Genesis=hash(0),m=>m.addresses.Wrapper=address(77),m=>m.addresses.Seed=m.addresses.Farm,
     m=>m.maxFeeWei='12000000000000000',m=>m.budgetWei='10000000000000001',m=>m.created='now',

@@ -57,7 +57,7 @@ if (hasRound) {
   const abi = readFileSync(published + '/abi.json')
   const round = JSON.parse(manifest)
   const candidate = publicRound(round)
-  if (candidate.profile !== 'sepolia' || candidate.tag !== tag || candidate.speed !== 10 ||
+  if (candidate.profile !== 'sepolia' || candidate.tag !== tag || candidate.speed !== 1 ||
       round.abiPath !== tag + '/abi.json' || sha256(abi).slice(2) !== round.abiSha256)
     throw Error('Invalid published Base Sepolia round')
   const interfaces = JSON.parse(abi)
@@ -98,7 +98,7 @@ const data = {
 // Snapshot the candidate defaults without rewriting historical NFT files.
 // Connected views and exports use live Habitat and RoundPolicy values at one verified block.
 const preset = initial(data)
-for (const row of preset.rows.filter(r=>r.c===3||r.c===4)) {
+for (const row of preset.rows.filter(r=>[1,2,3,4,6].includes(r.c))) {
   const path='ver-003/nft/'+row.path
   const source = art==='repo' ? join('../..',assetPath(path)) : join(art,path)
   const {doc}=await metadata(preset,row,json(source))
@@ -121,6 +121,8 @@ for (const f of [
   'spawn.mjs',
   'chain.mjs',
   'wallet-check.mjs',
+  'farm-roster.mjs',
+  'draw.mjs',
   'icons.mjs',
   'image-uri.mjs',
   'directory.mjs',
@@ -133,6 +135,7 @@ for (const f of [
     .replaceAll("from 'ethers'", "from './ethers.min.js'")
     .replaceAll("from '../scripts/", "from './")
     .replaceAll("from '../../../frontend/ver-004/game/scout-rules.mjs'", "from './play/scout-rules.mjs?v=pet5'")
+    .replaceAll("from '../../../frontend/ver-004/game/atlas.mjs'", "from './play/atlas.mjs?v=farms1'")
   const entry = f === 'app.mjs' || f === 'player.mjs'
   const pinned = entry ? bind(bind(text, '__WALLET_CATALOG__', sha256(readFileSync(join(out, 'data.json')))),
     '__WALLET_ROUND__', hasRound ? sha256(readFileSync(join(out, 'manifest.json'))) : 'unpublished') : text

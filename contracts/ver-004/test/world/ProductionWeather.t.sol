@@ -153,9 +153,11 @@ contract ProductionWeatherTest is FarmScenario {
     }
 
     function _findFeed(uint256 dawn, bool wantDeath) private view returns (uint256) {
+        // Identical pen positions on different farms have independent weather rolls.
+        uint256 farm = home.farmKey(ALICE);
         for (uint256 i; i < 600; ++i) {
             uint256 start = dawn + i;
-            bytes32 key = keccak256(abi.encode(ALICE, uint8(0), uint8(0), uint8(0), start));
+            bytes32 key = keccak256(abi.encode(ALICE, farm, uint8(0), uint8(0), uint8(0), start));
             (, uint256 units, bool dead) =
                 home.productionResult(AssetRegistry.Climate.Plains, 8, start + 240, key, 1, false);
             if ((wantDeath && dead) || (!wantDeath && !dead && units == 2)) return start;

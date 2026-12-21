@@ -1,9 +1,11 @@
 import { Contract, ContractFactory, Interface, getCreateAddress, id, keccak256, ZeroAddress } from 'ethers'
 
 export const releaseTag = 'ver-004-rc4'
-// The wallet creates only these eight contracts. All other linked modules
+// The wallet creates only these ten contracts. All other linked modules
 // are reached through their public interfaces, including the existing wrapper.
 export const publicCreations = Object.freeze({
+  EstateFactory:['src/EstateFactory.sol','EstateFactory'],
+  FarmSupport:['src/FarmSupport.sol','FarmSupport'],
   BalanceFactory:['src/FarmBalance.sol','BalanceFactory'],
   RoundFactory:['src/Launch.sol','LaunchFactory'],
   RoundRandomness:['src/testnet/RoundRandomness.sol','RoundRandomness'],
@@ -50,7 +52,7 @@ export function checkFeederRuntime(code) {
 // The clone's 45-byte ERC-1167 runtime must point to this exact target. The
 // logic contains no immutable substitutions, so its runtime is release-pinned.
 // Linux, Foundry v1.11.0, solc 0.8.30. Includes the natural lifetime cutoff.
-const fixedLogicHash = '0x79857f12bd4a5bc290d355b00004a0f7597094e67b4a11f4b3fab645b5ec4bf9'
+const fixedLogicHash = '0x51a4aa32bfa9ecb807f09e007983c03036d3e62df1691b4ce3a201822b19c849'
 const legacyLogicHash = '0x38fec1dac5be39a75f496b3a151a3c0ff1feefcaf9add27198b241d184547930'
 export function balanceProxyRuntime(factory) {
   const target = getCreateAddress({from:factory,nonce:1}).slice(2).toLowerCase()
@@ -99,6 +101,11 @@ export function checkReleaseInterface(tag,modules,profile='sepolia') {
   requireMethod('OfficialStore','setAnimalTerms','uint8,uint16[4],uint16,uint32,uint64')
   requireMethod('OfficialStore','animalQuote','uint256','uint256,uint64,uint8,uint8')
   requireMethod('OfficialStore','sellAnimalAt','uint256,uint256,uint256,uint64')
+  for(const vault of ['Treasury','OfficialStore','BuybackTreasury','CharacterVault']) {
+    requireMethod(vault,'withdraw','address,address,uint256')
+    requireMethod(vault,'withdraw721','address,address,uint256')
+    requireMethod(vault,'withdraw1155','address,address,uint256,uint256')
+  }
   requireMethod('Homestead','animalAppraisal','','address')
   requireMethod('RoundPolicy','retireForStore','uint256,address')
   const runtime=modules.OfficialStore.deployedBytecode?.object
@@ -109,7 +116,24 @@ export function checkReleaseInterface(tag,modules,profile='sepolia') {
   requireMethod('Genesis','activateAtGrant','address,uint256,uint256,uint256')
   requireMethod('TalentLogic','ratesForTags','address,uint8,uint64','uint256,uint256')
   requireMethod('Workshop','wellPeriod','address','uint32')
+  requireMethod('EstateFactory','createPlots','','address','nonpayable')
+  requireMethod('FarmSupport','estates','','address')
+  requireMethod('Homestead','cropland','','address')
+  requireMethod('Genesis','paidDraw','','address')
+  for(const name of ['Houses','Farms']) {
+    requireMethod(name,'ownerOf','uint256','address')
+    requireMethod(name,'tokensOf','address','uint256[]')
+  }
+  requireMethod('FarmSupport','createRoster','','address','nonpayable')
+  requireMethod('BalanceFactory','support','','address')
   requireMethod('BalanceFactory','implementation','','address')
+  requireMethod('Homestead','farmRoster','','address')
+  requireMethod('Homestead','farmKey','address','uint256')
+  for(const name of ['Homestead','Wildlife','Habitat','Workshop','RoundPolicy','FarmBalance','NpcBoard'])
+    requireMethod(name,'atFarm','uint256,bytes','bytes','nonpayable')
+  requireMethod('Habitat','petFarm','uint256','uint256')
+  requireMethod('Habitat','visitFarm','address','uint256')
+  requireMethod('Habitat','equippedForFarm','address','tuple[]')
   requireMethod('FarmBalance','initialize','address,address')
   requireMethod('FarmBalance','onERC1155Received','address,address,uint256,uint256,bytes','bytes4','nonpayable')
   requireMethod('BalanceFactory','usdc','','address')
@@ -257,7 +281,7 @@ export const atomicGroups = [
   ['bindEconomy','configureRound'],
   ['fund','open USDC']
 ]
-export const publicActions = ['BalanceFactory','RoundFactory','RoundRandomness','Genesis', ...atomicGroups[0],
+export const publicActions = ['EstateFactory','FarmSupport','BalanceFactory','RoundFactory','RoundRandomness','Genesis', ...atomicGroups[0],
   'Homestead','Wildlife',...atomicGroups[1],'Marketplace','MintController',...atomicGroups[2],...atomicGroups[3]]
 export function validateGroups(records) {
   const seen=new Set()
@@ -286,14 +310,14 @@ export async function estimateCreation(provider,request,deployer) {
   const estimate=await provider.estimateGas({...request,from:deployer,gasLimit:creationGasCeiling})
   return creationGasLimit(estimate)
 }
-export function roundSpeed(value = 10) {
+export function roundSpeed(value = 1) {
   check([1,10,100,'1','10','100'].includes(value),'BLOCKSHIRE_SPEED must be 1, 10 or 100')
   return Number(value)
 }
 export function checkSpeed(m) {
   check(m.speed === roundSpeed(m.speed),'Invalid or missing round speed')
   if(m.profile==='sepolia' && m.tag===releaseTag)
-    check(m.speed===10,'Ver. 004 RC4 requires an initial Base Sepolia speed of 10×')
+    check(m.speed===1,'Ver. 004 RC4 requires an initial Base Sepolia speed of 1×')
 }
 export function fundingPlan(budget,cap) {
   check(cap > 0n && budget >= cap, 'Supply a positive per-request limit and sufficient VRF budget')
@@ -328,7 +352,7 @@ const managedFiles = { FarmBalance:'FarmBalance', TalentLogic:'TalentLogic', Gen
 const vaults=['CharacterVault','HouseVault','FarmVault','PetVault']
 export const files = {
   ...managedFiles,
-  BalanceFactory:'FarmBalance',RoundFactory:'Launch',WorkshopFactory:'Workshop',RoundPolicy:'RoundPolicy',NpcBoard:'NpcBoard',
+  EstateFactory:'EstateFactory',FarmSupport:'FarmSupport',BalanceFactory:'FarmBalance',RoundFactory:'Launch',WorkshopFactory:'Workshop',RoundPolicy:'RoundPolicy',NpcBoard:'NpcBoard',
   AttributeRegistry: 'AttributeRegistry', GameEngine: 'GameEngine',
   RoundRandomness: 'RoundRandomness', Genesis: 'Genesis', Homestead: 'Homestead',
   Wildlife: 'Wildlife', Marketplace: 'Launch', Seed: 'GenesisAssets',
@@ -437,6 +461,8 @@ function oldLinks() {
 async function codeHashes(provider, addresses, legacy = false, prior = false, tag, fixed) {
   const result = {}
   const keys = Object.keys(files).filter(k=>addresses.RoundPolicy || !['RoundFactory','WorkshopFactory','RoundPolicy','NpcBoard'].includes(k))
+    .filter(k=>addresses.EstateFactory || k!=='EstateFactory')
+    .filter(k=>addresses.FarmSupport || k!=='FarmSupport')
     .filter(k=>addresses.BalanceFactory || k!=='BalanceFactory')
     .filter(k=>addresses.FarmBalance || k!=='FarmBalance')
     .filter(k=>addresses.TalentLogic || k!=='TalentLogic').filter(k=>addresses.GenesisPlan || !['GenesisPlan','TalentBook'].includes(k)).filter(k=>addresses.MintController || !(k in managedFiles)).filter(n => !prior || !['AttributeRegistry','GameEngine'].includes(n))
@@ -505,6 +531,17 @@ export async function verifyLive(provider, profile, m, abis) {
     const tick=await policy.gameTick(at), epoch=await home.epochBlock(at)
     check(tick>=epoch && await home.gameTick(at)===tick && await game.playTime(at)===tick &&
       await board.currentDay(at)===(tick-epoch)/900n,'Game clock mismatch')
+  }
+  const multi=abis.Homestead.some(e=>e.type==='function' && e.name==='farmRoster')
+  check(multi===!!a.EstateFactory && multi===!!abis.EstateFactory && multi===!!a.FarmSupport && multi===!!abis.FarmSupport &&
+    multi===!!abis.BalanceFactory?.some(e=>e.type==='function' && e.name==='support') &&
+    (multi || m.tag!==releaseTag),'Unexpected farm support layout')
+  if(multi) {
+    check(await contract('BalanceFactory').support()===a.FarmSupport,'Wrong farm support')
+    check(await contract('FarmSupport').estates()===a.EstateFactory,'Wrong estate factory')
+    const draw=new Contract(await contract('Genesis').paidDraw(),['function game() view returns(address)'],provider)
+    check(await draw.game()===a.Genesis,'Wrong paid draw binding')
+    await verifyRoster(provider,a,contract('Homestead'))
   }
   const hasBalance=abis.Homestead.some(e=>e.type==='function' && e.name==='balanceRules')
   check(hasBalance===!!a.FarmBalance && hasBalance===!!abis.FarmBalance &&
@@ -598,7 +635,7 @@ export async function verifyLive(provider, profile, m, abis) {
     check(new Set(collections.map(name => a[name].toLowerCase())).size === collections.length, 'Collections must be distinct')
     check(!(await contract('Houses').isFarm()) && await contract('Farms').isFarm(), 'Collection kind mismatch')
     for (const name of collections) {
-      const standard = ['GenesisCharacters', 'Wildlife'].includes(name) ? '0x80ac58cd' : '0xd9b67a26'
+      const standard = (['GenesisCharacters', 'Wildlife'].includes(name) || (a.EstateFactory && ['Farms','Houses'].includes(name))) ? '0x80ac58cd' : '0xd9b67a26'
       check(await contract(name).supportsInterface(standard), 'Unexpected token standard for ' + name)
     }
   }
@@ -729,6 +766,19 @@ async function economyAddresses(a,controller,artifacts,provider) {
   a.Workshop=await pets.workshop()
   for(const [i,name] of vaults.entries())a[name]=await controller.vault(i)
 }
+// Each Homestead creates its own roster. Discover it through the home only,
+// and verify both directions before accepting a deployment or its checkpoint.
+async function verifyRoster(provider,a,home) {
+  const crops=new Contract(await home.cropland(),['function home() view returns(address)'],provider)
+  check(await crops.home()===a.Homestead,'Wrong crop ledger binding')
+  const address=await home.farmRoster()
+  check(await provider.getCode(address)!=='0x','No deployed code for FarmRoster')
+  const roster=new Contract(address,['function home() view returns(address)','function limits() view returns(uint8,uint8)'],provider)
+  check(await roster.home()===a.Homestead,'Wrong farm roster binding')
+  const [total,same]=await roster.limits()
+  check(same>0n && same<=total && total<=8n,'Invalid farm limits')
+}
+
 async function homeAddresses(a, home) {
   a.FarmBalance=await home.balanceRules()
   a.TalentLogic=await home.talentLogic()
@@ -748,7 +798,7 @@ export async function restorePrefix(provider, artifacts, meta, prior, notify=()=
   for (const k of ['schema','chainId','profile','deployer','tag','buildSha256','abiSha256','genesisDigest','speed']) {
     check(prior[k]===meta[k],'Wrong checkpoint '+k)
   }
-  check(Array.isArray(records) && records.length>=1 && records.length<=publicActions.length,'Expected 1–17 records')
+  check(Array.isArray(records) && records.length>=1 && records.length<=publicActions.length,'Expected 1–'+publicActions.length+' records')
   validateGroups(records)
   check(/^0x[0-9a-f]{64}$/.test(prior.roundId),'Invalid round ID')
   check(BigInt(prior.maxFeeWei)>0n && BigInt(prior.budgetWei)>=BigInt(prior.maxFeeWei),'Invalid fee settings')
@@ -769,7 +819,7 @@ export async function restorePrefix(provider, artifacts, meta, prior, notify=()=
     if (Object.hasOwn(publicCreations,action)) {
       check(mined.from===m.deployer && mined.to===null && mined.contractAddress,'Invalid creation '+action)
       const params={
-        BalanceFactory:[],RoundFactory:[a.BalanceFactory],RoundRandomness:[wrapper,roundId,BigInt(maxFeeWei),a.RoundFactory],
+        EstateFactory:[],FarmSupport:[a.EstateFactory],BalanceFactory:[a.FarmSupport],RoundFactory:[a.BalanceFactory],RoundRandomness:[wrapper,roundId,BigInt(maxFeeWei),a.RoundFactory],
         Genesis:[m.deployer,a.RoundRandomness],Homestead:[m.deployer,a.Seed,a.Treasury,a.Genesis],Wildlife:[a.Homestead,a.RoundRandomness],Marketplace:[a.Genesis,m.speed],MintController:[a.Genesis]
       }[action]
       const artifact=artifacts[action]
@@ -805,11 +855,19 @@ export async function restorePrefix(provider, artifacts, meta, prior, notify=()=
       check(prior.addresses[name]===address,'Unexpected checkpoint address '+name)
   }
   const {relay,game,home}=clients
+  if(a.EstateFactory) check(await provider.getCode(a.EstateFactory)!=='0x','No deployed code for EstateFactory')
+  if(a.FarmSupport) check(await new Contract(a.FarmSupport,artifacts.FarmSupport.abi,provider).estates()===a.EstateFactory,
+    'Wrong estate factory')
+  if(a.FarmSupport) check(await provider.getCode(a.FarmSupport)!=='0x','No deployed code for FarmSupport')
+  if(a.BalanceFactory) check(await new Contract(a.BalanceFactory,artifacts.BalanceFactory.abi,provider).support()===a.FarmSupport,
+    'Wrong farm support')
   if (relay) check(await relay.roundId()===roundId && await relay.maxFee()===BigInt(maxFeeWei) &&
     await relay.roundFactory()===a.RoundFactory,'Wrong relay round')
   if(game) check(await game.source()===a.RoundRandomness,'Wrong game wiring')
   if(home) {
     check(await home.admission()===a.Genesis,'Wrong home wiring')
+    if(await game.homestead()===a.Homestead) await verifyRoster(provider,a,home)
+    else check((await home.farmRoster())===ZeroAddress && (await home.cropland())===ZeroAddress,'Unlinked farm already initialized')
     if(m.tag===releaseTag) await verifyBalanceBinding(provider,a,await provider.getCode(a.FarmBalance),artifacts.Seed.abi.some(e=>e.name==='FIXED_SUPPLY'))
     check(await new Contract(a.FarmBalance,artifacts.FarmBalance.abi,provider).home()===a.Homestead,
       'Wrong farm balance binding')
@@ -934,7 +992,9 @@ export async function deployContracts(signer, artifacts, m, options) {
     await checkRemaining(provider,m,clients)
   } else if (local) await create('Wrapper')
   else a.Wrapper=wrapper
-  if(pending(prefix,'BalanceFactory')) await create('BalanceFactory')
+  if(pending(prefix,'EstateFactory')) await create('EstateFactory')
+  if(pending(prefix,'FarmSupport')) await create('FarmSupport',a.EstateFactory)
+  if(pending(prefix,'BalanceFactory')) await create('BalanceFactory',a.FarmSupport)
   if(pending(prefix,'RoundFactory')) {
     await factoryAddresses(a,await create('RoundFactory',a.BalanceFactory))
     options.save(m)

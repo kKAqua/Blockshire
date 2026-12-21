@@ -129,6 +129,9 @@ contract DisposalWeatherTest is WorkshopFixture {
     function _stormFinish(uint256 growth) private view returns (uint256) {
         AssetRegistry.Climate climate = AssetRegistry.Climate.Plains;
         uint256 epoch = home.epochBlock();
+        uint256 farm = home.farmKey(ALICE);
+        address ledger = address(home.cropland());
+        (uint8 harvestsLeft,) = home.farmRoster().regrowth(0);
         for (uint256 day = 100; day < 1540; ++day) {
             if (home.weatherForDay(climate, day) != WorldClock.Weather.Thunderstorm) continue;
             bool wet;
@@ -139,7 +142,8 @@ contract DisposalWeatherTest is WorkshopFixture {
             if (!wet) continue;
             for (uint256 offset; offset < 900; ++offset) {
                 uint256 due = epoch + day * 900 + offset;
-                bytes32 key = keccak256(abi.encode(ALICE, uint8(0), uint8(0), due - growth));
+                // Crop weather belongs to the planted farm and harvest, even if sold.
+                bytes32 key = keccak256(abi.encode(ledger, farm, uint8(0), uint8(0), due - growth, harvestsLeft));
                 (,, bool dead) = home.productionResult(climate, 8, due, key, 3, false);
                 if (dead) return due;
             }

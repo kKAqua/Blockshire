@@ -1,29 +1,48 @@
-# BlockShire · Ver. 004 秘境路线候选版
+# BlockShire · Ver. 004 多农场与分批发行候选版
 
 [酒馆活体收购](../../docs/ver-004/LIVESTOCK.zh-CN.md#tavern) · [遭遇条件](../../docs/ver-004/BALANCE.zh-CN.md) · [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) · [独立练习](https://kkaqua.github.io/Blockshire/ver-004/play/)
 
+## 多农场与分批发行
+
+[白皮书](../../docs/ver-004/) · [农场装配](src/FarmRoster.sol) · [作物账本](src/Cropland.sol) · [分批抽取](src/PaidDraw.sol)
+
+每个钱包用一个角色管理最多三个同时装配的农场，默认同款一座。可拥有更多。房屋固定规格，每个可玩的农场独占一套。角色、农场和房屋分别持有，卸下角色或房屋保留农场。更换前按旧组合结算，卸下农场后地里继续自然生长，动物自动出栏。已开土地、牧栏、喂食槽、通路和在田作物随农场编号转移。角色、房屋、动物、宠物和余粮各归原主。
+
+创世人物共 13 位。房屋三款上限 24 / 12 / 3，农场三款各 13。首发后可从剩余额度开启付费批次，同一时间最多一批。管理员指定合集、款式权重、币种、单价和数量。已装配房屋按批次收到通知，玩家在广场许愿池进入抽卡页。付费抽卡不消耗许愿次数，款项直接进主金库。任何提款都应核对合约角色、币种精度、实际可用量和接收地址。
+
+核对待售农场时，以同一区块的所有者、资产编号和挂单版本为准。查当前农场或闲置农场可直接调用 `Cropland.inspectToken(key, plot)`。如卖家已装配多座农场而当前选中了另一座，用只读 `eth_call`，将 `from` 设为卖家地址，通过 `FarmRoster.preview(key, cropland, data)` 读取 `Cropland.inspect(seller, plot)`。此查询无需签名、不会切换卖家的操作对象。成交前重新核对，成熟、缺水和寿命仍按游戏时间推进。
+
 ## SEED 固定发行候选版
 
-本轮一次发行 **160,000 SEED**。激活、任务和官方回购均使用储备转账。已接任务优先预留，余额不足时新付款整笔回滚。游戏以整枚计价，ERC-20 钱包转账保留 18 位精度。玩家市场每笔向上取整收手续费，默认费率 2%，最低单价 2。详见[合约审查与签名前检查](SECURITY.zh-CN.md)、[经济测算](../../docs/ver-004/ECONOMY.zh-CN.md)。
+本轮一次发行 **160,000 SEED**。首次装配补助、任务和官方回购均使用储备转账。已接任务优先预留，余额不足时新付款整笔回滚。游戏以整枚计价，ERC-20 钱包转账保留 18 位精度。玩家市场每笔向上取整收手续费，默认费率 2%，最低单价 2。详见[合约审查与签名前检查](SECURITY.zh-CN.md)、[经济测算](../../docs/ver-004/ECONOMY.zh-CN.md)。
 
 **Base Sepolia 新轮次尚未部署，回购池和许愿池均未创建。** 使用[USDC 新轮次部署包](https://kkaqua.github.io/Blockshire/ver-004/usdc-deploy/)（`ver-004/usdc-deploy/`）核对计划。[历史部署包](https://kkaqua.github.io/Blockshire/ver-004/deploy/)（`ver-004/deploy/`）仅用于核对和恢复旧版进度。
 
 ## 测试 USDC 激活
 
 - Base Sepolia（84532）只接受 Circle 官方测试 USDC，地址为 `0x036CbD53842c5426634e7929541eC2318f3dCF7e`。部署清单统一使用 `USDC` 角色，通过 `IERC20Metadata` 读取外部代币，核对 6 位小数。该网络不部署测试稳定币，不开放 USDT。
-- 玩家从[Circle 测试币水龙头](https://faucet.circle.com/)领取 Base Sepolia 测试 USDC。默认激活价为 1 USDC（1,000,000 个最小单位），新手奖励为 1,000 SEED。按 [Admission](src/Admission.sol) 的最新报价向 Genesis 授权。收到的 USDC 存入激活金库，SEED 奖励来自回购池。
+- 玩家从[Circle 测试币水龙头](https://faucet.circle.com/)领取 Base Sepolia 测试 USDC。默认激活价为 1 USDC（1,000,000 个最小单位），默认新手补助为 1,000 SEED。按 [Admission](src/Admission.sol) 的最新报价向 Genesis 授权。收到的 USDC 存入激活金库，激活只锁定补助金额。
+- 各世代每个角色编号首次装配时，从回购池支付一次补助。同一钱包首次装配多个新角色可逐个获得。原角色换钱包不会重置记录，卸下再装也不会重复发放。储备不足时记录待领款，原钱包用 `PaidDraw.claimGrant()` 逐笔补领。所有已激活钱包均可进入许愿池的付费抽卡，包括尚未拥有角色的钱包。
 - 仅本地链（31337）额外独立部署一枚 `MockUSDC`，清单仍使用 `USDC` 角色，不部署 `MockUSDT`。
+
+### 角色名称与首次装配
+
+每个角色的 `Ever Equipped` 记录是否曾经装配。创世角色的官方名字是默认展示名，所有新角色的 `Name Status` 均为 `Unnamed`，`Renamed` 为 `No`，`Renames Remaining` 记录剩余免费次数，初始为 1。只有当前持有人装配了该角色且状态仍为 `Unnamed`，才可调用 `PaidDraw.renameCharacter(id, name)`。每个名字限 1–10 位 ASCII 字母和数字。未用的权利随角色转让。
+
+成功命名后状态变为 `Named`、`Renamed` 为 `Yes`，剩余免费次数为 0。即使输入与官方展示名相同，也按一次命名记录。再次转让、卸下或更换角色均不重置名称和补助。首次装配和命名都会使此前挂单失效。
+
+广场公告牌的 **Rename** 按钮提供独立的付费通道。当前持有人装配 `Named` 角色后调用 `PaidDraw.paidRename(id, name, expectedFee)`，新名称须与原名不同。付款直接进入 Treasury，保留 `Named` 和已使用的免费权益。默认每次 100 SEED。管理员调用 `setRenameFee` 按 18 位精度传入整枚 SEED，最高 10,000，设为 0 即暂停。价格不符或付款失败不会更名。
 
 ## 合约结构
 
-Base Sepolia 基础清单含 **36 个接口名称、29 个不同地址**，包括已存在的随机数 Wrapper 和 USDC。基础流程共 **17 项操作**，其中 8 次直接创建。普通钱包提交 17 笔交易，支持原子批量时可合并为 12 批。工厂内部创建的部分辅助合约未单列，许愿池另行部署和绑定。
+Base Sepolia 基础清单含 **38 个接口名称、31 个不同地址**，包括已存在的随机数 Wrapper 和 USDC。基础流程共 **19 项操作**，其中 10 次直接创建。普通钱包提交 19 笔交易，支持原子批量时可合并为 14 批。工厂内部创建的部分辅助合约未单列，许愿池另行部署和绑定。
 
 | 功能 | 实际承载合约 | 保留的入口与边界 |
 | --- | --- | --- |
 | 创世配置与货币 | [Seed](src/GenesisAssets.sol) | `Seed.plan()` 指回自身。Genesis 所有者准备配置，由 Genesis 一次定稿。持币和转账不授予编辑权限。 |
 | 铸造条件与发行 | [MintController](src/MintController.sol) | `triggers()` 指回自身。配方、条件和额度在同次配置中变更。各款式按原来的编号、世代、合集分别计数。 |
 | 玩家市场与时钟 | [LaunchMarket](src/Launch.sol) | `launchPolicy()` 指回自身。手续费、时钟、许愿限额与极限寿命保留独立版本号。继承的 [AnimalLife](src/AnimalLife.sol) 管理领养券托管、单只动物和交易。NPC 任务板单独持有任务结算权限。 |
-| 五类配方收入 | [RecipeVault](src/MintController.sol) | `vault(0/1/2/3/9)` 返回同一金库。SEED 只可划至回购池，NFT 只可划至官方库存。其余类别返回零地址。 |
+| 五类配方收入 | [RecipeVault](src/MintController.sol) | `vault(0/1/2/3/9)` 返回同一金库。保留内部划拨。管理员可提取未锁定的资产。其余类别返回零地址。 |
 
 索引器用实际地址读取余额、字节码与日志，每个地址只读取一次。事件再按所属接口归类。多个名称共用地址时，各名称仍须通过绑定和代码摘要核对。新部署必须使用同一构建生成的 ABI、字节码和清单。旧轮次保留原地址和签名包，不迁移资产。
 
@@ -35,7 +54,7 @@ Base Sepolia 基础清单含 **36 个接口名称、29 个不同地址**，包�
 
 ### 全金库统计与抽取
 
-1. 新轮完成经济模块和时钟绑定后，以 Genesis 地址为唯一构造参数部署 WishingPool。核对池的 `game()`、`home()`、`store()`、`seed()` 和对应代码。Genesis 所有者只需调用一次 `bindWishingPool(pool)`。独立记录地址、交易、ABI 和代码摘要，客户端通过 `Genesis.wishingPool()` 自动发现并核验绑定。基础部署的 17 项操作不含这一步。
+1. 新轮完成经济模块和时钟绑定后，以 Genesis 地址为唯一构造参数部署 WishingPool。核对池的 `game()`、`home()`、`store()`、`seed()` 和对应代码。Genesis 所有者只需调用一次 `bindWishingPool(pool)`。独立记录地址、交易、ABI 和代码摘要，客户端通过 `Genesis.wishingPool()` 自动发现并核验绑定。基础部署的 19 项操作不含这一步。
 2. `treasury()` 依次返回 SEED 余额、NFT 总件数、按当前官方售价计算的 NFT 总价值和剩余可抽件数。SEED 和总价值均采用 18 位小数。统计覆盖官方商店、许愿池、共享配方金库、激活金库和回购池五个地址。部署许愿池时会校验五类配方是否指向同一金库。角色、房屋、农场、宠物、农牧物品和道具六个合集全部参加。ERC-721 按实际持有的编号计件，ERC-1155 按持有份数计件。总价值为各份数量乘以 `OfficialStore.quote(...).sale` 后求和。未使用的 Farm 领养券可计入库存，策略托管的券及独立 AnimalNFT 不计入件数、价值或抽取。
 3. 在售、未上架、合成收到和直接转入的游戏 NFT 全部自动参与抽取，同一件资产在金库间移动不改变总数。可抽数等于总件数扣除 `reserved()` 所列的待开奖和待交付份数，最低为零。拒收后等待补领的 NFT 仍在金库中，实际交付时从总数和估值中扣除。大型库存可在同一区块分别查询 `reserveBalance()`、`reserved()` 和 `inventoryPage(cursor,limit)`，从游标 0 起累计每页数量和估值，直到返回的 next 为 0。
 4. 新请求遵循官方商业开关 4。启用前检查中继的原生代币预付余额、单次费用上限和库存价值。商店在售资产也可能被抽走，连续低额捐赠可能耗尽高价库存。关闭新交易不影响已付款的结算和领取。
@@ -98,21 +117,21 @@ Base Sepolia 基础清单含 **36 个接口名称、29 个不同地址**，包�
 
 [极限寿命](../../docs/ver-004/LIFESPAN.zh-CN.md)以 `gameTick()` 计时。`Genesis.maxLifespan(tokenId)` 读取当前品种期限。Genesis 所有者向 RoundPolicy 提交 `setMaxLifespan(tokenId, ticks, expected)`，`expected` 取 `lifespanRevision()`。新设置须严格长于该品种各适生区中最长的基础周期，最多 31,536,000 刻。改值不影响已锁定的截止刻。
 
-- Farm #3000–3015 种子在播种时锁定期限，默认 864,000 刻，恒定 10× 下为 48 个现实小时。读取 `Homestead.cropExpiresAt(player, plot)` 获取截止刻，空地为 0。到期时即使成熟也归零，按枯株清理，默认消耗 1 点镰刀耐久。
-- Farm #5000–5010 领养券在兑换前无计时。领养时锁定寿命，默认 6,048,000 刻，恒定 10× 下为 14 个现实日。达到截止刻优先判定死亡，喂食不能续命，未收取产物归零。
+- Farm #3000–3015 种子在播种时锁定期限，默认 864,000 刻，恒定 1× 下为 20 个现实日。读取 `Homestead.cropExpiresAt(player, plot)` 获取截止刻，空地为 0。到期时即使成熟也归零，按枯株清理，默认消耗 1 点镰刀耐久。
+- Farm #5000–5010 领养券在兑换前无计时。领养时锁定寿命，默认 6,048,000 刻，恒定 1× 下为 140 个现实日。达到截止刻优先判定死亡，喂食不能续命，未收取产物归零。
 
 ## 领养与单只动物交易
 
 [动物交易规则](../../docs/ver-004/LIVESTOCK.zh-CN.md)由本轮策略的 [AnimalLife](src/AnimalLife.sol) 和独立的 AnimalNFT 共同执行。酒馆收购另走本轮官方商店。所有编号都要连同本轮合集地址使用。
 
 1. 玩家在牧场选择已解锁的同品种空位或空栏，无需经过 Camp。持有人直接调用 Farm 的 `safeTransferFrom(player, policy, tokenId, 1, data)`，接收方取 `Genesis.policy()`，附带 `abi.encode(uint8(slot), uint8(position), uint32(life))`。`life` 为当前品种期限。兑换无需批量授权，原券托管，给玩家铸造 1 只 ERC-721。若位置、期限或接收校验失败，整笔回滚。
-2. `serialAt(player, slot, position)` 查询栏位编号。`animalView(id)` 返回持有人、品种、栏位、位置、出生刻、最近进食刻、截止刻、阶段、生产完成刻和订单版本。先检查持有人非零。`slot == 3` 表示背包，`stage == 4` 表示死亡。`withdrawAnimal(id)` 仅允许未挂单且空闲的活体出栏。`restable(id, slot, position)` 将背包活体放回牧场。两者都保留编号、出生、进食和截止刻。背包中无法喂食、补水或生产，饥饿与寿命继续计时。
-3. 在栏与背包均可 `listAnimal(id, price, expiry, expectedFeeBps)`，`expiry` 使用区块高度。可在生产时挂单并继续照料，活体须收完产物或结算零产量后才能交付。有效挂单锁定出入栏、转送与自行清理，可调用 `cancelAnimal(id)` 撤单。
-4. 成交前重读 `animalSale(id)` 和 `animalView(id)`，调用 `buyAnimal(id, nonce, expectedStage, maxTotal, minTicksLeft)`。活体状态不能比确认值更差，剩余自然寿命须达最低刻数，交付后同一编号进入买方背包。费用按挂单锁定的费率从标价扣除，默认 2%，向上取整至整枚 SEED。购买死畜须明确确认阶段 4，买方另付处理费，合计不得超过 `maxTotal`，同笔清理。未挂单的死畜也可由持有人调用 `disposeAnimal(id, expectedFee)` 自行清理。清理销毁动物与一份对应托管券。
+2. `serialAt(player, slot, position)` 查询栏位编号。`animalView(id)` 返回持有人、品种、栏位、位置、出生刻、最近进食刻、截止刻、阶段、生产完成刻和订单版本。先检查持有人非零。`slot == 3` 表示背包，`stage == 4` 表示死亡。`withdrawAnimal(id)` 允许未挂单的个体从其所属农场出栏，结清已完成产物，放弃未完成进度。`restable(id, slot, position)` 将背包活体放回牧场。两者都保留编号、出生、进食和截止刻。背包中无法喂食、补水或生产，饥饿与寿命继续计时。
+3. 在栏与背包均可 `listAnimal(id, price, expiry, expectedFeeBps)`，`expiry` 使用区块高度。可在生产时挂单并继续照料，交付时结算已完成产物并中止未完成生产。有效挂单锁定出入栏、转送与自行清理，可调用 `cancelAnimal(id)` 撤单。
+4. 成交前重读 `animalSale(id)` 和 `animalView(id)`，调用 `buyAnimal(id, nonce, expectedStage, maxTotal, minTicksLeft)`。活体状态不能比确认值更差，剩余自然寿命须达最低刻数，交付后同一编号进入买方背包。费用按挂单锁定的费率从标价扣除，默认 2%，向上取整至整枚 SEED。购买死畜须明确确认阶段 4，只按挂单价结算，死亡状态与编号保留，成交不会自动销毁。未挂单的死畜也可由持有人调用 `disposeAnimal(id, expectedFee)` 自行清理。清理销毁动物与一份对应托管券。
 
 ## 牧场照料与自动喂食槽
 
-[动物照料规则](../../docs/ver-004/README.md#care)使用游戏刻计时。初始 10× 时，领养或上次进食后 30 分钟饥饿，1 小时停产，30 小时濒死，72 小时饿死。生产仍按品种和地形计算。加速饲料只缩短当轮生产时间。
+[动物照料规则](../../docs/ver-004/README.md#care)使用游戏刻计时。初始 1× 时，领养或上次进食后 5 小时饥饿，10 小时停产，12.5 天濒死，30 天饿死。生产仍按品种和地形计算。加速饲料只缩短当轮生产时间。
 
 - [FarmBalance](src/FarmBalance.sol) 的 `animalCare` 提供品种设置，`penFeeding` 提供当前栏锁定的参数。空栏进第一只动物时确定照料规则，清空再入栏后更新。管理操作见[管理台](admin/)。
 - 玩家按 `feederPrice()` 的整 SEED 报价确认解锁费，按对应的代币最小单位授权 FarmBalance，再调用 `unlockFeeder(slot, expectedPrice)`。初始 120 SEED 进入回购池。可用 `feederUnlocked(player, slot)` 查验。该权限跟随地址和栏号，覆盖三个位置。

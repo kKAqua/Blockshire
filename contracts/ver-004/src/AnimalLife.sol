@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
+import {FarmScope} from "./FarmScope.sol";
 import {FarmRules} from "./FarmRules.sol";
 
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
@@ -7,7 +8,12 @@ import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {IERC20, SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {Economy} from "./Economy.sol";
-import {FarmBalance} from "./FarmBalance.sol";
+interface ILifeBalance {
+    function planner() external view returns (AnimalRenderer);
+    function penFeeding(address,uint8) external view returns (uint32,uint32,uint32,uint32,uint16);
+    function livestockState(address,uint8,uint8,uint8,uint256,uint256,uint256)
+        external view returns (uint256,bool,bool,uint8,uint256,bool,uint256);
+}
 
 interface ILifeRegistry { function inventory() external view returns (address); }
 interface ILifeRound {
@@ -21,8 +27,11 @@ interface ILifeRound {
 }
 interface ILifeDuration { function validLife(uint256 tokenId,uint32 ticks) external view returns (bool); }
 interface ILifeHome {
+    function farmRoster() external view returns (address);
+    function farmKey(address player) external view returns (uint256);
+    function focusFarm(address player,uint256 key) external;
     function animalAppraisal() external view returns (ILifeDuration);
-    function balanceRules() external view returns (FarmBalance);
+    function balanceRules() external view returns (ILifeBalance);
     function farmGoods() external view returns (address);
     function gameTick() external view returns (uint256);
     function currency() external view returns (IERC20);
@@ -33,6 +42,7 @@ interface ILifeHome {
 interface ILifeRanch {
     function workshop() external view returns (ILifeWorkshop);
     function disposalFee(uint8 breed) external view returns (uint256);
+    function animalFor(address,uint256,uint8,uint8) external view returns (uint8,bool,uint256);
     function animalAt(address,uint8,uint8) external view returns (uint8,bool,uint256);
     function animalOutcome(address,uint8,uint8) external view returns (uint256,bool,bool,uint8,uint256,bool);
     function moveLivestock(address player,uint8 slot,uint8 position,uint8 code,uint256 clock) external;
@@ -45,9 +55,12 @@ interface IFeeReader { function FEE_BPS() external view returns (uint256); }
 
 /// A voucher is a stackable entitlement. Each redeemed unit backs exactly
 /// one numbered animal. The market and the pen use the same identity.
-abstract contract AnimalLife {
+abstract contract AnimalLife is FarmScope {
+    function _focus(uint256 key) internal override { lifeHome.focusFarm(msg.sender, key); }
     using SafeERC20 for IERC20;
     ILifeRound private lifeRound;
+    ILifeHome private lifeHome;
+    AnimalRenderer private renderer;
     AnimalNFT public animalNFT;
     uint64 public lifespanRevision;
     mapping(uint256 => uint32) private limits;
@@ -68,6 +81,8 @@ abstract contract AnimalLife {
         uint8 breed;
         uint8 slot;
         uint8 position;
+        bool deceased;
+        uint64 farm;
         uint64 born;
         uint64 end;
         uint64 last;
@@ -80,7 +95,16 @@ abstract contract AnimalLife {
         uint16 bps;
     }
     mapping(uint256 => Record) private herd;
-    mapping(address => mapping(uint8 => mapping(uint8 => uint256))) public serialAt;
+    mapping(address => mapping(uint256 => mapping(uint8 => mapping(uint8 => uint256)))) private serials;
+
+    function serialAt(address player,uint8 slot,uint8 position) external view returns (uint256) {
+        return serials[player][lifeHome.farmKey(player)][slot][position];
+    }
+
+    function animalFarm(uint256 id) external view returns (uint256) {
+        return herd[id].farm;
+    }
+
     mapping(uint256 => Sale) private animalOrders;
     bool private changingAnimals;
 
@@ -95,12 +119,18 @@ abstract contract AnimalLife {
 
     constructor(address round) {
         lifeRound = ILifeRound(round);
-        animalNFT = new AnimalNFT();
+        lifeHome = lifeRound.homestead();
+        renderer = lifeHome.balanceRules().planner();
+        animalNFT = new AnimalNFT(renderer);
+    }
+
+    function _authorizeAnimal() private {
+        if (changingAnimals || lifeRound.policy() != address(this)) revert InvalidLife();
+        changingAnimals = true;
     }
 
     modifier animalAction() {
-        if (changingAnimals || lifeRound.policy() != address(this)) revert InvalidLife();
-        changingAnimals = true;
+        _authorizeAnimal();
         _;
         changingAnimals = false;
     }
@@ -115,7 +145,7 @@ abstract contract AnimalLife {
 
     function setMaxLifespan(uint256 tokenId,uint32 ticks,uint64 expected) external {
         if (msg.sender != lifeRound.owner() || expected != lifespanRevision || ticks > 31536000) revert InvalidLife();
-        if (!lifeRound.homestead().animalAppraisal().validLife(tokenId,ticks)) revert InvalidLife();
+        if (!lifeHome.animalAppraisal().validLife(tokenId,ticks)) revert InvalidLife();
         limits[tokenId] = ticks;
         emit MaxLifespanChanged(tokenId, ++lifespanRevision, ticks);
     }
@@ -125,11 +155,13 @@ abstract contract AnimalLife {
     function onERC1155Received(address operator,address from,uint256 token,uint256 amount,bytes calldata data)
         external animalAction returns (bytes4)
     {
-        ILifeHome h = lifeRound.homestead();
+        ILifeHome h = lifeHome;
         if (msg.sender != h.farmGoods() || from != operator || amount != 1 ||
-            token < 5000 || token > 5010 || data.length != 96 || !h.canPlay(from)) revert InvalidLife();
+            token < 5000 || token > 5010 || (data.length != 96 && data.length != 128)) revert InvalidLife();
         (uint8 slot,uint8 position,uint32 life) = abi.decode(data,(uint8,uint8,uint32));
         if (life != maxLifespan(token)) revert InvalidLife();
+        if (data.length == 128) h.focusFarm(from,abi.decode(data[96:],(uint256)));
+        if (!h.canPlay(from)) revert InvalidLife();
         uint256 id = ++liveCount;
         Record storage a = herd[id];
         a.breed = uint8(token - 5000);
@@ -144,14 +176,13 @@ abstract contract AnimalLife {
     function _place(ILifeHome h,address player,uint256 id,uint8 slot,uint8 position) private {
         Record storage a = herd[id];
         ILifeRanch ranch = h.wildlife();
-        serialAt[player][slot][position] = id;
+        a.farm = uint64(h.farmKey(player));
+        serials[player][a.farm][slot][position] = id;
         ranch.moveLivestock(player,slot,position,a.breed,(uint256(a.end)<<128) | a.last);
         a.slot = slot;
         a.position = position;
-        Care storage c = a.care;
-        (c.hungry,c.stop,c.critical,c.starve,) = h.balanceRules().penFeeding(player,slot);
-        (c.period,c.water,c.food,c.amount,,) = ranch.workshop().penRules(player,slot);
-        if (h.gameTick() >= uint256(a.last) + c.starve) revert InvalidLife();
+        a.care = renderer.penTerms(h,player,slot);
+        if (h.gameTick() >= uint256(a.last) + a.care.starve) revert InvalidLife();
         emit AnimalPosition(id,player,slot,position,a.last);
     }
 
@@ -160,13 +191,12 @@ abstract contract AnimalLife {
     function _state(Record storage a,address player)
         private view returns (uint256 fed,uint8 stage,uint256 ready)
     {
-        ILifeHome h = lifeRound.homestead();
+        ILifeHome h = lifeHome;
         fed = a.last;
+        if (a.deceased) return (fed,4,0);
         if (a.slot < BAG) {
-            ILifeRanch ranch = h.wildlife();
-            (,,ready) = ranch.animalAt(player,a.slot,a.position);
             bool dead;
-            (fed,,,,,dead) = ranch.animalOutcome(player,a.slot,a.position);
+            (fed,dead,ready) = renderer.animalClock(h,player,a.farm,a.slot,a.position);
             if (dead) return (fed,4,ready);
         }
         uint256 tick = h.gameTick();
@@ -193,12 +223,10 @@ abstract contract AnimalLife {
 
     // The ERC-721 collection calls this for voluntary transfers, never for a
     // mint, a burn or a policy-verified settlement. No stale order can revive.
-    function permitAnimalTransfer(uint256 id,address from,address to) external {
+    function permitAnimalTransfer(uint256 id,address,address to) external {
         Record storage a = herd[id];
         if (msg.sender != address(animalNFT) || changingAnimals || to == address(this) ||
             to == address(animalNFT) || a.slot != BAG || _listed(id)) revert InvalidLife();
-        (,uint8 stage,) = _state(a,from);
-        if (stage == 4) revert InvalidLife();
         delete animalOrders[id];
         ++a.nonce;
     }
@@ -206,7 +234,7 @@ abstract contract AnimalLife {
     function restable(uint256 id,uint8 slot,uint8 position) external animalAction {
         _requireFree(id,msg.sender);
         Record storage a = herd[id];
-        ILifeHome h = lifeRound.homestead();
+        ILifeHome h = lifeHome;
         if (a.slot != BAG || !h.canPlay(msg.sender)) revert InvalidLife();
         (,uint8 stage,) = _state(a,msg.sender);
         if (stage == 4) revert InvalidLife();
@@ -216,36 +244,65 @@ abstract contract AnimalLife {
     function _leave(uint256 id,address player,uint256 fed,bool dead) private {
         Record storage a = herd[id];
         if (a.slot == BAG) return;
-        lifeRound.homestead().wildlife().moveLivestock(player,a.slot,a.position,dead ? 12 : 11,fed);
-        delete serialAt[player][a.slot][a.position];
+        // A market purchase is initiated by the buyer. Only the recorded
+        // source farm may be debited, and the seller keeps their current view.
+        ILifeHome h = lifeHome;
+        uint256 key = h.farmKey(player);
+        if (key != a.farm) h.focusFarm(player,a.farm);
+        h.wildlife().moveLivestock(player,a.slot,a.position,dead ? 12 : 11,fed);
+        if (key != a.farm) h.focusFarm(player,key);
+        delete serials[player][a.farm][a.slot][a.position];
+        delete a.farm;
         a.last = uint64(fed);
+        // A weather death can precede both starvation and natural expiry.
+        // Keep it final even after the originating production record is gone.
+        a.deceased = dead;
         a.slot = BAG;
         a.position = 0;
         emit AnimalPosition(id,player,BAG,0,fed);
     }
 
+    /// Only the roster can evacuate its focused farm. Each serial and
+    /// outstanding offer stays with the seller, along with all unused food.
+    /// No owner approval, disposal charge or trading switch can block exit.
+    function releaseFarmAnimals(address player) external animalAction {
+        if (msg.sender != lifeHome.farmRoster()) revert InvalidLife();
+        uint256 key = lifeHome.farmKey(player);
+        for (uint8 slot; slot < 3; ++slot) {
+            for (uint8 pos; pos < 3; ++pos) {
+                uint256 id = serials[player][key][slot][pos];
+                if (id != 0) _evacuate(id,player);
+            }
+        }
+    }
+
+    function _evacuate(uint256 id,address player) private {
+        (uint256 fed,uint8 stage,) = _state(herd[id],player);
+        _leave(id,player,fed,stage == 4);
+    }
+
     function withdrawAnimal(uint256 id) external animalAction {
-        _release(id,msg.sender,false);
+        _requireFree(id,msg.sender);
+        Record storage a = herd[id];
+        if (a.slot == BAG || a.farm != lifeHome.farmKey(msg.sender) || !lifeHome.canPlay(msg.sender)) revert InvalidLife();
+        _evacuate(id,msg.sender);
     }
 
     /// Only the bound store may retire an animal as part of its atomic
     /// purchase. ERC-721 approvals do not confer this authority.
     function retireForStore(uint256 id,address seller) external animalAction {
         if (msg.sender != lifeRound.attributes().inventory()) revert InvalidLife();
-        _release(id,seller,true);
-    }
 
-    function _release(uint256 id,address seller,bool purchased) private {
         _requireFree(id,seller);
         Record storage a = herd[id];
         (uint256 fed,uint8 stage,uint256 ready) = _state(a,seller);
-        if (stage == 4 || ready != 0 || (!purchased && a.slot == BAG)) revert InvalidLife();
+        if (stage == 4 || ready != 0) revert InvalidLife();
         _leave(id,seller,fed,false);
-        if (purchased) _retire(id,seller,0);
+        _retire(id,seller,0);
     }
 
     function _retire(uint256 id,address owner,uint256 cost) private {
-        IVoucherBurn(lifeRound.homestead().farmGoods()).burnHeld(5000 + uint256(herd[id].breed),1);
+        IVoucherBurn(lifeHome.farmGoods()).burnHeld(5000 + uint256(herd[id].breed),1);
         animalNFT.retire(id);
         delete herd[id];
         delete animalOrders[id];
@@ -254,7 +311,7 @@ abstract contract AnimalLife {
 
     function disposeAnimal(uint256 id,uint256 expectedFee) external animalAction {
         _requireFree(id,msg.sender);
-        ILifeHome h = lifeRound.homestead();
+        ILifeHome h = lifeHome;
         Record storage a = herd[id];
         (uint256 fed,uint8 stage,) = _state(a,msg.sender);
         if (stage != 4 || h.wildlife().disposalFee(a.breed) != expectedFee) revert InvalidLife();
@@ -288,38 +345,41 @@ abstract contract AnimalLife {
         external animalAction
     {
         lifeRound.checkOpen(3);
-        ILifeHome h = lifeRound.homestead();
+        ILifeHome h = lifeHome;
         address seller = animalNFT.ownerOf(id);
         Record storage a = herd[id];
         Sale memory o = animalOrders[id];
         if (msg.sender == seller || !lifeRound.active(msg.sender) || !_listed(id) || nonce != a.nonce)
             revert InvalidAnimalOrder();
-        (uint256 fed,uint8 stage,uint256 ready) = _state(a,seller);
+        (uint256 fed,uint8 stage,) = _state(a,seller);
         bool dead = stage == 4;
         if (expectedStage > 4 || dead != (expectedStage == 4) || stage > expectedStage ||
-            (!dead && (ready != 0 || minTicksLeft > a.end - h.gameTick()))) revert InvalidAnimalOrder();
-        uint256 disposal = dead ? h.wildlife().disposalFee(a.breed) : 0;
+            minTicksLeft > (dead ? 0 : a.end - h.gameTick())) revert InvalidAnimalOrder();
         uint256 fee = Economy.marketFee(o.price,o.bps);
-        if (o.price + disposal > maxTotal) revert InvalidAnimalOrder();
+        if (o.price > maxTotal) revert InvalidAnimalOrder();
         delete animalOrders[id];
         ++a.nonce;
         _leave(id,seller,fed,dead);
-        if (dead) _retire(id,seller,disposal);
-        else animalNFT.deliver(seller,msg.sender,id);
+        // Sale transfers the same individual, including a terminal state.
+        // Only explicit paid disposal or a live NPC buyback can retire it.
+        animalNFT.deliver(seller,msg.sender,id);
         h.currency().safeTransferFrom(msg.sender,seller,o.price - fee);
-        h.currency().safeTransferFrom(msg.sender,h.shop(),fee + disposal);
-        emit AnimalSold(id,seller,msg.sender,o.price,fee,disposal);
+        h.currency().safeTransferFrom(msg.sender,h.shop(),fee);
+        emit AnimalSold(id,seller,msg.sender,o.price,fee,0);
     }
 }
 
 /// On-chain individual identity and traits. Holding a voucher alone does not
 /// create this NFT. An animal never becomes an unredeemed voucher again.
 contract AnimalNFT is ERC721 {
-    using Strings for uint256;
+    AnimalRenderer private renderer;
     AnimalLife public policy;
     error OnlyPolicy();
 
-    constructor() ERC721("BlockShire Livestock","BSL") { policy = AnimalLife(msg.sender); }
+    constructor(AnimalRenderer reader) ERC721("BlockShire Livestock","BSL") {
+        policy = AnimalLife(msg.sender);
+        renderer = reader;
+    }
     modifier fromPolicy() {
         if (msg.sender != address(policy)) revert OnlyPolicy();
         _;
@@ -334,11 +394,33 @@ contract AnimalNFT is ERC721 {
         return super._update(to,id,auth);
     }
 
+    function tokenURI(uint256 id) public view override returns (string memory) {
+        _requireOwned(id);
+        return renderer.animalURI(policy,id);
+    }
+}
+
+/// Read-only snapshots and metadata share the creating balance factory.
+abstract contract AnimalRenderer {
+    using Strings for uint256;
+
+    function penTerms(ILifeHome h,address player,uint8 slot) external view returns (AnimalLife.Care memory c) {
+        (c.hungry,c.stop,c.critical,c.starve,) = h.balanceRules().penFeeding(player,slot);
+        (c.period,c.water,c.food,c.amount,,) = h.wildlife().workshop().penRules(player,slot);
+    }
+
+    function animalClock(ILifeHome h,address player,uint256 key,uint8 slot,uint8 position)
+        external view returns (uint256 fed,bool dead,uint256 ready)
+    {
+        uint8 breed;
+        (breed,,ready) = h.wildlife().animalFor(player,key,slot,position);
+        (fed,,,,,dead,) = h.balanceRules().livestockState(player,slot,position,breed,key,ready,h.gameTick());
+    }
+
     function _number(string memory key,uint256 v) private pure returns (string memory) {
         return string.concat('{"trait_type":"',key,'","value":',v.toString(),'}');
     }
-    function tokenURI(uint256 id) public view override returns (string memory) {
-        _requireOwned(id);
+    function animalURI(AnimalLife policy,uint256 id) external view returns (string memory) {
         (,uint8 breed,,,uint256 born,uint256 fed,uint256 end,uint8 stage,,) = policy.animalView(id);
         AnimalLife.Care memory c = policy.animalCareTraits(id);
         string memory traits = string.concat(

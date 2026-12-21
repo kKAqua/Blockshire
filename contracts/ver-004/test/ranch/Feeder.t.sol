@@ -737,10 +737,10 @@ contract FeederSnowSettlementTest is FeederFixture {
     }
 
     function testLastHighlandAnimalKeepsAdaptationDuringFinalRationSettlement() public {
-        _prepare(1, 8);
+        _prepare(0, 8);
         _draw(BOB, Genesis.Category.Farm, 67);
         vm.startPrank(BOB);
-        game.farms().safeTransferFrom(BOB, ALICE, 2, 1, "");
+        game.farms().safeTransferFrom(BOB, ALICE, 2);
         vm.stopPrank();
         uint8 season = uint8(((home.gameTick() - home.epochBlock()) / 900 + 1) % 360 / 90);
         rules.setWeights(3, season, 0, 0, 100, 0);
@@ -751,9 +751,12 @@ contract FeederSnowSettlementTest is FeederFixture {
         vm.startPrank(ALICE);
         home.unequip(AssetRegistry.Kind.Farm);
         home.equip(AssetRegistry.Kind.Farm, 2);
+        home.equip(AssetRegistry.Kind.House, 0);
+        vm.stopPrank();
+        _expandFarm(1, 1);
+        vm.startPrank(ALICE);
         _unlock();
         _place(0, 2); // Sheep have the adapted highland factor of 8.
-        // The preceding climate may already have filled the trough at dawn.
         // Keep the full-water precondition independent of the fixture addresses.
         (uint256 water,) = station.trough(ALICE, 0);
         (,,uint32 cap,) = station.penCare(ALICE, 0);
@@ -789,7 +792,7 @@ contract FeederInitializationTest is FeederFixture {
     }
 
     function testAtomicCloneInitializationAndPerHomeIsolation() public {
-        BalanceFactory factory = BalanceFactory(vm.deployCode("FarmBalance.sol:BalanceFactory", ""));
+        BalanceFactory factory = BalanceFactory(vm.deployCode("FarmBalance.sol:BalanceFactory", abi.encode(vm.deployCode("FarmSupport.sol:FarmSupport", abi.encode(vm.deployCode("EstateFactory.sol:EstateFactory", ""))))));
         FarmBalance implementation = FarmBalance(address(factory.implementation()));
         GenesisPlan sourcePlan = home.plan();
         FarmBalance a = factory.create(sourcePlan);

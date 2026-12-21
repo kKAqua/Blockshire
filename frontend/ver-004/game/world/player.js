@@ -309,7 +309,7 @@ function hint(hit,event,text){
   el.textContent=text
   el.style.transform='translate('+clamp(event.clientX+14,5,innerWidth-el.offsetWidth-6)+'px,'+clamp(event.clientY-el.offsetHeight-9,63,innerHeight-100)+'px)'
 }
-const farmLabels={well:'Well',cart:'Market',market:'Market',mailbox:'Requests',sign:'Homestead',door:'Enter house',
+const farmLabels={well:'Well',cart:'Market',market:'Market',mailbox:'Mailbox & requests',sign:'Homestead',door:'Enter house',
   ranch:'Ranch',farm:'Farm',scarecrow:'Bag',stump:'Bag',snowman:'Bag',lantern:'Homestead'}
 // The one parcel that can be opened next has a gold catch and a green
 // expansion cross. Future parcels use smaller, unlit iron catches.
@@ -457,7 +457,27 @@ function lockTip(list,index,tool){
   const next=list.findIndex(entry=>entry?.locked)
   return next===index?' · Expand with '+tool:' · Locked · Open #'+(next+1)+' first'
 }
+// Only the presence of unread mail enters the isolated scene. Details,
+ // token ids and financial actions always remain in the parent.
+function drawLetter(ctx,x,y,scale){
+  if(!live?.mail||live.visiting)return
+  ctx.save()
+  ctx.translate(Math.round(x),Math.round(y-38*scale))
+  ctx.fillStyle='#372234';ctx.fillRect(-9,-6,18,13)
+  ctx.fillStyle='#f3b34c';ctx.fillRect(-8,-5,16,10)
+  ctx.fillStyle='#fff5cb';ctx.fillRect(-7,-4,14,7)
+  ctx.fillStyle='#a75535'
+  for(let i=0;i<4;i++){
+    ctx.fillRect(-8+i*2,-4+i,2,1)
+    ctx.fillRect(6-i*2,-4+i,2,1)
+  }
+  ctx.fillStyle='#bd3a49';ctx.fillRect(-2,-1,4,4)
+  ctx.fillStyle='#ff8272';ctx.fillRect(-1,-1,2,1)
+  ctx.restore()
+}
 function label(hit){
+  if(hit?.kind==='mailbox'&&live.mail)return 'New mail'
+
   if(!hit)return ''
   if(hit.kind==='pen'){
     const p=live.pens[hit.pen],prefix='Pen '+(hit.pen+1)
@@ -502,7 +522,7 @@ async function estate(){
       if(hit.kind==='plot')return action('plot',{plot:hit.plot})
       if(hit.kind==='well')return action('well')
       if(hit.kind==='cart'||hit.kind==='market')return BS.link('market')
-      if(hit.kind==='mailbox')return action('tasks')
+      if(hit.kind==='mailbox')return action('mailbox')
       if(hit.kind==='sign'||hit.kind==='lantern')return action('profile')
       action('bag')
     },
@@ -538,7 +558,7 @@ async function estate(){
 async function market(){
   const {createWalk}=use('walk.mjs')
   const state={hero:BS.loadout.hero,night:live.night,pet:-1}
-  const board=createNoticeBoard(visible=>send({type:'bulletin',visible}))
+  const board=createNoticeBoard(visible=>send({type:'bulletin',visible}),()=>action('paidRename'))
   const labels={news:'Game updates',home:'Farm',inn:'The Blue Lantern',seeds:'Produce Stall',smith:'Workshop counter',forge:'Workshop',camp:'Caravan Camp',trade:'Player Market',river:'River Landing'}
   function open(id){
     if(id==='news'){game.stop();return board.open()}

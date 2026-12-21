@@ -91,7 +91,11 @@ contract WorldEconomyTest is WorkshopFixture {
         assert(!game.active(guest) && usdc.balanceOf(guest) == 2e6 && seed.balanceOf(guest) == 0);
         game.activateAtGrant(usdc, 2e6, 2, 700 ether);
         vm.stopPrank();
-        assert(game.active(guest) && seed.balanceOf(guest) == 700 ether && seed.balanceOf(ALICE) == 1000 ether);
+        assert(game.active(guest) && seed.balanceOf(guest) == 0 && seed.balanceOf(ALICE) == 0);
+        assert(game.paidDraw().grantAmount(guest) == 700 ether && game.paidDraw().grantAmount(ALICE) == 1000 ether);
+        _firstEquip(guest);
+        _firstEquip(ALICE);
+        assert(seed.balanceOf(guest) == 700 ether && seed.balanceOf(ALICE) == 1000 ether);
         b.setEncounterRate(0, 1);
         assert(home.talentLogic().encounterBps(ALICE) == 0);
     }

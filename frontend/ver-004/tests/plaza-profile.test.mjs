@@ -71,3 +71,18 @@ test('Plaza rejects invalid addresses, incomplete equipment and mixed block snap
   await assert.rejects(readPlazaProfile(reader({gear:{...loadout,hasFarm:false}}),wallet),/unavailable/)
   await assert.rejects(readPlazaProfile(reader({reorg:true}),wallet),/unavailable/)
 })
+
+test('later-generation characters keep their NFT number and on-chain name while using the matching race for movement',async()=>{
+  const ctx=reader({gear:{...loadout,character:123n}})
+  ctx.c.GenesisCharacters={identity:()=>[2n,3n],designOf:()=>[2n,18n]}
+  ctx.c.PaidDraw={characterName:(id,at)=>{assert.equal(id,123n);assert.deepEqual(at,{blockTag:90});return 'Moon01'}}
+  const profile=await readPlazaProfile(ctx,wallet)
+  assert.equal(profile.hero,3)
+  assert.equal(profile.characterId,'123')
+  const card=equippedCards([{collection:'GenesisCharacters',id:3,name:'Luna'}],profile)[0]
+  assert.equal(card.row.name,'Moon01')
+  assert.equal(card.character.id,'123')
+  assert.equal(card.character.design,18)
+  ctx.c.PaidDraw.characterName=()=>'<not valid>'
+  await assert.rejects(readPlazaProfile(ctx,wallet))
+})

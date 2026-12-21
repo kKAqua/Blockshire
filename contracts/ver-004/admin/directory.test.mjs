@@ -2,10 +2,14 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
-import {draftPreview,applyDemo} from './model.mjs'
+import {readPoolReservations} from './chain.mjs'
+import {draftPreview,applyDemo,holders,custody,withdrawalArgs,seed} from './model.mjs'
+import {batchArgs,drawPrice,previewBatch,weightsFor,eligibleSupply,propertyToken,readDraw} from './draw.mjs'
 import {worldRules,entries} from './world.mjs'
 import {searchable,search} from './directory.mjs'
 import {imageChange,imageIds} from './image-uri.mjs'
+import {farmLimits,farmSite,mapCatalog} from './farm-roster.mjs'
+import {farmPoint} from '../../../frontend/ver-004/game/atlas.mjs'
 import {keyFor,projection,outstanding,decorate,operatingSnapshot,checkOperating,restoreOperating,publishOperating,operatingDiff} from './workspace.mjs'
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8')
 const data={plan:JSON.parse(read('../config/genesis.dashboard.json')),
@@ -35,11 +39,86 @@ test('settings and search cover each rule, type, material and design without dup
   assert.equal(search(all,'喂食槽').length,12)
   assert.equal(search(all,'鸡 喂食槽容量')[0].actions[0].v.split('|')[0],'animalCare-0')
   assert.equal(search(all,'宠物装配上限')[0].actions[0].v,'equipLimit')
+  assert.equal(search(all,'农场装配 同款')[0].actions[0].act,'farmLimits')
+  assert.equal(search(all,'火山 地标')[0].actions[0].act,'farmMap')
   assert.equal(search(all,'修桥')[0].actions[0].v,'repairPrice')
   assert.equal(search(all,'许愿 月度')[0].actions[0].v,'wishLimits')
   assert.deepEqual(search(all,'许愿池')[0].actions.map(a=>a.act),['worldEdit','sendWish','route'])
   assert.equal(search(all,'setImageURI #4000').length,1)
   assert.equal(search(all,'<script>').length,0)
+})
+
+test('farm roster caps never modify issuance or climate. Later farm IDs keep their own labels and map positions',()=>{
+  const s=draftPreview(data),editions=structuredClone(s.editions)
+  const limits=(...args)=>applyDemo(s,{target:'FarmRoster',method:'setLimits',args})
+  for(const args of [[0,1],[9,1],[2,3],[3,0],[3.2,1],['2x',1]])assert.throws(()=>limits(...args))
+  assert.deepEqual(farmLimits(8n,8n),[8,8])
+  limits(4,1)
+  const a=mapCatalog(s,null,farmPoint)
+  assert.deepEqual([a.limit,a.perType,a.types.length],[4,1,3])
+  assert.deepEqual(s.editions,editions)
+  assert.throws(()=>farmSite(0,'New',0,400,100))
+  assert.throws(()=>farmSite(3,'',0,400,100))
+  assert.throws(()=>farmSite(3,'New',1,400,999))
+  a.types.push(farmSite(3,'Volcano',1,1080,244))
+  s.rows.push({c:2,id:'3',g:2,name:'Farm #3',climate:3})
+  assert.deepEqual(mapCatalog(s,a,farmPoint).types.at(-1),{...a.types.at(-1),region:2})
+  assert.equal(a.types.at(-1).region,1)
+})
+
+test('only Dashboard can publish map and loadout rules. Editor and Studio share a copy without inventory or wallet data', async()=>{
+  const rows=new Map()
+  const indexedDB={open(){
+    const request={result:{transaction(){
+      const tx={abort(){tx.onabort()},objectStore(){return {
+        getAll:()=>({result:[...rows.values()]}),
+        get(id){
+          const result={result:rows.get(id)}
+          queueMicrotask(()=>result.onsuccess())
+          return result
+        },
+        put(row){rows.set(row.id,row)}
+      }}}
+      queueMicrotask(()=>queueMicrotask(()=>tx.oncomplete()))
+      return tx
+    }}}
+    queueMicrotask(()=>request.onsuccess())
+    return request
+  }}
+  const load=async(tool,legacy='false')=>{
+    const window={BS_CATALOG:[]},document={addEventListener(){},currentScript:{
+      src:'https://example.org/toolbox/bridge.js',dataset:{round:'ver-004-rc4',tool,bar:'off',legacy}}}
+    runInNewContext(read('../../../tools/toolbox/bridge.js'),{document,window,URL,location:{href:'https://example.org/'},
+      indexedDB,structuredClone,addEventListener(){},console})
+    await window.BS.ready
+    return window.BS
+  }
+  const admin=await load('admin'),v=mapCatalog(draftPreview(data),null,farmPoint)
+  v.types.push(farmSite(3,'Volcano',0,1080,244))
+  assert.throws(()=>admin.saveFarms({...v,owned:[3]},0))
+  assert.throws(()=>admin.saveFarms({...v,perType:4},0))
+  assert.throws(()=>admin.saveFarms({...v,types:[...v.types,v.types.at(-1)]},0))
+  const s=draftPreview(data)
+  const args=batchArgs(s,{Seed:'demo'},1,'SEED','100','1',[1,2,3])
+  applyDemo(s,{target:'PaidDraw',method:'openBatch',args,currency:'SEED'})
+  const batch=previewBatch(s)
+  for(const patch of [{supply:999},{price:'1.1'},{pending:1},{token:'foreign'},{weights:['0','0','0']}])
+    assert.throws(()=>admin.saveDraw({...batch,...patch},0))
+  await admin.saveFarms(v,0)
+  await admin.saveDraw(batch,0)
+  await assert.rejects(admin.saveDraw(batch,0),{status:409})
+  await assert.rejects(admin.saveFarms(v,0),{status:409})
+  for(const tool of ['studio','editor']){
+    const bs=await load(tool)
+    assert.deepEqual(bs.read('farms'),v)
+    assert.throws(()=>bs.saveFarms(v,1))
+    assert.throws(()=>bs.saveDraw(batch,1))
+    assert.deepEqual(bs.read('draw'),batch)
+    bs.read('farms').types[0].name='edited'
+    assert.deepEqual(bs.read('farms'),v)
+  }
+  assert.equal((await load('admin','true')).read('farms'),null)
+  assert.deepEqual([...rows.keys()],['farms','draw'])
 })
 
 test('both Studio display names are searchable without changing the token name',()=>{
@@ -104,6 +183,8 @@ test('operating snapshot is explicit, versioned independently, and does not copy
   live.world['maxLifespan-5010']=[4000000]
   live.world['animalCare-10']=[12500,20000,600000,1300000,75]
   live.world.feederPrice=[77]
+  live.world.starterGrant=[650]
+  live.renameFee=0
   Object.assign(live.animalTerms[10],{rates:[5900,3100,1900,0],budget:271,units:17,used:'8',spent:'30',version:'100'})
   live.budgets[6]='2450000000000000000000'
   live.plan.breeds[10].cost=355
@@ -113,12 +194,18 @@ test('operating snapshot is explicit, versioned independently, and does not copy
   assert.equal(record.animalTerms.length,11)
   assert.deepEqual(record.animalTerms[10],{rates:[5900,3100,1900,0],budget:271,units:17})
   assert.equal(record.ranchPrices[10],355)
+  assert.equal(record.starterGrant,650)
+  assert.equal(record.renameFee,0)
+  for(const v of [-1,10001,1.5])assert.throws(()=>checkOperating({...record,renameFee:v}))
+  for(const v of [0,1001,1.5])assert.throws(()=>checkOperating({...record,starterGrant:v}))
   assert.equal(record.voucherPrices[10],416)
   assert.equal(record.animalCategoryBudget,2450)
   assert.doesNotMatch(JSON.stringify(record),/wallet|account|used|spent|version|assets|address|inventory|plan/)
   assert.throws(()=>restoreOperating(live,record),/断开钱包/)
   const original=structuredClone(sandbox),next=restoreOperating(sandbox,record)
   assert.deepEqual(original,sandbox)
+  assert.deepEqual(next.world.starterGrant,[650])
+  assert.equal(next.renameFee,0)
   assert.deepEqual(operatingDiff(operatingSnapshot(next),record),[])
   assert.deepEqual(next.animalTerms[10],{...record.animalTerms[10],used:'0',spent:'0',version:'1'})
   assert.equal(next.rows.find(r=>r.key==='6-1-5010').price.enabled,false)
@@ -163,4 +250,90 @@ test('invalid operating data never partially restores settings or relaxes local 
     assert.throws(()=>operatingSnapshot(s),/精确/)
   }
   assert.throws(()=>checkOperating(null))
+})
+
+test('hosted sales require assigned founders, protect remaining free rights and disallow batch overlap',async()=>{
+  const s=draftPreview(data),a={Seed:'seed',USDC:'usdc'},w=[1,0,1]
+  const args=(n=2)=>batchArgs(s,a,1,'USDC','2.000001',n,w)
+  assert.equal(drawPrice('SEED','160000'),seed(160000))
+  assert.equal(drawPrice('USDC','0.000001'),'1')
+  for(const price of ['0','1.1','160001','-1'])assert.throws(()=>drawPrice('SEED',price))
+  for(const price of ['0','1.0000001','1000.000001','1e-6'])assert.throws(()=>drawPrice('USDC',price))
+  for(const weights of [w,[0,0,0],[1,1,1n<<64n]])assert.throws(()=>weightsFor(1,weights,true))
+  assert.equal(eligibleSupply(s,1,w),18)
+  ;[s.assigned,s.starterLeft[0]]=[12,0]
+  assert.throws(()=>args(),/13/)
+  s.assigned=13
+  s.drawPending={1:1}
+  assert.throws(()=>args(),/结算/)
+  s.drawPending[1]=0
+  s.starterLeft[1]=10
+  assert.throws(()=>args(17))
+  assert.deepEqual(args(16),[1,'usdc','2000001',16,['1','0','1']])
+  applyDemo(s,{target:'PaidDraw',method:'openBatch',args:args(),currency:'USDC'})
+  assert.throws(()=>args(),/结算/)
+  assert.throws(()=>applyDemo(s,{method:'mintStock',key:'1-1-0',args:[1,1,0]}),/批次/)
+  applyDemo(s,{target:'PaidDraw',method:'closeBatch',args:[1]})
+  s.batch.pending=1
+  assert.throws(()=>args(),/结算/)
+  const pin={blockTag:42},read=v=>(...args)=>{assert.equal(args.at(-1),pin);return v}
+  const live={}
+  await readDraw(live,{
+    Genesis:{assigned:read(12n),administrativeFounders:read(1n)},
+    PaidDraw:{currentBatch:read(2n),starterLeft:read(0n),starterWeights:read([1n,1n,1n]),
+      batch:read([2n,a.USDC,123456n,2n,1n,1n,false,[1n,2n,0n]])}
+  },a,pin)
+  assert.equal(live.assigned,13)
+  assert.deepEqual(live.batch,{id:2,category:2,currency:'USDC',price:'0.123456',supply:2,sold:1,pending:1,open:false,weights:['1','2','0']})
+})
+
+test('each custody source enforces units and keeps the token ledger intact across withdrawals',()=>{
+  const s=draftPreview(data)
+  const a=Object.fromEntries([...holders(s),'Seed','USDC','Houses','Farm','Animals'].map((key,i)=>[key,'0x'+String(i+1).padStart(40,'0')]))
+  const to='0x'+'9'.repeat(40)
+  const take=(h,token,id,n,recipient=to)=>{
+    const item=custody(s,h).find(e=>e.token===token&&e.id===id)
+    const {args}=withdrawalArgs(s,a,h,item,recipient,n)
+    applyDemo(s,{target:h,method:item.method,args,token,outgoing:true})
+    return args
+  }
+  for(const n of ['1.2','0','139965'])assert.throws(()=>take('BuybackTreasury','Seed',undefined,n))
+  assert.throws(()=>take('Treasury','Seed',undefined,'1',a.Treasury))
+  take('BuybackTreasury','Seed',undefined,'139964')
+  assert.equal(s.totals.availableReserve,'0')
+  assert.equal(s.totals.reserve,s.totals.reservedRewards)
+  take('Treasury','USDC',undefined,'0.000001')
+  assert.equal(s.totals.USDC,'17.999999')
+  take('CharacterVault','Seed',undefined,'1')
+  assert.equal(s.vaultBalances.CharacterVault,seed(99))
+  const house=s.rows.find(r=>r.key==='1-1-0'),issued=house.issued
+  assert.throws(()=>take('OfficialStore','Houses','0',2))
+  assert.deepEqual(take('OfficialStore','Houses','0',1),[a.Houses,to,'0'])
+  assert.equal(house.listed[0],'0')
+  assert.equal(house.inventory[propertyToken(0,1)],'1')
+  assert.equal(house.issued,issued)
+  take('OfficialStore','Farm','4000',4)
+  assert.equal(s.rows.find(r=>r.key==='5-1-4000').listed[4000],'1')
+  s.livestock={Treasury:{'456':'1'}}
+  take('Treasury','Animals','456',1)
+  assert.ok(!custody(s,'Treasury').some(e=>e.token==='Animals'))
+})
+
+test('a linked wishing pool excludes only pending refunds and assigned prizes at the snapshot block',async()=>{
+  const s=draftPreview(data)
+  const wheat=s.rows.find(r=>r.key==='5-1-4000')
+  wheat.vaults.WishingPool={4000:'4'}
+  const at={blockTag:123}, a={Farm:'token'}
+  const pool={escrowedSeed:async b=>{assert.equal(b,at);return BigInt(seed(16))},
+    assigned:async(token,id,b)=>{assert.deepEqual([token,id,b],[a.Farm,'4000',at]);return 3n}}
+  await readPoolReservations(s,pool,a,at)
+  const [funds,usdc,nft]=custody(s,'WishingPool')
+  assert.equal(funds.available,seed(4))
+  assert.equal(usdc.available,'0')
+  assert.equal(nft.available,'1')
+  await assert.rejects(readPoolReservations(s,{...pool,assigned:async()=>5n},a,at),/库存/)
+  await assert.rejects(readPoolReservations(s,{...pool,escrowedSeed:async()=>BigInt(seed(21))},a,at),/余额/)
+  s.wishingPool=false
+  assert.ok(!holders(s).includes('WishingPool'))
+  assert.throws(()=>custody(s,'WishingPool'),/地址/)
 })

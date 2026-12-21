@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
+import {FarmScope} from "./FarmScope.sol";
 
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {SafeERC20, IERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
@@ -13,7 +14,7 @@ interface IFeedGoods {
 interface IFeedWorkshop {
     function unlockedPens(address player) external view returns (uint8);
     function penRules(address player, uint8 slot) external view returns (uint32, uint16, uint8, uint8, uint8, uint8);
-    function livestockResult(address, uint8, uint8, uint8, uint256, uint256, bool)
+    function livestockResult(address, uint256, uint8, uint8, uint8, uint256, uint256, bool)
         external view returns (uint8, uint256, bool);
 }
 
@@ -21,10 +22,13 @@ interface IFeedRanch {
     function workshop() external view returns (IFeedWorkshop);
     function animalOutcome(address player, uint8 slot, uint8 position)
         external view returns (uint256, bool, bool, uint8, uint256, bool);
+    function animalFor(address player,uint256 key,uint8 slot,uint8 position) external view returns (uint8,bool,uint256);
     function animalAt(address player, uint8 slot, uint8 position) external view returns (uint8, bool, uint256);
 }
 
 interface IFeedHome {
+    function farmKey(address player) external view returns (uint256);
+    function focusFarm(address player, uint256 key) external;
     function observeCare(address player,uint8 slot,uint8 position,uint8 action) external;
     function canPlay(address player) external view returns (bool);
     function currency() external view returns (IERC20);
@@ -37,7 +41,8 @@ interface IFeedHome {
 
 /// @notice Each fixed balance instance escrows one crop inventory per pen.
 /// All animal clocks, inventory, quotes and the tie cursor belong to this world.
-abstract contract FeedReserve is ReentrancyGuard {
+abstract contract FeedReserve is ReentrancyGuard, FarmScope {
+    function _focus(uint256 key) internal override { _feedHome().focusFarm(msg.sender, key); }
     using SafeERC20 for IERC20;
 
     struct FeedCare {
@@ -70,10 +75,37 @@ abstract contract FeedReserve is ReentrancyGuard {
         uint8 eligible;
     }
 
-    FeedPlanner private planner;
-    mapping(address => mapping(uint8 => FeedCare)) public penFeeding;
-    mapping(address => mapping(uint8 => bool)) public feederUnlocked;
-    mapping(address => mapping(uint8 => Reserve)) private bins;
+    FeedPlanner public planner;
+    struct Feeder {
+        FeedCare terms;
+        Reserve bin;
+        bool unlocked;
+    }
+
+    // A permanent upgrade belongs to a unique farm. Its escrow must be
+    // settled and returned before the farm is detached or transferred.
+    mapping(uint256 => mapping(uint8 => Feeder)) private feeders;
+
+    function feederOn(uint256 key, uint8 slot) external view returns (bool) {
+        return feeders[key][slot].unlocked;
+    }
+
+    function _feeder(address player, uint8 slot) internal view returns (Feeder storage) {
+        return feeders[_feedHome().farmKey(player)][slot];
+    }
+
+    function penFeeding(address player, uint8 slot) external view returns (
+        uint32 hungryAfter, uint32 stopAfter, uint32 criticalAfter, uint32 dieAfter, uint16 capacity
+    ) {
+        FeedCare storage c = _feeder(player, slot).terms;
+        return (c.hungryAfter, c.stopAfter, c.criticalAfter, c.dieAfter, c.capacity);
+    }
+
+    function feederUnlocked(address player, uint8 slot) external view returns (bool) {
+        return _feeder(player, slot).unlocked;
+    }
+
+
     uint32 public feederPrice; // whole SEED, not wei
 
     function _initReserve() internal { feederPrice = 120; planner = FeedPlanner(msg.sender); }
@@ -86,58 +118,49 @@ abstract contract FeedReserve is ReentrancyGuard {
 
     function _feedHome() internal view virtual returns (IFeedHome);
 
-    function unlockFeeder(uint8 slot, uint32 expectedPrice) external nonReentrant {
-        IFeedHome h = _feedHome();
-        if (expectedPrice != feederPrice || feederUnlocked[msg.sender][slot] || !h.canPlay(msg.sender)
-            || slot >= h.wildlife().workshop().unlockedPens(msg.sender)) revert InvalidFeeder();
-        h.admission().checkOpen(4);
-        feederUnlocked[msg.sender][slot] = true;
-        h.currency().safeTransferFrom(msg.sender, h.shop(), uint256(expectedPrice) * 1 ether);
-        emit FeederUnlocked(msg.sender, slot, expectedPrice);
+    function _workshop() internal view returns (IFeedWorkshop) {
+        return _feedHome().wildlife().workshop();
     }
 
-    function _stage(FeedCare storage c, uint256 gap) private view returns (uint8) {
-        if (gap >= c.criticalAfter) return 3;
-        if (gap >= c.stopAfter) return 2;
-        return gap >= c.hungryAfter ? 1 : 0;
+    function unlockFeeder(uint8 slot, uint32 expectedPrice) external nonReentrant {
+        Feeder storage feeder = _feeder(msg.sender, slot);
+        IFeedHome h = _feedHome();
+        if (expectedPrice != feederPrice || feeder.unlocked || !h.canPlay(msg.sender)
+            || slot >= _workshop().unlockedPens(msg.sender)) revert InvalidFeeder();
+        h.admission().checkOpen(4);
+        feeder.unlocked = true;
+        h.currency().safeTransferFrom(msg.sender, h.shop(), uint256(expectedPrice) * 1 ether);
+        emit FeederUnlocked(msg.sender, slot, expectedPrice);
     }
 
     function _project(address player, uint8 slot, uint256 tick, bool forecast)
         private view returns (Projection memory)
     {
-        return planner.project(_feedHome(), player, slot, tick, bins[player][slot], forecast);
+        uint256 key = _feedHome().farmKey(player);
+        Feeder storage f = feeders[key][slot];
+        return planner.project(_feedHome(), player, key, slot, tick, f.bin, f.terms, forecast);
     }
 
     // The first meal is always later than production. Evaluate weather using the
     // original production tick and seed even after an automatic meal or withdrawal.
     function livestockState(
-        address player, uint8 slot, uint8 position, uint8 breed, uint256 manual, uint256 ready, uint256 tick
+        address player, uint8 slot, uint8 position, uint8 breed, uint256 key, uint256 ready, uint256 tick
     ) external view returns (
         uint256 lastFed, bool hungry, bool resolved, uint8 weather, uint256 units, bool dead, uint256 drinkEnd
     ) {
-        FeedCare storage c = penFeeding[player][slot];
-        Reserve storage r = bins[player][slot];
-        lastFed = r.meals == 0 ? r.last[position] : _project(player, slot, tick, false).last[position];
-        uint8 stage = _stage(c, tick - lastFed);
-        hungry = stage != 0;
-        drinkEnd = lastFed + c.dieAfter;
-        uint256 end = r.manual[position] >> 128;
-        if (end < drinkEnd) drinkEnd = end;
-        if (ready != 0 && tick >= ready && ready < drinkEnd) {
-            (weather, units, dead) = _feedHome().wildlife().workshop().livestockResult(
-                player, slot, position, breed, manual, ready, hungry
-            );
-            if (dead) return (manual, false, true, weather, 0, true, ready);
-            resolved = true;
-            if (stage >= 2) units = 0;
-        }
-        if (tick >= drinkEnd) return (lastFed, true, true, 0, 0, true, drinkEnd);
+        Feeder storage feeder = feeders[key][slot];
+        return planner.evaluate(
+            FeedPlanner.Job(_feedHome(),player,key,slot,position,breed,ready,tick), feeder.bin, feeder.terms
+        );
     }
 
     /// @notice Eligible is a three-bit mask, not the number of occupants.
     function feedStock(address player, uint8 slot) external view returns (uint16 meals, uint256 revision, uint8 eligible) {
+        // Keep the uint256 quote ABI. The upper bits bind the exact farm copy
+        // and the low 64 bits are the local, monotonically increasing nonce.
+        uint256 key = _feedHome().farmKey(player);
         Projection memory p = _project(player, slot, _feedHome().gameTick(), false);
-        return (p.meals, bins[player][slot].revision, p.eligible);
+        return (p.meals, (key << 64) | feeders[key][slot].bin.revision, p.eligible);
     }
 
     /// @notice Next meal is zero when other animals would exhaust the shared stock first.
@@ -175,17 +198,21 @@ abstract contract FeedReserve is ReentrancyGuard {
         external nonReentrant returns (bytes4)
     {
         IFeedHome h = _feedHome();
-        if (msg.sender != address(h.farmGoods()) || from != operator || units == 0 || data.length != 128
-            || !h.canPlay(from)) revert InvalidFeeder();
+        if (msg.sender != address(h.farmGoods()) || from != operator || units == 0 || data.length != 128)
+            revert InvalidFeeder();
         (uint8 slot, uint256 expected, uint16 quoted, uint8 size) =
             abi.decode(data, (uint8, uint256, uint16, uint8));
-        Reserve storage r = bins[from][slot];
-        if (!feederUnlocked[from][slot] || expected != r.revision) revert InvalidFeeder();
-        (,,uint8 food,uint8 portion,,) = h.wildlife().workshop().penRules(from, slot);
+        // Only the player's own direct transfer can select a destination.
+        uint256 key = expected >> 64;
+        h.focusFarm(from, key);
+        Feeder storage feeder = feeders[key][slot];
+        Reserve storage r = feeder.bin;
+        if (!h.canPlay(from) || !feeder.unlocked || uint64(expected) != r.revision) revert InvalidFeeder();
+        (,,uint8 food,uint8 portion,,) = _workshop().penRules(from, slot);
         if (id != 4000 + uint256(food) || portion == 0 || size != portion || units % portion != 0
             || _settle(from, slot, r, true) == 0 || r.meals != quoted) revert InvalidFeeder();
         uint256 total = uint256(r.meals) + units / portion;
-        if (total > penFeeding[from][slot].capacity) revert InvalidFeeder();
+        if (total > feeder.terms.capacity) revert InvalidFeeder();
         r.food = food;
         r.portion = portion;
         r.meals = uint16(total);
@@ -203,8 +230,8 @@ abstract contract FeedReserve is ReentrancyGuard {
     }
 
     function withdrawFeed(uint8 slot) external nonReentrant {
-        Reserve storage r = bins[msg.sender][slot];
-        if (r.meals == 0) revert InvalidFeeder();
+        Reserve storage r = _feeder(msg.sender, slot).bin;
+        if (r.meals == 0 || !_feedHome().canPlay(msg.sender)) revert InvalidFeeder();
         _settle(msg.sender, slot, r, false);
         _refund(msg.sender, slot, r);
     }
@@ -213,19 +240,20 @@ abstract contract FeedReserve is ReentrancyGuard {
     /// change a clock. On last exit, resize has cleared the pen's climate, so use
     /// the exact outcome already computed by the ranch with the old climate.
     function syncFeeder(address player, uint8 slot, uint8 pos, uint256 fed, uint8 action) external nonReentrant {
+        Feeder storage feeder = _feeder(player, slot);
         IFeedRanch ranch = _feedHome().wildlife();
         if (msg.sender != address(ranch)) revert InvalidFeeder();
         _feedHome().observeCare(player,slot,pos,action);
-        Reserve storage r = bins[player][slot];
+        Reserve storage r = feeder.bin;
         if (action == 2) {
             if (r.meals != 0) {
                 (,,uint256 ready) = ranch.animalAt(player, slot, pos);
-                FeedCare storage c = penFeeding[player][slot];
+                FeedCare storage c = feeder.terms;
                 uint256 gap = ready == 0 ? c.criticalAfter : c.hungryAfter;
                 _burn(player, slot, r, r.meals - uint16((fed - r.last[pos]) / gap));
                 _refund(player, slot, r);
             }
-            delete penFeeding[player][slot];
+            delete feeder.terms;
             r.cursor = 0;
             ++r.revision;
         } else {
@@ -247,6 +275,43 @@ abstract contract FeedReserve is ReentrancyGuard {
 /// @dev Read-only scheduler on the creating factory. All state lives on the
 /// balance clone. Work is bounded by three occupants and at most 144 meals.
 abstract contract FeedPlanner {
+    struct Job {
+        IFeedHome home;
+        address player;
+        uint256 key;
+        uint8 slot;
+        uint8 position;
+        uint8 breed;
+        uint256 ready;
+        uint256 tick;
+    }
+
+    // Read the actual location of a serial even while a seller is on another farm.
+    // The same scheduler evaluates both market quotes and live ranch actions.
+    function evaluate(Job calldata job, FeedReserve.Reserve calldata r, FeedReserve.FeedCare calldata c)
+        external view returns (
+            uint256 lastFed, bool hungry, bool resolved, uint8 weather, uint256 units, bool dead, uint256 drinkEnd
+        )
+    {
+        lastFed = r.meals == 0 ? r.last[job.position] :
+            project(job.home, job.player, job.key, job.slot, job.tick, r, c, false).last[job.position];
+        uint256 age = job.tick - lastFed;
+        hungry = age >= c.hungryAfter;
+        drinkEnd = lastFed + c.dieAfter;
+        uint256 clock = r.manual[job.position];
+        uint256 end = clock >> 128;
+        if (end < drinkEnd) drinkEnd = end;
+        if (job.ready != 0 && job.tick >= job.ready && job.ready < drinkEnd) {
+            (weather, units, dead) = job.home.wildlife().workshop().livestockResult(
+                job.player, job.key, job.slot, job.position, job.breed, uint128(clock), job.ready, hungry
+            );
+            if (dead) return (uint128(clock), false, true, weather, 0, true, job.ready);
+            resolved = true;
+            if (age >= c.stopAfter) units = 0;
+        }
+        if (job.tick >= drinkEnd) return (lastFed, true, true, 0, 0, true, drinkEnd);
+    }
+
     struct Schedule {
         uint256[3] due;
         uint256[3] period;
@@ -257,23 +322,27 @@ abstract contract FeedPlanner {
         uint256 death;
     }
 
-    function project(IFeedHome home, address player, uint8 slot, uint256 tick, FeedReserve.Reserve calldata r, bool forecast)
-        external view returns (FeedReserve.Projection memory p)
+    function project(IFeedHome home, address player, uint256 key, uint8 slot, uint256 tick,
+        FeedReserve.Reserve calldata r, FeedReserve.FeedCare calldata care, bool forecast)
+        public view returns (FeedReserve.Projection memory p)
     {
         Schedule memory s;
-        (s.hungry, s.paused, s.critical, s.death,) = FeedReserve(msg.sender).penFeeding(player, slot);
+        s.hungry = care.hungryAfter;
+        s.paused = care.stopAfter;
+        s.critical = care.criticalAfter;
+        s.death = care.dieAfter;
         if (s.hungry == 0) return p;
         IFeedRanch ranch = home.wildlife();
         p.meals = r.meals;
         p.cursor = r.cursor;
         p.last = r.last;
         for (uint8 i; i < 3; ++i) {
-            (uint8 breed, bool present, uint256 ready) = ranch.animalAt(player, slot, i);
+            (uint8 breed, bool present, uint256 ready) = ranch.animalFor(player, key, slot, i);
             if (!present) continue;
             s.end[i] = r.manual[i] >> 128;
             // Maturity always precedes hunger. Dead animals never compete for food.
             if (ready != 0 && ready <= tick && ready < s.end[i]) {
-                (,,bool dead) = ranch.workshop().livestockResult(player, slot, i, breed, uint128(r.manual[i]), ready, false);
+                (,,bool dead) = ranch.workshop().livestockResult(player, key, slot, i, breed, uint128(r.manual[i]), ready, false);
                 if (dead) { p.stage[i] = 4; continue; }
             }
             uint256 gap = ready == 0 ? s.critical : s.hungry;

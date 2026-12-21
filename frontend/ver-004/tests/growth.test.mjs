@@ -11,14 +11,14 @@ const bed = (duration, elapsed=0n, progress=0n) => ({
 test('plains wheat uses the planted duration and applies care credits exactly once',()=>{
   const wheat=bed(1_800n)
   assert.deepEqual(estimateGrowth(wheat,epoch,base,base),
-    {progress:0n,total:1_800n,remaining:1_800n,minutes:6n})
+    {progress:0n,total:1_800n,remaining:1_800n,minutes:60n})
   wheat.watered=true
   wheat.clock.progress=1_800n*1000n
   assert.deepEqual(estimateGrowth(wheat,epoch,base,base),
-    {progress:180n,total:1_800n,remaining:1_620n,minutes:6n})
+    {progress:180n,total:1_800n,remaining:1_620n,minutes:54n})
   wheat.fertilized=true
   wheat.clock.progress+=1_800n*2000n
-  assert.equal(estimateGrowth(wheat,epoch,base,base).minutes,5n)
+  assert.equal(estimateGrowth(wheat,epoch,base,base).minutes,42n)
 })
 
 test('night bonus switches at tick 450 and resets at dawn, offset by the deployment epoch',()=>{
@@ -34,9 +34,9 @@ test('night bonus switches at tick 450 and resets at dawn, offset by the deploym
 test('fractional credits count toward maturity before rounding minutes up',()=>{
   const partial=bed(317n,0n,20_000n)
   assert.deepEqual(estimateGrowth(partial,epoch,10_500n,10_500n),
-    {progress:2n,total:317n,remaining:300n,minutes:1n})
+    {progress:2n,total:317n,remaining:300n,minutes:10n})
   partial.clock.progress=19_999n
-  assert.equal(estimateGrowth(partial,epoch,10_500n,10_500n).minutes,2n)
+  assert.equal(estimateGrowth(partial,epoch,10_500n,10_500n).minutes,11n)
   partial.clock.progress=317n*base-1n
   assert.equal(estimateGrowth(partial,epoch,base,base).remaining,1n)
   partial.clock.progress++
@@ -77,7 +77,7 @@ test('large timelines preserve integer precision beyond safe JavaScript numbers'
   const plot=bed(1350n*days,900n*days)
   const eta=estimateGrowth(plot,epoch,base,2n*base)
   assert.equal(eta.remaining,900n*days)
-  assert.equal(eta.minutes,3n*days)
+  assert.equal(eta.minutes,30n*days)
 })
 
 test('rates use the player, crop, pinned block and talent version from inspect',async()=>{

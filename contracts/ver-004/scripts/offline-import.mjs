@@ -57,7 +57,7 @@ export function offlineImporter(expected,root) {
     check(reviewed===undefined ? preset!=='custom' : equal(reviewed,clean.genesis),
       'Unrecognized Genesis configuration. Supply the separately reviewed --plan file.')
     validatePlan(clean.genesis,dashboard)
-    const {abiText,plan:{bytecode,...plan}}=kitData(releaseTag,m.deployer,clean.genesis,10)
+    const {abiText,plan:{bytecode,...plan}}=kitData(releaseTag,m.deployer,clean.genesis,1)
     check(m.buildSha256===release.buildSha256 && m.abiSha256===release.abiSha256,
       'Manifest differs from published Ver. 004 RC4 kit')
     check(plan.buildSha256===release.buildSha256 && plan.abiSha256===release.abiSha256 &&

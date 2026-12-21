@@ -10,7 +10,7 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 import {RoundPolicy} from "./RoundPolicy.sol";
 import {Genesis} from "./Genesis.sol";
 import {Homestead} from "./Homestead.sol";
-import {AssetRegistry} from "./AssetRegistry.sol";
+import {IERC721Enumerable} from "@openzeppelin/contracts/token/ERC721/extensions/IERC721Enumerable.sol";
 import {OfficialStore} from "./OfficialStore.sol";
 import {Habitat} from "./Wildlife.sol";
 import {Traits} from "./Traits.sol";
@@ -89,6 +89,7 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
     uint256 public requested;
     uint256 public resolved;
     uint256 public unclaimed;
+    uint256 public escrowedSeed;
     mapping(address => uint256) public latest;
     mapping(uint256 => uint256) public requestMonth;
     mapping(uint256 => mapping(address => uint256)) public monthlyUsage;
@@ -111,6 +112,7 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
     error InvalidDiscard();
     error EquippedPet();
 
+    event Withdrawn(address indexed token, address indexed recipient, uint256 id, uint256 amount);
     event Requested(uint256 indexed id, address indexed player, uint8 amount);
     event Awarded(uint256 indexed id, address indexed asset, uint256 indexed tokenId);
     event Delivered(uint256 indexed id, address indexed player);
@@ -219,14 +221,49 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
     /// While a page is incomplete, outbound sales and burns wait. Once sealed,
     /// only stock promised to pending snapshots is protected. Subsequent
     /// deposits can still be sold. Moving between treasury addresses is neutral.
-    function checkOutflow(address asset, uint256 token, uint256 units) external view {
+    function _unique(address asset) private view returns (bool) {
+        return asset != address(home.farmGoods()) && asset != address(home.items());
+    }
+
+    function checkOutflow(address asset, uint256 token, uint256 units) public view {
         if (requested == resolved) return;
         if (needsSnapshot(requested)) revert InvalidStock();
         Floor memory floor = floors[asset][token];
         if (floor.through <= resolved) return;
-        bool unique = asset == address(home.characters()) || asset == address(home.wildlife());
+        bool unique = _unique(asset);
         uint256 held = _held(Range(asset, 0, 0, unique), token, _holders());
         if (held - assigned[asset][token] + awards[asset][token] < units + floor.units) revert InvalidStock();
+    }
+
+    /// The pool can receive assets directly, outside the official store.
+    /// Preserve both the aggregate snapshot floor and prizes held here for
+    /// recipients whose delivery callback has not succeeded yet.
+    function _withdraw(address token, address recipient, uint256 id, uint256 amount) private {
+        if (msg.sender != home.owner()) revert Unauthorized();
+        if (recipient == address(0) || recipient == address(this) || amount == 0) revert InvalidAmount();
+        emit Withdrawn(token, recipient, id, amount);
+    }
+
+    function withdraw(address token, address recipient, uint256 amount) external nonReentrant {
+        _withdraw(token, recipient, 0, amount);
+        if (token == address(seed)) {
+            if (amount % 1 ether != 0 || amount > seed.balanceOf(address(this)) - escrowedSeed) revert InvalidAmount();
+        }
+        IERC20(token).safeTransfer(recipient, amount);
+    }
+
+    function withdraw721(address token, address recipient, uint256 id) external nonReentrant {
+        _withdraw(token, recipient, id, 1);
+        if (assigned[token][id] != 0) revert InvalidStock();
+        checkOutflow(token, id, 1);
+        IERC721(token).safeTransferFrom(address(this), recipient, id);
+    }
+
+    function withdraw1155(address token, address recipient, uint256 id, uint256 amount) external nonReentrant {
+        _withdraw(token, recipient, id, amount);
+        if (amount > IERC1155(token).balanceOf(address(this), id) - assigned[token][id]) revert InvalidStock();
+        checkOutflow(token, id, amount);
+        IERC1155(token).safeTransferFrom(address(this), recipient, id, amount, "");
     }
 
     /// @notice Deposit wallet assets as unlisted treasury stock without payment,
@@ -298,13 +335,14 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         for (uint256 i = s.group; i < ranges.length; ++i) {
             Range memory r = ranges[i];
             uint256 start = i == s.group && s.nextId != 0 ? s.nextId : r.start;
-            for (uint256 token = start; token < r.end; ++token) {
+            for (uint256 index = start; index < r.end; ++index) {
                 if (scanned == 128 || added == 56) {
                     s.group = i;
-                    s.nextId = token;
+                    s.nextId = index;
                     return;
                 }
                 ++scanned;
+                uint256 token = _token(i, r.asset, index);
                 uint256 units = _held(r, token, holders) - assigned[r.asset][token];
                 if (units == 0) continue;
                 if (units > type(uint128).max) revert InvalidStock();
@@ -325,7 +363,9 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         }
         // Empty paginated inventories never debit the player. Payment and
         // the randomness request are atomic even when another wallet finishes the scan.
-        seed.safeTransferFrom(w.player, address(this), uint256(w.amount) * 1 ether);
+        uint256 cost = uint256(w.amount) * 1 ether;
+        escrowedSeed += cost;
+        seed.safeTransferFrom(w.player, address(this), cost);
         s.deadline = block.number + TIMEOUT;
         game.requestWish(id);
         emit SnapshotReady(id, lots[id].length, s.deadline);
@@ -378,12 +418,18 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
                 w.amount = 0;
                 emit Cancelled(id, w.player);
             } else {
-                seed.safeTransfer(w.player, uint256(w.amount) * 1 ether);
+                _releaseSeed(w.player, w.amount);
                 emit Refunded(id, w.player);
             }
         } else if (received[id]) {
             _resolve(id);
         } else if (!building) revert NotReady();
+    }
+
+    function _releaseSeed(address recipient, uint8 amount) private {
+        uint256 cost = uint256(amount) * 1 ether;
+        escrowedSeed -= cost;
+        seed.safeTransfer(recipient, cost);
     }
 
     function _mass(Lot storage lot, uint8 amount) private view returns (uint256) {
@@ -452,7 +498,7 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
 
     function _award(uint256 id, Lot storage lot) private {
         Wish storage w = wishes[id];
-        bool unique = lot.asset == address(home.characters()) || lot.asset == address(home.wildlife());
+        bool unique = _unique(lot.asset);
         _take(lot.asset, lot.id, unique);
         ++awards[lot.asset][lot.id];
         ++assigned[lot.asset][lot.id];
@@ -461,7 +507,7 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         w.asset = lot.asset;
         w.tokenId = lot.id;
         w.state = 2;
-        seed.safeTransfer(address(store.pool()), uint256(w.amount) * 1 ether);
+        _releaseSeed(address(store.pool()), w.amount);
         emit Awarded(id, w.asset, w.tokenId);
         if (gasleft() > 200_000) {
             try this.deliverAutomatic{gas: 155_000}(id) {} catch {}
@@ -483,7 +529,7 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         w.state = 3;
         --assigned[w.asset][w.tokenId];
         --unclaimed;
-        if (w.asset == address(home.characters()) || w.asset == address(home.wildlife())) {
+        if (_unique(w.asset)) {
             IERC721(w.asset).safeTransferFrom(address(this), w.player, w.tokenId);
         } else {
             IERC1155(w.asset).safeTransferFrom(address(this), w.player, w.tokenId, 1, "");
@@ -491,8 +537,12 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         emit Delivered(id, w.player);
     }
 
-    // Enumerate the six registered collections by their on-chain ID bounds.
-    // These read-only scans are never on the gas path of a wish or callback.
+    // Properties have sparse IDs. Scan their stable mint order instead of a
+    // design range. They cannot burn, so transfer and resale preserve every index.
+    function _token(uint256 group, address asset, uint256 index) private view returns (uint256) {
+        return group == 1 || group == 2 ? IERC721Enumerable(asset).tokenByIndex(index) : index;
+    }
+
     struct Range {
         address asset;
         uint256 start;
@@ -502,8 +552,8 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
 
     function _ranges() private view returns (Range[9] memory r) {
         r[0] = Range(address(home.characters()), 0, home.characters().nextCharacter(), true);
-        r[1] = Range(address(home.houses()), 0, home.nextPropertyId(AssetRegistry.Kind.House), false);
-        r[2] = Range(address(home.farms()), 0, home.nextPropertyId(AssetRegistry.Kind.Farm), false);
+        r[1] = Range(address(home.houses()), 0, home.houses().totalSupply(), true);
+        r[2] = Range(address(home.farms()), 0, home.farms().totalSupply(), true);
         address pets = address(home.wildlife());
         r[3] = Range(pets, 1, IWishPets(pets).issued() + 1, true);
         address goods = address(home.farmGoods());
@@ -551,10 +601,11 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
             Range memory r = ranges[i];
             uint256 length = r.end - r.start;
             if (cursor < offset + length) {
-                for (uint256 id = r.start + (cursor - offset); id < r.end; ++id) {
+                for (uint256 index = r.start + (cursor - offset); index < r.end; ++index) {
                     if (limit == 0) return (count, value, cursor);
                     ++cursor;
                     --limit;
+                    uint256 id = _token(i, r.asset, index);
                     uint256 units = _held(r, id, holders);
                     if (units != 0) {
                         (,, OfficialStore.Price memory p) = store.quote(r.asset, id);

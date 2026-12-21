@@ -5,6 +5,7 @@ import {WorkshopFixture} from "../workshop/Workshop.t.sol";
 import {WorldClock} from "../../src/WorldClock.sol";
 import {Homestead} from "../../src/Homestead.sol";
 import {Wildlife} from "../../src/Wildlife.sol";
+import {Bestiary} from "../../src/Bestiary.sol";
 import {MintController} from "../../src/MintController.sol";
 import {TriggerRegistry} from "../../src/TriggerRegistry.sol";
 import {NpcBoard} from "../../src/NpcBoard.sol";
@@ -12,7 +13,6 @@ import {NpcBoard} from "../../src/NpcBoard.sol";
 interface ITimeVm {
     function warp(uint256 timestamp) external;
     function getBlockTimestamp() external view returns (uint256);
-    function mockCall(address callee, bytes calldata data, bytes calldata result) external;
 }
 
 abstract contract TimeFixture is WorkshopFixture {
@@ -187,8 +187,11 @@ contract AnimalTimeTest is TimeFixture {
         _configureRound(100);
         _open();
         _stock(4000, 5);
-        // Isolate timing from the ten prior harvests needed to unlock a visit.
-        clock.mockCall(address(home), abi.encodeWithSignature("harvests(address,uint256)", ALICE, 0), abi.encode(10));
+        // The clock test needs only the first visit. Leave the actual farm
+        // ledger, live crop checks and all retry and cooldown terms intact.
+        Bestiary.Spawn memory first = wild.habitat().spawnRule(1);
+        first.harvests = 0;
+        wild.habitat().setSpawnRule(1, first, wild.habitat().petRevision());
         uint256 start = clock.getBlockTimestamp();
         uint256 tick = home.gameTick();
         vm.startPrank(ALICE);

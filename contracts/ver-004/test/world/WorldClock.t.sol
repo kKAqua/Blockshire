@@ -87,6 +87,7 @@ contract WorldClockTest is FarmScenario {
     }
 
     function testDisplayMetadataCannotModifyGameState() public {
+        _houses();
         vm.startPrank(ALICE);
         uint256 id = game.requestDraw(Genesis.Category.Character);
         source.deliver(game, id, 0);
@@ -108,7 +109,7 @@ contract WorldClockTest is FarmScenario {
         vm.expectRevert(Metadata.UnknownCollection.selector);
         game.setImageURI(address(this), 0, "ipfs://invalid/");
         assert(keccak256(bytes(game.imageURI(actor, 0))) == keccak256("ipfs://example/0.png"));
-        assert(keccak256(bytes(game.farms().uri(0))) != keccak256(bytes(game.houses().uri(0))));
+        assert(keccak256(bytes(game.farms().tokenURI(0))) != keccak256(bytes(game.houses().tokenURI(0))));
         assert(bytes(home.farmGoods().uri(3000)).length > 30);
         (uint256 edition, uint256 race) = game.characters().identity(0);
         assert(edition == 1 && race == 0 && home.raceOf(ALICE) == 0);

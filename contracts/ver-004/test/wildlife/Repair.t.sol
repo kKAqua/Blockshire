@@ -55,13 +55,14 @@ contract RouteRepairTest is FarmScenario {
         vm.stopPrank();
         _repairRoute(wild, CAROL);
         vm.startPrank(CAROL);
-        game.farms().safeTransferFrom(CAROL, ALICE, 1, 1, "");
+        game.farms().safeTransferFrom(CAROL, ALICE, 1);
         vm.stopPrank();
         vm.startPrank(ALICE);
         home.equip(AssetRegistry.Kind.Farm, 1);
-        assert(!gate.repaired(ALICE, 2) && gate.repaired(CAROL, 2));
+        assert(gate.repaired(ALICE, 2) && !gate.repaired(CAROL, 2));
+        vm.expectRevert(Habitat.InvalidRepair.selector);
         gate.repair(2, 100);
-        assert(gate.repaired(ALICE, 1) && gate.repaired(ALICE, 2) && !gate.repaired(ALICE, 3));
+        assert(gate.repairedFarm(0) && gate.repairedFarm(1) && !gate.repairedFarm(2));
         vm.stopPrank();
         _repairRoute(wild, BOB);
         assert(gate.repaired(BOB, 3));

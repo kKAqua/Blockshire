@@ -1,3 +1,4 @@
+import {deceasedAnimal} from './world.mjs'
 import { mechanics, presetRows, provenance, isSuggested } from './presets.mjs'
 import { bonusFields, specialFields, allFields, effectIds } from '../scripts/talents.mjs'
 import { test } from 'node:test'
@@ -32,7 +33,7 @@ import {
   units,
 } from './model.mjs'
 import { worldChange } from './world.mjs'
-import { openRound, readAnimalTerms, readFarmRules, readItemRules, readPetRules, indexEvents } from './chain.mjs'
+import { openRound, readAnimalTerms, readFarmRules, readItemRules, readPetRules, indexEvents, wishingAbi } from './chain.mjs'
 import { initialSpawnRule, spawnChange, spawnWarnings } from './spawn.mjs'
 const sample = () => ({
   plan: json('config/genesis.example.json'),
@@ -322,7 +323,7 @@ test(
     const admin = await p.getSigner(0),
       guest = await p.getSigner(1)
     const genesis = json('config/genesis.dashboard.json')
-    const m = await deployRound(admin, 'local', 'ver-004-rc4', { root, genesis, speed: 10 })
+    const m = await deployRound(admin, 'local', 'ver-004-rc4', { root, genesis, speed: 1 })
     const data = {
       ...sample(),
       abi: Object.fromEntries(Object.entries(catalog(true)).map(([name, a]) => [name, a.abi])),
@@ -354,6 +355,7 @@ test(
     await assert.rejects(user.prepare({target:'OfficialStore',method:'setAnimalTerms',args:[0,[5000,4000,2500,0],12,700,0]}),/权限/)
     await assert.rejects(user.prepare({target:'OfficialStore',method:'burnProduce',args:[4000,1,1,0]}),/权限/)
     await assert.rejects(user.prepare({target:'FarmBalance',method:'setCropRule',args:[]}),/权限/)
+    await assert.rejects(user.prepare({target:'FarmRoster',method:'setLimits',args:[4,1],block:user.state.block}),/权限/)
     await assert.rejects(user.prepare({target:'TalentLogic',method:'setMaterialCost',args:[]}),/权限/)
     await assert.rejects(user.prepare({target:'Habitat',method:'setPetRule',args:[]}),/权限/)
     await assert.rejects(user.prepare({target:'Habitat',method:'setSpawnRule',args:[]}),/权限/)
@@ -365,6 +367,37 @@ test(
     who = admin.address
     const x = await openRound(wallet, data, m, who)
     t.after(() => x.close())
+    assert.deepEqual(x.state.farmLimits,[3,1])
+    assert.deepEqual(x.state.regrowth[6],[2,12500])
+    assert.deepEqual(x.state.regrowth[0],[1,10000])
+    assert.deepEqual(x.state.starterWeights,[['70','25','5'],['34','33','33']])
+    assert.deepEqual(x.state.starterLeft,[13,13,13])
+    assert.deepEqual(x.state.availableByDesign,{1:[24,12,3],2:[13,13,13]})
+    assert.equal(x.state.batch,null)
+    const cycle={target:'FarmRoster',method:'setRegrowth',block:x.state.block,args:[12,3,11750]}
+    const weights={target:'PaidDraw',method:'setWeights',block:x.state.block,args:[2,['30','40','30']]}
+    await x.send(cycle,await x.prepare(cycle))
+    await x.send(weights,await x.prepare(weights))
+    await assert.rejects(x.prepare({...cycle,args:[12,4,11800]}),/已变化/)
+    await assert.rejects(x.prepare({...weights,args:[2,['1','1','1']]}),/已变化/)
+    await assert.rejects(x.prepare({target:'PaidDraw',method:'openBatch',block:x.state.block,args:[2,m.addresses.Seed,seed(1),2,[1,1,1]],currency:'SEED',priorBatch:0}),/13/)
+    const feeChange={target:'PaidDraw',method:'setRenameFee',block:x.state.block,args:[seed(60)]}
+    assert.equal(x.state.renameFee,100)
+    await assert.rejects(x.prepare({...feeChange,args:[seed(10001)]}),/10,000/)
+    await x.send(feeChange,await x.prepare(feeChange))
+    await assert.rejects(x.prepare({...feeChange,args:[seed(75)]}),/已变化/)
+    const configured=await x.reload()
+    assert.equal(configured.renameFee,60)
+    assert.ok(configured.history.some(e=>e.event==='RenameFeeChanged'))
+    assert.deepEqual(configured.regrowth[12],[3,11750])
+    assert.deepEqual(configured.starterWeights[1],['30','40','30'])
+    assert.ok(configured.history.some(e=>e.event==='CropCycles'&&e.contract==='FarmRoster'))
+    const limits={target:'FarmRoster',method:'setLimits',block:x.state.block,args:[4,2]}
+    await assert.rejects(x.prepare({...limits,args:[3,4]}),/同款上限/)
+    const approvedLimits=await x.prepare(limits)
+    assert.equal(approvedLimits.to,await x.contracts.Homestead.farmRoster())
+    await x.send(limits,approvedLimits)
+    await assert.rejects(x.prepare({...limits,args:[5,1]}),/已变化/)
     assert.deepEqual(x.state.vaultRoles,['CharacterVault'])
     assert.deepEqual(Object.keys(x.state.vaultBalances),x.state.vaultRoles)
     await assert.rejects(x.prepare({target:'ItemVault',method:'forward',args:[]}), /配方金库/)
@@ -492,6 +525,9 @@ test(
     await write('AttributeRegistry', 'setDesignCapacity', 2, 2)
     await assert.rejects(x.prepare({ ...op, block: x.state.block }), /链上设置/)
     await write('Homestead', 'registerPropertyWithBonuses', 2, 2, 1, Object.values(zeros()))
+    const rename={target:'FarmRoster',method:'nameFarm',args:[3,'Volcano Ridge'],block:(await x.reload()).block}
+    await x.send(rename,await x.prepare(rename))
+    await assert.rejects(x.prepare(rename),/已变化/)
     await write('TalentBook', 'editRaceChecked', 0, 3, 2000, true, 0)
     await write('TalentBook', 'editDesignChecked', 0, 1, 0, 3, 0, true, 1)
     await write('TalentBook', 'editDesignChecked', 2, 2, 3, 12, 1500, true, 2)
@@ -617,13 +653,32 @@ test(
     assert.equal(edited.speed,7)
     for (const name of ['ScoutCooldownChanged','PetTuningChanged','RepairPriceChanged','SpeedChanged','MaxLifespanChanged','StarterGrantSet','ExpansionSet','CropCareSet','AnimalCareSet','FeederPriceSet','WeightsChanged','FeeChanged','QuestScaleChanged','QuestTermsChanged'])
       assert.ok(edited.history.some(e=>e.event===name),name)
+    const take={target:'BuybackTreasury',method:'withdraw',token:'Seed',outgoing:true,args:[m.addresses.Seed,guest.address,seed(1)]}
+    await assert.rejects(x.prepare({...take,args:[m.addresses.USDC,guest.address,1]}),/资产/)
+    await assert.rejects(x.prepare({...take,args:[m.addresses.Seed,guest.address,1]}),/整数/)
+    await assert.rejects(x.prepare({...take,args:[m.addresses.Seed,guest.address,seed(160001)]}),/余额/)
+    await x.send(take,await x.prepare(take))
+    const pull721={target:'OfficialStore',method:'withdraw721',token:'Farms',outgoing:true,args:[m.addresses.Farms,guest.address,3]}
+    await x.send(pull721,await x.prepare(pull721))
+    await assert.rejects(x.prepare(pull721),/已转出/)
+    const pull1155={target:'OfficialStore',method:'withdraw1155',token:'Farm',outgoing:true,args:[m.addresses.Farm,guest.address,3000,1]}
+    await x.send(pull1155,await x.prepare(pull1155))
+    await assert.rejects(x.prepare(pull1155),/余额/)
     const reopened=await openRound(wallet,data,m,who)
+    const moved=reopened.state.rows.find(r=>r.key==='2-2-3')
+    assert.equal(moved.inventory[3],'0')
+    assert.equal(moved.listed[3],'0')
+    assert.equal(await x.contracts.Farms.ownerOf(3),guest.address)
+    assert.ok(reopened.state.history.filter(e=>e.event==='Withdrawn').length>=3)
+    assert.deepEqual(reopened.state.farmLimits,[4,2])
+    assert.equal(reopened.state.rows.find(r=>r.key==='2-2-3').mapName,'Volcano Ridge')
+    assert.ok(reopened.state.history.some(x=>x.contract==='FarmRoster'&&x.event==='LimitsChanged'))
     assert.deepEqual(reopened.state.world.wishLimits,[2,9])
     assert.deepEqual(reopened.state.world['maxLifespan-3000'],[900000])
     assert.deepEqual(reopened.state.world['maxLifespan-5000'],[6000000])
     assert.equal(reopened.state.lifespanRevision,edited.lifespanRevision)
     assert.equal(reopened.state.speed,7)
-    assert.equal(reopened.manifest.speed,10)
+    assert.equal(reopened.manifest.speed,1)
     reopened.close()
   },
 )
@@ -681,6 +736,10 @@ test('a frozen cap, overissuance and duplicate material block the recipe preview
     t = { ...emptyTerms(), enabled: true, maxSupply: '8' }
   const rules = emptyRules(),
     part = { asset: 'Farm', id: 4000, amount: '25' }
+  for(const key of ['maxSupply','perWallet']){
+    validateTerms(r,{...t,[key]:String(2**21)},rules,[part])
+    assert.throws(()=>validateTerms(r,{...t,[key]:String(2**21+1)},rules,[part]),/2,097,152/)
+  }
   validateTerms(r, t, rules, [part])
   assert.throws(() => validateTerms(r, t, rules, [part, part]))
   r.issued = '9'
@@ -809,7 +868,7 @@ test('all 95 catalog IDs and paths agree, all care and tool files reproduce thei
   }
   assert.equal(index.entries.length,95)
   assert.equal(new Set(index.entries.map(e=>e.path)).size,95)
-  assert.equal(s.speed,10)
+  assert.equal(s.speed,1)
   assert.throws(()=>assetPath('ver-003/nft/icons/../7004.svg'))
   for (const [collection,id,category,name,zh,imagePath,path] of json('admin/catalog.json')) {
     const e = index.entries.find(x=>x.path===path)
@@ -823,7 +882,15 @@ test('all 95 catalog IDs and paths agree, all care and tool files reproduce thei
     // the current values for Ver. 004, then re-export to verify idempotence.
     const {doc,diff} = await metadata(s,r,structuredClone(legacy))
     if (r.c===4) {
-      assert.deepEqual(diff,[['Maximum Lifespan (ticks)','—',864000]],name)
+      const repeat=[3006,3012,3013].includes(id)
+      const props=Object.fromEntries(doc.attributes.map(a=>[a.trait_type,a.value]))
+      assert.equal(props['Game speed'],1)
+      assert.equal(props['Harvest limit'],repeat?2:1)
+      assert.equal(props['Regrowth duration (bps)'],repeat?12500:10000)
+      assert.equal(props['Maximum Lifespan (ticks)'],864000)
+      legacy.attributes.push({trait_type:'Harvest limit',value:repeat?2:1},
+        {trait_type:'Regrowth duration (bps)',value:repeat?12500:10000})
+      legacy.attributes.find(a=>a.trait_type==='Game speed').value=1
       const {lifespanSnapshot}=await import('../scripts/nft-catalog.mjs')
       const published=lifespanSnapshot(legacy,id,s.plan)
       assert.deepEqual(lifespanSnapshot(published,id,s.plan),published)
@@ -833,6 +900,7 @@ test('all 95 catalog IDs and paths agree, all care and tool files reproduce thei
       assert.ok(diff.some(([key])=>key==='Care basis'))
       assert.ok(diff.some(([key,,value])=>key==='Maximum Lifespan (ticks)' && value===6048000))
       const {livestockSnapshot}=await import('../scripts/nft-catalog.mjs')
+      legacy.attributes.find(a=>a.trait_type==='Game speed').value=1
       const published=livestockSnapshot(legacy,id,s.plan)
       const archived=livestockSnapshot(published,id,s.plan,false)
       assert.ok(!archived.attributes.some(a=>a.trait_type==='Maximum Lifespan (ticks)'))
@@ -881,13 +949,13 @@ test('all 95 catalog IDs and paths agree, all care and tool files reproduce thei
       assert.deepEqual(['Hunger','Production stop','Critical','Starvation'].map(k=>attrs[k+' (ticks)']),[9000,18000,540000,1296000])
       assert.equal(attrs['Base production (units)'],s.breedUnits[id-5000])
       assert.equal(attrs['Disposal fee (SEED)'],Math.min(10,Math.max(2,Math.floor(cost*5/100))))
-      assert.equal(attrs['Dead animals'],'Occupy a slot until paid removal')
+      assert.equal(attrs['Dead animals'],deceasedAnimal)
       assert.equal(attrs['Feed interval (blocks)'],undefined)
       assert.match(attrs['Automatic feeding'], /Shared pen stock.*hunger.*until collection.*critical health when idle.*rotates/)
       assert.equal(attrs['Feeder capacity (meals)'],undefined)
       assert.equal(attrs['Feeder capacity per pen (meals)'],48)
       assert.equal(attrs['Feeder unlock per pen (SEED)'],120)
-      assert.match(attrs['Care basis'], /since entry or last meal/)
+      assert.match(attrs['Care basis'], /since adoption or last meal/)
       for (const climate of ['Plains','Coast','Highlands']) {
         const cycle = attrs[climate+' duration (blocks)']
         for(const [k,ticks] of Object.entries({hunger:9000,'production stop':18000,critical:540000,starvation:1296000}))
@@ -1030,7 +1098,7 @@ test('farm rules retain the Genesis record, validate all 27 defaults, pin revisi
     assert.throws(()=>farmChange(s,crop,i,x),/没有变化/)
   }
   const wheat=farmRule(s,true,0)
-  assert.deepEqual(farmStats(true,wheat)[0], {duration:'6:00',care:'1:30'})
+  assert.deepEqual(farmStats(true,wheat)[0], {duration:'60:00',care:'15:00'})
   assert.equal(farmStats(false,farmRule(s,false,10))[2].care,'77.1%')
   const chicken=farmRule(s,false,0)
   const change=farmChange(s,true,0,{...wheat,seedCost:10,units:3,water:3})
@@ -1196,4 +1264,99 @@ test('disposal follows the configured breed cost, including rounding and limits,
     assert.equal(doc.attributes.find(a=>a.trait_type==='Disposal fee (SEED)').value,expected)
     assert.ok(mechanics(s,animal).facts.some(([name,text])=>name==='死亡清理费'&&text.startsWith(expected+' SEED')))
   }
+})
+
+test('same-design ERC-721s retain independent listings, owners and withdrawal history across vaults',()=>{
+  const s=initial(sample())
+  const token='event Transfer(address indexed from,address indexed to,uint256 indexed tokenId)'
+  const contracts={
+    Farms:{interface:new Interface([token])},Animals:{interface:new Interface([token])},
+    OfficialStore:{interface:new Interface(['event Listed(address indexed asset,uint256 indexed id,uint256 listed)'])},
+    Treasury:{interface:new Interface(['event AssetWithdrawn(address indexed token,address indexed recipient,uint256 indexed id,uint256 amount,bool unique)'])},
+  }
+  const addresses=Object.fromEntries(Object.keys(contracts).map((name,i)=>[name,'0x'+String(i+1).padStart(40,'0')]))
+  const {Farms,Animals,OfficialStore,Treasury}=addresses
+  const log=(name,event,...args)=>({address:addresses[name],...contracts[name].interface.encodeEventLog(event,args)})
+  const other=2n**32n+1n,user='0x'+'19'.repeat(20)
+  indexEvents(s,[
+    log('Farms','Transfer',ZeroAddress,OfficialStore,1),
+    log('Farms','Transfer',ZeroAddress,Treasury,other),
+    log('OfficialStore','Listed',Farms,1,1),
+    log('Animals','Transfer',ZeroAddress,user,19),
+    log('Animals','Transfer',user,Treasury,19),
+    log('Farms','Transfer',Treasury,user,other),
+    log('Treasury','AssetWithdrawn',Farms,user,other,1,true),
+    log('Animals','Transfer',Treasury,user,19),
+    log('Treasury','AssetWithdrawn',Animals,user,19,1,true),
+  ],contracts,addresses)
+  const row=s.rows.find(r=>r.key==='2-1-1')
+  assert.equal(row.issued,'2')
+  assert.deepEqual(row.tokens,['1',String(other)])
+  assert.deepEqual(row.inventory,{1:'1'})
+  assert.equal(row.vaults.Treasury[other],'0')
+  assert.deepEqual(row.listed,{1:'1'})
+  assert.equal(s.history.filter(e=>e.cash).length,2)
+  assert.deepEqual(s.livestock.Treasury,{})
+})
+
+test('pool outflows and payment transfers are indexed once, retaining full property serials',()=>{
+  const s=initial(sample())
+  const address=n=>'0x'+String(n).padStart(40,'0')
+  const a={Farms:address(1),WishingPool:address(2),Treasury:address(3),USDC:address(4)}
+  const c={
+    Farms:{interface:new Interface(['event Transfer(address indexed from,address indexed to,uint256 indexed tokenId)'])},
+    WishingPool:{interface:new Interface(wishingAbi)},
+    USDC:{interface:new Interface(['event Transfer(address indexed from,address indexed to,uint256 amount)'])},
+  }
+  const event=(role,name,...args)=>({address:a[role],...c[role].interface.encodeEventLog(name,args)})
+  const farm=(9n<<32n)|2n
+  indexEvents(s,[
+    event('Farms','Transfer',ZeroAddress,a.WishingPool,farm),
+    event('Farms','Transfer',ZeroAddress,a.WishingPool,2n),
+    event('WishingPool','Withdrawn',a.Farms,a.Treasury,farm,1),
+    event('Farms','Transfer',a.WishingPool,a.Treasury,farm),
+    event('WishingPool','Withdrawn',a.USDC,address(6),0,250000),
+    event('USDC','Transfer',a.WishingPool,address(6),250000),
+  ],c,a)
+  const row=s.rows.find(r=>r.key==='2-1-2')
+  assert.equal(s.wishingPool,true)
+  assert.equal(row.issued,'2')
+  assert.deepEqual(row.vaults,{WishingPool:{2:'1',[farm]:'0'},Treasury:{[farm]:'1'}})
+  assert.equal(s.history.filter(e=>e.cash).length,2)
+  assert.ok(s.history.some(e=>e.label.includes('#'+farm+' × 1')))
+  assert.ok(s.history.some(e=>e.label.includes('USDC × 0.25')))
+})
+
+test('earned and paid grant totals report deferred balances without counting activation as income',async()=>{
+  const {drawAbi}=await import('./draw.mjs')
+  const interfaces={PaidDraw:{interface:new Interface(drawAbi)}},draw='0x'+'1'.repeat(40),alice='0x'+'2'.repeat(40),bob='0x'+'3'.repeat(40)
+  const event=(name,...args)=>({address:draw,...interfaces.PaidDraw.interface.encodeEventLog(name,args)})
+  const s=initial(sample())
+  indexEvents(s,[event('GrantEarned',alice,0,seed(750)),event('GrantPaid',alice,seed(750)),
+    event('CharacterRenamed',alice,0,'Aqua'),event('GrantEarned',bob,7,seed(500))],interfaces,{PaidDraw:draw})
+  assert.deepEqual(s.grantStats,{earned:2,paid:1,paidAmount:seed(750),pendingAmount:seed(500)})
+  assert.deepEqual(s.grantCharacters,{0:true,7:true})
+  assert.equal(s.history.filter(e=>e.cash).length,0)
+  assert.match(s.history[0].label,/#7/)
+  assert.match(s.history[2].label,/750 SEED/)
+  assert.equal(s.characterNames[0],'Aqua')
+  const {doc}=await metadata(s,s.rows[0],{name:'Aqua',attributes:[]})
+  assert.deepEqual(doc.attributes.slice(-5).map(t=>t.value),['Yes','Aqua','Yes','Named',0])
+})
+
+test('paid renames update the same token while name counts and treasury receipts remain separate',async()=>{
+  const {drawAbi,renameCost,renameValue}=await import('./draw.mjs')
+  const abi=new Interface(drawAbi),draw='0x'+'1'.repeat(40),alice='0x'+'2'.repeat(40)
+  const event=(name,...args)=>({address:draw,...abi.encodeEventLog(name,args)})
+  const s=initial(sample())
+  indexEvents(s,[event('CharacterRenamed',alice,0,'Aqua'),event('RenameFeeChanged',seed(75)),
+    event('RenamePaid',alice,0,seed(75)),event('CharacterRenamed',alice,0,'River7')],
+    {PaidDraw:{interface:abi}},{PaidDraw:draw})
+  assert.deepEqual(s.renameStats,{named:1,paid:1,income:seed(75)})
+  assert.equal(s.characterNames[0],'River7')
+  assert.equal(s.history.filter(e=>e.cash).length,0)
+  for(const f of [0,1,10000])assert.equal(renameValue(renameCost(f)),f)
+  for(const f of [-1,0.5,'1e2',10001])assert.throws(()=>renameCost(f))
+  assert.throws(()=>renameValue(1n))
+  assert.equal(s.history[1].event,'RenamePaid')
 })

@@ -66,7 +66,7 @@ export async function prepare(provider, profile, tag, root) {
   }
   await enter(grower)
   await enter(buyer)
-  for (const kind of [0,1,2]) {
+  for (const kind of [0,2,1]) {
     await send(game.requestDraw(kind))
     const id = await game.requestOf(grower.address,kind)
     const key = await at('RoundRandomness').vrfId(a.Genesis,id)
@@ -74,6 +74,15 @@ export async function prepare(provider, profile, tag, root) {
     if (await game.status(grower.address,kind)!==4n) throw Error('Automatic delivery did not settle')
     await send(home.equip(kind,(await game.draws(id)).tokenId))
   }
+  // The second wallet can activate without a character. To fund its trade
+  // from the starter grant it must equip its own previously unused character.
+  const customer = game.connect(buyer)
+  await send(customer.requestDraw(0))
+  const character = await customer.requestOf(buyer.address,0)
+  const receipt = await at('RoundRandomness').vrfId(a.Genesis,character)
+  await send(at('Wrapper',admin).answer(receipt,0,{gasLimit:2700000}))
+  if (await customer.status(buyer.address,0)!==4n) throw Error('Buyer character not delivered')
+  await send(home.connect(buyer).equip(0,(await customer.draws(character)).tokenId))
   const craft=at('Workshop'), ranch=at('Wildlife'), seed=at('Seed')
   for(const id of [7002,7003,7004,7005,7006]) await send(craft.claimTool(id))
   const [land]=await craft.expansionCost(false,1)

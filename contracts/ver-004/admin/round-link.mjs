@@ -44,7 +44,7 @@ export function publicRound(m) {
   expect(m.tag === 'ver-004-rc4')
   if (m.addresses?.MockUSDC || m.addresses?.MockUSDT)
     throw Error('旧版模拟币清单无法用于当前 USDC 轮次。请保留原记录，勿重发已提交的交易。')
-  expect(m.speed === 10 && hash(m.roundId) && hash(m.genesisDigest) && wei(m.maxFeeWei))
+  expect(m.speed === 1 && hash(m.roundId) && hash(m.genesisDigest) && wei(m.maxFeeWei))
   const addresses = {}, codeHashes = {}
   expect(m.addresses && Object.keys(m.addresses).length === contracts.length)
   expect(m.codeHashes && Object.keys(m.codeHashes).length === contracts.length)

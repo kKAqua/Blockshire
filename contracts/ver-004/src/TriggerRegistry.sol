@@ -87,7 +87,7 @@ contract TriggerRegistry {
         if (!_allows(r.climates, uint8(climate) - 1) || (r.farmGeneration != 0 && gen != r.farmGeneration)) {
             return false;
         }
-        if (r.minHarvests != 0 && home.harvests(player, id) < r.minHarvests) return false;
+        if (r.minHarvests != 0 && home.harvests(player, home.farmKey(player)) < r.minHarvests) return false;
         if (r.weather != 0 || r.afterRain) {
             (, WorldClock.Weather w, bool cleared) = home.currentWorld(id);
             if (!_allows(r.weather, uint8(w)) || (r.afterRain && !cleared)) return false;
@@ -154,11 +154,12 @@ contract TriggerRegistry {
             (uint256 gen, uint256 race) = home.characters().identity(character);
             if (!_allows(r.races, race) || (r.characterGeneration != 0 && gen != r.characterGeneration)) return false;
         }
-        if (
-            r.houseGeneration != 0
-                && (!h || !game.holdsGeneration(player, address(home.houses()), house, r.houseGeneration))
-        ) {
-            return false;
+        if (r.houseGeneration != 0) {
+            if (!h) return false;
+            // The equipped projection is the bound design. ERC-721 transfer
+            // hooks detach exactly that token before the recipient is called.
+            (, uint32 gen,) = home.propertyInfo(AssetRegistry.Kind.House, house);
+            if (gen != r.houseGeneration) return false;
         }
         if (
             r.climates != 0 || r.weather != 0 || r.afterRain || r.minHarvests != 0 || r.farmGeneration != 0

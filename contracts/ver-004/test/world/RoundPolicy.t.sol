@@ -37,7 +37,7 @@ contract RoundPolicyTest is WorkshopFixture {
         vm.expectRevert();
         items.burnForQuest(BOB, 4000, 1);
         vm.stopPrank();
-        assert(seed.totalSupply() == 160_000 ether && seed.balanceOf(reserve) == 158_000 ether);
+        assert(seed.totalSupply() == 160_000 ether && seed.balanceOf(reserve) == 160_000 ether);
         assert(home.shop() == reserve);
         vm.expectRevert();
         seed.fundBuybacks(ALICE);
@@ -67,11 +67,13 @@ contract RoundPolicyTest is WorkshopFixture {
         vm.startPrank(carol);
         game.activate(usdc, 1e6, 1);
         vm.stopPrank();
-        assert(seed.balanceOf(carol) == 1_000 ether);
+        assert(game.active(carol) && seed.balanceOf(carol) == 0);
+        assert(game.paidDraw().grantAmount(carol) == 1_000 ether);
     }
 
     function testTradingPauseStillAllowsCancellation() public {
         _draw(ALICE, Genesis.Category.Character, 0);
+        _firstEquip(BOB);
         Marketplace market = Marketplace(vm.deployCode("Marketplace.sol:Marketplace", abi.encode(game)));
         address nft = address(game.characters());
         vm.startPrank(ALICE);

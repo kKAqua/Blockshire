@@ -51,7 +51,7 @@ contract DiscardTest is EconomyFixture {
         well.discard(rows);
         vm.stopPrank();
         (uint256 cash, uint256 count, uint256 value, uint256 free) = well.treasury();
-        require(cash == 158000 ether && seed.balanceOf(ALICE) == 1000 ether, "unexpected SEED flow");
+        require(cash == 160000 ether && seed.balanceOf(ALICE) == 0, "unexpected SEED flow");
         require(count == 4 && free == 4, "treasury or available count");
         // EconomyFixture uses Examples.load: wheat sells at 4 SEED (2 buyback),
         // independently of the Dashboard configuration used by practice.
@@ -79,6 +79,7 @@ contract DiscardTest is EconomyFixture {
     }
 
     function testEquipAndWalletOwnershipRecheckedAfterApproval() public {
+        _openFarmFor(ALICE);
         uint256 pet = _pet();
         vm.startPrank(ALICE);
         wild.approve(address(well), pet);
@@ -138,6 +139,7 @@ contract DiscardTest is EconomyFixture {
     }
 
     function testDiscardInvalidatesOrderAndReturnsSameWornToolOnWish() public {
+        _firstEquip(BOB);
         Marketplace market = Marketplace(vm.deployCode("Marketplace.sol:Marketplace", abi.encode(game)));
         _grantStock(gear, ALICE, 7006, 1);
         vm.startPrank(address(wild.workshop()));

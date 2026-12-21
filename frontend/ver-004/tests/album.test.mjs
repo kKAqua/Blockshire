@@ -105,6 +105,16 @@ test('locked cards open in color and return to the same group, scroll and keyboa
   await back.onclick()
   assert.equal(panel.scrollTop,125)
   assert.equal(focused,host.children[1].children[0])
+  const hero=row('GenesisCharacters',0)
+  const state={journey:{characterNames:{0:'Sprout0'},draws:[{pool:0,held:[0n]}]}}
+  host.replaceChildren()
+  await renderAlbum(host,{rows:[hero],state})
+  assert.equal(host.children[1].children[0].children.at(-1).textContent,'Sprout0')
+  assert.equal(hero.name,'Test')
+  state.journey.characterNames[0]='Another1'
+  host.replaceChildren()
+  await renderAlbum(host,{rows:[hero],state})
+  assert.equal(host.children[1].children[0].children.at(-1).textContent,'Another1')
 })
 
 test('Editor estate traits use zero-based chain IDs and accept fresher Studio values',async()=>{

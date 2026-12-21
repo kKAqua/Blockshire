@@ -66,7 +66,12 @@ abstract contract AnimalLifecycleFixture is WorkshopFixture {
     // The legacy PlanFixture chicken costs 20 SEED. Its Plains cycle takes
     // 240 ticks and its Highlands cycle, the longest permitted, takes 300.
     function _prepareFarm(uint8 vouchers) internal {
+        assert(seed.balanceOf(ALICE) == 0 && seed.balanceOf(BOB) == 0);
         _open();
+        // The market buyer needs an independent, eligible character. Activation
+        // alone leaves both wallets empty even in the live lifecycle fixture.
+        _firstEquip(BOB);
+        assert(seed.balanceOf(BOB) == home.balanceRules().starterGrant());
         vm.startPrank(ALICE);
         station.claimTool(7005);
         (uint256 cost,) = station.expansionCost(true, 0);
@@ -352,7 +357,7 @@ contract AnimalMarketTest is AnimalLifecycleFixture {
         assert(home.gameTick() == tick && policy.animalView(1).stage == 0);
     }
 
-    function testProductionCanBeListedButSellerMustCollectBeforeDelivery() public {
+    function testProductionSalePaysFinishedOutputToSellerBeforeDelivery() public {
         _one();
         _stock(4000, 1);
         _fill();
@@ -368,22 +373,11 @@ contract AnimalMarketTest is AnimalLifecycleFixture {
         vm.stopPrank();
         vm.startPrank(BOB);
         seed.approve(address(policy), 10 ether);
-        vm.expectRevert();
-        policy.buyAnimal(1, nonce, 0, 10 ether, 1);
         _ticks(ready - home.gameTick());
-        vm.expectRevert();
         policy.buyAnimal(1, nonce, 0, 10 ether, 1);
         vm.stopPrank();
-        assert(policy.serialAt(ALICE, 0, 0) == 1 && seed.allowance(BOB, address(policy)) == 10 ether);
-        vm.startPrank(ALICE);
-        wild.collectAt(0, 0);
-        vm.stopPrank();
+        assert(seed.allowance(BOB, address(policy)) == 0);
         assert(items.balanceOf(ALICE, 6000) == 1 && policy.animalView(1).ready == 0);
-        (uint256 price,,, uint256 current) = policy.animalSale(1);
-        assert(price == 10 ether);
-        vm.startPrank(BOB);
-        policy.buyAnimal(1, current, 0, price, 1);
-        vm.stopPrank();
         assert(items.balanceOf(BOB, 6000) == 0 && policy.animalView(1).owner == BOB);
         assert(policy.serialAt(ALICE, 0, 0) == 0 && wild.penCount(ALICE, 0) == 0);
     }
@@ -408,11 +402,11 @@ contract AnimalMarketTest is AnimalLifecycleFixture {
         vm.stopPrank();
         (uint256 price,,,uint256 nonce) = policy.animalSale(1);
         assert(price == 10 ether);
-        _destroySale(nonce);
+        _deadSale(nonce);
         assert(items.balanceOf(ALICE, 6000) == 0);
     }
 
-    function _destroySale(uint256 nonce) private {
+    function _deadSale(uint256 nonce) private {
         uint256 beforeSeller = seed.balanceOf(ALICE);
         uint256 beforeBuyer = seed.balanceOf(BOB);
         uint256 beforePool = seed.balanceOf(reserve);
@@ -424,19 +418,25 @@ contract AnimalMarketTest is AnimalLifecycleFixture {
         vm.expectRevert();
         policy.buyAnimal(1, nonce, 0, 12 ether, 0);
         vm.expectRevert();
-        policy.buyAnimal(1, nonce, 4, 10 ether, 0);
+        policy.buyAnimal(1, nonce, 4, 9 ether, 0);
         assert(livestock.ownerOf(1) == ALICE && seed.balanceOf(BOB) == beforeBuyer);
         assert(seed.balanceOf(reserve) == beforePool && seed.allowance(BOB, address(policy)) == 12 ether);
         policy.buyAnimal(1, nonce, 4, 12 ether, 0);
         vm.expectRevert();
         policy.buyAnimal(1, nonce, 4, 12 ether, 0);
+        // The dead individual is delivered, with its voucher still escrowed.
+        assert(policy.animalView(1).owner == BOB && policy.animalView(1).stage == 4);
+        assert(policy.animalView(1).slot == 3 && items.balanceOf(address(policy), 5000) == 1);
+        assert(seed.balanceOf(BOB) == beforeBuyer - 10 ether && seed.balanceOf(reserve) == beforePool + 1 ether);
+        assert(seed.allowance(BOB, address(policy)) == 2 ether);
+        policy.disposeAnimal(1, 2 ether);
         vm.stopPrank();
         assert(seed.balanceOf(ALICE) == beforeSeller + 9 ether && seed.balanceOf(BOB) == beforeBuyer - 12 ether);
         assert(seed.balanceOf(reserve) == beforePool + 3 ether && seed.allowance(BOB, address(policy)) == 0);
         _assertRetired();
     }
 
-    function testStarvedBackpackOrderAllowsOnlyBuyAndDestroy() public {
+    function testStarvedBackpackOrderRequiresExplicitDeadQuote() public {
         _one();
         vm.startPrank(ALICE);
         policy.withdrawAnimal(1);
@@ -454,7 +454,7 @@ contract AnimalMarketTest is AnimalLifecycleFixture {
         vm.expectRevert();
         livestock.transferFrom(ALICE, BOB, 1);
         vm.stopPrank();
-        _destroySale(nonce);
+        _deadSale(nonce);
     }
 }
 
@@ -499,14 +499,14 @@ contract AnimalCareTest is AnimalLifecycleFixture {
         _ticks(STARVE);
         vm.expectRevert();
         wild.clearDeadAnimalAt(0, 0, 2 ether);
-        vm.expectRevert();
         policy.withdrawAnimal(1);
+        assert(policy.animalView(1).slot == 3 && policy.animalView(1).stage == 4);
         vm.expectRevert();
         policy.disposeAnimal(1, 3 ether);
         seed.approve(address(policy), 0);
         vm.expectRevert();
         policy.disposeAnimal(1, 2 ether);
-        assert(policy.serialAt(ALICE, 0, 0) == 1 && seed.balanceOf(reserve) == pool);
+        assert(policy.serialAt(ALICE, 0, 0) == 0 && seed.balanceOf(reserve) == pool);
         seed.approve(address(policy), 2 ether);
         policy.disposeAnimal(1, 2 ether);
         vm.expectRevert();
@@ -518,7 +518,7 @@ contract AnimalCareTest is AnimalLifecycleFixture {
 }
 
 contract IndividualTransferTest is AnimalLifecycleFixture {
-    function testOnlyUnlistedLivingAnimalsInBagCanTransferAndNeverRefreshTheirClocks() public {
+    function testOnlyUnlistedAnimalsInBagCanTransferAndNeverRefreshTheirClocks() public {
         _one();
         IAnimalPolicy.View memory birth = policy.animalView(1);
         vm.startPrank(ALICE);
@@ -539,9 +539,10 @@ contract IndividualTransferTest is AnimalLifecycleFixture {
         assert(nowOwned.lastFed == birth.lastFed && nowOwned.expiresAt == birth.expiresAt);
         _ticks(STARVE);
         vm.startPrank(BOB);
-        vm.expectRevert();
         livestock.transferFrom(BOB, ALICE, 1);
         vm.stopPrank();
+        assert(policy.animalView(1).owner == ALICE && policy.animalView(1).stage == 4);
+        assert(policy.animalView(1).born == birth.born && policy.animalView(1).lastFed == birth.lastFed);
     }
 
     function testVoucherCannotSilentlyRedeemOrOverwriteAnOccupiedSpot() public {

@@ -13,17 +13,25 @@ import {AssetRegistry} from "./AssetRegistry.sol";
 import {AttributeRegistry} from "./AttributeRegistry.sol";
 import {Traits} from "./Traits.sol";
 import {TriggerRegistry} from "./TriggerRegistry.sol";
-import {OfficialStore} from "./OfficialStore.sol";
+import {OfficialStore, TreasuryWithdrawals} from "./OfficialStore.sol";
 import {IRoundAccess} from "./IRoundAccess.sol";
 
-/// @notice One shared recipe treasury per round. Assets can only be forwarded to
-/// the round's stock contract (NFTs) or its SEED reserve, never an arbitrary recipient.
-contract RecipeVault is ERC1155Holder, ERC721Holder {
+interface IRecipeFactory {
+    function createRecipes(OfficialStore store) external returns (RecipeVault);
+}
+
+/// @notice A single recipe treasury per round. Forwarding between treasury
+/// locations is separate from owner withdrawals, which honor every wish lock.
+contract RecipeVault is ERC1155Holder, ERC721Holder, TreasuryWithdrawals {
     using SafeERC20 for IERC20;
     OfficialStore public store;
 
     constructor(OfficialStore market) {
         store = market;
+    }
+
+    function _market() internal view override returns (OfficialStore) {
+        return store;
     }
 
     function forward(address asset, uint256 id, uint256 units) external {
@@ -99,8 +107,9 @@ contract MintController is TriggerRegistry, ReentrancyGuard {
         registry = g.attributes();
         require(address(pets) != address(0));
         talents = pets.habitat().createTalentBook();
-        store = new OfficialStore(g);
-        recipeVault = new RecipeVault(store);
+        address factory = home.farmRoster().vaultFactory();
+        store = new OfficialStore(g, factory);
+        recipeVault = IRecipeFactory(factory).createRecipes(store);
         custodians[address(recipeVault)] = true;
         custodians[address(store)] = true;
         custodians[address(store.pool())] = true;
@@ -176,6 +185,8 @@ contract MintController is TriggerRegistry, ReentrancyGuard {
         Ingredient[] calldata payment
     ) private nonReentrant {
         if (!_managed(c) || g < 2 || payment.length > 16 || rules.minSeed % 1 ether != 0) revert InvalidTerms();
+        if ((c == Traits.Category.House || c == Traits.Category.Farm)
+            && (next.maxSupply > 1 << 21 || next.perWallet > 1 << 21)) revert InvalidTerms();
         bytes32 key = store.keyOf(c, g, id);
         Terms memory prior = terms[key];
         if (
@@ -207,7 +218,7 @@ contract MintController is TriggerRegistry, ReentrancyGuard {
             Ingredient memory part = recipes[key][i];
             if (part.asset == address(game.seed())) {
                 IERC20(part.asset).safeTransferFrom(msg.sender, toPool ? address(store.pool()) : receiver, part.amount);
-            } else if (part.asset == address(home.characters()) || part.asset == address(pets)) {
+            } else if (store.uniqueToken(part.asset, part.id)) {
                 IERC721(part.asset).safeTransferFrom(msg.sender, receiver, part.id);
             } else {
                 IERC1155(part.asset).safeTransferFrom(msg.sender, receiver, part.id, part.amount, "");
@@ -251,7 +262,7 @@ contract MintController is TriggerRegistry, ReentrancyGuard {
             AttributeRegistry.Profile memory p = registry.profile(c, g, design);
             id = pets.issueCompanion(receiver, g, uint64(design), p.variant);
         } else if (c == Traits.Category.House || c == Traits.Category.Farm) {
-            home.issueProperty(receiver, AssetRegistry.Kind(uint8(c)), design);
+            id = home.issueProperty(receiver, AssetRegistry.Kind(uint8(c)), design);
         } else {
             if (g > 1) registry.recordItem(g, design);
             home.controllerItem(receiver, design);

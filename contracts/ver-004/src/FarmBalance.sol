@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
-import {PetMetadata} from "./PetMetadata.sol";
+import {FarmSupport} from "./FarmSupport.sol";
 
+import {AnimalRenderer} from "./AnimalLife.sol";
 import {TalentBook} from "./TalentBook.sol";
 import {Clones} from "@openzeppelin/contracts/proxy/Clones.sol";
 import {GenesisPlan} from "./GenesisPlan.sol";
@@ -103,19 +104,7 @@ contract FarmBalance is WeatherRules, FeedReserve {
     }
 
     function setPalette(uint8 species,uint112 weights,uint168 colors,uint64 expected) external checked(expected) {
-        if (species == 0 || species > 15) revert InvalidTerms();
-        uint256 sum = weights & 16383;
-        // At most eight 14-bit weights. Shift offsets are bounded by 144 bits.
-        unchecked {
-            for (uint256 i; i < 7; ++i) {
-                uint256 weight = (weights >> (14*(i+1))) & 16383;
-                uint24 rgb = uint24(colors >> (24*i));
-                if (rgb == 0 && weight != 0) revert InvalidTerms();
-                for (uint256 j; j < i && rgb != 0; ++j) if (rgb == uint24(colors >> (24*j))) revert InvalidTerms();
-                sum += weight;
-            }
-        }
-        if (sum != 10000) revert InvalidTerms();
+        BalanceFactory(address(planner)).validatePalette(species, weights, colors);
         coats[species].push(Coat(balanceRevision,weights,colors));
         emit PaletteChanged(species,balanceRevision,weights,colors);
     }
@@ -220,10 +209,14 @@ contract FarmBalance is WeatherRules, FeedReserve {
         return (c.hungryAfter, c.stopAfter, c.criticalAfter, c.dieAfter, c.capacity);
     }
 
-    function _beforeHunger(GenesisPlan.Breed memory b, uint32 h) private pure {
+    function _slowest(GenesisPlan.Breed memory b) private pure returns (uint256) {
         uint256 max = b.plains > b.coast ? b.plains : b.coast;
         if (b.highlands > max) max = b.highlands;
-        if ((max * b.blocks + 9) / 10 >= h) revert InvalidTerms();
+        return (max * b.blocks + 9) / 10;
+    }
+
+    function _beforeHunger(GenesisPlan.Breed memory b, uint32 h) private pure {
+        if (_slowest(b) >= h) revert InvalidTerms();
     }
 
     function setAnimalCare(uint8 id, uint32 h, uint32 s, uint32 c, uint32 d, uint16 capacity, uint64 expectedRevision)
@@ -243,14 +236,14 @@ contract FarmBalance is WeatherRules, FeedReserve {
     }
 
     function lockFeeding(address player, uint8 slot, uint8 breed) external returns (uint32 h, uint32 d) {
-        if (msg.sender != address(_feedHome().wildlife().workshop())) revert Unauthorized();
+        if (msg.sender != address(_workshop())) revert Unauthorized();
         uint32 s;
         uint32 c;
         uint16 capacity;
         (h, s, c, d, capacity) = animalCare(breed);
         (GenesisPlan.Breed memory spec,,) = breedRule(breed);
         _beforeHunger(spec, h);
-        penFeeding[player][slot] = FeedCare(h, s, c, d, capacity);
+        _feeder(player, slot).terms = FeedCare(h, s, c, d, capacity);
     }
 
 
@@ -283,9 +276,7 @@ contract FarmBalance is WeatherRules, FeedReserve {
         if (capacity < volume) {
             for (uint8 i; i < 11; ++i) {
                 (GenesisPlan.Breed memory b, uint16 thirst,) = breedRule(i);
-                uint8 slow = b.plains > b.coast ? b.plains : b.coast;
-                if (b.highlands > slow) slow = b.highlands;
-                uint256 period = (uint256(b.blocks) * slow + 9) / 10;
+                uint256 period = _slowest(b);
                 if (period * 3 * thirst > uint256(capacity) * 4 / 5) revert InvalidTerms();
             }
         }
@@ -399,11 +390,14 @@ contract FarmBalance is WeatherRules, FeedReserve {
 
 /// @notice Isolates the tuning bytecode from Homestead's creation code.
 /// Only the instance returned to a home's constructor is ever used by that home.
-contract BalanceFactory is FeedPlanner, PetMetadata {
+contract BalanceFactory is AnimalRenderer, FeedPlanner {
     FarmBalance public immutable implementation = new FarmBalance();
+    FarmSupport public immutable support;
     IERC20Metadata public immutable usdc;
 
-    constructor() {
+    constructor(address service) {
+        require(service.code.length != 0);
+        support = FarmSupport(service);
         if (block.chainid == 31337) {
             usdc = new TestDollar();
         } else {
@@ -411,6 +405,22 @@ contract BalanceFactory is FeedPlanner, PetMetadata {
             usdc = IERC20Metadata(BASE_SEPOLIA_USDC);
             require(usdc.decimals() == 6);
         }
+    }
+
+    function validatePalette(uint8 species, uint112 weights, uint168 colors) external pure {
+        if (species == 0 || species > 15) revert FarmBalance.InvalidTerms();
+        uint256 sum = weights & 16383;
+        // At most eight 14-bit weights. Shift offsets are bounded by 144 bits.
+        unchecked {
+            for (uint256 i; i < 7; ++i) {
+                uint256 weight = (weights >> (14*(i+1))) & 16383;
+                uint24 rgb = uint24(colors >> (24*i));
+                if (rgb == 0 && weight != 0) revert FarmBalance.InvalidTerms();
+                for (uint256 j; j < i && rgb != 0; ++j) if (rgb == uint24(colors >> (24*j))) revert FarmBalance.InvalidTerms();
+                sum += weight;
+            }
+        }
+        if (sum != 10000) revert FarmBalance.InvalidTerms();
     }
 
     // Separate creation frame so the habitat can host the editable encounter rules.

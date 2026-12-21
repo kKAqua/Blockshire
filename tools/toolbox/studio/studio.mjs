@@ -20,10 +20,10 @@ pick.onchange=()=>{
 }
 addEventListener('pageshow',()=>{pick.value=kind})
 try{
-  if(house||pet)await import('./houses.mjs?v=studio8')
+  if(house||pet)await import('./houses.mjs?v=estate4')
   else {
     document.querySelector('main').hidden=false
-    await import('./review.mjs?v=house-01')
+    await import('./review.mjs?v=names1')
   }
 }catch(err){
   const out=document.getElementById('notice')

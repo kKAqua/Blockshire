@@ -14,14 +14,19 @@ import {Equipment} from "../../src/Equipment.sol";
 import {FarmScenario} from "../FarmScenario.sol";
 
 contract SelectiveReceiver is ERC1155Holder {
+    address private immutable pets;
     bool public accepts;
+
+    constructor(address collection) {
+        pets = collection;
+    }
 
     function allow() external {
         accepts = true;
     }
 
     function onERC721Received(address, address, uint256, bytes calldata) external view returns (bytes4) {
-        return accepts ? this.onERC721Received.selector : bytes4(0);
+        return msg.sender != pets || accepts ? this.onERC721Received.selector : bytes4(0);
     }
 }
 
@@ -414,9 +419,14 @@ contract WildlifeTest is FarmScenario {
     }
 
     function testRejectingReceiverRetainsWinAndCannotDuplicate() public {
-        SelectiveReceiver wallet = new SelectiveReceiver();
+        // The wallet accepts its ERC721 farm, then rejects only the pet claim.
+        SelectiveReceiver wallet = new SelectiveReceiver(address(wild));
         address player = address(wallet);
         _join(player, 0);
+        assert(game.farms().ownerOf(home.farmKey(player)) == player);
+        vm.startPrank(BOB);
+        game.seed().transfer(player, 1000 ether);
+        vm.stopPrank();
         _wheat(player, 10);
         _sow(player, 0, 0);
         _scout(player, 0);
@@ -474,13 +484,14 @@ contract WildlifeTest is FarmScenario {
             wild.removeAnimalAt(i / 3, i % 3);
         }
         assert(home.farmGoods().balanceOf(ALICE, 5000) == 9 && home.farmGoods().balanceOf(ALICE, 6000) == 9);
-        vm.expectRevert(Equipment.FarmInUse.selector);
         home.unequip(AssetRegistry.Kind.Farm);
+        assert(wild.slotsUsed(ALICE) == 0 && home.plantedOn(0) == 9);
+        home.equip(AssetRegistry.Kind.Farm, 0);
         vm.roll(vm.getBlockNumber() + home.duration(0, AssetRegistry.Climate.Plains));
         for (uint8 i; i < 9; ++i) {
             home.harvest(i);
         }
-        assert(home.planted(ALICE) == 0 && wild.occupiedPens(ALICE) == 0 && wild.slotsUsed(ALICE) == 3);
+        assert(home.planted(ALICE) == 0 && wild.occupiedPens(ALICE) == 0 && wild.slotsUsed(ALICE) == 0);
         home.unequip(AssetRegistry.Kind.Farm);
         vm.stopPrank();
     }
@@ -513,7 +524,7 @@ contract WildlifeTest is FarmScenario {
         vm.roll(vm.getBlockNumber() + home.duration(0, AssetRegistry.Climate.Plains));
         home.harvest(0);
         home.unequip(AssetRegistry.Kind.Farm);
-        assert(wild.boost(ALICE) == 900);
+        assert(wild.boost(ALICE) == 0);
         vm.stopPrank();
     }
 }

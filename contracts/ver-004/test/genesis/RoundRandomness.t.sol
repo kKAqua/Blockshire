@@ -57,7 +57,7 @@ contract RoundRandomnessTest {
 
     function setUp() public {
         wrapper = new LocalWrapper();
-        factory = vm.deployCode("RoundFactory.sol:RoundFactory", abi.encode(vm.deployCode("FarmBalance.sol:BalanceFactory", "")));
+        factory = vm.deployCode("RoundFactory.sol:RoundFactory", abi.encode(vm.deployCode("FarmBalance.sol:BalanceFactory", abi.encode(vm.deployCode("FarmSupport.sol:FarmSupport", abi.encode(vm.deployCode("EstateFactory.sol:EstateFactory", "")))))));
         relay = new RoundRandomness(address(wrapper), ROUND, 1 gwei, factory);
         require(relay.roundFactory() == factory);
         game = new RoundClient(relay);

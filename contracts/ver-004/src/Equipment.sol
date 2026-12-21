@@ -1,10 +1,19 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {FarmScope} from "./FarmScope.sol";
+import {FarmRoster} from "./FarmRoster.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
 import {IEquipmentHooks} from "./GenesisAssets.sol";
 
-abstract contract Equipment is AssetRegistry, IEquipmentHooks {
+interface IEquipGrant {
+    function equipGrant(address player, uint256 id) external returns (bool);
+}
+interface IGrantSource {
+    function paidDraw() external view returns (IEquipGrant);
+}
+
+abstract contract Equipment is AssetRegistry, IEquipmentHooks, FarmScope {
     struct Loadout {
         bool hasCharacter;
         uint256 character;
@@ -15,7 +24,37 @@ abstract contract Equipment is AssetRegistry, IEquipmentHooks {
     }
 
     mapping(address => Loadout) public equipped;
-    mapping(address => uint8) public planted;
+    FarmRoster public farmRoster;
+    mapping(address => uint256) private selected;
+    // Zero is a real Genesis token. Empty wallets must never alias token #0.
+    function farmKey(address player) public view returns (uint256) {
+        return equipped[player].hasFarm ? selected[player] : type(uint256).max;
+    }
+    function _focus(uint256 key) internal override {
+        farmRoster.focus(msg.sender, key, msg.sender);
+    }
+
+    function focusFarm(address player, uint256 key) external {
+        farmRoster.focus(player, key, msg.sender);
+    }
+
+    /// This is a projection of the selected farm's property, including the
+    /// house bound to that farm. Changing characters never changes this pair.
+    function applyFarm(address player, uint256 key, uint256 house, bool settle) external {
+        if (msg.sender != address(farmRoster)) revert InvalidHook();
+        Loadout storage current = equipped[player];
+        current.hasFarm = key != type(uint256).max;
+        selected[player] = key;
+        current.farm = current.hasFarm ? uint32(key) : 0;
+        current.hasHouse = house != type(uint256).max;
+        current.house = current.hasHouse ? uint32(house) : 0;
+        if (settle) _settleFarm(player, key, false);
+    }
+
+    function resumeFarm(address player, uint256 key) external {
+        if (msg.sender != address(farmRoster)) revert InvalidHook();
+        _settleFarm(player, key, true);
+    }
 
     error Inactive();
     error MissingAsset();
@@ -30,7 +69,7 @@ abstract contract Equipment is AssetRegistry, IEquipmentHooks {
     }
 
     function equip(Kind kind, uint256 id) external onlyPlayer nonReentrant {
-        _equip(msg.sender, kind, id);
+        _equip(msg.sender, kind, id, false);
     }
 
     /// @dev Only the linked Genesis can opt a requested starter into an empty slot.
@@ -40,23 +79,21 @@ abstract contract Equipment is AssetRegistry, IEquipmentHooks {
         if (kind == Kind.Character ? current.hasCharacter : kind == Kind.House ? current.hasHouse : current.hasFarm) {
             return;
         }
-        _equip(player, kind, id);
+        _equip(player, kind, id, true);
     }
 
-    function _equip(address player, Kind kind, uint256 id) private {
+    function _equip(address player, Kind kind, uint256 id, bool starter) private {
         if (!admission.ownsSlot(player, uint8(kind), id)) revert MissingAsset();
         Loadout storage current = equipped[player];
-        if (kind != Kind.Farm) _checkpoint(player);
+        if (kind == Kind.Character) farmRoster.checkpoint(player);
         if (kind == Kind.Character) {
             current.hasCharacter = true;
             current.character = id;
-        } else if (kind == Kind.House) {
-            current.hasHouse = true;
-            current.house = id;
+            if (IGrantSource(address(admission)).paidDraw().equipGrant(player, id)) {
+                characters.invalidateListing(player, id);
+            }
         } else {
-            if ((!current.hasFarm || current.farm != id) && _inUse(player)) revert FarmInUse();
-            current.hasFarm = true;
-            current.farm = id;
+            farmRoster.edit(player, kind == Kind.Farm, id, starter);
         }
         emit SlotChanged(player, kind, true, id);
     }
@@ -68,17 +105,11 @@ abstract contract Equipment is AssetRegistry, IEquipmentHooks {
     function _clear(address player, Kind kind) private {
         Loadout storage current = equipped[player];
         if (kind == Kind.Character) {
-            _checkpoint(player);
+            farmRoster.checkpoint(player);
             current.hasCharacter = false;
             delete current.character;
-        } else if (kind == Kind.House) {
-            _checkpoint(player);
-            current.hasHouse = false;
-            delete current.house;
         } else {
-            if (_inUse(player)) revert FarmInUse();
-            current.hasFarm = false;
-            delete current.farm;
+            farmRoster.edit(player, kind == Kind.Farm, type(uint256).max, false);
         }
         emit SlotChanged(player, kind, false, 0);
     }
@@ -90,14 +121,8 @@ abstract contract Equipment is AssetRegistry, IEquipmentHooks {
     }
 
     function propertiesDeparted(address from) external {
-        Loadout storage current = equipped[from];
-        if (msg.sender == address(houses)) {
-            if (current.hasHouse && houses.balanceOf(from, current.house) == 0) _clear(from, Kind.House);
-        } else if (msg.sender == address(farms)) {
-            if (current.hasFarm && farms.balanceOf(from, current.farm) == 0) _clear(from, Kind.Farm);
-        } else {
-            revert InvalidHook();
-        }
+        if (msg.sender != address(houses) && msg.sender != address(farms)) revert InvalidHook();
+        farmRoster.reconcile(from, msg.sender == address(farms));
     }
 
     function _climate(address player) internal view returns (Climate) {
@@ -105,6 +130,5 @@ abstract contract Equipment is AssetRegistry, IEquipmentHooks {
         return current.hasFarm ? propertyInfo[Kind.Farm][current.farm].climate : Climate.None;
     }
 
-    function _inUse(address player) internal virtual returns (bool);
-    function _checkpoint(address player) internal virtual;
+    function _settleFarm(address player, uint256 key, bool dormant) internal virtual;
 }

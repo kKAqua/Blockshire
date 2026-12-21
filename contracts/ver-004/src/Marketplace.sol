@@ -11,6 +11,10 @@ import {Genesis} from "./Genesis.sol";
 import {Homestead} from "./Homestead.sol";
 import {Outflow} from "./Outflow.sol";
 
+interface IListedEstate {
+    function farmRevision(uint256 tokenId) external view returns (uint256);
+}
+
 /// @notice Non-custodial fixed-price SEED orders. The six collections and treasury come
 /// from one Genesis deployment. The market cannot mint assets, change prices or withdraw.
 contract Marketplace is ReentrancyGuard {
@@ -127,8 +131,8 @@ contract Marketplace is ReentrancyGuard {
     }
 
     function _is721(address asset) private view returns (bool) {
-        if (asset == characters || asset == pets) return true;
-        if (asset == houses || asset == farms || asset == farmGoods || asset == items) return false;
+        if (asset == characters || asset == pets || asset == houses || asset == farms) return true;
+        if (asset == farmGoods || asset == items) return false;
         revert UnknownAsset();
     }
 
@@ -191,9 +195,16 @@ contract Marketplace is ReentrancyGuard {
             quantity,
             quantity,
             unitPrice,
-            Outflow(asset).outflow(msg.sender, tokenId)
+            _version(asset, msg.sender, tokenId)
         );
         emit Listed(id, msg.sender, asset, tokenId, quantity, unitPrice, expiry);
+    }
+
+    // Both counters are monotonic. A new crop or harvest invalidates a farm
+    // quote even without an ownership change. Time alone still advances growth.
+    function _version(address asset, address seller, uint256 tokenId) private view returns (uint256 v) {
+        v = Outflow(asset).outflow(seller, tokenId);
+        if (asset == farms) v += IListedEstate(address(marketRound.homestead())).farmRevision(tokenId);
     }
 
     function order(uint256 id) external view returns (Order memory) {
@@ -208,7 +219,7 @@ contract Marketplace is ReentrancyGuard {
         if (o.remaining == 0) return Status.Filled;
         if (o.cancelled) return Status.Cancelled;
         if (block.number >= o.expiry) return Status.Expired;
-        if (Outflow(o.asset).outflow(o.seller, o.tokenId) != o.version) return Status.Moved;
+        if (_version(o.asset, o.seller, o.tokenId) != o.version) return Status.Moved;
         if (!_approved(o.asset, o.seller, o.tokenId)) return Status.Unapproved;
         return Status.Open;
     }

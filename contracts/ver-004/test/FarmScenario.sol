@@ -44,7 +44,18 @@ abstract contract FarmScenario {
         _join(ALICE, 0);
         _join(BOB, 99);
         _join(CAROL, 50);
+        _priorEarnings();
         vm.roll(1000);
+    }
+
+    // These isolated field tests need working capital before drawing a
+    // character. Model existing funds without changing supply or draw order.
+    function _priorEarnings() internal virtual {
+        vm.startPrank(address(game.seed()));
+        game.seed().transfer(ALICE, 1000 ether);
+        game.seed().transfer(BOB, 1000 ether);
+        game.seed().transfer(CAROL, 1000 ether);
+        vm.stopPrank();
     }
 
     function _join(address player, uint256 roll) internal {
@@ -55,7 +66,7 @@ abstract contract FarmScenario {
         uint256 id = game.requestDraw(Genesis.Category.Farm);
         source.deliver(game, id, roll);
         game.claim(Genesis.Category.Farm);
-        home.equip(AssetRegistry.Kind.Farm, roll == 0 ? 0 : roll == 99 ? 2 : 1);
+        home.equip(AssetRegistry.Kind.Farm, game.farms().tokensOf(player)[0]);
         game.seed().approve(address(home), type(uint256).max);
         vm.stopPrank();
     }

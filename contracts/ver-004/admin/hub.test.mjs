@@ -20,7 +20,7 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
   let fields = {}
   function el(key) {
     return elements[key] ??= {
-      addEventListener(){}, childNodes:[], open:false,
+      addEventListener(){}, childNodes:[], open:false,style:{},
       showModal(){this.open=true}, close(){this.open=false},
       querySelector:q=>q.startsWith('[name=') ? fields[q.split('"')[1]] : el(q),
       get innerHTML() {return this.value ?? ''},
@@ -217,14 +217,14 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
   await click('close')
   delete window.BS
   await click('worldEdit','maxLifespan-5000|6-1-5000')
-  assert.match(dialog.innerHTML,/牧场使用领养券入栏/)
+  assert.match(dialog.innerHTML,/兑换领养券铸造动物 NFT/)
   assert.equal(fields.rule0.value,'6048000')
   fields.rule0.value='6000000'
   await accept()
   assert.match(app.innerHTML,/6,000,000 刻/)
   await click('worldEdit','animalCare-0|6-1-5000')
-  assert.match(dialog.innerHTML,/30 分钟.*1 小时.*30 小时.*72 小时/)
-  assert.match(dialog.innerHTML,/一直未收取.*8 小时.*一直空闲.*20 天.*11 轮，共 33 餐/)
+  assert.match(dialog.innerHTML,/5 小时.*10 小时.*12 天 12 小时.*30 天/)
+  assert.match(dialog.innerHTML,/一直未收取.*3 天 8 小时.*一直空闲.*200 天.*11 轮，共 33 餐/)
   assert.match(dialog.innerHTML,/同栏共享储粮.*同一刻余粮不足.*位置 1/)
   assert.match(dialog.innerHTML,/每栏共享上限/)
   assert.match(dialog.innerHTML,/收取不会重置进食时间/)
@@ -236,9 +236,9 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
   fields.rule0.value='12000'
   fields.rule4.value='50'
   await accept()
-  assert.match(app.innerHTML,/40 分钟/)
+  assert.match(app.innerHTML,/6 小时 40 分钟/)
   await click('linkedAsset','7-1-6000')
-  assert.match(app.innerHTML,/40 分钟/)
+  assert.match(app.innerHTML,/6 小时 40 分钟/)
   await click('worldEdit','feederPrice|7-1-6000')
   fields.rule0.value='135'
   await accept()
@@ -328,6 +328,63 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
   await click('close')
   page('#world')
   assert.match(app.innerHTML,/游戏速度/)
+  assert.match(app.innerHTML,/农场装配上限.*每位玩家 3 个 · 同款 1 个/s)
+  await click('regrowth','4-1-3006')
+  assert.deepEqual([fields.harvestLimit.value,fields.durationBps.value],['2','12500'])
+  fields.harvestLimit.value='3'
+  await accept()
+  await click('drawSettings','1')
+  assert.match(dialog.innerHTML,/许愿池/)
+  await click('starterWeights','1')
+  fields.weight0.value='75'
+  await accept()
+  await click('openBatch','1')
+  assert.equal(fields.weight0.value,'75')
+  fields.drawPrice.value='2.000001'
+  fields.drawSupply.value='3'
+  fields.currency.value='USDC'
+  await accept()
+  await click('drawSettings','1')
+  assert.match(dialog.innerHTML,/2\.000001 USDC/)
+  await click('closeBatch')
+  await accept()
+  await click('farmLimits')
+  assert.equal(fields.totalFarms.value,'3')
+  fields.totalFarms.value='2'
+  fields.sameType.value='3'
+  await click('submit','',true)
+  assert.match(el('.err').textContent,/同款上限/)
+  el('.err').textContent=''
+  fields.totalFarms.value='4'
+  fields.sameType.value='2'
+  await accept()
+  assert.match(app.innerHTML,/每位玩家 4 个 · 同款 2 个/)
+  let rules,rev=0
+  window.BS={
+    writable:true, read:topic=>topic==='farms'?structuredClone(rules):null,
+    get:()=>undefined, version:()=>rev,
+    async saveFarms(value,expected){
+      assert.equal(rev++,expected)
+      rules=structuredClone(value)
+    },
+  }
+  await click('farmMap')
+  assert.match(dialog.innerHTML,/Emerald Plains/)
+  await click('mapPin')
+  fields.mapName.value='Volcano Ridge'
+  fields.mapRegion.value='2'
+  fields.mapX.value='239'
+  fields.mapY.value='328'
+  await click('submit','',true)
+  assert.match(el('.err').textContent,/已有地标/)
+  fields.mapX.value='1080'
+  fields.mapY.value='244'
+  await click('submit')
+  assert.match(dialog.innerHTML,/Volcano Ridge/)
+  assert.deepEqual(rules.types.at(-1),{id:3,name:'Volcano Ridge',region:2,x:1080,y:244})
+  assert.deepEqual([rules.limit,rules.perType],[4,2])
+  await click('close')
+  delete window.BS
   await click('worldEdit','speed')
   fields.rule0.value='5'
   await accept()
@@ -337,6 +394,30 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
   assert.match(app.innerHTML,/139,964/)
   assert.equal((app.innerHTML.match(/data-act="quote"/g)||[]).length,1)
   assert.doesNotMatch(app.innerHTML,/MockUSD|USDT/)
+  assert.equal((app.innerHTML.match(/data-act="takeAsset"/g)||[]).length,5)
+  await click('renameFee')
+  assert.equal(String(fields.renamePrice.value),'100')
+  fields.renamePrice.value='10001'
+  await click('submit','',true)
+  assert.match(el('.err').textContent,/10,000/)
+  fields.renamePrice.value='0'
+  await accept()
+  assert.match(app.innerHTML,/付费改名已关闭/)
+  await click('takeAsset','WishingPool')
+  fields.recipient.value='0x'+'99'.repeat(20)
+  fields.qty.value='11'
+  await click('submit','',true)
+  assert.match(el('.err').textContent,/可用余额/)
+  fields.qty.value='10'
+  await accept()
+  await click('takeAsset','OfficialStore')
+  assert.match(dialog.innerHTML,/#4294967296/)
+  fields.recipient.value='0x'+'99'.repeat(20)
+  assert.equal(fields.qty.readOnly,true)
+  await accept()
+  await click('takeAsset','OfficialStore')
+  assert.doesNotMatch(dialog.innerHTML,/#0 · 1/)
+  await click('close')
   await click('withdraw')
   assert.equal(fields.coin,undefined)
   assert.match(dialog.innerHTML,/18 USDC/)

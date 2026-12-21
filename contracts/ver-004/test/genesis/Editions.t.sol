@@ -54,7 +54,8 @@ contract EditionsTest is FarmScenario {
         assert(reg.edition(Traits.Category.Farm, 2).completed == 0);
         assert(!reg.minted(Traits.Category.Farm, 2, a));
         home.issueProperty(ALICE, FARM, a);
-        home.issueProperty(BOB, FARM, a);
+        uint256 copy = home.issueProperty(BOB, FARM, a);
+        assert(copy != a && uint32(copy) == a);
         assert(reg.edition(Traits.Category.Farm, 2).completed == 1);
         vm.expectRevert(AttributeRegistry.IncompleteGeneration.selector);
         home.openSeries(FARM, address(this), 4);
@@ -65,8 +66,8 @@ contract EditionsTest is FarmScenario {
         AttributeRegistry.Edition memory e = reg.edition(Traits.Category.Farm, 2);
         assert(e.quantity == 2 && e.registered == 2 && e.completed == 2 && e.totalMints == 4);
         assert(reg.edition(Traits.Category.Farm, 3).completed == 0);
-        assert(game.holdsGeneration(BOB, address(home.farms()), a, 2));
-        assert(!game.holdsGeneration(BOB, address(home.farms()), a, 3));
+        assert(game.holdsGeneration(BOB, address(home.farms()), copy, 2));
+        assert(!game.holdsGeneration(BOB, address(home.farms()), copy, 3));
     }
 
     function testEachCharacterCountsEvenWithSameTemplate() public {
