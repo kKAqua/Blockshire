@@ -1,7 +1,7 @@
 // Single-trip practice renderer. The host has already accepted Scout.
 // Keep the same movement grid, animation phases and camera as the approved farm scene.
-import {study,decodeMotion,drawPose,timing} from '../../../toolbox/pet-motion.mjs?v=61d66a40fb41c068'
-import {practiceVisit} from './preset.mjs?v=61d66a40fb41c068'
+import {study,decodeMotion,drawPose,timing} from '../../../toolbox/pet-motion.mjs?v=249a598bcb6844b5'
+import {practiceVisit} from './preset.mjs?v=249a598bcb6844b5'
 const $=id=>document.getElementById(id)
 const world=$('world'),ctx=world.getContext('2d'),W=768,H=512
 const areas=['Firefly Forest','Tidal Cavern','Aurora Ruins']

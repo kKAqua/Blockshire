@@ -107,8 +107,53 @@
   .atlas-preview{width:45px;height:30px}
   .atlas-note{display:none}
 }
-@container(max-width:840px){
-  .atlas-sign{padding:5px 8px 6px;font-size:14px}
-  [data-place=ranch] .atlas-sign{bottom:auto;top:calc(50% + 8cqw)}
-  [data-place=ranch] .atlas-sign::after{top:-4px;transform:translateX(-50%) rotate(225deg)}
+/* Keep the doors and rooflines readable. The lock hangs over the lower fence. */
+.atlas-lock{
+  position:absolute;top:calc(50% + 4.2cqw);left:50%;translate:-50% -50%;
+  width:clamp(18px,2.75cqw,34px);aspect-ratio:1;
+  filter:drop-shadow(0 2px 0 #201e2c) drop-shadow(0 2px 3px #04122366)
 }
+.atlas-lock::before,.atlas-lock::after{content:"";position:absolute}
+.atlas-lock::before{
+  inset:0;
+  background:linear-gradient(#fff6c0 0 14%,#efba66 14% 37%,#5d3c35 37% 45%,#fed584 45% 74%,#cf8041 74% 87%,#77402f 87%);
+  box-shadow:inset 0 0 0 2px #38272c;
+  clip-path:polygon(21% 37%,21% 14%,30% 14%,30% 5%,40% 5%,40% 0,60% 0,60% 5%,70% 5%,70% 14%,79% 14%,79% 37%,64% 37%,64% 20%,36% 20%,36% 37%,94% 37%,94% 45%,100% 45%,100% 90%,90% 90%,90% 98%,10% 98%,10% 90%,0 90%,0 45%,6% 45%,6% 37%)
+}
+.atlas-lock::after{
+  inset:52% 38% 20%;background:#412631;
+  clip-path:polygon(20% 0,80% 0,80% 18%,100% 18%,100% 53%,76% 53%,76% 100%,24% 100%,24% 53%,0 53%,0 18%,20% 18%)
+}
+#panel .atlas .atlas-pin[aria-disabled=true]{opacity:1;cursor:help}
+.atlas-pin[aria-disabled] .atlas-sign{color:#fff2cc;background:#293740;box-shadow:inset 0 0 0 2px #b5cfcc,0 2px 0 #122123}
+.atlas-pin[aria-disabled] .atlas-sign::after{border-color:#b5cfcc;background:#293740}
+.atlas[data-state=offline] .atlas-lock{top:50%;left:12%;width:18px}
+.atlas[data-state=offline] .atlas-pin[aria-disabled] .atlas-sign{padding-left:24%}
+.atlas[data-state=offline] .atlas-sign{white-space:normal;line-height:1}
+.atlas-legend{container-type:inline-size}
+@container(max-width:980px){
+  .atlas-sign{padding:5px 8px 6px;font-size:14px}
+  .atlas:not([data-state=offline]) [data-place=highlands] .atlas-sign{bottom:auto;top:calc(50% + 6.2cqw + 8px)}
+  .atlas:not([data-state=offline]) [data-place=highlands] .atlas-sign::after{top:-4px;transform:translateX(-50%) rotate(225deg)}
+  .atlas-caption{display:block}
+  .atlas-note{display:block;border:0;padding:0}
+}
+@container(max-width:480px){
+  [data-place=plains] .atlas-sign,[data-place=tavern] .atlas-sign{translate:21% 0}
+  [data-place=plains] .atlas-sign::after,[data-place=tavern] .atlas-sign::after{left:29%}
+  [data-place=coast] .atlas-sign{translate:-21% 0}
+  [data-place=coast] .atlas-sign::after{left:71%}
+  .atlas-sign{max-width:47cqw;overflow-wrap:anywhere;white-space:normal}
+  .atlas-here{font-size:15px;white-space:normal;overflow-wrap:anywhere}
+  .atlas-legend[data-estate=yes] .atlas-preview{display:none}
+  .atlas-legend[data-estate=yes] .atlas-note{display:none}
+  #panel .atlas-action{padding:5px 8px;min-width:54px;font-size:15px}
+}
+@media(max-height:390px){
+  .atlas-note{display:none}
+  .atlas-pin[aria-disabled] .atlas-sign::before{content:"Locked · "}
+}
+@media(prefers-reduced-motion:reduce){
+  .atlas-pin[aria-current]::before{animation:none}
+}
+.atlas[data-state=offline] .atlas-sign{translate:none;max-width:none}

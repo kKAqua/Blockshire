@@ -1,6 +1,6 @@
 import {animalPage,planAnimal,supportsAnimals,availableSpots,lifetime,
-  supportsAnimalBuyback,animalBuybackQuote,planAnimalBuyback} from './livestock.mjs?v=61d66a40fb41c068'
-import {materials,readRecipes} from './balance.mjs?v=61d66a40fb41c068'
+  supportsAnimalBuyback,animalBuybackQuote,planAnimalBuyback} from './livestock.mjs?v=249a598bcb6844b5'
+import {materials,readRecipes} from './balance.mjs?v=249a598bcb6844b5'
 // Player orders use actual token IDs. A pet's species or a character's design
 // selects its artwork only, never the token transferred by a transaction.
 const categories = ['Character','House','Farm','Pet','Seed','Crop','Livestock','Product',

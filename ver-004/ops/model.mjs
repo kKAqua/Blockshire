@@ -18,10 +18,10 @@ import {
   specialRow,
   flatten,
   tagNames,
-} from './talents.mjs?v=3541f1ee98cd'
-import { basePalette,unpackPalette,automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle, lifespanTrait, voucherRoute, legacyAnimalRoute, voucherTraits } from './world.mjs?v=3541f1ee98cd'
-import { productPrices, toolPrices, limits, cropWater } from './economy-data.mjs?v=3541f1ee98cd'
-import { initialSpawnRule, spawnChange, spawnTuple, petTraits } from './spawn.mjs?v=3541f1ee98cd'
+} from './talents.mjs?v=86e3ce1de045'
+import { basePalette,unpackPalette,automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle, lifespanTrait, voucherRoute, legacyAnimalRoute, voucherTraits } from './world.mjs?v=86e3ce1de045'
+import { productPrices, toolPrices, limits, cropWater } from './economy-data.mjs?v=86e3ce1de045'
+import { initialSpawnRule, spawnChange, spawnTuple, petTraits } from './spawn.mjs?v=86e3ce1de045'
 // The same designs are shared across releases. Check the new care inputs and output widths too.
 export function requireReleaseCatalog(data) {
   const images=new Interface(data?.abi?.Genesis||[])
