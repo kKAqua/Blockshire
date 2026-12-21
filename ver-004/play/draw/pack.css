@@ -333,3 +333,13 @@ h2,p { margin:0 }
   .scene .album-btn svg{width:15px}
   .scene .control{min-width:35px;height:36px}
 }
+/* Keep the fountain visible alongside the pack and inventory actions. */
+.scene[data-phase=lobby] .actions [data-op=wish]{
+  color:var(--accent);border:2px solid currentColor;border-radius:8px;
+  padding:7px 11px;font-weight:700;min-height:39px
+}
+.scene[data-phase=lobby] .actions:has([data-op=wish]){flex-wrap:wrap;justify-content:center}
+@media(max-width:620px) and (orientation:portrait){
+  .scene[data-phase=lobby]:has(.actions [data-op=wish]){--bottom:max(149px,env(safe-area-inset-bottom) + 144px)}
+  .scene[data-phase=lobby] .actions:has([data-op=wish]){gap:7px 14px}
+}

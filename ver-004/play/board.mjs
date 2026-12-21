@@ -1,11 +1,11 @@
-import {readGarden} from '../ops/garden.mjs?v=edeef8d041cbb4a2'
-import {check} from '../ops/deploy-core.mjs?v=edeef8d041cbb4a2'
+import {readGarden} from '../ops/garden.mjs?v=ce0a279d2fd01442'
+import {check} from '../ops/deploy-core.mjs?v=ce0a279d2fd01442'
 
-import {ids} from './tool-actions.mjs?v=edeef8d041cbb4a2'
-export {vendors,operation} from './tool-actions.mjs?v=edeef8d041cbb4a2'
+import {ids} from './tool-actions.mjs?v=ce0a279d2fd01442'
+export {vendors,operation} from './tool-actions.mjs?v=ce0a279d2fd01442'
 
-export async function readBoard(c, a, account, provider, onboarding) {
-  const board = c.NpcBoard, blockTag = Number(await provider.send('eth_blockNumber', [])), at = {blockTag}
+export async function readBoard(c, a, account, provider, onboarding, snapshot) {
+  const board = c.NpcBoard, blockTag = snapshot ?? Number(await provider.send('eth_blockNumber', [])), at = {blockTag}
   const [header, day, count, slots, active, playing, balance, allowance, mint, trade, jobs, room] = await Promise.all([
     provider.getBlock(blockTag), board.currentDay(at), board.npcCount(at), board.activeTasks(account, at),
     c.Genesis.active(account, at), c.Homestead.canPlay(account, at), c.Seed.balanceOf(account, at),

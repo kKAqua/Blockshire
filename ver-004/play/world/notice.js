@@ -1,7 +1,14 @@
 // The scene can run offline in an opaque frame. Keep the player-facing
 // highlights here, newest first, alongside each release in CHANGELOG.md.
-globalThis.createNoticeBoard=function(onVisible){
+globalThis.createNoticeBoard=function(onVisible,onRename){
   const updates=[
+    {
+      version:'004',date:'2026-12-22',stage:'RC4 preview',title:'Your character’s name',
+      notes:[
+        'Equip an unnamed character and choose its first name for free in Account. Later changes cost SEED. Review the current price here before paying.',
+        'A name stays with its character across trades. Every character earns one starter grant on its first equip.'
+      ]
+    },
     {
       version:'004',date:'2026-12-21',stage:'Editor preview',title:'Three roads from the square',
       notes:[
@@ -125,6 +132,14 @@ globalThis.createNoticeBoard=function(onVisible){
       font:bold 26px/1 monospace
     }
     #plaza-notices button:is(:focus-visible,:hover){color:white;background:#85503d;outline-color:#fff6c6}
+    #plaza-notices button.rename{
+      width:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;
+      margin:7px 3px 9px;padding:0 13px;border:2px solid #fff0b6;outline-color:#361c21;
+      background:linear-gradient(#ffe5a2 48%,#f2b958 50%);color:#522a21;
+      box-shadow:inset 0 -4px #cb782f,0 3px #3e2430;font:700 16px/1.1 system-ui,sans-serif
+    }
+    #plaza-notices button.rename small{font:bold 13px/1 monospace}
+    #plaza-notices button.rename:is(:hover,:focus-visible){filter:brightness(1.1);outline-color:#fff6c6}
     #plaza-notices section{
       flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
       user-select:text;padding:0 clamp(15px,5vw,28px);border:2px solid #422631;border-top:0;
@@ -202,6 +217,17 @@ globalThis.createNoticeBoard=function(onVisible){
   dismiss.type='button'
   dismiss.setAttribute('aria-label','Close')
   dismiss.autofocus=true
+  if(onRename){
+    const rename=element(dialog,'button','Rename character')
+    rename.type='button'
+    rename.className='rename'
+    element(rename,'small','SEED ›')
+    rename.addEventListener('click',()=>{
+      if(!dialog.open)return
+      close()
+      onRename()
+    })
+  }
   const list=element(dialog,'section')
   list.tabIndex=0
   list.setAttribute('aria-label','Release notes, newest first')

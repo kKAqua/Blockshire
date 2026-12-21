@@ -11,7 +11,7 @@
 <link rel="icon" href="../sprout.svg">
 <link rel="preload" href="pixelify-sans.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="review.css">
-<link rel="stylesheet" href="collection.css">
+<link rel="stylesheet" href="collection.css?v=names1">
 <link rel="stylesheet" href="houses.css?v=pets2">
 <link rel="stylesheet" href="pets.css?v=studio8">
 </head>
@@ -122,6 +122,15 @@
    <dl id="attributes"></dl>
   </div>
  </div>
+ <details id="nameRights" hidden>
+  <summary>First equip &amp; naming preview</summary>
+  <p id="rewardHint"></p>
+  <label><input type="checkbox" id="previewEquip"> Equipped at least once</label>
+  <label>Player name <input id="previewName" class="metal" maxlength="10" placeholder="A–Z, a–z, 0–9" autocomplete="off" spellcheck="false"></label>
+  <p id="rightsHint" aria-live="polite"></p>
+  <p id="renameCharge"></p>
+  <p>Preview only. The owner can give an equipped Unnamed character its first name for free. Submitting the original name also uses this right. Unused rights pass to the buyer. Artwork and exports retain their original design.</p>
+ </details>
  <p class="artNotice" id="libraryNotice" hidden></p>
  <section class="linked" aria-label="Linked tools">
   <a id="linkedAdmin"><strong>Dashboard ↗</strong><span id="talentInfo"></span></a>
@@ -183,7 +192,7 @@
 </dialog>
 <div id="notice" class="notice" role="status"></div>
 <script src="../catalog.js?v=tv1"></script>
-<script src="../bridge.js?v=57a8277df825" data-tool="studio"></script>
-<script type="module" src="studio.mjs?v=studio8"></script>
+<script src="../bridge.js?v=8f5529ce59fe" data-tool="studio"></script>
+<script type="module" src="studio.mjs?v=names1"></script>
 </body>
 </html>

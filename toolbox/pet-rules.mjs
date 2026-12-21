@@ -125,8 +125,8 @@ export function ruleTraits(id,bs,language='en'){
     [value('Mature crop','田中成熟未收作物'),rule.matureCrop===255?value('None','无需'):name(rule.matureCrop)],
     [value('Pool weight','相对权重'),String(rule.weight)],
     [value('Scout base rate','全局基础遭遇率'),record.rate/100+'%'],
-    [value('Scout cooldown','全局侦察冷却'),record.cooldown+value(' ticks · ',' 刻 · ')+record.cooldown/5+value(' s at 10×',' 秒（10×）')],
-    [value('Visit duration','停留时间'),rule.window+value(' ticks · ',' 刻 · ')+rule.window/5+value(' s at 10×',' 秒（10×）')],
+    [value('Scout cooldown','全局侦察冷却'),record.cooldown+value(' ticks · ',' 刻 · ')+record.cooldown*2+value(' s at 1×',' 秒（1×）')],
+    [value('Visit duration','停留时间'),rule.window+value(' ticks · ',' 刻 · ')+rule.window*2+value(' s at 1×',' 秒（1×）')],
     [value('Feeding limit','投喂上限'),String(rule.maxFeeds)],
     [value('Taming per feed','单次基础驯服率'),rule.chance/100+'%'],
     [value('Meal','单次投喂'),meal]

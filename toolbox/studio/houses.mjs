@@ -74,7 +74,7 @@ for(const box of [library,confirmBox])box.querySelector('.close').onclick=()=>bo
 decorate()
 await bs.ready
 const motion=pet?await import('./motion-panel.mjs?v=studio8'):null
-const guide=pet?await import('../pet-rules.mjs?v=pet6'):null
+const guide=pet?await import('../pet-rules.mjs?v=estate4'):null
 // Scout settings follow the selected species across archived art revisions.
 // Never serialize a local rule draft as a signed or finalized Studio record.
 function scoutSection(parent){
@@ -420,7 +420,10 @@ function palette(){
   }
   $('hColor').value=color
   $('hHex').textContent=color.toUpperCase()
-  $('hBase').textContent=live.standard+' · Genesis #'+live.id+' · Background '+color.toUpperCase()
+  const fixed=live.standard==='ERC-721'&&live.id>=0&&live.id<3
+  $('hBase').textContent=live.standard+' · Genesis #'+live.id+
+    (fixed?' · Max supply '+[24,12,3][live.id]:'')+' · Background '+color.toUpperCase()
+  if(fixed)$('hBase').nextElementSibling.textContent='Each house fits one equipped farm. Room and floor counts are fixed by design. Players can swap houses.'
   for(const b of $('hColors').children)press(b,b.title===color)
 }
 if(!pet){

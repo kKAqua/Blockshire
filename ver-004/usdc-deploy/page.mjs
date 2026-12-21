@@ -1,18 +1,13 @@
 import { formatEther } from '../ops/ethers.min.js'
-import { check, checkDeploymentTag, circleUSDC, fundIndex, publicActions } from '../ops/deploy-core.mjs?v=5b2c003850794885-bd8b3c776994'
-import { authorize, discover, timeout } from './connect.mjs?v=5b2c003850794885-bd8b3c776994'
-import { session, identity, supportsAtomic } from './wallet.mjs?v=5b2c003850794885-bd8b3c776994'
-import { bindPlan, decodeKit, checkPrior, checkedDigest, fees } from './release-check.mjs?v=5b2c003850794885-bd8b3c776994'
-import release from './release.mjs?v=5b2c003850794885-bd8b3c776994'
-import { publishRound, sharedDraft } from '../ops/round-link.mjs?v=5b2c003850794885-bd8b3c776994'
+import { check, checkDeploymentTag, circleUSDC, fundIndex, publicActions } from '../ops/deploy-core.mjs?v=33f9c6f08d3f0493-2886ade66a9e'
+import { authorize, discover, timeout } from './connect.mjs?v=33f9c6f08d3f0493-2886ade66a9e'
+import { session, identity, supportsAtomic } from './wallet.mjs?v=33f9c6f08d3f0493-2886ade66a9e'
+import { actionLabels, bindPlan, decodeKit, checkPrior, checkedDigest, fees } from './release-check.mjs?v=33f9c6f08d3f0493-2886ade66a9e'
+import release from './release.mjs?v=33f9c6f08d3f0493-2886ade66a9e'
+import { publishRound, sharedDraft } from '../ops/round-link.mjs?v=33f9c6f08d3f0493-2886ade66a9e'
 
 const $ = id => document.getElementById(id)
-const descriptions = [
-  '部署规则工厂','部署游戏工厂并核对 USDC','部署随机数适配器','部署 Genesis、SEED 和金库',
-  '提交创世配置','确认配置并部署引擎','部署家园、农牧参数表与 NFT','部署牧场与宠物','关联家园','关联牧场','授权随机数调用',
-  '部署玩家市场、时钟和 NPC 委托板','部署铸造与官方商城','绑定发行规则','绑定时钟和委托板',
-  '拨付随机数预算','开放 USDC 激活（每次 1 USDC）'
-]
+const descriptions = publicActions.map(action=>actionLabels[action])
 const rows=descriptions.map(title=>{
   const row=document.createElement('li')
   row.textContent=title
@@ -85,7 +80,7 @@ async function main() {
   const local=['localhost','127.0.0.1'].includes(location.hostname)
   check(local || (location.origin==='https://kkaqua.github.io' && location.pathname.startsWith('/Blockshire/ver-004/usdc-deploy/')),'该页面只允许在项目发布位置运行')
   check(navigator.locks,'请使用支持 Web Locks 的新版 Chrome。')
-  check(publicActions.length===descriptions.length,'部署步骤不一致')
+  check(descriptions.every(Boolean) && publicActions.length===Object.keys(actionLabels).length,'部署步骤不一致')
   const readPublic=async path=>{
     const response=await fetch(new URL(path,import.meta.url),{cache:'no-store',mode:'same-origin',redirect:'error'})
     check(response.ok,'缺少公开文件 '+path)

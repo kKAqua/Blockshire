@@ -5,7 +5,7 @@ export function validSpeed(value){
   if(!Number.isSafeInteger(rate)||rate<1||rate>100)throw Error('Game speed unavailable.')
   return rate
 }
-export const realSeconds=(ticks,speed=10)=>Math.max(0,Math.ceil(2*Number(ticks)/validSpeed(speed)))
+export const realSeconds=(ticks,speed=1)=>Math.max(0,Math.ceil(2*Number(ticks)/validSpeed(speed)))
 export function dayLength(speed){
   const duration=realSeconds(900,speed)
   return (duration>=60?Math.floor(duration/60)+' min':'')+

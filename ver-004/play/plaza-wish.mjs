@@ -1,6 +1,6 @@
 // The Editor has no signer and never reads wallet funds. Practice outcomes live
 // only as long as their training farm. The wallet build reads a single block.
-import {practiceInventory,deliverPracticePrize} from './discard-practice.mjs?v=edeef8d041cbb4a2'
+import {practiceInventory,deliverPracticePrize} from './discard-practice.mjs?v=ce0a279d2fd01442'
 const unit=10n**18n
 const month=30n*900n
 const choices=[1,5,10]
@@ -104,12 +104,14 @@ export async function bindWish({a,c,provider},Contract,at){
   check(c.Genesis.interface.hasFunction('wishingPool'),binding)
   const target=await c.Genesis.wishingPool(at)
   check(!/^0x0{40}$/i.test(target)&&(!a.WishingPool||same(target,a.WishingPool)),binding)
-  check(await provider.getCode(target,at.blockTag)!=='0x',binding)
+  const code=await provider.getCode(target,at.blockTag)
+  check(code&&code!=='0x',binding)
   const pool=new Contract(target,wishABI,provider)
   const [game,home,store,currency]=await Promise.all([pool.game(at),pool.home(at),pool.store(at),pool.seed(at)])
   check(same(game,a.Genesis)&&same(home,a.Homestead)&&same(store,a.OfficialStore)&&same(currency,a.Seed),binding)
   a.WishingPool=target
   c.WishingPool=pool
+  return code
 }
 async function treasury(pool,at){
   try{return await pool.treasury(at)}catch(error){
@@ -157,7 +159,7 @@ export async function walletQuote({a,c,account,provider,discoverWish}){
   if(state===2n||state===3n){
     const collection=['Farm','Items','Wildlife','Houses','Farms','GenesisCharacters'].find(key=>same(asset,a[key]))
     let id=token
-    if(collection==='Wildlife'||collection==='GenesisCharacters'){
+    if(collection==='Wildlife'||collection==='GenesisCharacters'||collection==='Houses'||collection==='Farms'){
       // A token serial number is not a design ID. A missing/burned token
       // must not hide a confirmed delivery or prevent a subsequent wish.
       id=null
@@ -268,7 +270,12 @@ function button(parent,text,click,cls='secondary'){
   el.onclick=click
   return el
 }
-export function showWish({host,design,practice,session,editorMode,repaint,send}){
+export function showWish({host,design,practice,session,editorMode,repaint,send,openRelease}){
+  if(openRelease){
+    const entry=button(host,'Genesis draw  ›',openRelease,'wish-release')
+    entry.setAttribute('aria-label','Open Genesis draw')
+    add(entry,'small','Limited farm & house releases')
+  }
   if(practice)ledger(practice).limits=editorMode?editorLimits():defaults
   const root=add(host,'div',null,'wish-pool')
   const art=(p,reward)=>{

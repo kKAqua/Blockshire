@@ -11,7 +11,7 @@ export function cardFor(rows,kind,id){
   if (!pool || typeof id!=='bigint'||id<0n||id>=pool.count)return null
   const row=rows.find(r=>r.collection===pool.collection&&String(r.id)===String(id))
   const traits=(row?.visualTraits??[]).filter(t=>Array.isArray(t)&&t.length>=2)
-  return {kind,id,category:pool.label,standard:kind===0?'ERC-721':'ERC-1155',
+  return {kind,id,category:pool.label,standard:'ERC-721',
     name:row?.name || pool.label+' #'+id,url:row?.image || '',metadata:row?.metadata,traits}
 }
 
@@ -30,7 +30,8 @@ export function drawOp(e,paused=false){
 }
 
 export function equipOp(e,id){
-  if(typeof id!=='bigint'||id<0n||id>=pools[e.pool].count||!e.held.includes(id)||id===e.equipped)return null
+  if(typeof id!=='bigint'||id<0n||(e.pool===0?id>=1n<<256n:id>=pools[e.pool].count)||!e.held.includes(id)||id===e.equipped)return null
+  if(e.managed&&e.pool!==0)return null
   const label=pools[e.pool].label
   return {action:'equip',id,pool:e.pool,heading:'Equip '+label,
     summary:'Use '+label+' #'+id+' on your homestead. It stays in your wallet.'}
@@ -43,13 +44,14 @@ export function view(e,seen,paused=false,repeatOwner=false){
   const label=pools[pool].label
   const drawn=state>=3&&tokenId!=null
   const visible=drawn&&(seen||(!e.bundled&&!repeatOwner&&equipped===tokenId))
-  const result=state===3||held.includes(tokenId)
-  const featured=state===0||state===4&&!result ? equipped??held[0] : visible ? tokenId : undefined
+  const result=state===3||!e.transferred&&held.includes(tokenId)
+  const featured=state===0||state===4&&!result ? [equipped,...held].find(id=>id!=null&&id<pools[pool].count) : visible ? tokenId : undefined
+  if(state===1&&e.needsFounder&&e.waitForFounder)return {status:'Draw character first',disabled:true}
   const canOpen=state===1&&!paused||drawn&&!visible&&result
   const operation=drawOp(e,paused)
   if(featured!=null){
     const equippedHere=equipped===featured
-    const status=state===3?'Claim card':equippedHere?'Equipped':'Equip '+label
+    const status=state===3?'Claim card':equippedHere?'Equipped':e.managed?'Manage in Bag':'Equip '+label
     return {featured,status,operation:operation??equipOp(e,featured)}
   }
   if(state===2){

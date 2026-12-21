@@ -2,7 +2,7 @@
 // Each action opens the existing validated editor. Never create a call from search input.
 export const categories = [
   ['时间与激活','time','游戏速度、新手奖励、激活费用'],
-  ['种植与灌溉','sprout','作物生长、缺水、农田开拓、水井'],
+  ['种植与灌溉','sprout','农场装配、作物生长、缺水、农田开拓、水井'],
   ['养殖与喂食','layers','自动喂食槽、照料、耗水、牧栏解锁'],
   ['宠物与秘境','star','个体生成、装配、跟随、侦察与驯服'],
   ['天气与产量','sprout','四季天气、地形、增减产与死亡率'],
@@ -19,7 +19,7 @@ const bands = [
   ['FEE_BPS','wishLimits','questScale','questTerms'],
 ]
 const synonyms = {
-  speed:'时间 时钟 倍速 一天 昼夜',starterGrant:'激活 赠送 初始 SEED',
+  speed:'时间 时钟 倍速 一天 昼夜',starterGrant:'激活 人物 首次装配 赠送 初始 SEED 待领取',
   feederPrice:'储粮 价格 解锁费用 共享 自动喂食槽价格',animalCare:'自动喂食槽 喂食槽容量 喂食槽上限 食物 粮食 喂食间隔 餐数 容量 共享 储粮上限 停产 死亡时限',
   petTuning:'个体 潜力 色彩 颜色 变异 闪光 性别 性格 体型 叠加上限 跟随 Gender Color Mutation Shimmer',
   equipLimit:'装配 宠物上限 上阵 栏位 数量 配额 Camp equip slots',
@@ -46,6 +46,10 @@ export function directory(scope,rules) {
   const add=(group,name,note,actions,tags='')=>rows.push({group,name,note,actions,tags})
   const types=s.rows.filter(r=>r.g===1)
   const byId=new Map(types.filter(r=>r.c>=4).map(r=>[Number(r.id),r]))
+  if(s.farmLimits)add(1,'农场装配上限','每位玩家 '+s.farmLimits[0]+' 个 · 同款 '+s.farmLimits[1]+' 个',[
+    action(scope.live&&s.owners.Homestead!==s.account?'查看':'调整','farmLimits','','FarmRoster.setLimits 同种 同款 同类型 栏位 多农场'),
+    action('地图配置','farmMap','','新增农场 地标 名称 气候 火山 Editor Studio'),
+  ])
   for(const {x,text,allowed} of rules) {
     const group=bandOf(x)
     const care=x.getter==='animalCare'||x.getter==='cropCare'
@@ -59,8 +63,13 @@ export function directory(scope,rules) {
     if(x.id==='repairPrice')actions.push(action('同步到 Editor','sendFee','','修桥 修船 试算'))
     if(x.id==='wishLimits')actions.push(action('同步到 Editor','sendWish','','许愿试算'),route('补充库存','store','金库 许愿池 官方投放 入库 mintStock'))
     if(care && r) actions.push(action('生产','farmEdit',r.key,'生长 周期 基础产量 价格 成本 气候 地形 耗水 投喂 食材 数量 '+(group===2?'setBreedRule':'setCropRule')))
+    if(x.getter==='cropCare'&&r&&s.regrowth)actions.push(action('采收与再生','regrowth',r.key,'多次收获 上限 再生周期 FarmRoster.setRegrowth'))
     add(group,name,text,actions,r?assetWords(r):'')
   }
+  if(s.starterWeights)add(0,'Genesis 抽卡',s.batch?.open?'第 '+s.batch.id+' 批 · '+s.batch.price+' '+s.batch.currency+' / 抽':'付费抽卡未开放',[
+    action('发行管理','drawSettings','','首抽 权重 付费 SEED USDC 供应量 批次 许愿池 openBatch closeBatch PaidDraw.setWeights')])
+  if(s.renameFee!=null)add(0,'人物改名费用',s.renameFee?s.renameFee+' SEED':'已关闭付费改名',[
+    action(scope.live&&s.owners.Genesis!==s.account?'查看':'调整','renameFee','','公告牌 付费改名 姓名 Name Status PaidDraw.setRenameFee')])
   const price=Number(s.quotes?.USDC??0)/1e6
   add(0,'USDC 激活单价',price?price+' USDC':'已关闭',[
     action(scope.live&&s.owners.Genesis!==s.account?'只读':'调整','quote','USDC','Genesis.setPrice 激活费')])
@@ -100,7 +109,7 @@ export function searchable(scope,rows) {
   add('天赋','生效加成',[action('种族天赋','race',0,'editRaceChecked'),route('款式天赋','talents','editDesignChecked')])
   add('元数据','展示与导出',[route('系列目录','metadata','BaseURI 元数据 URI'),action('批量导出','batch','','JSON')])
   add('轮次与部署','系统',[route('轮次控制','policy','暂停 恢复 模块 setPaused'),route('初始配置','genesis','Genesis 部署 草稿 导入 导出 种族 气候'),route('机制预设','presets','建议')])
-  add('资金与记录','系统',[route('资金金库','treasury','转出 提款 提取 流水'),route('操作记录','history','变更 历史')])
+  add('资金与记录','系统',[route('资金金库','treasury','转出 提款 提取 流水 ERC721 ERC1155 SEED withdraw withdraw721 withdraw1155'),route('操作记录','history','变更 历史')])
   for(const npc of s.npcs||[]) add(npc.name,'NPC #'+npc.id,[action('编辑','npc',npc.id,'editNpc 任务 权限 服务')],npc.art)
   for(const r of s.rows) {
     const actions=[action('详情','linkedAsset',r.key,'属性 Studio'),action('定价','price',r.key,'setPriceChecked 售价 回购 日限量 预算'),
@@ -109,6 +118,7 @@ export function searchable(scope,rows) {
       action('单件图片','imageUri',r.key,'图片地址 Token ID setImageURI 元数据')]
     if(r.c===6&&r.g===1&&s.animalTerms)actions.push(action('活体收购','animalTerms',r.key,'动物收购 牧场 回购 健康 饥饿 停产 濒死 每日限量 日预算 setAnimalTerms'))
     if(r.c<4)actions.push(action('天赋','talent',r.key,'加成 editDesignChecked '+(scope.effects||[]).join(' ')))
+    if(r.c===2&&r.g>1&&s.farmLimits)actions.push(action('地图名称','nameFarm',r.key,'FarmRoster.nameFarm '+(r.mapName||'')))
     add(r.zh+' #'+r.id,r.collection+' · '+(r.g===1?'Genesis':'第 '+r.g+' 代'),actions,assetWords(r))
   }
   return items

@@ -1,5 +1,5 @@
 // ERC-721 token IDs may differ from the design ID. ERC-1155 uses the type ID.
-export const imageIds = row => [0,3].includes(row.c) ? (row.tokens || []).map(String) : [String(row.id)]
+export const imageIds = row => [0,1,2,3].includes(row.c) ? (row.tokens || []).map(String) : [String(row.id)]
 export function imageChange(row, token, prior, value) {
   if (!imageIds(row).includes(token)) throw Error('请选择当前款式下已铸造的 Token ID')
   const uri = value.trim()

@@ -61,7 +61,7 @@
     },
     {
       "trait_type": "Game speed",
-      "value": 10
+      "value": 1
     },
     {
       "trait_type": "Rain and thunderstorms",
@@ -142,6 +142,14 @@
     {
       "trait_type": "Dead crop yield (units)",
       "value": 0
+    },
+    {
+      "trait_type": "Harvest limit",
+      "value": 2
+    },
+    {
+      "trait_type": "Regrowth duration (bps)",
+      "value": 12500
     },
     {
       "trait_type": "Maximum Lifespan (ticks)",

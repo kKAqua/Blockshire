@@ -1,5 +1,5 @@
 // Current rules and practice state are shared by Dashboard, Editor and Collections.
-import {harvests,weights,ingredients,secondary,scoutPlan,draft,rulesFor,phaseText,maskText,cropName} from '../../toolbox/pet-rules.mjs?v=tv1'
+import {harvests,weights,ingredients,secondary,scoutPlan,draft,rulesFor,phaseText,maskText,cropName} from '../../toolbox/pet-rules.mjs?v=estate4'
 export {harvests,weights,ingredients,secondary}
 export const slots=3, growthLimit=7500
 const baseline=[10,50,200,500,2000], oldWeights=[60,25,10,4,1]

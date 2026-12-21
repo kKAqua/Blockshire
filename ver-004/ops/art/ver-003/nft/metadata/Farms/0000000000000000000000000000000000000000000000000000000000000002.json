@@ -25,23 +25,27 @@
     },
     {
       "trait_type": "Standard",
-      "value": "ERC-1155"
+      "value": "ERC-721"
     },
     {
       "trait_type": "Climate",
       "value": "Highlands"
     },
     {
+      "trait_type": "Supply cap",
+      "value": 13
+    },
+    {
       "trait_type": "Effect",
-      "value": "None"
+      "value": "Taming"
     },
     {
       "trait_type": "Bonus (bps)",
-      "value": 0
+      "value": 500
     },
     {
       "trait_type": "Condition",
-      "value": "No active bonus"
+      "value": "Relative increase to taming chance at feeding while equipped"
     }
   ]
 }

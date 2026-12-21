@@ -15,7 +15,7 @@ const positive=n=>count(n)&&n>0
 // the source for RC4 operating terms. Keep unrelated traits such as production cycles.
 export function displayTraits(rows,view){
   if(!view)return rows
-  return rows.filter(({trait_type:k})=>k!==lifetime&&
+  return rows.filter(({trait_type:k})=>!['Game speed','Harvest limit','Regrowth duration (bps)',lifetime].includes(k)&&
     (!view.voucher||(!oldCare.test(k)&&!oldVoucher.has(k))))
 }
 
@@ -29,8 +29,12 @@ export function operatingView(bs,asset){
   const warning={voucher,error:'无法读取本版本的运营参数，请前往 Dashboard 重新同步。'}
   if(data?.schema!==1||data.release!==release||!positive(data.lifespans?.[id]))return warning
   const source=saved?'Dashboard 同步':'默认参数'
-  const rows=[row('极限寿命',ticks(data.lifespans[id])),row('计时起点',voucher?'领养入栏':'播种')]
-  if(!voucher)return {voucher,source,rows}
+  const rows=[row('极限寿命',ticks(data.lifespans[id])),row('计时起点',voucher?'铸造动物 NFT':'播种')]
+  if(!voucher){
+    const [limit,bps]=data.regrowth?.[id-3000]||([6,12,13].includes(id-3000)?[2,12500]:[1,10000])
+    rows.push(row('单次播种最多收获',limit+' 次'),row('再生周期',limit===1?'不再生':'首茬周期的 '+bps/100+'%'))
+    return {voucher,source,rows}
+  }
 
   const care=data.animalCare?.[i],terms=data.animalTerms?.[i]
   const ranch=data.ranchPrices?.[i],store=data.voucherPrices?.[i]
@@ -40,7 +44,7 @@ export function operatingView(bs,asset){
 
   const stages=['健康','饥饿','停产','濒死']
   rows.push(row('牧场券价',price(ranch)),row('商店券标价',price(store)),
-    row('照料计时','领养或最近一餐'),
+    row('照料计时','领养或最近一餐'),row('出栏','持续计时，停止生产'),row('死亡','可免费出栏并保留或转让，主动清理时才销毁'),
     ...['饥饿','停产','濒死','饿死'].map((stage,j)=>row(stage,ticks(care[j]))),
     row('自动进食','生产及待收时按饥饿间隔，空闲时按濒死间隔'),
     row('每栏共用容量',care[4]+' 餐'),row('每栏解锁费',price(data.feederPrice)))

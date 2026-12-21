@@ -1,21 +1,28 @@
-// A small, disposable practice farm. No account, provider, signer or real inventory.
-import {createPractice,practiceTools,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat,listChicken,animalFee,chickenQuote,tradeChicken,animalBudget,animalQuote,sellChicken,watchPracticeRules} from './practice.mjs?v=edeef8d041cbb4a2'
-import {createPlaza,sharedProfile} from './plaza.mjs?v=edeef8d041cbb4a2'
-import {showDiscard} from './discard.mjs?v=edeef8d041cbb4a2'
-import {showWish,wishRewards} from './plaza-wish.mjs?v=edeef8d041cbb4a2'
-import {mountWorld} from './world/index.mjs?v=edeef8d041cbb4a2'
-import {renderJournal,activity} from './journal.mjs?v=edeef8d041cbb4a2'
-import {node,button,renderPanel,heading} from './panels.mjs?v=edeef8d041cbb4a2'
-import {renderToolRack} from './errands.mjs?v=edeef8d041cbb4a2'
-import {weatherIcon} from './forecast.mjs?v=edeef8d041cbb4a2'
+// Disposable practice farms. No account, provider, signer or real inventory.
+import {createPractice,claimGrant,careTime,wheatTicks,chickenTicks,troughMinimum,practiceTools,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat,listChicken,animalFee,chickenQuote,tradeChicken,animalBudget,animalQuote,sellChicken,watchPracticeRules} from './practice.mjs?v=ce0a279d2fd01442'
+import {allFields,talentNames,flatten,specialRow,petBase} from '../ops/talents.mjs?v=ce0a279d2fd01442'
+import {practiceRelease} from './practice-release.mjs?v=ce0a279d2fd01442'
+import {practiceFarms,propertyCaps} from './practice-farms.mjs?v=ce0a279d2fd01442'
+import {renderCharacterName} from './admission.mjs?v=ce0a279d2fd01442'
+import {renderFarmBag} from './atlas.mjs?v=ce0a279d2fd01442'
+import {previewRules as petPreview} from './pet-profile.mjs?v=ce0a279d2fd01442'
+import {createPlaza,sharedProfile} from './plaza.mjs?v=ce0a279d2fd01442'
+import {showDiscard} from './discard.mjs?v=ce0a279d2fd01442'
+import {showWish,wishRewards} from './plaza-wish.mjs?v=ce0a279d2fd01442'
+import {mountWorld} from './world/index.mjs?v=ce0a279d2fd01442'
+import {renderJournal,activity} from './journal.mjs?v=ce0a279d2fd01442'
+import {node,button,renderPanel,heading} from './panels.mjs?v=ce0a279d2fd01442'
+import {renderToolRack} from './errands.mjs?v=ce0a279d2fd01442'
+import {weatherIcon} from './forecast.mjs?v=ce0a279d2fd01442'
 
 const $=id=>document.getElementById(id)
 const time=ticks=>{
-  const seconds=Math.max(0,Math.ceil(ticks/5))
+  const seconds=Math.max(0,Math.ceil(ticks*2))
+  if(seconds>=86400)return Math.floor(seconds/86400)+'d '+Math.floor(seconds%86400/3600)+'h'
   if(seconds>=3600)return Math.floor(seconds/3600)+'h '+Math.floor(seconds%3600/60)+'m'
   return Math.floor(seconds/60)+'m '+String(seconds%60).padStart(2,'0')+'s'
 }
-const names={journal:'Farm journal',profile:'Practice farm',restock:'Shop restocking',feeder:'Automatic feeding',forecast:'Time & rain',tasks:'First harvest',market:'Player market',animalOrder:'List a chicken',animalReview:'Review animal trade',camp:'Camp'}
+const names={paidRename:'Rename character',confirmRename:'Confirm paid rename',confirmName:'Confirm character name',release:'Genesis draw',mailbox:'Mailbox',propertyReview:'Review property trade',releaseFarm:'Unequip farm',journal:'Farm journal',profile:'Practice farm',restock:'Shop restocking',feeder:'Automatic feeding',forecast:'Time & rain',tasks:'First harvest',market:'Player market',animalOrder:'List a chicken',animalReview:'Review animal trade',camp:'Camp'}
 const npc=['','The Blue Lantern','Workshop','Produce stall']
 const tools=['Watering can','Bucket','Hoe','Hammer','Sickle']
 const unit=10n**18n
@@ -30,13 +37,10 @@ export function practiceRack(s){
   return {active:true,tools:gear,gearRules:{can:{uses:rules.canSize},bucket:{uses:1}},
     rules:{wear:{7002:1n,7003:1n,7006:1n}},npcs:[{id:2n,enabled:true,categories:0xf800n,actions:1n}]}
 }
-import {practiceRoutes,mountPracticeGate,expedition} from './practice-trail.mjs?v=edeef8d041cbb4a2'
-import {realms,trailBadge} from './scout.mjs?v=edeef8d041cbb4a2'
+import {practiceRoutes,mountPracticeGate,expedition} from './practice-trail.mjs?v=ce0a279d2fd01442'
+import {realms,trailBadge} from './scout.mjs?v=ce0a279d2fd01442'
 
-export function startPractice({design,previewRules,startRegion,startPlaza=false,startWorkshop=false,plazaSpot,editorMode=false,editorVisible=true,sheet,close,toast,journalBadge,back,leave}){
-  const s=createPractice(true)
-  const startTick=new URLSearchParams(location.search).get('lightTick')
-  if(/^[0-8]?[0-9]{1,2}$/.test(startTick))advance(s,Number(startTick))
+export function startPractice({design,previewRules,plan,startRegion,startPlaza=false,startWorkshop=false,plazaSpot,editorMode=false,editorVisible=true,sheet,close,toast,journalBadge,back,leave}){
   let example=createShopExample(),lesson=createFeederExample()
   let site='',ended=false,world,hero=0,house=0,region=0,elapsed=0,last=performance.now()
   function selection(){
@@ -45,7 +49,6 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
     return design.selection.scene
   }
   const start=selection()
-  const trialPets=[]
   const panel=$('panel'),clock=$('clock'),dock=$('dock'),sync=$('sync')
   const done=new Set()
   const goals=[
@@ -56,30 +59,76 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
     ['unlockPlot','Expand the farm','Use your hoe and 550 SEED on plot 2.',7004,'farm'],
     ['unlockPen','Build a pen','Spend 350 SEED and one hammer at the ranch.',7005,'ranch'],
     ['feed','Feed a chicken','Use a chicken voucher at the ranch, fill the trough and feed one wheat.',5000,'ranch'],
-    ['collect','Collect an egg','Return after two game days.',6000,'ranch']
+    ['collect','Collect an egg','Return at the time shown in the pen.',6000,'ranch']
   ]
   const actionKey=key=>done.has(key)
   const timing=()=>s.tick%900
-  const snapshot=()=>({plots:s.plots,pens:s.pens,weather:s.rain?'rain':'fair',night:timing()>=450,dayBlock:timing(),lightStep:400,hasSickle:s.tools[4]>0})
+  const petRow=species=>design.rows.find(r=>r.collection==='Wildlife'&&Number(r.id)===species+1)
   const embedded=editorMode&&window.parent!==window
   let bridge,currentPanel
   if(embedded){
     try{if(window.parent.location.origin===location.origin)bridge=window.parent.BS}catch{}
   }
-  const routes=embedded?previewRules:practiceRoutes()
+  const query=new URLSearchParams(location.search)
+  const guest=query.get('character')==='none'
+  let starterGrant
+  try{starterGrant=bridge?.read?.('operating','ver-004-rc4')?.starterGrant}catch{}
+  const s=createPractice(true,{character:null,starterGrant})
+  const startTick=query.get('lightTick')
+  if(/^[0-8]?[0-9]{1,2}$/.test(startTick))advance(s,Number(startTick))
+  function defaults(collection,id){
+    const category=['GenesisCharacters','Houses','Farms','Wildlife'].indexOf(collection)
+    if(!plan||category<0||category===2&&id>2)return []
+    const core=category===3?petBase(plan,id):[plan.characters,plan.houses,plan.farms][category]?.[id]
+    const extra=plan.special?.[specialRow(category,id)]
+    const values={...core,...(extra?flatten(extra):{})}
+    return allFields.flatMap((k,i)=>values[k]?[{name:talentNames[i],bps:values[k]}]:[])
+  }
+  const cap=()=>editorMode?petPreview()[15]:7500
+  const farms=practiceFarms(s,{region,house,hero:guest?null:hero,rows:design.rows,bridge,query,defaults,cap})
+  const releases=practiceRelease(s,farms,{bridge,query})
+  region=farms.region
+  house=farms.house
+  // Only the first Genesis property of each region shares its repair state
+  // with the existing scene designer. Sibling NFTs have independent bridges.
+  const source=embedded?previewRules:practiceRoutes()
+  let scoutUntil=0
+  const routes={...source,paid:()=>source.paid(farms.active)||0,
+    eligible:r=>s.tick>=scoutUntil?source.eligible(r):{eligible:0,blocked:'Scout again in '+time(scoutUntil-s.tick)+'.'},
+    record:(_,cost)=>source.record(farms.active,cost)}
+  let pendingPool=false
+  const trialPets=[0,6,8,4,13]
+  const petLimit=()=>routes.equipLimit?.()??3
+  let followLimit=editorMode?petPreview()[16]:1
+  const snapshot=()=>({
+    plots:s.plots,pens:s.pens,weather:s.rain?'rain':'fair',night:timing()>=450,
+    dayBlock:timing(),lightStep:2000,mail:releases.unread(),hasSickle:s.tools[4]>0,
+    followers:farms.pets().slice(0,followLimit).map(species=>({species,image:petRow(species)?.image}))
+  })
+  function syncParty(){
+    followLimit=editorMode?petPreview()[16]:1
+    for(const id of trialPets.filter(id=>farms.assigned(id)!=null).slice(petLimit()))farms.assign(id,null)
+  }
   const {paid,eligible}=routes
   let visiting=false
   let badge,gate
-  let assessed=0
+  const assessed=new Map()
   function updateBalance(){
-    const n=paid(region)
-    if(assessed!==n){
-      assessed=syncPracticeRepair(s,n,assessed)
+    if(farms.active==null)return
+    if(!assessed.has(farms.active))assessed.set(farms.active,{paid:0,charge:0})
+    for(const [id,prior] of assessed){
+      const n=source.paid(id)||0
+      s.lands.get(id).repaired=!!n
+      if(n===prior.paid)continue
+      // A previously saved Editor crossing can cost more than the remaining
+      // practice grant. Never let a reset refund more than this lesson paid.
+      const charge=syncPracticeRepair(s,Math.min(n,s.seed+prior.charge),prior.charge)
+      assessed.set(id,{paid:n,charge})
     }
   }
   updateBalance()
   function showTrial(){
-    if(ended||!editorVisible||site!=='farm')return badge?.set('')
+    if(ended||!farms.playable||!editorVisible||site!=='farm')return badge?.set('')
     const ready=eligible(region).eligible>0
     if(!badge){
       badge=trailBadge($('game'),()=>{if(!panel.open)gate.walk()})
@@ -89,21 +138,23 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
   }
   gate=mountPracticeGate({routes,
     doc:document,frame:()=>$('world').querySelector('iframe'),region:()=>region,
-    active:()=>!visiting&&!ended&&editorVisible&&!panel.open&&site==='farm',
+    active:()=>farms.playable&&!visiting&&!ended&&editorVisible&&!panel.open&&site==='farm',
     notice:toast,balance:()=>s.seed,debit:()=>{updateBalance();drawHud()},
-    changed:()=>{updateBalance();drawHud();showTrial()},
+    changed:()=>{updateBalance();syncParty();repaint();showTrial()},
     async go(){
+      scoutUntil=s.tick+(source.cooldown?.()||300)
+      showTrial()
       if(embedded)return parent.postMessage({type:'blockshire:encounter:open',region,hero,house,scouted:true},location.origin)
       visiting=true
       try{await expedition({region,hero,house,notice:toast})}
       finally{visiting=false;pin();world?.focus()}
     }
   })
-  const equipment=()=>({hero,house,region,cast:design.cast,project:design.project,art:design.art})
+  const equipment=()=>({hero,house:house??0,region,cast:design.cast,project:design.project,art:design.art})
   const guide=node($('game'),'button',null,'practice-tip')
   guide.type='button'
   guide.style.maxWidth='46vw'
-  guide.onclick=()=>open('tasks')
+  guide.onclick=()=>open(farms.playable?'tasks':farms.character==null?'profile':'bag')
   const tasks=dock.querySelector('[data-open="tasks"]')
   const oldSync=sync.textContent
   const drawHud=()=>{
@@ -117,32 +168,82 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
     node(line,'span',timing()+' / 900 ticks','day-ticks')
     node(line,'span',s.rain?'Rain':'Clear','base-height')
     $('money').textContent=s.seed.toLocaleString('en-US')+' SEED'
+    $('user').textContent=farms.characterName(farms.character)||'Practice'
     const next=goals.find(([key])=>!actionKey(key))
-    guide.textContent=next?next[1]+'  ›':'First harvest complete  ✓'
+    guide.textContent=farms.character==null?'Equip a character  ›':!farms.playable?'Equip farm & house  ›':next?next[1]+'  ›':'First harvest complete  ✓'
     journalBadge(activity(s.plots,s.pens))
   }
   const repaint=()=>{drawHud();world?.update(snapshot())}
   const pin=()=>{last=performance.now()}
   const loop=()=>{
     const now=performance.now()
-    if(!visiting&&editorVisible&&!document.hidden&&!panel.open&&site&&!ended){
+    if(!visiting&&editorVisible&&!document.hidden&&!panel.open&&(site||!farms.playable)&&!ended){
       elapsed+=Math.min(2000,now-last)
-      const ticks=Math.floor(elapsed/200)
-      if(ticks){elapsed-=ticks*200;advance(s,ticks);repaint()}
+      const ticks=Math.floor(elapsed/2000)
+      if(ticks){elapsed-=ticks*2000;advance(s,ticks);repaint();if(s.tick-ticks<scoutUntil&&s.tick>=scoutUntil)showTrial()}
     }
     last=now
   }
   const travel=(where,gate)=>{
+    if(!farms.playable)return open('bag')
     if(!world.travel(where,gate))return toast('This path is closed.')
     site=''
     close()
+  }
+  function applyFarm(){
+    const moving=region!==farms.region||(house??0)!==(farms.house??0)
+    region=farms.region
+    house=farms.house
+    if(moving)site=''
+    $('world').inert=!farms.playable
+    $('world').style.visibility=farms.playable?'':'hidden'
+    updateBalance()
+    drawHud()
+    world.update({...equipment(),...snapshot()})
+    if(!moving&&site==='farm')gate.sync()
+    showTrial()
+    return moving
+  }
+  const renameCharacter=(id,name)=>open('confirmName',{id,name})
+  function farmControls(host){
+    function edit(action){
+      if(!host.isConnected||ended)return
+      try{
+        action()
+        applyFarm()
+        open('bag')
+      }catch(error){open('bag',{},error.message)}
+    }
+    return {
+      allowLastRemoval:true,renameCharacter,
+      removeFarm:key=>open('releaseFarm',{key}),
+      equipFarm:(id,home)=>edit(()=>farms.equip(id,home)),
+      replaceFarm:(id,home,key=farms.active)=>open('releaseFarm',{key,id,home}),
+      houseFarm:(key,home)=>edit(()=>farms.bind(key,home)),
+      detachHouse:key=>edit(()=>farms.detach(key)),
+      visitFarm(key,where){
+        if(!host.isConnected||ended||!['farm','ranch'].includes(where))return
+        try{
+          farms.select(key)
+          // Updating the region mounts its farm. For another copy of the
+          // same type or a ranch, explicitly mount the requested scene.
+          if(applyFarm()&&where==='farm')close()
+          else travel(where)
+        }catch(error){toast(error.message)}
+      }
+    }
   }
   let previewMap=editorMode&&startPlaza&&new URLSearchParams(location.search).get('map')==='1'
   const handle=(action,d)=>{
     if(action==='scene'){
       site=d.kind
+      if(site==='farm')gate.sync()
       showTrial()
       $('world').setAttribute('aria-label',d.name)
+      if(pendingPool){
+        pendingPool=false
+        if(site==='market'&&!panel.open)openPool()
+      }
       if(previewMap){
         previewMap=false
         if(!panel.open)open('map')
@@ -153,10 +254,13 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
   function stop(){
     ended=true
     stopPreview()
+    stopFarms?.()
     clearInterval(timer)
     document.removeEventListener('visibilitychange',pin)
     gate.destroy()
     world.destroy()
+    $('world').inert=false
+    $('world').style.visibility=''
     guide.remove()
     badge?.remove()
     $('game').hidden=true
@@ -166,8 +270,21 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
     $('toast').hidden=true
     leave()
   }
+  function openPool(){
+    if(ended||(farms.playable&&site!=='market'))return
+    back(farms.playable?null:()=>open('profile'))
+    const host=sheet('Wishing Pool','wish')
+    currentPanel={section:'wish',host}
+    showWish({host,practice:s,design,editorMode,repaint,toast,close,
+      openRelease:()=>{if(host.isConnected)open('release')}})
+  }
   function open(section,detail={},notice=''){
     if(ended)return
+    if(section==='wish')return openPool()
+    if(!farms.playable&&!['confirmName','release','bag','releaseFarm','profile','album','forecast','market','propertyReview','animalReview','animalOrder'].includes(section))
+      return open('bag',{},'Equip a character, a farm and a house to resume.')
+    if(section==='release'&&farms.playable&&site!=='market')return
+    if(['paidRename','confirmRename'].includes(section)&&site!=='market')return
     if(['plot','well'].includes(section)&&site!=='farm'||section==='pen'&&site!=='ranch')return open('journal')
     if(section==='npc'&&site!==[null,'tavern','market','market'][detail.npcId])return open('map')
     const title=section==='npc'?npc[detail.npcId]:names[section]||heading(section,detail)
@@ -214,7 +331,7 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
           return open(section,detail,act(lesson,action,i,j))
         }
         let result
-        if(action==='skip'){advance(s,i);result='Advanced '+i+' ticks.'}
+        if(action==='skip'){advance(s,i);showTrial();result='Advanced '+i+' ticks.'}
         else {result=act(s,action,i,j);if(action!=='harvest'||result.startsWith('Harvested'))done.add(action)}
         repaint()
         open(section,detail,result)
@@ -231,16 +348,104 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
       button(box,'Find workshop counter',()=>travel('market','counter'),'secondary')
     }
     const timeButtons=()=>{
-      if(section!=='forecast')node(host,'small','Practice paused · Skip time below or close to resume. A day takes 3 minutes.','study-info')
+      if(section!=='forecast')node(host,'small','Practice paused · Skip time below or close to resume. A day takes 30 minutes.','study-info')
       const row=nav()
       doIt(row,'+ ¼ day','skip',225)
       doIt(row,'+ 1 day','skip',900)
-      doIt(row,s.rain?'Stop rain':'Start rain','rain')
+      if(s.canPlay)doIt(row,s.rain?'Stop rain':'Start rain','rain')
     }
     if(notice)node(host,'div',notice,'study-result').setAttribute('role','status')
+    if(section==='confirmName'){
+      const {id,name}=detail
+      back(()=>open('profile'))
+      line('Character #'+id+' · '+name,'study-note')
+      line('This uses the free name and sets Name Status to Named and Renamed to Yes, even for the original name. Later changes cost SEED at the plaza noticeboard. Practice resets when you leave.')
+      button(nav(),'Confirm name',()=>{
+        if(ended||!host.isConnected)return
+        try{
+          farms.renameCharacter(id,name)
+          repaint()
+          open('profile',{},'Character #'+id+' named '+name+'.')
+        }catch(error){open('profile',{},error.message)}
+      })
+      see(nav(),'Cancel','profile')
+      return
+    }
+    if(section==='paidRename'){
+      const valid=()=>host.isConnected&&!ended&&site==='market'&&farms.playable
+      return import('./release.mjs?v=ce0a279d2fd01442').then(({renderPaidRename})=>{
+        if(!valid())return
+        return renderPaidRename(host,{practice:true,rows:design.rows,open,previewRename:farms.previewRename,
+          buyRename:async(quote,name)=>{
+            if(valid())open('confirmRename',{quote,name})
+            return false
+          }})
+      }).catch(()=>{if(valid())line('Unable to load the name service. Close it and try again.')})
+    }
+    if(section==='confirmRename'){
+      const {quote,name}=detail
+      if(!quote)return open('paidRename')
+      back(()=>open('paidRename'))
+      line('Character #'+quote.id+' · '+quote.name+' → '+name,'study-note')
+      line('Pay '+(quote.fee/unit).toLocaleString('en-US')+' SEED to the treasury. The new name stays with the NFT. Future changes still cost SEED. Practice resets when you leave.')
+      button(nav(),'Pay and rename',()=>{
+        if(ended||!host.isConnected||site!=='market'||!farms.playable)return
+        try{
+          farms.buyRename(quote,name)
+          repaint()
+          open('profile',{},'Character #'+quote.id+' renamed to '+name+'.')
+        }catch(error){open('paidRename',{},error.message)}
+      })
+      see(nav(),'Cancel','paidRename')
+      return
+    }
+    if(section==='release'||section==='mailbox'){
+      const mailbox=section==='mailbox'
+      back(mailbox?null:openPool)
+      const valid=()=>host.isConnected&&!ended&&(mailbox?farms.playable:!farms.playable||site==='market')
+      return import('./release.mjs?v=ce0a279d2fd01442').then(async({renderRelease,renderMail})=>{
+        if(!valid())return
+        const ctx={
+          rows:design.rows,practice:true,open,previewRelease:releases.previewRelease,
+          previewMail:()=>{const list=releases.previewMail();repaint();return list},
+          goToPool:()=>{
+            if(!valid())return
+            if(site==='market')return openPool()
+            pendingPool=true
+            travel('market')
+          },
+          buyPreview:async quote=>{
+            if(!valid())return
+            try{releases.buyPreview(quote);repaint();return open('release')}
+            catch(error){open('release',{},error.message)}
+          },
+          refresh:()=>{if(valid())open(section)}
+        }
+        return mailbox?renderMail(host,ctx):renderRelease(host,ctx)
+      }).catch(()=>{if(host.isConnected)line('Unable to load this page. Close it and try again.')})
+    }
+    if(section==='releaseFarm'){
+      const {key,id,home}=detail
+      back(()=>open('bag'))
+      line(farms.label(key),'study-note')
+      line('The house and pets return to your bag. Crops keep growing at their base rate and still need water.')
+      line('All animals move to your bag. Finished eggs and unused feed are returned. Unfinished production ends.','warn')
+      button(nav(),id==null?'Unequip farm':'Replace farm',()=>{
+        if(!host.isConnected||ended)return
+        try{
+          if(id==null)farms.remove(key)
+          else farms.equip(id,home,key)
+          applyFarm()
+          open('bag')
+        }catch(error){open('bag',{},error.message)}
+      })
+      return
+    }
+    if(['plot','pen','journal','forecast','well'].includes(section)&&s.estates.size>1)
+      line(farms.label(),'study-note')
     if(['help','album','map'].includes(section)){
-      const state=section==='album'?undefined:{playing:true,journey:{garden:{plots:s.plots},draws:[{equipped:hero},{equipped:house},{equipped:region}]}}
-      return renderPanel(host,{section,open,state,detail,travel,sceneKind:site,rows:design.rows,art:design.art,onBack:back,practice:true,editorMode})
+      const state=section==='album'?undefined:{playing:true,farmRoster:farms.roster(),journey:{characterNames:s.characterNames,usedCharacters:[...s.usedCharacters].map(BigInt),grant:BigInt(s.starterGrant)*unit,garden:{plots:s.plots},draws:[{equipped:hero},{equipped:house},{equipped:region}]}}
+      return renderPanel(host,{section,open,state,detail,travel,...farmControls(host),sceneKind:site,rows:design.rows,art:design.art,onBack:back,practice:true,editorMode})
         .catch(()=>{if(host.isConnected)line('Unable to load this page. Close it and try again.')})
     }
     if(section==='journal'){
@@ -299,47 +504,94 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
         'Production stops in '+until(a.care.stop),'Critical in '+until(a.care.critical),'Feed now to prevent starvation'][a.stage]
       const schedule='Next meal in '+time(plan.next[j]-farm.tick)
       const warning=plan.next[j]?schedule:next
-      const info=a.dead?'No further care. Clear the spot or sell for disposal.':warning+' · Starvation in '+time(plan.lastFed[j]+a.care.death-farm.tick)+' · Lifetime left '+time(a.expiresAt-farm.tick)
+      const info=a.dead?'Deceased. Keep, sell or pay to clear this animal.':warning+' · Starvation in '+time(plan.lastFed[j]+a.care.death-farm.tick)+' · Lifetime left '+time(a.expiresAt-farm.tick)
       const box=entry(a.units?6000:5000,'Spot '+(j+1)+' · Chicken #'+a.serial+' · '+stage+production,info)
       const actions=nav()
       if(section!=='feeder'){
         if(a.sale)see(actions,'Listed · '+a.sale.price+' SEED','market')
         else see(actions,'List for sale','animalOrder',{serial:a.serial})
       }
+      if(section!=='feeder'&&!a.sale)doIt(actions,a.resolved&&a.units?'Collect & move out':a.ready&&!a.dead?'End cycle & move out':'Move out','remove',i,j)
       if(a.dead){if(!a.sale)doIt(actions,'Clear · '+farm.clearFee+' SEED','clear',i,j,farm.seed<farm.clearFee);return}
       if(a.resolved)doIt(actions,a.units?'Collect egg':'Clear cycle','collect',i,j)
       else if(!a.ready){
-        const blocked=pen.level<rules.minimum?'Fill trough first':!farm.wheat?'Need wheat':''
+        const blocked=pen.level<troughMinimum(farm)?'Fill trough first':!farm.wheat?'Need wheat':''
         doIt(actions,blocked||'Feed','feed',i,j,!!blocked)
-        if(section!=='feeder'&&!a.sale)doIt(actions,'Move out','remove',i,j)
       }
       if(pen.feeder&&!canEat(a))node(box,'small',a.ready?'Clear this cycle to resume automatic feeding.':'Feed by hand to resume automatic feeding.')
     }
     function chickenCard(a,where){
       const status=['Healthy','Hungry','Production paused','Critical','Deceased'][a.stage]
-      const deadline=a.dead?'Requires immediate disposal on purchase':
+      const deadline=a.dead?'Transfers as a deceased animal':
         'Lifetime left '+time(a.expiresAt-s.tick)+' · Starvation in '+time(a.lastFed+a.care.death-s.tick)
       const offer=a.sale?' · '+a.sale.price+' SEED · Expires in '+time(a.sale.expiry*rules.ticksPerBlock-s.tick):''
       entry(5000,'Chicken #'+a.serial+' · '+status,where+offer+' · '+deadline)
     }
     function ownedAnimals(){
       const own=s.loose.map(a=>({a,where:'In bag'}))
-      for(const [i,p] of s.pens.entries())for(const a of p.animals)
-        if(a.occupied)own.push({a,where:'In pen '+(i+1),inside:true})
+      for(const [key,land] of s.estates)for(const [i,p] of land.pens.entries())for(const a of p.animals)
+        if(a.occupied)own.push({a,where:(s.estates.size>1?farms.label(key)+' · ':'')+'In pen '+(i+1),inside:true})
       return own
+    }
+    function propertyName(category,token){
+      return (category===2?farms.label(token):farms.houseName(token))+' · Token '+token
+    }
+    if(section==='propertyReview'){
+      const {category,token,other}=detail
+      back(()=>open('market'))
+      const name=propertyName(category,token)
+      line((other?'Buy back ':'Sell ')+name,'study-note')
+      if(category===2){
+        const land=s.lands.get(token)
+        line((land?.plots.filter(p=>!p.locked).length??1)+' plots · '+(land?.plots.filter(p=>p.used).length??0)+' planted · '+
+          (land?.pens.filter(p=>!p.locked).length??0)+' pens · '+(land?.pens.filter(p=>p.feeder).length??0)+' feeders · '+
+          (land?.repaired?'Crossing repaired':'Unrepaired crossing'))
+        line('Crops, cleared plots, pens, feeder unlocks and repairs follow this farm. The house, animals, pets and unused food stay with their owner. Unfinished production ends.','warn')
+      }else line('Only this house moves. The farm and its crops stay with the seller.')
+      const actions=nav()
+      const label=node(actions,'label','Practice price · SEED ')
+      const price=node(label,'input')
+      price.type='number'
+      price.min='2'
+      price.max='160000'
+      price.step='1'
+      price.value='100'
+      const summary=node(host,'small',null,'study-info')
+      let quote
+      const confirm=button(nav(),other?'Buy from neighbor':'Confirm practice sale',()=>{
+        if(!host.isConnected||ended||!quote)return
+        order(()=>{
+          const result=farms.trade(quote)
+          applyFarm()
+          return result
+        })
+      })
+      price.oninput=()=>{
+        quote=null
+        try{
+          const n=/^[1-9][0-9]*$/.test(price.value)?Number(price.value):NaN
+          const q=farms.quote(category,token,n,other)
+          if((other?s:s.neighbor).seed<q.price)throw Error('The buyer has insufficient SEED.')
+          summary.textContent='Buyer pays '+q.price+' · Seller receives '+(q.price-q.fee)+' · Treasury fee '+q.fee+' SEED'
+          quote=q
+        }catch(error){summary.textContent=error.message}
+        confirm.disabled=!quote
+      }
+      price.oninput()
+      return
     }
     if(['market','animalOrder','animalReview'].includes(section)){
       const own=ownedAnimals()
       const neighbor=s.neighbor?.loose.filter(a=>a.sale).map(a=>({a,where:'Neighbor’s bag',neighbor:true}))||[]
-      line('Local animal market · '+s.seed+' SEED · No wallet or online trades.','study-note')
+      line('Practice market · '+s.seed+' SEED · No wallet or online trades.','study-note')
       if(section==='animalOrder'){
         back(()=>open('market'))
         const item=own.find(x=>x.a.serial===detail.serial)
         if(!item||item.a.sale)return open('market')
         const {a,inside,where}=item
         chickenCard(a,where)
-        line(a.dead?'The buyer pays '+s.clearFee+' extra SEED for immediate disposal.':
-          inside?'Keep caring for a listed chicken in its pen. Collect any egg before a sale.':'No feeding or water in your bag. Age and hunger keep advancing.')
+        line(a.dead?'The buyer receives the deceased animal. Disposal remains optional.':
+          inside?'A sale collects any finished egg for you and ends the current cycle.':'No feeding or water in your bag. Age and hunger keep advancing.')
         const inputs=nav()
         const priceLabel=node(inputs,'label','Asking price · SEED ')
         const price=node(priceLabel,'input')
@@ -358,9 +610,9 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
         const submit=outside=>order(()=>listChicken(s,a.serial,amount(),Number(until.value),outside))
         const actions=nav()
         const keep=button(actions,inside?'List in pen':'List from bag',()=>submit(false))
-        const exit=inside&&!a.dead&&!a.ready?button(actions,'Move out & list',()=>submit(true),'secondary'):null
-        if(exit)line('Moving out frees the spot now. The chicken cannot eat or drink until you cancel or the listing ends and it returns to a pen.')
-        if(inside&&!a.dead&&a.ready)line('Collect the current cycle before moving out.')
+        const exit=inside?button(actions,'Move out & list',()=>submit(true),'secondary'):null
+        if(exit&&!a.dead)line('Moving out frees the spot. Age and hunger keep advancing in the bag.')
+        if(inside&&!a.dead&&a.ready)line('Moving out ends production. Only finished eggs are collected.')
         price.oninput=()=>{
           let valid=false
           try{
@@ -382,58 +634,67 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
         catch(e){return open('market',{},e.message)}
         const item=(q.neighbor?neighbor:own).find(x=>x.a.serial===serial)
         chickenCard(item.a,item.where)
-        line('Buyer pays '+q.total+' SEED · Seller receives '+(q.price-q.fee)+' · Market fee '+q.fee+
-          (q.cleanup?' · Disposal fee '+q.cleanup:''),'study-note')
-        if(q.cleanup)line('This chicken is dead. Purchase destroys it immediately. No animal or voucher will be delivered.','warn')
+        line('Buyer pays '+q.total+' SEED · Seller receives '+(q.price-q.fee)+' · Market fee '+q.fee,'study-note')
+        if(q.stage===4)line('The buyer receives this deceased chicken. Paid disposal is optional.','warn')
         else line('The chicken moves to the buyer’s bag with its age and hunger unchanged.')
         if(!q.neighbor)line('Your practice neighbor is the buyer. This removes the chicken from your farm.')
-        const label=q.neighbor?(q.cleanup?'Buy & dispose':'Buy chicken'):(q.cleanup?'Confirm sale & disposal':'Confirm practice sale')
-        const confirm=button(nav(),label+' · '+q.total+' SEED',()=>order(()=>tradeChicken(s,q,!!q.cleanup)))
+        const label=q.neighbor?(q.stage===4?'Buy deceased chicken':'Buy chicken'):'Confirm practice sale'
+        const confirm=button(nav(),label+' · '+q.total+' SEED',()=>order(()=>tradeChicken(s,q,q.stage===4)))
         confirm.disabled=(q.neighbor?s:s.neighbor).seed<q.total
         if(confirm.disabled)line('The buyer has insufficient SEED.')
         see(nav(),'Back to listings','market')
         return
       }
       if(!s.neighbor){
-        line('Invite a practice neighbor to buy or sell. They receive one 1,000 SEED grant from the same reserve and adopt one chicken for '+s.chickenCost+' SEED.')
+        line('Invite a practice neighbor to buy or sell. They equip a character, receive 1,000 SEED from the same reserve and adopt one chicken for '+s.chickenCost+' SEED.')
         doIt(nav(),'Invite practice neighbor','invite')
       }else line('Practice neighbor · '+s.neighbor.seed+' SEED · Their first listing starts outside a pen.')
-      if(!neighbor.length&&s.neighbor)line('No other listings right now.')
+      if(s.neighbor){
+        const panel=node(host,'details')
+        node(panel,'summary','Trade farms & houses')
+        for(const other of [false,true])for(const category of [2,1])for(const token of farms.inventory(category,other)){
+          const row=node(panel,'div',null,'study-controls')
+          node(row,'span',propertyName(category,token))
+          see(row,other?'Buy back':'Sell','propertyReview',{category,token,other})
+        }
+        if(!farms.playable)see(nav(),'Farm equipment','bag')
+      }
+      if(!neighbor.length&&s.neighbor)line('No chicken offers from your neighbor.')
       for(const item of [...neighbor,...own]){
         const {a,where}=item
         chickenCard(a,where)
         const actions=nav()
         if(a.sale){
           if(!item.neighbor)doIt(actions,'Cancel listing','cancelAnimal',a.serial)
-          if(!a.dead&&a.ready)line('Collect the egg or clear the cycle before the buyer can take this chicken.')
-          else if(s.neighbor)see(actions,item.neighbor?'Review purchase':'Review practice sale','animalReview',{serial:a.serial,neighbor:!!item.neighbor})
+          if(!a.dead&&a.ready)line('Completed eggs go to the seller. Unfinished production ends at sale.')
+          if(s.neighbor)see(actions,item.neighbor?'Review purchase':'Review practice sale','animalReview',{serial:a.serial,neighbor:!!item.neighbor})
         }else see(actions,'List for sale','animalOrder',{serial:a.serial})
       }
       if(!own.length)line('Use an adoption voucher in a ranch pen to start your first listing.')
       if(site==='ranch')see(nav(),'Back to pens','journal')
       else go(nav(),'Go to ranch','ranch')
-      line('Outside a pen, age and hunger continue without food or water. A dead chicken may still be sold for immediate disposal.')
+      line('Outside a pen, age and hunger continue without food or water. A deceased chicken remains yours until sold or disposed of.')
       timeButtons()
       const skip=nav()
-      for(const [name,n] of [['30m',rules.hunger],['72h',rules.death]])doIt(skip,'+ '+name,'skip',n)
+      for(const [name,n] of [[time(rules.hunger),rules.hunger],[time(rules.death),rules.death]])doIt(skip,'+ '+name,'skip',n)
       return
     }
     if(section==='feeder'){
       back(()=>open('profile'))
       const pen=lesson.pens[0]
       line('Separate example · Default rules · '+lesson.seed+' SEED · '+lesson.wheat+' wheat · '+lesson.eggs+' egg'+(lesson.eggs===1?'':'s')+' in bag · '+time(lesson.tick)+' elapsed','study-note')
-      if(!lesson.tick&&!pen.feeder)line('All 3 chickens just ate. Unlock the shared feeder, store 6 wheat and skip 1 hour. Your practice farm stays unchanged.')
-      else if(!lesson.tick)line(pen.meals>=6?'Skip 1 hour. Each of the three chickens will eat twice.':'Store 6 wheat together, then skip 1 hour.')
-      else if(pen.animals.some(a=>a.units))line('Collect each egg. Idle chickens wait 30 hours from their last meal.')
-      else if(lesson.eggs===3&&lesson.tick>=rules.stop+rules.critical)line('Idle chickens eat every 30 hours. Withdraw any unused wheat or feed by hand with water to start another egg.')
+      if(!lesson.tick&&!pen.feeder)line('All 3 chickens just ate. Unlock the shared feeder, store 6 wheat and skip 10 hours. Your practice farm stays unchanged.')
+      else if(!lesson.tick)line(pen.meals>=6?'Skip 10 hours. Each of the three chickens will eat twice.':'Store 6 wheat together, then skip 10 hours.')
+      else if(pen.animals.some(a=>a.units))line('Collect each egg. Idle chickens wait 12 days and 12 hours from their last meal.')
+      else if(lesson.eggs===3&&lesson.tick>=rules.stop+rules.critical)line('Idle chickens eat every 12 days and 12 hours. Withdraw any unused wheat or feed by hand with water to start another egg.')
       else if(lesson.eggs===3&&pen.meals>=3){
         const next=Math.min(...feedSchedule(pen,lesson.tick).next.filter(Boolean))-lesson.tick
-        if(next===6*rules.stop)line('No wheat spent after 24 hours. Skip another 6 hours for the next meal.')
-        else if(next===rules.critical)line('Skip 24 hours to check the balance, then another 6 hours for the next meal.')
-        else line('Idle chickens eat every 30 hours from their last meal.')
-      }else if(lesson.eggs===3)line('Store 6 wheat again and skip 30 hours. The three idle chickens will eat just 3 wheat in total.')
+        if(next===6*rules.stop)line('No wheat spent after 10 days. Skip another 2 days and 12 hours for the next meal.')
+        else if(next===rules.critical)line('Skip 10 days to check the balance, then another 2 days and 12 hours for the next meal.')
+        else line('Idle chickens eat every 12 days and 12 hours from their last meal.')
+      }else if(lesson.eggs===3)line('Store 6 wheat again and skip 12 days and 12 hours. The three idle chickens will eat just 3 wheat in total.')
       const skip=nav()
-      for(const [label,ticks] of [['30m',rules.hunger],['1h',rules.stop],['6h',6*rules.stop],['24h',24*rules.stop],['30h',rules.critical],['72h',rules.death]])doIt(skip,'+ '+label,'skip',ticks)
+      for(const ticks of [rules.hunger,rules.stop,6*rules.stop,24*rules.stop,rules.critical,rules.death])doIt(skip,'+ '+time(ticks),'skip',ticks)
       feeder(lesson,pen,0)
       const controls=nav()
       if(pen.level<rules.minimum)doIt(controls,lesson.rain?'Stop rain':'Refill with rain','rain')
@@ -441,18 +702,42 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
       return
     }
     if(section==='profile'){
-      if(editorMode){
+      if(editorMode&&farms.playable){
         const group=nav()
         button(group,'Plaza',()=>travel('market'))
         button(group,'Sculptures',()=>plaza.statues())
-        button(group,trialPets.length?'Remove preview pets':'Equip preview pets',()=>{
-          if(trialPets.length)trialPets.length=0
-          else trialPets.push(0,6)
+        const assigned=farms.pets()
+        button(group,assigned.length?'Remove preview pets':'Equip preview pets',()=>{
+          if(assigned.length)for(const id of assigned)farms.assign(id,null)
+          else{
+            const free=trialPets.filter(id=>farms.assigned(id)==null)
+            const slots=petLimit()-(trialPets.length-free.length)
+            if(slots<=0)return open('camp')
+            for(const id of free.slice(0,Math.min(2,slots)))farms.assign(id,farms.active,petLimit())
+          }
+          repaint()
           open('profile')
         },'secondary')
+        see(group,'Assign pets','camp')
       }
-      line(editorMode?'Editor · Local practice with saved artwork. Use Scene Design to change the starting scene.':'Local practice · '+['Emerald Plains','Sunshore','Snow Highlands'][region]+'. Progress resets when you leave or reload. Nothing is saved to a wallet.','study-note')
-      line('Try wheat and chickens. This lesson uses fixed example yields and leaves out special abilities, produce limits and random events.')
+      line((editorMode?'Editor':'Local practice')+' · '+farms.label()+' · Progress resets when you leave or reload.','study-note')
+      if(!farms.playable){
+        button(nav(),'Wishing Pool',openPool)
+        line('Genesis draws only require an active wallet. Use the Wishing Pool to review available releases.')
+      }
+      const amount=s.starterGrant.toLocaleString('en-US')+' SEED'
+      if(farms.character!=null)renderCharacterName(host,farms.character,farms.characterName(farms.character),renameCharacter)
+      line('First equip · '+amount+' once per character NFT, including later generations. Transfers keep the original record.')
+      if(s.grantCount)line('Earned from '+s.grantCount+' character'+(s.grantCount===1?'':'s')+' · '+(s.grantCount*s.starterGrant-s.grantOwed).toLocaleString('en-US')+' SEED received.')
+      if(s.grantOwed){
+        line('Pending · '+s.grantOwed.toLocaleString('en-US')+' SEED. Collect one grant at a time.')
+        button(nav(),'Claim '+amount,()=>{
+          try{claimGrant(s);repaint();open('profile')}
+          catch(error){open('profile',{},error.message)}
+        })
+      }
+      see(nav(),'Farm equipment','bag')
+      line('Try wheat and chickens. This lesson uses fixed example yields. The Editor applies Dashboard growth and watering effects per farm.')
       if(editorMode){
         line(s.operatingAt?'Dashboard preview · Published '+new Date(s.operatingAt).toLocaleString():'Using the default practice rules.','study-note')
         line('Wheat lifespan '+time(s.lifespans[3000])+' · Chicken lifespan '+time(s.lifespans[5000])+
@@ -462,20 +747,28 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
       const examples=nav()
       see(examples,'Try automatic feeding','feeder')
       see(examples,'Try shop restocking','restock')
-      see(examples,'Animal market','market')
+      see(examples,'Practice market','market')
       const avatars=node(host,'div',null,'seed-tray')
       for(const r of design.rows.filter(r=>r.collection==='GenesisCharacters')){
-        const b=button(avatars,'',()=>{if(Number(r.id)===hero)return close();hero=Number(r.id);site='';world.update(equipment());close()})
-        b.setAttribute('aria-label',r.name);b.title=r.name
-        b.setAttribute('aria-pressed',String(hero===Number(r.id)))
+        const b=button(avatars,'',()=>{
+          if(Number(r.id)===farms.character)return close()
+          hero=Number(r.id)
+          const received=farms.setCharacter(hero)
+          applyFarm()
+          farms.playable?close():open('bag')
+          if(received)toast('Starter grant · +'+received+' SEED')
+          else if(s.grantOwed)toast('Starter grant pending. Check your profile.')
+          else toast('This character has already earned its grant.')
+        })
+        const id=Number(r.id),custom=farms.characterName(id)
+        const label=(custom||r.name)+' · #'+id+(s.usedCharacters.has(id)?' · Grant used':' · +'+amount)
+        b.setAttribute('aria-label',label);b.title=label
+        b.setAttribute('aria-pressed',String(farms.character===Number(r.id)))
         const img=node(b,'img');img.alt='';img.src=r.image
       }
-      line('Changing your character or home takes you back to the farm.')
-      const homes=nav()
-      for(const r of design.rows.filter(r=>r.collection==='Houses')){
-        const b=button(homes,r.name,()=>{house=Number(r.id);site='';world.update(equipment());close()},house===Number(r.id)?'':'secondary')
-        b.disabled=house===Number(r.id)
-      }
+      if(farms.character!=null)button(nav(),'Unequip character',()=>{farms.setCharacter(null);applyFarm();open('profile')},'secondary')
+      else line('Choose a character to resume management. Crops and animals keep aging.')
+      line('Switching characters keeps the same farms and houses. Change the house on each farm in your bag.')
       const box=nav()
       see(box,'Field guide','help');see(box,'Local goals','tasks')
       button(box,'Exit practice',stop)
@@ -498,7 +791,7 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
     }
     if(section==='forecast'){
       entry(s.rain?7002:4000,s.rain?'Rain · Automatic care':'Clear skies',s.rain?'Crops stay wet and troughs stay full. Animals still need food.':'Water crops at their plots. Bring the full bucket to the ranch.')
-      line('Day '+(Math.floor(s.tick/900)+1)+' · '+timing()+' / 900 ticks · 3 min per day. Practice pauses while a menu is open.')
+      line('Day '+(Math.floor(s.tick/900)+1)+' · '+timing()+' / 900 ticks · 30 min per day. Practice pauses while a menu is open.')
       bar(timing()/9)
       timeButtons()
       const sky=nav()
@@ -511,6 +804,33 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
       const shop=section==='npc'
       if(shop&&!s.claimed)doIt(host,'Claim all five tools · Free','claim')
       if(!shop){
+        const farmRoster=farms.roster()
+        if(!farms.playable){
+          if(s.neighbor)see(nav(),'Practice market','market')
+          line('Management paused. Crops and animals keep aging.','study-note')
+          button(nav(),'Wishing Pool',openPool)
+          if(farms.character==null)see(nav(),'Equip character','profile')
+        }
+        renderFarmBag(host,{practice:true,state:{farmRoster},detail,rows:design.rows,...farmControls(host)})
+        const missing=farmRoster.types.filter(t=>farms.issued(2,t.id)<(propertyCaps[2][t.id]??8)&&(farmRoster.owned.find(o=>o.id===t.id)?.quantity||0)<farmRoster.perType)
+        const homes=[0,1,2].filter(id=>farms.issued(1,id)<propertyCaps[1][id]&&farmRoster.houses.filter(o=>o.design===id).length<farmRoster.limit)
+        if(missing.length||homes.length){
+          const preview=node(host,'details')
+          node(preview,'summary','Try other farms and houses')
+          node(preview,'p','Temporary copies for practice. Assign a house to enter each farm.','muted')
+          function copies(title,options,grant){
+            if(!options.length)return
+            node(preview,'small',title,'study-info')
+            const row=node(preview,'div',null,'study-controls')
+            for(const {id,name} of options)button(row,'+ '+name,()=>{
+              if(!host.isConnected||ended)return
+              grant(id)
+              open('bag',grant===farms.grant?{farmId:id}:detail,name+' added to your practice bag.')
+            },'secondary')
+          }
+          copies('Farms',missing,farms.grant)
+          copies('Houses',homes.map(id=>({id,name:farms.houseName(id)})),farms.grantHouse)
+        }
         entry(4000,s.seed+' SEED · Practice supplies',s.wheat+' wheat · '+s.eggs+(s.eggs===1?' egg':' eggs')+' · '+s.chickens+' chicken voucher'+(s.chickens===1?'':'s'))
         for(const a of s.loose){
           chickenCard(a,'In bag')
@@ -617,25 +937,26 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
         }
       }else if(field){
         if(!p.used){
-          entry(3000,'Wheat · 5 SEED','2 days to grow · 4 wheat in clear weather · Maximum lifespan '+time(s.lifespans[3000]))
+          line('Growth '+(s.effects?.speed??10000)/100+'% · '+s.regrowth[0]+' harvest(s) per planting')
+          entry(3000,'Wheat · 5 SEED',time(wheatTicks(s))+' base growing time · 4 wheat in clear weather · Maximum lifespan '+time(s.lifespans[3000]))
           doIt(host,'Buy & plant · 5 SEED','plant',i,0,s.seed<5)
         }else if(p.dead||p.mature){
           entry(7006,p.dead?'Withered wheat':p.units+' wheat ready','Sickle · '+s.tools[4]+' durability left. This uses one point.')
           if(s.tools[4])doIt(host,p.dead?'Clear plot':'Harvest wheat','harvest',i)
           else store(nav())
         }else{
-          entry(4000,'Wheat · '+p.percent+'% grown',Math.max(0,rules.period-p.ready+s.tick)+' / '+rules.period+' ticks · Ready in '+time(p.ready-s.tick))
+          entry(4000,'Wheat · '+p.percent+'% grown',Math.floor(p.progress/10000)+' / '+p.duration+' ticks · Ready in '+time(p.ready-s.tick))
           bar(p.percent)
           if(s.rain)line('Rain is watering this crop. Your can keeps its water and durability.','study-note')
           else{
             const dry=s.tick-p.lastWater
-            const days=node(host,'div',null,'soil-timeline')
-            for(const [label,threshold] of [['Water in',rules.reminder],['Yield loss',rules.damage],['Withers in',rules.wither]]){
+            const days=node(host,'div',null,'soil-timeline'),care=careTime(p)
+            for(const [label,threshold] of [['Water in',care.reminder],['Yield loss',care.damage],['Withers in',care.wither]]){
               const cell=node(days,'div')
               node(cell,'small',label)
               node(cell,'strong',label==='Yield loss'&&p.damaged?'−25%':threshold<=dry?'Now':time(threshold-dry))
             }
-            line(p.boosted?'Water again to reset the dry timer.':'First watering adds 10% growth.')
+            line(p.boosted?'Water again to reset the dry timer.':'First watering adds '+(s.effects?.firstWater??1000)/100+'% growth.')
             if(!s.tools[0]){line('Claim a watering can at the Workshop.','study-note');store(nav())}
             else if(!s.can){line('Fill your can at the farm well first.','study-note')}
             else doIt(host,'Water plot · '+s.can+' / 3 in can','water',i,0,p.boosted&&p.lastWater===s.tick)
@@ -654,12 +975,13 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
           for(const a of s.loose)if(!a.dead&&!a.sale)doIt(buy,'Move in #'+a.serial,'restable',i,a.serial)
           line('Use one voucher here to raise a chicken. Its '+time(s.lifespans[5000])+' lifespan starts at adoption. Returning animals keep their age and hunger.')
         }
-        line(p.count+' / 3 spots · '+s.wheat+' wheat in bag · Feed costs 1 wheat. A full cycle needs at least '+(100*rules.minimum/p.capacity).toFixed(2)+'% water.')
+        line(p.count+' / 3 spots · '+s.wheat+' wheat in bag · Feed costs 1 wheat. A '+time(chickenTicks(s))+' cycle needs at least '+(100*troughMinimum(s)/p.capacity).toFixed(2)+'% water.')
         feeder(s,p,i)
         see(nav(),'Animal market','market')
         timeButtons()
       }
       if(field&&p.used&&!p.dead){
+        if(p.harvestsLeft>1)line(p.harvestsLeft+' harvests left · Regrowth '+time(p.regrowTicks)+' at base speed.')
         line('Lifetime left · '+time(p.expiresAt-s.tick)+' · Harvest before the crop dies, even in rain.','study-note')
         if(p.mature){
           timeButtons()
@@ -671,6 +993,21 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
     }
     line(section==='camp'?'Visit the Collection to see all pets. Taming is available in wallet play.':'Sell wheat at the produce stall and eggs or live chickens at the Tavern in practice.')
     if(section==='camp'){
+      const slots=petLimit(),assigned=trialPets.filter(id=>farms.assigned(id)!=null)
+      line(farms.label()+' · '+assigned.length+' / '+slots+' pets assigned across all farms','study-note')
+      line('Each preview pet stays with one farm. Up to '+Math.min(slots,followLimit)+' can follow you there.')
+      for(const id of trialPets){
+        const key=farms.assigned(id),name=petRow(id)?.name||'Pet #'+(id+1),here=key===farms.active
+        const row=nav()
+        node(row,'span',name+(key!=null?' · '+farms.label(key):''))
+        const change=target=>{
+          if(!host.isConnected||ended)return
+          try{farms.assign(id,target,petLimit());repaint();open('camp')}
+          catch(error){open('camp',{},error.message)}
+        }
+        if(key!=null)button(row,'Remove',()=>change(null),'secondary')
+        if(!here&&(key!=null||assigned.length<slots))button(row,key!=null?'Move here':'Assign here',()=>change(farms.active))
+      }
       see(nav(),'View pets','album',{collection:'Wildlife'})
       {
         line(region===1?'Walk east to the end of the pier. Repair the skiff and tap it to Scout.':'Repair the stone bridge east of the crops and follow the forest trail to Scout.')
@@ -695,24 +1032,44 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
   $('user').textContent='Practice'
   $('user').title='Character, home and exit'
   const plaza=createPlaza({editorMode,sheet,back,close,toast,getDesign:()=>design,worldFocus:()=>world?.focus(),
-    discard:()=>{back(null);showDiscard({host:sheet('Trash Bin','discard'),practice:s,design,editorMode,repaint,toast,close})},
-    wish:()=>{back(null);showWish({host:sheet('Wishing Pool','wish'),practice:s,design,editorMode,repaint,toast,close})},
-    profile:()=>({...sharedProfile({hero,house,region,plots:s.plots,pens:s.pens,repaired:!!paid(region)}),pets:trialPets.slice()})
+    discard:()=>{if(!farms.playable)return;back(null);showDiscard({host:sheet('Trash Bin','discard'),practice:s,design,editorMode,repaint,toast,close})},
+    wish:openPool,
+    profile:()=>({...sharedProfile({hero,house,region,plots:s.plots,pens:s.pens,repaired:!!paid(region)}),pets:farms.pets()})
   })
   world=mountWorld($('world'),{...equipment(),...snapshot(),plaza,startPlaza,startWorkshop,plazaSpot},handle)
-  if(!startPlaza&&start!=='farm')world.travel(start)
+  if(!farms.playable){
+    $('world').inert=true
+    $('world').style.visibility='hidden'
+    open('profile')
+  }else if(!startPlaza&&start!=='farm')world.travel(start)
   drawHud()
   document.addEventListener('visibilitychange',pin)
   const timer=setInterval(loop,400)
+  const stopFarms=bridge?.on?.(event=>{
+    if(ended||!['farms','admin','draw'].includes(event.topic))return
+    if(event.topic==='draw'){
+      releases.sync()
+      repaint()
+      const {section,host}=currentPanel||{}
+      if(panel.open&&host?.isConnected&&['wish','release','mailbox'].includes(section))open(section)
+      return
+    }
+    farms.sync()
+    if(region!==farms.region)applyFarm()
+    else repaint()
+    const {section,detail,host}=currentPanel||{}
+    if(panel.open&&host?.isConnected&&['bag','map','camp','profile'].includes(section))open(section,detail)
+  })
   const stopPreview=watchPracticeRules(s,bridge,()=>{
     const {section,detail,host}=currentPanel||{}
+    if(panel.open&&host?.isConnected&&['paidRename','confirmRename'].includes(section))return open('paidRename',{},'Review the latest name and fee.')
     if(panel.open&&host?.isConnected&&['profile','npc','plot','pen','market','animalOrder','animalReview','bag'].includes(section)){
       const message=s.operatingAt?'Dashboard settings updated. Review the new terms.':'Practice defaults restored.'
       // Replace an open confirmation so an old amount cannot be accepted.
       open(section,detail,message)
     }
   })
-  if(!startPlaza)toast('Practice · Walk east or tap the trail guide.')
+  if(farms.playable&&!startPlaza)toast('Practice · Walk east or tap the trail guide.')
   return {open,focus:()=>world.focus(),visible(value){
     editorVisible=value;pin();showTrial()
     if(value){
@@ -721,11 +1078,35 @@ export function startPractice({design,previewRules,startRegion,startPlaza=false,
     }
   },art(next){
     const jump=JSON.stringify(design.selection)!==JSON.stringify(next.selection)
+    const changeRegion=design.selection?.region!==next.selection?.region
+    const changeHouse=design.selection?.house!==next.selection?.house
     design=next
+    farms.sync(design.rows)
     const target=jump&&selection()
+    if(target)farms.setCharacter(hero)
     if(panel.open)close()
-    updateBalance()
-    world.update(equipment())
+    if(target){
+      try{
+        // The scene designer may explicitly load another authored farm or
+        // home. Add missing preview copies only for that design request.
+        if((changeRegion||/^(farm|ranch)-/.test(target))&&region!==farms.region){
+          const {equipped,owned,limit}=farms.roster(hero)
+          if(!equipped.some(key=>key%2**32===region)){
+            if(!owned.some(o=>o.id===region))farms.grant(region)
+            const replace=equipped.length===limit?farms.active:undefined
+            const home=farms.roster().houses.find(h=>h.design===house&&farms.available(h.id,replace))?.id??farms.grantHouse(house)
+            const token=farms.roster().owned.find(o=>o.id===region).tokens[0]
+            farms.equip(token,home,replace)
+          }
+          farms.select(farms.roster().equipped.find(key=>key%2**32===region))
+        }
+        if(changeHouse&&house!==farms.house){
+          const token=farms.roster().houses.find(h=>h.design===house&&farms.available(h.id))?.id??farms.grantHouse(house)
+          farms.bind(farms.active,token)
+        }
+      }catch(error){toast(error.message)}
+    }
+    applyFarm()
     if(target)world.travel(target)
     showTrial()
   }}

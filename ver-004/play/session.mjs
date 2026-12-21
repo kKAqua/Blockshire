@@ -1,19 +1,21 @@
-import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=edeef8d041cbb4a2'
-import {aggregate} from './rpc-aggregate.mjs?v=edeef8d041cbb4a2'
-import {validPlan,verifyTargets} from './actions.mjs?v=edeef8d041cbb4a2'
+import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=ce0a279d2fd01442'
+import {aggregate} from './rpc-aggregate.mjs?v=ce0a279d2fd01442'
+import {validPlan,verifyTargets} from './actions.mjs?v=ce0a279d2fd01442'
 import {BrowserProvider, Contract, getAddress, sha256, keccak256} from '../ops/ethers.min.js'
-import {verifyLive, network, check, circleUSDC} from '../ops/deploy-core.mjs?v=edeef8d041cbb4a2'
-import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../ops/onboarding.mjs?v=edeef8d041cbb4a2'
-import {readBoard} from './board.mjs?v=edeef8d041cbb4a2'
-import {readFarmRules,readGearRules} from './balance.mjs?v=edeef8d041cbb4a2'
-import {validSpeed} from './clock.mjs?v=edeef8d041cbb4a2'
-import {readRanch} from './ranch.mjs?v=edeef8d041cbb4a2'
-import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=edeef8d041cbb4a2'
+import {verifyLive, network, check, circleUSDC, publicActions} from '../ops/deploy-core.mjs?v=ce0a279d2fd01442'
+import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../ops/onboarding.mjs?v=ce0a279d2fd01442'
+import {bindFarmRoster,readFarmRoster,farmView,farmSteps,checkFarmIntent} from './farm-wallet.mjs?v=ce0a279d2fd01442'
+import {bindPaidDraw,hasMail} from './release.mjs?v=ce0a279d2fd01442'
+import {readBoard} from './board.mjs?v=ce0a279d2fd01442'
+import {readFarmRules,readGearRules} from './balance.mjs?v=ce0a279d2fd01442'
+import {validSpeed} from './clock.mjs?v=ce0a279d2fd01442'
+import {readRanch} from './ranch.mjs?v=ce0a279d2fd01442'
+import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=ce0a279d2fd01442'
 
 const chain = '0x14a34'
 const pins = {
   'manifest.json': 'practice',
-  'data.json': 'c507aca2e12305c4c07eeb7f7d5b6dd272ad5a5f35a89ad95fb718dcb35fd98a',
+  'data.json': '059d6744aae5295f0465b3749d557f78488ad6ac65892e9306f051a02a3b0398',
 }
 async function load(name) {
   const resp = await fetch(new URL('../ops/'+name,import.meta.url), {mode:'same-origin',redirect:'error',cache:'no-cache'})
@@ -36,7 +38,7 @@ export async function resources() {
   if(practiceOnly)return {data:catalog(await load('data.json'))}
   check(Object.values(pins).every(hash=>/^[a-f0-9]{64}$/.test(hash)),'Ver. 004 is waiting for a verified deployment.')
   const [m,data] = await Promise.all([load('manifest.json'),load('data.json')])
-  check(m.chainId===84532 && m.speed===10 && m.tag==='ver-004-rc4' && m.receipts.length===17 &&
+  check(m.chainId===84532 && m.speed===1 && m.tag==='ver-004-rc4' && m.receipts.length===publicActions.length &&
     m.addresses?.BalanceFactory && m.addresses.USDC===circleUSDC,'Unsupported game configuration.')
   return {m,data:catalog(data)}
 }
@@ -146,16 +148,20 @@ async function verify(provider, m, c, abi, report) {
     'The game deployment could not be verified.')
 }
 
-export async function loadState(c,a,account,provider,rows) {
+export async function loadState(c,a,account,provider,rows,selection) {
   const at={blockTag:Number(await provider.send('eth_blockNumber',[]))}
-  const [active,playing,balance,mint] = await Promise.all([
+  const [active,playingNow,balance,mint] = await Promise.all([
     c.Genesis.active(account,at),c.Homestead.canPlay(account,at),c.Seed.balanceOf(account,at),c.RoundPolicy.paused(2,at)])
+  const journey=await readOnboarding(c,a,account,at,active)
+  const farmRoster=await readFarmRoster(c,account,at,journey.draws?.[2],rows,selection,journey.draws)
+  c=farmView(c,account,farmRoster?.active)
+  const playing=farmRoster?.active!==undefined?await c.Homestead.canPlay(account,at):playingNow
   if(!playing) {
-    const journey=await readOnboarding(c,a,account,at,active)
-    if(!active)journey.unfunded=journey.available<journey.grant
-    return {account,active,playing,balance,mint,journey,blockTag:at.blockTag}
+    return {account,active,playing,balance,mint,journey,blockTag:at.blockTag,...(farmRoster?{farmRoster}:{})}
   }
-  const state=await readBoard(c,a,account,provider,readOnboarding)
+  if(farmRoster)check(farmRoster.active!==undefined,'No equipped farm. Refresh your farms.')
+  const state=await readBoard(c,a,account,provider,()=>journey,at.blockTag)
+  if(farmRoster)state.farmRoster=farmRoster
   state.account=account
   if(!state.playing)return state
   const pinned={blockTag:state.blockTag}
@@ -170,13 +176,14 @@ export async function loadState(c,a,account,provider,rows) {
   state.rules=rules
   state.gearRules=gearRules
   for(const tool of state.tools)tool.limit=gearRules.limits[tool.id]
-  const [[calendar,weather],ranch,items,goods]=await Promise.all([
+  const [[calendar,weather],ranch,items,goods,mail]=await Promise.all([
     c.Homestead.worldAt(farm,tick,pinned),
     readRanch({c,a,account,state,rows,at:pinned}),
     c.Items.balanceOfBatch(Array(7).fill(account),[7000,7001,7002,7003,7004,7005,7006],pinned),
     c.Farm.balanceOfBatch(Array(22).fill(account),Array.from({length:22},(_,i)=>i<11?5000+i:6000+i-11),pinned),
+    hasMail({account,a,c},state.journey.draws[1].equippedToken,pinned),
   ])
-  return Object.assign(state,{calendar,weather:Number(weather),ranch,items,goods,tick})
+  return Object.assign(state,{calendar,weather:Number(weather),ranch,items,goods,tick,mail})
 }
 
 const txKey=who=>'bs:84532:004-rc4:tx:'+who.toLowerCase()
@@ -192,7 +199,8 @@ function lastTx(account) {
 
 export async function connect(wallet, assets, report, changed) {
   check(!practiceOnly && assets?.m?.tag==='ver-004-rc4','Wallet play is unavailable in practice.')
-  const {m,data}=assets, a={...m.addresses}
+  const {data}=assets, m={...assets.m}, a={...m.addresses}
+  let session
   const req=(method,params=[])=>wallet.request({method,params})
   let opening=true,account
   const reads=walletReads(wallet,{onRetry:()=>{if(opening)report('Syncing with Base Sepolia…')}})
@@ -250,7 +258,9 @@ export async function connect(wallet, assets, report, changed) {
       check(a.USDC===circleUSDC,'Unexpected USDC address.')
       await prepareStart({action:steps.length===2?'authorize':'activate',token:'USDC',price,version,grant},c,a,account)
     }
-    const calls=await Promise.all(steps.map(async({target,method,args})=>{
+    const selected=session.state.farmRoster
+    const routed=farmSteps(c,a,selected,steps)
+    const calls=await Promise.all(routed.map(async({target,method,args})=>{
       check(Object.hasOwn(c,target),'Unknown game action.')
       const tx=await c[target][method].populateTransaction(...args)
       check(tx.to===a[target] && !tx.value,'Invalid transaction.')
@@ -259,15 +269,17 @@ export async function connect(wallet, assets, report, changed) {
     if(mode==='supported' && calls.length>1) {
       // Later batch calls can require state created by an earlier one.
       // The wallet simulates the atomic batch. Check the first call here.
-      const {target,method,args}=steps[0]
+      const {target,method,args}=routed[0]
       const result=await c[target][method].staticCall(...args,{from:account})
       if(target==='USDC')check(result===true,'USDC approval failed. Refresh before retrying.')
+      await checkFarmIntent(c,account,selected,routed,provider)
       await verifyTargets(a,m,steps,provider,keccak256)
       await identity()
+      check(session.state.farmRoster===selected,'Farm selection changed. Review your action again.')
       return sendBatch(wallet,account,calls,{onStatus,expectedCapability:mode})
     }
     for(const [i,call] of calls.entries()){
-      const {target,method,args}=steps[i]
+      const {target,method,args}=routed[i]
       const relay=target==='RoundRandomness' && method==='deliver'
       const options=relay?{from:account,gasLimit:2500000n}:{from:account}
       onStatus('Checking action '+(i+1)+' of '+steps.length+'…')
@@ -275,8 +287,10 @@ export async function connect(wallet, assets, report, changed) {
       if(target==='USDC')check(result===true,'USDC approval failed. Refresh before retrying.')
       if(relay)check(result===true,'The result is not ready yet.')
       // Verify approval recipients as well as the asset contract itself.
+      await checkFarmIntent(c,account,selected,routed.slice(i),provider)
       await verifyTargets(a,m,steps.slice(i),provider,keccak256)
       await identity()
+      check(session.state.farmRoster===selected,'Farm selection changed. Review your action again.')
       onStatus('Confirm action '+(i+1)+' of '+steps.length+' in your wallet.')
       const tx={from:account,chainId:chain,...call}
       if(relay)tx.gas='0x2625a0'
@@ -287,9 +301,12 @@ export async function connect(wallet, assets, report, changed) {
       await receipt(hash,call)
     }
   }
-  async function reload(){
+  async function reload(key){
     await identity()
-    const next=await loadState(c,a,account,provider,data.rows)
+    const selected=session?.state?.farmRoster
+    const selection={key:key??selected?.active,strict:key!==undefined}
+    if(selection.strict)check(c.FarmRoster&&Number.isSafeInteger(key)&&key>=0,'Unknown farm.')
+    const next=await loadState(c,a,account,provider,data.rows,selection)
     await identity()
     return next
   }
@@ -297,16 +314,21 @@ export async function connect(wallet, assets, report, changed) {
     await identity()
     report('Checking game contracts…')
     const [mode]=await Promise.all([capability(reads,account),verify(provider,m,c,data.abi,report)])
+    m.paidDraw=await bindPaidDraw(c,a,provider,Contract,keccak256)
+    m.farmRoster=await bindFarmRoster(c,a,provider,Contract,keccak256)
     report('Loading your farm…')
     const state=await reload()
     opening=false
     for(const e of events)wallet.on?.(e,changed)
     async function discoverWish(at){
-      const {bindWish}=await import('./plaza-wish.mjs?v=edeef8d041cbb4a2')
+      const {bindWish}=await import('./plaza-wish.mjs?v=ce0a279d2fd01442')
       await identity()
-      await bindWish({a,c,provider},Contract,at)
+      const code=await bindWish({a,c,provider},Contract,at)
+      m.wishingPool={address:a.WishingPool,codeHash:keccak256(code)}
     }
     // 'ready' requires a wallet upgrade. Never propose changing account type.
-    return {c,a,account,provider,state,mode:mode==='supported'?mode:'unsupported',identity,close,pending,resume,reload,execute,discoverWish}
+    session={get c(){return farmView(c,account,session.state.farmRoster?.active)},
+      a,account,provider,state,mode:mode==='supported'?mode:'unsupported',identity,close,pending,resume,reload,execute,discoverWish}
+    return session
   }catch(e){close();throw e}
 }

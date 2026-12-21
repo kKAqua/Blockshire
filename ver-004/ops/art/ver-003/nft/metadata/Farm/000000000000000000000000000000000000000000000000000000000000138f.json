@@ -57,7 +57,7 @@
     },
     {
       "trait_type": "Game speed",
-      "value": 10
+      "value": 1
     },
     {
       "trait_type": "Rain and thunderstorms",
@@ -81,19 +81,7 @@
     },
     {
       "trait_type": "Care basis",
-      "value": "Game ticks since entry or last meal, independent of climate and production boosts"
-    },
-    {
-      "trait_type": "Automatic feeding",
-      "value": "Shared pen stock. One meal at hunger until collection or at critical health when idle. Earliest due first. Priority rotates when a tie exceeds stock."
-    },
-    {
-      "trait_type": "Feeder capacity per pen (meals)",
-      "value": 48
-    },
-    {
-      "trait_type": "Feeder unlock per pen (SEED)",
-      "value": 120
+      "value": "Game ticks since adoption or last meal, independent of climate and production boosts"
     },
     {
       "trait_type": "Plains duration (blocks)",
@@ -102,14 +90,6 @@
     {
       "trait_type": "Plains hunger (ticks)",
       "value": 9000
-    },
-    {
-      "trait_type": "Plains production stop (ticks)",
-      "value": 18000
-    },
-    {
-      "trait_type": "Plains critical (ticks)",
-      "value": 540000
     },
     {
       "trait_type": "Plains starvation (ticks)",
@@ -124,14 +104,6 @@
       "value": 9000
     },
     {
-      "trait_type": "Coast production stop (ticks)",
-      "value": 18000
-    },
-    {
-      "trait_type": "Coast critical (ticks)",
-      "value": 540000
-    },
-    {
       "trait_type": "Coast starvation (ticks)",
       "value": 1296000
     },
@@ -144,24 +116,52 @@
       "value": "Unavailable"
     },
     {
+      "trait_type": "Highlands starvation (ticks)",
+      "value": "Unavailable"
+    },
+    {
+      "trait_type": "Dead animals",
+      "value": "No production. Free withdrawal, sale or paid disposal."
+    },
+    {
+      "trait_type": "Disposal fee (SEED)",
+      "value": 9
+    },
+    {
+      "trait_type": "Automatic feeding",
+      "value": "Shared pen stock. One meal at hunger until collection or at critical health when idle. Earliest due first. Priority rotates when a tie exceeds stock."
+    },
+    {
+      "trait_type": "Feeder capacity per pen (meals)",
+      "value": 48
+    },
+    {
+      "trait_type": "Feeder unlock per pen (SEED)",
+      "value": 120
+    },
+    {
+      "trait_type": "Plains production stop (ticks)",
+      "value": 18000
+    },
+    {
+      "trait_type": "Plains critical (ticks)",
+      "value": 540000
+    },
+    {
+      "trait_type": "Coast production stop (ticks)",
+      "value": 18000
+    },
+    {
+      "trait_type": "Coast critical (ticks)",
+      "value": 540000
+    },
+    {
       "trait_type": "Highlands production stop (ticks)",
       "value": "Unavailable"
     },
     {
       "trait_type": "Highlands critical (ticks)",
       "value": "Unavailable"
-    },
-    {
-      "trait_type": "Highlands starvation (ticks)",
-      "value": "Unavailable"
-    },
-    {
-      "trait_type": "Dead animals",
-      "value": "Occupy a slot until paid removal"
-    },
-    {
-      "trait_type": "Disposal fee (SEED)",
-      "value": 9
     },
     {
       "trait_type": "Hunger (ticks)",

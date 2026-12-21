@@ -1,8 +1,8 @@
-import { petBase, allFields, flatten, specialRow, tagNames } from './talents.mjs?v=57a8277df825'
-import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates, initialPetRule, recipesFor, initialDurability, initialMaterial } from './model.mjs?v=57a8277df825'
+import { petBase, allFields, flatten, specialRow, tagNames } from './talents.mjs?v=8f5529ce59fe'
+import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates, initialPetRule, recipesFor, initialDurability, initialMaterial } from './model.mjs?v=8f5529ce59fe'
 
-import { cleanupFee, tiers, worldDefaults, elapsedText } from './world.mjs?v=57a8277df825'
-import { cropWater } from './economy-data.mjs?v=57a8277df825'
+import { cleanupFee, tiers, worldDefaults, elapsedText } from './world.mjs?v=8f5529ce59fe'
+import { cropWater } from './economy-data.mjs?v=8f5529ce59fe'
 
 export const labels = ['热带', '花卉', '寒带']
 export const tagText = (mask) => tagNames(mask, labels) || '无标签'
@@ -50,7 +50,7 @@ const durations = (x, t) =>
 export function disposalFacts(breed, rule=[500,2,10]) {
   return [
     ['死亡清理费', cleanupFee(breed.cost,rule) + ' SEED / 只 · 基础购价的 '+pct(rule[0])+' 向下取整，最低 '+rule[1]+'、最高 '+rule[2]+' SEED'],
-    ['释放槽位', '死亡动物会占用槽位。向 Wildlife 精确授权所需 SEED 后，单独确认清理。'],
+    ['释放槽位', '死亡动物停止生产，可免费出栏并保留或转让 NFT。付费清理会销毁个体，须向 RoundPolicy 精确授权。'],
   ]
 }
 export function careFacts(crop, ratios, cost=1) {
@@ -66,7 +66,7 @@ export function careFacts(crop, ratios, cost=1) {
   facts.push(['收获与清理', '每格消耗镰刀 '+cost+' 点耐久。清理死亡作物没有产出。'])
   return facts
 }
-import { initialSpawnRule, spawnFacts } from './spawn.mjs?v=57a8277df825'
+import { initialSpawnRule, spawnFacts } from './spawn.mjs?v=8f5529ce59fe'
 const tierNames = ['普通', '稀有', '史诗', '传说', '神话']
 export function provenance(data, s, r, live) {
   if (live) return '链上'
@@ -175,7 +175,7 @@ export function mechanics(s, r) {
         '合计 +20% → +' + pct(Math.floor((2000 * (10000 + Number(b.petAmplifier))) / 10000)),
       ])
     if (b.coastGrowth) facts.push(['海岸生长', '在海岸共 +' + pct(Number(b.growth) + Number(b.coastGrowth))])
-    if (r.c < 3) facts.push(['领取方式', '普通玩家每类一次，管理员可重复抽，均受创世余量限制'])
+    if (r.c < 3) facts.push(['领取方式', '首轮最多 13 套。房屋和农场的剩余供应可分批开放，玩家从许愿池抽取。'])
     return { value: active.join(' · ') || '无额外加成', facts }
   }
   const lifespan=s.world['maxLifespan-'+r.id]?.[0]
@@ -185,6 +185,7 @@ export function mechanics(s, r) {
       value: '基础收获 ' + x.units + ' 份' + crop(i),
       facts: [
         ['购买', x.seedCost + ' SEED / 份'],
+        ...(s.regrowth?[['单次播种',s.regrowth[i][0]===1?'采收一次后清空地块':'最多采收 '+s.regrowth[i][0]+' 次，再生用时为首茬的 '+pct(s.regrowth[i][1])]]:[]),
         ...(lifespan==null?[]:[['极限寿命',lifespan.toLocaleString('en-US')+' 刻 · 播种时锁定，背包中的种子不计时。浇水不会重置寿命，收获物不会枯萎。']]),
         ['作物标签', tagText(p.cropTags[i])],
         ['基础周期', x.baseBlocks.toLocaleString('en-US') + ' 个游戏刻'],
@@ -202,9 +203,9 @@ export function mechanics(s, r) {
       value: '产出' + name(id + 1000) + ' · 基础 ' + s.breedUnits[i] + ' 份',
       facts: [
         [lifespan==null?'购买':'领养券', x.cost + (lifespan==null?' SEED / 只':' SEED / 张')],
-        ...(lifespan==null?[]:[['极限寿命',lifespan.toLocaleString('en-US')+' 刻 · 在牧场用券入栏时锁定。未兑换的券不计时，喂食和转让不会重置寿命。']]),
+        ...(lifespan==null?[]:[['极限寿命',lifespan.toLocaleString('en-US')+' 刻 · 兑换领养券铸造 NFT 时锁定，出栏仍计时。未兑换的券不计时，喂食和转让不会重置寿命。']]),
         ['基础投喂', crop(x.food) + ' × ' + x.amount],
-        ['照料期限 · '+(s.speed??10)+'×', '从入栏或上次进食起约 '+when(hunger)+' 饥饿减产、'+when(stop)+' 停产、'+when(critical)+' 濒死、'+when(death)+' 饿死。'],
+        ['照料期限 · '+(s.speed??1)+'×', '从领养或上次进食起约 '+when(hunger)+' 饥饿减产、'+when(stop)+' 停产、'+when(critical)+' 濒死、'+when(death)+' 饿死。'],
         ['自动喂食槽', '每栏一次性支付 '+s.world.feederPrice[0]+' SEED，手动喂食不收 SEED。每栏最多存 '+capacity+' 餐，供 3 只共用，合计 '+x.amount*capacity+' 份'+crop(x.food)+'。'],
         ['自动进食', '从启动生产到收取产物，每到饥饿门槛（约 '+when(hunger)+'）吃一餐。空闲时到濒死门槛（约 '+when(critical)+'）才吃一餐。每只单独计时，先到进食时间的先吃。'],
         ['共享储粮', '同一刻余粮不足时轮流优先，补粮不追补漏餐。单只离栏时余粮留在栏内，整栏清空时自动退还。'],

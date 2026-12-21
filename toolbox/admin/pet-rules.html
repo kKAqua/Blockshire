@@ -8,8 +8,8 @@
 <link rel="icon" href="../sprout.svg">
 <link rel="stylesheet" href="./pet-rules.css?v=pet6">
 <script src="../catalog.js?v=3e6cc020e4e3"></script>
-<script src="../bridge.js?v=ops004" data-tool="admin"></script>
-<script type="module" src="./pet-rules.mjs?v=camp1"></script>
+<script src="../bridge.js?v=8f5529ce59fe" data-tool="admin"></script>
+<script type="module" src="./pet-rules.mjs?v=estate4"></script>
 </head>
 <body>
 <main>
@@ -54,7 +54,7 @@
           <label>副料<select id="extra"></select></label>
           <label>每次副料数量<input id="extraUnits" type="number" min="0" max="255" step="1"></label>
         </div>
-        <p>副料数量设为 0 时无需副料。10× 下现实 1 秒走 5 刻。</p>
+        <p>副料数量设为 0 时无需副料。1× 下现实 2 秒走 1 刻。</p>
       </section>
       <section class="card global">
         <div><h3>全局侦察</h3><p>影响全部 15 种宠物。0% 暂停新遭遇。结束后开始冷却，每 300 刻的固定区间仍最多侦察一次。</p></div>
@@ -63,7 +63,7 @@
         <button id="resetRate">恢复全局预设</button>
       </section>
       <section class="stats" aria-label="参数预演">
-        <div><small>停留 · 10×</small><b id="seconds">—</b></div>
+        <div><small>停留 · 1×</small><b id="seconds">—</b></div>
         <div><small>此次侦察出现</small><b id="single">—</b></div>
         <div><small>到访后喂满成功</small><b id="capture">—</b></div>
         <p id="assumption"></p>

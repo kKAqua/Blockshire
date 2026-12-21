@@ -1,11 +1,11 @@
-import {animalRecord,animalListing,supportsAnimals,planAnimal,voucherStep,lifetime} from './livestock.mjs?v=edeef8d041cbb4a2'
-import {individual,effective} from './pet-profile.mjs?v=edeef8d041cbb4a2'
-import {checkRules,readBreed,duration,feedingTerms,feeInSeed,checkedWear} from './balance.mjs?v=edeef8d041cbb4a2'
-import {readFeeder,readFeedStock,planFeeder} from './feeding.mjs?v=edeef8d041cbb4a2'
+import {animalRecord,animalListing,supportsAnimals,planAnimal,voucherStep,lifetime} from './livestock.mjs?v=ce0a279d2fd01442'
+import {individual,effective} from './pet-profile.mjs?v=ce0a279d2fd01442'
+import {checkRules,readBreed,duration,feedingTerms,feeInSeed,checkedWear} from './balance.mjs?v=ce0a279d2fd01442'
+import {readFeeder,readFeedStock,planFeeder} from './feeding.mjs?v=ce0a279d2fd01442'
 export {planFeeder}
-import {realms,scoutReady} from './scout.mjs?v=edeef8d041cbb4a2'
-import {renderExpansion} from './expansion.mjs?v=edeef8d041cbb4a2'
-import {realSeconds,rainNow,rainAtFarm} from './clock.mjs?v=edeef8d041cbb4a2'
+import {realms,scoutReady} from './scout.mjs?v=ce0a279d2fd01442'
+import {renderExpansion} from './expansion.mjs?v=ce0a279d2fd01442'
+import {realSeconds,rainNow,rainAtFarm} from './clock.mjs?v=ce0a279d2fd01442'
 // Positions in Wildlife are fixed. Position 0 remains empty if its occupant leaves.
 const breeds = ['chicken','cow','sheep','pig','duck','bee','peacock','buffalo','alpaca','yak','reindeer']
 const slots = [0,1,2]
@@ -20,14 +20,19 @@ const work = (method, ...args) => ({target:'Workshop',method,args})
 const same = (a,b) => String(a).toLowerCase() === String(b).toLowerCase()
 const display = (rows,group,id) => rows.find(r => r.collection === group && Number(r.id) === id)
 const title = (rows,id) => display(rows,'Farm',id)?.name || 'Item #' + id
-const companionKey = (a,account) => 'blockshire:ver-004-rc4:companion:' + a.Wildlife.toLowerCase() + ':' + account.toLowerCase()
+const companionKey = (a,account,key) => 'blockshire:ver-004-rc4:companion:' + a.Wildlife.toLowerCase() + ':' + account.toLowerCase() + (key===undefined?'':':'+key)
+function assignedFarm(state,key){
+  const id=key%2**32,copy=Math.floor(key/2**32)+1
+  const name=state.farmRoster.types.find(t=>t.id===id)?.name||'Farm #'+id
+  return name+(copy>1?' · Copy '+copy:'')
+}
 
 // Only the visual preference belongs to this browser. All bonuses and ownership
 // come from Habitat, including holdings transferred since the last visit.
 function companions(key,pets,limit) {
   let ids=[]
   try { ids=(localStorage.getItem(key)||'').split(',') } catch {}
-  return [...new Set(ids)].map(id=>pets.find(p=>p.active&&String(p.id)===id)).filter(Boolean)
+  return [...new Set(ids)].map(id=>pets.find(p=>p.active&&!p.away&&String(p.id)===id)).filter(Boolean)
     .slice(0,limit).map(p=>({id:String(p.id),species:p.species-1,name:p.name,image:p.image,filter:p.traits.filter,shimmer:p.traits.shimmer}))
 }
 
@@ -165,6 +170,10 @@ export async function scoutChanged({c,account,state},frame){
   const [latest,team,limit]=await Promise.all([w.encounter(account,at),c.Habitat.equipped(account,at),c.Habitat.equipLimit(at)])
   if(Number(limit)!==camp.slots||team.length!==pets.filter(p=>p.active).length||
     team.some((x,i)=>!pets.some(p=>p.id===x.id&&p.slot===i)))return true
+  if(state.farmRoster){
+    const assigned=await Promise.all(team.map(x=>c.Habitat.petFarm(x.id,at)))
+    if(assigned.some((key,i)=>!pets.some(p=>p.slot===i&&p.farmKey===Number(key))))return true
+  }
   const v=camp.visit
   if(Number(latest.stage)!==v.stage||latest.request!==v.request||Number(latest.attempts)!==v.attempts||
     Number(latest.species)!==v.species||Number(latest.deadline)!==v.deadline)return true
@@ -215,6 +224,8 @@ export async function readRanch({c,a,account,at,state,rows}) {
   const pets = await Promise.all(holdings.map(async held => {
     const [info,identity]=await Promise.all([w.pets(held.id,at),c.Habitat.individual(held.id,at)])
     const species=Number(info.species),slot=party.findIndex(x=>x.id===held.id)
+    const farmKey=state.farmRoster&&slot>=0?Number(await c.Habitat.petFarm(held.id,at)):undefined
+    const away=farmKey!==undefined&&farmKey!==state.farmRoster.active
     const traits=individual(identity.appearance,identity.talentValue)
     const [t,plains,highlands]=await Promise.all([w.traits?.(held.id,at),...[1,3].map(i=>
       c.Habitat.terrain?.(held.generation,held.design,2n**64n-1n,i,at))])
@@ -225,12 +236,16 @@ export async function readRanch({c,a,account,at,state,rows}) {
     const effects=points.flatMap((x,i)=>Number(x)?[labels[i]+' +'+perCent(x)]:[]).join(' · ')||'No bonus'
     const asset = display(rows,'Wildlife',species)
     return {id:held.id,species,generation:Number(held.generation),design:Number(held.design),
-      active:slot>=0,slot,effects,traits,serial:identity.serial,tamer:identity.caught?info.tamer:null,born:info.born,bonus:info.bonus,name:asset?.name || 'Pet #'+held.id,image:asset?.image}
+      active:slot>=0,slot,farmKey,away,effects,traits,serial:identity.serial,tamer:identity.caught?info.tamer:null,born:info.born,bonus:info.bonus,name:asset?.name || 'Pet #'+held.id,image:asset?.image}
   }))
-  const key = companionKey(a,account)
+  const key = companionKey(a,account,state.farmRoster?.active)
   const followLimit=Math.min(Number(limit),Number(tuning>>40n))
   const followers=companions(key,pets,followLimit)
   const v = await readVisit(c,a,account,at,visit,rows)
+  if(state.farmRoster&&v.stage>0&&v.stage<4){
+    v.origin=Number(await c.Habitat.visitFarm(account,at))
+    v.away=v.origin!==state.farmRoster.active
+  }
   const camp = {level:Number(conditions.level),kinds:Number(conditions.kinds),farmId:conditions.farmId,
     region:Number(conditions.region)-1,slots:Number(limit),mask:0,
     harvests:Number(conditions.harvests),eligible:Number(conditions.eligible),visit:v}
@@ -329,7 +344,7 @@ export async function planPen(ctx,slot,position,kind,breed) {
     }
     steps.push(step('stableAnimalAt',slot,position,breed))
     const summaryText = 'Move one '+name+' from your bag'
-    return {title:'House '+name,summary:summaryText+' in '+location+'. Keep this farm equipped while animals are housed.',steps,validate}
+    return {title:'House '+name,summary:summaryText+' in '+location+'. Unequipping the farm moves animals back to your bag.',steps,validate}
   }
   check(Number(current) === pen.animal)
   if(p.individual){
@@ -393,7 +408,7 @@ export async function planCamp(ctx,kind) {
   const {c,state,account,rows,a} = ctx
   const v = state.ranch.camp.visit, w = c.Wildlife
   const [latest,tick] = await Promise.all([w.encounter(account),c.Homestead.gameTick()])
-  check(same(a.Wildlife + ':' + account,state.ranch.key.slice('blockshire:ver-004-rc4:companion:'.length)) &&
+  check(companionKey(a,account,state.farmRoster?.active)===state.ranch.key &&
     Number(latest.stage) === v.stage && latest.request === v.request && Number(latest.species) === v.species &&
     Number(latest.deadline) === v.deadline && Number(latest.attempts) === v.attempts,
     'The encounter changed. Refresh the camp.')
@@ -402,11 +417,13 @@ export async function planCamp(ctx,kind) {
     const [owner,team,limit]=await Promise.all([w.ownerOf(pet.id),c.Habitat.equipped(account),c.Habitat.equipLimit()])
     check(same(owner,account)&&team.some(x=>x.id===pet.id)===pet.active&&Number(limit)===state.ranch.camp.slots,
       'Your party changed. Refresh Camp.')
+    if(!enable&&state.farmRoster)check(Number(await c.Habitat.petFarm(pet.id))===pet.farmKey,'Your party changed. Refresh Camp.')
     check(!enable||team.length<Number(limit),'Unequip another pet first.')
     return {title:(enable?'Equip ':'Unequip ')+pet.name+' #'+pet.id,
       summary:pet.effects+' · '+(team.length+(enable?1:-1))+' / '+limit+' equipped. Ownership stays with you.',
       steps:[{target:'Habitat',method:'setEquipped',args:[pet.id,enable]}],validate:()=>planCamp(ctx,kind)}
   }
+  check(!v.away,'Return to the farm where this visit began.')
   if (kind === 'repair') {
     const camp=state.ranch.camp
     const changed='The route or repair terms changed. Refresh your farm.'
@@ -443,7 +460,7 @@ export async function planCamp(ctx,kind) {
     const next=await scoutTerms(c,account,{},conditions)
     check(Object.keys(next).every(k=>next[k]===camp[k]),changed)
     return {title:'Scout · '+realms[camp.region],summary:perCent(camp.chance)+
-      ' chance of a visit. Full equipment slots do not block captures. Keep this farm equipped. Gas applies even if no pet appears.',
+      ' chance of a visit. Full equipment slots do not block captures. Return to this farm for the encounter. Gas applies even if no pet appears.',
       steps:[step('scout')],validate:()=>planCamp(ctx,'scout')}
   }
   if (kind === 'claim') {
@@ -568,7 +585,10 @@ export function renderRanch(host,ctx) {
       portrait(line,v.image,v.name)
       element(line,'strong',v.name)
     }
-    if (v.stage === 0) {
+    if(v.away){
+      note(book,'This encounter belongs to '+assignedFarm(state,v.origin)+'. Return there to continue.')
+      if(ctx.visitFarm)button(book,'Visit farm',()=>ctx.visitFarm(v.origin,'farm'))
+    } else if (v.stage === 0) {
       if(!camp.repaired){
         const name=crossingName(camp.region)
         note(book,'Repair the '+name+' once for this region · '+camp.repairPrice+' SEED. Scout separately when conditions are met.')
@@ -626,6 +646,7 @@ export function renderRanch(host,ctx) {
     const count=pets.filter(p=>p.active).length
     element(host,'h3',pets.length+' owned · '+count+' / '+camp.slots+' equipped')
     if (pets.length) note(host,'Only equipped pets grant bonuses. You can still tame more when full. Following '+r.followers.length+' / '+r.followLimit+' · Saved on this device.')
+    if(state.farmRoster&&pets.length)note(host,'Pet slots are shared. Each pet only follows and boosts its assigned farm.')
     const list = element(host,'div',null,'grid')
     for (const pet of pets) {
       const card = element(list,'article',null,'tile')
@@ -638,8 +659,9 @@ export function renderRanch(host,ctx) {
       note(card,'Birth Tick · '+(pet.tamer?pet.born:'Issued'))
       note(card,'Potential '+pet.traits.potential+' · Talent Value '+(pet.traits.talentValue/1000).toFixed(3))
       note(card,pet.effects+(pet.active?' · Slot '+(pet.slot+1):' · In collection'))
-      button(card,pet.active?'Unequip':'Equip',go({pet}),!pet.active&&count>=camp.slots,!pet.active)
-      if(!pet.active)continue
+      if(pet.farmKey!==undefined)note(card,'Assigned · '+assignedFarm(state,pet.farmKey))
+      button(card,pet.active?'Unequip':state.farmRoster?'Assign here':'Equip',go({pet}),!pet.active&&count>=camp.slots,!pet.active)
+      if(!pet.active||pet.away)continue
       const chosen=r.followers.map(f=>f.id),id=String(pet.id),selected=chosen.includes(id)
       if(!r.followLimit)continue
       button(card,selected?'Stay at camp':'Follow me',()=>act(async()=>{
@@ -662,7 +684,7 @@ export function renderRanch(host,ctx) {
   if(vouchers&&ctx.open)button(host,'My animals · Pens & bag',()=>ctx.open('market',{animalTab:'mine'}),false,false)
   const occupiedLosses=r.pens.filter(p=>p.disposalFee!=null)
   const due=occupiedLosses.reduce((sum,p)=>sum+p.disposalFee*BigInt(p.animals.filter(a=>a.occupied&&a.dead).length),0n)
-  if(due)note(host,'All occupied spots with dead animals · '+(due/amount(1))+' SEED total. Clear one spot at a time.')
+  if(due)note(host,'Optional disposal for all dead animals · '+(due/amount(1))+' SEED total. Clear one spot at a time.')
   const reserve=element(host,'details',null,'ranch-notes')
   element(reserve,'summary','Ranch costs & reserve')
   note(reserve,'Tip · Keep at least 50 SEED in reserve when starting out. Clearing nine dead animals can cost up to '+(9*r.disposal.maxFee)+' SEED in total. No minimum balance is required to keep animals.')
@@ -772,7 +794,7 @@ export function renderRanch(host,ctx) {
         }).catch(()=>{info.textContent='Refresh to check adoption terms.'})
       }
       const fee=expectedDisposalFee(spec.cost,r.disposal)
-      note(careGuide,'A dead '+name+' keeps its spot until cleared. '+(fee?'Clearing costs '+fee/amount(1)+' SEED.':'No SEED fee applies.'))
+      note(careGuide,'A dead '+name+' keeps its spot until moved or cleared. '+(fee?'Clearing costs '+fee/amount(1)+' SEED.':'No SEED fee applies.'))
       const feeder=element(details,'section',null,'feeder-panel')
       const price=state.rules.feederPrice
       const feederAction=(kind,meals)=>()=>submit(()=>planFeeder(ctx,s,kind,meals))
@@ -870,7 +892,7 @@ export function renderRanch(host,ctx) {
           const fee=pen.disposalFee,price=(fee/amount(1))+' SEED'
           const short=state.balance<fee
           element(box,'p','Dead · Spot occupied','warn')
-          note(box,(fee?'Pay '+price+' to free this spot.':'No SEED fee to free this spot.')+' No animal or produce will be returned.')
+          note(box,(fee?'Disposal costs '+price+'.':'No SEED fee to dispose.')+' Disposal permanently removes the animal.')
           if(short)element(box,'small','Not enough SEED. Refresh after topping up.','warn')
           if(!listed)button(box,fee?'Clear spot · '+price:'Clear spot · No SEED fee',go(pos,'clear'),short)
         } else if (p.resolved) {
@@ -895,8 +917,9 @@ export function renderRanch(host,ctx) {
             feed.disabled=!!blocked
             if(boost)boost.disabled=stock<BigInt(meal.units)||level<boosted.water
           })
-          if(!listed)button(box,'Return to bag',go(pos,'remove'),false,false).className='secondary'
+          if(!listed&&!p.individual)button(box,'Return to bag',go(pos,'remove'),false,false).className='secondary'
         }
+        if(!listed&&p.individual)button(box,'Return to bag',go(pos,'remove'),false,false).className='secondary'
       }
       updateTimers(state.live||state)
     }

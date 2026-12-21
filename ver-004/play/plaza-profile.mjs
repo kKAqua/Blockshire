@@ -1,4 +1,4 @@
-import {individual} from './pet-profile.mjs?v=edeef8d041cbb4a2'
+import {individual} from './pet-profile.mjs?v=ce0a279d2fd01442'
 
 const breeds=['chicken','cow','sheep','pig','duck','bee','peacock','buffalo','alpaca','yak','reindeer']
 const valid=(id,end)=>Number.isInteger(id)&&id>=0&&id<end
@@ -16,11 +16,21 @@ export async function readPlazaProfile({c,provider},wallet){
   const blockTag=header.number,at={blockTag}
   const {Homestead:home,Habitat:habitat,Wildlife:w,Workshop:shop}=c
   const [playing,gear]=await Promise.all([home.canPlay(wallet,at),home.equipped(wallet,at)])
-  const hero=Number(gear.character),house=Number(gear.house),farm=Number(gear.farm)
+  const characterId=String(gear.character)
+  const later=gear.character>=13n
+  const [name,identity,design]=await Promise.all([
+    c.PaidDraw?.characterName(gear.character,at)??'',
+    later?c.GenesisCharacters.identity(gear.character,at):null,
+    later?c.GenesisCharacters.designOf(gear.character,at):null,
+  ])
+  requireView(typeof name==='string'&&(!name||/^[A-Za-z0-9]{1,10}$/.test(name)))
+  if(later)requireView(identity[0]===design[0]&&identity[0]>=2n&&Number.isSafeInteger(Number(design[1])))
+  const characterProfile=later?{generation:Number(identity[0]),race:Number(identity[1]),design:Number(design[1])}:null
+  const hero=characterProfile?.race??Number(gear.character),house=Number(gear.house),farm=Number(gear.farm)
   requireView(playing&&gear.hasCharacter&&gear.hasHouse&&gear.hasFarm&&
     valid(hero,13)&&valid(house,3)&&valid(farm,3))
   const [repaired,party,fields,pens,tick]=await Promise.all([
-    habitat.repaired(wallet,farm+1,at),habitat.equipped(wallet,at),
+    habitat.repaired(wallet,farm+1,at),(habitat.equippedForFarm??habitat.equipped)(wallet,at),
     shop.unlockedPlots(wallet,at),shop.unlockedPens(wallet,at),home.gameTick(at)
   ])
   requireView(typeof repaired==='boolean'&&party.length<=5&&valid(Number(fields)-1,9)&&valid(Number(pens),4))
@@ -58,7 +68,7 @@ export async function readPlazaProfile({c,provider},wallet){
     Promise.all(Array.from({length:9},plot)),Promise.all(Array.from({length:3},pen))
   ])
   requireView((await provider.getBlock(blockTag))?.hash===header.hash)
-  return {wallet,hero,house,farm,pets:petDetails.map(p=>p.species-1),petDetails,
+  return {wallet,hero,house,farm,characterId,characterProfile,name,pets:petDetails.map(p=>p.species-1),petDetails,
     repaired,blockTag,plots,livePens,weather:['fair','rain','thunder','snow'][Number(sky)],night:calendar.night}
 }
 
@@ -71,6 +81,11 @@ export function equippedCards(rows,p){
     if(row)cards.push({label,row,pet})
   }
   add('Character','GenesisCharacters',p.hero)
+  if(cards.length&&(p.characterId!=null||p.name)){
+    const card=cards[0]
+    card.character={id:p.characterId??p.hero,name:p.name||'',...p.characterProfile}
+    card.row={...card.row,name:p.name||(p.characterProfile?'Character #'+p.characterId:card.row.name)}
+  }
   add('House','Houses',p.house)
   add('Farm','Farms',p.farm)
   for(const [i,n] of (p.pets||[]).slice(0,5).entries()){
@@ -108,7 +123,7 @@ async function actorFrames(design,id){
   }}
 }
 async function petFrames(id){
-  const {study,cadence,decodeMotion,drawPose,cell,flying}=await import('../../toolbox/pet-motion.mjs?v=edeef8d041cbb4a2')
+  const {study,cadence,decodeMotion,drawPose,cell,flying}=await import('../../toolbox/pet-motion.mjs?v=ce0a279d2fd01442')
   const atlas=await decodeMotion(study(id))
   return {width:cell,height:cell,flies:flying(id),draw(ctx,face,action,ms){
     ctx.save()
@@ -176,11 +191,12 @@ function artwork(host,{row,pet},design){
   }).catch(()=>{if(stage.isConnected)el(area,'small','','Motion preview unavailable.')})
 }
 
-function details(host,{row,label,pet},ctx){
+function details(host,{row,label,pet,character},ctx){
   const info=el(host,'div','pp-info')
-  const id=pet?.id??row.id
+  const id=pet?.id??character?.id??row.id
+  const generation=pet?.generation??character?.generation
   const category=row.collection==='Wildlife'&&!pet?'Pet design':label
-  el(info,'span','pp-edition',(pet?.generation>1?'Generation '+pet.generation:'Genesis')+' · '+category+' #'+id)
+  el(info,'span','pp-edition',(generation>1?'Generation '+generation:'Genesis')+' · '+category+' #'+id)
   el(info,'h3','',row.name)
   const dl=el(info,'dl','pp-attributes')
   dl.tabIndex=0
@@ -188,6 +204,9 @@ function details(host,{row,label,pet},ctx){
   const status=el(info,'small','','Loading attributes…')
   status.setAttribute('role','status')
   const unique=[]
+  if(character){
+    unique.push(['Character Name',row.name],['Name Status',character.name?'Named':'Unnamed'],['Renamed',character.name?'Yes':'No'],['Free Renames Remaining',character.name?'0':'1'])
+  }
   if(pet?.traits){
     const t=pet.traits
     unique.push(['Serial number','#'+pet.serial],['Gender',t.gender],['Personality',t.personality],
@@ -208,15 +227,15 @@ function details(host,{row,label,pet},ctx){
   }
   list(row.visualTraits||[])
   let failed=false
-  import('./album.mjs?v=edeef8d041cbb4a2').then(({albumCard,albumTraits})=>
-    albumTraits(albumCard(row),()=>{failed=true},ctx)).then(traits=>{
+  import('./album.mjs?v=ce0a279d2fd01442').then(({albumCard,albumTraits})=>
+    albumTraits({...albumCard(row),character},()=>{failed=true},ctx)).then(traits=>{
       if(!dl.isConnected)return
       list(traits)
       status.textContent=failed?'Some attributes are unavailable.':''
     }).catch(()=>{status.textContent='Some attributes are unavailable.'})
 }
 
-export function showProfile({host,design,profile,own,visit,back,ctx}){
+export function showProfile({host,design,profile,own,visit,back,ctx,characterSettings}){
   const cards=equippedCards(design.rows,profile)
   const avatar=cards[0]
   host.replaceChildren()
@@ -228,6 +247,7 @@ export function showProfile({host,design,profile,own,visit,back,ctx}){
   const identity=el(bar,'span','pp-who',(own?'You':wallet?'Shared address':'Visitor')+(subtitle?' · '+subtitle:''))
   if(wallet&&!own)identity.title='Loadout for the shared address. The visitor’s identity is unverified.'
   const home=button(bar,'pp-back','‹  '+avatar.row.name,()=>select(0))
+  if(own&&characterSettings&&!profile.name)button(bar,'pp-visit','Rename',characterSettings)
   if(!own&&visit)button(bar,'pp-visit','Visit farm',visit)
   const viewer=el(root,'div','pp-view')
   el(root,'h4','','Equipped')

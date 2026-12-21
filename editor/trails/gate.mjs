@@ -1,5 +1,5 @@
-import {mountPracticeGate} from '../../ver-004/play/practice-trail.mjs?v=crossings4'
-import {trialFor,scoutPlan,subscribeRules} from '../../toolbox/pet-rules.mjs?v=camp1'
+import {mountPracticeGate} from '../../ver-004/play/practice-trail.mjs?v=multifarm1'
+import {draft,trialFor,scoutPlan,subscribeRules,equipLimit} from '../../toolbox/pet-rules.mjs?v=camp1'
 const key='blockshire:editor:crossings:1:'
 export const names=['Firefly Forest','Tidal Cavern','Aurora Ruins']
 const memo=new Map()
@@ -14,5 +14,5 @@ export const cost=()=>Math.max(1,Math.min(9999,Math.floor(Number(get('fee'))||10
 export function fee(amount){set('fee',amount)}
 export function reset(r){set(r,0)}
 export function eligible(r){return scoutPlan(r,trialFor(r))}
-export const editorRoutes={paid,cost,eligible,record:set,subscribeRules}
+export const editorRoutes={paid,cost,eligible,record:set,subscribeRules,equipLimit,cooldown:()=>draft().cooldown}
 export function mountGate(options){return mountPracticeGate({...options,routes:editorRoutes})}

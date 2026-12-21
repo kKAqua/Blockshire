@@ -1,7 +1,29 @@
 import { getAddress, ZeroAddress, sha256, toUtf8Bytes, parseEther } from '../ops/ethers.min.js'
-import { check, checkDeploymentTag, publicCreations, files, releaseTag, genesisInput, roundSpeed, fundingPlan, circleUSDC } from '../ops/deploy-core.mjs?v=5b2c003850794885-bd8b3c776994'
-import { validatePlan } from '../ops/model.mjs?v=5b2c003850794885-bd8b3c776994'
-import { unpack, checkUSDCProgress } from './wallet.mjs?v=5b2c003850794885-bd8b3c776994'
+import { check, checkDeploymentTag, publicCreations, files, releaseTag, genesisInput, roundSpeed, fundingPlan, circleUSDC } from '../ops/deploy-core.mjs?v=33f9c6f08d3f0493-2886ade66a9e'
+import { validatePlan } from '../ops/model.mjs?v=33f9c6f08d3f0493-2886ade66a9e'
+import { unpack, checkUSDCProgress } from './wallet.mjs?v=33f9c6f08d3f0493-2886ade66a9e'
+
+export const actionLabels = {
+  EstateFactory:'部署农场资产与地块工厂',
+  FarmSupport:'部署农场管理与宠物属性支持合约',
+  BalanceFactory:'部署规则工厂',
+  RoundFactory:'部署游戏工厂并核对 USDC',
+  RoundRandomness:'部署随机数适配器',
+  Genesis:'部署 Genesis、SEED 和金库',
+  prepareGenesis:'提交创世配置',
+  finalizeGenesis:'确认配置并部署引擎',
+  Homestead:'部署家园、农牧参数表与 NFT',
+  Wildlife:'部署牧场与宠物',
+  linkHomestead:'关联家园',
+  linkWildlife:'关联牧场',
+  bind:'授权随机数调用',
+  Marketplace:'部署玩家市场、时钟和 NPC 委托板',
+  MintController:'部署铸造与官方商城',
+  bindEconomy:'绑定发行规则',
+  configureRound:'绑定时钟和委托板',
+  fund:'拨付随机数预算',
+  'open USDC':'开放 USDC 激活（每次 1 USDC）'
+}
 
 // Resolve only the fixed public artifact names. Neither a user nor a downloaded
 // configuration can supply URLs, target addresses, method names or transaction data.
@@ -29,7 +51,7 @@ export async function decodeKit(release, data, readArtifact) {
       && a.viaIR===true && a.optimizer.enabled===true && a.optimizer.runs===1,'编译参数不符 '+name)
     bytecode[name]=a.bytecode
   }))
-  const plan={...base,schema:1,chainId:84532,profile:'sepolia',tag:releaseTag,speed:10,
+  const plan={...base,schema:1,chainId:84532,profile:'sepolia',tag:releaseTag,speed:1,
     randomness:'chainlink-v2.5-native',buildSha256:release.buildSha256,abiSha256:release.abiSha256,
     abiPath:releaseTag+'/abi.json',bytecode}
   return {plan,abiText,original:data.original,artifacts:unpack(plan,abiText)}
@@ -39,7 +61,7 @@ export function checkedDigest(kit, genesis){
   return genesisInput(kit.artifacts.GenesisPlan.abi,genesis,releaseTag).genesisDigest
 }
 export function bindPlan(kit, account, preset, speed) {
-  check(roundSpeed(speed)===10, '本轮初始倍率为 10×，每个游戏日约 3 分钟')
+  check(roundSpeed(speed)===1, '本轮初始倍率为 1×，每个游戏日约 30 分钟')
   const deployer=getAddress(account)
   check(deployer!==ZeroAddress,'不能使用零地址')
   check(['dashboard','original','toolbox','resume'].includes(preset),'未知配置')

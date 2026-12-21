@@ -1,6 +1,6 @@
 // A shared record is only a candidate. Every connection still goes through
 // network, verifyLive, the Genesis receipt and the caller's own ABI.
-import { atomicGroups, circleUSDC, files, physicalRoles, publicActions } from './deploy-core.mjs?v=57a8277df825'
+import { atomicGroups, circleUSDC, files, physicalRoles, publicActions } from './deploy-core.mjs?v=8f5529ce59fe'
 
 export const roundKey = 'blockshire:ver-004-rc4:usdc:completed:v1'
 const workspace = 'blockshire:qa002:toolbox:v1'
@@ -44,7 +44,7 @@ export function publicRound(m) {
   expect(m.tag === 'ver-004-rc4')
   if (m.addresses?.MockUSDC || m.addresses?.MockUSDT)
     throw Error('旧版模拟币清单无法用于当前 USDC 轮次。请保留原记录，勿重发已提交的交易。')
-  expect(m.speed === 10 && hash(m.roundId) && hash(m.genesisDigest) && wei(m.maxFeeWei))
+  expect(m.speed === 1 && hash(m.roundId) && hash(m.genesisDigest) && wei(m.maxFeeWei))
   const addresses = {}, codeHashes = {}
   expect(m.addresses && Object.keys(m.addresses).length === contracts.length)
   expect(m.codeHashes && Object.keys(m.codeHashes).length === contracts.length)

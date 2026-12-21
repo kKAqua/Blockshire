@@ -1,7 +1,7 @@
 // Read-only bridge. Editor layouts and Studio artwork cannot supply game actions,
 // collection IDs, loadouts, prices, conditions for rewards or transaction data.
-import published from './design/published.mjs?v=edeef8d041cbb4a2'
-import wildlife from './design/wildlife.mjs?v=edeef8d041cbb4a2'
+import published from './design/published.mjs?v=ce0a279d2fd01442'
+import wildlife from './design/wildlife.mjs?v=ce0a279d2fd01442'
 
 const DB='blockshire:qa002:toolbox:v1'
 const PROJECT='BlockShire.Editor.1'
