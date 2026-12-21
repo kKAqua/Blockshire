@@ -82,8 +82,18 @@ contract LegacyCropLifespanTest is FarmScenario {
             '{"trait_type":"Category","value":"', kind, '"},',
             '{"trait_type":"Variant","value":"', (id % 1000).toString(), '"}'
         );
+        // Seed-only cycle terms are independent numeric attributes. A repeated
+        // harvest never replaces the maximum lifetime or resets that timer.
+        bytes memory cycles;
+        if (id >= 3000 && id <= 3015) {
+            bool multiple = id == 3006 || id == 3012 || id == 3013;
+            cycles = abi.encodePacked(
+                ',{"trait_type":"Harvest limit","value":', multiple ? "2" : "1", '}',
+                ',{"trait_type":"Regrowth duration (bps)","value":', multiple ? "12500" : "10000", '}'
+            );
+        }
         bytes memory payload = lifetime == 0 ? header : abi.encodePacked(
-            header, ',{"trait_type":"Maximum Lifespan (ticks)","value":', lifetime.toString(), '}',
+            header, ',{"trait_type":"Maximum Lifespan (ticks)","value":', lifetime.toString(), '}', cycles,
             ',{"trait_type":"Water capacity","value":', uint256(t.waterCapacity).toString(), '}',
             ',{"trait_type":"Water per block","value":', uint256(t.waterPerBlock).toString(), '}'
         );
@@ -93,6 +103,7 @@ contract LegacyCropLifespanTest is FarmScenario {
 
     function testMaximumLifespanIsNumericOnSeedAndLivestockOnly() public view {
         _expectMetadata(3000, "Seed", 864_000);
+        _expectMetadata(3006, "Seed", 864_000);
         _expectMetadata(3015, "Seed", 864_000);
         _expectMetadata(5000, "Livestock", 6_048_000);
         _expectMetadata(5010, "Livestock", 6_048_000);

@@ -132,7 +132,7 @@ export function createPractice(withPlaza=false,{character=0,starterGrant=1000,us
     stock:withPlaza?{wheat:16,eggs:9}:{wheat:0,eggs:0},
     // Aggregate SEED shown at the fountain. Draw proceeds stay in the
     // activation treasury and cannot fund a shop buyback or a new grant.
-    treasury:160000,drawReceipts:{seed:0,usdc:0},
+    treasury:160000,drawReceipts:{seed:0,usdc:0},renameReceipts:0,
     ...practiceFields()
   }
   if(character!=null)equipGrant(s,character)

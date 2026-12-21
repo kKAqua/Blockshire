@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {canOpenPool,readRelease,releasePlan,bindPaidDraw,renderRelease,renderMail,hasMail} from '../game/release.mjs'
+import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
+import {readInteraction} from '../game/world/index.mjs'
+import {readPaidRename,paidRenamePlan,renderPaidRename,canOpenPool,readRelease,releasePlan,bindPaidDraw,renderRelease,renderMail,hasMail} from '../game/release.mjs'
 import {validPlan,playerAction,verifyTargets} from '../game/actions.mjs'
 import {farmView} from '../game/farm-wallet.mjs'
 import {showWish} from '../game/plaza-wish.mjs'
@@ -47,7 +50,7 @@ test('Genesis alone identifies the paid service. The child, parent and token are
     assert.equal(target,a.PaidDraw)
     assert.ok(abi.includes('function settlePaid()'))
     assert.ok(abi.includes('function claimGrant()'))
-    for(const name of ['grantAmount','pendingGrant','characterName','renameCharacter','characterGranted'])assert.ok(abi.some(line=>line.startsWith('function '+name+'(')))
+    for(const name of ['grantAmount','pendingGrant','characterName','renameCharacter','characterGranted','renameFee','paidRename'])assert.ok(abi.some(line=>line.startsWith('function '+name+'(')))
     return {game:()=>game}
   }
   const digest=x=>x
@@ -237,11 +240,126 @@ test('pending starter grant can only be collected with a dedicated unbatched sel
   await assert.rejects(verifyTargets(a,manifest,[grant],provider,x=>x))
 })
 
-test('permanent renames target one equipped token and cannot be bundled with approvals',()=>{
+test('free first names target one equipped token and cannot be bundled with approvals',()=>{
   const {a}=setup()
   const rename=(id,name)=>({target:'PaidDraw',method:'renameCharacter',args:[id,name]})
   for(const id of [0n,13n,10000n])assert.ok(validPlan(a,[rename(id,'Aqua123')],account))
   for(const name of ['',null,3,'Aqua!','a b','Aqua🫧','12345678901','x\n'])assert.ok(!validPlan(a,[rename(0n,name)],account))
   assert.ok(!validPlan(a,[rename(-1n,'Aqua')],account))
   assert.ok(!validPlan(a,[rename(0n,'Aqua'),rename(1n,'Aqua')],account))
+})
+
+function renameSetup(){
+  const ctx=setup(),{c,m,a}=ctx
+  const id=13n
+  ctx.state={active:true,playing:true,journey:{draws:[{equipped:id}]}}
+  Object.assign(m,{name:'Pip',fee:100n*unit,owner:account,hero:id,used:true})
+  Object.assign(a,{Homestead:addr('6'),GenesisCharacters:addr('7')})
+  c.GenesisCharacters={ownerOf:()=>m.owner}
+  c.Homestead={equipped:()=>({hasCharacter:true,character:m.hero})}
+  Object.assign(c.PaidDraw,{
+    characterGranted:()=>m.used,characterName:()=>m.name,
+    renameFee:p=>{assert.deepEqual(p,at);return m.fee}
+  })
+  return ctx
+}
+test('a paid name change binds one exact SEED allowance, name, cost, owner and equipped character',async()=>{
+  const ctx=renameSetup(),{a,m}=ctx
+  const q=await readPaidRename(ctx)
+  const plan=paidRenamePlan(ctx,q,'PIP')
+  assert.deepEqual(plan.steps,[
+    {target:'Seed',method:'approve',args:[a.PaidDraw,m.fee]},
+    {target:'PaidDraw',method:'paidRename',args:[13n,'PIP',m.fee]}
+  ])
+  assert.ok(validPlan(a,plan.steps,account))
+  await plan.validate()
+  for(const patch of [{fee:1n},{fee:0n},{fee:10001n*unit},{fee:101n*unit},{name:'PIP'},{name:''},{balance:0n},{used:false},{owner:a.Genesis},{hero:2n},{allowance:unit}]){
+    const prior={...m}
+    Object.assign(m,patch)
+    await assert.rejects(plan.validate)
+    Object.assign(m,prior)
+  }
+  for(const value of ['Pip','🧁','11 chars OK?','A_B','',null])assert.throws(()=>paidRenamePlan(ctx,q,value))
+  const attack=structuredClone(plan.steps)
+  attack[0].args[1]+=unit
+  assert.ok(!validPlan(a,attack,account))
+  attack[0].target='USDC'
+  assert.ok(!validPlan(a,attack,account))
+  m.allowance=m.fee
+  assert.equal(paidRenamePlan(ctx,await readPaidRename(ctx),'X').steps.length,1)
+  for(const fee of [0n,1n,10001n*unit])assert.ok(!validPlan(a,[{target:'PaidDraw',method:'paidRename',args:[13n,'X',fee]}],account))
+})
+
+test('the board offers paid review for named tokens only, with a separate non-paying path for unused names',async t=>{
+  const host=harness(t),ctx=renameSetup()
+  const display=async()=>{host.replaceChildren();await renderPaidRename(host,ctx)}
+  let reviewed,opened
+  ctx.send=plan=>{reviewed=plan;return true}
+  ctx.open=section=>{opened=section}
+  ctx.m.name=''
+  await display()
+  await host.click(/Open Account/)
+  assert.equal(opened,'profile')
+  assert.ok(!reviewed&&!host.all().some(el=>el.tag==='input'))
+  ctx.m.name='Pip'
+  for(const patch of [{fee:0n},{balance:0n}]){
+    const prior={...ctx.m}
+    Object.assign(ctx.m,patch)
+    await display()
+    assert.ok(!host.all().some(el=>el.tag==='input'))
+    Object.assign(ctx.m,prior)
+  }
+  await display()
+  const input=host.all().find(el=>el.tag==='input')
+  const review=host.all().find(el=>el.tag==='button'&&el.textContent.includes('Review'))
+  for(const invalid of ['Pip','a b','aaa_','🍎']){
+    input.value=invalid
+    input.oninput()
+    assert.ok(review.disabled)
+    await review.onclick()
+    assert.equal(reviewed,undefined)
+  }
+  input.value='Sprout01'
+  input.oninput()
+  await host.click(/Review · 100 SEED/)
+  assert.equal(reviewed.steps.at(-1).method,'paidRename')
+  assert.match(host.text(),/Sprout01/)
+})
+
+test('the plaza noticeboard keeps the changelog and sends only a panel request, never a draw, name or payment',()=>{
+  const createElement=tag=>({tag,children:[],listeners:{},append(el){this.children.push(el)},setAttribute(){},
+    getContext:()=>({fillRect(){}}),addEventListener(key,fn){this.listeners[key]=fn},close(){this.open=false},showModal(){this.open=true}})
+  const body=createElement('body')
+  const source=readFileSync(new URL('../game/world/notice.js',import.meta.url),'utf8')
+  const make=runInNewContext(source+'\ncreateNoticeBoard',{document:{createElement,body}})
+  const events=[]
+  const board=make(visible=>events.push(visible),()=>events.push('rename'))
+  const dialog=body.children[0]
+  const btn=dialog.children.find(el=>el.className==='rename')
+  assert.equal(btn.textContent,'Rename character')
+  assert.ok(dialog.children.find(el=>el.tag==='section').children.length>=10)
+  btn.listeners.click()
+  assert.deepEqual(events,[])
+  board.open()
+  btn.listeners.click()
+  assert.deepEqual(events,[true,false,'rename'])
+  assert.deepEqual(readInteraction({action:'paidRename',detail:{id:77,fee:1,name:'fake'}}),['paidRename',{}])
+  assert.equal(readInteraction({action:'release'}),undefined)
+  const runtime=readFileSync(new URL('../game/world/runtime.js',import.meta.url),'utf8')
+  assert.ok(runtime.includes("createNoticeBoard(visible=>send({type:'bulletin',visible}),()=>action('paidRename'))"))
+})
+
+test('Editor noticeboard charges only the named practice character, never the wallet',async t=>{
+  const host=harness(t)
+  const s=createPractice(),f=practiceFarms(s)
+  f.renameCharacter(0,'Aqua')
+  await renderPaidRename(host,{practice:true,previewRename:f.previewRename,buyRename:f.buyRename})
+  assert.match(host.text(),/Practice · No wallet/)
+  const input=host.all().find(el=>el.tag==='input')
+  input.value='NewName'
+  input.oninput()
+  await host.click(/Review · 100 SEED/)
+  assert.equal(s.seed,900)
+  assert.equal(s.renameReceipts,100)
+  assert.equal(f.characterName(0),'NewName')
 })

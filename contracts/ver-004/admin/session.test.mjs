@@ -381,7 +381,14 @@ test(
     await assert.rejects(x.prepare({...cycle,args:[12,4,11800]}),/已变化/)
     await assert.rejects(x.prepare({...weights,args:[2,['1','1','1']]}),/已变化/)
     await assert.rejects(x.prepare({target:'PaidDraw',method:'openBatch',block:x.state.block,args:[2,m.addresses.Seed,seed(1),2,[1,1,1]],currency:'SEED',priorBatch:0}),/13/)
+    const feeChange={target:'PaidDraw',method:'setRenameFee',block:x.state.block,args:[seed(60)]}
+    assert.equal(x.state.renameFee,100)
+    await assert.rejects(x.prepare({...feeChange,args:[seed(10001)]}),/10,000/)
+    await x.send(feeChange,await x.prepare(feeChange))
+    await assert.rejects(x.prepare({...feeChange,args:[seed(75)]}),/已变化/)
     const configured=await x.reload()
+    assert.equal(configured.renameFee,60)
+    assert.ok(configured.history.some(e=>e.event==='RenameFeeChanged'))
     assert.deepEqual(configured.regrowth[12],[3,11750])
     assert.deepEqual(configured.starterWeights[1],['30','40','30'])
     assert.ok(configured.history.some(e=>e.event==='CropCycles'&&e.contract==='FarmRoster'))
@@ -1335,4 +1342,21 @@ test('earned and paid grant totals report deferred balances without counting act
   assert.equal(s.characterNames[0],'Aqua')
   const {doc}=await metadata(s,s.rows[0],{name:'Aqua',attributes:[]})
   assert.deepEqual(doc.attributes.slice(-5).map(t=>t.value),['Yes','Aqua','Yes','Named',0])
+})
+
+test('paid renames update the same token while name counts and treasury receipts remain separate',async()=>{
+  const {drawAbi,renameCost,renameValue}=await import('./draw.mjs')
+  const abi=new Interface(drawAbi),draw='0x'+'1'.repeat(40),alice='0x'+'2'.repeat(40)
+  const event=(name,...args)=>({address:draw,...abi.encodeEventLog(name,args)})
+  const s=initial(sample())
+  indexEvents(s,[event('CharacterRenamed',alice,0,'Aqua'),event('RenameFeeChanged',seed(75)),
+    event('RenamePaid',alice,0,seed(75)),event('CharacterRenamed',alice,0,'River7')],
+    {PaidDraw:{interface:abi}},{PaidDraw:draw})
+  assert.deepEqual(s.renameStats,{named:1,paid:1,income:seed(75)})
+  assert.equal(s.characterNames[0],'River7')
+  assert.equal(s.history.filter(e=>e.cash).length,0)
+  for(const f of [0,1,10000])assert.equal(renameValue(renameCost(f)),f)
+  for(const f of [-1,0.5,'1e2',10001])assert.throws(()=>renameCost(f))
+  assert.throws(()=>renameValue(1n))
+  assert.equal(s.history[1].event,'RenamePaid')
 })

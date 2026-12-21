@@ -27,7 +27,8 @@ export async function liveTraits(ctx,card,traits) {
       result.set('Character Name',name||card.name||'Character #'+token)
       result.set('Name Status',name?'Named':'Unnamed')
       result.set('Renamed',name?'Yes':'No')
-      result.set('Renames Remaining',name?'0':'1')
+      result.delete('Renames Remaining')
+      result.set('Free Renames Remaining',name?'0':'1')
       result.set('Ever Equipped',used?'Yes':'No')
     }
     if(category===3){

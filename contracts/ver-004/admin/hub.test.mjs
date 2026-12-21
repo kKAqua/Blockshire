@@ -395,6 +395,14 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
   assert.equal((app.innerHTML.match(/data-act="quote"/g)||[]).length,1)
   assert.doesNotMatch(app.innerHTML,/MockUSD|USDT/)
   assert.equal((app.innerHTML.match(/data-act="takeAsset"/g)||[]).length,5)
+  await click('renameFee')
+  assert.equal(String(fields.renamePrice.value),'100')
+  fields.renamePrice.value='10001'
+  await click('submit','',true)
+  assert.match(el('.err').textContent,/10,000/)
+  fields.renamePrice.value='0'
+  await accept()
+  assert.match(app.innerHTML,/付费改名已关闭/)
   await click('takeAsset','WishingPool')
   fields.recipient.value='0x'+'99'.repeat(20)
   fields.qty.value='11'

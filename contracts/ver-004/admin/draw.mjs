@@ -22,6 +22,15 @@ export function weightsFor(category,weights,starter=false) {
   guard(result.some(x=>x!=='0'),'至少选择一种款式')
   return result
 }
+export function renameCost(value){
+  guard(/^\d{1,5}$/.test(String(value))&&Number(value)<=10000,'请输入 0 至 10,000 的整数 SEED')
+  return String(parseUnits(String(value),18))
+}
+export function renameValue(wei){
+  const n=Number(formatUnits(wei,18))
+  guard(renameCost(n)===String(wei),'改名费用须为整数 SEED')
+  return n
+}
 export function drawPrice(currency,value) {
   const isSeed=currency==='SEED'
   guard(isSeed||currency==='USDC','本轮仅支持 SEED 或 USDC')
@@ -67,6 +76,7 @@ export async function readDraw(s,c,a,at) {
     Promise.all(drawKinds.map(i=>d.starterWeights(i,at))),
     c.Genesis.assigned(at),c.Genesis.administrativeFounders(at),
   ])
+  if(d.renameFee)s.renameFee=renameValue(await d.renameFee(at))
   s.assigned=Number(assigned)+Number(stock)
   s.starterLeft=Array.from(starter,Number)
   s.starterWeights=weights.map((w,i)=>weightsFor(i+1,Array.from(w,String),true))
@@ -87,6 +97,10 @@ export function previewBatch(s){
 export function demoDraw(s,op) {
   guard(op.target==='PaidDraw','不支持的抽卡操作')
   const [category,,price,supply,weights]=op.args
+  if(op.method==='setRenameFee'){
+    s.renameFee=renameValue(category)
+    return
+  }
   if (op.method==='setWeights') {
     s.starterWeights[category-1]=weightsFor(category,op.args[1],true)
     return
@@ -110,6 +124,10 @@ export const drawAbi=[
   'function game() view returns(address)',
   'function currentBatch() view returns(uint256)',
   'function grantAmount(address player) view returns(uint256)',
+  'function renameFee() view returns(uint256)',
+  'function setRenameFee(uint256 amount)',
+  'event RenameFeeChanged(uint256 amount)',
+  'event RenamePaid(address indexed player,uint256 indexed tokenId,uint256 fee)',
   'function characterName(uint256 tokenId) view returns(string)',
   'function renameCharacter(uint256 tokenId,string name)',
   'event CharacterRenamed(address indexed player,uint256 indexed tokenId,string name)',

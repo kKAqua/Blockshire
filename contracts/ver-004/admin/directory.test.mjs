@@ -184,6 +184,7 @@ test('operating snapshot is explicit, versioned independently, and does not copy
   live.world['animalCare-10']=[12500,20000,600000,1300000,75]
   live.world.feederPrice=[77]
   live.world.starterGrant=[650]
+  live.renameFee=0
   Object.assign(live.animalTerms[10],{rates:[5900,3100,1900,0],budget:271,units:17,used:'8',spent:'30',version:'100'})
   live.budgets[6]='2450000000000000000000'
   live.plan.breeds[10].cost=355
@@ -194,6 +195,8 @@ test('operating snapshot is explicit, versioned independently, and does not copy
   assert.deepEqual(record.animalTerms[10],{rates:[5900,3100,1900,0],budget:271,units:17})
   assert.equal(record.ranchPrices[10],355)
   assert.equal(record.starterGrant,650)
+  assert.equal(record.renameFee,0)
+  for(const v of [-1,10001,1.5])assert.throws(()=>checkOperating({...record,renameFee:v}))
   for(const v of [0,1001,1.5])assert.throws(()=>checkOperating({...record,starterGrant:v}))
   assert.equal(record.voucherPrices[10],416)
   assert.equal(record.animalCategoryBudget,2450)
@@ -202,6 +205,7 @@ test('operating snapshot is explicit, versioned independently, and does not copy
   const original=structuredClone(sandbox),next=restoreOperating(sandbox,record)
   assert.deepEqual(original,sandbox)
   assert.deepEqual(next.world.starterGrant,[650])
+  assert.equal(next.renameFee,0)
   assert.deepEqual(operatingDiff(operatingSnapshot(next),record),[])
   assert.deepEqual(next.animalTerms[10],{...record.animalTerms[10],used:'0',spent:'0',version:'1'})
   assert.equal(next.rows.find(r=>r.key==='6-1-5010').price.enabled,false)

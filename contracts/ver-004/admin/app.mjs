@@ -1,5 +1,5 @@
 import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=usdc1'
-import {drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs'
+import {renameCost,renameValue,drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs'
 import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs'
 import { world as atlasImage, farmPoint, atlasPlan, atlasHit } from '../../../frontend/ver-004/game/atlas.mjs'
 import { searchable, search, renderRows } from './directory.mjs?v=usdc1'
@@ -373,7 +373,7 @@ function reviewOperating(restore) {
     '将'+(session?'区块 #'+num(s.block):'当前沙盒')+'的农牧参数写入本机工具箱，供同一浏览器的 Editor 和 Studio 读取。')+
     '不会修改部署草稿、素材定稿和链上参数，不会请求钱包签名。')+
     dl([['已有快照',stored?'v'+expected+' · '+new Date(stored.savedAt).toLocaleString():'无'],
-      ['范围','新手奖励、16 款种子、11 个动物品种、喂食槽价格和动物分类预算']])+
+      ['范围','改名费用、新手奖励、16 款种子、11 个动物品种、喂食槽价格和动物分类预算']])+
     '<p class="hint">照料按饥饿、停产、濒死、饿死和每栏储粮上限排列。收购按健康、饥饿、停产、濒死排列。</p>'+
     table(['参数 · '+diff.length+' 项',restore?'沙盒当前值':'本机快照',restore?'载入后':'同步后'],
       diff.map(row=>tr(row.map(esc))).join(''),'diff')
@@ -1249,6 +1249,7 @@ async function confirm() {
         throw Error('采收规则已变化，请核对交易收据')
       if(action.target==='PaidDraw'){
         const [id,,price,supply,weights]=action.args
+        if(action.method==='setRenameFee'&&next.renameFee!==renameValue(id))throw Error('请核对改名费用与本次交易收据')
         if(action.method==='openBatch'&&(next.batch?.id!==action.priorBatch+1||next.batch.category!==id||
           next.batch.currency!==action.currency||String(next.batch.weights)!==String(weights)||
           next.batch.supply!==supply||parseUnits(next.batch.price,action.currency==='SEED'?18:6)!==BigInt(price)))
@@ -1298,7 +1299,8 @@ async function confirm() {
     dialog.close()
     render()
     let synced=''
-    if(action.target==='PaidDraw'&&s.batch&&window.BS?.writable&&window.BS.saveDraw){
+    if(action.method==='setRenameFee')synced=' · 在「同步到工具箱」确认后可在 Editor 公告牌预览'
+    if(action.target==='PaidDraw'&&action.method!=='setRenameFee'&&s.batch&&window.BS?.writable&&window.BS.saveDraw){
       try{
         await window.BS.saveDraw(previewBatch(s),action.drawRevision)
         synced=' · 已同步到本浏览器的 Editor 和 Studio'
@@ -2277,6 +2279,10 @@ function treasury() {
       table(['首装人物数','已发放次数','累计发放 · SEED','待领取 · SEED'],
         tr([s.grantStats.earned,s.grantStats.paid,fmt(s.grantStats.paidAmount),fmt(s.grantStats.pendingAmount)]))+
       '<p class="sub pad">激活只锁定每次奖励的金额。每个世代的每枚人物首次装配各奖励一次，同一钱包可多次获得。储备不足时累计到原钱包，补足后可逐笔领取。待领取总额未从可用储备中预扣。</p>':'')+
+    (s.renameFee!=null&&s.renameStats?
+      head('公告牌 · 人物改名',btn('renameFee',s.renameFee?s.renameFee+' SEED':'付费改名已关闭','mini'))+
+      table(['已命名人物数','付费改名次数','主金库总收入 · SEED'],
+        tr([s.renameStats.named,s.renameStats.paid,fmt(s.renameStats.income)])):'')+
     head('激活与主金库', '<div class="tools">' +
       (t.fixedSupply ? btn('reserve', 'SEED 划入储备', 'mini', '', BigInt(t.treasury) < 10n**18n || (live && s.owners.Treasury !== s.account) ? 'disabled' : '') : '') +
       btn('withdraw', icon('bank') + '提取 USDC', 'primary', '', live && s.owners.Treasury !== s.account ? 'disabled' : '') + '</div>') +
@@ -3440,6 +3446,8 @@ document.addEventListener('click', (e) => {
       }
       case 'sendTrial':
         return sendTrial(+v)
+      case 'renameFee':
+        return editRenameFee()
       case 'drawSettings':
         return drawSettings(Number(v))
       case 'starterWeights':
@@ -3771,6 +3779,17 @@ try {
 
 // The existing Genesis panel and settings directory share one issuance editor.
 const drawAccess=()=>!live||s.account===s.owners.Genesis
+function editRenameFee(){
+  const text='首次给未命名人物取名免费。后续改名需由持有人装配该人物后前往广场公告牌，费用直接进入主金库。填 0 仅关闭付费改名。'
+  const label=n=>n?n+' SEED':'付费改名已关闭'
+  if(!drawAccess())return show('人物改名费用',notice(text)+dl([['当前费用',label(s.renameFee)],['管理权限','Genesis 所有者']]))
+  editor('人物改名费用',notice(text)+field('renamePrice','整 SEED · 0 至 10,000',s.renameFee,'inputmode="numeric"'),()=>{
+    const wei=renameCost(value('renamePrice')),fee=renameValue(wei)
+    if(s.renameFee===fee)throw Error('改名费用没有变化')
+    return formOp('PaidDraw','setRenameFee',[wei],'人物改名费用',[['每次改名',label(s.renameFee),label(fee)]],
+      {impact:'费用变化后，旧的付费报价将失效。首次免费命名不受影响。'})
+  })
+}
 const drawVersion=()=>window.BS?.version?.('draw')??0
 const drawStatus=b=>!b?'未开放':b.open?'开放中':b.pending?'等待结算':b.sold===b.supply?'已售罄':'已关闭'
 const drawImpact='本批付款进入主金库。开放后，已装配的小屋收到通知。所有已激活钱包均可从广场许愿池参加，无需人物。关闭仅取消未售名额，已付款的请求继续结算。'

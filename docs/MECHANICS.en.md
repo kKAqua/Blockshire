@@ -44,7 +44,7 @@ flowchart TD
   A -->|Access| G
 ```
 
-**Character names.** Only an equipped character with `Name Status = Unnamed` can be named. The owner may set 1–10 ASCII letters or digits once, changing the status to `Named`. Either the unused right or the permanent name follows the token on sale. The independent `Renamed` trait changes from `No` to `Yes` when an override is recorded, even if it repeats the original name. [Character rights and claims](ver-004/MECHANICS.en.md#grant)
+**Character names.** An equipped character with `Name Status = Unnamed` can be named once for free using 1–10 ASCII letters or digits. The status becomes `Named` and `Renamed` changes from `No` to `Yes` even if the name matches the artwork label. Later changes at the plaza noticeboard cost 100 SEED each by default and must differ from the current name. The latest name or unused free choice follows the NFT on sale. [Character rights and claims](ver-004/MECHANICS.en.md#grant)
 
 A character grants management access. An activated wallet can equip a farm first, then attach a house. Each farm needs its own house. Choose another house to change its fixed layout. The wallet shares the same slots across all characters, with one farm per terrain by default. The ranch shares its farm’s map destination. Switching destinations changes only the current focus.
 
@@ -107,7 +107,7 @@ Repeated taming is allowed. Each wallet initially equips up to three pets in tot
 
 ```mermaid
 flowchart TD
-  A["Activation and paid draws"] --> T["Treasury"]
+  A["Activation, paid draws and name changes"] --> T["Treasury"]
   S["Official sales, market fees and settled wishes"] --> R["Buyback pool"]
   R --> J["Grants, buybacks and quest rewards"]
   N["Official inventory"] --> P["Shop sales and wish prizes"]

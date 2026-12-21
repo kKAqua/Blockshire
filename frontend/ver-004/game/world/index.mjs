@@ -1,7 +1,7 @@
 // The read-only renderer has an opaque origin, no RPC access and no transaction API.
 // Only these interaction intents can open a panel in the wallet-owning shell.
 const channel='blockshire:world:3'
-const simple=new Set(['well','market','camp','mailbox','bag','tasks','profile','help'])
+const simple=new Set(['well','market','camp','mailbox','paidRename','bag','tasks','profile','help'])
 const choices={npc:['npcId',1,3],plot:['plot',0,8],pen:['pen',0,2]}
 const kinds=new Set(['farm','room','ranch','market','tavern','custom'])
 const valid=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
@@ -116,7 +116,7 @@ export function mountWorld(container,initial,interact) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=multifarm1',import.meta.url).href
+    frame.src=new URL('scene.html?v=names1',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return
@@ -160,6 +160,7 @@ export function mountWorld(container,initial,interact) {
       if(link.to&&link.to!=='$stay')travel(link.to,link.key)
     }else if(!data.visiting&&m.type==='action'){
       const intent=readInteraction(m)
+      if(intent?.[0]==='paidRename'&&scene.kind!=='market')return
       if(intent?.[0]==='mailbox'&&scene.kind!=='farm')return
       if(intent?.[0]==='npc'&&intent[1].npcId===2&&scene.kind!=='market')return
       if(intent)interact(...intent)

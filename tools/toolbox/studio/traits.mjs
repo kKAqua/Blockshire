@@ -24,7 +24,7 @@ export function identityTraits(original,everEquipped=false,override=''){
    ['Character Name',override||original],
    ['Renamed',renamed?'Yes':'No'],
    ['Name Status',renamed?'Named':'Unnamed'],
-   ['Renames Remaining',renamed?0:1],
+   ['Free Renames Remaining',renamed?0:1],
  ].map(([trait_type,value])=>({trait_type,value}))
 }
 export function metadataFor(edition,token,look){

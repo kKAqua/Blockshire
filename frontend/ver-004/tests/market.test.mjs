@@ -339,5 +339,5 @@ test('listed characters disclose their single-use grant, even for character zero
   assert.match(used.summary,/starter grant has already been used/)
   name='Aqua'
   await assert.rejects(used.validate(),/Character status changed/)
-  assert.match((await quote()).summary,/Named · Renamed · Yes · Aqua is permanent/)
+  assert.match((await quote()).summary,/Named · Renamed · Yes · Aqua stays with the NFT/)
 })

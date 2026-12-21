@@ -98,7 +98,7 @@
   const breedPrices=[45,165,105,95,55,125,145,185,155,200,240]
   const farmKeys=[...Array.from({length:16},(_,i)=>3000+i),...breedPrices.map((_,i)=>5000+i)]
   const operatingDefaults=()=>({
-    schema:1,release,savedAt:0,starterGrant:1000,
+    schema:1,release,savedAt:0,starterGrant:1000,renameFee:100,
     regrowth:Array.from({length:16},(_,i)=>[6,12,13].includes(i)?[2,12500]:[1,10000]),
     lifespans:Object.fromEntries(farmKeys.map(id=>[id,id<5000?864000:6048000])),
     animalCare:breedPrices.map(()=>[9000,18000,540000,1296000,48]),
@@ -110,6 +110,8 @@
   const list=(o,n)=>Array.isArray(o)&&o.length===n&&Object.keys(o).length===n&&Array.from(o).every(v=>v!=null)
   function validOperating(v){
     const keys=Object.keys(operatingDefaults())
+    if(v?.renameFee===undefined)keys.splice(keys.indexOf('renameFee'),1)
+    else if(!positive(v.renameFee,0,10000))return false
     if(v?.starterGrant===undefined)keys.splice(keys.indexOf('starterGrant'),1)
     else if(!positive(v.starterGrant,1,1000))return false
     if(v?.regrowth===undefined)keys.splice(keys.indexOf('regrowth'),1)

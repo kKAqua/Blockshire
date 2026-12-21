@@ -28,7 +28,7 @@ Activation initially costs 1 Base Sepolia test USDC and locks a 1,000 SEED start
 
 The first generation of characters, houses, farms and pets is called Genesis. Each asset category can release generations independently, with permanent generation identities. Genesis has 13 unique ERC-721 characters with IDs 0–12, one for each original race. The [final roster](MECHANICS.en.md#s08) includes five male and six female characters, Void with neutral gender and Zero with only a race component. All future characters belong to these same 13 races. Cross-generation equipment and trading are design targets.
 
-Only equipped characters with `Name Status = Unnamed` may be named. Saving 1–10 ASCII letters or digits changes the status to `Named` permanently. The unused right follows the NFT. A recorded name persists on transfer and sets `Renamed = Yes` even if it matches the original. [Character grants and names](ver-004/MECHANICS.en.md#grant)
+An equipped character with `Name Status = Unnamed` can be named once for free using 1–10 ASCII letters or digits. The status becomes `Named` and `Renamed` changes from `No` to `Yes` even if the name matches the artwork label. Later changes at the plaza noticeboard cost 100 SEED each by default and must differ from the current name. The latest name or unused free choice follows the NFT on sale. [Character grants and names](ver-004/MECHANICS.en.md#grant)
 
 ## Houses, farms and ranches
 

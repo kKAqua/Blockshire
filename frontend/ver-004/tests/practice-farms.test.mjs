@@ -513,7 +513,7 @@ test('a short reserve defers the original grant without blocking equip or allowi
   assert.throws(()=>claimGrant(s),/No starter/)
 })
 
-test('character names are permanent per token and unused rights survive unequip or transfer',()=>{
+test('free naming is once per token and unused rights survive unequip or transfer',()=>{
   const s=createPractice(false,{character:null,usedCharacters:[13]})
   const f=practiceFarms(s,{hero:null})
   assert.throws(()=>f.renameCharacter(13,'Cat'),/Equip/)
@@ -528,7 +528,7 @@ test('character names are permanent per token and unused rights survive unequip 
   f.setCharacter(null)
   f.setCharacter(1)
   assert.equal(f.characterName(13),'AbC1234567')
-  assert.throws(()=>f.renameCharacter(1,'B'),/permanent/)
+  assert.throws(()=>f.renameCharacter(1,'B'),/Free naming/)
   assert.equal(f.characterName(1),'A')
   assert.equal(s.seed,1000)
   f.setCharacter(0)
@@ -536,5 +536,42 @@ test('character names are permanent per token and unused rights survive unequip 
   f.setCharacter(null)
   f.setCharacter(0)
   assert.equal(f.characterName(0),'Aqua')
-  assert.throws(()=>f.renameCharacter(0,'Aqua'),/permanent/)
+  assert.throws(()=>f.renameCharacter(0,'Aqua'),/Free naming/)
+})
+
+test('noticeboard renames cost the current fee, keep the first name used and leave the buyback reserve untouched',()=>{
+  const s=createPractice()
+  const rule={}
+  const bridge={read:(topic,version)=>topic==='operating'&&version==='ver-004-rc4'?rule:null}
+  const f=practiceFarms(s,{bridge})
+  const unit=10n**18n
+  const reserve=s.treasury
+  assert.deepEqual(f.previewRename(),{id:0n,name:'',fee:100n*unit,balance:1000n*unit})
+  assert.throws(()=>f.buyRename(f.previewRename(),'Bob'),/free/)
+  f.renameCharacter(0,'Aqua')
+  const initial=f.previewRename()
+  for(const bad of ['Aqua','','bad name','cat_1','猫','12345678901','abc\n'])assert.throws(()=>f.buyRename(initial,bad),/different|letters/)
+  f.setCharacter(null)
+  assert.equal(f.previewRename(),undefined)
+  assert.throws(()=>f.buyRename(initial,'Bob'),/Equip/)
+  f.setCharacter(0)
+  rule.renameFee=0
+  assert.throws(()=>f.buyRename(initial,'Bob'),/disabled/)
+  rule.renameFee=10000
+  assert.throws(()=>f.buyRename(initial,'Bob'),/changed/)
+  assert.throws(()=>f.buyRename(f.previewRename(),'Bob'),/Not enough/)
+  assert.equal(s.seed,1000)
+  assert.equal(s.renameReceipts,0)
+  assert.equal(f.characterName(0),'Aqua')
+  rule.renameFee=100
+  assert.equal(f.buyRename(initial,'aqua'),true)
+  assert.throws(()=>f.buyRename(initial,'Bob'),/changed/)
+  assert.throws(()=>f.renameCharacter(0,'Bob'),/Free naming/)
+  rule.renameFee=73
+  assert.equal(f.buyRename(f.previewRename(),'B123456789'),true)
+  assert.equal(s.seed,827)
+  assert.equal(s.renameReceipts,173)
+  assert.equal(s.treasury,reserve)
+  assert.equal(s.grantCount,1)
+  assert.equal(f.characterName(0),'B123456789')
 })

@@ -126,7 +126,7 @@ function help(host,{open,state:s,rows=[],practice=false,c}){
   const lifecycle=practice||supportsAnimals(c)
   const routes=[
     ['First day',[
-      ['cottage-key','Activate your wallet','Connect on Base Sepolia. Keep some test ETH for fees. Check the test USDC price before activating. Activation opens paid Genesis draws at the Wishing Pool without a character. Each character earns SEED on its first equip across all owners. One wallet can collect multiple grants. Open Account to claim delayed payments or permanently rename your equipped character once.'],
+      ['cottage-key','Activate your wallet','Connect on Base Sepolia. Keep some test ETH for fees. Check the test USDC price before activating. Activation opens paid Genesis draws at the Wishing Pool without a character. Each character earns SEED on its first equip across all owners. One wallet can collect multiple grants. Open Account to claim delayed payments or name an unnamed character for free. For later changes, use the noticeboard beside the tavern.'],
       ['GenesisCharacters','Open your packs','Draw once each for a character, house and farm. Open the packs when they arrive. A character lets you manage all equipped farms. Assign one house per farm in your bag to enter. To trade for a missing card, use the BlockShire menu on the pack screen.'],
       ['map','Walk to the Market','Click or tap to walk. Use WASD or arrow keys to move, Shift to run and E to interact. Follow the path south or choose Market on the map.'],
       [7002,'Claim your starter tools','Talk to the Workshop owner for a watering can, bucket, hoe, hammer and sickle. Claim each once for free. Network fees apply. Replace broken or traded tools with SEED or trade with another player.'],

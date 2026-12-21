@@ -25,6 +25,8 @@ const abi=[
   'function grantAmount(address) view returns(uint256)',
   'function characterName(uint256) view returns(string)',
   'function renameCharacter(uint256,string)',
+  'function renameFee() view returns(uint256)',
+  'function paidRename(uint256,string,uint256)',
   'function pendingGrant(address) view returns(uint256)',
   'function characterGranted(uint256) view returns(bool)',
   'function claimGrant()',
@@ -306,6 +308,123 @@ export async function renderMail(host,ctx){
       }
     }catch{add(host,'p','Could not read all notices. Reopen the mailbox to try again.','warn')}
     finally{earlier.hidden=!cursor;earlier.disabled=false}
+  }
+  await load()
+}
+
+// The noticeboard can open a panel, never choose a token, fee, name or spender.
+// Read all four conditions at one block and repeat before authorizing payment.
+const renameChanged='The character or price changed. Refresh and review the name again.'
+const renameValid=text=>typeof text==='string'&&/^[A-Za-z0-9]{1,10}$/.test(text)
+const coins=value=>(value/seed).toLocaleString('en-US')+' SEED'
+export async function readPaidRename({c,a,state,account,provider}){
+  const id=state?.journey?.draws?.[0]?.equipped
+  ensure(state?.active&&state.playing&&unsigned(id)&&a.PaidDraw,renameChanged)
+  const at={blockTag:await provider.getBlockNumber()}
+  const [active,gear,owner,used,name,fee,balance,allowance]=await Promise.all([
+    c.Genesis.active(account,at),c.Homestead.equipped(account,at),c.GenesisCharacters.ownerOf(id,at),
+    c.PaidDraw.characterGranted(id,at),c.PaidDraw.characterName(id,at),c.PaidDraw.renameFee(at),
+    c.Seed.balanceOf(account,at),c.Seed.allowance(account,a.PaidDraw,at)
+  ])
+  ensure(active&&gear.hasCharacter&&gear.character===id&&same(owner,account)&&used&&
+    (name===''||renameValid(name))&&unsigned(fee)&&fee%seed===0n&&fee<=10000n*seed&&
+    unsigned(balance)&&unsigned(allowance),renameChanged)
+  return {id,name,fee,balance,allowance}
+}
+export function paidRenamePlan(ctx,q,name){
+  ensure(renameValid(q.name)&&renameValid(name)&&q.name!==name&&q.fee>0n&&q.balance>=q.fee,renameChanged)
+  const steps=[]
+  if(q.allowance<q.fee)steps.push({target:'Seed',method:'approve',args:[ctx.a.PaidDraw,q.fee]})
+  steps.push({target:'PaidDraw',method:'paidRename',args:[q.id,name,q.fee]})
+  return {title:'Rename character #'+q.id,
+    summary:'Pay '+coins(q.fee)+' to the game treasury to change '+q.name+' to '+name+'. This cancels any listing for this character. The new name follows the NFT.',
+    steps,validate:async()=>{
+      const next=await readPaidRename(ctx)
+      ensure(q.id===next.id&&q.fee===next.fee&&q.name===next.name&&next.balance>=next.fee&&
+        next.allowance===q.allowance,renameChanged)
+    }}
+}
+export async function renderPaidRename(host,ctx){
+  const root=add(host,'section',null,'release-pool character-name')
+  const live=()=>root.isConnected!==false&&(!root.closest?.('dialog')||root.closest('dialog').open)
+  let busy=false
+  async function load(){
+    if(busy||!live())return
+    busy=true
+    root.replaceChildren()
+    add(root,'p','Checking the equipped character and current price…','muted')
+    try{
+      const q=ctx.practice?await ctx.previewRename():await readPaidRename(ctx)
+      if(!live())return
+      root.replaceChildren()
+      const bar=add(root,'div',null,'wish-line')
+      add(bar,'h3','Character #'+q.id)
+      add(bar,'strong',q.name||'Unnamed')
+      if(ctx.practice)add(root,'small','Practice · No wallet','muted')
+      if(!q.name){
+        add(root,'p','First name free. Name this character in Account before using the paid service.')
+        button(root,'Open Account',()=>ctx.open('profile'))
+        return
+      }
+      if(!q.fee){
+        add(root,'p','Paid name changes are currently closed.')
+        button(root,'Refresh',load)
+        return
+      }
+      const cost=add(root,'div',null,'wish-line')
+      add(cost,'span','Rename fee')
+      add(cost,'strong',coins(q.fee))
+      add(root,'small','Balance · '+coins(q.balance),'muted')
+      if(q.balance<q.fee){
+        add(root,'p','Insufficient SEED for this name change.','warn')
+        button(root,'Refresh',load)
+        return
+      }
+      const label=add(root,'label','New name · 1–10 letters (A–Z, a–z) or digits')
+      const input=add(label,'input')
+      input.type='text'
+      input.autocomplete='off'
+      input.autocapitalize='off'
+      input.spellcheck=false
+      input.required=true
+      input.pattern='[A-Za-z0-9]{1,10}'
+      input.placeholder='New character name'
+      const summary=add(root,'p',null,'muted')
+      summary.setAttribute('aria-live','polite')
+      const review=button(root,'Review · '+coins(q.fee),async()=>{
+        const next=input.value
+        if(!live()||busy||!renameValid(next)||next===q.name)return
+        busy=true
+        input.disabled=review.disabled=true
+        try{
+          const ok=ctx.practice?await ctx.buyRename(q,next):await ctx.send(paidRenamePlan(ctx,q,next))
+          if(ok&&live()){
+            root.replaceChildren()
+            add(root,'h3',next)
+            add(root,'p','Name updated for character #'+q.id+'.')
+          }
+        }catch{if(live())add(root,'p',renameChanged,'warn')}
+        finally{
+          busy=false
+          if(live()){input.disabled=false;update()}
+        }
+      },'wish-go')
+      function update(){
+        const next=input.value
+        review.disabled=!renameValid(next)||next===q.name
+        summary.textContent=!next?'The new name follows this NFT. It cancels any open listing.':
+          next===q.name?'Choose a different name.':review.disabled?'Use 1–10 English letters or digits.':q.name+' → '+next
+      }
+      input.oninput=update
+      update()
+      button(root,'Refresh price',load,'text')
+    }catch{
+      if(live()){
+        root.replaceChildren()
+        add(root,'p',renameChanged,'warn')
+        button(root,'Refresh',load)
+      }
+    }finally{busy=false}
   }
   await load()
 }

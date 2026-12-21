@@ -139,7 +139,7 @@ contract ConditionalTalentsTest is WorkshopFixture {
             AssetRegistry.Climate.Plains,
             8,
             b.matureAt,
-            keccak256(abi.encode(ALICE, uint8(0), b.crop, b.plantedAt)),
+            keccak256(abi.encode(address(home.cropland()), home.farmKey(ALICE), uint8(0), b.crop, b.plantedAt, b.harvestsLeft)),
             3,
             false
         );

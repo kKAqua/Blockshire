@@ -120,6 +120,6 @@ test('only unnamed equipped characters offer a one-use name review, including to
   assert.ok(!root.find('Review name'))
   root.replaceChildren()
   renderCharacterName(root,42n,'',undefined)
-  assert.ok(root.find('Name Status · Unnamed · Renamed · No · 1 rename left'))
+  assert.ok(root.find('Name Status · Unnamed · Renamed · No · 1 free rename left'))
   assert.ok(!root.find('Review name'))
 })

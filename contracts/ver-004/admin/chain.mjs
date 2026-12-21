@@ -1,7 +1,7 @@
 // No arbitrary contract calls or keys. A verified manifest and the app's own ABI
 // identify allowed destinations. The target contracts always enforce permissions.
 import { checkTargets, confirmWalletTx } from './wallet-check.mjs?v=usdc1'
-import {readDraw,weightsFor,batchArgs,caps,drawAbi} from './draw.mjs'
+import {readDraw,weightsFor,batchArgs,caps,drawAbi,renameValue} from './draw.mjs'
 import { rosterAbi, farmLimits, farmName, regrowthArgs } from './farm-roster.mjs'
 import { BrowserProvider, Contract, ZeroAddress, formatUnits, AbiCoder, keccak256, getAddress, zeroPadValue, id as topicHash } from 'ethers'
 import { verifyLive, network, check, physicalRoles, circleUSDC } from '../scripts/deploy-core.mjs?v=usdc1'
@@ -48,7 +48,7 @@ const allowed = {
   ],
   Homestead: ['registerPropertyWithBonuses'],
   FarmRoster: ['setLimits','nameFarm','setRegrowth'],
-  PaidDraw: ['openBatch','setWeights','closeBatch'],
+  PaidDraw: ['setRenameFee','openBatch','setWeights','closeBatch'],
   Habitat: ['setPetRule','setSpawnRule','setScoutCooldown','setEquipLimit','setPetTuning','setRepairPrice'],
   FarmBalance: ['setPalette','setCropRule', 'setBreedRule',...worldMethods],
   TalentLogic: ['setEffectBps', 'setFill', 'setDurability', 'setMaterialCost'],
@@ -120,6 +120,7 @@ export function indexEvents(s, logs, contracts, addresses) {
   s.wishingPool=!!addresses.WishingPool
   if(addresses.PaidDraw){
     s.grantStats={earned:0,paid:0,paidAmount:'0',pendingAmount:'0'}
+    s.renameStats={named:0,paid:0,income:'0'}
     s.grantCharacters={}
     s.characterNames={}
   }
@@ -264,10 +265,17 @@ export function indexEvents(s, logs, contracts, addresses) {
         item.label='USDC 划转 · '+formatUnits(a[2],6)+' USDC'
       if(contract==='PaidDraw'){
         if(name==='CharacterRenamed'){
-          check(!s.characterNames[a[1]]&&/^[A-Za-z0-9]{1,10}$/.test(a[2]),'人物命名事件无效')
+          if(!s.characterNames[a[1]])++s.renameStats.named
+          check(/^[A-Za-z0-9]{1,10}$/.test(a[2]),'人物命名事件无效')
           s.characterNames[a[1]]=a[2]
           item.label='人物 #'+a[1]+' · 已命名为 '+a[2]+' · '+a[0]
         }
+        if(name==='RenamePaid'){
+          ++s.renameStats.paid
+          s.renameStats.income=add(s.renameStats.income,a[2])
+          item.label='付费改名 · 人物 #'+a[1]+' · '+units(a[2])+' SEED · '+a[0]
+        }
+        if(name==='RenameFeeChanged')item.label='人物改名费用 · '+units(a[0])+' SEED'
         if(name==='GrantEarned'){
           check(!s.grantCharacters[a[1]],'人物奖励记录重复，请核对本轮合约')
           s.grantCharacters[a[1]]=true
@@ -761,6 +769,8 @@ export async function openRound(wallet, data, m, account) {
           const cost=formatUnits(price,currency==='SEED'?18:6).replace(/\.0$/,'')
           const args=batchArgs(shadow,a,kind,currency,cost,supply,weights)
           check(String(args)===String(op.args),'抽卡参数与预览不符')
+        }else if(op.method==='setRenameFee'){
+          check(op.args.length===1&&renameValue(op.args[0])!==state.renameFee,'改名费用没有变化')
         }else if(op.method==='setWeights')weightsFor(...op.args,true)
         else check(String(await c.PaidDraw.currentBatch())===String(op.args[0]),'批次已变化')
       }
@@ -820,6 +830,7 @@ export async function openRound(wallet, data, m, account) {
             return op.target==='WishingPool'?Promise.all([held,c.WishingPool.assigned(op.args[0],id,at)]):held
           }
           if(op.target==='PaidDraw'){
+            if(op.method==='setRenameFee')return c.PaidDraw.renameFee(at)
             if(op.method==='setWeights')return c.PaidDraw.starterWeights(id,at)
             if(op.method==='closeBatch')return c.PaidDraw.batch(id,at)
             return Promise.all([c.PaidDraw.currentBatch(at),c.PaidDraw.starterLeft(id,at),c.AttributeRegistry.genesisAvailability(id,at)])

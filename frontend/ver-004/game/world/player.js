@@ -558,7 +558,7 @@ async function estate(){
 async function market(){
   const {createWalk}=use('walk.mjs')
   const state={hero:BS.loadout.hero,night:live.night,pet:-1}
-  const board=createNoticeBoard(visible=>send({type:'bulletin',visible}))
+  const board=createNoticeBoard(visible=>send({type:'bulletin',visible}),()=>action('paidRename'))
   const labels={news:'Game updates',home:'Farm',inn:'The Blue Lantern',seeds:'Produce Stall',smith:'Workshop counter',forge:'Workshop',camp:'Caravan Camp',trade:'Player Market',river:'River Landing'}
   function open(id){
     if(id==='news'){game.stop();return board.open()}

@@ -403,6 +403,8 @@ export function draftPreview(data) {
   s.free=["0","26","26"]
   // A bound pool with ten SEED pending. No player keys are stored in a demo.
   s.wishingPool=true
+  s.renameFee=100
+  s.renameStats={named:0,paid:0,income:'0'}
   s.grantStats={earned:0,paid:0,paidAmount:'0',pendingAmount:'0'}
   s.wishEscrow=seed(10)
   s.custodyExtra={WishingPool:{Seed:seed(20),USDC:'0'}}
@@ -521,6 +523,9 @@ export function applyDemo(s, op) {
       s.regrowth[i]=[limit,bps]
       break
     }
+    case 'setRenameFee':
+      demoDraw(s,op)
+      break
     case 'openBatch':
     case 'closeBatch':
     case 'setWeights':

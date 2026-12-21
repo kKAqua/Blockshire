@@ -14,14 +14,19 @@ import {Equipment} from "../../src/Equipment.sol";
 import {FarmScenario} from "../FarmScenario.sol";
 
 contract SelectiveReceiver is ERC1155Holder {
+    address private immutable pets;
     bool public accepts;
+
+    constructor(address collection) {
+        pets = collection;
+    }
 
     function allow() external {
         accepts = true;
     }
 
     function onERC721Received(address, address, uint256, bytes calldata) external view returns (bytes4) {
-        return accepts ? this.onERC721Received.selector : bytes4(0);
+        return msg.sender != pets || accepts ? this.onERC721Received.selector : bytes4(0);
     }
 }
 
@@ -414,9 +419,14 @@ contract WildlifeTest is FarmScenario {
     }
 
     function testRejectingReceiverRetainsWinAndCannotDuplicate() public {
-        SelectiveReceiver wallet = new SelectiveReceiver();
+        // The wallet accepts its ERC721 farm, then rejects only the pet claim.
+        SelectiveReceiver wallet = new SelectiveReceiver(address(wild));
         address player = address(wallet);
         _join(player, 0);
+        assert(game.farms().ownerOf(home.farmKey(player)) == player);
+        vm.startPrank(BOB);
+        game.seed().transfer(player, 1000 ether);
+        vm.stopPrank();
         _wheat(player, 10);
         _sow(player, 0, 0);
         _scout(player, 0);

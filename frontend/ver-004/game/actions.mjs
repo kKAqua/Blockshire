@@ -1,7 +1,7 @@
 // Only the player's published contracts can be destinations or operators.
 // Display data, imported artwork and scene messages never describe calls.
 const actions={
-  PaidDraw:'buyDraw claimPaid settlePaid claimGrant renameCharacter',
+  PaidDraw:'buyDraw claimPaid settlePaid claimGrant renameCharacter paidRename',
   FarmRoster:'addFarm addWithHouse replaceWithHouse changeHouse clearHouse dropFarm',
   Genesis:'activateAtGrant drawGenesisBundle requestDraw requestAdminDraw claim',
   USDC:'approve',Seed:'approve',
@@ -66,7 +66,10 @@ export function playerAction(a,{target,method,args,farmKey},account){
   }
   if(target==='PaidDraw'){
     if(!a.PaidDraw)return false
-    if(method==='renameCharacter')return args.length===2&&validId(args[0])&&typeof args[1]==='string'&&/^[A-Za-z0-9]{1,10}$/.test(args[1])
+    if(method==='renameCharacter'||method==='paidRename'){
+      if(!validId(args[0])||typeof args[1]!=='string'||!/^[A-Za-z0-9]{1,10}$/.test(args[1]))return false
+      return method==='renameCharacter'?args.length===2:args.length===3&&whole(args[2])&&args[2]<=10000n*unit
+    }
     if(method==='claimPaid'||method==='settlePaid'||method==='claimGrant')return args.length===0
     const [batch,token,price]=args
     return args.length===3&&positive(batch)&&!!token&&
@@ -181,6 +184,7 @@ function paired(a,{target,method,args:[operator,value]},next){
   if(method==='setApprovalForAll'&&!value||method==='approve'&&operator===zero)return true
   if(!next||!a[next.target]||a[next.target]!==operator)return false
   const {method:action,args}=next
+  if(action==='paidRename')return target==='Seed'&&value===args[2]
   if(action==='buyDraw')return ['Seed','USDC'].includes(target)&&args[1]===a[target]&&value===args[2]
   if(target==='Seed'){
     switch(action){
@@ -203,7 +207,7 @@ export function validPlan(a,steps,account){
   if(!Array.isArray(steps)||!steps.length||!steps.every(step=>playerAction(a,step,account)))return false
   if(steps.length!==1&&steps.some(s=>s.method==='sellAnimalAt'||s.target==='FarmRoster'))return false
   if(steps.some(s=>s.target==='PaidDraw')&&!(steps.length===1||
-      steps.length===2&&steps[0].method==='approve'&&steps[1].method==='buyDraw'))return false
+      steps.length===2&&steps[0].method==='approve'&&['buyDraw','paidRename'].includes(steps[1].method)))return false
   if(steps.some(s=>s.method==='activateAtGrant')&&(steps.at(-1).method!=='activateAtGrant'||
     steps.length>2||(steps.length===2&&steps[0].target!=='USDC')))return false
   let next
@@ -226,8 +230,8 @@ export async function verifyTargets(a,m,steps,provider,digest){
   if(steps.some(s=>s.method==='sellAnimalAt'))names.add('RoundPolicy')
   if(names.has('PaidDraw')||names.has('WishingPool'))names.add('Genesis')
   if(steps.some(s=>s.method==='activateAtGrant'))names.add('USDC')
-  if(steps.some(s=>s.method==='claimGrant'))names.add('Seed')
-  if(steps.some(s=>s.method==='renameCharacter')){
+  if(steps.some(s=>s.method==='claimGrant'||s.method==='paidRename'))names.add('Seed')
+  if(steps.some(s=>s.method==='renameCharacter'||s.method==='paidRename')){
     names.add('GenesisCharacters')
     names.add('Homestead')
   }

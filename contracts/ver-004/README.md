@@ -27,9 +27,11 @@
 
 ### 角色名称与首次装配
 
-每个角色的 `Ever Equipped` 记录是否曾经装配。创世角色的官方名字是默认展示名，所有新角色的 `Name Status` 均为 `Unnamed`，`Renamed` 为 `No`，`Renames Remaining` 为 1。只有当前持有人装配了该角色且状态仍为 `Unnamed`，才可调用 `PaidDraw.renameCharacter(id, name)`。每个名字限 1–10 位 ASCII 字母和数字。未用的权利随角色转让。
+每个角色的 `Ever Equipped` 记录是否曾经装配。创世角色的官方名字是默认展示名，所有新角色的 `Name Status` 均为 `Unnamed`，`Renamed` 为 `No`，`Renames Remaining` 记录剩余免费次数，初始为 1。只有当前持有人装配了该角色且状态仍为 `Unnamed`，才可调用 `PaidDraw.renameCharacter(id, name)`。每个名字限 1–10 位 ASCII 字母和数字。未用的权利随角色转让。
 
-成功命名后状态变为 `Named`、`Renamed` 为 `Yes`，剩余次数为 0。即使输入与官方展示名相同，也按一次命名记录。再次转让、卸下或更换角色均不重置名称和补助。首次装配和命名都会使此前挂单失效。
+成功命名后状态变为 `Named`、`Renamed` 为 `Yes`，剩余免费次数为 0。即使输入与官方展示名相同，也按一次命名记录。再次转让、卸下或更换角色均不重置名称和补助。首次装配和命名都会使此前挂单失效。
+
+广场公告牌的 **Rename** 按钮提供独立的付费通道。当前持有人装配 `Named` 角色后调用 `PaidDraw.paidRename(id, name, expectedFee)`，新名称须与原名不同。付款直接进入 Treasury，保留 `Named` 和已使用的免费权益。默认每次 100 SEED。管理员调用 `setRenameFee` 按 18 位精度传入整枚 SEED，最高 10,000，设为 0 即暂停。价格不符或付款失败不会更名。
 
 ## 合约结构
 

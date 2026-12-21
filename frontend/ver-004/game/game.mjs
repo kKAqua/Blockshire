@@ -22,7 +22,7 @@ import {repeatOperation} from './repeat.mjs'
 import {createPlaza,sharedProfile} from './plaza.mjs?v=copse8'
 import {showDiscard} from './discard.mjs'
 import {showWish} from './plaza-wish.mjs?v=multifarm1'
-import {renderRelease,renderMail,hasMail,canOpenPool} from './release.mjs?v=multifarm1'
+import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=multifarm1'
 
 const $=id=>document.getElementById(id)
 const weather=['Clear','Rain','Thunderstorm','Snow']
@@ -82,7 +82,7 @@ function farmActions(current,valid){
     renameCharacter:(id,name)=>{
       if(!valid()||!validCharacterName(name)||current.state.journey.draws[0].equipped!==id)return
       return perform({action:'renameCharacter',id,name,heading:'Rename character #'+id,
-        summary:'Set the permanent name to '+name+'. This uses the only rename, even if it matches the current name. It cancels any open listing for this character. The name follows the NFT on sale.'})
+        summary:'Set the first name to '+name+' for free. Future changes cost SEED. This uses the free rename, even if it matches the current name. It cancels any open listing for this character. The name follows the NFT on sale.'})
     },
     removeCharacter:()=>valid()&&send({title:'Unequip character',
       summary:'Leave the world. Your farm and house assignments stay in place. Crops grow and animals keep aging. Equip a character again to manage them.',
@@ -139,8 +139,9 @@ function open(section,detail={}){
   }
   if(section==='release'&&(!canOpenPool(current?.state,sceneKind)||!current.c.PaidDraw||
     !['wish','release'].includes(dialog?.section)))return close()
+  if(section==='paidRename'&&(!current?.state.playing||sceneKind!=='market'||!current.c.PaidDraw))return close()
   if(section==='mailbox'&&(!current?.state.playing||sceneKind!=='farm'))return close()
-  const caption=section==='release'?'Genesis draw':section==='mailbox'?'Mailbox':section==='camp'&&detail.trail?realms[current?.state.ranch?.camp?.region]:null
+  const caption=section==='paidRename'?'Rename character':section==='release'?'Genesis draw':section==='mailbox'?'Mailbox':section==='camp'&&detail.trail?realms[current?.state.ranch?.camp?.region]:null
   const host=sheet(caption||(section==='journal'?'Farm journal':heading(section,detail,current?.state)),section)
   if(section==='journal'){
     if(!current?.state.playing)return close()
@@ -160,7 +161,7 @@ function open(section,detail={}){
     openPacks:()=>valid()&&setPacks(true),repeatPack:pool=>valid()&&repeatPack(pool),
     send:plan=>valid()&&send(plan),perform,performMany}
   if(section==='release')page.onBack=()=>open('wish')
-  const display=section==='release'?renderRelease:section==='mailbox'?renderMail:renderPanel
+  const display=section==='paidRename'?renderPaidRename:section==='release'?renderRelease:section==='mailbox'?renderMail:renderPanel
   display(host,ctx).catch(error=>{
     if(!valid())return
     host.replaceChildren()

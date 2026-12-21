@@ -23,7 +23,7 @@ Seed and adoption voucher purchases, tools, official sales, expansions, feeder u
 
 | Contract | Assets | Withdrawal authority and limits |
 | --- | --- | --- |
-| Treasury | Test USDC from activation and either SEED or test USDC from [paid draws](#draw) | The treasury owner selects the recipient and withdraws free assets |
+| Treasury | Test USDC from activation, SEED or test USDC from [paid draws](#draw), and SEED from [paid name changes](#grant) | The treasury owner selects the recipient and withdraws free assets |
 | BuybackTreasury | SEED for starter grants, buybacks and jobs | The Homestead owner may withdraw the available balance after live quest commitments |
 | OfficialStore | Official stock and repurchased items | The Homestead owner takes unlisted units first. Any excess reduces the quantity on sale |
 | RecipeVault | Shared crafting receipts, materials and equipment | The Homestead owner can withdraw free balances. Shared addresses are counted once |
@@ -212,28 +212,34 @@ The reserve returns to its starting balance. Four units and 16 SEED still count 
 The target is Base Sepolia, chain ID 84532. The fresh USDC setup has 19 actions including 10 direct creations, with 38 interface names at 31 addresses. Batch-capable wallets can submit 14 atomic batches instead of 19 individual transactions. Check the randomness budget before each paid release. The initial 39 requests cover the 13 starting sets. Verify the Wishing Pool deployment and binding separately. [Editor practice](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) needs no wallet and issues no real rewards. After [deployment](../../contracts/ver-004/ROUNDS.md#english), verify the manifest and bind the client.
 
 - Test farm-local bonuses, sales with live plots, detached growth and regrowth expiry. Check withdrawals mid-cycle, sales of dead livestock, shared feed, shortage rotation and refunds.
-- Verify zero SEED at activation, multiple character grants in one wallet, transfer history, single-grant retries, name rights and the Renamed trait and paid draws without a character. Check mail on all equipped houses and the independent Genesis draw at the pool. Test both currencies, inventory limits, delayed callbacks, claim retries, protected withdrawals and two-wallet sales of wheat and eggs.
+- Verify zero SEED at activation, multiple character grants in one wallet, transfer history, single-grant retries, free names and traits, noticeboard fees and stale quotes, and paid draws without a character. Check mail on all equipped houses and the independent Genesis draw at the pool. Test both currencies, inventory limits, delayed callbacks, claim retries, protected withdrawals and two-wallet sales of wheat and eggs.
 
 ## Start a farm
 
 Activation uses the round’s Base Sepolia test USDC, initially 1 USDC. It locks a starter amount, initially 1,000 SEED, and pays no SEED at activation. The configurable range of 1–1,000 whole SEED affects future activations. Check [initial availability](#draw) first.
 
 <a id="grant"></a>
-### First equip grants and permanent names
+### First equip grants and character names
 
 - The **first successful equip of each character NFT** earns one grant in every generation. Automatic and manual equips use the same rule. Earning a grant requires neither a farm nor a house.
 - At the default rate, one wallet earns 3,000 SEED for first equipping unused characters #0, #1 and a later-generation #13. Re-equipping #0 or selling it to a new owner never pays again. If the character has never been equipped, the first person to equip it earns their own activation quote.
 - A short reserve leaves equipment in place. Pending grants accumulate in the wallet that earned them. Each `PaidDraw.claimGrant()` call pays one locked amount. A failed claim preserves the full balance. Selling the NFT leaves the pending grant in the original wallet.
 - At the initial rate all 13 founders can earn 13,000 SEED combined. Ten additional characters equipped for the first time at 1,000 SEED each would require a further 10,000 SEED. Budget for potential grants, pending balances and normal buybacks before releasing another generation. Supply remains fixed for the round. Separate house, farm and other collections neither earn character grants nor add management slots.
 
-**Permanent names.** Only an equipped character with `Name Status = Unnamed` qualifies. Its owner can call `PaidDraw.renameCharacter(id, name)` once. Use 1–10 case-sensitive ASCII letters or digits. The grant may still be pending. Either the unused right or the permanent name follows the NFT on transfer. First equip and renaming invalidate existing character listings. Relist after checking the new terms.
+**First name.** An active wallet may name an equipped character with `Name Status = Unnamed` once for free from the profile using `PaidDraw.renameCharacter(id, name)`. The original artwork label leaves the free choice available. A pending starter grant does not prevent naming.
+
+**Paid changes.** Open the noticeboard beside the tavern in the [plaza](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=news) and select the rename button. Only the currently equipped `Named` character qualifies. Review the ID, old name, new name and price. Approve SEED and call `PaidDraw.paidRename(id, name, expectedFee)`. Each change costs 100 SEED by default, paid directly to Treasury. A changed fee, an insufficient balance or an exact match with the current name cancels the trade. Further changes can be purchased. The free choice never resets.
+
+The owner configures `PaidDraw.setRenameFee(amount)` in whole SEED from 1 to 10,000. Zero disables paid changes while keeping free naming available. The screen quotes `renameFee()` before confirmation.
+
+Both methods accept 1–10 case-sensitive ASCII letters or digits. The latest name or unused free choice follows the NFT. First equip and either kind of name change invalidate existing character listings. Relist after checking the new terms.
 
 | Independent trait | Stored name | After transfer |
 | --- | --- | --- |
 | `Name Status = Unnamed` | The original artwork label leaves the name available | The owner can name the character while equipped |
-| `Name Status = Named` | The character has a permanent name | No further name changes are allowed |
-| `Renamed = No` | No override has been saved | The buyer can rename the character while equipped |
-| `Renamed = Yes` | A nonempty override exists, even if it repeats the original name | The buyer keeps the saved name permanently |
+| `Name Status = Named` | The character has a player name | Further changes require payment at the noticeboard |
+| `Renamed = No` | No override has been saved | The buyer can name the character for free while equipped |
+| `Renamed = Yes` | A nonempty override exists, even if it repeats the original name | The buyer receives the latest name. Paid changes keep this flag at Yes |
 
 The `Renamed` trait is independent of the grant. Check `characterGranted(id)` separately before a trade.
 

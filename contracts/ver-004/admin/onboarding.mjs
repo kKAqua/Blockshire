@@ -145,8 +145,8 @@ export const validName=name=>typeof name==='string'&&/^[A-Za-z0-9]{1,10}$/.test(
 async function starterStatus(c, account, at, held) {
   const d=c.PaidDraw
   if(!d?.grantAmount)return {}
-  const [grant,pendingGrant,available]=await Promise.all([
-    d.grantAmount(account,at),d.pendingGrant(account,at),c.Seed.availableReserve(at),
+  const [grant,pendingGrant,available,renameFee]=await Promise.all([
+    d.grantAmount(account,at),d.pendingGrant(account,at),c.Seed.availableReserve(at),d.renameFee?.(at),
   ])
   requireState((grant===0n||validGrant(grant))&&
     (pendingGrant===0n||(pendingGrant>0n&&grant>0n&&pendingGrant%grant===0n))&&typeof available==='bigint',
@@ -169,7 +169,7 @@ async function starterStatus(c, account, at, held) {
       characterProfiles[id]={generation:Number(identity[0]),race:Number(identity[1]),design:Number(design[1])}
     }
   }
-  return {grant,pendingGrant,available,usedCharacters,characterNames,characterProfiles}
+  return {grant,pendingGrant,available,renameFee,usedCharacters,characterNames,characterProfiles}
 }
 export async function readOnboarding(c, a, account, at, active, chainId=84532) {
   if (!active) {
@@ -379,9 +379,11 @@ export function onboardingView(s, rows) {
       }
       hint+=' First equip earns '+payout+' once per character across all owners.'
       if(equipped!=null)hint+=j.characterNames[equipped]?' Named · Renamed Yes.':' Unnamed · Renamed No.'
+      if(equipped!=null&&j.characterNames[equipped]&&j.renameFee!=null)
+        hint+=j.renameFee?' Rename at the Plaza noticeboard for '+tokenAmount(j.renameFee,18)+' SEED.':' Paid renaming is closed.'
       if(equipped!=null&&j.characterNames[equipped]===''){
-        controls+='<label>One permanent rename <input id="renameCharacter" autocomplete="off" maxlength="10" pattern="[A-Za-z0-9]{1,10}" placeholder="A–Z, a–z, 0–9"></label>'+
-          button({action:'renameCharacter',id:equipped,heading:'Rename character',summary:'The new name is permanent, even after a sale. Confirming the same name uses the rename.'},'Rename')
+        controls+='<label>First name · free <input id="renameCharacter" autocomplete="off" maxlength="10" pattern="[A-Za-z0-9]{1,10}" placeholder="A–Z, a–z, 0–9"></label>'+
+          button({action:'renameCharacter',id:equipped,heading:'Rename character',summary:'The first name is free. Confirming the original name also uses this right. Later changes require SEED at the Plaza noticeboard.'},'Rename')
       }
     }
     for (const id of e.tokens??held) if (!needsFarm&&!occupied&&id!==(e.equippedToken??equipped)) {

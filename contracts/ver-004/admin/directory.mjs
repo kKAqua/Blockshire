@@ -68,6 +68,8 @@ export function directory(scope,rules) {
   }
   if(s.starterWeights)add(0,'Genesis 抽卡',s.batch?.open?'第 '+s.batch.id+' 批 · '+s.batch.price+' '+s.batch.currency+' / 抽':'付费抽卡未开放',[
     action('发行管理','drawSettings','','首抽 权重 付费 SEED USDC 供应量 批次 许愿池 openBatch closeBatch PaidDraw.setWeights')])
+  if(s.renameFee!=null)add(0,'人物改名费用',s.renameFee?s.renameFee+' SEED':'已关闭付费改名',[
+    action(scope.live&&s.owners.Genesis!==s.account?'查看':'调整','renameFee','','公告牌 付费改名 姓名 Name Status PaidDraw.setRenameFee')])
   const price=Number(s.quotes?.USDC??0)/1e6
   add(0,'USDC 激活单价',price?price+' USDC':'已关闭',[
     action(scope.live&&s.owners.Genesis!==s.account?'只读':'调整','quote','USDC','Genesis.setPrice 激活费')])

@@ -127,9 +127,10 @@ export function renderCharacterName(host,id,name,rename){
   if(name){
     add(box,'strong','',name)
     add(box,'small','muted','Name Status · Named · Renamed · Yes')
+    add(box,'small','muted','Visit the noticeboard by the tavern to change this name for SEED.')
     return
   }
-  add(box,'small','muted','Name Status · Unnamed · Renamed · No · 1 rename left')
+  add(box,'small','muted','Name Status · Unnamed · Renamed · No · 1 free rename left')
   if(!rename)return
   const form=add(box,'details','')
   add(form,'summary','','Rename character')
@@ -142,7 +143,7 @@ export function renderCharacterName(host,id,name,rename){
   input.placeholder='Character name'
   input.pattern='[a-zA-Z0-9]{1,10}'
   input.required=true
-  add(form,'small','muted','One permanent choice, even if you enter the original name. The name stays with the NFT.')
+  add(form,'small','muted','Your first name is free, even if it matches the original. Future changes cost SEED at the plaza noticeboard. The name stays with the NFT.')
   const review=action(form,'secondary','Review name',()=>{
     if(!review.disabled&&box.isConnected!==false&&validCharacterName(input.value))return rename(id,input.value)
   })

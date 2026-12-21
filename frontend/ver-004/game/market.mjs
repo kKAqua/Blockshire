@@ -56,7 +56,8 @@ function item(ctx,key,id,traits) {
   const design = traits?.typeId ?? id
   const row = (unique(key) && !traits) || (traits && traits.generation !== 1n) ? null :
     ctx.rows.find(r => r.collection === key && String(r.id) === String(design))
-  const name = (row?.name || key)+(key==='Farm'&&id>=5000n&&id<=5010n&&supportsAnimals(ctx.c)?' voucher':'')
+  const alias=key==='GenesisCharacters'&&ctx.state?.journey?.characterNames?.[id]
+  const name = (alias || row?.name || key)+(key==='Farm'&&id>=5000n&&id<=5010n&&supportsAnimals(ctx.c)?' voucher':'')
   return {key,id,image:row?.image,name:unique(key) || !row ? name+' #'+id : name}
 }
 async function held({account,c},key,id) {
@@ -108,7 +109,7 @@ export async function transferDetails({c,provider},key,id){
     const [used,name]=await Promise.all([c.PaidDraw.characterGranted(id,at),c.PaidDraw.characterName(id,at)])
     check(typeof used==='boolean'&&typeof name==='string'&&(!name||/^[a-zA-Z0-9]{1,10}$/.test(name)))
     return note+(used?' Its starter grant has already been used.':' Its first equip earns a starter grant.')+
-      (name?' Name Status · Named · Renamed · Yes · '+name+' is permanent.':' Name Status · Unnamed · Renamed · No · The new owner can rename it once after equipping it.')
+      (name?' Name Status · Named · Renamed · Yes · '+name+' stays with the NFT. Further changes cost SEED.':' Name Status · Unnamed · Renamed · No · The new owner can name it for free after equipping it.')
   }
   if(key!=='Farms')return ''
   const at=provider?.getBlockNumber?{blockTag:await provider.getBlockNumber()}:{}

@@ -306,7 +306,9 @@ export function connectFinal({current,notify,load,legacy,study,timing}){
    $('nameRights').open=false
    $('previewEquip').checked=false
    $('previewName').value=''
-   const grant=store.read?.('operating','ver-004-rc4')?.starterGrant??1000
+   const settings=store.read?.('operating','ver-004-rc4')
+   const grant=settings?.starterGrant??1000,fee=settings?.renameFee??100
+   $('renameCharge').textContent=fee?'Named characters can change to a different name at the Plaza noticeboard for '+fee.toLocaleString('en-US')+' SEED. This does not use a free rename.':'Paid renaming is currently closed. Free naming is unaffected.'
    $('rewardHint').textContent='First equip earns '+grant.toLocaleString('en-US')+' SEED at the current activation rate. Each character can earn it once, across all generations and owners.'
    for(const item of [...traits.filter(t=>!reserved.has(t.trait_type)),...(shown?identity:[])]){
 
@@ -329,7 +331,7 @@ export function connectFinal({current,notify,load,legacy,study,timing}){
      try{
        rows=identityTraits(original,equip.checked,field.value)
        field.setAttribute('aria-invalid','false')
-       hint.textContent=field.value?'Named · Renamed Yes · 0 remaining':'Unnamed · Renamed No · 1 remaining'
+       hint.textContent=field.value?'Named · Renamed Yes · 0 free changes left':'Unnamed · Renamed No · 1 free change left'
      }catch(err){
        field.setAttribute('aria-invalid','true')
        hint.textContent=err.message

@@ -22,7 +22,7 @@ const time=ticks=>{
   if(seconds>=3600)return Math.floor(seconds/3600)+'h '+Math.floor(seconds%3600/60)+'m'
   return Math.floor(seconds/60)+'m '+String(seconds%60).padStart(2,'0')+'s'
 }
-const names={confirmName:'Confirm character name',release:'Genesis draw',mailbox:'Mailbox',propertyReview:'Review property trade',releaseFarm:'Unequip farm',journal:'Farm journal',profile:'Practice farm',restock:'Shop restocking',feeder:'Automatic feeding',forecast:'Time & rain',tasks:'First harvest',market:'Player market',animalOrder:'List a chicken',animalReview:'Review animal trade',camp:'Camp'}
+const names={paidRename:'Rename character',confirmRename:'Confirm paid rename',confirmName:'Confirm character name',release:'Genesis draw',mailbox:'Mailbox',propertyReview:'Review property trade',releaseFarm:'Unequip farm',journal:'Farm journal',profile:'Practice farm',restock:'Shop restocking',feeder:'Automatic feeding',forecast:'Time & rain',tasks:'First harvest',market:'Player market',animalOrder:'List a chicken',animalReview:'Review animal trade',camp:'Camp'}
 const npc=['','The Blue Lantern','Workshop','Produce stall']
 const tools=['Watering can','Bucket','Hoe','Hammer','Sickle']
 const unit=10n**18n
@@ -284,6 +284,7 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
     if(!farms.playable&&!['confirmName','release','bag','releaseFarm','profile','album','forecast','market','propertyReview','animalReview','animalOrder'].includes(section))
       return open('bag',{},'Equip a character, a farm and a house to resume.')
     if(section==='release'&&farms.playable&&site!=='market')return
+    if(['paidRename','confirmRename'].includes(section)&&site!=='market')return
     if(['plot','well'].includes(section)&&site!=='farm'||section==='pen'&&site!=='ranch')return open('journal')
     if(section==='npc'&&site!==[null,'tavern','market','market'][detail.npcId])return open('map')
     const title=section==='npc'?npc[detail.npcId]:names[section]||heading(section,detail)
@@ -358,7 +359,7 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
       const {id,name}=detail
       back(()=>open('profile'))
       line('Character #'+id+' · '+name,'study-note')
-      line('This permanently sets Name Status to Named and Renamed to Yes, even if the name matches the original. The name follows the NFT. Practice resets when you leave.')
+      line('This uses the free name and sets Name Status to Named and Renamed to Yes, even for the original name. Later changes cost SEED at the plaza noticeboard. Practice resets when you leave.')
       button(nav(),'Confirm name',()=>{
         if(ended||!host.isConnected)return
         try{
@@ -368,6 +369,34 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
         }catch(error){open('profile',{},error.message)}
       })
       see(nav(),'Cancel','profile')
+      return
+    }
+    if(section==='paidRename'){
+      const valid=()=>host.isConnected&&!ended&&site==='market'&&farms.playable
+      return import('./release.mjs?v=multifarm1').then(({renderPaidRename})=>{
+        if(!valid())return
+        return renderPaidRename(host,{practice:true,rows:design.rows,open,previewRename:farms.previewRename,
+          buyRename:async(quote,name)=>{
+            if(valid())open('confirmRename',{quote,name})
+            return false
+          }})
+      }).catch(()=>{if(valid())line('Unable to load the name service. Close it and try again.')})
+    }
+    if(section==='confirmRename'){
+      const {quote,name}=detail
+      if(!quote)return open('paidRename')
+      back(()=>open('paidRename'))
+      line('Character #'+quote.id+' · '+quote.name+' → '+name,'study-note')
+      line('Pay '+(quote.fee/unit).toLocaleString('en-US')+' SEED to the treasury. The new name stays with the NFT. Future changes still cost SEED. Practice resets when you leave.')
+      button(nav(),'Pay and rename',()=>{
+        if(ended||!host.isConnected||site!=='market'||!farms.playable)return
+        try{
+          farms.buyRename(quote,name)
+          repaint()
+          open('profile',{},'Character #'+quote.id+' renamed to '+name+'.')
+        }catch(error){open('paidRename',{},error.message)}
+      })
+      see(nav(),'Cancel','paidRename')
       return
     }
     if(section==='release'||section==='mailbox'){
@@ -1033,6 +1062,7 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
   })
   const stopPreview=watchPracticeRules(s,bridge,()=>{
     const {section,detail,host}=currentPanel||{}
+    if(panel.open&&host?.isConnected&&['paidRename','confirmRename'].includes(section))return open('paidRename',{},'Review the latest name and fee.')
     if(panel.open&&host?.isConnected&&['profile','npc','plot','pen','market','animalOrder','animalReview','bag'].includes(section)){
       const message=s.operatingAt?'Dashboard settings updated. Review the new terms.':'Practice defaults restored.'
       // Replace an open confirmation so an old amount cannot be accepted.

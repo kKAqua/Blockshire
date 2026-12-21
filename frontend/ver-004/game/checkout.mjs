@@ -24,7 +24,8 @@ export function describe({target,method,args},addresses){
   }
   if(method==='buyDraw')return 'Release #'+args[0]+' · Spend '+(args[1]===addresses.USDC?tokenAmount(args[2])+' test USDC':units(args[2])+' SEED')
   if(method==='settlePaid')return 'Resolve paid draws in order'
-  if(method==='renameCharacter')return 'Character #'+args[0]+' · Permanent name · '+args[1]
+  if(method==='renameCharacter')return 'Character #'+args[0]+' · First name · '+args[1]+' · Free'
+  if(method==='paidRename')return 'Character #'+args[0]+' · Rename to '+args[1]+' · '+units(args[2])+' SEED'
   if(method==='claimGrant')return 'Collect your pending starter grant'
   if(method==='claimPaid')return 'Claim the reserved Genesis NFT'
   if(method==='unequip')return 'Unequip character'

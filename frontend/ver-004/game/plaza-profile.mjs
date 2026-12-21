@@ -205,7 +205,7 @@ function details(host,{row,label,pet,character},ctx){
   status.setAttribute('role','status')
   const unique=[]
   if(character){
-    unique.push(['Character Name',row.name],['Name Status',character.name?'Named':'Unnamed'],['Renamed',character.name?'Yes':'No'],['Renames Remaining',character.name?'0':'1'])
+    unique.push(['Character Name',row.name],['Name Status',character.name?'Named':'Unnamed'],['Renamed',character.name?'Yes':'No'],['Free Renames Remaining',character.name?'0':'1'])
   }
   if(pet?.traits){
     const t=pet.traits

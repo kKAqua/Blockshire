@@ -366,6 +366,13 @@ contract HomesteadTest {
             home.harvest(i);
             assert(items.balanceOf(ALICE, 4000 + uint256(i)) == expected[i]);
         }
+        // The first six beds clear, while strawberries retain one regrowth.
+        assert(home.planted(ALICE) == 1);
+        (Homestead.Bed memory strawberry, bool ready) = home.inspect(ALICE, 6);
+        assert(!ready && strawberry.harvestsLeft == 1);
+        vm.roll(1000 + 120 * 900 + strawberry.clock.duration);
+        home.harvest(6);
+        assert(items.balanceOf(ALICE, 4006) == 2 * expected[6]);
         assert(home.planted(ALICE) == 0);
         vm.stopPrank();
     }
@@ -411,7 +418,7 @@ contract HomesteadTest {
         vm.startPrank(ALICE);
         home.harvest(0);
         assert(items.balanceOf(ALICE, 4014) == 5 && items.balanceOf(ALICE, 4015) == 5);
-        assert(home.harvests(ALICE, 0) == 1 && home.harvests(BOB, 2) == 1 && home.harvests(ALICE, 2) == 0);
+        assert(home.harvests(ALICE, 0) == 1 && home.harvests(BOB, 2) == 1 && home.harvests(ALICE, 2) == 1 && home.harvests(ALICE, 1) == 0);
         vm.stopPrank();
     }
 }

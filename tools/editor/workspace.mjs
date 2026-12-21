@@ -25,7 +25,7 @@ for(const key of ['farms','owned','houses']){
   if(ids&&/^(?:\d{1,10},){0,63}\d{1,10}$/.test(ids)&&ids.split(',').every(id=>Number(id)<=(key==='houses'?2:0xffffffff)))
     farmPreview+='&'+key+'='+ids
 }
-const spot=url.searchParams.get('spot')
+const spot=url.searchParams.get('spot')==='board'?'news':url.searchParams.get('spot')
 const plazaPreview=url.searchParams.get('map')==='1'?'&plaza=1&map=1':
   url.searchParams.get('workshop')==='1'?'&workshop=1':
   url.searchParams.get('plaza')==='1'?'&plaza=1'+(['forge','stalls','trade','benches','news','west','camp','south','north','east','bridge','fishery','riverfront','woodpath'].includes(spot)?'&spot='+spot:''):''
@@ -100,6 +100,11 @@ function options(){
     link.href='?view=play&version=004&map=1&farms='+mounted.join(',')+'&owned='+ids.slice(0,64).join(',')
     link.textContent='多农场试玩 · 已装配 '+mounted.length+' 个 →'
     row.append(link);list.append(row)
+    const names=document.createElement('div'),board=document.createElement('a')
+    const fee=window.BS?.read('operating','ver-004-rc4')?.renameFee??100
+    board.href='?view=play&version=004&plaza=1&spot=news'
+    board.textContent='公告牌 · 人物改名 · '+(fee?fee+' SEED':'已关闭')+' →'
+    names.append(board);list.append(names)
     const batch=window.BS?.read('draw')
     for(const c of batch?[batch.category]:[1,2]){
       const release=document.createElement('div'),demo=document.createElement('a')

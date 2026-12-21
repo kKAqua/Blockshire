@@ -3,6 +3,7 @@
 import {equipGrant,practiceFields,vacateFarm,advance,animalFee} from './practice.mjs?v=multifarm1'
 
 const stride=2**32
+const seedUnit=10n**18n
 const typeId=key=>key%stride
 const names=['Emerald Plains','Sunshore Coast','Frostpeak Highlands']
 const homes=['Cabin','Villa','Treehouse']
@@ -190,12 +191,39 @@ export function practiceFarms(s,{region=0,house=0,hero=0,rows=[],bridge,defaults
   function characterName(id){
     return s.characterNames[id]??''
   }
+  function validateName(name){
+    check(typeof name==='string'&&/^[a-zA-Z0-9]{1,10}$/.test(name),'Use 1–10 letters A–Z, a–z or digits 0–9.')
+  }
   function renameCharacter(id,name){
     check(character!=null&&id===character,'Equip this character before naming it.')
-    check(!characterName(id),'This character already has a permanent name.')
-    check(typeof name==='string'&&/^[a-zA-Z0-9]{1,10}$/.test(name),'Use 1–10 letters A–Z, a–z or digits 0–9.')
+    check(!characterName(id),'Free naming is already used. Visit the plaza noticeboard to rename.')
+    validateName(name)
     s.characterNames[id]=name
     return name
+  }
+  // Read at both review and payment. Unlike the starter grant, this fee
+  // changes for everyone when the administrator publishes new terms.
+  function previewRename(){
+    if(character==null)return
+    let fee
+    try{fee=bridge?.read?.('operating','ver-004-rc4')?.renameFee}catch{}
+    return {id:BigInt(character),name:characterName(character),fee:BigInt(valid(fee,0,10000)?fee:100)*seedUnit,
+      balance:BigInt(s.seed)*seedUnit}
+  }
+  function buyRename(quote,name){
+    const current=previewRename()
+    check(current&&current.id===quote?.id,'Equip the quoted character before renaming.')
+    check(current.name,'Name this character for free in your profile first.')
+    check(current.fee>0n,'Paid renaming is disabled.')
+    check(quote.fee===current.fee&&quote.name===current.name,'The name or fee changed. Review the new terms.')
+    validateName(name)
+    check(name!==current.name,'Choose a different name.')
+    check(current.balance>=current.fee,'Not enough SEED.')
+    const paid=Number(current.fee/seedUnit)
+    s.seed-=paid
+    s.renameReceipts+=paid
+    s.characterNames[character]=name
+    return true
   }
   function assign(species,key,limit){
     check(valid(species,0,14),'Choose a pet.')
@@ -260,7 +288,7 @@ export function practiceFarms(s,{region=0,house=0,hero=0,rows=[],bridge,defaults
   }
 
   return {roster,label,grant,grantHouse,issued,available,houseName,bind,detach,equip,remove,select,assign,pets,sync,
-    setCharacter,characterName,renameCharacter,inventory,quote,trade,
+    setCharacter,characterName,renameCharacter,previewRename,buyRename,inventory,quote,trade,
     get active(){return active},
     get character(){return character},
     get playable(){return canPlay()},

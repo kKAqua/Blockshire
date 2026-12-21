@@ -136,7 +136,7 @@ export function renderCardDetail(host,row,{onBack,owned,ctx}){
   el(caption,'span','','Genesis '+card.category+' · #'+String(card.id).padStart(3,'0'))
   const label=el(caption,'span','book-status',owned?'Owned':'Locked')
   badge(label,owned)
-  el(info,'h3','',card.name)
+  const title=el(info,'h3','',card.name)
   const attrs=el(info,'dl','book-attrs')
   attrs.setAttribute('aria-label',card.name+' attributes')
   attrs.tabIndex=0
@@ -161,6 +161,12 @@ export function renderCardDetail(host,row,{onBack,owned,ctx}){
   return albumTraits(card,()=>{failed=true},ctx).then(async traits=>{
     if(!info.isConnected)return
     list(traits)
+    const name=card.kind===0&&new Map(traits).get('Character Name')
+    if(name&&name!==card.name&&/^[A-Za-z0-9]{1,10}$/.test(name)){
+      title.textContent=name
+      attrs.setAttribute('aria-label',name+' attributes')
+      art.innerHTML=front({...card,name})
+    }
     if(editorPet(card,ctx)&&!failed){
       const {subscribeRules,ruleTraits}=await editorRules()
       if(!info.isConnected)return
@@ -193,7 +199,11 @@ function subscribeCard(update,subscribe,panel){
 }
 export function renderAlbum(host,ctx){
   stopWatching?.()
-  const {rows,state,open,detail={}}=ctx
+  const {rows:catalog,state,open,detail={}}=ctx
+  const rows=catalog.map(row=>{
+    const name=row.collection==='GenesisCharacters'&&state?.journey?.characterNames?.[row.id]
+    return name?{...row,name}:row
+  })
   const [collection]=groups.find(([key])=>key===detail.collection)??groups[0]
   const set=rows.filter(r=>r.collection===collection)
   const row=set.find(r=>String(r.id)===detail.id)
