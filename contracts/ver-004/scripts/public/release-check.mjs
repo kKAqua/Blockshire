@@ -3,6 +3,28 @@ import { check, checkDeploymentTag, publicCreations, files, releaseTag, genesisI
 import { validatePlan } from '../model.mjs'
 import { unpack, checkUSDCProgress } from './wallet.mjs'
 
+export const actionLabels = {
+  EstateFactory:'部署农场资产与地块工厂',
+  FarmSupport:'部署农场管理与宠物属性支持合约',
+  BalanceFactory:'部署规则工厂',
+  RoundFactory:'部署游戏工厂并核对 USDC',
+  RoundRandomness:'部署随机数适配器',
+  Genesis:'部署 Genesis、SEED 和金库',
+  prepareGenesis:'提交创世配置',
+  finalizeGenesis:'确认配置并部署引擎',
+  Homestead:'部署家园、农牧参数表与 NFT',
+  Wildlife:'部署牧场与宠物',
+  linkHomestead:'关联家园',
+  linkWildlife:'关联牧场',
+  bind:'授权随机数调用',
+  Marketplace:'部署玩家市场、时钟和 NPC 委托板',
+  MintController:'部署铸造与官方商城',
+  bindEconomy:'绑定发行规则',
+  configureRound:'绑定时钟和委托板',
+  fund:'拨付随机数预算',
+  'open USDC':'开放 USDC 激活（每次 1 USDC）'
+}
+
 // Resolve only the fixed public artifact names. Neither a user nor a downloaded
 // configuration can supply URLs, target addresses, method names or transaction data.
 export async function decodeKit(release, data, readArtifact) {
