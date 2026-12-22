@@ -141,6 +141,18 @@
       return true
     })
   }
+  // Each entry previews one pool in isolation, using the same global budget.
+  function validEconomy(v){
+    if(!shape(v,['schema','cap','supply','rateBps','activityBps','cpiBps','dayLimit','taxBps','p2pBps','income','shares','pools'])||
+      v.schema!==1||!positive(v.cap)||!positive(v.supply,0,v.cap)||!positive(v.dayLimit,0)||
+      !positive(v.income,0,v.supply)||!positive(v.cpiBps,0)||!positive(v.rateBps,0,10000)||
+      !positive(v.activityBps,0,10000)||!positive(v.taxBps,0,9999)||!positive(v.p2pBps,0,9999)||
+      !list(v.shares,5)||!v.shares.every(n=>positive(n,0,10000))||v.shares.reduce((a,b)=>a+b)!==10000||
+      !v.pools||typeof v.pools!=='object'||Array.isArray(v.pools))return false
+    return Object.entries(v.pools).every(([key,pool])=>assets.has(key)&&
+      /^Farm\/1\/(?:400[0-9]|401[0-5]|600[0-9]|6010)$/.test(key)&&
+      shape(pool,['stock','reserve'])&&positive(pool.stock)&&positive(pool.reserve,1,v.supply-v.income))
+  }
   function validDraw(v){
     const weights=(w,min)=>list(w,3)&&w.every(x=>typeof x==='string'&&/^\d{1,20}$/.test(x)&&BigInt(x)>=BigInt(min)&&BigInt(x)<(1n<<64n))
     if(!shape(v,['id','category','currency','price','supply','sold','pending','open','weights','available','starterWeights'])||
@@ -153,6 +165,10 @@
       v.currency==='USDC'&&/^\d{1,4}(?:\.\d{1,6})?$/.test(v.price)&&Number(v.price)<=1000
   }
   const read = (topic,key) => {
+    if(topic==='economy'){
+      const value=getRow(topic)?.value
+      return !legacy&&!key&&validEconomy(value)?value:null
+    }
     if(topic==='draw'){
       const value=getRow(topic)?.value
       return !legacy&&!key&&validDraw(value)?value:null
@@ -194,7 +210,7 @@
   let selected = new URL(location.href).searchParams.get('asset')
   if (!assets.has(selected)) selected = ''
   let db,channel,renderBar = () => {}, unavailable = false
-  const badge = {draw:'Dashboard · 创世抽卡',farms:'Dashboard · 农场',operating:'Dashboard · 农牧参数',final:'NFT Studio', draft:'Studio 草稿', admin:'Dashboard', editor:'Editor'}
+  const badge = {economy:'Dashboard · 经济试算',draw:'Dashboard · 创世抽卡',farms:'Dashboard · 农场',operating:'Dashboard · 农牧参数',final:'NFT Studio', draft:'Studio 草稿', admin:'Dashboard', editor:'Editor'}
   function announce(row,remote){
     const {key,topic,at,seq} = row
     renderBar()
@@ -326,6 +342,11 @@
     get:key=>clone(current(key)),seed:key=>clone(assets.get(key)),history:key=>clone(history(key)),
     read:(topic,key)=>clone(read(topic,key)),version:(topic,key)=>getRow(topic,key)?.seq||0,
     operatingDefaults,
+    saveEconomy(value,expected){
+      if(legacy||tool!=='admin'||script.dataset.round!==release||!positive(expected,0)||!validEconomy(value))
+        throw Error('请在 Ver. 004 Dashboard 核对试算余额、交易税率和五项预算')
+      return write('economy','',clone(value),expected)
+    },
     saveDraw(value,expected){
       if(legacy||tool!=='admin'||script.dataset.round!==release||!positive(expected,0)||!validDraw(value))
         throw Error('请在 Ver. 004 Dashboard 核对抽卡批次和供应量')
@@ -353,6 +374,12 @@
     finalize:(item,baseRevision,draftVersion)=>write('final',item.key,clone(item),baseRevision,draftVersion),
     on(handler){listeners.add(handler);return ()=>listeners.delete(handler)}
   })
+  if(!legacy && typeof customElements!=='undefined' &&
+     (tool==='assets'||tool==='editor'||(tool==='admin'&&script.dataset.round===release))){
+    const moduleURL=new URL('economy-ui.mjs',root)
+    moduleURL.search=new URL(script.src).search
+    import(moduleURL.href).catch(e=>console.warn('SEED preview unavailable',e))
+  }
   function mount(){
     if(document.getElementById('bs-toolbar'))return
     const host=document.createElement('div')

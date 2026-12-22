@@ -8,9 +8,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; frame-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <title>BlockShire Editor · Ver. 003</title>
 <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQBAMAAADt3eJSAAAAKlBMVEVMaXEiESeWyiSe0SWXQSjF5juKviDGZTayVS9npRq03Cna71tifx1LTSDC7athAAAAAXRSTlMAQObYZgAAAAlwSFlzAAAD6AAAA+gBtXtSawAAAGZJREFUCJljYIABRkFBAQZGMBYUYBQNVWQQtl5lKBq6WJFByCjJRipS2ZCBUUhJU3KSoQCIYSmWpCgA0iarKCgAMSERZhSUwSiYKAimxUskOkBqGNvLSzwcwTIiLo5gXYKCIHvhAAD7jQ12/xAf1wAAAABJRU5ErkJggg==">
-<link rel="stylesheet" href="./workspace.css?v=trail1">
+<link rel="stylesheet" href="./workspace.css?v=economy1">
 <script src="../toolbox/catalog.js?v=opbuy1"></script>
-<script src="../toolbox/bridge.js?v=8f5529ce59fe" data-tool="editor" data-bar="off"></script>
+<script src="../toolbox/bridge.js?v=f67553460d15" data-tool="editor" data-bar="off"></script>
 </head>
 <body>
 <header class="workspace">
@@ -50,7 +50,11 @@
   <div id="status" role="status"><img width="40" height="40" alt=""><p>正在载入 BlockShire Editor…</p><button id="retry" hidden>重新载入</button></div>
   <noscript>请启用 JavaScript。</noscript>
 </main>
-<script type="module" src="./workspace.mjs?v=8f5529ce59fe"></script>
+<script type="module" src="./workspace.mjs?v=f67553460d15"></script>
+<dialog id="economy-preview" aria-label="SEED 经济试算">
+  <button id="dismiss-economy" aria-label="关闭经济试算" autofocus>关闭 ×</button>
+  <bs-economy mode="editor"></bs-economy>
+</dialog>
 <dialog id="route-options" aria-labelledby="routes-label">
   <button id="dismiss-routes" aria-label="关闭">×</button>
   <h2 id="routes-label">秘境路线</h2>

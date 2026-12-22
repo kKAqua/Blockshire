@@ -1,20 +1,20 @@
-import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=8f5529ce59fe'
-import {renameCost,renameValue,drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs?v=8f5529ce59fe'
-import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs?v=8f5529ce59fe'
-import { world as atlasImage, farmPoint, atlasPlan, atlasHit } from '../play/atlas.mjs?v=8f5529ce59fe'
-import { searchable, search, renderRows } from './directory.mjs?v=8f5529ce59fe'
+import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=f67553460d15'
+import {renameCost,renameValue,drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs?v=f67553460d15'
+import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs?v=f67553460d15'
+import { world as atlasImage, farmPoint, atlasPlan, atlasHit } from '../play/atlas.mjs?v=f67553460d15'
+import { searchable, search, renderRows } from './directory.mjs?v=f67553460d15'
 import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus,
-  operatingVersion, operatingSnapshot, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=8f5529ce59fe'
-import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=8f5529ce59fe'
-import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText, longestCycle } from './world.mjs?v=8f5529ce59fe'
-import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=8f5529ce59fe'
-import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=8f5529ce59fe'
+  operatingVersion, operatingSnapshot, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=f67553460d15'
+import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=f67553460d15'
+import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText, longestCycle } from './world.mjs?v=f67553460d15'
+import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=f67553460d15'
+import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=f67553460d15'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from './ethers.min.js'
-import { imageChange, imageIds } from './image-uri.mjs?v=8f5529ce59fe'
-import { icon } from './icons.mjs?v=8f5529ce59fe'
-import { openRound,wishingAbi } from './chain.mjs?v=8f5529ce59fe'
-import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs?v=8f5529ce59fe'
-import { genesisInput, releaseTag } from './deploy-core.mjs?v=8f5529ce59fe'
+import { imageChange, imageIds } from './image-uri.mjs?v=f67553460d15'
+import { icon } from './icons.mjs?v=f67553460d15'
+import { openRound,wishingAbi } from './chain.mjs?v=f67553460d15'
+import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs?v=f67553460d15'
+import { genesisInput, releaseTag } from './deploy-core.mjs?v=f67553460d15'
 import {
   key as designHash,
   groups,
@@ -59,7 +59,7 @@ import {
   burnPlan,
   metadata,
   pathOf,
-} from './model.mjs?v=8f5529ce59fe'
+} from './model.mjs?v=f67553460d15'
 
 const $ = (q) => document.querySelector(q),
   $$ = (q) => Array.from(document.querySelectorAll(q))
@@ -398,7 +398,7 @@ function reviewOperating(restore) {
 function systemPage(){
   const options=[
     ['policy','轮次控制','暂停或恢复各项业务，检查游戏时钟与随机数余额'],
-    ['treasury','资金金库','核对激活收入、回购资金及各金库资产'],
+    ['treasury','资金金库','核对收入和资产，试算 SEED 发行、动态定价、交易税和财政预算'],
     ['history','操作记录','按业务筛选变更、交易和资金流水'],
     ['genesis','部署草稿','设置新轮次初始参数，同步到 Studio、Editor 与部署页'],
   ]
@@ -1093,7 +1093,7 @@ async function petDetails(r,token) {
   if(!ids.includes(id))return
   const {Wildlife,Habitat}=session.contracts
   const [owner,pet,profile,{individual}]=await Promise.all([Wildlife.ownerOf(id,at),Wildlife.pets(id,at),
-    Habitat.individual(id,at),import('../play/pet-profile.mjs?v=8f5529ce59fe')])
+    Habitat.individual(id,at),import('../play/pet-profile.mjs?v=f67553460d15')])
   const team=await Habitat.equipped(owner,at)
   if(live!==session||s!==snapshot||page!=='nfts')return
   const x=individual(profile.appearance,profile.talentValue)
@@ -1317,7 +1317,7 @@ async function confirm() {
     }
     if(['setPetTuning','setPalette','setEquipLimit'].includes(action.method)||(action.method==='editDesignChecked'&&Number(action.args[0])===3)){
       try{
-        const {resizeParty}=await import('../../toolbox/pet-rules.mjs?v=8f5529ce59fe')
+        const {resizeParty}=await import('../../toolbox/pet-rules.mjs?v=f67553460d15')
         syncPetPreview()
         resizeParty(s.world.equipLimit[0])
         synced=' · 已同步本浏览器预览'
@@ -2261,6 +2261,7 @@ function treasury() {
   }).join('')
   return (
     title('资金金库', '激活和抽卡收入进入主金库。配方材料、官方库存和回购资金分别核算。', btn('cash', '资金流水')) +
+    (!live && window.BS?.saveEconomy ? '<bs-economy mode="admin"></bs-economy>' : '') +
     '<div class="metrics">' +
     metric('coins', 'blue', '主金库 USDC', t.USDC, 'USDC') +
     metric('coins', '', '激活单价', activationPrice(), 'USDC') +
@@ -3410,7 +3411,7 @@ document.addEventListener('click', (e) => {
       case 'petLab':
         return window.open('../toolbox/admin/pet-rules.html?asset='+encodeURIComponent('Wildlife/1/'+v),'_blank','noopener')
       case 'sendLimit': {
-        const {resizeParty,equipLimit}=await import('../../toolbox/pet-rules.mjs?v=8f5529ce59fe')
+        const {resizeParty,equipLimit}=await import('../../toolbox/pet-rules.mjs?v=f67553460d15')
         const n=s.world.equipLimit[0]
         return editor('同步到工具箱 · 队伍与个体规则',notice('同步装配、跟随、加成上限和新个体分布。仅影响当前浏览器的预览，不重抽练习收藏。')+
           dl([['当前',equipLimit()+' 只'],['同步后',n+' 只']]),()=>{
@@ -3697,7 +3698,7 @@ function assetInUrl(){
 }
 async function sendTrial(id){
   const selected=s, ticket=nonce
-  const rules=await import('../../toolbox/pet-rules.mjs?v=8f5529ce59fe')
+  const rules=await import('../../toolbox/pet-rules.mjs?v=f67553460d15')
   if(selected!==s||ticket!==nonce)return
   const rule=rules.validateRule({...s.spawnRules[id],...s.petRules[id]})
   const record=rules.draft(), rate=s.world.encounterRate[0], cooldown=s.world.scoutCooldown[0]
@@ -3739,6 +3740,7 @@ try {
     decorate(data.rows,bs)
     projectVersion=versionOf(bs)
     bs.on(event=>{
+      if(event.topic==='economy')return // Managed by the simulator, including stale edits.
       if(event.topic==='farms'&&event.remote&&!live){
         const rules=bs.read('farms')
         if(rules)s.farmLimits=farmLimits(rules.limit,rules.perType)
@@ -3751,7 +3753,7 @@ try {
         notify('工具箱有新的农牧快照。当前设置已保留，可在沙盒核对差异。')
       if(event.topic==='admin' && event.remote && event.key===releaseTag && projectVersion!==versionOf(bs))
         notify('另一页更新了部署草稿。请先导出未保存的修改，再载入新草稿。')
-      if(pending||dialog.open||document.activeElement?.matches?.('input,select,textarea')){
+      if(pending||dialog.open||document.activeElement?.matches?.('input,select,textarea,bs-economy')){
         refreshQueued=true
       } else render()
     })

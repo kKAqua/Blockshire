@@ -1,0 +1,195 @@
+// Executable policy model only. No storage, wallet, network or mint authority.
+// Quantities and SEED are whole units. USDC is counted separately in micro-USDC.
+const BPS = 10_000n
+const MAX = 2n**128n-1n
+const shares = ['market', 'npc', 'savings', 'ops', 'burn']
+const check = (ok, reason) => { if (!ok) throw new RangeError(reason) }
+const uint = value => integer(value,MAX)
+const wide = value => integer(value,2n**256n-1n)
+function integer(value,max) {
+  if (typeof value === 'number') check(Number.isSafeInteger(value), 'Unsafe integer')
+  else if (typeof value === 'string') check(/^\d+$/.test(value), 'Invalid digits')
+  else check(typeof value === 'bigint', 'Integer required')
+  const n = BigInt(value)
+  check(n >= 0n && n <= max, 'Integer out of range')
+  return n
+}
+function positive(value) {
+  const n = uint(value)
+  check(n > 0n, 'Positive amount required')
+  return n
+}
+function bps(value) {
+  const n = uint(value)
+  check(n <= BPS, 'Rate above 100%')
+  return n
+}
+const ceil = (n, d) => (n+d-1n)/d
+function sqrt(n) {
+  let a = n, b = (n+1n)/2n
+  while (b < a) { a = b; b = (a+n/a)/2n }
+  return a
+}
+
+// Both directions use the player's perspective. The tax never enters the pool.
+export function quote({stock,reserve,taxBps}, side, quantity) {
+  const x = positive(stock), y = positive(reserve), q = positive(quantity)
+  const t = bps(taxBps), buy = side === 'buy'
+  check(t < BPS && (buy || side === 'sell'), 'Invalid terms')
+  check(!buy || q < x, 'Keep nonzero stock')
+  const stockAfter = uint(buy ? x-q : x+q)
+  const gross = buy ? ceil(y*q,stockAfter) : y*q/stockAfter
+  const tax = ceil(gross*t,BPS)
+  const total = buy ? gross+tax : gross-tax
+  check(total > 0n, 'Zero net payment')
+  return {
+    side,quantity:q,gross,tax,total,stockAfter,
+    reserveAfter:uint(buy ? y+gross : y-gross)
+  }
+}
+
+export function allocate(income, weights) {
+  const amount = uint(income)
+  check(Array.isArray(weights) && weights.length === shares.length, 'Five shares required')
+  const rates = Array.from(weights,bps)
+  check(rates.reduce((a,b)=>a+b) === BPS, 'Budget must total 100%')
+  const out = {unallocated:amount}
+  shares.forEach((name,i)=>{
+    out[name] = amount*rates[i]/BPS
+    out.unallocated -= out[name]
+  })
+  return out
+}
+
+// One UTC day. Shadow output is a separate counterfactual, never a transfer.
+export function issuance({cap,supply,rateBps,activityBps,cpiBps,dayLimit}) {
+  const room = positive(cap)-uint(supply), limit = uint(dayLimit)
+  check(room >= 0n, 'Supply exceeds cap')
+  const numerator = room*bps(rateBps)*bps(activityBps)
+  const bound = limit < room ? limit : room
+  const constrain = amount => amount < bound ? amount : bound
+  const mint = constrain(numerator / (BPS*BPS))
+  const cpi = wide(cpiBps ?? 0n)
+  if (!cpi) return {room,mint,shadowMint:null,factorBps:null}
+  const factorBps = sqrt(BPS**3n / cpi)
+  const shadowMint = constrain(numerator * factorBps / (BPS**3n))
+  return {room,mint,shadowMint,factorBps}
+}
+
+// Pass comparable, completed-period prices in identical fixed-point units.
+// Never reweight remaining goods when one observation is missing.
+export function priceIndex(basket) {
+  let total = 0n, index = 0n, missing = false
+  for (const item of basket) {
+    const weight = bps(item.weightBps)
+    if (!weight) continue
+    const price = uint(item.price ?? 0n), base = uint(item.basePrice ?? 0n)
+    total += weight
+    if (!price || !base) missing = true
+    else index += weight*price/base
+  }
+  check(total === BPS, 'Basket must total 100%')
+  return missing || !index ? null : wide(index)
+}
+
+// One village consumption period. Used only on public commodity inventory.
+export function consumption({stock,inventoryFloor,population,perPersonBps,seasonBps}) {
+  const available = uint(stock)-positive(inventoryFloor)
+  const factors = [population,perPersonBps,seasonBps].map(uint)
+  check(factors.every(x=>x<2n**64n), 'Demand outside uint64')
+  const wanted = factors.reduce((a,b)=>a*b)/(BPS*BPS)
+  return available <= 0n ? 0n : wanted < available ? wanted : available
+}
+
+// Amounts reserved for different obligations must not overlap.
+export function withdrawable(balance,committed,reserved) {
+  const available = wide(balance)-wide(committed)-wide(reserved)
+  return available > 0n ? available : 0n
+}
+
+// One-market scenario. "outside" aggregates all holders outside this pool and
+// treasury. The scenario owns a single global issuance budget; do not add the
+// results of independent scenarios together. No wallet permissions are modeled.
+export function economy(config) {
+  const cap = positive(config.cap), rateBps = bps(config.rateBps)
+  const dayLimit = uint(config.dayLimit), delay = positive(config.delay)
+  const budget = Array.from(config.shares,bps)
+  allocate(0n,budget)
+  let s
+  function update(patch) {
+    const next = {...s,...patch,revision:(s?.revision ?? -1n)+1n}
+    for (const amount of Object.values(next)) uint(amount)
+    const held = next.reserve + next.npc + next.ops + next.unallocated +
+      next.savings + next.queued + next.market
+    check(held + next.outside === next.supply && next.supply <= cap, 'SEED imbalance')
+    check(next.reserve && next.stock && next.locked <= next.npc, 'Reserves impaired')
+    s = Object.freeze(next)
+    return s
+  }
+  const supply = uint(config.supply), reserve = positive(config.reserve)
+  const unallocated = uint(config.unallocated), market = uint(config.market)
+  const taxBps = bps(config.taxBps)
+  check(taxBps < BPS, 'Invalid tax')
+  update({
+    day:uint(config.day),stock:positive(config.stock),reserve,taxBps,supply,
+    outside:supply-reserve-unallocated-market,usdc:uint(config.usdc),unallocated,market,
+    npc:0n,locked:0n,savings:0n,queued:0n,readyDay:0n,ops:0n
+  })
+  return {
+    snapshot:()=>s,
+    preview:(side,q)=>({...quote(s,side,q),revision:s.revision}),
+    // "limit" is the minimum received on sale, maximum spent on purchase.
+    trade({revision,side,quantity},limit) {
+      check(uint(revision) === s.revision, 'Stale quote')
+      const result = quote(s,side,quantity)
+      const buy = side === 'buy'
+      check(buy ? result.total <= uint(limit) : result.total >= uint(limit), 'Slippage')
+      return update({stock:result.stockAfter,reserve:result.reserveAfter,
+        outside:s.outside+(buy ? -result.total : result.total),
+        unallocated:s.unallocated+result.tax})
+    },
+    receive(currency,value) {
+      const n = positive(value)
+      if (currency === 'USDC') return update({usdc:s.usdc+n})
+      check(currency === 'SEED','Unknown currency')
+      return update({unallocated:s.unallocated+n,outside:s.outside-n})
+    },
+    distribute() {
+      const a = allocate(s.unallocated,budget)
+      return update({unallocated:a.unallocated,market:s.market+a.market,npc:s.npc+a.npc,
+        savings:s.savings+a.savings,ops:s.ops+a.ops,supply:s.supply-a.burn})
+    },
+    fundMarket(value) {
+      const n = positive(value)
+      return update({market:s.market-n,reserve:s.reserve+n})
+    },
+    reserveReward(value) {
+      return update({locked:s.locked+positive(value)})
+    },
+    payReward(value) {
+      const n = positive(value)
+      return update({npc:s.npc-n,locked:s.locked-n,outside:s.outside+n})
+    },
+    queueSavings(value) {
+      const n = positive(value)
+      check(!s.queued, 'Already queued')
+      return update({savings:s.savings-n,queued:n,readyDay:s.day+delay})
+    },
+    withdraw(bucket,value) {
+      const n = positive(value)
+      if (bucket === 'usdc') return update({usdc:s.usdc-n})
+      if (bucket === 'queued') check(s.day>=s.readyDay && n===s.queued, 'Not ready')
+      else check(bucket==='ops' || bucket==='unallocated', 'Protected funds')
+      return update({[bucket]:s[bucket]-n,outside:s.outside+n})
+    },
+    // Advance to a new UTC boundary, once. Missed windows expire. Use only
+    // current headroom and the last completed activity window, never a backlog.
+    advance(day,activityBps,cpiBps) {
+      const d = uint(day)
+      check(d>s.day, 'Day already settled')
+      const signal = issuance({cap,rateBps,dayLimit,supply:s.supply,activityBps,cpiBps})
+      update({day:d,supply:s.supply+signal.mint,reserve:s.reserve+signal.mint})
+      return signal
+    }
+  }
+}

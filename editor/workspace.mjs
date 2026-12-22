@@ -16,6 +16,7 @@ other.searchParams.delete('workshop')
 other.searchParams.delete('spot')
 other.searchParams.delete('map')
 other.searchParams.delete('draw')
+other.searchParams.delete('economy')
 other.searchParams.delete('character')
 // Inventory overrides belong only to the wallet-free Editor.
 let farmPreview=url.searchParams.get('character')==='none'?'&character=none':''
@@ -44,7 +45,15 @@ if (candidate) {
   workshop.href='?view=play&version=004&workshop=1'
   workshop.textContent='工坊 ↗'
   workshop.title='Ver. 004 · 工坊室内预览，交易在室外条纹棚'
-  el('routes').before(plaza,workshop)
+  const pricing=document.createElement('button')
+  pricing.textContent='经济试算'
+  pricing.setAttribute('aria-haspopup','dialog')
+  pricing.title='用 Dashboard 的试算参数预览商品买卖'
+  const sheet=el('economy-preview')
+  pricing.onclick=()=>sheet.showModal()
+  el('dismiss-economy').onclick=()=>sheet.close()
+  el('routes').before(plaza,workshop,pricing)
+  if(url.searchParams.get('economy')==='1')sheet.showModal()
   document.querySelector('[role=tablist]').setAttribute('aria-label', 'Ver. 004 制作流程')
   el('tab-play').lastChild.textContent = 'Ver. 004 试玩'
   el('version-switch').textContent = '试玩 003 ↗'
@@ -209,7 +218,7 @@ async function mount(name, view) {
       frame.src = './encounters/?'+params
     } else {
       frame.src = name === 'play'
-        ? (candidate ? '../ver-004/play/editor.html?v=8f5529ce59fe'+lighting+plazaPreview+farmPreview+(preview?'&trail='+route:'')+(['1','house','farm'].includes(url.searchParams.get('draw'))?'&draw='+url.searchParams.get('draw'):'') : '../ver-003/play/editor.html')
+        ? (candidate ? '../ver-004/play/editor.html?v=f67553460d15'+lighting+plazaPreview+farmPreview+(preview?'&trail='+route:'')+(['1','house','farm'].includes(url.searchParams.get('draw'))?'&draw='+url.searchParams.get('draw'):'') : '../ver-003/play/editor.html')
         : (candidate ? '../toolbox/publish/?version=004' : '../toolbox/publish/')
     }
     await new Promise((resolve, reject) => {
