@@ -1,7 +1,7 @@
 import { Contract, ContractFactory, Interface, getCreateAddress, id, keccak256, ZeroAddress } from 'ethers'
 
 export const releaseTag = 'ver-004-rc4'
-// The wallet creates only these ten contracts. All other linked modules
+// The wallet creates only these eleven contracts. All other linked modules
 // are reached through their public interfaces, including the existing wrapper.
 export const publicCreations = Object.freeze({
   EstateFactory:['src/EstateFactory.sol','EstateFactory'],
@@ -14,6 +14,7 @@ export const publicCreations = Object.freeze({
   Wildlife:['src/Wildlife.sol','Wildlife'],
   Marketplace:['src/Launch.sol','LaunchMarket'],
   MintController:['src/MintController.sol','MintController'],
+  MonetaryPolicy:['src/MonetaryPolicy.sol','MonetaryPolicy'],
 })
 export function deploymentCode(artifacts,tag) {
   return Object.fromEntries(Object.entries(artifacts).map(([name,artifact])=>
@@ -52,17 +53,18 @@ export function checkFeederRuntime(code) {
 // The clone's 45-byte ERC-1167 runtime must point to this exact target. The
 // logic contains no immutable substitutions, so its runtime is release-pinned.
 // Linux, Foundry v1.11.0, solc 0.8.30. Includes the natural lifetime cutoff.
+const currentLogicHash = '0x335f5c12f68677b41cd19cfff46bb62289614ce263149cc53c18c9444d8a71de'
 const fixedLogicHash = '0x51a4aa32bfa9ecb807f09e007983c03036d3e62df1691b4ce3a201822b19c849'
 const legacyLogicHash = '0x38fec1dac5be39a75f496b3a151a3c0ff1feefcaf9add27198b241d184547930'
 export function balanceProxyRuntime(factory) {
   const target = getCreateAddress({from:factory,nonce:1}).slice(2).toLowerCase()
   return '0x363d3d373d3d3d363d73'+target+'5af43d82803e903d91602b57fd5bf3'
 }
-export function checkBalanceBinding(factory,implementation,proxy,logic,fixed=true) {
+export function checkBalanceBinding(factory,implementation,proxy,logic,fixed='monetary') {
   check(getCreateAddress({from:factory,nonce:1})===implementation,'Wrong FarmBalance implementation origin')
   check(proxy.toLowerCase()===balanceProxyRuntime(factory),'Wrong FarmBalance proxy')
   checkFeederRuntime(logic)
-  check(keccak256(logic)===(fixed ? fixedLogicHash : legacyLogicHash),'Wrong FarmBalance implementation code')
+  check(keccak256(logic)===(fixed==='monetary'?currentLogicHash:fixed ? fixedLogicHash : legacyLogicHash),'Wrong FarmBalance implementation code')
 }
 async function verifyBalanceBinding(provider,a,proxy,fixed) {
   const factory = new Contract(a.BalanceFactory,['function implementation() view returns(address)'],provider)
@@ -71,9 +73,9 @@ async function verifyBalanceBinding(provider,a,proxy,fixed) {
   const logic = new Contract(implementation,['function home() view returns(address)'],provider)
   check(await logic.home()===implementation,'FarmBalance implementation must be locked')
 }
-async function verifyFeedingTerms(rules,at,life) {
+async function verifyFeedingTerms(rules,at,life,monetary) {
   const [revision,price]=await Promise.all([rules.balanceRevision(at),rules.feederPrice(at)])
-  check(revision===0n ? price===120n : price>0n && price<=65535n,'Invalid feeder unlock price')
+  check(revision===0n ? price===(monetary?80n:120n) : price>0n && price<=65535n,'Invalid feeder unlock price')
   // Read from the same block as the disposal quote. Later revisions are valid
   // even when the current terms differ from the initial deployment defaults.
   for(let start=0;start<11;start+=3) {
@@ -113,7 +115,16 @@ export function checkReleaseInterface(tag,modules,profile='sepolia') {
   requireMethod('Genesis','drawGenesisBundle','uint8')
   requireMethod('Genesis','bundled','uint256','bool')
   requireMethod('Homestead','equipStarter','address,uint8,uint256')
-  requireMethod('Genesis','activateAtGrant','address,uint256,uint256,uint256')
+  requireMethod('Genesis','activate','address,uint256,uint256')
+  requireMethod('Seed','MAX_SUPPLY','','uint256')
+  requireMethod('Seed','monetary','','address')
+  requireMethod('Seed','bindMonetary','address')
+  requireMethod('MonetaryPolicy','initialize','')
+  requireMethod('MonetaryPolicy','initialized','','bool')
+  requireMethod('MonetaryPolicy','npc','','uint256')
+  requireMethod('MonetaryPolicy','seed','','address')
+  requireMethod('MonetaryPolicy','shop','','address')
+  requireMethod('MonetaryPolicy','pools','uint256','uint128,uint128')
   requireMethod('TalentLogic','ratesForTags','address,uint8,uint64','uint256,uint256')
   requireMethod('Workshop','wellPeriod','address','uint32')
   requireMethod('EstateFactory','createPlots','','address','nonpayable')
@@ -197,7 +208,7 @@ export function checkReleaseInterface(tag,modules,profile='sepolia') {
     ['expansion','bool,uint8','uint256,uint256'],
     ['actionWear','uint256','uint16'],
     ['wellRecovery','','uint32'],
-    ['starterGrant','','uint256'],
+    ['starterCounts','','uint8,uint8,uint8'],
     ['encounterRate','','uint16'],
     ['troughRule','','uint32,uint16'],
     ['weights','uint8,uint8','uint8,uint8,uint8'],
@@ -279,10 +290,11 @@ export const atomicGroups = [
   ['prepareGenesis','finalizeGenesis'],
   ['linkHomestead','linkWildlife','bind'],
   ['bindEconomy','configureRound'],
-  ['fund','open USDC']
+  ['fund','open USDC'],
+  ['bindMonetary','initializeMarket']
 ]
 export const publicActions = ['EstateFactory','FarmSupport','BalanceFactory','RoundFactory','RoundRandomness','Genesis', ...atomicGroups[0],
-  'Homestead','Wildlife',...atomicGroups[1],'Marketplace','MintController',...atomicGroups[2],...atomicGroups[3]]
+  'Homestead','Wildlife',...atomicGroups[1],'Marketplace','MintController',...atomicGroups[2],'MonetaryPolicy',...atomicGroups[4],...atomicGroups[3]]
 export function validateGroups(records) {
   const seen=new Set()
   for (let i=0;i<records.length;i++) {
@@ -351,7 +363,7 @@ const managedFiles = { FarmBalance:'FarmBalance', TalentLogic:'TalentLogic', Gen
   ItemVault:'MintController',CharacterVault:'MintController',HouseVault:'MintController',FarmVault:'MintController',PetVault:'MintController' }
 const vaults=['CharacterVault','HouseVault','FarmVault','PetVault']
 export const files = {
-  ...managedFiles,
+  ...managedFiles,MonetaryPolicy:'MonetaryPolicy',
   EstateFactory:'EstateFactory',FarmSupport:'FarmSupport',BalanceFactory:'FarmBalance',RoundFactory:'Launch',WorkshopFactory:'Workshop',RoundPolicy:'RoundPolicy',NpcBoard:'NpcBoard',
   AttributeRegistry: 'AttributeRegistry', GameEngine: 'GameEngine',
   RoundRandomness: 'RoundRandomness', Genesis: 'Genesis', Homestead: 'Homestead',
@@ -461,6 +473,7 @@ function oldLinks() {
 async function codeHashes(provider, addresses, legacy = false, prior = false, tag, fixed) {
   const result = {}
   const keys = Object.keys(files).filter(k=>addresses.RoundPolicy || !['RoundFactory','WorkshopFactory','RoundPolicy','NpcBoard'].includes(k))
+    .filter(k=>addresses.MonetaryPolicy || k!=='MonetaryPolicy')
     .filter(k=>addresses.EstateFactory || k!=='EstateFactory')
     .filter(k=>addresses.FarmSupport || k!=='FarmSupport')
     .filter(k=>addresses.BalanceFactory || k!=='BalanceFactory')
@@ -501,7 +514,9 @@ export async function verifyLive(provider, profile, m, abis) {
   if (managed) checkRoleLayout(a, abis)
   // Check a shared endpoint before calling it through either ABI.
   const fixed=abis.Seed.some(e=>e.type==='function' && e.name==='FIXED_SUPPLY')
-  const hashes = await codeHashes(provider, a, legacy, prior, m.tag, fixed)
+  const monetary=abis.Seed.some(e=>e.type==='function' && e.name==='MAX_SUPPLY')
+  check(monetary===!!a.MonetaryPolicy && monetary===!!abis.MonetaryPolicy,'Unexpected monetary layout')
+  const hashes = await codeHashes(provider, a, legacy, prior, m.tag, monetary?'monetary':fixed)
   for (const [name, digest] of Object.entries(hashes)) {
     check(digest === m.codeHashes[name], 'Runtime code changed at ' + name)
   }
@@ -569,7 +584,17 @@ export async function verifyLive(provider, profile, m, abis) {
   }
   if(managed){
     const reg=contract('AttributeRegistry'), controller=contract('MintController'), store=contract('OfficialStore')
-    if(fixed){
+    if(monetary){
+      const seed=contract('Seed'), policy=contract('MonetaryPolicy'), at={blockTag:await provider.getBlockNumber()}
+      const [cap,total,link,token,shop,ready,pool,cash,held,free]=await Promise.all([
+        seed.MAX_SUPPLY(at),seed.totalSupply(at),seed.monetary(at),policy.seed(at),policy.shop(at),
+        policy.initialized(at),seed.reservePool(at),policy.npc(at),
+        contract('NpcBoard').reservedRewards(at),seed.availableReserve(at)
+      ])
+      check(cap===240_000n*10n**18n && total<=cap && ready && link===a.MonetaryPolicy &&
+        token===a.Seed && shop===a.OfficialStore,'Invalid monetary policy or SEED supply')
+      check(pool===a.BuybackTreasury && held+free===cash*10n**16n,'Inconsistent SEED commitments')
+    }else if(fixed){
       const seed=contract('Seed'), at={blockTag:await provider.getBlockNumber()}
       const [cap,total,pool,cash,held,free] = await Promise.all([
         seed.FIXED_SUPPLY(at),seed.totalSupply(at),seed.reservePool(at),seed.balanceOf(a.BuybackTreasury,at),
@@ -588,7 +613,7 @@ export async function verifyLive(provider, profile, m, abis) {
       check(await contract('Habitat').wildlife()===a.Wildlife &&
         await contract('Habitat').registry()===a.AttributeRegistry,'Wrong habitat binding')
       const life=abis.RoundPolicy.some(e=>e.type==='function' && e.name==='animalNFT')
-      await verifyFeedingTerms(contract('FarmBalance'),at,life)
+      await verifyFeedingTerms(contract('FarmBalance'),at,life,monetary)
       if(life){
         const policy=contract('RoundPolicy')
         const live=await policy.animalNFT(at)
@@ -710,11 +735,19 @@ export async function verifyEffect(action, receipt, m, clients) {
       break
     case 'configureRound':
       event(game,'RoundConfigured',[a.RoundPolicy,a.NpcBoard])
-      if (clients.seed?.interface.hasFunction('fundBuybacks')) {
+      if (clients.seed?.interface.hasFunction('fundBuybacks')&&!clients.seed.interface.hasFunction('MAX_SUPPLY')) {
         const from = clients.seed.interface.hasFunction('FIXED_SUPPLY') ? a.Seed : ZeroAddress
         event(clients.seed,'Transfer',[from,a.BuybackTreasury,160_000n * 10n ** 18n])
       }
       check(await game.policy()===a.RoundPolicy && await game.npcBoard()===a.NpcBoard,'Wrong round binding')
+      break
+    case 'bindMonetary':
+      event(clients.seed,'MonetaryBound',[a.MonetaryPolicy])
+      check(await clients.seed.monetary()===a.MonetaryPolicy,'Wrong monetary binding')
+      break
+    case 'initializeMarket':
+      event(clients.monetary,'Initialized',[77_000n*10n**18n,73_000n*10n**18n])
+      check(await clients.monetary.initialized(),'Market initialization failed')
       break
     case 'fund':
       event(relay,'Funded',[deployer,BigInt(m.budgetWei)])
@@ -820,7 +853,7 @@ export async function restorePrefix(provider, artifacts, meta, prior, notify=()=
       check(mined.from===m.deployer && mined.to===null && mined.contractAddress,'Invalid creation '+action)
       const params={
         EstateFactory:[],FarmSupport:[a.EstateFactory],BalanceFactory:[a.FarmSupport],RoundFactory:[a.BalanceFactory],RoundRandomness:[wrapper,roundId,BigInt(maxFeeWei),a.RoundFactory],
-        Genesis:[m.deployer,a.RoundRandomness],Homestead:[m.deployer,a.Seed,a.Treasury,a.Genesis],Wildlife:[a.Homestead,a.RoundRandomness],Marketplace:[a.Genesis,m.speed],MintController:[a.Genesis]
+        Genesis:[m.deployer,a.RoundRandomness],Homestead:[m.deployer,a.Seed,a.Treasury,a.Genesis],Wildlife:[a.Homestead,a.RoundRandomness],Marketplace:[a.Genesis,m.speed],MintController:[a.Genesis],MonetaryPolicy:[a.Seed,a.OfficialStore]
       }[action]
       const artifact=artifacts[action]
       const expected=await new ContractFactory(artifact.abi,artifact.bytecode.object).getDeployTransaction(...params)
@@ -838,6 +871,7 @@ export async function restorePrefix(provider, artifacts, meta, prior, notify=()=
         clients.seed=new Contract(a.Seed,artifacts.Seed.abi,provider)
         clients.registry=new Contract(a.AttributeRegistry,artifacts.AttributeRegistry.abi,provider)
       }
+      if(action==='MonetaryPolicy') clients.monetary=new Contract(a[action],artifact.abi,provider)
       if(action==='MintController') {
         await economyAddresses(a,new Contract(a.MintController,artifact.abi,provider),artifacts,provider)
       }
@@ -868,7 +902,7 @@ export async function restorePrefix(provider, artifacts, meta, prior, notify=()=
     check(await home.admission()===a.Genesis,'Wrong home wiring')
     if(await game.homestead()===a.Homestead) await verifyRoster(provider,a,home)
     else check((await home.farmRoster())===ZeroAddress && (await home.cropland())===ZeroAddress,'Unlinked farm already initialized')
-    if(m.tag===releaseTag) await verifyBalanceBinding(provider,a,await provider.getCode(a.FarmBalance),artifacts.Seed.abi.some(e=>e.name==='FIXED_SUPPLY'))
+    if(m.tag===releaseTag) await verifyBalanceBinding(provider,a,await provider.getCode(a.FarmBalance),'monetary')
     check(await new Contract(a.FarmBalance,artifacts.FarmBalance.abi,provider).home()===a.Homestead,
       'Wrong farm balance binding')
   }
@@ -885,7 +919,7 @@ export async function restorePrefix(provider, artifacts, meta, prior, notify=()=
   return m
 }
 
-async function checkRemaining(provider,m,{game,relay,registry,home,plan}) {
+async function checkRemaining(provider,m,{game,relay,registry,home,plan,seed,monetary}) {
   const n=m.receipts.length
   if(plan && pending(n,'prepareGenesis')) check(BigInt(await plan.digest())===0n,'创世草案已提交，请使用更新的进度记录。')
   if(plan && pending(n,'finalizeGenesis')) check(!(await plan.finalized()),'创世配置已生效，请使用更新的进度记录。')
@@ -896,6 +930,8 @@ async function checkRemaining(provider,m,{game,relay,registry,home,plan}) {
   if(registry && pending(n,'bindEconomy')) check(await registry.controller()===ZeroAddress,'发行机制已绑定，请使用更新的进度记录。')
   if(game && pending(n,'configureRound')) check(await game.policy()===ZeroAddress && await game.npcBoard()===ZeroAddress,
     '轮次配置已绑定，请使用更新的进度记录。')
+  if(seed && pending(n,'bindMonetary')) check(await seed.monetary()===ZeroAddress,'货币合约已绑定，请使用更新的进度记录。')
+  if(monetary && pending(n,'initializeMarket')) check(!await monetary.initialized(),'商品池已初始化，请使用更新的进度记录。')
   if (relay && n<=fundIndex) check(await provider.getBalance(m.addresses.RoundRandomness)===0n,'随机数合约已有余额，停止重复拨款。')
   if (game && n<=fundIndex+1) check((await game.quotes(m.addresses.USDC))[1]===0n,'报价已设置，请使用更新的进度记录。')
 }
@@ -988,7 +1024,7 @@ export async function deployContracts(signer, artifacts, m, options) {
   const at=name=>new Contract(a[name],abis[name],signer)
   if (resumed) {
     for(const [key,name] of Object.entries({relay:'RoundRandomness',game:'Genesis',home:'Homestead',
-      registry:'AttributeRegistry',plan:'GenesisPlan',seed:'Seed'})) if(a[name]) clients[key]=at(name)
+      registry:'AttributeRegistry',plan:'GenesisPlan',seed:'Seed',monetary:'MonetaryPolicy'})) if(a[name]) clients[key]=at(name)
     await checkRemaining(provider,m,clients)
   } else if (local) await create('Wrapper')
   else a.Wrapper=wrapper
@@ -1035,6 +1071,10 @@ export async function deployContracts(signer, artifacts, m, options) {
   await execute(atomicGroups[2],action=>action==='bindEconomy'
     ? clients.registry.bindEconomy.populateTransaction(a.MintController)
     : game.configureRound.populateTransaction(a.RoundPolicy,a.NpcBoard))
+  if(pending(prefix,'MonetaryPolicy')) clients.monetary=await create('MonetaryPolicy',a.Seed,a.OfficialStore)
+  await execute(atomicGroups[4],action=>action==='bindMonetary'
+    ? clients.seed.bindMonetary.populateTransaction(a.MonetaryPolicy)
+    : clients.monetary.initialize.populateTransaction())
   await verifyInitialOwners(provider,artifacts,a,deployer)
   m.codeHashes = await codeHashes(provider, a)
   await verifyLive(provider, profile, m, abis)

@@ -1,31 +1,33 @@
+import {createMarket,updateMarket,quote,trade,revenue,advance as marketDay} from './monetary.mjs'
+import {recovery,validCounts,defaultCounts,starterCrops,starterLeft} from './starter.mjs'
 // A disposable training field, independent of accounts and transactions.
 // Use Ver. 004 starting costs and deterministic example yields. The Editor
 // adds per-farm growth effects. No rounding lottery or produce quotas.
 export const rules = Object.freeze({
-  plotCost: [0,550,900,1400,2100,3000,4200,5600,7500],
+  plotCost: [0,500,800,1200,1800,2500,3400,4500,6000],
   hoeWear: [0,5,10,15,20,25,30,40,55],
-  penCost: [350,1200,3200],
+  penCost: [120,800,2000],
   toolLife: [100,100,100,1,100], toolCost: [20,20,120,80,20],
   day: 900, period: 1800, reminder: 450, damage: 900, wither: 1350,
   cropLife:864000, animalLife:6048000, feeBps:200, ticksPerBlock:1,
   hunger: 9000, stop: 18000, critical: 540000, death: 1296000,
-  feederPrice: 120, mealCapacity: 48, canSize: 3, bucketSize: 1, wellCapacity: 10800,
+  feederPrice: 80, mealCapacity: 48, canSize: 3, bucketSize: 1, wellCapacity: 10800,
   thirst: 16, minimum: 86400, capacity: 1036800, seedCost: 5,
-  livestock:Object.freeze({units:12,budget:600,dailyCategoryBudget:3000}),
+  livestock:Object.freeze({units:1,budget:120,dailyCategoryBudget:120}),
   buybackBps:Object.freeze([5000,3500,2000,500,0]),
-  chickenCost: 45, clearFee: 2, wheatPrice: 4, eggPrice: 10, wheatSale: 8, eggSale: 20
+  chickenCost: 45, clearFee: 2
 })
 // Only the Editor may supply a Dashboard snapshot. The lesson models wheat
-// and chickens, so copy just those two designs and never copy live usage.
+// and regional starter crops plus chickens. Never copy live usage.
 // Region is the local climate index, independent of the selected token.
 export const wheatTicks=s=>[1800,2250,3375][s.climate]??rules.period
 export const chickenTicks=s=>s.climate===2?2250:rules.period
 export const troughMinimum=s=>3*rules.thirst*chickenTicks(s)
 const release='ver-004-rc4'
 const defaults=()=>({
-  operatingAt:0,regrowth:[1,10000],livestock:rules.livestock,buybackBps:rules.buybackBps,
+  operatingAt:0,starterCounts:[...defaultCounts],regionalRegrowth:{},regrowth:[1,10000],livestock:rules.livestock,buybackBps:rules.buybackBps,
   chickenCost:rules.chickenCost,officialChickenPrice:rules.chickenCost,clearFee:rules.clearFee,
-  lifespans:{3000:rules.cropLife,5000:rules.animalLife},feederPrice:rules.feederPrice,
+  lifespans:{3000:rules.cropLife,3002:rules.cropLife,3007:rules.cropLife,5000:rules.animalLife},feederPrice:rules.feederPrice,
   care:{hunger:rules.hunger,stop:rules.stop,critical:rules.critical,death:rules.death,mealCapacity:rules.mealCapacity}
 })
 const amount=(v,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=min&&v<=max
@@ -46,11 +48,18 @@ function previewTerms(record){
     !amount(chickenCost,5,65535)||!amount(officialChickenPrice,1)||!amount(feederPrice,1,65535))return
   const regrowth=record.regrowth?.[0]??[1,10000]
   if(!Array.isArray(regrowth)||regrowth.length!==2||!amount(regrowth[0],1,8)||!amount(regrowth[1],5000,20000))return
+  const regionalRegrowth={},regionalLife={}
+  for(const crop of [2,7]){
+    const term=record.regrowth?.[crop],life=lifespans[3000+crop]
+    if(Array.isArray(term)&&term.length===2&&amount(term[0],1,8)&&amount(term[1],5000,20000))regionalRegrowth[crop]=term.slice()
+    regionalLife[3000+crop]=amount(life,1,31536000)?life:rules.cropLife
+  }
   const [hunger,stop,critical,death,mealCapacity]=care
   return {
+    starterCounts:validCounts(record.starterCounts)?record.starterCounts.slice():[...defaultCounts],regionalRegrowth,
     operatingAt:record.savedAt,regrowth:regrowth.slice(),livestock:{units,budget,dailyCategoryBudget:animalCategoryBudget},
     buybackBps:[...rates,0],chickenCost,officialChickenPrice,clearFee:Math.min(10,Math.max(2,Math.floor(chickenCost/20))),
-    lifespans:{3000:lifespans[3000],5000:lifespans[5000]},feederPrice,
+    lifespans:{...regionalLife,3000:lifespans[3000],5000:lifespans[5000]},feederPrice,
     care:{hunger,stop,critical,death,mealCapacity}
   }
 }
@@ -69,7 +78,15 @@ export function watchPracticeRules(s,bridge,changed){
   if(bridge?.read){
     Promise.resolve(bridge.ready).then(()=>{
       if(!active)return
-      detach=bridge.on?.(event=>{if(event.topic==='operating'&&event.key===release)refresh()})
+      const syncMarket=()=>{
+        try{updateMarket(s.market,bridge.read('economy'))}catch{return}
+        changed()
+      }
+      detach=bridge.on?.(event=>{
+        if(event.topic==='operating'&&event.key===release)refresh()
+        if(event.topic==='economy')syncMarket()
+      })
+      syncMarket()
       refresh()
     },()=>{})
   }
@@ -117,44 +134,48 @@ export function feedSchedule(pen,from,until=Number.MAX_SAFE_INTEGER){
   }
   return {meals,cursor,lastFed,next}
 }
-// Lessons normally open after the first equip. Pass character:null to start
-// immediately after activation and verify the unfunded equipment screen.
-export function createPractice(withPlaza=false,{character=0,starterGrant=1000,usedCharacters=[]}={}){
+export const localCrops={
+  0:{key:'wheat',name:'Wheat',cost:5,units:4,water:1},
+  2:{key:'potato',name:'Potato',cost:12,units:5,water:2},
+  7:{key:'sugarcane',name:'Sugarcane',cost:7,units:5,water:1}
+}
+export function planting(s,crop=starterCrops[s.climate??0]){
+  const climate=s.climate??0,key=s.activeFarm??0
+  const free=starterLeft(s.starters[s.character],s.starterCounts,climate,key,crop)
+  const duration=crop===0?wheatTicks(s):crop===7?[3375,2700,0][climate]:[4500,6750,3600][climate]
+  return {...localCrops[crop],crop,farm:key,free,rescue:!!free&&recovery(s.starters[s.character]),duration,life:s.lifespans[3000+crop],
+    regrowth:crop===0?s.regrowth:s.regionalRegrowth[crop]??[1,10000]}
+}
+export function createPractice(withPlaza=false,{character=0,starterCounts,usedCharacters=[],plan}={}){
+  const market=createMarket(plan)
   const s={
-    starterGrant:amount(starterGrant,1,1000)?starterGrant:1000,
-    grantCount:0,grantOwed:0,usedCharacters:new Set(usedCharacters),characterNames:{},
-    tick:0,seed:0,claimed:false,tools:[0,0,0,0,0],
+    tick:0,_balance:0,get seed(){return this._balance/100},set seed(value){this._balance=Math.round(value*100)},claimed:false,tools:[0,0,0,0,0],market,repairEscrow:0,
     water:rules.wellCapacity,get well(){return 100*this.water/rules.wellCapacity},
-    // Unused Farm #5000 vouchers never age. Each redeemed animal has its
-    // own identity and moves between its pen and its owner's loose stock.
-    can:0,bucket:0,wheat:0,eggs:0,chickens:0,loose:[],serial:0,neighbor:null,
-    ...defaults(),operatingRevision:0,animalSales:null,
-    stock:withPlaza?{wheat:16,eggs:9}:{wheat:0,eggs:0},
-    // Aggregate SEED shown at the fountain. Draw proceeds stay in the
-    // activation treasury and cannot fund a shop buyback or a new grant.
-    treasury:160000,drawReceipts:{seed:0,usdc:0},renameReceipts:0,
+    can:0,bucket:0,wheat:0,sugarcane:0,potato:0,eggs:0,chickens:0,loose:[],serial:0,neighbor:null,
+    unlisted:withPlaza?{4000:16,6000:9}:{},
+    ...defaults(),operatingRevision:0,animalSales:null,drawReceipts:{seed:0,usdc:0},renameReceipts:0,
+    usedCharacters:new Set(usedCharacters),characterNames:{},starters:{},character:null,
     ...practiceFields()
   }
-  if(character!=null)equipGrant(s,character)
+  if(validCounts(starterCounts))s.starterCounts=starterCounts.slice()
+  if(character!=null)equipCharacter(s,character)
   return s
 }
-// A token's first successful equip earns the wallet's activation quote.
-// Later generations use the same globally unique ERC-721 sequence.
-export function equipGrant(s,character,wallet=s){
-  if(!amount(character)||s.usedCharacters.has(character))return 0
-  s.usedCharacters.add(character)
-  wallet.grantCount=(wallet.grantCount??0)+1
-  wallet.grantOwed=(wallet.grantOwed??0)+wallet.starterGrant
-  return reserve(s)>=wallet.starterGrant?claimGrant(s,wallet):0
+export function equipCharacter(s,id){
+  check(id===null||amount(id),'Choose a character.')
+  s.character=id
+  if(id==null||s.usedCharacters.has(id))return false
+  s.usedCharacters.add(id)
+  s.starters[id]={eligible:true,assigned:false}
+  return true
 }
-export function claimGrant(s,wallet=s){
-  const due=wallet.starterGrant
-  check(wallet.grantOwed>=due,'No starter grant is due.')
-  check(reserve(s)>=due,'The buyback pool needs more SEED.')
-  s.treasury-=due
-  wallet.seed+=due
-  wallet.grantOwed-=due
-  return due
+export const seedWei=value=>BigInt(Math.round(value*100))*10n**16n
+export function receipt(s,n){
+  if(n)revenue(s.market,n)
+}
+export function treasuryBalance(s){
+  const m=s.market
+  return m.npc+m.ops+m.strategy+m.market+(m.unallocated??0)
 }
 export function practiceFields(){
   return {
@@ -165,11 +186,13 @@ export function practiceFields(){
 }
 // A fresh, self-contained lesson. Its items never enter the practice farm.
 export function createShopExample(){
-  return {seed:100,wheat:2,eggs:2,stock:{wheat:0,eggs:0}}
+  return Object.assign(createPractice(),{wheat:2,eggs:2})
 }
 // Three chickens start together so every five hours uses three shared meals.
 export function createFeederExample(lifespan=rules.animalLife){
   const s=createPractice()
+  // Isolated feeder tutorial, pre-funded for its four purchases only.
+  s.seed=rules.penCost[0]+3*s.chickenCost+s.feederPrice
   s.lifespans[5000]=lifespan
   act(s,'claim')
   act(s,'unlockPen')
@@ -220,13 +243,13 @@ function grow(s,p){
     if(dry>=wither){p.dead=true;p.units=0;return}
     if(until===p.ready){
       p.mature=true
-      p.units=Math.round(4*(s.rain?1.2:1)*(p.damaged?0.75:1))
+      p.units=Math.round(localCrops[p.crop].units*(s.rain?1.2:1)*(p.damaged?0.75:1))
     }
   }
   if(s.tick>=p.expiresAt){p.dead=true;p.mature=false;p.units=0}
 }
-function sow(s,p,expiresAt,harvestsLeft,regrowTicks,duration){
-  Object.assign(p,field(false),{used:true,plantedAt:s.tick,expiresAt,lastWater:s.tick,
+function sow(s,p,expiresAt,harvestsLeft,regrowTicks,duration,crop=p.crop){
+  Object.assign(p,field(false),{crop,used:true,plantedAt:s.tick,expiresAt,lastWater:s.tick,
     checkedAt:s.tick,duration,harvestsLeft,regrowTicks})
   grow(s,p)
 }
@@ -282,14 +305,15 @@ export function advance(s,ticks){
 function pay(s,n){
   check(s.seed>=n,'You need '+(n-s.seed)+' more SEED.')
   s.seed-=n
-  if(s.treasury!=null)s.treasury+=n
+  receipt(s,n)
 }
 // Editor route previews can switch terrain or reset a saved repair.
 // Apply only the difference so refreshes never charge the player twice.
 export function syncPracticeRepair(s,paid,assessed){
   const change=paid-assessed
   s.seed-=change
-  s.treasury+=change
+  // Reversible Editor charges stay in escrow until the session ends.
+  s.repairEscrow+=change
   return paid
 }
 function tool(s,i,n=1){
@@ -335,27 +359,31 @@ function expand(s,i,isPen){
   if(isPen&&s.rain)slot.level=slot.capacity
   return isPen?'Pen '+(i+1)+' opened. The hammer broke.':'Plot '+(i+1)+' opened.'
 }
-const reserve=s=>s.treasury-(s.drawReceipts?.seed??0)
-function sell(s,action){
-  const w=action==='sellEggs'?0:s.wheat,e=action==='sellWheat'?0:s.eggs
-  const price=w*rules.wheatPrice+e*rules.eggPrice
-  check(price>0,'No produce to sell.')
-  check(s.treasury==null||reserve(s)>=price,'The buyback pool needs more SEED.')
-  s.wheat-=w
-  s.eggs-=e
-  s.stock.wheat+=w
-  s.stock.eggs+=e
-  if(s.treasury!=null)s.treasury-=price
-  s.seed+=price
-  return 'Received '+price+' SEED. The shop put your produce on sale.'
+export const produceIds={wheat:4000,potato:4002,sugarcane:4007,eggs:6000}
+export function produceQuote(s,key,side){
+  const id=produceIds[key]
+  return quote(s.market,id,side,side==='sell'?s[key]:1)
 }
-function buyProduce(s,egg){
-  const key=egg?'eggs':'wheat',cost=egg?rules.eggSale:rules.wheatSale
-  check(s.stock[key]>0,'Out of stock. Sell produce to restock the shop.')
-  pay(s,cost)
-  s.stock[key]--
-  s[key]++
-  return 'Bought one '+(egg?'egg':'wheat')+' for '+cost+' SEED.'
+export function tradeProduce(s,key,side,expected){
+  check(s.canPlay!==false,'Equip a character, a farm and its house to play.')
+  const id=produceIds[key],units=side==='sell'?s[key]:1
+  check(units>0,'No produce to sell.')
+  const q=produceQuote(s,key,side)
+  check(!expected||expected.deadline>=Math.floor(Date.now()/1000)&&
+    (side==='buy'?q.total<=expected.limit:q.total>=expected.limit),'Prices changed. Review your order.')
+  check(side!=='buy'||s.seed>=q.total,'Not enough SEED.')
+  trade(s.market,id,side,units,expected)
+  const sell=side==='sell'
+  s[key]+=sell?-units:units
+  s.seed+=sell?q.total:-q.total
+  return (sell?'Received ':'Paid ')+q.total+' SEED · '+q.tax+' SEED tax included.'
+}
+export function settleDay(s){
+  marketDay(s.market,0)
+}
+function recordProduction(s,plot){
+  // Farm token zero is valid. Zero in advance() means no production.
+  marketDay(s.market,String(s.activeFarm??0),undefined,plot)
 }
 export function act(s,action,i=0,j=action==='deposit'?1:0){
   check(Number.isInteger(i)&&Number.isInteger(j),'Select a valid spot.')
@@ -383,8 +411,14 @@ export function act(s,action,i=0,j=action==='deposit'?1:0){
     case 'fillBucket':return fill(s,1)
     case 'unlockPlot':return expand(s,i,false)
     case 'unlockPen':return expand(s,i,true)
-    case 'sell':case 'sellWheat':case 'sellEggs':return sell(s,action)
-    case 'buyWheat':case 'buyEgg':return buyProduce(s,action==='buyEgg')
+    case 'sell':{
+      const keys=Object.keys(produceIds).filter(key=>s[key])
+      check(keys.length,'No produce to sell.')
+      const quotes=keys.map(key=>produceQuote(s,key,'sell'))
+      return keys.map((key,i)=>tradeProduce(s,key,'sell',quotes[i])).join(' ')
+    }
+    case 'sellWheat':case 'sellEggs':return tradeProduce(s,action==='sellWheat'?'wheat':'eggs','sell')
+    case 'buyWheat':case 'buyEgg':return tradeProduce(s,action==='buyWheat'?'wheat':'eggs','buy')
     case 'invite':return invite(s)
     case 'cancelAnimal':{
       const {a}=locate(s,i)
@@ -409,20 +443,37 @@ export function act(s,action,i=0,j=action==='deposit'?1:0){
     check(p&&!p.locked,'Unlock this plot first.')
     if(action==='plant'){
       check(!p.used,'This plot is occupied.')
-      const expiresAt=expiry(s,3000)
-      pay(s,rules.seedCost)
-      const [limit,durationBps]=s.regrowth
-      const duration=wheatTicks(s)
-      sow(s,p,expiresAt,limit,Math.ceil(duration*durationBps/bps),duration)
-      return 'Wheat planted.'
+      const spec=planting(s)
+      const {duration,crop,farm,free,regrowth:[limit,durationBps]}=spec
+      check(s.character!=null&&duration,'Equip a character to plant.')
+      const expiresAt=expiry(s,3000+crop,duration)
+      if(free){
+        const r=s.starters[s.character]
+        if(!r.assigned)Object.assign(r,{assigned:true,farm,crop,expiresAt:Math.floor(Date.now()/1000)+7*86400,pending:0})
+        r.used=spec.rescue
+        r.remaining=free-1
+        r.pending++
+      }else pay(s,spec.cost)
+      sow(s,p,expiresAt,limit,Math.ceil(duration*durationBps/bps),duration,crop)
+      p.starter=free?s.character:null
+      return spec.name+' planted.'+(free?' '+(free-1)+' free plantings left.':'')
     }
-    check(p.used,'Plant wheat first.')
+    check(p.used,'Plant a crop first.')
+    const spec=localCrops[p.crop]
     if(action==='harvest'){
-      check(p.dead||p.mature,'The wheat is still growing.')
+      check(p.dead||p.mature,'The crop is still growing.')
       tool(s,4)
       spendTool(s,4,1)
-      s.wheat+=p.units
-      const result=p.dead?'Withered wheat cleared.':'Harvested '+p.units+' wheat.'
+      if(p.units)recordProduction(s,i)
+      if(p.starter!=null){
+        const r=s.starters[p.starter]
+        r.pending--
+        if(p.units)r.harvested=true
+        p.starter=null
+      }
+      if(p.units&&s.starters[s.character])s.starters[s.character].harvested=true
+      s[spec.key]+=p.units
+      const result=p.dead?'Withered '+spec.key+' cleared.':'Harvested '+p.units+' '+spec.key+'.'
       if(!p.dead&&p.harvestsLeft>1){
         sow(s,p,p.expiresAt,p.harvestsLeft-1,p.regrowTicks,p.regrowTicks)
         return result+' Regrowing · '+p.harvestsLeft+' harvests left.'
@@ -434,8 +485,8 @@ export function act(s,action,i=0,j=action==='deposit'?1:0){
     check(!s.rain,'Rain is watering this plot.')
     check(!p.boosted||p.lastWater<s.tick,'Already watered this tick.')
     tool(s,0)
-    check(s.can>0,'Fill the watering can at the farm well.')
-    s.can--
+    check(s.can>=spec.water,'Fill the watering can at the farm well.')
+    s.can-=spec.water
     const empty=practiceTools(s,0)[0]===1
     spendTool(s,0,1)
     if(empty)s.can=0
@@ -445,7 +496,7 @@ export function act(s,action,i=0,j=action==='deposit'?1:0){
     p.boosted=true
     p.lastWater=s.tick
     grow(s,p)
-    return first?'First watering · +'+credit/100+'% growth.':'Watered wheat.'
+    return first?'First watering · +'+credit/100+'% growth.':'Watered '+spec.key+'.'
   }
   const pen=s.pens[i]
   check(pen&&!pen.locked,'Unlock this pen first.')
@@ -531,6 +582,7 @@ export function act(s,action,i=0,j=action==='deposit'?1:0){
   if(action==='collect'){
     check(a.resolved,'No egg ready yet.')
     if(a.stage===0&&a.units>0)a.careGrade=Math.max(0,a.careGrade-1)
+    if(a.units)recordProduction(s,null)
     s.eggs+=a.units
     const result=a.units?'Collected one egg.':'Cycle cleared. Feed again to start a new one.'
     Object.assign(a,{ready:0,units:0,resolved:false})
@@ -541,9 +593,9 @@ export function act(s,action,i=0,j=action==='deposit'?1:0){
 
 // Lock the design's current limit at first use. Returning to a pen, changing
 // owner, watering and feeding cannot renew a crop's or animal's lifespan.
-function expiry(s,id){
+function expiry(s,id,duration=chickenTicks(s)){
   const ticks=s.lifespans[id]
-  check(Number.isSafeInteger(ticks)&&ticks>(id===3000?wheatTicks(s):chickenTicks(s))&&ticks<=31536000&&
+  check(Number.isSafeInteger(ticks)&&ticks>duration&&ticks<=31536000&&
     Number.isSafeInteger(s.tick+ticks),'Check the maximum lifespan for this design.')
   return s.tick+ticks
 }
@@ -594,17 +646,17 @@ function locate(s,serial,neighbor=false){
   return item
 }
 const block=s=>Math.floor(s.tick/rules.ticksPerBlock)
-export function animalFee(price){
-  check(Number.isSafeInteger(price)&&price>0&&price<=160000,'Enter a whole SEED price up to 160,000.')
-  const fee=Math.ceil(price*rules.feeBps/10000)
-  check(price>fee,'The asking price must cover the fee and leave at least 1 SEED.')
+export function animalFee(price,rate=rules.feeBps){
+  check(Number.isSafeInteger(price)&&price>0&&price<=240000,'Enter a whole SEED price up to 240,000.')
+  const fee=Math.ceil(price*rate/100)/100
+  check(price>fee,'The asking price must cover the fee and leave at least 0.01 SEED.')
   return fee
 }
 function offer(s,a,price,duration){
-  a.sale={price,expiry:block(s)+duration,nonce:++a.nonce}
+  a.sale={price,fee:animalFee(price,s.market.p2pBps),expiry:block(s)+duration,nonce:++a.nonce}
 }
 export function listChicken(s,serial,price,duration,outside=false){
-  animalFee(price)
+  animalFee(price,s.market.p2pBps)
   check([1800,43200,302400].includes(duration),'Choose a listing duration.')
   const {a,pen,index}=locate(s,serial)
   check(!a.sale,'Already listed.')
@@ -616,19 +668,13 @@ export function listChicken(s,serial,price,duration,outside=false){
   return 'Chicken #'+serial+' listed for '+price+' SEED.'
 }
 
-// The practice neighbor equips an unused character and pays for a chicken from
-// the same finite reserve. No balance or sale is shared between sessions.
+// A neighboring keeper sells an existing chicken. Their funds come from
+// selling produce into the same market, never from equipping a character.
 function invite(s){
   check(!s.neighbor,'Your practice neighbor is already here.')
-  check(reserve(s)>=1000,'Not enough SEED for a practice neighbor.')
-  check(s.chickenCost<=1000,'The practice neighbor cannot afford this voucher.')
-  let character=13
-  while(s.usedCharacters.has(character))character++
   const a=hatch(s)
-  s.neighbor={starterGrant:1000,seed:0,loose:[a]}
-  equipGrant(s,character,s.neighbor)
-  s.neighbor.seed-=s.chickenCost
-  s.treasury+=s.chickenCost
+  const sale=trade(s.market,4000,'sell',64)
+  s.neighbor={seed:sale.total,loose:[a]}
   offer(s,a,s.chickenCost,302400)
   return 'Your practice neighbor listed a chicken. Both traders use the same clock.'
 }
@@ -637,7 +683,7 @@ export function chickenQuote(s,serial,neighbor=false){
   const {a}=locate(s,serial,neighbor)
   check(a.sale&&a.sale.expiry>block(s),'This listing is no longer active.')
   const {price,nonce}=a.sale
-  const fee=animalFee(price)
+  const fee=a.sale.fee
   const left=a.dead?0:a.expiresAt-s.tick
   const minimum=left-Math.min(Math.floor(left/20),rules.ticksPerBlock*15)
   return {serial,neighbor,nonce,price,fee,total:price,stage:a.stage,expiresAt:a.expiresAt,lastFed:a.lastFed,minimum}
@@ -656,8 +702,8 @@ export function tradeChicken(s,quote,acceptDead=false){
   if(pen)leaveSpot(s,pen,index,buyer)
   else buyer.loose.push(...actor.loose.splice(index,1))
   buyer.seed-=live.total
-  actor.seed+=live.price-live.fee
-  s.treasury+=live.fee
+  actor.seed=Math.round((actor.seed+live.price-live.fee)*100)/100
+  receipt(s,live.fee)
   delete a.sale
   a.nonce++
   return (neighbor?'Bought':'Sold')+' chicken #'+serial+'. '+live.fee+' SEED fee.'+
@@ -669,9 +715,9 @@ export function tradeChicken(s,quote,acceptDead=false){
 const utcDay=()=>Math.floor(Date.now()/86400000)
 export function animalBudget(s,day=utcDay()){
   const used=s.animalSales?.day===day?s.animalSales:null
-  return {day,units:Math.max(0,s.livestock.units-(used?.units||0)),
+  return {day,units:Math.max(0,Math.min(3,s.livestock.units)-(used?.units||0)),
     budget:Math.max(0,s.livestock.budget-(used?.spent||0)),
-    dailyCategoryBudget:Math.max(0,s.livestock.dailyCategoryBudget-(used?.categorySpent||0))}
+    dailyCategoryBudget:Math.max(0,Math.min(120,s.livestock.dailyCategoryBudget)-(used?.categorySpent||0))}
 }
 export function animalQuote(s,serial,day=utcDay()){
   const item=Number.isSafeInteger(serial)&&serial>0&&findChicken(s,serial)
@@ -684,7 +730,7 @@ export function animalQuote(s,serial,day=utcDay()){
   const payout=Number(BigInt(base)*BigInt(bps)*BigInt(left)/(10000n*BigInt(lifetime)))
   const {units,budget,dailyCategoryBudget}=animalBudget(s,day)
   const reason=payout<1?4:
-    units<1||payout>budget||payout>dailyCategoryBudget?5:reserve(s)<payout?6:0
+    units<1||payout>budget||payout>dailyCategoryBudget?5:s.market.npc<1400+payout?6:0
   const refund=pen?.count===1?pen.meals:0
   return {serial,day,grade,bps,base,left,lifetime,payout,reason,refund,nonce:a.nonce,revision:s.operatingRevision}
 }
@@ -701,7 +747,7 @@ export function sellChicken(s,quote,day=utcDay()){
   used.spent+=q.payout
   used.categorySpent+=q.payout
   s.animalSales=used
-  s.treasury-=q.payout
+  s.market.npc=Math.round((s.market.npc-q.payout)*100)/100
   s.seed+=q.payout
   return 'Sold chicken #'+q.serial+' for '+q.payout+' SEED.'+
     (q.refund?' Returned '+q.refund+' unused wheat to your bag.':'')

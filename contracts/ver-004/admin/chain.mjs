@@ -1,3 +1,4 @@
+import {readFiscal,policyState} from './fiscal.mjs'
 // No arbitrary contract calls or keys. A verified manifest and the app's own ABI
 // identify allowed destinations. The target contracts always enforce permissions.
 import { checkTargets, confirmWalletTx } from './wallet-check.mjs?v=usdc1'
@@ -59,11 +60,12 @@ const allowed = {
   RoundPolicy: ['setPaused','setSpeed','setWishLimits','setMaxLifespan'],
   Marketplace: ['setFee'],
   Genesis: ['setBaseURI', 'setImageURI', 'setPrice'],
+  MonetaryPolicy:['configure','setConsumption','settle','withdrawOperations','queueReserve','cancelReserve','releaseReserve'],
   Treasury: withdrawalMethods, BuybackTreasury: withdrawalMethods, WishingPool:withdrawalMethods,
   ...Object.fromEntries(vaults.map((k) => [k, ['forward',...withdrawalMethods]])),
 }
 const role = (target) =>
-  target === 'PaidDraw' || target === 'RoundPolicy' || target === 'Genesis' ? 'Genesis' : target === 'Treasury' ? 'Treasury' : 'Homestead'
+  target === 'MonetaryPolicy' ? target : target === 'PaidDraw' || target === 'RoundPolicy' || target === 'Genesis' ? 'Genesis' : target === 'Treasury' ? 'Treasury' : 'Homestead'
 const plain = (x) => JSON.parse(readable(x.toObject(true)))
 const hash = (types, args) => keccak256(AbiCoder.defaultAbiCoder().encode(types, args))
 const isZero = (x) => x === ZeroAddress
@@ -119,9 +121,9 @@ export function indexEvents(s, logs, contracts, addresses) {
   s.livestock={}
   s.wishingPool=!!addresses.WishingPool
   if(addresses.PaidDraw){
-    s.grantStats={earned:0,paid:0,paidAmount:'0',pendingAmount:'0'}
+    s.starterUses=0
     s.renameStats={named:0,paid:0,income:'0'}
-    s.grantCharacters={}
+    s.equippedCharacters={}
     s.characterNames={}
   }
   const custodians=holders(s)
@@ -211,7 +213,7 @@ export function indexEvents(s, logs, contracts, addresses) {
       name === 'Transfer' &&
       ['Seed','USDC'].includes(contract) &&
       [a[0], a[1]].some((x) =>
-        custodians.includes(byAddress[ll(x)]),
+        (custodians.includes(byAddress[ll(x)])||byAddress[ll(x)]==='MonetaryPolicy'),
       )
     if (
       cash ||
@@ -219,6 +221,7 @@ export function indexEvents(s, logs, contracts, addresses) {
       (contract === 'Marketplace' && name==='FeeChanged') ||
       (contract === 'Habitat' && ['PetRuleChanged','SpawnRuleChanged','ScoutCooldownChanged','EquipLimitChanged','PetTuningChanged','RepairPriceChanged'].includes(name)) ||
       contract === 'FarmBalance' ||
+      contract === 'MonetaryPolicy' ||
       contract === 'PaidDraw' ||
       contract === 'FarmRoster' ||
       (contract === 'TalentLogic' && ['EffectSet','FillSet','DurabilitySet','MaterialSet'].includes(name)) ||
@@ -253,7 +256,14 @@ export function indexEvents(s, logs, contracts, addresses) {
         tx: log.transactionHash,
         cash,
       }
-      if(name==='Withdrawn'||name==='AssetWithdrawn'){
+      if(contract==='MonetaryPolicy'){
+        if(name==='TreasuryAction')item.label=['运营提取','战略储备申请','取消划拨','储备补入市场'][a[0]]+' · '+units(a[2])+' SEED · '+a[1]
+        if(name==='Filled')item.label='商品池 #'+a[1]+' · '+(a[2]?'买入':'卖出')+' × '+a[3]+' · 税款 '+units(a[5])+' SEED'
+        if(name==='PolicyChanged')item.label='调整货币政策 · 交易税 '+a[0]+' 基点 · 日增发上限 '+a[2]+' SEED'
+        if(name==='Supplied')item.label='商品补池 · 新增 '+a[2]+' SEED · 财政回流 '+formatUnits(a[1],2)+' SEED'
+        if(name==='Closed')item.label='日结 · 销毁 '+formatUnits(a[2],2)+' SEED · 发行额度 '+a[4]+' SEED'
+      }
+      if(contract!=='MonetaryPolicy'&&(name==='Withdrawn'||name==='AssetWithdrawn')){
         const asset=byAddress[ll(a[0])]||a[0]
         const erc20=['Seed','USDC'].includes(asset)
         const qty=contract==='Treasury'&&name==='Withdrawn'?a[2]:a[3]
@@ -276,18 +286,15 @@ export function indexEvents(s, logs, contracts, addresses) {
           item.label='付费改名 · 人物 #'+a[1]+' · '+units(a[2])+' SEED · '+a[0]
         }
         if(name==='RenameFeeChanged')item.label='人物改名费用 · '+units(a[0])+' SEED'
-        if(name==='GrantEarned'){
-          check(!s.grantCharacters[a[1]],'人物奖励记录重复，请核对本轮合约')
-          s.grantCharacters[a[1]]=true
-          ++s.grantStats.earned
-          s.grantStats.pendingAmount=add(s.grantStats.pendingAmount,a[2])
-          item.label='首次有效装配 · 人物 #'+a[1]+' · '+units(a[2])+' SEED · '+a[0]
+        if(name==='FirstEquipped'){
+          check(!s.equippedCharacters[a[1]],'人物首次装配记录重复，请核对本轮合约')
+          s.equippedCharacters[a[1]]=true
+          item.label='首次装配 · 人物 #'+a[1]+' · '+a[0]
         }
-        if(name==='GrantPaid'){
-          ++s.grantStats.paid
-          s.grantStats.pendingAmount=add(s.grantStats.pendingAmount,-a[1])
-          s.grantStats.paidAmount=add(s.grantStats.paidAmount,a[1])
-          item.label='发放新手奖励 · '+units(a[1])+' SEED → '+a[0]
+        if(name==='StarterReplanted')item.label='首次配给失收补种 · 人物 #'+a[1]+' · 农场 #'+a[2]
+        if(name==='StarterUsed'){
+          ++s.starterUses
+          item.label='免费播种 · 人物 #'+a[1]+' · 农场 #'+a[2]+' · 剩余 '+a[4]+' 次'
         }
         if(name==='BatchOpened')item.label='开放第 '+a[0]+' 批 · '+(a[1]===1n?'房屋':'农场')+' × '+a[4]+
           ' · '+(a[2]===addresses.Seed?units(a[3])+' SEED':formatUnits(a[3],6)+' USDC')
@@ -500,7 +507,7 @@ export async function snapshot(data, m, p, c, account) {
   const watched = [
     ...groups, 'Homestead', 'Genesis', 'GenesisPlan', 'MintController', 'AttributeRegistry', 'TalentBook',
     'FarmBalance', 'Habitat', 'TalentLogic', 'OfficialStore', 'NpcBoard', 'RoundPolicy', 'Marketplace',
-    'Seed', 'Treasury', 'FarmRoster','PaidDraw','Animals','BuybackTreasury','WishingPool',...vaults,
+    'Seed', 'Treasury', 'MonetaryPolicy', 'FarmRoster','PaidDraw','Animals','BuybackTreasury','WishingPool',...vaults,
   ]
   const [gameLogs,transfers]=await Promise.all([
     scan(p,physicalRoles(a).filter(n=>watched.includes(n)).map(n=>a[n]),receipt.blockNumber,blockTag),
@@ -553,7 +560,10 @@ export async function snapshot(data, m, p, c, account) {
     treasury: String(treasury),
     USDC: activation.balance,
   }
-  if (c.Seed.FIXED_SUPPLY) {
+  if(c.Seed.MAX_SUPPLY){
+    s.fiscal=await readFiscal(c,a,at,s.totals,header.timestamp)
+    s.owners.MonetaryPolicy=s.fiscal.owner
+  }else if (c.Seed.FIXED_SUPPLY) {
     const [cap, free, promised, pool] = await Promise.all([
       c.Seed.FIXED_SUPPLY(at), c.Seed.availableReserve(at), c.NpcBoard.reservedRewards(at), c.Seed.reservePool(at),
     ])
@@ -722,6 +732,8 @@ export async function openRound(wallet, data, m, account) {
         const [asset,to,id,qty]=op.args,token=op.token
         check(holders(state).includes(op.target)&&tokens.includes(token)&&asset&&asset===targets.addresses[token],
           '资产与本轮清单或预览不匹配')
+        if(state.fiscal&&token==='Seed'&&op.target!=='WishingPool')
+          throw Error('仅可提取已分配的运营资金')
         const from=targets.addresses[op.target]
         if(op.target==='WishingPool'){
           check(c.WishingPool&&from===await c.Genesis.wishingPool(),'许愿池地址已变化，请重新连接')
@@ -751,7 +763,10 @@ export async function openRound(wallet, data, m, account) {
       if (op.method === 'setMaxLifespan') check(c.RoundPolicy.lifespanRevision,'本轮不支持极限寿命')
       if (op.method === 'forward') check(state.vaultRoles.includes(op.target), '请使用当前轮次的配方金库')
       await assertSession()
-      check((await c[role(op.target)].owner()) === account, '当前钱包没有该操作权限')
+      if(op.target==='MonetaryPolicy')
+        check(state.fiscal&&op.block!=null&&await c.Seed.monetary()===a.MonetaryPolicy,'货币合约已变更，请重新连接')
+      if(!(op.target==='MonetaryPolicy'&&['settle','releaseReserve'].includes(op.method)))
+        check((await c[role(op.target)].owner()) === account, '当前钱包没有该操作权限')
       if(op.target==='PaidDraw'){
         check(c.PaidDraw&&op.block!=null&&await c.Genesis.paidDraw()===targets.addresses.PaidDraw,'付费抽卡合约与本轮不符')
         if(op.method==='openBatch'){
@@ -817,6 +832,14 @@ export async function openRound(wallet, data, m, account) {
         const [id] = op.args,
           reg = c.AttributeRegistry
         const context = async (at) => {
+          if(op.target==='MonetaryPolicy'){
+            const p=c.MonetaryPolicy
+            if(op.method==='configure')return policyState(p,at)
+            if(op.method==='setConsumption')return p.terms(id,at)
+            if(op.method==='settle')return p.lastDay(at)
+            if(op.method==='withdrawOperations')return p.ops(at)
+            return Promise.all([p.strategy(at),p.pendingReserve(at)])
+          }
           if(withdrawalMethods.includes(op.method)){
             const holder=targets.addresses[op.target],asset=c[op.token],id=op.args[2]
             if(op.method==='withdraw'){
@@ -873,7 +896,7 @@ export async function openRound(wallet, data, m, account) {
       const tx = await prepare(op)
       for (const k of ['chainId', 'from', 'data', 'to'])
         check(tx[k] === approved[k], '交易内容有变，请重新预览')
-      const related = []
+      const related = op.target==='MonetaryPolicy'?['Seed','OfficialStore','Farm']:[]
       if (op.method==='setAnimalTerms' || op.method==='setBudgetChecked') related.push('Homestead')
       if(withdrawalMethods.includes(op.method)){
         related.push(op.token)

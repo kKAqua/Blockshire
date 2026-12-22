@@ -28,16 +28,16 @@ contract MarketplaceTest is MarketScenario {
         assert(market.status(id) == Marketplace.Status.Open && items.balanceOf(ALICE, 4000) == 102);
         assert(items.balanceOf(address(market), 4000) == 0);
         (uint256 paid, uint256 fee, uint256 proceeds) = market.quote(id, 40);
-        assert(paid == 120 ether && fee == 3 ether && proceeds == 117 ether);
+        assert(paid == 120 ether && fee == 2.40 ether && proceeds == 117.60 ether);
         uint256 saleStart = seed.balanceOf(ALICE);
         uint256 treasuryStart = seed.balanceOf(treasury);
         _allow(BOB, paid);
         vm.startPrank(BOB);
         EventCheck(address(vm)).expectEmit(true, true, true, true, address(market));
-        emit Filled(id, ALICE, BOB, BOB, 40, 120 ether, 3 ether, 60);
+        emit Filled(id, ALICE, BOB, BOB, 40, 120 ether, 2.4 ether, 60);
         market.buy(id, 40, paid, BOB);
         vm.stopPrank();
-        assert(seed.balanceOf(BOB) == 880 ether && seed.balanceOf(ALICE) == 947 ether);
+        assert(seed.balanceOf(BOB) == 880 ether && seed.balanceOf(ALICE) == 947.6 ether);
         assert(seed.balanceOf(ALICE) == saleStart + proceeds && seed.balanceOf(treasury) == treasuryStart + fee);
         assert(items.balanceOf(BOB, 4000) == 40 && items.balanceOf(ALICE, 4000) == 62);
         assert(market.order(id).remaining == 60 && market.status(id) == Marketplace.Status.Open);
@@ -239,7 +239,7 @@ contract MarketplaceTest is MarketScenario {
             uint128 count = i == 0 ? part : 6 - part;
             (uint256 cost, uint256 fee, uint256 net) = market.quote(id, count);
             assert(cost == uint256(price) * count && net + fee == cost);
-            assert(fee == ((cost / 1 ether + 49) / 50) * 1 ether && fee >= 1 ether && net >= 1 ether);
+            assert(fee == cost / 50 && fee >= 1e16 && net >= 1 ether);
             sum += fee;
             market.buy(id, count, cost, BOB);
         }
@@ -263,18 +263,18 @@ contract MarketplaceTest is MarketScenario {
         items.setApprovalForAll(address(market), true);
         vm.expectRevert(Marketplace.InvalidTerms.selector);
         market.list(address(items), 4000, 1, 2 ether + 1, end);
-        // A single unit must leave one whole SEED for the seller even if the batch is split.
+        // A single unit must leave a positive amount for the seller even if the batch is split.
         vm.expectRevert(Marketplace.InvalidTerms.selector);
-        market.listAtFee(address(items), 4000, 3, 1 ether, end, 200);
+        market.listAtFee(address(items), 4000, 3, 0, end, 200);
         uint256 id = market.list(address(items), 4000, 3, 2 ether, end);
         vm.stopPrank();
         market.setFee(9999, 0);
         (, uint256 fee, uint256 net) = market.quote(id, 1);
-        assert(fee == 1 ether && net == 1 ether && market.orderFeeBps(id) == 200);
+        assert(fee == 0.04 ether && net == 1.96 ether && market.orderFeeBps(id) == 200);
         vm.startPrank(ALICE);
         market.cancel(id);
         vm.expectRevert(Marketplace.InvalidTerms.selector);
-        market.list(address(items), 4000, 1, 9999 ether, end);
+        market.list(address(items), 4000, 1, 99 ether, end);
         id = market.listAtFee(address(items), 4000, 1, 10000 ether, end, 9999);
         vm.stopPrank();
         (, fee, net) = market.quote(id, 1);
@@ -288,13 +288,13 @@ contract MarketplaceTest is MarketScenario {
         _allow(BOB, 153 ether);
         vm.startPrank(BOB);
         (uint256 cost, uint256 fee, uint256 net) = market.quote(id, 2);
-        assert(cost == 102 ether && fee == 3 ether && net == 99 ether);
+        assert(cost == 102 ether && fee == 2.04 ether && net == 99.96 ether);
         market.buy(id, 2, 102 ether, BOB);
         (, fee, net) = market.quote(id, 1);
-        assert(fee == 2 ether && net == 49 ether);
+        assert(fee == 1.02 ether && net == 49.98 ether);
         market.buy(id, 1, 51 ether, BOB);
         vm.stopPrank();
-        assert(seed.balanceOf(treasury) == beforeVault + 5 ether && seed.balanceOf(ALICE) == 1143 ether);
+        assert(seed.balanceOf(treasury) == beforeVault + 3.06 ether && seed.balanceOf(ALICE) == 1144.94 ether);
         assert(seed.balanceOf(BOB) == 847 ether && market.status(id) == Marketplace.Status.Filled);
     }
 
@@ -322,7 +322,7 @@ contract MarketplaceTreasuryTest is EconomyFixture {
     }
 
     function testOneHundredSeedTradeUpdatesThePlazaTreasury() public {
-        _firstEquip(BOB);
+        _fundedEquip(BOB);
         Marketplace market = Marketplace(vm.deployCode("Marketplace.sol:Marketplace", abi.encode(game)));
         _grantStock(items, ALICE, 4000, 1);
         vm.startPrank(ALICE);

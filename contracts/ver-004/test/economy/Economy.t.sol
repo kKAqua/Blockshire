@@ -56,11 +56,18 @@ abstract contract EconomyFixture {
         return "Economy.t.sol:EconomyGenesis";
     }
 
+    function _beforeGenesis() internal virtual {}
     function _beforeOpen() internal virtual {}
     function _afterOpen() internal virtual {}
 
     /// Activation alone pays nothing. Use the real draw and equip path for
-    /// tests of onboarding, settlement, admission or grant eligibility.
+    /// tests of onboarding, settlement, admission and planting eligibility.
+    /// Paid test cases simulate a prior trading balance independently of first equip.
+    function _fundedEquip(address player) internal returns (uint256 id) {
+        id = _firstEquip(player);
+        _earn(player, 1000 ether);
+    }
+
     function _firstEquip(address player) internal returns (uint256 id) {
         _draw(player, Genesis.Category.Character, 0);
         (,,,,, id) = game.draws(game.requestOf(player, Genesis.Category.Character));
@@ -70,7 +77,7 @@ abstract contract EconomyFixture {
     }
 
     function _openFarmFor(address player) internal {
-        _firstEquip(player);
+        _fundedEquip(player);
         for (uint8 i = 2; i > 0; --i) {
             Genesis.Category kind = Genesis.Category(i);
             _draw(player, kind, 0);
@@ -83,7 +90,7 @@ abstract contract EconomyFixture {
     }
 
     /// Isolated item/market tests model prior earnings by moving existing
-    /// supply. This never creates a grant or changes eligibility.
+    /// supply. This never changes starter eligibility.
     function _earn(address player, uint256 amount) internal {
         address from = seed.reservePool();
         if (from == address(0)) from = address(seed);
@@ -109,7 +116,7 @@ abstract contract EconomyFixture {
     }
 
     /// @dev Isolated multi-slot tests use the real expansion and payment paths.
-    /// Extra test grants model several prior seasons of earnings.
+    /// Extra test transfers model several prior seasons of earnings.
     function _expandFarm(uint8 plotCount, uint8 penCount) internal {
         Workshop work = wild.workshop();
         _earn(ALICE, 3000 ether * (1 + uint256(penCount)));
@@ -135,6 +142,7 @@ abstract contract EconomyFixture {
 
     function setUp() public {
         source = MockSource(vm.deployCode("Fixtures.sol:MockSource", ""));
+        _beforeGenesis();
         usdc = new MockDollar("MockUSDC");
         game = Genesis(vm.deployCode(_gameArtifact(), abi.encode(address(this), source)));
         Examples.load(game);
@@ -268,8 +276,7 @@ contract EligibilityTest is EconomyFixture {
         market.buy(1, 1, 2 ether, ALICE);
         assert(!home.canPlay(ALICE));
         home.equip(AssetRegistry.Kind.Character, 0);
-        assert(home.canPlay(ALICE) && seed.balanceOf(ALICE) == 1000 ether);
-        home.buy(3000, 1);
+        assert(home.canPlay(ALICE) && seed.balanceOf(ALICE) == 0);
         home.plant(0, 0);
         game.houses().safeTransferFrom(ALICE, BOB, 0);
         assert(!home.canPlay(ALICE));
@@ -312,7 +319,7 @@ contract CharacterIdentityTest is EconomyFixture {
         vm.startPrank(ALICE);
         home.equip(AssetRegistry.Kind.Character, 0);
         bytes32 equipped = _digest(0);
-        assert(virgin != equipped && seed.balanceOf(ALICE) == 1000 ether);
+        assert(virgin != equipped && seed.balanceOf(ALICE) == 0);
         // Even spelling the original display label spends the one naming right.
         game.paidDraw().renameCharacter(0, "Aqua");
         bytes32 named = _digest(0);
@@ -325,7 +332,7 @@ contract CharacterIdentityTest is EconomyFixture {
         vm.stopPrank();
     }
 
-    function testOneWalletEarnsOncePerLaterCharacterOfTheSameDesign() public {
+    function testOneWalletHasSeparateRightsForLaterCharactersOfTheSameDesign() public {
         reg.setGeneration(CHARACTER, 2);
         reg.setDesignCapacity(CHARACTER, 1);
         Traits.Bonuses memory empty;
@@ -337,10 +344,10 @@ contract CharacterIdentityTest is EconomyFixture {
         bytes32 untouched = _digest(second);
         home.equip(AssetRegistry.Kind.Character, first);
         game.paidDraw().renameCharacter(first, "River9");
-        assert(_digest(second) == untouched && seed.balanceOf(ALICE) == 1000 ether);
+        assert(_digest(second) == untouched && seed.balanceOf(ALICE) == 0);
         home.equip(AssetRegistry.Kind.Character, second);
         home.equip(AssetRegistry.Kind.Character, first);
-        assert(_digest(second) != untouched && seed.balanceOf(ALICE) == 2000 ether);
+        assert(_digest(second) != untouched && seed.balanceOf(ALICE) == 0);
         assert(bytes(game.paidDraw().characterName(second)).length == 0);
         assert(keccak256(bytes(game.paidDraw().characterName(first))) == keccak256("River9"));
         vm.stopPrank();
@@ -458,7 +465,7 @@ contract CommerceTest is EconomyFixture {
     }
 
     function testShopFundedBuybackAndVersionedBudgets() public {
-        _firstEquip(ALICE);
+        _fundedEquip(ALICE);
         address h = address(home.houses());
         ctrl.mintStock(HOUSE, 1, 0);
         shop.list(h, 0, 1);
@@ -486,7 +493,7 @@ contract CommerceTest is EconomyFixture {
     }
 
     function testRevertingPayoutRollsBackRestockListingAndDailyCharges() public {
-        _firstEquip(ALICE);
+        _fundedEquip(ALICE);
         _buyItem(4000, Traits.Category.Crop, 1);
         shop.setPrice(Traits.Category.Crop, 1, 4000, 3 ether, 2 ether, true, 2, 4 ether);
         shop.setCategoryBudget(Traits.Category.Crop, 4 ether);
@@ -523,7 +530,7 @@ contract CommerceTest is EconomyFixture {
     }
 
     function testRecipeAndSummerGateRollbackAllPayments() public {
-        _firstEquip(ALICE);
+        _fundedEquip(ALICE);
         uint256 id = _farm();
         _buyItem(4000, Traits.Category.Crop, 25);
         _buyItem(6002, Traits.Category.Product, 25);
@@ -659,6 +666,7 @@ contract ManagedDesignsTest is EconomyFixture {
         r.farmGeneration = 1;
         r.races = 1;
         r.houseGeneration = 1;
+        _earn(ALICE, 900 ether);
         r.minSeed = 900 ether;
         r.cooldown = 10;
         ctrl.configure(

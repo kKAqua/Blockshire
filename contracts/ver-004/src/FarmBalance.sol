@@ -69,7 +69,8 @@ contract FarmBalance is WeatherRules, FeedReserve {
         evaporation = 8;
         wellRecovery = FarmRules.REFILL_BLOCKS;
         encounterRate = 2000;
-        starterGrant = 1_000 ether;
+        // Genesis balancing preview, adjustable before opening a round.
+        starterCounts = StarterCounts(6, 4, 3);
         plan = source;
     }
 
@@ -112,11 +113,14 @@ contract FarmBalance is WeatherRules, FeedReserve {
     function rollCoat(uint8 species,uint64 rev,uint256 random) external view returns (uint64) {
         (uint112 weights,uint168 colors) = paletteAt(species,rev);
         uint256 r = random % 10000;
-        for (uint256 i; i < 8; ++i) {
-            uint256 w = weights & 16383;
-            if (r < w) return i == 0 ? 0 : uint64(i << 5) | (uint64(uint24(colors >> (24*(i-1)))) << 11);
-            weights >>= 14;
-            r -= w;
+        // At most eight weights. The return guards both i-1 and r-w against underflow.
+        unchecked {
+            for (uint256 i; i < 8; ++i) {
+                uint256 w = weights & 16383;
+                if (r < w) return i == 0 ? 0 : uint64(i << 5) | (uint64(uint24(colors >> (24*(i-1)))) << 11);
+                weights >>= 14;
+                r -= w;
+            }
         }
         revert InvalidTerms();
     }
@@ -143,7 +147,10 @@ contract FarmBalance is WeatherRules, FeedReserve {
         if (region == 0) revert NoFarm();
         factor = region == 1 ? c.plains : region == 2 ? c.coast : c.highlands;
         if (factor == 0) revert WrongClimate();
-        return (uint64((uint256(c.baseBlocks) * factor + 9) / 10), water, factor, c.units);
+        // A uint32 duration scaled by a uint8 factor fits in 40 bits.
+        unchecked {
+            return (uint64((uint256(c.baseBlocks) * factor + 9) / 10), water, factor, c.units);
+        }
     }
 
     struct PlantCare {
@@ -169,7 +176,8 @@ contract FarmBalance is WeatherRules, FeedReserve {
     uint16 private evaporation;
     uint32 public wellRecovery;
     uint16 public encounterRate;
-    uint256 public starterGrant;
+    struct StarterCounts { uint8 plains; uint8 coast; uint8 highlands; }
+    StarterCounts public starterCounts;
 
     event CropCareSet(uint8 indexed id, uint64 indexed revision, uint16 intervalBps, uint16 damageBps, uint16 deathBps, uint8 tags);
     event AnimalCareSet(uint8 indexed id, uint64 indexed revision, uint32 hungryAfter, uint32 stopAfter, uint32 criticalAfter, uint32 dieAfter, uint16 capacity);
@@ -179,7 +187,7 @@ contract FarmBalance is WeatherRules, FeedReserve {
     event WellRecoverySet(uint64 indexed revision, uint32 ticks);
     event ActionWearSet(uint256 indexed tool, uint64 indexed revision, uint16 points);
     event ExpansionSet(bool indexed pen, uint8 indexed index, uint64 indexed revision, uint256 cost, uint256 points);
-    event StarterGrantSet(uint64 indexed revision, uint256 amount);
+    event StarterCountsSet(uint64 indexed revision, uint8 plains, uint8 coast, uint8 highlands);
     event EncounterRateSet(uint64 indexed revision, uint16 bps);
 
     function cropCare(uint8 id) public view returns (uint16 intervalBps, uint16 damageBps, uint16 deathBps, uint8 tags) {
@@ -212,7 +220,10 @@ contract FarmBalance is WeatherRules, FeedReserve {
     function _slowest(GenesisPlan.Breed memory b) private pure returns (uint256) {
         uint256 max = b.plains > b.coast ? b.plains : b.coast;
         if (b.highlands > max) max = b.highlands;
-        return (max * b.blocks + 9) / 10;
+        // The largest factor is uint8 and the period is uint16.
+        unchecked {
+            return (max * b.blocks + 9) / 10;
+        }
     }
 
     function _beforeHunger(GenesisPlan.Breed memory b, uint32 h) private pure {
@@ -305,13 +316,16 @@ contract FarmBalance is WeatherRules, FeedReserve {
 
     function expansion(bool pen, uint8 index) public view returns (uint256 cost, uint256 points) {
         if (pen ? index >= 3 : (index == 0 || index >= 9)) revert InvalidTerms();
-        Tier storage t = tiers[pen][index];
-        if (t.wear != 0) return (uint256(t.price) * 1 ether, t.wear);
-        // Low to high: eight additional plots, then the three pens.
-        // Two bytes per whole price, one per wear value. economy.mjs verifies each entry.
-        uint256 slot = pen ? uint256(index) + 8 : uint256(index) - 1;
-        cost = uint256(uint16(uint256(0x0c8004b0015e1d4c15e010680bb80834057803840226) >> (slot * 16))) * 1 ether;
-        points = uint8(uint256(0x01010137281e19140f0a05) >> (slot * 8));
+        // Validated slots are 0..10. A uint32 price times 1 ether fits in 92 bits.
+        unchecked {
+            Tier storage t = tiers[pen][index];
+            if (t.wear != 0) return (uint256(t.price) * 1 ether, t.wear);
+            // Low to high: eight additional plots, then the three pens.
+            // Two bytes per whole price, one per wear value. economy.mjs verifies each entry.
+            uint256 slot = pen ? uint256(index) + 8 : uint256(index) - 1;
+            cost = uint256(uint16(uint256(0x07d003200078177011940d4809c4070804b0032001f4) >> (slot * 16))) * 1 ether;
+            points = uint8(uint256(0x01010137281e19140f0a05) >> (slot * 8));
+        }
     }
 
     function setExpansion(bool pen, uint8 index, uint256 cost, uint256 points, uint64 expectedRevision)
@@ -334,10 +348,13 @@ contract FarmBalance is WeatherRules, FeedReserve {
         }
     }
 
-    function setStarterGrant(uint256 amount, uint64 expectedRevision) external checked(expectedRevision) {
-        if (amount == 0 || amount > 1_000 ether || amount % 1 ether != 0) revert InvalidTerms();
-        starterGrant = amount;
-        emit StarterGrantSet(balanceRevision, amount);
+    /// Zero disables new assignments for that climate. Already bound plots keep their original allowance.
+    function setStarterCounts(uint8 plains, uint8 coast, uint8 highlands, uint64 expectedRevision)
+        external checked(expectedRevision)
+    {
+        if (plains > 12 || coast > 12 || highlands > 12) revert InvalidTerms();
+        starterCounts = StarterCounts(plains, coast, highlands);
+        emit StarterCountsSet(balanceRevision, plains, coast, highlands);
     }
 
     function setEncounterRate(uint16 bps, uint64 expectedRevision) external checked(expectedRevision) {
@@ -348,9 +365,12 @@ contract FarmBalance is WeatherRules, FeedReserve {
 
     function _region(uint256 base, uint8 factor, uint256 thirst, uint256 capacity) private pure {
         if (factor == 0) return;
-        uint256 ticks = (base * factor + 9) / 10;
-        if (ticks < 900 || ticks > 324_000 || ticks * 3 * thirst > capacity * 4 / 5) {
-            revert InvalidTerms();
+        // Callers pass at most uint32 base, uint8 factor, uint16 thirst, uint32 capacity.
+        unchecked {
+            uint256 ticks = (base * factor + 9) / 10;
+            if (ticks < 900 || ticks > 324_000 || ticks * 3 * thirst > capacity * 4 / 5) {
+                revert InvalidTerms();
+            }
         }
     }
 

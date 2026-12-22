@@ -7,9 +7,9 @@ const make=(n,fn)=>Array.from({length:n},(_,i)=>fn(i))
 const defaults=()=>({
   release,schema:1,savedAt:0,
   lifespans:Object.fromEntries([...make(16,i=>[3000+i,864000]),...make(11,i=>[5000+i,6048000])]),
-  animalCare:make(11,()=>[9000,18000,540000,1296000,48]),feederPrice:120,
-  animalTerms:make(11,()=>({rates:[5000,3500,2000,500],units:12,budget:600})),
-  animalCategoryBudget:3000,ranchPrices:make(11,i=>45+i),voucherPrices:make(11,i=>40+i)
+  animalCare:make(11,()=>[9000,18000,540000,1296000,48]),feederPrice:80,starterCounts:[6,4,3],
+  animalTerms:make(11,()=>({rates:[5000,3500,2000,500],units:1,budget:120})),
+  animalCategoryBudget:120,ranchPrices:make(11,i=>45+i),voucherPrices:make(11,i=>40+i)
 })
 const bridge={
   operatingDefaults:defaults,
@@ -77,4 +77,15 @@ test('regrowth terms are per seed and overrule archived clock and harvest metada
   assert.equal(map(view.rows)['再生周期'],'首茬周期的 132.5%')
   const stale=['Game speed','Harvest limit','Regrowth duration (bps)'].map(trait_type=>({trait_type}))
   assert.deepEqual(displayTraits(stale,view),[])
+})
+
+test('bound sowing only appears on the three local seed designs and follows Dashboard allowances',()=>{
+  const saved=defaults()
+  saved.starterCounts=[0,12,5]
+  const bs={...bridge,saved}
+  assert.equal(map(operatingView(bs,farm(3000)).rows)['平原起步播种'],'关闭')
+  assert.match(map(operatingView(bs,farm(3007)).rows)['海岸起步播种'],/^12 次/)
+  assert.match(map(operatingView(bs,farm(3002)).rows)['高地起步播种'],/^5 次/)
+  assert.equal(map(operatingView(bs,farm(3005)).rows)['失收补种'],undefined)
+  assert.match(map(operatingView(bs,farm(3002)).rows)['失收补种'],/7 天/)
 })

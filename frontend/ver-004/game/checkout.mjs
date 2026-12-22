@@ -26,7 +26,6 @@ export function describe({target,method,args},addresses){
   if(method==='settlePaid')return 'Resolve paid draws in order'
   if(method==='renameCharacter')return 'Character #'+args[0]+' · First name · '+args[1]+' · Free'
   if(method==='paidRename')return 'Character #'+args[0]+' · Rename to '+args[1]+' · '+units(args[2])+' SEED'
-  if(method==='claimGrant')return 'Collect your pending starter grant'
   if(method==='claimPaid')return 'Claim the reserved Genesis NFT'
   if(method==='unequip')return 'Unequip character'
   if(target==='RoundPolicy'){
@@ -45,7 +44,8 @@ export function describe({target,method,args},addresses){
     if(method==='settle')return 'Process queued wishes in order'
     return method==='claim'?'Collect wish #'+args[0]:'Donate '+args[0]+' SEED to the Wishing Pool'
   }
-  if(method==='activateAtGrant')return 'Activate with '+tokenAmount(args[1])+' test USDC'
+  if(method==='trade')return (args[1]?'Buy ':'Sell ')+args[2]+' × Farm #'+args[0]+(args[1]?' · Pay at most ':' · Receive at least ')+units(args[3])+' SEED'
+  if(method==='activate')return 'Activate with '+tokenAmount(args[1])+' test USDC'
   if(method==='approve'){
     if(target==='Seed')return 'Approve exactly '+units(args[1])+' SEED for '+recipient()
     if(target==='USDC')return 'Approve exactly '+tokenAmount(args[1])+' test USDC for '+recipient()
@@ -74,18 +74,17 @@ export function message(error){
 }
 export function renderAdmission(host,session,send,refresh){
   const {journey:j}=session.state
-  const award=tokenAmount(j.grant,18)
   const quote=t=>{try{return paymentPlan(t,session.a)}catch{return []}}
   const payment=j.payment,steps=quote(payment)
   const offer={price:enabledPrice(payment.price)?tokenAmount(payment.price):null,
     balance:tokenAmount(payment.balance),low:payment.balance<payment.price,steps:steps.map(step=>describe(step,session.a))}
-  presentOffer(host,{award,supply:j.supply,paused:j.paused,mode:session.mode,payment:offer,refresh,
+  presentOffer(host,{supply:j.supply,paused:j.paused,mode:session.mode,payment:offer,refresh,
     submit:preference=>send({
-      title:'Activate your account',summary:'Pay '+offer.price+' test USDC to activate this wallet. The '+award+' SEED grant is earned when you equip an eligible character. Each character qualifies once. A wallet can earn several grants. Payment may be delayed if reserves are low.',
+      title:'Activate your account',summary:'Pay '+offer.price+' test USDC to activate this wallet. Start with 0 SEED. First equip enables starter planting on one farm. Only the first player to equip this character can use it.',
       steps,preference,validate:async()=>{
         const next=await session.reload()
         const live=next.journey.payment
-        if(next.active||next.journey.paused||!live||live.price!==payment.price||live.grant!==payment.grant||live.version!==payment.version||
+        if(next.active||next.journey.paused||!live||live.price!==payment.price||live.version!==payment.version||
           quote(live).map(step=>describe(step,session.a)).join()!==steps.map(step=>describe(step,session.a)).join())throw Error('Your account changed. Review the updated offer.')
       }})
   })

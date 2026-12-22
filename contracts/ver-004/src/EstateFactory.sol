@@ -9,7 +9,7 @@ import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 
 interface ICharacterRecord {
-    function characterGranted(uint256 id) external view returns (bool);
+    function everEquipped(uint256 id) external view returns (bool);
     function characterName(uint256 id) external view returns (string memory);
 }
 
@@ -61,7 +61,7 @@ contract EstateFactory {
             // The write path accepts only 1-10 ASCII letters and digits.
             if (changed) name = custom;
             attrs = string.concat(attrs,
-                ',{"trait_type":"Ever Equipped","value":"', ledger.characterGranted(id) ? "Yes" : "No",
+                ',{"trait_type":"Ever Equipped","value":"', ledger.everEquipped(id) ? "Yes" : "No",
                 '"},{"trait_type":"Character Name","value":"', name, '"}',
                 ',{"trait_type":"Renamed","value":"', changed ? "Yes" : "No", '"}',
                 ',{"trait_type":"Name Status","value":"', changed ? "Named" : "Unnamed", '"}',

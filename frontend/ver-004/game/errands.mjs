@@ -29,7 +29,7 @@ export const purpose=id=>({
 const todayWatered=(t,day)=>t.progress>0n&&t.lastWaterDay===day
 
 export function canRecordRain(s,t){
-  return t.water&&t.progress<t.units&&t.expiresDay>s.day&&!todayWatered(t,s.day)&&rainNow(s)&&
+  return t.water&&t.progress<t.units&&t.expiresDay>s.day&&!todayWatered(t,s.day)&&!s.tasks?.some(other=>other.water&&todayWatered(other,s.day))&&rainNow(s)&&
     s.journey.garden.plots.some(p=>p.used&&!p.dead&&!p.mature)
 }
 export function rainPlan(ctx,t){
@@ -41,7 +41,7 @@ export function rainPlan(ctx,t){
     if(key!=null)await board.atFarm.staticCall(BigInt(key),board.interface.encodeFunctionData('recordRain',[]),{from:ctx.account})
     else await board.recordRain.staticCall({from:ctx.account})
   }
-  return {title:'Record rain',summary:'Count today’s rain toward all eligible watering streaks. No tool or SEED is spent. Network fees apply.',
+  return {title:'Record rain',summary:'Count today’s rain toward one watering task. No tool or SEED is spent. Network fees apply.',
     steps:[{target:'NpcBoard',method:'recordRain',args:[]}],validate}
 }
 
@@ -193,7 +193,7 @@ export function renderErrands(host,ctx){
   function request(parent,t,active){
     const npc=npcFor(t.npcId)
     const card=el(parent,'article')
-    const title=t.water?t.units===1n?'Water crops for one day':'Water crops for '+t.units+' days in a row':'Bring '+t.units+' × '+name(t.item)
+    const title=t.water?t.units===1n?'Water crops for one day':'Water crops for '+t.units+' different game days':'Bring '+t.units+' × '+name(t.item)
     const remaining=t.expiresDay-s.day
     const ready=active&&t.progress>=t.units
     const paidToday=t.taken&&!tasks.some(u=>matches(t,u))
@@ -203,20 +203,22 @@ export function renderErrands(host,ctx){
     const copy=box(spot,'')
     note(copy,(npc?.name||'Former resident')+' · Day '+(t.day+1n))
     el(copy,'h3',title)
+    if(!t.reward){note(card,'This request is paused. Check back another day.',true);return}
     el(card,'b','Reward · '+money(t.reward))
     if(paidToday){
       note(card,'Completed today. Visit again next game day.')
       return
     }
     if(t.water){
-      if(!active)note(card,'Water a growing crop or record rain on it each game day after accepting. Missing a day resets your streak.')
+      if(!active)note(card,'Water a growing crop or record rain. One task advances per game day. Days need not be consecutive. Collect at most one watering reward per UTC day.')
       else {
         const watered=todayWatered(t,s.day)
         const possible=t.progress+remaining-(watered?1n:0n)>=t.units
-        note(card,t.progress+' / '+t.units+' days · '+(ready?'Streak complete':watered?'Watered today':rainNow(s)?'Record today’s rain':'Water your crops today'))
-        if(!possible)note(card,'There are too few days left to finish this streak.',true)
+        note(card,t.progress+' / '+t.units+' days · '+(ready?'Watering complete':watered?'Watered today':rainNow(s)?'Record today’s rain':'Water your crops today'))
+        if(!possible)note(card,'There are too few days left to finish this task.',true)
       }
-    }else note(card,t.progress+' / '+t.units+' in your bag · Delivery consumes '+t.units+' × '+name(t.item)+'.')
+      if(active)note(card,'One task advances per game day. Collect at most one watering reward per UTC day.')
+    }else note(card,(active?t.progress+' / '+t.units+' eligible · ':'')+'Only goods you harvest or craft after accepting count. Purchased goods and earlier inventory do not qualify. Delivery consumes the goods and their eligibility.')
     if(active){
       const bar=el(card,'progress')
       bar.max=Number(t.units)
@@ -228,22 +230,22 @@ export function renderErrands(host,ctx){
     if(active){
       if(ready)button(buttons,'Deliver',()=>send({
         title:'Deliver to '+(npc?.name||'former resident'),
-        summary:(t.water?'Your watering streak is complete.':'Spend '+t.units+' × '+name(t.item)+'.')+
+        summary:(t.water?'Watering complete. One watering payout per UTC day.':'Spend '+t.units+' × '+name(t.item)+'.')+
           ' Receive '+money(t.reward)+'.',
         steps:[operation('deliver',t)]
       }))
       else if(t.water){
-        if(todayWatered(t,s.day))note(card,'Come back tomorrow for the next day of your streak.')
+        if(tasks.some(other=>other.water&&todayWatered(other,s.day)))note(card,'Today’s watering has been recorded. Return another game day.')
         else if(!rainNow(s))note(card,'Fill your watering can at the farm well, then water a growing plot.')
         else if(!canRecordRain(s,t))note(card,'Plant a crop before recording today’s rain.')
-        else if(rainButton)note(card,'Record rain once for all watering tasks.')
+        else if(rainButton)note(card,'Rain advances one eligible task per game day.')
         else{
           rainButton=true
-          note(card,'Your soil is already wet. Record rain once for all watering tasks. Network fees apply.')
+          note(card,'Your soil is already wet. Rain advances one eligible task per game day. Network fees apply.')
           button(buttons,'Record rain',()=>send(rainPlan(ctx,t)))
         }
       }
-      else button(buttons,'Player market',()=>open('market'),true)
+      else note(card,'Harvest or craft the remaining units before delivery.')
       return
     }
     const reason=!npc?'This resident is away.':t.day!==s.day?'Refresh for today’s task.':

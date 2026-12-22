@@ -60,7 +60,7 @@ contract ProduceStockTest is ProduceFixture {
     }
 
     function testProduceVendorAndTavernRelistOnlyRepurchasesAndAllowImmediateResale() public {
-        _firstEquip(BOB);
+        _fundedEquip(BOB);
         _configureRound(10);
         _tradeThroughNpc(CROP, 3, 4000);
         _tradeThroughNpc(PRODUCT, 1, 6002);
@@ -167,7 +167,7 @@ contract ProduceBurnTest is ProduceFixture {
 
 contract NonProduceStockTest is EconomyFixture {
     function testNonProduceCannotUseStockBurnAndKeepsExistingBuybackPolicy() public {
-        _firstEquip(BOB);
+        _fundedEquip(BOB);
         vm.startPrank(BOB);
         seed.transfer(reserve, 10 ether);
         vm.stopPrank();

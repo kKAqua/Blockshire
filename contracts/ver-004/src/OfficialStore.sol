@@ -15,7 +15,11 @@ import {Homestead} from "./Homestead.sol";
 import {Traits} from "./Traits.sol";
 import {IRoundAccess} from "./IRoundAccess.sol";
 
+interface ISpendingPolicy {
+    function spend(address player,uint256 amount,bool quest) external;
+}
 interface IReserveSeed {
+    function monetary() external view returns(address);
     function availableReserve() external view returns (uint256);
 }
 
@@ -94,8 +98,13 @@ contract BuybackTreasury is TreasuryWithdrawals {
         IERC20 currency = seed();
         require(msg.sender == store || msg.sender == address(currency));
         require(seller != store && seller != address(this) && amount != 0 && amount % 1 ether == 0);
-        require(amount <= IReserveSeed(address(currency)).availableReserve());
-        currency.safeTransfer(seller, amount);
+
+        address ledger = IReserveSeed(address(currency)).monetary();
+        if (ledger != address(0)) ISpendingPolicy(ledger).spend(seller,amount,false);
+        else {
+            require(amount <= IReserveSeed(address(currency)).availableReserve());
+            currency.safeTransfer(seller, amount);
+        }
     }
 }
 
@@ -179,7 +188,7 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, TreasuryWithdrawals {
         }
         categoryBudget[Traits.Category.Crop] = 50_000 ether;
         categoryBudget[Traits.Category.Product] = 30_000 ether;
-        categoryBudget[Traits.Category.Livestock] = 3000 ether;
+        categoryBudget[Traits.Category.Livestock] = 120 ether;
         // The cheapest recipe is two eggs or two wheat at the official sale price.
         _reference(Traits.Category.Fertilizer, 7000, 40);
         _reference(Traits.Category.Feed, 7001, 16);
@@ -255,7 +264,7 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, TreasuryWithdrawals {
     function price(bytes32 key) public view returns (Price memory p) {
         p = prices[key];
         if (p.version == 0) {
-            // Later designs start at one grant until the owner sets a quote.
+            // Later designs use the fallback valuation until the owner sets a quote.
             if (p.sale == 0) p.sale = 1000 ether;
             p.buyback = 1 ether;
         }
@@ -511,7 +520,7 @@ contract OfficialStore is ERC721Holder, ERC1155Holder, TreasuryWithdrawals {
             used = u.units;
             spent = u.spent;
         }
-        if (terms.version == 0) return ([uint16(5000),3500,2000,500],12,600,0,used,spent);
+        if (terms.version == 0) return ([uint16(5000),3500,2000,500],1,120,0,used,spent);
         return (terms.rates,terms.units,terms.budget,terms.version,used,spent);
     }
 

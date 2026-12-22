@@ -12,7 +12,7 @@ import {FeederFixture} from "./Feeder.t.sol";
 
 contract MultiPensTest is FeederFixture {
     function _secondFarm() private {
-        _firstEquip(BOB);
+        _fundedEquip(BOB);
         _draw(BOB, Genesis.Category.Farm, 34);
         _draw(BOB, Genesis.Category.House, 0);
         vm.startPrank(BOB);
@@ -76,7 +76,7 @@ contract MultiPensTest is FeederFixture {
         PaidDraw draw = game.paidDraw();
         _draw(BOB, Genesis.Category.Character, 0);
         (,,,,, uint256 id) = game.draws(game.requestOf(BOB, Genesis.Category.Character));
-        assert(draw.characterGranted(0) && !draw.characterGranted(id));
+        assert(draw.everEquipped(0) && !draw.everEquipped(id));
         vm.startPrank(BOB);
         home.characters().safeTransferFrom(BOB, ALICE, id);
         vm.stopPrank();
@@ -85,12 +85,12 @@ contract MultiPensTest is FeederFixture {
         vm.expectRevert();
         draw.renameCharacter(id, "NotWorn");
         home.equip(AssetRegistry.Kind.Character, id);
-        assert(seed.balanceOf(ALICE) == before + draw.grantAmount(ALICE));
+        assert(seed.balanceOf(ALICE) == before);
         _check(0, 0, start, 2);
         home.characters().safeTransferFrom(ALICE, BOB, id);
         assert(!home.canPlay(ALICE) && wild.occupiedPens(ALICE) == 1);
         home.equip(AssetRegistry.Kind.Character, 0);
-        assert(seed.balanceOf(ALICE) == before + draw.grantAmount(ALICE));
+        assert(seed.balanceOf(ALICE) == before);
         _check(0, 0, start, 2);
         vm.stopPrank();
         vm.startPrank(BOB);

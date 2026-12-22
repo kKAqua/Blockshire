@@ -81,7 +81,12 @@ contract Genesis is Admission, Metadata {
     }
 
     function requireService(uint256 npcId, uint8 category, uint8 action) external view {
-        if (npcBoard != address(0)) IBoard(npcBoard).requireService(npcId, category, action);
+        if (npcBoard == address(0)) return;
+        if (category == 5 || category == 7) {
+            address desk = seed.monetary();
+            if (desk != address(0) && msg.sender != desk) revert InvalidHomestead();
+        }
+        IBoard(npcBoard).requireService(npcId, category, action);
     }
 
     IRandomSource public source;
@@ -176,10 +181,7 @@ contract Genesis is Admission, Metadata {
     }
 
     function _requireSetup() internal view virtual override {
-        if (npcBoard == address(0)) revert InvalidHomestead();
-    }
-    function _quoteGrant(address player) internal override returns (uint256) {
-        return paidDraw.quoteGrant(player);
+        if (npcBoard == address(0) || seed.totalSupply() == 0) revert InvalidHomestead();
     }
 
     uint256 public administrativeFounders;

@@ -3,7 +3,7 @@ import {check, checkCircleUSDC, circleUSDC, checkDeploymentTag, checkReleaseInte
   network, wrapper, restorePrefix, publicActions, atomicGroups, creationGasCeiling, files, validateGroups} from '../deploy-core.mjs'
 
 export const actions = publicActions
-const destinations = {prepareGenesis:'GenesisPlan',finalizeGenesis:'Genesis',bindEconomy:'AttributeRegistry',linkHomestead:'Genesis',linkWildlife:'Homestead', bind:'RoundRandomness', configureRound:'Genesis',fund:'RoundRandomness',
+const destinations = {prepareGenesis:'GenesisPlan',finalizeGenesis:'Genesis',bindEconomy:'AttributeRegistry',linkHomestead:'Genesis',linkWildlife:'Homestead', bind:'RoundRandomness', configureRound:'Genesis',bindMonetary:'Seed',initializeMarket:'MonetaryPolicy',fund:'RoundRandomness',
   'open USDC':'Genesis'}
 const openingData = new Interface(['function setPrice(address,uint256)'])
   .encodeFunctionData('setPrice',[circleUSDC,1_000_000n])
@@ -15,7 +15,7 @@ const gasThousands = {
   EstateFactory:6500,FarmSupport:9500,BalanceFactory:10500,RoundFactory:11000,RoundRandomness:11000,Genesis:16500,
   prepareGenesis:2000,finalizeGenesis:10000,Homestead:15000,linkHomestead:10500,Wildlife:15500,
   linkWildlife:250,bind:250,Marketplace:12000,MintController:15000,bindEconomy:3500,
-  configureRound:250,fund:250,'open USDC':250
+  configureRound:250,MonetaryPolicy:6500,bindMonetary:250,initializeMarket:7500,fund:250,'open USDC':250
 }
 export function remainingGas(confirmed) {
   const units=actions.slice(confirmed).reduce((gas,name)=>gas+BigInt(gasThousands[name])*1000n,0n)
@@ -62,6 +62,12 @@ function checkTarget(m,action,tx) {
   const funding=action==='fund'
   check(BigInt(tx.value||0)===(funding ? BigInt(m.budgetWei) : 0n),'Unexpected transfer amount')
   check(funding ? !tx.data || tx.data==='0x' : tx.data?.length>2,'Unexpected transaction data')
+  if(action==='bindMonetary'||action==='initializeMarket'){
+    const expected=action==='bindMonetary'
+      ? new Interface(['function bindMonetary(address)']).encodeFunctionData('bindMonetary',[m.addresses.MonetaryPolicy])
+      : new Interface(['function initialize()']).encodeFunctionData('initialize')
+    check(tx.data===expected,'Unexpected monetary call')
+  }
   if(action==='open USDC') {
     check(m.addresses.USDC===circleUSDC,'Unexpected USDC address')
     check(tx.data===openingData,'Unexpected USDC call')

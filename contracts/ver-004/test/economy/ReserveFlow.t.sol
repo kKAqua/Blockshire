@@ -84,7 +84,7 @@ contract ReserveFlowTest is NpcFixture {
 
     function testListedWheatBacksWishesWhileTradingAndQuestDeliveryConserveCashAndStock() public {
         _open();
-        _firstEquip(BOB);
+        _fundedEquip(BOB);
         vm.roll(game.activationBlock(BOB) + 271); // Strictly older than 27,000 wish ticks at 100x.
         NpcBoard.Task memory t = _accept(6);
         (,, OfficialStore.Price memory p) = shop.quote(address(items), WHEAT);
@@ -144,57 +144,52 @@ contract ReserveFlowTest is NpcFixture {
         assert(seed.balanceOf(BOB) == 1000 ether - 50 ether - p.sale - 5 ether);
     }
 
-    function testMarketFeeFundsDeferredGrantWhileQuestSurvivesUtcResetUntilGameExpiry() public {
+    function testFirstEquipNeverSpendsReserveAndQuestSurvivesUtcResetUntilGameExpiry() public {
         _open();
-        _firstEquip(BOB);
+        _fundedEquip(BOB);
         uint256 midnight = (clock.getBlockTimestamp() / 1 days + 1) * 1 days;
         clock.warp(midnight - 1);
         NpcBoard.Task memory t = _accept(3);
         (,, OfficialStore.Price memory p) = shop.quote(address(items), WHEAT);
         // Exercise a near-empty reserve using only the real shop payment path.
-        // One temporary, high-value purchase leaves the next grant short by one.
-        uint128 payout = uint128(seed.availableReserve() - 999 ether);
+        // Consume all free funds. Neither admission nor equipment can touch an open quest.
+        uint128 payout = uint128(seed.availableReserve());
         shop.setCategoryBudget(CROP, payout);
         shop.setPrice(CROP, 1, WHEAT, payout, payout, true, 1, payout);
         _repurchase(1, payout, p.version + 1);
-        _cash(t.reward + 999 ether, t.reward, 0);
+        _cash(t.reward, t.reward, 0);
         _usage(1, payout);
         usdc.faucet(CAROL, 1e6);
         vm.startPrank(CAROL);
         usdc.approve(address(game), 1e6);
-        game.activateAtGrant(usdc, 1e6, 1, 1000 ether);
+        game.activate(usdc, 1e6, 1);
         vm.stopPrank();
         assert(game.active(CAROL) && usdc.balanceOf(CAROL) == 0 && seed.balanceOf(CAROL) == 0);
-        _firstEquip(CAROL);
-        assert(game.paidDraw().pendingGrant(CAROL) == 1000 ether && seed.balanceOf(CAROL) == 0);
-        _cash(t.reward + 999 ether, t.reward, 0);
+        uint256 first = _firstEquip(CAROL);
+        assert(game.paidDraw().everEquipped(first) && seed.balanceOf(CAROL) == 0);
+        _cash(t.reward, t.reward, 0);
 
         _tradeOne(1);
-        _cash(t.reward + 1000 ether, t.reward, 0);
-        vm.startPrank(CAROL);
-        game.paidDraw().claimGrant();
-        vm.stopPrank();
-        assert(game.paidDraw().pendingGrant(CAROL) == 0);
-        assert(seed.balanceOf(CAROL) == 1000 ether && usdc.balanceOf(CAROL) == 0);
-        _cash(t.reward, t.reward, 0);
+        assert(seed.balanceOf(CAROL) == 0 && usdc.balanceOf(CAROL) == 0);
+        _cash(t.reward + 1 ether, t.reward, 0);
         shop.setPrice(CROP, 1, WHEAT, p.sale, p.buyback, true, p.dailyUnits, p.dailyBudget);
         shop.setCategoryBudget(CROP, 50_000 ether);
         _usage(1, payout);
         clock.warp(midnight);
         _usage(0, 0);
-        _cash(t.reward, t.reward, 0);
+        _cash(t.reward + 1 ether, t.reward, 0);
         vm.startPrank(ALICE);
         vm.expectRevert();
         shop.sellAt(3, address(items), WHEAT, 1, p.buyback, p.version + 2);
         vm.stopPrank();
         _usage(0, 0);
         _inventory(1, 1, p.sale);
-        _cash(t.reward, t.reward, 0);
+        _cash(t.reward + 1 ether, t.reward, 0);
 
         clock.warp(midnight + board.TASK_DAYS() * DAY);
-        _cash(t.reward, 0, 0);
+        _cash(t.reward + 1 ether, 0, 0);
         _repurchase(1, p.buyback, p.version + 2);
-        _cash(t.reward - p.buyback, 0, 0);
+        _cash(t.reward + 1 ether - p.buyback, 0, 0);
         _inventory(2, 2, p.sale);
         _usage(1, p.buyback);
         assert(items.balanceOf(ALICE, WHEAT) == t.units && items.balanceOf(BOB, WHEAT) == 1);

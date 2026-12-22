@@ -3,8 +3,8 @@ pragma solidity 0.8.30;
 
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
-/// @notice Proposed monetary and fiscal rules. RC4 has no dependency on this library.
-/// @dev All commodity amounts are item counts. SEED amounts here are whole coins.
+/// @notice Settlement math used by MonetaryPolicy. Trade and fiscal amounts are in 0.01 SEED.
+/// @dev All commodity amounts are item counts. Daily issuance limits use whole SEED.
 /// An adapter must read actual token balances and exclude any sub-coin remainder
 /// before quoting. A quote confers no ability to mint, burn, withdraw or transfer.
 library NextEconomy {

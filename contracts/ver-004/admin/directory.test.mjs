@@ -183,7 +183,7 @@ test('operating snapshot is explicit, versioned independently, and does not copy
   live.world['maxLifespan-5010']=[4000000]
   live.world['animalCare-10']=[12500,20000,600000,1300000,75]
   live.world.feederPrice=[77]
-  live.world.starterGrant=[650]
+  live.world.starterCounts=[0,12,7]
   live.renameFee=0
   Object.assign(live.animalTerms[10],{rates:[5900,3100,1900,0],budget:271,units:17,used:'8',spent:'30',version:'100'})
   live.budgets[6]='2450000000000000000000'
@@ -194,17 +194,18 @@ test('operating snapshot is explicit, versioned independently, and does not copy
   assert.equal(record.animalTerms.length,11)
   assert.deepEqual(record.animalTerms[10],{rates:[5900,3100,1900,0],budget:271,units:17})
   assert.equal(record.ranchPrices[10],355)
-  assert.equal(record.starterGrant,650)
+  assert.deepEqual(record.starterCounts,[0,12,7])
   assert.equal(record.renameFee,0)
   for(const v of [-1,10001,1.5])assert.throws(()=>checkOperating({...record,renameFee:v}))
-  for(const v of [0,1001,1.5])assert.throws(()=>checkOperating({...record,starterGrant:v}))
+  assert.throws(()=>checkOperating({...record,starterGrant:500}))
+  for(const v of [[-1,4,3],[6,4,13],[6,4.5,3],[6,4]])assert.throws(()=>checkOperating({...record,starterCounts:v}))
   assert.equal(record.voucherPrices[10],416)
   assert.equal(record.animalCategoryBudget,2450)
   assert.doesNotMatch(JSON.stringify(record),/wallet|account|used|spent|version|assets|address|inventory|plan/)
   assert.throws(()=>restoreOperating(live,record),/断开钱包/)
   const original=structuredClone(sandbox),next=restoreOperating(sandbox,record)
   assert.deepEqual(original,sandbox)
-  assert.deepEqual(next.world.starterGrant,[650])
+  assert.deepEqual(next.world.starterCounts,[0,12,7])
   assert.equal(next.renameFee,0)
   assert.deepEqual(operatingDiff(operatingSnapshot(next),record),[])
   assert.deepEqual(next.animalTerms[10],{...record.animalTerms[10],used:'0',spent:'0',version:'1'})
@@ -299,13 +300,13 @@ test('each custody source enforces units and keeps the token ledger intact acros
   }
   for(const n of ['1.2','0','139965'])assert.throws(()=>take('BuybackTreasury','Seed',undefined,n))
   assert.throws(()=>take('Treasury','Seed',undefined,'1',a.Treasury))
-  take('BuybackTreasury','Seed',undefined,'139964')
-  assert.equal(s.totals.availableReserve,'0')
-  assert.equal(s.totals.reserve,s.totals.reservedRewards)
+  assert.throws(()=>take('BuybackTreasury','Seed',undefined,'1'))
+  assert.equal(s.totals.availableReserve,seed(1964))
+  assert.equal(s.totals.reserve,seed(2000))
   take('Treasury','USDC',undefined,'0.000001')
-  assert.equal(s.totals.USDC,'17.999999')
-  take('CharacterVault','Seed',undefined,'1')
-  assert.equal(s.vaultBalances.CharacterVault,seed(99))
+  assert.equal(s.totals.USDC,'12.999999')
+  assert.throws(()=>take('CharacterVault','Seed',undefined,'1'))
+  assert.equal(s.vaultBalances.CharacterVault,'0')
   const house=s.rows.find(r=>r.key==='1-1-0'),issued=house.issued
   assert.throws(()=>take('OfficialStore','Houses','0',2))
   assert.deepEqual(take('OfficialStore','Houses','0',1),[a.Houses,to,'0'])
@@ -322,6 +323,7 @@ test('each custody source enforces units and keeps the token ledger intact acros
 test('a linked wishing pool excludes only pending refunds and assigned prizes at the snapshot block',async()=>{
   const s=draftPreview(data)
   const wheat=s.rows.find(r=>r.key==='5-1-4000')
+  s.custodyExtra.WishingPool.Seed=seed(20)
   wheat.vaults.WishingPool={4000:'4'}
   const at={blockTag:123}, a={Farm:'token'}
   const pool={escrowedSeed:async b=>{assert.equal(b,at);return BigInt(seed(16))},

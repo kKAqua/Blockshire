@@ -1,3 +1,4 @@
+import {poolPrices,policyArgs,paymentArgs,shares} from './fiscal.mjs'
 import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=usdc1'
 import {renameCost,renameValue,drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs'
 import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs'
@@ -373,7 +374,7 @@ function reviewOperating(restore) {
     '将'+(session?'区块 #'+num(s.block):'当前沙盒')+'的农牧参数写入本机工具箱，供同一浏览器的 Editor 和 Studio 读取。')+
     '不会修改部署草稿、素材定稿和链上参数，不会请求钱包签名。')+
     dl([['已有快照',stored?'v'+expected+' · '+new Date(stored.savedAt).toLocaleString():'无'],
-      ['范围','改名费用、新手奖励、16 款种子、11 个动物品种、喂食槽价格和动物分类预算']])+
+      ['范围','改名费用、免费播种次数、16 款种子、11 个动物品种、喂食槽价格和动物分类预算']])+
     '<p class="hint">照料按饥饿、停产、濒死、饿死和每栏储粮上限排列。收购按健康、饥饿、停产、濒死排列。</p>'+
     table(['参数 · '+diff.length+' 项',restore?'沙盒当前值':'本机快照',restore?'载入后':'同步后'],
       diff.map(row=>tr(row.map(esc))).join(''),'diff')
@@ -541,8 +542,8 @@ function overview() {
   const cards =
     metric('user', '', '激活钱包', num(t.wallets), '个') +
     metric('layers', 'purple', '已登记款式', s.rows.length, '款') +
-    metric('sprout', 'gold', t.fixedSupply ? '固定发行量' : 'SEED 发行量', fmt(t.seed), 'SEED') +
-    metric('coins', 'blue', t.fixedSupply ? '可用储备' : '回购资金池', fmt(t.availableReserve ?? t.reserve), 'SEED')
+    metric('sprout', 'gold', t.supplyCap?'SEED 当前供应':t.fixedSupply ? '固定发行量' : 'SEED 发行量', fmt(t.seed), 'SEED') +
+    metric('coins', 'blue', t.supplyCap?'可用公共预算':t.fixedSupply ? '可用储备' : '回购资金池', fmt(t.availableReserve ?? t.reserve), 'SEED')
   const listing = groups
     .map((group, i) => {
       const list = s.rows.filter((r) => r.collection === group),
@@ -841,7 +842,11 @@ function hubDetail(r) {
     ['今日已用 / 日预算 · SEED',num(animal.spent)+' / '+num(animal.budget)],
     ['共享分类已用 / 日预算 · SEED',fmt(s.animalCategorySpent)+' / '+fmt(s.budgets[6])],
   ]),btn('animalTerms',farmAccess()?'调整活体收购':'查看活体收购','mini',r.key)+btn('budget','分类预算','mini',6)):''
-  const pricing = hubSection(animal?'官方商城 · 领养券':'官方商城',hubStats([
+  const pool=poolPrices(s,r)
+  const pricing = pool?hubSection('官方商品池 · 浮动报价',hubStats([
+    ['买一份 · 含税 SEED',pool.buy],['卖一份 · 税后 SEED',pool.sell],
+    ['池内实物',num(pool.stock)],['配对余额 · SEED',pool.reserve.toLocaleString('zh-CN')],
+  ]),btn('price','商品池详情','mini',r.key)):hubSection(animal?'官方商城 · 领养券':'官方商城',hubStats([
     ['售价 · SEED',fmt(p.sale)],['回购 · SEED',p.enabled ? fmt(p.buyback):'关闭'],
     ['单款日限量',num(p.dailyUnits)],['单款日预算 · SEED',fmt(p.dailyBudget)],
   ]),btn('price','定价与回购','mini',r.key)+btn('budget','分类预算','mini',r.c))
@@ -998,6 +1003,9 @@ function rowsHTML() {
             sourceTag(r),
             button('talent', '调整') + ' ' + button('info', '详情'),
           ])
+        const pool=poolPrices(s,r)
+        if(page==='store'&&pool)
+          return tr([item,g,pool.buy,pool.sell,num(pool.stock)+' 份 · 浮动报价',button('price','商品池详情')+' '+button('stock','库存')])
         if (page === 'store')
           return tr([
             item,
@@ -1120,8 +1128,8 @@ function info(r) {
         ['累计铸造', r.issued],
         ['当前存量', r.supply],
         ...(unique(r.c) ? [['Token ID', (r.tokens || []).join(', ') || '暂无']] : []),
-        ...(r.c===0&&r.tokens?.length&&s.grantCharacters?
-          [['人物新手奖励资格',r.tokens.map(id=>'#'+id+(s.grantCharacters[id]?' 已使用':' 未使用')).join(' · ')],
+        ...(r.c===0&&r.tokens?.length&&s.equippedCharacters?
+          [['装配历史',r.tokens.map(id=>'#'+id+(s.equippedCharacters[id]?' 曾装配':' 从未装配')).join(' · ')],
            ['命名状态',r.tokens.map(id=>'#'+id+' '+(s.characterNames[id]?'Named · '+s.characterNames[id]+' · Renamed Yes':'Unnamed · Renamed No')).join(' · ')]]:[]),
       ]) +
       '<hr>' +
@@ -1245,6 +1253,8 @@ async function confirm() {
       if(['withdraw','withdraw721','withdraw1155'].includes(action.method)&&
         !next.history.some(e=>e.tx===hash&&e.contract===action.target&&['Withdrawn','AssetWithdrawn'].includes(e.event)))
         throw Error('未读回对应资产提取事件，请核对交易收据')
+      if(action.target==='MonetaryPolicy'&&action.method!=='settle'&&!next.history.some(e=>e.tx===hash&&e.contract==='MonetaryPolicy'))
+        throw Error('未读回财政操作事件，请核对交易收据')
       if(action.method==='setRegrowth'&&String(next.regrowth[action.args[0]])!==String(action.args.slice(1)))
         throw Error('采收规则已变化，请核对交易收据')
       if(action.target==='PaidDraw'){
@@ -1875,6 +1885,8 @@ async function editAnimalTerms(r) {
   })
 }
 async function price(r) {
+  const pool=poolPrices(s,r)
+  if(pool)return poolDetail(r,pool)
   await loadRow(r)
   const p = r.price,
     daily = s.budgets[r.c] || 0
@@ -1883,7 +1895,7 @@ async function price(r) {
     (breedTerms(r)?notice('这里仅管理未兑换的领养券。活体动物使用独立的收购规则，两者共用牧场动物分类预算。',true):'') +
     notice(
       '价格适用于同代同款所有副本。回购需同时具备单款额度、分类预算和资金池余额。' +
-      (s.totals.fixedSupply ? '售价和回购价须为正整数 SEED。' : '') +
+      ((s.totals.supplyCap??s.totals.fixedSupply) ? '售价和回购价须为正整数 SEED。' : '') +
       (s.world.wishLimits?'官方售价用于金库估值和许愿权重。种子和动物的初始售价取自创世购入价，后续独立调整。':'') +
       '仅农作物和畜产品回购后自动入库并按官方售价上架，其他类别沿用原有规则。' +
       (r.c >= 11 && r.c <= 15 ? '此售价也用于加工铺购买新工具，无需上架库存。' : ''),
@@ -1938,6 +1950,7 @@ async function price(r) {
   )
 }
 function budget(c = 0) {
+  if(s.fiscal&&[5,7].includes(c))throw Error('商品池按实际库存结算')
   const prior = s.budgets[c] || '0'
   editor(
     '分类回购预算',
@@ -1946,7 +1959,7 @@ function budget(c = 0) {
         '资产类别',
         categorySelect(
           c,
-          kindNames.map((_, i) => i),
+          kindNames.map((_, i) => i).filter(i=>!s.fiscal||![5,7].includes(i)),
         ),
       ) + field('daily', '每日 SEED 预算', units(prior)),
     ) +
@@ -1964,6 +1977,7 @@ function budget(c = 0) {
   F('category').onchange = () => budget(+value('category'))
 }
 async function stock(r) {
+  const pool=poolPrices(s,r)
   await loadRow(r)
   const tokens = Object.keys(r.inventory).filter((k) => BigInt(r.inventory[k]) > 0n)
   const rest = cap(r) === '0' ? null : BigInt(cap(r)) - BigInt(r.issued)
@@ -1976,7 +1990,7 @@ async function stock(r) {
         '#' + id,
         r.inventory[id],
         r.listed[id] || 0,
-        btn('listing', '调整上架量', 'mini', r.key + '|' + id) +
+        (pool?'':btn('listing', '调整上架量', 'mini', r.key + '|' + id)) +
           (isProduce(r) && farmAccess() ? ' ' + btn('burnProduce', '销毁库存', 'mini danger', r.key + '|' + id) : ''),
       ]),
     )
@@ -1988,10 +2002,10 @@ async function stock(r) {
       dl([
         ['累计铸造', r.issued],
         ['铸造上限', cap(r) === '0' ? '不限' : cap(r)],
-        ['单价', units(r.price.sale) + ' SEED'],
+        ['单价', pool?'商品池浮动报价':units(r.price.sale) + ' SEED'],
       ]) +
       '<hr>' +
-      (isProduce(r)
+      (pool?notice('此处仅管理官方库存，与商品池实物分开核算。销毁库存不会销毁 SEED。'):isProduce(r)
         ? notice('官方回购的农作物和畜产品自动入库并上架。仅增加本次回购的在售数量，原来下架的库存保持下架。手动铸入的库存仍需单独上架。')
         : '') +
       (s.world.wishLimits ? notice('许愿池启用后，上架和未上架的金库库存都可抽取。可直接转入已有 NFT，或在发行额度内铸入库存。许愿时不会增发。') : '') +
@@ -2124,8 +2138,8 @@ function npcPage() {
     budgetTable(s.questBudget, s.account) +
     '<p class="sub pad">全服与单钱包额度同时生效，所有 NPC 共用，UTC 零点重置已发统计，未到期的任务继续预留奖励。单钱包已发数量' +
     (live ? '仅显示当前连接钱包。' : '为沙盒示例。') +
-    (s.totals.fixedSupply
-      ? '任务、新手奖励和回购共用储备，任务按接单金额预留。当前可用 '+fmt(s.totals.availableReserve)+' SEED。'
+    (s.fiscal?'委托接单时预留公共预算，商品池本金独立核算。当前可用 '+fmt(s.totals.availableReserve)+' SEED。':s.totals.fixedSupply
+      ? '任务和回购共用储备，任务按接单金额预留。当前可用 '+fmt(s.totals.availableReserve)+' SEED。'
       : '商城回购另计预算。') +
     '</p></section></div>'
   )
@@ -2177,7 +2191,7 @@ function editQuestBudget() {
   const b = s.questBudget
   editor(
     '任务奖励日预算',
-    (s.totals.fixedSupply ? notice('请输入整数 SEED。全服每天最多 5,000，每个钱包每天最多 100。') : '') +
+    ((s.totals.supplyCap??s.totals.fixedSupply) ? notice('请输入整数 SEED。全服每天最多 5,000，每个钱包每天最多 100。') : '') +
     grid(field('global', '全服 · SEED', units(b.globalLimit)) +
       field('wallet', '每个钱包 · SEED', units(b.walletLimit))) +
     '<hr>' + notice('任一上限设为 0 将暂停新接单。已接委托仍可按原金额交付，已发奖励不会清零。', true),
@@ -2246,6 +2260,73 @@ function setPaused(id) {
     ]),
   )
 }
+function fiscalPanel(){
+  const f=s.fiscal,t=s.totals
+  const access=live&&s.account===f.owner
+  const disabled=access?'':'disabled'
+  const action=(id,title,off=disabled)=>btn('policy',title,'mini',id,off)
+  const controls=live?'<div class="tools">'+action('settle','结算本期','')+action('configure','调整发行与分配')+
+    action('withdrawOperations','提取运营资金')+(f.pending?
+      action('releaseReserve','执行划拨',f.timestamp>=f.pending.unlockAt?'':'disabled')+action('cancelReserve','取消申请'):
+      action('queueReserve','申请战略储备'))+'</div>':''
+  const profile=[
+    ['商品交易税',pct(f.taxBps)],['日发行率',pct(f.rateBps)],['每日上限',num(f.dayLimit)+' SEED'],
+    ['目标活跃农场',num(f.target)],['近七日活跃系数',pct(f.activityBps??0)],
+    ['发行空间',fmt(BigInt(t.supplyCap)-BigInt(t.seed))+' SEED'],
+  ]
+  if(f.pending)profile.push(['待划拨',fmt(f.pending.amount)+' SEED'],['解锁时间',new Date(f.pending.unlockAt*1000).toISOString()])
+  return '<section class="panel">'+head(live?'SEED 发行与财政':'SEED 开服参数 · 示例账目',controls)+
+    table(['当前供应','存量上限','商品池本金','待补池资金','战略储备','运营余额'],
+      tr([t.seed,t.supplyCap,f.liquidity,f.market,f.strategy,f.ops].map(v=>fmt(v))))+
+    table(['公共预算余额','委托预留','可用公共预算','待结算收入'],
+      tr([fmt(t.reserve),fmt(t.reservedRewards),fmt(t.availableReserve),fmt(BigInt(t.receipts)+BigInt(t.treasury)+BigInt(f.unallocated??0))]))+
+    '<div class="pad">'+dl(profile)+'</div>'+
+    table(shares,tr(f.shares.map(v=>pct(v))))+
+    '<p class="sub pad">SEED 按实际补池需求发行，优先使用财政回流。商品池本金与委托预留不可提取。战略储备申请需等待 72 小时。</p></section>'
+}
+function fiscalAction(method){
+  const f=s.fiscal
+  if(!live||!f)throw Error('请连接本轮货币合约')
+  const op=(args,title,diff)=>formOp('MonetaryPolicy',method,args,title,diff)
+  if(method==='configure'){
+    const fields=[['taxBps','商品交易税 · 基点'],['rateBps','日发行率 · 基点'],['dayLimit','日新增上限 · SEED'],['target','目标活跃农场数'],
+      ...shares.map((label,i)=>['share'+i,label+' · 基点'])]
+    const prev=[f.taxBps,f.rateBps,f.dayLimit,f.target,...f.shares]
+    return editor('发行与财政分配',notice('100 基点等于 1%。五项分配合计须为 10,000 基点。')+
+      grid(fields.map(([k,title],i)=>field(k,title,prev[i])).join('')),()=>{
+        const args=policyArgs(Object.fromEntries(fields.map(([k])=>[k,value(k)])))
+        return op(args,'发行与财政分配',fields.map(([,label],i)=>[label,prev[i],args.flat()[i]]))
+      })
+  }
+  if(method==='settle')return editor('结算本期',notice('按链上 UTC 周期结算收入、消耗与补池。发行额度随活跃度变化，结算不会给当前钱包发放奖励。'),
+    ()=>op([],'结算本期',[['当前供应 · SEED',fmt(s.totals.seed),'按需增发和销毁']]))
+  if(method==='cancelReserve'&&f.pending)return editor('取消战略储备申请',notice('取消后储备仍留在原账户。'),()=>op([],'取消战略储备申请',[['申请 · SEED',fmt(f.pending.amount),'取消']]))
+  if(method==='releaseReserve'&&f.pending)return editor('执行战略储备划拨',notice('请核对已到期的申请。')+
+    dl([['用途记录',esc(f.pending.purpose)]]),()=>op([],'执行战略储备划拨',[['已申请 · SEED',fmt(f.pending.amount),'执行划拨']]))
+  const take=method==='withdrawOperations'
+  if(!take&&method!=='queueReserve')throw Error('请刷新后重试')
+  const title=take?'提取运营资金':'申请战略储备',balance=take?f.ops:String((BigInt(f.strategy)/5n/10n**16n)*10n**16n)
+  return editor(title,notice('可用 '+fmt(balance)+' SEED。'+(take?'到账后不可撤销。':'仅能补充商品池。单次上限 20%，滚动七日累计上限 30%。等待 72 小时后需单独执行。'),true)+
+    (take?field('recipient','收款地址','','placeholder="0x…"'):'')+
+    field('qty','数量 · SEED，最多两位小数','','inputmode="decimal"')+
+    field('purpose','公开用途 · 最多 31 字节'),()=>{
+      const purpose=value('purpose').trim(),to=take?value('recipient'):null
+      const args=paymentArgs(to,value('qty'),purpose,balance)
+      return op(args,title,[['数量 · SEED',fmt(balance),fmt(args.at(-2))],['用途','—',purpose],...(take?[['收款地址','—',args[0]]]:[])])
+    })
+}
+function poolDetail(r,p){
+  const details=dl([['池内实物',num(p.stock)+' 份'],['池内余额',p.reserve.toLocaleString('zh-CN')+' SEED'],
+    ['买一份 · 含税',p.buy+' SEED'],['卖一份 · 税后',p.sell+' SEED']])+
+    notice('成交价由实物和 SEED 两侧余额及成交数量共同决定。报价按当前快照计算。')
+  const title=r.zh+' · 商品池'
+  if(!live||s.account!==s.fiscal.owner)return show(title,details)
+  return editor(title,details+field('demand','公共消耗参数 · 0–65535',p.demand)+check('paused','暂停补池',p.paused),()=>{
+    const demand=Number(decimal(value('demand'),16)),paused=F('paused').checked
+    return formOp('MonetaryPolicy','setConsumption',[Number(r.id),demand,paused],title,
+      [['公共消耗参数',p.demand,demand],['暂停补池',flag(p.paused),flag(paused)]],{key:r.key})
+  })
+}
 function treasury() {
   const t = s.totals
   const rows=holders(s).map(h=>{
@@ -2266,20 +2347,20 @@ function treasury() {
     metric('coins', 'blue', '主金库 USDC', t.USDC, 'USDC') +
     metric('coins', '', '激活单价', activationPrice(), 'USDC') +
     metric('sprout', 'gold', '主金库 SEED', fmt(t.treasury), 'SEED') +
-    metric('bank', 'purple', t.fixedSupply ? '储备总余额' : '回购资金池', fmt(t.reserve), 'SEED') +
+    metric('bank', 'purple', t.supplyCap?'公共预算余额':t.fixedSupply ? '储备总余额' : '回购资金池', fmt(t.reserve), 'SEED') +
     '</div>' +
     '<div class="stack">' +
-    (t.fixedSupply
+    (s.fiscal?fiscalPanel():t.fixedSupply
       ? '<section class="panel">' + head('SEED 固定发行', tag('仅创世发行')) +
         table(['发行总量', '储备总余额', '已预留任务奖励', '可用储备'],
           tr([fmt(t.seed), fmt(t.reserve), fmt(t.reservedRewards), fmt(t.availableReserve)])) +
-        '<p class="sub pad">每轮固定发行 ' + fmt(t.fixedSupply) + ' SEED。首次有效装配的奖励、任务和回购从同一储备支付。可用储备已扣除未到期的任务奖励。储备不足时暂停接受无法支付的新任务。提取储备将减少任务、新手奖励和回购的可用额度。</p></section>'
+        '<p class="sub pad">每轮固定发行 ' + fmt(t.fixedSupply) + ' SEED。任务和回购从同一储备支付。可用储备已扣除未到期的任务奖励。储备不足时暂停接受无法支付的新任务。提取储备将减少任务和回购的可用额度。</p></section>'
       : '') +
     '<section class="panel">' +
-    (s.grantStats?head('人物首次装配奖励',btn('worldEdit','调整金额','mini','starterGrant'))+
-      table(['首装人物数','已发放次数','累计发放 · SEED','待领取 · SEED'],
-        tr([s.grantStats.earned,s.grantStats.paid,fmt(s.grantStats.paidAmount),fmt(s.grantStats.pendingAmount)]))+
-      '<p class="sub pad">激活只锁定每次奖励的金额。每个世代的每枚人物首次装配各奖励一次，同一钱包可多次获得。储备不足时累计到原钱包，补足后可逐笔领取。待领取总额未从可用储备中预扣。</p>':'')+
+    (s.equippedCharacters&&s.world.starterCounts?head('人物与起步播种',btn('worldEdit','调整次数','mini','starterCounts'))+
+      table(['首装人物数','累计免费播种次数','平原 / 海岸 / 高地 · 次'],
+        tr([Object.keys(s.equippedCharacters).length,s.starterUses,s.world.starterCounts.join(' / ')]))+
+      '<p class="sub pad">首次装配登记资格。首次免费播种锁定当前农场和次数。仅原钱包装配该人物并在该农场经营时可继续使用。命名权单独记录。</p>':'')+
     (s.renameFee!=null&&s.renameStats?
       head('公告牌 · 人物改名',btn('renameFee',s.renameFee?s.renameFee+' SEED':'付费改名已关闭','mini'))+
       table(['已命名人物数','付费改名次数','主金库总收入 · SEED'],
@@ -2311,7 +2392,7 @@ function takeAsset(h){
   if(!entries.length)throw Error('没有可提取的资产')
   const title=holderLabel(s,h)+' · 提取资产'
   const impact='请核对网络、资产编号和收款地址。已预留奖励及待结算许愿占用的库存无法提取。转出后无法撤回。'+
-    (h==='BuybackTreasury'?'提取储备会影响后续任务、新手奖励和回购。':'')+
+    (h==='BuybackTreasury'?'提取储备会影响后续任务和回购。':'')+
     (h==='OfficialStore'?'库存不足时同步减少在售数量。':'')
   const options=entries.map((x,i)=>[i,x.label+' · '+custodyUnits(x.token,x.available)])
   editor(title,
@@ -3356,7 +3437,7 @@ function quote(v) {
   if (live && s.owners.Genesis !== s.account) return show('激活单价 · '+v,dl([['当前报价',showQuote(prior)],['可修改角色','Genesis 管理员']]))
   editor(
     '激活单价 · ' + v,
-    notice(activationSource()+'。仅影响新激活的钱包。激活时锁定新手奖励金额，首次装配未触发过奖励的人物时才发放。') +
+    notice(activationSource()+'。仅影响新激活的钱包。激活和人物首装均不发放 SEED。') +
       field('quotePrice','激活费用 · '+v,formatUnits(prior,6).replace(/\.0$/,''),'inputmode="decimal"') +
       '<p class="hint">最多 6 位小数，最高 1,000。填 0 将暂停所有新激活。</p>',
     () => {
@@ -3589,6 +3670,8 @@ document.addEventListener('click', (e) => {
           ),
           () => stock(r),
         )
+      case 'policy':
+        return fiscalAction(v)
       case 'reserve':
         return moveToReserve()
       case 'takeAsset':

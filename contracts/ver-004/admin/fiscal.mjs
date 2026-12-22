@@ -1,0 +1,73 @@
+import {getAddress, ZeroAddress, encodeBytes32String, parseUnits} from 'ethers'
+import {createMarket, goodsIds, quote} from '../../../frontend/ver-004/game/monetary.mjs'
+
+// SEED token balances and the pending withdrawal use wei. Policy accounts
+// use integer cents. Keep both lossless all the way to the review dialog.
+const wei=cents=>String(BigInt(cents)*10n**16n)
+const assert=(ok,msg)=>{if(!ok)throw Error(msg)}
+export const shares=['商品池','公共预算','战略储备','运营','销毁']
+const terms=['taxBps','rateBps','dayLimit','target']
+export function policyArgs(values){
+  const range=(k,min,max)=>{
+    const n=Number(values[k])
+    assert(/^\d+$/.test(String(values[k]))&&Number.isSafeInteger(n)&&n>=min&&n<=max,'请检查范围 '+min+'–'+max)
+    return n
+  }
+  const parts=shares.map((_,i)=>range('share'+i,0,10000))
+  assert(parts.reduce((a,b)=>a+b)===10000,'五项分配比例合计须为 10,000 基点')
+  return [range('taxBps',0,9999),range('rateBps',0,10000),range('dayLimit',0,240000),range('target',1,65535),parts]
+}
+export function paymentArgs(to,amount,purpose,balance){
+  assert(/^\d+(?:\.\d{1,2})?$/.test(amount),'SEED 数量最多保留两位小数')
+  const value=parseUnits(amount,18)
+  assert(value>0n&&value<=BigInt(balance),'转出数量须为正且不超过可用余额')
+  const reason=purpose.trim()
+  assert(reason&&!reason.includes('\0')&&new TextEncoder().encode(reason).length<=31,'请填写用途，最长 31 字节')
+  const args=[String(value),encodeBytes32String(reason)]
+  if(to!=null){
+    const payee=getAddress(to)
+    assert(payee!==ZeroAddress,'收款地址不能为零')
+    args.unshift(payee)
+  }
+  return args
+}
+export function demoFiscal(){
+  const market=createMarket(null)
+  return {...market,activityBps:0,liquidity:wei(Object.values(market.pools).reduce((a,p)=>a+p.reserve*100,0)),
+    strategy:wei(market.strategy*100),ops:wei(market.ops*100),market:wei(market.market*100)}
+}
+export function policyState(c,at){
+  return Promise.all([...terms.map(k=>c[k](at)),...shares.map((_,i)=>c.shares(i,at))])
+}
+export async function readFiscal(c,a,at,totals,timestamp){
+  const m=c.MonetaryPolicy
+  const [cap,free,held,pool,link,npc,liquidity,ops,strategy,market,lastDay,pending,params,owner,balance,unallocated,activity]=await Promise.all([
+    c.Seed.MAX_SUPPLY(at),c.Seed.availableReserve(at),c.NpcBoard.reservedRewards(at),c.Seed.reservePool(at),c.Seed.monetary(at),
+    m.npc(at),m.liquidity(at),m.ops(at),m.strategy(at),m.market(at),m.lastDay(at),m.pendingReserve(at),policyState(m,at),
+    m.owner(at),c.Seed.balanceOf(a.MonetaryPolicy,at),m.unallocated(at),m.activityBps(at),
+  ])
+  assert(cap===240000n*10n**18n&&BigInt(totals.seed)<=cap&&link===a.MonetaryPolicy,'请核对发行上限和货币合约')
+  assert(pool===a.BuybackTreasury&&free+held===BigInt(wei(npc)),'公共预算与任务预留不一致')
+  assert(BigInt(wei(npc+liquidity+ops+strategy+market+unallocated))<=balance,'财政账目与合约资金不符')
+  const pools={}
+  let total=0n
+  for(let start=0;start<goodsIds.length;start+=6)await Promise.all(goodsIds.slice(start,start+6).map(async id=>{
+    const [[stock,reserve],rule]=await Promise.all([m.pools(id,at),m.terms(id,at)])
+    assert(stock<=BigInt(Number.MAX_SAFE_INTEGER)&&reserve<=cap/10n**16n,'商品池数据超出可显示范围')
+    pools[id]={stock:Number(stock),reserve:Number(reserve)/100,demand:Number(rule[2]),paused:rule[4]}
+    total+=reserve
+  }))
+  assert(total===liquidity,'商品池明细与总账不一致')
+  Object.assign(totals,{supplyCap:String(cap),receipts:totals.reserve,reserve:wei(npc),availableReserve:String(free),reservedRewards:String(held)})
+  const [taxBps,rateBps,dayLimit,target,...weights]=params.map(Number)
+  return {owner,taxBps,rateBps,dayLimit,target,activityBps:Number(activity),unallocated:wei(unallocated),shares:weights,ops:wei(ops),market:wei(market),strategy:wei(strategy),
+    liquidity:wei(liquidity),day:Number(lastDay),pools,pending:pending[0]?{amount:String(pending[0]),unlockAt:Number(pending[1]),purpose:pending[2]}:null,timestamp}
+}
+export function poolPrices(s,row){
+  const m=s.fiscal,id=row.id
+  if(row.g!==1||row.collection!=='Farm'||!m?.pools[id])return null
+  const price=side=>{
+    try{return quote(m,id,side,1).total.toFixed(2)}catch{return '—'}
+  }
+  return {...m.pools[id],buy:price('buy'),sell:price('sell')}
+}

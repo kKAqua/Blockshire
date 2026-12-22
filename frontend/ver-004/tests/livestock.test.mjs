@@ -60,7 +60,7 @@ test('tavern accepts an individual in a bag or pen with no approvals and a full 
     assert.deepEqual(p.steps,[{target:'OfficialStore',method:'sellAnimalAt',args:[1n,1n,8n*unit,version]}])
     assert.ok(validPlan(a,p.steps,account))
     assert.ok(!validPlan(a,[{target:'Farm',method:'setApprovalForAll',args:[a.OfficialStore,true]},...p.steps],account))
-    for(const [k,v] of [[0,0n],[1,0n],[2,0n],[2,unit+1n],[2,160001n*unit],[3,1n<<64n]]){
+    for(const [k,v] of [[0,0n],[1,0n],[2,0n],[2,unit+1n],[2,240001n*unit],[3,1n<<64n]]){
       const args=[...p.steps[0].args];args[k]=v
       assert.ok(!validPlan(a,[{...p.steps[0],args}],account))
     }

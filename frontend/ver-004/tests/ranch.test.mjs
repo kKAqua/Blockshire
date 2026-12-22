@@ -34,7 +34,7 @@ async function fixture(changes={}) {
       animalCare:()=>[rule.hungryAfter,rule.stopAfter,rule.criticalAfter,rule.dieAfter,rule.mealCapacity],
       breedRule:()=>[rule,BigInt(rule.thirst),BigInt(rule.units)],
       penFeeding:()=>m.terms??[m.care?.[0]??480n,540n,600n,m.care?.[1]??720n,48n],
-      feederPrice:()=>m.feederPrice??120n,
+      feederPrice:()=>m.feederPrice??80n,
       feederUnlocked:(_,slot)=>slot===1&&!!m.feeder,
       feedStock:()=>m.stock??[m.meals??0n,m.revision,m.eligible??BigInt(mask())],
       feederState:(_,s,p)=>[stage(spot(p)),spot(p).status.lastFed,spot(p).next??0n],
@@ -72,7 +72,7 @@ async function fixture(changes={}) {
     RoundRandomness:contract({vrfId:()=>77n,requests:()=>({consumer:a.Wildlife,state:2n,localId:m.visit.request})}),
   }
   const garden={unlockedPens:m.pens??3,climate:'plains',level:42000n,capacity:43200n,stock:Array(32).fill(m.food)}
-  const state={account,speed:10,gearRules:{feedBps:2000},rules:{feederPrice:Number(m.feederPrice??120),wear:{7003:m.wear??1n},breeds:[{...rule}],disposal:m.disposal??defaults},playing:true,journey:{garden,draws:[{},{},{equipped:0n}]},weather:m.weather??0,tools:[{id:7003,held:1n,uses:m.charges}],balance:m.balance}
+  const state={account,speed:10,gearRules:{feedBps:2000},rules:{feederPrice:Number(m.feederPrice??80),wear:{7003:m.wear??1n},breeds:[{...rule}],disposal:m.disposal??defaults},playing:true,journey:{garden,draws:[{},{},{equipped:0n}]},weather:m.weather??0,tools:[{id:7003,held:1n,uses:m.charges}],balance:m.balance}
   if(m.managed)c.Habitat.interface={hasFunction:name=>name==='spawnRule'}
   const at={blockTag:44}
   const ctx={state,account,a,c,rows,genesis,at,m,calls,rule}
@@ -97,7 +97,7 @@ test('read three pens, keeping occupied breed zero in its exact position',async 
 test('exact purchase amount, separate housing, no approval for owned livestock',async ()=>{
   const ctx=await fixture()
   const tx=await planPen(ctx,1,2,'buy',0)
-  assert.match(tx.summary,/less than the suggested 50 SEED reserve.*still buy/)
+  assert.match(tx.summary,/less than the suggested 55 SEED reserve.*still buy/)
   assert.deepEqual(methods(tx),['Seed.approve','Wildlife.buyAnimalAtPrice'])
   assert.deepEqual(tx.steps[0].args,[a.Wildlife,20n*unit])
   assert.deepEqual(tx.steps.at(-1).args,[0,20n*unit])
@@ -312,7 +312,7 @@ test('ranch shows a blocked occupied spot until the player can pay the displayed
     renderRanch(host,{...ctx,section:'pen',detail:{pen:1},send:tx=>sent.push(tx)})
     const texts=host.all().map(n=>n.textContent).join(' ')
     assert.match(texts,/2 SEED total.*one spot at a time/)
-    assert.match(texts,/50 SEED.*nine dead animals.*90 SEED/)
+    assert.match(texts,/55 SEED.*nine dead animals.*90 SEED/)
     assert.match(texts,/Pen 2 · 1\/3.*Dead · Spot occupied.*Disposal costs 2 SEED/)
     assert.doesNotMatch(texts,/Return to bag|Collect|Use 1 Feed/)
     const b=host.all().find(n=>n.textContent==='Clear spot · 2 SEED')
@@ -477,23 +477,23 @@ test('at a tied shortage the contract chooses the next recipient even when the s
 })
 
 test('optional feeder unlock approves exact SEED and rechecks price, allowance, pen, account, pause and affordability',async()=>{
-  const ctx=await fixture({balance:150n*unit})
+  const ctx=await fixture({balance:130n*unit})
   const unlock=()=>planFeeder(ctx,1,'unlock')
   const tx=await unlock()
   assert.deepEqual(tx.steps,[
-    {target:'Seed',method:'approve',args:[a.FarmBalance,120n*unit]},
-    {target:'FarmBalance',method:'unlockFeeder',args:[1,120]},
+    {target:'Seed',method:'approve',args:[a.FarmBalance,80n*unit]},
+    {target:'FarmBalance',method:'unlockFeeder',args:[1,80]},
   ])
   for(const op of tx.steps)assert.ok(playerAction(a,op,account))
-  assert.match(tx.summary,/all three spots.*50 SEED/)
+  assert.match(tx.summary,/all three spots.*55 SEED/)
   await tx.validate()
-  for(const [field,value] of Object.entries({feeder:true,feederPrice:119n,balance:119n*unit,approved:120n*unit,paused:4,pens:1,playing:false})){
+  for(const [field,value] of Object.entries({feeder:true,feederPrice:79n,balance:79n*unit,approved:80n*unit,paused:4,pens:1,playing:false})){
     const old=ctx.m[field]
     ctx.m[field]=value
     await assert.rejects(tx.validate())
     ctx.m[field]=old
   }
-  ctx.m.approved=120n*unit
+  ctx.m.approved=80n*unit
   assert.deepEqual(methods(await unlock()),['FarmBalance.unlockFeeder'])
   await assert.rejects(planFeeder({...ctx,account:a.Wildlife},1,'unlock'))
   await assert.rejects(planFeeder(await fixture({pens:1}),1,'unlock'))

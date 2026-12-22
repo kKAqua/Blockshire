@@ -56,19 +56,19 @@ abstract contract AnimalBuybackFixture is AnimalLifecycleFixture {
 contract AnimalBuybackTermsTest is AnimalBuybackFixture {
     function testDefaultsAndOwnerCheckedTerms() public {
         assert(address(ctrl.store()) == address(shop) && seed.reservePool() == address(shop.pool()));
-        assert(shop.categoryBudget(HERD) == 3000 ether);
+        assert(shop.categoryBudget(HERD) == 120 ether);
         uint16[4] memory rates = _rates();
         for (uint8 i; i < 11; ++i) {
             (uint16[4] memory r, uint16 units, uint32 budget, uint64 version, uint256 used, uint256 spent) =
                 shop.animalTerms(i);
             assert(keccak256(abi.encode(r)) == keccak256(abi.encode(rates)));
-            assert(units == 12 && budget == 600 && version == 0 && used == 0 && spent == 0);
+            assert(units == 1 && budget == 120 && version == 0 && used == 0 && spent == 0);
         }
         vm.startPrank(ALICE);
         vm.expectRevert();
         shop.setAnimalTerms(0, rates, 1, 10, 0);
         vm.expectRevert();
-        shop.setBudgetChecked(HERD, 1 ether, 3000 ether);
+        shop.setBudgetChecked(HERD, 1 ether, 120 ether);
         vm.stopPrank();
         vm.expectRevert();
         shop.setAnimalTerms(11, rates, 1, 10, 0);
@@ -125,7 +125,7 @@ contract AnimalBuybackTermsTest is AnimalBuybackFixture {
 
     function testTwoBreedsShareCategoryBudgetInWei() public {
         _one();
-        shop.setBudgetChecked(HERD, 39 ether, 3000 ether);
+        shop.setBudgetChecked(HERD, 39 ether, 120 ether);
         _sell(ALICE, 1, 10, 0);
         vm.startPrank(ALICE);
         seed.approve(address(wild), 60 ether);
@@ -137,7 +137,7 @@ contract AnimalBuybackTermsTest is AnimalBuybackFixture {
         _usage(0, 1, 10);
         _usage(1, 0, 0);
         vm.expectRevert();
-        shop.setBudgetChecked(HERD, 40 ether, 3000 ether);
+        shop.setBudgetChecked(HERD, 40 ether, 120 ether);
         shop.setBudgetChecked(HERD, 40 ether, 39 ether);
         _checkQuote(2, 30, 0);
         _sell(ALICE, 2, 30, 0);
@@ -362,8 +362,8 @@ contract AnimalBuybackHealthTest is AnimalBuybackFixture {
     function _stockFeeder(uint256 units) private {
         FarmBalance rules = home.balanceRules();
         vm.startPrank(ALICE);
-        seed.approve(address(rules), 120 ether);
-        rules.unlockFeeder(0, 120);
+        seed.approve(address(rules), 80 ether);
+        rules.unlockFeeder(0, 80);
         (uint16 available, uint256 revision,) = rules.feedStock(ALICE, 0);
         items.safeTransferFrom(ALICE, address(rules), 4000, units, abi.encode(uint8(0), revision, available, uint8(1)));
         vm.stopPrank();

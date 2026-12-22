@@ -1,3 +1,4 @@
+import {funded,balanced} from './helpers/equipped.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {act,createPractice} from '../game/practice.mjs'
@@ -7,7 +8,7 @@ import {practiceRelease} from '../game/practice-release.mjs'
 const example=()=>({id:1,category:1,currency:'SEED',price:'100',supply:3,sold:0,pending:0,open:true,
   weights:['0','1','1'],available:[16,8,2]})
 function setup(value,random=()=>0.99){
-  const s=createPractice()
+  const s=funded()
   const f=practiceFarms(s,{query:new URLSearchParams('farms=0,1&owned=0,1,2&houses=0,1,2')})
   const r=practiceRelease(s,f,{bridge:{read:()=>value},random})
   return {s,f,r,set:next=>{value=next;r.sync()}}
@@ -49,7 +50,7 @@ test('paid practice draws deliver to bag, respect category supply, reject repeat
   assert.throws(()=>r.buyPreview(r.previewRelease()))
   assert.equal(s.seed,700)
   assert.equal(s.drawReceipts.seed,300)
-  assert.equal(s.treasury+s.seed,160000)
+  balanced(s)
   assert.deepEqual(f.roster().bindings,before)
   assert.equal(f.inventory(1).length,6)
   assert.throws(()=>f.grantHouse(2),/supply/)
@@ -83,12 +84,13 @@ test('closed, invalid and stale batches do not create a paid draw action',()=>{
 
 test('simulated release proceeds remain separate from free buyback reserves',()=>{
   const {s,r}=setup(example())
-  s.treasury=1
+  s.market.npc=1
   s.wheat=1
   r.buyPreview(r.previewRelease())
-  assert.equal(s.treasury,101)
-  assert.throws(()=>act(s,'sellWheat'),/buyback pool/)
-  assert.equal(s.wheat,1)
+  assert.equal(s.market.unallocated,100)
+  assert.equal(s.market.npc,1)
+  act(s,'sellWheat')
+  assert.equal(s.wheat,0)
   assert.equal(s.drawReceipts.seed,100)
 })
 
@@ -97,7 +99,7 @@ test('direct founder allocation can leave more than 26 designs for a later relea
   assert.equal(r.previewRelease().supply,27)
 })
 
-test('activated practice wallets without a character can draw before receiving a grant',()=>{
+test('activated practice wallets without a character can draw with their own funds',()=>{
   const s=createPractice(true,{character:null})
   const f=practiceFarms(s,{hero:null})
   const batch={...example(),currency:'USDC',price:'1'}
@@ -106,15 +108,16 @@ test('activated practice wallets without a character can draw before receiving a
   assert.equal(s.seed,0)
   assert.equal(r.buyPreview(r.previewRelease()).state,4)
   assert.equal(f.inventory(1).length,2)
-  assert.equal(s.grantCount,0)
+  assert.equal(s.usedCharacters.size,0)
   assert.equal(s.seed,0)
   f.setCharacter(3)
-  assert.equal(s.seed,1000)
+  assert.equal(s.seed,0)
+  s.seed=10
   f.setCharacter(null)
   Object.assign(batch,{id:2,currency:'SEED',price:'10'})
   r.sync()
   assert.equal(r.buyPreview(r.previewRelease()).state,4)
-  assert.equal(s.seed,990)
+  assert.equal(s.seed,0)
 })
 
 test('the character-free Editor link uses a spendable USDC example unless Dashboard sets its own terms',()=>{

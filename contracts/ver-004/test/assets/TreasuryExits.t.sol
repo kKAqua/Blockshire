@@ -88,7 +88,7 @@ contract TreasuryExitsTest is NpcFixture {
         shop.list(address(farms), next, 1);
         (, uint256 count, uint256 value, uint256 free) = well.treasury();
         assert(count == 1 && free == 1 && value == 1600 ether);
-        _firstEquip(ALICE);
+        _fundedEquip(ALICE);
         vm.roll(vm.getBlockNumber() + well.MONTH() + 1);
         vm.startPrank(ALICE);
         seed.approve(address(well), 1 ether);
@@ -109,7 +109,7 @@ contract TreasuryExitsTest is NpcFixture {
         RecipeVault vault = ctrl.vault(ITEM);
         ctrl.mintStock(Traits.Category.Crop, 1, 4000);
         shop.withdraw1155(address(items), address(vault), 4000, 1);
-        _firstEquip(ALICE);
+        _fundedEquip(ALICE);
         vm.roll(vm.getBlockNumber() + well.MONTH() + 1);
         vm.startPrank(ALICE);
         seed.approve(address(well), 1 ether);
@@ -168,8 +168,8 @@ contract PoolSurplusTest is NpcFixture {
 
     function testDirectPoolDepositsOwnerOnlyAndEscrowRemainsRefundable() public {
         WishingPool well = _pool();
-        _firstEquip(ALICE);
-        _firstEquip(BOB);
+        _fundedEquip(ALICE);
+        _fundedEquip(BOB);
         usdc.faucet(address(well), 2e6);
         PropertyCollection farms = game.farms();
         uint256 farm = ctrl.mintStock(FARM, 1, 0);

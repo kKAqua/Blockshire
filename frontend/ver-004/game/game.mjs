@@ -15,7 +15,7 @@ import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs'
 import {scoutChanged} from './ranch.mjs?v=003rc5'
 import {node,button,units,heading,renderPanel} from './panels.mjs?v=multifarm1'
 import {checkout,message,renderAdmission} from './checkout.mjs?v=genesis1'
-import {rehearseOffer,grantUpdate,characterGrant,validCharacterName} from './admission.mjs?v=genesis1'
+import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './admission.mjs?v=genesis1'
 import {prepareStart} from '../onboarding.mjs'
 import {repeatOperation} from './repeat.mjs'
 
@@ -354,7 +354,7 @@ async function refresh(force=false){
     try{
       const next=await c.reload()
       if(c!==session||ticket!==revision)return
-      const notice=grantUpdate(c.state.journey,next.journey)
+      const notice=starterUpdate(c.state.journey,next.journey)
       const entering=next.playing&&!c.state.playing
       c.state=next
       if(entering&&unopenedBundle(c.account,next.journey.draws))packs=true
@@ -402,7 +402,7 @@ async function performMany(entries){
   const solo=entries.length===1,draw=entries[0].action==='draw'
   try{
     await c.identity()
-    if(solo&&['bundle','claimGrant','renameCharacter'].includes(entries[0].action)){
+    if(solo&&['bundle','renameCharacter'].includes(entries[0].action)){
       const intent=entries[0]
       const validate=()=>prepareStart(intent,c.c,c.a,c.account)
       const step=await validate()
@@ -412,10 +412,10 @@ async function performMany(entries){
     const steps=await Promise.all(entries.map(e=>prepareStart(e,c.c,c.a,c.account)))
     if(c!==session)return
     const equip=entries.find(e=>e.action==='equip'&&e.pool===0)
-    const grant=equip&&characterGrant(c.state.journey,equip.id)
+    const starter=equip&&characterStarter(c.state.journey,equip.id)
     const summary=solo?entries[0].summary:draw?'Use one free draw in each selected collection. Open the packs after your cards arrive.':'Equip these cards on your homestead. They stay in your wallet.'
     return await send({title:solo?entries[0].heading:draw?'Draw together':'Equip together',
-      summary:summary+(grant?' '+grant+'. First equip cancels open listings for this character.':''),steps})
+      summary:summary+(starter?' '+starter+'. First equip cancels open listings for this character.':''),steps})
   }catch(e){if(c===session)toast(message(e))}
 }
 const perform=e=>performMany([e])

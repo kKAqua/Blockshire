@@ -20,11 +20,7 @@ interface IDrawRegistry {
 }
 
 interface IDrawRates {
-    function starterGrant() external view returns (uint256);
-}
-
-interface IDrawSeed {
-    function grant(address player) external returns (uint256);
+    function starterCounts() external view returns (uint8, uint8, uint8);
 }
 
 interface IDrawCharacters {
@@ -33,6 +29,7 @@ interface IDrawCharacters {
 }
 
 interface IDrawHome {
+    function cropland() external view returns (address);
     function equipped(address player) external view returns (bool, uint256, uint256, uint256, bool, bool);
     function balanceRules() external view returns (IDrawRates);
     function issueProperty(address player, uint8 category, uint256 design) external returns (uint256);
@@ -124,51 +121,99 @@ contract PaidDraw is ReentrancyGuard {
         _;
     }
 
-    // Activation fixes a wallet's rate. Each character earns this rate once,
-    // irrespective of its generation or the holder's previous characters.
-    mapping(address => uint256) public grantAmount;
+    struct Starter {
+        address player;
+        uint256 farm;
+        uint8 crop;
+        uint8 remaining;
+        bool assigned;
+    }
+
+    // Every generation uses a global character id. The first player never changes,
+    // even after sale, and only the free naming right can follow the character.
+    mapping(uint256 => Starter) public starterPlanting;
     mapping(uint256 => string) public characterName;
-    mapping(uint256 => bool) public characterGranted;
-    mapping(address => uint256) public pendingGrant;
+
+    struct Recovery {
+        uint64 expiresAt;
+        uint8 pending;
+        bool harvested;
+        bool used;
+    }
+    mapping(uint256 => Recovery) public starterRecovery;
+    // Use token id + 1. A living crop may be sold with its farm, be reaped
+    // with a different character or regrow. Only its first result counts.
+    mapping(uint256 => mapping(uint8 => uint256)) private starterPlots;
+    event StarterReplanted(address indexed player, uint256 indexed tokenId, uint256 indexed farm);
+
 
     uint256 public renameFee = 100 ether;
     event RenameFeeChanged(uint256 amount);
     event RenamePaid(address indexed player, uint256 indexed tokenId, uint256 fee);
     event CharacterRenamed(address indexed player, uint256 indexed tokenId, string name);
-    event GrantEarned(address indexed player, uint256 indexed tokenId, uint256 amount);
-    event GrantPaid(address indexed player, uint256 amount);
+    event FirstEquipped(address indexed player, uint256 indexed tokenId);
+    event StarterUsed(address indexed player, uint256 indexed tokenId, uint256 indexed farm,
+        uint8 crop, uint8 remaining);
 
-    function quoteGrant(address player) external onlyGame returns (uint256 amount) {
-        amount = game.homestead().balanceRules().starterGrant();
-        grantAmount[player] = amount;
+    function everEquipped(uint256 id) public view returns (bool) {
+        return starterPlanting[id].player != address(0);
     }
 
-    function equipGrant(address player, uint256 tokenId) external returns (bool) {
+    function recordEquip(address player, uint256 tokenId) external returns (bool) {
         if (msg.sender != address(game.homestead())) revert Unauthorized();
-        uint256 amount = grantAmount[player];
-        if (amount == 0 || characterGranted[tokenId]) return false;
-        characterGranted[tokenId] = true;
-        emit GrantEarned(player, tokenId, amount);
-        // A depleted reserve cannot block equipping, consume an NPC commitment
-        // or reassign the earned amount to the next owner of the character.
-        try IDrawSeed(game.seed()).grant(player) {
-            emit GrantPaid(player, amount);
-        } catch {
-            pendingGrant[player] += amount;
-        }
+        if (everEquipped(tokenId)) return false;
+        starterPlanting[tokenId].player = player;
+        emit FirstEquipped(player, tokenId);
         return true;
     }
 
-    /// One unpaid award per call. The reserve need not cover every character
-    /// this wallet has equipped, and a failed payment preserves the full debt.
-    function claimGrant() external nonReentrant {
-        if (pendingGrant[msg.sender] == 0) revert NotReady();
-        uint256 amount = grantAmount[msg.sender];
-        pendingGrant[msg.sender] -= amount;
-        try IDrawSeed(game.seed()).grant(msg.sender) {
-            emit GrantPaid(msg.sender, amount);
-        } catch {
-            revert Unavailable();
+    /// Called only from a successful sow in this round. The permanent farm key
+    /// includes its serial. No ERC-1155 inventory is minted or transferable.
+    function usePlanting(address player, uint256 key, uint8 plot, uint8 crop, uint8 climate) external returns (bool) {
+        IDrawHome home = game.homestead();
+        if (msg.sender != home.cropland()) revert Unauthorized();
+        (bool equipped, uint256 id,,, bool house, bool farm) = home.equipped(player);
+        Starter storage s = starterPlanting[id];
+        if (!equipped || !house || !farm || s.player != player) return false;
+        Recovery storage r = starterRecovery[id];
+        if (!s.assigned) {
+            if (climate == 0 || climate > 3 || crop != (climate == 1 ? 0 : climate == 2 ? 7 : 2)) return false;
+            (uint8 plains, uint8 coast, uint8 highlands) = home.balanceRules().starterCounts();
+            uint8 count = climate == 1 ? plains : climate == 2 ? coast : highlands;
+            if (count == 0) return false;
+            s.farm = key;
+            s.crop = crop;
+            s.remaining = count;
+            s.assigned = true;
+            r.expiresAt = uint64(block.timestamp + 7 days);
+        }
+        if (s.farm != key || s.crop != crop) return false;
+        if (s.remaining == 0) {
+            if (r.harvested || r.used || r.pending != 0 || block.timestamp >= r.expiresAt) return false;
+            r.used = true;
+            emit StarterReplanted(player, id, key);
+        } else {
+            --s.remaining;
+        }
+        starterPlots[key][plot] = id + 1;
+        ++r.pending;
+        emit StarterUsed(player, id, key, crop, s.remaining);
+        return true;
+    }
+
+    function resolvePlanting(address player, uint256 key, uint8 plot, bool success) external {
+        IDrawHome home = game.homestead();
+        if (msg.sender != home.cropland()) revert Unauthorized();
+        uint256 word = starterPlots[key][plot];
+        if (word != 0) {
+            delete starterPlots[key][plot];
+            Recovery storage r = starterRecovery[word - 1];
+            --r.pending;
+            if (success) r.harvested = true;
+        }
+        if (success) {
+            (bool equipped, uint256 current,,,,) = home.equipped(player);
+            if (equipped && starterPlanting[current].player == player) starterRecovery[current].harvested = true;
         }
     }
 
@@ -196,7 +241,7 @@ contract PaidDraw is ReentrancyGuard {
             revert Unauthorized();
         }
         bytes memory prior = bytes(characterName[id]);
-        if (!characterGranted[id] || (prior.length != 0) != (fee != 0)) revert Unavailable();
+        if (!everEquipped(id) || (prior.length != 0) != (fee != 0)) revert Unavailable();
         bytes calldata text = bytes(name);
         if (text.length == 0 || text.length > 10) revert InvalidTerms();
         for (uint256 i; i < text.length; ++i) {

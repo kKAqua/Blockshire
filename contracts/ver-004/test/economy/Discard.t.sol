@@ -139,7 +139,7 @@ contract DiscardTest is EconomyFixture {
     }
 
     function testDiscardInvalidatesOrderAndReturnsSameWornToolOnWish() public {
-        _firstEquip(BOB);
+        _fundedEquip(BOB);
         Marketplace market = Marketplace(vm.deployCode("Marketplace.sol:Marketplace", abi.encode(game)));
         _grantStock(gear, ALICE, 7006, 1);
         vm.startPrank(address(wild.workshop()));

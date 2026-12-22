@@ -1,0 +1,391 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.30;
+
+import {NextEconomy as Rules} from "./economy/NextEconomy.sol";
+import {ERC1155Holder} from "@openzeppelin/contracts/token/ERC1155/utils/ERC1155Holder.sol";
+import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
+
+interface IMoney is IERC20 {
+    function monetary() external view returns(address);
+    function issuer() external view returns(address);
+    function reservePool() external view returns(address);
+    function MAX_SUPPLY() external view returns(uint256);
+    function settleSupply(uint256 issue, uint256 burn) external;
+    function collect() external;
+}
+interface IMoneyGame {
+    function owner() external view returns(address);
+    function active(address user) external view returns(bool);
+    function checkOpen(uint8 module) external view;
+    function requireService(uint256 npc,uint8 category,uint8 action) external view;
+    function npcBoard() external view returns(address);
+    function homestead() external view returns(address);
+}
+interface IMoneyStore {
+    function seed() external view returns(address);
+    function pool() external view returns(address);
+}
+interface IMoneyHome {
+    function cropland() external view returns(address);
+    function farmGoods() external view returns(address);
+    function items() external view returns(address);
+}
+interface IMoneyStock is IERC1155 {
+    function openLiquidity(uint256[] calldata ids,uint256[] calldata amounts) external;
+    function burnHeld(uint256 id,uint256 amount) external;
+}
+interface IMoneyBoard {
+    function snapshotDefaults() external;
+    function reservedRewards() external view returns(uint256);
+}
+
+/// @notice One immutable settlement address per world. Escrow and unissued
+/// supply never enter the cash ledger. All internal money amounts use cents,
+/// except the daily mint budget (whole SEED) and explicitly named wei fields.
+contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
+    uint256 private constant CENT = 1e16;
+    IMoney public immutable seed;
+    address public immutable shop;
+    IMoneyGame public immutable game;
+    IMoneyStock public immutable goods;
+    address private immutable items;
+    bool public initialized;
+    uint256 public liquidity;
+    uint256 public npc;
+    uint256 public strategy;
+    uint256 public ops;
+    uint256 public market;
+    uint256 public unallocated;
+    uint256 public lastDay;
+    uint256 public lastSlot;
+    uint256 public dailyBudget;
+    uint256 public issuedToday;
+    uint256 public activityBps;
+    uint16 public taxBps = 100;
+    uint16 public rateBps = 75;
+    uint16 public target = 13;
+    uint128 public dayLimit = 1000;
+    uint16[5] public shares = [7500,1000,500,500,500];
+    mapping(uint256 => Rules.Pool) public pools;
+    struct Terms {
+        uint32 stock;
+        uint32 reserve;
+        uint16 demand;
+        uint16 remainder;
+        bool paused;
+        uint64 buys;
+        uint64 sells;
+        uint32 pending;
+    }
+    mapping(uint256 => Terms) public terms;
+    mapping(uint256 => uint256) public activeFarms;
+    mapping(uint256 => uint256) public activePlots;
+    mapping(uint256 => uint256) private farmStamp;
+    mapping(bytes32 => uint256) private plotStamp;
+    mapping(address => mapping(uint256 => uint256)) public produced;
+    mapping(address => mapping(uint256 => uint256)) public used;
+    mapping(uint256 => mapping(uint256=>uint256)) public closePrice;
+    uint256 public animalDay;
+    uint256 public animalSpent;
+    uint256 public animals;
+    struct Release { uint256 amountWei; uint256 unlockAt; bytes32 purpose; }
+    Release public pendingReserve;
+    mapping(uint256 => uint256) public released;
+    event Initialized(uint256 supplyWei,uint256 liquidityWei);
+    event Filled(address indexed trader,uint256 indexed id,bool buy,uint256 units,uint256 grossWei,uint256 taxWei);
+    event Closed(uint256 indexed day,uint256 receipts,uint256 burn,uint256 activity,uint256 mintLimit);
+    event LiquidityAdded(uint256 indexed id,uint256 cents);
+    event Supplied(uint256 indexed slot,uint256 recycled,uint256 created);
+    event Consumed(uint256 indexed id,uint256 units);
+    event TreasuryAction(uint8 indexed kind,address indexed recipient,uint256 amountWei,bytes32 purpose);
+    event PolicyChanged(uint16 tax,uint16 rate,uint128 daily,uint16 referenceFarms,uint16[5] weights);
+    event RefillControl(uint256 indexed id,uint16 demand,bool paused);
+    error Invalid();
+    modifier admin(){ if(msg.sender != owner()) revert Invalid(); _; }
+    modifier live(){ if(!initialized) revert Invalid(); _; }
+
+    constructor(address token,address store) {
+        seed=IMoney(token);
+        game=IMoneyGame(seed.issuer());
+        shop=store;
+        IMoneyHome home=IMoneyHome(game.homestead());
+        goods=IMoneyStock(home.farmGoods());
+        items=home.items();
+    }
+    function owner() public view returns(address){return game.owner();}
+    function _id(uint256 i) private pure returns(uint256){return i<16?4000+i:5984+i;}
+
+    function initialize() external admin nonReentrant {
+        require(!initialized && seed.monetary()==address(this) && seed.totalSupply()==0);
+        require(IMoneyStore(shop).pool()==seed.reservePool() && IMoneyStore(shop).seed()==address(seed));
+        initialized=true;
+        lastDay=block.timestamp/1 days;
+        lastSlot=block.timestamp/6 hours;
+        uint16[27] memory x=[uint16(1600),400,800,240,500,80,220,1000,260,135,60,90,300,110,65,80,441,80,85,80,160,60,45,55,50,50,50];
+        uint16[27] memory price=[uint16(4),6,7,9,8,25,11,5,9,18,42,26,8,20,37,34,10,37,21,26,11,27,33,33,30,39,46];
+        uint16[27] memory demand=[uint16(600),250,400,200,300,100,200,500,200,100,50,75,250,100,50,50,400,75,100,80,100,60,50,50,50,50,50];
+        uint256[] memory ids=new uint256[](27);
+        uint256[] memory amounts=new uint256[](27);
+        for(uint256 i;i<27;++i){
+            uint256 id=_id(i);
+            ids[i]=id;
+            amounts[i]=x[i];
+            uint32 y=uint32(x[i])*price[i]*100;
+            pools[id]=Rules.Pool(x[i],y);
+            terms[id]=Terms(x[i],y,demand[i],0,false,0,0,0);
+            liquidity+=y;
+        }
+        require(liquidity==7_300_000);
+        goods.openLiquidity(ids,amounts);
+        for(uint256 i;i<27;++i) require(goods.balanceOf(address(this),ids[i])>=amounts[i]);
+        npc=200_000;
+        strategy=150_000;
+        ops=50_000;
+        seed.settleSupply(77_000 ether,0);
+        IMoneyBoard(game.npcBoard()).snapshotDefaults();
+        emit Initialized(seed.totalSupply(),liquidity*CENT);
+    }
+
+    function configure(uint16 tax,uint16 rate,uint128 daily,uint16 referenceFarms,uint16[5] calldata weights) external admin live {
+        require(tax<10000 && rate<=10000 && daily<=240000 && referenceFarms!=0);
+        Rules.allocate(0,weights);
+        taxBps=tax; rateBps=rate; dayLimit=daily; target=referenceFarms; shares=weights;
+        emit PolicyChanged(tax,rate,daily,referenceFarms,weights);
+    }
+    function setConsumption(uint256 id,uint16 demand,bool paused) external admin live {
+        Terms storage t=terms[id];
+        require(t.stock!=0);
+        t.demand=demand;
+        t.paused=paused;
+        if(paused)t.pending=0;
+        emit RefillControl(id,demand,paused);
+    }
+    function quote(uint256 id,bool buy,uint128 units) external view returns(uint256 gross,uint256 tax,uint256 total){
+        Rules.Trade memory q=_quote(id,buy,units);
+        return(q.gross*CENT,q.tax*CENT,q.playerAmount*CENT);
+    }
+    function _quote(uint256 id,bool buy,uint128 units) private view returns(Rules.Trade memory){
+        return Rules.quote(pools[id],buy?Rules.Side.PlayerBuys:Rules.Side.PlayerSells,units,taxBps);
+    }
+
+    function trade(uint256 id,bool buy,uint128 units,uint256 limitWei,uint256 deadline) external nonReentrant live {
+        require(game.active(msg.sender) && limitWei>0 && deadline>=block.timestamp && deadline<=block.timestamp+120);
+        game.checkOpen(4);
+        game.requireService(0,id<6000?5:7,buy?0:1);
+        _settle();
+        Rules.Trade memory q=_quote(id,buy,units);
+        uint256 amount=q.playerAmount*CENT;
+        require(buy?amount<=limitWei:amount>=limitWei);
+        require(units<=type(uint64).max);
+        pools[id]=q.afterTrade;
+        unallocated+=q.tax;
+        if(buy){
+            terms[id].buys+=uint64(units);
+            liquidity+=q.gross;
+            require(seed.transferFrom(msg.sender,address(this),amount));
+            goods.safeTransferFrom(address(this),msg.sender,id,units,"");
+        }else{
+            terms[id].sells+=uint64(units);
+            liquidity-=q.gross;
+            goods.safeTransferFrom(msg.sender,address(this),id,units,"");
+            require(seed.transfer(msg.sender,amount));
+        }
+        emit Filled(msg.sender,id,buy,units,q.gross*CENT,q.tax*CENT);
+    }
+
+    function recordProduction(uint256 farm,address player,uint256 item,uint256 units) external {
+        require(msg.sender==address(goods) || msg.sender==items);
+        produced[player][item]+=units;
+        if(msg.sender==address(goods)){
+            uint256 day=block.timestamp/1 days;
+            if(farmStamp[farm]!=day+1){
+                farmStamp[farm]=day+1;
+                ++activeFarms[day];
+            }
+        }
+    }
+    function recordPlot(uint256 farm,uint256 plot) external {
+        require(msg.sender==IMoneyHome(game.homestead()).cropland());
+        uint256 day=block.timestamp/1 days;
+        bytes32 k=keccak256(abi.encode(farm,plot));
+        if(plotStamp[k]!=day+1){
+            plotStamp[k]=day+1;
+            ++activePlots[day];
+        }
+    }
+    function mark(address player,uint256 id) external view returns(uint256){
+        return produced[player][id];
+    }
+    function redeem(address player,uint256 id,uint256 units,uint256 start) external {
+        require(msg.sender==game.npcBoard());
+        uint256 n = Math.max(used[player][id],start)+units;
+        require(n<=produced[player][id]);
+        used[player][id]=n;
+    }
+
+    function questValue(uint256 id,uint256 units,uint256 ceiling) external view returns(uint256){
+        if(id==0)return ceiling;
+        if(id==7000||id==7001){
+            uint256 a=id==7000?6000:4000;
+            uint256 b=id==7000?6001:4004;
+            return Math.min(ceiling,Math.min(_value(a,units*2),_value(b,units)));
+        }
+        return Math.min(ceiling,_value(id,units));
+    }
+    function _value(uint256 id,uint256 units) private view returns(uint256){
+        Terms storage t=terms[id];
+        Rules.Pool memory p=pools[id];
+        if(units>=p.stock)return 0;
+        uint256 sum;
+        uint256 day=block.timestamp/1 days;
+        for(uint256 i=1;i<=7;++i){
+            uint256 sample=day>=i?closePrice[id][day-i]:0;
+            sum+=sample==0?uint256(t.reserve)*1e6/t.stock:sample;
+        }
+        uint256 v=Math.min(sum*units/7e6,_quote(id,true,uint128(units)).playerAmount);
+        return v*CENT;
+    }
+
+    /// Close the previous window once. Waiting multiple days never multiplies
+    /// release, revenue, consumption or activity. Daily budget uses pre-burn supply.
+    function settle() external live nonReentrant { _settle(); }
+    function _settle() private {
+        uint256 slot=block.timestamp/6 hours;
+        if(lastSlot>=slot)return;
+        lastSlot=slot;
+        uint256 day=slot/4;
+        if(day>lastDay)_close(day);
+        _refill(slot);
+    }
+    function _close(uint256 day) private {
+        uint256 plots;
+        uint256 farms;
+        for(uint256 i=1;i<=7 && i<=day;++i){
+            farms+=activeFarms[day-i]; plots+=activePlots[day-i];
+        }
+        activityBps=Math.min(10000,farms*10000/(7*uint256(target)));
+        Rules.Policy memory policy=Rules.Policy(uint128(seed.MAX_SUPPLY()/1 ether),dayLimit,rateBps);
+        (lastDay,dailyBudget)=Rules.dailyRelease(policy,uint128(Math.ceilDiv(seed.totalSupply(),1 ether)),uint16(activityBps),block.timestamp,lastDay);
+        issuedToday=0;
+        seed.collect();
+        uint256 cash=seed.balanceOf(address(this))/CENT;
+        uint256 locked=liquidity+market+ops+strategy+npc;
+        require(cash>=locked+unallocated);
+        uint256 receipts=cash-locked;
+        Rules.Budget memory b=Rules.allocate(uint128(receipts),shares);
+        uint256 publicPart=Math.min(b.publicSpending,200000-npc);
+        uint256 reservePart=Math.min(b.reserve,500000-strategy);
+        npc+=publicPart;
+        strategy+=reservePart;
+        ops+=b.operations;
+        market+=b.liquidity+b.publicSpending+b.reserve-publicPart-reservePart;
+        unallocated=b.remainder;
+        if(b.burn!=0)seed.settleSupply(0,b.burn*CENT);
+        for(uint256 i;i<27;++i)_closePool(_id(i),day,Math.max(91,plots));
+        emit Closed(day,receipts,b.burn,activityBps,dailyBudget);
+    }
+    function _closePool(uint256 id,uint256 day,uint256 population) private {
+        Terms storage t=terms[id];
+        Rules.Pool storage p=pools[id];
+        closePrice[id][day-1]=uint256(p.seed)*1e6/p.stock;
+        uint256 need=population*t.demand+t.remainder;
+        t.remainder=uint16(need%700);
+        uint256 usedUnits=p.stock<=t.stock?0:Math.min(need/700,p.stock-t.stock);
+        if(usedUnits>0){
+            p.stock-=uint128(usedUnits);
+            goods.burnHeld(id,usedUnits);
+            emit Consumed(id,usedUnits);
+        }
+        if(Math.min(t.buys,t.sells)*100>(uint256(t.buys)+t.sells)*30){
+            t.paused=true;
+            emit RefillControl(id,t.demand,true);
+        }
+        t.buys=0; t.sells=0;
+        t.pending=uint32(Math.min(_deficit(p,t),uint256(t.reserve)*15/100));
+    }
+    function _deficit(Rules.Pool memory p,Terms storage t) private view returns(uint256){
+        if(t.paused || p.stock*10<t.stock || p.seed*10<t.reserve || p.seed>=t.reserve)return 0;
+        return t.reserve-p.seed;
+    }
+    function _refill(uint256 slot) private {
+        uint256[27] memory needs;
+        uint256 total;
+        for(uint256 i;i<27;++i){
+            uint256 id=_id(i);
+            Terms storage t=terms[id];
+            if(t.pending>0){
+                needs[i]=Math.min(t.pending,_deficit(pools[id],t));
+                total+=needs[i];
+            }
+        }
+        if(total==0)return;
+        uint256 recycled=Math.min(total,market);
+        uint256 quota=dailyBudget*(slot%4+1)/4-issuedToday;
+        uint256 mint=Math.min(quota,(total-recycled)/100);
+        market-=recycled;
+        issuedToday+=mint;
+        if(mint!=0)seed.settleSupply(mint*1 ether,0);
+        uint256 available=recycled+mint*100;
+        liquidity+=available;
+        for(uint256 i;i<27 && available!=0;++i){
+            if(needs[i]==0)continue;
+            uint256 id=_id(i);
+            uint256 give=available*needs[i]/total;
+            terms[id].pending-=uint32(give);
+            pools[id].seed+=uint128(give);
+            total-=needs[i]; available-=give;
+            emit LiquidityAdded(id,give);
+        }
+        emit Supplied(slot,recycled,mint);
+    }
+    // A reservation is debited by the board before the call. Other channels
+    // may never spend committed funds or the core quest allocation.
+    function spend(address player,uint256 amount,bool quest) external nonReentrant live {
+        require(msg.sender==(quest?address(seed):seed.reservePool()) && amount!=0 && amount%CENT==0);
+        uint256 c=amount/CENT;
+        if(quest){
+            require(npc>=c && c<=140000);
+        }else{
+            uint256 d=block.timestamp/1 days;
+            if(animalDay!=d){ animalDay=d; animals=0; animalSpent=0; }
+            animalSpent+=c;
+            require(++animals<=3 && animalSpent<=12000 && npc>=140000+c);
+        }
+        npc-=c;
+        require(npc*CENT>=IMoneyBoard(game.npcBoard()).reservedRewards());
+        require(seed.transfer(player,amount));
+    }
+    function withdrawOperations(address to,uint256 amountWei,bytes32 purpose) external admin live nonReentrant {
+        require(to!=address(0) && to!=address(this) && amountWei!=0 && purpose!=0 && amountWei%CENT==0);
+        ops-=amountWei/CENT;
+        require(seed.transfer(to,amountWei));
+        emit TreasuryAction(0,to,amountWei,purpose);
+    }
+    function queueReserve(uint256 amountWei,bytes32 purpose) external admin live {
+        require(pendingReserve.amountWei==0 && amountWei!=0 && purpose!=0 && amountWei%CENT==0 && amountWei<=strategy*CENT/5);
+        pendingReserve=Release(amountWei,block.timestamp+72 hours,purpose);
+        emit TreasuryAction(1,address(this),amountWei,purpose);
+    }
+    function cancelReserve() external admin {
+        Release memory r=pendingReserve;
+        delete pendingReserve;
+        emit TreasuryAction(2,address(this),r.amountWei,r.purpose);
+    }
+    function releaseReserve() external live {
+        Release memory r=pendingReserve;
+        require(r.amountWei!=0 && r.unlockAt<=block.timestamp);
+        uint256 day=block.timestamp/1 days;
+        uint256 prior;
+        for(uint256 i;i<7 && i<=day;++i)prior+=released[day-i];
+        uint256 c=r.amountWei/CENT;
+        require(c*5<=strategy && (prior+c)*10<=(strategy+prior)*3);
+        delete pendingReserve;
+        released[day]+=c;
+        strategy-=c;
+        market+=c;
+        emit TreasuryAction(3,address(this),r.amountWei,r.purpose);
+    }
+}

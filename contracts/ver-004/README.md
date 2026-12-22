@@ -1,8 +1,8 @@
-# BlockShire · Ver. 004 多农场与分批发行候选版
+# BlockShire · Ver. 004 创世 13 人经济候选版
 
-[下一版经济制度](../../docs/ver-004/MONETARY.zh-CN.md) · [规则计算库](src/economy/NextEconomy.sol) · [专项测试](test/economy/NextEconomy.t.sol)
+[经济制度](../../docs/ver-004/MONETARY.zh-CN.md) · [规则计算库](src/economy/NextEconomy.sol) · [专项测试](test/economy/NextEconomy.t.sol)
 
-计算库与 RC4 部署分离，不持有资产。工具箱试算与本包共用相同的结算口径。正式参数、资金接入和独立部署待后续验证。
+本目录是新轮次源码。经济规则通过 [MonetaryPolicy](src/MonetaryPolicy.sol) 接入实际交易、财政和结算。历史部署保留原合约与原账本，以下规则只适用于启用了新策略的轮次。
 
 [酒馆活体收购](../../docs/ver-004/LIVESTOCK.zh-CN.md#tavern) · [遭遇条件](../../docs/ver-004/BALANCE.zh-CN.md) · [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) · [独立练习](https://kkaqua.github.io/Blockshire/ver-004/play/)
 
@@ -16,34 +16,53 @@
 
 核对待售农场时，以同一区块的所有者、资产编号和挂单版本为准。查当前农场或闲置农场可直接调用 `Cropland.inspectToken(key, plot)`。如卖家已装配多座农场而当前选中了另一座，用只读 `eth_call`，将 `from` 设为卖家地址，通过 `FarmRoster.preview(key, cropland, data)` 读取 `Cropland.inspect(seller, plot)`。此查询无需签名、不会切换卖家的操作对象。成交前重新核对，成熟、缺水和寿命仍按游戏时间推进。
 
-## SEED 固定发行候选版
+## SEED 的发行、回流和销毁
 
-本轮一次发行 **160,000 SEED**。首次装配补助、任务和官方回购均使用储备转账。已接任务优先预留，余额不足时新付款整笔回滚。游戏以整枚计价，ERC-20 钱包转账保留 18 位精度。玩家市场每笔向上取整收手续费，默认费率 2%，最低单价 2。详见[合约审查与签名前检查](SECURITY.zh-CN.md)、[经济测算](../../docs/ver-004/ECONOMY.zh-CN.md)。
+新轮次创建 SEED 时供应量为零。管理员在 `configureRound` 后部署 `MonetaryPolicy(seed, officialStore)`，调用 `Seed.bindMonetary(policy)` 和 `MonetaryPolicy.initialize()`，核对资金、实物储备和 NPC 模板后再开放激活。初始化只执行一次，默认存量上限 **240,000 SEED**，开服发行 **77,000 SEED**。
+
+| 初始用途 | SEED | 核对方法 |
+| --- | ---: | --- |
+| 16 种作物、11 种畜产品的独立商品池 | 73,000 | 逐个核对 `pools(id)` 及策略地址的 ERC-1155 库存，合计 7,096 份 |
+| 公共支出 | 2,000 | `npc()` 包含已接受任务的预留款，查询 `reservedRewards()` 单列 |
+| 战略储备 | 1,500 | `strategy()`，调度须经 72 小时公示 |
+| 运营 | 500 | `ops()`，按用途调用 `withdrawOperations(to, amountWei, purpose)` |
+
+策略账本以 0.01 SEED 为单位，钱包转账、成交报价和提款金额使用 18 位小数。尚未发行的 163,000 SEED 没有对应余额。市场本金、已承诺奖励和许愿托管款不能作为运营款提走。每日结算按交易税与已到账收入分账，默认商品池、公共支出、战略储备、运营和销毁依次为 75%、10%、5%、5%、5%。公共与战略储备达到目标后，新分配超额回流商品池。
+
+最近 7 个已结束的 UTC 日中，每座发生过有效收获或畜产的农场每天只计一次。活跃度取日均有效农场数除以 13，最大为 1。每日新增额度取 1,000、剩余发行空间、剩余空间 × 0.75% × 活跃度三者中的最小值，向下取整。每 6 小时按合格缺口先用回流资金、再按已开放额度补池。错过的日期不补发。收获与加工只记录实物和任务进度，个人没有额外挖矿奖励。
 
 **Base Sepolia 新轮次尚未部署，回购池和许愿池均未创建。** 使用[USDC 新轮次部署包](https://kkaqua.github.io/Blockshire/ver-004/usdc-deploy/)（`ver-004/usdc-deploy/`）核对计划。[历史部署包](https://kkaqua.github.io/Blockshire/ver-004/deploy/)（`ver-004/deploy/`）仅用于核对和恢复旧版进度。
 
 ## 测试 USDC 激活
 
 - Base Sepolia（84532）只接受 Circle 官方测试 USDC，地址为 `0x036CbD53842c5426634e7929541eC2318f3dCF7e`。部署清单统一使用 `USDC` 角色，通过 `IERC20Metadata` 读取外部代币，核对 6 位小数。该网络不部署测试稳定币，不开放 USDT。
-- 玩家从[Circle 测试币水龙头](https://faucet.circle.com/)领取 Base Sepolia 测试 USDC。默认激活价为 1 USDC（1,000,000 个最小单位），默认新手补助为 1,000 SEED。按 [Admission](src/Admission.sol) 的最新报价向 Genesis 授权。收到的 USDC 存入激活金库，激活只锁定补助金额。
-- 各世代每个角色编号首次装配时，从回购池支付一次补助。同一钱包首次装配多个新角色可逐个获得。原角色换钱包不会重置记录，卸下再装也不会重复发放。储备不足时记录待领款，原钱包用 `PaidDraw.claimGrant()` 逐笔补领。所有已激活钱包均可进入许愿池的付费抽卡，包括尚未拥有角色的钱包。
+- 按 [Admission](src/Admission.sol) 查询最新激活价和版本，默认 1 测试 USDC，向 Genesis 精确授权后调用 `activate(token, expectedPrice, expectedVersion)`。激活款进入主金库，单独记账。
+- 激活和角色首装均支付 **0 SEED**。新合约不再锁定现金报价，也没有现金补领或欠款。所有已激活钱包均可在许愿池参加付费抽卡，包括没有角色的钱包。
 - 仅本地链（31337）额外独立部署一枚 `MockUSDC`，清单仍使用 `USDC` 角色，不部署 `MockUSDT`。
+
+### 角色绑定的起步播种
+
+1. 任意世代角色首次装配时，`PaidDraw.everEquipped(tokenId)` 变为真并记录首装钱包。没有农场时不会丢失资格。
+2. 首装钱包装配该角色、农场及其房屋后，按常规 `Homestead.plant(plot, crop)` 播种。首次成功播下当地入门作物时，锁定完整农场编号和当时的配给次数，同时扣减第一次。默认平原小麦 6 次、海岸甘蔗 4 次、高地土豆 3 次。管理员可用 `FarmBalance.setStarterCounts(plains, coast, highlands, expectedRevision)` 逐地形设置 0–12，0 表示暂停新分配。调整不追溯已绑定的次数。
+3. 同钱包、同角色、同一农场和指定作物优先用起步次数。其他种植按原规则消耗背包种子。起步次数不能出售、交委托、投入许愿池或随转售转给买家。角色转手、重新装配和切换农场均不刷新次数。水壶、水桶、锄头、锤子和镰刀共用工坊每钱包各一次的免费领取记录。
+4. 自首次成功绑定起 7 个现实日内，若所有起步播种已结算、全部失收且无成功收获，可在原农场免费补种同作物一次。加速只改变游戏刻。界面从 `starterPlanting(id)` 和 `starterRecovery(id)` 读取绑定关系、余额、待结算株数、成功收获记录和补种期限。见 [角色权益与补种测试](test/genesis/CharacterRights.t.sol)。
 
 ### 角色名称与首次装配
 
 每个角色的 `Ever Equipped` 记录是否曾经装配。创世角色的官方名字是默认展示名，所有新角色的 `Name Status` 均为 `Unnamed`，`Renamed` 为 `No`，`Renames Remaining` 记录剩余免费次数，初始为 1。只有当前持有人装配了该角色且状态仍为 `Unnamed`，才可调用 `PaidDraw.renameCharacter(id, name)`。每个名字限 1–10 位 ASCII 字母和数字。未用的权利随角色转让。
 
-成功命名后状态变为 `Named`、`Renamed` 为 `Yes`，剩余免费次数为 0。即使输入与官方展示名相同，也按一次命名记录。再次转让、卸下或更换角色均不重置名称和补助。首次装配和命名都会使此前挂单失效。
+成功命名后状态变为 `Named`、`Renamed` 为 `Yes`，剩余免费次数为 0。即使输入与官方展示名相同，也按一次命名记录。再次转让、卸下或更换角色均不重置名称和起步播种记录。首次装配和命名都会使此前挂单失效。
 
 广场公告牌的 **Rename** 按钮提供独立的付费通道。当前持有人装配 `Named` 角色后调用 `PaidDraw.paidRename(id, name, expectedFee)`，新名称须与原名不同。付款直接进入 Treasury，保留 `Named` 和已使用的免费权益。默认每次 100 SEED。管理员调用 `setRenameFee` 按 18 位精度传入整枚 SEED，最高 10,000，设为 0 即暂停。价格不符或付款失败不会更名。
 
 ## 合约结构
 
-Base Sepolia 基础清单含 **38 个接口名称、31 个不同地址**，包括已存在的随机数 Wrapper 和 USDC。基础流程共 **19 项操作**，其中 10 次直接创建。普通钱包提交 19 笔交易，支持原子批量时可合并为 14 批。工厂内部创建的部分辅助合约未单列，许愿池另行部署和绑定。
+Base Sepolia 基础清单含 **39 个接口名称、32 个不同地址**，包括已存在的随机数 Wrapper 和 USDC。基础流程共 **22 项操作**，其中 11 次直接创建。普通钱包提交 22 笔交易，支持原子批量时可合并为 16 批。工厂内部创建的部分辅助合约未单列，许愿池另行部署和绑定。
 
 | 功能 | 实际承载合约 | 保留的入口与边界 |
 | --- | --- | --- |
 | 创世配置与货币 | [Seed](src/GenesisAssets.sol) | `Seed.plan()` 指回自身。Genesis 所有者准备配置，由 Genesis 一次定稿。持币和转账不授予编辑权限。 |
+| 商品池与财政 | [MonetaryPolicy](src/MonetaryPolicy.sol) | 统一管理 27 个商品池、收入分配、发行、销毁和预算。管理员只能支取可用运营余额。 |
 | 铸造条件与发行 | [MintController](src/MintController.sol) | `triggers()` 指回自身。配方、条件和额度在同次配置中变更。各款式按原来的编号、世代、合集分别计数。 |
 | 玩家市场与时钟 | [LaunchMarket](src/Launch.sol) | `launchPolicy()` 指回自身。手续费、时钟、许愿限额与极限寿命保留独立版本号。继承的 [AnimalLife](src/AnimalLife.sol) 管理领养券托管、单只动物和交易。NPC 任务板单独持有任务结算权限。 |
 | 五类配方收入 | [RecipeVault](src/MintController.sol) | `vault(0/1/2/3/9)` 返回同一金库。保留内部划拨。管理员可提取未锁定的资产。其余类别返回零地址。 |
@@ -56,9 +75,11 @@ Base Sepolia 基础清单含 **38 个接口名称、31 个不同地址**，包�
 
 [WishingPool](src/WishingPool.sol) 使用本轮已有 NFT 和同一套随机数中继。钱包功能需要重新构建和部署本轮合约。部署完成后还需单独创建并绑定许愿池。
 
-### 全金库统计与抽取
+### 许愿库存统计与抽取
 
-1. 新轮完成经济模块和时钟绑定后，以 Genesis 地址为唯一构造参数部署 WishingPool。核对池的 `game()`、`home()`、`store()`、`seed()` 和对应代码。Genesis 所有者只需调用一次 `bindWishingPool(pool)`。独立记录地址、交易、ABI 和代码摘要，客户端通过 `Genesis.wishingPool()` 自动发现并核验绑定。基础部署的 19 项操作不含这一步。
+此处的统计范围不含货币策略持有的 27 种商品池库存及其资金。商店估值只用于展示许愿库存，实际交易须另取商品池报价。
+
+1. 新轮完成经济模块和时钟绑定后，以 Genesis 地址为唯一构造参数部署 WishingPool。核对池的 `game()`、`home()`、`store()`、`seed()` 和对应代码。Genesis 所有者只需调用一次 `bindWishingPool(pool)`。独立记录地址、交易、ABI 和代码摘要，客户端通过 `Genesis.wishingPool()` 自动发现并核验绑定。基础部署的 22 项操作不含这一步。
 2. `treasury()` 依次返回 SEED 余额、NFT 总件数、按当前官方售价计算的 NFT 总价值和剩余可抽件数。SEED 和总价值均采用 18 位小数。统计覆盖官方商店、许愿池、共享配方金库、激活金库和回购池五个地址。部署许愿池时会校验五类配方是否指向同一金库。角色、房屋、农场、宠物、农牧物品和道具六个合集全部参加。ERC-721 按实际持有的编号计件，ERC-1155 按持有份数计件。总价值为各份数量乘以 `OfficialStore.quote(...).sale` 后求和。未使用的 Farm 领养券可计入库存，策略托管的券及独立 AnimalNFT 不计入件数、价值或抽取。
 3. 在售、未上架、合成收到和直接转入的游戏 NFT 全部自动参与抽取，同一件资产在金库间移动不改变总数。可抽数等于总件数扣除 `reserved()` 所列的待开奖和待交付份数，最低为零。拒收后等待补领的 NFT 仍在金库中，实际交付时从总数和估值中扣除。大型库存可在同一区块分别查询 `reserveBalance()`、`reserved()` 和 `inventoryPage(cursor,limit)`，从游标 0 起累计每页数量和估值，直到返回的 next 为 0。
 4. 新请求遵循官方商业开关 4。启用前检查中继的原生代币预付余额、单次费用上限和库存价值。商店在售资产也可能被抽走，连续低额捐赠可能耗尽高价库存。关闭新交易不影响已付款的结算和领取。
@@ -131,14 +152,14 @@ Base Sepolia 基础清单含 **38 个接口名称、31 个不同地址**，包�
 1. 玩家在牧场选择已解锁的同品种空位或空栏，无需经过 Camp。持有人直接调用 Farm 的 `safeTransferFrom(player, policy, tokenId, 1, data)`，接收方取 `Genesis.policy()`，附带 `abi.encode(uint8(slot), uint8(position), uint32(life))`。`life` 为当前品种期限。兑换无需批量授权，原券托管，给玩家铸造 1 只 ERC-721。若位置、期限或接收校验失败，整笔回滚。
 2. `serialAt(player, slot, position)` 查询栏位编号。`animalView(id)` 返回持有人、品种、栏位、位置、出生刻、最近进食刻、截止刻、阶段、生产完成刻和订单版本。先检查持有人非零。`slot == 3` 表示背包，`stage == 4` 表示死亡。`withdrawAnimal(id)` 允许未挂单的个体从其所属农场出栏，结清已完成产物，放弃未完成进度。`restable(id, slot, position)` 将背包活体放回牧场。两者都保留编号、出生、进食和截止刻。背包中无法喂食、补水或生产，饥饿与寿命继续计时。
 3. 在栏与背包均可 `listAnimal(id, price, expiry, expectedFeeBps)`，`expiry` 使用区块高度。可在生产时挂单并继续照料，交付时结算已完成产物并中止未完成生产。有效挂单锁定出入栏、转送与自行清理，可调用 `cancelAnimal(id)` 撤单。
-4. 成交前重读 `animalSale(id)` 和 `animalView(id)`，调用 `buyAnimal(id, nonce, expectedStage, maxTotal, minTicksLeft)`。活体状态不能比确认值更差，剩余自然寿命须达最低刻数，交付后同一编号进入买方背包。费用按挂单锁定的费率从标价扣除，默认 2%，向上取整至整枚 SEED。购买死畜须明确确认阶段 4，只按挂单价结算，死亡状态与编号保留，成交不会自动销毁。未挂单的死畜也可由持有人调用 `disposeAnimal(id, expectedFee)` 自行清理。清理销毁动物与一份对应托管券。
+4. 成交前重读 `animalSale(id)` 和 `animalView(id)`，调用 `buyAnimal(id, nonce, expectedStage, maxTotal, minTicksLeft)`。活体状态不能比确认值更差，剩余自然寿命须达最低刻数，交付后同一编号进入买方背包。费用按挂单锁定的费率从标价扣除，默认 2%，向上取整至 0.01 SEED。购买死畜须明确确认阶段 4，只按挂单价结算，死亡状态与编号保留，成交不会自动销毁。未挂单的死畜也可由持有人调用 `disposeAnimal(id, expectedFee)` 自行清理。清理销毁动物与一份对应托管券。
 
 ## 牧场照料与自动喂食槽
 
 [动物照料规则](../../docs/ver-004/README.md#care)使用游戏刻计时。初始 1× 时，领养或上次进食后 5 小时饥饿，10 小时停产，12.5 天濒死，30 天饿死。生产仍按品种和地形计算。加速饲料只缩短当轮生产时间。
 
 - [FarmBalance](src/FarmBalance.sol) 的 `animalCare` 提供品种设置，`penFeeding` 提供当前栏锁定的参数。空栏进第一只动物时确定照料规则，清空再入栏后更新。管理操作见[管理台](admin/)。
-- 玩家按 `feederPrice()` 的整 SEED 报价确认解锁费，按对应的代币最小单位授权 FarmBalance，再调用 `unlockFeeder(slot, expectedPrice)`。初始 120 SEED 进入回购池。可用 `feederUnlocked(player, slot)` 查验。该权限跟随地址和栏号，覆盖三个位置。
+- 玩家按 `feederPrice()` 的整 SEED 报价确认解锁费，按对应的代币最小单位授权 FarmBalance，再调用 `unlockFeeder(slot, expectedPrice)`。初始 80 SEED 进入待结算收入。可用 `feederUnlocked(player, slot)` 查验。该权限跟随农场编号和栏号，覆盖三个位置。
 - [FeedReserve](src/FeedReserve.sol) 是 FarmBalance 继承的抽象合约。每栏最多 3 只同品种动物共用 48 餐。管理员可按品种设为 1–144 餐，首只入栏时锁定。BalanceFactory 提供只读的 `FeedPlanner` 计算逻辑，储粮、各只动物的进食时间和轮转位置保存在家园自己的 FarmBalance 实例中。
 - `feedStock(address player, uint8 slot)` 返回 `(uint16 meals, uint256 revision, uint8 eligible)`。前两项为整栏剩余餐数与当前版本。最后一项是按位置编码的三位掩码，最低位对应第一个位置。例如 `5` 表示位置 1 和 3 可参与后续供餐。掩码为零时不能存粮。
 - `feederState(address player, uint8 slot, uint8 position)` 返回 `(uint8 stage, uint256 lastFed, uint256 nextMeal)`，分别表示该位置的照料阶段、最近进食游戏刻和按当前储粮及全栏进度预计能分到的下一餐。即使本栏仍有余粮，也可能在该动物到点前用完，此时 `nextMeal` 为零。用 `animalAt` 确认有动物并读取 `ready`，用 Workshop 的 `penRules` 读取食物和每餐份数。
@@ -154,18 +175,22 @@ Ver. 004 候选源码尚未部署。[酒馆收购](../../docs/ver-004/LIVESTOCK.
 
 - **估价**　基准价取领养时的牧场券价、当前牧场售券价和当前商店同品种券标价的最小值。用整 SEED 基准价乘档位基点和剩余游戏刻，再除以 10,000 与锁定总寿命刻数的乘积。最后向下取整一次，低于 1 SEED 不收。例如三价均为 165、健康且余寿 80% 时，结算 66 SEED。
 - **恢复**　按实际状态和恢复记录中较差一档定价。默认健康、饥饿、停产、濒死各为 5,000、3,500、2,000、500 基点。补喂、转移和重新入栏不恢复档位。健康收取且产量大于零时，一轮最多恢复一档。准时自动进食可阻止进入下一档，空闲第 30 小时供餐仍保留此前的停产档。
-- **额度**　默认每 UTC 日全服每品种 12 只、600 SEED，两项都要满足。所有品种与分类 6 的其他回购共享 3,000 SEED 日预算，无单钱包限额。Dashboard 可按品种设置严格递减的四档比例、数量和金额，另设分类日预算。品种或分类预算为 0 时暂停相应收购。
-- **结算**　只从 `Seed.availableReserve()` 支付。成交时销毁编号动物和一份托管券，在栏卖出结清照料，最后一只离栏退回余粮。商店库存、上架量和许愿奖池不增加。版本失效、金额低于最低收款、资金或额度不足时整笔回滚。
+- **额度**　货币策略按 UTC 日限制全服活体收购合计 3 只、120 SEED，且不能占用任务预留款。还须满足商店分类、各品种和剩余公共预算限制。Dashboard 可按品种设置严格递减的四档比例、数量和金额，另设分类日预算。品种或分类预算为 0 时暂停相应收购。
+- **结算**　从策略中可用于活体收购的预算支付。成交时销毁编号动物和一份托管券，在栏卖出结清照料，最后一只离栏退回余粮。商店库存、上架量和许愿奖池不增加。版本失效、金额低于最低收款、资金或额度不足时整笔回滚。
 
-## 官方商店
+## 官方交易与玩家市场
 
-[OfficialStore](src/OfficialStore.sol) 持有 NFT，同一文件中的 BuybackTreasury 持有回购用的 SEED。农场合约发行的 ERC-1155 农作物和畜产品分别属于 `Crop` 与 `Product`。
+- 16 类作物和 11 类畜产品走 `MonetaryPolicy.quote(id, buy, units)` 和 `trade(id, buy, units, limitWei, deadline)`。设池中商品为 X、资金为 Y、成交数量为 q。玩家买入税前支付 Yq/(X−q)，玩家卖出税前获得 Yq/(X+q)。买入向上、卖出向下取整到分，再按单向 1% 计一次税。没有固定价格上下限。买入需保留池内库存，低于最低实收、高于最高付款或超过时限均拒绝。
+- 玩家市场按实际成交总额向卖家收取一次手续费，默认 2%，向上取整至 0.01 SEED。直接转账、装配、种植和收获不收费。
+- [OfficialStore](src/OfficialStore.sol) 继续管理工具、其他商店商品、库存及许愿估值。启用货币策略后，原作物和畜产品定价入口不能绕过商品池直接成交。商店 `burnProduce` 只处理其自身持有的实物。商品核销和货币销毁分别记账。
 
-- 玩家把农作物或畜产品卖给官方时，商店收到原 NFT，按成交数量追加上架，回购池支付 SEED。任一步失败则整笔回滚。NPC 业务权限、报价版本、数量限制和每日 SEED 预算继续生效。
-- 玩家向官方购买时，商店交付在售库存，付款进入回购池。当日已用额度保持不变。手动铸入或直接转入商店的货物仍需管理员单独上架。酒馆收购的编号动物不进入再销售流程。
-- 家园所有者可通过 `burnProduce(id, units, expectedHeld, expectedListed)` 永久销毁商店持有的上述两类库存。合约先校验库存与在售量，然后优先扣除未上架份额。只想暂停销售时使用 `listChecked` 调整在售总量。详见[库存操作和事件](admin/)。
+## NPC 委托
 
-库存查询使用 `stock(address(home.farmGoods()), id)`。客户端应在成交或管理交易确认后重新读取库存、在售数量和报价。示例见[小麦回购与再销售](../../docs/ver-004/README.md#store)。
+[NpcBoard](src/NpcBoard.sol) 在策略初始化时载入创世模板，默认全服每 UTC 日 100 SEED、每钱包 36 SEED。同时持有不超过 5 张，每张 7 个游戏日到期。报价为零的物品模板暂停接单。接单锁定数量、单价计算后的整单报酬和资金，对已接委托调整预算或模板不会改价。
+
+- 物品订单只核销接单后新收获、收取或加工的数量。成交还需持有可交付实物。购买现货不能增加生产计数，同一份产量不能用于多个订单。客户端对 `activeTasks(player)` 的 `progress` 与当前持有量取较小值。
+- 浇水默认需要 3 个不同游戏日，允许间隔，每个游戏日每钱包最多累计一次。一次记录只推进一张订单。浇水奖励每 UTC 日每钱包最多领取一次。
+- [委托资金测试](test/economy/QuestFunding.t.sol) 使用生产版 SEED 和货币策略，覆盖旧库存、重复核销、加工、浇水和锁价。
 
 ## 构建与测试
 
@@ -182,6 +207,10 @@ node --test ../../frontend/ver-004/tests/*.test.mjs
 node admin/build.mjs
 node scripts/public-kit.mjs
 ```
+
+[本地演示](scripts/prepare.mjs) 仅供独立 Anvil 环境使用。演示先断言两个钱包首装后余额为零，再从该演练轮次的运营预算分别转出 400 和 100 SEED。为快速展示第二块地和首栏，演示临时降价后恢复原设置。正式轮次不会自动执行这些操作。
+
+[历史场景夹具](test/Fixtures.sol) 使用独立测试合约提供旧版测试余额，专门复核旧商店、装备和市场行为。其 160,000 枚模拟资金不可当作新轮次发行证明。生产版开服资金与报价须按 [货币策略](src/MonetaryPolicy.sol) 的实际初始化记录核对。
 
 初始数值见[后台预设](config/genesis.dashboard.json)，默认经济模型见[农牧测算](../../docs/ver-004/ECONOMY.zh-CN.md)。构建管理台和部署页只生成本地静态文件。部署前可用 [Editor](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) 无钱包练习。
 

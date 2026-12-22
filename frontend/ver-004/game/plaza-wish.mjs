@@ -1,3 +1,4 @@
+import {receipt,seedWei,treasuryBalance} from './practice.mjs'
 // The Editor has no signer and never reads wallet funds. Practice outcomes live
 // only as long as their training farm. The wallet build reads a single block.
 import {practiceInventory,deliverPracticePrize} from './discard-practice.mjs'
@@ -33,7 +34,7 @@ export function wishRewards(s){
 }
 export function practiceQuote(s,amount){
   check(choices.includes(amount),'Choose 1, 5 or 10 SEED.')
-  const reserve=BigInt(s.treasury)*unit
+  const reserve=seedWei(treasuryBalance(s))
   const {mature,calendarOffset,monthly,limits,latest,reward}=ledger(s)
   // The age switch changes eligibility only. Moving the pool calendar forward
   // never ages crops or animals, and switching back cannot restore a used wish.
@@ -51,7 +52,7 @@ export function practiceQuote(s,amount){
   const available=count
   return {reserve,entries,total,count,value,available,latest,reward,
     monthIndex,ticksLeft:month-tick%month,playerUsed,globalUsed:playerUsed,...limits,
-    wallet:BigInt(s.seed)*unit,age:BigInt(s.tick)+(mature?month+1n:0n),active:true,trial:mature}
+    wallet:seedWei(s.seed),age:BigInt(s.tick)+(mature?month+1n:0n),active:true,trial:mature}
 }
 function randomWord(){
   return crypto.getRandomValues(new Uint32Array(8)).reduce((v,n)=>(v<<32n)+BigInt(n),0n)
@@ -67,7 +68,7 @@ export function practiceWish(s,amount,word=randomWord()){
   deliverPracticePrize(s,item)
   book.monthly.set(q.monthIndex,q.playerUsed+1n)
   book.latest++
-  s.treasury+=amount
+  receipt(s,amount)
   s.seed-=amount
   return book.reward={collection:item.collection,id:item.id,token:item.id,price:item.price}
 }
@@ -353,7 +354,7 @@ export function showWish({host,design,practice,session,editorMode,repaint,send,o
       button(root,'Refresh treasury',load,'text')
       return
     }
-    add(root,'p','Each wish draws one existing treasury NFT, including shop listings. Higher-priced NFTs are rarer. Larger donations improve your odds. All amounts share the same limit.','wish-rule')
+    add(root,'p','Each wish draws one existing treasury NFT, excluding dedicated commodity pools. Higher-priced NFTs are rarer. Larger donations improve your odds. All amounts share the same limit.','wish-rule')
     const choose=add(root,'div',null,'wish-tiers')
     choose.setAttribute('role','group')
     choose.setAttribute('aria-label','Donation in SEED')

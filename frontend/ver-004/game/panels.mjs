@@ -7,7 +7,7 @@ import {renderAlbum} from './album.mjs?v=003rc5'
 import {renderForecast} from './forecast.mjs?v=studio3'
 import {renderField,renderFertilizer} from './field.mjs?v=003rc5'
 import {renderErrands,renderToolRack} from './errands.mjs?v=buyback1'
-import {starterStatus,characterGrant,renderCharacterName} from './admission.mjs?v=genesis1'
+import {characterStarter,renderCharacterName} from './admission.mjs?v=genesis1'
 import {equipOp} from './draw/pools.mjs?v=003rc5'
 
 export function node(host,tag,value,cls){
@@ -40,19 +40,10 @@ function tile(host,asset,label){
   if(label)node(t,'span',label,'muted')
   return t
 }
-function grantCard(host,ctx){
-  const grant=starterStatus(ctx.state.journey)
-  if(!grant)return
-  const box=node(host,'article')
-  node(box,'strong',grant.title)
-  node(box,'p',grant.summary,'muted')
-  if(grant.op)button(box,grant.op.heading,()=>ctx.perform(grant.op))
-}
 function bag(host,ctx){
   const {state:s,rows,open,perform,performMany,c}=ctx
   node(host,'h3',units(s.balance)+' SEED')
   if(!s.active)return
-  if(s.journey.pendingGrant)grantCard(host,ctx)
   renderFarmBag(host,ctx)
   if(s.playing)renderToolRack(host,{state:s,rows})
   const gear=node(host,'div',null,'album')
@@ -86,7 +77,7 @@ function bag(host,ctx){
       const qty=e.quantities?.[Number(id)]
       const el=tile(gear,row,(equipped?'Equipped · ':'')+'#'+id+(profile?' · Gen '+profile.generation:'')+(qty>1n?' · × '+qty:''))
       if(el&&e.pool===0){
-        const status=characterGrant(s.journey,id)
+        const status=characterStarter(s.journey,id)
         if(status)node(el,'small',status,'muted')
         if(alias!=null){
           if(alias)node(el,'small','Name Status · Named · Renamed · Yes','muted')
@@ -126,11 +117,11 @@ function help(host,{open,state:s,rows=[],practice=false,c}){
   const lifecycle=practice||supportsAnimals(c)
   const routes=[
     ['First day',[
-      ['cottage-key','Activate your wallet','Connect on Base Sepolia. Keep some test ETH for fees. Check the test USDC price before activating. Activation opens paid Genesis draws at the Wishing Pool without a character. Each character earns SEED on its first equip across all owners. One wallet can collect multiple grants. Open Account to claim delayed payments or name an unnamed character for free. For later changes, use the noticeboard beside the tavern.'],
+      ['cottage-key','Activate your wallet','Connect on Base Sepolia. Keep some test ETH for fees. Check the test USDC price before activating. Activation opens paid Genesis draws at the Wishing Pool without a character. The first wallet to equip a character gets free planting for one farm. Open Account to name an unnamed character for free. For later changes, use the noticeboard beside the tavern.'],
       ['GenesisCharacters','Open your packs','Draw once each for a character, house and farm. Open the packs when they arrive. A character lets you manage all equipped farms. Assign one house per farm in your bag to enter. To trade for a missing card, use the BlockShire menu on the pack screen.'],
       ['map','Walk to the Market','Click or tap to walk. Use WASD or arrow keys to move, Shift to run and E to interact. Follow the path south or choose Market on the map.'],
       [7002,'Claim your starter tools','Talk to the Workshop owner for a watering can, bucket, hoe, hammer and sickle. Claim each once for free. Network fees apply. Replace broken or traded tools with SEED or trade with another player.'],
-      [3000,'Start your farm','Go home and select the first open plot to buy a seed and plant it. Check the Crops guide for watering and harvesting.']
+      [3000,'Start your farm','Select an open plot. Starter planting covers wheat on the plains, sugarcane on the coast or potatoes in the highlands. The first qualifying sowing chooses one crop and farm. Sell produce at the market for SEED. Check the Crops guide for watering and harvesting.']
     ]],
     ['Crops',[
       [3000,'Choose a seed','Check the local growing time and water demand on the empty plot. Each watering uses one, two or three units, depending on the crop.'],
@@ -155,10 +146,10 @@ function help(host,{open,state:s,rows=[],practice=false,c}){
     ]],
     ['Town & sky',[
       ['map','Travel and check your gear','Select a landmark on Map to travel. Press B for your bag. Select a tool to see its condition and water level. Open Collection to inspect any card.'],
-      [6000,'Trade produce','Sell crops at the produce stall or animal products at the Tavern. Each sale restocks the shop. Check the available quantity and price before buying.'],
-      [4000,'Take requests','Visit the Tavern, Workshop and produce stall for daily requests. Press T to check up to five active tasks. Read release notices in your house mailbox. Enter the Genesis draw at the Wishing Pool. Deliver goods or complete a watering streak before the deadline.'],
+      [6000,'Trade produce','Sell crops at the produce stall or animal products at the Tavern. Each item has its own pool. Review the current total, tax and price impact. A quote expires after two minutes.'],
+      [4000,'Take requests','Visit the Tavern, Workshop and produce stall for daily requests. Press T to check up to five active tasks. Read release notices in your house mailbox. Enter the Genesis draw at the Wishing Pool. Harvest or craft after accepting. Watering days need not be consecutive.'],
       ['Farms','Watch the forecast','Select the clock in the top left for today and six more days. A game day lasts 900 ticks. Each season lasts 90 days. The forecast shows effects on yield and survival.'],
-      [7002,'Let the rain help','Rain and thunderstorms water growing crops and keep troughs full without tool wear. Rain does not speed growth. For an active watering streak, use Record rain in Tasks while a crop is growing.']
+      [7002,'Let the rain help','Rain and thunderstorms water growing crops and keep troughs full without tool wear. Rain does not speed growth. For an active watering task, use Record rain in Tasks while a crop is growing.']
     ]]
   ]
   if(s?.farmRoster)routes[0][1].push(['Farms','Manage your farms',
@@ -214,8 +205,8 @@ export async function renderPanel(host,ctx){
     if(ctx.pending())button(host,'Check previous request',()=>ctx.send())
     if(s.active&&s.journey.draws){
       const {draws,adminSupply}=s.journey
-      grantCard(host,ctx)
       const id=draws[0]?.equipped
+      if(id!=null)node(host,'p',characterStarter(s.journey,id),'muted')
       if(id!=null&&s.journey.characterNames?.[id]!=null){
         const card=node(host,'article')
         const hero=s.journey.characterProfiles?.[id]

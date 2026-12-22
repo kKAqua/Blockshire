@@ -3,6 +3,7 @@ pragma solidity 0.8.30;
 
 import {Genesis} from "../../src/Genesis.sol";
 import {Homestead, IWildlife} from "../../src/Homestead.sol";
+import {MonetaryPolicy} from "../../src/MonetaryPolicy.sol";
 import {PaidDraw} from "../../src/PaidDraw.sol";
 import {Traits} from "../../src/Traits.sol";
 import {RoundRandomness} from "../../src/testnet/RoundRandomness.sol";
@@ -27,6 +28,7 @@ contract DrawRelayGasTest {
     Genesis private game;
     Homestead private home;
     PaidDraw private draw;
+    MockDollar private usdc;
     address private constant PLAYER = address(0xA100);
 
     function setUp() public {
@@ -50,7 +52,11 @@ contract DrawRelayGasTest {
         address policy = vm.deployCode("RoundPolicy.sol:RoundPolicy", abi.encode(game, uint8(1)));
         address board = vm.deployCode("NpcBoard.sol:NpcBoard", abi.encode(game));
         game.configureRound(policy, board);
-        MockDollar usdc = new MockDollar("MockUSDC");
+        MonetaryPolicy economy = MonetaryPolicy(vm.deployCode("MonetaryPolicy.sol:MonetaryPolicy",
+            abi.encode(game.seed(), game.attributes().inventory())));
+        game.seed().bindMonetary(address(economy));
+        economy.initialize();
+        usdc = new MockDollar("MockUSDC");
         game.setPrice(usdc, 1e6);
         draw = game.paidDraw();
         for (uint160 i; i < 13; ++i) {
@@ -73,18 +79,19 @@ contract DrawRelayGasTest {
             assert(state == RoundRandomness.State.Delivered);
         }
         assert(game.characters().balanceOf(PLAYER) == 1 && home.canPlay(PLAYER));
-        assert(game.seed().balanceOf(PLAYER) == 1000 ether && draw.characterGranted(100 % 13));
+        assert(game.seed().balanceOf(PLAYER) == 0 && draw.everEquipped(100 % 13));
         assert(game.houses().totalSupply() == 13 && game.farms().totalSupply() == 13);
         assert(draw.starterLeft(0) + draw.starterLeft(1) + draw.starterLeft(2) == 0);
         assert(relay.outstanding() == 0);
-        address currency = address(game.seed());
-        draw.openBatch(2, currency, 1 ether, 26, [uint64(0), 1, 1]);
+        address currency = address(usdc);
+        usdc.faucet(PLAYER, 26e6);
+        draw.openBatch(2, currency, 1e6, 26, [uint64(0), 1, 1]);
         vm.startPrank(PLAYER);
-        game.seed().approve(address(draw), 26 ether);
+        usdc.approve(address(draw), 26e6);
         vm.stopPrank();
         for (uint256 i = 1; i <= 26; ++i) {
             vm.startPrank(PLAYER);
-            uint256 ticket = draw.buyDraw(1, currency, 1 ether);
+            uint256 ticket = draw.buyDraw(1, currency, 1e6);
             vm.stopPrank();
             uint256 key = relay.vrfId(address(game), (1 << 254) | ticket);
             (, uint32 budget) = wrapper.jobs(key);
@@ -95,7 +102,7 @@ contract DrawRelayGasTest {
         }
         (,, uint256 left) = game.attributes().genesisAvailability(Traits.Category.Farm);
         assert(left == 0 && game.farms().totalSupply() == 39);
-        assert(game.seed().balanceOf(address(game.treasury())) == 26 ether);
+        assert(usdc.balanceOf(address(game.treasury())) == 39e6 && usdc.balanceOf(PLAYER) == 0);
         assert(wrapper.count() == 65 && relay.outstanding() == 0 && draw.settled() == 26);
     }
 }

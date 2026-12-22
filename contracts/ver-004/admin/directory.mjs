@@ -1,7 +1,7 @@
 // A single inventory supplies both the grouped settings and keyboard search.
 // Each action opens the existing validated editor. Never create a call from search input.
 export const categories = [
-  ['时间与激活','time','游戏速度、新手奖励、激活费用'],
+  ['时间与激活','time','游戏速度、免费播种、激活费用'],
   ['种植与灌溉','sprout','农场装配、作物生长、缺水、农田开拓、水井'],
   ['养殖与喂食','layers','自动喂食槽、照料、耗水、牧栏解锁'],
   ['宠物与秘境','star','个体生成、装配、跟随、侦察与驯服'],
@@ -10,7 +10,7 @@ export const categories = [
   ['市场与任务','shop','许愿池、交易费、商城、回购、NPC 与委托'],
 ]
 const bands = [
-  ['speed','starterGrant'],
+  ['speed','starterCounts'],
   ['wellRecovery','cropCare'],
   ['feederPrice','troughRule','disposalRule','animalCare'],
   ['equipLimit','petTuning','repairPrice','scoutCooldown','encounterRate'],
@@ -19,7 +19,7 @@ const bands = [
   ['FEE_BPS','wishLimits','questScale','questTerms'],
 ]
 const synonyms = {
-  speed:'时间 时钟 倍速 一天 昼夜',starterGrant:'激活 人物 首次装配 赠送 初始 SEED 待领取',
+  speed:'时间 时钟 倍速 一天 昼夜',starterCounts:'激活 人物 首次装配 新手 免费播种 次数 平原 海岸 高地',
   feederPrice:'储粮 价格 解锁费用 共享 自动喂食槽价格',animalCare:'自动喂食槽 喂食槽容量 喂食槽上限 食物 粮食 喂食间隔 餐数 容量 共享 储粮上限 停产 死亡时限',
   petTuning:'个体 潜力 色彩 颜色 变异 闪光 性别 性格 体型 叠加上限 跟随 Gender Color Mutation Shimmer',
   equipLimit:'装配 宠物上限 上阵 栏位 数量 配额 Camp equip slots',

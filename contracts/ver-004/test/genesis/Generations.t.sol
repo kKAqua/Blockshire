@@ -123,8 +123,8 @@ contract GenerationsTest is FarmScenario {
         game.paidDraw().renameCharacter(second, "Gem2");
         home.equip(CHARACTER, first);
         vm.stopPrank();
-        assert(game.seed().balanceOf(ALICE) == balance + 2000 ether);
-        assert(game.paidDraw().characterGranted(first) && game.paidDraw().characterGranted(second));
+        assert(game.seed().balanceOf(ALICE) == balance);
+        assert(game.paidDraw().everEquipped(first) && game.paidDraw().everEquipped(second));
         assert(keccak256(bytes(game.paidDraw().characterName(first))) == keccak256("Gem1"));
         assert(keccak256(bytes(game.paidDraw().characterName(second))) == keccak256("Gem2"));
     }

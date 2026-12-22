@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {presentOffer,rehearseOffer,grantUpdate,characterGrant,starterStatus,renderCharacterName,validCharacterName} from '../game/admission.mjs'
+import {presentOffer,rehearseOffer,starterUpdate,characterStarter,renderCharacterName,validCharacterName} from '../game/admission.mjs'
 
 function dom(t){
   class El{
@@ -32,15 +32,15 @@ test('the Editor shows three sealed packs in Draw order, and only performs local
 test('live supply follows collection IDs and USDC supports separate or grouped review',t=>{
   const root=dom(t),calls=[]
   const payment={price:'1',balance:'1.25',steps:['Approve USDC','Activate']}
-  const offer={award:'1,000',supply:[11n,0n,2n],payment,mode:'supported',submit:m=>calls.push(m)}
+  const offer={supply:[11n,0n,2n],payment,mode:'supported',submit:m=>calls.push(m)}
   presentOffer(root,offer)
   assert.deepEqual(root.group('stock').map(e=>e.textContent),['Sold out','11 left','2 left'])
   assert.ok(root.group('warn').length)
   assert.ok(root.find('Balance · 1.25 test USDC'))
   assert.equal(calls.length,0)
-  assert.ok(root.find('1,000 SEED starter grant'))
+  assert.ok(root.find('Start with free planting'))
   assert.ok(!root.find('Activate & get 1,000 SEED'))
-  assert.ok(root.all().some(e=>e.textContent.includes('One wallet can earn multiple grants')))
+  assert.ok(root.all().some(e=>e.textContent.includes('The first player to equip a character')))
   assert.ok(root.all().some(e=>e.textContent.includes('without a character')))
   root.find('Activate · 1 test USDC').onclick()
   root.find('Confirm separately').onclick()
@@ -52,7 +52,7 @@ test('live supply follows collection IDs and USDC supports separate or grouped r
 test('low USDC offers a fixed Circle link and refresh, without submitting a wallet operation',t=>{
   const root=dom(t)
   let refreshed=false
-  const offer={award:'1,000',supply:[1n,1n,1n],mode:'supported',submit:()=>assert.fail(),
+  const offer={supply:[1n,1n,1n],mode:'supported',submit:()=>assert.fail(),
     payment:{price:'1',balance:'0.5',low:true,steps:[]},refresh:()=>{refreshed=true}}
   presentOffer(root,offer)
   const link=root.find('Get test USDC from Circle ↗')
@@ -68,30 +68,15 @@ test('low USDC offers a fixed Circle link and refresh, without submitting a wall
   }
 })
 
-test('each new character earns a grant once across all owners, claimable one at a time even when several are pending',()=>{
-  const grant=1000n*10n**18n
-  const j={grant,usedCharacters:[0n],available:0n,pendingGrant:0n,draws:[{held:[0n,13n],equipped:0n}]}
-  assert.equal(characterGrant(j,0n),'Character grant used')
-  assert.equal(characterGrant(j,13n),'First equip earns 1,000 SEED')
-  assert.equal(grantUpdate({},j),undefined)
-  assert.ok(!starterStatus(j).op)
-  const earned={...j,usedCharacters:[0n,13n],draws:[{held:[0n,13n],equipped:13n}]}
-  assert.equal(grantUpdate(j,earned),'Starter grant paid · 1,000 SEED')
-  const deferred={...earned,pendingGrant:2n*grant}
-  assert.match(grantUpdate(j,deferred),/earned/)
-  assert.equal(characterGrant(deferred,2n),'First equip earns 1,000 SEED')
-  assert.equal(starterStatus(deferred).op,null)
-  const funded={...deferred,available:grant}
-  const op=starterStatus(funded).op
-  assert.equal(op.action,'claimGrant')
-  assert.equal(op.amount,grant)
-  assert.match(starterStatus(funded).title,/2,000 SEED/)
-  const partly={...funded,pendingGrant:grant},paid={...funded,pendingGrant:0n}
-  assert.equal(grantUpdate(funded,partly),'Starter grant collected · 1,000 SEED')
-  assert.equal(grantUpdate(partly,paid),'Starter grant collected · 1,000 SEED')
-  assert.equal(grantUpdate(paid,paid),undefined)
-  assert.ok(!starterStatus(paid).op)
-  assert.equal(starterStatus({grant:0n}),undefined)
+test('first equip explains starter planting and cannot pay any character',()=>{
+  const j={draws:[{equipped:0n}],usedCharacters:[0n,2n],starters:{0:{eligible:true},2:{eligible:false}}}
+  assert.match(characterStarter(j,0n),/Choose one farm/)
+  assert.match(characterStarter(j,2n),/No starter planting/)
+  assert.match(characterStarter(j,13n),/Never equipped/)
+  assert.match(starterUpdate({},j),/Starter planting/)
+  assert.equal(starterUpdate(j,j),undefined)
+  j.starters[0]={eligible:true,assigned:true,farm:0n,remaining:4}
+  assert.match(characterStarter(j,0n),/Farm #0 · 4 free/)
 })
 
 test('only unnamed equipped characters offer a one-use name review, including token zero and original artwork names',t=>{

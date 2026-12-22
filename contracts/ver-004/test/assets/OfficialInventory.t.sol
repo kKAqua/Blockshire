@@ -107,7 +107,7 @@ contract OfficialServiceTest is EconomyFixture {
     Traits.Category constant CROP = Traits.Category.Crop;
 
     function _offer() private {
-        _firstEquip(ALICE);
+        _fundedEquip(ALICE);
         for (uint256 i; i < 3; ++i) {
             ctrl.mintStock(CROP, 1, 4000);
         }

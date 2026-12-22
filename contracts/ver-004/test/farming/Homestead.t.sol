@@ -59,6 +59,9 @@ contract HomesteadTest {
     }
 
     function _join(address player, uint256 roll) private {
+        vm.startPrank(address(game.seed()));
+        game.seed().transfer(player, 1000 ether);
+        vm.stopPrank();
         dollar.faucet(player, 1e6);
         vm.startPrank(player);
         dollar.approve(address(game), 1e6);

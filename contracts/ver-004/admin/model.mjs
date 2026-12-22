@@ -1,3 +1,4 @@
+import {demoFiscal} from './fiscal.mjs'
 import {caps,starterDefaults,propertyToken,demoDraw} from './draw.mjs'
 import {farmLimits,farmName,regrowthDefaults,regrowthArgs} from './farm-roster.mjs'
 import {
@@ -207,7 +208,7 @@ export const decimal = (s, width = 256) => {
 // enter game settings on the fixed-supply release. Zero is a budget/condition
 // switch, never a valid payment.
 export function gameSeed(state, input, width = 128) {
-  if (state.totals?.fixedSupply != null && !/^\d+$/.test(String(input))) throw Error('请填写整数 SEED，不可填写小数')
+  if ((state.totals?.supplyCap ?? state.totals?.fixedSupply) != null && !/^\d+$/.test(String(input))) throw Error('请填写整数 SEED，不可填写小数')
   return seed(input, width)
 }
 export function reserveTransfer(state, addresses, input) {
@@ -218,7 +219,7 @@ export function reserveTransfer(state, addresses, input) {
   return [addr(addresses.Seed), addr(addresses.BuybackTreasury), quantity]
 }
 export function checkQuestBudgets(state, global, wallet) {
-  if (state.totals?.fixedSupply == null) return
+  if ((state.totals?.supplyCap ?? state.totals?.fixedSupply) == null) return
   for (const [label, value, cap] of [['全服', global, 5000], ['单钱包', wallet, 100]]) {
     const amount = BigInt(value)
     if (amount < 0n || amount > BigInt(seed(cap)) || amount % 10n**18n)
@@ -401,13 +402,15 @@ export function draftPreview(data) {
   s.starterLeft=[0,0,0]
   s.assigned=13
   s.free=["0","26","26"]
-  // A bound pool with ten SEED pending. No player keys are stored in a demo.
+  // All launch SEED is held by the policy. Escrow and recipe vaults start empty.
   s.wishingPool=true
   s.renameFee=100
   s.renameStats={named:0,paid:0,income:'0'}
-  s.grantStats={earned:0,paid:0,paidAmount:'0',pendingAmount:'0'}
-  s.wishEscrow=seed(10)
-  s.custodyExtra={WishingPool:{Seed:seed(20),USDC:'0'}}
+  s.equippedCharacters={}
+  s.characterNames={}
+  s.starterUses=0
+  s.wishEscrow='0'
+  s.custodyExtra={WishingPool:{Seed:'0',USDC:'0'}}
   s.tick = '0'
   s.paused = Object.fromEntries(pauseModules.map(([id]) => [id, false]))
   s.npcs = [
@@ -417,41 +420,43 @@ export function draftPreview(data) {
   ]
   s.npcCount = s.npcs.length
   s.animalTerms=Array.from({length:11},()=>({
-    rates:[5000,3500,2000,500],units:12,budget:600,version:'0',used:'0',spent:'0',
+    rates:[5000,3500,2000,500],units:1,budget:120,version:'0',used:'0',spent:'0',
   }))
-  s.budgets[6]=seed(3000)
+  s.budgets[6]=seed(120)
   s.animalCategorySpent='0'
   s.questBudget = {
     utcDay: String(Math.floor(Date.now() / 86400000)),
-    globalLimit: seed(5000),
-    walletLimit: seed(100),
+    globalLimit: seed(100),
+    walletLimit: seed(36),
     globalReserved: seed(36),
     globalSpent: '0',
     walletSpent: '0',
   }
+  s.fiscal=demoFiscal()
   s.totals = {
-    wallets: '18',
-    // Sample outflow of 18 starter grants plus 2,000 in earlier payouts.
+    wallets: '13',
     // The active task is a commitment inside the balance, not extra supply.
-    seed: seed(160000),
-    fixedSupply: seed(160000),
-    reserve: seed(140000),
+    seed: seed(77000),
+    supplyCap: seed(240000),
+    receipts:'0',
+    reserve: seed(2000),
     reservedRewards: s.questBudget.globalReserved,
-    availableReserve: String(BigInt(seed(140000)) - BigInt(s.questBudget.globalReserved)),
-    USDC: '18',
-    treasury: seed(395),
+    availableReserve: String(BigInt(seed(2000)) - BigInt(s.questBudget.globalReserved)),
+    USDC: '13',
+    treasury: '0',
   }
   // Clearly marked, in-memory sample balances. No wallet or account is implied.
   let pet = 1
   for (const r of s.rows) {
     const i = Number(r.id),
       n = [1, [8, 4, 1][i], [5, 4, 4][i], i % 3 === 0 ? 1 : 0][r.c] ?? ((i % 7) + 1) * 3
-    r.issued = r.supply = String(n)
+    const pool = r.collection==='Farm' && r.g===1 ? s.fiscal.pools[i] : null
+    r.issued = r.supply = String(n + (pool?.stock ?? 0))
     if (n && r.c === 3) r.tokens = [String(pet++)]
     if (n && r.c === 0) r.tokens = [r.id]
     if ([1,2].includes(r.c)) r.tokens=Array.from({length:n},(_,j)=>propertyToken(r.id,j))
   }
-  s.vaultBalances[vaults[0]] = seed(100)
+  s.vaultBalances[vaults[0]] = '0'
   const house = s.rows.find((r) => r.key === '1-1-0')
   const wheat = s.rows.find((r) => r.key === '5-1-4000')
   wheat.vaults = { [vaults[0]]: { 4000: '2' } }
@@ -651,7 +656,7 @@ export function applyDemo(s, op) {
     }
     case 'setBudgetChecked':
       if (String(c)!==String(s.budgets[a]||'0')) throw Error('分类预算已被更新，请刷新后重新预览')
-      if (s.totals.fixedSupply!=null&&BigInt(decimal(b))%10n**18n!==0n) throw Error('分类预算须为整数 SEED')
+      if ((s.totals.supplyCap??s.totals.fixedSupply)!=null&&BigInt(decimal(b))%10n**18n!==0n) throw Error('分类预算须为整数 SEED')
       s.budgets[a] = b
       break
     case 'setPriceChecked':
@@ -714,6 +719,7 @@ export function applyDemo(s, op) {
       const balance=k==='treasury'?BigInt(s.totals.treasury):parseUnits(s.totals.USDC,6)
       if (!v||v>balance)throw Error('数量须为正且不超过余额')
       if (k === 'treasury') {
+        if(s.fiscal)throw Error('仅可提取已分配的运营资金')
         if (s.totals.fixedSupply != null) {
           s.totals.reserve = String(BigInt(s.totals.reserve) + v)
           s.totals.availableReserve = String(BigInt(s.totals.availableReserve) + v)
@@ -726,8 +732,9 @@ export function applyDemo(s, op) {
       if (!s.vaultRoles.includes(op.target)) throw Error('请使用当前轮次的配方金库')
       if (op.token === 'Seed') {
         s.vaultBalances[op.target] = String(BigInt(s.vaultBalances[op.target] || 0) - BigInt(c))
-        s.totals.reserve = String(BigInt(s.totals.reserve) + BigInt(c))
-        if (s.totals.availableReserve != null)
+        if(s.fiscal)s.totals.receipts=String(BigInt(s.totals.receipts)+BigInt(c))
+        else s.totals.reserve = String(BigInt(s.totals.reserve) + BigInt(c))
+        if (!s.fiscal && s.totals.availableReserve != null)
           s.totals.availableReserve = String(BigInt(s.totals.availableReserve) + BigInt(c))
       } else {
         const vs = r.vaults[op.target]
@@ -1148,7 +1155,7 @@ export async function metadata(s, r, doc) {
     // events onto Genesis rows with one known, stable token per design.
     const name=r.g===1?s.characterNames?.[r.id]:''
     if(name)doc.name=name
-    put('Ever Equipped',r.g===1&&s.grantCharacters?.[r.id]?'Yes':'No')
+    put('Ever Equipped',r.g===1&&s.equippedCharacters?.[r.id]?'Yes':'No')
     put('Character Name',name||doc.name||r.name)
     put('Renamed',name?'Yes':'No')
     put('Name Status',name?'Named':'Unnamed')
@@ -1167,14 +1174,14 @@ export async function metadata(s, r, doc) {
 // never a design counter. Only allow known round tokens and physical vaults.
 export const withdrawalMethods=['withdraw','withdraw721','withdraw1155']
 export const holders=s=>['Treasury','BuybackTreasury','OfficialStore',...s.vaultRoles,...(s.wishingPool?['WishingPool']:[])]
-export const holderLabel=(s,h)=>({Treasury:'主金库',BuybackTreasury:'回购储备',OfficialStore:'官方库存',WishingPool:'许愿池'})[h]||vaultLabel(s,h)
+export const holderLabel=(s,h)=>({Treasury:'主金库',BuybackTreasury:s.fiscal?'商店结算账户':'回购储备',OfficialStore:'官方库存',WishingPool:'许愿池'})[h]||vaultLabel(s,h)
 export const custodyUnits=(token,n)=>token==='Seed'?units(n):token==='USDC'?formatUnits(n,6).replace(/\.0$/,''):String(n)
 export function custody(s,h) {
   if (!holders(s).includes(h)) throw Error('请核对金库地址')
   const money=s.custodyExtra?.[h]||{}, t=s.totals
-  const seedHeld=h==='Treasury'?t.treasury:h==='BuybackTreasury'?t.reserve:s.vaultBalances[h]??money.Seed??'0'
+  const seedHeld=h==='Treasury'?t.treasury:h==='BuybackTreasury'?(t.receipts??t.reserve):s.vaultBalances[h]??money.Seed??'0'
   const result=[
-    {token:'Seed',label:'SEED',held:seedHeld,available:h==='BuybackTreasury'?t.availableReserve??seedHeld:seedHeld,method:'withdraw'},
+    {token:'Seed',label:'SEED',held:seedHeld,available:s.fiscal&&h!=='WishingPool'?'0':h==='BuybackTreasury'?t.availableReserve??seedHeld:seedHeld,method:'withdraw'},
     {token:'USDC',label:'USDC',held:h==='Treasury'?String(parseUnits(t.USDC,6)):money.USDC??'0',method:'withdraw'},
   ]
   function add(row,bag,token,asset,single){

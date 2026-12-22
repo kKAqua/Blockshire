@@ -20,16 +20,34 @@ try{
   await admin.evaluate(async()=>{
     const v=BS.operatingDefaults()
     v.savedAt=Date.now()
-    v.animalTerms[0].budget=615
+    v.animalTerms[0].budget=115
     await BS.saveOperating(v,0)
   })
   for(const page of pages.slice(1)){
-    await page.waitForFunction(()=>BS.read('operating','ver-004-rc4')?.animalTerms[0].budget===615,null,{timeout:10000})
+    await page.waitForFunction(()=>BS.read('operating','ver-004-rc4')?.animalTerms[0].budget===115,null,{timeout:10000})
   }
-  await assets.getByText(/615 SEED/).first().waitFor({state:'attached',timeout:10000})
+  await assets.getByText(/115 SEED/).first().waitFor({state:'attached',timeout:10000})
   const play=editor.frames().find(f=>f.url().includes('ver-004/play/editor.html'))
   assert(play,'Missing Ver. 004 Editor frame')
   await play.waitForLoadState('load')
+  const startup=await play.evaluate(async()=>{
+    const {createPractice,act,advance,planting,tradeProduce}=await import('./practice.mjs')
+    const {practiceFarms}=await import('./practice-farms.mjs')
+    return [0,1,2].map(region=>{
+      const s=createPractice(true,{character:null})
+      const f=practiceFarms(s,{region,hero:13})
+      const opening=s.seed,spec=planting(s)
+      act(s,'claim')
+      act(s,'plant')
+      act(s,'rain')
+      advance(s,spec.duration)
+      act(s,'harvest')
+      const harvested=s.seed
+      tradeProduce(s,spec.key,'sell')
+      return [f.playable,opening,spec.free,spec.crop,harvested,s.seed>0]
+    })
+  })
+  assert.deepEqual(startup,[[true,0,6,0,0,true],[true,0,4,7,0,true],[true,0,3,2,0,true]])
   // Compare one saved pool across all three tools before simulating a trade.
   await admin.goto(base+'/ver-004/?economy=1#treasury',{waitUntil:'domcontentloaded'})
   await assets.goto(base+'/toolbox/assets/?asset=Farm%2F1%2F4000',{waitUntil:'domcontentloaded'})
@@ -39,6 +57,7 @@ try{
   const input=pane(admin), trial=pane(editor)
   assert.equal(await input.locator('#item option').count(),27)
   await input.locator('#item').selectOption('Farm/1/4000')
+  await input.locator('#stock').fill('1000')
   await input.locator('#reserve').fill('4400')
   await input.locator('#save').click()
   for(const page of [admin,assets,editor]){
@@ -55,14 +74,14 @@ try{
   await trial.locator('#reset').click()
   assert.equal(await trial.locator('#reserve').textContent(),'4400')
   await trial.locator('#side').selectOption('buy')
-  assert.equal(await trial.locator('#total').textContent(),'494')
+  assert.equal(await trial.locator('#total').textContent(),'493.78')
   console.log('Economy draft shared across three tools, both quote directions and reset verified')
   const kit=await context.newPage()
   kit.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
   pages.push(kit)
   await kit.goto(base+'/ver-004/usdc-deploy/')
   await kit.waitForFunction(()=>document.querySelector('#usdc')?.textContent.includes('0x036CbD53842c5426634e7929541eC2318f3dCF7e'),null,{timeout:12000})
-  assert.equal(await kit.locator('#steps li').count(),19)
+  assert.equal(await kit.locator('#steps li').count(),22)
   assert.doesNotMatch(await kit.locator('body').innerText(),/MockUSDC|USDT/)
   assert.deepEqual(errors,[])
   console.log('Browser confirmed Dashboard to Studio and Editor sync and a running Ver. 004 frame')

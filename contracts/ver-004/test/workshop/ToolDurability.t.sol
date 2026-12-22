@@ -80,7 +80,7 @@ contract ToolDurabilityTest is WorkshopFixture {
 
     function testPriceVersionMaximumAndIndependentClaims() public {
         _open();
-        _firstEquip(BOB);
+        _fundedEquip(BOB);
         shop.setPrice(Traits.Category.WateringCan, 1, CAN, 4 ether, 1 ether, false, 0, 0);
         uint256 before = seed.balanceOf(BOB);
         uint256 budget = seed.balanceOf(reserve);
@@ -165,7 +165,7 @@ contract ToolTransferTest is WorkshopFixture {
 
     function testWearInvalidatesStaleOrderAndMarketDeliversActualCondition() public {
         _open();
-        _firstEquip(BOB);
+        _fundedEquip(BOB);
         Marketplace market = Marketplace(vm.deployCode("Marketplace.sol:Marketplace", abi.encode(game)));
         vm.startPrank(ALICE);
         tools.setApprovalForAll(address(market), true);
@@ -187,7 +187,7 @@ contract ToolTransferTest is WorkshopFixture {
 
     function testBuybackBurnsIncomingWornUnitAndPreservesFreshStock() public {
         _open();
-        _firstEquip(BOB);
+        _fundedEquip(BOB);
         _expandFarm(1, 1);
         shop.setPrice(Traits.Category.Bucket, 1, BUCKET, 2 ether, 1 ether, true, 1, 1 ether);
         shop.setCategoryBudget(Traits.Category.Bucket, 1 ether);
@@ -229,7 +229,7 @@ contract ToolServiceTest is WorkshopFixture {
     function testDefaultAndExplicitNpcRequireMatchingCategoryAndAction() public {
         (, NpcBoard board) = _configureRound(1);
         _open();
-        _firstEquip(BOB);
+        _fundedEquip(BOB);
         _stock(6001, 1);
         board.removeNpc(2);
         uint256 seller = board.addNpc("Tool seller", "", uint16(1) << uint8(Traits.Category.WateringCan), 1);
@@ -261,7 +261,7 @@ contract ToolServiceTest is WorkshopFixture {
     function testIssuanceAndCommercePausesPreserveExistingEquipment() public {
         (RoundPolicy policy,) = _configureRound(1);
         _open();
-        _firstEquip(BOB);
+        _fundedEquip(BOB);
         _expandFarm(1, 1);
         _stock(6001, 1);
         policy.setPaused(2, true);

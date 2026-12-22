@@ -51,7 +51,7 @@ contract Treasury is Ownable2Step, ERC721Holder {
 
     function withdraw(IERC20 token, address recipient, uint256 amount) external onlyOwner {
         require(recipient != address(0) && amount != 0);
-        if (address(token) == address(game.seed())) require(amount % 1 ether == 0);
+        if (address(token) == address(game.seed())) require(game.seed().monetary() == address(0) && amount % 1 ether == 0);
         token.safeTransfer(recipient, amount);
         emit Withdrawn(token, recipient, amount);
     }
@@ -135,23 +135,9 @@ abstract contract Admission is Ownable2Step, ReentrancyGuard {
 
     function checkOpen(uint8 module) public view virtual;
     function _requireSetup() internal view virtual;
-    function _quoteGrant(address player) internal virtual returns (uint256);
 
     /// @notice Activation is permanent. Genesis supply is separate from activation.
-    function activate(IERC20 token, uint256 expectedPrice, uint256 expectedVersion) external {
-        _activate(token, expectedPrice, expectedVersion);
-    }
-
-    /// @notice Verify both sides of the offer. Any change rolls back payment, grant and activation.
-    function activateAtGrant(IERC20 token, uint256 expectedPrice, uint256 expectedVersion, uint256 expectedGrant)
-        external
-    {
-        if (_activate(token, expectedPrice, expectedVersion) != expectedGrant) revert StaleQuote();
-    }
-
-    function _activate(IERC20 token, uint256 expectedPrice, uint256 expectedVersion)
-        private nonReentrant returns (uint256 amount)
-    {
+    function activate(IERC20 token, uint256 expectedPrice, uint256 expectedVersion) external nonReentrant {
         checkOpen(1);
         if (active[msg.sender]) revert AlreadyActive();
 
@@ -166,8 +152,6 @@ abstract contract Admission is Ownable2Step, ReentrancyGuard {
         active[msg.sender] = true;
         activationBlock[msg.sender] = block.number;
 
-        // Activation fixes the offer. Only a first eligible character equip can earn it.
-        amount = _quoteGrant(msg.sender);
         emit Activated(msg.sender, token, quote.price, quote.version);
     }
 }

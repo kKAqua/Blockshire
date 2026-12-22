@@ -214,7 +214,7 @@ contract TavernTest is EconomyFixture {
         vm.expectRevert(Inventory.NotIssuer.selector);
         items.burnForTavern(BOB, 6000, 1);
         vm.expectRevert(Seed.NotIssuer.selector);
-        seed.grant(BOB);
+        seed.rewardQuest(BOB, 1 ether);
         vm.stopPrank();
         assert(seed.candidateCount() == 1 && seed.totalSupply() == supply);
         _give(ALICE, 6000, 1);
@@ -237,6 +237,7 @@ contract TavernTest is EconomyFixture {
     }
 
     function testHarvestAndDeliver() public {
+        _earn(ALICE, 1000 ether);
         Marketplace market = Marketplace(vm.deployCode("Marketplace.sol:Marketplace", abi.encode(game)));
         _draw(ALICE, Genesis.Category.Character, 0);
         _draw(ALICE, Genesis.Category.Farm, 0);

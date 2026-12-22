@@ -19,6 +19,6 @@ library Economy {
     // Paid is a whole-token amount in base units. Charge once per fill,
     // including livestock, using the fee locked by that individual order.
     function marketFee(uint256 paid, uint256 rate) internal pure returns (uint256) {
-        return Math.ceilDiv((paid / 1 ether) * rate, 10_000) * 1 ether;
+        return Math.ceilDiv((paid / 1e16) * rate, 10_000) * 1e16;
     }
 }

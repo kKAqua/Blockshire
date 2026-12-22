@@ -15,6 +15,7 @@ contract ConditionalTalentsTest is WorkshopFixture {
     uint64 constant NOW = type(uint64).max;
 
     function _play(uint8 character, uint8 region) private {
+        _earn(ALICE, 1000 ether);
         _draw(ALICE, Genesis.Category.Character, character);
         _draw(ALICE, Genesis.Category.House, 0);
         _draw(ALICE, Genesis.Category.Farm, region == 0 ? 0 : region == 1 ? 34 : 67);

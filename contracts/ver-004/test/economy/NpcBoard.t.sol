@@ -36,6 +36,7 @@ abstract contract NpcFixture is WorkshopFixture {
     }
 
     function _equipBob() internal {
+        _earn(BOB, 1000 ether);
         for (uint8 i; i < 3; ++i) {
             Genesis.Category category = Genesis.Category(i == 0 ? 0 : 3 - i);
             _draw(BOB, category, 0);

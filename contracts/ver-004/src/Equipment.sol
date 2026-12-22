@@ -6,11 +6,13 @@ import {FarmRoster} from "./FarmRoster.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
 import {IEquipmentHooks} from "./GenesisAssets.sol";
 
-interface IEquipGrant {
-    function equipGrant(address player, uint256 id) external returns (bool);
+interface ICharacterRights {
+    function usePlanting(address player, uint256 key, uint8 plot, uint8 crop, uint8 climate) external returns (bool);
+    function resolvePlanting(address player, uint256 key, uint8 plot, bool success) external;
+    function recordEquip(address player, uint256 id) external returns (bool);
 }
-interface IGrantSource {
-    function paidDraw() external view returns (IEquipGrant);
+interface ICharacterSource {
+    function paidDraw() external view returns (ICharacterRights);
 }
 
 abstract contract Equipment is AssetRegistry, IEquipmentHooks, FarmScope {
@@ -89,7 +91,7 @@ abstract contract Equipment is AssetRegistry, IEquipmentHooks, FarmScope {
         if (kind == Kind.Character) {
             current.hasCharacter = true;
             current.character = id;
-            if (IGrantSource(address(admission)).paidDraw().equipGrant(player, id)) {
+            if (ICharacterSource(address(admission)).paidDraw().recordEquip(player, id)) {
                 characters.invalidateListing(player, id);
             }
         } else {

@@ -1,49 +1,64 @@
 # BlockShire · Ver. 004 RC4
 
-> This page records the RC4 implementation, including its one-time mint, starter cash grant and fixed produce prices. See the [economic policy chapter](MONETARY.en.md) for the next release.
+> Genesis 13 candidate for a new round. You start with 0 SEED and free regional plantings. See the [monetary policy chapter](MONETARY.en.md) for pricing, issuance, burns and treasury diagrams.
 
 [中文规则](README.md) · [Production tables](ECONOMY.zh-CN.md) · [Contract package](../../contracts/ver-004/) · [Store operations](../../contracts/ver-004/admin/#english) · [Player client](../../frontend/ver-004/)
 
 **This release candidate needs a fresh deployment.** Existing NFTs, SEED, orders and saves remain on [Ver. 003 RC5](../ver-003/MECHANICS.en.md). [White paper and diagrams](../MECHANICS.en.md#v004) · [Genesis releases](#draw) · [Equipment and transfers](#equipment) · [Regrowth](#cycles) · [Animal care](#care) · [Release checks](#release)
 
 <a id="vault"></a>
-## SEED supply and reserve
+## How players get SEED
 
-The [SEED contract](../../contracts/ver-004/src/GenesisAssets.sol) mints **160,000 SEED once** at deployment. Round setup transfers this balance to the buyback pool. The supply is fixed, including for administrators. The ERC-20 uses 18 decimals. Prices, payments and rewards in the game use positive whole SEED.
+Sell [produce](#store), deliver a quest or trade with another player. Activation and first equip pay no cash. Harvesting puts goods in your bag. There are no personal contribution points. See [your first planting](#grant) to get started.
 
-| Read | Meaning |
-| --- | --- |
-| `Seed.totalSupply()` | All 160,000 SEED in this round, including player balances |
-| `WishingPool.treasury()` | SEED across the official store, Wishing Pool, shared recipe vault, activation treasury and buyback pool, plus NFT units, official valuation and units available for wishes |
-| `Seed.availableReserve()` | Buyback pool balance less unexpired quest commitments. This amount funds first eligible equip grants, buybacks and quest reservations |
+| Launch allocation | SEED | Use |
+| --- | ---: | --- |
+| 16 crop pools | 49,335 | Separate inventory and reserves for each crop |
+| 11 animal product pools | 23,665 | Live livestock have a separate budget |
+| Public funds | 2,000 | Accepted jobs are protected. Livestock sales must leave at least 1,400 |
+| Strategic reserve | 1,500 | Delayed release to market funding only |
+| Operations | 500 | Each withdrawal records recipient, amount and purpose |
+| Opening supply | **77,000** | Outstanding [SEED](../../contracts/ver-004/src/GenesisAssets.sol) is capped at **240,000**. The other 163,000 is unissued |
 
-After all 13 founders are equipped for the first time, even in one wallet, with default grants and no other SEED movements, players hold 13,000 SEED and the pool holds 147,000. Accepting a 25 SEED quest leaves 146,975 available. Delivery pays 25 and releases the reservation, keeping 146,975 available. Expiry without delivery restores availability to 147,000. Activation and founder quotas are separate. Activation does not guarantee that all three draws are still available.
+Each farm ID counts once per UTC day when a crop is harvested or animal products are collected. Take the daily average across the last seven completed days, including zero days. Divide by 13, cap the ratio at one and round down to four decimals. Multiply remaining whole-token headroom by 0.75% and this ratio. Round down and cap the daily allowance at 1,000. Day one starts at zero. A six-hour settlement window uses recycled funds first. Issuance covers eligible shortfalls within that window’s allowance. Missed days give no back payments. Game speed and the price index do not affect the allowance.
 
-Seed and adoption voucher purchases, tools, official sales, expansions, feeder unlocks, route repairs, cleanup fees, player market fees and settled wish donations replenish the pool. Activation payments in test USDC go to the separate activation treasury. A short reserve delays a starter grant and causes an unfunded buyback to revert. A new quest must have funding before acceptance.
+```mermaid
+flowchart TD
+  A[Sell produce] --> B[Commodity pool pays SEED]
+  B --> C[Seller receives net proceeds]
+  B -->|Tax| D
+  D[Taxes and settled service receipts] --> E[UTC close]
+  E --> F[75% market funding]
+  E --> G[10% public funds]
+  E --> H[5% strategic reserve]
+  E --> I[5% operations]
+  E --> J[5% burned]
+  F --> K{Eligible shortfall left?}
+  K -->|Yes| L[Refill within issuance allowance]
+  K -->|No| M[Carry excess funds forward]
+```
 
 ### Receipts, custody and withdrawals
 
-| Contract | Assets | Withdrawal authority and limits |
-| --- | --- | --- |
-| Treasury | Test USDC from activation, SEED or test USDC from [paid draws](#draw), and SEED from [paid name changes](#grant) | The treasury owner selects the recipient and withdraws free assets |
-| BuybackTreasury | SEED for starter grants, buybacks and jobs | The Homestead owner may withdraw the available balance after live quest commitments |
-| OfficialStore | Official stock and repurchased items | The Homestead owner takes unlisted units first. Any excess reduces the quantity on sale |
-| RecipeVault | Shared crafting receipts, materials and equipment | The Homestead owner can withdraw free balances. Shared addresses are counted once |
-| WishingPool | Debited wishes, pending prizes and extra deposits | The Homestead owner can withdraw surplus after refundable SEED, snapshot commitments and assigned prizes are protected |
-
-These contracts support withdrawals of ERC-20, ERC-721 and ERC-1155 assets. Withdraw SEED in whole tokens. Inventory checks protect pending wishes and reserved prizes. Player balances, stored feed and escrowed adoption vouchers stay outside these withdrawals. The reported total may therefore exceed the amount available. Draining the free reserve can delay starter grants and block buybacks or jobs until the reserve receives funds.
+- [MonetaryPolicy](../../contracts/ver-004/src/MonetaryPolicy.sol) separates market principal from revenue. Receipts include seeds, tools, expansions, feeders, repairs, disposal, renaming, SEED draws and settled wishes. New allocations above the 2,000 public and 5,000 strategic targets return to market funding. Test USDC is accounted for separately.
+- The administrator can withdraw available operating funds. Strategic transfers to market funding wait 72 hours, with limits of 20% per release and 30% over seven days. Pool principal, accepted jobs, refundable wishes, assigned prizes, escrowed vouchers and stored feed remain protected. Separate vaults retain their own permissions.
+- `Seed.totalSupply()` shows outstanding supply. `Seed.availableReserve()` shows public funds after live quest commitments. Token balances use 18 decimals. Pool reserves in the monetary ledger use 0.01 SEED units. Wish inventory values are estimates of goods in custody.
 
 ### NPC quests
 
-Each of the three default NPCs posts one quest per game day. A wallet can accept each offer once and hold five live quests at a time. Terms lock at acceptance and expire at the start of game day D + 7 for an offer accepted on day D. Delivery burns the requested inventory or verifies a watering streak.
+Three NPCs each post one job per game day. Take up to one per NPC that day, with five open jobs at once. Acceptance locks the terms and reserves payment. A job accepted on game day 1 expires at the start of day 8. Default UTC limits are **100 SEED across the world** and **36 per wallet**. Unexpired commitments carry over. Expiry releases the funds.
 
-The [quest board](../../contracts/ver-004/src/NpcBoard.sol) multiplies the base reward by the scale in basis points, divides by 10,000 and rounds down to a minimum of 1 SEED. The default scale is 10,000. The maximum UTC daily budgets are **5,000 SEED globally and 100 per wallet**. Both limits include today's spending and all live reservations. At UTC midnight, spending resets while unexpired commitments remain funded. Reducing a budget to zero stops new acceptances and preserves accepted rewards.
+| Task | Maximum | Task | Maximum | Task | Maximum |
+| --- | ---: | --- | ---: | --- | ---: |
+| Water on 3 days | 6 | 5 wheat | 20 | 3 eggs | 30 |
+| 1 milk | 36 | 2 feed | 16 | 2 fertilizer | 36 |
+| 2 carrots | 12 | 2 potatoes | 14 | 1 corn | 8 |
+
+The [board](../../contracts/ver-004/src/NpcBoard.sol) quotes the lowest of the template ceiling, seven-day material valuation and purchase cost at acceptance. Recipes compare ingredient routes. A zero quote pauses the job. Deliveries burn the goods and require production or crafting after acceptance. Old stock and purchases alone cannot satisfy an order. Each unit counts only once. Water on three distinct game days. Gaps are allowed. One day counts toward one job only, with one watering payout per wallet per UTC day.
 
 ### Player market
 
-The [market](../../contracts/ver-004/src/Marketplace.sol) locks the fee rate at listing. The default is **2%**, adjustable from 1 to 9,999 basis points. Each fill applies the rate to the sale price and rounds the fee up to whole SEED, with a minimum of 1 SEED, paid to the buyback pool. The seller receives the rest. The minimum unit price at the default rate is 2 SEED. A higher rate may require a higher price to leave the seller at least 1 SEED on a single unit.
-
-For three units of wheat at 8 SEED each, one purchase costs 24 and pays the seller 23 after a fee of 1. Three separate purchases cost the same 24 but pay the seller 21 after three fees of 1.
+The [player market](../../contracts/ver-004/src/Marketplace.sol) locks its fee at listing, initially **2%**. Each fill rounds the fee up to 0.01 SEED and pays the balance to the seller. Three wheat at 8 SEED cost the buyer 24. The fee is 0.48 and the seller receives 23.52. The commodity tax does not apply to player trades.
 
 <a id="draw"></a>
 ## Genesis supply and paid draws
@@ -56,9 +71,11 @@ Each design has a fixed cap shared by starting sets, later releases and official
 | Houses | 39 | 24 cottages, 12 manors, 3 treehouses | 70 / 25 / 5 |
 | Farms | 39 | 13 plains, 13 coast, 13 snowy highlands | 34 / 33 / 33 |
 
-**First set.** Check founder availability before activation. An ordinary wallet can request the entire set together or request a founder first and then one house and one farm while the founder is pending. These rights stay with the original applicant. A character sale creates no new rights. The Genesis owner may repeat draws within stock limits. Each extra set requires another founder application. A direct administrative founder mint reduces the starting quota. Grants follow character IDs. Free tool claims follow wallets.
+**First set.** Check founder availability before activation. An ordinary wallet can request the entire set together or request a founder first and then one house and one farm while the founder is pending. These rights stay with the original applicant. A character sale creates no new rights. The Genesis owner may repeat draws within stock limits. Each extra set requires another founder application. A direct administrative founder mint reduces the starting quota. First planting eligibility follows each character’s first equip. Free tool claims follow wallets.
 
 **New releases.** After all 13 founders are allocated, the Genesis owner may open a batch in Dashboard. Completing 13 sets with no other issuance leaves 26 houses and 26 farms. The contract protects unused starting rights and existing reservations. A batch covers either houses or farms, with eligible designs, weights, total quantity and one positive price. Charge up to 160,000 whole SEED or 1,000 test USDC with six decimal places. Sales start closed.
+
+**Expansion review.** Review after 30 days of operation, with all initial obligations met, at least nine daily active farms on average over 14 days, three character-owning wallets seeking more land, a seven-day core five-product index between 85 and 115 and no unresolved funding gaps. Consider separate batches of three farms at 600 SEED and three houses at 400 SEED. Allow 14 real days between expansions. These criteria guide review and do not automatically open sales.
 
 - Supply cannot exceed eligible inventory or remaining capacity after starter rights. A zero paid weight excludes a design. Sold-out designs drop out and remaining eligible weights determine the odds. Starter weights must all be positive and can only change with no outstanding allocation in that category.
 - Each house equipped when the batch opens gets a notice with the category, price and quantity. History belongs to the wallet and house ID together. Equipping later adds no backdated notices and a sale keeps the seller’s mail private to that wallet in the interface.
@@ -71,7 +88,7 @@ Open the [plaza](https://kkaqua.github.io/Blockshire/editor/?view=play&version=0
 
 Activation must be more than 27,000 game ticks in the past. All wallets share calendar months of 27,000 ticks starting from the world epoch. The block clock preserves past speed changes. A month takes roughly 15 hours at 1× or 90 minutes at 10× with two-second blocks. The 1, 5 and 10 SEED tiers share one wish per wallet and 13 awards across the round each month by default. Unused slots expire. A refund or unpaid cancellation releases the original month's slot. An unclaimed prize counts toward physical stock and valuation but remains reserved for its winner.
 
-Each unit has weight inversely proportional to its price plus the donation minus one, in SEED. Donating more increases the relative chance of expensive items. If only one design remains, every successful draw gives that design. For initial valuations and cash-flow examples, see the [price table](README.md#官方估值). Of the items you can win, only harvested crops and animal products qualify for immediate buyback by default. Redeeming a voucher at the ranch may later let you sell the numbered animal to the Tavern Maid. The linked wish estimates exclude this second step. A high valuation does not guarantee a cash payout.
+Higher donations increase the relative odds of costly prizes. Each successful wish gives one existing unit. Commodity pool reserves and stock stay outside the draw. [Reference values](README.md#官方估值) guide prize weights. Resale depends on actual market conditions. A redeemed voucher may qualify for a separate Tavern offer.
 
 ### Plaza trash bin
 
@@ -140,7 +157,7 @@ The [feeder](../../contracts/ver-004/src/FeedReserve.sol) calculates meals due u
 - **List in the pen** to continue caring for the animal. On sale, eligible completed products go to the seller. An incomplete cycle ends. Removing or selling the farm returns animals to the seller’s bag and keeps existing animal listings valid.
 - **List from the bag** after withdrawal. Cancel a listing before manual movement, direct transfer, disposal or sale to the Tavern Maid. Automatic farm exits still work. Bagged animals cannot eat.
 - **Buy a live animal** after checking the ID, condition and remaining lifespan. Settlement checks the order version, maximum total, worst acceptable stage and minimum remaining ticks. The same ID goes to your bag. Return it to a pen for care.
-- **Buy a dead animal** only after explicitly confirming death. Its ID goes to your bag and remains tradeable. For a dead chicken listed at 10 SEED, the buyer pays 10. The seller gets 9 and the reserve receives a fee of 1. Disposal costs extra only when the owner separately chooses destruction.
+- **Buy a dead animal** only after explicitly confirming death. Its ID goes to your bag and remains tradeable. For a dead chicken listed at 10 SEED, the buyer pays 10. The seller gets 9.80 and the fee is 0.20. Disposal costs extra only when the owner separately chooses destruction.
 
 ### Selling a live animal to the Tavern Maid
 
@@ -150,11 +167,11 @@ Start with the lowest of three voucher prices for that breed, using the ranch pr
 
 The worse of current condition and recorded recovery determines the rate. Defaults are 50% for healthy, 35% for hungry, 20% for paused and 5% for critical. Feeding and transfers preserve the recovery record. Each batch collected while healthy with positive output can restore at most one grade. An automatic meal exactly at a threshold prevents the next decline. An idle animal fed at hour 300 avoids critical condition but has already reached the paused grade at hour 10.
 
-The default daily limits per breed are 12 animals and 600 SEED across all players. All breeds share the 3,000 SEED daily category 6 budget with other purchases in that category. Limits reset by UTC date. There is no per-wallet quota. The reserve must cover the payout after quest reservations. Stale terms, a payout below your minimum or insufficient funds or quota revert the sale. See the [price ceilings for all 11 breeds](LIVESTOCK.zh-CN.md#tavern).
+Across all wallets, default UTC limits are one per breed, at most three animals and at most 120 SEED in total. Payment must preserve 1,400 SEED for public commitments and cover accepted jobs. A stale quote, a payment below your minimum or insufficient funds or quota reverts the sale.
 
 ### Optional feeder
 
-After building a pen, spend **120 SEED** once to unlock its feeder. Payment goes to the buyback pool. The unlock covers all three positions in that pen on that farm. It persists when empty and transfers with the farm. All three pens together cost an additional 360 SEED. Manual feeding remains available without a feeder fee.
+After building a pen, spend **80 SEED** once to unlock its feeder. This counts as service revenue. The unlock covers all three positions in that pen on that farm. It persists when empty and transfers with the farm. All three pens together cost an additional 240 SEED. Manual feeding remains available without a feeder fee.
 
 **Each pen stores up to 48 meals for up to three animals of the same breed.** One meal feeds one animal. A full chicken feeder holds 48 wheat. A full cow feeder holds 96 corn. Three unlocked pens can hold 144 meals in total. Each pen has its own stock. The first animal entering an empty pen locks its diet, capacity and care settings until the pen is emptied. An animal in the bag keeps the last pen’s care thresholds. Entering another pen applies that pen’s thresholds to the original meal time.
 
@@ -180,55 +197,69 @@ Withdraw all unused food from a pen at once. Removing or clearing a single anima
 Three chickens need six wheat in reserve to collect exactly ten hours after starting production. Collect before hour five and the idle group first uses three wheat at hour 300. See the [costs and staggered feeding example](ECONOMY.zh-CN.md#feeder).
 
 <a id="store"></a>
-## Official buybacks and resale
+## Official produce trading
 
-Sell harvested crops to the Produce Vendor and animal products to the Tavern Maid. Each successful crop or product buyback adds the exact quantity purchased to both stock and the quantity listed for sale. Other players can buy the goods at the official sale price. Existing unlisted units remain off the shelf.
+Take crops to the Produce Vendor and animal products to the Tavern Maid. The 16 crops and 11 products each have a separate pool holding X goods and Y SEED. Seeds, vouchers, tools, pets and numbered livestock have their own rules.
 
-| Action | Store inventory | SEED reserve |
+| Order for q units | Gross amount | Settlement |
 | --- | --- | --- |
-| Player sells produce | Receives the original NFTs and lists the incoming quantity | Pays the seller at the buyback price |
-| Player buys produce | Transfers NFTs to the buyer and reduces the listed quantity | Receives the sale proceeds |
-| Admin mints stock or someone transfers goods directly | Receives stock for manual listing | Unchanged |
-| Admin delists units | Keeps the goods and reduces the listed quantity | Unchanged |
-| Admin burns stock | Permanently removes units, using unlisted stock first | Unchanged |
+| Sell to pool | Y × q ÷ (X + q), round down to 0.01 | Receive gross minus tax |
+| Buy from pool | Y × q ÷ (X − q), round up to 0.01 | Pay gross plus tax. At least one item must remain |
 
-**Wheat example.** At the starting prices, the store pays 4 SEED per unit and charges 8 SEED on resale. Suppose it holds five units and offers two for sale.
+A single **1%** tax applies by default to the gross amount, rounded up to 0.01 SEED. Prices have no floor or ceiling. At opening, the wheat pool holds 1,600 wheat and 6,400 SEED. Sell four wheat for 15.96 gross, pay 0.16 tax and receive **15.80 SEED**. The next seller gets a new quote based on the changed balances.
 
-| Step | Held | Listed | Unlisted | Change in reserve |
-| --- | ---: | ---: | ---: | ---: |
-| Start | 5 | 2 | 3 | 0 |
-| Buy back four | 9 | 6 | 3 | −16 SEED |
-| Sell two | 7 | 4 | 3 | +16 SEED |
-| Burn five | 2 | 2 | 0 | 0 |
+Review the net amount, tax and price impact. The client sets 2% slippage protection and a 120-second expiry. It warns above 5% price impact. A trade above your maximum payment, below your minimum receipt or past expiry reverts.
 
-The reserve returns to its starting balance. Four units and 16 SEED still count toward the day's buyback limits. The counters reset at midnight UTC independently of game time.
-
-- Only harvested crops and animal products in the Farm collection qualify for automatic relisting. Seed purchases still mint seeds on demand. Planting consumes a seed NFT. Vouchers, numbered animals, tools, pets and player listings fall outside this resale rule.
-- Purchases require available listings and an enabled NPC service. Buybacks also depend on the active price, product limits, category budget and available reserve after quest reservations. A failed settlement rolls back transfers, listings and budget usage together.
-- Only the Homestead owner may burn this produce from the official store. If the stock or listing count changes before execution, the transaction fails. A burn never touches player inventory or SEED. To pause existing sales, delist units instead. Future successful buybacks will list the new arrivals.
-- [OfficialStore](../../contracts/ver-004/src/OfficialStore.sol) holds the NFTs. BuybackTreasury holds the shared reserve for starter grants, quests and buybacks. Resale transfers existing tokens. The starting sale price is twice the buyback price. The owner can adjust these prices while keeping the buyback price at or below the sale price.
+Village consumption removes only stock above the initial inventory. Each pool can qualify for a daily refill of up to 15% of its opening SEED reserve. Automatic refills pause if either side falls below 10% of its opening level or the smaller direction accounts for more than 30% of the combined buy and sell volume. See the [pricing and refill diagrams](MONETARY.en.md).
 
 <a id="release"></a>
 ## Playtest and release
 
-The target is Base Sepolia, chain ID 84532. The fresh USDC setup has 19 actions including 10 direct creations, with 38 interface names at 31 addresses. Batch-capable wallets can submit 14 atomic batches instead of 19 individual transactions. Check the randomness budget before each paid release. The initial 39 requests cover the 13 starting sets. Verify the Wishing Pool deployment and binding separately. [Editor practice](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) needs no wallet and issues no real rewards. After [deployment](../../contracts/ver-004/ROUNDS.md#english), verify the manifest and bind the client.
+Target network is Base Sepolia, chain ID 84532. Verify market bindings, opening funds, physical inventory, the Wishing Pool and the client manifest before launch. The first 39 random requests cover 13 sets. Check available balance before additional batches. [Editor practice](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) needs no wallet and issues no real assets. [Deployment checklist](../../contracts/ver-004/ROUNDS.md#english).
 
 - Test farm-local bonuses, sales with live plots, detached growth and regrowth expiry. Check withdrawals mid-cycle, sales of dead livestock, shared feed, shortage rotation and refunds.
-- Verify zero SEED at activation, multiple character grants in one wallet, transfer history, single-grant retries, free names and traits, noticeboard fees and stale quotes, and paid draws without a character. Check mail on all equipped houses and the independent Genesis draw at the pool. Test both currencies, inventory limits, delayed callbacks, claim retries, protected withdrawals and two-wallet sales of wheat and eggs.
+- Test zero cash after activation and first equip, every terrain through first sale, transfer protection, recovery expiry, naming, stale quotes, draws without a character, mailbox delivery, pending claims and protected withdrawals.
+- Verify both trade directions, price limits, expiry, tax, settlement, supply conservation, paused refills, quest reservations and livestock limits.
 
 ## Start a farm
 
-Activation uses the round’s Base Sepolia test USDC, initially 1 USDC. It locks a starter amount, initially 1,000 SEED, and pays no SEED at activation. The configurable range of 1–1,000 whole SEED affects future activations. Check [initial availability](#draw) first.
+Activation costs 1 Base Sepolia test USDC by default. Check [founder availability](#draw) first. Activation does not reserve a founder.
 
 <a id="grant"></a>
-### First equip grants and character names
+### First equip, free planting and character names
 
-- The **first successful equip of each character NFT** earns one grant in every generation. Automatic and manual equips use the same rule. Earning a grant requires neither a farm nor a house.
-- At the default rate, one wallet earns 3,000 SEED for first equipping unused characters #0, #1 and a later-generation #13. Re-equipping #0 or selling it to a new owner never pays again. If the character has never been equipped, the first person to equip it earns their own activation quote.
-- A short reserve leaves equipment in place. Pending grants accumulate in the wallet that earned them. Each `PaidDraw.claimGrant()` call pays one locked amount. A failed claim preserves the full balance. Selling the NFT leaves the pending grant in the original wallet.
-- At the initial rate all 13 founders can earn 13,000 SEED combined. Ten additional characters equipped for the first time at 1,000 SEED each would require a further 10,000 SEED. Budget for potential grants, pending balances and normal buybacks before releasing another generation. Supply remains fixed for the round. Separate house, farm and other collections neither earn character grants nor add management slots.
+The first wallet to equip each character gets a single planting allocation. All generations qualify by unique character ID. A wallet can use several different characters. A never-equipped character can transfer the opportunity to a buyer. An existing allocation stays with its original wallet and requires the original character.
 
-**First name.** An active wallet may name an equipped character with `Name Status = Unnamed` once for free from the profile using `PaidDraw.renameCharacter(id, name)`. The original artwork label leaves the free choice available. A pending starter grant does not prevent naming.
+1. Equip a farm, attach a house and equip a character to manage it. Claim your five tools at the Workshop.
+2. The first successful free sow binds the character and wallet to that exact farm ID and regional crop. Eligible plantings use the allocation before your bag. Other crops and farms use ordinary seed.
+3. Fill the watering can at the well. Water and harvest with your sickle. Sell at the Produce Vendor. Keep 55 SEED for a replacement watering can, sickle and a highland potato seed.
+
+| Terrain and crop | Free plantings | After first watering | Example opening sale |
+| --- | ---: | ---: | ---: |
+| Plains wheat | 6 | 54 min | 4 for 15.80 SEED |
+| Coastal sugarcane | 4 | 81 min | 5 for 24.62 SEED |
+| Highland potatoes | 3 | 108 min | 5 for 34.43 SEED |
+
+Each allocation takes about 324 minutes with clear weather, normal speed, prompt care and no bonuses. Sales assume opening balances and 1% tax. Actual yields and prices vary. Free plantings cannot be sold, delivered to quests, donated or renewed by switching farms. The administrator sets 0–12 per region. Zero disables new allocations there. First use locks the amount.
+
+```mermaid
+flowchart TD
+  A[First equip] --> B[Record original wallet]
+  B --> C[First free sow binds farm and crop]
+  C --> D{Free uses left?}
+  D -->|Yes| E[Continue on this farm]
+  E --> D
+  D -->|No| F{All failed and cleared?}
+  F -->|Yes| G{Within seven real days and recovery unused?}
+  G -->|Yes| H[One free replant with the original character]
+  G -->|No| I[Use bag seed]
+  F -->|Already harvested| I
+  F -->|Live or uncleared plots| J[Harvest or clear first]
+```
+
+**One recovery planting** is available before seven real days elapse from the first free sow. All allocations must have failed and been cleared, with no successful harvest credited to the character. Harvesting a bound plot with another character also settles the original record. Time acceleration cannot extend this window.
+
+**First name.** An active wallet may name an equipped character with `Name Status = Unnamed` once for free from the profile using `PaidDraw.renameCharacter(id, name)`. The original artwork label leaves the free choice available. First planting and naming are tracked separately.
 
 **Paid changes.** Open the noticeboard beside the tavern in the [plaza](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=news) and select the rename button. Only the currently equipped `Named` character qualifies. Review the ID, old name, new name and price. Approve SEED and call `PaidDraw.paidRename(id, name, expectedFee)`. Each change costs 100 SEED by default, paid directly to Treasury. A changed fee, an insufficient balance or an exact match with the current name cancels the trade. Further changes can be purchased. The free choice never resets.
 
@@ -243,7 +274,7 @@ Both methods accept 1–10 case-sensitive ASCII letters or digits. The latest na
 | `Renamed = No` | No override has been saved | The buyer can name the character for free while equipped |
 | `Renamed = Yes` | A nonempty override exists, even if it repeats the original name | The buyer receives the latest name. Paid changes keep this flag at Yes |
 
-The `Renamed` trait is independent of the grant. Check `characterGranted(id)` separately before a trade.
+Before trading, check `PaidDraw.everEquipped(id)`, `starterPlanting(id)` and name status separately. A previously equipped character can still have a free name available.
 
 For gameplay, [equip a farm and attach one house](#equipment), then equip the character if needed. Additional holdings leave the number of management slots unchanged.
 
@@ -252,7 +283,7 @@ Each active wallet can claim a watering can, bucket, hoe, hammer and sickle at t
 <a id="cycles"></a>
 ## Harvests and regrowth
 
-Planting consumes one ERC-1155 seed and records the crop on its farm plot. Harvesting produces tradeable units. The harvest limit determines how many yields a seed can give. Its lifespan sets the final deadline. [Growth diagram](../MECHANICS.en.md#v004-crops)
+Ordinary sowing consumes one ERC-1155 seed. Free sowing spends a bound use. Both record the crop on its farm plot. Harvesting produces tradeable units. The harvest limit determines how many yields a seed can give. Its lifespan sets the final deadline. [Growth diagram](../MECHANICS.en.md#v004-crops)
 
 Strawberries, blueberries and cranberries start with up to two harvests. The next cycle starts when you harvest, using 125% of the original regional duration rounded up. Water and fertilize again. Prior drought damage clears and the original expiry remains. All other crops start with one harvest and leave an empty plot. Administrators can configure 1–8 harvests and 50%–200% regrowth time per crop for new plantings. Expiry, fatal drought and weather death all require clearing and end regrowth.
 
@@ -264,16 +295,16 @@ Each new farm starts with one plot. Expansion progress travels with the farm NFT
 
 | Plot | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| SEED | 550 | 900 | 1,400 | 2,100 | 3,000 | 4,200 | 5,600 | 7,500 |
+| SEED | 500 | 800 | 1,200 | 1,800 | 2,500 | 3,400 | 4,500 | 6,000 |
 | Hoe wear | 5 | 10 | 15 | 20 | 25 | 30 | 40 | 55 |
 
-A hoe has 100 durability. A hammer breaks after a single use. The three pens cost 350, 1,200 and 3,200 SEED, plus one hammer each. A new ranch starts empty and locked. Each pen adds three positions for a single breed. A first expansion, one pen, one chicken and two wheat seeds leave 45 SEED. Installing a feeder immediately would put the total at 1,075 SEED, above the initial grant. For a 50 SEED buffer, sell surplus wheat before buying the chicken and keep its feed on hand.
+A hoe has 100 durability. A hammer breaks after one use. The three pens cost 120, 800 and 2,000 SEED plus one hammer each. Each adds three places for one breed. Build the first pen and adopt a chicken for 165. Waiting until 220 leaves a 55 SEED buffer. Full expansion of the first farm costs 24,240 including plots 20,700, pens 2,920, feeders 240, additional tools 280 and route repair 100. Three farms sharing one set of free tools cost 73,120 in total before animals and running costs.
 
 ## Clearing a dead animal
 
 Starvation, weather death or expiry stops water use. An unlisted animal may return to the bag for free. A dead animal retains its ID and can be sold. Only an explicit disposal destroys the animal and its escrowed voucher. An empty pen loses eight units per dry tick through evaporation.
 
-At the default settings, each removal costs 5% of the breed’s current purchase price rounded down to whole SEED, with a minimum of 2 and a maximum of 10. There is no late fee. A chicken costs 2 to remove, a cow 8 and a reindeer 10. For self-disposal, cancel any active listing and confirm the animal ID and exact fee. The payment goes to the buyback pool. A failed transaction leaves the position occupied. Cleanup automatically returns unused food only if it empties the pen.
+At the default settings, each removal costs 5% of the breed’s current purchase price rounded down to whole SEED, with a minimum of 2 and a maximum of 10. There is no late fee. A chicken costs 2 to remove, a cow 8 and a reindeer 10. For self-disposal, cancel any active listing and confirm the animal ID and exact fee. This counts as service revenue. A failed transaction leaves the position occupied. Cleanup automatically returns unused food only if it empties the pen.
 
 At full capacity, removing nine dead animals costs at most 90 SEED. Another 45 covers a replacement can, a sickle and one wheat seed at default prices. New vouchers or numbered animals cost extra.
 
@@ -282,20 +313,20 @@ At full capacity, removing nine dead animals costs at most 90 SEED. Another 45 c
 The default 1× clock advances one tick per two seconds of block timestamp. A day is 900 ticks or about 30 minutes. Each season lasts 90 game days. Block confirmations, randomness callbacks and UTC budgets remain independent of the game clock.
 
 - Crop care is tied to the base cycle in the equipped climate. Water every quarter cycle. Dry spells cause damage at half a cycle and death at three quarters. Prior damage persists. The first manual watering grants 10% base growth credit before bonuses.
-- Rain and thunderstorms keep living crops hydrated and unlocked troughs full, including time spent offline. Rain refills use no well water or durability. Snow provides no water. A player with a live growing crop can record a rainy day for an accepted watering streak once that day.
+- Rain and thunderstorms keep living crops hydrated and unlocked troughs full, including time spent offline. Rain refills use no well water or durability. Snow provides no water. A player with a live growing crop can record a rainy day for an accepted watering job once that day.
 - Production cycles depend on the breed and region. The [care thresholds](#care) depend on the breed and count elapsed game ticks since adoption or the last meal.
-- UTC buyback budgets for crops and animal products start at 50,000 and 30,000 SEED a day. Individual products have separate caps. Live animals draw on the separate category 6 budget. Production estimates assume the buyer has available funds and quota.
+- Commodity trades depend on pool inventory, reserves and the signed limits. Tavern livestock budgets reset by UTC date.
 
 <a id="balance"></a>
 ## NFT settings after deployment
 
-These tables show the RC4 defaults. The Homestead owner can submit revision-checked transactions in the [admin panel](https://kkaqua.github.io/Blockshire/ver-004/#nfts). TalentBook manages race and design bonuses. FarmBalance controls seed and adoption voucher costs, regional production cycles, yields, water demand and animal diets. TalentLogic exposes ItemBalance for recipes, tool life, water refills and action credits. Habitat manages meals, taming odds and visit windows per species. OfficialStore quotes and budgets remain separate. In the Dashboard, the administrator can adjust the four strictly descending animal rates and daily quantity and spending limits for each breed, plus the shared category budget. A zero breed or category budget suspends the corresponding buybacks.
+These tables show the RC4 defaults. The Homestead owner can submit revision-checked transactions in the [admin panel](https://kkaqua.github.io/Blockshire/ver-004/#nfts). TalentBook manages race and design bonuses. FarmBalance controls seed and adoption voucher costs, regional production cycles, yields, water demand and animal diets. TalentLogic exposes ItemBalance for recipes, tool life, water refills and action credits. Habitat manages meals, taming odds and visit windows per species. OfficialStore manages inventory outside the commodity pools. MonetaryPolicy controls the commodity tax, daily issuance parameters, revenue shares, consumption and automatic refill settings. In the Dashboard, the administrator can adjust the four strictly descending animal rates and daily quantity and spending limits for each breed, plus the shared category budget. A zero breed or category budget suspends the corresponding buybacks.
 
 A species can be tamed repeatedly. Wallets may collect more pets than they equip. Camp starts with three slots in total, configurable from one to five. Each equipped pet serves a single farm. The effective bonus is the species base × (1 + Talent Value). A base of 5% with a talent value of 0.123 gives 5.615% before on-chain rounding.
 
 The Genesis owner can set each seed or voucher lifespan above the longest supported regional base cycle and up to 31,536,000 ticks. Existing crops and animals retain their original deadlines. A plot keeps the terms set at planting. The first occupant of an empty pen sets the terms for that pen until it empties. Arrivals retain their meal, deadline and base odds. Tools keep their wear and stored water. If the cap falls below recorded wear, one standard point remains usable. New purchases and actions use current terms. The game reads the active chain rules even when external NFT metadata describes the original launch settings.
 
-Use [world settings](https://kkaqua.github.io/Blockshire/ver-004/#world) for expansion prices and wear, death cleanup, well recovery, trough capacity and evaporation, encounter odds, starter SEED, new listing fees, quest templates and rewards. Active listings and accepted jobs retain their original terms. The Genesis owner controls activation quotes and the 1–100× clock. Changing speed preserves elapsed game time. UTC limits, block waits and order expiry use independent clocks.
+Use [world settings](https://kkaqua.github.io/Blockshire/ver-004/#world) for expansion prices and wear, death cleanup, well recovery, trough capacity and evaporation, encounter odds, regional free plantings, new listing fees, quest templates and rewards. Active listings and accepted jobs retain their original terms. The Genesis owner controls activation quotes and the 1–100× clock. Changing speed preserves elapsed game time. UTC limits, block waits and order expiry use independent clocks.
 
 The Homestead owner can change seasonal precipitation, production multipliers, neglect penalties and mortality from the next game dawn. Past days retain their rules. Each crop can have its own care thresholds and tags. Each breed uses four strictly increasing thresholds in game ticks, up to 31,536,000 ticks. Hunger must come after the longest enabled regional production period. Capacity ranges from 1 to 144 meals per pen. New terms lock when the first animal enters an empty pen. The global unlock price ranges from 1 to 65,535 whole SEED and affects future unlocks only. At least one habitat must remain available. The one-year maximum crop duration bounds historical weather reads. Each habitat must allow a full pen to feed within 80% of trough capacity.
 

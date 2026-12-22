@@ -29,12 +29,12 @@ test('player cannot fall back to older addresses and requires a verified Ver. 00
 test('starter permissions are limited to the published contracts and exact test token amount',()=>{
   assert.ok(valid('USDC','approve',a.Genesis,1000000n))
   assert.ok(!valid('USDC','faucet'))
-  assert.ok(valid('Genesis','activateAtGrant',a.USDC,1000000n,1n,1000n*10n**18n))
-  assert.ok(valid('Genesis','activateAtGrant',a.USDC,1000000000n,1n,10n**18n))
+  assert.ok(valid('Genesis','activate',a.USDC,1000000n,1n))
+  assert.ok(valid('Genesis','activate',a.USDC,1000000000n,1n))
   for(const grant of [0n,1n,1001n*10n**18n])assert.ok(!valid('Genesis','activateAtGrant',a.USDC,1000000n,1n,grant))
-  assert.ok(!valid('Genesis','activateAtGrant',a.USDC,0n,1n,10n**18n))
-  assert.ok(!valid('Genesis','activateAtGrant',a.Seed,1000000n,1n,10n**18n))
-  assert.ok(!valid('Genesis','activate',a.USDC,1000000n,1n))
+  assert.ok(!valid('Genesis','activate',a.USDC,0n,1n))
+  assert.ok(!valid('Genesis','activate',a.Seed,1000000n,1n))
+  assert.ok(!valid('Genesis','activate',a.USDC,1000000n,1n,0n))
   assert.ok(!valid('USDC','approve',a.Workshop,1000000n))
   assert.ok(!valid('USDC','approve',a.Genesis,1000000001n))
   assert.ok(!valid('Seed','approve',a.Genesis,1n))
@@ -65,11 +65,11 @@ test('the wallet only receives expansion, tool and rainy streak calls with valid
   assert.ok(valid('Homestead','harvest',8))
   assert.ok(!valid('Homestead','harvest',9))
   assert.ok(!valid('Workshop','drawWater',7004))
-  assert.ok(valid('Workshop','unlockChecked',false,1,550n*unit,5n))
+  assert.ok(valid('Workshop','unlockChecked',false,1,500n*unit,5n))
   assert.ok(valid('Workshop','unlockChecked',true,0,350n*unit,1n))
   for(const args of [[true,3,unit,1n],[false,0,unit,1n],[true,0,unit,0n],[false,1,0n,5n],[false,1,unit,10001n]])
     assert.ok(!valid('Workshop','unlockChecked',...args))
-  assert.ok(!valid('Workshop','unlockPlot',1,550n*unit))
+  assert.ok(!valid('Workshop','unlockPlot',1,500n*unit))
   assert.ok(!valid('Workshop','unlockPen',0,350n*unit))
   assert.ok(!valid('Workshop','unlockPlot',0,550n))
   assert.ok(!valid('Workshop','unlockPlot',9,550n))
@@ -110,6 +110,8 @@ test('quest acceptance locks displayed units and reward, never just the NPC and 
     assert.ok(playerAction(a,tx))
     assert.deepEqual(operation('deliver',q).args,[2n,0n])
   }
+  assert.ok(valid('NpcBoard','acceptAtTerms',2n,0n,1n,1999n*10n**16n))
+  assert.ok(!valid('NpcBoard','acceptAtTerms',2n,0n,1n,0n))
   assert.ok(!valid('NpcBoard','accept',2n,0n))
   assert.ok(!valid('NpcBoard','acceptAtTerms',2n,0n,0n,1n))
   assert.ok(!valid('NpcBoard','acceptAtTerms',2n,0n,1n))
@@ -117,7 +119,7 @@ test('quest acceptance locks displayed units and reward, never just the NPC and 
 
 test('activation rechecks USDC code even with a previous allowance',async()=>{
   const m={addresses:a,codeHashes:{Genesis:'game',USDC:'coin'}}
-  const steps=[{target:'Genesis',method:'activateAtGrant'}]
+  const steps=[{target:'Genesis',method:'activate'}]
   let coin='coin'
   const rpc={getBlockNumber:()=>1,getCode:addr=>addr===a.Genesis?'game':coin}
   await verifyTargets(a,m,steps,rpc,x=>x)
@@ -139,7 +141,7 @@ test('only whole SEED approvals bound to the reviewed purchase reach the wallet'
   assert.ok(valid('Workshop','buyToolAt',2n,7002,unit,0n))
   assert.ok(!valid('NpcBoard','acceptAtTerms',1n,2n,1n,unit+1n))
   const testPayment={target:'USDC',method:'approve',args:[a.Genesis,1000000n]}
-  const activate={target:'Genesis',method:'activateAtGrant',args:[a.USDC,1000000n,1n,1000n*unit]}
+  const activate={target:'Genesis',method:'activate',args:[a.USDC,1000000n,1n]}
   assert.ok(validPlan(a,[testPayment,activate],account))
   assert.ok(!validPlan(a,[{...testPayment,target:'Seed'},activate],account))
   assert.ok(!validPlan(a,[{...testPayment,args:[a.Genesis,1000001n]},activate],account))
@@ -158,7 +160,7 @@ test('listing operators cannot request blanket ERC-721 access or change the coll
     assert.ok(!valid(c,'setApprovalForAll',a.Marketplace,true))
     assert.ok(valid(c,'setApprovalForAll',a.Marketplace,false))
   }
-  for(const amount of [unit,unit+1n,2n*unit+1n]){
+  for(const amount of [0n,unit+1n,2n*unit+1n]){
     list.args[3]=amount
     assert.ok(!validPlan(addresses,[approved,list]))
   }

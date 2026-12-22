@@ -136,7 +136,7 @@ async function openPlayer(wallet, data, manifest) {
     check(await c.FarmRoster.home()===a.Homestead&&await c.PaidDraw.game()===a.Genesis,
       'Farm or draw contract belongs to another round.')
     const drawCode=await provider.getCode(paid)
-    check(drawCode!=='0x','Missing starter grant contract.')
+    check(drawCode!=='0x','Missing PaidDraw contract.')
     const targets={...manifest,addresses:{...a,PaidDraw:paid},codeHashes:{...manifest.codeHashes,PaidDraw:keccak256(drawCode)}}
     const reload = async () => {
       await assertSession()
@@ -173,7 +173,7 @@ async function openPlayer(wallet, data, manifest) {
       check(tx.to === targets.addresses[target], 'Unexpected transaction destination.')
       let spender
       if (method === 'approve') {
-        spender = approvalSpender({action,entry}, manifest, tx, !!c.Seed.FIXED_SUPPLY)
+        spender = approvalSpender({action,entry}, manifest, tx, !!(c.Seed.MAX_SUPPLY||c.Seed.FIXED_SUPPLY))
         check(result === true && await c[target].balanceOf(account) >= args[1],
           'Token approval failed or your balance changed. Refresh before approving.')
       }
@@ -183,8 +183,8 @@ async function openPlayer(wallet, data, manifest) {
       const {gas, target, method, spender, ...tx} = await prepare(op)
       check(target === approved.target && method === approved.method && spender === approved.spender &&
         Object.keys(tx).every(key => tx[key] === approved[key]), 'Transaction changed. Review it again.')
-      if(target==='PaidDraw')check(await c.Genesis.paidDraw()===paid,'The grant contract changed.')
-      const related=spender?[spender]:method==='activateAtGrant'?['USDC','PaidDraw']:
+      if(target==='PaidDraw')check(await c.Genesis.paidDraw()===paid,'The PaidDraw contract changed.')
+      const related=spender?[spender]:method==='activate'?['USDC']:
         target==='PaidDraw'?['Genesis','Seed','GenesisCharacters','Homestead']:method==='equip'?['PaidDraw']:[]
       await checkTargets(provider, targets, tx, target, related)
       await assertSession()

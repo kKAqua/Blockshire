@@ -22,7 +22,7 @@ export async function liveTraits(ctx,card,traits) {
     const result=new Map(talents.withTalents({attributes},bonuses,category===3).attributes.map(t=>[t.trait_type,t.value]))
     if(category===0&&c.PaidDraw?.characterName){
       const token=BigInt(card.character?.id??card.id)
-      const [name,used]=await Promise.all([c.PaidDraw.characterName(token,at),c.PaidDraw.characterGranted(token,at)])
+      const [name,used]=await Promise.all([c.PaidDraw.characterName(token,at),c.PaidDraw.everEquipped(token,at)])
       if(typeof name!=='string'||name&&!/^[a-zA-Z0-9]{1,10}$/.test(name)||typeof used!=='boolean')throw Error('Invalid character traits.')
       result.set('Character Name',name||card.name||'Character #'+token)
       result.set('Name Status',name?'Named':'Unnamed')
@@ -154,7 +154,19 @@ export async function liveTraits(ctx,card,traits) {
     const cost=await c.TalentLogic.materialCost(id,at)
     set(id<5000?'Units to craft Feed':'Units to craft Fertilizer',cost||'Unavailable')
   }
-  if(card.collection==='Items'||(card.collection==='Farm'&&[4,6].includes(Math.floor(id/1000)))){
+  if(c.Monetary&&card.collection==='Farm'&&[4,6].includes(Math.floor(id/1000))){
+    const [stock,reserve]=await c.Monetary.pools(id,at)
+    set('Pool stock',stock)
+    set('Pool reserve',ctx.formatEther(reserve*10n**16n)+' SEED')
+    for(const buy of [true,false]){
+      const label=buy?'Official sale':'Official buyback'
+      if(buy&&stock<=1n){set(label,'Unavailable');continue}
+      try{
+        const [,,total]=await c.Monetary.quote(id,buy,1n,at)
+        set(label,ctx.formatEther(total)+' SEED · 1 unit, tax included')
+      }catch{set(label,'Unavailable')}
+    }
+  }else if(card.collection==='Items'||(card.collection==='Farm'&&[4,6].includes(Math.floor(id/1000)))){
     const [,,terms]=await c.OfficialStore.quote(a[card.collection],id,at)
     const price=value=>value?ctx.formatEther(value)+' SEED':'Unavailable'
     set('Official sale',price(terms.sale))

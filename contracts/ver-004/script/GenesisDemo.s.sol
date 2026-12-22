@@ -40,7 +40,7 @@ contract GenesisDemo {
         _play(game, source, usdc, address(0xB0B), 99);
         require(usdc.balanceOf(address(game.treasury())) == 2e6);
         _grow(game);
-        require(game.seed().totalSupply() == 160_000 ether);
+        require(game.seed().balanceOf(address(0xB0B)) == 0);
         return (game.admitted(), game.assigned(), game.seed().totalSupply(), game.seed().balanceOf(address(0xA11CE)));
     }
 
@@ -50,13 +50,11 @@ contract GenesisDemo {
         vm.startPrank(alice);
         farm.plant(0, 0);
         vm.stopPrank();
-        // This local fixture has no bound buyback pool. Bob funds the isolated
-        // redemption example from his grant. The treasury keeps both purchases.
-        vm.startPrank(address(0xB0B));
-        require(game.seed().transfer(address(farm), 6 ether));
-        vm.stopPrank();
+        // This isolated legacy fixture tests planting without any cash or seed inventory.
+        (address first, uint256 key, uint8 crop, uint8 left, bool assigned) = game.paidDraw().starterPlanting(0);
+        require(first == alice && assigned && key == 0 && crop == 0 && left == 5);
 
-        // Aster gives +5% on Plains wheat; calculate the exact maturity boundary.
+        // Aqua gives +5% on Plains wheat; calculate the exact maturity boundary.
         uint256 start = block.number;
         uint256 due = (uint256(farm.duration(0, AssetRegistry.Climate.Plains)) * 100 + 104) / 105;
         vm.roll(start + due - 1);
@@ -66,12 +64,7 @@ contract GenesisDemo {
         vm.startPrank(alice);
         farm.harvest(0);
         require(farm.farmGoods().balanceOf(alice, 4000) == 3);
-        farm.redeem(0, 3);
-        require(farm.farmGoods().balanceOf(alice, 4000) == 0);
-        require(game.seed().balanceOf(alice) == 1_001 ether);
-        require(game.seed().balanceOf(address(farm)) == 0);
-        require(game.seed().balanceOf(address(game.treasury())) == 10 ether);
-        require(game.seed().balanceOf(address(0xB0B)) == 989 ether);
+        require(game.seed().balanceOf(alice) == 0);
         vm.stopPrank();
     }
 
@@ -79,7 +72,7 @@ contract GenesisDemo {
         vm.startPrank(player);
         token.faucet();
         token.approve(address(game), 1e6);
-        game.activateAtGrant(token, 1e6, 1, 1_000 ether);
+        game.activate(token, 1e6, 1);
         require(token.balanceOf(player) == 999e6);
         for (uint8 i; i < 3; i++) {
             Genesis.Category category = Genesis.Category(i);
@@ -96,11 +89,10 @@ contract GenesisDemo {
         Homestead farm = game.homestead();
         (,,,,, uint256 founder) = game.draws(game.requestOf(player, Genesis.Category.Character));
         farm.equip(AssetRegistry.Kind.Character, founder);
-        require(game.seed().balanceOf(player) == 1_000 ether);
+        require(game.seed().balanceOf(player) == 0 && game.paidDraw().everEquipped(founder));
         farm.equip(AssetRegistry.Kind.Farm, word == 0 ? 0 : 2);
         farm.equip(AssetRegistry.Kind.House, word == 0 ? 0 : 2);
-        game.seed().approve(address(farm), 5 ether);
-        farm.buy(3000, 1);
+        require(farm.farmGoods().balanceOf(player, 3000) == 0);
         vm.stopPrank();
     }
 }

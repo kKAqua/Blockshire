@@ -3,7 +3,7 @@
 <a id="economy"></a>
 ## Special chapter · One currency and public finances
 
-**[SEED issuance, commodity markets and public finances](ver-004/MONETARY.en.md)** · Adopted policy and seven diagrams for the next release. Calibration and on-chain settlement are pending.
+**[Genesis 13 monetary rules and diagrams](ver-004/MONETARY.en.md)** · [Opening inventories](ver-004/ECONOMY.zh-CN.md) · [Player guide](ver-004/MECHANICS.en.md)
 
 [Real-world references](ver-004/MONETARY.en.md#real) · [Fund flows](ver-004/MONETARY.en.md#flow) · [Quotes](ver-004/MONETARY.en.md#pool) · [Issuance and burns](ver-004/MONETARY.en.md#mint) · [Taxes and budgets](ver-004/MONETARY.en.md#budget) · [Price index](ver-004/MONETARY.en.md#index) · [Goods and consumption](ver-004/MONETARY.en.md#goods) · [Calibration](ver-004/MONETARY.en.md#release)
 
@@ -28,10 +28,10 @@ flowchart TD
     B -.->|Room for future issuance only| I
 ```
 
-The following sections preserve earlier releases. The RC4 one-time mint of 160,000 SEED, 1,000 SEED starter grant and fixed buyback prices are historical settings only.
+These rules apply to fresh Genesis 13 deployments. Existing rounds keep their contracts and assets.
 
 <a id="v004"></a>
-## Ver. 004 RC4 · Multiple farms and asset transfers
+## Ver. 004 Genesis 13 · Multiple farms and asset transfers
 
 **Pending a fresh deployment.** The numbers below correspond to the original white paper chapters. [Full rules and defaults](ver-004/MECHANICS.en.md) · [简体中文](MECHANICS.zh-CN.md#v004) · [Editor practice](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004)
 
@@ -40,11 +40,11 @@ The following sections preserve earlier releases. The RC4 one-time mint of 160,0
 <a id="v004-draw"></a>
 ### 04–05　Activation, initial sets and later releases
 
-Activation initially costs 1 test USDC on Base Sepolia. It locks the starter amount, initially 1,000 SEED, without paying it yet. The first equip of each character NFT earns a grant, in any generation. One wallet can earn multiple grants from different character IDs. Re-equipping or transferring a used token preserves its history. A short reserve allows equipment and a [later claim](ver-004/MECHANICS.en.md#grant) by the original wallet.
+Activate with 1 test USDC. First equip enables bound sowing for six wheat, four cane or three potato crops according to the first eligible farm. The character receives no cash.
 
 ```mermaid
 flowchart TD
-  A["Activate and lock grant terms"] --> B["Request a founder"]
+  A["Activate wallet"] --> B["Request a founder"]
   A -->|Open batches available| F
   B --> C["Applicant draws one house and one farm"]
   B --> D{"All 13 founders allocated?"}
@@ -63,7 +63,7 @@ Genesis has 13 characters, 39 houses (24 / 12 / 3) and 39 farms (13 / 13 / 13). 
 ```mermaid
 flowchart TD
   W["Wallet"] --> A["Equip one character"]
-  A -->|First equip of this ID| R["Wallet earns starter grant"]
+  A -->|First equip of this ID| R["Enable starter sowing"]
   W --> F["Equip farms, initially up to three"]
   W --> H["Separate houses"]
   H -->|One per farm| F
@@ -135,20 +135,21 @@ Repeated taming is allowed. Each wallet initially equips up to three pets in tot
 <a id="v004-trade"></a>
 ### 20–22　Balances, stock and settlement
 
-> This section records RC4. See [market pricing and tax](ver-004/MONETARY.en.md#pool) and [budgets](ver-004/MONETARY.en.md#budget) for the next release.
+> [Markets, issuance and taxes](ver-004/MONETARY.en.md#pool) · [Opening settings](ver-004/ECONOMY.zh-CN.md)
 
 ```mermaid
 flowchart TD
-  A["Activation, paid draws and name changes"] --> T["Treasury"]
-  S["Official sales, market fees and settled wishes"] --> R["Buyback pool"]
-  R --> J["Grants, buybacks and quest rewards"]
-  N["Official inventory"] --> P["Shop sales and wish prizes"]
-  N -->|Free stock| W["Admin withdrawals"]
-  T -->|Available funds| W
-  R -->|After commitments| W
+  A["Rename and draw receipts in SEED"] --> T["Unallocated income"]
+  S["Settled charges and taxes"] --> T
+  T --> R["Markets and public budgets"]
+  R --> J["Product pools and funded quests"]
+  T --> P["Burn"]
+  T --> W["Operations"]
+  T --> N["Strategic reserve"]
+  N -->|72 hour delay| R
 ```
 
-Supply is fixed at 160,000 SEED for the round. At the default rate the 13 founders can earn 13,000 SEED in total. Later character generations add potential grant costs. Houses and farms earn no grant. The combined view includes commitments and reserved prizes. Withdrawals reduce funds for future activity and exclude player escrow. The starting market fee is 2% per fill, rounded up to whole SEED. Houses and farms sell by unique ID. Separate assets stay with the seller. Permanent upgrades and crop state travel with the farm. [Treasury and settlement examples](ver-004/MECHANICS.en.md#vault)
+Opening supply is 77,000 SEED with a 240,000 cap. Use seven completed UTC days to scale the 0.75% daily rate. Issue at most 1,000 per day for residual deficits after recycling. Official trade tax is 1% and the player market charges the seller 2%.
 
 ---
 

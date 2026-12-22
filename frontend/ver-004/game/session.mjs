@@ -1,3 +1,5 @@
+import {bindMonetary} from './commodity.mjs'
+import {readCounts,readPlanting} from './starter.mjs'
 import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=1'
 import {aggregate} from './rpc-aggregate.mjs?v=1'
 import {validPlan,verifyTargets} from './actions.mjs?v=buyback1'
@@ -74,7 +76,7 @@ async function verify(provider, m, c, abi, report) {
     TriggerRegistry:'controller',GameEngine:'attributes factory inventories',AttributeRegistry:'game talents controller inventory',
     RoundRandomness:'roundId roundFactory genesis wildlife i_vrfV2PlusWrapper maxFee',
     Homestead:'balanceRules epochBlock gameTick admission wildlife items currency characters houses farms shop attributes engine farmGoods talentLogic',
-    Seed:'issuer plan FIXED_SUPPLY totalSupply',Wildlife:'habitat home source reader workshop',Marketplace:'game pets items seed treasury characters houses farms farmGoods launchPolicy launchBoard',
+    Seed:'issuer plan MAX_SUPPLY totalSupply monetary',Wildlife:'habitat home source reader workshop',Marketplace:'game pets items seed treasury characters houses farms farmGoods launchPolicy launchBoard',
     Workshop:'home ranch',Farm:'tools issuer reader',Items:'tools issuer reader',Houses:'isFarm issuer reader',Farms:'isFarm issuer reader',
     GenesisCharacters:'issuer reader',USDC:'symbol decimals',
     Habitat:'wildlife registry',CharacterVault:'store',HouseVault:'store',FarmVault:'store',PetVault:'store',ItemVault:'store',
@@ -137,11 +139,10 @@ async function verify(provider, m, c, abi, report) {
       c.Farm.interface.hasFunction('safeTransferFrom(address,address,uint256,uint256,bytes)'),
       'The animal market and farm contracts do not match this round.')
   }
-  check(c.Seed.interface.hasFunction('FIXED_SUPPLY')&&c.Seed.interface.hasFunction('availableReserve'),
-    'This game requires the fixed-supply SEED deployment.')
-  const fixed=160000n*10n**18n
-  const [cap,supply]=await Promise.all([c.Seed.FIXED_SUPPLY({blockTag}),c.Seed.totalSupply({blockTag})])
-  check(cap===fixed&&supply===fixed,'The published SEED supply could not be confirmed.')
+  check(c.Seed.interface.hasFunction('MAX_SUPPLY')&&c.Seed.interface.hasFunction('monetary'),
+    'This game requires the SEED commodity market.')
+  const [cap,supply]=await Promise.all([c.Seed.MAX_SUPPLY({blockTag}),c.Seed.totalSupply({blockTag})])
+  check(cap===240000n*10n**18n&&supply>0n&&supply<=cap,'The published SEED supply could not be confirmed.')
   const creation=m.receipts.find(r=>r.action==='Genesis')
   const receipt=await provider.getTransactionReceipt(creation.hash)
   check(receipt?.status===1 && receipt.contractAddress===m.addresses.Genesis && receipt.blockHash===creation.blockHash,
@@ -153,6 +154,12 @@ export async function loadState(c,a,account,provider,rows,selection) {
   const [active,playingNow,balance,mint] = await Promise.all([
     c.Genesis.active(account,at),c.Homestead.canPlay(account,at),c.Seed.balanceOf(account,at),c.RoundPolicy.paused(2,at)])
   const journey=await readOnboarding(c,a,account,at,active)
+  if(active&&c.PaidDraw&&journey.draws?.[0]){
+    const ids=journey.draws[0].held
+    const [limits,records]=await Promise.all([readCounts(c,at),Promise.all(ids.map(id=>readPlanting(c,account,id,at)))])
+    journey.starterCounts=limits
+    journey.starters=Object.fromEntries(ids.map((id,i)=>[id,records[i]]))
+  }
   const farmRoster=await readFarmRoster(c,account,at,journey.draws?.[2],rows,selection,journey.draws)
   c=farmView(c,account,farmRoster?.active)
   const playing=farmRoster?.active!==undefined?await c.Homestead.canPlay(account,at):playingNow
@@ -252,11 +259,11 @@ export async function connect(wallet, assets, report, changed) {
     check(!pending(),'Check your previous wallet request before continuing.')
     check(validPlan(a,steps,account),'Unknown action or approval. Check the amount and recipient.')
     check(mode==='unsupported'||mode==='supported','Separate confirmations are required.')
-    const activation=steps.find(s=>s.method==='activateAtGrant')
+    const activation=steps.find(s=>s.method==='activate')
     if(activation){
-      const [,price,version,grant]=activation.args
+      const [,price,version]=activation.args
       check(a.USDC===circleUSDC,'Unexpected USDC address.')
-      await prepareStart({action:steps.length===2?'authorize':'activate',token:'USDC',price,version,grant},c,a,account)
+      await prepareStart({action:steps.length===2?'authorize':'activate',token:'USDC',price,version},c,a,account)
     }
     const selected=session.state.farmRoster
     const routed=farmSteps(c,a,selected,steps)
@@ -314,6 +321,7 @@ export async function connect(wallet, assets, report, changed) {
     await identity()
     report('Checking game contracts…')
     const [mode]=await Promise.all([capability(reads,account),verify(provider,m,c,data.abi,report)])
+    m.monetary=await bindMonetary(c,a,provider,Contract,keccak256)
     m.paidDraw=await bindPaidDraw(c,a,provider,Contract,keccak256)
     m.farmRoster=await bindFarmRoster(c,a,provider,Contract,keccak256)
     report('Loading your farm…')

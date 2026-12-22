@@ -11,7 +11,7 @@ import { catalog } from './rounds.mjs'
 import { kitData } from './browser-kit.mjs'
 import { publicCreations, publicActions, atomicGroups, circleUSDC, previousTags, releaseTag, checkStoreRuntime, checkFeederRuntime, checkBalanceBinding, balanceProxyRuntime } from './deploy-core.mjs'
 
-test('public Ver. 004 RC4 release matches the CLI with exactly ten creation artifacts and no account',async t=>{
+test('public Ver. 004 RC4 release matches the CLI with exactly eleven creation artifacts and no account',async t=>{
   const base=mkdtempSync(join(tmpdir(),'blockshire-check-'))
   const dest=join(base,'deploy')
   t.after(()=>rmSync(base,{recursive:true,force:true}))
@@ -30,7 +30,7 @@ test('public Ver. 004 RC4 release matches the CLI with exactly ten creation arti
     const snapshot=JSON.parse(readFileSync(join(base,row.metadata)))
     const values=Object.fromEntries(snapshot.attributes.map(a=>[a.trait_type,a.value]))
     assert.equal(values['Feeder capacity per pen (meals)'],48)
-    assert.equal(values['Feeder unlock per pen (SEED)'],120)
+    assert.equal(values['Feeder unlock per pen (SEED)'],80)
     assert.equal(values['Feeder capacity (meals)'],undefined)
     assert.match(values['Automatic feeding'],/^Shared pen stock/)
     for(const region of ['Plains','Coast','Highlands']){
@@ -57,13 +57,13 @@ test('public Ver. 004 RC4 release matches the CLI with exactly ten creation arti
   assert.doesNotMatch(page('index.html')+page('page.mjs'),/ver-003|RC[1235]|\.\/rc\d+\/deploy|showPrevious|recover-links/)
   assert.ok(page('page.mjs').includes('/Blockshire/ver-004/usdc-deploy/'))
   assert.ok(page('page.mjs').includes("['BlockShire','ver-004','usdc-deploy',plan.chainId,plan.tag,account]"))
-  assert.match(page('index.html'),/<progress id="progress" max="19"/)
+  assert.match(page('index.html'),/<progress id="progress" max="22"/)
   assert.doesNotMatch(page('index.html')+page('page.mjs'),/USDT|MockUSDC/)
-  assert.equal(publicActions.length,19)
+  assert.equal(publicActions.length,22)
   assert.deepEqual(Object.keys(actionLabels).sort(),[...publicActions].sort(),'Each wallet request needs a display label')
   for(const action of publicActions)assert.ok(actionLabels[action].trim())
   assert.deepEqual(atomicGroups[3],['fund','open USDC'])
-  assert.equal(publicActions.length-atomicGroups.reduce((n,g)=>n+g.length-1,0),14)
+  assert.equal(publicActions.length-atomicGroups.reduce((n,g)=>n+g.length-1,0),16)
   assert.equal(release.tag,'ver-004-rc4')
   assert.equal(release.usdc,circleUSDC)
   assert.equal(data.abi.USDC.find(e=>e.name==='decimals').outputs[0].type,'uint8')
@@ -80,7 +80,7 @@ test('public Ver. 004 RC4 release matches the CLI with exactly ten creation arti
   for(const count of [1,2,3])checkPrior({...progress,addresses:{},receipts:progress.receipts.slice(0,count)},plan,kit)
   for(const addresses of [{},{USDC:plan.deployer},{USDC:circleUSDC,MockUSDT:plan.deployer}])
     assert.throws(()=>checkPrior({...progress,addresses},plan,kit),/USDC/)
-  assert.throws(()=>checkPrior({...progress,receipts:[...progress.receipts,{action:'open USDT'}]},plan,kit),/19/)
+  assert.throws(()=>checkPrior({...progress,receipts:[...progress.receipts,{action:'open USDT'}]},plan,kit),/22/)
   for(const usdc of [undefined,plan.deployer])await assert.rejects(decodeKit({...release,usdc},data,read),/USDC/)
   const mock={...data.abi,USDC:[...data.abi.USDC,{type:'function',name:'faucet'}]}
   const mockHash=createHash('sha256').update(JSON.stringify(mock,null,2)+'\n').digest('hex')
@@ -88,9 +88,9 @@ test('public Ver. 004 RC4 release matches the CLI with exactly ten creation arti
   delete cli.plan.deployer
   assert.deepEqual(kit.plan,cli.plan)
   assert.equal(kit.abiText,cli.abiText)
-  assert.equal(Object.keys(kit.artifacts).length,38)
+  assert.equal(Object.keys(kit.artifacts).length,39)
   assert.equal(kit.artifacts.USDC.bytecode.object,'0x')
-  assert.equal(readdirSync(join(dest,'contracts')).length,10)
+  assert.equal(readdirSync(join(dest,'contracts')).length,11)
   const compiled=catalog(false)
   const store=compiled.OfficialStore.deployedBytecode.object
   checkStoreRuntime(store)

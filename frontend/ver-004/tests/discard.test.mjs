@@ -88,8 +88,8 @@ test('staged quantities, edits and cancellation leave the bag untouched until a 
   await Promise.all([confirm.onclick(),confirm.onclick()])
   assert.equal(all('discard-success').length,1)
   assert.equal(all('discard-row').length,0)
-  assert.deepEqual([s.wheat,s.eggs,s.seed],[3,1,1000])
-  assert.deepEqual([s.unlisted[4000],s.unlisted[6000]],[3,1])
+  assert.deepEqual([s.wheat,s.eggs,s.seed],[3,1,0])
+  assert.deepEqual([s.unlisted[4000],s.unlisted[6000]],[19,10])
 })
 
 test('a stale batch fails together and requires a fresh review',async t=>{
@@ -101,7 +101,7 @@ test('a stale batch fails together and requires a fresh review',async t=>{
   s.eggs=1
   await all('discard-confirm')[0].onclick()
   assert.equal(s.wheat,2)
-  assert.equal(s.unlisted?.[4000],undefined)
+  assert.equal(s.unlisted?.[4000],16)
   assert.equal(all('discard-success').length,0)
   await find('Refresh backpack').onclick()
   assert.ok(all('discard-review')[0].disabled)

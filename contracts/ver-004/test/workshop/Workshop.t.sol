@@ -22,6 +22,7 @@ abstract contract WorkshopFixture is EconomyFixture {
     }
 
     function _open() internal {
+        _earn(ALICE, 1000 ether); // Existing earnings for purchases and expansion.
         station = wild.workshop();
         tools = home.items();
         for (uint8 k; k < 3; ++k) {
@@ -284,7 +285,7 @@ contract SupplyTest is WorkshopFixture {
 
     function testToolsTradeAndActivationAreIndependent() public {
         _open();
-        _firstEquip(BOB);
+        _fundedEquip(BOB);
         Marketplace market = Marketplace(vm.deployCode("Marketplace.sol:Marketplace", abi.encode(game)));
         vm.startPrank(ALICE);
         items.setApprovalForAll(address(market), true);
@@ -305,7 +306,7 @@ contract SupplyTest is WorkshopFixture {
 contract InventoryIntegrationTest is WorkshopFixture {
     function testBuybackBurnsBucketButCannotRestoreClaimOrWater() public {
         _open();
-        _firstEquip(BOB);
+        _fundedEquip(BOB);
         shop.setPrice(Traits.Category.Bucket, 1, 7003, 1 ether, 1 ether, true, 1, 1 ether);
         shop.setCategoryBudget(Traits.Category.Bucket, 1 ether);
         vm.startPrank(BOB);

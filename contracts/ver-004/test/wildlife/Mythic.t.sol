@@ -26,28 +26,13 @@ contract MythicTest is FarmScenario {
         vm.stopPrank();
     }
 
-    function _priorEarnings() internal pure override {}
-
     function _progress() private {
-        // This standalone legacy farm redeems from its own balance. Ten
-        // participating wallets contribute their starter funds through normal
-        // activation, first equip and ERC-20 transfers, without a treasury withdrawal.
+        // Isolated legacy redemption fixture. Move existing funds, without
+        // creating a reward for activating or equipping a character.
         uint256 supply = game.seed().totalSupply();
-        for (uint160 i; i < 10; ++i) {
-            address sponsor = address(0xF000 + i);
-            dollar.faucet(sponsor, 1e6);
-            vm.startPrank(sponsor);
-            dollar.approve(address(game), 1e6);
-            game.activate(dollar, 1e6, 1);
-            uint256 draw = game.requestDraw(Genesis.Category.Character);
-            source.deliver(game, draw, 0);
-            game.settleCharacters();
-            game.claim(Genesis.Category.Character);
-            (,,,,, uint256 founder) = game.draws(draw);
-            home.equip(AssetRegistry.Kind.Character, founder);
-            assert(game.seed().transfer(address(home), 1000 ether));
-            vm.stopPrank();
-        }
+        vm.startPrank(address(game.seed()));
+        assert(game.seed().transfer(address(home), 10_000 ether));
+        vm.stopPrank();
         assert(game.seed().balanceOf(address(home)) == 10_000 ether);
         for (uint256 batch; batch < 20; ++batch) {
             _wheat(ALICE, 100);

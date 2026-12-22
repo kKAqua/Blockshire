@@ -6,7 +6,7 @@ import { roundKey, publicRound, publishRound, storedRound, applyFinal, chooseRou
 import { atomicGroups, publicActions as actions } from '../scripts/deploy-core.mjs'
 const config = JSON.parse(readFileSync(new URL('../config/genesis.dashboard.json', import.meta.url)))
 const names = ('FarmBalance TalentLogic GenesisPlan TalentBook MintController OfficialStore BuybackTreasury TriggerRegistry ' +
-  'Habitat Workshop ItemVault CharacterVault HouseVault FarmVault PetVault EstateFactory FarmSupport BalanceFactory RoundFactory WorkshopFactory RoundPolicy ' +
+  'Habitat Workshop ItemVault CharacterVault HouseVault FarmVault PetVault MonetaryPolicy EstateFactory FarmSupport BalanceFactory RoundFactory WorkshopFactory RoundPolicy ' +
   'NpcBoard AttributeRegistry GameEngine RoundRandomness Genesis Homestead Wildlife Marketplace Seed ' +
   'GenesisCharacters Houses Farms Farm Items Treasury USDC Wrapper').split(' ')
 const sepoliaUSDC = '0x036CbD53842c5426634e7929541eC2318f3dCF7e'

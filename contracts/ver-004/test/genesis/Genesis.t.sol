@@ -99,7 +99,7 @@ contract GenesisTest {
         game.activate(dollar, 1e6, 1);
         vm.stopPrank();
         assert(dollar.balanceOf(address(treasury)) == 1e6);
-        assert(seed.balanceOf(ALICE) == 0 && game.paidDraw().grantAmount(ALICE) == 1_000 ether);
+        assert(seed.balanceOf(ALICE) == 0);
         assert(seed.totalSupply() == 160_000 ether && seed.availableReserve() == 160_000 ether);
     }
 
@@ -171,8 +171,8 @@ contract GenesisTest {
         game.setPrice(dollar, 1);
         vm.expectRevert(denied);
         treasury.withdraw(dollar, ALICE, 1e6);
-        vm.expectRevert(GenesisIssued.NotIssuer.selector);
-        seed.grant(ALICE);
+        (bool ok,) = address(seed).call(abi.encodeWithSignature("grant(address)", ALICE));
+        assert(!ok);
         vm.expectRevert(GenesisIssued.NotIssuer.selector);
         characters.mint(ALICE, 0);
         vm.expectRevert(GenesisIssued.NotIssuer.selector);

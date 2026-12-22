@@ -1,5 +1,5 @@
 // A local UI fixture. Uses actual Anvil transactions and never changes the current pointer.
-import { AbiCoder, Contract, parseEther } from 'ethers'
+import { AbiCoder, Contract, id, parseEther } from 'ethers'
 import { join } from 'node:path'
 import { directory, json, selectRound } from './rounds.mjs'
 
@@ -32,6 +32,34 @@ export async function alignClearMaturity(provider,home,duration,speed,offsets=[0
   throw Error('No clear forecast found')
 }
 
+// Only for a disposable Anvil round. Explicit operating expenses finance the
+// test actors. Discount two upgrades temporarily so the demo fits this budget.
+export async function demoBudget(provider,at,grower,buyer) {
+  if ((await provider.getNetwork()).chainId!==31337n ||
+      !/anvil/i.test(await provider.send('web3_clientVersion',[]))) throw Error('Fixtures require local Anvil')
+  const admin = await provider.getSigner(0)
+  const policy = at('MonetaryPolicy',admin)
+  const rules = at('FarmBalance',admin)
+  const set = async (pen,index,amount,wear) =>
+    (await rules.setExpansion(pen,index,amount,wear,await rules.balanceRevision())).wait()
+  const restore=[]
+  const reset=async()=>{while (restore.length) await set(...restore.pop())}
+  try {
+    for(const [pen,index,cost] of [[false,1,'200'],[true,0,'100']]){
+      const [original,wear]=await rules.expansion(pen,index)
+      await set(pen,index,parseEther(cost),wear)
+      restore.push([pen,index,original,wear])
+    }
+    for(const [player,amount] of [[grower,'400'],[buyer,'100']]) {
+      if(player) await (await policy.withdrawOperations(player,parseEther(amount),id('local demo expenses'))).wait()
+    }
+    return reset
+  } catch(error) {
+    await reset()
+    throw error
+  }
+}
+
 export async function prepare(provider, profile, tag, root) {
   if (profile !== 'local') throw Error('Fixtures require local Anvil')
   const m = await selectRound(provider,profile,tag,false,root)
@@ -60,9 +88,8 @@ export async function prepare(provider, profile, tag, root) {
   async function enter(player) {
     await send(faucet.connect(player).faucet())
     const [price,version] = await game.quotes(a.USDC)
-    const grant=await at('FarmBalance').starterGrant()
     await send(at('USDC',player).approve(a.Genesis,price))
-    await send(game.connect(player).activateAtGrant(a.USDC,price,version,grant))
+    await send(game.connect(player).activate(a.USDC,price,version))
   }
   await enter(grower)
   await enter(buyer)
@@ -74,8 +101,7 @@ export async function prepare(provider, profile, tag, root) {
     if (await game.status(grower.address,kind)!==4n) throw Error('Automatic delivery did not settle')
     await send(home.equip(kind,(await game.draws(id)).tokenId))
   }
-  // The second wallet can activate without a character. To fund its trade
-  // from the starter grant it must equip its own previously unused character.
+  // Equip a second character to exercise the independent buyer path.
   const customer = game.connect(buyer)
   await send(customer.requestDraw(0))
   const character = await customer.requestOf(buyer.address,0)
@@ -84,35 +110,40 @@ export async function prepare(provider, profile, tag, root) {
   if (await customer.status(buyer.address,0)!==4n) throw Error('Buyer character not delivered')
   await send(home.connect(buyer).equip(0,(await customer.draws(character)).tokenId))
   const craft=at('Workshop'), ranch=at('Wildlife'), seed=at('Seed')
-  for(const id of [7002,7003,7004,7005,7006]) await send(craft.claimTool(id))
-  const [land]=await craft.expansionCost(false,1)
-  const [pen]=await craft.expansionCost(true,0)
-  await send(seed.approve(a.Workshop,land+pen))
-  await send(craft.unlockPlot(1,land))
-  const seeds=BigInt(m.genesis.crops[0].seedCost)*4n
-  await send(seed.approve(a.Homestead,parseEther(String(seeds))))
-  await send(home.buy(3000,4))
-  const duration=await home.duration(0,1)
-  const due=(duration*90n+104n)/105n
+  if (await seed.balanceOf(grower.address) || await seed.balanceOf(buyer.address)) throw Error('Unexpected onboarding payment')
+  const restore=await demoBudget(provider,at,grower.address,buyer.address)
   const can=async()=>{
     if(!await craft.usesLeft(grower.address,7002)) await send(craft.drawWater(7002))
   }
-  // Two plots fit the starting grant. The first crop funds food and a listing,
-  // the second leaves a mature plot for the player.
-  for(const plots of [[0,1],[1]]) {
-    await alignClearMaturity(provider,home,due,speed)
-    for(const plot of plots) await send(home.plant(plot,0))
-    await advanceTicks(provider,due/2n,speed)
-    await can()
-    await send(home.waterPlots(plots))
-    await advanceTicks(provider,due-due/2n,speed)
-    if(plots.length===2) for(const plot of plots) await send(home.harvest(plot))
-  }
-  // One chicken, two complete climate-adjusted production cycles. Build the
-  // first pen in dry weather and fill it at the well before starting the cycles.
   const cycle=await ranch.cycle(0,1)
-  await alignClearMaturity(provider,home,cycle,speed,[0n,cycle,2n*cycle])
-  await send(craft.unlockPen(0,pen))
+  try {
+    for(const id of [7002,7003,7004,7005,7006]) await send(craft.claimTool(id))
+    const [land]=await craft.expansionCost(false,1)
+    const [pen]=await craft.expansionCost(true,0)
+    await send(seed.approve(a.Workshop,land+pen))
+    await send(craft.unlockPlot(1,land))
+    const seeds=BigInt(m.genesis.crops[0].seedCost)*4n
+    await send(seed.approve(a.Homestead,parseEther(String(seeds))))
+    await send(home.buy(3000,4))
+    const duration=await home.duration(0,1)
+    const due=(duration*90n+104n)/105n
+    // First sowings use character-bound planting. Paid seed stays in inventory.
+    // The first crop funds food and a listing,
+    // the second leaves a mature plot for the player.
+    for(const plots of [[0,1],[1]]) {
+      await alignClearMaturity(provider,home,due,speed)
+      for(const plot of plots) await send(home.plant(plot,0))
+      await advanceTicks(provider,due/2n,speed)
+      await can()
+      await send(home.waterPlots(plots))
+      await advanceTicks(provider,due-due/2n,speed)
+      if(plots.length===2) for(const plot of plots) await send(home.harvest(plot))
+    }
+    // One chicken, two complete climate-adjusted production cycles. Build the
+    // first pen in dry weather and fill it at the well before starting the cycles.
+    await alignClearMaturity(provider,home,cycle,speed,[0n,cycle,2n*cycle])
+    await send(craft.unlockPen(0,pen))
+  } finally { await restore() }
   await send(craft.drawWater(7003))
   await send(craft.fillTrough(0))
   await send(seed.approve(a.Wildlife,parseEther(String(m.genesis.breeds[0].cost))))

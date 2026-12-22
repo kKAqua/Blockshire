@@ -6,7 +6,7 @@
 
 总览统计工具箱使用情况和运营数据。按 `/` 搜索参数、资产编号或合约方法。「参数」将规则分为七组。「资产」提供单款编辑和批量对照。「系统」集中管理轮次、金库、操作记录和部署草稿。
 
-「系统 → 资金金库」按实际托管地址展示配方款项。新轮次的角色、房屋、农场、宠物与道具五类配方共用一个金库，SEED 和 NFT 余额各计一次。原有独立金库的清单仍按类别列出。内部划转将 SEED 送入回购池，将 NFT 送入官方库存。另有「提取资产」操作，可指定接收地址。合约共用地址时，操作记录按事件所属功能归类，权限仍按操作分别校验。
+「系统 → 资金金库」按实际托管地址展示配方款项。新轮次的角色、房屋、农场、宠物与道具五类配方共用一个金库，SEED 和 NFT 余额各计一次。原有独立金库的清单仍按类别列出。内部划转将 SEED 送入商店结算账户，将 NFT 送入官方库存。另有「提取资产」操作，可指定接收地址。合约共用地址时，操作记录按事件所属功能归类，权限仍按操作分别校验。
 
 在「系统 → 部署草稿」中选择「保存并同步」，同一浏览器、同一站点下的 Studio 和 Editor 可读取新配置。若定稿有更新，总览会列出需要复核的款式。保存前请核对定稿属性和配置差异。换设备前请导出配置。
 
@@ -24,17 +24,17 @@
 
 农牧参数、自动喂食槽状态及预存食物归属于本轮家园的 `balanceRules()` 实例。与 `BalanceFactory.implementation()` 核对实现后，使用实例地址读取规则、提交交易并检查事件。
 
-## 固定发行与可用储备
+## 货币发行与财政
 
-本轮创世一次发行 160,000 SEED，绑定后存入回购池。SEED 保留 ERC-20 的 18 位精度，游戏收付使用整枚正数。首次装配奖励、任务和回购从同一储备支付。「总览」显示扣除有效任务预留后的可用额。「系统 → 资金金库」分别显示总余额和预留额，不把两者相加。
+新轮次初始供应 77,000 SEED，最高存量 240,000。27 个农畜商品池共持有 73,000，公共预算 2,000，战略储备 1,500，运营资金 500。「系统 → 资金金库」核对余额、任务预留和每期发行。首发日不增发，补池优先使用已分配的财政收入，剩余需求受近七日活跃农场数、日率和每日额度约束。商品池按实际库存和配对资金报价，交易按 0.01 SEED 结算。
 
-- 钱包激活时锁定新手奖励金额，范围为 1 至 1,000 SEED。每枚人物 NFT 跨钱包、跨交易仅首次装配发放一次，所有世代均适用。同一钱包可通过不同人物获得多次奖励。储备不足时照常激活和装配，延迟支付的金额在原钱包名下累计。储备恢复后每次可领取一份。「系统 → 资金金库」显示已发放和待领取总额，人物详情显示各个 Token ID 是否已经使用过奖励资格。待领取金额单独统计，未从可用储备中预扣。
-- 装配中的 Unnamed 人物可由当前持有人免费命名一次。名称限 1 至 10 位英文字母或数字。官方默认名仅供展示，提交与默认名相同的名称也会消耗次数。命名后 Name Status 变为 Named，Renamed 为 Yes。未用的命名机会和已设置的名称随 NFT 转让，与首装奖励分别记录。
+- 激活和装配均不发放 SEED。每枚人物首次装配登记原钱包。首次合规免费播种锁定农场和本次额度，后续仅原钱包装配同一人物、在同一座配有房屋的农场使用。人物转售不会给买家新的播种资格。「参数 → 时间与激活 → 免费播种次数」按平原、海岸、高地分别设置 0–12 次，默认 6、4、3。已分配额度不追溯调整。首次播种后七天内整批失收可补种一次。人物首次装配和免费播种次数由事件分别统计。
+- 装配中的 Unnamed 人物可由当前持有人免费命名一次。名称限 1 至 10 位英文字母或数字。官方默认名仅供展示，提交与默认名相同的名称也会消耗次数。命名后 Name Status 变为 Named，Renamed 为 Yes。未用的命名机会和已设置的名称随 NFT 转让，与免费播种资格分别记录。
 - 已命名的人物可在广场公告牌付费改名。当前持有人需先装配该人物，选用和当前名称不同的合规新名称。每次改名默认 100 SEED，全部进入主金库。Genesis 管理员可在「参数 → 时间与激活」中调整为 1 至 10,000 整 SEED，设为 0 可关闭付费改名。
-- 任务每天全服最多 5,000 SEED，每个钱包最多 100 SEED。任一预算设为 0 即停止接新单，已接任务继续预留。基础奖励乘以倍率后向下取整，最低 1 SEED。
+- 每个 UTC 日的委托默认预算为全服 100、每个钱包 36 SEED。任一预算设为 0 即停止接新单。已接受的委托继续预留。
 - 玩家成交费率为 1 至 9,999 基点，默认 2%。每次成交按总价计算，向上取整。手续费和卖家净收入各不少于 1 SEED。默认费率下最低单价为 2 SEED，单价 51 SEED 的一件商品成交时扣 2 SEED，卖家收到 49 SEED。
-- 激活和付费抽卡收入进入主金库。Treasury 所有者可提取主金库资产或选择「SEED 划入储备」。Homestead 所有者可提取回购储备、官方库存和配方金库中的资产。若已绑定许愿池，刷新后还可提取池内的剩余资产。待结算或退款的 SEED 和已分配的奖品不可动用。
-- 在「系统 → 资金金库」点击来源旁的「提取资产」。选择游戏资产和具体编号，核对收款地址及余额变化。SEED 输入整枚，USDC 最多六位小数，ERC-721 每个编号一次一枚。需保留已承诺的任务奖励与待结算许愿占用的库存。转出官方库存时，在售数量自动压到剩余库存以内。
+- USDC 与 SEED 分账。主金库和商店结算账户内的 SEED 进入每日分配，不可直接提取。运营资金可单独提取，需填写用途。战略储备申请等待 72 小时，执行后只可补充市场，每次最多 20%，滚动七日累计最多 30%。
+- 在「系统 → 资金金库」点击「提取资产」，核对来源、收款地址、编号及数量。USDC 最多六位小数，ERC-721 每个编号一次一枚。已承诺的任务预算、商品池本金、待结算许愿资金和奖品均不可提取。
 - 转出后在「操作记录」核对 `Withdrawn` 或 `AssetWithdrawn`。沙盒余额为演示数据，旧轮次依照各自合约展示余额与额度。
 
 ## Genesis 首抽与付费批次
@@ -61,7 +61,7 @@ Homestead 管理员可将全服统一报价调整为 1 至 9,999 整 SEED。管�
 
 在总览、资产、游戏参数或官方商城中，点击「同步到工具箱」可核对差异并发布本浏览器的农牧快照。Editor 和 Studio 读取最近一次确认的快照。管理台不会自动发布试算，也不会把接收到的快照写入合约。打开旧版工具箱时，原有部署草稿与独立试算继续可用。
 
-- 快照包括改名费用、新手奖励金额、16 款种子的采收次数与再生周期、16 款种子和 11 款动物的极限寿命、动物照料时间、每栏储粮上限、喂食槽解锁价、牧场及商城领养券价格、四档活体收购比例、每日限量、品种日预算和共享分类预算。金额均为整 SEED。
+- 快照包括改名费用、分地形免费播种次数、16 款种子的采收次数与再生周期、16 款种子和 11 款动物的极限寿命、动物照料时间、每栏储粮上限、喂食槽解锁价、牧场及商城领养券价格、四档活体收购比例、每日限量、品种日预算和共享分类预算。金额均为整 SEED。
 - 「载入沙盒」会先展示差异，再按当前沙盒的生产周期和回购价校验。已连接钱包时，先断开连接再载入。库存、用量、回购开关和部署草稿保持原值。切换到其他页面更新快照后，先前的确认预览会失效。
 - 「系统 → 部署草稿 → 保存并同步」仍只保存部署初始配置和素材引用。农牧快照使用独立的版本记录，不包含地址、余额或玩家数据。换用不同浏览器或域名时，本地快照不会随账号迁移。
 
@@ -76,7 +76,7 @@ Homestead 管理员可将全服统一报价调整为 1 至 9,999 整 SEED。管�
 
 - 四档比例须严格递减。健康档最高 10,000 基点，濒死档可降至 0。收购档位会保留照料不佳的记录。补喂后，每次在健康状态收取有产出的产品最多恢复一档。
 - 基价取领养时牧场券价、当前牧场券价和官方商城券价中的最低值。基价乘以档位比例和剩余寿命占比，最后向下取整。结果不足 1 SEED 时不收购。
-- 每个品种默认每日收购 12 只、预算 600 SEED。日限量最高 65,535 只，预算最高 4,294,967,295 整 SEED。任一设为 0 即暂停该品种的活体收购。分类预算默认每天 3,000 SEED，所有品种和未兑换领养券共用，额度按 UTC 零点重置。
+- 每个品种默认每日收购 1 只、预算 120 SEED。日限量最高 65,535 只，预算最高 4,294,967,295 整 SEED。任一设为 0 即暂停该品种的活体收购。货币合约另限每日 3 只及 120 SEED，分类预算默认每天 120 SEED，所有品种和未兑换领养券共用，额度按 UTC 零点重置。
 - 调价保留当日用量。确认前核对品种、版本和共享额度。操作记录展示活体编号、品种、收购档位和实付金额。签名目标为本轮 OfficialStore，无须代币授权或转入 ETH。
 
 ## 极限寿命
@@ -95,7 +95,7 @@ Homestead 管理员可将全服统一报价调整为 1 至 9,999 整 SEED。管�
 | --- | --- | --- |
 | 饥饿、停产、濒死、饿死 | 9,000、18,000、540,000、1,296,000 游戏刻 | 空栏首次入栏时锁定，原栏清空后才采用新值 |
 | 储粮上限 | 每栏共 48 餐，可设 1–144 餐 | 与照料时限一起锁定，栏内最多 3 只动物共用同一个喂食槽 |
-| 自动喂食槽价格 | 每栏 120 整 SEED，可设 1–65,535 | 未解锁的牧栏使用新报价。已解锁的牧栏无须补差价 |
+| 自动喂食槽价格 | 每栏 80 整 SEED，可设 1–65,535 | 未解锁的牧栏使用新报价。已解锁的牧栏无须补差价 |
 
 四个时间点严格递增，首个必须晚于该品种所有可用地形的最长生产周期，最后一个最多 31,536,000 刻。改变生产周期或地形系数时一并检查饥饿时间。默认 1× 时每 2 秒 1 刻，每个游戏日 900 刻约 30 分钟。初始时限对应约 5 小时、10 小时、12 天 12 小时和 30 天。调速会改变实际等待时间。预览时确认单位、角色、地址和当前版本号。
 
@@ -133,6 +133,6 @@ The Homestead owner can tune hunger, production stop, critical health, starvatio
 
 Animals eat in order of their scheduled meal times. If meals are due together and there is too little food, priority starts at spot 1. At the next shortage with a tie, start after the last animal that ate. Restocking cannot make up missed meals. Collect a hungry animal’s pending produce first. Feed a critically hungry idle animal by hand. The remaining animals keep the shared stock when one leaves. A player can withdraw the remaining stock, and the contract automatically returns any leftovers when the pen is emptied.
 
-The feeder cannot start production, collect produce or refill water. The global feeder price starts at 120 whole SEED per pen. A later quote applies only to future unlocks. A player's stored food is outside official stock.
+The feeder cannot start production, collect produce or refill water. The global feeder price starts at 80 whole SEED per pen. A later quote applies only to future unlocks. A player's stored food is outside official stock.
 
 Set the listed total to zero to take stock off sale. Disable buybacks first if new purchases should also stop. Only the Homestead owner can call `burnProduce` to permanently destroy produce held by the official store. Check both current quantities before signing. A change to either value invalidates the request. Unlisted units are consumed first. The new listing is capped at the remaining inventory. The burn leaves player balances and SEED untouched. Read stock again after confirmation.

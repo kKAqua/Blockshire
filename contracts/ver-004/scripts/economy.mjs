@@ -14,11 +14,12 @@ const day = 900
 const minutes = 30
 const well = 10800
 const trough = 1036800
-const initial = 160000
-const grant = 1000
-const plots = [550, 900, 1400, 2100, 3000, 4200, 5600, 7500]
-const wear = [5, 10, 15, 20, 25, 30, 40, 55]
-const pens = [350, 1200, 3200]
+import {createMarket,goodsIds,trade} from '../../../frontend/ver-004/game/monetary.mjs'
+const launch=createMarket(null,0)
+const initial=launch.supply
+const plots=[500,800,1200,1800,2500,3400,4500,6000]
+const wear=[5,10,15,20,25,30,40,55]
+const pens=[120,800,2000]
 const climates = ['plains', 'coast', 'highlands']
 const sum = values => values.reduce((a, b) => a + b, 0)
 const fmt = value => Number(value.toFixed(2)).toString()
@@ -42,7 +43,7 @@ const wateringWear = taps * toolPrices[7002] / 100
 // Every resolved plot consumes one point, even for a dead crop with no yield.
 const sickleWear = toolPrices[sickle.id] / sickle.durability
 const fees = breeds.map(b => disposalFee(b.cost))
-const reserve = 50
+const reserve = 55
 const minimumRestart = crops[0].seedCost + toolPrices[7002] + toolPrices[sickle.id]
 const emergencyFee = Math.max(...fees) * 9
 const fullReplant = emergencyFee + minimumRestart + 8 * crops[0].seedCost
@@ -95,7 +96,7 @@ assert.ok(thirst.every(rate => rate >= evaporation))
 requireIncludes(balance, 'return(2500,5000,7500,plan.cropTags(id))')
 // Pin the candidate to the per-breed launch defaults and the global unlock quote.
 const care = { hunger: 9000, pause: 18000, critical: 540000, death: 1296000, capacity: 48 }
-const unlockPrice = 120
+const unlockPrice = 80
 const ticksPerMinute = day / minutes
 const hour = 60 * ticksPerMinute
 assert.deepEqual([care.hunger, care.pause, care.critical, care.death].map(t => t / hour), [5, 10, 300, 720])
@@ -110,7 +111,7 @@ requireIncludes(farmRules,'ANIMAL_LIFETIME='+animalLife)
 requireIncludes(farmRules,'CROP_LIFETIME=864000')
 for(const owner of [life,solidity('Genesis')])requireIncludes(owner,'FarmRules.defaultLife(tokenId)')
 for(const market of [life,solidity('Marketplace')])requireIncludes(market,'Economy.marketFee(')
-requireIncludes(economy,'Math.ceilDiv((paid/1ether)*rate,10000)*1ether')
+requireIncludes(economy,'Math.ceilDiv((paid/1e16)*rate,10000)*1e16')
 assert.equal(animalLife, 140 * dayAway)
 assert.equal(care.hunger * care.capacity, 10 * dayAway)
 assert.equal(care.critical, 300 * hour)
@@ -122,7 +123,7 @@ requireIncludes(balance, 'return(' + [care.hunger, care.pause, care.critical, ca
 const init = balance.match(/functioninitialize\([^{]+\{([^}]+)\}/)?.[1] ?? ''
 for (const word of ['home=IFarmOwner(farm)', '_initReserve()', 'disposalBps=500', 'lowerFee=2', 'upperFee=10',
   'volume=FarmRules.TROUGH_CAPACITY', 'evaporation=' + evaporation, 'wellRecovery=FarmRules.REFILL_BLOCKS',
-  'encounterRate=2000', 'starterGrant=' + grant + 'ether', 'plan=source']) requireIncludes(init, word)
+  'encounterRate=2000', 'starterCounts=StarterCounts(6,4,3)', 'plan=source']) requireIncludes(init, word)
 requireIncludes(solidity('WeatherRules'), 'if(mode==6)base=7500')
 requireIncludes(board, 'questScale=10000')
 requireIncludes(solidity('Marketplace'), 'FEE_BPS=200')
@@ -172,25 +173,20 @@ requireIncludes(life, 'safeTransferFrom(msg.sender,h.shop(),fee)')
 const pack = (row, bytes) => '0x' + [...row].reverse().map(n => n.toString(16).padStart(2 * bytes, '0')).join('')
 requireIncludes(balance, pack([...plots, ...pens], 2))
 requireIncludes(balance, pack([...wear, 1, 1, 1], 1))
-requireIncludes(assets, 'FIXED_SUPPLY=' + initial + 'ether')
-requireIncludes(assets, '_mint(address(this),FIXED_SUPPLY)')
-assert.equal(assets.split('contractSeedFactory')[0].split('_mint(').length, 2)
-requireIncludes(assets, '_transfer(address(this),pool,balanceOf(address(this)))')
-requireIncludes(assets, 'STARTER_GRANT=' + grant + 'ether')
-// One activation rate per wallet, one award per character across generations.
-// The earned balance accumulates on its original wallet when payouts are deferred.
-const admission = solidity('Admission'), draw = solidity('PaidDraw')
-requireIncludes(admission, 'amount=_quoteGrant(msg.sender)')
-assert.ok(!admission.includes('seed.grant('))
-requireIncludes(solidity('Equipment'), '.paidDraw().equipGrant(player,id)')
-requireIncludes(draw, 'grantAmount[player]=amount')
-assert.ok(!draw.includes('walletGranted'))
-requireIncludes(draw, 'characterGranted[tokenId]=true')
-requireIncludes(draw, 'pendingGrant[player]+=amount')
-requireIncludes(draw, 'pendingGrant[msg.sender]-=amount')
-requireIncludes(assets, 'id=nextCharacter++')
-requireIncludes(board, 'globalBudget=5000ether')
-requireIncludes(assets, 'amount=draw.grantAmount(player)')
+const monetary=solidity('MonetaryPolicy')
+requireIncludes(assets,'MAX_SUPPLY='+launch.cap+'ether')
+requireIncludes(monetary,'seed.settleSupply('+initial+'ether,0)')
+requireIncludes(monetary,'shares=['+launch.shares+']')
+requireIncludes(monetary,'x=['+goodsIds.map(id=>launch.pools[id].stock)+']')
+requireIncludes(monetary,'price=['+goodsIds.map(id=>launch.pools[id].reserve/launch.pools[id].stock)+']')
+requireIncludes(monetary,'demand=['+goodsIds.map(id=>launch.pools[id].demand)+']')
+for(const method of ['quote','allocate','dailyRelease'])requireIncludes(monetary,'Rules.'+method+'(')
+for(const part of ['PaidDraw','Equipment','Admission','FarmBalance','GenesisAssets']){
+  assert.doesNotMatch(solidity(part),/claimGrant|activateAtGrant|starterGrant|pendingGrant|equipGrant|FIXED_SUPPLY/)
+}
+requireIncludes(assets,'id=nextCharacter++')
+requireIncludes(solidity('PaidDraw'),'starterPlanting')
+requireIncludes(solidity('FeedReserve'),'feederPrice='+unlockPrice)
 requireIncludes(solidity('FarmRules'), 'REFILL_BLOCKS=' + well)
 requireIncludes(solidity('FarmRules'), 'TROUGH_CAPACITY=24*43200')
 for (const [cat, type] of [[5, 'Crop'], [7, 'Product']]) {
@@ -356,43 +352,25 @@ for (const [, id, units, base] of jobs) {
   const reward = Number(base)
   assert.ok(reward > value && reward < 2 * value, 'Task imbalance ' + id)
 }
-const totalBudget = limits[5].dailyCategoryBudget + animalLimits.dailyCategoryBudget + limits[7].dailyCategoryBudget
-// Repeated equipment of the same ID and secondary transfers cannot duplicate an award.
-// Concentrate every fresh ID in one wallet to stress the absence of a wallet cap.
-const founders = 13, taskHold = 5000
-function awardStress(later, hold = 0) {
-  let available = initial - hold, paid = 0, pending = 0
-  const seen = new Set(), quotes = [grant, 1]
-  function equip(wallet, id) {
-    if (seen.has(id)) return 0
-    seen.add(id)
-    const amount = quotes[wallet]
-    if (available >= amount) { available -= amount; paid += amount }
-    else pending += amount
-    return amount
-  }
-  for (let id = 0; id < founders + later; id++) {
-    assert.equal(equip(0, id), grant)
-    assert.equal(equip(0, id), 0)
-    assert.equal(equip(1, id), 0)
-  }
-  assert.equal(paid + pending, seen.size * grant)
-  assert.equal(available + paid + hold, initial)
-  return { later, earned: paid + pending, paid, pending, available, buybackGap: Math.max(0, totalBudget - available) }
-}
-const afterGrants = awardStress(0).available
-assert.deepEqual([totalBudget, afterGrants, afterGrants - totalBudget], [83000, 147000, 64000])
-const awards = [0, 59, 64, 147, 200].map(n => awardStress(n, taskHold))
-assert.deepEqual(awards.map(a => a.pending), [0, 0, 0, 5000, 58000])
-assert.deepEqual(awards.map(a => a.buybackGap), [0, 0, 5000, 83000, 83000])
-assert.equal(awardStress(200).pending, 53000)
-const awardRows = awards.map(a => [a.later, a.earned, a.paid, a.pending, a.available, a.buybackGap])
-const beforeChicken = grant - plots[0] - pens[0] - 2 * crops[0].seedCost
-const remaining = beforeChicken - breeds[0].cost
+const rows=goodsIds.map(id=>{
+  const m=createMarket(null,0),p=m.pools[id],x=p.stock,y=p.reserve
+  const q=trade(m,id,'sell',1)
+  const b=trade(m,id,'buy',1)
+  assert(q.total<b.total && p.stock===x && p.reserve>=y)
+  return [id,zh.get(id),x,y,y/x,p.demand/100,q.total]
+})
+const liquidity=sum(rows.map(r=>r[3]))
+assert.equal(liquidity,73000)
+assert.equal(liquidity+launch.ops+launch.npc+launch.strategy,initial)
+const starts=[0,7,2].map((i,k)=>{
+  const m=createMarket(null,0),units=crops[i].units,id=4000+i
+  const offers=Array.from({length:13},()=>trade(m,id,'sell',units).total)
+  return [zh.get(id),[6,4,3][k],units,offers[0],offers[12]]
+})
+assert.equal(starts[0][3],15.8)
 const fullBuild = sum(plots) + sum(pens) + toolPrices[7004] + 2 * toolPrices[7005]
-assert.equal(sum(wear), 200)
-assert.equal(fullBuild, 30280)
-assert.ok(afterGrants >= totalBudget && beforeChicken >= reserve && remaining >= minimumRestart)
+assert.equal(sum(wear),200)
+assert.equal(fullBuild,23900)
 
 // Topping up a partially filled can replaces only the missing water. Simulate a
 // complete 100-use tool to count leftover water discarded on its last use.
@@ -496,50 +474,12 @@ const waterRows = plans.map(([name, farms, plotCount, penCount], i) => {
 const fullDayWheat = 13 * 9 * Math.floor(1440 / (minutes * fastest)) * crops[0].units
 const wheatCap = Math.min(limits[5].units, Math.floor(limits[5].budget / crops[0].buyback))
 
-// Starter cash flow. First crop finishes before the first chicken is placed.
-// Each cycle lasts 2 days. Sell spare wheat and the previous cycle's egg.
-// Keep enough SEED for three more seed packs, a sickle, a can and a chicken slot reset.
-const reserveMealValue = breeds[0].amount * crops[breeds[0].food].buyback
-const feederAndOneMeal = unlockPrice + reserveMealValue
-const chickenMargin = productPrices[0].buyback - reserveMealValue
-const buildWithFeeders = fullBuild + pens.length * unlockPrice
-assert.equal(buildWithFeeders, 30640)
-const tripleBuild = 3 * buildWithFeeders + 2 * (toolPrices[7004] + toolPrices[7005])
-assert.equal(tripleBuild, 92320)
-let n = 0, cash = beforeChicken, unlockCycle = 0, unlockRemaining = 0
-const wheatSold = 2 * crops[0].units - breeds[0].amount
-while (cash < plots[1] + 3 * crops[0].seedCost + reserve) {
-  n++
-  if (n > 1) cash += productPrices[0].buyback - 2 * crops[0].seedCost
-  for (const [id, uses, capacity] of [[7002, 2 * taps, 100], [sickle.id, 2, sickle.durability]]) {
-    cash -= toolPrices[id] * (replacements(n * uses, capacity) - replacements((n - 1) * uses, capacity))
-  }
-  cash += wheatSold * crops[0].buyback
-  if (n === 1) cash -= breeds[0].cost
-  if (!unlockCycle && cash >= feederAndOneMeal + 2 * crops[0].seedCost + reserve) {
-    unlockCycle = n
-    unlockRemaining = cash - feederAndOneMeal - 2 * crops[0].seedCost
-  }
-  assert.ok(cash >= reserve)
-  assert.ok(n < 100)
-}
-assert.ok(n * 2 <= sickle.durability, 'Revisit starter sickle reserve')
-assert.ok(13 * n * wheatSold <= wheatCap && 13 * (n - 1) <= limits[7].units)
-
-
-// This path keeps the same active production and the first stored meal unused.
-// Delaying the sale of that meal reduces working SEED until the player sells it.
-let delayed = n, afterUnlock = cash - feederAndOneMeal
-while (afterUnlock < plots[1] + 3 * crops[0].seedCost + reserve) {
-  delayed++
-  afterUnlock += wheatSold * crops[0].buyback + productPrices[0].buyback - 2 * crops[0].seedCost
-  for (const [id, uses, capacity] of [[7002, 2 * taps, 100], [sickle.id, 2, sickle.durability]]) {
-    afterUnlock -= toolPrices[id] * (replacements(delayed * uses, capacity) - replacements((delayed - 1) * uses, capacity))
-  }
-  assert.ok(delayed < 100)
-}
-assert.deepEqual([n, unlockCycle, unlockRemaining, delayed, afterUnlock], [35, 5, 51, 40, 981])
-
+const reserveMealValue=breeds[0].amount*crops[breeds[0].food].buyback
+const chickenMargin=productPrices[0].buyback-reserveMealValue
+const buildWithFeeders=fullBuild+pens.length*unlockPrice+100
+const tripleBuild=3*buildWithFeeders+2*(toolPrices[7004]+toolPrices[7005])
+assert.equal(buildWithFeeders,24240)
+assert.equal(tripleBuild,73120)
 // Project a single occupied spot under the initial clock, without weather loss.
 // Adoption starts the care clock. A meal resets it. Collection first settles the
 // previous batch, then the same reserve is used at the idle interval.
@@ -711,22 +651,23 @@ function table(columns, rows) {
   const line = row => '| ' + row.join(' | ') + ' |'
   return [line(columns), line(columns.map(() => '---')), ...rows.map(line)].join('\n')
 }
-const report = `# BlockShire Ver. 004 RC4 农牧经济测算
+const report = `# BlockShire Ver. 004 Genesis 13 农牧经济测算
 
 适用于默认测试服配置。所有价格以游戏内 SEED 计，时间以游戏日计。1× 时钟按区块时间戳每 2 秒推进 1 刻，900 刻为 1 个游戏日，合 30 分钟。标明分钟、小时或现实天数的地方均按 1× 换算。收益表按当地基础周期测算，未计人物、房屋、宠物、首浇和加速道具。供水表另列现实分秒与首浇后的压力测试。
 
-## 先看开局
+## Genesis 13 开局
 
-激活时锁定该钱包的补助单价，默认每枚 ${grant} SEED。所有世代的人物 NFT 都在**这枚人物第一次成功装配**时取得一次补助。一个钱包先后首装三枚新人物可得 ${3 * grant} SEED。换回其中一枚、把它卖给新钱包再装配，都不会重复发放。单纯激活、持有或转账不触发补助，房屋、农场和宠物也不触发。
+激活与首次装配发放的现金均为 0。每枚新角色首次装配取得一次绑定配给。按首个已配屋农场的地形直接扣减播种次数。7 个现实日内全部失收且没有成功收获，可补种一次。五种起步工具每钱包各领一次。建议初期留 55 SEED 周转，后期留 135。
 
-回购池可用余额不足时仍可装配。未付补助累计在首次装配者的钱包里，资金补足后由该钱包逐笔补领。转让人物不会转走已获得的补助。每枚人物有一次免费命名机会。首次命名后，持有人可在广场公告牌付费改名，默认每次 100 SEED，费用进入收款金库。两种操作都要求当前装配该人物，名称限 1–10 个英文字母或数字。未使用的免费机会和已取的名字都随人物转让。付费改名不会恢复免费机会，也不影响补助。
+${table(['作物','免费播种次数','晴天收获量','首笔税后实收','同量第 13 笔'],starts)}
 
-以下开局以一枚人物的补助已经到账，且农场和小屋已装配为前提。
+## 官方交易
 
-- 平原的第一轮可以先种小麦。种子花 5，晴天收 4 份，共能卖 16。基础周期 60 分钟，及时首次手浇可缩至 54 分钟。收成前先别把鸡放进栏，以免提早开始饥饿计时。
-- 建议新手留 ${reserve} SEED 周转。用 ${grant} 中的 ${plots[0]} 开第二块地，${pens[0]} 开首栏，10 买两袋种子，先领齐五件免费工具。此时余 ${beforeChicken}。第一轮晴天收 8 份小麦，留 1 份当饲料，卖掉 ${wheatSold} 份后再花 ${breeds[0].cost} 买鸡，余 ${remaining + wheatSold * crops[0].buyback}。遇到歉收或额度用完，推迟买鸡。
-- 平原连续晴天手动养殖示例按每 2 天一轮、每地浇 4 次、首轮结束开始喂鸡。之后每轮卖 ${wheatSold} 份小麦和上轮的 1 枚蛋，补 2 袋种子。第 ${n} 轮结束时，约过去 ${n * 2 * minutes} 分钟。期间补购 ${replacements(n * 2 * taps, 100)} 把水壶，成功收割 ${n * 2} 格，首把镰刀还剩 ${sickle.durability - n * 2} 点耐久。手头可余 ${cash}，再花 ${plots[1]} 开第 3 块地，给三块地各补种一袋后还余 ${cash - plots[1] - 3 * crops[0].seedCost}。这个例子假定回购额度充足，未加任务奖励和交易等待时间。
-- 普通天气下每只动物用自产粮，扣除本可卖粮的收入后，${span(payback)} 轮可覆盖购入成本。栏位另计。3 只同种动物合计需 ${span(plotNeeds)} 块田持续供粮，建栏前宜备足一轮库存。
+开服共发行 ${initial} SEED，存量上限 ${launch.cap}。以下 27 个池合计 ${liquidity}，另有公共预算 2,000、战略储备 1,500、运营 500。每行试卖一份均从开池状态独立计算，已扣 1% 税，金额按分结算。
+
+${table(['编号','品种','实物','配对 SEED','开池比价','村庄人均日需求','试卖 1 份'],rows)}
+
+下文产出、饲料机会成本和收益比较沿用开池参考单价，供比较不同地形的生产效率。实际结算取交易池的整笔曲线报价。不能按表内单价批量卖出。财政、税费和发行详见[货币制度](MONETARY.zh-CN.md)。
 
 ## 作物
 
@@ -772,9 +713,9 @@ ${table(['品种', '首轮卖出亏损', '连续生产回本轮数', '半寿命�
 <a id="feeder"></a>
 ## 自动喂食槽与离线成本
 
-**解锁时机。** 每栏先建栏，再决定是否花 ${unlockPrice} SEED 安装自动喂食槽。费用进入回购池，一次覆盖 3 个位置，不含食物。手动喂食无需解锁。按开局路线同时买 2 袋种子、开第二地和首栏、买鸡并安装自动槽，一共要 ${grant - remaining + unlockPrice}，超过初始 ${grant}。建议先手动养殖。
+**解锁时机。** 每栏先建栏，再决定是否花 ${unlockPrice} SEED 安装自动喂食槽。费用计入国库收入，一次覆盖 3 个位置，不含食物。手动喂食无需解锁。请先通过卖货或委托积累余额，再按实际需求升级。
 
-- 按开局晴天案例，第 ${unlockCycle} 轮收完后约过去 ${unlockCycle * 2 * minutes} 分钟。此时多留一份小麦作储粮，付解锁费并补买两袋种子，手头还有 ${unlockRemaining} SEED。若继续手动收蛋喂鸡、暂不卖出这份储粮，达到第三块地和周转金目标会从第 ${n} 轮推迟到第 ${delayed} 轮，约多 ${(delayed - n) * minutes * 2} 分钟。
+
 - 晴天一枚蛋回购 ${productPrices[0].buyback}，扣一份自产小麦的机会成本 ${reserveMealValue}，每只每轮毛利 ${chickenMargin}。解锁费相当于一只鸡 ${Math.ceil(unlockPrice / chickenMargin)} 轮、三只鸡同批 ${Math.ceil(unlockPrice / (3 * chickenMargin))} 轮毛利。**这仅衡量开支大小。** 自动进食不会多生产一枚蛋，手动养殖也能获得同样的正常产量。
 
 ### 满槽能供同栏动物吃多久？
@@ -821,7 +762,7 @@ ${table(['品种', '每餐原料', '空闲 ' + idleMeals + ' 餐', '未收取 ' 
 - 作物死亡不产出。收割或清理一格都耗 1 点镰刀耐久。9 格全损需 9 点，折合 ${fmt(9 * sickleWear)} SEED。已有足够耐久时不扣现金，耐久不够且无备用镰刀时需要一次花 ${toolPrices[sickle.id]} 补购。
 - 在栏动物死亡后停止饮水和进食，仍占原槽。可以出栏保留死亡状态的 ERC-721，也能出售。买家收到同一只已死亡的动物，无额外强制清理费。只有明确选择付费销毁才收清理费，每只按当前品种购价的 5% 向下取整，最低 2、最高 10 SEED，费用进入官方回购池。下表按自愿付费销毁测算。
 - 卸下或转出农场会将动物全部移回原主钱包，已完成且仍有产量的畜产物归原主，未完成的当轮产物取消。清空最后一个位置时退回整栏余粮。出栏不重置年龄和饥饿计时。仅卸下人物或房屋不会强制出栏。
-- 若开局先买鸡，余 ${remaining}，一次鸡死亡清理需 ${fees[0]}，剩 ${remaining - fees[0]}。免费工具还在时足够补种。如果水壶和镰刀都丢失，既要清理鸡又要恢复一格小麦，至少要 ${minimumRestart + fees[0]}。这就是建议等首批麦子卖出再买鸡的原因。
+
 
 下表假设同时损失多只动物。复种列包括清完所有死畜、补一把水壶和镰刀、再买一粒小麦种子。保有其中一件工具就少留 20。种田可先于清栏恢复，资金紧张时先留足种田所需的 ${minimumRestart}。
 
@@ -876,27 +817,13 @@ ${table(['方案', '作物和畜群', '总地块', '总栏数', '日均需水', 
 
 三场快收需要日恢复量的 ${fmt(stress[3].daily / day)} 倍，首次取水不足发生在第 ${stress[3].failure} 刻。三场各开 3 地 1 栏，或在 27 地同时换种长周期作物，都能在上述条件下持续生产。是否有足够的粮食、工具和回购额度仍须另算。
 
-## 天气与现金流
+## 交易与资金核对
 
-按四季等长、成熟日均匀分布估算。雨占 20%，产量乘 1.2。平原、海岸夏季雷暴占 10%，死亡率 5%，存活产量乘 0.7。平原冬季雪占 25%，死亡率 8%，存活产量乘 0.6。高地全年雪占 30%，适生系数为 8 的品种产量乘 1.2，其余死亡率 3%，存活产量乘 0.75。天气死亡时本轮产量为零。恢复同等畜牧产能需腾出原槽并补购动物。合约对非整数产量按余数概率进位。受损或饥饿乘 0.75，不计入正常经营表。
-
-- 全轮固定发行并一次划入回购池的 SEED 共 ${initial}。种子、动物、开拓、自动喂食槽解锁、工具、动物清理和购买官方挂牌商品的款项回流池中。作物每个 UTC 日全服限 ${limits[5].dailyCategoryBudget}，每种同时限 ${limits[5].units} 件和 ${limits[5].budget}。畜产全服限 ${limits[7].dailyCategoryBudget}，每种同时限 ${limits[7].units} 件和 ${limits[7].budget}。活体另限 ${animalLimits.dailyCategoryBudget}。三类全服日上限合计 ${totalBudget}，只代表满额成交的压力情景，开局不会预扣。UTC 零点只重置额度。忽略回流和任务预留，初始余额能支付 ${Math.floor(initial / totalBudget)} 个满额回购日。${founders} 枚创世人物各在首装时领取 ${grant} 后剩 ${afterGrants}，支付一个满额日后余 ${afterGrants - totalBudget}。
-- 13 人都按上述开局推进到第 3 块地，约 ${n} 小时内共需卖 ${13 * n * wheatSold} 份麦和 ${13 * (n - 1)} 枚蛋，低于单品及品类上限。若 13 人全开 9 块地、晴天首浇后全天无间断单种小麦，约有 ${fullDayWheat} 份产量，当日官方最多接收 ${wheatCap} 份，约占 ${fmt(wheatCap * 100 / fullDayWheat)}%。满级农场需要分散品种、留粮养殖或进行玩家交易。表中按回购价估值的利润只在成交时兑现。
-- 8 类交付任务逐一核对材料成本，包括两条合成路线。默认整枚奖励低于从官方买齐原料的最低成本，且高于按回购价直接出售自产材料。接单时由回购池预留任务奖励，按 UTC 日计算的默认及最高额度为每人 100、全服 5000。首次装配补助、补领与回购只能使用扣除未过期任务预留后的余额。未接任务和过期任务不占用资金。
-
-### 后续世代的人物补助压力
-
-假设起始回购池 ${initial} SEED，已有 ${taskHold} SEED 委托奖励预留。先首装全部 ${founders} 枚创世人物，再逐一首装下表数量的后续世代人物。为检验同一钱包可以多次获得补助，模拟中所有新编号都由同一钱包首次装配。每枚按锁定的 ${grant} 计算，每次重复装配及转手后的再次装配都计零。忽略其他收支，金额单位为 SEED。
-
-${table(['后续首装枚数', '累计应发', '实际发放', '累计待领', '扣预留后可用', '相对满额回购日的缺口'], awardRows)}
-
-首装补助与回购共用资金。若还希望覆盖 ${totalBudget} SEED 的单日满额回购，在上述压力条件下，后续首装 59 枚恰好用完余量。这个数字只用于测算，合约没有按此限制装配、发行或补助次数。若后续首装 200 枚，预留款之外的资金将耗尽，累计待领 ${awards.at(-1).pending}。即使没有委托预留，仍有 ${awardStress(200).pending} 待领。
-
-运营开放新世代前，应按可用余额、已欠补助、尚未首装的人物数量和钱包锁定报价测算。调整默认报价只影响以后激活的钱包。付费抽卡收入进入主金库，不能直接计入回购池可用余额。补助与回购需求同时增加时，玩家可能需要等待资金回流，满额回购也可能无法兑现。
+在 27 个池分别校验单份卖出与回购，往返不能获利。开池后现金按日归集，收入按市场、公共、战略、运营、销毁分为 75%、10%、5%、5%、5%。市场回流优先填补合格缺口，按全服活跃农场确定每日增发额度。已收税款与商品池本金分开核算。开服当日无新增，漏过的日期不补发。
 
 ## 复算
 
-在 contracts/ver-004 下运行 \`node scripts/economy.mjs --check\` 校验双份默认配置、跨世代人物首装补助和资金缺口、价格、任务、开垦建栏、再生作物、单场与三场供水、清理费、照料边界、整栏储粮、错峰与同刻扣粮、自动槽预算、活体回购及本表。调整默认值后运行 \`node scripts/economy.mjs --write\` 更新报告。只依赖 Node.js，不连接钱包。本表只描述初始状态。管理员调整生产、资源、天气、奖励、倍率或价格后，应按链上实际条件重新测算。
+在 contracts/ver-004 下执行 node scripts/economy.mjs --check。脚本核对合约与前端商品参数、双份创世配置、起步收获、生产用水、养殖和工具成本。测试不构成真实市场价格预测。
 `
 const dir = new URL('../../../docs/ver-004/', import.meta.url)
 const dest = new URL('ECONOMY.zh-CN.md', dir)
@@ -913,8 +840,7 @@ console.log(JSON.stringify({
   dailyCan: canDrain, dailyBuckets: bucketDrain, tripleBuild,
   threeFarmWater: stress.slice(3).map(s => Number(fmt(s.daily))), firstShortageTick: stress[3].failure,
   dryScenarios: scenarios.length, minWell: lowPoint,
-  founderGrants: founders, afterGrants, laterGrantStress: awards.at(-1), starterRemaining: remaining, plotThreeCycle: n, unlockCycle, unlockRemaining, delayed, buildWithFeeders,
-  totalBudget, firstRoundLoss: span(firstLosses), cashOutRounds: span(cashOutRounds),
+  initial, liquidity, starts, pools:rows.length,
   idleMeals, pendingMeals, sickleWear, disposalFees: fees, emergencyFee, fullBuild, tasks: jobs.length
 }))
 

@@ -9,13 +9,13 @@ import {Treasury} from "../../src/Admission.sol";
 import {FarmBalance} from "../../src/FarmBalance.sol";
 
 contract FixedSupplyTest is NpcFixture {
-    function testLiveClaimSurvivesEmptyPoolAndDeferredGrant() public {
+    function testLiveClaimSurvivesEmptyPoolAndStarterEquipment() public {
         (, NpcBoard board) = _start();
         NpcBoard.Task memory t = _find(board, 4000);
         _stock(4000, t.units);
         _equipBob();
-        assert(t.reward == 25 ether && seed.FIXED_SUPPLY() == 160_000 ether);
-        assert(seed.totalSupply() == seed.FIXED_SUPPLY() && seed.reservePool() == reserve);
+        assert(t.reward == 25 ether );
+        assert(seed.totalSupply() == 160_000 ether && seed.reservePool() == reserve);
         vm.startPrank(ALICE);
         board.accept(t.npcId, t.day);
         vm.stopPrank();
@@ -40,17 +40,12 @@ contract FixedSupplyTest is NpcFixture {
         usdc.faucet(newcomer, 1e6);
         vm.startPrank(newcomer);
         usdc.approve(address(game), 1e6);
-        game.activateAtGrant(usdc, 1e6, 1, 1000 ether);
+        game.activate(usdc, 1e6, 1);
         vm.stopPrank();
         assert(game.active(newcomer) && usdc.balanceOf(newcomer) == 0 && game.admitted() == 3);
-        assert(seed.balanceOf(newcomer) == 0 && game.paidDraw().pendingGrant(newcomer) == 0);
+        assert(seed.balanceOf(newcomer) == 0);
         uint256 id = _firstEquip(newcomer);
-        assert(game.paidDraw().characterGranted(id));
-        assert(game.paidDraw().pendingGrant(newcomer) == 1000 ether && seed.balanceOf(newcomer) == 0);
-        vm.startPrank(newcomer);
-        vm.expectRevert(PaidDraw.Unavailable.selector);
-        rewards.claimGrant();
-        vm.stopPrank();
+        assert(rewards.everEquipped(id) && seed.balanceOf(newcomer) == 0);
         assert(board.reservedRewards() == t.reward && seed.balanceOf(reserve) == t.reward);
 
         board.setBudgets(0, 0);
@@ -64,13 +59,7 @@ contract FixedSupplyTest is NpcFixture {
         vm.startPrank(BOB);
         assert(seed.transfer(reserve, 1000 ether));
         vm.stopPrank();
-        vm.startPrank(newcomer);
-        rewards.claimGrant();
-        vm.expectRevert(PaidDraw.NotReady.selector);
-        rewards.claimGrant();
-        vm.stopPrank();
-        assert(rewards.pendingGrant(newcomer) == 0);
-        assert(seed.balanceOf(newcomer) == 1000 ether && seed.availableReserve() == 0);
+        assert(seed.balanceOf(newcomer) == 0 && seed.availableReserve() == 1000 ether);
         assert(seed.totalSupply() == 160_000 ether);
     }
 
@@ -104,11 +93,11 @@ contract FixedSupplyTest is NpcFixture {
         (, NpcBoard board) = _start();
         FarmBalance balance = FarmBalance(address(home.balanceRules()));
         vm.expectRevert(FarmBalance.InvalidTerms.selector);
-        balance.setStarterGrant(1001 ether, 0);
+        balance.setStarterCounts(13, 4, 3, 0);
         vm.expectRevert(FarmBalance.InvalidTerms.selector);
-        balance.setStarterGrant(1 ether + 1, 0);
+        balance.setStarterCounts(6, 13, 3, 0);
         vm.expectRevert(FarmBalance.InvalidTerms.selector);
-        balance.setStarterGrant(0, 0);
+        balance.setStarterCounts(6, 4, 13, 0);
         vm.expectRevert(NpcBoard.InvalidQuestTerms.selector);
         board.setBudgets(5001 ether, 100 ether);
         vm.expectRevert(NpcBoard.InvalidQuestTerms.selector);

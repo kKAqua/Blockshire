@@ -260,8 +260,8 @@ contract Homestead is WorldClock {
         if (plot >= (attributes.controller() == address(0) ? PLOTS : care.unlockedPlots(msg.sender))) {
             revert InvalidPlot();
         }
-        uint64 target = cropland.sow(msg.sender, plot, crop, _climate(msg.sender));
-        farmGoods.consume(msg.sender, 3000 + uint256(crop), 1);
+        (uint64 target, bool covered) = cropland.sow(msg.sender, plot, crop, _climate(msg.sender));
+        if (!covered) farmGoods.consume(msg.sender, 3000 + uint256(crop), 1);
         emit Planted(msg.sender, plot, crop, target);
     }
 

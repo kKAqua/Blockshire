@@ -1,3 +1,4 @@
+import {poolPrices} from './fiscal.mjs'
 import { petBase, allFields, flatten, specialRow, tagNames } from '../scripts/talents.mjs?v=tv1'
 import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates, initialPetRule, recipesFor, initialDurability, initialMaterial } from './model.mjs?v=usdc1'
 
@@ -225,7 +226,9 @@ export function mechanics(s, r) {
     if (animals.length) facts.push(['基础投喂', animals.join('、') + '（每次用量）'])
     const petFood = r.c === 5 && Object.values(s.petRules).some(x=>x.crop===i || (x.extraUnits && x.extra===i))
     if (petFood) facts.push(['额外用途', '宠物驯服材料'])
-    facts.push(['官方回购价', price], ['回购去向', '自动入库并按官方售价上架。管理员可下架或永久销毁官方库存。'])
+    const pool=poolPrices(s,r)
+    if(pool)facts.push(['卖一份 · 税后',pool.sell+' SEED'],['买一份 · 含税',pool.buy+' SEED'],['结算','按商品池实际余额计算，数量变化会改变成交价。'])
+    else facts.push(['官方回购价', price], ['回购去向', '自动入库并按官方售价上架。管理员可下架或永久销毁官方库存。'])
     return {
       value: craft
         ? craft[0] + ' 份可合成 1 份' + craft[1]

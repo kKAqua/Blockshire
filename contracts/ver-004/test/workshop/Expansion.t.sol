@@ -19,7 +19,7 @@ contract ExpansionTest is WorkshopFixture {
         home.plant(0, 0);
         vm.expectRevert(Homestead.InvalidPlot.selector);
         home.plant(1, 0);
-        assert(items.balanceOf(ALICE, 3000) == 1);
+        assert(items.balanceOf(ALICE, 3000) == 2); // Starter wheat consumed no tradeable seed.
         wild.buyAnimal(0);
         vm.expectRevert(Workshop.InvalidPen.selector);
         wild.stableAnimal(0, 0);
@@ -29,27 +29,27 @@ contract ExpansionTest is WorkshopFixture {
         station.fillTrough(0);
         assert(station.usesLeft(ALICE, 7003) == 1);
         vm.expectRevert(Workshop.UnavailableTool.selector);
-        station.unlockPlot(1, 550 ether);
+        station.unlockPlot(1, 500 ether);
         station.claimTool(7004);
         station.claimTool(7005);
         vm.expectRevert(Workshop.AlreadyClaimed.selector);
         station.claimTool(7004);
         vm.expectRevert(Workshop.InvalidExpansion.selector);
-        station.unlockPlot(2, 900 ether);
+        station.unlockPlot(2, 800 ether);
         vm.expectRevert(Workshop.InvalidExpansion.selector);
-        station.unlockPlot(1, 550 ether + 1);
+        station.unlockPlot(1, 500 ether + 1);
         vm.expectRevert(Workshop.InvalidExpansion.selector);
-        station.unlockPen(1, 1200 ether);
+        station.unlockPen(1, 800 ether);
         vm.expectRevert(); // Missing approval must roll back a burned hammer too.
-        station.unlockPen(0, 350 ether);
+        station.unlockPen(0, 120 ether);
         assert(tools.balanceOf(ALICE, 7005) == 1 && station.unlockedPens(ALICE) == 0);
         uint256 poolBefore = seed.balanceOf(reserve);
-        seed.approve(address(station), 900 ether);
-        station.unlockPlot(1, 550 ether);
+        seed.approve(address(station), 620 ether);
+        station.unlockPlot(1, 500 ether);
         vm.expectRevert(Workshop.InvalidExpansion.selector);
-        station.unlockPlot(1, 550 ether);
+        station.unlockPlot(1, 500 ether);
         home.plant(1, 0);
-        station.unlockPen(0, 350 ether);
+        station.unlockPen(0, 120 ether);
         wild.stableAnimalAt(0, 2, 0);
         station.fillTrough(0);
         vm.expectRevert(Workshop.AlreadyClaimed.selector);
@@ -57,14 +57,14 @@ contract ExpansionTest is WorkshopFixture {
         assert(station.unlockedPlots(ALICE) == 2 && station.unlockedPens(ALICE) == 1);
         assert(station.unlockedPlots(BOB) == 1 && station.unlockedPens(BOB) == 0);
         assert(tools.balanceOf(ALICE, 7005) == 0 && station.wear(ALICE, 7004) == 5);
-        assert(seed.balanceOf(reserve) == poolBefore + 900 ether);
+        assert(seed.balanceOf(reserve) == poolBefore + 620 ether);
         vm.stopPrank();
     }
 
     function testAllPlotsInsufficientWearThenCarryAndMaximum() public {
         _open();
         _earn(ALICE, 26_000 ether);
-        uint16[8] memory prices = [uint16(550), 900, 1400, 2100, 3000, 4200, 5600, 7500];
+        uint16[8] memory prices = [uint16(500), 800, 1200, 1800, 2500, 3400, 4500, 6000];
         uint8[8] memory wear = [uint8(5), 10, 15, 20, 25, 30, 40, 55];
         vm.startPrank(ALICE);
         seed.approve(address(station), type(uint256).max);
@@ -101,7 +101,7 @@ contract ExpansionTest is WorkshopFixture {
         _open();
         _expandFarm(1, 3);
         assert(station.unlockedPens(ALICE) == 3 && tools.balanceOf(ALICE, 7005) == 0);
-        uint16[3] memory prices = [uint16(350), 1200, 3200];
+        uint16[3] memory prices = [uint16(120), 800, 2000];
         vm.startPrank(ALICE);
         for (uint8 i; i < 3; ++i) {
             (uint256 cost, uint256 points) = station.expansionCost(true, i);
@@ -125,13 +125,13 @@ contract ExpansionTest is WorkshopFixture {
         policy.setPaused(4, true);
         vm.startPrank(ALICE);
         station.claimTool(7004);
-        seed.approve(address(station), 550 ether);
+        seed.approve(address(station), 500 ether);
         vm.expectRevert();
-        station.unlockPlot(1, 550 ether);
+        station.unlockPlot(1, 500 ether);
         vm.stopPrank();
         policy.setPaused(4, false);
         vm.startPrank(ALICE);
-        station.unlockPlot(1, 550 ether);
+        station.unlockPlot(1, 500 ether);
         tools.safeTransferFrom(ALICE, BOB, 7004, 1, "");
         game.farms().safeTransferFrom(ALICE, BOB, 0);
         vm.stopPrank();

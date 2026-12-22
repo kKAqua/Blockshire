@@ -46,7 +46,7 @@ contract CharacterRightsTest is EconomyFixture {
         draw.renameCharacter(0, "NewOwner");
         vm.stopPrank();
         assert(keccak256(bytes(draw.characterName(0))) == keccak256("Aa0Hero9Z1"));
-        assert(seed.balanceOf(ALICE) == 1000 ether);
+        assert(seed.balanceOf(ALICE) == 0);
     }
 
     function testOnlyEquippedCharacterAndOneToTenAsciiAlphanumerics() public {
@@ -76,7 +76,7 @@ contract CharacterRightsTest is EconomyFixture {
     }
 
     function testPaidRenameNeedsCurrentNameApprovalAndExactQuote() public {
-        _firstEquip(ALICE);
+        _fundedEquip(ALICE);
         address treasury = address(game.treasury());
         assert(draw.renameFee() == 100 ether);
         vm.startPrank(ALICE);
@@ -108,7 +108,7 @@ contract CharacterRightsTest is EconomyFixture {
 
     function testDisabledPaidRenameLeavesFreeRightAndNewOwnerMustEquip() public {
         _firstEquip(ALICE);
-        _firstEquip(BOB);
+        _fundedEquip(BOB);
         vm.expectRevert(PaidDraw.InvalidTerms.selector);
         draw.setRenameFee(1);
         vm.expectRevert(PaidDraw.InvalidTerms.selector);
@@ -140,28 +140,153 @@ contract CharacterRightsTest is EconomyFixture {
         assert(seed.balanceOf(BOB) == 998 ether && seed.balanceOf(address(game.treasury())) == 2 ether);
     }
 
-    function testTwoDeferredAwardsCanBeClaimedOneAtATime() public {
+    function testMultipleNewCharactersNeverMoveMoney() public {
+        uint256 reserveBefore = seed.availableReserve();
         _draw(BOB, Genesis.Category.Character, 0);
         vm.startPrank(BOB);
         home.characters().transferFrom(BOB, ALICE, 0);
         vm.stopPrank();
-        shop.pool().withdraw(address(seed), address(this), seed.availableReserve());
         assert(_firstEquip(ALICE) == 12);
         vm.startPrank(ALICE);
         home.equip(AssetRegistry.Kind.Character, 0);
         home.equip(AssetRegistry.Kind.Character, 12);
-        draw.renameCharacter(12, "Pending");
+        draw.renameCharacter(12, "Forest");
         vm.stopPrank();
-        assert(draw.pendingGrant(ALICE) == 2000 ether && seed.balanceOf(ALICE) == 0);
+        assert(draw.everEquipped(0) && draw.everEquipped(12));
+        assert(seed.balanceOf(ALICE) == 0 && seed.availableReserve() == reserveBefore);
+    }
+}
 
-        for (uint256 i; i < 2; ++i) {
-            seed.transfer(address(shop.pool()), 1000 ether);
-            vm.startPrank(ALICE);
-            draw.claimGrant();
-            vm.stopPrank();
-            assert(draw.pendingGrant(ALICE) == (1 - i) * 1000 ether);
-            assert(seed.balanceOf(ALICE) == (i + 1) * 1000 ether);
-            assert(seed.availableReserve() == 0);
-        }
+interface IStarterClock {
+    function warp(uint256 time) external;
+    function getBlockTimestamp() external view returns (uint256);
+}
+
+contract StarterPlantingTest is EconomyFixture {
+    PaidDraw private draw;
+    IStarterClock private constant clock = IStarterClock(address(vm));
+
+    function _beforeOpen() internal override {
+        _configureRound(100);
+        draw = game.paidDraw();
+    }
+
+    function _economyHome() internal pure override returns (string memory) {
+        return "Fixtures.sol:BaselineHomestead";
+    }
+
+    function _start(uint8 region) private {
+        _firstEquip(ALICE);
+        (address player,,,,bool assigned) = draw.starterPlanting(0);
+        assert(player == ALICE && !assigned && !home.canPlay(ALICE));
+        _draw(ALICE, Genesis.Category.Farm, region == 0 ? 0 : region == 1 ? 34 : 67);
+        _draw(ALICE, Genesis.Category.House, 0);
+        vm.startPrank(ALICE);
+        home.equip(AssetRegistry.Kind.Farm, region);
+        vm.expectRevert();
+        home.plant(0, 0);
+        home.equip(AssetRegistry.Kind.House, 0);
+        wild.workshop().claimTool(7006);
+        vm.stopPrank();
+    }
+
+    function testFuzzStarterOnlySpendsOnValidSow(uint8 region) public {
+        region %= 3;
+        _start(region);
+        uint8 crop = region == 0 ? 0 : region == 1 ? 7 : 2;
+        uint8 count = region == 0 ? 6 : region == 1 ? 4 : 3;
+        vm.expectRevert(PaidDraw.Unauthorized.selector);
+        draw.usePlanting(ALICE, region, 0, crop, region + 1);
+        vm.expectRevert(PaidDraw.Unauthorized.selector);
+        draw.resolvePlanting(ALICE, region, 0, false);
+        vm.startPrank(ALICE);
+        vm.expectRevert();
+        home.plant(0, 1);
+        vm.expectRevert();
+        home.plant(1, crop);
+        (,,,,bool assigned) = draw.starterPlanting(0);
+        assert(!assigned);
+        home.plant(0, crop);
+        vm.expectRevert();
+        home.plant(0, crop);
+        vm.stopPrank();
+        (address player,uint256 farm,uint8 planted,uint8 left,bool bound) = draw.starterPlanting(0);
+        assert(bound && player == ALICE && farm == region && planted == crop && left == count - 1);
+        assert(items.balanceOf(ALICE, 3000 + uint256(crop)) == 0 && seed.balanceOf(ALICE) == 0);
+        home.balanceRules().setStarterCounts(1, 1, 1, 0);
+        (,,,uint8 afterChange,) = draw.starterPlanting(0);
+        assert(left == afterChange);
+    }
+
+    function _failOne() private {
+        home.plant(0, 0);
+        clock.warp(clock.getBlockTimestamp() + 1 days);
+        home.harvest(0);
+        assert(items.balanceOf(ALICE, 4000) == 0);
+    }
+
+    function testOneSuccessfulHarvestDisablesRecovery() public {
+        _start(0);
+        home.balanceRules().setStarterCounts(1, 4, 3, 0);
+        vm.startPrank(ALICE);
+        home.plant(0, 0);
+        clock.warp(clock.getBlockTimestamp() + 2000);
+        home.harvest(0);
+        (,uint8 pending,bool harvested,bool used) = draw.starterRecovery(0);
+        assert(!used && harvested && pending == 0 && items.balanceOf(ALICE, 4000) > 0);
+        vm.expectRevert();
+        home.plant(0, 0);
+        vm.stopPrank();
+    }
+
+    function testOneRetryOnlyAfterAllInitialSeedsFailed() public {
+        _start(0);
+        home.balanceRules().setStarterCounts(2, 4, 3, 0);
+        vm.startPrank(ALICE);
+        _failOne();
+        _failOne();
+        (,uint8 pending,bool harvested,bool used) = draw.starterRecovery(0);
+        assert(!used && !harvested && pending == 0);
+        _failOne();
+        (,,,used) = draw.starterRecovery(0);
+        assert(used);
+        vm.expectRevert();
+        home.plant(0, 0);
+        vm.stopPrank();
+    }
+
+    function testRetryExpiresAtSevenRealDaysEvenAtHundredTimesSpeed() public {
+        _start(0);
+        home.balanceRules().setStarterCounts(1, 4, 3, 0);
+        uint256 start = clock.getBlockTimestamp();
+        vm.startPrank(ALICE);
+        _failOne();
+        (uint64 expires,,,) = draw.starterRecovery(0);
+        assert(expires == start + 7 days);
+        clock.warp(expires);
+        vm.expectRevert();
+        home.plant(0, 0);
+        vm.stopPrank();
+    }
+
+    function testBuyerCannotSpendTheOriginalPlayersStarterEvenWithSameFarmAndHouse() public {
+        _start(0);
+        vm.startPrank(ALICE);
+        _failOne();
+        game.characters().transferFrom(ALICE, BOB, 0);
+        game.farms().transferFrom(ALICE, BOB, 0);
+        game.houses().transferFrom(ALICE, BOB, 0);
+        vm.stopPrank();
+        vm.startPrank(BOB);
+        home.equip(AssetRegistry.Kind.Character, 0);
+        home.equip(AssetRegistry.Kind.Farm, 0);
+        home.equip(AssetRegistry.Kind.House, 0);
+        assert(home.canPlay(BOB));
+        draw.renameCharacter(0, "NewOwner");
+        vm.expectRevert();
+        home.plant(0, 0);
+        vm.stopPrank();
+        (address player,,,uint8 left,) = draw.starterPlanting(0);
+        assert(player == ALICE && left == 5);
     }
 }

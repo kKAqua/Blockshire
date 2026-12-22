@@ -172,8 +172,8 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
   assert.match(dialog.innerHTML,/健康.*饥饿.*停产.*濒死/)
   assert.equal(fields.enabled,undefined)
   assert.deepEqual([0,1,2,3].map(i=>fields['animalRate'+i].value),['5000','3500','2000','500'])
-  assert.equal(fields.animalUnits.value,'12')
-  assert.equal(fields.animalBudget.value,'600')
+  assert.equal(fields.animalUnits.value,'1')
+  assert.equal(fields.animalBudget.value,'120')
   fields.animalRate0.value='3500'
   await click('submit','',true)
   assert.match(el('.err').textContent,/严格递减/)
@@ -185,7 +185,7 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
   await click('animalTerms','6-1-5000')
   assert.equal(fields.animalBudget.value,'123')
   await click('budget','6')
-  assert.equal(fields.daily.value,'3000')
+  assert.equal(fields.daily.value,'120')
   fields.daily.value='2400'
   await accept()
   await click('price','6-1-5000')
@@ -301,7 +301,7 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
   assert.doesNotMatch(dialog.innerHTML,/销毁库存/)
   await click('close')
   await click('stock','5-1-4000')
-  assert.match(dialog.innerHTML,/自动入库并上架/)
+  assert.match(dialog.innerHTML,/商品池实物分开核算/)
   assert.match(dialog.innerHTML,/data-act="burnProduce".*?5-1-4000\|4000/)
   await click('burnProduce','5-1-4000|4000')
   assert.match(dialog.innerHTML,/销毁后无法恢复/)
@@ -390,8 +390,8 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
   await accept()
   assert.match(app.innerHTML,/360 秒/)
   page('#treasury')
-  assert.match(app.innerHTML,/固定发行/)
-  assert.match(app.innerHTML,/139,964/)
+  assert.match(app.innerHTML,/开服参数/)
+  assert.match(app.innerHTML,/1,964/)
   assert.equal((app.innerHTML.match(/data-act="quote"/g)||[]).length,1)
   assert.doesNotMatch(app.innerHTML,/MockUSD|USDT/)
   assert.equal((app.innerHTML.match(/data-act="takeAsset"/g)||[]).length,5)
@@ -403,13 +403,6 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
   fields.renamePrice.value='0'
   await accept()
   assert.match(app.innerHTML,/付费改名已关闭/)
-  await click('takeAsset','WishingPool')
-  fields.recipient.value='0x'+'99'.repeat(20)
-  fields.qty.value='11'
-  await click('submit','',true)
-  assert.match(el('.err').textContent,/可用余额/)
-  fields.qty.value='10'
-  await accept()
   await click('takeAsset','OfficialStore')
   assert.match(dialog.innerHTML,/#4294967296/)
   fields.recipient.value='0x'+'99'.repeat(20)
@@ -420,24 +413,17 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
   await click('close')
   await click('withdraw')
   assert.equal(fields.coin,undefined)
-  assert.match(dialog.innerHTML,/18 USDC/)
+  assert.match(dialog.innerHTML,/13 USDC/)
   fields.recipient.value='0x'+'99'.repeat(20)
   fields.qty.value='0.0000001'
   await click('submit','',true)
   assert.match(el('.err').textContent,/6 位小数/)
   fields.qty.value='0.000001'
   await accept()
-  assert.match(app.innerHTML,/17\.999999/)
-  await click('reserve')
-  assert.equal(fields.recipient,undefined)
-  fields.qty.value='1.25'
-  await click('submit','',true)
-  assert.match(el('.err').textContent,/整数 SEED/)
-  el('.err').textContent=''
-  fields.qty.value='20'
-  await accept()
-  assert.match(app.innerHTML,/139,984/)
-  assert.match(app.innerHTML,/160,000/)
+  assert.match(app.innerHTML,/12\.999999/)
+  assert.doesNotMatch(app.innerHTML,/data-act="reserve"|新手奖励|首装奖励/)
+  assert.match(app.innerHTML,/77,000/)
+  assert.match(app.innerHTML,/240,000/)
   await click('quote','USDC')
   for(const invalid of ['0.0000001','1000.000001','-1','1e2','']) {
     fields.quotePrice.value=invalid

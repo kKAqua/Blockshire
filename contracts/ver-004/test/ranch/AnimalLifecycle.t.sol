@@ -70,8 +70,8 @@ abstract contract AnimalLifecycleFixture is WorkshopFixture {
         _open();
         // The market buyer needs an independent, eligible character. Activation
         // alone leaves both wallets empty even in the live lifecycle fixture.
-        _firstEquip(BOB);
-        assert(seed.balanceOf(BOB) == home.balanceRules().starterGrant());
+        _fundedEquip(BOB);
+        assert(seed.balanceOf(BOB) == 1000 ether);
         vm.startPrank(ALICE);
         station.claimTool(7005);
         (uint256 cost,) = station.expansionCost(true, 0);
@@ -232,7 +232,7 @@ contract AnimalMarketTest is AnimalLifecycleFixture {
         vm.expectRevert();
         policy.listAnimal(1, 10 ether + 1, end, 200);
         vm.expectRevert();
-        policy.listAnimal(1, 1 ether, end, 200);
+        policy.listAnimal(1, 0.99 ether, end, 200);
         vm.expectRevert();
         policy.listAnimal(1, 2 ether, end, 300);
         (uint256 price,,,) = policy.animalSale(1);
@@ -246,7 +246,7 @@ contract AnimalMarketTest is AnimalLifecycleFixture {
         seed.approve(address(policy), 2 ether);
         policy.buyAnimal(1, nonce, 0, 2 ether, 1);
         vm.stopPrank();
-        assert(seed.balanceOf(ALICE) == beforeSeller + 1 ether && seed.balanceOf(reserve) == beforePool + 1 ether);
+        assert(seed.balanceOf(ALICE) == beforeSeller + 1.96 ether && seed.balanceOf(reserve) == beforePool + 0.04 ether);
         assert(livestock.ownerOf(1) == BOB);
     }
 
@@ -266,8 +266,8 @@ contract AnimalMarketTest is AnimalLifecycleFixture {
         seed.approve(address(policy), price);
         policy.buyAnimal(1, nonce, 0, price, 1);
         vm.stopPrank();
-        // ceil(101 * 2%) = 3. The new 5% rate applies only to new listings.
-        assert(seed.balanceOf(reserve) == beforePool + 3 ether && seed.balanceOf(ALICE) == beforeSeller + 98 ether);
+        // 101 * 2% = 2.02. The new 5% rate applies only to new listings.
+        assert(seed.balanceOf(reserve) == beforePool + 2.02 ether && seed.balanceOf(ALICE) == beforeSeller + 98.98 ether);
         assert(seed.balanceOf(BOB) == beforeBuyer - 101 ether && seed.allowance(BOB, address(policy)) == 0);
     }
 
@@ -466,8 +466,8 @@ contract AnimalCareTest is AnimalLifecycleFixture {
         _fill();
         FarmBalance rules = home.balanceRules();
         vm.startPrank(ALICE);
-        seed.approve(address(rules), 120 ether);
-        rules.unlockFeeder(0, 120);
+        seed.approve(address(rules), 80 ether);
+        rules.unlockFeeder(0, 80);
         wild.feedAnimalAt(0, 0);
         (uint16 available, uint256 revision,) = rules.feedStock(ALICE, 0);
         items.safeTransferFrom(ALICE, address(rules), 4000, 3, abi.encode(uint8(0), revision, available, uint8(1)));

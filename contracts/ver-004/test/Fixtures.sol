@@ -2,7 +2,7 @@
 pragma solidity 0.8.30;
 import {EngineFactory} from "../src/GameEngine.sol";
 import {Homestead} from "../src/Homestead.sol";
-import {Seed} from "../src/GenesisAssets.sol";
+import {Seed, IRewardReserve} from "../src/GenesisAssets.sol";
 
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {Genesis, IRandomSource} from "../src/Genesis.sol";
@@ -28,7 +28,28 @@ contract MockDollar is ERC20 {
 }
 
 /// @dev Local fixture only. Tests choose exact values for boundary coverage.
+// Legacy accounting cases supply explicit fixture collateral without changing
+// the production constructor. Monetary integration tests use the real factory.
+contract FixtureSeed is Seed {
+    constructor(address round) Seed(round) { _mint(address(this), 160_000 ether); }
+    function fundBuybacks(address pool) public override {
+        super.fundBuybacks(pool);
+        _transfer(address(this),pool,balanceOf(address(this)));
+    }
+    function _reward(address player,uint256 amount) internal override {
+        if(reservePool==address(0)) _transfer(address(this),player,amount);
+        else IRewardReserve(reservePool).pay(player,amount);
+    }
+}
+
 contract MockSource is EngineFactory, IRandomSource {
+    bool public useProductionSeed;
+    function enableProductionSeed() external { useProductionSeed = true; }
+    function createSeed() external override returns (Seed) {
+        if (useProductionSeed) return Seed(vm.deployCode("GenesisAssets.sol:Seed", abi.encode(msg.sender)));
+        return Seed(vm.deployCode("Fixtures.sol:FixtureSeed", abi.encode(msg.sender)));
+    }
+
     FactoryVM private constant vm = FactoryVM(address(uint160(uint256(keccak256("hevm cheat code")))));
 
     constructor() EngineFactory(vm.deployCode("RoundFactory.sol:RoundFactory", abi.encode(vm.deployCode("FarmBalance.sol:BalanceFactory", abi.encode(vm.deployCode("FarmSupport.sol:FarmSupport", abi.encode(vm.deployCode("EstateFactory.sol:EstateFactory", "")))))))) {}

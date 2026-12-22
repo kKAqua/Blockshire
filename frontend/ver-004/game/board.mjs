@@ -21,7 +21,8 @@ export async function readBoard(c, a, account, provider, onboarding, snapshot) {
       const key = t.item.toString(), collection = t.item >= 7000n ? 'Items' : 'Farm'
       check(t.asset === a[collection], 'Unexpected delivery collection.')
       if (!holdings.has(key)) holdings.set(key, c[collection].balanceOf(account, t.item, at))
-      progress = await holdings.get(key)
+      const owned=await holdings.get(key)
+      progress=c.Monetary&&t.progress<owned?t.progress:owned
     }
     return {npcId:t.npcId, day:t.day, expiresDay:t.expiresDay, item:Number(t.item), water:t.kind===1n,
       units:t.units, reward:t.reward, progress, lastWaterDay:t.lastWaterDay}

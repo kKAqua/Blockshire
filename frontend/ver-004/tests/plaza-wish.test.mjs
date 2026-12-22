@@ -1,3 +1,4 @@
+import {funded,balanced} from './helpers/equipped.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {playerAction} from '../game/actions.mjs'
@@ -6,7 +7,7 @@ import {practiceQuote,practiceWish,wishRewards,walletQuote,wishPlan,showWish,bin
 
 const unit=10n**18n
 test('strict practice age and finite stock, no charge on failure or per-farm leakage',()=>{
-  const s=createPractice(true)
+  const s=funded(true)
   s.tick=27000
   assert.throws(()=>practiceWish(s,1,0n),/30 game days/)
   s.tick++
@@ -54,7 +55,7 @@ test('strict practice age and finite stock, no charge on failure or per-farm lea
 })
 
 test('price lowers unit odds, increasing donation improves expensive-item odds at all tiers',()=>{
-  const s=createPractice(true)
+  const s=funded(true)
   let previous=0
   for(const amount of [1,5,10]){
     const {total,entries}=practiceQuote(s,amount)
@@ -193,7 +194,7 @@ function mockDocument(t){
 
 test('only the Editor can simulate a mature account, without aging the farm or calling a wallet',async t=>{
   const Element=mockDocument(t)
-  const s=createPractice(true)
+  const s=funded(true)
   let refreshed=0
   for(const editorMode of [false,true]){
     const host=new Element()
@@ -204,7 +205,7 @@ test('only the Editor can simulate a mature account, without aging the farm or c
       await currentTarget.onclick({currentTarget})
     }
     await showWish({host,design:{rows:[]},practice:s,editorMode,repaint:()=>refreshed++,send:()=>assert.fail()})
-    assert.ok(find('159,742 SEED'))
+    assert.ok(find('3,742 SEED'))
     assert.equal(find('Make a wish').disabled,true)
     assert.equal(!!find('Simulate'),editorMode)
     if(!editorMode)continue
@@ -244,7 +245,7 @@ test('only Editor practice imports valid Dashboard limits, with no reset of prev
     getItem(key){assert.equal(key,'blockshire:wish-limits:1');return saved}
   }})
   t.after(()=>{if(old)Object.defineProperty(globalThis,'localStorage',old);else delete globalThis.localStorage})
-  const s=createPractice(true)
+  const s=funded(true)
   s.tick=27001
   const open=async editorMode=>{
     const host=new Element()
@@ -308,25 +309,23 @@ test('only a nonempty, mutually bound pool in this session may become a wallet t
   await assert.rejects(plan.validate,/unavailable/)
 })
 
-test('listed wheat and eggs share the treasury with wishes, including restocks',()=>{
-  const s=createPractice(true)
+test('commodity reserves and wishing inventory remain independent',()=>{
+  const s=funded(true)
   s.tick=27001
   const q=()=>practiceQuote(s,1)
   const start=q()
   act(s,'buyWheat')
-  assert.equal(q().count,start.count-1n)
-  assert.equal(q().value,start.value-8n*unit)
-  assert.equal(q().reserve,start.reserve+8n*unit)
-  act(s,'sellWheat')
   assert.equal(q().count,start.count)
   assert.equal(q().value,start.value)
-  assert.equal(q().reserve,start.reserve+4n*unit)
-  practiceWish(s,1,0n)
-  assert.equal(s.stock.wheat,15)
-  assert.equal(q().available,q().count)
+  assert.equal(q().reserve,start.reserve+5n*unit/100n)
   act(s,'sellWheat')
-  assert.equal(q().available,start.count)
+  practiceWish(s,1,0n)
+  assert.equal(s.market.pools[4000].stock,1600)
+  assert.equal(q().available,start.count-1n)
+  act(s,'sellWheat')
+  assert.equal(q().available,start.count-1n)
   assert.throws(()=>practiceWish(s,1,0n),/this game month/)
+  balanced(s)
 })
 
 test('large inventories and late draws advance without another payment',async()=>{
@@ -370,17 +369,17 @@ test('any player can complete another outstanding inventory scan without a pledg
   await assert.rejects(plan.validate,/wish changed/)
 })
 
-test('saved repairs and official purchases credit the same practice treasury exactly once',()=>{
-  const s=createPractice(true)
+test('reversible repair escrow remains outside spendable treasury',()=>{
+  const s=funded(true)
   const quote=()=>practiceQuote(s,1).reserve
   const start=quote()
-  assert.equal(start+BigInt(s.seed)*unit,160000n*unit)
+  balanced(s)
   let charged=syncPracticeRepair(s,100,0)
   charged=syncPracticeRepair(s,100,charged)
-  assert.equal(quote(),start+100n*unit)
+  assert.equal(quote(),start)
   assert.equal(s.seed,900)
   act(s,'buyChicken')
-  assert.equal(quote(),start+145n*unit)
+  assert.equal(quote(),start+45n*unit)
   assert.equal(s.seed,855)
   syncPracticeRepair(s,0,charged)
   assert.equal(quote(),start+45n*unit)

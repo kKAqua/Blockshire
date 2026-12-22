@@ -30,6 +30,8 @@ contract PaidDrawTest is EconomyFixture {
         _draw(BOB, Genesis.Category.Character, 0);
         _equip(ALICE, 0);
         _equip(BOB, 12);
+        _earn(ALICE, 1000 ether);
+        _earn(BOB, 1000 ether);
         for (uint160 i; i < 11; ++i) {
             address wallet = address(i + 301);
             _activate(wallet);
@@ -44,16 +46,16 @@ contract PaidDrawTest is EconomyFixture {
         vm.stopPrank();
     }
 
-    function testEachTokenEarnsOnceEvenAfterTransferAndOneWalletCanEarnMany() public {
+    function testFirstEquipTrackedPerTokenEvenAfterTransfer() public {
         _draw(ALICE, Genesis.Category.Character, 0);
         _draw(BOB, Genesis.Category.Character, 0);
-        assert(seed.balanceOf(ALICE) == 0 && draw.grantAmount(ALICE) == 1000 ether);
-        assert(!draw.characterGranted(0));
+        assert(seed.balanceOf(ALICE) == 0);
+        assert(!draw.everEquipped(0));
         assert(game.characters().outflow(ALICE, 0) == 0);
         vm.expectRevert(PaidDraw.Unauthorized.selector);
-        draw.equipGrant(ALICE, 0);
+        draw.recordEquip(ALICE, 0);
         _equip(ALICE, 0);
-        assert(draw.characterGranted(0));
+        assert(draw.everEquipped(0));
         assert(game.characters().outflow(ALICE, 0) == 1);
         vm.startPrank(ALICE);
         home.unequip(AssetRegistry.Kind.Character);
@@ -68,41 +70,32 @@ contract PaidDrawTest is EconomyFixture {
         home.characters().transferFrom(BOB, ALICE, 12);
         vm.stopPrank();
         _equip(ALICE, 12);
-        assert(seed.balanceOf(ALICE) == 2000 ether && draw.characterGranted(12));
+        assert(seed.balanceOf(ALICE) == 0 && draw.everEquipped(12));
         assert(game.characters().outflow(ALICE, 12) == 1);
         vm.startPrank(ALICE);
         home.characters().transferFrom(ALICE, BOB, 12);
         vm.stopPrank();
-        uint256 beforeGrant = game.characters().outflow(BOB, 12);
+        uint256 beforeEquip = game.characters().outflow(BOB, 12);
         _equip(BOB, 12);
-        assert(game.characters().outflow(BOB, 12) == beforeGrant);
-        assert(seed.balanceOf(BOB) == 0 && draw.characterGranted(12));
+        assert(game.characters().outflow(BOB, 12) == beforeEquip);
+        assert(seed.balanceOf(BOB) == 0 && draw.everEquipped(12));
     }
 
-    function testReserveShortageDoesNotBlockEquipmentOrTurnIntoAnotherOwnersGrant() public {
-        home.balanceRules().setStarterGrant(25 ether, home.balanceRules().balanceRevision());
-        assert(draw.grantAmount(ALICE) == 1000 ether);
+    function testFirstEquipmentNeverCreatesMoneyOrDebt() public {
         uint256 cash = seed.availableReserve();
-        shop.pool().withdraw(address(seed), address(this), cash);
+        uint256 supply = seed.totalSupply();
         _draw(ALICE, Genesis.Category.Character, 0);
         _equip(ALICE, 0);
-        assert(draw.pendingGrant(ALICE) == 1000 ether);
-        assert(game.characters().outflow(ALICE, 0) == 1);
-        assert(draw.characterGranted(0) && seed.balanceOf(ALICE) == 0);
+        assert(draw.everEquipped(0) && seed.balanceOf(ALICE) == 0);
         vm.startPrank(ALICE);
-        vm.expectRevert(PaidDraw.Unavailable.selector);
-        draw.claimGrant();
+        (bool ok,) = address(draw).call(abi.encodeWithSignature("claimGrant()"));
+        assert(!ok);
         home.characters().transferFrom(ALICE, BOB, 0);
         vm.stopPrank();
-        seed.transfer(address(shop.pool()), 1000 ether);
         _equip(BOB, 0);
-        assert(seed.balanceOf(BOB) == 0 && draw.pendingGrant(BOB) == 0);
-        vm.startPrank(ALICE);
-        draw.claimGrant();
-        vm.expectRevert(PaidDraw.NotReady.selector);
-        draw.claimGrant();
-        vm.stopPrank();
-        assert(seed.balanceOf(ALICE) == 1000 ether && draw.pendingGrant(ALICE) == 0);
+        (address player,,,, bool assigned) = draw.starterPlanting(0);
+        assert(player == ALICE && !assigned);
+        assert(seed.balanceOf(BOB) == 0 && seed.totalSupply() == supply && seed.availableReserve() == cash);
     }
 
     function _open(uint8 supply) private {

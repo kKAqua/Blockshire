@@ -15,8 +15,8 @@
 <p>本页仅部署 Ver. 004 RC4 的 USDC 轮次。玩家激活初始价格为 1 USDC，仅接受下列 Base Sepolia 代币。预检会核对合约地址、代币符号和 6 位小数。</p>
 <code id="usdc"></code>
 <p>自动喂食槽初始价为每栏 120 SEED，解锁一次覆盖 3 个位置。整栏共享 48 餐，按每只动物的进食时间扣粮，同时到期且缺粮时轮流优先。每只从开始生产至收取前每 30 分钟一餐，空闲时每 30 小时一餐。玩家仍需手动启动生产和收取产物。手动喂食无需解锁。</p>
-<p>官方回购的农作物和畜产品自动入库并上架。管理员可销毁商店持有的这两类库存。</p>
-<p>普通钱包需确认 19 笔交易。已支持原子批量的钱包可将四组操作合并，完整部署需提交 14 次请求。部署者只需 Base Sepolia 测试 ETH，无需支付或授权 USDC。</p>
+<p>第 20 项完成 27 个实物商品池初始化，初始发行 77,000 SEED，其中 73,000 SEED 配对商品库存。</p>
+<p>普通钱包需确认 22 笔交易。已支持原子批量的钱包可将五组操作合并，完整部署需提交 16 次请求。部署者只需 Base Sepolia 测试 ETH，无需支付或授权 USDC。</p>
 <div class="layout">
 <section>
 <h2>01　选择初始配置</h2>
@@ -47,15 +47,15 @@
 <div class="pair"><label>总预算 · 测试 ETH<input id="budget" value="0.0039" inputmode="decimal" autocomplete="off" disabled></label><label>单次上限 · 测试 ETH<input id="cap" value="0.0001" inputmode="decimal" autocomplete="off" disabled></label></div>
 <p id="coverage" class="note"></p>
 <dl><dt>测试 ETH 余额</dt><dd id="balance">—</dd><dt>单次随机数参考价</dt><dd id="price">—</dd><dt>剩余 L2 Gas 估计（含 15% 预留）</dt><dd id="gas">—</dd></dl>
-<p class="note">只有第 18 项向本轮随机数合约转账。创世抽卡（含管理员重复抽取）、后续付费抽卡与宠物抽取共用此预算。Gas 和 L1 数据费另计。第 19 项在 Genesis 开放 USDC 激活。签名前请核对钱包显示的实际费用。</p>
+<p class="note">只有第 21 项向本轮随机数合约转账。创世抽卡（含管理员重复抽取）、后续付费抽卡与宠物抽取共用此预算。Gas 和 L1 数据费另计。第 22 项在 Genesis 开放 USDC 激活。签名前请核对钱包显示的实际费用。</p>
 <div id="status" role="status">正在核验部署包…</div>
 <label class="check"><input type="checkbox" id="accept" disabled>我已确认本次部署的是 Ver. 004 RC4，并核对账户、网络、USDC 地址、配置、时间倍率和预算。已确认的交易无法撤销。</label>
 <button class="primary" id="start" disabled>开始核对</button>
 <div id="done" hidden><a href="../">前往运营后台 →</a>　<a href="../play/">打开游戏（发布前仅练习）→</a></div>
 </section>
 <aside>
-<div class="top"><h2>验收进度</h2><strong id="count">0 / 19</strong></div>
-<progress id="progress" max="19" value="0"></progress>
+<div class="top"><h2>验收进度</h2><strong id="count">0 / 22</strong></div>
+<progress id="progress" max="22" value="0"></progress>
 <ol id="steps"></ol>
 <button class="secondary" id="save" disabled>下载进度</button>
 <p class="note">签名期间保持页面开启，不切换账户。进度保存在当前浏览器。验收完成后，在此下载 manifest.json，并在「核对配置和构建指纹」中下载 ABI。维护者校验并发布本轮 Ver. 004 RC4 后，正式游戏入口才会接入测试网。</p>

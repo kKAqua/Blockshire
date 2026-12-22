@@ -1,6 +1,6 @@
 # Ver. 004 RC4 USDC 公开部署记录导入
 
-**仅在本版部署完成后使用。** 在 `contracts/ver-004/` 执行，使用 `ver-004-rc4` 对应的编译产物、ABI 和公开清单。分别保留 RC1、RC2、RC3 的文件和进度供原版核验。新部署仅接受 Base Sepolia 的 Circle 测试 USDC，旧版双币进度请用原包恢复。先安装锁定依赖并完成当前版本的 `npm run build`。部署页显示 19 项验收完成后，下载 `manifest.json` 和 `abi.json`。进度文件、钱包备份和带密钥的配置不能导入。
+**仅在本版部署完成后使用。** 在 `contracts/ver-004/` 执行，使用 `ver-004-rc4` 对应的编译产物、ABI 和公开清单。分别保留 RC1、RC2、RC3 的文件和进度供原版核验。新部署仅接受 Base Sepolia 的 Circle 测试 USDC，旧版双币进度请用原包恢复。先安装锁定依赖并完成当前版本的 `npm run build`。部署页显示 22 项验收完成后，下载 `manifest.json` 和 `abi.json`。进度文件、钱包备份和带密钥的配置不能导入。
 
 ```sh
 node --test scripts/import-deployment.test.mjs
@@ -9,7 +9,7 @@ node scripts/import-deployment.mjs ~/Downloads/manifest.json ~/Downloads/abi.jso
 
 [合并版清单](../README.md#合约结构)含 31 个不同地址。五类配方金库共用一个地址，其他三组别名分别对应创世配置、铸造条件和市场时钟。旧版清单保留 37 个不同地址。离线导入仍严格核对指定发布包的摘要，候选版测试摘要不可替代正式发布记录。
 
-默认只读。工具会核对 Base Sepolia、1× 初始倍率、38 个接口名称对应的地址和代码摘要、19 项回执的顺序和批次、随机数预算、Genesis 配置及发布版构建与 ABI 摘要。可省略 ABI 文件，此时使用匹配发布摘要的本地编译结果。默认接受部署页的两套预设。使用工具箱定制配置时，两次导入命令都加上 `--plan /path/to/reviewed-genesis.json`，指定部署前独立确认的配置。
+默认只读。工具会核对 Base Sepolia、1× 初始倍率、39 个接口名称对应的地址和代码摘要、22 项回执的顺序和批次、随机数预算、Genesis 配置及发布版构建与 ABI 摘要。可省略 ABI 文件，此时使用匹配发布摘要的本地编译结果。默认接受部署页的两套预设。使用工具箱定制配置时，两次导入命令都加上 `--plan /path/to/reviewed-genesis.json`，指定部署前独立确认的配置。
 
 在线恢复进度时校验 `BalanceFactory.support()` 指向本轮 FarmSupport，并通过 `Homestead.farmRoster()` 读取农场管理合约，确认其代码、家园绑定和装配限制。
 

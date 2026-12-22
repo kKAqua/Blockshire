@@ -23,7 +23,15 @@ interface INpcHome {
     function items() external view returns (address);
 }
 
+interface IQuestPolicy {
+    function mark(address player, uint256 item) external view returns (uint256);
+    function used(address player, uint256 item) external view returns (uint256);
+    function redeem(address player, uint256 item, uint256 units, uint256 start) external;
+    function questValue(uint256 item, uint256 units, uint256 ceiling) external view returns (uint256);
+}
+
 interface IQuestSeed {
+    function monetary() external view returns (address);
     function availableReserve() external view returns (uint256);
     function rewardQuest(address player, uint256 reward) external;
 }
@@ -90,6 +98,10 @@ contract NpcBoard is ReentrancyGuard, FarmScope {
     uint256 public npcCount;
     mapping(uint256 => Npc) public npcs;
     mapping(address => Task[MAX_ACTIVE]) private tasks;
+    IQuestPolicy private policy;
+    mapping(address => uint256[MAX_ACTIVE]) private productionStart;
+    mapping(address => uint256) private nextWaterDay;
+    mapping(address => uint256) private nextWaterPayment;
     mapping(address => mapping(uint256 => mapping(uint256 => bool))) public accepted;
 
     uint256 public globalBudget = 5_000 ether;
@@ -143,6 +155,23 @@ contract NpcBoard is ReentrancyGuard, FarmScope {
         _write(++npcCount, Npc("Tavern Maid", "tavern-maid", PRODUCT | (uint16(1) << uint8(Traits.Category.Livestock)), 3, true));
         _write(++npcCount, Npc("Workshop Master", "workshop-master", ITEMS, 7, true));
         _write(++npcCount, Npc("Produce Vendor", "produce-vendor", CROP, 3, true));
+    }
+
+    /// The permanently bound policy installs the pilot terms exactly once.
+    /// Later administrator edits override these terms without changing accepted quests.
+    function snapshotDefaults() external {
+        if (msg.sender != seed.monetary() || address(policy) != address(0)) revert Unauthorized();
+        policy = IQuestPolicy(msg.sender);
+        globalBudget = 100 ether;
+        walletBudget = 36 ether;
+        emit BudgetsChanged(globalBudget, walletBudget);
+        uint16[9] memory ids = [uint16(0), 4000, 6000, 7001, 7000, 4001, 4002, 6001, 4004];
+        uint16[9] memory rewards = [uint16(6), 20, 30, 16, 36, 12, 14, 36, 8];
+        for (uint256 i; i < ids.length; ++i) {
+            (uint16 units,) = questTerms(ids[i]);
+            templates[ids[i]] = Template(units, rewards[i]);
+            emit QuestTermsChanged(questRevision, ids[i], units, rewards[i]);
+        }
     }
 
     modifier admin() {
@@ -355,6 +384,9 @@ contract NpcBoard is ReentrancyGuard, FarmScope {
         t.units = units;
         uint256 whole = uint256(base) * questScale / 10000;
         t.reward = (whole == 0 ? 1 : whole) * 1 ether;
+        if (address(policy) != address(0) && t.kind == Kind.Inventory) {
+            t.reward = policy.questValue(t.item, t.units, t.reward);
+        }
     }
 
     /// @dev Expired tasks are invisible immediately and their slots are reused on acceptance.
@@ -374,11 +406,15 @@ contract NpcBoard is ReentrancyGuard, FarmScope {
         IRoundAccess(game).checkOpen(5);
         t = dailyTask(npcId);
         if (t.day != expectedDay) revert StaleDay();
+        if (t.reward == 0) revert InvalidQuestTerms();
         if (accepted[msg.sender][npcId][t.day]) revert AlreadyAccepted();
         Task[MAX_ACTIVE] storage slots = tasks[msg.sender];
         for (uint256 i; i < MAX_ACTIVE; ++i) {
             if (slots[i].expiresDay > t.day) continue;
             _reserve(t);
+            if (address(policy) != address(0) && t.kind == Kind.Inventory) {
+                productionStart[msg.sender][i] = policy.mark(msg.sender, t.item);
+            }
             accepted[msg.sender][npcId][t.day] = true;
             slots[i] = t;
             emit Accepted(msg.sender, npcId, t.day, t.expiresDay, t.kind, t.asset, t.item, t.units, t.reward);
@@ -399,7 +435,14 @@ contract NpcBoard is ReentrancyGuard, FarmScope {
         for (uint256 i; i < MAX_ACTIVE; ++i) {
             if (slots[i].expiresDay <= today) continue;
             Task memory t = slots[i];
-            if (t.kind == Kind.Water && t.progress < t.units && today > t.lastWaterDay + 1) t.progress = 0;
+            if (address(policy) == address(0) && t.kind == Kind.Water && t.progress < t.units
+                && today > t.lastWaterDay + 1) t.progress = 0;
+            if (address(policy) != address(0) && t.kind == Kind.Inventory) {
+                uint256 start = productionStart[player][i];
+                uint256 used = policy.used(player, t.item);
+                t.progress = policy.mark(player, t.item) - (start > used ? start : used);
+                if (t.progress > t.units) t.progress = t.units;
+            }
             active[next++] = t;
         }
     }
@@ -430,6 +473,8 @@ contract NpcBoard is ReentrancyGuard, FarmScope {
     }
 
     function _recordWater(address player, uint256 today) private returns (bool advanced) {
+        bool pilot = address(policy) != address(0);
+        if (pilot && nextWaterDay[player] > today) return false;
         Task[MAX_ACTIVE] storage slots = tasks[player];
         for (uint256 i; i < MAX_ACTIVE; ++i) {
             Task storage t = slots[i];
@@ -437,10 +482,14 @@ contract NpcBoard is ReentrancyGuard, FarmScope {
                 t.kind != Kind.Water || today >= t.expiresDay || t.progress == t.units
                     || (t.progress != 0 && today == t.lastWaterDay)
             ) continue;
-            t.progress = today == t.lastWaterDay + 1 ? t.progress + 1 : 1;
+            t.progress = pilot || today == t.lastWaterDay + 1 ? t.progress + 1 : 1;
             t.lastWaterDay = today;
             advanced = true;
             emit WaterProgress(player, t.npcId, t.day, today, t.progress);
+            if (pilot) {
+                nextWaterDay[player] = today + 1;
+                break;
+            }
         }
     }
 
@@ -458,6 +507,15 @@ contract NpcBoard is ReentrancyGuard, FarmScope {
             // to spending without consulting any subsequent edits to the caps.
             reserved[t.day % TASK_DAYS].amount -= t.reward;
             uint256 utcDay = block.timestamp / 1 days;
+            if (address(policy) != address(0)) {
+                if (t.kind == Kind.Inventory) {
+                    policy.redeem(msg.sender, t.item, t.units, productionStart[msg.sender][i]);
+                    delete productionStart[msg.sender][i];
+                } else {
+                    if (nextWaterPayment[msg.sender] > utcDay) revert BudgetExceeded();
+                    nextWaterPayment[msg.sender] = utcDay + 1;
+                }
+            }
             _charge(total, utcDay, t.reward);
             _charge(personal[msg.sender], utcDay, t.reward);
             if (t.kind == Kind.Inventory) IQuestInventory(t.asset).burnForQuest(msg.sender, t.item, t.units);

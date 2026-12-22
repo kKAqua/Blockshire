@@ -150,7 +150,7 @@ contract FarmExitTest is FeederFixture {
         _wait(DEATH);
         _bag(1, ALICE, born, born, 4);
         vm.stopPrank();
-        _firstEquip(BOB);
+        _fundedEquip(BOB);
         vm.startPrank(BOB);
         uint256 cash = seed.balanceOf(BOB);
         seed.approve(address(market), 5 ether);
@@ -220,9 +220,9 @@ contract FarmExitTest is FeederFixture {
         _prepare(3, 153); // nine initial meals and a full 48-meal reserve per pen
         vm.startPrank(ALICE);
         uint256 born = home.gameTick();
-        seed.approve(address(rules), 360 ether);
+        seed.approve(address(rules), 240 ether);
         for (uint8 slot; slot < 3; ++slot) {
-            rules.unlockFeeder(slot, 120);
+            rules.unlockFeeder(slot, 80);
             station.drawWater(7003);
             station.fillTrough(slot);
             for (uint8 position; position < 3; ++position) {

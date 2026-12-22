@@ -93,8 +93,8 @@ test('candidate accepts both reviewed presets, full receipts and atomic wallet b
     assert.equal(data.preset,preset)
     assert.equal(data.abiText,abiText)
     assert.deepEqual(data.manifest,m)
-    assert.equal(new Set(Object.values(m.addresses)).size,31)
-    assert.equal(new Set(m.receipts.map(r=>r.hash)).size,atomic?14:19)
+    assert.equal(new Set(Object.values(m.addresses)).size,32)
+    assert.equal(new Set(m.receipts.map(r=>r.hash)).size,atomic?16:22)
   }
 })
 test('custom toolbox plan needs explicit independent match and a valid configuration',()=>{

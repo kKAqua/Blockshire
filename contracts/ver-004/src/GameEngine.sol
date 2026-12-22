@@ -294,7 +294,7 @@ abstract contract EngineFactory {
         roundFactory = factory_;
     }
 
-    function createSeed() external returns (Seed) {
+    function createSeed() external virtual returns (Seed) {
         return seedFactory.create(msg.sender);
     }
 

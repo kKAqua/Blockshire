@@ -78,24 +78,25 @@ contract WorldEconomyTest is WorkshopFixture {
         assert(home.talentLogic().durability(7004) == 99);
     }
 
-    function testGrantQuoteRevertsBeforeAnyBalanceChange() public {
+    function testActivationChecksPriceAndDoesNotLockPlantingTerms() public {
         FarmBalance b = home.balanceRules();
-        b.setStarterGrant(700 ether, 0);
+        b.setStarterCounts(7, 4, 3, 0);
         address guest = address(555);
         game.setPrice(usdc, 2e6);
         usdc.faucet(guest, 2e6);
         vm.startPrank(guest);
         usdc.approve(address(game), 2e6);
         vm.expectRevert(Admission.StaleQuote.selector);
-        game.activateAtGrant(usdc, 2e6, 2, 1000 ether);
+        game.activate(usdc, 2e6, 1);
         assert(!game.active(guest) && usdc.balanceOf(guest) == 2e6 && seed.balanceOf(guest) == 0);
-        game.activateAtGrant(usdc, 2e6, 2, 700 ether);
+        game.activate(usdc, 2e6, 2);
         vm.stopPrank();
         assert(game.active(guest) && seed.balanceOf(guest) == 0 && seed.balanceOf(ALICE) == 0);
-        assert(game.paidDraw().grantAmount(guest) == 700 ether && game.paidDraw().grantAmount(ALICE) == 1000 ether);
+        (uint8 count,,) = b.starterCounts();
+        assert(count == 7);
         _firstEquip(guest);
         _firstEquip(ALICE);
-        assert(seed.balanceOf(guest) == 700 ether && seed.balanceOf(ALICE) == 1000 ether);
+        assert(seed.balanceOf(guest) == 0 && seed.balanceOf(ALICE) == 0);
         b.setEncounterRate(0, 1);
         assert(home.talentLogic().encounterBps(ALICE) == 0);
     }

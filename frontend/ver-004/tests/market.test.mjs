@@ -18,7 +18,7 @@ function setup() {
   const c = {
     Seed:{availableReserve:()=>m.reserve,balanceOf:()=>m.balance,allowance:()=>m.allowance},
     Marketplace:{orderFeeBps:()=>200n,FEE_BPS:()=>m.fee??200n,runner:{getBlockNumber:()=>100},status:()=>m.status,order:()=>m.order,latest:()=>m.prior,
-      orderCount:()=>1n,page:()=>[[m.order],[m.status]],quote:(id,n)=>[n*5n*unit,unit,(5n*n-1n)*unit]},
+      orderCount:()=>1n,page:()=>[[m.order],[m.status]],quote:(id,n)=>[n*5n*unit,n*unit/10n,n*49n*unit/10n]},
     Genesis:{checkOpen:()=>{},requireService:()=>{},active:()=>true,
       assetTraits:(asset,id)=>asset===a.Wildlife?{typeId:2n,generation:1n,category:3n}:
         {typeId:id,generation:1n,category:5n}},
@@ -49,7 +49,7 @@ test('listings approve the market, bind exact terms and reject stale or excessiv
     {target:'Farm',method:'setApprovalForAll',args:[a.Marketplace,true]},
     {target:'Marketplace',method:'listAtFee',args:[a.Farm,4000n,4n,2n*unit,1900n,200n]}
   ])
-  assert.match(offer.summary,/7 SEED.*one by one.*4 SEED/)
+  assert.match(offer.summary,/7.84 SEED.*0.16 SEED/)
   assert.match(offer.summary,/ongoing transfer permission/)
   ctx.m.approved=true
   assert.equal((await list()).steps.length,1)
@@ -262,7 +262,7 @@ test('the listing fee shown to a seller is bound in calldata and checked at revi
   const ctx=setup()
   ctx.m.fee=759n
   const tx=await listPlan(ctx,'Farm',4000,'4','25',1800)
-  assert.match(tx.summary,/92 SEED.*7.59% fee/)
+  assert.match(tx.summary,/92.41 SEED.*7.59% fee/)
   assert.equal(tx.steps.at(-1).args[5],759n)
   await tx.validate()
   ctx.m.fee=0n
@@ -270,13 +270,13 @@ test('the listing fee shown to a seller is bound in calldata and checked at revi
   await assert.rejects(listPlan(ctx,'Farm',4000,'4','25',1800),/Invalid marketplace fee/)
   ctx.m.fee=200n
   await assert.rejects(listPlan(ctx,'Farm',4000,'4','0.000000000000000049',1800),/whole SEED/)
-  await assert.rejects(listPlan(ctx,'Farm',4000,'4','1',1800),/Minimum unit price at this fee is 2 SEED/)
+  assert.match((await listPlan(ctx,'Farm',4000,'4','1',1800)).summary,/3.92 SEED/)
   const min=await listPlan(ctx,'Farm',4000,'1','2',1800)
-  assert.match(min.summary,/treasury receives 1 SEED/)
+  assert.match(min.summary,/treasury receives 0.04 SEED/)
   const normal=await listPlan(ctx,'Farm',4000,'4','25',1800)
   assert.match(normal.summary,/98 SEED.*2% fee.*treasury receives 2 SEED/)
   const buy=await orderPlan(ctx,1,ctx.m.order,'2','buy')
-  assert.match(buy.summary,/Total 10 SEED.*Seller receives 9 SEED.*Treasury receives 1 SEED/)
+  assert.match(buy.summary,/Total 10 SEED.*Seller receives 9.8 SEED.*Treasury receives 0.2 SEED/)
   ctx.c.Marketplace.quote=()=>[10n*unit,0n,10n*unit]
   await assert.rejects(orderPlan(ctx,1,ctx.m.order,'2','buy'))
 })
@@ -284,11 +284,11 @@ test('the listing fee shown to a seller is bound in calldata and checked at revi
 test('each partial sale must leave positive proceeds and pay the exact rounded fee',async()=>{
   const ctx=setup()
   ctx.m.fee=5001n
-  await assert.rejects(listPlan(ctx,'Farm',4000,'4','2',1800),/3 SEED/)
-  assert.match((await listPlan(ctx,'Farm',4000,'4','3',1800)).summary,/Receive 5 SEED.*one by one.*4 SEED/)
+  await listPlan(ctx,'Farm',4000,'4','2',1800)
+  assert.match((await listPlan(ctx,'Farm',4000,'4','3',1800)).summary,/Receive 5.99 SEED.*one by one.*5.96 SEED/)
   ctx.m.fee=9999n
-  await assert.rejects(listPlan(ctx,'Farm',4000,'4','9999',1800),/10000 SEED/)
-  await listPlan(ctx,'Farm',4000,'4','10000',1800)
+  await assert.rejects(listPlan(ctx,'Farm',4000,'4','99',1800),/100 SEED/)
+  await listPlan(ctx,'Farm',4000,'4','100',1800)
   ctx.m.fee=10000n
   await assert.rejects(listPlan(ctx,'Farm',4000,'4','10000',1800),/Invalid marketplace fee/)
   const plan=await orderPlan(ctx,1,ctx.m.order,2,'buy')
@@ -322,21 +322,21 @@ test('farm listings approve exactly one serial and show its live transferable pr
   await assert.rejects(offer.validate(),/Farm progress changed/)
   await assert.rejects(listPlan(ctx,'Farms',id,2,1800,1800),/unique token/)
 })
-test('listed characters disclose their single-use grant, even for character zero',async()=>{
+test('listed characters disclose their starter eligibility, even for character zero',async()=>{
   const ctx=setup()
   let granted=false,name=''
   Object.assign(ctx.c,{FarmRoster:{},GenesisCharacters:ctx.c.Wildlife,
-    PaidDraw:{characterName:()=>name,characterGranted:id=>{assert.equal(id,0n);return granted}}})
+    PaidDraw:{characterName:()=>name,everEquipped:id=>{assert.equal(id,0n);return granted}}})
   ctx.c.Genesis.assetTraits=()=>({typeId:0n,generation:1n,category:0n})
   const quote=()=>listPlan(ctx,'GenesisCharacters',0n,1,1800,1800)
   const offer=await quote()
-  assert.match(offer.summary,/first equip earns a starter grant/)
+  assert.match(offer.summary,/First equip enables starter planting/)
   assert.match(offer.summary,/Unnamed · Renamed · No/)
   await offer.validate()
   granted=true
   await assert.rejects(offer.validate(),/Character status changed/)
   const used=await quote()
-  assert.match(used.summary,/starter grant has already been used/)
+  assert.match(used.summary,/cannot be transferred/)
   name='Aqua'
   await assert.rejects(used.validate(),/Character status changed/)
   assert.match((await quote()).summary,/Named · Renamed · Yes · Aqua stays with the NFT/)

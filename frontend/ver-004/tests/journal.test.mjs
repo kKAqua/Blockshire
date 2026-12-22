@@ -7,6 +7,7 @@ test('the journal counts a dead or locked slot once and shows pending work',()=>
   const s=createPractice()
   assert.deepEqual(activity(s.plots,s.pens),{harvested:0,produce:0,lost:0,feeding:0,open:1,growing:0,built:0,stock:0})
   act(s,'claim')
+  s.seed=120
   act(s,'unlockPen')
   Object.assign(s.plots[0],{used:true,mature:true,dead:true})
   s.pens[0].animals=[{occupied:true,hungry:true,dead:true,resolved:true},{occupied:true,hungry:true},{occupied:true,resolved:true}]

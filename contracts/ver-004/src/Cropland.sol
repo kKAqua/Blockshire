@@ -4,11 +4,17 @@ pragma solidity 0.8.30;
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 import {IRoundAccess} from "./IRoundAccess.sol";
 import {Homestead} from "./Homestead.sol";
+import {ICharacterSource} from "./Equipment.sol";
+import {IHarvestCurrency} from "./GenesisAssets.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
 import {WorldClock} from "./WorldClock.sol";
 import {Growth} from "./Growth.sol";
 
 import {Bestiary} from "./Bestiary.sol";
+
+interface IPlotActivity {
+    function recordPlot(uint256 farm, uint256 plot) external;
+}
 
 interface ISpawnRules {
     function spawnRule(uint8 species) external view returns (Bestiary.Spawn memory);
@@ -33,7 +39,7 @@ contract Cropland {
     }
 
     function sow(address player, uint8 plot, uint8 crop, AssetRegistry.Climate climate)
-        external onlyHome returns (uint64 target)
+        external onlyHome returns (uint64 target, bool covered)
     {
         uint256 key = home.farmKey(player);
         if (key == type(uint256).max) revert Homestead.NoFarm();
@@ -55,6 +61,7 @@ contract Cropland {
         bed.regrowTicks = ((uint256(target) * rate + 9999) / 10000).toUint64();
         ++planted[key];
         ++revision[key];
+        covered = ICharacterSource(address(home.admission())).paidDraw().usePlanting(player, key, plot, crop, uint8(climate));
     }
 
     function _settle(Homestead.Bed memory bed, address player, uint64 tick) private view {
@@ -237,7 +244,12 @@ contract Cropland {
         crop = bed.crop;
         uint256 key = home.farmKey(player);
         ++revision[key];
-        if (!dead) ++harvests[key];
+        ICharacterSource(address(home.admission())).paidDraw().resolvePlanting(player, key, plot, !dead && units > 0);
+        if (!dead) {
+            ++harvests[key];
+            address ledger = IHarvestCurrency(address(home.currency())).monetary();
+            if (ledger != address(0) && units != 0) IPlotActivity(ledger).recordPlot(key, plot);
+        }
         if (!dead && bed.harvestsLeft > 1) {
             uint64 tick = bed.clock.lastBlock;
             --bed.harvestsLeft;

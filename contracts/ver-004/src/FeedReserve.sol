@@ -108,7 +108,7 @@ abstract contract FeedReserve is ReentrancyGuard, FarmScope {
 
     uint32 public feederPrice; // whole SEED, not wei
 
-    function _initReserve() internal { feederPrice = 120; planner = FeedPlanner(msg.sender); }
+    function _initReserve() internal { feederPrice = 80; planner = FeedPlanner(msg.sender); }
 
     event FeederUnlocked(address indexed player, uint8 indexed slot, uint32 price);
     event FeedStored(address indexed player, uint8 indexed slot, uint256 units);

@@ -22,14 +22,13 @@ const pool=(b,rows)=>b.weights.map((w,i)=>w>0&&eligible(b,i)?title(rows,b.catego
 
 const abi=[
   'function game() view returns(address)',
-  'function grantAmount(address) view returns(uint256)',
   'function characterName(uint256) view returns(string)',
   'function renameCharacter(uint256,string)',
   'function renameFee() view returns(uint256)',
   'function paidRename(uint256,string,uint256)',
-  'function pendingGrant(address) view returns(uint256)',
-  'function characterGranted(uint256) view returns(bool)',
-  'function claimGrant()',
+  'function starterRecovery(uint256) view returns(uint64 expiresAt,uint8 pending,bool harvested,bool used)',
+  'function starterPlanting(uint256) view returns(address player,uint256 farm,uint8 crop,uint8 remaining,bool assigned)',
+  'function everEquipped(uint256) view returns(bool)',
   'function currentBatch() view returns(uint256)',
   'function batch(uint256) view returns(uint8,address,uint256,uint8,uint8,uint8,bool,uint64[3])',
   'function paidRequest(address) view returns(uint256)',
@@ -323,7 +322,7 @@ export async function readPaidRename({c,a,state,account,provider}){
   const at={blockTag:await provider.getBlockNumber()}
   const [active,gear,owner,used,name,fee,balance,allowance]=await Promise.all([
     c.Genesis.active(account,at),c.Homestead.equipped(account,at),c.GenesisCharacters.ownerOf(id,at),
-    c.PaidDraw.characterGranted(id,at),c.PaidDraw.characterName(id,at),c.PaidDraw.renameFee(at),
+    c.PaidDraw.everEquipped(id,at),c.PaidDraw.characterName(id,at),c.PaidDraw.renameFee(at),
     c.Seed.balanceOf(account,at),c.Seed.allowance(account,a.PaidDraw,at)
   ])
   ensure(active&&gear.hasCharacter&&gear.character===id&&same(owner,account)&&used&&

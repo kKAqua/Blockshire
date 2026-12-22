@@ -1,8 +1,8 @@
 # BlockShire White Paper · SEED Issuance, Commodity Markets and Public Finances
 
-[White paper](../MECHANICS.en.md#economy) · [简体中文](MONETARY.zh-CN.md) · [Treasury simulator](https://kkaqua.github.io/Blockshire/ver-004/?economy=1#treasury) · [RC4 rules](MECHANICS.en.md#vault)
+[White paper](../MECHANICS.en.md#economy) · [简体中文](MONETARY.zh-CN.md) · [Treasury simulator](https://kkaqua.github.io/Blockshire/ver-004/?economy=1#treasury) · [Game rules](MECHANICS.en.md#vault)
 
-**2026-12-23 · Policy adopted. Economic parameters await calibration.** This chapter defines the economic rules for the next release. The examples let readers reproduce the calculations. They set no launch parameters, promise no redemption value and imply no live functionality. RC4 rules, assets from earlier rounds and previously earned entitlements retain their own records. The new rules take effect only after integration with the contracts that handle funds, balance testing and a separate deployment.
+**23 December 2026 · Genesis 13 defaults.** A fresh world uses the parameters below. Existing deployments keep their own rules. Publishing the source neither migrates assets nor sends a transaction. [Opening balances](ECONOMY.zh-CN.md) · [Settlement contract](../../contracts/ver-004/src/MonetaryPolicy.sol) · [Integration tests](../../contracts/ver-004/test/economy/MonetaryPolicy.t.sol)
 
 > **Players earn SEED by running their farms.** They grow crops, raise animals, process goods and sell to the official market or other players. In the official market, the sale proceeds are the player's earnings. Harvesting carries no additional mining reward. There are no contribution scores, miner rankings, secondary points or separate rewards to claim.
 
@@ -11,7 +11,7 @@
 <a id="change"></a>
 ## 1　What changes
 
-| Area | Ver. 004 RC4 record | Rules for the next release |
+| Area | Ver. 004 RC4 record | Genesis 13 defaults |
 |---|---|---|
 | Initial issuance | Mint 160,000 SEED once and transfer it to the buyback pool | Mint what the economy needs at launch. Later issuance depends on available supply capacity and economic activity. The outstanding supply cap remains open. |
 | Starting out | First equip of each character triggers a default 1,000 SEED grant | Provide starter supplies and keep the free naming opportunity. Track outstanding RC4 grant rights separately to prevent double claims. |
@@ -83,7 +83,7 @@ Each crop and animal product has its own pool. Prices depend on actual tradable 
 | Sell $Q$ units | $G=\lfloor YQ/(X+Q)\rfloor$ | $X+Q,\ Y-G$ |
 | Buy $Q$ units | $G=\lceil YQ/(X-Q)\rceil$ | $X-Q,\ Y+G$ |
 
-$Q$ is a positive integer. Purchases require $Q<X$. At tax rate $t$, the simulation charges $T=\lceil Gt\rceil$ on the whole order. The seller receives $G-T$ or the buyer pays $G+T$. The Treasury receives the tax. The pool's SEED reserve changes by the gross amount alone. Conservative rounding to whole SEED allows a small increase in the product after ordinary trades and prevents a decrease. Funding, consumption and reserve adjustments can change the product. Displayed unit prices may include decimals.
+$Q$ is a positive integer. Buying requires $Q<X$. Use cents of SEED for $Y$, gross amount $G$ and tax $T=\lceil Gt\rceil$. Credit sellers $G-T$ and debit buyers $G+T$. Only the gross amount changes the pool reserve. Ordinary trades preserve or increase the product after rounding.
 
 ```mermaid
 flowchart TD
@@ -99,14 +99,14 @@ flowchart TD
     G --> H["Record stock, reserves and revenue"]
 ```
 
-**Example.** Both trades start independently with 1,000 units of wheat and 4,000 SEED in the pool. The illustrative tax is 1% in either direction.
+**Opening wheat pool.** Each trade starts independently at 1,600 wheat and 6,400 SEED. The tax rate is 1%. Amounts below use SEED.
 
 | Action | Gross | Tax | Player's SEED change | Pool wheat | Pool SEED |
 |---|---:|---:|---:|---:|---:|
-| Sell 100 units | 363 | 4 | +359 | 1,100 | 3,637 |
-| Buy 100 units | 445 | 5 | −450 | 900 | 4,445 |
+| Sell 4 | 15.96 | 0.16 | +15.80 | 1,604 | 6,384.04 |
+| Buy 5 | 20.07 | 0.21 | −20.28 | 1,595 | 6,420.07 |
 
-The curve determines the full order value. Players confirm a minimum net receipt when selling or a maximum total payment when buying, along with an expiry time. These protections apply to that order alone. Reject orders with insufficient stock, zero net proceeds or an expired quote. Rounding tax up to whole SEED can make small trades disproportionately expensive. A gross sale of 1 SEED can leave the seller with nothing. Before launch, test bulk sales and rounding effects on a new player's first harvest.
+Confirm the after-tax total. Default slippage is 2% and quotes expire after 120 seconds. Review orders with price impact above 5%. Settlement rejects expired orders, zero net proceeds and insufficient stock. Prices have no floor or ceiling.
 
 **Funding the pools.** Record new issuance separately from Treasury transfers. Distribute both in stages according to approved pool weights. A single order's volume and the spot price have no role in determining allocations. Suspend funding for pools with invalid settings or insufficient depth. Never inject funds for an individual order. Adding SEED alone raises the indicative price. Record each such injection separately and test the effects of concentrated trading and trades immediately before and after funding.
 
@@ -142,11 +142,11 @@ $$
 M_t^{base}=\min(H_t,L_t,\lfloor H_t r A_t\rfloor)
 $$
 
-- The activity factor ranges from 0 to 1 and reflects farming activity across the game. The proposed measure smooths the ratio of unique farm IDs with qualifying production to a reference number of farms. Count each farm once, even if players transfer it between wallets, switch farms or equip it repeatedly. The window and reference size await calibration. Players receive no individual points or proportional dividends.
-- No issuance takes place without qualifying activity or once supply reaches the cap. Missed days expire. Unminted amounts remain available within the supply cap. If several releases occur on a single day, their sum must stay within that day's budget. Each release must recheck outstanding supply.
-- **Example.** With a cap of 160,000, outstanding supply of 32,000, a base daily rate of 0.1%, an activity factor of 1 and sufficient daily budget, the maximum new issuance is 128. If the full amount is issued and 100 SEED are burned in that period, closing supply is 32,028 and future capacity is 127,972. These inputs are illustrative.
-
-**Launch funding example.** Allocate 24,000 SEED across the commodity pools and 8,000 for initial operations. Total issuance is 32,000. With the example cap of 160,000, the remaining 128,000 are unissued and unavailable for withdrawal. Count launch funding once. Each commodity needs real starting inventory with a disclosed source before launch. The opening indicative price of each pool is $Y_0/X_0$.
+- Supply cap 240,000 SEED. Opening issue 77,000 including 49,335 for 16 crops, 23,665 for 11 livestock products, 2,000 for public spending, 1,500 for strategic reserves and 500 for operations. The remaining 163,000 cannot be withdrawn.
+- Count each productive farm once per UTC day. Divide the mean for the seven completed days by 13, cap at one and round down to basis points. Missing days count as zero. Day zero has no emission. Use 0.75% of pre-burn headroom scaled by activity, capped at 1,000 whole SEED per day.
+- Limit eligible deficits to 15% of opening reserves. Stop top-ups below 10% depth on either side. When the smaller direction exceeds 30% of daily volume, pause top-ups pending review. This signal detects two-way volume and cannot establish intent.
+- Recycle existing funds before minting for remaining deficits. A quarter of the daily budget becomes available every six hours. Distribute proportionally. Anyone may settle and trades advance settlement. Without a call there is no automatic execution. Entire missed days expire.
+- At full activity, a 900 deficit with 650 available requires at most 250 of new issuance.
 
 <a id="budget"></a>
 ## 6　What players pay and how the Treasury spends it
@@ -183,16 +183,17 @@ flowchart TD
 
 Only settled, unallocated SEED can enter a distribution. Multiply net revenue by each budget weight and round each amount down. Weights must total 100%. Carry any remainder into the next distribution. Keep principal and previously allocated revenue out of repeat distributions.
 
-| Budget item | Example weight | Share of 10,000 SEED | Spending rules |
+| Budget item | Default weight | Share of 10,000 SEED | Spending rules |
 |---|---:|---:|---|
-| Official commodity markets | 35% | 3,500 | Replenish pools in stages. Record Treasury transfers separately. |
-| NPC quests and public events | 20% | 2,000 | Reserve before publication, pay on completion and release unused funds on expiry. |
-| Strategic reserve | 15% | 1,500 | Cover sudden shortages and new regions after public notice and a waiting period. |
-| Operating treasury | 20% | 2,000 | Fund maintenance, development and operations. Record all administrator withdrawals. |
-| Completed burns | 10% | 1,000 | Record the actual reduction in supply after successful execution. |
+| Official commodity markets | 75% | 7,500 | Replenish pools in stages. Record Treasury transfers separately. |
+| NPC quests and public events | 10% | 1,000 | Reserve before publication, pay on completion and release unused funds on expiry. |
+| Strategic reserve | 5% | 500 | Cover sudden shortages and new regions after public notice and a waiting period. |
+| Operating treasury | 5% | 500 | Fund maintenance, development and operations. Record all administrator withdrawals. |
+| Completed burns | 5% | 500 | Record the actual reduction in supply after successful execution. |
 
 **Permissions and disclosure.** For each asset, subtract escrow, pending refunds, commitments and restricted reserves from its balance. Count each obligation once. Available funds cannot fall below zero. Administrators may withdraw operating balances and unrestricted assets such as USDC and NFTs. Direct withdrawals from unallocated revenue must reduce the pending balance at the same time and disclose the purpose, preventing a second allocation. Strategic reserve withdrawals require a delay. Reducing market depth requires a separate procedure to withdraw both assets proportionally, preserve safe depth and check rounding effects. Ordinary withdrawals exclude player escrow, locked rewards, pool principal and unissued capacity. Withdrawing existing SEED changes only who holds it.
 
+**Execution.** Protect commitments first. Surplus allocations above 2,000 for public spending or 5,000 for strategy return to the market. Carry sub-cent allocation differences forward. The public planning envelope is 1,400 for quests, 400 for livestock purchases and 200 for events. Quest limits are 100 globally and 36 per wallet daily. Reserve funds on acceptance and require unused production after acceptance. Livestock purchases default to one per breed and at most three animals and 120 SEED per day. Log operating withdrawals. A strategic release to liquidity requires 72 hours, at most 20% per request and 30% across seven UTC dates. Pool exits are disabled.
 <a id="index"></a>
 ## 7　Monitoring prices
 
@@ -247,9 +248,9 @@ flowchart TD
     P -->|Seeds, repairs and facilities| C
 ```
 
-- **Starting out.** Every character NFT, in every generation, records whether anyone has equipped or named it. Starter supplies can be claimed once. If a player has yet to choose a farm at first equip, record eligibility and let the player choose suitable seeds at the first farm with a house. Avoid duplicating the existing free tools. The default display name preserves the free naming opportunity. Any unused opportunity travels with the character. Named characters retain access to paid renaming at the noticeboard.
+- **Starting out.** No cash grant. Bind to the first eligible farm for six wheat, four cane or three potato sowings by biome. One rescue sowing is available within seven days if all starter crops failed and none were harvested successfully. Each wallet can claim each starter tool once.
 - **Player consumption.** Sowing uses seeds. Feed and fertilizer use raw materials. Tools wear out and the workshop supplies replacements. The tavern can use wheat, eggs and milk to prepare meals. Quests pay the reserved amount. Each unit of goods can be delivered once.
-- **Village consumption.** Each period uses population, per-person demand for the item and a seasonal factor. Let $X$ be eligible public stock, $X_{keep}>0$ the quantity to keep, $N$ the population, $d_i$ per-person demand and $f_s$ the seasonal factor. Consumption per item is $\min(\max(0,X-X_{keep}),\lfloor N d_i f_s\rfloor)$. Reduce or skip consumption when surplus stock runs low. The inventory requirement limits public consumption only. It sets no price floor. When consumption draws from a commodity pool, deduct actual stock at the same time and record the price impact. Spoilage remains optional. Leave player wallets untouched and exclude goods already delivered for orders.
+- **Village use.** Average distinct harvested plots per day over seven completed UTC days with a minimum population of 13. Seasonal factors start at one and spoilage at zero. Retire only actual goods above initial stock. Carry fractional demand forward and discard unmet whole demand.
 - **Asset recovery.** Items transferred from the trash bin to the Treasury remain in inventory. Record destruction, crafting consumption, sales and transfers separately. Individual assets such as live animals, characters, pets and houses stay outside the pools for interchangeable farm goods.
 
 **Across the village.** Farms and ranches produce goods. The produce stall and tavern show prices, taxes and net proceeds. The workshop offers processing and tools. The player market shows after-tax earnings. The fish shop keeps its current design, with room for separate pools by species in the future. The Wishing Pool keeps its draw entry point. The noticeboard displays release notes and offers paid renaming. House mailboxes receive notices when draws open. A future town hall could publish Treasury accounts, and a bank could display issuance, prices and reserves. Both would provide information only, with deposits and lending unavailable.
@@ -259,14 +260,10 @@ flowchart TD
 
 - [Dashboard Treasury](https://kkaqua.github.io/Blockshire/ver-004/?economy=1#treasury) manages simulation inputs. Example values remain separate from current contract settings. Launch tax rates, budget shares and issuance amounts remain open.
 - Use the [Editor](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&economy=1) to rehearse trades. The [NFT Studio asset page](https://kkaqua.github.io/Blockshire/toolbox/assets/?asset=Farm%2F1%2F4000) reads the same scenario by commodity ID. All three tools share saved inputs in the same browser on the same site. Market prices stay separate from intrinsic NFT traits.
-- The [contract calculation library](../../contracts/ver-004/src/economy/NextEconomy.sol) and [toolbox model](../../tools/toolbox/economy.mjs) use the same integer arithmetic. The simulator holds no funds, initiates no wallet transactions and leaves RC4 contracts and history untouched. All commodity previews share one game-wide daily allowance. Never add the same allowance across items.
+- [Settlement contract](../../contracts/ver-004/src/MonetaryPolicy.sol) and [practice model](../../frontend/ver-004/game/monetary.mjs). Simulator edits cannot withdraw funds or modify deployed pool principal.
 
-| Decision before launch | Test |
-|---|---|
-| Initial inventory and issuance, supply cap, base rate, daily limit, activity window and pool weights | Simulate inactivity, 13 Genesis characters, three farms at full capacity and a new generation of players. |
-| Starter supplies, first planting, tax rates and settlement precision | Check that the first harvest funds another planting and compare small sales with bulk orders for disproportionate costs. |
-| Budget shares, locks, delays, inventory reserves, population and seasonal demand | Simulate clustered quest deadlines, a rush of withdrawals, unsold goods and shortages. Verify that committed funds remain available. |
-| CPI basket, depth thresholds, observation window and strength of adjustment | Compare the base and simulated results. Test manipulation of a single commodity, repeated trading and concentrated funding. |
-| Integration with funds and separate deployment | Reconcile minting, burns, settlement and taxes transaction by transaction. Test permissions, reentrancy, expired quotes and repeated settlement. Review migration of existing rights and complete an independent audit. |
+### Expansion review
 
-After launch, publish opening and closing supply, actual minting and burns, commodity inventory and reserves, tax and non-tax revenue, all five budget items, locked balances, available withdrawals and every administrator withdrawal for each period. Anyone should be able to reproduce the closing balances from the previous period's balances and the current period's transactions.
+Review inventory, net proceeds and prices on days 30, 60 and 90. Paid batches start closed. Require completed founder obligations, at least nine active farms on average over fourteen days, three character-holding wallets requesting capacity, a seven-day five-good index of 85–115 and no funding shortfall before operational review. Normalize wheat, corn, carrot, potato and egg weights 25/15/10/10/15. The index does not change prices or issuance.
+
+Suggested separate openings are three farms at 600 SEED each and three houses at 400 each, at least 14 days apart. Leave test USDC batches off. All activated wallets may participate at the Wishing Pool. Equipped houses receive mail. Review criteria never open a batch automatically.

@@ -1,3 +1,4 @@
+import {funded,balanced} from './helpers/equipped.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {act,createPractice,practiceTools} from '../game/practice.mjs'
@@ -17,7 +18,7 @@ function win(s,id){
 }
 
 test('a practice batch returns only loose holdings to unlisted treasury inventory without SEED or wish quota changes',()=>{
-  const s=createPractice(true)
+  const s=funded(true)
   assert.deepEqual(practiceDiscards(s),[])
   act(s,'claim')
   act(s,'unlockPen')
@@ -31,7 +32,7 @@ test('a practice batch returns only loose holdings to unlisted treasury inventor
   const before=practiceQuote(s,1)
   assert.equal(pick(s,4000).available,3n)
   assert.equal(pick(s,5000).available,1n)
-  const listed={...s.stock}
+  const listed=structuredClone(s.market.pools)
   const result=discardPractice(s,[pick(s,4000,2n),pick(s,6000),pick(s,5000),pick(s,7006)])
   assert.deepEqual(result,{count:5n,value:101n})
   assert.equal(s.wheat,1)
@@ -44,9 +45,9 @@ test('a practice batch returns only loose holdings to unlisted treasury inventor
   assert.equal(after.value,before.value+101n*unit)
   assert.equal(after.count,before.count+5n)
   for(const key of ['reserve','wallet','playerUsed','globalUsed'])assert.equal(after[key],before[key])
-  assert.deepEqual(s.stock,listed)
+  assert.deepEqual(s.market.pools,listed)
   assert.equal(win(s,4000).id,4000)
-  assert.deepEqual(s.stock,listed)
+  assert.deepEqual(s.market.pools,listed)
   assert.equal(win(s,5000).id,5000)
   assert.equal(s.chickens,1)
   assert.equal(win(s,7006).collection,'Items')
@@ -56,7 +57,7 @@ test('a practice batch returns only loose holdings to unlisted treasury inventor
 })
 
 test('zero, negative, imprecise, duplicate, protected, unavailable and stale entries reject the entire selection',()=>{
-  const s=createPractice(true)
+  const s=funded(true)
   act(s,'claim')
   act(s,'buyWheat')
   const first=pick(s,7003),wheat=pick(s,4000)
@@ -77,7 +78,7 @@ test('zero, negative, imprecise, duplicate, protected, unavailable and stale ent
 })
 
 test('tool wear follows each unit in FIFO order while water charges expire on discard',()=>{
-  const s=createPractice(true)
+  const s=funded(true)
   act(s,'claim')
   act(s,'fillCan')
   act(s,'plant')
@@ -103,7 +104,7 @@ test('tool wear follows each unit in FIFO order while water charges expire on di
 })
 
 test('a returned wish reward is counted once and can be drawn again',()=>{
-  const s=createPractice(true)
+  const s=funded(true)
   win(s,6010)
   assert.deepEqual(wishRewards(s),[{id:6010,count:1}])
   discardPractice(s,[pick(s,6010)])

@@ -330,7 +330,7 @@ export async function planPen(ctx,slot,position,kind,breed) {
         'Your inventory, shop or price changed. Refresh the ranch.')
       if (allowed < cost) steps.push({target:'Seed',method:'approve',args:[a.Wildlife,cost]})
       steps.push(step('buyAnimalAtPrice',breed,cost))
-      const reserve=balance-cost<amount(50)?' This leaves less than the suggested 50 SEED reserve. You can still buy.':''
+      const reserve=balance-cost<amount(55)?' This leaves less than the suggested 55 SEED reserve. You can still buy.':''
       const voucher=supportsAnimals(c)
       return {title:'Buy '+name+(voucher?' voucher':''),summary:'Pay '+spec.cost+' SEED to put one '+name+
         (voucher?' voucher in your bag. Redeem at the ranch to start its lifespan.':' in your bag. Move it into a pen when you are ready.')+reserve,steps,
@@ -687,7 +687,7 @@ export function renderRanch(host,ctx) {
   if(due)note(host,'Optional disposal for all dead animals · '+(due/amount(1))+' SEED total. Clear one spot at a time.')
   const reserve=element(host,'details',null,'ranch-notes')
   element(reserve,'summary','Ranch costs & reserve')
-  note(reserve,'Tip · Keep at least 50 SEED in reserve when starting out. Clearing nine dead animals can cost up to '+(9*r.disposal.maxFee)+' SEED in total. No minimum balance is required to keep animals.')
+  note(reserve,'Tip · Keep at least 55 SEED in reserve when starting out and 135 SEED on a full ranch. Clearing nine dead animals can cost up to '+(9*r.disposal.maxFee)+' SEED in total. No minimum balance is required to keep animals.')
   const nav = element(host,'nav',null,'pen-switch')
   nav.setAttribute('aria-label','Choose a pen')
   const body = element(host,'div',null,'stack care-pane')

@@ -12,9 +12,9 @@
 
 新轮次的部署计划、ABI 和进度文件必须来自同一构建。根据构建摘要区分历史版本。不要导入旧版进度或重新发送已确认的交易。
 
-## 固定发行版验收
+## 货币与商品池验收
 
-新轮次按[审查记录](SECURITY.zh-CN.md)核对总量和未支付奖励。初始化时应看到零地址向 SEED 自身的发行记录，绑定时应看到 SEED 自身向回购池的等额转账。首次激活后总量和储备均不变。同钱包分别装配两枚全新人物时，检查两次回购池扣款和各自的领取标记。用第二个钱包装配已转手的人物，核对不重复发放，仍能使用未消耗的改名权。已激活的空装配钱包也应能参与付费抽卡。每次构建必须复核接口及字节码的独立摘要。离线导入仍固定在已发布的构建，禁止用测试中的演练摘要代替正式发布。
+新轮次先核对 SEED 为零，绑定 MonetaryPolicy 后调用一次初始化。核对 27 个商品池的实物库存和配对资金 73,000 SEED，加上公共预算 2,000、战略储备 1,500 和运营资金 500，初始供应应为 77,000 SEED。钱包激活和首次装配不发币。按人物核对首次装配和免费播种标记，转手不重发，仍可使用尚未消耗的首次命名权。用未装配人物的已激活钱包验证付费抽卡。离线导入只使用已发布的构建摘要。
 
 单独部署许愿池并完成绑定后，由可信的基础清单和创建交易生成供审阅的扩展清单。工具在已最终确认的区块核对创建代码、构造参数、运行时代码和绑定地址。空地址、混用轮次或代码不符会中止。只读命令输出 JSON，不签名，不覆盖基础清单。
 
@@ -33,7 +33,7 @@ node scripts/verify-wishing-pool.mjs --rpc "$BASE_SEPOLIA_RPC" --base-sha256 "$B
 1. 按[构建步骤](README.md#构建与测试)生成本地管理台和部署包。核对[发布脚本](scripts/public-kit.mjs)导出的接口、字节码与发布摘要。静态发布仅使用本版 `deployments/admin/` 下的公开文件，新部署包的目标路径为 `gh-pages` 的 `ver-004/usdc-deploy/`。保留历史目录。
 2. 在部署页核对测试网络、部署账户、USDC 地址与精度、Genesis 配置和摘要。该账户取得初始管理权限。请在钱包内完成确认，网页无需私钥或助记词。
 3. 预检随机数服务、账户余额和当前报价。计划预算为 0.0039 测试 ETH，单次上限为 0.0001 测试 ETH。按上限可覆盖 39 次请求。部署 Gas、L1 数据费和后续额外抽取需另计。L2 余额预检按剩余操作估算并加 15% 预留，预留不会增加实际转账或签名中的 Gas 上限。以本次预检和钱包显示为准。
-4. 核对 19 项操作及金额，包括 10 次直接创建。基础清单含 [38 个接口名称、31 个不同地址](README.md#合约结构)，已计入现有 Wrapper 和 USDC。普通钱包提交 19 笔交易，支持原子批量时可合并为 14 批。钱包提示次数可能不同。只有第 18 项向随机数适配器转入测试 ETH 预算。许愿池另行部署和绑定。
+4. 核对 22 项操作及金额，包括 11 次直接创建。基础清单含 [39 个接口名称、32 个不同地址](README.md#合约结构)，已计入现有 Wrapper 和 USDC。普通钱包提交 22 笔交易，支持原子批量时可合并为 16 批。钱包提示次数可能不同。只有第 21 项向随机数适配器转入测试 ETH 预算。许愿池另行部署和绑定。
 
 | 验收项 | 内容 | 普通请求 | 合并后请求 |
 | --- | --- | ---: | ---: |
@@ -42,9 +42,11 @@ node scripts/verify-wishing-pool.mjs --rpc "$BASE_SEPOLIA_RPC" --base-sha256 "$B
 | 9–10 | 创建农场、牧场及其依赖 | 2 | 2 |
 | 11–13 | 关联农场、牧场及随机数调用方 | 3 | 1 |
 | 14–15 | 创建市场、时钟、委托板、铸造控制器和商店 | 2 | 2 |
-| 16–17 | 绑定发行、报价、时钟、委托板，向回购池注入 160,000 SEED | 2 | 1 |
-| 18–19 | 注入随机数预算，开放 Circle 测试 USDC 激活 | 2 | 1 |
-| 合计 | 19 项效果逐项验收 | 19 | 14 |
+| 16–17 | 绑定发行、报价、时钟、委托板 | 2 | 1 |
+| 18 | 创建财政合约 | 1 | 1 |
+| 19–20 | 绑定货币合约并初始化 27 个商品池 | 2 | 1 |
+| 21–22 | 注入随机数预算，开放 Circle 测试 USDC 激活 | 2 | 1 |
+| 合计 | 22 项效果逐项验收 | 22 | 16 |
 
 [BalanceFactory](src/FarmBalance.sol) 在创建 FarmBalance 时使用 OpenZeppelin 的 ERC-1167 最小代理。核验 `implementation()` 指向的固定逻辑、家园 `balanceRules()` 返回的实例地址，以及该实例 `home()` 指向的本轮家园。实例的独立状态在创建时完成初始化，逻辑不可升级。实例地址用于参数交易、解锁授权和存粮。创建过程已包含在上表。
 
@@ -56,7 +58,7 @@ node scripts/verify-wishing-pool.mjs --rpc "$BASE_SEPOLIA_RPC" --base-sha256 "$B
 
 全部验收后下载 `manifest.json` 与 `abi.json`，按[导入手册](scripts/IMPORT.md)检查并归档。复核部署账户、地址、代码摘要、权限、配置、时间倍率、回购池与商店关系。核对激活报价仅开放目标 USDC，默认值为 1,000,000。再绑定 Ver. 004 玩家端，使用两个测试账户分别卖出和买入小麦、鸡蛋，核对在售量、库存、SEED 流向与每日已用额度。先在本地测试销毁的权限和数量边界。真实销毁需要管理员另行决定。
 
-在牧场验收时，先从 FarmBalance 读取自动喂食槽报价、11 个品种的照料时限与餐数上限。默认每栏 120 SEED，同栏共用 48 餐。检查手动喂食仍能独立运行。用新建牧栏核对解锁费进入回购池，同栏三个位置共享解锁状态。按栏存粮，核对 `feedStock` 的余粮、版本、资格掩码，以及 `feederState` 的单只计时。测试同时到期且缺粮时的轮转、错峰供餐、漏餐不补、收取后节粮、单只移出留粮和最后清栏退粮。验证自动进食后手动生产仍需原料和水。时间边界和死亡清理优先在本地模拟，不改动公共时钟。
+在牧场验收时，先从 FarmBalance 读取自动喂食槽报价、11 个品种的照料时限与餐数上限。默认每栏 80 SEED，同栏共用 48 餐。检查手动喂食仍能独立运行。用新建牧栏核对解锁费进入回购池，同栏三个位置共享解锁状态。按栏存粮，核对 `feedStock` 的余粮、版本、资格掩码，以及 `feederState` 的单只计时。测试同时到期且缺粮时的轮转、错峰供餐、漏餐不补、收取后节粮、单只移出留粮和最后清栏退粮。验证自动进食后手动生产仍需原料和水。时间边界和死亡清理优先在本地模拟，不改动公共时钟。
 
 ## English
 
@@ -64,8 +66,8 @@ The game has not been deployed on Base Sepolia (84532). The buyback treasury and
 
 The only activation currency on Base Sepolia is Circle test USDC at `0x036CbD53842c5426634e7929541eC2318f3dCF7e`. Verify the external `USDC` role using `IERC20Metadata` and check for six decimals. The default price is 1 USDC (1,000,000 base units). Players obtain it from the [Circle faucet](https://faucet.circle.com/). No stablecoin is deployed on Base Sepolia. USDT activation is disabled. Local rehearsals alone deploy a separate `MockUSDC` under the same role.
 
-The Base Sepolia plan covers 19 operations, 38 interface names at 31 distinct addresses including the existing Wrapper and USDC, and ten direct creations. Four optional atomic groups can reduce 19 wallet transactions to 14 batches. Deploy and bind the Wishing Pool separately. At 1×, one game day lasts 30 minutes. Confirm wallet capabilities and prices during preflight. The planned randomness budget is 0.0039 test ETH with a 0.0001 cap per request, plus gas, L1 data fees and any additional funding.
+The Base Sepolia plan covers 22 operations, 39 interface names at 32 distinct addresses including the existing Wrapper and USDC, and eleven direct creations. Five optional atomic groups can reduce 22 wallet transactions to 16 batches. Deploy and bind the Wishing Pool separately. At 1×, one game day lasts 30 minutes. Confirm wallet capabilities and prices during preflight. The planned randomness budget is 0.0039 test ETH with a 0.0001 cap per request, plus gas, L1 data fees and any additional funding.
 
 The factory uses OpenZeppelin ERC-1167 clones. Check that the home’s `balanceRules()` instance delegates to the fixed logic at `BalanceFactory.implementation()` and that the instance’s `home()` points back to this home. The clone has independent storage and is initialized once at creation. The implementation is fixed. This adds no wallet deployment step. Direct gameplay and admin actions to the instance.
 
-If interrupted, check pending transactions with the original account before resuming. After all 19 checks pass, save the public manifest and ABI. Verify receipts and deployed state on chain, then import the record, bind the client and test both sides of crop and animal product trades. Check irreversible burns locally first.
+If interrupted, check pending transactions with the original account before resuming. After all 22 checks pass, save the public manifest and ABI. Verify receipts and deployed state on chain, then import the record, bind the client and test both sides of crop and animal product trades. Check irreversible burns locally first.

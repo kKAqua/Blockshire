@@ -20,7 +20,7 @@ const context=s=>{
 function alternatives(x,before) {
   const v=[...before]
   if(x.id==='petTuning'){v[0]--;v[1]++;v[12]=400;v[16]=3;return v}
-  if(x.id==='starterGrant') v[0]--
+  if(x.id==='starterCounts') v[0]--
   else if(x.getter==='troughRule') v[0]+=10000
   else v[0]++
   return v
@@ -85,20 +85,14 @@ test('all 27 seed and voucher lifespans exceed every regional cycle and round-tr
     assert.throws(()=>worldChange(s,'maxLifespan-'+id,[900000]),/不支持/)
 })
 
-test('reserve transfers preserve fixed supply and cannot use a caller-supplied recipient',()=>{
-  const s=fixture(), t=s.totals, a={Seed:'0x'+'12'.repeat(20),BuybackTreasury:'0x'+'24'.repeat(20)}
-  assert.equal(t.fixedSupply,seed(160000))
-  assert.equal(t.seed,t.fixedSupply)
-  assert.equal(BigInt(t.availableReserve)+BigInt(t.reservedRewards), BigInt(t.reserve))
-  for (const v of ['0','396','1.5','1.0','-1','1e3',''])
-    assert.throws(()=>reserveTransfer(s,a,v))
-  const args=reserveTransfer(s,a,395)
-  assert.deepEqual(args,[a.Seed,a.BuybackTreasury,seed(395)])
-  applyDemo(s,{method:'withdraw',token:'Seed',target:'Treasury',args})
-  assert.equal(t.treasury,'0')
-  assert.equal(t.reserve,seed(140395))
-  assert.equal(t.availableReserve,seed(140359))
-  assert.equal(t.seed,t.fixedSupply)
+test('the capped economy separates public commitments and refuses direct reserve transfers',()=>{
+  const s=fixture(),t=s.totals
+  assert.equal(t.supplyCap,seed(240000))
+  assert.equal(t.seed,seed(77000))
+  assert.equal(s.fiscal.liquidity,seed(73000))
+  assert.equal(BigInt(t.availableReserve)+BigInt(t.reservedRewards),BigInt(t.reserve))
+  assert.equal(BigInt(t.reserve)+BigInt(s.fiscal.ops)+BigInt(s.fiscal.strategy)+BigInt(s.fiscal.liquidity),BigInt(t.seed))
+  assert.throws(()=>reserveTransfer(s,{},1))
 })
 test('game payments and quest budgets use whole SEED while balances retain full precision',()=>{
   const s=fixture()
@@ -110,25 +104,27 @@ test('game payments and quest budgets use whole SEED while balances retain full 
   assert.doesNotThrow(()=>checkQuestBudgets(s,0,0))
   for(const [g,w] of [['5001',100],['0.5',0],[0,'0.01'],[5000,101]])
     assert.throws(()=>checkQuestBudgets(s,seed(g),seed(w)))
-  delete s.totals.fixedSupply
+  delete s.totals.supplyCap
   assert.equal(units(gameSeed(s,'100.000000000000000001')),'100.000000000000000001')
   assert.throws(()=>reserveTransfer(s,{},1))
   assert.doesNotThrow(()=>checkQuestBudgets(s,seed('7500.5'),seed(101)))
 })
-test('reward, starter grant, cleanup and fee changes use the fixed release bounds and integer rounding',()=>{
+test('reward, starter planting, cleanup and fee changes use the fixed release bounds and integer rounding',()=>{
   const s=fixture()
-  for(const [k,v] of [['FEE_BPS',[10000]],['starterGrant',[0]],['starterGrant',[1001]],['disposalRule',[500,0,25]]])
+  for(const [k,v] of [['FEE_BPS',[10000]],['starterCounts',[-1,4,3]],['starterCounts',[6,4,13]],['starterCounts',[6,4]],['disposalRule',[500,0,25]]])
     assert.throws(()=>worldChange(s,k,v))
   const fee=worldChange(s,'FEE_BPS',[9999])
   assert.deepEqual(fee.diff.find(row=>row[0]==='最低单价 · SEED'),['最低单价 · SEED',2,10000])
-  const starter=worldChange(s,'starterGrant',[1])
-  assert.equal(starter.args[0],seed(1))
-  const reward=base=>worldChange(s,'questTerms-4000',[1,base]).diff.find(row=>row[0]==='实际奖励 · SEED')
+  assert.deepEqual(s.world.starterCounts,[6,4,3])
+  const starter=worldChange(s,'starterCounts',[0,4,12])
+  assert.deepEqual(starter.args,[0,4,12,s.balanceRevision])
+  assert.equal(starter.method,'setStarterCounts')
+  const reward=base=>worldChange(s,'questTerms-4000',[1,base]).diff.find(row=>row[0]==='奖励上限 · SEED')
   applyDemo(s,worldChange(s,'questScale',[5000]))
-  assert.deepEqual(reward(7),['实际奖励 · SEED',12,3])
+  assert.deepEqual(reward(7),['奖励上限 · SEED',10,3])
   assert.equal(reward(1)[2],1)
-  delete s.totals.fixedSupply
-  assert.doesNotThrow(()=>worldChange(s,'starterGrant',[1400]))
+  delete s.totals.supplyCap
+  assert.throws(()=>worldChange(s,'starterGrant',[1000]))
   assert.doesNotThrow(()=>worldChange(s,'FEE_BPS',[10000]))
   assert.ok(worldChange(s,'questTerms-4000',[1,7]).diff.some(row=>row[0]==='含倍率奖励范围 · SEED'))
 })
@@ -231,7 +227,7 @@ test('bad changes fail before generating the approval and cannot invalidate tool
     ['productionRates-6',[10001,0]],['animalCare-0',[10000,30000]],['cropCare-0',[5000,5000,7500,0]],
     ['cropCare-0',[2500,5000,7500,8]],['troughRule',[900,8]],['disposalRule',[0,12,10]],
     ['expansion-true-0',[450,2]],['actionWear-7002',[101]],['actionWear-7006',[0]],
-    ['starterGrant',[1000001]],['encounterRate',[10001]],['questScale',[0]],['FEE_BPS',[0]],['FEE_BPS',[10001]],['questTerms-0',[8,20]],['questTerms-7000',[2,0]],
+    ['starterCounts',[1,0.5,3]],['encounterRate',[10001]],['questScale',[0]],['FEE_BPS',[0]],['FEE_BPS',[10001]],['questTerms-0',[8,20]],['questTerms-7000',[2,0]],
   ]) assert.throws(()=>worldChange(s,key,params),undefined,key)
   applyDemo(s,worldChange(s,'actionWear-7006',[25]))
   assert.throws(()=>itemChange(s,'setDurability',7006,[24]),/25/)
@@ -290,7 +286,7 @@ test('every rule uses the requested snapshot, pricing units and active vs pendin
       const id=[x.getter,...args.slice(0,x.params.length)].join('-')
       if(id==='petTuning')return pin(id,BigInt(encodeTuning(initial[id])[1]))(...args)
       const values=initial[id].map(BigInt)
-      if (x.getter==='expansion'||x.getter==='starterGrant') values[0]=777n*10n**18n
+      if (x.getter==='expansion') values[0]=777n*10n**18n
       if (x.getter==='weights'&&args.at(-2)===s.day+1) values[0]=28n
       if (x.getter==='cropCare') values[3]=7n
       if (x.getter==='animalCare') values[2]=c.RoundPolicy.maxLifespan?499999n:432000n
@@ -302,7 +298,7 @@ test('every rule uses the requested snapshot, pricing units and active vs pendin
   await readWorld(s,c,at)
   assert.equal(s.world['weights-1-0'][0],28)
   assert.equal(s.activeWeather['weights-1-0'][0],20)
-  assert.equal(s.world.starterGrant[0],777)
+  assert.deepEqual(s.world.starterCounts,[6,4,3])
   assert.deepEqual(s.world.repairPrice,[132])
   assert.equal(s.world['expansion-false-1'][0],777)
   assert.ok(s.plan.cropTags.every(x=>x===7))
@@ -374,7 +370,7 @@ test('four elapsed thresholds and feeder capacity preserve the production window
 
 test('feeder unlock price is quoted in whole SEED independently of meal size and shared capacity',()=>{
   const s=fixture()
-  assert.deepEqual(s.world.feederPrice,[120])
+  assert.deepEqual(s.world.feederPrice,[80])
   for(const value of [0,65536,1.2]) assert.throws(()=>worldChange(s,'feederPrice',[value]))
   for(const value of [1,65535]) {
     const op=worldChange(s,'feederPrice',[value])
@@ -416,7 +412,7 @@ test('pet odds retain every basis point and enforce distribution and team bounds
 test('USDC is the sole six-decimal activation quote and withdrawal currency in the dashboard',async()=>{
   const s=fixture(),a={USDC:'0x'+'12'.repeat(20),Treasury:'0x'+'34'.repeat(20)},zero='0x'+'00'.repeat(20)
   assert.deepEqual(s.quotes,{USDC:'1000000'})
-  assert.equal(s.totals.USDC,'18')
+  assert.equal(s.totals.USDC,'13')
   assert.equal(worldPage(context(s)).includes('USDT'),false)
   const quote=(token,amount)=>applyDemo(s,{target:'Genesis',method:'setPrice',token,args:[a.USDC,amount]})
   const withdraw=(token,amount)=>applyDemo(s,{target:'Treasury',method:'withdraw',token,args:[a.USDC,zero,amount]})
@@ -432,7 +428,7 @@ test('USDC is the sole six-decimal activation quote and withdrawal currency in t
   quote('USDC','0')
   assert.equal(s.quotes.USDC,'0')
   withdraw('USDC','1')
-  assert.equal(s.totals.USDC,'17.999999')
+  assert.equal(s.totals.USDC,'12.999999')
   const at={blockTag:42}
   const pin=(v,b)=>{assert.equal(b,at);return v}
   const c={

@@ -1,3 +1,4 @@
+import {funded,balanced} from './helpers/equipped.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -49,8 +50,8 @@ test('Genesis alone identifies the paid service. The child, parent and token are
   function Contract(target,abi){
     assert.equal(target,a.PaidDraw)
     assert.ok(abi.includes('function settlePaid()'))
-    assert.ok(abi.includes('function claimGrant()'))
-    for(const name of ['grantAmount','pendingGrant','characterName','renameCharacter','characterGranted','renameFee','paidRename'])assert.ok(abi.some(line=>line.startsWith('function '+name+'(')))
+    assert.ok(!abi.includes('function claimGrant()'))
+    for(const name of ['starterRecovery','starterPlanting','characterName','renameCharacter','everEquipped','renameFee','paidRename'])assert.ok(abi.some(line=>line.startsWith('function '+name+'(')))
     return {game:()=>game}
   }
   const digest=x=>x
@@ -167,7 +168,7 @@ test('mail belongs to the assigned house, never authorizes payment, and receipts
 })
 
 test('Editor rehearsal goes from house mail to the fountain to a separate release screen and receives one NFT',async t=>{
-  const host=harness(t),s=createPractice(),farms=practiceFarms(s)
+  const host=harness(t),s=funded(),farms=practiceFarms(s)
   const release=practiceRelease(s,farms,{query:new URLSearchParams('draw=house'),random:()=>0})
   const before=farms.roster().bindings
   let page='mailbox'
@@ -226,18 +227,12 @@ test('active wallets without any equipment can visit the fountain, review a draw
   await assert.rejects(reviewed.validate)
 })
 
-test('pending starter grant can only be collected with a dedicated unbatched self-claim',async()=>{
-  const {a,provider}=setup()
+test('legacy grant calls are rejected, including batched ones',()=>{
+  const {a}=setup()
   const grant={target:'PaidDraw',method:'claimGrant',args:[]}
-  assert.ok(validPlan(a,[grant],account))
+  assert.ok(!validPlan(a,[grant],account))
   assert.ok(!validPlan(a,[{...grant,args:[account]}],account))
   assert.ok(!validPlan(a,[grant,grant],account))
-  assert.ok(!validPlan(a,[{...grant,target:'Seed'}],account))
-  const manifest={paidDraw:{address:a.PaidDraw,codeHash:a.PaidDraw+'code'},addresses:a,
-    codeHashes:{Genesis:a.Genesis+'code',Seed:a.Seed+'code'}}
-  await verifyTargets(a,manifest,[grant],provider,x=>x)
-  manifest.codeHashes.Seed='different code'
-  await assert.rejects(verifyTargets(a,manifest,[grant],provider,x=>x))
 })
 
 test('free first names target one equipped token and cannot be bundled with approvals',()=>{
@@ -258,7 +253,7 @@ function renameSetup(){
   c.GenesisCharacters={ownerOf:()=>m.owner}
   c.Homestead={equipped:()=>({hasCharacter:true,character:m.hero})}
   Object.assign(c.PaidDraw,{
-    characterGranted:()=>m.used,characterName:()=>m.name,
+    everEquipped:()=>m.used,characterName:()=>m.name,
     renameFee:p=>{assert.deepEqual(p,at);return m.fee}
   })
   return ctx
@@ -351,7 +346,7 @@ test('the plaza noticeboard keeps the changelog and sends only a panel request, 
 
 test('Editor noticeboard charges only the named practice character, never the wallet',async t=>{
   const host=harness(t)
-  const s=createPractice(),f=practiceFarms(s)
+  const s=funded(),f=practiceFarms(s)
   f.renameCharacter(0,'Aqua')
   await renderPaidRename(host,{practice:true,previewRename:f.previewRename,buyRename:f.buyRename})
   assert.match(host.text(),/Practice · No wallet/)

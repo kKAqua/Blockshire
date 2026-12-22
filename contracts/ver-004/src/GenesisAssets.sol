@@ -32,6 +32,15 @@ abstract contract GenesisIssued {
     }
 }
 
+interface IFiscalGame {
+    function owner() external view returns(address);
+    function treasury() external view returns(address);
+}
+interface IFiscalPolicy {
+    function seed() external view returns(address);
+    function npc() external view returns(uint256);
+    function spend(address player,uint256 amount,bool quest) external;
+}
 interface IRewardReserve {
     function pay(address player, uint256 amount) external;
 }
@@ -41,24 +50,41 @@ interface IRewardBoard {
 }
 
 interface IRewardWorld {
-    function paidDraw() external view returns (IStarterGrant);
-}
-interface IStarterGrant {
-    function grantAmount(address player) external view returns (uint256);
+    function paidDraw() external view returns (address);
 }
 
 /// @dev GenesisPlan has no minting authority. Its existing owner and one-way
 /// finalization checks apply to the same per-round state as the SEED token.
 contract Seed is ERC20, Tavern, GenesisPlan {
     error NotIssuer();
-    uint256 public constant STARTER_GRANT = 1_000 ether;
 
-    uint256 public constant FIXED_SUPPLY = 160_000 ether;
+    uint256 public constant MAX_SUPPLY = 240_000 ether;
     address public reservePool;
+    address public monetary;
+    event MonetaryBound(address indexed policy);
 
-    constructor(address round) ERC20("Blockshire Seed", "SEED") Tavern(round) GenesisPlan(round) {
-        // The only issuance. The reserve is not created until this round is bound.
-        _mint(address(this), FIXED_SUPPLY);
+    constructor(address round) ERC20("Blockshire Seed", "SEED") Tavern(round) GenesisPlan(round) {}
+
+    function bindMonetary(address policy) external {
+        require(msg.sender == IFiscalGame(issuer).owner() && monetary == address(0)
+            && reservePool != address(0) && totalSupply() == 0 && IFiscalPolicy(policy).seed() == address(this));
+        monetary = policy;
+        emit MonetaryBound(policy);
+    }
+
+    function settleSupply(uint256 issue, uint256 burn) external {
+        require(msg.sender == monetary && totalSupply() + issue <= MAX_SUPPLY);
+        if (issue != 0) _mint(msg.sender, issue);
+        if (burn != 0) _burn(msg.sender, burn);
+    }
+
+    // The shop clearing account and admission treasury only contain final
+    // receipts. Escrow, recipe vaults and pending wishes are never swept.
+    function collect() external {
+        require(msg.sender == monetary);
+        address vault = IFiscalGame(issuer).treasury();
+        _transfer(vault, msg.sender, balanceOf(vault));
+        _transfer(reservePool, msg.sender, balanceOf(reservePool));
     }
 
     function plan() external view returns (GenesisPlan) {
@@ -66,37 +92,28 @@ contract Seed is ERC20, Tavern, GenesisPlan {
     }
 
     /// Only the once-only Genesis.configureRound path can capitalize the pool.
-    function fundBuybacks(address pool) external {
+    function fundBuybacks(address pool) public virtual {
         if (msg.sender != issuer || reservePool != address(0) || pool.code.length == 0) revert NotIssuer();
         reservePool = pool;
-        _transfer(address(this), pool, balanceOf(address(this)));
+
     }
 
     /// Live NPC commitments remain backed even across budget changes and UTC midnight.
     function availableReserve() public view returns (uint256) {
         if (reservePool == address(0)) return balanceOf(address(this));
+        if (msg.sender == reservePool && monetary != address(0)) return 0;
         uint256 locked = IRewardBoard(IRoundAccess(issuer).npcBoard()).reservedRewards();
-        uint256 cash = balanceOf(reservePool);
+        uint256 cash = monetary == address(0) ? balanceOf(reservePool) : IFiscalPolicy(monetary).npc() * 1e16;
         return cash > locked ? cash - locked : 0;
-    }
-
-    function grant(address player) external returns (uint256 amount) {
-        IStarterGrant draw = IRewardWorld(issuer).paidDraw();
-        if (msg.sender != address(draw)) revert NotIssuer();
-        amount = draw.grantAmount(player);
-        _reward(player, amount);
     }
 
     function rewardQuest(address player, uint256 amount) external {
         if (msg.sender != IRoundAccess(issuer).npcBoard()) revert NotIssuer();
-        _reward(player, amount);
+        _reward(player,amount);
     }
 
-    function _reward(address player, uint256 amount) internal override {
-        // Production admission opens only after binding. Standalone fixtures and
-        // the original tavern draw from the same finite balance before binding.
-        if (reservePool == address(0)) _transfer(address(this), player, amount);
-        else IRewardReserve(reservePool).pay(player, amount);
+    function _reward(address player, uint256 amount) internal virtual override {
+        IFiscalPolicy(monetary).spend(player,amount,true);
     }
 }
 
@@ -128,10 +145,10 @@ contract GenesisCharacters is ERC721, GenesisIssued, Outflow, ReadableAsset {
         return _metadata(id);
     }
 
-    /// The first grant changes the rights sold with a character. Cancel the
+    /// First equip and naming both change the rights sold with a character. Cancel the
     /// old market quote even if that character never left the seller.
     function invalidateNameListing(address player, uint256 id) external {
-        if (msg.sender != address(IRewardWorld(address(reader)).paidDraw())) revert InvalidIdentity();
+        if (msg.sender != IRewardWorld(address(reader)).paidDraw()) revert InvalidIdentity();
         ++outflow[player][id];
     }
 
@@ -238,7 +255,16 @@ interface IToolTerms {
     function durability(uint256 id) external view returns (uint32);
 }
 
+interface IHarvestCurrency {
+    function monetary() external view returns (address);
+}
+
+interface IHarvestEconomy {
+    function recordProduction(uint256 farmId, address player, uint256 itemId, uint256 quantity) external;
+}
+
 interface IToolHome {
+    function farmKey(address player) external view returns (uint256);
     function talentLogic() external view returns (IToolTerms);
     function wildlife() external view returns (IToolRanch);
 }
@@ -352,6 +378,14 @@ contract Inventory is Tracked1155, ReadableAsset {
         {
             IInventoryGame(address(reader)).seed().recordIssue(id, total);
         }
+        // Resolve the actual producing farm before the ERC-1155 receiver can change focus.
+        // Neither cleanup, returns nor stock issuance counts as economic activity.
+        if (amount > 0 && (source == Route.Harvest || source == Route.Collect || source == Route.Craft)) {
+            address ledger = IHarvestCurrency(address(IInventoryGame(address(reader)).seed())).monetary();
+            if (ledger != address(0)) {
+                IHarvestEconomy(ledger).recordProduction(IToolHome(msg.sender).farmKey(player), player, id, amount);
+            }
+        }
         emit IssuedBy(player, id, source, amount);
         _mint(player, id, amount, "");
     }
@@ -365,6 +399,22 @@ contract Inventory is Tracked1155, ReadableAsset {
     function burnForQuest(address player, uint256 id, uint256 units) external {
         if (msg.sender != IRoundAccess(address(reader)).npcBoard()) revert NotIssuer();
         _burn(player, id, units);
+    }
+
+    /// Public opening inventory is issued exactly once to the bound pool,
+    /// independent of player harvests, sales, wishes and achievement counters.
+    bool private opened;
+    function openLiquidity(uint256[] calldata ids,uint256[] calldata units) external {
+        require(!tools && !opened && msg.sender == IInventoryGame(address(reader)).seed().monetary() && ids.length == 27);
+        opened = true;
+        for (uint256 i; i < 27; ++i) {
+            require(ids[i] == (i < 16 ? 4000+i : 5984+i) && units[i] > 0);
+            if (issued[ids[i]] == 0) ++genesisDesignsMinted;
+            issued[ids[i]] += units[i];
+            genesisMints += units[i];
+            emit IssuedBy(msg.sender,ids[i],Route.OfficialStock,units[i]);
+        }
+        _mintBatch(msg.sender,ids,units,"");
     }
 
     function burnHeld(uint256 id, uint256 amount) external {

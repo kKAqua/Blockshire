@@ -95,7 +95,7 @@ export async function catalog(c,addresses,artDir,out) {
   const {Genesis:game,Homestead:home,Wildlife:wild} = c
   const roster = new Contract(await home.farmRoster(),['function regrowth(uint8) view returns(uint8,uint16)'],home.runner)
   const characterLedger = new Contract(await game.paidDraw(),[
-    'function characterGranted(uint256) view returns(bool)', 'function characterName(uint256) view returns(string)'
+    'function everEquipped(uint256) view returns(bool)', 'function characterName(uint256) view returns(string)'
   ],home.runner)
   const speed = await c.RoundPolicy.speed()
   const types = {
@@ -159,7 +159,7 @@ export async function catalog(c,addresses,artDir,out) {
         const doc = JSON.parse(Buffer.from(uri.split(',')[1],'base64'))
         const value = k => doc.attributes.find(a=>a.trait_type===k)?.value
         if (category==='Character') {
-          const used=await characterLedger.characterGranted(id)
+          const used=await characterLedger.everEquipped(id)
           const custom=await characterLedger.characterName(id)
           assert.equal(value('Ever Equipped'),used ? 'Yes':'No')
           assert.equal(value('Renamed'),custom ? 'Yes':'No')

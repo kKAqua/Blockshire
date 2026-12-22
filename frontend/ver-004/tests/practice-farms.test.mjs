@@ -1,11 +1,12 @@
+import {funded,balanced} from './helpers/equipped.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {act,advance,createPractice,equipGrant,claimGrant,rules,listChicken,chickenQuote,tradeChicken,animalQuote,sellChicken} from '../game/practice.mjs'
+import {act,advance,createPractice,planting,rules,listChicken,chickenQuote,tradeChicken,animalQuote,sellChicken} from '../game/practice.mjs'
 import {practiceFarms} from '../game/practice-farms.mjs'
 import {atlasPlan} from '../game/atlas.mjs'
 
 function setup(params='farms=0,1,2',settings={},region=0){
-  const s=createPractice(true)
+  const s=funded(true)
   const f=practiceFarms(s,{query:new URLSearchParams(params),region,
     bridge:{read:topic=>topic==='farms'?settings:null}})
   return {s,f}
@@ -46,7 +47,7 @@ test('shared tools, water, SEED and clock settle once; rain, expansions and crop
   f.select(2)
   assert.equal(s.tools[0],99)
   assert.equal(s.can,2)
-  assert.equal(s.seed,1000-550-5*2)
+  assert.equal(s.seed,1000-500-7)
   advance(s,9)
   assert.equal(s.water,before+9)
   advance(s,rules.period-9)
@@ -60,12 +61,13 @@ test('shared tools, water, SEED and clock settle once; rain, expansions and crop
   act(s,'harvest')
   f.remove(0)
   assert.equal(f.active,1)
-  assert.equal(s.plots[0].dead,true)
+  assert.equal(s.plots[0].crop,7)
+  assert.equal(s.plots[0].dead,false)
   assert.equal(s.wheat,5)
   f.equip(0,0)
   f.select(0)
   assert.equal(s.plots[1].locked,false)
-  assert.equal(s.seed+s.treasury,160000)
+  balanced(s)
 })
 
 test('unvisited pens consume their own water and feeder stock; the bag keeps clocks and serials',()=>{
@@ -109,7 +111,7 @@ test('unvisited pens consume their own water and feeder stock; the bag keeps clo
   act(s,'restable',0,2)
   assert.equal(s.pens[0].animals[1].stage,1)
   assert.equal(s.pens[0].animals[1].born,0)
-  assert.equal(s.seed+s.treasury,160000)
+  balanced(s)
 })
 
 test('trade and Tavern locate the original pen after switching farms and settle into one bag',()=>{
@@ -127,7 +129,7 @@ test('trade and Tavern locate the original pen after switching farms and settle 
   sellChicken(s,animalQuote(s,2,0),0)
   assert.equal(s.estates.get(0).pens[0].count,0)
   assert.equal(s.animalSales.units,1)
-  assert.equal(s.treasury+s.seed+s.neighbor.seed,160000)
+  balanced(s)
   f.remove(0)
 })
 
@@ -277,7 +279,7 @@ test('one idle farm can be replaced using the same house when the wallet is shor
 })
 
 test('character and house changes preserve plots, stop only their own bonuses and pause manual actions',()=>{
-  const s=createPractice()
+  const s=funded()
   const bonuses={'GenesisCharacters/1/0':1000,'Houses/1/0':2000,'Farms/1/0':3000,'Wildlife/1/1':4000}
   const f=practiceFarms(s,{query:new URLSearchParams('farms=0,1'),bridge:{
     talent:key=>({list:[{name:'Growth',bps:bonuses[key]||0}]})
@@ -392,12 +394,12 @@ test('farm trade moves unlocks and crops, rejects a harvested quote and does not
   assert.equal(f.house,undefined)
   assert.equal(f.active,0)
   assert.equal(f.playable,false)
-  assert.equal(s.seed+s.neighbor.seed+s.treasury,160000)
+  balanced(s)
 })
 
 test('night effects settle identically across large skips, day boundaries and detached intervals',()=>{
   function lesson(){
-    const s=createPractice()
+    const s=funded()
     const f=practiceFarms(s,{bridge:{talent:key=>({list:key==='Houses/1/0'?[{name:'Night growth',bps:1000}]:[]})}})
     act(s,'rain')
     act(s,'plant')
@@ -412,9 +414,9 @@ test('night effects settle identically across large skips, day boundaries and de
   }
 })
 
-test('regional wheat terms survive detachment and a change of focus, highland chickens use the local cycle',()=>{
+test('regional starter terms survive detachment and a change of focus, highland chickens use the local cycle',()=>{
   const {s,f}=setup()
-  for(const [id,duration] of [1800,2250,3375].entries()){
+  for(const [id,duration] of [1800,2700,3600].entries()){
     f.select(id)
     act(s,'rain')
     act(s,'plant')
@@ -430,14 +432,14 @@ test('regional wheat terms survive detachment and a change of focus, highland ch
   f.remove(1)
   advance(s,1800)
   for(const [id,land] of s.lands)assert.equal(land.plots[0].mature,id===0)
-  advance(s,450)
+  advance(s,900)
   assert.equal(s.pens[0].animals[0].units,1)
   assert.equal(s.lands.get(1).plots[0].mature,true)
   assert.equal(s.plots[0].mature,false)
 })
 
 test('standalone practice uses bundled talents and caps local pet speed before applying amplification',()=>{
-  const s=createPractice()
+  const s=funded()
   const f=practiceFarms(s,{query:new URLSearchParams('farms=0,1'),defaults:c=>{
     if(c==='Wildlife')return [{name:'Growth',bps:1000}]
     if(c==='Houses')return [{name:'Pet amplifier',bps:500}]
@@ -462,62 +464,36 @@ test('watering after a farm sale preview requires a new quote',()=>{
   assert.equal(f.active,0)
 })
 
-test('activation alone pays nothing and the first eligible equip pays once per token across generations',()=>{
-  const s=createPractice(true,{character:null,starterGrant:650,usedCharacters:[0]})
-  const f=practiceFarms(s,{hero:null})
+test('activation and every equip pay zero. First sow binds all remaining uses to one token, serial and climate',()=>{
+  const s=createPractice(true,{character:null,usedCharacters:[0]})
+  const f=practiceFarms(s,{hero:null,query:new URLSearchParams('farms=0,1,2')})
   assert.equal(s.seed,0)
-  assert.equal(s.treasury,160000)
-  assert.equal(f.playable,false)
-  assert.equal(f.setCharacter(0),0)
-  assert.equal(f.playable,true)
-  assert.equal(s.grantCount,0)
-  assert.equal(f.setCharacter(1),650)
-  assert.equal(s.seed,650)
+  assert.equal(f.setCharacter(0),false)
+  assert.throws(()=>act(s,'plant'),/SEED/)
+  assert.equal(f.setCharacter(13),true)
+  assert.equal(planting(s).free,6)
+  act(s,'plant')
+  assert.equal(planting(s).free,5)
   f.setCharacter(null)
-  assert.equal(f.setCharacter(1),0)
-  assert.equal(f.setCharacter(2),650)
-  assert.equal(f.setCharacter(13),650)
-  assert.equal(s.grantCount,3)
-  assert.equal(s.seed,1950)
-  const second={seed:0,starterGrant:900}
-  assert.equal(equipGrant(s,1,second),0)
-  assert.equal(equipGrant(s,2,second),0)
-  assert.equal(equipGrant(s,13,second),0)
-  assert.equal(equipGrant(s,14,second),900)
-  assert.equal(s.treasury+s.seed+second.seed,160000)
-})
-
-test('a short reserve defers the original grant without blocking equip or allowing token reuse',()=>{
-  const s=createPractice(false,{character:null,starterGrant:450})
-  const f=practiceFarms(s,{hero:null})
-  s.treasury=449
-  assert.equal(f.setCharacter(0),0)
-  assert.equal(f.playable,true)
-  assert.equal(s.grantOwed,450)
-  assert.equal(equipGrant(s,0,{seed:0,starterGrant:1000}),0)
-  assert.throws(()=>claimGrant(s),/buyback/)
-  assert.equal(s.grantOwed,450)
-  assert.equal(f.setCharacter(1),0)
-  assert.equal(s.grantOwed,900)
-  f.setCharacter(null)
-  s.treasury=450
-  assert.equal(claimGrant(s),450)
-  assert.equal(s.seed,450)
-  assert.equal(s.grantOwed,450)
-  assert.equal(s.treasury,0)
-  assert.throws(()=>claimGrant(s),/buyback/)
-  s.treasury=460
-  assert.equal(claimGrant(s),450)
-  assert.equal(s.treasury,10)
-  assert.equal(s.seed,900)
-  assert.throws(()=>claimGrant(s),/No starter/)
+  f.setCharacter(13)
+  f.select(1)
+  assert.equal(planting(s).free,0)
+  assert.throws(()=>act(s,'plant'),/SEED/)
+  f.setCharacter(14)
+  assert.equal(planting(s).free,4)
+  act(s,'plant')
+  f.setCharacter(13)
+  f.select(0)
+  assert.equal(planting(s).free,5)
+  assert.equal(s.seed,0)
+  balanced(s)
 })
 
 test('free naming is once per token and unused rights survive unequip or transfer',()=>{
   const s=createPractice(false,{character:null,usedCharacters:[13]})
   const f=practiceFarms(s,{hero:null})
   assert.throws(()=>f.renameCharacter(13,'Cat'),/Equip/)
-  assert.equal(f.setCharacter(13),0)
+  assert.equal(f.setCharacter(13),false)
   for(const bad of [null,'','hello world','cat_1','猫','Name1234567','x\n','ABC-4'])assert.throws(()=>f.renameCharacter(13,bad),/letters/)
   assert.equal(f.characterName(13),'')
   f.setCharacter(1)
@@ -530,7 +506,7 @@ test('free naming is once per token and unused rights survive unequip or transfe
   assert.equal(f.characterName(13),'AbC1234567')
   assert.throws(()=>f.renameCharacter(1,'B'),/Free naming/)
   assert.equal(f.characterName(1),'A')
-  assert.equal(s.seed,1000)
+  assert.equal(s.seed,0)
   f.setCharacter(0)
   assert.equal(f.renameCharacter(0,'Aqua'),'Aqua')
   f.setCharacter(null)
@@ -540,12 +516,12 @@ test('free naming is once per token and unused rights survive unequip or transfe
 })
 
 test('noticeboard renames cost the current fee, keep the first name used and leave the buyback reserve untouched',()=>{
-  const s=createPractice()
+  const s=funded()
   const rule={}
   const bridge={read:(topic,version)=>topic==='operating'&&version==='ver-004-rc4'?rule:null}
   const f=practiceFarms(s,{bridge})
   const unit=10n**18n
-  const reserve=s.treasury
+  const reserve=s.market.npc
   assert.deepEqual(f.previewRename(),{id:0n,name:'',fee:100n*unit,balance:1000n*unit})
   assert.throws(()=>f.buyRename(f.previewRename(),'Bob'),/free/)
   f.renameCharacter(0,'Aqua')
@@ -571,7 +547,7 @@ test('noticeboard renames cost the current fee, keep the first name used and lea
   assert.equal(f.buyRename(f.previewRename(),'B123456789'),true)
   assert.equal(s.seed,827)
   assert.equal(s.renameReceipts,173)
-  assert.equal(s.treasury,reserve)
-  assert.equal(s.grantCount,1)
+  assert.equal(s.market.npc,reserve)
+  assert.equal(s.market.unallocated,173)
   assert.equal(f.characterName(0),'B123456789')
 })

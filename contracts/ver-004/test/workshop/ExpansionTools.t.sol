@@ -113,14 +113,14 @@ contract ExpansionToolsTest is WorkshopFixture {
 
     function testHoeListingIsInvalidatedByExpansionAndNewOrderTransfersWear() public {
         _open();
-        _firstEquip(BOB);
+        _fundedEquip(BOB);
         Marketplace market = Marketplace(vm.deployCode("Marketplace.sol:Marketplace", abi.encode(game)));
         vm.startPrank(ALICE);
         station.claimTool(HOE);
         tools.setApprovalForAll(address(market), true);
         market.list(address(tools), HOE, 1, 2 ether, uint64(block.number + 500));
-        seed.approve(address(station), 550 ether);
-        station.unlockPlot(1, 550 ether);
+        seed.approve(address(station), 500 ether);
+        station.unlockPlot(1, 500 ether);
         assert(market.status(1) == Marketplace.Status.Moved);
         market.list(address(tools), HOE, 1, 2 ether, uint64(block.number + 500));
         vm.stopPrank();

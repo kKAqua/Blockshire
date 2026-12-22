@@ -24,8 +24,8 @@ abstract contract FeederFixture is WorkshopFixture {
     }
 
     function _unlock() internal {
-        seed.approve(address(rules), 120 ether);
-        rules.unlockFeeder(0, 120);
+        seed.approve(address(rules), 80 ether);
+        rules.unlockFeeder(0, 80);
     }
 
     function _place(uint8 pos, uint8 breed) internal {
@@ -133,32 +133,32 @@ contract FeederRulesTest is FeederFixture {
 contract FeederUnlockTest is FeederFixture {
     function testOneSeedPaymentPerBuiltPenExactQuoteAndNoRepeatCharge() public {
         _prepare(2, 0);
-        assert(rules.feederPrice() == 120);
+        assert(rules.feederPrice() == 80);
         uint256 funds = seed.balanceOf(ALICE);
         uint256 pool = seed.balanceOf(reserve);
         vm.startPrank(ALICE);
         vm.expectRevert();
-        rules.unlockFeeder(0, 120); // No SEED approval.
+        rules.unlockFeeder(0, 80); // No SEED approval.
         seed.approve(address(rules), 240 ether);
         vm.expectRevert();
-        rules.unlockFeeder(2, 120); // Third pen not built.
+        rules.unlockFeeder(2, 80); // Third pen not built.
         vm.expectRevert();
-        rules.unlockFeeder(3, 120);
+        rules.unlockFeeder(3, 80);
         vm.expectRevert();
         rules.unlockFeeder(0, 121);
         assert(!rules.feederUnlocked(ALICE, 0) && seed.balanceOf(ALICE) == funds);
-        rules.unlockFeeder(0, 120);
+        rules.unlockFeeder(0, 80);
         vm.expectRevert();
-        rules.unlockFeeder(0, 120);
+        rules.unlockFeeder(0, 80);
         assert(rules.feederUnlocked(ALICE, 0) && !rules.feederUnlocked(ALICE, 1));
-        assert(!rules.feederUnlocked(BOB, 0) && seed.balanceOf(ALICE) == funds - 120 ether);
-        assert(seed.balanceOf(reserve) == pool + 120 ether);
+        assert(!rules.feederUnlocked(BOB, 0) && seed.balanceOf(ALICE) == funds - 80 ether);
+        assert(seed.balanceOf(reserve) == pool + 80 ether);
         vm.stopPrank();
-        rules.setFeederPrice(80, 0);
+        rules.setFeederPrice(120, 0);
         vm.startPrank(ALICE);
         vm.expectRevert();
-        rules.unlockFeeder(1, 120);
         rules.unlockFeeder(1, 80);
+        rules.unlockFeeder(1, 120);
         assert(rules.feederUnlocked(ALICE, 1) && seed.balanceOf(reserve) == pool + 200 ether);
         assert(seed.balanceOf(ALICE) == funds - 200 ether && seed.allowance(ALICE, address(rules)) == 40 ether);
         vm.stopPrank();
@@ -783,8 +783,10 @@ contract FeederInitializationTest is FeederFixture {
     }
 
     function _defaults(FarmBalance b) private view {
-        assert(b.balanceRevision() == 0 && b.weatherRevision() == 0 && b.feederPrice() == 120);
-        assert(b.wellRecovery() == 10800 && b.encounterRate() == 2000 && b.starterGrant() == 1000 ether);
+        assert(b.balanceRevision() == 0 && b.weatherRevision() == 0 && b.feederPrice() == 80);
+        assert(b.wellRecovery() == 10800 && b.encounterRate() == 2000);
+        (uint8 plains, uint8 coast, uint8 highlands) = b.starterCounts();
+        assert(plains == 6 && coast == 4 && highlands == 3);
         (uint32 cap, uint16 evaporation) = b.troughRule();
         assert(cap == 1036800 && evaporation == 8);
         (uint16 bps, uint16 low, uint16 high) = b.disposalRule();

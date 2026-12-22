@@ -136,8 +136,8 @@ contract ItemWearTest is WorkshopFixture {
         home.talentLogic().setDurability(7005, 2, 0);
         vm.startPrank(ALICE);
         station.claimTool(7005);
-        seed.approve(address(station), 350 ether);
-        station.unlockPen(0, 350 ether);
+        seed.approve(address(station), 120 ether);
+        station.unlockPen(0, 120 ether);
         assert(station.wear(ALICE, 7005) == 1);
         tools.safeTransferFrom(ALICE, BOB, 7005, 1, "");
         vm.stopPrank();

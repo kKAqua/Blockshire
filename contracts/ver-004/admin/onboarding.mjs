@@ -131,31 +131,16 @@ export async function ownerSupply(c,account,at) {
   return [actors,houses.available,farms.available]
 }
 
-// Activation locks the per-character offer. Each token can earn it once
-// across all wallets. When reserves are low, one payment is claimed per call.
-const unit = 10n ** 18n
-const validGrant = grant => typeof grant === 'bigint' && grant > 0n && grant <= 1000n * unit && grant % unit === 0n
-async function starter(c, at) {
-  const [grant, available] = await Promise.all([c.FarmBalance.starterGrant(at), c.Seed.availableReserve(at)])
-  requireState(validGrant(grant) && typeof available === 'bigint', 'Invalid SEED reserve or starter grant.')
-  return {grant, available}
-}
-
 export const validName=name=>typeof name==='string'&&/^[A-Za-z0-9]{1,10}$/.test(name)
-async function starterStatus(c, account, at, held) {
+async function characterStatus(c, at, held) {
   const d=c.PaidDraw
-  if(!d?.grantAmount)return {}
-  const [grant,pendingGrant,available,renameFee]=await Promise.all([
-    d.grantAmount(account,at),d.pendingGrant(account,at),c.Seed.availableReserve(at),d.renameFee?.(at),
-  ])
-  requireState((grant===0n||validGrant(grant))&&
-    (pendingGrant===0n||(pendingGrant>0n&&grant>0n&&pendingGrant%grant===0n))&&typeof available==='bigint',
-    'Invalid starter grant status.')
+  if(!d?.everEquipped)return {}
+  const renameFee=await d.renameFee?.(at)
   const usedCharacters=[],characterNames={},characterProfiles={}
   for(let start=0;start<held.length;start+=12){
     const page=held.slice(start,start+12)
     const rows=await Promise.all(page.map(id=>Promise.all([
-      d.characterGranted(id,at),d.characterName(id,at),
+      d.everEquipped(id,at),d.characterName(id,at),
       ...(id<13n?[]:[c.GenesisCharacters.identity(id,at),c.GenesisCharacters.designOf(id,at)]),
     ])))
     for(const [i,id] of page.entries()){
@@ -169,16 +154,16 @@ async function starterStatus(c, account, at, held) {
       characterProfiles[id]={generation:Number(identity[0]),race:Number(identity[1]),design:Number(design[1])}
     }
   }
-  return {grant,pendingGrant,available,renameFee,usedCharacters,characterNames,characterProfiles}
+  return {renameFee,usedCharacters,characterNames,characterProfiles}
 }
 export async function readOnboarding(c, a, account, at, active, chainId=84532) {
   if (!active) {
-    const [paused, seats, houses, farms, offer, {grant, available}] = await Promise.all([
+    const [paused, seats, houses, farms, offer] = await Promise.all([
       c.RoundPolicy.paused(1,at), c.Genesis.seatsLeft(at),
       starterSupply(c,1,at), starterSupply(c,2,at),
-      payment(c,a,account,at),starter(c,at),
+      payment(c,a,account,at),
     ])
-    return {paused, supply:[seats,houses.available,farms.available], grant, available, chainId, payment:{...offer,grant}}
+    return {paused, supply:[seats,houses.available,farms.available], chainId, payment:offer}
   }
   const [equipment, draws, adminSupply] = await Promise.all([
     c.Homestead.equipped(account,at), Promise.all(pools.map((_,i) => loadPool(c,a,account,i,at))),
@@ -199,24 +184,20 @@ export async function readOnboarding(c, a, account, at, active, chainId=84532) {
       }
     }
   }
-  return {draws,adminSupply,...await starterStatus(c,account,at,draws[0].held)}
+  return {draws,adminSupply,...await characterStatus(c,at,draws[0].held)}
 }
 
 export function startOperation(entry, a) {
   const {action, token, price, version, pool, id, key} = entry
   if (['authorize','activate'].includes(action)) {
     requireState(token === 'USDC' && enabledPrice(price) && typeof version === 'bigint' && version > 0n &&
-      validGrant(entry.grant) && a.USDC && a.Genesis)
+      a.USDC && a.Genesis)
     if (action === 'authorize') return {target:'USDC',method:'approve',args:[a.Genesis,price]}
-    return {target:'Genesis',method:'activateAtGrant',args:[a.USDC,price,version,entry.grant]}
+    return {target:'Genesis',method:'activate',args:[a.USDC,price,version]}
   }
   if(action==='renameCharacter'){
     requireState(typeof id==='bigint'&&id>=0n&&id<2n**256n&&validName(entry.name),'Enter 1–10 letters A–Z, a–z or digits.')
     return {target:'PaidDraw',method:'renameCharacter',args:[id,entry.name]}
-  }
-  if(action==='claimGrant'){
-    requireState(validGrant(entry.amount))
-    return {target:'PaidDraw',method:'claimGrant',args:[]}
   }
   if(action==='bundle'){
     requireState(Number.isInteger(entry.mask)&&entry.mask>0&&entry.mask<=7)
@@ -249,11 +230,6 @@ export async function prepareStart(entry, c, a, account) {
       requireState(equipped.hasCharacter&&equipped.character===entry.id&&!name,'Equip this character and check its remaining rename.')
     }
   }
-  if(entry.action==='claimGrant'){
-    const current=await starterStatus(c,account,{},[])
-    requireState(current.grant===entry.amount&&current.pendingGrant>=entry.amount,'Refresh to check this starter grant.')
-    requireState(current.available>=entry.amount,'The reserve cannot cover this starter grant yet.')
-  }
   if(entry.action==='draw'&&entry.pool&&c.PaidDraw)
     requireState(await c.Genesis.requestOf(account,0)>0n,'Draw a founder first.')
   if(entry.action==='equip'&&entry.pool!==0){
@@ -283,10 +259,10 @@ export async function prepareStart(entry, c, a, account) {
     }
   }
   if (['authorize','activate'].includes(entry.action)) {
-    const [live, active, {grant}] = await Promise.all([
-      payment(c,a,account,{}), c.Genesis.active(account), starter(c,{}), c.RoundPolicy.checkOpen(1),
+    const [live, active] = await Promise.all([
+      payment(c,a,account,{}), c.Genesis.active(account), c.RoundPolicy.checkOpen(1),
     ])
-    requireState(!active && grant===entry.grant && live.price === entry.price && live.version === entry.version)
+    requireState(!active && live.price === entry.price && live.version === entry.version)
     if (entry.action === 'authorize') requireState(live.balance >= entry.price && live.allowance < entry.price)
     if (entry.action === 'activate') requireState(live.balance >= entry.price && live.allowance >= entry.price)
   }
@@ -318,8 +294,7 @@ export function onboardingView(s, rows) {
   const j = s.journey
   if (!s.active) {
     const copy = 'Pay in test USDC. Each step needs a separate wallet confirmation.'
-    const award=tokenAmount(j.grant,18)
-    const terms='Activation records a starter grant of '+award+' SEED. Equip a character to earn it. Each character earns it once, across all owners. Every new eligible character can earn it for the same wallet. Payment waits if reserves are low.'
+    const terms='Free starter planting is for direct sowing only. Activation and first equip pay no SEED.'
     const e = j.payment
     const {price,balance,allowance} = e
     const cost=tokenAmount(price)+' test USDC'
@@ -338,7 +313,7 @@ export function onboardingView(s, rows) {
       +'<small>Balance · '+tokenAmount(balance)+' test USDC</small><div class="actions">'+controls+'</div></article>'
     const supply = j.supply.map((n,i) => pools[i]+' · '+n+' left').join(' / ')
     const page = frame('Activate your wallet','Step 1',copy,cards,'tools')
-    page.html += '<p class="callout">'+html(supply)+'<br>'+terms+' Activation lets you join paid draws at the Wishing Pool without a character. It does not reserve a draw. '+(j.available<j.grant?'The reserve is currently short. ':'')+(j.supply.some(n=>!n)?'A pool has sold out. You may need to trade to enter the game. ':'')+'Keep test ETH for gas.</p>'
+    page.html += '<p class="callout">'+html(supply)+'<br>'+terms+' Activation lets you join paid draws at the Wishing Pool without a character. It does not reserve a draw. '+(j.supply.some(n=>!n)?'A pool has sold out. You may need to trade to enter the game. ':'')+'Keep test ETH for gas.</p>'
     return page
   }
   const farm=j.draws.find(e=>e.pool===2)?.equipped
@@ -369,15 +344,7 @@ export function onboardingView(s, rows) {
     const occupied=e.managed&&equipped!=null
     if(needsFarm&&held.length)hint+=' Equip a farm before assigning a house.'
     if(occupied&&held.length)hint+=' Manage farms and houses in your bag.'
-    if(pool===0&&j.grant){
-      const payout=tokenAmount(j.grant,18)+' SEED'
-      if(j.pendingGrant>0n){
-        hint+=' Pending rewards · '+tokenAmount(j.pendingGrant,18)+' SEED. '
-        if(j.available>=j.grant)controls+=button({action:'claimGrant',amount:j.grant,
-          heading:'Collect '+payout,summary:'Collect one earned reward. Repeat to collect any remaining payments.'},'Collect '+payout,'gold')
-        else hint+='Collect when the reserve recovers.'
-      }
-      hint+=' First equip earns '+payout+' once per character across all owners.'
+    if(pool===0&&j.characterNames){
       if(equipped!=null)hint+=j.characterNames[equipped]?' Named · Renamed Yes.':' Unnamed · Renamed No.'
       if(equipped!=null&&j.characterNames[equipped]&&j.renameFee!=null)
         hint+=j.renameFee?' Rename at the Plaza noticeboard for '+tokenAmount(j.renameFee,18)+' SEED.':' Paid renaming is closed.'
@@ -388,9 +355,9 @@ export function onboardingView(s, rows) {
     }
     for (const id of e.tokens??held) if (!needsFarm&&!occupied&&id!==(e.equippedToken??equipped)) {
       const used=pool===0&&j.usedCharacters?.includes(id)
-      const grantHint=pool===0&&j.grant?(used?' This character already earned a grant.':' A low reserve can defer your grant.'):''
+      const history=pool===0&&j.usedCharacters?(used?' · Previously equipped':' · Never equipped'):''
       const heading = 'Equip '+(e.tokens?(row(id&0xffffffffn)?.name||name)+' #'+id:label(id))
-      controls += button({action:'equip',id,pool,serialized:!!e.tokens,farmKey:j.draws[2].equippedToken,registered:e.quantities?.length,farm,heading,summary:'Set this '+name.toLowerCase()+' as your active choice. Ownership stays in this wallet.'+grantHint},heading+(used?' · grant used':''))
+      controls += button({action:'equip',id,pool,serialized:!!e.tokens,farmKey:j.draws[2].equippedToken,registered:e.quantities?.length,farm,heading,summary:'Set this '+name.toLowerCase()+' as your active choice. Ownership stays in this wallet.'},heading+history)
     }
     if (!held.length && equipped===undefined && (state===4 || state===0)) hint += ' Acquire another Genesis asset to equip.'
     return '<article><div class="label">'+name+' · '+(equipped!==undefined?'Equipped':states[state])+'</div>'

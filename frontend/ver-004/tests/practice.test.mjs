@@ -1,3 +1,4 @@
+import {funded,balanced} from './helpers/equipped.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -10,7 +11,7 @@ function blocked(s,...args){
   assert.equal(JSON.stringify(s),before)
 }
 function farmer(){
-  const s=createPractice()
+  const s=funded()
   act(s,'claim')
   return s
 }
@@ -24,13 +25,11 @@ function ranch(){
 
 test('practice uses starter costs and cannot access a wallet, network or saved data',()=>{
   const module=readFileSync(new URL('../game/practice.mjs',import.meta.url),'utf8')
-  assert.doesNotMatch(module,/\b(?:import|window|document|fetch|localStorage|sessionStorage|ethereum|XMLHttpRequest|indexedDB)\b/)
+  assert.doesNotMatch(module,/\b(?:window|document|fetch|localStorage|sessionStorage|ethereum|XMLHttpRequest|indexedDB)\b/)
   assert.deepEqual(rules.toolCost,Object.values(toolPrices))
   assert.deepEqual(rules.livestock,animalLimits)
-  assert.equal(rules.wheatPrice,cropPrices[0].buyback)
-  assert.equal(rules.wheatSale,cropPrices[0].sale)
-  assert.equal(rules.eggSale,productPrices[0].sale)
-  assert.equal(rules.eggPrice,productPrices[0].buyback)
+  assert.equal(createPractice().market.pools[4000].y,1600*cropPrices[0].buyback)
+  assert.equal(createPractice().market.pools[6000].y,441*productPrices[0].buyback)
   assert.equal(rules.clearFee,disposalFee(rules.chickenCost))
   const a=createPractice(),b=createPractice()
   act(a,'claim')
@@ -46,35 +45,35 @@ test('the separate shop example has no effect on the farm and preserves units du
   blocked(s,'buyEgg')
   blocked(s,'buyWheat')
   act(s,'sellWheat')
-  assert.deepEqual(s,{seed:108,wheat:0,eggs:2,stock:{wheat:2,eggs:0}})
+  assert.equal(s.market.pools[4000].stock,1602)
+  assert.equal(s.seed,7.91)
   blocked(s,'sellWheat')
   act(s,'sellEggs')
-  assert.deepEqual(s,{seed:128,wheat:0,eggs:0,stock:{wheat:2,eggs:2}})
+  act(s,'buyEgg')
   act(s,'buyWheat')
-  act(s,'buyEgg')
-  assert.deepEqual(s,{seed:100,wheat:1,eggs:1,stock:{wheat:1,eggs:1}})
-  act(s,'buyEgg')
-  blocked(s,'buyEgg')
-  s.seed=7
-  blocked(s,'buyWheat')
+  assert.equal(s.wheat,1)
+  assert.equal(s.eggs,1)
+  assert.equal(s.market.pools[4000].stock,1601)
+  assert.equal(s.market.pools[6000].stock,442)
+  balanced(s)
   assert.equal(JSON.stringify(farm),baseline)
-  assert.deepEqual(createShopExample(),{seed:100,wheat:2,eggs:2,stock:{wheat:0,eggs:0}})
+  assert.equal(createShopExample().seed,0)
 })
 
 test('sequential unlocks pay exactly once, require tools and spend hammer on each pen',()=>{
-  const s=createPractice()
+  const s=funded()
   blocked(s,'unlockPlot',1)
   act(s,'claim')
   blocked(s,'unlockPlot',2)
   act(s,'unlockPlot',1)
   act(s,'unlockPen',0)
-  assert.equal(s.seed,100)
+  assert.equal(s.seed,380)
   assert.deepEqual(s.tools,[100,100,95,0,100])
   blocked(s,'unlockPlot',1)
   blocked(s,'unlockPlot',2)
   blocked(s,'unlockPen',1)
   blocked(s,'unlockPen',2)
-  s.seed=1280
+  s.seed=880
   act(s,'buyTool',3)
   act(s,'unlockPen',1)
   assert.equal(s.seed,0)
@@ -106,16 +105,16 @@ test('only the first manual water boosts growth, topping up charges the remainin
   assert.equal(s.tools[4],99)
   assert.equal(p.used,false)
   act(s,'sell')
-  assert.equal(s.seed,1011)
-  assert.deepEqual(s.stock,{wheat:4,eggs:0})
+  assert.equal(s.seed,1015.8)
+  assert.equal(s.market.pools[4000].stock,1604)
   act(s,'buyWheat')
-  assert.equal(s.seed,1003)
+  assert.equal(s.seed,1011.77)
   assert.equal(s.wheat,1)
-  assert.equal(s.stock.wheat,3)
+  assert.equal(s.market.pools[4000].stock,1603)
 })
 
 test('drought damage persists and clearing a dead crop needs one point of sickle wear',()=>{
-  const s=createPractice()
+  const s=funded()
   act(s,'plant')
   advance(s,900)
   assert.equal(s.plots[0].damaged,true)
@@ -225,7 +224,7 @@ test('large training skips and single ticks give the same drought, death, evapor
 
 test('separate feeder lesson demonstrates the four unprotected deadlines at 1×',()=>{
   const s=createFeederExample(),a=s.pens[0].animals[0]
-  assert.equal(s.seed,515)
+  assert.equal(s.seed,80)
   assert.equal(s.wheat,12)
   for(const [time,stage] of [[1800,0],[9000,1],[18000,2],[540000,3],[1296000,4]]){
     advance(s,time-s.tick-1)
@@ -236,7 +235,7 @@ test('separate feeder lesson demonstrates the four unprotected deadlines at 1×'
     assert.equal(a.units,stage?0:1)
   }
   blocked(s,'feed')
-  assert.equal(createPractice().seed,1000)
+  assert.equal(createPractice().seed,0)
 })
 
 function lesson(lifespan){
@@ -247,13 +246,13 @@ function lesson(lifespan){
 const collectAll=s=>{for(const j of [0,1,2])act(s,'collect',0,j)}
 const values=(s,key)=>s.pens[0].animals.map(a=>a[key])
 
-test('120 SEED opens one shared 48-meal feeder. Other pens stay locked',()=>{
+test('80 SEED opens one shared 48-meal feeder. Other pens stay locked',()=>{
   const s=createFeederExample(),p=s.pens[0]
   blocked(s,'deposit')
   blocked(s,'unlockFeeder',1)
-  s.seed=119
+  s.seed=79
   blocked(s,'unlockFeeder')
-  s.seed=120
+  s.seed=80
   act(s,'unlockFeeder')
   assert.equal(s.seed,0)
   blocked(s,'unlockFeeder')
@@ -275,7 +274,7 @@ test('120 SEED opens one shared 48-meal feeder. Other pens stay locked',()=>{
 
 test('three chickens share six meals in 10 hours, then none at 10d and three at 12.5d after collection',()=>{
   const s=lesson(),p=s.pens[0]
-  assert.equal(s.seed,395)
+  assert.equal(s.seed,0)
   act(s,'deposit',0,6)
   const preview=feedSchedule(p,s.tick)
   assert.deepEqual(preview.next,[9000,9000,9000])
@@ -409,6 +408,7 @@ test('dead and overdue animals cannot consume food or refund food meant for thei
   advance(s,rules.death-rules.hunger)
   assert.deepEqual(values(s,'dead'),[false,true,true])
   assert.equal(p.meals,4)
+  s.seed=2*rules.clearFee
   act(s,'clear',0,1)
   act(s,'clear',0,2)
   assert.equal(p.meals,4)
@@ -539,7 +539,7 @@ test('a listed chicken can be fed in place and only the seller collects the outs
   act(s,'collect')
   assert.equal(s.eggs,1)
   const quote=chickenQuote(s,a.serial)
-  assert.equal(quote.fee,2)
+  assert.equal(quote.fee,1.02)
   act(s,'feed')
   assert.throws(()=>tradeChicken(s,quote))
   advance(s,rules.period)
@@ -547,19 +547,19 @@ test('a listed chicken can be fed in place and only the seller collects the outs
   tradeChicken(s,chickenQuote(s,a.serial))
   assert.equal(s.eggs,2)
   assert.equal(a.ready,0)
-  assert.equal(s.seed,cash+49)
+  assert.equal(s.seed,cash+49.98)
   assert.equal(s.wheat,3)
   assert.equal(p.count,0)
   assert.equal(p.meals,0)
   assert.equal(s.neighbor.loose.at(-1),a)
-  assert.equal(s.seed+s.treasury+s.neighbor.seed,160000)
+  balanced(s)
   assert.throws(()=>tradeChicken(s,quote))
 })
 
 test('out-of-pen offers keep aging, receive no care, expire and reject stale quotes',()=>{
   const s=ranch(),p=s.pens[0],a=p.animals[0]
   act(s,'invite')
-  for(const cost of [0,1,1.1,-1,NaN,160001])assert.throws(()=>listChicken(s,a.serial,cost,1800,true))
+  for(const cost of [0,1.1,-1,NaN,240001])assert.throws(()=>listChicken(s,a.serial,cost,1800,true))
   assert.equal(p.count,1)
   listChicken(s,a.serial,45,43200,true)
   assert.equal(p.count,0)
@@ -601,20 +601,20 @@ test('living and deceased animals retain identity, death needs consent and clean
     advance(s,dead?rules.hunger:123)
     if(dead)assert.throws(()=>tradeChicken(s,first,true))
     const quote=chickenQuote(s,a.serial,true)
-    const before=s.treasury
+    const before=s.market.unallocated
     if(dead)assert.throws(()=>tradeChicken(s,quote))
     tradeChicken(s,quote,dead)
     assert.equal(s.seed,1000-45)
     assert.equal(s.loose.length,1)
     assert.equal(s.loose[0],a)
-    assert.equal(s.treasury,before+1)
+    assert.equal(s.market.unallocated,before+0.9)
     if(dead){
       act(s,'disposeAnimal',a.serial)
       assert.equal(s.loose.length,0)
       assert.equal(s.seed,1000-45-2)
     }
     assert.equal(s.neighbor.loose.length,0)
-    assert.equal(s.seed+s.treasury+s.neighbor.seed,160000)
+    balanced(s)
     if(!dead){
       act(s,'unlockPen')
       act(s,'restable',0,a.serial)
@@ -666,7 +666,7 @@ test('buyback consumes the chicken and voucher, releases the last pen meal balan
   act(s,'unlockFeeder')
   s.wheat=4
   act(s,'deposit',0,4)
-  const cash=s.seed,treasury=s.treasury
+  const cash=s.seed,treasury=s.market.npc
   const first=animalQuote(s,1)
   assert.equal(first.refund,0)
   sellChicken(s,first)
@@ -674,17 +674,17 @@ test('buyback consumes the chicken and voucher, releases the last pen meal balan
   assert.equal(pen.meals,4)
   assert.equal(pen.animals[0].occupied,false)
   assert.throws(()=>sellChicken(s,first))
-  const last=animalQuote(s,2)
+  const last=animalQuote(s,2,first.day+1)
   assert.equal(last.refund,4)
-  sellChicken(s,last)
+  sellChicken(s,last,first.day+1)
   assert.equal(pen.count,0)
   assert.equal(pen.meals,0)
   assert.equal(s.wheat,4)
   assert.equal(s.chickens,1)
-  assert.deepEqual(s.stock,{wheat:0,eggs:0})
+  assert.equal(s.market.pools[6000].stock,441)
   assert.equal(s.seed,cash+44)
-  assert.equal(s.treasury,treasury-44)
-  assert.equal(s.seed+s.treasury,160000)
+  assert.equal(s.market.npc,treasury-44)
+  balanced(s)
   assert.equal(animalQuote(s,2).reason,1)
 })
 
@@ -710,9 +710,9 @@ test('the shop rejects listings, active or uncollected cycles, dead or unowned a
   advance(s,rules.period)
   reject(3)
   act(s,'collect')
-  s.treasury=21
+  s.market.npc=1421
   reject(6)
-  s.treasury=22
+  s.market.npc=1422
   assert.equal(animalQuote(s,1).reason,0)
   advance(s,rules.death)
   reject(1)
@@ -738,7 +738,7 @@ test('bag and market transfers preserve adoption price, hunger history and lifet
   assert.equal(next.payout,8)
   sellChicken(s,next)
   assert.equal(s.loose.length,0)
-  assert.equal(s.seed+s.treasury+s.neighbor.seed,160000)
+  balanced(s)
 })
 
 test('feeding cannot erase a poor buyback grade and only healthy productive collections restore one step',()=>{
@@ -783,33 +783,31 @@ test('timely production meals protect grade but idle automatic meals remember th
   assert.equal(animalQuote(a,1).grade,2)
 })
 
-test('UTC day controls the 12 chicken, 600 SEED breed and 3000 SEED shared buyback limits',()=>{
+test('UTC day controls the one chicken per breed and 120 SEED shared buyback limits',()=>{
   const s=ranch()
   const day=20000
   const adopt=()=>{act(s,'buyChicken');act(s,'move')}
-  assert.deepEqual(animalBudget(s,day),{day,units:12,budget:600,dailyCategoryBudget:3000})
-  for(let i=1;i<=12;i++){
-    sellChicken(s,animalQuote(s,i,day),day)
-    adopt()
-  }
-  assert.deepEqual(animalBudget(s,day),{day,units:0,budget:336,dailyCategoryBudget:2736})
-  assert.equal(animalQuote(s,13,day).reason,5)
+  assert.deepEqual(animalBudget(s,day),{day,units:1,budget:120,dailyCategoryBudget:120})
+  sellChicken(s,animalQuote(s,1,day),day)
+  adopt()
+  assert.deepEqual(animalBudget(s,day),{day,units:0,budget:98,dailyCategoryBudget:98})
+  assert.equal(animalQuote(s,2,day).reason,5)
   advance(s,432000)
-  assert.equal(animalQuote(s,13,day).reason,5)
-  const q=animalQuote(s,13,day+1)
+  assert.equal(animalQuote(s,2,day).reason,5)
+  const q=animalQuote(s,2,day+1)
   assert.equal(q.reason,0)
   assert.throws(()=>sellChicken(s,q,day+2))
   s.animalSales={day:day+1,units:0,spent:0,categorySpent:0}
-  for(const [field,cap] of [['spent',600],['categorySpent',3000]]){
+  for(const [field,cap] of [['spent',120],['categorySpent',120]]){
     s.animalSales[field]=cap-q.payout+1
-    assert.equal(animalQuote(s,13,day+1).reason,5)
+    assert.equal(animalQuote(s,2,day+1).reason,5)
     assert.throws(()=>sellChicken(s,q,day+1))
     s.animalSales[field]--
-    assert.equal(animalQuote(s,13,day+1).reason,0)
+    assert.equal(animalQuote(s,2,day+1).reason,0)
   }
   sellChicken(s,q,day+1)
-  assert.deepEqual(animalBudget(s,day+1),{day:day+1,units:11,budget:0,dailyCategoryBudget:0})
-  assert.deepEqual(animalBudget(s,day+2),{day:day+2,units:12,budget:600,dailyCategoryBudget:3000})
+  assert.deepEqual(animalBudget(s,day+1),{day:day+1,units:0,budget:0,dailyCategoryBudget:0})
+  assert.deepEqual(animalBudget(s,day+2),{day:day+2,units:1,budget:120,dailyCategoryBudget:120})
 })
 
 
@@ -858,7 +856,7 @@ test('Editor previews the published operating record, ignoring unrelated assets,
   assert.equal(animalQuote(s,1).payout,24)
   assert.equal(s.pens[0].animals[0].adoptionCost,45)
   assert.equal(s.seed,regular.seed)
-  assert.equal(s.treasury,regular.treasury)
+  assert.equal(s.market.unallocated,regular.market.unallocated)
   assert.equal(trial.updates,1)
   trial.publish(null,'admin')
   trial.publish(null,'operating','ver-003')
@@ -895,7 +893,7 @@ test('published lifetimes apply to new wheat and chicks, and a pen schedule is l
   assert.equal(young.expiresAt,s.tick+2000000)
   assert.equal(young.care.hunger,rules.hunger)
   act(s,'unlockFeeder')
-  assert.equal(s.seed,cash-5-90-99)
+  assert.equal(s.seed,cash-90-99)
   act(s,'remove')
   act(s,'remove',0,1)
   act(s,'restable',0,young.serial)
@@ -936,7 +934,7 @@ test('daily usage survives changes to published caps and a stale confirmation ca
   assert.throws(()=>sellChicken(s,before,day))
   assert.deepEqual(animalBudget(s,day),{day,units:2,budget:56,dailyCategoryBudget:76})
   trial.publish(null)
-  assert.deepEqual(animalBudget(s,day),{day,units:11,budget:576,dailyCategoryBudget:2976})
+  assert.deepEqual(animalBudget(s,day),{day,units:0,budget:96,dailyCategoryBudget:96})
   assert.deepEqual(animalBudget(s,day+1),{day:day+1,...rules.livestock})
   trial.stop()
 })

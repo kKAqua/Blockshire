@@ -23,7 +23,7 @@ contract WholeSeedTest is EconomyFixture {
     }
 
     function testRejectFractionalMintTermsAndForwardOnlyWholePayments() public {
-        _firstEquip(ALICE);
+        _fundedEquip(ALICE);
         uint256 id = _farm();
         MintController.Terms memory limits = MintController.Terms(1, 1, true, false, false);
         TriggerRegistry.Rules memory rule;

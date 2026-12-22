@@ -68,12 +68,12 @@ contract RoundPolicyTest is WorkshopFixture {
         game.activate(usdc, 1e6, 1);
         vm.stopPrank();
         assert(game.active(carol) && seed.balanceOf(carol) == 0);
-        assert(game.paidDraw().grantAmount(carol) == 1_000 ether);
+        assert(!game.paidDraw().everEquipped(0));
     }
 
     function testTradingPauseStillAllowsCancellation() public {
         _draw(ALICE, Genesis.Category.Character, 0);
-        _firstEquip(BOB);
+        _fundedEquip(BOB);
         Marketplace market = Marketplace(vm.deployCode("Marketplace.sol:Marketplace", abi.encode(game)));
         address nft = address(game.characters());
         vm.startPrank(ALICE);

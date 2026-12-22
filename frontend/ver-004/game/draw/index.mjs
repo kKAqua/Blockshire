@@ -12,7 +12,7 @@ function read(key,fallback){
 function write(key,value){
   try{localStorage.setItem(prefs+key,JSON.stringify(value))}catch{ /* storage is optional */ }
 }
-const css=new URL('./pack.css?v=grant1',import.meta.url).href
+const css=new URL('./pack.css?v=planting1',import.meta.url).href
 
 // Only a verified mint for this wallet can create an unopened pack.
 export function unopenedBundle(account,draws=[]){
@@ -243,7 +243,7 @@ function gallery(host,opts) {
     const missing=list.find(({v})=>v.disabled)
     const opened=count()
     const bundle=many[0]?.action==='bundle'?many[0]:null
-    const nextKey=data+many.length+!!ready+busy+!!opts.openWish+String(opts.state.journey.pendingGrant)
+    const nextKey=data+many.length+!!ready+busy+!!opts.openWish
     if(!force&&phase==='lobby'&&lastLobby===nextKey)return
     const focus=phase!=='lobby'?pool:root.activeElement?.dataset?.kind
     lastLobby=nextKey
@@ -267,7 +267,6 @@ function gallery(host,opts) {
     if(opts.openBag&&!ready&&!bundle&&list.some(({e})=>e.held.length))actions.innerHTML+='<button class="go-back" data-op="bag">Equipment &amp; bag</button>'
     if(missing&&opts.openMarket)actions.innerHTML+='<button class="go-back" data-op="market">Player market</button>'
     if(opts.openWish)actions.innerHTML+='<button class="go-back" data-op="wish" title="Genesis farm and house draws for active wallets">Wishing Pool</button>'
-    if(opts.state.journey.pendingGrant>0n&&opts.openProfile)text='Starter grant pending. Check Account in the menu.'
     hint.innerHTML=icon('hand')+'<span>'+escapeText(text)+'</span>'
     spoken.textContent=opened+' of '+pools.length+' collections opened. '+text
     if(focus!=null)main.querySelector('[data-kind="'+focus+'"]')?.focus({preventScroll:true})

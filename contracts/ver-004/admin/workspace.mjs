@@ -90,11 +90,11 @@ function whole(wei) {
 export const operatingVersion=bs=>bs?.version?.('operating',releaseTag)??0
 export function checkOperating(record,s) {
   if(record?.renameFee!==undefined)guard(integer(record.renameFee,0,10000))
-  if(record?.starterGrant!==undefined)guard(integer(record.starterGrant,1,1000))
+  if(record?.starterCounts!==undefined)guard(list(record.starterCounts,3)&&Array.from(record.starterCounts).every(v=>integer(v,0,12)))
   if(record?.regrowth!==undefined) {
     guard(list(record.regrowth,16)&&record.regrowth.every(v=>list(v,2)&&integer(v[0],1,8)&&integer(v[1],5000,20000)))
   }
-  guard(exact(record,[...(record?.renameFee!==undefined?['renameFee']:[]),...(record?.starterGrant!==undefined?['starterGrant']:[]),...(record?.regrowth!==undefined?['regrowth']:[]),'schema','release','savedAt','lifespans','animalCare','animalTerms','animalCategoryBudget','voucherPrices','ranchPrices','feederPrice']))
+  guard(exact(record,[...(record?.renameFee!==undefined?['renameFee']:[]),...(record?.starterCounts!==undefined?['starterCounts']:[]),...(record?.regrowth!==undefined?['regrowth']:[]),'schema','release','savedAt','lifespans','animalCare','animalTerms','animalCategoryBudget','voucherPrices','ranchPrices','feederPrice']))
   guard(record.schema===1&&record.release===releaseTag&&integer(record.savedAt,1,8640000000000000),'农牧快照版本或时间无效')
   guard(exact(record.lifespans,designs)&&integer(record.feederPrice,1,65535)&&integer(record.animalCategoryBudget))
   for(const id of designs) {
@@ -120,7 +120,7 @@ export function operatingSnapshot(s,savedAt=Date.now()) {
   return checkOperating({
     schema:1,release:releaseTag,savedAt,
     ...(s.renameFee==null?{}:{renameFee:s.renameFee}),
-    ...(s.world.starterGrant?{starterGrant:s.world.starterGrant[0]}:{}),
+    ...(s.world.starterCounts?{starterCounts:[...s.world.starterCounts]}:{}),
     ...(s.regrowth?{regrowth:s.regrowth.map(v=>[...v])}:{}),
     lifespans:Object.fromEntries(designs.map(id=>[id,s.world['maxLifespan-'+id]?.[0]])),
     animalCare:breeds.map(i=>[...s.world['animalCare-'+i]]),
@@ -136,7 +136,7 @@ export function operatingDiff(before,after) {
   const rows=[]
   const add=(name,a,b)=>{if(!same(a,b))rows.push([name,a??'—',b])}
   if(after.renameFee!=null)add('公告牌改名费用 · SEED',before?.renameFee,after.renameFee)
-  if(after.starterGrant!=null)add('人物首次装配奖励 · SEED',before?.starterGrant,after.starterGrant)
+  after.starterCounts?.forEach((v,i)=>add(['平原','海岸','高地'][i]+'免费播种 · 次',before?.starterCounts?.[i],v))
   after.regrowth?.forEach((rule,i)=>add('#'+(3000+i)+' 采收上限 / 再生周期基点',before?.regrowth?.[i]?.join(' / '),rule.join(' / ')))
   for(const id of designs)add('#'+id+' 极限寿命 · 刻',before?.lifespans[id],after.lifespans[id])
   for(const i of breeds) {
@@ -171,11 +171,11 @@ export function restoreOperating(s,record) {
   if(designs.some(id=>old.lifespans[id]!==record.lifespans[id]))
     next.lifespanRevision=bump(s.lifespanRevision)
   if(record.renameFee!=null)next.renameFee=record.renameFee
-  if(record.starterGrant!=null)next.world.starterGrant=[record.starterGrant]
+  if(record.starterCounts!=null)next.world.starterCounts=[...record.starterCounts]
   if(record.regrowth)next.regrowth=record.regrowth.map(v=>[...v])
   next.world.feederPrice=[record.feederPrice]
   next.budgets[6]=seed(record.animalCategoryBudget,256)
-  if((record.starterGrant!=null&&old.starterGrant!==record.starterGrant)||old.feederPrice!==record.feederPrice||!same(old.animalCare,record.animalCare)||!same(old.ranchPrices,record.ranchPrices))
+  if((record.starterCounts!=null&&!same(old.starterCounts,record.starterCounts))||old.feederPrice!==record.feederPrice||!same(old.animalCare,record.animalCare)||!same(old.ranchPrices,record.ranchPrices))
     next.balanceRevision=bump(s.balanceRevision)
   for(const i of breeds) {
     next.world['animalCare-'+i]=[...record.animalCare[i]]
