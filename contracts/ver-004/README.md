@@ -1,5 +1,9 @@
 # BlockShire · Ver. 004 多农场与分批发行候选版
 
+[下一版经济制度](../../docs/ver-004/MONETARY.zh-CN.md) · [规则计算库](src/economy/NextEconomy.sol) · [专项测试](test/economy/NextEconomy.t.sol)
+
+计算库与 RC4 部署分离，不持有资产。工具箱试算与本包共用相同的结算口径。正式参数、资金接入和独立部署待后续验证。
+
 [酒馆活体收购](../../docs/ver-004/LIVESTOCK.zh-CN.md#tavern) · [遭遇条件](../../docs/ver-004/BALANCE.zh-CN.md) · [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) · [独立练习](https://kkaqua.github.io/Blockshire/ver-004/play/)
 
 ## 多农场与分批发行

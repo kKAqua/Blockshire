@@ -105,6 +105,12 @@ function preview(){
     actions.append(rules)
   }
   root.append(actions)
+  if(a===live && /^Farm\/1\/(?:400[0-9]|401[0-5]|600[0-9]|6010)$/.test(key)){
+    const prices=document.createElement('bs-economy')
+    prices.setAttribute('mode','asset')
+    prices.setAttribute('asset',key)
+    root.append(prices)
+  }
   const revisions=node('div','','row versions'), select=node('select')
   select.setAttribute('aria-label','历史版本')
   history.forEach((v,i)=>select.add(new Option('定稿 v'+v.revision+(i===0?' · 当前':''),v.revision,false,v===a)))

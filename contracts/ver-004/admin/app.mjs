@@ -398,7 +398,7 @@ function reviewOperating(restore) {
 function systemPage(){
   const options=[
     ['policy','轮次控制','暂停或恢复各项业务，检查游戏时钟与随机数余额'],
-    ['treasury','资金金库','核对激活收入、回购资金及各金库资产'],
+    ['treasury','资金金库','核对收入和资产，试算 SEED 发行、动态定价、交易税和财政预算'],
     ['history','操作记录','按业务筛选变更、交易和资金流水'],
     ['genesis','部署草稿','设置新轮次初始参数，同步到 Studio、Editor 与部署页'],
   ]
@@ -2261,6 +2261,7 @@ function treasury() {
   }).join('')
   return (
     title('资金金库', '激活和抽卡收入进入主金库。配方材料、官方库存和回购资金分别核算。', btn('cash', '资金流水')) +
+    (!live && window.BS?.saveEconomy ? '<bs-economy mode="admin"></bs-economy>' : '') +
     '<div class="metrics">' +
     metric('coins', 'blue', '主金库 USDC', t.USDC, 'USDC') +
     metric('coins', '', '激活单价', activationPrice(), 'USDC') +
@@ -3739,6 +3740,7 @@ try {
     decorate(data.rows,bs)
     projectVersion=versionOf(bs)
     bs.on(event=>{
+      if(event.topic==='economy')return // Managed by the simulator, including stale edits.
       if(event.topic==='farms'&&event.remote&&!live){
         const rules=bs.read('farms')
         if(rules)s.farmLimits=farmLimits(rules.limit,rules.perType)
@@ -3751,7 +3753,7 @@ try {
         notify('工具箱有新的农牧快照。当前设置已保留，可在沙盒核对差异。')
       if(event.topic==='admin' && event.remote && event.key===releaseTag && projectVersion!==versionOf(bs))
         notify('另一页更新了部署草稿。请先导出未保存的修改，再载入新草稿。')
-      if(pending||dialog.open||document.activeElement?.matches?.('input,select,textarea')){
+      if(pending||dialog.open||document.activeElement?.matches?.('input,select,textarea,bs-economy')){
         refreshQueued=true
       } else render()
     })

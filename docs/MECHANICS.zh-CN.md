@@ -1,5 +1,35 @@
 # <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> BlockShire · 游戏机制与经济设计白皮书
 
+<a id="economy"></a>
+## 专章 · 单一货币与公共财政
+
+**[SEED 发行、商品市场与国家财政](ver-004/MONETARY.zh-CN.md)**　下一版已采纳的制度与七张流程图。参数待测算，尚未接入链上资金。
+
+[现实参考](ver-004/MONETARY.zh-CN.md#real) · [资金流](ver-004/MONETARY.zh-CN.md#flow) · [成交报价](ver-004/MONETARY.zh-CN.md#pool) · [发行与销毁](ver-004/MONETARY.zh-CN.md#mint) · [税收与预算](ver-004/MONETARY.zh-CN.md#budget) · [物价指数](ver-004/MONETARY.zh-CN.md#index) · [生产与消费](ver-004/MONETARY.zh-CN.md#goods) · [待测参数](ver-004/MONETARY.zh-CN.md#release)
+
+玩家通过卖货获得 SEED。首次装配改给起步生产资料，官方商品按真实库存和储备动态成交。全服按日计算新增额度，收税和预算划拨只转移存量，实际销毁减少总供应。下图中买方税和卖方税分别用于两个交易方向。
+
+```mermaid
+flowchart TD
+    I["中央发行系统"] -->|按期新增 SEED| M["官方商品池"]
+    P["玩家"] -->|交付作物或畜产品| M
+    M -->|付给卖家税后金额| P
+    P -->|买入商品的本金| M
+    M -->|交付实物库存| P
+    M -->|代扣卖方交易税| T["国家财政金库"]
+    P -->|买方交易税或服务费| T
+    P -->|自由买卖| X["玩家市场"]
+    X -->|成交税| T
+    T -->|划拨存量资金| M
+    T -->|委托和公共活动| P
+    T --> R["战略储备"]
+    T --> O["运营支出"]
+    T --> B["实际销毁 SEED"]
+    B -.->|只增加未来发行空间| I
+```
+
+下文按版本保留规则记录。RC4 的 160,000 枚一次发行、首装 1,000 SEED 和固定回购价不作为下一版默认值。
+
 <a id="v004"></a>
 ## Ver. 004 RC4 · 多农场与资产流转
 
@@ -104,6 +134,8 @@ flowchart TD
 
 <a id="v004-trade"></a>
 ### 20–22　资金流、库存与交割
+
+> 本节记录 RC4。下一版的[市场定价与单笔税款](ver-004/MONETARY.zh-CN.md#pool)及[国库预算](ver-004/MONETARY.zh-CN.md#budget)已独立成章。
 
 ```mermaid
 flowchart TD

@@ -1,5 +1,7 @@
 # BlockShire · Ver. 004 RC4
 
+> This page records the RC4 implementation, including its one-time mint, starter cash grant and fixed produce prices. See the [economic policy chapter](MONETARY.en.md) for the next release.
+
 [中文规则](README.md) · [Production tables](ECONOMY.zh-CN.md) · [Contract package](../../contracts/ver-004/) · [Store operations](../../contracts/ver-004/admin/#english) · [Player client](../../frontend/ver-004/)
 
 **This release candidate needs a fresh deployment.** Existing NFTs, SEED, orders and saves remain on [Ver. 003 RC5](../ver-003/MECHANICS.en.md). [White paper and diagrams](../MECHANICS.en.md#v004) · [Genesis releases](#draw) · [Equipment and transfers](#equipment) · [Regrowth](#cycles) · [Animal care](#care) · [Release checks](#release)

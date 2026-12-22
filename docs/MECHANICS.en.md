@@ -1,5 +1,35 @@
 # <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> BlockShire · Gameplay and Economy White Paper
 
+<a id="economy"></a>
+## Special chapter · One currency and public finances
+
+**[SEED issuance, commodity markets and public finances](ver-004/MONETARY.en.md)** · Adopted policy and seven diagrams for the next release. Calibration and on-chain settlement are pending.
+
+[Real-world references](ver-004/MONETARY.en.md#real) · [Fund flows](ver-004/MONETARY.en.md#flow) · [Quotes](ver-004/MONETARY.en.md#pool) · [Issuance and burns](ver-004/MONETARY.en.md#mint) · [Taxes and budgets](ver-004/MONETARY.en.md#budget) · [Price index](ver-004/MONETARY.en.md#index) · [Goods and consumption](ver-004/MONETARY.en.md#goods) · [Calibration](ver-004/MONETARY.en.md#release)
+
+Players earn SEED from sales and receive supplies on first equip. Official quotes follow real inventory and reserves. A daily budget controls new issuance. Taxes and spending move existing SEED. Burns reduce supply. The two tax arrows describe opposite trade directions.
+
+```mermaid
+flowchart TD
+    I["Central Bank"] -->|Scheduled SEED issuance| M["Official commodity pools"]
+    P["Players"] -->|Deliver crops or animal products| M
+    M -->|Net sale proceeds| P
+    P -->|Purchase principal| M
+    M -->|Deliver inventory| P
+    M -->|Withhold seller tax| T["Treasury"]
+    P -->|Buyer tax or service fees| T
+    P -->|Trade freely| X["Player market"]
+    X -->|Transaction tax| T
+    T -->|Allocate existing SEED| M
+    T -->|Quests and public events| P
+    T --> R["Strategic reserve"]
+    T --> O["Operating expenses"]
+    T --> B["Burn SEED"]
+    B -.->|Room for future issuance only| I
+```
+
+The following sections preserve earlier releases. The RC4 one-time mint of 160,000 SEED, 1,000 SEED starter grant and fixed buyback prices are historical settings only.
+
 <a id="v004"></a>
 ## Ver. 004 RC4 · Multiple farms and asset transfers
 
@@ -104,6 +134,8 @@ Repeated taming is allowed. Each wallet initially equips up to three pets in tot
 
 <a id="v004-trade"></a>
 ### 20–22　Balances, stock and settlement
+
+> This section records RC4. See [market pricing and tax](ver-004/MONETARY.en.md#pool) and [budgets](ver-004/MONETARY.en.md#budget) for the next release.
 
 ```mermaid
 flowchart TD

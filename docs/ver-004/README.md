@@ -1,5 +1,7 @@
 # BlockShire · Ver. 004 RC4 游戏规则
 
+> 以下为 RC4 代码对应的历史规则。下一版请看[经济制度专章](MONETARY.zh-CN.md)。一次性发行、首装现金补助和固定农产品报价仅适用于本页候选版。
+
 [English](MECHANICS.en.md) · [农牧测算](ECONOMY.zh-CN.md) · [合约](../../contracts/ver-004/) · [管理台手册](../../contracts/ver-004/admin/) · [玩家客户端](../../frontend/ver-004/) · [共用 NFT 素材](../../nft/ver-003/)
 
 **候选版，尚未部署。** 本版需要独立部署。[Ver. 003 RC5](../ver-003/) 的 NFT、SEED、订单和存档留在旧合约。[新版白皮书与结构图](../MECHANICS.zh-CN.md#v004) · [创世抽卡](#draw) · [装配与流转](#equipment) · [再生作物](#cycles) · [动物照料](#care) · [测试与发布](#release)

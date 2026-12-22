@@ -4,6 +4,8 @@
 
 [进入 Ver. 003](https://kkaqua.github.io/Blockshire/ver-003/player.html) · [进入 Ver. 002](https://kkaqua.github.io/Blockshire/ver-002/play/) · [Ver. 001 原版](https://kkaqua.github.io/Blockshire/) · [打开工具箱](https://kkaqua.github.io/Blockshire/toolbox/) · [中文白皮书](docs/MECHANICS.zh-CN.md) · [English white paper](docs/MECHANICS.en.md) · [更新日志](CHANGELOG.md) · [版本归档](docs/versions.md) · [开发规范](CONTRIBUTING.md)
 
+**白皮书新章**　[SEED 发行、商品市场与国家财政](docs/ver-004/MONETARY.zh-CN.md) · [English](docs/ver-004/MONETARY.en.md) · [参数试算](https://kkaqua.github.io/Blockshire/ver-004/?economy=1#treasury)
+
 ![Genesis 角色图鉴](nft/ver-002/characters/genesis/Genesis-Portraits.png)
 
 ## 版本与部署

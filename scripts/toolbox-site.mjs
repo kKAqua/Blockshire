@@ -81,7 +81,7 @@ for(const p of files(kit)){
 }
 assert(read(join(kitTarget,'page.mjs')).includes('../ops/data.json'))
 assert(read(join(kitTarget,'release.mjs')).includes('0x036CbD53842c5426634e7929541eC2318f3dCF7e'))
-const required=['toolbox/bridge.js','toolbox/index.html','toolbox/home.mjs','toolbox/studio/index.html',
+const required=['toolbox/economy.mjs','toolbox/economy-ui.mjs','toolbox/bridge.js','toolbox/index.html','toolbox/home.mjs','toolbox/studio/index.html',
   'toolbox/assets/index.html','toolbox/assets/operating.mjs','toolbox/assets/assets.mjs',
   'editor/index.html','editor/workspace.mjs']
 const statusPath=at('toolbox/sync.json')
@@ -100,6 +100,8 @@ for(const path of changed){
   assert(!path.includes('..')&&lstatSync(src).isFile())
   if(path.endsWith('.html')){
     write(at(path),read(src).replace(/(\/?(?:bridge\.js|home\.mjs|assets\.mjs|workspace\.mjs))\?v=[\w.-]+/g,'$1?v='+revision))
+  }else if(path==='toolbox/economy-ui.mjs'){
+    write(at(path),pin(read(src),p=>p))
   }else if(path==='editor/workspace.mjs'){
     write(at(path),read(src).replace(/ver-004\/play\/editor\.html\?v=[\w.-]+/g,'ver-004/play/editor.html?v='+revision))
   }else copy(src,at(path))

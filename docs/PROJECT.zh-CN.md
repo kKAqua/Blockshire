@@ -1,5 +1,7 @@
 # Blockshire 项目文档
 
+**[SEED 发行、商品市场与国家财政](ver-004/MONETARY.zh-CN.md)**　下一版已采纳的制度与七张流程图。参数待测算，尚未接入链上资金。
+
 **[Ver. 004 RC4](ver-004/README.md) · 待独立部署**　[新版白皮书与结构图](MECHANICS.zh-CN.md#v004) · [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) · [发布核对](ver-004/README.md#release)
 
 **Ver. 003 RC5** 已部署至 Base Sepolia，初始倍率 10×。12 笔交易完成 18 项部署操作，[公开记录](../deployments/84532/ver-003-rc5/manifest.json)列出 37 个地址。

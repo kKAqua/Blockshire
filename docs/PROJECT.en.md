@@ -1,5 +1,7 @@
 # Blockshire Project Documentation
 
+**[SEED issuance, commodity markets and public finances](ver-004/MONETARY.en.md)** · Adopted policy and seven diagrams for the next release. Calibration and on-chain settlement are pending.
+
 **[Ver. 004 RC4](ver-004/MECHANICS.en.md) · Pending a fresh deployment.** [White paper and diagrams](MECHANICS.en.md#v004) · [Practice in Editor](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) · [Release checks](ver-004/MECHANICS.en.md#release)
 
 **Ver. 003 RC5** is live on Base Sepolia at an initial 10× speed. A total of 12 transactions completed 18 deployment steps. The [public record](../deployments/84532/ver-003-rc5/manifest.json) lists 37 addresses.
