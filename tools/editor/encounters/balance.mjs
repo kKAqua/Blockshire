@@ -39,7 +39,9 @@ export function profile(bs,id,hero,old=false,party={}){
   })
   const ticks=old?[900,600,450,300,150][t]:rule.window
   const rate=withBonus(old?2000:record.rate,bonus(bs,actor,'Encounter')+(party.Encounter||0))
-  const p=withBonus(old?[8000,5000,3000,1500,500][t]:rule.chance,bonus(bs,actor,'Taming')+(party.Taming||0))/10000
+  const chance=old?[8000,5000,3000,1500,500][t]:rule.chance
+  const tamingMultiplier=10000+bonus(bs,actor,'Taming')+(party.Taming||0)
+  const p=withBonus(chance,tamingMultiplier-10000)/10000
   const parts=old?[baseline[t]+'+ harvests',(t+1)+'+ live types']:
     [rule.harvests+'+ harvests',rule.kinds+'+ live crop types',phaseText(rule.phases)]
   if(!old){
@@ -52,6 +54,6 @@ export function profile(bs,id,hero,old=false,party={}){
   }
   const cost=crops.reduce((a,[n,count])=>a+count*buyback[n],0)
   const maxFeeds=old?3:rule.maxFeeds
-  return {food,ticks,rate,percent:Number((p*100).toFixed(2)),three:1-(1-p)**3,overall:1-(1-p)**maxFeeds,cost,maxFeeds,
+  return {food,ticks,rate,chance,tamingMultiplier,percent:Number((p*100).toFixed(2)),three:1-(1-p)**3,overall:1-(1-p)**maxFeeds,cost,maxFeeds,
     requirement:parts.join(' · '),tier:['Common','Rare','Epic','Legendary','Mythic'][t]}
 }

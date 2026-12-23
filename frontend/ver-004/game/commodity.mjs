@@ -1,6 +1,15 @@
 // Only discover the round market through the verified SEED contract. A new
 // session cannot use the earlier fixed-price store for pooled commodities.
+import {mealNames} from './tavern.mjs'
+const villageAbi=[
+  'function policy() view returns(address)',
+  'function meal(uint8) view returns(uint16[4],uint16[4],uint32,uint16,uint64)',
+  'function effects(address) view returns(uint16[4],uint64,uint8)',
+  'function quoteMeal(uint8) view returns(uint256,uint256)'
+]
 const abi=[
+  'function village() view returns(address)',
+  'function buyMeal(uint8,uint64,uint256,uint256)',
   'function kitchen() view returns(uint16 cap,uint16 wheat,uint16 eggs,uint16 milk)',
   'function lastMealDay() view returns(uint256)',
   'function lastMeals() view returns(uint256)',
@@ -23,6 +32,18 @@ export async function bindMonetary(c,a,provider,Contract,digest){
   const market=new Contract(address,abi,provider)
   const [seed,game,goods]=await Promise.all([market.seed({blockTag}),market.game({blockTag}),market.goods({blockTag})])
   check(seed===a.Seed&&game===a.Genesis&&goods===a.Farm,'Unexpected commodity market binding.')
+  // Old rounds have no village. Never take a menu address from UI data.
+  if(market.village){
+    let village
+    try{village=await market.village({blockTag})}
+    catch(error){if(error.code!=='CALL_EXCEPTION'&&error.code!=='BAD_DATA')throw error}
+    if(village){
+      check(/^0x[0-9a-f]{40}$/i.test(village)&&BigInt(village)&&await provider.getCode(village,blockTag)!=='0x','No linked tavern.')
+      const menu=new Contract(village,villageAbi,provider)
+      check(await menu.policy({blockTag})===address,'Unexpected tavern binding.')
+      c.Village=menu
+    }
+  }
   c.Monetary=market
   a.Monetary=address
   return {address,codeHash:digest(code)}
@@ -47,4 +68,28 @@ export async function readKitchen(market,blockTag){
   const at={blockTag}
   const [recipe,day,meals]=await Promise.all([market.kitchen(at),market.lastMealDay(at),market.lastMeals(at)])
   return {kitchen:Array.from(recipe,Number),lastMealDay:day?Number(day):null,lastMeals:Number(meals)}
+}
+
+export async function readMealEffect(c,account,at={}){
+  if(!c.Village)return null
+  const [buffs,until,id]=await c.Village.effects(account,at)
+  return until?{id:Number(id),until:Number(until),buffs:Array.from(buffs,Number)}:null
+}
+export async function readDish(c,id,at={}){
+  check(Number.isInteger(id)&&id>=0&&id<mealNames.length,'Invalid dish.')
+  const [[units,buffs,seconds,rate,revision],sale]=await Promise.all([
+    c.Village.meal(id,at),
+    Promise.resolve().then(()=>c.Village.quoteMeal(id,at)).catch(()=>null)
+  ])
+  const q={id,units:Array.from(units,Number),buffs:Array.from(buffs,Number),seconds:Number(seconds),revision}
+  if(!sale)return q
+  const [cost,total]=sale
+  check(cost>0n&&cost%cent===0n&&total===cost+((cost/cent*rate+9999n)/10000n)*cent&&total<=24000000n*cent)
+  return {...q,cost:Number(cost/cent)/100,price:Number(total/cent)/100,total}
+}
+export async function menuSnapshot(ctx){
+  const {c,account,provider}=ctx
+  const at={blockTag:provider?.getBlockNumber?await provider.getBlockNumber():ctx.state.blockTag}
+  const [menu,meal]=await Promise.all([Promise.all(mealNames.map((_,id)=>readDish(c,id,at))),readMealEffect(c,account,at)])
+  return {menu,meal}
 }

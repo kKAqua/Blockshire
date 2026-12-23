@@ -1,3 +1,4 @@
+import {paymentArgs} from './fiscal.mjs'
 import {deceasedAnimal} from './world.mjs'
 import { mechanics, presetRows, provenance, isSuggested } from './presets.mjs'
 import { bonusFields, specialFields, allFields, effectIds } from '../scripts/talents.mjs'
@@ -376,6 +377,8 @@ test(
     await assert.rejects(user.prepare({target:'OfficialStore',method:'setAnimalTerms',args:[0,[5000,4000,2500,0],12,700,0]}),/权限/)
     await assert.rejects(user.prepare({target:'OfficialStore',method:'burnProduce',args:[4000,1,1,0]}),/权限/)
     await assert.rejects(user.prepare({target:'FarmBalance',method:'setCropRule',args:[]}),/权限/)
+    await assert.rejects(user.prepare({target:'VillageEconomy',method:'setMeal',args:[],block:user.state.block}),/权限/)
+    await assert.rejects(user.prepare({target:'MonetaryPolicy',method:'fundEvent',args:[],block:user.state.block}),/权限/)
     await assert.rejects(user.prepare({target:'FarmRoster',method:'setLimits',args:[4,1],block:user.state.block}),/权限/)
     await assert.rejects(user.prepare({target:'TalentLogic',method:'setMaterialCost',args:[]}),/权限/)
     await assert.rejects(user.prepare({target:'Habitat',method:'setPetRule',args:[]}),/权限/)
@@ -396,6 +399,25 @@ test(
     assert.deepEqual(x.state.availableByDesign,{1:[24,12,3],2:[13,13,13]})
     assert.equal(x.state.batch,null)
     assert.deepEqual(x.state.fiscal.kitchen,[3,2,1,1])
+    const v=x.state.fiscal.village
+    assert.deepEqual(v.balances,[seed(1400),seed(400),seed(200)])
+    assert.deepEqual(v.weights,[6000,3000,1000])
+    assert.ok(v.menu.every(m=>m.quote&&BigInt(m.quote[1])>BigInt(m.quote[0])))
+    assert.equal(v.cpi,null)
+    const changes=[
+      ['setMeal',[0,[2,0,0,0],[2000,0,0,0],18000,1100,v.menu[0].revision]],
+      ['setWeights',[[7500,1500,1000],v.revision]],
+      ['setSeasonRule',[4000,[10000,9000,11000,11000],25,x.state.fiscal.pools[4000].cycle.revision]],
+    ]
+    for(const [method,args] of changes){
+      const op={target:'VillageEconomy',method,block:x.state.block,args}
+      await x.send(op,await x.prepare(op))
+      await assert.rejects(x.prepare(op),/已变化/)
+    }
+    const grant={target:'MonetaryPolicy',method:'fundEvent',block:x.state.block,args:paymentArgs(guest.address,'5','村庄庆典',v.balances[2])}
+    await assert.rejects(x.prepare(grant),/已变化/)
+    grant.block=Number(await p.send('eth_blockNumber',[]))
+    await x.send(grant,await x.prepare(grant))
     const kitchen={target:'MonetaryPolicy',method:'setKitchen',block:x.state.block,args:[4,3,2,1]}
     await x.send(kitchen,await x.prepare(kitchen))
     await assert.rejects(x.prepare(kitchen),/已变化/)
@@ -412,6 +434,12 @@ test(
     await x.send(feeChange,await x.prepare(feeChange))
     await assert.rejects(x.prepare({...feeChange,args:[seed(75)]}),/已变化/)
     const configured=await x.reload()
+    assert.deepEqual(configured.fiscal.village.weights,[7500,1500,1000])
+    assert.deepEqual(configured.fiscal.village.balances,[seed(1400),seed(400),seed(195)])
+    assert.deepEqual(configured.fiscal.pools[4000].cycle.values,[10000,9000,11000,11000,25])
+    assert.deepEqual(configured.fiscal.village.menu[0].values,[2,0,0,0,2000,0,0,0,18000,1100])
+    for(const name of ['WeightsChanged','SeasonChanged','MealChanged','EventFunded'])
+      assert.ok(configured.history.some(e=>e.event===name&&e.label))
     assert.deepEqual(configured.fiscal.kitchen,[4,3,2,1])
     assert.ok(configured.history.some(e=>e.event==='KitchenChanged'&&e.label.includes('酒馆配方')))
     assert.equal(configured.renameFee,60)

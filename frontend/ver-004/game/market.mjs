@@ -1,4 +1,5 @@
-import {commodity,curveTerms} from './commodity.mjs'
+import {currentSecond,orderText,priceText,ingredients} from './tavern.mjs'
+import {commodity,curveTerms,readMealEffect,readDish} from './commodity.mjs'
 import {animalPage,planAnimal,supportsAnimals,availableSpots,lifetime,
   supportsAnimalBuyback,animalBuybackQuote,planAnimalBuyback} from './livestock.mjs?v=buyback1'
 import {materials,readRecipes} from './balance.mjs?v=003rc5'
@@ -73,6 +74,28 @@ async function payment({c,a,account},operator,total) {
   const [balance,allowance] = await Promise.all([c.Seed.balanceOf(account),c.Seed.allowance(account,a[operator])])
   check(balance >= total,'You need '+price(total)+' to buy this.')
   return allowance < total ? [step('Seed','approve',a[operator],total)] : []
+}
+export async function mealPlan(ctx,shown){
+  const {c,account,provider}=ctx
+  const validate=async()=>{
+    const at=provider?.getBlockNumber?{blockTag:await provider.getBlockNumber()}:{}
+    const [q,meal,playing]=await Promise.all([readDish(c,shown.id,at),readMealEffect(c,account,at),
+      c.Homestead.canPlay(account,at),player(ctx,4),c.NpcBoard.requireService(1,7,0,at)])
+    check(playing&&!meal,'A meal is active or your farm is unavailable.')
+    check(q.total&&q.total===shown.total&&q.revision===shown.revision,'The menu changed. Review your order.')
+    return q
+  }
+  const q=await validate()
+  const steps=await payment(ctx,'Monetary',q.total)
+  steps.push(step('Monetary','buyMeal',q.id,q.revision,q.total,BigInt(currentSecond()+120)))
+  return {title:'Order from the tavern',steps,
+    summary:orderText(q)+'. '+ingredients(q.units)+'. '+priceText(q)+'. This is your maximum payment for 2 minutes. The effect starts immediately.',
+    validate:async()=>{
+      check(steps.at(-1).args[3]>BigInt(currentSecond()),'Quote expired. Refresh the menu.')
+      await validate()
+      const approvals=await payment(ctx,'Monetary',q.total)
+      check(approvals.length===steps.length-1,'Permissions changed. Review the meal again.')
+    }}
 }
 async function approval({c,a,account},key,id,operator) {
   check(collections.includes(key) && operators.includes(operator))
@@ -220,7 +243,9 @@ async function prepareTrade(ctx,shown,count,action) {
   if(live.pooled){
     check(shown.pooled&&live.category===shown.category&&eq(asset,shown.asset))
     check(buy?live.canBuy&&qty<live.stock:action==='sell'&&live.canSell&&qty<=live.owned,'Check the merchant, stock and your inventory.')
-    await Promise.all([player(ctx,4),ctx.c.Genesis.requireService(npc,category,buy?0:1)])
+    // Genesis permits only the monetary contract to forward these categories.
+    // Read the board directly and resolve the same default merchant as trade().
+    await Promise.all([player(ctx,4),ctx.c.NpcBoard.requireService(0,category,buy?0:1)])
     const q=await curveTerms(ctx,id,buy,qty)
     const {steps,warning}=buy?{steps:await payment(ctx,'Monetary',q.limit),warning:''}:await transfer(ctx,key,id,'Monetary')
     steps.push(step('Monetary','trade',id,buy,qty,q.limit,q.deadline))

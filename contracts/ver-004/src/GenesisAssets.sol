@@ -38,7 +38,8 @@ interface IFiscalGame {
 }
 interface IFiscalPolicy {
     function seed() external view returns(address);
-    function npc() external view returns(uint256);
+    function availableCash(address reader) external view returns(uint256);
+    function adjust(address player,uint256 value,uint8 effect) external view returns(uint256);
     function spend(address player,uint256 amount,bool quest) external;
 }
 interface IRewardReserve {
@@ -102,9 +103,14 @@ contract Seed is ERC20, Tavern, GenesisPlan {
     function availableReserve() public view returns (uint256) {
         if (reservePool == address(0)) return balanceOf(address(this));
         if (msg.sender == reservePool && monetary != address(0)) return 0;
+        if (monetary != address(0)) return IFiscalPolicy(monetary).availableCash(msg.sender);
         uint256 locked = IRewardBoard(IRoundAccess(issuer).npcBoard()).reservedRewards();
-        uint256 cash = monetary == address(0) ? balanceOf(reservePool) : IFiscalPolicy(monetary).npc() * 1e16;
+        uint256 cash = balanceOf(reservePool);
         return cash > locked ? cash - locked : 0;
+    }
+
+    function mealAdjusted(address player,uint256 value,uint8 effect) external view returns(uint256) {
+        return monetary == address(0) ? value : IFiscalPolicy(monetary).adjust(player,value,effect);
     }
 
     function rewardQuest(address player, uint256 amount) external {

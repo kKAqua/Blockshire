@@ -257,6 +257,11 @@ contract GameEngine is IGameEngine {
         if (firstWaterBps > Traits.BASE) firstWaterBps = Traits.BASE;
         if (fertilizerBps > Traits.BASE) fertilizerBps = Traits.BASE;
         tamingMultiplierBps = Traits.BASE + total.taming;
+        if (version == type(uint64).max) {
+            Seed token = Seed(address(home.currency()));
+            firstWaterBps = token.mealAdjusted(player, firstWaterBps, 2);
+            tamingMultiplierBps = token.mealAdjusted(player, tamingMultiplierBps, 3);
+        }
     }
 
     /// @notice Apply the relative bonus once and cap the probability at 100%.

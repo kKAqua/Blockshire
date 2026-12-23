@@ -65,3 +65,63 @@ test('kitchen limits accept a complete recipe and a pause, reject partial, fract
   for(const invalid of [[3,2,1],[3,2,1,''],[1001,2,1,1],[3,2,101,1],[3,2,1,0],['-1',2,1,1],[3,1.5,1,1]])
     assert.throws(()=>kitchenArgs(invalid))
 })
+
+import {mealArgs,seasonArgs,weightsArgs,coverage,villageReport,villageAbi} from './fiscal.mjs'
+import {salesWindow} from './chain.mjs'
+import {Interface} from 'ethers'
+test('menu, budget and seasonal editors enforce bounds before ABI encoding without losing uint64 revisions',()=>{
+  const v=new Interface(villageAbi),revision=String(2n**63n+1n)
+  const meal=[1,0,1,0,0,0,400,0,21600,1000]
+  const changes=[
+    ['setMeal',mealArgs(2,meal,revision)],
+    ['setWeights',weightsArgs([6000,3000,1000],revision)],
+    ['setSeasonRule',seasonArgs(4006,[8000,12500,13000,10000,500],revision)],
+  ]
+  for(const [name,args] of changes)
+    assert.equal(v.decodeFunctionData(name,v.encodeFunctionData(name,args)).at(-1),BigInt(revision))
+  for(const [i,value] of [[0,21],[1,-1],[2,'1e1'],[3,0.5],[4,5001],[5,5001],[6,1001],[7,3001],[8,59],[8,86401],[9,5001]]){
+    const invalid=[...meal]; invalid[i]=value
+    assert.throws(()=>mealArgs(2,invalid,revision))
+  }
+  assert.throws(()=>mealArgs(0,[0,0,0,0,...meal.slice(4)],revision))
+  assert.throws(()=>weightsArgs([6000,3000,999],revision))
+  for(const value of [7999,13001,''])assert.throws(()=>seasonArgs(4000,[value,9000,9000,9000,0],revision))
+  assert.throws(()=>seasonArgs(4000,[9000,9000,9000,9000,501],revision))
+})
+test('last 7 calendar-equivalent days use actual official sales with a half-open window and no speculative listings',async()=>{
+  const block={getBlock:async n=>({timestamp:n*86400})}
+  const sales=[10,9,7,4,3,3,1].map(n=>({block:n,sale:{key:'wheat',units:'3'}}))
+  const {sold,days}=await salesWindow(block,sales,0,10*86400)
+  assert.deepEqual({sold,days},{sold:{wheat:'12'},days:7})
+  assert.deepEqual(await salesWindow(block,[],10,10*86400),{sold:{},days:1})
+  const make=(key,id,n,held)=>({key,id,collection:'Farm',g:1,inventory:{[id]:held},listed:{[id]:n}})
+  const rows=[make('wheat',3000,10,18),make('crop',4000,0,30),make('voucher',5000,0,33)]
+  const r=coverage(rows,sold,days)
+  assert.equal(r.length,2)
+  assert.deepEqual(r.map(x=>[x.days,x.low,x.next]),[['5.8',true,18n],['—',true,0n]])
+  assert.equal(coverage(rows,{wheat:10},7).find(x=>x.r.key==='wheat').next,10n)
+  assert.equal(coverage(rows,{wheat:2},1)[0].next,18n)
+  assert.throws(()=>coverage([make('bad',3000,3,2)],{},7))
+})
+test('village dashboard isolates 3 accounts, protects promises, computes realized profit, suppresses incomplete CPI',async()=>{
+  const at={blockTag:11}
+  const view=x=>(...args)=>{assert.equal(args.at(-1),at);return x}
+  const c={budgets:view([[140000n,40000n,20000n],[6000n,3000n,1000n],7n]),season:view(2n),
+    observe:view([10100n,6n,100n]),mealsSold:view(4n),salesCents:view(2241n),costCents:view(2000n),
+    meal:view([[1n,0n,0n,0n],[2500n,0n,0n,0n],21600n,1000n,8n]),quoteMeal:view([seed(4.01),seed(4.42)])}
+  const v=await villageReport(c,at,200000n,seed(1400))
+  assert.deepEqual(v.balances,[1400,400,200].map(x=>String(seed(x))))
+  assert.equal(v.profit,String(seed(2.41)))
+  assert.equal(v.cpi,null)
+  assert.equal(v.menu.length,5)
+  assert.equal(v.menu[0].quote[1],String(seed(4.42)))
+  await assert.rejects(villageReport(c,at,200000n,seed(1400.01)))
+  await assert.rejects(villageReport(c,at,199999n,0n))
+  c.observe=view([10100n,7n,100n])
+  c.quoteMeal=()=>{throw Object.assign(Error(),{code:'CALL_EXCEPTION'})}
+  const next=await villageReport(c,at,200000n,0n)
+  assert.deepEqual(next.cpi,{index:'10100',shadow:'100'})
+  assert.equal(next.menu[0].quote,null)
+  c.quoteMeal=()=>{throw Error('offline')}
+  await assert.rejects(villageReport(c,at,200000n,0n),/offline/)
+})

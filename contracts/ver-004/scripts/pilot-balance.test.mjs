@@ -1,0 +1,174 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { consume, order, quote, seasonRule, simulate, starterSales, optionalLedger } from './pilot-balance.mjs'
+import { createMarket, goodsIds, mealQuote, quote as frontendQuote } from '../../../frontend/ver-004/game/monetary.mjs'
+
+test('Genesis 13 paired model shares the 27 opening pools, seasons and fiscal policy with practice mode', () => {
+  const market=createMarket(null,0)
+  const run=simulate({n:0,days:1})
+  assert.equal(run.last.supply,market.supply)
+  assert.equal(run.last.liquidity,73000)
+  assert.deepEqual(run.last.funds,[market.npc,market.livestock,market.events])
+  assert.deepEqual(market.budget,[6000,3000,1000])
+  assert.deepEqual(market.shares,[7500,1000,500,500,500])
+  assert.deepEqual(market.kitchen,[3,2,1,1])
+  assert.deepEqual([market.rateBps,market.taxBps,market.dayLimit,market.target],[75,100,1000,13])
+  goodsIds.forEach((id,i)=>{
+    const p=market.pools[id]
+    assert.deepEqual([p.stock,p.reserve*100,p.demand],[run.stock[i],run.initial[i],run.demand[i]])
+    assert.deepEqual(market.seasonRules[id],seasonRule(i))
+    for (const buy of [false,true]) for (const units of [1,7,31]) {
+      const local=quote(run.x[i],run.y[i],units,buy,100)
+      const remote=frontendQuote(market,id,buy?'buy':'sell',units,0)
+      assert.deepEqual([local.gross,local.tax,local.net],[remote.gross,remote.tax,remote.total].map(n=>Math.round(n*100)))
+    }
+  })
+})
+
+test('All five dynamic menu quotes agree, with cost, markup and half-stock refusal', () => {
+  const market=createMarket(null,0)
+  const {x,y}=simulate({n:0,days:1})
+  const compare=()=>{
+    for (let i=0;i<5;i++) {
+      const ticket=order(x,y,i)
+      const front=mealQuote(market,i,1)
+      if (!ticket) { assert.equal(front.price,undefined); continue }
+      assert.equal(ticket.bill-ticket.fee,Math.round(front.cost*100))
+      assert.equal(ticket.bill,Math.round(front.price*100))
+      assert.equal(front.seconds,21600)
+    }
+  }
+  compare()
+  x[17]=market.pools[6001].stock=41
+  market.pools[6001].reserve=5389.12
+  y[17]=538912
+  compare()
+  assert.ok(order(x,y,4))
+  x[17]=market.pools[6001].stock=40
+  compare()
+  assert.equal(order(x,y,4),null)
+  assert.equal(order(x,y,2),null)
+  assert.ok(order(x,y,0))
+})
+
+test('No village arrears, no spoilage below floor, both fractional carries expire appropriately', () => {
+  assert.deepEqual(consume(0,91,600,10000,300,0,9300),{village:0,spoil:0,carry:0,remainder:0})
+  assert.deepEqual(consume(81,91,600,10000,300,0,9300),{village:78,spoil:1,carry:0,remainder:200})
+  assert.equal(consume(79,91,600,10000,300,0,9900).remainder,0)
+  const winter=consume(10,91,75,12000,300,0,0)
+  assert.deepEqual(winter,{village:10,spoil:0,carry:4900000,remainder:0})
+  assert.equal(consume(40,91,75,12000,300,winter.carry,0).village,12)
+})
+
+test('No sessions imply no grants, sales, new money or consumption, regardless of elapsed time', () => {
+  const {last}=simulate({n:0,days:360})
+  for (const key of ['tasks','paid','issued','minted','burned','village','spoil','orders','portion','alerts']) assert.equal(last[key],0)
+  assert.equal(last.supply,77000)
+  assert.equal(last.ref,100)
+})
+
+test('Sticky pauses invalidate shadow samples, inventories reconcile, the CPI never alters issuance', () => {
+  const a=simulate()
+  const b=simulate()
+  assert.deepEqual(a,b)
+  assert.equal(a.rows[0].issued,0)
+  assert.ok(a.rows.slice(0,6).every(r=>r.cpi===null && r.shadow===null))
+  assert.ok(a.rows[6].cpi>0 && a.rows[6].shadow>0)
+  for (let i=1;i<a.rows.length;i++) assert.equal(a.rows[i].quota,a.rows[i-1].nextQuota)
+  assert.ok(a.last.alerts>0 && a.last.paused>0 && a.last.orders>0)
+  assert.equal(a.last.cpi,null)
+  assert.ok(a.rows.every((r,i)=>!i || r.paused>=a.rows[i-1].paused))
+  assert.equal(a.last.orders,a.menuCounts.reduce((s,n)=>s+n))
+  a.x.forEach((n,i) => {
+    assert.equal(n,a.stock[i]+a.flow[i]-a.served[i]-a.kitchen[i]-a.village[i]-a.spoil[i])
+    assert.ok(n>0)
+  })
+})
+
+test('No livestock leaves public kitchen empty and paid dairy dishes unavailable after forty units', () => {
+  const r=simulate({noAnimals:true,purchase:1,maxBill:300})
+  assert.equal(r.last.portion,0)
+  assert.equal(r.last.milk,40)
+  assert.equal(r.served[17],40)
+  assert.ok(r.last.milkShort>0)
+  assert.ok(simulate({purchase:0}).served.every(n=>!n))
+})
+
+test('Separate event and animal reserves may run short without spending another account', () => {
+  const {rows,last}=simulate({quest:1,events:true,retire:true,deliver:true})
+  assert.ok(last.payout && last.events && last.tasks)
+  assert.ok(last.eventBlocked>0)
+  assert.ok(last.goodsRewards>0 && last.tasks>last.goodsRewards && last.goodsTasks>0)
+  assert.ok(last.tasks<=100*90)
+  for (const r of rows) {
+    assert.equal(Math.round(100*(77000+r.minted-r.burned)),Math.round(100*r.supply))
+    assert.equal(Math.round(100*(r.funds.reduce((s,n)=>s+n)+r.liquidity+r.reserve+r.ops+r.market+
+      r.receipts+r.cash+r.events)),Math.round(100*r.supply))
+  }
+})
+
+test('Relocating 880 SEED preserves all opening liquidity and affordable starter harvests', () => {
+  const current=simulate({days:1,n:0})
+  const prior=simulate({days:1,n:0,berry:-80})
+  assert.equal(current.last.liquidity,prior.last.liquidity)
+  assert.equal(current.initial[6]-prior.initial[6],88000)
+  assert.equal(prior.initial[7]-current.initial[7],88000)
+  assert.deepEqual([0,7,2].map(i=>starterSales(i)),[[15.8,14.88,77.3],[24.59,21.37,70.53],[34.43,29.8,78.07]])
+})
+
+test('The checked-in Solidity opening arrays match the model and the two new top-up weights', async () => {
+  const {readFile}=await import('node:fs/promises')
+  const source=async name=>(await readFile(new URL('../src/'+name+'.sol',import.meta.url),'utf8'))
+    .replace(/(\d)_(?=\d)/g,'$1').replace(/uint\d+\((\d+)\)/g,'$1').replace(/\s+/g,'')
+  const policy=await source('MonetaryPolicy')
+  const village=await source('VillageEconomy')
+  const r=simulate({n:0,days:1})
+  for (const [field,data] of [['x',r.stock],['price',r.prices],['demand',r.demand]]) {
+    assert.ok(policy.includes('memory'+field+'=['+data.join(',')+']'),field)
+  }
+  assert.ok(village.includes('balances=[140000,40000,20000]'))
+  assert.ok(village.includes('weights=[6000,3000,1000]'))
+})
+
+test('A pressure run cannot draw more than the daily budget from any account', () => {
+  const {rows,last}=simulate({quest:1,deliver:true,retire:true,events:true,days:360})
+  let previous={tasks:0,payout:0,events:0}
+  for (const r of rows) {
+    for (const [key,max] of [['tasks',100],['payout',120],['events',20]]) {
+      const delta=Math.round(r[key]*100)-Math.round(previous[key]*100)
+      assert.ok(delta>=0 && delta<=max*100,key)
+    }
+    previous=r
+  }
+  assert.ok(last.tasks>last.goodsRewards && last.goodsRewards>0)
+  assert.equal(rows[89].refused,0)
+  assert.ok(last.refused>0)
+})
+
+test('Separate optional flows conserve money through a wish refund, P2P commissions and the daily close', () => {
+  const before=simulate({days:30})
+  const a=optionalLedger()
+  assert.deepEqual(simulate({days:30}),before)
+  assert.equal(a.before,Math.round(before.last.cash*100))
+  assert.equal(a.before-a.after,a.receipts+a.principal)
+  assert.equal(a.receipts+a.carry,a.deferred+a.publicTopup+a.reserveTopup+a.ops+a.burn+a.remainder)
+  assert.deepEqual([a.pending,a.settled,a.refunded,a.noStock,a.stockLeft],[4000,3500,500,5,1])
+  assert.deepEqual([a.p2p,a.fees,a.principal,a.taxes],[3500,70,7298,74])
+  assert.deepEqual([a.pen,a.hammer,a.rename,a.donation,a.receipts],[80000,8000,10000,4000,105644])
+  assert.deepEqual(a.feeds,[2002,2292,3078])
+  assert.equal(a.publicTopup,0)
+  assert.equal(a.deferred,89799)
+})
+
+test('Wish stock and the account quota bind before payment', () => {
+  const a=optionalLedger({prizes:0})
+  assert.equal(a.pending+a.settled+a.refunded+a.p2p+a.fees,0)
+  assert.equal(a.noStock,13)
+  const b=optionalLedger({prizes:13,timeout:false})
+  assert.equal(b.winners,13)
+  assert.equal(b.stockLeft+b.noStock+b.refunded,0)
+  assert.equal(b.pending,b.settled)
+  assert.equal(b.p2p,6500)
+  assert.equal(b.fees,130)
+  assert.throws(()=>optionalLedger({prizes:14}))
+})

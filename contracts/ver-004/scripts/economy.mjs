@@ -361,7 +361,7 @@ const rows=goodsIds.map(id=>{
 })
 const liquidity=sum(rows.map(r=>r[3]))
 assert.equal(liquidity,73000)
-assert.equal(liquidity+launch.ops+launch.npc+launch.strategy,initial)
+assert.equal(liquidity+launch.ops+launch.npc+launch.livestock+launch.events+launch.strategy,initial)
 const starts=[0,7,2].map((i,k)=>{
   const m=createMarket(null,0),units=crops[i].units,id=4000+i
   const offers=Array.from({length:13},()=>trade(m,id,'sell',units).total)

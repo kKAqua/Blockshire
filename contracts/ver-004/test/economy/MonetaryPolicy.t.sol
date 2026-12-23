@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {VillageEconomy} from "../../src/VillageEconomy.sol";
+import {AssetRegistry} from "../../src/AssetRegistry.sol";
+import {Workshop} from "../../src/Workshop.sol";
 import {EconomyFixture} from "./Economy.t.sol";
 import {MonetaryPolicy} from "../../src/MonetaryPolicy.sol";
 import {Genesis} from "../../src/Genesis.sol";
@@ -207,6 +210,151 @@ contract MonetaryPolicyTest is EconomyFixture {
         ledger.queueReserve(240 ether,"rolling cap");
         clock.warp(clock.getBlockTimestamp()+72 hours);
         vm.expectRevert();ledger.releaseReserve();
+        _check();
+    }
+
+    function _diner() private {
+        _firstEquip(ALICE);
+        for(uint8 i=2;i>0;--i){
+            Genesis.Category kind=Genesis.Category(i);
+            _draw(ALICE,kind,0);
+            (,,,,,uint256 id)=game.draws(game.requestOf(ALICE,kind));
+            vm.startPrank(ALICE);
+            home.equip(AssetRegistry.Kind(i),id);
+            vm.stopPrank();
+        }
+        assert(home.canPlay(ALICE));
+        ledger.withdrawOperations(ALICE,200 ether,"fixture");
+        vm.startPrank(ALICE);
+        seed.approve(address(ledger),type(uint256).max);
+        vm.stopPrank();
+    }
+    function testMealRealPoolBurnAndOneNonStackingSnapshot() public {
+        VillageEconomy v=ledger.village();
+        uint256 t=clock.getBlockTimestamp();
+        vm.startPrank(ALICE);
+        vm.expectRevert(); ledger.buyMeal(4,1,100 ether,t+120);
+        vm.stopPrank();
+        _diner();
+        (uint256 cost,uint256 price)=v.quoteMeal(4);
+        assert(cost==6255e16 && price==6881e16);
+        (,,uint256 water,,uint256 tame)=home.activeEffects(ALICE);
+        vm.startPrank(ALICE);
+        vm.expectRevert(); ledger.buyMeal(4,1,price-1,t+120);
+        vm.expectRevert(); ledger.buyMeal(4,1,price,t+121);
+        vm.expectRevert(); ledger.buyMeal(4,2,price,t+120);
+        ledger.buyMeal(4,1,price,t+120);
+        vm.expectRevert(); ledger.buyMeal(0,1,price,t+120);
+        vm.stopPrank();
+        assert(ledger.liquidity()*1e16==73000 ether+cost && ledger.unallocated()*1e16==price-cost);
+        assert(seed.balanceOf(ALICE)==200 ether-price && v.mealsSold()==1 && v.salesCents()*1e16==price);
+        assert(v.costCents()*1e16==cost && items.balanceOf(address(ledger),4000)==1599);
+        assert(items.balanceOf(address(ledger),6000)==440 && items.balanceOf(address(ledger),6001)==79);
+        assert(items.balanceOf(address(ledger),4006)==299 && items.balanceOf(ALICE,4006)==0);
+        (,,uint256 afterWater,,uint256 afterTame)=home.activeEffects(ALICE);
+        assert(afterWater==water+400 && afterTame==tame*11/10);
+        (uint16[4] memory u,uint16[4] memory b,,,)=v.meal(4);
+        b[0]=100;
+        v.setMeal(4,u,b,3600,500,1);
+        vm.expectRevert(); v.setMeal(4,u,b,3600,500,1);
+        (uint16[4] memory fixedBuffs,uint64 until,uint8 id)=v.effects(ALICE);
+        assert(id==4 && uint256(until)==t+6 hours && fixedBuffs[0]==2500);
+        assert(ledger.adjust(ALICE,10000,0)==7500 && ledger.adjust(ALICE,10000,1)==8000);
+        assert(ledger.adjust(ALICE,9999,2)==10000);
+        Workshop w=wild.workshop();
+        vm.startPrank(ALICE);
+        w.claimTool(7002);
+        w.drawWater(7002);
+        (uint256 f,)=home.talentLogic().fill(7002);
+        uint256 draw=w.WELL_CAPACITY()*f/10000;
+        assert(w.wellLevel(ALICE)==w.WELL_CAPACITY()-(draw-draw/5));
+        vm.stopPrank();
+        clock.warp(until);
+        (,uint64 expiry,)=v.effects(ALICE);
+        assert(expiry==0 && ledger.adjust(ALICE,10000,0)==10000);
+        _check();
+    }
+    function testIngredientFloorAndRuleBounds() public {
+        VillageEconomy v=ledger.village();
+        (uint16[4] memory u,uint16[4] memory b,,,)=v.meal(0);
+        vm.startPrank(BOB);
+        vm.expectRevert(); v.setMeal(0,u,b,60,0,1);
+        vm.expectRevert(); v.debit(2,100);
+        vm.expectRevert(); v.serve(BOB,0,1);
+        vm.stopPrank();
+        b[0]=5001;
+        vm.expectRevert(); v.setMeal(0,u,b,60,0,1);
+        b[0]=100;
+        u[0]=0;
+        vm.expectRevert(); v.setMeal(0,u,b,60,0,1);
+        u[2]=20;
+        v.setMeal(0,u,b,60,0,1);
+        _sell(1500);
+        vm.startPrank(ALICE);
+        seed.approve(address(ledger),type(uint256).max);
+        ledger.trade(6001,true,21,2000 ether,clock.getBlockTimestamp()+120);
+        vm.expectRevert(); v.quoteMeal(0);
+        vm.expectRevert(); v.quoteMeal(5);
+        vm.stopPrank();
+        _check();
+    }
+    function testSeparatePublicBudgetsCannotBorrowOrOverdraw() public {
+        VillageEconomy v=ledger.village();
+        assert(ledger.questCash()==1400 ether);
+        vm.startPrank(BOB);
+        vm.expectRevert(); ledger.fundEvent(ALICE,1 ether,"fair");
+        vm.stopPrank();
+        vm.expectRevert(); ledger.fundEvent(ALICE,1 ether,"");
+        vm.expectRevert(); ledger.fundEvent(ALICE,1,"fair");
+        ledger.fundEvent(ALICE,200 ether,"fair");
+        vm.expectRevert(); ledger.fundEvent(ALICE,1 ether,"fair");
+        for(uint256 i;i<3;++i) {
+            vm.startPrank(reserve);
+            ledger.spend(BOB,120 ether,false);
+            vm.stopPrank();
+            _next();
+        }
+        vm.startPrank(reserve);
+        vm.expectRevert(); ledger.spend(BOB,41 ether,false);
+        vm.stopPrank();
+        assert(ledger.questCash()==1400 ether && ledger.npc()==144000);
+        (uint256[3] memory cash,uint16[3] memory w,uint64 revision)=v.budgets();
+        assert(cash[0]==140000 && cash[1]==4000 && cash[2]==0 && revision==1);
+        w[0]=6001;
+        vm.expectRevert(); v.setWeights(w,1);
+        w[0]=6000;
+        v.setWeights(w,1);
+        vm.expectRevert(); v.setWeights(w,1);
+        vm.startPrank(ALICE);
+        seed.transfer(address(ledger),100 ether);
+        vm.stopPrank();
+        _next();
+        (cash,,)=v.budgets();
+        assert(cash[0]==140000 && cash[1]==4300 && cash[2]==100 && ledger.npc()==144400);
+        _check();
+    }
+    function testSeasonalSurplusDecayAndShadowNeverBackfillMissingDays() public {
+        VillageEconomy v=ledger.village();
+        (,uint16 loss,uint64 rev)=v.seasonRule(6001);
+        assert(loss==300 && rev==1);
+        vm.expectRevert(); v.setSeasonRule(6001,[uint16(7999),10000,10000,10000],100,1);
+        vm.expectRevert(); v.setSeasonRule(6001,[uint16(10000),10000,10000,10000],501,1);
+        v.setSeasonRule(6001,[uint16(10000),10000,10000,10000],300,1);
+        ledger.setConsumption(6001,0,false);
+        _sellGood(6001,100);
+        _next();
+        assert(v.lastDecay(6001)==3 && items.balanceOf(address(ledger),6001)==177);
+        for(uint256 i=1;i<7;++i) _next();
+        (uint256 index,uint256 count,uint256 limit)=v.observe();
+        assert(count==7 && index>0 && index<10000 && limit<=1000);
+        ledger.setConsumption(6001,0,true);
+        _next();
+        (index,count,limit)=v.observe();
+        assert(count==6 && index==0 && limit==0);
+        clock.warp(clock.getBlockTimestamp()+5 days);
+        ledger.settle();
+        (index,count,limit)=v.observe();
+        assert(count==0 && index==0 && limit==0);
         _check();
     }
 }

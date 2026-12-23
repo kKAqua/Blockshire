@@ -1,14 +1,17 @@
-import {allocate, economy, issuance, quote, kitchenForecast} from './economy.mjs'
+import {treasuryForecast, economy, issuance, quote, kitchenForecast, tavernGoods,mealTitles,menuQuote,villageForecast,villageDefaults} from './economy.mjs'
 
 const wheat = 'Farm/1/4000'
 const kitchenFields=['每日上限 · 餐','每餐小麦','每餐鸡蛋','每餐牛奶']
+const cycleFields=['春','夏','秋','冬','日腐损']
+const recipeFields=['小麦','鸡蛋','牛奶','草莓','工具减损','井水节省','首次浇水进度','驯服率相对加成','持续秒数','加价']
+const categories=['NPC 委托','活体回收','活动']
 const ingredients=[4000,6000,6001]
-const stock = [1600,400,800,240,500,80,220,1000,260,135,60,90,300,110,65,80,441,80,85,80,160,60,45,55,50,50,50]
+const stock = [1600,400,800,240,500,80,300,824,260,135,60,90,300,110,65,80,441,80,85,80,160,60,45,55,50,50,50]
 const initialPrices = [4,6,7,9,8,25,11,5,9,18,42,26,8,20,37,34,10,37,21,26,11,27,33,33,30,39,46]
 const demand = [600,250,400,200,300,100,200,500,200,100,50,75,250,100,50,50,400,75,100,80,100,60,50,50,50,50,50]
 const goodsIds = stock.map((_,i)=>i<16?4000+i:5984+i)
 function sample(){
-  return {schema:1,cap:240000,supply:77000,rateBps:75,activityBps:10000,target:13,kitchen:[3,2,1,1],
+  return {...villageDefaults(goodsIds),schema:1,cap:240000,supply:77000,rateBps:75,activityBps:10000,target:13,kitchen:[3,2,1,1],
     cpiBps:10000,dayLimit:1000,taxBps:100,p2pBps:200,income:10000,
     shares:[7500,1000,500,500,500],pools:Object.fromEntries(goodsIds.map((id,i)=>
       ['Farm/1/'+id,{stock:stock[i],reserve:stock[i]*initialPrices[i]}]))}
@@ -18,11 +21,11 @@ const coins = n => {
   return String(c/100n)+(c%100n?'.'+String(c%100n).padStart(2,'0').replace(/0$/,''):'')
 }
 const cents = n => BigInt(n)*100n
-const labels = ['商品池','委托与活动','战略储备','运营','销毁']
+const labels = ['商品池','公共预算','战略储备','运营','销毁']
 const fields = {
   taxBps:'官方交易税 · bp', p2pBps:'玩家市场税 · bp', income:'待分配净收入',
   cap:'最大存量', supply:'已发行存量', dayLimit:'每日发行上限',
-  rateBps:'基础日率 · bp', activityBps:'活跃度 · bp', cpiBps:'物价指数 × 100'
+  rateBps:'基础日率 · bp', target:'目标活跃农场', activityBps:'活跃度 · bp', cpiBps:'物价指数 × 100'
 }
 const numeric = (id, label) => `<label>${label}<input id="${id}" inputmode="numeric" autocomplete="off" maxlength="16"></label>`
 const metric = (id, label) => `<div>${label}<strong id="${id}">—</strong></div>`
@@ -96,6 +99,19 @@ class EconomyView extends HTMLElement {
           ${this.asset?'':`<h4>酒馆日用 · UTC</h4>
             ${this.admin?`<div class="grid">${kitchenFields.map((k,i)=>numeric('meal'+i,k)).join('')}</div>`:''}`}
           <p id="kitchen"></p>
+          ${this.admin?`<details><summary>当前商品 · 季节需求与腐损</summary><section>
+              <p>春夏秋冬需求倍率 8000–13000 bp，日腐损 0–500 bp。只扣减日用后的超额库存。</p>
+              <div class="grid">${cycleFields.map((n,i)=>numeric('cycle'+i,n+' · bp')).join('')}</div>
+            </section></details>`:''}
+          <p id="season"></p>
+          ${this.asset?'':`<details><summary>酒馆付费菜单</summary><section>
+            ${this.admin?'<p>每种原料 0–20 份，用料和效果各至少一项非零。效果上限分别为 5000、5000、1000、3000 bp，时长 60–86400 秒，加价 0–5000 bp。</p>':''}
+            ${mealTitles.map((name,i)=>`<h4>${name}</h4>
+              ${this.admin?`<div class="grid">${recipeFields.map((n,j)=>numeric('dish'+i+'-'+j,n+(j<4?' · 份':j===8?'':' · bp'))).join('')}</div>`:''}
+              <p id="quote${i}"></p>`).join('')}
+            <p>每次点单只生效一种餐点。按当期买入曲线计算原料成本，每笔单独估价。售出后原料低于开池量一半时暂停出售。</p>
+          </section></details>`}
+          <p id="usage"></p>
           <p id="error" role="alert"></p>
           ${this.editor?`<nav><button type="button" id="trade">模拟成交</button><button type="button" id="reset">重置本轮</button></nav>`:''}
           <p id="message" role="status"></p>
@@ -104,12 +120,14 @@ class EconomyView extends HTMLElement {
             ${this.admin?`<p>100 bp = 1%。物价指数 100 填 10000，填 0 暂停物价对照。发行额按整枚计算，交易和分账精确到 0.01 SEED。</p>
             <div class="grid">${Object.keys(fields).slice(3).map(k=>numeric(k,fields[k])).join('')}</div>`:''}
             <div class="facts">${metric('room','剩余空间')}${metric('mint','基础发行额度')}${metric('shadow','物价对照值')}</div>
-            <p>物价对照值仅供观察，不叠加到基础额度。</p>
+            <p>按输入的活跃度试算发行上限，实际发行还受缺口约束。物价对照值仅供观察。</p>
             <h4>国库分配 · SEED</h4>
             ${this.admin?`<div class="grid">${numeric('p2pBps',fields.p2pBps)}${numeric('income',fields.income)}</div>
               <p>分配比例合计 10000 bp。玩家市场单独计税，官方报价不叠收。</p>
               <div class="grid">${labels.map((l,i)=>numeric('share'+i,l+' · bp')).join('')}</div>`:''}
             <p id="budget"></p>
+            ${this.admin?`<div class="grid">${categories.map((l,i)=>numeric('fund'+i,l+' · bp')).join('')}</div>`:''}
+            <p id="public"></p>
             <div class="facts">${labels.map((l,i)=>metric('part'+i,l)).join('')}${metric('remainder','未分配尾差')}</div>
             ${this.admin?`<nav><button type="button" id="save">保存并同步试算</button><button type="button" id="reset">载入已保存</button><button type="button" id="example">载入Genesis 13 默认值</button></nav>
               <p>仅同步到此浏览器的 Editor 和 NFT Studio。切换页面前请保存。</p><p id="notice" role="status"></p>`:''}
@@ -167,13 +185,16 @@ class EconomyView extends HTMLElement {
   load(example=false){
     this.version = this.bs.version('economy')
     this.plan = example ? sample() : this.bs.read('economy') ?? sample()
-    this.plan.kitchen??=sample().kitchen
+    const defaults=sample()
+    for(const k of ['target','kitchen','budget','menu','seasonRules'])this.plan[k]??=defaults[k]
     this.dirty = example
     this.stale = false
     this.put('revision',this.version)
     if(this.admin){
       for(const k of Object.keys(fields))this.el(k).value = this.plan[k]
       this.plan.kitchen.forEach((v,i)=>{this.el('meal'+i).value=v})
+      this.plan.budget.forEach((n,i)=>{this.el('fund'+i).value=n})
+      this.plan.menu.forEach((dish,i)=>dish.flat().forEach((n,j)=>{this.el('dish'+i+'-'+j).value=n}))
       this.plan.shares.forEach((v,i)=>{this.el('share'+i).value=v})
       this.put('notice',example?'示例已载入，保存后才覆盖本机试算。':'')
     }
@@ -183,6 +204,7 @@ class EconomyView extends HTMLElement {
     this.pool = this.plan.pools[this.key] || sample().pools[wheat]
     this.put('message','')
     if(this.admin){
+      this.plan.seasonRules[this.key.split('/').at(-1)].forEach((n,i)=>{this.el('cycle'+i).value=Number.isNaN(n)?'':n})
       for(const k of ['stock','reserve'])this.el(k).value=Number.isNaN(this.pool[k])?'':this.pool[k]
     }
     if(this.editor)this.market = null
@@ -192,10 +214,23 @@ class EconomyView extends HTMLElement {
     for(const k of Object.keys(fields))this.plan[k]=this.number(k)
     this.plan.shares=labels.map((_,i)=>this.number('share'+i))
     const p=this.plan
+    p.budget=categories.map((_,i)=>this.number('fund'+i))
+    if(p.budget.reduce((a,b)=>a+b)!==10000)throw Error('三项公共预算权重须合计 10000 bp。')
+    p.menu=mealTitles.map((name,i)=>{
+      const values=recipeFields.map((_,j)=>this.number('dish'+i+'-'+j))
+      const units=values.slice(0,4),buffs=values.slice(4,8)
+      if(!units.some(Boolean)||!units.every(n=>n<=20)||!buffs.some(Boolean)||!buffs.every((n,j)=>n<=[5000,5000,1000,3000][j])||
+        !(values[8]>=60&&values[8]<=86400&&values[9]<=5000))throw Error('请核对'+name+'的用料、效果、时长和加价。')
+      return [units,buffs,values[8],values[9]]
+    })
+    p.seasonRules[this.key.split('/').at(-1)]=cycleFields.map((_,i)=>this.number('cycle'+i))
+    for(const [id,rule] of Object.entries(p.seasonRules))
+      if(!rule.every((n,i)=>i===4?n<=500:n>=8000&&n<=13000))throw Error('#'+id+' 季节倍率或腐损率超出范围。')
     p.kitchen=kitchenFields.map((_,i)=>this.number('meal'+i))
     if(!p.kitchen.every((v,i)=>Number.isInteger(v)&&v>=(i?1:0)&&v<=(i?100:1000)))
       throw Error('酒馆上限须为 0–1,000 餐，每餐每种原料须为 1–100 份。')
     if(!Object.keys(fields).every(k=>Number.isSafeInteger(p[k])))throw Error('参数请填非负整数。')
+    if(!p.target||p.target>65535)throw Error('目标活跃农场数应在 1–65535 之间。')
     if(!p.cap || p.supply>p.cap)throw Error('最大存量须大于零，并且不低于已发行存量。')
     if(p.rateBps>10000||p.activityBps>10000||p.taxBps>=10000||p.p2pBps>=10000)
       throw Error('日率和活跃度最多 10000 bp，税率须低于 10000 bp。')
@@ -208,7 +243,11 @@ class EconomyView extends HTMLElement {
   }
   refresh(){
     this.put('error','')
-    this.put('kitchen','')
+    for(const id of ['kitchen','season','usage'])this.put(id,'')
+    if(!this.asset){
+      this.put('public','')
+      mealTitles.forEach((_,i)=>this.put('quote'+i,''))
+    }
     this.put('source',this.dirty?'有未保存的试算':this.version?'Dashboard 已保存':'Genesis 13 默认值')
     if(!this.plan.pools[this.key])this.el('source').append(' · 此商品暂借小麦示例')
     if(this.admin){
@@ -232,6 +271,7 @@ class EconomyView extends HTMLElement {
       if(!this.admin)for(const k of ['stock','reserve','taxBps'])this.put(k,k==='reserve'?coins(state[k]):state[k])
       this.put('unit',price(BigInt(state.stock)*100n,state.reserve))
       const id=Number(this.key.split('/').at(-1)),ingredient=ingredients.indexOf(id)
+      let kitchen=0n
       if(!this.asset||ingredient!==-1){
         const available=ingredients.map(n=>{
           const initial=BigInt(stock[goodsIds.indexOf(n)])
@@ -240,17 +280,40 @@ class EconomyView extends HTMLElement {
         })
         const [cap,w,e,m]=p.kitchen
         const {meals,used}=kitchenForecast(p.kitchen,13,available)
+        kitchen=used[ingredient]??0n
         this.put('kitchen',this.asset?
           `酒馆每餐需要本品 ${p.kitchen[ingredient+1]} 份，每日上限 ${cap} 餐。村庄日人均需求 ${demand[goodsIds.indexOf(id)]/100} 份。`:
           `每餐小麦 ${w}、鸡蛋 ${e}、牛奶 ${m}，上限 ${cap} 餐。按 13 个活跃农场和当前超出开池量的库存，预计出餐 ${meals} 份，依次使用 ${used.join(' / ')}。村庄随后按剩余超额库存扣减。`)
       }
-      if(this.asset)return
+      const cycle=p.seasonRules[id],index=goodsIds.indexOf(id)
+      const uses=cycle.slice(0,4).map((season,i)=>{
+        const {used,spoiled}=villageForecast({stock:state.stock,opening:stock[index],kitchen,perPerson:demand[index],season,decay:cycle[4]})
+        return cycleFields[i]+' '+season/100+'% · '+used+' / '+spoiled
+      })
+      this.put('season','按 13 人估算单日村庄日用 / 腐损，未计小数结转。'+uses.join('，')+'。日腐损率 '+cycle[4]/100+'%。')
+      if(this.asset){
+        const pos=tavernGoods.indexOf(id)
+        const uses=pos<0?[]:p.menu.flatMap(([u],i)=>u[pos]?[mealTitles[i]+' × '+u[pos]]:[])
+        this.put('usage',uses.length?'付费餐点每份用量 · '+uses.join('、'):'本品未列入付费菜单。')
+        return
+      }
+      const pools={}
+      for(const n of tavernGoods){
+        const item=p.pools['Farm/1/'+n]
+        if(id===n||item)pools[n]={...(id===n?state:{stock:item.stock,reserve:cents(item.reserve)}),opening:stock[goodsIds.indexOf(n)]}
+      }
+      p.menu.forEach((dish,i)=>{
+        const q=menuQuote(dish,pools)
+        const detail=this.admin?'':dish.flat().map((v,j)=>v?recipeFields[j]+' '+v+(j<4||j===8?'':' bp'):'').filter(Boolean).join('、')+'。'
+        this.put('quote'+i,detail+(q?'成本 '+coins(q.cost)+' · 售价 '+coins(q.price)+' · 毛利 '+coins(q.profit)+' SEED':'原料不足或缺少商品池。'))
+      })
       const daily=issuance(p)
       this.put('room',daily.room)
       this.put('mint',daily.mint)
       this.put('shadow',daily.shadowMint??'暂无数据')
       const income=state.unallocated??cents(p.income)
-      const budget=allocate(income,p.shares)
+      const budget=treasuryForecast(income,p.shares,p.budget)
+      this.put('public','公共预算补入比例 · '+categories.map((n,i)=>n+' '+p.budget[i]/100+'%').join('，')+'。按开服余额 1400、400、200 和战略储备 1500 SEED 试算，超出分账容量的 '+coins(budget.overflow)+' SEED 返回商品池。')
       this.put('budget',`待分配 ${coins(income)} SEED · 玩家市场税 ${p.p2pBps} bp`)
       ;['market','npc','savings','ops','burn','unallocated'].forEach((k,i)=>this.put(i===5?'remainder':'part'+i,coins(budget[k])))
       if(this.admin)this.el('save').disabled=this.saving||this.stale

@@ -145,7 +145,15 @@
   function validEconomy(v){
     if(v?.target!=null&&!positive(v.target,1,65535))return false
     if(v?.kitchen!==undefined&&(!list(v.kitchen,4)||!v.kitchen.every((v,i)=>positive(v,i?1:0,i?100:1000))))return false
-    if(!shape(v,['schema','cap','supply','rateBps','activityBps',...(v?.target===undefined?[]:['target']),...(v?.kitchen===undefined?[]:['kitchen']),'cpiBps','dayLimit','taxBps','p2pBps','income','shares','pools'])||
+    if(v?.budget!==undefined&&(!list(v.budget,3)||!v.budget.every(n=>positive(n,0,10000))||v.budget.reduce((a,b)=>a+b)!==10000))return false
+    if(v?.menu!==undefined&&(!list(v.menu,5)||!v.menu.every(row=>list(row,4)&&
+      list(row[0],4)&&row[0].some(Boolean)&&row[0].every(n=>positive(n,0,20))&&
+      list(row[1],4)&&row[1].some(Boolean)&&row[1].every((n,i)=>positive(n,0,[5000,5000,1000,3000][i]))&&
+      positive(row[2],60,86400)&&positive(row[3],0,5000))))return false
+    if(v?.seasonRules!==undefined&&(!shape(v.seasonRules,Array.from({length:27},(_,i)=>String(i<16?4000+i:5984+i)))||
+      !Object.values(v.seasonRules).every(row=>list(row,5)&&row.every((n,i)=>i===4?positive(n,0,500):positive(n,8000,13000)))))return false
+    const additions=['budget','menu','seasonRules'].filter(k=>v?.[k]!==undefined)
+    if(!shape(v,[...additions,'schema','cap','supply','rateBps','activityBps',...(v?.target===undefined?[]:['target']),...(v?.kitchen===undefined?[]:['kitchen']),'cpiBps','dayLimit','taxBps','p2pBps','income','shares','pools'])||
       v.schema!==1||!positive(v.cap)||!positive(v.supply,0,v.cap)||!positive(v.dayLimit,0,v.cap)||
       !positive(v.income,0,v.supply)||!positive(v.cpiBps,0)||!positive(v.rateBps,0,10000)||
       !positive(v.activityBps,0,10000)||!positive(v.taxBps,0,9999)||!positive(v.p2pBps,0,9999)||

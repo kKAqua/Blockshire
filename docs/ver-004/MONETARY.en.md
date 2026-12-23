@@ -2,11 +2,11 @@
 
 [White paper](../MECHANICS.en.md#economy) · [简体中文](MONETARY.zh-CN.md) · [Treasury simulator](https://kkaqua.github.io/Blockshire/ver-004/?economy=1#treasury) · [Game rules](MECHANICS.en.md#vault)
 
-**23 December 2026 · Genesis 13 defaults.** A fresh world uses the parameters below. Existing deployments keep their own rules. Publishing the source neither migrates assets nor sends a transaction. [Opening balances](ECONOMY.zh-CN.md) · [Settlement contract](../../contracts/ver-004/src/MonetaryPolicy.sol) · [Integration tests](../../contracts/ver-004/test/economy/MonetaryPolicy.t.sol)
+**24 December 2026 · Genesis 13 preview.** These defaults target a fresh round. No new chain deployment is included. See the [Genesis 13 balance study](PILOT-BALANCE.zh-CN.md) for assumptions, results and remaining risks. Existing deployments keep their own rules. Publishing the source neither migrates assets nor sends a transaction. [Opening balances](ECONOMY.zh-CN.md) · [Settlement contract](../../contracts/ver-004/src/MonetaryPolicy.sol) · [Integration tests](../../contracts/ver-004/test/economy/MonetaryPolicy.t.sol)
 
 > **Players earn SEED by running their farms.** They grow crops, raise animals, process goods and sell to the official market or other players. In the official market, the sale proceeds are the player's earnings. Harvesting carries no additional mining reward. There are no contribution scores, miner rankings, secondary points or separate rewards to claim.
 
-[Policy changes](#change) · [Real-world references](#real) · [Fund flows](#flow) · [Pricing](#pool) · [Issuance and burns](#mint) · [Treasury and taxes](#budget) · [Prices](#index) · [Production and consumption](#goods) · [Release checks](#release)
+[Policy changes](#change) · [Real-world references](#real) · [Fund flows](#flow) · [Pricing](#pool) · [Issuance and burns](#mint) · [Treasury and taxes](#budget) · [Prices](#index) · [Production and consumption](#goods) · [Tavern menu](#meals) · [Release checks](#release)
 
 <a id="change"></a>
 ## 1　What changes
@@ -71,7 +71,7 @@ flowchart TD
     B -.->|Room for future issuance only| I
 ```
 
-The buyer and seller tax arrows refer to opposite trade directions. Each transaction incurs a single tax. Transfers between players and market trades create no new SEED.
+The buyer and seller tax arrows refer to opposite trade directions. Each commodity trade incurs a single tax. A tavern order has its own service charge. Transfers between players and market trades create no new SEED.
 
 <a id="pool"></a>
 ## 4　How the official market sets prices
@@ -108,7 +108,9 @@ flowchart TD
 
 Confirm the after-tax total. Default slippage is 2% and quotes expire after 120 seconds. Review orders with price impact above 5%. Settlement rejects expired orders, zero net proceeds and insufficient stock. Prices have no floor or ceiling.
 
-**Funding the pools.** Record new issuance separately from Treasury transfers. Distribute both in stages according to approved pool weights. A single order's volume and the spot price have no role in determining allocations. Suspend funding for pools with invalid settings or insufficient depth. Never inject funds for an individual order. Adding SEED alone raises the indicative price. Record each such injection separately and test the effects of concentrated trading and trades immediately before and after funding.
+**Opening stock.** The pilot moves 880 SEED from sugarcane to strawberries to support berry pie and feast orders. Strawberries open at **300 units and 3,300 SEED**. Sugarcane opens at **824 units and 4,120 SEED**. Their starting ratios stay at 11 and 5 SEED. The 27 pools still hold 73,000 SEED. Selling five sugarcane now nets 24.59 at opening and 21.37 on the thirteenth consecutive sale under otherwise unchanged conditions.
+
+**Funding the pools.** Record new issuance separately from Treasury transfers. Distribute both in stages in proportion to eligible reserve deficits. A single order's volume and the spot price have no role in determining allocations. Suspend funding for pools with invalid settings or insufficient depth. Never inject funds for an individual order. Adding SEED alone raises the indicative price. Record each such injection separately and test the effects of concentrated trading and trades immediately before and after funding.
 
 <a id="mint"></a>
 ## 5　Outstanding supply, issuance and burns
@@ -136,7 +138,7 @@ flowchart TD
     C -.-> K["Model price effects for comparison"]
 ```
 
-Let $r$ be the base daily issuance rate, $A_t$ the game-wide activity factor and $L_t$ the hard daily budget. Issuance follows real UTC days. Game speed, weather and seasons cannot accelerate it. The first phase uses this limit.
+Let $r$ be the base daily issuance rate, $A_t$ the game-wide activity factor and $L_t$ the hard daily budget. The contract rounds opening outstanding supply up to a whole SEED before calculating available headroom for the allowance. Issuance follows real UTC days. Game speed, weather and seasons cannot accelerate it. The first phase uses this limit.
 
 $$
 M_t^{base}=\min(H_t,L_t,\lfloor H_t r A_t\rfloor)
@@ -144,7 +146,7 @@ $$
 
 - Supply cap 240,000 SEED. Opening issue 77,000 including 49,335 for 16 crops, 23,665 for 11 livestock products, 2,000 for public spending, 1,500 for strategic reserves and 500 for operations. The remaining 163,000 cannot be withdrawn.
 - Count each productive farm once per UTC day. Divide the mean for the seven completed days by 13, cap at one and round down to basis points. Missing days count as zero. Day zero has no emission. Use 0.75% of pre-burn headroom scaled by activity, capped at 1,000 whole SEED per day.
-- Limit eligible deficits to 15% of opening reserves. Stop top-ups below 10% depth on either side. When the smaller direction exceeds 30% of daily volume, pause top-ups pending review. This signal detects two-way volume and cannot establish intent.
+- Limit eligible deficits to 15% of opening reserves. Stop top-ups below 10% depth on either side. When the smaller of ordinary buy and sell volumes exceeds 30% of their daily total, pause top-ups pending review. Paid meal purchases do not count toward this signal. This signal detects two-way volume and cannot establish intent.
 - Recycle existing funds before minting for remaining deficits. A quarter of the daily budget becomes available every six hours. Distribute proportionally. Anyone may settle and trades advance settlement. Without a call there is no automatic execution. Entire missed days expire.
 - At full activity, a 900 deficit with 650 available requires at most 250 of new issuance.
 
@@ -161,6 +163,7 @@ $$
 | Direct transfers, ownership, equipment, sowing and harvesting | No holding or production tax | 0 |
 | Activation, paid Wishing Pool draws and paid renaming at the noticeboard | Record service revenue in the original payment currency without an additional transaction tax | Retain 1 USDC for the activation example |
 | Land clearing, pens, water troughs, bridge repairs, exploration, workshop services and official sales of seeds, tools and adoption vouchers | Recognize one-time fees or sales revenue after accounting for undelivered goods and refund liabilities | Calibrate each price separately |
+| [Paid tavern meals](#meals) | Restore each ingredient’s gross purchase cost to its pool. Only the service charge enters revenue. | 10% service charge, no commodity tax |
 | Wishing Pool donations | Recognize the available net amount after prize delivery and refunds | Actual receipts |
 
 **Example.** Two players trade a pet for 1,000 SEED at a 2% tax rate. The buyer pays 1,000, the seller receives 980 and the Treasury collects 20. Only 20 enters the budget. A settled renaming fee of 1,000 would put the full 1,000 into the budget. When a player sells goods to the official market, the pool receives the goods and the Treasury receives only the tax.
@@ -173,11 +176,16 @@ flowchart TD
     F -->|USDC or NFT| E["Record each entry in a separate ledger"]
     F -->|SEED| S["Unallocated net revenue"]
     S --> M["Replenish official markets"]
-    S --> N["NPC quests and public events"]
+    S --> N["Public spending"]
     S --> R["Strategic reserve"]
     S --> O["Operating treasury"]
     S --> B["Execute burn"]
-    N -->|Reserve first and pay on completion| P["Players"]
+    N -->|60%| Q["Quest budget"]
+    N -->|30%| A1["Livestock budget"]
+    N -->|10%| A2["Event budget"]
+    Q -->|Reserve on acceptance| P["Players"]
+    A1 -->|Approved buybacks| P
+    A2 -->|Recorded payment| P
     R -->|Apply and wait through the notice period| T["Approved use"]
 ```
 
@@ -186,24 +194,33 @@ Only settled, unallocated SEED can enter a distribution. Multiply net revenue by
 | Budget item | Default weight | Share of 10,000 SEED | Spending rules |
 |---|---:|---:|---|
 | Official commodity markets | 75% | 7,500 | Replenish pools in stages. Record Treasury transfers separately. |
-| NPC quests and public events | 10% | 1,000 | Reserve before publication, pay on completion and release unused funds on expiry. |
+| Public spending | 10% | 1,000 | Split eligible top-ups between quests, livestock and events. |
 | Strategic reserve | 5% | 500 | Cover sudden shortages and new regions after public notice and a waiting period. |
 | Operating treasury | 5% | 500 | Fund maintenance, development and operations. Record all administrator withdrawals. |
 | Completed burns | 5% | 500 | Record the actual reduction in supply after successful execution. |
 
-**Permissions and disclosure.** For each asset, subtract escrow, pending refunds, commitments and restricted reserves from its balance. Count each obligation once. Available funds cannot fall below zero. Administrators may withdraw operating balances and unrestricted assets such as USDC and NFTs. Direct withdrawals from unallocated revenue must reduce the pending balance at the same time and disclose the purpose, preventing a second allocation. Strategic reserve withdrawals require a delay. Reducing market depth requires a separate procedure to withdraw both assets proportionally, preserve safe depth and check rounding effects. Ordinary withdrawals exclude player escrow, locked rewards, pool principal and unissued capacity. Withdrawing existing SEED changes only who holds it.
+**Public spending.** Each account starts full. Its opening balance is also its individual cap. Weights affect future receipts only. For a public allocation of 1,000 SEED, a full account returns its entire proposed top-up to market funding. This also applies to unused rounding fractions from the split and to any portion that exceeds a cap.
 
-**Execution.** Protect commitments first. Surplus allocations above 2,000 for public spending or 5,000 for strategy return to the market. Carry sub-cent allocation differences forward. The public planning envelope is 1,400 for quests, 400 for livestock purchases and 200 for events. Quest limits are 100 globally and 36 per wallet daily. Reserve funds on acceptance and require unused production after acceptance. Livestock purchases default to one per breed and at most three animals and 120 SEED per day. Log operating withdrawals. A strategic release to liquidity requires 72 hours, at most 20% per request and 30% across seven UTC dates. Pool exits are disabled.
+| Account | Opening balance and cap | Default share of public receipts | Proposed share of 1,000 | Payment rule |
+|---|---:|---:|---:|---|
+| Quests | 1,400 | 60% | 600 | Reserve on acceptance, pay on completion and release unused commitments on expiry. Default daily limits are 100 globally and 36 per wallet. Deliveries require unused production after acceptance. |
+| Livestock | 400 | 30% | 300 | One per breed by default. Across breeds, at most three animals and 120 SEED per UTC day. |
+| Events | 200 | 10% | 100 | An administrator must specify the recipient, amount and a nonzero purpose for each payment. |
+
+For example, if livestock has 380 SEED left, it takes 20 of the proposed 300 and 280 returns to market funding. Each payment draws only from its designated account. Changes to the three weights must sum to 10,000 basis points.
+
+**Withdrawals.** Operating withdrawals record the recipient, amount and purpose. Separate vaults retain their own rules for USDC and NFTs. Escrow, committed rewards, pool principal, unallocated receipts and unissued capacity stay protected. The strategic reserve takes at most 5,000 SEED. Overflow returns to market funding. A strategic transfer can move funds only to market liquidity, after 72 hours and within limits of 20% per request and 30% across seven UTC dates. Pool exits remain disabled.
+
 <a id="index"></a>
 ## 7　Monitoring prices
 
-A basket of everyday goods reduces the influence of a single crop failure or brief trading spike on game-wide issuance. For each item, let $p_{i,0}$ denote the base price, $\bar p_{i,t}$ the smoothed representative price over a completed window and $w_i$ its fixed weight. Weights sum to 1. Prices are in SEED and the base index is 100.
+The seven-good index measures changes in common prices. It has no effect on actual issuance or quoted prices. For each item, let $p_{i,0}$ denote the base price, $\bar p_{i,t}$ the smoothed representative price over a completed window and $w_i$ its fixed weight. Weights sum to 1. Prices are in SEED and the base index is 100.
 
 $$
 CPI_t=100\sum_i w_i\frac{\bar p_{i,t}}{p_{i,0}},\qquad F_t=\sqrt{\frac{100}{CPI_t}}
 $$
 
-**Example basket.** Wheat 25%, corn 15%, carrots 10%, potatoes 10%, eggs 15%, milk 15% and wool 10%. Review the final weights against actual player spending and market depth. Record the version, base period and method of linking each new basket to the previous one.
+**Observation basket.** Wheat 25%, corn 15%, carrots 10%, potatoes 10%, eggs 15%, milk 15% and wool 10%. The contract uses each pool’s opening reserve per unit as its baseline and the arithmetic mean of seven consecutive UTC closes before consumption. A missing or zero price, a suspended pool or depth below 10% on either side invalidates that item for the affected window. With fewer than seven valid items, the index and simulated limit return zero to signal missing data. No price substitution or reweighting occurs.
 
 ```mermaid
 flowchart TD
@@ -242,7 +259,9 @@ flowchart TD
     D -->|Sell| M["Official market inventory"]
     M -->|Buy| F
     M -->|Periodic consumption| V["Village needs"]
-    D -->|Deliver| N["Tavern orders and public quests"]
+    M -->|Buy ingredients| T["Paid tavern meals"]
+    T -->|Temporary effects| C
+    D -->|Deliver| N["Public quests"]
     N -->|Pay from reserved funds| P["SEED held by players"]
     M -->|Net sale proceeds| P
     P -->|Seeds, repairs and facilities| C
@@ -250,14 +269,54 @@ flowchart TD
 
 - **Starting out.** No cash grant. Bind to the first eligible farm for six wheat, four cane or three potato sowings by biome. One rescue sowing is available within seven days if all starter crops failed and none were harvested successfully. Each wallet can claim each starter tool once.
 - **Player consumption.** Sowing uses seeds. Feed and fertilizer use raw materials. Tools wear out and the workshop supplies replacements. Quests pay the reserved amount. Each unit of goods can be delivered once.
-- **Village use.** Average distinct harvested plots per day over seven completed UTC days with a minimum population of 13. Seasonal factors start at one and spoilage at zero. Retire only actual goods above initial stock. Carry fractional demand forward and discard unmet whole demand.
+- **Village use.** At UTC close, serve complete public meals, satisfy seasonal demand, then remove spoiled surplus. This sequence protects opening inventory.
 - **Asset recovery.** Items transferred from the trash bin to the Treasury remain in inventory. Record destruction, crafting consumption, sales and transfers separately. Individual assets such as live animals, characters, pets and houses stay outside the pools for interchangeable farm goods.
 
-**Tavern service and village demand.** The first settlement after a UTC rollover records closing prices, serves complete meals from actual surplus and applies village demand to the balance. Surplus is the positive difference between pool inventory and its opening stock. Kitchen service cannot take player inventory, issue SEED or pay a quest reward.
+<a id="meals"></a>
+### Paid tavern meals
 
-- Each meal uses two wheat, one egg and one milk. Servings are limited by the daily cap of three, the previous UTC day’s distinct productive farms and the complete portions available for each ingredient. A shortage never consumes part of a meal. Treasury settings allow a cap of 0–1,000 (zero disables meals) and 1–100 units of each ingredient.
-- With three active farms and surpluses of 12 wheat, eight eggs and five milk, the kitchen serves three meals using six, three and three units. The village can consume at most six, five and two more. `KitchenClosed` and `Consumed` report distinct uses of one inventory. Repeated settlement is idempotent. Days skipped during inactivity do not trigger cumulative deductions.
-- A 90-day comparison used 100 matched paths per case and 13 farms. The seven-good index started at 100. Median results were 31.17 with neither channel, 40.12 with only the kitchen, 76.06 with only the village and 76.06 with both. With both enabled, 25 paths lacked milk and served no meals. The kitchen used 55,904 units across all paths, displacing exactly 55,904 units of village use. This changed where goods were used without raising aggregate demand in this sample. The simulation uses daily totals and includes the most recently completed UTC day in the seven-day window. It does not replay individual transactions.
+An activated player with a playable farm can order from the Tavern Maid. The menu shows ingredients, current price and duration. The wallet signs a recipe revision, maximum payment and expiry within 120 seconds. A purchase must leave at least half the opening stock of **each** ingredient in its pool. The meal consumes market goods immediately. No ingredient leaves the player's bag.
+
+| Dish | Ingredients | Effect at the relevant action | Opening cost | Opening bill |
+|---|---|---|---:|---:|
+| Bread | 1 wheat | 25% less wear on the watering can and bucket | 4.01 | 4.42 |
+| Omelette | 1 egg | 20% less water drawn from the well | 10.03 | 11.04 |
+| Milk bun | 1 wheat, 1 milk | +4 percentage points of progress at first manual watering | 41.48 | 45.63 |
+| Berry pie | 1 wheat, 1 strawberry | 10% relative increase in taming chance | 15.05 | 16.56 |
+| Feast | 1 wheat, 1 egg, 1 milk, 1 strawberry | All four effects | 62.55 | 68.81 |
+
+Each row is an independent opening quote in SEED. For quantities $q_i$ and pool balances $X_i,Y_i$, calculate in cents with markup $m$ in basis points.
+
+$$
+C=\sum_{i:q_i>0}\left\lceil\frac{Y_i q_i}{X_i-q_i}\right\rceil,\qquad
+B=\left\lceil\frac{C(10000+m)}{10000}\right\rceil
+$$
+
+Each pool receives its own term of $C$. Only $B-C$ is service revenue. With a default markup of 1,000 basis points, a feast routes 62.55 to the pools and 6.26 to public revenue.
+
+Each wallet can have one active meal for **six real hours** by default. Orders cannot overlap. Recipe edits affect later orders. Reductions subtract the rounded-down discount from the action cost. First watering and taming chance are capped at 100%. A 10% relative bonus takes a 30% taming chance to 33%. The game applies the relative increase to the existing multiplier before the final probability calculation. Elapsed growth and completed feeds remain unchanged.
+
+Administrators can edit each recipe with a revision check. Each ingredient permits 0–20 units. The four effect caps are 50%, 50%, 10 percentage points and 30% respectively. Require at least one ingredient and one effect. Duration ranges from 60 to 86,400 seconds and markup from 0 to 50%.
+
+### Public kitchen, village use and spoilage
+
+The first settlement after UTC rollover takes a closing price before consumption. Surplus means units above opening inventory. No close transfers player inventory, mints a reward for consumption or charges a second time for a skipped day.
+
+1. **Public kitchen.** Serve up to three meals, limited to one per distinct productive farm on the previous UTC day and to complete portions of two wheat, one egg and one milk. The cap can be 0–1,000 and ingredient amounts 1–100. Zero pauses public service only. With three active farms and surplus of 12 wheat, eight eggs and five milk, three meals leave six, five and two units for the village.
+2. **Village.** Let $P$ be the sum of distinct harvested plot counts over seven completed UTC days. Let $d$ be daily demand in hundredths of a unit per plot, $f$ the current seasonal multiplier in basis points and $r$ the previous division remainder. Set $N=\max(91,P)df+r$. Consume the smaller of remaining surplus and $\lfloor N/7{,}000{,}000\rfloor$. Keep only $N\bmod 7{,}000{,}000$. Unfilled whole units expire.
+3. **Spoilage.** For remaining surplus $U>0$, decay rate $b$ in basis points and prior remainder $s$, retire $\lfloor(Ub+s)/10000\rfloor$ units and keep the remainder modulo 10,000. An empty surplus resets the remainder. Each deduction destroys actual goods. The events `KitchenClosed`, `Consumed` and `Spoiled` report the separate channels.
+
+The season at settlement advances every 81,000 game ticks from the world epoch. Seasonal percentages apply to demand. Spoilage percentages apply once to surplus left at close. Per-good settings support 80–130% and 0–5% respectively.
+
+| Commodity IDs | Spring | Summer | Autumn | Winter | Daily spoilage |
+|---|---:|---:|---:|---:|---:|
+| Wheat and corn, 4000 and 4004 | 105% | 85% | 110% | 120% | 0.2% |
+| Fruit, 4006, 4008–4010, 4012–4013 | 100% | 125% | 100% | 80% | 2% |
+| Other crops | 105% | 100% | 105% | 95% | 1% |
+| 6000, 6004 | 100% | 90% | 100% | 120% | 0.8% |
+| 6001, 6007, 6009, 6010 | 100% | 105% | 100% | 120% | 3% |
+| 6002, 6008 | 85% | 80% | 105% | 130% | 0% |
+| Other animal products | 100% | 100% | 100% | 100% | 0% |
 
 **Across the village.** Farms and ranches produce goods. The produce stall and tavern show prices, taxes and net proceeds. The workshop offers processing and tools. The player market shows after-tax earnings. The fish shop keeps its current design, with room for separate pools by species in the future. The Wishing Pool keeps its draw entry point. The noticeboard displays release notes and offers paid renaming. House mailboxes receive notices when draws open. A future town hall could publish Treasury accounts, and a bank could display issuance, prices and reserves. Both would provide information only, with deposits and lending unavailable.
 
@@ -268,8 +327,14 @@ flowchart TD
 - Use the [Editor](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&economy=1) to rehearse trades. The [NFT Studio asset page](https://kkaqua.github.io/Blockshire/toolbox/assets/?asset=Farm%2F1%2F4000) reads the same scenario by commodity ID. All three tools share saved inputs in the same browser on the same site. Market prices stay separate from intrinsic NFT traits.
 - [Settlement contract](../../contracts/ver-004/src/MonetaryPolicy.sol) and [practice model](../../frontend/ver-004/game/monetary.mjs). Simulator edits cannot withdraw funds or modify deployed pool principal.
 
+### Pilot results and outstanding risks
+
+The [reproducible balance study](PILOT-BALANCE.zh-CN.md) uses 13 characters in 13 wallets with five plains, four coastal and four highland farms. In the baseline simulation, the median seven-good end-of-day reference fell from 100 at opening to 62.53 by day 90 and 44.15 by day 360. The reference uses end-of-day balances and remains available even when the stricter seven-day CPI cannot be calculated. Long-run supply pressure and limited quest funding remain risks. Review the trading history before resuming a suspended pool.
+
+The Dashboard estimates official stock coverage for seeds, adoption vouchers and items from recent paid sales. Below seven days of coverage it can suggest up to fourteen days from existing inventory. With no sales it shows no time estimate. Automated restocking, CPI-driven issuance and new property sales remain off.
+
 ### Expansion review
 
-Review inventory, net proceeds and prices on days 30, 60 and 90. Paid batches start closed. Require completed founder obligations, at least nine active farms on average over fourteen days, three character-holding wallets requesting capacity, a seven-day five-good index of 85–115 and no funding shortfall before operational review. Normalize wheat, corn, carrot, potato and egg weights 25/15/10/10/15. The index does not change prices or issuance.
+Review inventory, net proceeds and prices on days 30, 60 and 90. Paid batches start closed. Require completed founder obligations, at least nine active farms on average over fourteen days, three character-holding wallets requesting capacity, a seven-day five-good index of 85–115 and no funding shortfall before operational review. Normalize wheat, corn, carrot, potato and egg weights 25/15/10/10/15. This five-good review measure is separate from the seven-good observation basket. Neither measure changes prices or issuance.
 
 Suggested separate openings are three farms at 600 SEED each and three houses at 400 each, at least 14 days apart. Leave test USDC batches off. All activated wallets may participate at the Wishing Pool. Equipped houses receive mail. Review criteria never open a batch automatically.

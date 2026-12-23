@@ -9,7 +9,7 @@ import {validPlan} from '../game/actions.mjs'
 import {bindMonetary,curveTerms} from '../game/commodity.mjs'
 import {balanced} from './helpers/equipped.mjs'
 
-for(const [region,crop,count,net] of [[0,0,6,15.80],[1,7,4,24.62],[2,2,3,34.43]]){
+for(const [region,crop,count,net] of [[0,0,6,15.80],[1,7,4,24.59],[2,2,3,34.43]]){
   test('a zero-balance player can produce, sell and resow on region '+region,()=>{
     const s=createPractice(true,{character:null})
     const f=practiceFarms(s,{region,hero:region===0?0:13+region})
@@ -135,7 +135,7 @@ test('all 27 live commodities use one verified curve, cents, one tax and short-l
       }},
     Genesis:{active:()=>true,checkOpen:()=>{},requireService:()=>{},assetTraits:(_,id)=>({category:id<6000n?5n:7n,generation:1n,typeId:id})},
     Farm:{balanceOf:()=>100n,isApprovedForAll:()=>false},Seed:{balanceOf:()=>wei(2000),allowance:()=>0n},
-    NpcBoard:{npcs:()=>({enabled:true,categories:160n,actions:3n})}
+    NpcBoard:{requireService:(id)=>assert.equal(id,0),npcs:()=>({enabled:true,categories:160n,actions:3n})}
   }
   const ctx={c,a,account,rows:[]}
   assert.equal(Object.keys(market.pools).length,27)

@@ -140,3 +140,49 @@ test('tavern uses only complete meals and only excess units within the daily and
   for(const bad of [[3,2,1,0],[3,1,101,1],[3,2,1],[1001,2,1,1]])
     assert.throws(()=>kitchenForecast(bad,13,[12,5,7]))
 })
+
+import {tavernGoods,villageDefaults,menuQuote,villageForecast} from './economy.mjs'
+import {createMarket,defaultPlan,goodsIds,mealQuote} from '../../frontend/ver-004/game/monetary.mjs'
+test('all 27 season presets, 3 public accounts, 5 meal quotes and margins agree with practice',()=>{
+  const defaults=defaultPlan(),m=createMarket(null)
+  const v=villageDefaults(goodsIds)
+  for(const key of ['budget','menu','seasonRules'])assert.deepEqual(v[key],defaults[key])
+  const pools=Object.fromEntries(tavernGoods.map(id=>{
+    const p=m.pools[id]
+    return [id,{stock:p.stock,reserve:p.reserve*100,opening:p.x}]
+  }))
+  for(const [id,row] of v.menu.entries()){
+    const q=menuQuote(row,pools),game=mealQuote(m,id,1)
+    assert.equal(Number(q.cost)/100,game.cost)
+    assert.equal(Number(q.price)/100,game.price)
+    assert.equal(q.profit,q.price-q.cost)
+  }
+  pools[4000].stock=800
+  assert.equal(menuQuote(v.menu[0],pools),null)
+  assert.ok(menuQuote(v.menu[1],pools))
+})
+test('season preview applies kitchen first, then demand and only spoils surplus',()=>{
+  const base={stock:2000,opening:1600,kitchen:6,perPerson:600,season:10000,decay:100}
+  assert.deepEqual(villageForecast(base),{used:78n,spoiled:3n})
+  assert.deepEqual(villageForecast({...base,stock:1612}),{used:6n,spoiled:0n})
+  assert.deepEqual(villageForecast({...base,stock:1400}),{used:0n,spoiled:0n})
+  assert.deepEqual(villageForecast({...base,season:12500}),{used:97n,spoiled:2n})
+})
+
+import {treasuryForecast} from './economy.mjs'
+test('treasury preview respects sub-account ceilings, preserves cents and returns overflow to market',()=>{
+  const {shares,budget}=defaultPlan()
+  const a=treasuryForecast(1000000,shares,budget)
+  assert.deepEqual(a.topups,[0n,0n,0n])
+  assert.equal(a.market,850000n)
+  const b=treasuryForecast(1000000,shares,budget,[0,0,0],499999)
+  assert.deepEqual(b.topups,[60000n,30000n,10000n])
+  assert.equal(b.savings,1n)
+  assert.equal(b.npc,100000n)
+  assert.equal(b.overflow,49999n)
+  for(const amount of [0n,1n,131n,1000000n]){
+    const v=treasuryForecast(amount,shares,budget,[100000,29000,19999])
+    assert.equal(v.market+v.npc+v.savings+v.ops+v.burn+v.unallocated,amount)
+  }
+  assert.throws(()=>treasuryForecast(1000,shares,[1000,2000,3000]))
+})

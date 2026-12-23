@@ -59,11 +59,25 @@ try{
   await input.locator('#item').selectOption('Farm/1/4000')
   await input.locator('#stock').fill('1000')
   await input.locator('#reserve').fill('4400')
+  for(const [selector,value] of [['#dish0-0','2'],['#cycle0','12222']]){
+    const field=input.locator(selector)
+    await field.evaluate(el=>{for(let a=el.parentElement;a;a=a.parentElement)if(a.tagName==='DETAILS')a.open=true})
+    await field.fill(value)
+  }
   await input.locator('#save').click()
   for(const page of [admin,assets,editor]){
     await page.waitForFunction(()=>BS.read('economy')?.pools['Farm/1/4000']?.reserve===4400,null,{timeout:10000})
     assert.equal(await pane(page).locator('#revision').textContent(),'1')
   }
+  for(const page of [admin,assets,editor]){
+    assert.deepEqual(await page.evaluate(()=>{
+      const v=BS.read('economy')
+      return [v.menu[0][0][0],v.seasonRules[4000][0],...v.budget]
+    }),[2,12222,6000,3000,1000])
+    assert.ok((await pane(page).locator('#season').textContent()).includes('122.22%'))
+  }
+  assert.ok((await pane(assets).locator('#usage').textContent()).includes('× 2'))
+  assert.ok((await trial.locator('#quote0').textContent()).includes('9.71'))
   assert.equal(await pane(assets).locator('#reserve').textContent(),'4400')
   assert.equal(await trial.locator('#total').textContent(),'396')
   await trial.locator('#trade').click()

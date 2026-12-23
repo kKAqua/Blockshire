@@ -1,4 +1,4 @@
-import {readFiscal,policyState} from './fiscal.mjs'
+import {readFiscal,policyState,villageAbi,mealNames} from './fiscal.mjs'
 // No arbitrary contract calls or keys. A verified manifest and the app's own ABI
 // identify allowed destinations. The target contracts always enforce permissions.
 import { checkTargets, confirmWalletTx } from './wallet-check.mjs?v=usdc1'
@@ -30,6 +30,7 @@ import { decodeSpawnRule } from './spawn.mjs?v=pet5'
 // Discovered only from a verified Genesis. Most releases leave this address
 // unset. Unbound games need neither a manifest entry nor a dummy contract.
 export const wishingAbi=[
+  'function checkOutflow(address asset,uint256 token,uint256 units) view',
   'function game() view returns(address)','function home() view returns(address)',
   'function store() view returns(address)','function seed() view returns(address)',
   'function assigned(address asset,uint256 id) view returns(uint256)',
@@ -60,12 +61,13 @@ const allowed = {
   RoundPolicy: ['setPaused','setSpeed','setWishLimits','setMaxLifespan'],
   Marketplace: ['setFee'],
   Genesis: ['setBaseURI', 'setImageURI', 'setPrice'],
-  MonetaryPolicy:['configure','setKitchen','setConsumption','settle','withdrawOperations','queueReserve','cancelReserve','releaseReserve'],
+  VillageEconomy:['setMeal','setSeasonRule','setWeights'],
+  MonetaryPolicy:['fundEvent','configure','setKitchen','setConsumption','settle','withdrawOperations','queueReserve','cancelReserve','releaseReserve'],
   Treasury: withdrawalMethods, BuybackTreasury: withdrawalMethods, WishingPool:withdrawalMethods,
   ...Object.fromEntries(vaults.map((k) => [k, ['forward',...withdrawalMethods]])),
 }
 const role = (target) =>
-  target === 'MonetaryPolicy' ? target : target === 'PaidDraw' || target === 'RoundPolicy' || target === 'Genesis' ? 'Genesis' : target === 'Treasury' ? 'Treasury' : 'Homestead'
+  ['VillageEconomy','MonetaryPolicy'].includes(target) ? 'MonetaryPolicy' : target === 'PaidDraw' || target === 'RoundPolicy' || target === 'Genesis' ? 'Genesis' : target === 'Treasury' ? 'Treasury' : 'Homestead'
 const plain = (x) => JSON.parse(readable(x.toObject(true)))
 const hash = (types, args) => keccak256(AbiCoder.defaultAbiCoder().encode(types, args))
 const isZero = (x) => x === ZeroAddress
@@ -224,7 +226,7 @@ export function indexEvents(s, logs, contracts, addresses) {
       (contract === 'Marketplace' && name==='FeeChanged') ||
       (contract === 'Habitat' && ['PetRuleChanged','SpawnRuleChanged','ScoutCooldownChanged','EquipLimitChanged','PetTuningChanged','RepairPriceChanged'].includes(name)) ||
       contract === 'FarmBalance' ||
-      contract === 'MonetaryPolicy' ||
+      contract === 'VillageEconomy' || contract === 'MonetaryPolicy' ||
       contract === 'PaidDraw' ||
       contract === 'FarmRoster' ||
       (contract === 'TalentLogic' && ['EffectSet','FillSet','DurabilitySet','MaterialSet'].includes(name)) ||
@@ -259,7 +261,21 @@ export function indexEvents(s, logs, contracts, addresses) {
         tx: log.transactionHash,
         cash,
       }
+      if(contract==='OfficialStore'&&name==='Settled'&&!a[3]){
+        const r=token(byAddress[ll(a[1])],a[2])
+        if(r)item.sale={key:r.key,units:String(a[4])}
+      }
+      if(contract==='VillageEconomy'){
+        if(name==='MealSold')item.label='酒馆出售 '+mealNames[Number(a[1])]+' · 收入 '+formatUnits(a[2],2)+' SEED · 成本 '+formatUnits(a[3],2)+' SEED'
+        if(name==='MealChanged')item.label='调整酒馆菜单 · '+mealNames[Number(a[0])]+' · 版本 '+a[1]
+        if(name==='Spoiled')item.label='商品池腐损 · #'+a[0]+' × '+a[1]
+        if(name==='SeasonChanged')item.label='调整季节需求与腐损 · #'+a[0]+' · 版本 '+a[1]
+        if(name==='WeightsChanged')item.label='调整公共预算权重 · 版本 '+a[0]
+        if(name==='BudgetChanged')item.label='公共预算余额 · 委托 / 回收 / 活动 '+[...a].map(n=>formatUnits(n,2)).join(' / ')+' SEED'
+      }
       if(contract==='MonetaryPolicy'){
+        if(name==='EventFunded')item.label='活动拨款 · '+units(a[1])+' SEED · '+a[0]
+
         if(name==='KitchenChanged')item.label='酒馆配方 · 每日上限 '+a[0]+' 餐 · 小麦 '+a[1]+'、鸡蛋 '+a[2]+'、牛奶 '+a[3]
         if(name==='KitchenClosed'){
           used.kitchen={4000:String(a[2]),6000:String(a[3]),6001:String(a[4])}
@@ -523,7 +539,7 @@ export async function snapshot(data, m, p, c, account) {
   const watched = [
     ...groups, 'Homestead', 'Genesis', 'GenesisPlan', 'MintController', 'AttributeRegistry', 'TalentBook',
     'FarmBalance', 'Habitat', 'TalentLogic', 'OfficialStore', 'NpcBoard', 'RoundPolicy', 'Marketplace',
-    'Seed', 'Treasury', 'MonetaryPolicy', 'FarmRoster','PaidDraw','Animals','BuybackTreasury','WishingPool',...vaults,
+    'Seed', 'Treasury', 'MonetaryPolicy', 'VillageEconomy', 'FarmRoster','PaidDraw','Animals','BuybackTreasury','WishingPool',...vaults,
   ]
   const [gameLogs,transfers]=await Promise.all([
     scan(p,physicalRoles(a).filter(n=>watched.includes(n)).map(n=>a[n]),receipt.blockNumber,blockTag),
@@ -579,6 +595,7 @@ export async function snapshot(data, m, p, c, account) {
   if(c.Seed.MAX_SUPPLY){
     s.fiscal=await readFiscal(c,a,at,s.totals,header.timestamp)
     s.owners.MonetaryPolicy=s.fiscal.owner
+    s.fiscal.sales=await salesWindow(p,s.history,receipt.blockNumber,header.timestamp)
   }else if (c.Seed.FIXED_SUPPLY) {
     const [cap, free, promised, pool] = await Promise.all([
       c.Seed.FIXED_SUPPLY(at), c.Seed.availableReserve(at), c.NpcBoard.reservedRewards(at), c.Seed.reservePool(at),
@@ -675,6 +692,14 @@ export async function openRound(wallet, data, m, account) {
       c.FarmRoster=new Contract(roster,rosterAbi,provider)
       check(code!=='0x'&&getAddress(await c.FarmRoster.home())===getAddress(a.Homestead),'农场装配合约与当前家园不符')
       targets={...m,addresses:{...a,FarmRoster:roster},codeHashes:{...m.codeHashes,FarmRoster:keccak256(code)}}
+      physicalRoles(targets.addresses)
+    }
+    if(c.MonetaryPolicy?.village){
+      const child=addr(await c.MonetaryPolicy.village())
+      const code=await provider.getCode(child)
+      c.VillageEconomy=new Contract(child,villageAbi,provider)
+      check(code!=='0x'&&getAddress(await c.VillageEconomy.policy())===getAddress(a.MonetaryPolicy),'村庄经济合约与本轮财政不符')
+      targets={...targets,addresses:{...targets.addresses,VillageEconomy:child},codeHashes:{...targets.codeHashes,VillageEconomy:keccak256(code)}}
       physicalRoles(targets.addresses)
     }
     if(c.Genesis.paidDraw){
@@ -779,7 +804,9 @@ export async function openRound(wallet, data, m, account) {
       if (op.method === 'setMaxLifespan') check(c.RoundPolicy.lifespanRevision,'本轮不支持极限寿命')
       if (op.method === 'forward') check(state.vaultRoles.includes(op.target), '请使用当前轮次的配方金库')
       await assertSession()
-      if(op.target==='MonetaryPolicy')
+      if(op.target==='VillageEconomy'||op.method==='fundEvent')
+        check(state.fiscal?.village&&await c.MonetaryPolicy.village()===targets.addresses.VillageEconomy,'村庄经济合约已变更，请重新连接')
+      if(op.target==='VillageEconomy'||op.target==='MonetaryPolicy')
         check(state.fiscal&&op.block!=null&&await c.Seed.monetary()===a.MonetaryPolicy,'货币合约已变更，请重新连接')
       if(!(op.target==='MonetaryPolicy'&&['settle','releaseReserve'].includes(op.method)))
         check((await c[role(op.target)].owner()) === account, '当前钱包没有该操作权限')
@@ -827,7 +854,12 @@ export async function openRound(wallet, data, m, account) {
           '库存或在售数量已变化，请刷新后重新预览')
         check(BigInt(units) > 0n && BigInt(units) <= held, '销毁数量必须大于 0 且不超过官方库存')
       }
-      const revision=op.target==='PaidDraw'?null:revisionFor(op.method)
+      if(op.method==='listChecked'&&op.restock){
+        const [asset,id,next,prior]=op.args
+        check(BigInt(next)>BigInt(prior)&&BigInt(next)<=BigInt(op.limit),'本次补货超出建议数量')
+        if(c.WishingPool)await c.WishingPool.checkOutflow(asset,id,next)
+      }
+      const revision=['PaidDraw','VillageEconomy'].includes(op.target)?null:revisionFor(op.method)
       if (revision) {
         check(String(await c[op.target][revision]())===String(op.args.at(-1)), '参数已被更新，请刷新后重新预览')
       } else if (op.target === 'FarmBalance') {
@@ -848,8 +880,16 @@ export async function openRound(wallet, data, m, account) {
         const [id] = op.args,
           reg = c.AttributeRegistry
         const context = async (at) => {
+          if(op.method==='listChecked'&&op.restock)return c.OfficialStore.stock(id,op.args[1],at)
+          if(op.target==='VillageEconomy'){
+            const v=c.VillageEconomy
+            if(op.method==='setMeal')return v.meal(id,at)
+            if(op.method==='setSeasonRule')return v.seasonRule(id,at)
+            return v.budgets(at)
+          }
           if(op.target==='MonetaryPolicy'){
             const p=c.MonetaryPolicy
+            if(op.method==='fundEvent')return c.VillageEconomy.budgets(at)
             if(op.method==='configure')return policyState(p,at)
             if(op.method==='setKitchen')return p.kitchen(at)
             if(op.method==='setConsumption')return p.terms(id,at)
@@ -914,6 +954,9 @@ export async function openRound(wallet, data, m, account) {
       for (const k of ['chainId', 'from', 'data', 'to'])
         check(tx[k] === approved[k], '交易内容有变，请重新预览')
       const related = op.target==='MonetaryPolicy'?['Seed','OfficialStore','Farm']:[]
+      if(op.target==='VillageEconomy')related.push('MonetaryPolicy')
+      if(op.method==='fundEvent')related.push('VillageEconomy')
+      if(op.method==='listChecked'&&op.restock&&c.WishingPool)related.push('WishingPool')
       if (op.method==='setAnimalTerms' || op.method==='setBudgetChecked') related.push('Homestead')
       if(withdrawalMethods.includes(op.method)){
         related.push(op.token)
@@ -979,4 +1022,22 @@ export async function openRound(wallet, data, m, account) {
     provider.destroy()
     throw e
   }
+}
+
+// History is reverse chronological. Locate the cutoff among sales, not among
+// millions of chain blocks. Classify each sale only once, including equal dates.
+export async function salesWindow(p,history,start,now){
+  const events=history.filter(e=>e.sale),sold={},since=now-7*86400
+  const first=(await p.getBlock(start)).timestamp
+  const days=Math.min(7,Math.max(1,Math.ceil((now-first)/86400)))
+  let i=0,end=events.length
+  if(first<since){
+    while(i<end){
+      const mid=Math.floor((i+end)/2)
+      if((await p.getBlock(events[mid].block)).timestamp>since)i=mid+1
+      else end=mid
+    }
+  }
+  for(const {sale} of events.slice(0,end))sold[sale.key]=add(sold[sale.key],sale.units)
+  return {sold,days}
 }

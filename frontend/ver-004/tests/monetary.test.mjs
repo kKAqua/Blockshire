@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createMarket, updateMarket, defaultPlan, advance, trade, quote, revenue, goodsIds, kitchenText, kitchenExample} from '../game/monetary.mjs'
 
 const cash = m=>Object.values(m.pools).reduce((a,p)=>a+Math.round(p.reserve*100),0)+
-  ['npc','strategy','ops','market','unallocated'].reduce((n,k)=>n+Math.round(m[k]*100),0)
+  ['npc','livestock','events','strategy','ops','market','unallocated'].reduce((n,k)=>n+Math.round(m[k]*100),0)
 const check=(m,wallet)=>assert.equal(cash(m)+wallet,Math.round(m.supply*100))
 
 test('Genesis inventory is backed and full-batch prices use a cent exactly once',()=>{
@@ -37,7 +37,7 @@ test('7-day activity, no duplicate mints, no carry-over, no issuance without a d
   check(m,wallet)
   advance(m,0,8,0,0)
   assert(m.minted>0&&m.minted<=250)
-  assert.equal(m.pools[4000].stock,1762)
+  assert.equal(m.pools[4000].stock,1758) // 105% spring demand + seven fractional days
   check(m,wallet)
   for(let t=0;t<4;t++){
     advance(m,0,8,0,t)
@@ -58,7 +58,7 @@ test('allocated principal is not taxed twice and a configuration edit cannot res
   m.ops-=100
   revenue(m,100)
   advance(m,0,1)
-  assert.deepEqual([m.market,m.strategy,m.ops,m.npc,m.supply],[85,1505,405,2000,76995])
+  assert.deepEqual([m.market,m.strategy,m.ops,m.npc,m.livestock,m.events,m.supply],[85,1505,405,1400,400,200,76995])
   advance(m,0,2)
   assert.equal(m.burned,5)
   const q=trade(m,4000,'sell',4)
@@ -78,7 +78,7 @@ test('the tavern takes whole meals first and the village only burns remaining su
   advance(m,0,31,0,0)
   assert.equal(m.lastMeals,3)
   assert.equal(m.lastMealDay,30)
-  for(const [id,kitchen,village] of [[4000,6,78],[6000,3,52],[6001,3,3]]){
+  for(const [id,kitchen,village] of [[4000,6,81],[6000,3,52],[6001,3,3]]){
     const p=m.pools[id]
     assert.deepEqual([p.kitchenUsed,p.villageUsed,p.stock],[kitchen,village,initial.pools[id].stock-kitchen-village])
     assert(p.stock>=p.x)

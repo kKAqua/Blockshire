@@ -7,8 +7,8 @@ import {offlineImporter} from './offline-import.mjs'
 
 // Pin the release deployed by the browser. Local recompilation alone cannot identify a release.
 const release = {
-  buildSha256:'7ef29c7456f09576c536f19b38863195f03d0297389dd4e4ee1df73ee675a558',
-  abiSha256:'7da2f975fddb96b115f4c4ad61a5c8fc4aac5a902b2a9b35ffd53ce6db411115',
+  buildSha256:'aab74a0a3e024c6019a4b112b7e66bfc1ae757c04fda7025f1702fa2fff6be3e',
+  abiSha256:'1bcf65f2b1720114a7679e83b997299602b3aff23d0d1c7cb68dfd9dd3cca11e',
   dashboard:'0xf5bc64d90daf83ee277ad3700570dec93aa97b9389ee58e510d54791b2625a34',
   original:'0x64c331d3871b9d5d8acb0a2cfc6b103dc331cf1979b48579676a202a743323bc',
 }

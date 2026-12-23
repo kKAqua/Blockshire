@@ -123,3 +123,31 @@ test('tavern service reads the recipe and latest UTC totals from one block witho
   assert.match(text(),/2 wheat, 1 egg and 1 milk/)
   assert.match(text(),/UTC · 2 meals served/)
 })
+
+test('Tavern menu shows active effects and ingredient prices, allows review only once and handles unavailable items',async t=>{
+  const {host,text}=setup(t)
+  const {renderMenu}=await import('../game/tavern.mjs')
+  const {createMarket,mealQuote}=await import('../game/monetary.mjs')
+  const m=createMarket()
+  m.pools[6001].stock=40
+  const menu=m.menu.map((_,i)=>mealQuote(m,i))
+  let reviewed=0
+  const onBuy=q=>{reviewed++;assert.equal(q.id,0)}
+  renderMenu(host,{menu,onBuy})
+  assert.match(text(),/Bread · 6h · 25% less can/)
+  assert.match(text(),/Ingredients 4.01 .*0.41 = 4.42 SEED/)
+  const order=host.all().find(n=>n.tag==='button')
+  const select=host.all().find(n=>n.tag==='select')
+  await order.onclick()
+  assert.equal(reviewed,1)
+  select.selectedIndex=2
+  select.onchange()
+  assert.match(text(),/Insufficient market stock/)
+  assert.equal(order.disabled,true)
+  await order.onclick()
+  assert.equal(reviewed,1)
+  host.replaceChildren()
+  renderMenu(host,{menu,onBuy,meal:{id:1,buffs:[0,2000,0,0],until:Math.floor(Date.now()/1000)+500}})
+  assert.match(text(),/Omelette · 20% less well water/)
+  assert.ok(host.all().find(n=>n.textContent==='Meal active').disabled)
+})

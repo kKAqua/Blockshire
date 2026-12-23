@@ -1,10 +1,10 @@
 # BlockShire · Ver. 004 RC4
 
-> Genesis 13 candidate for a new round. You start with 0 SEED and free regional plantings. See the [monetary policy chapter](MONETARY.en.md) for pricing, issuance, burns and treasury diagrams.
+> Genesis 13 preview for a new round. See the [balance study](PILOT-BALANCE.zh-CN.md) for the 13-wallet simulation and risks. You start with 0 SEED and free regional plantings. See the [monetary policy chapter](MONETARY.en.md) for pricing, issuance, burns and treasury diagrams.
 
 [中文规则](README.md) · [Production tables](ECONOMY.zh-CN.md) · [Contract package](../../contracts/ver-004/) · [Store operations](../../contracts/ver-004/admin/#english) · [Player client](../../frontend/ver-004/)
 
-**This release candidate needs a fresh deployment.** Existing NFTs, SEED, orders and saves remain on [Ver. 003 RC5](../ver-003/MECHANICS.en.md). [White paper and diagrams](../MECHANICS.en.md#v004) · [Genesis releases](#draw) · [Equipment and transfers](#equipment) · [Regrowth](#cycles) · [Animal care](#care) · [Release checks](#release)
+**This preview has no new live deployment.** Existing NFTs, SEED, orders and saves remain on [Ver. 003 RC5](../ver-003/MECHANICS.en.md). [White paper and diagrams](../MECHANICS.en.md#v004) · [Genesis releases](#draw) · [Equipment and transfers](#equipment) · [Regrowth](#cycles) · [Animal care](#care) · [Release checks](#release)
 
 <a id="vault"></a>
 ## How players get SEED
@@ -15,7 +15,7 @@ Sell [produce](#store), deliver a quest or trade with another player. Activation
 | --- | ---: | --- |
 | 16 crop pools | 49,335 | Separate inventory and reserves for each crop |
 | 11 animal product pools | 23,665 | Live livestock have a separate budget |
-| Public funds | 2,000 | Accepted jobs are protected. Livestock sales must leave at least 1,400 |
+| Public funds | 2,000 | Three separate accounts hold 1,400 for quests, 400 for livestock purchases and 200 for events |
 | Strategic reserve | 1,500 | Delayed release to market funding only |
 | Operations | 500 | Each withdrawal records recipient, amount and purpose |
 | Opening supply | **77,000** | Outstanding [SEED](../../contracts/ver-004/src/GenesisAssets.sol) is capped at **240,000**. The other 163,000 is unissued |
@@ -38,11 +38,13 @@ flowchart TD
   K -->|No| M[Carry excess funds forward]
 ```
 
+The daily budget uses the smaller of 1,000 SEED and the whole part of `(240000 − ceil(outstanding supply)) × 0.0075 × activity`. The [seven-good CPI](MONETARY.en.md#index) uses seven completed UTC closes before consumption. A missing observation, paused pool or insufficient depth makes the window unusable. The separate simulated budget applies a square-root adjustment for comparison only. The pilot keeps automatic inventory restocking, CPI-based issuance and additional property batches off.
+
 ### Receipts, custody and withdrawals
 
-- [MonetaryPolicy](../../contracts/ver-004/src/MonetaryPolicy.sol) separates market principal from revenue. Receipts include seeds, tools, expansions, feeders, repairs, disposal, renaming, SEED draws and settled wishes. New allocations above the 2,000 public and 5,000 strategic targets return to market funding. Test USDC is accounted for separately.
+- [MonetaryPolicy](../../contracts/ver-004/src/MonetaryPolicy.sol) separates market principal from revenue. Receipts include seeds, tools, expansions, feeders, repairs, disposal, renaming, SEED draws and settled wishes. The public share of future receipts splits **60% to quests, 30% to livestock and 10% to events**. Each has an independent cap equal to its opening balance. Overflow from any of these accounts or the 5,000 strategic cap returns to market funding. A purpose, recipient and amount are required for each event payment. Test USDC is accounted for separately.
 - The administrator can withdraw available operating funds. Strategic transfers to market funding wait 72 hours, with limits of 20% per release and 30% over seven days. Pool principal, accepted jobs, refundable wishes, assigned prizes, escrowed vouchers and stored feed remain protected. Separate vaults retain their own permissions.
-- `Seed.totalSupply()` shows outstanding supply. `Seed.availableReserve()` shows public funds after live quest commitments. Token balances use 18 decimals. Pool reserves in the monetary ledger use 0.01 SEED units. Wish inventory values are estimates of goods in custody.
+- `Seed.totalSupply()` shows outstanding supply. The Dashboard shows each public account separately. Committed quest funds stay reserved. Livestock quotes account for both the livestock balance and the remaining daily allowance. Token balances use 18 decimals. Pool reserves in the monetary ledger use 0.01 SEED units. Wish inventory values are estimates of goods in custody.
 
 ### NPC quests
 
@@ -75,7 +77,7 @@ Each design has a fixed cap shared by starting sets, later releases and official
 
 **New releases.** After all 13 founders are allocated, the Genesis owner may open a batch in Dashboard. Completing 13 sets with no other issuance leaves 26 houses and 26 farms. The contract protects unused starting rights and existing reservations. A batch covers either houses or farms, with eligible designs, weights, total quantity and one positive price. Charge up to 160,000 whole SEED or 1,000 test USDC with six decimal places. Sales start closed.
 
-**Expansion review.** Review after 30 days of operation, with all initial obligations met, at least nine daily active farms on average over 14 days, three character-owning wallets seeking more land, a seven-day core five-product index between 85 and 115 and no unresolved funding gaps. Consider separate batches of three farms at 600 SEED and three houses at 400 SEED. Allow 14 real days between expansions. These criteria guide review and do not automatically open sales.
+**Expansion review.** Review on days 30, 60 and 90, with all initial obligations met, at least nine daily active farms on average over 14 days, three character-owning wallets seeking more land, a seven-day core five-product index between 85 and 115 and no unresolved funding gaps. Consider separate batches of three farms at 600 SEED and three houses at 400 SEED. Allow 14 real days between expansions. These criteria guide review and do not automatically open sales.
 
 - Supply cannot exceed eligible inventory or remaining capacity after starter rights. A zero paid weight excludes a design. Sold-out designs drop out and remaining eligible weights determine the odds. Starter weights must all be positive and can only change with no outstanding allocation in that category.
 - Each house equipped when the batch opens gets a notice with the category, price and quantity. History belongs to the wallet and house ID together. Equipping later adds no backdated notices and a sale keeps the seller’s mail private to that wallet in the interface.
@@ -167,7 +169,7 @@ Start with the lowest of three voucher prices for that breed, using the ranch pr
 
 The worse of current condition and recorded recovery determines the rate. Defaults are 50% for healthy, 35% for hungry, 20% for paused and 5% for critical. Feeding and transfers preserve the recovery record. Each batch collected while healthy with positive output can restore at most one grade. An automatic meal exactly at a threshold prevents the next decline. An idle animal fed at hour 300 avoids critical condition but has already reached the paused grade at hour 10.
 
-Across all wallets, default UTC limits are one per breed, at most three animals and at most 120 SEED in total. Payment must preserve 1,400 SEED for public commitments and cover accepted jobs. A stale quote, a payment below your minimum or insufficient funds or quota reverts the sale.
+Across all wallets, default UTC limits are one per breed, at most three animals and at most 120 SEED in total. Only the dedicated livestock account can fund these purchases. Unused quest and event funds remain in their own accounts. A stale quote, a payment below your minimum or insufficient funds or quota reverts the sale.
 
 ### Optional feeder
 
@@ -210,7 +212,25 @@ A single **1%** tax applies by default to the gross amount, rounded up to 0.01 S
 
 Review the net amount, tax and price impact. The client sets 2% slippage protection and a 120-second expiry. It warns above 5% price impact. A trade above your maximum payment, below your minimum receipt or past expiry reverts.
 
-[Tavern and village use](MONETARY.en.md#goods) draw only on stock above opening inventory. The kitchen serves at most three complete meals per day, one per active farm, each using two wheat, one egg and one milk. Village demand applies only to remaining surplus. Each pool can qualify for a daily refill of up to 15% of its opening SEED reserve. Automatic refills pause if either side falls below 10% of its opening level or the smaller direction accounts for more than 30% of the combined buy and sell volume. See the [pricing and refill diagrams](MONETARY.en.md).
+**Opening inventory.** Strawberries start at 300 units with 3,300 SEED. Sugarcane starts at 824 units with 4,120 SEED. Each pool can qualify for daily reserve replenishment of up to 15% of its opening SEED. A depth below 10% on either side blocks funding. When the smaller direction exceeds 30% of combined ordinary buy and sell volume, further top-ups pause until review. See the [pricing and refill diagrams](MONETARY.en.md).
+
+### Ordering a meal
+
+Talk to the Tavern Maid and open **Tavern menu**. Choose a dish to see its ingredients, price and effects. You need an activated wallet with a playable farm. Review the bill, approve the exact SEED amount if required and confirm within 120 seconds. A changed recipe, a price above your limit or insufficient stock cancels the order. An active order lasts six real hours by default. You can order again when it expires.
+
+| Dish | Market ingredients | Effect | Example opening bill |
+| --- | --- | --- | ---: |
+| Bread | 1 wheat | 25% less watering can and bucket wear | 4.42 SEED |
+| Omelette | 1 egg | 20% less well water used per refill | 11.04 SEED |
+| Milk bun | 1 wheat and 1 milk | +4 percentage points at first manual watering | 45.63 SEED |
+| Berry pie | 1 wheat and 1 strawberry | 10% higher relative taming chance | 16.56 SEED |
+| Feast | 1 of each ingredient | All four effects | 68.81 SEED |
+
+Each [meal quote](MONETARY.en.md#meals) adds the gross buy prices from the ingredient pools, rounded up separately to cents. A 10% service charge is rounded up once on the sum. The pools receive the ingredient costs. Only the service charge enters the Treasury. There is no further tax. Each ingredient must retain at least half its opening inventory after purchase. Your bag stays untouched. Bonuses apply when you use a tool, draw water, water a crop or offer food to a pet.
+
+### Daily consumption
+
+The public kitchen and village use only stock above opening inventory. At the first settlement after UTC midnight, the kitchen serves up to three complete meals, one per productive farm the previous day. Each uses two wheat, one egg and one milk. Seasonal village demand then applies to remaining surplus, based on average daily harvested plots over seven days with a minimum of 13. The last step removes perishable surplus at the [rate for each product](MONETARY.en.md#goods). No outstanding whole-unit demand carries into the next day.
 
 <a id="release"></a>
 ## Playtest and release
@@ -220,6 +240,7 @@ Target network is Base Sepolia, chain ID 84532. Verify market bindings, opening 
 - Test farm-local bonuses, sales with live plots, detached growth and regrowth expiry. Check withdrawals mid-cycle, sales of dead livestock, shared feed, shortage rotation and refunds.
 - Test zero cash after activation and first equip, every terrain through first sale, transfer protection, recovery expiry, naming, stale quotes, draws without a character, mailbox delivery, pending claims and protected withdrawals.
 - Verify both trade directions, price limits, expiry, tax, settlement, supply conservation, paused refills, quest reservations and livestock limits.
+- Test the five tavern orders, stock thresholds, action-time effects and expiry, seasonal demand, spoilage and independent public balances. Check that simulated CPI changes cannot alter issuance.
 
 ## Start a farm
 
@@ -237,7 +258,7 @@ The first wallet to equip each character gets a single planting allocation. All 
 | Terrain and crop | Free plantings | After first watering | Example opening sale |
 | --- | ---: | ---: | ---: |
 | Plains wheat | 6 | 54 min | 4 for 15.80 SEED |
-| Coastal sugarcane | 4 | 81 min | 5 for 24.62 SEED |
+| Coastal sugarcane | 4 | 81 min | 5 for 24.59 SEED |
 | Highland potatoes | 3 | 108 min | 5 for 34.43 SEED |
 
 Each allocation takes about 324 minutes with clear weather, normal speed, prompt care and no bonuses. Sales assume opening balances and 1% tax. Actual yields and prices vary. Free plantings cannot be sold, delivered to quests, donated or renewed by switching farms. The administrator sets 0–12 per region. Zero disables new allocations there. First use locks the amount.
@@ -315,12 +336,12 @@ The default 1× clock advances one tick per two seconds of block timestamp. A da
 - Crop care is tied to the base cycle in the equipped climate. Water every quarter cycle. Dry spells cause damage at half a cycle and death at three quarters. Prior damage persists. The first manual watering grants 10% base growth credit before bonuses.
 - Rain and thunderstorms keep living crops hydrated and unlocked troughs full, including time spent offline. Rain refills use no well water or durability. Snow provides no water. A player with a live growing crop can record a rainy day for an accepted watering job once that day.
 - Production cycles depend on the breed and region. The [care thresholds](#care) depend on the breed and count elapsed game ticks since adoption or the last meal.
-- Commodity trades depend on pool inventory, reserves and the signed limits. Tavern livestock budgets reset by UTC date.
+- Commodity trades depend on pool inventory, reserves and the signed limits. Livestock quantity and spending limits reset by UTC date. The account balance changes only through payments and budget allocations. Tavern effects use elapsed seconds, independent of game speed.
 
 <a id="balance"></a>
 ## NFT settings after deployment
 
-These tables show the RC4 defaults. The Homestead owner can submit revision-checked transactions in the [admin panel](https://kkaqua.github.io/Blockshire/ver-004/#nfts). TalentBook manages race and design bonuses. FarmBalance controls seed and adoption voucher costs, regional production cycles, yields, water demand and animal diets. TalentLogic exposes ItemBalance for recipes, tool life, water refills and action credits. Habitat manages meals, taming odds and visit windows per species. OfficialStore manages inventory outside the commodity pools. MonetaryPolicy controls the commodity tax, daily issuance parameters, revenue shares, consumption and automatic refill settings. In the Dashboard, the administrator can adjust the four strictly descending animal rates and daily quantity and spending limits for each breed, plus the shared category budget. A zero breed or category budget suspends the corresponding buybacks.
+These tables show the Genesis 13 candidate defaults. The Homestead owner can submit revision-checked transactions in the [admin panel](https://kkaqua.github.io/Blockshire/ver-004/#nfts). TalentBook manages race and design bonuses. FarmBalance controls seed and adoption voucher costs, regional production cycles, yields, water demand and animal diets. TalentLogic exposes ItemBalance for recipes, tool life, water refills and action credits. Habitat manages meals, taming odds and visit windows per species. OfficialStore manages inventory outside the commodity pools. MonetaryPolicy controls the commodity tax, daily issuance parameters, revenue shares, consumption and automatic refill settings. Its [VillageEconomy contract](../../contracts/ver-004/src/VillageEconomy.sol) holds the meal recipes, effect strengths, durations, markups, seasonal demand, spoilage rates and public spending weights. Changes apply prospectively. In the Dashboard, the administrator can adjust the four strictly descending animal rates and daily quantity and spending limits for each breed, plus the shared category budget. A zero breed or category budget suspends the corresponding buybacks.
 
 A species can be tamed repeatedly. Wallets may collect more pets than they equip. Camp starts with three slots in total, configurable from one to five. Each equipped pet serves a single farm. The effective bonus is the species base × (1 + Talent Value). A base of 5% with a talent value of 0.123 gives 5.615% before on-chain rounding.
 

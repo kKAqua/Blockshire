@@ -53,7 +53,7 @@ export function checkFeederRuntime(code) {
 // The clone's 45-byte ERC-1167 runtime must point to this exact target. The
 // logic contains no immutable substitutions, so its runtime is release-pinned.
 // Linux, Foundry v1.11.0, solc 0.8.30. Includes the natural lifetime cutoff.
-const currentLogicHash = '0x335f5c12f68677b41cd19cfff46bb62289614ce263149cc53c18c9444d8a71de'
+const currentLogicHash = '0xe837e198f90228ee9737205ed50ee8058340ed46bb097ff620709241b9258b43'
 const fixedLogicHash = '0x51a4aa32bfa9ecb807f09e007983c03036d3e62df1691b4ce3a201822b19c849'
 const legacyLogicHash = '0x38fec1dac5be39a75f496b3a151a3c0ff1feefcaf9add27198b241d184547930'
 export function balanceProxyRuntime(factory) {
@@ -122,6 +122,10 @@ export function checkReleaseInterface(tag,modules,profile='sepolia') {
   requireMethod('MonetaryPolicy','initialize','')
   requireMethod('MonetaryPolicy','initialized','','bool')
   requireMethod('MonetaryPolicy','npc','','uint256')
+  requireMethod('MonetaryPolicy','village','','address')
+  requireMethod('MonetaryPolicy','questCash','','uint256')
+  requireMethod('MonetaryPolicy','buyMeal','uint8,uint64,uint256,uint256')
+  requireMethod('MonetaryPolicy','fundEvent','address,uint256,bytes32')
   requireMethod('MonetaryPolicy','seed','','address')
   requireMethod('MonetaryPolicy','shop','','address')
   requireMethod('MonetaryPolicy','pools','uint256','uint128,uint128')
@@ -615,6 +619,20 @@ export async function verifyLive(provider, profile, m, abis) {
         token===a.Seed && shop===a.OfficialStore && game===a.Genesis && goods===a.Farm,'Invalid monetary policy or SEED supply')
       check(accounts.reduce((sum,value)=>sum+value,cash)*10n**16n<=backing,'Unbacked SEED allocations')
       check(pool===a.BuybackTreasury && held+free===cash*10n**16n,'Inconsistent SEED commitments')
+      if(policy.interface.hasFunction('village')){
+        const child=await policy.village(at)
+        check(child===getCreateAddress({from:a.MonetaryPolicy,nonce:1}),'Wrong village ledger origin')
+        const village=new Contract(child,[
+          'function policy() view returns(address)',
+          'function budgets() view returns(uint256[3],uint16[3],uint64)'
+        ],provider)
+        const [parent,[funds,weights,revision],quest]=await Promise.all([
+          village.policy(at),village.budgets(at),policy.questCash(at)
+        ])
+        check(parent===a.MonetaryPolicy && revision>0n && weights.reduce((x,y)=>x+y)===10000n &&
+          funds.reduce((x,y)=>x+y)===cash && funds.every((n,i)=>n<=[140000n,40000n,20000n][i]) &&
+          quest===funds[0]*10n**16n && held<=quest,'Invalid public budget backing or village binding')
+      }
     }else if(fixed){
       const seed=contract('Seed'), at={blockTag:await provider.getBlockNumber()}
       const [cap,total,pool,cash,held,free] = await Promise.all([

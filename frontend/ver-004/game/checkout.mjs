@@ -1,3 +1,4 @@
+import {mealNames} from './tavern.mjs'
 import {presentOffer} from './admission.mjs?v=genesis1'
 import {node,button,units} from './panels.mjs?v=buyback1'
 import {tokenAmount, enabledPrice} from '../onboarding.mjs'
@@ -44,6 +45,7 @@ export function describe({target,method,args},addresses){
     if(method==='settle')return 'Process queued wishes in order'
     return method==='claim'?'Collect wish #'+args[0]:'Donate '+args[0]+' SEED to the Wishing Pool'
   }
+  if(method==='buyMeal')return 'Order '+mealNames[args[0]]+' · Pay at most '+units(args[2])+' SEED'
   if(method==='trade')return (args[1]?'Buy ':'Sell ')+args[2]+' × Farm #'+args[0]+(args[1]?' · Pay at most ':' · Receive at least ')+units(args[3])+' SEED'
   if(method==='activate')return 'Activate with '+tokenAmount(args[1])+' test USDC'
   if(method==='approve'){

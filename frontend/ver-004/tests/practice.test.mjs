@@ -666,7 +666,7 @@ test('buyback consumes the chicken and voucher, releases the last pen meal balan
   act(s,'unlockFeeder')
   s.wheat=4
   act(s,'deposit',0,4)
-  const cash=s.seed,treasury=s.market.npc
+  const cash=s.seed,treasury=s.market.livestock
   const first=animalQuote(s,1)
   assert.equal(first.refund,0)
   sellChicken(s,first)
@@ -683,7 +683,7 @@ test('buyback consumes the chicken and voucher, releases the last pen meal balan
   assert.equal(s.chickens,1)
   assert.equal(s.market.pools[6000].stock,441)
   assert.equal(s.seed,cash+44)
-  assert.equal(s.market.npc,treasury-44)
+  assert.equal(s.market.livestock,treasury-44)
   balanced(s)
   assert.equal(animalQuote(s,2).reason,1)
 })
@@ -710,9 +710,9 @@ test('the shop rejects listings, active or uncollected cycles, dead or unowned a
   advance(s,rules.period)
   reject(3)
   act(s,'collect')
-  s.market.npc=1421
+  s.market.livestock=21
   reject(6)
-  s.market.npc=1422
+  s.market.livestock=22
   assert.equal(animalQuote(s,1).reason,0)
   advance(s,rules.death)
   reject(1)

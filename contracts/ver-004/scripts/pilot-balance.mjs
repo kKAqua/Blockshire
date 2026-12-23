@@ -1,0 +1,783 @@
+// Deterministic offline Genesis 13 stress test. No RPC, signer or deployment.
+// All wallets, reserves, and flows inside simulate() use integer hundredths of SEED.
+import assert from 'node:assert/strict'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
+import { cropWater, productPrices, disposalFee, toolPrices } from './economy-data.mjs'
+
+const cfg = JSON.parse(readFileSync(new URL('../config/genesis.dashboard.json', import.meta.url)))
+const report = new URL('../../../docs/ver-004/PILOT-BALANCE.zh-CN.md', import.meta.url)
+const baselineStock = [1600,400,800,240,500,80,300,824,260,135,60,90,300,110,65,80,441,80,85,80,160,60,45,55,50,50,50]
+const demand = [600,250,400,200,300,100,200,500,200,100,50,75,250,100,50,50,400,75,100,80,100,60,50,50,50,50,50]
+const prices = [...cfg.crops, ...productPrices].map(c => c.buyback)
+const zones = ['plains', 'coast', 'highlands']
+const plots = [500,800,1200,1800,2500,3400,4500,6000]
+const hoe = [5,10,15,20,25,30,40,55]
+const starter = [0,7,2], bags = [6,4,3]
+const menu = [[0],[16],[0,17],[0,6],[0,16,17,6]]
+const basket = [0,4,1,2,16,17,18], weights = [2500,1500,1000,1000,1500,1500,1000]
+const sum = xs => xs.reduce((s,x) => s + x, 0)
+const zeros = () => baselineStock.map(() => 0)
+const rank = (xs, p = .5) => [...xs].sort((a,b) => a-b)[Math.ceil(p*xs.length)-1]
+const SEED = 100
+const BPS = 10000
+const defaults = {
+  days: 90, seed: 2312, hours: 4, n: 13, cap: 240000, limit: 1000, rate: 75, tax: 100,
+  shares: [7500,1000,500,500,500], publicCaps: [1400,400,200], kitchen: 3, demandScale: 1,
+  season: true, decay: true, purchase: .25, margin: 1000, quest: .5, review: Infinity, minVolume: 0, fraction: 0, maxBill: 100, publicWeights: [60,30,10]
+}
+
+function rng(s) {
+  return () => (s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296
+}
+function shuffle(xs, random) {
+  for (let i=xs.length-1; i>0; i--) {
+    const j = Math.floor(random()*(i+1))
+    ;[xs[i],xs[j]] = [xs[j],xs[i]]
+  }
+  return xs
+}
+
+export function seasonRule(i) {
+  if (i===0 || i===4) return [10500,8500,11000,12000,20]
+  if ([6,8,9,10,12,13].includes(i)) return [10000,12500,10000,8000,200]
+  if (i<16) return [10500,10000,10500,9500,100]
+  if (i===16 || i===20) return [10000,9000,10000,12000,80]
+  if ([17,23,25,26].includes(i)) return [10000,10500,10000,12000,300]
+  if (i===18 || i===24) return [8500,8000,10500,13000,0]
+  return [10000,10000,10000,10000,0]
+}
+const seasons = baselineStock.map((_,i) => seasonRule(i))
+
+// surplus is AFTER public kitchen. Unmet integer demand expires every UTC day.
+export function consume(surplus, population, base, multiplier, decay, carry, remainder) {
+  const raw = population*base*multiplier + carry
+  const village = Math.min(surplus, Math.floor(raw/7000000))
+  const rot = surplus===village ? 0 : (surplus-village)*decay + remainder
+  return { village, spoil: Math.floor(rot/BPS), carry: raw%7000000, remainder: (surplus-village)*BPS>rot ? rot%BPS : 0 }
+}
+
+export function quote(x, y, q, buy, taxBps) {
+  if (!q || buy && q>=x) return null
+  const gross = buy ? Math.ceil(y*q/(x-q)) : Math.floor(y*q/(x+q))
+  const tax = Math.ceil(gross*taxBps/BPS)
+  if (!buy && gross<=tax) return null
+  return { gross, tax, net: buy ? gross+tax : gross-tax }
+}
+export function order(x, y, menuId, markup = 1000, opening = baselineStock) {
+  const items = menu[menuId]
+  if (items.some(i => (x[i]-1)*2<opening[i])) return null
+  const costs = items.map(i => quote(x[i], y[i], 1, true, 0).gross)
+  const cost = sum(costs)
+  const fee = Math.ceil(cost*markup/BPS)
+  return { items, costs, fee, bill: cost+fee }
+}
+
+function farm(w, z, h, o) {
+  const region = zones[z], hero = cfg.characters[w.id], bonus = cfg.special[w.id]
+  const first = cfg.wateringBps*(BPS+hero.firstWater+cfg.houses[h].firstWater)/BPS
+  const cycles = cfg.crops.map((c,i) => {
+    const tag = cfg.cropTags[i]
+    const rate = BPS + hero.growth + (z===1 ? hero.coastGrowth+200 : 0) + bonus[3]/2
+      + ((tag&1) ? bonus[0] : 0) + ((tag&2) ? bonus[4] : 0) + ((tag&4) ? bonus[6] : 0)
+    const ticks = Math.ceil(c.baseBlocks*c[region]/10)
+    const minutes = boost => Math.ceil(ticks*(BPS-first-boost)/rate)/30
+    const hardy = z===2 && c[region]===8
+    const storm = z===2 ? 0 : .025, cold = [.0625,0,.3][z]
+    const death = hardy ? 0 : z===0 ? .08 : .03
+    const loss = storm*.05+death*cold
+    const yieldFactor = 1.04-storm-cold+storm*.95*.7+cold*(1-death)*(hardy ? 1.2 : z===0 ? .6 : .75)
+    return { i, time: [minutes(0),minutes(400)], loss, yieldFactor, repeat: [6,12,13].includes(i) }
+  }).filter(c => c.time[0]>0)
+  const breeds = cfg.breeds.map((b,i) => b[region] && b.blocks*b[region]/300<=60*o.hours ? i : -1)
+    .filter(i => i!==-1)
+  const animal = o.poultry || w.k%4===0 || !breeds.length ? 0 : breeds[(w.k+z)%breeds.length]
+  return { z, region, cycles, animal, bags: bags[z], fields: 1, animals: [], harvests: 0 }
+}
+
+function harvest(f, i, animal, luck, random) {
+  const {z,region} = f
+  const b = (animal ? cfg.breeds : cfg.crops)[i]
+  const a = random(), hardy = z===2 && b[region]===8
+  let death = 0, factor = 1
+  if (a<.2) factor = 1.2
+  else if (z<2 && a<.225) { death=.05; factor=.7 }
+  else if (z===0 && a<.2875 || z===2 && a<.5) {
+    death=hardy ? 0 : z===0 ? .08 : .03
+    factor=hardy ? 1.2 : z===0 ? .6 : .75
+  }
+  if (random()<death) return -1
+  return Math.floor((animal ? 1 : b.units)*factor + random()) + (!animal && luck && random()<.05 ? 1 : 0)
+}
+
+export function simulate(input = {}) {
+  const o = {...defaults,...input}
+  assert.equal(sum(o.publicWeights),100)
+  assert.equal(sum(o.shares),10000)
+  assert.ok(Number.isInteger(o.days) && Number.isInteger(o.n))
+  assert.ok(o.n>=0 && o.n<=13 && o.days>=1 && o.hours>0 && o.hours<=24 && o.cap>=77000)
+  const random = rng(o.seed), mealsRng = rng(o.seed^6340353), questsRng = rng(o.seed^12345678)
+  const ids = shuffle([...cfg.races],random)
+  const regions = shuffle([0,0,0,0,0,1,1,1,1,2,2,2,2], random)
+  const houses = [24,12,3]
+  const wallets = ids.slice(0,o.n).map((id,k) => {
+    const w = {id,k,cash:0,tools:[100,100,100,100,100],land:0,pen:0,bridge:0}
+    const r = random(), z = o.randomDraw ? r<.34 ? 0 : r<.67 ? 1 : 2 : regions[k]
+    const weights = [70,25,5].map((n,i) => houses[i] ? n : 0)
+    const t = random()*sum(weights)
+    const h = t<weights[0] ? 0 : t<weights[0]+weights[1] ? 1 : 2
+    houses[h]--
+    w.f = farm(w,z,h,o)
+    return w
+  })
+  const stock = [...baselineStock]
+  if (o.berry) {
+    stock[6]+=o.berry
+    stock[7]-=o.berry*11/5
+  }
+  const x = [...stock], initial = stock.map((s,i) => s*prices[i]*SEED), y = [...initial]
+  assert.equal(sum(y),73000*SEED)
+  const bought=zeros(), sold=zeros(), endPause=zeros(), carry=zeros(), rot=zeros(), pending=zeros()
+  const flow=zeros(), kitchen=zeros(), served=zeros(), village=zeros(), spoil=zeros()
+  const caps = o.publicCaps.map(n => n*SEED), funds = [...caps]
+  let supply = 77000*SEED, minted=0, burned=0, ops=500*SEED, reserve=1500*SEED, market=0, receipts=0
+  let paid=0, margin=0, tasks=0, attempts=0, short=0, milkShort=0, berryShort=0, priceSkip=0, reserveSkip=0, orders=0, portions=0, milkLimited=0
+  let watering=0, feedings=0, well=0, trades=0, alarms=0, refused=0, daysValid=0, payout=0
+  let shadowQuests=1400*SEED,today=0,fullDays=0,goodsTasks=0,goodsRewards=0,minQuest=1400*SEED,taskGap=0
+  const deliveries = {0:[5,20],1:[2,12],2:[2,14],4:[1,8],16:[3,30],17:[1,36]}
+  const history = []
+  let eventTotal=0, eventBlocked=0, retireBlocked=0, wellOver=0
+  let daily=0, issued=0, cpi=null, shadow=null, totalFees=0, totalCosts=0, recycled=0
+  const rows=[], close=[], menuCounts=menu.map(()=>0)
+
+  function spend(w,cost) {
+    if (w.cash<cost) return false
+    w.cash-=cost
+    receipts+=cost
+    totalCosts+=cost
+    return true
+  }
+  function gear(w,k,cost) {
+    if (w.tools[k]+1e-7>=cost) return true
+    if (!spend(w,[20,20,120,80,20][k]*SEED)) return false
+    w.tools[k]=100
+    return true
+  }
+  // Stress only. Assume offers are available. Complete one fresh-goods
+  // delivery per wallet, before selling the outstanding units. As accepted
+  // tasks complete immediately there are no carried reservations in this test.
+  function deliver(w,i,q) {
+    const terms=deliveries[i]
+    if (!terms || w.delivered || q<terms[0]) return 0
+    const [units,ceiling]=terms
+    const spot=quote(x[i],y[i],units,true,o.tax)
+    if (!spot) return 0
+    const seven=sum(history.map(h=>h[i]))+(7-history.length)*prices[i]*SEED*1e6
+    const prize=Math.min(ceiling*SEED,spot.net,Math.floor(seven*units/7e6))
+    if (!prize || today+prize>100*SEED || prize>36*SEED) return 0
+    w.delivered=true
+    if (funds[0]<prize) { refused++; return 0 }
+    w.reward=prize
+    today+=prize
+    goodsRewards+=prize
+    goodsTasks++
+    tasks+=prize
+    funds[0]-=prize
+    w.cash+=prize
+    return units
+  }
+  function trade(w,i,q,buy=false) {
+    if (!buy && o.deliver) {
+      q-=deliver(w,i,q)
+      if (q===0) return true
+    }
+    const t = quote(x[i],y[i],q,buy,o.tax)
+    if (!t || buy && w.cash<t.net) return false
+    const d = buy ? -1 : 1
+    w.cash+=t.net*d
+    receipts+=t.tax
+    totalFees+=t.tax
+    y[i]-=d*t.gross
+    x[i]+=d*q
+    flow[i]+=d*q
+    if (buy) bought[i]+=q
+    else sold[i]+=q
+    trades++
+    return true
+  }
+  // Separate RNG stream. No automatic replacement if the preferred dish is missing.
+  function breakfast(w) {
+    const p = mealsRng(), id = Math.floor(mealsRng()*menu.length)
+    if (p>=o.purchase || w.cash<=55*SEED) return -1
+    attempts++
+    const ticket = order(x,y,id,o.margin,stock)
+    if (!ticket) {
+      short++
+      if (menu[id].includes(6) && x[6]<=stock[6]/2) berryShort++
+      if (menu[id].includes(17) && x[17]<=stock[17]/2) milkShort++
+      return -1
+    }
+    if (ticket.bill>o.maxBill*SEED) { priceSkip++; return -1 }
+    if (w.cash<55*SEED+ticket.bill) { reserveSkip++; return -1 }
+    ticket.items.forEach((i,j) => {
+      x[i]--
+      y[i]+=ticket.costs[j]
+      served[i]++
+    })
+    w.cash-=ticket.bill
+    receipts+=ticket.fee
+    margin+=ticket.fee
+    paid+=ticket.bill
+    orders++
+    menuCounts[id]++
+    return id
+  }
+  function work(w) {
+    const f = w.f, meal = breakfast(w), duration=o.hours*60, before=well
+    const wear = w.id===10 ? .8 : 1
+    const wearFactor = elapsed => wear*(elapsed<360 && (meal===0 || meal===4) ? .75 : 1)
+    const waterFactor = elapsed => elapsed<360 && (meal===1 || meal===4) ? .8 : 1
+    let busy=0, active=false
+    for (let l=0; l<f.fields; l++) {
+      let left=duration, next=null, success=false
+      while (left>0) {
+        const elapsed = duration-left, boost = +(elapsed<360 && (meal===2 || meal===4))
+        let best=next, high=0
+        if (!next && f.bags) best=f.cycles.find(c => c.i===starter[f.z])
+        else if (!next) for (const option of f.cycles) {
+          const {i,time,repeat,loss,yieldFactor} = option, c=cfg.crops[i]
+          const length=time[boost]*(repeat ? 2.25 : 1)
+          if (length>left+1e-6 || w.cash<c.seedCost*SEED) continue
+          const net=y[i]/x[i]/SEED*(1-o.tax/BPS)
+          const profit=(c.units*yieldFactor*net-1)*(repeat ? 2-loss : 1)-c.seedCost
+          const score=profit/length*(.65+.7*random())
+          if (score>high) { best=option; high=score }
+        }
+        if (!best) break
+        const i=best.i, time=best.time[boost]*(next ? 1.25 : 1)
+        if (time>left+1e-6) break
+        const cost=4*wearFactor(elapsed)
+        if (!gear(w,0,cost) || !gear(w,4,wear)) break
+        if (!next) {
+          if (f.bags) f.bags--
+          else if (!spend(w,cfg.crops[i].seedCost*SEED)) break
+        }
+        watering+=4
+        well+=4*cropWater[i]*36*waterFactor(elapsed)
+        w.tools[0]-=cost
+        w.tools[4]-=wear
+        left-=time
+        const count=harvest(f,i,false,w.id===3,random)
+        if (count>0) {
+          f.harvests++
+          success=true
+          active=true
+          trade(w,i,count)
+        }
+        next=!next && count>0 && best.repeat ? best : null
+      }
+      if (success) busy++
+    }
+    const i=f.animal, sp=cfg.breeds[i], fd=sp.food, cycle=sp.blocks*sp[f.region]/300
+    const rounds=Math.min(6,Math.floor(duration/cycle))
+    for (let j=0; j<rounds && f.animals.length; j++) {
+      const n=f.animals.length
+      const a=quote(x[fd],y[fd],n*sp.amount,true,o.tax), e=quote(x[16+i],y[16+i],n,false,o.tax)
+      const tap=wearFactor(j*cycle)
+      if (!a || !e || e.net<=a.net || w.cash<a.net+5*SEED || !gear(w,1,tap)) break
+      if (!trade(w,fd,n*sp.amount,true)) break
+      feedings++
+      well+=162*waterFactor(j*cycle)
+      w.tools[1]-=tap
+      let prod=0
+      for (let k=n-1; k>=0; k--) {
+        const num=harvest(f,i,true,false,random)
+        if (num<0) {
+          f.animals.splice(k,1)
+          spend(w,Math.min(disposalFee(sp.cost)*SEED,w.cash))
+        } else prod+=num
+      }
+      if (prod) {
+        trade(w,16+i,prod)
+        active=true
+      }
+    }
+    if (well-before > 10800+duration*30) wellOver++
+    return {busy,active}
+  }
+  function build(w,day) {
+    const f=w.f, i=f.animal, sp=cfg.breeds[i], fd=sp.food
+    const charge=c => w.cash>=(c+55)*SEED && spend(w,c*SEED)
+    if (f.fields===1 && charge(plots[0])) {
+      f.fields++
+      w.tools[2]-=hoe[0]
+      w.land=day
+    }
+    if (f.fields>=2 && !f.animals.length && !o.noAnimals && charge((w.pen ? 0 : 120)+sp.cost)) {
+      f.animals.push(day)
+      if (!w.pen) w.pen=day
+    }
+    if (f.animals.length && !w.bridge && f.harvests>=10 && charge(100)) w.bridge=day
+    if (f.animals.length && f.animals.length<3 && y[16+i]/x[16+i]>1.4*sp.amount*y[fd]/x[fd] && charge(sp.cost)) {
+      f.animals.push(day)
+    }
+    if (f.fields>=2 && f.fields<9) {
+      const need=hoe[f.fields-1], cost=w.tools[2]<need ? 120 : 0
+      if (charge(plots[f.fields-1]+cost)) {
+        if (cost) w.tools[2]=100
+        w.tools[2]-=need
+        f.fields++
+      }
+    }
+  }
+
+  function deficit(i,day) {
+    return day<=endPause[i] || x[i]*10<stock[i] || y[i]*10<initial[i] ? 0 : Math.max(0,initial[i]-y[i])
+  }
+  function refill(day,slot) {
+    const needs=pending.map((p,i) => Math.min(p,deficit(i,day)))
+    let need=sum(needs)
+    if (!need) return
+    const reused=Math.min(need,market)
+    const mint=Math.min(Math.floor(daily*(slot+1)/4)-issued,Math.floor((need-reused)/SEED))
+    assert.ok(mint>=0)
+    issued+=mint
+    minted+=mint*SEED
+    supply+=mint*SEED
+    market-=reused
+    recycled+=reused
+    let left=reused+mint*SEED
+    for (let i=0; i<needs.length && left; i++) if (needs[i]) {
+      const give=Math.floor(left*needs[i]/need)
+      need-=needs[i]
+      left-=give
+      pending[i]-=give
+      y[i]+=give
+    }
+    assert.equal(left,0)
+  }
+  function allocate() {
+    const b=o.shares.map(s => Math.floor(receipts*s/BPS))
+    receipts-=sum(b)
+    market+=b[0]
+    for (let i=0; i<3; i++) {
+      const add=Math.min(caps[i]-funds[i],Math.floor(b[1]*o.publicWeights[i]/100))
+      funds[i]+=add
+      market-=add
+    }
+    market+=b[1]
+    const saving=Math.min(b[2],5000*SEED-reserve)
+    reserve+=saving
+    market+=b[2]-saving
+    ops+=b[3]
+    supply-=b[4]
+    burned+=b[4]
+  }
+  function closeDay(day,active,busy) {
+    const last6=rows.slice(-6)
+    const activity=Math.min(BPS,Math.floor((active+sum(last6.map(r=>r.active)))*BPS/91))
+    const population=Math.max(91,busy+sum(last6.map(r=>r.busy)))
+    const room=o.cap-Math.ceil(supply/SEED)
+    const raw=room*o.rate*activity/1e8
+    daily=Math.min(o.limit,room,Math.floor(raw))
+    allocate()
+    const spare=i => Math.max(0,x[i]-stock[i])
+    const capacity=Math.min(active,o.kitchen,Math.floor(spare(0)/2),spare(16))
+    const portion=Math.min(capacity, spare(17))
+    if (portion<capacity) milkLimited++
+    portions+=portion
+    const season=Math.floor(day*43200/81000)%4
+    // Official observation uses pre-consumption close prices and seven complete days.
+    if (o.deliver) {
+      history.push(y.map((v,i)=>Math.floor(v*1e6/x[i])))
+      if (history.length>7) history.shift()
+    }
+    const sample=basket.map(i => Math.floor(y[i]*1e6/x[i]))
+    let valid=true
+    for (let i=0; i<x.length; i++) {
+      const alarming=bought[i]+sold[i]>=Math.max(o.minVolume,Math.ceil(stock[i]*o.fraction)) && Math.min(bought[i],sold[i])*100>(bought[i]+sold[i])*30
+      if (alarming) { alarms++; endPause[i]=day+o.review }
+      bought[i]=sold[i]=0
+      if (basket.includes(i) && (endPause[i]>=day || x[i]*10<stock[i] || y[i]*10<initial[i])) valid=false
+      const meal=i===0 ? 2*portion : i===16 || i===17 ? portion : 0
+      x[i]-=meal
+      kitchen[i]+=meal
+      const rule=seasons[i]
+      const use=consume(spare(i),population,Math.round(demand[i]*o.demandScale),o.season ? rule[season] : BPS,
+        o.decay ? rule[4] : 0,carry[i],rot[i])
+      carry[i]=use.carry
+      rot[i]=use.remainder
+      village[i]+=use.village
+      spoil[i]+=use.spoil
+      x[i]-=use.village+use.spoil
+      pending[i]=Math.min(deficit(i,day),Math.floor(initial[i]*.15))
+      assert.equal(stock[i]+flow[i]-kitchen[i]-served[i]-village[i]-spoil[i],x[i])
+      assert.ok(x[i]>0 && y[i]>0 && pending[i]>=0)
+    }
+    close.push({sample,valid})
+    if (close.length>7) close.shift()
+    cpi=null
+    shadow=null
+    if (close.length===7 && close.every(r=>r.valid)) {
+      const index=sum(basket.map((i,j) => {
+        const average=Math.floor(sum(close.map(r=>r.sample[j]))/7)
+        return Math.floor(weights[j]*average/(prices[i]*SEED*1e6))
+      }))
+      if (index>0) {
+        cpi=index/100
+        shadow=Math.min(room,o.limit,Math.floor(raw*Math.floor(Math.sqrt(1e12/index))/BPS))
+        daysValid++
+      }
+    }
+  }
+
+  for (let day=1; day<=o.days; day++) {
+    let active=0,busy=0,retired=0
+    today=0
+    const breedsSold=new Set()
+    if (o.events) {
+      if (funds[2]>=20*SEED) { funds[2]-=20*SEED; eventTotal+=20*SEED }
+      else eventBlocked++
+    }
+    issued=0
+    shuffle(wallets,random)
+    for (let slot=0; slot<4; slot++) {
+      refill(day,slot)
+      for (let k=slot; k<wallets.length; k+=4) {
+        const w=wallets[k], f=w.f
+        const original=f.animals.length
+        f.animals=f.animals.filter(b=>day-b<140)
+        if (original!==f.animals.length) spend(w,Math.min(w.cash,(original-f.animals.length)*disposalFee(cfg.breeds[f.animal].cost)*SEED))
+        w.delivered=false
+        w.reward=0
+        const session=work(w)
+        busy+=session.busy
+        if (session.active) active++
+        if (questsRng()<o.quest && session.busy) {
+          if (today+6*SEED<=100*SEED && w.reward+6*SEED<=36*SEED && funds[0]>=6*SEED) {
+            today+=6*SEED
+            funds[0]-=6*SEED
+            tasks+=6*SEED
+            w.cash+=6*SEED
+          } else if (today+6*SEED<=100*SEED && w.reward+6*SEED<=36*SEED) refused++
+        }
+        if (o.retire && f.animals.length && day-f.animals[0]>=14 && !breedsSold.has(f.animal) && breedsSold.size<3) {
+          const age=day-f.animals[0]
+          const bid=Math.floor(cfg.breeds[f.animal].cost*(140-age)/280)*SEED
+          if (bid && retired+bid<=120*SEED) {
+            if (funds[1]>=bid) {
+              f.animals.shift()
+              breedsSold.add(f.animal)
+              retired+=bid
+              payout+=bid
+              funds[1]-=bid
+              w.cash+=bid
+            } else retireBlocked++
+          }
+        }
+        build(w,day)
+      }
+    }
+    assert.ok(today<=100*SEED)
+    minQuest=Math.min(minQuest,funds[0])
+    if (today>=95*SEED) fullDays++
+    // Additional cash-only counterfactual: under this same income, could
+    // NPCs have reserved the entire 100/day even on days with fewer offers?
+    const reserved=Math.min(100*SEED,shadowQuests)
+    if (reserved<100*SEED) taskGap++
+    shadowQuests=Math.min(caps[0],shadowQuests-reserved+
+      Math.floor(Math.floor(receipts*o.shares[1]/BPS)*o.publicWeights[0]/100))
+    const quota=daily
+    closeDay(day,active,busy)
+    const cash=sum(wallets.map(w=>w.cash))
+    const liquidity=sum(y)
+    assert.ok(wallets.every(w=>w.cash>=0) && reserve<=5000*SEED && market>=0 && issued<=quota)
+    assert.ok(funds.every((v,i)=>v>=0 && v<=caps[i]))
+    assert.equal(attempts,orders+priceSkip+reserveSkip+short)
+    assert.equal(cash+eventTotal+liquidity+sum(funds)+reserve+ops+market+receipts,supply)
+    assert.equal(77000*SEED+minted-burned,supply)
+    assert.ok(supply<=o.cap*SEED)
+    const ratios=y.map((amount,i)=>amount/(x[i]*prices[i]))
+    // Diagnostic level only. Outstanding alerts prevent valid CPI but do not erase spot prices.
+    const ref=sum(basket.map((i,j)=>weights[j]*ratios[i]))/BPS
+    const progress=key=>wallets.length ? rank(wallets.map(w=>w[key] || day+1)) : null
+    rows.push({
+      day,active,busy,issued,quota,nextQuota:daily,cpi,shadow,daysValid,ref,
+      goodsTasks,goodsRewards:goodsRewards/SEED,taskGap,fullDays,minQuest:minQuest/SEED,goodsUsed:sum(served),soldByDish:[...menuCounts],
+      retireBlocked,payout:payout/SEED,eventBlocked,events:eventTotal/SEED,wellOver,
+      plots:sum(wallets.map(w=>w.f.fields)),land:progress('land'),pen:progress('pen'),bridge:progress('bridge'),
+      cash:cash/SEED,liquidity:liquidity/SEED,supply:supply/SEED,minted:minted/SEED,burned:burned/SEED,
+      recycled:recycled/SEED,receipts:receipts/SEED,reserve:reserve/SEED,market:market/SEED,ops:ops/SEED,
+      funds:funds.map(f=>f/SEED),tasks:tasks/SEED,refused,attempts,short,milkShort,berryShort,priceSkip,reserveSkip,orders,paid:paid/SEED,margin:margin/SEED,
+      portion:portions,milkLimited,village:sum(village),spoil:sum(spoil),alerts:alarms,paused:endPause.filter(v=>v>=day).length,
+      minimum:Math.min(...ratios),trades,watering,feedings,well,fees:totalFees/SEED,costs:totalCosts/SEED,
+      milk:x[17],milkPrice:ratios[17],dayValid:cpi!==null
+    })
+  }
+  const users=wallets.map(({id,cash,bridge,pen,f})=>({id,cash,bridge,pen,fields:f.fields,region:f.z,harvests:f.harvests}))
+  return {rows,last:rows.at(-1),x,y,flow,served,kitchen,village,spoil,menuCounts,initial,stock,prices,demand,users}
+}
+
+const checkpoints=[7,14,30,60,90,180,360]
+const scenarios = [
+  ['旧规则对照',{season:false,decay:false,purchase:0}],
+  ['无人点单',{purchase:0}],
+  ['点单意愿 50%',{purchase:.5}],
+  ['服务费 5%',{margin:500}],
+  ['购餐意愿 10%',{purchase:.10}],
+  ['不计自然损耗',{decay:false}],
+  ['不计季节波动',{season:false}],
+  ['无村需与厨房',{demandScale:0,kitchen:0}],
+  ['村需 × 1.5',{demandScale:1.5}],
+  ['村需减半',{demandScale:.5}],
+  ['仅养鸡',{poultry:true}],
+  ['高意愿高预算',{purchase:1,maxBill:300}],
+  ['随机地形',{randomDraw:true}],
+  ['七人经营',{n:7}],
+  ['每日 2 小时',{hours:2}],
+  ['每日 8 小时',{hours:8}],
+  ['发行率 1%',{rate:100}],
+  ['发行率 0.5%',{rate:50}],
+  ['交易税 0.5%',{tax:50}],
+  ['交易税 2%',{tax:200}],
+  ['公共支出压力',{quest:1,events:true,retire:true,deliver:true}],
+  ['次日复核放行',{review:1}],
+  ['原开池深度',{berry:-80}],
+  ['无人经营',{n:0}]
+]
+const longScenarios = [
+  ['总量 ≥ 25',{minVolume:25}],
+  ['总量 ≥ 50',{minVolume:50}],
+  ['总量 ≥ 开池 5%',{fraction:.05}],
+  ['总量 ≥ 开池 10%',{fraction:.10}],
+  ['总量 ≥ 开池 15%',{fraction:.15}],
+  ['市场 77%',{shares:[7700,1000,500,300,500]}],
+  ['市场 80%',{shares:[8000,1000,500,250,250]}],
+  ['市场 82%',{shares:[8200,1000,200,300,300]}],
+  ['草莓 220、甘蔗 1,000',{berry:-80}],
+  ['草莓 380、甘蔗 648',{berry:80}],
+  ...[[70,20,10],[60,30,10],[55,35,10],[55,30,15]].map(publicWeights=>[
+    publicWeights.join('/'),{quest:1,events:true,retire:true,deliver:true,publicWeights}
+  ])
+]
+export function suite() {
+  const paths = (options,count) => Array.from({length:count}, (_,j) => {
+    const run=simulate({...options,seed:2312+7919*j})
+    return run.rows.filter(r=>checkpoints.includes(r.day))
+  })
+  const base=paths({days:360},100)
+  const stress=scenarios.map(([label,o])=>[label,paths(o,o.n===0?1:24).map(rows=>rows.at(-1))])
+  const late=longScenarios.map(([label,o])=>[label,paths({...o,days:360},16).map(rows=>rows.filter(r=>r.day===90 || r.day===360))])
+  return {base,stress,late}
+}
+
+export function starterSales(i,opening=baselineStock[i]) {
+  const z=starter.indexOf(i), units=cfg.crops[i].units
+  let x=opening,y=x*prices[i]*SEED,first,last,bundle=0
+  for (let round=0;round<bags[z];round++) {
+    for (let seat=1;seat<=13;seat++) {
+      const t=quote(x,y,units,false,defaults.tax)
+      x+=units
+      y-=t.gross
+      if (!round && seat===1) first=t.net
+      if (!round && seat===13) last=t.net
+      if (seat===13) bundle+=t.net
+    }
+  }
+  return [first/SEED,last/SEED,bundle/SEED]
+}
+
+// A stand-alone ledger replay on a COPY of day 30. This intentionally never
+// enters simulate(), suite(), the shadow price, or any calibration path.
+export function optionalLedger({prizes=8,timeout=true}={}) {
+  assert.ok(Number.isInteger(prizes) && prizes>=0 && prizes<=13)
+  const {users,x,y,last}=simulate({days:30,seed:2312})
+  const cents=n=>Math.round(n*SEED)
+  const wallets=users.sort((a,b)=>b.cash-a.cash)
+  const cash=()=>sum(wallets.map(w=>w.cash))
+  const before=cash(),poolBefore=sum(y)
+  let receipts=0,escrow=0
+  const pay=(w,amount)=>{
+    assert.ok(w.cash>=amount && amount>=0)
+    w.cash-=amount
+  }
+  const charge=(w,amount)=>{pay(w,amount);receipts+=amount}
+  // First pen used the free one-use hammer. Only its replacement is charged.
+  assert.ok(wallets[0].pen && wallets[0].bridge)
+  const pen=800*SEED,hammer=toolPrices[7005]*SEED,rename=100*SEED
+  charge(wallets[0],pen+hammer)
+  charge(wallets[1],rename)
+  // Assume the sole available wish stock is a donation of ordinary wheat
+  // seed. It is paid for once, moves to escrow and cannot refill any pool.
+  const unit=cfg.crops[0].seedCost*SEED
+  const donation=unit*prizes
+  charge(wallets[2],donation)
+  const seeds=wallets.map(()=>0)
+  const eligible=wallets.length,stake=5*SEED
+  for (let i=0;i<prizes;i++) {
+    pay(wallets[i],stake)
+    escrow+=stake
+  }
+  const pending=escrow
+  assert.equal(cash()+escrow+receipts,before)
+  const refunded=timeout && prizes ? stake : 0
+  const winners=prizes-(refunded ? 1 : 0)
+  if (refunded) wallets[winners].cash+=refunded
+  const settled=winners*stake
+  receipts+=settled
+  escrow-=settled+refunded
+  assert.equal(escrow,0)
+  let p2p=0,fees=0
+  for (let i=0;i<winners;i++) seeds[i]++
+  for (let i=0;i<winners;i++) {
+    const buyer=(i+1)%eligible
+    const fee=Math.ceil(unit*200/BPS)
+    assert.ok(seeds[i]>0 && buyer!==i)
+    pay(wallets[buyer],unit)
+    wallets[i].cash+=unit-fee
+    seeds[i]--
+    seeds[buyer]++
+    receipts+=fee
+    fees+=fee
+    p2p+=unit
+  }
+  const stockLeft=prizes-winners
+  assert.equal(sum(seeds)+stockLeft,prizes)
+  // Assume one tier-one encounter in each region. A scout itself costs
+  // no SEED. A feed consumes the entire recipe whatever the taming result.
+  let taxes=0,principal=0
+  const feeds=starter.map((i,z)=>{
+    const w=wallets.find(w=>w.region===z && w.bridge && w.harvests>=10-2*z)
+    const units=5
+    const sale=quote(x[i],y[i],units,true,defaults.tax)
+    assert.ok(w && sale && x[i]>units)
+    pay(w,sale.net)
+    x[i]-=units
+    y[i]+=sale.gross
+    receipts+=sale.tax
+    taxes+=sale.tax
+    principal+=sale.gross
+    return sale.net
+  })
+  assert.equal(sum(y)-poolBefore,principal)
+  assert.equal(before-cash(),receipts+principal)
+  assert.equal(receipts,pen+hammer+rename+donation+settled+fees+taxes)
+  // End-of-day allocation, not a same-transaction subsidy or a mint.
+  const carry=cents(last.receipts)
+  const b=defaults.shares.map(weight=>Math.floor((receipts+carry)*weight/BPS))
+  const publicTopup=sum(defaults.publicWeights.map((weight,i)=>
+    Math.min(Math.floor(b[1]*weight/100),defaults.publicCaps[i]*SEED-cents(last.funds[i]))))
+  const reserveTopup=Math.min(b[2],5000*SEED-cents(last.reserve))
+  const deferred=b[0]+b[1]-publicTopup+b[2]-reserveTopup
+  const remainder=receipts+carry-sum(b)
+  assert.equal(receipts+carry,deferred+publicTopup+reserveTopup+b[3]+b[4]+remainder)
+  return {before,after:cash(),pen,hammer,rename,donation,eligible,pending,settled,refunded,winners,stockLeft,
+    noStock:eligible-prizes,p2p,fees,feeds,principal,taxes,receipts,carry,deferred,publicTopup,reserveTopup,
+    ops:b[3],burn:b[4],remainder}
+}
+
+function supplementalReport() {
+  const a=optionalLedger()
+  const money=n=>format(n/SEED,2)
+  return [
+    '## 独立复核其他收支',
+    '取首条路径第 30 日的 13 个钱包和商品池，复制账本核算一个游戏月内的一组指定交易。假设均已激活超过 27,000 刻，具备经营和许愿资格。仅检查钱和物的去向，不估算发生频率，不改动上表。下表金额为 SEED。',
+    table(['条件','玩家合计净支出','财政收入','其他去向'],[
+      ['1 次付费改名',money(a.rename),money(a.rename),'首命名免费，已命名角色才付费'],
+      ['开第 2 栏',money(a.pen+a.hammer),money(a.pen+a.hammer),'栏位 800，首把锤已用尽，另买一把 80'],
+      ['捐入 8 袋小麦种子',money(a.donation),money(a.donation),'先按商店价采购，捐入奖池本身不收费'],
+      ['许愿 13 人各请求一次',money(a.settled),money(a.settled),'仅 8 件可用，锁款 '+money(a.pending)+'，超时退 '+money(a.refunded)+'，余 1 件'],
+      ['转售 7 袋种子',money(a.fees),money(a.fees),'成交 '+money(a.p2p)+'，卖家净收 '+money(a.p2p-a.fees)],
+      ['3 次首档投喂',money(sum(a.feeds)),money(a.taxes),'食材本金 '+money(a.principal)+' 回商品池'],
+      ['合计',money(a.before-a.after),money(a.receipts),'先扣托管，结算后才确认收入']
+    ]),
+    '许愿每人选择 5 档，按仅有这批库存、全部请求先于出奖的情景计算。5 人无库存不付款，7 人获奖后各按 5 枚转售给另一玩家，逐笔扣 2%。三地各假设一只首档来访，买入小麦、甘蔗、土豆各 5 份，含税依次为 '+a.feeds.map(money).join('、')+'。通路已修好，侦察不收费。投喂失败照样消耗，不假设宠物回购、抽卡收入或驯服收益。',
+    '钱包合计由 '+money(a.before)+' 降至 '+money(a.after)+'。按日结时余额不再变动试算，加未分尾差 '+money(a.carry)+'，公共分账已满，超额回流后市场待拨 '+money(a.deferred)+'，战略与运营各 '+money(a.ops)+'，销毁 '+money(a.burn)+'，结转 '+money(a.remainder)+'。待拨资金需等合格缺口才能入池，演算不额外发行。'
+  ].join('\n\n')
+}
+
+const format=(n,digits=0)=>n.toLocaleString('en-US',{minimumFractionDigits:digits,maximumFractionDigits:digits})
+const med=(g,key,p=.5)=>rank(g.map(row=>row[key]),p)
+const fmt=(g,k,d=0)=>format(med(g,k),d)
+const total=(g,k)=>sum(g.map(r=>r[k]))
+const line=cells=>'| '+cells.join(' | ')+' |'
+const table=(heading,rows)=>[line(heading),line(heading.map((_,i)=>i?'---:':'---')),...rows.map(line)].join('\n')
+function difference(g,b) {
+  const change=rank(g.map((row,j)=>row.ref-b[j].ref))
+  return format(Math.abs(change)<.005 ? 0 : change,2)
+}
+const group=(g,day)=>g.map(rows=>rows.find(row=>row.day===day))
+
+export function render({base,stress,late}) {
+  const d=group(base,90),end=group(base,360),paired=d.slice(0,24)
+  const stressed=stress.find(([label])=>label==='公共支出压力')[1]
+  const budget=late.filter(([label])=>/^\d+\//.test(label))
+  const stressDefault=budget.find(([label])=>label==='60/30/10')[1]
+  const pressed=group(stressDefault,360)
+  const used=stress.reduce((s,[,g])=>s+g.length,0)
+  const nLong=late.reduce((s,[,g])=>s+g.length,0)
+  const out=[
+    '# Genesis 13 开服经济复算',
+    'Ver. 004 · 1× 时钟 · 离线模拟 · [货币制度](MONETARY.zh-CN.md) · [农牧规则](README.md)',
+    '**建议先用 13 套试运行，按第 30、60、90 日复核。** 七品参考值从 100 降到第 90 日的 '+fmt(d,'ref',2)+'，第 360 日为 '+fmt(end,'ref',2)+'。长期供给压力仍在。暂缓新增付费农场、自动补货和 CPI 干预，保留人工复核。不要把缺货推高的指数当成经营改善。',
+    '保留初始 77,000 SEED、存量上限 240,000、日率 0.75%、每日最多 1,000、交易税 1%。草莓开池从 220 调到 300，甘蔗从 1,000 调到 824。两者等额调动 880 SEED，27 池合计仍为 73,000。公共补充分配由 70/20/10 调到 60/30/10，委托、活体、活动余额上限仍为 1,400/400/200。',
+    '## 经营进度与账本',
+    table(['UTC 日','地块','玩家 SEED','池内 SEED','累计增发','累计销毁','总供应','参考值 P10 / P50 / P90'],
+      checkpoints.map(day=>{
+        const g=group(base,day)
+        return [day,...['plots','cash','liquidity','minted','burned','supply'].map(k=>fmt(g,k)),[.1,.5,.9].map(p=>format(med(g,'ref',p),2)).join(' / ')]
+      })),
+    '各列独立取 100 条路径的最近秩中位数，金额按整枚展示。逐条以分核对，不能把各列中位数相加。第 90 日累计财政收入含玩家经营支出 '+fmt(d,'costs')+'、交易税 '+fmt(d,'fees')+'、餐饮服务费 '+fmt(d,'margin')+'。累计回流入池 '+fmt(d,'recycled')+'，不重复计入增发。每天先用回流，再按 4 个六小时窗口的累计预算补缺。期末含当日财政分配，次日补池尚未入账。',
+    '第二地、首栏、通路的中位解锁日分别为第 '+['land','pen','bridge'].map(k=>fmt(d,k)).join('、')+' 日。前 90 日每钱包日均约 '+format(med(d,'watering')/(90*13),1)+' 次地块浇水、'+format(med(d,'feedings')/(90*13),1)+' 次喂养、'+format(med(d,'trades')/(90*13),1)+' 笔商品交易，按地块计数，批处理可减少点击。持续照料是较强假设。',
+    '### 新手同时卖出',
+    table(['地区','作物 × 起步袋数','第 1 笔','第 13 笔','每轮排末者累计'],
+      starter.map((i,z)=>[['平原','海岸','高地'][z],['小麦 × 6','甘蔗 × 4','土豆 × 3'][z],...starterSales(i).map(n=>format(n,2))])),
+    '各地单独让 13 名玩家按固定顺序逐茬售出，晴天、无补池，扣 1% 税。前两列为第一茬，末列用尽该地起步袋。原甘蔗池第 13 笔为 '+format(starterSales(7,1000)[1],2)+'。调整会增加同品连续卖出的滑点。',
+    '## 酒馆、村庄和物价',
+    '90 日合计 '+format(total(d,'attempts'))+' 次点单意愿中，成交 '+format(total(d,'orders'))+' 次。库存不足 '+format(total(d,'short'))+' 次，其中涉及草莓 '+format(total(d,'berryShort'))+' 次。另有 '+format(total(d,'priceSkip'))+' 次超出心理预算，'+format(total(d,'reserveSkip'))+' 次会动用周转金。每条路径的餐费中位数为 '+fmt(d,'paid',2)+'，只将 10% 加价部分计入财政，食材本金返还各池。付费单逐项按未税买价结算，成交后每种库存不得低于开池一半。',
+    '每日公共厨房最多 3 份，按活跃农场和余粮取小，每份用小麦 2、鸡蛋 1、牛奶 1。90 日中位共 '+fmt(d,'portion')+' 份，'+d.filter(r=>!r.portion).length+'/100 条路径零出餐。牛奶构成瓶颈的中位天数为 '+fmt(d,'milkLimited')+'。随后按七日收获地块日均数与 13 的较大值、当季倍率和小数余量扣除村庄需求，最后对剩余超开池部分计损耗。两项中位消耗分别为 '+fmt(d,'village')+' 和 '+fmt(d,'spoil')+' 件。缺口不结转，不消耗玩家背包。',
+    '七品参考值将日末池内资金与库存之比相对开池价格归一，再按小麦、玉米、胡萝卜、土豆、鸡蛋、牛奶、羊毛 25/15/10/10/15/15/10 加权。影子 CPI 使用连续 7 日消费前收盘均价，篮子中任一池深度低于开池 10% 或被暂停就缺测。第 90 日有效读数覆盖 '+d.filter(r=>r.dayValid).length+'/100 条路径，前 90 日可观测天数中位数为 '+fmt(d,'daysValid')+'。买卖双方中较小一侧的成交量占比超过 30% 会暂停补池，中位 '+fmt(d,'paused')+' 池暂停。正常买饲料也可能触发，需查交易明细，不直接认定作弊。',
+    '## 同种子对照',
+    '每组取前 24 个种子，差值为各路径相对同种子基准的变化再取中位数。旧规则仅关掉付费餐、季节和损耗，仍用相同资金和库存。表中配对差值与两列中位数之差可能不同。无人经营只核一次。高意愿高预算按每天愿点一次且最多付 300，复核组假设每次暂停经过一天人工核对后放行。',
+    table(['第 90 日','参考值','差值','地块','成交餐数','缺货拒单','损耗'],
+      [['配对基准',paired],...stress].map(([label,g])=>[label,fmt(g,'ref',2),g.length===1?'—':difference(g,paired),...['plots','orders','short','spoil'].map(k=>fmt(g,k))])),
+    '### 360 日敏感性',
+    '前 16 个种子再跑至第 360 日。总量选项只在成交量达到所列门槛时检查双向比例。三档财政对照按市场、公共、战略、运营、销毁分别为 77/10/5/3/5、80/10/5/2.5/2.5、82/10/2/3/3。均未启用。草莓的额外深度完全由甘蔗等额换出。',
+    table(['对照','90 日缺货','360 日缺货','360 日参考值','差值','有效 CPI 天数'],
+      [['基准',base.slice(0,16)],...late.filter(([name])=>!/^\d+\//.test(name))].map(([label,g])=>{
+        const a=group(g,90),b=group(g,360)
+        return [label,fmt(a,'short'),fmt(b,'short'),fmt(b,'ref',2),difference(b,end),fmt(b,'daysValid')]
+      })),
+    '### 公共预算压力',
+    '每天尝试浇水奖励及每钱包一份新产交货。小麦、胡萝卜、土豆、玉米、鸡蛋和牛奶先核销实际产量再卖余货。取模板上限、近七日估值与当下含税采购成本最低者，每钱包最多 36，全服最多 100。假设当天能接到并完成对应委托，未模拟委托刷新、跨日占款与合成。另尝试回收已养 14 日以上健康动物，每种 1 只、最多 3 只、合计不超 120。活动测试每天尝试付 20，不计二次回流。',
+    table(['补充比例','90 日活体拒付','360 日活体拒付','活动缺资日','委托缺资拒单','委托最低余额','足额 100 缺口日'],
+      budget.map(([label,g])=>{
+        const b=group(g,360)
+        return [label,fmt(group(g,90),'retireBlocked'),...['retireBlocked','eventBlocked','refused','minQuest','taskGap'].map(k=>fmt(b,k,k==='minQuest'?2:0))]
+      })),
+    '基准经营只模拟浇水，360 日内 '+end.filter(r=>r.refused).length+'/100 条路径缺资。加入交货、回收与活动后，60/30/10 在前 90 日有 '+stressed.filter(r=>r.refused).length+'/24 条路径因委托资金不足拒单，实物交货中位 '+fmt(stressed,'goodsTasks')+' 笔，最紧张时仍余 '+format(Math.min(...stressed.map(r=>r.minQuest)),2)+'。表中活体拒付按请求次数计，同一只可能次日重试。',
+    '60/30/10 下 360 日委托支出中位 '+fmt(pressed,'tasks')+'，其中 '+fmt(pressed,'goodsRewards')+' 来自 '+fmt(pressed,'goodsTasks')+' 笔实物交货。'+pressed.filter(r=>r.refused>0).length+'/16 条路径出现过委托资金不足。表中拒付仅计对应分账余额不足，未计超限额请求。最后一列在独立账本按相同收入尝试每天支出 100，检验现金覆盖。新比例缓解了活体拒付，长期高负荷下委托可用性更差，应在第 90 日复核。',
+    supplementalReport(),
+    '## 复算范围',
+    '13 个角色分属 13 个钱包，平原、海岸、高地各 5/4/4 场。住房按 70/25/5 抽取。初始玩家余额为零，每场一块地，每天 4 小时并行生长，按预期单位时间收益加随机偏好选作物，考虑首浇、再生、天气、工具磨损、扩地、首栏最多三只动物、饲料和寿命。每钱包一座农场，按次及时照料。半数有效耕作日尝试浇水委托。每钱包每天有 25% 意愿等概率选一道菜，保留 55，最多花 100。这些是测算假设，不能当作真实转化率或硬性价格限制。',
+    '计入首浇、耐久和井水折扣。井水按用量估计，未按分钟排队。未模拟宠物和驯服收益、其他付费渠道、玩家间交易、断签惩罚、链上执行费及多人共用钱包。每个经营时段集中结算，未复刻逐刻交互。各组复用初始种子，经营选择改变后随机序列可能分叉。',
+    '共 '+format(base.length+used+nLong)+' 条路径、'+format((base.length+nLong)*360+used*90)+' 个 UTC 结算日。种子从 2312 开始，步长 7919。逐日检查 27 池库存、三项预算、总供应与全部账户余额。运行目录为 `contracts/ver-004`。',
+    '```sh\nnode --test scripts/pilot-balance.test.mjs\nnode scripts/pilot-balance.mjs --check\nnode scripts/pilot-balance.mjs --json\n```'
+  ]
+  return out.join('\n\n')+'\n'
+}
+
+if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
+  const mode=process.argv[2]??'--print'
+  if (!['--check','--write','--json','--print'].includes(mode)) throw Error('Use --check, --write, --json or --print')
+  const result=suite()
+  if (mode==='--json') process.stdout.write(JSON.stringify(result)+'\n')
+  else {
+    const body=render(result)
+    if (mode==='--write') writeFileSync(report,body)
+    else if (mode==='--check') {
+      if (readFileSync(report,'utf8')!==body) throw Error('Regenerate PILOT-BALANCE.zh-CN.md with --write')
+      console.log('Genesis 13 pilot balance report verified.')
+    } else process.stdout.write(body)
+  }
+}

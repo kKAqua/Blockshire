@@ -29,7 +29,7 @@ interface ITavernGoods {
 /// @notice Compiled into this round's SEED. The only two input collections are fixed by Homestead.
 /// No keeper builds the board, no admin chooses its targets, and the store has no mint role.
 abstract contract Tavern is ReentrancyGuard {
-    address public immutable issuer;
+    address public issuer; // assigned once in the constructor, no setter
 
     struct Request {
         address asset;

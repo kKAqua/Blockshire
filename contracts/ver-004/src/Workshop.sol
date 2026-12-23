@@ -12,7 +12,7 @@ import {Homestead} from "./Homestead.sol";
 import {FarmBalance} from "./FarmBalance.sol";
 import {FarmRules} from "./FarmRules.sol";
 import {TalentLogic} from "./TalentLogic.sol";
-import {Inventory, TOOL_DURABILITY} from "./GenesisAssets.sol";
+import {Inventory, Seed, TOOL_DURABILITY} from "./GenesisAssets.sol";
 import {IRoundAccess} from "./IRoundAccess.sol";
 import {OfficialStore} from "./OfficialStore.sol";
 import {Traits} from "./Traits.sol";
@@ -39,6 +39,7 @@ contract Workshop is ReentrancyGuard, FarmScope {
     uint256 public constant HOE = 7004;
     uint256 public constant HAMMER = 7005;
     uint256 public constant SICKLE = 7006;
+    Seed private currency; // constructor only
     uint256 private constant DAY = FarmRules.DAY_TICKS;
     uint256 public constant EVAPORATION = 8;
     uint256 private constant WORKSHOP_NPC = 2;
@@ -130,6 +131,7 @@ contract Workshop is ReentrancyGuard, FarmScope {
 
     constructor(Homestead farm, address ranch_) {
         home = farm;
+        currency = Seed(address(farm.currency()));
         talents = farm.talentLogic();
         balance = farm.balanceRules();
         ranch = ranch_;
@@ -218,7 +220,7 @@ contract Workshop is ReentrancyGuard, FarmScope {
         OfficialStore store = OfficialStore(home.attributes().inventory());
         (,, OfficialStore.Price memory p) = store.quote(address(home.items()), id);
         if (p.sale == 0 || p.sale > maxPayment || p.version != version) revert UnavailableTool();
-        home.currency().safeTransferFrom(msg.sender, address(store.pool()), p.sale);
+        IERC20(address(currency)).safeTransferFrom(msg.sender, address(store.pool()), p.sale);
         home.makeSupply(msg.sender, id, 0, 0);
         emit ToolPurchased(msg.sender, id, p.sale, version);
     }
@@ -263,7 +265,7 @@ contract Workshop is ReentrancyGuard, FarmScope {
         (uint256 cost, uint256 wearCost) = expansionCost(pen, index);
         if (cost != expectedCost || (expectedWear != 0 && wearCost != expectedWear)) revert InvalidExpansion();
         _wear(msg.sender, pen ? HAMMER : HOE, wearCost);
-        home.currency().safeTransferFrom(msg.sender, home.shop(), cost);
+        IERC20(address(currency)).safeTransferFrom(msg.sender, home.shop(), cost);
         if (pen) {
             land.pens = index + 1;
             // No rain credit from before construction.
@@ -325,7 +327,7 @@ contract Workshop is ReentrancyGuard, FarmScope {
         uint256 tick = _tick();
         (uint256 debt, uint256 prior) = _debt(msg.sender, tick);
         uint256 full = WELL_CAPACITY * bps / 10000;
-        uint256 cost = (full * (uses - left) + uses - 1) / uses;
+        uint256 cost = currency.mealAdjusted(msg.sender, (full * (uses - left) + uses - 1) / uses, 1);
         if (debt > (WELL_CAPACITY - cost) * prior) revert LowWater();
         uint32 period = balance.wellRecovery();
         wells[msg.sender] = Well((debt * period + prior - 1) / prior + cost * period, tick, period);
@@ -343,7 +345,7 @@ contract Workshop is ReentrancyGuard, FarmScope {
 
     function _spend(address player, uint256 id, uint256 amount) private {
         if (amount == 0 || usesLeft(player, id) < amount) revert UnavailableTool();
-        uint256 cost = talents.wear(player) * balance.actionWear(id);
+        uint256 cost = currency.mealAdjusted(player, talents.wear(player) * balance.actionWear(id), 0);
         uint256 spent = home.items().wearTool(player, id, cost);
         Charge storage c = charges[player][id];
         if (spent == uint256(talents.durability(id)) * 10000) {

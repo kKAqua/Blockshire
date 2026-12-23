@@ -24,6 +24,7 @@ interface INpcHome {
 }
 
 interface IQuestPolicy {
+    function questCash() external view returns (uint256);
     function mark(address player, uint256 item) external view returns (uint256);
     function used(address player, uint256 item) external view returns (uint256);
     function redeem(address player, uint256 item, uint256 units, uint256 start) external;
@@ -320,7 +321,12 @@ contract NpcBoard is ReentrancyGuard, FarmScope {
         uint256 walletUsed = walletReserved + (personal[player].utcDay == utcDay ? personal[player].amount : 0);
         if (globalBudget > globalUsed) globalAvailable = globalBudget - globalUsed;
         if (walletBudget > walletUsed) walletAvailable = walletBudget - walletUsed;
-        uint256 cash = seed.availableReserve();
+        uint256 cash;
+        if (address(policy) == address(0)) cash = seed.availableReserve();
+        else {
+            uint256 funded = policy.questCash();
+            if (funded > globalReserved) cash = funded - globalReserved;
+        }
         if (cash < globalAvailable) globalAvailable = cash;
     }
 
