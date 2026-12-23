@@ -1,6 +1,6 @@
 # Blockshire Project Documentation
 
-**[SEED issuance, commodity markets and public finances](ver-004/MONETARY.en.md)** · Adopted policy and seven diagrams for the next release. Calibration and on-chain settlement are pending.
+**[SEED issuance, commodity markets and public finances](ver-004/MONETARY.en.md)** · Genesis 13 candidate for a fresh deployment. See the [balance study](ver-004/PILOT-BALANCE.zh-CN.md) and [internal review](ver-004/REVIEW.zh-CN.md) in Chinese.
 
 **[Ver. 004 RC4](ver-004/MECHANICS.en.md) · Pending a fresh deployment.** [White paper and diagrams](MECHANICS.en.md#v004) · [Practice in Editor](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) · [Release checks](ver-004/MECHANICS.en.md#release)
 
@@ -24,7 +24,7 @@ Contracts are authoritative for rules and saves. Admission, inventory, ownership
 
 ## Admission and draws
 
-Activation initially costs 1 Base Sepolia test USDC and locks a 1,000 SEED starter quote. The first equip of each character token in any generation earns one grant. A wallet can earn grants from multiple tokens. Transfers preserve that history. The original wallet can [claim later](ver-004/MECHANICS.en.md#grant) if the pool lacks funds. Check founder availability before activating. A founder application unlocks an initial house and farm draw for the same applicant. After allocation of all 13 founders, the administrator may offer remaining houses or farms in limited batches for SEED or test USDC. Each equipped house receives a notice. Every active wallet can open **Genesis draw** from the Wishing Pool, even without a character. [Supply and release rules](ver-004/MECHANICS.en.md#draw)
+Activation costs 1 Base Sepolia test USDC by default. Activation and first equip pay no SEED. Each character has one [starter planting allowance](ver-004/MECHANICS.en.md#grant) tied to the first eligible farm. Plains get six wheat plantings, coastal farms get four sugarcane plantings and highland farms get three potato plantings. Transfers preserve prior use. Check founder availability before activating. A founder application unlocks an initial house and farm draw for the same applicant. After allocation of all 13 founders, the administrator may offer remaining houses or farms in limited batches for SEED or test USDC. Each equipped house receives a notice. Every active wallet can open **Genesis draw** from the Wishing Pool, even without a character. [Supply and release rules](ver-004/MECHANICS.en.md#draw)
 
 ## Genesis and later generations
 
@@ -38,7 +38,7 @@ Genesis has 39 ERC-721 houses and 39 ERC-721 farms. Each wallet initially equips
 
 ## Farming and trading
 
-One day lasts 30 minutes at the default 1× clock. Planted crops progress with elapsed ticks. Bonuses stay local to each farm. Removing a farm restores regional base growth. Three berries can yield twice under the same deadline. Adopted animals keep aging in the bag and remain tradeable after death. Player sales settle payment and delivery together. The 160,000 SEED supply is fixed. Treasury owners can withdraw free assets subject to [reservation checks](ver-004/MECHANICS.en.md#vault).
+One day lasts 30 minutes at the default 1× clock. Planted crops progress with elapsed ticks. Bonuses stay local to each farm. Removing a farm restores regional base growth. Three berries can yield twice under the same deadline. Adopted animals keep aging in the bag and remain tradeable after death. Player sales settle payment and delivery together. Supply starts at 77,000 SEED with a 240,000 cap. Eligible pool deficits use recycled receipts before limited issuance. The tavern, public kitchen, village and spoilage consume real inventory in separate entries. Paid expansion starts closed. Treasury owners can withdraw free assets subject to [reservation checks](ver-004/MECHANICS.en.md#vault).
 
 ## Wild monsters and pets
 

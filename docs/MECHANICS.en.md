@@ -5,7 +5,7 @@
 
 **[Genesis 13 monetary rules and diagrams](ver-004/MONETARY.en.md)** · [Opening inventories](ver-004/ECONOMY.zh-CN.md) · [Player guide](ver-004/MECHANICS.en.md)
 
-[Real-world references](ver-004/MONETARY.en.md#real) · [Fund flows](ver-004/MONETARY.en.md#flow) · [Quotes](ver-004/MONETARY.en.md#pool) · [Issuance and burns](ver-004/MONETARY.en.md#mint) · [Taxes and budgets](ver-004/MONETARY.en.md#budget) · [Price index](ver-004/MONETARY.en.md#index) · [Goods and consumption](ver-004/MONETARY.en.md#goods) · [Calibration](ver-004/MONETARY.en.md#release)
+[Real-world references](ver-004/MONETARY.en.md#real) · [Fund flows](ver-004/MONETARY.en.md#flow) · [Quotes](ver-004/MONETARY.en.md#pool) · [Issuance and burns](ver-004/MONETARY.en.md#mint) · [Taxes and budgets](ver-004/MONETARY.en.md#budget) · [Price index](ver-004/MONETARY.en.md#index) · [Goods and consumption](ver-004/MONETARY.en.md#goods) · [Calibration](ver-004/MONETARY.en.md#release) · [Genesis 13 study](ver-004/PILOT-BALANCE.zh-CN.md) · [Internal review](ver-004/REVIEW.zh-CN.md)
 
 Players earn SEED from sales and receive supplies on first equip. Official quotes follow real inventory and reserves. A daily budget controls new issuance. Taxes and spending move existing SEED. Burns reduce supply. The two tax arrows describe opposite trade directions.
 
@@ -27,6 +27,8 @@ flowchart TD
     T --> B["Burn SEED"]
     B -.->|Room for future issuance only| I
 ```
+
+The five tavern dishes use real ingredients. Only the service margin enters fiscal receipts. Public allocations replenish quests, livestock and events at 60%, 30% and 10% respectively. Prices are observed without automatic monetary intervention.
 
 These rules apply to fresh Genesis 13 deployments. Existing rounds keep their contracts and assets.
 
@@ -141,8 +143,9 @@ Repeated taming is allowed. Each wallet initially equips up to three pets in tot
 flowchart TD
   A["Rename and draw receipts in SEED"] --> T["Unallocated income"]
   S["Settled charges and taxes"] --> T
-  T --> R["Markets and public budgets"]
-  R --> J["Product pools and funded quests"]
+  T --> R["Market funding"]
+  T --> J["Separate quest, livestock and event budgets"]
+  R --> K["Eligible commodity pools"]
   T --> P["Burn"]
   T --> W["Operations"]
   T --> N["Strategic reserve"]

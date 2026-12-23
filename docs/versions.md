@@ -8,9 +8,9 @@
 
 ## Ver. 004
 
-**2026-12-23 · 后续制度设计**　[经济白皮书](ver-004/MONETARY.zh-CN.md) · [English](ver-004/MONETARY.en.md)。规则已采纳，示例金额用于试算。链上结算和独立部署待完成。
+**2026-12-24 · Genesis 13 经济候选**　[经济白皮书](ver-004/MONETARY.zh-CN.md) · [English](ver-004/MONETARY.en.md)。结算合约与工具已同步，待独立部署。见[13 人复算](ver-004/PILOT-BALANCE.zh-CN.md)和[本轮复核](ver-004/REVIEW.zh-CN.md)。
 
-**Ver. 004 RC4** 为待部署候选版。目标为 Base Sepolia、初始 10×。动物从入栏或上次进食起分阶段进入饥饿、停产、濒死和死亡。自动喂食槽按已建牧栏一次性付费解锁，初始每栏 120 SEED，整栏共享 48 餐。按每只动物的进食时间分配，同时到期又缺粮时轮流优先。生产开始后按饥饿间隔补喂，收取后自动改为按濒死间隔补喂。详见[动物照料](ver-004/README.md#care)和[开局预算](ver-004/ECONOMY.zh-CN.md)。
+**Ver. 004 RC4** 为待部署候选版。目标为 Base Sepolia、默认 1×。动物从入栏或上次进食起分阶段进入饥饿、停产、濒死和死亡。自动喂食槽按已建牧栏一次性付费解锁，初始每栏 80 SEED，整栏共享 48 餐。按每只动物的进食时间分配，同时到期又缺粮时轮流优先。生产开始后按饥饿间隔补喂，收取后自动改为按濒死间隔补喂。详见[动物照料](ver-004/README.md#care)和[开局预算](ver-004/ECONOMY.zh-CN.md)。
 
 [Ver. 004 RC3 源码](https://github.com/kKAqua/Blockshire/tree/859b1efa92ca452b1e8f96e47a1ab0c2504100fa/contracts/ver-004/)取消喂食模式选择，仍按单只存粮。仅已有 RC3 部署进度的账户使用 [RC3 恢复页](https://kkaqua.github.io/Blockshire/ver-004/rc3/deploy/)。
 

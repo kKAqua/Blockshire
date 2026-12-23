@@ -3,9 +3,9 @@
 <a id="economy"></a>
 ## 专章 · 单一货币与公共财政
 
-**[Genesis 13 货币制度与七张流程图](ver-004/MONETARY.zh-CN.md)** · [开池清单与复算](ver-004/ECONOMY.zh-CN.md) · [游玩规则](ver-004/README.md)
+**[Genesis 13 货币制度与流程图](ver-004/MONETARY.zh-CN.md)** · [开池清单与复算](ver-004/ECONOMY.zh-CN.md) · [游玩规则](ver-004/README.md)
 
-[现实参考](ver-004/MONETARY.zh-CN.md#real) · [资金流](ver-004/MONETARY.zh-CN.md#flow) · [成交报价](ver-004/MONETARY.zh-CN.md#pool) · [发行与销毁](ver-004/MONETARY.zh-CN.md#mint) · [税收与预算](ver-004/MONETARY.zh-CN.md#budget) · [物价指数](ver-004/MONETARY.zh-CN.md#index) · [生产与消费](ver-004/MONETARY.zh-CN.md#goods) · [待测参数](ver-004/MONETARY.zh-CN.md#release)
+[现实参考](ver-004/MONETARY.zh-CN.md#real) · [资金流](ver-004/MONETARY.zh-CN.md#flow) · [成交报价](ver-004/MONETARY.zh-CN.md#pool) · [发行与销毁](ver-004/MONETARY.zh-CN.md#mint) · [税收与预算](ver-004/MONETARY.zh-CN.md#budget) · [物价指数](ver-004/MONETARY.zh-CN.md#index) · [生产与消费](ver-004/MONETARY.zh-CN.md#goods) · [试运行复核](ver-004/MONETARY.zh-CN.md#release) · [13 人测算](ver-004/PILOT-BALANCE.zh-CN.md) · [专项复核](ver-004/REVIEW.zh-CN.md)
 
 玩家通过卖货获得 SEED。首次装配改给起步生产资料，官方商品按真实库存和储备动态成交。全服按日计算新增额度，收税和预算划拨只转移存量，实际销毁减少总供应。下图中买方税和卖方税分别用于两个交易方向。
 
@@ -141,8 +141,9 @@ flowchart TD
 flowchart TD
   A["改名与抽卡的 SEED 收入"] --> T["待分配收入"]
   S["已结算费用与交易税"] --> T
-  T --> R["市场与公共预算"]
-  R --> J["商品池与已预留委托"]
+  T --> R["市场补池资金"]
+  T --> J["委托、动物和活动分账"]
+  R --> K["满足条件的商品池"]
   T --> P["实际销毁"]
   T --> W["运营金库"]
   T --> N["战略储备"]
@@ -150,6 +151,8 @@ flowchart TD
 ```
 
 开服 77,000 SEED，存量上限 240,000。活跃度按 7 个完整 UTC 日计算，日率 0.75%，日增发至多 1,000。发行只补市场回流后仍存在的缺口。官方交易单向税 1%，玩家市场卖方税 2%。
+
+酒馆五种餐点从对应池买入食材，只有服务加价进入财政。公共厨房、村庄需求和腐损依次扣减超额库存。公共预算按 60%、30%、10% 分别补入委托、活体和活动账户。物价指数只观测，库存预警需人工处理。
 
 ---
 
