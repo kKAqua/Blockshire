@@ -1,6 +1,7 @@
+import {receipt,seedWei} from './practice.mjs?v=3c3ac77a2e9a5c35'
 // Disposable Wishing Pool rehearsal. No transaction, provider or shared
 // inventory. The Dashboard supplies terms only, never player balances.
-import {propertyCaps} from './practice-farms.mjs?v=ce0a279d2fd01442'
+import {propertyCaps} from './practice-farms.mjs?v=3c3ac77a2e9a5c35'
 const seedUnit=10n**18n
 const count=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max
 const check=(ok,message)=>{if(!ok)throw Error(message)}
@@ -62,7 +63,7 @@ export function practiceRelease(s,farms,{bridge,query=new URLSearchParams(),rand
     if(!batch)return null
     const remaining=batch.remaining.map((n,i)=>Math.min(n,propertyCaps[batch.category][i]-farms.issued(batch.category,i)))
     return {...batch,revision,remaining,weights:batch.weights.slice(),
-      balance:batch.currency==='Seed'?BigInt(s.seed)*seedUnit:balance}
+      balance:batch.currency==='Seed'?seedWei(s.seed):balance}
   }
   function buyPreview(quote){
     sync()
@@ -83,7 +84,7 @@ export function practiceRelease(s,farms,{bridge,query=new URLSearchParams(),rand
     if(batch.currency==='Seed'){
       const paid=Number(batch.price/seedUnit)
       s.seed-=paid
-      s.treasury+=paid
+      receipt(s,paid)
       s.drawReceipts.seed+=paid
     }else{
       balance-=batch.price

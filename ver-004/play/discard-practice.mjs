@@ -1,10 +1,12 @@
 // Only inventory represented by the practice game belongs here. Planted fields,
 // livestock already in a pen, feeder deposits and Editor preview pets are not bag NFTs.
-import {rules,practiceTools,setPracticeTools} from './practice.mjs?v=ce0a279d2fd01442'
+import {rules,practiceTools,setPracticeTools} from './practice.mjs?v=3c3ac77a2e9a5c35'
 
 const catalog=[
-  {id:4000,name:'Wheat',price:rules.wheatSale,key:'wheat'},
-  {id:6000,name:'Egg',price:rules.eggSale,key:'eggs'},
+  {id:4000,name:'Wheat',price:8,key:'wheat'},
+  {id:6000,name:'Egg',price:20,key:'eggs'},
+  {id:4002,name:'Potato',price:14,key:'potato'},
+  {id:4007,name:'Sugarcane',price:10,key:'sugarcane'},
   {id:4005,name:'Pumpkin',price:50,initial:5},
   {id:6010,name:'Antler',price:92,initial:2},
   {id:5000,name:'Chicken adoption voucher',price:rules.chickenCost,key:'chickens'},
@@ -16,10 +18,9 @@ const available=(s,row)=>row.tool!=null?practiceTools(s,row.tool).length:
   row.key?s[row.key]:s.practicePrizes?.get(row.id)??0
 const unlisted=(s,row)=>s.unlisted?.[row.id]??row.initial??0
 
-// Keep listed produce separate from incoming donations. Neither a shop purchase
-// nor an admin's listing is simulated by the bin. Both sources are drawable.
+// Dedicated commodity stock is never available as a prize.
 export function practiceInventory(s){
-  return catalog.map(row=>({...row,count:(s.stock[row.key]??0)+unlisted(s,row)})).filter(row=>row.count>0)
+  return catalog.map(row=>({...row,count:unlisted(s,row)})).filter(row=>row.count>0)
 }
 export function practiceDiscards(s,design){
   return catalog.flatMap(row=>{
@@ -76,7 +77,7 @@ export function deliverPracticePrize(s,row){
   if(stock){
     s.unlisted??={}
     s.unlisted[id]=stock-1
-  }else s.stock[key]--
+  }else throw Error('Prize inventory changed.')
   if(tool!=null){
     setPracticeTools(s,tool,[...practiceTools(s,tool),s.storedTools[id].shift()])
   }else if(key)s[key]++

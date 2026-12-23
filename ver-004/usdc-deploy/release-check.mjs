@@ -1,7 +1,7 @@
 import { getAddress, ZeroAddress, sha256, toUtf8Bytes, parseEther } from '../ops/ethers.min.js'
-import { check, checkDeploymentTag, publicCreations, files, releaseTag, genesisInput, roundSpeed, fundingPlan, circleUSDC } from '../ops/deploy-core.mjs?v=33f9c6f08d3f0493-2886ade66a9e'
-import { validatePlan } from '../ops/model.mjs?v=33f9c6f08d3f0493-2886ade66a9e'
-import { unpack, checkUSDCProgress } from './wallet.mjs?v=33f9c6f08d3f0493-2886ade66a9e'
+import { check, checkDeploymentTag, publicCreations, files, releaseTag, genesisInput, roundSpeed, fundingPlan, circleUSDC } from '../ops/deploy-core.mjs?v=7ef29c7456f09576-a556c24ea8d0'
+import { validatePlan } from '../ops/model.mjs?v=7ef29c7456f09576-a556c24ea8d0'
+import { unpack, checkUSDCProgress } from './wallet.mjs?v=7ef29c7456f09576-a556c24ea8d0'
 
 export const actionLabels = {
   EstateFactory:'部署农场资产与地块工厂',
@@ -21,6 +21,9 @@ export const actionLabels = {
   MintController:'部署铸造与官方商城',
   bindEconomy:'绑定发行规则',
   configureRound:'绑定时钟和委托板',
+  MonetaryPolicy:'部署财政和商品市场合约',
+  bindMonetary:'绑定 SEED 发行权限',
+  initializeMarket:'初始化 27 个商品池和 77,000 SEED',
   fund:'拨付随机数预算',
   'open USDC':'开放 USDC 激活（每次 1 USDC）'
 }

@@ -1,8 +1,8 @@
-import {readGarden} from '../ops/garden.mjs?v=ce0a279d2fd01442'
-import {check} from '../ops/deploy-core.mjs?v=ce0a279d2fd01442'
+import {readGarden} from '../ops/garden.mjs?v=3c3ac77a2e9a5c35'
+import {check} from '../ops/deploy-core.mjs?v=3c3ac77a2e9a5c35'
 
-import {ids} from './tool-actions.mjs?v=ce0a279d2fd01442'
-export {vendors,operation} from './tool-actions.mjs?v=ce0a279d2fd01442'
+import {ids} from './tool-actions.mjs?v=3c3ac77a2e9a5c35'
+export {vendors,operation} from './tool-actions.mjs?v=3c3ac77a2e9a5c35'
 
 export async function readBoard(c, a, account, provider, onboarding, snapshot) {
   const board = c.NpcBoard, blockTag = snapshot ?? Number(await provider.send('eth_blockNumber', [])), at = {blockTag}
@@ -21,7 +21,8 @@ export async function readBoard(c, a, account, provider, onboarding, snapshot) {
       const key = t.item.toString(), collection = t.item >= 7000n ? 'Items' : 'Farm'
       check(t.asset === a[collection], 'Unexpected delivery collection.')
       if (!holdings.has(key)) holdings.set(key, c[collection].balanceOf(account, t.item, at))
-      progress = await holdings.get(key)
+      const owned=await holdings.get(key)
+      progress=c.Monetary&&t.progress<owned?t.progress:owned
     }
     return {npcId:t.npcId, day:t.day, expiresDay:t.expiresDay, item:Number(t.item), water:t.kind===1n,
       units:t.units, reward:t.reward, progress, lastWaterDay:t.lastWaterDay}

@@ -18,7 +18,7 @@ export const limits = Object.freeze({
 })
 
 // Applies only to adopted individuals. Farm vouchers are not buyback inventory.
-export const animalLimits = Object.freeze({ units: 12, budget: 600, dailyCategoryBudget: 3000 })
+export const animalLimits = Object.freeze({ units: 1, budget: 120, dailyCategoryBudget: 120 })
 
 // Integer SEED in and out. Use the breed's configured base cost, never a market quote.
 export function disposalFee(cost) {

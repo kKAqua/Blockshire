@@ -1,6 +1,6 @@
 // Disposable lesson only. A token's low word identifies its artwork. The high
 // word is the mint serial and never changes on unequip, sale or repurchase.
-import {equipGrant,practiceFields,vacateFarm,advance,animalFee} from './practice.mjs?v=ce0a279d2fd01442'
+import {receipt,seedWei,equipCharacter,practiceFields,vacateFarm,advance,animalFee} from './practice.mjs?v=3c3ac77a2e9a5c35'
 
 const stride=2**32
 const seedUnit=10n**18n
@@ -40,6 +40,7 @@ export function practiceFarms(s,{region=0,house=0,hero=0,rows=[],bridge,defaults
     rain:{get:()=>current().rain,set:value=>{current().rain=value},enumerable:true},
     effects:{get:()=>current().effects},
     climate:{get:()=>known.get(typeId(active))?.region??0},
+    activeFarm:{get:()=>active},
     canPlay:{get:canPlay}
   })
 
@@ -184,9 +185,9 @@ export function practiceFarms(s,{region=0,house=0,hero=0,rows=[],bridge,defaults
   function setCharacter(id){
     check(id===null||valid(id,0,Number.MAX_SAFE_INTEGER),'Choose a character.')
     character=id
-    const paid=equipGrant(s,id)
+    const fresh=equipCharacter(s,id)
     refresh()
-    return paid
+    return fresh
   }
   function characterName(id){
     return s.characterNames[id]??''
@@ -201,14 +202,14 @@ export function practiceFarms(s,{region=0,house=0,hero=0,rows=[],bridge,defaults
     s.characterNames[id]=name
     return name
   }
-  // Read at both review and payment. Unlike the starter grant, this fee
+  // Read at review and payment. The fee
   // changes for everyone when the administrator publishes new terms.
   function previewRename(){
     if(character==null)return
     let fee
     try{fee=bridge?.read?.('operating','ver-004-rc4')?.renameFee}catch{}
     return {id:BigInt(character),name:characterName(character),fee:BigInt(valid(fee,0,10000)?fee:100)*seedUnit,
-      balance:BigInt(s.seed)*seedUnit}
+      balance:seedWei(s.seed)}
   }
   function buyRename(quote,name){
     const current=previewRename()
@@ -221,6 +222,7 @@ export function practiceFarms(s,{region=0,house=0,hero=0,rows=[],bridge,defaults
     check(current.balance>=current.fee,'Not enough SEED.')
     const paid=Number(current.fee/seedUnit)
     s.seed-=paid
+    receipt(s,paid)
     s.renameReceipts+=paid
     s.characterNames[character]=name
     return true
@@ -239,7 +241,7 @@ export function practiceFarms(s,{region=0,house=0,hero=0,rows=[],bridge,defaults
   const inventory=(category,other=false)=>[...(other?neighbor:inventories)[category]]
   function quote(category,token,price,other=false){
     check([1,2].includes(category)&&inventory(category,other).includes(token),'This property moved.')
-    const fee=animalFee(price)
+    const fee=animalFee(price,s.market.p2pBps)
     const land=category===2?stored.get(token):null
     const revision=land?JSON.stringify([land.plots.map(p=>[p.locked,p.used,p.plantedAt,p.boosted,p.lastWater,p.dead,p.mature,p.harvestsLeft,p.units]),
       land.pens.map(p=>[p.locked,p.feeder]),land.repaired]):''
@@ -257,8 +259,8 @@ export function practiceFarms(s,{region=0,house=0,hero=0,rows=[],bridge,defaults
       if(category===1)for(const [key,home] of bindings)if(home===token)detach(key)
     }
     buyer.seed-=price
-    seller.seed+=price-live.fee
-    s.treasury+=live.fee
+    seller.seed=Math.round((seller.seed+price-live.fee)*100)/100
+    receipt(s,live.fee)
     ;(other?neighbor:inventories)[category].delete(token)
     ;(other?inventories:neighbor)[category].add(token)
     return (other?'Bought':'Sold')+' '+(category===2?label(token):houseName(token))+' · '+live.fee+' SEED fee.'
@@ -282,8 +284,8 @@ export function practiceFarms(s,{region=0,house=0,hero=0,rows=[],bridge,defaults
     if(count<settings.perType)equip(token,availableHouses[equipped.size])
   }
   if(!equipped.size)equip(owned.has(start)?start:owned.values().next().value,availableHouses[0])
+  equipCharacter(s,character)
   if(character!=null){
-    equipGrant(s,character)
     if(bindings.has(start))select(start)
   }
 

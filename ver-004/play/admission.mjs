@@ -1,8 +1,9 @@
+import {recovery} from './starter.mjs?v=3c3ac77a2e9a5c35'
 // The same sealed sleeves as Genesis Draw. No token ID or player inventory
 // is needed to show an unopened pack. The caller owns all wallet operations.
-import {sleeve} from './draw/markup.mjs?v=ce0a279d2fd01442'
-import {paint} from './draw/foil.mjs?v=ce0a279d2fd01442'
-import {pools} from './draw/pools.mjs?v=ce0a279d2fd01442'
+import {sleeve} from './draw/markup.mjs?v=3c3ac77a2e9a5c35'
+import {paint} from './draw/foil.mjs?v=3c3ac77a2e9a5c35'
+import {pools} from './draw/pools.mjs?v=3c3ac77a2e9a5c35'
 
 function add(parent,tag,cls,text){
   const el=document.createElement(tag)
@@ -18,7 +19,7 @@ function action(parent,cls,text,run){
   return el
 }
 
-export function presentOffer(host,{award,supply,payment,paused,mode,submit,refresh,exit}){
+export function presentOffer(host,{supply,payment,paused,mode,submit,refresh,exit}){
   const local=!!exit
   const box=document.createElement('div')
   box.className='genesis-offer'
@@ -36,8 +37,8 @@ export function presentOffer(host,{award,supply,payment,paused,mode,submit,refre
   }
   paint(shelf)
   const line=add(showcase,'p','offer-reward')
-  add(line,'strong','',award+' SEED starter grant')
-  add(line,'span','','Each character earns this amount on its first equip, across all generations. One wallet can earn multiple grants. Low reserves may delay payment.')
+  add(line,'strong','','Start with free planting')
+  add(line,'span','','The first player to equip a character can start one crop on one farm. Plant, harvest and sell produce to earn SEED.')
   add(line,'span','','Activation opens paid draws at the Wishing Pool, even without a character.')
   const panel=add(box,'div','offer-panel')
   const label=add(panel,'div','offer-label')
@@ -79,44 +80,24 @@ export function presentOffer(host,{award,supply,payment,paused,mode,submit,refre
 
 // Local UI rehearsal only. These controls never receive a provider or signer.
 export function rehearseOffer(host,enter,exit){
-  presentOffer(host,{award:'1,000',supply:[13n,13n,13n],mode:'supported',
+  presentOffer(host,{supply:[13n,13n,13n],mode:'supported',
     payment:{price:'1',steps:['Approve exactly 1 test USDC','Activate with 1 test USDC']},
     submit:enter,exit})
 }
 
-// Grant eligibility is independent of the free packs. These fields all come
-// from the wallet, character and reserve reads pinned to a single block.
-function seedAmount(wei){
-  const unit=10n**18n,rest=String(wei%unit).padStart(18,'0').replace(/0+$/,'')
-  return (wei/unit).toLocaleString('en-US')+(rest?'.'+rest:'')+' SEED'
+export function characterStarter(j,id){
+  if(!Array.isArray(j?.usedCharacters))return ''
+  if(!j.usedCharacters.includes(id))return 'Never equipped · First player gets starter planting'
+  const r=j.starters?.[id]
+  if(!r?.eligible)return 'Previously equipped · No starter planting'
+  if(!r.assigned)return 'Choose one farm for starter planting'
+  if(recovery(r))return 'Farm #'+r.farm+' · One free replant before '+new Date(r.expiresAt*1000).toLocaleString()
+  return r.remaining?'Farm #'+r.farm+' · '+r.remaining+' free plantings left':'Starter planting used'
 }
-export function characterGrant(j,id){
-  if(!j?.grant||!Array.isArray(j.usedCharacters))return ''
-  if(j.usedCharacters.includes(id))return 'Character grant used'
-  return 'First equip earns '+seedAmount(j.grant)
-}
-export function starterStatus(j){
-  if(!j?.grant)return
-  const amount=seedAmount(j.grant)
-  if(j.pendingGrant>0n){
-    const ready=j.available>=j.grant
-    const title='Pending grants · '+seedAmount(j.pendingGrant)
-    const summary=ready?'Collect one grant of '+amount+' in this wallet. Only network fees apply.':
-      'Your grants are recorded. Once the reserve covers '+amount+', you can collect one at a time, even after selling the characters.'
-    return {title,summary,op:ready?{heading:'Collect '+amount,action:'claimGrant',amount:j.grant,summary}:null}
-  }
-  return {title:'Starter grant · '+amount+' per character',summary:'Earn a grant on the first equip of each character, including later generations. Transfers never reset this grant.'}
-}
-export function grantUpdate(before,after){
-  if(!after?.grant)return
-  const delta=(after.pendingGrant??0n)-(before?.pendingGrant??0n)
-  if(delta>0n)return 'Starter grant earned · '+seedAmount(after.pendingGrant)+' pending in Account'
-  if(delta<0n)return 'Starter grant collected · '+seedAmount(-delta)
-  const hero=after.draws?.[0],id=hero?.equipped
-  if(id==null||!after.usedCharacters?.includes(id)||before?.usedCharacters?.includes(id))return
-  const prior=before?.draws?.[0]
-  if(prior?.held?.includes(id)||(hero.bundled&&hero.tokenId===id&&prior?.state!==4))
-    return 'Starter grant paid · '+seedAmount(after.grant)
+export function starterUpdate(before,after){
+  const id=after?.draws?.[0]?.equipped
+  if(id==null||!after.starters?.[id]?.eligible||before?.usedCharacters?.includes(id))return
+  return 'Starter planting available · Choose an open plot'
 }
 
 export function validCharacterName(name){

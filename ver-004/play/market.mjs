@@ -1,13 +1,14 @@
+import {commodity,curveTerms} from './commodity.mjs?v=3c3ac77a2e9a5c35'
 import {animalPage,planAnimal,supportsAnimals,availableSpots,lifetime,
-  supportsAnimalBuyback,animalBuybackQuote,planAnimalBuyback} from './livestock.mjs?v=ce0a279d2fd01442'
-import {materials,readRecipes} from './balance.mjs?v=ce0a279d2fd01442'
+  supportsAnimalBuyback,animalBuybackQuote,planAnimalBuyback} from './livestock.mjs?v=3c3ac77a2e9a5c35'
+import {materials,readRecipes} from './balance.mjs?v=3c3ac77a2e9a5c35'
 // Player orders use actual token IDs. A pet's species or a character's design
 // selects its artwork only, never the token transferred by a transaction.
 const categories = ['Character','House','Farm','Pet','Seed','Crop','Livestock','Product',
   'Fertilizer','Item','Feed','Watering can','Bucket','Hoe','Hammer','Sickle']
 const collections = ['GenesisCharacters','Houses','Farms','Wildlife','Farm','Items']
 const statuses = ['Unknown','Open','Sold','Cancelled','Expired','Moved','Approval removed']
-const operators = ['Marketplace','OfficialStore']
+const operators = ['Marketplace','OfficialStore','Monetary']
 const zero = '0x' + '0'.repeat(40)
 const unique = key => ['GenesisCharacters','Wildlife','Farms','Houses'].includes(key)
 const eq = (a,b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase()
@@ -32,12 +33,12 @@ export function parsePrice(input) {
 }
 function commission(gross,bps) {
   check(whole(gross) && typeof bps==='bigint' && bps>0n && bps<10000n,'Invalid marketplace fee.')
-  return (gross/coin*bps+9999n)/10000n*coin
+  return (gross/coin*bps+99n)/100n*(coin/100n)
 }
 // Each fill pays one rounded fee. Show both ends, not an unconditional payout.
 function proceedsText(qty,cost,bps) {
   const worst=commission(cost,bps)*qty, gross=qty*cost
-  check(worst<gross,'Minimum unit price at this fee is '+price((19999n-bps)/(10000n-bps)*coin)+'.')
+  check(worst<gross,'Minimum unit price at this fee is '+price(((10099n-bps)/(10000n-bps))*coin)+'.')
   const fee=commission(gross,bps)
   return 'Receive '+price(gross-fee)+' after the '+Number(bps)/100+'% fee in one sale. The treasury receives '+price(fee)+
     '. Fees round up per purchase.'+(worst>fee?' If sold one by one, you receive '+price(gross-worst)+' in total.':'')
@@ -68,7 +69,7 @@ async function player({c,account},service) {
   check(active,'Activate your account first.')
 }
 async function payment({c,a,account},operator,total) {
-  check(operators.includes(operator) && whole(total))
+  check(operators.includes(operator) && (operator==='Monetary'?total>0n&&total%10n**16n===0n:whole(total)))
   const [balance,allowance] = await Promise.all([c.Seed.balanceOf(account),c.Seed.allowance(account,a[operator])])
   check(balance >= total,'You need '+price(total)+' to buy this.')
   return allowance < total ? [step('Seed','approve',a[operator],total)] : []
@@ -106,9 +107,9 @@ export async function transferDetails({c,provider},key,id){
     const note=' This pass transfers without farms or houses.'
     if(!c.PaidDraw)return note
     const at=provider?.getBlockNumber?{blockTag:await provider.getBlockNumber()}:{}
-    const [used,name]=await Promise.all([c.PaidDraw.characterGranted(id,at),c.PaidDraw.characterName(id,at)])
+    const [used,name]=await Promise.all([c.PaidDraw.everEquipped(id,at),c.PaidDraw.characterName(id,at)])
     check(typeof used==='boolean'&&typeof name==='string'&&(!name||/^[a-zA-Z0-9]{1,10}$/.test(name)))
-    return note+(used?' Its starter grant has already been used.':' Its first equip earns a starter grant.')+
+    return note+(used?' Starter plantings stay with the first player and cannot be transferred.':' Never equipped. First equip enables starter planting.')+
       (name?' Name Status · Named · Renamed · Yes · '+name+' stays with the NFT. Further changes cost SEED.':' Name Status · Unnamed · Renamed · No · The new owner can name it for free after equipping it.')
   }
   if(key!=='Farms')return ''
@@ -162,7 +163,7 @@ export async function orderPlan(ctx,orderId,shown,count,action) {
   const [[paid,fee,proceeds],traits,bps] = await Promise.all([
     c.Marketplace.quote(id,qty),c.Genesis.assetTraits(order.asset,order.tokenId),c.Marketplace.orderFeeBps(id),player(ctx,3)
   ])
-  check(whole(order.unitPrice) && paid===order.unitPrice*qty && fee===commission(paid,bps) && whole(proceeds) && paid===fee+proceeds)
+  check(whole(order.unitPrice) && paid===order.unitPrice*qty && fee===commission(paid,bps) && proceeds>0n && paid===fee+proceeds)
   const steps = await payment(ctx,'Marketplace',paid)
   steps.push(step('Marketplace','buy',id,qty,paid,account))
   const summary=qty+' × '+price(order.unitPrice)+' from listing #'+id+'. Total '+price(paid)+'. Seller receives '+price(proceeds)+'. Treasury receives '+price(fee)+'.'+await transferDetails(ctx,key,order.tokenId)
@@ -183,6 +184,15 @@ export async function shopQuote(ctx,npcId,key,tokenId) {
   check(collections.includes(key) && a[key])
   check(!(supportsAnimalBuyback(c)&&key==='Farm'&&id>=5000n&&id<=5010n),
     'Redeem this voucher at the ranch. Only individual animals can be sold to this merchant.')
+  if(key==='Farm'&&commodity(id)&&(c.Monetary||a.Monetary)){
+    check(c.Monetary,'Refresh to load the verified commodity market.')
+    const [vendor,traits,[stock,reserve],owned]=await Promise.all([
+      c.NpcBoard.npcs(npc),c.Genesis.assetTraits(a.Farm,id),c.Monetary.pools(id),held(ctx,key,id)])
+    const category=id>=6000n?7n:5n
+    check(a.Monetary&&traits.category===category&&stock>0n&&reserve>0n,'Commodity market unavailable.')
+    return {pooled:true,npc,key,id,category,asset:a.Farm,product:item(ctx,key,id,traits),stock,reserve,owned,
+      canBuy:serves(vendor,category,0),canSell:serves(vendor,category,1)}
+  }
   const asset = a[key], market = c.OfficialStore
   const [vendor,traits,[hash,category,terms],[inventory,listed,stockKey],owned] = await Promise.all([
     c.NpcBoard.npcs(npc),c.Genesis.assetTraits(asset,id),market.quote(asset,id),market.stock(asset,id),held(ctx,key,id)
@@ -207,6 +217,19 @@ async function prepareTrade(ctx,shown,count,action) {
   const qty = units(count), {npc,key,id} = shown
   const live = await shopQuote(ctx,npc,key,id)
   const {asset,category,terms,product} = live, buy = action==='buy'
+  if(live.pooled){
+    check(shown.pooled&&live.category===shown.category&&eq(asset,shown.asset))
+    check(buy?live.canBuy&&qty<live.stock:action==='sell'&&live.canSell&&qty<=live.owned,'Check the merchant, stock and your inventory.')
+    await Promise.all([player(ctx,4),ctx.c.Genesis.requireService(npc,category,buy?0:1)])
+    const q=await curveTerms(ctx,id,buy,qty)
+    const {steps,warning}=buy?{steps:await payment(ctx,'Monetary',q.limit),warning:''}:await transfer(ctx,key,id,'Monetary')
+    steps.push(step('Monetary','trade',id,buy,qty,q.limit,q.deadline))
+    const impact=(q.impact>500n?'High price impact · ':'Price impact · ')+(Number(q.impact)/100).toFixed(2)+'%. '
+    return {title:(buy?'Buy ':'Sell ')+product.name,steps,
+      summary:qty+' × '+product.name+'. '+(buy?'Pay ':'Receive ')+price(q.total)+'. Gross '+price(q.gross)+
+        ', tax '+price(q.tax)+' included. '+impact+(buy?'Maximum payment ':'Minimum receipt ')+price(q.limit)+
+        ' · 2% tolerance · Quote valid for 2 minutes.'+warning}
+  }
   check((buy || action==='sell') && eq(asset,shown.asset) && live.hash===shown.hash &&
     category===shown.category && ['version','sale','buyback','enabled'].every(k => terms[k]===shown.terms[k]))
   check(!unique(key) || qty===1n)
@@ -227,6 +250,8 @@ export async function shopPlan(ctx,shown,count,action) {
   const plan=await prepare()
   // Another player or an inventory burn can change supply during review.
   return {...plan,validate:async()=>{
+    const last=plan.steps.at(-1)
+    if(last.target==='Monetary')check(last.args[4]>BigInt(Math.floor(Date.now()/1000)),'Quote expired. Please review the latest price.')
     const fresh=await prepare()
     check(fresh.steps.length===plan.steps.length,'Permissions changed. Review the trade again.')
     check(fresh.summary===plan.summary,'Farm progress changed. Review the trade again.')
@@ -346,6 +371,17 @@ async function shopForm(parent,ui,npc,key,id) {
   product(parent,q.product)
   const details=await transferDetails(ctx,key,id)
   if(details)note(parent,details)
+  if(q.pooled){
+    note(parent,q.owned+' in your wallet · '+q.stock+' in pool · '+price(q.reserve*10n**16n)+' reserve')
+    note(parent,'Review the live price, tax and price impact before confirming. One unit must remain in the pool.')
+    const qty=field(parent,'Quantity',1)
+    const grid=el(parent,'div',null,'grid')
+    if(q.canBuy)button(grid,'Review purchase',()=>ui.submit(()=>shopPlan(ctx,q,qty.value,'buy')),q.stock<=1n)
+    if(q.canSell)button(grid,'Review sale',()=>ui.submit(()=>shopPlan(ctx,q,qty.value,'sell')),!q.owned)
+    if(!q.canBuy&&!q.canSell)note(parent,'This merchant no longer trades this item.')
+    await permissions(parent,ui,key,id,'Monetary')
+    return
+  }
   note(parent,q.owned+' in your wallet · '+q.stock+' for sale')
   if(q.restocks)note(parent,'The shop puts produce sold by players straight back on sale.')
   const qty = field(parent,'Quantity',1)
@@ -474,7 +510,7 @@ async function orders(parent,ui,end) {
       }).catch(()=>{}))
     }
     if(state===1&&['Farms','GenesisCharacters'].includes(key)&&c.FarmRoster){
-      const details=note(card,key==='Farms'?'Reading farm progress…':'Checking character grant…')
+      const details=note(card,key==='Farms'?'Reading farm progress…':'Checking character history…')
       portraits.push(transferDetails(ctx,key,order.tokenId).then(value=>{details.textContent=value})
         .catch(()=>{details.textContent='Asset status unavailable.'}))
     }
@@ -606,7 +642,7 @@ async function livestock(parent,ui,tab,end,focus,npc){
       ask.oninput=()=>{
         try{
           const value=parsePrice(ask.value)
-          check(value<=160000n*coin,'Price exceeds the SEED supply.')
+          check(value<=240000n*coin,'Price exceeds the SEED supply.')
           estimate.textContent=proceedsText(1n,value,bps)
           send.disabled=false
         }catch(error){estimate.textContent=error.message;send.disabled=true}

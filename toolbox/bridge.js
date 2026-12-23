@@ -98,12 +98,12 @@
   const breedPrices=[45,165,105,95,55,125,145,185,155,200,240]
   const farmKeys=[...Array.from({length:16},(_,i)=>3000+i),...breedPrices.map((_,i)=>5000+i)]
   const operatingDefaults=()=>({
-    schema:1,release,savedAt:0,starterGrant:1000,renameFee:100,
+    schema:1,release,savedAt:0,starterCounts:[6,4,3],renameFee:100,
     regrowth:Array.from({length:16},(_,i)=>[6,12,13].includes(i)?[2,12500]:[1,10000]),
     lifespans:Object.fromEntries(farmKeys.map(id=>[id,id<5000?864000:6048000])),
     animalCare:breedPrices.map(()=>[9000,18000,540000,1296000,48]),
-    animalTerms:breedPrices.map(()=>({rates:[5000,3500,2000,500],units:12,budget:600})),
-    animalCategoryBudget:3000,voucherPrices:[...breedPrices],ranchPrices:[...breedPrices],feederPrice:120
+    animalTerms:breedPrices.map(()=>({rates:[5000,3500,2000,500],units:1,budget:120})),
+    animalCategoryBudget:120,voucherPrices:[...breedPrices],ranchPrices:[...breedPrices],feederPrice:80
   })
   const positive=(v,min=1,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=min&&v<=max
   const shape=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k))
@@ -112,8 +112,8 @@
     const keys=Object.keys(operatingDefaults())
     if(v?.renameFee===undefined)keys.splice(keys.indexOf('renameFee'),1)
     else if(!positive(v.renameFee,0,10000))return false
-    if(v?.starterGrant===undefined)keys.splice(keys.indexOf('starterGrant'),1)
-    else if(!positive(v.starterGrant,1,1000))return false
+    if(v?.starterCounts===undefined)keys.splice(keys.indexOf('starterCounts'),1)
+    else if(!list(v.starterCounts,3)||!v.starterCounts.every(n=>positive(n,0,12)))return false
     if(v?.regrowth===undefined)keys.splice(keys.indexOf('regrowth'),1)
     else if(!list(v.regrowth,16)||!v.regrowth.every(x=>list(x,2)&&positive(x[0],1,8)&&positive(x[1],5000,20000)))return false
     if(!shape(v,keys)||v.schema!==1||v.release!==release||
@@ -143,8 +143,10 @@
   }
   // Each entry previews one pool in isolation, using the same global budget.
   function validEconomy(v){
-    if(!shape(v,['schema','cap','supply','rateBps','activityBps','cpiBps','dayLimit','taxBps','p2pBps','income','shares','pools'])||
-      v.schema!==1||!positive(v.cap)||!positive(v.supply,0,v.cap)||!positive(v.dayLimit,0)||
+    if(v?.target!=null&&!positive(v.target,1,65535))return false
+    if(v?.kitchen!==undefined&&(!list(v.kitchen,4)||!v.kitchen.every((v,i)=>positive(v,i?1:0,i?100:1000))))return false
+    if(!shape(v,['schema','cap','supply','rateBps','activityBps',...(v?.target===undefined?[]:['target']),...(v?.kitchen===undefined?[]:['kitchen']),'cpiBps','dayLimit','taxBps','p2pBps','income','shares','pools'])||
+      v.schema!==1||!positive(v.cap)||!positive(v.supply,0,v.cap)||!positive(v.dayLimit,0,v.cap)||
       !positive(v.income,0,v.supply)||!positive(v.cpiBps,0)||!positive(v.rateBps,0,10000)||
       !positive(v.activityBps,0,10000)||!positive(v.taxBps,0,9999)||!positive(v.p2pBps,0,9999)||
       !list(v.shares,5)||!v.shares.every(n=>positive(n,0,10000))||v.shares.reduce((a,b)=>a+b)!==10000||
@@ -178,7 +180,13 @@
       return !legacy&&!key&&validFarms(value)?value:null
     }
     if(topic==='operating'){
-      const value=getRow(topic,key)?.value
+      const stored=getRow(topic,key)?.value
+      // Retire the obsolete payment field on read. Preserve the rest of an older preview.
+      let value=stored
+      if(stored&&Object.hasOwn(stored,'starterGrant')){
+        value={...stored}
+        delete value.starterGrant
+      }
       return !legacy&&key===release&&validOperating(value)?value:null
     }
     if (topic==='admin'&&!key&&!legacy) {
@@ -344,7 +352,7 @@
     operatingDefaults,
     saveEconomy(value,expected){
       if(legacy||tool!=='admin'||script.dataset.round!==release||!positive(expected,0)||!validEconomy(value))
-        throw Error('请在 Ver. 004 Dashboard 核对试算余额、交易税率和五项预算')
+        throw Error('请在 Ver. 004 Dashboard 核对试算余额、酒馆配方、交易税率和五项预算')
       return write('economy','',clone(value),expected)
     },
     saveDraw(value,expected){

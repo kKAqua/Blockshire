@@ -1,8 +1,9 @@
-import { petBase, allFields, flatten, specialRow, tagNames } from './talents.mjs?v=f67553460d15'
-import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates, initialPetRule, recipesFor, initialDurability, initialMaterial } from './model.mjs?v=f67553460d15'
+import {poolPrices} from './fiscal.mjs?v=b550f1862366'
+import { petBase, allFields, flatten, specialRow, tagNames } from './talents.mjs?v=b550f1862366'
+import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates, initialPetRule, recipesFor, initialDurability, initialMaterial } from './model.mjs?v=b550f1862366'
 
-import { cleanupFee, tiers, worldDefaults, elapsedText } from './world.mjs?v=f67553460d15'
-import { cropWater } from './economy-data.mjs?v=f67553460d15'
+import { cleanupFee, tiers, worldDefaults, elapsedText } from './world.mjs?v=b550f1862366'
+import { cropWater } from './economy-data.mjs?v=b550f1862366'
 
 export const labels = ['热带', '花卉', '寒带']
 export const tagText = (mask) => tagNames(mask, labels) || '无标签'
@@ -66,7 +67,7 @@ export function careFacts(crop, ratios, cost=1) {
   facts.push(['收获与清理', '每格消耗镰刀 '+cost+' 点耐久。清理死亡作物没有产出。'])
   return facts
 }
-import { initialSpawnRule, spawnFacts } from './spawn.mjs?v=f67553460d15'
+import { initialSpawnRule, spawnFacts } from './spawn.mjs?v=b550f1862366'
 const tierNames = ['普通', '稀有', '史诗', '传说', '神话']
 export function provenance(data, s, r, live) {
   if (live) return '链上'
@@ -225,7 +226,9 @@ export function mechanics(s, r) {
     if (animals.length) facts.push(['基础投喂', animals.join('、') + '（每次用量）'])
     const petFood = r.c === 5 && Object.values(s.petRules).some(x=>x.crop===i || (x.extraUnits && x.extra===i))
     if (petFood) facts.push(['额外用途', '宠物驯服材料'])
-    facts.push(['官方回购价', price], ['回购去向', '自动入库并按官方售价上架。管理员可下架或永久销毁官方库存。'])
+    const pool=poolPrices(s,r)
+    if(pool)facts.push(['卖一份 · 税后',pool.sell+' SEED'],['买一份 · 含税',pool.buy+' SEED'],['结算','按商品池实际余额计算，数量变化会改变成交价。'])
+    else facts.push(['官方回购价', price], ['回购去向', '自动入库并按官方售价上架。管理员可下架或永久销毁官方库存。'])
     return {
       value: craft
         ? craft[0] + ' 份可合成 1 份' + craft[1]

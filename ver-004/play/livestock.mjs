@@ -1,6 +1,6 @@
 // Farm #5000–5010 are stackable vouchers. An adopted animal has its own
 // permanent serial and expiry, including when it is sold or leaves the pen.
-import {realSeconds} from './clock.mjs?v=ce0a279d2fd01442'
+import {realSeconds} from './clock.mjs?v=3c3ac77a2e9a5c35'
 const unit=10n**18n, pageSize=8n
 const check=(ok,reason='Animal details changed. Refresh to review them again.')=>{if(!ok)throw Error(reason)}
 const same=(x,y)=>typeof x==='string'&&typeof y==='string'&&x.toLowerCase()===y.toLowerCase()
@@ -8,7 +8,7 @@ const present=address=>/^0x[0-9a-f]{40}$/i.test(address)&&BigInt(address)!==0n
 const step=(method,...args)=>({target:'RoundPolicy',method,args})
 const location=(s,p)=>'Pen '+(s+1)+' · spot '+(p+1)
 const full=n=>typeof n==='bigint'&&n>0n&&n%unit===0n
-const price=n=>String(n/unit)+' SEED'
+const price=n=>String(n/unit)+(n%unit?'.'+String(n%unit).padStart(18,'0').replace(/0+$/,''):'')+' SEED'
 const dataFor=(ctx,breed)=>ctx.rows.find(r=>r.collection==='Farm'&&Number(r.id)===5000+breed)
 const title=(ctx,item)=>(dataFor(ctx,item.breed)?.name||'Animal')+' #'+item.id
 const stages=['Healthy','Hungry','Production paused','Critical','Dead']
@@ -115,7 +115,7 @@ export async function animalBuybackQuote(c,x,at){
   const [amount,version,grade,reason]=await c.OfficialStore.animalQuote(x.id,at)
   check([amount,version,grade,reason].every(unsigned)&&version<1n<<64n&&grade<=4n&&reason<=6n)
   const blocked=x.dead?1:x.listing.open?2:x.ready?3:Number(reason)
-  if(!blocked)check(full(amount)&&amount<=160000n*unit&&grade>=BigInt(x.stage)&&grade<4n,
+  if(!blocked)check(full(amount)&&amount<=240000n*unit&&grade>=BigInt(x.stage)&&grade<4n,
     'Invalid animal quote. Refresh the shop.')
   return {amount,version,grade,reason,condition:stages[Number(grade)],message:buybackReasons[blocked]}
 }
@@ -147,7 +147,7 @@ export async function planAnimalBuyback(ctx,npc,shown,quote){
 }
 
 async function exact(ctx,total,at){
-  check(full(total)&&total<=160000n*unit)
+  check(full(total)&&total<=240000n*unit)
   const {c,a,account}=ctx
   const [balance,allowance]=await Promise.all([c.Seed.balanceOf(account,at),c.Seed.allowance(account,a.RoundPolicy,at)])
   check(balance>=total,'You need '+price(total)+' for this transaction.')
@@ -155,8 +155,8 @@ async function exact(ctx,total,at){
 }
 function split(gross,bps){
   check(full(gross)&&bps>0n&&bps<10000n)
-  const fee=(gross/unit*bps+9999n)/10000n*unit
-  check(gross>fee,'The price must leave at least 1 SEED for the seller.')
+  const fee=(gross/unit*bps+99n)/100n*(unit/100n)
+  check(gross>fee,'The price must leave at least 0.01 SEED for the seller.')
   return 'Seller receives '+price(gross-fee)+'. Treasury receives '+price(fee)+'.'
 }
 export function availableSpots(ctx,x){
@@ -202,7 +202,7 @@ export async function planAnimal(ctx,shown,kind,params={}){
       ' life ticks at settlement. Hunger continues and can kill it sooner.')+' Total '+price(total)+'. '+split(offer.price,offer.bps)
   }else if(kind==='list'){
     const rate=await c.Marketplace.FEE_BPS(at)
-    check(!offer.open&&settings.bps===rate&&full(settings.price)&&settings.price<=160000n*unit&&
+    check(!offer.open&&settings.bps===rate&&full(settings.price)&&settings.price<=240000n*unit&&
       [1800n,43200n,302400n].includes(settings.duration))
     settings.expiry??=height+settings.duration
     check(settings.expiry>height)

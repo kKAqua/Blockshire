@@ -1,6 +1,6 @@
 // Static Ver. 004 practice. Explicit preset arguments keep all Dashboard
 // edits and toolbox practice progress out of this single encounter.
-import {presetFor,localCrop,scoutPlan} from '../../../toolbox/pet-rules.mjs?v=ce0a279d2fd01442'
+import {presetFor,localCrop,scoutPlan} from '../../../toolbox/pet-rules.mjs?v=3c3ac77a2e9a5c35'
 
 const root=new URL('../../../toolbox/',import.meta.url)
 const asset=key=>window.BS_CATALOG.find(row=>row.key===key)

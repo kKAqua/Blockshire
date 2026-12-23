@@ -1,7 +1,7 @@
-import {mountWorld} from './world/index.mjs?v=ce0a279d2fd01442'
-import {connectTrail} from './scout.mjs?v=ce0a279d2fd01442'
-import {createPlazaNetwork,plazaText} from './plaza-network.mjs?v=ce0a279d2fd01442'
-import {showProfile,readPlazaProfile} from './plaza-profile.mjs?v=ce0a279d2fd01442'
+import {mountWorld} from './world/index.mjs?v=3c3ac77a2e9a5c35'
+import {connectTrail} from './scout.mjs?v=3c3ac77a2e9a5c35'
+import {createPlazaNetwork,plazaText} from './plaza-network.mjs?v=3c3ac77a2e9a5c35'
+import {showProfile,readPlazaProfile} from './plaza-profile.mjs?v=3c3ac77a2e9a5c35'
 
 const species=['chicken','cow','sheep','pig','duck','bee','peacock','buffalo','alpaca','yak','reindeer']
 const $=id=>document.getElementById(id)

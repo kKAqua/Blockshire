@@ -33,6 +33,15 @@ export function operatingView(bs,asset){
   if(!voucher){
     const [limit,bps]=data.regrowth?.[id-3000]||([6,12,13].includes(id-3000)?[2,12500]:[1,10000])
     rows.push(row('单次播种最多收获',limit+' 次'),row('再生周期',limit===1?'不再生':'首茬周期的 '+bps/100+'%'))
+    const region=[3000,3007,3002].indexOf(id)
+    if(region>=0){
+      const counts=data.starterCounts??bs.operatingDefaults?.().starterCounts
+      const allowance=counts?.[region]
+      if(count(allowance)&&allowance<=12){
+        rows.push(row(['平原','海岸','高地'][region]+'起步播种',allowance?allowance+' 次 · 不发放可交易种子':'关闭'))
+        if(allowance)rows.push(row('失收补种','首次播种起 7 天内，全部失收可补种一次'))
+      }
+    }
     return {voucher,source,rows}
   }
 

@@ -1,6 +1,6 @@
-import {categories, directory, renderRows} from './directory.mjs?v=f67553460d15'
+import {categories, directory, renderRows} from './directory.mjs?v=b550f1862366'
 // One descriptor drives the sandbox, the pinned chain reads and the signed operation.
-// All UI values here are integral. Expansion and starter amounts use wei in the ABI.
+// All UI values here are integral. Expansion prices use wei in the ABI.
 export const automaticFeeding = 'Shared pen stock. One meal at hunger until collection or at critical health when idle. Earliest due first. Priority rotates when a tie exceeds stock.'
 const regions = ['','平原','海岸','高地']
 const seasons = ['春季','夏季','秋季','冬季']
@@ -23,7 +23,7 @@ const spec = (getter,group,title,impact,defaults,fields,params=[],extra={}) => (
   ...extra,
 })
 const weatherOptions = {revision:'weatherRevision'}
-const areas = (pen) => (pen?[350,1200,3200]:[550,900,1400,2100,3000,4200,5600,7500]).map((cost,i)=>{
+const areas = (pen) => (pen?[120,800,2000]:[500,800,1200,1800,2500,3400,4500,6000]).map((cost,i)=>{
   const id = pen ? 7005 : 7004
   const index = pen ? i : i+1
   return spec('expansion',pen?'牧栏解锁':'农田开拓',(pen?'牧栏 ':'地块 ')+(index+1),
@@ -31,11 +31,11 @@ const areas = (pen) => (pen?[350,1200,3200]:[550,900,1400,2100,3000,4200,5600,75
     [limits('解锁价格 · SEED',1,1000000), limits((pen?'锤子':'锄头')+'消耗 · 点',1,10000)],[pen,index],{tool:id})
 })
 const quests=[
-  [0,'连续浇水',3,12], [4000,'小麦',5,25], [6000,'鸡蛋',3,36], [7001,'饲料',2,20],
-  [7000,'肥料',2,48], [4001,'胡萝卜',2,16], [4002,'土豆',2,20], [6001,'牛奶',1,44], [4004,'玉米',1,10],
+  [0,'累计浇水',3,6], [4000,'小麦',5,20], [6000,'鸡蛋',3,30], [7001,'饲料',2,16],
+  [7000,'肥料',2,36], [4001,'胡萝卜',2,12], [4002,'土豆',2,14], [6001,'牛奶',1,36], [4004,'玉米',1,8],
 ].map(([id,name,count,reward])=>spec('questTerms','委托模板',name+(id?' #'+id:''),
-  '影响所有 NPC 的同类新委托，已接受的委托沿用接取时的条件。基础奖励乘以倍率后向下取整，每单至少 1 SEED。接单时预留奖励。',[count,reward],
-  [limits(id?'交付数量 · 份':'连续浇水天数',1,id?65535:7),limits('基础奖励 · SEED',1,65535)],[id],
+  '影响所有 NPC 的同类新委托，已接受的委托沿用接取时的条件。基础奖励与倍率确定上限，交付类还要按近七日估值和采购成本取较低值。接单时预留奖励。',[count,reward],
+  [limits(id?'交付数量 · 份':'累计浇水天数',1,id?65535:7),limits('基础奖励 · SEED',1,65535)],[id],
   {target:'NpcBoard',revision:'questRevision'}))
 // Keep all choices visible in the form, even when the contract derives the last weight.
 const distributions=[[0,3,'潜力'],[3,5,'性别'],[5,9,'性格'],[9,12,'体型']]
@@ -84,8 +84,8 @@ const resources = [
     [...tuningFields,limits('A 档起点',1,998,tv),limits('S 档起点',2,999,tv),points('生长加成叠加上限'),limits('跟随数量 · 只',0,5)],[],{target:'Habitat',revision:'petRevision'}),
   spec('speed','时间与水源','游戏速度','修改后游戏时钟从当前进度以新倍率运行。进行中的作物和动物也会受影响。现实时间的每日预算、激活等待和抽卡冷却保持原规则。',[1],
     [limits('时钟倍率 · 1 至 100',1,100,x=>x+'×')],[],{target:'RoundPolicy',revision:'speedRevision'}),
-  spec('starterGrant','市场与奖励','新手奖励','所有世代均按每枚人物首次装配发放，同一钱包可获多份，转手后不重置。每份金额在钱包激活时锁定，修改仅影响新激活的钱包。储备不足时累计到原钱包，补足后逐笔领取。',[1000],
-    [limits('奖励 · 整 SEED',1,1000)]),
+  spec('starterCounts','时间与激活','免费播种次数','按农场地形分配，每档 0 至 12 次。仅限直接播种，不发放 SEED 或可交易种子。调整不影响已分配的次数。',[6,4,3],
+    ['平原','海岸','高地'].map(region=>limits(region+' · 次',0,12))),
   spec('equipLimit','宠物与秘境','宠物装配上限','持有和捕捉不限数量。已装配宠物的天赋仅作用于各自所属的农场。下调后按装配顺序保留前几只，超额宠物留在收藏中。',[3],
     [limits('每位玩家可装配 · 只',1,5)],[],{target:'Habitat',revision:'petRevision'}),
   spec('repairPrice','市场与奖励','秘境路线修复费','每座农场首次修复时支付一次。修复进度跟随该农场转让。平原和雪地分别修复石桥，海边修复小船。已修复的路线无需补差价，之后侦察不再收取修复费。',[100],
@@ -105,7 +105,7 @@ const resources = [
     [limits('恢复时长 · 游戏刻',900,1944000)]),
   spec('troughRule','时间与水源','牧栏蓄水槽','容量与蒸发量适用于所有品种，现有牧栏按入栏时的规则结算。须确保各适生地区满栏单轮需水量不超过容量的 80%。',[1036800,8],
     [limits('每栏容量',900,2073600),limits('空栏每刻蒸发',8,65535)]),
-  spec('feederPrice','时间与水源','自动喂食槽解锁','每位玩家按栏支付一次，该栏 3 个位置共用一个储粮上限。已解锁的栏不补扣费用。解锁不附送动物或食物，也不影响手动喂食。',[120],
+  spec('feederPrice','时间与水源','自动喂食槽解锁','每位玩家按栏支付一次，该栏 3 个位置共用一个储粮上限。已解锁的栏不补扣费用。解锁不附送动物或食物，也不影响手动喂食。',[80],
     [limits('每栏解锁价 · SEED',1,65535)]),
   spec('disposalRule','时间与水源','动物死亡处理费','各品种基于当前购价计算，向下取整后限制在最低和最高费用之间。已死亡但尚未清理的动物也适用。',[500,2,10],
     [points('购价比例'),limits('最低费用 · SEED',1,65535),limits('最高费用 · SEED',1,65535)]),
@@ -172,8 +172,7 @@ function forRound(s,x) {
     const id=x.params[0], rule=id<5000 ? s.plan.crops[id-3000] : s.plan.breeds[id-5000]
     return {...x,fields:[{...x.fields[0],min:longestCycle(rule)+1}]}
   }
-  if (!x || s.totals?.fixedSupply != null) return x
-  if (x.id==='starterGrant') return {...x,fields:[limits('奖励 · 整 SEED',0,1000000)],impact:'已激活钱包不补发。'}
+  if (!x || (s.totals?.supplyCap??s.totals?.fixedSupply) != null) return x
   if (x.id==='FEE_BPS') return {...x,fields:[points('手续费率',1)],impact:'调整只影响新订单。'}
   if (x.id==='disposalRule') return {...x,fields:x.fields.map(f=>({...f,min:0}))}
   if (x.getter==='questTerms') return {...x,impact:'旧版委托先加 0 至 0.99 SEED 的浮动额，再应用奖励倍率。'}
@@ -216,7 +215,7 @@ export async function readWorld(s,c,at) {
     if(x.id==='petTuning')return decodeTuning(...await Promise.all([c.Habitat.petOdds(at),c.Habitat.petTuning(at)]))
     const values=await c[x.target][x.getter](...args,at)
     const raw=x.fields.length===1?[values]:Array.from(values)
-    if ((x.getter==='expansion'||x.getter==='starterGrant')) {
+    if (x.getter==='expansion') {
       validate(raw[0]%wei===0n,'链上价格需要使用整数 SEED')
       raw[0]/=wei
     }
@@ -227,6 +226,7 @@ export async function readWorld(s,c,at) {
   const jobs = []
   for(const x of worldRules) {
     if(x.getter==='speed') {s.world.speed=[s.speed];continue}
+    if(x.id==='starterCounts'&&!f.starterCounts){delete s.world.starterCounts; continue}
     if(x.id==='wishLimits'&&wishRevision===null)continue
     if(x.getter==='maxLifespan'&&lifespanRevision===null)continue
     const weatherRule=x.revision==='weatherRevision'
@@ -306,8 +306,8 @@ function format(s,x,v) {
   })
   if (x.getter==='animalCare') parts.push(careSummary(s,x.params[0],v))
   if (x.getter==='weights') parts.unshift('晴 '+(100-v[0]-v[1]-v[2])+'%')
-  if (s.totals?.fixedSupply && x.id==='FEE_BPS') parts.push('最低单价 '+n(minimumListing(v[0]))+' SEED')
-  if (s.totals?.fixedSupply && x.getter==='questTerms') parts.push('实发 '+n(reward(v[1],s.world.questScale[0]))+' SEED')
+  if ((s.totals?.supplyCap??s.totals?.fixedSupply) && x.id==='FEE_BPS') parts.push('最低单价 '+n(minimumListing(v[0]))+' SEED')
+  if ((s.totals?.supplyCap??s.totals?.fixedSupply) && x.getter==='questTerms') parts.push('奖励上限 '+n(reward(v[1],s.world.questScale[0]))+' SEED')
   if (x.getter==='speed') parts.push('每游戏日约 '+Number((1800/v[0]).toFixed(1))+' 秒')
   return parts.join(' · ')
 }
@@ -320,19 +320,19 @@ export function worldChange(s,id,values) {
   validate(diff.length,'数值没有变化')
   if (x.getter==='animalCare' && [0,2,4].some(i=>before[i]!==values[i]))
     diff.push(['每栏满槽',careSummary(s,x.params[0],before),careSummary(s,x.params[0],values)])
-  const encoded=id==="petTuning"?encodeTuning(values):values.map((v,i)=>(x.getter==='expansion'||x.getter==='starterGrant')&&i===0 ? String(BigInt(v)*wei) : v)
+  const encoded=id==="petTuning"?encodeTuning(values):values.map((v,i)=>x.getter==='expansion'&&i===0 ? String(BigInt(v)*wei) : v)
   if(x.getter==='weights') diff.push(['晴天概率',100-before.reduce((a,b)=>a+b)+'%',100-values.reduce((a,b)=>a+b)+'%'])
   if(x.getter==='speed') diff.push(['每游戏日 · 约秒数',Number((1800/before[0]).toFixed(1)),Number((1800/values[0]).toFixed(1))])
-  if (s.totals?.fixedSupply && x.id==='FEE_BPS')
+  if ((s.totals?.supplyCap??s.totals?.fixedSupply) && x.id==='FEE_BPS')
     diff.push(['最低单价 · SEED', minimumListing(before[0]), minimumListing(values[0])])
-  if (s.totals?.fixedSupply && x.getter==='questTerms') {
+  if ((s.totals?.supplyCap??s.totals?.fixedSupply) && x.getter==='questTerms') {
     const scale=s.world.questScale[0]
-    diff.push(['实际奖励 · SEED',reward(before[1],scale),reward(values[1],scale)])
+    diff.push(['奖励上限 · SEED',reward(before[1],scale),reward(values[1],scale)])
   } else if(x.getter==='questTerms') {
     const range=([,base])=>[base,base+.99].map(n=>Number((n*s.world.questScale[0]/10000).toFixed(6))).join('–')
     diff.push(['含倍率奖励范围 · SEED',range(before),range(values)])
   }
-  if (s.totals?.fixedSupply && x.id==='questScale') {
+  if ((s.totals?.supplyCap??s.totals?.fixedSupply) && x.id==='questScale') {
     for (const q of quests) {
       const base = s.world[q.id][1]
       const previous = reward(base,before[0]), updated = reward(base,values[0])
@@ -354,7 +354,7 @@ export function applyWorld(s,op) {
   validate(x && (!op.target||op.target===x.target),'无效的规则调用')
   validate(String(op.args.at(-1))===s[x.revision],'参数版本已更新，请刷新后重试')
   const values=x.id==="petTuning"?decodeTuning(...op.args):op.args.slice(x.params.length,-1)
-  if((x.getter==='expansion'||x.getter==='starterGrant')) {
+  if(x.getter==='expansion') {
     validate(BigInt(values[0])%wei===0n,'SEED 数量须为整数')
     values[0]=Number(BigInt(values[0])/wei)
   }

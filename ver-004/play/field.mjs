@@ -1,7 +1,8 @@
-import {checkedWear,canUnits,checkRules,demand,readCrop,readFill,toolGauge} from './balance.mjs?v=ce0a279d2fd01442'
-import {renderExpansion} from './expansion.mjs?v=ce0a279d2fd01442'
-import {realSeconds,rainNow,rainAtFarm} from './clock.mjs?v=ce0a279d2fd01442'
-import {readGrowth,projectGrowth} from './growth.mjs?v=ce0a279d2fd01442'
+import {walletPlanting,readPlanting,readCounts} from './starter.mjs?v=3c3ac77a2e9a5c35'
+import {checkedWear,canUnits,checkRules,demand,readCrop,readFill,toolGauge} from './balance.mjs?v=3c3ac77a2e9a5c35'
+import {renderExpansion} from './expansion.mjs?v=3c3ac77a2e9a5c35'
+import {realSeconds,rainNow,rainAtFarm} from './clock.mjs?v=3c3ac77a2e9a5c35'
+import {readGrowth,projectGrowth} from './growth.mjs?v=3c3ac77a2e9a5c35'
 // The displayed garden is a pinned snapshot. Check purchases and plot identity
 // again before asking the wallet, including after interrupted multi-step actions.
 const unit = 10n ** 18n
@@ -136,7 +137,15 @@ export async function planField(ctx,action,{plot,crop,id}={}) {
     const steps=[]
     check(!!held===!!g.stock[crop],'Your seed supply changed. Refresh the farm.')
     let summary='Plant one '+name+' seed from your bag on '+place+'.'
-    if(!held) {
+    const free=walletPlanting(state,crop),id=state.journey.draws?.[0]?.equipped
+    if(state.journey.starters?.[id]){
+      const [fresh,limits]=await Promise.all([readPlanting(c,account,id),readCounts(c)])
+      const journey={...state.journey,starters:{[id]:fresh},starterCounts:limits}
+      check(free===walletPlanting({...state,journey},crop),'Starter planting changed. Refresh your farm.')
+    }
+    if(free){
+      summary='Plant '+name+' on '+place+' at no SEED cost. '+(free-1)+' free plantings left after this one. Only this character and wallet on this farm can use them. No seed is taken from your bag.'
+    }else if(!held) {
       const [paused,allowed,balance]=await Promise.all([
         c.RoundPolicy.paused(4),c.Seed.allowance(account,a.Homestead),c.Seed.balanceOf(account),
       ])
@@ -363,11 +372,12 @@ export function renderField(host,ctx) {
     const select=el(label,'select')
     const available=state.rules.crops.flatMap((spec,i)=>spec[g.climate]>0?[i]:[])
     for(const i of available) {
-      const note=g.stock[i]?g.stock[i]+' in bag':state.rules.crops[i].seedCost+' SEED'
+      const free=walletPlanting(state,i)
+      const note=free?free+' free':g.stock[i]?g.stock[i]+' in bag':state.rules.crops[i].seedCost+' SEED'
       el(select,'option',title(rows,4000+i)+' · '+note).value=String(i)
     }
     if(!available.length) return el(pane,'p','No compatible crops are available.')
-    select.value=String(available.find(i=>g.stock[i]) ?? available[0])
+    select.value=String(available.find(i=>walletPlanting(state,i)) ?? available.find(i=>g.stock[i]) ?? available[0])
     const selectSeed=seedTray(pane,select,available,g,rows)
     const card=el(pane,'div',null,'tile seed-choice')
     select.onchange=()=>{
@@ -398,9 +408,11 @@ export function renderField(host,ctx) {
       }
       picture(row,item(rows,4000+crop))
       if(rainNow(state))el(card,'small','Rain waters new crops today. No tool wear.','rain-note')
-      const blocked=!owned && (state.trade?'Seed shop paused':state.balance<BigInt(spec.seedCost)*unit?'Not enough SEED':'')
+      const free=walletPlanting(state,crop)
+      if(free)el(card,'small','Starter planting · '+free+' left · First use binds the entire allocation to this farm and crop.')
+      const blocked=!free && !owned && (state.trade?'Seed shop paused':state.balance<BigInt(spec.seedCost)*unit?'Not enough SEED':'')
       if(blocked) el(card,'small',blocked,'warn')
-      button(card,owned?'Plant from bag':'Buy & plant · '+spec.seedCost+' SEED',run('plant',{plot,crop}),!!blocked)
+      button(card,free?'Plant for free':owned?'Plant from bag':'Buy & plant · '+spec.seedCost+' SEED',run('plant',{plot,crop}),!!blocked)
       el(card,'small','Crops stay on the plot when the farm is unequipped or sold.')
     }
     select.onchange()

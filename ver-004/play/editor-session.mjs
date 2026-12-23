@@ -1,21 +1,23 @@
-import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=ce0a279d2fd01442'
-import {aggregate} from './rpc-aggregate.mjs?v=ce0a279d2fd01442'
-import {validPlan,verifyTargets} from './actions.mjs?v=ce0a279d2fd01442'
+import {bindMonetary} from './commodity.mjs?v=3c3ac77a2e9a5c35'
+import {readCounts,readPlanting} from './starter.mjs?v=3c3ac77a2e9a5c35'
+import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=3c3ac77a2e9a5c35'
+import {aggregate} from './rpc-aggregate.mjs?v=3c3ac77a2e9a5c35'
+import {validPlan,verifyTargets} from './actions.mjs?v=3c3ac77a2e9a5c35'
 import {BrowserProvider, Contract, getAddress, sha256, keccak256} from '../ops/ethers.min.js'
-import {verifyLive, network, check, circleUSDC, publicActions} from '../ops/deploy-core.mjs?v=ce0a279d2fd01442'
-import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../ops/onboarding.mjs?v=ce0a279d2fd01442'
-import {bindFarmRoster,readFarmRoster,farmView,farmSteps,checkFarmIntent} from './farm-wallet.mjs?v=ce0a279d2fd01442'
-import {bindPaidDraw,hasMail} from './release.mjs?v=ce0a279d2fd01442'
-import {readBoard} from './board.mjs?v=ce0a279d2fd01442'
-import {readFarmRules,readGearRules} from './balance.mjs?v=ce0a279d2fd01442'
-import {validSpeed} from './clock.mjs?v=ce0a279d2fd01442'
-import {readRanch} from './ranch.mjs?v=ce0a279d2fd01442'
-import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=ce0a279d2fd01442'
+import {verifyLive, network, check, circleUSDC, publicActions} from '../ops/deploy-core.mjs?v=3c3ac77a2e9a5c35'
+import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../ops/onboarding.mjs?v=3c3ac77a2e9a5c35'
+import {bindFarmRoster,readFarmRoster,farmView,farmSteps,checkFarmIntent} from './farm-wallet.mjs?v=3c3ac77a2e9a5c35'
+import {bindPaidDraw,hasMail} from './release.mjs?v=3c3ac77a2e9a5c35'
+import {readBoard} from './board.mjs?v=3c3ac77a2e9a5c35'
+import {readFarmRules,readGearRules} from './balance.mjs?v=3c3ac77a2e9a5c35'
+import {validSpeed} from './clock.mjs?v=3c3ac77a2e9a5c35'
+import {readRanch} from './ranch.mjs?v=3c3ac77a2e9a5c35'
+import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=3c3ac77a2e9a5c35'
 
 const chain = '0x14a34'
 const pins = {
   'manifest.json': 'editor',
-  'data.json': '059d6744aae5295f0465b3749d557f78488ad6ac65892e9306f051a02a3b0398',
+  'data.json': 'f14a772c321d33dcdd93afc8d47d499164ee6b3d5893ccbe3e9098f72f43c588',
 }
 async function load(name) {
   const resp = await fetch(new URL('../ops/'+name,import.meta.url), {mode:'same-origin',redirect:'error',cache:'no-cache'})
@@ -74,7 +76,7 @@ async function verify(provider, m, c, abi, report) {
     TriggerRegistry:'controller',GameEngine:'attributes factory inventories',AttributeRegistry:'game talents controller inventory',
     RoundRandomness:'roundId roundFactory genesis wildlife i_vrfV2PlusWrapper maxFee',
     Homestead:'balanceRules epochBlock gameTick admission wildlife items currency characters houses farms shop attributes engine farmGoods talentLogic',
-    Seed:'issuer plan FIXED_SUPPLY totalSupply',Wildlife:'habitat home source reader workshop',Marketplace:'game pets items seed treasury characters houses farms farmGoods launchPolicy launchBoard',
+    Seed:'issuer plan MAX_SUPPLY totalSupply monetary',Wildlife:'habitat home source reader workshop',Marketplace:'game pets items seed treasury characters houses farms farmGoods launchPolicy launchBoard',
     Workshop:'home ranch',Farm:'tools issuer reader',Items:'tools issuer reader',Houses:'isFarm issuer reader',Farms:'isFarm issuer reader',
     GenesisCharacters:'issuer reader',USDC:'symbol decimals',
     Habitat:'wildlife registry',CharacterVault:'store',HouseVault:'store',FarmVault:'store',PetVault:'store',ItemVault:'store',
@@ -137,11 +139,10 @@ async function verify(provider, m, c, abi, report) {
       c.Farm.interface.hasFunction('safeTransferFrom(address,address,uint256,uint256,bytes)'),
       'The animal market and farm contracts do not match this round.')
   }
-  check(c.Seed.interface.hasFunction('FIXED_SUPPLY')&&c.Seed.interface.hasFunction('availableReserve'),
-    'This game requires the fixed-supply SEED deployment.')
-  const fixed=160000n*10n**18n
-  const [cap,supply]=await Promise.all([c.Seed.FIXED_SUPPLY({blockTag}),c.Seed.totalSupply({blockTag})])
-  check(cap===fixed&&supply===fixed,'The published SEED supply could not be confirmed.')
+  check(c.Seed.interface.hasFunction('MAX_SUPPLY')&&c.Seed.interface.hasFunction('monetary'),
+    'This game requires the SEED commodity market.')
+  const [cap,supply]=await Promise.all([c.Seed.MAX_SUPPLY({blockTag}),c.Seed.totalSupply({blockTag})])
+  check(cap===240000n*10n**18n&&supply>0n&&supply<=cap,'The published SEED supply could not be confirmed.')
   const creation=m.receipts.find(r=>r.action==='Genesis')
   const receipt=await provider.getTransactionReceipt(creation.hash)
   check(receipt?.status===1 && receipt.contractAddress===m.addresses.Genesis && receipt.blockHash===creation.blockHash,
@@ -153,6 +154,12 @@ export async function loadState(c,a,account,provider,rows,selection) {
   const [active,playingNow,balance,mint] = await Promise.all([
     c.Genesis.active(account,at),c.Homestead.canPlay(account,at),c.Seed.balanceOf(account,at),c.RoundPolicy.paused(2,at)])
   const journey=await readOnboarding(c,a,account,at,active)
+  if(active&&c.PaidDraw&&journey.draws?.[0]){
+    const ids=journey.draws[0].held
+    const [limits,records]=await Promise.all([readCounts(c,at),Promise.all(ids.map(id=>readPlanting(c,account,id,at)))])
+    journey.starterCounts=limits
+    journey.starters=Object.fromEntries(ids.map((id,i)=>[id,records[i]]))
+  }
   const farmRoster=await readFarmRoster(c,account,at,journey.draws?.[2],rows,selection,journey.draws)
   c=farmView(c,account,farmRoster?.active)
   const playing=farmRoster?.active!==undefined?await c.Homestead.canPlay(account,at):playingNow
@@ -252,11 +259,11 @@ export async function connect(wallet, assets, report, changed) {
     check(!pending(),'Check your previous wallet request before continuing.')
     check(validPlan(a,steps,account),'Unknown action or approval. Check the amount and recipient.')
     check(mode==='unsupported'||mode==='supported','Separate confirmations are required.')
-    const activation=steps.find(s=>s.method==='activateAtGrant')
+    const activation=steps.find(s=>s.method==='activate')
     if(activation){
-      const [,price,version,grant]=activation.args
+      const [,price,version]=activation.args
       check(a.USDC===circleUSDC,'Unexpected USDC address.')
-      await prepareStart({action:steps.length===2?'authorize':'activate',token:'USDC',price,version,grant},c,a,account)
+      await prepareStart({action:steps.length===2?'authorize':'activate',token:'USDC',price,version},c,a,account)
     }
     const selected=session.state.farmRoster
     const routed=farmSteps(c,a,selected,steps)
@@ -314,6 +321,7 @@ export async function connect(wallet, assets, report, changed) {
     await identity()
     report('Checking game contracts…')
     const [mode]=await Promise.all([capability(reads,account),verify(provider,m,c,data.abi,report)])
+    m.monetary=await bindMonetary(c,a,provider,Contract,keccak256)
     m.paidDraw=await bindPaidDraw(c,a,provider,Contract,keccak256)
     m.farmRoster=await bindFarmRoster(c,a,provider,Contract,keccak256)
     report('Loading your farm…')
@@ -321,7 +329,7 @@ export async function connect(wallet, assets, report, changed) {
     opening=false
     for(const e of events)wallet.on?.(e,changed)
     async function discoverWish(at){
-      const {bindWish}=await import('./plaza-wish.mjs?v=ce0a279d2fd01442')
+      const {bindWish}=await import('./plaza-wish.mjs?v=3c3ac77a2e9a5c35')
       await identity()
       const code=await bindWish({a,c,provider},Contract,at)
       m.wishingPool={address:a.WishingPool,codeHash:keccak256(code)}

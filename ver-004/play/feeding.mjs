@@ -1,5 +1,5 @@
-import {feedData} from './actions.mjs?v=ce0a279d2fd01442'
-import {checkRules,feedingTerms} from './balance.mjs?v=ce0a279d2fd01442'
+import {feedData} from './actions.mjs?v=3c3ac77a2e9a5c35'
+import {checkRules,feedingTerms} from './balance.mjs?v=3c3ac77a2e9a5c35'
 
 const check=(ok,message='Feeder changed. Refresh your ranch.')=>{if(!ok)throw Error(message)}
 const index=n=>Number.isInteger(n)&&n>=0&&n<3
@@ -53,7 +53,7 @@ export async function planFeeder(ctx,slot,kind,meals=1){
     const steps=[]
     if(allowed<cost)steps.push({target:'Seed',method:'approve',args:[a.FarmBalance,cost]})
     steps.push(action('unlockFeeder',slot,units))
-    const warning=balance-cost<wei(50)?' This leaves less than the suggested 50 SEED reserve.':''
+    const warning=balance-cost<wei(55)?' This leaves less than the suggested 55 SEED reserve.':''
     return {title:'Unlock automatic feeder',summary:location+' · '+
       (allowed<cost?'Approve FarmBalance for exactly '+units+' SEED. ':'')+
       'Pay '+units+' SEED once for all three spots. Supply your own crops.'+warning,steps,

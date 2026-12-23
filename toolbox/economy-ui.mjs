@@ -1,13 +1,23 @@
-// Alternative single-commodity scenarios for the next ruleset. Nothing submitted
-// here is part of an RC4 deployment or a wallet transaction.
-import {allocate, economy, issuance, quote} from './economy.mjs?v=f67553460d15'
+import {allocate, economy, issuance, quote, kitchenForecast} from './economy.mjs?v=b550f1862366'
 
 const wheat = 'Farm/1/4000'
-const sample = () => ({
-  schema:1, cap:160000, supply:32000, rateBps:10, activityBps:10000,
-  cpiBps:10000, dayLimit:128000, taxBps:100, p2pBps:200, income:10000,
-  shares:[3500,2000,1500,2000,1000], pools:{[wheat]:{stock:1000,reserve:4000}}
-})
+const kitchenFields=['每日上限 · 餐','每餐小麦','每餐鸡蛋','每餐牛奶']
+const ingredients=[4000,6000,6001]
+const stock = [1600,400,800,240,500,80,220,1000,260,135,60,90,300,110,65,80,441,80,85,80,160,60,45,55,50,50,50]
+const initialPrices = [4,6,7,9,8,25,11,5,9,18,42,26,8,20,37,34,10,37,21,26,11,27,33,33,30,39,46]
+const demand = [600,250,400,200,300,100,200,500,200,100,50,75,250,100,50,50,400,75,100,80,100,60,50,50,50,50,50]
+const goodsIds = stock.map((_,i)=>i<16?4000+i:5984+i)
+function sample(){
+  return {schema:1,cap:240000,supply:77000,rateBps:75,activityBps:10000,target:13,kitchen:[3,2,1,1],
+    cpiBps:10000,dayLimit:1000,taxBps:100,p2pBps:200,income:10000,
+    shares:[7500,1000,500,500,500],pools:Object.fromEntries(goodsIds.map((id,i)=>
+      ['Farm/1/'+id,{stock:stock[i],reserve:stock[i]*initialPrices[i]}]))}
+}
+const coins = n => {
+  const c=BigInt(n)
+  return String(c/100n)+(c%100n?'.'+String(c%100n).padStart(2,'0').replace(/0$/,''):'')
+}
+const cents = n => BigInt(n)*100n
 const labels = ['商品池','委托与活动','战略储备','运营','销毁']
 const fields = {
   taxBps:'官方交易税 · bp', p2pBps:'玩家市场税 · bp', income:'待分配净收入',
@@ -67,10 +77,10 @@ class EconomyView extends HTMLElement {
     this.shadowRoot.adoptedStyleSheets = [sheet]
     this.shadowRoot.innerHTML = `
       <details ${expanded?'open':''}>
-        <summary>${this.asset?'商品池报价':'SEED · 市场与财政试算'}　·　${this.asset?'只读':'下一版'}</summary>
+        <summary>${this.asset?'商品池报价':'SEED · 市场与财政试算'}　·　${this.asset?'只读':'Genesis 13'}</summary>
         <section>
           <p>本机试算 v<span id="revision"></span> · <span id="source"></span></p>
-          <p>${this.asset?'此报价独立于 NFT 属性。':'白皮书数值仅供演算。各商品单独试算，不合并资金。金额以 SEED 计，无链上操作。'}</p>
+          <p>${this.asset?'此报价独立于 NFT 属性。':'基于 Genesis 13 开服配置。各商品单独试算，不合并资金。金额以 SEED 计，无链上操作。'}</p>
           ${this.asset?'':`<div class="grid">
             <label>商品<select id="item"></select></label>
             <label>玩家操作<select id="side"><option value="sell">卖给官方</option><option value="buy">向官方买入</option></select></label>
@@ -83,12 +93,15 @@ class EconomyView extends HTMLElement {
             ${this.asset?'':metric('gross','税前总额')+metric('tax','交易税')+metric('total','<span id="direction">玩家实收</span>')}
           </div>
           <p id="projection" aria-live="polite"></p>
+          ${this.asset?'':`<h4>酒馆日用 · UTC</h4>
+            ${this.admin?`<div class="grid">${kitchenFields.map((k,i)=>numeric('meal'+i,k)).join('')}</div>`:''}`}
+          <p id="kitchen"></p>
           <p id="error" role="alert"></p>
           ${this.editor?`<nav><button type="button" id="trade">模拟成交</button><button type="button" id="reset">重置本轮</button></nav>`:''}
           <p id="message" role="status"></p>
           ${this.asset?'':`
             <h4>每日发行 · UTC</h4>
-            ${this.admin?`<p>100 bp = 1%。物价指数 100 填 10000，填 0 暂停物价对照。日上限示例取剩余空间。</p>
+            ${this.admin?`<p>100 bp = 1%。物价指数 100 填 10000，填 0 暂停物价对照。发行额按整枚计算，交易和分账精确到 0.01 SEED。</p>
             <div class="grid">${Object.keys(fields).slice(3).map(k=>numeric(k,fields[k])).join('')}</div>`:''}
             <div class="facts">${metric('room','剩余空间')}${metric('mint','基础发行额度')}${metric('shadow','物价对照值')}</div>
             <p>物价对照值仅供观察，不叠加到基础额度。</p>
@@ -98,7 +111,7 @@ class EconomyView extends HTMLElement {
               <div class="grid">${labels.map((l,i)=>numeric('share'+i,l+' · bp')).join('')}</div>`:''}
             <p id="budget"></p>
             <div class="facts">${labels.map((l,i)=>metric('part'+i,l)).join('')}${metric('remainder','未分配尾差')}</div>
-            ${this.admin?`<nav><button type="button" id="save">保存并同步试算</button><button type="button" id="reset">载入已保存</button><button type="button" id="example">载入白皮书示例</button></nav>
+            ${this.admin?`<nav><button type="button" id="save">保存并同步试算</button><button type="button" id="reset">载入已保存</button><button type="button" id="example">载入Genesis 13 默认值</button></nav>
               <p>仅同步到此浏览器的 Editor 和 NFT Studio。切换页面前请保存。</p><p id="notice" role="status"></p>`:''}
           `}
         </section>
@@ -154,11 +167,13 @@ class EconomyView extends HTMLElement {
   load(example=false){
     this.version = this.bs.version('economy')
     this.plan = example ? sample() : this.bs.read('economy') ?? sample()
+    this.plan.kitchen??=sample().kitchen
     this.dirty = example
     this.stale = false
     this.put('revision',this.version)
     if(this.admin){
       for(const k of Object.keys(fields))this.el(k).value = this.plan[k]
+      this.plan.kitchen.forEach((v,i)=>{this.el('meal'+i).value=v})
       this.plan.shares.forEach((v,i)=>{this.el('share'+i).value=v})
       this.put('notice',example?'示例已载入，保存后才覆盖本机试算。':'')
     }
@@ -177,6 +192,9 @@ class EconomyView extends HTMLElement {
     for(const k of Object.keys(fields))this.plan[k]=this.number(k)
     this.plan.shares=labels.map((_,i)=>this.number('share'+i))
     const p=this.plan
+    p.kitchen=kitchenFields.map((_,i)=>this.number('meal'+i))
+    if(!p.kitchen.every((v,i)=>Number.isInteger(v)&&v>=(i?1:0)&&v<=(i?100:1000)))
+      throw Error('酒馆上限须为 0–1,000 餐，每餐每种原料须为 1–100 份。')
     if(!Object.keys(fields).every(k=>Number.isSafeInteger(p[k])))throw Error('参数请填非负整数。')
     if(!p.cap || p.supply>p.cap)throw Error('最大存量须大于零，并且不低于已发行存量。')
     if(p.rateBps>10000||p.activityBps>10000||p.taxBps>=10000||p.p2pBps>=10000)
@@ -190,7 +208,8 @@ class EconomyView extends HTMLElement {
   }
   refresh(){
     this.put('error','')
-    this.put('source',this.dirty?'有未保存的试算':this.version?'Dashboard 已保存':'白皮书示例')
+    this.put('kitchen','')
+    this.put('source',this.dirty?'有未保存的试算':this.version?'Dashboard 已保存':'Genesis 13 默认值')
     if(!this.plan.pools[this.key])this.el('source').append(' · 此商品暂借小麦示例')
     if(this.admin){
       this.el('save').disabled = true
@@ -207,20 +226,33 @@ class EconomyView extends HTMLElement {
       const p=this.plan
       const pool = p.pools[this.key] || this.pool
       if(this.editor && !this.market && pool.reserve+p.income<=p.supply){
-        this.market = economy({...p,...pool,unallocated:p.income,delay:1,day:0,market:0,usdc:0})
+        this.market = economy({...p,...pool,cap:cents(p.cap),supply:cents(p.supply),dayLimit:cents(p.dayLimit),reserve:cents(pool.reserve),unallocated:cents(p.income),delay:1,day:0,market:0,usdc:0})
       }
-      const state = this.market?.snapshot() || {...pool,taxBps:p.taxBps}
-      if(!this.admin)for(const k of ['stock','reserve','taxBps'])this.put(k,state[k])
-      this.put('unit',price(state.stock,state.reserve))
+      const state = this.market?.snapshot() || {...pool,reserve:cents(pool.reserve),taxBps:p.taxBps}
+      if(!this.admin)for(const k of ['stock','reserve','taxBps'])this.put(k,k==='reserve'?coins(state[k]):state[k])
+      this.put('unit',price(BigInt(state.stock)*100n,state.reserve))
+      const id=Number(this.key.split('/').at(-1)),ingredient=ingredients.indexOf(id)
+      if(!this.asset||ingredient!==-1){
+        const available=ingredients.map(n=>{
+          const initial=BigInt(stock[goodsIds.indexOf(n)])
+          const held=n===id?BigInt(state.stock):BigInt(p.pools['Farm/1/'+n]?.stock??initial)
+          return held>initial?held-initial:0n
+        })
+        const [cap,w,e,m]=p.kitchen
+        const {meals,used}=kitchenForecast(p.kitchen,13,available)
+        this.put('kitchen',this.asset?
+          `酒馆每餐需要本品 ${p.kitchen[ingredient+1]} 份，每日上限 ${cap} 餐。村庄日人均需求 ${demand[goodsIds.indexOf(id)]/100} 份。`:
+          `每餐小麦 ${w}、鸡蛋 ${e}、牛奶 ${m}，上限 ${cap} 餐。按 13 个活跃农场和当前超出开池量的库存，预计出餐 ${meals} 份，依次使用 ${used.join(' / ')}。村庄随后按剩余超额库存扣减。`)
+      }
       if(this.asset)return
       const daily=issuance(p)
       this.put('room',daily.room)
       this.put('mint',daily.mint)
       this.put('shadow',daily.shadowMint??'暂无数据')
-      const income=state.unallocated??p.income
+      const income=state.unallocated??cents(p.income)
       const budget=allocate(income,p.shares)
-      this.put('budget',`待分配 ${income} SEED · 玩家市场税 ${p.p2pBps} bp`)
-      ;['market','npc','savings','ops','burn','unallocated'].forEach((k,i)=>this.put(i===5?'remainder':'part'+i,budget[k]))
+      this.put('budget',`待分配 ${coins(income)} SEED · 玩家市场税 ${p.p2pBps} bp`)
+      ;['market','npc','savings','ops','burn','unallocated'].forEach((k,i)=>this.put(i===5?'remainder':'part'+i,coins(budget[k])))
       if(this.admin)this.el('save').disabled=this.saving||this.stale
       const side=this.el('side').value, q=this.number('quantity')
       this.put('direction',side==='buy'?'玩家实付':'玩家实收')
@@ -228,8 +260,8 @@ class EconomyView extends HTMLElement {
       if(side==='buy'&&q>=state.stock)throw Error('买入量须小于库存。')
       if(this.editor&&!this.market)throw Error('示例资金超过发行存量，请先为此商品设置储备。')
       const result = this.editor ? this.market.preview(side,q) : quote(state,side,q)
-      for(const k of ['gross','tax','total'])this.put(k,result[k])
-      this.put('projection',`成交后库存 ${result.stockAfter} 份 · 储备 ${result.reserveAfter} SEED`)
+      for(const k of ['gross','tax','total'])this.put(k,coins(result[k]))
+      this.put('projection',`成交后库存 ${result.stockAfter} 份 · 储备 ${coins(result.reserveAfter)} SEED`)
       if(this.editor){
         this.order=result
         if(side==='buy'&&result.total>state.outside)throw Error('池外 SEED 不足，无法模拟买入。')
@@ -244,7 +276,7 @@ class EconomyView extends HTMLElement {
       const {total,side,tax}=this.order
       const state=this.market.trade(this.order,total)
       this.refresh()
-      this.put('message',`第 ${state.revision} 笔已模拟 · 上笔实${side==='buy'?'付':'收'} ${total} SEED，税款 ${tax} 已计入本轮净收入。切换商品会重置本轮。`)
+      this.put('message',`第 ${state.revision} 笔已模拟 · 上笔实${side==='buy'?'付':'收'} ${coins(total)} SEED，税款 ${coins(tax)} 已计入本轮净收入。切换商品会重置本轮。`)
     }catch{this.put('error','本次模拟未成交，请重新核对资金与报价。')}
   }
   async save(){
