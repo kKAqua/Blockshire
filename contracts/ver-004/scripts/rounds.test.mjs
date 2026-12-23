@@ -1458,6 +1458,8 @@ test('Ver. 004 RC4 checks inventory burning, live balance, revision guards, pen 
       ...['game','goods','owner'].map(n=>'function '+n+'() view returns(address)'),
       ...['ops','strategy','market','liquidity','lastDay','lastSlot','dailyBudget','issuedToday','activityBps','unallocated'].map(n=>'function '+n+'() view returns(uint256)'),
       ...['taxBps','rateBps','target'].map(n=>'function '+n+'() view returns(uint16)'),
+      'function kitchen() view returns(uint16,uint16,uint16,uint16)','function setKitchen(uint16,uint16,uint16,uint16)',
+      'function lastMealDay() view returns(uint256)','function lastMeals() view returns(uint256)',
       'function dayLimit() view returns(uint128)','function shares(uint256) view returns(uint16)',
       'function terms(uint256) view returns(uint32,uint32,uint16,uint16,bool,uint64,uint64,uint32)',
       'function pendingReserve() view returns(uint256,uint256,bytes32)',

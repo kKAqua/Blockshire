@@ -926,6 +926,14 @@ test('all 95 catalog IDs and paths agree, all care and tool files reproduce thei
       const published=lifespanSnapshot(legacy,id,s.plan)
       assert.deepEqual(lifespanSnapshot(published,id,s.plan),published)
       assert.deepEqual((await metadata(s,r,published)).diff,[],name)
+    } else if (id===7004 || id===7005) {
+      // Only the opening prices changed. Keep the original durability of each tool.
+      const hoe=id===7004
+      const old=hoe?[550,900,1400,2100,3000,4200,5600,7500]:[350,1200,3200]
+      const next=hoe?[500,800,1200,1800,2500,3400,4500,6000]:[120,800,2000]
+      const wear=hoe?[5,10,15,20,25,30,40,55]:[1,1,1]
+      const value=(cost,i)=>cost+' SEED, '+wear[i]+' durability'
+      assert.deepEqual(diff,next.map((cost,i)=>[(hoe?'Plot ':'Pen ')+(i+(hoe?2:1)),value(old[i],i),value(cost,i)]),name)
     } else if (r.c!==6) assert.deepEqual(diff,[],name)
     else {
       assert.ok(diff.some(([key])=>key==='Care basis'))
