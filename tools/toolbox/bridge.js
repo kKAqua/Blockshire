@@ -144,7 +144,8 @@
   // Each entry previews one pool in isolation, using the same global budget.
   function validEconomy(v){
     if(v?.target!=null&&!positive(v.target,1,65535))return false
-    if(!shape(v,['schema','cap','supply','rateBps','activityBps',...(v?.target===undefined?[]:['target']),'cpiBps','dayLimit','taxBps','p2pBps','income','shares','pools'])||
+    if(v?.kitchen!==undefined&&(!list(v.kitchen,4)||!v.kitchen.every((v,i)=>positive(v,i?1:0,i?100:1000))))return false
+    if(!shape(v,['schema','cap','supply','rateBps','activityBps',...(v?.target===undefined?[]:['target']),...(v?.kitchen===undefined?[]:['kitchen']),'cpiBps','dayLimit','taxBps','p2pBps','income','shares','pools'])||
       v.schema!==1||!positive(v.cap)||!positive(v.supply,0,v.cap)||!positive(v.dayLimit,0,v.cap)||
       !positive(v.income,0,v.supply)||!positive(v.cpiBps,0)||!positive(v.rateBps,0,10000)||
       !positive(v.activityBps,0,10000)||!positive(v.taxBps,0,9999)||!positive(v.p2pBps,0,9999)||
@@ -351,7 +352,7 @@
     operatingDefaults,
     saveEconomy(value,expected){
       if(legacy||tool!=='admin'||script.dataset.round!==release||!positive(expected,0)||!validEconomy(value))
-        throw Error('请在 Ver. 004 Dashboard 核对试算余额、交易税率和五项预算')
+        throw Error('请在 Ver. 004 Dashboard 核对试算余额、酒馆配方、交易税率和五项预算')
       return write('economy','',clone(value),expected)
     },
     saveDraw(value,expected){

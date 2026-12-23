@@ -60,7 +60,7 @@ const allowed = {
   RoundPolicy: ['setPaused','setSpeed','setWishLimits','setMaxLifespan'],
   Marketplace: ['setFee'],
   Genesis: ['setBaseURI', 'setImageURI', 'setPrice'],
-  MonetaryPolicy:['configure','setConsumption','settle','withdrawOperations','queueReserve','cancelReserve','releaseReserve'],
+  MonetaryPolicy:['configure','setKitchen','setConsumption','settle','withdrawOperations','queueReserve','cancelReserve','releaseReserve'],
   Treasury: withdrawalMethods, BuybackTreasury: withdrawalMethods, WishingPool:withdrawalMethods,
   ...Object.fromEntries(vaults.map((k) => [k, ['forward',...withdrawalMethods]])),
 }
@@ -148,6 +148,9 @@ export function indexEvents(s, logs, contracts, addresses) {
   // Property serials live in the upper 32 bits. Keep the full token ID for balances and listings.
   const token = (asset, id) => ids.get(tokenKey(asset,[groups[1],groups[2]].includes(asset)?BigInt(id)&0xffffffffn:id))
   for (const r of s.rows) if (!unique(r.c)||[1,2].includes(r.c)) ids.set(tokenKey(r.collection, r.id), r)
+  // Index physical use independently of ERC-1155 burn logs. Each Closed
+  // terminates one settlement, including a day without any ingredient use.
+  let used={kitchen:{},village:{}}
   for (const log of logs) {
     const contract = eventRoles.get(ll(log.address) + '/' + log.topics[0]) ?? byAddress[ll(log.address)],
       event = contracts[contract].interface.parseLog(log)
@@ -257,6 +260,19 @@ export function indexEvents(s, logs, contracts, addresses) {
         cash,
       }
       if(contract==='MonetaryPolicy'){
+        if(name==='KitchenChanged')item.label='酒馆配方 · 每日上限 '+a[0]+' 餐 · 小麦 '+a[1]+'、鸡蛋 '+a[2]+'、牛奶 '+a[3]
+        if(name==='KitchenClosed'){
+          used.kitchen={4000:String(a[2]),6000:String(a[3]),6001:String(a[4])}
+          item.label='酒馆出餐 '+a[1]+' 份 · 小麦 '+a[2]+'、鸡蛋 '+a[3]+'、牛奶 '+a[4]
+        }
+        if(name==='Consumed'){
+          used.village[a[0]]=add(used.village[a[0]]??'0',a[1])
+          item.label='村庄日用 · #'+a[0]+' × '+a[1]
+        }
+        if(name==='Closed'){
+          s.lastUse=used
+          used={kitchen:{},village:{}}
+        }
         if(name==='TreasuryAction')item.label=['运营提取','战略储备申请','取消划拨','储备补入市场'][a[0]]+' · '+units(a[2])+' SEED · '+a[1]
         if(name==='Filled')item.label='商品池 #'+a[1]+' · '+(a[2]?'买入':'卖出')+' × '+a[3]+' · 税款 '+units(a[5])+' SEED'
         if(name==='PolicyChanged')item.label='调整货币政策 · 交易税 '+a[0]+' 基点 · 日增发上限 '+a[2]+' SEED'
@@ -835,6 +851,7 @@ export async function openRound(wallet, data, m, account) {
           if(op.target==='MonetaryPolicy'){
             const p=c.MonetaryPolicy
             if(op.method==='configure')return policyState(p,at)
+            if(op.method==='setKitchen')return p.kitchen(at)
             if(op.method==='setConsumption')return p.terms(id,at)
             if(op.method==='settle')return p.lastSlot(at)
             if(op.method==='withdrawOperations')return p.ops(at)

@@ -69,6 +69,13 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
     uint16 public target = 13;
     uint128 public dayLimit = 1000;
     uint16[5] public shares = [7500,1000,500,500,500];
+    // Meals are served at close and never become a second player currency.
+    struct Recipe { uint16 cap; uint16 wheat; uint16 eggs; uint16 milk; }
+    Recipe public kitchen = Recipe(3,2,1,1);
+    uint256 public lastMealDay;
+    uint256 public lastMeals;
+    event KitchenChanged(uint16 cap,uint16 wheat,uint16 eggs,uint16 milk);
+    event KitchenClosed(uint256 indexed day,uint256 meals,uint256 wheat,uint256 eggs,uint256 milk);
     mapping(uint256 => Rules.Pool) public pools;
     struct Terms {
         uint32 stock;
@@ -154,6 +161,12 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
         Rules.allocate(0,weights);
         taxBps=tax; rateBps=rate; dayLimit=daily; target=referenceFarms; shares=weights;
         emit PolicyChanged(tax,rate,daily,referenceFarms,weights);
+    }
+    function setKitchen(uint16 cap,uint16 wheat,uint16 eggs,uint16 milk) external admin live nonReentrant {
+        require(cap<=1000 && wheat>0 && wheat<=100 && eggs>0 && eggs<=100 && milk>0 && milk<=100);
+        _settle(); // close any outstanding day under the existing recipe
+        kitchen=Recipe(cap,wheat,eggs,milk);
+        emit KitchenChanged(cap,wheat,eggs,milk);
     }
     function setConsumption(uint256 id,uint16 demand,bool paused) external admin live {
         Terms storage t=terms[id];
@@ -284,21 +297,45 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
         market+=b.liquidity+b.publicSpending+b.reserve-publicPart-reservePart;
         unallocated=b.remainder;
         if(b.burn!=0)seed.settleSupply(0,b.burn*CENT);
-        for(uint256 i;i<27;++i)_closePool(_id(i),day,Math.max(91,plots));
+        uint256 servings=_planMeals(day-1);
+        Recipe memory recipe=kitchen;
+        for(uint256 i;i<27;++i){
+            uint256 id=_id(i);
+            uint256 food=id==4000?recipe.wheat:id==6000?recipe.eggs:id==6001?recipe.milk:0;
+            _closePool(id,day,Math.max(91,plots),servings*food);
+        }
+        lastMealDay=day-1;
+        lastMeals=servings;
+        emit KitchenClosed(day-1,servings,servings*recipe.wheat,servings*recipe.eggs,servings*recipe.milk);
         emit Closed(day,receipts,b.burn,activityBps,dailyBudget);
     }
-    function _closePool(uint256 id,uint256 day,uint256 population) private {
+    function _available(uint256 id) private view returns(uint256){
+        uint256 x=pools[id].stock;
+        uint256 floor=terms[id].stock;
+        return x>floor?x-floor:0;
+    }
+    // Reserve complete meals from real surplus before computing village use.
+    function _planMeals(uint256 day) private view returns(uint256 n){
+        Recipe memory r=kitchen;
+        n=Math.min(activeFarms[day],r.cap);
+        if(n==0)return 0;
+        n=Math.min(n,_available(4000)/r.wheat);
+        n=Math.min(n,_available(6000)/r.eggs);
+        return Math.min(n,_available(6001)/r.milk);
+    }
+    function _closePool(uint256 id,uint256 day,uint256 population,uint256 food) private {
         Terms storage t=terms[id];
         Rules.Pool storage p=pools[id];
         closePrice[id][day-1]=uint256(p.seed)*1e6/p.stock;
+        p.stock-=uint128(food);
         uint256 need=population*t.demand+t.remainder;
         t.remainder=uint16(need%700);
         uint256 usedUnits=p.stock<=t.stock?0:Math.min(need/700,p.stock-t.stock);
         if(usedUnits>0){
             p.stock-=uint128(usedUnits);
-            goods.burnHeld(id,usedUnits);
             emit Consumed(id,usedUnits);
         }
+        if(usedUnits+food>0)goods.burnHeld(id,usedUnits+food);
         if(Math.min(t.buys,t.sells)*100>(uint256(t.buys)+t.sells)*30){
             t.paused=true;
             emit RefillControl(id,t.demand,true);

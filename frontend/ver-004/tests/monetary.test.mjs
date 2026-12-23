@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {createMarket, updateMarket, defaultPlan, advance, trade, quote, revenue, goodsIds} from '../game/monetary.mjs'
+import {createMarket, updateMarket, defaultPlan, advance, trade, quote, revenue, goodsIds, kitchenText, kitchenExample} from '../game/monetary.mjs'
 
 const cash = m=>Object.values(m.pools).reduce((a,p)=>a+Math.round(p.reserve*100),0)+
   ['npc','strategy','ops','market','unallocated'].reduce((n,k)=>n+Math.round(m[k]*100),0)
@@ -67,4 +67,57 @@ test('allocated principal is not taxed twice and a configuration edit cannot res
   assert.equal(m.taxBps,50)
   assert.throws(()=>updateMarket(m,{shares:[1,1,1,1,1]}))
   check(m,Math.round(q.total*100))
+})
+
+test('the tavern takes whole meals first and the village only burns remaining surplus',()=>{
+  const m=createMarket(null,30)
+  for(const id of ['A','B','C','A','D'])advance(m,id,30)
+  let wallet=0
+  for(const [id,n] of [[4000,100],[6000,100],[6001,6]])wallet+=Math.round(trade(m,id,'sell',n).total*100)
+  const initial=structuredClone(m)
+  advance(m,0,31,0,0)
+  assert.equal(m.lastMeals,3)
+  assert.equal(m.lastMealDay,30)
+  for(const [id,kitchen,village] of [[4000,6,78],[6000,3,52],[6001,3,3]]){
+    const p=m.pools[id]
+    assert.deepEqual([p.kitchenUsed,p.villageUsed,p.stock],[kitchen,village,initial.pools[id].stock-kitchen-village])
+    assert(p.stock>=p.x)
+  }
+  const snapshot=structuredClone(m)
+  advance(m,0,31,0,0)
+  assert.deepEqual(m,snapshot)
+  check(m,wallet)
+  updateMarket(m,{kitchen:[6,1,3,1]})
+  assert.match(kitchenText(m),/6 wheat, 3 eggs, 3 milk/)
+  advance(m,0,33)
+  assert.equal(m.lastMeals,0)
+  assert.equal(m.lastMealDay,32)
+  assert.equal(m.pools[4000].kitchenUsed,0)
+})
+
+test('kitchen eligibility deduplicates farms, skips missing ingredients and never borrows stock',()=>{
+  for(const [cap,farms,milk,expected] of [[3,['a','a'],4,1],[3,['a','b','c'],3,1],[0,['a'],8,0],[3,[],8,0],[2,['a'],0,0]]){
+    const m=createMarket({kitchen:[cap,1,2,2]},0)
+    for(const f of farms)advance(m,f,0)
+    for(const p of Object.values(m.pools))p.demand=0
+    for(const [id,n] of [[4000,10],[6000,5],[6001,milk]])if(n)trade(m,id,'sell',n)
+    const before=cash(m)
+    advance(m,0,1)
+    assert.equal(m.lastMeals,expected)
+    assert.equal(cash(m),before+Math.round((m.minted-m.burned)*100))
+    assert.deepEqual([4000,6000,6001].map(id=>m.pools[id].kitchenUsed),[expected,2*expected,2*expected])
+  }
+  for(const invalid of [[1001,1,1,1],[1,0,1,1],[2,1,101,1],[3,1,1],null])assert.throws(()=>createMarket({kitchen:invalid}))
+})
+
+test('the kitchen preview closes its own pools without touching a practice wallet',()=>{
+  const m=createMarket(null,7)
+  const before=structuredClone(m)
+  const full=kitchenExample(m.kitchen)
+  assert.equal(full.meals,3)
+  assert.deepEqual(full.ingredients.map(i=>i.village),[6,5,2])
+  const empty=kitchenExample(m.kitchen,false)
+  assert.equal(empty.meals,0)
+  assert.deepEqual(empty.ingredients.map(i=>i.village),[12,8,0])
+  assert.deepEqual(m,before)
 })

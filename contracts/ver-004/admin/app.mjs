@@ -1,4 +1,4 @@
-import {poolPrices,policyArgs,paymentArgs,shares} from './fiscal.mjs'
+import {poolPrices,policyArgs,paymentArgs,shares,kitchenArgs} from './fiscal.mjs'
 import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=usdc1'
 import {renameCost,renameValue,drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs'
 import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs'
@@ -1255,6 +1255,8 @@ async function confirm() {
         throw Error('未读回对应资产提取事件，请核对交易收据')
       if(action.target==='MonetaryPolicy'&&action.method!=='settle'&&!next.history.some(e=>e.tx===hash&&e.contract==='MonetaryPolicy'))
         throw Error('未读回财政操作事件，请核对交易收据')
+      if(action.method==='setKitchen'&&String(next.fiscal?.kitchen)!==String(action.args))
+        throw Error('酒馆配方已变化，请核对交易收据')
       if(action.method==='setRegrowth'&&String(next.regrowth[action.args[0]])!==String(action.args.slice(1)))
         throw Error('采收规则已变化，请核对交易收据')
       if(action.target==='PaidDraw'){
@@ -2260,6 +2262,19 @@ function setPaused(id) {
     ]),
   )
 }
+const kitchenFields=['每日上限 · 餐','每餐小麦','每餐鸡蛋','每餐牛奶']
+function kitchenReport(f,action){
+  if(!live||!f.kitchen)return ''
+  const last=s.lastUse
+  const stamp=last?new Date(f.lastMealDay*86400000).toISOString().slice(0,10)+' UTC · '+num(f.lastMeals)+' 餐':'暂无已结算日期'
+  const use=(cells,key)=>num(cells[key]??0)
+  const rows=last?[['酒馆',last.kitchen],['村庄',last.village]].map(([label,cells])=>tr([label,
+    ...[4000,6000,6001].map(id=>use(cells,id)),num(Object.values(cells).reduce((a,b)=>a+BigInt(b),0n))])).join(''):''
+  return head('酒馆与村庄消耗',action('setKitchen','调整酒馆配方'))+
+    '<div class="pad">'+dl(kitchenFields.map((k,i)=>[k,num(f.kitchen[i])]))+'</div>'+
+    '<p class="sub pad">'+stamp+' · 酒馆按当日活跃农场数和每日上限出餐，先用超出开池量的库存。村庄从剩余库存扣减。</p>'+
+    (last?table(['上次日结','小麦','鸡蛋','牛奶','全部商品 · 份'],rows):'')
+}
 function fiscalPanel(){
   const f=s.fiscal,t=s.totals
   const access=live&&s.account===f.owner
@@ -2283,13 +2298,20 @@ function fiscalPanel(){
     table(['公共预算余额','委托预留','可用公共预算','待结算收入'],
       tr([fmt(t.reserve),fmt(t.reservedRewards),fmt(t.availableReserve),fmt(BigInt(t.receipts)+BigInt(t.treasury)+BigInt(f.unallocated??0))]))+
     '<div class="pad">'+dl(profile)+'</div>'+
-    table(shares,tr(f.shares.map(v=>pct(v))))+
+    table(shares,tr(f.shares.map(v=>pct(v))))+kitchenReport(f,action)+
     '<p class="sub pad">SEED 按实际补池需求发行，优先使用财政回流。商品池本金与委托预留不可提取。战略储备申请需等待 72 小时。</p></section>'
 }
 function fiscalAction(method){
   const f=s.fiscal
   if(!live||!f)throw Error('请连接本轮货币合约')
   const op=(args,title,diff)=>formOp('MonetaryPolicy',method,args,title,diff)
+  if(method==='setKitchen'&&f.kitchen){
+    return editor('酒馆配方',notice('上限 0 为停供，最高 1,000 餐。每餐各需 1–100 份原料。缺料不出餐，不动用玩家背包，不支付 SEED。')+
+      grid(kitchenFields.map((k,i)=>field('meal'+i,k,f.kitchen[i],'inputmode="numeric"')).join('')),()=>{
+        const args=kitchenArgs(kitchenFields.map((_,i)=>value('meal'+i)))
+        return op(args,'酒馆配方',kitchenFields.map((label,i)=>[label,f.kitchen[i],args[i]]))
+      })
+  }
   if(method==='configure'){
     const fields=[['taxBps','商品交易税 · 基点'],['rateBps','日发行率 · 基点'],['dayLimit','日新增上限 · SEED'],['target','目标活跃农场数'],
       ...shares.map((label,i)=>['share'+i,label+' · 基点'])]
@@ -2319,11 +2341,12 @@ function fiscalAction(method){
 }
 function poolDetail(r,p){
   const details=dl([['池内实物',num(p.stock)+' 份'],['池内余额',p.reserve.toLocaleString('zh-CN')+' SEED'],
-    ['买一份 · 含税',p.buy+' SEED'],['卖一份 · 税后',p.sell+' SEED']])+
+    ['买一份 · 含税',p.buy+' SEED'],['卖一份 · 税后',p.sell+' SEED'],['村庄每人每日需求',(p.demand/100)+' 份'],
+    ...(live&&s.lastUse?[['酒馆上次消耗',num(s.lastUse.kitchen[r.id]??0)+' 份'],['村庄上次消耗',num(s.lastUse.village[r.id]??0)+' 份']]:[])])+
     notice('成交价由实物和 SEED 两侧余额及成交数量共同决定。报价按当前快照计算。')
   const title=r.zh+' · 商品池'
   if(!live||s.account!==s.fiscal.owner)return show(title,details)
-  return editor(title,details+field('demand','公共消耗参数 · 0–65535',p.demand)+check('paused','暂停补池',p.paused),()=>{
+  return editor(title,details+field('demand','村庄日人均需求 · 百分之一份，0–65535',p.demand)+check('paused','暂停补池',p.paused),()=>{
     const demand=Number(decimal(value('demand'),16)),paused=F('paused').checked
     return formOp('MonetaryPolicy','setConsumption',[Number(r.id),demand,paused],title,
       [['公共消耗参数',p.demand,demand],['暂停补池',flag(p.paused),flag(paused)]],{key:r.key})

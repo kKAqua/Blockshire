@@ -210,7 +210,7 @@ A single **1%** tax applies by default to the gross amount, rounded up to 0.01 S
 
 Review the net amount, tax and price impact. The client sets 2% slippage protection and a 120-second expiry. It warns above 5% price impact. A trade above your maximum payment, below your minimum receipt or past expiry reverts.
 
-Village consumption removes only stock above the initial inventory. Each pool can qualify for a daily refill of up to 15% of its opening SEED reserve. Automatic refills pause if either side falls below 10% of its opening level or the smaller direction accounts for more than 30% of the combined buy and sell volume. See the [pricing and refill diagrams](MONETARY.en.md).
+[Tavern and village use](MONETARY.en.md#goods) draw only on stock above opening inventory. The kitchen serves at most three complete meals per day, one per active farm, each using two wheat, one egg and one milk. Village demand applies only to remaining surplus. Each pool can qualify for a daily refill of up to 15% of its opening SEED reserve. Automatic refills pause if either side falls below 10% of its opening level or the smaller direction accounts for more than 30% of the combined buy and sell volume. See the [pricing and refill diagrams](MONETARY.en.md).
 
 <a id="release"></a>
 ## Playtest and release

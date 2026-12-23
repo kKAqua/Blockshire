@@ -224,6 +224,25 @@ test('shared custody is attributed once and historical vaults keep their own bal
     if (!shared) assert.equal(vaultLabel(s,'FarmVault'), '农场配方金库')
   }
 })
+test('dashboard records the last complete day of village and kitchen use separately from transfers',()=>{
+  const s=initial(sample())
+  const address='0x'+'3'.repeat(40)
+  const abi=new Interface([
+    'event Consumed(uint256 indexed id,uint256 units)',
+    'event Closed(uint256 indexed day,uint256 receipts,uint256 burn,uint256 activity,uint256 mintLimit)',
+    'event KitchenClosed(uint256 indexed day,uint256 meals,uint256 wheat,uint256 eggs,uint256 milk)',
+    'event KitchenChanged(uint16 cap,uint16 wheat,uint16 eggs,uint16 milk)',
+  ])
+  const log=(name,...args)=>({address,...abi.encodeEventLog(name,args)})
+  indexEvents(s,[
+    log('Consumed',4000,87),log('KitchenClosed',19,2,4,2,2),log('Closed',20,0,0,0,0),
+    log('Consumed',4000,7),log('Consumed',6000,9),log('KitchenClosed',20,3,6,3,3),log('Closed',21,0,0,0,0),
+    log('KitchenChanged',6,4,2,1),
+  ],{MonetaryPolicy:{interface:abi}},{MonetaryPolicy:address})
+  assert.deepEqual(s.lastUse,{kitchen:{4000:'6',6000:'3',6001:'3'},village:{4000:'7',6000:'9'}})
+  assert.ok(s.history.every(e=>e.label&&!e.cash))
+})
+
 test('merged ABI event topics preserve audit roles without duplicating the log', () => {
   const s = initial(sample())
   const market='0x'+'1'.repeat(40), seed='0x'+'2'.repeat(40)
@@ -376,6 +395,10 @@ test(
     assert.deepEqual(x.state.starterLeft,[13,13,13])
     assert.deepEqual(x.state.availableByDesign,{1:[24,12,3],2:[13,13,13]})
     assert.equal(x.state.batch,null)
+    assert.deepEqual(x.state.fiscal.kitchen,[3,2,1,1])
+    const kitchen={target:'MonetaryPolicy',method:'setKitchen',block:x.state.block,args:[4,3,2,1]}
+    await x.send(kitchen,await x.prepare(kitchen))
+    await assert.rejects(x.prepare(kitchen),/已变化/)
     const cycle={target:'FarmRoster',method:'setRegrowth',block:x.state.block,args:[12,3,11750]}
     const weights={target:'PaidDraw',method:'setWeights',block:x.state.block,args:[2,['30','40','30']]}
     await x.send(cycle,await x.prepare(cycle))
@@ -389,6 +412,8 @@ test(
     await x.send(feeChange,await x.prepare(feeChange))
     await assert.rejects(x.prepare({...feeChange,args:[seed(75)]}),/已变化/)
     const configured=await x.reload()
+    assert.deepEqual(configured.fiscal.kitchen,[4,3,2,1])
+    assert.ok(configured.history.some(e=>e.event==='KitchenChanged'&&e.label.includes('酒馆配方')))
     assert.equal(configured.renameFee,60)
     assert.ok(configured.history.some(e=>e.event==='RenameFeeChanged'))
     assert.deepEqual(configured.regrowth[12],[3,11750])

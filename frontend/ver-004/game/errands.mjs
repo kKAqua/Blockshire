@@ -1,3 +1,5 @@
+import {kitchenText} from './monetary.mjs'
+import {readKitchen} from './commodity.mjs'
 import {toolGauge} from './balance.mjs?v=003rc5'
 import {rainNow,dayLength} from './clock.mjs'
 import {operation, vendors} from './tool-actions.mjs?v=003rc5'
@@ -367,6 +369,15 @@ export function renderErrands(host,ctx){
     button(actions,'Sell animals',()=>open('store',{npcId,animalTab:'buyback'}))
   if(craft)button(actions,'Craft supplies',()=>open('craft',{npcId}))
   button(actions,'My tasks',()=>open('tasks'),true)
+  if(npcId===1&&ctx.c?.Monetary?.kitchen){
+    const card=el(board,'article')
+    el(card,'h3','Tavern kitchen')
+    const status=note(card,'Reading the latest service…')
+    note(card,'Each active farm brings one order. The kitchen uses surplus market goods before the village takes its share.')
+    readKitchen(ctx.c.Monetary,s.blockTag).then(info=>{
+      if(board.parentNode===host)status.textContent=kitchenText(info)
+    }).catch(()=>{status.textContent='Kitchen records unavailable. Refresh to try again.'})
+  }
   if(tools){
     if(atWorkshop)workshop(npc)
     else note(board,'Visit the Workshop in the Market to claim or buy tools.')

@@ -1,5 +1,6 @@
 // Disposable practice farms. No account, provider, signer or real inventory.
 import {createPractice,planting,settleDay,produceIds,produceQuote,tradeProduce,careTime,chickenTicks,troughMinimum,practiceTools,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat,listChicken,animalFee,chickenQuote,tradeChicken,animalBudget,animalQuote,sellChicken,watchPracticeRules} from './practice.mjs?v=multifarm1'
+import {kitchenText,kitchenExample} from './monetary.mjs'
 import {allFields,talentNames,flatten,specialRow,petBase} from '../talents.mjs'
 import {practiceRelease} from './practice-release.mjs?v=multifarm1'
 import {practiceFarms,propertyCaps} from './practice-farms.mjs?v=multifarm1'
@@ -916,7 +917,24 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
       line('Practice shop · '+s.seed+' SEED · Produce you sell goes straight back on sale.','study-note')
       if(!eggs)line('Chickens eat one wheat per feeding. Save some before selling.')
       for(const key of eggs?['eggs']:['wheat','sugarcane','potato'])produce(s,key)
-      if(eggs)see(nav(),'Sell animals','npc',buyback)
+      if(eggs){
+        see(nav(),'Sell animals','npc',buyback)
+        line('Tavern kitchen · '+kitchenText(s.market),'study-note')
+        line('One order per active farm. The kitchen uses only surplus stock. The village uses what remains above opening stock.')
+        const examples=nav()
+        const report=node(host,'div',null,'muted')
+        report.setAttribute('aria-live','polite')
+        const show=withMilk=>{
+          const sample=kitchenExample(s.market.kitchen,withMilk)
+          report.replaceChildren()
+          node(report,'p','Example only · Three farms sold 12 wheat, 8 eggs and '+(withMilk?5:0)+' milk. Your stock stays unchanged.')
+          node(report,'p',sample.meals+' meals served · Kitchen / Village / Remaining surplus')
+          for(const [i,v] of sample.ingredients.entries())
+            node(report,'p',['Wheat','Eggs','Milk'][i]+' · '+v.kitchen+' / '+v.village+' / '+v.left)
+        }
+        button(examples,'Preview daily close',()=>show(true),'secondary')
+        button(examples,'Try without milk',()=>show(false),'secondary')
+      }
       else store(nav())
       go(nav(),'Go to farm','farm')
       return

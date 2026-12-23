@@ -107,3 +107,19 @@ test('only a livestock buyer with live animal quotes offers the tavern shortcut'
   renderErrands(host,ctx)
   assert.doesNotMatch(text(),/Sell animals/)
 })
+
+test('tavern service reads the recipe and latest UTC totals from one block without using a transaction',async t=>{
+  const {host,ctx,state,text}=setup(t)
+  state.npcs=[{id:1n,name:'Tavern Maid',categories:192n,enabled:true,actions:3n}]
+  state.blockTag=72
+  ctx.detail={npcId:1,site:'tavern'}
+  const calls=[]
+  const read=value=>at=>{calls.push(at.blockTag);return value}
+  ctx.c={Monetary:{kitchen:read([3n,2n,1n,1n]),lastMealDay:read(20400n),lastMeals:read(2n)}}
+  renderErrands(host,ctx)
+  await new Promise(done=>setImmediate(done))
+  assert.deepEqual(calls,[72,72,72])
+  assert.match(text(),/Tavern kitchen/)
+  assert.match(text(),/2 wheat, 1 egg and 1 milk/)
+  assert.match(text(),/UTC · 2 meals served/)
+})

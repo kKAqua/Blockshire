@@ -180,3 +180,20 @@ test('refuse an unlinked market and disallow old produce buybacks on the new rou
   await assert.rejects(bindMonetary(c,addresses,provider,Market,v=>v),/binding/)
   assert.ok(!validPlan(a,[{target:'OfficialStore',method:'sellAt',args:[1n,a.Farm,4000n,1n,wei(4),1n]}],account))
 })
+
+test('Editor closes yesterday with the previous recipe when a new kitchen plan arrives',async()=>{
+  const s=createPractice()
+  const m=s.market
+  const day=Math.floor(Date.now()/86400000)-1
+  m.day=day
+  m.active[day]={a:true,b:true,c:true}
+  for(const id of [4000,6000,6001])m.pools[id].stock+=10
+  const plan={...defaultPlan(),kitchen:[1,1,1,2]}
+  const stop=watchPracticeRules(s,{read:key=>key==='economy'?plan:undefined},()=>{})
+  await Promise.resolve()
+  assert.equal(m.lastMeals,3)
+  assert.deepEqual(m.lastRecipe,[2,1,1])
+  assert.deepEqual(m.kitchen,[1,1,1,2])
+  assert.equal(m.pools[4000].kitchenUsed,6)
+  stop()
+})

@@ -1,11 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {parseEther} from 'ethers'
-import {demoFiscal,policyArgs,paymentArgs,readFiscal,poolPrices} from './fiscal.mjs'
+import {demoFiscal,policyArgs,paymentArgs,readFiscal,poolPrices,kitchenArgs} from './fiscal.mjs'
 const seed=x=>parseEther(String(x))
 const addr='0x'+'44'.repeat(20)
 test('all 27 opening pools reconcile, with distinct buy and sell totals after tax',()=>{
   const fiscal=demoFiscal(),row={collection:'Farm',g:1,id:4000}
+  assert.deepEqual(fiscal.kitchen,[3,2,1,1])
   assert.equal(Object.keys(fiscal.pools).length,27)
   assert.equal(fiscal.liquidity,String(seed(73000)))
   const preview=poolPrices({fiscal},row)
@@ -37,6 +38,7 @@ test('chain snapshot reconciles SEED against pool inventory at one pinned block 
     NpcBoard:{reservedRewards:pin(seed(36))},MonetaryPolicy:{
       npc:pin(200000n),liquidity:pin(7300000n),ops:pin(50000n),market:pin(0n),strategy:pin(150000n),
       lastDay:pin(101n),pendingReserve:pin([0n,0n,'']),owner:pin(addr),unallocated:pin(0n),activityBps:pin(0n),
+      kitchen:pin([5n,3n,2n,1n]),lastMealDay:pin(100n),lastMeals:pin(2n),
       lastSlot:pin(405n),dailyBudget:pin(100n),issuedToday:pin(9n),
       taxBps:pin(100n),rateBps:pin(75n),dayLimit:pin(1000n),target:addr,getFunction(k){return k==='target'?pin(13n):this[k]},shares:pin(i=>BigInt(market.shares[i])),
       pools:pin(i=>[BigInt(market.pools[i].stock),BigInt(market.pools[i].reserve*100)]),terms:pin(i=>[0n,0n,BigInt(market.pools[i].demand),0n,false]),
@@ -46,6 +48,8 @@ test('chain snapshot reconciles SEED against pool inventory at one pinned block 
   assert.equal(snapshot.liquidity,String(seed(73000)))
   assert.deepEqual([snapshot.nextSlot,snapshot.budget,snapshot.issued],[406*21600,100,9])
   assert.deepEqual(snapshot.shares,market.shares)
+  assert.deepEqual(snapshot.kitchen,[5,3,2,1])
+  assert.deepEqual([snapshot.lastMealDay,snapshot.lastMeals],[100,2])
   assert.equal(totals.receipts,String(seed(121)))
   assert.equal(totals.reserve,String(seed(2000)))
   assert.equal(totals.availableReserve,String(seed(1964)))
@@ -53,4 +57,11 @@ test('chain snapshot reconciles SEED against pool inventory at one pinned block 
   await assert.rejects(readFiscal(c,a,at,totals,101),/商品池明细/)
   c.Seed.availableReserve=pin(seed(2000))
   await assert.rejects(readFiscal(c,a,at,totals,101),/任务预留/)
+})
+
+test('kitchen limits accept a complete recipe and a pause, reject partial, fractional or excessive terms',()=>{
+  assert.deepEqual(kitchenArgs(['0','100','1','3']),[0,100,1,3])
+  assert.deepEqual(kitchenArgs([1000n,2n,1n,1n]),[1000,2,1,1])
+  for(const invalid of [[3,2,1],[3,2,1,''],[1001,2,1,1],[3,2,101,1],[3,2,1,0],['-1',2,1,1],[3,1.5,1,1]])
+    assert.throws(()=>kitchenArgs(invalid))
 })

@@ -79,7 +79,12 @@ export function watchPracticeRules(s,bridge,changed){
     Promise.resolve(bridge.ready).then(()=>{
       if(!active)return
       const syncMarket=()=>{
-        try{updateMarket(s.market,bridge.read('economy'))}catch{return}
+        try{
+          const plan=bridge.read('economy')
+          // The contract closes an outstanding UTC day before accepting a new menu.
+          if(plan&&s.market.day<Math.floor(Date.now()/86400000))marketDay(s.market)
+          updateMarket(s.market,plan)
+        }catch{return}
         changed()
       }
       detach=bridge.on?.(event=>{

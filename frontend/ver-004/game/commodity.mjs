@@ -1,6 +1,9 @@
 // Only discover the round market through the verified SEED contract. A new
 // session cannot use the earlier fixed-price store for pooled commodities.
 const abi=[
+  'function kitchen() view returns(uint16 cap,uint16 wheat,uint16 eggs,uint16 milk)',
+  'function lastMealDay() view returns(uint256)',
+  'function lastMeals() view returns(uint256)',
   'function seed() view returns(address)',
   'function game() view returns(address)',
   'function goods() view returns(address)',
@@ -36,4 +39,12 @@ export async function curveTerms(ctx,id,buy,qty){
   const impact=qty*10000n/denominator
   const limit=((total/cent*(buy?102n:98n)+(buy?99n:0n))/100n||1n)*cent
   return {gross,tax,total,impact,limit,deadline:BigInt(Math.floor(Date.now()/1000)+120)}
+}
+
+// Keep the recipe and the last service count on the same board snapshot.
+// Historical usage must not be inferred from a recipe edited after closing.
+export async function readKitchen(market,blockTag){
+  const at={blockTag}
+  const [recipe,day,meals]=await Promise.all([market.kitchen(at),market.lastMealDay(at),market.lastMeals(at)])
+  return {kitchen:Array.from(recipe,Number),lastMealDay:day?Number(day):null,lastMeals:Number(meals)}
 }

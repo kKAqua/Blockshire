@@ -37,13 +37,88 @@ contract MonetaryPolicyTest is EconomyFixture {
         sum+=ledger.market()+ledger.ops()+ledger.strategy()+ledger.npc()+ledger.unallocated();
         assert(sum*1e16==seed.balanceOf(address(ledger)) && seed.totalSupply()<=seed.MAX_SUPPLY());
     }
-    function _sell(uint128 n) private {
-        _grantStock(items,ALICE,4000,n);
+    function _sellGood(uint256 id,uint128 n) private {
+        _grantStock(items,ALICE,id,n);
         vm.startPrank(ALICE);
         items.setApprovalForAll(address(ledger),true);
-        (,,uint256 amount)=ledger.quote(4000,false,n);
-        ledger.trade(4000,false,n,amount,clock.getBlockTimestamp()+120);
+        (,,uint256 amount)=ledger.quote(id,false,n);
+        ledger.trade(id,false,n,amount,clock.getBlockTimestamp()+120);
         vm.stopPrank();
+    }
+    function _sell(uint128 n) private { _sellGood(4000,n); }
+    function _guests(uint256 farms) private {
+        vm.startPrank(address(items));
+        for(uint256 i;i<farms;++i){
+            ledger.recordProduction(i+1,ALICE,4000,1);
+            ledger.recordProduction(i+1,ALICE,6000,1);
+        }
+        vm.stopPrank();
+    }
+    function _kitchenOnly() private {
+        ledger.setConsumption(4000,0,false);
+        ledger.setConsumption(6000,0,false);
+        ledger.setConsumption(6001,0,false);
+    }
+    function _pantry() private {
+        _sell(12);_sellGood(6000,9);_sellGood(6001,6);
+    }
+    function _stocks(uint256 x,uint256 eggs,uint256 milk) private view {
+        assert(items.balanceOf(address(ledger),4000)==1600+x);
+        assert(items.balanceOf(address(ledger),6000)==441+eggs);
+        assert(items.balanceOf(address(ledger),6001)==80+milk);
+        _check();
+    }
+    function testKitchenRequiresWholeMealsAndNeverSpendsBaseInventory() public {
+        _kitchenOnly();
+        _sell(12);_sellGood(6000,9);_guests(5);
+        _next();
+        assert(ledger.lastMeals()==0);
+        _stocks(12,9,0);
+        _sellGood(6001,2);
+        _guests(5);
+        uint256 closing=ledger.lastDay();
+        _next();
+        assert(ledger.lastMeals()==2 && ledger.lastMealDay()==closing);
+        _stocks(8,7,0);
+        ledger.settle();
+        _stocks(8,7,0);
+    }
+    function testKitchenIsBoundedByDayActivityAndAdminRecipe() public {
+        _kitchenOnly();
+        _pantry();
+        _next();
+        assert(ledger.lastMeals()==0);
+        _guests(1);_next();
+        assert(ledger.lastMeals()==1);
+        _stocks(10,8,5);
+        _guests(9);_next();
+        assert(ledger.lastMeals()==3);
+        _stocks(4,5,2);
+        ledger.setKitchen(1,3,2,1);
+        _guests(3);_next();
+        assert(ledger.lastMeals()==1);
+        _stocks(1,3,1);
+        ledger.setKitchen(0,1,1,1);
+        _guests(9);_next();
+        assert(ledger.lastMeals()==0);
+        _stocks(1,3,1);
+        vm.expectRevert();ledger.setKitchen(1,0,1,1);
+        vm.expectRevert();ledger.setKitchen(1,1,1,101);
+        vm.expectRevert();ledger.setKitchen(1001,1,1,1);
+        vm.startPrank(BOB);
+        vm.expectRevert();ledger.setKitchen(1,1,1,1);
+        vm.stopPrank();
+    }
+    function testKitchenAndVillageOnlyBurnTheRemainingSurplusOnce() public {
+        _pantry();_guests(8);
+        uint256 closing=ledger.lastDay();
+        clock.warp((closing+1)*1 days);
+        ledger.setKitchen(0,1,1,1);
+        assert(ledger.lastMeals()==3 && ledger.lastMealDay()==closing);
+        _stocks(0,0,0);
+        _next();
+        assert(ledger.lastMeals()==0);
+        _stocks(0,0,0);
     }
     function testOpeningLiquidityAndNoWalletDistribution() public {
         _check();

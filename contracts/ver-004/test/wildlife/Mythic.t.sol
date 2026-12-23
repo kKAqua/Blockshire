@@ -97,7 +97,7 @@ contract MythicTest is FarmScenario {
         game.seed().approve(address(market), 180 ether);
         market.buy(id, 10, 180 ether, ALICE);
         vm.stopPrank();
-        assert(game.seed().balanceOf(ALICE) == 205 ether && game.seed().balanceOf(BOB) == 1096 ether);
+        assert(game.seed().balanceOf(ALICE) == 205 ether && game.seed().balanceOf(BOB) == 1096.40 ether);
         emit log_named_uint("Frost flowers delivered", home.farmGoods().balanceOf(ALICE, 4014));
     }
 
@@ -110,13 +110,13 @@ contract MythicTest is FarmScenario {
         game.seed().approve(address(market), 500 ether);
         market.buy(id, 1, 500 ether, BOB);
         vm.stopPrank();
-        assert(game.seed().balanceOf(ALICE) == 695 ether && game.seed().balanceOf(BOB) == 596 ether);
+        assert(game.seed().balanceOf(ALICE) == 695 ether && game.seed().balanceOf(BOB) == 596.40 ether);
         assert(wild.ownerOf(pet) == BOB && wild.slotsUsed(ALICE) == 0 && wild.slotsUsed(BOB) == 0);
-        assert(game.seed().balanceOf(address(game.treasury())) == startingTreasury + 709 ether);
+        assert(game.seed().balanceOf(address(game.treasury())) == startingTreasury + 708.60 ether);
         assert(game.seed().balanceOf(address(market)) == 0 && market.orderCount() == 2);
         emit log_named_uint(
-            "Frost flower and dragon fees (SEED)",
-            (game.seed().balanceOf(address(game.treasury())) - startingTreasury - 695 ether) / 1 ether
+            "Frost flower and dragon fees (hundredths of SEED)",
+            (game.seed().balanceOf(address(game.treasury())) - startingTreasury - 695 ether) / 1e16
         );
     }
 

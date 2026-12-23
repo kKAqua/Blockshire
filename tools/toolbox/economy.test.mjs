@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {allocate,consumption,economy,issuance,priceIndex,quote,withdrawable} from './economy.mjs'
+import {allocate,consumption,economy,issuance,priceIndex,quote,withdrawable,kitchenForecast} from './economy.mjs'
 
 // Demonstration fixtures only. No launch parameters are selected by these tests.
 const pool = {stock:1000,reserve:4000,taxBps:100}
@@ -128,4 +128,15 @@ test('incomplete observations disable the index, village consumption retains phy
   assert.equal(consumption({...demand,stock:2}),1n)
   assert.equal(consumption({...demand,stock:1}),0n)
   assert.throws(()=>consumption({...demand,inventoryFloor:0}))
+})
+
+test('tavern uses only complete meals and only excess units within the daily and farm limits',()=>{
+  const terms=[3,2,1,1]
+  assert.deepEqual(kitchenForecast(terms,13,[12,5,7]),{meals:3n,used:[6n,3n,3n]})
+  assert.deepEqual(kitchenForecast(terms,13,[5,5,7]),{meals:2n,used:[4n,2n,2n]})
+  assert.equal(kitchenForecast(terms,1,[12,5,7]).meals,1n)
+  assert.equal(kitchenForecast(terms,13,[12,5,0]).meals,0n)
+  assert.equal(kitchenForecast([0,2,1,1],13,[12,5,7]).meals,0n)
+  for(const bad of [[3,2,1,0],[3,1,101,1],[3,2,1],[1001,2,1,1]])
+    assert.throws(()=>kitchenForecast(bad,13,[12,5,7]))
 })

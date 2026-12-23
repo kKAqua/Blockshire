@@ -92,6 +92,15 @@ export function priceIndex(basket) {
   return missing || !index ? null : wide(index)
 }
 
+// Simulate the kitchen before village use. Never consume the opening inventory.
+export function kitchenForecast(kitchen,activeFarms,available){
+  check(Array.isArray(kitchen)&&kitchen.length===4&&Array.isArray(available)&&available.length===3,'Invalid kitchen shape')
+  const [cap,...recipe]=Array.from(kitchen,uint)
+  check(cap<=1000n&&recipe.every(v=>v>=1n&&v<=100n),'Invalid kitchen terms')
+  const meals=[cap,uint(activeFarms),...recipe.map((q,i)=>uint(available[i])/q)].reduce((a,b)=>a<b?a:b)
+  return {meals,used:recipe.map(q=>meals*q)}
+}
+
 // One village consumption period. Used only on public commodity inventory.
 export function consumption({stock,inventoryFloor,population,perPersonBps,seasonBps}) {
   const available = uint(stock)-positive(inventoryFloor)

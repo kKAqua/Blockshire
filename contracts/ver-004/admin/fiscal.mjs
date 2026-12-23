@@ -8,6 +8,15 @@ const assert=(ok,msg)=>{if(!ok)throw Error(msg)}
 export const shares=['商品池','公共预算','战略储备','运营','销毁']
 const terms=['taxBps','rateBps','dayLimit','target']
 const displayPurpose=raw=>{try{return decodeBytes32String(raw)}catch{return raw}}
+export function kitchenArgs(values){
+  assert(Array.isArray(values)&&values.length===4,'请核对酒馆每日上限及三种原料')
+  return Array.from(values,(v,i)=>{
+    const n=Number(v)
+    assert(/^\d+$/.test(String(v))&&n>=(i?1:0)&&n<=(i?100:1000),
+      i?'每份餐点各需 1–100 份原料，请填写整数':'每日餐数上限为 0–1,000，请填写整数')
+    return n
+  })
+}
 export function policyArgs(values){
   const range=(k,min,max)=>{
     const n=Number(values[k])
@@ -34,7 +43,7 @@ export function paymentArgs(to,amount,purpose,balance){
 }
 export function demoFiscal(){
   const market=createMarket(null)
-  return {...market,activityBps:0,liquidity:wei(Object.values(market.pools).reduce((a,p)=>a+p.reserve*100,0)),
+  return {...market,kitchen:market.kitchen??[3,2,1,1],activityBps:0,liquidity:wei(Object.values(market.pools).reduce((a,p)=>a+p.reserve*100,0)),
     strategy:wei(market.strategy*100),ops:wei(market.ops*100),market:wei(market.market*100)}
 }
 export function policyState(c,at){
@@ -43,11 +52,12 @@ export function policyState(c,at){
 }
 export async function readFiscal(c,a,at,totals,timestamp){
   const m=c.MonetaryPolicy
-  const [cap,free,held,pool,link,npc,liquidity,ops,strategy,market,lastDay,pending,params,owner,balance,unallocated,activity,slot,budget,issued]=await Promise.all([
+  const [cap,free,held,pool,link,npc,liquidity,ops,strategy,market,lastDay,pending,params,owner,balance,unallocated,activity,slot,budget,issued,kitchen,mealDay,meals]=await Promise.all([
     c.Seed.MAX_SUPPLY(at),c.Seed.availableReserve(at),c.NpcBoard.reservedRewards(at),c.Seed.reservePool(at),c.Seed.monetary(at),
     m.npc(at),m.liquidity(at),m.ops(at),m.strategy(at),m.market(at),m.lastDay(at),m.pendingReserve(at),policyState(m,at),
     m.owner(at),c.Seed.balanceOf(a.MonetaryPolicy,at),m.unallocated(at),m.activityBps(at),
     m.lastSlot(at),m.dailyBudget(at),m.issuedToday(at),
+    ...(m.kitchen?[m.kitchen(at),m.lastMealDay(at),m.lastMeals(at)]:[]),
   ])
   assert(cap===240000n*10n**18n&&BigInt(totals.seed)<=cap&&link===a.MonetaryPolicy,'请核对发行上限和货币合约')
   assert(pool===a.BuybackTreasury&&free+held===BigInt(wei(npc)),'公共预算与任务预留不一致')
@@ -65,7 +75,7 @@ export async function readFiscal(c,a,at,totals,timestamp){
   Object.assign(totals,{supplyCap:String(cap),receipts:totals.reserve,reserve:wei(npc),availableReserve:String(free),reservedRewards:String(held)})
   const [taxBps,rateBps,dayLimit,target,...weights]=params.map(Number)
   // Direct deposits and sub-cent dust stay in the contract until the next eligible close.
-  return {owner,taxBps,rateBps,dayLimit,target,activityBps:Number(activity),unallocated:String(balance-BigInt(wei(accounted))),
+  return {owner,...(kitchen?{kitchen:kitchenArgs(kitchen),lastMealDay:Number(mealDay),lastMeals:Number(meals)}:{}),taxBps,rateBps,dayLimit,target,activityBps:Number(activity),unallocated:String(balance-BigInt(wei(accounted))),
     nextSlot:(Number(slot)+1)*21600,budget:Number(budget),issued:Number(issued),shares:weights,ops:wei(ops),market:wei(market),strategy:wei(strategy),
     liquidity:wei(liquidity),day:Number(lastDay),pools,pending:pending[0]?{amount:String(pending[0]),unlockAt:Number(pending[1]),purpose:displayPurpose(pending[2])}:null,timestamp}
 }

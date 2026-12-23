@@ -476,7 +476,8 @@ const wheatCap = Math.min(limits[5].units, Math.floor(limits[5].budget / crops[0
 
 const reserveMealValue=breeds[0].amount*crops[breeds[0].food].buyback
 const chickenMargin=productPrices[0].buyback-reserveMealValue
-const buildWithFeeders=fullBuild+pens.length*unlockPrice+100
+const routeRepair=100
+const buildWithFeeders=fullBuild+pens.length*unlockPrice+routeRepair
 const tripleBuild=3*buildWithFeeders+2*(toolPrices[7004]+toolPrices[7005])
 assert.equal(buildWithFeeders,24240)
 assert.equal(tripleBuild,73120)
@@ -779,7 +780,7 @@ ${table(['目标', 'SEED', '耐久'], [
   ...pens.map((cost, i) => ['牧栏 ' + (i + 1) + '（3 槽）', cost, '锤子 1'])
 ])}
 
-- 每块新农场初始 1 地、0 栏。开垦、牧栏和自动喂食槽随农场 NFT 保留。工坊可免费领取水壶、水桶、锄头、锤子、镰刀，每个账号每种限领一次。损坏或转出后依次花 ${Object.values(toolPrices).join('、')} 补购。9 地共花 ${sum(plots)}，耗尽两把 100 耐久的锄头。3 栏共花 ${sum(pens)}，每栏敲碎一把锤子。计入额外一把锄头和两把锤子，满扩建支出 ${fullBuild}。为三栏都安装自动喂食槽时再加 ${pens.length * unlockPrice}，合计 ${buildWithFeeders}。同一钱包三场满开含自动槽需 ${tripleBuild}，仅第一场可计入免费锄头与锤子。未计石桥、农场和房屋取得成本。
+- 每块新农场初始 1 地、0 栏。开垦、牧栏和自动喂食槽随农场 NFT 保留。工坊可免费领取水壶、水桶、锄头、锤子、镰刀，每个账号每种限领一次。损坏或转出后依次花 ${Object.values(toolPrices).join('、')} 补购。9 地共花 ${sum(plots)}，耗尽两把 100 耐久的锄头。3 栏共花 ${sum(pens)}，每栏敲碎一把锤子。计入额外一把锄头和两把锤子，满扩建支出 ${fullBuild}。三栏自动喂食槽另需 ${pens.length * unlockPrice}，小计 ${buildWithFeeders-routeRepair}。加上修桥或修船 ${routeRepair}，合计 ${buildWithFeeders}。同一钱包三场满开含自动槽和修路共需 ${tripleBuild}，仅第一场可计入免费锄头与锤子。未计农场、房屋、动物取得成本和日常消耗。
 - 镰刀（Sickle，NFT ${sickle.id}，类别 ${sickle.category}）有 ${sickle.durability} 点耐久。每格收割或死亡清理固定扣 1 点，产量多少不影响消耗。累计处理 100 格后，第 101 格需要另一把镰刀，工坊补购价 ${toolPrices[sickle.id]}。晴天 9 块小麦田按最快基础节奏每天收割 ${fmt(dailyHarvests)} 格，一把可用 ${fmt(sickle.durability / dailyHarvests)} 天，平均每天摊销 ${fmt(dailyHarvests * sickleWear)} SEED。
 
 ### 作物用水
