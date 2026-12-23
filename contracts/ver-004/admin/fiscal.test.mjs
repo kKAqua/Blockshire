@@ -37,12 +37,14 @@ test('chain snapshot reconciles SEED against pool inventory at one pinned block 
     NpcBoard:{reservedRewards:pin(seed(36))},MonetaryPolicy:{
       npc:pin(200000n),liquidity:pin(7300000n),ops:pin(50000n),market:pin(0n),strategy:pin(150000n),
       lastDay:pin(101n),pendingReserve:pin([0n,0n,'']),owner:pin(addr),unallocated:pin(0n),activityBps:pin(0n),
-      taxBps:pin(100n),rateBps:pin(75n),dayLimit:pin(1000n),target:pin(13n),shares:pin(i=>BigInt(market.shares[i])),
+      lastSlot:pin(405n),dailyBudget:pin(100n),issuedToday:pin(9n),
+      taxBps:pin(100n),rateBps:pin(75n),dayLimit:pin(1000n),target:addr,getFunction(k){return k==='target'?pin(13n):this[k]},shares:pin(i=>BigInt(market.shares[i])),
       pools:pin(i=>[BigInt(market.pools[i].stock),BigInt(market.pools[i].reserve*100)]),terms:pin(i=>[0n,0n,BigInt(market.pools[i].demand),0n,false]),
     }}
   const totals={seed:String(seed(77000)),reserve:String(seed(121))}
   const snapshot=await readFiscal(c,a,at,totals,101)
   assert.equal(snapshot.liquidity,String(seed(73000)))
+  assert.deepEqual([snapshot.nextSlot,snapshot.budget,snapshot.issued],[406*21600,100,9])
   assert.deepEqual(snapshot.shares,market.shares)
   assert.equal(totals.receipts,String(seed(121)))
   assert.equal(totals.reserve,String(seed(2000)))

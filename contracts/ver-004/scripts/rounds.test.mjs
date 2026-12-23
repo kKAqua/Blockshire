@@ -107,7 +107,7 @@ test('creation gas padding respects the transaction cap and recovery excludes co
   assert.equal(creationGasLimit(16_777_216n),16_777_216n)
   assert.throws(()=>creationGasLimit(16_777_217n),/estimate/)
   assert.throws(()=>creationGasLimit(0n),/estimate/)
-  assert.equal(remainingGas(0),172_212_500n)
+  assert.equal(remainingGas(0),188_600_000n)
   for(let i=1;i<=actions.length;i++) assert.ok(remainingGas(i)<remainingGas(i-1))
   assert.equal(remainingGas(actions.length),0n)
 })
@@ -217,6 +217,10 @@ async function setup(t, rehearsal = false, accounts = 10) {
       if ((await r.json()).result === (rehearsal ? '0x14a34' : '0x7a69')) {
         const provider = new JsonRpcProvider(url, undefined, {batchMaxCount:1, cacheTimeout:-1, pollingInterval:40})
         t.after(() => provider.destroy())
+        // A wall-clock second between estimateGas and mining can advance
+        // trough drain, changing the work needed to fill a pen or sell an
+        // animal. Local gameplay tests advance time explicitly via the EVM.
+        if (!rehearsal) await provider.send('anvil_setBlockTimestampInterval',[0])
         return {provider, root}
       }
     } catch {}
@@ -606,6 +610,8 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   await (await at('Farm').connect(seller).safeTransferFrom(grower,a.RoundPolicy,5000,1,data)).wait()
   const resale=await live.serialAt(grower,0,0)
   assert.equal((await store.animalQuote(resale))[0],parseEther('22'))
+  // Exercise the non-empty care interval at sale.
+  await advanceTicks(provider,5n,m.speed)
   await (await official.setAnimalTerms(0,[4500,3200,1500,300],5,80,0)).wait()
   await assert.rejects(store.sellAnimalAt.staticCall(1,resale,1n*10n**18n,0))
   const [payout,rev,grade,reason]=await store.animalQuote(resale)
@@ -1448,7 +1454,18 @@ test('Ver. 004 RC4 checks inventory burning, live balance, revision guards, pen 
   const modules={
     Seed:abi(['function MAX_SUPPLY() view returns(uint256)','function monetary() view returns(address)','function bindMonetary(address)']),
     MonetaryPolicy:abi(['function seed() view returns(address)','function shop() view returns(address)','function initialized() view returns(bool)',
-      'function npc() view returns(uint256)','function initialize()','function pools(uint256) view returns(uint128,uint128)']),
+      'function npc() view returns(uint256)','function initialize()','function pools(uint256) view returns(uint128,uint128)',
+      ...['game','goods','owner'].map(n=>'function '+n+'() view returns(address)'),
+      ...['ops','strategy','market','liquidity','lastDay','lastSlot','dailyBudget','issuedToday','activityBps','unallocated'].map(n=>'function '+n+'() view returns(uint256)'),
+      ...['taxBps','rateBps','target'].map(n=>'function '+n+'() view returns(uint16)'),
+      'function dayLimit() view returns(uint128)','function shares(uint256) view returns(uint16)',
+      'function terms(uint256) view returns(uint32,uint32,uint16,uint16,bool,uint64,uint64,uint32)',
+      'function pendingReserve() view returns(uint256,uint256,bytes32)',
+      'function configure(uint16,uint16,uint128,uint16,uint16[5])','function setConsumption(uint256,uint16,bool)',
+      'function withdrawOperations(address,uint256,bytes32)','function queueReserve(uint256,bytes32)',
+      'function releaseReserve()','function cancelReserve()','function settle()',
+      'function quote(uint256,bool,uint128) view returns(uint256,uint256,uint256)',
+      'function trade(uint256,bool,uint128,uint256,uint256)']),
     Treasury:abi(exits), BuybackTreasury:abi(exits), CharacterVault:abi(exits),
     OfficialStore:abi([...exits,'function burnProduce(uint256,uint256,uint256,uint256)',
       'function animalTerms(uint8) view returns(uint16[4],uint16,uint32,uint64,uint256,uint256)',

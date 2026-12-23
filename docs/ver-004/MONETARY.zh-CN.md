@@ -13,7 +13,7 @@
 
 | 环节 | Ver. 004 RC4 存档口径 | Genesis 13 默认规则 |
 |---|---|---|
-| 初始发行 | 一次铸造 160,000 SEED 并转入回购池 | 初始按需铸造，后续按存量空间与经济活动释放，存量上限待定 |
+| 初始发行 | 一次铸造 160,000 SEED 并转入回购池 | 初始发行 77,000 SEED，最大存量 240,000。后续按活跃度、剩余空间和实际缺口释放，每日最多 1,000 |
 | 新手开局 | 每个角色首次装配触发默认 1,000 SEED 补助 | 改发起步生产资料，保留免费命名。已取得的旧版补领权单列，不重复领两套 |
 | 作物、畜产品 | 固定回购价、官方售价与分类预算 | 每种商品独立储备，买卖沿同一条曲线成交，无人工最高价或最低价 |
 | 支付来源 | 首装、委托、回购共享储备 | 商店支付来自商品池，委托在财政预算中预留。玩家卖货不能直接触发补差铸币 |
@@ -258,7 +258,7 @@ flowchart TD
 <a id="release"></a>
 ## 9　如何试算与验证
 
-- [Dashboard 金库](https://kkaqua.github.io/Blockshire/ver-004/?economy=1#treasury) 管理试算输入。所有示例与当前合约参数隔离，没有预设正式税率、财政比例或发行量。
+- [Dashboard 金库](https://kkaqua.github.io/Blockshire/ver-004/?economy=1#treasury) 管理试算输入。新版采用本章的 Genesis 13 测试默认值。试算与链上配置相互独立，已部署轮次的实际税率、财政比例和发行参数以对应合约的读取结果为准。
 - [Editor](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&economy=1) 演练交易。[NFT Studio 资产页](https://kkaqua.github.io/Blockshire/toolbox/assets/?asset=Farm%2F1%2F4000) 按商品编号读取相同试算配置。三者在同一浏览器、同一站点共享已保存输入。市场价格不写入 NFT 固有属性。
 - [结算合约](../../contracts/ver-004/src/MonetaryPolicy.sol)负责实物交割、日结、储备、分配与销毁。[前端练习](../../frontend/ver-004/game/monetary.mjs)用于验证相同口径。试算修改不能提取资金，也不会修改已部署的池本金。
 

@@ -705,6 +705,8 @@ contract AnimalTriggerTest is EconomyFixture {
         (policy,) = _configureRound(1);
         for (uint8 k; k < 3; ++k) _draw(ALICE, Genesis.Category(k), 0);
         Workshop station = wild.workshop();
+        (uint256 penCost,) = station.expansionCost(true, 0);
+        _earn(ALICE, penCost + 40 ether);
         vm.startPrank(ALICE);
         for (uint8 k; k < 3; ++k) home.equip(AssetRegistry.Kind(k == 0 ? 0 : 3 - k), 0);
         station.claimTool(7005);

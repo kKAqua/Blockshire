@@ -324,8 +324,8 @@ contract AnimalMarketTest is AnimalLifecycleFixture {
         IAnimalPolicy.View memory moved = policy.animalView(1);
         assert(moved.owner == BOB && moved.slot == 3 && moved.stage == 1 && livestock.ownerOf(1) == BOB);
         assert(moved.born == original.born && moved.lastFed == original.lastFed && moved.expiresAt == original.expiresAt);
-        assert(seed.balanceOf(BOB) == beforeBuyer - 10 ether && seed.balanceOf(ALICE) == beforeSeller + 9 ether);
-        assert(seed.balanceOf(reserve) == beforePool + 1 ether && seed.allowance(BOB, address(policy)) == 0);
+        assert(seed.balanceOf(BOB) == beforeBuyer - 10 ether && seed.balanceOf(ALICE) == beforeSeller + 9.8 ether);
+        assert(seed.balanceOf(reserve) == beforePool + 0.2 ether && seed.allowance(BOB, address(policy)) == 0);
         assert(items.balanceOf(address(policy), 5000) == 1 && items.balanceOf(BOB, 5000) == 0);
         (uint256 price,,,) = policy.animalSale(1);
         assert(price == 0);
@@ -427,12 +427,12 @@ contract AnimalMarketTest is AnimalLifecycleFixture {
         // The dead individual is delivered, with its voucher still escrowed.
         assert(policy.animalView(1).owner == BOB && policy.animalView(1).stage == 4);
         assert(policy.animalView(1).slot == 3 && items.balanceOf(address(policy), 5000) == 1);
-        assert(seed.balanceOf(BOB) == beforeBuyer - 10 ether && seed.balanceOf(reserve) == beforePool + 1 ether);
+        assert(seed.balanceOf(BOB) == beforeBuyer - 10 ether && seed.balanceOf(reserve) == beforePool + 0.2 ether);
         assert(seed.allowance(BOB, address(policy)) == 2 ether);
         policy.disposeAnimal(1, 2 ether);
         vm.stopPrank();
-        assert(seed.balanceOf(ALICE) == beforeSeller + 9 ether && seed.balanceOf(BOB) == beforeBuyer - 12 ether);
-        assert(seed.balanceOf(reserve) == beforePool + 3 ether && seed.allowance(BOB, address(policy)) == 0);
+        assert(seed.balanceOf(ALICE) == beforeSeller + 9.8 ether && seed.balanceOf(BOB) == beforeBuyer - 12 ether);
+        assert(seed.balanceOf(reserve) == beforePool + 2.2 ether && seed.allowance(BOB, address(policy)) == 0);
         _assertRetired();
     }
 

@@ -137,6 +137,7 @@ for (const f of [
     .replaceAll("from '../scripts/", "from './")
     .replaceAll("from '../../../frontend/ver-004/game/scout-rules.mjs'", "from './play/scout-rules.mjs?v=pet5'")
     .replaceAll("from '../../../frontend/ver-004/game/monetary.mjs'", "from './play/monetary.mjs?v=fiscal1'")
+    .replaceAll("from '../../../frontend/ver-004/game/starter.mjs'", "from './play/starter.mjs?v=fiscal1'")
     .replaceAll("from '../../../frontend/ver-004/game/atlas.mjs'", "from './play/atlas.mjs?v=farms1'")
   const entry = f === 'app.mjs' || f === 'player.mjs'
   const pinned = entry ? bind(bind(text, '__WALLET_CATALOG__', sha256(readFileSync(join(out, 'data.json')))),

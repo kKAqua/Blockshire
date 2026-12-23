@@ -252,7 +252,7 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
   fields.rule0.value='4'
   await accept()
   await click('assetLog','11-1-7002')
-  assert.match(dialog.innerHTML,/连续浇水天数/)
+  assert.match(dialog.innerHTML,/累计浇水天数/)
   await click('close')
   await click('linkedAsset','10-1-7001')
   await click('recipeList','10-1-7001')

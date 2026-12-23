@@ -1,4 +1,4 @@
-import {getAddress, ZeroAddress, encodeBytes32String, parseUnits} from 'ethers'
+import {getAddress, ZeroAddress, decodeBytes32String, encodeBytes32String, parseUnits} from 'ethers'
 import {createMarket, goodsIds, quote} from '../../../frontend/ver-004/game/monetary.mjs'
 
 // SEED token balances and the pending withdrawal use wei. Policy accounts
@@ -7,6 +7,7 @@ const wei=cents=>String(BigInt(cents)*10n**16n)
 const assert=(ok,msg)=>{if(!ok)throw Error(msg)}
 export const shares=['商品池','公共预算','战略储备','运营','销毁']
 const terms=['taxBps','rateBps','dayLimit','target']
+const displayPurpose=raw=>{try{return decodeBytes32String(raw)}catch{return raw}}
 export function policyArgs(values){
   const range=(k,min,max)=>{
     const n=Number(values[k])
@@ -37,18 +38,21 @@ export function demoFiscal(){
     strategy:wei(market.strategy*100),ops:wei(market.ops*100),market:wei(market.market*100)}
 }
 export function policyState(c,at){
-  return Promise.all([...terms.map(k=>c[k](at)),...shares.map((_,i)=>c.shares(i,at))])
+  // ethers.Contract.target is the contract address. Resolve getters by ABI name.
+  return Promise.all([...terms.map(k=>c.getFunction(k)(at)),...shares.map((_,i)=>c.shares(i,at))])
 }
 export async function readFiscal(c,a,at,totals,timestamp){
   const m=c.MonetaryPolicy
-  const [cap,free,held,pool,link,npc,liquidity,ops,strategy,market,lastDay,pending,params,owner,balance,unallocated,activity]=await Promise.all([
+  const [cap,free,held,pool,link,npc,liquidity,ops,strategy,market,lastDay,pending,params,owner,balance,unallocated,activity,slot,budget,issued]=await Promise.all([
     c.Seed.MAX_SUPPLY(at),c.Seed.availableReserve(at),c.NpcBoard.reservedRewards(at),c.Seed.reservePool(at),c.Seed.monetary(at),
     m.npc(at),m.liquidity(at),m.ops(at),m.strategy(at),m.market(at),m.lastDay(at),m.pendingReserve(at),policyState(m,at),
     m.owner(at),c.Seed.balanceOf(a.MonetaryPolicy,at),m.unallocated(at),m.activityBps(at),
+    m.lastSlot(at),m.dailyBudget(at),m.issuedToday(at),
   ])
   assert(cap===240000n*10n**18n&&BigInt(totals.seed)<=cap&&link===a.MonetaryPolicy,'请核对发行上限和货币合约')
   assert(pool===a.BuybackTreasury&&free+held===BigInt(wei(npc)),'公共预算与任务预留不一致')
-  assert(BigInt(wei(npc+liquidity+ops+strategy+market+unallocated))<=balance,'财政账目与合约资金不符')
+  const accounted=npc+liquidity+ops+strategy+market
+  assert(BigInt(wei(accounted+unallocated))<=balance&&issued<=budget,'财政账目与合约资金不符')
   const pools={}
   let total=0n
   for(let start=0;start<goodsIds.length;start+=6)await Promise.all(goodsIds.slice(start,start+6).map(async id=>{
@@ -60,8 +64,10 @@ export async function readFiscal(c,a,at,totals,timestamp){
   assert(total===liquidity,'商品池明细与总账不一致')
   Object.assign(totals,{supplyCap:String(cap),receipts:totals.reserve,reserve:wei(npc),availableReserve:String(free),reservedRewards:String(held)})
   const [taxBps,rateBps,dayLimit,target,...weights]=params.map(Number)
-  return {owner,taxBps,rateBps,dayLimit,target,activityBps:Number(activity),unallocated:wei(unallocated),shares:weights,ops:wei(ops),market:wei(market),strategy:wei(strategy),
-    liquidity:wei(liquidity),day:Number(lastDay),pools,pending:pending[0]?{amount:String(pending[0]),unlockAt:Number(pending[1]),purpose:pending[2]}:null,timestamp}
+  // Direct deposits and sub-cent dust stay in the contract until the next eligible close.
+  return {owner,taxBps,rateBps,dayLimit,target,activityBps:Number(activity),unallocated:String(balance-BigInt(wei(accounted))),
+    nextSlot:(Number(slot)+1)*21600,budget:Number(budget),issued:Number(issued),shares:weights,ops:wei(ops),market:wei(market),strategy:wei(strategy),
+    liquidity:wei(liquidity),day:Number(lastDay),pools,pending:pending[0]?{amount:String(pending[0]),unlockAt:Number(pending[1]),purpose:displayPurpose(pending[2])}:null,timestamp}
 }
 export function poolPrices(s,row){
   const m=s.fiscal,id=row.id

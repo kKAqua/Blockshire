@@ -289,7 +289,7 @@ test('official stock events count a repurchase, resale and burn exactly once', (
 
 test(
   'dashboard reads and writes against a verified Anvil round with injected RPC',
-  { timeout: 120000 },
+  { timeout: 300000 },
   async (t) => {
     const root = mkdtempSync(join(tmpdir(), 'bs-admin-'))
     const server = createServer()

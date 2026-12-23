@@ -5,6 +5,7 @@ import {EconomyFixture} from "./Economy.t.sol";
 import {MonetaryPolicy} from "../../src/MonetaryPolicy.sol";
 import {Genesis} from "../../src/Genesis.sol";
 
+interface ITestWithdraw {function withdraw(address,address,uint256) external;}
 interface IMoneyTime {
     function warp(uint256) external;
     function getBlockTimestamp() external view returns(uint256);
@@ -86,8 +87,9 @@ contract MonetaryPolicyTest is EconomyFixture {
         seed.transfer(reserve,60 ether);
         seed.transfer(address(game.treasury()),40 ether);
         vm.stopPrank();
-        vm.expectRevert(); shop.pool().withdraw(address(seed),ALICE,1 ether);
-        vm.expectRevert(); game.treasury().withdraw(seed,ALICE,1 ether);
+        (address pool,address treasury)=(address(shop.pool()),address(game.treasury()));
+        vm.expectRevert(); ITestWithdraw(pool).withdraw(address(seed),ALICE,1 ether);
+        vm.expectRevert(); ITestWithdraw(treasury).withdraw(address(seed),ALICE,1 ether);
         _next();
         assert(seed.totalSupply()==76995 ether && ledger.market()==8500 && ledger.ops()==40500);
         assert(ledger.strategy()==150500 && ledger.npc()==200000 && ledger.issuedToday()==0);

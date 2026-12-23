@@ -87,6 +87,9 @@ test('removed providers disappear from offers while accepted tasks and live hold
   assert.equal(state.speed,4n)
   assert.equal(state.available,9n)
   assert.deepEqual(state.tasks.map(t=>t.progress),[2n,8n])
+  c.MonetaryPolicy={}
+  job.progress=1n
+  assert.deepEqual((await readBoard(c,addresses,'player',rpc)).tasks.map(t=>t.progress),[2n,1n])
   assert.deepEqual(state.tools.map(t=>t.id),[7002,7003,7004,7005,7006])
   assert.equal(state.tools[0].version,4n)
   assert.equal(state.tools[0].max,110n)

@@ -1,3 +1,4 @@
+import { createMarket } from '../../../frontend/ver-004/game/monetary.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
@@ -191,10 +192,15 @@ test('live bids take the lowest price and worse stage, rounding only after life 
     [2, 8, 14, 20])
 })
 
-test('live budgets are separate from voucher inventory and combined with both farm product categories', () => {
-  assert.deepEqual(animalLimits, { units: 12, budget: 600, dailyCategoryBudget: 3000 })
+test('live retirement has its own UTC budget, with no voucher purchase or claim on product reserves', () => {
+  assert.deepEqual(animalLimits, { units: 1, budget: 120, dailyCategoryBudget: 120 })
   assert.equal(limits[6], undefined)
-  const total = limits[5].dailyCategoryBudget + animalLimits.dailyCategoryBudget + limits[7].dailyCategoryBudget
-  assert.equal(total, 83000)
-  assert.equal(160000 - 13 * 1000 - total, 64000)
+  const genesis = createMarket(undefined, 0)
+  const pools = Object.values(genesis.pools)
+  assert.equal(pools.length, 27)
+  const paired = pools.reduce((sum, p) => sum + p.reserve, 0)
+  assert.equal(paired, 73000)
+  assert.equal(genesis.supply, 77000)
+  assert.equal(genesis.supply - paired - genesis.npc - genesis.strategy - genesis.ops, 0)
+  assert.equal(genesis.cap - genesis.supply, 163000)
 })

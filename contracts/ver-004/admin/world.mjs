@@ -31,11 +31,11 @@ const areas = (pen) => (pen?[120,800,2000]:[500,800,1200,1800,2500,3400,4500,600
     [limits('解锁价格 · SEED',1,1000000), limits((pen?'锤子':'锄头')+'消耗 · 点',1,10000)],[pen,index],{tool:id})
 })
 const quests=[
-  [0,'连续浇水',3,6], [4000,'小麦',5,20], [6000,'鸡蛋',3,30], [7001,'饲料',2,16],
+  [0,'累计浇水',3,6], [4000,'小麦',5,20], [6000,'鸡蛋',3,30], [7001,'饲料',2,16],
   [7000,'肥料',2,36], [4001,'胡萝卜',2,12], [4002,'土豆',2,14], [6001,'牛奶',1,36], [4004,'玉米',1,8],
 ].map(([id,name,count,reward])=>spec('questTerms','委托模板',name+(id?' #'+id:''),
   '影响所有 NPC 的同类新委托，已接受的委托沿用接取时的条件。基础奖励与倍率确定上限，交付类还要按近七日估值和采购成本取较低值。接单时预留奖励。',[count,reward],
-  [limits(id?'交付数量 · 份':'连续浇水天数',1,id?65535:7),limits('基础奖励 · SEED',1,65535)],[id],
+  [limits(id?'交付数量 · 份':'累计浇水天数',1,id?65535:7),limits('基础奖励 · SEED',1,65535)],[id],
   {target:'NpcBoard',revision:'questRevision'}))
 // Keep all choices visible in the form, even when the contract derives the last weight.
 const distributions=[[0,3,'潜力'],[3,5,'性别'],[5,9,'性格'],[9,12,'体型']]

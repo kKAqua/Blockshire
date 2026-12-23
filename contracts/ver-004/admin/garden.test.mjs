@@ -70,8 +70,38 @@ function fixture() {
     const html = gardenView(state,config,rows,ops,selection)
     return {html,selection,op:key=>ops.find(o=>o.action===key)}
   }
-  return {data,inspected,read,prepare,render}
+  return {data,inspected,read,prepare,render,contracts}
 }
+
+test('the standalone board offers direct planting without an allowance and rechecks the character before signing',async()=>{
+  const {contracts}=fixture()
+  const player='0x'+'11'.repeat(20)
+  const who='0x'+'22'.repeat(20)
+  const key=1n<<32n
+  const worn={character:0n,hasCharacter:true,hasFarm:true,hasHouse:true}
+  contracts.Homestead.equipped=()=>worn
+  const inspect=contracts.Homestead.inspect
+  contracts.Homestead.inspect=(_,i,block)=>inspect(account,i,block)
+  contracts.Farm.balanceOfBatch=()=>Array(32).fill(0n)
+  contracts.Seed.allowance=()=>0n
+  contracts.Workshop.wellLevel=()=>100n
+  contracts.FarmBalance.starterCounts=()=>[6n,4n,3n]
+  contracts.PaidDraw={starterPlanting:()=>[player,0n,0n,0n,false],starterRecovery:()=>[0n,0n,false,false]}
+  const get=owner=>readGarden(contracts,addresses,owner,at,[{equipped:0n},{},{equipped:23n,equippedToken:key}])
+  const garden=await get(player),ops=[]
+  assert.equal(garden.free[0],6)
+  assert.equal((await get(who)).free[0],0)
+  const state={journey:{garden},balance:0n,tools:[{id:7002,uses:0n}]}
+  assert.match(gardenView(state,config,rows,ops,{plot:0,crop:0}),/Plant for free/)
+  assert.equal(ops.some(op=>op.action==='seedApproval'),false)
+  const entry=ops.find(op=>op.action==='plantSeed')
+  const prepare=()=>prepareGarden(entry,contracts,addresses,player)
+  assert.deepEqual(await prepare(),{target:'Homestead',method:'plant',args:[0,0]})
+  contracts.PaidDraw.starterPlanting=()=>[player,key,0n,5n,true]
+  await assert.rejects(prepare,/Starter planting changed/)
+  worn.character=1n
+  await assert.rejects(prepare,/equipped character/)
+})
 
 test('garden pins all nine plots and both inventory ranges, mapping progress, climate and water cost', async()=>{
   const {data,read,inspected,render} = fixture()

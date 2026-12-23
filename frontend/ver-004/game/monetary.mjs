@@ -60,7 +60,7 @@ function settle(m,day){
   let farms=0,plots=0
   for(let i=1;i<=7;i++){farms+=count(m.active,day-i);plots+=count(m.plots,day-i)}
   m.activityBps=Math.min(10000,Math.floor(farms*10000/(7*m.target)))
-  m.limit=Math.min(m.dayLimit,Math.floor((m.cap-m.supply)*m.rateBps*m.activityBps/1e8))
+  m.limit=Math.min(m.dayLimit,Math.floor((m.cap-Math.ceil(m.supply))*m.rateBps*m.activityBps/1e8))
   m.spent=0;m.slot=-1;m.day=day
   const a=cents(m.unallocated),b=m.shares.map(w=>Math.floor(a*w/10000))
   m.unallocated=(a-b.reduce((n,x)=>n+x,0))/100

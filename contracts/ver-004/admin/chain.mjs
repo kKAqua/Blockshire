@@ -836,7 +836,7 @@ export async function openRound(wallet, data, m, account) {
             const p=c.MonetaryPolicy
             if(op.method==='configure')return policyState(p,at)
             if(op.method==='setConsumption')return p.terms(id,at)
-            if(op.method==='settle')return p.lastDay(at)
+            if(op.method==='settle')return p.lastSlot(at)
             if(op.method==='withdrawOperations')return p.ops(at)
             return Promise.all([p.strategy(at),p.pendingReserve(at)])
           }

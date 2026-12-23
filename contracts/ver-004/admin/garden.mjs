@@ -1,3 +1,4 @@
+import {readPlanting,readCounts,starterLeft} from '../../../frontend/ver-004/game/starter.mjs'
 // The player board uses one pinned block for all contract reads.
 const check = (ok, msg = 'The plot changed. Refresh before continuing.') => {
   if (!ok) throw Error(msg)
@@ -37,6 +38,12 @@ export async function readGarden(c,a,account,at,draws,{skipRules=false}={}) {
   const garden={farmId,farmKey:draws[2].equippedToken,unlockedPlots,unlockedPens,plots,stock,approved,level,capacity,climate,
     canCapacity:fill[1],fillCost:capacity*fill[0]/10000n}
   if(!skipRules) {
+    const character=draws[0].equipped
+    if(character!=null && c.PaidDraw?.starterPlanting){
+      const [record,limits]=await Promise.all([readPlanting(c,account,character,at),readCounts(c,at)])
+      garden.character=character
+      garden.free=ids.map(id=>starterLeft(record,limits,kinds.indexOf(climate)-1,garden.farmKey,id))
+    }
     garden.revision=await c.FarmBalance.balanceRevision(at)
     garden.itemRevision=await c.TalentLogic.itemRevision(at)
     const [sickleCost,waterCost] = await Promise.all([7006,7002].map(id=>c.FarmBalance.actionWear(id,at)))
@@ -76,6 +83,15 @@ export async function prepareGarden(entry,c,a,account) {
   const [bed,mature]=await c.Homestead.inspect(account,plot)
   if(action==='plantSeed') {
     check(!bed.clock.duration)
+    if(entry.character!=null) {
+      const [worn,record,limits]=await Promise.all([
+        c.Homestead.equipped(account),readPlanting(c,account,entry.character),readCounts(c),
+      ])
+      check(worn.hasCharacter && worn.character===entry.character && worn.hasFarm && worn.hasHouse,
+        'The equipped character or home changed. Refresh the farm.')
+      check(starterLeft(record,limits,entry.region,entry.farmKey,crop)===entry.free,
+        'Starter planting changed. Refresh the farm.')
+    }
     return home('plant',plot,crop)
   }
   check(bed.clock.duration && bed.crop===BigInt(crop) && bed.plantedAt===entry.plantedAt)
@@ -98,7 +114,7 @@ export function gardenView(state,config,rows,ops,selection) {
   if(!g) return ''
   const {plot}=selection, bed=g.plots[plot], spec=g.crops
   const supported=ids.filter(i=>spec[i][g.climate]>0)
-  if(!supported.includes(selection.crop)) selection.crop=supported[0]
+  if(!supported.includes(selection.crop)) selection.crop=supported.find(i=>g.free?.[i])??supported[0]
   const crop=bed.used?bed.crop:selection.crop
   if (!isIndex(crop,16)) return '<p class="callout">No compatible seeds are available for this farm.</p>'
   const cost=BigInt(spec[crop].seedCost)*10n**18n, can=state.tools.find(t=>t.id===7002)
@@ -113,6 +129,7 @@ export function gardenView(state,config,rows,ops,selection) {
   const action=(key,heading,summary,disabled='')=>{
     if(disabled) return '<button disabled>'+esc(disabled)+'</button>'
     const op={garden:true,revision:g.revision,itemRevision:g.itemRevision,uses:can.uses,sickleWear:sickle?.wear,farmId:g.farmId,farmKey:g.farmKey,action:key,plot,crop,cost,plantedAt:bed.plantedAt,hydratedAt:bed.hydratedAt,dead:bed.dead,heading,summary}
+    if(key==='plantSeed' && g.free)Object.assign(op,{character:g.character,region:kinds.indexOf(g.climate)-1,free:g.free[crop]})
     return '<button data-act="onboard" data-index="'+(ops.push(op)-1)+'">'+esc(heading)+'</button>'
   }
   const field=g.plots.map((p,i)=>{
@@ -126,10 +143,12 @@ export function gardenView(state,config,rows,ops,selection) {
   else if (!bed.used) {
     const price=spec[crop].seedCost
     controls='<label>Seed pouch<select id="cropChoice">'+supported.map(i=>
-      '<option value="'+i+'"'+(i===crop?' selected':'')+'>'+esc(name(i))+' · '+g.stock[i]+' owned</option>').join('')+'</select></label>'
+      '<option value="'+i+'"'+(i===crop?' selected':'')+'>'+esc(name(i))+' · '+g.stock[i]+' owned'+(g.free?.[i]?' · '+g.free[i]+' free plantings':'')+'</option>').join('')+'</select></label>'
       +'<small>1 seed costs '+price+' SEED. Watering uses '+spec[crop].water+' of '+g.canCapacity+' water units per plot.</small>'
     const blocked=state.trade?'Shop paused':state.balance<cost?'Low SEED':''
-    controls+='<div class="actions">'+(g.approved<cost?
+    if(g.free?.[crop])controls+='<div class="actions">'+action('plantSeed','Plant for free',
+      'Sow '+name(crop)+' on plot '+(plot+1)+'. '+(g.free[crop]-1)+' free plantings will remain on this farm for this character and wallet. No token is spent.')+'</div>'
+    else controls+='<div class="actions">'+(g.approved<cost?
       action('seedApproval','Approve '+price+' SEED','Allow Homestead to spend exactly '+price+' SEED on a seed purchase.',blocked)
       : action('buySeed','Buy 1 seed','Buy one '+name(crop)+' seed for '+price+' SEED from Homestead.',blocked))
       +action('plantSeed','Plant','Consume one '+name(crop)+' seed on plot '+(plot+1)+'.',g.stock[crop]?'':'No seeds')+'</div>'

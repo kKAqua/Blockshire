@@ -2265,7 +2265,7 @@ function fiscalPanel(){
   const access=live&&s.account===f.owner
   const disabled=access?'':'disabled'
   const action=(id,title,off=disabled)=>btn('policy',title,'mini',id,off)
-  const controls=live?'<div class="tools">'+action('settle','结算本期','')+action('configure','调整发行与分配')+
+  const controls=live?'<div class="tools">'+action('settle','结算本期',f.timestamp>=f.nextSlot?'':'disabled')+action('configure','调整发行与分配')+
     action('withdrawOperations','提取运营资金')+(f.pending?
       action('releaseReserve','执行划拨',f.timestamp>=f.pending.unlockAt?'':'disabled')+action('cancelReserve','取消申请'):
       action('queueReserve','申请战略储备'))+'</div>':''
@@ -2274,7 +2274,9 @@ function fiscalPanel(){
     ['目标活跃农场',num(f.target)],['近七日活跃系数',pct(f.activityBps??0)],
     ['发行空间',fmt(BigInt(t.supplyCap)-BigInt(t.seed))+' SEED'],
   ]
-  if(f.pending)profile.push(['待划拨',fmt(f.pending.amount)+' SEED'],['解锁时间',new Date(f.pending.unlockAt*1000).toISOString()])
+  if(live)profile.push(['当期已发 / 预算',num(f.issued)+' / '+num(f.budget)+' SEED'],
+    ['下次结算',f.timestamp>=f.nextSlot?'可结算':new Date(f.nextSlot*1000).toISOString()])
+  if(f.pending)profile.push(['待划拨',fmt(f.pending.amount)+' SEED'],['用途',f.pending.purpose],['解锁时间',new Date(f.pending.unlockAt*1000).toISOString()])
   return '<section class="panel">'+head(live?'SEED 发行与财政':'SEED 开服参数 · 示例账目',controls)+
     table(['当前供应','存量上限','商品池本金','待补池资金','战略储备','运营余额'],
       tr([t.seed,t.supplyCap,f.liquidity,f.market,f.strategy,f.ops].map(v=>fmt(v))))+
@@ -2302,7 +2304,7 @@ function fiscalAction(method){
     ()=>op([],'结算本期',[['当前供应 · SEED',fmt(s.totals.seed),'按需增发和销毁']]))
   if(method==='cancelReserve'&&f.pending)return editor('取消战略储备申请',notice('取消后储备仍留在原账户。'),()=>op([],'取消战略储备申请',[['申请 · SEED',fmt(f.pending.amount),'取消']]))
   if(method==='releaseReserve'&&f.pending)return editor('执行战略储备划拨',notice('请核对已到期的申请。')+
-    dl([['用途记录',esc(f.pending.purpose)]]),()=>op([],'执行战略储备划拨',[['已申请 · SEED',fmt(f.pending.amount),'执行划拨']]))
+    dl([['用途记录',f.pending.purpose]]),()=>op([],'执行战略储备划拨',[['已申请 · SEED',fmt(f.pending.amount),'执行划拨']]))
   const take=method==='withdrawOperations'
   if(!take&&method!=='queueReserve')throw Error('请刷新后重试')
   const title=take?'提取运营资金':'申请战略储备',balance=take?f.ops:String((BigInt(f.strategy)/5n/10n**16n)*10n**16n)

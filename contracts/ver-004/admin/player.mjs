@@ -61,7 +61,9 @@ export async function readBoard(c, a, account, provider, onboarding) {
       const key = t.item.toString(), collection = t.item >= 7000n ? 'Items' : 'Farm'
       check(t.asset === a[collection], 'Unexpected delivery collection.')
       if (!holdings.has(key)) holdings.set(key, c[collection].balanceOf(account, t.item, at))
-      progress = await holdings.get(key)
+      const owned=await holdings.get(key)
+      // In monetary rounds, pre-existing stock alone never satisfies a job.
+      progress = c.MonetaryPolicy && t.progress<owned ? t.progress : owned
     }
     return {npcId:t.npcId, day:t.day, expiresDay:t.expiresDay, item:Number(t.item), water:t.kind===1n,
       units:t.units, reward:t.reward, progress, lastWaterDay:t.lastWaterDay}
@@ -202,7 +204,7 @@ async function openPlayer(wallet, data, manifest) {
 const preview = {
   day:0n, tasks:[], npcs:['Tavern Maid','Workshop Master','Produce Vendor'].map((name,i) =>
     ({id:BigInt(i+1), name, categories:i===1?0xff00:0, actions:7, enabled:true})),
-  offers:[[6000,3,3600],[0,3,1200],[4000,5,2500]].map(([item,n,cents],i) => ({
+  offers:[[6000,3,3000],[0,3,600],[4000,5,2000]].map(([item,n,cents],i) => ({
     npcId:BigInt(i+1), item, water:!item, units:BigInt(n), reward:BigInt(cents)*10n**16n,
     progress:0n, expiresDay:7n, day:0n,
   })),
@@ -218,7 +220,7 @@ function mount(data) {
     const row = item(id)
     return '<span class="tile">'+(row?.image ? '<img src="'+esc(row.image)+'" alt="">' : icon('box',30))+'</span>'
   }
-  const description = t => t.water ? t.units===1n?'Water crops for one day':'Water crops for '+t.units+' days in a row' : 'Deliver '+t.units+' × '+title(t.item)
+  const description = t => t.water ? t.units===1n?'Water crops for one day':'Water crops on '+t.units+' game days' : 'Deliver '+t.units+' × '+title(t.item)
   const notify = msg => { $('notice').textContent = msg; $('notice').hidden = !msg }
   const fail = e => e?.code === 4001 ? 'Wallet request declined.' : (e?.shortMessage || e?.message || 'Please refresh and try again.')
   let live, busy = false, timer, ticket = 0
@@ -254,7 +256,7 @@ function mount(data) {
           : t.reward>s.available ? 'Budget full' : ''
       const progress = active ? '<progress max="'+t.units+'" value="'+(ready?t.units:t.progress)+'"></progress>' : ''
       const note = t.water ? (active ? t.progress+' / '+t.units+' days'+(t.progress && t.lastWaterDay===s.day?' · Watered today':'')
-        : 'One watering per game day') : live ? t.progress+' / '+t.units+' in your bag' : 'Bring items from your farm'
+        : 'One watering task advances per game day') : live && active ? t.progress+' / '+t.units+' eligible units in your bag' : 'Produce these items after accepting the job.'
       return '<article><div><div class="label">NPC '+t.npcId+' · '+(active?remaining+' game day'+(remaining===1n?'':'s')+' left':'Daily offer')+'</div>'
         +'<h3>'+esc(npc?.name || 'Former resident')+'</h3></div>'
         +'<div class="job">'+image(t.water?7002:t.item)+'<div><strong>'+esc(description(t))+'</strong>'+progress+'<small>'+esc(note)+'</small></div></div>'

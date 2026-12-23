@@ -13,7 +13,7 @@
 
 | Area | Ver. 004 RC4 record | Genesis 13 defaults |
 |---|---|---|
-| Initial issuance | Mint 160,000 SEED once and transfer it to the buyback pool | Mint what the economy needs at launch. Later issuance depends on available supply capacity and economic activity. The outstanding supply cap remains open. |
+| Initial issuance | Mint 160,000 SEED once and transfer it to the buyback pool | Issue 77,000 SEED at launch with a maximum outstanding supply of 240,000. Activity, available capacity and actual shortfalls determine subsequent issuance, up to 1,000 per day. |
 | Starting out | First equip of each character triggers a default 1,000 SEED grant | Provide starter supplies and keep the free naming opportunity. Track outstanding RC4 grant rights separately to prevent double claims. |
 | Crops and animal products | Fixed buyback prices, official sale prices and category budgets | Each commodity has its own reserves. Buys and sells follow the same curve, with no imposed price floor or ceiling. |
 | Payments | First equip grants, quests and buybacks share a reserve | Commodity pools fund market purchases. The Treasury sets aside quest budgets. A player sale cannot trigger minting to cover a shortfall. |
@@ -258,7 +258,7 @@ flowchart TD
 <a id="release"></a>
 ## 9　Simulation and release checks
 
-- [Dashboard Treasury](https://kkaqua.github.io/Blockshire/ver-004/?economy=1#treasury) manages simulation inputs. Example values remain separate from current contract settings. Launch tax rates, budget shares and issuance amounts remain open.
+- [Dashboard Treasury](https://kkaqua.github.io/Blockshire/ver-004/?economy=1#treasury) manages simulation inputs. The new version uses the Genesis 13 test defaults in this chapter. Simulation inputs are independent of live settings. Read each deployment’s contracts for its actual rates, budget shares and issuance parameters.
 - Use the [Editor](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&economy=1) to rehearse trades. The [NFT Studio asset page](https://kkaqua.github.io/Blockshire/toolbox/assets/?asset=Farm%2F1%2F4000) reads the same scenario by commodity ID. All three tools share saved inputs in the same browser on the same site. Market prices stay separate from intrinsic NFT traits.
 - [Settlement contract](../../contracts/ver-004/src/MonetaryPolicy.sol) and [practice model](../../frontend/ver-004/game/monetary.mjs). Simulator edits cannot withdraw funds or modify deployed pool principal.
 

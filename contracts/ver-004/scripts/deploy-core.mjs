@@ -125,6 +125,21 @@ export function checkReleaseInterface(tag,modules,profile='sepolia') {
   requireMethod('MonetaryPolicy','seed','','address')
   requireMethod('MonetaryPolicy','shop','','address')
   requireMethod('MonetaryPolicy','pools','uint256','uint128,uint128')
+  for(const name of ['game','goods','owner'])requireMethod('MonetaryPolicy',name,'','address')
+  for(const name of ['ops','strategy','market','liquidity','lastDay','lastSlot','dailyBudget','issuedToday','activityBps','unallocated'])
+    requireMethod('MonetaryPolicy',name,'','uint256')
+  for(const name of ['taxBps','rateBps','target'])requireMethod('MonetaryPolicy',name,'','uint16')
+  requireMethod('MonetaryPolicy','dayLimit','','uint128')
+  requireMethod('MonetaryPolicy','shares','uint256','uint16')
+  requireMethod('MonetaryPolicy','terms','uint256','uint32,uint32,uint16,uint16,bool,uint64,uint64,uint32')
+  requireMethod('MonetaryPolicy','pendingReserve','','uint256,uint256,bytes32')
+  requireMethod('MonetaryPolicy','configure','uint16,uint16,uint128,uint16,uint16[5]')
+  requireMethod('MonetaryPolicy','setConsumption','uint256,uint16,bool')
+  requireMethod('MonetaryPolicy','withdrawOperations','address,uint256,bytes32')
+  requireMethod('MonetaryPolicy','queueReserve','uint256,bytes32')
+  for(const name of ['releaseReserve','cancelReserve','settle'])requireMethod('MonetaryPolicy',name,'')
+  requireMethod('MonetaryPolicy','quote','uint256,bool,uint128','uint256,uint256,uint256')
+  requireMethod('MonetaryPolicy','trade','uint256,bool,uint128,uint256,uint256')
   requireMethod('TalentLogic','ratesForTags','address,uint8,uint64','uint256,uint256')
   requireMethod('Workshop','wellPeriod','address','uint32')
   requireMethod('EstateFactory','createPlots','','address','nonpayable')
@@ -586,13 +601,15 @@ export async function verifyLive(provider, profile, m, abis) {
     const reg=contract('AttributeRegistry'), controller=contract('MintController'), store=contract('OfficialStore')
     if(monetary){
       const seed=contract('Seed'), policy=contract('MonetaryPolicy'), at={blockTag:await provider.getBlockNumber()}
-      const [cap,total,link,token,shop,ready,pool,cash,held,free]=await Promise.all([
+      const [cap,total,link,token,shop,ready,pool,cash,held,free,game,goods,backing,...accounts]=await Promise.all([
         seed.MAX_SUPPLY(at),seed.totalSupply(at),seed.monetary(at),policy.seed(at),policy.shop(at),
         policy.initialized(at),seed.reservePool(at),policy.npc(at),
-        contract('NpcBoard').reservedRewards(at),seed.availableReserve(at)
+        contract('NpcBoard').reservedRewards(at),seed.availableReserve(at),policy.game(at),policy.goods(at),
+        seed.balanceOf(a.MonetaryPolicy,at),policy.ops(at),policy.market(at),policy.strategy(at),policy.liquidity(at),policy.unallocated(at)
       ])
       check(cap===240_000n*10n**18n && total<=cap && ready && link===a.MonetaryPolicy &&
-        token===a.Seed && shop===a.OfficialStore,'Invalid monetary policy or SEED supply')
+        token===a.Seed && shop===a.OfficialStore && game===a.Genesis && goods===a.Farm,'Invalid monetary policy or SEED supply')
+      check(accounts.reduce((sum,value)=>sum+value,cash)*10n**16n<=backing,'Unbacked SEED allocations')
       check(pool===a.BuybackTreasury && held+free===cash*10n**16n,'Inconsistent SEED commitments')
     }else if(fixed){
       const seed=contract('Seed'), at={blockTag:await provider.getBlockNumber()}
