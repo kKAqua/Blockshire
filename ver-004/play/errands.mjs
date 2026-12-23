@@ -1,9 +1,11 @@
-import {kitchenText} from './monetary.mjs?v=3c3ac77a2e9a5c35'
-import {readKitchen} from './commodity.mjs?v=3c3ac77a2e9a5c35'
-import {toolGauge} from './balance.mjs?v=3c3ac77a2e9a5c35'
-import {rainNow,dayLength} from './clock.mjs?v=3c3ac77a2e9a5c35'
-import {operation, vendors} from './tool-actions.mjs?v=3c3ac77a2e9a5c35'
-import {supportsAnimalBuyback} from './livestock.mjs?v=3c3ac77a2e9a5c35'
+import {kitchenText} from './monetary.mjs?v=a5ded22000e0456d'
+import {mealPlan} from './market.mjs?v=a5ded22000e0456d'
+import {renderMenu} from './tavern.mjs?v=a5ded22000e0456d'
+import {readKitchen,menuSnapshot} from './commodity.mjs?v=a5ded22000e0456d'
+import {toolGauge} from './balance.mjs?v=a5ded22000e0456d'
+import {rainNow,dayLength} from './clock.mjs?v=a5ded22000e0456d'
+import {operation, vendors} from './tool-actions.mjs?v=a5ded22000e0456d'
+import {supportsAnimalBuyback} from './livestock.mjs?v=a5ded22000e0456d'
 
 const unit=10n**18n
 const money=value=>{
@@ -370,6 +372,30 @@ export function renderErrands(host,ctx){
   if(craft)button(actions,'Craft supplies',()=>open('craft',{npcId}))
   button(actions,'My tasks',()=>open('tasks'),true)
   if(npcId===1&&ctx.c?.Monetary?.kitchen){
+    if(ctx.c.Village){
+      const menu=el(board,'article')
+      async function refresh(){
+        menu.replaceChildren()
+        const status=note(menu,'Checking ingredients and prices…')
+        try{
+          const snapshot=await menuSnapshot(ctx)
+          if(board.parentNode!==host||status.parentNode!==menu)return
+          menu.replaceChildren()
+          renderMenu(menu,{...snapshot,available:s.playing!==false,refresh,onBuy:async q=>{
+            if(busy||board.parentNode!==host)return
+            busy=true
+            try{
+              const plan=await mealPlan(ctx,q)
+              if(board.parentNode===host)await send(plan)
+            }finally{busy=false}
+          }})
+        }catch{
+          status.textContent='Menu unavailable.'
+          button(menu,'Refresh menu',refresh,true)
+        }
+      }
+      refresh()
+    }
     const card=el(board,'article')
     el(card,'h3','Tavern kitchen')
     const status=note(card,'Reading the latest service…')

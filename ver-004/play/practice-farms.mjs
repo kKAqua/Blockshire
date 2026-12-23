@@ -1,6 +1,6 @@
 // Disposable lesson only. A token's low word identifies its artwork. The high
 // word is the mint serial and never changes on unequip, sale or repurchase.
-import {receipt,seedWei,equipCharacter,practiceFields,vacateFarm,advance,animalFee} from './practice.mjs?v=3c3ac77a2e9a5c35'
+import {receipt,seedWei,equipCharacter,practiceFields,vacateFarm,advance,animalFee} from './practice.mjs?v=a5ded22000e0456d'
 
 const stride=2**32
 const seedUnit=10n**18n

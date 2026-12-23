@@ -1,5 +1,15 @@
 // Genesis 13. External balances are SEED. Settle in cents, never binary fractions.
-const stock = [1600,400,800,240,500,80,220,1000,260,135,60,90,300,110,65,80,441,80,85,80,160,60,45,55,50,50,50]
+import {menuDefaults,mealGoods,currentSecond,activeMeal} from './tavern.mjs?v=a5ded22000e0456d'
+export function defaultSeason(id){
+  if([4000,4004].includes(id))return [10500,8500,11000,12000,20]
+  if([4006,4008,4009,4010,4012,4013].includes(id))return [10000,12500,10000,8000,200]
+  if(id<6000)return [10500,10000,10500,9500,100]
+  if([6000,6004].includes(id))return [10000,9000,10000,12000,80]
+  if([6001,6007,6009,6010].includes(id))return [10000,10500,10000,12000,300]
+  if([6002,6008].includes(id))return [8500,8000,10500,13000,0]
+  return [10000,10000,10000,10000,0]
+}
+const stock = [1600,400,800,240,500,80,300,824,260,135,60,90,300,110,65,80,441,80,85,80,160,60,45,55,50,50,50]
 const price = [4,6,7,9,8,25,11,5,9,18,42,26,8,20,37,34,10,37,21,26,11,27,33,33,30,39,46]
 const demand = [600,250,400,200,300,100,200,500,200,100,50,75,250,100,50,50,400,75,100,80,100,60,50,50,50,50,50]
 export const goodsIds = stock.map((_,i)=>i<16?4000+i:5984+i)
@@ -10,6 +20,7 @@ const valid = (v,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=0&&v<
 const check = ok=>{if(!ok)throw new RangeError('Invalid market terms or insufficient stock.')}
 export function defaultPlan(){
   return {schema:1,cap:240000,supply:77000,rateBps:75,activityBps:10000,target:13,kitchen:[3,2,1,1],
+    budget:[6000,3000,1000],menu:menuDefaults(),seasonRules:Object.fromEntries(goodsIds.map(id=>[id,defaultSeason(id)])),
     cpiBps:10000,dayLimit:1000,taxBps:100,p2pBps:200,income:10000,
     shares:[7500,1000,500,500,500],pools:Object.fromEntries(goodsIds.map((id,i)=>
       ['Farm/1/'+id,{stock:stock[i],reserve:stock[i]*price[i]}]))}
@@ -21,17 +32,29 @@ export function updateMarket(m,p){
     &&valid(v.target,65535)&&v.target>0&&v.shares.length===5&&v.shares.every(x=>valid(x,10000))&&v.shares.reduce((a,b)=>a+b,0)===10000)
   check(Array.isArray(v.kitchen)&&v.kitchen.length===4&&valid(v.kitchen[0],1000)
     &&ingredients.every((_,i)=>valid(v.kitchen[i+1],100)&&v.kitchen[i+1]>0))
+  check(Array.isArray(v.budget)&&v.budget.length===3&&v.budget.every(n=>valid(n,10000))&&v.budget.reduce((a,b)=>a+b,0)===10000)
+  check(Array.isArray(v.menu)&&v.menu.length===5&&v.menu.every(r=>Array.isArray(r)&&r.length===4&&
+    [0,1].every(i=>Array.isArray(r[i])&&r[i].length===4&&r[i].some(Boolean)&&r[i].every((n,j)=>valid(n,i?[5000,5000,1000,3000][j]:20)))&&
+    valid(r[2],86400)&&r[2]>=60&&valid(r[3],5000)))
+  check(goodsIds.every(id=>{
+    const r=v.seasonRules?.[id]
+    return Array.isArray(r)&&r.length===5&&r.every((n,i)=>i===4?valid(n,500):valid(n,13000)&&n>=8000)
+  }))
+  m.seasonRules=Object.fromEntries(goodsIds.map(id=>[id,v.seasonRules[id].slice()]))
+  m.budget=[...v.budget]
+  m.revisions=v.menu.map((r,i)=>(m.revisions?.[i]??0)+(JSON.stringify(r)===JSON.stringify(m.menu?.[i])?0:1))
+  m.menu=v.menu.map(([units,buffs,time,markup])=>[units.slice(),buffs.slice(),time,markup])
   m.kitchen=[...v.kitchen]
   for(const k of ['taxBps','rateBps','dayLimit','p2pBps','target'])m[k]=v[k]
   m.shares=[...v.shares]
   return m
 }
 export function createMarket(plan=globalThis.BS?.read?.('economy'),day=dayNow()){
-  const m=updateMarket({cap:240000,supply:77000,market:0,ops:500,npc:2000,strategy:1500,unallocated:0,
+  const m=updateMarket({cap:240000,supply:77000,market:0,ops:500,npc:1400,livestock:400,events:200,season:0,mealsSold:0,mealSales:0,mealCost:0,strategy:1500,unallocated:0,
     minted:0,burned:0,lastMealDay:null,lastMeals:0,day,active:{},plots:{},pools:{},limit:0,spent:0,slot:-1},plan||defaultPlan())
   for(const [i,id] of goodsIds.entries()){
     const x=stock[i],y=x*price[i]
-    m.pools[id]={stock:x,reserve:y,x,y,demand:demand[i],kitchenUsed:0,villageUsed:0,carry:0,bought:0,sold:0,need:0,paused:false}
+    m.pools[id]={stock:x,reserve:y,x,y,demand:demand[i],kitchenUsed:0,villageUsed:0,spoiled:0,decayCarry:0,carry:0,bought:0,sold:0,need:0,paused:false}
   }
   return m
 }
@@ -58,6 +81,41 @@ export function trade(m,id,side,units,order){
   p[buy?'bought':'sold']+=units
   revenue(m,r.tax)
   return r
+}
+// Unlike the free closing service, a player meal purchases stock at the
+// pre-tax buy curve. Service revenue and ingredient principal stay separate.
+export function mealQuote(m,id,now=currentSecond()){
+  check(valid(id,4))
+  const [units,buffs,seconds,markup]=m.menu[id]
+  const q={id,units:[...units],buffs:[...buffs],seconds,revision:m.revisions[id],deadline:now+120}
+  if(!seconds||!units.some(Boolean)||!units.every((n,i)=>{
+    const p=m.pools[mealGoods[i]]
+    return !n||p.stock>n&&(p.stock-n)*2>=p.x
+  }))return q
+  const parts=units.map((n,i)=>n?cents(quote(m,mealGoods[i],'buy',n,now).gross):0)
+  const cost=parts.reduce((a,b)=>a+b,0)
+  return {...q,parts,cost:cost/100,price:(cost+Math.ceil(cost*markup/10000))/100}
+}
+export function purchaseMeal(s,shown,now=currentSecond()){
+  if(s.canPlay===false||s.character==null)throw Error('Equip a character, a farm and its house to play.')
+  if(activeMeal(s.meal,now))throw Error('You already have an active meal.')
+  const m=s.market,q=mealQuote(m,shown.id,now)
+  if(q.price==null||q.price!==shown.price||q.revision!==shown.revision||shown.deadline<now)
+    throw Error('The menu changed. Review your order again.')
+  if(s.seed<q.price)throw Error('You need '+q.price+' SEED for this meal.')
+  for(const [i,n] of q.units.entries())if(n){
+    const p=m.pools[mealGoods[i]]
+    p.stock-=n
+    p.reserve=(cents(p.reserve)+q.parts[i])/100
+  }
+  const price=cents(q.price),cost=cents(q.cost)
+  revenue(m,(price-cost)/100)
+  m.mealsSold++
+  m.mealSales=(cents(m.mealSales)+price)/100
+  m.mealCost=(cents(m.mealCost)+cost)/100
+  s.seed=(cents(s.seed)-price)/100
+  s.meal={id:q.id,buffs:q.buffs,until:now+q.seconds}
+  return s.meal
 }
 const count=(days,d)=>Object.keys(days[d]||{}).length
 // Each covered farm orders one complete meal. All three ingredients must be
@@ -87,8 +145,9 @@ export function kitchenText({kitchen,lastMealDay,lastMeals,lastRecipe}){
 }
 // The practice ranch only raises chickens. Rehearse a complete close on
 // a separate market so an example milk sale never credits the player's farm.
-export function kitchenExample(kitchen,withMilk=true){
-  const preview=createMarket({kitchen},0)
+export function kitchenExample(kitchen,withMilk=true,source){
+  const preview=createMarket(source?{kitchen,seasonRules:source.seasonRules}:{kitchen},0)
+  preview.season=source?.season??0
   for(const id of ['a','b','c'])advance(preview,id,0)
   trade(preview,4000,'sell',12)
   trade(preview,6000,'sell',8)
@@ -107,7 +166,14 @@ function settle(m,day){
   m.spent=0;m.slot=-1;m.day=day
   const a=cents(m.unallocated),b=m.shares.map(w=>Math.floor(a*w/10000))
   m.unallocated=(a-b.reduce((n,x)=>n+x,0))/100
-  for(const [name,i,max] of [['npc',1,200000],['strategy',2,500000],['ops',3,Infinity]]){
+  const publicShares=m.budget.map(w=>Math.floor(b[1]*w/10000))
+  b[0]+=b[1]-publicShares.reduce((a,b)=>a+b,0)
+  for(const [i,name] of ['npc','livestock','events'].entries()){
+    const add=Math.max(0,Math.min(publicShares[i],[140000,40000,20000][i]-cents(m[name])))
+    m[name]=(cents(m[name])+add)/100
+    b[0]+=publicShares[i]-add
+  }
+  for(const [name,i,max] of [['strategy',2,500000],['ops',3,Infinity]]){
     const add=Math.max(0,Math.min(b[i],max-cents(m[name])))
     b[0]+=b[i]-add
     m[name]=(cents(m[name])+add)/100
@@ -116,11 +182,16 @@ function settle(m,day){
   m.burned=(cents(m.burned)+b[4])/100
   m.supply=(cents(m.supply)-b[4])/100
   closeKitchen(m,day-1)
-  for(const p of Object.values(m.pools)){
-    const amount=Math.max(91,plots)*p.demand+p.carry
-    p.carry=amount%700
-    p.villageUsed=Math.max(0,Math.min(p.stock-p.x,Math.floor(amount/700)))
+  for(const id of goodsIds){
+    const p=m.pools[id],r=m.seasonRules[id]
+    const amount=Math.max(91,plots)*p.demand*r[m.season]+p.carry
+    p.carry=amount%7000000
+    p.villageUsed=Math.max(0,Math.min(p.stock-p.x,Math.floor(amount/7000000)))
     p.stock-=p.villageUsed
+    const surplus=Math.max(0,p.stock-p.x),loss=surplus?surplus*r[4]+p.decayCarry:0
+    p.spoiled=Math.floor(loss/10000)
+    p.stock-=p.spoiled
+    p.decayCarry=loss%10000
     if(Math.min(p.bought,p.sold)*100>(p.bought+p.sold)*30)p.paused=true
     p.bought=p.sold=0
     p.need=p.paused||p.stock*10<p.x||p.reserve*10<p.y?0:Math.max(0,Math.min(p.y*15,p.y*100-cents(p.reserve)))

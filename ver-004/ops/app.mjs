@@ -1,21 +1,21 @@
-import {poolPrices,policyArgs,paymentArgs,shares,kitchenArgs} from './fiscal.mjs?v=b550f1862366'
-import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=b550f1862366'
-import {renameCost,renameValue,drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs?v=b550f1862366'
-import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs?v=b550f1862366'
-import { world as atlasImage, farmPoint, atlasPlan, atlasHit } from '../play/atlas.mjs?v=b550f1862366'
-import { searchable, search, renderRows } from './directory.mjs?v=b550f1862366'
+import {poolPrices,policyArgs,paymentArgs,shares,kitchenArgs,villageAbi,mealNames,recipeNames,buffNames,budgetNames,seasonNames,mealArgs,seasonArgs,weightsArgs,coverage} from './fiscal.mjs?v=dc99f106da27'
+import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=dc99f106da27'
+import {renameCost,renameValue,drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs?v=dc99f106da27'
+import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs?v=dc99f106da27'
+import { world as atlasImage, farmPoint, atlasPlan, atlasHit } from '../play/atlas.mjs?v=dc99f106da27'
+import { searchable, search, renderRows } from './directory.mjs?v=dc99f106da27'
 import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus,
-  operatingVersion, operatingSnapshot, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=b550f1862366'
-import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=b550f1862366'
-import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText, longestCycle } from './world.mjs?v=b550f1862366'
-import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=b550f1862366'
-import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=b550f1862366'
+  operatingVersion, operatingSnapshot, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=dc99f106da27'
+import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=dc99f106da27'
+import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText, longestCycle } from './world.mjs?v=dc99f106da27'
+import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=dc99f106da27'
+import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=dc99f106da27'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from './ethers.min.js'
-import { imageChange, imageIds } from './image-uri.mjs?v=b550f1862366'
-import { icon } from './icons.mjs?v=b550f1862366'
-import { openRound,wishingAbi } from './chain.mjs?v=b550f1862366'
-import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs?v=b550f1862366'
-import { genesisInput, releaseTag } from './deploy-core.mjs?v=b550f1862366'
+import { imageChange, imageIds } from './image-uri.mjs?v=dc99f106da27'
+import { icon } from './icons.mjs?v=dc99f106da27'
+import { openRound,wishingAbi } from './chain.mjs?v=dc99f106da27'
+import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs?v=dc99f106da27'
+import { genesisInput, releaseTag } from './deploy-core.mjs?v=dc99f106da27'
 import {
   key as designHash,
   groups,
@@ -60,7 +60,7 @@ import {
   burnPlan,
   metadata,
   pathOf,
-} from './model.mjs?v=b550f1862366'
+} from './model.mjs?v=dc99f106da27'
 
 const $ = (q) => document.querySelector(q),
   $$ = (q) => Array.from(document.querySelectorAll(q))
@@ -1101,7 +1101,7 @@ async function petDetails(r,token) {
   if(!ids.includes(id))return
   const {Wildlife,Habitat}=session.contracts
   const [owner,pet,profile,{individual}]=await Promise.all([Wildlife.ownerOf(id,at),Wildlife.pets(id,at),
-    Habitat.individual(id,at),import('../play/pet-profile.mjs?v=b550f1862366')])
+    Habitat.individual(id,at),import('../play/pet-profile.mjs?v=dc99f106da27')])
   const team=await Habitat.equipped(owner,at)
   if(live!==session||s!==snapshot||page!=='nfts')return
   const x=individual(profile.appearance,profile.talentValue)
@@ -1176,7 +1176,7 @@ async function review(next, restore) {
   try {
     // Public practice catalogs can predate new RoundPolicy setters. Validate the same
     // widths in sandbox previews, without adding a method to a wallet's ABI.
-    const abi = new Interface(next.target==='FarmRoster'?rosterAbi:next.target==='PaidDraw'?drawAbi:next.target==='WishingPool'?wishingAbi:data.abi[next.target])
+    const abi = new Interface(next.target==='VillageEconomy'?villageAbi:next.target==='FarmRoster'?rosterAbi:next.target==='PaidDraw'?drawAbi:next.target==='WishingPool'?wishingAbi:data.abi[next.target])
     const preview = !live && next.target==='OfficialStore' && next.method==='setAnimalTerms' && !abi.hasFunction(next.method)
       ? new Interface(['function setAnimalTerms(uint8,uint16[4],uint16,uint32,uint64)'])
       : !live && next.target === 'RoundPolicy' && ['setWishLimits','setMaxLifespan'].includes(next.method) &&
@@ -1255,6 +1255,14 @@ async function confirm() {
         throw Error('未读回对应资产提取事件，请核对交易收据')
       if(action.target==='MonetaryPolicy'&&action.method!=='settle'&&!next.history.some(e=>e.tx===hash&&e.contract==='MonetaryPolicy'))
         throw Error('未读回财政操作事件，请核对交易收据')
+      if(action.target==='VillageEconomy'){
+        const v=next.fiscal?.village,[id]=action.args
+        const event={setMeal:'MealChanged',setSeasonRule:'SeasonChanged',setWeights:'WeightsChanged'}[action.method]
+        const actual=action.method==='setWeights'?v?.weights:action.method==='setMeal'?v?.menu[id]?.values:next.fiscal?.pools[id]?.cycle?.values
+        const expected=action.method==='setWeights'?id:action.args.slice(1,-1).flat()
+        if(String(actual)!==String(expected)||!next.history.some(e=>e.tx===hash&&e.contract===action.target&&e.event===event))
+          throw Error('村庄设置与本次变更不符，请核对交易收据')
+      }
       if(action.method==='setKitchen'&&String(next.fiscal?.kitchen)!==String(action.args))
         throw Error('酒馆配方已变化，请核对交易收据')
       if(action.method==='setRegrowth'&&String(next.regrowth[action.args[0]])!==String(action.args.slice(1)))
@@ -1329,7 +1337,7 @@ async function confirm() {
     }
     if(['setPetTuning','setPalette','setEquipLimit'].includes(action.method)||(action.method==='editDesignChecked'&&Number(action.args[0])===3)){
       try{
-        const {resizeParty}=await import('../../toolbox/pet-rules.mjs?v=b550f1862366')
+        const {resizeParty}=await import('../../toolbox/pet-rules.mjs?v=dc99f106da27')
         syncPetPreview()
         resizeParty(s.world.equipLimit[0])
         synced=' · 已同步本浏览器预览'
@@ -2063,16 +2071,18 @@ async function verifyStock(session, blockTag, r, id) {
   if (String(held) !== (r.inventory[id] || '0') || String(listed) !== (r.listed[id] || '0'))
     throw Error('库存记录与链上状态不一致，请刷新')
 }
-async function listing(r, id) {
+async function listing(r, id, restock) {
   const prior = r.listed[id] || '0',
     held = r.inventory[id]
   if (live) await verifyStock(live, s.block, r, id)
   editor(
-    '调整上架数量',
+    restock?'补充在售库存':'调整上架数量',
+    (restock?notice('按最近销量补到 14 天，最多补 '+num(restock.next-restock.listed)+' 份。仅上架官方已持有的库存，确认后需钱包签名。'):'')+
     notice(full(r) + ' · Token #' + id + ' · 单价 ' + units(r.price.sale) + ' SEED') +
-      field('on', '在售总量 · 0 为下架，最多 ' + held, prior),
+      field('on',restock?'补货后在售总量':'在售总量 · 0 为下架，最多 ' + held,restock?String(restock.next):prior),
     () => {
       const n = amount(value('on'))
+      if(restock&&(BigInt(n)<=restock.listed||BigInt(n)>restock.next))throw Error('补货后的在售总量必须高于现值且不超过建议总量')
       if (BigInt(n) > BigInt(held)||unique(r.c)&&BigInt(n)>1n) throw Error('上架数量超过库存')
       return formOp(
         'OfficialStore',
@@ -2083,7 +2093,7 @@ async function listing(r, id) {
           ['在售数量', prior, n],
           ['单价', units(r.price.sale), units(r.price.sale)],
         ],
-        { key: r.key },
+        { key: r.key,...(restock?{restock:true,limit:String(restock.next)}:{}) },
       )
     },
   )
@@ -2270,10 +2280,65 @@ function kitchenReport(f,action){
   const use=(cells,key)=>num(cells[key]??0)
   const rows=last?[['酒馆',last.kitchen],['村庄',last.village]].map(([label,cells])=>tr([label,
     ...[4000,6000,6001].map(id=>use(cells,id)),num(Object.values(cells).reduce((a,b)=>a+BigInt(b),0n))])).join(''):''
-  return head('酒馆与村庄消耗',action('setKitchen','调整酒馆配方'))+
+  return head('酒馆与村庄消耗',action('setKitchen','公共厨房配方'))+
     '<div class="pad">'+dl(kitchenFields.map((k,i)=>[k,num(f.kitchen[i])]))+'</div>'+
     '<p class="sub pad">'+stamp+' · 酒馆按当日活跃农场数和每日上限出餐，先用超出开池量的库存。村庄从剩余库存扣减。</p>'+
     (last?table(['上次日结','小麦','鸡蛋','牛奶','全部商品 · 份'],rows):'')
+}
+function inventoryRows(){
+  const {sold,days}=s.fiscal.sales
+  return coverage(s.rows,sold,days)
+}
+function inventoryReport(){
+  if(!live||!s.fiscal.sales)return ''
+  const items=inventoryRows(),low=items.filter(x=>x.low).length
+  return '<details class="pad"><summary>生产资料库存 · '+low+' 项缺货或在售不足 7 天</summary>'+
+    '<p class="sub">按最近 '+s.fiscal.sales.days+' 天官方销量估算，缺少销量时不推算补货量。补货只使用未上架库存，逐项预览并签名。</p>'+
+    table(['品种','售出','在售','可补库存','覆盖天数','补至 14 天'],items.map(({r,held,units,listed,days,low,next})=>
+      tr([esc(r.zh)+(low?' · '+(listed?'偏低':'售罄'):''),num(units),num(listed),num(held-listed),days,next>listed?
+        btn('restock','补 '+num(next-listed)+' 份','mini',r.key,s.account===s.owners.Homestead?'':'disabled'):'—'])).join(''))+'</details>'
+}
+function villagePanel(f,action){
+  const v=f.village
+  if(!v)return ''
+  const reserve=BigInt(s.totals.reservedRewards)
+  const season=seasonNames[v.season]
+  const menu=v.menu.map(({values,quote},id)=>tr([mealNames[id],
+    recipeNames.map((n,i)=>values[i]?n+' × '+values[i]:'').filter(Boolean).join('、'),
+    buffNames.map((n,i)=>values[i+4]?n+' '+pct(values[i+4]):'').filter(Boolean).join('、')||'—',
+    num(values[8])+' 秒',pct(values[9]),quote?quote.map(fmt).join(' / '):'暂不可售',action('meal/'+id,'调整')])).join('')
+  const rows=Object.entries(f.pools).map(([id,p])=>{
+    const r=s.rows.find(x=>x.collection==='Farm'&&x.g===1&&String(x.id)===id)
+    return tr([esc(r?.zh??id),...p.cycle.values.map(pct),num(p.cycle.decay),action('cycle/'+id,'调整')])
+  }).join('')
+  return head('公共预算',action('weights','调整补入比例')+action('fundEvent','活动拨款'))+
+    table(['用途','余额 · SEED','已预留','可用','补入比例'],budgetNames.map((n,i)=>tr([n,fmt(v.balances[i]),
+      i?'—':fmt(reserve),fmt(BigInt(v.balances[i])-(i?0n:reserve)),pct(v.weights[i])])).join(''))+
+    '<div class="pad">'+dl([['物价观测 · 开服 100',v.cpi?(Number(v.cpi.index)/100).toFixed(2):'样本不足'],
+      ['连续七日有效品种',num(v.samples)+' / 7'],['假设发行额度',v.cpi?num(v.cpi.shadow)+' SEED':'—'],['自动调控','关闭']])+'</div>'+
+    head('酒馆营业 · 累计')+table(['售餐数','营业额 · SEED','原料成本','毛利'],tr([num(v.count),fmt(v.sales),fmt(v.cost),fmt(v.profit)]))+
+    '<details class="pad"><summary>付费菜单 · 5 道餐点</summary>'+
+    table(['餐点','配方','效果','时长','加价','成本 / 售价','操作'],menu)+
+    '<p class="sub">当前报价随商品池变化。毛利按每笔成交时的收入与原料成本计算，公共厨房用量另计。</p></details>'+
+    '<details class="pad"><summary>'+season+'季 · 商品需求与腐损</summary>'+
+    table(['商品',...seasonNames,'日腐损','上期损耗','操作'],rows)+'</details>'
+}
+function villageEditor(method,v){
+  const [type,index]=method.split('/'),id=Number(index)
+  const configure=(title,help,labels,values,kind,args)=>editor(title,notice(help)+
+    grid(labels.map((label,i)=>field('village'+i,label,values[i],'inputmode="numeric"')).join('')),()=>{
+      const next=labels.map((_,i)=>value('village'+i))
+      return formOp('VillageEconomy',kind,args(next),title,labels.map((n,i)=>[n,values[i],next[i]]))
+    })
+  if(type==='weights')return configure('公共预算补入比例','合计 10,000 基点。仅影响后续分配。',budgetNames,v.weights,'setWeights',a=>weightsArgs(a,v.revision))
+  if(type==='meal'){
+    const m=v.menu[id]
+    return configure('酒馆菜单 · '+mealNames[id],'每种原料 0–20 份，用料和效果各至少一项非零。效果上限依次为 5,000、5,000、1,000、3,000 基点。持续 60–86,400 秒。加价上限 5,000 基点。',
+      [...recipeNames,...buffNames.map(n=>n+' · 基点'),'持续秒数','加价 · 基点'],m.values,'setMeal',a=>mealArgs(id,a,m.revision))
+  }
+  const c=s.fiscal.pools[id].cycle
+  return configure('季节需求与腐损 · #'+id,'季节倍率 8,000–13,000 基点，日腐损 0–500 基点。仅扣除村庄日用后的超额库存。',
+    [...seasonNames.map(n=>n+'季需求 · 基点'),'日腐损 · 基点'],c.values,'setSeasonRule',a=>seasonArgs(id,a,c.revision))
 }
 function fiscalPanel(){
   const f=s.fiscal,t=s.totals
@@ -2298,13 +2363,22 @@ function fiscalPanel(){
     table(['公共预算余额','委托预留','可用公共预算','待结算收入'],
       tr([fmt(t.reserve),fmt(t.reservedRewards),fmt(t.availableReserve),fmt(BigInt(t.receipts)+BigInt(t.treasury)+BigInt(f.unallocated??0))]))+
     '<div class="pad">'+dl(profile)+'</div>'+
-    table(shares,tr(f.shares.map(v=>pct(v))))+kitchenReport(f,action)+
+    table(shares,tr(f.shares.map(v=>pct(v))))+villagePanel(f,action)+kitchenReport(f,action)+inventoryReport()+
     '<p class="sub pad">SEED 按实际补池需求发行，优先使用财政回流。商品池本金与委托预留不可提取。战略储备申请需等待 72 小时。</p></section>'
 }
 function fiscalAction(method){
   const f=s.fiscal
   if(!live||!f)throw Error('请连接本轮货币合约')
   const op=(args,title,diff)=>formOp('MonetaryPolicy',method,args,title,diff)
+  if(f.village&&/^(weights|meal\/\d+|cycle\/\d+)$/.test(method))return villageEditor(method,f.village)
+  if(method==='fundEvent'&&f.village){
+    const balance=f.village.balances[2]
+    return editor('活动拨款',notice('活动余额 '+fmt(balance)+' SEED。拨款直接支付给指定钱包，公开记录用途。请核实收款地址。',true)+
+      field('recipient','收款地址')+field('qty','活动支出 · SEED，最多两位小数')+field('purpose','用途 · 最多 31 字节'),()=>{
+        const args=paymentArgs(value('recipient'),value('qty'),value('purpose'),balance)
+        return op(args,'活动拨款',[['收款地址','—',args[0]],['支出 · SEED','—',fmt(args[1])],['用途','—',value('purpose')]])
+      })
+  }
   if(method==='setKitchen'&&f.kitchen){
     return editor('酒馆配方',notice('上限 0 为停供，最高 1,000 餐。每餐各需 1–100 份原料。缺料不出餐，不动用玩家背包，不支付 SEED。')+
       grid(kitchenFields.map((k,i)=>field('meal'+i,k,f.kitchen[i],'inputmode="numeric"')).join('')),()=>{
@@ -2341,7 +2415,8 @@ function fiscalAction(method){
 }
 function poolDetail(r,p){
   const details=dl([['池内实物',num(p.stock)+' 份'],['池内余额',p.reserve.toLocaleString('zh-CN')+' SEED'],
-    ['买一份 · 含税',p.buy+' SEED'],['卖一份 · 税后',p.sell+' SEED'],['村庄每人每日需求',(p.demand/100)+' 份'],
+    ['买一份 · 含税',p.buy+' SEED'],['卖一份 · 税后',p.sell+' SEED'],['村庄每人每日基础需求',(p.demand/100)+' 份'],
+    ...(p.cycle?[['本季需求倍率',pct(p.cycle.values[s.fiscal.village.season])],['日腐损',pct(p.cycle.values[4])],['上次腐损',num(p.cycle.decay)+' 份']]:[]),
     ...(live&&s.lastUse?[['酒馆上次消耗',num(s.lastUse.kitchen[r.id]??0)+' 份'],['村庄上次消耗',num(s.lastUse.village[r.id]??0)+' 份']]:[])])+
     notice('成交价由实物和 SEED 两侧余额及成交数量共同决定。报价按当前快照计算。')
   const title=r.zh+' · 商品池'
@@ -3517,7 +3592,7 @@ document.addEventListener('click', (e) => {
       case 'petLab':
         return window.open('../toolbox/admin/pet-rules.html?asset='+encodeURIComponent('Wildlife/1/'+v),'_blank','noopener')
       case 'sendLimit': {
-        const {resizeParty,equipLimit}=await import('../../toolbox/pet-rules.mjs?v=b550f1862366')
+        const {resizeParty,equipLimit}=await import('../../toolbox/pet-rules.mjs?v=dc99f106da27')
         const n=s.world.equipLimit[0]
         return editor('同步到工具箱 · 队伍与个体规则',notice('同步装配、跟随、加成上限和新个体分布。仅影响当前浏览器的预览，不重抽练习收藏。')+
           dl([['当前',equipLimit()+' 只'],['同步后',n+' 只']]),()=>{
@@ -3679,6 +3754,11 @@ document.addEventListener('click', (e) => {
         const [k, id] = v.split('|')
         return burnStock(find(k), id)
       }
+      case 'restock': {
+        const item=inventoryRows().find(x=>x.r.key===v)
+        if(!item||item.next<=item.listed)throw Error('暂无可用补货数量，请刷新')
+        return listing(item.r,item.r.id,item)
+      }
       case 'listing': {
         const [k, id] = v.split('|')
         return listing(find(k), id)
@@ -3806,7 +3886,7 @@ function assetInUrl(){
 }
 async function sendTrial(id){
   const selected=s, ticket=nonce
-  const rules=await import('../../toolbox/pet-rules.mjs?v=b550f1862366')
+  const rules=await import('../../toolbox/pet-rules.mjs?v=dc99f106da27')
   if(selected!==s||ticket!==nonce)return
   const rule=rules.validateRule({...s.spawnRules[id],...s.petRules[id]})
   const record=rules.draft(), rate=s.world.encounterRate[0], cooldown=s.world.scoutCooldown[0]
@@ -3840,7 +3920,7 @@ window.addEventListener('popstate', () => {
   }
 })
 try {
-  data = await readCatalog('0xf14a772c321d33dcdd93afc8d47d499164ee6b3d5893ccbe3e9098f72f43c588')
+  data = await readCatalog('0xe7f21065b3d575d9adaf2460d39acbe121d2fb9a1c843125c9150cd5e0ecbe1b')
   requireReleaseCatalog(data)
   const bs=window.BS
   if(bs?.stats){

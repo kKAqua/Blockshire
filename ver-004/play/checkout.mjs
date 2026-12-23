@@ -1,6 +1,7 @@
-import {presentOffer} from './admission.mjs?v=3c3ac77a2e9a5c35'
-import {node,button,units} from './panels.mjs?v=3c3ac77a2e9a5c35'
-import {tokenAmount, enabledPrice} from '../ops/onboarding.mjs?v=3c3ac77a2e9a5c35'
+import {mealNames} from './tavern.mjs?v=a5ded22000e0456d'
+import {presentOffer} from './admission.mjs?v=a5ded22000e0456d'
+import {node,button,units} from './panels.mjs?v=a5ded22000e0456d'
+import {tokenAmount, enabledPrice} from '../ops/onboarding.mjs?v=a5ded22000e0456d'
 import {paymentPlan} from './session.mjs?v=buyback1'
 const label={requestDraw:'Draw a pack',requestAdminDraw:'Draw again from shared supply',claim:'Collect your card',
   deliver:'Complete delivery',equip:'Equip',buy:'Buy',plant:'Plant',fertilize:'Fertilize',water:'Water',harvest:'Harvest',
@@ -44,6 +45,7 @@ export function describe({target,method,args},addresses){
     if(method==='settle')return 'Process queued wishes in order'
     return method==='claim'?'Collect wish #'+args[0]:'Donate '+args[0]+' SEED to the Wishing Pool'
   }
+  if(method==='buyMeal')return 'Order '+mealNames[args[0]]+' · Pay at most '+units(args[2])+' SEED'
   if(method==='trade')return (args[1]?'Buy ':'Sell ')+args[2]+' × Farm #'+args[0]+(args[1]?' · Pay at most ':' · Receive at least ')+units(args[3])+' SEED'
   if(method==='activate')return 'Activate with '+tokenAmount(args[1])+' test USDC'
   if(method==='approve'){

@@ -1,25 +1,25 @@
 // Static Ver. 004 practice. Explicit preset arguments keep all Dashboard
 // edits and toolbox practice progress out of this single encounter.
-import {presetFor,localCrop,scoutPlan} from '../../../toolbox/pet-rules.mjs?v=3c3ac77a2e9a5c35'
+import {presetFor,localCrop,scoutPlan} from '../../../toolbox/pet-rules.mjs?v=a5ded22000e0456d'
 
 const root=new URL('../../../toolbox/',import.meta.url)
 const asset=key=>window.BS_CATALOG.find(row=>row.key===key)
 const url=path=>new URL(path,root).href
-function withBonus(value,who,field){
+function multiplier(who,field){
   let total=0
   for(const row of who){
     const list=row.metadata.attributes
     const get=key=>list.find(t=>t.trait_type===key)?.value
     total+=Number(get(field+' (bps)')??(get('Effect')===field?get('Bonus (bps)'):0))||0
   }
-  return Math.min(10000,Math.floor(value*(10000+total)/10000))
+  return 10000+total
 }
 export function practiceVisit(region,person,random=Math.random()){
   const hero=asset('GenesisCharacters/1/'+person)
   const who=[hero,asset('Farms/1/'+region)]
   const input={count:700,kinds:5,phase:0,season:0,weather:0,matureMask:1<<localCrop[region]}
   const preset={rate:2000,rules:{}}
-  const plan=scoutPlan(region,input,withBonus(preset.rate,who,'Encounter'),preset)
+  const plan=scoutPlan(region,input,Math.min(10000,Math.floor(preset.rate*multiplier(who,'Encounter')/10000)),preset)
   let found=false,id=region*5+1
   for(const odds of plan.odds){
     if(random<odds){found=true;break}
@@ -34,6 +34,7 @@ export function practiceVisit(region,person,random=Math.random()){
     const {name,image}=asset('Farm/1/'+(4000+n))
     return {name,count,image:url(image)}
   })
-  return {id,hero:{motion:hero.motion,sheet:url(hero.sheet)},pet,found,food,
-    ticks:rule.window,maxFeeds:rule.maxFeeds,percent:withBonus(rule.chance,who,'Taming')/100}
+  const tamingMultiplier=multiplier(who,'Taming')
+  return {chance:rule.chance,tamingMultiplier,id,hero:{motion:hero.motion,sheet:url(hero.sheet)},pet,found,food,
+    ticks:rule.window,maxFeeds:rule.maxFeeds,percent:Math.min(10000,Math.floor(rule.chance*tamingMultiplier/10000))/100}
 }

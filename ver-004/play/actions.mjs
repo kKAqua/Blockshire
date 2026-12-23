@@ -1,8 +1,8 @@
-import {commodity} from './commodity.mjs?v=3c3ac77a2e9a5c35'
+import {commodity} from './commodity.mjs?v=a5ded22000e0456d'
 // Only the player's published contracts can be destinations or operators.
 // Display data, imported artwork and scene messages never describe calls.
 const actions={
-  Monetary:'trade',
+  Monetary:'trade buyMeal',
   PaidDraw:'buyDraw claimPaid settlePaid renameCharacter paidRename',
   FarmRoster:'addFarm addWithHouse replaceWithHouse changeHouse clearHouse dropFarm',
   Genesis:'activate drawGenesisBundle requestDraw requestAdminDraw claim',
@@ -58,6 +58,13 @@ export function playerAction(a,{target,method,args,farmKey},account){
   if(!Object.hasOwn(actions,target)||!actions[target].split(' ').includes(method)||!Array.isArray(args))return false
   if(farmKey!==undefined&&(!a.FarmRoster||!Number.isSafeInteger(farmKey)||farmKey<0))return false
   if(target==='Monetary'){
+    if(method==='buyMeal'){
+      const [dish,version,price,expires]=args
+      const now=BigInt(Math.floor(Date.now()/1000))
+      return !!a.Monetary&&args.length===4&&Number.isInteger(dish)&&dish>=0&&dish<=4&&
+        revision(version)&&version>0n&&positive(price)&&price%10n**16n===0n&&price<=240000n*unit&&
+        positive(expires)&&expires>now&&expires<=now+120n
+    }
     const [id,buy,qty,limit,deadline]=args
     return !!a.Monetary&&args.length===5&&positive(id)&&commodity(id)&&typeof buy==='boolean'&&
       positive(qty)&&qty<(1n<<64n)&&positive(limit)&&limit%10n**16n===0n&&positive(deadline)&&
@@ -194,6 +201,7 @@ function paired(a,{target,method,args:[operator,value]},next){
   if(!next||!a[next.target]||a[next.target]!==operator)return false
   const {method:action,args}=next
   if(action==='trade')return args[1]?target==='Seed'&&value===args[3]:target==='Farm'&&method==='setApprovalForAll'
+  if(action==='buyMeal')return target==='Seed'&&method==='approve'&&value===args[2]
   if(action==='paidRename')return target==='Seed'&&value===args[2]
   if(action==='buyDraw')return ['Seed','USDC'].includes(target)&&args[1]===a[target]&&value===args[2]
   if(target==='Seed'){
@@ -217,7 +225,8 @@ export function validPlan(a,steps,account){
   if(!Array.isArray(steps)||!steps.length||!steps.every(step=>playerAction(a,step,account)))return false
   if(steps.length!==1&&steps.some(s=>s.method==='sellAnimalAt'||s.target==='FarmRoster'))return false
   if(steps.some(s=>s.target==='Monetary')&&!(steps.length===1||
-      steps.length===2&&['approve','setApprovalForAll'].includes(steps[0].method)&&steps[1].method==='trade'))return false
+      steps.length===2&&['approve','setApprovalForAll'].includes(steps[0].method)&&steps[1].method==='trade'||
+      steps.length===2&&steps[0].target==='Seed'&&steps[0].method==='approve'&&steps[1].method==='buyMeal'))return false
   if(steps.some(s=>s.target==='PaidDraw')&&!(steps.length===1||
       steps.length===2&&steps[0].method==='approve'&&['buyDraw','paidRename'].includes(steps[1].method)))return false
   if(steps.some(s=>s.method==='activate')&&(steps.at(-1).method!=='activate'||

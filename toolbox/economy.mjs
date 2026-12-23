@@ -202,3 +202,67 @@ export function economy(config) {
     }
   }
 }
+
+// Toolbox pages and the practice game ship independently. Check these presets
+// against the playable client in economy.test.mjs on every release.
+export const tavernGoods=[4000,6000,6001,4006]
+export const mealTitles=['小麦面包','煎蛋','牛奶面包','草莓派','丰盛大餐']
+export function villageDefaults(ids){
+  const factors=id=>{
+    if([4000,4004].includes(id))return [10500,8500,11000,12000,20]
+    if([4006,4008,4009,4010,4012,4013].includes(id))return [10000,12500,10000,8000,200]
+    if(id<6000)return [10500,10000,10500,9500,100]
+    if([6000,6004].includes(id))return [10000,9000,10000,12000,80]
+    if([6001,6007,6009,6010].includes(id))return [10000,10500,10000,12000,300]
+    if([6002,6008].includes(id))return [8500,8000,10500,13000,0]
+    return [10000,10000,10000,10000,0]
+  }
+  return {budget:[6000,3000,1000],seasonRules:Object.fromEntries(ids.map(id=>[id,factors(id)])),
+    menu:[
+      [[1,0,0,0],[2500,0,0,0],21600,1000],
+      [[0,1,0,0],[0,2000,0,0],21600,1000],
+      [[1,0,1,0],[0,0,400,0],21600,1000],
+      [[1,0,0,1],[0,0,0,1000],21600,1000],
+      [[1,1,1,1],[2500,2000,400,1000],21600,1000],
+    ]}
+}
+// One player order at current reserves, all money in hundredths of SEED.
+// Return no quote rather than sell below half the opening inventory.
+export function menuQuote([units,,seconds,markup],pools){
+  check(units.length===4&&units.some(Boolean)&&units.every(n=>uint(n)<=20n)&&
+    uint(seconds)>=60n&&uint(seconds)<=86400n&&uint(markup)<=5000n,'请检查配方、时长和加价。')
+  let cost=0n
+  for(const [i,n] of units.entries()){
+    if(!n)continue
+    const p=pools[tavernGoods[i]]
+    if(!p||uint(p.stock)<=uint(n)||2n*(uint(p.stock)-uint(n))<positive(p.opening))return null
+    cost+=quote({...p,taxBps:0},'buy',n).gross
+  }
+  const profit=ceil(cost*uint(markup),BPS)
+  return {cost,profit,price:cost+profit}
+}
+export function villageForecast({stock,opening,kitchen,perPerson,season,decay}){
+  const surplus=uint(stock)-positive(opening)-uint(kitchen)
+  const demand=13n*uint(perPerson)*uint(season)/1000000n
+  const used=surplus<=0n?0n:surplus<demand?surplus:demand
+  return {used,spoiled:surplus>used?(surplus-used)*bps(decay)/BPS:0n}
+}
+
+// Single-close preview in cents. Show assigned balances, not the uncapped
+// percentage split. Overflow within a public bucket goes back to the market.
+export function treasuryForecast(receipts,shares,weights,balances=[140000,40000,20000],strategy=150000){
+  const a=allocate(receipts,shares)
+  check(weights.length===3&&weights.map(bps).reduce((sum,n)=>sum+n)===BPS,'Invalid public shares')
+  const topups=[140000n,40000n,20000n].map((cap,i)=>{
+    const space=cap-uint(balances[i])
+    check(space>=0n,'Public balance above cap')
+    const part=a.npc*bps(weights[i])/BPS
+    return part<space?part:space
+  })
+  const publicTotal=topups.reduce((sum,n)=>sum+n)
+  const room=500000n-uint(strategy)
+  check(room>=0n,'Strategic balance above cap')
+  const savings=a.savings<room?a.savings:room
+  const overflow=a.npc-publicTotal+a.savings-savings
+  return {...a,npc:publicTotal,savings,market:a.market+overflow,topups,overflow}
+}

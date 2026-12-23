@@ -1,5 +1,5 @@
 import {getAddress, ZeroAddress, decodeBytes32String, encodeBytes32String, parseUnits} from './ethers.min.js'
-import {createMarket, goodsIds, quote} from '../play/monetary.mjs?v=b550f1862366'
+import {createMarket, goodsIds, quote} from '../play/monetary.mjs?v=dc99f106da27'
 
 // SEED token balances and the pending withdrawal use wei. Policy accounts
 // use integer cents. Keep both lossless all the way to the review dialog.
@@ -63,19 +63,22 @@ export async function readFiscal(c,a,at,totals,timestamp){
   assert(pool===a.BuybackTreasury&&free+held===BigInt(wei(npc)),'公共预算与任务预留不一致')
   const accounted=npc+liquidity+ops+strategy+market
   assert(BigInt(wei(accounted+unallocated))<=balance&&issued<=budget,'财政账目与合约资金不符')
+  const v=c.VillageEconomy
+  const village=v?await villageReport(v,at,npc,held):null
   const pools={}
   let total=0n
   for(let start=0;start<goodsIds.length;start+=6)await Promise.all(goodsIds.slice(start,start+6).map(async id=>{
-    const [[stock,reserve],rule]=await Promise.all([m.pools(id,at),m.terms(id,at)])
+    const [[stock,reserve],rule,cycle,decay]=await Promise.all([m.pools(id,at),m.terms(id,at),v?.seasonRule(id,at),v?.lastDecay(id,at)])
     assert(stock<=BigInt(Number.MAX_SAFE_INTEGER)&&reserve<=cap/10n**16n,'商品池数据超出可显示范围')
     pools[id]={stock:Number(stock),reserve:Number(reserve)/100,demand:Number(rule[2]),paused:rule[4]}
+    if(cycle)pools[id].cycle={values:[...cycle[0],cycle[1]].map(Number),revision:String(cycle[2]),decay:String(decay)}
     total+=reserve
   }))
   assert(total===liquidity,'商品池明细与总账不一致')
   Object.assign(totals,{supplyCap:String(cap),receipts:totals.reserve,reserve:wei(npc),availableReserve:String(free),reservedRewards:String(held)})
   const [taxBps,rateBps,dayLimit,target,...weights]=params.map(Number)
   // Direct deposits and sub-cent dust stay in the contract until the next eligible close.
-  return {owner,...(kitchen?{kitchen:kitchenArgs(kitchen),lastMealDay:Number(mealDay),lastMeals:Number(meals)}:{}),taxBps,rateBps,dayLimit,target,activityBps:Number(activity),unallocated:String(balance-BigInt(wei(accounted))),
+  return {owner,village,...(kitchen?{kitchen:kitchenArgs(kitchen),lastMealDay:Number(mealDay),lastMeals:Number(meals)}:{}),taxBps,rateBps,dayLimit,target,activityBps:Number(activity),unallocated:String(balance-BigInt(wei(accounted))),
     nextSlot:(Number(slot)+1)*21600,budget:Number(budget),issued:Number(issued),shares:weights,ops:wei(ops),market:wei(market),strategy:wei(strategy),
     liquidity:wei(liquidity),day:Number(lastDay),pools,pending:pending[0]?{amount:String(pending[0]),unlockAt:Number(pending[1]),purpose:displayPurpose(pending[2])}:null,timestamp}
 }
@@ -86,4 +89,97 @@ export function poolPrices(s,row){
     try{return quote(m,id,side,1).total.toFixed(2)}catch{return '—'}
   }
   return {...m.pools[id],buy:price('buy'),sell:price('sell')}
+}
+
+// This child is discovered only from an authenticated MonetaryPolicy. Never take
+// an admin transaction destination from an imported plan or a query parameter.
+export const villageAbi=[
+  'function policy() view returns(address)',
+  'function meal(uint8 id) view returns(uint16[4] units,uint16[4] buffs,uint32 secondsActive,uint16 markupBps,uint64 revision)',
+  'function quoteMeal(uint8 id) view returns(uint256 costWei,uint256 priceWei)',
+  'function setMeal(uint8 id,uint16[4] units,uint16[4] buffs,uint32 secondsActive,uint16 markupBps,uint64 revision)',
+  'function mealsSold() view returns(uint256)',
+  'function salesCents() view returns(uint256)',
+  'function costCents() view returns(uint256)',
+  'function seasonRule(uint256 id) view returns(uint16[4] factors,uint16 decay,uint64 revision)',
+  'function setSeasonRule(uint256 id,uint16[4] factors,uint16 decay,uint64 revision)',
+  'function season() view returns(uint8)',
+  'function lastDecay(uint256 id) view returns(uint256)',
+  'function budgets() view returns(uint256[3] balances,uint16[3] weights,uint64 revision)',
+  'function setWeights(uint16[3] weights,uint64 revision)',
+  'function observe() view returns(uint256 indexBps,uint256 samples,uint256 shadowLimit)',
+  'event MealChanged(uint8 indexed id,uint64 revision)',
+  'event SeasonChanged(uint256 indexed id,uint64 revision)',
+  'event WeightsChanged(uint64 revision)',
+  'event MealSold(address indexed player,uint8 indexed id,uint256 priceCents,uint256 costCents,uint64 until)',
+  'event Spoiled(uint256 indexed id,uint256 units)',
+  'event BudgetChanged(uint256 quests,uint256 livestock,uint256 eventsBalance)',
+]
+export const mealNames=['小麦面包','煎蛋','牛奶面包','草莓派','丰盛大餐']
+export const budgetNames=['NPC 委托','活体回收','村庄活动']
+export const seasonNames=['春','夏','秋','冬']
+export const recipeNames=['小麦','鸡蛋','牛奶','草莓']
+export const buffNames=['水壶与水桶减损','井水用量减少','首次浇水进度增加','驯服概率相对增加']
+const integer=(v,min,max)=>{
+  const n=Number(v)
+  assert(/^\d+$/.test(String(v))&&Number.isSafeInteger(n)&&n>=min&&n<=max,'请填 '+min+'–'+max+' 的整数')
+  return n
+}
+function tuple(values,length){
+  assert(Array.isArray(values)&&values.length===length,'参数数量不完整')
+  return Array.from(values)
+}
+export function mealArgs(id,values,revision){
+  const a=tuple(values,10),units=a.slice(0,4).map(v=>integer(v,0,20))
+  assert(units.some(Boolean),'每餐至少需要一种原料')
+  const buffs=a.slice(4,8).map((v,i)=>integer(v,0,[5000,5000,1000,3000][i]))
+  assert(buffs.some(Boolean),'每餐至少需要一种有效加成')
+  return [integer(id,0,4),units,buffs,integer(a[8],60,86400),integer(a[9],0,5000),String(revision)]
+}
+export function seasonArgs(id,values,revision){
+  assert(goodsIds.includes(Number(id)),'请核对商品编号')
+  const a=tuple(values,5)
+  return [Number(id),a.slice(0,4).map(v=>integer(v,8000,13000)),integer(a[4],0,500),String(revision)]
+}
+export function weightsArgs(values,revision){
+  const weights=tuple(values,3).map(v=>integer(v,0,10000))
+  assert(weights.reduce((a,b)=>a+b)===10000,'三项公共预算权重须合计 10,000 基点')
+  return [weights,String(revision)]
+}
+export async function villageReport(v,at,npc,held){
+  const [[balances,weights,revision],season,[index,samples,shadow],count,sales,cost]=await Promise.all([
+    v.budgets(at),v.season(at),v.observe(at),v.mealsSold(at),v.salesCents(at),v.costCents(at),
+  ])
+  assert(balances.reduce((a,b)=>a+b)===npc&&BigInt(wei(balances[0]))>=held,'公共预算分账或委托预留不符')
+  assert(sales>=cost,'酒馆收入低于记账成本')
+  const menu=await Promise.all(mealNames.map(async (_,id)=>{
+    const [units,buffs,seconds,margin,rev]=await v.meal(id,at)
+    let quote=null
+    try{
+      const [costWei,priceWei]=await v.quoteMeal(id,at)
+      if(priceWei>0n)quote=[String(costWei),String(priceWei)]
+    }catch(err){
+      // A recipe may be temporarily unavailable. Do not mask an RPC outage.
+      if(err.code!=='CALL_EXCEPTION')throw err
+    }
+    return {values:mealArgs(id,[...units,...buffs,seconds,margin],rev).slice(1,-1).flat(),revision:String(rev),quote}
+  }))
+  const cpi=samples===7n&&index>0n?{index:String(index),shadow:String(shadow)}:null
+  return {balances:Array.from(balances,wei),weights:weightsArgs(weights,revision)[0],revision:String(revision),
+    season:Number(season),cpi,samples:String(samples),count:String(count),sales:wei(sales),cost:wei(cost),profit:wei(sales-cost),menu}
+}
+// Daily velocity uses only paid official sales. Gifts, player listings and
+// buybacks cannot trigger a restock. No initial estimate with no sales.
+export function coverage(rows,sold,days){
+  assert(Number.isInteger(days)&&days>=1&&days<=7,'库存统计周期异常')
+  const items=[]
+  for(const r of rows){
+    if(r.g!==1||!((r.collection==='Farm'&&[3,5].includes(Math.floor(Number(r.id)/1000)))||r.collection==='Items'))continue
+    const held=BigInt(r.inventory[r.id]??0),listed=BigInt(r.listed[r.id]??0),units=BigInt(sold[r.key]??0)
+    assert(held>=listed&&listed>=0n&&units>=0n,'库存统计异常')
+    const d=BigInt(days),target=(units*14n+d-1n)/d,low=listed*d<units*7n||listed===0n
+    const next=low&&target>listed?(target<held?target:held):listed
+    items.push({r,held,listed,units,low,next,days:units?String(listed*d*10n/units/10n)+'.'+String(listed*d*10n/units%10n):'—'})
+  }
+  return items.sort((a,b)=>Number(b.low)-Number(a.low))
 }

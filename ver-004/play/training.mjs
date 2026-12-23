@@ -1,20 +1,21 @@
 // Disposable practice farms. No account, provider, signer or real inventory.
-import {createPractice,planting,settleDay,produceIds,produceQuote,tradeProduce,careTime,chickenTicks,troughMinimum,practiceTools,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat,listChicken,animalFee,chickenQuote,tradeChicken,animalBudget,animalQuote,sellChicken,watchPracticeRules} from './practice.mjs?v=3c3ac77a2e9a5c35'
-import {kitchenText,kitchenExample} from './monetary.mjs?v=3c3ac77a2e9a5c35'
-import {allFields,talentNames,flatten,specialRow,petBase} from '../ops/talents.mjs?v=3c3ac77a2e9a5c35'
-import {practiceRelease} from './practice-release.mjs?v=3c3ac77a2e9a5c35'
-import {practiceFarms,propertyCaps} from './practice-farms.mjs?v=3c3ac77a2e9a5c35'
-import {renderCharacterName,characterStarter} from './admission.mjs?v=3c3ac77a2e9a5c35'
-import {renderFarmBag} from './atlas.mjs?v=3c3ac77a2e9a5c35'
-import {previewRules as petPreview} from './pet-profile.mjs?v=3c3ac77a2e9a5c35'
-import {createPlaza,sharedProfile} from './plaza.mjs?v=3c3ac77a2e9a5c35'
-import {showDiscard} from './discard.mjs?v=3c3ac77a2e9a5c35'
-import {showWish,wishRewards} from './plaza-wish.mjs?v=3c3ac77a2e9a5c35'
-import {mountWorld} from './world/index.mjs?v=3c3ac77a2e9a5c35'
-import {renderJournal,activity} from './journal.mjs?v=3c3ac77a2e9a5c35'
-import {node,button,renderPanel,heading} from './panels.mjs?v=3c3ac77a2e9a5c35'
-import {renderToolRack} from './errands.mjs?v=3c3ac77a2e9a5c35'
-import {weatherIcon} from './forecast.mjs?v=3c3ac77a2e9a5c35'
+import {createPractice,planting,settleDay,produceIds,produceQuote,tradeProduce,careTime,chickenTicks,troughMinimum,practiceTools,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat,listChicken,animalFee,chickenQuote,tradeChicken,animalBudget,animalQuote,sellChicken,watchPracticeRules} from './practice.mjs?v=a5ded22000e0456d'
+import {mealNames,mealBonus,renderMenu,activeMeal,orderText,priceText,effectText,ingredients,drawCost} from './tavern.mjs?v=a5ded22000e0456d'
+import {kitchenText,kitchenExample,mealQuote,purchaseMeal} from './monetary.mjs?v=a5ded22000e0456d'
+import {allFields,talentNames,flatten,specialRow,petBase} from '../ops/talents.mjs?v=a5ded22000e0456d'
+import {practiceRelease} from './practice-release.mjs?v=a5ded22000e0456d'
+import {practiceFarms,propertyCaps} from './practice-farms.mjs?v=a5ded22000e0456d'
+import {renderCharacterName,characterStarter} from './admission.mjs?v=a5ded22000e0456d'
+import {renderFarmBag} from './atlas.mjs?v=a5ded22000e0456d'
+import {previewRules as petPreview} from './pet-profile.mjs?v=a5ded22000e0456d'
+import {createPlaza,sharedProfile} from './plaza.mjs?v=a5ded22000e0456d'
+import {showDiscard} from './discard.mjs?v=a5ded22000e0456d'
+import {showWish,wishRewards} from './plaza-wish.mjs?v=a5ded22000e0456d'
+import {mountWorld} from './world/index.mjs?v=a5ded22000e0456d'
+import {renderJournal,activity} from './journal.mjs?v=a5ded22000e0456d'
+import {node,button,renderPanel,heading} from './panels.mjs?v=a5ded22000e0456d'
+import {renderToolRack} from './errands.mjs?v=a5ded22000e0456d'
+import {weatherIcon} from './forecast.mjs?v=a5ded22000e0456d'
 
 const $=id=>document.getElementById(id)
 const time=ticks=>{
@@ -32,14 +33,14 @@ export function practiceRack(s){
     const max=rules.toolLife[i]
     const stack=practiceTools(s,i),held=stack.length
     return {id:i+7002,held:BigInt(held),limit:BigInt(max),claimed:s.claimed,
-      wear:BigInt(held?max-stack[0]:0)*(i<2?10000n:1n),price:BigInt(rules.toolCost[i])*unit,
+      wear:BigInt(held?Math.round((max-stack[0])*(i<2?10000:1)):0),price:BigInt(rules.toolCost[i])*unit,
       uses:BigInt(i===0?s.can:i===1?s.bucket:0)}
   })
   return {active:true,tools:gear,gearRules:{can:{uses:rules.canSize},bucket:{uses:1}},
     rules:{wear:{7002:1n,7003:1n,7006:1n}},npcs:[{id:2n,enabled:true,categories:0xf800n,actions:1n}]}
 }
-import {practiceRoutes,mountPracticeGate,expedition} from './practice-trail.mjs?v=3c3ac77a2e9a5c35'
-import {realms,trailBadge} from './scout.mjs?v=3c3ac77a2e9a5c35'
+import {practiceRoutes,mountPracticeGate,expedition} from './practice-trail.mjs?v=a5ded22000e0456d'
+import {realms,trailBadge} from './scout.mjs?v=a5ded22000e0456d'
 
 export function startPractice({design,previewRules,plan,startRegion,startPlaza=false,startWorkshop=false,plazaSpot,editorMode=false,editorVisible=true,sheet,close,toast,journalBadge,back,leave}){
   let example=createShopExample(),lesson=createFeederExample()
@@ -149,9 +150,10 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
     async go(){
       scoutUntil=s.tick+(source.cooldown?.()||300)
       showTrial()
-      if(embedded)return parent.postMessage({type:'blockshire:encounter:open',region,hero,house,scouted:true},location.origin)
+      const meal={tame:mealBonus(s.meal,3),until:s.meal?.until??0}
+      if(embedded)return parent.postMessage({type:'blockshire:encounter:open',region,hero,house,meal,scouted:true},location.origin)
       visiting=true
-      try{await expedition({region,hero,house,notice:toast})}
+      try{await expedition({region,hero,house,meal,notice:toast})}
       finally{visiting=false;pin();world?.focus()}
     }
   })
@@ -360,6 +362,7 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
       if(s.canPlay)doIt(row,s.rain?'Stop rain':'Start rain','rain')
     }
     if(notice)node(host,'div',notice,'study-result').setAttribute('role','status')
+    if(activeMeal(s.meal)&&['profile','plot','pen','well','camp'].includes(section))line(effectText(s.meal),'study-note')
     if(section==='confirmName'){
       const {id,name}=detail
       back(()=>open('profile'))
@@ -378,7 +381,7 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
     }
     if(section==='paidRename'){
       const valid=()=>host.isConnected&&!ended&&site==='market'&&farms.playable
-      return import('./release.mjs?v=3c3ac77a2e9a5c35').then(({renderPaidRename})=>{
+      return import('./release.mjs?v=a5ded22000e0456d').then(({renderPaidRename})=>{
         if(!valid())return
         return renderPaidRename(host,{practice:true,rows:design.rows,open,previewRename:farms.previewRename,
           buyRename:async(quote,name)=>{
@@ -408,7 +411,7 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
       const mailbox=section==='mailbox'
       back(mailbox?null:openPool)
       const valid=()=>host.isConnected&&!ended&&(mailbox?farms.playable:!farms.playable||site==='market')
-      return import('./release.mjs?v=3c3ac77a2e9a5c35').then(async({renderRelease,renderMail})=>{
+      return import('./release.mjs?v=a5ded22000e0456d').then(async({renderRelease,renderMail})=>{
         if(!valid())return
         const ctx={
           rows:design.rows,practice:true,open,previewRelease:releases.previewRelease,
@@ -914,18 +917,43 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
         return
       }
       settleDay(s)
+      if(eggs&&detail.dish){
+        const dish=detail.dish
+        const menu={npcId:1}
+        back(()=>open('npc',menu))
+        line(orderText(dish),'study-note')
+        line(ingredients(dish.units)+' · From market stock')
+        line(priceText(dish))
+        line('Balance '+s.seed+' SEED. Review within 2 minutes. The effect starts immediately and uses real time.')
+        const controls=nav()
+        button(controls,s.seed<dish.price?'Not enough SEED':'Order · '+dish.price+' SEED',()=>order(()=>{
+          settleDay(s)
+          const meal=purchaseMeal(s,dish)
+          return 'Paid '+dish.price+' SEED · '+effectText(meal)
+        },'npc',menu)).disabled=s.seed<dish.price
+        see(controls,'Back to menu','npc',menu)
+        return
+      }
       line('Practice shop · '+s.seed+' SEED · Produce you sell goes straight back on sale.','study-note')
       if(!eggs)line('Chickens eat one wheat per feeding. Save some before selling.')
       for(const key of eggs?['eggs']:['wheat','sugarcane','potato'])produce(s,key)
       if(eggs){
         see(nav(),'Sell animals','npc',buyback)
+        renderMenu(host,{menu:mealNames.map((_,id)=>mealQuote(s.market,id)),meal:activeMeal(s.meal),
+          refresh:()=>open('npc',{npcId:1}),onBuy:dish=>open('npc',{npcId:1,dish})})
         line('Tavern kitchen · '+kitchenText(s.market),'study-note')
         line('One order per active farm. The kitchen uses only surplus stock. The village uses what remains above opening stock.')
+        if(editorMode){
+          const m=s.market
+          line(['Spring','Summer','Autumn','Winter'][m.season]+' · '+m.mealsSold+' paid meals · '+m.mealSales+' SEED sales · '+m.mealCost+' ingredient cost')
+          line('Public budgets · Tasks '+m.npc+' · Livestock '+m.livestock+' · Events '+m.events+' SEED')
+          if(m.lastMealDay!=null)line('Last UTC close · '+Object.values(m.pools).reduce((n,p)=>n+p.spoiled,0)+' surplus goods spoiled')
+        }
         const examples=nav()
         const report=node(host,'div',null,'muted')
         report.setAttribute('aria-live','polite')
         const show=withMilk=>{
-          const sample=kitchenExample(s.market.kitchen,withMilk)
+          const sample=kitchenExample(s.market.kitchen,withMilk,s.market)
           report.replaceChildren()
           node(report,'p','Example only · Three farms sold 12 wheat, 8 eggs and '+(withMilk?5:0)+' milk. Your stock stays unchanged.')
           node(report,'p',sample.meals+' meals served · Kitchen / Village / Remaining surplus')
@@ -945,6 +973,7 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
       for(const i of [0,1]){
         const n=i?s.bucket:s.can,cap=i?1:3
         const box=entry(7002+i,tools[i],s.tools[i]?n+' / '+cap+' water · '+s.tools[i]+' durability':'Get this tool at the Workshop.')
+        if(n<cap&&s.tools[i])node(box,'small','Draw '+drawCost((cap-n)*(i?162:36),s.meal)+' well water')
         doIt(box,n>=cap?'Full':'Fill '+(i?'bucket':'can'),i?'fillBucket':'fillCan',i,0,!s.tools[i]||n>=cap)
       }
       const links=nav()
@@ -989,7 +1018,7 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
               node(cell,'small',label)
               node(cell,'strong',label==='Yield loss'&&p.damaged?'−25%':threshold<=dry?'Now':time(threshold-dry))
             }
-            line(p.boosted?'Water again to reset the dry timer.':'First watering adds '+(s.effects?.firstWater??1000)/100+'% growth.')
+            line(p.boosted?'Water again to reset the dry timer.':'First watering adds '+Math.min(10000,(s.effects?.firstWater??1000)+mealBonus(s.meal,2))/100+'% growth.')
             if(!s.tools[0]){line('Claim a watering can at the Workshop.','study-note');store(nav())}
             else if(s.can<spec.water){line('Fill your can at the farm well first. This crop uses '+spec.water+' water.','study-note')}
             else doIt(host,'Water plot · '+s.can+' / 3 in can','water',i,0,p.boosted&&p.lastWater===s.tick)

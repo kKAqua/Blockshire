@@ -1,7 +1,8 @@
+import {feedPercent} from '../tavern.mjs?v=a5ded22000e0456d'
 // Single-trip practice renderer. The host has already accepted Scout.
 // Keep the same movement grid, animation phases and camera as the approved farm scene.
-import {study,decodeMotion,drawPose,timing} from '../../../toolbox/pet-motion.mjs?v=3c3ac77a2e9a5c35'
-import {practiceVisit} from './preset.mjs?v=3c3ac77a2e9a5c35'
+import {study,decodeMotion,drawPose,timing} from '../../../toolbox/pet-motion.mjs?v=a5ded22000e0456d'
+import {practiceVisit} from './preset.mjs?v=a5ded22000e0456d'
 const $=id=>document.getElementById(id)
 const world=$('world'),ctx=world.getContext('2d'),W=768,H=512
 const areas=['Firefly Forest','Tidal Cavern','Aurora Ruins']
@@ -48,7 +49,8 @@ function change(value){
   $('toast').textContent=message
   $('act').textContent=cta
   $('act').disabled=value==='feeding'
-  $('attempt').textContent=value==='empty'?'':attempts+' / '+liveVisit.maxFeeds+' feeds'
+  $('attempt').textContent=value==='empty'?'':attempts+' / '+liveVisit.maxFeeds+' feeds'+
+    (expedition?.meal?.tame?' · '+(value==='feeding'?liveVisit.feedChance:feedPercent(liveVisit,expedition.meal))+'%':'')
   $('clock').hidden=!['wild','retry','approach','feeding'].includes(stage)
   if(expedition)journeyHUD()
 }
@@ -164,7 +166,7 @@ addEventListener('message',async e=>{
   if(e.data?.type!=='blockshire:encounter:arrive'||expedition)return
   const {region:r,hero:h,tripId,scouted}=e.data
   if(scouted!==true||!Number.isInteger(r)||r<0||r>2||!Number.isInteger(h)||h<0||h>12)return
-  expedition={tripId}
+  expedition={tripId,meal:e.data.meal}
   region=r
   const slug=areas[region].toLowerCase().replace(' ','-')
   const landscape='../../../editor/art/encounters/'+slug+'.png'
@@ -214,6 +216,7 @@ function update(dt){
       if(move(avatar,visitor,104,dt,37)){
         approaching=false;look(avatar,visitor.x-avatar.x,visitor.y-avatar.y)
         look(visitor,avatar.x-visitor.x,avatar.y-visitor.y)
+        liveVisit.feedChance=feedPercent(liveVisit,expedition?.meal)
         attempts++;change('feeding')
       }
     }else if(keys.size){
@@ -234,7 +237,7 @@ function update(dt){
     if(phase>=10)visitor.dir='front'
   }
   if(stage==='feeding'&&stageTime>1.1){
-    const win=Math.random()*100<liveVisit.percent
+    const win=Math.random()*100<liveVisit.feedChance
     change(win?'tamed':attempts>=liveVisit.maxFeeds?'fled':'retry')
   }
   if(stage==='follow'){

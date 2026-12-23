@@ -84,9 +84,9 @@ function lift(){
   clearTimeout(curtain)
   curtain=setTimeout(()=>{veil.hidden=true},delay)
 }
-async function enter(origin,region,hero,house){
+async function enter(origin,region,hero,house,meal){
   if(active!==origin||!veil.hidden||![0,1,2].includes(region)||!Number.isInteger(hero)||hero<0||hero>12||!paid(region)||!eligible(region).eligible)return
-  const next={origin,region,hero,house,scouted:true,tripId:crypto.randomUUID()}
+  const next={origin,region,hero,house,meal,scouted:true,tripId:crypto.randomUUID()}
   veil.hidden=false
   void veil.offsetWidth
   veil.classList.add('dark')
@@ -218,7 +218,7 @@ async function mount(name, view) {
       frame.src = './encounters/?'+params
     } else {
       frame.src = name === 'play'
-        ? (candidate ? '../ver-004/play/editor.html?v=b550f1862366'+lighting+plazaPreview+farmPreview+(preview?'&trail='+route:'')+(['1','house','farm'].includes(url.searchParams.get('draw'))?'&draw='+url.searchParams.get('draw'):'') : '../ver-003/play/editor.html')
+        ? (candidate ? '../ver-004/play/editor.html?v=dc99f106da27'+lighting+plazaPreview+farmPreview+(preview?'&trail='+route:'')+(['1','house','farm'].includes(url.searchParams.get('draw'))?'&draw='+url.searchParams.get('draw'):'') : '../ver-003/play/editor.html')
         : (candidate ? '../toolbox/publish/?version=004' : '../toolbox/publish/')
     }
     await new Promise((resolve, reject) => {
@@ -293,7 +293,7 @@ addEventListener('message', event=>{
   if(event.origin!==location.origin)return
   const m=event.data
   if(candidate&&play.frame&&event.source===play.frame.contentWindow&&m?.type==='blockshire:encounter:open'){
-    if(m.scouted)enter('play',m.region,m.hero,m.house)
+    if(m.scouted)enter('play',m.region,m.hero,m.house,m.meal)
     return
   }
   if(event.source!==views.get('encounters').frame?.contentWindow)return

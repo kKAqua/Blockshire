@@ -1,3 +1,4 @@
+import {feedPercent} from '../../ver-004/play/tavern.mjs'
 import {paletteFor,effective,individual,tinted,samplePet,previewRules,sparkle} from '../../ver-004/play/pet-profile.mjs?v=tv1'
 import {study,decodeMotion,drawPose,cadence,flying,flightStep,altitude} from '../../toolbox/pet-motion.mjs?v=flight1'
 import {profile,encounterPlan,bonus,growth,sample} from './balance.mjs?v=estate4'
@@ -263,7 +264,7 @@ function conditions(){
   $('cadence').textContent='1× preview · One scout per 600s interval. Cooldown after the encounter · '+draft().cooldown*2+'s. No waiting in practice.'
   const visiting=loaded&&['wild','approach','feeding','retry'].includes(stage)
   const display=visiting?liveVisit:recipe
-  $('odds').textContent=display.percent+'% per feed'
+  $('odds').textContent=feedPercent(display,expedition?.meal)+'% per feed'
   $('rarity').textContent=code(id)+' · '+recipe.tier
   $('conditions').textContent=recipe.requirement+' · '+recipe.ticks*2+'s visit at 1×'
   $('food').replaceChildren(...display.food.map(({name,count,image})=>{
@@ -468,7 +469,7 @@ addEventListener('message',async e=>{
     const input=trialFor(r)
     const plan=encounterPlan(r,input,profile(bs,r*5+1,h,false,team()).rate)
     const roll=plan.eligible?sample(plan.odds):0
-    const visit={tripId,blocked:plan.eligible?'':plan.blocked||plan.problems[0]||'No available visitors.'}
+    const visit={tripId,meal:e.data.meal,blocked:plan.eligible?'':plan.blocked||plan.problems[0]||'No available visitors.'}
     expedition=visit;leaving=false;trialRegion=-1
     tuning=previewRules()
     const current=practiceParty()
@@ -528,6 +529,8 @@ function update(dt){
       if(move(avatar,visitor,104,dt,37)){
         approaching=false;look(avatar,visitor.x-avatar.x,visitor.y-avatar.y)
         look(visitor,avatar.x-visitor.x,avatar.y-visitor.y)
+        liveVisit.feedChance=feedPercent(liveVisit,expedition?.meal)
+        $('odds').textContent=liveVisit.feedChance+'% per feed'
         attempts++;change('feeding')
       }
     }else if(keys.size){
@@ -548,7 +551,7 @@ function update(dt){
     if(phase>=10)visitor.dir='front'
   }
   if(stage==='feeding'&&stageTime>1.1){
-    const mode=$('result').value,win=mode==='success'||(mode==='random'&&Math.random()*100<liveVisit.percent)
+    const mode=$('result').value,win=mode==='success'||(mode==='random'&&Math.random()*100<liveVisit.feedChance)
     if(win){
       caught=capture(locked,lockedPalette)
       roster();$('roster').value=String(caught)

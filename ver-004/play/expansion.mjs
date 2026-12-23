@@ -1,4 +1,4 @@
-import {toolGauge} from './balance.mjs?v=3c3ac77a2e9a5c35'
+import {toolGauge} from './balance.mjs?v=a5ded22000e0456d'
 // A quote identifies a single zero-based step. Never approve an inferred price.
 const check=(ok,message='Expansion changed. Refresh the farm.')=>{if(!ok)throw Error(message)}
 const seed=value=>{

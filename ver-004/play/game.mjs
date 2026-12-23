@@ -1,28 +1,28 @@
-import * as talents from '../ops/talents.mjs?v=3c3ac77a2e9a5c35'
+import * as talents from '../ops/talents.mjs?v=a5ded22000e0456d'
 import {formatEther} from '../ops/ethers.min.js'
-import {clockLabels,readClock} from './clock.mjs?v=3c3ac77a2e9a5c35'
-import {title} from './title.mjs?v=3c3ac77a2e9a5c35'
-import {discover} from './connect.mjs?v=3c3ac77a2e9a5c35'
-import {readFailure} from './wallet-reads.mjs?v=3c3ac77a2e9a5c35'
-import {activity,renderJournal} from './journal.mjs?v=3c3ac77a2e9a5c35'
-import {resources,connect,practiceOnly,editorMode} from './session.mjs?v=beafe21ffce50413'
-import {capability} from './batch.mjs?v=3c3ac77a2e9a5c35'
-import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=3c3ac77a2e9a5c35'
-import {renderDraw,unopenedBundle} from './draw/index.mjs?v=3c3ac77a2e9a5c35'
-import {weatherIcon} from './forecast.mjs?v=3c3ac77a2e9a5c35'
-import {mountWorld} from './world/index.mjs?v=3c3ac77a2e9a5c35'
-import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=3c3ac77a2e9a5c35'
-import {scoutChanged} from './ranch.mjs?v=3c3ac77a2e9a5c35'
-import {node,button,units,heading,renderPanel} from './panels.mjs?v=3c3ac77a2e9a5c35'
-import {checkout,message,renderAdmission} from './checkout.mjs?v=3c3ac77a2e9a5c35'
-import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './admission.mjs?v=3c3ac77a2e9a5c35'
-import {prepareStart} from '../ops/onboarding.mjs?v=3c3ac77a2e9a5c35'
-import {repeatOperation} from './repeat.mjs?v=3c3ac77a2e9a5c35'
+import {clockLabels,readClock} from './clock.mjs?v=a5ded22000e0456d'
+import {title} from './title.mjs?v=a5ded22000e0456d'
+import {discover} from './connect.mjs?v=a5ded22000e0456d'
+import {readFailure} from './wallet-reads.mjs?v=a5ded22000e0456d'
+import {activity,renderJournal} from './journal.mjs?v=a5ded22000e0456d'
+import {resources,connect,practiceOnly,editorMode} from './session.mjs?v=8fa06c59ddf6d88e'
+import {capability} from './batch.mjs?v=a5ded22000e0456d'
+import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=a5ded22000e0456d'
+import {renderDraw,unopenedBundle} from './draw/index.mjs?v=a5ded22000e0456d'
+import {weatherIcon} from './forecast.mjs?v=a5ded22000e0456d'
+import {mountWorld} from './world/index.mjs?v=a5ded22000e0456d'
+import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=a5ded22000e0456d'
+import {scoutChanged} from './ranch.mjs?v=a5ded22000e0456d'
+import {node,button,units,heading,renderPanel} from './panels.mjs?v=a5ded22000e0456d'
+import {checkout,message,renderAdmission} from './checkout.mjs?v=a5ded22000e0456d'
+import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './admission.mjs?v=a5ded22000e0456d'
+import {prepareStart} from '../ops/onboarding.mjs?v=a5ded22000e0456d'
+import {repeatOperation} from './repeat.mjs?v=a5ded22000e0456d'
 
-import {createPlaza,sharedProfile} from './plaza.mjs?v=3c3ac77a2e9a5c35'
-import {showDiscard} from './discard.mjs?v=3c3ac77a2e9a5c35'
-import {showWish} from './plaza-wish.mjs?v=3c3ac77a2e9a5c35'
-import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=3c3ac77a2e9a5c35'
+import {createPlaza,sharedProfile} from './plaza.mjs?v=a5ded22000e0456d'
+import {showDiscard} from './discard.mjs?v=a5ded22000e0456d'
+import {showWish} from './plaza-wish.mjs?v=a5ded22000e0456d'
+import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=a5ded22000e0456d'
 
 const $=id=>document.getElementById(id)
 const weather=['Clear','Rain','Thunderstorm','Snow']
@@ -485,15 +485,15 @@ async function enterPractice(afterOffer=false){
   $('play').disabled=true
   try{
     if(editorMode&&parent!==window)await parent.BS?.ready
-    const {startPractice}=await import('./training.mjs?v=3c3ac77a2e9a5c35')
-    const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=3c3ac77a2e9a5c35')).editorRoutes:undefined
+    const {startPractice}=await import('./training.mjs?v=a5ded22000e0456d')
+    const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=a5ded22000e0456d')).editorRoutes:undefined
     const leave=()=>{lesson=null;close();$('play').focus()}
     const enter=selection=>{
       lesson=startPractice({previewRules,plan:assets.data.plan,startRegion,startPlaza,startWorkshop,plazaSpot,design:selection?{...design,selection}:design,editorMode,editorVisible,
         sheet,close,toast,journalBadge,back:fn=>{dialog={onBack:fn}},leave})
     }
     if(editorMode&&!startPlaza&&(afterOffer||design.selection.scene==='draw')){
-      const {startEditorDraw}=await import('./editor-draw.mjs?v=3c3ac77a2e9a5c35')
+      const {startEditorDraw}=await import('./editor-draw.mjs?v=a5ded22000e0456d')
       lesson=startEditorDraw({design,enter,leave,editorVisible})
     }else enter()
   }catch(e){toast('Could not open the practice farm. Reload the game and try again.')}
@@ -617,7 +617,7 @@ async function boot(){
       $('play').onclick=()=>editorMode&&design.selection.scene==='entry'?tryActivation():enterPractice()
       if(editorMode){
         button(document.querySelector('#splash header'),'Try activation',tryActivation,'local-offer')
-        const {resumeEditorDraw}=await import('./editor-draw.mjs?v=3c3ac77a2e9a5c35')
+        const {resumeEditorDraw}=await import('./editor-draw.mjs?v=a5ded22000e0456d')
         if(startPlaza||startRegion!==undefined||previewLocation.has('farms'))await enterPractice()
         else if(new URLSearchParams(location.search).get('draw')==='1'||resumeEditorDraw(design))await enterPractice(true)
       }else if(startPlaza||startRegion!==undefined||previewLocation.has('farms'))await enterPractice()

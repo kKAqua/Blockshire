@@ -1,8 +1,9 @@
-import {walletPlanting,readPlanting,readCounts} from './starter.mjs?v=3c3ac77a2e9a5c35'
-import {checkedWear,canUnits,checkRules,demand,readCrop,readFill,toolGauge} from './balance.mjs?v=3c3ac77a2e9a5c35'
-import {renderExpansion} from './expansion.mjs?v=3c3ac77a2e9a5c35'
-import {realSeconds,rainNow,rainAtFarm} from './clock.mjs?v=3c3ac77a2e9a5c35'
-import {readGrowth,projectGrowth} from './growth.mjs?v=3c3ac77a2e9a5c35'
+import {mealBonus,effectText,activeMeal} from './tavern.mjs?v=a5ded22000e0456d'
+import {walletPlanting,readPlanting,readCounts} from './starter.mjs?v=a5ded22000e0456d'
+import {checkedWear,canUnits,checkRules,demand,readCrop,readFill,toolGauge} from './balance.mjs?v=a5ded22000e0456d'
+import {renderExpansion} from './expansion.mjs?v=a5ded22000e0456d'
+import {realSeconds,rainNow,rainAtFarm} from './clock.mjs?v=a5ded22000e0456d'
+import {readGrowth,projectGrowth} from './growth.mjs?v=a5ded22000e0456d'
 // The displayed garden is a pinned snapshot. Check purchases and plot identity
 // again before asking the wallet, including after interrupted multi-step actions.
 const unit = 10n ** 18n
@@ -52,12 +53,13 @@ export function waterRequirement(held,uses,cost=1n) {
   return ''
 }
 
-export function fillQuote(capacity,spec,id,remaining) {
+export function fillQuote(capacity,spec,id,remaining,meal) {
   const full=BigInt(spec.uses)
   check(remaining>=0n&&full>0n&&(id===can||id===bucket))
   const missing=remaining<full?full-remaining:0n
   const total=capacity*BigInt(spec.costBps)/10000n
-  const cost=(total*missing+full-1n)/full
+  const base=(total*missing+full-1n)/full
+  const cost=base-base*BigInt(mealBonus(meal,1))/10000n
   return {full,missing,cost,blocked:!missing}
 }
 const waterCost=bed=>{
@@ -102,7 +104,7 @@ async function fill(ctx,id) {
   ])
   check(held>0n,'Visit the workshop for a tool.')
   checkRules(settings(state,id),spec)
-  const {cost,blocked,missing,full}=fillQuote(state.journey.garden.capacity,spec,id,uses)
+  const {cost,blocked,missing,full}=fillQuote(state.journey.garden.capacity,spec,id,uses,state.meal)
   check(!blocked,'This tool already has water and cannot take more.')
   check(level>=cost,'The well needs more time to refill.')
   return {cost,missing,full,steps:[draw(id)]}
@@ -204,7 +206,7 @@ export async function planField(ctx,action,{plot,crop,id}={}) {
   const cost=waterCost(bed),why=waterRequirement(held,uses,cost)
   if(why)throw Object.assign(Error(why),{needsWateringCan:true})
   const wear=await checkedWear(c,state,can)
-  return {title:'Water '+name,summary:'Use '+canUnits(cost)+' on '+place+'. Base wear · '+wear+' durability.',
+  return {title:'Water '+name,summary:'Use '+canUnits(cost)+' on '+place+'. Base wear · '+wear+' durability.'+(activeMeal(state.meal)?' '+effectText(state.meal):''),
     steps:[home('water',plot)],
     // The user may have sent the can or tended this plot elsewhere during review.
     validate:async()=>{await planField(ctx,'water',{plot})}}
@@ -323,6 +325,7 @@ export function renderField(host,ctx) {
   }
   const workshop=parent=>el(parent,'small','Get this tool from the Workshop in the Market.','warn')
   const stock=id=>tool(state,id)
+  if(activeMeal(state.meal)&&['well','plot'].includes(section))el(pane,'small',effectText(state.meal),'muted')
   if(section==='well') {
     const heading=el(pane,'h3'),bar=meter(pane,g.level,g.capacity,'Well level')
     bar.className='water-gauge'
@@ -334,7 +337,7 @@ export function renderField(host,ctx) {
       const top=el(card,'div',null,'row')
       picture(top,item(rows,id))
       el(top,'h3',title(rows,id))
-      const {cost,full,blocked}=fillQuote(g.capacity,spec,id,t.uses)
+      const {full,blocked}=fillQuote(g.capacity,spec,id,t.uses)
       el(card,'small',id===can?'1–3 water units per plot. Top up only what you used.':'One charge fills one trough.')
       if(!t.held) { workshop(card); continue }
       const gauge=toolGauge(t)
@@ -343,6 +346,7 @@ export function renderField(host,ctx) {
       const info=el(card,'small')
       const draw=button(card,blocked?'Already filled':t.uses?'Top up':'Draw water',run('fill',{id}),true)
       updates.push(level=>{
+        const {cost}=fillQuote(g.capacity,spec,id,t.uses,state.meal)
         draw.disabled=blocked||level<cost
         info.textContent=blocked?'':level<cost?'Ready in about '+time(refill(cost-level))+'.':'Uses '+cost+' well water. No tool wear.'
         info.className=!blocked&&level<cost?'warn':'muted'

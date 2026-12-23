@@ -1,5 +1,6 @@
-import {createMarket,updateMarket,quote,trade,revenue,advance as marketDay} from './monetary.mjs?v=3c3ac77a2e9a5c35'
-import {recovery,validCounts,defaultCounts,starterCrops,starterLeft} from './starter.mjs?v=3c3ac77a2e9a5c35'
+import {drawCost,mealBonus} from './tavern.mjs?v=a5ded22000e0456d'
+import {createMarket,updateMarket,quote,trade,revenue,advance as marketDay} from './monetary.mjs?v=a5ded22000e0456d'
+import {recovery,validCounts,defaultCounts,starterCrops,starterLeft} from './starter.mjs?v=a5ded22000e0456d'
 // A disposable training field, independent of accounts and transactions.
 // Use Ver. 004 starting costs and deterministic example yields. The Editor
 // adds per-farm growth effects. No rounding lottery or produce quotas.
@@ -180,7 +181,7 @@ export function receipt(s,n){
 }
 export function treasuryBalance(s){
   const m=s.market
-  return m.npc+m.ops+m.strategy+m.market+(m.unallocated??0)
+  return m.npc+m.livestock+m.events+m.ops+m.strategy+m.market+(m.unallocated??0)
 }
 export function practiceFields(){
   return {
@@ -297,6 +298,7 @@ export function advance(s,ticks){
   check(Number.isSafeInteger(ticks)&&ticks>=0&&Number.isSafeInteger(s.tick+ticks),'Invalid time step.')
   const from=s.tick
   s.tick+=ticks
+  s.market.season=Math.floor(s.tick/81000)%4
   s.water=Math.min(rules.wellCapacity,s.water+ticks)
   for(const land of practiceLands(s)){
     const local={tick:s.tick,rain:land.rain,effects:land.effects}
@@ -322,7 +324,7 @@ export function syncPracticeRepair(s,paid,assessed){
   return paid
 }
 function tool(s,i,n=1){
-  check(s.tools[i]>=n,'Visit the Workshop in the Market for '+names[i].toLowerCase()+' durability.')
+  check(i<2?s.tools[i]>0:s.tools[i]>=n,'Visit the Workshop in the Market for '+names[i].toLowerCase()+' durability.')
 }
 // Keep the original total for farming actions. A tool received from the
 // treasury can already be worn, including behind a second worn copy.
@@ -334,23 +336,36 @@ export function practiceTools(s,i){
 }
 export function setPracticeTools(s,i,queue){
   ;(s.toolUnits??=[])[i]=queue
-  s.tools[i]=queue.reduce((sum,life)=>sum+life,0)
+  s.tools[i]=queue.reduce((sum,life)=>sum+Math.round(life*10000),0)/10000
 }
 function spendTool(s,i,points){
   const queue=practiceTools(s,i)
+  if(i<2){
+    // Wear is in ten-thousandths. Excess wear on the last use breaks
+    // this copy only, even if a spare is already in the bag.
+    const left=Math.round(queue[0]*10000)-points*(10000-mealBonus(s.meal,0))
+    if(left<=0)queue.shift()
+    else queue[0]=left/10000
+    setPracticeTools(s,i,queue)
+    return left<=0
+  }
   while(points>=queue[0])points-=queue.shift()
   if(points)queue[0]-=points
   setPracticeTools(s,i,queue)
 }
+function wearMessage(s){
+  const saved=mealBonus(s.meal,0)
+  return saved?' Tavern · '+saved/100+'% less wear.':''
+}
 function fill(s,i){
   tool(s,i)
   const key=i?'bucket':'can',size=i?rules.bucketSize:rules.canSize
-  const cost=(size-s[key])*(i?162:36)
+  const raw=(size-s[key])*(i?162:36),cost=drawCost(raw,s.meal)
   check(cost>0,names[i]+' is full.')
   check(s.water>=cost,'Wait for the well to refill.')
   s.water-=cost
   s[key]=size
-  return names[i]+' filled.'
+  return names[i]+' filled.'+(cost<raw?' Tavern · saved '+(raw-cost)+' well water.':'')
 }
 function expand(s,i,isPen){
   const place=isPen?'pen':'plot',slots=isPen?s.pens:s.plots
@@ -492,16 +507,14 @@ export function act(s,action,i=0,j=action==='deposit'?1:0){
     tool(s,0)
     check(s.can>=spec.water,'Fill the watering can at the farm well.')
     s.can-=spec.water
-    const empty=practiceTools(s,0)[0]===1
-    spendTool(s,0,1)
-    if(empty)s.can=0
+    if(spendTool(s,0,1))s.can=0
     const first=!p.boosted
-    const credit=s.effects?.firstWater??1000
+    const credit=Math.min(10000,(s.effects?.firstWater??1000)+mealBonus(s.meal,2))
     if(first)p.progress=Math.min(p.duration*bps,p.progress+p.duration*credit)
     p.boosted=true
     p.lastWater=s.tick
     grow(s,p)
-    return first?'First watering · +'+credit/100+'% growth.':'Watered '+spec.key+'.'
+    return (first?'First watering · +'+credit/100+'% growth.':'Watered '+spec.key+'.')+wearMessage(s)
   }
   const pen=s.pens[i]
   check(pen&&!pen.locked,'Unlock this pen first.')
@@ -518,7 +531,7 @@ export function act(s,action,i=0,j=action==='deposit'?1:0){
     s.bucket--
     spendTool(s,1,1)
     pen.level=pen.capacity
-    return 'Trough filled.'
+    return 'Trough filled.'+wearMessage(s)
   }
   if(action==='move'||action==='restable'){
     const vacant=pen.animals.findIndex(a=>!a.occupied)
@@ -735,7 +748,7 @@ export function animalQuote(s,serial,day=utcDay()){
   const payout=Number(BigInt(base)*BigInt(bps)*BigInt(left)/(10000n*BigInt(lifetime)))
   const {units,budget,dailyCategoryBudget}=animalBudget(s,day)
   const reason=payout<1?4:
-    units<1||payout>budget||payout>dailyCategoryBudget?5:s.market.npc<1400+payout?6:0
+    units<1||payout>budget||payout>dailyCategoryBudget?5:s.market.livestock<payout?6:0
   const refund=pen?.count===1?pen.meals:0
   return {serial,day,grade,bps,base,left,lifetime,payout,reason,refund,nonce:a.nonce,revision:s.operatingRevision}
 }
@@ -752,7 +765,7 @@ export function sellChicken(s,quote,day=utcDay()){
   used.spent+=q.payout
   used.categorySpent+=q.payout
   s.animalSales=used
-  s.market.npc=Math.round((s.market.npc-q.payout)*100)/100
+  s.market.livestock=Math.round((s.market.livestock-q.payout)*100)/100
   s.seed+=q.payout
   return 'Sold chicken #'+q.serial+' for '+q.payout+' SEED.'+
     (q.refund?' Returned '+q.refund+' unused wheat to your bag.':'')

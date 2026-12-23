@@ -1,4 +1,4 @@
-import {connectTrail,realms as names} from './scout.mjs?v=3c3ac77a2e9a5c35'
+import {connectTrail,realms as names} from './scout.mjs?v=a5ded22000e0456d'
 
 // This ledger belongs to one lesson. Editor previews supply their own separate store.
 export function practiceRoutes(){
@@ -79,7 +79,7 @@ export function mountPracticeGate({doc,frame,active,region,balance,debit,notice,
 
 // Non-wallet practice has a single, isolated visit per manual Scout.
 // Keep the farm mounted during the handoff, preserving its position and payment.
-export function expedition({region,hero,house,notice}){
+export function expedition({region,hero,house,meal,notice}){
   const cover=document.createElement('div')
   const pane=document.createElement('iframe')
   cover.id='scout-visit'
@@ -111,7 +111,7 @@ export function expedition({region,hero,house,notice}){
       if(e.data.type==='blockshire:encounter:return')finish()
     }
     addEventListener('message',receive)
-    pane.onload=()=>pane.contentWindow?.postMessage({type:'blockshire:encounter:arrive',region,hero,house,tripId,scouted:true},location.origin)
+    pane.onload=()=>pane.contentWindow?.postMessage({type:'blockshire:encounter:arrive',region,hero,house,meal,tripId,scouted:true},location.origin)
     pane.onerror=()=>finish(true)
     document.body.append(cover)
     requestAnimationFrame(()=>{cover.style.opacity='1'})

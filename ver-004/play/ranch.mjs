@@ -1,11 +1,12 @@
-import {animalRecord,animalListing,supportsAnimals,planAnimal,voucherStep,lifetime} from './livestock.mjs?v=3c3ac77a2e9a5c35'
-import {individual,effective} from './pet-profile.mjs?v=3c3ac77a2e9a5c35'
-import {checkRules,readBreed,duration,feedingTerms,feeInSeed,checkedWear} from './balance.mjs?v=3c3ac77a2e9a5c35'
-import {readFeeder,readFeedStock,planFeeder} from './feeding.mjs?v=3c3ac77a2e9a5c35'
+import {activeMeal,effectText} from './tavern.mjs?v=a5ded22000e0456d'
+import {animalRecord,animalListing,supportsAnimals,planAnimal,voucherStep,lifetime} from './livestock.mjs?v=a5ded22000e0456d'
+import {individual,effective} from './pet-profile.mjs?v=a5ded22000e0456d'
+import {checkRules,readBreed,duration,feedingTerms,feeInSeed,checkedWear} from './balance.mjs?v=a5ded22000e0456d'
+import {readFeeder,readFeedStock,planFeeder} from './feeding.mjs?v=a5ded22000e0456d'
 export {planFeeder}
-import {realms,scoutReady} from './scout.mjs?v=3c3ac77a2e9a5c35'
-import {renderExpansion} from './expansion.mjs?v=3c3ac77a2e9a5c35'
-import {realSeconds,rainNow,rainAtFarm} from './clock.mjs?v=3c3ac77a2e9a5c35'
+import {realms,scoutReady} from './scout.mjs?v=a5ded22000e0456d'
+import {renderExpansion} from './expansion.mjs?v=a5ded22000e0456d'
+import {realSeconds,rainNow,rainAtFarm} from './clock.mjs?v=a5ded22000e0456d'
 // Positions in Wildlife are fixed. Position 0 remains empty if its occupant leaves.
 const breeds = ['chicken','cow','sheep','pig','duck','bee','peacock','buffalo','alpaca','yak','reindeer']
 const slots = [0,1,2]
@@ -307,7 +308,7 @@ export async function planPen(ctx,slot,position,kind,breed) {
     check(owned > 0n && water[0] < BigInt(pen.capacity),'Check your bucket and water level.')
     check(charges>0n,'Fill your bucket at the farm well first.')
     const wear=await checkedWear(c,state,7003)
-    return {title:'Fill trough '+(slot+1),summary:'Use one bucket charge to fill this trough. Base wear · '+wear+' durability.',
+    return {title:'Fill trough '+(slot+1),summary:'Use one bucket charge to fill this trough. Base wear · '+wear+' durability.'+(activeMeal(state.meal)?' '+effectText(state.meal):''),
       steps:[work('fillTrough',slot)],validate:async()=>{await planPen(ctx,slot,position,'fill')}}
   }
   const [current,occupied,ready] = await w.animalAt(account,slot,position)
@@ -727,7 +728,7 @@ export function renderRanch(host,ctx) {
         (pen.rate?'Water for ':'Evaporates in ')+seconds(Math.ceil(level/drain)))+' · Bucket '+(bucket?.uses||0)+' charges'
       const reason=rain?'Rain · Trough full':level>=pen.capacity?'Trough full':
         !bucket?.held?'Get a bucket at the Workshop':!bucket.uses?'Fill your bucket at the farm well':''
-      if(!reason)waterHint.textContent+=' · Base wear '+state.rules.wear[7003]+' durability'
+      if(!reason)waterHint.textContent+=' · Base wear '+state.rules.wear[7003]+' durability'+(activeMeal(state.meal)?' · '+effectText(state.meal):'')
       refill.textContent=reason||'Fill trough'
       refill.disabled=!!reason
       let changed=false
