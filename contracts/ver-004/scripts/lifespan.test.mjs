@@ -201,6 +201,9 @@ test('live retirement has its own UTC budget, with no voucher purchase or claim 
   const paired = pools.reduce((sum, p) => sum + p.reserve, 0)
   assert.equal(paired, 73000)
   assert.equal(genesis.supply, 77000)
-  assert.equal(genesis.supply - paired - genesis.npc - genesis.strategy - genesis.ops, 0)
+  const budgets = [genesis.npc, genesis.livestock, genesis.events]
+  assert.deepEqual(budgets, [1400, 400, 200])
+  assert.equal(budgets.reduce((sum, value) => sum + value), 2000)
+  assert.equal(genesis.supply - paired - genesis.npc - genesis.livestock - genesis.events - genesis.strategy - genesis.ops, 0)
   assert.equal(genesis.cap - genesis.supply, 163000)
 })

@@ -86,7 +86,7 @@ test('a success receipt alone cannot certify a different transaction',async () =
   const receipt = {status:1, hash, blockHash, from:tx.from, to:tx.to}
   const mined = {...tx,chainId:84532n,hash,blockHash,value:0n}
   const confirm = (change, patch) => confirmWalletTx({
-    waitForTransaction:() => ({...receipt,...patch}),
+    getTransactionReceipt:() => ({...receipt,...patch}),
     getTransaction:() => ({...mined,...change}),
   },tx,hash)
   await confirm()
@@ -94,4 +94,18 @@ test('a success receipt alone cannot certify a different transaction',async () =
     {chainId:1n},{data:approve(addresses.Homestead)},{value:1n}]) await assert.rejects(confirm(edit))
   for (const patch of [{status:0},{to:address(9)},{hash:blockHash},{from:address(9)}])
     await assert.rejects(confirm({},patch))
+})
+
+test('a delayed receipt is read by hash without another block event or a second send',async () => {
+  const hash='0x'+'1'.repeat(64),blockHash='0x'+'2'.repeat(64)
+  let reads=0
+  await confirmWalletTx({
+    getTransactionReceipt(id){
+      assert.equal(id,hash)
+      if(++reads===1)return null
+      return {status:1,hash,blockHash,from:tx.from,to:tx.to}
+    },
+    getTransaction:()=>({...tx,chainId:84532n,hash,blockHash,value:0n})
+  },tx,hash)
+  assert.equal(reads,2)
 })

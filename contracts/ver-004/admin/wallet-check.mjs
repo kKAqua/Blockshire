@@ -77,7 +77,16 @@ export async function checkTargets(provider, manifest, tx, target, related = [])
 export async function confirmWalletTx(provider, tx, hash) {
   const mismatch = 'Receipt does not match the reviewed call. / 交易收据与预览不匹配。'
   requireMatch(/^0x[0-9a-f]{64}$/i.test(hash), mismatch)
-  const receipt = await provider.waitForTransaction(hash, 1, 120000)
+  // Some injected providers deliver the block notification before its receipt
+  // can be read. Query the same hash again even if no further block arrives.
+  const deadline = Date.now() + 120000
+  let receipt = await provider.getTransactionReceipt(hash)
+  while (!receipt && Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 1000))
+    receipt = await provider.getTransactionReceipt(hash)
+  }
+  requireMatch(receipt && /^0x[0-9a-f]{64}$/i.test(receipt.blockHash),
+    'Receipt pending. Check the submitted hash before retrying. / 回执待确认，请先核对已提交的交易。')
   requireMatch(receipt?.status === 1, 'Check the transaction in your wallet. / 请核对钱包收据。')
   requireMatch(receipt.hash === hash && receipt.to === tx.to && receipt.from === tx.from, mismatch)
   const mined = await provider.getTransaction(hash)
