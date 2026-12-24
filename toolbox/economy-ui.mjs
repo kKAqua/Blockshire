@@ -1,8 +1,8 @@
-import {mealItems, dishRole, dishEffect, defaultBeer, beerLabels, checkedBeer, beerSummary, defaultVitality, formGroups, displayRule, parseVitality, foodIds, nutrition, vitalitySummary, fullMinutes, satietyPreview} from './vitality-rules.mjs?v=ce965bf72d51'
-import {treasuryForecast, economy, issuance, quote, kitchenForecast, tavernGoods,mealTitles,menuQuote,villageForecast,villageDefaults} from './economy.mjs?v=ce965bf72d51'
+import {mealItems, dishRole, dishEffect, defaultBeer, beerLabels, checkedBeer, beerSummary, defaultVitality, formGroups, displayRule, parseVitality, foodIds, nutrition, vitalitySummary, fullMinutes, satietyPreview} from './vitality-rules.mjs?v=dde41b935604'
+import {treasuryForecast, economy, issuance, quote, kitchenForecast, tavernGoods,mealTitles,menuQuote,villageForecast,villageDefaults} from './economy.mjs?v=dde41b935604'
 
 const wheat = 'Farm/1/4000'
-const kitchenFields=['每日上限 · 餐','每餐小麦','每餐鸡蛋','每餐牛奶']
+const kitchenFields=['每日上限 · 餐','每餐小麦','每餐鸡蛋','每餐牛奶 · 0 可选']
 const cycleFields=['春','夏','秋','冬','日腐损']
 const recipeFields=['小麦','鸡蛋','牛奶','草莓','水壶与水桶减损','取水节省','首次浇水进度','驯服率相对加成','持续秒数','加价']
 const categories=['NPC 委托','活体回收','活动']
@@ -322,8 +322,8 @@ class EconomyView extends HTMLElement {
     for(const [id,rule] of Object.entries(p.seasonRules))
       if(!rule.every((n,i)=>i===4?n<=500:n>=8000&&n<=13000))throw Error('#'+id+' 季节倍率或腐损率超出范围。')
     p.kitchen=kitchenFields.map((_,i)=>this.number('meal'+i))
-    if(!p.kitchen.every((v,i)=>Number.isInteger(v)&&v>=(i?1:0)&&v<=(i?100:1000)))
-      throw Error('酒馆上限须为 0–1,000 餐，每餐每种原料须为 1–100 份。')
+    if(!p.kitchen.every((v,i)=>Number.isInteger(v)&&v>=(i===1||i===2?1:0)&&v<=(i?100:1000)))
+      throw Error('酒馆上限须为 0–1,000 餐，小麦和鸡蛋各 1–100 份，牛奶 0–100 份。')
     if(!Object.keys(fields).every(k=>Number.isSafeInteger(p[k])))throw Error('参数请填非负整数。')
     if(!p.target||p.target>65535)throw Error('目标活跃农场数应在 1–65535 之间。')
     if(!p.cap || p.supply>p.cap)throw Error('最大存量须大于零，并且不低于已发行存量。')
@@ -387,8 +387,8 @@ class EconomyView extends HTMLElement {
         const {meals,used}=kitchenForecast(p.kitchen,13,available)
         kitchen=used[ingredient]??0n
         this.put('kitchen',this.asset?
-          `酒馆每餐需要本品 ${p.kitchen[ingredient+1]} 份，每日上限 ${cap} 餐。村庄日人均需求 ${demand[goodsIds.indexOf(id)]/100} 份。`:
-          `每餐小麦 ${w}、鸡蛋 ${e}、牛奶 ${m}，上限 ${cap} 餐。按 13 个活跃农场和当前超出开池量的库存，预计出餐 ${meals} 份，依次使用 ${used.join(' / ')}。村庄随后按剩余超额库存扣减。`)
+          `酒馆每餐${ingredient===2&&!m?"有余量时最多配 1 份牛奶":"需要本品 "+p.kitchen[ingredient+1]+" 份"}，每日上限 ${cap} 餐。村庄日人均需求 ${demand[goodsIds.indexOf(id)]/100} 份。`:
+          `每餐小麦 ${w}、鸡蛋 ${e}、牛奶 ${m||"可选（有余量时最多 1 份）"}，上限 ${cap} 餐。按 13 个活跃农场和当前超出开池量的库存，预计出餐 ${meals} 份，依次使用 ${used.join(' / ')}。村庄随后按剩余超额库存扣减。`)
       }
       const cycle=p.seasonRules[id],index=goodsIds.indexOf(id)
       const uses=cycle.slice(0,4).map((season,i)=>{

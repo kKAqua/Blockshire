@@ -1,8 +1,8 @@
-import {practiceBeer,updateBeer} from './beer.mjs?v=ce2f554eb508f497'
-import {newVitals,refreshVitals,wakeUp,effort,discountedWear,eatFromBag} from './vitality.mjs?v=ce2f554eb508f497'
-import {drawCost,mealBonus} from './tavern.mjs?v=ce2f554eb508f497'
-import {createMarket,updateMarket,quote,trade,revenue,advance as marketDay} from './monetary.mjs?v=ce2f554eb508f497'
-import {recovery,validCounts,defaultCounts,starterCrops,starterLeft} from './starter.mjs?v=ce2f554eb508f497'
+import {practiceBeer,updateBeer} from './beer.mjs?v=8599c82e1e92283c'
+import {newVitals,refreshVitals,wakeUp,effort,discountedWear,eatFromBag} from './vitality.mjs?v=8599c82e1e92283c'
+import {drawCost,mealBonus} from './tavern.mjs?v=8599c82e1e92283c'
+import {createMarket,updateMarket,quote,trade,revenue,advance as marketDay} from './monetary.mjs?v=8599c82e1e92283c'
+import {recovery,validCounts,defaultCounts,starterCrops,starterLeft} from './starter.mjs?v=8599c82e1e92283c'
 // A disposable training field, independent of accounts and transactions.
 // Use Ver. 004 starting costs and deterministic example yields. The Editor
 // adds per-farm growth effects. No rounding lottery or produce quotas.
@@ -27,7 +27,11 @@ export const wheatTicks=s=>[1800,2250,3375][s.climate]??rules.period
 export const chickenTicks=s=>s.climate===2?2250:rules.period
 export const troughMinimum=s=>3*rules.thirst*chickenTicks(s)
 const release='ver-004-rc4'
+const defaultLand=()=>({tiers:rules.plotCost.slice(1).map((price,i)=>[price,rules.hoeWear[i+1]]),life:rules.toolLife[2],price:rules.toolCost[2]})
+export const toolPrice=(s,i)=>i===2?s.cultivation.price:rules.toolCost[i]
+export const toolLife=(s,i)=>i===2?s.cultivation.life:rules.toolLife[i]
 const defaults=()=>({
+  cultivation:defaultLand(),
   operatingAt:0,starterCounts:[...defaultCounts],regionalRegrowth:{},regrowth:[1,10000],livestock:rules.livestock,buybackBps:rules.buybackBps,
   chickenCost:rules.chickenCost,officialChickenPrice:rules.chickenCost,clearFee:rules.clearFee,
   lifespans:{3000:rules.cropLife,3002:rules.cropLife,3007:rules.cropLife,5000:rules.animalLife},feederPrice:rules.feederPrice,
@@ -50,6 +54,10 @@ function previewTerms(record){
     !amount(units,0,65535)||!amount(budget,0,0xffffffff)||!amount(animalCategoryBudget)||
     !amount(chickenCost,5,65535)||!amount(officialChickenPrice,1)||!amount(feederPrice,1,65535))return
   const regrowth=record.regrowth?.[0]??[1,10000]
+  const land=record.cultivation===undefined?defaultLand():record.cultivation
+  if(!amount(land?.life,55,10000)||!amount(land.price,1,Math.floor(Number.MAX_SAFE_INTEGER/100))||
+    !Array.isArray(land.tiers)||land.tiers.length!==8||
+    !Array.from(land.tiers).every(x=>Array.isArray(x)&&x.length===2&&amount(x[0],1,1000000)&&amount(x[1],1,land.life)))return
   if(!Array.isArray(regrowth)||regrowth.length!==2||!amount(regrowth[0],1,8)||!amount(regrowth[1],5000,20000))return
   const regionalRegrowth={},regionalLife={}
   for(const crop of [2,7]){
@@ -59,6 +67,7 @@ function previewTerms(record){
   }
   const [hunger,stop,critical,death,mealCapacity]=care
   return {
+    cultivation:{tiers:land.tiers.map(x=>x.slice()),life:land.life,price:land.price},
     starterCounts:validCounts(record.starterCounts)?record.starterCounts.slice():[...defaultCounts],regionalRegrowth,
     operatingAt:record.savedAt,regrowth:regrowth.slice(),livestock:{units,budget,dailyCategoryBudget:animalCategoryBudget},
     buybackBps:[...rates,0],chickenCost,officialChickenPrice,clearFee:Math.min(10,Math.max(2,Math.floor(chickenCost/20))),
@@ -74,6 +83,12 @@ export function watchPracticeRules(s,bridge,changed){
     try{next=previewTerms(bridge.read('operating',release))}catch{}
     next??=defaults()
     if(Object.keys(next).every(key=>JSON.stringify(next[key])===JSON.stringify(s[key])))return
+    // A change of cap preserves wear on every owned or deposited hoe.
+    const delta=next.cultivation.life-s.cultivation.life
+    if(delta){
+      if(s.tools[2])setPracticeTools(s,2,practiceTools(s,2,true).map(n=>n+delta))
+      if(s.storedTools?.[7004])s.storedTools[7004]=s.storedTools[7004].map(n=>n+delta)
+    }
     Object.assign(s,next)
     s.operatingRevision++
     changed()
@@ -334,18 +349,21 @@ function tool(s,i,n=1){
 }
 // Keep the original total for farming actions. A tool received from the
 // treasury can already be worn, including behind a second worn copy.
-export function practiceTools(s,i){
+// A cap cut can leave a worn hoe below zero. Keep that difference for later
+// cap changes, but it always has exactly one final usable point on chain.
+const usable=(i,n)=>i===2?Math.max(1,n):n
+export function practiceTools(s,i,raw=false){
   const queue=s.toolUnits?.[i]
-  if(queue)return queue.slice()
-  const life=rules.toolLife[i],total=s.tools[i]
+  if(queue)return raw?queue.slice():queue.map(n=>usable(i,n))
+  const life=toolLife(s,i),total=s.tools[i]
   return Array.from({length:Math.ceil(total/life)},(_,j)=>j?life:total%life||life)
 }
 export function setPracticeTools(s,i,queue){
   ;(s.toolUnits??=[])[i]=queue
-  s.tools[i]=queue.reduce((sum,life)=>sum+Math.round(life*10000),0)/10000
+  s.tools[i]=queue.reduce((sum,life)=>sum+Math.round(usable(i,life)*10000),0)/10000
 }
 function spendTool(s,i,points){
-  const queue=practiceTools(s,i)
+  const queue=practiceTools(s,i,true)
   if(i<2){
     // Wear is in ten-thousandths. Excess wear on the last use breaks
     // this copy only, even if a spare is already in the bag.
@@ -356,7 +374,7 @@ function spendTool(s,i,points){
     return left<=0
   }
   points=discountedWear(s.vitals,points)
-  while(points>=queue[0])points-=queue.shift()
+  while(queue.length&&points>=usable(i,queue[0]))points-=usable(i,queue.shift())
   if(points)queue[0]-=points
   setPracticeTools(s,i,queue)
 }
@@ -376,11 +394,12 @@ function fill(s,i){
 }
 function expand(s,i,isPen){
   const place=isPen?'pen':'plot',slots=isPen?s.pens:s.plots
-  const slot=slots[i],id=isPen?3:2,n=isPen?1:rules.hoeWear[i]
+  const slot=slots[i],id=isPen?3:2
   check(slot?.locked,'Choose a locked '+place+'.')
   check(i===0||!slots[i-1].locked,'Open '+place+' '+(slots.findIndex(x=>x.locked)+1)+' first.')
+  const [cost,n]=isPen?[rules.penCost[i],1]:s.cultivation.tiers[i-1]
   tool(s,id,discountedWear(s.vitals,n))
-  pay(s,(isPen?rules.penCost:rules.plotCost)[i])
+  pay(s,cost)
   spendTool(s,id,n)
   slot.locked=false
   if(isPen&&s.rain)slot.level=slot.capacity
@@ -437,14 +456,16 @@ function practiceAction(s,action,i,j){
       check(!s.claimed,'Starter tools already claimed.')
       s.claimed=true
       s.tools=[...rules.toolLife]
+      s.tools[2]=toolLife(s,2)
       return 'Five tools added to your bag.'
     case 'buyTool':
       check(s.claimed,'Claim your free starter tools first.')
       check(i>=0&&i<names.length,'Choose a tool.')
       // A second hoe can contribute to one unlock when the first runs low.
       check(!s.tools[i]||i===2,'Your tool still has durability.')
-      pay(s,rules.toolCost[i])
-      setPracticeTools(s,i,[...practiceTools(s,i),rules.toolLife[i]])
+      check(toolPrice(s,i)>0,'This tool has no Workshop offer.')
+      pay(s,toolPrice(s,i))
+      setPracticeTools(s,i,[...practiceTools(s,i,true),toolLife(s,i)])
       return names[i]+' added to your bag.'
     case 'fillCan':return fill(s,0)
     case 'fillBucket':return fill(s,1)

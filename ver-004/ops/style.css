@@ -374,6 +374,11 @@ pre {
 .scroll {
   overflow-x: auto;
 }
+.pool-depth { font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) {
+  #poolReview .pool-depth :is(th,td) { padding: 7px 3px; font-size: .8rem; }
+  #poolReview .pool-depth :is(button,.tag) { padding-inline: 5px; font-size: .78rem; }
+}
 table {
   border-collapse: collapse;
   width: 100%;

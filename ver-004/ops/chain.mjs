@@ -1,11 +1,11 @@
-import {readFiscal,policyState,villageAbi,mealNames,vitalityArgs,beerArgs} from './fiscal.mjs?v=ce965bf72d51'
+import {readFiscal,policyState,villageAbi,mealNames,vitalityArgs,beerArgs} from './fiscal.mjs?v=dde41b935604'
 // No arbitrary contract calls or keys. A verified manifest and the app's own ABI
 // identify allowed destinations. The target contracts always enforce permissions.
-import { checkTargets, confirmWalletTx } from './wallet-check.mjs?v=ce965bf72d51'
-import {readDraw,weightsFor,batchArgs,caps,drawAbi,renameValue} from './draw.mjs?v=ce965bf72d51'
-import { rosterAbi, farmLimits, farmName, regrowthArgs } from './farm-roster.mjs?v=ce965bf72d51'
+import { checkTargets, confirmWalletTx } from './wallet-check.mjs?v=dde41b935604'
+import {readDraw,weightsFor,batchArgs,caps,drawAbi,renameValue} from './draw.mjs?v=dde41b935604'
+import { rosterAbi, farmLimits, farmName, regrowthArgs } from './farm-roster.mjs?v=dde41b935604'
 import { BrowserProvider, Contract, ZeroAddress, formatUnits, AbiCoder, keccak256, getAddress, zeroPadValue, id as topicHash } from './ethers.min.js'
-import { verifyLive, network, check, physicalRoles, circleUSDC } from './deploy-core.mjs?v=ce965bf72d51'
+import { verifyLive, network, check, physicalRoles, circleUSDC } from './deploy-core.mjs?v=dde41b935604'
 import {
   initial, animalTermsArgs, animalStages, units,
   holders,custody,withdrawalMethods,custodyUnits,
@@ -22,11 +22,11 @@ import {
   ll,
   readable,
   addr,
-} from './model.mjs?v=ce965bf72d51'
-import { allFields, effectIds } from './talents.mjs?v=ce965bf72d51'
+} from './model.mjs?v=dde41b935604'
+import { allFields, effectIds } from './talents.mjs?v=dde41b935604'
 
-import { unpackPalette, readWorld, worldMethods, revisionFor } from './world.mjs?v=ce965bf72d51'
-import { decodeSpawnRule } from './spawn.mjs?v=ce965bf72d51'
+import { unpackPalette, readWorld, worldMethods, revisionFor } from './world.mjs?v=dde41b935604'
+import { decodeSpawnRule } from './spawn.mjs?v=dde41b935604'
 // Discovered only from a verified Genesis. Most releases leave this address
 // unset. Unbound games need neither a manifest entry nor a dummy contract.
 export const wishingAbi=[
@@ -306,6 +306,9 @@ export function indexEvents(s, logs, contracts, addresses) {
         if(name==='BudgetChanged')item.label='公共预算余额 · 委托 / 回收 / 活动 '+[...a].map(n=>formatUnits(n,2)).join(' / ')+' SEED'
       }
       if(contract==='MonetaryPolicy'){
+        if(['Filled','RefillControl','LiquidityAdded'].includes(name))item.poolId=String(a[name==='Filled'?1:0])
+        if(name==='RefillControl')item.label='商品池 #'+a[0]+' · '+(a[2]?'暂停补池':'未暂停补池')+' · 日人均需求 '+formatUnits(a[1],2)+' 份'
+        if(name==='LiquidityAdded')item.label='商品池 #'+a[0]+' · 补入 '+formatUnits(a[1],2)+' SEED'
         if(name==='EventFunded')item.label='活动拨款 · '+units(a[1])+' SEED · '+a[0]
 
         if(name==='KitchenChanged')item.label='酒馆配方 · 每日上限 '+a[0]+' 餐 · 小麦 '+a[1]+'、鸡蛋 '+a[2]+'、牛奶 '+a[3]

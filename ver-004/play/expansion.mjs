@@ -1,5 +1,6 @@
-import {condition,readVitals} from './vitality.mjs?v=ce2f554eb508f497'
-import {toolGauge} from './balance.mjs?v=ce2f554eb508f497'
+import {condition,readVitals} from './vitality.mjs?v=8599c82e1e92283c'
+import {toolGauge} from './balance.mjs?v=8599c82e1e92283c'
+import {vendors} from './tool-actions.mjs?v=8599c82e1e92283c'
 // A quote identifies a single zero-based step. Never approve an inferred price.
 const check=(ok,message='Expansion changed. Refresh the farm.')=>{if(!ok)throw Error(message)}
 const seed=value=>{
@@ -10,6 +11,20 @@ const kinds=[
   {id:7004,label:'Plot',name:'Hoe',max:9,read:'unlockedPlots'},
   {id:7005,label:'Pen',name:'Hammer',max:3,read:'unlockedPens'},
 ]
+// Both screens use the same pinned board (or its practice counterpart).
+// A replacement is a separate action. Never add its price to an approval.
+export function hoeBudget(state,missing,cost,balance){
+  const tool=state.tools?.find(t=>t.id===7004)
+  const need='Need '+missing+' more hoe durability. '
+  if(!tool)return need+'Check the Workshop for another hoe.'
+  if(!vendors(state.npcs||[],7004).length)return need+'No hoe seller is available.'
+  if(state.mint)return need+'Workshop minting is paused.'
+  const free=tool.claimed===false
+  if(!free&&(state.trade||!tool.price))return need+'No Workshop offer available.'
+  const total=cost+(free?0n:tool.price)
+  return need+(free?'Claim your free hoe at the Workshop.':'Buy a hoe separately at the Workshop for '+seed(tool.price)+'.')+
+    ' Total · '+seed(total)+(balance<total?' · '+seed(total-balance)+' short.':'.')
+}
 function kind(pen,index){
   const k=kinds[Number(pen)]
   check(typeof pen==='boolean'&&Number.isInteger(index)&&index>=(pen?0:1)&&index<k.max)
@@ -45,7 +60,8 @@ export async function expansionQuote(ctx,pen,index,blockTag){
   const wear=wearCost-wearCost*BigInt(status?.wear||0)/10000n
   const {available,count}=await durability(c,account,{...k,limit},held,wear,at)
   const reason=Number(next)!==index?'Unlock '+k.label.toLowerCase()+' '+(Number(next)+1)+' first.':
-    paused?'Expansion is paused.':status?.blocked?'Exhausted. Rest or eat before expanding.':available<wear?'Visit the Workshop in the Market for '+(pen?'a hammer.':'another hoe.'):
+    paused?'Expansion is paused.':status?.blocked?'Exhausted. Rest or eat before expanding.':available<wear?
+      (pen?'Visit the Workshop in the Market for a hammer.':hoeBudget(state,wear-available,cost,balance)):
     balance<cost?'You need '+seed(cost-balance)+' more.':''
   return {pen,index,cost,wearCost,wear,revision:vitals?.revision,available,count,balance,held,approve:allowance<cost,reason}
 }
@@ -83,7 +99,7 @@ export async function renderExpansion(host,ctx,pen,index){
     img.alt=k.name
     img.width=img.height=56
   }
-  el('h3',k.label+' '+(index+1)+' · Locked')
+  el('h3',k.label+' '+(index+1)+' / '+k.max+' · Locked')
   el('p',pen?'Each pen holds three animals of one breed. Each unlock costs hammer durability.':
     'Open one plot at a time. Your oldest hoe is used first. If it breaks, the next one covers the rest.')
   const status=el('small','Checking cost…','muted')

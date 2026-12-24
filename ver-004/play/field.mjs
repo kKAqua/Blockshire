@@ -1,9 +1,9 @@
-import {mealBonus,effectText,activeMeal} from './tavern.mjs?v=ce2f554eb508f497'
-import {walletPlanting,readPlanting,readCounts} from './starter.mjs?v=ce2f554eb508f497'
-import {checkedWear,canUnits,checkRules,demand,readCrop,readFill,toolGauge} from './balance.mjs?v=ce2f554eb508f497'
-import {renderExpansion} from './expansion.mjs?v=ce2f554eb508f497'
-import {realSeconds,rainNow,rainAtFarm} from './clock.mjs?v=ce2f554eb508f497'
-import {readGrowth,projectGrowth} from './growth.mjs?v=ce2f554eb508f497'
+import {mealBonus,effectText,activeMeal} from './tavern.mjs?v=8599c82e1e92283c'
+import {walletPlanting,readPlanting,readCounts} from './starter.mjs?v=8599c82e1e92283c'
+import {checkedWear,canUnits,checkRules,demand,readCrop,readFill,toolGauge} from './balance.mjs?v=8599c82e1e92283c'
+import {renderExpansion} from './expansion.mjs?v=8599c82e1e92283c'
+import {realSeconds,rainNow,rainAtFarm} from './clock.mjs?v=8599c82e1e92283c'
+import {readGrowth,projectGrowth} from './growth.mjs?v=8599c82e1e92283c'
 // The displayed garden is a pinned snapshot. Check purchases and plot identity
 // again before asking the wallet, including after interrupted multi-step actions.
 const unit = 10n ** 18n

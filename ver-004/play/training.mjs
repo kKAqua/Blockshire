@@ -1,26 +1,28 @@
-import {renderBrew,renderDrink} from './beer-ui.mjs?v=ce2f554eb508f497'
-import {brewWheat,drinkBeer} from './beer.mjs?v=ce2f554eb508f497'
-import {beerMarket} from './beer-market.mjs?v=ce2f554eb508f497'
-import {statusHud,statusPanel} from './vitality-ui.mjs?v=ce2f554eb508f497'
-import {foodKeys,foodIds,projected,rest,wakeUp,condition,discountedWear} from './vitality.mjs?v=ce2f554eb508f497'
+import {renderBrew,renderDrink} from './beer-ui.mjs?v=8599c82e1e92283c'
+import {brewWheat,drinkBeer} from './beer.mjs?v=8599c82e1e92283c'
+import {beerMarket} from './beer-market.mjs?v=8599c82e1e92283c'
+import {statusHud,statusPanel} from './vitality-ui.mjs?v=8599c82e1e92283c'
+import {foodKeys,foodIds,projected,rest,wakeUp,condition,discountedWear} from './vitality.mjs?v=8599c82e1e92283c'
+import {hoeBudget} from './expansion.mjs?v=8599c82e1e92283c'
+import {toolPrice,toolLife,seedWei} from './practice.mjs?v=8599c82e1e92283c'
 // Disposable practice farms. No account, provider, signer or real inventory.
-import {createPractice,planting,settleDay,produceIds,produceQuote,tradeProduce,careTime,chickenTicks,troughMinimum,practiceTools,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat,listChicken,animalFee,chickenQuote,tradeChicken,animalBudget,animalQuote,sellChicken,watchPracticeRules} from './practice.mjs?v=ce2f554eb508f497'
-import {mealNames,mealBonus,renderMenu,activeMeal,orderText,priceText,effectText,ingredients,drawCost} from './tavern.mjs?v=ce2f554eb508f497'
-import {kitchenText,kitchenExample,mealQuote,purchaseMeal,practicePantry} from './monetary.mjs?v=ce2f554eb508f497'
-import {allFields,talentNames,flatten,specialRow,petBase} from '../ops/talents.mjs?v=ce2f554eb508f497'
-import {practiceRelease} from './practice-release.mjs?v=ce2f554eb508f497'
-import {practiceFarms,propertyCaps} from './practice-farms.mjs?v=ce2f554eb508f497'
-import {renderCharacterName,characterStarter} from './admission.mjs?v=ce2f554eb508f497'
-import {renderFarmBag} from './atlas.mjs?v=ce2f554eb508f497'
-import {previewRules as petPreview} from './pet-profile.mjs?v=ce2f554eb508f497'
-import {createPlaza,sharedProfile} from './plaza.mjs?v=ce2f554eb508f497'
-import {showDiscard} from './discard.mjs?v=ce2f554eb508f497'
-import {showWish,wishRewards} from './plaza-wish.mjs?v=ce2f554eb508f497'
-import {mountWorld} from './world/index.mjs?v=ce2f554eb508f497'
-import {renderJournal,activity} from './journal.mjs?v=ce2f554eb508f497'
-import {node,button,renderPanel,heading} from './panels.mjs?v=ce2f554eb508f497'
-import {renderToolRack} from './errands.mjs?v=ce2f554eb508f497'
-import {weatherIcon} from './forecast.mjs?v=ce2f554eb508f497'
+import {createPractice,planting,settleDay,produceIds,produceQuote,tradeProduce,careTime,chickenTicks,troughMinimum,practiceTools,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat,listChicken,animalFee,chickenQuote,tradeChicken,animalBudget,animalQuote,sellChicken,watchPracticeRules} from './practice.mjs?v=8599c82e1e92283c'
+import {mealNames,mealBonus,renderMenu,activeMeal,orderText,priceText,effectText,ingredients,drawCost} from './tavern.mjs?v=8599c82e1e92283c'
+import {kitchenText,kitchenExample,mealQuote,purchaseMeal,practicePantry} from './monetary.mjs?v=8599c82e1e92283c'
+import {allFields,talentNames,flatten,specialRow,petBase} from '../ops/talents.mjs?v=8599c82e1e92283c'
+import {practiceRelease} from './practice-release.mjs?v=8599c82e1e92283c'
+import {practiceFarms,propertyCaps} from './practice-farms.mjs?v=8599c82e1e92283c'
+import {renderCharacterName,characterStarter} from './admission.mjs?v=8599c82e1e92283c'
+import {renderFarmBag} from './atlas.mjs?v=8599c82e1e92283c'
+import {previewRules as petPreview} from './pet-profile.mjs?v=8599c82e1e92283c'
+import {createPlaza,sharedProfile} from './plaza.mjs?v=8599c82e1e92283c'
+import {showDiscard} from './discard.mjs?v=8599c82e1e92283c'
+import {showWish,wishRewards} from './plaza-wish.mjs?v=8599c82e1e92283c'
+import {mountWorld} from './world/index.mjs?v=8599c82e1e92283c'
+import {renderJournal,activity} from './journal.mjs?v=8599c82e1e92283c'
+import {node,button,renderPanel,heading} from './panels.mjs?v=8599c82e1e92283c'
+import {renderToolRack} from './errands.mjs?v=8599c82e1e92283c'
+import {weatherIcon} from './forecast.mjs?v=8599c82e1e92283c'
 
 const $=id=>document.getElementById(id)
 const time=ticks=>{
@@ -35,17 +37,17 @@ const tools=['Watering can','Bucket','Hoe','Hammer','Sickle']
 const unit=10n**18n
 export function practiceRack(s){
   const gear=s.tools.map((amount,i)=>{
-    const max=rules.toolLife[i]
+    const max=toolLife(s,i)
     const stack=practiceTools(s,i),held=stack.length
     return {id:i+7002,held:BigInt(held),limit:BigInt(max),claimed:s.claimed,
-      wear:BigInt(held?Math.round((max-stack[0])*(i<2?10000:1)):0),price:BigInt(rules.toolCost[i])*unit,
+      wear:BigInt(held?Math.round((max-stack[0])*(i<2?10000:1)):0),price:BigInt(toolPrice(s,i))*unit,
       uses:BigInt(i===0?s.can:i===1?s.bucket:0)}
   })
   return {active:true,tools:gear,gearRules:{can:{uses:rules.canSize},bucket:{uses:1}},
     rules:{wear:{7002:1n,7003:1n,7006:1n}},npcs:[{id:2n,enabled:true,categories:0xf800n,actions:1n}]}
 }
-import {practiceRoutes,mountPracticeGate,expedition} from './practice-trail.mjs?v=ce2f554eb508f497'
-import {realms,trailBadge} from './scout.mjs?v=ce2f554eb508f497'
+import {practiceRoutes,mountPracticeGate,expedition} from './practice-trail.mjs?v=8599c82e1e92283c'
+import {realms,trailBadge} from './scout.mjs?v=8599c82e1e92283c'
 
 export function startPractice({design,previewRules,plan,startRegion,startPlaza=false,startWorkshop=false,plazaSpot,editorMode=false,editorVisible=true,sheet,close,toast,journalBadge,back,leave}){
   let example=createShopExample(),lesson=createFeederExample()
@@ -64,7 +66,7 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
     ['water','Water by hand','Fill the can at the well. Return to the plot for the first watering boost.',7002,'farm'],
     ['harvest','Harvest a crop','Keep the soil wet and use the sickle when ripe.',7006,'farm'],
     ['sell','Sell your harvest','Visit the produce stall in the Market to earn SEED.',4000,'market'],
-    ['unlockPlot','Expand the farm','Use your hoe and 500 SEED on plot 2.',7004,'farm'],
+    ['unlockPlot','Expand the farm','Select plot 2 to check the price and hoe durability.',7004,'farm'],
     ['unlockPen','Build a pen','Spend 120 SEED and one hammer at the ranch.',7005,'ranch'],
     ['feed','Feed a chicken','Use a chicken voucher at the ranch, fill the trough and feed one wheat.',5000,'ranch'],
     ['collect','Collect an egg','Return at the time shown in the pen.',6000,'ranch']
@@ -453,7 +455,7 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
     }
     if(section==='paidRename'){
       const valid=()=>host.isConnected&&!ended&&site==='market'&&farms.playable
-      return import('./release.mjs?v=ce2f554eb508f497').then(({renderPaidRename})=>{
+      return import('./release.mjs?v=8599c82e1e92283c').then(({renderPaidRename})=>{
         if(!valid())return
         return renderPaidRename(host,{practice:true,rows:design.rows,open,previewRename:farms.previewRename,
           buyRename:async(quote,name)=>{
@@ -483,7 +485,7 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
       const mailbox=section==='mailbox'
       back(mailbox?null:openPool)
       const valid=()=>host.isConnected&&!ended&&(mailbox?farms.playable:!farms.playable||site==='market')
-      return import('./release.mjs?v=ce2f554eb508f497').then(async({renderRelease,renderMail})=>{
+      return import('./release.mjs?v=8599c82e1e92283c').then(async({renderRelease,renderMail})=>{
         if(!valid())return
         const ctx={
           rows:design.rows,practice:true,open,previewRelease:releases.previewRelease,
@@ -946,7 +948,11 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
       if(shop){
         if(s.claimed){
           line('Claimed once. Replace a broken tool here. An extra hoe can cover the next expansion.')
-          s.tools.forEach((life,i)=>{if(!life||i===2&&life<55)doIt(links,tools[i]+' · '+rules.toolCost[i]+' SEED','buyTool',i)})
+          const maxWear=Math.max(...s.cultivation.tiers.map(t=>t[1]))
+          s.tools.forEach((life,i)=>{
+            const price=toolPrice(s,i)
+            if(price&&(!life||i===2&&life<maxWear))doIt(links,tools[i]+' · '+price+' SEED','buyTool',i)
+          })
         }
         go(links,'Go to farm','farm')
         go(links,'Go to ranch','ranch')
@@ -1077,17 +1083,21 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
       const field=section==='plot',slots=field?s.plots:s.pens,i=detail[section],p=slots[i]
       if(!p)return close()
       if(p.locked){
-        const cost=(field?rules.plotCost:rules.penCost)[i],wear=field?discountedWear(s.vitals,rules.hoeWear[i]):1
+        const [cost,base]=field?s.cultivation.tiers[i-1]:[rules.penCost[i],1]
+        const wear=discountedWear(s.vitals,base)
         const first=slots.findIndex(x=>x.locked),held=s.tools[field?2:3]
-        entry(field?7004:7005,'Unlock '+section+' '+(i+1),cost+' SEED · '+(field?wear+' hoe durability':'One hammer breaks · Three spots'))
+        entry(field?7004:7005,'Unlock '+section+' '+(i+1)+' / '+slots.length,cost+' SEED · '+(field?wear+' hoe durability':'One hammer breaks · Three spots'))
         line('Available · '+s.seed+' SEED · '+held+(field?' hoe':' hammer')+' durability')
         if(first!==i)see(nav(),'Open '+section+' '+(first+1)+' first',section,{[section]:first})
         else if(condition(projected(s.vitals)).blocked){
           line('Exhausted. Rest or eat before expanding.','warn')
           see(nav(),'Food & rest','vitals')
         }else{
-          if(held<wear){line('Visit the Workshop for tools.','study-note');store(nav())}
-          if(s.seed<cost)line('You need '+(cost-s.seed)+' more SEED.','study-note')
+          if(held<wear){
+            line(field?hoeBudget(practiceRack(s),wear-held,seedWei(cost),seedWei(s.seed)):'Visit the Workshop for tools.','study-note')
+            store(nav())
+          }
+          if((!field||held>=wear)&&s.seed<cost)line('You need '+Number((cost-s.seed).toFixed(2))+' more SEED.','study-note')
           doIt(host,'Unlock '+section+' · '+cost+' SEED',field?'unlockPlot':'unlockPen',i,0,held<wear||s.seed<cost)
         }
       }else if(field){

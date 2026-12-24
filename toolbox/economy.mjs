@@ -96,9 +96,12 @@ export function priceIndex(basket) {
 export function kitchenForecast(kitchen,activeFarms,available){
   check(Array.isArray(kitchen)&&kitchen.length===4&&Array.isArray(available)&&available.length===3,'Invalid kitchen shape')
   const [cap,...recipe]=Array.from(kitchen,uint)
-  check(cap<=1000n&&recipe.every(v=>v>=1n&&v<=100n),'Invalid kitchen terms')
-  const meals=[cap,uint(activeFarms),...recipe.map((q,i)=>uint(available[i])/q)].reduce((a,b)=>a<b?a:b)
-  return {meals,used:recipe.map(q=>meals*q)}
+  check(cap<=1000n&&recipe.every((v,i)=>v>=(i===2?0n:1n)&&v<=100n),'Invalid kitchen terms')
+  const surplus=Array.from(available,uint)
+  const meals=[cap,uint(activeFarms),...recipe.map((q,i)=>q?surplus[i]/q:cap)].reduce((a,b)=>a<b?a:b)
+  const used=recipe.map(q=>meals*q)
+  if(recipe[2]===0n)used[2]=surplus[2]<meals?surplus[2]:meals
+  return {meals,used}
 }
 
 // One village consumption period. Used only on public commodity inventory.

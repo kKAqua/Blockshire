@@ -1,6 +1,6 @@
 // Genesis 13. External balances are SEED. Settle in cents, never binary fractions.
-import {replenish,practiceRules,foodIds,foodKeys} from './vitality.mjs?v=ce2f554eb508f497'
-import {menuDefaults,mealGoods,currentSecond,activeMeal} from './tavern.mjs?v=ce2f554eb508f497'
+import {replenish,practiceRules,foodIds,foodKeys} from './vitality.mjs?v=8599c82e1e92283c'
+import {menuDefaults,mealGoods,currentSecond,activeMeal} from './tavern.mjs?v=8599c82e1e92283c'
 export function defaultSeason(id){
   if([4000,4004].includes(id))return [10500,8500,11000,12000,20]
   if([4006,4008,4009,4010,4012,4013].includes(id))return [10000,12500,10000,8000,200]
@@ -32,7 +32,7 @@ export function updateMarket(m,p){
   check(valid(v.taxBps,9999)&&valid(v.p2pBps,9999)&&valid(v.rateBps,10000)&&valid(v.dayLimit,240000)
     &&valid(v.target,65535)&&v.target>0&&v.shares.length===5&&v.shares.every(x=>valid(x,10000))&&v.shares.reduce((a,b)=>a+b,0)===10000)
   check(Array.isArray(v.kitchen)&&v.kitchen.length===4&&valid(v.kitchen[0],1000)
-    &&ingredients.every((_,i)=>valid(v.kitchen[i+1],100)&&v.kitchen[i+1]>0))
+    &&ingredients.every((_,i)=>valid(v.kitchen[i+1],100)&&(i===2||v.kitchen[i+1]>0)))
   check(Array.isArray(v.budget)&&v.budget.length===3&&v.budget.every(n=>valid(n,10000))&&v.budget.reduce((a,b)=>a+b,0)===10000)
   check(Array.isArray(v.menu)&&v.menu.length===5&&v.menu.every(r=>Array.isArray(r)&&r.length===4&&
     [0,1].every(i=>Array.isArray(r[i])&&r[i].length===4&&r[i].some(Boolean)&&r[i].every((n,j)=>valid(n,i?[5000,5000,1000,3000][j]:20)))&&
@@ -140,23 +140,24 @@ function closeKitchen(m,closedDay){
   const [cap,...recipe]=m.kitchen
   const meals=Math.min(cap,count(m.active,closedDay),...ingredients.map((id,i)=>{
     const {stock,x}=m.pools[id]
-    return Math.floor(Math.max(0,stock-x)/recipe[i])
+    return recipe[i]?Math.floor(Math.max(0,stock-x)/recipe[i]):cap
   }))
   m.lastMealDay=closedDay
   m.lastMeals=meals
   m.lastRecipe=recipe
   for(const [i,id] of ingredients.entries()){
     const p=m.pools[id]
-    p.kitchenUsed=recipe[i]*meals
+    p.kitchenUsed=recipe[i]?recipe[i]*meals:Math.min(meals,Math.max(0,p.stock-p.x))
     p.stock-=p.kitchenUsed
   }
+  m.lastUse=ingredients.map(id=>m.pools[id].kitchenUsed)
 }
-export function kitchenText({kitchen,lastMealDay,lastMeals,lastRecipe}){
+export function kitchenText({kitchen,lastMealDay,lastMeals,lastRecipe,lastUse}){
   const [cap,wheat,eggs,milk]=kitchen
-  const menu=cap?'Up to '+cap+' meals per UTC day · '+wheat+' wheat, '+eggs+' egg'+(eggs===1?'':'s')+' and '+milk+' milk each.':'Kitchen paused.'
+  const menu=cap?'Up to '+cap+' meals per UTC day · '+wheat+' wheat, '+eggs+' egg'+(eggs===1?'':'s')+(milk?' and '+milk+' milk each.':'. Optional milk, up to one per meal when available.'):'Kitchen paused.'
   if(lastMealDay==null)return menu+' Awaiting the first daily close.'
   const date=new Date(lastMealDay*86400000).toISOString().slice(0,10)
-  const actual=lastRecipe&&lastMeals?' ('+lastRecipe.map((n,i)=>n*lastMeals+' '+['wheat','eggs','milk'][i]).join(', ')+')':''
+  const actual=lastRecipe&&lastMeals?' ('+lastRecipe.map((n,i)=>(lastUse?.[i]??n*lastMeals)+' '+['wheat','eggs','milk'][i]).join(', ')+')':''
   return menu+' '+date+' UTC · '+lastMeals+' meal'+(lastMeals===1?'':'s')+' served'+actual+'.'
 }
 // The practice ranch only raises chickens. Rehearse a complete close on

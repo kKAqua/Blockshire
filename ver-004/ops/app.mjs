@@ -1,22 +1,22 @@
-import {dishRole,dishEffect,beerLabels,beerSummary,formGroups,displayRule,parseVitality,ruleName,vitalitySummary,nutrition,foodIds,mealItems} from './vitality-rules.mjs?v=ce965bf72d51'
-import {beerArgs,vitalityArgs,poolPrices,policyArgs,paymentArgs,shares,kitchenArgs,villageAbi,mealNames,mealBreakdown,recipeNames,buffNames,budgetNames,seasonNames,mealArgs,seasonArgs,weightsArgs,coverage} from './fiscal.mjs?v=ce965bf72d51'
-import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=ce965bf72d51'
-import {renameCost,renameValue,drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs?v=ce965bf72d51'
-import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs?v=ce965bf72d51'
-import { world as atlasImage, farmPoint, atlasPlan, atlasHit } from '../play/atlas.mjs?v=ce965bf72d51'
-import { searchable, search, renderRows } from './directory.mjs?v=ce965bf72d51'
+import {dishRole,dishEffect,beerLabels,beerSummary,formGroups,displayRule,parseVitality,ruleName,vitalitySummary,nutrition,foodIds,mealItems} from './vitality-rules.mjs?v=dde41b935604'
+import {beerArgs,vitalityArgs,poolPrices,poolDepth,policyArgs,paymentArgs,shares,kitchenArgs,villageAbi,mealNames,mealBreakdown,recipeNames,buffNames,budgetNames,seasonNames,mealArgs,seasonArgs,weightsArgs,coverage} from './fiscal.mjs?v=dde41b935604'
+import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=dde41b935604'
+import {renameCost,renameValue,drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs?v=dde41b935604'
+import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs?v=dde41b935604'
+import { world as atlasImage, farmPoint, atlasPlan, atlasHit } from '../play/atlas.mjs?v=dde41b935604'
+import { searchable, search, renderRows } from './directory.mjs?v=dde41b935604'
 import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus,
-  operatingVersion, operatingSnapshot, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=ce965bf72d51'
-import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=ce965bf72d51'
-import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText, longestCycle } from './world.mjs?v=ce965bf72d51'
-import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=ce965bf72d51'
-import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=ce965bf72d51'
+  operatingVersion, operatingSnapshot, ninePlotPreview, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=dde41b935604'
+import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=dde41b935604'
+import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText, longestCycle } from './world.mjs?v=dde41b935604'
+import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=dde41b935604'
+import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=dde41b935604'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from './ethers.min.js'
-import { imageChange, imageIds } from './image-uri.mjs?v=ce965bf72d51'
-import { icon } from './icons.mjs?v=ce965bf72d51'
-import { openRound,wishingAbi } from './chain.mjs?v=ce965bf72d51'
-import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs?v=ce965bf72d51'
-import { genesisInput, releaseTag } from './deploy-core.mjs?v=ce965bf72d51'
+import { imageChange, imageIds } from './image-uri.mjs?v=dde41b935604'
+import { icon } from './icons.mjs?v=dde41b935604'
+import { openRound,wishingAbi } from './chain.mjs?v=dde41b935604'
+import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs?v=dde41b935604'
+import { genesisInput, releaseTag } from './deploy-core.mjs?v=dde41b935604'
 import {
   key as designHash,
   groups,
@@ -61,7 +61,7 @@ import {
   burnPlan,
   metadata,
   pathOf,
-} from './model.mjs?v=ce965bf72d51'
+} from './model.mjs?v=dde41b935604'
 
 const $ = (q) => document.querySelector(q),
   $$ = (q) => Array.from(document.querySelectorAll(q))
@@ -355,9 +355,27 @@ function operatingBar() {
   }
   return '<section class="panel pad row" style="margin-bottom:14px"><div><b>农牧参数与活体收购</b>'+
     '<small>'+esc(status)+' · Editor 与 Studio 只读</small></div><div class="tools">'+
+    (page==='world'&&!live?btn('ninePlots','九地试算','mini'):'')+
     (version&&!live?btn('restoreOperating','载入沙盒','mini'):'')+
     (bs.writable?btn('publishOperating','同步到工具箱','mini primary'):tag('本机存储只读','grey'))+
     '</div></section>'
+}
+function reviewNinePlots(){
+  if(live)throw Error('请先切换到沙盒')
+  const current=s,ticket=nonce,prior=operatingSnapshot(s),draft=ninePlotPreview(s)
+  const diff=operatingDiff(prior,draft)
+  if(!diff.length)return show('九地试算',notice('当前沙盒已采用这组开地参数。'))
+  const text=notice('只调整沙盒的开地、锄头和免费播种参数。第 1 块免费，八档开地费合计 1,045 SEED。初始免费锄头用完后，另购一把约需 60 SEED。不会发交易或改写部署配置。')+
+    table(['参数','当前','试算'],diff.map(row=>tr(row.map(esc))).join(''),'diff')+
+    notice('确认后可点击「同步到工具箱」供 Editor 和 Studio 读取。季节、酒馆配方和消费假设不随此操作修改。')
+  return editor('九地试算',text,()=>{
+    if(live||current!==s||ticket!==nonce||operatingDiff(prior,operatingSnapshot(s)).length)
+      throw Error('当前设置已变化，请重新核对')
+    s=restoreOperating(s,draft)
+    dialog.close()
+    render()
+    notify('已载入九地试算，仅当前沙盒生效')
+  },'仅载入沙盒')
 }
 function reviewOperating(restore) {
   const bs=window.BS,session=live,current=s,ticket=nonce
@@ -375,7 +393,7 @@ function reviewOperating(restore) {
     '将'+(session?'区块 #'+num(s.block):'当前沙盒')+'的农牧参数写入本机工具箱，供同一浏览器的 Editor 和 Studio 读取。')+
     '不会修改部署草稿、素材定稿和链上参数，不会请求钱包签名。')+
     dl([['已有快照',stored?'v'+expected+' · '+new Date(stored.savedAt).toLocaleString():'无'],
-      ['范围','改名费用、免费播种次数、16 款种子、11 个动物品种、喂食槽价格和动物分类预算']])+
+      ['范围','改名费用、开地费用与耐久、锄头、免费播种次数、16 款种子、11 个动物品种、喂食槽价格和动物分类预算']])+
     '<p class="hint">照料按饥饿、停产、濒死、饿死和每栏储粮上限排列。收购按健康、饥饿、停产、濒死排列。</p>'+
     table(['参数 · '+diff.length+' 项',restore?'沙盒当前值':'本机快照',restore?'载入后':'同步后'],
       diff.map(row=>tr(row.map(esc))).join(''),'diff')
@@ -1103,7 +1121,7 @@ async function petDetails(r,token) {
   if(!ids.includes(id))return
   const {Wildlife,Habitat}=session.contracts
   const [owner,pet,profile,{individual}]=await Promise.all([Wildlife.ownerOf(id,at),Wildlife.pets(id,at),
-    Habitat.individual(id,at),import('../play/pet-profile.mjs?v=ce965bf72d51')])
+    Habitat.individual(id,at),import('../play/pet-profile.mjs?v=dde41b935604')])
   const team=await Habitat.equipped(owner,at)
   if(live!==session||s!==snapshot||page!=='nfts')return
   const x=individual(profile.appearance,profile.talentValue)
@@ -1339,7 +1357,7 @@ async function confirm() {
     }
     if(['setPetTuning','setPalette','setEquipLimit'].includes(action.method)||(action.method==='editDesignChecked'&&Number(action.args[0])===3)){
       try{
-        const {resizeParty}=await import('../../toolbox/pet-rules.mjs?v=ce965bf72d51')
+        const {resizeParty}=await import('../../toolbox/pet-rules.mjs?v=dde41b935604')
         syncPetPreview()
         resizeParty(s.world.equipLimit[0])
         synced=' · 已同步本浏览器预览'
@@ -2274,7 +2292,7 @@ function setPaused(id) {
     ]),
   )
 }
-const kitchenFields=['每日上限 · 餐','每餐小麦','每餐鸡蛋','每餐牛奶']
+const kitchenFields=['每日上限 · 餐','每餐小麦','每餐鸡蛋','每餐牛奶 · 0 可选']
 function kitchenReport(f,action){
   if(!live||!f.kitchen)return ''
   const last=s.lastUse
@@ -2283,7 +2301,7 @@ function kitchenReport(f,action){
   const rows=last?[['酒馆',last.kitchen],['村庄',last.village]].map(([label,cells])=>tr([label,
     ...[4000,6000,6001].map(id=>use(cells,id)),num(Object.values(cells).reduce((a,b)=>a+BigInt(b),0n))])).join(''):''
   return head('酒馆与村庄消耗',action('setKitchen','公共厨房配方'))+
-    '<div class="pad">'+dl(kitchenFields.map((k,i)=>[k,num(f.kitchen[i])]))+'</div>'+
+    '<div class="pad">'+dl(kitchenFields.map((k,i)=>[k,i===3&&!f.kitchen[i]?'有余量时每餐最多 1 份':num(f.kitchen[i])]))+'</div>'+
     '<p class="sub pad">'+stamp+' · 酒馆按当日活跃农场数和每日上限出餐，先用超出开池量的库存。村庄从剩余库存扣减。</p>'+
     (last?table(['上次日结','小麦','鸡蛋','牛奶','全部商品 · 份'],rows):'')
 }
@@ -2397,6 +2415,22 @@ function villageEditor(method,v){
   return configure('季节需求与腐损 · #'+id,'季节倍率 8,000–13,000 基点，日腐损 0–500 基点。仅扣除村庄日用后的超额库存。',
     [...seasonNames.map(n=>n+'季需求 · 基点'),'日腐损 · 基点'],c.values,'setSeasonRule',a=>seasonArgs(id,a,c.revision))
 }
+function poolReport(f){
+  const pools=Object.entries(f.pools).map(([id,p])=>({
+    id,p,d:poolDepth(p),row:s.rows.find(r=>r.collection==='Farm'&&r.g===1&&String(r.id)===id),
+  }))
+  const count=pools.filter(({p})=>p.paused).length
+  const priority=({p,d})=>p.paused?0:d.shallow?1:d.deficit?2:3
+  const rows=pools.sort((a,b)=>priority(a)-priority(b)).map(({id,p,d,row})=>{
+    const name=esc(row?.zh??id)
+    const review=p.paused||d.shallow
+    return tr([row?btn('price',name,'mini',row.key,'aria-label="查看'+name+'商品池"'):name,
+      d.stock,d.reserve,tag(d.status,review?'amber':'grey')])
+  }).join('')
+  return '<details class="pad" id="poolReview"><summary>商品池 · 库存与资金　'+tag('暂停补池 '+count+' / '+pools.length,count?'amber':'grey')+'</summary>'+
+    '<p class="sub">两列分别以该商品开池时的实物和 SEED 为 100%。库存高于 100% 表示有余量，储备低于 100% 表示有资金缺口。任一侧低于 10% 时无法补池。点击商品名复核。</p>'+
+    table(['商品','实物','SEED','补池'],rows,'pool-depth')+'</details>'
+}
 function fiscalPanel(){
   const f=s.fiscal,t=s.totals
   const access=live&&s.account===f.owner
@@ -2420,7 +2454,7 @@ function fiscalPanel(){
     table(['公共预算余额','委托预留','可用公共预算','待结算收入'],
       tr([fmt(t.reserve),fmt(t.reservedRewards),fmt(t.availableReserve),fmt(BigInt(t.receipts)+BigInt(t.treasury)+BigInt(f.unallocated??0))]))+
     '<div class="pad">'+dl(profile)+'</div>'+
-    table(shares,tr(f.shares.map(v=>pct(v))))+villagePanel(f,action)+kitchenReport(f,action)+inventoryReport()+
+    table(shares,tr(f.shares.map(v=>pct(v))))+poolReport(f)+villagePanel(f,action)+kitchenReport(f,action)+inventoryReport()+
     '<p class="sub pad">SEED 按实际补池需求发行，优先使用财政回流。商品池本金与委托预留不可提取。战略储备申请需等待 72 小时。</p></section>'
 }
 function fiscalAction(method){
@@ -2438,7 +2472,7 @@ function fiscalAction(method){
       })
   }
   if(method==='setKitchen'&&f.kitchen){
-    return editor('酒馆配方',notice('上限 0 为停供，最高 1,000 餐。每餐各需 1–100 份原料。缺料不出餐，不动用玩家背包，不支付 SEED。')+
+    return editor('酒馆配方',notice('上限 0 为停供，最高 1,000 餐。小麦、鸡蛋每餐各需 1–100 份。牛奶填 1–100 为必需，填 0 为可选，有富余时每餐最多加一份。仅消耗超出开池量的库存，不动用玩家背包，不支付 SEED。')+
       grid(kitchenFields.map((k,i)=>field('meal'+i,k,f.kitchen[i],'inputmode="numeric"')).join('')),()=>{
         const args=kitchenArgs(kitchenFields.map((_,i)=>value('meal'+i)))
         return op(args,'酒馆配方',kitchenFields.map((label,i)=>[label,f.kitchen[i],args[i]]))
@@ -2472,14 +2506,21 @@ function fiscalAction(method){
     })
 }
 function poolDetail(r,p){
+  const d=poolDepth(p)
+  const logs=live?s.history.filter(x=>x.poolId===String(r.id)).slice(0,12):[]
   const details=dl([['池内实物',num(p.stock)+' 份'],['池内余额',p.reserve.toLocaleString('zh-CN')+' SEED'],
+    ['实物 / 开池库存',d.stock+(d.surplus?' · 有余量':'')],['SEED / 开池储备',d.reserve+(d.deficit?' · 有缺口':'')],
+    ['补池状态',d.status],
     ['买一份 · 含税',p.buy+' SEED'],['卖一份 · 税后',p.sell+' SEED'],['村庄每人每日基础需求',(p.demand/100)+' 份'],
     ...(p.cycle?[['本季需求倍率',pct(p.cycle.values[s.fiscal.village.season])],['日腐损',pct(p.cycle.values[4])],['上次腐损',num(p.cycle.decay)+' 份']]:[]),
     ...(live&&s.fiscal?.village?.vitality&&foodIds.includes(Number(r.id))?[
       ['当期直接进食效果',nutrition(s.fiscal.village.vitality.values,foodIds.indexOf(Number(r.id)))],
       ['个人累计食用量',num(s.fiscal.village.vitality.consumed[foodIds.indexOf(Number(r.id))])+' 份']]:[]),
     ...(live&&s.lastUse?[['酒馆上次消耗',num(s.lastUse.kitchen[r.id]??0)+' 份'],['村庄上次消耗',num(s.lastUse.village[r.id]??0)+' 份']]:[])])+
-    notice('成交价由实物和 SEED 两侧余额及成交数量共同决定。报价按当前快照计算。')
+    notice('成交价由实物和 SEED 两侧余额及成交数量共同决定。报价按当前快照计算。')+
+    (p.paused?notice('补池已暂停。请核对暂停记录及日结前的双向成交。管理员确认无异常后，可取消勾选「暂停补池」并提交复核结果。恢复后仍需等待结算。',true):'')+
+    (d.shallow?notice('实物或 SEED 低于开池值的 10%，即使解除暂停也无法补池。',true):'')+
+    (logs.length?'<details><summary>近期成交与补池记录 · '+logs.length+' 条</summary>'+historyRows(logs)+'</details>':'')
   const title=r.zh+' · 商品池'
   if(!live||s.account!==s.fiscal.owner)return show(title,details)
   return editor(title,details+field('demand','村庄日人均需求 · 百分之一份，0–65535',p.demand)+check('paused','暂停补池',p.paused),()=>{
@@ -3673,7 +3714,7 @@ document.addEventListener('click', (e) => {
       case 'petLab':
         return window.open('../toolbox/admin/pet-rules.html?asset='+encodeURIComponent('Wildlife/1/'+v),'_blank','noopener')
       case 'sendLimit': {
-        const {resizeParty,equipLimit}=await import('../../toolbox/pet-rules.mjs?v=ce965bf72d51')
+        const {resizeParty,equipLimit}=await import('../../toolbox/pet-rules.mjs?v=dde41b935604')
         const n=s.world.equipLimit[0]
         return editor('同步到工具箱 · 队伍与个体规则',notice('同步装配、跟随、加成上限和新个体分布。仅影响当前浏览器的预览，不重抽练习收藏。')+
           dl([['当前',equipLimit()+' 只'],['同步后',n+' 只']]),()=>{
@@ -3882,6 +3923,8 @@ document.addEventListener('click', (e) => {
         return metadataOne(r)
       case 'resetPlan':
         return resetPlan()
+      case 'ninePlots':
+        return reviewNinePlots()
       case 'publishOperating':
         return reviewOperating(false)
       case 'restoreOperating':
@@ -3967,7 +4010,7 @@ function assetInUrl(){
 }
 async function sendTrial(id){
   const selected=s, ticket=nonce
-  const rules=await import('../../toolbox/pet-rules.mjs?v=ce965bf72d51')
+  const rules=await import('../../toolbox/pet-rules.mjs?v=dde41b935604')
   if(selected!==s||ticket!==nonce)return
   const rule=rules.validateRule({...s.spawnRules[id],...s.petRules[id]})
   const record=rules.draft(), rate=s.world.encounterRate[0], cooldown=s.world.scoutCooldown[0]

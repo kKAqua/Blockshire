@@ -1,6 +1,6 @@
-import {checkedVitality,checkedBeer,foodIds} from './vitality-rules.mjs?v=ce965bf72d51'
+import {checkedVitality,checkedBeer,foodIds} from './vitality-rules.mjs?v=dde41b935604'
 import {getAddress, ZeroAddress, decodeBytes32String, encodeBytes32String, parseUnits} from './ethers.min.js'
-import {createMarket, goodsIds, quote} from '../play/monetary.mjs?v=ce965bf72d51'
+import {createMarket, goodsIds, quote} from '../play/monetary.mjs?v=dde41b935604'
 
 // SEED token balances and the pending withdrawal use wei. Policy accounts
 // use integer cents. Keep both lossless all the way to the review dialog.
@@ -13,8 +13,8 @@ export function kitchenArgs(values){
   assert(Array.isArray(values)&&values.length===4,'请核对酒馆每日上限及三种原料')
   return Array.from(values,(v,i)=>{
     const n=Number(v)
-    assert(/^\d+$/.test(String(v))&&n>=(i?1:0)&&n<=(i?100:1000),
-      i?'每份餐点各需 1–100 份原料，请填写整数':'每日餐数上限为 0–1,000，请填写整数')
+    assert(/^\d+$/.test(String(v))&&n>=(i===1||i===2?1:0)&&n<=(i?100:1000),
+      i?'每份小麦和鸡蛋各需 1–100 份，牛奶 0–100 份，请填写整数':'每日餐数上限为 0–1,000，请填写整数')
     return n
   })
 }
@@ -71,7 +71,10 @@ export async function readFiscal(c,a,at,totals,timestamp){
   for(let start=0;start<goodsIds.length;start+=6)await Promise.all(goodsIds.slice(start,start+6).map(async id=>{
     const [[stock,reserve],rule,cycle,decay]=await Promise.all([m.pools(id,at),m.terms(id,at),v?.seasonRule(id,at),v?.lastDecay(id,at)])
     assert(stock<=BigInt(Number.MAX_SAFE_INTEGER)&&reserve<=cap/10n**16n,'商品池数据超出可显示范围')
-    pools[id]={stock:Number(stock),reserve:Number(reserve)/100,demand:Number(rule[2]),paused:rule[4]}
+    // Use the opening balances of this round at the same block as the quote.
+    // x and y match the sandbox pool format (units and SEED, respectively).
+    pools[id]={stock:Number(stock),reserve:Number(reserve)/100,x:Number(rule[0]),y:Number(rule[1])/100,
+      demand:Number(rule[2]),paused:rule[4]}
     if(cycle)pools[id].cycle={values:[...cycle[0],cycle[1]].map(Number),revision:String(cycle[2]),decay:String(decay)}
     total+=reserve
   }))
@@ -82,6 +85,17 @@ export async function readFiscal(c,a,at,totals,timestamp){
   return {owner,village,...(kitchen?{kitchen:kitchenArgs(kitchen),lastMealDay:Number(mealDay),lastMeals:Number(meals)}:{}),taxBps,rateBps,dayLimit,target,activityBps:Number(activity),unallocated:String(balance-BigInt(wei(accounted))),
     nextSlot:(Number(slot)+1)*21600,budget:Number(budget),issued:Number(issued),shares:weights,ops:wei(ops),market:wei(market),strategy:wei(strategy),
     liquidity:wei(liquidity),day:Number(lastDay),pools,pending:pending[0]?{amount:String(pending[0]),unlockAt:Number(pending[1]),purpose:displayPurpose(pending[2])}:null,timestamp}
+}
+export function poolDepth(p){
+  const stock=BigInt(p.stock),reserve=BigInt(Math.round(p.reserve*100))
+  const x=BigInt(p.x??0),y=BigInt(Math.round((p.y??0)*100))
+  // The policy tests each side separately and strictly below 10%. Do not
+  // round a balance just under the limit up to 10% on screen.
+  const ratio=(n,d)=>d>0n?Number(n*10000n/d)/100+'%':'—'
+  const shallow=stock*10n<x||reserve*10n<y
+  const status=p.paused?'已暂停':shallow?'深度不足':!x||!y?'待核对':reserve>=y?'无缺口':'未暂停'
+  return {stock:ratio(stock,x),reserve:ratio(reserve,y),status,shallow,
+    surplus:x>0n&&stock>x,deficit:reserve<y}
 }
 export function poolPrices(s,row){
   const m=s.fiscal,id=row.id
