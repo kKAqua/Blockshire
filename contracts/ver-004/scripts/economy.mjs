@@ -177,9 +177,19 @@ const monetary=solidity('MonetaryPolicy')
 requireIncludes(assets,'MAX_SUPPLY='+launch.cap+'ether')
 requireIncludes(monetary,'seed.settleSupply('+initial+'ether,0)')
 requireIncludes(monetary,'shares=['+launch.shares+']')
-requireIncludes(monetary,'x=['+goodsIds.map(id=>launch.pools[id].stock)+']')
-requireIncludes(monetary,'price=['+goodsIds.map(id=>launch.pools[id].reserve/launch.pools[id].stock)+']')
-requireIncludes(monetary,'demand=['+goodsIds.map(id=>launch.pools[id].demand)+']')
+// Decode the contract's ordered 12/8/12-bit rows independently of the client.
+const openingTable = /bytesmemoryopenings=((?:hex"[0-9a-fA-F]+")+);/.exec(monetary)
+assert.ok(openingTable, 'Missing opening pool data in MonetaryPolicy')
+const openingHex = openingTable[1].replaceAll('hex"', '').replaceAll('"', '')
+assert.equal(goodsIds.length, 27)
+assert.equal(openingHex.length, 8 * goodsIds.length, 'One 32-bit word per commodity')
+for (const [i, id] of goodsIds.entries()) {
+  const row = Number.parseInt(openingHex.slice(i * 8, i * 8 + 8), 16)
+  const pool = launch.pools[id]
+  assert.equal(row >>> 20, pool.stock, 'Opening stock for ' + id)
+  assert.equal((row >>> 12) & 255, pool.reserve / pool.stock, 'Opening price for ' + id)
+  assert.equal(row & 4095, pool.demand, 'Daily demand for ' + id)
+}
 for(const method of ['quote','allocate','dailyRelease'])requireIncludes(monetary,'Rules.'+method+'(')
 for(const part of ['PaidDraw','Equipment','Admission','FarmBalance','GenesisAssets']){
   assert.doesNotMatch(solidity(part),/claimGrant|activateAtGrant|starterGrant|pendingGrant|equipGrant|FIXED_SUPPLY/)
