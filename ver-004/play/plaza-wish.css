@@ -69,7 +69,7 @@
   font:700 21px/1.2 var(--pixel)
 }
 #panel button.wish-release:hover{filter:brightness(1.15)}
-#panel button.wish-release small{font:600 13px/1.25 system-ui;color:#ffe199}
+#panel button.wish-release small{font:600 13px/1.25 var(--pixel);color:#ffe199}
 #panel[data-section=release],#panel[data-section=mailbox]{width:min(555px,95vw)}
 .release-pool{display:grid;gap:12px;min-width:0}
 .release-pool>*{min-width:0;overflow-wrap:anywhere}

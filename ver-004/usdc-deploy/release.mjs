@@ -1,7 +1,7 @@
 export default {
   "tag": "ver-004-rc4",
   "usdc": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
-  "buildSha256": "34a33c7a58a37d2eb4152cc5d8f2e2d3af26508814afdb08ee4e7ddfcf59eef9",
+  "buildSha256": "ae9df18177408872b074f6342223211a5cb9f9e0553c704d178ee86b233760ca",
   "abiSha256": "c7835bb643b586e625f76dc5b2f9e626f5d8e9242d09dfc9fe5386d56f799e2c",
   "genesisDigest": "0xf5bc64d90daf83ee277ad3700570dec93aa97b9389ee58e510d54791b2625a34",
   "originalDigest": "0x64c331d3871b9d5d8acb0a2cfc6b103dc331cf1979b48579676a202a743323bc",
@@ -59,7 +59,7 @@ export default {
     "MonetaryPolicy": {
       "source": "src/MonetaryPolicy.sol",
       "contract": "MonetaryPolicy",
-      "sha256": "0x2d1bcf4e28d803161100115795036157d61a4d5af390e309ea0e78af433efb23"
+      "sha256": "0x577f518b2523fba96d63592570f57741f0ceba60917eb93756b7dcf8e60b3aff"
     }
   }
 }

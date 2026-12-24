@@ -1,8 +1,9 @@
-import {readGarden} from '../ops/garden.mjs?v=8599c82e1e92283c'
-import {check} from '../ops/deploy-core.mjs?v=8599c82e1e92283c'
+import {readGarden} from '../ops/garden.mjs?v=088619e1c28fde2f'
+import {check} from '../ops/deploy-core.mjs?v=088619e1c28fde2f'
 
-import {ids} from './tool-actions.mjs?v=8599c82e1e92283c'
-export {vendors,operation} from './tool-actions.mjs?v=8599c82e1e92283c'
+import {ids} from './tool-actions.mjs?v=088619e1c28fde2f'
+import {explainPausedOrders} from './commodity.mjs?v=088619e1c28fde2f'
+export {vendors,operation} from './tool-actions.mjs?v=088619e1c28fde2f'
 
 export async function readBoard(c, a, account, provider, onboarding, snapshot) {
   const board = c.NpcBoard, blockTag = snapshot ?? Number(await provider.send('eth_blockNumber', [])), at = {blockTag}
@@ -36,7 +37,7 @@ export async function readBoard(c, a, account, provider, onboarding, snapshot) {
     }))
     for (const row of batch) if (row) { npcs.push(row[0]); offers.push(row[1]) }
   }
-  const tasks = await Promise.all(slots.map(task))
+  const [tasks] = await Promise.all([Promise.all(slots.map(task)),explainPausedOrders(c,offers,at)])
   const tools = await Promise.all(ids.map(async id => {
     const [held, claimed, wear, uses, [, , terms]] = await Promise.all([
       c.Items.balanceOf(account,id,at), c.Workshop.claimed(account,id,at), c.Workshop.wear(account,id,at),

@@ -1,4 +1,4 @@
-import {connectTrail,realms as names} from './scout.mjs?v=8599c82e1e92283c'
+import {connectTrail,realms as names} from './scout.mjs?v=088619e1c28fde2f'
 
 // This ledger belongs to one lesson. Editor previews supply their own separate store.
 export function practiceRoutes(){
@@ -25,8 +25,8 @@ export function mountPracticeGate({doc,frame,active,region,balance,debit,notice,
       .bs-repair::backdrop{background:#11122773}
       .bs-repair section{position:static;background:#292439;border:2px solid #bd8960;padding:18px;display:block}
       .bs-repair strong{display:block;font-size:20px;color:#ffe5a7;margin:7px 0}
-      .bs-repair p{font:14px/1.5 system-ui;color:#e4dbe1;margin:0 0 12px}
-      .bs-repair small{color:#9edcc9;font:700 11px/1.4 system-ui;letter-spacing:1px;text-transform:uppercase}
+      .bs-repair p{font:14px/1.5 var(--pixel);color:#e4dbe1;margin:0 0 12px}
+      .bs-repair small{color:#9edcc9;font:700 11px/1.4 var(--pixel);letter-spacing:1px;text-transform:uppercase}
       .bs-repair .price{display:flex;justify-content:space-between;padding:9px 2px;color:#ffcf78;border-block:1px solid #786058;font-size:14px}
       .bs-repair footer{display:flex;gap:9px;margin-top:16px}
       .bs-repair button{flex:1;display:block;position:static;cursor:pointer;font:inherit;color:#fff1c6;background:#4d3b45;box-shadow:0 3px #171425,inset 0 0 0 1px #b59876;border:1px solid #1f1824;border-radius:3px;padding:10px 6px}

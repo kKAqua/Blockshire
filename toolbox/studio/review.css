@@ -1,10 +1,10 @@
-@font-face{font-family:Pixel;src:url('./pixelify-sans.ttf') format('truetype');font-weight:400 700;font-display:swap}
+@font-face{font-family:"BlockShire Pixel";src:url('./blockshire-pixel.woff') format('woff');font-weight:400 900;font-display:swap}
 :root{
  color-scheme:dark;--ink:#0b0d1e;--paper:#fff2d5;--gold:#ffcf7c;--line:#444768;
  --top:#252945;--base:#171a32;--lilac:#b6bcde;--light:#e3e5f6;
  --width:clamp(1010px,min(91vw,138vh),1160px);
  --gap:clamp(24px,2.3vw,36px);--pad:clamp(20px,2vw,30px);
- font-family:Pixel,monospace;color:var(--light);background:#0a0c1d;
+ font-family:"BlockShire Pixel",monospace;color:var(--light);background:#0a0c1d;
  font-synthesis:none
 }
 *{box-sizing:border-box}

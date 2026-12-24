@@ -22,7 +22,7 @@ header,.brand-area,nav,.control,.hint,.actions,.primary>span,.album-head,.go-bac
 header{position:absolute;z-index:4;top:max(env(safe-area-inset-top),clamp(15px,3.5dvh,36px));width:100%;padding:0 clamp(20px,3.8vw,74px);justify-content:space-between}
 .brand-area {gap:10px}
 .brand-area .sprout-logo{width:32px;height:32px;image-rendering:pixelated;flex:none}
-.brand-area strong{font:600 clamp(24px,2.35vw,34px)/1 var(--type);letter-spacing:-.048em}
+.brand-area strong{font:600 clamp(24px,2.35vw,34px)/1 var(--type);letter-spacing:-.012em}
 .brand-area span{margin-left:9px;padding-left:18px;border-left:1px solid color-mix(in srgb,var(--muted),transparent 63%);font-size:13px;color:var(--muted);letter-spacing:.045em}
 nav{gap:12px}
 .control,.go-back{height:44px;min-width:44px;justify-content:center;gap:9px;color:var(--text);font-weight:500;transition:background .25s,transform .23s}

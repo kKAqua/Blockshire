@@ -584,7 +584,7 @@ function paint(){
   ctx.globalAlpha=1
   if(overRoad){
     ctx.fillStyle='#241e30ee';ctx.fillRect(338,415,47,21)
-    ctx.font='14px Pixel,monospace';ctx.fillStyle='#ffe4a4';ctx.fillText('Farm',344,430)
+    ctx.font='14px "BlockShire Pixel",monospace';ctx.fillStyle='#ffe4a4';ctx.fillText('Farm',344,430)
   }
   if(aim){
     ctx.strokeStyle='#ffeaae';ctx.lineWidth=2;ctx.beginPath()

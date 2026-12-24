@@ -1,6 +1,6 @@
 // Farm #5000–5010 are stackable vouchers. An adopted animal has its own
 // permanent serial and expiry, including when it is sold or leaves the pen.
-import {realSeconds} from './clock.mjs?v=8599c82e1e92283c'
+import {realSeconds} from './clock.mjs?v=088619e1c28fde2f'
 const unit=10n**18n, pageSize=8n
 const check=(ok,reason='Animal details changed. Refresh to review them again.')=>{if(!ok)throw Error(reason)}
 const same=(x,y)=>typeof x==='string'&&typeof y==='string'&&x.toLowerCase()===y.toLowerCase()

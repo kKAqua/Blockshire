@@ -6,26 +6,27 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; frame-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' wss://0.peerjs.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>BlockShire · Ver. 004</title>
-<link rel="icon" href="../../art/items/crops/sprout.png">
+<link rel="icon" href="./sprout.svg?v=3">
 <link rel="preload" as="image" href="../../editor/art/plaza/plaza.png">
-<link rel="stylesheet" href="./style.css?v=8599c82e1e92283c">
-<link rel="stylesheet" href="./menu.css?v=8599c82e1e92283c">
-<link rel="stylesheet" href="./album.css?v=8599c82e1e92283c">
-<link rel="stylesheet" href="./forecast.css?v=8599c82e1e92283c">
-<link rel="stylesheet" href="./atlas.css?v=8599c82e1e92283c">
-<link rel="stylesheet" href="./care.css?v=8599c82e1e92283c">
-<link rel="stylesheet" href="./tools.css?v=8599c82e1e92283c">
-<link rel="stylesheet" href="./homestead.css?v=8599c82e1e92283c">
-<link rel="stylesheet" href="./admission.css?v=8599c82e1e92283c">
+<link rel="stylesheet" href="./pixel.css?v=088619e1c28fde2f">
+<link rel="stylesheet" href="./style.css?v=088619e1c28fde2f">
+<link rel="stylesheet" href="./menu.css?v=088619e1c28fde2f">
+<link rel="stylesheet" href="./album.css?v=088619e1c28fde2f">
+<link rel="stylesheet" href="./forecast.css?v=088619e1c28fde2f">
+<link rel="stylesheet" href="./atlas.css?v=088619e1c28fde2f">
+<link rel="stylesheet" href="./care.css?v=088619e1c28fde2f">
+<link rel="stylesheet" href="./tools.css?v=088619e1c28fde2f">
+<link rel="stylesheet" href="./homestead.css?v=088619e1c28fde2f">
+<link rel="stylesheet" href="./admission.css?v=088619e1c28fde2f">
 <style>
 /* Let the interaction control stay visible while a route notice is up. */
 #toast:not([hidden]){bottom:max(calc(136px + env(safe-area-inset-bottom)),18vh);pointer-events:none}
 
 </style>
-<link rel="stylesheet" href="./plaza.css?v=8599c82e1e92283c">
-<link rel="stylesheet" href="./plaza-profile.css?v=8599c82e1e92283c">
-<link rel="stylesheet" href="./plaza-wish.css?v=8599c82e1e92283c">
-<link rel="stylesheet" href="./discard.css?v=8599c82e1e92283c">
+<link rel="stylesheet" href="./plaza.css?v=088619e1c28fde2f">
+<link rel="stylesheet" href="./plaza-profile.css?v=088619e1c28fde2f">
+<link rel="stylesheet" href="./plaza-wish.css?v=088619e1c28fde2f">
+<link rel="stylesheet" href="./discard.css?v=088619e1c28fde2f">
 </head><body>
 <section id="splash" aria-label="BlockShire">
 <div class="splash-air" aria-hidden="true"></div>
@@ -36,7 +37,7 @@
   </div>
 </header>
 <main class="welcome">
-  <h1><canvas width="612" height="143" class="brand" aria-label="BlockShire">BlockShire</canvas></h1>
+  <h1><canvas width="788" height="155" class="brand" aria-label="BlockShire">BlockShire</canvas></h1>
   <div class="edition" aria-hidden="true"><img data-art="4000" alt="">FARM &amp; RANCH<img data-art="7006" alt=""></div>
   <nav class="menu" aria-label="Game menu">
     <button class="enter" id="play" disabled><img src="../../art/items/icons/cottage-key.png" alt=""><span>Loading…</span></button>
@@ -50,7 +51,7 @@
 <div id="world" hidden></div><div id="draw" hidden></div><section id="admission" hidden></section>
 <header class="bar" id="hud">
   <button class="glass" id="vitals" data-open="vitals" aria-label="Character status" type="button" hidden></button>
-  <button type="button" class="row glass" id="clock" data-open="forecast" disabled><img class="icon" alt="" src="../../art/items/crops/sprout.png"><span>BlockShire</span><small class="forecast-label">Forecast</small></button>
+  <button type="button" class="row glass" id="clock" data-open="forecast" disabled><img class="icon" alt="" src="./sprout.svg?v=3"><span>BlockShire</span><small class="forecast-label">Forecast</small></button>
   <div class="row">
     <button class="glass" data-open="bag" id="money"></button>
     <button class="glass" id="sync" aria-label="Refresh" title="Refresh">↻</button>
@@ -69,5 +70,5 @@
 <dialog id="review" aria-labelledby="question"><div id="reviewBody"></div></dialog>
 <div id="toast" role="status" hidden></div>
 <noscript>Please enable JavaScript to play BlockShire.</noscript>
-<script type="module" src="./game.mjs?v=386003b938c31fcb"></script>
+<script type="module" src="./game.mjs?v=5ba953fa2ffb589f"></script>
 </body></html>

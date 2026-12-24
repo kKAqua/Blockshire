@@ -1,27 +1,52 @@
-// Original 10-row display alphabet for the stone sign over the market.
+// The BlockShire Pixel capitals, cut from four stone tiles per lit cell.
 const glyphs={
-  B:['1111110','1111111','1100011','1100011','1111110','1111110','1100011','1100011','1111111','1111110'],
-  L:['110000','110000','110000','110000','110000','110000','110000','110000','111111','111111'],
-  O:['0111110','1111111','1100011','1100011','1100011','1100011','1100011','1100011','1111111','0111110'],
-  C:['0111110','1111111','1100011','1100000','1100000','1100000','1100000','1100011','1111111','0111110'],
-  K:['1100011','1100011','1100111','1101110','1111100','1111100','1101110','1100111','1100011','1100011'],
-  S:['0111111','1111111','1100000','1100000','1111110','0111111','0000011','0000011','1111111','1111110'],
-  H:['1100011','1100011','1100011','1100011','1111111','1111111','1100011','1100011','1100011','1100011'],
-  I:['1111','1111','0110','0110','0110','0110','0110','0110','1111','1111'],
-  R:['1111110','1111111','1100011','1100011','1111111','1111110','1101110','1100111','1100011','1100011'],
-  E:['111111','111111','110000','110000','111110','111110','110000','110000','111111','111111']
+  B:['1110','1001','1110','1001','1110'],
+  L:['1000','1000','1000','1000','1111'],
+  O:['0110','1001','1001','1001','0110'],
+  C:['0110','1001','1000','1001','0110'],
+  K:['1001','1010','1100','1010','1001'],
+  S:['0111','1000','0110','0001','1110'],
+  H:['1001','1001','1111','1001','1001'],
+  I:['111','010','010','010','111'],
+  R:['1110','1001','1110','1001','1001'],
+  E:['0111','1000','1110','1000','0111']
+}
+// V3 sprout on the I, at the native 16 × 16 proportions.
+const sprout=[
+  '................',
+  '...........aaaa.',
+  '.aaaa....aabbbca',
+  'adeffaa.abbbfdca',
+  'acdcccdaafbgcdda',
+  '.ahccchgaggcdaa.',
+  '..aghhhgahhccaa.',
+  '...aaaaicaaaa...',
+  '.......aha......',
+  '.......aha......',
+  '.....jjjhjjj....',
+  '...jkllmgmmmj...',
+  '...jmllllmmnnj..',
+  '...jjmnnnoonj...',
+  '....jjjjjjjjj...',
+  '................'
+]
+const palette={
+  a:'#221127',b:'#c5e63b',c:'#96ca24',d:'#9ed125',e:'#daef5b',
+  f:'#b4dc29',g:'#67a51a',h:'#8abe20',i:'#4b4d20',j:'#502b2b',
+  k:'#e79346',l:'#c66536',m:'#b2552f',n:'#974128',o:'#873b26'
 }
 export function lettering(canvas){
-  const cells=[],starts=[],step=8,h=10*step,top=36,depth=18
+  const cells=[],starts=[],step=8,pitch=2*step,h=5*pitch,top=48,depth=18
   let cursor=0
   for(const ch of 'BLOCKSHIRE'){
     const rows=glyphs[ch]
     starts.push(cursor)
     for(const [y,row] of rows.entries())for(const [x,v] of [...row].entries())
-      if(v==='1')cells.push([cursor+x*step,y*step])
-    cursor+=step*(rows[0].length+1)
+      if(v==='1')for(const u of [0,step])for(const t of [0,step])
+        cells.push([cursor+x*pitch+u,y*pitch+t])
+    cursor+=pitch*(rows[0].length+1)
   }
-  const w=cursor-step
+  const w=cursor-pitch
   canvas.width=w+20
   canvas.height=top+h+depth+9
   const c=canvas.getContext('2d')
@@ -70,7 +95,7 @@ export function lettering(canvas){
     if(!has(x,y+step))stamp(x,y+5,step,3,'#777a7a')
   }
   // A few hand-cut seams in the blocks, with a light edge on the split.
-  for(const [i,dx,dy,shape] of [[0,27,0,'ddrdrddld'],[2,2,44,'rrurdr'],[3,35,0,'dlddrdd'],[4,5,66,'dldrrdd'],[5,32,36,'drddlldd'],[6,47,0,'dldddrd'],[8,38,67,'ldddrd'],[9,19,0,'ddlddrd']]){
+  for(const [i,dx,dy,shape] of [[0,27,0,'ddrdrddld'],[2,2,44,'rrurdr'],[3,35,0,'dlddrdd'],[4,5,66,'dldrrdd'],[5,32,36,'drddlldd'],[6,54,0,'dldddrd'],[8,56,67,'ldddrd'],[9,28,0,'ddlddrd']]){
     let x=starts[i]+dx,y=dy
     for(const dir of shape){
       stamp(x+2,y,2,2,'#e0e0d6')
@@ -79,22 +104,9 @@ export function lettering(canvas){
       y+=dir==='u'?-2:dir==='d'?2:0
     }
   }
-  // The sprout shares its stem with the I.
-  const leaves=[
-    '             1111111',
-    '           115555541',
-    '          1554444431',
-    ' 111111  1544443331 ',
-    ' 15555411544333321  ',
-    '  154444143332211   ',
-    '   133443332111     ',
-    '    11233321        ',
-    '      111431        ',
-    '        1431        ',
-    '        1431        ',
-    '        1111        '
-  ]
-  const palette=['','#15211c','#266e3c','#439538','#8acf37','#dbfe69']
-  const start=pos(starts[7]+16,0,0)
-  leaves.forEach((row,y)=>[...row].forEach((v,x)=>{if(+v)rect(start-30+3*x,3*y,3,3,palette[v])}))
+  const scale=3
+  const left=pos(starts[7]+glyphs.I[0].length*pitch/2,0,0)-8*scale
+  sprout.forEach((row,y)=>[...row].forEach((v,x)=>{
+    if(v!=='.')rect(left+scale*x,scale*y,scale,scale,palette[v])
+  }))
 }

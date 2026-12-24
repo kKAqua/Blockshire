@@ -1,6 +1,8 @@
-import {checkedVitality,checkedBeer,foodIds} from './vitality-rules.mjs?v=dde41b935604'
+import {checkedDemand,demandForecast} from './economy.mjs?v=141048aae3e2'
+export {demandForecast}
+import {checkedVitality,checkedBeer,foodIds} from './vitality-rules.mjs?v=141048aae3e2'
 import {getAddress, ZeroAddress, decodeBytes32String, encodeBytes32String, parseUnits} from './ethers.min.js'
-import {createMarket, goodsIds, quote} from '../play/monetary.mjs?v=dde41b935604'
+import {createMarket, goodsIds, quote} from '../play/monetary.mjs?v=141048aae3e2'
 
 // SEED token balances and the pending withdrawal use wei. Policy accounts
 // use integer cents. Keep both lossless all the way to the review dialog.
@@ -74,7 +76,7 @@ export async function readFiscal(c,a,at,totals,timestamp){
     // Use the opening balances of this round at the same block as the quote.
     // x and y match the sandbox pool format (units and SEED, respectively).
     pools[id]={stock:Number(stock),reserve:Number(reserve)/100,x:Number(rule[0]),y:Number(rule[1])/100,
-      demand:Number(rule[2]),paused:rule[4]}
+      demand:Number(rule[2]),paused:rule[4],buys:String(rule[5]??0),sells:String(rule[6]??0)}
     if(cycle)pools[id].cycle={values:[...cycle[0],cycle[1]].map(Number),revision:String(cycle[2]),decay:String(decay)}
     total+=reserve
   }))
@@ -109,6 +111,9 @@ export function poolPrices(s,row){
 // This child is discovered only from an authenticated MonetaryPolicy. Never take
 // an admin transaction destination from an imported plan or a query parameter.
 export const villageAbi=[
+  'function demandRules() view returns(uint16 stockBps,uint16 volumeBps,uint64 revision)',
+  'function setDemandRules(uint16 stockBps,uint16 volumeBps,uint64 revision)',
+  'event DemandRulesChanged(uint16 stockBps,uint16 volumeBps,uint64 revision)',
   'function policy() view returns(address)',
   'function beerRules() view returns(uint16 wheat,uint16 satiety,uint16 stamina,uint32 cooldown,uint64 revision)',
   'function setBeerRules(uint16 wheat,uint16 satiety,uint16 stamina,uint32 cooldown,uint64 expected)',
@@ -184,6 +189,21 @@ export function weightsArgs(values,revision){
   assert(weights.reduce((a,b)=>a+b)===10000,'三项公共预算权重须合计 10,000 基点')
   return [weights,String(revision)]
 }
+export function demandArgs(values,revision){
+  assert(/^\d+$/.test(String(revision))&&BigInt(revision)>0n&&BigInt(revision)<2n**64n,'请刷新村庄需求版本。')
+  return [...checkedDemand(values),String(revision)]
+}
+export async function readDemand(v,at){
+  if(!v.demandRules)return null
+  let result
+  try{result=await v.demandRules(at)}
+  catch(e){
+    if((e.code==='CALL_EXCEPTION'&&e.data==='0x')||(e.code==='BAD_DATA'&&e.value==='0x'))return null
+    throw e
+  }
+  const args=demandArgs(tuple(result,3).slice(0,2),result[2])
+  return {values:args.slice(0,2),revision:args[2]}
+}
 export function beerArgs(values,revision){
   assert(/^\d+$/.test(String(revision))&&BigInt(revision)<2n**64n,'请刷新酒馆酿造版本。')
   return [...checkedBeer(values),String(revision)]
@@ -222,8 +242,8 @@ export async function readVitality(v,at){
   return {values,revision,consumed}
 }
 export async function villageReport(v,at,npc,held){
-  const [[balances,weights,revision],season,[index,samples,shadow],count,sales,cost,vitality,beer]=await Promise.all([
-    v.budgets(at),v.season(at),v.observe(at),v.mealsSold(at),v.salesCents(at),v.costCents(at),readVitality(v,at),readBeer(v,at),
+  const [[balances,weights,revision],season,[index,samples,shadow],count,sales,cost,vitality,beer,demandRules]=await Promise.all([
+    v.budgets(at),v.season(at),v.observe(at),v.mealsSold(at),v.salesCents(at),v.costCents(at),readVitality(v,at),readBeer(v,at),readDemand(v,at),
   ])
   assert(balances.reduce((a,b)=>a+b)===npc&&BigInt(wei(balances[0]))>=held,'公共预算分账或委托预留不符')
   assert(sales>=cost,'酒馆收入低于记账成本')
@@ -240,7 +260,7 @@ export async function villageReport(v,at,npc,held){
     return {values:mealArgs(id,[...units,...buffs,seconds,margin],rev).slice(1,-1).flat(),revision:String(rev),quote}
   }))
   const cpi=samples===7n&&index>0n?{index:String(index),shadow:String(shadow)}:null
-  return {vitality,beer,balances:Array.from(balances,wei),weights:weightsArgs(weights,revision)[0],revision:String(revision),
+  return {vitality,beer,demandRules,balances:Array.from(balances,wei),weights:weightsArgs(weights,revision)[0],revision:String(revision),
     season:Number(season),cpi,samples:String(samples),count:String(count),sales:wei(sales),cost:wei(cost),profit:wei(sales-cost),menu}
 }
 // Daily velocity uses only paid official sales. Gifts, player listings and

@@ -7,7 +7,7 @@
 .forecast-line,.forecast-heading{display:flex;align-items:center;flex-wrap:wrap;gap:3px 10px}
 .forecast-heading{justify-content:space-between;padding-top:4px}
 .forecast-sky{font-size:clamp(22px,4vw,30px)}
-.forecast-until{font:600 13px/1.4 system-ui,sans-serif;color:#d9f4eb;font-variant-numeric:tabular-nums}
+.forecast-until{font:600 13px/1.4 var(--pixel);color:#d9f4eb;font-variant-numeric:tabular-nums}
 #body img.forecast-icon{width:48px;height:48px;filter:drop-shadow(0 3px #0823238c);margin:4px 0 6px}
 .forecast-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 .forecast-grid>p{grid-column:1/-1}

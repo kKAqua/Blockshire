@@ -1,4 +1,4 @@
-import {roomId} from '../vitality.mjs?v=8599c82e1e92283c'
+import {roomId} from '../vitality.mjs?v=088619e1c28fde2f'
 // The read-only renderer has an opaque origin, no RPC access and no transaction API.
 // Only these interaction intents can open a panel in the wallet-owning shell.
 const channel='blockshire:world:3'
@@ -86,7 +86,7 @@ export function mountWorld(container,initial,interact) {
     if(![5,7,9,13,15].includes(n))return
     if(!clips.has(n)){
       clips.set(n,null)
-      import('../../../toolbox/pet-motion.mjs?v=8599c82e1e92283c').then(({study,cadence})=>{
+      import('../../../toolbox/pet-motion.mjs?v=088619e1c28fde2f').then(({study,cadence})=>{
         if(closed)return
         const art=study(n),data={ms:cadence(n,'walk')}
         for(const face of ['front','back','side'])data[face]=art[face+'-walk']
@@ -127,7 +127,7 @@ export function mountWorld(container,initial,interact) {
     const retry=document.createElement('button')
     retry.type='button'
     retry.textContent='Reload scene'
-    retry.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:2px solid #eebb77;color:#fff6de;background:#462938;padding:12px 20px;border-radius:8px;font:bold 15px system-ui;cursor:pointer'
+    retry.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:2px solid #eebb77;color:#fff6de;background:#462938;padding:12px 20px;border-radius:8px;font:bold 15px var(--pixel);cursor:pointer'
     retry.onclick=()=>travel(scene?.id||'farm')
     container.replaceChildren(retry)
     frame=null;loaded=false
@@ -147,7 +147,7 @@ export function mountWorld(container,initial,interact) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=rest1',import.meta.url).href
+    frame.src=new URL('scene.html?v=grid1',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return

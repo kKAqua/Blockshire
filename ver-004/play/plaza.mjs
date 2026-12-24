@@ -1,7 +1,7 @@
-import {mountWorld} from './world/index.mjs?v=8599c82e1e92283c'
-import {connectTrail} from './scout.mjs?v=8599c82e1e92283c'
-import {createPlazaNetwork,plazaText} from './plaza-network.mjs?v=8599c82e1e92283c'
-import {showProfile,readPlazaProfile} from './plaza-profile.mjs?v=8599c82e1e92283c'
+import {mountWorld} from './world/index.mjs?v=088619e1c28fde2f'
+import {connectTrail} from './scout.mjs?v=088619e1c28fde2f'
+import {createPlazaNetwork,plazaText} from './plaza-network.mjs?v=088619e1c28fde2f'
+import {showProfile,readPlazaProfile} from './plaza-profile.mjs?v=088619e1c28fde2f'
 
 const species=['chicken','cow','sheep','pig','duck','bee','peacock','buffalo','alpaca','yak','reindeer']
 const $=id=>document.getElementById(id)
@@ -106,7 +106,7 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     for(const statue of [{id:'sprout',name:'BlockShire Sprout'},{id:'crystal',name:'Moon Crystal'},...art.saved]){
       const item=btn(choices,'',()=>update({...art,figure:statue.id}))
       if(statue.png){const img=add(item,'img');img.alt='';img.src=statue.png}
-      else if(statue.id==='sprout'){const img=add(item,'img');img.src='../../art/items/crops/sprout.png';img.alt=''}
+      else if(statue.id==='sprout'){const img=add(item,'img');img.src='./sprout.svg?v=3';img.alt=''}
       else add(item,'span','◆','crystal')
       add(item,'strong',statue.name)
       item.setAttribute('aria-pressed',String(statue.id===art.figure))

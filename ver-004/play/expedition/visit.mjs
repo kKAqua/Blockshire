@@ -1,8 +1,8 @@
-import {feedPercent} from '../tavern.mjs?v=8599c82e1e92283c'
+import {feedPercent} from '../tavern.mjs?v=088619e1c28fde2f'
 // Single-trip practice renderer. The host has already accepted Scout.
 // Keep the same movement grid, animation phases and camera as the approved farm scene.
-import {study,decodeMotion,drawPose,timing} from '../../../toolbox/pet-motion.mjs?v=8599c82e1e92283c'
-import {practiceVisit} from './preset.mjs?v=8599c82e1e92283c'
+import {study,decodeMotion,drawPose,timing} from '../../../toolbox/pet-motion.mjs?v=088619e1c28fde2f'
+import {practiceVisit} from './preset.mjs?v=088619e1c28fde2f'
 const $=id=>document.getElementById(id)
 const world=$('world'),ctx=world.getContext('2d'),W=768,H=512
 const areas=['Firefly Forest','Tidal Cavern','Aurora Ruins']
@@ -264,7 +264,7 @@ function paint(){
   ctx.globalAlpha=1
   if(overRoad){
     ctx.fillStyle='#241e30ee';ctx.fillRect(338,415,47,21)
-    ctx.font='14px Pixel,monospace';ctx.fillStyle='#ffe4a4';ctx.fillText('Farm',344,430)
+    ctx.font='14px "BlockShire Pixel",monospace';ctx.fillStyle='#ffe4a4';ctx.fillText('Farm',344,430)
   }
   if(aim){
     ctx.strokeStyle='#ffeaae';ctx.lineWidth=2;ctx.beginPath()

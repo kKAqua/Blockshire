@@ -1,9 +1,9 @@
-import {albumTraits} from '../album.mjs?v=8599c82e1e92283c'
-import { paint } from './foil.mjs?v=8599c82e1e92283c'
-import { wheel } from './wheel.mjs?v=8599c82e1e92283c'
-import {pools, cardFor, view, drawOp, equipOp, batchFor, starterFor, revealKey} from './pools.mjs?v=8599c82e1e92283c'
-import {shell, sleeve, heading, booster, deal, front, icon, action, escapeText} from './markup.mjs?v=8599c82e1e92283c'
-import { soundBank, sparkles, tilt, flatten } from './effects.mjs?v=8599c82e1e92283c'
+import {albumTraits} from '../album.mjs?v=088619e1c28fde2f'
+import { paint } from './foil.mjs?v=088619e1c28fde2f'
+import { wheel } from './wheel.mjs?v=088619e1c28fde2f'
+import {pools, cardFor, view, drawOp, equipOp, batchFor, starterFor, revealKey} from './pools.mjs?v=088619e1c28fde2f'
+import {shell, sleeve, heading, booster, deal, front, icon, action, escapeText} from './markup.mjs?v=088619e1c28fde2f'
+import { soundBank, sparkles, tilt, flatten } from './effects.mjs?v=088619e1c28fde2f'
 
 const prefs='blockshire:ver-004-rc4:pack-ui:v1:'
 function read(key,fallback){
@@ -12,7 +12,7 @@ function read(key,fallback){
 function write(key,value){
   try{localStorage.setItem(prefs+key,JSON.stringify(value))}catch{ /* storage is optional */ }
 }
-const css=new URL('./pack.css?v=planting1',import.meta.url).href
+const css=new URL('./pack.css?v=grid1',import.meta.url).href
 
 // Only a verified mint for this wallet can create an unopened pack.
 export function unopenedBundle(account,draws=[]){

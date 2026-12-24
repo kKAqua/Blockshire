@@ -5,7 +5,7 @@
 .identity{display:grid;grid-template-columns:1fr .77fr 1.54fr;align-items:end;gap:12px;padding:12px 17px 16px;border-bottom:1px solid #715365}
 .identity label{min-width:0;display:block;color:var(--gold);font-size:16px;font-weight:500}
 .identity .racePicker{display:block}
-.identity .metal,.identity .racePicker .metal{margin-top:6px;width:100%;min-width:0;height:38px;font:500 17px Pixel,monospace;color:var(--paper);background:linear-gradient(#151830,#20253f);padding:0 10px;border:1px solid #676586;box-shadow:inset 0 2px #0d1021,0 1px #343555;border-radius:4px}
+.identity .metal,.identity .racePicker .metal{margin-top:6px;width:100%;min-width:0;height:38px;font:500 17px "BlockShire Pixel",monospace;color:var(--paper);background:linear-gradient(#151830,#20253f);padding:0 10px;border:1px solid #676586;box-shadow:inset 0 2px #0d1021,0 1px #343555;border-radius:4px}
 .identity .racePicker .metal{padding-right:26px}
 .identity .racePicker svg{right:9px;top:calc(50% - 1px);width:12px}
 .identity input::placeholder{color:#a4a6c0}

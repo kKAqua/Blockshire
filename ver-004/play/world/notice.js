@@ -115,7 +115,7 @@ globalThis.createNoticeBoard=function(onVisible,onRename){
       padding:6px;margin:auto;overflow:visible;border:3px solid #281b2a;
       color:#3e2930;background:#755052;
       box-shadow:inset 0 0 0 2px #efbe75,inset 0 4px #8f593d,0 4px #311c2a,0 14px 30px #120c1c88;
-      font:500 15px/1.45 system-ui,sans-serif;touch-action:pan-y
+      font:500 15px/1.45 var(--pixel);touch-action:pan-y
     }
     #plaza-notices[open]{display:flex;flex-direction:column;height:min(598px,calc(100% - 206px))}
     #plaza-notices::backdrop{background:#100f23a8}
@@ -124,21 +124,21 @@ globalThis.createNoticeBoard=function(onVisible,onRename){
       color:#ffe8b1;background:#24243d;border:2px solid #331f2b;
       box-shadow:inset 0 3px #44415a,inset 0 -3px #15162d
     }
-    #plaza-notices h2{margin:0;font:bold 22px/1 Georgia,serif}
+    #plaza-notices h2{margin:0;font:bold 22px/1 var(--pixel)}
     #plaza-notices canvas{width:222px;max-width:100%;height:auto;image-rendering:pixelated}
     #plaza-notices button{
       width:42px;height:42px;padding:0;flex:none;border:2px solid #efc27b;outline:2px solid #130f20;
       color:#ffe1a9;background:#443142;border-radius:3px;box-shadow:inset 0 -4px #2b1e32,inset 0 3px #6c4b50;
-      font:bold 26px/1 monospace
+      font:bold 26px/1 var(--pixel)
     }
     #plaza-notices button:is(:focus-visible,:hover){color:white;background:#85503d;outline-color:#fff6c6}
     #plaza-notices button.rename{
       width:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;
       margin:7px 3px 9px;padding:0 13px;border:2px solid #fff0b6;outline-color:#361c21;
       background:linear-gradient(#ffe5a2 48%,#f2b958 50%);color:#522a21;
-      box-shadow:inset 0 -4px #cb782f,0 3px #3e2430;font:700 16px/1.1 system-ui,sans-serif
+      box-shadow:inset 0 -4px #cb782f,0 3px #3e2430;font:700 16px/1.1 var(--pixel)
     }
-    #plaza-notices button.rename small{font:bold 13px/1 monospace}
+    #plaza-notices button.rename small{font:bold 13px/1 var(--pixel)}
     #plaza-notices button.rename:is(:hover,:focus-visible){filter:brightness(1.1);outline-color:#fff6c6}
     #plaza-notices section{
       flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
@@ -152,7 +152,7 @@ globalThis.createNoticeBoard=function(onVisible,onRename){
     #plaza-notices article+article{border-top:2px dashed #bd8c57}
     #plaza-notices p{
       margin:0;display:flex;align-items:center;flex-wrap:wrap;gap:5px 9px;
-      font:bold 12px/1.4 ui-monospace,monospace;color:#71442e
+      font:bold 12px/1.4 var(--pixel);color:#71442e
     }
     #plaza-notices strong{
       padding:3px 7px;background:#4d4253;color:#fff2c6;
@@ -160,7 +160,7 @@ globalThis.createNoticeBoard=function(onVisible,onRename){
     }
     #plaza-notices article:first-child strong{background:#93412d;box-shadow:inset 0 -2px #641f21}
     #plaza-notices time{margin-left:auto}
-    #plaza-notices h3{font:bold 23px/1.14 Georgia,serif;margin:12px 0 10px;text-wrap:balance}
+    #plaza-notices h3{font:bold 23px/1.14 var(--pixel);margin:12px 0 10px;text-wrap:balance}
     #plaza-notices ul{list-style:none;margin:0;padding:0}
     #plaza-notices li{padding-left:17px;position:relative}
     #plaza-notices li+li{margin-top:8px}

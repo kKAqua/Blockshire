@@ -1,7 +1,7 @@
 @import "./faces.css?v=studio3";
-@import "./cards.css?v=studio3";
-@import "./gallery.css?v=studio3";
-:host { --type:"Pixelify Sans",monospace; color-scheme:dark; font:16px/1.45 var(--type); color:#fff; }
+@import "./cards.css?v=grid1";
+@import "./gallery.css?v=grid1";
+:host { --type:var(--pixel,"BlockShire Pixel",monospace); color-scheme:dark; font:16px/1.45 var(--type); color:#fff; }
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent }
 button { cursor:pointer; font:inherit; color:inherit; background:none; border:0; padding:0; touch-action:manipulation }
 button:disabled {cursor:default}
