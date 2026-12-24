@@ -1,11 +1,11 @@
-import {kitchenText} from './monetary.mjs?v=a5ded22000e0456d'
-import {mealPlan} from './market.mjs?v=a5ded22000e0456d'
-import {renderMenu} from './tavern.mjs?v=a5ded22000e0456d'
-import {readKitchen,menuSnapshot} from './commodity.mjs?v=a5ded22000e0456d'
-import {toolGauge} from './balance.mjs?v=a5ded22000e0456d'
-import {rainNow,dayLength} from './clock.mjs?v=a5ded22000e0456d'
-import {operation, vendors} from './tool-actions.mjs?v=a5ded22000e0456d'
-import {supportsAnimalBuyback} from './livestock.mjs?v=a5ded22000e0456d'
+import {kitchenText} from './monetary.mjs?v=84d310799733bf12'
+import {mealPlan} from './market.mjs?v=84d310799733bf12'
+import {renderMenu} from './tavern.mjs?v=84d310799733bf12'
+import {readKitchen,menuSnapshot} from './commodity.mjs?v=84d310799733bf12'
+import {toolGauge} from './balance.mjs?v=84d310799733bf12'
+import {rainNow,dayLength} from './clock.mjs?v=84d310799733bf12'
+import {operation, vendors} from './tool-actions.mjs?v=84d310799733bf12'
+import {supportsAnimalBuyback} from './livestock.mjs?v=84d310799733bf12'
 
 const unit=10n**18n
 const money=value=>{
@@ -385,7 +385,7 @@ export function renderErrands(host,ctx){
             if(busy||board.parentNode!==host)return
             busy=true
             try{
-              const plan=await mealPlan(ctx,q)
+              const plan=await mealPlan(ctx,q,snapshot.vitals)
               if(board.parentNode===host)await send(plan)
             }finally{busy=false}
           }})

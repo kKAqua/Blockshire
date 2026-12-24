@@ -1,9 +1,9 @@
-import {albumTraits} from '../album.mjs?v=a5ded22000e0456d'
-import { paint } from './foil.mjs?v=a5ded22000e0456d'
-import { wheel } from './wheel.mjs?v=a5ded22000e0456d'
-import {pools, cardFor, view, drawOp, equipOp, batchFor, starterFor, revealKey} from './pools.mjs?v=a5ded22000e0456d'
-import {shell, sleeve, heading, booster, deal, front, icon, action, escapeText} from './markup.mjs?v=a5ded22000e0456d'
-import { soundBank, sparkles, tilt, flatten } from './effects.mjs?v=a5ded22000e0456d'
+import {albumTraits} from '../album.mjs?v=84d310799733bf12'
+import { paint } from './foil.mjs?v=84d310799733bf12'
+import { wheel } from './wheel.mjs?v=84d310799733bf12'
+import {pools, cardFor, view, drawOp, equipOp, batchFor, starterFor, revealKey} from './pools.mjs?v=84d310799733bf12'
+import {shell, sleeve, heading, booster, deal, front, icon, action, escapeText} from './markup.mjs?v=84d310799733bf12'
+import { soundBank, sparkles, tilt, flatten } from './effects.mjs?v=84d310799733bf12'
 
 const prefs='blockshire:ver-004-rc4:pack-ui:v1:'
 function read(key,fallback){

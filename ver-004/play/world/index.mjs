@@ -1,3 +1,4 @@
+import {roomId} from '../vitality.mjs?v=84d310799733bf12'
 // The read-only renderer has an opaque origin, no RPC access and no transaction API.
 // Only these interaction intents can open a panel in the wallet-owning shell.
 const channel='blockshire:world:3'
@@ -34,6 +35,36 @@ export function readInteraction(message) {
   const [key,min,max]=choices[k],v=message?.detail?.[key]
   if(valid(v,min,max))return [k,{[key]:v}]
 }
+// Coordinates in the original 768 × 512 room paintings. The player and
+// bed are transient layers. Never write them into the author's project.
+const beds=[
+  {bed:[251,245,86,67],pillow:[258,201,66],stand:[289,272]},
+  {bed:[198,297,120,84],pillow:[176,244,-64],stand:[215,330]},
+  {bed:[569,253,92,65],pillow:[561,215,-64],stand:[539,289]}
+]
+const bedLink='game:rest'
+const isBedroom=(scene,data)=>data.restAvailable&&!data.visiting&&scene.kind==='room'&&scene.id===roomId(data.house)
+export function bedroomScene(scene,data){
+  if(!isBedroom(scene,data))return scene
+  const {bed:[x,y,w,h],pillow:[px,py,rotation],stand:[sx,sy]}=beds[data.house]
+  const unit=470/512,place=(x,y)=>({x:65.5+x*unit,y:y*unit})
+  const layers=[...(scene.layers||[])],links=[...(scene.links||[])]
+  const settings={...scene.settings}
+  if(data.sleeping){
+    const [cw,ch]=data.cast[data.hero].cell
+    const scale=52/ch
+    settings.spawn={...place(sx,sy),face:'front'}
+    settings.props={...settings.props,hero:{hidden:true}}
+    layers.push({id:bedLink+'-sprite',type:'npc',actor:data.hero,facing:'front',motion:'idle',
+      name:'Resting hero',...place(px,py+ch*scale/2),w:cw*scale*unit,h:ch*scale*unit,rotation,anim:'float',speed:3.8})
+    links.push({id:bedLink,source:bedLink+'-sprite',trigger:'click',to:'$stay'})
+  }
+  layers.push({id:bedLink+'-cue',type:'text',text:data.sleeping?'Z z z':'Zz',...place(px,py-20),w:42,h:16,
+    weight:800,color:'#ffedb1',size:11,anim:'float',speed:2.4})
+  layers.push({id:bedLink,type:'hot',name:data.sleeping?'Wake up':'Use bed',...place(x,y),w:w*unit,h:h*unit})
+  links.push({id:bedLink,source:bedLink,trigger:'click',to:'$stay'})
+  return {...scene,layers,links,settings}
+}
 export function mountWorld(container,initial,interact) {
   let data={},frame,scene,loaded=false,closed=false,timer,stamp='',flags,seen=new Set()
   // The in-scene reading panel sits above the shell's HUD until dismissal.
@@ -55,7 +86,7 @@ export function mountWorld(container,initial,interact) {
     if(![5,7,9,13,15].includes(n))return
     if(!clips.has(n)){
       clips.set(n,null)
-      import('../../../toolbox/pet-motion.mjs?v=a5ded22000e0456d').then(({study,cadence})=>{
+      import('../../../toolbox/pet-motion.mjs?v=84d310799733bf12').then(({study,cadence})=>{
         if(closed)return
         const art=study(n),data={ms:cadence(n,'walk')}
         for(const face of ['front','back','side'])data[face]=art[face+'-walk']
@@ -116,7 +147,7 @@ export function mountWorld(container,initial,interact) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=names1',import.meta.url).href
+    frame.src=new URL('scene.html?v=rest1',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return
@@ -129,7 +160,7 @@ export function mountWorld(container,initial,interact) {
       const state=snapshot()
       stamp=JSON.stringify(state)
       sentTick=lighting().dayBlock
-      send({type:'boot',...lighting(),scene,arrival,fromRoom,flags,seen:[...seen],cast,art,gear:{hero,house,region},state})
+      send({type:'boot',...lighting(),scene:bedroomScene(scene,data),arrival,fromRoom,flags,seen:[...seen],cast,art,gear:{hero,house,region},state})
     },{once:true})
     frame.addEventListener('error',()=>{if(target===frame)fail()},{once:true})
     timer=setTimeout(fail,35000)
@@ -154,6 +185,7 @@ export function mountWorld(container,initial,interact) {
     if(data.visiting&&m.type==='end-visit')return data.exitVisit?.()
     if(!data.visiting&&scene.kind==='market'&&m.type==='plaza')return data.plaza?.receive(m)
     if(m.type==='link'){
+      if(m.id===bedLink&&isBedroom(scene,data))return interact('vitals',{})
       const link=scene.links?.find(l=>l.id===m.id&&!l.disabled)
       if(!link||data.visiting&&(link.trigger!=='native'||link.write))return
       if(link.write)flags[link.write]=link.value==='toggle'?!flags[link.write]:link.value!=='false'
@@ -181,7 +213,8 @@ export function mountWorld(container,initial,interact) {
       flags=Object.assign(Object.create(null),data.project?.flags)
       seen.clear()
     }
-    if(equipped||changed||!scene){
+    const bedChanged=scene?.kind==='room'&&(old.sleeping!==data.sleeping||old.restAvailable!==data.restAvailable)
+    if(equipped||changed||!scene||bedChanged){
       if(!travel(!scene&&initial.startWorkshop?'workshop':!scene&&initial.startPlaza?'market':equipped?'farm':scene?.id||'farm')&&!travel('farm')&&data.project&&data.cast)fail()
     }else if(loaded){
       if(sentTick!==sky.dayBlock){

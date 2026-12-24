@@ -1,7 +1,7 @@
-import {mealNames} from './tavern.mjs?v=a5ded22000e0456d'
-import {presentOffer} from './admission.mjs?v=a5ded22000e0456d'
-import {node,button,units} from './panels.mjs?v=a5ded22000e0456d'
-import {tokenAmount, enabledPrice} from '../ops/onboarding.mjs?v=a5ded22000e0456d'
+import {mealNames} from './tavern.mjs?v=84d310799733bf12'
+import {presentOffer} from './admission.mjs?v=84d310799733bf12'
+import {node,button,units} from './panels.mjs?v=84d310799733bf12'
+import {tokenAmount, enabledPrice} from '../ops/onboarding.mjs?v=84d310799733bf12'
 import {paymentPlan} from './session.mjs?v=buyback1'
 const label={requestDraw:'Draw a pack',requestAdminDraw:'Draw again from shared supply',claim:'Collect your card',
   deliver:'Complete delivery',equip:'Equip',buy:'Buy',plant:'Plant',fertilize:'Fertilize',water:'Water',harvest:'Harvest',
@@ -13,6 +13,10 @@ export function describe({target,method,args},addresses){
   const recipient=()=>{
     const operator=Object.entries(addresses||{}).find(([,address])=>address===args[0])?.[0]
     return (operator||'Contract')+' · '+args[0].slice(0,6)+'…'+args[0].slice(-4)
+  }
+  if(target==='Village'){
+    if(method==='eat')return 'Consume '+args[1]+' × Farm #'+args[0]+' from your bag'
+    return method==='sleep'?'Sleep in house #'+args[0]:'Wake up now'
   }
   if(target==='FarmRoster'){
     const farm='farm #'+args[0]

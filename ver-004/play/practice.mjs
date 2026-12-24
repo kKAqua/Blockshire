@@ -1,6 +1,7 @@
-import {drawCost,mealBonus} from './tavern.mjs?v=a5ded22000e0456d'
-import {createMarket,updateMarket,quote,trade,revenue,advance as marketDay} from './monetary.mjs?v=a5ded22000e0456d'
-import {recovery,validCounts,defaultCounts,starterCrops,starterLeft} from './starter.mjs?v=a5ded22000e0456d'
+import {newVitals,refreshVitals,wakeUp,effort,discountedWear,eatFromBag} from './vitality.mjs?v=84d310799733bf12'
+import {drawCost,mealBonus} from './tavern.mjs?v=84d310799733bf12'
+import {createMarket,updateMarket,quote,trade,revenue,advance as marketDay} from './monetary.mjs?v=84d310799733bf12'
+import {recovery,validCounts,defaultCounts,starterCrops,starterLeft} from './starter.mjs?v=84d310799733bf12'
 // A disposable training field, independent of accounts and transactions.
 // Use Ver. 004 starting costs and deterministic example yields. The Editor
 // adds per-farm growth effects. No rounding lottery or produce quotas.
@@ -85,6 +86,7 @@ export function watchPracticeRules(s,bridge,changed){
           // The contract closes an outstanding UTC day before accepting a new menu.
           if(plan&&s.market.day<Math.floor(Date.now()/86400000))marketDay(s.market)
           updateMarket(s.market,plan)
+          refreshVitals(s.vitals,plan?.vitality)
         }catch{return}
         changed()
       }
@@ -155,6 +157,7 @@ export function planting(s,crop=starterCrops[s.climate??0]){
 export function createPractice(withPlaza=false,{character=0,starterCounts,usedCharacters=[],plan}={}){
   const market=createMarket(plan)
   const s={
+    vitals:newVitals(plan?.vitality),carrot:0,corn:0,strawberry:0,milk:0,
     tick:0,_balance:0,get seed(){return this._balance/100},set seed(value){this._balance=Math.round(value*100)},claimed:false,tools:[0,0,0,0,0],market,repairEscrow:0,
     water:rules.wellCapacity,get well(){return 100*this.water/rules.wellCapacity},
     can:0,bucket:0,wheat:0,sugarcane:0,potato:0,eggs:0,chickens:0,loose:[],serial:0,neighbor:null,
@@ -169,6 +172,7 @@ export function createPractice(withPlaza=false,{character=0,starterCounts,usedCh
 }
 export function equipCharacter(s,id){
   check(id===null||amount(id),'Choose a character.')
+  if(s.character!==id&&s.vitals.sleeping)wakeUp(s.vitals)
   s.character=id
   if(id==null||s.usedCharacters.has(id))return false
   s.usedCharacters.add(id)
@@ -343,12 +347,13 @@ function spendTool(s,i,points){
   if(i<2){
     // Wear is in ten-thousandths. Excess wear on the last use breaks
     // this copy only, even if a spare is already in the bag.
-    const left=Math.round(queue[0]*10000)-points*(10000-mealBonus(s.meal,0))
+    const left=Math.round(queue[0]*10000)-discountedWear(s.vitals,points*(10000-mealBonus(s.meal,0)))
     if(left<=0)queue.shift()
     else queue[0]=left/10000
     setPracticeTools(s,i,queue)
     return left<=0
   }
+  points=discountedWear(s.vitals,points)
   while(points>=queue[0])points-=queue.shift()
   if(points)queue[0]-=points
   setPracticeTools(s,i,queue)
@@ -372,14 +377,14 @@ function expand(s,i,isPen){
   const slot=slots[i],id=isPen?3:2,n=isPen?1:rules.hoeWear[i]
   check(slot?.locked,'Choose a locked '+place+'.')
   check(i===0||!slots[i-1].locked,'Open '+place+' '+(slots.findIndex(x=>x.locked)+1)+' first.')
-  tool(s,id,n)
+  tool(s,id,discountedWear(s.vitals,n))
   pay(s,(isPen?rules.penCost:rules.plotCost)[i])
   spendTool(s,id,n)
   slot.locked=false
   if(isPen&&s.rain)slot.level=slot.capacity
   return isPen?'Pen '+(i+1)+' opened. The hammer broke.':'Plot '+(i+1)+' opened.'
 }
-export const produceIds={wheat:4000,potato:4002,sugarcane:4007,eggs:6000}
+export const produceIds={wheat:4000,potato:4002,sugarcane:4007,eggs:6000,carrot:4001,corn:4004,strawberry:4006,milk:6001}
 export function produceQuote(s,key,side){
   const id=produceIds[key]
   return quote(s.market,id,side,side==='sell'?s[key]:1)
@@ -409,6 +414,18 @@ export function act(s,action,i=0,j=action==='deposit'?1:0){
   check(Number.isInteger(i)&&Number.isInteger(j),'Select a valid spot.')
   if(s.canPlay===false&&!['cancelAnimal','disposeAnimal','invite'].includes(action))
     throw Error('Equip a character, a farm and its house to play.')
+  if(action==='eat'){
+    eatFromBag(s,i,j)
+    return 'Food consumed.'
+  }
+  // Apply effort only after the underlying action commits. A rejected
+  // expansion or failed harvest must leave sleep and both bars intact.
+  const next=effort(s.vitals,action)
+  const outcome=practiceAction(s,action,i,j)
+  if(next)Object.assign(s.vitals,next)
+  return outcome
+}
+function practiceAction(s,action,i,j){
   switch(action){
     case 'rain':
       s.rain=!s.rain

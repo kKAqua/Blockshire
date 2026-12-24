@@ -1,23 +1,24 @@
-import {bindMonetary,readMealEffect} from './commodity.mjs?v=a5ded22000e0456d'
-import {readCounts,readPlanting} from './starter.mjs?v=a5ded22000e0456d'
-import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=a5ded22000e0456d'
-import {aggregate} from './rpc-aggregate.mjs?v=a5ded22000e0456d'
-import {validPlan,verifyTargets} from './actions.mjs?v=a5ded22000e0456d'
+import {readVitals} from './vitality.mjs?v=84d310799733bf12'
+import {bindMonetary,readMealEffect} from './commodity.mjs?v=84d310799733bf12'
+import {readCounts,readPlanting} from './starter.mjs?v=84d310799733bf12'
+import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=84d310799733bf12'
+import {aggregate} from './rpc-aggregate.mjs?v=84d310799733bf12'
+import {validPlan,verifyTargets} from './actions.mjs?v=84d310799733bf12'
 import {BrowserProvider, Contract, getAddress, sha256, keccak256} from '../ops/ethers.min.js'
-import {verifyLive, network, check, circleUSDC, publicActions} from '../ops/deploy-core.mjs?v=a5ded22000e0456d'
-import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../ops/onboarding.mjs?v=a5ded22000e0456d'
-import {bindFarmRoster,readFarmRoster,farmView,farmSteps,checkFarmIntent} from './farm-wallet.mjs?v=a5ded22000e0456d'
-import {bindPaidDraw,hasMail} from './release.mjs?v=a5ded22000e0456d'
-import {readBoard} from './board.mjs?v=a5ded22000e0456d'
-import {readFarmRules,readGearRules} from './balance.mjs?v=a5ded22000e0456d'
-import {validSpeed} from './clock.mjs?v=a5ded22000e0456d'
-import {readRanch} from './ranch.mjs?v=a5ded22000e0456d'
-import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=a5ded22000e0456d'
+import {verifyLive, network, check, circleUSDC, publicActions} from '../ops/deploy-core.mjs?v=84d310799733bf12'
+import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../ops/onboarding.mjs?v=84d310799733bf12'
+import {bindFarmRoster,readFarmRoster,farmView,farmSteps,checkFarmIntent} from './farm-wallet.mjs?v=84d310799733bf12'
+import {bindPaidDraw,hasMail} from './release.mjs?v=84d310799733bf12'
+import {readBoard} from './board.mjs?v=84d310799733bf12'
+import {readFarmRules,readGearRules} from './balance.mjs?v=84d310799733bf12'
+import {validSpeed} from './clock.mjs?v=84d310799733bf12'
+import {readRanch} from './ranch.mjs?v=84d310799733bf12'
+import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=84d310799733bf12'
 
 const chain = '0x14a34'
 const pins = {
   'manifest.json': 'practice',
-  'data.json': 'e7f21065b3d575d9adaf2460d39acbe121d2fb9a1c843125c9150cd5e0ecbe1b',
+  'data.json': '35c804152ea00b73e995f5fc2dc88879cc9bbef116e6414b098d2f269ad50a91',
 }
 async function load(name) {
   const resp = await fetch(new URL('../ops/'+name,import.meta.url), {mode:'same-origin',redirect:'error',cache:'no-cache'})
@@ -183,14 +184,14 @@ export async function loadState(c,a,account,provider,rows,selection) {
   state.rules=rules
   state.gearRules=gearRules
   for(const tool of state.tools)tool.limit=gearRules.limits[tool.id]
-  const [[calendar,weather],ranch,items,goods,mail,meal]=await Promise.all([
+  const [[calendar,weather],ranch,items,goods,mail,meal,vitals]=await Promise.all([
     c.Homestead.worldAt(farm,tick,pinned),
     readRanch({c,a,account,state,rows,at:pinned}),
     c.Items.balanceOfBatch(Array(7).fill(account),[7000,7001,7002,7003,7004,7005,7006],pinned),
     c.Farm.balanceOfBatch(Array(22).fill(account),Array.from({length:22},(_,i)=>i<11?5000+i:6000+i-11),pinned),
-    hasMail({account,a,c},state.journey.draws[1].equippedToken,pinned),readMealEffect(c,account,pinned),
+    hasMail({account,a,c},state.journey.draws[1].equippedToken,pinned),readMealEffect(c,account,pinned),readVitals(c,account,pinned),
   ])
-  return Object.assign(state,{calendar,weather:Number(weather),ranch,items,goods,tick,mail,meal})
+  return Object.assign(state,{calendar,weather:Number(weather),ranch,items,goods,tick,mail,meal,vitals})
 }
 
 const txKey=who=>'bs:84532:004-rc4:tx:'+who.toLowerCase()
@@ -329,7 +330,7 @@ export async function connect(wallet, assets, report, changed) {
     opening=false
     for(const e of events)wallet.on?.(e,changed)
     async function discoverWish(at){
-      const {bindWish}=await import('./plaza-wish.mjs?v=a5ded22000e0456d')
+      const {bindWish}=await import('./plaza-wish.mjs?v=84d310799733bf12')
       await identity()
       const code=await bindWish({a,c,provider},Contract,at)
       m.wishingPool={address:a.WishingPool,codeHash:keccak256(code)}

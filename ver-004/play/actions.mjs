@@ -1,7 +1,8 @@
-import {commodity} from './commodity.mjs?v=a5ded22000e0456d'
+import {commodity} from './commodity.mjs?v=84d310799733bf12'
 // Only the player's published contracts can be destinations or operators.
 // Display data, imported artwork and scene messages never describe calls.
 const actions={
+  Village:'eat sleep wake',
   Monetary:'trade buyMeal',
   PaidDraw:'buyDraw claimPaid settlePaid renameCharacter paidRename',
   FarmRoster:'addFarm addWithHouse replaceWithHouse changeHouse clearHouse dropFarm',
@@ -57,6 +58,14 @@ export function feedData(slot,revision,expectedMeals,portion){
 export function playerAction(a,{target,method,args,farmKey},account){
   if(!Object.hasOwn(actions,target)||!actions[target].split(' ').includes(method)||!Array.isArray(args))return false
   if(farmKey!==undefined&&(!a.FarmRoster||!Number.isSafeInteger(farmKey)||farmKey<0))return false
+  if(target==='Village'){
+    if(!a.Village||!a.Monetary||farmKey!==undefined)return false
+    if(method==='wake')return !args.length
+    const version=args.at(-1)
+    if(!revision(version)||!version)return false
+    if(method==='sleep')return args.length===2&&validId(args[0])&&args[0]<=BigInt(Number.MAX_SAFE_INTEGER)
+    return args.length===3&&[4001n,4004n,4006n,6001n].includes(args[0])&&positive(args[1])&&args[1]<=100n
+  }
   if(target==='Monetary'){
     if(method==='buyMeal'){
       const [dish,version,price,expires]=args
@@ -223,7 +232,7 @@ function paired(a,{target,method,args:[operator,value]},next){
 }
 export function validPlan(a,steps,account){
   if(!Array.isArray(steps)||!steps.length||!steps.every(step=>playerAction(a,step,account)))return false
-  if(steps.length!==1&&steps.some(s=>s.method==='sellAnimalAt'||s.target==='FarmRoster'))return false
+  if(steps.length!==1&&steps.some(s=>s.method==='sellAnimalAt'||s.target==='FarmRoster'||s.target==='Village'))return false
   if(steps.some(s=>s.target==='Monetary')&&!(steps.length===1||
       steps.length===2&&['approve','setApprovalForAll'].includes(steps[0].method)&&steps[1].method==='trade'||
       steps.length===2&&steps[0].target==='Seed'&&steps[0].method==='approve'&&steps[1].method==='buyMeal'))return false
@@ -249,6 +258,7 @@ export async function verifyTargets(a,m,steps,provider,digest){
   const names=new Set(steps.map(s=>s.target))
   if(m.farmRoster){names.add('Homestead');names.add('FarmRoster')}
   if(steps.some(s=>s.method==='sellAnimalAt'))names.add('RoundPolicy')
+  if(names.has('Village'))names.add('Monetary')
   if(names.has('Monetary')){names.add('Seed');names.add('Farm')}
   if(names.has('PaidDraw')||names.has('WishingPool'))names.add('Genesis')
   if(steps.some(s=>s.method==='activate'))names.add('USDC')
@@ -262,7 +272,7 @@ export async function verifyTargets(a,m,steps,provider,digest){
     names.add(s.args[1]===a.RoundPolicy?'RoundPolicy':'FarmBalance')
   const block=await provider.getBlockNumber()
   await Promise.all([...names].map(async target=>{
-    const child=target==='Monetary'?m.monetary:target==='WishingPool'?m.wishingPool:target==='FarmRoster'?m.farmRoster:target==='PaidDraw'?m.paidDraw:null
+    const child=target==='Village'?m.monetary?.village:target==='Monetary'?m.monetary:target==='WishingPool'?m.wishingPool:target==='FarmRoster'?m.farmRoster:target==='PaidDraw'?m.paidDraw:null
     const address=child?child.address:m.addresses[target]
     const hash=child?child.codeHash:m.codeHashes[target]
     if(!address||a[target]!==address||!hash)throw Error('No verified publication for '+target+'.')

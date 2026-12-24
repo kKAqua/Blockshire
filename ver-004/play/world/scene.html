@@ -42,7 +42,11 @@ button:hover,button:focus-visible{color:white;border-color:#fff8cc;background:#6
 @media(max-width:820px),(max-height:540px){
   body.in-plaza:not(.south) #near{bottom:134px}
 }
+#placed [aria-label="Resting hero"]{clip-path:inset(0 0 40%);filter:brightness(.88)}
+body:has(#placed [aria-label="Resting hero"]) :is(#world,#near,#stick,#action){pointer-events:none}
+body:has(#placed [aria-label="Resting hero"]) :is(#near,#stick,#action){visibility:hidden}
 </style>
+<script defer src="rest.js?v=1"></script>
 <script defer src="../forest.js?v=forge2"></script>
 <script defer src="../coast.js?v=crossings4"></script>
 <script defer src="../bridge.js?v=crossings4"></script>

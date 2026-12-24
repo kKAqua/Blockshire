@@ -1,14 +1,14 @@
 import {formatEther} from '../ops/ethers.min.js'
-import {supportsAnimals} from './livestock.mjs?v=a5ded22000e0456d'
-import {renderMarket} from './market.mjs?v=a5ded22000e0456d'
-import {renderRanch} from './ranch.mjs?v=a5ded22000e0456d'
-import {renderAtlas,renderFarmBag} from './atlas.mjs?v=a5ded22000e0456d'
-import {renderAlbum} from './album.mjs?v=a5ded22000e0456d'
-import {renderForecast} from './forecast.mjs?v=a5ded22000e0456d'
-import {renderField,renderFertilizer} from './field.mjs?v=a5ded22000e0456d'
-import {renderErrands,renderToolRack} from './errands.mjs?v=a5ded22000e0456d'
-import {characterStarter,renderCharacterName} from './admission.mjs?v=a5ded22000e0456d'
-import {equipOp} from './draw/pools.mjs?v=a5ded22000e0456d'
+import {supportsAnimals} from './livestock.mjs?v=84d310799733bf12'
+import {renderMarket} from './market.mjs?v=84d310799733bf12'
+import {renderRanch} from './ranch.mjs?v=84d310799733bf12'
+import {renderAtlas,renderFarmBag} from './atlas.mjs?v=84d310799733bf12'
+import {renderAlbum} from './album.mjs?v=84d310799733bf12'
+import {renderForecast} from './forecast.mjs?v=84d310799733bf12'
+import {renderField,renderFertilizer} from './field.mjs?v=84d310799733bf12'
+import {renderErrands,renderToolRack} from './errands.mjs?v=84d310799733bf12'
+import {characterStarter,renderCharacterName} from './admission.mjs?v=84d310799733bf12'
+import {equipOp} from './draw/pools.mjs?v=84d310799733bf12'
 
 export function node(host,tag,value,cls){
   const el=document.createElement(tag)
@@ -44,6 +44,7 @@ function bag(host,ctx){
   const {state:s,rows,open,perform,performMany,c}=ctx
   node(host,'h3',units(s.balance)+' SEED')
   if(!s.active)return
+  if(s.playing&&s.vitals)button(host,'Food & rest',()=>open('vitals'),'secondary')
   renderFarmBag(host,ctx)
   if(s.playing)renderToolRack(host,{state:s,rows})
   const gear=node(host,'div',null,'album')
@@ -230,6 +231,7 @@ export async function renderPanel(host,ctx){
         }
       }
     }
+    if(s.playing&&s.vitals)button(host,'Food & rest',()=>open('vitals'))
     if(s.active)button(host,'Equipment & bag',()=>open('bag'))
     button(host,'Refresh',()=>ctx.refresh(),'secondary')
     button(host,'Guide',()=>open('help'),'secondary')

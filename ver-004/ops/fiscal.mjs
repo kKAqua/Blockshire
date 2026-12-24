@@ -1,5 +1,6 @@
+import {checkedVitality,foodIds} from './vitality-rules.mjs?v=c5b9496de351'
 import {getAddress, ZeroAddress, decodeBytes32String, encodeBytes32String, parseUnits} from './ethers.min.js'
-import {createMarket, goodsIds, quote} from '../play/monetary.mjs?v=dc99f106da27'
+import {createMarket, goodsIds, quote} from '../play/monetary.mjs?v=c5b9496de351'
 
 // SEED token balances and the pending withdrawal use wei. Policy accounts
 // use integer cents. Keep both lossless all the way to the review dialog.
@@ -95,6 +96,13 @@ export function poolPrices(s,row){
 // an admin transaction destination from an imported plan or a query parameter.
 export const villageAbi=[
   'function policy() view returns(address)',
+  'function foodConsumed(uint256 item) view returns(uint256)',
+  'function vitalityRules() view returns(uint32[40] values,uint64 revision)',
+  'function setVitalityRules(uint32[40] values,uint64 revision)',
+  'event VitalityChanged(uint64 revision)',
+  'event Rested(address indexed player,uint256 indexed house,bool sleeping)',
+  'event Ate(address indexed player,uint256 indexed item,uint256 units)',
+  'event Activity(address indexed player,uint8 action,uint256 stamina,uint256 satiety)',
   'function meal(uint8 id) view returns(uint16[4] units,uint16[4] buffs,uint32 secondsActive,uint16 markupBps,uint64 revision)',
   'function quoteMeal(uint8 id) view returns(uint256 costWei,uint256 priceWei)',
   'function setMeal(uint8 id,uint16[4] units,uint16[4] buffs,uint32 secondsActive,uint16 markupBps,uint64 revision)',
@@ -146,9 +154,29 @@ export function weightsArgs(values,revision){
   assert(weights.reduce((a,b)=>a+b)===10000,'三项公共预算权重须合计 10,000 基点')
   return [weights,String(revision)]
 }
+export function vitalityArgs(values,revision){
+  assert(/^\d+$/.test(String(revision))&&BigInt(revision)<2n**64n,'请刷新人物状态版本。')
+  return [checkedVitality(values),String(revision)]
+}
+// Older village contracts have no getter. Only an empty result or an empty
+// selector revert indicates an unsupported interface. Other errors must surface.
+export async function readVitality(v,at){
+  if(!v.vitalityRules)return null
+  let result
+  try{ result=await v.vitalityRules(at) }
+  catch(e){
+    if((e.code==='CALL_EXCEPTION'&&e.data==='0x')||(e.code==='BAD_DATA'&&e.value==='0x'))return null
+    throw e
+  }
+  const [values,revision]=vitalityArgs(result[0],result[1])
+  // Keep personal consumption separate from transfers, supply burns and
+  // paid meals. This matches the same pinned block as the rules.
+  const consumed=await Promise.all(foodIds.map(async id=>String(await v.foodConsumed(id,at))))
+  return {values,revision,consumed}
+}
 export async function villageReport(v,at,npc,held){
-  const [[balances,weights,revision],season,[index,samples,shadow],count,sales,cost]=await Promise.all([
-    v.budgets(at),v.season(at),v.observe(at),v.mealsSold(at),v.salesCents(at),v.costCents(at),
+  const [[balances,weights,revision],season,[index,samples,shadow],count,sales,cost,vitality]=await Promise.all([
+    v.budgets(at),v.season(at),v.observe(at),v.mealsSold(at),v.salesCents(at),v.costCents(at),readVitality(v,at),
   ])
   assert(balances.reduce((a,b)=>a+b)===npc&&BigInt(wei(balances[0]))>=held,'公共预算分账或委托预留不符')
   assert(sales>=cost,'酒馆收入低于记账成本')
@@ -165,7 +193,7 @@ export async function villageReport(v,at,npc,held){
     return {values:mealArgs(id,[...units,...buffs,seconds,margin],rev).slice(1,-1).flat(),revision:String(rev),quote}
   }))
   const cpi=samples===7n&&index>0n?{index:String(index),shadow:String(shadow)}:null
-  return {balances:Array.from(balances,wei),weights:weightsArgs(weights,revision)[0],revision:String(revision),
+  return {vitality,balances:Array.from(balances,wei),weights:weightsArgs(weights,revision)[0],revision:String(revision),
     season:Number(season),cpi,samples:String(samples),count:String(count),sales:wei(sales),cost:wei(cost),profit:wei(sales-cost),menu}
 }
 // Daily velocity uses only paid official sales. Gifts, player listings and

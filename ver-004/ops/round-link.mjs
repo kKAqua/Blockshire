@@ -1,6 +1,6 @@
 // A shared record is only a candidate. Every connection still goes through
 // network, verifyLive, the Genesis receipt and the caller's own ABI.
-import { atomicGroups, circleUSDC, files, physicalRoles, publicActions } from './deploy-core.mjs?v=dc99f106da27'
+import { atomicGroups, circleUSDC, files, physicalRoles, publicActions } from './deploy-core.mjs?v=c5b9496de351'
 
 export const roundKey = 'blockshire:ver-004-rc4:usdc:completed:v1'
 const workspace = 'blockshire:qa002:toolbox:v1'

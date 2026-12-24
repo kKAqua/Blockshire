@@ -111,6 +111,11 @@ function preview(){
     prices.setAttribute('asset',key)
     root.append(prices)
   }
+  if(a===live&&['GenesisCharacters','Houses'].includes(a.collection)){
+    const rules=document.createElement('bs-vitality')
+    rules.setAttribute('asset',key)
+    root.append(rules)
+  }
   const revisions=node('div','','row versions'), select=node('select')
   select.setAttribute('aria-label','历史版本')
   history.forEach((v,i)=>select.add(new Option('定稿 v'+v.revision+(i===0?' · 当前':''),v.revision,false,v===a)))

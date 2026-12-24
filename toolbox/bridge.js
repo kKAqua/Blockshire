@@ -141,6 +141,14 @@
       return true
     })
   }
+  // The bridge validates records before exposing them in any of the tools,
+  // including when there is no preview UI loaded in the current page.
+  function validVitality(v){
+    return list(v,40)&&v.every((n,i)=>i<2?positive(n,10,1000):i<4?positive(n,1,86400):
+      i<7?positive(n,1000,50000):i<11?positive(n,1,1000):
+      i===11?positive(n,0,5000):i<21?positive(n,0,10000):i===21?positive(n,0,20000):positive(n,0,1000))&&
+      v[9]<=v[8]&&v[8]<v[7]&&v[7]<=v[0]&&v[10]<=v[1]&&v[14]<=v[13]
+  }
   // Each entry previews one pool in isolation, using the same global budget.
   function validEconomy(v){
     if(v?.target!=null&&!positive(v.target,1,65535))return false
@@ -152,7 +160,8 @@
       positive(row[2],60,86400)&&positive(row[3],0,5000))))return false
     if(v?.seasonRules!==undefined&&(!shape(v.seasonRules,Array.from({length:27},(_,i)=>String(i<16?4000+i:5984+i)))||
       !Object.values(v.seasonRules).every(row=>list(row,5)&&row.every((n,i)=>i===4?positive(n,0,500):positive(n,8000,13000)))))return false
-    const additions=['budget','menu','seasonRules'].filter(k=>v?.[k]!==undefined)
+    if(v?.vitality!==undefined&&!validVitality(v.vitality))return false
+    const additions=['budget','menu','seasonRules','vitality'].filter(k=>v?.[k]!==undefined)
     if(!shape(v,[...additions,'schema','cap','supply','rateBps','activityBps',...(v?.target===undefined?[]:['target']),...(v?.kitchen===undefined?[]:['kitchen']),'cpiBps','dayLimit','taxBps','p2pBps','income','shares','pools'])||
       v.schema!==1||!positive(v.cap)||!positive(v.supply,0,v.cap)||!positive(v.dayLimit,0,v.cap)||
       !positive(v.income,0,v.supply)||!positive(v.cpiBps,0)||!positive(v.rateBps,0,10000)||
@@ -360,7 +369,7 @@
     operatingDefaults,
     saveEconomy(value,expected){
       if(legacy||tool!=='admin'||script.dataset.round!==release||!positive(expected,0)||!validEconomy(value))
-        throw Error('请在 Ver. 004 Dashboard 核对试算余额、酒馆配方、交易税率和五项预算')
+        throw Error('请在 Ver. 004 Dashboard 核对人物状态、试算余额、酒馆配方、交易税率和预算')
       return write('economy','',clone(value),expected)
     },
     saveDraw(value,expected){
@@ -391,7 +400,7 @@
     on(handler){listeners.add(handler);return ()=>listeners.delete(handler)}
   })
   if(!legacy && typeof customElements!=='undefined' &&
-     (tool==='assets'||tool==='editor'||(tool==='admin'&&script.dataset.round===release))){
+     (tool==='assets'||tool==='studio'||tool==='editor'||(tool==='admin'&&script.dataset.round===release))){
     const moduleURL=new URL('economy-ui.mjs',root)
     moduleURL.search=new URL(script.src).search
     import(moduleURL.href).catch(e=>console.warn('SEED preview unavailable',e))

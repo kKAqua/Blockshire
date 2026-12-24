@@ -1,4 +1,5 @@
-import {toolGauge} from './balance.mjs?v=a5ded22000e0456d'
+import {condition,readVitals} from './vitality.mjs?v=84d310799733bf12'
+import {toolGauge} from './balance.mjs?v=84d310799733bf12'
 // A quote identifies a single zero-based step. Never approve an inferred price.
 const check=(ok,message='Expansion changed. Refresh the farm.')=>{if(!ok)throw Error(message)}
 const seed=value=>{
@@ -32,17 +33,21 @@ export async function expansionQuote(ctx,pen,index,blockTag){
   const {state,c,a,account}=ctx,k=kind(pen,index)
   check(state.playing&&state.account===account)
   const at={blockTag:blockTag??Number(await ctx.provider.send('eth_blockNumber',[]))}
-  const [next,[cost,wearCost],held,balance,allowance,paused,playing,limit]=await Promise.all([
+  const [next,[cost,wearCost],held,balance,allowance,paused,playing,limit,vitals]=await Promise.all([
     c.Workshop[k.read](account,at),c.Workshop.expansionCost(pen,index,at),
     c.Items.balanceOf(account,k.id,at),c.Seed.balanceOf(account,at),
     c.Seed.allowance(account,a.Workshop,at),c.RoundPolicy.paused(4,at),c.Homestead.canPlay(account,at),c.TalentLogic.durability(k.id,at),
+    state.vitals?readVitals(c,account,at):null,
   ])
   check(playing&&cost>0n&&wearCost>0n&&wearCost<=limit&&index>=Number(next))
-  const {available,count}=await durability(c,account,{...k,limit},held,wearCost,at)
+  check(!state.vitals||vitals)
+  const status=vitals?condition(vitals):null
+  const wear=wearCost-wearCost*BigInt(status?.wear||0)/10000n
+  const {available,count}=await durability(c,account,{...k,limit},held,wear,at)
   const reason=Number(next)!==index?'Unlock '+k.label.toLowerCase()+' '+(Number(next)+1)+' first.':
-    paused?'Expansion is paused.':available<wearCost?'Visit the Workshop in the Market for '+(pen?'a hammer.':'another hoe.'):
+    paused?'Expansion is paused.':status?.blocked?'Exhausted. Rest or eat before expanding.':available<wear?'Visit the Workshop in the Market for '+(pen?'a hammer.':'another hoe.'):
     balance<cost?'You need '+seed(cost-balance)+' more.':''
-  return {pen,index,cost,wearCost,available,count,balance,held,approve:allowance<cost,reason}
+  return {pen,index,cost,wearCost,wear,revision:vitals?.revision,available,count,balance,held,approve:allowance<cost,reason}
 }
 
 export async function planExpansion(ctx,shown){
@@ -50,16 +55,16 @@ export async function planExpansion(ctx,shown){
   const validate=async()=>{
     const quote=await expansionQuote(ctx,pen,index)
     check(!quote.reason,quote.reason)
-    for(const key of ['cost','wearCost','count','available','approve'])check(quote[key]===shown[key])
+    for(const key of ['cost','wearCost','wear','revision','count','available','approve'])check(quote[key]===shown[key])
   }
   await validate()
   const steps=[]
   if(shown.approve)steps.push({target:'Seed',method:'approve',args:[ctx.a.Workshop,shown.cost]})
   steps.push({target:'Workshop',method:'unlockChecked',args:[pen,index,shown.cost,shown.wearCost]})
-  const hammer=shown.count===1&&shown.available===shown.wearCost?'break one hammer':'use '+shown.wearCost+' hammer durability'
+  const hammer=shown.count===1&&shown.available===shown.wear?'break one hammer':'use '+shown.wear+' hammer durability'
   const summary='Spend '+seed(shown.cost)+' and '+(pen?hammer+' to open three animal spots.':
-    'use '+shown.wearCost+' durability across '+shown.count+' hoe'+(shown.count===1?'':'s')+' to open one plot.')
-  return {title,summary,steps,validate}
+    'use '+shown.wear+' durability across '+shown.count+' hoe'+(shown.count===1?'':'s')+' to open one plot.')
+  return {title,summary:summary+(shown.wear<shown.wearCost?' Energized discount included. Base cost is '+shown.wearCost+' if the bonus expires.':''),steps,validate}
 }
 
 export async function renderExpansion(host,ctx,pen,index){
@@ -88,8 +93,8 @@ export async function renderExpansion(host,ctx,pen,index){
     const q=await expansionQuote(ctx,pen,index,ctx.state.blockTag)
     if(!live())return
     status.textContent='You have '+seed(q.balance)+' · '+q.held+' × '+k.name
-    el('strong',seed(q.cost)+' + '+q.wearCost+(pen?' hammer durability':' hoe durability'))
-    if(pen&&q.held)el('small',q.count===1&&q.available===q.wearCost?'This will break one hammer.':q.available+' hammer durability left.','muted')
+    el('strong',seed(q.cost)+' + '+q.wear+(pen?' hammer durability':' hoe durability'))
+    if(pen&&q.held)el('small',q.count===1&&q.available===q.wear?'This will break one hammer.':q.available+' hammer durability left.','muted')
     if(!pen&&q.held)el('small',q.available+' durability on the first '+q.count+' hoe'+(q.count===1?'':'s')+'.','muted')
     if(q.reason)el('p',q.reason,'warn')
     else{

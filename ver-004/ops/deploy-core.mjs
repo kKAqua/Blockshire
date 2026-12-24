@@ -53,7 +53,8 @@ export function checkFeederRuntime(code) {
 // The clone's 45-byte ERC-1167 runtime must point to this exact target. The
 // logic contains no immutable substitutions, so its runtime is release-pinned.
 // Linux, Foundry v1.11.0, solc 0.8.30. Includes the natural lifetime cutoff.
-const currentLogicHash = '0xe837e198f90228ee9737205ed50ee8058340ed46bb097ff620709241b9258b43'
+// Linked gameplay sources are included in the Solidity metadata, including IVitality.
+const currentLogicHash = '0x054d4b8008c7ee04e66de9e7badd1694b170056abea7c65089bdc258aefeed5c'
 const fixedLogicHash = '0x51a4aa32bfa9ecb807f09e007983c03036d3e62df1691b4ce3a201822b19c849'
 const legacyLogicHash = '0x38fec1dac5be39a75f496b3a151a3c0ff1feefcaf9add27198b241d184547930'
 export function balanceProxyRuntime(factory) {
@@ -124,6 +125,7 @@ export function checkReleaseInterface(tag,modules,profile='sepolia') {
   requireMethod('MonetaryPolicy','npc','','uint256')
   requireMethod('MonetaryPolicy','village','','address')
   requireMethod('MonetaryPolicy','questCash','','uint256')
+  requireMethod('MonetaryPolicy','consumeFood','address,uint256,uint256')
   requireMethod('MonetaryPolicy','buyMeal','uint8,uint64,uint256,uint256')
   requireMethod('MonetaryPolicy','fundEvent','address,uint256,bytes32')
   requireMethod('MonetaryPolicy','seed','','address')
@@ -624,11 +626,22 @@ export async function verifyLive(provider, profile, m, abis) {
         check(child===getCreateAddress({from:a.MonetaryPolicy,nonce:1}),'Wrong village ledger origin')
         const village=new Contract(child,[
           'function policy() view returns(address)',
+          'function vitalityRules() view returns(uint32[40],uint64)',
+          'function vitals(address) view returns(uint256,uint256,bool,uint256,uint256,uint64)',
           'function budgets() view returns(uint256[3],uint16[3],uint64)'
         ],provider)
         const [parent,[funds,weights,revision],quest]=await Promise.all([
           village.policy(at),village.budgets(at),policy.questCash(at)
         ])
+        if(policy.interface.hasFunction('consumeFood')){
+          const [[v,rev],[energy,food,sleeping,fullAt,,seen]]=await Promise.all([
+            village.vitalityRules(at),village.vitals(ZeroAddress,at)
+          ])
+          check(rev>0n && seen===rev && v[0]>=10n && v[1]>=10n && v[2]>0n && v[3]>0n &&
+            v[9]>0n && v[9]<=v[8] && v[8]<v[7] && v[7]<=v[0] && v[10]<=v[1] &&
+            energy===v[0]*100n && food===v[1]*100n && !sleeping && fullAt===0n,
+            'Invalid shared player vitality checkpoint')
+        }
         check(parent===a.MonetaryPolicy && revision>0n && weights.reduce((x,y)=>x+y)===10000n &&
           funds.reduce((x,y)=>x+y)===cash && funds.every((n,i)=>n<=[140000n,40000n,20000n][i]) &&
           quest===funds[0]*10n**16n && held<=quest,'Invalid public budget backing or village binding')
