@@ -1,8 +1,8 @@
-import {feedPercent} from '../tavern.mjs?v=84d310799733bf12'
+import {feedPercent} from '../tavern.mjs?v=c3b3cfcc59fbfc6f'
 // Single-trip practice renderer. The host has already accepted Scout.
 // Keep the same movement grid, animation phases and camera as the approved farm scene.
-import {study,decodeMotion,drawPose,timing} from '../../../toolbox/pet-motion.mjs?v=84d310799733bf12'
-import {practiceVisit} from './preset.mjs?v=84d310799733bf12'
+import {study,decodeMotion,drawPose,timing} from '../../../toolbox/pet-motion.mjs?v=c3b3cfcc59fbfc6f'
+import {practiceVisit} from './preset.mjs?v=c3b3cfcc59fbfc6f'
 const $=id=>document.getElementById(id)
 const world=$('world'),ctx=world.getContext('2d'),W=768,H=512
 const areas=['Firefly Forest','Tidal Cavern','Aurora Ruins']

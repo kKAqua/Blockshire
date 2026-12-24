@@ -1,4 +1,4 @@
-import {roomId} from '../vitality.mjs?v=84d310799733bf12'
+import {roomId} from '../vitality.mjs?v=c3b3cfcc59fbfc6f'
 // The read-only renderer has an opaque origin, no RPC access and no transaction API.
 // Only these interaction intents can open a panel in the wallet-owning shell.
 const channel='blockshire:world:3'
@@ -86,7 +86,7 @@ export function mountWorld(container,initial,interact) {
     if(![5,7,9,13,15].includes(n))return
     if(!clips.has(n)){
       clips.set(n,null)
-      import('../../../toolbox/pet-motion.mjs?v=84d310799733bf12').then(({study,cadence})=>{
+      import('../../../toolbox/pet-motion.mjs?v=c3b3cfcc59fbfc6f').then(({study,cadence})=>{
         if(closed)return
         const art=study(n),data={ms:cadence(n,'walk')}
         for(const face of ['front','back','side'])data[face]=art[face+'-walk']

@@ -1,6 +1,6 @@
-import {checkedVitality,foodIds} from './vitality-rules.mjs?v=c5b9496de351'
+import {checkedVitality,foodIds} from './vitality-rules.mjs?v=b08420be3592'
 import {getAddress, ZeroAddress, decodeBytes32String, encodeBytes32String, parseUnits} from './ethers.min.js'
-import {createMarket, goodsIds, quote} from '../play/monetary.mjs?v=c5b9496de351'
+import {createMarket, goodsIds, quote} from '../play/monetary.mjs?v=b08420be3592'
 
 // SEED token balances and the pending withdrawal use wei. Policy accounts
 // use integer cents. Keep both lossless all the way to the review dialog.
@@ -97,8 +97,9 @@ export function poolPrices(s,row){
 export const villageAbi=[
   'function policy() view returns(address)',
   'function foodConsumed(uint256 item) view returns(uint256)',
-  'function vitalityRules() view returns(uint32[40] values,uint64 revision)',
-  'function setVitalityRules(uint32[40] values,uint64 revision)',
+  'function vitalityRules() view returns(uint32[42] values,uint64 revision)',
+  'function satietyClock(address player) view returns(bool started,uint32 perHour,uint32 floor,uint32 recoveryBps,uint32 secondsPerPoint)',
+  'function setVitalityRules(uint32[42] values,uint64 revision)',
   'event VitalityChanged(uint64 revision)',
   'event Rested(address indexed player,uint256 indexed house,bool sleeping)',
   'event Ate(address indexed player,uint256 indexed item,uint256 units)',

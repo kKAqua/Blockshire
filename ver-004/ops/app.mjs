@@ -1,22 +1,22 @@
-import {formGroups,displayRule,parseVitality,ruleName,vitalitySummary,nutrition,foodIds,mealItems} from './vitality-rules.mjs?v=c5b9496de351'
-import {vitalityArgs,poolPrices,policyArgs,paymentArgs,shares,kitchenArgs,villageAbi,mealNames,recipeNames,buffNames,budgetNames,seasonNames,mealArgs,seasonArgs,weightsArgs,coverage} from './fiscal.mjs?v=c5b9496de351'
-import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=c5b9496de351'
-import {renameCost,renameValue,drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs?v=c5b9496de351'
-import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs?v=c5b9496de351'
-import { world as atlasImage, farmPoint, atlasPlan, atlasHit } from '../play/atlas.mjs?v=c5b9496de351'
-import { searchable, search, renderRows } from './directory.mjs?v=c5b9496de351'
+import {formGroups,displayRule,parseVitality,ruleName,vitalitySummary,nutrition,foodIds,mealItems} from './vitality-rules.mjs?v=b08420be3592'
+import {vitalityArgs,poolPrices,policyArgs,paymentArgs,shares,kitchenArgs,villageAbi,mealNames,recipeNames,buffNames,budgetNames,seasonNames,mealArgs,seasonArgs,weightsArgs,coverage} from './fiscal.mjs?v=b08420be3592'
+import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=b08420be3592'
+import {renameCost,renameValue,drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs?v=b08420be3592'
+import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs?v=b08420be3592'
+import { world as atlasImage, farmPoint, atlasPlan, atlasHit } from '../play/atlas.mjs?v=b08420be3592'
+import { searchable, search, renderRows } from './directory.mjs?v=b08420be3592'
 import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus,
-  operatingVersion, operatingSnapshot, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=c5b9496de351'
-import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=c5b9496de351'
-import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText, longestCycle } from './world.mjs?v=c5b9496de351'
-import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=c5b9496de351'
-import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=c5b9496de351'
+  operatingVersion, operatingSnapshot, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=b08420be3592'
+import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=b08420be3592'
+import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText, longestCycle } from './world.mjs?v=b08420be3592'
+import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=b08420be3592'
+import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=b08420be3592'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from './ethers.min.js'
-import { imageChange, imageIds } from './image-uri.mjs?v=c5b9496de351'
-import { icon } from './icons.mjs?v=c5b9496de351'
-import { openRound,wishingAbi } from './chain.mjs?v=c5b9496de351'
-import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs?v=c5b9496de351'
-import { genesisInput, releaseTag } from './deploy-core.mjs?v=c5b9496de351'
+import { imageChange, imageIds } from './image-uri.mjs?v=b08420be3592'
+import { icon } from './icons.mjs?v=b08420be3592'
+import { openRound,wishingAbi } from './chain.mjs?v=b08420be3592'
+import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs?v=b08420be3592'
+import { genesisInput, releaseTag } from './deploy-core.mjs?v=b08420be3592'
 import {
   key as designHash,
   groups,
@@ -61,7 +61,7 @@ import {
   burnPlan,
   metadata,
   pathOf,
-} from './model.mjs?v=c5b9496de351'
+} from './model.mjs?v=b08420be3592'
 
 const $ = (q) => document.querySelector(q),
   $$ = (q) => Array.from(document.querySelectorAll(q))
@@ -1103,7 +1103,7 @@ async function petDetails(r,token) {
   if(!ids.includes(id))return
   const {Wildlife,Habitat}=session.contracts
   const [owner,pet,profile,{individual}]=await Promise.all([Wildlife.ownerOf(id,at),Wildlife.pets(id,at),
-    Habitat.individual(id,at),import('../play/pet-profile.mjs?v=c5b9496de351')])
+    Habitat.individual(id,at),import('../play/pet-profile.mjs?v=b08420be3592')])
   const team=await Habitat.equipped(owner,at)
   if(live!==session||s!==snapshot||page!=='nfts')return
   const x=individual(profile.appearance,profile.talentValue)
@@ -1339,7 +1339,7 @@ async function confirm() {
     }
     if(['setPetTuning','setPalette','setEquipLimit'].includes(action.method)||(action.method==='editDesignChecked'&&Number(action.args[0])===3)){
       try{
-        const {resizeParty}=await import('../../toolbox/pet-rules.mjs?v=c5b9496de351')
+        const {resizeParty}=await import('../../toolbox/pet-rules.mjs?v=b08420be3592')
         syncPetPreview()
         resizeParty(s.world.equipLimit[0])
         synced=' · 已同步本浏览器预览'
@@ -2323,7 +2323,7 @@ async function editVitality(){
     const diffs=next.flatMap((n,i)=>n===values[i]?[]:[[ruleName(i),displayRule(values[i],i),displayRule(n,i)]])
     if(!diffs.length)throw Error('人物状态参数未变化。')
     return formOp('VillageEconomy','setVitalityRules',vitalityArgs(next,revision),title,diffs,
-      {impact:'适用于本轮所有钱包。已有恢复进度按原速率结算至下次行动。调整餐点即时恢复量会使该餐点的旧报价失效。'+vitalitySummary(next)})
+      {impact:'适用于本轮所有钱包。当前体力恢复与饱腹自然消耗按原速率结算至下次行动。调整餐点即时恢复量会使该餐点的旧报价失效。'+vitalitySummary(next)})
   })
 }
 function vitalityStats(){
@@ -2500,7 +2500,7 @@ function treasury() {
       : '') +
     '<section class="panel">' +
     (canViewVitality()?head('人物状态 · Vitality',btn('vitality',live?'查看与调整':'编辑试算','mini'))+
-      '<p class="sub pad">'+(live?vitalitySummary(s.fiscal.village.vitality.values):'调整体力、饱腹、睡眠、劳动消耗与进食。保存后同步到本机 Editor 和 NFT Studio。')+'</p>':'')+
+      '<p class="sub pad">'+(live?vitalitySummary(s.fiscal.village.vitality.values):'调整体力、饱腹自然消耗、睡眠、劳动与进食。保存后同步到本机 Editor 和 NFT Studio。')+'</p>':'')+
     vitalityStats()+
     (s.equippedCharacters&&s.world.starterCounts?head('人物与起步播种',btn('worldEdit','调整次数','mini','starterCounts'))+
       table(['首装人物数','累计免费播种次数','平原 / 海岸 / 高地 · 次'],
@@ -3639,7 +3639,7 @@ document.addEventListener('click', (e) => {
       case 'petLab':
         return window.open('../toolbox/admin/pet-rules.html?asset='+encodeURIComponent('Wildlife/1/'+v),'_blank','noopener')
       case 'sendLimit': {
-        const {resizeParty,equipLimit}=await import('../../toolbox/pet-rules.mjs?v=c5b9496de351')
+        const {resizeParty,equipLimit}=await import('../../toolbox/pet-rules.mjs?v=b08420be3592')
         const n=s.world.equipLimit[0]
         return editor('同步到工具箱 · 队伍与个体规则',notice('同步装配、跟随、加成上限和新个体分布。仅影响当前浏览器的预览，不重抽练习收藏。')+
           dl([['当前',equipLimit()+' 只'],['同步后',n+' 只']]),()=>{
@@ -3933,7 +3933,7 @@ function assetInUrl(){
 }
 async function sendTrial(id){
   const selected=s, ticket=nonce
-  const rules=await import('../../toolbox/pet-rules.mjs?v=c5b9496de351')
+  const rules=await import('../../toolbox/pet-rules.mjs?v=b08420be3592')
   if(selected!==s||ticket!==nonce)return
   const rule=rules.validateRule({...s.spawnRules[id],...s.petRules[id]})
   const record=rules.draft(), rate=s.world.encounterRate[0], cooldown=s.world.scoutCooldown[0]

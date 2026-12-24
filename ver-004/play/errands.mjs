@@ -1,11 +1,11 @@
-import {kitchenText} from './monetary.mjs?v=84d310799733bf12'
-import {mealPlan} from './market.mjs?v=84d310799733bf12'
-import {renderMenu} from './tavern.mjs?v=84d310799733bf12'
-import {readKitchen,menuSnapshot} from './commodity.mjs?v=84d310799733bf12'
-import {toolGauge} from './balance.mjs?v=84d310799733bf12'
-import {rainNow,dayLength} from './clock.mjs?v=84d310799733bf12'
-import {operation, vendors} from './tool-actions.mjs?v=84d310799733bf12'
-import {supportsAnimalBuyback} from './livestock.mjs?v=84d310799733bf12'
+import {kitchenText} from './monetary.mjs?v=c3b3cfcc59fbfc6f'
+import {mealPlan} from './market.mjs?v=c3b3cfcc59fbfc6f'
+import {renderMenu} from './tavern.mjs?v=c3b3cfcc59fbfc6f'
+import {readKitchen,menuSnapshot} from './commodity.mjs?v=c3b3cfcc59fbfc6f'
+import {toolGauge} from './balance.mjs?v=c3b3cfcc59fbfc6f'
+import {rainNow,dayLength} from './clock.mjs?v=c3b3cfcc59fbfc6f'
+import {operation, vendors} from './tool-actions.mjs?v=c3b3cfcc59fbfc6f'
+import {supportsAnimalBuyback} from './livestock.mjs?v=c3b3cfcc59fbfc6f'
 
 const unit=10n**18n
 const money=value=>{

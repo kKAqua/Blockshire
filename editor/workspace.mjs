@@ -218,7 +218,7 @@ async function mount(name, view) {
       frame.src = './encounters/?'+params
     } else {
       frame.src = name === 'play'
-        ? (candidate ? '../ver-004/play/editor.html?v=c5b9496de351'+lighting+plazaPreview+farmPreview+(preview?'&trail='+route:'')+(['1','house','farm'].includes(url.searchParams.get('draw'))?'&draw='+url.searchParams.get('draw'):'') : '../ver-003/play/editor.html')
+        ? (candidate ? '../ver-004/play/editor.html?v=b08420be3592'+lighting+plazaPreview+farmPreview+(preview?'&trail='+route:'')+(['1','house','farm'].includes(url.searchParams.get('draw'))?'&draw='+url.searchParams.get('draw'):'') : '../ver-003/play/editor.html')
         : (candidate ? '../toolbox/publish/?version=004' : '../toolbox/publish/')
     }
     await new Promise((resolve, reject) => {

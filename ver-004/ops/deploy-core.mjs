@@ -626,7 +626,8 @@ export async function verifyLive(provider, profile, m, abis) {
         check(child===getCreateAddress({from:a.MonetaryPolicy,nonce:1}),'Wrong village ledger origin')
         const village=new Contract(child,[
           'function policy() view returns(address)',
-          'function vitalityRules() view returns(uint32[40],uint64)',
+          'function vitalityRules() view returns(uint32[42],uint64)',
+          'function satietyClock(address) view returns(bool,uint32,uint32,uint32,uint32)',
           'function vitals(address) view returns(uint256,uint256,bool,uint256,uint256,uint64)',
           'function budgets() view returns(uint256[3],uint16[3],uint64)'
         ],provider)
@@ -634,11 +635,12 @@ export async function verifyLive(provider, profile, m, abis) {
           village.policy(at),village.budgets(at),policy.questCash(at)
         ])
         if(policy.interface.hasFunction('consumeFood')){
-          const [[v,rev],[energy,food,sleeping,fullAt,,seen]]=await Promise.all([
-            village.vitalityRules(at),village.vitals(ZeroAddress,at)
+          const [[v,rev],[energy,food,sleeping,fullAt,,seen],[started,loss,floor,bps,period]]=await Promise.all([
+            village.vitalityRules(at),village.vitals(ZeroAddress,at),village.satietyClock(ZeroAddress,at)
           ])
           check(rev>0n && seen===rev && v[0]>=10n && v[1]>=10n && v[2]>0n && v[3]>0n &&
             v[9]>0n && v[9]<=v[8] && v[8]<v[7] && v[7]<=v[0] && v[10]<=v[1] &&
+            !started && loss===v[40] && loss<=10000n && floor===v[41] && floor<=v[1] && bps===10000n && period===v[2] &&
             energy===v[0]*100n && food===v[1]*100n && !sleeping && fullAt===0n,
             'Invalid shared player vitality checkpoint')
         }

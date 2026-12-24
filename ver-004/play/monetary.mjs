@@ -1,6 +1,6 @@
 // Genesis 13. External balances are SEED. Settle in cents, never binary fractions.
-import {replenish,validVitality,vitalityDefaults} from './vitality.mjs?v=84d310799733bf12'
-import {menuDefaults,mealGoods,currentSecond,activeMeal} from './tavern.mjs?v=84d310799733bf12'
+import {replenish,practiceRules} from './vitality.mjs?v=c3b3cfcc59fbfc6f'
+import {menuDefaults,mealGoods,currentSecond,activeMeal} from './tavern.mjs?v=c3b3cfcc59fbfc6f'
 export function defaultSeason(id){
   if([4000,4004].includes(id))return [10500,8500,11000,12000,20]
   if([4006,4008,4009,4010,4012,4013].includes(id))return [10000,12500,10000,8000,200]
@@ -43,7 +43,7 @@ export function updateMarket(m,p){
   }))
   m.seasonRules=Object.fromEntries(goodsIds.map(id=>[id,v.seasonRules[id].slice()]))
   m.budget=[...v.budget]
-  const restore=(validVitality(v.vitality)?v.vitality:vitalityDefaults).slice(30)
+  const restore=practiceRules(v.vitality).slice(30,40)
   m.revisions=v.menu.map((r,i)=>{
     const same=JSON.stringify(r)===JSON.stringify(m.menu?.[i])&&
       restore[2*i]===m.restore?.[2*i]&&restore[2*i+1]===m.restore?.[2*i+1]

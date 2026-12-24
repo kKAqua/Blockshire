@@ -1,5 +1,5 @@
-import {liveTraits} from './live-traits.mjs?v=84d310799733bf12'
-import {front} from './draw/markup.mjs?v=84d310799733bf12'
+import {liveTraits} from './live-traits.mjs?v=c3b3cfcc59fbfc6f'
+import {front} from './draw/markup.mjs?v=c3b3cfcc59fbfc6f'
 
 const groups=[
   ['GenesisCharacters','Characters'], ['Houses','Houses'], ['Farms','Farms'],
@@ -72,7 +72,7 @@ const ruleFields=new Set([
 ].map(key=>key.toLowerCase()))
 const appearance=rows=>rows.filter(([key])=>!ruleFields.has(String(key).trim().toLowerCase()))
 const editorPet=(card,ctx)=>card.collection==='Wildlife'&&ctx?.editorMode===true&&!ctx.c
-const editorRules=()=>import('../../toolbox/pet-rules.mjs?v=84d310799733bf12')
+const editorRules=()=>import('../../toolbox/pet-rules.mjs?v=c3b3cfcc59fbfc6f')
 
 // Studio supplies the latest artwork traits. Complete them with the matching
 // published metadata, including gameplay attributes, even for locked entries.
