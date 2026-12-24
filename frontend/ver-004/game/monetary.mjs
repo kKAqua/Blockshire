@@ -1,4 +1,5 @@
 // Genesis 13. External balances are SEED. Settle in cents, never binary fractions.
+import {replenish,validVitality,vitalityDefaults} from './vitality.mjs'
 import {menuDefaults,mealGoods,currentSecond,activeMeal} from './tavern.mjs'
 export function defaultSeason(id){
   if([4000,4004].includes(id))return [10500,8500,11000,12000,20]
@@ -42,7 +43,13 @@ export function updateMarket(m,p){
   }))
   m.seasonRules=Object.fromEntries(goodsIds.map(id=>[id,v.seasonRules[id].slice()]))
   m.budget=[...v.budget]
-  m.revisions=v.menu.map((r,i)=>(m.revisions?.[i]??0)+(JSON.stringify(r)===JSON.stringify(m.menu?.[i])?0:1))
+  const restore=(validVitality(v.vitality)?v.vitality:vitalityDefaults).slice(30)
+  m.revisions=v.menu.map((r,i)=>{
+    const same=JSON.stringify(r)===JSON.stringify(m.menu?.[i])&&
+      restore[2*i]===m.restore?.[2*i]&&restore[2*i+1]===m.restore?.[2*i+1]
+    return (m.revisions?.[i]??0)+(same?0:1)
+  })
+  m.restore=restore
   m.menu=v.menu.map(([units,buffs,time,markup])=>[units.slice(),buffs.slice(),time,markup])
   m.kitchen=[...v.kitchen]
   for(const k of ['taxBps','rateBps','dayLimit','p2pBps','target'])m[k]=v[k]
@@ -114,6 +121,7 @@ export function purchaseMeal(s,shown,now=currentSecond()){
   m.mealSales=(cents(m.mealSales)+price)/100
   m.mealCost=(cents(m.mealCost)+cost)/100
   s.seed=(cents(s.seed)-price)/100
+  if(s.vitals)replenish(s.vitals,4+q.id,1,now)
   s.meal={id:q.id,buffs:q.buffs,until:now+q.seconds}
   return s.meal
 }

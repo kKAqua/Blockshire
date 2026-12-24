@@ -2,6 +2,7 @@
 pragma solidity 0.8.30;
 
 import {NextEconomy as Rules} from "./economy/NextEconomy.sol";
+import {Vitality} from "./Vitality.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 interface IVillageLedger {
@@ -18,7 +19,7 @@ interface IVillageClock {
 
 /// @notice A single ledger owns every token. This immutable child keeps rules,
 /// bounded spending envelopes, action-time benefits and read-only observations.
-contract VillageEconomy {
+contract VillageEconomy is Vitality {
     IVillageLedger public immutable policy;
     IVillageClock private immutable clock;
     uint256 private constant CENT = 1e16;
@@ -58,7 +59,7 @@ contract VillageEconomy {
     modifier onlyPolicy() { require(msg.sender==address(policy)); _; }
     modifier admin() { require(msg.sender==policy.owner()); policy.settle(); _; }
 
-    constructor(address home) {
+    constructor(address home) Vitality(home) {
         policy=IVillageLedger(msg.sender);
         clock=IVillageClock(home);
         menu[0]=Recipe([uint16(1),0,0,0],[uint16(2500),0,0,0],6 hours,1000,1);
@@ -81,6 +82,9 @@ contract VillageEconomy {
         }
     }
 
+    function _mealRevised(uint8 id) internal override {
+        emit MealChanged(id,++menu[id].revision);
+    }
     function meal(uint8 id) external view returns(uint16[4] memory,uint16[4] memory,uint32,uint16,uint64) {
         Recipe storage r=menu[id];
         require(r.revision!=0);
@@ -133,6 +137,7 @@ contract VillageEconomy {
         require(revision==r.revision && active[player].until<=block.timestamp);
         (uint256 cost,uint256 price)=_quote(r);
         uint64 until=uint64(block.timestamp+r.secondsActive);
+        _restore(player,30+2*id,1,false);
         active[player]=Active(r.buffs,until,id);
         ++mealsSold; salesCents+=price; costCents+=cost;
         emit MealSold(player,id,price,cost,until);

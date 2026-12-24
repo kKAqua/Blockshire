@@ -396,9 +396,10 @@ contract Inventory is Tracked1155, ReadableAsset {
         _mint(player, id, amount, "");
     }
 
-    /// @dev Only the linked SEED's fixed deliver(day,slot) path can burn a request.
+    /// @dev Only SEED deliveries and the bound ledger's personal food path.
     function burnForTavern(address player, uint256 id, uint256 units) external {
-        if (msg.sender != address(IInventoryGame(address(reader)).seed())) revert NotIssuer();
+        Seed token = IInventoryGame(address(reader)).seed();
+        if (msg.sender != address(token) && msg.sender != token.monetary()) revert NotIssuer();
         _burn(player, id, units);
     }
 

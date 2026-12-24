@@ -1,7 +1,8 @@
 // Only discover the round market through the verified SEED contract. A new
 // session cannot use the earlier fixed-price store for pooled commodities.
+import {vitalityAbi,readVitals} from './vitality.mjs'
 import {mealNames} from './tavern.mjs'
-const villageAbi=[
+const villageAbi=[...vitalityAbi,
   'function policy() view returns(address)',
   'function meal(uint8) view returns(uint16[4],uint16[4],uint32,uint16,uint64)',
   'function effects(address) view returns(uint16[4],uint64,uint8)',
@@ -33,6 +34,7 @@ export async function bindMonetary(c,a,provider,Contract,digest){
   const [seed,game,goods]=await Promise.all([market.seed({blockTag}),market.game({blockTag}),market.goods({blockTag})])
   check(seed===a.Seed&&game===a.Genesis&&goods===a.Farm,'Unexpected commodity market binding.')
   // Old rounds have no village. Never take a menu address from UI data.
+  let child
   if(market.village){
     let village
     try{village=await market.village({blockTag})}
@@ -41,12 +43,15 @@ export async function bindMonetary(c,a,provider,Contract,digest){
       check(/^0x[0-9a-f]{40}$/i.test(village)&&BigInt(village)&&await provider.getCode(village,blockTag)!=='0x','No linked tavern.')
       const menu=new Contract(village,villageAbi,provider)
       check(await menu.policy({blockTag})===address,'Unexpected tavern binding.')
+      check(!a.Village||a.Village===village,'Unexpected home binding.')
       c.Village=menu
+      a.Village=village
+      child={address:village,codeHash:digest(await provider.getCode(village,blockTag))}
     }
   }
   c.Monetary=market
   a.Monetary=address
-  return {address,codeHash:digest(code)}
+  return {address,codeHash:digest(code),...(child?{village:child}:{})}
 }
 
 export async function curveTerms(ctx,id,buy,qty){
@@ -90,6 +95,8 @@ export async function readDish(c,id,at={}){
 export async function menuSnapshot(ctx){
   const {c,account,provider}=ctx
   const at={blockTag:provider?.getBlockNumber?await provider.getBlockNumber():ctx.state.blockTag}
-  const [menu,meal]=await Promise.all([Promise.all(mealNames.map((_,id)=>readDish(c,id,at))),readMealEffect(c,account,at)])
-  return {menu,meal}
+  const [menu,meal,vitals]=await Promise.all([Promise.all(mealNames.map((_,id)=>readDish(c,id,at))),
+    readMealEffect(c,account,at),ctx.state?.vitals?readVitals(c,account,at):null])
+  check(!ctx.state?.vitals||vitals)
+  return {menu,meal,vitals}
 }

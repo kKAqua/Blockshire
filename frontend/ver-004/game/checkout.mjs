@@ -14,6 +14,10 @@ export function describe({target,method,args},addresses){
     const operator=Object.entries(addresses||{}).find(([,address])=>address===args[0])?.[0]
     return (operator||'Contract')+' · '+args[0].slice(0,6)+'…'+args[0].slice(-4)
   }
+  if(target==='Village'){
+    if(method==='eat')return 'Consume '+args[1]+' × Farm #'+args[0]+' from your bag'
+    return method==='sleep'?'Sleep in house #'+args[0]:'Wake up now'
+  }
   if(target==='FarmRoster'){
     const farm='farm #'+args[0]
     if(method==='addFarm')return 'Equip '+farm+' without a house'

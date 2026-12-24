@@ -1,3 +1,4 @@
+import {defaultVitality, formGroups, displayRule, parseVitality, foodIds, nutrition, vitalitySummary, fullMinutes} from './vitality-rules.mjs'
 import {treasuryForecast, economy, issuance, quote, kitchenForecast, tavernGoods,mealTitles,menuQuote,villageForecast,villageDefaults} from './economy.mjs'
 
 const wheat = 'Farm/1/4000'
@@ -11,7 +12,7 @@ const initialPrices = [4,6,7,9,8,25,11,5,9,18,42,26,8,20,37,34,10,37,21,26,11,27
 const demand = [600,250,400,200,300,100,200,500,200,100,50,75,250,100,50,50,400,75,100,80,100,60,50,50,50,50,50]
 const goodsIds = stock.map((_,i)=>i<16?4000+i:5984+i)
 function sample(){
-  return {...villageDefaults(goodsIds),schema:1,cap:240000,supply:77000,rateBps:75,activityBps:10000,target:13,kitchen:[3,2,1,1],
+  return {...villageDefaults(goodsIds),vitality:[...defaultVitality],schema:1,cap:240000,supply:77000,rateBps:75,activityBps:10000,target:13,kitchen:[3,2,1,1],
     cpiBps:10000,dayLimit:1000,taxBps:100,p2pBps:200,income:10000,
     shares:[7500,1000,500,500,500],pools:Object.fromEntries(goodsIds.map((id,i)=>
       ['Farm/1/'+id,{stock:stock[i],reserve:stock[i]*initialPrices[i]}]))}
@@ -32,6 +33,17 @@ const metric = (id, label) => `<div>${label}<strong id="${id}">—</strong></div
 const price = (x,y) => {
   const n = 10000n * BigInt(y) / BigInt(x)
   return n === 0n ? '<0.0001' : (n/10000n + '.' + String(n%10000n).padStart(4,'0')).replace(/\.?0+$/,'')
+}
+function vitalityControls(){
+  return '<details id="vitality"><summary>人物状态 · 体力、睡眠与进食</summary><section>'+
+    '<p id="vitalityHint" aria-live="polite"></p>'+
+    formGroups(
+      (i,name,opts)=>'<label>'+name.replaceAll('<','&lt;')+'<input id="vitality'+i+'" '+opts+'></label>',
+      (name,hint,fields)=>'<details'+(name.startsWith('体力')?' open':'')+'><summary>'+name+'</summary><section>'+
+        '<p>'+hint+'</p><div class="grid">'+fields+'</div></section></details>')+
+    '<p id="vitalityError" role="alert"></p><nav><button type="button" id="saveVitality">保存并同步整份试算</button>'+
+    '<button type="button" id="undoVitality">重置人物默认值</button></nav>'+
+    '<p id="vitalityNotice" role="status"></p></section></details>'
 }
 const styles = `
   :host{display:block;margin:14px 0;min-width:0;color:#f4f6ef;color-scheme:dark;font:14px/1.45 system-ui,sans-serif;text-align:left;font-variant-numeric:tabular-nums}
@@ -54,7 +66,10 @@ const styles = `
   button{cursor:pointer}
   button:first-child{color:#142339;background:#8ff5e0;font-weight:bold}
   button:disabled{cursor:default;opacity:.48}
-  #error{color:#ffb59d}
+  #error,#vitalityError{color:#ffb59d}
+  #vitality{scroll-margin-top:120px}
+  #vitality details{border-radius:6px;margin:6px 0}
+  #vitalityNotice{color:#8ff5e0}
   #message{color:#8ff5e0}
 `
 
@@ -84,6 +99,8 @@ class EconomyView extends HTMLElement {
         <section>
           <p>本机试算 v<span id="revision"></span> · <span id="source"></span></p>
           <p>${this.asset?'此报价独立于 NFT 属性。':'基于 Genesis 13 开服配置。各商品单独试算，不合并资金。金额以 SEED 计，无链上操作。'}</p>
+          ${this.admin?vitalityControls():this.editor?'<p id="vitalityHint"></p>':''}
+          <p id="food"></p>
           ${this.asset?'':`<div class="grid">
             <label>商品<select id="item"></select></label>
             <label>玩家操作<select id="side"><option value="sell">卖给官方</option><option value="buy">向官方买入</option></select></label>
@@ -157,10 +174,17 @@ class EconomyView extends HTMLElement {
     }
     if(this.admin){
       this.el('example').onclick = ()=>this.load(true)
-      this.el('save').onclick = ()=>this.save()
+      this.el('save').onclick = this.el('saveVitality').onclick = ()=>this.save()
+      this.el('undoVitality').onclick = ()=>{
+        this.populateVitality(defaultVitality)
+        this.dirty=true
+        this.put('notice','已重置人物设置，保存后才同步。')
+        this.refresh()
+      }
     }
     if(this.editor)this.el('trade').onclick = ()=>this.trade()
     this.load()
+    if(this.admin&&new URL(location.href).searchParams.get('vitality')==='1')this.showVitality()
     this.off = bs.on(e=>{
       if(e.topic!=='economy'||!e.remote)return
       if(this.admin && this.dirty){
@@ -177,7 +201,19 @@ class EconomyView extends HTMLElement {
     this.off = null
   }
   el(id){return this.shadowRoot.getElementById(id)}
-  put(id,value){this.el(id).textContent=value}
+  put(id,value){
+    this.el(id).textContent=value
+    if(this.admin&&['notice','error'].includes(id))this.el(id==='notice'?'vitalityNotice':'vitalityError').textContent=value
+  }
+  showVitality(){
+    if(!this.admin)return
+    const group=this.el('vitality')
+    this.shadowRoot.querySelector('details').open=group.open=true
+    group.querySelector('summary').focus({preventScroll:true})
+    group.scrollIntoView({block:'start'})
+  }
+  populateVitality(values){values.forEach((n,i)=>{this.el('vitality'+i).value=displayRule(n,i)})}
+  lockSave(locked){this.el('save').disabled=this.el('saveVitality').disabled=locked}
   number(id){
     const v = this.el(id).value.trim()
     return /^\d+$/.test(v) && Number.isSafeInteger(+v) ? +v : NaN
@@ -186,11 +222,12 @@ class EconomyView extends HTMLElement {
     this.version = this.bs.version('economy')
     this.plan = example ? sample() : this.bs.read('economy') ?? sample()
     const defaults=sample()
-    for(const k of ['target','kitchen','budget','menu','seasonRules'])this.plan[k]??=defaults[k]
+    for(const k of ['target','kitchen','budget','menu','seasonRules','vitality'])this.plan[k]??=defaults[k]
     this.dirty = example
     this.stale = false
     this.put('revision',this.version)
     if(this.admin){
+      this.populateVitality(this.plan.vitality)
       for(const k of Object.keys(fields))this.el(k).value = this.plan[k]
       this.plan.kitchen.forEach((v,i)=>{this.el('meal'+i).value=v})
       this.plan.budget.forEach((n,i)=>{this.el('fund'+i).value=n})
@@ -214,6 +251,7 @@ class EconomyView extends HTMLElement {
     for(const k of Object.keys(fields))this.plan[k]=this.number(k)
     this.plan.shares=labels.map((_,i)=>this.number('share'+i))
     const p=this.plan
+    p.vitality=parseVitality(i=>this.el('vitality'+i).value)
     p.budget=categories.map((_,i)=>this.number('fund'+i))
     if(p.budget.reduce((a,b)=>a+b)!==10000)throw Error('三项公共预算权重须合计 10000 bp。')
     p.menu=mealTitles.map((name,i)=>{
@@ -243,7 +281,7 @@ class EconomyView extends HTMLElement {
   }
   refresh(){
     this.put('error','')
-    for(const id of ['kitchen','season','usage'])this.put(id,'')
+    for(const id of ['kitchen','season','usage','food'])this.put(id,'')
     if(!this.asset){
       this.put('public','')
       mealTitles.forEach((_,i)=>this.put('quote'+i,''))
@@ -251,7 +289,7 @@ class EconomyView extends HTMLElement {
     this.put('source',this.dirty?'有未保存的试算':this.version?'Dashboard 已保存':'Genesis 13 默认值')
     if(!this.plan.pools[this.key])this.el('source').append(' · 此商品暂借小麦示例')
     if(this.admin){
-      this.el('save').disabled = true
+      this.lockSave(true)
       if(this.stale)this.put('notice','另一页已更新，请载入已保存版本后重试。')
     }
     if(this.editor)this.el('trade').disabled=true
@@ -263,6 +301,7 @@ class EconomyView extends HTMLElement {
     try{
       if(this.admin)this.readPlan()
       const p=this.plan
+      if(!this.asset)this.put('vitalityHint',vitalitySummary(p.vitality))
       const pool = p.pools[this.key] || this.pool
       if(this.editor && !this.market && pool.reserve+p.income<=p.supply){
         this.market = economy({...p,...pool,cap:cents(p.cap),supply:cents(p.supply),dayLimit:cents(p.dayLimit),reserve:cents(pool.reserve),unallocated:cents(p.income),delay:1,day:0,market:0,usdc:0})
@@ -271,6 +310,8 @@ class EconomyView extends HTMLElement {
       if(!this.admin)for(const k of ['stock','reserve','taxBps'])this.put(k,k==='reserve'?coins(state[k]):state[k])
       this.put('unit',price(BigInt(state.stock)*100n,state.reserve))
       const id=Number(this.key.split('/').at(-1)),ingredient=ingredients.indexOf(id)
+      const food=foodIds.indexOf(id)
+      if(food!==-1)this.put('food','直接进食每份 · '+nutrition(p.vitality,food))
       let kitchen=0n
       if(!this.asset||ingredient!==-1){
         const available=ingredients.map(n=>{
@@ -293,7 +334,7 @@ class EconomyView extends HTMLElement {
       this.put('season','按 13 人估算单日村庄日用 / 腐损，未计小数结转。'+uses.join('，')+'。日腐损率 '+cycle[4]/100+'%。')
       if(this.asset){
         const pos=tavernGoods.indexOf(id)
-        const uses=pos<0?[]:p.menu.flatMap(([u],i)=>u[pos]?[mealTitles[i]+' × '+u[pos]]:[])
+        const uses=pos<0?[]:p.menu.flatMap(([u],i)=>u[pos]?[mealTitles[i]+' × '+u[pos]+'（'+nutrition(p.vitality,i+4)+'）']:[])
         this.put('usage',uses.length?'付费餐点每份用量 · '+uses.join('、'):'本品未列入付费菜单。')
         return
       }
@@ -305,7 +346,7 @@ class EconomyView extends HTMLElement {
       p.menu.forEach((dish,i)=>{
         const q=menuQuote(dish,pools)
         const detail=this.admin?'':dish.flat().map((v,j)=>v?recipeFields[j]+' '+v+(j<4||j===8?'':' bp'):'').filter(Boolean).join('、')+'。'
-        this.put('quote'+i,detail+(q?'成本 '+coins(q.cost)+' · 售价 '+coins(q.price)+' · 毛利 '+coins(q.profit)+' SEED':'原料不足或缺少商品池。'))
+        this.put('quote'+i,detail+nutrition(p.vitality,i+4)+' · '+(q?'成本 '+coins(q.cost)+' · 售价 '+coins(q.price)+' · 毛利 '+coins(q.profit)+' SEED':'原料不足或缺少商品池。'))
       })
       const daily=issuance(p)
       this.put('room',daily.room)
@@ -316,7 +357,7 @@ class EconomyView extends HTMLElement {
       this.put('public','公共预算补入比例 · '+categories.map((n,i)=>n+' '+p.budget[i]/100+'%').join('，')+'。按开服余额 1400、400、200 和战略储备 1500 SEED 试算，超出分账容量的 '+coins(budget.overflow)+' SEED 返回商品池。')
       this.put('budget',`待分配 ${coins(income)} SEED · 玩家市场税 ${p.p2pBps} bp`)
       ;['market','npc','savings','ops','burn','unallocated'].forEach((k,i)=>this.put(i===5?'remainder':'part'+i,coins(budget[k])))
-      if(this.admin)this.el('save').disabled=this.saving||this.stale
+      if(this.admin)this.lockSave(this.saving||this.stale)
       const side=this.el('side').value, q=this.number('quantity')
       this.put('direction',side==='buy'?'玩家实付':'玩家实收')
       if(!(q>0))throw Error('请输入正整数数量。')
@@ -345,7 +386,7 @@ class EconomyView extends HTMLElement {
   async save(){
     if(this.saving||this.stale)return
     this.saving=true
-    this.el('save').disabled=true
+    this.lockSave(true)
     this.el('reset').disabled=true
     this.el('example').disabled=true
     try{
@@ -368,3 +409,35 @@ class EconomyView extends HTMLElement {
 }
 
 customElements.define('bs-economy',EconomyView)
+
+// Gameplay settings belong to the wallet. Never add a player's current values
+// to the design, token metadata, or downloadable art.
+class VitalityPreview extends HTMLElement {
+  async connectedCallback(){
+    await window.BS.ready
+    if(!this.isConnected||this.off)return
+    const linked=this.hasAttribute('asset')?null:document.getElementById('linkedAdmin')
+    const render=()=>{
+      const key=this.getAttribute('asset')||(linked?.href&&new URL(linked.href).searchParams.get('asset'))||window.BS.selected||''
+      const [collection,generation,item]=key.split('/')
+      const v=window.BS.read('economy')?.vitality??defaultVitality
+      const en=this.lang==='en',house=collection==='Houses'&&generation==='1'&&/^[0-2]$/.test(item)
+      this.hidden=!house&&collection!=='GenesisCharacters'
+      if(this.hidden){this.textContent='';return}
+      const minutes=house?fullMinutes(v,Number(item)):0
+      const text=house?(en?'Sleep speed '+v[4+Number(item)]/100+'% · Full recovery in about '+minutes+' min':
+        '睡眠倍率 '+v[4+Number(item)]/100+'% · 回满体力约需 '+minutes+' 分钟'):
+        en?'Stamina '+v[0]+' · Satiety '+v[1]+' · Shared by all characters in one wallet':
+        '体力上限 '+v[0]+' · 饱腹上限 '+v[1]+' · 同一钱包内所有人物共用'
+      this.textContent=(en?'Dashboard preview · ':'Dashboard 试算 · ')+text
+    }
+    if(linked){
+      this.watch=new MutationObserver(render)
+      this.watch.observe(linked,{attributes:true,attributeFilter:['href']})
+    }
+    this.off=window.BS.on(e=>{if(e.topic==='economy')render()})
+    render()
+  }
+  disconnectedCallback(){this.off?.();this.off=null;this.watch?.disconnect()}
+}
+customElements.define('bs-vitality',VitalityPreview)

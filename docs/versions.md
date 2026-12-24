@@ -8,6 +8,8 @@
 
 ## Ver. 004
 
+**2026-12-24 · 人物状态与睡眠**　[人物规则与恢复表](ver-004/README.md#vitality) · [English](ver-004/MECHANICS.en.md#vitality) · [同种子经济复算](ver-004/PILOT-BALANCE.zh-CN.md) · [复核记录](ver-004/REVIEW.zh-CN.md)。适用于新轮次候选，未更换旧轮次合约。
+
 **2026-12-24 · Genesis 13 经济候选**　[经济白皮书](ver-004/MONETARY.zh-CN.md) · [English](ver-004/MONETARY.en.md)。结算合约与工具已同步，待独立部署。见[13 人复算](ver-004/PILOT-BALANCE.zh-CN.md)和[本轮复核](ver-004/REVIEW.zh-CN.md)。
 
 **Ver. 004 RC4** 为待部署候选版。目标为 Base Sepolia、默认 1×。动物从入栏或上次进食起分阶段进入饥饿、停产、濒死和死亡。自动喂食槽按已建牧栏一次性付费解锁，初始每栏 80 SEED，整栏共享 48 餐。按每只动物的进食时间分配，同时到期又缺粮时轮流优先。生产开始后按饥饿间隔补喂，收取后自动改为按濒死间隔补喂。详见[动物照料](ver-004/README.md#care)和[开局预算](ver-004/ECONOMY.zh-CN.md)。

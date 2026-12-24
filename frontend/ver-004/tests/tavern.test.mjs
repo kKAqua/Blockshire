@@ -99,7 +99,7 @@ test('Meal changes do not rewrite an active effect, fast-forward does not expire
   act(s,'fillCan')
   assert.equal(s.water,rules.wellCapacity-87)
   assert.match(act(s,'water'),/14% growth/)
-  assert.equal(s.tools[0],99.25)
+  assert.equal(s.tools[0],99.2875) // 25% off for the meal and 5% off the remainder for energy.
   assert.equal(s.plots[0].progress,s.plots[0].duration*1400)
   assert.equal(fillQuote(10800n,{uses:3,costBps:100},7002,0n,s.meal).cost,87n)
   setPracticeTools(s,0,[0.25,100])
@@ -113,7 +113,7 @@ test('Meal changes do not rewrite an active effect, fast-forward does not expire
   assert.equal(level-s.water,108)
   advance(s,1)
   act(s,'water')
-  assert.equal(s.tools[0],99)
+  assert.equal(s.tools[0],99.05)
 })
 
 test('Relative tame bonus uses the unrounded multiplier, caps at 100%, and expires exactly on time',()=>{

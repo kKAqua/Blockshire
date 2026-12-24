@@ -2,6 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
+import {defaultVitality} from '../../../tools/toolbox/vitality-rules.mjs'
+import {defaultPlan} from '../../../frontend/ver-004/game/monetary.mjs'
 import {readPoolReservations} from './chain.mjs'
 import {draftPreview,applyDemo,holders,custody,withdrawalArgs,seed} from './model.mjs'
 import {batchArgs,drawPrice,previewBatch,weightsFor,eligibleSupply,propertyToken,readDraw} from './draw.mjs'
@@ -25,6 +27,8 @@ test('settings and search cover each rule, type, material and design without dup
   assert.deepEqual(ids('quote'),['USDC'])
   assert.equal(search(all,'USDC 激活')[0].actions[0].v,'USDC')
   assert.equal(search(all,'USDT').length,0)
+  for(const query of ['人物 体力','睡眠','饱腹','stamina','setVitalityRules'])
+    assert.equal(search(all,query)[0].actions[0].act,'vitality')
   assert.equal(search(all,'极限寿命').length,27)
   assert.equal(search(all,'setAnimalTerms').length,11)
   assert.equal(search(all,'活体收购 鸡')[0].actions[0].v,'6-1-5000')
@@ -119,6 +123,29 @@ test('only Dashboard can publish map and loadout rules. Editor and Studio share 
   }
   assert.equal((await load('admin','true')).read('farms'),null)
   assert.deepEqual([...rows.keys()],['farms','draw'])
+  // Preserve legacy economic plans and never synchronize a wallet's vitals.
+  const plan={...defaultPlan(),pools:{}}
+  delete plan.vitality
+  await admin.saveEconomy(plan,0)
+  assert.equal((await load('editor')).read('economy').vitality,undefined)
+  const next={...plan,vitality:[...defaultVitality]}
+  next.vitality[21]=6725
+  for(const [i,n] of [[0,0],[2,-1],[6,60000],[8,91],[9,0],[10,101],[14,8888],[15,0.1],[21,20001],[22,1001],[39,'5']]){
+    const bad=[...next.vitality]
+    bad[i]=n
+    assert.throws(()=>admin.saveEconomy({...next,vitality:bad},1))
+  }
+  assert.throws(()=>admin.saveEconomy({...next,sleeping:true},1))
+  assert.throws(()=>admin.saveEconomy({...next,vitality:next.vitality.slice(1)},1))
+  await admin.saveEconomy(next,1)
+  await assert.rejects(admin.saveEconomy(next,1),{status:409})
+  for(const tool of ['studio','assets','editor']){
+    const bs=await load(tool)
+    assert.deepEqual(bs.read('economy').vitality,next.vitality)
+    assert.throws(()=>bs.saveEconomy(next,2))
+    bs.read('economy').vitality[0]=50
+    assert.equal(bs.read('economy').vitality[0],defaultVitality[0])
+  }
 })
 
 test('both Studio display names are searchable without changing the token name',()=>{

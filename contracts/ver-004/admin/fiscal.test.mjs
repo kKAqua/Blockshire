@@ -125,3 +125,54 @@ test('village dashboard isolates 3 accounts, protects promises, computes realize
   c.quoteMeal=()=>{throw Error('offline')}
   await assert.rejects(villageReport(c,at,200000n,0n),/offline/)
 })
+
+import {vitalityArgs,readVitality} from './fiscal.mjs'
+import {
+  defaultVitality,checkedVitality,parseVitality,displayRule,foodIds,formGroups,fullMinutes,nutrition
+} from '../../../tools/toolbox/vitality-rules.mjs'
+import {
+  vitalityDefaults as practiceDefaults,validVitality as practiceCheck,foodIds as practiceFoods
+} from '../../../frontend/ver-004/game/vitality.mjs'
+
+test('all 40 vitality controls round-trip through the Dashboard, wallet ABI and Editor',()=>{
+  const abi=new Interface(villageAbi)
+  const values=defaultVitality.map(BigInt),revision=2n**63n+1n
+  assert.deepEqual(defaultVitality,practiceDefaults)
+  assert.deepEqual(foodIds,practiceFoods)
+  assert.deepEqual([0,1,2].map(i=>fullMinutes(defaultVitality,i)),[100,80,67])
+  assert.equal(nutrition(defaultVitality,0),'饱腹 +5 · 体力 +0')
+  assert.equal(nutrition(defaultVitality,8),'饱腹 +80 · 体力 +60')
+  const names=new Set()
+  formGroups((i,label)=>{names.add(label)},()=>{})
+  assert.equal(names.size,40)
+  const data=abi.encodeFunctionData('setVitalityRules',vitalityArgs(values,revision))
+  const [decoded,rev]=abi.decodeFunctionData('setVitalityRules',data)
+  assert.deepEqual(Array.from(decoded),values)
+  assert.equal(rev,revision)
+  assert.throws(()=>vitalityArgs(values,2n**64n))
+  assert.throws(()=>checkedVitality(values.slice(0,-1)))
+  assert.deepEqual(parseVitality(i=>displayRule(defaultVitality[i],i)),defaultVitality)
+  const next=parseVitality(i=>({11:'1.75',16:'0.07',21:'84.99'})[i]??displayRule(defaultVitality[i],i))
+  assert.deepEqual([next[11],next[16],next[21]],[175,7,8499])
+  for(const [index,value] of [[12,'2e2'],[16,'0.001'],[0,'90.1'],[7,'-1'],[1,'']])
+    assert.throws(()=>parseVitality(i=>i===index?value:displayRule(defaultVitality[i],i)))
+  for(let i=0;i<40;i++)for(const val of [-1,0,1,10,20,50,100,300,1000,1001,10000,10001,20000,50000,86400,86401]){
+    const candidate=[...defaultVitality]
+    candidate[i]=val
+    if(practiceCheck(candidate))assert.deepEqual(checkedVitality(candidate),candidate)
+    else assert.throws(()=>checkedVitality(candidate))
+  }
+})
+test('vitality snapshots use a pinned block and skip only absent interfaces',async()=>{
+  const at={blockTag:91},rev=2n**63n+1n
+  const v={vitalityRules:pin=>{assert.equal(pin,at);return [defaultVitality.map(BigInt),rev]},
+    foodConsumed:(id,pin)=>{assert.equal(pin,at);return BigInt(id)+1n}}
+  assert.deepEqual(await readVitality(v,at),{values:defaultVitality,revision:String(rev),consumed:['4002','4005','4007','6002']})
+  assert.equal(await readVitality({},at),null)
+  for(const e of [{code:'BAD_DATA',value:'0x'},{code:'CALL_EXCEPTION',data:'0x'}]){
+    const old={vitalityRules(){throw Object.assign(Error('legacy'),e)}}
+    assert.equal(await readVitality(old,at),null)
+  }
+  await assert.rejects(readVitality({vitalityRules:()=>{throw Error('offline')}},at),/offline/)
+  await assert.rejects(readVitality({vitalityRules:()=>[Array(40).fill(0n),rev]},at))
+})

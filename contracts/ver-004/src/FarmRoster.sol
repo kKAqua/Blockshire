@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {IVitalLink, IVitalCurrency} from "./IVitality.sol";
+
 interface IRosterHome {
+    function currency() external view returns (IVitalCurrency);
     function owner() external view returns (address);
     function admission() external view returns (IRosterAdmission);
     function farms() external view returns (IRosterAssets);
@@ -115,9 +118,15 @@ contract FarmRoster {
         id = box.start + offset;
         if (box.start == 0 || id > _batch()) revert MissingAsset();
     }
+    function _wake(address player, uint256 house) private {
+        address desk = home.currency().monetary();
+        if (desk != address(0)) IVitalLink(desk).village().interrupt(player, house);
+    }
+
     function _detach(address player, uint256 key) private {
         uint256 house = houseOf(player, key);
         if (house == NONE) return;
+        _wake(player, house);
         Mailbox storage box = inbox[player][house];
         uint256 beforeId = box.start - 1;
         uint256 count = _batch() - beforeId;
@@ -207,7 +216,14 @@ contract FarmRoster {
         if (prior != key) _show(msg.sender, prior, false);
     }
 
-    function checkpoint(address player) external onlyHome {
+    function checkpointCharacter(address player) external onlyHome {
+        _wake(player, NONE);
+        _checkpoint(player);
+    }
+
+    function checkpoint(address player) external onlyHome { _checkpoint(player); }
+
+    function _checkpoint(address player) private {
         uint64[] storage owned = keys[player];
         uint256 prior = home.farmKey(player);
         for (uint256 i; i < owned.length; ++i) _show(player, owned[i], true);

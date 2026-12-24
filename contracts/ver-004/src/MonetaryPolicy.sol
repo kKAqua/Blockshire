@@ -38,6 +38,7 @@ interface IMoneyHome {
 }
 interface IMoneyStock is IERC1155 {
     function openLiquidity(uint256[] calldata ids,uint256[] calldata amounts) external;
+    function burnForTavern(address player,uint256 id,uint256 units) external;
     function burnHeld(uint256 id,uint256 amount) external;
 }
 interface IMoneyBoard {
@@ -219,6 +220,12 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
 
     function adjust(address player,uint256 value,uint8 effect) external view returns(uint256){
         return village.adjust(player,value,effect);
+    }
+    /// Player-initiated consumption, separate from sales, quest credits and pooled reserves.
+    function consumeFood(address player,uint256 id,uint256 units) external live nonReentrant {
+        require(msg.sender==address(village) && game.active(player) && IMoneyHome(game.homestead()).canPlay(player));
+        game.checkOpen(4);
+        goods.burnForTavern(player,id,units);
     }
     function buyMeal(uint8 id,uint64 revision,uint256 limitWei,uint256 deadline) external nonReentrant live {
         require(game.active(msg.sender) && IMoneyHome(game.homestead()).canPlay(msg.sender));

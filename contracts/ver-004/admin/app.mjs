@@ -1,4 +1,5 @@
-import {poolPrices,policyArgs,paymentArgs,shares,kitchenArgs,villageAbi,mealNames,recipeNames,buffNames,budgetNames,seasonNames,mealArgs,seasonArgs,weightsArgs,coverage} from './fiscal.mjs'
+import {formGroups,displayRule,parseVitality,ruleName,vitalitySummary,nutrition,foodIds,mealItems} from '../../../tools/toolbox/vitality-rules.mjs'
+import {vitalityArgs,poolPrices,policyArgs,paymentArgs,shares,kitchenArgs,villageAbi,mealNames,recipeNames,buffNames,budgetNames,seasonNames,mealArgs,seasonArgs,weightsArgs,coverage} from './fiscal.mjs'
 import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=usdc1'
 import {renameCost,renameValue,drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs'
 import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs'
@@ -742,6 +743,7 @@ function hubRules(r) {
     actions.push(btn('talent','款式天赋','mini',r.key))
     if(r.g===1)actions.push(btn('draftAsset','部署初值','mini',r.key))
     if (c === 0) actions.push(btn('race','种族天赋','mini',r.variant))
+    if (c <= 1 && canViewVitality()) actions.push(btn('vitality',c===0?'人物状态':'睡眠与恢复','mini'))
     let content = '<div class="tools">'+(talents.join('') || '<small>当前没有额外加成</small>')+'</div>'
     if(s.farmLimits&&c===0)content+=notice('农场装配上限按钱包计算，持有多个角色不会叠加名额。')
     if(s.farmLimits&&c===1)content+=notice('每栋房屋独占一座已装配的农场。房型固定，换大房需获取另一栋房屋。')
@@ -1257,9 +1259,9 @@ async function confirm() {
         throw Error('未读回财政操作事件，请核对交易收据')
       if(action.target==='VillageEconomy'){
         const v=next.fiscal?.village,[id]=action.args
-        const event={setMeal:'MealChanged',setSeasonRule:'SeasonChanged',setWeights:'WeightsChanged'}[action.method]
-        const actual=action.method==='setWeights'?v?.weights:action.method==='setMeal'?v?.menu[id]?.values:next.fiscal?.pools[id]?.cycle?.values
-        const expected=action.method==='setWeights'?id:action.args.slice(1,-1).flat()
+        const event={setVitalityRules:'VitalityChanged',setMeal:'MealChanged',setSeasonRule:'SeasonChanged',setWeights:'WeightsChanged'}[action.method]
+        const actual=action.method==='setVitalityRules'?v?.vitality?.values:action.method==='setWeights'?v?.weights:action.method==='setMeal'?v?.menu[id]?.values:next.fiscal?.pools[id]?.cycle?.values
+        const expected=['setVitalityRules','setWeights'].includes(action.method)?id:action.args.slice(1,-1).flat()
         if(String(actual)!==String(expected)||!next.history.some(e=>e.tx===hash&&e.contract===action.target&&e.event===event))
           throw Error('村庄设置与本次变更不符，请核对交易收据')
       }
@@ -2298,12 +2300,49 @@ function inventoryReport(){
       tr([esc(r.zh)+(low?' · '+(listed?'偏低':'售罄'):''),num(units),num(listed),num(held-listed),days,next>listed?
         btn('restock','补 '+num(next-listed)+' 份','mini',r.key,s.account===s.owners.Homestead?'':'disabled'):'—'])).join(''))+'</details>'
 }
+const canViewVitality=()=>live?!!s.fiscal?.village?.vitality:!!window.BS?.saveEconomy
+async function editVitality(){
+  if(!canViewVitality())throw Error('此轮暂未开放人物状态管理。')
+  if(!live){
+    if(page!=='treasury')goto('treasury')
+    const view=document.querySelector('bs-economy')
+    await customElements.whenDefined('bs-economy')
+    await window.BS.ready
+    if(view?.isConnected&&!live)view.showVitality()
+    return
+  }
+  const {values,revision}=s.fiscal.village.vitality
+  const title='人物状态 · Vitality'
+  const controls=formGroups(
+    (i,name,opts)=>field('vitality'+i,esc(name),displayRule(values[i],i),opts),
+    (name,hint,body)=>'<h3>'+name+'</h3><p class="sub">'+hint+'</p>'+grid(body))
+  const body=notice(vitalitySummary(values)+' 同一钱包的所有角色和农场共用这两项状态。')+controls
+  if(s.account!==s.fiscal.owner)return show(title,notice('当前钱包仅可查看。')+body.replaceAll('<input ','<input readonly '))
+  return editor(title,body,()=>{
+    const next=parseVitality(i=>value('vitality'+i))
+    const diffs=next.flatMap((n,i)=>n===values[i]?[]:[[ruleName(i),displayRule(values[i],i),displayRule(n,i)]])
+    if(!diffs.length)throw Error('人物状态参数未变化。')
+    return formOp('VillageEconomy','setVitalityRules',vitalityArgs(next,revision),title,diffs,
+      {impact:'适用于本轮所有钱包。已有恢复进度按原速率结算至下次行动。调整餐点即时恢复量会使该餐点的旧报价失效。'+vitalitySummary(next)})
+  })
+}
+function vitalityStats(){
+  const v=s.fiscal?.village?.vitality
+  if(!live||!v)return ''
+  const stats=s.activityStats
+  return '<details class="pad"><summary>本轮累计 · 劳动、睡眠与个人进食</summary>'+
+    (stats?table(['播种','浇水格数','收割和清理','手动喂养','水槽补水','开地和开栏','入睡次数'],
+      tr([...stats.work,stats.sleeps].map(num))):'')+
+    table(['食物','每份即时恢复','个人累计食用量'],foodIds.map((id,i)=>
+      tr([mealItems[i]+' #'+id,nutrition(v.values,i),num(v.consumed[i])+' 份'])).join(''))+
+    '<p class="sub">仅统计直接进食。酒馆用料和村庄日用另计。储存的体力与饱腹度归钱包，不写入人物 NFT。</p></details>'
+}
 function villagePanel(f,action){
   const v=f.village
   if(!v)return ''
   const reserve=BigInt(s.totals.reservedRewards)
   const season=seasonNames[v.season]
-  const menu=v.menu.map(({values,quote},id)=>tr([mealNames[id],
+  const menu=v.menu.map(({values,quote},id)=>tr([mealNames[id]+(v.vitality?'<small>'+nutrition(v.vitality.values,id+4)+'</small>':''),
     recipeNames.map((n,i)=>values[i]?n+' × '+values[i]:'').filter(Boolean).join('、'),
     buffNames.map((n,i)=>values[i+4]?n+' '+pct(values[i+4]):'').filter(Boolean).join('、')||'—',
     num(values[8])+' 秒',pct(values[9]),quote?quote.map(fmt).join(' / '):'暂不可售',action('meal/'+id,'调整')])).join('')
@@ -2417,6 +2456,9 @@ function poolDetail(r,p){
   const details=dl([['池内实物',num(p.stock)+' 份'],['池内余额',p.reserve.toLocaleString('zh-CN')+' SEED'],
     ['买一份 · 含税',p.buy+' SEED'],['卖一份 · 税后',p.sell+' SEED'],['村庄每人每日基础需求',(p.demand/100)+' 份'],
     ...(p.cycle?[['本季需求倍率',pct(p.cycle.values[s.fiscal.village.season])],['日腐损',pct(p.cycle.values[4])],['上次腐损',num(p.cycle.decay)+' 份']]:[]),
+    ...(live&&s.fiscal?.village?.vitality&&foodIds.includes(Number(r.id))?[
+      ['当期直接进食效果',nutrition(s.fiscal.village.vitality.values,foodIds.indexOf(Number(r.id)))],
+      ['个人累计食用量',num(s.fiscal.village.vitality.consumed[foodIds.indexOf(Number(r.id))])+' 份']]:[]),
     ...(live&&s.lastUse?[['酒馆上次消耗',num(s.lastUse.kitchen[r.id]??0)+' 份'],['村庄上次消耗',num(s.lastUse.village[r.id]??0)+' 份']]:[])])+
     notice('成交价由实物和 SEED 两侧余额及成交数量共同决定。报价按当前快照计算。')
   const title=r.zh+' · 商品池'
@@ -2457,6 +2499,9 @@ function treasury() {
         '<p class="sub pad">每轮固定发行 ' + fmt(t.fixedSupply) + ' SEED。任务和回购从同一储备支付。可用储备已扣除未到期的任务奖励。储备不足时暂停接受无法支付的新任务。提取储备将减少任务和回购的可用额度。</p></section>'
       : '') +
     '<section class="panel">' +
+    (canViewVitality()?head('人物状态 · Vitality',btn('vitality',live?'查看与调整':'编辑试算','mini'))+
+      '<p class="sub pad">'+(live?vitalitySummary(s.fiscal.village.vitality.values):'调整体力、饱腹、睡眠、劳动消耗与进食。保存后同步到本机 Editor 和 NFT Studio。')+'</p>':'')+
+    vitalityStats()+
     (s.equippedCharacters&&s.world.starterCounts?head('人物与起步播种',btn('worldEdit','调整次数','mini','starterCounts'))+
       table(['首装人物数','累计免费播种次数','平原 / 海岸 / 高地 · 次'],
         tr([Object.keys(s.equippedCharacters).length,s.starterUses,s.world.starterCounts.join(' / ')]))+
@@ -2639,7 +2684,7 @@ function historyPage() {
       (historyTab === 'cash'
         ? x.cash
         : historyTab === 'farm'
-          ? ['FarmRoster','FarmBalance','TalentLogic','Habitat','RoundPolicy','Marketplace'].includes(x.contract) || ['QuestScaleChanged','QuestTermsChanged','QuoteChanged','AnimalTermsChanged','AnimalRepurchased'].includes(x.event) || x.method==='setAnimalTerms' || x.method==='setPrice' || x.method?.startsWith('setQuest')
+          ? ['FarmRoster','FarmBalance','TalentLogic','Habitat','RoundPolicy','Marketplace'].includes(x.contract) || x.event==='VitalityChanged' || ['QuestScaleChanged','QuestTermsChanged','QuoteChanged','AnimalTermsChanged','AnimalRepurchased'].includes(x.event) || x.method==='setAnimalTerms' || x.method==='setPrice' || x.method?.startsWith('setQuest')
         : historyTab === 'talent'
           ? x.event === 'TalentChanged' || x.event.includes('天赋') || x.contract === 'TalentBook'
           : !x.cash),
@@ -3571,6 +3616,8 @@ document.addEventListener('click', (e) => {
         return goto(v)
       case 'search':
         return openSearch()
+      case 'vitality':
+        return editVitality()
       case 'draftAsset':
         planSection=r.c
         goto('genesis')

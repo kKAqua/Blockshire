@@ -1,3 +1,4 @@
+import {readVitals} from './vitality.mjs'
 import {bindMonetary,readMealEffect} from './commodity.mjs'
 import {readCounts,readPlanting} from './starter.mjs'
 import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=1'
@@ -183,14 +184,14 @@ export async function loadState(c,a,account,provider,rows,selection) {
   state.rules=rules
   state.gearRules=gearRules
   for(const tool of state.tools)tool.limit=gearRules.limits[tool.id]
-  const [[calendar,weather],ranch,items,goods,mail,meal]=await Promise.all([
+  const [[calendar,weather],ranch,items,goods,mail,meal,vitals]=await Promise.all([
     c.Homestead.worldAt(farm,tick,pinned),
     readRanch({c,a,account,state,rows,at:pinned}),
     c.Items.balanceOfBatch(Array(7).fill(account),[7000,7001,7002,7003,7004,7005,7006],pinned),
     c.Farm.balanceOfBatch(Array(22).fill(account),Array.from({length:22},(_,i)=>i<11?5000+i:6000+i-11),pinned),
-    hasMail({account,a,c},state.journey.draws[1].equippedToken,pinned),readMealEffect(c,account,pinned),
+    hasMail({account,a,c},state.journey.draws[1].equippedToken,pinned),readMealEffect(c,account,pinned),readVitals(c,account,pinned),
   ])
-  return Object.assign(state,{calendar,weather:Number(weather),ranch,items,goods,tick,mail,meal})
+  return Object.assign(state,{calendar,weather:Number(weather),ranch,items,goods,tick,mail,meal,vitals})
 }
 
 const txKey=who=>'bs:84532:004-rc4:tx:'+who.toLowerCase()

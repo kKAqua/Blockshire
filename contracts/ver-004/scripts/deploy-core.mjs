@@ -124,6 +124,7 @@ export function checkReleaseInterface(tag,modules,profile='sepolia') {
   requireMethod('MonetaryPolicy','npc','','uint256')
   requireMethod('MonetaryPolicy','village','','address')
   requireMethod('MonetaryPolicy','questCash','','uint256')
+  requireMethod('MonetaryPolicy','consumeFood','address,uint256,uint256')
   requireMethod('MonetaryPolicy','buyMeal','uint8,uint64,uint256,uint256')
   requireMethod('MonetaryPolicy','fundEvent','address,uint256,bytes32')
   requireMethod('MonetaryPolicy','seed','','address')
@@ -624,11 +625,22 @@ export async function verifyLive(provider, profile, m, abis) {
         check(child===getCreateAddress({from:a.MonetaryPolicy,nonce:1}),'Wrong village ledger origin')
         const village=new Contract(child,[
           'function policy() view returns(address)',
+          'function vitalityRules() view returns(uint32[40],uint64)',
+          'function vitals(address) view returns(uint256,uint256,bool,uint256,uint256,uint64)',
           'function budgets() view returns(uint256[3],uint16[3],uint64)'
         ],provider)
         const [parent,[funds,weights,revision],quest]=await Promise.all([
           village.policy(at),village.budgets(at),policy.questCash(at)
         ])
+        if(policy.interface.hasFunction('consumeFood')){
+          const [[v,rev],[energy,food,sleeping,fullAt,,seen]]=await Promise.all([
+            village.vitalityRules(at),village.vitals(ZeroAddress,at)
+          ])
+          check(rev>0n && seen===rev && v[0]>=10n && v[1]>=10n && v[2]>0n && v[3]>0n &&
+            v[9]>0n && v[9]<=v[8] && v[8]<v[7] && v[7]<=v[0] && v[10]<=v[1] &&
+            energy===v[0]*100n && food===v[1]*100n && !sleeping && fullAt===0n,
+            'Invalid shared player vitality checkpoint')
+        }
         check(parent===a.MonetaryPolicy && revision>0n && weights.reduce((x,y)=>x+y)===10000n &&
           funds.reduce((x,y)=>x+y)===cash && funds.every((n,i)=>n<=[140000n,40000n,20000n][i]) &&
           quest===funds[0]*10n**16n && held<=quest,'Invalid public budget backing or village binding')

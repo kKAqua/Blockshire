@@ -385,7 +385,7 @@ export function renderErrands(host,ctx){
             if(busy||board.parentNode!==host)return
             busy=true
             try{
-              const plan=await mealPlan(ctx,q)
+              const plan=await mealPlan(ctx,q,snapshot.vitals)
               if(board.parentNode===host)await send(plan)
             }finally{busy=false}
           }})

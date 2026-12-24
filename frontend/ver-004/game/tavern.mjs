@@ -30,13 +30,17 @@ export const benefits=([wear,well,growth,tame])=>[
 ].filter(Boolean).join(' · ')
 const duration=t=>t%3600===0?t/3600+'h':t%60===0?t/60+'m':t+'s'
 export const effectText=meal=>mealNames[meal.id]+' · '+benefits(meal.buffs)+' · Until '+new Date(meal.until*1000).toLocaleString()
-export const orderText=q=>mealNames[q.id]+' · '+duration(q.seconds)+' · '+benefits(q.buffs)
+export const orderText=(q,vitals)=>{
+  const r=vitals?.rules,i=30+2*q.id
+  const food=r&&(r[i]||r[i+1])?' · +'+r[i]+' satiety, +'+r[i+1]+' stamina now':''
+  return mealNames[q.id]+' · '+duration(q.seconds)+' · '+benefits(q.buffs)+food
+}
 export const priceText=q=>q.price==null?'Insufficient market stock or service unavailable.':
   'Ingredients '+q.cost+' + service '+((Math.round(q.price*100)-Math.round(q.cost*100))/100)+' = '+q.price+' SEED'
 
 // Reuse the existing pixel panel controls on mobile and desktop. Only
 // the currently selected dish takes up vertical space in the tavern.
-export function renderMenu(host,{menu,meal,available=true,onBuy,refresh}){
+export function renderMenu(host,{menu,meal,vitals,available=true,onBuy,refresh}){
   const add=(parent,tag,text,cls='')=>{
     const item=document.createElement(tag)
     item.className=cls
@@ -67,7 +71,7 @@ export function renderMenu(host,{menu,meal,available=true,onBuy,refresh}){
   function show(){
     selected=select.selectedIndex
     const q=menu[selected]
-    info.textContent=orderText(q)
+    info.textContent=orderText(q,vitals)
     stock.textContent=ingredients(q.units)
     total.textContent=priceText(q)
     order.disabled=!!meal||q.price==null||!available

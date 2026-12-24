@@ -198,7 +198,8 @@ export async function checkFarmIntent(c,account,roster,steps,provider){
   if(!roster||!c.FarmRoster)return
   const edit=steps.find(s=>s.target==='FarmRoster')
   const pass=steps.some(s=>s.target==='Homestead'&&['equip','unequip'].includes(s.method))
-  if(!edit&&!pass&&!steps.some(s=>s.method==='atFarm'||s.method==='safeTransferFrom'))return
+  const rest=steps.find(s=>s.target==='Village'&&s.method==='sleep')
+  if(!edit&&!pass&&!rest&&!steps.some(s=>s.method==='atFarm'||s.method==='safeTransferFrom'))return
   const at={blockTag:await provider.getBlockNumber()}
   const keys=Array.from(await c.FarmRoster.list(account,at),asKey)
   const selected=edit?(['addFarm','addWithHouse'].includes(edit.method)?undefined:Number(edit.args[0])):roster.active
@@ -211,5 +212,6 @@ export async function checkFarmIntent(c,account,roster,steps,provider){
   ensure(keys.includes(selected))
   const prior=roster.bindings.find(binding=>binding.key===selected)
   const house=await c.FarmRoster.houseOf(account,BigInt(selected),at)
+  if(rest)ensure(house===rest.args[0])
   ensure(prior&&(prior.house===null?house===2n**256n-1n:BigInt(prior.house)===house))
 }

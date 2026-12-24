@@ -1,5 +1,7 @@
 # <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> BlockShire · 游戏机制与经济设计白皮书
 
+[体力、饱腹与睡眠](ver-004/README.md#vitality) · [13 人新旧对照](ver-004/PILOT-BALANCE.zh-CN.md)
+
 <a id="economy"></a>
 ## 专章 · 单一货币与公共财政
 

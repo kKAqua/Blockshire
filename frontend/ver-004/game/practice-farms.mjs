@@ -1,5 +1,6 @@
 // Disposable lesson only. A token's low word identifies its artwork. The high
 // word is the mint serial and never changes on unequip, sale or repurchase.
+import {wakeUp} from './vitality.mjs'
 import {receipt,seedWei,equipCharacter,practiceFields,vacateFarm,advance,animalFee} from './practice.mjs?v=multifarm1'
 
 const stride=2**32
@@ -138,9 +139,14 @@ export function practiceFarms(s,{region=0,house=0,hero=0,rows=[],bridge,defaults
     if(!bindings.has(active))active=bindings.keys().next().value??equipped.keys().next().value
     refresh()
   }
+  function disconnectHouse(key){
+    if(s.vitals.sleeping&&bindings.get(key)===s.vitals.house)wakeUp(s.vitals)
+    bindings.delete(key)
+  }
   function bind(key,token){
     check(equipped.has(key),'Equip this farm in your bag first.')
     check(available(token,key),'Choose a house that is not already in use.')
+    if(bindings.get(key)!==token)disconnectHouse(key)
     bindings.set(key,token)
     focus()
   }
@@ -165,13 +171,13 @@ export function practiceFarms(s,{region=0,house=0,hero=0,rows=[],bridge,defaults
   }
   function detach(key){
     check(bindings.has(key),'This farm has no house.')
-    bindings.delete(key)
+    disconnectHouse(key)
     focus()
   }
   function remove(key){
     check(equipped.has(key),'Farm is not equipped.')
     vacateFarm(s,stored.get(key))
-    bindings.delete(key)
+    disconnectHouse(key)
     for(const [pet,land] of team)if(land===key)team.delete(pet)
     equipped.delete(key)
     focus()

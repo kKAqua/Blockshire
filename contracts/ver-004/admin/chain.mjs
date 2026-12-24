@@ -1,4 +1,4 @@
-import {readFiscal,policyState,villageAbi,mealNames} from './fiscal.mjs'
+import {readFiscal,policyState,villageAbi,mealNames,vitalityArgs} from './fiscal.mjs'
 // No arbitrary contract calls or keys. A verified manifest and the app's own ABI
 // identify allowed destinations. The target contracts always enforce permissions.
 import { checkTargets, confirmWalletTx } from './wallet-check.mjs?v=usdc1'
@@ -61,7 +61,7 @@ const allowed = {
   RoundPolicy: ['setPaused','setSpeed','setWishLimits','setMaxLifespan'],
   Marketplace: ['setFee'],
   Genesis: ['setBaseURI', 'setImageURI', 'setPrice'],
-  VillageEconomy:['setMeal','setSeasonRule','setWeights'],
+  VillageEconomy:['setMeal','setSeasonRule','setWeights','setVitalityRules'],
   MonetaryPolicy:['fundEvent','configure','setKitchen','setConsumption','settle','withdrawOperations','queueReserve','cancelReserve','releaseReserve'],
   Treasury: withdrawalMethods, BuybackTreasury: withdrawalMethods, WishingPool:withdrawalMethods,
   ...Object.fromEntries(vaults.map((k) => [k, ['forward',...withdrawalMethods]])),
@@ -122,6 +122,7 @@ export function indexEvents(s, logs, contracts, addresses) {
   s.vaultRoles = vaults.filter(n => physical.includes(n))
   s.livestock={}
   s.wishingPool=!!addresses.WishingPool
+  if(addresses.VillageEconomy)s.activityStats={sleeps:0,work:Array(6).fill(0)}
   if(addresses.PaidDraw){
     s.starterUses=0
     s.renameStats={named:0,paid:0,income:'0'}
@@ -160,6 +161,14 @@ export function indexEvents(s, logs, contracts, addresses) {
     // modify the official inventory, even though both events share a name.
     if (!event || (contract==='Marketplace' && event.name!=='FeeChanged')) continue
     const { args: a, name } = event
+    if(contract==='VillageEconomy'){
+      if(name==='Rested'&&a[2])s.activityStats.sleeps++
+      if(name==='Activity'){
+        if(a[1]<6n)s.activityStats.work[Number(a[1])]++
+        // Avoid placing each tile watered in the admin change list.
+        continue
+      }
+    }
     if (name === 'Registered') {
       const c = Number(a[0]),
         g = Number(a[1]),
@@ -266,6 +275,9 @@ export function indexEvents(s, logs, contracts, addresses) {
         if(r)item.sale={key:r.key,units:String(a[4])}
       }
       if(contract==='VillageEconomy'){
+        if(name==='VitalityChanged')item.label='调整人物状态规则 · 版本 '+a[0]
+        if(name==='Rested')item.label=(a[2]?'入睡':'起床')+' · 小屋 #'+a[1]
+        if(name==='Ate')item.label='直接进食 · #'+a[1]+' × '+a[2]
         if(name==='MealSold')item.label='酒馆出售 '+mealNames[Number(a[1])]+' · 收入 '+formatUnits(a[2],2)+' SEED · 成本 '+formatUnits(a[3],2)+' SEED'
         if(name==='MealChanged')item.label='调整酒馆菜单 · '+mealNames[Number(a[0])]+' · 版本 '+a[1]
         if(name==='Spoiled')item.label='商品池腐损 · #'+a[0]+' × '+a[1]
@@ -883,6 +895,11 @@ export async function openRound(wallet, data, m, account) {
           if(op.method==='listChecked'&&op.restock)return c.OfficialStore.stock(id,op.args[1],at)
           if(op.target==='VillageEconomy'){
             const v=c.VillageEconomy
+            if(op.method==='setVitalityRules'){
+              check(state.fiscal.village.vitality,'此轮暂未开放人物状态管理。')
+              vitalityArgs(...op.args)
+              return v.vitalityRules(at)
+            }
             if(op.method==='setMeal')return v.meal(id,at)
             if(op.method==='setSeasonRule')return v.seasonRule(id,at)
             return v.budgets(at)

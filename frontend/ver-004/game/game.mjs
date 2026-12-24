@@ -1,3 +1,5 @@
+import {statusHud,liveStatus} from './vitality-ui.mjs'
+import {readVitals} from './vitality.mjs'
 import * as talents from '../talents.mjs'
 import {formatEther} from '../ethers.min.js'
 import {clockLabels,readClock} from './clock.mjs'
@@ -40,7 +42,7 @@ if(editorMode)window.addEventListener('message',e=>{
   }
 })
 let entries=[],assets,design,session,world,dispose,dialog,connecting=false,submitting=false,revision=0
-let sceneKind,toastTimer,refreshing,clockBusy=false,waiting=0,lastClock=0,selectedWallet
+let sceneKind,sceneId,lastVitals=0,toastTimer,refreshing,clockBusy=false,waiting=0,lastClock=0,selectedWallet
 function toast(text){
   clearTimeout(toastTimer)
   const el=$('toast')
@@ -141,7 +143,7 @@ function open(section,detail={}){
     !['wish','release'].includes(dialog?.section)))return close()
   if(section==='paidRename'&&(!current?.state.playing||sceneKind!=='market'||!current.c.PaidDraw))return close()
   if(section==='mailbox'&&(!current?.state.playing||sceneKind!=='farm'))return close()
-  const caption=section==='paidRename'?'Rename character':section==='release'?'Genesis draw':section==='mailbox'?'Mailbox':section==='camp'&&detail.trail?realms[current?.state.ranch?.camp?.region]:null
+  const caption=section==='vitals'?'Character status':section==='paidRename'?'Rename character':section==='release'?'Genesis draw':section==='mailbox'?'Mailbox':section==='camp'&&detail.trail?realms[current?.state.ranch?.camp?.region]:null
   const host=sheet(caption||(section==='journal'?'Farm journal':heading(section,detail,current?.state)),section)
   if(section==='journal'){
     if(!current?.state.playing)return close()
@@ -161,6 +163,10 @@ function open(section,detail={}){
     openPacks:()=>valid()&&setPacks(true),repeatPack:pool=>valid()&&repeatPack(pool),
     send:plan=>valid()&&send(plan),perform,performMany}
   if(section==='release')page.onBack=()=>open('wish')
+  if(section==='vitals'){
+    if(!current?.state.playing||!current.state.vitals)return close()
+    return liveStatus(host,ctx,sceneId)
+  }
   const display=section==='paidRename'?renderPaidRename:section==='release'?renderRelease:section==='mailbox'?renderMail:renderPanel
   display(host,ctx).catch(error=>{
     if(!valid())return
@@ -196,7 +202,8 @@ function disconnect(){
   packs=false
   revision++
   const old=session
-  sceneKind=selectedWallet=session=null
+  statusHud(null)
+  sceneId=sceneKind=selectedWallet=session=null
   badge?.remove()
   routeGate?.destroy()
   badge=routeGate=null;walkOnArrival=false
@@ -222,6 +229,7 @@ function disconnect(){
   lastClock=waiting=0
 }
 function showClock(s){
+  statusHud(s.playing&&!packs?s.vitals:null)
   const clock=$('clock').querySelector('span')
   const control=$('clock'),pic=control.querySelector('img')
   control.disabled=!s.playing
@@ -279,7 +287,8 @@ function renderWorld(s){
   const [hero,house,region]=worldGear(s)
   const frame=s.live||s
   routeGate??=connectFarm()
-  const options={hero,house,region,mail:s.mail,night:frame.calendar.night,dayBlock:Number(frame.calendar.dayBlock),weather:['fair','rain','thunder','snow'][frame.weather],
+  const options={hero,house,region,restAvailable:!!s.vitals,
+    sleeping:!!s.vitals?.sleeping&&s.vitals.house===Number(s.journey.draws[1].equippedToken),mail:s.mail,night:frame.calendar.night,dayBlock:Number(frame.calendar.dayBlock),weather:['fair','rain','thunder','snow'][frame.weather],
     plots:s.journey.garden.plots,hasSickle:s.items[6]>0n,pens:s.ranch.pens,followers:s.ranch.followers,
     project:design.project,cast:design.cast,art:design.art}
   if(world)world.update(options)
@@ -299,6 +308,7 @@ function renderWorld(s){
     })
     world=mountWorld($('world'),options,(action,detail)=>{
     if(action==='scene'){
+      sceneId=detail.id
       sceneKind=detail.kind
       if(pendingPool&&sceneKind==='market'){
         pendingPool=false
@@ -537,6 +547,14 @@ async function tick(){
     if(c!==session||s!==c.state||submitting||refreshing)return
     if(frame?.changed){await refresh();return}
     if(frame){
+      if(s.vitals&&(s.vitals.sleeping||dialog?.section==='vitals'||now-lastVitals>=12000)){
+        const next=await readVitals(c.c,c.account,{blockTag:frame.blockTag})
+        if(c!==session||s!==c.state||submitting||refreshing)return
+        lastVitals=now
+        if(!next||next.sleeping!==s.vitals.sleeping||next.house!==s.vitals.house||
+          next.revision!==s.vitals.revision||next.satiety!==s.vitals.satiety)return await refresh()
+        s.vitals=next
+      }
       if(now-lastMail>=10000&&c.c.PaidDraw&&dialog?.section!=='mailbox'){
         lastMail=now
         const mail=await hasMail(c,s.journey.draws[1].equippedToken,{blockTag:frame.blockTag})

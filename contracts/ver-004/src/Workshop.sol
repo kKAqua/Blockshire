@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
+
+import {IVitalLink, IVitalCurrency} from "./IVitality.sol";
 import {FarmScope} from "./FarmScope.sol";
 
 import {GenesisPlan} from "./GenesisPlan.sol";
@@ -39,6 +41,8 @@ contract Workshop is ReentrancyGuard, FarmScope {
     uint256 public constant HOE = 7004;
     uint256 public constant HAMMER = 7005;
     uint256 public constant SICKLE = 7006;
+    Inventory private supplies;
+    IAdmission private roundGame;
     Seed private currency; // constructor only
     uint256 private constant DAY = FarmRules.DAY_TICKS;
     uint256 public constant EVAPORATION = 8;
@@ -131,6 +135,8 @@ contract Workshop is ReentrancyGuard, FarmScope {
 
     constructor(Homestead farm, address ranch_) {
         home = farm;
+        supplies = farm.items();
+        roundGame = farm.admission();
         currency = Seed(address(farm.currency()));
         talents = farm.talentLogic();
         balance = farm.balanceRules();
@@ -176,7 +182,7 @@ contract Workshop is ReentrancyGuard, FarmScope {
     }
 
     function _craft(uint256 npcId, uint256 input, uint256 output, uint256 amount) private playing nonReentrant {
-        IRoundAccess round = IRoundAccess(address(home.admission()));
+        IRoundAccess round = IRoundAccess(address(roundGame));
         round.checkOpen(4);
         round.requireService(npcId, uint8(output == 7000 ? Traits.Category.Fertilizer : Traits.Category.Feed), 2);
         home.makeSupply(msg.sender, output, input, amount);
@@ -184,7 +190,7 @@ contract Workshop is ReentrancyGuard, FarmScope {
     }
 
     function _toolAccess(uint256 npcId, uint256 id) private view returns (IRoundAccess round) {
-        IAdmission game = home.admission();
+        IAdmission game = roundGame;
         if (!game.active(msg.sender) || id < CAN || id > SICKLE) revert Forbidden();
         round = IRoundAccess(address(game));
         round.checkOpen(2);
@@ -218,7 +224,7 @@ contract Workshop is ReentrancyGuard, FarmScope {
     function buyToolAt(uint256 npcId, uint256 id, uint256 maxPayment, uint64 version) public nonReentrant {
         _toolAccess(npcId, id).checkOpen(4);
         OfficialStore store = OfficialStore(home.attributes().inventory());
-        (,, OfficialStore.Price memory p) = store.quote(address(home.items()), id);
+        (,, OfficialStore.Price memory p) = store.quote(address(supplies), id);
         if (p.sale == 0 || p.sale > maxPayment || p.version != version) revert UnavailableTool();
         IERC20(address(currency)).safeTransferFrom(msg.sender, address(store.pool()), p.sale);
         home.makeSupply(msg.sender, id, 0, 0);
@@ -261,7 +267,7 @@ contract Workshop is ReentrancyGuard, FarmScope {
     function _unlock(bool pen, uint8 index, uint256 expectedCost, uint256 expectedWear) private playing nonReentrant {
         Land storage land = _land(msg.sender);
         if (index != (pen ? land.pens : 1 + land.cleared)) revert InvalidExpansion();
-        IRoundAccess(address(home.admission())).checkOpen(4);
+        IRoundAccess(address(roundGame)).checkOpen(4);
         (uint256 cost, uint256 wearCost) = expansionCost(pen, index);
         if (cost != expectedCost || (expectedWear != 0 && wearCost != expectedWear)) revert InvalidExpansion();
         _wear(msg.sender, pen ? HAMMER : HOE, wearCost);
@@ -274,8 +280,14 @@ contract Workshop is ReentrancyGuard, FarmScope {
         emit Expanded(msg.sender, pen, index, cost, wearCost);
     }
 
+    function _work(address player, uint8 action, uint256 cost) private returns (uint256) {
+        address desk = currency.monetary();
+        return desk == address(0) ? cost : IVitalLink(desk).village().work(player, action, cost);
+    }
+
     function _wear(address player, uint256 id, uint256 cost) private {
-        Inventory tools = home.items();
+        cost = _work(player, id == SICKLE ? 2 : 5, cost);
+        Inventory tools = supplies;
         uint256 beforeCount = tools.balanceOf(player, id);
         if (beforeCount == 0 && id != SICKLE) revert UnavailableTool();
         uint256 spent = tools.wearTool(player, id, cost);
@@ -310,7 +322,7 @@ contract Workshop is ReentrancyGuard, FarmScope {
     /// the fill even if a tool of the same type is acquired in the same block.
     function usesLeft(address player, uint256 id) public view returns (uint256) {
         Charge memory c = charges[player][id];
-        if (c.uses == 0 || home.items().outflow(player, id) != c.version || home.items().balanceOf(player, id) == 0) {
+        if (c.uses == 0 || supplies.outflow(player, id) != c.version || supplies.balanceOf(player, id) == 0) {
             return 0;
         }
         return c.uses;
@@ -321,7 +333,7 @@ contract Workshop is ReentrancyGuard, FarmScope {
     function drawWater(uint256 id) external playing nonReentrant {
         (uint256 bps, uint256 uses) = talents.fill(id);
         uint256 left = usesLeft(msg.sender, id);
-        if (home.items().balanceOf(msg.sender, id) == 0 || left >= uses) {
+        if (supplies.balanceOf(msg.sender, id) == 0 || left >= uses) {
             revert UnavailableTool();
         }
         uint256 tick = _tick();
@@ -331,7 +343,7 @@ contract Workshop is ReentrancyGuard, FarmScope {
         if (debt > (WELL_CAPACITY - cost) * prior) revert LowWater();
         uint32 period = balance.wellRecovery();
         wells[msg.sender] = Well((debt * period + prior - 1) / prior + cost * period, tick, period);
-        charges[msg.sender][id] = Charge(uses, home.items().outflow(msg.sender, id));
+        charges[msg.sender][id] = Charge(uses, supplies.outflow(msg.sender, id));
         emit Filled(msg.sender, id, cost, uses);
     }
 
@@ -340,13 +352,14 @@ contract Workshop is ReentrancyGuard, FarmScope {
     event WearChanged(address indexed player, uint256 indexed tool, uint256 spent);
 
     function wear(address player, uint256 id) external view returns (uint256) {
-        return home.items().toolWear(player, id, 0);
+        return supplies.toolWear(player, id, 0);
     }
 
     function _spend(address player, uint256 id, uint256 amount) private {
         if (amount == 0 || usesLeft(player, id) < amount) revert UnavailableTool();
         uint256 cost = currency.mealAdjusted(player, talents.wear(player) * balance.actionWear(id), 0);
-        uint256 spent = home.items().wearTool(player, id, cost);
+        cost = _work(player, id == CAN ? 1 : 4, cost);
+        uint256 spent = supplies.wearTool(player, id, cost);
         Charge storage c = charges[player][id];
         if (spent == uint256(talents.durability(id)) * 10000) {
             delete charges[player][id];
@@ -571,6 +584,7 @@ contract Workshop is ReentrancyGuard, FarmScope {
         onlyRanch
         returns (uint256 duration, uint256 food, uint256 amount)
     {
+        _work(player, 3, 0);
         PenRules storage rules = _land(player).rules[pen];
         duration = rules.period;
         food = rules.food;

@@ -206,3 +206,17 @@ test('expansion revisits the current full tool life and allows a last point afte
   ctx.state.hammerLimit=1n
   await assert.rejects(plan.validate(),/changed/)
 })
+
+test('Expansion checks discounted durability while the transaction pins the full rule price. Exhaustion prevents approval.',async()=>{
+  const {vitalityDefaults}=await import('../game/vitality.mjs')
+  const ctx=context({balance:8000n*unit,plot:8,hoes:[47n],vitals:{}})
+  let energy=9000n
+  ctx.c.Village={vitalityRules:()=>[vitalityDefaults.map(BigInt),1n],vitals:()=>[energy,10000n,false,0n,0n,1n]}
+  const q=await expansionQuote(ctx,false,8)
+  assert.equal(q.wear,53n)
+  assert.equal(q.reason,'')
+  const plan=await planExpansion(ctx,q)
+  assert.equal(plan.steps.at(-1).args.at(-1),55n)
+  energy=999n
+  await assert.rejects(plan.validate(),/Exhausted/)
+})

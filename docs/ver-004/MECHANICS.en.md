@@ -4,7 +4,43 @@
 
 [中文规则](README.md) · [Production tables](ECONOMY.zh-CN.md) · [Contract package](../../contracts/ver-004/) · [Store operations](../../contracts/ver-004/admin/#english) · [Player client](../../frontend/ver-004/)
 
-**This preview has no new live deployment.** Existing NFTs, SEED, orders and saves remain on [Ver. 003 RC5](../ver-003/MECHANICS.en.md). [White paper and diagrams](../MECHANICS.en.md#v004) · [Genesis releases](#draw) · [Equipment and transfers](#equipment) · [Regrowth](#cycles) · [Animal care](#care) · [Release checks](#release)
+**This preview has no new live deployment.** Existing NFTs, SEED, orders and saves remain on [Ver. 003 RC5](../ver-003/MECHANICS.en.md). [White paper and diagrams](../MECHANICS.en.md#v004) · [Genesis releases](#draw) · [Equipment and transfers](#equipment) · [Regrowth](#cycles) · [Animal care](#care) · [Stamina, food and sleep](#vitality) · [Release checks](#release)
+
+<a id="vitality"></a>
+## Stamina, satiety and rest
+
+A wallet starts with 100 stamina and 100 satiety. All equipped farms share the same two bars. Swapping or selling an equipped character leaves those balances with its wallet. Stamina and hunger never kill a character.
+
+| Successful action | Base stamina | Satiety |
+| --- | ---: | ---: |
+| Plant one plot | 1.50 | 0.90 |
+| Water one plot | 0.60 | 0.36 |
+| Harvest or clear one plot | 1.40 | 0.84 |
+| Feed one animal by hand | 1.00 | 0.60 |
+| Fill one trough | 1.00 | 0.60 |
+| Open one plot or pen | 12.00 | 7.20 |
+
+Satiety costs 60% of base stamina. Round that charge and the fatigue surcharge up independently to the nearest hundredth. A batch uses the state before each action. Failure rolls back all charges. Automatic feeding, rainfall, walking and elapsed time consume no satiety.
+
+- At 90 stamina or above, tools save 5% of wear after other reductions. Round savings down in the tool's units. A one-unit sickle charge still costs one.
+- Below 30 stamina, work costs 20% extra stamina. Below 10, expansion also stops. Essential farm care, trading, food and sleep remain available even at zero.
+- Natural recovery gives one point every six real minutes. Below 30 satiety that rate halves. At zero it stops. Sleep still works.
+
+Use a bed in a house equipped to a farm. A cabin restores one point per minute. Villas and treehouses restore 1.25 and 1.5 respectively. Empty to full takes 100 minutes, 80 minutes or 66 minutes 40 seconds. Only one bed works at once. Sleep replaces natural recovery. Both continue offline without skipping game time. Wake early or let stamina reach its cap automatically. Work, eating, changing the character, or detaching the sleeping house or its farm settles elapsed rest. Changing farm focus alone grants no extra rest.
+
+| Food | Satiety | Stamina |
+| --- | ---: | ---: |
+| Carrot | 5 | 0 |
+| Corn | 8 | 0 |
+| Strawberry | 6 | 2 |
+| Milk | 12 | 5 |
+| Bread or fried egg | 25 | 15 |
+| Milk bread or berry pie | 45 | 30 |
+| Feast | 80 | 60 |
+
+Direct eating burns only the caller's own food. It needs no blanket approval. A batch fails if the final unit would add nothing. Tavern meals restore both bars immediately and retain the [six-hour effect](MONETARY.en.md#goods). Only one tavern effect may be active. Direct food remains available during that effect.
+
+[Dashboard](https://kkaqua.github.io/Blockshire/ver-004/?vitality=1#treasury) exposes all 40 settings under one revision. A nutrition edit invalidates the affected dish quote. Existing recovery intervals keep the original speed and ceiling, subject to a lower current cap. Later actions record the new terms. Review the [paired pilot study](PILOT-BALANCE.zh-CN.md) for the workload and supply assumptions.
 
 <a id="vault"></a>
 ## How players get SEED

@@ -1,5 +1,7 @@
 # Blockshire 项目文档
 
+[体力、饱腹与睡眠](ver-004/README.md#vitality) · [13 人新旧对照](ver-004/PILOT-BALANCE.zh-CN.md)
+
 **[SEED 发行、商品市场与国家财政](ver-004/MONETARY.zh-CN.md)**　Genesis 13 新轮次候选。已完成[平衡性测算](ver-004/PILOT-BALANCE.zh-CN.md)与[开发侧专项复核](ver-004/REVIEW.zh-CN.md)，待独立部署。
 
 **[Ver. 004 RC4](ver-004/README.md) · 待独立部署**　[新版白皮书与结构图](MECHANICS.zh-CN.md#v004) · [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) · [发布核对](ver-004/README.md#release)

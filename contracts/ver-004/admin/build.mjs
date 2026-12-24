@@ -124,6 +124,7 @@ for (const f of [
   'farm-roster.mjs',
   'draw.mjs',
   'fiscal.mjs',
+  '../../../tools/toolbox/vitality-rules.mjs',
   'icons.mjs',
   'image-uri.mjs',
   'directory.mjs',
@@ -134,6 +135,7 @@ for (const f of [
 ]) {
   const text = readFileSync('admin/' + f, 'utf8')
     .replaceAll("from 'ethers'", "from './ethers.min.js'")
+    .replaceAll("from '../../../tools/toolbox/vitality-rules.mjs'", "from './vitality-rules.mjs'")
     .replaceAll("from '../scripts/", "from './")
     .replaceAll("from '../../../frontend/ver-004/game/scout-rules.mjs'", "from './play/scout-rules.mjs?v=pet5'")
     .replaceAll("from '../../../frontend/ver-004/game/monetary.mjs'", "from './play/monetary.mjs?v=fiscal1'")

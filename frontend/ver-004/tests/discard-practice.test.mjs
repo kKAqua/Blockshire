@@ -90,7 +90,7 @@ test('tool wear follows each unit in FIFO order while water charges expire on di
   assert.equal(s.can,0)
   assert.deepEqual(practiceTools(s,2),[100])
   win(s,7002)
-  assert.equal(s.tools[0],99)
+  assert.equal(s.tools[0],99.05)
   assert.equal(s.can,0)
   win(s,7004)
   assert.deepEqual(practiceTools(s,2),[100,95])

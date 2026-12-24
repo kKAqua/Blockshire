@@ -81,7 +81,7 @@ for(const p of files(kit)){
 }
 assert(read(join(kitTarget,'page.mjs')).includes('../ops/data.json'))
 assert(read(join(kitTarget,'release.mjs')).includes('0x036CbD53842c5426634e7929541eC2318f3dCF7e'))
-const required=['toolbox/economy.mjs','toolbox/economy-ui.mjs','toolbox/bridge.js','toolbox/index.html','toolbox/home.mjs','toolbox/studio/index.html',
+const required=['toolbox/vitality-rules.mjs','toolbox/economy.mjs','toolbox/economy-ui.mjs','toolbox/bridge.js','toolbox/index.html','toolbox/home.mjs','toolbox/studio/index.html',
   'toolbox/assets/index.html','toolbox/assets/operating.mjs','toolbox/assets/assets.mjs',
   'editor/index.html','editor/workspace.mjs']
 const statusPath=at('toolbox/sync.json')

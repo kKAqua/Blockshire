@@ -153,11 +153,11 @@ test('Separate optional flows conserve money through a wish refund, P2P commissi
   assert.equal(a.before-a.after,a.receipts+a.principal)
   assert.equal(a.receipts+a.carry,a.deferred+a.publicTopup+a.reserveTopup+a.ops+a.burn+a.remainder)
   assert.deepEqual([a.pending,a.settled,a.refunded,a.noStock,a.stockLeft],[4000,3500,500,5,1])
-  assert.deepEqual([a.p2p,a.fees,a.principal,a.taxes],[3500,70,7298,74])
-  assert.deepEqual([a.pen,a.hammer,a.rename,a.donation,a.receipts],[80000,8000,10000,4000,105644])
-  assert.deepEqual(a.feeds,[2002,2292,3078])
+  assert.deepEqual([a.p2p,a.fees,a.principal,a.taxes],[3500,70,7464,76])
+  assert.deepEqual([a.pen,a.hammer,a.rename,a.donation,a.receipts],[80000,8000,10000,4000,105646])
+  assert.deepEqual(a.feeds,[2090,2331,3119])
   assert.equal(a.publicTopup,0)
-  assert.equal(a.deferred,89799)
+  assert.equal(a.deferred,89802)
 })
 
 test('Wish stock and the account quota bind before payment', () => {
@@ -171,4 +171,104 @@ test('Wish stock and the account quota bind before payment', () => {
   assert.equal(b.p2p,6500)
   assert.equal(b.fees,130)
   assert.throws(()=>optionalLedger({prizes:14}))
+})
+
+import { fresh, exert, recover, restore, sharedWallet, vitalsDefaults } from './pilot-balance-vitals.mjs'
+import { newVitals, effort, replenish, vitalityDefaults } from '../../../frontend/ver-004/game/vitality.mjs'
+import { defaultVitality } from '../../../tools/toolbox/vitality-rules.mjs'
+
+test('The simulator starts from the same 40 rules as the contract, client and toolbox', async () => {
+  const {readFile}=await import('node:fs/promises')
+  const src=await readFile(new URL('../src/Vitality.sol',import.meta.url),'utf8')
+  const defaults=src.match(/private\s+rules\s*=\s*\[([^\]]+)\]/)[1]
+    .replace(/uint32\((\d+)\)/g,'$1').replace(/_/g,'').split(',').map(Number)
+  assert.equal(defaults.length,40)
+  assert.deepEqual(defaults,vitalsDefaults)
+  assert.deepEqual(vitalityDefaults,vitalsDefaults)
+  assert.deepEqual(defaultVitality,vitalsDefaults)
+})
+
+test('Every action and serving agrees with the player client across all threshold boundaries', () => {
+  for (const energy of [0,999,1000,2999,3000,8999,9000,10000]) {
+    for (const food of [0,2999,3000,10000]) {
+      const initial={stamina:energy,satiety:food}
+      const shape=s=>[s.stamina,s.satiety]
+      for (const [i,name] of ['plant','water','harvest','feed','trough','unlockPlot','unlockPen'].entries()) {
+        const s={...fresh(),...initial}, v={...newVitals(vitalsDefaults,100),...initial}
+        if (!exert(s,Math.min(5,i))) {
+          assert.ok(i>=5 && energy<1000)
+          assert.deepEqual(shape(s),shape(initial))
+          assert.throws(()=>effort(v,name,100))
+        } else {
+          assert.deepEqual(shape(s),shape(effort(v,name,100)))
+        }
+      }
+      for (let i=0;i<9;i++) {
+        const s={...fresh(),...initial}, v={...newVitals(vitalsDefaults,100),...initial}
+        restore(s,i)
+        replenish(v,i,1,100)
+        assert.deepEqual(shape(s),shape(v))
+      }
+    }
+  }
+})
+
+test('Sleep replaces passive recovery, works at zero satiety, preserves hunger and respects the cap', () => {
+  for (const [house,seconds] of [6000,4800,4000].entries()) {
+    const s={...fresh(),stamina:0,satiety:0}
+    assert.equal(recover(s,86400,false,house),0)
+    assert.equal(recover(s,seconds-1,true,house)<10000,true)
+    recover(s,2,true,house)
+    assert.equal(s.stamina,10000)
+    assert.equal(s.satiety,0)
+    assert.equal(recover(s,86400,true,house),0)
+  }
+  const s={...fresh(),stamina:0,satiety:100}
+  recover(s,360,false,0)
+  assert.equal(s.stamina,50)
+  restore(s,1,4)
+  recover(s,360,false,0)
+  assert.equal(s.stamina,150)
+})
+
+test('Food goes to one destination and retail purchases reconcile against both pool and household ledgers', () => {
+  const run=simulate({deliver:true})
+  const {last}=run
+  assert.ok(last.foodSpend>last.foodFees && last.foodFees>0 && last.direct>0)
+  assert.ok(last.rawSatisfaction>0 && last.mealSatisfaction>0 && last.sleeping>0)
+  assert.equal(last.consumed,last.direct+last.boughtFood)
+  assert.equal(last.consumed,last.eaten.reduce((a,b)=>a+b))
+  for(let i=0;i<27;i++) {
+    assert.equal(run.gathered[i],run.own[i]+run.delivered[i]+run.marketSales[i]+run.unsold[i])
+    assert.equal(run.x[i], run.stock[i]+run.marketSales[i]-run.fodder[i]-run.retail[i]-run.kitchen[i]-
+      run.served[i]-run.spoil[i]-run.village[i])
+  }
+  const none=simulate({n:0,days:10}).last
+  for(const key of ['foodSpend','direct','boughtFood','labor','sleepers','sleeping','hungry']) assert.equal(none[key],0)
+})
+
+test('No sleep or food can defer heavy work, but ordinary work still succeeds without any grant', () => {
+  const deprived=simulate({sleep:0,purchase:0,raw:false}).last
+  const rested=simulate({sleep:1,purchase:0,raw:false}).last
+  assert.equal(deprived.foodSpend+deprived.sleeping+deprived.consumed+deprived.paid,0)
+  assert.ok(deprived.exhausted>rested.exhausted && deprived.hindered>0)
+  assert.ok(deprived.labor>0 && deprived.watering>0 && deprived.busy>0)
+  assert.equal(rested.exhaustedStarts,0)
+})
+
+test('One wallet cannot create fresh bars by switching between three full farms', () => {
+  const one=sharedWallet(1),three=sharedWallet(3),withMeal=sharedWallet(3,true)
+  assert.equal(three.acts,9*6*(4+3+2))
+  assert.equal(three.drawn,9*4*36*(4+3+2))
+  assert.ok(three.firstExhaustion<one.firstExhaustion)
+  assert.ok(three.firstExhaustion<withMeal.firstExhaustion)
+  assert.ok(three.tired>withMeal.tired && three.drawn>withMeal.drawn)
+  assert.deepEqual(three.minutesToFull,[100,80,67])
+  assert.throws(()=>sharedWallet(4))
+})
+
+test('Turning off vitality exactly reproduces the legacy 30-day fiscal checkpoint', () => {
+  const prior=simulate({days:30,vitality:false}).last
+  assert.equal(prior.cash,8298.47)
+  assert.equal(prior.consumed+prior.foodSpend+prior.hindered+prior.labor,0)
 })

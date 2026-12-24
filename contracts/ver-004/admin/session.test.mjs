@@ -1,4 +1,5 @@
-import {paymentArgs} from './fiscal.mjs'
+import {defaultVitality} from '../../../tools/toolbox/vitality-rules.mjs'
+import {paymentArgs,villageAbi} from './fiscal.mjs'
 import {deceasedAnimal} from './world.mjs'
 import { mechanics, presetRows, provenance, isSuggested } from './presets.mjs'
 import { bonusFields, specialFields, allFields, effectIds } from '../scripts/talents.mjs'
@@ -225,6 +226,19 @@ test('shared custody is attributed once and historical vaults keep their own bal
     if (!shared) assert.equal(vaultLabel(s,'FarmVault'), '农场配方金库')
   }
 })
+test('vitality statistics separate work and sleep from meals and account for tiled actions once',()=>{
+  const s=initial(sample())
+  const address='0x'+'4'.repeat(40), player='0x'+'6'.repeat(40)
+  const abi=new Interface(villageAbi)
+  const log=(name,...args)=>({address,...abi.encodeEventLog(name,[player,...args])})
+  indexEvents(s,[
+    log('Activity',1,9800,9900),log('Activity',1,9740,9864),log('Activity',5,8540,9144),
+    log('Rested',0,true),log('Rested',0,false),log('Ate',4001,2)
+  ],{VillageEconomy:{interface:abi}},{VillageEconomy:address})
+  assert.deepEqual(s.activityStats,{work:[0,2,0,0,0,1],sleeps:1})
+  assert.equal(s.history.filter(x=>x.event==='Ate').length,1)
+  assert.equal(s.history.filter(x=>x.event==='Activity').length,0)
+})
 test('dashboard records the last complete day of village and kitchen use separately from transfers',()=>{
   const s=initial(sample())
   const address='0x'+'3'.repeat(40)
@@ -377,6 +391,7 @@ test(
     await assert.rejects(user.prepare({target:'OfficialStore',method:'setAnimalTerms',args:[0,[5000,4000,2500,0],12,700,0]}),/权限/)
     await assert.rejects(user.prepare({target:'OfficialStore',method:'burnProduce',args:[4000,1,1,0]}),/权限/)
     await assert.rejects(user.prepare({target:'FarmBalance',method:'setCropRule',args:[]}),/权限/)
+    await assert.rejects(user.prepare({target:'VillageEconomy',method:'setVitalityRules',args:[[...defaultVitality],'1'],block:user.state.block}),/权限/)
     await assert.rejects(user.prepare({target:'VillageEconomy',method:'setMeal',args:[],block:user.state.block}),/权限/)
     await assert.rejects(user.prepare({target:'MonetaryPolicy',method:'fundEvent',args:[],block:user.state.block}),/权限/)
     await assert.rejects(user.prepare({target:'FarmRoster',method:'setLimits',args:[4,1],block:user.state.block}),/权限/)
@@ -404,7 +419,14 @@ test(
     assert.deepEqual(v.weights,[6000,3000,1000])
     assert.ok(v.menu.every(m=>m.quote&&BigInt(m.quote[1])>BigInt(m.quote[0])))
     assert.equal(v.cpi,null)
+    assert.deepEqual(v.vitality.values,defaultVitality)
+    assert.deepEqual(v.vitality.consumed,['0','0','0','0'])
+    const vitality=[...defaultVitality]
+    vitality[2]=420
+    vitality[21]=6050
+    vitality[22]=7
     const changes=[
+      ['setVitalityRules',[vitality,v.vitality.revision]],
       ['setMeal',[0,[2,0,0,0],[2000,0,0,0],18000,1100,v.menu[0].revision]],
       ['setWeights',[[7500,1500,1000],v.revision]],
       ['setSeasonRule',[4000,[10000,9000,11000,11000],25,x.state.fiscal.pools[4000].cycle.revision]],
@@ -438,7 +460,9 @@ test(
     assert.deepEqual(configured.fiscal.village.balances,[seed(1400),seed(400),seed(195)])
     assert.deepEqual(configured.fiscal.pools[4000].cycle.values,[10000,9000,11000,11000,25])
     assert.deepEqual(configured.fiscal.village.menu[0].values,[2,0,0,0,2000,0,0,0,18000,1100])
-    for(const name of ['WeightsChanged','SeasonChanged','MealChanged','EventFunded'])
+    assert.deepEqual(configured.fiscal.village.vitality.values,vitality)
+    assert.equal(BigInt(configured.fiscal.village.vitality.revision),BigInt(v.vitality.revision)+1n)
+    for(const name of ['VitalityChanged','WeightsChanged','SeasonChanged','MealChanged','EventFunded'])
       assert.ok(configured.history.some(e=>e.event===name&&e.label))
     assert.deepEqual(configured.fiscal.kitchen,[4,3,2,1])
     assert.ok(configured.history.some(e=>e.event==='KitchenChanged'&&e.label.includes('酒馆配方')))

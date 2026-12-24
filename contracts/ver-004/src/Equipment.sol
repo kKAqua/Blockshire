@@ -87,7 +87,7 @@ abstract contract Equipment is AssetRegistry, IEquipmentHooks, FarmScope {
     function _equip(address player, Kind kind, uint256 id, bool starter) private {
         if (!admission.ownsSlot(player, uint8(kind), id)) revert MissingAsset();
         Loadout storage current = equipped[player];
-        if (kind == Kind.Character) farmRoster.checkpoint(player);
+        if (kind == Kind.Character) farmRoster.checkpointCharacter(player);
         if (kind == Kind.Character) {
             current.hasCharacter = true;
             current.character = id;
@@ -107,7 +107,7 @@ abstract contract Equipment is AssetRegistry, IEquipmentHooks, FarmScope {
     function _clear(address player, Kind kind) private {
         Loadout storage current = equipped[player];
         if (kind == Kind.Character) {
-            farmRoster.checkpoint(player);
+            farmRoster.checkpointCharacter(player);
             current.hasCharacter = false;
             delete current.character;
         } else {

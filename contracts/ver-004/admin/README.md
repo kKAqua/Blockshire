@@ -51,6 +51,18 @@
 
 沙盒「市场与财政试算」可以在同一浏览器保存公共预算权重、菜单和逐品种季节规则。Editor 读取试算，Studio 资产库显示商品用途和季节需求。试算不会修改 NFT 元数据、发放 SEED 或触发钱包交易。旧草稿缺少新字段时采用本版默认值。
 
+### 人物状态、睡眠与进食
+
+在「系统 → 资金金库 → [人物状态](https://kkaqua.github.io/Blockshire/ver-004/?vitality=1#treasury)」调整 40 项参数。资产列表中的人物「人物状态」与房屋「睡眠与恢复」也通向同一处。每个钱包共用一份状态，切换人物或农场不会重置。房型只影响睡眠速度。按默认值，从空体力睡到满体力，小木屋约需 100 分钟，洋房 80 分钟，树屋约 67 分钟。
+
+表单按点数、秒和百分比填写。例如浇水每格填 0.6 点，饱腹消耗填 60%，对应合约原值 60 和 6,000。直接进食四种食物和酒馆五道餐点的饱腹、体力恢复可分别调整。餐点的限时效果仍在付费菜单设置。
+
+沙盒中「保存并同步整份试算」将整份经济草稿存入本机浏览器。Editor 读取试算，NFT Studio 和资产库展示关联效果，不会写入 NFT。旧草稿若没有 `BS.read('economy').vitality` 就采用默认值。
+
+正式轮次由货币合约所有者调整。管理台核对 `MonetaryPolicy.village()` 的绑定，读取 `vitalityRules()`，预览修改后以 `setVitalityRules(uint32[40],uint64)` 提交整表和预期版本。版本过期请重新读取。确认后核对 `VitalityChanged` 事件和链上参数。已有恢复进度按原速率结算到下次行动。修改某道餐点的即时恢复后，该餐点需重新报价。
+
+「本轮累计」根据 `Activity` 和 `Rested` 统计劳动与入睡次数，按 `foodConsumed` 统计全体玩家直接食用的份数。酒馆原料与村庄日用另计。
+
 ## Genesis 首抽与付费批次
 
 从总览或房屋、农场款式页打开「抽卡发行」。13 位创世角色各对应一套首抽资格。房屋三款上限分别为 24、12、3，默认权重依次为 70、25、5。农场三款各限 13，默认权重依次为 34、33、33。首抽权重必须为正，款式售罄后从候选中移除。
@@ -138,6 +150,10 @@ Homestead 管理员可将全服统一报价调整为 1 至 9,999 整 SEED。管�
 例如，库存 7 份、在售 4 份时销毁 5 份，先扣 3 份未上架库存，再扣 2 份在售库存，最终库存和在售量都为 2。交易确认后检查 `ProduceBurned`，若在售量变化还会有 `Listed`。买卖成交检查 `Settled`。每次都重新读取库存和在售量。
 
 ## English
+
+Open [Vitality](https://kkaqua.github.io/Blockshire/ver-004/?vitality=1#treasury) under System → Treasury or follow the character and house shortcuts. All 40 rules share one form. Enter percentages and points directly. Watering costs 0.6 points per tile by default. The satiety rate is 60%. A wallet shares one state across characters and farms. Full sleep recovery takes approximately 100, 80 or 67 minutes by house type.
+
+Saving the sandbox plan updates the local Editor simulation and Studio previews without changing metadata. For a verified round the monetary policy owner can submit a versioned update. The dashboard checks the Village binding and compares the confirmed event and values. A changed meal restoration invalidates prior quotes for that meal. The report separates direct food consumption from tavern ingredients and village demand.
 
 The Homestead owner can change the one-time route repair price under Settings → Pets and encounters or linked pet rules. A farm retains its repair when transferred. The player pays once per farm for the Plains bridge, Snow bridge or Coast skiff. The shared price starts at 100 whole SEED and can range from 1 to 9,999. Existing repairs remain valid. A repair does not automatically start a Scout.
 

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {IVitalLink, IVitalCurrency} from "./IVitality.sol";
+
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 import {IRoundAccess} from "./IRoundAccess.sol";
 import {Homestead} from "./Homestead.sol";
@@ -59,6 +61,8 @@ contract Cropland {
         uint16 rate;
         (bed.harvestsLeft, rate) = home.farmRoster().regrowth(crop);
         bed.regrowTicks = ((uint256(target) * rate + 9999) / 10000).toUint64();
+        address desk = IVitalCurrency(address(home.currency())).monetary();
+        if (desk != address(0)) IVitalLink(desk).village().work(player, 0, 0);
         ++planted[key];
         ++revision[key];
         covered = ICharacterSource(address(home.admission())).paidDraw().usePlanting(player, key, plot, crop, uint8(climate));

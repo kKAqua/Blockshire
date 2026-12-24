@@ -298,6 +298,8 @@ Each wallet can have one active meal for **six real hours** by default. Orders c
 
 Administrators can edit each recipe with a revision check. Each ingredient permits 0–20 units. The four effect caps are 50%, 50%, 10 percentage points and 30% respectively. Require at least one ingredient and one effect. Duration ranges from 60 to 86,400 seconds and markup from 0 to 50%.
 
+[Stamina and food](MECHANICS.en.md#vitality) link individual consumption to the same goods. A saved carrot reduces what its grower can sell. A purchased carrot leaves the pool at purchase and burns only from its owner's bag upon eating. A tavern order debits its own ingredients once. Neither eating nor sleeping creates quest credit, new production or SEED.
+
 ### Public kitchen, village use and spoilage
 
 The first settlement after UTC rollover takes a closing price before consumption. Surplus means units above opening inventory. No close transfers player inventory, mints a reward for consumption or charges a second time for a skipped day.
@@ -329,7 +331,7 @@ The season at settlement advances every 81,000 game ticks from the world epoch. 
 
 ### Pilot results and outstanding risks
 
-The [reproducible balance study](PILOT-BALANCE.zh-CN.md) uses 13 characters in 13 wallets with five plains, four coastal and four highland farms. In the baseline simulation, the median seven-good end-of-day reference fell from 100 at opening to 62.53 by day 90 and 44.15 by day 360. The reference uses end-of-day balances and remains available even when the stricter seven-day CPI cannot be calculated. Long-run supply pressure and limited quest funding remain risks. Review the trading history before resuming a suspended pool.
+The [reproducible balance study](PILOT-BALANCE.zh-CN.md) uses 13 characters in 13 wallets with five plains, four coastal and four highland farms. With stamina, eating and rest enabled, the median seven-good reference fell from 100 at opening to 65.50 by day 90 and 51.30 by day 360. The corresponding previous values were 62.53 and 44.15. Six of 16 high-load paths ran short of quest funding over 360 days. The reference uses end-of-day balances and remains available even when the stricter seven-day CPI cannot be calculated. Long-run supply pressure and limited quest funding remain risks. Review the trading history before resuming a suspended pool.
 
 The Dashboard estimates official stock coverage for seeds, adoption vouchers and items from recent paid sales. Below seven days of coverage it can suggest up to fourteen days from existing inventory. With no sales it shows no time estimate. Automated restocking, CPI-driven issuance and new property sales remain off.
 

@@ -1455,6 +1455,7 @@ test('Ver. 004 RC4 checks inventory burning, live balance, revision guards, pen 
     Seed:abi(['function MAX_SUPPLY() view returns(uint256)','function monetary() view returns(address)','function bindMonetary(address)']),
     MonetaryPolicy:abi(['function seed() view returns(address)','function shop() view returns(address)','function initialized() view returns(bool)',
       'function village() view returns(address)','function questCash() view returns(uint256)',
+      'function consumeFood(address,uint256,uint256)',
       'function buyMeal(uint8,uint64,uint256,uint256)','function fundEvent(address,uint256,bytes32)',
       'function npc() view returns(uint256)','function initialize()','function pools(uint256) view returns(uint128,uint128)',
       ...['game','goods','owner'].map(n=>'function '+n+'() view returns(address)'),
@@ -1582,6 +1583,8 @@ test('Ver. 004 RC4 checks inventory burning, live balance, revision guards, pen 
   for(const name of ['Homestead','Wildlife','Habitat','Workshop','RoundPolicy','FarmBalance','NpcBoard'])
     modules[name].push(...abi(['function atFarm(uint256,bytes) returns(bytes)']))
   checkReleaseInterface(releaseTag,modules)
+  assert.throws(()=>checkReleaseInterface(releaseTag,{...modules,
+    MonetaryPolicy:modules.MonetaryPolicy.filter(f=>f.name!=='consumeFood')}),/consumeFood/)
   checkReleaseInterface(releaseTag,Object.fromEntries(Object.entries(modules).map(([name,abi])=>[name,{abi}])))
   for(const legacy of ['MockUSDC','MockUSDT']) {
     assert.throws(()=>checkReleaseInterface(releaseTag,{...modules,[legacy]:modules.USDC}),/Unsupported admission currency/)

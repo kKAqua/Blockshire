@@ -75,7 +75,7 @@ async function payment({c,a,account},operator,total) {
   check(balance >= total,'You need '+price(total)+' to buy this.')
   return allowance < total ? [step('Seed','approve',a[operator],total)] : []
 }
-export async function mealPlan(ctx,shown){
+export async function mealPlan(ctx,shown,vitals=ctx.state?.vitals){
   const {c,account,provider}=ctx
   const validate=async()=>{
     const at=provider?.getBlockNumber?{blockTag:await provider.getBlockNumber()}:{}
@@ -89,7 +89,7 @@ export async function mealPlan(ctx,shown){
   const steps=await payment(ctx,'Monetary',q.total)
   steps.push(step('Monetary','buyMeal',q.id,q.revision,q.total,BigInt(currentSecond()+120)))
   return {title:'Order from the tavern',steps,
-    summary:orderText(q)+'. '+ingredients(q.units)+'. '+priceText(q)+'. This is your maximum payment for 2 minutes. The effect starts immediately.',
+    summary:orderText(q,vitals)+'. '+ingredients(q.units)+'. '+priceText(q)+'. This is your maximum payment for 2 minutes. The effect starts immediately.',
     validate:async()=>{
       check(steps.at(-1).args[3]>BigInt(currentSecond()),'Quote expired. Refresh the menu.')
       await validate()

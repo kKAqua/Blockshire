@@ -44,6 +44,7 @@ function bag(host,ctx){
   const {state:s,rows,open,perform,performMany,c}=ctx
   node(host,'h3',units(s.balance)+' SEED')
   if(!s.active)return
+  if(s.playing&&s.vitals)button(host,'Food & rest',()=>open('vitals'),'secondary')
   renderFarmBag(host,ctx)
   if(s.playing)renderToolRack(host,{state:s,rows})
   const gear=node(host,'div',null,'album')
@@ -230,6 +231,7 @@ export async function renderPanel(host,ctx){
         }
       }
     }
+    if(s.playing&&s.vitals)button(host,'Food & rest',()=>open('vitals'))
     if(s.active)button(host,'Equipment & bag',()=>open('bag'))
     button(host,'Refresh',()=>ctx.refresh(),'secondary')
     button(host,'Guide',()=>open('help'),'secondary')

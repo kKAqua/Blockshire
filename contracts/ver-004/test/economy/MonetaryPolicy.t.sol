@@ -357,4 +357,192 @@ contract MonetaryPolicyTest is EconomyFixture {
         assert(count==0 && index==0 && limit==0);
         _check();
     }
+
+    function _bars(uint256 e,uint256 f,bool asleep) private view {
+        (uint256 a,uint256 b,bool s,,,)=ledger.village().vitals(ALICE);
+        assert(a==e && b==f && s==asleep);
+    }
+
+    function _activity(uint8 action,uint256 wear) private returns(uint256 actual) {
+        VillageEconomy v=ledger.village();
+        vm.startPrank(action==0 ? address(home.cropland()) : address(wild.workshop()));
+        actual=v.work(ALICE,action,wear);
+        vm.stopPrank();
+    }
+
+    function testVitalityFirstPlantAndNoApprovalFood() public {
+        _diner();
+        VillageEconomy v=ledger.village();
+        _bars(10000,10000,false);
+        _grantStock(items,ALICE,4001,2);
+        vm.startPrank(ALICE);
+        vm.expectRevert();v.eat(4001,1,1);
+        home.plant(0,0);
+        _bars(9850,9910,false);
+        vm.expectRevert();home.plant(0,0);
+        vm.expectRevert();v.eat(4001,2,1);
+        vm.expectRevert();v.eat(4001,1,2);
+        vm.expectRevert();v.eat(4000,1,1);
+        vm.expectRevert();v.eat(6001,1,1);
+        vm.expectRevert();v.eat(4001,0,1);
+        vm.expectRevert();v.eat(4001,101,1);
+        vm.expectRevert();ledger.consumeFood(ALICE,4001,1);
+        vm.expectRevert();items.burnForTavern(ALICE,4001,1);
+        _bars(9850,9910,false);
+        assert(!items.isApprovedForAll(ALICE,address(v)));
+        v.eat(4001,1,1);
+        _bars(9850,10000,false);
+        assert(items.balanceOf(ALICE,4001)==1 && v.foodConsumed(4001)==1 && v.foodConsumed(6001)==0);
+        vm.stopPrank();
+        _check();
+    }
+
+    function testRestAtTokenZeroInterruptedByCharacterThenHouse() public {
+        _diner();
+        VillageEconomy v=ledger.village();
+        vm.startPrank(ALICE);
+        vm.expectRevert();v.sleep(0,1);
+        home.plant(0,0);
+        vm.expectRevert();v.sleep(1,1);
+        vm.expectRevert();v.sleep(type(uint256).max,1);
+        vm.expectRevert();v.sleep(0,2);
+        uint256 t=clock.getBlockTimestamp();
+        v.sleep(0,1);
+        vm.expectRevert();v.sleep(0,1);
+        (,,,uint256 until,,)=v.vitals(ALICE);
+        assert(until==t+90);
+        clock.warp(t+30);
+        _bars(9900,9910,true);
+        home.unequip(AssetRegistry.Kind.Character);
+        _bars(9900,9910,false);
+        home.equip(AssetRegistry.Kind.Character,0);
+        v.sleep(0,1);
+        clock.warp(t+45);
+        home.unequip(AssetRegistry.Kind.House);
+        _bars(9925,9910,false);
+        vm.expectRevert();v.sleep(0,1);
+        home.equip(AssetRegistry.Kind.House,0);
+        v.sleep(0,1);
+        clock.warp(t+90);
+        _bars(10000,9910,false);
+        clock.warp(t+730 days);
+        _bars(10000,9910,false);
+        vm.stopPrank();
+    }
+
+    function testEarlyWakeAndNoBonusFromSleepingAcrossSale() public {
+        _diner();
+        VillageEconomy v=ledger.village();
+        _activity(5,5);
+        vm.startPrank(ALICE);
+        uint256 t=clock.getBlockTimestamp();
+        v.sleep(0,1);
+        clock.warp(t+60);
+        v.wake();
+        _bars(8900,9280,false);
+        vm.expectRevert();v.wake();
+        v.sleep(0,1);
+        clock.warp(t+120);
+        home.houses().transferFrom(ALICE,BOB,0);
+        _bars(9000,9280,false);
+        clock.warp(t+480);
+        _bars(9100,9280,false);
+        vm.stopPrank();
+        (uint256 e,uint256 f,bool resting,,,)=v.vitals(BOB);
+        assert(e==10000 && f==10000 && !resting);
+    }
+
+    function testZeroFoodRecoveryAndExhaustionDoNotStrandAnyone() public {
+        _diner();
+        VillageEconomy v=ledger.village();
+        (uint32[40] memory r,)=v.vitalityRules();
+        r[15]=10000;r[21]=10000;
+        v.setVitalityRules(r,1);
+        Workshop w=wild.workshop();
+        vm.startPrank(ALICE);
+        home.plant(0,0);
+        _bars(0,0,false);
+        uint256 t=clock.getBlockTimestamp();
+        clock.warp(t+4 hours);
+        _bars(0,0,false);
+        w.claimTool(7005);
+        seed.approve(address(w),type(uint256).max);
+        (uint256 fee,uint256 wear)=w.expansionCost(true,0);
+        vm.expectRevert();w.unlockChecked(true,0,fee,wear);
+        _bars(0,0,false);
+        assert(w.unlockedPens(ALICE)==0 && w.wear(ALICE,7005)==0);
+        v.sleep(0,2);
+        clock.warp(t+4 hours+10 minutes);
+        _bars(1000,0,true);
+        w.unlockChecked(true,0,fee,wear);
+        assert(w.unlockedPens(ALICE)==1);
+        _bars(0,0,false);
+        v.sleep(0,2);
+        clock.warp(t+6 hours);
+        _bars(10000,0,false);
+        vm.stopPrank();
+        _check();
+    }
+
+    function testAllWorkBranchesRoundingFatigueAndAccess() public {
+        _diner();
+        VillageEconomy v=ledger.village();
+        vm.startPrank(BOB);
+        vm.expectRevert();v.work(ALICE,0,1);
+        vm.expectRevert();v.work(ALICE,2,100);
+        vm.expectRevert();v.interrupt(ALICE,0);
+        vm.expectRevert();v.sleep(0,1);
+        vm.stopPrank();
+        assert(_activity(1,10000)==9500);
+        _bars(9940,9964,false);
+        assert(_activity(2,1)==1);
+        _bars(9800,9880,false);
+        _activity(3,0);
+        _activity(4,10000);
+        _bars(9600,9760,false);
+        (uint32[40] memory r,)=v.vitalityRules();
+        r[15]=6700; r[16]=61;
+        v.setVitalityRules(r,1);
+        _activity(0,0);
+        _bars(2900,5740,false);
+        assert(_activity(1,10000)==10000);
+        _bars(2826,5703,false);
+        _activity(0,0);
+        _bars(0,1683,false);
+        clock.warp(clock.getBlockTimestamp()+360);
+        _bars(50,1683,false);
+    }
+
+    function testNewRulesCannotRepriceExistingRestOrPendingMeal() public {
+        _diner();
+        VillageEconomy v=ledger.village();
+        (uint32[40] memory r,uint64 rev)=v.vitalityRules();
+        assert(rev==1 && r[21]==6000);
+        vm.startPrank(BOB);
+        vm.expectRevert();v.setVitalityRules(r,1);
+        vm.stopPrank();
+        r[3]=0;vm.expectRevert();v.setVitalityRules(r,1);
+        r[3]=30;r[9]=31;vm.expectRevert();v.setVitalityRules(r,1);
+        r[9]=10;r[14]=6000;vm.expectRevert();v.setVitalityRules(r,1);
+        r[14]=0;r[39]=55;
+        _activity(5,10);
+        vm.startPrank(ALICE);
+        v.sleep(0,1);
+        vm.stopPrank();
+        clock.warp(clock.getBlockTimestamp()+60);
+        v.setVitalityRules(r,1);
+        vm.expectRevert();v.setVitalityRules(r,1);
+        clock.warp(clock.getBlockTimestamp()+60);
+        _bars(9000,9280,true);
+        (,,,,uint64 next)=v.meal(4);
+        (,,,,uint64 other)=v.meal(3);
+        assert(next==2 && other==1);
+        vm.startPrank(ALICE);
+        vm.expectRevert();ledger.buyMeal(4,1,100 ether,clock.getBlockTimestamp()+120);
+        _bars(9000,9280,true);
+        ledger.buyMeal(4,2,100 ether,clock.getBlockTimestamp()+120);
+        _bars(10000,10000,false);
+        vm.stopPrank();
+        _check();
+    }
 }
