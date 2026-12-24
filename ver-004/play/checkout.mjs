@@ -1,7 +1,7 @@
-import {mealNames} from './tavern.mjs?v=c3b3cfcc59fbfc6f'
-import {presentOffer} from './admission.mjs?v=c3b3cfcc59fbfc6f'
-import {node,button,units} from './panels.mjs?v=c3b3cfcc59fbfc6f'
-import {tokenAmount, enabledPrice} from '../ops/onboarding.mjs?v=c3b3cfcc59fbfc6f'
+import {mealNames} from './tavern.mjs?v=e539c8659079274b'
+import {presentOffer} from './admission.mjs?v=e539c8659079274b'
+import {node,button,units} from './panels.mjs?v=e539c8659079274b'
+import {tokenAmount, enabledPrice} from '../ops/onboarding.mjs?v=e539c8659079274b'
 import {paymentPlan} from './session.mjs?v=buyback1'
 const label={requestDraw:'Draw a pack',requestAdminDraw:'Draw again from shared supply',claim:'Collect your card',
   deliver:'Complete delivery',equip:'Equip',buy:'Buy',plant:'Plant',fertilize:'Fertilize',water:'Water',harvest:'Harvest',
@@ -15,6 +15,8 @@ export function describe({target,method,args},addresses){
     return (operator||'Contract')+' · '+args[0].slice(0,6)+'…'+args[0].slice(-4)
   }
   if(target==='Village'){
+    if(method==='brew')return 'Brew '+args[0]+' × Wheat Beer · Farm #6100'
+    if(method==='drinkBeer')return 'Consume 1 × Wheat Beer · Farm #6100'
     if(method==='eat')return 'Consume '+args[1]+' × Farm #'+args[0]+' from your bag'
     return method==='sleep'?'Sleep in house #'+args[0]:'Wake up now'
   }

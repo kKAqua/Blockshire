@@ -1,5 +1,6 @@
-import {liveTraits} from './live-traits.mjs?v=c3b3cfcc59fbfc6f'
-import {front} from './draw/markup.mjs?v=c3b3cfcc59fbfc6f'
+import {beerId,beerTraits} from './beer.mjs?v=e539c8659079274b'
+import {liveTraits} from './live-traits.mjs?v=e539c8659079274b'
+import {front} from './draw/markup.mjs?v=e539c8659079274b'
 
 const groups=[
   ['GenesisCharacters','Characters'], ['Houses','Houses'], ['Farms','Farms'],
@@ -21,6 +22,7 @@ export function albumOwns({collection,id},state){
   }
   if(collection==='Items')return state.items?.[n-7000]>0n
   if(collection!=='Farm')return false
+  if(n===beerId)return state.beer?.units>0n
   const stock=state.journey?.garden?.stock
   if(n>=3000&&n<3016)return stock?.[n-3000]>0n
   if(n>=4000&&n<4016)return stock?.[16+n-4000]>0n
@@ -72,7 +74,7 @@ const ruleFields=new Set([
 ].map(key=>key.toLowerCase()))
 const appearance=rows=>rows.filter(([key])=>!ruleFields.has(String(key).trim().toLowerCase()))
 const editorPet=(card,ctx)=>card.collection==='Wildlife'&&ctx?.editorMode===true&&!ctx.c
-const editorRules=()=>import('../../toolbox/pet-rules.mjs?v=c3b3cfcc59fbfc6f')
+const editorRules=()=>import('../../toolbox/pet-rules.mjs?v=e539c8659079274b')
 
 // Studio supplies the latest artwork traits. Complete them with the matching
 // published metadata, including gameplay attributes, even for locked entries.
@@ -89,6 +91,8 @@ export async function albumTraits(card,onError,ctx){
       return [...ruleTraits(Number(id),undefined,'en'),...appearance(merged)]
     }catch{onError?.();return appearance(merged)}
   }
+  if(!ctx?.c&&card.collection==='Farm'&&Number(id)===beerId&&ctx?.state?.beer)
+    return [...new Map([...merged,...beerTraits(ctx.state.beer.rules)])]
   if(!ctx?.c)return merged
   const visual=card.collection==='Wildlife'?appearance(traits):traits
   if(ctx.state?.blockTag==null){onError?.();return visual}
@@ -180,6 +184,7 @@ export function renderCardDetail(host,row,{onBack,owned,ctx}){
     }
     else if(failed)status.textContent='Some attributes could not load. Reopen this card to retry.'
     else if(!traits.length)status.textContent='No attributes listed.'
+    else if(ctx?.practice&&card.collection==='Farm'&&Number(card.id)===beerId)status.textContent='Practice recipe · No items transfer to your wallet.'
     else if(!ctx?.c)status.textContent=ctx?.practice?'Launch values · Practice does not unlock NFTs.':'Launch values · Connect your wallet for current game rules.'
     else status.remove()
   })

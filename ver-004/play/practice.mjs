@@ -1,7 +1,8 @@
-import {newVitals,refreshVitals,wakeUp,effort,discountedWear,eatFromBag} from './vitality.mjs?v=c3b3cfcc59fbfc6f'
-import {drawCost,mealBonus} from './tavern.mjs?v=c3b3cfcc59fbfc6f'
-import {createMarket,updateMarket,quote,trade,revenue,advance as marketDay} from './monetary.mjs?v=c3b3cfcc59fbfc6f'
-import {recovery,validCounts,defaultCounts,starterCrops,starterLeft} from './starter.mjs?v=c3b3cfcc59fbfc6f'
+import {practiceBeer,updateBeer} from './beer.mjs?v=e539c8659079274b'
+import {newVitals,refreshVitals,wakeUp,effort,discountedWear,eatFromBag} from './vitality.mjs?v=e539c8659079274b'
+import {drawCost,mealBonus} from './tavern.mjs?v=e539c8659079274b'
+import {createMarket,updateMarket,quote,trade,revenue,advance as marketDay} from './monetary.mjs?v=e539c8659079274b'
+import {recovery,validCounts,defaultCounts,starterCrops,starterLeft} from './starter.mjs?v=e539c8659079274b'
 // A disposable training field, independent of accounts and transactions.
 // Use Ver. 004 starting costs and deterministic example yields. The Editor
 // adds per-farm growth effects. No rounding lottery or produce quotas.
@@ -87,6 +88,7 @@ export function watchPracticeRules(s,bridge,changed){
           if(plan&&s.market.day<Math.floor(Date.now()/86400000))marketDay(s.market)
           updateMarket(s.market,plan)
           refreshVitals(s.vitals,plan?.vitality)
+          updateBeer(s.beer,plan?.beer)
         }catch{return}
         changed()
       }
@@ -157,7 +159,7 @@ export function planting(s,crop=starterCrops[s.climate??0]){
 export function createPractice(withPlaza=false,{character=0,starterCounts,usedCharacters=[],plan}={}){
   const market=createMarket(plan)
   const s={
-    vitals:newVitals(plan?.vitality),carrot:0,corn:0,strawberry:0,milk:0,
+    beer:practiceBeer(plan?.beer),vitals:newVitals(plan?.vitality),carrot:0,corn:0,strawberry:0,milk:0,
     tick:0,_balance:0,get seed(){return this._balance/100},set seed(value){this._balance=Math.round(value*100)},claimed:false,tools:[0,0,0,0,0],market,repairEscrow:0,
     water:rules.wellCapacity,get well(){return 100*this.water/rules.wellCapacity},
     can:0,bucket:0,wheat:0,sugarcane:0,potato:0,eggs:0,chickens:0,loose:[],serial:0,neighbor:null,
@@ -709,7 +711,7 @@ function invite(s){
   check(!s.neighbor,'Your practice neighbor is already here.')
   const a=hatch(s)
   const sale=trade(s.market,4000,'sell',64)
-  s.neighbor={seed:sale.total,loose:[a]}
+  s.neighbor={seed:sale.total,loose:[a],beer:{units:0}}
   offer(s,a,s.chickenCost,302400)
   return 'Your practice neighbor listed a chicken. Both traders use the same clock.'
 }
@@ -786,4 +788,45 @@ export function sellChicken(s,quote,day=utcDay()){
   s.seed+=q.payout
   return 'Sold chicken #'+q.serial+' for '+q.payout+' SEED.'+
     (q.refund?' Returned '+q.refund+' unused wheat to your bag.':'')
+}
+
+// A listing leaves the stack in its owner's bag. The practice neighbor only
+// resells cups actually received and cannot spend more than its own balance.
+export function beerListing(s,neighbor=false){
+  const beer=(neighbor?s.neighbor:s)?.beer
+  const sale=beer?.sale
+  return sale&&sale.expiry>block(s)&&sale.remaining<=beer.units?sale:null
+}
+export function listBeer(s,n,price,duration=43200){
+  const b=s.beer
+  check(!beerListing(s),'Cancel the current listing first.')
+  check(Number.isSafeInteger(n)&&n>0&&n<=b.units,'Check how many cups are in your bag.')
+  check([1800,43200,302400].includes(duration),'Choose a listing duration.')
+  animalFee(price,s.market.p2pBps)
+  b.sale={remaining:n,price,expiry:block(s)+duration,rate:s.market.p2pBps}
+  return 'Listed '+n+' × Wheat Beer at '+price+' SEED each.'
+}
+export function beerQuote(s,neighbor,n){
+  const sale=beerListing(s,neighbor)
+  check(sale&&Number.isSafeInteger(n)&&n>0&&n<=sale.remaining,'Check the remaining quantity.')
+  const total=n*sale.price
+  const fee=Math.ceil(total*sale.rate/100)/100
+  return {sale,remaining:sale.remaining,neighbor,n,total,fee,net:Math.round((total-fee)*100)/100}
+}
+export function tradeBeer(s,quote){
+  check(s.neighbor,'Invite a practice neighbor first.')
+  const {n,neighbor}=quote
+  const live=beerQuote(s,neighbor,n)
+  check(Object.keys(live).every(key=>live[key]===quote[key]),'The listing changed. Review it again.')
+  const [buyer,seller]=neighbor?[s,s.neighbor]:[s.neighbor,s]
+  check(buyer.seed>=live.total,'Insufficient SEED for this purchase.')
+  buyer.seed=Math.round((buyer.seed-live.total)*100)/100
+  seller.seed=Math.round((seller.seed+live.net)*100)/100
+  receipt(s,live.fee)
+  seller.beer.units-=n
+  buyer.beer.units+=n
+  live.sale.remaining-=n
+  if(!live.sale.remaining)delete seller.beer.sale
+  if(!neighbor)buyer.beer.sale={price:live.sale.price,rate:s.market.p2pBps,expiry:block(s)+43200,remaining:buyer.beer.units}
+  return (neighbor?'Bought ':'Sold ')+n+' × Wheat Beer. Fee '+live.fee+' SEED.'
 }

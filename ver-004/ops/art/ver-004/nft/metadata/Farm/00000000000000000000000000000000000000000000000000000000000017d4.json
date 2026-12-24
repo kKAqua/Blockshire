@@ -1,0 +1,43 @@
+{
+  "name": "Wheat Beer",
+  "description": "A stackable drink brewed from wheat at the BlockShire tavern. Trade it with other players or drink it to recover.",
+  "image": "https://kkaqua.github.io/Blockshire/ver-004/ops/art/ver-004/nft/items/6100.svg",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": "Genesis"
+    },
+    {
+      "trait_type": "Generation ID",
+      "value": 1
+    },
+    {
+      "trait_type": "Design ID",
+      "value": "6100"
+    },
+    {
+      "trait_type": "Category",
+      "value": "Product"
+    },
+    {
+      "trait_type": "Variant",
+      "value": "100"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    },
+    {
+      "trait_type": "Mint route",
+      "value": "Brew"
+    },
+    {
+      "trait_type": "Ingredient",
+      "value": "Wheat"
+    },
+    {
+      "trait_type": "Location",
+      "value": "Tavern"
+    }
+  ]
+}

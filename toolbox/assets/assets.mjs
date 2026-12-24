@@ -1,6 +1,7 @@
-import {groups,node,icon,assetLink} from '../ui.mjs'
-import {ruleTraits,subscribeRules} from '../pet-rules.mjs?v=estate4'
-import {release,operatingView,displayTraits} from './operating.mjs?v=estate4'
+import {groups,node,icon,assetLink} from '../ui.mjs?v=fd82744d5ec1'
+import {defaultBeer} from '../vitality-rules.mjs?v=fd82744d5ec1'
+import {ruleTraits,subscribeRules} from '../pet-rules.mjs?v=fd82744d5ec1'
+import {release,operatingView,displayTraits} from './operating.mjs?v=fd82744d5ec1'
 const bs=window.BS
 await bs.ready
 const q=s=>document.querySelector(s)
@@ -105,6 +106,15 @@ function preview(){
     actions.append(rules)
   }
   root.append(actions)
+  if(a===live&&key==='Farm/1/6100'){
+    const draft=bs.read('economy')?.beer
+    const [wheat,satiety,stamina,cooldown]=draft??defaultBeer
+    const recipe=[['酿造材料','小麦 × '+wheat],['饮用效果','饱腹 +'+satiety+' · 体力 +'+stamina],
+      ['钱包冷却',cooldown?(cooldown%60?cooldown+' 秒':cooldown/60+' 分钟'):'关闭'],
+      ['使用方式','背包饮用，每次一杯。可与酒馆餐点同用。'],['流通','玩家市场 · 自主定价']]
+    root.append(section('酒馆酿造',draft?'Dashboard 试算 · 只读':'默认参数 · 只读',
+      facts(recipe.map(([trait_type,value])=>({trait_type,value}))),true))
+  }
   if(a===live && /^Farm\/1\/(?:400[0-9]|401[0-5]|600[0-9]|6010)$/.test(key)){
     const prices=document.createElement('bs-economy')
     prices.setAttribute('mode','asset')
@@ -125,7 +135,7 @@ function preview(){
   root.append(revisions)
   const gallery=node('div','','gallery')
   for(const [part,url] of Object.entries(media(a))){
-    const ext=url.startsWith('data:image/webp')||/\.webp$/i.test(url)?'webp':'png'
+    const ext=/\.svg(?:\?|$)/i.test(url)?'svg':url.startsWith('data:image/webp')||/\.webp$/i.test(url)?'webp':'png'
     const link=download(file+'-'+part+'.'+ext,url,fields[part]||a.composition?.layers.find(l=>l.id===part)?.name||part)
     link.prepend(icon(url));gallery.append(link)
   }
@@ -169,7 +179,7 @@ function preview(){
   const usage=node('p',scenes.length?scenes.join(' · '):'在 Editor 保存项目后显示引用位置。','usage')
   root.append(section('场景引用',scenes.length+' 个',usage,scenes.length>0))
   const sync=op?(op.revision===live.revision?'v'+op.revision:'源自 v'+op.revision+' · 待复核'):'尚未保存'
-  root.append(section(view?'Genesis 部署草稿':'运营草稿',sync,op?facts(displayTraits(op.attributes,view)):node('p','在 Dashboard 保存 Genesis 部署草稿后，此处会显示相关配置。')))
+  if(key!=='Farm/1/6100')root.append(section(view?'Genesis 部署草稿':'运营草稿',sync,op?facts(displayTraits(op.attributes,view)):node('p','在 Dashboard 保存 Genesis 部署草稿后，此处会显示相关配置。')))
   const effect=bs.talent(key)
   if(['GenesisCharacters','Houses','Farms','Wildlife'].includes(a.collection)){
     const values=effect.list.map(t=>({trait_type:t.name,value:t.bps/100+'%'}))
@@ -240,6 +250,6 @@ subscribeRules(topic=>{if(topic==='rules'&&bs.get(state.key)?.collection==='Wild
 bs.on(({topic,key,remote})=>{
   if(remote&&dialog.open&&key===editing?.key)q('#note').textContent='另一页已更新，请先保留当前修改再重新打开。'
   if(topic==='draft'||topic==='final')renderGrid()
-  if(topic==='admin'||topic==='editor'||topic==='farms'||topic==='draw'||(topic==='operating'&&key===release)||key===state.key)preview()
+  if((topic==='economy'&&state.key==='Farm/1/6100')||topic==='admin'||topic==='editor'||topic==='farms'||topic==='draw'||(topic==='operating'&&key===release)||key===state.key)preview()
 })
 refresh()

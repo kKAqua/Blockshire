@@ -1,6 +1,6 @@
-import {demoFiscal} from './fiscal.mjs?v=b08420be3592'
-import {caps,starterDefaults,propertyToken,demoDraw} from './draw.mjs?v=b08420be3592'
-import {farmLimits,farmName,regrowthDefaults,regrowthArgs} from './farm-roster.mjs?v=b08420be3592'
+import {demoFiscal} from './fiscal.mjs?v=fd82744d5ec1'
+import {caps,starterDefaults,propertyToken,demoDraw} from './draw.mjs?v=fd82744d5ec1'
+import {farmLimits,farmName,regrowthDefaults,regrowthArgs} from './farm-roster.mjs?v=fd82744d5ec1'
 import {
   Interface,
   parseUnits,
@@ -21,10 +21,10 @@ import {
   specialRow,
   flatten,
   tagNames,
-} from './talents.mjs?v=b08420be3592'
-import { deceasedAnimal,basePalette,unpackPalette,automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle, lifespanTrait, voucherRoute, legacyAnimalRoute, voucherTraits } from './world.mjs?v=b08420be3592'
-import { productPrices, toolPrices, limits, cropWater } from './economy-data.mjs?v=b08420be3592'
-import { initialSpawnRule, spawnChange, spawnTuple, petTraits } from './spawn.mjs?v=b08420be3592'
+} from './talents.mjs?v=fd82744d5ec1'
+import { deceasedAnimal,basePalette,unpackPalette,automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle, lifespanTrait, voucherRoute, legacyAnimalRoute, voucherTraits } from './world.mjs?v=fd82744d5ec1'
+import { productPrices, toolPrices, limits, cropWater } from './economy-data.mjs?v=fd82744d5ec1'
+import { initialSpawnRule, spawnChange, spawnTuple, petTraits } from './spawn.mjs?v=fd82744d5ec1'
 // The same designs are shared across releases. Check the new care inputs and output widths too.
 export function requireReleaseCatalog(data) {
   const images=new Interface(data?.abi?.Genesis||[])
@@ -489,7 +489,7 @@ export function validateTerms(r, t, rules, payment) {
     seen.add(k)
   }
 }
-export const isProduce = (r) => r?.collection === 'Farm' && (r.c === 5 || r.c === 7)
+export const isProduce = (r) => r?.collection === 'Farm' && (r.c === 5 || (r.c === 7 && String(r.id)!=='6100'))
 
 // Mirror OfficialStore.burnProduce. The two observed counts travel with the
 // request so that a trade between preview and inclusion cannot alter its effect.
@@ -1190,6 +1190,7 @@ export function custody(s,h) {
     })
   }
   add(null,s.livestock?.[h],'Animals','动物',true)
+  if(s.beerStock)add(s.beerStock,h==='OfficialStore'?s.beerStock.inventory:s.beerStock.vaults?.[h],'Farm',s.beerStock.zh,false)
   for(const r of s.rows)
     add(r,h==='OfficialStore'?r.inventory:r.vaults?.[h],r.collection,r.zh||r.name,unique(r.c))
   return result.map(x=>{

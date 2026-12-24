@@ -1,14 +1,17 @@
-import {demand,duration,dueTicks,feeInSeed,readBreed,readCrop,readGearRules,readRecipes} from './balance.mjs?v=c3b3cfcc59fbfc6f'
+import {beerId,beerTraits} from './beer.mjs?v=e539c8659079274b'
+import {demand,duration,dueTicks,feeInSeed,readBreed,readCrop,readGearRules,readRecipes} from './balance.mjs?v=e539c8659079274b'
 
-import {scoutTraits,cropName} from './scout-rules.mjs?v=c3b3cfcc59fbfc6f'
-import {realSeconds} from './clock.mjs?v=c3b3cfcc59fbfc6f'
-import {lifetime} from './livestock.mjs?v=c3b3cfcc59fbfc6f'
+import {scoutTraits,cropName} from './scout-rules.mjs?v=e539c8659079274b'
+import {realSeconds} from './clock.mjs?v=e539c8659079274b'
+import {lifetime} from './livestock.mjs?v=e539c8659079274b'
 
 // NFT appearance comes from Studio. Numerical game rules are read at the
 // wallet snapshot block, including for designs the player does not own.
 export async function liveTraits(ctx,card,traits) {
   const {c,a,state,talents}=ctx
   const at={blockTag:state.blockTag}, id=card.character?.design??Number(card.id), generation=card.character?.generation??1
+  if(card.collection==='Farm'&&id===beerId)
+    return state.beer?[...new Map([...traits,...beerTraits(state.beer.rules)])]:traits
   const category=card.kind<3?card.kind:card.collection==='Wildlife'?3:null
   if(category!=null){
     const revision=await c.AttributeRegistry.talentRevision(at)

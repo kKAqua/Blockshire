@@ -1,22 +1,22 @@
-import {formGroups,displayRule,parseVitality,ruleName,vitalitySummary,nutrition,foodIds,mealItems} from './vitality-rules.mjs?v=b08420be3592'
-import {vitalityArgs,poolPrices,policyArgs,paymentArgs,shares,kitchenArgs,villageAbi,mealNames,recipeNames,buffNames,budgetNames,seasonNames,mealArgs,seasonArgs,weightsArgs,coverage} from './fiscal.mjs?v=b08420be3592'
-import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=b08420be3592'
-import {renameCost,renameValue,drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs?v=b08420be3592'
-import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs?v=b08420be3592'
-import { world as atlasImage, farmPoint, atlasPlan, atlasHit } from '../play/atlas.mjs?v=b08420be3592'
-import { searchable, search, renderRows } from './directory.mjs?v=b08420be3592'
+import {beerLabels,beerSummary,formGroups,displayRule,parseVitality,ruleName,vitalitySummary,nutrition,foodIds,mealItems} from './vitality-rules.mjs?v=fd82744d5ec1'
+import {beerArgs,vitalityArgs,poolPrices,policyArgs,paymentArgs,shares,kitchenArgs,villageAbi,mealNames,recipeNames,buffNames,budgetNames,seasonNames,mealArgs,seasonArgs,weightsArgs,coverage} from './fiscal.mjs?v=fd82744d5ec1'
+import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=fd82744d5ec1'
+import {renameCost,renameValue,drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs?v=fd82744d5ec1'
+import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs?v=fd82744d5ec1'
+import { world as atlasImage, farmPoint, atlasPlan, atlasHit } from '../play/atlas.mjs?v=fd82744d5ec1'
+import { searchable, search, renderRows } from './directory.mjs?v=fd82744d5ec1'
 import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus,
-  operatingVersion, operatingSnapshot, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=b08420be3592'
-import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=b08420be3592'
-import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText, longestCycle } from './world.mjs?v=b08420be3592'
-import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=b08420be3592'
-import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=b08420be3592'
+  operatingVersion, operatingSnapshot, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=fd82744d5ec1'
+import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=fd82744d5ec1'
+import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText, longestCycle } from './world.mjs?v=fd82744d5ec1'
+import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=fd82744d5ec1'
+import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=fd82744d5ec1'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from './ethers.min.js'
-import { imageChange, imageIds } from './image-uri.mjs?v=b08420be3592'
-import { icon } from './icons.mjs?v=b08420be3592'
-import { openRound,wishingAbi } from './chain.mjs?v=b08420be3592'
-import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs?v=b08420be3592'
-import { genesisInput, releaseTag } from './deploy-core.mjs?v=b08420be3592'
+import { imageChange, imageIds } from './image-uri.mjs?v=fd82744d5ec1'
+import { icon } from './icons.mjs?v=fd82744d5ec1'
+import { openRound,wishingAbi } from './chain.mjs?v=fd82744d5ec1'
+import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs?v=fd82744d5ec1'
+import { genesisInput, releaseTag } from './deploy-core.mjs?v=fd82744d5ec1'
 import {
   key as designHash,
   groups,
@@ -61,7 +61,7 @@ import {
   burnPlan,
   metadata,
   pathOf,
-} from './model.mjs?v=b08420be3592'
+} from './model.mjs?v=fd82744d5ec1'
 
 const $ = (q) => document.querySelector(q),
   $$ = (q) => Array.from(document.querySelectorAll(q))
@@ -1103,7 +1103,7 @@ async function petDetails(r,token) {
   if(!ids.includes(id))return
   const {Wildlife,Habitat}=session.contracts
   const [owner,pet,profile,{individual}]=await Promise.all([Wildlife.ownerOf(id,at),Wildlife.pets(id,at),
-    Habitat.individual(id,at),import('../play/pet-profile.mjs?v=b08420be3592')])
+    Habitat.individual(id,at),import('../play/pet-profile.mjs?v=fd82744d5ec1')])
   const team=await Habitat.equipped(owner,at)
   if(live!==session||s!==snapshot||page!=='nfts')return
   const x=individual(profile.appearance,profile.talentValue)
@@ -1259,9 +1259,9 @@ async function confirm() {
         throw Error('未读回财政操作事件，请核对交易收据')
       if(action.target==='VillageEconomy'){
         const v=next.fiscal?.village,[id]=action.args
-        const event={setVitalityRules:'VitalityChanged',setMeal:'MealChanged',setSeasonRule:'SeasonChanged',setWeights:'WeightsChanged'}[action.method]
-        const actual=action.method==='setVitalityRules'?v?.vitality?.values:action.method==='setWeights'?v?.weights:action.method==='setMeal'?v?.menu[id]?.values:next.fiscal?.pools[id]?.cycle?.values
-        const expected=['setVitalityRules','setWeights'].includes(action.method)?id:action.args.slice(1,-1).flat()
+        const event={setBeerRules:'BeerRulesChanged',setVitalityRules:'VitalityChanged',setMeal:'MealChanged',setSeasonRule:'SeasonChanged',setWeights:'WeightsChanged'}[action.method]
+        const actual=action.method==='setBeerRules'?v?.beer?.values:action.method==='setVitalityRules'?v?.vitality?.values:action.method==='setWeights'?v?.weights:action.method==='setMeal'?v?.menu[id]?.values:next.fiscal?.pools[id]?.cycle?.values
+        const expected=action.method==='setBeerRules'?action.args.slice(0,4):['setVitalityRules','setWeights'].includes(action.method)?id:action.args.slice(1,-1).flat()
         if(String(actual)!==String(expected)||!next.history.some(e=>e.tx===hash&&e.contract===action.target&&e.event===event))
           throw Error('村庄设置与本次变更不符，请核对交易收据')
       }
@@ -1339,7 +1339,7 @@ async function confirm() {
     }
     if(['setPetTuning','setPalette','setEquipLimit'].includes(action.method)||(action.method==='editDesignChecked'&&Number(action.args[0])===3)){
       try{
-        const {resizeParty}=await import('../../toolbox/pet-rules.mjs?v=b08420be3592')
+        const {resizeParty}=await import('../../toolbox/pet-rules.mjs?v=fd82744d5ec1')
         syncPetPreview()
         resizeParty(s.world.equipLimit[0])
         synced=' · 已同步本浏览器预览'
@@ -2337,6 +2337,13 @@ function vitalityStats(){
       tr([mealItems[i]+' #'+id,nutrition(v.values,i),num(v.consumed[i])+' 份'])).join(''))+
     '<p class="sub">仅统计直接进食。酒馆用料和村庄日用另计。储存的体力与饱腹度归钱包，不写入人物 NFT。</p></details>'
 }
+async function editBeer(){
+  if(live)return fiscalAction('beer')
+  if(page!=='treasury')goto('treasury')
+  await customElements.whenDefined('bs-economy')
+  await window.BS.ready
+  if(!live)document.querySelector('bs-economy')?.showBeer()
+}
 function villagePanel(f,action){
   const v=f.village
   if(!v)return ''
@@ -2359,6 +2366,9 @@ function villagePanel(f,action){
     '<details class="pad"><summary>付费菜单 · 5 道餐点</summary>'+
     table(['餐点','配方','效果','时长','加价','成本 / 售价','操作'],menu)+
     '<p class="sub">当前报价随商品池变化。毛利按每笔成交时的收入与原料成本计算，公共厨房用量另计。</p></details>'+
+    (v.beer?head('小麦啤酒 · #6100',action('beer','调整酿造与饮用'))+
+      '<p class="sub pad">'+beerSummary(v.beer.values)+' 背包小麦在酒馆酿造，可在玩家市场交易。自酿不计入付费餐收入。</p>'+
+      table(['累计酿造 · 杯','消耗小麦 · 份','累计饮用 · 杯','现存 · 杯','规则版本'],tr([num(v.beer.brewed),num(s.activityStats.brewWheat),num(v.beer.drunk),num(s.beerStock.supply),num(v.beer.revision)])):'')+
     '<details class="pad"><summary>'+season+'季 · 商品需求与腐损</summary>'+
     table(['商品',...seasonNames,'日腐损','上期损耗','操作'],rows)+'</details>'
 }
@@ -2369,6 +2379,9 @@ function villageEditor(method,v){
       const next=labels.map((_,i)=>value('village'+i))
       return formOp('VillageEconomy',kind,args(next),title,labels.map((n,i)=>[n,values[i],next[i]]))
     })
+  if(type==='beer'&&v.beer)return configure('酒馆酿造 · 小麦啤酒',
+    '每杯耗用背包小麦 1–100 份，恢复饱腹与体力各 0–1,000 点，至少一项大于零。饮用间隔 0–86,400 秒，填 0 关闭冷却。新规则适用于后续酿造和饮用，已有冷却按原定时刻结束。',
+    beerLabels,v.beer.values,'setBeerRules',a=>beerArgs(a,v.beer.revision))
   if(type==='weights')return configure('公共预算补入比例','合计 10,000 基点。仅影响后续分配。',budgetNames,v.weights,'setWeights',a=>weightsArgs(a,v.revision))
   if(type==='meal'){
     const m=v.menu[id]
@@ -2409,6 +2422,7 @@ function fiscalAction(method){
   const f=s.fiscal
   if(!live||!f)throw Error('请连接本轮货币合约')
   const op=(args,title,diff)=>formOp('MonetaryPolicy',method,args,title,diff)
+  if(f.village?.beer&&method==='beer')return villageEditor(method,f.village)
   if(f.village&&/^(weights|meal\/\d+|cycle\/\d+)$/.test(method))return villageEditor(method,f.village)
   if(method==='fundEvent'&&f.village){
     const balance=f.village.balances[2]
@@ -3616,6 +3630,8 @@ document.addEventListener('click', (e) => {
         return goto(v)
       case 'search':
         return openSearch()
+      case 'beer':
+        return await editBeer()
       case 'vitality':
         return editVitality()
       case 'draftAsset':
@@ -3639,7 +3655,7 @@ document.addEventListener('click', (e) => {
       case 'petLab':
         return window.open('../toolbox/admin/pet-rules.html?asset='+encodeURIComponent('Wildlife/1/'+v),'_blank','noopener')
       case 'sendLimit': {
-        const {resizeParty,equipLimit}=await import('../../toolbox/pet-rules.mjs?v=b08420be3592')
+        const {resizeParty,equipLimit}=await import('../../toolbox/pet-rules.mjs?v=fd82744d5ec1')
         const n=s.world.equipLimit[0]
         return editor('同步到工具箱 · 队伍与个体规则',notice('同步装配、跟随、加成上限和新个体分布。仅影响当前浏览器的预览，不重抽练习收藏。')+
           dl([['当前',equipLimit()+' 只'],['同步后',n+' 只']]),()=>{
@@ -3933,7 +3949,7 @@ function assetInUrl(){
 }
 async function sendTrial(id){
   const selected=s, ticket=nonce
-  const rules=await import('../../toolbox/pet-rules.mjs?v=b08420be3592')
+  const rules=await import('../../toolbox/pet-rules.mjs?v=fd82744d5ec1')
   if(selected!==s||ticket!==nonce)return
   const rule=rules.validateRule({...s.spawnRules[id],...s.petRules[id]})
   const record=rules.draft(), rate=s.world.encounterRate[0], cooldown=s.world.scoutCooldown[0]
@@ -3967,7 +3983,7 @@ window.addEventListener('popstate', () => {
   }
 })
 try {
-  data = await readCatalog('0x35c804152ea00b73e995f5fc2dc88879cc9bbef116e6414b098d2f269ad50a91')
+  data = await readCatalog('0x7628e7f3a11a314ac86763f0db7846976951309612727de00a43a8cd5864b828')
   requireReleaseCatalog(data)
   const bs=window.BS
   if(bs?.stats){

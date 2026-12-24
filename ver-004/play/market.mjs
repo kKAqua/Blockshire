@@ -1,8 +1,8 @@
-import {currentSecond,orderText,priceText,ingredients} from './tavern.mjs?v=c3b3cfcc59fbfc6f'
-import {commodity,curveTerms,readMealEffect,readDish} from './commodity.mjs?v=c3b3cfcc59fbfc6f'
+import {currentSecond,orderText,priceText,ingredients} from './tavern.mjs?v=e539c8659079274b'
+import {commodity,curveTerms,readMealEffect,readDish} from './commodity.mjs?v=e539c8659079274b'
 import {animalPage,planAnimal,supportsAnimals,availableSpots,lifetime,
-  supportsAnimalBuyback,animalBuybackQuote,planAnimalBuyback} from './livestock.mjs?v=c3b3cfcc59fbfc6f'
-import {materials,readRecipes} from './balance.mjs?v=c3b3cfcc59fbfc6f'
+  supportsAnimalBuyback,animalBuybackQuote,planAnimalBuyback} from './livestock.mjs?v=e539c8659079274b'
+import {materials,readRecipes} from './balance.mjs?v=e539c8659079274b'
 // Player orders use actual token IDs. A pet's species or a character's design
 // selects its artwork only, never the token transferred by a transaction.
 const categories = ['Character','House','Farm','Pet','Seed','Crop','Livestock','Product',
@@ -205,6 +205,7 @@ function serves(npc,category,action) {
 export async function shopQuote(ctx,npcId,key,tokenId) {
   const {c,a} = ctx, id = token(tokenId), npc = uint(npcId)
   check(collections.includes(key) && a[key])
+  check(key!=='Farm'||id!==6100n,'Trade Wheat Beer at the player market.')
   check(!(supportsAnimalBuyback(c)&&key==='Farm'&&id>=5000n&&id<=5010n),
     'Redeem this voucher at the ranch. Only individual animals can be sold to this merchant.')
   if(key==='Farm'&&commodity(id)&&(c.Monetary||a.Monetary)){
@@ -439,6 +440,7 @@ function inBag(state,key,id) {
   const n=Number(id), garden=state.journey?.garden
   if (key==='Items') return state.items?.[n-7000] || 0n
   if (key==='Farm') {
+    if (n===6100) return state.beer?.units??0n
     if (n<5000) return garden?.stock?.[n<4000?n-3000:n-4000+16] || 0n
     return state.goods?.[n<6000?n-5000:n-6000+11] || 0n
   }
@@ -449,6 +451,7 @@ function inBag(state,key,id) {
 async function picker(parent,ui,npc) {
   const {ctx} = ui, {state,rows} = ctx
   const options = rows.filter(r => collections.includes(r.collection) && !unique(r.collection) &&
+    !(r.collection==='Farm'&&Number(r.id)===6100&&(npc||!state.beer))&&
     !(npc&&supportsAnimalBuyback(ctx.c)&&r.collection==='Farm'&&Number(r.id)>=5000&&Number(r.id)<=5010)&&
     (!npc || has(npc.categories,categories.indexOf(r.category))))
     .map(r=>[r.collection,BigInt(r.id),r.category+' · '+r.name+(r.category==='Livestock'&&supportsAnimals(ctx.c)?' voucher':'')])
@@ -476,7 +479,7 @@ async function picker(parent,ui,npc) {
   const selectItem = select(choices,'Item',options.map((option,i)=>[i,option[2]]))
   // After checkout, refresh the selected item even when selling the last
   // unit moves it out of the owned group. Never infer stock from the sale.
-  const previous=npc && ctx.detail?.shopSelection
+  const previous=npc?ctx.detail?.shopSelection:ctx.detail?.sellBeer?{key:'Farm',id:6100n}:null
   if(previous){
     const index=options.findIndex(([key,id])=>key===previous.key&&id===previous.id)
     if(index>=0)selectItem.value=String(index)
@@ -783,5 +786,5 @@ export async function renderMarket(host,ctx) {
   button(nav,'Refresh',()=>ui.run(()=>ctx.refresh()))
   if(animalTab(detail?.animalTab))await ui.view(detail.animalTab,detail.animalEnd,detail.animalSerial)
   else if(buyback&&BigInt(npc.categories)===64n)await ui.view('buyback')
-  else await ui.view(npc?section:'orders')
+  else await ui.view(npc?section:detail?.sellBeer?'sell':'orders')
 }

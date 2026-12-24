@@ -54,7 +54,7 @@ export function checkFeederRuntime(code) {
 // logic contains no immutable substitutions, so its runtime is release-pinned.
 // Linux, Foundry v1.11.0, solc 0.8.30. Includes the natural lifetime cutoff.
 // Linked gameplay sources are included in the Solidity metadata, including IVitality.
-const currentLogicHash = '0x054d4b8008c7ee04e66de9e7badd1694b170056abea7c65089bdc258aefeed5c'
+const currentLogicHash = '0x4b0b07fc4a118d97354ea4fde4d0b85af6bf414f95bd11145ed7257323f1295b'
 const fixedLogicHash = '0x51a4aa32bfa9ecb807f09e007983c03036d3e62df1691b4ce3a201822b19c849'
 const legacyLogicHash = '0x38fec1dac5be39a75f496b3a151a3c0ff1feefcaf9add27198b241d184547930'
 export function balanceProxyRuntime(factory) {
@@ -126,6 +126,7 @@ export function checkReleaseInterface(tag,modules,profile='sepolia') {
   requireMethod('MonetaryPolicy','village','','address')
   requireMethod('MonetaryPolicy','questCash','','uint256')
   requireMethod('MonetaryPolicy','consumeFood','address,uint256,uint256')
+  requireMethod('Farm','issueBeer','address,uint256')
   requireMethod('MonetaryPolicy','buyMeal','uint8,uint64,uint256,uint256')
   requireMethod('MonetaryPolicy','fundEvent','address,uint256,bytes32')
   requireMethod('MonetaryPolicy','seed','','address')
@@ -627,6 +628,9 @@ export async function verifyLive(provider, profile, m, abis) {
         const village=new Contract(child,[
           'function policy() view returns(address)',
           'function vitalityRules() view returns(uint32[42],uint64)',
+          'function beerRules() view returns(uint16,uint16,uint16,uint32,uint64)',
+          'function brewed() view returns(uint256)',
+          'function drunk() view returns(uint256)',
           'function satietyClock(address) view returns(bool,uint32,uint32,uint32,uint32)',
           'function vitals(address) view returns(uint256,uint256,bool,uint256,uint256,uint64)',
           'function budgets() view returns(uint256[3],uint16[3],uint64)'
@@ -643,6 +647,15 @@ export async function verifyLive(provider, profile, m, abis) {
             !started && loss===v[40] && loss<=10000n && floor===v[41] && floor<=v[1] && bps===10000n && period===v[2] &&
             energy===v[0]*100n && food===v[1]*100n && !sleeping && fullAt===0n,
             'Invalid shared player vitality checkpoint')
+          // Historical read-only manifests have no bottled drinks.
+          if(contract('Farm').interface.hasFunction('issueBeer')){
+            const [[wheat,food,energy,seconds,revision],brewed,drunk,issued]=await Promise.all([
+              village.beerRules(at),village.brewed(at),village.drunk(at),contract('Farm').issued(6100,at)
+            ])
+            check(wheat>0n && wheat<=100n && food+energy>0n && food<=1000n && energy<=1000n &&
+              seconds<=86400n && revision>0n && issued===brewed && drunk<=brewed,
+              'Invalid wheat beer rules or inconsistent issuance')
+          }
         }
         check(parent===a.MonetaryPolicy && revision>0n && weights.reduce((x,y)=>x+y)===10000n &&
           funds.reduce((x,y)=>x+y)===cash && funds.every((n,i)=>n<=[140000n,40000n,20000n][i]) &&

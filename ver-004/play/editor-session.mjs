@@ -1,24 +1,25 @@
-import {readVitals} from './vitality.mjs?v=c3b3cfcc59fbfc6f'
-import {bindMonetary,readMealEffect} from './commodity.mjs?v=c3b3cfcc59fbfc6f'
-import {readCounts,readPlanting} from './starter.mjs?v=c3b3cfcc59fbfc6f'
-import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=c3b3cfcc59fbfc6f'
-import {aggregate} from './rpc-aggregate.mjs?v=c3b3cfcc59fbfc6f'
-import {validPlan,verifyTargets} from './actions.mjs?v=c3b3cfcc59fbfc6f'
+import {readBeer} from './beer.mjs?v=e539c8659079274b'
+import {readVitals} from './vitality.mjs?v=e539c8659079274b'
+import {bindMonetary,readMealEffect} from './commodity.mjs?v=e539c8659079274b'
+import {readCounts,readPlanting} from './starter.mjs?v=e539c8659079274b'
+import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=e539c8659079274b'
+import {aggregate} from './rpc-aggregate.mjs?v=e539c8659079274b'
+import {validPlan,verifyTargets} from './actions.mjs?v=e539c8659079274b'
 import {BrowserProvider, Contract, getAddress, sha256, keccak256} from '../ops/ethers.min.js'
-import {verifyLive, network, check, circleUSDC, publicActions} from '../ops/deploy-core.mjs?v=c3b3cfcc59fbfc6f'
-import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../ops/onboarding.mjs?v=c3b3cfcc59fbfc6f'
-import {bindFarmRoster,readFarmRoster,farmView,farmSteps,checkFarmIntent} from './farm-wallet.mjs?v=c3b3cfcc59fbfc6f'
-import {bindPaidDraw,hasMail} from './release.mjs?v=c3b3cfcc59fbfc6f'
-import {readBoard} from './board.mjs?v=c3b3cfcc59fbfc6f'
-import {readFarmRules,readGearRules} from './balance.mjs?v=c3b3cfcc59fbfc6f'
-import {validSpeed} from './clock.mjs?v=c3b3cfcc59fbfc6f'
-import {readRanch} from './ranch.mjs?v=c3b3cfcc59fbfc6f'
-import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=c3b3cfcc59fbfc6f'
+import {verifyLive, network, check, circleUSDC, publicActions} from '../ops/deploy-core.mjs?v=e539c8659079274b'
+import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../ops/onboarding.mjs?v=e539c8659079274b'
+import {bindFarmRoster,readFarmRoster,farmView,farmSteps,checkFarmIntent} from './farm-wallet.mjs?v=e539c8659079274b'
+import {bindPaidDraw,hasMail} from './release.mjs?v=e539c8659079274b'
+import {readBoard} from './board.mjs?v=e539c8659079274b'
+import {readFarmRules,readGearRules} from './balance.mjs?v=e539c8659079274b'
+import {validSpeed} from './clock.mjs?v=e539c8659079274b'
+import {readRanch} from './ranch.mjs?v=e539c8659079274b'
+import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=e539c8659079274b'
 
 const chain = '0x14a34'
 const pins = {
   'manifest.json': 'editor',
-  'data.json': '35c804152ea00b73e995f5fc2dc88879cc9bbef116e6414b098d2f269ad50a91',
+  'data.json': '7628e7f3a11a314ac86763f0db7846976951309612727de00a43a8cd5864b828',
 }
 async function load(name) {
   const resp = await fetch(new URL('../ops/'+name,import.meta.url), {mode:'same-origin',redirect:'error',cache:'no-cache'})
@@ -33,6 +34,11 @@ export const practiceOnly=pins['manifest.json']==='practice'||editorMode
 function catalog(data){
   check(data.rows.some(row=>row.collection==='Items'&&Number(row.id)===7006&&row.category==='Sickle'),
     'The sickle catalog entry is missing. Refresh the game.')
+  if(data.beer){
+    check(data.beer.collection==='Farm'&&String(data.beer.id)==='6100'&&data.beer.category==='Product'&&
+      !data.rows.some(r=>r.collection==='Farm'&&Number(r.id)===6100),'Unexpected Wheat Beer catalog entry.')
+    data.rows.push(data.beer)
+  }
   for (const row of data.rows) for (const key of ['image','metadata'])
     row[key]=new URL('../'+row[key],import.meta.url).href
   return data
@@ -165,7 +171,8 @@ export async function loadState(c,a,account,provider,rows,selection) {
   c=farmView(c,account,farmRoster?.active)
   const playing=farmRoster?.active!==undefined?await c.Homestead.canPlay(account,at):playingNow
   if(!playing) {
-    return {account,active,playing,balance,mint,journey,blockTag:at.blockTag,...(farmRoster?{farmRoster}:{})}
+    const beer=active?await readBeer(c,account,at):null
+    return {account,active,playing,balance,mint,journey,beer,blockTag:at.blockTag,...(farmRoster?{farmRoster}:{})}
   }
   if(farmRoster)check(farmRoster.active!==undefined,'No equipped farm. Refresh your farms.')
   const state=await readBoard(c,a,account,provider,()=>journey,at.blockTag)
@@ -184,14 +191,14 @@ export async function loadState(c,a,account,provider,rows,selection) {
   state.rules=rules
   state.gearRules=gearRules
   for(const tool of state.tools)tool.limit=gearRules.limits[tool.id]
-  const [[calendar,weather],ranch,items,goods,mail,meal,vitals]=await Promise.all([
+  const [[calendar,weather],ranch,items,goods,mail,meal,vitals,beer]=await Promise.all([
     c.Homestead.worldAt(farm,tick,pinned),
     readRanch({c,a,account,state,rows,at:pinned}),
     c.Items.balanceOfBatch(Array(7).fill(account),[7000,7001,7002,7003,7004,7005,7006],pinned),
     c.Farm.balanceOfBatch(Array(22).fill(account),Array.from({length:22},(_,i)=>i<11?5000+i:6000+i-11),pinned),
-    hasMail({account,a,c},state.journey.draws[1].equippedToken,pinned),readMealEffect(c,account,pinned),readVitals(c,account,pinned),
+    hasMail({account,a,c},state.journey.draws[1].equippedToken,pinned),readMealEffect(c,account,pinned),readVitals(c,account,pinned),readBeer(c,account,pinned),
   ])
-  return Object.assign(state,{calendar,weather:Number(weather),ranch,items,goods,tick,mail,meal,vitals})
+  return Object.assign(state,{calendar,weather:Number(weather),ranch,items,goods,tick,mail,meal,vitals,beer})
 }
 
 const txKey=who=>'bs:84532:004-rc4:tx:'+who.toLowerCase()
@@ -330,7 +337,7 @@ export async function connect(wallet, assets, report, changed) {
     opening=false
     for(const e of events)wallet.on?.(e,changed)
     async function discoverWish(at){
-      const {bindWish}=await import('./plaza-wish.mjs?v=c3b3cfcc59fbfc6f')
+      const {bindWish}=await import('./plaza-wish.mjs?v=e539c8659079274b')
       await identity()
       const code=await bindWish({a,c,provider},Contract,at)
       m.wishingPool={address:a.WishingPool,codeHash:keccak256(code)}

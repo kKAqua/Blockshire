@@ -1,4 +1,4 @@
-// The only editable values are the 42 on-chain rule slots. Displayed rates and
+// Personal vitality uses 42 on-chain rule slots. Displayed rates and
 // action costs use percentages / points, while drafts keep the integer ABI.
 export const defaultVitality = Object.freeze([
   100,100,360,60,10000,12500,15000,90,30,10,30,500,2000,5000,0,
@@ -6,6 +6,24 @@ export const defaultVitality = Object.freeze([
   5,0,8,0,6,2,12,5,25,15,25,15,45,30,45,30,80,60,
   50,20,
 ])
+// The brewery has its own revision. These four values never change meal or vitality slots.
+export const defaultBeer = Object.freeze([3,12,12,1800])
+export const beerLabels = ['每杯小麦 · 份','恢复饱腹 · 点','恢复体力 · 点','饮用间隔 · 秒']
+export function checkedBeer(values){
+  if(!Array.isArray(values)||values.length!==4)throw Error('请核对啤酒配方与饮用设置。')
+  const rules=Array.from(values,(v,i)=>{
+    const lo=i===0?1:0,hi=[100,1000,1000,86400][i]
+    if(!['number','bigint','string'].includes(typeof v)||!/^\d+$/.test(String(v))||Number(v)<lo||Number(v)>hi)
+      throw Error(beerLabels[i]+' 须填 '+lo+'–'+hi+' 的整数。')
+    return Number(v)
+  })
+  if(!rules[1]&&!rules[2])throw Error('小麦啤酒至少要恢复一项数值。')
+  return rules
+}
+export function beerSummary([wheat,satiety,stamina,cooldown]){
+  const wait=cooldown?(cooldown%60?cooldown+' 秒':cooldown/60+' 分钟'):'不限'
+  return '每杯用 '+wheat+' 份小麦，饮用后饱腹 +'+satiety+'、体力 +'+stamina+'。同一钱包饮用间隔'+(cooldown?'为 ':'')+wait+'。'
+}
 export const foodIds = [4001,4004,4006,6001]
 export const mealItems = ['胡萝卜','玉米','草莓','牛奶','小麦面包','煎蛋','牛奶面包','草莓派','丰盛大餐']
 export const groups = [
