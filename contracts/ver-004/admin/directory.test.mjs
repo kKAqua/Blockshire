@@ -12,7 +12,7 @@ import {searchable,search} from './directory.mjs'
 import {imageChange,imageIds} from './image-uri.mjs'
 import {farmLimits,farmSite,mapCatalog} from './farm-roster.mjs'
 import {farmPoint} from '../../../frontend/ver-004/game/atlas.mjs'
-import {keyFor,projection,outstanding,decorate,operatingSnapshot,checkOperating,restoreOperating,publishOperating,operatingDiff} from './workspace.mjs'
+import {keyFor,projection,outstanding,decorate,operatingSnapshot,ninePlotPreview,checkOperating,restoreOperating,publishOperating,operatingDiff} from './workspace.mjs'
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8')
 const data={plan:JSON.parse(read('../config/genesis.dashboard.json')),
   rows:JSON.parse(read('./catalog.json')).map(([collection,id,category,name,zh])=>({collection,id,category,name,zh}))}
@@ -125,6 +125,20 @@ test('only Dashboard can publish map and loadout rules. Editor and Studio share 
   }
   assert.equal((await load('admin','true')).read('farms'),null)
   assert.deepEqual([...rows.keys()],['farms','draw'])
+  const operating=operatingSnapshot(s)
+  assert.deepEqual(structuredClone(admin.operatingDefaults().cultivation),operating.cultivation)
+  const legacy=structuredClone(operating)
+  delete legacy.cultivation
+  await admin.saveOperating(legacy,0)
+  operating.cultivation.tiers[5]=[40,30]
+  await admin.saveOperating(operating,1)
+  for(const tool of ['studio','editor']){
+    const bs=await load(tool)
+    assert.deepEqual(bs.read('operating',operating.release).cultivation,operating.cultivation)
+    assert.throws(()=>bs.saveOperating(operating,2))
+  }
+  operating.cultivation.life=20
+  assert.throws(()=>admin.saveOperating(operating,2))
   // Preserve legacy economic plans and never synchronize a wallet's vitals.
   const plan={...defaultPlan(),pools:{}}
   delete plan.beer
@@ -132,7 +146,8 @@ test('only Dashboard can publish map and loadout rules. Editor and Studio share 
   await admin.saveEconomy(plan,0)
   assert.equal((await load('editor')).read('economy').vitality,undefined)
   assert.equal((await load('admin','true')).get('Farm/1/6100'),undefined)
-  const next={...plan,vitality:[...defaultVitality],beer:[4,10,20,600]}
+  const next={...plan,vitality:[...defaultVitality],beer:[4,10,20,600],kitchen:[3,2,1,0]}
+  assert.throws(()=>admin.saveEconomy({...next,kitchen:[3,2,0,1]},1))
   for(const beer of [[0,9,9,1],[2,0,0,100],[101,5,6,0],[3,7,8,86401],[3,7,8,'10'],[3,12,12,1800,1]])
     assert.throws(()=>admin.saveEconomy({...next,beer},1))
   assert.throws(()=>admin.saveEconomy({...next,pools:{'Farm/1/6100':{stock:5,reserve:5}}},1))
@@ -246,6 +261,9 @@ test('operating snapshot is explicit, versioned independently, and does not copy
   live.world['animalCare-10']=[12500,20000,600000,1300000,75]
   live.world.feederPrice=[77]
   live.world.starterCounts=[0,12,7]
+  live.world['expansion-false-6']=[40,110]
+  live.durability[7004]=120
+  live.rows.find(r=>r.key==='13-1-7004').price.sale=seed(117)
   live.renameFee=0
   Object.assign(live.animalTerms[10],{rates:[5900,3100,1900,0],budget:271,units:17,used:'8',spent:'30',version:'100'})
   live.budgets[6]='2450000000000000000000'
@@ -268,6 +286,14 @@ test('operating snapshot is explicit, versioned independently, and does not copy
   const original=structuredClone(sandbox),next=restoreOperating(sandbox,record)
   assert.deepEqual(original,sandbox)
   assert.deepEqual(next.world.starterCounts,[0,12,7])
+  assert.deepEqual(next.world['expansion-false-6'],[40,110])
+  assert.equal(next.durability[7004],120)
+  assert.equal(next.itemRevision,'1')
+  assert.equal(next.rows.find(r=>r.key==='13-1-7004').price.sale,seed(117))
+  const legacy=structuredClone(record)
+  delete legacy.cultivation
+  const old=restoreOperating(sandbox,legacy)
+  assert.deepEqual(operatingSnapshot(old).cultivation,operatingSnapshot(sandbox).cultivation)
   assert.equal(next.renameFee,0)
   assert.deepEqual(operatingDiff(operatingSnapshot(next),record),[])
   assert.deepEqual(next.animalTerms[10],{...record.animalTerms[10],used:'0',spent:'0',version:'1'})
@@ -298,6 +324,8 @@ test('invalid operating data never partially restores settings or relaxes local 
     a=>{a.animalCare[5][4]=145},a=>{a.animalTerms[5].units=65536},a=>{a.animalTerms[3].budget='200'},
     a=>{a.animalTerms[5].rates[1]=5100},a=>{a.animalTerms[3].spent=1},a=>{a.feederPrice=0},
     a=>{a.voucherPrices[0]=1.5},a=>{a.ranchPrices[9]=4},a=>{a.animalCategoryBudget=2**53},
+    a=>a.cultivation.tiers.pop(),a=>{a.cultivation.tiers[1][1]=101},a=>{a.cultivation.tiers[5][0]=0},
+    a=>{a.cultivation.price=-1},a=>{a.cultivation.life=54},a=>{a.cultivation.tiers[7][1]=3.5},
   ]) {
     const bad=structuredClone(record)
     change(bad)
@@ -400,4 +428,19 @@ test('a linked wishing pool excludes only pending refunds and assigned prizes at
   s.wishingPool=false
   assert.ok(!holders(s).includes('WishingPool'))
   assert.throws(()=>custody(s,'WishingPool'),/地址/)
+})
+
+test('nine-plot preview requires a sandbox and never writes a launch plan',()=>{
+  const s=draftPreview(data),before=structuredClone(s)
+  const v=ninePlotPreview(s)
+  assert.deepEqual(s,before)
+  assert.deepEqual(v.cultivation.tiers.map(x=>x[0]),[200,200,175,150,150,20,100,50])
+  assert.equal(v.cultivation.price,60)
+  assert.equal(v.cultivation.tiers.reduce((n,[fee])=>n+fee,0),1045)
+  assert.deepEqual(v.starterCounts,[9,6,4])
+  const updated=restoreOperating(s,v)
+  assert.deepEqual(operatingSnapshot(updated).cultivation,v.cultivation)
+  assert.deepEqual(updated.plan,s.plan)
+  assert.deepEqual(s,before)
+  assert.throws(()=>ninePlotPreview({...s,block:234,account:'user'}))
 })

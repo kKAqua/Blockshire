@@ -77,7 +77,7 @@ function showOperating(root,view){
     return
   }
   const subtitle=view.source+' · 只读'
-  root.append(section(view.voucher?'领养券参数':'种子参数',subtitle,facts(view.rows),true))
+  root.append(section(view.hoe?'农田开拓':view.voucher?'领养券参数':'种子参数',subtitle,facts(view.rows),true))
   if(view.voucher){
     const terms=node('div')
     terms.append(facts(view.buyback),node('p','酒馆只收领养后的空闲活体。按领养时牧场券价、当前牧场券价和商店券标价中的最低价，乘以实际状态与恢复记录中较差一档的比例及剩余寿命占比。最后向下取整，低于 1 SEED 不收。'))

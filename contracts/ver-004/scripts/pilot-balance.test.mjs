@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { consume, order, quote, seasonRule, historical as simulate, simulate as current, currentMenu, priorMenu, starterSales, optionalLedger, pickServing } from './pilot-balance.mjs'
+import { consume, order, quote, seasonRule, historical as simulate, simulate as current, currentMenu, priorMenu, starterSales, optionalLedger, pickServing, waterToolAfterTap } from './pilot-balance.mjs'
 import { beerDefaults, drink, priorVitals } from './pilot-balance-vitals.mjs'
 import { beerDefaults as clientBeer, beerId } from '../../../frontend/ver-004/game/beer.mjs'
 import { defaultBeer } from '../../../tools/toolbox/vitality-rules.mjs'
@@ -493,4 +493,129 @@ test('Full refill after simultaneous harvests compares a single dish, at most on
   assert.equal(refillBasket(ask(2),{canDine:false}).id,-1)
   assert.equal(refillBasket(ask(3)).id,4)
   assert.equal(refillBasket(ask(3),{includeFeast:false}).bill,17274)
+})
+
+test('A water tap ends on the current tool, a hoe charge continues on the next one',()=>{
+  assert.equal(waterToolAfterTap(0.3,0.95),0)
+  assert.equal(waterToolAfterTap(100.3,0.95),100)
+  assert.equal(waterToolAfterTap(100,0.95),99.05)
+  assert.equal(waterToolAfterTap(4.9999,0.95),4.0499)
+  assert.throws(()=>waterToolAfterTap(0,1))
+  const trial={days:16,n:1,plotPrices:Array(8).fill(1),noAnimals:true,
+    rules:vitalsDefaults.with(11,0)}
+  const run=current(trial), w=run.users[0]
+  assert.equal(w.fields,9)
+  assert.equal(w.tools[2],0) // 200 points in all, even though tier 7 crosses 100.
+  assert.equal(w.tools[3],1)
+  assert.equal(w.tools[4],(100-(run.last.watering/4)%100)%100)
+  const partial=current({...trial,days:w.dates[5]}).users[0]
+  assert.equal(partial.fields,7)
+  assert.equal(partial.tools[2],95)
+})
+
+test('Candidate plot prices, hours, calendar, and menu quantities do not leak into the defaults',()=>{
+  const before=current({days:3})
+  const explicit=current({days:3,hoursByWallet:Array(13).fill(4),seasonTicks:81000,
+    starterBags:[6,4,3],plotPrices:[500,800,1200,1800,2500,3400,4500,6000],
+    feastUnits:[1,1,1,1],milkOptional:false})
+  assert.deepEqual(explicit,before)
+  for(const input of [
+    {plotPrices:[500]}, {plotPrices:Array(8).fill(0)}, {plotPrices:Array(8).fill(1.25)},
+    {plotPrices:Array(8).fill(1000001)}, {plotPrices:Array(8)},
+    {hoursByWallet:[2,4]}, {hoursByWallet:Array(13).fill(7)}, {hoursByWallet:Array(13).fill(0)},
+    {seasonTicks:0}, {starterBags:[0,1,-2]}, {feastUnits:[0,0,0,0]}, {milkOptional:1},
+    {pairedDays:4}, {pairedDays:-1}, {pairedDays:1.1}
+  ]) assert.throws(()=>current({days:3,...input}))
+  assert.deepEqual(current({days:3}),before)
+})
+
+test('A multi-unit feast uses batch quotes, skips absent ingredients and respects each half-stock floor',()=>{
+  const {x,y,stock}=current({days:1,n:0})
+  const feast=()=>order(x,y,4,1000,stock,[4,2,0,1])
+  x[17]=1
+  const ticket=feast()
+  assert.deepEqual(ticket.items,[0,16,6])
+  assert.deepEqual(ticket.units,[4,2,1])
+  assert.equal(ticket.bill,5191)
+  assert.equal(ticket.costs[0],quote(x[0],y[0],4,true,0).gross)
+  x[0]=stock[0]/2+4
+  assert.ok(feast())
+  x[0]--
+  assert.equal(feast(),null)
+})
+
+test('Mixed Genesis sessions share one ledger while optional paired trials leave all real balances and statistics untouched',()=>{
+  const options={days:36,seasonTicks:302400,starterBags:[9,6,4],milkOptional:true,
+    hoursByWallet:[2,2,2,2,2,2,2,4,4,4,4,4,4],plotPrices:[200,200,175,150,150,40,100,50],
+    feastUnits:[4,2,0,1],plan:{...currentMenu,seconds:currentMenu.seconds.with(4,10800)}}
+  const run=current(options)
+  const span=7
+  const {delta,...observed}=current({...options,pairedDays:span})
+  assert.deepEqual({...observed,delta:[]},run)
+  assert.equal(run.delta.length,0)
+  const count=run.users.reduce((sum,w)=>sum+w.dates.filter(day=>day && day+span<=options.days).length,0)
+  assert.equal(delta.length,count)
+  assert.ok(delta.some(d=>d.n===9))
+  assert.ok(delta.some(d=>d.h===2))
+  assert.ok(delta.some(d=>d.h===4))
+  assert.ok(count<run.last.plots-run.users.length)
+  for(const d of delta){
+    const w=run.users.find(w=>w.id===d.id)
+    assert.equal(d.h,w.hours)
+    assert.equal(d.day,w.dates[d.n-2])
+    assert.equal(d.seq.length,span)
+    assert.ok(d.seq.every(Number.isSafeInteger))
+    assert.ok(Math.abs(d.seq.at(-1)-(d.a-d.b)*span*100)<=0.50001)
+  }
+  for(const w of run.users){
+    assert.equal(w.hours, options.hoursByWallet[w.k])
+    assert.equal(w.dates.filter(Boolean).length,w.fields-1)
+    assert.equal(w.tools[3],w.pen?0:1)
+  }
+  const [bread,egg,dairy,pie,feast]=run.last.soldByDish
+  assert.ok(feast>0)
+  assert.equal(run.served[0],bread+dairy+pie+4*feast)
+  assert.equal(run.served[16],egg+2*feast)
+  assert.equal(run.served[17],dairy)
+  assert.equal(run.served[6],pie+feast)
+  assert.ok(run.last.portion>run.kitchen[17])
+  assert.equal(run.kitchen[0],2*run.last.portion)
+  assert.equal(run.kitchen[16],run.last.portion)
+  assert.deepEqual(run.pools.map(p=>p.id),goodsIds)
+  assert.equal(run.pools.filter(p=>p.paused).length,run.last.paused)
+  for(const [i,p] of run.pools.entries()){
+    assert.equal(p.stock,run.x[i])
+    assert.equal(p.reserve,run.y[i]/100)
+    assert.equal(p.openingStock,run.stock[i])
+    assert.equal(p.openingReserve,run.initial[i]/100)
+    for(const key of ['gathered','served','kitchen','spoil','village']) assert.equal(p[key],run[key][i])
+  }
+})
+
+test('optional demand is a funded scenario only and is never double counted in public use',()=>{
+  const opt={days:56,seed:2312,plotPrices:[200,200,175,150,150,40,100,50]}
+  const base=current(opt)
+  assert.equal(base.last.voluntarySpend,0)
+  assert.deepEqual(current({...opt,voluntary:{weeklySpendBps:0,useGoods:true}}),base)
+  for(const useGoods of [true,false]){
+    const voluntary={buffer:500,weeklySpendBps:3000,useGoods}
+    const a=current({...opt,voluntary})
+    assert.ok(a.last.voluntarySpend>0)
+    assert.equal(a.last.ingredientsPaid>0,useGoods)
+    assert.ok(a.last.voluntarySpend>=a.last.ingredientsPaid)
+    assert.equal(a.last.festivalUnits>0,useGoods)
+    assert.equal(a.last.festivalUnits,a.festival.reduce((x,y)=>x+y,0))
+    for(const [i,p] of a.pools.entries()){
+      assert.equal(p.stock,p.openingStock+a.flow[i]-p.served-p.kitchen-p.spoil-p.village-p.festival)
+      if(![0,1,2,3,4,7,8,16].includes(i))assert.equal(p.festival,0)
+    }
+    for(const [i,row] of a.rows.entries()){
+      if(row.day%7)assert.equal(row.voluntarySpend,a.rows[i-1]?.voluntarySpend??0)
+    }
+    const {delta,...paired}=current({...opt,voluntary,pairedDays:14})
+    assert.ok(delta.length)
+    assert.deepEqual({...paired,delta:[]},a)
+  }
+  for(const voluntary of [{buffer:-1},{weeklySpendBps:10001},{useGoods:1}])
+    assert.throws(()=>current({...opt,voluntary}))
 })

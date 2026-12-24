@@ -1,5 +1,5 @@
 import {initial, metadata, animalTermsArgs, seed} from './model.mjs?v=usdc1'
-import {longestCycle} from './world.mjs?v=usdc1'
+import {longestCycle,tiers} from './world.mjs?v=usdc1'
 import {releaseTag} from '../scripts/deploy-core.mjs?v=tv1'
 import {saveDraft} from './round-link.mjs?v=tv1'
 
@@ -82,6 +82,7 @@ const integer=(v,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>
 const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k))
 const list=(a,n)=>Array.isArray(a)&&a.length===n&&Object.keys(a).length===n
 const voucher=(s,i)=>s.rows.find(r=>r.key==='6-1-'+(5000+i))
+const hoe=s=>s.rows.find(r=>r.key==='13-1-7004')
 function whole(wei) {
   const n=Number(BigInt(wei)/10n**18n)
   guard(integer(n)&&BigInt(n)*10n**18n===BigInt(wei),'金额超出工具箱可精确表示的整 SEED 范围')
@@ -89,12 +90,17 @@ function whole(wei) {
 }
 export const operatingVersion=bs=>bs?.version?.('operating',releaseTag)??0
 export function checkOperating(record,s) {
+  if(record?.cultivation!==undefined){
+    const land=record.cultivation
+    guard(exact(land,['tiers','life','price'])&&integer(land.life,55,10000)&&integer(land.price,1,Math.floor(Number.MAX_SAFE_INTEGER/100)))
+    guard(list(land.tiers,8)&&Array.from(land.tiers).every(x=>list(x,2)&&integer(x[0],1,1000000)&&integer(x[1],1,land.life)))
+  }
   if(record?.renameFee!==undefined)guard(integer(record.renameFee,0,10000))
   if(record?.starterCounts!==undefined)guard(list(record.starterCounts,3)&&Array.from(record.starterCounts).every(v=>integer(v,0,12)))
   if(record?.regrowth!==undefined) {
     guard(list(record.regrowth,16)&&record.regrowth.every(v=>list(v,2)&&integer(v[0],1,8)&&integer(v[1],5000,20000)))
   }
-  guard(exact(record,[...(record?.renameFee!==undefined?['renameFee']:[]),...(record?.starterCounts!==undefined?['starterCounts']:[]),...(record?.regrowth!==undefined?['regrowth']:[]),'schema','release','savedAt','lifespans','animalCare','animalTerms','animalCategoryBudget','voucherPrices','ranchPrices','feederPrice']))
+  guard(exact(record,[...['cultivation','renameFee','starterCounts','regrowth'].filter(k=>record?.[k]!==undefined),'schema','release','savedAt','lifespans','animalCare','animalTerms','animalCategoryBudget','voucherPrices','ranchPrices','feederPrice']))
   guard(record.schema===1&&record.release===releaseTag&&integer(record.savedAt,1,8640000000000000),'农牧快照版本或时间无效')
   guard(exact(record.lifespans,designs)&&integer(record.feederPrice,1,65535)&&integer(record.animalCategoryBudget))
   for(const id of designs) {
@@ -119,6 +125,7 @@ export function operatingSnapshot(s,savedAt=Date.now()) {
   guard(s.animalTerms?.length===11&&s.lifespanRevision!=null,'本轮不支持完整农牧快照')
   return checkOperating({
     schema:1,release:releaseTag,savedAt,
+    cultivation:{tiers:tiers(s,false).map(x=>[...x]),life:s.durability[7004],price:whole(hoe(s).price.sale)},
     ...(s.renameFee==null?{}:{renameFee:s.renameFee}),
     ...(s.world.starterCounts?{starterCounts:[...s.world.starterCounts]}:{}),
     ...(s.regrowth?{regrowth:s.regrowth.map(v=>[...v])}:{}),
@@ -132,10 +139,29 @@ export function operatingSnapshot(s,savedAt=Date.now()) {
   },s)
 }
 
+// A local what-if only. Reuse the checked operating snapshot path. No
+// transactions, publishing, supply changes, or changes to the release plan.
+export function ninePlotPreview(s){
+  guard(s.account==null&&s.block==null,'九地试算只在沙盒中开放')
+  const next=operatingSnapshot(s)
+  next.cultivation={
+    tiers:[200,200,175,150,150,20,100,50].map((fee,i)=>[fee,[5,10,15,20,25,30,40,55][i]]),
+    price:60,life:100
+  }
+  if(next.starterCounts)next.starterCounts=[9,6,4]
+  return checkOperating(next,s)
+}
+
 export function operatingDiff(before,after) {
   const rows=[]
   const add=(name,a,b)=>{if(!same(a,b))rows.push([name,a??'—',b])}
   if(after.renameFee!=null)add('公告牌改名费用 · SEED',before?.renameFee,after.renameFee)
+  if(after.cultivation){
+    const a=before?.cultivation,b=after.cultivation
+    add('锄头价格 · SEED',a?.price,b.price)
+    add('锄头最大耐久',a?.life,b.life)
+    b.tiers.forEach((v,i)=>add('地块 '+(i+2)+' · SEED / 锄头耐久',a?.tiers[i].join(' / '),v.join(' / ')))
+  }
   after.starterCounts?.forEach((v,i)=>add(['平原','海岸','高地'][i]+'免费播种 · 次',before?.starterCounts?.[i],v))
   after.regrowth?.forEach((rule,i)=>add('#'+(3000+i)+' 采收上限 / 再生周期基点',before?.regrowth?.[i]?.join(' / '),rule.join(' / ')))
   for(const id of designs)add('#'+id+' 极限寿命 · 刻',before?.lifespans[id],after.lifespans[id])
@@ -173,9 +199,20 @@ export function restoreOperating(s,record) {
   if(record.renameFee!=null)next.renameFee=record.renameFee
   if(record.starterCounts!=null)next.world.starterCounts=[...record.starterCounts]
   if(record.regrowth)next.regrowth=record.regrowth.map(v=>[...v])
+  const land=record.cultivation,changed=land&&!same(land.tiers,old.cultivation.tiers)
+  if(changed)land.tiers.forEach((v,i)=>next.world['expansion-false-'+(i+1)]=[...v])
+  if(land&&land.life!==old.cultivation.life){
+    next.durability[7004]=land.life
+    next.itemRevision=bump(s.itemRevision)
+  }
+  if(land&&land.price!==old.cultivation.price){
+    const price=hoe(next).price,sale=seed(land.price)
+    guard(BigInt(sale)>=BigInt(price.buyback),'锄头快照价格低于沙盒已有回购价')
+    Object.assign(price,{sale,version:bump(price.version)})
+  }
   next.world.feederPrice=[record.feederPrice]
   next.budgets[6]=seed(record.animalCategoryBudget,256)
-  if((record.starterCounts!=null&&!same(old.starterCounts,record.starterCounts))||old.feederPrice!==record.feederPrice||!same(old.animalCare,record.animalCare)||!same(old.ranchPrices,record.ranchPrices))
+  if(changed||(record.starterCounts!=null&&!same(old.starterCounts,record.starterCounts))||old.feederPrice!==record.feederPrice||!same(old.animalCare,record.animalCare)||!same(old.ranchPrices,record.ranchPrices))
     next.balanceRevision=bump(s.balanceRevision)
   for(const i of breeds) {
     next.world['animalCare-'+i]=[...record.animalCare[i]]

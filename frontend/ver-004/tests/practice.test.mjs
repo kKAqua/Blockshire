@@ -874,6 +874,57 @@ test('Editor previews the published operating record, ignoring unrelated assets,
   assert.equal(JSON.stringify(regular),untouched)
 })
 
+test('Editor supports all nine plots, a separate replacement purchase, FIFO wear and legacy snapshots',async()=>{
+  const s=funded(),record=operatingDraft()
+  record.cultivation={tiers:Array.from({length:8},(_,i)=>[10+i,10]),life:55,price:37}
+  const trial=await preview(s,record)
+  act(s,'claim')
+  assert.equal(s.tools[2],55)
+  for(let i=1;i<=5;i++)act(s,'unlockPlot',i)
+  assert.equal(s.tools[2],5)
+  blocked(s,'unlockPlot',6)
+  assert.equal(s.seed,940)
+  act(s,'buyTool',2)
+  assert.equal(s.seed,903)
+  assert.equal(s.tools[2],60)
+  for(let i=6;i<=8;i++)act(s,'unlockPlot',i)
+  assert.equal(s.tools[2],30)
+  assert.equal(s.seed,855)
+  assert.equal(s.plots.filter(p=>!p.locked).length,9)
+  blocked(s,'unlockPlot',9)
+  trial.publish(operatingDraft())
+  assert.equal(s.tools[2],75)
+  assert.equal(s.cultivation.tiers[5][0],rules.plotCost[6])
+  assert.equal(s.plots.filter(p=>!p.locked).length,9)
+  balanced(s)
+})
+
+test('Editor keeps actual wear through a cap cut and restore, including worn hoes in the treasury',async()=>{
+  const {discardPractice,practiceDiscards,deliverPracticePrize,practiceInventory}=await import('../game/discard-practice.mjs')
+  const s=farmer(),record=operatingDraft()
+  record.cultivation={tiers:Array.from({length:8},()=>[5,15]),life:100,price:15}
+  const trial=await preview(s,record)
+  for(let i=1;i<=5;i++)act(s,'unlockPlot',i)
+  assert.equal(s.tools[2],25)
+  record.cultivation.life=55
+  trial.publish(record)
+  assert.equal(s.tools[2],1)
+  const hoe=practiceDiscards(s).find(item=>item.id===7004)
+  discardPractice(s,[{...hoe,amount:1n}])
+  record.cultivation.life=100
+  trial.publish(record)
+  const prize=practiceInventory(s).find(item=>item.id===7004)
+  assert.equal(prize.price,15)
+  deliverPracticePrize(s,prize)
+  assert.equal(s.tools[2],25)
+  record.cultivation.life=55
+  trial.publish(record)
+  act(s,'buyTool',2)
+  act(s,'unlockPlot',6)
+  assert.equal(s.tools[2],41)
+  balanced(s)
+})
+
 test('published lifetimes apply to new wheat and chicks, and a pen schedule is locked until its last occupant leaves',async()=>{
   const s=ranch(),pen=s.pens[0],old=pen.animals[0]
   act(s,'rain')

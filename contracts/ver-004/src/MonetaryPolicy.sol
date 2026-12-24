@@ -171,7 +171,7 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
         emit PolicyChanged(tax,rate,daily,referenceFarms,weights);
     }
     function setKitchen(uint16 cap,uint16 wheat,uint16 eggs,uint16 milk) external admin live nonReentrant {
-        require(cap<=1000 && wheat>0 && wheat<=100 && eggs>0 && eggs<=100 && milk>0 && milk<=100);
+        require(cap<=1000 && wheat>0 && wheat<=100 && eggs>0 && eggs<=100 && milk<=100);
         _settle(); // close any outstanding day under the existing recipe
         kitchen=Recipe(cap,wheat,eggs,milk);
         emit KitchenChanged(cap,wheat,eggs,milk);
@@ -345,17 +345,17 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
         market+=b.liquidity+b.publicSpending+b.reserve-publicPart-reservePart;
         unallocated=b.remainder;
         if(b.burn!=0)seed.settleSupply(0,b.burn*CENT);
-        uint256 servings=_planMeals(day-1);
         Recipe memory recipe=kitchen;
+        (uint256 servings,uint256 milkUsed)=_planMeals(day-1,recipe);
         uint8 current=village.season();
         for(uint256 i;i<27;++i){
             uint256 id=_id(i);
-            uint256 food=id==4000?recipe.wheat:id==6000?recipe.eggs:id==6001?recipe.milk:0;
-            _closePool(id,day,Math.max(91,plots),servings*food,current);
+            uint256 food=id==4000?recipe.wheat:id==6000?recipe.eggs:0;
+            _closePool(id,day,Math.max(91,plots),id==6001?milkUsed:servings*food,current);
         }
         lastMealDay=day-1;
         lastMeals=servings;
-        emit KitchenClosed(day-1,servings,servings*recipe.wheat,servings*recipe.eggs,servings*recipe.milk);
+        emit KitchenClosed(day-1,servings,servings*recipe.wheat,servings*recipe.eggs,milkUsed);
         emit Closed(day,receipts,b.burn,activityBps,dailyBudget);
     }
     function _available(uint256 id) private view returns(uint256){
@@ -363,14 +363,17 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
         uint256 floor=terms[id].stock;
         return x>floor?x-floor:0;
     }
-    // Reserve complete meals from real surplus before computing village use.
-    function _planMeals(uint256 day) private view returns(uint256 n){
-        Recipe memory r=kitchen;
+    // Zero makes milk an optional side (at most one per meal). Positive
+    // quantities preserve the original all-ingredients-required recipe.
+    function _planMeals(uint256 day,Recipe memory r) private view returns(uint256 n,uint256 milk){
         n=Math.min(activeFarms[day],r.cap);
-        if(n==0)return 0;
+        if(n==0)return (0,0);
         n=Math.min(n,_available(4000)/r.wheat);
         n=Math.min(n,_available(6000)/r.eggs);
-        return Math.min(n,_available(6001)/r.milk);
+        milk=_available(6001);
+        if(r.milk==0)return (n,Math.min(n,milk));
+        n=Math.min(n,milk/r.milk);
+        milk=n*r.milk;
     }
     function _closePool(uint256 id,uint256 day,uint256 population,uint256 food,uint8 current) private {
         Terms storage t=terms[id];

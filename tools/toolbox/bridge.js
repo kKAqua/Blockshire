@@ -112,6 +112,7 @@
   const farmKeys=[...Array.from({length:16},(_,i)=>3000+i),...breedPrices.map((_,i)=>5000+i)]
   const operatingDefaults=()=>({
     schema:1,release,savedAt:0,starterCounts:[6,4,3],renameFee:100,
+    cultivation:{tiers:[[500,5],[800,10],[1200,15],[1800,20],[2500,25],[3400,30],[4500,40],[6000,55]],life:100,price:120},
     regrowth:Array.from({length:16},(_,i)=>[6,12,13].includes(i)?[2,12500]:[1,10000]),
     lifespans:Object.fromEntries(farmKeys.map(id=>[id,id<5000?864000:6048000])),
     animalCare:breedPrices.map(()=>[9000,18000,540000,1296000,48]),
@@ -123,6 +124,13 @@
   const list=(o,n)=>Array.isArray(o)&&o.length===n&&Object.keys(o).length===n&&Array.from(o).every(v=>v!=null)
   function validOperating(v){
     const keys=Object.keys(operatingDefaults())
+    if(v?.cultivation===undefined)keys.splice(keys.indexOf('cultivation'),1)
+    else{
+      const land=v.cultivation
+      if(!shape(land,['tiers','life','price'])||!positive(land.life,55,10000)||
+        !positive(land.price,1,Math.floor(Number.MAX_SAFE_INTEGER/100))||!list(land.tiers,8)||
+        !land.tiers.every(x=>list(x,2)&&positive(x[0],1,1000000)&&positive(x[1],1,land.life)))return false
+    }
     if(v?.renameFee===undefined)keys.splice(keys.indexOf('renameFee'),1)
     else if(!positive(v.renameFee,0,10000))return false
     if(v?.starterCounts===undefined)keys.splice(keys.indexOf('starterCounts'),1)
@@ -165,7 +173,7 @@
   // Each entry previews one pool in isolation, using the same global budget.
   function validEconomy(v){
     if(v?.target!=null&&!positive(v.target,1,65535))return false
-    if(v?.kitchen!==undefined&&(!list(v.kitchen,4)||!v.kitchen.every((v,i)=>positive(v,i?1:0,i?100:1000))))return false
+    if(v?.kitchen!==undefined&&(!list(v.kitchen,4)||!v.kitchen.every((v,i)=>positive(v,i===1||i===2?1:0,i?100:1000))))return false
     if(v?.budget!==undefined&&(!list(v.budget,3)||!v.budget.every(n=>positive(n,0,10000))||v.budget.reduce((a,b)=>a+b)!==10000))return false
     if(v?.menu!==undefined&&(!list(v.menu,5)||!v.menu.every(row=>list(row,4)&&
       list(row[0],4)&&row[0].some(Boolean)&&row[0].every(n=>positive(n,0,20))&&

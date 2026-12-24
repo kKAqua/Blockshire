@@ -21,6 +21,24 @@ const bridge={
 }
 const map=rows=>Object.fromEntries(rows.map(t=>[t.trait_type,t.value]))
 
+test('Genesis hoe shows the eight operating tiers without rewriting archived art metadata',()=>{
+  const asset={collection:'Items',generation:1,id:7004}
+  const cultivation={price:117,life:110,tiers:Array.from({length:8},(_,i)=>[200+i,5+i])}
+  const bs={...bridge,saved:{...defaults(),cultivation}}
+  const view=operatingView(bs,asset),f=map(view.rows)
+  assert.equal(view.source,'Dashboard 同步')
+  assert.equal(f['工坊锄头售价'],'117 SEED')
+  assert.equal(f['锄头耐久上限'],'110 点')
+  assert.equal(f['地块 1'],'免费')
+  assert.equal(f['地块 9'],'207 SEED · 基础耐久消耗 12 点')
+  const raw=['Category','Durability','Plot 2','Plot 9'].map(trait_type=>({trait_type}))
+  assert.deepEqual(displayTraits(raw,view),[raw[0]])
+  assert.equal(raw.length,4)
+  assert.equal(operatingView(bs,{...asset,id:7005}),null)
+  assert.equal(operatingView(bs,{...asset,generation:2}),null)
+  assert.equal(operatingView({...bridge,operatingDefaults:()=>({cultivation})},asset).source,'默认参数')
+})
+
 test('only Genesis seeds and vouchers read RC4 operating parameters',()=>{
   for(const id of [2999,3016,4000,4999,5011,6000])assert.equal(operatingView({},farm(id)),null)
   assert.equal(operatingView({},{...farm(5000),generation:2}),null)

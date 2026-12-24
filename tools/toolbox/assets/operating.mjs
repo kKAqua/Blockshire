@@ -15,11 +15,22 @@ const positive=n=>count(n)&&n>0
 // the source for RC4 operating terms. Keep unrelated traits such as production cycles.
 export function displayTraits(rows,view){
   if(!view)return rows
+  if(view.hoe)return rows.filter(({trait_type:k})=>k!=='Durability'&&!/^Plot [2-9]$/.test(k))
   return rows.filter(({trait_type:k})=>!['Game speed','Harvest limit','Regrowth duration (bps)',lifetime].includes(k)&&
     (!view.voucher||(!oldCare.test(k)&&!oldVoucher.has(k))))
 }
 
 export function operatingView(bs,asset){
+  if(asset.collection==='Items'&&asset.generation===1&&Number(asset.id)===7004){
+    const saved=bs.read('operating',release)
+    const land=saved?.cultivation??bs.operatingDefaults?.().cultivation
+    if(!land||!positive(land.price)||!positive(land.life)||!Array.isArray(land.tiers)||land.tiers.length!==8||
+      !Array.from(land.tiers).every(t=>Array.isArray(t)&&t.length===2&&positive(t[0])&&positive(t[1])&&t[1]<=land.life))
+      return {hoe:true,error:'无法读取开地参数，请前往 Dashboard 重新同步。'}
+    return {hoe:true,source:saved?.cultivation?'Dashboard 同步':'默认参数',
+      rows:[row('工坊锄头售价',price(land.price)),row('锄头耐久上限',land.life+' 点'),row('地块 1','免费'),
+        ...land.tiers.map(([cost,wear],i)=>row('地块 '+(i+2),price(cost)+' · 基础耐久消耗 '+wear+' 点'))]}
+  }
   if(asset.collection!=='Farm'||asset.generation!==1)return null
   const id=Number(asset.id),i=id-5000
   if(!Number.isInteger(id)||!((id>=3000&&id<=3015)||(i>=0&&i<=10)))return null

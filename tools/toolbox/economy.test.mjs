@@ -137,7 +137,10 @@ test('tavern uses only complete meals and only excess units within the daily and
   assert.equal(kitchenForecast(terms,1,[12,5,7]).meals,1n)
   assert.equal(kitchenForecast(terms,13,[12,5,0]).meals,0n)
   assert.equal(kitchenForecast([0,2,1,1],13,[12,5,7]).meals,0n)
-  for(const bad of [[3,2,1,0],[3,1,101,1],[3,2,1],[1001,2,1,1]])
+  assert.deepEqual(kitchenForecast([3,2,1,0],13,[12,5,0]),{meals:3n,used:[6n,3n,0n]})
+  assert.deepEqual(kitchenForecast([3,2,1,0],13,[12,5,2]),{meals:3n,used:[6n,3n,2n]})
+  assert.deepEqual(kitchenForecast([3,2,1,0],13,[12,5,8]),{meals:3n,used:[6n,3n,3n]})
+  for(const bad of [[3,2,0,1],[3,2,1,-1],[3,1,101,1],[3,2,1],[1001,2,1,1]])
     assert.throws(()=>kitchenForecast(bad,13,[12,5,7]))
 })
 

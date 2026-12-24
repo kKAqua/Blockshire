@@ -306,6 +306,9 @@ export function indexEvents(s, logs, contracts, addresses) {
         if(name==='BudgetChanged')item.label='公共预算余额 · 委托 / 回收 / 活动 '+[...a].map(n=>formatUnits(n,2)).join(' / ')+' SEED'
       }
       if(contract==='MonetaryPolicy'){
+        if(['Filled','RefillControl','LiquidityAdded'].includes(name))item.poolId=String(a[name==='Filled'?1:0])
+        if(name==='RefillControl')item.label='商品池 #'+a[0]+' · '+(a[2]?'暂停补池':'未暂停补池')+' · 日人均需求 '+formatUnits(a[1],2)+' 份'
+        if(name==='LiquidityAdded')item.label='商品池 #'+a[0]+' · 补入 '+formatUnits(a[1],2)+' SEED'
         if(name==='EventFunded')item.label='活动拨款 · '+units(a[1])+' SEED · '+a[0]
 
         if(name==='KitchenChanged')item.label='酒馆配方 · 每日上限 '+a[0]+' 餐 · 小麦 '+a[1]+'、鸡蛋 '+a[2]+'、牛奶 '+a[3]

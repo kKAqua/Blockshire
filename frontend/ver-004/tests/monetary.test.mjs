@@ -121,3 +121,20 @@ test('the kitchen preview closes its own pools without touching a practice walle
   assert.deepEqual(empty.ingredients.map(i=>i.village),[12,8,0])
   assert.deepEqual(m,before)
 })
+
+test('optional milk uses up to one side per public meal and reports the settled amount',()=>{
+  for(const [milk,expected] of [[0,0],[1,1],[5,3]]){
+    const m=createMarket({kitchen:[3,2,1,0]},0)
+    for(const id of ['a','b','c'])advance(m,id,0)
+    trade(m,4000,'sell',6)
+    trade(m,6000,'sell',3)
+    if(milk)trade(m,6001,'sell',milk)
+    advance(m,0,1)
+    assert.equal(m.lastMeals,3)
+    assert.equal(m.pools[6001].kitchenUsed,expected)
+    assert.ok(m.pools[6001].stock>=m.pools[6001].x)
+    assert.ok(kitchenText(m).includes('6 wheat, 3 eggs, '+expected+' milk'))
+    updateMarket(m,{kitchen:[3,2,1,2]})
+    assert.ok(kitchenText(m).includes('6 wheat, 3 eggs, '+expected+' milk'))
+  }
+})

@@ -1,6 +1,6 @@
 // Only inventory represented by the practice game belongs here. Planted fields,
 // livestock already in a pen, feeder deposits and Editor preview pets are not bag NFTs.
-import {rules,practiceTools,setPracticeTools} from './practice.mjs'
+import {rules,practiceTools,setPracticeTools,toolPrice} from './practice.mjs'
 
 const catalog=[
   {id:4001,name:'Carrot',price:12,key:'carrot'},
@@ -21,10 +21,11 @@ const catalog=[
 const available=(s,row)=>row.tool!=null?practiceTools(s,row.tool).length:
   row.key?s[row.key]:s.practicePrizes?.get(row.id)??0
 const unlisted=(s,row)=>s.unlisted?.[row.id]??row.initial??0
+const itemPrice=(s,row)=>row.tool==null?row.price:toolPrice(s,row.tool)
 
 // Dedicated commodity stock is never available as a prize.
 export function practiceInventory(s){
-  return catalog.map(row=>({...row,count:unlisted(s,row)})).filter(row=>row.count>0)
+  return catalog.map(row=>({...row,price:itemPrice(s,row),count:unlisted(s,row)})).filter(row=>row.count>0&&row.price>0)
 }
 export function practiceDiscards(s,design){
   return catalog.flatMap(row=>{
@@ -54,12 +55,12 @@ export function discardPractice(s,selected){
     if(!Number.isSafeInteger(stock))throw Error('Invalid inventory amount.')
     moves.push({row,units,stock,left:n-units})
     count+=amount
-    value+=amount*BigInt(row.price)
+    value+=amount*BigInt(itemPrice(s,row))
   }
   s.unlisted??={}
   for(const {row:{id,key,tool},units,stock,left} of moves){
     if(tool!=null){
-      const queue=practiceTools(s,tool)
+      const queue=practiceTools(s,tool,true)
       const worn=s.storedTools??={}
       worn[id]=[...(worn[id]||[]),...queue.splice(0,units)]
       setPracticeTools(s,tool,queue)
@@ -83,7 +84,7 @@ export function deliverPracticePrize(s,row){
     s.unlisted[id]=stock-1
   }else throw Error('Prize inventory changed.')
   if(tool!=null){
-    setPracticeTools(s,tool,[...practiceTools(s,tool),s.storedTools[id].shift()])
+    setPracticeTools(s,tool,[...practiceTools(s,tool,true),s.storedTools[id].shift()])
   }else if(key)s[key]++
   else{
     s.practicePrizes??=new Map()

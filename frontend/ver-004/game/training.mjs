@@ -3,6 +3,8 @@ import {brewWheat,drinkBeer} from './beer.mjs'
 import {beerMarket} from './beer-market.mjs'
 import {statusHud,statusPanel} from './vitality-ui.mjs'
 import {foodKeys,foodIds,projected,rest,wakeUp,condition,discountedWear} from './vitality.mjs'
+import {hoeBudget} from './expansion.mjs?v=003rc5'
+import {toolPrice,toolLife,seedWei} from './practice.mjs?v=multifarm1'
 // Disposable practice farms. No account, provider, signer or real inventory.
 import {createPractice,planting,settleDay,produceIds,produceQuote,tradeProduce,careTime,chickenTicks,troughMinimum,practiceTools,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat,listChicken,animalFee,chickenQuote,tradeChicken,animalBudget,animalQuote,sellChicken,watchPracticeRules} from './practice.mjs?v=multifarm1'
 import {mealNames,mealBonus,renderMenu,activeMeal,orderText,priceText,effectText,ingredients,drawCost} from './tavern.mjs'
@@ -35,10 +37,10 @@ const tools=['Watering can','Bucket','Hoe','Hammer','Sickle']
 const unit=10n**18n
 export function practiceRack(s){
   const gear=s.tools.map((amount,i)=>{
-    const max=rules.toolLife[i]
+    const max=toolLife(s,i)
     const stack=practiceTools(s,i),held=stack.length
     return {id:i+7002,held:BigInt(held),limit:BigInt(max),claimed:s.claimed,
-      wear:BigInt(held?Math.round((max-stack[0])*(i<2?10000:1)):0),price:BigInt(rules.toolCost[i])*unit,
+      wear:BigInt(held?Math.round((max-stack[0])*(i<2?10000:1)):0),price:BigInt(toolPrice(s,i))*unit,
       uses:BigInt(i===0?s.can:i===1?s.bucket:0)}
   })
   return {active:true,tools:gear,gearRules:{can:{uses:rules.canSize},bucket:{uses:1}},
@@ -64,7 +66,7 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
     ['water','Water by hand','Fill the can at the well. Return to the plot for the first watering boost.',7002,'farm'],
     ['harvest','Harvest a crop','Keep the soil wet and use the sickle when ripe.',7006,'farm'],
     ['sell','Sell your harvest','Visit the produce stall in the Market to earn SEED.',4000,'market'],
-    ['unlockPlot','Expand the farm','Use your hoe and 500 SEED on plot 2.',7004,'farm'],
+    ['unlockPlot','Expand the farm','Select plot 2 to check the price and hoe durability.',7004,'farm'],
     ['unlockPen','Build a pen','Spend 120 SEED and one hammer at the ranch.',7005,'ranch'],
     ['feed','Feed a chicken','Use a chicken voucher at the ranch, fill the trough and feed one wheat.',5000,'ranch'],
     ['collect','Collect an egg','Return at the time shown in the pen.',6000,'ranch']
@@ -946,7 +948,11 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
       if(shop){
         if(s.claimed){
           line('Claimed once. Replace a broken tool here. An extra hoe can cover the next expansion.')
-          s.tools.forEach((life,i)=>{if(!life||i===2&&life<55)doIt(links,tools[i]+' · '+rules.toolCost[i]+' SEED','buyTool',i)})
+          const maxWear=Math.max(...s.cultivation.tiers.map(t=>t[1]))
+          s.tools.forEach((life,i)=>{
+            const price=toolPrice(s,i)
+            if(price&&(!life||i===2&&life<maxWear))doIt(links,tools[i]+' · '+price+' SEED','buyTool',i)
+          })
         }
         go(links,'Go to farm','farm')
         go(links,'Go to ranch','ranch')
@@ -1077,17 +1083,21 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
       const field=section==='plot',slots=field?s.plots:s.pens,i=detail[section],p=slots[i]
       if(!p)return close()
       if(p.locked){
-        const cost=(field?rules.plotCost:rules.penCost)[i],wear=field?discountedWear(s.vitals,rules.hoeWear[i]):1
+        const [cost,base]=field?s.cultivation.tiers[i-1]:[rules.penCost[i],1]
+        const wear=discountedWear(s.vitals,base)
         const first=slots.findIndex(x=>x.locked),held=s.tools[field?2:3]
-        entry(field?7004:7005,'Unlock '+section+' '+(i+1),cost+' SEED · '+(field?wear+' hoe durability':'One hammer breaks · Three spots'))
+        entry(field?7004:7005,'Unlock '+section+' '+(i+1)+' / '+slots.length,cost+' SEED · '+(field?wear+' hoe durability':'One hammer breaks · Three spots'))
         line('Available · '+s.seed+' SEED · '+held+(field?' hoe':' hammer')+' durability')
         if(first!==i)see(nav(),'Open '+section+' '+(first+1)+' first',section,{[section]:first})
         else if(condition(projected(s.vitals)).blocked){
           line('Exhausted. Rest or eat before expanding.','warn')
           see(nav(),'Food & rest','vitals')
         }else{
-          if(held<wear){line('Visit the Workshop for tools.','study-note');store(nav())}
-          if(s.seed<cost)line('You need '+(cost-s.seed)+' more SEED.','study-note')
+          if(held<wear){
+            line(field?hoeBudget(practiceRack(s),wear-held,seedWei(cost),seedWei(s.seed)):'Visit the Workshop for tools.','study-note')
+            store(nav())
+          }
+          if((!field||held>=wear)&&s.seed<cost)line('You need '+Number((cost-s.seed).toFixed(2))+' more SEED.','study-note')
           doIt(host,'Unlock '+section+' · '+cost+' SEED',field?'unlockPlot':'unlockPen',i,0,held<wear||s.seed<cost)
         }
       }else if(field){

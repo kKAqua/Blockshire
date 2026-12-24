@@ -115,6 +115,31 @@ test('locked space presents price and tool cost but only the next space is actio
     }else assert.equal(button,undefined)
   }
 })
+test('plot 7 prices one missing hoe at the board offer, without buying it or adding it to the allowance',async t=>{
+  const prior=globalThis.document
+  t.after(()=>{globalThis.document=prior})
+  globalThis.document={createElement:tag=>({tag,setAttribute(){}})}
+  const panel={children:[],append(row){this.children.push(row)},contains(row){return this.children.includes(row)}}
+  const tool={id:7004,claimed:true,price:117n*unit}
+  const ctx=context({plot:6,hoes:[75n],balance:3500n*unit,tools:[tool],
+    npcs:[{enabled:true,actions:1n,categories:1n<<13n}]})
+  await renderExpansion(panel,ctx,false,6)
+  const text=panel.children.map(n=>n.textContent).join(' ')
+  assert.match(text,/Plot 7 \/ 9/)
+  assert.match(text,/Need 5 more hoe durability/)
+  assert.match(text,/117 SEED.*Total · 3,517 SEED · 17 SEED short/)
+  assert.equal(panel.children.some(n=>n.tag==='button'),false)
+  const reason=async()=> (await expansionQuote(ctx,false,6)).reason
+  tool.claimed=false
+  assert.match(await reason(),/free hoe.*Total · 3,400 SEED/)
+  tool.claimed=true
+  tool.price=0n
+  assert.match(await reason(),/No Workshop offer/)
+  ctx.state.hoes.push(0n)
+  const plan=await planExpansion(ctx,await expansionQuote(ctx,false,6))
+  assert.equal(plan.steps[0].args[1],3400n*unit)
+  assert.deepEqual(plan.steps.map(x=>x.method),['approve','unlockChecked'])
+})
 test('tools appear in Collection by current ownership, with independent durability units',()=>{
   const state={items:[0n,0n,0n,0n,1n,0n]}
   assert.equal(albumOwns({collection:'Items',id:7004},state),true)

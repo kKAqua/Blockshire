@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {parseEther} from 'ethers'
-import {demoFiscal,policyArgs,paymentArgs,readFiscal,poolPrices,kitchenArgs} from './fiscal.mjs'
+import {demoFiscal,policyArgs,paymentArgs,readFiscal,poolPrices,poolDepth,kitchenArgs} from './fiscal.mjs'
 const seed=x=>parseEther(String(x))
 const addr='0x'+'44'.repeat(20)
 test('all 27 opening pools reconcile, with distinct buy and sell totals after tax',()=>{
@@ -15,6 +15,34 @@ test('all 27 opening pools reconcile, with distinct buy and sell totals after ta
   assert.equal(preview.buy,'4.06')
   assert.equal(poolPrices({fiscal},{...row,g:2}),null)
   assert.equal(poolPrices({fiscal},{...row,id:3000}),null)
+  for(const p of Object.values(fiscal.pools))
+    assert.deepEqual(poolDepth(p),{stock:'100%',reserve:'100%',status:'无缺口',shallow:false,surplus:false,deficit:false})
+})
+test('pool depth separates pause, trading reserves and surplus, even at the strict 10% boundary',()=>{
+  const p={x:2000,y:6400,stock:2100,reserve:640,paused:false}
+  assert.deepEqual(poolDepth(p),{stock:'105%',reserve:'10%',status:'未暂停',shallow:false,surplus:true,deficit:true})
+  assert.equal(poolDepth({...p,stock:200}).shallow,false)
+  assert.equal(poolDepth({...p,stock:199}).status,'深度不足')
+  const thin=poolDepth({...p,reserve:639.99,paused:true})
+  assert.equal(thin.reserve,'9.99%')
+  assert.equal(thin.shallow,true)
+  assert.equal(thin.status,'已暂停')
+  assert.equal(poolDepth({...p,stock:2000,reserve:1500}).surplus,false)
+  assert.equal(poolDepth({...p,y:0}).reserve,'—')
+})
+test('refill controls, payments and trades are traceable to the correct commodity',()=>{
+  const abi=new Interface([
+    'event RefillControl(uint256 indexed id,uint16 demand,bool paused)',
+    'event Filled(address indexed trader,uint256 indexed id,bool buy,uint256 units,uint256 grossWei,uint256 taxWei)',
+    'event LiquidityAdded(uint256 indexed id,uint256 cents)',
+  ])
+  const s={rows:[],history:[],race:[]}
+  const log=(kind,...args)=>({address:addr,...abi.encodeEventLog(kind,args)})
+  indexEvents(s,[log('Filled',addr,4000,false,9,seed(33),seed(0.33)),log('RefillControl',4000,600,true),
+    log('LiquidityAdded',6000,503)],{MonetaryPolicy:{interface:abi}},{MonetaryPolicy:addr})
+  assert.deepEqual(s.history.map(x=>x.poolId),['6000','4000','4000'])
+  assert.match(s.history[0].label,/5\.03 SEED/)
+  assert.match(s.history[1].label,/暂停补池/)
 })
 test('treasury requests are cent exact, purpose tagged and bounded by the displayed account',()=>{
   const [to,value,purpose]=paymentArgs(addr,'0.01','运营',seed(500))
@@ -41,13 +69,15 @@ test('chain snapshot reconciles SEED against pool inventory at one pinned block 
       kitchen:pin([5n,3n,2n,1n]),lastMealDay:pin(100n),lastMeals:pin(2n),
       lastSlot:pin(405n),dailyBudget:pin(100n),issuedToday:pin(9n),
       taxBps:pin(100n),rateBps:pin(75n),dayLimit:pin(1000n),target:addr,getFunction(k){return k==='target'?pin(13n):this[k]},shares:pin(i=>BigInt(market.shares[i])),
-      pools:pin(i=>[BigInt(market.pools[i].stock),BigInt(market.pools[i].reserve*100)]),terms:pin(i=>[0n,0n,BigInt(market.pools[i].demand),0n,false]),
+      pools:pin(i=>[BigInt(market.pools[i].stock),BigInt(market.pools[i].reserve*100)]),
+      terms:pin(i=>[1500n,800000n,BigInt(market.pools[i].demand),0n,i===4000]),
     }}
   const totals={seed:String(seed(77000)),reserve:String(seed(121))}
   const snapshot=await readFiscal(c,a,at,totals,101)
   assert.equal(snapshot.liquidity,String(seed(73000)))
   assert.deepEqual([snapshot.nextSlot,snapshot.budget,snapshot.issued],[406*21600,100,9])
   assert.deepEqual(snapshot.shares,market.shares)
+  assert.deepEqual(poolDepth(snapshot.pools[4000]),{stock:'106.66%',reserve:'80%',status:'已暂停',shallow:false,surplus:true,deficit:true})
   assert.deepEqual(snapshot.kitchen,[5,3,2,1])
   assert.deepEqual([snapshot.lastMealDay,snapshot.lastMeals],[100,2])
   assert.equal(totals.receipts,String(seed(121)))
@@ -62,12 +92,13 @@ test('chain snapshot reconciles SEED against pool inventory at one pinned block 
 test('kitchen limits accept a complete recipe and a pause, reject partial, fractional or excessive terms',()=>{
   assert.deepEqual(kitchenArgs(['0','100','1','3']),[0,100,1,3])
   assert.deepEqual(kitchenArgs([1000n,2n,1n,1n]),[1000,2,1,1])
-  for(const invalid of [[3,2,1],[3,2,1,''],[1001,2,1,1],[3,2,101,1],[3,2,1,0],['-1',2,1,1],[3,1.5,1,1]])
+  assert.deepEqual(kitchenArgs(['3','2','1','0']),[3,2,1,0])
+  for(const invalid of [[3,2,1],[3,2,1,''],[1001,2,1,1],[3,2,101,1],[3,2,0,1],[3,2,1,-1],['-1',2,1,1],[3,1.5,1,1]])
     assert.throws(()=>kitchenArgs(invalid))
 })
 
 import {mealArgs,seasonArgs,weightsArgs,coverage,villageReport,villageAbi} from './fiscal.mjs'
-import {salesWindow} from './chain.mjs'
+import {salesWindow,indexEvents} from './chain.mjs'
 import {Interface} from 'ethers'
 test('menu, budget and seasonal editors enforce bounds before ABI encoding without losing uint64 revisions',()=>{
   const v=new Interface(villageAbi),revision=String(2n**63n+1n)

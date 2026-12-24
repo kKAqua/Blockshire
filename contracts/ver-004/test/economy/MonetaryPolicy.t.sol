@@ -90,6 +90,33 @@ contract MonetaryPolicyTest is EconomyFixture {
         ledger.settle();
         _stocks(8,7,0);
     }
+    function testOptionalMilkUsesOnlyAvailableSidesAndKeepsRequiredRecipe() public {
+        _kitchenOnly();
+        ledger.setKitchen(3,2,1,0);
+        _sell(12);_sellGood(6000,9);_guests(5);
+        _next();
+        assert(ledger.lastMeals()==3);
+        _stocks(6,6,0);
+        _sellGood(6001,1);_guests(5);
+        _next();
+        assert(ledger.lastMeals()==3);
+        _stocks(0,3,0);
+        ledger.settle();
+        _stocks(0,3,0);
+        _sellGood(6001,5);_guests(5);
+        _next();
+        assert(ledger.lastMeals()==0);
+        _stocks(0,3,5);
+        _sell(6);_guests(4);
+        _next();
+        assert(ledger.lastMeals()==3);
+        _stocks(0,0,2);
+        ledger.setKitchen(3,2,1,3);
+        _sell(4);_sellGood(6000,2);_guests(4);
+        _next();
+        assert(ledger.lastMeals()==0);
+        _stocks(4,2,2);
+    }
     function testKitchenIsBoundedByDayActivityAndAdminRecipe() public {
         _kitchenOnly();
         _pantry();
