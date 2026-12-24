@@ -2,6 +2,17 @@
 
 2026-12-25　范围为候选合约、菜单和物资、库存与资金展示、发布校验及模拟模型。本次是开发侧代码复核与回归验证，未对任何已部署世界发起交易。发布结果和实际测试明细以[仓库工作流](https://github.com/kKAqua/Blockshire/actions/workflows/toolbox.yml)为准。
 
+## 2026-12-25 · 新委托与补池预警
+
+[候选代码 29906bb](https://github.com/kKAqua/Blockshire/commit/29906bb28a90c9e69080e0a425c6823bc62ad4c0) · [合并后的发布检查](https://github.com/kKAqua/Blockshire/actions/runs/51678007300) · [模拟、假设与复算](VILLAGE-DEMAND.zh-CN.md) · [需求试算](https://kkaqua.github.io/Blockshire/ver-004/?economy=1&demand=1&v=141048a#treasury)
+
+- **授权与历史状态**　覆盖非管理员、超范围、旧版本写入、关停过滤、阈值相等、接单后库存上涨、跨日先结算旧规则及复核暂停保留。新库存判断不改已接单金额。暂不自动解除暂停。
+- **物资与资金**　核对单次交付、日限、原料去向、付费餐原料本金与加价、啤酒直食替代、跨日再生、玩家成交手续费、工具与肥料支出。模拟逐日对账。年度脚本没有重放真实挂牌、跨日锁款与 NPC 抽题。不能从试算推断上线缺资概率。
+- **前端与工具箱**　检查同一区块的任务、报价和库存提示，过期草稿保护及旧合约兼容。在 360 和 1,152 像素宽度核对两种菜单试算和三工具同步。模拟输入的当期买卖量不跨工具持久化。
+- **发布检查**　[首次工作流](https://github.com/kKAqua/Blockshire/actions/runs/51676595773)在经济校验时发现旧脚本还在搜索压缩前的数组。修正后按每行 32 位解码，逐项比对客户端配置。另在内存中单独改动每种商品的库存、单价和日耗，81 项偏差均按商品编号和字段被拒绝。
+- **合约体积**　压缩初始参数表后，用临时 Anvil 部署逐项核对 27 个池及四季参数、42 项人物状态参数、菜单和余额。MonetaryPolicy 运行时 24,405 字节，余 171 字节。创建代码含 64 字节参数共 49,114 字节，余 **38 字节**。继续增加功能前应先拆分初始化逻辑。当前构建摘要为 `ae9df18177408872b074f6342223211a5cb9f9e0553c704d178ee86b233760ca`，旧字节码即使接口相同也不能按新包导入。
+- **边界**　以上为开发侧复核。没有独立安全审计，没有向 Base Sepolia 或主网提交部署或调参交易。新增门槛默认关闭，试算配方、限额和价格均须明确选择。
+
 ## 本次复核 · 五道料理与随身补给
 
 [本轮代码 ce965bf](https://github.com/kKAqua/Blockshire/commit/ce965bf72d510a7473ced40e86e96d35e4a9b823) · [发布检查](https://github.com/kKAqua/Blockshire/actions/runs/51662641410) · [Pages 发布记录](https://github.com/kKAqua/Blockshire/commit/a7945234044730f77814074ce27f48fcb1ea3ae7) · [白皮书](README.md#menu) · [Genesis 13 模型](PILOT-BALANCE.zh-CN.md)

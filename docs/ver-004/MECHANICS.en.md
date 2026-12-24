@@ -95,6 +95,8 @@ The daily budget uses the smaller of 1,000 SEED and the whole part of `(240000 â
 
 ### NPC quests
 
+The owner can enable an inventory buffer for new raw goods requests. When stock reaches the opening quantity plus the buffer, the board stops quoting new rewards for that ingredient. The template stays the same. Existing orders, watering, feed and fertilizer are unaffected. Zero disables this filter. See the [Genesis 13 study in Chinese](VILLAGE-DEMAND.zh-CN.md).
+
 Three NPCs each post one job per game day. Take up to one per NPC that day, with five open jobs at once. Acceptance locks the terms and reserves payment. A job accepted on game day 1 expires at the start of day 8. Default UTC limits are **100 SEED across the world** and **36 per wallet**. Unexpired commitments carry over. Expiry releases the funds.
 
 | Task | Maximum | Task | Maximum | Task | Maximum |
@@ -259,7 +261,7 @@ A single **1%** tax applies by default to the gross amount, rounded up to 0.01 S
 
 Review the net amount, tax and price impact. The client sets 2% slippage protection and a 120-second expiry. It warns above 5% price impact. A trade above your maximum payment, below your minimum receipt or past expiry reverts.
 
-**Opening inventory.** Strawberries start at 300 units with 3,300 SEED. Sugarcane starts at 824 units with 4,120 SEED. Each pool can qualify for daily reserve replenishment of up to 15% of its opening SEED. A depth below 10% on either side blocks funding. When the smaller direction exceeds 30% of combined ordinary buy and sell volume, further top-ups pause until review. See the [pricing and refill diagrams](MONETARY.en.md).
+**Opening inventory.** Strawberries start at 300 units with 3,300 SEED. Sugarcane starts at 824 units with 4,120 SEED. Each pool can qualify for daily reserve replenishment of up to 15% of its opening SEED. A depth below 10% on either side blocks funding. When combined ordinary volume reaches the configured daily minimum and the smaller side exceeds 30% of the total, top-ups pause until manual review. The minimum defaults to zero and can reach 10% of opening inventory. See the [pricing and refill diagrams](MONETARY.en.md).
 
 <a id="beer"></a>
 ### Brewing and trading Wheat Beer
@@ -272,6 +274,8 @@ Keep it, transfer it, or list any quantity on the player market. You can drink o
 
 <a id="menu"></a>
 ### Ordering a meal
+
+The menu compares your current stamina and satiety deficits with each affordable meal. It can highlight the lowest price for relief or a full refill. It also checks whether a single item in your bag, including a beer you can drink now, would suffice. It does not buy or consume anything on your behalf.
 
 Talk to the Tavern Maid and open **Tavern menu**. Choose a dish to see its ingredients, price and effects. You need an activated wallet with a playable farm. Review the bill, approve the exact SEED amount if required and confirm within 120 seconds. A changed recipe, a price above your limit or insufficient stock cancels the order. Each dish has its own duration in real time. You can order again when it expires.
 
