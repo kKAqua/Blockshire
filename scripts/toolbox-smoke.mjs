@@ -30,6 +30,20 @@ try{
   const play=editor.frames().find(f=>f.url().includes('ver-004/play/editor.html'))
   assert(play,'Missing Ver. 004 Editor frame')
   await play.waitForLoadState('load')
+  // A missing face can otherwise go unnoticed behind the browser's fallback.
+  const checkPixel = async (frame, selector) => {
+    const face = await frame.locator(selector).first().evaluate(async element => {
+      const loaded = await document.fonts.load('16px "BlockShire Pixel"', 'PIXEL 0123456789')
+      return [loaded.some(font => font.status === 'loaded'), getComputedStyle(element).fontFamily]
+    })
+    assert.equal(face[0], true, 'BlockShire Pixel unavailable on '+selector)
+    assert.match(face[1], /BlockShire Pixel/)
+  }
+  await checkPixel(play, '#play')
+  await checkPixel(play, '#clock')
+  await checkPixel(play.frameLocator('iframe[src*="world/scene.html"]'), '#talk')
+  await checkPixel(studio, 'html')
+  console.log('BlockShire Pixel loaded in player, HUD, sandboxed world and Studio')
   const startup=await play.evaluate(async()=>{
     const {createPractice,act,advance,planting,tradeProduce}=await import('./practice.mjs')
     const {practiceFarms}=await import('./practice-farms.mjs')

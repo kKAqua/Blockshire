@@ -48,7 +48,7 @@ test('the shelf, rotating wheel, tear strip and card share the finalized Editor 
     assert.equal(count(wheelMarkup(kind)),8)
     assert.equal(count(booster(kind)),2)
     assert.match(sleeve(kind),new RegExp('data-foil="'+kind+'"'))
-    assert.match(sleeve(kind),/editor\/art\/items\/crops\/sprout.png/)
+    assert.match(sleeve(kind),/game\/sprout\.svg\?v=3/)
   }
   const {rows}=publishedDesign([{collection:'GenesisCharacters',name:'Luna',id:'3'}])
   const luna=front(cardFor(rows,0,3n))

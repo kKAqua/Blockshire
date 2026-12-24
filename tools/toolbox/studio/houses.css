@@ -53,7 +53,7 @@
 .hDesign label{display:grid;gap:5px;color:var(--lilac);font-size:16px;min-width:0}
 .hDesign input:not([type=range],[type=color]),.hDesign textarea,.hDesign select{
  border:1px solid #626784;box-shadow:inset 0 2px #0d1021,0 1px #363a58;background:#14172e;
- padding:6px 9px;font:500 16px/1.22 Pixel,system-ui;color:var(--paper);border-radius:4px;width:100%;min-width:0;height:35px}
+ padding:6px 9px;font:500 16px/1.22 "BlockShire Pixel",system-ui;color:var(--paper);border-radius:4px;width:100%;min-width:0;height:35px}
 .hDesign :is(input,select,textarea):focus{outline:1px solid var(--gold);outline-offset:1px}
 .hDesign input[lang=zh]{font:15px system-ui}
 .hDesign textarea{height:auto;resize:vertical}

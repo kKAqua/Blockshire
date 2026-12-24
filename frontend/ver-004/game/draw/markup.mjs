@@ -19,7 +19,7 @@ const paths={
 export const icon=name=>'<svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor" fill-rule="evenodd" shape-rendering="crispEdges"><path d="'+paths[name]+'"/></svg>'
 const glimmer='<i class="spark"></i>'
 const corners='<i class="ornament"></i>'.repeat(4)
-const sprout=new URL('../../../editor/art/items/crops/sprout.png',import.meta.url).href
+const sprout=new URL('../sprout.svg?v=3',import.meta.url).href
 export const escapeText=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]))
 const logo='<img class="sprout-logo" src="'+sprout+'" width="32" height="32" alt="">'
 export function shell() {

@@ -46,7 +46,7 @@ dialog::backdrop{background:#090b1de6}
   text-align:left;min-height:0;overflow:auto;user-select:text;outline-offset:4px}
 .tags:focus-visible{outline:2px solid var(--accent)}
 .tags .asset-key{color:var(--muted);font-size:.92em}
-.tags h2{font:600 1.58em/1.14 var(--type);color:var(--text);margin:.13em 0 .44em;letter-spacing:-.025em}
+.tags h2{font:600 1.58em/1.14 var(--type);color:var(--text);margin:.13em 0 .44em;letter-spacing:0}
 .tags dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.32em .8em;margin:0;
   padding-top:.75em;border-top:2px solid var(--stroke)}
 .tags dt{color:var(--muted)}

@@ -106,7 +106,7 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     for(const statue of [{id:'sprout',name:'BlockShire Sprout'},{id:'crystal',name:'Moon Crystal'},...art.saved]){
       const item=btn(choices,'',()=>update({...art,figure:statue.id}))
       if(statue.png){const img=add(item,'img');img.alt='';img.src=statue.png}
-      else if(statue.id==='sprout'){const img=add(item,'img');img.src='../../art/items/crops/sprout.png';img.alt=''}
+      else if(statue.id==='sprout'){const img=add(item,'img');img.src='./sprout.svg?v=3';img.alt=''}
       else add(item,'span','◆','crystal')
       add(item,'strong',statue.name)
       item.setAttribute('aria-pressed',String(statue.id===art.figure))

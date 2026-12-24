@@ -12,7 +12,7 @@ function read(key,fallback){
 function write(key,value){
   try{localStorage.setItem(prefs+key,JSON.stringify(value))}catch{ /* storage is optional */ }
 }
-const css=new URL('./pack.css?v=planting1',import.meta.url).href
+const css=new URL('./pack.css?v=grid1',import.meta.url).href
 
 // Only a verified mint for this wallet can create an unopened pack.
 export function unopenedBundle(account,draws=[]){

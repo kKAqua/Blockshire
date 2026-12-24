@@ -236,7 +236,7 @@ function showClock(s){
   if(!s.playing){
     clock.textContent=s.active?'Genesis':'BlockShire'
     control.title=''
-    pic.src='../../art/items/crops/sprout.png'
+    pic.src='./sprout.svg?v=3'
     return
   }
   const frame=s.live||s

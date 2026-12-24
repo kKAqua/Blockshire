@@ -1,7 +1,7 @@
-@font-face{font-family:Pixel;src:url('../../toolbox/studio/pixelify-sans.ttf') format('truetype');font-weight:400 700;font-display:swap}
-:root{color-scheme:dark;--ink:#121523;--panel:#1d2234;--muted:#aeb5ca;--honey:#ffcf7c;--mint:#9ee9be;--line:#40475f;--cream:#fff2d7}
+@font-face{font-family:"BlockShire Pixel";src:url('../../toolbox/studio/blockshire-pixel.woff') format('woff');font-weight:400 900;font-display:swap}
+:root{font-synthesis:none;color-scheme:dark;--ink:#121523;--panel:#1d2234;--muted:#aeb5ca;--honey:#ffcf7c;--mint:#9ee9be;--line:#40475f;--cream:#fff2d7}
 *{box-sizing:border-box}
-body{margin:0;background:var(--ink);color:var(--cream);font:17px/1.24 Pixel,system-ui}
+body{margin:0;background:var(--ink);color:var(--cream);font:17px/1.24 "BlockShire Pixel",system-ui}
 [hidden],#bs-toolbar{display:none!important}
 main{max-width:1590px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) clamp(277px,25vw,345px);gap:18px 24px;align-items:start;padding:clamp(14px,2.4vw,38px)}
 header,.line,nav,label,.controls,#food div{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -44,7 +44,7 @@ label{font-size:16px;color:var(--muted);margin:10px 0}
 select{width:53%;padding:6px;min-width:0}
 details{border-top:1px solid var(--line);padding:12px 0 0;margin-top:12px}
 summary{cursor:pointer;font-size:17px;color:#dfdef4}
-p{font:13px/1.5 system-ui,sans-serif;color:var(--muted);padding-top:10px}
+p{font:13px/1.5 "BlockShire Pixel",sans-serif;color:var(--muted);padding-top:10px}
 input{width:50%;accent-color:var(--mint)}
 .note{padding-top:20px}
 @media(max-width:990px){main{gap:14px;padding:14px}nav{gap:5px}nav button{padding:8px;font-size:15px}}
@@ -65,14 +65,14 @@ input{width:50%;accent-color:var(--mint)}
 #slots button{position:relative;background:#15192a;padding:2px;min-width:0;min-height:54px;color:var(--muted);font-size:22px}
 #slots button[aria-pressed=true]{border-color:var(--honey);background:#3a3140}
 #slots img{height:clamp(46px,5.6vw,74px);max-width:100%;object-fit:contain;image-rendering:pixelated;display:block;margin:auto}
-#slots i{color:var(--mint);font:16px Pixel;position:absolute;top:1px;left:4px}
+#slots i{color:var(--mint);font:16px "BlockShire Pixel";position:absolute;top:1px;left:4px}
 #equip,#roll{color:var(--mint);flex:1}
 #roll{width:100%;margin-top:11px}
 button:disabled{cursor:default}
 #check input[type=checkbox]{width:18px;height:18px;margin:0}
 .numbers,.odds{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 .numbers label{display:grid;gap:4px;margin-bottom:0;min-width:0}
-.numbers input{min-width:0;width:100%;font:17px Pixel;color:var(--cream);background:var(--ink);border:1px solid var(--line);padding:6px}
+.numbers input{min-width:0;width:100%;font:17px "BlockShire Pixel";color:var(--cream);background:var(--ink);border:1px solid var(--line);padding:6px}
 .odds>div{background:var(--ink);padding:8px}
 .odds span,.odds strong{display:block}
 .odds span{color:var(--muted);font-size:14px}

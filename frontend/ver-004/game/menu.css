@@ -63,7 +63,7 @@
   -webkit-tap-highlight-color:transparent
 }
 #splash .menu button{
-  font-size:clamp(21px,3svh,28px);
+  font-size:clamp(20px,min(3svh,5.6vw),28px);
   line-height:1.1;min-height:clamp(48px,7svh,67px);
   animation:arrive .3s .05s ease-out backwards
 }
@@ -102,7 +102,7 @@
 @media(max-width:580px){
   #splash footer{padding:10px;font-size:13px}
   #splash footer span{max-width:48%}
-  #splash .menu button{font-size:21px}
+  #splash .menu button{font-size:clamp(16px,5vw,21px);padding-inline:40px}
   #splash .menu img{left:13px;width:24px;height:24px}
   #splash button.square{width:37px;height:37px;padding:7px}
 }
@@ -179,7 +179,7 @@
 #body .dish-row{width:100%;min-width:0;padding:8px 10px;text-align:left;background:#245240;color:#ffefbd;border:1px solid #56806a;box-shadow:inset 0 2px #31654c,inset 0 -2px #193f34,0 1px #101f1c}
 #body .dish-row[aria-pressed=true]{border-color:#ffce71;background:#304b32;box-shadow:inset 0 0 0 1px #d4a053,0 2px #181c14}
 #body .dish-row b{font-size:14px;color:#ffdb86}
-#body .dish-row small{font:13px/1.34 system-ui,sans-serif;color:#dceacf}
+#body .dish-row small{font:13px/1.34 var(--pixel);color:#dceacf}
 #body .dish-row .dish-points{text-align:right;color:#ade4d3}
 #body .dish-info{display:grid;gap:4px;padding:10px;border:1px solid #ab8552;background:#18352e;border-radius:6px}
 #body .dish-info small:first-child{color:#ffda87;font-weight:700}
@@ -196,3 +196,11 @@
   #body .dish-row .dish-points{text-align:left}
 }
 #body .dish-bag .dish-points{flex-basis:100%;color:#ade4d3}
+/* Leave the icon and hover chevron clear even on narrow phones. */
+#splash .menu button{overflow-wrap:anywhere}
+#splash .menu button:enabled{text-transform:uppercase}
+@media(max-width:380px){
+  #splash .menu{width:90vw}
+  #splash .menu button{font-size:clamp(15px,4.7vw,18px);padding-inline:37px}
+  #splash footer{font-size:12px}
+}

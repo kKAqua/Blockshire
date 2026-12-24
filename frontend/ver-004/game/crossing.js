@@ -75,9 +75,9 @@
     }
     if(close){
       const title=repair?'Repair':'Scout'
-      c.font='bold 9px monospace';c.textAlign='center'
+      c.font='10px "BlockShire Pixel", monospace';c.textAlign='center'
       set(c,ink,-22,-27,44,15);set(c,gold,-21,-26,42,13);set(c,'#28303b',-20,-25,40,11)
-      c.fillStyle='#fff3c7';c.fillText(title,0,-16)
+      c.fillStyle='#fff3c7';c.fillText(title,0,-16,38)
     }
     c.restore()
   }

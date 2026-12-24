@@ -21,7 +21,7 @@ test('the Editor shows three sealed packs in Draw order, and only performs local
   const root=dom(t),events=[]
   rehearseOffer(root,()=>events.push('draw'),()=>events.push('exit'))
   assert.deepEqual(root.group('offer-foil').map(el=>el.innerHTML.match(/data-foil="(\d)"/)[1]),['1','0','2'])
-  for(const pack of root.group('offer-foil'))assert.match(pack.innerHTML,/sprout.png/)
+  for(const pack of root.group('offer-foil'))assert.match(pack.innerHTML,/sprout\.svg\?v=3/)
   assert.ok(root.find('1 test USDC'))
   assert.ok(root.find('Approve exactly 1 test USDC'))
   assert.ok(!root.all().some(el=>el.href))

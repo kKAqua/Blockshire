@@ -127,7 +127,7 @@ export function mountWorld(container,initial,interact) {
     const retry=document.createElement('button')
     retry.type='button'
     retry.textContent='Reload scene'
-    retry.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:2px solid #eebb77;color:#fff6de;background:#462938;padding:12px 20px;border-radius:8px;font:bold 15px system-ui;cursor:pointer'
+    retry.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:2px solid #eebb77;color:#fff6de;background:#462938;padding:12px 20px;border-radius:8px;font:bold 15px var(--pixel);cursor:pointer'
     retry.onclick=()=>travel(scene?.id||'farm')
     container.replaceChildren(retry)
     frame=null;loaded=false
@@ -147,7 +147,7 @@ export function mountWorld(container,initial,interact) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=rest1',import.meta.url).href
+    frame.src=new URL('scene.html?v=grid1',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return

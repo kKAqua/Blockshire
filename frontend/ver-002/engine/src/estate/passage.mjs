@@ -76,7 +76,7 @@ function chevron(c,point,lit,t){
 function caption(c,s,v,p,point){
   // A small sign only appears on approach. Pointer hover uses the HUD tip.
   c.save()
-  c.font='bold 10px "Pixelify Sans", monospace'
+  c.font='11px "BlockShire Pixel", monospace'
   c.textBaseline='middle'
   c.textAlign='center'
   const w=Math.min(v.w-6,Math.ceil(c.measureText(p.destination).width/2)*2+16)

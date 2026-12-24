@@ -1,4 +1,4 @@
-:root{--panel:#163d34;--ink:#fff4d4;--muted:#b8d4bd;--gold:#ffda78;--line:#3f6755;--dark:#0b2925;--leaf:#275343;--orange:#aa5e24;color-scheme:dark;font:16px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:#102f29}
+:root{--panel:#163d34;--ink:#fff4d4;--muted:#b8d4bd;--gold:#ffda78;--line:#3f6755;--dark:#0b2925;--leaf:#275343;--orange:#aa5e24;color-scheme:dark;font:16px/1.55 var(--pixel);color:var(--ink);background:#102f29}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body,h1,h2,h3,p{margin:0}
@@ -25,14 +25,12 @@ button.secondary,.chip,button[data-key][aria-pressed=false]{color:var(--ink);bor
 .wide,.stack>button{width:100%}
 .grow{flex:1;min-width:0}
 .glass{background:#163a33ed;color:var(--ink);border:2px solid #182e29;box-shadow:inset 0 0 0 2px #648765,0 3px 0 #0e28267d;padding:10px 15px;font-size:14px;border-radius:9px}
-.net span{border-left:1px solid #aecda871;padding-left:10px;margin-left:3px;color:#e5ecd2;font:700 12px monospace}
+.net span{border-left:1px solid #aecda871;padding-left:10px;margin-left:3px;color:#e5ecd2;font:700 12px var(--pixel)}
 .enter,.wood{background:linear-gradient(#fff0a6 0 6%,#ffda74 6% 50%,#ffc85a 50% 90%,#eea440 90%);border-radius:9px;min-height:clamp(60px,8.5svh,78px);box-shadow:inset 0 0 0 3px #fff2af,0 5px 0 #a3572b,0 8px 0 #42271c,0 11px 0 #3a2c1940;border:4px solid #482819;font-size:23px;letter-spacing:.06em;font-weight:900;text-shadow:0 2px #ffeda3}
 .enter img{width:36px;height:36px;margin-right:5px}
 .enter i{width:0;border:7px solid transparent;border-left:10px solid #63351d;margin-left:12px;margin-right:-10px}
 .sub{gap:12px}
 .wood{flex:1;min-height:51px;background:linear-gradient(#3f8158 48%,#306e50 48%);color:#fffae0;border:3px solid #183427;box-shadow:inset 0 0 0 2px #89b271,0 3px #244328,0 5px #152c26;text-shadow:0 2px #124230;font-size:16px;letter-spacing:0;padding:7px}
-@font-face{font-family:"Pixelify Sans";font-style:normal;font-weight:400 700;src:url(../../toolbox/studio/pixelify-sans.ttf) format('truetype');font-display:swap}
-:root{--pixel:"Pixelify Sans",monospace}
 body{overflow:hidden}
 h1,h2,h3,.enter,.wood,#hud,.foot-text,.net{font-family:var(--pixel)}
 button{min-height:38px}
@@ -45,7 +43,7 @@ button{min-height:38px}
 #hud .glass{font-size:16px;line-height:22px;min-height:40px;padding:6px 13px;display:flex;align-items:center;justify-content:center;gap:8px}
 #hud .icon{width:23px;height:23px}
 #hud #money{color:var(--gold)}
-#hud #sync{font:700 23px/1 sans-serif}
+#hud #sync{font:700 23px/1 var(--pixel)}
 #dock{position:absolute;z-index:3;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:7px}
 #dock button{min-height:39px;padding:5px 16px;font-size:16px}
 dialog,.sheet{background:#153c34;color:var(--ink);border:3px solid #0a241f;border-radius:15px;box-shadow:inset 0 0 0 2px #6f9266,0 9px #0b211f55,0 22px 65px #081d2790;max-width:94vw;width:min(745px,95vw);overflow:auto;max-height:88dvh;padding:0}
@@ -97,7 +95,7 @@ progress{width:100%;accent-color:#9adc6b}
 @media(max-height:580px){.enter,.wood{min-height:39px;padding:5px;font-size:16px}.enter img{width:25px;height:25px}.sheet{padding:17px}dialog{max-height:92dvh}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
-#clock .clock-progress{display:flex;gap:12px;line-height:17px;color:#d3e9cd;font:600 13px/17px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+#clock .clock-progress{display:flex;gap:12px;line-height:17px;color:#d3e9cd;font:600 13px/17px var(--pixel);font-variant-numeric:tabular-nums}
 #clock .day-ticks{color:#ffe6a4}
 #clock .base-height{color:#b8d4bd}
 .crop-stats{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 15px;align-items:baseline;font-size:15px;font-variant-numeric:tabular-nums}
@@ -141,4 +139,15 @@ progress{width:100%;accent-color:#9adc6b}
  #hud #money{max-width:21vw}
  #dock{gap:2px}
  #dock button{padding-inline:3px;font-size:12px}
+}
+/* Let long names and raw wallet addresses wrap without changing their case. */
+#body :is(h2,h3,dd,code),#reviewBody,dialog>header h2{min-width:0;overflow-wrap:anywhere}
+#dock button{min-width:min-content}
+@media(max-width:760px){
+  #dock{flex-wrap:wrap;justify-content:center}
+}
+@media(max-width:540px){
+  #hud{gap:4px}
+  #hud #clock{flex-shrink:1;min-width:0}
+  #clock .clock-progress span{white-space:normal}
 }
