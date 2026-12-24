@@ -2,25 +2,73 @@
 
 2026-12-24　范围为候选合约、菜单和物资、库存与资金展示、发布校验及模拟模型。本次是开发侧代码复核与回归验证，未对任何已部署世界发起交易。发布结果和实际测试明细以[仓库工作流](https://github.com/kKAqua/Blockshire/actions/workflows/toolbox.yml)为准。
 
-## 发布验证
+## 人物状态与 Genesis 13 复核
+
+本轮在同一套 SEED 账本中接入[体力、饱腹、睡眠和食物](README.md#vitality)。规则和风险复核涵盖合约、管理台、练习模式、钱包客户端及经济模拟。公开练习不产生链上资产。旧轮次继续按各自已部署的代码执行。
+
+### 验证结果
+
+[候选合约和客户端 c5b9496](https://github.com/kKAqua/Blockshire/commit/c5b9496de35187a6e8142e61d4adab8b33d28644) 的[完整发布记录](https://github.com/kKAqua/Blockshire/actions/runs/51547832951)共 1,126 项通过，失败和跳过均为 0。合约 488 项、玩家端 437 项、工具箱 13 项、管理端与脚本 188 项。另通过字节码体积检查、三工具联测、部署包校验、经济参数复算、仓库检查和线上共享文件比对。
+
+[Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&trail=0&lightTick=200&v=c5b9496) 与 [Dashboard 参数](https://kkaqua.github.io/Blockshire/ver-004/?vitality=1&v=c5b9496#treasury) 使用同一[线上练习版本](https://kkaqua.github.io/Blockshire/toolbox/sync.json?v=c5b9496de35187a6e8142e61d4adab8b33d28644)。[Pages 发布记录](https://github.com/kKAqua/Blockshire/actions/runs/51548704364)对应练习站点。未在 Base Sepolia 发送部署或迁移交易。
+
+### 逐项检查
+
+| 检查对象 | 结果与范围 |
+| --- | --- |
+| 归属与权限 | [状态合约](../../contracts/ver-004/src/Vitality.sol)以钱包为单位记账。播种只能由本轮农地模块记账，其他劳动由本轮工坊记账。仅农场装配模块可代为中断睡眠，只有经济合约的所有者可改规则 |
+| 资产转移与离线恢复 | [装配与转出](../../contracts/ver-004/src/FarmRoster.sol)按旧速率结清已睡时间。覆盖编号 0 小屋、换房、角色卸下、转出、提前醒来、回满和两年离线。睡眠与自然回复不叠加。作物和动物时间独立继续 |
+| 食物与资金 | [结算](../../contracts/ver-004/src/MonetaryPolicy.sol)从调用者本人扣除实物。背包进食不授权整个背包。检查缺货、越权、过量、失效报价和整笔回滚。酒馆恢复和增益在同一交易内完成，失败不保留恢复。进食计数单列，和营业额及池库存分开 |
+| 生存与开拓 | [合约用例](../../contracts/ver-004/test/economy/MonetaryPolicy.t.sol)覆盖劳动舍入、低体力开拓失败不扣费、饱腹为零仍可睡眠，以及参数变动不追溯重算休息。精疲力尽时保留基础照料 |
+| 参数一致性 | 40 项数值按版本整体更新。修改餐点恢复量会使对应旧报价失效。管理员演练覆盖写入、拒绝旧版本和非管理员拒绝。[工具联测](../../scripts/toolbox-smoke.mjs)覆盖越界输入、共享保存、编排食物和房型预览 |
+| 账本与模拟 | [模型测试](../../contracts/ver-004/scripts/pilot-balance.test.mjs)及完整复算核对 27 池、个人背包和资金、公共预算、流通与总供应。脚本 `--check` 重跑与[报告](PILOT-BALANCE.zh-CN.md)一致 |
+
+另在隔离的 Anvil 世界对照了 512 次操作。用默认参数、起始种子 2312 和整数秒时间步依次执行 435 次劳动、18 次背包进食、8 次酒馆进食、33 次睡眠、18 次主动起床，共 47,923 秒。每一步比较 Solidity、[练习端](../../frontend/ver-004/game/vitality.mjs)和[模拟器](../../contracts/ver-004/scripts/pilot-balance-vitals.mjs)的体力与饱腹度，结果一致。练习端另与合约对照睡眠状态、预计回满时刻、房屋编号与规则版本。这项独立对照使用临时的配备和库存替身，只检查状态运算。真实库存、付款、装配和权限由集成测试覆盖。
+
+### 用另一组种子复核饱腹消耗
+
+在主报告的 1,217 条路径之外，固定 32 个新种子，每个种子复算四档倍率，共 128 条路径。每条仍含 13 个钱包、360 个现实日。调用 [simulate](../../contracts/ver-004/scripts/pilot-balance.mjs)，设置 `days = 360`、`seed = 26002413 + 3571 × j`，j 从 0 到 31。仅把 `vitalsDefaults[21]` 替换为对应基点值。每列取从小到大排列后的第 16 个观测，与主报告的分位数算法一致。
+
+| 饱腹消耗 | 第 90 日累计生食采购费（SEED） | 第 360 日累计精疲力尽钱包日 | 第 360 日总地块 | 第 360 日七品参考值 |
+| --- | ---: | ---: | ---: | ---: |
+| 50% | 9,739.65 | 120 | 113 | 49.22 |
+| 60% | 12,457.08 | 154 | 112 | 50.42 |
+| 75% | 15,388.67 | 216 | 111 | 51.60 |
+| 90% | 17,508.17 | 262 | 111 | 49.86 |
+
+同种子逐一比较 60% 与 75%，60% 组在 30/32 条路径的精疲力尽日数更少，32/32 条路径的 360 日累计生食采购费更低。第 360 日的七品参考值仅在 12/32 条路径更高。选 60% 是为了保留食物需求，同时减少开拓受限的时间。以单项物价最高为目标会对种子选择过于敏感。这里的精疲力尽只阻止开地和开栏，买卖与日常照料仍可进行。
+
+### 发布检查与剩余风险
+
+- [首次发布检查](https://github.com/kKAqua/Blockshire/actions/runs/51547112730)在发布前拦截了旧的 FarmBalance 实现、部署包和 ABI 校验值。比对新旧 FarmBalance 去除编译器元数据后的执行字节，内容相同。更新三项校验值，保留完整哈希、部署来源、版本与钱包回执检查。
+- 本轮按 solc 0.8.30、Cancun、via IR、优化次数 1 编译。Homestead 含构造参数的创建代码为 49,129 字节，余量仅 23 字节。LaunchFactory、MonetaryPolicy 的运行时代码分别余 119 和 121 字节。后续改动需复查实际构建体积、创建成本及发布包。
+- 一次隔离环境测试中，宠物库存铸造 mintStock(3,1,5) 返回失败回执。相同用例随后两次完整运行均通过，未复现，原因未确认。未放宽回执检查。部署演练时仍应核对宠物铸造估算与实际用量。
+- 第 90 日 100 条基准路径均没有完整的七日 CPI 样本。到第 360 日，高负荷组有 6/16 条路径发生过委托经费不足。七品参考值仅用于观察价格压力。维持 13 个角色试运行，暂缓付费扩容、自动补货和 CPI 自动干预。三场高负荷单独核算，不计入 13 钱包的主账本。
+- 模型以每天四小时经营、70% 主动休息意愿和 25% 点餐意愿为假设。未把玩家间交易、驯服、链上费用和多角色共用钱包当作已观测数据。应按第 30、60、90 个现实日复核实际点单、食材销售、公共预算拒付和精疲力尽频率。涉及真实资产的部署仍需独立审计和新轮次演练。
+
+## 上一轮经济结算复核记录
+
+以下为 dc99f10 的历史记录。涉及点单、缺货、需求和模拟器默认值的数据以当时的版本为准。
+
+### 发布验证
 
 [候选代码 dc99f10](https://github.com/kKAqua/Blockshire/commit/dc99f106da271e23a060349e550bcf2850047b46) 的[完整测试记录](https://github.com/kKAqua/Blockshire/actions/runs/51446760386)共 1,099 项通过，失败和跳过均为 0。分项为合约 482 项、玩家端 426 项、工具箱 13 项、管理端和脚本 178 项。另通过合约体积检查、三工具浏览器联测、库内数据检查和线上共享脚本比对。独立运行复算脚本的 `--check` 后，结果与已提交报告一致。
 
 [Pages 发布](https://github.com/kKAqua/Blockshire/actions/runs/51447553454)仅更新演练及工具页面。[版本标记](https://kkaqua.github.io/Blockshire/toolbox/sync.json?v=dc99f106da271e23a060349e550bcf2850047b46)中的 `practice` 表示练习模式。管理端连接已部署旧轮次时，旧合约仍按原有规则执行。
 
-## 资金、库存和权限
+### 资金、库存和权限
 
 | 复核点 | 判定依据 | 验证入口 |
 | --- | --- | --- |
-| 账本与库存 | 每池实物余额须覆盖池记录。无外部捐赠时，27 池资金加市场、公共、战略、运营和待分配余额应等于结算地址余额。额外转入按日结确认，未发行额度不得计入现金 | [生产发行合约测试](../../contracts/ver-004/test/economy/MonetaryPolicy.t.sol) |
-| 隔离支出 | 公共总账等于三个子账户之和。活体与活动不可占用委托，即使委托剩余额度充裕。已预留任务必须由委托子账户覆盖 | [任务资金](../../contracts/ver-004/test/economy/QuestFunding.t.sol)和[预算实现](../../contracts/ver-004/src/VillageEconomy.sol) |
-| 点餐 | 先核对角色、农场、小屋、NPC、配方版本、期限和最高付款。逐池验证实际成本，先前购买未失效时拒绝新单。缺料、付款失败、取整或权限错误导致整笔交易回滚 | [结算实现](../../contracts/ver-004/src/MonetaryPolicy.sol)和[客户端测试](../../frontend/ver-004/tests/tavern.test.mjs) |
-| 作用域 | 生效时长使用时间戳。仅在取水、使用水壶或水桶、手动首浇和驯服时读效果，不把临时效果累积到每块地的历史成长加成 | [引擎](../../contracts/ver-004/src/GameEngine.sol)和[工坊](../../contracts/ver-004/src/Workshop.sol) |
-| 物资只扣一次 | 玩家点单成交即销毁。日结按实物剩余量依次处理公共厨房、村庄需求、损耗。分项事件与余额核对，缺日不补扣 | [经营模拟](../../contracts/ver-004/scripts/pilot-balance.mjs)和[模型断言](../../contracts/ver-004/scripts/pilot-balance.test.mjs) |
-| 物价隔离 | 观察窗口缺样时返回无有效指数。实际发行只使用供给空间、活跃率、日限和真实补池缺口。对比额度只读 | [计算库](../../contracts/ver-004/src/economy/NextEconomy.sol) |
-| 发布绑定 | 核验 SEED、结算地址、子合约创建来源和反向绑定，按同一区块核对公共预算、委托预留及余额。子合约不持有代币授权 | [部署校验](../../contracts/ver-004/scripts/deploy-core.mjs)和[管理端集成测试](../../contracts/ver-004/admin/session.test.mjs) |
+| 账本与库存 | 每池实物余额须覆盖池记录。无外部捐赠时，27 池资金加市场、公共、战略、运营和待分配余额应等于结算地址余额。额外转入按日结确认，未发行额度不得计入现金 | [生产发行合约测试](https://github.com/kKAqua/Blockshire/blob/dc99f106da271e23a060349e550bcf2850047b46/contracts/ver-004/test/economy/MonetaryPolicy.t.sol) |
+| 隔离支出 | 公共总账等于三个子账户之和。活体与活动不可占用委托，即使委托剩余额度充裕。已预留任务必须由委托子账户覆盖 | [任务资金](https://github.com/kKAqua/Blockshire/blob/dc99f106da271e23a060349e550bcf2850047b46/contracts/ver-004/test/economy/QuestFunding.t.sol)和[预算实现](https://github.com/kKAqua/Blockshire/blob/dc99f106da271e23a060349e550bcf2850047b46/contracts/ver-004/src/VillageEconomy.sol) |
+| 点餐 | 先核对角色、农场、小屋、NPC、配方版本、期限和最高付款。逐池验证实际成本，先前购买未失效时拒绝新单。缺料、付款失败、取整或权限错误导致整笔交易回滚 | [结算实现](https://github.com/kKAqua/Blockshire/blob/dc99f106da271e23a060349e550bcf2850047b46/contracts/ver-004/src/MonetaryPolicy.sol)和[客户端测试](https://github.com/kKAqua/Blockshire/blob/dc99f106da271e23a060349e550bcf2850047b46/frontend/ver-004/tests/tavern.test.mjs) |
+| 作用域 | 生效时长使用时间戳。仅在取水、使用水壶或水桶、手动首浇和驯服时读效果，不把临时效果累积到每块地的历史成长加成 | [引擎](https://github.com/kKAqua/Blockshire/blob/dc99f106da271e23a060349e550bcf2850047b46/contracts/ver-004/src/GameEngine.sol)和[工坊](https://github.com/kKAqua/Blockshire/blob/dc99f106da271e23a060349e550bcf2850047b46/contracts/ver-004/src/Workshop.sol) |
+| 物资只扣一次 | 玩家点单成交即销毁。日结按实物剩余量依次处理公共厨房、村庄需求、损耗。分项事件与余额核对，缺日不补扣 | [经营模拟](https://github.com/kKAqua/Blockshire/blob/dc99f106da271e23a060349e550bcf2850047b46/contracts/ver-004/scripts/pilot-balance.mjs)和[模型断言](https://github.com/kKAqua/Blockshire/blob/dc99f106da271e23a060349e550bcf2850047b46/contracts/ver-004/scripts/pilot-balance.test.mjs) |
+| 物价隔离 | 观察窗口缺样时返回无有效指数。实际发行只使用供给空间、活跃率、日限和真实补池缺口。对比额度只读 | [计算库](https://github.com/kKAqua/Blockshire/blob/dc99f106da271e23a060349e550bcf2850047b46/contracts/ver-004/src/economy/NextEconomy.sol) |
+| 发布绑定 | 核验 SEED、结算地址、子合约创建来源和反向绑定，按同一区块核对公共预算、委托预留及余额。子合约不持有代币授权 | [部署校验](https://github.com/kKAqua/Blockshire/blob/dc99f106da271e23a060349e550bcf2850047b46/contracts/ver-004/scripts/deploy-core.mjs)和[管理端集成测试](https://github.com/kKAqua/Blockshire/blob/dc99f106da271e23a060349e550bcf2850047b46/contracts/ver-004/admin/session.test.mjs) |
 
-## 复核中修正的问题
+### 复核中修正的问题
 
 - 旧有活体估价读取公共总余额。已改为按实际活体预算和当日剩余金额、头数给出可用额，成交时独立复查。
 - 商品服务的合约转发限结算地址。玩家端的只读服务预检改为直接查询 NPC 服务表，正式成交仍走结算合约。
@@ -28,9 +76,9 @@
 - 修改配方、季节需求或财政权重时先处理已到期窗口。管理端写入前复核版本。已售效果独立快照。前端仅授权报价金额，玩家可在钱包中撤销未用授权。
 - 管理端已取得交易哈希后，如暂时无法查到回执，在 120 秒内继续查询同一哈希，超时提示核对，不自动重发。开服对账分别检查委托 1,400、活体 400、活动 200 SEED，并核对三者总和。
 
-## 默认值的交叉复算
+### 默认值的交叉复算
 
-在[主报告](PILOT-BALANCE.zh-CN.md)以外，用同一模拟器对照两项调整。每组采用相同的 100 个种子，每条路径为 13 位角色经营 90 个现实日。三组都启用新菜单、季节需求和余量损耗，首行仅复原旧库存和旧补充分配。订单数为各组总和，七品参考值取第 90 日的中位数，基期为 100。
+在[主报告](https://github.com/kKAqua/Blockshire/blob/dc99f106da271e23a060349e550bcf2850047b46/docs/ver-004/PILOT-BALANCE.zh-CN.md)以外，用同一模拟器对照两项调整。每组采用相同的 100 个种子，每条路径为 13 位角色经营 90 个现实日。三组都启用新菜单、季节需求和余量损耗，首行仅复原旧库存和旧补充分配。订单数为各组总和，七品参考值取第 90 日的中位数，基期为 100。
 
 | 草莓 / 甘蔗开池件数 | 委托 / 活体 / 活动补充占比 | 点单意愿 | 成交 | 缺货拒单 | 七品参考值 |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -40,10 +88,10 @@
 
 库存调整把 80 份草莓所需的 880 SEED 从甘蔗池等额调来。对照首行，缺货拒单减少 51.8%，但海岸连续第 13 笔甘蔗实收从 21.91 降到 21.37。点单还受心理预算和周转金限制。供餐改善不能推断整体物价回升，七品参考值也不能替代通过完整性检查的 CPI。
 
-用[模拟器](../../contracts/ver-004/scripts/pilot-balance.mjs)的 `simulate` 函数复算，种子取 `2312 + 7919 × j`，j 从 0 到 99。第一组传入 `berry: -80, publicWeights: [70,20,10]`，第二组只传入 `berry: -80`，第三组沿用默认值。分别汇总 `last.attempts`、`last.orders`、`last.short`，将 `last.ref` 升序排列后取第 50 个值。
+用[模拟器](https://github.com/kKAqua/Blockshire/blob/dc99f106da271e23a060349e550bcf2850047b46/contracts/ver-004/scripts/pilot-balance.mjs)的 `simulate` 函数复算，种子取 `2312 + 7919 × j`，j 从 0 到 99。第一组传入 `berry: -80, publicWeights: [70,20,10]`，第二组只传入 `berry: -80`，第三组沿用默认值。分别汇总 `last.attempts`、`last.orders`、`last.short`，将 `last.ref` 升序排列后取第 50 个值。
 
-## 仍需跟踪
+### 仍需跟踪
 
-1. [模型结果](PILOT-BALANCE.zh-CN.md)显示长期卖压和公共支出缺口。第 30、60、90 日统计实际供求、库存不足拒单、各账户拒付、已承诺额度、暂停原因和有效观测天数。不要把点餐意愿、充分照料或极端满负荷当作实际参与率。
+1. [模型结果](https://github.com/kKAqua/Blockshire/blob/dc99f106da271e23a060349e550bcf2850047b46/docs/ver-004/PILOT-BALANCE.zh-CN.md)显示长期卖压和公共支出缺口。第 30、60、90 日统计实际供求、库存不足拒单、各账户拒付、已承诺额度、暂停原因和有效观测天数。不要把点餐意愿、充分照料或极端满负荷当作实际参与率。
 2. 每日结算依赖交易调用。无人调用时无法保证恰在 UTC 零点执行。出现异常的池需人工检查后再恢复补入。管理员活动付款需人工核对用途、收款人和重复支付。
 3. 物价观察不参与自动增发。没有无限补货、商品池本金提款或依据观测自动扩容的权限。旧轮次不自动迁移。公开资金上线前仍需独立审计及新轮次实测。
