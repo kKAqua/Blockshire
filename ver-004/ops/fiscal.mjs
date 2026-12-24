@@ -1,6 +1,6 @@
-import {checkedVitality,checkedBeer,foodIds} from './vitality-rules.mjs?v=fd82744d5ec1'
+import {checkedVitality,checkedBeer,foodIds} from './vitality-rules.mjs?v=ce965bf72d51'
 import {getAddress, ZeroAddress, decodeBytes32String, encodeBytes32String, parseUnits} from './ethers.min.js'
-import {createMarket, goodsIds, quote} from '../play/monetary.mjs?v=fd82744d5ec1'
+import {createMarket, goodsIds, quote} from '../play/monetary.mjs?v=ce965bf72d51'
 
 // SEED token balances and the pending withdrawal use wei. Policy accounts
 // use integer cents. Keep both lossless all the way to the review dialog.
@@ -131,7 +131,15 @@ export const villageAbi=[
   'event Spoiled(uint256 indexed id,uint256 units)',
   'event BudgetChanged(uint256 quests,uint256 livestock,uint256 eventsBalance)',
 ]
-export const mealNames=['小麦面包','煎蛋','牛奶面包','草莓派','丰盛大餐']
+export const mealNames=['小麦面包','煎蛋','牛奶面包','莓果派','盛宴']
+// The quote changes as the pool trades. Only sum the settled cents from
+// MealSold and reconcile against all three counters at the snapshot block.
+export function mealBreakdown(rows,v){
+  if(!rows||rows.length!==mealNames.length)return null
+  const sum=k=>rows.reduce((n,r)=>n+BigInt(r[k]),0n)
+  if(String(sum('count'))!==v.count||wei(sum('sales'))!==v.sales||wei(sum('cost'))!==v.cost)return null
+  return rows.map(({count,sales,cost})=>({count,sales:wei(sales),cost:wei(cost),profit:wei(BigInt(sales)-BigInt(cost))}))
+}
 export const budgetNames=['NPC 委托','活体回收','村庄活动']
 export const seasonNames=['春','夏','秋','冬']
 export const recipeNames=['小麦','鸡蛋','牛奶','草莓']

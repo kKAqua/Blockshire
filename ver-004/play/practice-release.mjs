@@ -1,7 +1,7 @@
-import {receipt,seedWei} from './practice.mjs?v=e539c8659079274b'
+import {receipt,seedWei} from './practice.mjs?v=ce2f554eb508f497'
 // Disposable Wishing Pool rehearsal. No transaction, provider or shared
 // inventory. The Dashboard supplies terms only, never player balances.
-import {propertyCaps} from './practice-farms.mjs?v=e539c8659079274b'
+import {propertyCaps} from './practice-farms.mjs?v=ce2f554eb508f497'
 const seedUnit=10n**18n
 const count=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max
 const check=(ok,message)=>{if(!ok)throw Error(message)}

@@ -1,6 +1,6 @@
-import {demoFiscal} from './fiscal.mjs?v=fd82744d5ec1'
-import {caps,starterDefaults,propertyToken,demoDraw} from './draw.mjs?v=fd82744d5ec1'
-import {farmLimits,farmName,regrowthDefaults,regrowthArgs} from './farm-roster.mjs?v=fd82744d5ec1'
+import {demoFiscal} from './fiscal.mjs?v=ce965bf72d51'
+import {caps,starterDefaults,propertyToken,demoDraw} from './draw.mjs?v=ce965bf72d51'
+import {farmLimits,farmName,regrowthDefaults,regrowthArgs} from './farm-roster.mjs?v=ce965bf72d51'
 import {
   Interface,
   parseUnits,
@@ -21,10 +21,10 @@ import {
   specialRow,
   flatten,
   tagNames,
-} from './talents.mjs?v=fd82744d5ec1'
-import { deceasedAnimal,basePalette,unpackPalette,automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle, lifespanTrait, voucherRoute, legacyAnimalRoute, voucherTraits } from './world.mjs?v=fd82744d5ec1'
-import { productPrices, toolPrices, limits, cropWater } from './economy-data.mjs?v=fd82744d5ec1'
-import { initialSpawnRule, spawnChange, spawnTuple, petTraits } from './spawn.mjs?v=fd82744d5ec1'
+} from './talents.mjs?v=ce965bf72d51'
+import { deceasedAnimal,basePalette,unpackPalette,automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle, lifespanTrait, voucherRoute, legacyAnimalRoute, voucherTraits } from './world.mjs?v=ce965bf72d51'
+import { productPrices, toolPrices, limits, cropWater } from './economy-data.mjs?v=ce965bf72d51'
+import { initialSpawnRule, spawnChange, spawnTuple, petTraits } from './spawn.mjs?v=ce965bf72d51'
 // The same designs are shared across releases. Check the new care inputs and output widths too.
 export function requireReleaseCatalog(data) {
   const images=new Interface(data?.abi?.Genesis||[])

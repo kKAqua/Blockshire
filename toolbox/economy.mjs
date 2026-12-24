@@ -206,7 +206,7 @@ export function economy(config) {
 // Toolbox pages and the practice game ship independently. Check these presets
 // against the playable client in economy.test.mjs on every release.
 export const tavernGoods=[4000,6000,6001,4006]
-export const mealTitles=['小麦面包','煎蛋','牛奶面包','草莓派','丰盛大餐']
+export const mealTitles=['小麦面包','煎蛋','牛奶面包','莓果派','盛宴']
 export function villageDefaults(ids){
   const factors=id=>{
     if([4000,4004].includes(id))return [10500,8500,11000,12000,20]
@@ -219,11 +219,11 @@ export function villageDefaults(ids){
   }
   return {budget:[6000,3000,1000],seasonRules:Object.fromEntries(ids.map(id=>[id,factors(id)])),
     menu:[
-      [[1,0,0,0],[2500,0,0,0],21600,1000],
-      [[0,1,0,0],[0,2000,0,0],21600,1000],
-      [[1,0,1,0],[0,0,400,0],21600,1000],
-      [[1,0,0,1],[0,0,0,1000],21600,1000],
-      [[1,1,1,1],[2500,2000,400,1000],21600,1000],
+      [[1,0,0,0],[2000,0,0,0],3600,1000],
+      [[0,1,0,0],[0,3000,0,0],7200,1000],
+      [[1,0,1,0],[0,0,800,0],21600,1000],
+      [[1,0,0,1],[0,0,0,2500],10800,1000],
+      [[1,1,1,1],[2000,3000,800,2500],21600,1000],
     ]}
 }
 // One player order at current reserves, all money in hundredths of SEED.

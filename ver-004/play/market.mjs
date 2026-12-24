@@ -1,8 +1,8 @@
-import {currentSecond,orderText,priceText,ingredients} from './tavern.mjs?v=e539c8659079274b'
-import {commodity,curveTerms,readMealEffect,readDish} from './commodity.mjs?v=e539c8659079274b'
+import {currentSecond,orderText,priceText,ingredients} from './tavern.mjs?v=ce2f554eb508f497'
+import {commodity,curveTerms,readMealEffect,readDish} from './commodity.mjs?v=ce2f554eb508f497'
 import {animalPage,planAnimal,supportsAnimals,availableSpots,lifetime,
-  supportsAnimalBuyback,animalBuybackQuote,planAnimalBuyback} from './livestock.mjs?v=e539c8659079274b'
-import {materials,readRecipes} from './balance.mjs?v=e539c8659079274b'
+  supportsAnimalBuyback,animalBuybackQuote,planAnimalBuyback} from './livestock.mjs?v=ce2f554eb508f497'
+import {materials,readRecipes} from './balance.mjs?v=ce2f554eb508f497'
 // Player orders use actual token IDs. A pet's species or a character's design
 // selects its artwork only, never the token transferred by a transaction.
 const categories = ['Character','House','Farm','Pet','Seed','Crop','Livestock','Product',

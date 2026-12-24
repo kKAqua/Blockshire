@@ -1,10 +1,10 @@
-import {defaultBeer, beerLabels, checkedBeer, beerSummary, defaultVitality, formGroups, displayRule, parseVitality, foodIds, nutrition, vitalitySummary, fullMinutes, satietyPreview} from './vitality-rules.mjs?v=fd82744d5ec1'
-import {treasuryForecast, economy, issuance, quote, kitchenForecast, tavernGoods,mealTitles,menuQuote,villageForecast,villageDefaults} from './economy.mjs?v=fd82744d5ec1'
+import {mealItems, dishRole, dishEffect, defaultBeer, beerLabels, checkedBeer, beerSummary, defaultVitality, formGroups, displayRule, parseVitality, foodIds, nutrition, vitalitySummary, fullMinutes, satietyPreview} from './vitality-rules.mjs?v=ce965bf72d51'
+import {treasuryForecast, economy, issuance, quote, kitchenForecast, tavernGoods,mealTitles,menuQuote,villageForecast,villageDefaults} from './economy.mjs?v=ce965bf72d51'
 
 const wheat = 'Farm/1/4000'
 const kitchenFields=['每日上限 · 餐','每餐小麦','每餐鸡蛋','每餐牛奶']
 const cycleFields=['春','夏','秋','冬','日腐损']
-const recipeFields=['小麦','鸡蛋','牛奶','草莓','工具减损','井水节省','首次浇水进度','驯服率相对加成','持续秒数','加价']
+const recipeFields=['小麦','鸡蛋','牛奶','草莓','水壶与水桶减损','取水节省','首次浇水进度','驯服率相对加成','持续秒数','加价']
 const categories=['NPC 委托','活体回收','活动']
 const ingredients=[4000,6000,6001]
 const stock = [1600,400,800,240,500,80,300,824,260,135,60,90,300,110,65,80,441,80,85,80,160,60,45,55,50,50,50]
@@ -66,8 +66,16 @@ const styles = `
   button{cursor:pointer}
   button:first-child{color:#142339;background:#8ff5e0;font-weight:bold}
   button:disabled{cursor:default;opacity:.48}
-  #error,#vitalityError,#beerError{color:#ffb59d}
-  #vitality,#brewery{scroll-margin-top:120px}
+  #error,#vitalityError,#beerError,#menuError{color:#ffb59d}
+  #vitality,#brewery,#paidMenu{scroll-margin-top:120px}
+  #paidMenu summary:focus-visible{outline-offset:-3px;border-radius:12px}
+  .dish{border-top:1px solid #344962;padding:10px 0}
+  .dish strong{font-size:15px;color:#ffe1a0}
+  .dish p{line-height:1.6;margin:3px 0;white-space:pre-line}
+  .dish summary{font-size:13px;color:#8ff5e0;padding:8px 10px}
+  .dish details{margin-top:7px}
+  #compare,#usage{white-space:pre-line;line-height:1.75}
+  #menuNotice{color:#8ff5e0}
   #brewery{margin-top:10px}
   #brewery summary:focus-visible{outline-offset:-3px;border-radius:12px}
   #brewery p{line-height:1.6}
@@ -125,12 +133,20 @@ class EconomyView extends HTMLElement {
               <div class="grid">${cycleFields.map((n,i)=>numeric('cycle'+i,n+' · bp')).join('')}</div>
             </section></details>`:''}
           <p id="season"></p>
-          ${this.asset?'':`<details><summary>酒馆付费菜单</summary><section>
-            ${this.admin?'<p>每种原料 0–20 份，用料和效果各至少一项非零。效果上限分别为 5000、5000、1000、3000 bp，时长 60–86400 秒，加价 0–5000 bp。</p>':''}
-            ${mealTitles.map((name,i)=>`<h4>${name}</h4>
-              ${this.admin?`<div class="grid">${recipeFields.map((n,j)=>numeric('dish'+i+'-'+j,n+(j<4?' · 份':j===8?'':' · bp'))).join('')}</div>`:''}
-              <p id="quote${i}"></p>`).join('')}
-            <p>每次点单只生效一种餐点。按当期买入曲线计算原料成本，每笔单独估价。售出后原料低于开池量一半时暂停出售。</p>
+          ${this.asset?'':`<details id="paidMenu"><summary>酒馆付费菜单 · 5 道料理</summary><section>
+            <p>按试算库存逐份估价，金额为 SEED。游戏价格以游玩时的库存为准。增益生效期间不能再次点餐，可以喝啤酒或直接进食。</p>
+            ${mealTitles.map((name,i)=>`<div class="dish"><strong>${name}</strong><p id="quote${i}"></p>
+              ${this.admin?`<details><summary>调整${name}的配方与效果</summary><section>
+                <p>每种原料 0–20 份，用料和效果各至少一项非零。四项效果上限依次为 5000、5000、1000、3000 bp。时长 60–86400 秒，加价 0–5000 bp。</p>
+                <div class="grid">${recipeFields.map((n,j)=>numeric('dish'+i+'-'+j,n+(j<4?' · 份':j===8?'':' · bp'))).join('')}</div>
+              </section></details>`:''}</div>`).join('')}
+            <p>售出后原料不足开池量一半时，暂停相应餐点。</p>
+            <h4>背包补给 · 每份含税采购成本</h4>
+            <p id="compare"></p>
+            <p>啤酒按购买酿造所需小麦计价。自带小麦免加工费，玩家转售价另计。</p>
+            ${this.admin?`<p id="menuError" role="alert"></p><nav><button type="button" id="saveMenu">保存并同步整份试算</button>
+              <button type="button" id="editRecovery">调整即时恢复量</button>
+              <button type="button" id="undoMenu">载入五道菜默认值</button></nav><p id="menuNotice" role="status"></p>`:''}
           </section></details>`}
           ${this.asset?'':`<details id="brewery"><summary>酒馆酿造 · 小麦啤酒 #6100</summary><section>
             <p id="beerHint" aria-live="polite"></p>
@@ -186,7 +202,21 @@ class EconomyView extends HTMLElement {
     }
     if(this.admin){
       this.el('example').onclick = ()=>this.load(true)
-      this.el('save').onclick = this.el('saveBeer').onclick = this.el('saveVitality').onclick = ()=>this.save()
+      this.el('save').onclick = this.el('saveMenu').onclick = this.el('saveBeer').onclick = this.el('saveVitality').onclick = ()=>this.save()
+      this.el('editRecovery').onclick = ()=>{
+        this.showVitality()
+        const meals=this.el('vitality30').closest('details')
+        meals.open=true
+        meals.scrollIntoView({block:'center'})
+        this.el('vitality30').focus({preventScroll:true})
+      }
+      this.el('undoMenu').onclick = ()=>{
+        this.populateMenu(sample().menu)
+        for(let i=30;i<40;i++)this.el('vitality'+i).value=displayRule(defaultVitality[i],i)
+        this.dirty=true
+        this.put('notice','已载入五道菜的默认值，含即时恢复。生食和啤酒参数保留，保存后才同步。')
+        this.refresh()
+      }
       this.el('undoBeer').onclick = ()=>{
         defaultBeer.forEach((v,i)=>{this.el('beer'+i).value=v})
         this.dirty=true
@@ -204,6 +234,7 @@ class EconomyView extends HTMLElement {
     this.load()
     if(this.admin&&new URL(location.href).searchParams.get('vitality')==='1')this.showVitality()
     if(this.admin&&new URL(location.href).searchParams.get('beer')==='1')this.showBeer()
+    if(this.admin&&new URL(location.href).searchParams.get('menu')==='1')this.showMenu()
     this.off = bs.on(e=>{
       if(e.topic!=='economy'||!e.remote)return
       if(this.admin && this.dirty){
@@ -223,9 +254,10 @@ class EconomyView extends HTMLElement {
   put(id,value){
     this.el(id).textContent=value
     if(this.admin&&['notice','error'].includes(id))
-      for(const group of ['vitality','beer'])this.el(group+(id==='notice'?'Notice':'Error')).textContent=value
+      for(const group of ['vitality','beer','menu'])this.el(group+(id==='notice'?'Notice':'Error')).textContent=value
   }
   showVitality(){this.expand('vitality')}
+  showMenu(){this.expand('paidMenu')}
   showBeer(){this.expand('brewery')}
   expand(id){
     if(!this.admin)return
@@ -234,8 +266,9 @@ class EconomyView extends HTMLElement {
     group.querySelector('summary').focus({preventScroll:true})
     group.scrollIntoView({block:'start'})
   }
+  populateMenu(menu){menu.forEach((dish,i)=>dish.flat().forEach((n,j)=>{this.el('dish'+i+'-'+j).value=n}))}
   populateVitality(values){values.forEach((n,i)=>{this.el('vitality'+i).value=displayRule(n,i)})}
-  lockSave(locked){this.el('save').disabled=this.el('saveVitality').disabled=this.el('saveBeer').disabled=locked}
+  lockSave(locked){this.el('save').disabled=this.el('saveVitality').disabled=this.el('saveMenu').disabled=this.el('saveBeer').disabled=locked}
   number(id){
     const v = this.el(id).value.trim()
     return /^\d+$/.test(v) && Number.isSafeInteger(+v) ? +v : NaN
@@ -254,7 +287,7 @@ class EconomyView extends HTMLElement {
       for(const k of Object.keys(fields))this.el(k).value = this.plan[k]
       this.plan.kitchen.forEach((v,i)=>{this.el('meal'+i).value=v})
       this.plan.budget.forEach((n,i)=>{this.el('fund'+i).value=n})
-      this.plan.menu.forEach((dish,i)=>dish.flat().forEach((n,j)=>{this.el('dish'+i+'-'+j).value=n}))
+      this.populateMenu(this.plan.menu)
       this.plan.shares.forEach((v,i)=>{this.el('share'+i).value=v})
       this.put('notice',example?'示例已载入，保存后才覆盖本机试算。':'')
     }
@@ -309,6 +342,7 @@ class EconomyView extends HTMLElement {
     if(!this.asset){
       this.put('vitalityHint','')
       this.put('beerHint','')
+      this.put('compare','')
       this.put('public','')
       mealTitles.forEach((_,i)=>this.put('quote'+i,''))
     }
@@ -362,22 +396,31 @@ class EconomyView extends HTMLElement {
         return cycleFields[i]+' '+season/100+'% · '+used+' / '+spoiled
       })
       this.put('season','按 13 人估算单日村庄日用 / 腐损，未计小数结转。'+uses.join('，')+'。日腐损率 '+cycle[4]/100+'%。')
-      if(this.asset){
-        const pos=tavernGoods.indexOf(id)
-        const uses=pos<0?[]:p.menu.flatMap(([u],i)=>u[pos]?[mealTitles[i]+' × '+u[pos]+'（'+nutrition(p.vitality,i+4)+'）']:[])
-        this.put('usage',uses.length?'付费餐点每份用量 · '+uses.join('、'):'本品未列入付费菜单。')
-        return
-      }
       const pools={}
-      for(const n of tavernGoods){
+      for(const n of new Set([...tavernGoods,...foodIds])){
         const item=p.pools['Farm/1/'+n]
         if(id===n||item)pools[n]={...(id===n?state:{stock:item.stock,reserve:cents(item.reserve)}),opening:stock[goodsIds.indexOf(n)]}
       }
-      p.menu.forEach((dish,i)=>{
+      const descriptions=p.menu.map((dish,i)=>{
         const q=menuQuote(dish,pools)
-        const detail=this.admin?'':dish.flat().map((v,j)=>v?recipeFields[j]+' '+v+(j<4||j===8?'':' bp'):'').filter(Boolean).join('、')+'。'
-        this.put('quote'+i,detail+nutrition(p.vitality,i+4)+' · '+(q?'成本 '+coins(q.cost)+' · 售价 '+coins(q.price)+' · 毛利 '+coins(q.profit)+' SEED':'原料不足或缺少商品池。'))
+        const recipe=dish[0].flatMap((n,j)=>n?[recipeFields[j]+' × '+n]:[]).join('、')
+        const costs=q?'成本 '+coins(q.cost)+' · 售价 '+coins(q.price)+' · 毛利 '+coins(q.profit):'原料不足或缺少商品池'
+        return dishRole(dish[1])+' · '+nutrition(p.vitality,i+4)+'\n'+dishEffect(dish[1],dish[2])+'\n'+recipe+' · 加价 '+dish[3]/100+'%\n'+costs
       })
+      if(this.asset){
+        const pos=tavernGoods.indexOf(id)
+        const uses=pos<0?[]:p.menu.flatMap(([u],i)=>u[pos]?[mealTitles[i]+'\n'+descriptions[i]]:[])
+        this.put('usage',uses.length?'付费菜单 · SEED\n'+uses.join('\n\n'):'本品未列入付费菜单。')
+        return
+      }
+      descriptions.forEach((detail,i)=>this.put('quote'+i,detail))
+      const buy=(id,qty)=>{
+        const pool=pools[id]
+        return pool&&BigInt(pool.stock)>BigInt(qty)?coins(quote({...pool,taxBps:p.taxBps},'buy',qty).total)+' SEED':'库存不足'
+      }
+      const [wheat,foodGain,stamina]=p.beer
+      this.put('compare',[...foodIds.map((n,j)=>mealItems[j]+' · '+buy(n,1)+' · '+nutrition(p.vitality,j)),
+        '小麦啤酒 · '+buy(4000,wheat)+' · 饱腹 +'+foodGain+' · 体力 +'+stamina].join('\n'))
       const daily=issuance(p)
       this.put('room',daily.room)
       this.put('mint',daily.mint)

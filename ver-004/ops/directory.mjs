@@ -108,6 +108,8 @@ export function searchable(scope,rows) {
   add('发行与世代','系列管理',[action('世代与容量','edition','','setGeneration setDesignCapacity 款式上限'),action('新增款式','register','','登记 发行 注册')])
   if(!scope.live||s.fiscal?.village?.vitality)add('人物状态','体力、饱腹、睡眠与进食',
     [action('人物状态','vitality','','体力 饱腹 睡眠 进食 疲劳 饥饿 工具减损 餐点 小屋 自然消耗下限 离线 每小时 衰减 stamina satiety sleep food offline decay setVitalityRules')])
+  if(!scope.live||s.fiscal?.village?.menu)add('酒馆付费菜单','配方、限时效果、餐费与销量',
+    [action('餐点设置','menuPreview','','付费菜单 小麦面包 煎蛋 牛奶面包 莓果派 草莓派 盛宴 即时恢复 加价 营业额 毛利 销量 bread omelette milk bun berry pie feast setMeal')])
   if(!scope.live||s.fiscal?.village?.beer)add('小麦啤酒 #6100','酒馆酿造、饮用与统计',
     [action('酿造参数','beer','','小麦 酒馆 配方 冷却 恢复 交易 Wheat Beer brew setBeerRules')])
   add('天赋','生效加成',[action('种族天赋','race',0,'editRaceChecked'),route('款式天赋','talents','editDesignChecked')])

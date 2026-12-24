@@ -1,7 +1,7 @@
-import {groups,node,icon,assetLink} from '../ui.mjs?v=fd82744d5ec1'
-import {defaultBeer} from '../vitality-rules.mjs?v=fd82744d5ec1'
-import {ruleTraits,subscribeRules} from '../pet-rules.mjs?v=fd82744d5ec1'
-import {release,operatingView,displayTraits} from './operating.mjs?v=fd82744d5ec1'
+import {groups,node,icon,assetLink} from '../ui.mjs?v=ce965bf72d51'
+import {defaultBeer} from '../vitality-rules.mjs?v=ce965bf72d51'
+import {ruleTraits,subscribeRules} from '../pet-rules.mjs?v=ce965bf72d51'
+import {release,operatingView,displayTraits} from './operating.mjs?v=ce965bf72d51'
 const bs=window.BS
 await bs.ready
 const q=s=>document.querySelector(s)

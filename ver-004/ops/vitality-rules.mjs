@@ -3,7 +3,7 @@
 export const defaultVitality = Object.freeze([
   100,100,360,60,10000,12500,15000,90,30,10,30,500,2000,5000,0,
   150,60,140,100,100,1200,6000,
-  5,0,8,0,6,2,12,5,25,15,25,15,45,30,45,30,80,60,
+  6,0,8,0,6,2,12,5,7,3,16,32,68,44,34,16,100,100,
   50,20,
 ])
 // The brewery has its own revision. These four values never change meal or vitality slots.
@@ -25,7 +25,18 @@ export function beerSummary([wheat,satiety,stamina,cooldown]){
   return '每杯用 '+wheat+' 份小麦，饮用后饱腹 +'+satiety+'、体力 +'+stamina+'。同一钱包饮用间隔'+(cooldown?'为 ':'')+wait+'。'
 }
 export const foodIds = [4001,4004,4006,6001]
-export const mealItems = ['胡萝卜','玉米','草莓','牛奶','小麦面包','煎蛋','牛奶面包','草莓派','丰盛大餐']
+export const mealItems = ['胡萝卜','玉米','草莓','牛奶','小麦面包','煎蛋','牛奶面包','莓果派','盛宴']
+// Derive labels from the actual draft or live effects, including custom blends.
+export function dishRole(buffs){
+  const tasks=buffs.flatMap((n,i)=>n?[['浇水与补槽','取水与灌溉','播种与首浇','野外驯服'][i]]:[])
+  return tasks.length===4?'跨农场连续劳动':tasks.join('、')
+}
+export function dishEffect(buffs,seconds){
+  const labels=['水壶与水桶磨损 −','井水消耗 −','首浇进度 +','驯服概率相对 +']
+  const effects=buffs.flatMap((bps,i)=>bps?[labels[i]+bps/100+(i===2?' 个百分点':'%')]:[])
+  const time=seconds%60?seconds+' 秒':seconds%3600?seconds/60+' 分钟':seconds/3600+' 小时'
+  return effects.join('、')+' · '+time
+}
 export const groups = [
   [0,4,'体力与饱腹 · Vitality','首次劳动或进食后开始计时。睡眠、离线也按现实小时计算。速率填 0 可关闭。到达下限后停止自然消耗，劳动仍可扣至 0。',[40,41]],
   [4,7,'睡眠 · Sleep','房屋倍率 10–500%。房型只影响睡眠恢复，同一钱包只能使用一张床。'],

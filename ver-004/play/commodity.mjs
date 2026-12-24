@@ -1,8 +1,8 @@
 // Only discover the round market through the verified SEED contract. A new
 // session cannot use the earlier fixed-price store for pooled commodities.
-import {beerAbi} from './beer.mjs?v=e539c8659079274b'
-import {vitalityAbi,readVitals} from './vitality.mjs?v=e539c8659079274b'
-import {mealNames} from './tavern.mjs?v=e539c8659079274b'
+import {beerAbi,readBeer} from './beer.mjs?v=ce2f554eb508f497'
+import {vitalityAbi,readVitals,foodIds} from './vitality.mjs?v=ce2f554eb508f497'
+import {mealNames} from './tavern.mjs?v=ce2f554eb508f497'
 const villageAbi=[...vitalityAbi,...beerAbi,
   'function policy() view returns(address)',
   'function meal(uint8) view returns(uint16[4],uint16[4],uint32,uint16,uint64)',
@@ -93,11 +93,30 @@ export async function readDish(c,id,at={}){
   check(cost>0n&&cost%cent===0n&&total===cost+((cost/cent*rate+9999n)/10000n)*cent&&total<=24000000n*cent)
   return {...q,cost:Number(cost/cent)/100,price:Number(total/cent)/100,total}
 }
+// A comparison uses one item's purchase price, or the wheat for one brew.
+// It never constructs a trade or invents an official price for player beer.
+export async function pantrySnapshot(c,account,at){
+  async function charge(id,units=1){
+    try{
+      const [gross,tax,total]=await c.Monetary.quote(id,true,units,at)
+      check(gross>0n&&tax>=0n&&total===gross+tax&&total%cent===0n&&total/cent<=BigInt(Number.MAX_SAFE_INTEGER))
+      return Number(total/cent)/100
+    }catch{return null}
+  }
+  const [stock,beer,prices]=await Promise.all([
+    c.Farm.balanceOfBatch(foodIds.map(()=>account),foodIds,at),readBeer(c,account,at),
+    Promise.all(foodIds.map(id=>charge(id)))
+  ])
+  const wheat=beer?await charge(4000,beer.rules[0]):null
+  return {stock,beer,prices,wheat}
+}
 export async function menuSnapshot(ctx){
   const {c,account,provider}=ctx
   const at={blockTag:provider?.getBlockNumber?await provider.getBlockNumber():ctx.state.blockTag}
-  const [menu,meal,vitals]=await Promise.all([Promise.all(mealNames.map((_,id)=>readDish(c,id,at))),
-    readMealEffect(c,account,at),ctx.state?.vitals?readVitals(c,account,at):null])
+  const present=!!ctx.state?.vitals
+  const [menu,meal,vitals,cash,bag]=await Promise.all([Promise.all(mealNames.map((_,id)=>readDish(c,id,at))),
+    readMealEffect(c,account,at),present?readVitals(c,account,at):null,c.Seed.balanceOf(account,at),
+    present?pantrySnapshot(c,account,at).catch(()=>null):null])
   check(!ctx.state?.vitals||vitals)
-  return {menu,meal,vitals}
+  return {menu,meal,vitals,balance:Number(cash/cent)/100,bag}
 }

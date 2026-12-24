@@ -1,9 +1,9 @@
-import {recovery} from './starter.mjs?v=e539c8659079274b'
+import {recovery} from './starter.mjs?v=ce2f554eb508f497'
 // The same sealed sleeves as Genesis Draw. No token ID or player inventory
 // is needed to show an unopened pack. The caller owns all wallet operations.
-import {sleeve} from './draw/markup.mjs?v=e539c8659079274b'
-import {paint} from './draw/foil.mjs?v=e539c8659079274b'
-import {pools} from './draw/pools.mjs?v=e539c8659079274b'
+import {sleeve} from './draw/markup.mjs?v=ce2f554eb508f497'
+import {paint} from './draw/foil.mjs?v=ce2f554eb508f497'
+import {pools} from './draw/pools.mjs?v=ce2f554eb508f497'
 
 function add(parent,tag,cls,text){
   const el=document.createElement(tag)

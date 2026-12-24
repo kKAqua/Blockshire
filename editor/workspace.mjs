@@ -17,6 +17,7 @@ other.searchParams.delete('spot')
 other.searchParams.delete('map')
 other.searchParams.delete('draw')
 other.searchParams.delete('beer')
+other.searchParams.delete('menu')
 other.searchParams.delete('economy')
 other.searchParams.delete('character')
 // Inventory overrides belong only to the wallet-free Editor.
@@ -118,7 +119,10 @@ function options(){
     const brewery=document.createElement('div'),beer=document.createElement('a')
     beer.href='?view=play&version=004&beer=1'
     beer.textContent='酒馆 · 小麦酿造与交易 →'
-    brewery.append(beer);list.append(brewery)
+    const menu=document.createElement('a')
+    menu.href='?view=play&version=004&menu=1'
+    menu.textContent='酒馆 · 选餐与进食 →'
+    brewery.append(menu,' · ',beer);list.append(brewery)
     const batch=window.BS?.read('draw')
     for(const c of batch?[batch.category]:[1,2]){
       const release=document.createElement('div'),demo=document.createElement('a')
@@ -223,7 +227,7 @@ async function mount(name, view) {
       frame.src = './encounters/?'+params
     } else {
       frame.src = name === 'play'
-        ? (candidate ? '../ver-004/play/editor.html?v=fd82744d5ec1'+lighting+plazaPreview+farmPreview+(url.searchParams.get('beer')==='1'?'&beer=1':'')+(preview?'&trail='+route:'')+(['1','house','farm'].includes(url.searchParams.get('draw'))?'&draw='+url.searchParams.get('draw'):'') : '../ver-003/play/editor.html')
+        ? (candidate ? '../ver-004/play/editor.html?v=ce965bf72d51'+lighting+plazaPreview+farmPreview+(url.searchParams.get('menu')==='1'?'&menu=1':url.searchParams.get('beer')==='1'?'&beer=1':'')+(preview?'&trail='+route:'')+(['1','house','farm'].includes(url.searchParams.get('draw'))?'&draw='+url.searchParams.get('draw'):'') : '../ver-003/play/editor.html')
         : (candidate ? '../toolbox/publish/?version=004' : '../toolbox/publish/')
     }
     await new Promise((resolve, reject) => {

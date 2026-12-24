@@ -1,14 +1,17 @@
+import {foodNames,serving} from './vitality.mjs?v=ce2f554eb508f497'
+import {beerTime} from './beer.mjs?v=ce2f554eb508f497'
+
 // One wallet can have one order in effect. Times are real UTC seconds, not
 // crop ticks, and each order keeps the recipe in force at the time of sale.
 export const mealNames=['Bread','Omelette','Milk bun','Berry pie','Feast']
 export const mealGoods=[4000,6000,6001,4006]
 const labels=['wheat','egg','milk','strawberry']
 export const menuDefaults=()=>[
-  [[1,0,0,0],[2500,0,0,0],21600,1000],
-  [[0,1,0,0],[0,2000,0,0],21600,1000],
-  [[1,0,1,0],[0,0,400,0],21600,1000],
-  [[1,0,0,1],[0,0,0,1000],21600,1000],
-  [[1,1,1,1],[2500,2000,400,1000],21600,1000]
+  [[1,0,0,0],[2000,0,0,0],3600,1000],
+  [[0,1,0,0],[0,3000,0,0],7200,1000],
+  [[1,0,1,0],[0,0,800,0],21600,1000],
+  [[1,0,0,1],[0,0,0,2500],10800,1000],
+  [[1,1,1,1],[2000,3000,800,2500],21600,1000]
 ]
 export const currentSecond=()=>Math.floor(Date.now()/1000)
 export const activeMeal=(meal,now=currentSecond())=>meal?.until>now?meal:null
@@ -30,61 +33,142 @@ export const benefits=([wear,well,growth,tame])=>[
 ].filter(Boolean).join(' · ')
 const duration=t=>t%3600===0?t/3600+'h':t%60===0?t/60+'m':t+'s'
 export const effectText=meal=>mealNames[meal.id]+' · '+benefits(meal.buffs)+' · Until '+new Date(meal.until*1000).toLocaleString()
-export const orderText=(q,vitals)=>{
-  const r=vitals?.rules,i=30+2*q.id
-  const food=r&&(r[i]||r[i+1])?' · +'+r[i]+' satiety, +'+r[i+1]+' stamina now':''
-  return mealNames[q.id]+' · '+duration(q.seconds)+' · '+benefits(q.buffs)+food
+// Vitals are in hundredths, recovery and capacity in whole points.
+export function usable(v,satiety,stamina){
+  return [Math.min(satiety*100,v.rules[1]*100-v.satiety)/100,
+    Math.min(stamina*100,v.rules[0]*100-v.stamina)/100]
+}
+export const recovery=(q,v)=>usable(v,...v.rules.slice(30+2*q.id,32+2*q.id))
+const pair=([food,energy])=>'+'+food+' satiety · +'+energy+' stamina'
+export const orderText=(q,v)=>{
+  const base=mealNames[q.id]+' · '+duration(q.seconds)+' · '+benefits(q.buffs)
+  if(!v)return base
+  const points=recovery(q,v)
+  const full=v.rules.slice(30+2*q.id,32+2*q.id)
+  const clipped=points.some((n,i)=>n<full[i])
+  return base+' · '+(points.some(Boolean)?pair(points)+' now':'Effect only. No recovery.')+
+    (clipped?' · Maximum '+pair(full):'')+
+    (v.sleeping?' Eating wakes you up.':'')
 }
 export const priceText=q=>q.price==null?'Insufficient market stock or service unavailable.':
   'Ingredients '+q.cost+' + service '+((Math.round(q.price*100)-Math.round(q.cost*100))/100)+' = '+q.price+' SEED'
 
-// Reuse the existing pixel panel controls on mobile and desktop. Only
-// the currently selected dish takes up vertical space in the tavern.
-export function renderMenu(host,{menu,meal,vitals,available=true,onBuy,refresh}){
-  const add=(parent,tag,text,cls='')=>{
-    const item=document.createElement(tag)
-    item.className=cls
-    item.textContent=text
-    parent.append(item)
-    return item
+// Recommend only when the player needs relief. The four effects are not
+// interchangeable and are intentionally not converted to a made-up SEED value.
+export function relief(menu,v,balance=Infinity){
+  if(!v)return null
+  const food=Math.max(0,v.rules[10]*100-v.satiety)
+  const energy=Math.max(0,v.rules[8]*100-v.stamina)
+  if(!food&&!energy)return null
+  let best=null
+  for(const dish of menu){
+    if(dish.price==null||dish.price>balance)continue
+    const [f,e]=recovery(dish,v)
+    if(Math.round(100*f)<food||Math.round(100*e)<energy)continue
+    if(!best||dish.price<best.price||dish.price===best.price&&dish.seconds<best.seconds)best=dish
   }
-  const line=(text,cls='muted')=>add(host,'p',text,cls)
-  add(host,'h3','Tavern menu')
-  if(meal)line(effectText(meal),'study-note')
-  line('One meal at a time. Ingredients come from the market. Effects last in real time.')
-  const controls=add(host,'div','','actions study-controls')
-  const select=add(controls,'select','')
-  select.setAttribute('aria-label','Choose a meal')
-  for(const q of menu){
-    const name=mealNames[q.id]
-    add(select,'option',name+(q.price==null?' · unavailable':' · '+q.price+' SEED')).value=String(q.id)
+  return best
+}
+const roles=['Tool care','Well water','First watering','Taming']
+function role(buffs){
+  const list=roles.filter((_,i)=>buffs[i])
+  return list.length===4?'All four perks':list.join(' + ')
+}
+function add(parent,tag,text='',cls=''){
+  const item=document.createElement(tag)
+  item.className=cls
+  item.textContent=text
+  parent.append(item)
+  return item
+}
+
+function bagCompare(host,v,bag,openBag){
+  const box=add(host,'details','','dish-bag')
+  add(box,'summary','Compare food & beer')
+  add(box,'small','Per serving at current levels. Prices include tax if you buy the ingredients. Using your own stock keeps your meal effect.')
+  for(const [i,name] of foodNames.entries()){
+    const {satiety,stamina}=serving(v.rules,i)
+    const item=add(box,'div')
+    add(item,'strong',name+' × '+bag.stock[i])
+    add(item,'small',bag.prices[i]==null?'No quote':bag.prices[i]+' SEED')
+    add(item,'small',pair(usable(v,satiety,stamina)),'dish-points')
   }
-  const info=line('','study-note'),stock=line(''),total=line('')
+  const b=bag.beer
+  if(b){
+    const [wheat,food,energy,delay]=b.rules
+    const item=add(box,'div')
+    add(item,'strong','Wheat Beer × '+b.units)
+    add(item,'small',bag.wheat==null?'No wheat quote':bag.wheat+' SEED in wheat')
+    add(item,'small',pair(usable(v,food,energy)),'dish-points')
+    add(item,'small',wheat+' wheat per cup · '+(b.next>currentSecond()?'Cooling down':delay?beerTime(delay)+' cooldown':'No cooldown'))
+  }
+  if(openBag){
+    const button=add(box,'button','Food & rest','secondary')
+    button.type='button'
+    button.onclick=openBag
+  }
+}
+
+// Use the same pinned menu snapshot for the comparison and the selected
+// quote. The transaction builder checks the revision and total again.
+export function renderMenu(host,{menu,meal,vitals,bag,openBag,balance,available=true,onBuy,refresh}){
+  const box=add(host,'section','','dish-menu')
+  const title=add(box,'header')
+  add(title,'h3','Tavern menu')
+  if(balance!=null)add(title,'strong',balance+' SEED')
+  const pick=available&&!meal&&relief(menu,vitals,balance)
+  if(meal)add(box,'small',effectText(meal),'study-note')
+  if(vitals){
+    const {rules:r,satiety,stamina}=vitals
+    add(box,'small','Satiety '+satiety/100+'/'+r[1]+' · Stamina '+stamina/100+'/'+r[0])
+    if(pick)add(box,'small',mealNames[pick.id]+' is the cheapest way on this menu to clear '+
+      [satiety<r[10]*100&&'hunger',stamina<r[8]*100&&'fatigue'].filter(Boolean).join(' and ')+'.','dish-hint')
+  }
+  if(vitals&&!pick&&!meal&&vitals.satiety===vitals.rules[1]*100&&vitals.stamina===vitals.rules[0]*100)
+    add(box,'small','Already full. Order only for the timed effect.','dish-hint')
+  const list=add(box,'div','','dish-list')
+  const buttons=menu.map(q=>{
+    const row=add(list,'button','','dish-row')
+    row.type='button'
+    add(row,'strong',mealNames[q.id])
+    add(row,'b',q.price==null?'Unavailable':q.price+' SEED')
+    add(row,'small',role(q.buffs)+' · '+duration(q.seconds))
+    if(vitals){
+      const points=recovery(q,vitals)
+      add(row,'small',points.some(Boolean)?pair(points):'Effect only','dish-points')
+    }
+    return row
+  })
+  const info=add(box,'div','','dish-info')
   info.setAttribute('aria-live','polite')
-  const buttons=add(host,'div','','actions study-controls')
-  const order=add(buttons,'button','Review order')
-  const reload=add(buttons,'button','Refresh menu','secondary')
+  const stock=add(info,'small'),total=add(info,'small'),bonuses=add(info,'small')
+  const controls=add(box,'div','','actions study-controls')
+  const order=add(controls,'button','Review order')
+  const reload=add(controls,'button','Refresh','secondary')
   reload.type=order.type='button'
   reload.onclick=refresh
-  let selected=menu.findIndex(q=>q.price!=null)
-  select.selectedIndex=Math.max(0,selected)
-  function show(){
-    selected=select.selectedIndex
-    const q=menu[selected]
-    info.textContent=orderText(q,vitals)
-    stock.textContent=ingredients(q.units)
+  add(box,'small','One meal at a time. Times are real. Refresh to update recovery and prices.','muted')
+  if(vitals&&bag)bagCompare(box,vitals,bag,openBag)
+  let selected
+  function show(q){
+    selected=q
+    buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(menu[i]===q)))
+    stock.textContent=mealNames[q.id]+' · '+ingredients(q.units)
     total.textContent=priceText(q)
-    order.disabled=!!meal||q.price==null||!available
-    order.textContent=meal?'Meal active':!available?'Equip a farm & house':q.price==null?'Unavailable':'Review · '+q.price+' SEED'
+    bonuses.textContent=orderText(q,vitals)
+    const problem=meal?'Meal active':!available?'Equip a farm & house':q.price==null?'Unavailable':
+      q.price>balance?'Not enough SEED':''
+    order.disabled=!!problem
+    order.textContent=problem||'Review · '+q.price+' SEED'
   }
-  select.onchange=show
-  show()
+  buttons.forEach((b,i)=>{b.onclick=()=>show(menu[i])})
+  show(pick||menu.find(q=>q.price!=null&&(balance==null||q.price<=balance))||menu.find(q=>q.price!=null)||menu[0])
   order.onclick=async()=>{
     if(order.disabled)return
-    const q=menu[selected]
-    select.disabled=order.disabled=true
+    const q=selected
+    for(const control of [...buttons,order,reload])control.disabled=true
     try{await onBuy(q)}
     catch{total.textContent='Order unavailable. Check your SEED balance and refresh the menu.'}
-    finally{select.disabled=order.disabled=false}
+    finally{for(const control of [...buttons,order,reload])control.disabled=false}
   }
 }

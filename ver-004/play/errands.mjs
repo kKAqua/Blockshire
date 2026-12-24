@@ -1,13 +1,13 @@
-import {renderBrew} from './beer-ui.mjs?v=e539c8659079274b'
-import {beerPlan} from './beer.mjs?v=e539c8659079274b'
-import {kitchenText} from './monetary.mjs?v=e539c8659079274b'
-import {mealPlan} from './market.mjs?v=e539c8659079274b'
-import {renderMenu} from './tavern.mjs?v=e539c8659079274b'
-import {readKitchen,menuSnapshot} from './commodity.mjs?v=e539c8659079274b'
-import {toolGauge} from './balance.mjs?v=e539c8659079274b'
-import {rainNow,dayLength} from './clock.mjs?v=e539c8659079274b'
-import {operation, vendors} from './tool-actions.mjs?v=e539c8659079274b'
-import {supportsAnimalBuyback} from './livestock.mjs?v=e539c8659079274b'
+import {renderBrew} from './beer-ui.mjs?v=ce2f554eb508f497'
+import {beerPlan} from './beer.mjs?v=ce2f554eb508f497'
+import {kitchenText} from './monetary.mjs?v=ce2f554eb508f497'
+import {mealPlan} from './market.mjs?v=ce2f554eb508f497'
+import {renderMenu} from './tavern.mjs?v=ce2f554eb508f497'
+import {readKitchen,menuSnapshot} from './commodity.mjs?v=ce2f554eb508f497'
+import {toolGauge} from './balance.mjs?v=ce2f554eb508f497'
+import {rainNow,dayLength} from './clock.mjs?v=ce2f554eb508f497'
+import {operation, vendors} from './tool-actions.mjs?v=ce2f554eb508f497'
+import {supportsAnimalBuyback} from './livestock.mjs?v=ce2f554eb508f497'
 
 const unit=10n**18n
 const money=value=>{
@@ -383,7 +383,8 @@ export function renderErrands(host,ctx){
           const snapshot=await menuSnapshot(ctx)
           if(board.parentNode!==host||status.parentNode!==menu)return
           menu.replaceChildren()
-          renderMenu(menu,{...snapshot,available:s.playing!==false,refresh,onBuy:async q=>{
+          renderMenu(menu,{...snapshot,available:s.playing!==false,refresh,
+            openBag:()=>open('vitals'),onBuy:async q=>{
             if(busy||board.parentNode!==host)return
             busy=true
             try{

@@ -1,4 +1,4 @@
-import {validSpeed} from './clock.mjs?v=e539c8659079274b'
+import {validSpeed} from './clock.mjs?v=ce2f554eb508f497'
 // Preserve fractions of a growth tick until formatting the displayed progress.
 const SCALE = 10_000n, HALF = 450n, DAY = 2n * HALF
 const ceilDiv = (n, d) => (n + d - 1n) / d

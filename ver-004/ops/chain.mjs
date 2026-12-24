@@ -1,11 +1,11 @@
-import {readFiscal,policyState,villageAbi,mealNames,vitalityArgs,beerArgs} from './fiscal.mjs?v=fd82744d5ec1'
+import {readFiscal,policyState,villageAbi,mealNames,vitalityArgs,beerArgs} from './fiscal.mjs?v=ce965bf72d51'
 // No arbitrary contract calls or keys. A verified manifest and the app's own ABI
 // identify allowed destinations. The target contracts always enforce permissions.
-import { checkTargets, confirmWalletTx } from './wallet-check.mjs?v=fd82744d5ec1'
-import {readDraw,weightsFor,batchArgs,caps,drawAbi,renameValue} from './draw.mjs?v=fd82744d5ec1'
-import { rosterAbi, farmLimits, farmName, regrowthArgs } from './farm-roster.mjs?v=fd82744d5ec1'
+import { checkTargets, confirmWalletTx } from './wallet-check.mjs?v=ce965bf72d51'
+import {readDraw,weightsFor,batchArgs,caps,drawAbi,renameValue} from './draw.mjs?v=ce965bf72d51'
+import { rosterAbi, farmLimits, farmName, regrowthArgs } from './farm-roster.mjs?v=ce965bf72d51'
 import { BrowserProvider, Contract, ZeroAddress, formatUnits, AbiCoder, keccak256, getAddress, zeroPadValue, id as topicHash } from './ethers.min.js'
-import { verifyLive, network, check, physicalRoles, circleUSDC } from './deploy-core.mjs?v=fd82744d5ec1'
+import { verifyLive, network, check, physicalRoles, circleUSDC } from './deploy-core.mjs?v=ce965bf72d51'
 import {
   initial, animalTermsArgs, animalStages, units,
   holders,custody,withdrawalMethods,custodyUnits,
@@ -22,11 +22,11 @@ import {
   ll,
   readable,
   addr,
-} from './model.mjs?v=fd82744d5ec1'
-import { allFields, effectIds } from './talents.mjs?v=fd82744d5ec1'
+} from './model.mjs?v=ce965bf72d51'
+import { allFields, effectIds } from './talents.mjs?v=ce965bf72d51'
 
-import { unpackPalette, readWorld, worldMethods, revisionFor } from './world.mjs?v=fd82744d5ec1'
-import { decodeSpawnRule } from './spawn.mjs?v=fd82744d5ec1'
+import { unpackPalette, readWorld, worldMethods, revisionFor } from './world.mjs?v=ce965bf72d51'
+import { decodeSpawnRule } from './spawn.mjs?v=ce965bf72d51'
 // Discovered only from a verified Genesis. Most releases leave this address
 // unset. Unbound games need neither a manifest entry nor a dummy contract.
 export const wishingAbi=[
@@ -122,6 +122,7 @@ export function indexEvents(s, logs, contracts, addresses) {
   s.vaultRoles = vaults.filter(n => physical.includes(n))
   s.livestock={}
   s.wishingPool=!!addresses.WishingPool
+  if(addresses.VillageEconomy)s.dishSales=mealNames.map(()=>({count:'0',sales:'0',cost:'0'}))
   if(addresses.VillageEconomy)s.activityStats={sleeps:0,work:Array(6).fill(0),brewWheat:'0'}
   if(addresses.PaidDraw){
     s.starterUses=0
@@ -168,6 +169,14 @@ export function indexEvents(s, logs, contracts, addresses) {
     if (!event || (contract==='Marketplace' && event.name!=='FeeChanged')) continue
     const { args: a, name } = event
     if(contract==='VillageEconomy'){
+      if(name==='MealSold'){
+        const row=s.dishSales[Number(a[1])]
+        if(row){
+          row.count=String(BigInt(row.count)+1n)
+          row.sales=String(BigInt(row.sales)+a[2])
+          row.cost=String(BigInt(row.cost)+a[3])
+        }
+      }
       // The recipe may have changed between batches. Sum the actual wheat debits.
       if(name==='Brewed')s.activityStats.brewWheat=String(BigInt(s.activityStats.brewWheat)+a[2])
       if(name==='Rested'&&a[2])s.activityStats.sleeps++
