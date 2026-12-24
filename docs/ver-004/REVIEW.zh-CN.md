@@ -2,9 +2,41 @@
 
 2026-12-24　范围为候选合约、菜单和物资、库存与资金展示、发布校验及模拟模型。本次是开发侧代码复核与回归验证，未对任何已部署世界发起交易。发布结果和实际测试明细以[仓库工作流](https://github.com/kKAqua/Blockshire/actions/workflows/toolbox.yml)为准。
 
-## 人物状态与 Genesis 13 复核
+## 本次复核 · 饱腹自然消耗
 
-本轮在同一套 SEED 账本中接入[体力、饱腹、睡眠和食物](README.md#vitality)。规则和风险复核涵盖合约、管理台、练习模式、钱包客户端及经济模拟。公开练习不产生链上资产。旧轮次继续按各自已部署的代码执行。
+[人物状态规则](README.md#vitality) · [Genesis 13 同种子对照](PILOT-BALANCE.zh-CN.md) · [货币制度与预算](MONETARY.zh-CN.md)
+
+默认每个现实小时消耗 0.50 点饱腹度，时间消耗到 20 点即停。首次成功劳动或进食前不启动计时。空腹时仍可在床上恢复体力，基础照料可继续。睡眠不会加快农牧时间，离线消耗不会自动买入食物或转出 SEED。
+
+[候选代码 b08420b](https://github.com/kKAqua/Blockshire/commit/b08420be359249a9bea715555dff5e35d39af7a9) 的[完整发布检查](https://github.com/kKAqua/Blockshire/actions/runs/51563400537)共 1,142 项通过，失败和跳过均为 0。其中合约 493 项、玩家端 444 项、工具箱 13 项、管理端与脚本 192 项。三工具浏览器联测、字节码体积和部署包检查通过。独立运行 `node scripts/pilot-balance.mjs --check`，重算结果与报告一致。
+
+[Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&trail=0&lightTick=200&v=b08420b) · [Dashboard 参数](https://kkaqua.github.io/Blockshire/ver-004/?vitality=1&v=b08420b#treasury) · [线上版本](https://kkaqua.github.io/Blockshire/toolbox/sync.json?v=b08420be359249a9bea715555dff5e35d39af7a9) · [Pages 发布记录](https://github.com/kKAqua/Blockshire/commit/d74fddc95f8155df39beb5b48cdd8568f954155e)。本次只发布演练站点及工具，未在 Base Sepolia 部署新轮次或迁移旧资产。
+
+### 核对结果
+
+| 风险 | 检查 |
+| --- | --- |
+| 多次操作或多农场改变计时 | 一个钱包共享一份时钟。按整数秒计算，保留不足 0.01 点的余数。短间隔劳动、入睡及起床会结算过去的时间并保留有效余数。只读查询和失败交易不改变状态 |
+| 低于自然下限时凭空补给 | 自然扣减取实际可扣量与时间消耗的较小值。饱腹已经低于下限时只保留原数值。劳动仍可降至零。达到下限不积累欠款 |
+| 长离线导致错误恢复或过高结算成本 | 按饱腹、饥饿及空腹三段累计恢复，无逐秒循环。跨过阈值的一秒按秒初速率结算。睡眠使用单栋房屋速率，饱腹继续下降。覆盖自然下限为零、七日离线、两年离线和睡眠中资产转出 |
+| 运营调参追溯改账 | 发布前检查 42 项参数、时钟初始状态和初始余额。旧间隔保留原速率、下限及恢复档位，下一次有效动作后采用新版本。拒绝过期版本、非管理员和越界值。旧 40 项试算保留原数值并补入新参数 |
+| 模型与合约不一致 | [Solidity 用例](../../contracts/ver-004/test/economy/MonetaryPolicy.t.sol)、[玩家端用例](../../frontend/ver-004/tests/vitality.test.mjs)、[模型用例](../../contracts/ver-004/scripts/pilot-balance.test.mjs)分别验证阈值、分段恢复与数值上限。管理台演练改为每小时 1.25 点、下限 15 点后，核对链上回读 |
+| 发布与授权 | [部署核对](../../contracts/ver-004/scripts/deploy-core.mjs)读取相同区块的时钟、余额和规则。更新离线导入器的创建代码摘要，保留发行校验及钱包回执复查。MonetaryPolicy 含构造参数的创建代码 48,320 字节，剩余 832 字节，运行时剩余 121 字节。Homestead 创建代码仍仅余 23 字节 |
+
+另做两组独立对照，使用临时测试环境，未合入自动测试总数。
+
+- 按 5 档速率、5 档下限、每组 512 步，核对[客户端](../../frontend/ver-004/game/vitality.mjs)与[模拟器](../../contracts/ver-004/scripts/pilot-balance-vitals.mjs)共 12,800 步的体力、饱腹度及各自余数，逐步一致。
+- 在隔离的 Anvil 环境部署本次编译的 VillageEconomy，周边装配、库存和资金接口用测试替身。使用 6 组“每小时消耗点数／自然下限”组合，各执行 160 步。组合为 0.50／20、0／0、1.37／0、100／0、0.33／30、100／100。共 743 次劳动、79 次直接进食、31 次酒馆用餐、70 次入睡、37 次主动起床，包含七日间隔。每步三方余额相同，合约与客户端的睡眠状态、回满时刻、房屋、规则版本、速率和下限也一致。物资与付款由完整集成测试另行覆盖。
+
+### 平衡与上线边界
+
+复算覆盖 1,265 条路径、254,250 个 UTC 结算日。100 组对照中，第 90 日累计直接食用量中位数由 3,518 变为 4,530，付费餐中位数仍为 255，地块由 81 变为 79。点餐意愿为模拟假设。食物消耗增加，无法由此推断酒馆收入必然增加。
+
+第 90 日仍无合格的基准 CPI 样本。高负荷委托在 90 日、360 日两组中分别有 1/24、3/16 条路径出现缺资。维持 13 人规模，保留人工复核，继续关闭付费扩容、自动补货及 CPI 自动干预。观察第 30、60、90 日开工饥饿率、游戏初期扩地、食材周转和预算。上轮宠物库存铸造的一次回退仍无确定原因，继续跟踪。公开资金上线前仍需独立审计及新轮次演练。
+
+## 历史复核 · c5b9496 人物状态与 Genesis 13
+
+本轮在同一套 SEED 账本中接入[体力、饱腹、睡眠和食物](https://github.com/kKAqua/Blockshire/blob/c5b9496de35187a6e8142e61d4adab8b33d28644/docs/ver-004/README.md#vitality)。规则和风险复核涵盖合约、管理台、练习模式、钱包客户端及经济模拟。公开练习不产生链上资产。旧轮次继续按各自已部署的代码执行。
 
 ### 验证结果
 
@@ -16,18 +48,18 @@
 
 | 检查对象 | 结果与范围 |
 | --- | --- |
-| 归属与权限 | [状态合约](../../contracts/ver-004/src/Vitality.sol)以钱包为单位记账。播种只能由本轮农地模块记账，其他劳动由本轮工坊记账。仅农场装配模块可代为中断睡眠，只有经济合约的所有者可改规则 |
-| 资产转移与离线恢复 | [装配与转出](../../contracts/ver-004/src/FarmRoster.sol)按旧速率结清已睡时间。覆盖编号 0 小屋、换房、角色卸下、转出、提前醒来、回满和两年离线。睡眠与自然回复不叠加。作物和动物时间独立继续 |
-| 食物与资金 | [结算](../../contracts/ver-004/src/MonetaryPolicy.sol)从调用者本人扣除实物。背包进食不授权整个背包。检查缺货、越权、过量、失效报价和整笔回滚。酒馆恢复和增益在同一交易内完成，失败不保留恢复。进食计数单列，和营业额及池库存分开 |
-| 生存与开拓 | [合约用例](../../contracts/ver-004/test/economy/MonetaryPolicy.t.sol)覆盖劳动舍入、低体力开拓失败不扣费、饱腹为零仍可睡眠，以及参数变动不追溯重算休息。精疲力尽时保留基础照料 |
-| 参数一致性 | 40 项数值按版本整体更新。修改餐点恢复量会使对应旧报价失效。管理员演练覆盖写入、拒绝旧版本和非管理员拒绝。[工具联测](../../scripts/toolbox-smoke.mjs)覆盖越界输入、共享保存、编排食物和房型预览 |
-| 账本与模拟 | [模型测试](../../contracts/ver-004/scripts/pilot-balance.test.mjs)及完整复算核对 27 池、个人背包和资金、公共预算、流通与总供应。脚本 `--check` 重跑与[报告](PILOT-BALANCE.zh-CN.md)一致 |
+| 归属与权限 | [状态合约](https://github.com/kKAqua/Blockshire/blob/c5b9496de35187a6e8142e61d4adab8b33d28644/contracts/ver-004/src/Vitality.sol)以钱包为单位记账。播种只能由本轮农地模块记账，其他劳动由本轮工坊记账。仅农场装配模块可代为中断睡眠，只有经济合约的所有者可改规则 |
+| 资产转移与离线恢复 | [装配与转出](https://github.com/kKAqua/Blockshire/blob/c5b9496de35187a6e8142e61d4adab8b33d28644/contracts/ver-004/src/FarmRoster.sol)按旧速率结清已睡时间。覆盖编号 0 小屋、换房、角色卸下、转出、提前醒来、回满和两年离线。睡眠与自然回复不叠加。作物和动物时间独立继续 |
+| 食物与资金 | [结算](https://github.com/kKAqua/Blockshire/blob/c5b9496de35187a6e8142e61d4adab8b33d28644/contracts/ver-004/src/MonetaryPolicy.sol)从调用者本人扣除实物。背包进食不授权整个背包。检查缺货、越权、过量、失效报价和整笔回滚。酒馆恢复和增益在同一交易内完成，失败不保留恢复。进食计数单列，和营业额及池库存分开 |
+| 生存与开拓 | [合约用例](https://github.com/kKAqua/Blockshire/blob/c5b9496de35187a6e8142e61d4adab8b33d28644/contracts/ver-004/test/economy/MonetaryPolicy.t.sol)覆盖劳动舍入、低体力开拓失败不扣费、饱腹为零仍可睡眠，以及参数变动不追溯重算休息。精疲力尽时保留基础照料 |
+| 参数一致性 | 40 项数值按版本整体更新。修改餐点恢复量会使对应旧报价失效。管理员演练覆盖写入、拒绝旧版本和非管理员拒绝。[工具联测](https://github.com/kKAqua/Blockshire/blob/c5b9496de35187a6e8142e61d4adab8b33d28644/scripts/toolbox-smoke.mjs)覆盖越界输入、共享保存、编排食物和房型预览 |
+| 账本与模拟 | [模型测试](https://github.com/kKAqua/Blockshire/blob/c5b9496de35187a6e8142e61d4adab8b33d28644/contracts/ver-004/scripts/pilot-balance.test.mjs)及完整复算核对 27 池、个人背包和资金、公共预算、流通与总供应。脚本 `--check` 重跑与[报告](https://github.com/kKAqua/Blockshire/blob/c5b9496de35187a6e8142e61d4adab8b33d28644/docs/ver-004/PILOT-BALANCE.zh-CN.md)一致 |
 
-另在隔离的 Anvil 世界对照了 512 次操作。用默认参数、起始种子 2312 和整数秒时间步依次执行 435 次劳动、18 次背包进食、8 次酒馆进食、33 次睡眠、18 次主动起床，共 47,923 秒。每一步比较 Solidity、[练习端](../../frontend/ver-004/game/vitality.mjs)和[模拟器](../../contracts/ver-004/scripts/pilot-balance-vitals.mjs)的体力与饱腹度，结果一致。练习端另与合约对照睡眠状态、预计回满时刻、房屋编号与规则版本。这项独立对照使用临时的配备和库存替身，只检查状态运算。真实库存、付款、装配和权限由集成测试覆盖。
+另在隔离的 Anvil 世界对照了 512 次操作。用默认参数、起始种子 2312 和整数秒时间步依次执行 435 次劳动、18 次背包进食、8 次酒馆进食、33 次睡眠、18 次主动起床，共 47,923 秒。每一步比较 Solidity、[练习端](https://github.com/kKAqua/Blockshire/blob/c5b9496de35187a6e8142e61d4adab8b33d28644/frontend/ver-004/game/vitality.mjs)和[模拟器](https://github.com/kKAqua/Blockshire/blob/c5b9496de35187a6e8142e61d4adab8b33d28644/contracts/ver-004/scripts/pilot-balance-vitals.mjs)的体力与饱腹度，结果一致。练习端另与合约对照睡眠状态、预计回满时刻、房屋编号与规则版本。这项独立对照使用临时的配备和库存替身，只检查状态运算。真实库存、付款、装配和权限由集成测试覆盖。
 
 ### 用另一组种子复核饱腹消耗
 
-在主报告的 1,217 条路径之外，固定 32 个新种子，每个种子复算四档倍率，共 128 条路径。每条仍含 13 个钱包、360 个现实日。调用 [simulate](../../contracts/ver-004/scripts/pilot-balance.mjs)，设置 `days = 360`、`seed = 26002413 + 3571 × j`，j 从 0 到 31。仅把 `vitalsDefaults[21]` 替换为对应基点值。每列取从小到大排列后的第 16 个观测，与主报告的分位数算法一致。
+在主报告的 1,217 条路径之外，固定 32 个新种子，每个种子复算四档倍率，共 128 条路径。每条仍含 13 个钱包、360 个现实日。调用 [simulate](https://github.com/kKAqua/Blockshire/blob/c5b9496de35187a6e8142e61d4adab8b33d28644/contracts/ver-004/scripts/pilot-balance.mjs)，设置 `days = 360`、`seed = 26002413 + 3571 × j`，j 从 0 到 31。仅把 `vitalsDefaults[21]` 替换为对应基点值。每列取从小到大排列后的第 16 个观测，与主报告的分位数算法一致。
 
 | 饱腹消耗 | 第 90 日累计生食采购费（SEED） | 第 360 日累计精疲力尽钱包日 | 第 360 日总地块 | 第 360 日七品参考值 |
 | --- | ---: | ---: | ---: | ---: |
