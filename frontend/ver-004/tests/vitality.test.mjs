@@ -77,7 +77,7 @@ test('Changing speed and caps never reprices an active interval or refills it re
 })
 
 test('Food burns only positive useful units. No extra treasury transfers, grants, or market stock changes.',()=>{
-  for(const [key,id,food,energy] of [['carrot',4001,5,0],['corn',4004,8,0],['strawberry',4006,6,2],['milk',6001,12,5]]){
+  for(const [key,id,food,energy] of [['carrot',4001,6,0],['corn',4004,8,0],['strawberry',4006,6,2],['milk',6001,12,5]]){
     const s=funded()
     tradeProduce(s,key,'buy')
     balanced(s)
@@ -137,7 +137,7 @@ test('Dashboard restoration changes invalidate pending meals. A new meal wakes, 
   refreshVitals(s.vitals,plan.vitality)
   rest(s.vitals,1,100)
   purchaseMeal(s,mealQuote(s.market,0,100),100)
-  assert.deepEqual([s.vitals.satiety,s.vitals.stamina,s.vitals.sleeping,s.market.mealsSold],[4200,1500,false,1])
+  assert.deepEqual([s.vitals.satiety,s.vitals.stamina,s.vitals.sleeping,s.market.mealsSold],[4200,300,false,1])
   balanced(s)
   detach()
 })
@@ -300,7 +300,7 @@ test('Admin changes apply at the next checkpoint. Existing rates, floors and rec
 })
 
 test('Editor migrates 40-slot drafts without rewriting meal values. Old chain ABIs cannot supply new terms.',async()=>{
-  const old=rules.slice(0,40).with(30,82).with(1,15).with(10,5)
+  const old=rules.slice(0,40).with(22,5).with(30,82).with(1,15).with(10,5)
   assert.equal(validVitality(old),false)
   const v=newVitals(old)
   assert.deepEqual(v.rules,[...old,rules[40],Math.min(rules[41],15)])

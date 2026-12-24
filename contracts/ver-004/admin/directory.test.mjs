@@ -30,6 +30,7 @@ test('settings and search cover each rule, type, material and design without dup
   for(const query of ['人物 体力','睡眠','饱腹','stamina','自然消耗下限','离线 饱腹','satiety decay','setVitalityRules'])
     assert.equal(search(all,query)[0].actions[0].act,'vitality')
   for(const query of ['小麦 啤酒','setBeerRules','#6100','wheat beer'])assert.equal(search(all,query)[0].actions[0].act,'beer')
+  for(const query of ['付费菜单','牛奶面包','盛宴','setMeal'])assert.equal(search(all,query)[0].actions[0].act,'menuPreview')
   assert.equal(search(all,'极限寿命').length,27)
   assert.equal(search(all,'setAnimalTerms').length,11)
   assert.equal(search(all,'活体收购 鸡')[0].actions[0].v,'6-1-5000')

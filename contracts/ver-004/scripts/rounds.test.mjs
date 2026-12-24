@@ -770,6 +770,37 @@ test('browser deployment, twenty-two transactions and Circle-only activation on 
   assert.equal(await at('MonetaryPolicy').initialized(),true)
   assert.equal(await at('Seed').totalSupply(),parseEther('77000'))
   assert.equal(await at('MonetaryPolicy').liquidity(),7300000n)
+  // Compare the freshly deployed child to the actual UI and simulation defaults.
+  // A configured live game is allowed to differ from this initial snapshot.
+  const village=new Contract(await at('MonetaryPolicy').village(),[
+    'function meal(uint8) view returns(uint16[4],uint16[4],uint32,uint16,uint64)',
+    'function quoteMeal(uint8) view returns(uint256,uint256)',
+    'function vitalityRules() view returns(uint32[42],uint64)',
+    'function beerRules() view returns(uint16,uint16,uint16,uint32,uint64)'
+  ],provider)
+  const {menuDefaults}=await import('../../../frontend/ver-004/game/tavern.mjs')
+  const {vitalityDefaults}=await import('../../../frontend/ver-004/game/vitality.mjs')
+  const gameBeer=await import('../../../frontend/ver-004/game/beer.mjs')
+  const {villageDefaults}=await import('../../../tools/toolbox/economy.mjs')
+  const tools=await import('../../../tools/toolbox/vitality-rules.mjs')
+  const pilot=await import('./pilot-balance-vitals.mjs')
+  const {currentMenu}=await import('./pilot-balance.mjs')
+  const planned=villageDefaults([]).menu
+  assert.deepEqual(menuDefaults(),planned)
+  const [[vital],beer]=await Promise.all([village.vitalityRules(),village.beerRules()])
+  for(const values of [vitalityDefaults,tools.defaultVitality,pilot.vitalsDefaults])
+    assert.deepEqual(Array.from(vital,Number),values)
+  for(const values of [gameBeer.beerDefaults,tools.defaultBeer,pilot.beerDefaults])
+    assert.deepEqual(beer.slice(0,4).map(Number),values)
+  for(let i=0;i<5;i++){
+    const [[units,buffs,seconds,markup,version],[cost,bill]]=await Promise.all([village.meal(i),village.quoteMeal(i)])
+    assert.deepEqual([Array.from(units,Number),Array.from(buffs,Number),Number(seconds),Number(markup)],planned[i])
+    assert.equal(version,1n)
+    assert.equal(Number(seconds),currentMenu.seconds[i])
+    if(i===4)assert.deepEqual(Array.from(buffs,Number),currentMenu.effects)
+    assert.equal(bill,[442n,1104n,4563n,1656n,6881n][i]*10n**16n)
+    assert.ok(cost<bill)
+  }
   assert.equal(await at('NpcBoard').game(),m.addresses.Genesis)
   assert.equal(plan.bytecode.USDC,'0x')
   assert.equal(m.addresses.USDC,circleUSDC)

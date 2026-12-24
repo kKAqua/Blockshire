@@ -1,5 +1,5 @@
 // Genesis 13. External balances are SEED. Settle in cents, never binary fractions.
-import {replenish,practiceRules} from './vitality.mjs'
+import {replenish,practiceRules,foodIds,foodKeys} from './vitality.mjs'
 import {menuDefaults,mealGoods,currentSecond,activeMeal} from './tavern.mjs'
 export function defaultSeason(id){
   if([4000,4004].includes(id))return [10500,8500,11000,12000,20]
@@ -102,6 +102,14 @@ export function mealQuote(m,id,now=currentSecond()){
   const parts=units.map((n,i)=>n?cents(quote(m,mealGoods[i],'buy',n,now).gross):0)
   const cost=parts.reduce((a,b)=>a+b,0)
   return {...q,parts,cost:cost/100,price:(cost+Math.ceil(cost*markup/10000))/100}
+}
+export function practicePantry(s){
+  const charge=(id,n=1)=>{
+    try{return quote(s.market,id,'buy',n).total}
+    catch{return null}
+  }
+  return {stock:foodKeys.map(k=>s[k]),beer:s.beer,
+    prices:foodIds.map(id=>charge(id)),wheat:s.beer?charge(4000,s.beer.rules[0]):null}
 }
 export function purchaseMeal(s,shown,now=currentSecond()){
   if(s.canPlay===false||s.character==null)throw Error('Equip a character, a farm and its house to play.')

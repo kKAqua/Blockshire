@@ -134,14 +134,14 @@ test('Tavern menu shows active effects and ingredient prices, allows review only
   let reviewed=0
   const onBuy=q=>{reviewed++;assert.equal(q.id,0)}
   renderMenu(host,{menu,onBuy})
-  assert.match(text(),/Bread · 6h · 25% less can/)
+  assert.match(text(),/Bread · 1h · 20% less can/)
   assert.match(text(),/Ingredients 4.01 .*0.41 = 4.42 SEED/)
-  const order=host.all().find(n=>n.tag==='button')
-  const select=host.all().find(n=>n.tag==='select')
+  const order=host.all().find(n=>n.textContent==='Review · 4.42 SEED')
+  const dishes=host.all().filter(n=>n.className==='dish-row')
+  assert.equal(dishes.length,5)
   await order.onclick()
   assert.equal(reviewed,1)
-  select.selectedIndex=2
-  select.onchange()
+  dishes[2].onclick()
   assert.match(text(),/Insufficient market stock/)
   assert.equal(order.disabled,true)
   await order.onclick()

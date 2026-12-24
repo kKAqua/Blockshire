@@ -56,6 +56,14 @@ try{
   for(const page of [admin,assets,editor])await pane(page).locator('#revision').waitFor({state:'attached',timeout:15000})
   const input=pane(admin), trial=pane(editor)
   assert.equal(await input.locator('#item option').count(),27)
+  assert.equal(await input.locator('#paidMenu .dish').count(),5)
+  assert.match(await input.locator('#quote0').textContent(),/饱腹 \+7 · 体力 \+3/)
+  assert.match(await input.locator('#quote1').textContent(),/井水消耗 −30% · 2 小时/)
+  assert.match(await input.locator('#quote2').textContent(),/首浇进度 \+8 个百分点 · 6 小时/)
+  assert.match(await input.locator('#quote3').textContent(),/驯服概率相对 \+25% · 3 小时/)
+  assert.match(await input.locator('#quote4').textContent(),/饱腹 \+100 · 体力 \+100/)
+  assert.match(await input.locator('#compare').textContent(),/胡萝卜 · [\d.]+ SEED · 饱腹 \+6 · 体力 \+0/)
+  assert.match(await input.locator('#compare').textContent(),/小麦啤酒 · 12.16 SEED/)
   await input.locator('#item').selectOption('Farm/1/4000')
   await input.locator('#stock').fill('1000')
   await input.locator('#reserve').fill('4400')
@@ -71,7 +79,7 @@ try{
   await input.locator('#vitality41').fill('17')
   await input.locator('#vitality40').fill('0.75')
   assert.match(await input.locator('#vitalityHint').textContent(),/8 小时后剩 94 点，24 小时后剩 82 点/)
-  for(const [selector,value] of [['#dish0-0','2'],['#cycle0','12222'],['#vitality4','105'],['#vitality21','62.5'],['#vitality22','7'],['#vitality30','32'],['#beer0','4'],['#beer1','14']]){
+  for(const [selector,value] of [['#dish0-0','2'],['#dish0-4','1250'],['#dish0-8','2700'],['#cycle0','12222'],['#vitality4','105'],['#vitality21','62.5'],['#vitality22','7'],['#vitality30','32'],['#beer0','4'],['#beer1','14']]){
     const field=input.locator(selector)
     await field.evaluate(el=>{for(let a=el.parentElement;a;a=a.parentElement)if(a.tagName==='DETAILS')a.open=true})
     await field.fill(value)
@@ -87,6 +95,12 @@ try{
       return [v.menu[0][0][0],v.seasonRules[4000][0],...v.budget,...v.beer,...[4,21,22,30,40,41].map(i=>v.vitality[i])]
     }),[2,12222,6000,3000,1000,4,14,12,1800,10500,6250,7,32,75,17])
     assert.ok((await pane(page).locator('#season').textContent()).includes('122.22%'))
+  }
+  for(const [site,selector] of [[assets,'#usage'],[editor,'#quote0']]){
+    const text=await pane(site).locator(selector).textContent()
+    assert.match(text,/水壶与水桶磨损 −12.5% · 45 分钟/)
+    assert.match(text,/饱腹 \+32/)
+    assert.match(text,/售价 9.71/)
   }
   assert.match(await trial.locator('#vitalityHint').textContent(),/每现实小时下降 0.75 点，降至 17 点停止/)
   assert.ok((await pane(assets).locator('#usage').textContent()).includes('× 2'))
@@ -131,6 +145,11 @@ try{
   assert.ok(await cup.isDisabled())
   assert.match(await tavern.locator('.beer-card').first().textContent(),/Wheat Beer × 1/)
   console.log('Wheat Beer draft, Studio recipe, brewing, bag and drink cooldown verified')
+  await editor.goto(base+'/editor/?view=play&version=004&menu=1',{waitUntil:'domcontentloaded'})
+  const dishes=editor.frameLocator('iframe[src*="ver-004/play/editor.html"]').locator('.dish-row')
+  await dishes.first().waitFor({state:'visible',timeout:25000})
+  assert.equal(await dishes.count(),5)
+  console.log('Tavern menu and dish-specific prices, restoration and duration verified')
   const kit=await context.newPage()
   kit.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
   pages.push(kit)

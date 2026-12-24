@@ -1,5 +1,6 @@
+import {villageDefaults} from '../../../tools/toolbox/economy.mjs'
 import {defaultVitality} from '../../../tools/toolbox/vitality-rules.mjs'
-import {paymentArgs,villageAbi} from './fiscal.mjs'
+import {mealBreakdown,paymentArgs,villageAbi} from './fiscal.mjs'
 import {deceasedAnimal} from './world.mjs'
 import { mechanics, presetRows, provenance, isSuggested } from './presets.mjs'
 import { bonusFields, specialFields, allFields, effectIds } from '../scripts/talents.mjs'
@@ -242,6 +243,24 @@ test('vitality statistics separate work and sleep from meals and account for til
   assert.equal(s.history.filter(x=>x.event==='Ate').length,1)
   assert.equal(s.history.filter(x=>x.event==='Activity').length,0)
 })
+test('paid servings reconcile to the signed ledger at sale prices, excluding beer and direct food',()=>{
+  const s=initial(sample())
+  const address='0x'+'4'.repeat(40),player='0x'+'6'.repeat(40)
+  const abi=new Interface(villageAbi)
+  const log=(name,...args)=>({address,...abi.encodeEventLog(name,[player,...args])})
+  indexEvents(s,[
+    log('MealSold',0,442,401,3600),log('Ate',6001,3),log('Brewed',3,9),log('BeerDrunk',1800),
+    log('MealSold',4,6881,6255,26000),log('MealSold',0,399,300,7200)
+  ],{VillageEconomy:{interface:abi}},{VillageEconomy:address})
+  const wei=n=>String(BigInt(n)*10n**16n)
+  const totals={count:'3',sales:wei(7722),cost:wei(6956)}
+  const rows=mealBreakdown(s.dishSales,totals)
+  assert.equal(rows.length,5)
+  assert.deepEqual(rows[0],{count:'2',sales:wei(841),cost:wei(701),profit:wei(140)})
+  assert.deepEqual(rows[4],{count:'1',sales:wei(6881),cost:wei(6255),profit:wei(626)})
+  assert.deepEqual(rows[1],{count:'0',sales:'0',cost:'0',profit:'0'})
+  for(const k of Object.keys(totals))assert.equal(mealBreakdown(s.dishSales,{...totals,[k]:'0'}),null)
+})
 test('brewing, transfers, drinking and vault custody never put beer into an official pool',()=>{
   const s=initial(sample())
   const Farm='0x'+'1'.repeat(40),Treasury='0x'+'2'.repeat(40),player='0x'+'3'.repeat(40)
@@ -440,6 +459,7 @@ test(
     const v=x.state.fiscal.village
     assert.deepEqual(v.balances,[seed(1400),seed(400),seed(200)])
     assert.deepEqual(v.weights,[6000,3000,1000])
+    assert.deepEqual(v.menu.map(m=>m.values),villageDefaults([]).menu.map(d=>d.flat()))
     assert.ok(v.menu.every(m=>m.quote&&BigInt(m.quote[1])>BigInt(m.quote[0])))
     assert.equal(v.cpi,null)
     assert.deepEqual(v.beer.values,[3,12,12,1800])

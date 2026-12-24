@@ -65,10 +65,12 @@ contract VillageEconomy is Vitality {
         // A bit per ingredient (wheat, egg, milk, berry). Each dish grants
         // its own effect, the feast grants all four.
         uint8[5] memory ingredients=[uint8(1),2,5,9,15];
-        uint16[4] memory boost=[uint16(2500),2000,400,1000];
+        uint16[4] memory boost=[uint16(2000),3000,800,2500];
+        // One byte per dish, in real hours. Operators may still set each timer in seconds.
+        bytes5 hoursPerMeal=0x0102060306;
         for(uint8 i;i<5;++i) {
             Recipe storage r=menu[i];
-            r.secondsActive=6 hours;
+            r.secondsActive=uint32(uint8(hoursPerMeal[i]))*1 hours;
             r.markupBps=1000;
             r.revision=1;
             for(uint8 j;j<4;++j){

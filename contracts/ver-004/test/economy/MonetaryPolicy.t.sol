@@ -256,14 +256,14 @@ contract MonetaryPolicyTest is EconomyFixture {
         assert(items.balanceOf(address(ledger),6000)==440 && items.balanceOf(address(ledger),6001)==79);
         assert(items.balanceOf(address(ledger),4006)==299 && items.balanceOf(ALICE,4006)==0);
         (,,uint256 afterWater,,uint256 afterTame)=home.activeEffects(ALICE);
-        assert(afterWater==water+400 && afterTame==tame*11/10);
+        assert(afterWater==water+800 && afterTame==tame*5/4);
         (uint16[4] memory u,uint16[4] memory b,,,)=v.meal(4);
         b[0]=100;
         v.setMeal(4,u,b,3600,500,1);
         vm.expectRevert(); v.setMeal(4,u,b,3600,500,1);
         (uint16[4] memory fixedBuffs,uint64 until,uint8 id)=v.effects(ALICE);
-        assert(id==4 && uint256(until)==t+6 hours && fixedBuffs[0]==2500);
-        assert(ledger.adjust(ALICE,10000,0)==7500 && ledger.adjust(ALICE,10000,1)==8000);
+        assert(id==4 && uint256(until)==t+6 hours && fixedBuffs[0]==2000);
+        assert(ledger.adjust(ALICE,10000,0)==8000 && ledger.adjust(ALICE,10000,1)==7000);
         assert(ledger.adjust(ALICE,9999,2)==10000);
         Workshop w=wild.workshop();
         vm.startPrank(ALICE);
@@ -271,11 +271,83 @@ contract MonetaryPolicyTest is EconomyFixture {
         w.drawWater(7002);
         (uint256 f,)=home.talentLogic().fill(7002);
         uint256 draw=w.WELL_CAPACITY()*f/10000;
-        assert(w.wellLevel(ALICE)==w.WELL_CAPACITY()-(draw-draw/5));
+        assert(w.wellLevel(ALICE)==w.WELL_CAPACITY()-(draw-draw*3/10));
         vm.stopPrank();
         clock.warp(until);
         (,uint64 expiry,)=v.effects(ALICE);
         assert(expiry==0 && ledger.adjust(ALICE,10000,0)==10000);
+        _check();
+    }
+    // Real market inventory, no mocked settlement or rate conversion.
+    function _plate(uint8 dish, uint256 food, uint256 energy, uint256 duration, uint256 cents) private {
+        _diner();
+        VillageEconomy v=ledger.village();
+        for(uint256 i;i<112;++i) _activity(0,0);
+        _bars(0,0,false);
+        (uint16[4] memory u,uint16[4] memory b,uint32 secondsActive,uint16 markup,uint64 rev)=v.meal(dish);
+        (uint32[42] memory r,)=v.vitalityRules();
+        assert(r[30+2*dish]==food && r[31+2*dish]==energy);
+        assert(duration==secondsActive && rev==1 && markup==1000);
+        uint16[4] memory rates=[uint16(2000),3000,800,2500];
+        uint16[4] memory ids=[uint16(4000),6000,6001,4006];
+        uint256[4] memory stock;
+        for(uint8 j;j<4;++j){
+            assert(b[j]==(dish==j || dish==4 ? rates[j] : 0));
+            stock[j]=items.balanceOf(address(ledger),ids[j]);
+        }
+        (uint256 cost,uint256 price)=v.quoteMeal(dish);
+        assert(price==cents*1e16 && cost<price);
+        uint256 t=clock.getBlockTimestamp();
+        vm.startPrank(ALICE);
+        ledger.buyMeal(dish,rev,price,t+120);
+        _bars(energy*100,food*100,false);
+        assert(v.salesCents()==cents && v.costCents()*1e16==cost && v.mealsSold()==1);
+        for(uint8 j;j<4;++j)assert(stock[j]==items.balanceOf(address(ledger),ids[j])+u[j]);
+        (,uint64 until,uint8 active)=v.effects(ALICE);
+        assert(until==t+duration && active==dish);
+        clock.warp(until-1);
+        vm.expectRevert();ledger.buyMeal(1,1,100 ether,until);
+        clock.warp(until);
+        ledger.buyMeal(1,1,100 ether,until+120);
+        vm.stopPrank();
+        assert(v.mealsSold()==2);
+        _check();
+    }
+    function testBreadQuickShift() public { _plate(0,7,3,1 hours,442); }
+    function testEggRecoveryShift() public { _plate(1,16,32,2 hours,1104); }
+    function testMilkBreadPlantingShift() public { _plate(2,68,44,6 hours,4563); }
+    function testBerryPieTamingShift() public { _plate(3,34,16,3 hours,1656); }
+    function testFeastFullShift() public { _plate(4,100,100,6 hours,6881); }
+
+    function testCustomMenuProtectsEarlierMealAndAllowsFieldFood() public {
+        _diner();
+        VillageEconomy v=ledger.village();
+        _grantStock(items,ALICE,4000,3);
+        _grantStock(items,ALICE,4001,1);
+        for(uint256 i;i<7;++i) _activity(5,0);
+        (uint16[4] memory u,uint16[4] memory b,,,)=v.meal(0);
+        u[0]=2; b[1]=1234;
+        v.setMeal(0,u,b,97,625,1);
+        (uint32[42] memory r,)=v.vitalityRules();
+        r[30]=8; r[31]=4;
+        v.setVitalityRules(r,1);
+        (uint256 cost,uint256 price)=v.quoteMeal(0);
+        assert(cost==802e16 && price==853e16);
+        vm.startPrank(ALICE);
+        vm.expectRevert();ledger.buyMeal(0,2,price,clock.getBlockTimestamp()+90);
+        ledger.buyMeal(0,3,price,clock.getBlockTimestamp()+90);
+        // The seventh expansion begins below 30 stamina and costs 20% extra.
+        _bars(1760,5760,false);
+        v.eat(4001,1,2);
+        v.brew(1,1);
+        v.drinkBeer(1);
+        _bars(2960,7560,false);
+        vm.stopPrank();
+        b[1]=0;
+        v.setMeal(0,u,b,3600,0,3);
+        (uint16[4] memory active,uint64 ends,)=v.effects(ALICE);
+        assert(active[1]==1234 && ends==clock.getBlockTimestamp()+97);
+        assert(v.foodConsumed(4001)==1 && v.mealsSold()==1 && v.brewed()==1 && v.drunk()==1);
         _check();
     }
     function testIngredientFloorAndRuleBounds() public {
@@ -797,7 +869,7 @@ contract MonetaryPolicyTest is EconomyFixture {
         vm.expectRevert();v.brew(1,1);
         v.drinkBeer(1);
         (,uint64 end,)=v.effects(ALICE);
-        assert(end==expiry && ledger.adjust(ALICE,10000,0)==7500);
+        assert(end==expiry && ledger.adjust(ALICE,10000,0)==8000);
         assert(v.mealsSold()==1 && v.brewed()==1 && v.drunk()==1);
         vm.stopPrank();
         _check();

@@ -38,15 +38,18 @@ Use a bed in a house equipped to a farm. A cabin restores one point per minute. 
 
 | Food | Satiety | Stamina |
 | --- | ---: | ---: |
-| Carrot | 5 | 0 |
+| Carrot | 6 | 0 |
 | Corn | 8 | 0 |
 | Strawberry | 6 | 2 |
 | Milk | 12 | 5 |
-| Bread or fried egg | 25 | 15 |
-| Milk bread or berry pie | 45 | 30 |
-| Feast | 80 | 60 |
+| Bread | 7 | 3 |
+| Omelette | 16 | 32 |
+| Milk bun | 68 | 44 |
+| Berry pie | 34 | 16 |
+| Feast | 100 | 100 |
+| Wheat Beer | 12 | 12 |
 
-Direct eating burns only the caller's own food. It needs no blanket approval. A batch fails if the final unit would add nothing. Tavern meals restore both bars immediately and retain the [six-hour effect](MONETARY.en.md#goods). Only one tavern effect may be active. Direct food remains available during that effect.
+Direct eating burns only the caller's own food. It needs no blanket approval. A batch fails if the final unit would add nothing. Tavern meals restore both bars immediately and retain the [timed effect of the dish](MONETARY.en.md#meals). Only one tavern effect may be active. Direct food remains available during that effect.
 
 [Dashboard](https://kkaqua.github.io/Blockshire/ver-004/?vitality=1#treasury) exposes all 42 settings under one revision. Set hourly decay from 0 to 100 in steps of 0.01, with 0 disabling it. The passive floor is a whole number between zero and the satiety cap. A nutrition edit invalidates the affected dish quote. Elapsed intervals keep their original decay rate, floor, hunger thresholds and recovery terms, subject to a lower current capacity. The next successful work action, meal or change in sleep state records the new terms. Review the [paired pilot study](PILOT-BALANCE.zh-CN.md) for the workload and supply assumptions.
 
@@ -263,21 +266,24 @@ Review the net amount, tax and price impact. The client sets 2% slippage protect
 
 Use your own wheat at the [tavern](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&beer=1). You can brew 1 to 100 servings at a time. Each serving costs three wheat by default, with no additional SEED charge. The same transaction burns the ingredients and delivers stackable ERC-1155 Farm #6100 to your bag. Brewing requires an active, playable wallet and an open tavern.
 
-Keep it, transfer it, or list any quantity on the player market. You can drink one serving from your bag away from the tavern. It restores up to 12 satiety and 12 stamina, wakes a sleeping character and leaves the six-hour meal effect unchanged. If neither bar can benefit, you keep the serving. Drinking invalidates any outstanding sale for that stack. The 30-minute cooldown follows the wallet across all characters and farms.
+Keep it, transfer it, or list any quantity on the player market. You can drink one serving from your bag away from the tavern. It restores up to 12 satiety and 12 stamina, wakes a sleeping character and leaves the active meal effect unchanged. If neither bar can benefit, you keep the serving. Drinking invalidates any outstanding sale for that stack. The 30-minute cooldown follows the wallet across all characters and farms.
 
 [Dashboard](https://kkaqua.github.io/Blockshire/ver-004/?beer=1#treasury) controls the recipe (1–100 wheat), the two recovery values (0–1,000 each, at least one positive) and the cooldown (0–86,400 seconds). Updates affect future actions, including drinks from existing stacks. Cooldowns already in progress retain their original end time.
 
+<a id="menu"></a>
 ### Ordering a meal
 
-Talk to the Tavern Maid and open **Tavern menu**. Choose a dish to see its ingredients, price and effects. You need an activated wallet with a playable farm. Review the bill, approve the exact SEED amount if required and confirm within 120 seconds. A changed recipe, a price above your limit or insufficient stock cancels the order. An active order lasts six real hours by default. You can order again when it expires.
+Talk to the Tavern Maid and open **Tavern menu**. Choose a dish to see its ingredients, price and effects. You need an activated wallet with a playable farm. Review the bill, approve the exact SEED amount if required and confirm within 120 seconds. A changed recipe, a price above your limit or insufficient stock cancels the order. Each dish has its own duration in real time. You can order again when it expires.
 
-| Dish | Market ingredients | Effect | Example opening bill |
-| --- | --- | --- | ---: |
-| Bread | 1 wheat | 25% less watering can and bucket wear | 4.42 SEED |
-| Omelette | 1 egg | 20% less well water used per refill | 11.04 SEED |
-| Milk bun | 1 wheat and 1 milk | +4 percentage points at first manual watering | 45.63 SEED |
-| Berry pie | 1 wheat and 1 strawberry | 10% higher relative taming chance | 16.56 SEED |
-| Feast | 1 of each ingredient | All four effects | 68.81 SEED |
+| Dish | Ingredients | Satiety / stamina | Duration | Best use | Opening bill |
+| --- | --- | ---: | ---: | --- | ---: |
+| Bread | 1 wheat | 7 / 3 | 1 h | Quick chores, 20% less can and bucket wear | 4.42 |
+| Omelette | 1 egg | 16 / 32 | 2 h | Frequent refills, 30% less well water used | 11.04 |
+| Milk bun | 1 wheat and 1 milk | 68 / 44 | 6 h | Planting, +8 percentage points on first manual watering | 45.63 |
+| Berry pie | 1 wheat and 1 strawberry | 34 / 16 | 3 h | Taming, 25% higher relative chance | 16.56 |
+| Feast | One of each | 100 / 100 | 6 h | Long shifts across farms, all four effects | 68.81 |
+
+[Try the menu](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&menu=1). At 22 satiety and 12 stamina, an omelette raises the bars to 38 and 44. A beer and a carrot bring both to 56 while the water saving stays active. A feast taken at the initial levels restores only 78 and 88. Excess recovery is lost. Only one meal effect can be active per wallet.
 
 Each [meal quote](MONETARY.en.md#meals) adds the gross buy prices from the ingredient pools, rounded up separately to cents. A 10% service charge is rounded up once on the sum. The pools receive the ingredient costs. Only the service charge enters the Treasury. There is no further tax. Each ingredient must retain at least half its opening inventory after purchase. Your bag stays untouched. Bonuses apply when you use a tool, draw water, water a crop or offer food to a pet.
 

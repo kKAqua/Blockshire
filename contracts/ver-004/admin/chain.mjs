@@ -122,6 +122,7 @@ export function indexEvents(s, logs, contracts, addresses) {
   s.vaultRoles = vaults.filter(n => physical.includes(n))
   s.livestock={}
   s.wishingPool=!!addresses.WishingPool
+  if(addresses.VillageEconomy)s.dishSales=mealNames.map(()=>({count:'0',sales:'0',cost:'0'}))
   if(addresses.VillageEconomy)s.activityStats={sleeps:0,work:Array(6).fill(0),brewWheat:'0'}
   if(addresses.PaidDraw){
     s.starterUses=0
@@ -168,6 +169,14 @@ export function indexEvents(s, logs, contracts, addresses) {
     if (!event || (contract==='Marketplace' && event.name!=='FeeChanged')) continue
     const { args: a, name } = event
     if(contract==='VillageEconomy'){
+      if(name==='MealSold'){
+        const row=s.dishSales[Number(a[1])]
+        if(row){
+          row.count=String(BigInt(row.count)+1n)
+          row.sales=String(BigInt(row.sales)+a[2])
+          row.cost=String(BigInt(row.cost)+a[3])
+        }
+      }
       // The recipe may have changed between batches. Sum the actual wheat debits.
       if(name==='Brewed')s.activityStats.brewWheat=String(BigInt(s.activityStats.brewWheat)+a[2])
       if(name==='Rested'&&a[2])s.activityStats.sleeps++

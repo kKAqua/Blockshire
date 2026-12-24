@@ -383,7 +383,8 @@ export function renderErrands(host,ctx){
           const snapshot=await menuSnapshot(ctx)
           if(board.parentNode!==host||status.parentNode!==menu)return
           menu.replaceChildren()
-          renderMenu(menu,{...snapshot,available:s.playing!==false,refresh,onBuy:async q=>{
+          renderMenu(menu,{...snapshot,available:s.playing!==false,refresh,
+            openBag:()=>open('vitals'),onBuy:async q=>{
             if(busy||board.parentNode!==host)return
             busy=true
             try{

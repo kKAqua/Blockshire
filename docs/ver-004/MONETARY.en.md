@@ -284,11 +284,11 @@ An activated player with a playable farm can order from the Tavern Maid. The men
 
 | Dish | Ingredients | Effect at the relevant action | Opening cost | Opening bill |
 |---|---|---|---:|---:|
-| Bread | 1 wheat | 25% less wear on the watering can and bucket | 4.01 | 4.42 |
-| Omelette | 1 egg | 20% less water drawn from the well | 10.03 | 11.04 |
-| Milk bun | 1 wheat, 1 milk | +4 percentage points of progress at first manual watering | 41.48 | 45.63 |
-| Berry pie | 1 wheat, 1 strawberry | 10% relative increase in taming chance | 15.05 | 16.56 |
-| Feast | 1 wheat, 1 egg, 1 milk, 1 strawberry | All four effects | 62.55 | 68.81 |
+| Bread | 1 wheat | 20% less wear on the watering can and bucket for 1 h | 4.01 | 4.42 |
+| Omelette | 1 egg | 30% less water drawn from the well for 2 h | 10.03 | 11.04 |
+| Milk bun | 1 wheat, 1 milk | +8 percentage points of progress at first manual watering for 6 h | 41.48 | 45.63 |
+| Berry pie | 1 wheat, 1 strawberry | 25% relative increase in taming chance for 3 h | 15.05 | 16.56 |
+| Feast | 1 wheat, 1 egg, 1 milk, 1 strawberry | All four effects for 6 h | 62.55 | 68.81 |
 
 Each row is an independent opening quote in SEED. For quantities $q_i$ and pool balances $X_i,Y_i$, calculate in cents with markup $m$ in basis points.
 
@@ -299,9 +299,9 @@ $$
 
 Each pool receives its own term of $C$. Only $B-C$ is service revenue. With a default markup of 1,000 basis points, a feast routes 62.55 to the pools and 6.26 to public revenue.
 
-Each wallet can have one active meal for **six real hours** by default. Orders cannot overlap. Recipe edits affect later orders. Reductions subtract the rounded-down discount from the action cost. First watering and taming chance are capped at 100%. A 10% relative bonus takes a 30% taming chance to 33%. The game applies the relative increase to the existing multiplier before the final probability calculation. Elapsed growth and completed feeds remain unchanged.
+Each wallet can have one active meal. [Recovery and duration](MECHANICS.en.md#menu) depend on the dish. Orders cannot overlap. Recipe edits affect later orders. Reductions subtract the rounded-down discount from the action cost. First watering and taming chance are capped at 100%. A 25% relative bonus takes a 30% taming chance to 37.5%. The game applies the relative increase to the existing multiplier before the final probability calculation. Elapsed growth and completed feeds remain unchanged.
 
-Administrators can edit each recipe with a revision check. Each ingredient permits 0–20 units. The four effect caps are 50%, 50%, 10 percentage points and 30% respectively. Require at least one ingredient and one effect. Duration ranges from 60 to 86,400 seconds and markup from 0 to 50%.
+Administrators can edit each recipe with a revision check. Each ingredient permits 0–20 units. The four effect caps are 50%, 50%, 10 percentage points and 30% respectively. Require at least one ingredient and one effect. Duration ranges from 60 to 86,400 seconds and markup from 0 to 50%. Satiety and stamina each allow 0–1,000 points. Changes to either invalidate that dish’s outstanding quotes. Existing orders keep their original effects and expiry.
 
 [Stamina and food](MECHANICS.en.md#vitality) link individual consumption to the same goods. A saved carrot reduces what its grower can sell. A purchased carrot leaves the pool at purchase and burns only from its owner's bag upon eating. A tavern order debits its own ingredients once. Eating and sleeping create no quest credit, new production or SEED. After the first labor action or meal, passive satiety loss averages 0.50 per real hour down to 20 by default. It triggers no purchase, transfer or inventory burn.
 
@@ -336,7 +336,9 @@ The season at settlement advances every 81,000 game ticks from the world epoch. 
 
 ### Pilot results and outstanding risks
 
-The [reproducible balance study](PILOT-BALANCE.zh-CN.md) uses 13 characters in 13 wallets with five plains, four coastal and four highland farms. The paired study compares identical starting seeds with and without passive satiety loss. At day 90, median direct consumption increased from 3,518 to 4,530 units. Median paid meals stayed at 255 and plots fell from 81 to 79. The median seven-good reference moved from 65.50 to 67.41 on day 90 and from 51.30 to 52.45 on day 360. This end-of-day reference can also rise when production falls. None of the 100 baseline paths produced a valid seven-day CPI on day 90. Under heavier demand, one of 24 paths ran short of quest funding over 90 days and three of 16 over 360 days. Reassess hunger at session start, purchases, paid meals, plots and budgets after 30, 60 and 90 real days. Review trading history before resuming a suspended pool.
+The [reproducible balance study](PILOT-BALANCE.zh-CN.md) uses 13 characters in 13 wallets with five plains, four coastal and four highland farms. Paired runs apply the same demand, work, stock and travel assumptions to both menus. A separate stress case compares combinations that can immediately refill both bars after work on up to three farms. The earlier random breakfast model remains a historical reference. Check spending per wallet, orders per dish, cooked surplus, meal ingredients, reserve funding and farm expansion after 30, 60 and 90 days. Secondary beer sales are excluded. No modeled sales or reference prices trigger issuance.
+
+Across 24 paired 90-day paths, bread fell from 100% to 57.5% of paid meals. Hungry wallet-days at the close of work fell from 1,459 to 928. The median number of public kitchen meals fell from 110 to 11 as paid orders drew on ingredients. The kitchen still uses surplus only. Ordinary single-farm demand produced no feast sales. In a separate three-farm case, the feast was the cheapest way to refill both bars immediately. In 360-day high-spending scenarios, 6 of 24 paths hit the quest budget limit and every path hit both the livestock and event limits at least once. Public accounts retain separate spending limits.
 
 The Dashboard estimates official stock coverage for seeds, adoption vouchers and items from recent paid sales. Below seven days of coverage it can suggest up to fourteen days from existing inventory. With no sales it shows no time estimate. Automated restocking, CPI-driven issuance and new property sales remain off.
 

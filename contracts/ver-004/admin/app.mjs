@@ -1,5 +1,5 @@
-import {beerLabels,beerSummary,formGroups,displayRule,parseVitality,ruleName,vitalitySummary,nutrition,foodIds,mealItems} from '../../../tools/toolbox/vitality-rules.mjs'
-import {beerArgs,vitalityArgs,poolPrices,policyArgs,paymentArgs,shares,kitchenArgs,villageAbi,mealNames,recipeNames,buffNames,budgetNames,seasonNames,mealArgs,seasonArgs,weightsArgs,coverage} from './fiscal.mjs'
+import {dishRole,dishEffect,beerLabels,beerSummary,formGroups,displayRule,parseVitality,ruleName,vitalitySummary,nutrition,foodIds,mealItems} from '../../../tools/toolbox/vitality-rules.mjs'
+import {beerArgs,vitalityArgs,poolPrices,policyArgs,paymentArgs,shares,kitchenArgs,villageAbi,mealNames,mealBreakdown,recipeNames,buffNames,budgetNames,seasonNames,mealArgs,seasonArgs,weightsArgs,coverage} from './fiscal.mjs'
 import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=usdc1'
 import {renameCost,renameValue,drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs'
 import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs'
@@ -2349,10 +2349,13 @@ function villagePanel(f,action){
   if(!v)return ''
   const reserve=BigInt(s.totals.reservedRewards)
   const season=seasonNames[v.season]
-  const menu=v.menu.map(({values,quote},id)=>tr([mealNames[id]+(v.vitality?'<small>'+nutrition(v.vitality.values,id+4)+'</small>':''),
+  const totals=mealBreakdown(s.dishSales,v)
+  const statement=totals?table(['餐点','已售','营业额','原料成本','毛利'],totals.map((row,i)=>
+    tr([mealNames[i],num(row.count),fmt(row.sales),fmt(row.cost),fmt(row.profit)])).join('')):
+    '<p class="sub">销量记录与链上总计尚未对齐，暂不显示分菜品数据。</p>'
+  const menu=v.menu.map(({values,quote},id)=>tr([mealNames[id]+'<small>'+dishRole(values.slice(4,8))+'</small>'+(v.vitality?'<small>'+nutrition(v.vitality.values,id+4)+'</small>':''),
     recipeNames.map((n,i)=>values[i]?n+' × '+values[i]:'').filter(Boolean).join('、'),
-    buffNames.map((n,i)=>values[i+4]?n+' '+pct(values[i+4]):'').filter(Boolean).join('、')||'—',
-    num(values[8])+' 秒',pct(values[9]),quote?quote.map(fmt).join(' / '):'暂不可售',action('meal/'+id,'调整')])).join('')
+    dishEffect(values.slice(4,8),values[8]),pct(values[9]),quote?quote.map(fmt).join(' / '):'暂不可售',action('meal/'+id,'调整')])).join('')
   const rows=Object.entries(f.pools).map(([id,p])=>{
     const r=s.rows.find(x=>x.collection==='Farm'&&x.g===1&&String(x.id)===id)
     return tr([esc(r?.zh??id),...p.cycle.values.map(pct),num(p.cycle.decay),action('cycle/'+id,'调整')])
@@ -2363,8 +2366,10 @@ function villagePanel(f,action){
     '<div class="pad">'+dl([['物价观测 · 开服 100',v.cpi?(Number(v.cpi.index)/100).toFixed(2):'样本不足'],
       ['连续七日有效品种',num(v.samples)+' / 7'],['假设发行额度',v.cpi?num(v.cpi.shadow)+' SEED':'—'],['自动调控','关闭']])+'</div>'+
     head('酒馆营业 · 累计')+table(['售餐数','营业额 · SEED','原料成本','毛利'],tr([num(v.count),fmt(v.sales),fmt(v.cost),fmt(v.profit)]))+
-    '<details class="pad"><summary>付费菜单 · 5 道餐点</summary>'+
-    table(['餐点','配方','效果','时长','加价','成本 / 售价','操作'],menu)+
+    '<details class="pad" id="liveMenu"><summary>付费菜单 · 营业明细与配方</summary>'+statement+
+    '<p class="sub">上表以成交当时的 SEED 金额累计。下表使用当前商品池报价。</p>'+
+    (v.vitality?btn('vitality','调整即时恢复量','mini'):'')+
+    table(['餐点','配方','效果与时长','加价','成本 / 售价','操作'],menu)+
     '<p class="sub">当前报价随商品池变化。毛利按每笔成交时的收入与原料成本计算，公共厨房用量另计。</p></details>'+
     (v.beer?head('小麦啤酒 · #6100',action('beer','调整酿造与饮用'))+
       '<p class="sub pad">'+beerSummary(v.beer.values)+' 背包小麦在酒馆酿造，可在玩家市场交易。自酿不计入付费餐收入。</p>'+
@@ -2513,7 +2518,8 @@ function treasury() {
         '<p class="sub pad">每轮固定发行 ' + fmt(t.fixedSupply) + ' SEED。任务和回购从同一储备支付。可用储备已扣除未到期的任务奖励。储备不足时暂停接受无法支付的新任务。提取储备将减少任务和回购的可用额度。</p></section>'
       : '') +
     '<section class="panel">' +
-    (canViewVitality()?head('人物状态 · Vitality',btn('vitality',live?'查看与调整':'编辑试算','mini'))+
+    (canViewVitality()?head('人物状态 · Vitality',btn('vitality',live?'查看与调整':'编辑试算','mini')+
+      (live?'':btn('menuPreview','付费菜单','mini')))+
       '<p class="sub pad">'+(live?vitalitySummary(s.fiscal.village.vitality.values):'调整体力、饱腹自然消耗、睡眠、劳动与进食。保存后同步到本机 Editor 和 NFT Studio。')+'</p>':'')+
     vitalityStats()+
     (s.equippedCharacters&&s.world.starterCounts?head('人物与起步播种',btn('worldEdit','调整次数','mini','starterCounts'))+
@@ -3630,6 +3636,18 @@ document.addEventListener('click', (e) => {
         return goto(v)
       case 'search':
         return openSearch()
+      case 'menuPreview':{
+        if(page!=='treasury')goto('treasury')
+        if(!live&&window.BS?.saveEconomy){
+          await customElements.whenDefined('bs-economy')
+          await window.BS.ready
+          document.querySelector('bs-economy')?.showMenu()
+        }else{
+          const menu=document.getElementById('liveMenu')
+          if(menu){menu.open=true;menu.scrollIntoView({block:'center'})}
+        }
+        return
+      }
       case 'beer':
         return await editBeer()
       case 'vitality':

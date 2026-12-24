@@ -167,3 +167,32 @@
 #body .beer-card button{flex:1 1 auto;min-width:0;padding-inline:9px}
 #body .beer-card select{width:auto;margin:0}
 #body .beer-card header strong{color:#ffe19e}
+
+/* Prices use the current market snapshot. Keep the whole comparison legible
+   before revealing ingredients and checkout under the five dishes. */
+#body .dish-menu{display:grid;gap:9px;min-width:0;font-size:14px;font-variant-numeric:tabular-nums}
+#body .dish-menu header,#body .dish-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 6px}
+#body .dish-menu header strong{color:#ffe09a}
+#body .dish-menu small{font:inherit;line-height:1.32}
+#body .dish-hint{color:#b9efaa}
+#body .dish-list{display:grid;gap:5px}
+#body .dish-row{width:100%;min-width:0;padding:8px 10px;text-align:left;background:#245240;color:#ffefbd;border:1px solid #56806a;box-shadow:inset 0 2px #31654c,inset 0 -2px #193f34,0 1px #101f1c}
+#body .dish-row[aria-pressed=true]{border-color:#ffce71;background:#304b32;box-shadow:inset 0 0 0 1px #d4a053,0 2px #181c14}
+#body .dish-row b{font-size:14px;color:#ffdb86}
+#body .dish-row small{font:13px/1.34 system-ui,sans-serif;color:#dceacf}
+#body .dish-row .dish-points{text-align:right;color:#ade4d3}
+#body .dish-info{display:grid;gap:4px;padding:10px;border:1px solid #ab8552;background:#18352e;border-radius:6px}
+#body .dish-info small:first-child{color:#ffda87;font-weight:700}
+#body .dish-menu .study-controls{display:flex;gap:6px;flex-wrap:wrap}
+#body .dish-menu .study-controls button{flex:1 1 auto;min-height:42px;font-size:15px;padding:7px}
+#body .dish-bag{border-block:1px solid #537657;padding:4px 0}
+#body .dish-bag summary{cursor:pointer;padding:10px 0;color:#ffe6a4;font-weight:700}
+#body .dish-bag div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;padding:8px 0}
+#body .dish-bag div+div{border-top:1px solid #3d6151}
+#body .dish-bag button{width:100%;margin:6px 0}
+@media(max-width:500px){
+  #body .dish-row{padding:7px 9px}
+  #body .dish-row small{grid-column:1/-1}
+  #body .dish-row .dish-points{text-align:left}
+}
+#body .dish-bag .dish-points{flex-basis:100%;color:#ade4d3}

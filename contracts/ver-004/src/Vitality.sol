@@ -41,7 +41,9 @@ abstract contract Vitality is IVitality {
     uint32[42] private rules = [
         uint32(100),100,360,60,10000,12500,15000,90,30,10,30,500,2000,5000,0,
         150,60,140,100,100,1200,6000,
-        5,0,8,0,6,2,12,5,25,15,25,15,45,30,45,30,80,60,50,20
+        6,0,8,0,6,2,12,5,
+        7,3,16,32,68,44,34,16,100,100,
+        50,20
     ];
     // Energy has nine extra decimal places to preserve fractional recovery across actions.
     uint256 private constant SCALE = 1e9;

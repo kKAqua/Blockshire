@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { consume, order, quote, seasonRule, simulate, starterSales, optionalLedger, pickServing } from './pilot-balance.mjs'
-import { beerDefaults, drink } from './pilot-balance-vitals.mjs'
+import { consume, order, quote, seasonRule, historical as simulate, simulate as current, currentMenu, priorMenu, starterSales, optionalLedger, pickServing } from './pilot-balance.mjs'
+import { beerDefaults, drink, priorVitals } from './pilot-balance-vitals.mjs'
 import { beerDefaults as clientBeer, beerId } from '../../../frontend/ver-004/game/beer.mjs'
 import { defaultBeer } from '../../../tools/toolbox/vitality-rules.mjs'
 import { createMarket, goodsIds, mealQuote, quote as frontendQuote } from '../../../frontend/ver-004/game/monetary.mjs'
@@ -38,7 +38,7 @@ test('All five dynamic menu quotes agree, with cost, markup and half-stock refus
       if (!ticket) { assert.equal(front.price,undefined); continue }
       assert.equal(ticket.bill-ticket.fee,Math.round(front.cost*100))
       assert.equal(ticket.bill,Math.round(front.price*100))
-      assert.equal(front.seconds,21600)
+      assert.equal(front.seconds,currentMenu.seconds[i])
     }
   }
   compare()
@@ -308,7 +308,7 @@ test('Elapsed satiety carries fractions across work, respects sleep and stops at
   assert.equal(idle.satiety,1964)
   restore(idle,0)
   recover(idle,71,false,0)
-  assert.deepEqual([idle.satiety,idle.carry],[2464,3550])
+  assert.deepEqual([idle.satiety,idle.carry],[2564,3550])
   restore(idle,3,10)
   assert.deepEqual([idle.satiety,idle.carry],[10000,0])
 })
@@ -336,7 +336,7 @@ test('Hour rates integrate threshold crossings in real seconds, including a conf
 })
 
 test('Turning off hourly decay reproduces prior costs while current results conserve every hundredth of satiety',()=>{
-  const legacy=simulate({rules:vitalsDefaults.with(40,0)})
+  const legacy=simulate({rules:priorVitals.with(40,0)})
   assert.deepEqual([legacy.last.foodSpend,legacy.last.supply,legacy.last.orders,legacy.last.cash],
     [11110.63,110569.40,298,27109.69])
   assert.equal(legacy.last.passive,0)
@@ -384,7 +384,7 @@ test('A drink burns one owned unit, clamps both effects and leaves the active me
 
 test('The new decision compares food and beer to the actual menu, not a fixed purchase probability',()=>{
   const {x,y,stock}=simulate({days:1,n:0})
-  const o={meals:true,beer:beerDefaults,raw:true,shopFood:true,pantry:55,rules:vitalsDefaults,tripCost:0,
+  const o={meals:true,beer:beerDefaults,raw:true,shopFood:true,pantry:55,rules:priorVitals,tripCost:0,
     tax:100,margin:1000,maxBill:100,foodBudget:50}
   const w={meal:-1,state:fresh(),cash:30000}
   const pick=(id=-1,n=0,time=3600)=>pickServing(w,o,x,y,stock,100,time,id,n)
@@ -428,4 +428,69 @@ test('Demand-based trials conserve personal wheat, market inventory and every dr
   assert.equal(simulate({choice:true,meals:false}).last.orders,0)
   assert.equal(simulate({choice:true}).last.brewed,0)
   for (const beer of [[0,8,12,1800],[1,0,0,0],[3,1,0,86401]]) assert.throws(()=>simulate({choice:true,beer}))
+})
+
+import {refillBasket} from './pilot-balance.mjs'
+import {menuDefaults} from '../../../frontend/ver-004/game/tavern.mjs'
+
+test('Each current dish uses the player recipe, duration, effect and service rate',()=>{
+  assert.deepEqual(vitalsDefaults.slice(22,30),[6,0,8,0,6,2,12,5])
+  assert.equal(priorVitals[22],5)
+  const market=createMarket(null,0)
+  const {x,y}=current({days:1,n:0})
+  const source=[0,16,17,6]
+  for(const [id,[units,buffs,seconds,markup]] of menuDefaults().entries()){
+    const ticket=order(x,y,id)
+    assert.deepEqual(ticket.items,source.flatMap((i,j)=>Array(units[j]).fill(i)))
+    assert.equal(markup,1000)
+    assert.equal(currentMenu.seconds[id],seconds)
+    assert.deepEqual(buffs,currentMenu.effects.map((n,k)=>id===4||id===k?n:0))
+    assert.equal(ticket.bill,Math.round(mealQuote(market,id,1).price*100))
+  }
+})
+
+test('A packed cup has no second trip charge. Active meals lock another order until their own expiry',()=>{
+  const {x,y,stock}=current({days:1,n:0})
+  const options={meals:true,plan:currentMenu,beer:beerDefaults,raw:false,pantry:55,rules:vitalsDefaults,
+    tripCost:2,tax:100,margin:1000,maxBill:100,foodBudget:50}
+  const w={meal:0,until:3600,state:{...fresh(),satiety:2250},cash:9000,beer:1,cupCost:1216}
+  const pick=t=>pickServing(w,options,x,y,stock,t,3600)
+  assert.equal(pick(3599).kind,'carry')
+  w.nextDrink=3601
+  assert.equal(pick(3599),undefined)
+  assert.equal(pick(3600).kind,'meal')
+  w.state.satiety=10000
+  assert.equal(pick(3600),undefined)
+})
+
+test('Normal shifts conserve packed beer, raw food, meal stock, satiety and funds in the same ledger',()=>{
+  const run=current({days:90})
+  assert.ok(run.last.packed && run.last.carried && run.last.orders && run.last.drunk && run.last.consumed)
+  assert.ok(run.last.soldByDish.filter(Boolean).length>=3)
+  for(const row of run.rows) {
+    assert.equal(row.packed-row.carried,row.onHand)
+    assert.equal(row.brewed-row.drunk,row.onHand)
+    assert.equal(row.ownWheat+row.boughtWheat,3*row.brewed)
+    assert.equal(row.orders,row.soldByDish.reduce((s,n)=>s+n))
+    assert.ok(row.onHand>=0 && row.onHand<=13)
+    assert.equal(Math.round(100*(77000+row.minted-row.burned)),Math.round(100*row.supply))
+  }
+  assert.equal(current({pack:false,days:7}).last.packed,0)
+  assert.equal(current({beer:null,days:7}).last.drunk,0)
+  assert.equal(current({meals:false,beer:null,days:7}).last.orders,0)
+  assert.deepEqual(current({purchase:1,days:7}).last,current({purchase:0,days:7}).last)
+})
+
+test('Full refill after simultaneous harvests compares a single dish, at most one drink and every raw food',()=>{
+  const ask=n=>{
+    const r=sharedWallet(n,false,vitalsDefaults,1800)
+    return {satiety:Math.round(r.satiety*100),stamina:Math.round(r.stamina*100)}
+  }
+  assert.deepEqual(refillBasket(fresh()),{id:-1,beer:0,raw:[0,0,0,0],bill:0})
+  assert.deepEqual(refillBasket(ask(1)),{id:1,beer:0,raw:[1,0,0,0],bill:1713})
+  assert.deepEqual(refillBasket(ask(2)),{id:1,beer:1,raw:[0,0,3,0],bill:5688})
+  assert.equal(refillBasket(ask(2),{canDrink:false}).beer,0)
+  assert.equal(refillBasket(ask(2),{canDine:false}).id,-1)
+  assert.equal(refillBasket(ask(3)).id,4)
+  assert.equal(refillBasket(ask(3),{includeFeast:false}).bill,17274)
 })

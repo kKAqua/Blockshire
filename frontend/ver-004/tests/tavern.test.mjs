@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createMarket,updateMarket,defaultPlan,advance as close,mealQuote,purchaseMeal,revenue} from '../game/monetary.mjs'
-import {activeMeal,feedPercent,mealGoods} from '../game/tavern.mjs'
+import {activeMeal,feedPercent,mealGoods,relief,recovery} from '../game/tavern.mjs'
 import {createPractice,act,advance,setPracticeTools,practiceTools,rules} from '../game/practice.mjs'
 import {fillQuote} from '../game/field.mjs'
 import {readDish,menuSnapshot,bindMonetary} from '../game/commodity.mjs'
@@ -44,9 +44,10 @@ test('All 5 dishes consume only pooled stock, credit each curve and route only t
     assert.equal(s.seed,Math.round((200-q.price)*100)/100)
     assert.equal(m.unallocated,Math.ceil(q.parts.reduce((a,b)=>a+b)/10)/100)
     assert.deepEqual([m.mealsSold,m.mealCost,m.mealSales],[1,q.cost,q.price])
-    assert.equal(meal.until,21610)
-    assert.ok(activeMeal(meal,21609))
-    assert.equal(activeMeal(meal,21610),null)
+    const until=10+[1,2,6,3,6][id]*3600
+    assert.equal(meal.until,until)
+    assert.ok(activeMeal(meal,until-1))
+    assert.equal(activeMeal(meal,until),null)
     for(const [i,good] of mealGoods.entries()){
       const p=m.pools[good],initial=before.pools[good]
       assert.equal(p.stock,initial.stock-q.units[i])
@@ -54,9 +55,9 @@ test('All 5 dishes consume only pooled stock, credit each curve and route only t
       assert.equal(p.bought,0)
     }
     assert.equal(s.eggs+s.wheat,0)
-    const next=mealQuote(m,0,21609)
-    assert.throws(()=>purchaseMeal(s,next,21609),/active/)
-    purchaseMeal(s,next,21610)
+    const next=mealQuote(m,0,until-1)
+    assert.throws(()=>purchaseMeal(s,next,until-1),/active/)
+    purchaseMeal(s,next,until)
     assert.equal(s.meal.id,0)
   }
 })
@@ -97,11 +98,11 @@ test('Meal changes do not rewrite an active effect, fast-forward does not expire
   act(s,'claim')
   act(s,'plant')
   act(s,'fillCan')
-  assert.equal(s.water,rules.wellCapacity-87)
-  assert.match(act(s,'water'),/14% growth/)
-  assert.equal(s.tools[0],99.2875) // 25% off for the meal and 5% off the remainder for energy.
-  assert.equal(s.plots[0].progress,s.plots[0].duration*1400)
-  assert.equal(fillQuote(10800n,{uses:3,costBps:100},7002,0n,s.meal).cost,87n)
+  assert.equal(s.water,rules.wellCapacity-76)
+  assert.match(act(s,'water'),/18% growth/)
+  assert.equal(s.tools[0],99.24) // 20% off for the meal and 5% off the remainder for energy.
+  assert.equal(s.plots[0].progress,s.plots[0].duration*1800)
+  assert.equal(fillQuote(10800n,{uses:3,costBps:100},7002,0n,s.meal).cost,76n)
   setPracticeTools(s,0,[0.25,100])
   advance(s,1)
   act(s,'water')
@@ -210,4 +211,84 @@ test('Verified policy discovers a read-only village. Meal review pins the recipe
   assert.equal((await readDish(ctx.c,4)).price,undefined)
   ctx.c.Village.quoteMeal=()=>[wei(4),wei(6)]
   await assert.rejects(readDish(ctx.c,0))
+})
+
+test('Dish selection compares actual recovery, wallet budget and current prices without awarding a free meal',()=>{
+  const s=createPractice(),v=s.vitals
+  const menu=s.market.menu.map((_,id)=>mealQuote(s.market,id))
+  const expected=[[7,3],[16,32],[68,44],[34,16],[100,100]]
+  assert.deepEqual(menu.map(q=>recovery(q,v)),expected.map(()=>[0,0]))
+  assert.equal(relief(menu,v),null)
+  v.stamina=0
+  v.satiety=0
+  assert.deepEqual(menu.map(q=>recovery(q,v)),expected)
+  assert.equal(relief(menu,v).id,2)
+  v.satiety=2200
+  v.stamina=1200
+  assert.equal(relief(menu,v).id,1)
+  assert.deepEqual(recovery(menu[4],v),[78,88])
+  assert.equal(relief(menu,v,5),null)
+  menu[1].price=undefined
+  assert.equal(relief(menu,v).id,2)
+  menu[4].price=2
+  assert.equal(relief(menu,v).id,4)
+  assert.equal(s.market.mealsSold,0)
+  assert.equal(s.seed,0)
+  v.satiety=9999
+  v.stamina=9853
+  assert.deepEqual(recovery(menu[4],v),[.01,1.47])
+})
+
+test('Bag comparison reads a single quote block and buys neither the four foods nor any wheat',async()=>{
+  const {pantrySnapshot}=await import('../game/commodity.mjs')
+  const {practicePantry,quote}=await import('../game/monetary.mjs')
+  const player=createPractice(),at={blockTag:67}
+  const original=structuredClone(player.market)
+  const calls=[]
+  const c={
+    Village:{beerRules:t=>{assert.equal(t,at);return [3n,12n,12n,1800n,1n]},nextDrink:()=>0n},
+    Farm:{balanceOf:()=>3n,balanceOfBatch:(addresses,ids,t)=>{
+      assert.deepEqual(addresses,Array(4).fill(account))
+      assert.deepEqual(ids,[4001,4004,4006,6001])
+      assert.equal(t,at)
+      return [1n,2n,3n,4n]
+    }},
+    Monetary:{quote:(id,buy,n,t)=>{
+      assert.equal(t,at)
+      assert.ok(buy)
+      calls.push([id,n])
+      const q=quote(player.market,id,'buy',n)
+      return [wei(q.gross),wei(q.tax),wei(q.total)]
+    }}
+  }
+  const {prices,wheat,beer}=await pantrySnapshot(c,account,at)
+  assert.equal(wheat,12.16)
+  assert.equal(beer.units,3n)
+  const preview=practicePantry(player)
+  assert.equal(preview.wheat,wheat)
+  assert.deepEqual(preview.prices,prices)
+  assert.deepEqual(calls,[[4001,1],[4004,1],[4006,1],[6001,1],[4000,3]])
+  assert.deepEqual(player.market,original)
+  player.market.pools[4006].stock=1
+  player.market.pools[4000].stock=3
+  assert.equal(practicePantry(player).prices[2],null)
+  assert.equal((await pantrySnapshot(c,account,at)).wheat,null)
+})
+
+test('Admin edits to timing, effect, servings and service price are reflected on the next review',()=>{
+  const s=createPractice(), plan=defaultPlan()
+  s.seed=200
+  const shown=mealQuote(s.market,2,0)
+  plan.menu[2]=[[0,0,0,1],[3000,0,0,0],300,500]
+  updateMarket(s.market,plan)
+  assert.throws(()=>purchaseMeal(s,shown,0),/changed/)
+  const fresh=mealQuote(s.market,2,0)
+  assert.equal(fresh.seconds,300)
+  assert.deepEqual(fresh.units,[0,0,0,1])
+  assert.deepEqual(fresh.buffs,[3000,0,0,0])
+  assert.equal(fresh.price,Math.ceil(Math.round(fresh.cost*100)*105/100)/100)
+  const active=purchaseMeal(s,fresh,1)
+  assert.equal(active.until,301)
+  assert.deepEqual(active.buffs,fresh.buffs)
+  assert.equal(s.market.mealsSold,1)
 })

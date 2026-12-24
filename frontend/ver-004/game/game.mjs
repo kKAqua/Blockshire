@@ -611,7 +611,7 @@ title()
 const trail=practiceOnly?new URLSearchParams(location.search).get('trail'):null
 const previewLocation=new URLSearchParams(location.search)
 const startWorkshop=practiceOnly&&previewLocation.get('workshop')==='1'
-const startPlaza=startWorkshop||practiceOnly&&previewLocation.get('plaza')==='1'||editorMode&&previewLocation.get('beer')==='1'
+const startPlaza=startWorkshop||practiceOnly&&previewLocation.get('plaza')==='1'||editorMode&&['beer','menu'].some(key=>previewLocation.get(key)==='1')
 const plazaSpot=startPlaza&&['forge','stalls','trade','benches','news','west','camp','south','north','east','bridge','fishery','riverfront','woodpath'].includes(previewLocation.get('spot'))?previewLocation.get('spot'):''
 const startRegion=/^[012]$/.test(trail)?Number(trail):undefined
 function startingDesign(d){

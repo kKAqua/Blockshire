@@ -185,3 +185,9 @@
 - [酒馆酿造](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&beer=1)可把 3 份自带小麦酿成 1 杯独立的 ERC-1155 物品。玩家能储存、饮用、转赠或在玩家市场按杯交易。每杯默认补充 12 点饱腹和 12 点体力，饮用间隔为现实时间 30 分钟。
 - [Dashboard](https://kkaqua.github.io/Blockshire/ver-004/?beer=1#treasury)沿用现有参数页，支持配方、两项恢复量和冷却时间。Studio 同步物品与属性，Editor 可演练酿造及饮用。酿造、饮用和付费餐单独统计。
 - [Genesis 13 复算](docs/ver-004/PILOT-BALANCE.zh-CN.md)保留固定点餐意愿的历史对照，另测按需求、价格和精力选择食物时的表现。
+
+### 2026-12-25 · Ver. 004 酒馆菜单与随身补给
+
+- [蓝灯酒馆](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&menu=1) 展示各道料理的实际可恢复点数、限时增益和动态报价。五道菜默认持续 1、2、6、3、6 小时。生食和啤酒在餐效期间可用，胡萝卜默认恢复 6 点饱腹。
+- [Dashboard](https://kkaqua.github.io/Blockshire/ver-004/?menu=1#treasury) 按菜编辑原料、恢复量、效果、时长和加价，分别查看销量、成本和服务费。Studio 和 Editor 共享试算草稿。旧草稿保留，载入菜单默认值后可查看新配置。
+- [13 人复算](docs/ver-004/PILOT-BALANCE.zh-CN.md) 比较按需点餐、备酒、生食、公共厨房、不同强度的劳动与财政压力，另列三场连续经营的补给组合。

@@ -1,9 +1,12 @@
 // Hundredths of a point for wallet balances. Time is in real seconds.
 // Four raw foods followed by the five existing menu IDs.
-export const vitalsDefaults = Object.freeze([
+export const priorVitals = Object.freeze([
   100,100,360,60,10000,12500,15000,90,30,10,30,500,2000,5000,0,
   150,60,140,100,100,1200,6000,
   5,0, 8,0, 6,2, 12,5, 25,15, 25,15, 45,30, 45,30, 80,60, 50,20
+])
+export const vitalsDefaults = Object.freeze([
+  ...priorVitals.slice(0,22), 6,0, 8,0, 6,2, 12,5, 7,3, 16,32, 68,44, 34,16, 100,100, 50,20
 ])
 export const rawFood = [1,4,6,17]
 export function fresh(r = vitalsDefaults) {
@@ -72,7 +75,7 @@ export function exert(state, id, r = vitalsDefaults) {
 // A four-hour load test, independent from the financial ledger. One wallet,
 // one well, and 9 plots in each of the first 1–3 distinct regional farms.
 // At the 30-minute mark the optional meal is consumed once by the wallet.
-export function sharedWallet(farms, feast=false, r=vitalsDefaults) {
+export function sharedWallet(farms, feast=false, r=vitalsDefaults, stop=14400) {
   if (!Number.isInteger(farms) || farms<1 || farms>3) throw RangeError('Use 1–3 farms')
   const state=fresh(r), timeline=[]
   let time=0, firstExhaustion=null, acts=0, tired=0, wells=10800, drawn=0
@@ -84,8 +87,8 @@ export function sharedWallet(farms, feast=false, r=vitalsDefaults) {
   function action(id) {
     if (state.stamina<r[8]*100) tired++
     if (id===1) {
-      // A full can holds 3 units. The 20% discount on 108 rounds to 21.
-      const units=feast && time>=1800 ? 29 : 36
+      // A full can holds 3 units. The well bills full cans of three, rounded down on the discount.
+      const units=feast && time>=1800 ? (r===priorVitals ? 29 : 76/3) : 36
       if (wells<units) throw Error('Insufficient shared water')
       drawn+=units
       wells-=units
@@ -99,7 +102,7 @@ export function sharedWallet(farms, feast=false, r=vitalsDefaults) {
     const duration=[1800,2250,3375][zone]
     let start=0
     for (;;) {
-      const credit=feast && start>=1800 ? 1400 : 1000
+      const credit=feast && start>=1800 ? (r===priorVitals ? 1400 : 1800) : 1000
       const cycle=2*Math.ceil(duration*(10000-credit)/(zone===1 ? 10200 : 10000))
       if (start+cycle>14400) break
       timeline.push([start,0])
@@ -109,11 +112,12 @@ export function sharedWallet(farms, feast=false, r=vitalsDefaults) {
     }
   }
   for (const [second,id] of timeline.sort((a,b)=>a[0]-b[0])) {
+    if (second>stop) break
     advance(second)
     if (id<0) restore(state,8,1,r)
     else for (let field=0;field<9;field++) action(id)
   }
-  advance(14400)
-  return {acts,tired,drawn,firstExhaustion,stamina:state.stamina/100,satiety:state.satiety/100,
+  advance(stop)
+  return {acts,tired,drawn:Math.round(drawn),firstExhaustion,stamina:state.stamina/100,satiety:state.satiety/100,
     minutesToFull:r.slice(4,7).map(speed=>Math.ceil((r[0]*100-state.stamina)*r[3]*100/(speed*60)))}
 }
