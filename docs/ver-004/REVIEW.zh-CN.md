@@ -1,8 +1,41 @@
 # Ver. 004 · Genesis 13 经济结算专项复核
 
-2026-12-24　范围为候选合约、菜单和物资、库存与资金展示、发布校验及模拟模型。本次是开发侧代码复核与回归验证，未对任何已部署世界发起交易。发布结果和实际测试明细以[仓库工作流](https://github.com/kKAqua/Blockshire/actions/workflows/toolbox.yml)为准。
+2026-12-25　范围为候选合约、菜单和物资、库存与资金展示、发布校验及模拟模型。本次是开发侧代码复核与回归验证，未对任何已部署世界发起交易。发布结果和实际测试明细以[仓库工作流](https://github.com/kKAqua/Blockshire/actions/workflows/toolbox.yml)为准。
 
-## 本次复核 · 饱腹自然消耗
+## 本次复核 · 小麦啤酒和付费餐
+
+[物品与流程](README.md#beer) · [原料、餐点和资金流向](MONETARY.zh-CN.md#brewing) · [Genesis 13 复算](PILOT-BALANCE.zh-CN.md) · [代码 fd82744](https://github.com/kKAqua/Blockshire/commit/fd82744d5ec1189ddbd2f50aef147f33428142fa) · [完整发布检查](https://github.com/kKAqua/Blockshire/actions/runs/51659402481)
+
+[Editor 酒馆试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&beer=1&v=fd82744) · [Dashboard 参数](https://kkaqua.github.io/Blockshire/ver-004/?beer=1&v=fd82744#treasury) · [Studio 物品库](https://kkaqua.github.io/Blockshire/toolbox/assets/?asset=Farm%2F1%2F6100&v=fd82744) · [Pages 发布记录](https://github.com/kKAqua/Blockshire/commit/1fd09b40be36b64d708af6be38ef112c5fe154a2)
+
+### 验证结果
+
+合约 498 项、玩家端 453 项、工具箱 13 项、管理端与脚本 199 项，合计 1,163 项通过，失败与跳过均为零。浏览器另测 Dashboard 将用麦改为 4、饱腹改为 14，Studio 和 Editor 读取相同草稿。在 Editor 酿两杯，从背包喝一杯后余一杯，冷却中按钮不可用。演练数据随试玩结束重置。仅发布工具与演练站点，未在 Base Sepolia 部署新版、迁移存档或执行用户交易。此复核不替代独立审计。
+
+| 核对点 | 结果 |
+| --- | --- |
+| 制作与库存 | [合约用例](../../contracts/ver-004/test/economy/MonetaryPolicy.t.sol)覆盖直接铸造被拒、原料不足、酒馆停业、余额及数量边界。酒馆先核销调用者背包中的 #4000 小麦，记录杯数，再由绑定的库存合约发放 #6100。失败整体回滚。无额外 SEED 授权、发行或商品池 |
+| 饮用与交易 | 满状态无效饮用不扣杯数，未满足游玩条件不能饮用。睡眠中饮用会起床，六小时餐点效果原样保留。市场可部分成交，卖家饮用后原剩余挂单失效。买家与卖家独立冷却。酿造、饮用、付费餐分开统计 |
+| 参数与签名 | 独立的 4 项参数包含每杯用麦量、两项恢复值与冷却秒数。权限、旧版本和边界均有回归用例。原有冷却在调整参数后不会提前结束。[玩家端用例](../../frontend/ver-004/tests/beer.test.mjs)核对报价与发送前校验 |
+| 发布体积 | 更新编译产物和 FarmBalance 校验值并复核部署包。包含构造参数后，RoundRandomness 与 Homestead 的创建代码分别仅余 21 和 23 字节。MonetaryPolicy 运行时代码剩 131 字节，创建代码剩 223 字节。后续扩展需先核对体积 |
+
+### 如何解读点餐和酿酒
+
+原模型每天开工前以 25% 概率点餐，额外饥饿只触发原料补给。两组付费餐中位数同为 255，但 100 条路径中只有 6 条的成交量相同。新对照允许按有效恢复、机会成本和预算选择食物。13 人、24 组、90 天的合计付费餐从 23,735 增加到 26,274，加入自酿后为 26,266。整份测算含 1,457 条路径、271,530 个结算日，独立运行 `node scripts/pilot-balance.mjs --check` 核对报告。
+
+另对[同一模型](../../contracts/ver-004/scripts/pilot-balance.mjs)做出行成本敏感性测试。保持默认自然消耗和啤酒规则，仅改变每次去酒馆的时间折价。用 `simulate({choice:true, days:90, seed:2312+7919*j, beer:[3,12,12,1800], tripCost})`，对 j 从 0 到 23 的结果求和。这里没有在游戏里加收路费。
+
+| 每次到店的时间折价（SEED） | 付费餐 | 直接食用原料 | 饮用杯数 |
+| ---: | ---: | ---: | ---: |
+| 0 | 26,266 | 61,172 | 8,865 |
+| 2 | 26,275 | 73,142 | 141 |
+| 5 | 26,275 | 73,123 | 133 |
+| 10 | 25,660 | 75,036 | 93 |
+| 20 | 11,051 | 120,298 | 22 |
+
+开池时用 3 份现购小麦酿一杯约需 12.16 SEED，使用自产小麦则放弃约 11.85 SEED 净卖价。面包当时只需 4.42 SEED。啤酒的用途在于提前备货、随身饮用、两餐间恢复和玩家交易。模拟按需单杯酿饮，每杯都计一次到店时间，未模拟顺路批量备货或玩家转售。到店无额外成本时，模型选中的付费餐全部为面包。模型只预估部分工具节省，不能充分反映玩家对其他增益的偏好。先观察各菜品实际销量、批量酿造规模和真实成交，再决定菜单调整。
+
+## 历史复核 · 饱腹自然消耗
 
 [人物状态规则](README.md#vitality) · [Genesis 13 同种子对照](PILOT-BALANCE.zh-CN.md) · [货币制度与预算](MONETARY.zh-CN.md)
 
