@@ -138,3 +138,53 @@ test('optional milk uses up to one side per public meal and reports the settled 
     assert.ok(kitchenText(m).includes('6 wheat, 3 eggs, '+expected+' milk'))
   }
 })
+
+test('Inventory buffer rounds up per commodity, never gates an item or watering task, and updates without resetting the market',async()=>{
+  const {villagePreview,deliveryThreshold}=await import('../game/monetary.mjs')
+  const m=createMarket(null,10)
+  assert.deepEqual(m.demandRules,[0,0])
+  assert.equal(deliveryThreshold(4000,1600,0),null)
+  for(const id of [0,4003,4006,6002,7000,7001])assert.equal(deliveryThreshold(id,1600,100),null)
+  for(const [id,limit] of [[4000,1616],[4001,404],[4002,808],[4004,505],[6000,446],[6001,81]]){
+    assert.equal(deliveryThreshold(id,m.pools[id].x,100),BigInt(limit))
+  }
+  const plan={demandRules:[100,100]}
+  updateMarket(m,plan)
+  plan.demandRules[0]=0
+  trade(m,6000,'sell',4)
+  assert.match(villagePreview(m,6000),/pause at 446/)
+  trade(m,6000,'sell',1)
+  assert.match(villagePreview(m,6000),/paused at 446/)
+  trade(m,6000,'buy',1)
+  assert.doesNotMatch(villagePreview(m,6000),/paused/)
+  const before=structuredClone(m)
+  for(const demandRules of [null,[0],[0,0,1],[1.1,2],[0,,],[0,-1],[-1,0],[5001,1],[0,1001]]){
+    assert.throws(()=>updateMarket(m,{demandRules}))
+    assert.deepEqual(m,before)
+  }
+  updateMarket(m,{demandRules:[5000,1000]})
+  updateMarket(m,{schema:1})
+  assert.deepEqual(m.demandRules,[0,0])
+  assert.deepEqual(m.pools,before.pools)
+})
+
+test('Only sufficient two-way volume flags a fresh pause. No edit clears a pause or the thin-pool exclusion',async()=>{
+  const {villagePreview}=await import('../game/monetary.mjs')
+  for(const [bps,buy,sell,paused] of [[0,1,1,true],[100,7,8,false],[100,8,8,true],[100,6,14,false],[100,7,13,true],[100,20,0,false]]){
+    const m=createMarket({demandRules:[0,bps]},0)
+    if(sell)trade(m,4000,'sell',sell)
+    if(buy)trade(m,4000,'buy',buy)
+    assert.equal(villagePreview(m,4000).includes('would pause'),paused)
+    advance(m,0,1)
+    assert.equal(m.pools[4000].paused,paused)
+    updateMarket(m,{demandRules:[0,1000]})
+    advance(m,0,2)
+    assert.equal(m.pools[4000].paused,paused)
+  }
+  const m=createMarket({demandRules:[0,1000]},0)
+  m.pools[4000].reserve=639.99
+  advance(m,1,0)
+  advance(m,0,1)
+  assert.equal(m.pools[4000].need,0)
+  assert.equal(m.minted,0)
+})

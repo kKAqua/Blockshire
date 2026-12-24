@@ -1,5 +1,5 @@
 import {foodNames,serving} from './vitality.mjs'
-import {beerTime} from './beer.mjs'
+import {beerTime,drinkBlock} from './beer.mjs'
 
 // One wallet can have one order in effect. Times are real UTC seconds, not
 // crop ticks, and each order keeps the recipe in force at the time of sale.
@@ -45,9 +45,10 @@ export const orderText=(q,v)=>{
   if(!v)return base
   const points=recovery(q,v)
   const full=v.rules.slice(30+2*q.id,32+2*q.id)
-  const clipped=points.some((n,i)=>n<full[i])
+  const lost=full.map((n,i)=>(100*n-Math.round(points[i]*100))/100)
+  const unused=[lost[0]&&lost[0]+' satiety',lost[1]&&lost[1]+' stamina'].filter(Boolean)
   return base+' · '+(points.some(Boolean)?pair(points)+' now':'Effect only. No recovery.')+
-    (clipped?' · Maximum '+pair(full):'')+
+    (unused.length?' · Unused at cap · '+unused.join(', '):'')+
     (v.sleeping?' Eating wakes you up.':'')
 }
 export const priceText=q=>q.price==null?'Insufficient market stock or service unavailable.':
@@ -55,10 +56,7 @@ export const priceText=q=>q.price==null?'Insufficient market stock or service un
 
 // Recommend only when the player needs relief. The four effects are not
 // interchangeable and are intentionally not converted to a made-up SEED value.
-export function relief(menu,v,balance=Infinity){
-  if(!v)return null
-  const food=Math.max(0,v.rules[10]*100-v.satiety)
-  const energy=Math.max(0,v.rules[8]*100-v.stamina)
+function cheapest(menu,v,balance,food,energy){
   if(!food&&!energy)return null
   let best=null
   for(const dish of menu){
@@ -68,6 +66,31 @@ export function relief(menu,v,balance=Infinity){
     if(!best||dish.price<best.price||dish.price===best.price&&dish.seconds<best.seconds)best=dish
   }
   return best
+}
+const gap=(v,full)=>[Math.max(0,v.rules[full?1:10]*100-v.satiety),
+  Math.max(0,v.rules[full?0:8]*100-v.stamina)]
+export function relief(menu,v,balance=Infinity){
+  return v?cheapest(menu,v,balance,...gap(v,false)):null
+}
+// A stored snack can be more useful than a second meal. At most one serving
+// is compared here. No future purchase, effect value or resale value is assumed.
+export function menuAdvice(menu,v,bag,balance=Infinity,now=currentSecond()){
+  const missing=gap(v,true),low=gap(v,false)
+  const full=cheapest(menu,v,balance,...missing)
+  const target=low.some(Boolean)?low:missing
+  const task=low.some(Boolean)?'clear hunger or fatigue':'fill both bars'
+  let snack=''
+  if(bag&&target.some(Boolean)){
+    const enough=(s,e)=>s*100>=target[0]&&e*100>=target[1]
+    for(const [i,name] of foodNames.entries()){
+      if(!bag.stock[i])continue
+      const {satiety,stamina}=serving(v.rules,i)
+      if(enough(satiety,stamina)){snack=name;break}
+    }
+    const b=bag.beer
+    if(!snack&&!drinkBlock(b,v,now)&&enough(b.rules[1],b.rules[2]))snack='Wheat Beer'
+  }
+  return {full,snack:snack?'One '+snack+' from your bag can '+task+'.':''}
 }
 const roles=['Tool care','Well water','First watering','Taming']
 function role(buffs){
@@ -121,8 +144,13 @@ export function renderMenu(host,{menu,meal,vitals,bag,openBag,balance,available=
   if(vitals){
     const {rules:r,satiety,stamina}=vitals
     add(box,'small','Satiety '+satiety/100+'/'+r[1]+' · Stamina '+stamina/100+'/'+r[0])
-    if(pick)add(box,'small',mealNames[pick.id]+' is the cheapest way on this menu to clear '+
-      [satiety<r[10]*100&&'hunger',stamina<r[8]*100&&'fatigue'].filter(Boolean).join(' and ')+'.','dish-hint')
+    if(available){
+      const {full,snack}=menuAdvice(menu,vitals,bag,balance)
+      if(snack)add(box,'small',snack,'dish-hint')
+      if(pick)add(box,'small',mealNames[pick.id]+' is the cheapest meal to clear '+
+        [satiety<r[10]*100&&'hunger',stamina<r[8]*100&&'fatigue'].filter(Boolean).join(' and ')+'.','dish-hint')
+      if(full&&!meal)add(box,'small','Lowest full refill in one meal · '+mealNames[full.id]+' · '+full.price+' SEED','dish-hint')
+    }
   }
   if(vitals&&!pick&&!meal&&vitals.satiety===vitals.rules[1]*100&&vitals.stamina===vitals.rules[0]*100)
     add(box,'small','Already full. Order only for the timed effect.','dish-hint')
@@ -155,7 +183,7 @@ export function renderMenu(host,{menu,meal,vitals,bag,openBag,balance,available=
     buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(menu[i]===q)))
     stock.textContent=mealNames[q.id]+' · '+ingredients(q.units)
     total.textContent=priceText(q)
-    bonuses.textContent=orderText(q,vitals)
+    bonuses.textContent=orderText(q,vitals)+(q.buffs.every(Boolean)?' · All four perks for a long shift across farms.':'')
     const problem=meal?'Meal active':!available?'Equip a farm & house':q.price==null?'Unavailable':
       q.price>balance?'Not enough SEED':''
     order.disabled=!!problem

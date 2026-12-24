@@ -38,13 +38,7 @@ abstract contract Vitality is IVitality {
     // [11..14] bps modifiers, [15..20] action costs (hundredths), [21] hunger bps,
     // [22..39] satiety and stamina in whole points for four items then five dishes.
     // [40] hundredths per real hour, [41] whole points protected from time only.
-    uint32[42] private rules = [
-        uint32(100),100,360,60,10000,12500,15000,90,30,10,30,500,2000,5000,0,
-        150,60,140,100,100,1200,6000,
-        6,0,8,0,6,2,12,5,
-        7,3,16,32,68,44,34,16,100,100,
-        50,20
-    ];
+    uint32[42] private rules;
     // Energy has nine extra decimal places to preserve fractional recovery across actions.
     uint256 private constant SCALE = 1e9;
     uint256 private constant POINT = 100*SCALE;
@@ -88,7 +82,20 @@ abstract contract Vitality is IVitality {
     error StaleVitality();
     error InvalidVitals();
 
-    constructor(address home) { residence=IVitalHome(home); }
+    constructor(address home) {
+        residence=IVitalHome(home);
+        // Initial values fit in two bytes. Storage and administrator input
+        // remain uint32. Order matches the public rules above.
+        bytes memory initial =
+            hex"006400640168003c271030d43a98005a001e000a001e01f407d013880000"
+            hex"0096003c008c0064006404b01770"
+            hex"000600000008000000060002000c0005"
+            hex"00070003001000200044002c0022001000640064"
+            hex"00320014";
+        for(uint256 i;i<42;++i) {
+            rules[i]=uint32(uint8(initial[2*i]))*256+uint8(initial[2*i+1]);
+        }
+    }
 
     function vitalityRules() external view returns(uint32[42] memory,uint64) {
         return (rules,revision);

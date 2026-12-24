@@ -1,4 +1,4 @@
-import {readFiscal,policyState,villageAbi,mealNames,vitalityArgs,beerArgs} from './fiscal.mjs'
+import {demandArgs,readFiscal,policyState,villageAbi,mealNames,vitalityArgs,beerArgs} from './fiscal.mjs'
 // No arbitrary contract calls or keys. A verified manifest and the app's own ABI
 // identify allowed destinations. The target contracts always enforce permissions.
 import { checkTargets, confirmWalletTx } from './wallet-check.mjs?v=usdc1'
@@ -61,7 +61,7 @@ const allowed = {
   RoundPolicy: ['setPaused','setSpeed','setWishLimits','setMaxLifespan'],
   Marketplace: ['setFee'],
   Genesis: ['setBaseURI', 'setImageURI', 'setPrice'],
-  VillageEconomy:['setBeerRules','setMeal','setSeasonRule','setWeights','setVitalityRules'],
+  VillageEconomy:['setDemandRules','setBeerRules','setMeal','setSeasonRule','setWeights','setVitalityRules'],
   MonetaryPolicy:['fundEvent','configure','setKitchen','setConsumption','settle','withdrawOperations','queueReserve','cancelReserve','releaseReserve'],
   Treasury: withdrawalMethods, BuybackTreasury: withdrawalMethods, WishingPool:withdrawalMethods,
   ...Object.fromEntries(vaults.map((k) => [k, ['forward',...withdrawalMethods]])),
@@ -299,6 +299,7 @@ export function indexEvents(s, logs, contracts, addresses) {
         if(name==='Rested')item.label=(a[2]?'入睡':'起床')+' · 小屋 #'+a[1]
         if(name==='Ate')item.label='直接进食 · #'+a[1]+' × '+a[2]
         if(name==='MealSold')item.label='酒馆出售 '+mealNames[Number(a[1])]+' · 收入 '+formatUnits(a[2],2)+' SEED · 成本 '+formatUnits(a[3],2)+' SEED'
+        if(name==='DemandRulesChanged')item.label='村庄需求 · 库存缓冲 '+a[0]+' 基点 · 最低成交量 '+a[1]+' 基点 · 版本 '+a[2]
         if(name==='MealChanged')item.label='调整酒馆菜单 · '+mealNames[Number(a[0])]+' · 版本 '+a[1]
         if(name==='Spoiled')item.label='商品池腐损 · #'+a[0]+' × '+a[1]
         if(name==='SeasonChanged')item.label='调整季节需求与腐损 · #'+a[0]+' · 版本 '+a[1]
@@ -918,6 +919,11 @@ export async function openRound(wallet, data, m, account) {
           if(op.method==='listChecked'&&op.restock)return c.OfficialStore.stock(id,op.args[1],at)
           if(op.target==='VillageEconomy'){
             const v=c.VillageEconomy
+            if(op.method==='setDemandRules'){
+              check(state.fiscal.village.demandRules&&op.args.length===3,'本轮不支持这组村庄需求设置。')
+              demandArgs(op.args.slice(0,2),op.args[2])
+              return v.demandRules(at)
+            }
             if(op.method==='setBeerRules'){
               check(state.fiscal.village.beer,'此轮暂未开放酒馆酿造。')
               beerArgs(op.args.slice(0,4),op.args[4])

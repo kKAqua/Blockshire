@@ -50,6 +50,17 @@ contract VillageEconomy is Vitality {
     uint16 private activity;
     uint256 private observedDay;
 
+    // Both filters are opt-in. A change settles every due window under its
+    // previous rules. It cannot clear an existing alert or change accepted work.
+    struct DemandRules { uint16 stockBps; uint16 volumeBps; uint64 revision; }
+    DemandRules public demandRules = DemandRules(0,0,1);
+    event DemandRulesChanged(uint16 stockBps,uint16 volumeBps,uint64 revision);
+    function setDemandRules(uint16 stockBps,uint16 volumeBps,uint64 revision) external admin {
+        require(revision==demandRules.revision && stockBps<=5000 && volumeBps<=1000);
+        demandRules=DemandRules(stockBps,volumeBps,revision+1);
+        emit DemandRulesChanged(stockBps,volumeBps,revision+1);
+    }
+
     event MealChanged(uint8 indexed id,uint64 revision);
     event SeasonChanged(uint256 indexed id,uint64 revision);
     event WeightsChanged(uint64 revision);
@@ -62,37 +73,31 @@ contract VillageEconomy is Vitality {
     constructor(address home) Vitality(home) {
         policy=IVillageLedger(msg.sender);
         clock=IVillageClock(home);
-        // A bit per ingredient (wheat, egg, milk, berry). Each dish grants
-        // its own effect, the feast grants all four.
-        uint8[5] memory ingredients=[uint8(1),2,5,9,15];
-        uint16[4] memory boost=[uint16(2000),3000,800,2500];
-        // One byte per dish, in real hours. Operators may still set each timer in seconds.
+        // Bits select wheat, egg, milk and berries. The compact tables keep
+        // the ledger + child below the EIP-3860 creation limit.
+        bytes5 ingredients=0x010205090f;
         bytes5 hoursPerMeal=0x0102060306;
-        for(uint8 i;i<5;++i) {
-            Recipe storage r=menu[i];
+        bytes4 boosts=0x141e0819; // 20%, 30%, 8%, 25%
+        for(uint256 i;i<5;++i) {
+            Recipe storage r=menu[uint8(i)];
             r.secondsActive=uint32(uint8(hoursPerMeal[i]))*1 hours;
             r.markupBps=1000;
             r.revision=1;
-            for(uint8 j;j<4;++j){
-                if(ingredients[i]&(1<<j)!=0) r.units[j]=1;
-                if(i==4 || i==j) r.buffs[j]=boost[j];
+            for(uint256 j;j<4;++j){
+                if(uint8(ingredients[i])&(1<<j)!=0) r.units[j]=1;
+                if(i==4 || i==j) r.buffs[j]=uint16(uint8(boosts[j]))*100;
             }
         }
-        // Each byte holds a seasonal percentage, spring to winter. Store in basis points.
+        // One index per crop, then per animal product. Spring through winter
+        // are percentages. The last byte of each group is decay in tens of bps.
+        bytes27 group=0x000202020002010201010102010102020304050603060604050404;
+        bytes memory table=hex"69556e7802647d6450146964695f0a645a647808646964781e55506982006464646400";
         for(uint256 i;i<27;++i) {
-            uint256 id=i<16?4000+i:5984+i;
-            Rule storage r=seasons[id];
+            Rule storage r=seasons[i<16?4000+i:5984+i];
+            uint256 k=uint256(uint8(group[i]))*5;
             r.revision=1;
-            bytes4 rates;
-            if(id==4000||id==4004) { rates=0x69556e78; /* 105, 85, 110, 120 */ r.decay=20; }
-            else if(id==4006||id==4008||id==4009||id==4010||id==4012||id==4013) {
-                rates=0x647d6450; /* 100, 125, 100, 80 */ r.decay=200;
-            } else if(id<6000) { rates=0x6964695f; /* 105, 100, 105, 95 */ r.decay=100; }
-            else if(id==6000||id==6004) { rates=0x645a6478; /* 100, 90, 100, 120 */ r.decay=80; }
-            else if(id==6001||id==6007||id==6009||id==6010) { rates=0x64696478; /* 100, 105, 100, 120 */ r.decay=300; }
-            else if(id==6002||id==6008) rates=0x55506982; /* 85, 80, 105, 130 */
-            else rates=0x64646464; /* 100, 100, 100, 100 */
-            for(uint256 j;j<4;++j) r.factors[j]=uint16(uint8(rates[j]))*100;
+            r.decay=uint16(uint8(table[k+4]))*10;
+            for(uint256 j;j<4;++j) r.factors[j]=uint16(uint8(table[k+j]))*100;
         }
     }
 

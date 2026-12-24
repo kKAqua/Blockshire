@@ -776,6 +776,8 @@ test('browser deployment, twenty-two transactions and Circle-only activation on 
     'function meal(uint8) view returns(uint16[4],uint16[4],uint32,uint16,uint64)',
     'function quoteMeal(uint8) view returns(uint256,uint256)',
     'function vitalityRules() view returns(uint32[42],uint64)',
+    'function demandRules() view returns(uint16,uint16,uint64)',
+    'function seasonRule(uint256) view returns(uint16[4],uint16,uint64)',
     'function beerRules() view returns(uint16,uint16,uint16,uint32,uint64)'
   ],provider)
   const {menuDefaults}=await import('../../../frontend/ver-004/game/tavern.mjs')
@@ -786,6 +788,19 @@ test('browser deployment, twenty-two transactions and Circle-only activation on 
   const pilot=await import('./pilot-balance-vitals.mjs')
   const {currentMenu}=await import('./pilot-balance.mjs')
   const planned=villageDefaults([]).menu
+  assert.deepEqual(Array.from(await village.demandRules(),Number),[0,0,1])
+  // Independently verify all compact constructor tables on a fresh chain.
+  const {createMarket,goodsIds}=await import('../../../frontend/ver-004/game/monetary.mjs')
+  const opening=createMarket(null,0),ledger=at('MonetaryPolicy')
+  assert.equal(goodsIds.length,27)
+  for (const id of goodsIds) {
+    const {stock,reserve,demand}=opening.pools[id]
+    const [[x,y],[base,cents,need],[factors,decay,rev]]=await Promise.all([
+      ledger.pools(id),ledger.terms(id),village.seasonRule(id)])
+    assert.deepEqual([x,y,base,cents,need].map(Number),[stock,100*reserve,stock,100*reserve,demand])
+    assert.deepEqual([...factors,decay].map(Number),opening.seasonRules[id])
+    assert.equal(rev,1n)
+  }
   assert.deepEqual(menuDefaults(),planned)
   const [[vital],beer]=await Promise.all([village.vitalityRules(),village.beerRules()])
   for(const values of [vitalityDefaults,tools.defaultVitality,pilot.vitalsDefaults])

@@ -3,7 +3,9 @@
 import {beerAbi,readBeer} from './beer.mjs'
 import {vitalityAbi,readVitals,foodIds} from './vitality.mjs'
 import {mealNames} from './tavern.mjs'
+import {deliveryIds,deliveryThreshold} from './monetary.mjs'
 const villageAbi=[...vitalityAbi,...beerAbi,
+  'function demandRules() view returns(uint16,uint16,uint64)',
   'function policy() view returns(address)',
   'function meal(uint8) view returns(uint16[4],uint16[4],uint32,uint16,uint64)',
   'function effects(address) view returns(uint16[4],uint64,uint8)',
@@ -18,6 +20,7 @@ const abi=[
   'function seed() view returns(address)',
   'function game() view returns(address)',
   'function goods() view returns(address)',
+  'function terms(uint256) view returns(uint32,uint32,uint16,uint16,bool,uint64,uint64,uint32)',
   'function pools(uint256) view returns(uint128 stock,uint128 reserve)',
   'function quote(uint256,bool,uint128) view returns(uint256 gross,uint256 tax,uint256 total)',
   'function trade(uint256,bool,uint128,uint256,uint256)'
@@ -66,6 +69,24 @@ export async function curveTerms(ctx,id,buy,qty){
   const impact=qty*10000n/denominator
   const limit=((total/cent*(buy?102n:98n)+(buy?99n:0n))/100n||1n)*cent
   return {gross,tax,total,impact,limit,deadline:BigInt(Math.floor(Date.now()/1000)+120)}
+}
+
+// The board is the authority. A failed optional read or an older release
+// leaves the generic zero-reward message in place and never enables acceptance.
+export async function explainPausedOrders(c,offers,at){
+  const paused=offers.filter(t=>!t.reward&&!t.taken&&deliveryIds.includes(t.item))
+  if(!paused.length||!c.Village?.demandRules||!c.Monetary?.terms)return
+  let rules
+  try{rules=await c.Village.demandRules(at)}catch{return}
+  if(!rules?.[0]||rules[0]>5000n)return
+  await Promise.all([...new Set(paused.map(t=>t.item))].map(async id=>{
+    try{
+      const [[stock],[opening]]=await Promise.all([c.Monetary.pools(id,at),c.Monetary.terms(id,at)])
+      const threshold=deliveryThreshold(id,opening,rules[0])
+      if(opening>0n&&stock>=threshold)for(const t of paused)if(t.item===id)
+        t.stockPause='Village stock is '+stock+'. New requests pause at '+threshold+'. Accepted tasks stay valid.'
+    }catch{/* No inventory explanation without both readings. */}
+  }))
 }
 
 // Keep the recipe and the last service count on the same board snapshot.

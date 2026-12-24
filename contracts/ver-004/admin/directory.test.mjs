@@ -31,6 +31,7 @@ test('settings and search cover each rule, type, material and design without dup
     assert.equal(search(all,query)[0].actions[0].act,'vitality')
   for(const query of ['小麦 啤酒','setBeerRules','#6100','wheat beer'])assert.equal(search(all,query)[0].actions[0].act,'beer')
   for(const query of ['付费菜单','牛奶面包','盛宴','setMeal'])assert.equal(search(all,query)[0].actions[0].act,'menuPreview')
+  for(const query of ['村庄订单','库存缓冲','setDemandRules'])assert.equal(search(all,query)[0].actions[0].act,'demandPreview')
   assert.equal(search(all,'极限寿命').length,27)
   assert.equal(search(all,'setAnimalTerms').length,11)
   assert.equal(search(all,'活体收购 鸡')[0].actions[0].v,'6-1-5000')
@@ -146,7 +147,9 @@ test('only Dashboard can publish map and loadout rules. Editor and Studio share 
   await admin.saveEconomy(plan,0)
   assert.equal((await load('editor')).read('economy').vitality,undefined)
   assert.equal((await load('admin','true')).get('Farm/1/6100'),undefined)
-  const next={...plan,vitality:[...defaultVitality],beer:[4,10,20,600],kitchen:[3,2,1,0]}
+  const next={...plan,vitality:[...defaultVitality],beer:[4,10,20,600],kitchen:[3,2,1,0],demandRules:[100,100]}
+  for(const terms of [null,[1],[5001,0],[100,1001],[-1,0],[0,1.2],[0,0,0],['1',0]])
+    assert.throws(()=>admin.saveEconomy({...next,demandRules:terms},1))
   assert.throws(()=>admin.saveEconomy({...next,kitchen:[3,2,0,1]},1))
   for(const beer of [[0,9,9,1],[2,0,0,100],[101,5,6,0],[3,7,8,86401],[3,7,8,'10'],[3,12,12,1800,1]])
     assert.throws(()=>admin.saveEconomy({...next,beer},1))
@@ -190,6 +193,7 @@ test('only Dashboard can publish map and loadout rules. Editor and Studio share 
   await assert.rejects(admin.saveEconomy(next,1),{status:409})
   for(const tool of ['studio','assets','editor']){
     const bs=await load(tool)
+    assert.deepEqual(bs.read('economy').demandRules,next.demandRules)
     assert.deepEqual(bs.read('economy').beer,next.beer)
     assert.deepEqual(bs.read('economy').vitality,next.vitality)
     assert.throws(()=>bs.saveEconomy(next,2))

@@ -130,8 +130,12 @@ test('The checked-in Solidity opening arrays match the model and the two new top
   const policy=await source('MonetaryPolicy')
   const village=await source('VillageEconomy')
   const r=simulate({n:0,days:1})
-  for (const [field,data] of [['x',r.stock],['price',r.prices],['demand',r.demand]]) {
-    assert.ok(policy.includes('memory'+field+'=['+data.join(',')+']'),field)
+  const rows=policy.match(/memoryopenings=([^;]+);/)[1].replaceAll('hex','').replaceAll('"','')
+  assert.match(rows,/^[0-9a-f]{216}$/)
+  const records=Buffer.from(rows,'hex')
+  for (let i=0;i<27;i++) {
+    const row=records.readUInt32BE(4*i)
+    assert.deepEqual([row>>>20,(row>>>12)&255,row&4095],[r.stock[i],r.prices[i],r.demand[i]])
   }
   assert.ok(village.includes('balances=[140000,40000,20000]'))
   assert.ok(village.includes('weights=[6000,3000,1000]'))
@@ -193,8 +197,11 @@ import { defaultVitality } from '../../../tools/toolbox/vitality-rules.mjs'
 test('The simulator starts from the same 42 rules as the contract, client and toolbox', async () => {
   const {readFile}=await import('node:fs/promises')
   const src=await readFile(new URL('../src/Vitality.sol',import.meta.url),'utf8')
-  const defaults=src.match(/private\s+rules\s*=\s*\[([^\]]+)\]/)[1]
-    .replace(/uint32\((\d+)\)/g,'$1').replace(/_/g,'').split(',').map(Number)
+  const values=src.match(/bytes memory initial =([^;]+);/)[1]
+  const encoded=Array.from(values.matchAll(/hex"([0-9a-f]+)"/g),match=>match[1]).join('')
+  assert.equal(encoded.length,42*4)
+  const buf=Buffer.from(encoded,'hex')
+  const defaults=Array.from({length:42},(_,i)=>buf.readUInt16BE(2*i))
   assert.equal(defaults.length,42)
   assert.deepEqual(defaults,vitalsDefaults)
   assert.deepEqual(vitalityDefaults,vitalsDefaults)

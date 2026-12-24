@@ -433,6 +433,7 @@ test(
     await assert.rejects(user.prepare({target:'OfficialStore',method:'burnProduce',args:[4000,1,1,0]}),/权限/)
     await assert.rejects(user.prepare({target:'FarmBalance',method:'setCropRule',args:[]}),/权限/)
     await assert.rejects(user.prepare({target:'VillageEconomy',method:'setVitalityRules',args:[[...defaultVitality],'1'],block:user.state.block}),/权限/)
+    await assert.rejects(user.prepare({target:'VillageEconomy',method:'setDemandRules',args:[100,100,'1'],block:user.state.block}),/权限/)
     await assert.rejects(user.prepare({target:'VillageEconomy',method:'setBeerRules',args:[2,15,22,600,'1'],block:user.state.block}),/权限/)
     await assert.rejects(user.prepare({target:'VillageEconomy',method:'setMeal',args:[],block:user.state.block}),/权限/)
     await assert.rejects(user.prepare({target:'MonetaryPolicy',method:'fundEvent',args:[],block:user.state.block}),/权限/)
@@ -462,6 +463,7 @@ test(
     assert.deepEqual(v.menu.map(m=>m.values),villageDefaults([]).menu.map(d=>d.flat()))
     assert.ok(v.menu.every(m=>m.quote&&BigInt(m.quote[1])>BigInt(m.quote[0])))
     assert.equal(v.cpi,null)
+    assert.deepEqual(v.demandRules,{values:[0,0],revision:'1'})
     assert.deepEqual(v.beer.values,[3,12,12,1800])
     assert.equal(v.beer.brewed,'0')
     assert.equal(v.beer.drunk,'0')
@@ -474,6 +476,7 @@ test(
     vitality[40]=125
     vitality[41]=15
     const changes=[
+      ['setDemandRules',[100,100,v.demandRules.revision]],
       ['setBeerRules',[4,10,20,900,v.beer.revision]],
       ['setVitalityRules',[vitality,v.vitality.revision]],
       ['setMeal',[0,[2,0,0,0],[2000,0,0,0],18000,1100,v.menu[0].revision]],
@@ -509,13 +512,14 @@ test(
     assert.deepEqual(configured.fiscal.village.balances,[seed(1400),seed(400),seed(195)])
     assert.deepEqual(configured.fiscal.pools[4000].cycle.values,[10000,9000,11000,11000,25])
     assert.deepEqual(configured.fiscal.village.menu[0].values,[2,0,0,0,2000,0,0,0,18000,1100])
+    assert.deepEqual(configured.fiscal.village.demandRules,{values:[100,100],revision:'2'})
     assert.deepEqual(configured.fiscal.village.beer.values,[4,10,20,900])
     assert.equal(BigInt(configured.fiscal.village.beer.revision),BigInt(v.beer.revision)+1n)
     assert.deepEqual(configured.fiscal.village.vitality.values,vitality)
     assert.deepEqual(Array.from(await x.contracts.VillageEconomy.satietyClock(guest.address,{blockTag:configured.block})),
       [false,125n,15n,10000n,420n])
     assert.equal(BigInt(configured.fiscal.village.vitality.revision),BigInt(v.vitality.revision)+1n)
-    for(const name of ['BeerRulesChanged','VitalityChanged','WeightsChanged','SeasonChanged','MealChanged','EventFunded'])
+    for(const name of ['DemandRulesChanged','BeerRulesChanged','VitalityChanged','WeightsChanged','SeasonChanged','MealChanged','EventFunded'])
       assert.ok(configured.history.some(e=>e.event===name&&e.label))
     assert.deepEqual(configured.fiscal.kitchen,[4,3,2,1])
     assert.ok(configured.history.some(e=>e.event==='KitchenChanged'&&e.label.includes('酒馆配方')))

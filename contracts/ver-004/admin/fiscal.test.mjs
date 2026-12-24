@@ -244,3 +244,57 @@ test('brewery reads rules and actual production and consumption at one block, ha
   await assert.rejects(readBeer({...v,brewed:pin(2n)},at),/饮用/)
   await assert.rejects(readBeer({...v,beerRules(){throw Error('offline')}},at),/offline/)
 })
+
+import {demandArgs,readDemand,demandForecast} from './fiscal.mjs'
+test('inventory and two-way rules preserve the version and distinguish a missing legacy getter from a broken RPC',async()=>{
+  const abi=new Interface(villageAbi),rev=(1n<<64n)-1n,at={blockTag:923}
+  const args=demandArgs(['5000','1000'],rev)
+  const decoded=abi.decodeFunctionData('setDemandRules',abi.encodeFunctionData('setDemandRules',args))
+  assert.deepEqual(Array.from(decoded),[5000n,1000n,rev])
+  assert.deepEqual(await readDemand({demandRules(p){assert.equal(p,at);return decoded}},at),
+    {values:[5000,1000],revision:String(rev)})
+  assert.equal(await readDemand({},at),null)
+  for(const e of [{code:'CALL_EXCEPTION',data:'0x'},{code:'BAD_DATA',value:'0x'}])
+    assert.equal(await readDemand({demandRules(){throw e}},at),null)
+  await assert.rejects(readDemand({demandRules(){throw Error('offline')}},at),/offline/)
+  await assert.rejects(readDemand({demandRules(){return [1,1]}},at))
+  for(const v of [null,[],[1],[1,2,3],[5001,0],[1,1001],[1,-1],['1e1',1],[0.5,100],[[],0],['',0]])
+    assert.throws(()=>demandArgs(v,1))
+  for(const r of [0,1n<<64n,-1])assert.throws(()=>demandArgs([0,0],r))
+})
+test('the same demand preview handles exact boundaries, acute imbalances and irreversible alerts',()=>{
+  const test=(id,stock,buys,sells,values=[100,100],x=1600)=>demandForecast(id,{x,stock,buys,sells},values)
+  const high=test(4000,1616,8,8)
+  assert.equal(high.trigger,1616n)
+  assert.equal(high.minimum,16n)
+  assert.equal(high.hold,true)
+  assert.equal(high.alert,true)
+  assert.equal(test(4000,1615,8,7).alert,false)
+  assert.equal(test(4000,1615,8,7).hold,false)
+  assert.equal(test(4000,1700,6,14).alert,false)
+  assert.equal(test(4000,1700,7,13).alert,true)
+  assert.equal(test(4000,1700,1,1,[0,0]).alert,true)
+  assert.equal(test(4000,1700,1,1,[0,0]).hold,false)
+  for(const id of [4000,4001,4002,4004,6000,6001]){
+    const p=test(id,446,1,2,[100,100],441)
+    assert.equal(p.hold,true)
+    assert.equal(p.trigger,446n)
+    assert.equal(p.minimum,5n)
+  }
+  for(const id of [0,7000,7001,4006,6002])assert.equal(test(id,1800,100,0).hold,false)
+  assert.equal(test(4000,1700,2n**63n,2n**63n).total,2n**64n)
+})
+
+import {deliveryThreshold,refillReview} from '../../../frontend/ver-004/game/monetary.mjs'
+test('all 27 pool previews match the client at exact, rounded and disabled thresholds',()=>{
+  for(const [id,p] of Object.entries(demoFiscal().pools)){
+    for(const [buffer,volume] of [[0,0],[1,1],[100,100],[4999,999],[5000,1000]]){
+      const limit=deliveryThreshold(id,p.x,buffer)
+      for(const [bought,sold] of [[0,0],[1,1],[3,7],[4,6],[50,50],[1600,1600]]){
+        const state=demandForecast(id,{...p,buys:bought,sells:sold},[buffer,volume])
+        assert.equal(state.trigger,limit)
+        assert.equal(state.alert,refillReview({...p,bought,sold},volume))
+      }
+    }
+  }
+})

@@ -2,6 +2,7 @@ import {readGarden} from '../garden.mjs?v=003rc5'
 import {check} from '../deploy-core.mjs'
 
 import {ids} from './tool-actions.mjs?v=003rc5'
+import {explainPausedOrders} from './commodity.mjs'
 export {vendors,operation} from './tool-actions.mjs?v=003rc5'
 
 export async function readBoard(c, a, account, provider, onboarding, snapshot) {
@@ -36,7 +37,7 @@ export async function readBoard(c, a, account, provider, onboarding, snapshot) {
     }))
     for (const row of batch) if (row) { npcs.push(row[0]); offers.push(row[1]) }
   }
-  const tasks = await Promise.all(slots.map(task))
+  const [tasks] = await Promise.all([Promise.all(slots.map(task)),explainPausedOrders(c,offers,at)])
   const tools = await Promise.all(ids.map(async id => {
     const [held, claimed, wear, uses, [, , terms]] = await Promise.all([
       c.Items.balanceOf(account,id,at), c.Workshop.claimed(account,id,at), c.Workshop.wear(account,id,at),

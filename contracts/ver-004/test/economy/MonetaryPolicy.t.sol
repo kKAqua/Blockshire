@@ -75,6 +75,92 @@ contract MonetaryPolicyTest is EconomyFixture {
         assert(items.balanceOf(address(ledger),6001)==80+milk);
         _check();
     }
+    function _bothSides(uint128 sale,uint128 purchase) private {
+        _sell(sale);
+        vm.startPrank(ALICE);
+        (,,uint256 due)=ledger.quote(4000,true,purchase);
+        ledger.trade(4000,true,purchase,due,clock.getBlockTimestamp()+120);
+        vm.stopPrank();
+    }
+    function _paused() private view returns(bool value) {
+        (,,,,value,,,)=ledger.terms(4000);
+    }
+    function testDemandChangesRequireOwnerBoundsAndFreshRevision() public {
+        VillageEconomy v=ledger.village();
+        (uint16 a,uint16 b,uint64 r)=v.demandRules();
+        assert(a==0 && b==0 && r==1);
+        vm.startPrank(BOB);
+        vm.expectRevert();v.setDemandRules(100,100,r);
+        vm.stopPrank();
+        vm.expectRevert();v.setDemandRules(5001,0,r);
+        vm.expectRevert();v.setDemandRules(0,1001,r);
+        v.setDemandRules(5000,1000,r);
+        vm.expectRevert();v.setDemandRules(0,0,r);
+        (a,b,r)=v.demandRules();
+        assert(a==5000 && b==1000 && r==2);
+    }
+    function testOrderBufferAtExactThresholdAndLegacyOffSwitch() public {
+        VillageEconomy v=ledger.village();
+        v.setDemandRules(100,0,1);
+        _sell(15);
+        assert(ledger.questValue(4000,5,20 ether)>0);
+        _sell(1);
+        assert(ledger.questValue(4000,5,20 ether)==0);
+        assert(ledger.questValue(7001,2,16 ether)>0);
+        assert(ledger.questValue(0,3,6 ether)==6 ether);
+        _sellGood(6000,4);
+        assert(ledger.questValue(6000,3,30 ether)>0);
+        _sellGood(6000,1);
+        assert(ledger.questValue(6000,3,30 ether)==0);
+        v.setDemandRules(0,0,2);
+        assert(ledger.questValue(4000,5,20 ether)>0 && ledger.questValue(6000,3,30 ether)>0);
+        _check();
+    }
+    function testStockFilterAllowsAcceptedOrderButStopsNewRewards() public {
+        _diner();
+        NpcBoard board=NpcBoard(game.npcBoard());
+        NpcBoard.Task memory offer;
+        for(uint256 i;i<128;++i){
+            uint256 id=board.addNpc("Produce","crop",32,3);
+            offer=board.dailyTask(id);
+            if(offer.item==4000)break;
+        }
+        assert(offer.item==4000 && offer.reward>0);
+        vm.startPrank(ALICE);
+        board.acceptAtTerms(offer.npcId,offer.day,offer.units,offer.reward);
+        vm.stopPrank();
+        _sell(16);
+        ledger.village().setDemandRules(100,100,1);
+        assert(board.dailyTask(offer.npcId).reward==0 && board.reservedRewards()==offer.reward);
+        _grantStock(items,ALICE,4000,offer.units);
+        vm.startPrank(address(items));
+        ledger.recordProduction(1,ALICE,4000,offer.units);
+        vm.stopPrank();
+        uint256 before=seed.balanceOf(ALICE);
+        vm.startPrank(ALICE);
+        items.setApprovalForAll(address(board),true);
+        board.deliver(offer.npcId,offer.day);
+        vm.stopPrank();
+        assert(board.reservedRewards()==0 && seed.balanceOf(ALICE)==before+offer.reward);
+        _check();
+    }
+    function testBidirectionalMinimumStickyAlertsAndCloseBeforeEdit() public {
+        _diner();
+        VillageEconomy v=ledger.village();
+        v.setDemandRules(0,100,1);
+        _bothSides(8,7); _next(); assert(!_paused()); // 15 < 1% of 1,600
+        _bothSides(14,6); _next(); assert(!_paused()); // exactly 30%
+        _bothSides(8,8);
+        clock.warp((ledger.lastDay()+1)*1 days);
+        v.setDemandRules(0,1000,2); // settle previous eligible volume of 16
+        assert(_paused());
+        _next(); assert(_paused());
+        ledger.setConsumption(4000,600,false);
+        assert(!_paused());
+        v.setDemandRules(0,0,3);
+        _bothSides(1,1); _next(); assert(_paused());
+        _check();
+    }
     function testKitchenRequiresWholeMealsAndNeverSpendsBaseInventory() public {
         _kitchenOnly();
         _sell(12);_sellGood(6000,9);_guests(5);

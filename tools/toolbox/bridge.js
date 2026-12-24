@@ -173,6 +173,7 @@
   // Each entry previews one pool in isolation, using the same global budget.
   function validEconomy(v){
     if(v?.target!=null&&!positive(v.target,1,65535))return false
+    if(v?.demandRules!==undefined&&(!list(v.demandRules,2)||!v.demandRules.every((n,i)=>positive(n,0,i?1000:5000))))return false
     if(v?.kitchen!==undefined&&(!list(v.kitchen,4)||!v.kitchen.every((v,i)=>positive(v,i===1||i===2?1:0,i?100:1000))))return false
     if(v?.budget!==undefined&&(!list(v.budget,3)||!v.budget.every(n=>positive(n,0,10000))||v.budget.reduce((a,b)=>a+b)!==10000))return false
     if(v?.menu!==undefined&&(!list(v.menu,5)||!v.menu.every(row=>list(row,4)&&
@@ -184,7 +185,7 @@
     if(v?.vitality!==undefined&&!validVitality(v.vitality))return false
     if(v?.beer!==undefined&&(!list(v.beer,4)||!v.beer.every((n,i)=>positive(n,i===0?1:0,[100,1000,1000,86400][i]))||
        !(v.beer[1]||v.beer[2])))return false
-    const additions=['budget','menu','seasonRules','vitality','beer'].filter(k=>v?.[k]!==undefined)
+    const additions=['budget','menu','seasonRules','vitality','beer','demandRules'].filter(k=>v?.[k]!==undefined)
     if(!shape(v,[...additions,'schema','cap','supply','rateBps','activityBps',...(v?.target===undefined?[]:['target']),...(v?.kitchen===undefined?[]:['kitchen']),'cpiBps','dayLimit','taxBps','p2pBps','income','shares','pools'])||
       v.schema!==1||!positive(v.cap)||!positive(v.supply,0,v.cap)||!positive(v.dayLimit,0,v.cap)||
       !positive(v.income,0,v.supply)||!positive(v.cpiBps,0)||!positive(v.rateBps,0,10000)||

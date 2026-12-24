@@ -1,5 +1,5 @@
 import {mealItems, dishRole, dishEffect, defaultBeer, beerLabels, checkedBeer, beerSummary, defaultVitality, formGroups, displayRule, parseVitality, foodIds, nutrition, vitalitySummary, fullMinutes, satietyPreview} from './vitality-rules.mjs'
-import {treasuryForecast, economy, issuance, quote, kitchenForecast, tavernGoods,mealTitles,menuQuote,villageForecast,villageDefaults} from './economy.mjs'
+import {checkedDemand,demandForecast,treasuryForecast, economy, issuance, quote, kitchenForecast, tavernGoods,mealTitles,menuQuote,villageForecast,villageDefaults} from './economy.mjs'
 
 const wheat = 'Farm/1/4000'
 const kitchenFields=['每日上限 · 餐','每餐小麦','每餐鸡蛋','每餐牛奶 · 0 可选']
@@ -12,7 +12,7 @@ const initialPrices = [4,6,7,9,8,25,11,5,9,18,42,26,8,20,37,34,10,37,21,26,11,27
 const demand = [600,250,400,200,300,100,200,500,200,100,50,75,250,100,50,50,400,75,100,80,100,60,50,50,50,50,50]
 const goodsIds = stock.map((_,i)=>i<16?4000+i:5984+i)
 function sample(){
-  return {...villageDefaults(goodsIds),vitality:[...defaultVitality],beer:[...defaultBeer],schema:1,cap:240000,supply:77000,rateBps:75,activityBps:10000,target:13,kitchen:[3,2,1,1],
+  return {...villageDefaults(goodsIds),vitality:[...defaultVitality],beer:[...defaultBeer],schema:1,cap:240000,supply:77000,rateBps:75,activityBps:10000,target:13,demandRules:[0,0],kitchen:[3,2,1,1],
     cpiBps:10000,dayLimit:1000,taxBps:100,p2pBps:200,income:10000,
     shares:[7500,1000,500,500,500],pools:Object.fromEntries(goodsIds.map((id,i)=>
       ['Farm/1/'+id,{stock:stock[i],reserve:stock[i]*initialPrices[i]}]))}
@@ -66,8 +66,8 @@ const styles = `
   button{cursor:pointer}
   button:first-child{color:#142339;background:#8ff5e0;font-weight:bold}
   button:disabled{cursor:default;opacity:.48}
-  #error,#vitalityError,#beerError,#menuError{color:#ffb59d}
-  #vitality,#brewery,#paidMenu{scroll-margin-top:120px}
+  #error,#demandError,#vitalityError,#beerError,#menuError{color:#ffb59d}
+  #demandPanel,#vitality,#brewery,#paidMenu{scroll-margin-top:120px}
   #paidMenu summary:focus-visible{outline-offset:-3px;border-radius:12px}
   .dish{border-top:1px solid #344962;padding:10px 0}
   .dish strong{font-size:15px;color:#ffe1a0}
@@ -75,7 +75,7 @@ const styles = `
   .dish summary{font-size:13px;color:#8ff5e0;padding:8px 10px}
   .dish details{margin-top:7px}
   #compare,#usage{white-space:pre-line;line-height:1.75}
-  #menuNotice{color:#8ff5e0}
+  #demandNotice,#menuNotice{color:#8ff5e0}
   #brewery{margin-top:10px}
   #brewery summary:focus-visible{outline-offset:-3px;border-radius:12px}
   #brewery p{line-height:1.6}
@@ -125,6 +125,22 @@ class EconomyView extends HTMLElement {
             ${this.asset?'':metric('gross','税前总额')+metric('tax','交易税')+metric('total','<span id="direction">玩家实收</span>')}
           </div>
           <p id="projection" aria-live="polite"></p>
+          ${this.admin?`<details id="demandPanel"><summary>村庄委托与补池 · 需求试算</summary><section>
+            <p>两项门槛均按开池库存计算，100 基点为 1%。库存达到开池量加缓冲后，暂停该品种新单。已接单、浇水、饲料和肥料委托不变。</p>
+            <div class="grid">${numeric('buffer','库存缓冲 · 0–5000 基点')}${numeric('volume','最低成交量 · 0–1000 基点')}</div>
+            <p>0 表示不设对应门槛。双向成交合计达到最低量且较少一侧超过 30% 时，日结暂停补池。解除仍需人工复核。</p>
+            <div class="grid">${numeric('trialBuys','本期买入 · 份')}${numeric('trialSells','本期卖出 · 份')}</div>
+            <p>本期买卖量只用于当期预警演算，不修改库存，不写入草稿。</p>
+            <p id="demandHint" aria-live="polite"></p>
+            <p id="demandError" role="alert"></p>
+            <label>盛宴试算配方<select id="feastTrial">
+              <option value="standard">4 麦 2 蛋 1 莓</option>
+              <option value="light">3 麦 1 蛋 1 莓</option>
+            </select></label>
+            <p>两种方案均持续 3 小时，加价 10%。按开池库存估算分别为 51.91 和 36.41 SEED，实际价格随商品池变化。</p>
+            <nav><button type="button" id="trialDemand">试算新方案</button><button type="button" id="saveDemand">保存并同步整份试算</button></nav>
+            <p id="demandNotice" role="status"></p>
+          </section></details>`:'<p id="demandHint"></p>'}
           ${this.asset?'':`<h4>酒馆日用 · UTC</h4>
             ${this.admin?`<div class="grid">${kitchenFields.map((k,i)=>numeric('meal'+i,k)).join('')}</div>`:''}`}
           <p id="kitchen"></p>
@@ -190,7 +206,7 @@ class EconomyView extends HTMLElement {
       }
       this.shadowRoot.querySelector('section').oninput = e=>{
         if(e.target.id==='item')return
-        if(this.admin && !['quantity','side'].includes(e.target.id)){
+        if(this.admin && !['quantity','side','trialBuys','trialSells'].includes(e.target.id)){
           this.dirty = true
           this.put('notice','')
           if(['stock','reserve'].includes(e.target.id)){
@@ -202,7 +218,19 @@ class EconomyView extends HTMLElement {
     }
     if(this.admin){
       this.el('example').onclick = ()=>this.load(true)
-      this.el('save').onclick = this.el('saveMenu').onclick = this.el('saveBeer').onclick = this.el('saveVitality').onclick = ()=>this.save()
+      this.el('trialDemand').onclick=()=>{
+        if(this.saving||this.stale)return
+        const [wheat,eggs]=this.el('feastTrial').value==='light'?[3,1]:[4,2]
+        if(!window.confirm('仅载入沙盒草稿。库存缓冲与最低成交量各 1%，公共厨房牛奶改为可选。盛宴改为 '+wheat+' 小麦、'+eggs+' 鸡蛋、1 草莓，持续 3 小时，加价 10%。保留已设效果与其余参数。保存后才同步，不会发起交易。'))return
+        this.el('buffer').value=100
+        this.el('volume').value=100
+        this.el('meal3').value=0
+        for(const [i,n] of [[0,wheat],[1,eggs],[2,0],[3,1],[8,10800],[9,1000]])this.el('dish4-'+i).value=n
+        this.dirty=true
+        this.put('notice','已载入需求试算，保存后才会同步。')
+        this.refresh()
+      }
+      this.el('save').onclick = this.el('saveDemand').onclick = this.el('saveMenu').onclick = this.el('saveBeer').onclick = this.el('saveVitality').onclick = ()=>this.save()
       this.el('editRecovery').onclick = ()=>{
         this.showVitality()
         const meals=this.el('vitality30').closest('details')
@@ -234,6 +262,7 @@ class EconomyView extends HTMLElement {
     this.load()
     if(this.admin&&new URL(location.href).searchParams.get('vitality')==='1')this.showVitality()
     if(this.admin&&new URL(location.href).searchParams.get('beer')==='1')this.showBeer()
+    if(this.admin&&new URL(location.href).searchParams.get('demand')==='1')this.showDemand()
     if(this.admin&&new URL(location.href).searchParams.get('menu')==='1')this.showMenu()
     this.off = bs.on(e=>{
       if(e.topic!=='economy'||!e.remote)return
@@ -254,9 +283,10 @@ class EconomyView extends HTMLElement {
   put(id,value){
     this.el(id).textContent=value
     if(this.admin&&['notice','error'].includes(id))
-      for(const group of ['vitality','beer','menu'])this.el(group+(id==='notice'?'Notice':'Error')).textContent=value
+      for(const group of ['vitality','beer','menu','demand'])this.el(group+(id==='notice'?'Notice':'Error')).textContent=value
   }
   showVitality(){this.expand('vitality')}
+  showDemand(){this.expand('demandPanel')}
   showMenu(){this.expand('paidMenu')}
   showBeer(){this.expand('brewery')}
   expand(id){
@@ -268,7 +298,7 @@ class EconomyView extends HTMLElement {
   }
   populateMenu(menu){menu.forEach((dish,i)=>dish.flat().forEach((n,j)=>{this.el('dish'+i+'-'+j).value=n}))}
   populateVitality(values){values.forEach((n,i)=>{this.el('vitality'+i).value=displayRule(n,i)})}
-  lockSave(locked){this.el('save').disabled=this.el('saveVitality').disabled=this.el('saveMenu').disabled=this.el('saveBeer').disabled=locked}
+  lockSave(locked){this.el('saveDemand').disabled=this.el('save').disabled=this.el('saveVitality').disabled=this.el('saveMenu').disabled=this.el('saveBeer').disabled=locked}
   number(id){
     const v = this.el(id).value.trim()
     return /^\d+$/.test(v) && Number.isSafeInteger(+v) ? +v : NaN
@@ -277,7 +307,7 @@ class EconomyView extends HTMLElement {
     this.version = this.bs.version('economy')
     this.plan = example ? sample() : this.bs.read('economy') ?? sample()
     const defaults=sample()
-    for(const k of ['target','kitchen','budget','menu','seasonRules','vitality','beer'])this.plan[k]??=defaults[k]
+    for(const k of ['demandRules','target','kitchen','budget','menu','seasonRules','vitality','beer'])this.plan[k]??=defaults[k]
     this.dirty = example
     this.stale = false
     this.put('revision',this.version)
@@ -285,6 +315,8 @@ class EconomyView extends HTMLElement {
       this.populateVitality(this.plan.vitality)
       this.plan.beer.forEach((v,i)=>{this.el('beer'+i).value=v})
       for(const k of Object.keys(fields))this.el(k).value = this.plan[k]
+      this.el('buffer').value=this.plan.demandRules[0]
+      this.el('volume').value=this.plan.demandRules[1]
       this.plan.kitchen.forEach((v,i)=>{this.el('meal'+i).value=v})
       this.plan.budget.forEach((n,i)=>{this.el('fund'+i).value=n})
       this.populateMenu(this.plan.menu)
@@ -295,6 +327,8 @@ class EconomyView extends HTMLElement {
   }
   loadPool(){
     this.pool = this.plan.pools[this.key] || sample().pools[wheat]
+    this.buys=this.sells=0n
+    if(this.admin)this.el('trialBuys').value=this.el('trialSells').value=0
     this.put('message','')
     if(this.admin){
       this.plan.seasonRules[this.key.split('/').at(-1)].forEach((n,i)=>{this.el('cycle'+i).value=Number.isNaN(n)?'':n})
@@ -309,6 +343,7 @@ class EconomyView extends HTMLElement {
     const p=this.plan
     p.beer=checkedBeer(beerLabels.map((_,i)=>this.number('beer'+i)))
     p.vitality=parseVitality(i=>this.el('vitality'+i).value)
+    p.demandRules=checkedDemand([this.number('buffer'),this.number('volume')])
     p.budget=categories.map((_,i)=>this.number('fund'+i))
     if(p.budget.reduce((a,b)=>a+b)!==10000)throw Error('三项公共预算权重须合计 10000 bp。')
     p.menu=mealTitles.map((name,i)=>{
@@ -338,7 +373,8 @@ class EconomyView extends HTMLElement {
   }
   refresh(){
     this.put('error','')
-    for(const id of ['kitchen','season','usage','food'])this.put(id,'')
+    if(this.admin)this.el('trialDemand').disabled=this.saving||this.stale
+    for(const id of ['demandHint','kitchen','season','usage','food'])this.put(id,'')
     if(!this.asset){
       this.put('vitalityHint','')
       this.put('beerHint','')
@@ -374,6 +410,12 @@ class EconomyView extends HTMLElement {
       this.put('unit',price(BigInt(state.stock)*100n,state.reserve))
       const id=Number(this.key.split('/').at(-1)),ingredient=ingredients.indexOf(id)
       const food=foodIds.indexOf(id)
+      const buys=this.admin?this.number('trialBuys'):this.buys,sells=this.admin?this.number('trialSells'):this.sells
+      if(this.admin&&(!Number.isSafeInteger(buys)||!Number.isSafeInteger(sells)))throw Error('本期买入和卖出请填非负整数。')
+      const guard=demandForecast(id,{stock:state.stock,x:stock[goodsIds.indexOf(id)],buys,sells},p.demandRules)
+      const order=guard.eligible?(guard.trigger===null?'未设委托库存门槛':(guard.hold?'暂停新委托':'可发新委托')+' · 库存达 '+guard.trigger+' 份暂停'):'此商品无直接交货委托'
+      this.put('demandHint',order+'。补池预警的最低成交量'+(guard.minimum?'为 '+guard.minimum+' 份':'不限')+'。'+
+        (this.asset?'买卖中较少一侧须超过 30%。':'本期买卖合计 '+guard.total+' 份，'+(guard.alert?'日结将暂停补池，需复核。':'未触发双向预警。')))
       if(this.asset&&id===4000)this.put('food','酒馆酿造 · '+beerSummary(p.beer))
       if(food!==-1)this.put('food','直接进食每份 · '+nutrition(p.vitality,food))
       let kitchen=0n
@@ -452,6 +494,8 @@ class EconomyView extends HTMLElement {
     try{
       const {total,side,tax}=this.order
       const state=this.market.trade(this.order,total)
+      if(side==='buy')this.buys+=BigInt(this.order.quantity)
+      else this.sells+=BigInt(this.order.quantity)
       this.refresh()
       this.put('message',`第 ${state.revision} 笔已模拟 · 上笔实${side==='buy'?'付':'收'} ${coins(total)} SEED，税款 ${coins(tax)} 已计入本轮净收入。切换商品会重置本轮。`)
     }catch{this.put('error','本次模拟未成交，请重新核对资金与报价。')}

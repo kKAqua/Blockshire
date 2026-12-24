@@ -8,7 +8,7 @@ import {toolPrice,toolLife,seedWei} from './practice.mjs?v=multifarm1'
 // Disposable practice farms. No account, provider, signer or real inventory.
 import {createPractice,planting,settleDay,produceIds,produceQuote,tradeProduce,careTime,chickenTicks,troughMinimum,practiceTools,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat,listChicken,animalFee,chickenQuote,tradeChicken,animalBudget,animalQuote,sellChicken,watchPracticeRules} from './practice.mjs?v=multifarm1'
 import {mealNames,mealBonus,renderMenu,activeMeal,orderText,priceText,effectText,ingredients,drawCost} from './tavern.mjs'
-import {kitchenText,kitchenExample,mealQuote,purchaseMeal,practicePantry} from './monetary.mjs'
+import {kitchenText,kitchenExample,mealQuote,purchaseMeal,practicePantry,villagePreview} from './monetary.mjs'
 import {allFields,talentNames,flatten,specialRow,petBase} from '../talents.mjs'
 import {practiceRelease} from './practice-release.mjs?v=multifarm1'
 import {practiceFarms,propertyCaps} from './practice-farms.mjs?v=multifarm1'
@@ -538,6 +538,10 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
       const id=produceIds[key],name=({wheat:'Wheat',sugarcane:'Sugarcane',potato:'Potato',eggs:'Eggs',milk:'Milk',carrot:'Carrot',corn:'Corn',strawberry:'Strawberry'})[key]
       const pool=farm.market.pools[id]
       entry(id,name,farm[key]+' in bag · '+pool.stock+' in stock · '+pool.reserve+' SEED reserve')
+      if(editorMode){
+        const status=villagePreview(farm.market,id)
+        if(status)line(status,'study-note')
+      }
       for(const side of ['sell','buy']){
         const sell=side==='sell'
         if(sell&&!farm[key])continue

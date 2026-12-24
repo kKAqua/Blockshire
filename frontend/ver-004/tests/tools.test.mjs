@@ -151,3 +151,34 @@ test('Tavern menu shows active effects and ingredient prices, allows review only
   assert.match(text(),/Omelette · 20% less well water/)
   assert.ok(host.all().find(n=>n.textContent==='Meal active').disabled)
 })
+
+test('A paused offer shows the pinned stock reason, while an older accepted one can still be delivered',async t=>{
+  const {explainPausedOrders}=await import('../game/commodity.mjs')
+  const {host,ctx,state,text}=setup(t)
+  const at={blockTag:97},calls=[]
+  const c={Village:{demandRules:tag=>{assert.equal(tag,at);return [100n,100n,1n]}},
+    Monetary:{
+      terms:(id,tag)=>{calls.push(id);assert.equal(tag,at);return [1600n]},
+      pools:(id,tag)=>{calls.push(id);assert.equal(tag,at);return [1616n]}
+    }}
+  ctx.rows.push({collection:'Farm',id:4000,name:'Wheat'})
+  const offer={npcId:2n,day:1n,item:4000,expiresDay:8n,reward:0n,units:5n,progress:0n}
+  const prior={...offer,day:0n,reward:2n*10n**18n,progress:5n}
+  const rows=[offer,{...offer,npcId:3n},prior,{...offer,taken:true},{...offer,item:7001},{...offer,item:0,water:true}]
+  await explainPausedOrders(c,rows,at)
+  assert.deepEqual(calls,[4000,4000])
+  assert.equal(rows[1].stockPause,offer.stockPause)
+  assert.ok(rows.slice(2).every(t=>!t.stockPause))
+  Object.assign(state,{day:1n,offers:[offer],tasks:[prior],available:100n*10n**18n})
+  renderErrands(host,ctx)
+  assert.match(text(),/Village stock is 1616/)
+  assert.doesNotMatch(text(),/Could you help|Reward · 0 SEED/)
+  assert.ok(!host.all().some(n=>n.textContent==='Accept'))
+  assert.ok(host.all().some(n=>n.textContent==='Deliver'))
+  const other={...offer,stockPause:undefined}
+  await explainPausedOrders({},[other],at)
+  c.Village.demandRules=()=>{throw Error('Previous release')}
+  await explainPausedOrders(c,[other],at)
+  assert.equal(other.stockPause,undefined)
+  assert.equal(other.reward,0n)
+})

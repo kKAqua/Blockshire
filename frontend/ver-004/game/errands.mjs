@@ -209,12 +209,12 @@ export function renderErrands(host,ctx){
     const copy=box(spot,'')
     note(copy,(npc?.name||'Former resident')+' · Day '+(t.day+1n))
     el(copy,'h3',title)
-    if(!t.reward){note(card,'This request is paused. Check back another day.',true);return}
-    el(card,'b','Reward · '+money(t.reward))
     if(paidToday){
       note(card,'Completed today. Visit again next game day.')
       return
     }
+    if(!t.reward){note(card,t.stockPause||'This request is paused. Check back another day.',true);return}
+    el(card,'b','Reward · '+money(t.reward))
     if(t.water){
       if(!active)note(card,'Water a growing crop or record rain. One task advances per game day. Days need not be consecutive. Collect at most one watering reward per UTC day.')
       else {
@@ -281,6 +281,7 @@ export function renderErrands(host,ctx){
       el(card,'h3',npc.name)
       const active=tasks.some(u=>matches(t,u))
       note(card,t.taken?(active?'In progress':'Completed today'):
+        !t.reward?(t.water?'Watering':name(t.item))+' · '+(t.stockPause||'Requests paused.'):
         (t.water?'Water crops for '+t.units+(t.units===1n?' day':' days'):t.units+' × '+name(t.item))+' · '+money(t.reward))
       button(box(card,'actions'),'Talk',()=>open('npc',{npcId:Number(npc.id)}),true)
     }
@@ -363,7 +364,7 @@ export function renderErrands(host,ctx){
   const services=labels.filter((_,i)=>bits(npc.categories,1<<i))
   const talk=el(board,'article')
   const greeting=trade?'I handle '+services.join(', ')+'. ':''
-  el(talk,'p',greeting+(offer&&!offer.taken?'Could you help me with something today?':
+  el(talk,'p',greeting+(offer&&offer.reward&&!offer.taken?'Could you help me with something today?':
     accepted.length?'How are those errands going?':'Thanks for stopping by.'))
   const actions=box(talk,'actions')
   const tools=s.tools.some(t=>vendors(s.npcs,t.id).includes(npc))

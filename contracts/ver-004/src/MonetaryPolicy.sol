@@ -138,18 +138,28 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
         initialized=true;
         lastDay=block.timestamp/1 days;
         lastSlot=block.timestamp/6 hours;
-        uint16[27] memory x=[uint16(1600),400,800,240,500,80,300,824,260,135,60,90,300,110,65,80,441,80,85,80,160,60,45,55,50,50,50];
-        uint16[27] memory price=[uint16(4),6,7,9,8,25,11,5,9,18,42,26,8,20,37,34,10,37,21,26,11,27,33,33,30,39,46];
-        uint16[27] memory demand=[uint16(600),250,400,200,300,100,200,500,200,100,50,75,250,100,50,50,400,75,100,80,100,60,50,50,50,50,50];
+        // Each row is [opening stock:12 | SEED price:8 | daily demand:12].
+        // 16 crop rows then 11 livestock products. Deployment tests check
+        // each decoded field against the independent game configuration.
+        bytes memory openings =
+            hex"64004258190060fa320071900f0090c81f40812c0501906412c0b0c8338051f4"
+            hex"104090c80871206403c2a03205a1a04b12c080fa06e140640412503205022032"
+            hex"1b90a1900502504b055150640501a0500a00b06403c1b03c02d2103203721032"
+            hex"0321e032032270320322e032";
         uint256[] memory ids=new uint256[](27);
         uint256[] memory amounts=new uint256[](27);
         for(uint256 i;i<27;++i){
             uint256 id=_id(i);
             ids[i]=id;
-            amounts[i]=x[i];
-            uint32 y=uint32(x[i])*price[i]*100;
-            pools[id]=Rules.Pool(x[i],y);
-            terms[id]=Terms(x[i],y,demand[i],0,false,0,0,0);
+            uint256 row;
+            // Only the low four bytes are used. Every read stays within
+            // the padded allocation if aligned to the END of its row.
+            assembly ("memory-safe") { row := and(mload(add(openings,mul(add(i,1),4))),0xffffffff) }
+            uint32 x=uint32(row>>20);
+            uint32 y=x*uint8(row>>12)*100;
+            amounts[i]=x;
+            pools[id]=Rules.Pool(uint128(x),y);
+            terms[id]=Terms(x,y,uint16(row&4095),0,false,0,0,0);
             liquidity+=y;
         }
         require(liquidity==7_300_000);
@@ -292,6 +302,10 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
             uint256 b=id==7000?6001:4004;
             return Math.min(ceiling,Math.min(_value(a,units*2),_value(b,units)));
         }
+        // New raw-goods commissions stop when there is enough inventory.
+        // Accepted rewards are held by NpcBoard and never repriced here.
+        (uint256 buffer,,)=village.demandRules();
+        if(buffer!=0 && uint256(pools[id].stock)*10000>=uint256(terms[id].stock)*(10000+buffer))return 0;
         return Math.min(ceiling,_value(id,units));
     }
     function _value(uint256 id,uint256 units) private view returns(uint256){
@@ -348,10 +362,11 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
         Recipe memory recipe=kitchen;
         (uint256 servings,uint256 milkUsed)=_planMeals(day-1,recipe);
         uint8 current=village.season();
+        (,uint256 volumeBps,)=village.demandRules();
         for(uint256 i;i<27;++i){
             uint256 id=_id(i);
             uint256 food=id==4000?recipe.wheat:id==6000?recipe.eggs:0;
-            _closePool(id,day,Math.max(91,plots),id==6001?milkUsed:servings*food,current);
+            _closePool(id,day,Math.max(91,plots),id==6001?milkUsed:servings*food,current,volumeBps);
         }
         lastMealDay=day-1;
         lastMeals=servings;
@@ -375,11 +390,12 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
         n=Math.min(n,milk/r.milk);
         milk=n*r.milk;
     }
-    function _closePool(uint256 id,uint256 day,uint256 population,uint256 food,uint8 current) private {
+    function _closePool(uint256 id,uint256 day,uint256 population,uint256 food,uint8 current,uint256 volumeBps) private {
         Terms storage t=terms[id];
         Rules.Pool storage p=pools[id];
         closePrice[id][day-1]=uint256(p.seed)*1e6/p.stock;
-        if(Math.min(t.buys,t.sells)*100>(uint256(t.buys)+t.sells)*30){
+        uint256 volume=uint256(t.buys)+t.sells;
+        if(volume*10000>=uint256(t.stock)*volumeBps && Math.min(t.buys,t.sells)*100>volume*30){
             t.paused=true;
             emit RefillControl(id,t.demand,true);
         }

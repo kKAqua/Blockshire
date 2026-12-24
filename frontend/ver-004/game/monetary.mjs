@@ -20,7 +20,7 @@ const cents = x=>Math.round(x*100)
 const valid = (v,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=0&&v<=max
 const check = ok=>{if(!ok)throw new RangeError('Invalid market terms or insufficient stock.')}
 export function defaultPlan(){
-  return {schema:1,cap:240000,supply:77000,rateBps:75,activityBps:10000,target:13,kitchen:[3,2,1,1],
+  return {schema:1,cap:240000,supply:77000,rateBps:75,activityBps:10000,target:13,kitchen:[3,2,1,1],demandRules:[0,0],
     budget:[6000,3000,1000],menu:menuDefaults(),seasonRules:Object.fromEntries(goodsIds.map(id=>[id,defaultSeason(id)])),
     cpiBps:10000,dayLimit:1000,taxBps:100,p2pBps:200,income:10000,
     shares:[7500,1000,500,500,500],pools:Object.fromEntries(goodsIds.map((id,i)=>
@@ -31,6 +31,7 @@ export function updateMarket(m,p){
   const v={...defaultPlan(),...p}
   check(valid(v.taxBps,9999)&&valid(v.p2pBps,9999)&&valid(v.rateBps,10000)&&valid(v.dayLimit,240000)
     &&valid(v.target,65535)&&v.target>0&&v.shares.length===5&&v.shares.every(x=>valid(x,10000))&&v.shares.reduce((a,b)=>a+b,0)===10000)
+  check(Array.isArray(v.demandRules)&&v.demandRules.length===2&&valid(v.demandRules[0],5000)&&valid(v.demandRules[1],1000))
   check(Array.isArray(v.kitchen)&&v.kitchen.length===4&&valid(v.kitchen[0],1000)
     &&ingredients.every((_,i)=>valid(v.kitchen[i+1],100)&&(i===2||v.kitchen[i+1]>0)))
   check(Array.isArray(v.budget)&&v.budget.length===3&&v.budget.every(n=>valid(n,10000))&&v.budget.reduce((a,b)=>a+b,0)===10000)
@@ -52,6 +53,7 @@ export function updateMarket(m,p){
   m.restore=restore
   m.menu=v.menu.map(([units,buffs,time,markup])=>[units.slice(),buffs.slice(),time,markup])
   m.kitchen=[...v.kitchen]
+  m.demandRules=[...v.demandRules]
   for(const k of ['taxBps','rateBps','dayLimit','p2pBps','target'])m[k]=v[k]
   m.shares=[...v.shares]
   return m
@@ -175,6 +177,30 @@ export function kitchenExample(kitchen,withMilk=true,source){
     return {id,kitchen:p.kitchenUsed,village:p.villageUsed,left:p.stock-p.x}
   })}
 }
+// The stock gate applies to fresh produce requests only. Never invalidate a
+// reservation, block a market sale or confuse an inventory cap with a refill pause.
+export const deliveryIds=[4000,4001,4002,4004,6000,6001]
+export function deliveryThreshold(id,opening,bps){
+  if(!deliveryIds.includes(Number(id))||!bps)return null
+  const base=BigInt(opening)
+  return base+(base*BigInt(bps)+9999n)/10000n
+}
+export function refillReview(p,volumeBps){
+  const buy=BigInt(p.bought),sell=BigInt(p.sold),total=buy+sell
+  return total*10000n>=BigInt(p.x)*BigInt(volumeBps)&&(buy<sell?buy:sell)*100n>total*30n
+}
+export function villagePreview(m,id){
+  const p=m.pools[id]
+  const [stockBps,volumeBps]=m.demandRules??[0,0]
+  const threshold=deliveryThreshold(id,p.x,stockBps)
+  const lines=[]
+  if(threshold!==null)lines.push(BigInt(p.stock)>=threshold?
+    'New requests paused at '+threshold+' in stock. Accepted tasks stay valid.':
+    'New requests pause at '+threshold+' in stock.')
+  if(p.paused)lines.push('Pool refills paused for review.')
+  else if(refillReview(p,volumeBps))lines.push('Current trades would pause refills at the next UTC close.')
+  return lines.join(' ')
+}
 function settle(m,day){
   let farms=0,plots=0
   for(let i=1;i<=7;i++){farms+=count(m.active,day-i);plots+=count(m.plots,day-i)}
@@ -209,7 +235,7 @@ function settle(m,day){
     p.spoiled=Math.floor(loss/10000)
     p.stock-=p.spoiled
     p.decayCarry=loss%10000
-    if(Math.min(p.bought,p.sold)*100>(p.bought+p.sold)*30)p.paused=true
+    if(refillReview(p,m.demandRules?.[1]??0))p.paused=true
     p.bought=p.sold=0
     p.need=p.paused||p.stock*10<p.x||p.reserve*10<p.y?0:Math.max(0,Math.min(p.y*15,p.y*100-cents(p.reserve)))
   }

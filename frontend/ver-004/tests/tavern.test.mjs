@@ -292,3 +292,46 @@ test('Admin edits to timing, effect, servings and service price are reflected on
   assert.deepEqual(active.buffs,fresh.buffs)
   assert.equal(s.market.mealsSold,1)
 })
+
+test('Single-meal refill and bag guidance respect price, stock, real cooldown and current recovery caps',async()=>{
+  const {menuAdvice,orderText}=await import('../game/tavern.mjs')
+  const s=createPractice(),v=s.vitals,menu=s.market.menu.map((_,i)=>mealQuote(s.market,i))
+  const bag={stock:[2n,0n,0n,0n],beer:{units:1n,next:105,rules:[3,12,12,1800]}}
+  assert.deepEqual(menuAdvice(menu,v,bag),{full:null,snack:''})
+  v.stamina=2000;v.satiety=2500
+  assert.equal(menuAdvice(menu,v,bag,100,104).full.id,4)
+  assert.equal(menuAdvice(menu,v,bag,100,104).snack,'')
+  assert.match(menuAdvice(menu,v,bag,100,105).snack,/Wheat Beer/)
+  assert.equal(menuAdvice(menu,v,bag,68,105).full,null)
+  assert.match(orderText(menu[4],v),/Unused at cap · 25 satiety, 20 stamina/)
+  v.stamina=10000
+  assert.match(menuAdvice(menu,v,bag).snack,/Carrot/)
+  v.satiety=9500
+  assert.equal(menuAdvice(menu,v,bag).full.id,0)
+  menu[0].price=undefined
+  assert.equal(menuAdvice(menu,v,bag).full.id,1)
+  assert.match(menuAdvice(menu,v,bag).snack,/fill both bars/)
+  assert.equal(bag.beer.units,1n)
+  assert.equal(bag.stock[0],2n)
+  assert.equal(s.market.mealsSold,0)
+})
+
+test('Three-hour Feast trial prices the full four wheat, two eggs and berry order, without a milk requirement',()=>{
+  const s=createPractice(),m=s.market,p=defaultPlan()
+  const old=mealQuote(m,4,0)
+  p.menu[4][0]=[4,2,0,1]
+  p.menu[4][2]=10800
+  p.demandRules=[100,100]
+  p.kitchen[3]=0
+  updateMarket(m,p)
+  s.seed=200
+  m.pools[6001].stock=1
+  assert.throws(()=>purchaseMeal(s,old,0),/changed/)
+  const q=mealQuote(m,4,0)
+  assert.deepEqual(q.units,[4,2,0,1])
+  assert.deepEqual(q.parts,[1605,2010,0,1104])
+  assert.equal(q.price,51.91)
+  assert.equal(purchaseMeal(s,q,0).until,10800)
+  assert.equal(m.unallocated,4.72)
+  assert.deepEqual(mealGoods.map(id=>m.pools[id].stock),[1596,439,1,299])
+})

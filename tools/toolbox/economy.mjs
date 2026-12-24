@@ -269,3 +269,25 @@ export function treasuryForecast(receipts,shares,weights,balances=[140000,40000,
   const overflow=a.npc-publicTotal+a.savings-savings
   return {...a,npc:publicTotal,savings,market:a.market+overflow,topups,overflow}
 }
+
+// The admin and the two previews use the same integer thresholds. Neither
+// state changes existing deliveries nor clears a previous manual pause.
+export function checkedDemand(values){
+  check(Array.isArray(values)&&values.length===2,'请填写两项村庄需求参数。')
+  return Array.from(values,(v,i)=>{
+    const n=Number(v),max=i?1000:5000
+    check(['number','string','bigint'].includes(typeof v)&&/^\d+$/.test(String(v))&&
+      Number.isSafeInteger(n)&&n<=max,'请填写 0–'+max+' 之间的整数基点。')
+    return n
+  })
+}
+export function demandForecast(id,{stock,x,buys=0,sells=0},values){
+  const [stockBps,volumeBps]=checkedDemand(values).map(BigInt)
+  const eligible=[4000,4001,4002,4004,6000,6001].includes(Number(id))
+  const opening=positive(x),b=uint(buys),s=uint(sells),total=b+s
+  const trigger=eligible&&stockBps>0n?opening+ceil(opening*stockBps,BPS):null
+  const minimum=ceil(opening*volumeBps,BPS)
+  const twoWay=(b<s?b:s)*100n>total*30n
+  return {eligible,trigger,hold:trigger!==null&&uint(stock)>=trigger,minimum,total,twoWay,
+    alert:twoWay&&total>=minimum}
+}

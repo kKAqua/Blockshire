@@ -179,7 +179,9 @@ function farm(w, z, h, o) {
     const death = hardy ? 0 : z===0 ? .08 : .03
     const loss = storm*.05+death*cold
     const yieldFactor = 1.04-storm-cold+storm*.95*.7+cold*(1-death)*(hardy ? 1.2 : z===0 ? .6 : .75)
-    return { i, time: [minutes(0),minutes(o.plan?.effects[2]??400)], loss, yieldFactor, repeat: [6,12,13].includes(i) }
+    const fertilizer=Math.floor(cfg.fertilizerBps*(BPS+hero.fertilize+cfg.houses[h].fertilize)/BPS)
+    const accelerated=[0,o.plan?.effects[2]??400].map(v=>minutes(v+fertilizer))
+    return { i, accelerated, time: [minutes(0),minutes(o.plan?.effects[2]??400)], loss, yieldFactor, repeat: [6,12,13].includes(i) }
   }).filter(c => c.time[0]>0)
   const breeds = cfg.breeds.map((b,i) => b[region] && b.blocks*b[region]/300<=60*w.hours ? i : -1)
     .filter(i => i!==-1)
@@ -212,6 +214,15 @@ export function waterToolAfterTap(points,tap) {
   return (left-Math.min(first,spent))/BPS
 }
 
+// Match the game in integer basis points. Zero preserves the old behavior.
+export function canRequest(stock,opening,buffer) {
+  return !buffer || stock*BPS < opening*(BPS+buffer)
+}
+export function shouldReview(buys,sells,opening,volumeBps) {
+  const volume=buys+sells
+  return volume*BPS>=opening*volumeBps && Math.min(buys,sells)*100>volume*30
+}
+
 // Keep the historical 25% model and its old tool replacement convention
 // isolated in the archive. All new trials use the contract wear rules.
 export function simulate(input={}) {
@@ -222,6 +233,10 @@ export function historical(input = {}) {
 }
 function runModel(input,legacyWear,replay) {
   const o = {...defaults,...input}
+  const {stockBps=0,volumeBps=0,questLimit=100}=o
+  assert.ok(Number.isSafeInteger(questLimit)&&questLimit>=0&&questLimit<=5000)
+  assert.ok(Number.isSafeInteger(stockBps)&&stockBps>=0&&stockBps<=5000)
+  assert.ok(Number.isSafeInteger(volumeBps)&&volumeBps>=0&&volumeBps<=1000)
   const plots=o.plotPrices, hoePrice=o.hoePrice??toolPrices[7004]
   assert.ok(Number.isSafeInteger(hoePrice) && hoePrice>=1 && hoePrice<=1_000_000)
   const {weeklySpendBps=0, buffer=500, useGoods=false}=o.voluntary??{}
@@ -309,6 +324,8 @@ function runModel(input,legacyWear,replay) {
   let eventTotal=0, eventBlocked=0, retireBlocked=0, wellOver=0
   let daily=0, issued=0, cpi=null, shadow=null, totalFees=0, totalCosts=0, recycled=0
   const rows=[], close=[], menuCounts=menu.map(()=>0)
+  const fertilizerInputs=zeros()
+  let blockedOrders=0, fertilizerUsed=0, fertilizerPaid=0, replacements=0, toolSpend=0
   const festival=zeros(), localGoods=[0,1,2,3,4,7,8,16]
   let voluntarySpend=0, ingredientsPaid=0
   // Demand sensitivity only. Never a tax, an extra player reward, or an
@@ -362,6 +379,7 @@ function runModel(input,legacyWear,replay) {
   function gear(w,k,cost) {
     if (w.tools[k]+1e-7>=cost) return true
     if (!spend(w,toolPrices[7002+k]*SEED)) return false
+    replacements++; toolSpend+=toolPrices[7002+k]*SEED
     w.tools[k]=durability[k]+(legacyWear?0:w.tools[k])
     return true
   }
@@ -371,12 +389,13 @@ function runModel(input,legacyWear,replay) {
   function deliver(w,i,q) {
     const terms=deliveries[i]
     if (!terms || w.delivered || q<terms[0]) return 0
+    if (!canRequest(x[i],stock[i],stockBps)) {blockedOrders++;return 0}
     const [units,ceiling]=terms
     const spot=quote(x[i],y[i],units,true,o.tax)
     if (!spot) return 0
     const seven=sum(history.map(h=>h[i]))+(7-history.length)*prices[i]*SEED*1e6
     const prize=Math.min(ceiling*SEED,spot.net,Math.floor(seven*units/7e6))
-    if (!prize || today+prize>100*SEED || prize>36*SEED) return 0
+    if (!prize || today+prize>questLimit*SEED || prize>36*SEED) return 0
     w.delivered=true
     if (funds[0]<prize) { refused++; return 0 }
     w.reward=prize
@@ -611,8 +630,25 @@ function runModel(input,legacyWear,replay) {
           const score=profit/length*(.65+.7*draw())
           if (score>high) { best=option; high=score }
         }
+        // Optional use only if an otherwise idle plot can finish a profitable
+        // single harvest before logout. Compare actual egg/milk order totals.
+        let input=null
+        if (o.useFertilizer && !best && !f.bags && w.cash>=5*SEED) {
+          const recipes=[[16,2],[17,1]].map(([id,n])=>({id,n,cost:quote(x[id],y[id],n,true,o.tax)?.net}))
+            .filter(t=>t.cost>0).sort((a,b)=>a.cost-b.cost)
+          const meal=recipes[0]
+          if(meal)for (const option of f.cycles) {
+            const {i,time,accelerated,repeat,yieldFactor}=option,c=cfg.crops[i]
+            if (repeat||time[boost]<=left||accelerated[boost]>left||accelerated[boost]<=0)continue
+            const bill=c.seedCost*SEED+meal.cost
+            if(w.cash<bill)continue
+            const net=(quote(x[i],y[i],c.units,false,o.tax)?.net??0)*yieldFactor-bill-SEED
+            const score=net/accelerated[boost]
+            if(score>high){best=option; high=score; input=meal}
+          }
+        }
         if (!best) break
-        const i=best.i, time=best.time[boost]*(next ? 1.25 : 1)
+        const i=best.i, time=input?best.accelerated[boost]:best.time[boost]*(next ? 1.25 : 1)
         if (time>left+1e-6) break
         let cost=4*wearFactor(elapsed)
         // Reserve enough wear if the meal expires during this cycle.
@@ -623,6 +659,10 @@ function runModel(input,legacyWear,replay) {
         const canNeed=legacyWear ? cost : 3*cost/4+1/BPS
         const sickleWear=legacyWear && !o.vitality ? wear : 1
         if (!gear(w,0,canNeed) || !gear(w,4,sickleWear)) break
+        if (input) {
+          if(w.cash<input.cost+cfg.crops[i].seedCost*SEED || !trade(w,input.id,input.n,true))break
+          fertilizerInputs[input.id]+=input.n; fertilizerUsed++; fertilizerPaid+=input.cost
+        }
         if (!next) {
           if (f.bags) f.bags--
           else if (!spend(w,cfg.crops[i].seedCost*SEED)) break
@@ -734,6 +774,7 @@ function runModel(input,legacyWear,replay) {
     if (f.fields>=2 && f.fields<9) {
       const need=useHoe(hoe[f.fields-1]), cost=w.tools[2]<need ? hoePrice : 0
       if (charge(plots[f.fields-1]+cost,true)) {
+        if (cost) {replacements++; toolSpend+=cost*SEED}
         if (cost) w.tools[2]=durability[2]+(legacyWear?0:w.tools[2])
         w.tools[2]-=need
         w.dates[f.fields-1]=day
@@ -806,7 +847,7 @@ function runModel(input,legacyWear,replay) {
     const sample=basket.map(i => Math.floor(y[i]*1e6/x[i]))
     let valid=true
     for (let i=0; i<x.length; i++) {
-      const alarming=bought[i]+sold[i]>=Math.max(o.minVolume,Math.ceil(stock[i]*o.fraction)) && Math.min(bought[i],sold[i])*100>(bought[i]+sold[i])*30
+      const alarming=bought[i]+sold[i]>=Math.max(o.minVolume,Math.ceil(stock[i]*o.fraction)) && shouldReview(bought[i],sold[i],stock[i],volumeBps)
       if (alarming) { alarms++; endPause[i]=day+o.review }
       bought[i]=sold[i]=0
       if (basket.includes(i) && (endPause[i]>=day || x[i]*10<stock[i] || y[i]*10<initial[i])) valid=false
@@ -887,12 +928,12 @@ function runModel(input,legacyWear,replay) {
         busy+=session.busy
         if (session.active) active++
         if (questsRng()<o.quest && session.busy) {
-          if (today+6*SEED<=100*SEED && w.reward+6*SEED<=36*SEED && funds[0]>=6*SEED) {
+          if (today+6*SEED<=questLimit*SEED && w.reward+6*SEED<=36*SEED && funds[0]>=6*SEED) {
             today+=6*SEED
             funds[0]-=6*SEED
             tasks+=6*SEED
             w.cash+=6*SEED
-          } else if (today+6*SEED<=100*SEED && w.reward+6*SEED<=36*SEED) refused++
+          } else if (today+6*SEED<=questLimit*SEED && w.reward+6*SEED<=36*SEED) refused++
         }
         if (o.retire && f.animals.length && day-f.animals[0]>=14 && !breedsSold.has(f.animal) && breedsSold.size<3) {
           const age=day-f.animals[0]
@@ -919,7 +960,7 @@ function runModel(input,legacyWear,replay) {
     }
     for (let i=0;i<stock.length;i++) {
       assert.equal(gathered[i],delivered[i]+own[i]+marketSales[i]+unsold[i]+(i===0?ownWheat:0))
-      assert.equal(retail[i]+fodder[i]+(i===0?boughtWheat:0),marketSales[i]-flow[i])
+      assert.equal(retail[i]+fodder[i]+fertilizerInputs[i]+(i===0?boughtWheat:0),marketSales[i]-flow[i])
     }
     if (o.beer) {
       assert.equal(ownWheat+boughtWheat,brewed*o.beer[0])
@@ -931,14 +972,14 @@ function runModel(input,legacyWear,replay) {
       Number.isInteger(s.satiety) && s.satiety>=0 && s.satiety<=100*r[1] &&
       tools.every(n=>n>=-1e-7)))
     assert.equal(sum(wallets.map(w=>w.state.satiety)),wallets.length*100*r[1]+mealSatisfaction+rawSatisfaction+beerSatisfaction-manual-passive)
-    assert.ok(today<=100*SEED)
+    assert.ok(today<=questLimit*SEED)
     minQuest=Math.min(minQuest,funds[0])
-    if (today>=95*SEED) fullDays++
+    if (questLimit && today>=questLimit*95) fullDays++
     weeklyDemand(day)
     // Additional cash-only counterfactual: under this same income, could
-    // NPCs have reserved the entire 100/day even on days with fewer offers?
-    const reserved=Math.min(100*SEED,shadowQuests)
-    if (reserved<100*SEED) taskGap++
+    // NPCs have reserved the entire daily allowance even on days with fewer offers?
+    const reserved=Math.min(questLimit*SEED,shadowQuests)
+    if (reserved<questLimit*SEED) taskGap++
     shadowQuests=Math.min(caps[0],shadowQuests-reserved+
       Math.floor(Math.floor(receipts*o.shares[1]/BPS)*o.publicWeights[0]/100))
     const quota=daily
@@ -956,6 +997,7 @@ function runModel(input,legacyWear,replay) {
     const ref=sum(basket.map((i,j)=>weights[j]*ratios[i]))/BPS
     const progress=key=>wallets.length ? rank(wallets.map(w=>w[key] || day+1)) : null
     rows.push({
+      blockedOrders, fertilizerUsed, fertilizerPaid:fertilizerPaid/SEED, replacements, toolSpend:toolSpend/SEED,
       voluntarySpend:voluntarySpend/SEED,ingredientsPaid:ingredientsPaid/SEED,festivalUnits:sum(festival),
       packed,carried,onHand:brewed-drunk,wheat:x[0],eggs:x[16],berries:x[6],mealsAtFull,brewed,drunk,ownWheat,boughtWheat,wheatSpend:wheatSpend/SEED,wheatLoss:wheatLoss/SEED,
       gainBeer:gainBeer/100,beerSatisfaction:beerSatisfaction/100,
@@ -986,7 +1028,7 @@ function runModel(input,legacyWear,replay) {
     festival:festival[i],gathered:gathered[i],spoil:spoil[i],village:village[i],kitchen:kitchen[i],served:served[i]
   }))
   const delta=snapshots ? runModel({...o,deliver:false},false,{wallets,snapshots}) : []
-  return {festival,gathered,delivered,own,retail,fodder,marketSales,unsold,rows,last:rows.at(-1),x,y,flow,served,kitchen,village,spoil,menuCounts,initial,stock,prices,demand,users,pools,delta}
+  return {festival,fertilizerInputs,gathered,delivered,own,retail,fodder,marketSales,unsold,rows,last:rows.at(-1),x,y,flow,served,kitchen,village,spoil,menuCounts,initial,stock,prices,demand,users,pools,delta}
 }
 
 // Measure n versus n-1 plots after the actual unlock, with no further
