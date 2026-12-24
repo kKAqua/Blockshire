@@ -25,6 +25,9 @@ const components=a=>{
   return out
 }
 const byKey=new Map(published.catalog.map(a=>[a.key,a]))
+// Crafted items are outside the historical draw catalog.
+const beerKey='Farm/1/6100'
+byKey.set(beerKey,{key:beerKey,id:6100,collection:'Farm',revision:1,assets:{},traits:[]})
 const files=new Map(published.paths.map(p=>[published.files[p]||p,p]))
 const absolute=p=>new URL('../../editor/art/'+p,import.meta.url).href
 const defaults=Object.fromEntries(Array.from(files,([file,path])=>[path,absolute(file)]))
@@ -196,6 +199,11 @@ export function composeDesign(rows=[],project,records=[]){
   const updates=new Map(published.catalog.map(base=>[base.key,install(art,cast,base,revisions.get(base.key))]))
   const resolved=rows.map(row=>{
     const key=row.collection+'/1/'+row.id
+    if(key===beerKey){
+      const base=byKey.get(key),override=revisions.get(key)
+      art[studio(base,'image')]=raster(override?.image)?override.image:row.image
+      return {...row,...install(art,cast,base,override)}
+    }
     const update=updates.get(key)
     // Same art as the Editor, also bundled with the game for standalone builds.
     if(['Items/1/7004','Items/1/7005','Items/1/7006'].includes(key)&&update?.revision===1&&row.image){
@@ -242,7 +250,7 @@ async function saved(env){
         if(p?.format==='blockshire-editor')return p
       }
     }),
-    fromStore(env,DB,'records',async get=>(await Promise.all(published.catalog.map(a=>get('final:'+a.key)))).filter(r=>finalized(r)))
+    fromStore(env,DB,'records',async get=>(await Promise.all(Array.from(byKey.keys(),key=>get('final:'+key)))).filter(r=>finalized(r)))
   ])
   return {project,records:finals||[],sync:{editor:!!project,studio:!!finals}}
 }

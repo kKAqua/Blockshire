@@ -100,7 +100,7 @@ for(const path of changed){
   assert(!path.includes('..')&&lstatSync(src).isFile())
   if(path.endsWith('.html')){
     write(at(path),read(src).replace(/(\/?(?:bridge\.js|home\.mjs|assets\.mjs|workspace\.mjs))\?v=[\w.-]+/g,'$1?v='+revision))
-  }else if(path==='toolbox/economy-ui.mjs'){
+  }else if(path==='toolbox/economy-ui.mjs'||path==='toolbox/assets/assets.mjs'){
     write(at(path),pin(read(src),p=>p))
   }else if(path==='editor/workspace.mjs'){
     write(at(path),read(src).replace(/ver-004\/play\/editor\.html\?v=[\w.-]+/g,'ver-004/play/editor.html?v='+revision))
@@ -109,7 +109,9 @@ for(const path of changed){
 for(const p of ['toolbox/studio/index.html','toolbox/assets/index.html','editor/index.html','ver-004/index.html']){
   assert(read(at(p)).includes('bridge.js?v='+revision),'Missing shared bridge at '+p)
 }
-for(const row of catalog.rows){
+assert.equal(catalog.beer.id,'6100')
+assert.equal(catalog.beer.collection,'Farm')
+for(const row of [...catalog.rows,catalog.beer]){
   for(const field of ['image','metadata'])if(row[field].startsWith('./'))assert(existsSync(join(target,row[field])),row[field])
 }
 for(const folder of [ops,join(target,'play'),kitTarget]){

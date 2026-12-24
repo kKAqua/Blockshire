@@ -141,10 +141,14 @@ export function usefulUnits(v,i){
     stamina?Math.ceil((100*v.rules[0]-v.stamina)/(100*stamina)):0))
 }
 export function replenish(v,i,n=1,now=nowSeconds()){
-  const r=v.rules,{satiety,stamina}=serving(r,i)
+  const {satiety,stamina}=serving(v.rules,i)
+  restorePoints(v,satiety*n,stamina*n,now)
+}
+export function restorePoints(v,satiety,stamina,now=nowSeconds()){
+  const r=v.rules
   Object.assign(v,projected(v,now))
-  v.stamina=Math.min(100*r[0],v.stamina+stamina*n*100)
-  v.satiety=Math.min(100*r[1],v.satiety+satiety*n*100)
+  v.stamina=Math.min(100*r[0],v.stamina+stamina*100)
+  v.satiety=Math.min(100*r[1],v.satiety+satiety*100)
   if(satiety&&v.satiety===100*r[1])v.foodCarry=0
   if(v.stamina===100*r[0])v.carry=0
   resume(v)

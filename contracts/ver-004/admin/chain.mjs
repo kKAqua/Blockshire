@@ -1,4 +1,4 @@
-import {readFiscal,policyState,villageAbi,mealNames,vitalityArgs} from './fiscal.mjs'
+import {readFiscal,policyState,villageAbi,mealNames,vitalityArgs,beerArgs} from './fiscal.mjs'
 // No arbitrary contract calls or keys. A verified manifest and the app's own ABI
 // identify allowed destinations. The target contracts always enforce permissions.
 import { checkTargets, confirmWalletTx } from './wallet-check.mjs?v=usdc1'
@@ -61,7 +61,7 @@ const allowed = {
   RoundPolicy: ['setPaused','setSpeed','setWishLimits','setMaxLifespan'],
   Marketplace: ['setFee'],
   Genesis: ['setBaseURI', 'setImageURI', 'setPrice'],
-  VillageEconomy:['setMeal','setSeasonRule','setWeights','setVitalityRules'],
+  VillageEconomy:['setBeerRules','setMeal','setSeasonRule','setWeights','setVitalityRules'],
   MonetaryPolicy:['fundEvent','configure','setKitchen','setConsumption','settle','withdrawOperations','queueReserve','cancelReserve','releaseReserve'],
   Treasury: withdrawalMethods, BuybackTreasury: withdrawalMethods, WishingPool:withdrawalMethods,
   ...Object.fromEntries(vaults.map((k) => [k, ['forward',...withdrawalMethods]])),
@@ -122,7 +122,7 @@ export function indexEvents(s, logs, contracts, addresses) {
   s.vaultRoles = vaults.filter(n => physical.includes(n))
   s.livestock={}
   s.wishingPool=!!addresses.WishingPool
-  if(addresses.VillageEconomy)s.activityStats={sleeps:0,work:Array(6).fill(0)}
+  if(addresses.VillageEconomy)s.activityStats={sleeps:0,work:Array(6).fill(0),brewWheat:'0'}
   if(addresses.PaidDraw){
     s.starterUses=0
     s.renameStats={named:0,paid:0,income:'0'}
@@ -151,6 +151,12 @@ export function indexEvents(s, logs, contracts, addresses) {
   // Property serials live in the upper 32 bits. Keep the full token ID for balances and listings.
   const token = (asset, id) => ids.get(tokenKey(asset,[groups[1],groups[2]].includes(asset)?BigInt(id)&0xffffffffn:id))
   for (const r of s.rows) if (!unique(r.c)||[1,2].includes(r.c)) ids.set(tokenKey(r.collection, r.id), r)
+  // #6100 is issued directly by the brewery. It has a supply and can enter
+  // custody, but has no Genesis sale preset or livestock-product pool.
+  if(addresses.VillageEconomy&&addresses.Farm){
+    s.beerStock=design(7,1,6100,undefined,100,{zh:'小麦啤酒',name:'Wheat Beer'})
+    ids.set(tokenKey('Farm',6100),s.beerStock)
+  }
   // Index physical use independently of ERC-1155 burn logs. Each Closed
   // terminates one settlement, including a day without any ingredient use.
   let used={kitchen:{},village:{}}
@@ -162,6 +168,8 @@ export function indexEvents(s, logs, contracts, addresses) {
     if (!event || (contract==='Marketplace' && event.name!=='FeeChanged')) continue
     const { args: a, name } = event
     if(contract==='VillageEconomy'){
+      // The recipe may have changed between batches. Sum the actual wheat debits.
+      if(name==='Brewed')s.activityStats.brewWheat=String(BigInt(s.activityStats.brewWheat)+a[2])
       if(name==='Rested'&&a[2])s.activityStats.sleeps++
       if(name==='Activity'){
         if(a[1]<6n)s.activityStats.work[Number(a[1])]++
@@ -275,6 +283,9 @@ export function indexEvents(s, logs, contracts, addresses) {
         if(r)item.sale={key:r.key,units:String(a[4])}
       }
       if(contract==='VillageEconomy'){
+        if(name==='BeerRulesChanged')item.label='调整小麦啤酒规则 · 版本 '+a[0]
+        if(name==='Brewed')item.label='酿造小麦啤酒 '+a[1]+' 杯 · 消耗小麦 '+a[2]+' 份'
+        if(name==='BeerDrunk')item.label='饮用小麦啤酒 1 杯 · '+a[0]
         if(name==='VitalityChanged')item.label='调整人物状态规则 · 版本 '+a[0]
         if(name==='Rested')item.label=(a[2]?'入睡':'起床')+' · 小屋 #'+a[1]
         if(name==='Ate')item.label='直接进食 · #'+a[1]+' × '+a[2]
@@ -895,6 +906,11 @@ export async function openRound(wallet, data, m, account) {
           if(op.method==='listChecked'&&op.restock)return c.OfficialStore.stock(id,op.args[1],at)
           if(op.target==='VillageEconomy'){
             const v=c.VillageEconomy
+            if(op.method==='setBeerRules'){
+              check(state.fiscal.village.beer,'此轮暂未开放酒馆酿造。')
+              beerArgs(op.args.slice(0,4),op.args[4])
+              return v.beerRules(at)
+            }
             if(op.method==='setVitalityRules'){
               check(state.fiscal.village.vitality,'此轮暂未开放人物状态管理。')
               vitalityArgs(...op.args)

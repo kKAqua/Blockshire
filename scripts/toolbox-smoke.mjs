@@ -71,7 +71,7 @@ try{
   await input.locator('#vitality41').fill('17')
   await input.locator('#vitality40').fill('0.75')
   assert.match(await input.locator('#vitalityHint').textContent(),/8 小时后剩 94 点，24 小时后剩 82 点/)
-  for(const [selector,value] of [['#dish0-0','2'],['#cycle0','12222'],['#vitality4','105'],['#vitality21','62.5'],['#vitality22','7'],['#vitality30','32']]){
+  for(const [selector,value] of [['#dish0-0','2'],['#cycle0','12222'],['#vitality4','105'],['#vitality21','62.5'],['#vitality22','7'],['#vitality30','32'],['#beer0','4'],['#beer1','14']]){
     const field=input.locator(selector)
     await field.evaluate(el=>{for(let a=el.parentElement;a;a=a.parentElement)if(a.tagName==='DETAILS')a.open=true})
     await field.fill(value)
@@ -84,8 +84,8 @@ try{
   for(const page of [admin,assets,editor]){
     assert.deepEqual(await page.evaluate(()=>{
       const v=BS.read('economy')
-      return [v.menu[0][0][0],v.seasonRules[4000][0],...v.budget,...[4,21,22,30,40,41].map(i=>v.vitality[i])]
-    }),[2,12222,6000,3000,1000,10500,6250,7,32,75,17])
+      return [v.menu[0][0][0],v.seasonRules[4000][0],...v.budget,...v.beer,...[4,21,22,30,40,41].map(i=>v.vitality[i])]
+    }),[2,12222,6000,3000,1000,4,14,12,1800,10500,6250,7,32,75,17])
     assert.ok((await pane(page).locator('#season').textContent()).includes('122.22%'))
   }
   assert.match(await trial.locator('#vitalityHint').textContent(),/每现实小时下降 0.75 点，降至 17 点停止/)
@@ -107,11 +107,30 @@ try{
   await assets.goto(base+'/toolbox/assets/?asset=Farm%2F1%2F4001',{waitUntil:'domcontentloaded'})
   await pane(assets).locator('#food').waitFor({state:'visible',timeout:10000})
   assert.match(await pane(assets).locator('#food').textContent(),/饱腹 \+7/)
+  assert.match(await trial.locator('#beerHint').textContent(),/4 份小麦.*饱腹 \+14/)
+  await assets.goto(base+'/toolbox/assets/?asset=Farm%2F1%2F6100',{waitUntil:'domcontentloaded'})
+  await assets.getByText(/小麦 × 4/).first().waitFor({state:'attached',timeout:12000})
+  await assets.getByText(/饱腹 \+14 · 体力 \+12/).first().waitFor({state:'attached',timeout:12000})
   await studio.waitForFunction(()=>BS.read('economy')?.vitality?.[4]===10500,null,{timeout:10000})
   await studio.goto(base+'/toolbox/studio/?asset=Houses%2F1%2F0',{waitUntil:'domcontentloaded'})
   await studio.waitForFunction(()=>document.querySelector('bs-vitality')?.textContent.includes('105%'),null,{timeout:15000})
   assert.match(await studio.locator('bs-vitality').textContent(),/96 min.*0.75.*17/)
   console.log('Economy draft shared across three tools, both quote directions and reset verified')
+  // Use the real Editor iframe and its own example inventory. A bottle is a
+  // stackable good, so the second serving must remain after the first drink.
+  await editor.goto(base+'/editor/?view=play&version=004&beer=1',{waitUntil:'domcontentloaded'})
+  const tavern=editor.frameLocator('iframe[src*="ver-004/play/editor.html"]')
+  const batch=tavern.locator('.beer-card select')
+  await batch.waitFor({state:'visible',timeout:25000})
+  await batch.selectOption('2')
+  await tavern.getByRole('button',{name:/^Brew ·/}).click()
+  await tavern.locator('.beer-card').getByRole('button',{name:'Open bag'}).click()
+  const cup=tavern.locator('.beer-card').getByRole('button',{name:'Drink 1'})
+  await cup.click()
+  await tavern.locator('.beer-card').getByText(/Ready in/).first().waitFor({state:'visible',timeout:8000})
+  assert.ok(await cup.isDisabled())
+  assert.match(await tavern.locator('.beer-card').first().textContent(),/Wheat Beer × 1/)
+  console.log('Wheat Beer draft, Studio recipe, brewing, bag and drink cooldown verified')
   const kit=await context.newPage()
   kit.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
   pages.push(kit)

@@ -1,5 +1,5 @@
-import {formGroups,displayRule,parseVitality,ruleName,vitalitySummary,nutrition,foodIds,mealItems} from '../../../tools/toolbox/vitality-rules.mjs'
-import {vitalityArgs,poolPrices,policyArgs,paymentArgs,shares,kitchenArgs,villageAbi,mealNames,recipeNames,buffNames,budgetNames,seasonNames,mealArgs,seasonArgs,weightsArgs,coverage} from './fiscal.mjs'
+import {beerLabels,beerSummary,formGroups,displayRule,parseVitality,ruleName,vitalitySummary,nutrition,foodIds,mealItems} from '../../../tools/toolbox/vitality-rules.mjs'
+import {beerArgs,vitalityArgs,poolPrices,policyArgs,paymentArgs,shares,kitchenArgs,villageAbi,mealNames,recipeNames,buffNames,budgetNames,seasonNames,mealArgs,seasonArgs,weightsArgs,coverage} from './fiscal.mjs'
 import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=usdc1'
 import {renameCost,renameValue,drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs'
 import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs'
@@ -1259,9 +1259,9 @@ async function confirm() {
         throw Error('未读回财政操作事件，请核对交易收据')
       if(action.target==='VillageEconomy'){
         const v=next.fiscal?.village,[id]=action.args
-        const event={setVitalityRules:'VitalityChanged',setMeal:'MealChanged',setSeasonRule:'SeasonChanged',setWeights:'WeightsChanged'}[action.method]
-        const actual=action.method==='setVitalityRules'?v?.vitality?.values:action.method==='setWeights'?v?.weights:action.method==='setMeal'?v?.menu[id]?.values:next.fiscal?.pools[id]?.cycle?.values
-        const expected=['setVitalityRules','setWeights'].includes(action.method)?id:action.args.slice(1,-1).flat()
+        const event={setBeerRules:'BeerRulesChanged',setVitalityRules:'VitalityChanged',setMeal:'MealChanged',setSeasonRule:'SeasonChanged',setWeights:'WeightsChanged'}[action.method]
+        const actual=action.method==='setBeerRules'?v?.beer?.values:action.method==='setVitalityRules'?v?.vitality?.values:action.method==='setWeights'?v?.weights:action.method==='setMeal'?v?.menu[id]?.values:next.fiscal?.pools[id]?.cycle?.values
+        const expected=action.method==='setBeerRules'?action.args.slice(0,4):['setVitalityRules','setWeights'].includes(action.method)?id:action.args.slice(1,-1).flat()
         if(String(actual)!==String(expected)||!next.history.some(e=>e.tx===hash&&e.contract===action.target&&e.event===event))
           throw Error('村庄设置与本次变更不符，请核对交易收据')
       }
@@ -2337,6 +2337,13 @@ function vitalityStats(){
       tr([mealItems[i]+' #'+id,nutrition(v.values,i),num(v.consumed[i])+' 份'])).join(''))+
     '<p class="sub">仅统计直接进食。酒馆用料和村庄日用另计。储存的体力与饱腹度归钱包，不写入人物 NFT。</p></details>'
 }
+async function editBeer(){
+  if(live)return fiscalAction('beer')
+  if(page!=='treasury')goto('treasury')
+  await customElements.whenDefined('bs-economy')
+  await window.BS.ready
+  if(!live)document.querySelector('bs-economy')?.showBeer()
+}
 function villagePanel(f,action){
   const v=f.village
   if(!v)return ''
@@ -2359,6 +2366,9 @@ function villagePanel(f,action){
     '<details class="pad"><summary>付费菜单 · 5 道餐点</summary>'+
     table(['餐点','配方','效果','时长','加价','成本 / 售价','操作'],menu)+
     '<p class="sub">当前报价随商品池变化。毛利按每笔成交时的收入与原料成本计算，公共厨房用量另计。</p></details>'+
+    (v.beer?head('小麦啤酒 · #6100',action('beer','调整酿造与饮用'))+
+      '<p class="sub pad">'+beerSummary(v.beer.values)+' 背包小麦在酒馆酿造，可在玩家市场交易。自酿不计入付费餐收入。</p>'+
+      table(['累计酿造 · 杯','消耗小麦 · 份','累计饮用 · 杯','现存 · 杯','规则版本'],tr([num(v.beer.brewed),num(s.activityStats.brewWheat),num(v.beer.drunk),num(s.beerStock.supply),num(v.beer.revision)])):'')+
     '<details class="pad"><summary>'+season+'季 · 商品需求与腐损</summary>'+
     table(['商品',...seasonNames,'日腐损','上期损耗','操作'],rows)+'</details>'
 }
@@ -2369,6 +2379,9 @@ function villageEditor(method,v){
       const next=labels.map((_,i)=>value('village'+i))
       return formOp('VillageEconomy',kind,args(next),title,labels.map((n,i)=>[n,values[i],next[i]]))
     })
+  if(type==='beer'&&v.beer)return configure('酒馆酿造 · 小麦啤酒',
+    '每杯耗用背包小麦 1–100 份，恢复饱腹与体力各 0–1,000 点，至少一项大于零。饮用间隔 0–86,400 秒，填 0 关闭冷却。新规则适用于后续酿造和饮用，已有冷却按原定时刻结束。',
+    beerLabels,v.beer.values,'setBeerRules',a=>beerArgs(a,v.beer.revision))
   if(type==='weights')return configure('公共预算补入比例','合计 10,000 基点。仅影响后续分配。',budgetNames,v.weights,'setWeights',a=>weightsArgs(a,v.revision))
   if(type==='meal'){
     const m=v.menu[id]
@@ -2409,6 +2422,7 @@ function fiscalAction(method){
   const f=s.fiscal
   if(!live||!f)throw Error('请连接本轮货币合约')
   const op=(args,title,diff)=>formOp('MonetaryPolicy',method,args,title,diff)
+  if(f.village?.beer&&method==='beer')return villageEditor(method,f.village)
   if(f.village&&/^(weights|meal\/\d+|cycle\/\d+)$/.test(method))return villageEditor(method,f.village)
   if(method==='fundEvent'&&f.village){
     const balance=f.village.balances[2]
@@ -3616,6 +3630,8 @@ document.addEventListener('click', (e) => {
         return goto(v)
       case 'search':
         return openSearch()
+      case 'beer':
+        return await editBeer()
       case 'vitality':
         return editVitality()
       case 'draftAsset':

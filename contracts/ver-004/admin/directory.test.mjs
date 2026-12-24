@@ -29,6 +29,7 @@ test('settings and search cover each rule, type, material and design without dup
   assert.equal(search(all,'USDT').length,0)
   for(const query of ['人物 体力','睡眠','饱腹','stamina','自然消耗下限','离线 饱腹','satiety decay','setVitalityRules'])
     assert.equal(search(all,query)[0].actions[0].act,'vitality')
+  for(const query of ['小麦 啤酒','setBeerRules','#6100','wheat beer'])assert.equal(search(all,query)[0].actions[0].act,'beer')
   assert.equal(search(all,'极限寿命').length,27)
   assert.equal(search(all,'setAnimalTerms').length,11)
   assert.equal(search(all,'活体收购 鸡')[0].actions[0].v,'6-1-5000')
@@ -125,10 +126,22 @@ test('only Dashboard can publish map and loadout rules. Editor and Studio share 
   assert.deepEqual([...rows.keys()],['farms','draw'])
   // Preserve legacy economic plans and never synchronize a wallet's vitals.
   const plan={...defaultPlan(),pools:{}}
+  delete plan.beer
   delete plan.vitality
   await admin.saveEconomy(plan,0)
   assert.equal((await load('editor')).read('economy').vitality,undefined)
-  const next={...plan,vitality:[...defaultVitality]}
+  assert.equal((await load('admin','true')).get('Farm/1/6100'),undefined)
+  const next={...plan,vitality:[...defaultVitality],beer:[4,10,20,600]}
+  for(const beer of [[0,9,9,1],[2,0,0,100],[101,5,6,0],[3,7,8,86401],[3,7,8,'10'],[3,12,12,1800,1]])
+    assert.throws(()=>admin.saveEconomy({...next,beer},1))
+  assert.throws(()=>admin.saveEconomy({...next,pools:{'Farm/1/6100':{stock:5,reserve:5}}},1))
+  const meta=JSON.parse(read('../../../nft/ver-004/metadata/Farm/'+(6100).toString(16).padStart(64,'0')+'.json'))
+  const beer=admin.get('Farm/1/6100')
+  assert.deepEqual(beer.metadata,meta)
+  assert.equal(beer.standard,'ERC-1155')
+  assert.equal(new URL(beer.image).pathname,'/ver-004/ops/art/ver-004/nft/items/6100.svg')
+  assert.equal(new URL(admin.link('admin',beer.key)).hash,'#treasury')
+  for(const dest of ['admin','editor'])assert.equal(new URL(admin.link(dest,beer.key)).searchParams.get('beer'),'1')
   next.vitality[21]=6725
   next.vitality[40]=99
   next.vitality[41]=15
@@ -161,6 +174,7 @@ test('only Dashboard can publish map and loadout rules. Editor and Studio share 
   await assert.rejects(admin.saveEconomy(next,1),{status:409})
   for(const tool of ['studio','assets','editor']){
     const bs=await load(tool)
+    assert.deepEqual(bs.read('economy').beer,next.beer)
     assert.deepEqual(bs.read('economy').vitality,next.vitality)
     assert.throws(()=>bs.saveEconomy(next,2))
     bs.read('economy').vitality[0]=50

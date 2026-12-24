@@ -258,6 +258,15 @@ Review the net amount, tax and price impact. The client sets 2% slippage protect
 
 **Opening inventory.** Strawberries start at 300 units with 3,300 SEED. Sugarcane starts at 824 units with 4,120 SEED. Each pool can qualify for daily reserve replenishment of up to 15% of its opening SEED. A depth below 10% on either side blocks funding. When the smaller direction exceeds 30% of combined ordinary buy and sell volume, further top-ups pause until review. See the [pricing and refill diagrams](MONETARY.en.md).
 
+<a id="beer"></a>
+### Brewing and trading Wheat Beer
+
+Use your own wheat at the [tavern](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&beer=1). You can brew 1 to 100 servings at a time. Each serving costs three wheat by default, with no additional SEED charge. The same transaction burns the ingredients and delivers stackable ERC-1155 Farm #6100 to your bag. Brewing requires an active, playable wallet and an open tavern.
+
+Keep it, transfer it, or list any quantity on the player market. You can drink one serving from your bag away from the tavern. It restores up to 12 satiety and 12 stamina, wakes a sleeping character and leaves the six-hour meal effect unchanged. If neither bar can benefit, you keep the serving. Drinking invalidates any outstanding sale for that stack. The 30-minute cooldown follows the wallet across all characters and farms.
+
+[Dashboard](https://kkaqua.github.io/Blockshire/ver-004/?beer=1#treasury) controls the recipe (1–100 wheat), the two recovery values (0–1,000 each, at least one positive) and the cooldown (0–86,400 seconds). Updates affect future actions, including drinks from existing stacks. Cooldowns already in progress retain their original end time.
+
 ### Ordering a meal
 
 Talk to the Tavern Maid and open **Tavern menu**. Choose a dish to see its ingredients, price and effects. You need an activated wallet with a playable farm. Review the bill, approve the exact SEED amount if required and confirm within 120 seconds. A changed recipe, a price above your limit or insufficient stock cancels the order. An active order lasts six real hours by default. You can order again when it expires.

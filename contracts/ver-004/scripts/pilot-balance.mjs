@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { cropWater, productPrices, disposalFee, toolPrices } from './economy-data.mjs'
-import { vitalsDefaults, fresh, recover, restore, exert, rawFood, sharedWallet } from './pilot-balance-vitals.mjs'
+import { vitalsDefaults, fresh, recover, restore, exert, rawFood, sharedWallet, beerDefaults, drink } from './pilot-balance-vitals.mjs'
 
 const cfg = JSON.parse(readFileSync(new URL('../config/genesis.dashboard.json', import.meta.url)))
 const report = new URL('../../../docs/ver-004/PILOT-BALANCE.zh-CN.md', import.meta.url)
@@ -23,6 +23,7 @@ const rank = (xs, p = .5) => [...xs].sort((a,b) => a-b)[Math.ceil(p*xs.length)-1
 const SEED = 100
 const BPS = 10000
 const defaults = {
+  choice:false, meals:true, beer:null, tripCost:0,
   days: 90, seed: 2312, hours: 4, n: 13, cap: 240000, limit: 1000, rate: 75, tax: 100,
   shares: [7500,1000,500,500,500], publicCaps: [1400,400,200], kitchen: 3, demandScale: 1,
   vitality: true, rules:vitalsDefaults, sleep:.70, raw:true, shopFood:true, pantry:55, foodBudget:50, season: true, decay: true, purchase: .25, margin: 1000, quest: .5, review: Infinity, minVolume: 0, fraction: 0, maxBill: 100, publicWeights: [60,30,10]
@@ -74,6 +75,62 @@ export function order(x, y, menuId, markup = 1000, opening = baselineStock) {
   return { items, costs, fee, bill: cost+fee }
 }
 
+// Counterfactual only. No fixed chance to dine. Compare a single refill at
+// each decision, pricing available harvests at the net proceeds foregone.
+// A visit cost represents time preference only and never changes any balance.
+export function pickServing(w,o,x,y,stock,now,remaining,source=-1,qty=0) {
+  const r=o.rules, s=w.state
+  const hunger=s.satiety<100*r[10] ? Math.max(0,100*Math.min(r[1],o.pantry)-s.satiety) : 0
+  const tired=remaining>0 && s.stamina<100*r[8] ? Math.max(0,100*Math.min(r[0],o.pantry)-s.stamina) : 0
+  if (!hunger && !tired) return
+  const available=w.cash-55*SEED
+  const budget=Math.min(o.foodBudget*SEED,available)
+  const forgone=n=>(quote(x[source],y[source],qty,false,o.tax)?.net??0)-
+    (quote(x[source],y[source],qty-n,false,o.tax)?.net??0)
+  let best
+  function compare(candidate,cost,food,energy) {
+    const points=Math.min(hunger,food*100)+Math.min(tired,energy*100)
+    if (points && (!best || cost/points<best.rate)) best={...candidate,rate:cost/points}
+  }
+  if (o.raw) for (const [food,i] of rawFood.entries()) {
+    const f=r[22+2*food], e=r[23+2*food]
+    const count=Math.min(100,Math.max(f?Math.ceil(hunger/(f*100)):0,e?Math.ceil(tired/(e*100)):0))
+    if (!count) continue
+    if (source===i && qty) {
+      const n=Math.min(qty,count)
+      compare({kind:'own',food,i,n},forgone(n),f*n,e*n)
+    }
+    if (o.shopFood && budget>0) {
+      // Quote one unit or enough to meet the target in one purchase.
+      for (const n of count===1 ? [1] : [1,count]) {
+        const ticket=quote(x[i],y[i],n,true,o.tax)
+        if (ticket && ticket.net<=budget)
+          compare({kind:'shop',food,i,n,ticket},ticket.net,f*n,e*n)
+      }
+    }
+  }
+  if (o.meals && w.meal===-1 && available>0) {
+    for (let id=0; id<menu.length; id++) {
+      const ticket=order(x,y,id,o.margin,stock)
+      if (!ticket || ticket.bill>Math.min(available,o.maxBill*SEED)) continue
+      // A forecast of four watering uses per remaining hour at 20/100
+      // SEED per use. Actual wear, water and growth are settled by work().
+      const saving=(id===0 || id===4) ? 20*remaining/3600 : 0
+      compare({kind:'meal',id,ticket},Math.max(0,ticket.bill-saving)+o.tripCost*SEED,
+        r[30+2*id],r[31+2*id])
+    }
+  }
+  if (o.beer && now>=(w.nextDrink??0)) {
+    const [wheat,food,energy]=o.beer
+    const use=source===0 ? Math.min(qty,wheat) : 0
+    const buy=wheat-use, loss=use ? forgone(use) : 0
+    const ticket=buy ? quote(x[0],y[0],buy,true,o.tax) : null
+    if (!buy || (ticket && ticket.net<=budget))
+      compare({kind:'beer',use,buy,ticket,loss},(ticket?.net??0)+loss+o.tripCost*SEED,food,energy)
+  }
+  return best
+}
+
 function farm(w, z, h, o) {
   const region = zones[z], hero = cfg.characters[w.id], bonus = cfg.special[w.id]
   const first = cfg.wateringBps*(BPS+hero.firstWater+cfg.houses[h].firstWater)/BPS
@@ -122,6 +179,13 @@ export function simulate(input = {}) {
   assert.ok(r.length===42 && r.every(Number.isInteger))
   assert.ok(r[40]>=0 && r[40]<=10000 && r[41]>=0 && r[41]<=r[1])
   assert.ok(o.sleep>=0 && o.sleep<=1 && o.pantry>0 && o.foodBudget>=0)
+  if (o.choice) assert.ok(o.vitality && o.hours<=6 && o.tripCost>=0)
+  if (o.beer) {
+    const [wheat,food,energy,cooldown]=o.beer
+    assert.ok(o.choice && o.beer.length===4 && o.beer.every(Number.isInteger))
+    assert.ok(wheat>=1 && wheat<=100 && food>=0 && energy>=0 && food+energy>0 &&
+      Math.max(food,energy)<=1000 && cooldown>=0 && cooldown<=86400)
+  }
   const ids = shuffle([...cfg.races],random)
   const regions = shuffle([0,0,0,0,0,1,1,1,1,2,2,2,2], random)
   const houses = [24,12,3]
@@ -154,6 +218,8 @@ export function simulate(input = {}) {
   let passive=0,offline=0,manual=0
   let labor=0, tiredWork=0, vigorWork=0, natural=0, sleeping=0, gainFood=0, gainMeal=0
   let hungryDays=0, hungryStarts=0, exhaustedStarts=0, mealSatisfaction=0, rawSatisfaction=0
+  let mealsAtFull=0, brewed=0, drunk=0, ownWheat=0, boughtWheat=0, wheatSpend=0, wheatLoss=0
+  let gainBeer=0, beerSatisfaction=0
   const caps = o.publicCaps.map(n => n*SEED), funds = [...caps]
   let supply = 77000*SEED, minted=0, burned=0, ops=500*SEED, reserve=1500*SEED, market=0, receipts=0
   let paid=0, margin=0, tasks=0, attempts=0, short=0, milkShort=0, berryShort=0, priceSkip=0, reserveSkip=0, orders=0, portions=0, milkLimited=0
@@ -209,7 +275,8 @@ export function simulate(input = {}) {
         delivered[i]+=due
         q-=due
       }
-      if (o.vitality && o.raw && q && w.state.satiety<r[10]*100) {
+      if (o.choice && q) q-=choose(w,i,q)
+      else if (o.vitality && o.raw && q && w.state.satiety<r[10]*100) {
         const food=rawFood.indexOf(i)
         if (food>=0 && r[22+2*food]) {
           const n=Math.min(q,Math.ceil((Math.min(o.pantry,r[1])*100-w.state.satiety)/(r[22+2*food]*100)))
@@ -256,6 +323,9 @@ export function simulate(input = {}) {
     }
     if (ticket.bill>o.maxBill*SEED) { priceSkip++; return -1 }
     if (w.cash<55*SEED+ticket.bill) { reserveSkip++; return -1 }
+    return serve(w,id,ticket)
+  }
+  function serve(w,id,ticket) {
     ticket.items.forEach((i,j) => {
       x[i]--
       y[i]+=ticket.costs[j]
@@ -269,6 +339,7 @@ export function simulate(input = {}) {
     menuCounts[id]++
     if (o.vitality) {
       w.started=true
+      if (w.state.stamina===100*r[0]) mealsAtFull++
       const net=restore(w.state,4+id,1,r)
       gainMeal+=net.stamina
       mealSatisfaction+=net.satiety
@@ -293,6 +364,9 @@ export function simulate(input = {}) {
     }
     if (!best) return
     const {i,food,count,ticket}=best
+    eatPurchase(w,i,food,count,ticket)
+  }
+  function eatPurchase(w,i,food,count,ticket) {
     assert.ok(trade(w,i,count,true))
     const net=restore(w.state,food,count,r)
     rawSatisfaction+=net.satiety
@@ -301,6 +375,44 @@ export function simulate(input = {}) {
     foodFees+=ticket.tax
     retailOrders++
     retail[i]+=count
+  }
+  function choose(w,source,qty) {
+    const decision=pickServing(w,o,x,y,stock,w.now,w.end-w.now,source,qty)
+    if (!decision) return 0
+    w.started=true
+    const {kind,food,i,n,ticket}=decision
+    if (kind==='meal') {
+      attempts++
+      w.meal=serve(w,decision.id,ticket)
+    } else if (kind==='own') {
+      const net=restore(w.state,food,n,r)
+      rawSatisfaction+=net.satiety
+      gainFood+=net.stamina
+      own[i]+=n
+      return n
+    } else if (kind==='shop') {
+      eatPurchase(w,i,food,n,ticket)
+    } else {
+      const {use,buy,loss}=decision
+      if (buy) {
+        assert.ok(trade(w,0,buy,true))
+        boughtWheat+=buy
+        wheatSpend+=ticket.net
+      }
+      ownWheat+=use
+      wheatLoss+=loss
+      // Brew into the wallet, then burn one at its own timestamp. Do not
+      // credit the tavern, consume a meal slot or mint any SEED.
+      w.beer=(w.beer??0)+1
+      brewed++
+      const net=drink(w,w.now,o.beer,r)
+      assert.ok(net)
+      drunk++
+      beerSatisfaction+=net.satiety
+      gainBeer+=net.stamina
+      return use
+    }
+    return 0
   }
   function laborCost(w,id) {
     if (w.state.stamina<100*r[8]) tiredWork++
@@ -311,12 +423,18 @@ export function simulate(input = {}) {
     assert.ok(exert(w.state,id,r))
     manual+=before-w.state.satiety
   }
-  function work(w) {
-    const f = w.f, meal = breakfast(w), duration=o.hours*60, before=well
+  function work(w,day) {
+    const f=w.f, duration=o.hours*60, before=well
+    w.meal=o.choice ? -1 : breakfast(w)
+    if (o.choice) {
+      w.now=(day-1)*86400
+      w.end=w.now+duration*60
+      choose(w)
+    }
     const wear = w.id===10 ? .8 : 1
     const spirited=()=>o.vitality && w.state.stamina>=r[7]*100 ? (1-r[11]/BPS) : 1
-    const wearFactor = elapsed => wear*(elapsed<360 && (meal===0 || meal===4) ? .75 : 1)
-    const waterFactor = elapsed => elapsed<360 && (meal===1 || meal===4) ? .8 : 1
+    const wearFactor = elapsed => wear*(elapsed<360 && (w.meal===0 || w.meal===4) ? .75 : 1)
+    const waterFactor = elapsed => elapsed<360 && (w.meal===1 || w.meal===4) ? .8 : 1
     let busy=0, active=false
     // Keep the original market ordering across plots. Apportion one wall-clock
     // session across their work, rather than recovering once per parallel plot.
@@ -331,11 +449,12 @@ export function simulate(input = {}) {
         passive+=food-w.state.satiety
       }
       cursor=now
+      if (o.choice) w.now=(day-1)*86400+now
     }
     for (let l=0; l<f.fields; l++) {
       let left=duration, next=null, success=false
       while (left>0) {
-        const elapsed = duration-left, boost = +(elapsed<360 && (meal===2 || meal===4))
+        const elapsed = duration-left, boost = +(elapsed<360 && (w.meal===2 || w.meal===4))
         let best=next, high=0
         if (!next && f.bags) best=f.cycles.find(c => c.i===starter[f.z])
         else if (!next) for (const option of f.cycles) {
@@ -419,7 +538,8 @@ export function simulate(input = {}) {
     if (o.vitality) {
       advance(duration*60)
       if (w.state.satiety<100*r[10]) hungryDays++
-      pantry(w)
+      if (o.choice) choose(w)
+      else pantry(w)
     }
     if (well-before > 10800+duration*30) wellOver++
     return {busy,active}
@@ -596,7 +716,7 @@ export function simulate(input = {}) {
             build(w,day)
           }
         }
-        const session=work(w)
+        const session=work(w,day)
         busy+=session.busy
         if (session.active) active++
         if (questsRng()<o.quest && session.busy) {
@@ -631,15 +751,19 @@ export function simulate(input = {}) {
       }
     }
     for (let i=0;i<stock.length;i++) {
-      assert.equal(gathered[i],delivered[i]+own[i]+marketSales[i]+unsold[i])
-      assert.equal(retail[i]+fodder[i],marketSales[i]-flow[i])
+      assert.equal(gathered[i],delivered[i]+own[i]+marketSales[i]+unsold[i]+(i===0?ownWheat:0))
+      assert.equal(retail[i]+fodder[i]+(i===0?boughtWheat:0),marketSales[i]-flow[i])
+    }
+    if (o.beer) {
+      assert.equal(ownWheat+boughtWheat,brewed*o.beer[0])
+      assert.equal(brewed-drunk,sum(wallets.map(w=>w.beer??0)))
     }
     if (o.vitality) assert.ok(wallets.every(({state:s,tools})=>
       Number.isInteger(s.carry) && s.carry>=0 && s.carry<3600 &&
       Number.isInteger(s.stamina) && s.stamina>=0 && s.stamina<=100*r[0] &&
       Number.isInteger(s.satiety) && s.satiety>=0 && s.satiety<=100*r[1] &&
       tools.every(n=>n>=-1e-7)))
-    assert.equal(sum(wallets.map(w=>w.state.satiety)),wallets.length*100*r[1]+mealSatisfaction+rawSatisfaction-manual-passive)
+    assert.equal(sum(wallets.map(w=>w.state.satiety)),wallets.length*100*r[1]+mealSatisfaction+rawSatisfaction+beerSatisfaction-manual-passive)
     assert.ok(today<=100*SEED)
     minQuest=Math.min(minQuest,funds[0])
     if (today>=95*SEED) fullDays++
@@ -664,6 +788,8 @@ export function simulate(input = {}) {
     const ref=sum(basket.map((i,j)=>weights[j]*ratios[i]))/BPS
     const progress=key=>wallets.length ? rank(wallets.map(w=>w[key] || day+1)) : null
     rows.push({
+      mealsAtFull,brewed,drunk,ownWheat,boughtWheat,wheatSpend:wheatSpend/SEED,wheatLoss:wheatLoss/SEED,
+      gainBeer:gainBeer/100,beerSatisfaction:beerSatisfaction/100,
       passive:passive/100,offline:offline/100,manual:manual/100,
       direct:sum(own),boughtFood:sum(retail),foodSpend:foodSpend/SEED,foodFees:foodFees/SEED,retailOrders,
       consumed:sum(own)+sum(retail),eaten:rawFood.map(i=>own[i]+retail[i]),hindered,sleepers,exhausted,hungry,sleepy,
@@ -737,6 +863,21 @@ const longScenarios = [
     publicWeights.join('/'),{quest:1,events:true,retire:true,deliver:true,publicWeights}
   ])
 ]
+// Keep the original 25%-intent forecasts comparable. These paired runs
+// explore alternatives and never feed into the historical fiscal baseline.
+export function diningSuite() {
+  return [
+    ['仅原料',{meals:false}],
+    ['料理 · 无自然消耗',{rules:vitalsDefaults.with(40,0)}],
+    ['料理 · 无酿酒',{}],
+    ['料理＋酿酒 · 饱腹 8',{beer:beerDefaults.with(1,8)}],
+    ['料理＋酿酒 · 饱腹 10',{beer:beerDefaults.with(1,10)}],
+    ['料理＋酿酒 · 饱腹 12',{beer:beerDefaults}],
+    ['到店不便 · 无酿酒',{tripCost:20}],
+    ['到店不便 · 有酿酒',{beer:beerDefaults,tripCost:20}]
+  ].map(([label,options])=>[label,Array.from({length:24},(_,j)=>
+    simulate({choice:true,days:90,seed:2312+7919*j,...options}).last)])
+}
 export function suite() {
   const paths = (options,count) => Array.from({length:count}, (_,j) => {
     const run=simulate({...options,seed:2312+7919*j})
@@ -746,7 +887,7 @@ export function suite() {
   const stress=scenarios.map(([label,o])=>[label,paths(o,o.n===0?1:24).map(rows=>rows.at(-1))])
   const late=longScenarios.map(([label,o])=>[label,paths({...o,days:360},16).map(rows=>rows.filter(r=>r.day===90 || r.day===360))])
   const previous=paths({days:360,rules:vitalsDefaults.with(40,0)},100)
-  return {base,stress,late,previous}
+  return {base,stress,late,previous,dining:diningSuite()}
 }
 
 export function starterSales(i,opening=baselineStock[i]) {
@@ -887,6 +1028,38 @@ function difference(g,b) {
 }
 const group=(g,day)=>g.map(rows=>rows.find(row=>row.day===day))
 
+function diningReport(older,current,dining) {
+  const delta=current.map((r,j)=>r.orders-older[j].orders)
+  const counts=gs=>gs.map(([name,g])=>[name,...['attempts','priceSkip','reserveSkip','short','orders'].map(k=>format(total(g,k)))])
+  const pairs=dining.map(([,rows])=>rows)
+  const [,noClock,noBeer,,,beer]=pairs
+  const pct=(g,b,k)=>format(100*(total(g,k)/total(b,k)-1),2)+'%'
+  const sumDishes=(g,i)=>sum(g.map(row=>row.soldByDish[i]))
+  const perBeer=k=>format(total(beer,k)/total(beer,'drunk'),2)
+  const initial=baselineStock.map((x,i)=>x*prices[i]*SEED)
+  const charge=(i,n,buy)=>format(quote(baselineStock[i],initial[i],n,buy,defaults.tax).net/SEED,2)
+  return [
+    '## 为什么付费餐中位数相同',
+    '上表的直接食用只统计钱包吃掉的原料，含自产和采购。它不含酒馆用料、公共厨房、酿酒、村庄消耗和损耗。直接食用的两组中位数相差 '+format(100*(med(current,'consumed')/med(older,'consumed')-1),1)+'%。两组付费餐中位数都是 '+fmt(current,'orders')+' 份，但逐个种子比较，'+delta.filter(n=>n>0).length+' 组增加，'+delta.filter(n=>n===0).length+' 组持平，'+delta.filter(n=>n<0).length+' 组减少。',
+    table(['第 90 日 · 100 组合计','发起点单','超预算','周转金不足','缺货','成交'],counts([['无自然消耗',older],['每小时 0.50',current]])),
+    '历史基线每天开工前以 25% 概率随机选菜。饿了会优先吃收成，收工仍饿则只比对原料价格。付费餐没有进入这个比价过程。付费餐总量变化 '+pct(current,older,'orders')+'，实际补入的饱腹点数变化 '+pct(current,older,'mealSatisfaction')+'。开启自然消耗后，'+format(total(current,'mealsAtFull'))+' 份付费餐在满体力时吃掉。上述数据能核对收支，不能验证真实点餐意愿。',
+    '### 何时去酒馆划算',
+    '按开池报价，一份面包 '+format(order(baselineStock,initial,0).bill/SEED,2)+' SEED，恢复 25 饱腹和 15 体力，六小时内水壶与水桶磨损减少 25%。买 5 根胡萝卜需 '+charge(1,5,true)+' SEED，只恢复 25 饱腹。吃自产的 5 根则放弃 '+charge(1,5,false)+' SEED 税后收入。菜单与原料价格随库存浮动，已有料理增益时无法再次点菜，背包补给仍然可用。',
+    '### 按实际需求选餐与自酿啤酒',
+    '**单独测试决策假设。** 每行取同一批 24 个种子，每条路径由 13 个钱包经营 90 日。每列为 24 条路径的合计，金额为 SEED。本节保留原版的生产、睡眠、价格变化和预算。结果不并入下文历史基线。',
+    table(['情景','直接食用','付费餐','其中面包','餐费','饮用杯数','酿酒用麦','收工饥饿人日'],
+      dining.map(([label,g])=>[label,format(total(g,'consumed')),format(total(g,'orders')),format(sumDishes(g,0)),format(total(g,'paid'),2),
+        format(total(g,'drunk')),format(total(g,'ownWheat')+total(g,'boughtWheat')),format(total(g,'hungry'))])),
+    '同样允许直接进食和购买料理，开启每小时 0.50 点的自然消耗，付费餐变化 '+pct(noBeer,noClock,'orders')+'。保持自然消耗，再开放每杯恢复 12 饱腹和 12 体力的自酿，付费餐变化 '+pct(beer,noBeer,'orders')+'，餐费变化 '+pct(beer,noBeer,'paid')+'，直接食用变化 '+pct(beer,noBeer,'consumed')+'。餐费含归还原料池的本金，不能全部算作财政收入。',
+    '每杯小麦啤酒（FarmGoods #6100）销毁 3 份小麦，饮用销毁 1 杯，同一钱包冷却 30 分钟，与料理增益独立。按 12／12 档测得自产用麦 '+format(total(beer,'ownWheat'))+' 份，少收卖麦款 '+format(total(beer,'wheatLoss'),2)+' SEED。购入用麦 '+format(total(beer,'boughtWheat'))+' 份，含税共付 '+format(total(beer,'wheatSpend'),2)+' SEED。实际每杯平均补入 '+perBeer('beerSatisfaction')+' 饱腹、'+perBeer('gainBeer')+' 体力。模拟按需酿出后本人饮用，日末剩余零杯。玩家可存放和转售，但此处没有假设二级市场成交或官方回购。',
+    '**最明显的风险是菜单选择过于集中。** 在到店没有额外时间成本的 12／12 档，面包占付费餐 '+format(100*sumDishes(beer,0)/total(beer,'orders'),2)+'%。自酿选择也随相对价格、补充量和到店成本剧烈变化。应分别观察菜品销量、到店时的状态、啤酒净库存、真实转售和饮用次数，再决定是否调整菜品。不能把这里的选择次数当成真实需求。',
+    '选择规则如下。',
+    '- 开工、每次有新收成和收工时，若饱腹或体力低于 30，比较本次可用的补给。每个低于阈值的项目按补至 55 的缺口计分，一点体力和一点饱腹同权。收工时可以免费睡眠或自然恢复，体力不再计价。每次只选一项，无法负担则等待。实际恢复按角色上限结算。',
+    '- 比较本批收成放弃的净卖价、含税买入一份或一次补足所需原料的价格、五道料理的实时价格以及自酿用麦成本。按每个有效点的成本排序。支付时留 55 SEED 周转金，每笔购粮最多 50、点餐最多 100。每次自酿先取手头本批小麦，缺口按即时含税价采购。',
+    '- 料理冷却覆盖四小时经营时段。为面包和盛宴估计剩余时段每小时四次浇水可少用约 0.20 SEED 的耐久，不发放现金。实际磨损、取水和首次浇水加成随之后的劳动结算。未给取水、首浇与驯服单独预估现金价值，可能低估其他菜。到店不便两行仅在给料理和自酿打分时加上等值 20 SEED 的假设时间成本，游戏不会扣这笔钱。'
+  ].join('\n\n')
+}
+
 function vitalityReport({base,previous,stress,late}) {
   const a=group(base,90),b=group(base,360)
   const old90=group(previous,90),old360=group(previous,360)
@@ -962,7 +1135,7 @@ function vitalityReport({base,previous,stress,late}) {
   ].join('\n\n')
 }
 
-export function render({base,stress,late,previous}) {
+export function render({base,stress,late,previous,dining}) {
   const d=group(base,90),end=group(base,360),paired=d.slice(0,24)
   const stressed=stress.find(([label])=>label==='公共支出压力')[1]
   const budget=late.filter(([label])=>/^\d+\//.test(label))
@@ -970,12 +1143,14 @@ export function render({base,stress,late,previous}) {
   const pressed=group(stressDefault,360)
   const used=stress.reduce((s,[,g])=>s+g.length,0)
   const nLong=late.reduce((s,[,g])=>s+g.length,0)
+  const choices=sum(dining.map(([,g])=>g.length))
   const out=[
     '# Genesis 13 开服经济复算',
     'Ver. 004 · 1× 时钟 · 离线模拟 · [货币制度](MONETARY.zh-CN.md) · [农牧规则](README.md)',
     '**建议先用 13 套试运行，按第 30、60、90 日复核。** 七品参考值从 100 降到第 90 日的 '+fmt(d,'ref',2)+'，第 360 日为 '+fmt(end,'ref',2)+'。长期供给压力仍在。暂缓新增付费农场、自动补货和 CPI 干预，保留人工复核。不要把缺货推高的指数当成经营改善。',
     '保留初始 77,000 SEED、存量上限 240,000、日率 0.75%、每日最多 1,000、交易税 1%。沿用前版草莓 300、甘蔗 824 的开池库存。相较早期的 220 和 1,000，两者等额调动 880 SEED，27 池合计仍为 73,000。公共补充分配沿用 60/30/10，委托、活体、活动余额上限仍为 1,400/400/200。',
     vitalityReport({base,previous,stress,late}),
+    diningReport(group(previous,90),d,dining),
     '## 经营进度与账本',
     table(['UTC 日','地块','玩家 SEED','池内 SEED','累计增发','累计销毁','总供应','参考值 P10 / P50 / P90'],
       checkpoints.map(day=>{
@@ -1017,7 +1192,7 @@ export function render({base,stress,late,previous}) {
     '13 个角色分属 13 个钱包，平原、海岸、高地各 5/4/4 场。住房按 70/25/5 抽取。初始玩家余额为零，每场一块地，每天 4 小时并行生长，按预期单位时间收益加随机偏好选作物，考虑首浇、再生、天气、工具磨损、扩地、首栏最多三只动物、饲料和寿命。每钱包一座农场，按次及时照料。半数有效耕作日尝试浇水委托。每钱包每天有 25% 意愿等概率选一道菜，保留 55，最多花 100。这些是测算假设，不能当作真实转化率或硬性价格限制。',
     '每天离开前有 70% 的概率主动睡眠，其余自然恢复。经营日由收工后的离线时段连接下一日，默认离线 20 小时。饱腹不足 30 时优先吃本次收成，目标 55。收工后仍不足 30，尝试按每点有效饱腹最低含税价采购一批生食，保留 55 SEED 周转金，最多付 50 SEED。此策略只在模拟中使用，游戏不会自动进食、购买或入睡。食材预算、作息和购买意愿均为压力测试假设。',
     '各地块并行生长，体力按地块和牧栏平分同一个经营时段，再按每茬生长时间安排劳动。每茬按四次手浇估算，天气影响产量，未抵扣雨天免浇次数。牧场按每只动物每轮手动喂一次、每栏每轮补一次水测算，另计开地和开栏。精力充沛可减少耐久消耗，镰刀单点磨损无整数折扣。耐久和水井按用量估算，未按分钟排队。未模拟宠物和驯服收益、其他付费渠道、玩家间交易、断签惩罚、链上执行费及多人共用钱包。每个经营时段集中结算，未复刻逐刻交互。短时按实际秒数的余数累计，每累计 0.01 点才扣账。各组复用初始种子，经营选择改变后随机序列可能分叉。',
-    '共 '+format(base.length+previous.length+used+nLong)+' 条路径、'+format((base.length+previous.length+nLong)*360+used*90)+' 个 UTC 结算日。种子从 2312 开始，步长 7919。逐日检查 27 池库存、收成分配、食物采购、钱包状态、三项预算、总供应与全部账户余额。运行目录为 `contracts/ver-004`。',
+    '共 '+format(base.length+previous.length+used+nLong+choices)+' 条路径、'+format((base.length+previous.length+nLong)*360+(used+choices)*90)+' 个 UTC 结算日，其中 '+format(choices)+' 条为单列选餐测试。种子从 2312 开始，步长 7919。逐日检查 27 池库存、收成分配、食物采购、酿造用麦和啤酒收支、钱包状态、三项预算、总供应与全部账户余额。运行目录为 `contracts/ver-004`。',
     '```sh\nnode --test scripts/pilot-balance.test.mjs\nnode scripts/pilot-balance.mjs --check\nnode scripts/pilot-balance.mjs --json\n```'
   ]
   return out.join('\n\n')+'\n'

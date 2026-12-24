@@ -1,8 +1,9 @@
 // Only discover the round market through the verified SEED contract. A new
 // session cannot use the earlier fixed-price store for pooled commodities.
+import {beerAbi} from './beer.mjs'
 import {vitalityAbi,readVitals} from './vitality.mjs'
 import {mealNames} from './tavern.mjs'
-const villageAbi=[...vitalityAbi,
+const villageAbi=[...vitalityAbi,...beerAbi,
   'function policy() view returns(address)',
   'function meal(uint8) view returns(uint16[4],uint16[4],uint32,uint16,uint64)',
   'function effects(address) view returns(uint16[4],uint64,uint8)',

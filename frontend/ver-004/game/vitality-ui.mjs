@@ -1,3 +1,5 @@
+import {renderDrink} from './beer-ui.mjs'
+import {beerPlan} from './beer.mjs'
 import {appetite,condition,foodIds,foodNames,foodKeys,serving,usefulUnits,roomId,roomName,nowSeconds,sleepRate,readVitals} from './vitality.mjs'
 
 const show=n=>String(Math.round(n*100)/100)
@@ -71,7 +73,7 @@ export function awayPreview(v){
 function stockOf(s,i){
   return i===3?s.goods[12]:s.journey.garden.stock[16+foodIds[i]-4000]
 }
-export function statusPanel(host,{v,house,sceneId,rows,travel,submit,stock,preview,practice=false}){
+export function statusPanel(host,{v,house,sceneId,rows,travel,submit,stock,preview,beer,paused=false,practice=false}){
   const r=v.rules
   const box=make(host,'div',null,'vital-detail')
   meters(box)
@@ -111,6 +113,7 @@ export function statusPanel(host,{v,house,sceneId,rows,travel,submit,stock,previ
   make(host,'small',practice?'Rest and hunger use real time while this practice session is open. Skipping game ticks has no effect on them.':
     'Rest and hunger continue offline. Working or eating wakes you up.','muted')
   make(host,'h3','Food in your bag')
+  const updateBeer=renderDrink(host,{rows,beer,paused,vitals:v,drink:()=>run('drinkBeer')})
   const list=make(host,'div',null,'vital-food')
   const limits=[]
   for(const [i,id] of foodIds.entries()){
@@ -151,6 +154,7 @@ export function statusPanel(host,{v,house,sceneId,rows,travel,submit,stock,previ
   if(preview)button(learn,'Preview exhaustion in Editor',preview)
   return next=>{
     const current=paint(box,next,true)
+    updateBeer?.(next)
     loss.textContent=satietyNote(next)
     forecast.textContent=awayPreview(next)
     forecast.hidden=!forecast.textContent
@@ -167,6 +171,7 @@ export function liveStatus(host,ctx,sceneId){
   const house=Number(s.journey.draws[1].equippedToken)
   const v=s.vitals
   const submit=async(method,i,n)=>{
+    if(method==='drinkBeer')return send(await beerPlan(ctx,s.beer,method))
     const eating=method==='eat',resting=method==='sleep'
     const args=eating?[BigInt(foodIds[i]),BigInt(n),v.revision]:resting?[BigInt(house),v.revision]:[]
     const title=eating?'Eat '+foodNames[i]:resting?'Sleep at home':'Wake up'
@@ -182,6 +187,6 @@ export function liveStatus(host,ctx,sceneId){
       }})
     if(ok&&!eating)ctx.close()
   }
-  const update=statusPanel(host,{v,house,sceneId,rows,travel,submit,stock:i=>stockOf(s,i)})
+  const update=statusPanel(host,{v,house,sceneId,rows,travel,submit,beer:s.beer,paused:s.trade,stock:i=>stockOf(s,i)})
   ctx.onClock(()=>{if(host.isConnected&&update(s.vitals))ctx.open('vitals')})
 }

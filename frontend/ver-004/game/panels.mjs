@@ -1,3 +1,5 @@
+import {renderDrink} from './beer-ui.mjs'
+import {beerPlan} from './beer.mjs'
 import {formatEther} from '../ethers.min.js'
 import {supportsAnimals} from './livestock.mjs?v=buyback1'
 import {renderMarket} from './market.mjs?v=buyback1'
@@ -45,6 +47,12 @@ function bag(host,ctx){
   node(host,'h3',units(s.balance)+' SEED')
   if(!s.active)return
   if(s.playing&&s.vitals)button(host,'Food & rest',()=>open('vitals'),'secondary')
+  if(s.beer?.units){
+    const update=renderDrink(host,{rows,beer:s.beer,paused:s.trade,vitals:s.vitals,
+      drink:async()=>ctx.send(await beerPlan(ctx,s.beer,'drinkBeer')),
+      sell:()=>open('market',{sellBeer:true})})
+    ctx.onClock?.(()=>update(s.vitals))
+  }
   renderFarmBag(host,ctx)
   if(s.playing)renderToolRack(host,{state:s,rows})
   const gear=node(host,'div',null,'album')
@@ -148,6 +156,7 @@ function help(host,{open,state:s,rows=[],practice=false,c}){
     ['Town & sky',[
       ['map','Travel and check your gear','Select a landmark on Map to travel. Press B for your bag. Select a tool to see its condition and water level. Open Collection to inspect any card.'],
       [6000,'Trade produce','Sell crops at the produce stall or animal products at the Tavern. Each item has its own pool. Review the current total, tax and price impact. A quote expires after two minutes.'],
+      [6100,'Brew Wheat Beer','Visit the Blue Lantern with wheat in your bag. Brew a batch, then drink from your bag or list it on the player market. Drinking never replaces a meal bonus. The cooldown uses real time.'],
       [4000,'Take requests','Visit the Tavern, Workshop and produce stall for daily requests. Press T to check up to five active tasks. Read release notices in your house mailbox. Enter the Genesis draw at the Wishing Pool. Harvest or craft after accepting. Watering days need not be consecutive.'],
       ['Farms','Watch the forecast','Select the clock in the top left for today and six more days. A game day lasts 900 ticks. Each season lasts 90 days. The forecast shows effects on yield and survival.'],
       [7002,'Let the rain help','Rain and thunderstorms water growing crops and keep troughs full without tool wear. Rain does not speed growth. For an active watering task, use Record rain in Tasks while a crop is growing.']

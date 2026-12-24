@@ -155,3 +155,15 @@
   #body .vital-food article :is(button,select){padding:5px 8px;font-size:14px}
   #body .vital-food img{width:25px;height:25px}
 }
+
+/* Shared between the tavern, bag and character sheet. */
+#body .beer-card{display:grid;gap:8px;margin:8px 0;padding:10px;border:2px solid #bd9056;border-radius:6px;background:#19382f}
+#body .beer-card header{display:flex;align-items:center;gap:10px;min-width:0}
+#body .beer-card header div{display:grid;gap:3px}
+#body .beer-card img{width:44px;height:44px;image-rendering:pixelated;object-fit:contain}
+#body .beer-card .study-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#body .beer-card :is(button,select){min-height:42px;max-width:100%}
+#body .beer-card label{display:flex;align-items:center;gap:6px}
+#body .beer-card button{flex:1 1 auto;min-width:0;padding-inline:9px}
+#body .beer-card select{width:auto;margin:0}
+#body .beer-card header strong{color:#ffe19e}

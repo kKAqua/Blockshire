@@ -489,7 +489,7 @@ export function validateTerms(r, t, rules, payment) {
     seen.add(k)
   }
 }
-export const isProduce = (r) => r?.collection === 'Farm' && (r.c === 5 || r.c === 7)
+export const isProduce = (r) => r?.collection === 'Farm' && (r.c === 5 || (r.c === 7 && String(r.id)!=='6100'))
 
 // Mirror OfficialStore.burnProduce. The two observed counts travel with the
 // request so that a trade between preview and inclusion cannot alter its effect.
@@ -1190,6 +1190,7 @@ export function custody(s,h) {
     })
   }
   add(null,s.livestock?.[h],'Animals','动物',true)
+  if(s.beerStock)add(s.beerStock,h==='OfficialStore'?s.beerStock.inventory:s.beerStock.vaults?.[h],'Farm',s.beerStock.zh,false)
   for(const r of s.rows)
     add(r,h==='OfficialStore'?r.inventory:r.vaults?.[h],r.collection,r.zh||r.name,unique(r.c))
   return result.map(x=>{

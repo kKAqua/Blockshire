@@ -341,3 +341,17 @@ test('listed characters disclose their starter eligibility, even for character z
   await assert.rejects(used.validate(),/Character status changed/)
   assert.match((await quote()).summary,/Named · Renamed · Yes · Aqua stays with the NFT/)
 })
+
+test('Wheat Beer goes through player listings and partial purchases only',async()=>{
+  const ctx=setup()
+  ctx.rows=[...ctx.rows,{collection:'Farm',id:'6100',name:'Wheat Beer',category:'Product'}]
+  ctx.state.beer={units:10n}
+  const plan=await listPlan(ctx,'Farm',6100,'3','12',1800)
+  assert.match(plan.title,/Wheat Beer/)
+  assert.deepEqual(plan.steps.at(-1).args,[a.Farm,6100n,3n,12n*unit,1900n,200n])
+  ctx.m.order.tokenId=6100n
+  const buy=await orderPlan(ctx,1,ctx.m.order,'1','buy')
+  assert.match(buy.title,/Wheat Beer/)
+  assert.equal(buy.steps.at(-1).method,'buy')
+  await assert.rejects(shopQuote(ctx,3,'Farm',6100),/player market/)
+})

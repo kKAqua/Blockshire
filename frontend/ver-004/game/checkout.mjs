@@ -15,6 +15,8 @@ export function describe({target,method,args},addresses){
     return (operator||'Contract')+' · '+args[0].slice(0,6)+'…'+args[0].slice(-4)
   }
   if(target==='Village'){
+    if(method==='brew')return 'Brew '+args[0]+' × Wheat Beer · Farm #6100'
+    if(method==='drinkBeer')return 'Consume 1 × Wheat Beer · Farm #6100'
     if(method==='eat')return 'Consume '+args[1]+' × Farm #'+args[0]+' from your bag'
     return method==='sleep'?'Sleep in house #'+args[0]:'Wake up now'
   }

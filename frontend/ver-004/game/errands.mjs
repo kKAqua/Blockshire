@@ -1,3 +1,5 @@
+import {renderBrew} from './beer-ui.mjs'
+import {beerPlan} from './beer.mjs'
 import {kitchenText} from './monetary.mjs'
 import {mealPlan} from './market.mjs?v=buyback1'
 import {renderMenu} from './tavern.mjs'
@@ -396,6 +398,17 @@ export function renderErrands(host,ctx){
       }
       refresh()
     }
+    if(s.beer&&s.playing&&bits(npc.actions,1)&&bits(npc.categories,128))renderBrew(board,{
+      rows:ctx.rows,beer:s.beer,paused:s.trade,wheat:s.journey.garden.stock[16],bag:()=>open('bag'),
+      brew:async n=>{
+        if(busy||board.parentNode!==host)return
+        busy=true
+        try{
+          const plan=await beerPlan(ctx,s.beer,'brew',n)
+          if(board.parentNode===host)await send(plan)
+        }finally{busy=false}
+      }
+    })
     const card=el(board,'article')
     el(card,'h3','Tavern kitchen')
     const status=note(card,'Reading the latest service…')

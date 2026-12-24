@@ -221,17 +221,21 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
     function adjust(address player,uint256 value,uint8 effect) external view returns(uint256){
         return village.adjust(player,value,effect);
     }
+    function _foodAccess(address player,bool atTavern) private view {
+        require(game.active(player) && IMoneyHome(game.homestead()).canPlay(player));
+        game.checkOpen(4);
+        if(atTavern) game.requireService(1,7,0);
+    }
     /// Player-initiated consumption, separate from sales, quest credits and pooled reserves.
     function consumeFood(address player,uint256 id,uint256 units) external live nonReentrant {
-        require(msg.sender==address(village) && game.active(player) && IMoneyHome(game.homestead()).canPlay(player));
-        game.checkOpen(4);
+        require(msg.sender==address(village));
+        // Wheat is only debited by a tavern brew. Drinking a bottle works in the field.
+        _foodAccess(player,id==4000);
         goods.burnForTavern(player,id,units);
     }
     function buyMeal(uint8 id,uint64 revision,uint256 limitWei,uint256 deadline) external nonReentrant live {
-        require(game.active(msg.sender) && IMoneyHome(game.homestead()).canPlay(msg.sender));
+        _foodAccess(msg.sender,true);
         require(deadline>=block.timestamp && deadline<=block.timestamp+120);
-        game.checkOpen(4);
-        game.requireService(1,7,0);
         _settle();
         (uint16[4] memory units,uint256 cost,uint256 price)=village.serve(msg.sender,id,revision);
         require(price*CENT<=limitWei);

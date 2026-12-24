@@ -1,3 +1,4 @@
+import {beerId,beerTraits} from './beer.mjs'
 import {liveTraits} from './live-traits.mjs?v=003rc5'
 import {front} from './draw/markup.mjs?v=studio3'
 
@@ -21,6 +22,7 @@ export function albumOwns({collection,id},state){
   }
   if(collection==='Items')return state.items?.[n-7000]>0n
   if(collection!=='Farm')return false
+  if(n===beerId)return state.beer?.units>0n
   const stock=state.journey?.garden?.stock
   if(n>=3000&&n<3016)return stock?.[n-3000]>0n
   if(n>=4000&&n<4016)return stock?.[16+n-4000]>0n
@@ -89,6 +91,8 @@ export async function albumTraits(card,onError,ctx){
       return [...ruleTraits(Number(id),undefined,'en'),...appearance(merged)]
     }catch{onError?.();return appearance(merged)}
   }
+  if(!ctx?.c&&card.collection==='Farm'&&Number(id)===beerId&&ctx?.state?.beer)
+    return [...new Map([...merged,...beerTraits(ctx.state.beer.rules)])]
   if(!ctx?.c)return merged
   const visual=card.collection==='Wildlife'?appearance(traits):traits
   if(ctx.state?.blockTag==null){onError?.();return visual}
@@ -180,6 +184,7 @@ export function renderCardDetail(host,row,{onBack,owned,ctx}){
     }
     else if(failed)status.textContent='Some attributes could not load. Reopen this card to retry.'
     else if(!traits.length)status.textContent='No attributes listed.'
+    else if(ctx?.practice&&card.collection==='Farm'&&Number(card.id)===beerId)status.textContent='Practice recipe · No items transfer to your wallet.'
     else if(!ctx?.c)status.textContent=ctx?.practice?'Launch values · Practice does not unlock NFTs.':'Launch values · Connect your wallet for current game rules.'
     else status.remove()
   })

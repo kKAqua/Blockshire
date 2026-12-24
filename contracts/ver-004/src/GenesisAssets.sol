@@ -266,6 +266,7 @@ interface IHarvestCurrency {
 }
 
 interface IHarvestEconomy {
+    function village() external view returns (address);
     function recordProduction(uint256 farmId, address player, uint256 itemId, uint256 quantity) external;
 }
 
@@ -297,9 +298,9 @@ interface IInventoryGame {
 }
 
 /// @notice Separate ERC-1155 deployments for Farm production and Items supplies.
-/// Both recognize only the round's permanently linked Homestead as their issuer.
+/// Homestead issues ordinary inventory. Only this round's VillageEconomy can issue beer.
 contract Inventory is Tracked1155, ReadableAsset {
-    bool public immutable tools;
+    bool public tools; // Set once in the constructor.
     error NotIssuer();
     error InvalidInventory();
 
@@ -314,6 +315,8 @@ contract Inventory is Tracked1155, ReadableAsset {
     function symbol() external view returns (string memory) {
         return tools ? "BSI" : "BSFG";
     }
+
+    function _token() private view returns (Seed) { return IInventoryGame(address(reader)).seed(); }
 
     function issuer() public view returns (address) {
         return IInventoryGame(address(reader)).homestead();
@@ -335,7 +338,8 @@ contract Inventory is Tracked1155, ReadableAsset {
         Craft,
         ToolClaim,
         LaterItem,
-        OfficialStock
+        OfficialStock,
+        Brew
     }
     event IssuedBy(address indexed player, uint256 indexed id, Route indexed route, uint256 units);
     mapping(uint256 => uint256) public issued;
@@ -349,6 +353,7 @@ contract Inventory is Tracked1155, ReadableAsset {
             if (id >= 4000 && id <= 4015) return Route.Harvest;
             if (id >= 5000 && id <= 5010) return Route.AnimalShopOrReturn;
             if (id >= 6000 && id <= 6010) return Route.Collect;
+            if (id == 6100) return Route.Brew;
         } else {
             if (id == 7000 || id == 7001) return Route.Craft;
             if (id >= 7002 && id <= 7006) return Route.ToolClaim;
@@ -359,7 +364,7 @@ contract Inventory is Tracked1155, ReadableAsset {
 
     function issue(address player, uint256 id, uint256 amount, Route source) external onlyIssuer {
         Route route = mintRoute(id);
-        if (amount == 0 && source != Route.Harvest) revert InvalidInventory();
+        if (route == Route.Brew || (amount == 0 && source != Route.Harvest)) revert InvalidInventory();
         if (source == Route.OfficialStock) {
             if (route == Route.LaterItem || player != IInventoryGame(address(reader)).attributes().inventory()) {
                 revert InvalidInventory();
@@ -382,12 +387,12 @@ contract Inventory is Tracked1155, ReadableAsset {
         issued[id] = total;
         if (before == 0 || (before < 2 && total >= 2) || (before < 10 && total >= 10) || (before < 100 && total >= 100))
         {
-            IInventoryGame(address(reader)).seed().recordIssue(id, total);
+            _token().recordIssue(id, total);
         }
         // Resolve the actual producing farm before the ERC-1155 receiver can change focus.
         // Neither cleanup, returns nor stock issuance counts as economic activity.
         if (amount > 0 && (source == Route.Harvest || source == Route.Collect || source == Route.Craft)) {
-            address ledger = IHarvestCurrency(address(IInventoryGame(address(reader)).seed())).monetary();
+            address ledger = _token().monetary();
             if (ledger != address(0)) {
                 IHarvestEconomy(ledger).recordProduction(IToolHome(msg.sender).farmKey(player), player, id, amount);
             }
@@ -396,9 +401,21 @@ contract Inventory is Tracked1155, ReadableAsset {
         _mint(player, id, amount, "");
     }
 
+    /// Processed Farm goods never use the crop, livestock, or official-stock mint routes.
+    /// The round's village debits the brewer's wheat before invoking this entry.
+    function issueBeer(address player, uint256 units) external {
+        address policy = _token().monetary();
+        require(!tools && msg.sender == IHarvestEconomy(policy).village());
+        if (issued[6100] == 0) ++genesisDesignsMinted;
+        genesisMints += units;
+        issued[6100] += units;
+        emit IssuedBy(player, 6100, Route.Brew, units);
+        _mint(player, 6100, units, "");
+    }
+
     /// @dev Only SEED deliveries and the bound ledger's personal food path.
     function burnForTavern(address player, uint256 id, uint256 units) external {
-        Seed token = IInventoryGame(address(reader)).seed();
+        Seed token = _token();
         if (msg.sender != address(token) && msg.sender != token.monetary()) revert NotIssuer();
         _burn(player, id, units);
     }
@@ -412,7 +429,7 @@ contract Inventory is Tracked1155, ReadableAsset {
     /// independent of player harvests, sales, wishes and achievement counters.
     bool private opened;
     function openLiquidity(uint256[] calldata ids,uint256[] calldata units) external {
-        require(!tools && !opened && msg.sender == IInventoryGame(address(reader)).seed().monetary() && ids.length == 27);
+        require(!tools && !opened && msg.sender == _token().monetary() && ids.length == 27);
         opened = true;
         for (uint256 i; i < 27; ++i) {
             require(ids[i] == (i < 16 ? 4000+i : 5984+i) && units[i] > 0);

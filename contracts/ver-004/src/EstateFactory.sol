@@ -46,7 +46,8 @@ contract EstateFactory {
         string memory attrs, bool character) external view returns (string memory)
     {
         string memory number = Strings.toString(id);
-        string memory name = string.concat("BlockShire ", category, " #", number);
+        string memory name = id == 6100 && keccak256(bytes(category)) == keccak256("Product")
+            ? "Wheat Beer" : string.concat("BlockShire ", category, " #", number);
         string memory link;
         if (character) {
             IEstateGame g = IEstateGame(address(home.admission()));

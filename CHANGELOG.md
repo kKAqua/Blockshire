@@ -179,3 +179,9 @@
 
 - 首次劳动或进食后，每个现实小时自然消耗 0.50 点饱腹，在线、离线、睡眠统一计时。自然消耗停在 20 点，劳动仍可消耗至零。跨过饥饿阈值时，体力分段恢复。
 - Dashboard 新增速度和下限两项设置，沿用原入口，共 42 项。玩家端和 Editor 可查看预计变化，Studio 同步试算。已按 Genesis 13 重新[测算供需与开拓进度](docs/ver-004/PILOT-BALANCE.zh-CN.md)。
+
+### 2026-12-25 · Ver. 004 小麦啤酒与酒馆需求
+
+- [酒馆酿造](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&beer=1)可把 3 份自带小麦酿成 1 杯独立的 ERC-1155 物品。玩家能储存、饮用、转赠或在玩家市场按杯交易。每杯默认补充 12 点饱腹和 12 点体力，饮用间隔为现实时间 30 分钟。
+- [Dashboard](https://kkaqua.github.io/Blockshire/ver-004/?beer=1#treasury)沿用现有参数页，支持配方、两项恢复量和冷却时间。Studio 同步物品与属性，Editor 可演练酿造及饮用。酿造、饮用和付费餐单独统计。
+- [Genesis 13 复算](docs/ver-004/PILOT-BALANCE.zh-CN.md)保留固定点餐意愿的历史对照，另测按需求、价格和精力选择食物时的表现。

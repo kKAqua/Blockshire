@@ -87,7 +87,7 @@ contract GameEngine is IGameEngine {
                 t.variant = id - 5000;
                 (t.waterCapacity,) = _home().balanceRules().troughRule();
                 (,t.waterPerBlock,) = _home().balanceRules().breedRule(uint8(t.variant));
-            } else if (id >= 6000 && id <= 6010) {
+            } else if ((id >= 6000 && id <= 6010) || id == 6100) {
                 t.category = Traits.Category.Product;
                 t.variant = id - 6000;
             } else {

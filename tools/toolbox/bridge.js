@@ -27,6 +27,19 @@
     if(assets.has(item.key)||item.key!==[item.collection,item.generation,item.id].join('/'))throw Error('Invalid catalog key')
     assets.set(item.key,source(currentProperty(item)))
   }
+  // Ver. 004 brewed products are peer-traded. Keep the original 27 pools and
+  // the older releases' catalogue untouched.
+  const beerKey='Farm/1/6100'
+  if(!legacy&&!assets.has(beerKey)){
+    const image='../ver-004/ops/art/ver-004/nft/items/6100.svg'
+    const attributes=[['Generation','Genesis'],['Generation ID',1],['Design ID','6100'],
+      ['Category','Product'],['Variant','100'],['Standard','ERC-1155'],['Mint route','Brew'],
+      ['Ingredient','Wheat'],['Location','Tavern']].map(([trait_type,value])=>({trait_type,value}))
+    assets.set(beerKey,source({key:beerKey,collection:'Farm',generation:1,id:6100,name:'Wheat Beer',
+      nameZh:'小麦啤酒',standard:'ERC-1155',revision:1,image,assets:{},
+      metadata:{name:'Wheat Beer',description:'A stackable drink brewed from wheat at the BlockShire tavern. Trade it with other players or drink it to recover.',
+        image:'https://kkaqua.github.io/Blockshire/ver-004/ops/art/ver-004/nft/items/6100.svg',attributes}}))
+  }
   // A published asset and a saved operating plan have independent revisions.
   const identity = ['Generation','Generation ID','Design ID','Category','Variant','Standard']
   const traitId = value=>String(value).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'')
@@ -161,7 +174,9 @@
     if(v?.seasonRules!==undefined&&(!shape(v.seasonRules,Array.from({length:27},(_,i)=>String(i<16?4000+i:5984+i)))||
       !Object.values(v.seasonRules).every(row=>list(row,5)&&row.every((n,i)=>i===4?positive(n,0,500):positive(n,8000,13000)))))return false
     if(v?.vitality!==undefined&&!validVitality(v.vitality))return false
-    const additions=['budget','menu','seasonRules','vitality'].filter(k=>v?.[k]!==undefined)
+    if(v?.beer!==undefined&&(!list(v.beer,4)||!v.beer.every((n,i)=>positive(n,i===0?1:0,[100,1000,1000,86400][i]))||
+       !(v.beer[1]||v.beer[2])))return false
+    const additions=['budget','menu','seasonRules','vitality','beer'].filter(k=>v?.[k]!==undefined)
     if(!shape(v,[...additions,'schema','cap','supply','rateBps','activityBps',...(v?.target===undefined?[]:['target']),...(v?.kitchen===undefined?[]:['kitchen']),'cpiBps','dayLimit','taxBps','p2pBps','income','shares','pools'])||
       v.schema!==1||!positive(v.cap)||!positive(v.supply,0,v.cap)||!positive(v.dayLimit,0,v.cap)||
       !positive(v.income,0,v.supply)||!positive(v.cpiBps,0)||!positive(v.rateBps,0,10000)||
@@ -355,6 +370,11 @@
     const u=new URL(page,root)
     if(key&&target!=='home'&&assets.has(key))u.searchParams.set('asset',key)
     if(target==='editor')u.searchParams.set('version','004')
+    if(!legacy&&key===beerKey&&['editor','admin'].includes(target)){
+      u.searchParams.set('beer','1')
+      if(target==='admin')u.hash='treasury'
+      else u.searchParams.set('view','play')
+    }
     if(target==='editor'&&key?.startsWith('Wildlife/')&&assets.has(key)){
       u.searchParams.set('version','004')
       u.searchParams.set('view','encounters')

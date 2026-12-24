@@ -1,6 +1,6 @@
 # <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> BlockShire · Gameplay and Economy White Paper
 
-[Stamina, satiety decay and sleep](ver-004/MECHANICS.en.md#vitality) · [Genesis 13 results](ver-004/PILOT-BALANCE.zh-CN.md)
+[Stamina, satiety decay and sleep](ver-004/MECHANICS.en.md#vitality) · [Genesis 13 results](ver-004/PILOT-BALANCE.zh-CN.md) · [Wheat Beer](ver-004/MECHANICS.en.md#beer)
 
 <a id="economy"></a>
 ## Special chapter · One currency and public finances

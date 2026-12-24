@@ -86,8 +86,18 @@ const rows = json('admin/catalog.json').map(([collection, id, category, name, zh
   path,
   metadata: material('ver-003/nft/' + path, category==='Livestock' ? id : undefined),
 }))
+// Peer-traded drinks have no curves or official inventory. Packaging them
+// independently keeps all historic genesis prices and asset indices intact.
+const beerPath = 'metadata/Farm/'+(6100).toString(16).padStart(64,'0')+'.json'
+function beverageAsset(path){
+  const target='ver-004/nft/'+path
+  write('art/'+target,readFileSync('../../nft/ver-004/'+path))
+  return artRoot+target
+}
 const data = {
   rows,
+  beer:{collection:'Farm',id:'6100',category:'Product',name:'Wheat Beer',zh:'小麦啤酒',
+    image:beverageAsset('items/6100.svg'),metadata:beverageAsset(beerPath),path:beerPath},
   logo: material('brand/BlockShire-sprout.svg'),
   scene: material('qa-002/plaza/plaza.png'),
   homesteads: Array.from({length:9}, (_,n)=>material('qa-002/preview/'+(1000+Math.floor(n/3))+'-'+(2000+n%3)+'.webp')),

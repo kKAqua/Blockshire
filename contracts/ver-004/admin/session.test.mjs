@@ -15,7 +15,7 @@ import { once } from 'node:events'
 import { Interface, JsonRpcProvider, ZeroAddress } from 'ethers'
 import { json, catalog, deployRound } from '../scripts/rounds.mjs'
 import {
-  metadata, animalTermsArgs,
+  metadata, animalTermsArgs, custody,
   requireReleaseCatalog, farmRule, validateFarmRule, farmStats, farmChange, itemChange, petChange,
   pathOf,
   validatePlan,
@@ -233,11 +233,33 @@ test('vitality statistics separate work and sleep from meals and account for til
   const log=(name,...args)=>({address,...abi.encodeEventLog(name,[player,...args])})
   indexEvents(s,[
     log('Activity',1,9800,9900),log('Activity',1,9740,9864),log('Activity',5,8540,9144),
-    log('Rested',0,true),log('Rested',0,false),log('Ate',4001,2)
+    log('Rested',0,true),log('Rested',0,false),log('Ate',4001,2),
+    log('Brewed',3,9),log('Brewed',2,8),log('BeerDrunk',2000)
   ],{VillageEconomy:{interface:abi}},{VillageEconomy:address})
-  assert.deepEqual(s.activityStats,{work:[0,2,0,0,0,1],sleeps:1})
+  assert.deepEqual(s.activityStats,{work:[0,2,0,0,0,1],sleeps:1,brewWheat:'17'})
+  assert.equal(s.history.filter(x=>x.event==='Brewed'&&x.label.includes('小麦')).length,2)
+  assert.equal(s.history.filter(x=>x.event==='BeerDrunk'&&x.label.includes('饮用')).length,1)
   assert.equal(s.history.filter(x=>x.event==='Ate').length,1)
   assert.equal(s.history.filter(x=>x.event==='Activity').length,0)
+})
+test('brewing, transfers, drinking and vault custody never put beer into an official pool',()=>{
+  const s=initial(sample())
+  const Farm='0x'+'1'.repeat(40),Treasury='0x'+'2'.repeat(40),player='0x'+'3'.repeat(40)
+  const VillageEconomy='0x'+'4'.repeat(40),buyer='0x'+'5'.repeat(40)
+  const farm=new Interface([
+    'event TransferSingle(address indexed operator,address indexed from,address indexed to,uint256 id,uint256 value)',
+    'event TransferBatch(address indexed operator,address indexed from,address indexed to,uint256[] ids,uint256[] values)',
+  ])
+  const move=(from,to,n)=>({address:Farm,...farm.encodeEventLog('TransferSingle',[player,from,to,6100,n])})
+  const batch={address:Farm,...farm.encodeEventLog('TransferBatch',[player,player,Treasury,[6100],[2]])}
+  indexEvents(s,[move(ZeroAddress,player,8),move(player,buyer,3),move(buyer,ZeroAddress,1),batch],
+    {Farm:{interface:farm}},{Farm,Treasury,VillageEconomy})
+  assert.equal(s.beerStock.issued,'8')
+  assert.equal(s.beerStock.supply,'7')
+  assert.equal(isProduce(s.beerStock),false)
+  assert.equal(s.rows.some(r=>r.id==='6100'),false)
+  const held=custody(s,'Treasury').find(x=>x.id==='6100')
+  assert.deepEqual([held.token,held.held,held.available,held.method],['Farm','2','2','withdraw1155'])
 })
 test('dashboard records the last complete day of village and kitchen use separately from transfers',()=>{
   const s=initial(sample())
@@ -392,6 +414,7 @@ test(
     await assert.rejects(user.prepare({target:'OfficialStore',method:'burnProduce',args:[4000,1,1,0]}),/权限/)
     await assert.rejects(user.prepare({target:'FarmBalance',method:'setCropRule',args:[]}),/权限/)
     await assert.rejects(user.prepare({target:'VillageEconomy',method:'setVitalityRules',args:[[...defaultVitality],'1'],block:user.state.block}),/权限/)
+    await assert.rejects(user.prepare({target:'VillageEconomy',method:'setBeerRules',args:[2,15,22,600,'1'],block:user.state.block}),/权限/)
     await assert.rejects(user.prepare({target:'VillageEconomy',method:'setMeal',args:[],block:user.state.block}),/权限/)
     await assert.rejects(user.prepare({target:'MonetaryPolicy',method:'fundEvent',args:[],block:user.state.block}),/权限/)
     await assert.rejects(user.prepare({target:'FarmRoster',method:'setLimits',args:[4,1],block:user.state.block}),/权限/)
@@ -419,6 +442,9 @@ test(
     assert.deepEqual(v.weights,[6000,3000,1000])
     assert.ok(v.menu.every(m=>m.quote&&BigInt(m.quote[1])>BigInt(m.quote[0])))
     assert.equal(v.cpi,null)
+    assert.deepEqual(v.beer.values,[3,12,12,1800])
+    assert.equal(v.beer.brewed,'0')
+    assert.equal(v.beer.drunk,'0')
     assert.deepEqual(v.vitality.values,defaultVitality)
     assert.deepEqual(v.vitality.consumed,['0','0','0','0'])
     const vitality=[...defaultVitality]
@@ -428,6 +454,7 @@ test(
     vitality[40]=125
     vitality[41]=15
     const changes=[
+      ['setBeerRules',[4,10,20,900,v.beer.revision]],
       ['setVitalityRules',[vitality,v.vitality.revision]],
       ['setMeal',[0,[2,0,0,0],[2000,0,0,0],18000,1100,v.menu[0].revision]],
       ['setWeights',[[7500,1500,1000],v.revision]],
@@ -462,11 +489,13 @@ test(
     assert.deepEqual(configured.fiscal.village.balances,[seed(1400),seed(400),seed(195)])
     assert.deepEqual(configured.fiscal.pools[4000].cycle.values,[10000,9000,11000,11000,25])
     assert.deepEqual(configured.fiscal.village.menu[0].values,[2,0,0,0,2000,0,0,0,18000,1100])
+    assert.deepEqual(configured.fiscal.village.beer.values,[4,10,20,900])
+    assert.equal(BigInt(configured.fiscal.village.beer.revision),BigInt(v.beer.revision)+1n)
     assert.deepEqual(configured.fiscal.village.vitality.values,vitality)
     assert.deepEqual(Array.from(await x.contracts.VillageEconomy.satietyClock(guest.address,{blockTag:configured.block})),
       [false,125n,15n,10000n,420n])
     assert.equal(BigInt(configured.fiscal.village.vitality.revision),BigInt(v.vitality.revision)+1n)
-    for(const name of ['VitalityChanged','WeightsChanged','SeasonChanged','MealChanged','EventFunded'])
+    for(const name of ['BeerRulesChanged','VitalityChanged','WeightsChanged','SeasonChanged','MealChanged','EventFunded'])
       assert.ok(configured.history.some(e=>e.event===name&&e.label))
     assert.deepEqual(configured.fiscal.kitchen,[4,3,2,1])
     assert.ok(configured.history.some(e=>e.event==='KitchenChanged'&&e.label.includes('酒馆配方')))

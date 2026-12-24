@@ -2,7 +2,7 @@ import {commodity} from './commodity.mjs'
 // Only the player's published contracts can be destinations or operators.
 // Display data, imported artwork and scene messages never describe calls.
 const actions={
-  Village:'eat sleep wake',
+  Village:'eat sleep wake brew drinkBeer',
   Monetary:'trade buyMeal',
   PaidDraw:'buyDraw claimPaid settlePaid renameCharacter paidRename',
   FarmRoster:'addFarm addWithHouse replaceWithHouse changeHouse clearHouse dropFarm',
@@ -63,6 +63,8 @@ export function playerAction(a,{target,method,args,farmKey},account){
     if(method==='wake')return !args.length
     const version=args.at(-1)
     if(!revision(version)||!version)return false
+    if(method==='brew')return args.length===2&&positive(args[0])&&args[0]<=100n
+    if(method==='drinkBeer')return args.length===1
     if(method==='sleep')return args.length===2&&validId(args[0])&&args[0]<=BigInt(Number.MAX_SAFE_INTEGER)
     return args.length===3&&[4001n,4004n,4006n,6001n].includes(args[0])&&positive(args[1])&&args[1]<=100n
   }
@@ -197,7 +199,7 @@ export function playerAction(a,{target,method,args,farmKey},account){
     payment(args[2])&&args[2]%(value*unit)===0n&&!!account&&args[3]===account
   if(method==='sellAnimalAt')return args.length===4&&!!a.OfficialStore&&!!a.RoundPolicy&&positive(who)&&
     positive(value)&&payment(args[2])&&revision(args[3])
-  if(method==='buyAt'||method==='sellAt')return !(a.Monetary&&value===a.Farm&&validId(args[2])&&commodity(args[2]))&&args.length===6&&positive(who)&&nft(a,value)&&
+  if(method==='buyAt'||method==='sellAt')return !(value===a.Farm&&args[2]===6100n)&&!(a.Monetary&&value===a.Farm&&validId(args[2])&&commodity(args[2]))&&args.length===6&&positive(who)&&nft(a,value)&&
     validId(args[2])&&positive(args[3])&&([a.Farm,a.Items].includes(value)||args[3]===1n)&&payment(args[4])&&args[4]%(args[3]*unit)===0n&&revision(args[5])
   return true
 }

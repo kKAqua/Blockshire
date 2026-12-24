@@ -20,6 +20,14 @@
 - 点击自己或其他玩家，或在人数列表中选人。**Still / Idle / Walk** 和方向按钮切换人物展示。下方可查看已装备的房屋、农场与宠物。Editor 右上角 **Practice → Equip preview pets** 可演示宠物。
 - 从其他玩家资料中的 **Visit farm** 参观，保留自己的角色，显示对方的农场、农牧状态、修复记录和房屋。可走进房屋或用顶部导航切换场景，点 **Back to plaza** 返回。参观载入只读快照，访客无法开启农务、交易和修理面板。农场内暂不转发广场聊天与位置。
 
+### 酒馆酿造
+
+[进入 Editor 试酿](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&beer=1) 会提供练习小麦和未满的体力、饱腹度。关掉练习后，样品随进度一起清空。正常游戏需要自备小麦。
+
+- 在酒馆选择 **Wheat Beer** 的杯数，点 **Brew**。默认每杯消耗背包里的 3 份小麦，一次最多 100 杯。成品是可堆叠的 Farm #6100，酿造不花 SEED。
+- 在背包或 **Character status** 点 **Drink 1**。默认每杯恢复 12 点体力和 12 点饱腹度，喝完会醒来，保留料理效果。按钱包冷却 30 分钟，练习快进无效。
+- 在背包点 **Player market** 可以挂单。练习时邀请邻居即可模拟部分成交和买回。喝掉一杯会使自己这批挂单失效。啤酒只在玩家间交易，不进入官方收购池。
+
 ### 人物状态与离线时间
 
 在 [Ver. 004 Editor](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) 点击时钟下方的双条，打开 **Character status**。展开 **Work and recovery** 可以预估不再劳动、进食时，8 小时、24 小时和 7 天后的饱腹度。首次成功劳动或进食前不启动计时。预估只读，打开面板不会改动状态。

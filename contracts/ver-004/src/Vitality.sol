@@ -6,8 +6,12 @@ import {IVitality} from "./IVitality.sol";
 
 interface IVitalLedger {
     function consumeFood(address player, uint256 item, uint256 units) external;
+    function goods() external view returns (IBrewGoods);
     function initialized() external view returns (bool);
     function owner() external view returns (address);
+}
+interface IBrewGoods {
+    function issueBeer(address player, uint256 units) external;
 }
 interface IVitalRoster {
     function list(address player) external view returns (uint256[] memory);
@@ -59,6 +63,18 @@ abstract contract Vitality is IVitality {
         uint32 remainder;
     }
     mapping(address => State) private players;
+
+    // Independent from the five on-site meals. Neither stocking nor selling a
+    // bottle confers a buff, starts a clock or changes a player's recovery.
+    struct BeerRules { uint16 wheat; uint16 satiety; uint16 stamina; uint32 cooldown; uint64 revision; }
+    BeerRules public beerRules = BeerRules(3,12,12,1800,1);
+    mapping(address => uint256) public nextDrink;
+    uint256 public brewed;
+    uint256 public drunk;
+    event BeerRulesChanged(uint64 revision);
+    event Brewed(address indexed player,uint256 units,uint256 wheat);
+    event BeerDrunk(address indexed player,uint256 nextDrink);
+
     mapping(uint256 => uint256) public foodConsumed;
     event VitalityChanged(uint64 revision);
     event Rested(address indexed player,uint256 indexed house,bool sleeping);
@@ -231,9 +247,13 @@ abstract contract Vitality is IVitality {
     }
 
     function _restore(address player,uint256 pair,uint256 units,bool personal) internal {
+        _refill(player,rules[pair],rules[pair+1],units,personal);
+    }
+
+    function _refill(address player,uint256 food,uint256 stamina,uint256 units,bool personal) private {
         (State memory s,)=_project(player);
-        uint256 food=uint256(rules[pair])*100;
-        uint256 stamina=uint256(rules[pair+1])*POINT;
+        food*=100;
+        stamina*=POINT;
         uint256 cap=uint256(rules[0])*POINT;
         uint256 maxFood=uint256(rules[1])*100;
         if(personal && (food==0 || s.food+food*(units-1)>=maxFood)
@@ -242,6 +262,36 @@ abstract contract Vitality is IVitality {
         if(food!=0 && s.food==maxFood) s.remainder=0;
         s.energy=uint64(Math.min(cap,s.energy+stamina*units));
         _save(player,s);
+    }
+
+    function setBeerRules(uint16 wheat,uint16 satiety,uint16 stamina,uint32 cooldown,uint64 expected) external {
+        require(msg.sender==ledger.owner() && expected==beerRules.revision);
+        if(wheat==0 || wheat>100 || satiety>1000 || stamina>1000 || (satiety==0 && stamina==0)
+            || cooldown>1 days) revert InvalidVitals();
+        beerRules=BeerRules(wheat,satiety,stamina,cooldown,expected+1);
+        emit BeerRulesChanged(expected+1);
+    }
+
+    function brew(uint256 units,uint64 expected) external {
+        if(expected!=beerRules.revision) revert StaleVitality();
+        if(units==0 || units>100) revert InvalidFood();
+        uint256 wheat=units*beerRules.wheat;
+        ledger.consumeFood(msg.sender,4000,wheat);
+        brewed+=units;
+        emit Brewed(msg.sender,units,wheat);
+        // The ERC-1155 receiver runs only after the full debit and counters.
+        ledger.goods().issueBeer(msg.sender,units);
+    }
+
+    function drinkBeer(uint64 expected) external {
+        BeerRules memory b=beerRules;
+        if(expected!=b.revision) revert StaleVitality();
+        if(block.timestamp<nextDrink[msg.sender]) revert InvalidFood();
+        _refill(msg.sender,b.satiety,b.stamina,1,true);
+        ++drunk;
+        nextDrink[msg.sender]=block.timestamp+b.cooldown;
+        ledger.consumeFood(msg.sender,6100,1);
+        emit BeerDrunk(msg.sender,nextDrink[msg.sender]);
     }
 
     function eat(uint256 item,uint256 units,uint64 expected) external {

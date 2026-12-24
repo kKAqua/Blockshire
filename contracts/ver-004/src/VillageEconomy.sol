@@ -62,23 +62,35 @@ contract VillageEconomy is Vitality {
     constructor(address home) Vitality(home) {
         policy=IVillageLedger(msg.sender);
         clock=IVillageClock(home);
-        menu[0]=Recipe([uint16(1),0,0,0],[uint16(2500),0,0,0],6 hours,1000,1);
-        menu[1]=Recipe([uint16(0),1,0,0],[uint16(0),2000,0,0],6 hours,1000,1);
-        menu[2]=Recipe([uint16(1),0,1,0],[uint16(0),0,400,0],6 hours,1000,1);
-        menu[3]=Recipe([uint16(1),0,0,1],[uint16(0),0,0,1000],6 hours,1000,1);
-        menu[4]=Recipe([uint16(1),1,1,1],[uint16(2500),2000,400,1000],6 hours,1000,1);
+        // A bit per ingredient (wheat, egg, milk, berry). Each dish grants
+        // its own effect, the feast grants all four.
+        uint8[5] memory ingredients=[uint8(1),2,5,9,15];
+        uint16[4] memory boost=[uint16(2500),2000,400,1000];
+        for(uint8 i;i<5;++i) {
+            Recipe storage r=menu[i];
+            r.secondsActive=6 hours;
+            r.markupBps=1000;
+            r.revision=1;
+            for(uint8 j;j<4;++j){
+                if(ingredients[i]&(1<<j)!=0) r.units[j]=1;
+                if(i==4 || i==j) r.buffs[j]=boost[j];
+            }
+        }
+        // Each byte holds a seasonal percentage, spring to winter. Store in basis points.
         for(uint256 i;i<27;++i) {
             uint256 id=i<16?4000+i:5984+i;
-            Rule memory r;
-            if(id==4000||id==4004) r=Rule([uint16(10500),8500,11000,12000],20,1);
-            else if(id==4006||id==4008||id==4009||id==4010||id==4012||id==4013)
-                r=Rule([uint16(10000),12500,10000,8000],200,1);
-            else if(id<6000) r=Rule([uint16(10500),10000,10500,9500],100,1);
-            else if(id==6000||id==6004) r=Rule([uint16(10000),9000,10000,12000],80,1);
-            else if(id==6001||id==6007||id==6009||id==6010) r=Rule([uint16(10000),10500,10000,12000],300,1);
-            else if(id==6002||id==6008) r=Rule([uint16(8500),8000,10500,13000],0,1);
-            else r=Rule([uint16(10000),10000,10000,10000],0,1);
-            seasons[id]=r;
+            Rule storage r=seasons[id];
+            r.revision=1;
+            bytes4 rates;
+            if(id==4000||id==4004) { rates=0x69556e78; /* 105, 85, 110, 120 */ r.decay=20; }
+            else if(id==4006||id==4008||id==4009||id==4010||id==4012||id==4013) {
+                rates=0x647d6450; /* 100, 125, 100, 80 */ r.decay=200;
+            } else if(id<6000) { rates=0x6964695f; /* 105, 100, 105, 95 */ r.decay=100; }
+            else if(id==6000||id==6004) { rates=0x645a6478; /* 100, 90, 100, 120 */ r.decay=80; }
+            else if(id==6001||id==6007||id==6009||id==6010) { rates=0x64696478; /* 100, 105, 100, 120 */ r.decay=300; }
+            else if(id==6002||id==6008) rates=0x55506982; /* 85, 80, 105, 130 */
+            else rates=0x64646464; /* 100, 100, 100, 100 */
+            for(uint256 j;j<4;++j) r.factors[j]=uint16(uint8(rates[j]))*100;
         }
     }
 

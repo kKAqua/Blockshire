@@ -1,3 +1,4 @@
+import {beerId,beerTraits} from './beer.mjs'
 import {demand,duration,dueTicks,feeInSeed,readBreed,readCrop,readGearRules,readRecipes} from './balance.mjs?v=003rc5'
 
 import {scoutTraits,cropName} from './scout-rules.mjs'
@@ -9,6 +10,8 @@ import {lifetime} from './livestock.mjs'
 export async function liveTraits(ctx,card,traits) {
   const {c,a,state,talents}=ctx
   const at={blockTag:state.blockTag}, id=card.character?.design??Number(card.id), generation=card.character?.generation??1
+  if(card.collection==='Farm'&&id===beerId)
+    return state.beer?[...new Map([...traits,...beerTraits(state.beer.rules)])]:traits
   const category=card.kind<3?card.kind:card.collection==='Wildlife'?3:null
   if(category!=null){
     const revision=await c.AttributeRegistry.talentRevision(at)

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {Traits} from "../../src/Traits.sol";
+import {Inventory} from "../../src/GenesisAssets.sol";
+import {Marketplace} from "../../src/Marketplace.sol";
+import {NpcBoard} from "../../src/NpcBoard.sol";
 import {VillageEconomy} from "../../src/VillageEconomy.sol";
 import {AssetRegistry} from "../../src/AssetRegistry.sol";
 import {Workshop} from "../../src/Workshop.sol";
@@ -657,5 +661,167 @@ contract MonetaryPolicyTest is EconomyFixture {
         vm.startPrank(ALICE);
         vm.expectRevert();v.eat(4001,1,1);
         vm.stopPrank();
+    }
+
+    function testBrewOnlyDebitsOwnWheatAndHasNoOfficialPool() public {
+        VillageEconomy v=ledger.village();
+        _diner();
+        (uint16 wheat,uint16 food,uint16 stamina,uint32 cooldown,uint64 rev)=v.beerRules();
+        assert(wheat==3 && food==12 && stamina==12 && cooldown==1800 && rev==1);
+        _grantStock(items,ALICE,4000,6);
+        uint256 supply=seed.totalSupply();
+        uint256 before=seed.balanceOf(ALICE);
+        uint256 pool=items.balanceOf(address(ledger),4000);
+        uint256 raw=items.balanceOf(ALICE,4000);
+        vm.startPrank(ALICE);
+        vm.expectRevert();items.issueBeer(ALICE,1);
+        vm.expectRevert();v.brew(0,1);
+        vm.expectRevert();v.brew(101,1);
+        vm.expectRevert();v.brew(1,2);
+        vm.expectRevert();v.brew(raw/3+1,1);
+        assert(items.balanceOf(ALICE,4000)==raw && v.brewed()==0);
+        v.brew(2,1);
+        vm.expectRevert();v.drinkBeer(1);
+        vm.expectRevert();v.eat(6100,1,1);
+        vm.expectRevert();ledger.quote(6100,false,1);
+        vm.stopPrank();
+        assert(items.balanceOf(ALICE,4000)==raw-6 && items.balanceOf(ALICE,6100)==2);
+        assert(items.issued(6100)==2 && items.mintRoute(6100)==Inventory.Route.Brew);
+        assert(items.balanceOf(address(ledger),4000)==pool && items.balanceOf(address(ledger),6100)==0);
+        assert(v.brewed()==2 && v.drunk()==0 && v.mealsSold()==0 && v.foodConsumed(4000)==0);
+        assert(seed.totalSupply()==supply && seed.balanceOf(ALICE)==before);
+        (bool started,,,,)=v.satietyClock(ALICE);
+        assert(!started && !items.isApprovedForAll(ALICE,address(v)));
+        Traits.Data memory t=items.traits(6100);
+        assert(t.category==Traits.Category.Product && t.typeId==6100 && t.variant==100 && t.generation==1);
+        assert(bytes(items.uri(6100)).length>30);
+        vm.startPrank(address(home));
+        vm.expectRevert();items.issue(address(shop),6100,1,Inventory.Route.OfficialStock);
+        vm.expectRevert();items.issue(ALICE,6100,1,Inventory.Route.Brew);
+        vm.stopPrank();
+        _check();
+    }
+
+    function testBeerUsesExistingMarketAndBurnInvalidatesRemainingListing() public {
+        VillageEconomy v=ledger.village();
+        _diner();
+        _grantStock(items,ALICE,4000,9);
+        ledger.withdrawOperations(BOB,20 ether,"beer buyer");
+        Marketplace market=Marketplace(vm.deployCode("Marketplace.sol:Marketplace",abi.encode(game)));
+        vm.startPrank(ALICE);
+        v.brew(3,1);
+        items.setApprovalForAll(address(market),true);
+        market.list(address(items),6100,3,10 ether,uint64(block.number+500));
+        vm.stopPrank();
+        uint256 cash=seed.balanceOf(ALICE);
+        (uint256 cost,uint256 fee,uint256 proceeds)=market.quote(1,1);
+        vm.startPrank(BOB);
+        seed.approve(address(market),20 ether);
+        market.buy(1,1,10 ether,BOB);
+        vm.stopPrank();
+        assert(seed.balanceOf(ALICE)==cash+proceeds && proceeds+fee==cost && fee>0);
+        assert(items.balanceOf(BOB,6100)==1 && items.balanceOf(ALICE,6100)==2);
+        assert(market.status(1)==Marketplace.Status.Open);
+        _activity(5,0);_activity(5,0);
+        vm.startPrank(ALICE);
+        v.drinkBeer(1);
+        _bars(8800,9760,false);
+        assert(items.balanceOf(ALICE,6100)==1 && market.status(1)==Marketplace.Status.Moved);
+        assert(v.nextDrink(BOB)==0 && v.drunk()==1);
+        vm.stopPrank();
+        vm.startPrank(BOB);
+        vm.expectRevert();market.buy(1,1,10 ether,BOB);
+        vm.stopPrank();
+        _check();
+    }
+
+    function testBeerRulesCooldownAndNoWastedDrink() public {
+        VillageEconomy v=ledger.village();
+        _diner();
+        _grantStock(items,ALICE,4000,6);
+        vm.startPrank(BOB);
+        vm.expectRevert();v.setBeerRules(1,1,1,1,1);
+        vm.stopPrank();
+        vm.expectRevert();v.setBeerRules(0,1,1,1,1);
+        vm.expectRevert();v.setBeerRules(101,1,1,1,1);
+        vm.expectRevert();v.setBeerRules(1,0,0,0,1);
+        vm.expectRevert();v.setBeerRules(1,1,1,86401,1);
+        vm.expectRevert();v.setBeerRules(1,1001,1,1,1);
+        vm.expectRevert();v.setBeerRules(1,1,1001,1,1);
+        _activity(5,0);
+        vm.startPrank(ALICE);
+        vm.expectRevert();v.drinkBeer(1);
+        _bars(8800,9280,false);
+        assert(v.nextDrink(ALICE)==0 && v.drunk()==0);
+        v.brew(2,1);
+        v.sleep(0,1);
+        v.drinkBeer(1);
+        _bars(10000,10000,false);
+        uint256 until=clock.getBlockTimestamp()+1800;
+        assert(v.nextDrink(ALICE)==until);
+        vm.stopPrank();
+        v.setBeerRules(2,0,5,0,1);
+        vm.expectRevert();v.setBeerRules(3,12,12,1800,1);
+        vm.startPrank(ALICE);
+        vm.expectRevert();v.brew(1,1);
+        vm.expectRevert();v.drinkBeer(1);
+        vm.stopPrank();
+        _activity(5,0);
+        vm.startPrank(ALICE);
+        clock.warp(until-1);
+        vm.expectRevert();v.drinkBeer(2);
+        clock.warp(until);
+        v.drinkBeer(2);
+        _bars(9800,9255,false);
+        assert(v.brewed()==2 && v.drunk()==2 && items.balanceOf(ALICE,6100)==0);
+        vm.stopPrank();
+        _check();
+    }
+
+    function testBeerServiceGateAndPaidMealStaySeparate() public {
+        VillageEconomy v=ledger.village();
+        _grantStock(items,BOB,4000,3);
+        vm.startPrank(BOB);
+        vm.expectRevert();v.brew(1,1);
+        vm.stopPrank();
+        _diner();
+        _grantStock(items,ALICE,4000,6);
+        vm.startPrank(ALICE);
+        v.brew(1,1);
+        ledger.buyMeal(0,1,10 ether,clock.getBlockTimestamp()+120);
+        (,uint64 expiry,)=v.effects(ALICE);
+        vm.stopPrank();
+        NpcBoard(game.npcBoard()).removeNpc(1);
+        _activity(5,0);
+        vm.startPrank(ALICE);
+        vm.expectRevert();v.brew(1,1);
+        v.drinkBeer(1);
+        (,uint64 end,)=v.effects(ALICE);
+        assert(end==expiry && ledger.adjust(ALICE,10000,0)==7500);
+        assert(v.mealsSold()==1 && v.brewed()==1 && v.drunk()==1);
+        vm.stopPrank();
+        _check();
+    }
+
+    function testBeerOnlyPlayerMarketAndPlayableDrinker() public {
+        _diner();
+        _grantStock(items,ALICE,4000,6);
+        VillageEconomy v=ledger.village();
+        Workshop w=wild.workshop();
+        vm.startPrank(ALICE);
+        v.brew(2,1);
+        vm.expectRevert();shop.buy(address(items),6100,1,1000 ether,0);
+        vm.expectRevert();shop.sell(address(items),6100,1,0,0);
+        vm.expectRevert();w.recipe(6100);
+        home.plant(0,0);
+        home.unequip(AssetRegistry.Kind.Character);
+        vm.expectRevert();v.drinkBeer(1);
+        assert(items.balanceOf(ALICE,6100)==2 && v.drunk()==0 && v.nextDrink(ALICE)==0);
+        _bars(9850,9910,false);
+        home.equip(AssetRegistry.Kind.Character,0);
+        v.drinkBeer(1);
+        _bars(10000,10000,false);
+        vm.stopPrank();
+        _check();
     }
 }

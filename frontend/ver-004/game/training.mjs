@@ -1,3 +1,6 @@
+import {renderBrew,renderDrink} from './beer-ui.mjs'
+import {brewWheat,drinkBeer} from './beer.mjs'
+import {beerMarket} from './beer-market.mjs'
 import {statusHud,statusPanel} from './vitality-ui.mjs'
 import {foodKeys,foodIds,projected,rest,wakeUp,condition,discountedWear} from './vitality.mjs'
 // Disposable practice farms. No account, provider, signer or real inventory.
@@ -82,6 +85,15 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
     planPreview=bridge?.read?.('economy')
   }catch{}
   const s=createPractice(true,{character:null,starterCounts,plan:planPreview})
+  const beerTrial=editorMode&&query.get('beer')==='1'
+  let showBrew=beerTrial
+  if(beerTrial){
+    // Dedicated Editor lesson only. No transaction, stock or wallet is touched.
+    s.wheat=s.beer.rules[0]*5
+    wakeUp(s.vitals)
+    s.vitals.stamina=s.vitals.rules[0]*60
+    s.vitals.satiety=s.vitals.rules[1]*60
+  }
   const startTick=query.get('lightTick')
   if(/^[0-8]?[0-9]{1,2}$/.test(startTick))advance(s,Number(startTick))
   function defaults(collection,id){
@@ -202,6 +214,7 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
       // Its satiety clock keeps advancing after the bed pose ends.
       if(renderedSleep&&!v.sleeping)repaint()
       else if(panel.open&&farms.playable)statusHud(v)
+      if(panel.open&&currentPanel?.section==='bag')currentPanel.drink?.(farms.playable?v:null)
       if(visible&&currentPanel.status?.(v))open('vitals')
     }
     if(!visiting&&editorVisible&&!document.hidden&&!panel.open&&(site||!farms.playable)&&!ended){
@@ -272,7 +285,10 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
         pendingPool=false
         if(site==='market'&&!panel.open)openPool()
       }
-      if(previewMap){
+      if(showBrew&&site==='tavern'){
+        showBrew=false
+        if(!panel.open)open('npc',{npcId:1})
+      }else if(previewMap){
         previewMap=false
         if(!panel.open)open('map')
       }
@@ -385,6 +401,7 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
     }
     if(notice)node(host,'div',notice,'study-result').setAttribute('role','status')
     if(activeMeal(s.meal)&&['profile','plot','pen','well','camp'].includes(section))line(effectText(s.meal),'study-note')
+    const beerRevision=s.beer.revision
     if(section==='vitals'){
       const preview=editorMode?()=>{
         if(!host.isConnected||ended)return
@@ -396,14 +413,15 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
         open('vitals',{},'Editor preview · Rest or eat to recover.')
       }:null
       currentPanel.status=statusPanel(host,{practice:true,v:projected(s.vitals),sceneId,house:equippedHouse(),
-        rows:design.rows,travel,stock:i=>s[foodKeys[i]],preview,
+        rows:design.rows,travel,stock:i=>s[foodKeys[i]],preview,beer:s.beer,
         submit(method,i,n){
           if(!host.isConnected||ended)return
           if(method==='eat')act(s,'eat',foodIds[i],n)
+          else if(method==='drinkBeer')drinkBeer(s,beerRevision)
           else if(method==='sleep')rest(s.vitals,equippedHouse())
           else wakeUp(s.vitals)
           repaint()
-          if(method==='eat')open('vitals')
+          if(method==='eat'||method==='drinkBeer')open('vitals')
           else close()
         }})
       return
@@ -497,7 +515,7 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
     if(['plot','pen','journal','forecast','well'].includes(section)&&s.estates.size>1)
       line(farms.label(),'study-note')
     if(['help','album','map'].includes(section)){
-      const state=section==='album'?undefined:{playing:true,farmRoster:farms.roster(),journey:{characterNames:s.characterNames,usedCharacters:[...s.usedCharacters].map(BigInt),starters:s.starters,starterCounts:s.starterCounts,garden:{plots:s.plots},draws:[{equipped:hero},{equipped:house},{equipped:region}]}}
+      const state=section==='album'?{beer:{rules:s.beer.rules}}:{playing:true,farmRoster:farms.roster(),journey:{characterNames:s.characterNames,usedCharacters:[...s.usedCharacters].map(BigInt),starters:s.starters,starterCounts:s.starterCounts,garden:{plots:s.plots},draws:[{equipped:hero},{equipped:house},{equipped:region}]}}
       return renderPanel(host,{section,open,state,detail,travel,...farmControls(host),sceneKind:site,rows:design.rows,art:design.art,onBack:back,practice:true,editorMode})
         .catch(()=>{if(host.isConnected)line('Unable to load this page. Close it and try again.')})
     }
@@ -718,6 +736,7 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
         line('Invite a practice neighbor to buy or sell. They sell wheat to fund purchases and list a chicken for '+s.chickenCost+' SEED.')
         doIt(nav(),'Invite practice neighbor','invite')
       }else line('Practice neighbor · '+s.neighbor.seed+' SEED · Their first listing starts outside a pen.')
+      beerMarket(s,{entry,nav,node,line,button,order})
       if(s.neighbor){
         const panel=node(host,'details')
         node(panel,'summary','Trade farms & houses')
@@ -739,7 +758,7 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
           if(s.neighbor)see(actions,item.neighbor?'Review purchase':'Review practice sale','animalReview',{serial:a.serial,neighbor:!!item.neighbor})
         }else see(actions,'List for sale','animalOrder',{serial:a.serial})
       }
-      if(!own.length)line('Use an adoption voucher in a ranch pen to start your first listing.')
+      if(!own.length)line('Use an adoption voucher in a ranch pen to list a chicken.')
       if(site==='ranch')see(nav(),'Back to pens','journal')
       else go(nav(),'Go to ranch','ranch')
       line('Outside a pen, age and hunger continue without food or water. A deceased chicken remains yours until sold or disposed of.')
@@ -867,6 +886,8 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
       if(shop&&!s.claimed)doIt(host,'Claim all five tools · Free','claim')
       if(!shop){
         if(farms.playable)see(nav(),'Food & rest','vitals')
+        currentPanel.drink=renderDrink(host,{rows:design.rows,beer:s.beer,vitals:farms.playable?projected(s.vitals):null,
+          drink:()=>order(()=>drinkBeer(s,beerRevision),'bag'),sell:()=>open('market')})
         const farmRoster=farms.roster()
         if(!farms.playable){
           if(s.neighbor)see(nav(),'Practice market','market')
@@ -981,6 +1002,11 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
         },'npc',menu)).disabled=s.seed<dish.price
         see(controls,'Back to menu','npc',menu)
         return
+      }
+      if(eggs){
+        if(beerTrial)line('Editor · Sample wheat and reduced bars for testing. Resets on exit.','study-info')
+        renderBrew(host,{rows:design.rows,beer:s.beer,wheat:s.wheat,
+          brew:n=>order(()=>brewWheat(s,n,beerRevision),'npc',{npcId:1}),bag:()=>open('bag')})
       }
       line('Practice shop · '+s.seed+' SEED · Produce you sell goes straight back on sale.','study-note')
       if(!eggs)line('Chickens eat one wheat per feeding. Save some before selling.')
@@ -1157,7 +1183,8 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
     $('world').inert=true
     $('world').style.visibility='hidden'
     open('profile')
-  }else if(!startPlaza&&start!=='farm')world.travel(start)
+  }else if(beerTrial)world.travel('tavern')
+  else if(!startPlaza&&start!=='farm')world.travel(start)
   drawHud()
   document.addEventListener('visibilitychange',pin)
   const timer=setInterval(loop,400)
@@ -1180,6 +1207,7 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
     repaint()
     const {section,detail,host}=currentPanel||{}
     if(panel.open&&host?.isConnected&&['paidRename','confirmRename'].includes(section))return open('paidRename',{},'Review the latest name and fee.')
+    if(panel.open&&host?.isConnected&&section==='album'&&detail?.collection==='Farm'&&detail.id==='6100')return open(section,detail)
     if(panel.open&&host?.isConnected&&['vitals','profile','npc','plot','pen','market','animalOrder','animalReview','bag'].includes(section)){
       const message=s.operatingAt?'Dashboard settings updated. Review the new terms.':'Practice defaults restored.'
       // Replace an open confirmation so an old amount cannot be accepted.

@@ -1,4 +1,4 @@
-import {checkedVitality,foodIds} from '../../../tools/toolbox/vitality-rules.mjs'
+import {checkedVitality,checkedBeer,foodIds} from '../../../tools/toolbox/vitality-rules.mjs'
 import {getAddress, ZeroAddress, decodeBytes32String, encodeBytes32String, parseUnits} from 'ethers'
 import {createMarket, goodsIds, quote} from '../../../frontend/ver-004/game/monetary.mjs'
 
@@ -96,6 +96,13 @@ export function poolPrices(s,row){
 // an admin transaction destination from an imported plan or a query parameter.
 export const villageAbi=[
   'function policy() view returns(address)',
+  'function beerRules() view returns(uint16 wheat,uint16 satiety,uint16 stamina,uint32 cooldown,uint64 revision)',
+  'function setBeerRules(uint16 wheat,uint16 satiety,uint16 stamina,uint32 cooldown,uint64 expected)',
+  'function brewed() view returns(uint256)',
+  'function drunk() view returns(uint256)',
+  'event BeerRulesChanged(uint64 revision)',
+  'event Brewed(address indexed player,uint256 units,uint256 wheat)',
+  'event BeerDrunk(address indexed player,uint256 nextDrink)',
   'function foodConsumed(uint256 item) view returns(uint256)',
   'function vitalityRules() view returns(uint32[42] values,uint64 revision)',
   'function satietyClock(address player) view returns(bool started,uint32 perHour,uint32 floor,uint32 recoveryBps,uint32 secondsPerPoint)',
@@ -155,6 +162,23 @@ export function weightsArgs(values,revision){
   assert(weights.reduce((a,b)=>a+b)===10000,'三项公共预算权重须合计 10,000 基点')
   return [weights,String(revision)]
 }
+export function beerArgs(values,revision){
+  assert(/^\d+$/.test(String(revision))&&BigInt(revision)<2n**64n,'请刷新酒馆酿造版本。')
+  return [...checkedBeer(values),String(revision)]
+}
+export async function readBeer(v,at){
+  if(!v.beerRules)return null
+  let rules
+  try{rules=await v.beerRules(at)}
+  catch(e){
+    if((e.code==='CALL_EXCEPTION'&&e.data==='0x')||(e.code==='BAD_DATA'&&e.value==='0x'))return null
+    throw e
+  }
+  const args=beerArgs(tuple(rules,5).slice(0,4),rules[4])
+  const [brewed,drunk]=await Promise.all([v.brewed(at),v.drunk(at)])
+  assert(brewed>=drunk&&drunk>=0n,'饮用杯数超过酿造杯数，请检查合约。')
+  return {values:args.slice(0,4),revision:args[4],brewed:String(brewed),drunk:String(drunk)}
+}
 export function vitalityArgs(values,revision){
   assert(/^\d+$/.test(String(revision))&&BigInt(revision)<2n**64n,'请刷新人物状态版本。')
   return [checkedVitality(values),String(revision)]
@@ -176,8 +200,8 @@ export async function readVitality(v,at){
   return {values,revision,consumed}
 }
 export async function villageReport(v,at,npc,held){
-  const [[balances,weights,revision],season,[index,samples,shadow],count,sales,cost,vitality]=await Promise.all([
-    v.budgets(at),v.season(at),v.observe(at),v.mealsSold(at),v.salesCents(at),v.costCents(at),readVitality(v,at),
+  const [[balances,weights,revision],season,[index,samples,shadow],count,sales,cost,vitality,beer]=await Promise.all([
+    v.budgets(at),v.season(at),v.observe(at),v.mealsSold(at),v.salesCents(at),v.costCents(at),readVitality(v,at),readBeer(v,at),
   ])
   assert(balances.reduce((a,b)=>a+b)===npc&&BigInt(wei(balances[0]))>=held,'公共预算分账或委托预留不符')
   assert(sales>=cost,'酒馆收入低于记账成本')
@@ -194,7 +218,7 @@ export async function villageReport(v,at,npc,held){
     return {values:mealArgs(id,[...units,...buffs,seconds,margin],rev).slice(1,-1).flat(),revision:String(rev),quote}
   }))
   const cpi=samples===7n&&index>0n?{index:String(index),shadow:String(shadow)}:null
-  return {vitality,balances:Array.from(balances,wei),weights:weightsArgs(weights,revision)[0],revision:String(revision),
+  return {vitality,beer,balances:Array.from(balances,wei),weights:weightsArgs(weights,revision)[0],revision:String(revision),
     season:Number(season),cpi,samples:String(samples),count:String(count),sales:wei(sales),cost:wei(cost),profit:wei(sales-cost),menu}
 }
 // Daily velocity uses only paid official sales. Gifts, player listings and

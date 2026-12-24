@@ -272,6 +272,11 @@ flowchart TD
 - **Village use.** At UTC close, serve complete public meals, satisfy seasonal demand, then remove spoiled surplus. This sequence protects opening inventory.
 - **Asset recovery.** Items transferred from the trash bin to the Treasury remain in inventory. Record destruction, crafting consumption, sales and transfers separately. Individual assets such as live animals, characters, pets and houses stay outside the pools for interchangeable farm goods.
 
+<a id="brewing"></a>
+### Bottled goods and the player market
+
+[Wheat Beer](MECHANICS.en.md#beer) converts a player's own wheat into tradable Farm #6100. Brewing consumes wheat once, and drinking burns one serving. Dashboard counts treasury holdings separately. Beer stays outside the wish prize pool and its valuation. Trades transfer existing units at the seller's price and incur the usual player market fee. These goods have no official buyback or new reserve pool. The 27 commodity pools, daily public kitchen and paid menu keep their existing accounts. Compare cumulative brewed volume with Farm issuance, and report drinking separately from paid meal sales. Discarded units may also reduce circulating inventory.
+
 <a id="meals"></a>
 ### Paid tavern meals
 

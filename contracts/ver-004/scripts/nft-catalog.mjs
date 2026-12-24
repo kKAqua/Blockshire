@@ -383,6 +383,23 @@ export async function catalog(c,addresses,artDir,out) {
     files.set(path,bytes(bonuses ? withTalents(doc,bonuses,kind==='pet') : doc))
     index.entries.push({collection,standard,...(kind==='pet'?{species:id}:{tokenId:id}),category,name,nameZh,path,imagePath,...(extra ? {artRevision:localIcon ? candidate : toolArtRevision} : {})})
   }
+  // Preserve the 95-entry legacy comparison. RC4 exports also include
+  // the independent beverage, using the exact Farm token URI filename.
+  if(out && c.Farm.interface.hasFunction('issueBeer')) {
+    const path='metadata/Farm/'+padded(6100)+'.json'
+    const imagePath='items/6100.svg'
+    const base=new URL('../../../nft/ver-004/',import.meta.url)
+    const doc=JSON.parse(readFileSync(new URL(path,base),'utf8'))
+    const t=await game.assetTraits(addresses.Farm,6100)
+    assert.equal(t.typeId,6100n)
+    assert.equal(t.variant,100n)
+    assert.equal(Number(t.category),7)
+    assert.equal(doc.name,'Wheat Beer')
+    files.set(path,bytes(doc))
+    files.set(imagePath,readFileSync(new URL(imagePath,base)))
+    index.entries.push({collection:'Farm',standard:'ERC-1155',tokenId:6100,category:'Product',
+      name:doc.name,nameZh:'小麦啤酒',path,imagePath})
+  }
   index.characterArtRevision=studio.characterArtRevision
   files.set('index.json',bytes(index))
   if (out) mkdirSync(out)

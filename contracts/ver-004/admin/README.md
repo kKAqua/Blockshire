@@ -67,6 +67,14 @@
 
 「本轮累计」根据 `Activity` 和 `Rested` 统计劳动与入睡次数，按 `foodConsumed` 统计全体玩家直接食用的份数。酒馆原料与村庄日用另计。饱腹随时间下降不扣除背包食物，不计为食品销量或实际食用。
 
+### 酒馆酿造与背包饮用
+
+在「资金金库」打开[酒馆酿造](https://kkaqua.github.io/Blockshire/ver-004/?beer=1#treasury)，或搜索「小麦啤酒」。每杯默认消耗背包小麦 3 份，饮用可恢复 12 点饱腹和 12 点体力，同一钱包两次饮用间隔 1,800 秒。管理员可调整每杯用量（1–100 份）、两项恢复值（分别为 0–1,000，至少一项为正）和间隔（0–86,400 秒，填 0 可关闭冷却）。
+
+保存试算后，[Editor 酿造试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&beer=1)和 [Studio 资产库](https://kkaqua.github.io/Blockshire/toolbox/assets/?asset=Farm%2F1%2F6100)读取同一组参数。啤酒是独立的 Farm ERC-1155 #6100，在玩家市场交易。它没有官方商品池，自酿不计入付费餐销量。酒馆酿造使用独立版本号，不改动人物的 42 项设置或付费菜单。
+
+连接已部署的新版轮次后，管理台用 `beerRules()` 读取当前值，通过 `setBeerRules` 提交四项参数和预期版本，确认后核对事件与合约回读。既有饮用冷却不变。累计酿造和饮用杯数分开读取。小麦消耗按 `Brewed` 事件逐笔合计，避免配方调整后误算早期消耗。现存杯数和金库余额以 ERC-1155 的铸造、转账和销毁记录为准，玩家间转手不增加酿造量。
+
 ## Genesis 首抽与付费批次
 
 从总览或房屋、农场款式页打开「抽卡发行」。13 位创世角色各对应一套首抽资格。房屋三款上限分别为 24、12、3，默认权重依次为 70、25、5。农场三款各限 13，默认权重依次为 34、33、33。首抽权重必须为正，款式售罄后从候选中移除。
@@ -154,6 +162,8 @@ Homestead 管理员可将全服统一报价调整为 1 至 9,999 整 SEED。管�
 例如，库存 7 份、在售 4 份时销毁 5 份，先扣 3 份未上架库存，再扣 2 份在售库存，最终库存和在售量都为 2。交易确认后检查 `ProduceBurned`，若在售量变化还会有 `Listed`。买卖成交检查 `Settled`。每次都重新读取库存和在售量。
 
 ## English
+
+[Wheat Beer](https://kkaqua.github.io/Blockshire/ver-004/?beer=1#treasury) has a separate recipe version inside Treasury. The four defaults are 3 wheat per mug, 12 satiety, 12 stamina and a 1,800-second cooldown per wallet. Farm #6100 is a stackable ERC-1155 traded between players. Brewing consumes personal wheat. Brewed mugs, wheat consumed and drinks used are reported separately from paid meal sales. Sandbox changes sync to Editor and Studio on the same browser.
 
 Open [Vitality](https://kkaqua.github.io/Blockshire/ver-004/?vitality=1#treasury) under System → Treasury or follow the character and house shortcuts. All 42 rules share one form. Enter percentages and points directly. Watering costs 0.6 points per tile by default. Work reduces satiety by 60% of the base stamina cost. A wallet shares one state across characters and farms. Full sleep recovery takes approximately 100, 80 or 67 minutes by house type.
 

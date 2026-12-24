@@ -34,13 +34,29 @@ export function recover(state, seconds, sleeping, house, r = vitalsDefaults) {
   return gain
 }
 export function restore(state, id, units=1, r = vitalsDefaults) {
-  const satiety=Math.min(100*r[1]-state.satiety,r[22+id*2]*100*units)
-  const stamina=Math.min(100*r[0]-state.stamina,r[23+id*2]*100*units)
+  return replenishPoints(state,r[22+id*2]*units,r[23+id*2]*units,r)
+}
+
+// Beer is an independent consumable. In particular, 40 and 41 are clock
+// parameters, never a tenth serving in the vitality array.
+export const beerDefaults=Object.freeze([3,12,12,1800])
+function replenishPoints(state,food,energy,r) {
+  const satiety=Math.min(100*r[1]-state.satiety,food*100)
+  const stamina=Math.min(100*r[0]-state.stamina,energy*100)
   state.satiety+=satiety
-  if (r[22+id*2] && state.satiety===r[1]*100) state.carry=0
+  if (food && state.satiety===r[1]*100) state.carry=0
   state.stamina+=stamina
   if (state.stamina===r[0]*100) state.fractional=0
   return {satiety,stamina}
+}
+export function drink(wallet,second,beer=beerDefaults,r=vitalsDefaults) {
+  const [,food,energy,cooldown]=beer
+  const s=wallet.state
+  if (!wallet.beer || second<(wallet.nextDrink??0) ||
+      ((!food || s.satiety===r[1]*100) && (!energy || s.stamina===r[0]*100))) return null
+  wallet.beer--
+  wallet.nextDrink=second+cooldown
+  return replenishPoints(s,food,energy,r)
 }
 export function exert(state, id, r = vitalsDefaults) {
   if (id===5 && state.stamina<r[9]*100) return false

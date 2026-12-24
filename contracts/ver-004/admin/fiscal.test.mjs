@@ -186,3 +186,30 @@ test('vitality snapshots use a pinned block and skip only absent interfaces',asy
   await assert.rejects(readVitality({vitalityRules:()=>[Array(42).fill(0n),rev]},at))
   await assert.rejects(readVitality({vitalityRules:()=>[defaultVitality.slice(0,40),rev]},at))
 })
+
+import {beerArgs,readBeer} from './fiscal.mjs'
+import {defaultBeer,checkedBeer,beerSummary} from '../../../tools/toolbox/vitality-rules.mjs'
+test('brewery configuration is independent of meals and validates all four limits and the version',()=>{
+  const abi=new Interface(villageAbi),revision=2n**64n-1n
+  assert.deepEqual(defaultBeer,[3,12,12,1800])
+  assert.match(beerSummary(defaultBeer),/3 份小麦.*饱腹 \+12.*体力 \+12.*30 分钟/)
+  const values=['100','0','1000','86400']
+  const args=beerArgs(values,revision)
+  const encoded=abi.encodeFunctionData('setBeerRules',args)
+  assert.deepEqual(Array.from(abi.decodeFunctionData('setBeerRules',encoded)),[100n,0n,1000n,86400n,revision])
+  assert.equal(abi.getEvent('Brewed').format('sighash'),'Brewed(address,uint256,uint256)')
+  assert.equal(abi.getEvent('BeerDrunk').format('sighash'),'BeerDrunk(address,uint256)')
+  assert.deepEqual(checkedBeer([1,1,0,0]),[1,1,0,0])
+  for(const bad of [[0,1,1,1],[101,0,1,1],[1,0,0,0],[1,-1,1,1],[3,0,1001,60],[2,7,8,86401],['2e0',10,11,0],[1,2,3],null])
+    assert.throws(()=>beerArgs(bad,1))
+  assert.throws(()=>beerArgs(defaultBeer,2n**64n))
+})
+test('brewery reads rules and actual production and consumption at one block, handles legacy rounds',async()=>{
+  const at={blockTag:100},pin=value=>p=>{assert.equal(p,at);return value}
+  const v={beerRules:pin([3n,12n,12n,1800n,4n]),brewed:pin(123456789000000001n),drunk:pin(5n)}
+  assert.deepEqual(await readBeer(v,at),{values:[3,12,12,1800],revision:'4',brewed:'123456789000000001',drunk:'5'})
+  assert.equal(await readBeer({},at),null)
+  assert.equal(await readBeer({beerRules(){throw Object.assign(Error(),{code:'CALL_EXCEPTION',data:'0x'})}},at),null)
+  await assert.rejects(readBeer({...v,brewed:pin(2n)},at),/饮用/)
+  await assert.rejects(readBeer({...v,beerRules(){throw Error('offline')}},at),/offline/)
+})

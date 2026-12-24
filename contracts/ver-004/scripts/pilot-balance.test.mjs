@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { consume, order, quote, seasonRule, simulate, starterSales, optionalLedger } from './pilot-balance.mjs'
+import { consume, order, quote, seasonRule, simulate, starterSales, optionalLedger, pickServing } from './pilot-balance.mjs'
+import { beerDefaults, drink } from './pilot-balance-vitals.mjs'
+import { beerDefaults as clientBeer, beerId } from '../../../frontend/ver-004/game/beer.mjs'
+import { defaultBeer } from '../../../tools/toolbox/vitality-rules.mjs'
 import { createMarket, goodsIds, mealQuote, quote as frontendQuote } from '../../../frontend/ver-004/game/monetary.mjs'
 
 test('Genesis 13 paired model shares the 27 opening pools, seasons and fiscal policy with practice mode', () => {
@@ -345,4 +348,84 @@ test('Turning off hourly decay reproduces prior costs while current results cons
     assert.ok(balance>=-1e-6 && balance<=1300+1e-6)
     assert.ok(row.passive<=13*(24*(row.day-1)+4)*0.5+1e-6)
   }
+})
+
+test('Brew recipe matches the contract, player and toolbox and is never a commodity pool',async()=>{
+  const {readFile}=await import('node:fs/promises')
+  const contract=await readFile(new URL('../src/Vitality.sol',import.meta.url),'utf8')
+  const terms=contract.match(/beerRules\s*=\s*BeerRules\(([^)]+)\)/)[1].replace(/_/g,'').split(',').map(Number)
+  assert.deepEqual(terms,[...beerDefaults,1])
+  assert.deepEqual(clientBeer,beerDefaults)
+  assert.deepEqual(defaultBeer,beerDefaults)
+  assert.equal(beerId,6100)
+  assert.ok(!goodsIds.includes(beerId))
+  assert.equal(goodsIds.length,27)
+})
+
+test('A drink burns one owned unit, clamps both effects and leaves the active meal alone',()=>{
+  const w={state:fresh(),beer:2,meal:3}
+  assert.equal(drink(w,100),null)
+  assert.equal(w.beer,2)
+  Object.assign(w.state,{stamina:9990,satiety:8000,fractional:400,carry:450})
+  assert.deepEqual(drink(w,100),{stamina:10,satiety:1200})
+  assert.equal(w.state.fractional,0)
+  assert.equal(w.state.carry,450)
+  assert.equal(w.nextDrink,1900)
+  assert.equal(drink(w,1899),null)
+  assert.equal(w.beer,1)
+  assert.deepEqual(drink(w,1900),{stamina:0,satiety:800})
+  assert.equal(w.state.carry,0)
+  assert.equal(w.beer,0)
+  assert.equal(w.meal,3)
+  w.state.satiety=0
+  assert.equal(drink(w,3700),null)
+  assert.equal(drink({...w,beer:1},3700,[3,0,10,0]),null)
+})
+
+test('The new decision compares food and beer to the actual menu, not a fixed purchase probability',()=>{
+  const {x,y,stock}=simulate({days:1,n:0})
+  const o={meals:true,beer:beerDefaults,raw:true,shopFood:true,pantry:55,rules:vitalsDefaults,tripCost:0,
+    tax:100,margin:1000,maxBill:100,foodBudget:50}
+  const w={meal:-1,state:fresh(),cash:30000}
+  const pick=(id=-1,n=0,time=3600)=>pickServing(w,o,x,y,stock,100,time,id,n)
+  assert.equal(pick(),undefined)
+  w.state.satiety=2000
+  assert.equal(pick(1,5).id,0)
+  assert.equal(pick(1,5).ticket.bill,442)
+  assert.equal(quote(x[1],y[1],5,true,100).net,3069)
+  w.meal=0
+  assert.equal(pick(0,4).kind,'beer')
+  assert.equal(pick(0,4).loss,quote(x[0],y[0],4,false,100).net-quote(x[0],y[0],1,false,100).net)
+  w.nextDrink=101
+  assert.equal(pick().kind,'shop')
+  w.cash=5500
+  assert.equal(pick(),undefined)
+  assert.equal(pick(1,5).kind,'own')
+  w.state.satiety=10000
+  w.state.stamina=0
+  w.cash=30000
+  w.meal=-1
+  assert.equal(pick().kind,'meal')
+  assert.equal(pick(-1,0,0),undefined)
+})
+
+test('Demand-based trials conserve personal wheat, market inventory and every drink',()=>{
+  const run=simulate({choice:true,beer:beerDefaults,purchase:0})
+  const r=run.last
+  assert.ok(r.brewed>0 && r.orders>0 && r.consumed>0)
+  assert.equal(r.brewed,r.drunk)
+  assert.equal(r.ownWheat+r.boughtWheat,r.brewed*beerDefaults[0])
+  assert.ok(r.wheatSpend>0 && r.wheatLoss>0)
+  assert.ok(r.gainBeer<=12*r.drunk && r.beerSatisfaction<=12*r.drunk)
+  assert.equal(run.gathered[0],run.marketSales[0]+run.unsold[0]+r.ownWheat)
+  assert.equal(run.flow[0],run.marketSales[0]-run.fodder[0]-r.boughtWheat)
+  for (const row of run.rows) {
+    assert.ok(row.orders<=13*row.day)
+    const balance=1300+row.rawSatisfaction+row.mealSatisfaction+row.beerSatisfaction-row.passive-row.manual
+    assert.ok(balance>=-1e-6 && balance<=1300+1e-6)
+  }
+  assert.deepEqual(simulate({choice:true,beer:beerDefaults,purchase:1}).last,r)
+  assert.equal(simulate({choice:true,meals:false}).last.orders,0)
+  assert.equal(simulate({choice:true}).last.brewed,0)
+  for (const beer of [[0,8,12,1800],[1,0,0,0],[3,1,0,86401]]) assert.throws(()=>simulate({choice:true,beer}))
 })
