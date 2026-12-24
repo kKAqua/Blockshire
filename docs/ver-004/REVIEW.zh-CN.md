@@ -2,7 +2,74 @@
 
 2026-12-25　范围为候选合约、菜单和物资、库存与资金展示、发布校验及模拟模型。本次是开发侧代码复核与回归验证，未对任何已部署世界发起交易。发布结果和实际测试明细以[仓库工作流](https://github.com/kKAqua/Blockshire/actions/workflows/toolbox.yml)为准。
 
-## 本次复核 · 小麦啤酒和付费餐
+## 本次复核 · 五道料理与随身补给
+
+[本轮代码 ce965bf](https://github.com/kKAqua/Blockshire/commit/ce965bf72d510a7473ced40e86e96d35e4a9b823) · [发布检查](https://github.com/kKAqua/Blockshire/actions/runs/51662641410) · [Pages 发布记录](https://github.com/kKAqua/Blockshire/commit/a7945234044730f77814074ce27f48fcb1ea3ae7) · [白皮书](README.md#menu) · [Genesis 13 模型](PILOT-BALANCE.zh-CN.md)
+
+[酒馆试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&menu=1&v=ce965bf) · [Dashboard 菜单](https://kkaqua.github.io/Blockshire/ver-004/?menu=1&v=ce965bf#treasury) · [Studio 小麦用途](https://kkaqua.github.io/Blockshire/toolbox/assets/?asset=Farm%2F1%2F4000&v=ce965bf)
+
+### 测试和部署边界
+
+本轮合约 504 项、玩家端 456 项、工具箱 13 项、管理端与脚本 204 项，合计 1,177 项通过，失败和跳过均为 0。另有浏览器联测、编译体积、部署包和线上版本校验。发布到 GitHub Pages 的是工具及演练场景，未在 Base Sepolia 上部署新世界。此处记录开发侧复核，未经外部独立审计。
+
+| 关注点 | 核对方式 |
+| --- | --- |
+| 价格与实物 | [合约测试](../../contracts/ver-004/test/economy/MonetaryPolicy.t.sol)逐菜从双空开始，核对食材、价格、两项恢复、实物余额与账本。开池价为 4.42、11.04、45.63、16.56、68.81 SEED。超限、缺货或报价过期时整单撤回 |
+| 参数生效 | 每道菜可独立设置 4 种用量、4 种效果、2 种恢复、时长与加价率。分别校验菜单与人物规则的版本。已有餐效按原值结束，到期前一秒拒绝新订单，到期时可再买 |
+| 随身补给 | 调整过的餐点、生食、酿酒、饮用可在同一个钱包连续执行。测试纳入低于 30 体力后的额外消耗，验证喝酒不影响餐效，原料销毁、餐点成交、啤酒酿饮分开记账 |
+| 三端同步 | [临时链部署](../../contracts/ver-004/scripts/rounds.test.mjs)逐项比对合约初值、玩家端、工具箱与测算脚本。浏览器把面包改为 2 份小麦、减损 12.5%、45 分钟、饱腹 32，调整库存后核对 Editor 与 Studio 的 9.71 SEED 试算价。另测酒馆中五道菜可见和酿造、背包、饮用冷却 |
+| 统计与权限 | 按 MealSold 事件归集实际价格和食材成本。五菜数量、销售额、成本合计须与同区块计数器相符。历史数据不足时不显示虚构的分项。管理员可用原入口修改参数，已保存的草稿不会被新默认值覆盖 |
+| 合约大小 | 含构造参数后 MonetaryPolicy 创建代码 48,984 字节，余 168 字节，运行时代码余 131 字节。RoundRandomness、Homestead 创建代码分别仅余 21、23 字节。继续加功能前须复查体积 |
+
+### 成本和新手进度
+
+[正式模型](../../contracts/ver-004/scripts/pilot-balance.mjs)的同策略前后对照共用 24 个初始种子。每个钱包每天的补给支出只算现金购餐、购买直接食用的原料和另购酿酒用麦。自产原料另有机会成本。这里没有给先买后喝的啤酒重复计价。第 90 日总餐费上升 411.8%，同期三项合计日支出由 15.46 增至 24.69 SEED。销量增加不能等同于盈利。
+
+| 24 组主样本 | 旧菜单 | 本轮 |
+| --- | ---: | ---: |
+| 90 日人均每日餐费 | 3.26 | 16.67 |
+| 人均每日生食采购 | 11.06 | 5.87 |
+| 人均每日酿酒购麦 | 1.15 | 2.15 |
+| 开出第二块地的中位日 | 12 | 15 |
+| 首次开栏的中位日 | 15 | 18 |
+| 首次通桥的中位日 | 17 | 19 |
+| 第 30 日地块总数中位数 | 40 | 34 |
+| 第 90 日地块总数中位数 | 83 | 82 |
+
+三项支出分别以总额除以 24 × 13 × 90，总额先相加再四舍五入。解锁时间先取每条路径 13 个钱包的中位日，再取 24 条路径中第 12 小的值。第 90 日地块接近，前 30 日的现金压力仍应单独观察。保留免费睡眠和可选的随身食物，菜单提示只比较当前状态，不会自动扣款。
+
+### 更换种子后会怎样
+
+另取未参与调参的 24 个种子，逐组重跑 90 日。旧组合 26,234 份全为面包。新组合面包 26,914、煎蛋 13,772、牛奶面包 4,334、莓果派 1,922、盛宴 0。收工饥饿人日从 1,466 降到 910。第二块地的中位解锁日仍从第 12 天延至第 15 天。盛宴的实际用途来自单独的三场集中劳动测试。普通单场模拟不为宠物收益附加货币价值，也不计玩家间转售收入。
+
+| 复核样本 | 面包占比 | 人均每日补给支出 | 收工饥饿人日 | 90 日地块中位数 |
+| --- | ---: | ---: | ---: | ---: |
+| 服务加价 5% | 58.1% | 24.33 | 947 | 83 |
+| 服务加价 10% | 57.3% | 24.73 | 910 | 83 |
+| 服务加价 20% | 52.8% | 25.57 | 958 | 82 |
+| 保留 10% 但不酿酒 | 56.3% | 23.76 | 958 | 83 |
+
+减半加价没有让第二块地提早解锁。提高加价会增加支出。因此维持 10%，保留三个独立公共预算与现有发行规则。普通组不代表高支出安全，正式模型的 360 日联合压力测试中，委托、退养和活动分别有 6、24、24 组至少一次受预算限制。应先观测真实到店频率、公共厨房剩余供给和首月开地速度，再决定是否需要调整公共预算。
+
+复核时在 contracts/ver-004/scripts 运行下列 JavaScript，与主报告的 j = 0–23 分开。表中支出单位为 SEED。
+
+```js
+import { simulate, priorMenu } from './pilot-balance.mjs'
+import { priorVitals } from './pilot-balance-vitals.mjs'
+for (const options of [{plan:priorMenu,rules:priorVitals}, {margin:500}, {}, {margin:2000}, {beer:null}]) {
+  const rows = Array.from({length:24}, (_,j) =>
+    simulate({days:90, seed:2312+7919*(j+24), ...options}).last)
+  const sum = k => rows.reduce((a,b) => a+b[k],0)
+  const median = k => rows.map(r => r[k]).sort((a,b) => a-b)[11]
+  console.log({
+    dishes:rows[0].soldByDish.map((_,i) => rows.reduce((a,b) => a+b.soldByDish[i],0)),
+    cost:(sum('paid')+sum('foodSpend')+sum('wheatSpend'))/(24*13*90),
+    hungry:sum('hungry'), plots:median('plots'), land:median('land')
+  })
+}
+```
+
+## 历史复核 · 小麦啤酒和付费餐
 
 [物品与流程](README.md#beer) · [原料、餐点和资金流向](MONETARY.zh-CN.md#brewing) · [Genesis 13 复算](PILOT-BALANCE.zh-CN.md) · [代码 fd82744](https://github.com/kKAqua/Blockshire/commit/fd82744d5ec1189ddbd2f50aef147f33428142fa) · [完整发布检查](https://github.com/kKAqua/Blockshire/actions/runs/51659402481)
 
