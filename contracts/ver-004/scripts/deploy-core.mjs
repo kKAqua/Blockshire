@@ -53,7 +53,8 @@ export function checkFeederRuntime(code) {
 // The clone's 45-byte ERC-1167 runtime must point to this exact target. The
 // logic contains no immutable substitutions, so its runtime is release-pinned.
 // Linux, Foundry v1.11.0, solc 0.8.30. Includes the natural lifetime cutoff.
-const currentLogicHash = '0xe837e198f90228ee9737205ed50ee8058340ed46bb097ff620709241b9258b43'
+// Linked gameplay sources are included in the Solidity metadata, including IVitality.
+const currentLogicHash = '0x054d4b8008c7ee04e66de9e7badd1694b170056abea7c65089bdc258aefeed5c'
 const fixedLogicHash = '0x51a4aa32bfa9ecb807f09e007983c03036d3e62df1691b4ce3a201822b19c849'
 const legacyLogicHash = '0x38fec1dac5be39a75f496b3a151a3c0ff1feefcaf9add27198b241d184547930'
 export function balanceProxyRuntime(factory) {
