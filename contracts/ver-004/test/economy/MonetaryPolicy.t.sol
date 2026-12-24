@@ -424,9 +424,9 @@ contract MonetaryPolicyTest is EconomyFixture {
         home.equip(AssetRegistry.Kind.House,0);
         v.sleep(0,1);
         clock.warp(t+90);
-        _bars(10000,9910,false);
+        _bars(10000,9909,false);
         clock.warp(t+730 days);
-        _bars(10000,9910,false);
+        _bars(10000,2000,false);
         vm.stopPrank();
     }
 
@@ -444,9 +444,9 @@ contract MonetaryPolicyTest is EconomyFixture {
         v.sleep(0,1);
         clock.warp(t+120);
         home.houses().transferFrom(ALICE,BOB,0);
-        _bars(9000,9280,false);
+        _bars(9000,9279,false);
         clock.warp(t+480);
-        _bars(9100,9280,false);
+        _bars(9100,9274,false);
         vm.stopPrank();
         (uint256 e,uint256 f,bool resting,,,)=v.vitals(BOB);
         assert(e==10000 && f==10000 && !resting);
@@ -455,7 +455,7 @@ contract MonetaryPolicyTest is EconomyFixture {
     function testZeroFoodRecoveryAndExhaustionDoNotStrandAnyone() public {
         _diner();
         VillageEconomy v=ledger.village();
-        (uint32[40] memory r,)=v.vitalityRules();
+        (uint32[42] memory r,)=v.vitalityRules();
         r[15]=10000;r[21]=10000;
         v.setVitalityRules(r,1);
         Workshop w=wild.workshop();
@@ -500,7 +500,7 @@ contract MonetaryPolicyTest is EconomyFixture {
         _activity(3,0);
         _activity(4,10000);
         _bars(9600,9760,false);
-        (uint32[40] memory r,)=v.vitalityRules();
+        (uint32[42] memory r,)=v.vitalityRules();
         r[15]=6700; r[16]=61;
         v.setVitalityRules(r,1);
         _activity(0,0);
@@ -516,7 +516,7 @@ contract MonetaryPolicyTest is EconomyFixture {
     function testNewRulesCannotRepriceExistingRestOrPendingMeal() public {
         _diner();
         VillageEconomy v=ledger.village();
-        (uint32[40] memory r,uint64 rev)=v.vitalityRules();
+        (uint32[42] memory r,uint64 rev)=v.vitalityRules();
         assert(rev==1 && r[21]==6000);
         vm.startPrank(BOB);
         vm.expectRevert();v.setVitalityRules(r,1);
@@ -533,16 +533,129 @@ contract MonetaryPolicyTest is EconomyFixture {
         v.setVitalityRules(r,1);
         vm.expectRevert();v.setVitalityRules(r,1);
         clock.warp(clock.getBlockTimestamp()+60);
-        _bars(9000,9280,true);
+        _bars(9000,9279,true);
         (,,,,uint64 next)=v.meal(4);
         (,,,,uint64 other)=v.meal(3);
         assert(next==2 && other==1);
         vm.startPrank(ALICE);
         vm.expectRevert();ledger.buyMeal(4,1,100 ether,clock.getBlockTimestamp()+120);
-        _bars(9000,9280,true);
+        _bars(9000,9279,true);
         ledger.buyMeal(4,2,100 ether,clock.getBlockTimestamp()+120);
         _bars(10000,10000,false);
         vm.stopPrank();
         _check();
+    }
+
+    function testClockStartsOnActionAndAWeekAwayHasAFloor() public {
+        _diner();
+        VillageEconomy v=ledger.village();
+        (bool started,uint32 hourly,uint32 floor,,)=v.satietyClock(ALICE);
+        assert(!started && hourly==50 && floor==20);
+        uint256 t=clock.getBlockTimestamp()+8 hours;
+        clock.warp(t);
+        _bars(10000,10000,false);
+        _activity(0,0);
+        (started,,,,)=v.satietyClock(ALICE);
+        assert(started);
+        clock.warp(t+8 hours);
+        _bars(10000,9510,false);
+        clock.warp(t+24 hours);
+        _bars(10000,8710,false);
+        clock.warp(t+72 hours);
+        _bars(10000,6310,false);
+        clock.warp(t+7 days);
+        _bars(10000,2000,false);
+        _activity(0,0);
+        _bars(9850,1910,false);
+        clock.warp(t+60 days);
+        _bars(10000,1910,false);
+        _check();
+    }
+
+    function testDecayKeepsFractionsThroughWorkSleepAndWake() public {
+        _diner();
+        VillageEconomy v=ledger.village();
+        _activity(5,1);
+        uint256 t=clock.getBlockTimestamp();
+        for(uint256 i=1;i<=6;i++) {
+            clock.warp(t+10*i);
+            _activity(4,0);
+        }
+        _bars(8216,8920,false);
+        vm.startPrank(ALICE);
+        v.sleep(0,1);
+        clock.warp(t+71);
+        _bars(8234,8920,true);
+        clock.warp(t+72);
+        _bars(8236,8919,true);
+        clock.warp(t+120);
+        v.wake();
+        _bars(8316,8919,false);
+        clock.warp(t+144);
+        _bars(8323,8918,false);
+        vm.stopPrank();
+    }
+
+    function testRecoveryPricesTimeOnBothSidesOfHungerThreshold() public {
+        _diner();
+        VillageEconomy v=ledger.village();
+        (uint32[42] memory r,)=v.vitalityRules();
+        r[15]=7000; r[21]=10000; r[40]=100;
+        v.setVitalityRules(r,1);
+        _activity(0,0);
+        uint256 t=clock.getBlockTimestamp();
+        _bars(3000,3000,false);
+        clock.warp(t+36);
+        _bars(3010,2999,false);
+        (,,,uint32 speed,uint32 secondsPerPoint)=v.satietyClock(ALICE);
+        assert(speed==5000 && secondsPerPoint==360);
+        clock.warp(t+3636);
+        _bars(3510,2899,false);
+        clock.warp(t+10 hours);
+        _bars(8005,2000,false);
+    }
+
+    function testZeroFloorStopsRecoveryOnlyAfterFoodRunsOut() public {
+        _diner();
+        VillageEconomy v=ledger.village();
+        (uint32[42] memory r,)=v.vitalityRules();
+        r[15]=9900; r[21]=10000; r[40]=100; r[41]=0;
+        v.setVitalityRules(r,1);
+        _activity(0,0);
+        uint256 t=clock.getBlockTimestamp();
+        clock.warp(t+1 hours);
+        _bars(600,0,false);
+        clock.warp(t+2 days);
+        _bars(600,0,false);
+        vm.startPrank(ALICE);
+        v.sleep(0,2);
+        clock.warp(t+2 days+10 minutes);
+        _bars(1600,0,true);
+        vm.stopPrank();
+    }
+
+    function testAdminClockChangeIsNotRetroactiveAndCanDisable() public {
+        _diner();
+        VillageEconomy v=ledger.village();
+        (uint32[42] memory r,)=v.vitalityRules();
+        r[40]=10001;vm.expectRevert();v.setVitalityRules(r,1);
+        r[40]=0;r[41]=101;vm.expectRevert();v.setVitalityRules(r,1);
+        r[41]=20;
+        _activity(0,0);
+        uint256 t=clock.getBlockTimestamp();
+        clock.warp(t+1 hours);
+        v.setVitalityRules(r,1);
+        (bool started,uint32 loss,,,)=v.satietyClock(ALICE);
+        assert(started && loss==50);
+        clock.warp(t+2 hours);
+        _bars(10000,9810,false);
+        _activity(1,0);
+        (,loss,,,)=v.satietyClock(ALICE);
+        assert(loss==0);
+        clock.warp(t+30 days);
+        _bars(10000,9774,false);
+        vm.startPrank(ALICE);
+        vm.expectRevert();v.eat(4001,1,1);
+        vm.stopPrank();
     }
 }

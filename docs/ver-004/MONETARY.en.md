@@ -298,7 +298,7 @@ Each wallet can have one active meal for **six real hours** by default. Orders c
 
 Administrators can edit each recipe with a revision check. Each ingredient permits 0–20 units. The four effect caps are 50%, 50%, 10 percentage points and 30% respectively. Require at least one ingredient and one effect. Duration ranges from 60 to 86,400 seconds and markup from 0 to 50%.
 
-[Stamina and food](MECHANICS.en.md#vitality) link individual consumption to the same goods. A saved carrot reduces what its grower can sell. A purchased carrot leaves the pool at purchase and burns only from its owner's bag upon eating. A tavern order debits its own ingredients once. Neither eating nor sleeping creates quest credit, new production or SEED.
+[Stamina and food](MECHANICS.en.md#vitality) link individual consumption to the same goods. A saved carrot reduces what its grower can sell. A purchased carrot leaves the pool at purchase and burns only from its owner's bag upon eating. A tavern order debits its own ingredients once. Eating and sleeping create no quest credit, new production or SEED. After the first labor action or meal, passive satiety loss averages 0.50 per real hour down to 20 by default. It triggers no purchase, transfer or inventory burn.
 
 ### Public kitchen, village use and spoilage
 
@@ -331,7 +331,7 @@ The season at settlement advances every 81,000 game ticks from the world epoch. 
 
 ### Pilot results and outstanding risks
 
-The [reproducible balance study](PILOT-BALANCE.zh-CN.md) uses 13 characters in 13 wallets with five plains, four coastal and four highland farms. With stamina, eating and rest enabled, the median seven-good reference fell from 100 at opening to 65.50 by day 90 and 51.30 by day 360. The corresponding previous values were 62.53 and 44.15. Six of 16 high-load paths ran short of quest funding over 360 days. The reference uses end-of-day balances and remains available even when the stricter seven-day CPI cannot be calculated. Long-run supply pressure and limited quest funding remain risks. Review the trading history before resuming a suspended pool.
+The [reproducible balance study](PILOT-BALANCE.zh-CN.md) uses 13 characters in 13 wallets with five plains, four coastal and four highland farms. The paired study compares identical starting seeds with and without passive satiety loss. At day 90, median direct consumption increased from 3,518 to 4,530 units. Median paid meals stayed at 255 and plots fell from 81 to 79. The median seven-good reference moved from 65.50 to 67.41 on day 90 and from 51.30 to 52.45 on day 360. This end-of-day reference can also rise when production falls. None of the 100 baseline paths produced a valid seven-day CPI on day 90. Under heavier demand, one of 24 paths ran short of quest funding over 90 days and three of 16 over 360 days. Reassess hunger at session start, purchases, paid meals, plots and budgets after 30, 60 and 90 real days. Review trading history before resuming a suspended pool.
 
 The Dashboard estimates official stock coverage for seeds, adoption vouchers and items from recent paid sales. Below seven days of coverage it can suggest up to fourteen days from existing inventory. With no sales it shows no time estimate. Automated restocking, CPI-driven issuance and new property sales remain off.
 

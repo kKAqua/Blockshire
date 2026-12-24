@@ -211,7 +211,7 @@ test('Expansion checks discounted durability while the transaction pins the full
   const {vitalityDefaults}=await import('../game/vitality.mjs')
   const ctx=context({balance:8000n*unit,plot:8,hoes:[47n],vitals:{}})
   let energy=9000n
-  ctx.c.Village={vitalityRules:()=>[vitalityDefaults.map(BigInt),1n],vitals:()=>[energy,10000n,false,0n,0n,1n]}
+  ctx.c.Village={vitalityRules:()=>[vitalityDefaults.map(BigInt),1n],satietyClock:()=>[true,50n,20n,10000n,360n],vitals:()=>[energy,10000n,false,0n,0n,1n]}
   const q=await expansionQuote(ctx,false,8)
   assert.equal(q.wear,53n)
   assert.equal(q.reason,'')

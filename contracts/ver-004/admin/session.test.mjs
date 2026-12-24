@@ -425,6 +425,8 @@ test(
     vitality[2]=420
     vitality[21]=6050
     vitality[22]=7
+    vitality[40]=125
+    vitality[41]=15
     const changes=[
       ['setVitalityRules',[vitality,v.vitality.revision]],
       ['setMeal',[0,[2,0,0,0],[2000,0,0,0],18000,1100,v.menu[0].revision]],
@@ -461,6 +463,8 @@ test(
     assert.deepEqual(configured.fiscal.pools[4000].cycle.values,[10000,9000,11000,11000,25])
     assert.deepEqual(configured.fiscal.village.menu[0].values,[2,0,0,0,2000,0,0,0,18000,1100])
     assert.deepEqual(configured.fiscal.village.vitality.values,vitality)
+    assert.deepEqual(Array.from(await x.contracts.VillageEconomy.satietyClock(guest.address,{blockTag:configured.block})),
+      [false,125n,15n,10000n,420n])
     assert.equal(BigInt(configured.fiscal.village.vitality.revision),BigInt(v.vitality.revision)+1n)
     for(const name of ['VitalityChanged','WeightsChanged','SeasonChanged','MealChanged','EventFunded'])
       assert.ok(configured.history.some(e=>e.event===name&&e.label))

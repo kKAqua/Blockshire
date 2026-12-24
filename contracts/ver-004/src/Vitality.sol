@@ -33,10 +33,11 @@ abstract contract Vitality is IVitality {
     // [0..3] caps & real seconds per point, [4..6] house rates, [7..10] thresholds,
     // [11..14] bps modifiers, [15..20] action costs (hundredths), [21] hunger bps,
     // [22..39] satiety and stamina in whole points for four items then five dishes.
-    uint32[40] private rules = [
+    // [40] hundredths per real hour, [41] whole points protected from time only.
+    uint32[42] private rules = [
         uint32(100),100,360,60,10000,12500,15000,90,30,10,30,500,2000,5000,0,
         150,60,140,100,100,1200,6000,
-        5,0,8,0,6,2,12,5,25,15,25,15,45,30,45,30,80,60
+        5,0,8,0,6,2,12,5,25,15,25,15,45,30,45,30,80,60,50,20
     ];
     // Energy has nine extra decimal places to preserve fractional recovery across actions.
     uint256 private constant SCALE = 1e9;
@@ -50,6 +51,12 @@ abstract contract Vitality is IVitality {
         uint32 ceiling;
         bool resting;
         uint256 house;
+        uint32 loss;
+        uint32 floor;
+        uint32 hungry;
+        uint32 slow;
+        uint32 empty;
+        uint32 remainder;
     }
     mapping(address => State) private players;
     mapping(uint256 => uint256) public foodConsumed;
@@ -65,13 +72,13 @@ abstract contract Vitality is IVitality {
 
     constructor(address home) { residence=IVitalHome(home); }
 
-    function vitalityRules() external view returns(uint32[40] memory,uint64) {
+    function vitalityRules() external view returns(uint32[42] memory,uint64) {
         return (rules,revision);
     }
 
     function _mealRevised(uint8 id) internal virtual;
 
-    function setVitalityRules(uint32[40] calldata v,uint64 expected) external {
+    function setVitalityRules(uint32[42] calldata v,uint64 expected) external {
         require(msg.sender==ledger.owner());
         if(expected!=revision) revert StaleVitality();
         for(uint256 i;i<2;++i) {
@@ -79,7 +86,7 @@ abstract contract Vitality is IVitality {
         }
         for(uint256 i=4;i<=6;++i) if(v[i]<1000 || v[i]>50000) revert InvalidVitals();
         if(v[9]==0 || v[9]>v[8] || v[8]>=v[7] || v[7]>v[0] || v[10]==0 || v[10]>v[1]
-            || v[11]>5000 || v[14]>v[13] || v[21]>20000) revert InvalidVitals();
+            || v[11]>5000 || v[14]>v[13] || v[21]>20000 || v[40]>10000 || v[41]>v[1]) revert InvalidVitals();
         for(uint256 i=12;i<=20;++i) if(v[i]>10000) revert InvalidVitals();
         for(uint256 i=22;i<40;++i) if(v[i]>1000) revert InvalidVitals();
         // Lock a pending meal purchase to the restorative terms quoted to the player.
@@ -89,6 +96,47 @@ abstract contract Vitality is IVitality {
         }
         rules=v;
         emit VitalityChanged(++revision);
+    }
+
+    // Snapshot each interval, including the threshold and recovery rates. Frequent
+    // actions preserve the unbilled fraction of a hundredth (denominator 3600).
+    function _checkpoint(State memory s) private view {
+        s.timestamp=uint64(block.timestamp);
+        s.ceiling=rules[0];
+        s.loss=rules[40];
+        s.floor=rules[41]*100;
+        s.hungry=rules[10]*100;
+        s.slow=rules[13];
+        s.empty=rules[14];
+        if(s.food<=s.floor) s.remainder=0;
+    }
+
+    // Integer real seconds spent at or above a threshold. The second completing
+    // a debit still earns recovery at its opening rate.
+    function _above(State memory s,uint256 threshold,uint256 elapsed) private pure returns(uint256) {
+        if(s.food<threshold) return 0;
+        if(s.loss==0 || s.floor>=threshold) return elapsed;
+        return Math.min(elapsed,Math.ceilDiv((s.food-threshold+1)*3600-s.remainder,s.loss));
+    }
+
+    function _progress(State memory s,uint256 elapsed) private pure returns(uint256 weighted) {
+        if(s.resting) weighted=elapsed*s.factor;
+        else {
+            uint256 fed=_above(s,s.hungry,elapsed);
+            uint256 nonempty=_above(s,1,elapsed);
+            weighted=fed*10000+(nonempty-fed)*s.slow+(elapsed-nonempty)*s.empty;
+        }
+        if(s.food>s.floor && s.loss!=0) {
+            uint256 accrued=elapsed*s.loss+s.remainder;
+            uint256 charge=accrued/3600;
+            if(charge>=s.food-s.floor) {
+                s.food=s.floor;
+                s.remainder=0;
+            } else {
+                s.food-=uint32(charge);
+                s.remainder=uint32(accrued%3600);
+            }
+        }
     }
 
     function _project(address player) private view returns(State memory s,uint256 fullAt) {
@@ -102,13 +150,15 @@ abstract contract Vitality is IVitality {
         }
         // Changes never reprice elapsed time or award a retroactive increase in capacity.
         uint256 ceiling=Math.min(cap,uint256(s.ceiling)*POINT);
-        uint256 rate=POINT*uint256(s.factor);
         uint256 interval=10000*uint256(s.secondsPerPoint);
-        uint256 elapsed=block.timestamp-s.timestamp;
-        s.food=uint32(Math.min(maxFood,s.food));
-        uint256 e=Math.min(ceiling,s.energy+elapsed*rate/interval);
+        uint256 weighted=_progress(s,block.timestamp-s.timestamp);
+        if(s.food>maxFood) {
+            s.food=uint32(maxFood);
+            s.remainder=0;
+        }
+        uint256 e=Math.min(ceiling,s.energy+weighted*POINT/interval);
         if(s.resting && e<ceiling) {
-            fullAt=s.timestamp+Math.ceilDiv((ceiling-s.energy)*interval,rate);
+            fullAt=s.timestamp+Math.ceilDiv((ceiling-s.energy)*interval,POINT*s.factor);
         } else {
             s.resting=false;
             s.house=0;
@@ -123,14 +173,21 @@ abstract contract Vitality is IVitality {
         return (s.energy/SCALE,s.food,s.resting,end,s.house,revision);
     }
 
+    function satietyClock(address player) external view returns(
+        bool started,uint32 perHour,uint32 floor,uint32 recoveryBps,uint32 secondsPerPoint
+    ) {
+        (State memory s,)=_project(player);
+        if(s.secondsPerPoint==0) return (false,rules[40],rules[41],10000,rules[2]);
+        uint32 rate=s.resting ? s.factor : s.food==0 ? s.empty : s.food<s.hungry ? s.slow : 10000;
+        return (true,s.loss,s.floor/100,rate,s.secondsPerPoint);
+    }
+
     function _save(address player,State memory s) private {
         if(s.resting) emit Rested(player,s.house,false);
         s.house=0;
         s.resting=false;
-        s.factor=s.food==0 ? rules[14] : s.food<uint256(rules[10])*100 ? rules[13] : 10000;
         s.secondsPerPoint=rules[2];
-        s.timestamp=uint64(block.timestamp);
-        s.ceiling=rules[0];
+        _checkpoint(s);
         players[player]=s;
     }
 
@@ -148,13 +205,12 @@ abstract contract Vitality is IVitality {
         }
         (State memory s,)=_project(msg.sender);
         if(!bound || s.resting || s.energy>=uint256(rules[0])*POINT) revert InvalidRest();
-        s.timestamp=uint64(block.timestamp);
+        _checkpoint(s);
         s.resting=true;
         s.house=house;
         uint32 design=uint32(house);
         s.factor=rules[design<3 ? 4+design : 4];
         s.secondsPerPoint=rules[3];
-        s.ceiling=rules[0];
         players[msg.sender]=s;
         emit Rested(msg.sender,house,true);
     }
@@ -183,6 +239,7 @@ abstract contract Vitality is IVitality {
         if(personal && (food==0 || s.food+food*(units-1)>=maxFood)
             && (stamina==0 || s.energy+stamina*(units-1)>=cap)) revert InvalidFood();
         s.food=uint32(Math.min(maxFood,s.food+food*units));
+        if(food!=0 && s.food==maxFood) s.remainder=0;
         s.energy=uint64(Math.min(cap,s.energy+stamina*units));
         _save(player,s);
     }

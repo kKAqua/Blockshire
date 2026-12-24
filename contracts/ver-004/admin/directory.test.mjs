@@ -27,7 +27,7 @@ test('settings and search cover each rule, type, material and design without dup
   assert.deepEqual(ids('quote'),['USDC'])
   assert.equal(search(all,'USDC 激活')[0].actions[0].v,'USDC')
   assert.equal(search(all,'USDT').length,0)
-  for(const query of ['人物 体力','睡眠','饱腹','stamina','setVitalityRules'])
+  for(const query of ['人物 体力','睡眠','饱腹','stamina','自然消耗下限','离线 饱腹','satiety decay','setVitalityRules'])
     assert.equal(search(all,query)[0].actions[0].act,'vitality')
   assert.equal(search(all,'极限寿命').length,27)
   assert.equal(search(all,'setAnimalTerms').length,11)
@@ -130,7 +130,27 @@ test('only Dashboard can publish map and loadout rules. Editor and Studio share 
   assert.equal((await load('editor')).read('economy').vitality,undefined)
   const next={...plan,vitality:[...defaultVitality]}
   next.vitality[21]=6725
-  for(const [i,n] of [[0,0],[2,-1],[6,60000],[8,91],[9,0],[10,101],[14,8888],[15,0.1],[21,20001],[22,1001],[39,'5']]){
+  next.vitality[40]=99
+  next.vitality[41]=15
+  const stored=rows.get('economy')
+  // An old Dashboard saved forty slots. Migrate on read without modifying the
+  // stored proposal or replacing a concurrently saved revision.
+  const old=next.vitality.slice(0,40)
+  stored.value.vitality=old
+  for(const tool of ['admin','studio','assets','editor']){
+    const bs=await load(tool)
+    assert.deepEqual(bs.read('economy').vitality,[...old,...defaultVitality.slice(40)])
+    assert.equal(bs.version('economy'),1)
+    assert.equal(stored.value.vitality.length,40)
+  }
+  const small=old.with(1,10).with(10,5)
+  stored.value.vitality=small
+  assert.deepEqual((await load('editor')).read('economy').vitality,[...small,defaultVitality[40],10])
+  assert.throws(()=>admin.saveEconomy({...next,vitality:old},1))
+  stored.value.vitality=old.with(9,0)
+  assert.equal((await load('studio')).read('economy'),null)
+  delete stored.value.vitality
+  for(const [i,n] of [[0,0],[2,-1],[6,60000],[8,91],[9,0],[10,101],[14,8888],[15,0.1],[21,20001],[22,1001],[39,'5'],[40,10001],[40,'0'],[41,101],[41,1.5]]){
     const bad=[...next.vitality]
     bad[i]=n
     assert.throws(()=>admin.saveEconomy({...next,vitality:bad},1))

@@ -2323,7 +2323,7 @@ async function editVitality(){
     const diffs=next.flatMap((n,i)=>n===values[i]?[]:[[ruleName(i),displayRule(values[i],i),displayRule(n,i)]])
     if(!diffs.length)throw Error('人物状态参数未变化。')
     return formOp('VillageEconomy','setVitalityRules',vitalityArgs(next,revision),title,diffs,
-      {impact:'适用于本轮所有钱包。已有恢复进度按原速率结算至下次行动。调整餐点即时恢复量会使该餐点的旧报价失效。'+vitalitySummary(next)})
+      {impact:'适用于本轮所有钱包。当前体力恢复与饱腹自然消耗按原速率结算至下次行动。调整餐点即时恢复量会使该餐点的旧报价失效。'+vitalitySummary(next)})
   })
 }
 function vitalityStats(){
@@ -2500,7 +2500,7 @@ function treasury() {
       : '') +
     '<section class="panel">' +
     (canViewVitality()?head('人物状态 · Vitality',btn('vitality',live?'查看与调整':'编辑试算','mini'))+
-      '<p class="sub pad">'+(live?vitalitySummary(s.fiscal.village.vitality.values):'调整体力、饱腹、睡眠、劳动消耗与进食。保存后同步到本机 Editor 和 NFT Studio。')+'</p>':'')+
+      '<p class="sub pad">'+(live?vitalitySummary(s.fiscal.village.vitality.values):'调整体力、饱腹自然消耗、睡眠、劳动与进食。保存后同步到本机 Editor 和 NFT Studio。')+'</p>':'')+
     vitalityStats()+
     (s.equippedCharacters&&s.world.starterCounts?head('人物与起步播种',btn('worldEdit','调整次数','mini','starterCounts'))+
       table(['首装人物数','累计免费播种次数','平原 / 海岸 / 高地 · 次'],

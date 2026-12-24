@@ -53,15 +53,19 @@
 
 ### 人物状态、睡眠与进食
 
-在「系统 → 资金金库 → [人物状态](https://kkaqua.github.io/Blockshire/ver-004/?vitality=1#treasury)」调整 40 项参数。资产列表中的人物「人物状态」与房屋「睡眠与恢复」也通向同一处。每个钱包共用一份状态，切换人物或农场不会重置。房型只影响睡眠速度。按默认值，从空体力睡到满体力，小木屋约需 100 分钟，洋房 80 分钟，树屋约 67 分钟。
+在「系统 → 资金金库 → [人物状态](https://kkaqua.github.io/Blockshire/ver-004/?vitality=1#treasury)」调整 42 项参数。资产列表中的人物「人物状态」与房屋「睡眠与恢复」也通向同一处。每个钱包共用一份状态，切换人物或农场不会重置。房型只影响睡眠速度。按默认值，从空体力睡到满体力，小木屋约需 100 分钟，洋房 80 分钟，树屋约 67 分钟。
 
-表单按点数、秒和百分比填写。例如浇水每格填 0.6 点，饱腹消耗填 60%，对应合约原值 60 和 6,000。直接进食四种食物和酒馆五道餐点的饱腹、体力恢复可分别调整。餐点的限时效果仍在付费菜单设置。
+在「体力与饱腹」内设置自然消耗速率和下限。首次劳动或进食后开始计时，在线、离线和睡眠都计入现实时间。默认每小时消耗 0.50 点，降至 20 点停止。从 100 点开始，无其他操作时，8 小时后剩 96 点，24 小时后剩 88 点，160 小时后剩 20 点。劳动可继续扣至 0，低于 20 点时不会自动补齐。睡眠恢复体力，不补饱腹。
 
-沙盒中「保存并同步整份试算」将整份经济草稿存入本机浏览器。Editor 读取试算，NFT Studio 和资产库展示关联效果，不会写入 NFT。旧草稿若没有 `BS.read('economy').vitality` 就采用默认值。
+速率可填每小时 0–100 点，最多两位小数。填 0 可关闭自然消耗。下限填 0 至饱腹上限之间的整数。即使在离线期间越过饥饿阈值，自然恢复也会分段按对应倍率结算。睡眠不受饥饿减速影响。表单内的 8 小时和 24 小时预览按新参数试算。
 
-正式轮次由货币合约所有者调整。管理台核对 `MonetaryPolicy.village()` 的绑定，读取 `vitalityRules()`，预览修改后以 `setVitalityRules(uint32[40],uint64)` 提交整表和预期版本。版本过期请重新读取。确认后核对 `VitalityChanged` 事件和链上参数。已有恢复进度按原速率结算到下次行动。修改某道餐点的即时恢复后，该餐点需重新报价。
+表单按点数、秒和百分比填写。例如浇水每格填 0.6 点，劳动饱腹消耗填 60%，对应合约原值 60 和 6,000。自然消耗填 0.50、下限填 20，对应第 41、42 项合约原值 50 和 20。直接进食四种食物和酒馆五道餐点的饱腹、体力恢复可分别调整。餐点的限时效果仍在付费菜单设置。
 
-「本轮累计」根据 `Activity` 和 `Rested` 统计劳动与入睡次数，按 `foodConsumed` 统计全体玩家直接食用的份数。酒馆原料与村庄日用另计。
+沙盒中「保存并同步整份试算」将整份经济草稿存入本机浏览器。Editor 读取试算，NFT Studio 和资产库展示关联效果，不会写入 NFT。旧草稿若没有 `BS.read('economy').vitality` 就采用默认值。旧版 40 项草稿保留已有配置，新增两项使用默认值。若原饱腹上限低于 20，则自然消耗下限采用该上限。读取时不写回草稿。
+
+正式轮次由货币合约所有者调整。管理台核对 `MonetaryPolicy.village()` 的绑定，读取 `vitalityRules()`，预览修改后以 `setVitalityRules(uint32[42],uint64)` 提交整表和预期版本。版本过期请重新读取。确认后核对 `VitalityChanged` 事件和链上参数。本轮已开始的体力恢复和自然消耗按原速率结算到下次有效行动。修改某道餐点的即时恢复后，该餐点需重新报价。
+
+「本轮累计」根据 `Activity` 和 `Rested` 统计劳动与入睡次数，按 `foodConsumed` 统计全体玩家直接食用的份数。酒馆原料与村庄日用另计。饱腹随时间下降不扣除背包食物，不计为食品销量或实际食用。
 
 ## Genesis 首抽与付费批次
 
@@ -151,7 +155,9 @@ Homestead 管理员可将全服统一报价调整为 1 至 9,999 整 SEED。管�
 
 ## English
 
-Open [Vitality](https://kkaqua.github.io/Blockshire/ver-004/?vitality=1#treasury) under System → Treasury or follow the character and house shortcuts. All 40 rules share one form. Enter percentages and points directly. Watering costs 0.6 points per tile by default. The satiety rate is 60%. A wallet shares one state across characters and farms. Full sleep recovery takes approximately 100, 80 or 67 minutes by house type.
+Open [Vitality](https://kkaqua.github.io/Blockshire/ver-004/?vitality=1#treasury) under System → Treasury or follow the character and house shortcuts. All 42 rules share one form. Enter percentages and points directly. Watering costs 0.6 points per tile by default. Work reduces satiety by 60% of the base stamina cost. A wallet shares one state across characters and farms. Full sleep recovery takes approximately 100, 80 or 67 minutes by house type.
+
+The first work or meal starts the real-time clock. By default, satiety falls by 0.50 points per hour, including sleep and offline time, down to 20. A full meter reaches 96 after 8 hours and 88 after 24. Work can still take it below 20. Sleeping restores stamina and never replenishes satiety. The rate accepts 0–100 points per hour to two decimals. Set it to 0 to disable passive loss. The floor accepts whole points up to the satiety cap. In-progress intervals use their previous rates until the next action. The clock does not consume inventory.
 
 Saving the sandbox plan updates the local Editor simulation and Studio previews without changing metadata. For a verified round the monetary policy owner can submit a versioned update. The dashboard checks the Village binding and compares the confirmed event and values. A changed meal restoration invalidates prior quotes for that meal. The report separates direct food consumption from tavern ingredients and village demand.
 

@@ -552,7 +552,9 @@ async function tick(){
         if(c!==session||s!==c.state||submitting||refreshing)return
         lastVitals=now
         if(!next||next.sleeping!==s.vitals.sleeping||next.house!==s.vitals.house||
-          next.revision!==s.vitals.revision||next.satiety!==s.vitals.satiety)return await refresh()
+          // A passive debit is routine. Keep open panels, drafts and scroll
+          // position intact. An increase can mean food or a meal was consumed.
+          next.revision!==s.vitals.revision||next.satiety>s.vitals.satiety)return await refresh()
         s.vitals=next
       }
       if(now-lastMail>=10000&&c.c.PaidDraw&&dialog?.section!=='mailbox'){

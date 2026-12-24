@@ -1,4 +1,4 @@
-import {condition,foodIds,foodNames,foodKeys,serving,usefulUnits,roomId,roomName,nowSeconds,sleepRate,readVitals} from './vitality.mjs'
+import {appetite,condition,foodIds,foodNames,foodKeys,serving,usefulUnits,roomId,roomName,nowSeconds,sleepRate,readVitals} from './vitality.mjs'
 
 const show=n=>String(Math.round(n*100)/100)
 const duration=seconds=>seconds>=3600?Math.floor(seconds/3600)+'h '+Math.floor(seconds%3600/60)+'m':
@@ -53,6 +53,21 @@ export function statusHud(v){
   box.title='Stamina '+show(v.stamina/100)+' · Satiety '+show(v.satiety/100)+' · '+energy+' · '+hunger+(v.sleeping?' · Sleeping':'')
   box.setAttribute('aria-label','Character status · '+box.title)
 }
+export function satietyNote(v){
+  const {floor,perHour}=appetite(v)
+  if(!perHour)return 'No satiety loss over time.'
+  if(!v.fresh&&v.satiety<=100*floor)return 'Passive loss has stopped at '+floor+' or below. Work may still use satiety.'
+  const rate=show(perHour/100)
+  return (v.fresh?'After your first work or meal, satiety drops ':'Satiety drops ')+rate+' per real hour down to '+floor+', even during sleep.'
+}
+// Whole real hours preserve any fractional debit already on the clock.
+export function awayPreview(v){
+  const {floor,perHour}=appetite(v)
+  if(!perHour||v.satiety<=100*floor)return ''
+  const remaining=h=>show(Math.max(100*floor,v.satiety-h*perHour)/100)
+  const intro=v.fresh?'Satiety from full once active':'Satiety without work or meals'
+  return intro+' · 8h → '+remaining(8)+' · 24h → '+remaining(24)+' · 7d → '+remaining(168)
+}
 function stockOf(s,i){
   return i===3?s.goods[12]:s.journey.garden.stock[16+foodIds[i]-4000]
 }
@@ -69,12 +84,13 @@ export function statusPanel(host,{v,house,sceneId,rows,travel,submit,stock,previ
   if(effects.length)make(host,'small',effects.join(' · '),st.blocked?'warn':'muted')
   const home=roomId(house),name=roomName(house)
   const asleep=v.sleeping
-  const natural=st.rate?show(3600*st.rate/(10000*r[2]))+' stamina/hour at rest.':'Natural recovery paused. Sleep or eat to recover.'
+  const natural=v.stamina>=100*r[0]?'Stamina full.':st.rate?show(3600*st.rate/(10000*(v.period??r[2])))+' stamina/hour at rest.':'Natural recovery paused. Sleep or eat to recover.'
   const speed=show(3600*sleepRate(r,house)/(10000*r[3]))
   const left=duration(Math.max(0,v.fullAt-nowSeconds()))
   const note=asleep?roomName(v.house)+' · '+left+' remaining. Rest ends automatically.':
     natural+' '+name+' · '+speed+' stamina/hour in bed.'
   const text=make(host,'p',note,'study-note')
+  const loss=make(host,'small',satietyNote(v),'muted')
   const controls=make(host,'div',null,'actions study-controls')
   const valid=()=>host.isConnected
   let pending=false
@@ -92,13 +108,15 @@ export function statusPanel(host,{v,house,sceneId,rows,travel,submit,stock,previ
   }
   if(sceneId!==home&&(!asleep||v.house===house))button(controls,'Go to bed',()=>travel(home),false)
   button(controls,'Visit tavern',()=>travel('tavern'))
-  make(host,'small',practice?'Practice rest uses real time while this session stays open. Skipping game ticks does not speed it up. Work or eat to wake.':
-    'Rest continues offline. Working or eating ends sleep. Animals and crops keep aging.','muted')
+  make(host,'small',practice?'Rest and hunger use real time while this practice session is open. Skipping game ticks has no effect on them.':
+    'Rest and hunger continue offline. Working or eating wakes you up.','muted')
   make(host,'h3','Food in your bag')
   const list=make(host,'div',null,'vital-food')
+  const limits=[]
   for(const [i,id] of foodIds.entries()){
     const available=stock(i)
     const food=serving(r,i),max=Math.min(Number(available),usefulUnits(v,i))
+    limits.push(max)
     const item=make(list,'article')
     const row=rows.find(row=>row.collection==='Farm'&&Number(row.id)===id)
     if(row?.image){const icon=make(item,'img');icon.src=row.image;icon.alt=''}
@@ -118,7 +136,11 @@ export function statusPanel(host,{v,house,sceneId,rows,travel,submit,stock,previ
   make(host,'small','Eating consumes each item. Extra points above your maximum are lost. Get produce at the market or milk in the tavern.','muted')
   const learn=make(host,'details')
   make(learn,'summary','Work and recovery')
-  make(learn,'p','All farms and characters on your account share these bars. Swapping equipment never refills them. Only work uses satiety.','muted')
+  const forecast=make(learn,'p',awayPreview(v),'study-note')
+  forecast.hidden=!forecast.textContent
+  make(learn,'p','Your wallet shares both bars across all characters and farms. Swapping equipment never refills them. Only work costs stamina. It can also drain satiety to zero.','muted')
+  const {floor,perHour}=appetite(v)
+  if(floor!==r[41]||perHour!==r[40])make(learn,'p','After your next action, satiety will drop by '+show(r[40]/100)+' per real hour down to '+r[41]+'.','muted')
   const acts=['Plant','Water each plot','Harvest or clear','Feed by hand','Fill a trough','Open a plot or pen']
   acts.forEach((label,i)=>{
     const cost=r[i+15]
@@ -129,8 +151,13 @@ export function statusPanel(host,{v,house,sceneId,rows,travel,submit,stock,previ
   if(preview)button(learn,'Preview exhaustion in Editor',preview)
   return next=>{
     const current=paint(box,next,true)
+    loss.textContent=satietyNote(next)
+    forecast.textContent=awayPreview(next)
+    forecast.hidden=!forecast.textContent
     if(next.sleeping)text.textContent=roomName(next.house)+' · '+duration(Math.max(0,next.fullAt-nowSeconds()))+' remaining. Rest ends automatically.'
-    if(!pending&&(current.energy!==st.energy||current.hunger!==st.hunger||next.sleeping!==asleep||
+    if(!pending&&(next.fresh!==v.fresh||appetite(next).perHour!==perHour||appetite(next).floor!==floor||
+      current.energy!==st.energy||current.hunger!==st.hunger||current.rate!==st.rate||next.sleeping!==asleep||
+      limits.some((max,i)=>max!==Math.min(Number(stock(i)),usefulUnits(next,i)))||
       (next.stamina===100*r[0])!==(v.stamina===100*r[0])))return true
   }
 }

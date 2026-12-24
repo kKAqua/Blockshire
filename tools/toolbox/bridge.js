@@ -144,10 +144,10 @@
   // The bridge validates records before exposing them in any of the tools,
   // including when there is no preview UI loaded in the current page.
   function validVitality(v){
-    return list(v,40)&&v.every((n,i)=>i<2?positive(n,10,1000):i<4?positive(n,1,86400):
+    return list(v,42)&&v.every((n,i)=>i<2?positive(n,10,1000):i<4?positive(n,1,86400):
       i<7?positive(n,1000,50000):i<11?positive(n,1,1000):
-      i===11?positive(n,0,5000):i<21?positive(n,0,10000):i===21?positive(n,0,20000):positive(n,0,1000))&&
-      v[9]<=v[8]&&v[8]<v[7]&&v[7]<=v[0]&&v[10]<=v[1]&&v[14]<=v[13]
+      i===11?positive(n,0,5000):i<21||i===40?positive(n,0,10000):i===21?positive(n,0,20000):positive(n,0,1000))&&
+      v[9]<=v[8]&&v[8]<v[7]&&v[7]<=v[0]&&v[10]<=v[1]&&v[14]<=v[13]&&v[41]<=v[1]
   }
   // Each entry previews one pool in isolation, using the same global budget.
   function validEconomy(v){
@@ -185,7 +185,11 @@
   }
   const read = (topic,key) => {
     if(topic==='economy'){
-      const value=getRow(topic)?.value
+      // Adapt old drafts on read only. Don't change their saved revision or
+      // overwrite a newer tab's work. New writes always require all 42 slots.
+      const stored=getRow(topic)?.value,v=stored?.vitality
+      const value=list(v,40)&&positive(v[1],10,1000)?
+        {...stored,vitality:[...v,50,Math.min(20,v[1])]}:stored
       return !legacy&&!key&&validEconomy(value)?value:null
     }
     if(topic==='draw'){

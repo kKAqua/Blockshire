@@ -1,6 +1,6 @@
 # Blockshire 项目文档
 
-[体力、饱腹与睡眠](ver-004/README.md#vitality) · [13 人新旧对照](ver-004/PILOT-BALANCE.zh-CN.md)
+[体力、饱腹自然消耗与睡眠](ver-004/README.md#vitality) · [13 人新旧对照](ver-004/PILOT-BALANCE.zh-CN.md)
 
 **[SEED 发行、商品市场与国家财政](ver-004/MONETARY.zh-CN.md)**　Genesis 13 新轮次候选。已完成[平衡性测算](ver-004/PILOT-BALANCE.zh-CN.md)与[开发侧专项复核](ver-004/REVIEW.zh-CN.md)，待独立部署。
 

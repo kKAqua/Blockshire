@@ -185,21 +185,24 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
     guide.textContent=farms.character==null?'Equip a character  ›':!farms.playable?'Equip farm & house  ›':next?next[1]+'  ›':'First harvest complete  ✓'
     journalBadge(activity(s.plots,s.pens))
   }
-  const repaint=()=>{drawHud();world?.update(snapshot())}
+  let renderedSleep=false
+  const repaint=()=>{
+    drawHud()
+    const view=snapshot()
+    renderedSleep=view.sleeping
+    world?.update(view)
+  }
   const pin=()=>{last=performance.now()}
   const loop=()=>{
     const now=performance.now()
     if(!ended&&editorVisible&&!document.hidden){
       const v=projected(s.vitals)
       const visible=panel.open&&currentPanel?.section==='vitals'&&currentPanel.host.isConnected
-      if(s.vitals.sleeping&&!v.sleeping){
-        // A read at the cap must not start a new regeneration interval.
-        s.vitals.sleeping=false
-        s.vitals.house=0
-        s.vitals.fullAt=0
-        repaint()
-        if(visible)open('vitals')
-      }else if(visible&&currentPanel.status?.(v))open('vitals')
+      // Paint the projected state without changing the stored sleep interval.
+      // Its satiety clock keeps advancing after the bed pose ends.
+      if(renderedSleep&&!v.sleeping)repaint()
+      else if(panel.open&&farms.playable)statusHud(v)
+      if(visible&&currentPanel.status?.(v))open('vitals')
     }
     if(!visiting&&editorVisible&&!document.hidden&&!panel.open&&(site||!farms.playable)&&!ended){
       elapsed+=Math.min(2000,now-last)
@@ -387,7 +390,7 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
         if(!host.isConnected||ended)return
         const v=s.vitals
         wakeUp(v)
-        v.stamina=v.satiety=v.carry=0
+        v.stamina=v.satiety=v.carry=v.foodCarry=0
         v.speed=v.rules[14]
         repaint()
         open('vitals',{},'Editor preview · Rest or eat to recover.')

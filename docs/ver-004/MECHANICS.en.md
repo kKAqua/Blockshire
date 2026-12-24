@@ -20,7 +20,15 @@ A wallet starts with 100 stamina and 100 satiety. All equipped farms share the s
 | Fill one trough | 1.00 | 0.60 |
 | Open one plot or pen | 12.00 | 7.20 |
 
-Satiety costs 60% of base stamina. Round that charge and the fatigue surcharge up independently to the nearest hundredth. A batch uses the state before each action. Failure rolls back all charges. Automatic feeding, rainfall, walking and elapsed time consume no satiety.
+Satiety costs 60% of base stamina. Round that charge and the fatigue surcharge up independently to the nearest hundredth. A batch uses the state before each action. Failure rolls back all charges. Automatic feeding, rainfall and walking add no labor charge.
+
+### Food between sessions
+
+The first successful work action or meal starts the wallet clock. Equipping a character or viewing the HUD alone leaves the initial balance intact. Satiety falls by **0.50 per real hour** while playing, sleeping or offline. Time alone stops draining satiety at 20. Starting from 100, with no other activity, a wallet has 96 after eight hours, 88 after one day, 64 after three days and 20 after a week.
+
+At 20, planting still costs 0.90, leaving 19.10. A day away leaves that same balance. Work can take satiety to zero. A bed restores stamina and food restores satiety. The clock carries fractions across actions and counts one hundredth every 72 seconds at the default rate. It accumulates no debt at the floor. Reading the balance costs no transaction. Recovery is split at each hunger threshold using the rate at the start of each elapsed second.
+
+### Stamina and hunger
 
 - At 90 stamina or above, tools save 5% of wear after other reductions. Round savings down in the tool's units. A one-unit sickle charge still costs one.
 - Below 30 stamina, work costs 20% extra stamina. Below 10, expansion also stops. Essential farm care, trading, food and sleep remain available even at zero.
@@ -40,7 +48,7 @@ Use a bed in a house equipped to a farm. A cabin restores one point per minute. 
 
 Direct eating burns only the caller's own food. It needs no blanket approval. A batch fails if the final unit would add nothing. Tavern meals restore both bars immediately and retain the [six-hour effect](MONETARY.en.md#goods). Only one tavern effect may be active. Direct food remains available during that effect.
 
-[Dashboard](https://kkaqua.github.io/Blockshire/ver-004/?vitality=1#treasury) exposes all 40 settings under one revision. A nutrition edit invalidates the affected dish quote. Existing recovery intervals keep the original speed and ceiling, subject to a lower current cap. Later actions record the new terms. Review the [paired pilot study](PILOT-BALANCE.zh-CN.md) for the workload and supply assumptions.
+[Dashboard](https://kkaqua.github.io/Blockshire/ver-004/?vitality=1#treasury) exposes all 42 settings under one revision. Set hourly decay from 0 to 100 in steps of 0.01, with 0 disabling it. The passive floor is a whole number between zero and the satiety cap. A nutrition edit invalidates the affected dish quote. Elapsed intervals keep their original decay rate, floor, hunger thresholds and recovery terms, subject to a lower current capacity. The next successful work action, meal or change in sleep state records the new terms. Review the [paired pilot study](PILOT-BALANCE.zh-CN.md) for the workload and supply assumptions.
 
 <a id="vault"></a>
 ## How players get SEED

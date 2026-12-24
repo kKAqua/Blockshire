@@ -60,12 +60,17 @@ try{
   await input.locator('#stock').fill('1000')
   await input.locator('#reserve').fill('4400')
   await admin.locator('[data-act="vitality"]').first().click()
-  assert.equal(await input.locator('#vitality input').count(),40)
+  assert.equal(await input.locator('#vitality input').count(),42)
   assert.ok(await input.locator('#vitality0').isVisible())
   await input.locator('#vitality0').fill('1')
   assert.ok(await input.locator('#save').isDisabled())
   assert.ok(await input.locator('#saveVitality').isDisabled())
   await input.locator('#vitality0').fill('100')
+  await input.locator('#vitality41').fill('101')
+  assert.ok(await input.locator('#saveVitality').isDisabled())
+  await input.locator('#vitality41').fill('17')
+  await input.locator('#vitality40').fill('0.75')
+  assert.match(await input.locator('#vitalityHint').textContent(),/8 小时后剩 94 点，24 小时后剩 82 点/)
   for(const [selector,value] of [['#dish0-0','2'],['#cycle0','12222'],['#vitality4','105'],['#vitality21','62.5'],['#vitality22','7'],['#vitality30','32']]){
     const field=input.locator(selector)
     await field.evaluate(el=>{for(let a=el.parentElement;a;a=a.parentElement)if(a.tagName==='DETAILS')a.open=true})
@@ -79,10 +84,11 @@ try{
   for(const page of [admin,assets,editor]){
     assert.deepEqual(await page.evaluate(()=>{
       const v=BS.read('economy')
-      return [v.menu[0][0][0],v.seasonRules[4000][0],...v.budget,...[4,21,22,30].map(i=>v.vitality[i])]
-    }),[2,12222,6000,3000,1000,10500,6250,7,32])
+      return [v.menu[0][0][0],v.seasonRules[4000][0],...v.budget,...[4,21,22,30,40,41].map(i=>v.vitality[i])]
+    }),[2,12222,6000,3000,1000,10500,6250,7,32,75,17])
     assert.ok((await pane(page).locator('#season').textContent()).includes('122.22%'))
   }
+  assert.match(await trial.locator('#vitalityHint').textContent(),/每现实小时下降 0.75 点，降至 17 点停止/)
   assert.ok((await pane(assets).locator('#usage').textContent()).includes('× 2'))
   assert.ok((await trial.locator('#quote0').textContent()).includes('9.71'))
   assert.equal(await pane(assets).locator('#reserve').textContent(),'4400')
@@ -104,7 +110,7 @@ try{
   await studio.waitForFunction(()=>BS.read('economy')?.vitality?.[4]===10500,null,{timeout:10000})
   await studio.goto(base+'/toolbox/studio/?asset=Houses%2F1%2F0',{waitUntil:'domcontentloaded'})
   await studio.waitForFunction(()=>document.querySelector('bs-vitality')?.textContent.includes('105%'),null,{timeout:15000})
-  assert.match(await studio.locator('bs-vitality').textContent(),/96 min/)
+  assert.match(await studio.locator('bs-vitality').textContent(),/96 min.*0.75.*17/)
   console.log('Economy draft shared across three tools, both quote directions and reset verified')
   const kit=await context.newPage()
   kit.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})

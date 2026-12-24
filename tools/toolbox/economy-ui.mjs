@@ -1,4 +1,4 @@
-import {defaultVitality, formGroups, displayRule, parseVitality, foodIds, nutrition, vitalitySummary, fullMinutes} from './vitality-rules.mjs'
+import {defaultVitality, formGroups, displayRule, parseVitality, foodIds, nutrition, vitalitySummary, fullMinutes, satietyPreview} from './vitality-rules.mjs'
 import {treasuryForecast, economy, issuance, quote, kitchenForecast, tavernGoods,mealTitles,menuQuote,villageForecast,villageDefaults} from './economy.mjs'
 
 const wheat = 'Farm/1/4000'
@@ -35,7 +35,7 @@ const price = (x,y) => {
   return n === 0n ? '<0.0001' : (n/10000n + '.' + String(n%10000n).padStart(4,'0')).replace(/\.?0+$/,'')
 }
 function vitalityControls(){
-  return '<details id="vitality"><summary>人物状态 · 体力、睡眠与进食</summary><section>'+
+  return '<details id="vitality"><summary>人物状态 · 体力、饱腹与睡眠</summary><section>'+
     '<p id="vitalityHint" aria-live="polite"></p>'+
     formGroups(
       (i,name,opts)=>'<label>'+name.replaceAll('<','&lt;')+'<input id="vitality'+i+'" '+opts+'></label>',
@@ -283,6 +283,7 @@ class EconomyView extends HTMLElement {
     this.put('error','')
     for(const id of ['kitchen','season','usage','food'])this.put(id,'')
     if(!this.asset){
+      this.put('vitalityHint','')
       this.put('public','')
       mealTitles.forEach((_,i)=>this.put('quote'+i,''))
     }
@@ -429,7 +430,7 @@ class VitalityPreview extends HTMLElement {
         '睡眠倍率 '+v[4+Number(item)]/100+'% · 回满体力约需 '+minutes+' 分钟'):
         en?'Stamina '+v[0]+' · Satiety '+v[1]+' · Shared by all characters in one wallet':
         '体力上限 '+v[0]+' · 饱腹上限 '+v[1]+' · 同一钱包内所有人物共用'
-      this.textContent=(en?'Dashboard preview · ':'Dashboard 试算 · ')+text
+      this.textContent=(en?'Dashboard preview · ':'Dashboard 试算 · ')+text+' · '+satietyPreview(v,en)
     }
     if(linked){
       this.watch=new MutationObserver(render)

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {vitalityDefaults as rules,validVitality,newVitals,refreshVitals,condition,effort,discountedWear,projected,rest,wakeUp,eatFromBag,readVitals,roomId,sleepRate} from '../game/vitality.mjs'
+import {vitalityDefaults as rules,validVitality,newVitals,refreshVitals,condition,effort,discountedWear,projected,rest,wakeUp,eatFromBag,readVitals,roomId,sleepRate,replenish} from '../game/vitality.mjs'
+import {satietyNote,awayPreview} from '../game/vitality-ui.mjs'
 import {tradeProduce,act,advance,watchPracticeRules} from '../game/practice.mjs'
 import {practiceFarms} from '../game/practice-farms.mjs'
 import {mealQuote,purchaseMeal} from '../game/monetary.mjs'
@@ -16,7 +17,7 @@ function player(stamina,satiety=10000,at=100){
 test('Caps, house rates, status boundaries, activity and serving rules match the allowed ranges',()=>{
   assert.ok(validVitality(rules))
   for(const [i,n] of [[0,9],[1,1001],[2,0],[3,86401],[4,999],[5,50001],[6,-1],[7,101],
-    [8,90],[9,31],[10,0],[11,5001],[12,10001],[13,10001],[14,5001],[20,10001],[21,20001],[39,1001]]){
+    [8,90],[9,31],[10,0],[11,5001],[12,10001],[13,10001],[14,5001],[20,10001],[21,20001],[39,1001],[40,10001],[40,-1],[41,101],[41,-1]]){
     const r=[...rules];r[i]=n
     assert.equal(validVitality(r),false,'slot '+i)
   }
@@ -159,8 +160,11 @@ test('Overlay is limited to the equipped bedroom. Original authored links and vi
 test('Wallet reads at one height, supports older rounds, and rejects a mixed or invalid status snapshot',async()=>{
   const at={blockTag:17}
   const v={vitalityRules:arg=>{assert.equal(arg,at);return [rules.map(BigInt),2n]},
+    satietyClock:(account,arg)=>{assert.equal(arg,at);assert.equal(account,'me');return [true,42n,12n,12500n,60n]},
     vitals:(account,arg)=>{assert.equal(arg,at);return [500n,1000n,true,200n,0n,2n]}}
-  assert.equal((await readVitals({Village:v},'me',at)).house,0)
+  const live=await readVitals({Village:v},'me',at)
+  assert.equal(live.house,0)
+  assert.deepEqual([live.clock.perHour,live.clock.floor,live.currentRate,live.period],[42,12,12500,60])
   assert.equal(await readVitals({},'me',at),null)
   v.vitals=()=>[500n,1000n,true,200n,0n,1n]
   await assert.rejects(readVitals({Village:v},'me',at))
@@ -187,4 +191,128 @@ test('Wallet approves only one direct action. Bind village bytecode, monetary po
   await checkFarmIntent(c,'me',roster,[sleep],provider)
   c.FarmRoster.houseOf=()=>1n
   await assert.rejects(checkFarmIntent(c,'me',roster,[sleep],provider))
+})
+
+test('First activity starts real-time hunger. Views, skipped ticks and failed actions do not start or speed it.',()=>{
+  const idle=newVitals(rules,0)
+  assert.equal(projected(idle,10**9).satiety,10000)
+  const s=funded(true)
+  assert.throws(()=>act(s,'harvest'))
+  advance(s,900)
+  assert.equal(s.vitals.fresh,true)
+  const v=effort(idle,'plant',10**9)
+  assert.equal(v.satiety,9910)
+  assert.equal(projected(v,v.at+8*3600).satiety,9910-8*rules[40])
+  assert.equal(projected(v,v.at+24*3600).satiety,9910-24*rules[40])
+  assert.equal(projected(v,v.at+10**9).satiety,100*rules[41])
+  const diner=newVitals(rules,0)
+  replenish(diner,4,1,999)
+  assert.equal(projected(diner,999+3600).satiety,10000-rules[40])
+})
+
+test('Passive loss stops at the configured floor. Work can cross it and time cannot refill satiety.',()=>{
+  const v=player(4500,2010)
+  v.rules=rules.with(40,50).with(41,20)
+  assert.equal(projected(v,100+719).satiety,2001)
+  assert.deepEqual([projected(v,821).satiety,projected(v,821).foodCarry],[2000,0])
+  const work=effort(v,'plant',821)
+  assert.equal(work.satiety,1910)
+  assert.equal(projected(work,10**9).satiety,1910)
+  const off=player(2500,8010)
+  off.rules=rules.with(40,0)
+  assert.equal(projected(off,10**9).satiety,8010)
+  assert.match(satietyNote(off),/No satiety loss/)
+})
+
+test('Small intervals add up at full satiety. Eating to capacity and hitting the floor clear only the satiety remainder.',()=>{
+  let v=player(100,10000)
+  v.rules=rules.with(40,50).with(41,20).with(21,0)
+  for(let sec=101;sec<=171;sec++)v=effort(v,'water',sec)
+  assert.deepEqual([v.satiety,v.foodCarry],[10000,3550])
+  rest(v,0,171)
+  assert.equal(projected(v,172).satiety,9999)
+  wakeUp(v,200)
+  assert.equal(v.foodCarry,1400)
+  replenish(v,0,1,200)
+  assert.equal(v.foodCarry,0)
+  assert.equal(projected(v,271).satiety,10000)
+  assert.equal(projected(v,272).satiety,9999)
+  const atFloor=player(2000,2020)
+  atFloor.rules=rules.with(40,50).with(41,20)
+  assert.equal(effort(atFloor,'water',110).foodCarry,0)
+})
+
+test('Recovery crosses fed, hungry and empty bands at most once, matching a per-second reference',()=>{
+  for(const [loss,floor,initial,carry,seconds] of [
+    [100,0,3000,0,720],[10000,0,3002,3000,1400],[1,29,3000,3599,7500],
+    [75,25,3011,35,12543],[0,0,1222,0,500],[9000,0,1,2382,200],[200,30,3039,177,2018]
+  ]){
+    const v=player(0,initial)
+    v.rules=rules.with(40,loss).with(41,floor).with(14,500)
+    v.foodCarry=carry
+    let food=initial,owed=carry,total=0
+    for(let t=0;t<seconds;t++){
+      total+=!food?500:food<3000?5000:10000
+      if(food<=floor*100)continue
+      owed+=loss
+      food=Math.max(floor*100,food-Math.floor(owed/3600))
+      owed=food===floor*100?0:owed%3600
+    }
+    const out=projected(v,v.at+seconds)
+    const energy=BigInt(total)*1000000000n/BigInt(100*rules[2])
+    assert.deepEqual([out.satiety,out.foodCarry,out.stamina,out.carry],
+      [food,owed,Number(energy/1000000000n),Number(energy%1000000000n)])
+  }
+})
+
+test('Sleeping and waking preserve the food clock, including time after stamina is full',()=>{
+  const v=player(0,3010)
+  v.rules=rules.with(40,50).with(41,20)
+  rest(v,1,100)
+  assert.equal(projected(v,3700).satiety,2960)
+  assert.equal(projected(v,3700).stamina,7500)
+  assert.equal(projected(v,4900).sleeping,false)
+  assert.equal(projected(v,7300).satiety,2910)
+  wakeUp(v,3700)
+  assert.equal(projected(v,7300).stamina,8000)
+  assert.equal(projected(v,7300).satiety,2910)
+})
+
+test('Admin changes apply at the next checkpoint. Existing rates, floors and recovery bands remain intact.',()=>{
+  const prev=rules.with(40,50).with(41,20).with(21,0)
+  const v=player(0,2500,0)
+  v.rules=prev
+  const next=prev.with(40,200).with(41,0).with(10,15)
+  refreshVitals(v,next)
+  assert.equal(projected(v,3600).satiety,2450)
+  assert.equal(projected(v,3600).stamina,500)
+  assert.equal(projected(v,36000).satiety,2000)
+  const after=effort(v,'water',3600)
+  assert.equal(projected(after,7200).satiety,2250)
+  assert.equal(projected(after,7200).stamina,1428)
+  assert.match(satietyNote(v),/0.5 per real hour/)
+  assert.match(satietyNote(after),/2 per real hour/)
+  const capped=player(10,10000,0)
+  capped.rules=prev
+  refreshVitals(capped,next.with(1,50))
+  assert.equal(projected(capped,3601).satiety,5000)
+  assert.equal(projected(capped,3601).foodCarry,0)
+})
+
+test('Editor migrates 40-slot drafts without rewriting meal values. Old chain ABIs cannot supply new terms.',async()=>{
+  const old=rules.slice(0,40).with(30,82).with(1,15).with(10,5)
+  assert.equal(validVitality(old),false)
+  const v=newVitals(old)
+  assert.deepEqual(v.rules,[...old,rules[40],Math.min(rules[41],15)])
+  assert.equal(old.length,40)
+  assert.equal(await readVitals({Village:{vitalityRules:()=>[old,1n]}},'me',{}),null)
+  const live={vitalityRules:()=>[rules.map(BigInt),1n],vitals:()=>[10000n,10000n,false,0n,0n,1n],
+    satietyClock:()=>[true,10001n,20n,10000n,360n]}
+  await assert.rejects(readVitals({Village:live},'me',{}))
+  live.satietyClock=()=>[true,10n,20n,10000n,0n]
+  await assert.rejects(readVitals({Village:live},'me',{}))
+  const first=player(10000,10000)
+  first.rules=rules.with(40,50).with(41,20)
+  assert.match(awayPreview(first),/8h → 96 · 24h → 88 · 7d → 20/)
+  assert.equal(awayPreview({...first,satiety:1500}),'')
 })

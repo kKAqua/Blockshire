@@ -8,7 +8,7 @@
 
 ## Ver. 004
 
-**2026-12-24 · 人物状态与睡眠**　[人物规则与恢复表](ver-004/README.md#vitality) · [English](ver-004/MECHANICS.en.md#vitality) · [同种子经济复算](ver-004/PILOT-BALANCE.zh-CN.md) · [复核记录](ver-004/REVIEW.zh-CN.md)。适用于新轮次候选，未更换旧轮次合约。
+**2026-12-24 · 人物状态、饱腹自然消耗与睡眠**　[人物规则与恢复表](ver-004/README.md#vitality) · [English](ver-004/MECHANICS.en.md#vitality) · [同种子经济复算](ver-004/PILOT-BALANCE.zh-CN.md) · [复核记录](ver-004/REVIEW.zh-CN.md)。适用于新轮次候选，未更换旧轮次合约。
 
 **2026-12-24 · Genesis 13 经济候选**　[经济白皮书](ver-004/MONETARY.zh-CN.md) · [English](ver-004/MONETARY.en.md)。结算合约与工具已同步，待独立部署。见[13 人复算](ver-004/PILOT-BALANCE.zh-CN.md)和[本轮复核](ver-004/REVIEW.zh-CN.md)。
 

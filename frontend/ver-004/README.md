@@ -20,6 +20,14 @@
 - 点击自己或其他玩家，或在人数列表中选人。**Still / Idle / Walk** 和方向按钮切换人物展示。下方可查看已装备的房屋、农场与宠物。Editor 右上角 **Practice → Equip preview pets** 可演示宠物。
 - 从其他玩家资料中的 **Visit farm** 参观，保留自己的角色，显示对方的农场、农牧状态、修复记录和房屋。可走进房屋或用顶部导航切换场景，点 **Back to plaza** 返回。参观载入只读快照，访客无法开启农务、交易和修理面板。农场内暂不转发广场聊天与位置。
 
+### 人物状态与离线时间
+
+在 [Ver. 004 Editor](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) 点击时钟下方的双条，打开 **Character status**。展开 **Work and recovery** 可以预估不再劳动、进食时，8 小时、24 小时和 7 天后的饱腹度。首次成功劳动或进食前不启动计时。预估只读，打开面板不会改动状态。
+
+- 默认每现实小时消耗 0.5 点饱腹度，自然下降到 20 点停止。劳动另扣饱腹度，可低于 20 点。低于 20 时，时间不会自动补回差额。体力仅在劳动时消耗，低于 30 点饱腹度后自然恢复减半，空腹时暂停自然恢复。
+- 点击 **Go to bed**，再点床铺上的 **Zz** 和 **Sleep here**。空腹仍可睡眠，饱腹度照常按时间计算。睡眠自动在满体力时结束，也可提前点击 **Wake up**。链上规则按现实时间结算离线间隔。Editor 仅在本次试玩会话内保留进度，跳过游戏刻度不会加速这两个数值。
+- [Dashboard 人物状态](https://kkaqua.github.io/Blockshire/ver-004/?vitality=1#treasury)可调整计时消耗与下限。速率为零时关闭自然消耗。旧的 40 项试算会保留原有设定并补齐两项默认值。当前恢复时段保留原有计时规则，下一次成功操作后使用新值。详见[白皮书](../../docs/ver-004/README.md#vitality)。
+
 ### 酒馆点餐与经济试玩
 
 Genesis 13 仍是候选版，本次更新未部署新链上世界。[13 人经济复算](../../docs/ver-004/PILOT-BALANCE.zh-CN.md) · [货币制度](../../docs/ver-004/MONETARY.zh-CN.md) · [英文菜单与公式](../../docs/ver-004/MONETARY.en.md#meals)

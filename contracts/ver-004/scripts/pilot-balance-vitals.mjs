@@ -3,16 +3,30 @@
 export const vitalsDefaults = Object.freeze([
   100,100,360,60,10000,12500,15000,90,30,10,30,500,2000,5000,0,
   150,60,140,100,100,1200,6000,
-  5,0, 8,0, 6,2, 12,5, 25,15, 25,15, 45,30, 45,30, 80,60
+  5,0, 8,0, 6,2, 12,5, 25,15, 25,15, 45,30, 45,30, 80,60, 50,20
 ])
 export const rawFood = [1,4,6,17]
 export function fresh(r = vitalsDefaults) {
-  return {stamina:r[0]*100, satiety:r[1]*100, fractional:0}
+  return {stamina:r[0]*100, satiety:r[1]*100, fractional:0, carry:0}
 }
 export function recover(state, seconds, sleeping, house, r = vitalsDefaults) {
-  const speed = sleeping ? r[4+house] : !state.satiety ? r[14] : state.satiety<100*r[10] ? r[13] : 10000
+  const rate=r[40], floor=100*r[41], threshold=100*r[10]
+  const food=state.satiety
+  let normal=food>=threshold ? seconds : 0, empty=food ? 0 : seconds
+  if (rate && food>floor) {
+    const loss=seconds*rate+state.carry
+    state.satiety=Math.max(floor,food-Math.floor(loss/3600))
+    state.carry=state.satiety===floor ? 0 : loss%3600
+    // The final second before a threshold uses the old rate. Compute elapsed
+    // durations at each speed without stepping over individual seconds.
+    if (normal && state.satiety<threshold)
+      normal=seconds-Math.floor((loss-3600*(food-threshold+1))/rate)
+    if (!state.satiety) empty=Math.floor((loss-3600*food)/rate)
+  }
+  if (state.satiety<=floor) state.carry=0
   // Split before scaling so the 1e9 contract remainder fits exactly in Number.
-  const num=seconds*speed, den=100*r[sleeping?3:2]
+  const num=sleeping ? seconds*r[4+house] : normal*10000+(seconds-normal-empty)*r[13]+empty*r[14]
+  const den=100*r[sleeping?3:2]
   const fractions=Math.floor((num%den)*1e9/den)+state.fractional
   const gain=Math.min(100*r[0]-state.stamina,Math.floor(num/den)+Math.floor(fractions/1e9))
   state.stamina+=gain
@@ -23,6 +37,7 @@ export function restore(state, id, units=1, r = vitalsDefaults) {
   const satiety=Math.min(100*r[1]-state.satiety,r[22+id*2]*100*units)
   const stamina=Math.min(100*r[0]-state.stamina,r[23+id*2]*100*units)
   state.satiety+=satiety
+  if (r[22+id*2] && state.satiety===r[1]*100) state.carry=0
   state.stamina+=stamina
   if (state.stamina===r[0]*100) state.fractional=0
   return {satiety,stamina}
@@ -34,6 +49,7 @@ export function exert(state, id, r = vitalsDefaults) {
   if (state.stamina<cost) state.fractional=0
   state.stamina=Math.max(0,state.stamina-cost)
   state.satiety=Math.max(0,state.satiety-Math.ceil(base*r[21]/10000))
+  if (state.satiety<=r[41]*100) state.carry=0
   return true
 }
 

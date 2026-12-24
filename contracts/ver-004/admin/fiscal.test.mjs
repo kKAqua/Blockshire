@@ -128,13 +128,13 @@ test('village dashboard isolates 3 accounts, protects promises, computes realize
 
 import {vitalityArgs,readVitality} from './fiscal.mjs'
 import {
-  defaultVitality,checkedVitality,parseVitality,displayRule,foodIds,formGroups,fullMinutes,nutrition
+  defaultVitality,checkedVitality,parseVitality,displayRule,foodIds,formGroups,fullMinutes,nutrition,satietyPreview,vitalitySummary
 } from '../../../tools/toolbox/vitality-rules.mjs'
 import {
   vitalityDefaults as practiceDefaults,validVitality as practiceCheck,foodIds as practiceFoods
 } from '../../../frontend/ver-004/game/vitality.mjs'
 
-test('all 40 vitality controls round-trip through the Dashboard, wallet ABI and Editor',()=>{
+test('all 42 vitality controls round-trip through the Dashboard, wallet ABI and Editor',()=>{
   const abi=new Interface(villageAbi)
   const values=defaultVitality.map(BigInt),revision=2n**63n+1n
   assert.deepEqual(defaultVitality,practiceDefaults)
@@ -144,7 +144,7 @@ test('all 40 vitality controls round-trip through the Dashboard, wallet ABI and 
   assert.equal(nutrition(defaultVitality,8),'饱腹 +80 · 体力 +60')
   const names=new Set()
   formGroups((i,label)=>{names.add(label)},()=>{})
-  assert.equal(names.size,40)
+  assert.equal(names.size,42)
   const data=abi.encodeFunctionData('setVitalityRules',vitalityArgs(values,revision))
   const [decoded,rev]=abi.decodeFunctionData('setVitalityRules',data)
   assert.deepEqual(Array.from(decoded),values)
@@ -152,16 +152,25 @@ test('all 40 vitality controls round-trip through the Dashboard, wallet ABI and 
   assert.throws(()=>vitalityArgs(values,2n**64n))
   assert.throws(()=>checkedVitality(values.slice(0,-1)))
   assert.deepEqual(parseVitality(i=>displayRule(defaultVitality[i],i)),defaultVitality)
-  const next=parseVitality(i=>({11:'1.75',16:'0.07',21:'84.99'})[i]??displayRule(defaultVitality[i],i))
-  assert.deepEqual([next[11],next[16],next[21]],[175,7,8499])
-  for(const [index,value] of [[12,'2e2'],[16,'0.001'],[0,'90.1'],[7,'-1'],[1,'']])
+  const next=parseVitality(i=>({11:'1.75',16:'0.07',21:'84.99',40:'0.51',41:'17'})[i]??displayRule(defaultVitality[i],i))
+  assert.deepEqual([next[11],next[16],next[21],next[40],next[41]],[175,7,8499,51,17])
+  for(const [index,value] of [[12,'2e2'],[16,'0.001'],[0,'90.1'],[7,'-1'],[1,''],[40,'0.001'],[40,'100.01'],[41,'1.1'],[41,'101']])
     assert.throws(()=>parseVitality(i=>i===index?value:displayRule(defaultVitality[i],i)))
-  for(let i=0;i<40;i++)for(const val of [-1,0,1,10,20,50,100,300,1000,1001,10000,10001,20000,50000,86400,86401]){
+  for(let i=0;i<42;i++)for(const val of [-1,0,1,10,20,50,100,300,1000,1001,10000,10001,20000,50000,86400,86401]){
     const candidate=[...defaultVitality]
     candidate[i]=val
     if(practiceCheck(candidate))assert.deepEqual(checkedVitality(candidate),candidate)
     else assert.throws(()=>checkedVitality(candidate))
   }
+})
+test('the offline example uses real hours, whole floor points and exact hundredths',()=>{
+  const rules=defaultVitality.with(40,51).with(41,20)
+  assert.match(vitalitySummary(rules),/8 小时后剩 95.92 点，24 小时后剩 87.76 点/)
+  assert.match(vitalitySummary(rules.with(40,10000)),/8 小时后剩 20 点，24 小时后剩 20 点/)
+  assert.equal(satietyPreview(rules.with(40,0),true),'No passive satiety loss')
+  assert.equal(satietyPreview(rules.with(41,100)),'饱腹度不会随时间下降')
+  assert.match(satietyPreview(rules,true),/0.51.*20/)
+  assert.doesNotMatch(vitalitySummary(rules.with(40,0)),/小时后剩/)
 })
 test('vitality snapshots use a pinned block and skip only absent interfaces',async()=>{
   const at={blockTag:91},rev=2n**63n+1n
@@ -174,5 +183,6 @@ test('vitality snapshots use a pinned block and skip only absent interfaces',asy
     assert.equal(await readVitality(old,at),null)
   }
   await assert.rejects(readVitality({vitalityRules:()=>{throw Error('offline')}},at),/offline/)
-  await assert.rejects(readVitality({vitalityRules:()=>[Array(40).fill(0n),rev]},at))
+  await assert.rejects(readVitality({vitalityRules:()=>[Array(42).fill(0n),rev]},at))
+  await assert.rejects(readVitality({vitalityRules:()=>[defaultVitality.slice(0,40),rev]},at))
 })

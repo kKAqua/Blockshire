@@ -73,7 +73,11 @@ test('Sticky pauses invalidate shadow samples, inventories reconcile, the CPI ne
   assert.deepEqual(a,b)
   assert.equal(a.rows[0].issued,0)
   assert.ok(a.rows.slice(0,6).every(r=>r.cpi===null && r.shadow===null))
-  assert.ok(a.rows[6].cpi>0 && a.rows[6].shadow>0)
+  assert.equal(a.rows[6].cpi,null)
+  assert.equal(a.rows[6].shadow,null)
+  // A quiet comparison has seven consecutive valid observations.
+  const calm=simulate({days:7,minVolume:1000}).last
+  assert.ok(calm.cpi>0 && calm.shadow>0)
   for (let i=1;i<a.rows.length;i++) assert.equal(a.rows[i].quota,a.rows[i-1].nextQuota)
   assert.ok(a.last.alerts>0 && a.last.paused>0 && a.last.orders>0)
   assert.equal(a.last.cpi,null)
@@ -142,22 +146,28 @@ test('A pressure run cannot draw more than the daily budget from any account', (
   }
   assert.ok(last.tasks>last.goodsRewards && last.goodsRewards>0)
   assert.equal(rows[89].refused,0)
-  assert.ok(last.refused>0)
+  // Use a controlled lower replenishment share for the refusal branch, as
+  // baselines can finish without running out depending on the trade path.
+  const constrained=simulate({quest:1,deliver:true,retire:true,events:true,days:90,shares:[8500,0,500,500,500]})
+  assert.ok(constrained.last.refused>0)
+  assert.ok(constrained.last.tasks<=1400)
 })
 
 test('Separate optional flows conserve money through a wish refund, P2P commissions and the daily close', () => {
-  const before=simulate({days:30})
+  const day30=simulate({days:30})
+  assert.equal(Math.max(...day30.users.map(w=>w.cash)),85151)
+  const before=simulate({days:60})
   const a=optionalLedger()
-  assert.deepEqual(simulate({days:30}),before)
+  assert.deepEqual(simulate({days:60}),before)
   assert.equal(a.before,Math.round(before.last.cash*100))
   assert.equal(a.before-a.after,a.receipts+a.principal)
   assert.equal(a.receipts+a.carry,a.deferred+a.publicTopup+a.reserveTopup+a.ops+a.burn+a.remainder)
   assert.deepEqual([a.pending,a.settled,a.refunded,a.noStock,a.stockLeft],[4000,3500,500,5,1])
-  assert.deepEqual([a.p2p,a.fees,a.principal,a.taxes],[3500,70,7464,76])
-  assert.deepEqual([a.pen,a.hammer,a.rename,a.donation,a.receipts],[80000,8000,10000,4000,105646])
-  assert.deepEqual(a.feeds,[2090,2331,3119])
+  assert.deepEqual([a.p2p,a.fees,a.principal,a.taxes],[3500,70,5498,56])
+  assert.deepEqual([a.pen,a.hammer,a.rename,a.donation,a.receipts],[80000,8000,10000,4000,105626])
+  assert.deepEqual(a.feeds,[1399,1836,2319])
   assert.equal(a.publicTopup,0)
-  assert.equal(a.deferred,89802)
+  assert.equal(a.deferred,95064)
 })
 
 test('Wish stock and the account quota bind before payment', () => {
@@ -177,12 +187,12 @@ import { fresh, exert, recover, restore, sharedWallet, vitalsDefaults } from './
 import { newVitals, effort, replenish, vitalityDefaults } from '../../../frontend/ver-004/game/vitality.mjs'
 import { defaultVitality } from '../../../tools/toolbox/vitality-rules.mjs'
 
-test('The simulator starts from the same 40 rules as the contract, client and toolbox', async () => {
+test('The simulator starts from the same 42 rules as the contract, client and toolbox', async () => {
   const {readFile}=await import('node:fs/promises')
   const src=await readFile(new URL('../src/Vitality.sol',import.meta.url),'utf8')
   const defaults=src.match(/private\s+rules\s*=\s*\[([^\]]+)\]/)[1]
     .replace(/uint32\((\d+)\)/g,'$1').replace(/_/g,'').split(',').map(Number)
-  assert.equal(defaults.length,40)
+  assert.equal(defaults.length,42)
   assert.deepEqual(defaults,vitalsDefaults)
   assert.deepEqual(vitalityDefaults,vitalsDefaults)
   assert.deepEqual(defaultVitality,vitalsDefaults)
@@ -271,4 +281,68 @@ test('Turning off vitality exactly reproduces the legacy 30-day fiscal checkpoin
   const prior=simulate({days:30,vitality:false}).last
   assert.equal(prior.cash,8298.47)
   assert.equal(prior.consumed+prior.foodSpend+prior.hindered+prior.labor,0)
+})
+
+test('Elapsed satiety carries fractions across work, respects sleep and stops at the floor without debt',()=>{
+  const split={...fresh(),satiety:6000,stamina:0}
+  recover(split,71,false,0)
+  assert.deepEqual([split.satiety,split.carry],[6000,3550])
+  exert(split,0)
+  recover(split,1,false,0)
+  assert.deepEqual([split.satiety,split.carry],[5909,0])
+  const idle=fresh(), asleep={...fresh(),stamina:0}
+  for (const [seconds,left] of [[28800,9600],[57600,8800],[172800,6400],[7*86400+65,2000]]) {
+    recover(idle,seconds,false,0)
+    recover(asleep,seconds,true,0)
+    assert.equal(idle.satiety,left)
+    assert.equal(asleep.satiety,left)
+  }
+  assert.equal(asleep.stamina,10000)
+  assert.equal(idle.carry,0)
+  exert(idle,1)
+  assert.equal(idle.satiety,1964)
+  recover(idle,3600*24*720,false,0)
+  assert.equal(idle.satiety,1964)
+  restore(idle,0)
+  recover(idle,71,false,0)
+  assert.deepEqual([idle.satiety,idle.carry],[2464,3550])
+  restore(idle,3,10)
+  assert.deepEqual([idle.satiety,idle.carry],[10000,0])
+})
+
+test('Hour rates integrate threshold crossings in real seconds, including a configurable zero floor',()=>{
+  for (const rate of [0,25,50,199,3600,10000]) {
+    for (const floor of [0,20,30,100]) {
+      const r=vitalsDefaults.with(40,rate).with(41,floor)
+      for(const [food,elapsed] of [[3000,3600],[3003,8645],[3500,12090],[3,911],[0,420]]) {
+        const model={...fresh(r),stamina:0,satiety:food,carry:food>floor*100?221:0}
+        let satiety=model.satiety, weighted=0, carry=model.carry
+        for(let sec=0;sec<elapsed;sec++) {
+          weighted+=satiety===0?r[14]:satiety<100*r[10]?r[13]:10000
+          if (satiety>100*floor) {
+            carry+=rate
+            satiety=Math.max(100*floor,satiety-Math.floor(carry/3600))
+            carry=satiety===100*floor?0:carry%3600
+          }
+        }
+        recover(model,elapsed,false,0,r)
+        assert.deepEqual([model.satiety,model.carry,model.stamina],[satiety,carry,Math.floor(weighted/(100*r[2]))])
+      }
+    }
+  }
+})
+
+test('Turning off hourly decay reproduces prior costs while current results conserve every hundredth of satiety',()=>{
+  const legacy=simulate({rules:vitalsDefaults.with(40,0)})
+  assert.deepEqual([legacy.last.foodSpend,legacy.last.supply,legacy.last.orders,legacy.last.cash],
+    [11110.63,110569.40,298,27109.69])
+  assert.equal(legacy.last.passive,0)
+  assert.equal(legacy.last.offline,0)
+  const {rows,last}=simulate()
+  assert.ok(last.passive>last.offline && last.offline>0 && last.manual>0)
+  for(const row of rows) {
+    const balance=1300+row.rawSatisfaction+row.mealSatisfaction-row.passive-row.manual
+    assert.ok(balance>=-1e-6 && balance<=1300+1e-6)
+    assert.ok(row.passive<=13*(24*(row.day-1)+4)*0.5+1e-6)
+  }
 })

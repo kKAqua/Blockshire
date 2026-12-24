@@ -1,6 +1,6 @@
 # Blockshire Project Documentation
 
-[Stamina, food and sleep](ver-004/MECHANICS.en.md#vitality) · [Genesis 13 results](ver-004/PILOT-BALANCE.zh-CN.md)
+[Stamina, satiety decay and sleep](ver-004/MECHANICS.en.md#vitality) · [Genesis 13 results](ver-004/PILOT-BALANCE.zh-CN.md)
 
 **[SEED issuance, commodity markets and public finances](ver-004/MONETARY.en.md)** · Genesis 13 candidate for a fresh deployment. See the [balance study](ver-004/PILOT-BALANCE.zh-CN.md) and [internal review](ver-004/REVIEW.zh-CN.md) in Chinese.
 
