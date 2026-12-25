@@ -34,6 +34,18 @@ globalThis.createSquare=function({scene,BS,people,reduced}){
     if(source!==parent||origin!==location.origin||data?.channel!=='blockshire:world:3'||data.type!=='square')return
     const {cmd,id,pose}=data
     if(cmd==='leave')return remove(id)
+    if(cmd==='dress'){
+      const peer=peers.get(id)
+      if(!peer)return
+      peer.sheet=data.sheet
+      if(!data.sheet){peer.dressed=null;return}
+      // The parent sends a locally composed PNG, never an image URL from a peer.
+      if(!/^data:image\/png;base64,/.test(data.sheet))return
+      BS.raster(data.sheet).then(sprite=>{
+        if(peers.get(id)===peer&&peer.sheet===data.sheet)peer.dressed=[sprite]
+      }).catch(()=>{})
+      return
+    }
     if(cmd==='speech')return bubble(id,data.text)
     if(cmd==='statue'){
       figure=data.figure;art=null
@@ -115,7 +127,7 @@ globalThis.createSquare=function({scene,BS,people,reduced}){
       actors.sort((a,b)=>a.y-b.y)
       const draw=a=>{
         if(a===me)BS.follow(c,player,t,2*scale)
-        cast(a.hero,a.x,a.y,a.face,size,a.walk,a.stride,true)
+        cast(a.hero,a.x,a.y,a.face,size,a.walk,a.stride,true,a.dressed)
       }
       for(const a of actors)if(a.y<680)draw(a)
       const behind=actors.some(a=>Math.abs(a.x-1156)<95&&a.y>445&&a.y<570)

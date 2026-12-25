@@ -2,6 +2,10 @@
 
 [遭遇条件](../../docs/ver-004/BALANCE.zh-CN.md) · [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) · [独立练习](https://kkaqua.github.io/Blockshire/ver-004/play/)
 
+## 换衣间
+
+在[试玩](https://kkaqua.github.io/Blockshire/ver-004/play/?trail=0)或 [Editor](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&trail=0) 进入农场，点右上角 Practice 或角色名，再选 Dressing Room。My NFTs 里可试穿并单独绑定服装和头饰，Appearance 用于调整发型与颜色。角色种族永久固定。离开试玩清空样品，钱包模式须读取已核验的链上余额。[装扮转移规则](../../docs/ver-004/README.md#wardrobe)
+
 ## 清晨与黄昏
 
 [广场日出](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&lightTick=825) · [广场日落](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&lightTick=375) · [平原黄昏](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&trail=0&lightTick=375)

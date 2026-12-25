@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {Wardrobe} from "../../src/Wardrobe.sol";
 import {Genesis} from "../../src/Genesis.sol";
 import {Homestead, IWildlife} from "../../src/Homestead.sol";
 import {MonetaryPolicy} from "../../src/MonetaryPolicy.sol";
@@ -67,6 +68,19 @@ contract DrawRelayGasTest {
             game.activate(usdc, 1e6, 1);
             game.drawGenesisBundle(7);
             vm.stopPrank();
+        }
+    }
+
+    function testAllStarterWardrobesAtActualWrapperGas() public {
+        game.bindWishingPool(vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game)));
+        Wardrobe room = Wardrobe(game.characters().wardrobe());
+        testThirteenStarterSetsThenTwentySixPaidFarmsAtActualWrapperGas();
+        for (uint256 i; i < 13; ++i) {
+            assert(room.issued(i));
+            Wardrobe.Look memory value = room.look(i);
+            address player = game.characters().ownerOf(i);
+            if (value.outfit != 0) assert(value.bindOutfit && room.balanceOf(player, value.outfit) == 1);
+            if (value.headwear != 0) assert(value.bindHeadwear && room.balanceOf(player, 100 + value.headwear) == 1);
         }
     }
 

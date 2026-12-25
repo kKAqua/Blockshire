@@ -1,4 +1,5 @@
 import {roomId} from '../vitality.mjs'
+import {spriteChange} from './look.mjs'
 // The read-only renderer has an opaque origin, no RPC access and no transaction API.
 // Only these interaction intents can open a panel in the wallet-owning shell.
 const channel='blockshire:world:3'
@@ -98,7 +99,7 @@ export function mountWorld(container,initial,interact) {
   }
   // The clock has its own small message. A lighting tick must not rebuild
   // the scene's edited layers or reset a walk, speech bubble or animation.
-  let sentTick
+  let sentTick,pendingLook
   function lighting(){
     return {dayBlock:valid(data.dayBlock,0,899)?data.dayBlock:data.night?675:225,
       lightStep:data.lightStep===400?400:2000}
@@ -140,18 +141,19 @@ export function mountWorld(container,initial,interact) {
     bulletin(false)
     data.plaza?.leave()
     const prev=scene
-    scene=dest;loaded=false
+    scene=dest;loaded=false;pendingLook=null
     clearTimeout(timer)
     frame=document.createElement('iframe')
     frame.title=title(scene)
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=grid1',import.meta.url).href
+    frame.src=new URL('scene.html?v=wardrobe1',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return
       const {hero,house,region,art,cast}=data
+      pendingLook=null
       const arrival=scene.kind==='market'&&['counter','fishery','bridge','stalls'].includes(gate)?gate:
         scene.kind==='market'&&prev?.kind==='workshop'?'workshop':
         !prev&&scene.kind==='market'&&initial.plazaSpot?initial.plazaSpot:
@@ -174,6 +176,7 @@ export function mountWorld(container,initial,interact) {
     if(m.type==='ready'&&!loaded){
       clearTimeout(timer)
       loaded=true;seen.add(scene.id)
+      if(pendingLook){send(pendingLook);pendingLook=null}
       interact('scene',{id:scene.id,name:title(scene),kind:scene.kind})
       if(scene.kind==='market'&&!data.visiting)data.plaza?.join(payload=>send({...payload,type:'square'}))
       focus()
@@ -214,9 +217,13 @@ export function mountWorld(container,initial,interact) {
       seen.clear()
     }
     const bedChanged=scene?.kind==='room'&&(old.sleeping!==data.sleeping||old.restAvailable!==data.restAvailable)
-    if(equipped||changed||!scene||bedChanged){
+    const look=changed&&frame&&spriteChange(old,data)
+    if(equipped||changed&&!look||!scene||bedChanged){
       if(!travel(!scene&&initial.startWorkshop?'workshop':!scene&&initial.startPlaza?'market':equipped?'farm':scene?.id||'farm')&&!travel('farm')&&data.project&&data.cast)fail()
-    }else if(loaded){
+    }else if(!loaded){
+      if(look)pendingLook=look
+    }else{
+      if(look)send(look)
       if(sentTick!==sky.dayBlock){
         sentTick=sky.dayBlock
         send({type:'light',...sky})

@@ -72,6 +72,29 @@ test('Plaza rejects invalid addresses, incomplete equipment and mixed block snap
   await assert.rejects(readPlazaProfile(reader({reorg:true}),wallet),/unavailable/)
 })
 
+test('wallet profiles use the real equipped token for clothing and its native race for rendering',async()=>{
+  for(const [token,generation] of [[0n,1n],[123n,2n]]){
+    const ctx=reader({gear:{...loadout,character:token}})
+    const read=value=>(id,at)=>{
+      assert.equal(id,token)
+      assert.deepEqual(at,{blockTag:90})
+      return value
+    }
+    ctx.c.GenesisCharacters={identity:read([generation,3n]),designOf:read([generation,18n]),ownerOf:read(wallet)}
+    const saved=read([4n,0n,7n,0x03725fn,6n,true,false])
+    let calls=0
+    ctx.c.Wardrobe={look(...args){calls++;return saved(...args)}}
+    const profile=await readPlazaProfile(ctx,wallet)
+    assert.equal(profile.hero,3)
+    assert.equal(profile.characterId,String(token))
+    assert.equal(profile.characterProfile.design,generation===1n?0:18)
+    assert.deepEqual(profile.look,{outfit:4,headwear:0,hair:7,dye:0x03725f,iris:6,bindOutfit:true,bindHeadwear:false})
+    ctx.c.GenesisCharacters.ownerOf=read('0x'+'ff'.repeat(20))
+    await assert.rejects(readPlazaProfile(ctx,wallet),/unavailable/)
+    assert.equal(calls,1)
+  }
+})
+
 test('later-generation characters keep their NFT number and on-chain name while using the matching race for movement',async()=>{
   const ctx=reader({gear:{...loadout,character:123n}})
   ctx.c.GenesisCharacters={identity:()=>[2n,3n],designOf:()=>[2n,18n]}

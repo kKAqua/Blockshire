@@ -328,6 +328,11 @@ contract Genesis is Admission, Metadata {
         if (gasleft() > reserve + 140_000) {
             uint256 stipend = gasleft() - reserve - 8000;
             uint256 cap = bundled[id] || draw.category != Category.Character ? 560_000 : 290_000;
+            // A starter outfit and hat can write six new slots. Use existing
+            // callback headroom without spending the queue's reserved gas.
+            if (wishingPool != address(0) && draw.category == Category.Character && draw.player.code.length == 0) {
+                cap += 180_000;
+            }
             if (stipend > cap) stipend = cap;
             try this.deliverAutomatic{gas: stipend}(draw.player, draw.category) {
                 return;

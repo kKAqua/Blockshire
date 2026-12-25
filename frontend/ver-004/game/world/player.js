@@ -81,6 +81,27 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
   let ready=false
   const shown=new Set()
   const drawLayers=makeLayers({cast,image,layers,scene,visible,links,conditions,fire})
+  let outfitRequest=0
+  async function dress({hero,actor,sheet}){
+    if(hero!==gear.hero||actor?.sheet!==cast[hero]?.sheet||!BS.sprites)return
+    const request=++outfitRequest
+    try{
+      // Keep rendering the previous frame until both pixels and motion data
+      // can switch together. A slower, older decode must never win.
+      const sprite=await raster(sheet)
+      if(request!==outfitRequest)return
+      if(sprite.naturalWidth!==actor.width||sprite.naturalHeight!==actor.height)
+        throw Error('Unexpected wardrobe sheet dimensions')
+      cast[hero]=actor
+      art[actor.sheet]=sheet
+      BS.sprites[hero]=sprite
+      if(layers.some(n=>n.type==='npc'&&n.actor===hero))drawLayers.rebuild()
+    }catch(error){
+      if(request!==outfitRequest)return
+      console.warn('Could not display the new look.',error)
+      notice('Could not load this look. Re-enter the scene to retry.')
+    }
+  }
   function fire(link){
     if(!ready||!link||link.disabled)return
     if(!conditions(link.when)){
@@ -162,7 +183,7 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
     return map
   }
   return {studio:true,active:true,visiting:viewing,cast,art:image,raster,loadout:gear,settings,scene,link:go,world,visible,needed,hasFacade,facade,
-    fromRoom,query:'arrival='+arrival,environment,done,follow:followCompanion(image),
+    fromRoom,query:'arrival='+arrival,environment,done,dress,follow:followCompanion(image),
     storage:{getItem:key=>memory.get(key),setItem:(key,value)=>memory.set(key,value),removeItem:key=>memory.delete(key)}}
 }
 function makeLayers({cast,image,layers,scene,visible,links,conditions,fire}){
@@ -609,6 +630,7 @@ addEventListener('message',event=>{
   const data=event.data
   if(parent===window||event.source!==parent||event.origin!==location.origin||data?.channel!==channel)return
   if(data.type==='boot'&&!BS)boot(data).catch(report)
+  else if(data.type==='look'&&BS)void BS.dress(data)
   else if(data.type==='light'&&BS)sunClock.set(data.dayBlock,performance.now(),data.lightStep)
   else if(data.type==='update'&&refresh){
     live=data.state

@@ -37,6 +37,14 @@ function snapshot(p,realm) {
     }))
   }
   if(realm === 'wallet' && typeof p.wallet === 'string' && /^0x[\da-f]{40}$/i.test(p.wallet)) profile.wallet = p.wallet
+  // A practice preview carries only bounded cosmetic choices. Wallet profiles
+  // discard peer-supplied looks and resolve the equipped token on chain.
+  if(realm==='practice'&&p.look){
+    const {outfit,headwear,hair,dye,iris}=p.look
+    const face=p.hero===10?hair===0&&dye===0&&iris===0:
+      integer(hair,11)&&hair>0&&integer(dye,0xffffff)&&integer(iris,8)&&iris>0
+    if(face&&integer(outfit,11)&&integer(headwear,5))profile.look={outfit,headwear,hair,dye,iris}
+  }
   if(p.name) profile.name = plazaText(p.name,24)
   return profile
 }

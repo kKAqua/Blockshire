@@ -25,6 +25,8 @@ function source(name){
     s=patched(s,/^import[^\n]+\nexport const roster=[^\n]+/,'export const roster=BS.cast')
     // An unrelated character sheet should never keep a player out of the farm.
     s=patched(s,'async({sheet,width,height})=>{','async({sheet,width,height},i)=>{\n    if(!BS.needed.has(i))return null')
+    // All scenes draw from this array. Swap a single decoded sheet in place.
+    s=patched(s,'    return image\n  }))','    return image\n  })).then(images=>BS.sprites=images)')
   }
   if(name==='estate/controller.mjs'){
     s=patched(s,/  \/\/ The preview alone[\s\S]*?  const canVisit=/,'  const canVisit=')
@@ -99,6 +101,8 @@ function source(name){
 `+s.slice(s.indexOf('export function residentVisible'))
   }
   if(name==='walk.mjs'){
+    s=patched(s,'stride=0,shadow=true){\n    drawGenesis(c,people,id,',
+      'stride=0,shadow=true,dressed){\n    drawGenesis(c,dressed||people,dressed?0:id,')
     s=patched(s,'if(streets.can(x,y))return',"if(inside(areas.home,x,y))return 'home'\n  if(streets.can(x,y))return")
     s=patched(s,'const n=nearest()', "if(player.walk&&!pending&&player.y<293&&player.x>=839&&player.x<=1029){stop();open('home');return}\n    const n=nearest()")
     s=patched(s,'if(!path.length)return\n    pending=id;', "if(!path.length){if(id&&hypot(player.x-x,player.y-y)<80)open(id);return}\n    pending=id;")

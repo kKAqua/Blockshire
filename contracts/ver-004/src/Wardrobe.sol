@@ -194,7 +194,8 @@ contract Wardrobe is ERC1155, ReentrancyGuard {
     function uri(uint256 item) public pure override returns (string memory) {
         if (!_valid(item)) revert InvalidLook();
         bytes memory json = abi.encodePacked('{"name":"', _name(item),
-            '","description":"BlockShire cosmetic. No gameplay effects.","attributes":[{"trait_type":"Slot","value":"',
+            '","image":"https://kkaqua.github.io/Blockshire/ver-004/play/wardrobe-items/', Strings.toString(item),
+            '.svg","description":"BlockShire cosmetic. No gameplay effects.","attributes":[{"trait_type":"Slot","value":"',
             item > 100 ? "Headwear" : "Outfit", '"}]}');
         return string.concat("data:application/json;base64,", Base64.encode(json));
     }

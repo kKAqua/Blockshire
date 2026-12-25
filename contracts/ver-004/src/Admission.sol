@@ -10,6 +10,7 @@ import {ERC721Holder} from "@openzeppelin/contracts/token/ERC721/utils/ERC721Hol
 import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
 import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
 import {BASE_SEPOLIA_USDC} from "./testnet/TestDollar.sol";
+import {BoundReceiver} from "./BoundReceiver.sol";
 import {Seed} from "./GenesisAssets.sol";
 
 interface ISeedFactory {
@@ -22,6 +23,7 @@ interface ITreasuryFactory {
 }
 
 interface IBoundWishes {
+    function characters() external view returns (address);
     function seed() external view returns (Seed);
     function wishingPool() external view returns (address);
 }
@@ -30,7 +32,11 @@ interface IReservedAssets {
     function checkOutflow(address token, uint256 id, uint256 amount) external view;
 }
 
-contract Treasury is Ownable2Step, ERC721Holder {
+contract Treasury is Ownable2Step, ERC721Holder, BoundReceiver {
+    function _actors() internal view override returns (address) {
+        return game.characters();
+    }
+
     using SafeERC20 for IERC20;
 
     event Withdrawn(IERC20 indexed token, address indexed recipient, uint256 amount);

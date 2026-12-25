@@ -1,6 +1,7 @@
 // Use the published Genesis recipes and Studio's own contact masks in every view.
 // Equipment IDs are local to each slot. Hair and iris are 1-based, dye is RGB24.
 import published from './design/published.mjs?v=editor7'
+import {markLook} from './world/look.mjs'
 import {dyeHex,normalize,describe} from '../../../tools/toolbox/studio/model.mjs'
 import {W,H,dirs,layers,paint} from '../../../tools/toolbox/studio/human.mjs'
 import {fixedPixels} from '../../../tools/toolbox/studio/fixed-races.mjs'
@@ -155,7 +156,7 @@ export function applyLook(design,hero,look){
     [key+'sheet']:sheet,[key+'image']:image,[key+'portrait']:motion.portrait}
   const rows=design.rows.map(row=>row.collection===base.collection&&Number(row.id)===id?
     dressedRow(row,id,t,image):row)
-  const result={...design,rows,cast,art}
+  const result=markLook(design,{...design,rows,cast,art},id)
   cache.set(id,{signature,result})
   return result
 }

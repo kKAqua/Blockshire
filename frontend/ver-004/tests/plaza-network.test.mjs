@@ -40,6 +40,21 @@ test('only public avatar and visit fields cross the network',()=>{
   assert.equal(plazaText('🦉'.repeat(121)),'🦉'.repeat(120))
 })
 
+test('practice look previews cannot carry inventory, override race or dress wallet players',()=>{
+  const look={outfit:9,headwear:5,hair:7,dye:0,iris:2}
+  const received=(extra,realm='practice',hero=0)=>plazaState({...state,
+    profile:{...profile,hero,look:{...look,...extra}}},realm).profile
+  const preview=received({bindOutfit:true,race:9,hero:10,inventory:{9:200}})
+  assert.deepEqual(preview,{...profile,look})
+  assert.equal(received({},'wallet').look,undefined)
+  for(const bad of [{hair:0},{iris:9},{outfit:12},{headwear:101},{dye:0x1000000},{iris:'3'}]){
+    assert.equal(received(bad).look,undefined)
+  }
+  assert.equal(received({},'practice',10).look,undefined)
+  const robot={...look,hair:0,dye:0,iris:0}
+  assert.deepEqual(received(robot,'practice',10).look,robot)
+})
+
 test('two tabs see late joins, movement, Unicode speech and departure while realms stay separate',async t=>{
   const peers = new Map(), chats = [], status = []
   function join(realm,player) {

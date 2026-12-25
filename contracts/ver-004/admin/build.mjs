@@ -94,7 +94,7 @@ function beverageAsset(path){
   write('art/'+target,readFileSync('../../nft/ver-004/'+path))
   return artRoot+target
 }
-import {outfits,headwear} from '../../../tools/toolbox/studio/wardrobe-catalog.mjs'
+import {outfits,headwear,paintItem} from '../../../tools/toolbox/studio/wardrobe-catalog.mjs'
 // Log full runtime fingerprints so pinned release readers can be checked
 // against this exact compiler revision after changes in imported metadata.
 for(const name of ['FarmBalance','AnimalAppraisal','TalentLogic','Wardrobe']){
@@ -186,6 +186,19 @@ cpSync(client, join(out, 'play'), {
   recursive: true,
   filter: path => !['build.mjs','test.mjs','player.js'].some(name => path.endsWith(join('world',name))),
 })
+// Stable external wallet thumbnails and the dressing-room tiles use the same masks.
+for(const {id} of data.wardrobe.items){
+  const paths=new Map()
+  const pen={fillRect(x,y,w,h){
+    const shade=this.fillStyle
+    if(!/^#[a-f0-9]{6}$/i.test(shade))throw Error('Unexpected apparel palette '+shade)
+    paths.set(shade,(paths.get(shade)||'')+'M'+x+' '+y+'h'+w+'v'+h+'h-'+w+'z')
+  }}
+  paintItem({getContext:()=>pen},id>100?'headwear':'outfit',id%100)
+  if(!paths.size)throw Error('Empty apparel mask '+id)
+  const shapes=Array.from(paths,([c,d])=>'<path fill="'+c+'" d="'+d+'"/>').join('')
+  write('play/wardrobe-items/'+id+'.svg','<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 32 32" shape-rendering="crispEdges"><path fill="#242944" d="M0 0H32V32H0Z"/>'+shapes+'</svg>')
+}
 // Share Studio's actual pixel rigs. Ship only their local module graph.
 const rigFiles=new Set()
 function rig(source) {

@@ -7,6 +7,7 @@ import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
 import {ERC721Holder} from "@openzeppelin/contracts/token/ERC721/utils/ERC721Holder.sol";
 import {ERC1155Holder} from "@openzeppelin/contracts/token/ERC1155/utils/ERC1155Holder.sol";
 import {ReentrancyGuard} from "./ActionGuard.sol";
+import {BoundReceiver} from "./BoundReceiver.sol";
 import {AnimalAppraisal} from "./AnimalAppraisal.sol";
 import {Economy} from "./Economy.sol";
 import {GenesisPlan} from "./GenesisPlan.sol";
@@ -72,7 +73,11 @@ abstract contract TreasuryWithdrawals is ReentrancyGuard {
 }
 
 /// @dev Outstanding NPC rewards remain reserved against all pool outflows.
-contract BuybackTreasury is TreasuryWithdrawals {
+contract BuybackTreasury is TreasuryWithdrawals, BoundReceiver {
+    function _actors() internal view override returns (address) {
+        return address(OfficialStore(store).home().characters());
+    }
+
     /// Recover misdirected non-safe ERC-721 transfers into the official store only.
     function forward(address asset, uint256 id) external {
         IERC721(asset).transferFrom(address(this), store, id);
