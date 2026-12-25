@@ -1,0 +1,162 @@
+// Use the published Genesis recipes and Studio's own contact masks in every view.
+// Equipment IDs are local to each slot. Hair and iris are 1-based, dye is RGB24.
+import published from './design/published.mjs?v=6239e1a3301116bd'
+import {markLook} from './world/look.mjs?v=6239e1a3301116bd'
+import {dyeHex,normalize,describe} from './wardrobe-studio/model.mjs?v=6239e1a3301116bd'
+import {W,H,dirs,layers,paint} from './wardrobe-studio/human.mjs?v=6239e1a3301116bd'
+import {fixedPixels} from './wardrobe-studio/fixed-races.mjs?v=6239e1a3301116bd'
+
+import {outfits,headwear,hairStyles,hairColors,eyeColors,paintItem,colorOf} from './wardrobe-studio/wardrobe-catalog.mjs?v=6239e1a3301116bd'
+export {outfits,headwear,hairStyles,hairColors,eyeColors,paintItem}
+
+const genesis=new Map(published.catalog.filter(r=>r.collection==='GenesisCharacters').map(r=>[r.id,r]))
+export const raceNames=Object.freeze(published.cast.map(({id})=>genesis.get(id).components.race.name))
+const automata=10
+export function initialLook(hero){
+  const id=Number(hero),base=genesis.get(id)
+  if(!base)throw new RangeError('Unknown Genesis character')
+  const t=normalize(base.components),fixed=id===automata
+  return {outfit:t.outfit,headwear:t.hat,hair:fixed?0:t.hair+1,
+    dye:fixed?0:parseInt((t.color||dyeHex[t.dye]).slice(1),16),iris:fixed?0:t.iris+1,
+    bindOutfit:!!t.outfit,bindHeadwear:!!t.hat}
+}
+
+function fitted(value,max,fallback=0,min=0){
+  const n=Number(value)
+  return Number.isInteger(n)&&n>=min&&n<=max?n:fallback
+}
+function recipe(id,look){
+  const base=genesis.get(id)
+  if(!base)throw new RangeError('Unknown Genesis character')
+  const t=normalize(base.components)
+  if(look==null)return t
+  // Never merge race, skin, gender or facial geometry from a look.
+  t.outfit=fitted(look.outfit,outfits.length)
+  t.hat=fitted(look.headwear,headwear.length)
+  if(id!==automata){
+    t.hair=fitted(look.hair,hairStyles.length,t.hair+1,1)-1
+    t.iris=fitted(look.iris,eyeColors.length,t.iris+1,1)-1
+    if(look.dye!=null)Object.assign(t,colorOf(fitted(look.dye,0xffffff,initialLook(id).dye)))
+  }
+  return t
+}
+
+const stack=layers=>{
+  const frame=Array(W*H)
+  for(const layer of layers)layer?.forEach((c,i)=>{if(c)frame[i]=c})
+  return frame
+}
+
+// The empty equipment slot uses a plain, fully dressed undersuit. It borrows
+// Farmer's sleeve and boot contacts but has no belt, buttons or item identity.
+const cotton={
+  '#a8a38c':'#697594','#cdc9c8':'#8d9ab8','#dfdacf':'#8d9ab8','#8e7e70':'#576582',
+  '#853f38':'#8d9ab8','#654535':'#48506c','#5d413b':'#48506c','#40272f':'#29283e',
+  '#716054':'#575c74','#301d28':'#29283e'
+}
+function frame(id,t,dir,phase,moving){
+  if(id!==automata){
+    const rig=layers(t.outfit?t:{...t,outfit:3},dir,phase,moving)
+    if(!t.outfit)rig.outfit=rig.outfit.map(c=>cotton[c]||c)
+    return stack(Object.values(rig))
+  }
+  const robot=fixedPixels(id,dir,phase,moving)
+  if(!t.outfit&&!t.hat)return robot
+  // The fixed Automata rig shares the body and head contacts of the male rig.
+  // Leave its visor, side drums, antenna and status light in front of clothing.
+  const {outfit,hat,face}=layers(t,dir,phase,moving)
+  const light=robot.findIndex(Boolean),stem=light%W+1,dy=Math.floor(light/W)-2
+  outfit.forEach((c,i)=>{if(c&&Math.floor(i/W)>=24+dy&&!face[i])robot[i]=c})
+  hat.forEach((c,i)=>{
+    const y=Math.floor(i/W)-dy
+    if(c&&y<16&&!(robot[i]&&(y<6||y<10&&i%W===stem)))robot[i]=c
+  })
+  return robot
+}
+
+function context(canvas,width,height){
+  canvas.width=width
+  canvas.height=height
+  const ctx=canvas.getContext('2d')
+  ctx.imageSmoothingEnabled=false
+  return ctx
+}
+export function paintLook(canvas,hero,look,dir='front',phase=0,moving=false){
+  const id=Number(hero),t=recipe(id,look)
+  paint(context(canvas,W,H),frame(id,t,dir,phase,moving))
+}
+
+function raster(width,height,draw){
+  const canvas=document.createElement('canvas')
+  draw(context(canvas,width,height))
+  return canvas.toDataURL('image/png')
+}
+function artwork(id,t,color){
+  // Use the published timings and sheet positions, including the extended idle
+  // strips. Zero's legacy 40x58 sheet is replaced by the Studio 32x42 rig.
+  const {cell,anchor,width,height,clips}=published.cast[0]
+  const sheet=raster(width,height,ctx=>{
+    dirs.forEach((dir,row)=>{
+      for(const walk of [false,true]){
+        const {stops}=clips[dir+(walk?'-walk':'-idle')]
+        const seen=new Set()
+        for(const [x,y] of stops){
+          if(seen.has(x))continue
+          seen.add(x)
+          const phase=x/W-(walk?2:0),pixels=frame(id,t,dir,phase,walk)
+          paint(ctx,pixels,x,y)
+          if(!walk&&phase<2&&y!==row*H)paint(ctx,pixels,x,row*H)
+        }
+      }
+    })
+  })
+  const portrait=raster(W,H,ctx=>paint(ctx,frame(id,t,'front',0,false)))
+  // Match the NFT Studio's right-facing bust crop with a two-pixel top margin.
+  const side=frame(id,t,'right',0,false),hip=35
+  const size=Math.max(W,hip+2-Math.floor(side.findIndex(Boolean)/W))
+  const image=raster(size,size,ctx=>{
+    ctx.fillStyle=color
+    ctx.fillRect(0,0,size,size)
+    paint(ctx,side.slice(0,hip*W),Math.floor((size-W)/2),size-hip)
+  })
+  return {sheet,image,motion:{cell,anchor,width,height,clips,portrait}}
+}
+
+function dressedRow(row,id,t,image){
+  const identity=genesis.get(id),components={...identity.components},selected=describe(t)
+  const names={outfit:'Outfit',hat:'Headwear'}
+  if(id!==automata)Object.assign(names,{hair:'Hairstyle',dye:'Hair Color',iris:'Eye Color'})
+  const traits=new Map(row.visualTraits||identity.traits)
+  for(const [key,value] of identity.traits){
+    if(['Race','Gender','Skin Tone','Eyes','Mouth'].includes(key))traits.set(key,value)
+  }
+  for(const [slot,label] of Object.entries(names)){
+    if(selected[slot])components[slot]=selected[slot]
+    else delete components[slot]
+    traits.set(label,selected[slot]?.name??'NULL')
+  }
+  if(id!==automata)traits.set('Hair Color Hex',selected.dye.hex)
+  return {...row,image,components,visualTraits:[...traits]}
+}
+
+// Keep renders stable through account polling and binding-only changes.
+// Only the latest look per hero is retained for this design.
+const rendered=new WeakMap()
+export function applyLook(design,hero,look){
+  const id=Number(hero),base=genesis.get(id)
+  if(!look||!base||!design?.cast?.[id])return design
+  const t=recipe(id,look),signature=JSON.stringify(t)
+  if(!rendered.has(design))rendered.set(design,new Map())
+  const cache=rendered.get(design),previous=cache.get(id)
+  if(previous?.signature===signature)return previous.result
+  const cast=design.cast.slice(),actor=cast[id],key='studio/'+base.key+'/'
+  const {sheet,image,motion}=artwork(id,t,actor.color)
+  cast[id]={...actor,...motion,race:raceNames[id]}
+  const art={...design.art,[actor.sheet]:sheet,[base.image]:image,
+    [key+'sheet']:sheet,[key+'image']:image,[key+'portrait']:motion.portrait}
+  const rows=design.rows.map(row=>row.collection===base.collection&&Number(row.id)===id?
+    dressedRow(row,id,t,image):row)
+  const result=markLook(design,{...design,rows,cast,art},id)
+  cache.set(id,{signature,result})
+  return result
+}

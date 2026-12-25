@@ -1,4 +1,4 @@
-import {realSeconds,dayLength} from './clock.mjs?v=3b9dbe7b53d633e3'
+import {realSeconds,dayLength} from './clock.mjs?v=6239e1a3301116bd'
 // Use the same game tick and pinned Base block as the HUD. The farm contract
 // resolves its own climate for each future dawn, including season transitions.
 const DAY=900n

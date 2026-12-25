@@ -1,16 +1,16 @@
-import {renderDrink} from './beer-ui.mjs?v=3b9dbe7b53d633e3'
-import {beerPlan} from './beer.mjs?v=3b9dbe7b53d633e3'
+import {renderDrink} from './beer-ui.mjs?v=6239e1a3301116bd'
+import {beerPlan} from './beer.mjs?v=6239e1a3301116bd'
 import {formatEther} from '../ops/ethers.min.js'
-import {supportsAnimals} from './livestock.mjs?v=3b9dbe7b53d633e3'
-import {renderMarket} from './market.mjs?v=3b9dbe7b53d633e3'
-import {renderRanch} from './ranch.mjs?v=3b9dbe7b53d633e3'
-import {renderAtlas,renderFarmBag} from './atlas.mjs?v=3b9dbe7b53d633e3'
-import {renderAlbum} from './album.mjs?v=3b9dbe7b53d633e3'
-import {renderForecast} from './forecast.mjs?v=3b9dbe7b53d633e3'
-import {renderField,renderFertilizer} from './field.mjs?v=3b9dbe7b53d633e3'
-import {renderErrands,renderToolRack} from './errands.mjs?v=3b9dbe7b53d633e3'
-import {characterStarter,renderCharacterName} from './admission.mjs?v=3b9dbe7b53d633e3'
-import {equipOp} from './draw/pools.mjs?v=3b9dbe7b53d633e3'
+import {supportsAnimals} from './livestock.mjs?v=6239e1a3301116bd'
+import {renderMarket} from './market.mjs?v=6239e1a3301116bd'
+import {renderRanch} from './ranch.mjs?v=6239e1a3301116bd'
+import {renderAtlas,renderFarmBag} from './atlas.mjs?v=6239e1a3301116bd'
+import {renderAlbum} from './album.mjs?v=6239e1a3301116bd'
+import {renderForecast} from './forecast.mjs?v=6239e1a3301116bd'
+import {renderField,renderFertilizer} from './field.mjs?v=6239e1a3301116bd'
+import {renderErrands,renderToolRack} from './errands.mjs?v=6239e1a3301116bd'
+import {characterStarter,renderCharacterName} from './admission.mjs?v=6239e1a3301116bd'
+import {equipOp} from './draw/pools.mjs?v=6239e1a3301116bd'
 
 export function node(host,tag,value,cls){
   const el=document.createElement(tag)
@@ -93,6 +93,7 @@ function bag(host,ctx){
           else renderCharacterName(el,id,alias,equipped?ctx.renameCharacter:null)
         }
       }
+      if(el&&e.pool===0&&s.journey.wardrobe)button(el,'Dressing Room',()=>ctx.open('wardrobe',{selected:id}),'text')
       if(equipped&&el&&e.pool===0&&ctx.removeCharacter)button(el,'Unequip',ctx.removeCharacter,'text')
       if(!equipped&&el){
         const op=equipOp(e,id)
@@ -216,6 +217,7 @@ export async function renderPanel(host,ctx){
     if(s.active&&s.journey.draws){
       const {draws,adminSupply}=s.journey
       const id=draws[0]?.equipped
+      if(s.journey.wardrobe)button(host,'Dressing Room',()=>open('wardrobe'),'primary')
       if(id!=null)node(host,'p',characterStarter(s.journey,id),'muted')
       if(id!=null&&s.journey.characterNames?.[id]!=null){
         const card=node(host,'article')

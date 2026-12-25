@@ -1,30 +1,33 @@
-import {statusHud,liveStatus} from './vitality-ui.mjs?v=3b9dbe7b53d633e3'
-import {readVitals} from './vitality.mjs?v=3b9dbe7b53d633e3'
-import * as talents from '../ops/talents.mjs?v=3b9dbe7b53d633e3'
+import {renderWardrobe} from './wardrobe.mjs?v=6239e1a3301116bd'
+import {applyLook} from './wardrobe-art.mjs?v=6239e1a3301116bd'
+import {wardrobePlan} from './wardrobe-wallet.mjs?v=6239e1a3301116bd'
+import {statusHud,liveStatus} from './vitality-ui.mjs?v=6239e1a3301116bd'
+import {readVitals} from './vitality.mjs?v=6239e1a3301116bd'
+import * as talents from '../ops/talents.mjs?v=6239e1a3301116bd'
 import {formatEther} from '../ops/ethers.min.js'
-import {clockLabels,readClock} from './clock.mjs?v=3b9dbe7b53d633e3'
-import {title} from './title.mjs?v=3b9dbe7b53d633e3'
-import {createArrival} from './arrival.mjs?v=3b9dbe7b53d633e3'
-import {discover} from './connect.mjs?v=3b9dbe7b53d633e3'
-import {readFailure} from './wallet-reads.mjs?v=3b9dbe7b53d633e3'
-import {activity,renderJournal} from './journal.mjs?v=3b9dbe7b53d633e3'
-import {resources,connect,practiceOnly,editorMode} from './editor-session.mjs?v=3bbf33b1232b2237'
-import {capability} from './batch.mjs?v=3b9dbe7b53d633e3'
-import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=3b9dbe7b53d633e3'
-import {renderDraw,unopenedBundle} from './draw/index.mjs?v=3b9dbe7b53d633e3'
-import {weatherIcon} from './forecast.mjs?v=3b9dbe7b53d633e3'
-import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=3b9dbe7b53d633e3'
-import {scoutChanged} from './ranch.mjs?v=3b9dbe7b53d633e3'
-import {node,button,units,heading,renderPanel} from './panels.mjs?v=3b9dbe7b53d633e3'
-import {checkout,message,renderAdmission} from './checkout.mjs?v=3b9dbe7b53d633e3'
-import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './admission.mjs?v=3b9dbe7b53d633e3'
-import {prepareStart} from '../ops/onboarding.mjs?v=3b9dbe7b53d633e3'
-import {repeatOperation} from './repeat.mjs?v=3b9dbe7b53d633e3'
+import {clockLabels,readClock} from './clock.mjs?v=6239e1a3301116bd'
+import {title} from './title.mjs?v=6239e1a3301116bd'
+import {createArrival} from './arrival.mjs?v=6239e1a3301116bd'
+import {discover} from './connect.mjs?v=6239e1a3301116bd'
+import {readFailure} from './wallet-reads.mjs?v=6239e1a3301116bd'
+import {activity,renderJournal} from './journal.mjs?v=6239e1a3301116bd'
+import {resources,connect,practiceOnly,editorMode} from './editor-session.mjs?v=a64c049d56e2ffc8'
+import {capability} from './batch.mjs?v=6239e1a3301116bd'
+import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=6239e1a3301116bd'
+import {renderDraw,unopenedBundle} from './draw/index.mjs?v=6239e1a3301116bd'
+import {weatherIcon} from './forecast.mjs?v=6239e1a3301116bd'
+import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=6239e1a3301116bd'
+import {scoutChanged} from './ranch.mjs?v=6239e1a3301116bd'
+import {node,button,units,heading,renderPanel} from './panels.mjs?v=6239e1a3301116bd'
+import {checkout,message,renderAdmission} from './checkout.mjs?v=6239e1a3301116bd'
+import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './admission.mjs?v=6239e1a3301116bd'
+import {prepareStart} from '../ops/onboarding.mjs?v=6239e1a3301116bd'
+import {repeatOperation} from './repeat.mjs?v=6239e1a3301116bd'
 
-import {createPlaza,sharedProfile} from './plaza.mjs?v=3b9dbe7b53d633e3'
-import {showDiscard} from './discard.mjs?v=3b9dbe7b53d633e3'
-import {showWish} from './plaza-wish.mjs?v=3b9dbe7b53d633e3'
-import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=3b9dbe7b53d633e3'
+import {createPlaza,sharedProfile} from './plaza.mjs?v=6239e1a3301116bd'
+import {showDiscard} from './discard.mjs?v=6239e1a3301116bd'
+import {showWish} from './plaza-wish.mjs?v=6239e1a3301116bd'
+import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=6239e1a3301116bd'
 
 const $=id=>document.getElementById(id)
 const weather=['Clear','Rain','Thunderstorm','Snow']
@@ -42,6 +45,7 @@ if(editorMode)window.addEventListener('message',e=>{
     if(arrival.phase()!=='leaving')lesson?.visible(editorVisible)
   }
 })
+let baseDesign
 let entries=[],assets,design,session,world,dispose,dialog,connecting=false,submitting=false,revision=0
 let sceneKind,sceneId,lastVitals=0,toastTimer,refreshing,clockBusy=false,waiting=0,lastClock=0,selectedWallet
 function toast(text){
@@ -126,6 +130,33 @@ function open(section,detail={}){
   if(!design||!session&&!['album','help'].includes(section))return
   if(['well','plot'].includes(section)&&(detail.site!=='farm'||sceneKind!=='farm'))return
   const current=session
+  if(section==='wardrobe'){
+    const gear=current?.state.journey.wardrobe
+    if(!gear)return open('profile')
+    const host=sheet('Dressing Room','wardrobe')
+    const onBack=()=>open('profile')
+    const page=dialog={section,detail,onBack}
+    const submit=async (character,draft)=>{
+      if(session!==current||dialog!==page||!panel.open)return false
+      const ok=await send(wardrobePlan(character,draft))
+      if(!ok||session!==current)return false
+      if(dialog===page){
+        if(draft){close();toast('Saved character #'+character.id+' on Base Sepolia')}
+        else open('wardrobe',{selected:character.id})
+      }
+      return true
+    }
+    const characters=gear.characters.filter(c=>c.issued).map(c=>({...c,
+      name:c.name||baseDesign.cast[c.hero]?.name}))
+    for(const c of gear.characters)if(!c.issued)
+      button(host,'Claim original set · #'+c.id,()=>submit(c),'secondary')
+    if(!characters.length){
+      node(host,'p','Claim your original set once to start styling. Your wallet must accept ERC-1155 items.','muted')
+      return button(host,'Back',onBack)
+    }
+    return renderWardrobe(node(host,'div',null,'stack'),{...gear,characters,selected:detail.selected??gear.selected,
+      onSave:submit,onBack})
+  }
   if(section==='discard'){
     if(sceneKind!=='market'||!current?.state.playing)return
     const host=sheet('Trash Bin','discard')
@@ -203,6 +234,7 @@ function disconnect(){
   packs=false
   revision++
   const old=session
+  if(baseDesign)design=baseDesign
   statusHud(null)
   sceneId=sceneKind=selectedWallet=session=null
   badge?.remove()
@@ -277,7 +309,7 @@ function showTrail(){
 }
 function worldGear(s){
   const [token,house,farm]=s.journey.draws.map(e=>Number(e.equipped))
-  const hero=s.journey.characterProfiles?.[token]?.race??token
+  const hero=activeOutfit(s)?.hero??s.journey.characterProfiles?.[token]?.race??token
   const region=s.farmRoster?.types.find(t=>t.id===farm)?.region??farm
   return [hero,house<3?house:0,region]
 }
@@ -327,9 +359,15 @@ function renderWorld(s){
   }
   if(sceneKind==='farm')routeGate.sync(true)
 }
+function activeOutfit(s){
+  const id=s.journey.draws?.[0]?.equipped
+  return s.journey.wardrobe?.characters.find(c=>String(c.id)===String(id))
+}
 function render(){
   if(!session)return
   const {state:s,account}=session
+  const look=activeOutfit(s)
+  if(baseDesign)design=look?applyLook(baseDesign,look.hero,look):baseDesign
   $('money').textContent=units(s.balance)+' SEED'
   $('user').textContent=s.journey.characterNames?.[s.journey.draws?.[0]?.equipped]||account.slice(0,5)+'…'+account.slice(-4)
   $('user').title='Account · '+account
@@ -395,7 +433,7 @@ async function refresh(force=false){
       if(entering&&unopenedBundle(c.account,next.journey.draws))packs=true
       render()
       if(entering)close()
-      else if(dialog&&!['plaza','discard'].includes(dialog.section)&&panel.open)open(dialog.section,dialog.detail)
+      else if(dialog&&!['plaza','discard','wardrobe'].includes(dialog.section)&&panel.open)open(dialog.section,dialog.detail)
       if(notice)toast(notice)
       lastClock=waiting=Date.now()
     }catch(e){
@@ -522,8 +560,8 @@ async function enterPractice(mode='direct'){
   $('admission').inert=true
   try{
     if(editorMode&&parent!==window)await parent.BS?.ready
-    const {startPractice}=await import('./editor-training.mjs?v=3b9dbe7b53d633e3')
-    const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=3b9dbe7b53d633e3')).editorRoutes:undefined
+    const {startPractice}=await import('./editor-training.mjs?v=6239e1a3301116bd')
+    const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=6239e1a3301116bd')).editorRoutes:undefined
     function enter(selection){
       const direct=mode==='direct'
       if(direct)arrival.direct()
@@ -531,10 +569,11 @@ async function enterPractice(mode='direct'){
         attachWorld:direct?undefined:arrival.attach,design:selection?{...design,selection}:design,
         editorMode,editorVisible:direct&&editorVisible,sheet,close,toast,journalBadge,
         back:fn=>{dialog={onBack:fn}},leave:welcome})
+      if(direct&&startWardrobe)lesson.open('wardrobe')
       if(!direct)arrival.enter(()=>lesson?.visible(editorVisible))
     }
     if(mode==='draw'){
-      const {startEditorDraw}=await import('./editor-draw.mjs?v=3b9dbe7b53d633e3')
+      const {startEditorDraw}=await import('./editor-draw.mjs?v=6239e1a3301116bd')
       lesson=startEditorDraw({design,enter,leave:welcome,editorVisible,arrival,remember:editorMode})
     }else enter()
   }catch(e){
@@ -648,6 +687,7 @@ title({practiceOnly,editorMode})
 // A route link selects terrain only in practice. It never changes wallet equipment.
 const trail=practiceOnly?new URLSearchParams(location.search).get('trail'):null
 const previewLocation=new URLSearchParams(location.search)
+const startWardrobe=practiceOnly&&previewLocation.get('wardrobe')==='1'
 const startWorkshop=practiceOnly&&previewLocation.get('workshop')==='1'
 const startPlaza=startWorkshop||practiceOnly&&previewLocation.get('plaza')==='1'||editorMode&&['beer','menu'].some(key=>previewLocation.get(key)==='1')
 const plazaSpot=startPlaza&&['forge','stalls','trade','benches','news','west','camp','south','north','east','bridge','fishery','riverfront','woodpath'].includes(previewLocation.get('spot'))?previewLocation.get('spot'):''
@@ -660,13 +700,13 @@ async function boot(){
   $('play').disabled=true
   try{
     assets=await resources()
-    design=editorMode?startingDesign(await readDesign(assets.data.rows)):publishedDesign(assets.data.rows)
+    baseDesign=design=editorMode?startingDesign(await readDesign(assets.data.rows)):publishedDesign(assets.data.rows)
     menuArt()
     for(const link of document.querySelectorAll('#splash [data-open]'))link.disabled=false
-    const direct=practiceOnly&&(startPlaza||startRegion!==undefined||previewLocation.has('farms')||previewLocation.get('character')==='none')
+    const direct=practiceOnly&&(startWardrobe||startPlaza||startRegion!==undefined||previewLocation.has('farms')||previewLocation.get('character')==='none')
     if(!direct)arrival.home(design)
     if(editorMode)watchDesign(assets.data.rows,next=>{
-      design=next=startingDesign(next)
+      baseDesign=design=next=startingDesign(next)
       menuArt()
       if(!direct||!connecting){
         if(['welcome','loading','activation','draw'].includes(arrival.phase()))arrival.paint(design)
@@ -684,7 +724,7 @@ async function boot(){
           if(design.selection.scene==='entry')return tryActivation()
           void enterPractice(design.selection.scene==='draw'?'draw':'scene')
         },'local-offer')
-        const {resumeEditorDraw}=await import('./editor-draw.mjs?v=3b9dbe7b53d633e3')
+        const {resumeEditorDraw}=await import('./editor-draw.mjs?v=6239e1a3301116bd')
         if(direct)await enterPractice()
         else if(previewLocation.get('draw')==='1'||resumeEditorDraw(design))await enterPractice('draw')
       }else if(direct)await enterPractice()

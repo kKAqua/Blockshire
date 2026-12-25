@@ -1,25 +1,26 @@
-import {readBeer} from './beer.mjs?v=3b9dbe7b53d633e3'
-import {readVitals} from './vitality.mjs?v=3b9dbe7b53d633e3'
-import {bindMonetary,readMealEffect} from './commodity.mjs?v=3b9dbe7b53d633e3'
-import {readCounts,readPlanting} from './starter.mjs?v=3b9dbe7b53d633e3'
-import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=3b9dbe7b53d633e3'
-import {aggregate} from './rpc-aggregate.mjs?v=3b9dbe7b53d633e3'
-import {validPlan,verifyTargets} from './actions.mjs?v=3b9dbe7b53d633e3'
+import {bindWardrobe,readWardrobe} from './wardrobe-wallet.mjs?v=6239e1a3301116bd'
+import {readBeer} from './beer.mjs?v=6239e1a3301116bd'
+import {readVitals} from './vitality.mjs?v=6239e1a3301116bd'
+import {bindMonetary,readMealEffect} from './commodity.mjs?v=6239e1a3301116bd'
+import {readCounts,readPlanting} from './starter.mjs?v=6239e1a3301116bd'
+import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=6239e1a3301116bd'
+import {aggregate} from './rpc-aggregate.mjs?v=6239e1a3301116bd'
+import {validPlan,verifyTargets} from './actions.mjs?v=6239e1a3301116bd'
 import {BrowserProvider, Contract, getAddress, sha256, keccak256} from '../ops/ethers.min.js'
-import {verifyLive, network, check, circleUSDC, publicActions} from '../ops/deploy-core.mjs?v=3b9dbe7b53d633e3'
-import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../ops/onboarding.mjs?v=3b9dbe7b53d633e3'
-import {bindFarmRoster,readFarmRoster,farmView,farmSteps,checkFarmIntent} from './farm-wallet.mjs?v=3b9dbe7b53d633e3'
-import {bindPaidDraw,hasMail} from './release.mjs?v=3b9dbe7b53d633e3'
-import {readBoard} from './board.mjs?v=3b9dbe7b53d633e3'
-import {readFarmRules,readGearRules} from './balance.mjs?v=3b9dbe7b53d633e3'
-import {validSpeed} from './clock.mjs?v=3b9dbe7b53d633e3'
-import {readRanch} from './ranch.mjs?v=3b9dbe7b53d633e3'
-import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=3b9dbe7b53d633e3'
+import {verifyLive, network, check, circleUSDC, publicActions} from '../ops/deploy-core.mjs?v=6239e1a3301116bd'
+import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../ops/onboarding.mjs?v=6239e1a3301116bd'
+import {bindFarmRoster,readFarmRoster,farmView,farmSteps,checkFarmIntent} from './farm-wallet.mjs?v=6239e1a3301116bd'
+import {bindPaidDraw,hasMail} from './release.mjs?v=6239e1a3301116bd'
+import {readBoard} from './board.mjs?v=6239e1a3301116bd'
+import {readFarmRules,readGearRules} from './balance.mjs?v=6239e1a3301116bd'
+import {validSpeed} from './clock.mjs?v=6239e1a3301116bd'
+import {readRanch} from './ranch.mjs?v=6239e1a3301116bd'
+import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=6239e1a3301116bd'
 
 const chain = '0x14a34'
 const pins = {
   'manifest.json': 'editor',
-  'data.json': 'bc67d1e6e01842b0948d767f99679d382f0664f146a18a3a9bbbc630c9c12bac',
+  'data.json': 'fddd957f290b94726b75972f2ea0d528c8d781ebc95fd42a2e96fe2634b196ea',
 }
 async function load(name) {
   const resp = await fetch(new URL('../ops/'+name,import.meta.url), {mode:'same-origin',redirect:'error',cache:'no-cache'})
@@ -167,6 +168,7 @@ export async function loadState(c,a,account,provider,rows,selection) {
     journey.starterCounts=limits
     journey.starters=Object.fromEntries(ids.map((id,i)=>[id,records[i]]))
   }
+  if(c.Wardrobe)journey.wardrobe=await readWardrobe(c,account,journey,at)
   const farmRoster=await readFarmRoster(c,account,at,journey.draws?.[2],rows,selection,journey.draws)
   c=farmView(c,account,farmRoster?.active)
   const playing=farmRoster?.active!==undefined?await c.Homestead.canPlay(account,at):playingNow
@@ -321,6 +323,8 @@ export async function connect(wallet, assets, report, changed) {
     const selected=session?.state?.farmRoster
     const selection={key:key??selected?.active,strict:key!==undefined}
     if(selection.strict)check(c.FarmRoster&&Number.isSafeInteger(key)&&key>=0,'Unknown farm.')
+    if(!c.Wardrobe&&data.wardrobe)m.wardrobe=await bindWardrobe({c,a,provider},data.wardrobe,Contract,keccak256,
+      {blockTag:await provider.getBlockNumber()})
     const next=await loadState(c,a,account,provider,data.rows,selection)
     await identity()
     return next
@@ -337,7 +341,7 @@ export async function connect(wallet, assets, report, changed) {
     opening=false
     for(const e of events)wallet.on?.(e,changed)
     async function discoverWish(at){
-      const {bindWish}=await import('./plaza-wish.mjs?v=3b9dbe7b53d633e3')
+      const {bindWish}=await import('./plaza-wish.mjs?v=6239e1a3301116bd')
       await identity()
       const code=await bindWish({a,c,provider},Contract,at)
       m.wishingPool={address:a.WishingPool,codeHash:keccak256(code)}

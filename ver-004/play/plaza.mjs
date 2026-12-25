@@ -1,7 +1,9 @@
-import {mountWorld} from './world/index.mjs?v=3b9dbe7b53d633e3'
-import {connectTrail} from './scout.mjs?v=3b9dbe7b53d633e3'
-import {createPlazaNetwork,plazaText} from './plaza-network.mjs?v=3b9dbe7b53d633e3'
-import {showProfile,readPlazaProfile} from './plaza-profile.mjs?v=3b9dbe7b53d633e3'
+import {mountWorld} from './world/index.mjs?v=6239e1a3301116bd'
+import {connectTrail} from './scout.mjs?v=6239e1a3301116bd'
+import {createPlazaNetwork,plazaText} from './plaza-network.mjs?v=6239e1a3301116bd'
+import {showProfile,readPlazaProfile} from './plaza-profile.mjs?v=6239e1a3301116bd'
+import {readLook} from './wardrobe-wallet.mjs?v=6239e1a3301116bd'
+import {applyLook,initialLook} from './wardrobe-art.mjs?v=6239e1a3301116bd'
 
 const species=['chicken','cow','sheep','pig','duck','bee','peacock','buffalo','alpaca','yak','reindeer']
 const $=id=>document.getElementById(id)
@@ -78,7 +80,49 @@ function loadSculptures(){
 
 export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus,wish,discard,session,talents,editorMode=false,characterSettings}){
   let send,network,chat,entry,status,mode,latest,sky,visit,publicPractice=false,onlineButton,active=true
-  const peers=new Map()
+  const peers=new Map(),styles=new Map()
+  let reads=0
+  function displayPeer(id,hero,look){
+    const record=styles.get(id)
+    if(!record||!send)return
+    const key=JSON.stringify([hero,look])
+    if(record.key===key)return
+    const styled=applyLook(getDesign(),hero,look)
+    send({cmd:'dress',id,sheet:styled.art[styled.cast[hero].sheet]})
+    record.key=key
+  }
+  async function dressPeer(id,p){
+    const now=performance.now()
+    let record=styles.get(id)
+    if(!record||record.wallet!==p.wallet){
+      if(record)send?.({cmd:'dress',id})
+      record={wallet:p.wallet,next:0}
+      styles.set(id,record)
+    }
+    if(!session){
+      if(now<record.next)return
+      record.next=now+500
+      return displayPeer(id,p.hero,p.look??initialLook(p.hero))
+    }
+    // Never interpret a network message as an NFT. Limit simultaneous reads
+    // and refresh an idle participant independently of movement frequency.
+    const {c,provider}=session,wallet=p.wallet
+    if(!wallet||!c.Wardrobe||reads>=2||now<record.next||record.pending)return
+    record.next=now+45000
+    record.pending=true
+    reads++
+    try{
+      const at={blockTag:await provider.getBlockNumber()}
+      const gear=await c.Homestead.equipped(wallet,at)
+      if(!gear.hasCharacter)throw Error('No character')
+      const [owner,identity,look]=await Promise.all([c.GenesisCharacters.ownerOf(gear.character,at),
+        c.GenesisCharacters.identity(gear.character,at),c.Wardrobe.look(gear.character,at)])
+      if(styles.get(id)!==record||owner.toLowerCase()!==wallet.toLowerCase())return
+      displayPeer(id,Number(identity[1]),readLook(look))
+    }catch{
+      if(styles.get(id)===record){record.key=null;send?.({cmd:'dress',id})}
+    }finally{record.pending=false;reads--}
+  }
   let art=editorMode&&loadSculptures()||defaults
   let loading
   function release(){
@@ -154,7 +198,11 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     }
     if(!host.isConnected||!send)return
     const design=getDesign()
-    showProfile({host,design,profile:person,own,back,characterSettings,ctx:{...session,editorMode,talents},
+    // Render the inspected NFT in isolation even if both players share a
+    // race. A farm visit must keep the guest's own clothes and sheet.
+    if(!own&&person.look)displayPeer(id,person.hero,person.look)
+    const inspected=own?design:applyLook(design,person.hero,person.look??(session?null:initialLook(person.hero)))
+    showProfile({host,design:inspected,profile:person,own,back,characterSettings,ctx:{...session,editorMode,talents},
       visit(){
         if(own||visit||!send||!host.isConnected)return
         close()
@@ -205,7 +253,7 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
   }
   function disconnect(){
     network?.close()
-    network=null;peers.clear()
+    network=null;peers.clear();styles.clear()
     chat?.remove()
     chat=entry=status=onlineButton=null
   }
@@ -233,9 +281,10 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
       onPeer(id,s){
         peers.set(id,s)
         send?.({cmd:'peer',id,pose:{x:s.x,y:s.y,dir:s.dir,moving:s.moving,hero:s.profile.hero}})
+        void dressPeer(id,s.profile).catch(()=>{})
         count()
       },
-      onLeave(id){peers.delete(id);send?.({cmd:'leave',id});count()},
+      onLeave(id){peers.delete(id);styles.delete(id);send?.({cmd:'leave',id});count()},
       onChat(id,text){send?.({cmd:'speech',id:id===network?.id?'self':id,text})},
       onStatus(next){mode=next;count()}
     })
