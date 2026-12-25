@@ -83,7 +83,7 @@ test('wallet profiles use the real equipped token for clothing and its native ra
     ctx.c.GenesisCharacters={identity:read([generation,3n]),designOf:read([generation,18n]),ownerOf:read(wallet)}
     const saved=read([4n,0n,7n,0x03725fn,6n,true,false])
     let calls=0
-    ctx.c.Wardrobe={look(...args){calls++;return saved(...args)}}
+    ctx.c.Apparel={look(...args){calls++;return saved(...args)}}
     const profile=await readPlazaProfile(ctx,wallet)
     assert.equal(profile.hero,3)
     assert.equal(profile.characterId,String(token))

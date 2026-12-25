@@ -1,5 +1,5 @@
 import {readInterior} from './interior.mjs'
-import {bindWardrobe,readWardrobe} from './wardrobe-wallet.mjs'
+import {bindWardrobe,bindFurniture,readWardrobe} from './wardrobe-wallet.mjs'
 import {readBeer} from './beer.mjs'
 import {readVitals} from './vitality.mjs'
 import {bindMonetary,readMealEffect} from './commodity.mjs'
@@ -169,11 +169,24 @@ export async function loadState(c,a,account,provider,rows,selection) {
     journey.starterCounts=limits
     journey.starters=Object.fromEntries(ids.map((id,i)=>[id,records[i]]))
   }
-  if(c.Wardrobe)journey.wardrobe=await readWardrobe(c,account,journey,at)
+  if(c.Apparel)journey.wardrobe=await readWardrobe(c,account,journey,at)
   const farmRoster=await readFarmRoster(c,account,at,journey.draws?.[2],rows,selection,journey.draws)
   const equippedHome=journey.draws?.[1]?.equippedToken
-  if(c.Wardrobe?.layout&&equippedHome!=null&&Number(journey.draws[1].equipped)<3){
-    journey.interior=await readInterior(c.Wardrobe,equippedHome,at)
+  if(c.Furniture?.layout&&equippedHome!=null&&Number(journey.draws[1].equipped)<3){
+    journey.interior=await readInterior(c.Furniture,equippedHome,at)
+  }
+  if(c.Furniture&&active){
+    journey.hasWardrobe=await c.Furniture.hasWardrobe(account,at)
+    // House-issued NFTs can be claimed without first equipping this house.
+    const tokens=farmRoster?.houses?.map(h=>h.id)??journey.draws?.[1]?.tokens??[]
+    const due=[]
+    for(let n=0;n<tokens.length;n+=8){
+      const group=tokens.slice(n,n+8)
+      const flags=await Promise.all(group.map(id=>id===equippedHome&&journey.interior?
+        journey.interior.issued:c.Furniture.issued(id,at)))
+      group.forEach((id,i)=>{if(!flags[i])due.push(id)})
+    }
+    journey.unclaimedFurniture=due
   }
   c=farmView(c,account,farmRoster?.active)
   const playing=farmRoster?.active!==undefined?await c.Homestead.canPlay(account,at):playingNow
@@ -328,8 +341,12 @@ export async function connect(wallet, assets, report, changed) {
     const selected=session?.state?.farmRoster
     const selection={key:key??selected?.active,strict:key!==undefined}
     if(selection.strict)check(c.FarmRoster&&Number.isSafeInteger(key)&&key>=0,'Unknown farm.')
-    if(!c.Wardrobe&&data.wardrobe)m.wardrobe=await bindWardrobe({c,a,provider},data.wardrobe,Contract,keccak256,
-      {blockTag:await provider.getBlockNumber()})
+    if((!c.Apparel||!c.Furniture)&&data.apparel&&data.furniture){
+      const at={blockTag:await provider.getBlockNumber()}
+      if(!c.Apparel)m.apparel=await bindWardrobe({c,a,provider},data.apparel,Contract,keccak256,at)
+      if(!c.Furniture)m.furniture=await bindFurniture({c,a,provider},data.furniture,Contract,keccak256,at)
+      check(!!m.apparel===!!m.furniture,'The two inventory collections are not both installed.')
+    }
     const next=await loadState(c,a,account,provider,data.rows,selection)
     await identity()
     return next

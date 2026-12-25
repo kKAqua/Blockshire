@@ -4,7 +4,7 @@ import {validPlan} from '../game/actions.mjs'
 import {pack,unpack,basics,bedroom,objects} from '../game/furniture.mjs'
 import {arrangePlan} from '../game/interior.mjs'
 
-const accepts=(props,house=0)=>validPlan({Wardrobe:'room'},
+const accepts=(props,house=0)=>validPlan({Furniture:'room'},
   arrangePlan({token:BigInt(house),version:1n},props).steps)
 
 test('wallet validation agrees with both placement encodings for every 10-bit column',()=>{
@@ -29,11 +29,11 @@ test('wallet validation agrees with both placement encodings for every 10-bit co
 })
 
 test('all four facings survive packing and wallet review beside legacy pieces',()=>{
-  const legacy=pack({id:1,x:767,y:511,room:0,starter:true})
-  const wardrobe=pack({id:2,x:764,y:510,room:0,starter:true,turn:3})
+  const legacy=pack({id:1,x:767,y:511,room:0,bound:true})
+  const wardrobe=pack({id:2,x:764,y:510,room:0,bound:true,turn:3})
   const set=[legacy,wardrobe]
   for(let turn=0;turn<4;turn++){
-    const anchor={id:3,x:turn*4,y:190,room:0,turn,starter:false}
+    const anchor={id:3,x:turn*4,y:190,room:0,turn,bound:false}
     const word=pack(anchor)
     assert.deepEqual(unpack(word),{...anchor,flip:!!(turn&1)})
     assert.equal(word>>>26&1,turn>>1)
@@ -41,13 +41,13 @@ test('all four facings survive packing and wallet review beside legacy pieces',(
     set.push(word)
   }
   assert(accepts(set))
-  assert(!accepts([...set,pack({id:1,x:0,y:0,room:0,starter:true,turn:3})]))
+  assert(accepts([...set,pack({id:1,x:0,y:0,room:0,bound:true,turn:3})]))
   for(const house of [0,1,2]){
     assert(accepts(basics(house),house))
     for(const turn of [0,1,2,3]){
-      const prop={id:2,x:764,y:510,starter:true,turn}
+      const prop={id:2,x:764,y:510,bound:true,turn}
       assert(accepts([pack({...prop,room:bedroom(house)})],house))
-      assert(!accepts([pack({...prop,room:bedroom(house)+1})],house))
+      assert(!accepts([pack({...prop,room:[1,3,5][house]})],house))
     }
   }
 })

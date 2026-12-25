@@ -234,6 +234,25 @@ contract GenesisCharacters is ERC721, GenesisIssued, Outflow, ReadableAsset {
 /// property when an owner sends another property to the treasury.
 contract PropertyCollection is ERC721Enumerable, GenesisIssued, Outflow, ReadableAsset {
     bool public immutable isFarm;
+    address public furniture;
+    event MetadataUpdate(uint256 _tokenId);
+
+    function bindFurniture(address collection) external {
+        if (msg.sender != address(reader) || isFarm || furniture != address(0)
+            || collection.code.length == 0) revert InvalidIdentity();
+        furniture = collection;
+    }
+
+    function supportsInterface(bytes4 key) public view override returns (bool) {
+        return (!isFarm && key == 0x49064906) || super.supportsInterface(key);
+    }
+
+    // Marketplace pins this same monotonic counter at listing time.
+    function interiorChanged(uint256 id) external {
+        if (msg.sender != furniture) revert InvalidIdentity();
+        ++outflow[ownerOf(id)][id];
+        emit MetadataUpdate(id);
+    }
     mapping(uint256 design => uint256 count) public issued;
     error InvalidIdentity();
 
@@ -275,6 +294,10 @@ contract PropertyCollection is ERC721Enumerable, GenesisIssued, Outflow, Readabl
         if (from != address(0) && from != to) {
             ++outflow[from][id];
             IEquipmentHooks(issuer).propertiesDeparted(from);
+        }
+        if (from != to && furniture != address(0)) {
+            IOutfits(furniture).transition(from, to, id);
+            emit MetadataUpdate(id);
         }
     }
 }

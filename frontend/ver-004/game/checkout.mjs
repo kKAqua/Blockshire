@@ -14,9 +14,10 @@ export function describe({target,method,args},addresses){
     const operator=Object.entries(addresses||{}).find(([,address])=>address===args[0])?.[0]
     return (operator||'Contract')+' · '+args[0].slice(0,6)+'…'+args[0].slice(-4)
   }
-  if(target==='Wardrobe'&&method==='buy')return 'Mint 1 × '+(args[0]>1000n?'Furniture':'Apparel')+' #'+args[0]+' · '+args[1]+' SEED to the treasury'
-  if(target==='Wardrobe'&&method==='arrange')return 'House #'+args[0]+' · Save layout with '+args[1].length+' pieces · No SEED fee'
-  if(target==='Wardrobe')return method==='claim'?'Claim original clothing · Character #'+args[0]:
+  if((target==='Apparel'||target==='Furniture')&&method==='buy')return 'Mint 1 × '+target+' #'+args[0]+' · '+args[1]+' SEED to the treasury'
+  if(target==='Furniture'&&method==='arrange')return 'House #'+args[0]+' · Save layout with '+args[1].length+' pieces · No SEED fee'
+  if(target==='Furniture')return 'Claim bed and wardrobe · House #'+args[0]
+  if(target==='Apparel')return method==='claim'?'Claim original clothing · Character #'+args[0]:
     'Character #'+args[0]+' · Hair '+(args[1][2]||'—')+' · Dye #'+args[1][3].toString(16).padStart(6,'0')+' · Eyes '+(args[1][4]||'—')
   if(target==='Village'){
     if(method==='brew')return 'Brew '+args[0]+' × Wheat Beer · Farm #6100'

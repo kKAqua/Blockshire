@@ -7,9 +7,14 @@ interface IBoundCharacters {
     function wardrobe() external view returns (address);
 }
 
+interface IBoundHouses {
+    function furniture() external view returns (address);
+}
+
 /// Currency vaults can hold an ERC721 and forward it to a wish winner.
 /// Accept only equipment transferred by that same collection, never loose items.
 abstract contract BoundReceiver is IERC1155Receiver {
+    function _houses() internal view virtual returns (address);
     function _actors() internal view virtual returns (address);
 
     function supportsInterface(bytes4 key) external pure returns (bool) {
@@ -17,7 +22,8 @@ abstract contract BoundReceiver is IERC1155Receiver {
     }
 
     function _checkBound(address operator) private view {
-        require(operator == _actors() && msg.sender == IBoundCharacters(operator).wardrobe());
+        if (operator == _actors()) require(msg.sender == IBoundCharacters(operator).wardrobe());
+        else require(operator == _houses() && msg.sender == IBoundHouses(operator).furniture());
     }
 
     function onERC1155Received(address operator, address, uint256, uint256, bytes calldata)

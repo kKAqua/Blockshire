@@ -6,7 +6,7 @@ import {outfits,headwear} from '../game/wardrobe-art.mjs'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 
-const goods=shopItems(outfits,headwear),a={Seed:'coin',Wardrobe:'shop',Marketplace:'other'}
+const goods=shopItems(outfits,headwear),a={Seed:'coin',Furniture:'shop',Apparel:'clothes',Marketplace:'other'}
 const fixture=goods.find(r=>r.id===1002)
 const unit=10n**18n
 const at={blockTag:127}
@@ -25,7 +25,7 @@ test('the clothing and furniture shops use disjoint authored IDs and positive wh
 test('the wallet checks listing, funds and allowance together, then rechecks the reviewed purchase',async()=>{
   let terms=[36n,20n,0n,true],allowance=0n,balance=100n*unit
   const session={account:'player',a,provider:{getBlockNumber:()=>at.blockTag},c:{
-    Wardrobe:{listings:(id,pin)=>{assert.equal(id,1002n);assert.deepEqual(pin,at);return terms}},
+    Furniture:{listings:(id,pin)=>{assert.equal(id,1002n);assert.deepEqual(pin,at);return terms}},
     Seed:{
       balanceOf:(wallet,pin)=>{assert.equal(wallet,'player');assert.deepEqual(pin,at);return balance},
       allowance:(wallet,spender,pin)=>{
@@ -38,7 +38,7 @@ test('the wallet checks listing, funds and allowance together, then rechecks the
   const quote=()=>purchasePlan(session,fixture,offer)
   const {steps,validate}=await quote()
   assert.deepEqual(steps,[{target:'Seed',method:'approve',args:['shop',36n*unit]},
-    {target:'Wardrobe',method:'buy',args:[1002n,36n]}])
+    {target:'Furniture',method:'buy',args:[1002n,36n]}])
   assert(validPlan(a,steps))
   await validate()
   allowance=36n*unit
@@ -55,20 +55,21 @@ test('the wallet checks listing, funds and allowance together, then rechecks the
 
 test('no naked approvals, unreviewed quantities, administrator methods or cross-contract purchases',()=>{
   const [grant,buy]=[{target:'Seed',method:'approve',args:['shop',36n*unit]},
-    {target:'Wardrobe',method:'buy',args:[1002n,36n]}]
+    {target:'Furniture',method:'buy',args:[1002n,36n]}]
   for(const args of [[0n,36n],[106n,36n],[1000n,36n],[1256n,36n],[1n,0n],[1n,240001n],[1n,36n,2n]])assert(!validPlan(a,[{...buy,args}]))
   for(const plan of [[grant],[grant,grant,buy],[buy,buy],[buy,grant],[{...grant,args:['other',36n*unit]},buy],
     [{...grant,args:['shop',37n*unit]},buy],[{...buy,method:'configure'}]])assert(!validPlan(a,plan))
   assert(validPlan(a,[buy]))
-  assert(!validPlan({...a,Wardrobe:null},[buy]))
+  assert(!validPlan({...a,Furniture:null},[buy]))
 })
 
-test('arrangement checks house, starter fixtures, per-house room ranges and packet widths',()=>{
-  const arrange=(house,props)=>validPlan(a,[{target:'Wardrobe',method:'arrange',args:[house,props,0n]}])
+test('arrangement checks house, bound inventory, per-house room ranges and packet widths',()=>{
+  const arrange=(house,props)=>validPlan(a,[{target:'Furniture',method:'arrange',args:[house,props,0n]}])
   assert(arrange(0n,[]))
   assert(arrange(1n,[0x90000001n,0x90000002n,4n]))
   assert(arrange(2n,[0x98000001,0x98000002,0x20000002]))
-  for(const props of [[0],[3<<27|1],[0x80000003],[0x80000001,0x80000001],[1<<18|768<<8|1],[-1],[1n<<32n],Array(65).fill(1)])
+  assert(arrange(0n,[0x80000003,0x80000001,0x80000001]))
+  for(const props of [[0],[3<<27|1],[0x80000000],[1<<18|768<<8|1],[-1],[1n<<32n],Array(65).fill(1)])
     assert(!arrange(0n,props))
   assert(!arrange(3n,[1]))
 })
@@ -140,4 +141,19 @@ test('practice panel confirms both item types and displays the new balance and i
   assert.equal(state.market.ops,36+fixture.price)
   assert.equal(state.furniture[2],1)
   assert(host.all().some(el=>el.textContent?.includes('#1002')&&el.textContent.includes('Owned 1')))
+})
+
+test('an Apparel approval cannot fund Furniture and vice versa',()=>{
+  for(const item of goods){
+    const furniture=item.id>1000
+    const target=furniture?'Furniture':'Apparel',other=furniture?'Apparel':'Furniture'
+    assert.equal(item.collection,target)
+    const permit=key=>({target:'Seed',method:'approve',args:[a[key],unit]})
+    const buy={target,method:'buy',args:[BigInt(item.id),1n]}
+    assert(validPlan(a,[permit(target),buy]))
+    assert(!validPlan(a,[permit(other),buy]))
+    assert(!validPlan(a,[permit(other),{...buy,target:other}]))
+  }
+  assert(!validPlan(a,[{target:'Apparel',method:'arrange',args:[0n,[],1n]}]))
+  assert(!validPlan(a,[{target:'Furniture',method:'arrange',args:[1n,[0x80000011],1n]}]))
 })

@@ -1,4 +1,4 @@
-import {HOMES,FURNITURE,bedroom,stock,unpack,pack,objects,sortObjects,oriented,elementary,size,tileBox,supports,surface,carry} from './furniture.mjs?v=home5'
+import {HOMES,FURNITURE,bedroom,stock,unpack,pack,toggleBond,isBound,objects,sortObjects,oriented,elementary,size,tileBox,supports,surface,carry} from './furniture.mjs?v=home5'
 import {sheets} from './furniture-sprites.mjs'
 import {roomItems,resetRoom} from './interior.mjs?v=home5'
 import {allowed,snap,rotateAt} from './room-grid.mjs?v=home5'
@@ -148,7 +148,14 @@ export function decorate(world,{house,room,pose,decor,inventory,mode,save,valid=
   }
   popup('Move','Move selected',()=>{ghost=current;hideTools();message('Choose a new spot.')})
   popup('R','Rotate selected',rotatePiece)
-  const copy=popup('+','Place another',()=>choose(current,false))
+  const copy=popup('+','Place another',()=>choose(current))
+  const bond=popup('Bind','Bind to house',()=>{
+    if(current?.index==null||loading||failed)return
+    const index=current.index,next=words.slice()
+    next[index]=toggleBond(next[index])
+    change(next,index)
+  })
+  bond.className='home-bond'
   popup('Box','Store selected',putAway)
   const status=el(main,'div','home-note')
   status.setAttribute('aria-live','polite')
@@ -162,13 +169,26 @@ export function decorate(world,{house,room,pose,decor,inventory,mode,save,valid=
   })
   toggle.setAttribute('aria-pressed','true')
   const clear=button(bar,'Clear room',()=>change(words.filter(n=>unpack(n).room!==room)))
-  const basicsButton=room===bedroom(house)&&button(bar,'Restore basics',()=>change(resetRoom(house,room,words)))
+  const basicsButton=room===bedroom(house)&&button(bar,'Restore basics',()=>{
+    const next=resetRoom(house,room,words)
+    if(!enough(next))return message('You need a free original bed and curtain wardrobe to restore this room.',true)
+    change(next)
+    message('Bed and wardrobe bound to the house. Other room items returned to your bag.')
+  })
   el(main,'small','home-foot',studio?'Editor samples · Session only':mode==='practice'?'Practice · Session only':'Placed NFTs are reserved in your wallet')
   const selections=()=>roomItems(house,room,words)
   const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i])
   const changed=()=>!same(words,decor)
   const peers=()=>selections().filter(p=>p.index!==current?.index)
-  const available=(p,basic)=>Number(basic?1:inventory[p.id]||0)-objects(words,house).filter(o=>o.id===p.id&&o.starter===basic).length
+  const available=p=>Number(inventory[p.id]||0)-words.filter(w=>(w&255)===p.id).length
+  function enough(next){
+    const counts={}
+    return next.every(word=>{
+      const id=word&255
+      counts[id]=(counts[id]??0)+1
+      return counts[id]<=Number(inventory[id]||0)
+    })
+  }
   function message(text,error=false){
     status.textContent=text;status.classList.toggle('bad',error)
   }
@@ -176,9 +196,15 @@ export function decorate(world,{house,room,pose,decor,inventory,mode,save,valid=
   function showTools(){
     if(!current||current.index==null||ghost){hideTools();return}
     pop.hidden=false
-    copy.disabled=current.starter||available(current,false)<=0
-    pop.style.left=Math.max(21,Math.min(79,current.x/768*100))+'%'
-    pop.style.top=Math.max(16,(current.y-current.height-8)/512*100)+'%'
+    copy.disabled=available(current)<=0
+    bond.disabled=loading||failed
+    bond.textContent=current.bound?'Unbind':'Bind'
+    bond.title=current.bound?'Unbind · Keep this NFT if you sell the house':'Bind · Transfer this NFT with the house'
+    bond.setAttribute('aria-label',current.bound?'Unbind from house':'Bind to house')
+    bond.setAttribute('aria-pressed',String(current.bound))
+    const inset=Math.min(50,(pop.offsetWidth/2+2)*100/Math.max(1,art.clientWidth))
+    pop.style.left=Math.max(inset,Math.min(100-inset,current.x/768*100))+'%'
+    pop.style.top=Math.max((pop.offsetHeight+2)*100/Math.max(1,art.clientHeight),16,(current.y-current.height-8)/512*100)+'%'
   }
   function change(next,index){
     if(next.length>64){message('Maximum 64 pieces per house.',true);return}
@@ -208,6 +234,7 @@ export function decorate(world,{house,room,pose,decor,inventory,mode,save,valid=
   }
   async function submit(){
     if(!changed()||saving||loading||failed||closing)return
+    if(!enough(words)){message('Insufficient furniture. Refresh the inventory.',true);return}
     if(!valid()){message('This house changed. Cancel and reopen Decorate.',true);return}
     saving=true;root.inert=true
     message(mode==='wallet'?'Confirm the layout in your wallet.':'Saving layout…')
@@ -219,9 +246,9 @@ export function decorate(world,{house,room,pose,decor,inventory,mode,save,valid=
     catch{message('Layout not saved. Check your inventory and retry.',true)}
     finally{saving=false;if(!closing){root.inert=false;art.focus({preventScroll:true})}}
   }
-  function choose(spec,starter){
-    if(!available(spec,starter))return
-    current=oriented({...stock(spec.id,house,starter),id:spec.id,room,turn:0,starter})
+  function choose(spec){
+    if(available(spec)<=0)return
+    current=oriented({...stock(spec.id),id:spec.id,room,turn:0,bound:false})
     ghost=null
     refresh()
     if(lastSpot)preview(lastSpot)
@@ -230,16 +257,15 @@ export function decorate(world,{house,room,pose,decor,inventory,mode,save,valid=
     const offset=list.scrollTop
     const query=search.value.trim().toLowerCase()
     const choices=[]
-    function add(id,starter){
-      const p={...stock(id,house,starter),id,starter},group=family(p)
-      if(!starter&&!inventory[id]||p.kind==='bed'&&room!==bedroom(house))return
+    function add(id){
+      const p={...stock(id),id,bound:false},group=family(p)
+      if(!inventory[id]||p.kind==='bed'&&room!==bedroom(house))return
       if(filter!=='All'&&filter!==group)return
       const name=p.name.toLowerCase()
-      if(query&&!(name+' '+group.toLowerCase()+' '+(starter?'basic':1000+p.sku)).includes(query))return
-      choices.push({p,group:starter?'House basics':group,n:available(p,starter)})
+      if(query&&!(name+' '+group.toLowerCase()+' '+(1000+p.sku)).includes(query))return
+      choices.push({p,group,n:available(p)})
     }
-    if(room===bedroom(house)){add(1,true);add(2,true)}
-    for(const p of FURNITURE)add(p.id,false)
+    for(const p of FURNITURE)add(p.id)
     if(loading||failed){
       list.replaceChildren()
       el(list,'div','home-empty',loading?'Reading your furniture…':'Could not read your furniture. Close and retry.')
@@ -248,19 +274,19 @@ export function decorate(world,{house,room,pose,decor,inventory,mode,save,valid=
     list.replaceChildren()
     count.textContent=selections().length+' in room'
     folded.setAttribute('aria-pressed',String(grouped))
-    for(const g of grouped?['House basics',...groups]:['All pieces']){
+    for(const g of grouped?groups:['All pieces']){
       const rows=choices.filter(r=>!grouped||r.group===g)
       if(!rows.length)continue
       const heading=el(list,'div','home-label',g)
       el(heading,'span',null,String(rows.length))
       const section=el(list,'div','home-tray')
       for(const {p,n} of rows){
-        const b=button(section,'',()=>choose(p,p.starter),'home-tile')
-        b.dataset.sku=p.sku;b.dataset.starter=Number(p.starter)
+        const b=button(section,'',()=>choose(p),'home-tile')
+        b.dataset.sku=p.sku
         b.disabled=n<=0
         const text=p.name+' · '+caption(p)+' · '+(n?'×'+n:'Placed')
         b.setAttribute('aria-label',text);b.title=text
-        b.setAttribute('aria-pressed',String(current?.id===p.id&&current?.starter===p.starter))
+        b.setAttribute('aria-pressed',String(current?.id===p.id))
         el(b,'small','home-size',caption(p))
         const img=el(b,'img')
         img.alt='';img.draggable=false;img.src=p.art
@@ -309,6 +335,8 @@ export function decorate(world,{house,room,pose,decor,inventory,mode,save,valid=
       const b=el(stage,'button','home-piece')
       b.setAttribute('aria-label',p.name);b.type='button'
       b.dataset.index=p.index
+      b.dataset.bound=String(p.bound)
+      b.title=p.name+(p.bound?' · Bound to house':' · Stays in wallet')
       b.setAttribute('aria-pressed',String(p.index===current?.index))
       position(b,p)
       b.onpointerenter=()=>{if(!current&&!drag)paintZone(shade,p)}
@@ -337,8 +365,8 @@ export function decorate(world,{house,room,pose,decor,inventory,mode,save,valid=
     clear.disabled=failed||loading||!selections().length
     done.textContent=changed()?(mode==='wallet'?'Save on chain':'Save & exit'):'Done'
     selected.textContent=current?.name??title
-    label.textContent=current?caption(current)+'  ·  '+facing[current.turn]+'  ·  '+(current.starter?'Basic':'#'+(1000+current.id)):words.length+' / 64 in house'
-    message(!current?'Choose furniture or drag a placed piece.':current.index==null?'Point to place · R to rotate · Esc to cancel.':'Drag to move · R to rotate · Del to store.')
+    label.textContent=current?caption(current)+'  ·  '+facing[current.turn]+'  ·  '+'#'+(1000+current.id)+(current.bound?' · Bound':' · Unbound'):words.length+' / 64 placed · '+words.filter(isBound).length+' bound'
+    message(!current?'Choose furniture or drag a placed piece.':current.index==null?'Point to place · R to rotate · Esc to cancel.':current.bound?'Bound · Transfers with this house.':'Unbound · Stays in your wallet when the house sells.')
   }
   function refresh(){draw();controls();renderList()}
   function point(e){
@@ -449,6 +477,7 @@ export function decorate(world,{house,room,pose,decor,inventory,mode,save,valid=
     if(closing||!root.isConnected)return
     const {left:x,top:y,width,height}=art.getBoundingClientRect()
     if(!width||!height)return
+    if(!pop.hidden)showTools()
     const held=stage.querySelector('.held')
     const removed=held?new Set(heldSet().map(q=>q.index)):null
     const draft=held?words.filter((_,i)=>!removed.has(i)):words
@@ -480,6 +509,7 @@ export function decorate(world,{house,room,pose,decor,inventory,mode,save,valid=
     if(e.key==='Escape'){e.preventDefault();if(current)cancel();else finish()}
     if(loading||failed)return
     if(e.key==='r'||e.key==='R'){e.preventDefault();rotatePiece()}
+    if((e.key==='b'||e.key==='B')&&current?.index!=null&&!ghost){e.preventDefault();bond.click()}
     if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();putAway()}
   }
   active={finish}

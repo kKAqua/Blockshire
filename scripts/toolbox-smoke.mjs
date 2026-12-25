@@ -106,6 +106,12 @@ async function checkInteriors(){
     const cabinet=decorate.locator('.home-stage .home-piece[data-index="1"]')
     const rotate=button(decorate.locator('.home-side'),'Rotate')
     await cabinet.click()
+    const bond=decorate.locator('.home-pop .home-bond')
+    assert.equal(await cabinet.getAttribute('data-bound'),'true')
+    await bond.click()
+    assert.equal(await cabinet.getAttribute('data-bound'),'false')
+    await bond.click()
+    assert.equal(await cabinet.getAttribute('data-bound'),'true')
     for(const turn of [1,2,3,0]){
       await rotate.click()
       assert.equal(await cabinet.getAttribute('data-turn'),String(turn),

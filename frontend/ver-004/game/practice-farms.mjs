@@ -24,7 +24,7 @@ export function farmSettings(bridge){
   return {limit,perType:valid(record?.perType,1,limit)?record.perType:1,types:[...types.values()]}
 }
 
-export function practiceFarms(s,{region=0,house=0,hero=0,rows=[],bridge,defaults,cap,query=new URLSearchParams()}={}){
+export function practiceFarms(s,{region=0,house=0,hero=0,rows=[],bridge,defaults,cap,interiors,query=new URLSearchParams()}={}){
   let settings,active,character=hero
   const known=new Map(),team=new Map(),bindings=new Map()
   const equipped=s.estates=new Map(),stored=s.lands=new Map()
@@ -128,7 +128,9 @@ export function practiceFarms(s,{region=0,house=0,hero=0,rows=[],bridge,defaults
   }
   function grantHouse(id,minSerial){
     check(valid(id,0,homes.length-1),'Unknown practice house.')
-    return mint(1,id,minSerial)
+    const key=mint(1,id,minSerial)
+    interiors?.issue(s,key,id)
+    return key
   }
   function available(token,except){
     if(!houses.has(token))return false
@@ -250,7 +252,7 @@ export function practiceFarms(s,{region=0,house=0,hero=0,rows=[],bridge,defaults
     const fee=animalFee(price,s.market.p2pBps)
     const land=category===2?stored.get(token):null
     const revision=land?JSON.stringify([land.plots.map(p=>[p.locked,p.used,p.plantedAt,p.boosted,p.lastWater,p.dead,p.mature,p.harvestsLeft,p.units]),
-      land.pens.map(p=>[p.locked,p.feeder]),land.repaired]):''
+      land.pens.map(p=>[p.locked,p.feeder]),land.repaired]):interiors?.revision(token)??''
     return {category,token,price,other,fee,revision}
   }
   function trade(q){
@@ -264,6 +266,7 @@ export function practiceFarms(s,{region=0,house=0,hero=0,rows=[],bridge,defaults
       if(category===2&&equipped.has(token))remove(token)
       if(category===1)for(const [key,home] of bindings)if(home===token)detach(key)
     }
+    if(category===1)interiors?.transfer(s,token,other)
     buyer.seed-=price
     seller.seed=Math.round((seller.seed+price-live.fee)*100)/100
     receipt(s,live.fee)

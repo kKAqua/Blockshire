@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {bindWardrobe,readWardrobe,clothing,wardrobePlan} from '../game/wardrobe-wallet.mjs'
+import {bindWardrobe,bindFurniture,readWardrobe,clothing,wardrobePlan} from '../game/wardrobe-wallet.mjs'
 import {validPlan,verifyTargets} from '../game/actions.mjs'
 import {initialLook} from '../game/wardrobe-art.mjs'
 
-const addresses={Genesis:'game',GenesisCharacters:'actors',Wardrobe:'room'}
+const addresses={Genesis:'game',GenesisCharacters:'actors',Apparel:'room'}
 const at={blockTag:25}
 test('only published wardrobe code with matching character, pool and game can be used',async()=>{
   for(const bad of ['code','game','characters','pool',null]){
@@ -18,16 +18,16 @@ test('only published wardrobe code with matching character, pool and game can be
     const result=bindWardrobe({a,c,provider},{codeHash:'good'},Contract,v=>v,at)
     if(bad){
       await assert.rejects(result,/verified/)
-      assert(!a.Wardrobe&&!c.Wardrobe)
+      assert(!a.Apparel&&!c.Apparel)
     }else{
       assert.deepEqual(await result,{address:'room',codeHash:'good'})
-      assert.equal(a.Wardrobe,'room')
+      assert.equal(a.Apparel,'room')
     }
   }
 })
 test('later IDs use their permanent race and all balances and looks share a block',async()=>{
   const pinned=(result)=>(...args)=>{assert.deepEqual(args.at(-1),at);return result}
-  const c={GenesisCharacters:{identity:pinned([2n,5n])},Wardrobe:{
+  const c={GenesisCharacters:{identity:pinned([2n,5n])},Apparel:{
     balanceOfBatch:(owners,ids,block)=>{
       assert.equal(owners.length,16)
       assert(owners.every(o=>o==='player'))
@@ -52,16 +52,37 @@ test('saving is one typed request without approvals, race, bonuses or an arbitra
   assert(validPlan(addresses,steps))
   assert(validPlan(addresses,wardrobePlan(actor).steps))
   assert(!validPlan(addresses,[save,save]))
-  assert(!validPlan({...addresses,Wardrobe:null},steps))
+  assert(!validPlan({...addresses,Apparel:null},steps))
   for(const method of ['setApprovalForAll','mint','transition','transferFrom'])assert(!validPlan(addresses,[{...save,method}]))
   for(const [key,value] of [[0,12],[1,6],[2,0],[3,0x1000000],[4,9],[5,1],[6,true],[7,'race']]){
     const invalid=structuredClone(save)
     invalid.args[1][key]=value
     assert(!validPlan(addresses,[invalid]))
   }
-  const m={addresses,codeHashes:addresses,wardrobe:{address:'room',codeHash:'room'}}
+  const m={addresses,codeHashes:addresses,apparel:{address:'room',codeHash:'room'}}
   for(const bad of Object.values(addresses)){
     const provider={getBlockNumber:()=>25,getCode:k=>k===bad?'changed':k}
     await assert.rejects(verifyTargets(addresses,m,steps,provider,x=>x),/changed/)
+  }
+})
+
+test('furniture is verified separately from apparel and must belong to this house collection',async()=>{
+  for(const bad of ['same','foreign','code','well',null]){
+    const a={...addresses,Houses:'houses'}
+    const c={Houses:{furniture:()=>bad==='same'?'room':'decor'},Genesis:{wishingPool:()=>'well'}}
+    function Contract(address){
+      return address==='well'?{furniture:()=>bad==='well'?'other':'decor'}:
+        {houses:()=>bad==='foreign'?'other':'houses',game:()=>'game'}
+    }
+    const provider={getCode:(id,tag)=>{assert.equal(id,'decor');assert.equal(tag,25);return bad==='code'?'bad':'ok'}}
+    const result=bindFurniture({a,c,provider},{codeHash:'ok'},Contract,x=>x,at)
+    if(bad){
+      await assert.rejects(result,/verified/)
+      assert(!a.Furniture&&!c.Furniture)
+    }else{
+      assert.deepEqual(await result,{address:'decor',codeHash:'ok'})
+      assert.equal(a.Furniture,'decor')
+      assert.equal(a.Apparel,'room')
+    }
   }
 })

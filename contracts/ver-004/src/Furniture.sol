@@ -1,0 +1,185 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.30;
+
+import {ShopCollection} from "./ShopCollection.sol";
+import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
+import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
+
+interface IFurnishedHouses {
+    function ownerOf(uint256 id) external view returns (address);
+    function furniture() external view returns (address);
+    function interiorChanged(uint256 id) external;
+}
+interface IRoomGame { function homestead() external view returns (IRoomHome); }
+interface IRoomHome { function farmRoster() external view returns (IRoomRoster); }
+interface IRoomRoster { function bedRemoved(address owner, uint256 house) external; }
+
+/// A room belongs to a full house token, never to its design or the editor session.
+/// A placed copy remains in its owner's ERC-1155 balance. Only the house hook
+/// may move reserved copies and only the bound subset travels with the house.
+contract Furniture is ShopCollection {
+    string public constant name = "BlockShire Furniture";
+    string public constant symbol = "BSFUR";
+    IFurnishedHouses public houses;
+
+    // Bits 0..7 design (token - 1000), 8..17 X, 18..25 Y, 26 rear,
+    // 27..29 room, 30 side, 31 bound. Eight placements per storage word.
+    // Version zero has never been issued. Version one uses the immutable
+    // two-piece plan below to avoid two cold SSTOREs during random delivery.
+    struct Interior {
+        uint96 version;
+        bool bed;
+        uint32[] props;
+    }
+    mapping(uint256 => Interior) private interiors;
+    event Arranged(address indexed player, uint256 indexed house, uint256 version);
+    error InvalidPlacement();
+
+    constructor(address collection, address round) ShopCollection(round) {
+        houses = IFurnishedHouses(collection);
+    }
+
+    function _linked() internal view override returns (bool) {
+        return houses.furniture() == address(this);
+    }
+
+    function _valid(uint256 item) internal pure override returns (bool) {
+        return item > 1000 && item <= 1255;
+    }
+
+    function issued(uint256 house) public view returns (bool) {
+        return interiors[house].version != 0;
+    }
+
+    function hasWardrobe(address player) external view returns (bool) {
+        return worn[player][1002] != 0 || worn[player][1018] != 0;
+    }
+
+    function hasBed(uint256 house) external view returns (bool) {
+        return interiors[house].bed;
+    }
+
+    function _starter(uint32 design) private pure returns (uint32[] memory words) {
+        words = new uint32[](2);
+        // Bedroom templates: Hearth, Royal canopy, Forest bed + Curtain wardrobe.
+        if (design == 0) (words[0], words[1]) = (2189646849, 2181264898);
+        else if (design == 1) (words[0], words[1]) = (2458080785, 3593694722);
+        else if (design == 2) (words[0], words[1]) = (2594418209, 3734226434);
+        else revert InvalidPlacement();
+    }
+
+    function layout(uint256 house) public view returns (uint256 revision, uint32[] memory props) {
+        Interior storage scene = interiors[house];
+        revision = scene.version;
+        if (revision == 1) return (1, _starter(uint32(house)));
+        props = scene.props;
+    }
+
+    /// One-time delivery for a house minted before linking or to a contract
+    /// wallet. No ERC-1155 receiver callback on the random draw path.
+    function claim(uint256 house) external nonReentrant {
+        if (!_linked() || houses.ownerOf(house) != msg.sender) revert Unauthorized();
+        if (issued(house)) revert Unavailable();
+        _issue(msg.sender, house);
+        houses.interiorChanged(house);
+    }
+
+    function _issue(address owner, uint256 house) private {
+        uint32[] memory words = _starter(uint32(house));
+        Interior storage scene = interiors[house];
+        scene.version = 1;
+        scene.bed = true;
+        _deliver(address(0), owner, words);
+        emit Arranged(owner, house, 1);
+    }
+
+    function _deliver(address from, address to, uint32[] memory words) private {
+        uint256[] memory ids = new uint256[](words.length);
+        uint256[] memory units = new uint256[](words.length);
+        for (uint256 i; i < words.length; ++i) {
+            ids[i] = 1000 + uint256(uint8(words[i]));
+            units[i] = 1;
+            ++worn[to][ids[i]];
+        }
+        if (from == address(0)) _mintBatch(to, ids, units, "");
+        else _safeBatchTransferFrom(from, to, ids, units, "");
+    }
+
+    function _bed(uint8 design) private pure returns (bool) {
+        return design == 1 || design == 17 || design == 33;
+    }
+
+    function _release(address player, uint32[] memory props) private {
+        for (uint256 i; i < props.length; ++i) --worn[player][1000 + uint256(uint8(props[i]))];
+    }
+
+    /// Replace every room atomically. Unbinding changes one bit, not custody.
+    /// Clearing a room frees the units but never restores the initial grant.
+    function arrange(uint256 house, uint32[] calldata props, uint256 expectedRevision) external nonReentrant {
+        if (!_linked() || houses.ownerOf(house) != msg.sender) revert Unauthorized();
+        (uint256 version, uint32[] memory prior) = layout(house);
+        if (version != expectedRevision) revert Stale();
+        if (version == 0) revert Unavailable();
+        if (props.length > 64) revert InvalidPlacement();
+        _release(msg.sender, prior);
+        uint256 rooms = 1 + uint256(uint32(house)) * 2;
+        bool bed;
+        for (uint256 i; i < props.length; ++i) {
+            uint32 word = props[i];
+            uint8 design = uint8(word);
+            uint256 x = (word >> 8) & 1023;
+            if (design == 0 || ((word >> 27) & 7) >= rooms || (x >= 768 && x < 800) || x >= 992) {
+                revert InvalidPlacement();
+            }
+            uint256 item = 1000 + uint256(design);
+            if (++worn[msg.sender][item] > balanceOf(msg.sender, item)) revert Unavailable();
+            if (_bed(design)) {
+                uint256 bedroom = uint32(house) == 0 ? 0 : uint256(uint32(house)) + 1;
+                if (((word >> 27) & 7) != bedroom) revert InvalidPlacement();
+                bed = true;
+            }
+        }
+        Interior storage scene = interiors[house];
+        if (scene.bed && !bed) IRoomGame(address(game)).homestead().farmRoster().bedRemoved(msg.sender, house);
+        scene.bed = bed;
+        scene.props = props;
+        emit Arranged(msg.sender, house, ++scene.version);
+        houses.interiorChanged(house);
+    }
+
+    /// Invoked inside the ERC-721 update. A receiver rejection reverts the
+    /// whole sale. Keep the original order, room, facing and coordinates.
+    function transition(address from, address to, uint256 house) external nonReentrant {
+        if (msg.sender != address(houses)) revert Unauthorized();
+        if (from == address(0)) {
+            if (to.code.length == 0 && uint32(house) <= 2) _issue(to, house);
+            return;
+        }
+        (uint256 version, uint32[] memory props) = layout(house);
+        if (version == 0) return;
+        _release(from, props);
+        uint256 count;
+        bool bed;
+        for (uint256 i; i < props.length; ++i) {
+            if (props[i] >> 31 == 0) continue;
+            if (_bed(uint8(props[i]))) bed = true;
+            props[count++] = props[i];
+        }
+        assembly ("memory-safe") { mstore(props, count) }
+        Interior storage scene = interiors[house];
+        scene.props = props;
+        scene.bed = bed;
+        emit Arranged(to, house, ++scene.version);
+        if (count != 0) _deliver(from, to, props);
+    }
+
+    function uri(uint256 item) public pure override returns (string memory) {
+        if (!_valid(item)) revert InvalidPlacement();
+        bytes memory json = abi.encodePacked('{"name":"BlockShire Furniture #', Strings.toString(item),
+            '","image":"https://kkaqua.github.io/Blockshire/ver-004/play/furniture-items/', Strings.toString(item),
+            '.png","description":"Place in a house and choose whether it travels with the house.",',
+            '"attributes":[{"trait_type":"Collection","value":"Furniture"},{"trait_type":"Design","value":',
+            Strings.toString(item - 1000), '}]}');
+        return string.concat("data:application/json;base64,", Base64.encode(json));
+    }
+}

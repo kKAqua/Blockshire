@@ -98,15 +98,29 @@ import {shopItems} from '../../../frontend/ver-004/game/boutique-catalog.mjs'
 import {outfits,headwear,paintItem} from '../../../tools/toolbox/studio/wardrobe-catalog.mjs'
 // Log full runtime fingerprints so pinned release readers can be checked
 // against this exact compiler revision after changes in imported metadata.
-for(const name of ['FarmBalance','AnimalAppraisal','TalentLogic','Wardrobe']){
+for(const name of ['FarmBalance','AnimalAppraisal','TalentLogic','Apparel','Furniture']){
   const compiled=json('out/'+name+'.sol/'+name+'.json')
   console.log('Release implementation',name,keccak256(compiled.deployedBytecode.object))
 }
-const closet = json('out/Wardrobe.sol/Wardrobe.json')
+const goods=shopItems(outfits,headwear).map(({id,name,price,kind,collection})=>({id,name,price,kind,collection}))
+const items=[...outfits,...headwear.map(({id,name})=>({id:id+100,name}))]
+// The public merchandise list is a shared catalog, never an address or an ABI.
+// Only a verified parent/child pair can authorize a purchase or issue.
+function merchandise(name){
+  const compiled=json('out/'+name+'.sol/'+name+'.json')
+  for(const [file,source] of Object.entries(compiled.metadata.sources)){
+    if(file.startsWith('src/')&&keccak256(readFileSync(file))!==source.keccak256)
+      throw Error('Rebuild '+name+' after editing '+file)
+  }
+  const entries=goods.filter(item=>item.collection===name)
+  if(!entries.length||entries.some(item=>(item.id>1000)!==(name==='Furniture')))throw Error('Invalid '+name+' merchandise catalog')
+  return {abi:compiled.abi,codeHash:keccak256(compiled.deployedBytecode.object)}
+}
+if(goods.some(item=>!['Apparel','Furniture'].includes(item.collection)))throw Error('Missing collection on shop item')
 const data = {
-  wardrobe:{goods:shopItems(outfits,headwear).map(({id,name,price,kind})=>({id,name,price,kind})),
-    items:[...outfits,...headwear.map(({id,name})=>({id:id+100,name}))],
-    abi:closet.abi,codeHash:keccak256(closet.deployedBytecode.object)},
+  wardrobe:{goods,items},
+  apparel:{...merchandise('Apparel'),items},
+  furniture:merchandise('Furniture'),
   rows,
   beer:{collection:'Farm',id:'6100',category:'Product',name:'Wheat Beer',zh:'小麦啤酒',
     image:beverageAsset('items/6100.svg'),metadata:beverageAsset(beerPath),path:beerPath},

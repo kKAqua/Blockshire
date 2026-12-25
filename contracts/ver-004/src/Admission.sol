@@ -23,6 +23,7 @@ interface ITreasuryFactory {
 }
 
 interface IBoundWishes {
+    function houses() external view returns (address);
     function characters() external view returns (address);
     function seed() external view returns (Seed);
     function wishingPool() external view returns (address);
@@ -33,6 +34,10 @@ interface IReservedAssets {
 }
 
 contract Treasury is Ownable2Step, ERC721Holder, BoundReceiver {
+    function _houses() internal view override returns (address) {
+        return game.houses();
+    }
+
     function _actors() internal view override returns (address) {
         return game.characters();
     }

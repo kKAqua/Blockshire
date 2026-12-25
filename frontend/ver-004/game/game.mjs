@@ -1,5 +1,5 @@
 import {decorate,arranging,stopDecorating} from './decorate.mjs?v=home5'
-import {furnitureBag,arrangePlan} from './interior.mjs'
+import {furnitureBag,arrangePlan,claimHomePlan} from './interior.mjs'
 import {renderWardrobe} from './wardrobe.mjs'
 import {applyLook} from './wardrobe-art.mjs'
 import {wardrobePlan} from './wardrobe-wallet.mjs'
@@ -137,6 +137,7 @@ function open(section,detail={}){
     if(sceneKind!=='room'||!current?.state.playing)return
     const home=current.state.journey.interior
     if(!home)return toast('Furniture requires a round with the home collection enabled.')
+    if(!home.issued)return send(claimHomePlan(home.token))
     const [,house]=worldGear(current.state),scene=sceneId,room=Number(scene.split('-').at(-1))
     const valid=()=>session===current&&sceneId===scene&&current.state.journey.interior?.token===home.token
     return decorate(world,{house,room,pose:detail.pose,decor:home.decor,inventory:furnitureBag(current,home),
@@ -148,6 +149,7 @@ function open(section,detail={}){
   if(section==='wardrobe'){
     const gear=current?.state.journey.wardrobe
     if(!gear)return open('profile')
+    if(!current.state.journey.hasWardrobe)return toast('Place a wardrobe in one of your houses first.')
     const host=sheet('Dressing Room','wardrobe')
     const onBack=()=>open('profile')
     const page=dialog={section,detail,onBack}
@@ -335,7 +337,7 @@ function renderWorld(s){
   const [hero,house,region]=worldGear(s)
   const frame=s.live||s
   routeGate??=connectFarm()
-  const options={hero,house,region,decor:s.journey.interior?.decor,restAvailable:!!s.vitals,
+  const options={hero,house,region,decor:s.journey.interior?.decor??[],restAvailable:!!s.vitals,
     sleeping:!!s.vitals?.sleeping&&s.vitals.house===Number(s.journey.draws[1].equippedToken),mail:s.mail,night:frame.calendar.night,dayBlock:Number(frame.calendar.dayBlock),weather:['fair','rain','thunder','snow'][frame.weather],
     plots:s.journey.garden.plots,hasSickle:s.items[6]>0n,pens:s.ranch.pens,followers:s.ranch.followers,
     project:design.project,cast:design.cast,art:design.art}

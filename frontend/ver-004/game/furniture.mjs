@@ -61,28 +61,47 @@ export const HOMES=[['hearth-room'],['great-room','harvest-kitchen','canopy-suit
   ['root-hall','alchemy-study','garden-loft','bough-bedroom','observatory']]
 export const bedroom=house=>[0,2,3][house]
 export const background=sheet=>new URL('./interiors/'+sheet+'.webp',import.meta.url).href
-export const stock=(id,house=0,starter=false)=>FURNITURE[starter&&id===1?house*16:id-1]
+export const stock=id=>FURNITURE[id-1]
 export const elementary=({kind})=>kind==='wall'||kind==='shelf'
+// Every placement reserves one NFT. Bit 31 binds this copy to the house.
 // Keep the original 32-bit layout words readable. In the new format X
 // 800..991 is a 4 px column, Y is an even scanline plus a rear-view bit.
 // The 30th bit still selects the facing within a front or rear pair.
-export function pack({id,x,y,room,flip,starter,turn}){
+export function pack({id,x,y,room,flip,bound,turn}){
   if(turn!=null){
     if(!Number.isInteger(turn)||turn<0||turn>3||!Number.isFinite(x)||x<0||x>764||!Number.isFinite(y)||y<0||y>510)throw RangeError('Invalid room anchor')
     x=800+Math.round(x/4)
     y=Math.round(y/2)|((turn&2)<<7)
     flip=turn&1
   }
-  return (id|(x<<8)|(y<<18)|(room<<27)|(+!!flip<<30)|(+!!starter<<31))>>>0
+  return (id|(x<<8)|(y<<18)|(room<<27)|(+!!flip<<30)|(+!!bound<<31))>>>0
 }
 export function unpack(value){
   const n=Number(value),x=n>>>8&1023,y=n>>>18&511,flip=!!(n&0x40000000)
-  const slot={id:n&255,x,y,room:n>>>27&7,flip,starter:n>=2**31}
+  const slot={id:n&255,x,y,room:n>>>27&7,flip,bound:n>=2**31}
   return x>=800&&x<992?{...slot,x:(x-800)*4,y:(y&255)*2,turn:(y>>8)*2+Number(flip)}:slot
 }
 export function basics(house){
   const coords=[[[240,320],[344,256]],[[216,320],[312,280]],[[568,336],[664,328]]][house]
-  return coords.map(([x,y],i)=>pack({id:i+1,x,y,room:bedroom(house),starter:true,turn:house>0&&i===1?3:0}))
+  return coords.map(([x,y],i)=>pack({id:i?2:1+house*16,x,y,room:bedroom(house),bound:true,turn:house>0&&i===1?3:0}))
+}
+export const isBound=word=>(Number(word)>>>31)===1
+export const toggleBond=word=>(Number(word)^0x80000000)>>>0
+export const hasCloset=words=>words?.some(word=>stock(Number(word)&255)?.kind==='wardrobe')??false
+export const hasBed=(words,token)=>words?.some(word=>{
+  const p=unpack(word)
+  return stock(p.id)?.kind==='bed'&&p.room===bedroom(Number(token)%2**32)
+})??false
+export function bundleSummary(words){
+  const pieces=words.filter(isBound)
+  if(!pieces.length)return 'Unfurnished sale · No furniture transfers.'
+  const groups=new Map()
+  for(const word of pieces){
+    const {id,room}=unpack(word)
+    const name=(stock(id)?.name??'Furniture')+' #'+(1000+id)+' · room '+(room+1)
+    groups.set(name,(groups.get(name)??0)+1)
+  }
+  return 'Included · '+pieces.length+' bound · '+[...groups].map(([name,n])=>name+(n>1?' ×'+n:'')).join(' / ')+'.'
 }
 export function direction(p){return p.turn??Number(!!p.flip)}
 export function size(p){
@@ -97,8 +116,8 @@ export function oriented(p){
 }
 export function objects(words,house){
   return (words??basics(house)).slice(0,64).map((word,index)=>{
-    const p=unpack(word),spec=stock(p.id,house,p.starter)
-    if(!spec||!HOMES[house]?.[p.room]||p.x>=768||p.starter&&(p.id>2||p.room!==bedroom(house)))return null
+    const p=unpack(word),spec=stock(p.id)
+    if(!spec||!HOMES[house]?.[p.room]||p.x>=768)return null
     return oriented({...p,...spec,id:p.id,index})
   }).filter(Boolean)
 }

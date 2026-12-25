@@ -68,7 +68,9 @@
 #room-layout .home-piece:focus-visible{clip-path:none;outline:2px solid #ffda83}
 #room-layout .home-stage .home-ghost{z-index:3;pointer-events:none;opacity:.88}
 .home-ghost.bad{filter:sepia(.8) saturate(4) hue-rotate(-35deg)}
-.home-pop{position:absolute;z-index:4;transform:translate(-50%,-100%);gap:3px;background:#f6e4bf;border:2px solid #583731;box-shadow:0 3px #351a22a0;padding:3px;border-radius:5px}
+.home-pop{width:max-content;max-width:100%;position:absolute;z-index:4;transform:translate(-50%,-100%);gap:3px;background:#f6e4bf;border:2px solid #583731;box-shadow:0 3px #351a22a0;padding:3px;border-radius:5px}
+.home-pop .home-bond{background:#3c725b;color:#fff7d5;border-color:#356449}
+.home-pop .home-bond[aria-pressed=true]{background:#edc07d;color:#523324;border-color:#9e643a}
 .home-pop button{font-size:13px;min-height:26px;padding:2px 6px;border:1px solid #ab794e}
 .home-note{min-height:20px;text-align:center;color:#f6dfb4;font-size:14px;line-height:1.2}
 .home-note.bad{color:#ff9d85}
@@ -165,3 +167,8 @@
 @media(prefers-reduced-motion:reduce){
  #room-layout .home-side,#room-layout .home-main,#room-layout .home-stage{transition:none;animation:none}
 }
+
+.house-tour{margin:.45rem 0;min-width:0}
+.house-tour summary{color:#ffe097;font-size:.95em;cursor:pointer}
+.house-tour small{display:block;margin:.65rem 0 .25rem;text-transform:capitalize}
+.house-tour canvas{display:block;width:100%;height:auto;max-width:768px;image-rendering:pixelated;background:#000;border-radius:6px}

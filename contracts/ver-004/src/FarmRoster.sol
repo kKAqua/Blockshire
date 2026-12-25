@@ -24,7 +24,11 @@ interface IRosterWildlife {
 interface IRosterWorkshop {
     function checkpointFarm(address player) external;
 }
+interface IRosterDecor {
+    function hasBed(uint256 house) external view returns (bool);
+}
 interface IRosterAssets {
+    function furniture() external view returns (IRosterDecor);
     function ownerOf(uint256 id) external view returns (address);
 }
 interface IRosterPolicy { function releaseFarmAnimals(address player) external; }
@@ -118,6 +122,16 @@ contract FarmRoster {
         id = box.start + offset;
         if (box.start == 0 || id > _batch()) revert MissingAsset();
     }
+    function hasBed(uint256 house) external view returns (bool) {
+        IRosterDecor room = home.houses().furniture();
+        return address(room) == address(0) || room.hasBed(house);
+    }
+
+    function bedRemoved(address player, uint256 house) external {
+        require(msg.sender == address(home.houses().furniture()));
+        _wake(player, house);
+    }
+
     function _wake(address player, uint256 house) private {
         address desk = home.currency().monetary();
         if (desk != address(0)) IVitalLink(desk).village().interrupt(player, house);

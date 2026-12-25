@@ -14,6 +14,7 @@ interface IBrewGoods {
     function issueBeer(address player, uint256 units) external;
 }
 interface IVitalRoster {
+    function hasBed(uint256 house) external view returns (bool);
     function list(address player) external view returns (uint256[] memory);
     function houseOf(address player, uint256 key) external view returns (uint256);
 }
@@ -242,7 +243,7 @@ abstract contract Vitality is IVitality {
             if(roster.houseOf(msg.sender,keys[i])==house){bound=true; break;}
         }
         (State memory s,)=_project(msg.sender);
-        if(!bound || s.resting || s.energy>=uint256(rules[0])*POINT) revert InvalidRest();
+        if(!bound || !roster.hasBed(house) || s.resting || s.energy>=uint256(rules[0])*POINT) revert InvalidRest();
         _checkpoint(s);
         s.resting=true;
         s.house=house;

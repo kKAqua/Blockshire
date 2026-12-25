@@ -97,13 +97,20 @@ export async function candidate(provider, bytes, digest, creationHash) {
   const pool=new Contract(address,artifact.abi,pinned)
   for(const [getter,name] of Object.entries({game:'Genesis',home:'Homestead',store:'OfficialStore',seed:'Seed'}))
     check(await pool[getter]()===a[name],'WishingPool binding mismatch: '+getter)
-  const closet=json(artifactPath('src/Wardrobe.sol','Wardrobe'))
+  const closet=json(artifactPath('src/Apparel.sol','Apparel'))
   const roomAddress=getAddress(await pool.wardrobe())
   const room=new Contract(roomAddress,closet.abi,pinned)
   const collection=new Contract(a.GenesisCharacters,abi.GenesisCharacters,pinned)
   check(roomAddress===await collection.wardrobe() && roomAddress===getCreateAddress({from:address,nonce:1}) &&
     await pinned.getCode(roomAddress)===closet.deployedBytecode.object && await room.game()===a.Genesis &&
-    await room.characters()===a.GenesisCharacters,'Wardrobe binding mismatch')
+    await room.characters()===a.GenesisCharacters,'Apparel binding mismatch')
+  const decor=json(artifactPath('src/Furniture.sol','Furniture'))
+  const furnitureAddress=getAddress(await pool.furniture())
+  const furniture=new Contract(furnitureAddress,decor.abi,pinned)
+  const houses=new Contract(a.Houses,abi.Houses,pinned)
+  check(furnitureAddress===await houses.furniture() && furnitureAddress===getCreateAddress({from:address,nonce:2}) &&
+    await pinned.getCode(furnitureAddress)===decor.deployedBytecode.object && await furniture.game()===a.Genesis &&
+    await furniture.houses()===a.Houses,'Furniture binding mismatch')
   check(await pool.DISCARD_VERSION()===1n && (await provider.getBlock(blockTag))?.hash===final.hash,
     'Unexpected discard version or changed snapshot')
   return {...m,wishingPool:{address,codeHash}}

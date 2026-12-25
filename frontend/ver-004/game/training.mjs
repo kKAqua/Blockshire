@@ -13,7 +13,8 @@ import {allFields,talentNames,flatten,specialRow,petBase} from '../talents.mjs'
 import {practiceRelease} from './practice-release.mjs?v=multifarm1'
 import {practiceFarms,propertyCaps} from './practice-farms.mjs?v=multifarm1'
 import {renderCharacterName,characterStarter} from './admission.mjs?v=genesis1'
-import {localHomes} from './interior.mjs'
+import {FURNITURE,hasBed,bundleSummary} from './furniture.mjs'
+import {localHomes,showBundle} from './interior.mjs'
 import {decorate,arranging,stopDecorating} from './decorate.mjs?v=home5'
 import {renderWardrobe,practiceWardrobe} from './wardrobe.mjs'
 import {renderFarmBag} from './atlas.mjs?v=multifarm1'
@@ -114,7 +115,10 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
     return allFields.flatMap((k,i)=>values[k]?[{name:talentNames[i],bps:values[k]}]:[])
   }
   const cap=()=>editorMode?petPreview()[15]:7500
-  const farms=practiceFarms(s,{region,house,hero:guest?null:hero,rows:design.rows,bridge,query,defaults,cap})
+  // Studio samples use a disposable balance like purchases, never virtual
+  // fixtures. Starter pairs are granted once by each house mint.
+  if(editorMode)s.furniture=Object.fromEntries(FURNITURE.map(p=>[p.id,8]))
+  const farms=practiceFarms(s,{interiors:homes,region,house,hero:guest?null:hero,rows:design.rows,bridge,query,defaults,cap})
   const releases=practiceRelease(s,farms,{bridge,query})
   region=farms.region
   house=farms.house
@@ -131,7 +135,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
   let followLimit=editorMode?petPreview()[16]:1
   const equippedHouse=()=>farms.roster().bindings.find(b=>b.key===farms.active)?.house
   const snapshot=()=>({
-    decor:homes.decor(equippedHouse(),house??0),
+    decor:homes.decor(equippedHouse()),
     restAvailable:farms.playable,sleeping:projected(s.vitals).sleeping&&s.vitals.house===equippedHouse(),
     plots:s.plots,pens:s.pens,weather:s.rain?'rain':'fair',night:timing()>=450,
     dayBlock:timing(),lightStep:2000,mail:releases.unread(),hasSickle:s.tools[4]>0,
@@ -350,6 +354,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
   function open(section,detail={},notice=''){
     if(ended||arranging())return
     if(section==='wish')return openPool()
+    if(section==='wardrobe'&&!homes.hasWardrobe())return toast('Place a wardrobe in one of your houses first.')
     if(section==='decorate'&&site!=='room')return
     if(!farms.playable&&!['confirmName','release','bag','releaseFarm','profile','wardrobe','album','forecast','market','propertyReview','animalReview','animalOrder'].includes(section))
       return open('bag',{},'Equip a character, a farm and a house to resume.')
@@ -359,8 +364,8 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
     if(section==='npc'&&site!==[null,'tavern','market','market'][detail.npcId])return open('map')
     if(section==='decorate'){
       const key=equippedHouse(),room=Number(sceneId.split('-').at(-1))
-      return decorate(world,{house,room,pose:detail.pose,decor:homes.decor(key,house),
-        inventory:homes.inventory(key,s.furniture,editorMode),mode:editorMode?'editor':'practice',
+      return decorate(world,{house,room,pose:detail.pose,decor:homes.decor(key),
+        inventory:homes.inventory(key,s.furniture),mode:editorMode?'editor':'practice',
         save:words=>{
           if(ended||key!==equippedHouse()||site!=='room')return false
           homes.save(key,words);repaint();toast('Room saved for this session.');return true
@@ -446,13 +451,16 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
         repaint()
         open('vitals',{},'Editor preview · Rest or eat to recover.')
       }:null
-      currentPanel.status=statusPanel(host,{practice:true,v:projected(s.vitals),sceneId,house:equippedHouse(),
+      currentPanel.status=statusPanel(host,{practice:true,bed:hasBed(homes.decor(equippedHouse()),equippedHouse()),v:projected(s.vitals),sceneId,house:equippedHouse(),
         rows:design.rows,travel,stock:i=>s[foodKeys[i]],preview,beer:s.beer,
         submit(method,i,n){
           if(!host.isConnected||ended)return
           if(method==='eat')act(s,'eat',foodIds[i],n)
           else if(method==='drinkBeer')drinkBeer(s,beerRevision)
-          else if(method==='sleep')rest(s.vitals,equippedHouse())
+          else if(method==='sleep'){
+            if(!hasBed(homes.decor(equippedHouse()),equippedHouse()))throw Error('Place a bed in your bedroom first.')
+            rest(s.vitals,equippedHouse())
+          }
           else wakeUp(s.vitals)
           repaint()
           if(method==='eat'||method==='drinkBeer')open('vitals')
@@ -672,7 +680,11 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
           (land?.pens.filter(p=>!p.locked).length??0)+' pens · '+(land?.pens.filter(p=>p.feeder).length??0)+' feeders · '+
           (land?.repaired?'Crossing repaired':'Unrepaired crossing'))
         line('Crops, cleared plots, pens, feeder unlocks and repairs follow this farm. The house, animals, pets and unused food stay with their owner. Unfinished production ends.','warn')
-      }else line('Only this house moves. The farm and its crops stay with the seller.')
+      }else{
+        line(bundleSummary(homes.decor(token)),'study-note')
+        showBundle(host,token,homes.decor(token))
+        line('Bound furniture keeps its room, position and direction. Other furniture, the farm and its crops stay with the seller.')
+      }
       const actions=nav()
       const label=node(actions,'label','Practice price · SEED ')
       const price=node(label,'input')
@@ -846,7 +858,8 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
     }
     if(section==='profile'){
       const actions=nav()
-      button(actions,'Dressing Room',()=>open('wardrobe'))
+      if(homes.hasWardrobe())button(actions,'Dressing Room',()=>open('wardrobe'))
+      else line('Place a wardrobe in one of your houses to open the Dressing Room.')
       if(farms.playable)see(actions,'Food & rest','vitals')
       if(editorMode&&farms.playable){
         const group=nav()
@@ -1248,7 +1261,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
     discard:()=>{if(!farms.playable)return;back(null);showDiscard({host:sheet('Trash Bin','discard'),practice:s,design,editorMode,repaint,toast,close})},
     wish:openPool,
     profile:()=>({...sharedProfile({hero,house,region,plots:s.plots,pens:s.pens,repaired:!!paid(region)}),
-      pets:farms.pets(),look:wardrobe.look(hero),decor:homes.decor(equippedHouse(),house??0)})
+      pets:farms.pets(),look:wardrobe.look(hero),decor:homes.decor(equippedHouse())})
   })
   // Direct room previews must not launch and immediately dispose a farm iframe.
   const startRoom=!attachWorld&&!startPlaza&&start?.startsWith('room-')?start:null

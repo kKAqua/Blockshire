@@ -74,6 +74,10 @@ abstract contract TreasuryWithdrawals is ReentrancyGuard {
 
 /// @dev Outstanding NPC rewards remain reserved against all pool outflows.
 contract BuybackTreasury is TreasuryWithdrawals, BoundReceiver {
+    function _houses() internal view override returns (address) {
+        return address(OfficialStore(store).home().houses());
+    }
+
     function _actors() internal view override returns (address) {
         return address(OfficialStore(store).home().characters());
     }

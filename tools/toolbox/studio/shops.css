@@ -75,3 +75,7 @@ button.shop-sprite{cursor:pointer}
  .shop-pieces button{padding:5px;font-size:12px}
  .shop-angle,.shop-footprint{font-size:11px}
 }
+
+.shop-info .shop-binding{margin:8px auto 0;max-width:46ch;color:var(--paper);text-wrap:pretty}
+#houseFurniture .shop-tabs{justify-content:start;margin:9px 0;column-gap:16px}
+#houseFurniture a{color:var(--gold);font-size:14px}

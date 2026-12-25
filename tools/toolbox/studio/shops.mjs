@@ -1,18 +1,15 @@
 // The game catalog supplies all art and IDs. Local offers affect only the
 // Editor listing label, never the artwork, price on chain or token supply.
-import {outfits,headwear,paintItem} from './wardrobe-catalog.mjs'
-import {shopItems} from '../../ver-004/play/boutique-catalog.mjs?v=iso5'
+import {paintItem} from './wardrobe-catalog.mjs'
+import {goods,collections,byId,collectionItems,starterHome} from './shop-catalog.mjs?v=collections1'
 import {furnitureViews} from './furniture-views.mjs?v=iso5'
 import {decorate} from './icons.mjs'
 
 const bs=window.BS
 await bs.ready
-const goods=shopItems(outfits,headwear)
-const categories=['Furniture','Outfits','Headwear']
-const group=item=>item.id>1000?'Furniture':item.id>100?'Headwear':'Outfits'
-const furniture=goods.filter(item=>group(item)==='Furniture')
+const furniture=collectionItems('Furniture')
 const query=new URLSearchParams(location.search)
-let selected=goods.find(i=>i.id===Number(query.get('item')))??furniture[0]
+let selected=byId(query.get('item'))??(query.get('studio')==='apparel'?goods[0]:furniture[0])
 let turn=/^[0-3]$/.test(query.get('turn'))?Number(query.get('turn')):0
 let display
 
@@ -58,6 +55,7 @@ const viewer=el(stage,'div',null,'shop-viewer')
 const info=el(stage,'div',null,'shop-info')
 const price=el(info,'p')
 const listing=el(info,'small')
+const binding=el(info,'small',null,'shop-binding')
 const controls=el(stage,'div',null,'shop-tabs')
 const manage=el(controls,'a','Manage listing','metal gold')
 const visit=el(controls,'a','Visit shop','metal')
@@ -94,7 +92,13 @@ function paint(){
   const position=furniture.indexOf(item)
   previous.hidden=next.hidden=position<0
   name.textContent=item.name
-  summary.textContent='#'+item.id+'  /  '+item.kind+'  /  ERC-1155'
+  document.querySelector('#studioType').dispatchEvent(new CustomEvent('collection',{detail:item.collection}))
+  summary.textContent=item.collection+' #'+item.id+'  /  '+item.kind+'  /  ERC-1155'
+  const home=starterHome(item.id)
+  binding.textContent=item.collection==='Furniture'
+    ?(home?'Included with '+home+' at mint, placed and bound. ':'')+
+      'Bind to keep it in place when the house changes hands. Unbound pieces stay with the seller.'
+    :'Outfits and headwear share one collection. Bind a worn item to transfer it with the character.'
   if(position>=0){
     summary.textContent+='  /  '+(position+1)+' of '+furniture.length
     display=furnitureViews({el,host:viewer,item,turn,change,download})
@@ -109,7 +113,7 @@ function paint(){
   updateListing()
   manage.href='../../ver-004/?goods='+item.id+'#wardrobe'
   visit.href='../../editor/?view=play&version=004&plaza=1&spot='+(item.id>1000?'furnisher':'tailor')
-  for(const button of tools.children)button.setAttribute('aria-pressed',String(button.dataset.kind===group(item)))
+  for(const button of tools.children)button.setAttribute('aria-pressed',String(button.dataset.kind===item.collection))
   for(const button of list.children)button.setAttribute('aria-pressed',String(Number(button.dataset.id)===item.id))
 }
 function reveal(){
@@ -148,10 +152,10 @@ function populate(){
   search.value=''
   empty.hidden=true
   list.replaceChildren()
-  for(const item of goods.filter(x=>group(x)===group(selected))){
+  for(const item of collectionItems(selected.collection)){
     const card=el(list,'button')
     card.dataset.id=item.id
-    card.dataset.search=('#'+item.id+' '+item.name+' '+item.kind).toLowerCase()
+    card.dataset.search=('#'+item.id+' '+item.name+' '+item.kind+' '+item.collection).toLowerCase()
     art(card,item)
     el(card,'small','#'+item.id)
     el(card,'strong',item.name)
@@ -161,12 +165,12 @@ function populate(){
   paint()
   reveal()
 }
-for(const kind of categories){
-  const b=el(tools,'button',kind,'metal')
+for(const kind of collections){
+  const b=el(tools,'button',kind+' · '+collectionItems(kind).length,'metal')
   b.dataset.kind=kind
   b.onclick=()=>{
-    if(group(selected)===kind)return
-    selected=goods.find(i=>group(i)===kind)
+    if(selected.collection===kind)return
+    selected=collectionItems(kind)[0]
     populate()
     url()
     if(stage.getBoundingClientRect().top<0)stage.scrollIntoView({block:'start'})

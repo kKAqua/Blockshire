@@ -22,18 +22,18 @@
 node scripts/verify-wishing-pool.mjs --rpc "$BASE_SEPOLIA_RPC" --base-sha256 "$BASE_SHA256" --tx "$CREATE_TX" "$MANIFEST" > manifest-with-wish.json
 ```
 
-许愿池的第一个子合约是本轮 Wardrobe。绑定前确认角色合集来自同一构建。调用 `Genesis.bindWishingPool` 时一并绑定，不增加额外签名。建议在创世抽取开放前完成。已在本轮铸造的角色可领取一次初始装扮，合约钱包需要支持 ERC-1155 接收。Dashboard 的「资产 → 换衣间」仅在角色、许愿池、装扮合约相互指向且运行码匹配后才允许管理员另行发行。旧版已部署角色没有转移钩子，无法通过前端更新接入。
+WishingPool 依次创建两个 ERC-1155 合约。第一个是 Apparel，第二个是 Furniture。核验创建交易、运行码与本轮地址后，用 Genesis.bindWishingPool 一次绑定。检查 GenesisCharacters.wardrobe() 对应 WishingPool.wardrobe()，Houses.furniture() 对应 WishingPool.furniture()。在开放抽取前完成。本轮绑定前已铸造或发往合约钱包的初始套装可由持有人另行领取一次。旧部署无法原地升级。
 
 复核 `wishingPool.address` 和 `wishingPool.codeHash` 后，再用扩展清单固定玩家端摘要。未通过核验时禁用许愿及垃圾箱相关签名。
 
 ## 广场商店和室内布置验收
 
-服装店和家具店共用上述 Wardrobe 地址及 ERC-1155 余额。首次接入需要包含本次实现的新轮次，既有部署无法原地升级。用同一轮次的构建核对两家店、角色合集及许愿池。服装 ID 为 1–11，头饰为 101–105，家具为 1001–1255。家具图像按合约 ID 发布到 `play/furniture-items/<id>.png`。
+两店分别核验合约地址、余额、授权和销售计数。Apparel 包含衣物 1–11、头饰 101–105。Furniture 当前目录为 1001–1064，协议预留至 1255。
 
 - 确认素材和目录后，由 Genesis 管理员调用 `configure(item, price, cap, active)`。每件定价为 1–240,000 的整数 SEED，累计销售上限为 1–4,294,967,295。合约初始没有开放任何款式。下架再上架保留已售计数，销售上限不能低于已售数。初始装备和管理员赠送单独统计，销售上限不代表 NFT 总供应上限。
-- 已激活钱包对已验证的 Wardrobe 地址授权本次应付的 SEED 最小单位，调用 `buy(item, expectedPrice)` 买一件。检查 `Purchased` 和 `TransferSingle`、钱包实收与金库实收。费用全额转入 Genesis Treasury，沿用日结归集。暂停模块 4、价格不符、售罄或收件合约拒收时整笔购买回滚。单独签署的代币授权不会随失败的购买撤回。
-- `layout(house)` 用完整房屋 token ID 读取版本和摆件，版本 0 表示默认房间，非零版本的空数组表示主动清空。仅持有人能调用 `arrange(house, props, expectedRevision)`。每座房屋最多 64 件。每个 uint32 从低到高为款式编号 8 位、横坐标 10 位、纵坐标 9 位、房间编号 3 位、镜像标志 1 位、基础家具标志 1 位。非基础家具对应合约 ID 为 1000 加款式编号。卧室各允许一张基础床和一个基础布帘衣柜，不产生 NFT。
-- 用同款不同序号的两间房验收。已摆放的 NFT 留在原钱包，`worn(wallet, item)` 汇总各房屋占用数量，收起后才能单独转出。转让房屋时依据房屋合约的 `outflow` 使原布局失效，家具立刻释放给原钱包。新持有人看到默认布局。买回房屋不会复活之前的摆放记录。
+- 已激活钱包对所购款式对应的已验证合约地址授权本次应付的 SEED 最小单位，调用 `buy(item, expectedPrice)` 买一件。检查 `Purchased` 和 `TransferSingle`、钱包实收与金库实收。费用全额转入 Genesis Treasury，沿用日结归集。暂停模块 4、价格不符、售罄或收件合约拒收时整笔购买回滚。单独签署的代币授权不会随失败的购买撤回。
+- Furniture.layout(house) 返回全屋版本和摆件。版本 0 表示尚未领取，1 表示已发放初始套装，后续允许空数组。arrange(house, props, expectedRevision) 校验房主、版本、房间和数量。最多 64 件。每个 uint32 的 0–7 位是款号，8–17 位是 X，18–25 位是 Y，26 和 30 位组合表示四向，27–29 位是房间，31 位标记绑定。家具 ID 为款号加 1000。模块 X 存为 800 加格数，每格 4 像素，Y 每格 2 像素。
+- 验收同款不同编号的房屋。worn(wallet,item) 跨房汇总占用。解除绑定后仍留在房内，收纳后才能单独转出。装修变更使旧挂单失效。绑定件随房原位交割，未绑定件留在卖方，拒收时整笔回滚。转回时不重复获赠。
 
 ## Base Sepolia 测试部署
 

@@ -148,14 +148,14 @@ Higher donations increase the relative odds of costly prizes. Each successful wi
 Use the green bin by the Player Market lamp, east of the fountain. Choose backpack NFTs, edit quantities and review the batch before confirming. Characters, houses and farms are protected. Unequip pets at Camp first. The bin accepts unredeemed vouchers and rejects numbered animals. The transfer is final. You receive no SEED or prize and spend no monthly wish. Incoming NFTs join the treasury at their official prices and are available for future wishes. They start unlisted. Transfers invalidate affected listings. Tools keep their wear and lose stored water. Separate approvals can remain if you cancel the final transfer.
 
 <a id="wardrobe"></a>
-## Dressing Room
+## Furnished homes\n\nGenesis homes include a bed (1001, 1017 or 1033) and a curtain wardrobe (1002), placed and bound. Standard wallets receive them at mint. Contract wallets and houses minted before linking have a one-time claim. Saving checks the full house ID and revision and invalidates existing listings. Bound pieces move with their room, position and facing intact. Unbound pieces stay with the seller. Store a piece to transfer it separately. Sleep requires a placed bed.\n\n## Dressing Room
 
-Open your character menu and choose **Dressing Room**. Try on items, turn around and check the walk cycle before committing a single look. The Editor and public practice use disposable samples. A connected game reads balances and character identity at the same block.
+Use a placed wardrobe in your home to open **Dressing Room**. Try on items, turn around and check the walk cycle before committing a single look. The Editor and public practice use disposable samples. A connected game reads balances and character identity at the same block.
 
 - Race and native features are permanently tied to the character. Later generations use their registered race. Hair, dye and eye color are editable character properties, with no separate tokens. Zero has a fixed mechanical rig.
 - Outfits (ERC-1155 IDs 1–11) and headwear (101–105) each occupy one copy per character. Remove an item to free it for another character or an independent transfer. Empty slots read `NULL`.
 - Bound items transfer with the character. Unbound items come off and stay in the previous wallet. A recipient that rejects the equipment reverts the whole transfer. Saving invalidates outstanding character sale quotes.
-- The round links its wardrobe once through the Wishing Pool. New characters minted to standard wallets receive their original bound pieces. Existing characters in that round and characters minted to contract wallets can claim once. The round owner can issue additional copies.
+- Outfits and headwear share the Apparel ERC-1155 contract. Furniture has separate balances and approvals. New characters minted to standard wallets receive their original bound pieces. Existing characters in that round and characters minted to contract wallets can claim once. The round owner can issue additional copies.
 - Cosmetic changes affect no gameplay bonus, official price, treasury prize or SEED balance. Network fees apply on chain.
 
 <a id="equipment"></a>

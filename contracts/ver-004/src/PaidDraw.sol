@@ -430,7 +430,7 @@ contract PaidDraw is ReentrancyGuard {
             emit Reserved(ticket, t.tokenId);
             if (gasleft() > 160_000) {
                 uint256 gasBudget = gasleft() - 45_000;
-                try this.deliver{gas: gasBudget > 400_000 ? 400_000 : gasBudget}(ticket) {} catch {}
+                try this.deliver{gas: gasBudget > 520_000 ? 520_000 : gasBudget}(ticket) {} catch {}
             }
         } while (received[settled + 1] && gasleft() > 220_000);
     }

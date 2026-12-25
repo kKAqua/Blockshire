@@ -42,16 +42,17 @@ export async function showBoutique(id,{sheet,back,session,shopDemo,sendShop,toas
         owned:home?state.furniture?.[item.id-1000]??0:inventory[item.id]??0}))
     }else{
       const {account,c,provider}=session
-      if(!c.Wardrobe?.listings){add(host,'p','This round has no verified shop.');return}
+      const collection=home?c.Furniture:c.Apparel
+      if(!collection?.listings){add(host,'p','This round has no verified shop.');return}
       add(host,'p','Checking stock and prices…')
       try{
         const at={blockTag:await provider.getBlockNumber()}
-        const [held,funds]=await Promise.all([c.Wardrobe.balanceOfBatch(items.map(()=>account),items.map(i=>i.id),at),
+        const [held,funds]=await Promise.all([collection.balanceOfBatch(items.map(()=>account),items.map(i=>i.id),at),
           c.Seed.balanceOf(account,at)])
         const terms=[]
         for(let j=0;j<items.length;j+=8){
           if(!valid())return
-          terms.push(...await Promise.all(items.slice(j,j+8).map(item=>c.Wardrobe.listings(item.id,at))))
+          terms.push(...await Promise.all(items.slice(j,j+8).map(item=>collection.listings(item.id,at))))
         }
         balance=Number(funds/10n**16n)/100
         rows=items.map((item,i)=>({item,offer:listing(terms[i]),owned:held[i]})).filter(x=>x.offer.active)
@@ -91,7 +92,7 @@ export async function showBoutique(id,{sheet,back,session,shopDemo,sendShop,toas
     thumb(details,item)
     const about=add(details,'div')
     add(about,'strong',item.name)
-    add(about,'small','#'+item.id+' · '+item.kind+' · Owned '+owned)
+    add(about,'small',item.collection+' #'+item.id+' · '+item.kind+' · Owned '+owned)
     add(about,'small',offer.sample?'Sample · '+offer.price+' SEED':
       !offer.active?'Off sale':Math.max(0,offer.cap-offer.sold)+' of '+offer.cap+' left')
     const enough=balance>=offer.price

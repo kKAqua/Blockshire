@@ -1,3 +1,4 @@
+import {hasBed} from './furniture.mjs'
 import {renderDrink} from './beer-ui.mjs'
 import {beerPlan} from './beer.mjs'
 import {appetite,condition,foodIds,foodNames,foodKeys,serving,usefulUnits,roomId,roomName,nowSeconds,sleepRate,readVitals} from './vitality.mjs'
@@ -73,7 +74,7 @@ export function awayPreview(v){
 function stockOf(s,i){
   return i===3?s.goods[12]:s.journey.garden.stock[16+foodIds[i]-4000]
 }
-export function statusPanel(host,{v,house,sceneId,rows,travel,submit,stock,preview,beer,paused=false,practice=false}){
+export function statusPanel(host,{v,house,sceneId,rows,travel,submit,stock,preview,beer,bed=true,paused=false,practice=false}){
   const r=v.rules
   const box=make(host,'div',null,'vital-detail')
   meters(box)
@@ -90,7 +91,7 @@ export function statusPanel(host,{v,house,sceneId,rows,travel,submit,stock,previ
   const speed=show(3600*sleepRate(r,house)/(10000*r[3]))
   const left=duration(Math.max(0,v.fullAt-nowSeconds()))
   const note=asleep?roomName(v.house)+' · '+left+' remaining. Rest ends automatically.':
-    natural+' '+name+' · '+speed+' stamina/hour in bed.'
+    natural+(bed?' '+name+' · '+speed+' stamina/hour in bed.':' Place a bed in this bedroom to sleep.')
   const text=make(host,'p',note,'study-note')
   const loss=make(host,'small',satietyNote(v),'muted')
   const controls=make(host,'div',null,'actions study-controls')
@@ -104,11 +105,11 @@ export function statusPanel(host,{v,house,sceneId,rows,travel,submit,stock,previ
     finally{pending=false}
   }
   if(asleep)button(controls,'Wake up',()=>run('wake'),false)
-  else if(sceneId===home){
+  else if(bed&&sceneId===home){
     const full=v.stamina>=100*r[0]
     button(controls,full?'Stamina full':'Sleep here',()=>run('sleep'),false).disabled=full
   }
-  if(sceneId!==home&&(!asleep||v.house===house))button(controls,'Go to bed',()=>travel(home),false)
+  if(sceneId!==home&&(!asleep||v.house===house))button(controls,bed?'Go to bed':'Go to bedroom',()=>travel(home),false)
   button(controls,'Visit tavern',()=>travel('tavern'))
   make(host,'small',practice?'Rest and hunger use real time while this practice session is open. Skipping game ticks has no effect on them.':
     'Rest and hunger continue offline. Working or eating wakes you up.','muted')
@@ -187,6 +188,6 @@ export function liveStatus(host,ctx,sceneId){
       }})
     if(ok&&!eating)ctx.close()
   }
-  const update=statusPanel(host,{v,house,sceneId,rows,travel,submit,beer:s.beer,paused:s.trade,stock:i=>stockOf(s,i)})
+  const update=statusPanel(host,{v,house,bed:hasBed(s.journey.interior?.decor,house),sceneId,rows,travel,submit,beer:s.beer,paused:s.trade,stock:i=>stockOf(s,i)})
   ctx.onClock(()=>{if(host.isConnected&&update(s.vitals))ctx.open('vitals')})
 }

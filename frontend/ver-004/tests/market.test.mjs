@@ -355,3 +355,20 @@ test('Wheat Beer goes through player listings and partial purchases only',async(
   assert.equal(buy.steps.at(-1).method,'buy')
   await assert.rejects(shopQuote(ctx,3,'Farm',6100),/player market/)
 })
+
+test('house orders show only bound furnishings and revalidate the layout revision before payment',async()=>{
+  const ctx=setup()
+  ctx.provider={getBlockNumber:()=>120}
+  Object.assign(ctx.m.order,{asset:a.Houses,tokenId:0n,remaining:1n,quantity:1n})
+  let version=2n
+  ctx.c.Furniture={layout:(id,at)=>{
+    assert.equal(id,0n);assert.equal(at.blockTag,120)
+    return [version,[2189646849n,2n]]
+  },issued:()=>true}
+  const plan=await orderPlan(ctx,1,ctx.m.order,'1','buy')
+  assert.match(plan.summary,/Hearth bed #1001/)
+  assert.doesNotMatch(plan.summary,/1002/)
+  await plan.validate()
+  version++
+  await assert.rejects(plan.validate(),/changed/)
+})

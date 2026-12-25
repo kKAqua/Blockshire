@@ -1,8 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
-import {HOMES,FURNITURE,background,bedroom,basics,pack,unpack,objects} from '../game/furniture.mjs'
-import {placement,localHomes,readInterior,arrangePlan,furnitureBag,resetRoom} from '../game/interior.mjs'
+import {HOMES,FURNITURE,background,bedroom,basics,pack,unpack,objects,toggleBond,hasBed,isBound,bundleSummary} from '../game/furniture.mjs'
+import {placement,localHomes,readInterior,arrangePlan,furnitureBag,resetRoom,claimHomePlan} from '../game/interior.mjs'
 import {roomScene} from '../game/world/index.mjs'
 import {validPlan} from '../game/actions.mjs'
 import {PORTALS} from '../game/room-plans.mjs'
@@ -34,27 +34,88 @@ test('all 64 sprites, empty plates, walk areas, bedroom anchors and visitor isol
 })
 
 test('position words round trip, saved empty differs from new home, partial redecorating preserves adjacent rooms',async()=>{
-  const p={x:767,y:511,flip:true,starter:false,room:4,id:64}
+  const p={x:767,y:511,flip:true,bound:false,room:4,id:64}
   assert.deepEqual(unpack(pack(p)),p)
   const token=2n**32n+2n
-  const blank=await readInterior({layout:()=>[0n,[]]},token,{})
-  assert.equal(blank.decor.length,2)
-  const emptied=await readInterior({layout:()=>[9n,[]]},token,{})
+  const blank=await readInterior({layout:()=>[0n,[]],issued:()=>false},token,{})
+  assert.equal(blank.decor.length,0)
+  assert.equal(blank.issued,false)
+  const emptied=await readInterior({layout:()=>[9n,[]],issued:()=>true},token,{})
   assert.deepEqual(emptied.decor,[])
   assert.deepEqual(resetRoom(2,3,[pack(p)]),[pack(p),...basics(2)])
   const plan=arrangePlan(emptied,[pack(p),...basics(2)])
   assert.deepEqual(plan.steps[0].args,[token,[pack(p),...basics(2)],9n])
-  assert.equal(validPlan({Wardrobe:'room'},plan.steps),true)
+  assert.equal(validPlan({Furniture:'room'},plan.steps),true)
 })
 
-test('placed copies in other houses are not available and a basic fixture never consumes inventory',async()=>{
+test('all placed copies including house grants reserve real inventory',async()=>{
   const homes=localHomes(),n=pack({id:2,room:0,x:400,y:343})
   homes.save(0,[...basics(0),n])
-  assert.equal(homes.inventory(1,{2:1},false)[2],0)
-  assert.equal(homes.inventory(0,{2:1},false)[2],1)
-  const c={Wardrobe:{
+  assert.equal(homes.inventory(1,{2:2})[2],0)
+  assert.equal(homes.inventory(0,{2:2})[2],2)
+  const c={Furniture:{
     balanceOfBatch:(_,ids)=>ids.map(i=>i===1002?3n:0n),worn:()=>2n
   }}
   const counts=await furnitureBag({c,account:'owner',provider:{getBlockNumber:()=>10}},{decor:homes.decor(0,0)})
-  assert.equal(counts[2],2)
+  assert.equal(counts[2],3)
+})
+
+test('the three house grants use the exact two ERC-1155 IDs, anchors and binding words',()=>{
+  const expected=[[2189646849,2181264898],[2458080785,3593694722],[2594418209,3734226434]]
+  for(const [design,pair] of expected.entries()){
+    assert.deepEqual(basics(design),pair)
+    assert.deepEqual(pair.map(n=>unpack(n).id),[1+16*design,2])
+    assert(pair.every(isBound))
+    assert(hasBed(pair,2**32+design))
+    assert(!hasBed([pair[1]],design))
+    assert(validPlan({Furniture:'f'},claimHomePlan(2**32+design).steps))
+  }
+  for(let id=1;id<=64;++id)for(let turn=0;turn<4;++turn){
+    const word=pack({id,turn,room:0,x:360,y:256})
+    const bound=toggleBond(word)
+    assert.deepEqual(unpack(bound),{...unpack(word),bound:true})
+    assert.equal(toggleBond(bound),word)
+    assert(validPlan({Furniture:'f'},arrangePlan({token:0,version:1},[bound]).steps))
+  }
+})
+
+test('house sales transfer bound copies only, keep exact layout, reject stale quotes and never reissue',async()=>{
+  const {practiceFarms}=await import('../game/practice-farms.mjs')
+  const {funded}=await import('./helpers/equipped.mjs')
+  const {act}=await import('../game/practice.mjs')
+  const s=funded(true),homes=localHomes()
+  const f=practiceFarms(s,{interiors:homes,house:1})
+  act(s,'invite')
+  assert.equal(s.furniture[17],1)
+  assert.equal(s.furniture[2],1)
+  assert.throws(()=>homes.issue(s,1,1),/already/)
+  assert(homes.hasWardrobe())
+  const prior=f.quote(1,1,80)
+  const [bed,closet]=homes.decor(1)
+  s.furniture[9]=2
+  const stool=pack({id:9,room:1,x:400,y:302,turn:3,bound:true})
+  homes.save(1,[toggleBond(bed),closet,stool,pack({id:9,room:0,x:290,y:330,turn:1})])
+  assert.throws(()=>f.trade(prior),/changed/)
+  f.trade(f.quote(1,1,80))
+  assert(!homes.hasWardrobe())
+  assert.equal(s.furniture[9],1)
+  assert.equal(s.furniture[2],0)
+  assert.equal(s.furniture[17],1)
+  assert.deepEqual(homes.decor(1),[closet,stool])
+  assert.doesNotMatch(bundleSummary(homes.decor(1)),/1017/)
+  f.trade(f.quote(1,1,80,true))
+  assert.deepEqual(homes.decor(1),[closet,stool])
+  assert.equal(s.furniture[9],2)
+  assert.equal(s.furniture[2],1)
+  assert.equal(s.furniture[17],1)
+  assert(homes.hasWardrobe())
+  assert(!hasBed(homes.decor(1),1))
+  homes.save(1,[])
+  assert(!homes.hasWardrobe())
+  assert.deepEqual(homes.decor(1),[])
+  const other=f.grantHouse(1)
+  assert.equal(other,2**32+1)
+  assert(homes.hasWardrobe())
+  assert.deepEqual(homes.decor(other),basics(1))
+  assert.equal(homes.inventory(1,s.furniture)[2],1)
 })

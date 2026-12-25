@@ -107,7 +107,7 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     // Never interpret a network message as an NFT. Limit simultaneous reads
     // and refresh an idle participant independently of movement frequency.
     const {c,provider}=session,wallet=p.wallet
-    if(!wallet||!c.Wardrobe||reads>=2||now<record.next||record.pending)return
+    if(!wallet||!c.Apparel||reads>=2||now<record.next||record.pending)return
     record.next=now+45000
     record.pending=true
     reads++
@@ -116,7 +116,7 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
       const gear=await c.Homestead.equipped(wallet,at)
       if(!gear.hasCharacter)throw Error('No character')
       const [owner,identity,look]=await Promise.all([c.GenesisCharacters.ownerOf(gear.character,at),
-        c.GenesisCharacters.identity(gear.character,at),c.Wardrobe.look(gear.character,at)])
+        c.GenesisCharacters.identity(gear.character,at),c.Apparel.look(gear.character,at)])
       if(styles.get(id)!==record||owner.toLowerCase()!==wallet.toLowerCase())return
       displayPeer(id,Number(identity[1]),readLook(look))
     }catch{

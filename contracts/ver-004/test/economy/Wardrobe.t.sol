@@ -6,7 +6,9 @@ import {Genesis} from "../../src/Genesis.sol";
 import {GenesisCharacters} from "../../src/GenesisAssets.sol";
 import {Marketplace} from "../../src/Marketplace.sol";
 import {Traits} from "../../src/Traits.sol";
-import {Wardrobe} from "../../src/Wardrobe.sol";
+import {ShopCollection} from "../../src/ShopCollection.sol";
+import {Apparel} from "../../src/Apparel.sol";
+import {Furniture} from "../../src/Furniture.sol";
 import {WishingPool} from "../../src/WishingPool.sol";
 
 contract CharacterOnlyWallet {
@@ -17,7 +19,8 @@ contract CharacterOnlyWallet {
 
 abstract contract WardrobeFixture is EconomyFixture {
     GenesisCharacters internal actors;
-    Wardrobe internal room;
+    Apparel internal room;
+    Furniture internal decor;
 
     function _beforeOpen() internal override {
         _configureRound(1);
@@ -28,6 +31,10 @@ abstract contract WardrobeFixture is EconomyFixture {
         WishingPool well = WishingPool(vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game)));
         game.bindWishingPool(address(well));
         room = well.wardrobe();
+        decor = well.furniture();
+        assert(address(room) != address(decor) && decor.supportsInterface(0xd9b67a26));
+        assert(address(decor) == address(game.houses().furniture()));
+        assert(address(game.farms().furniture()) == address(0));
         assert(address(room) == actors.wardrobe() && room.supportsInterface(0xd9b67a26));
         assert(address(room.game()) == address(game) && address(room.characters()) == address(actors));
     }
@@ -36,7 +43,8 @@ abstract contract WardrobeFixture is EconomyFixture {
     function _starter() internal {
         _bind();
         assert(_firstEquip(ALICE) == 0);
-        Wardrobe.Look memory start = room.look(0);
+        _draw(ALICE, Genesis.Category.House, 0);
+        Apparel.Look memory start = room.look(0);
         assert(start.outfit == 3 && start.bindOutfit && start.headwear == 0 && !start.bindHeadwear);
         assert(start.hair == 3 && start.dye == 0x8d4d36 && start.iris == 1);
         assert(room.revision(0) == 0 && room.issued(0));
@@ -92,7 +100,7 @@ contract WardrobeRulesTest is WardrobeFixture {
 
     function testMissingItemsInvalidSlotsAndApprovalsDoNotGrantStylingRights() public {
         _starter();
-        Wardrobe.Look memory next = room.look(0);
+        Apparel.Look memory next = room.look(0);
         vm.startPrank(ALICE);
         actors.approve(BOB, 0);
         room.setApprovalForAll(BOB, true);
@@ -128,9 +136,9 @@ contract WardrobeRulesTest is WardrobeFixture {
     }
 
     function testLaterRobotKeepsItsRegisteredRaceAndHasNoHairDyeOrIris() public {
-        _bind();
+        _starter();
         uint256 id = _later(10);
-        Wardrobe.Look memory next = room.look(id);
+        Apparel.Look memory next = room.look(id);
         assert(next.hair == 0 && next.dye == 0 && next.iris == 0);
         room.mint(ALICE, 101, 1);
         vm.startPrank(ALICE);
@@ -159,19 +167,19 @@ contract WardrobeRulesTest is WardrobeFixture {
     function testPreLinkCharacterCanClaimOnlyOnceAndTheRightFollowsItsOwner() public {
         assert(_firstEquip(ALICE) == 0 && actors.wardrobe() == address(0));
         _bind();
-        Wardrobe.Look memory next = room.look(0);
+        Apparel.Look memory next = room.look(0);
         assert(next.outfit == 0 && next.headwear == 0);
         _stock(ALICE, 3, 0, 0);
         vm.startPrank(ALICE);
-        vm.expectRevert(Wardrobe.Unavailable.selector);
+        vm.expectRevert(ShopCollection.Unavailable.selector);
         room.save(0, next, 0);
         actors.transferFrom(ALICE, BOB, 0);
-        vm.expectRevert(Wardrobe.Unauthorized.selector);
+        vm.expectRevert(ShopCollection.Unauthorized.selector);
         room.claim(0);
         vm.stopPrank();
         vm.startPrank(BOB);
         room.claim(0);
-        vm.expectRevert(Wardrobe.Unavailable.selector);
+        vm.expectRevert(ShopCollection.Unavailable.selector);
         room.claim(0);
         vm.stopPrank();
         assert(room.issued(0) && room.revision(0) == 2);
@@ -190,7 +198,7 @@ contract WardrobeMetadataTest is WardrobeFixture {
         game.setBaseURI(address(actors), "ipfs://example/");
         bytes32 original = keccak256(bytes(actors.tokenURI(0)));
         room.mint(ALICE, 101, 1);
-        Wardrobe.Look memory next = room.look(0);
+        Apparel.Look memory next = room.look(0);
         vm.startPrank(ALICE);
         next.headwear = 1;
         next.bindHeadwear = true;
@@ -250,7 +258,7 @@ contract WardrobeTransferTest is WardrobeFixture {
     function testOnlyBoundSlotsFollowTheCharacterAndUnboundSlotsAreCleared() public {
         _starter();
         room.mint(ALICE, 101, 1);
-        Wardrobe.Look memory next = room.look(0);
+        Apparel.Look memory next = room.look(0);
         next.iris = 8;
         next.hair = 11;
         next.dye = 0xaa8844;
@@ -269,6 +277,9 @@ contract WardrobeTransferTest is WardrobeFixture {
         assert(next.iris == 8 && next.hair == 11 && next.dye == 0xaa8844);
         assert(room.revision(0) == 2);
 
+        // Bob now owns the character. His own house supplies the changing room.
+        _draw(BOB, Genesis.Category.Character, 0);
+        _draw(BOB, Genesis.Category.House, 0);
         room.mint(BOB, 102, 1);
         next.bindOutfit = false;
         next.headwear = 2;
@@ -311,7 +322,7 @@ contract WardrobeTransferTest is WardrobeFixture {
         vm.stopPrank();
 
         // A worn but unbound garment must still have one physical copy.
-        Wardrobe.Look memory next = room.look(0);
+        Apparel.Look memory next = room.look(0);
         next.bindOutfit = false;
         vm.startPrank(ALICE);
         room.save(0, next, 0);
@@ -328,7 +339,7 @@ contract WardrobeTransferTest is WardrobeFixture {
     function testOneCopyCannotDressTwoCharacters() public {
         _starter();
         uint256 second = _later(10);
-        Wardrobe.Look memory next = room.look(second);
+        Apparel.Look memory next = room.look(second);
         next.outfit = 3;
         vm.startPrank(ALICE);
         vm.expectRevert();
@@ -349,7 +360,7 @@ contract WardrobeTransferTest is WardrobeFixture {
         _earn(BOB, 100 ether);
         Marketplace market = Marketplace(vm.deployCode("Marketplace.sol:Marketplace", abi.encode(game)));
         uint256 prior = actors.outflow(ALICE, 0);
-        Wardrobe.Look memory next = room.look(0);
+        Apparel.Look memory next = room.look(0);
         vm.startPrank(ALICE);
         actors.approve(address(market), 0);
         uint256 old = market.list(address(actors), 0, 1, 50 ether, uint64(block.number + 200));

@@ -30,7 +30,7 @@ import { decodeSpawnRule } from './spawn.mjs?v=pet5'
 // Discovered only from a verified Genesis. Most releases leave this address
 // unset. Unbound games need neither a manifest entry nor a dummy contract.
 export const wishingAbi=[
-  'function wardrobe() view returns(address)',
+  'function wardrobe() view returns(address)', 'function furniture() view returns(address)',
   'function checkOutflow(address asset,uint256 token,uint256 units) view',
   'function game() view returns(address)','function home() view returns(address)',
   'function store() view returns(address)','function seed() view returns(address)',
@@ -41,6 +41,40 @@ export const wishingAbi=[
   'function withdraw1155(address token,address recipient,uint256 id,uint256 amount)',
   'event Withdrawn(address indexed token,address indexed recipient,uint256 id,uint256 amount)',
 ]
+const boutiqueRoles=['Apparel','Furniture']
+export const isBoutique=name=>boutiqueRoles.includes(name)
+export function boutiqueFor(id){
+  if(!Number.isInteger(id))return null
+  if((id>=1&&id<=11)||(id>=101&&id<=105))return 'Apparel'
+  return id>=1001&&id<=1255?'Furniture':null
+}
+
+// Discover both contracts together at one pinned block. Only layouts and
+// bindings may change after the immutable round connections are installed.
+export async function verifyBoutiques(c,addresses,data,provider,Reader=Contract){
+  const pool=addresses.WishingPool
+  const blockTag=await provider.getBlockNumber(),at={blockTag}
+  const [registered,apparel,furniture,wearables,props]=await Promise.all([
+    c.Genesis.wishingPool(at),c.GenesisCharacters.wardrobe(at),c.Houses.furniture(at),
+    c.WishingPool.wardrobe(at),c.WishingPool.furniture(at)
+  ])
+  check(registered===pool&&apparel===wearables&&furniture===props&&apparel!==furniture,
+    '本轮服饰或家具未正确绑定，请核对角色与房屋合约')
+  const pairs=await Promise.all(boutiqueRoles.map(async (key,index)=>{
+    const outfit=key==='Apparel',address=outfit?apparel:furniture,spec=outfit?data.apparel:data.furniture
+    check(address===getCreateAddress({from:pool,nonce:index+1})&&(!c[key]||addresses[key]===address),
+      key+' 地址与本轮许愿池不符')
+    const contract=new Reader(address,spec.abi,provider)
+    const [code,game,parent]=await Promise.all([
+      provider.getCode(address,blockTag),contract.game(at),outfit?contract.characters(at):contract.houses(at)
+    ])
+    check(code!=='0x'&&keccak256(code)===spec.codeHash&&game===addresses.Genesis&&
+      parent===addresses[outfit?'GenesisCharacters':'Houses'],key+' 版本或所属轮次不符')
+    return [key,contract]
+  }))
+  physicalRoles({...addresses,Apparel:apparel,Furniture:furniture})
+  return Object.fromEntries(pairs)
+}
 const allowed = {
   AttributeRegistry: [
     'setGeneration',
@@ -57,7 +91,8 @@ const allowed = {
   TalentLogic: ['setEffectBps', 'setFill', 'setDurability', 'setMaterialCost'],
   TalentBook: ['editRaceChecked', 'editDesignChecked'],
   MintController: ['configureChecked', 'mintStock'],
-  Wardrobe: ['mint','configure'],
+  Apparel: ['mint','configure'],
+  Furniture: ['mint','configure'],
   OfficialStore: [...withdrawalMethods,'listChecked', 'burnProduce', 'setPriceChecked', 'setBudgetChecked','setAnimalTerms'],
   NpcBoard: ['addNpc', 'editNpc', 'removeNpc', 'setBudgets', 'setQuestScale', 'setQuestTerms'],
   RoundPolicy: ['setPaused','setSpeed','setWishLimits','setMaxLifespan'],
@@ -69,7 +104,7 @@ const allowed = {
   ...Object.fromEntries(vaults.map((k) => [k, ['forward',...withdrawalMethods]])),
 }
 const role = (target) =>
-  ['VillageEconomy','MonetaryPolicy'].includes(target) ? 'MonetaryPolicy' : ['PaidDraw','RoundPolicy','Genesis','Wardrobe'].includes(target) ? 'Genesis' : target === 'Treasury' ? 'Treasury' : 'Homestead'
+  ['VillageEconomy','MonetaryPolicy'].includes(target) ? 'MonetaryPolicy' : ['PaidDraw','RoundPolicy','Genesis','Apparel','Furniture'].includes(target) ? 'Genesis' : target === 'Treasury' ? 'Treasury' : 'Homestead'
 const plain = (x) => JSON.parse(readable(x.toObject(true)))
 const hash = (types, args) => keccak256(AbiCoder.defaultAbiCoder().encode(types, args))
 const isZero = (x) => x === ZeroAddress
@@ -124,7 +159,7 @@ export function indexEvents(s, logs, contracts, addresses) {
   s.vaultRoles = vaults.filter(n => physical.includes(n))
   s.livestock={}
   s.wishingPool=!!addresses.WishingPool
-  if(addresses.Wardrobe)s.wardrobeIssued={}
+  if(addresses.Apparel||addresses.Furniture)s.boutiqueIssued={Apparel:{},Furniture:{}}
   if(addresses.VillageEconomy)s.dishSales=mealNames.map(()=>({count:'0',sales:'0',cost:'0'}))
   if(addresses.VillageEconomy)s.activityStats={sleeps:0,work:Array(6).fill(0),brewWheat:'0'}
   if(addresses.PaidDraw){
@@ -173,15 +208,17 @@ export function indexEvents(s, logs, contracts, addresses) {
     const { args: a, name } = event
     // Cosmetic balances are never market inventory or wishing-pool prizes.
     // Include both starter sets and individual issues in the edition totals.
-    if(contract==='Wardrobe'){
+    if(isBoutique(contract)){
       if(!['TransferSingle','TransferBatch'].includes(name)||!isZero(a[1]))continue
       const ids=name==='TransferSingle'?[a[3]]:a[3]
       const quantities=name==='TransferSingle'?[a[4]]:a[4]
       ids.forEach((id,i)=>{
-        s.wardrobeIssued[id]=add(s.wardrobeIssued[id],quantities[i])
+        check(boutiqueFor(Number(id))===contract,'发行记录与集合不匹配')
+        const counts=s.boutiqueIssued[contract]
+        counts[id]=add(counts[id],quantities[i])
         s.history.push({contract,event:name,block:log.blockNumber,tx:log.transactionHash,
           item:Number(id),recipient:a[2],quantity:String(quantities[i]),operator:a[0],
-          label:(id>1000?'家具':'装扮')+'发行 · #'+id+' × '+quantities[i]+' → '+a[2],detail:readable(a.toObject(true))})
+          label:contract+' 发行 · #'+id+' × '+quantities[i]+' → '+a[2],detail:readable(a.toObject(true))})
       })
       continue
     }
@@ -597,8 +634,8 @@ export async function snapshot(data, m, p, c, account) {
   const [gameLogs,transfers,cosmetics]=await Promise.all([
     scan(p,physicalRoles(a).filter(n=>watched.includes(n)).map(n=>a[n]),receipt.blockNumber,blockTag),
     usdcTransfers(p,a,receipt.blockNumber,blockTag),
-    a.Wardrobe ? scan(p,a.Wardrobe,receipt.blockNumber,blockTag,[
-      ['TransferSingle','TransferBatch'].map(name=>c.Wardrobe.interface.getEvent(name).topicHash),
+    a.Apparel&&a.Furniture ? scan(p,[a.Apparel,a.Furniture],receipt.blockNumber,blockTag,[
+      ['TransferSingle','TransferBatch'].map(name=>c.Apparel.interface.getEvent(name).topicHash),
       null,zeroPadValue(ZeroAddress,32)
     ]) : [],
   ])
@@ -796,22 +833,6 @@ export async function openRound(wallet, data, m, account) {
     }
     normalized.genesis = unpack(genesis, c.GenesisPlan.interface.getFunction('read').outputs[0])
     let state
-    async function verifyWardrobe(){
-      const pool=targets.addresses.WishingPool
-      const blockTag=await provider.getBlockNumber(), at={blockTag}
-      const [registered,room,child]=await Promise.all([
-        c.Genesis.wishingPool(at),c.GenesisCharacters.wardrobe(at),c.WishingPool.wardrobe(at)
-      ])
-      check(registered===pool&&room===child&&room===getCreateAddress({from:pool,nonce:1})&&
-        (!c.Wardrobe||targets.addresses.Wardrobe===room),'换衣间地址与本轮许愿池或角色合集不符')
-      const contract=new Contract(room,data.wardrobe.abi,provider)
-      const [code,game,characters]=await Promise.all([
-        provider.getCode(room,blockTag),contract.game(at),contract.characters(at)
-      ])
-      check(code!=='0x'&&keccak256(code)===data.wardrobe.codeHash&&game===a.Genesis&&
-        characters===a.GenesisCharacters,'装扮合约版本或所属轮次不符')
-      return contract
-    }
     const reload=async()=>{
       // Binding is optional and may occur after the initial deployment.
       if(c.Genesis.wishingPool){
@@ -830,12 +851,11 @@ export async function openRound(wallet, data, m, account) {
           c.WishingPool=pool
         }
       }
-      if(c.WishingPool&&c.GenesisCharacters.wardrobe&&data.wardrobe){
-        const room=await verifyWardrobe()
-        const next={...targets.addresses,Wardrobe:room.target}
-        physicalRoles(next)
-        targets={...targets,addresses:next,codeHashes:{...targets.codeHashes,Wardrobe:data.wardrobe.codeHash}}
-        c.Wardrobe=room
+      if(c.WishingPool&&data.apparel&&data.furniture){
+        const rooms=await verifyBoutiques(c,targets.addresses,data,provider)
+        targets={...targets,addresses:{...targets.addresses,Apparel:rooms.Apparel.target,Furniture:rooms.Furniture.target},
+          codeHashes:{...targets.codeHashes,Apparel:data.apparel.codeHash,Furniture:data.furniture.codeHash}}
+        Object.assign(c,rooms)
       }
       state=await snapshot(data,{...normalized,addresses:targets.addresses},provider,c,account)
       return state
@@ -890,9 +910,9 @@ export async function openRound(wallet, data, m, account) {
         check(state.fiscal&&op.block!=null&&await c.Seed.monetary()===a.MonetaryPolicy,'货币合约已变更，请重新连接')
       if(!(op.target==='MonetaryPolicy'&&['settle','releaseReserve'].includes(op.method)))
         check((await c[role(op.target)].owner()) === account, '当前钱包没有该操作权限')
-      if(op.target==='Wardrobe'){
-        check(c.Wardrobe&&op.block===state.block,'请刷新并核对本轮装扮合约')
-        const known=id=>data.wardrobe.goods?.some(x=>x.id===id)
+      if(isBoutique(op.target)){
+        check(c[op.target]&&op.block===state.block,'请刷新并核对本轮商品合约')
+        const known=id=>boutiqueFor(id)===op.target&&data.wardrobe.goods?.some(x=>x.id===id&&x.collection===op.target)
         if(op.method==='configure'){
           const [item,price,cap,active]=op.args
           check(op.args.length===4&&known(item)&&Number.isInteger(price)&&price>0&&price<=240000&&
@@ -902,7 +922,7 @@ export async function openRound(wallet, data, m, account) {
           check(op.method==='mint'&&op.args.length===3&&addr(to)===to&&known(item)&&
             decimal(quantity)===quantity&&quantity!=='0','收件地址、款式或铸造数量无效')
         }
-        await verifyWardrobe()
+        await verifyBoutiques(c,targets.addresses,data,provider)
       }
       if(op.target==='PaidDraw'){
         check(c.PaidDraw&&op.block!=null&&await c.Genesis.paidDraw()===targets.addresses.PaidDraw,'付费抽卡合约与本轮不符')
@@ -974,8 +994,8 @@ export async function openRound(wallet, data, m, account) {
         const [id] = op.args,
           reg = c.AttributeRegistry
         const context = async (at) => {
-          if(op.target==='Wardrobe'&&op.method==='configure')return c.Wardrobe.listings(id,at)
-          if(op.target==='Wardrobe')return c.Wardrobe.balanceOf(id,op.args[1],at)
+          if(isBoutique(op.target)&&op.method==='configure')return c[op.target].listings(id,at)
+          if(isBoutique(op.target))return c[op.target].balanceOf(id,op.args[1],at)
           if(op.method==='listChecked'&&op.restock)return c.OfficialStore.stock(id,op.args[1],at)
           if(op.target==='VillageEconomy'){
             const v=c.VillageEconomy
@@ -1088,7 +1108,7 @@ export async function openRound(wallet, data, m, account) {
         if(op.method==='openBatch')related.push(op.currency==='SEED'?'Seed':'USDC','Treasury')
       }
       if(op.target==='FarmRoster')related.push('Homestead')
-      if(op.target==='Wardrobe')related.push('Genesis','GenesisCharacters','WishingPool')
+      if(isBoutique(op.target))related.push('Genesis','GenesisCharacters','Houses','WishingPool',op.target==='Apparel'?'Furniture':'Apparel')
       await checkTargets(provider, targets, tx, op.target, related)
       await assertSession()
       const id = await wallet.request({

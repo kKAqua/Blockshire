@@ -1,4 +1,4 @@
-import {FURNITURE,HOMES,pack,unpack,basics,objects,elementary,footprint,bedroom,supports} from './furniture.mjs?v=home5'
+import {FURNITURE,HOMES,pack,unpack,basics,objects,elementary,footprint,bedroom,supports,isBound,bundleSummary,hasCloset,background,sortObjects} from './furniture.mjs?v=home5'
 import {PORTALS,ROOM_PLANS} from './room-plans.mjs'
 
 export function inside(poly,x,y){
@@ -69,37 +69,72 @@ export function placement(sheet,p,list,preview=false){
   return ''
 }
 export async function readInterior(contract,token,at){
-  const [version,items]=await contract.layout(token,at)
-  const house=Number(BigInt(token)&0xffffffffn)
-  return {token,version,decor:version?Array.from(items,Number):basics(house)}
+  const [[version,items],issued]=await Promise.all([contract.layout(token,at),contract.issued(token,at)])
+  return {token,version,issued,decor:Array.from(items,Number)}
+}
+export function claimHomePlan(token){
+  return {title:'Claim furnishings · House #'+token,
+    summary:'Receive the original bed and curtain wardrobe once. Both start placed and bound to this house. Claiming cancels any house listing.',
+    steps:[{target:'Furniture',method:'claim',args:[BigInt(token)]}]}
 }
 export async function furnitureBag({c,account,provider},home){
   const at={blockTag:await provider.getBlockNumber()},ids=FURNITURE.map(p=>1000+p.id)
-  const counts=await c.Wardrobe.balanceOfBatch(ids.map(()=>account),ids,at)
+  const counts=await c.Furniture.balanceOfBatch(ids.map(()=>account),ids,at)
   const stock={}
-  const used=home.decor.map(unpack).filter(p=>!p.starter)
+  const used=home.decor.map(unpack)
   for(let i=0;i<ids.length;i+=8)await Promise.all(ids.slice(i,i+8).map(async(id,j)=>{
     if(!counts[i+j])return
-    const locked=await c.Wardrobe.worn(account,id,at)
+    const locked=await c.Furniture.worn(account,id,at)
     stock[id-1000]=Number(counts[i+j]-locked)+used.filter(p=>p.id===id-1000).length
   }))
   return stock
 }
 export function arrangePlan({token,version},words){
   return {title:'Save home layout',summary:'House #'+token+' · '+words.length+
-    ' pieces. Placed NFTs stay in your wallet and are reserved until put away. No SEED fee.',
-    steps:[{target:'Wardrobe',method:'arrange',args:[BigInt(token),words,BigInt(version)]}]}
+    ' placed. '+bundleSummary(words)+' Unbound pieces stay with you on transfer. Store pieces to free them. This cancels any house listing. No SEED fee.',
+    steps:[{target:'Furniture',method:'arrange',args:[BigInt(token),words,BigInt(version)]}]}
 }
+// One issuance per full house token. Only the bound subset travels on a
+// practice sale, along with its saved positions, room numbers and facings.
 export function localHomes(){
-  const saves=new Map()
+  const saves=new Map(),away=new Set(),revisions=new Map()
+  function move(state,words,amount){
+    const bag=state.furniture??={}
+    for(const word of words){
+      const id=unpack(word).id
+      bag[id]=(bag[id]??0)+amount
+    }
+  }
+  function save(key,words){
+    saves.set(key,[...words])
+    revisions.set(key,(revisions.get(key)??0)+1)
+  }
   return {
-    decor(key,house){return saves.get(key)??basics(house)},
-    save(key,words){saves.set(key,[...words])},
-    inventory(key,owned,studio){
-      const stock=studio?Object.fromEntries(FURNITURE.map(p=>[p.id,8+(owned?.[p.id]??0)])):{...owned}
-      for(const [token,words] of saves)if(token!==key)for(const word of words){
+    issue(state,key,house){
+      if(saves.has(key))throw Error('House already furnished.')
+      const words=basics(house)
+      move(state,words,1)
+      save(key,words)
+    },
+    decor(key){return saves.get(key)??[]},
+    hasWardrobe(){
+      for(const [key,words] of saves)if(!away.has(key)&&hasCloset(words))return true
+      return false
+    },
+    revision(key){return revisions.get(key)??0},
+    save,
+    transfer(state,key,buy){
+      const bundle=(saves.get(key)??[]).filter(isBound)
+      move(state,bundle,buy?1:-1)
+      if(buy)away.delete(key)
+      else away.add(key)
+      save(key,bundle)
+    },
+    inventory(key,owned){
+      const stock={...owned}
+      for(const [token,words] of saves)if(token!==key&&!away.has(token))for(const word of words){
         const p=unpack(word)
-        if(!p.starter)stock[p.id]=Math.max(0,(stock[p.id]||0)-1)
+        stock[p.id]=Math.max(0,(stock[p.id]||0)-1)
       }
       return stock
     }
@@ -110,3 +145,53 @@ export function resetRoom(house,room,words){
   return [...words.filter(n=>unpack(n).room!==room),...(room===bedroom(house)?basics(house):[])]
 }
 export function placed(p,x,y){return pack({...p,x:Math.round(x),y:Math.round(y)})}
+
+// A listing previews only the pieces that the buyer will receive. Draw lazily
+// from the same plates and sprite frames as the live room, never listing URLs.
+export function showBundle(host,token,words){
+  const design=Number(BigInt(token)&0xffffffffn),sheets=HOMES[design]
+  if(!sheets)return
+  const details=document.createElement('details')
+  details.className='house-tour'
+  const summary=document.createElement('summary')
+  summary.textContent='Preview rooms after transfer'
+  details.append(summary)
+  host.append(details)
+  details.ontoggle=()=>{
+    if(!details.open)return
+    details.ontoggle=null
+    const bound=words.filter(isBound),pieces=objects(bound,design)
+    if(bound.length!==pieces.length){
+      const note=document.createElement('p')
+      note.textContent='Some included designs do not have published artwork. Check the NFT numbers above.'
+      details.append(note)
+    }
+    const images=new Map()
+    const load=src=>{
+      if(!images.has(src)){
+        const img=new Image()
+        img.src=src
+        images.set(src,img.decode().then(()=>img))
+      }
+      return images.get(src)
+    }
+    for(const [room,sheet] of sheets.entries()){
+      const local=sortObjects(pieces.filter(p=>p.room===room))
+      const caption=document.createElement('small')
+      caption.textContent='Room '+(room+1)+' · '+sheet.replaceAll('-',' ')+' · '+local.length+' visible'
+      const view=document.createElement('canvas')
+      view.width=768
+      view.height=512
+      view.setAttribute('aria-label',caption.textContent)
+      details.append(caption,view)
+      Promise.all([load(background(sheet)),...local.map(p=>load(p.art))]).then(([plate,...sprites])=>{
+        const c=view.getContext('2d')
+        c.imageSmoothingEnabled=false
+        c.drawImage(plate,0,0,768,512)
+        local.forEach(({crop,x,y,width,height},i)=>{
+          c.drawImage(sprites[i],...(crop??[]),x-width/2,y-height,width,height)
+        })
+      }).catch(()=>{view.remove();caption.textContent+=' · Preview unavailable'})
+    }
+  }
+}

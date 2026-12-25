@@ -25,7 +25,13 @@ interface IRoundWardrobe {
     function characters() external view returns (address);
 }
 
+interface IRoundFurniture {
+    function game() external view returns (address);
+    function houses() external view returns (address);
+}
+
 interface IWishReceiver {
+    function furniture() external view returns (address);
     function wardrobe() external view returns (address);
     function game() external view returns (address);
     function fulfill(uint256 id, uint256 word) external;
@@ -111,7 +117,11 @@ contract Genesis is Admission, Metadata {
         // Only the pool's first child, linked to this round and character collection.
         if (address(room) != address(uint160(uint256(keccak256(abi.encodePacked(hex"d694", pool_, hex"01")))))
             || room.game() != address(this) || room.characters() != address(characters)) revert Unavailable();
+        IRoundFurniture decor = IRoundFurniture(IWishReceiver(pool_).furniture());
+        if (address(decor) != address(uint160(uint256(keccak256(abi.encodePacked(hex"d694", pool_, hex"02")))))
+            || decor.game() != address(this) || decor.houses() != address(houses)) revert Unavailable();
         characters.bindWardrobe(address(room));
+        houses.bindFurniture(address(decor));
         emit WishingPoolBound(pool_);
     }
 
