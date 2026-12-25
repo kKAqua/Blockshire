@@ -78,7 +78,8 @@ contract TreasuryExitsTest is NpcFixture {
     }
 
     function testSparseSerialWishCannotBeWithdrawnOrDoubleListed() public {
-        WishingPool well = WishingPool(vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game)));
+        address furnitureAddr = vm.deployCode("Furniture.sol:Furniture", abi.encode(address(game.houses()), address(game)));
+        WishingPool well = WishingPool(vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game, furnitureAddr)));
         game.bindWishingPool(address(well));
         PropertyCollection farms = game.farms();
         uint256 first = ctrl.mintStock(FARM, 1, 2);
@@ -104,7 +105,8 @@ contract TreasuryExitsTest is NpcFixture {
     }
 
     function testRecipeVaultCannotBypassOutstandingWish() public {
-        WishingPool well = WishingPool(vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game)));
+        address furnitureAddr = vm.deployCode("Furniture.sol:Furniture", abi.encode(address(game.houses()), address(game)));
+        WishingPool well = WishingPool(vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game, furnitureAddr)));
         game.bindWishingPool(address(well));
         RecipeVault vault = ctrl.vault(ITEM);
         ctrl.mintStock(Traits.Category.Crop, 1, 4000);
@@ -153,7 +155,8 @@ contract PoolSurplusTest is NpcFixture {
     uint256 private constant FLAG = 1 << 255;
 
     function _pool() private returns (WishingPool well) {
-        well = WishingPool(vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game)));
+        address furnitureAddr = vm.deployCode("Furniture.sol:Furniture", abi.encode(address(game.houses()), address(game)));
+        well = WishingPool(vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game, furnitureAddr)));
         game.bindWishingPool(address(well));
     }
 

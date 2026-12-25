@@ -28,7 +28,8 @@ abstract contract WardrobeFixture is EconomyFixture {
     }
 
     function _bind() internal {
-        WishingPool well = WishingPool(vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game)));
+        address furnitureAddr = vm.deployCode("Furniture.sol:Furniture", abi.encode(address(game.houses()), address(game)));
+        WishingPool well = WishingPool(vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game, furnitureAddr)));
         game.bindWishingPool(address(well));
         room = well.wardrobe();
         decor = well.furniture();

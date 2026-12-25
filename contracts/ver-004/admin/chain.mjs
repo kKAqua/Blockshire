@@ -60,9 +60,12 @@ export async function verifyBoutiques(c,addresses,data,provider,Reader=Contract)
   ])
   check(registered===pool&&apparel===wearables&&furniture===props&&apparel!==furniture,
     '本轮服饰或家具未正确绑定，请核对角色与房屋合约')
-  const pairs=await Promise.all(boutiqueRoles.map(async (key,index)=>{
+  // Apparel is the pool's first CREATE. Furniture is deployed independently
+  // and pinned by both House and pool links, its runtime hash and its round.
+  const pairs=await Promise.all(boutiqueRoles.map(async key=>{
     const outfit=key==='Apparel',address=outfit?apparel:furniture,spec=outfit?data.apparel:data.furniture
-    check(address===getCreateAddress({from:pool,nonce:index+1})&&(!c[key]||addresses[key]===address),
+    check(address!==ZeroAddress&&(!outfit||address===getCreateAddress({from:pool,nonce:1}))&&
+      ((!c[key]&&!addresses[key])||addresses[key]===address),
       key+' 地址与本轮许愿池不符')
     const contract=new Reader(address,spec.abi,provider)
     const [code,game,parent]=await Promise.all([

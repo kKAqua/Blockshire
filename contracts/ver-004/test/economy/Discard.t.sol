@@ -14,7 +14,8 @@ contract DiscardTest is EconomyFixture {
 
     function _beforeOpen() internal override {
         (policy,) = _configureRound(10);
-        well = WishingPool(vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game)));
+        address furnitureAddr = vm.deployCode("Furniture.sol:Furniture", abi.encode(address(game.houses()), address(game)));
+        well = WishingPool(vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game, furnitureAddr)));
         game.bindWishingPool(address(well));
         gear = home.items();
     }
@@ -117,7 +118,8 @@ contract DiscardTest is EconomyFixture {
 
     function testApprovalActivationRoundBindingAndPauseRequired() public {
         _grantStock(items, ALICE, 4000, 1);
-        WishingPool other = WishingPool(vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game)));
+        address furnitureAddr = vm.deployCode("Furniture.sol:Furniture", abi.encode(address(game.houses()), address(game)));
+        WishingPool other = WishingPool(vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game, furnitureAddr)));
         WishingPool.Discard[] memory rows = _one(address(items), 4000, 1);
         vm.startPrank(address(123));
         vm.expectRevert(WishingPool.Ineligible.selector);

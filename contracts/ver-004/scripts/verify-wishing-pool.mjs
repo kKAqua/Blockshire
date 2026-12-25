@@ -1,5 +1,5 @@
 // Run after npm run build, from contracts/ver-004. No signer, publication or file writes.
-// node scripts/verify-wishing-pool.mjs --rpc https://... --base-sha256 <trusted digest> --tx <creation hash> manifest.json
+// node scripts/verify-wishing-pool.mjs --rpc https://... --base-sha256 <trusted digest> --tx <creation hash> --furniture-tx <furniture creation hash> manifest.json
 // The base manifest MUST already have been verified independently, including its
 // deployer, build and receipt history. Pin its exact bytes from that review.
 // Use the reviewed source tree, a clean build and a trusted Base Sepolia RPC.
@@ -57,8 +57,8 @@ export function checkPoolRuntime(artifact, code, a) {
   return keccak256(code)
 }
 
-export async function checkCreation(provider, artifact, genesis, address, hash, height) {
-  check(isHexString(hash,32),'Expected the direct WishingPool creation transaction hash')
+export async function checkCreation(provider, artifact, args, address, hash, height) {
+  check(isHexString(hash,32),'Expected the direct contract creation transaction hash')
   const [tx,r]=await Promise.all([provider.getTransaction(hash),provider.getTransactionReceipt(hash)])
   check(tx?.hash===hash && tx.to===null && tx.chainId===BigInt(chains.sepolia) && tx.value===0n &&
     getCreateAddress(tx)===address,'Unexpected creation origin or chain')
@@ -66,11 +66,11 @@ export async function checkCreation(provider, artifact, genesis, address, hash, 
     tx.blockNumber===r.blockNumber && tx.blockHash===r.blockHash && r.blockNumber>0 && r.blockNumber<=height &&
     (await provider.getBlock(r.blockNumber))?.hash===r.blockHash,'Missing or inconsistent creation receipt')
   const factory=new ContractFactory(artifact.abi,artifact.bytecode.object)
-  const expected=await factory.getDeployTransaction(genesis)
-  check(tx.data.toLowerCase()===expected.data.toLowerCase(),'Unexpected WishingPool initcode or Genesis argument')
+  const expected=await factory.getDeployTransaction(...args)
+  check(tx.data.toLowerCase()===expected.data.toLowerCase(),'Unexpected initcode or Genesis argument')
 }
 
-export async function candidate(provider, bytes, digest, creationHash) {
+export async function candidate(provider, bytes, digest, creationHash, furnitureHash) {
   const {m,abi}=trustedBase(bytes,digest)
   const a=m.addresses
   const artifact=json(artifactPath('WishingPool.sol','WishingPool'))
@@ -92,7 +92,6 @@ export async function candidate(provider, bytes, digest, creationHash) {
   const game=new Contract(a.Genesis,abi.Genesis,pinned)
   const address=getAddress(await game.wishingPool())
   check(address!==ZeroAddress && !Object.values(a).some(v=>getAddress(v)===address),'Missing or aliased pool')
-  await checkCreation(provider,artifact,a.Genesis,address,creationHash,blockTag)
   const codeHash=checkPoolRuntime(artifact,await pinned.getCode(address),a)
   const pool=new Contract(address,artifact.abi,pinned)
   for(const [getter,name] of Object.entries({game:'Genesis',home:'Homestead',store:'OfficialStore',seed:'Seed'}))
@@ -108,7 +107,9 @@ export async function candidate(provider, bytes, digest, creationHash) {
   const furnitureAddress=getAddress(await pool.furniture())
   const furniture=new Contract(furnitureAddress,decor.abi,pinned)
   const houses=new Contract(a.Houses,abi.Houses,pinned)
-  check(furnitureAddress===await houses.furniture() && furnitureAddress===getCreateAddress({from:address,nonce:2}) &&
+  await checkCreation(provider,decor,[a.Houses,a.Genesis],furnitureAddress,furnitureHash,blockTag)
+  await checkCreation(provider,artifact,[a.Genesis,furnitureAddress],address,creationHash,blockTag)
+  check(furnitureAddress===await houses.furniture() && furnitureAddress!==roomAddress &&
     await pinned.getCode(furnitureAddress)===decor.deployedBytecode.object && await furniture.game()===a.Genesis &&
     await furniture.houses()===a.Houses,'Furniture binding mismatch')
   check(await pool.DISCARD_VERSION()===1n && (await provider.getBlock(blockTag))?.hash===final.hash,
@@ -120,14 +121,14 @@ if(process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta
   let provider
   try {
     const {positionals,values}=parseArgs({allowPositionals:true,options:{
-      rpc:{type:'string'},'base-sha256':{type:'string'},tx:{type:'string'}
+      rpc:{type:'string'},'base-sha256':{type:'string'},tx:{type:'string'},'furniture-tx':{type:'string'}
     }})
-    check(positionals.length===1 && values.rpc && values['base-sha256'] && isHexString(values.tx,32),
-      'Usage: node scripts/verify-wishing-pool.mjs --rpc https://... --base-sha256 <digest> --tx <creation hash> manifest.json')
+    check(positionals.length===1 && values.rpc && values['base-sha256'] && isHexString(values.tx,32) && isHexString(values['furniture-tx'],32),
+      'Usage: node scripts/verify-wishing-pool.mjs --rpc https://... --base-sha256 <digest> --tx <creation hash> --furniture-tx <furniture creation hash> manifest.json')
     const url=new URL(values.rpc)
     check(url.protocol==='https:' && !url.username && !url.password,'Use a trusted HTTPS RPC')
     provider=new JsonRpcProvider(url.href,undefined,{batchMaxCount:1})
-    const result=await candidate(provider,readFileSync(positionals[0]),values['base-sha256'],values.tx.toLowerCase())
+    const result=await candidate(provider,readFileSync(positionals[0]),values['base-sha256'],values.tx.toLowerCase(),values['furniture-tx'].toLowerCase())
     console.log(JSON.stringify(result,null,2))
   } catch(error) {
     // RPC failures may include request URLs and credentials.

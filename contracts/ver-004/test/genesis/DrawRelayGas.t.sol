@@ -73,7 +73,8 @@ contract DrawRelayGasTest {
     }
 
     function testAllStarterWardrobesAtActualWrapperGas() public {
-        game.bindWishingPool(vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game)));
+        address furnitureAddr = vm.deployCode("Furniture.sol:Furniture", abi.encode(address(game.houses()), address(game)));
+        game.bindWishingPool(vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game, furnitureAddr)));
         Apparel room = Apparel(game.characters().wardrobe());
         Furniture decor = Furniture(address(game.houses().furniture()));
         testThirteenStarterSetsThenTwentySixPaidFarmsAtActualWrapperGas();
@@ -96,7 +97,8 @@ contract DrawRelayGasTest {
     }
 
     function testThirteenStarterSetsThenTwentySixFurnishedHousesAtActualWrapperGas() public {
-        game.bindWishingPool(vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game)));
+        address furnitureAddr = vm.deployCode("Furniture.sol:Furniture", abi.encode(address(game.houses()), address(game)));
+        game.bindWishingPool(vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game, furnitureAddr)));
         _exerciseDraws(true);
         Furniture decor = Furniture(address(game.houses().furniture()));
         uint256 beds;

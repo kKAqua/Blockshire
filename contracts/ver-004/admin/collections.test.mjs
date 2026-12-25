@@ -9,7 +9,7 @@ import {outfits,headwear} from '../../../tools/toolbox/studio/wardrobe-catalog.m
 const address=n=>'0x'+n.toString(16).padStart(40,'0')
 const pool=address(1)
 const roots={WishingPool:pool,Genesis:address(2),GenesisCharacters:address(3),Houses:address(4)}
-const apparel=getCreateAddress({from:pool,nonce:1}),furniture=getCreateAddress({from:pool,nonce:2})
+const apparel=getCreateAddress({from:pool,nonce:1}),furniture=address(5)
 const addresses={Apparel:apparel,Furniture:furniture}
 const provider={
   getBlockNumber:async()=>70,
@@ -32,7 +32,7 @@ class Reader{
     if(target===furniture)this.houses=pin(roots.Houses)
   }
 }
-test('verified Apparel and Furniture use different factory children and the intended parent at one pinned block',async()=>{
+test('pool-created Apparel and separately deployed Furniture match their parents at one pinned block',async()=>{
   const linked=await verifyBoutiques(setup(),roots,data,provider,Reader)
   assert.equal(linked.Apparel.target,apparel)
   assert.equal(linked.Furniture.target,furniture)
@@ -42,8 +42,17 @@ test('verified Apparel and Furniture use different factory children and the inte
   await assert.rejects(verifyBoutiques(setup(),roots,{...data,furniture:data.apparel},provider,Reader),/版本/)
   await assert.rejects(verifyBoutiques(setup(),{...roots,Other:furniture},data,provider,Reader),/shared/)
   const wrong=setup()
-  wrong.Houses.furniture=wrong.WishingPool.furniture=pin(address(10))
+  wrong.GenesisCharacters.wardrobe=wrong.WishingPool.wardrobe=pin(address(10))
   await assert.rejects(verifyBoutiques(wrong,roots,data,provider,Reader),/地址/)
+  const empty=setup()
+  empty.Houses.furniture=empty.WishingPool.furniture=pin(ZeroAddress)
+  await assert.rejects(verifyBoutiques(empty,roots,data,provider,Reader),/地址/)
+  for(const field of ['houses','game']){
+    class WrongFurniture extends Reader{
+      constructor(target){super(target);if(target===furniture)this[field]=pin(address(11))}
+    }
+    await assert.rejects(verifyBoutiques(setup(),roots,data,provider,WrongFurniture),/版本/)
+  }
   await assert.rejects(verifyBoutiques({...setup(),...linked},{...roots,Apparel:apparel,Furniture:apparel},data,provider,Reader),/地址/)
 })
 test('the two admin catalogs resolve all live shop IDs and their bound house bundles',()=>{

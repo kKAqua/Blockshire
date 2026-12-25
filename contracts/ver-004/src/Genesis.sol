@@ -118,8 +118,7 @@ contract Genesis is Admission, Metadata {
         if (address(room) != address(uint160(uint256(keccak256(abi.encodePacked(hex"d694", pool_, hex"01")))))
             || room.game() != address(this) || room.characters() != address(characters)) revert Unavailable();
         IRoundFurniture decor = IRoundFurniture(IWishReceiver(pool_).furniture());
-        if (address(decor) != address(uint160(uint256(keccak256(abi.encodePacked(hex"d694", pool_, hex"02")))))
-            || decor.game() != address(this) || decor.houses() != address(houses)) revert Unavailable();
+        if (address(decor) == address(room) || decor.game() != address(this) || decor.houses() != address(houses)) revert Unavailable();
         characters.bindWardrobe(address(room));
         houses.bindFurniture(address(decor));
         emit WishingPoolBound(pool_);

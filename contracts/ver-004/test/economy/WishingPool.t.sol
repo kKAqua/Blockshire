@@ -32,7 +32,8 @@ contract WishingPoolTest is EconomyFixture {
 
     function _beforeOpen() internal override {
         (policy,) = _configureRound(10);
-        well = WishingPool(vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game)));
+        address furnitureAddr = vm.deployCode("Furniture.sol:Furniture", abi.encode(address(game.houses()), address(game)));
+        well = WishingPool(vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game, furnitureAddr)));
         game.bindWishingPool(address(well));
         houses = address(home.houses());
         actors = address(home.characters());

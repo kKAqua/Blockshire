@@ -28,7 +28,8 @@ contract ReserveFlowTest is NpcFixture {
         market = LaunchMarket(vm.deployCode("Launch.sol:LaunchMarket", abi.encode(game, uint8(100))));
         board = market.launchBoard();
         game.configureRound(address(market), address(board));
-        well = WishingPool(vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game)));
+        address furnitureAddr = vm.deployCode("Furniture.sol:Furniture", abi.encode(address(game.houses()), address(game)));
+        well = WishingPool(vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game, furnitureAddr)));
         game.bindWishingPool(address(well));
     }
 

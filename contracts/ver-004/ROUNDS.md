@@ -16,13 +16,13 @@
 
 新轮次先核对 SEED 为零，绑定 MonetaryPolicy 后调用一次初始化。核对 27 个商品池的实物库存和配对资金 73,000 SEED，加上公共预算 2,000、战略储备 1,500 和运营资金 500，初始供应应为 77,000 SEED。钱包激活和首次装配不发币。按人物核对首次装配和免费播种标记，转手不重发，仍可使用尚未消耗的首次命名权。用未装配人物的已激活钱包验证付费抽卡。离线导入只使用已发布的构建摘要。
 
-单独部署许愿池并完成绑定后，由可信的基础清单和创建交易生成供审阅的扩展清单。工具在已最终确认的区块核对创建代码、构造参数、运行时代码和绑定地址。空地址、混用轮次或代码不符会中止。只读命令输出 JSON，不签名，不覆盖基础清单。
+分别部署家具集合与许愿池并完成绑定后，由可信的基础清单和创建交易生成供审阅的扩展清单。工具在已最终确认的区块核对创建代码、构造参数、运行时代码和绑定地址。空地址、混用轮次或代码不符会中止。只读命令输出 JSON，不签名，不覆盖基础清单。
 
 ```sh
-node scripts/verify-wishing-pool.mjs --rpc "$BASE_SEPOLIA_RPC" --base-sha256 "$BASE_SHA256" --tx "$CREATE_TX" "$MANIFEST" > manifest-with-wish.json
+node scripts/verify-wishing-pool.mjs --rpc "$BASE_SEPOLIA_RPC" --base-sha256 "$BASE_SHA256" --tx "$CREATE_TX" --furniture-tx "$FURNITURE_TX" "$MANIFEST" > manifest-with-wish.json
 ```
 
-WishingPool 依次创建两个 ERC-1155 合约。第一个是 Apparel，第二个是 Furniture。核验创建交易、运行码与本轮地址后，用 Genesis.bindWishingPool 一次绑定。检查 GenesisCharacters.wardrobe() 对应 WishingPool.wardrobe()，Houses.furniture() 对应 WishingPool.furniture()。在开放抽取前完成。本轮绑定前已铸造或发往合约钱包的初始套装可由持有人另行领取一次。旧部署无法原地升级。
+先用本轮 Houses 和 Genesis 地址依次作为构造参数部署 Furniture，再用 Genesis 和 Furniture 地址部署 WishingPool，后者创建独立的 Apparel。核验创建交易、运行码与本轮地址后，用 Genesis.bindWishingPool 一次绑定。检查 GenesisCharacters.wardrobe() 对应 WishingPool.wardrobe()，Houses.furniture() 对应 WishingPool.furniture()。在开放抽取前完成。本轮绑定前已铸造或发往合约钱包的初始套装可由持有人另行领取一次。旧部署无法原地升级。
 
 复核 `wishingPool.address` 和 `wishingPool.codeHash` 后，再用扩展清单固定玩家端摘要。未通过核验时禁用许愿及垃圾箱相关签名。
 

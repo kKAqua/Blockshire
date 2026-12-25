@@ -34,13 +34,13 @@ test('pool runtime checks the compiled template and all five immutable addresses
 test('only the finalized direct creation with matching chain, receipt, bytecode and constructor is accepted',async()=>{
   const hash='0x'+'aa'.repeat(32),blockHash='0x'+'bb'.repeat(32)
   const tx={hash,blockHash,blockNumber:42,chainId:84532n,nonce:7,from:address(9),to:null,value:0n,
-    data:artifact.bytecode.object+zeroPadValue(a.Genesis,32).slice(2)}
+    data:artifact.bytecode.object+zeroPadValue(a.Genesis,32).slice(2)+zeroPadValue(address(6),32).slice(2)}
   const pool=getCreateAddress(tx)
   const receipt={hash,blockHash,blockNumber:42,status:1,to:null,from:tx.from,contractAddress:pool}
   const run=(change={},other={},height=42)=>checkCreation({
     getTransaction:async()=>({...tx,...change}),getTransactionReceipt:async()=>({...receipt,...other}),
     getBlock:async()=>({hash:blockHash})
-  },artifact,a.Genesis,pool,hash,height)
+  },artifact,[a.Genesis,address(6)],pool,hash,height)
   await run()
   await assert.rejects(run({to:pool}),/creation origin/)
   await assert.rejects(run({chainId:1n}),/chain/)

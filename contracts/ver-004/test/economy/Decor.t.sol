@@ -491,7 +491,8 @@ contract FurnitureActionsTest is EconomyFixture {
         seed.bindMonetary(address(ledger));
         ledger.initialize();
         village = ledger.village();
-        WishingPool well = WishingPool(vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game)));
+        address furnitureAddr = vm.deployCode("Furniture.sol:Furniture", abi.encode(address(game.houses()), address(game)));
+        WishingPool well = WishingPool(vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game, furnitureAddr)));
         game.bindWishingPool(address(well));
         decor = well.furniture();
         apparel = well.wardrobe();

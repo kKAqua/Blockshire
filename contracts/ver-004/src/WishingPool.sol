@@ -123,14 +123,17 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
     event SnapshotReady(uint256 indexed id, uint256 entries, uint256 deadline);
     event Discarded(address indexed player, address indexed asset, uint256 indexed id, uint256 units);
 
-    // Created here to keep the core creation transactions within their size budgets.
+    // Furniture is a separate deployment to stay below the EIP-3860 initcode limit.
     // This is not pool stock. The pool has no right to mint or withdraw cosmetics.
     Apparel public wardrobe; // original discovery selector retained
     Furniture public furniture;
 
-    constructor(Genesis g) {
+    constructor(Genesis g, Furniture furnishings) {
+        if (address(furnishings.game()) != address(g) || address(furnishings.houses()) != address(g.houses())) {
+            revert InvalidStock();
+        }
         wardrobe = new Apparel(address(g.characters()), address(g));
-        furniture = new Furniture(address(g.houses()), address(g));
+        furniture = furnishings;
         game = g;
         home = g.homestead();
         seed = g.seed();
