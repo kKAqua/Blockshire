@@ -1,37 +1,38 @@
+import {frames} from './furniture-sprites.mjs?v=365fa87df8d7a506'
 // Immutable art numbers. wallet token = 1000 + id. A draft price is never an on-chain quote.
 const items=[
-  ['Hearth bed',96,108,99,'bed'],['Curtain wardrobe',72,57,83,'wardrobe'],
-  ['Candle nightstand',24,48,46],['Sprout medallion',36,162,93,'rug'],
-  ['Harvest sink',72,151,88],['Kettle stove',48,60,73],
-  ['Joiner’s bench',60,109,93],['Tea table',36,87,76],
-  ['Oak stool',12,31,29],['Crimson rug',24,164,95,'rug'],
-  ['Oak barrel',12,45,52],['Carrot basket',8,38,44],
-  ['Knitting basket',8,31,37],['Market boots',4,32,25],
-  ['Drying herbs',16,65,60,'wall'],['Fiddle leaf',12,41,47],
-  ['Royal canopy',120,133,145,'bed'],['Golden bud wardrobe',96,74,114,'wardrobe'],
-  ['Writing desk',60,94,80],['Ivy bookcase',60,84,117],
-  ['Rose armchair',36,61,78],['Velvet footstool',12,36,28],
-  ['Dining chair',16,39,56],['Dining table',48,87,73],
-  ['Emerald carpet',48,179,107,'rug'],['Dining bench',20,66,35],
-  ['Brassbound chest',24,59,49],['Lute',24,26,59],
-  ['House standard',16,45,76,'wall'],['Pendulum clock',24,32,64,'wall'],
-  ['Valley painting',12,36,36,'wall'],['Hydrangea box',16,62,46],
-  ['Forest bed',96,120,110,'bed'],['Window seat',36,109,70],
-  ['Alchemist’s bench',96,136,100],['Apothecary',60,85,94],
-  ['Brass telescope',72,67,90],['Stargazer’s desk',96,121,103],
-  ['Bread oven',72,69,78],['Potting bench',48,106,92],
-  ['Moss circle',36,170,95,'rug'],['Constellation rug',60,222,130,'rug'],
-  ['Violet runner',24,163,97,'rug'],['Amber lantern',16,29,49,'wall'],
-  ['Hanging blooms',12,46,66,'wall'],['Lavender vase',12,32,54],
-  ['Potion crate',24,56,46],['Sky cabinet',72,75,86],
-  ['End table',12,41,42,'table'],['Low sideboard',24,81,59,'table'],
-  ['Oak worktable',36,103,70,'table'],['Wall shelf',12,72,37,'shelf'],
-  ['Porcelain set',12,35,26,'accent'],['Candle',4,19,25,'accent'],
-  ['Meadow jug',12,26,33,'accent'],['Stack of books',8,25,22,'accent'],
-  ['Armillary sphere',24,33,42,'accent'],['Amethyst',16,27,29,'accent'],
-  ['Orchard basket',8,30,29,'accent'],['Candelabrum',16,32,40,'accent'],
-  ['Moon garland',16,107,55,'wall'],['Festival flags',8,122,55,'wall'],
-  ['Watering can',8,31,25,'accent'],['Seedling',4,19,22,'accent']
+  ['Hearth bed',96,'bed'],['Curtain wardrobe',72,'wardrobe'],
+  ['Candle nightstand',24],['Sprout medallion',36,'rug'],
+  ['Harvest sink',72],['Kettle stove',48],
+  ['Joiner’s bench',60],['Tea table',36],
+  ['Oak stool',12],['Crimson rug',24,'rug'],
+  ['Oak barrel',12],['Carrot basket',8],
+  ['Knitting basket',8],['Market boots',4],
+  ['Drying herbs',16,'wall'],['Fiddle leaf',12],
+  ['Royal canopy',120,'bed'],['Golden bud wardrobe',96,'wardrobe'],
+  ['Writing desk',60],['Ivy bookcase',60],
+  ['Rose armchair',36],['Velvet footstool',12],
+  ['Dining chair',16],['Dining table',48],
+  ['Emerald carpet',48,'rug'],['Dining bench',20],
+  ['Brassbound chest',24],['Lute',24],
+  ['House standard',16,'wall'],['Pendulum clock',24,'wall'],
+  ['Valley painting',12,'wall'],['Hydrangea box',16],
+  ['Forest bed',96,'bed'],['Window seat',36],
+  ['Alchemist’s bench',96],['Apothecary',60],
+  ['Brass telescope',72],['Stargazer’s desk',96],
+  ['Bread oven',72],['Potting bench',48],
+  ['Moss circle',36,'rug'],['Constellation rug',60,'rug'],
+  ['Violet runner',24,'rug'],['Amber lantern',16,'wall'],
+  ['Hanging blooms',12,'wall'],['Lavender vase',12],
+  ['Potion crate',24],['Sky cabinet',72],
+  ['End table',12,'table'],['Low sideboard',24,'table'],
+  ['Oak worktable',36,'table'],['Wall shelf',12,'shelf'],
+  ['Porcelain set',12,'accent'],['Candle',4,'accent'],
+  ['Meadow jug',12,'accent'],['Stack of books',8,'accent'],
+  ['Armillary sphere',24,'accent'],['Amethyst',16,'accent'],
+  ['Orchard basket',8,'accent'],['Candelabrum',16,'accent'],
+  ['Moon garland',16,'wall'],['Festival flags',8,'wall'],
+  ['Watering can',8,'accent'],['Seedling',4,'accent']
 ]
 // Each cell projects to a 32 × 16 diamond. Dimensions describe the support
 // on the floor, independent of how tall the sprite rises above it.
@@ -47,9 +48,14 @@ const depths=[
   3,2,2,1,2,2,2,2,5,6,4,1,1,1,1,1,
   1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1
 ]
-export const FURNITURE=items.map(([name,price,width,height,kind='floor'],i)=>({
-  id:i+1,name,price,width,height,kind,span:spans[i],deep:depths[i],sku:i+1,
-  art:new URL('./furniture-items/'+(1001+i)+'.png',import.meta.url).href
+function asset(name){
+  const url=new URL('./furniture-items/'+name+'.png',import.meta.url)
+  if(url.protocol!=='file:')url.searchParams.set('v','iso5')
+  return url.href
+}
+export const FURNITURE=items.map(([name,price,kind='floor'],i)=>({
+  id:i+1,name,price,width:frames[i][0]/2,height:frames[i][1]/2,kind,
+  span:spans[i],deep:depths[i],sku:i+1,art:asset(1001+i)
 }))
 export const HOMES=[['hearth-room'],['great-room','harvest-kitchen','canopy-suite'],
   ['root-hall','alchemy-study','garden-loft','bough-bedroom','observatory']]
@@ -75,8 +81,8 @@ export function unpack(value){
   return x>=800&&x<992?{...slot,x:(x-800)*4,y:(y&255)*2,turn:(y>>8)*2+Number(flip)}:slot
 }
 export function basics(house){
-  const coords=[[[240,320],[344,256]],[[200,312],[312,280]],[[584,328],[664,328]]][house]
-  return coords.map(([x,y],i)=>pack({id:i+1,x,y,room:bedroom(house),starter:true,turn:house>0&&i===1?1:0}))
+  const coords=[[[240,320],[344,256]],[[216,320],[312,280]],[[568,336],[664,328]]][house]
+  return coords.map(([x,y],i)=>pack({id:i+1,x,y,room:bedroom(house),starter:true,turn:house>0&&i===1?3:0}))
 }
 export function direction(p){return p.turn??Number(!!p.flip)}
 export function size(p){
@@ -85,10 +91,9 @@ export function size(p){
 }
 export function oriented(p){
   const turn=direction(p),i=p.sku-1
-  const rear=turn>=2&&p.kind!=='rug'
-  return {...p,turn,flip:!!(turn&1),
-    art:rear?new URL('./furniture-items/reverse-'+(i>>4)+'.png',import.meta.url).href:FURNITURE[i].art,
-    cell:rear?i%16:null}
+  if(!turn)return {...p,turn,flip:false,art:FURNITURE[i].art,crop:null}
+  const [w,h,row]=frames[i]
+  return {...p,turn,flip:!!(turn&1),art:asset('iso-'+(i>>3)),crop:[(turn-1)*w,row,w,h]}
 }
 export function objects(words,house){
   return (words??basics(house)).slice(0,64).map((word,index)=>{
@@ -100,16 +105,34 @@ export function objects(words,house){
 export function tileBox(p,inset=0){
   const [a,b]=size(p),x=p.x,y=p.y-4*(a+b)
   const u=a*8-inset,v=b*8-inset
-  return [[x-u-v,y+(u-v)/2],[x+u-v,y-(u+v)/2],[x+u+v,y-(u-v)/2],[x-u+v,y+(u+v)/2]]
+  return [[x-u-v,y+(v-u)/2],[x-u+v,y-(u+v)/2],[x+u+v,y+(u-v)/2],[x+u-v,y+(u+v)/2]]
 }
 export function footprint(p){
   if(elementary(p)||p.kind==='rug'||p.kind==='accent')return null
   return tileBox(p,1)
 }
 export function surface(q){return q.kind==='table'||q.kind==='shelf'}
-export function supports(q,p){
-  return p.kind==='accent'&&surface(q)&&Math.abs(p.x-q.x)<=q.width*.45&&
-    Math.abs(p.y-(q.y-q.height*.72))<q.height*.28
+// Surface sockets are centres of the same floor cells, raised by model height.
+// Keep local row/column indices so a quarter-turn carries the contents with it.
+export function sockets(q){
+  if(!surface(q))return []
+  const z=({49:22,50:24,51:26,52:14})[q.sku]
+  const slots=[]
+  for(let a=0;a<q.span;a++)for(let b=0;b<q.deep;b++){
+    const i=(a+.5-q.span/2)*16,j=(b+.5-q.deep/2)*16
+    const [u,v]=[[i,j],[-j,i],[-i,-j],[j,-i]][direction(q)]
+    slots.push({x:q.x+u-v,y:q.y-4*(q.span+q.deep)-z+(u+v)/2+8})
+  }
+  return slots
+}
+export function socketIndex(q,p){
+  return p.kind==='accent'?sockets(q).findIndex(s=>s.x===p.x&&s.y===p.y):-1
+}
+export function supports(q,p){return socketIndex(q,p)!==-1}
+export function carry(from,to,p){
+  const slot=sockets(to)[socketIndex(from,p)]
+  if(!slot)return null
+  return oriented({...p,...slot,turn:(direction(p)+direction(to)-direction(from)+4)%4})
 }
 export function order(p){
   if(p.kind==='rug')return -4096+p.y

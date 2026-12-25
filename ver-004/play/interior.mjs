@@ -1,5 +1,5 @@
-import {FURNITURE,HOMES,pack,unpack,basics,objects,elementary,footprint,bedroom} from './furniture.mjs?v=17198e80dbb45e37'
-import {PORTALS,ROOM_PLANS} from './room-plans.mjs?v=17198e80dbb45e37'
+import {FURNITURE,HOMES,pack,unpack,basics,objects,elementary,footprint,bedroom,supports} from './furniture.mjs?v=365fa87df8d7a506'
+import {PORTALS,ROOM_PLANS} from './room-plans.mjs?v=365fa87df8d7a506'
 
 export function inside(poly,x,y){
   let yes=false
@@ -51,8 +51,7 @@ export function placement(sheet,p,list,preview=false){
     if(PORTALS[sheet].slice(1).some(([a,b])=>Math.abs(a-x)<w*.45+21&&Math.abs(b-y)<80))return 'Keep the doorway visible.'
     return ''
   }
-  if(p.kind==='accent'&&peers.some(q=>(q.kind==='table'||q.kind==='shelf')&&
-    Math.abs(x-q.x)<=q.width*.45&&Math.abs(y-(q.y-q.height*.72))<q.height*.28))return ''
+  if(p.kind==='accent'&&peers.some(q=>supports(q,p)))return ''
   const base=footprint(p),mid=base?base[0][1]:p.kind==='rug'?y-h/2:y-3
   if(!inside(walk,x,mid)||block.some(b=>inside(b,x,mid)))return 'Choose a spot on the floor.'
   if(!base){

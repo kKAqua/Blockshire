@@ -1,9 +1,8 @@
-import {HOMES,FURNITURE,bedroom,stock,background,unpack,pack,objects,sortObjects,oriented,elementary,size,tileBox,supports,surface,order} from './furniture.mjs?v=17198e80dbb45e37'
-import {roomItems,resetRoom} from './interior.mjs?v=17198e80dbb45e37'
-import {allowed,snap,rotateAt,roomTiles,project} from './room-grid.mjs?v=17198e80dbb45e37'
-import {ROOM_PLANS,PORTALS} from './room-plans.mjs?v=17198e80dbb45e37'
-import {OUTLINES} from './room-outlines.mjs?v=17198e80dbb45e37'
-import {paintLook} from './wardrobe-art.mjs?v=17198e80dbb45e37'
+import {HOMES,FURNITURE,bedroom,stock,unpack,pack,objects,sortObjects,oriented,elementary,size,tileBox,supports,surface,carry} from './furniture.mjs?v=365fa87df8d7a506'
+import {sheets} from './furniture-sprites.mjs?v=365fa87df8d7a506'
+import {roomItems,resetRoom} from './interior.mjs?v=365fa87df8d7a506'
+import {allowed,snap,rotateAt} from './room-grid.mjs?v=365fa87df8d7a506'
+import {PORTALS} from './room-plans.mjs?v=365fa87df8d7a506'
 
 const groups=['Bedroom','Seats','Tables','Storage','Kitchen','Rugs','Wall','Plants','Small']
 function family(p){
@@ -37,19 +36,6 @@ function layer(art,cls){
   ctx.scale(2,2)
   return ctx
 }
-function lattice(canvas,sheet){
-  canvas.save()
-  path(canvas,ROOM_PLANS[sheet].walk)
-  canvas.clip()
-  canvas.lineWidth=.58
-  canvas.strokeStyle='#ffe7b096'
-  canvas.beginPath()
-  for(const [u,v] of roomTiles(sheet)){
-    canvas.moveTo(...project(u+1,v));canvas.lineTo(...project(u,v));canvas.lineTo(...project(u,v+1))
-  }
-  canvas.stroke()
-  canvas.restore()
-}
 function paintZone(c,p,bad=false){
   c.clearRect(0,0,768,512)
   if(!p)return
@@ -67,13 +53,28 @@ function position(b,p){
   b.style.height=p.height/512*100+'%'
   b.dataset.turn=p.turn
   const sprite=b.firstElementChild
+  if(!sprite)return // Placed pieces are painted by the game, only the cursor needs art.
   sprite.style.backgroundImage='url("'+p.art+'")'
-  sprite.style.backgroundSize=p.cell==null?'100% 100%':'400% 400%'
-  sprite.style.backgroundPosition=p.cell==null?'center':(p.cell%4)*100/3+'% '+(p.cell>>2)*100/3+'%'
-  sprite.style.transform=p.kind==='rug'?['none','matrix(0,.5,-2,0,0,0)','scale(-1)','matrix(0,-.5,2,0,0,0)'][p.turn]:p.flip?'scaleX(-1)':'none'
+  if(p.crop){
+    const [x,y,w,h]=p.crop,[width,height]=sheets[(p.sku-1)>>3]
+    sprite.style.backgroundSize=width/w*100+'% '+height/h*100+'%'
+    sprite.style.backgroundPosition=x/(width-w)*100+'% '+y/(height-h)*100+'%'
+  }else{
+    sprite.style.backgroundSize='100% 100%'
+    sprite.style.backgroundPosition='center'
+  }
 }
 
-export function decorate(host,{house,room,hero,look,pose,decor,inventory,mode,save}){
+let active
+export const arranging=()=>!!active
+export function stopDecorating(){active?.finish(true)}
+export function decorate(world,{house,room,pose,decor,inventory,mode,save,valid=()=>true}){
+  if(active)return
+  const host=document.getElementById('game')
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+  let grid=true,closing=false,loading=!!inventory?.then,failed=false
+  const bag=inventory
+  if(loading)inventory={}
   const sheet=HOMES[house][room],studio=mode==='editor'
   const title=sheet.replaceAll('-',' ').replace(/\b\w/g,c=>c.toUpperCase())
   const who=pose??{x:PORTALS[sheet][0][0],y:PORTALS[sheet][0][1]}
@@ -89,10 +90,13 @@ export function decorate(host,{house,room,hero,look,pose,decor,inventory,mode,sa
   function button(parent,label,action,cls=''){
     const b=el(parent,'button',cls,label)
     b.type='button'
-    b.onclick=e=>{if(!saving)action(e)}
+    b.onclick=e=>{if(!saving&&!closing)action(e)}
     return b
   }
-  const root=el(host,'div','home-layout')
+  const root=el(host,'section','home-layout')
+  root.id='room-layout'
+  root.setAttribute('aria-label','Decorate '+title)
+  host.classList.add('arranging')
   const side=el(root,'aside','home-side')
   const top=el(side,'div','home-top')
   el(top,'strong',null,'Furnishings')
@@ -116,23 +120,26 @@ export function decorate(host,{house,room,hero,look,pose,decor,inventory,mode,sa
   const main=el(root,'div','home-main')
   const head=el(main,'div','home-head')
   const tuck=button(head,'Hide list',()=>{
-    tuck.textContent=root.classList.toggle('folded')?'Show list':'Hide list'
+    const hidden=root.classList.toggle('folded')
+    side.inert=hidden
+    tuck.textContent=hidden?'Show list':'Hide list'
+    sync()
   },'home-toggle')
   el(head,'strong',null,title)
-  const done=button(head,'Done',()=>{if(changed())submit();else document.getElementById('dismiss').click() },'done')
+  const exits=el(head,'div','home-exits')
+  const discard=button(exits,'Cancel',()=>finish(),'discard')
+  const done=button(exits,'Done',()=>{if(changed())submit();else finish()},'done')
   const view=el(main,'div','home-view')
   const art=el(view,'div','home-stage')
   art.setAttribute('aria-label',title)
   art.tabIndex=0
-  const shell=el(art,'div','home-shell')
-  shell.style.backgroundImage='url("'+background(sheet)+'")'
-  shell.style.clipPath='polygon('+OUTLINES[sheet].map(([x,y])=>x/768*100+'% '+y/512*100+'%').join(',')+')'
-  const grid=layer(art,'home-lattice')
-  lattice(grid,sheet)
+  // This transparent coordinate plane sits above the existing game canvas.
+  // It never owns a copy of the room, the hero or the lighting.
   const shade=layer(art,'home-zone')
   const stage=el(art,'div','home-items')
   const brush=el(art,'div','home-ghost')
   el(brush,'i')
+  const carried=el(art,'div','home-carried')
   const pop=el(art,'div','home-pop')
   const popup=(name,desc,fn)=>{
     const b=button(pop,name,fn)
@@ -149,12 +156,13 @@ export function decorate(host,{house,room,hero,look,pose,decor,inventory,mode,sa
   const undo=button(bar,'Undo',()=>restore(history,future))
   const redo=button(bar,'Redo',()=>restore(future,history))
   const toggle=button(bar,'Grid',()=>{
-    grid.canvas.hidden=!grid.canvas.hidden
-    toggle.setAttribute('aria-pressed',String(!grid.canvas.hidden))
+    grid=!grid
+    toggle.setAttribute('aria-pressed',String(grid))
+    sync()
   })
   toggle.setAttribute('aria-pressed','true')
   const clear=button(bar,'Clear room',()=>change(words.filter(n=>unpack(n).room!==room)))
-  if(room===bedroom(house))button(bar,'Restore basics',()=>change(resetRoom(house,room,words)))
+  const basicsButton=room===bedroom(house)&&button(bar,'Restore basics',()=>change(resetRoom(house,room,words)))
   el(main,'small','home-foot',studio?'Editor samples · Session only':mode==='practice'?'Practice · Session only':'Placed NFTs are reserved in your wallet')
   const selections=()=>roomItems(house,room,words)
   const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i])
@@ -199,12 +207,17 @@ export function decorate(host,{house,room,hero,look,pose,decor,inventory,mode,sa
     refresh()
   }
   async function submit(){
-    if(!changed()||saving)return
+    if(!changed()||saving||loading||failed||closing)return
+    if(!valid()){message('This house changed. Cancel and reopen Decorate.',true);return}
     saving=true;root.inert=true
     message(mode==='wallet'?'Confirm the layout in your wallet.':'Saving layout…')
-    try{if(!await save([...words]))message('Layout not saved. Review your inventory.',true)}
+    try{
+      if(await save([...words])){
+        if(!closing)finish()
+      }else message('Layout not saved. Review your inventory.',true)
+    }
     catch{message('Layout not saved. Check your inventory and retry.',true)}
-    finally{saving=false;root.inert=false}
+    finally{saving=false;if(!closing){root.inert=false;art.focus({preventScroll:true})}}
   }
   function choose(spec,starter){
     if(!available(spec,starter))return
@@ -227,6 +240,11 @@ export function decorate(host,{house,room,hero,look,pose,decor,inventory,mode,sa
     }
     if(room===bedroom(house)){add(1,true);add(2,true)}
     for(const p of FURNITURE)add(p.id,false)
+    if(loading||failed){
+      list.replaceChildren()
+      el(list,'div','home-empty',loading?'Reading your furniture…':'Could not read your furniture. Close and retry.')
+      return
+    }
     list.replaceChildren()
     count.textContent=selections().length+' in room'
     folded.setAttribute('aria-pressed',String(grouped))
@@ -278,21 +296,23 @@ export function decorate(host,{house,room,hero,look,pose,decor,inventory,mode,sa
     list.scrollTop=offset
     for(const t of tabs.children)t.setAttribute('aria-pressed',String(t.dataset.group===filter))
   }
+  function heldSet(){
+    if(current?.index==null)return []
+    const all=selections(),base=all.find(p=>p.index===current.index)
+    return base?[base,...all.filter(q=>supports(base,q))]:[]
+  }
   function draw(){
     stage.replaceChildren()
     const sorted=sortObjects(selections())
-    const player=el(stage,'canvas','home-resident')
-    paintLook(player,hero??0,look)
-    player.style.left=who.x/768*100+'%';player.style.top=who.y/512*100+'%'
-    player.style.zIndex=1
+    sync()
     for(const p of sorted){
       const b=el(stage,'button','home-piece')
       b.setAttribute('aria-label',p.name);b.type='button'
       b.dataset.index=p.index
-      b.style.zIndex=(p.depth??order(p))>who.y?2:0
       b.setAttribute('aria-pressed',String(p.index===current?.index))
-      el(b,'i')
       position(b,p)
+      b.onpointerenter=()=>{if(!current&&!drag)paintZone(shade,p)}
+      b.onpointerleave=()=>{if(!current&&!drag)paintZone(shade,null)}
       b.onkeydown=e=>{
         if(e.key==='Enter'||e.key===' '){e.preventDefault();current=p;ghost=null;refresh();return}
         const delta={ArrowLeft:[-16,-8],ArrowRight:[16,8],ArrowUp:[16,-8],ArrowDown:[-16,8]}[e.key]
@@ -303,15 +323,19 @@ export function decorate(host,{house,room,hero,look,pose,decor,inventory,mode,sa
       }
     }
     brush.hidden=true
+    carried.replaceChildren()
     paintZone(shade,current?.index!=null?current:null)
     showTools()
   }
   function controls(){
     rotate.disabled=!current;store.disabled=current?.index==null
     undo.disabled=!history.length;redo.disabled=!future.length
-    saveButton.disabled=!changed()
-    clear.disabled=!selections().length
-    done.textContent=changed()?'Save & exit':'Done'
+    saveButton.disabled=!changed()||loading||failed
+    discard.hidden=!changed()
+    done.disabled=changed()&&(loading||failed)
+    if(basicsButton)basicsButton.disabled=loading||failed
+    clear.disabled=failed||loading||!selections().length
+    done.textContent=changed()?(mode==='wallet'?'Save on chain':'Save & exit'):'Done'
     selected.textContent=current?.name??title
     label.textContent=current?caption(current)+'  ·  '+facing[current.turn]+'  ·  '+(current.starter?'Basic':'#'+(1000+current.id)):words.length+' / 64 in house'
     message(!current?'Choose furniture or drag a placed piece.':current.index==null?'Point to place · R to rotate · Esc to cancel.':'Drag to move · R to rotate · Del to store.')
@@ -332,24 +356,36 @@ export function decorate(host,{house,room,hero,look,pose,decor,inventory,mode,sa
     if(!current)return
     lastSpot=aim
     const p=candidate(aim)
-    const issue=allowed(sheet,p,peers(),who,true)
+    const [from,...extras]=heldSet()
+    const carriedIds=new Set(extras.map(item=>item.index))
+    const issue=allowed(sheet,p,peers().filter(q=>!carriedIds.has(q.index)),who,true)
+    for(const [i,q] of extras.entries()){
+      let b=carried.children[i]
+      if(!b){b=el(carried,'div','home-ghost');el(b,'i')}
+      position(b,carry(from,p,q))
+    }
+    while(carried.childElementCount>extras.length)carried.lastElementChild.remove()
     ghost=p
     brush.hidden=false
     position(brush,p)
     brush.classList.toggle('bad',!!issue)
     paintZone(shade,p,!!issue)
     hideTools()
-    if(current.index!=null)stage.querySelector('[data-index="'+current.index+'"]')?.classList.add('held')
+    if(current.index!=null&&!stage.querySelector('.held')){
+      stage.querySelector('[data-index="'+current.index+'"]')?.classList.add('held')
+      sync()
+    }
     message(issue||p.name+' · '+caption(p)+' · '+facing[p.turn],!!issue)
   }
   function commit(p){
-    const others=peers(),attachments=current.index!=null?others.filter(q=>supports(current,q)):[]
+    const others=peers(),before=selections().find(q=>q.index===current.index)
+    const attachments=before?others.filter(q=>supports(before,q)):[]
     let issue=allowed(sheet,p,others.filter(q=>!attachments.includes(q)),who)
     const next=words.slice()
     if(!issue){
       for(const q of attachments){
-        const nextProp={...q,x:p.x+(q.x-current.x)*(p.flip===current.flip?1:-1),y:q.y+p.y-current.y}
-        if(nextProp.x<0||nextProp.x>764||nextProp.y<=0||nextProp.y>510){issue='Leave enough space for the objects on top.';break}
+        const nextProp=carry(before,p,q)
+        if(!nextProp||nextProp.x<0||nextProp.x>764||nextProp.y<=0||nextProp.y>510){issue='Leave enough space for the objects on top.';break}
         next[q.index]=pack(nextProp)
       }
     }
@@ -368,10 +404,10 @@ export function decorate(host,{house,room,hero,look,pose,decor,inventory,mode,sa
       current=oriented({...current,turn:(current.turn+1)%4})
       controls()
       if(lastSpot)preview(lastSpot)
-    }else commit(rotateAt(sheet,current,peers()))
+    }else commit(rotateAt(sheet,current,peers().filter(q=>!supports(current,q))))
   }
   art.onpointerdown=e=>{
-    if(saving||drag||e.button!==0||e.target.closest('.home-pop'))return
+    if(loading||failed||saving||drag||e.button!==0||e.target.closest('.home-pop'))return
     const aim=point(e),b=e.target.closest('.home-piece')
     if(current&&(current.index==null||ghost||!b)){
       commit(candidate(aim));return
@@ -409,15 +445,58 @@ export function decorate(host,{house,room,hero,look,pose,decor,inventory,mode,sa
     const tab=button(tabs,g,()=>{filter=g;list.scrollTop=0;renderList()})
     tab.dataset.group=g
   }
-  const panel=host.closest('dialog')
+  function sync(){
+    if(closing||!root.isConnected)return
+    const {left:x,top:y,width,height}=art.getBoundingClientRect()
+    if(!width||!height)return
+    const held=stage.querySelector('.held')
+    const removed=held?new Set(heldSet().map(q=>q.index)):null
+    const draft=held?words.filter((_,i)=>!removed.has(i)):words
+    if(!world.arrange({rect:{x,y,width,height},words:draft,grid}))finish(true)
+  }
+  const observer=new ResizeObserver(sync)
+  let timer
+  function release(){
+    clearTimeout(timer)
+    root.remove()
+    host.classList.remove('arranging')
+    active=null
+    world.focus()
+  }
+  function finish(immediate=false){
+    if(closing){if(immediate)release();return}
+    closing=true
+    observer.disconnect()
+    window.removeEventListener('resize',sync)
+    window.removeEventListener('keydown',keys)
+    root.inert=true
+    root.classList.add('leaving')
+    world.arrange(null)
+    if(immediate||reduced)release()
+    else timer=setTimeout(release,510)
+  }
   const keys=e=>{
-    if(!host.isConnected||e.target===search||saving||e.metaKey||e.ctrlKey||e.altKey)return
-    if(e.key==='Escape'&&current){e.preventDefault();cancel()}
+    if(!root.isConnected||e.target===search||saving||e.metaKey||e.ctrlKey||e.altKey)return
+    if(e.key==='Escape'){e.preventDefault();if(current)cancel();else finish()}
+    if(loading||failed)return
     if(e.key==='r'||e.key==='R'){e.preventDefault();rotatePiece()}
     if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();putAway()}
   }
-  panel.addEventListener('keydown',keys)
-  const off=()=>panel.removeEventListener('keydown',keys)
-  panel.addEventListener('close',off,{once:true})
+  active={finish}
+  observer.observe(view)
+  observer.observe(art)
+  window.addEventListener('resize',sync)
+  window.addEventListener('keydown',keys)
   refresh()
+  art.focus({preventScroll:true})
+  if(loading)bag.then(items=>{
+    if(closing)return
+    if(!valid())return finish()
+    inventory=items
+    loading=false
+    refresh()
+  }).catch(()=>{
+    if(closing)return
+    loading=false;failed=true;refresh()
+  })
 }
