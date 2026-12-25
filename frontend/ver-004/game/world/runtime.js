@@ -5784,6 +5784,11 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
       await img.decode()
       return img
     }
+    // Interior images are display-only. These paths are outside editor/art
+    // and a sandboxed frame has an opaque origin on static file servers.
+    // Keep the same-origin URL allowlist; never request pixel read access.
+    const play=new URL('../',location.href).href
+    if(url.startsWith(play+'interiors/')||url.startsWith(play+'furniture-items/'))return load(url,false)
     try{return await load(url,true)}
     catch(error){
       if(!url.startsWith(root.href))throw error
