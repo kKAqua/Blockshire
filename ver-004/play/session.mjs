@@ -19,7 +19,7 @@ import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} fr
 const chain = '0x14a34'
 const pins = {
   'manifest.json': 'practice',
-  'data.json': '7628e7f3a11a314ac86763f0db7846976951309612727de00a43a8cd5864b828',
+  'data.json': 'bc67d1e6e01842b0948d767f99679d382f0664f146a18a3a9bbbc630c9c12bac',
 }
 async function load(name) {
   const resp = await fetch(new URL('../ops/'+name,import.meta.url), {mode:'same-origin',redirect:'error',cache:'no-cache'})

@@ -54,7 +54,9 @@ export function checkFeederRuntime(code) {
 // logic contains no immutable substitutions, so its runtime is release-pinned.
 // Linux, Foundry v1.11.0, solc 0.8.30. Includes the natural lifetime cutoff.
 // Linked gameplay sources are included in the Solidity metadata, including IVitality.
-const currentLogicHash = '0xa72176193da114094f6430d87e90a6443db21574d33b759c656d566a7e22cd38'
+const currentLogicHash = '0x3c7068749af8f7b10b3c3bca5eba5bcfd70a78a560e9ec1334ccf92a254aca7d'
+const appraisalHash = '0x94f56b83b8c19c734b971201849cc4a518fa44bfb44bbb2c9daf5feff5eab697'
+const talentHash = '0x5c9faebaaf45f4d53af8471b177096cbbd7520a3982177c2f2686774f6127dbd'
 const fixedLogicHash = '0x51a4aa32bfa9ecb807f09e007983c03036d3e62df1691b4ce3a201822b19c849'
 const legacyLogicHash = '0x38fec1dac5be39a75f496b3a151a3c0ff1feefcaf9add27198b241d184547930'
 export function balanceProxyRuntime(factory) {
@@ -689,10 +691,25 @@ export async function verifyLive(provider, profile, m, abis) {
         check(await nft.policy(at)===a.RoundPolicy,'Wrong livestock collection policy')
       }
       if(abis.OfficialStore.some(e=>e.type==='function' && e.name==='animalQuote')){
-        // AssetRegistry creates the three founder collections first.
         const book = await contract('Homestead').animalAppraisal(at)
-        check(book===getCreateAddress({from:a.Homestead,nonce:4}) && await provider.getCode(book,at.blockTag)!=='0x',
-          'Wrong livestock appraisal origin')
+        const code = await provider.getCode(book, at.blockTag)
+        if (abis.RoundFactory?.some(e=>e.type==='function' && e.name==='createAppraisal')) {
+          // Public factories can serve several worlds. Never assume a factory nonce.
+          // Both modules store their home once and have no runtime substitutions.
+          const talent = await contract('Homestead').talentLogic(at)
+          check(talent===a.TalentLogic,'Wrong talent reader')
+          for (const [address,runtime,expected,name] of [
+            [book,code,appraisalHash,'livestock appraisal'],
+            [talent,await provider.getCode(talent,at.blockTag),talentHash,'talent reader']
+          ]) {
+            check(keccak256(runtime)===expected,'Wrong '+name+' code')
+            const reader=new Contract(address,['function home() view returns(address)'],provider)
+            check(await reader.home(at)===a.Homestead,'Wrong '+name+' home')
+          }
+        } else {
+          // Earlier rounds constructed the appraisal directly after the founder collections.
+          check(book===getCreateAddress({from:a.Homestead,nonce:4}) && code!=='0x','Wrong livestock appraisal origin')
+        }
         const [rates]=await store.animalTerms(0,at)
         check(rates[0]<=10000n&&rates[0]>rates[1]&&rates[1]>rates[2]&&rates[2]>rates[3], 'Invalid livestock quote bands')
       }

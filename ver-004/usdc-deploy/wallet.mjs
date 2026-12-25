@@ -1,6 +1,6 @@
 import {BrowserProvider, Contract, Interface, getAddress, hexlify, parseEther, randomBytes, sha256, toUtf8Bytes, toQuantity} from '../ops/ethers.min.js'
 import {check, checkCircleUSDC, circleUSDC, checkDeploymentTag, checkReleaseInterface, checkSpeed, deployContracts,
-  network, wrapper, restorePrefix, publicActions, atomicGroups, creationGasCeiling, files, validateGroups} from '../ops/deploy-core.mjs?v=81857a312fdec93d-a556c24ea8d0'
+  network, wrapper, restorePrefix, publicActions, atomicGroups, creationGasCeiling, files, validateGroups} from '../ops/deploy-core.mjs?v=8e379b521ac1b688-a556c24ea8d0'
 
 export const actions = publicActions
 const destinations = {prepareGenesis:'GenesisPlan',finalizeGenesis:'Genesis',bindEconomy:'AttributeRegistry',linkHomestead:'Genesis',linkWildlife:'Homestead', bind:'RoundRandomness', configureRound:'Genesis',bindMonetary:'Seed',initializeMarket:'MonetaryPolicy',fund:'RoundRandomness',
