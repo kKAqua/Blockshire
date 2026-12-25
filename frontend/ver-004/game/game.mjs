@@ -3,7 +3,7 @@ import {readVitals} from './vitality.mjs'
 import * as talents from '../talents.mjs'
 import {formatEther} from '../ethers.min.js'
 import {clockLabels,readClock} from './clock.mjs'
-import {title} from './title.mjs?v=market2'
+import {title} from './title.mjs?v=grove1'
 import {discover} from './connect.mjs'
 import {readFailure} from './wallet-reads.mjs?v=1'
 import {activity,renderJournal} from './journal.mjs?v=harvest2'
@@ -222,7 +222,7 @@ function disconnect(){
   $('game').hidden=true
   $('splash').hidden=false
   $('play').disabled=false
-  playText.textContent='Connect Wallet'
+  playText.textContent='Connect wallet'
   $('user').textContent=''
   $('money').textContent=''
   $('toast').hidden=true
@@ -606,7 +606,7 @@ $('full').onclick=async()=>{
     else await document.documentElement.requestFullscreen()
   }catch{toast('Full screen is unavailable in this browser.')}
 }
-title()
+title({practiceOnly,editorMode})
 // A route link selects terrain only in practice. It never changes wallet equipment.
 const trail=practiceOnly?new URLSearchParams(location.search).get('trail'):null
 const previewLocation=new URLSearchParams(location.search)
@@ -624,6 +624,7 @@ async function boot(){
     assets=await resources()
     design=editorMode?startingDesign(await readDesign(assets.data.rows)):publishedDesign(assets.data.rows)
     menuArt()
+    for(const link of document.querySelectorAll('#splash [data-open]'))link.disabled=false
     if(editorMode)watchDesign(assets.data.rows,next=>{
       design=next=startingDesign(next)
       menuArt()
@@ -636,13 +637,14 @@ async function boot(){
       $('network').textContent=editorMode?'Editor · No wallet':'Local practice · No wallet'
       $('play').onclick=()=>editorMode&&design.selection.scene==='entry'?tryActivation():enterPractice()
       if(editorMode){
-        button(document.querySelector('#splash header'),'Try activation',tryActivation,'local-offer')
+        button($('grove-offer'),'Try activation',tryActivation,'local-offer')
         const {resumeEditorDraw}=await import('./editor-draw.mjs?v=editor7')
         if(startPlaza||startRegion!==undefined||previewLocation.has('farms'))await enterPractice()
         else if(new URLSearchParams(location.search).get('draw')==='1'||resumeEditorDraw(design))await enterPractice(true)
       }else if(startPlaza||startRegion!==undefined||previewLocation.has('farms'))await enterPractice()
     }else{
-      playText.textContent='Connect Wallet'
+      playText.textContent='Connect wallet'
+      $('network').textContent='Base Sepolia'
       $('play').onclick=select
     }
     if(!practiceOnly)setInterval(tick,2000)

@@ -1,14 +1,3 @@
-/* Use the title's stone and crop artwork in both the practice and live builds. */
-#splash .edition{display:flex;align-items:center;justify-content:center;gap:.52em;transform:translateY(-6%);font:600 clamp(16px,2.9svh,27px)/1.1 var(--pixel);color:#ffe691;text-shadow:0 2px #422821,2px 0 #422821,-2px 0 #422821,0 -2px #422821,0 4px #27141a;letter-spacing:.09em}
-.edition img{image-rendering:pixelated;object-fit:contain;width:1.52em;height:1.52em;filter:drop-shadow(0 2px #40261e)}
-.edition:after,.edition:before{content:"";width:min(5vw,60px);height:3px;background:#ffdb83;box-shadow:0 2px #633c29}
-#splash footer a{pointer-events:auto;color:inherit;text-decoration:none}
-#splash footer a:hover{text-decoration:underline}
-#splash .menu .book{position:absolute;left:17px}
-#splash #play img{margin:0}
-#splash .menu{top:62%}
-#splash .menu button{padding-inline:43px}
-#splash .menu button:is(:hover,:focus-visible){z-index:1}
 #dock .wood{border-radius:5px;gap:6px;background:linear-gradient(#316552 52%,#265441 52%);box-shadow:inset 0 0 0 2px #75a575,0 3px #193831,0 5px #152c26}
 #dock .wood:hover{background:#497d51}
 #dock .wood[data-open=journal]{color:#fff6c4;background:linear-gradient(#99603c 52%,#814328 52%);box-shadow:inset 0 0 0 2px #e3a863,0 3px #543324,0 5px #2f231e}
@@ -75,8 +64,6 @@
  #dock .book{display:none}
  #hud #sync.practice-time{display:none}
 }
-@media(max-height:520px){#splash .edition{font-size:14px}#splash .menu{top:62%}}
-@media(max-height:350px){#splash .edition{display:none}#splash .menu{top:61%}}
 .practice-tip{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 64px);left:max(12px,env(safe-area-inset-left));z-index:2;border:2px solid #2f201b;background:#513321ed;color:#ffe6a1;box-shadow:inset 0 0 0 2px #a57743,0 3px #1c171864;font:600 15px/1.15 var(--pixel);border-radius:4px;padding:8px 14px}
 @media(max-width:680px){.practice-tip{top:calc(max(10px,env(safe-area-inset-top)) + 68px);left:6px;font-size:13px;min-height:33px}}
 @media(max-height:480px){.practice-tip{display:none}}

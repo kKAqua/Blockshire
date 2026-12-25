@@ -4,7 +4,90 @@ const base=process.argv[2]
 const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']})
 const context=await browser.newContext()
 const pages=[],errors=[]
+
+// Each entry gets a fresh context: no saved Editor draw, game or toolbox draft.
+async function checkGrove(editor){
+  const path=editor?'/editor/?view=play&version=004':'/ver-004/play/'
+  const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'})
+  try{
+    page.setDefaultTimeout(10000)
+    page.on('pageerror',e=>{console.error(path,e.message);errors.push(e.message)})
+    await page.addInitScript(()=>{
+      window.walletCalls=[]
+      addEventListener('eip6963:requestProvider',()=>window.walletCalls.push('discovery'))
+      window.ethereum={request:async({method})=>{window.walletCalls.push(method);return []}}
+    })
+    await page.goto(base+path,{waitUntil:'domcontentloaded'})
+    const view=editor?page.frameLocator('iframe[src*="ver-004/play/editor.html"]'):page
+    const splash=view.locator('#splash')
+    const click=selector=>splash.locator(selector).click()
+    const fit=async selectors=>{
+      const clipped=await splash.evaluate(async(root,list)=>{
+        await document.fonts.ready
+        return list.filter(selector=>{
+          const el=root.querySelector(selector)
+          if(!el)return true
+          const r=el.getBoundingClientRect()
+          return !r.width||!r.height||r.left<0||r.top<0||r.right>innerWidth+1||r.bottom>innerHeight+1
+        })
+      },selectors)
+      assert.deepEqual(clipped,[],path+' missing or clipped: '+clipped.join(', '))
+    }
+    await splash.locator('#play:enabled').waitFor({timeout:25000})
+    assert.equal((await splash.locator('#network').textContent()).trim(),editor?'Editor · No wallet':'Local practice · No wallet')
+    assert.match((await splash.locator('#play span').textContent()).trim(),editor?/^(Play scene|Genesis Draw|Try activation)$/:/^Practice Farm$/)
+    const intro=['h1','#play','#explore','#theme']
+    await fit(intro)
+    await click('#theme[aria-checked=false]')
+    await view.locator('#splash[data-theme=night] #theme[aria-checked=true]').waitFor()
+    await click('#theme')
+    await view.locator('#splash[data-theme=day] #theme[aria-checked=false]').waitFor()
+    const openNav=async()=>{
+      const menu=splash.locator('.hamburger')
+      if(await menu.isVisible()&&await menu.getAttribute('aria-expanded')==='false')await menu.click()
+    }
+    await openNav()
+    await click('[aria-controls=seasons]')
+    await click('[data-season="3"]')
+    assert.equal(await splash.locator('[data-season="3"]').getAttribute('aria-pressed'),'true')
+    if(!editor){
+      await page.setViewportSize({width:390,height:844})
+      await fit([...intro,'.hamburger'])
+    }
+    await openNav()
+    await click('[data-guide=start]')
+    await view.locator('#grove-info[open]').waitFor()
+    await view.locator('#grove-close').click()
+    await view.locator('#grove-info').waitFor({state:'hidden'})
+    await click('#explore')
+    await splash.locator('#play').waitFor({state:'hidden'})
+    await fit(['#wind','#regrow','#leave'])
+    await click('#wind')
+    await click('#regrow')
+    // Sampling the bitmap catches a missing renderer even when the CSS sky is visible.
+    assert.ok(await splash.locator('#garden').evaluate(canvas=>{
+      const {width,height}=canvas
+      const pixels=canvas.getContext('2d').getImageData(0,0,width,height).data
+      const colors=new Set()
+      for(let i=0;i<pixels.length;i+=4){
+        if(pixels[i+3])colors.add((pixels[i]<<16)|(pixels[i+1]<<8)|pixels[i+2])
+        if(colors.size>=8)return true
+      }
+      return false
+    }),path+' empty grove canvas')
+    await click('#leave')
+    await splash.locator('#play:enabled').waitFor()
+    await click('#play')
+    await splash.waitFor({state:'hidden'})
+    await view.locator('#game').waitFor()
+    assert.deepEqual(await splash.evaluate(()=>window.walletCalls),[],path+' contacted a wallet during practice')
+    console.log(path,'Grove layout, theme, seasons, guide and exploration verified')
+  }finally{await page.close()}
+}
+
 try{
+  await checkGrove(false)
+  await checkGrove(true)
   for(const path of ['/ver-004/?asset=Farm%2F1%2F5000#nfts','/toolbox/assets/?asset=Farm%2F1%2F5000','/editor/?view=play&version=004&plaza=1&spot=fishery','/toolbox/studio/']){
     const page=await context.newPage()
     pages.push(page)

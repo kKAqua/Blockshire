@@ -208,3 +208,8 @@
 - 金库新增[需求试算](https://kkaqua.github.io/Blockshire/ver-004/?economy=1&demand=1&v=141048a#treasury)。可按库存过滤新交货委托、按成交量决定是否检查双向交易占比。已接单继续按原条件交付，历史预警仍须人工复核。
 - 酒馆按人物当前缺口对比料理、背包食物和啤酒。两种盛宴配方可在同一浏览器内同步到 Editor 和 Studio 资产库。经济默认值保留。
 - 新增[分段登录与全年收支试验](docs/ver-004/VILLAGE-DEMAND.zh-CN.md)，核对再生、多场、玩家间交易、补给与开地成本。[候选合约复核](docs/ver-004/REVIEW.zh-CN.md)记录部署体积余量。尚未链上部署。
+
+### 2026-12-25 · Ver. 004 林间首屏定稿
+
+- [玩家试玩](https://kkaqua.github.io/Blockshire/ver-004/play/)与 [Editor](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) 共用 V3 芽苗标志、BlockShire Pixel 字体和可互动的四季树景。支持拨动枝叶、昼夜切换、阵风与树叶再生。切换仅影响首屏，进入游戏后暂停树景动画。
+- 正式版沿用钱包选择与连接流程。公开试玩页和 Editor 保持免钱包，支持从「The world」查看图鉴和指南。现有场景直达链接继续有效。

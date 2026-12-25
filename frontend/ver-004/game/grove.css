@@ -1,0 +1,253 @@
+/* Ver. 004 Grove welcome. Keep the game HUD and dialogs independent. */
+@keyframes grove-in{from{opacity:0;translate:0 -6px}to{opacity:1;translate:0 0}}
+#splash *{box-sizing:border-box}
+#splash{font:16px/normal var(--pixel);position:relative;height:100vh;height:100dvh;overflow:auto;isolation:isolate;font-synthesis:none;color:#fff;background:#375886;--muted:rgba(231,242,255,.68);--glass:rgba(26,44,79,.77)}
+#splash[data-theme=night]{--glass:#111633d6;--muted:#c4c8e2b5}
+#splash h1,#splash p,#splash h2{margin:0}
+#splash button{display:inline-block;min-height:0;box-shadow:none;gap:0;transform:none;filter:none;transition:none;border-radius:0;justify-content:normal;font:inherit;color:inherit;cursor:pointer;padding:0;background:none;border:0;line-height:1.2;user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#splash [hidden]{display:none!important}
+#splash button:focus-visible{outline:2px solid #fff;outline-offset:4px}
+#splash button:active{scale:.97}
+#splash button svg{width:1.28em;height:1.28em;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#splash .scene,#splash .sky,#splash .night,#splash .shade,#splash canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#splash .scene{overflow:hidden;isolation:isolate}
+#splash .scene>*{position:absolute}
+#splash .sky{background:radial-gradient(ellipse at 46% 114%,#789bc338,transparent 68%),linear-gradient(175deg,#284373 1%,#36578f 45%,#4c6a9a 100%)}
+#splash .night{background:radial-gradient(ellipse at 51% 118%,#4e4579,transparent 63%),linear-gradient(172deg,#050b20,#101c40 50%,#202c55);opacity:0;transition:opacity 1.15s}
+#splash[data-theme=night] .night{opacity:1}
+#splash .shade{background:linear-gradient(180deg,#0e142b8c,#0d152929 13%,transparent 28%),radial-gradient(ellipse at center,transparent 57%,#06112f12)}
+#splash .mark{width:min(25vw,43vh);aspect-ratio:1;position:absolute;left:50%;bottom:7.2%;transform:translateX(-50%);background:white;opacity:.113;mask:url('./grove-mark.svg') center/100% no-repeat;transition:opacity .55s}
+#splash[data-theme=night] .mark{opacity:.097}
+#splash canvas{image-rendering:pixelated;touch-action:none;pointer-events:auto;user-select:none}
+#splash .stage{position:relative;width:100%;min-height:100svh;height:100dvh;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}
+#splash header,#splash .stage button,#splash nav,#splash .action,#splash #immersive .grove-tools{pointer-events:auto}
+#splash header{position:relative;z-index:2;display:grid;grid-template-columns:1fr auto 1fr;padding:max(2.6vh,1.2rem) 5.1vw;align-items:center;text-shadow:0 1px 5px #08082799;font-size:clamp(.9375rem,1.11vw,1.4rem)}
+#splash header button{text-shadow:inherit}
+#splash .grove-brand,#splash .tools,#splash .base,#splash nav,#splash nav>div>button,#splash .buttons,#splash .pill,#splash .grove-tools,#splash .grove-tools button{display:flex;align-items:center}
+#splash .grove-brand{justify-self:start;gap:.42em;text-transform:uppercase;font-size:clamp(1.21rem,1.67vw,2.5rem);font-weight:400;letter-spacing:normal}
+#splash .grove-brand img{width:1.5em;height:1.5em;image-rendering:pixelated}
+#splash .tools{justify-self:end;gap:1.6vw}
+#splash .base{gap:.5em;white-space:nowrap}
+#splash .base i{width:.82em;height:.82em;background:#2259ff;box-shadow:0 0 0 1px #fff7}
+#splash nav{gap:2.2vw}
+#splash nav>button,#splash nav>.menu>button{height:42px;transition:color .25s}
+#splash nav>button:hover,#splash nav>.menu>button:hover{color:#fff1d0}
+#splash .down{width:.78em;transition:transform .25s;margin-left:.34em}
+#splash [aria-expanded=true] .down{transform:rotate(180deg)}
+#splash .menu{position:relative}
+#splash .popup{max-height:calc(100dvh - 95px);overflow:auto}
+#splash .popup button{white-space:nowrap}
+#splash [data-open="album"],#splash .grove-settings{border-top:1px solid #fff3}
+#splash #grove-offer:empty{display:none}
+#splash #grove-offer button{width:100%}
+#splash .grove-settings{display:flex;justify-content:space-around;padding-top:.25em}
+#splash .grove-settings #audio:after{display:none}
+#splash .grove-glass{border:1px solid #fff4;border-radius:22px;background:var(--glass);box-shadow:0 16px 50px #0f1a3729,inset 0 1px 2px #fff1;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);color:white}
+#splash .popup{border-radius:15px;position:absolute;top:100%;left:-1.1em;min-width:10em;display:grid;padding:.42em;animation:grove-in .22s ease both}
+#splash .popup button{text-align:left;padding:.42em .72em;border-radius:9px;display:flex;align-items:center;justify-content:space-between}
+#splash .grove-settings button{justify-content:center;flex:1}
+#splash .popup button:hover,#splash #grove-close:hover,#splash .grove-tools button:not(.white):hover{background:#fff2}
+#splash .popup [aria-pressed=true]:after{content:'';display:inline-block;width:.4em;height:.4em;background:#fff}
+#splash .hamburger{display:none}
+#splash #intro{display:flex;margin:auto 6.95vw 8.45vh;align-items:flex-end;justify-content:space-between;gap:1rem}
+#splash h1{text-transform:uppercase;font-size:min(3.56vw,6.9vh,8rem);font-weight:400;line-height:1.16;letter-spacing:normal}
+#splash h1 span{color:var(--muted)}
+#splash .action{font-size:clamp(.9375rem,1.11vw,1.55rem);width:23.35em;min-width:0;padding-bottom:.1em}
+#splash .action p{font-size:1em;line-height:1.36;text-wrap:pretty;max-width:20em}
+#splash .buttons{flex-wrap:wrap;gap:.85em;margin-top:1.35em}
+#splash .pill{font-size:1em;letter-spacing:normal;justify-content:center;gap:.46em;padding:0 1.1em;height:max(42px,2.78em);white-space:nowrap;position:relative;border-radius:100px;transition:background .2s,transform .2s,box-shadow .2s}
+#splash .pill:hover{transform:translateY(-2px);box-shadow:0 4px 14px #12204418}
+#splash .white{color:#101323;background:#fff;font-weight:400}
+#splash .white:hover{background:#f5f7ff}
+#splash .outline{border:1px solid #ffffff61;background:#ffffff06}
+#splash .outline:hover{background:#ffffff1a}
+#splash button:disabled{cursor:default}
+#splash #play:disabled{white-space:normal;max-width:100%;height:auto;min-height:max(42px,2.78em);opacity:.82}
+#splash #play svg{flex:none;width:1.06em;height:1.06em}
+#splash #immersive{display:flex;align-items:center;flex-direction:column;gap:1.15em;margin:auto auto 6vh;font-size:clamp(1rem,1.26vw,1.6rem)}
+#splash.grove-mode .mark{opacity:0}
+#splash.grove-mode .shade{background:linear-gradient(#080c242e,transparent 22%)}
+#splash .grove-tools{gap:.25em;padding:.45em;border-radius:50px}
+#splash .grove-tools button{gap:.42em;padding:0 1em;height:2.7em;border-radius:50px}
+#splash #tip{text-align:center}
+#splash dialog{font:inherit;width:min(91vw,416px);padding:2rem;max-height:90svh}
+#splash dialog[open]{animation:grove-in .25s ease both}
+#splash dialog::backdrop{background:#0c142e52;backdrop-filter:blur(5px)}
+#splash #grove-close{position:absolute;top:1rem;right:1rem;display:grid;place-items:center;width:34px;height:34px;border-radius:100%}
+#splash #grove-content{display:grid;gap:1rem;font-size:1.08rem}
+#splash #grove-content img{width:38px;image-rendering:pixelated}
+#splash #grove-content h2{color:inherit;font-size:1.55rem;font-weight:400;letter-spacing:normal;line-height:1.2}
+#splash #grove-content p{color:#e1eafc;line-height:1.45}
+#splash .chapters{display:flex;gap:1em;font-size:1rem}
+#splash .chapters button{color:#d4ddefbf;padding-bottom:.25em}
+#splash .chapters button[aria-pressed=true]{color:white;border-bottom:1px solid}
+
+@media(max-width:1080px){#splash .base{display:none}}
+@media(max-width:1000px){
+ #splash .action{width:23.35em}
+ #splash .mark{width:19vw;bottom:17%}
+ #splash #intro{margin-left:5vw;margin-right:5vw}
+}
+@media(max-width:800px),(max-aspect-ratio: 10/11){
+ #splash header{display:flex;justify-content:space-between;padding:1.28rem 6vw;gap:1em}
+ #splash .tools{gap:1rem}
+ #splash .hamburger{display:grid;gap:5px;width:31px;place-content:center;height:40px}
+ #splash .hamburger span{height:2px;width:22px;background:white;transition:transform .22s}
+ #splash .hamburger[aria-expanded=true] span:first-child{transform:translateY(3.5px) rotate(45deg)}
+ #splash .hamburger[aria-expanded=true] span:last-child{transform:translateY(-3.5px) rotate(-45deg)}
+ #splash nav{display:none;position:absolute;right:6vw;top:88%;width:min(265px,88%);gap:2px;align-items:stretch;flex-direction:column;border-radius:20px;border:1px solid #fff3;padding:.7em;background:var(--glass);backdrop-filter:blur(20px);max-height:74svh;overflow:auto}
+ #splash nav.open{display:flex}
+ #splash nav>.menu>button,#splash nav>button{padding:0 .64em;justify-content:space-between;width:100%;text-align:left}
+ #splash .popup{position:static;max-height:none;box-shadow:none;border:0;background:#ffffff0a;backdrop-filter:none;padding:.2em}
+ #splash .popup button{padding:.47em 1em}
+}
+@media(max-width:760px) and (orientation:portrait),(max-aspect-ratio:10/11){
+ #splash #intro{flex-direction:column;align-items:flex-start;margin:auto 7vw 7.3svh;gap:clamp(1rem,3svh,2rem)}
+ #splash h1{font-size:min(10vw,6.65svh);line-height:1.13}
+ #splash .action{font-size:clamp(1rem,3.25vw,1.32rem);min-width:0;width:auto}
+ #splash .action p{max-width:20em}
+ #splash .buttons{gap:.65em;margin-top:1.1em}
+ #splash .pill{padding:0 1em}
+ #splash .mark{left:auto;right:3vw;bottom:34%;width:33vw;transform:none}
+}
+@media(max-width:380px){#splash .buttons{font-size:.9375rem}#splash .pill{padding:0 .76em}#splash .grove-brand{font-size:1.25rem}#splash .tools{gap:.65rem}}
+@media(max-height:530px) and (orientation:landscape){
+ #splash header{padding:10px 4vw}#splash #intro{margin:0 4vw 6vh}#splash h1{font-size:8.1vh}
+ #splash .action{width:44vw;min-width:0;font-size:.94rem}#splash .pill{padding:0 .72em;height:36px}
+ #splash .buttons{margin-top:.7em;gap:.45em}#splash .mark{width:16vw;left:43%}
+ #splash #immersive{margin-bottom:3vh;gap:.25em}#splash #tip{display:none}
+}
+@media(prefers-reduced-motion:reduce){#splash *,#splash *::before,#splash *::after{transition:none!important;animation:none!important}}
+#splash #theme .glass-key svg{stroke:none}
+#splash header{pointer-events:none}
+#splash nav,#splash .grove-brand,#splash .tools{pointer-events:auto}
+#splash .action p{max-width:18.5em}
+#splash .buttons .pill{padding-inline:.92em}
+#splash .buttons{gap:.75em}
+@media(max-width:410px){#splash .buttons .pill{padding-inline:.72em}#splash .buttons{gap:.5em}}
+@media(max-width:349px){#splash #play svg{display:none}#splash .buttons .pill{padding-inline:.6em}}
+@media(max-width:650px) and (orientation:landscape){#splash .action{width:50vw}#splash .buttons{font-size:.875rem;gap:.38em}#splash .buttons .pill{padding-inline:.54em}#splash .mark{display:none}}
+
+@media(min-width:1001px){#splash .action p{font-size:1.08em;max-width:18.5em}}
+
+
+@media(max-width:1160px){#splash .mark{width:18vw;bottom:18%;left:47%}}
+@media(max-width:920px){#splash .mark{width:14vw;bottom:24%;left:43%}}
+@media(max-width:760px) and (orientation:portrait),(max-aspect-ratio:10/11){
+ #splash .mark{left:auto;right:4vw;bottom:43%;width:28vw}
+ #splash .action{width:100%}
+ #splash .buttons{font-size:clamp(.875rem,3.6vw,1.25rem)}
+ #splash .buttons .pill{padding-inline:.65em}
+ #splash .buttons{gap:.5em}
+}
+@media(max-width:680px){#splash .grove-brand{font-size:clamp(1rem,4.8vw,1.22rem)}#splash .tools,#splash header{gap:.625rem}}
+@media(max-width:360px){#splash .buttons .pill{padding-inline:.45em}#splash #play svg{display:none}#splash header{padding-inline:4vw}#splash .grove-tools button{padding-inline:.55em}}
+@media(max-width:320px){#splash .buttons{flex-wrap:wrap}#splash .grove-brand{font-size:.95rem}}
+@media(max-width:420px){#splash dialog{padding:1.4rem}#splash #grove-content{font-size:1rem;min-width:0}#splash #grove-content h2{font-size:1.4rem}#splash .chapters{gap:.72em;font-size:.9rem;flex-wrap:wrap}#splash .grove-tools button{padding-inline:.6em}#splash #tip{max-width:90vw}}
+@media(max-width:800px) and (orientation:landscape){
+ #splash #intro{margin-inline:4vw}#splash h1{font-size:min(4vw,7.8vh)}#splash .mark{display:none}
+ #splash .action{width:min(51vw,23.5rem)}#splash .buttons{font-size:.875rem;gap:.4em}#splash .buttons .pill{padding-inline:.55em}
+}
+@media(max-width:610px) and (orientation:landscape){
+ #splash .buttons{display:grid;grid-template-columns:1fr}#splash .buttons .pill{height:36px}
+ #splash .action{font-size:.875rem;width:49vw}
+}
+
+
+/* Glass key with a recessed track and a light source under its lower lip. */
+#splash #theme{
+  --rail-w: 82px;
+  --rail-h: 43px;
+  --beam: 255, 165, 55;
+  --edge: 255, 238, 176;
+  position: relative;
+  isolation: isolate;
+  display: inline-block;
+  vertical-align: middle;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--rail-w);
+  height: var(--rail-h);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--rail-h) * .31);
+  background: linear-gradient(164deg, rgba(8, 12, 23, .92), rgba(15, 18, 28, .79));
+  box-shadow: inset 0 2px 5px #02030adc, inset 0 0 1px 1px #05081280,
+    0 1px 1px #ffffff38, 0 4px 12px #08091a30;
+  overflow: visible;
+  grove-inance: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  transform: none;
+}
+#splash #theme[aria-checked="true"]{
+  --beam: 100, 126, 255;
+  --edge: 196, 218, 255;
+  background: linear-gradient(164deg, rgba(2, 3, 8, .96), rgba(3, 5, 12, .9));
+}
+#splash #theme:focus-visible{
+  outline: 2px solid white;
+  outline-offset: 4px;
+}
+#splash #theme .glass-key{
+  position: absolute;
+  inset: 2.5px auto auto 2.5px;
+  width: calc(var(--rail-h) - 5px);
+  height: calc(var(--rail-h) - 5px);
+  border-radius: calc(var(--rail-h) * .255);
+  pointer-events: none;
+  transform: translateX(calc(var(--rail-w) - var(--rail-h)));
+  transition: transform .48s cubic-bezier(.24, 1.28, .33, 1);
+}
+#splash #theme[aria-checked="true"] .glass-key{
+  transform: translateX(0);
+}
+#splash #theme .glass-key::before,#splash #theme .glass-key::after{
+  content: "";
+  display: block;
+  position: absolute;
+  border-radius: inherit;
+  transition: box-shadow .45s, background-color .45s, filter .25s;
+}
+#splash #theme .glass-key::before{
+  inset: 35% 0 -1px;
+  border-bottom: 2px solid white;
+  box-shadow: 0 2px 4px rgb(var(--edge)), 0 4px 8px rgb(var(--beam)),
+    0 6px 18px rgba(var(--beam), .8), 0 8px 32px rgba(var(--beam), .44);
+}
+#splash #theme .glass-key::after{
+  inset: 0;
+  background-color: rgba(var(--beam), .11);
+  background-image: linear-gradient(160deg, #fff3, #fff0 37%, #fff1 61%, #fff4),
+    radial-gradient(ellipse 95% 65% at 50% 112%, rgb(var(--edge)), rgba(var(--beam), .45) 48%, transparent 95%);
+  box-shadow: inset 0 1px 1px #fff7, inset 1px 0 1px #fff3, inset -1px 0 1px #fff2,
+    inset 0 -2px 4px rgba(var(--edge), .95), inset 0 -4px 12px rgba(var(--beam), .52);
+}
+#splash #theme:hover .glass-key::after{ filter: brightness(1.22); }
+#splash #theme:active .glass-key::after{ filter: brightness(1.55); }
+#splash #theme .glass-key svg{
+  position: absolute;
+  display: block;
+  inset: 21%;
+  width: 58%;
+  height: 58%;
+  z-index: 1;
+  overflow: visible;
+  fill: #fffef7;
+  filter: drop-shadow(0 0 2.2px rgba(var(--edge), .83));
+  transition: opacity .2s .13s, transform .45s ease;
+}
+#splash #theme[aria-checked="false"] .led-moon,#splash #theme[aria-checked="true"] .led-sun{
+  opacity: 0;
+  transform: scale(.55) rotate(-32deg);
+  transition-delay: 0s;
+}
+@media (max-width: 680px), (max-height: 500px) {
+  #splash #theme{ --rail-w: 70px; --rail-h: 38px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #splash #theme .glass-key,#splash #theme .glass-key::before,#splash #theme .glass-key::after,#splash #theme .glass-key svg{ transition: none; }
+}

@@ -26,8 +26,24 @@ test('the sign fits its canvas and drawing is deterministic',()=>{
   }
   assert.equal(sign(),sign())
 })
-test('the title screen loads the plain market painting without the game cast',()=>{
-  const read=p=>readFileSync(new URL('../game/'+p,import.meta.url),'utf8')
-  for(const p of ['index.html','menu.css'])assert.match(read(p),/editor\/art\/plaza\/plaza\.png/)
-  for(const p of ['market-air.mjs','title.mjs'])assert.doesNotMatch(read(p),/paintLocals|loadCast|mountWorld|requestAccounts/)
+
+const read=p=>readFileSync(new URL('../game/'+p,import.meta.url),'utf8')
+test('Grove shares one entrance with the wallet, practice farm and Editor',()=>{
+  const html=read('index.html')
+  const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1])
+  assert.equal(new Set(ids).size,ids.length,'overlapping Grove and game IDs')
+  for(const id of ['splash','garden','play','network','world','theme','grove-info','audio','full'])assert.ok(ids.includes(id))
+  for(const [,target] of html.split('<main id="game"')[0].matchAll(/aria-(?:controls|labelledby)="([^"]+)"/g))assert.ok(ids.includes(target),target)
+  assert.match(html,/<button[^>]*id="play" disabled>.*<span/)
+  assert.match(html,/class="grove-brand".*sprout\.svg\?v=3/)
+  assert.doesNotMatch(html,/plaza\.png|data:image|id="wallet"/)
+  assert.match(read('title.mjs'),/play\.click\(\)/)
+  for(const p of ['grove.mjs','title.mjs','index.html'])assert.doesNotMatch(read(p),/Demo wallet|WalletConnect|eth_requestAccounts|window\.ethereum|marketAir|mountWorld/)
+})
+test('Grove styling stays on the welcome screen and exposes all four seasons',()=>{
+  const css=read('grove.css')
+  assert.match(css,/#splash\[data-theme=night\] \.night/)
+  assert.match(css,/@media\s*\(prefers-reduced-motion:\s*reduce\)/)
+  assert.doesNotMatch(css,/@font-face|:root|plaza\.png/)
+  assert.deepEqual([...read('index.html').matchAll(/data-season="(\d)"/g)].map(m=>m[1]),['0','1','2','3','4'])
 })
