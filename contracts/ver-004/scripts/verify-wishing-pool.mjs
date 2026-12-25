@@ -70,7 +70,15 @@ export async function checkCreation(provider, artifact, args, address, hash, hei
   check(tx.data.toLowerCase()===expected.data.toLowerCase(),'Unexpected initcode or Genesis argument')
 }
 
-export async function candidate(provider, bytes, digest, creationHash, furnitureHash) {
+// A pre-bind review cannot be used as a published manifest. All three links
+// must be empty before binding, and must match the deployments afterwards.
+export function checkLinks(beforeBind, actual, expected) {
+  check(actual.length===3 && expected.length===3 && new Set(expected).size===3 &&
+    expected.every((addr,i)=>addr!==ZeroAddress && actual[i]===(beforeBind?ZeroAddress:addr)),
+    beforeBind?'Round already linked or partially linked':'Missing or inconsistent collection links')
+}
+
+export async function candidate(provider, bytes, digest, creationHash, furnitureHash, beforeBind=false) {
   const {m,abi}=trustedBase(bytes,digest)
   const a=m.addresses
   const artifact=json(artifactPath('WishingPool.sol','WishingPool'))
@@ -90,7 +98,8 @@ export async function candidate(provider, bytes, digest, creationHash, furniture
     receipt.contractAddress===a.Genesis && receipt.blockNumber===origin.block && origin.block<=blockTag,
     'Unconfirmed Genesis creation')
   const game=new Contract(a.Genesis,abi.Genesis,pinned)
-  const address=getAddress(await game.wishingPool())
+  const linked=getAddress(await game.wishingPool())
+  const address=beforeBind?getAddress((await provider.getTransactionReceipt(creationHash))?.contractAddress??ZeroAddress):linked
   check(address!==ZeroAddress && !Object.values(a).some(v=>getAddress(v)===address),'Missing or aliased pool')
   const codeHash=checkPoolRuntime(artifact,await pinned.getCode(address),a)
   const pool=new Contract(address,artifact.abi,pinned)
@@ -100,7 +109,7 @@ export async function candidate(provider, bytes, digest, creationHash, furniture
   const roomAddress=getAddress(await pool.wardrobe())
   const room=new Contract(roomAddress,closet.abi,pinned)
   const collection=new Contract(a.GenesisCharacters,abi.GenesisCharacters,pinned)
-  check(roomAddress===await collection.wardrobe() && roomAddress===getCreateAddress({from:address,nonce:1}) &&
+  check(roomAddress===getCreateAddress({from:address,nonce:1}) &&
     await pinned.getCode(roomAddress)===closet.deployedBytecode.object && await room.game()===a.Genesis &&
     await room.characters()===a.GenesisCharacters,'Apparel binding mismatch')
   const decor=json(artifactPath('src/Furniture.sol','Furniture'))
@@ -109,11 +118,18 @@ export async function candidate(provider, bytes, digest, creationHash, furniture
   const houses=new Contract(a.Houses,abi.Houses,pinned)
   await checkCreation(provider,decor,[a.Houses,a.Genesis],furnitureAddress,furnitureHash,blockTag)
   await checkCreation(provider,artifact,[a.Genesis,furnitureAddress],address,creationHash,blockTag)
-  check(furnitureAddress===await houses.furniture() && furnitureAddress!==roomAddress &&
+  checkLinks(beforeBind,[linked,await collection.wardrobe(),await houses.furniture()],[address,roomAddress,furnitureAddress])
+  check(furnitureAddress!==roomAddress &&
     await pinned.getCode(furnitureAddress)===decor.deployedBytecode.object && await furniture.game()===a.Genesis &&
     await furniture.houses()===a.Houses,'Furniture binding mismatch')
+  if(beforeBind) {
+    // eth_call against the same finalized block. No signer, no state change.
+    await game.bindWishingPool.staticCall(address,{from:await game.owner()})
+  }
   check(await pool.DISCARD_VERSION()===1n && (await provider.getBlock(blockTag))?.hash===final.hash,
     'Unexpected discard version or changed snapshot')
+  if(beforeBind) return {stage:'before-bind',chainId:m.chainId,blockTag,blockHash:final.hash,
+    genesis:a.Genesis,pool:address,apparel:roomAddress,furniture:furnitureAddress,codeHash}
   return {...m,wishingPool:{address,codeHash}}
 }
 
@@ -121,14 +137,15 @@ if(process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta
   let provider
   try {
     const {positionals,values}=parseArgs({allowPositionals:true,options:{
-      rpc:{type:'string'},'base-sha256':{type:'string'},tx:{type:'string'},'furniture-tx':{type:'string'}
+      rpc:{type:'string'},'base-sha256':{type:'string'},tx:{type:'string'},'furniture-tx':{type:'string'},
+      'before-bind':{type:'boolean',default:false}
     }})
     check(positionals.length===1 && values.rpc && values['base-sha256'] && isHexString(values.tx,32) && isHexString(values['furniture-tx'],32),
-      'Usage: node scripts/verify-wishing-pool.mjs --rpc https://... --base-sha256 <digest> --tx <creation hash> --furniture-tx <furniture creation hash> manifest.json')
+      'Usage: node scripts/verify-wishing-pool.mjs [--before-bind] --rpc https://... --base-sha256 <digest> --tx <creation hash> --furniture-tx <furniture creation hash> manifest.json')
     const url=new URL(values.rpc)
     check(url.protocol==='https:' && !url.username && !url.password,'Use a trusted HTTPS RPC')
     provider=new JsonRpcProvider(url.href,undefined,{batchMaxCount:1})
-    const result=await candidate(provider,readFileSync(positionals[0]),values['base-sha256'],values.tx.toLowerCase(),values['furniture-tx'].toLowerCase())
+    const result=await candidate(provider,readFileSync(positionals[0]),values['base-sha256'],values.tx.toLowerCase(),values['furniture-tx'].toLowerCase(),values['before-bind'])
     console.log(JSON.stringify(result,null,2))
   } catch(error) {
     // RPC failures may include request URLs and credentials.

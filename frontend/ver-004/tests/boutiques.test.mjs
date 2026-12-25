@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {shopItems,listing,practicePurchase,practiceOffer,purchasePlan,orderable} from '../game/boutique-catalog.mjs'
 import {validPlan} from '../game/actions.mjs'
+import {createMarket,advance} from '../game/monetary.mjs'
 import {outfits,headwear} from '../game/wardrobe-art.mjs'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
@@ -76,7 +77,7 @@ test('arrangement checks house, bound inventory, per-house room ranges and packe
 
 test('practice holds separate inventory and sale counts, honors live editor changes and never writes the listing',()=>{
   const v={price:24,sold:0,cap:1,active:true}
-  const demo={state:{seed:80},bridge:{read:()=>v},wardrobe:{acquire(id){assert.equal(id,1)}}}
+  const demo={state:{seed:80,market:createMarket(null,0)},bridge:{read:()=>v},wardrobe:{acquire(id){assert.equal(id,1)}}}
   const offer=practiceOffer(demo,fixture)
   practicePurchase(demo,fixture,offer)
   assert.equal(demo.state.furniture[2],1)
@@ -90,9 +91,47 @@ test('practice holds separate inventory and sale counts, honors live editor chan
   assert.throws(()=>practicePurchase(demo,goods[0],offer))
   assert.throws(()=>practicePurchase(demo,goods[0],practiceOffer(demo,goods[0])))
   assert.equal(demo.state.seed,56)
+  assert.equal(demo.state.market.unallocated,24)
   v.price=24
   practicePurchase(demo,goods[0],offer)
   assert.equal(demo.state.shopReceipts,48)
+  assert.equal(demo.state.market.unallocated,48)
+})
+
+test('both shops use the same UTC close as other receipts, with public overflow and no double spend',()=>{
+  for(const full of [false,true]){
+    const m=createMarket(null,50)
+    if(!full){m.npc-=6;m.livestock-=3;m.events-=1}
+    m.ops-=full?100:90
+    const ops=m.ops
+    const demo={state:{seed:100,market:m},wardrobe:{acquire(id){assert.equal(id,101)}},
+      bridge:{read:(_,id)=>({price:id==='101'?28:72,sold:0,cap:1,active:true})}}
+    for(const item of [goods.find(g=>g.id===101),fixture]){
+      practicePurchase(demo,item,practiceOffer(demo,item))
+    }
+    assert.deepEqual([demo.state.seed,m.unallocated,m.ops,m.burned],[0,100,ops,0])
+    advance(m,0,50,0,3)
+    assert.equal(m.unallocated,100)
+    for(const day of [51,51,52]){
+      advance(m,0,day,0,0)
+      assert.deepEqual([m.market,m.npc,m.livestock,m.events,m.strategy,m.ops,m.burned,m.supply,m.unallocated],
+        [full?85:75,1400,400,200,1505,ops+5,5,76995,0])
+    }
+  }
+})
+
+test('shop honors custom weights and carries cents, failed delivery never credits the treasury',()=>{
+  const m=createMarket({shares:[5000,0,0,2500,2500]},30)
+  const demo={state:{seed:36.01,market:m},wardrobe:{acquire(){throw Error('Delivery failed')}}}
+  const offer=practiceOffer(demo,goods[0])
+  assert.throws(()=>practicePurchase(demo,goods[0],offer),/Delivery failed/)
+  assert.deepEqual([demo.state.seed,demo.state.shopReceipts,m.unallocated],[36.01,undefined,0])
+  demo.wardrobe.acquire=()=>{}
+  m.unallocated=.01
+  practicePurchase(demo,goods[0],offer)
+  assert.deepEqual([demo.state.seed,m.unallocated],[.01,36.01])
+  advance(m,0,31,0,0)
+  assert.deepEqual([m.market,m.ops,m.burned,m.unallocated],[18,509,9,.01])
 })
 
 test('both south storefronts handle taps and have solid counters, walkable signs and clear approaches',()=>{
@@ -125,7 +164,7 @@ test('practice panel confirms both item types and displays the new balance and i
     querySelector(selector){return this.all().find(el=>el.className===selector.slice(1))}
   }
   const host=new Node(),active=()=>true
-  const state={seed:200,market:{ops:0}}
+  const state={seed:200,market:createMarket(null,0)}
   const wardrobe=practiceWardrobe({rows:[]})
   globalThis.document={createElement:()=>new Node()}
   t.after(()=>{delete globalThis.document})
@@ -138,7 +177,8 @@ test('practice panel confirms both item types and displays the new balance and i
   host.querySelector('.bt-grid').children[1].onclick()
   await host.querySelector('.bt-buy').onclick()
   assert.equal(state.seed,164-fixture.price)
-  assert.equal(state.market.ops,36+fixture.price)
+  assert.equal(state.market.ops,500)
+  assert.equal(state.market.unallocated,36+fixture.price)
   assert.equal(state.furniture[2],1)
   assert(host.all().some(el=>el.textContent?.includes('#1002')&&el.textContent.includes('Owned 1')))
 })

@@ -106,9 +106,17 @@ contract Apparel is ShopCollection {
         if (race == 10) {
             if (next.hair != 0 || next.dye != 0 || next.iris != 0) revert InvalidLook();
         } else if (next.hair == 0 || next.hair > 11 || next.iris == 0 || next.iris > 8) revert InvalidLook();
-        _release(msg.sender, saved[id]);
-        if (next.outfit != 0) _reserve(msg.sender, next.outfit);
-        if (next.headwear != 0) _reserve(msg.sender, 100 + next.headwear);
+        // A palette or binding change keeps the same copy reserved. Only
+        // adjust slots whose item changed, still invalidating old listings.
+        Look memory prior = saved[id];
+        if (prior.outfit != next.outfit) {
+            if (prior.outfit != 0) --worn[msg.sender][prior.outfit];
+            if (next.outfit != 0) _reserve(msg.sender, next.outfit);
+        }
+        if (prior.headwear != next.headwear) {
+            if (prior.headwear != 0) --worn[msg.sender][100 + prior.headwear];
+            if (next.headwear != 0) _reserve(msg.sender, 100 + next.headwear);
+        }
         saved[id] = next;
         _changed(id);
     }

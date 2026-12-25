@@ -157,18 +157,23 @@ contract Furniture is ShopCollection {
         }
         (uint256 version, uint32[] memory props) = layout(house);
         if (version == 0) return;
-        _release(from, props);
         uint256 count;
         bool bed;
         for (uint256 i; i < props.length; ++i) {
-            if (props[i] >> 31 == 0) continue;
-            if (_bed(uint8(props[i]))) bed = true;
-            props[count++] = props[i];
+            uint32 word = props[i];
+            --worn[from][1000 + uint256(uint8(word))];
+            if (word >> 31 == 0) continue;
+            if (_bed(uint8(word))) bed = true;
+            props[count++] = word;
         }
-        assembly ("memory-safe") { mstore(props, count) }
         Interior storage scene = interiors[house];
-        scene.props = props;
-        scene.bed = bed;
+        // Version one is a virtual starter layout. Materialize it on the
+        // first transfer, then only rewrite storage if something was removed.
+        if (version == 1 || count != props.length) {
+            assembly ("memory-safe") { mstore(props, count) }
+            scene.props = props;
+            scene.bed = bed;
+        }
         emit Arranged(to, house, ++scene.version);
         if (count != 0) _deliver(from, to, props);
     }

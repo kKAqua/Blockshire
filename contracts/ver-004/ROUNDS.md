@@ -16,9 +16,11 @@
 
 新轮次先核对 SEED 为零，绑定 MonetaryPolicy 后调用一次初始化。核对 27 个商品池的实物库存和配对资金 73,000 SEED，加上公共预算 2,000、战略储备 1,500 和运营资金 500，初始供应应为 77,000 SEED。钱包激活和首次装配不发币。按人物核对首次装配和免费播种标记，转手不重发，仍可使用尚未消耗的首次命名权。用未装配人物的已激活钱包验证付费抽卡。离线导入只使用已发布的构建摘要。
 
-分别部署家具集合与许愿池并完成绑定后，由可信的基础清单和创建交易生成供审阅的扩展清单。工具在已最终确认的区块核对创建代码、构造参数、运行时代码和绑定地址。空地址、混用轮次或代码不符会中止。只读命令输出 JSON，不签名，不覆盖基础清单。
+分别部署家具集合与许愿池后，在管理员执行一次性绑定前先运行第一条命令。它在同一已最终确认的区块核对两笔创建交易、构造参数、运行时代码和三处空绑定，并从当前管理员地址只读模拟绑定。核对返回的四个地址。第一条命令的输出仅供复核，不能导入客户端。绑定交易最终确认后，再运行第二条命令检查三处实际关联并生成扩展清单。两条命令均不签名，不覆盖基础清单。
 
 ```sh
+node scripts/verify-wishing-pool.mjs --before-bind --rpc "$BASE_SEPOLIA_RPC" --base-sha256 "$BASE_SHA256" --tx "$CREATE_TX" --furniture-tx "$FURNITURE_TX" "$MANIFEST"
+# 管理员完成绑定并等待最终确认后执行
 node scripts/verify-wishing-pool.mjs --rpc "$BASE_SEPOLIA_RPC" --base-sha256 "$BASE_SHA256" --tx "$CREATE_TX" --furniture-tx "$FURNITURE_TX" "$MANIFEST" > manifest-with-wish.json
 ```
 

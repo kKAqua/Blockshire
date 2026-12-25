@@ -2,11 +2,24 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {getCreateAddress, getAddress,keccak256,sha256,zeroPadValue} from 'ethers'
 import {artifactPath,json} from './rounds.mjs'
-import {checkCreation,checkPoolRuntime,trustedBase} from './verify-wishing-pool.mjs'
+import {checkCreation,checkPoolRuntime,trustedBase,checkLinks} from './verify-wishing-pool.mjs'
 
 const artifact=json(artifactPath('WishingPool.sol','WishingPool'))
 const address=n=>getAddress('0x'+n.toString(16).padStart(40,'0'))
 const a={Genesis:address(1),Homestead:address(2),Seed:address(3),OfficialStore:address(4),ItemVault:address(5)}
+
+test('pre-bind and post-bind require distinct, consistent collection states',()=>{
+  const expected=[6,7,8].map(address)
+  const empty=expected.map(()=>address(0))
+  checkLinks(true,empty,expected)
+  checkLinks(false,expected,expected)
+  for(let i=0;i<3;i++){
+    assert.throws(()=>checkLinks(true,empty.with(i,expected[i]),expected),/already linked/)
+    assert.throws(()=>checkLinks(false,expected.with(i,address(0)),expected),/inconsistent/)
+    assert.throws(()=>checkLinks(false,expected.with(i,address(20)),expected),/inconsistent/)
+  }
+  assert.throws(()=>checkLinks(true,empty,expected.with(1,expected[0])),/linked/)
+})
 
 test('a prefilled pool or untrusted base fails before RPC',()=>{
   const bytes=Buffer.from('{"profile":"sepolia","tag":"ver-004-rc4","wishingPool":{}}')

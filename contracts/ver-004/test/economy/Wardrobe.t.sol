@@ -256,6 +256,33 @@ contract WardrobeMetadataTest is WardrobeFixture {
 }
 
 contract WardrobeTransferTest is WardrobeFixture {
+    function testRestylePreservesEachReservationUntilItsSlotChanges() public {
+        _starter();
+        room.mint(ALICE, 101, 1);
+        room.mint(ALICE, 102, 1);
+        Apparel.Look memory next = room.look(0);
+        next.headwear = 1;
+        vm.startPrank(ALICE);
+        room.save(0, next, 0);
+        next.bindHeadwear = true;
+        next.bindOutfit = false;
+        next.dye = 0xff7700;
+        room.save(0, next, 1);
+        _stock(ALICE, 3, 1, 1);
+        _stock(ALICE, 101, 1, 1);
+        next.headwear = 2;
+        room.save(0, next, 2);
+        _stock(ALICE, 101, 1, 0);
+        _stock(ALICE, 102, 1, 1);
+        _stock(ALICE, 3, 1, 1);
+        next.outfit = 0;
+        room.save(0, next, 3);
+        vm.stopPrank();
+        _stock(ALICE, 3, 1, 0);
+        _stock(ALICE, 102, 1, 1);
+        assert(room.revision(0) == 4);
+    }
+
     function testOnlyBoundSlotsFollowTheCharacterAndUnboundSlotsAreCleared() public {
         _starter();
         room.mint(ALICE, 101, 1);

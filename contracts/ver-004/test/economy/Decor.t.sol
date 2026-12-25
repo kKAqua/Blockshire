@@ -310,6 +310,26 @@ contract FurnitureCatalogTest is FurnitureFixture {
 }
 
 contract DecorTransferTest is FurnitureFixture {
+    function testStarterAndSavedLayoutsSurviveConsecutiveTransfers() public {
+        _starter();
+        PropertyCollection houses = game.houses();
+        (, uint32[] memory original) = decor.layout(0);
+        vm.startPrank(ALICE);
+        houses.transferFrom(ALICE, BOB, 0);
+        vm.stopPrank();
+        (uint256 revision, uint32[] memory shown) = decor.layout(0);
+        assert(revision == 2 && decor.hasBed(0) && keccak256(abi.encode(shown)) == keccak256(abi.encode(original)));
+        vm.startPrank(BOB);
+        houses.transferFrom(BOB, ALICE, 0);
+        vm.stopPrank();
+        (revision, shown) = decor.layout(0);
+        assert(revision == 3 && decor.hasBed(0) && keccak256(abi.encode(shown)) == keccak256(abi.encode(original)));
+        _copies(ALICE, 1001, 1, 1);
+        _copies(ALICE, 1002, 1, 1);
+        _copies(BOB, 1001, 0, 0);
+        _copies(BOB, 1002, 0, 0);
+    }
+
     function testIdenticalSkuPerCopyBindingAndFullHouseIdIsolation() public {
         _bind();
         uint256 first = _house(ALICE, 0);
@@ -472,7 +492,12 @@ contract DecorTransferTest is FurnitureFixture {
     }
 }
 
+interface IShopClock {
+    function warp(uint256 timestamp) external;
+}
+
 contract FurnitureActionsTest is EconomyFixture {
+    MonetaryPolicy private ledger;
     VillageEconomy private village;
     Furniture private decor;
     Apparel private apparel;
@@ -487,7 +512,7 @@ contract FurnitureActionsTest is EconomyFixture {
 
     function _beforeOpen() internal override {
         _configureRound(1);
-        MonetaryPolicy ledger = MonetaryPolicy(vm.deployCode("MonetaryPolicy.sol:MonetaryPolicy", abi.encode(seed, shop)));
+        ledger = MonetaryPolicy(vm.deployCode("MonetaryPolicy.sol:MonetaryPolicy", abi.encode(seed, shop)));
         seed.bindMonetary(address(ledger));
         ledger.initialize();
         village = ledger.village();
@@ -496,6 +521,54 @@ contract FurnitureActionsTest is EconomyFixture {
         game.bindWishingPool(address(well));
         decor = well.furniture();
         apparel = well.wardrobe();
+    }
+
+    function testShopReceiptsFundAllFiveBudgetsOnce() public {
+        // Leave exactly 6, 3 and 1 SEED of room for the three public accounts.
+        vm.startPrank(address(seed));
+        ledger.spend(ALICE, 6 ether, true);
+        vm.stopPrank();
+        vm.startPrank(reserve);
+        ledger.spend(ALICE, 3 ether, false);
+        vm.stopPrank();
+        ledger.fundEvent(ALICE, 1 ether, "event");
+        ledger.withdrawOperations(ALICE, 90 ether, "fixture");
+        assert(ledger.npc() == 199_000);
+        _buyAndClose(7_500);
+    }
+
+    function testFullPublicBudgetsReturnShopOverflowToMarket() public {
+        ledger.withdrawOperations(ALICE, 100 ether, "fixture");
+        assert(ledger.npc() == 200_000);
+        _buyAndClose(8_500);
+    }
+
+    function _buyAndClose(uint256 expectedMarketCents) private {
+        uint256 ops = ledger.ops();
+        uint256 supply = seed.totalSupply();
+        address treasury = address(game.treasury());
+        apparel.configure(101, 28, 1, true);
+        decor.configure(1002, 72, 1, true);
+        vm.startPrank(ALICE);
+        seed.approve(address(apparel), 28 ether);
+        seed.approve(address(decor), 72 ether);
+        apparel.buy(101, 28);
+        decor.buy(1002, 72);
+        vm.stopPrank();
+        assert(apparel.balanceOf(ALICE, 101) == 1 && decor.balanceOf(ALICE, 1002) == 1);
+        assert(seed.balanceOf(ALICE) == 0 && seed.balanceOf(treasury) == 100 ether);
+        assert(ledger.ops() == ops && seed.totalSupply() == supply);
+
+        // Check the close, a repeated call, then a second UTC day without sales.
+        for (uint256 i; i < 2; ++i) {
+            IShopClock(address(vm)).warp((ledger.lastDay() + 1) * 1 days);
+            ledger.settle();
+            ledger.settle();
+            assert(seed.balanceOf(treasury) == 0 && ledger.unallocated() == 0);
+            assert(ledger.market() == expectedMarketCents && ledger.npc() == 200_000);
+            assert(ledger.strategy() == 150_500 && ledger.ops() == ops + 500);
+            assert(seed.totalSupply() == supply - 5 ether && ledger.issuedToday() == 0);
+        }
     }
 
     function testOwnedButStoredFurnitureDoesNotEnableActionsAndUnboundPlacedItemsDo() public {
