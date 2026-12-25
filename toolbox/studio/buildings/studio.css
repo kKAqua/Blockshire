@@ -132,3 +132,44 @@ body.arranging #scene:focus-visible{outline:1px solid #fbd370;outline-offset:-2p
 }
 @media(max-width:460px){body.arranging h1{display:none}#placebar button{padding:5px}#placefoot .legend{min-width:97px}}
 @media(max-height:515px){#placefoot .legend{flex-direction:row;align-items:center}#guidance:not(.warn){display:none}#placefoot{gap:4px 10px}}
+
+/* A single compact palette serves desktop and the sliding phone drawer. */
+#paletteTabs,.cluster,.widths,.exact{display:flex;align-items:center;gap:5px}
+#paletteTabs{padding:0 9px 11px}
+#paletteTabs button,.widths button{flex:1;padding:7px 5px}
+#propList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-content:start;padding:0 9px 15px}
+#propList button{flex-direction:column;gap:3px;background:#162d32;border:1px solid #32484c;position:relative;font-size:12px;padding:5px 1px;margin:0}
+#propList button:hover{border-color:var(--accent)}
+#propList small{position:absolute;right:3px;top:1px;line-height:16px;border-radius:4px;background:#0e1e24ca;color:var(--gold);padding:0 4px;font-size:11px}
+#propList canvas{width:68px;height:60px}
+#roadTools{padding:0 10px 20px;overflow:auto}
+#roadTools>button{display:block;width:100%;margin:7px 0}
+#roadTools p{font-size:12px;color:#adc5bf}
+.slabDemo{height:69px;display:grid;place-items:center;overflow:hidden;background:#1e3336;border-radius:5px}
+#placebar #rotateLeft,#placebar #rotateRight{font-size:19px;line-height:18px;padding:7px 9px}
+#angleRange{accent-color:var(--gold);width:clamp(82px,10vw,165px);cursor:pointer}
+.exact{gap:0;color:var(--gold);margin-right:4px;font-size:16px}
+#bearing{font:600 14px system-ui;background:#0e1c25;color:var(--gold);border:1px solid #37515a;border-radius:4px;width:54px;padding:5px 2px;text-align:center}
+#bearing:disabled,#angleRange:disabled{opacity:.45}
+#heading{min-width:34px;font-size:12px}
+#removeProp{color:#ffbeb0}
+#placebar #selectMode.on{color:#fee4af;background:#483824;border-color:#987349}
+#bar:has(#roomZoom:not([hidden])){flex-shrink:0}
+body.arranging #bar{flex-shrink:0}
+@media(max-width:1100px){#placebar{gap:4px}#placebar button{padding:6px 8px}#heading{display:none}#placebar i{display:none}}
+@media(max-width:670px){
+ #placebar{flex-wrap:wrap;justify-content:center;gap:4px 7px}
+ body.arranging #bar{min-height:0;height:auto}
+ #placebar .cluster{flex-basis:100%;order:-1;justify-content:center}
+ #angleRange{flex:1;max-width:245px}
+ #heading{display:inline}
+ #placebar #rotateLeft,#placebar #rotateRight{padding:6px 10px}
+ #bar:has(#roomZoom:not([hidden])){flex-wrap:wrap;justify-content:center}
+ #bar:has(#roomZoom:not([hidden])) .spacer{display:none}
+}
+@media(max-height:560px){body.arranging #bar{min-height:40px}#placebar{flex-wrap:nowrap;width:auto}#placebar .cluster{flex-basis:auto}#angleRange{width:90px}}
+
+#modelAngle{accent-color:var(--gold);width:clamp(84px,10vw,150px)}
+
+#bar:has(#modelAngle:not([hidden])){flex-shrink:0}
+@media(max-width:760px){#bar:has(#modelAngle:not([hidden])){flex-wrap:wrap;justify-content:center}#bar:has(#modelAngle:not([hidden])) .spacer{display:none}}

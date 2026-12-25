@@ -1,26 +1,51 @@
-// All changes apply to Studio only. The URL and JSON carry a set of positions
-// and quarter-turns, never executable settings or assets from another player.
+// Studio layouts contain only model positions, bearings, scenery and paving.
 const planKey='blockshire.studio.plaza.004.1'
 const initialPlan=packPlan()
-const edit={active:false,selected:null,base:null,past:[],future:[],drag:null,snap:false,problem:'',warning:'',camera:null}
+const edit={active:false,selected:null,tab:"lot",stamp:null,brush:"",radius:45,space:false,cursor:null,base:null,past:[],future:[],drag:null,snap:false,problem:'',warning:'',camera:null}
 function samePlan(a,b){return JSON.stringify(a)===JSON.stringify(b)}
 function invalidatePlaza(){
   facades.sort((a,b)=>a.y-b.y||a.index-b.index)
   navigationMasks.delete(sites)
   walkLayer=null
 }
-function assignRows(rows){
+// A v1 draft saved just the ten buildings. Keep its coordinates and rotate
+// in the same direction, adding only props that fit around the old lots.
+function installPlan(doc){
+  const rows=parsePlan(doc)
+  const objects=readScenery(doc.version===1?initialPlan.scenery:doc.scenery)
+  const roads=parsePaving(doc.version===1?[]:doc.paving)
   rows.forEach((p,i)=>Object.assign(sites[i],p))
-  invalidatePlaza()
+  if(doc.version===1){
+    // Previously solid landmarks were part of the old placement checks.
+    // Do not let newly solid trees invalidate the user's old street.
+    for(let i=objects.length-1;i>=0;i--){
+      const s=objects[i]
+      if(!featureIssue(s,objects))continue
+      if(!singletons.includes(s.kind))objects.splice(i,1)
+      else{
+        const x=s.x,y=s.y
+        search:for(let r=12;r<=300;r+=12)for(let j=0;j<16;j++){
+          s.x=x+Math.round(r*Math.cos(j*Math.PI/8));s.y=y+Math.round(r*.5*Math.sin(j*Math.PI/8))
+          if(!featureIssue(s,objects))break search
+        }
+      }
+    }
+  }
+  const idx=scenery.indexOf(edit.selected)
+  const kind=edit.selected?.kind
+  scenery.splice(0,scenery.length,...objects)
+  if(kind)edit.selected=scenery[idx]?.kind===kind?scenery[idx]:null
+  applyPaving(roads);syncObstacles();invalidatePlaza()
 }
+function checkPlan(){return sceneryIssue()||layoutIssue()}
 function loadPlan(){
   try{
     const saved=localStorage.getItem(planKey)
     if(!saved)return
-    assignRows(parsePlan(JSON.parse(saved)))
-    if(layoutIssue())throw Error()
+    installPlan(JSON.parse(saved))
+    if(checkPlan())throw Error()
   }catch{
-    assignRows(initialPlan.buildings)
+    installPlan(initialPlan)
     edit.warning='未能读取本机布局，暂用默认位置'
   }
 }
@@ -42,8 +67,7 @@ function ensureLot(s){
   return v
 }
 function applyPlan(doc){
-  const rows=parsePlan(doc)
-  assignRows(rows)
+  installPlan(doc)
   sites.forEach(ensureLot)
 }
 function stageChange(previous){
@@ -64,25 +88,26 @@ function planUndo(redo=false){
 function updatePlanPanel(){
   const s=edit.selected
   for(const b of el('catalog').children)b.classList.toggle('on',b.dataset.id===s?.id)
-  el('rotateLeft').disabled=el('rotateRight').disabled=!s
   el('undoPlan').disabled=!edit.past.length;el('redoPlan').disabled=!edit.future.length
   el('snap').setAttribute('aria-pressed',String(edit.snap))
-  el('heading').textContent=s?planHeading(s)+' '+s.turn*90+'°':'朝向'
-  el('lotName').textContent=s?s.name:'选择建筑'
-  el('position').textContent=s?'X '+s.x+'　Y '+s.y:'本机草稿'
-  edit.problem=s?placementIssue(s):''
+  renderTools()
+  el('lotName').textContent=s?s.name:edit.stamp?'新增'+edit.stamp.name:edit.brush==='pave'?'铺石板':edit.brush?'擦除石板':'布置广场'
+  el('position').textContent=s?'X '+s.x+'　Y '+s.y:edit.brush?'拖动绘制':'本机草稿'
+  edit.problem=s?(s.kind?featureIssue(s):placementIssue(s)):''
   const msg=el('guidance')
   msg.classList.toggle('warn',!!edit.problem)
-  msg.textContent=edit.problem||(s?
-    (overhead()?'拖动或轻点空地摆放，箭头指向入口。':'拖动或点空地摆放，R 旋转。方向键微调，按住 Shift 精调。'):
-    '选择建筑后拖动或点击空地摆放。保存仅在本浏览器生效。')
+  msg.textContent=edit.problem||(edit.stamp?'点地面放置，点「选取」结束。':edit.brush?'按住拖动，点「选取」结束。按住空格可平移。':
+    s?.kind?'拖动或点空地移动。按 Esc 取消选中。':s?'拖动摆放，滑杆或输入角度旋转。箭头指向入口。':
+    '拖动建筑或景物，左侧切换铺路。布局仅在本浏览器保存。')
 }
 function chooseLot(s,focus=false){
+  endTool()
   edit.selected=s
+  if(s)tab(s.kind?'prop':'lot')
   document.body.classList.remove('open')
   if(s&&focus&&cam.zoom>1){
     const v=lots.get(s)
-    cam.anchor=[s.x,v.top+v.h*.57];cam.panX=cam.panY=0
+    cam.anchor=[s.x,v?v.top+v.h*.57:s.y];cam.panX=cam.panY=0
     reposition()
   }
   updatePlanPanel()
@@ -100,9 +125,10 @@ function startPlan(shared=null){
   document.body.classList.add('arranging')
   for(const id of ['placebar','placefoot','cancelPlan','storePlan'])el(id).hidden=false
   el('status').hidden=true
-  el('drawer').querySelector('b').textContent='选取建筑'
+  el('paletteTabs').hidden=false;el('gallery').textContent='布置工具'
+  tab('lot');edit.space=false
   el('bar').scrollLeft=0
-  display.setAttribute('aria-label','布置广场，拖动建筑或点空地摆放，R 旋转，方向键移动')
+  display.setAttribute('aria-label','布置广场，拖动建筑与景物、铺石板路，R 旋转，方向键移动')
   if(shared){
     importPlan(shared)
     notify('已打开分享布局，保存后才会替换本机布局')
@@ -115,14 +141,16 @@ function startPlan(shared=null){
 }
 function finishPlan(keep){
   if(!edit.active||edit.drag)return
+  finishAngle()
   if(keep){
-    const issue=layoutIssue()
+    const issue=checkPlan()
     if(issue){notify(issue,4000);return}
     try{localStorage.setItem(planKey,JSON.stringify(packPlan()))}
     catch{notify('浏览器无法保存，请先导出布局文件',4200);return}
   }else applyPlan(edit.base)
   if(!walkable(...hero.pos)||norm(route(plazaEntry,hero.pos).at(-1)||plazaEntry,hero.pos)>1)hero.pos=[...plazaEntry]
-  edit.active=false;edit.selected=null
+  edit.active=false;edit.selected=null;endTool();tab('lot')
+  el('paletteTabs').hidden=true;el('gallery').textContent='建筑目录'
   document.body.classList.remove('arranging','open')
   for(const id of ['placebar','placefoot','cancelPlan','storePlan'])el(id).hidden=true
   el('drawer').querySelector('b').textContent='建筑档案'
@@ -134,37 +162,53 @@ function finishPlan(keep){
   if(keep)notify('布局已保存到本机，可在广场走动检查')
 }
 function shiftLot(s,x,y,snap){
-  const dx=snap?20:1,dy=snap?10:1
-  s.x=clamp(Math.round(x/dx)*dx,0,3470)
-  s.y=clamp(Math.round(y/dy)*dy,0,1707)
-  invalidatePlaza();ensureLot(s)
-  updatePlanPanel()
+  if(s.kind){
+    positionFeature(s,x,y,snap);syncObstacles()
+  }else{
+    const dx=snap?20:1,dy=snap?10:1
+    s.x=clamp(Math.round(x/dx)*dx,0,3470)
+    s.y=clamp(Math.round(y/dy)*dy,0,1707)
+    ensureLot(s)
+  }
+  invalidatePlaza();updatePlanPanel()
 }
 function turnLot(amount){
+  if(edit.stamp||edit.selected?.kind)return flipFeature()
   if(!edit.selected||edit.drag)return
-  const s=edit.selected,old=packPlan()
-  s.turn=(s.turn+amount)&3
-  invalidatePlaza();ensureLot(s);stageChange(old)
+  const old=packPlan()
+  applyAngle(degrees(edit.selected)+amount*15);stageChange(old)
 }
 function planDown(e){
-  if(edit.drag||e.button!==0)return
+  if(edit.drag||e.button>1)return
+  finishAngle()
   el('status').hidden=true
-  const [x,y]=coords(e),s=buildingAt(x,y)
+  const [x,y]=coords(e),pan=edit.space||e.button===1
+  const s=pan||edit.brush||edit.stamp?null:pickObject(x,y)
   display.setPointerCapture(e.pointerId)
   if(s)chooseLot(s)
-  edit.drag={pointer:e.pointerId,s,x,y,startX:e.clientX,startY:e.clientY,
+  display.focus({preventScroll:true})
+  edit.drag={pointer:e.pointerId,s,x,y,pan,startX:e.clientX,startY:e.clientY,
     ox:s?.x,oy:s?.y,panX:cam.panX,panY:cam.panY,moving:false,before:packPlan()}
+  if(!pan&&edit.brush){
+    edit.drag.last=[x,y];edit.cursor=[x,y]
+    strokePaving([x,y],[x,y],edit.radius,edit.brush)
+  }
 }
 function planMove(e){
   const d=edit.drag
+  edit.cursor=coords(e)
   if(!d){
-    if(e.pointerType!=='touch')display.style.cursor=buildingAt(...coords(e))?'grab':edit.selected?'crosshair':'grab'
+    if(e.pointerType!=='touch')display.style.cursor=edit.space?'grab':edit.stamp||edit.brush?'crosshair':pickObject(...edit.cursor)?'grab':edit.selected?'crosshair':'grab'
     return
   }
   if(d.pointer!==e.pointerId)return
+  if(d.last){
+    strokePaving(d.last,edit.cursor,edit.radius,edit.brush);d.last=edit.cursor;return
+  }
   const dx=e.clientX-d.startX,dy=e.clientY-d.startY
   if(!d.moving&&Math.hypot(dx,dy)<4)return
   d.moving=true
+  if(!d.pan&&edit.stamp)return
   display.style.cursor='grabbing'
   if(d.s)shiftLot(d.s,d.ox+dx/cam.k,d.oy+dy/cam.k,edit.snap&&!e.shiftKey)
   else{
@@ -182,14 +226,19 @@ function planUp(e,abort=false){
     applyPlan(d.before);cam.panX=d.panX;cam.panY=d.panY;updatePlanPanel()
     return
   }
-  if(!d.s&&!d.moving&&edit.selected&&d.x>=0&&d.y>=0&&d.x<=3470&&d.y<=1707)
+  if(d.pan)return
+  if(edit.stamp){dropFeature(...edit.cursor);edit.cursor=null;return}
+  if(!edit.brush&&!d.s&&!d.moving&&edit.selected&&d.x>=0&&d.y>=0&&d.x<=3470&&d.y<=1707)
     shiftLot(edit.selected,d.x,d.y,edit.snap&&!e.shiftKey)
   stageChange(d.before)
 }
 function planKeyDown(e){
   const k=e.key.toLowerCase()
   if(edit.drag)return
-  if(k==='escape'){finishPlan(false);return}
+  if(e.target?.type==='range'&&k.startsWith('arrow'))return
+  if(k===' '&&e.target===display){e.preventDefault();edit.space=true;return}
+  if(k==='escape'){if(edit.stamp||edit.brush||edit.selected)selectMode();else finishPlan(false);return}
+  if(k==='delete'||k==='backspace'){e.preventDefault();eraseFeature();return}
   if(e.ctrlKey||e.metaKey){
     if(['z','y','s'].includes(k)){
       e.preventDefault()
@@ -210,26 +259,19 @@ function planKeyDown(e){
 }
 function importPlan(doc){
   const previous=packPlan()
-  const rows=parsePlan(doc)
-  assignRows(rows)
-  const issue=layoutIssue()
-  if(issue){assignRows(previous.buildings);throw Error(issue)}
+  try{
+    installPlan(doc)
+    const issue=checkPlan()
+    if(issue)throw Error(issue)
+  }catch(err){installPlan(previous);throw err}
   sites.forEach(ensureLot)
-  stageChange(previous)
-}
-function shareURL(){
-  const fragment=sites.map(s=>[s.id,s.x,s.y,s.turn].join('.')).join('~')
-  return location.origin+location.pathname+'#layout/'+fragment
-}
-function parseShare(fragment){
-  if(fragment.length>650)throw Error('分享链接过长')
-  return {version:1,buildings:fragment.split('~').map(entry=>{
-    if(!/^[a-z]+\.\d{1,4}\.\d{1,4}\.[0-3]$/.test(entry))throw Error('无法识别此布局链接')
-    const [id,x,y,t]=entry.split('.')
-    return {id,x:Number(x),y:Number(y),turn:Number(t)}
-  })}
+  endTool();tab(edit.selected?.kind?'prop':'lot');stageChange(previous)
 }
 function bindPlan(){
+  bindPalette()
+  addEventListener('keyup',e=>{if(e.key===' ')edit.space=false})
+  addEventListener('blur',()=>edit.space=false)
+  display.addEventListener('contextmenu',e=>{if(edit.active){e.preventDefault();selectMode()}})
   el('arrange').disabled=false
   el('arrange').onclick=()=>startPlan()
   el('cancelPlan').onclick=()=>finishPlan(false)
@@ -241,7 +283,7 @@ function bindPlan(){
   el('redoPlan').onclick=()=>planUndo(true)
   el('fitPlan').onclick=()=>overview()
   el('resetPlan').onclick=()=>{
-    const old=packPlan();applyPlan(initialPlan);stageChange(old)
+    const old=packPlan();applyPlan(initialPlan);selectMode();stageChange(old)
     notify('已恢复默认位置，可撤销')
   }
   el('readPlan').onclick=()=>el('planFile').click()
@@ -249,7 +291,7 @@ function bindPlan(){
     const file=e.target.files[0];e.target.value=''
     if(!file)return
     try{
-      if(file.size>16000)throw Error('请选择广场导出的 JSON 文件')
+      if(file.size>120000)throw Error('请选择广场导出的 JSON 文件')
       const data=await file.text()
       if(!edit.active)return
       importPlan(JSON.parse(data))
@@ -257,12 +299,12 @@ function bindPlan(){
     }catch(err){notify(err instanceof SyntaxError?'无法读取这个 JSON 文件':err.message,4000)}
   }
   el('writePlan').onclick=()=>{
-    const issue=layoutIssue()
+    const issue=checkPlan()
     if(issue)return notify(issue,4000)
     download(new Blob([JSON.stringify(packPlan(),null,2)],{type:'application/json'}),'BlockShire-Plaza-Layout.json')
   }
   el('sharePlan').onclick=async()=>{
-    const issue=layoutIssue()
+    const issue=checkPlan()
     if(issue)return notify(issue,4000)
     const url=shareURL()
     try{await navigator.clipboard.writeText(url);notify('已复制布局链接，打开链接即可查看')}
@@ -296,6 +338,7 @@ function drawLots(c){
 function highlightLot(c){
   const s=edit.selected
   if(!s)return
+  if(s.kind)return markFeature(c,s,edit.problem)
   const k=c.getTransform().a,ink=edit.problem?'#ff917b':'#ffe09a'
   c.save()
   const corners=lotFootprint(s).corners

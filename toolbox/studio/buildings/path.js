@@ -1,18 +1,22 @@
 // Studio navigation shares projectModel's isometric floor transform. World
 // coordinates exclude the extra tree border baked around the ground texture.
-function street(site,x,z){
-  const d=site.scale*Math.SQRT1_2,sign=site.flip?-1:1
-  // A mirrored shop needs the inverse model rotation for a clockwise map turn.
-  const u=sign*(x-z)*d,v=(x+z)*d
-  switch((site.turn||0)&3){
-    case 1:return [site.x-v,site.y+u*.5]
-    case 2:return [site.x-u,site.y-v*.5]
-    case 3:return [site.x+v,site.y-u*.5]
-    default:return [site.x+u,site.y+v*.5]
-  }
+// Undo vertical foreshortening (Y × 2) and each lot's planar basis becomes
+// orthonormal. Its transpose serves both point and segment collision tests.
+// Keep this tiny basis between draws and the thousands of walk-grid samples.
+const lotFrames=new WeakMap()
+function lotFrame(s){
+  const turn=s.turn??0,sign=s.flip?-1:1
+  const current=lotFrames.get(s)
+  if(current&&current.turn===turn&&current.sign===sign)return current
+  const angle=(45+90*sign*turn)*Math.PI/180,c=Math.cos(angle),d=Math.sin(angle)
+  const frame={turn,sign,xx:sign*c,xy:d,zx:-sign*d,zy:c}
+  lotFrames.set(s,frame)
+  return frame
 }
-function lotHalfWidth(s){return ((s.turn&1)?s.b:s.a)+5}
-function lotHalfDepth(s){return ((s.turn&1)?s.a:s.b)+5}
+function street(s,x,z){
+  const f=lotFrame(s)
+  return [s.x+(x*f.xx+z*f.zx)*s.scale,s.y+(x*f.xy+z*f.zy)*s.scale*.5]
+}
 
 // The two walkable banks meet only at the bridge. Points are in world pixels.
 const townBank=[
@@ -30,7 +34,7 @@ const townObstacles=[
   [1156,680,239,131], // fountain rim, lamps and curb
   [1512,849,47,28],[1553,834,25,24], // bin and lamppost
   [466,578,86,40],[1035,312,228,38], // notice board and benches
-  [1589,1091,37,21],[1486,1295,35,24]
+  [1589,1091,37,21],[1486,1312,22,11] // mossy rock and the bush's root
 ]
 function inBank(x,y,bank){
   let inside=false
@@ -42,15 +46,26 @@ function inBank(x,y,bank){
   return inside
 }
 
+// All indoor movement, line tests and the raster mask share these open
+// rectangles. The stair landing remains walkable up to its topmost edge.
+const indoorSolids=new WeakMap()
+function roomSolids(room){
+  if(indoorSolids.has(room))return indoorSolids.get(room)
+  const {stairX,stairZ,maid}=roomPlan
+  const list=[[stairX+53,stairZ-17.5,13,28.5]]
+  if(room.maid)list.push([...maid,6,6])
+  for(const p of room.parts){
+    if(p.hidden||p.type==='wall'||p.type==='rug'||p.type==='shelf'||p.type==='accent')continue
+    list.push([p.x,p.z,p.w/2+3,p.d/2+3])
+  }
+  indoorSolids.set(room,list)
+  return list
+}
 function walkable(x,y,room=null){
   if(!Number.isFinite(x)||!Number.isFinite(y))return false
   if(room){
-    if(Math.abs(x)>60||Math.abs(y)>41||x>=41&&y<11)return false
-    if(room.maid&&Math.abs(x+52)<6&&Math.abs(y+6)<6)return false
-    for(const p of room.parts){
-      if(p.hidden||p.type==='wall'||p.type==='rug'||p.type==='shelf'||p.type==='accent')continue
-      if(Math.abs(x-p.x)<p.w/2+3&&Math.abs(y-p.z)<p.d/2+3)return false
-    }
+    if(Math.abs(x)>roomPlan.limitX||Math.abs(y)>roomPlan.limitZ)return false
+    for(const [u,v,w,h] of roomSolids(room))if(Math.abs(x-u)<w&&Math.abs(y-v)<h)return false
     return true
   }
   if(x>=2010&&x<=2495){
@@ -58,11 +73,16 @@ function walkable(x,y,room=null){
     return Math.abs(y-top)<=24
   }
   if(!inBank(x,y,x<2010?townBank:riverBank))return false
-  for(const [u,v,w,h] of townObstacles)if(((x-u)/w)**2+((y-v)/h)**2<=1)return false
+  for(const o of townObstacles){
+    const dx=x-o[0],dy=y-o[1]
+    if(Math.abs(dx)<=o[2]&&Math.abs(dy)<=o[3]&&(dx/o[2])**2+(dy/o[3])**2<=1)return false
+  }
   for(const s of sites){
-    // Undo mirroring, then rotate back into the individual lot's x,z frame.
-    const dx=(x-s.x)*(s.flip?-1:1),dy=(y-s.y)*2,d=s.scale*Math.SQRT2
-    if(Math.abs(dy+dx)<lotHalfWidth(s)*d&&Math.abs(dy-dx)<lotHalfDepth(s)*d)return false
+    const dx=x-s.x,dy=(y-s.y)*2
+    if(Math.abs(dx)+Math.abs(dy)>(s.a+s.b+10)*s.scale*Math.SQRT2)continue
+    const f=lotFrame(s)
+    if(Math.abs(dx*f.xx+dy*f.xy)<(s.a+5)*s.scale&&
+       Math.abs(dx*f.zx+dy*f.zy)<(s.b+5)*s.scale)return false
   }
   return true
 }
@@ -88,13 +108,23 @@ const navigationMasks=new WeakMap()
 function navigationMask(room){
   const key=room||sites
   if(navigationMasks.has(key))return navigationMasks.get(key)
-  const pitch=room?1:10,cols=room?123:325,rows=room?85:162
-  const ax=room?-61:0,ay=room?-42:0,n=cols*rows
+  const pitch=room?1:10,cols=room?2*roomPlan.limitX+3:325,rows=room?2*roomPlan.limitZ+3:162
+  const ax=room?-roomPlan.limitX-1:0,ay=room?-roomPlan.limitZ-1:0,n=cols*rows
   const point=i=>[ax+(i%cols)*pitch,ay+Math.floor(i/cols)*pitch]
   const mask=new Uint8Array(n)
-  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
-    if(!room&&(j<24||i>201&&(j<46||j>84)))continue
-    mask[i+j*cols]=+walkable(ax+i*pitch,ay+j*pitch,room)
+  if(room){
+    // Rasterize one rectangle at a time instead of checking every piece of
+    // furniture against every cell on the large room's navigation grid.
+    for(let j=1;j<rows-1;j++)mask.fill(1,j*cols+1,(j+1)*cols-1)
+    for(const [x,z,w,h] of roomSolids(room)){
+      const first=Math.max(1,Math.floor(x-w)-ax+1),last=Math.min(cols-1,Math.ceil(x+w)-ax)
+      if(first>=last)continue
+      const low=Math.max(1,Math.floor(z-h)-ay+1),high=Math.min(rows-1,Math.ceil(z+h)-ay)
+      for(let j=low;j<high;j++)mask.fill(0,j*cols+first,j*cols+last)
+    }
+  }else for(let j=24;j<rows;j++)for(let i=0;i<cols;i++){
+    if(i>201&&(j<46||j>84))continue
+    mask[i+j*cols]=+walkable(ax+i*pitch,ay+j*pitch)
   }
   // The unwalkable outer ring prevents edges from wrapping into another row.
   const edges=new Uint8Array(n)
@@ -125,19 +155,18 @@ function cutsBox(x,y,dx,dy,w,h){
 function visibleStep(a,b,room){
   const x=a[0],y=a[1],dx=b[0]-x,dy=b[1]-y
   if(room){
-    if(cutsBox(x-71,y+29,dx,dy,30,40))return false
-    if(room.maid&&cutsBox(x+52,y+6,dx,dy,6,6))return false
-    for(const p of room.parts){
-      if(p.hidden||p.type==='wall'||p.type==='rug'||p.type==='shelf'||p.type==='accent')continue
-      if(cutsBox(x-p.x,y-p.z,dx,dy,p.w/2+3,p.d/2+3))return false
-    }
+    for(const [u,v,w,h] of roomSolids(room))if(cutsBox(x-u,y-v,dx,dy,w,h))return false
     return true
   }
   for(const s of sites){
-    const u=(x-s.x)*(s.flip?-1:1),v=(y-s.y)*2,t=dx*(s.flip?-1:1),d=s.scale*Math.SQRT2
-    if(cutsBox(v+u,v-u,dy*2+t,dy*2-t,lotHalfWidth(s)*d,lotHalfDepth(s)*d))return false
+    const u=x-s.x,v=(y-s.y)*2,f=lotFrame(s)
+    if(cutsBox(u*f.xx+v*f.xy,u*f.zx+v*f.zy,
+      dx*f.xx+2*dy*f.xy,dx*f.zx+2*dy*f.zy,(s.a+5)*s.scale,(s.b+5)*s.scale))return false
   }
-  for(const [u,v,w,h] of townObstacles){
+  const minX=Math.min(x,b[0]),maxX=Math.max(x,b[0]),minY=Math.min(y,b[1]),maxY=Math.max(y,b[1])
+  for(const o of townObstacles){
+    const u=o[0],v=o[1],w=o[2],h=o[3]
+    if(u+w<minX||u-w>maxX||v+h<minY||v-h>maxY)continue
     const i=(x-u)/w,j=(y-v)/h,l=dx/w,m=dy/h
     const t=Math.min(1,Math.max(0,-(i*l+j*m)/(l*l+m*m||1)))
     if((i+l*t)**2+(j+m*t)**2<=1)return false
