@@ -8,7 +8,7 @@ const pages=[],errors=[]
 async function checkInteriors(){
   const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'})
   try{
-    page.on('pageerror',e=>console.error('Room error:',e.message,e.stack))
+    page.on('pageerror',e=>{console.error('Room error:',e.message,e.stack);errors.push(e.message)})
     page.on('console',m=>{if(m.type()==='error')console.log('Room console:',m.text().slice(0,210))})
     page.on('framenavigated',f=>console.log('Editor navigation',f.url().slice(0,160)))
     const loaded=new Set()
@@ -33,7 +33,8 @@ async function checkInteriors(){
     await wardrobe.locator('.wd-room').waitFor()
     await wardrobe.locator('#dismiss').click()
     await wardrobe.waitFor({state:'hidden'})
-    await button(scene,'Decorate').click()
+    const arrange=game.locator('#decorate-room')
+    await arrange.click()
     const decorate=game.locator('#panel[open][data-section=decorate]')
     const count=async n=>{
       const stage=decorate.locator('.home-stage')
@@ -47,10 +48,21 @@ async function checkInteriors(){
     await count(0)
     await button(decorate,'Restore basics').click()
     await count(2)
-    console.log('Editor DESIGN → cabin → curtain wardrobe → clear and restore starter furniture verified')
+    await button(decorate,'Clear room').click()
+    await button(decorate,'Save layout').click()
+    await decorate.waitFor({state:'hidden'})
+    await arrange.click()
+    await count(0)
+    await button(decorate,'Restore basics').click()
+    await count(2)
+    await button(decorate,'Save layout').click()
+    await decorate.waitFor({state:'hidden'})
+    await closet.waitFor()
+    console.log('Editor DESIGN → cabin → curtain wardrobe → clear, save and restore starter furniture verified')
   }catch(error){
     for(const f of page.frames())console.log(f.url().slice(0,150),await f.evaluate(()=>({
       text:document.body.innerText.slice(0,350),
+      panel:document.querySelector('#panel')?.outerHTML.slice(0,480),
       name:document.querySelector('#world')?.getAttribute('aria-label'),
       actions:Array.from(document.querySelectorAll('#placed [role=button]'),n=>n.getAttribute('aria-label')),
       scene:window.BS?.scene?.id
@@ -197,7 +209,7 @@ async function checkGrove(editor){
 }
 
 try{
-  await checkInteriors()
+  await checkInteriors().catch(error=>{console.error(error);errors.push(error.message)})
   await checkGrove(false)
   await checkGrove(true)
   for(const path of ['/ver-004/?asset=Farm%2F1%2F5000#nfts','/toolbox/assets/?asset=Farm%2F1%2F5000','/editor/?view=play&version=004&plaza=1&spot=fishery','/toolbox/studio/']){

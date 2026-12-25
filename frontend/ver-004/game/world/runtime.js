@@ -6298,14 +6298,6 @@ async function installFurniture(house){
     }
     c.restore()
   }
-  if(!BS.visiting&&!scene.interior.sleeping){
-    const button=document.createElement('button')
-    button.type='button'
-    button.textContent='Decorate'
-    button.style.cssText='position:absolute;right:14px;top:26%;z-index:3;box-shadow:0 3px #351e28'
-    button.onclick=()=>send({type:'link',id:'game:decorate'})
-    document.body.append(button)
-  }
 }
 async function estate(){
   const {createEstate}=use('estate/controller.mjs')

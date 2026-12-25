@@ -177,7 +177,7 @@ export function mountWorld(container,initial,interact) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=interiors2',import.meta.url).href
+    frame.src=new URL('scene.html?v=interiors3',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return
@@ -210,6 +210,20 @@ export function mountWorld(container,initial,interact) {
       loaded=true;seen.add(scene.id)
       if(pendingLook){send(pendingLook);pendingLook=null}
       interact('scene',{id:scene.id,name:title(scene),kind:scene.kind})
+      // Keep layout controls with the shell's modal and HUD. Travel removes
+      // the button along with this scene, including when going to sleep.
+      if(scene.kind==='room'&&!data.visiting&&!data.sleeping&&container.append){
+        const button=document.createElement('button')
+        button.type='button'
+        button.className='wood'
+        button.id='decorate-room'
+        button.textContent='Decorate'
+        button.style.cssText='position:absolute;right:14px;top:26%;z-index:3;min-height:38px;padding:6px 12px'
+        button.onclick=()=>{
+          if(loaded&&!closed&&button.isConnected&&!container.closest?.('[inert]')&&scene.kind==='room'&&!data.visiting&&!data.sleeping)interact('decorate',{room:scene.room})
+        }
+        container.append(button)
+      }
       if(scene.kind==='market'&&!data.visiting)data.plaza?.join(payload=>send({...payload,type:'square'}))
       focus()
       update({})
@@ -221,7 +235,6 @@ export function mountWorld(container,initial,interact) {
     if(!data.visiting&&scene.kind==='market'&&m.type==='plaza')return data.plaza?.receive(m)
     if(m.type==='link'){
       if(!data.visiting&&scene.kind==='room'&&!data.sleeping){
-        if(m.id==='game:decorate')return interact('decorate',{room:scene.room})
         if(contents(scene,data).some(p=>p.kind==='wardrobe'&&m.id===closetLink+p.index))return interact('wardrobe',{fromCloset:true})
       }
       if(m.id===bedLink&&isBedroom(scene,data))return interact('vitals',{})
