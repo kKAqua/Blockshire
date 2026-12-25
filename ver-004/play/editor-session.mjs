@@ -1,27 +1,27 @@
-import {readInterior} from './interior.mjs?v=2e441c00af890784'
-import {bindWardrobe,readWardrobe} from './wardrobe-wallet.mjs?v=2e441c00af890784'
-import {readBeer} from './beer.mjs?v=2e441c00af890784'
-import {readVitals} from './vitality.mjs?v=2e441c00af890784'
-import {bindMonetary,readMealEffect} from './commodity.mjs?v=2e441c00af890784'
-import {readCounts,readPlanting} from './starter.mjs?v=2e441c00af890784'
-import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=2e441c00af890784'
-import {aggregate} from './rpc-aggregate.mjs?v=2e441c00af890784'
-import {validPlan,verifyTargets} from './actions.mjs?v=2e441c00af890784'
+import {readInterior} from './interior.mjs?v=607057533bb6e7ad'
+import {bindWardrobe,bindFurniture,readWardrobe} from './wardrobe-wallet.mjs?v=607057533bb6e7ad'
+import {readBeer} from './beer.mjs?v=607057533bb6e7ad'
+import {readVitals} from './vitality.mjs?v=607057533bb6e7ad'
+import {bindMonetary,readMealEffect} from './commodity.mjs?v=607057533bb6e7ad'
+import {readCounts,readPlanting} from './starter.mjs?v=607057533bb6e7ad'
+import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=607057533bb6e7ad'
+import {aggregate} from './rpc-aggregate.mjs?v=607057533bb6e7ad'
+import {validPlan,verifyTargets} from './actions.mjs?v=607057533bb6e7ad'
 import {BrowserProvider, Contract, getAddress, sha256, keccak256} from '../ops/ethers.min.js'
-import {verifyLive, network, check, circleUSDC, publicActions} from '../ops/deploy-core.mjs?v=2e441c00af890784'
-import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../ops/onboarding.mjs?v=2e441c00af890784'
-import {bindFarmRoster,readFarmRoster,farmView,farmSteps,checkFarmIntent} from './farm-wallet.mjs?v=2e441c00af890784'
-import {bindPaidDraw,hasMail} from './release.mjs?v=2e441c00af890784'
-import {readBoard} from './board.mjs?v=2e441c00af890784'
-import {readFarmRules,readGearRules} from './balance.mjs?v=2e441c00af890784'
-import {validSpeed} from './clock.mjs?v=2e441c00af890784'
-import {readRanch} from './ranch.mjs?v=2e441c00af890784'
-import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=2e441c00af890784'
+import {verifyLive, network, check, circleUSDC, publicActions} from '../ops/deploy-core.mjs?v=607057533bb6e7ad'
+import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../ops/onboarding.mjs?v=607057533bb6e7ad'
+import {bindFarmRoster,readFarmRoster,farmView,farmSteps,checkFarmIntent} from './farm-wallet.mjs?v=607057533bb6e7ad'
+import {bindPaidDraw,hasMail} from './release.mjs?v=607057533bb6e7ad'
+import {readBoard} from './board.mjs?v=607057533bb6e7ad'
+import {readFarmRules,readGearRules} from './balance.mjs?v=607057533bb6e7ad'
+import {validSpeed} from './clock.mjs?v=607057533bb6e7ad'
+import {readRanch} from './ranch.mjs?v=607057533bb6e7ad'
+import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=607057533bb6e7ad'
 
 const chain = '0x14a34'
 const pins = {
   'manifest.json': 'editor',
-  'data.json': 'c41676ce6d1915e21076dd82a6694c29694ab81f5361004e5b986d97aa91f24d',
+  'data.json': '570b6ae728bcefedee9fdb0ea1abed4d9f2b60bd54ba5aadddaff69f4f84ef40',
 }
 async function load(name) {
   const resp = await fetch(new URL('../ops/'+name,import.meta.url), {mode:'same-origin',redirect:'error',cache:'no-cache'})
@@ -169,11 +169,24 @@ export async function loadState(c,a,account,provider,rows,selection) {
     journey.starterCounts=limits
     journey.starters=Object.fromEntries(ids.map((id,i)=>[id,records[i]]))
   }
-  if(c.Wardrobe)journey.wardrobe=await readWardrobe(c,account,journey,at)
+  if(c.Apparel)journey.wardrobe=await readWardrobe(c,account,journey,at)
   const farmRoster=await readFarmRoster(c,account,at,journey.draws?.[2],rows,selection,journey.draws)
   const equippedHome=journey.draws?.[1]?.equippedToken
-  if(c.Wardrobe?.layout&&equippedHome!=null&&Number(journey.draws[1].equipped)<3){
-    journey.interior=await readInterior(c.Wardrobe,equippedHome,at)
+  if(c.Furniture?.layout&&equippedHome!=null&&Number(journey.draws[1].equipped)<3){
+    journey.interior=await readInterior(c.Furniture,equippedHome,at)
+  }
+  if(c.Furniture&&active){
+    journey.hasWardrobe=await c.Furniture.hasWardrobe(account,at)
+    // House-issued NFTs can be claimed without first equipping this house.
+    const tokens=farmRoster?.houses?.map(h=>h.id)??journey.draws?.[1]?.tokens??[]
+    const due=[]
+    for(let n=0;n<tokens.length;n+=8){
+      const group=tokens.slice(n,n+8)
+      const flags=await Promise.all(group.map(id=>id===equippedHome&&journey.interior?
+        journey.interior.issued:c.Furniture.issued(id,at)))
+      group.forEach((id,i)=>{if(!flags[i])due.push(id)})
+    }
+    journey.unclaimedFurniture=due
   }
   c=farmView(c,account,farmRoster?.active)
   const playing=farmRoster?.active!==undefined?await c.Homestead.canPlay(account,at):playingNow
@@ -328,8 +341,12 @@ export async function connect(wallet, assets, report, changed) {
     const selected=session?.state?.farmRoster
     const selection={key:key??selected?.active,strict:key!==undefined}
     if(selection.strict)check(c.FarmRoster&&Number.isSafeInteger(key)&&key>=0,'Unknown farm.')
-    if(!c.Wardrobe&&data.wardrobe)m.wardrobe=await bindWardrobe({c,a,provider},data.wardrobe,Contract,keccak256,
-      {blockTag:await provider.getBlockNumber()})
+    if((!c.Apparel||!c.Furniture)&&data.apparel&&data.furniture){
+      const at={blockTag:await provider.getBlockNumber()}
+      if(!c.Apparel)m.apparel=await bindWardrobe({c,a,provider},data.apparel,Contract,keccak256,at)
+      if(!c.Furniture)m.furniture=await bindFurniture({c,a,provider},data.furniture,Contract,keccak256,at)
+      check(!!m.apparel===!!m.furniture,'The two inventory collections are not both installed.')
+    }
     const next=await loadState(c,a,account,provider,data.rows,selection)
     await identity()
     return next
@@ -346,7 +363,7 @@ export async function connect(wallet, assets, report, changed) {
     opening=false
     for(const e of events)wallet.on?.(e,changed)
     async function discoverWish(at){
-      const {bindWish}=await import('./plaza-wish.mjs?v=2e441c00af890784')
+      const {bindWish}=await import('./plaza-wish.mjs?v=607057533bb6e7ad')
       await identity()
       const code=await bindWish({a,c,provider},Contract,at)
       m.wishingPool={address:a.WishingPool,codeHash:keccak256(code)}

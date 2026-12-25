@@ -1,9 +1,9 @@
-import {HOMES,objects,background,order,sortObjects,footprint} from '../furniture.mjs?v=2e441c00af890784'
-import {OUTLINES} from '../room-outlines.mjs?v=2e441c00af890784'
-import {inside} from '../interior.mjs?v=2e441c00af890784'
-import {ROOM_PLANS} from '../room-plans.mjs?v=2e441c00af890784'
-import {roomId} from '../vitality.mjs?v=2e441c00af890784'
-import {spriteChange} from './look.mjs?v=2e441c00af890784'
+import {HOMES,objects,background,order,sortObjects,footprint} from '../furniture.mjs?v=607057533bb6e7ad'
+import {OUTLINES} from '../room-outlines.mjs?v=607057533bb6e7ad'
+import {inside} from '../interior.mjs?v=607057533bb6e7ad'
+import {ROOM_PLANS} from '../room-plans.mjs?v=607057533bb6e7ad'
+import {roomId} from '../vitality.mjs?v=607057533bb6e7ad'
+import {spriteChange} from './look.mjs?v=607057533bb6e7ad'
 // The read-only renderer has an opaque origin, no RPC access and no transaction API.
 // Only these interaction intents can open a panel in the wallet-owning shell.
 const channel='blockshire:world:3'
@@ -146,7 +146,7 @@ export function mountWorld(container,initial,interact) {
     if(![5,7,9,13,15].includes(n))return
     if(!clips.has(n)){
       clips.set(n,null)
-      import('../../../toolbox/pet-motion.mjs?v=2e441c00af890784').then(({study,cadence})=>{
+      import('../../../toolbox/pet-motion.mjs?v=607057533bb6e7ad').then(({study,cadence})=>{
         if(closed)return
         const art=study(n),data={ms:cadence(n,'walk')}
         for(const face of ['front','back','side'])data[face]=art[face+'-walk']

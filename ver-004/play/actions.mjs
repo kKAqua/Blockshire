@@ -1,8 +1,9 @@
-import {commodity} from './commodity.mjs?v=2e441c00af890784'
+import {commodity} from './commodity.mjs?v=607057533bb6e7ad'
 // Only the player's published contracts can be destinations or operators.
 // Display data, imported artwork and scene messages never describe calls.
 const actions={
-  Wardrobe:'claim save buy arrange',
+  Apparel:'claim save buy',
+  Furniture:'claim buy arrange',
   Village:'eat sleep wake brew drinkBeer',
   Monetary:'trade buyMeal',
   PaidDraw:'buyDraw claimPaid settlePaid renameCharacter paidRename',
@@ -18,6 +19,7 @@ const actions={
   GenesisCharacters:'approve setApprovalForAll',
   Wildlife:'approve setApprovalForAll scout claimPet expire feed buyAnimalAtPrice stableAnimalAt collectAt clearDeadAnimalAt removeAnimalAt feedAnimalAt feedAcceleratedAt',
 }
+const shop=target=>target==='Apparel'||target==='Furniture'
 const unit=10n**18n
 const whole=n=>positive(n)&&n%unit===0n
 const payment=n=>whole(n)&&n<=240000n*unit
@@ -59,30 +61,26 @@ export function feedData(slot,revision,expectedMeals,portion){
 export function playerAction(a,{target,method,args,farmKey},account){
   if(!Object.hasOwn(actions,target)||!actions[target].split(' ').includes(method)||!Array.isArray(args))return false
   if(farmKey!==undefined&&(!a.FarmRoster||!Number.isSafeInteger(farmKey)||farmKey<0))return false
-  if(target==='Wardrobe'){
-    if(!a.Wardrobe||farmKey!==undefined||!validId(args[0]))return false
+  if(shop(target)){
+    if(!a[target]||farmKey!==undefined||!validId(args[0]))return false
     if(method==='buy'){
       const [item,price]=args
       return !!a.Seed&&args.length===2&&positive(price)&&price<=240000n&&
-        (item>=1n&&item<=11n||item>=101n&&item<=105n||item>=1001n&&item<=1255n)
+        (target==='Apparel'?item>=1n&&item<=11n||item>=101n&&item<=105n:item>=1001n&&item<=1255n)
     }
     if(method==='arrange'){
       const [house,props,version]=args,type=Number(house&0xffffffffn)
       if(args.length!==3||house>=1n<<64n||type>2||!Array.isArray(props)||props.length>64||!validId(version))return false
-      const seen=new Set()
       for(const packed of props){
         if(!(validId(packed)&&packed<=0xffffffffn||Number.isInteger(packed)&&packed>=0&&packed<=0xffffffff))return false
         const p=Number(packed),id=p&255,room=(p>>>27)&7,x=(p>>>8)&1023
-        // Wardrobe accepts legacy pixel anchors and 192 four-facing columns.
+        // Furniture accepts legacy pixel anchors and 192 four-facing columns.
         if(!id||(x>=768&&x<800)||x>=992||room>[0,2,4][type])return false
-        if(p>>>31){
-          if(id>2||room!==[0,2,3][type]||seen.has(id))return false
-          seen.add(id)
-        }
+        if([1,17,33].includes(id)&&room!==[0,2,3][type])return false
       }
       return true
     }
-    if(method==='claim')return args.length===1
+    if(method==='claim')return args.length===1&&(target==='Apparel'||args[0]<1n<<64n&&(args[0]&0xffffffffn)<=2n)
     if(args.length!==3||!Array.isArray(args[1])||args[1].length!==7||!validId(args[2]))return false
     const [outfit,hat,hair,dye,iris,bindOutfit,bindHeadwear]=args[1]
     const range=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max
@@ -208,7 +206,7 @@ export function playerAction(a,{target,method,args,farmKey},account){
   if(method==='approve'){
     if(args.length!==2||!who)return false
     if(target==='Wildlife'&&a.WishingPool&&who===a.WishingPool)return args.length===2&&positive(value)
-    if(target==='Seed'&&a.Wardrobe&&who===a.Wardrobe)return payment(value)
+    if(target==='Seed'&&who&&(who===a.Apparel||who===a.Furniture))return payment(value)
     if(target==='Seed'&&a.Monetary&&who===a.Monetary)return positive(value)&&value%10n**16n===0n
     if(target==='Seed'&&a.WishingPool&&who===a.WishingPool)
       return args.length===2&&[1n,5n,10n].some(n=>value===n*10n**18n)
@@ -244,7 +242,7 @@ function paired(a,{target,method,args:[operator,value]},next){
   if(method==='setApprovalForAll'&&!value||method==='approve'&&operator===zero)return true
   if(!next||!a[next.target]||a[next.target]!==operator)return false
   const {method:action,args}=next
-  if(next.target==='Wardrobe')return action==='buy'&&target==='Seed'&&method==='approve'&&value===args[1]*unit
+  if(shop(next.target))return action==='buy'&&target==='Seed'&&method==='approve'&&value===args[1]*unit
   if(action==='trade')return args[1]?target==='Seed'&&value===args[3]:target==='Farm'&&method==='setApprovalForAll'
   if(action==='buyMeal')return target==='Seed'&&method==='approve'&&value===args[2]
   if(action==='paidRename')return target==='Seed'&&value===args[2]
@@ -269,8 +267,8 @@ function paired(a,{target,method,args:[operator,value]},next){
 export function validPlan(a,steps,account){
   if(!Array.isArray(steps)||!steps.length||!steps.every(step=>playerAction(a,step,account)))return false
   if(steps.length!==1&&steps.some(s=>s.method==='sellAnimalAt'||s.target==='FarmRoster'||s.target==='Village'))return false
-  if(steps.some(s=>s.target==='Wardrobe')&&!(steps.length===1||steps.length===2&&
-    steps[0].target==='Seed'&&steps[0].method==='approve'&&steps[1].target==='Wardrobe'&&steps[1].method==='buy'))return false
+  if(steps.some(s=>shop(s.target))&&!(steps.length===1||steps.length===2&&
+    steps[0].target==='Seed'&&steps[0].method==='approve'&&shop(steps[1].target)&&steps[1].method==='buy'))return false
   if(steps.some(s=>s.target==='Monetary')&&!(steps.length===1||
       steps.length===2&&['approve','setApprovalForAll'].includes(steps[0].method)&&steps[1].method==='trade'||
       steps.length===2&&steps[0].target==='Seed'&&steps[0].method==='approve'&&steps[1].method==='buyMeal'))return false
@@ -296,9 +294,9 @@ export async function verifyTargets(a,m,steps,provider,digest){
   const names=new Set(steps.map(s=>s.target))
   if(m.farmRoster){names.add('Homestead');names.add('FarmRoster')}
   if(steps.some(s=>s.method==='sellAnimalAt'))names.add('RoundPolicy')
-  if(names.has('Wardrobe')){names.add('Genesis');names.add('GenesisCharacters')}
-  if(steps.some(s=>s.target==='Wardrobe'&&s.method==='buy')){names.add('Seed');names.add('Treasury')}
-  if(steps.some(s=>s.target==='Wardrobe'&&s.method==='arrange'))names.add('Houses')
+  if(names.has('Apparel')){names.add('Genesis');names.add('GenesisCharacters')}
+  if(names.has('Furniture')){names.add('Genesis');names.add('Houses')}
+  if(steps.some(s=>shop(s.target)&&s.method==='buy')){names.add('Seed');names.add('Treasury')}
   if(names.has('Village'))names.add('Monetary')
   if(names.has('Monetary')){names.add('Seed');names.add('Farm')}
   if(names.has('PaidDraw')||names.has('WishingPool'))names.add('Genesis')
@@ -313,7 +311,7 @@ export async function verifyTargets(a,m,steps,provider,digest){
     names.add(s.args[1]===a.RoundPolicy?'RoundPolicy':'FarmBalance')
   const block=await provider.getBlockNumber()
   await Promise.all([...names].map(async target=>{
-    const child=target==='Wardrobe'?m.wardrobe:target==='Village'?m.monetary?.village:target==='Monetary'?m.monetary:target==='WishingPool'?m.wishingPool:target==='FarmRoster'?m.farmRoster:target==='PaidDraw'?m.paidDraw:null
+    const child=target==='Apparel'?m.apparel:target==='Furniture'?m.furniture:target==='Village'?m.monetary?.village:target==='Monetary'?m.monetary:target==='WishingPool'?m.wishingPool:target==='FarmRoster'?m.farmRoster:target==='PaidDraw'?m.paidDraw:null
     const address=child?child.address:m.addresses[target]
     const hash=child?child.codeHash:m.codeHashes[target]
     if(!address||a[target]!==address||!hash)throw Error('No verified publication for '+target+'.')

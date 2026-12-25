@@ -73,6 +73,31 @@ $('getMetadata').removeAttribute('href')
 for(const box of [library,confirmBox])box.querySelector('.close').onclick=()=>box.close()
 decorate()
 await bs.ready
+const starter=!pet?await import('./shop-catalog.mjs?v=collections1'):null
+const fittings=pet?null:node('section')
+if(fittings){
+  fittings.className='hEffects'
+  fittings.id='houseFurniture'
+  $('hFacts').after(fittings)
+}
+function showFurniture(){
+  if(!fittings)return
+  const bed=starter.starterBeds[Number(live.id)]
+  fittings.hidden=!bed
+  if(!bed)return
+  const label=node('h2','Furniture at mint'),row=node('div')
+  row.className='shop-tabs'
+  for(const id of [bed,starter.starterCloset]){
+    const link=node('a',starter.byId(id).name+' #'+id)
+    link.href='?studio=shops&item='+id
+    link.target='_blank'
+    link.rel='noopener'
+    row.append(link)
+  }
+  const tip=node('p','Two Furniture NFTs start bound. Only bound pieces transfer with the house.')
+  tip.className='hTip'
+  fittings.replaceChildren(label,row,tip)
+}
 const motion=pet?await import('./motion-panel.mjs?v=studio8'):null
 const guide=pet?await import('../pet-rules.mjs?v=estate4'):null
 // Scout settings follow the selected species across archived art revisions.
@@ -268,6 +293,7 @@ function choose(k){
   past=[];future=[]
   $('hToken').textContent=pet?code(live.id):'House #'+live.id
   $('hOriginal').src=live.image
+  showFurniture()
   preview(false)
   status(!bs.writable?'Read only. Enable site storage to save.':'')
   if(conflict)warnConflict()

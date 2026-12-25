@@ -1,31 +1,32 @@
-import {renderBrew,renderDrink} from './beer-ui.mjs?v=2e441c00af890784'
-import {brewWheat,drinkBeer} from './beer.mjs?v=2e441c00af890784'
-import {beerMarket} from './beer-market.mjs?v=2e441c00af890784'
-import {statusHud,statusPanel} from './vitality-ui.mjs?v=2e441c00af890784'
-import {foodKeys,foodIds,projected,rest,wakeUp,condition,discountedWear} from './vitality.mjs?v=2e441c00af890784'
-import {hoeBudget} from './expansion.mjs?v=2e441c00af890784'
-import {toolPrice,toolLife,seedWei} from './practice.mjs?v=2e441c00af890784'
+import {renderBrew,renderDrink} from './beer-ui.mjs?v=607057533bb6e7ad'
+import {brewWheat,drinkBeer} from './beer.mjs?v=607057533bb6e7ad'
+import {beerMarket} from './beer-market.mjs?v=607057533bb6e7ad'
+import {statusHud,statusPanel} from './vitality-ui.mjs?v=607057533bb6e7ad'
+import {foodKeys,foodIds,projected,rest,wakeUp,condition,discountedWear} from './vitality.mjs?v=607057533bb6e7ad'
+import {hoeBudget} from './expansion.mjs?v=607057533bb6e7ad'
+import {toolPrice,toolLife,seedWei} from './practice.mjs?v=607057533bb6e7ad'
 // Disposable practice farms. No account, provider, signer or real inventory.
-import {createPractice,planting,settleDay,produceIds,produceQuote,tradeProduce,careTime,chickenTicks,troughMinimum,practiceTools,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat,listChicken,animalFee,chickenQuote,tradeChicken,animalBudget,animalQuote,sellChicken,watchPracticeRules} from './practice.mjs?v=2e441c00af890784'
-import {mealNames,mealBonus,renderMenu,activeMeal,orderText,priceText,effectText,ingredients,drawCost} from './tavern.mjs?v=2e441c00af890784'
-import {kitchenText,kitchenExample,mealQuote,purchaseMeal,practicePantry,villagePreview} from './monetary.mjs?v=2e441c00af890784'
-import {allFields,talentNames,flatten,specialRow,petBase} from '../ops/talents.mjs?v=2e441c00af890784'
-import {practiceRelease} from './practice-release.mjs?v=2e441c00af890784'
-import {practiceFarms,propertyCaps} from './practice-farms.mjs?v=2e441c00af890784'
-import {renderCharacterName,characterStarter} from './admission.mjs?v=2e441c00af890784'
-import {localHomes} from './interior.mjs?v=2e441c00af890784'
-import {decorate,arranging,stopDecorating} from './decorate.mjs?v=2e441c00af890784'
-import {renderWardrobe,practiceWardrobe} from './wardrobe.mjs?v=2e441c00af890784'
-import {renderFarmBag} from './atlas.mjs?v=2e441c00af890784'
-import {previewRules as petPreview} from './pet-profile.mjs?v=2e441c00af890784'
-import {createPlaza,sharedProfile} from './plaza.mjs?v=2e441c00af890784'
-import {showDiscard} from './discard.mjs?v=2e441c00af890784'
-import {showWish,wishRewards} from './plaza-wish.mjs?v=2e441c00af890784'
-import {mountWorld} from './world/index.mjs?v=2e441c00af890784'
-import {renderJournal,activity} from './journal.mjs?v=2e441c00af890784'
-import {node,button,renderPanel,heading} from './panels.mjs?v=2e441c00af890784'
-import {renderToolRack} from './errands.mjs?v=2e441c00af890784'
-import {weatherIcon} from './forecast.mjs?v=2e441c00af890784'
+import {createPractice,planting,settleDay,produceIds,produceQuote,tradeProduce,careTime,chickenTicks,troughMinimum,practiceTools,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat,listChicken,animalFee,chickenQuote,tradeChicken,animalBudget,animalQuote,sellChicken,watchPracticeRules} from './practice.mjs?v=607057533bb6e7ad'
+import {mealNames,mealBonus,renderMenu,activeMeal,orderText,priceText,effectText,ingredients,drawCost} from './tavern.mjs?v=607057533bb6e7ad'
+import {kitchenText,kitchenExample,mealQuote,purchaseMeal,practicePantry,villagePreview} from './monetary.mjs?v=607057533bb6e7ad'
+import {allFields,talentNames,flatten,specialRow,petBase} from '../ops/talents.mjs?v=607057533bb6e7ad'
+import {practiceRelease} from './practice-release.mjs?v=607057533bb6e7ad'
+import {practiceFarms,propertyCaps} from './practice-farms.mjs?v=607057533bb6e7ad'
+import {renderCharacterName,characterStarter} from './admission.mjs?v=607057533bb6e7ad'
+import {FURNITURE,hasBed,bundleSummary} from './furniture.mjs?v=607057533bb6e7ad'
+import {localHomes,showBundle} from './interior.mjs?v=607057533bb6e7ad'
+import {decorate,arranging,stopDecorating} from './decorate.mjs?v=607057533bb6e7ad'
+import {renderWardrobe,practiceWardrobe} from './wardrobe.mjs?v=607057533bb6e7ad'
+import {renderFarmBag} from './atlas.mjs?v=607057533bb6e7ad'
+import {previewRules as petPreview} from './pet-profile.mjs?v=607057533bb6e7ad'
+import {createPlaza,sharedProfile} from './plaza.mjs?v=607057533bb6e7ad'
+import {showDiscard} from './discard.mjs?v=607057533bb6e7ad'
+import {showWish,wishRewards} from './plaza-wish.mjs?v=607057533bb6e7ad'
+import {mountWorld} from './world/index.mjs?v=607057533bb6e7ad'
+import {renderJournal,activity} from './journal.mjs?v=607057533bb6e7ad'
+import {node,button,renderPanel,heading} from './panels.mjs?v=607057533bb6e7ad'
+import {renderToolRack} from './errands.mjs?v=607057533bb6e7ad'
+import {weatherIcon} from './forecast.mjs?v=607057533bb6e7ad'
 
 const $=id=>document.getElementById(id)
 const time=ticks=>{
@@ -49,8 +50,8 @@ export function practiceRack(s){
   return {active:true,tools:gear,gearRules:{can:{uses:rules.canSize},bucket:{uses:1}},
     rules:{wear:{7002:1n,7003:1n,7006:1n}},npcs:[{id:2n,enabled:true,categories:0xf800n,actions:1n}]}
 }
-import {practiceRoutes,mountPracticeGate,expedition} from './practice-trail.mjs?v=2e441c00af890784'
-import {realms,trailBadge} from './scout.mjs?v=2e441c00af890784'
+import {practiceRoutes,mountPracticeGate,expedition} from './practice-trail.mjs?v=607057533bb6e7ad'
+import {realms,trailBadge} from './scout.mjs?v=607057533bb6e7ad'
 
 export function startPractice({interior,attachWorld,design,previewRules,plan,startRegion,startPlaza=false,startWorkshop=false,plazaSpot,editorMode=false,editorVisible=true,sheet,close,toast,journalBadge,back,leave}){
   const homes=localHomes()
@@ -114,7 +115,10 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
     return allFields.flatMap((k,i)=>values[k]?[{name:talentNames[i],bps:values[k]}]:[])
   }
   const cap=()=>editorMode?petPreview()[15]:7500
-  const farms=practiceFarms(s,{region,house,hero:guest?null:hero,rows:design.rows,bridge,query,defaults,cap})
+  // Studio samples use a disposable balance like purchases, never virtual
+  // fixtures. Starter pairs are granted once by each house mint.
+  if(editorMode)s.furniture=Object.fromEntries(FURNITURE.map(p=>[p.id,8]))
+  const farms=practiceFarms(s,{interiors:homes,region,house,hero:guest?null:hero,rows:design.rows,bridge,query,defaults,cap})
   const releases=practiceRelease(s,farms,{bridge,query})
   region=farms.region
   house=farms.house
@@ -131,7 +135,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
   let followLimit=editorMode?petPreview()[16]:1
   const equippedHouse=()=>farms.roster().bindings.find(b=>b.key===farms.active)?.house
   const snapshot=()=>({
-    decor:homes.decor(equippedHouse(),house??0),
+    decor:homes.decor(equippedHouse()),
     restAvailable:farms.playable,sleeping:projected(s.vitals).sleeping&&s.vitals.house===equippedHouse(),
     plots:s.plots,pens:s.pens,weather:s.rain?'rain':'fair',night:timing()>=450,
     dayBlock:timing(),lightStep:2000,mail:releases.unread(),hasSickle:s.tools[4]>0,
@@ -350,6 +354,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
   function open(section,detail={},notice=''){
     if(ended||arranging())return
     if(section==='wish')return openPool()
+    if(section==='wardrobe'&&!homes.hasWardrobe())return toast('Place a wardrobe in one of your houses first.')
     if(section==='decorate'&&site!=='room')return
     if(!farms.playable&&!['confirmName','release','bag','releaseFarm','profile','wardrobe','album','forecast','market','propertyReview','animalReview','animalOrder'].includes(section))
       return open('bag',{},'Equip a character, a farm and a house to resume.')
@@ -359,8 +364,8 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
     if(section==='npc'&&site!==[null,'tavern','market','market'][detail.npcId])return open('map')
     if(section==='decorate'){
       const key=equippedHouse(),room=Number(sceneId.split('-').at(-1))
-      return decorate(world,{house,room,pose:detail.pose,decor:homes.decor(key,house),
-        inventory:homes.inventory(key,s.furniture,editorMode),mode:editorMode?'editor':'practice',
+      return decorate(world,{house,room,pose:detail.pose,decor:homes.decor(key),
+        inventory:homes.inventory(key,s.furniture),mode:editorMode?'editor':'practice',
         save:words=>{
           if(ended||key!==equippedHouse()||site!=='room')return false
           homes.save(key,words);repaint();toast('Room saved for this session.');return true
@@ -446,13 +451,16 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
         repaint()
         open('vitals',{},'Editor preview · Rest or eat to recover.')
       }:null
-      currentPanel.status=statusPanel(host,{practice:true,v:projected(s.vitals),sceneId,house:equippedHouse(),
+      currentPanel.status=statusPanel(host,{practice:true,bed:hasBed(homes.decor(equippedHouse()),equippedHouse()),v:projected(s.vitals),sceneId,house:equippedHouse(),
         rows:design.rows,travel,stock:i=>s[foodKeys[i]],preview,beer:s.beer,
         submit(method,i,n){
           if(!host.isConnected||ended)return
           if(method==='eat')act(s,'eat',foodIds[i],n)
           else if(method==='drinkBeer')drinkBeer(s,beerRevision)
-          else if(method==='sleep')rest(s.vitals,equippedHouse())
+          else if(method==='sleep'){
+            if(!hasBed(homes.decor(equippedHouse()),equippedHouse()))throw Error('Place a bed in your bedroom first.')
+            rest(s.vitals,equippedHouse())
+          }
           else wakeUp(s.vitals)
           repaint()
           if(method==='eat'||method==='drinkBeer')open('vitals')
@@ -478,7 +486,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
     }
     if(section==='paidRename'){
       const valid=()=>host.isConnected&&!ended&&site==='market'&&farms.playable
-      return import('./release.mjs?v=2e441c00af890784').then(({renderPaidRename})=>{
+      return import('./release.mjs?v=607057533bb6e7ad').then(({renderPaidRename})=>{
         if(!valid())return
         return renderPaidRename(host,{practice:true,rows:design.rows,open,previewRename:farms.previewRename,
           buyRename:async(quote,name)=>{
@@ -508,7 +516,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
       const mailbox=section==='mailbox'
       back(mailbox?null:openPool)
       const valid=()=>host.isConnected&&!ended&&(mailbox?farms.playable:!farms.playable||site==='market')
-      return import('./release.mjs?v=2e441c00af890784').then(async({renderRelease,renderMail})=>{
+      return import('./release.mjs?v=607057533bb6e7ad').then(async({renderRelease,renderMail})=>{
         if(!valid())return
         const ctx={
           rows:design.rows,practice:true,open,previewRelease:releases.previewRelease,
@@ -672,7 +680,11 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
           (land?.pens.filter(p=>!p.locked).length??0)+' pens · '+(land?.pens.filter(p=>p.feeder).length??0)+' feeders · '+
           (land?.repaired?'Crossing repaired':'Unrepaired crossing'))
         line('Crops, cleared plots, pens, feeder unlocks and repairs follow this farm. The house, animals, pets and unused food stay with their owner. Unfinished production ends.','warn')
-      }else line('Only this house moves. The farm and its crops stay with the seller.')
+      }else{
+        line(bundleSummary(homes.decor(token)),'study-note')
+        showBundle(host,token,homes.decor(token))
+        line('Bound furniture keeps its room, position and direction. Other furniture, the farm and its crops stay with the seller.')
+      }
       const actions=nav()
       const label=node(actions,'label','Practice price · SEED ')
       const price=node(label,'input')
@@ -846,7 +858,8 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
     }
     if(section==='profile'){
       const actions=nav()
-      button(actions,'Dressing Room',()=>open('wardrobe'))
+      if(homes.hasWardrobe())button(actions,'Dressing Room',()=>open('wardrobe'))
+      else line('Place a wardrobe in one of your houses to open the Dressing Room.')
       if(farms.playable)see(actions,'Food & rest','vitals')
       if(editorMode&&farms.playable){
         const group=nav()
@@ -1248,7 +1261,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
     discard:()=>{if(!farms.playable)return;back(null);showDiscard({host:sheet('Trash Bin','discard'),practice:s,design,editorMode,repaint,toast,close})},
     wish:openPool,
     profile:()=>({...sharedProfile({hero,house,region,plots:s.plots,pens:s.pens,repaired:!!paid(region)}),
-      pets:farms.pets(),look:wardrobe.look(hero),decor:homes.decor(equippedHouse(),house??0)})
+      pets:farms.pets(),look:wardrobe.look(hero),decor:homes.decor(equippedHouse())})
   })
   // Direct room previews must not launch and immediately dispose a farm iframe.
   const startRoom=!attachWorld&&!startPlaza&&start?.startsWith('room-')?start:null

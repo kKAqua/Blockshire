@@ -1,14 +1,20 @@
-import {groups,node,icon,assetLink} from '../ui.mjs?v=7a43aeabd0b1'
-import {defaultBeer} from '../vitality-rules.mjs?v=7a43aeabd0b1'
-import {ruleTraits,subscribeRules} from '../pet-rules.mjs?v=7a43aeabd0b1'
-import {release,operatingView,displayTraits} from './operating.mjs?v=7a43aeabd0b1'
+import {goods,designKey,imageOf,starterHome} from '../studio/shop-catalog.mjs?v=a045bffbac88'
+import {groups as coreGroups,node,icon,assetLink} from '../ui.mjs?v=a045bffbac88'
+import {defaultBeer} from '../vitality-rules.mjs?v=a045bffbac88'
+import {ruleTraits,subscribeRules} from '../pet-rules.mjs?v=a045bffbac88'
+import {release,operatingView,displayTraits} from './operating.mjs?v=a045bffbac88'
+const groups={...coreGroups,Apparel:'服饰 Apparel',Furniture:'家具 Furniture'}
+const merchandise=new Map(goods.map(item=>[designKey(item),{
+  ...item,key:designKey(item),image:imageOf(item),standard:'ERC-1155'
+}]))
 const bs=window.BS
 await bs.ready
 const q=s=>document.querySelector(s)
 const grid=q('#grid'),detail=q('#detail'),dialog=q('#change'),form=q('#edit'),search=q('#search')
 const hasStudio=a=>['GenesisCharacters','Houses','Wildlife'].includes(a.collection)
 const fields={image:'卡面',source:'原始画稿',exterior:'独立建筑',portrait:'头像',sheet:'动作图集',front:'正面',side:'侧面',back:'背面'}
-const state={key:bs.selected||bs.list()[0].key, filter:bs.get(bs.selected)?.collection||'', rev:null}
+const requested=merchandise.get(new URL(location.href).searchParams.get('asset'))
+const state={key:requested?.key||bs.selected||bs.list()[0].key,filter:requested?.collection||bs.get(bs.selected)?.collection||'',rev:null}
 let editing, busy=false, timeout
 function toast(message){
   clearTimeout(timeout)
@@ -33,9 +39,9 @@ function show(key){
   if(matchMedia('(max-width:850px)').matches)detail.scrollIntoView({block:'start'})
 }
 function renderGrid(){
-  const all=bs.list(), s=search.value.toLowerCase().trim()
+  const all=bs.list().concat([...merchandise.values()]), s=search.value.toLowerCase().trim()
   const matches=all.filter(a=>(!state.filter||a.collection===state.filter)&&
-    (!s||[a.name,a.nameZh,a.collection,groups[a.collection],a.key,'#'+a.id].join(' ').toLowerCase().includes(s)))
+    (!s||[a.name,a.nameZh,a.collection,groups[a.collection],a.kind,a.key,'#'+a.id].join(' ').toLowerCase().includes(s)))
   q('#series').replaceChildren(...Object.entries({'':'全部',...groups}).map(([key,name])=>{
     const items=all.filter(a=>!key||a.collection===key)
     const b=button(name,()=>{state.filter=key;search.value='';show(items[0].key)},'')
@@ -47,7 +53,8 @@ function renderGrid(){
     const b=button('',()=>show(a.key),'')
     b.setAttribute('aria-pressed',String(a.key===state.key))
     const im=icon(a.image);im.loading='lazy'
-    b.append(im,node('b',label(a)),node('small',groups[a.collection]+' #'+a.id+' · v'+a.revision))
+    if(merchandise.has(a.key))im.style.objectFit='contain'
+    b.append(im,node('b',label(a)),node('small',groups[a.collection]+' #'+a.id+(a.revision?' · v'+a.revision:'')))
     if(bs.read('draft',a.key))b.append(node('em','草稿'))
     b.title=a.name+' · '+a.key
     return b
@@ -84,7 +91,37 @@ function showOperating(root,view){
     root.append(section('酒馆收购',view.paused?'额度为零 · 暂停收购':subtitle,terms,true))
   }
 }
+function shopPreview(a){
+  bs.select('')
+  const isProp=a.collection==='Furniture'
+  const root=node('div'),title=node('div','','row title'),text=node('div')
+  text.append(node('small',a.collection+' · #'+a.id),node('h2',a.name),node('p',a.kind+' · '+a.standard))
+  const im=icon(a.image,a.name)
+  im.style.objectFit='contain'
+  title.append(im,text)
+  const actions=node('div','','buttons')
+  const links=[
+    [isProp?'四面展示':'服饰展示','../studio/?studio=shops&item='+a.id],
+    ['上架与发行','../../ver-004/?goods='+a.id+'#wardrobe'],
+    ['商店试玩','../../editor/?view=play&version=004&plaza=1&spot='+(isProp?'furnisher':'tailor')]
+  ]
+  for(const [caption,href] of links){
+    const link=node('a',caption,'action')
+    link.href=href
+    actions.append(link)
+  }
+  const offer=bs.read('boutique',String(a.id))
+  const rows=[['集合',a.collection],['类型',a.kind],['建议价',a.price+' SEED'],['试玩上架',offer?(offer.active?(offer.sold>=offer.cap?'售罄':'开放'):'关闭'):'未配置']]
+  if(offer)rows.push(['试玩定价',offer.price+' SEED'],['累计销量 / 销售上限',offer.sold+' / '+offer.cap])
+  if(isProp&&starterHome(a.id))rows.push(['首次随房配发',a.id===1002?'三类创世房屋':starterHome(a.id)])
+  root.append(title,actions,section('款式与上架','本机预览',facts(rows.map(([trait_type,value])=>({trait_type,value}))),true))
+  root.append(node('p',isProp?
+    '装修时可逐件绑定。已绑定家具随房屋转移，保留房间、位置和朝向。未绑定的家具留在原钱包。':
+    '衣物和头饰属于同一个集合。已绑定服饰随角色转移，未绑定的服饰留在原钱包。'))
+  detail.replaceChildren(root)
+}
 function preview(){
+  if(merchandise.has(state.key))return shopPreview(merchandise.get(state.key))
   const key=state.key, history=bs.history(key), live=history[0], a=history.find(r=>r.revision===state.rev)||live
   bs.select(key)
   const view=operatingView(bs,a)
@@ -250,6 +287,7 @@ subscribeRules(topic=>{if(topic==='rules'&&bs.get(state.key)?.collection==='Wild
 bs.on(({topic,key,remote})=>{
   if(remote&&dialog.open&&key===editing?.key)q('#note').textContent='另一页已更新，请先保留当前修改再重新打开。'
   if(topic==='draft'||topic==='final')renderGrid()
+  if(topic==='boutique'&&String(merchandise.get(state.key)?.id)===key)return preview()
   if((topic==='economy'&&state.key==='Farm/1/6100')||topic==='admin'||topic==='editor'||topic==='farms'||topic==='draw'||(topic==='operating'&&key===release)||key===state.key)preview()
 })
 refresh()

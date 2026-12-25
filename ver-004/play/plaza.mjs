@@ -1,9 +1,9 @@
-import {mountWorld} from './world/index.mjs?v=2e441c00af890784'
-import {connectTrail} from './scout.mjs?v=2e441c00af890784'
-import {createPlazaNetwork,plazaText} from './plaza-network.mjs?v=2e441c00af890784'
-import {showProfile,readPlazaProfile} from './plaza-profile.mjs?v=2e441c00af890784'
-import {readLook} from './wardrobe-wallet.mjs?v=2e441c00af890784'
-import {applyLook,initialLook} from './wardrobe-art.mjs?v=2e441c00af890784'
+import {mountWorld} from './world/index.mjs?v=607057533bb6e7ad'
+import {connectTrail} from './scout.mjs?v=607057533bb6e7ad'
+import {createPlazaNetwork,plazaText} from './plaza-network.mjs?v=607057533bb6e7ad'
+import {showProfile,readPlazaProfile} from './plaza-profile.mjs?v=607057533bb6e7ad'
+import {readLook} from './wardrobe-wallet.mjs?v=607057533bb6e7ad'
+import {applyLook,initialLook} from './wardrobe-art.mjs?v=607057533bb6e7ad'
 
 const species=['chicken','cow','sheep','pig','duck','bee','peacock','buffalo','alpaca','yak','reindeer']
 const $=id=>document.getElementById(id)
@@ -107,7 +107,7 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     // Never interpret a network message as an NFT. Limit simultaneous reads
     // and refresh an idle participant independently of movement frequency.
     const {c,provider}=session,wallet=p.wallet
-    if(!wallet||!c.Wardrobe||reads>=2||now<record.next||record.pending)return
+    if(!wallet||!c.Apparel||reads>=2||now<record.next||record.pending)return
     record.next=now+45000
     record.pending=true
     reads++
@@ -116,7 +116,7 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
       const gear=await c.Homestead.equipped(wallet,at)
       if(!gear.hasCharacter)throw Error('No character')
       const [owner,identity,look]=await Promise.all([c.GenesisCharacters.ownerOf(gear.character,at),
-        c.GenesisCharacters.identity(gear.character,at),c.Wardrobe.look(gear.character,at)])
+        c.GenesisCharacters.identity(gear.character,at),c.Apparel.look(gear.character,at)])
       if(styles.get(id)!==record||owner.toLowerCase()!==wallet.toLowerCase())return
       displayPeer(id,Number(identity[1]),readLook(look))
     }catch{
@@ -302,7 +302,7 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     if(m.cmd==='tailor'||m.cmd==='furnisher'){
       const post=send
       const current=()=>active&&!visit&&send===post
-      import('./boutiques.mjs?v=2e441c00af890784').then(({showBoutique})=>{
+      import('./boutiques.mjs?v=607057533bb6e7ad').then(({showBoutique})=>{
         if(current()&&!$('panel').open&&!$('review').open)
           return showBoutique(m.cmd,{sheet,back,session,shopDemo,sendShop,toast,active:current})
       }).catch(()=>{if(current())toast('Shop unavailable. Please retry.')})

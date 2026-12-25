@@ -1,6 +1,6 @@
-import {individual} from './pet-profile.mjs?v=2e441c00af890784'
-import {readInterior} from './interior.mjs?v=2e441c00af890784'
-import {readLook} from './wardrobe-wallet.mjs?v=2e441c00af890784'
+import {individual} from './pet-profile.mjs?v=607057533bb6e7ad'
+import {readInterior} from './interior.mjs?v=607057533bb6e7ad'
+import {readLook} from './wardrobe-wallet.mjs?v=607057533bb6e7ad'
 
 const breeds=['chicken','cow','sheep','pig','duck','bee','peacock','buffalo','alpaca','yak','reindeer']
 const valid=(id,end)=>Number.isInteger(id)&&id>=0&&id<end
@@ -23,20 +23,20 @@ export async function readPlazaProfile({c,provider},wallet){
   const later=gear.character>=13n
   const [name,identity,design,owner]=await Promise.all([
     c.PaidDraw?.characterName(gear.character,at)??'',
-    later||c.Wardrobe?c.GenesisCharacters.identity(gear.character,at):null,
+    later||c.Apparel?c.GenesisCharacters.identity(gear.character,at):null,
     later?c.GenesisCharacters.designOf(gear.character,at):null,
-    c.Wardrobe?c.GenesisCharacters.ownerOf(gear.character,at):null
+    c.Apparel?c.GenesisCharacters.ownerOf(gear.character,at):null
   ])
   requireView(typeof name==='string'&&(!name||/^[A-Za-z0-9]{1,10}$/.test(name)))
   if(later)requireView(identity[0]===design[0]&&identity[0]>=2n&&Number.isSafeInteger(Number(design[1])))
-  if(c.Wardrobe)requireView(owner?.toLowerCase()===wallet&&(later||identity[0]===1n))
+  if(c.Apparel)requireView(owner?.toLowerCase()===wallet&&(later||identity[0]===1n))
   const characterProfile=identity?{generation:Number(identity[0]),race:Number(identity[1]),design:Number(design?.[1]??gear.character)}:null
   const hero=characterProfile?.race??Number(gear.character),house=Number(gear.house),farm=Number(gear.farm)
   requireView(valid(hero,13)&&valid(house,3)&&valid(farm,3))
   const [repaired,party,fields,pens,tick,appearance]=await Promise.all([
     habitat.repaired(wallet,farm+1,at),(habitat.equippedForFarm??habitat.equipped)(wallet,at),
     shop.unlockedPlots(wallet,at),shop.unlockedPens(wallet,at),home.gameTick(at),
-    c.Wardrobe?c.Wardrobe.look(gear.character,at):null
+    c.Apparel?c.Apparel.look(gear.character,at):null
   ])
   requireView(typeof repaired==='boolean'&&party.length<=5&&valid(Number(fields)-1,9)&&valid(Number(pens),4))
   async function pet({id,generation,design},slot){
@@ -73,14 +73,14 @@ export async function readPlazaProfile({c,provider},wallet){
     Promise.all(Array.from({length:9},plot)),Promise.all(Array.from({length:3},pen))
   ])
   let decor
-  if(c.Wardrobe?.layout&&c.FarmRoster?.houseOf&&home.farmKey){
+  if(c.Furniture?.layout&&c.FarmRoster?.houseOf&&home.farmKey){
     const token=await c.FarmRoster.houseOf(wallet,await home.farmKey(wallet,at),at)
     requireView(Number(token&0xffffffffn)===house)
-    decor=(await readInterior(c.Wardrobe,token,at)).decor
+    decor=(await readInterior(c.Furniture,token,at)).decor
   }
   requireView((await provider.getBlock(blockTag))?.hash===header.hash)
   return {wallet,hero,house,farm,...(decor?{decor}:{}),characterId,characterProfile,name,pets:petDetails.map(p=>p.species-1),petDetails,
-    ...(c.Wardrobe?{look:readLook(appearance)}:{}),
+    ...(c.Apparel?{look:readLook(appearance)}:{}),
     repaired,blockTag,plots,livePens,weather:['fair','rain','thunder','snow'][Number(sky)],night:calendar.night}
 }
 
@@ -135,7 +135,7 @@ async function actorFrames(design,id){
   }}
 }
 async function petFrames(id){
-  const {study,cadence,decodeMotion,drawPose,cell,flying}=await import('../../toolbox/pet-motion.mjs?v=2e441c00af890784')
+  const {study,cadence,decodeMotion,drawPose,cell,flying}=await import('../../toolbox/pet-motion.mjs?v=607057533bb6e7ad')
   const atlas=await decodeMotion(study(id))
   return {width:cell,height:cell,flies:flying(id),draw(ctx,face,action,ms){
     ctx.save()
@@ -239,7 +239,7 @@ function details(host,{row,label,pet,character},ctx){
   }
   list(row.visualTraits||[])
   let failed=false
-  import('./album.mjs?v=2e441c00af890784').then(({albumCard,albumTraits})=>
+  import('./album.mjs?v=607057533bb6e7ad').then(({albumCard,albumTraits})=>
     albumTraits({...albumCard(row),character},()=>{failed=true},ctx)).then(traits=>{
       if(!dl.isConnected)return
       list(traits)

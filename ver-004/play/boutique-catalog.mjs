@@ -1,6 +1,6 @@
 // Public pricing suggestions. Neither the wallet nor the admin signer accepts
-// these as chain quotes. A listing always starts closed on the Wardrobe.
-import {FURNITURE} from './furniture.mjs?v=2e441c00af890784'
+// these as chain quotes. Both collections start with all listings closed.
+import {FURNITURE} from './furniture.mjs?v=607057533bb6e7ad'
 const outfitPrices=[36,36,36,72,144,144,144,72,72,72,72]
 const hatPrices=[24,12,24,48,12]
 export function shopItems(outfits,headwear){
@@ -11,7 +11,7 @@ export function shopItems(outfits,headwear){
   ]
   if(new Set(rows.map(r=>r.id)).size!==rows.length||rows.some(r=>!Number.isInteger(r.price)||r.price<1||
     r.price>240000||!r.name||!Number.isInteger(r.id)||r.id>1255||r.id<1))throw Error('Invalid published shop catalog.')
-  return rows
+  return rows.map(item=>({...item,collection:item.id>1000?'Furniture':'Apparel'}))
 }
 export function listing([price,cap,sold,active]){
   return {price:Number(price),cap:Number(cap),sold:Number(sold),active:active===true}
@@ -23,20 +23,21 @@ const unit=10n**18n
 const expired=()=>Error('Offer changed. Refresh the shop before buying.')
 export async function purchasePlan({c,a,account,provider},item,offer){
   const {id,name}=item
-  if(!orderable(offer)||!a.Wardrobe||!c.Wardrobe)throw expired()
+  const target=id>1000?'Furniture':'Apparel'
+  if(!orderable(offer)||!a[target]||!c[target]||item.collection!==target)throw expired()
   const token=BigInt(id),price=BigInt(offer.price),cost=price*unit
   const check=async()=>{
     const at={blockTag:await provider.getBlockNumber()}
     const [terms,funds,allowance]=await Promise.all([
-      c.Wardrobe.listings(token,at),c.Seed.balanceOf(account,at),c.Seed.allowance(account,a.Wardrobe,at)])
+      c[target].listings(token,at),c.Seed.balanceOf(account,at),c.Seed.allowance(account,a[target],at)])
     if(!orderable(listing(terms))||terms[0]!==price)throw expired()
     if(funds<cost)throw Error('Not enough SEED.')
     return allowance<cost
   }
   const grant=await check()
-  const steps=grant?[{target:'Seed',method:'approve',args:[a.Wardrobe,cost]}]:[]
-  steps.push({target:'Wardrobe',method:'buy',args:[token,price]})
-  return {title:'Mint '+name,summary:'One ERC-1155 #'+id+' · Pay '+price+' SEED to the game treasury. No gameplay bonus.',
+  const steps=grant?[{target:'Seed',method:'approve',args:[a[target],cost]}]:[]
+  steps.push({target,method:'buy',args:[token,price]})
+  return {title:'Mint '+name,summary:'One '+target+' ERC-1155 #'+id+' · Pay '+price+' SEED to the game treasury. No gameplay bonus.',
     steps,validate:async()=>{if(await check()!==grant)throw expired()}}
 }
 

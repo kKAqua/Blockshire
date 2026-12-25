@@ -1,16 +1,18 @@
-import {renderDrink} from './beer-ui.mjs?v=2e441c00af890784'
-import {beerPlan} from './beer.mjs?v=2e441c00af890784'
+import {claimHomePlan} from './interior.mjs?v=607057533bb6e7ad'
+import {wardrobePlan} from './wardrobe-wallet.mjs?v=607057533bb6e7ad'
+import {renderDrink} from './beer-ui.mjs?v=607057533bb6e7ad'
+import {beerPlan} from './beer.mjs?v=607057533bb6e7ad'
 import {formatEther} from '../ops/ethers.min.js'
-import {supportsAnimals} from './livestock.mjs?v=2e441c00af890784'
-import {renderMarket} from './market.mjs?v=2e441c00af890784'
-import {renderRanch} from './ranch.mjs?v=2e441c00af890784'
-import {renderAtlas,renderFarmBag} from './atlas.mjs?v=2e441c00af890784'
-import {renderAlbum} from './album.mjs?v=2e441c00af890784'
-import {renderForecast} from './forecast.mjs?v=2e441c00af890784'
-import {renderField,renderFertilizer} from './field.mjs?v=2e441c00af890784'
-import {renderErrands,renderToolRack} from './errands.mjs?v=2e441c00af890784'
-import {characterStarter,renderCharacterName} from './admission.mjs?v=2e441c00af890784'
-import {equipOp} from './draw/pools.mjs?v=2e441c00af890784'
+import {supportsAnimals} from './livestock.mjs?v=607057533bb6e7ad'
+import {renderMarket} from './market.mjs?v=607057533bb6e7ad'
+import {renderRanch} from './ranch.mjs?v=607057533bb6e7ad'
+import {renderAtlas,renderFarmBag} from './atlas.mjs?v=607057533bb6e7ad'
+import {renderAlbum} from './album.mjs?v=607057533bb6e7ad'
+import {renderForecast} from './forecast.mjs?v=607057533bb6e7ad'
+import {renderField,renderFertilizer} from './field.mjs?v=607057533bb6e7ad'
+import {renderErrands,renderToolRack} from './errands.mjs?v=607057533bb6e7ad'
+import {characterStarter,renderCharacterName} from './admission.mjs?v=607057533bb6e7ad'
+import {equipOp} from './draw/pools.mjs?v=607057533bb6e7ad'
 
 export function node(host,tag,value,cls){
   const el=document.createElement(tag)
@@ -53,6 +55,9 @@ function bag(host,ctx){
       sell:()=>open('market',{sellBeer:true})})
     ctx.onClock?.(()=>update(s.vitals))
   }
+  for(const token of s.journey.unclaimedFurniture??[]){
+    button(host,'Claim bed + wardrobe · House #'+token,()=>ctx.send(claimHomePlan(token)),'secondary')
+  }
   renderFarmBag(host,ctx)
   if(s.playing)renderToolRack(host,{state:s,rows})
   const gear=node(host,'div',null,'album')
@@ -93,7 +98,11 @@ function bag(host,ctx){
           else renderCharacterName(el,id,alias,equipped?ctx.renameCharacter:null)
         }
       }
-      if(el&&e.pool===0&&s.journey.wardrobe)button(el,'Dressing Room',()=>ctx.open('wardrobe',{selected:id}),'text')
+      if(el&&e.pool===0&&s.journey.wardrobe){
+        const item=s.journey.wardrobe.characters.find(c=>c.id===id)
+        if(item&&!item.issued)button(el,'Claim original outfit',()=>ctx.send(wardrobePlan(item)),'text')
+        if(s.journey.hasWardrobe)button(el,'Dressing Room',()=>ctx.open('wardrobe',{selected:id}),'text')
+      }
       if(equipped&&el&&e.pool===0&&ctx.removeCharacter)button(el,'Unequip',ctx.removeCharacter,'text')
       if(!equipped&&el){
         const op=equipOp(e,id)
@@ -217,7 +226,8 @@ export async function renderPanel(host,ctx){
     if(s.active&&s.journey.draws){
       const {draws,adminSupply}=s.journey
       const id=draws[0]?.equipped
-      if(s.journey.wardrobe)button(host,'Dressing Room',()=>open('wardrobe'),'primary')
+      if(s.journey.wardrobe&&s.journey.hasWardrobe)button(host,'Dressing Room',()=>open('wardrobe'),'primary')
+      else if(s.journey.wardrobe)node(host,'p','Place a wardrobe in one of your houses to open the Dressing Room. Check your bag for unclaimed furnishings.','muted')
       if(id!=null)node(host,'p',characterStarter(s.journey,id),'muted')
       if(id!=null&&s.journey.characterNames?.[id]!=null){
         const card=node(host,'article')

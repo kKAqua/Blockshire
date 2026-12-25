@@ -1,10 +1,10 @@
 import { formatEther } from '../ops/ethers.min.js'
-import { check, checkDeploymentTag, circleUSDC, fundIndex, publicActions } from '../ops/deploy-core.mjs?v=bd45df39975f34de-a556c24ea8d0'
-import { authorize, discover, timeout } from './connect.mjs?v=bd45df39975f34de-a556c24ea8d0'
-import { session, identity, supportsAtomic } from './wallet.mjs?v=bd45df39975f34de-a556c24ea8d0'
-import { actionLabels, bindPlan, decodeKit, checkPrior, checkedDigest, fees } from './release-check.mjs?v=bd45df39975f34de-a556c24ea8d0'
-import release from './release.mjs?v=bd45df39975f34de-a556c24ea8d0'
-import { publishRound, sharedDraft } from '../ops/round-link.mjs?v=bd45df39975f34de-a556c24ea8d0'
+import { check, checkDeploymentTag, circleUSDC, fundIndex, publicActions } from '../ops/deploy-core.mjs?v=c00495a95b7447d0-a556c24ea8d0'
+import { authorize, discover, timeout } from './connect.mjs?v=c00495a95b7447d0-a556c24ea8d0'
+import { session, identity, supportsAtomic } from './wallet.mjs?v=c00495a95b7447d0-a556c24ea8d0'
+import { actionLabels, bindPlan, decodeKit, checkPrior, checkedDigest, fees } from './release-check.mjs?v=c00495a95b7447d0-a556c24ea8d0'
+import release from './release.mjs?v=c00495a95b7447d0-a556c24ea8d0'
+import { publishRound, sharedDraft } from '../ops/round-link.mjs?v=c00495a95b7447d0-a556c24ea8d0'
 
 const $ = id => document.getElementById(id)
 const descriptions = publicActions.map(action=>actionLabels[action])

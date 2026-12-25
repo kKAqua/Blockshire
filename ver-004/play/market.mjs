@@ -1,8 +1,10 @@
-import {currentSecond,orderText,priceText,ingredients} from './tavern.mjs?v=2e441c00af890784'
-import {commodity,curveTerms,readMealEffect,readDish} from './commodity.mjs?v=2e441c00af890784'
+import {bundleSummary} from './furniture.mjs?v=607057533bb6e7ad'
+import {readInterior,showBundle} from './interior.mjs?v=607057533bb6e7ad'
+import {currentSecond,orderText,priceText,ingredients} from './tavern.mjs?v=607057533bb6e7ad'
+import {commodity,curveTerms,readMealEffect,readDish} from './commodity.mjs?v=607057533bb6e7ad'
 import {animalPage,planAnimal,supportsAnimals,availableSpots,lifetime,
-  supportsAnimalBuyback,animalBuybackQuote,planAnimalBuyback} from './livestock.mjs?v=2e441c00af890784'
-import {materials,readRecipes} from './balance.mjs?v=2e441c00af890784'
+  supportsAnimalBuyback,animalBuybackQuote,planAnimalBuyback} from './livestock.mjs?v=607057533bb6e7ad'
+import {materials,readRecipes} from './balance.mjs?v=607057533bb6e7ad'
 // Player orders use actual token IDs. A pet's species or a character's design
 // selects its artwork only, never the token transferred by a transaction.
 const categories = ['Character','House','Farm','Pet','Seed','Crop','Livestock','Product',
@@ -123,9 +125,17 @@ async function revoke(ctx,key,id,operator) {
     steps:[all ? step(key,'setApprovalForAll',ctx.a[operator],false) : step(key,'approve',zero,id)]}
 }
 
-export async function transferDetails({c,provider},key,id){
+export async function transferDetails({c,provider},key,id,preview){
+  if(key==='Houses'){
+    const note=' The house transfers separately. The farm stays with its owner. Management requires another house.'
+    if(!c.Furniture)return c.FarmRoster?note:''
+    const at={blockTag:await provider.getBlockNumber()}
+    const {version,decor,issued}=await readInterior(c.Furniture,id,at)
+    if(preview&&issued)showBundle(preview,id,decor)
+    return note+' Layout v'+version+' · '+(issued?bundleSummary(decor):'Original bed and wardrobe not yet claimed.')+
+      ' Bound furniture keeps its position and direction. Unbound pieces remain with the seller.'
+  }
   if(!c.FarmRoster)return ''
-  if(key==='Houses')return ' The house transfers separately. The farm stays with its owner. Management requires another house.'
   if(key==='GenesisCharacters'){
     const note=' This pass transfers without farms or houses.'
     if(!c.PaidDraw)return note
@@ -163,7 +173,7 @@ export async function listPlan(ctx,key,tokenId,count,asking,duration) {
   return {title:'List '+item(ctx,key,id,traits).name,
     summary:qty+' × '+price(cost)+'. '+summary+' Expires at block '+expiry+'.'+warning,steps,
     validate:async()=>{
-      check(await transferDetails(ctx,key,id)===details,key==='GenesisCharacters'?'Character status changed. Review this listing again.':'Farm progress changed. Review this listing again.')
+      check(await transferDetails(ctx,key,id)===details,key==='GenesisCharacters'?'Character status changed. Review this listing again.':key==='Houses'?'House layout changed. Review this listing again.':'Farm progress changed. Review this listing again.')
       check(await m.FEE_BPS()===fee,'Listing fee changed. Review the new quote.')
       check(await held(ctx,key,id)>=qty && await m.latest(account,a[key],id)===prior && BigInt(await provider.getBlockNumber())<expiry)
       check((await transfer(ctx,key,id,'Marketplace')).steps.length===steps.length-1,'Permissions changed. Review the trade again.')
@@ -366,7 +376,7 @@ async function listForm(parent,ui,key,id) {
   const {ctx} = ui, {c,a,account} = ctx
   const [traits,owned,prior] = await Promise.all([c.Genesis.assetTraits(a[key],id),held(ctx,key,id),c.Marketplace.latest(account,a[key],id)])
   product(parent,item(ctx,key,id,traits))
-  const details=await transferDetails(ctx,key,id)
+  const details=await transferDetails(ctx,key,id,parent)
   if(details)note(parent,details)
   note(parent,owned+' in your wallet. Equipped assets can be locked. Keep listed items until they sell.')
   if (prior && [1n,6n].includes(await c.Marketplace.status(prior))) {
@@ -395,7 +405,7 @@ async function listForm(parent,ui,key,id) {
 async function shopForm(parent,ui,npc,key,id) {
   const {ctx} = ui, q = await shopQuote(ctx,npc.id,key,id), {terms} = q
   product(parent,q.product)
-  const details=await transferDetails(ctx,key,id)
+  const details=await transferDetails(ctx,key,id,parent)
   if(details)note(parent,details)
   if(q.pooled){
     note(parent,q.owned+' in your wallet · '+q.stock+' in pool · '+price(q.reserve*10n**16n)+' reserve')
@@ -537,9 +547,9 @@ async function orders(parent,ui,end) {
         product(header,item(ctx,key,order.tokenId,traits))
       }).catch(()=>{}))
     }
-    if(state===1&&['Farms','GenesisCharacters'].includes(key)&&c.FarmRoster){
-      const details=note(card,key==='Farms'?'Reading farm progress…':'Checking character history…')
-      portraits.push(transferDetails(ctx,key,order.tokenId).then(value=>{details.textContent=value})
+    if(state===1&&(key==='Houses'&&c.Furniture||['Farms','GenesisCharacters'].includes(key)&&c.FarmRoster)){
+      const details=note(card,key==='Houses'?'Reading bound furniture…':key==='Farms'?'Reading farm progress…':'Checking character history…')
+      portraits.push(transferDetails(ctx,key,order.tokenId,card).then(value=>{details.textContent=value})
         .catch(()=>{details.textContent='Asset status unavailable.'}))
     }
     const seller = mine?'Yours':order.seller.slice(0,6)+'…'+order.seller.slice(-4)

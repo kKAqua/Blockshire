@@ -4308,7 +4308,7 @@ function homeFrame(actor,cssWidth,cssHeight,unit,previous,dt,reduced=false,zoom=
   let targetX=actor.x-w*.465,targetY=actor.y-h*.47
   // A small composition allowance keeps the starter wardrobe fully framed
   // at the treehouse landing without moving the player or zooming out.
-  const wardrobe=props?.find(p=>(p.starter&&p.kind==='wardrobe')||p.path==='furniture-items/1002.png')
+  const wardrobe=props?.find(p=>(p.sku===2&&p.kind==='wardrobe')||p.path==='furniture-items/1002.png')
   if(wardrobe){
     const centre=origin+wardrobe.x*unit,pad=wardrobe.width*unit/2+w*.055
     if(2*pad<w)targetX+=clamp(clamp(targetX,centre+pad-w,centre-pad)-targetX,-w*.09,w*.09)
