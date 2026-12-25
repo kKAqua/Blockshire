@@ -220,13 +220,13 @@ export function villageDefaults(ids){
     if([6002,6008].includes(id))return [8500,8000,10500,13000,0]
     return [10000,10000,10000,10000,0]
   }
-  return {budget:[6000,3000,1000],seasonRules:Object.fromEntries(ids.map(id=>[id,factors(id)])),
+  return {demandRules:[100,100],kitchen:[3,2,1,0],budget:[6000,3000,1000],seasonRules:Object.fromEntries(ids.map(id=>[id,factors(id)])),
     menu:[
       [[1,0,0,0],[2000,0,0,0],3600,1000],
       [[0,1,0,0],[0,3000,0,0],7200,1000],
       [[1,0,1,0],[0,0,800,0],21600,1000],
       [[1,0,0,1],[0,0,0,2500],10800,1000],
-      [[1,1,1,1],[2000,3000,800,2500],21600,1000],
+      [[3,1,0,1],[2000,3000,800,2500],10800,1000],
     ]}
 }
 // One player order at current reserves, all money in hundredths of SEED.

@@ -1,6 +1,6 @@
 // Genesis 13. External balances are SEED. Settle in cents, never binary fractions.
-import {replenish,practiceRules,foodIds,foodKeys} from './vitality.mjs?v=82cf3fe7562e2e46'
-import {menuDefaults,mealGoods,currentSecond,activeMeal} from './tavern.mjs?v=82cf3fe7562e2e46'
+import {replenish,practiceRules,foodIds,foodKeys} from './vitality.mjs?v=9de5894174b1e9ca'
+import {menuDefaults,mealGoods,currentSecond,activeMeal} from './tavern.mjs?v=9de5894174b1e9ca'
 export function defaultSeason(id){
   if([4000,4004].includes(id))return [10500,8500,11000,12000,20]
   if([4006,4008,4009,4010,4012,4013].includes(id))return [10000,12500,10000,8000,200]
@@ -20,7 +20,7 @@ const cents = x=>Math.round(x*100)
 const valid = (v,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=0&&v<=max
 const check = ok=>{if(!ok)throw new RangeError('Invalid market terms or insufficient stock.')}
 export function defaultPlan(){
-  return {schema:1,cap:240000,supply:77000,rateBps:75,activityBps:10000,target:13,kitchen:[3,2,1,1],demandRules:[0,0],
+  return {schema:1,cap:240000,supply:77000,rateBps:75,activityBps:10000,target:13,kitchen:[3,2,1,0],demandRules:[100,100],
     budget:[6000,3000,1000],menu:menuDefaults(),seasonRules:Object.fromEntries(goodsIds.map(id=>[id,defaultSeason(id)])),
     cpiBps:10000,dayLimit:1000,taxBps:100,p2pBps:200,income:10000,
     shares:[7500,1000,500,500,500],pools:Object.fromEntries(goodsIds.map((id,i)=>
@@ -136,8 +136,8 @@ export function purchaseMeal(s,shown,now=currentSecond()){
   return s.meal
 }
 const count=(days,d)=>Object.keys(days[d]||{}).length
-// Each covered farm orders one complete meal. All three ingredients must be
-// available above opening stock. Never spend from a player's bag or the cash ledger.
+// Each covered farm orders one complete meal. Only surplus above opening
+// stock is available. Milk is optional when its required quantity is zero. Never spend from a player's bag or the cash ledger.
 function closeKitchen(m,closedDay){
   const [cap,...recipe]=m.kitchen
   const meals=Math.min(cap,count(m.active,closedDay),...ingredients.map((id,i)=>{

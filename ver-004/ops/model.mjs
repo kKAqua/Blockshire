@@ -1,6 +1,6 @@
-import {demoFiscal} from './fiscal.mjs?v=f0939461274f'
-import {caps,starterDefaults,propertyToken,demoDraw} from './draw.mjs?v=f0939461274f'
-import {farmLimits,farmName,regrowthDefaults,regrowthArgs} from './farm-roster.mjs?v=f0939461274f'
+import {demoFiscal} from './fiscal.mjs?v=f7a031622533'
+import {caps,starterDefaults,propertyToken,demoDraw} from './draw.mjs?v=f7a031622533'
+import {farmLimits,farmName,regrowthDefaults,regrowthArgs} from './farm-roster.mjs?v=f7a031622533'
 import {
   Interface,
   parseUnits,
@@ -21,10 +21,10 @@ import {
   specialRow,
   flatten,
   tagNames,
-} from './talents.mjs?v=f0939461274f'
-import { deceasedAnimal,basePalette,unpackPalette,automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle, lifespanTrait, voucherRoute, legacyAnimalRoute, voucherTraits } from './world.mjs?v=f0939461274f'
-import { productPrices, toolPrices, limits, cropWater } from './economy-data.mjs?v=f0939461274f'
-import { initialSpawnRule, spawnChange, spawnTuple, petTraits } from './spawn.mjs?v=f0939461274f'
+} from './talents.mjs?v=f7a031622533'
+import { deceasedAnimal,basePalette,unpackPalette,automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle, lifespanTrait, voucherRoute, legacyAnimalRoute, voucherTraits } from './world.mjs?v=f7a031622533'
+import { productPrices, toolPrices, limits, cropWater } from './economy-data.mjs?v=f7a031622533'
+import { initialSpawnRule, spawnChange, spawnTuple, petTraits } from './spawn.mjs?v=f7a031622533'
 // The same designs are shared across releases. Check the new care inputs and output widths too.
 export function requireReleaseCatalog(data) {
   const images=new Interface(data?.abi?.Genesis||[])
@@ -426,7 +426,7 @@ export function draftPreview(data) {
   s.animalCategorySpent='0'
   s.questBudget = {
     utcDay: String(Math.floor(Date.now() / 86400000)),
-    globalLimit: seed(100),
+    globalLimit: seed(65),
     walletLimit: seed(36),
     globalReserved: seed(36),
     globalSpent: '0',

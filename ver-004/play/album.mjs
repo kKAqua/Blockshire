@@ -1,6 +1,6 @@
-import {beerId,beerTraits} from './beer.mjs?v=82cf3fe7562e2e46'
-import {liveTraits} from './live-traits.mjs?v=82cf3fe7562e2e46'
-import {front} from './draw/markup.mjs?v=82cf3fe7562e2e46'
+import {beerId,beerTraits} from './beer.mjs?v=9de5894174b1e9ca'
+import {liveTraits} from './live-traits.mjs?v=9de5894174b1e9ca'
+import {front} from './draw/markup.mjs?v=9de5894174b1e9ca'
 
 const groups=[
   ['GenesisCharacters','Characters'], ['Houses','Houses'], ['Farms','Farms'],
@@ -74,7 +74,7 @@ const ruleFields=new Set([
 ].map(key=>key.toLowerCase()))
 const appearance=rows=>rows.filter(([key])=>!ruleFields.has(String(key).trim().toLowerCase()))
 const editorPet=(card,ctx)=>card.collection==='Wildlife'&&ctx?.editorMode===true&&!ctx.c
-const editorRules=()=>import('../../toolbox/pet-rules.mjs?v=82cf3fe7562e2e46')
+const editorRules=()=>import('../../toolbox/pet-rules.mjs?v=9de5894174b1e9ca')
 
 // Studio supplies the latest artwork traits. Complete them with the matching
 // published metadata, including gameplay attributes, even for locked entries.

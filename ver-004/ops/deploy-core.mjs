@@ -54,7 +54,7 @@ export function checkFeederRuntime(code) {
 // logic contains no immutable substitutions, so its runtime is release-pinned.
 // Linux, Foundry v1.11.0, solc 0.8.30. Includes the natural lifetime cutoff.
 // Linked gameplay sources are included in the Solidity metadata, including IVitality.
-const currentLogicHash = '0x4b0b07fc4a118d97354ea4fde4d0b85af6bf414f95bd11145ed7257323f1295b'
+const currentLogicHash = '0xa72176193da114094f6430d87e90a6443db21574d33b759c656d566a7e22cd38'
 const fixedLogicHash = '0x51a4aa32bfa9ecb807f09e007983c03036d3e62df1691b4ce3a201822b19c849'
 const legacyLogicHash = '0x38fec1dac5be39a75f496b3a151a3c0ff1feefcaf9add27198b241d184547930'
 export function balanceProxyRuntime(factory) {

@@ -1,7 +1,7 @@
 import { getAddress, ZeroAddress, sha256, toUtf8Bytes, parseEther } from '../ops/ethers.min.js'
-import { check, checkDeploymentTag, publicCreations, files, releaseTag, genesisInput, roundSpeed, fundingPlan, circleUSDC } from '../ops/deploy-core.mjs?v=ae9df18177408872-a556c24ea8d0'
-import { validatePlan } from '../ops/model.mjs?v=ae9df18177408872-a556c24ea8d0'
-import { unpack, checkUSDCProgress } from './wallet.mjs?v=ae9df18177408872-a556c24ea8d0'
+import { check, checkDeploymentTag, publicCreations, files, releaseTag, genesisInput, roundSpeed, fundingPlan, circleUSDC } from '../ops/deploy-core.mjs?v=81857a312fdec93d-a556c24ea8d0'
+import { validatePlan } from '../ops/model.mjs?v=81857a312fdec93d-a556c24ea8d0'
+import { unpack, checkUSDCProgress } from './wallet.mjs?v=81857a312fdec93d-a556c24ea8d0'
 
 export const actionLabels = {
   EstateFactory:'部署农场资产与地块工厂',

@@ -1,8 +1,8 @@
-import {checkedDemand,demandForecast} from './economy.mjs?v=f0939461274f'
+import {checkedDemand,demandForecast} from './economy.mjs?v=f7a031622533'
 export {demandForecast}
-import {checkedVitality,checkedBeer,foodIds} from './vitality-rules.mjs?v=f0939461274f'
+import {checkedVitality,checkedBeer,foodIds} from './vitality-rules.mjs?v=f7a031622533'
 import {getAddress, ZeroAddress, decodeBytes32String, encodeBytes32String, parseUnits} from './ethers.min.js'
-import {createMarket, goodsIds, quote} from '../play/monetary.mjs?v=f0939461274f'
+import {createMarket, goodsIds, quote} from '../play/monetary.mjs?v=f7a031622533'
 
 // SEED token balances and the pending withdrawal use wei. Policy accounts
 // use integer cents. Keep both lossless all the way to the review dialog.
@@ -46,7 +46,7 @@ export function paymentArgs(to,amount,purpose,balance){
 }
 export function demoFiscal(){
   const market=createMarket(null)
-  return {...market,kitchen:market.kitchen??[3,2,1,1],activityBps:0,liquidity:wei(Object.values(market.pools).reduce((a,p)=>a+p.reserve*100,0)),
+  return {...market,activityBps:0,liquidity:wei(Object.values(market.pools).reduce((a,p)=>a+p.reserve*100,0)),
     strategy:wei(market.strategy*100),ops:wei(market.ops*100),market:wei(market.market*100)}
 }
 export function policyState(c,at){

@@ -1,22 +1,22 @@
-import {dishRole,dishEffect,beerLabels,beerSummary,formGroups,displayRule,parseVitality,ruleName,vitalitySummary,nutrition,foodIds,mealItems} from './vitality-rules.mjs?v=f0939461274f'
-import {demandArgs,demandForecast,beerArgs,vitalityArgs,poolPrices,poolDepth,policyArgs,paymentArgs,shares,kitchenArgs,villageAbi,mealNames,mealBreakdown,recipeNames,buffNames,budgetNames,seasonNames,mealArgs,seasonArgs,weightsArgs,coverage} from './fiscal.mjs?v=f0939461274f'
-import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=f0939461274f'
-import {renameCost,renameValue,drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs?v=f0939461274f'
-import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs?v=f0939461274f'
-import { world as atlasImage, farmPoint, atlasPlan, atlasHit } from '../play/atlas.mjs?v=f0939461274f'
-import { searchable, search, renderRows } from './directory.mjs?v=f0939461274f'
+import {dishRole,dishEffect,beerLabels,beerSummary,formGroups,displayRule,parseVitality,ruleName,vitalitySummary,nutrition,foodIds,mealItems} from './vitality-rules.mjs?v=f7a031622533'
+import {demandArgs,demandForecast,beerArgs,vitalityArgs,poolPrices,poolDepth,policyArgs,paymentArgs,shares,kitchenArgs,villageAbi,mealNames,mealBreakdown,recipeNames,buffNames,budgetNames,seasonNames,mealArgs,seasonArgs,weightsArgs,coverage} from './fiscal.mjs?v=f7a031622533'
+import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=f7a031622533'
+import {renameCost,renameValue,drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs?v=f7a031622533'
+import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs?v=f7a031622533'
+import { world as atlasImage, farmPoint, atlasPlan, atlasHit } from '../play/atlas.mjs?v=f7a031622533'
+import { searchable, search, renderRows } from './directory.mjs?v=f7a031622533'
 import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus,
-  operatingVersion, operatingSnapshot, ninePlotPreview, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=f0939461274f'
-import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=f0939461274f'
-import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText, longestCycle } from './world.mjs?v=f0939461274f'
-import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=f0939461274f'
-import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=f0939461274f'
+  operatingVersion, operatingSnapshot, ninePlotPreview, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=f7a031622533'
+import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=f7a031622533'
+import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText, longestCycle } from './world.mjs?v=f7a031622533'
+import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=f7a031622533'
+import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=f7a031622533'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from './ethers.min.js'
-import { imageChange, imageIds } from './image-uri.mjs?v=f0939461274f'
-import { icon } from './icons.mjs?v=f0939461274f'
-import { openRound,wishingAbi } from './chain.mjs?v=f0939461274f'
-import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs?v=f0939461274f'
-import { genesisInput, releaseTag } from './deploy-core.mjs?v=f0939461274f'
+import { imageChange, imageIds } from './image-uri.mjs?v=f7a031622533'
+import { icon } from './icons.mjs?v=f7a031622533'
+import { openRound,wishingAbi } from './chain.mjs?v=f7a031622533'
+import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs?v=f7a031622533'
+import { genesisInput, releaseTag } from './deploy-core.mjs?v=f7a031622533'
 import {
   key as designHash,
   groups,
@@ -61,7 +61,7 @@ import {
   burnPlan,
   metadata,
   pathOf,
-} from './model.mjs?v=f0939461274f'
+} from './model.mjs?v=f7a031622533'
 
 const $ = (q) => document.querySelector(q),
   $$ = (q) => Array.from(document.querySelectorAll(q))
@@ -355,7 +355,7 @@ function operatingBar() {
   }
   return '<section class="panel pad row" style="margin-bottom:14px"><div><b>农牧参数与活体收购</b>'+
     '<small>'+esc(status)+' · Editor 与 Studio 只读</small></div><div class="tools">'+
-    (page==='world'&&!live?btn('ninePlots','九地试算','mini'):'')+
+    (page==='world'&&!live?btn('ninePlots','九地低价对照','mini'):'')+
     (version&&!live?btn('restoreOperating','载入沙盒','mini'):'')+
     (bs.writable?btn('publishOperating','同步到工具箱','mini primary'):tag('本机存储只读','grey'))+
     '</div></section>'
@@ -364,17 +364,17 @@ function reviewNinePlots(){
   if(live)throw Error('请先切换到沙盒')
   const current=s,ticket=nonce,prior=operatingSnapshot(s),draft=ninePlotPreview(s)
   const diff=operatingDiff(prior,draft)
-  if(!diff.length)return show('九地试算',notice('当前沙盒已采用这组开地参数。'))
-  const text=notice('只调整沙盒的开地、锄头和免费播种参数。第 1 块免费，八档开地费合计 1,045 SEED。初始免费锄头用完后，另购一把约需 60 SEED。不会发交易或改写部署配置。')+
+  if(!diff.length)return show('九地低价对照',notice('当前沙盒已采用低价对照组。'))
+  const text=notice('低价对照组仅用于比较。只调整沙盒的开地、锄头和免费播种参数。第 1 块免费，八档开地费合计 1,045 SEED。初始免费锄头用完后，另购一把约需 60 SEED。不会发交易或改写部署配置。')+
     table(['参数','当前','试算'],diff.map(row=>tr(row.map(esc))).join(''),'diff')+
     notice('确认后可点击「同步到工具箱」供 Editor 和 Studio 读取。季节、酒馆配方和消费假设不随此操作修改。')
-  return editor('九地试算',text,()=>{
+  return editor('九地低价对照',text,()=>{
     if(live||current!==s||ticket!==nonce||operatingDiff(prior,operatingSnapshot(s)).length)
       throw Error('当前设置已变化，请重新核对')
     s=restoreOperating(s,draft)
     dialog.close()
     render()
-    notify('已载入九地试算，仅当前沙盒生效')
+    notify('已载入低价对照组，仅当前沙盒生效')
   },'仅载入沙盒')
 }
 function reviewOperating(restore) {
@@ -1121,7 +1121,7 @@ async function petDetails(r,token) {
   if(!ids.includes(id))return
   const {Wildlife,Habitat}=session.contracts
   const [owner,pet,profile,{individual}]=await Promise.all([Wildlife.ownerOf(id,at),Wildlife.pets(id,at),
-    Habitat.individual(id,at),import('../play/pet-profile.mjs?v=f0939461274f')])
+    Habitat.individual(id,at),import('../play/pet-profile.mjs?v=f7a031622533')])
   const team=await Habitat.equipped(owner,at)
   if(live!==session||s!==snapshot||page!=='nfts')return
   const x=individual(profile.appearance,profile.talentValue)
@@ -1357,7 +1357,7 @@ async function confirm() {
     }
     if(['setPetTuning','setPalette','setEquipLimit'].includes(action.method)||(action.method==='editDesignChecked'&&Number(action.args[0])===3)){
       try{
-        const {resizeParty}=await import('../../toolbox/pet-rules.mjs?v=f0939461274f')
+        const {resizeParty}=await import('../../toolbox/pet-rules.mjs?v=f7a031622533')
         syncPetPreview()
         resizeParty(s.world.equipLimit[0])
         synced=' · 已同步本浏览器预览'
@@ -3748,7 +3748,7 @@ document.addEventListener('click', (e) => {
       case 'petLab':
         return window.open('../toolbox/admin/pet-rules.html?asset='+encodeURIComponent('Wildlife/1/'+v),'_blank','noopener')
       case 'sendLimit': {
-        const {resizeParty,equipLimit}=await import('../../toolbox/pet-rules.mjs?v=f0939461274f')
+        const {resizeParty,equipLimit}=await import('../../toolbox/pet-rules.mjs?v=f7a031622533')
         const n=s.world.equipLimit[0]
         return editor('同步到工具箱 · 队伍与个体规则',notice('同步装配、跟随、加成上限和新个体分布。仅影响当前浏览器的预览，不重抽练习收藏。')+
           dl([['当前',equipLimit()+' 只'],['同步后',n+' 只']]),()=>{
@@ -4044,7 +4044,7 @@ function assetInUrl(){
 }
 async function sendTrial(id){
   const selected=s, ticket=nonce
-  const rules=await import('../../toolbox/pet-rules.mjs?v=f0939461274f')
+  const rules=await import('../../toolbox/pet-rules.mjs?v=f7a031622533')
   if(selected!==s||ticket!==nonce)return
   const rule=rules.validateRule({...s.spawnRules[id],...s.petRules[id]})
   const record=rules.draft(), rate=s.world.encounterRate[0], cooldown=s.world.scoutCooldown[0]
