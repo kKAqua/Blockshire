@@ -1,6 +1,7 @@
 // Public pricing suggestions. Neither the wallet nor the admin signer accepts
 // these as chain quotes. Both collections start with all listings closed.
-import {FURNITURE} from './furniture.mjs?v=60ac9e0e38178c94'
+import {FURNITURE} from './furniture.mjs?v=3631afc03772e338'
+import {revenue} from './monetary.mjs?v=3631afc03772e338'
 const outfitPrices=[36,36,36,72,144,144,144,72,72,72,72]
 const hatPrices=[24,12,24,48,12]
 export function shopItems(outfits,headwear){
@@ -54,6 +55,7 @@ export function practicePurchase(demo,item,quoted){
   const {state,wardrobe}=demo,offer=practiceOffer(demo,item)
   if(!orderable(offer)||quoted.price!==offer.price||offer.sample!==quoted.sample)throw expired()
   if(!Number.isFinite(state.seed)||state.seed<offer.price)throw Error('Not enough practice SEED.')
+  if(!Number.isFinite(state.market?.unallocated))throw Error('Practice treasury unavailable.')
   if(item.id>1000){
     const id=item.id-1000
     state.furniture??={}
@@ -61,7 +63,9 @@ export function practicePurchase(demo,item,quoted){
   }else wardrobe.acquire(item.id)
   state.shopPurchased??={}
   state.shopPurchased[item.id]=(state.shopPurchased[item.id]??0)+1
-  state.seed-=offer.price
-  if(Number.isFinite(state.market?.ops))state.market.ops+=offer.price
+  state.seed=(Math.round(state.seed*100)-offer.price*100)/100
+  // Like ShopCollection.buy, book the full receipt once. The shared UTC close
+  // applies the current weights and caps. shopReceipts is a UI statistic only.
+  revenue(state.market,offer.price)
   state.shopReceipts=(state.shopReceipts??0)+offer.price
 }
