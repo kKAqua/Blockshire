@@ -1,35 +1,35 @@
-import {decorate,arranging,stopDecorating} from './decorate.mjs?v=365fa87df8d7a506'
-import {furnitureBag,arrangePlan} from './interior.mjs?v=365fa87df8d7a506'
-import {renderWardrobe} from './wardrobe.mjs?v=365fa87df8d7a506'
-import {applyLook} from './wardrobe-art.mjs?v=365fa87df8d7a506'
-import {wardrobePlan} from './wardrobe-wallet.mjs?v=365fa87df8d7a506'
-import {statusHud,liveStatus} from './vitality-ui.mjs?v=365fa87df8d7a506'
-import {readVitals} from './vitality.mjs?v=365fa87df8d7a506'
-import * as talents from '../ops/talents.mjs?v=365fa87df8d7a506'
+import {decorate,arranging,stopDecorating} from './decorate.mjs?v=2e441c00af890784'
+import {furnitureBag,arrangePlan} from './interior.mjs?v=2e441c00af890784'
+import {renderWardrobe} from './wardrobe.mjs?v=2e441c00af890784'
+import {applyLook} from './wardrobe-art.mjs?v=2e441c00af890784'
+import {wardrobePlan} from './wardrobe-wallet.mjs?v=2e441c00af890784'
+import {statusHud,liveStatus} from './vitality-ui.mjs?v=2e441c00af890784'
+import {readVitals} from './vitality.mjs?v=2e441c00af890784'
+import * as talents from '../ops/talents.mjs?v=2e441c00af890784'
 import {formatEther} from '../ops/ethers.min.js'
-import {clockLabels,readClock} from './clock.mjs?v=365fa87df8d7a506'
-import {title} from './title.mjs?v=365fa87df8d7a506'
-import {createArrival} from './arrival.mjs?v=365fa87df8d7a506'
-import {discover} from './connect.mjs?v=365fa87df8d7a506'
-import {readFailure} from './wallet-reads.mjs?v=365fa87df8d7a506'
-import {activity,renderJournal} from './journal.mjs?v=365fa87df8d7a506'
-import {resources,connect,practiceOnly,editorMode} from './editor-session.mjs?v=979ea569c9387aa4'
-import {capability} from './batch.mjs?v=365fa87df8d7a506'
-import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=365fa87df8d7a506'
-import {renderDraw,unopenedBundle} from './draw/index.mjs?v=365fa87df8d7a506'
-import {weatherIcon} from './forecast.mjs?v=365fa87df8d7a506'
-import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=365fa87df8d7a506'
-import {scoutChanged} from './ranch.mjs?v=365fa87df8d7a506'
-import {node,button,units,heading,renderPanel} from './panels.mjs?v=365fa87df8d7a506'
-import {checkout,message,renderAdmission} from './checkout.mjs?v=365fa87df8d7a506'
-import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './admission.mjs?v=365fa87df8d7a506'
-import {prepareStart} from '../ops/onboarding.mjs?v=365fa87df8d7a506'
-import {repeatOperation} from './repeat.mjs?v=365fa87df8d7a506'
+import {clockLabels,readClock} from './clock.mjs?v=2e441c00af890784'
+import {title} from './title.mjs?v=2e441c00af890784'
+import {createArrival} from './arrival.mjs?v=2e441c00af890784'
+import {discover} from './connect.mjs?v=2e441c00af890784'
+import {readFailure} from './wallet-reads.mjs?v=2e441c00af890784'
+import {activity,renderJournal} from './journal.mjs?v=2e441c00af890784'
+import {resources,connect,practiceOnly,editorMode} from './editor-session.mjs?v=bf881d6e8682bf6b'
+import {capability} from './batch.mjs?v=2e441c00af890784'
+import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=2e441c00af890784'
+import {renderDraw,unopenedBundle} from './draw/index.mjs?v=2e441c00af890784'
+import {weatherIcon} from './forecast.mjs?v=2e441c00af890784'
+import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=2e441c00af890784'
+import {scoutChanged} from './ranch.mjs?v=2e441c00af890784'
+import {node,button,units,heading,renderPanel} from './panels.mjs?v=2e441c00af890784'
+import {checkout,message,renderAdmission} from './checkout.mjs?v=2e441c00af890784'
+import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './admission.mjs?v=2e441c00af890784'
+import {prepareStart} from '../ops/onboarding.mjs?v=2e441c00af890784'
+import {repeatOperation} from './repeat.mjs?v=2e441c00af890784'
 
-import {createPlaza,sharedProfile} from './plaza.mjs?v=365fa87df8d7a506'
-import {showDiscard} from './discard.mjs?v=365fa87df8d7a506'
-import {showWish} from './plaza-wish.mjs?v=365fa87df8d7a506'
-import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=365fa87df8d7a506'
+import {createPlaza,sharedProfile} from './plaza.mjs?v=2e441c00af890784'
+import {showDiscard} from './discard.mjs?v=2e441c00af890784'
+import {showWish} from './plaza-wish.mjs?v=2e441c00af890784'
+import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=2e441c00af890784'
 
 const $=id=>document.getElementById(id)
 const weather=['Clear','Rain','Thunderstorm','Snow']
@@ -578,8 +578,8 @@ async function enterPractice(mode='direct'){
   $('admission').inert=true
   try{
     if(editorMode&&parent!==window)await parent.BS?.ready
-    const {startPractice}=await import('./editor-training.mjs?v=365fa87df8d7a506')
-    const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=365fa87df8d7a506')).editorRoutes:undefined
+    const {startPractice}=await import('./editor-training.mjs?v=2e441c00af890784')
+    const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=2e441c00af890784')).editorRoutes:undefined
     function enter(selection){
       const direct=mode==='direct'
       if(direct)arrival.direct()
@@ -591,7 +591,7 @@ async function enterPractice(mode='direct'){
       if(!direct)arrival.enter(()=>lesson?.visible(editorVisible))
     }
     if(mode==='draw'){
-      const {startEditorDraw}=await import('./editor-draw.mjs?v=365fa87df8d7a506')
+      const {startEditorDraw}=await import('./editor-draw.mjs?v=2e441c00af890784')
       lesson=startEditorDraw({design,enter,leave:welcome,editorVisible,arrival,remember:editorMode})
     }else enter()
   }catch(e){
@@ -743,7 +743,7 @@ async function boot(){
           if(design.selection.scene==='entry')return tryActivation()
           void enterPractice(design.selection.scene==='draw'?'draw':'scene')
         },'local-offer')
-        const {resumeEditorDraw}=await import('./editor-draw.mjs?v=365fa87df8d7a506')
+        const {resumeEditorDraw}=await import('./editor-draw.mjs?v=2e441c00af890784')
         if(direct)await enterPractice()
         else if(previewLocation.get('draw')==='1'||resumeEditorDraw(design))await enterPractice('draw')
       }else if(direct)await enterPractice()

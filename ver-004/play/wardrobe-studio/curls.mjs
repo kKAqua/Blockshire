@@ -1,7 +1,7 @@
 // HAIR-10 · Long Curls. Keep the swept fringe and two loose ringlets
 // separate from the waves behind the shoulders, all on one dye ramp.
-import {stamp} from './features.mjs?v=365fa87df8d7a506'
-import {colorRamp} from './cuts.mjs?v=365fa87df8d7a506'
+import {stamp} from './features.mjs?v=2e441c00af890784'
+import {colorRamp} from './cuts.mjs?v=2e441c00af890784'
 
 const part=[
  [11,'KKKKK.KKKK'],
