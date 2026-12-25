@@ -3,6 +3,7 @@ const pick=document.querySelector('#studioType')
 const house=bs.selected.startsWith('Houses/')||(!bs.selected&&new URLSearchParams(location.search).get('studio')==='house')
 const pet=bs.selected.startsWith('Wildlife/')||(!bs.selected&&new URLSearchParams(location.search).get('studio')==='pet')
 const params=new URLSearchParams(location.search)
+if(params.get('studio')==='buildings')location.replace('./buildings/'+location.hash)
 const shops=['shops','apparel','furniture'].includes(params.get('studio'))
 let kind=shops?(params.get('studio')==='apparel'||(params.get('item')&&Number(params.get('item'))<1000)?'Apparel':'Furniture')
   :pet?'Wildlife':house?'Houses':'GenesisCharacters'
@@ -12,6 +13,7 @@ pick.onchange=()=>{
   const to=pick.value
   pick.value=kind
   if(to===kind)return
+  if(to==="Buildings")return location.assign("./buildings/")
   if(to==='Apparel'||to==='Furniture')return location.assign('?studio=shops&item='+(to==='Apparel'?1:1001))
   const here=bs.selected
   let key=to+(to==='Wildlife'?'/1/1':'/1/0')

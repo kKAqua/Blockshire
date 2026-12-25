@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101c24">
+<title>Building Studio · BlockShire</title>
+<link rel="icon" href="../brand.png"><link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<header>
+ <a href="../" id="home" aria-label="返回 NFT Studio"><img src="../brand.png" width="32" height="32" alt=""><span>BlockShire</span></a>
+ <i></i><h1>Building Studio</h1><span class="tag">VER. 004</span>
+ <div class="spacer"></div><button id="gallery">建筑目录</button><button id="showMap" class="hot">广场全景</button>
+</header>
+<main>
+ <aside id="drawer">
+  <div class="eyebrow">PLAZA <span> / </span> <b>建筑档案</b> <small>10</small></div>
+  <nav id="catalog"></nav>
+ </aside>
+ <section id="stage">
+  <div id="bar">
+   <div id="maptools"><button id="wide">全景</button><button id="follow">跟随人物</button><button id="labels">地标</button><button id="grid">路网</button><button id="night">夜景</button></div>
+   <div id="views" hidden><button data-mode="outside">外观</button><button data-mode="exploded">拆分</button><button data-mode="ground">1F 营业</button><button data-mode="upper">2F 卧室</button></div>
+   <div class="spacer"></div>
+   <div id="options" hidden><button id="shell" hidden>空房</button><button id="clay">白模</button><button id="prev" aria-label="向左旋转">↶</button><span id="angle"></span><button id="next" aria-label="向右旋转">↷</button></div>
+   <button id="full" title="收起侧边栏" aria-label="收起侧边栏">⛶</button>
+  </div>
+  <div id="frame">
+   <canvas id="scene" tabindex="0" aria-label="点击广场行走，点击建筑前往。方向键移动，E 互动，Esc 回到广场。"></canvas>
+   <div id="loading"><img alt="" src="../brand.png" width="38" height="38"><p id="loadText">装配广场模型…</p><progress max="10" value="0"></progress></div>
+   <div id="status" role="status" hidden></div>
+   <div id="controls"><button id="minus" aria-label="缩小">−</button><button id="plus" aria-label="放大">+</button></div>
+   <div id="actions"><button id="back" hidden>回到广场</button><button id="act" hidden class="hot"></button></div>
+  </div>
+  <footer>
+   <div class="legend"><strong id="area">河畔广场</strong><span id="sub">RIVER MARKET</span></div>
+   <p id="hint">点击地面行走，点击建筑前往。方向键移动，E 互动。</p>
+   <div id="exports"><button id="notes" hidden>设计记录</button><button id="save">导出全景</button></div>
+  </footer>
+ </section>
+</main>
+<dialog id="record">
+ <form method="dialog"><button class="close" aria-label="关闭">×</button></form>
+ <div class="eyebrow" id="ref"></div><h2></h2><p id="desc"></p><p id="meta"></p>
+ <label for="memo">审阅笔记 · 仅保存在此浏览器</label>
+ <textarea id="memo" maxlength="1600" placeholder="记录比例、轮廓、材质或陈设需要调整的地方…"></textarea>
+ <div id="history"></div>
+ <div class="row"><button id="json">导出档案</button><div class="spacer"></div><button id="remember" class="hot">保存记录</button></div>
+</dialog>
+<script src="core.js"></script><script src="shops.js"></script><script src="stalls.js"></script><script src="smithyard.js"></script><script src="heritage.js"></script>
+<script src="inn.js"></script><script src="workshops.js"></script><script src="rooms.js"></script><script src="path.js"></script><script src="water.js"></script><script src="board.js"></script><script src="plaza.js"></script><script src="app.js"></script>
+</body></html>

@@ -1,0 +1,418 @@
+// Review mode is intentionally independent of wallet and transaction state.
+const el=id=>document.getElementById(id)
+const display=el('scene'),paint=display.getContext('2d',{alpha:false})
+const ui={mode:'plaza',site:null,turn:0,v:null,hover:null,way:[],arrival:null,ready:false}
+const cam={x:1685,y:747,k:1,zoom:1,panX:0,panY:0,anchor:null}
+const keys=new Set()
+const mapMode=()=>ui.mode==='plaza'
+const isInside=()=>ui.mode==='ground'||ui.mode==='upper'
+const roomView=()=>isInside()?ui.v:null
+let noticeTimeout
+function notify(t,delay=2400){
+ clearTimeout(noticeTimeout);el('status').textContent=t;el('status').hidden=false
+ noticeTimeout=setTimeout(()=>el('status').hidden=true,delay)
+}
+function cancelWalk(){
+ ui.way=[];ui.arrival=null;hero.moving=false;keys.clear();ui.flight=null
+}
+function walkTo(point,arrive=null){
+ cancelWalk()
+ const room=roomView()
+ ui.way=route(hero.pos,point,room)
+ ui.arrival=arrive
+ const last=ui.way.at(-1)||hero.pos
+ if(arrive&&norm(last,point)>(room?9:32)){
+   ui.arrival=null;notify('这里暂时走不到')
+ }
+ if(!ui.way.length)finishWalk()
+}
+function finishWalk(){
+ const cb=ui.arrival
+ ui.arrival=null;hero.moving=false
+ if(cb)cb()
+}
+function step(dt){
+ if(!mapMode()&&!isInside())return
+ if(ui.flight){
+   const f=ui.flight
+   f.progress=Math.min(1,f.progress+dt*1.05)
+   hero.step+=dt*12
+   if(f.progress===1){
+     ui.flight=null
+     if(f.up)showSite(ui.site,'upper',ui.turn,true)
+     else{hero.pos=[49,11];hero.moving=false}
+   }
+   return
+ }
+ const v=roomView()
+ const has=(a,b)=>+(keys.has(a)||keys.has(b))
+ const dx=has('d','arrowright')-has('a','arrowleft'),dy=has('s','arrowdown')-has('w','arrowup')
+ const speed=v?39:320,remain=speed*dt,prev=hero.pos
+ if(dx||dy){
+   ui.way=[];ui.arrival=null
+   let [u,b]=v?floorAt(v,v.ox+dx*v.s,v.oy+dy*v.s):[dx,dy]
+   const f=remain/Math.hypot(u,b)
+   for(const [a,z] of [[u*f,b*f],[u*f,0],[0,b*f]]){
+     if(!a&&!z)continue
+     const p=[prev[0]+a,prev[1]+z]
+     if(walkable(...p,v)&&visibleStep(prev,p,v)){hero.pos=p;break}
+   }
+ }else if(ui.way.length){
+   let dist=remain
+   while(ui.way.length&&dist>0){
+     const d=norm(hero.pos,ui.way[0])
+     if(d>dist){hero.pos=hero.pos.map((x,i)=>x+(ui.way[0][i]-x)*dist/d);break}
+     dist-=d;hero.pos=ui.way.shift()
+   }
+   if(!ui.way.length){finishWalk();return}
+ }
+ const d=norm(prev,hero.pos)
+ hero.moving=d>.001
+ if(hero.moving){
+   hero.step+=d/(v?4:20)
+   const [a,b]=v?roomPoint(v,prev):prev,[x,y]=v?roomPoint(v,hero.pos):hero.pos
+   hero.dir=Math.abs(x-a)>Math.abs(y-b)*1.25?(x<a?1:3):(y<b?2:0)
+ }
+}
+function handleStop(stop){
+ if(stop.kind==='stair'){
+   const up=ui.mode==='ground'
+   if(!up||reduced)showSite(ui.site,up?'upper':'ground',ui.turn,true)
+   if(!reduced){
+     ui.flight={progress:0,up};hero.moving=true
+     hero.dir=(up?[3,0,1,2]:[1,2,3,0])[ui.turn]
+   }
+ }
+ else if(stop.kind==='exit')returnStreet()
+ else if(stop.kind==='maid')notify('蓝灯酒馆 · 女仆在吧台接待客人。预览内不发起交易。',3400)
+}
+function goBuilding(s){
+ const d=door(s)
+ walkTo(d,()=>showSite(s,s.small?'outside':'ground'))
+}
+function updateControls(){
+ const map=mapMode(),inside=isInside(),site=ui.site
+ for(const id of ['maptools','controls'])el(id).hidden=!map
+ for(const id of ['views','options','back','notes'])el(id).hidden=map
+ el('frame').className=map?'':inside?'indoor':'model'
+ el('shell').hidden=!inside
+ for(const id of ['labels','night','grid','follow','shell','clay','wide']){
+   const active=id==='wide'?!optState.follow&&cam.zoom===1:id==='shell'?optState.empty:id==='clay'?optState.grey:optState[id]
+   el(id).classList.toggle('on',active);el(id).setAttribute('aria-pressed',String(active))
+ }
+ for(const b of el('catalog').children)b.classList.toggle('on',b.dataset.id===site?.id)
+ for(const b of el('views').children){
+   b.classList.toggle('on',b.dataset.mode===ui.mode)
+   b.hidden=!!(site?.small&&['ground','upper'].includes(b.dataset.mode))
+ }
+ el('angle').textContent=(ui.turn*90)+'°'
+ el('area').textContent=map?'河畔广场':site.name
+ el('sub').textContent=map?'RIVER MARKET':site.title.toUpperCase()
+ el('hint').textContent=map?(optState.grid?'绿色为可行走区域，金色为入口，橙色为建筑占地。':'点击地面行走，点击建筑前往。方向键移动，E 互动，滚轮缩放。'):inside?
+   '点击楼梯换层，点击地面移动。方向键行走，E 互动，Esc 回到广场。':site.note
+ el('save').textContent=map?'导出全景':'导出拆分图'
+ el('act').hidden=map||site?.small
+ el('act').textContent=inside?(ui.mode==='upper'?'走下楼梯':'走上楼梯'):'进入一楼'
+ el('act').onclick=()=>{
+   if(ui.flight)return
+   if(!inside)return showSite(site,'ground',ui.turn)
+   const stop=roomStops(ui.v)[0]
+   walkTo(stop.target,()=>handleStop(stop))
+ }
+}
+function reposition(){
+ const w=display.width,h=display.height
+ if(!ui.ready)return
+ if(mapMode()){
+   const [a,b,W,H]=bounds
+   const fit=Math.min(w/W,h/H)
+   const k=optState.follow?Math.max(fit*1.6,Math.min(w/820,h/650),Math.min(h/H*1.6,w/580))*cam.zoom:fit*cam.zoom
+   const centre=optState.follow?hero.pos:cam.anchor||[a+W/2,b+H/2]
+   const limit=(p,lo,range,width)=>range<=width?lo+range/2:clamp(p,lo+width/2,lo+range-width/2)
+   cam.x=limit(centre[0]+cam.panX,a,W,w/k)
+   cam.y=limit(centre[1]+cam.panY,b,H,h/k)
+   cam.k=k
+ }else{
+   cam.x=ui.v.w/2;cam.y=ui.v.h/2
+   cam.k=Math.min(w/ui.v.w,h/ui.v.h)
+ }
+}
+function resize(){
+ const {width,height}=display.getBoundingClientRect()
+ display.width=Math.max(1,Math.round(width));display.height=Math.max(1,Math.round(height))
+ reposition()
+}
+function refresh(){
+ const map=mapMode()
+ if(!map){
+   ui.v=renderSite(ui.site,ui.mode,ui.turn,{w:1056,h:790,grey:optState.grey,empty:optState.empty})
+   ui.v.upper=ui.mode==='upper'
+   if(isInside()&&!walkable(...hero.pos,ui.v))hero.pos=ui.v.upper?[33,-24]:[28,37]
+ }
+ updateControls()
+ resize()
+}
+function openView(s,mode,turn,fromStair=false){
+ const map=mode==='plaza',same=ui.site===s&&ui.mode===mode
+ const previous=ui.site
+ cancelWalk()
+ el('status').hidden=true
+ document.body.classList.remove('open')
+ Object.assign(ui,{mode,site:s,turn,hover:null})
+ if(map){
+   if(previous)hero.pos=door(previous)
+   hero.dir=0
+ }else if(!same){
+   optState.empty=optState.grey=false
+   hero.pos=mode==='upper'?[33,-24]:fromStair?[49,11]:[28,37]
+   hero.dir=mode==='upper'?1:2
+ }
+ refresh()
+ display.focus({preventScroll:true})
+}
+function showSite(s,mode='outside',turn=0,fromStair=false,remember=true){
+ if(!ui.ready||!s)return
+ if(s.small&&['ground','upper'].includes(mode))mode='outside'
+ openView(s,mode,turn,fromStair)
+ if(remember)saveHash(s.id+'/'+mode+'/'+turn)
+}
+function returnStreet(wide=false){
+ if(!ui.ready)return
+ if(wide)overview()
+ openView(null,'plaza',0)
+ saveHash('plaza')
+}
+function saveHash(route){
+ try{history.replaceState(null,'','#'+route)}catch{}
+}
+function restore(){
+ const [id,mode,turn]=location.hash.slice(1).split('/')
+ const s=sites.find(site=>site.id===id)
+ if(s)showSite(s,['outside','exploded','ground','upper'].includes(mode)?mode:'outside',Number(turn)&3,false,false)
+ else returnStreet(true)
+}
+function overhead(){
+ return display.width/3570<.16
+}
+function overview(follow=false){
+ optState.follow=follow
+ Object.assign(cam,{zoom:1,panX:0,panY:0,anchor:null})
+ updateControls();reposition()
+}
+function zoom(q,p){
+ if(!mapMode())return
+ const old=cam.zoom
+ if(optState.follow){
+   cam.zoom=clamp(old*q,.68,2.4)
+ }else{
+   cam.zoom=clamp(old*q,1,overhead()?11:5)
+   if(cam.zoom===1){overview();return}
+   if(p){
+     cam.anchor=[p[0]-(p[0]-cam.x)*old/cam.zoom,p[1]-(p[1]-cam.y)*old/cam.zoom]
+     cam.panX=cam.panY=0
+   }
+ }
+ reposition();updateControls()
+}
+function coords(e){
+ const r=display.getBoundingClientRect()
+ return [cam.x+(e.clientX-r.left-r.width/2)/cam.k,cam.y+(e.clientY-r.top-r.height/2)/cam.k]
+}
+function pickStop(p){
+ const v=ui.v
+ for(const stop of roomStops(v)){
+   const [x,y]=v.V(stop.anchor)
+   if(Math.hypot(p[0]-x,p[1]-y)<v.s*(stop.kind==='stair'?20:11))return stop
+   if(stop.kind==='stair'&&!v.upper){
+     for(let i=0;i<16;i++)if(norm(p,v.V([53,4*i,8-3.3*i]))<v.s*10)return stop
+   }
+   if(stop.kind==='maid'&&norm(p,v.V([-52,18,-6]))<v.s*14)return stop
+ }
+}
+function atPointer(e){
+ const p=coords(e)
+ if(mapMode()){
+   const s=optState.labels&&sites.find(a=>norm(p,[door(a)[0],door(a)[1]+19])<24/cam.k)||buildingAt(...p)
+   if(s)goBuilding(s)
+   else walkTo(p)
+ }else if(isInside()){
+   const stop=pickStop(p)
+   if(stop)walkTo(stop.target,()=>handleStop(stop))
+   else walkTo(floorAt(ui.v,...p))
+ }
+}
+let drag=null
+display.onpointerdown=e=>{
+ if(!ui.ready||e.button!==0||ui.flight)return
+ display.setPointerCapture(e.pointerId)
+ drag={x:e.clientX,y:e.clientY,a:cam.panX,b:cam.panY,turn:ui.turn,moved:false}
+}
+display.onpointermove=e=>{
+ if(!ui.ready)return
+ if(drag){
+   const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+   if(Math.hypot(dx,dy)>6)drag.moved=true
+   if(drag.moved&&mapMode()&&!optState.follow){
+     cam.panX=drag.a-dx/cam.k;cam.panY=drag.b-dy/cam.k
+   }
+   return
+ }
+ if(mapMode()){
+   ui.hover=buildingAt(...coords(e))
+   display.style.cursor=ui.hover?'pointer':cam.zoom>1?'grab':'crosshair'
+ }else display.style.cursor=isInside()?(pickStop(coords(e))?'pointer':'crosshair'):'grab'
+}
+display.onpointerup=e=>{
+ if(!drag)return
+ if(!drag.moved)atPointer(e)
+ else if(!mapMode()&&Math.abs(e.clientX-drag.x)>35)rotate(e.clientX>drag.x?1:-1)
+ drag=null
+}
+display.onpointercancel=()=>drag=null
+display.onpointerleave=()=>ui.hover=null
+display.onwheel=e=>{
+ if(!ui.ready||!mapMode())return
+ e.preventDefault();zoom(Math.exp(-e.deltaY*.0016),coords(e))
+}
+function rotate(n){if(ui.site)showSite(ui.site,ui.mode,(ui.turn+n)&3)}
+function interact(){
+ if(ui.flight)return
+ const v=roomView()
+ if(v){
+   const stop=roomStops(v).sort((a,b)=>norm(hero.pos,a.target)-norm(hero.pos,b.target))[0]
+   walkTo(stop.target,()=>handleStop(stop))
+ }else if(mapMode()){
+   const s=[...sites].sort((a,b)=>norm(door(a),hero.pos)-norm(door(b),hero.pos))[0]
+   if(norm(door(s),hero.pos)<180)goBuilding(s)
+   else notify('走到门前按 E，或直接点击建筑')
+ }else if(!ui.site.small)showSite(ui.site,'ground',ui.turn)
+}
+addEventListener('keydown',e=>{
+ if(!ui.ready||el('record').open||e.altKey||e.ctrlKey||e.metaKey)return
+ const k=e.key.toLowerCase()
+ if(k==='escape'){returnStreet();return}
+ if('wasd'.includes(k)||k.startsWith('arrow')){e.preventDefault();keys.add(k)}
+ if(k==='e'&&!e.repeat)interact()
+})
+addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
+addEventListener('blur',()=>keys.clear())
+el('wide').onclick=()=>overview()
+el('follow').onclick=()=>overview(!optState.follow)
+el('showMap').onclick=()=>returnStreet(true)
+el('gallery').onclick=()=>{
+ if(innerWidth<=810)document.body.classList.toggle('open')
+ else document.body.classList.remove('collapsed')
+}
+el('full').onclick=()=>document.body.classList.toggle('collapsed')
+el('plus').onclick=()=>zoom(1.33)
+el('minus').onclick=()=>zoom(.75)
+el('back').onclick=()=>returnStreet()
+el('next').onclick=()=>rotate(1)
+el('prev').onclick=()=>rotate(-1)
+for(const b of el('views').children)b.onclick=()=>showSite(ui.site,b.dataset.mode,ui.turn)
+for(const id of ['labels','night','grid','shell','clay'])el(id).onclick=()=>{
+ const key=id==='shell'?'empty':id==='clay'?'grey':id
+ optState[key]=!optState[key];cancelWalk();refresh()
+}
+function download(blob,name){
+ const a=document.createElement('a')
+ a.download=name;a.href=URL.createObjectURL(blob);a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+}
+function plazaPrint(){
+ const surface=makeCanvas(bounds[2],bounds[3]),c=surface.getContext('2d')
+ c.translate(-bounds[0],-bounds[1])
+ drawPlaza(c,1.34,[],null,true)
+ return surface
+}
+el('save').onclick=async()=>{
+ if(!ui.ready)return
+ el('save').disabled=true
+ try{
+   const site=ui.site
+   const canvas=site?designBoard(site):plazaPrint()
+   const blob=await new Promise(ok=>canvas.toBlob(ok))
+   download(blob,'BlockShire-'+(site?.id||'Plaza')+'.png')
+ }finally{el('save').disabled=false}
+}
+const logKey=s=>'blockshire.plaza.004.log.'+s.id
+function records(s){
+ try{
+   const items=JSON.parse(localStorage.getItem(logKey(s))||'[]')
+   return Array.isArray(items)?items.filter(item=>typeof item?.note==='string'):[]
+ }catch{return []}
+}
+el('notes').onclick=()=>{
+ cancelWalk()
+ const s=ui.site,notes=records(s)
+ el('ref').textContent='BS-004 / '+String(s.index).padStart(2,'0')
+ el('record').querySelector('h2').textContent=s.name+' · '+s.title
+ el('desc').textContent=s.note
+ el('meta').textContent=(s.small?'开放式场地':'两层 · 一楼营业 · 二楼卧室')+'　坐标 '+s.x+' / '+s.y+'　比例 '+s.scale
+ el('memo').value=''
+ el('history').replaceChildren()
+ for(const n of notes){
+   const p=document.createElement('p'),t=document.createElement('time')
+   t.textContent=new Date(n.date).toLocaleString()+' · '+n.view
+   p.append(t,n.note);el('history').append(p)
+ }
+ el('record').showModal()
+}
+el('remember').onclick=()=>{
+ const s=ui.site,note=el('memo').value.trim()
+ if(!note){el('memo').focus();return}
+ const items=[{date:new Date().toISOString(),view:ui.mode+' '+ui.turn*90+'°',note},...records(s)]
+ try{
+   localStorage.setItem(logKey(s),JSON.stringify(items))
+   el('record').close();notify('已保存在本机的建筑档案')
+ }catch{el('remember').textContent='存储不可用，请导出档案'}
+}
+el('json').onclick=()=>{
+ const s=ui.site
+ const data={version:'004',site:s,landing:door(s),assembly:s.small?['roof','frame','deck']:['roof','upper','frame','deck'],notes:records(s),draft:el('memo').value}
+ download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'BlockShire-'+s.id+'.json')
+}
+let last=0
+function animate(now){
+ if(!ui.ready)return
+ const dt=Math.min((now-last)/1000,.06),time=reduced?0:now/1000
+ requestAnimationFrame(animate)
+ if(now-last<(hero.moving||keys.size||ui.way.length?14:40))return
+ last=now
+ step(dt);reposition()
+ const w=display.width,h=display.height
+ paint.setTransform(1,0,0,1,0,0);paint.imageSmoothingEnabled=false
+ paint.fillStyle=isInside()?'#000':mapMode()?'#081919':'#0d1a22';paint.fillRect(0,0,w,h)
+ paint.setTransform(cam.k,0,0,cam.k,w/2-cam.x*cam.k,h/2-cam.y*cam.k)
+ if(mapMode())drawPlaza(paint,time,ui.way,ui.hover)
+ else if(isInside())drawRoom(paint,ui.v,time,ui.way,ui.flight)
+ else paint.drawImage(ui.v.canvas,0,0)
+}
+const files={ground:'ground.webp',rail:'rail.png',walker:'walker.png'}
+async function start(){
+ await Promise.all(Object.entries(files).map(async([k,file])=>{
+   const im=new Image();im.src=file;await im.decode();textures[k]=im
+ }))
+ pave()
+ for(const s of sites){
+   const v=renderSite(s,'outside',0,{world:true})
+   v.left=s.x-v.ox;v.top=s.y-v.oy
+   lots.set(s,v)
+   const b=document.createElement('button'),art=makeCanvas(124,120),d=document.createElement('div'),caption=document.createElement('small')
+   const k=Math.min(118/v.w,114/v.h)
+   art.getContext('2d').drawImage(v.canvas,62-v.w*k/2,60-v.h*k/2,v.w*k,v.h*k)
+   b.dataset.id=s.id;d.textContent=s.name;caption.textContent=s.title;d.append(caption)
+   b.append(art,d);b.onclick=()=>showSite(s)
+   el('catalog').append(b)
+   el('loading').querySelector('progress').value=s.index
+   await waitFrame()
+ }
+ ui.ready=true
+ new ResizeObserver(resize).observe(display)
+ el('loading').hidden=true
+ restore()
+ if(mapMode()&&overhead())overview(true)
+ addEventListener('hashchange',restore)
+ requestAnimationFrame(animate)
+}
+start().catch(error=>{console.error(error);el('loadText').textContent='载入失败，请刷新页面。'+error.message})
