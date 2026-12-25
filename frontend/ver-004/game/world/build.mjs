@@ -1,4 +1,5 @@
 import {withDaylight} from './daylight-build.mjs'
+import {installHomeFrame,installHomeVoid} from './room-camera.mjs'
 import {extendPlaza} from '../../../../tools/editor/plaza/patch.mjs'
 import {extendFarm} from '../../../../tools/editor/trails/patch.mjs'
 // Run node build.mjs /path/to/editor/runtime to rebuild the static player from
@@ -29,6 +30,7 @@ function source(name){
     s=patched(s,'    return image\n  }))','    return image\n  })).then(images=>BS.sprites=images)')
   }
   if(name==='estate/controller.mjs'){
+    s=installHomeFrame(s,'BS.scene.interior?.props')
     s=patched(s,/  \/\/ The preview alone[\s\S]*?  const canVisit=/,'  const canVisit=')
     s=patched(s,'if(canVisit()&&gateHit(s,p))',"if(canVisit()&&x>=321&&x<=389&&y>445)return {kind:'market',at:{x:355,y:469}}\n    if(canVisit()&&gateHit(s,p))")
     s=patched(s,'all.push(...entrances(s))',"all.push(...entrances(s),{kind:'market',at:{x:355,y:475}})")
@@ -38,6 +40,7 @@ function source(name){
     s=patched(s,'hooks.onTick?.(dt,s)','hooks.onTick?.(dt,s,nearby())')
   }
   if(name==='estate/scene.mjs'){
+    s=installHomeVoid(s)
     s=patched(s,'if(scale===1)return drawProp(ctx,type,x,y,r,t)',"if(type==='mailbox')drawLetter(ctx,x,y,scale)\n    if(scale===1)return drawProp(ctx,type,x,y,r,t)")
     s=patched(s,/    const img=new Image\(\)[\s\S]*?cache.set\(path,img\.decode\(\).then\(\(\)=>img\)/,'    cache.set(path,BS.raster(path)')
     s=patched(s,'return {bg:home?landscape(home,house,region,terrain):terrain,rooms:null,sprite}',[

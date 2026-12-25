@@ -149,6 +149,38 @@ contract DecorLayoutTest is WardrobeFixture {
         assert(version == 2 && shown.length == 0);
     }
 
+    function testLegacyAndFourFacingPiecesShareOneRevisionAndInventory() public {
+        _bind();
+        uint256 house = _cabin(ALICE);
+        room.mint(ALICE, 1003, 4);
+        uint32[] memory props = new uint32[](6);
+        props[0] = 0x80000001 | (767 << 8) | (511 << 18); // legacy bed
+        props[1] = 0xc0000002 | (991 << 8) | (511 << 18); // rear wardrobe
+        for (uint32 turn; turn < 4; ++turn) {
+            props[2 + turn] = 3 | ((800 + turn) << 8) | (95 << 18) | ((turn >> 1) << 26) | ((turn & 1) << 30);
+        }
+        vm.startPrank(ALICE);
+        room.arrange(house, props, 0);
+        (uint256 version, uint32[] memory shown) = room.layout(house);
+        assert(version == 1 && keccak256(abi.encode(props)) == keccak256(abi.encode(shown)));
+        _stock(ALICE, 1003, 4, 4);
+        // Both reserved ranges must fail without changing the approved layout.
+        uint32[4] memory reserved = [uint32(768), 799, 992, 1023];
+        for (uint256 i; i < reserved.length; ++i) {
+            props[1] = 0xc0000002 | (reserved[i] << 8) | (511 << 18);
+            vm.expectRevert(Wardrobe.InvalidPlacement.selector);
+            room.arrange(house, props, version);
+        }
+        props[1] = 0xc0000001 | (800 << 8) | (256 << 18);
+        vm.expectRevert(Wardrobe.InvalidPlacement.selector);
+        room.arrange(house, props, version); // Same free bed, different encoding
+        (uint256 current, uint32[] memory unchanged) = room.layout(house);
+        assert(current == version && keccak256(abi.encode(unchanged)) == keccak256(abi.encode(shown)));
+        room.arrange(house, new uint32[](0), current);
+        _stock(ALICE, 1003, 4, 0);
+        vm.stopPrank();
+    }
+
     function testVillaAndTreehouseRoomBoundsAndFullLayout() public {
         _bind();
         _draw(ALICE, Genesis.Category.Character, 0);

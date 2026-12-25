@@ -6,6 +6,8 @@ import {Script} from 'node:vm'
 import assert from 'node:assert/strict'
 import {HOMES,basics,objects,sortObjects,footprint} from '../frontend/ver-004/game/furniture.mjs'
 import {ROOM_PLANS} from '../frontend/ver-004/game/room-plans.mjs'
+import {OUTLINES} from '../frontend/ver-004/game/room-outlines.mjs'
+import {installHomeFrame,installHomeVoid} from '../frontend/ver-004/game/world/room-camera.mjs'
 
 function swap(text,needle,replacement){
   const pos=text.indexOf(needle)
@@ -45,7 +47,8 @@ export function stageInteriors(site,revision){
   const end=html.indexOf('</script>',offset)
   assert(offset>=start.length&&end>offset)
   const data=JSON.parse(html.slice(offset,end))
-  let farm=data.pages.farm
+  let farm=installHomeFrame(data.pages.farm,'s.art.starters')
+  farm=installHomeVoid(farm,OUTLINES)
   const placements={}
   data.interiorArt={}
   function art(path,name){

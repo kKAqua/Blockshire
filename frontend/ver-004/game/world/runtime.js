@@ -3973,6 +3973,21 @@ function roomLights(c,s,room,t,sky){
   }
   c.restore()
 }
+function homeVoid(c,v,left,unit,outline){
+  if(!outline||outline.length<3)return
+  c.save()
+  c.globalCompositeOperation='source-over'
+  c.globalAlpha=1
+  c.fillStyle='#000'
+  c.beginPath()
+  c.rect(v.x-1,v.y-1,v.w+2,v.h+2)
+  c.moveTo(left+outline[0][0]*unit,outline[0][1]*unit)
+  for(let i=1;i<outline.length;i++)c.lineTo(left+outline[i][0]*unit,outline[i][1]*unit)
+  c.closePath()
+  c.fill('evenodd')
+  c.beginPath()
+  c.restore()
+}
 function indoor(c,s,v,t){
   const room=roomFor(s),a=s.actor,sky=sunlight()
   c.fillStyle='#100c20'
@@ -3985,7 +4000,7 @@ function indoor(c,s,v,t){
     if(!BS.paintFurniture)roomLights(c,s,room,t,sky)
   }
   scenery()
-  drawPassages(c,s,v,t)
+  if(s.customBG)drawPassages(c,s,v,t)
   const goal=s.route.at(-1)
   if(goal)destinationMarker(c,goal.x,goal.y,roomUnit)
   hero(c,s,v.actorScale??s.actorScale??1)
@@ -4006,6 +4021,8 @@ function indoor(c,s,v,t){
   if(!s.customBG){
     c.fillStyle='#2f214714'
     c.fillRect(v.x,v.y,v.w,v.h)
+    homeVoid(c,v,roomLeft,roomUnit,BS.scene.interior?.outline)
+    drawPassages(c,s,v,t)
   }
 }
 function render(ctx,s,v){
@@ -4279,6 +4296,40 @@ const {ranches,backGate,gateHit,onTrail,ranchWalkable,pickRanch,atRanchExit,ranc
 const moves=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD','ShiftLeft','ShiftRight']
 const propH={well:60,stump:26,cart:41,lantern:52,snowman:48,scarecrow:46,mailbox:32,sign:27}
 const makeActor=where=>({face:'front',...where,walk:false,stride:0})
+function homeFrame(actor,cssWidth,cssHeight,unit,previous,dt,reduced=false,zoom=1,props=[]){
+  const clamp=(n,lo,hi)=>Math.min(Math.max(n,lo),hi)
+  const scale=clamp(Math.min(cssHeight/720,cssWidth/660),.54,2)*zoom
+  // Preserve the walking camera's normal pitch. Only if a tall or ultrawide
+  // viewport exceeds the artwork, fit the limiting axis. Inset half a pixel
+  // to avoid sampling beyond the board at fractional device pixel ratios.
+  const pitch=Math.max(2.045*scale,cssWidth/767,cssHeight/511)
+  const w=cssWidth*unit/pitch,h=cssHeight*unit/pitch
+  const origin=(836-768*unit)/2
+  let targetX=actor.x-w*.465,targetY=actor.y-h*.47
+  // A small composition allowance keeps the starter wardrobe fully framed
+  // at the treehouse landing without moving the player or zooming out.
+  const wardrobe=props?.find(p=>(p.starter&&p.kind==='wardrobe')||p.path==='furniture-items/1002.png')
+  if(wardrobe){
+    const centre=origin+wardrobe.x*unit,pad=wardrobe.width*unit/2+w*.055
+    if(2*pad<w)targetX+=clamp(clamp(targetX,centre+pad-w,centre-pad)-targetX,-w*.09,w*.09)
+    // On a short landscape display leave space for the cabinet above
+    // the player's head. Fade out the bias as they leave its side of the room.
+    const near=clamp((w*.55-Math.abs(centre-targetX-w/2))/(w*.2),0,1)
+    const top=(wardrobe.y-wardrobe.height)*unit
+    targetY+=near*clamp(top-h*.065-targetY,-h*.24,0)
+  }
+  const snap=reduced||!previous||previous.w!==w||previous.h!==h
+  const ease=snap?1:1-Math.exp(-9*dt)
+  function follow(next,lo,hi,old){
+    const goal=clamp(next,lo,hi)
+    return snap?goal:clamp(old+(goal-old)*ease,lo,hi)
+  }
+  return {
+    x:follow(targetX,origin+.5*unit,origin+767.5*unit-w,previous?.x),
+    y:follow(targetY,.5*unit,511.5*unit-h,previous?.y),
+    w,h,actorScale:3*unit/2.045
+  }
+}
 function createEstate(canvas,hooks={}){
   const ctx=canvas.getContext('2d',{alpha:false})
   const signaler=new AbortController(), held=new Set()
@@ -4648,7 +4699,7 @@ function createEstate(canvas,hooks={}){
     const ratio=clamp(w/h,.3,4.5)
     s.editing=editing()
     if(studio)studio.prepare()
-    frame=s.editing?studio.fit(ratio):s.indoor?interiorFrame(s.actor||roomFor(s).spawn,w,h,roomUnit,frame,dt,s.reduced,s.zoom):s.ranch?ranchFrame(s,ratio,s.reduced?null:frame,dt):
+    frame=s.editing?studio.fit(ratio):s.indoor?homeFrame(s.actor||roomFor(s).spawn,w,h,roomUnit,frame,dt,s.reduced,s.zoom,BS.scene.interior?.props):s.ranch?ranchFrame(s,ratio,s.reduced?null:frame,dt):
       frameFor(s.actor||spawn,ratio,s.indoor,s.house,s.zoom,s.reduced?null:frame,dt)
     const baseScale=frame.actorScale??1
     s.actorScale=baseScale*(s.heroScale??1)
@@ -5878,6 +5929,7 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
     $('#cover').hidden=true
     canvas.focus({preventScroll:true})
     send({type:'ready'})
+    BS.readyForPose=true
     if(view)world(view)
     for(const l of links)if(l.trigger==='after'&&!l.disabled)setTimeout(()=>fire(l),clamp(l.delay??1500,100,120000))
   }
@@ -6286,14 +6338,21 @@ async function installFurniture(house){
       if((!s.heroHidden&&!!s.actor&&p.depth*u>s.actor.y)!==front)continue
       c.save()
       c.translate(p.x,p.y)
-      if(p.flip)c.scale(-1,1)
+      if(p.kind==='rug'){
+        c.translate(0,-p.height/2)
+        if(p.turn&1)c.transform(0,.5,-2,0,0,0)
+        if(p.turn>=2)c.scale(-1,-1)
+        c.translate(0,p.height/2)
+      }else if(p.flip)c.scale(-1,1)
       if(p.base){
         c.fillStyle='#1d0c2940'
         c.beginPath()
         c.ellipse(0,-p.width*.085,p.width*.48,p.width*.13,0,0,Math.PI*2)
         c.fill()
       }
-      c.drawImage(sprites.get(p.art),-p.width/2,-p.height,p.width,p.height)
+      const sprite=sprites.get(p.art)
+      if(p.cell!=null)c.drawImage(sprite,p.cell%4*192,(p.cell>>2)*192,192,192,-p.width/2,-p.height,p.width,p.height)
+      else c.drawImage(sprite,-p.width/2,-p.height,p.width,p.height)
       c.restore()
     }
     c.restore()
@@ -6312,6 +6371,7 @@ async function estate(){
   if(BS.scene.interior)await installFurniture(house)
   const visitPass=hit=>!live.visiting||BS.scene.kind==='room'||['door','stairs','landing','ranch','farm'].includes(hit?.kind)
   const stick=$('#stick'),near=$('#near'),talk=$('#talk')
+  let lastPose=''
   const game=createEstate(canvas,{
     onRanch:noop,
     onAction(hit){
@@ -6333,6 +6393,10 @@ async function estate(){
       stick.firstElementChild.style.transform='translate('+d.dx*scale+'px,'+d.dy*scale+'px)'
     },
     onTick(dt,state,hit){
+      if(BS.readyForPose&&BS.scene.interior&&state.indoor&&state.actor&&!live.visiting&&!state.actor.walk){
+        const x=Math.round((state.actor.x-65.5)*512/470),y=Math.round(state.actor.y*512/470)
+        if(lastPose!==x+','+y){lastPose=x+','+y;send({type:'pose',x,y})}
+      }
       const text=!state.route.length&&!state.actor?.walk&&visitPass(hit)&&label(hit)
       near.hidden=!text||!stick.hidden
       if(!near.hidden){
@@ -6347,6 +6411,8 @@ async function estate(){
   if(BS.scene.kind==='room'&&!await game.enterHouse(BS.scene.room,BS.fromRoom))throw Error('Room unavailable')
   if(BS.scene.kind==='ranch'&&!await game.enterRanch())throw Error('Ranch unavailable')
   await game.attachStudio(BS,{refresh:noop,hero:noop})
+  const saved=BS.scene.interior?.pose
+  if(saved&&game.state.actor)Object.assign(game.state.actor,{x:65.5+saved.x*470/512,y:saved.y*470/512})
   refresh=async()=>{
     game.state.beds=beds()
     game.state.pens=live.pens

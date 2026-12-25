@@ -137,13 +137,13 @@ function open(section,detail={}){
     const host=sheet('Decorate',section),page=dialog={section,detail}
     const home=current.state.journey.interior
     if(!home){host.textContent='Furniture requires a round with the home collection enabled.';return}
-    const [_,house]=worldGear(current.state),room=Number(sceneId.split('-').at(-1))
+    const [hero,house]=worldGear(current.state),room=Number(sceneId.split('-').at(-1))
     const valid=()=>host.isConnected&&session===current&&dialog===page&&panel.open&&current.state.journey.interior?.token===home.token
     host.textContent='Reading your furniture…'
     return furnitureBag(current,home).then(inventory=>{
       if(!valid())return
       host.replaceChildren()
-      decorate(host,{house,room,decor:home.decor,inventory,mode:'wallet',save:async words=>{
+      decorate(host,{house,room,hero,look:activeOutfit(current.state),pose:detail.pose,decor:home.decor,inventory,mode:'wallet',save:async words=>{
         if(!valid())return false
         const ok=await send(arrangePlan(home,words))
         if(ok&&valid())close()

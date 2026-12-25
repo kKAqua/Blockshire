@@ -8,6 +8,10 @@ const {outfits,headwear,hairStyles,hairColors,eyeColors,raceNames,
   initialLook,paintLook,paintItem,applyLook}=await import(new URL('wardrobe-art.mjs',root))
 const {publishedDesign}=await import(new URL('design.mjs',root))
 const {default:published}=await import(new URL('design/published.mjs',root))
+const studio=new URL(existsSync(new URL('wardrobe-studio/human.mjs',root))?
+  'wardrobe-studio/':'../../../tools/toolbox/studio/',root)
+const {pixels,paint}=await import(new URL('human.mjs',studio))
+const {fixedPixels}=await import(new URL('fixed-races.mjs',studio))
 
 // Keep a pixel buffer in Node to check the masks, frame boundaries and sheets
 // without a browser or a graphics library.
@@ -71,8 +75,26 @@ test('appearance cannot replace race, body or fixed facial features in any direc
   assert.notDeepEqual(pose(0,look),pose(0,{...look,dye:0}))
   assert.notDeepEqual(pose(0,look),pose(0,{...look,iris:8}))
   const plain=pose(0,{...look,outfit:0})
-  assert.ok(plain.includes('#8d9ab8'))
   assert.notDeepEqual(plain,pose(0,{...look,outfit:3}))
+})
+
+test('removing just the outfit restores the Studio body pixel for pixel in every idle and walk frame',()=>{
+  for(const [id,race] of raceNames.entries()){
+    const look={...initialLook(id),outfit:0,bindOutfit:false}
+    const row=published.catalog.find(r=>r.collection==='GenesisCharacters'&&r.id===id)
+    const recipe={...row.components,outfit:0}
+    for(const [name,{stops}] of Object.entries(published.cast[0].clips)){
+      const [dir,action]=name.split('-'),moving=action==='walk'
+      for(const x of new Set(stops.map(([x])=>x))){
+        const phase=x/32-(moving?2:0)
+        const expected=canvas()
+        expected.width=32
+        expected.height=42
+        paint(expected.getContext(),race==='Automata'?fixedPixels(id,dir,phase,moving):pixels(recipe,dir,phase,moving))
+        assert.deepEqual(pose(id,look,dir,phase,moving),expected.pixels,race+' '+name+' '+phase)
+      }
+    }
+  }
 })
 
 test('Zero keeps the mechanical visor and antenna under all five headpieces',()=>{

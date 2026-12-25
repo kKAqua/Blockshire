@@ -44,6 +44,83 @@ async function checkInteriors(){
       assert.equal(await pieces.count(),n)
     }
     await count(2)
+    const save=button(decorate,'Save layout')
+    const tiles=decorate.locator('.home-list .home-tile:visible')
+    // The old grid compressed every row to button height. Its thumbnails
+    // overlapped even though the expected number of DOM nodes was present.
+    async function checkFurnitureLayout(width,height){
+      await page.setViewportSize({width,height})
+      const result=await save.evaluate(async commit=>{
+        await document.fonts.ready
+        const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+        await frame();await frame()
+        const panel=commit.closest('#panel')
+        const stage=panel.querySelector('.home-stage'),list=panel.querySelector('.home-list')
+        const box=el=>el.getBoundingClientRect()
+        const inside=(inner,outer)=>inner.width>0&&inner.height>0&&inner.left>=outer.left-1&&
+          inner.top>=outer.top-1&&inner.right<=outer.right+1&&inner.bottom<=outer.bottom+1
+        const viewport={left:0,top:0,right:innerWidth,bottom:innerHeight}
+        const failures=[]
+        for(const [name,el] of [['room',stage],['list',list],['save',commit]]){
+          const r=box(el)
+          if(!inside(r,viewport)||!inside(r,box(panel)))failures.push([name,r.toJSON()])
+        }
+        const cards=[]
+        for(const tile of list.querySelectorAll('.home-tile')){
+          const r=box(tile),img=tile.querySelector('img'),id=tile.dataset.sku
+          if(!img||!inside(box(img),r))failures.push(['thumbnail outside card',id,r.toJSON(),img&&box(img).toJSON()])
+          for(const other of cards){
+            const horizontal=Math.min(other.r.right,r.right)-Math.max(other.r.left,r.left)
+            const vertical=Math.min(other.r.bottom,r.bottom)-Math.max(other.r.top,r.top)
+            if(horizontal>1&&vertical>1)failures.push(['overlapping cards',other.id,id,horizontal,vertical])
+          }
+          cards.push({r,id})
+        }
+        const before=panel.scrollTop,top=list.scrollTop,stageY=box(stage).y
+        list.scrollTo({top:top?0:list.scrollHeight,behavior:'instant'})
+        await frame()
+        const overflow=getComputedStyle(list).overflowY
+        if(!['auto','scroll'].includes(overflow)||list.scrollTop===top||
+          panel.scrollTop!==before||Math.abs(box(stage).y-stageY)>1){
+          failures.push(['list must scroll independently',overflow,list.clientHeight,list.scrollHeight,top,list.scrollTop])
+        }
+        list.scrollTo({top,behavior:'instant'})
+        return {width:innerWidth,height:innerHeight,tiles:cards.length,failures:failures.slice(0,4)}
+      })
+      assert.ok(Math.abs(result.width-width)<=1&&result.tiles>2&&!result.failures.length,
+        'Furniture layout at '+width+'×'+height+' '+JSON.stringify(result))
+    }
+    await checkFurnitureLayout(1440,900)
+    await checkFurnitureLayout(390,844)
+    await checkFurnitureLayout(1440,900)
+    const cabinet=decorate.locator('.home-stage .home-piece[data-index="1"]')
+    const rotate=button(decorate.locator('.home-side'),'Rotate')
+    await cabinet.click()
+    for(const turn of [1,2,3,0]){
+      await rotate.click()
+      assert.equal(await cabinet.getAttribute('data-turn'),String(turn),
+        'Wardrobe turn '+turn+' · '+await decorate.locator('.home-note').innerText())
+    }
+    const search=decorate.locator('.home-search'),total=await tiles.count()
+    await search.fill('Candle')
+    await tiles.nth(total-1).waitFor({state:'hidden',timeout:4000})
+    await decorate.locator('.home-list .home-tile[data-sku="54"]').waitFor({state:'visible'})
+    assert.ok(await tiles.count()<total,'Candle search did not narrow the catalogue')
+    await search.fill('')
+    await tiles.nth(total-1).waitFor({state:'visible'})
+    assert.equal(await tiles.count(),total)
+    await decorate.locator('.home-tile[data-sku="3"]').click()
+    const board=decorate.locator('.home-stage')
+    const point=await board.evaluate(el=>({x:el.clientWidth*500/768,y:el.clientHeight*350/512}))
+    await board.hover({position:point})
+    await decorate.locator('.home-ghost').waitFor({state:'visible'})
+    await board.click({position:point})
+    await count(3)
+    await button(decorate,'Undo').click()
+    await count(2)
+    await button(decorate,'Redo').click()
+    await count(3)
+    console.log('Desktop and mobile furniture grid, scrolling, four directions, search, preview, placement and undo verified')
     await button(decorate,'Clear room').click()
     await count(0)
     await button(decorate,'Restore basics').click()
@@ -63,6 +140,10 @@ async function checkInteriors(){
     for(const f of page.frames())console.log(f.url().slice(0,150),await f.evaluate(()=>({
       text:document.body.innerText.slice(0,350),
       panel:document.querySelector('#panel')?.outerHTML.slice(0,480),
+      decor:document.querySelector('.home-note')?.textContent,
+      turn:document.querySelector('.home-stage .home-piece[data-index="1"]')?.dataset.turn,
+      catalog:document.querySelector('.home-list')?.childElementCount,
+      viewport:[innerWidth,innerHeight],
       name:document.querySelector('#world')?.getAttribute('aria-label'),
       actions:Array.from(document.querySelectorAll('#placed [role=button]'),n=>n.getAttribute('aria-label')),
       scene:window.BS?.scene?.id

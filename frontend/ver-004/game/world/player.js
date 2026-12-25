@@ -148,6 +148,7 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
     $('#cover').hidden=true
     canvas.focus({preventScroll:true})
     send({type:'ready'})
+    BS.readyForPose=true
     if(view)world(view)
     for(const l of links)if(l.trigger==='after'&&!l.disabled)setTimeout(()=>fire(l),clamp(l.delay??1500,100,120000))
   }
@@ -556,14 +557,21 @@ async function installFurniture(house){
       if((!s.heroHidden&&!!s.actor&&p.depth*u>s.actor.y)!==front)continue
       c.save()
       c.translate(p.x,p.y)
-      if(p.flip)c.scale(-1,1)
+      if(p.kind==='rug'){
+        c.translate(0,-p.height/2)
+        if(p.turn&1)c.transform(0,.5,-2,0,0,0)
+        if(p.turn>=2)c.scale(-1,-1)
+        c.translate(0,p.height/2)
+      }else if(p.flip)c.scale(-1,1)
       if(p.base){
         c.fillStyle='#1d0c2940'
         c.beginPath()
         c.ellipse(0,-p.width*.085,p.width*.48,p.width*.13,0,0,Math.PI*2)
         c.fill()
       }
-      c.drawImage(sprites.get(p.art),-p.width/2,-p.height,p.width,p.height)
+      const sprite=sprites.get(p.art)
+      if(p.cell!=null)c.drawImage(sprite,p.cell%4*192,(p.cell>>2)*192,192,192,-p.width/2,-p.height,p.width,p.height)
+      else c.drawImage(sprite,-p.width/2,-p.height,p.width,p.height)
       c.restore()
     }
     c.restore()
@@ -582,6 +590,7 @@ async function estate(){
   if(BS.scene.interior)await installFurniture(house)
   const visitPass=hit=>!live.visiting||BS.scene.kind==='room'||['door','stairs','landing','ranch','farm'].includes(hit?.kind)
   const stick=$('#stick'),near=$('#near'),talk=$('#talk')
+  let lastPose=''
   const game=createEstate(canvas,{
     onRanch:noop,
     onAction(hit){
@@ -603,6 +612,10 @@ async function estate(){
       stick.firstElementChild.style.transform='translate('+d.dx*scale+'px,'+d.dy*scale+'px)'
     },
     onTick(dt,state,hit){
+      if(BS.readyForPose&&BS.scene.interior&&state.indoor&&state.actor&&!live.visiting&&!state.actor.walk){
+        const x=Math.round((state.actor.x-65.5)*512/470),y=Math.round(state.actor.y*512/470)
+        if(lastPose!==x+','+y){lastPose=x+','+y;send({type:'pose',x,y})}
+      }
       const text=!state.route.length&&!state.actor?.walk&&visitPass(hit)&&label(hit)
       near.hidden=!text||!stick.hidden
       if(!near.hidden){
@@ -617,6 +630,8 @@ async function estate(){
   if(BS.scene.kind==='room'&&!await game.enterHouse(BS.scene.room,BS.fromRoom))throw Error('Room unavailable')
   if(BS.scene.kind==='ranch'&&!await game.enterRanch())throw Error('Ranch unavailable')
   await game.attachStudio(BS,{refresh:noop,hero:noop})
+  const saved=BS.scene.interior?.pose
+  if(saved&&game.state.actor)Object.assign(game.state.actor,{x:65.5+saved.x*470/512,y:saved.y*470/512})
   refresh=async()=>{
     game.state.beds=beds()
     game.state.pens=live.pens

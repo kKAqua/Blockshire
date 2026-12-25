@@ -108,8 +108,11 @@ contract Wardrobe is ERC1155, ReentrancyGuard {
         emit Purchased(msg.sender, item, expectedPrice);
     }
 
-    // Low to high: catalog id (8), x (10), y (9), room (3), mirror,
+    // Low to high: catalog id (8), x (10), y (9), room (3), facing (1),
     // starter. Eight pieces share one word. Free starter fixtures never mint.
+    // Legacy x < 768: x and y are pixels and bit 30 is the mirror flag.
+    // Modular x = 800 + column: each column is 4 px, y's low byte counts
+    // 2 px steps and y's high bit (bit 26) selects the rear pair of views.
     struct Interior {
         address author;
         uint96 version;
@@ -178,7 +181,8 @@ contract Wardrobe is ERC1155, ReentrancyGuard {
             uint32 word = props[i];
             uint8 catalog = uint8(word);
             uint256 floor = (word >> 27) & 7;
-            if (catalog == 0 || floor >= roomCount || ((word >> 8) & 1023) >= 768) revert InvalidPlacement();
+            uint256 x = (word >> 8) & 1023;
+            if (catalog == 0 || floor >= roomCount || (x >= 768 && x < 800) || x >= 992) revert InvalidPlacement();
             if (word >> 31 == 0) {
                 ++counts[catalog];
             } else {

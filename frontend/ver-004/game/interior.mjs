@@ -36,7 +36,7 @@ export function connected(sheet,blocks){
   }
   return !need.length
 }
-export function placement(sheet,p,list){
+export function placement(sheet,p,list,preview=false){
   const {block,walk}=ROOM_PLANS[sheet]
   const peers=list.filter(q=>q!==p&&q.room===p.room)
   const {x,y,width:w,height:h}=p
@@ -66,7 +66,7 @@ export function placement(sheet,p,list){
   if(obstacles.some(other=>overlaps(base,other)))return 'That space is occupied.'
   if(PORTALS[sheet].some(([a,b])=>Math.abs(x-a)/(w*.42+14)+Math.abs(mid-b)/(mid-base[1][1]+14)<1))
     return 'Keep the entrance and landing clear.'
-  if(!connected(sheet,[...obstacles,base]))return 'Leave a path to the exit.'
+  if(!preview&&!connected(sheet,[...obstacles,base]))return 'Leave a path to the exit.'
   return ''
 }
 export async function readInterior(contract,token,at){

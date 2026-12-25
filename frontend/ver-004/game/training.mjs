@@ -362,7 +362,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
     back(null)
     if(section==='decorate'){
       const key=equippedHouse(),room=Number(sceneId.split('-').at(-1))
-      return decorate(host,{house,room,decor:homes.decor(key,house),
+      return decorate(host,{house,room,hero,look:wardrobe.look(hero),pose:detail.pose,decor:homes.decor(key,house),
         inventory:homes.inventory(key,s.furniture,editorMode),mode:editorMode?'editor':'practice',
         save:words=>{
           if(!host.isConnected||ended||key!==equippedHouse()||site!=='room')return false

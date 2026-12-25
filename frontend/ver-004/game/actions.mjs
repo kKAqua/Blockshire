@@ -72,8 +72,9 @@ export function playerAction(a,{target,method,args,farmKey},account){
       const seen=new Set()
       for(const packed of props){
         if(!(validId(packed)&&packed<=0xffffffffn||Number.isInteger(packed)&&packed>=0&&packed<=0xffffffff))return false
-        const p=Number(packed),id=p&255,room=(p>>>27)&7
-        if(!id||((p>>>8)&1023)>=768||room>[0,2,4][type])return false
+        const p=Number(packed),id=p&255,room=(p>>>27)&7,x=(p>>>8)&1023
+        // Wardrobe accepts legacy pixel anchors and 192 four-facing columns.
+        if(!id||(x>=768&&x<800)||x>=992||room>[0,2,4][type])return false
         if(p>>>31){
           if(id>2||room!==[0,2,3][type]||seen.has(id))return false
           seen.add(id)
