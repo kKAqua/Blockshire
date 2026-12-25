@@ -45,6 +45,7 @@ function snapshot(p,realm) {
       integer(hair,11)&&hair>0&&integer(dye,0xffffff)&&integer(iris,8)&&iris>0
     if(face&&integer(outfit,11)&&integer(headwear,5))profile.look={outfit,headwear,hair,dye,iris}
   }
+  if(realm==='practice'&&Array.isArray(p.decor))profile.decor=array(p.decor,64).filter(v=>integer(v,4294967295))
   if(p.name) profile.name = plazaText(p.name,24)
   return profile
 }

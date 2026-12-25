@@ -51,6 +51,13 @@ function source(name){
     s=patched(s,'drawCrop(ctx,u,v,b.kind,b.phase,t)',"if(b.dead){ctx.save();ctx.filter='grayscale(1) brightness(.7)';drawCrop(ctx,u,v,b.kind,2,0);ctx.restore()}else drawCrop(ctx,u,v,b.kind,b.phase,t)")
     s=patched(s,'add(y,()=>layer(()=>{', 'add(y,()=>layer(()=>{\n      if(b.locked)return drawLock(ctx,u,v,b.next)')
     s=patched(s,'if(b.phase===3&&s.fx)sparkle', 'drawBedTag(ctx,u,v,b,t,i)\n      if(b.phase===3&&s.fx)sparkle')
+    s=patched(s,'    roomLights(c,s,room,t)',`    BS.paintFurniture?.(c,s,false)
+    if(!BS.paintFurniture)roomLights(c,s,room,t)`)
+    s=patched(s,'  // A foreground silhouette',`  if(BS.paintFurniture){
+    BS.paintFurniture(c,s,true)
+    roomLights(c,s,room,t)
+  }
+  // A foreground silhouette`)
     s=patched(s,'board?load(', 'board&&!BS.hasFacade?load(')
   }
   if(name==='estate/studio.mjs'){

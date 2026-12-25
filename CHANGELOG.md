@@ -2,7 +2,15 @@
 
 [仓库首页](README.md) · [版本归档](docs/versions.md)
 
-按时间从早到晚排列，日期使用新加坡时间（UTC+8）。RC 表示发布候选版。前三轮已部署至 Base Sepolia 测试网，Ver. 004 可在 Editor 试玩。
+## 2026-12-25 · Ver. 004 小屋布置、服装店与家具店
+
+- [三种房屋、九个室内场景](docs/ver-004/FURNITURE.zh-CN.md)拆分为建筑底图和独立家具。三间卧室免费提供床与 C 款布帘衣柜，点击衣柜进入换衣间。房屋转手时家具留在原钱包。
+- 广场南侧新增[服装店](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=tailor)和[家具店](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&spot=furnisher)。首批目录含 11 款衣物、5 款头饰和 64 款家具。管理员可逐款设置售价、销售上限和上下架。玩家购买一件时，SEED 全额入库并铸造对应的 ERC-1155。
+- [NFT Studio](https://kkaqua.github.io/Blockshire/toolbox/studio/?studio=shops)可预览定稿素材，Dashboard 和 Editor 共用预览设置。公开试玩不签名。链上商店和房屋布局功能待独立部署新轮次。
+
+## 历史版本
+
+历史记录按时间从早到晚排列，日期使用新加坡时间（UTC+8）。RC 表示发布候选版。前三轮已部署至 Base Sepolia 测试网，Ver. 004 可在 Editor 试玩。
 
 | 日期 | 版本 | 核心变化 | 状态 |
 | --- | --- | --- | --- |

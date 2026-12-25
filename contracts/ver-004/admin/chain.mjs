@@ -57,7 +57,7 @@ const allowed = {
   TalentLogic: ['setEffectBps', 'setFill', 'setDurability', 'setMaterialCost'],
   TalentBook: ['editRaceChecked', 'editDesignChecked'],
   MintController: ['configureChecked', 'mintStock'],
-  Wardrobe: ['mint'],
+  Wardrobe: ['mint','configure'],
   OfficialStore: [...withdrawalMethods,'listChecked', 'burnProduce', 'setPriceChecked', 'setBudgetChecked','setAnimalTerms'],
   NpcBoard: ['addNpc', 'editNpc', 'removeNpc', 'setBudgets', 'setQuestScale', 'setQuestTerms'],
   RoundPolicy: ['setPaused','setSpeed','setWishLimits','setMaxLifespan'],
@@ -181,7 +181,7 @@ export function indexEvents(s, logs, contracts, addresses) {
         s.wardrobeIssued[id]=add(s.wardrobeIssued[id],quantities[i])
         s.history.push({contract,event:name,block:log.blockNumber,tx:log.transactionHash,
           item:Number(id),recipient:a[2],quantity:String(quantities[i]),operator:a[0],
-          label:'装扮发行 · #'+id+' × '+quantities[i]+' → '+a[2],detail:readable(a.toObject(true))})
+          label:(id>1000?'家具':'装扮')+'发行 · #'+id+' × '+quantities[i]+' → '+a[2],detail:readable(a.toObject(true))})
       })
       continue
     }
@@ -891,10 +891,17 @@ export async function openRound(wallet, data, m, account) {
       if(!(op.target==='MonetaryPolicy'&&['settle','releaseReserve'].includes(op.method)))
         check((await c[role(op.target)].owner()) === account, '当前钱包没有该操作权限')
       if(op.target==='Wardrobe'){
-        check(c.Wardrobe&&op.block===state.block&&op.args.length===3,'请刷新并核对本轮装扮合约')
-        const [to,item,quantity]=op.args
-        check(addr(to)===to&&data.wardrobe.items.some(x=>x.id===item)&&
-          decimal(quantity)===quantity&&quantity!=='0','收件地址、款式或铸造数量无效')
+        check(c.Wardrobe&&op.block===state.block,'请刷新并核对本轮装扮合约')
+        const known=id=>data.wardrobe.goods?.some(x=>x.id===id)
+        if(op.method==='configure'){
+          const [item,price,cap,active]=op.args
+          check(op.args.length===4&&known(item)&&Number.isInteger(price)&&price>0&&price<=240000&&
+            Number.isInteger(cap)&&cap>0&&cap<=4294967295&&typeof active==='boolean','请核对款式、售价和销售上限')
+        }else{
+          const [to,item,quantity]=op.args
+          check(op.method==='mint'&&op.args.length===3&&addr(to)===to&&known(item)&&
+            decimal(quantity)===quantity&&quantity!=='0','收件地址、款式或铸造数量无效')
+        }
         await verifyWardrobe()
       }
       if(op.target==='PaidDraw'){
@@ -967,6 +974,7 @@ export async function openRound(wallet, data, m, account) {
         const [id] = op.args,
           reg = c.AttributeRegistry
         const context = async (at) => {
+          if(op.target==='Wardrobe'&&op.method==='configure')return c.Wardrobe.listings(id,at)
           if(op.target==='Wardrobe')return c.Wardrobe.balanceOf(id,op.args[1],at)
           if(op.method==='listChecked'&&op.restock)return c.OfficialStore.stock(id,op.args[1],at)
           if(op.target==='VillageEconomy'){

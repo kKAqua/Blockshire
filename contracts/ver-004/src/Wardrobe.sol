@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {IERC20, SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {ERC1155} from "@openzeppelin/contracts/token/ERC1155/ERC1155.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
@@ -13,7 +14,17 @@ interface IWearer {
     function wardrobe() external view returns (address);
 }
 
+interface IDecorHouses {
+    function ownerOf(uint256 house) external view returns (address);
+    function outflow(address player, uint256 house) external view returns (uint256);
+}
+
 interface IWardrobeGame {
+    function seed() external view returns (IERC20);
+    function treasury() external view returns (address);
+    function houses() external view returns (IDecorHouses);
+    function active(address player) external view returns (bool);
+    function checkOpen(uint8 module) external view;
     function owner() external view returns (address);
 }
 
@@ -37,7 +48,7 @@ contract Wardrobe is ERC1155, ReentrancyGuard {
     mapping(uint256 => Look) private saved;
     mapping(uint256 => bool) public issued;
     mapping(uint256 => uint256) public revision;
-    mapping(address => mapping(uint256 => uint256)) public worn;
+    mapping(address => mapping(uint256 => uint256)) private equipped;
     event Dressed(uint256 indexed id, uint256 revision);
     error Unauthorized();
     error InvalidLook();
@@ -56,7 +67,156 @@ contract Wardrobe is ERC1155, ReentrancyGuard {
     }
 
     function _valid(uint256 item) private pure returns (bool) {
-        return (item >= 1 && item <= 11) || (item >= 101 && item <= 105);
+        return (item >= 1 && item <= 11) || (item >= 101 && item <= 105) || (item >= 1001 && item <= 1255);
+    }
+
+    // One ERC-1155 inventory per round. The two shop windows use disjoint
+    // ranges. The cap counts paid mints, not founder clothing or admin grants.
+    struct Listing {
+        uint64 price; // whole SEED
+        uint64 cap;
+        uint64 sold;
+        bool active;
+    }
+    mapping(uint256 => Listing) public listings;
+    event Listed(uint256 indexed item, uint64 price, uint64 cap, bool active);
+    event Purchased(address indexed buyer, uint256 indexed item, uint64 price);
+    error InvalidTerms();
+
+    function configure(uint256 item, uint64 price, uint64 cap, bool active) external nonReentrant {
+        if (msg.sender != game.owner() || characters.wardrobe() != address(this)) revert Unauthorized();
+        Listing storage row = listings[item];
+        if (!_valid(item) || price == 0 || price > 240_000 || cap == 0 || cap > type(uint32).max
+            || cap < row.sold) revert InvalidTerms();
+        row.price = price;
+        row.cap = cap;
+        row.active = active;
+        emit Listed(item, price, cap, active);
+    }
+
+    function buy(uint256 item, uint64 expectedPrice) external nonReentrant {
+        if (characters.wardrobe() != address(this) || !game.active(msg.sender)) revert Unauthorized();
+        game.checkOpen(4);
+        Listing storage row = listings[item];
+        if (!row.active || row.sold >= row.cap) revert Unavailable();
+        if (row.price != expectedPrice) revert Stale();
+        ++row.sold;
+        // Existing admission treasury. The normal monetary close sweeps
+        // receipts, with no second tax, new supply or shop-owned SEED.
+        SafeERC20.safeTransferFrom(game.seed(), msg.sender, game.treasury(), uint256(expectedPrice) * 1 ether);
+        _mint(msg.sender, item, 1, "");
+        emit Purchased(msg.sender, item, expectedPrice);
+    }
+
+    // Low to high: catalog id (8), x (10), y (9), room (3), mirror,
+    // starter. Eight pieces share one word. Free starter fixtures never mint.
+    struct Interior {
+        address author;
+        uint96 version;
+        uint256 departure;
+        uint32[] props;
+    }
+    mapping(uint256 => Interior) private interiors;
+    event Arranged(address indexed player, uint256 indexed house, uint256 version);
+    error InvalidPlacement();
+
+    // PropertyCollection.outflow increments on any real departure, even
+    // when an owner reacquires the same house. A sold house cannot display
+    // or reserve the previous owner's furniture. No property transfer hook
+    // or call into a recipient wallet is required. One word per distinct
+    // house using this item, independent of inventory size and other players.
+    struct Placement {
+        uint64 house;
+        uint8 units;
+        uint184 departure;
+    }
+    mapping(address => mapping(uint256 => Placement[])) private placed;
+
+    function layout(uint256 house) external view returns (uint256 revision, uint32[] memory props) {
+        Interior storage scene = interiors[house];
+        if (scene.author == address(0) || game.houses().outflow(scene.author, house) != scene.departure) {
+            return (0, new uint32[](0));
+        }
+        return (scene.version, scene.props);
+    }
+
+    function worn(address player, uint256 item) public view returns (uint256 units) {
+        if (item <= 1000) return equipped[player][item];
+        Placement[] storage slots = placed[player][item];
+        if (slots.length == 0) return 0;
+        IDecorHouses houses = game.houses();
+        for (uint256 i; i < slots.length; ++i) {
+            Placement memory p = slots[i];
+            if (houses.outflow(player, p.house) == p.departure) units += p.units;
+        }
+    }
+
+    // Replace the count in this house. Compact stale slots on writes so
+    // selling and redecorating a series of houses cannot grow a history scan.
+    function _place(IDecorHouses houses, uint256 item, uint256 house, uint256 departure, uint8 count) private {
+        Placement[] storage slots = placed[msg.sender][item];
+        uint256 total = count;
+        for (uint256 i; i < slots.length;) {
+            Placement memory p = slots[i];
+            if (p.house == house || houses.outflow(msg.sender, p.house) != p.departure) {
+                slots[i] = slots[slots.length - 1];
+                slots.pop();
+            } else {
+                total += p.units;
+                ++i;
+            }
+        }
+        if (total > balanceOf(msg.sender, item)) revert Unavailable();
+        if (count != 0) slots.push(Placement(uint64(house), count, uint184(departure)));
+    }
+
+    function _countProps(uint32 design, uint32[] calldata props, uint8[256] memory counts) private pure {
+        uint256 fixtures;
+        uint256 roomCount = design * 2 + 1;
+        uint256 bedroom = design == 0 ? 0 : design + 1;
+        for (uint256 i; i < props.length; ++i) {
+            uint32 word = props[i];
+            uint8 catalog = uint8(word);
+            uint256 floor = (word >> 27) & 7;
+            if (catalog == 0 || floor >= roomCount || ((word >> 8) & 1023) >= 768) revert InvalidPlacement();
+            if (word >> 31 == 0) {
+                ++counts[catalog];
+            } else {
+                // One freely repositionable bed and one curtain wardrobe.
+                if (floor != bedroom || catalog > 2 || (fixtures & catalog) != 0) revert InvalidPlacement();
+                fixtures |= catalog;
+            }
+        }
+    }
+
+    function arrange(uint256 house, uint32[] calldata props, uint256 expectedRevision) external nonReentrant {
+        IDecorHouses houses = game.houses();
+        if (characters.wardrobe() != address(this) || houses.ownerOf(house) != msg.sender) revert Unauthorized();
+        uint256 departure = houses.outflow(msg.sender, house);
+        if (uint32(house) > 2 || house > type(uint64).max || departure > type(uint184).max || props.length > 64) {
+            revert InvalidPlacement();
+        }
+        Interior storage scene = interiors[house];
+        bool current = scene.author == msg.sender && scene.departure == departure;
+        if (expectedRevision != (current ? scene.version : 0)) revert Stale();
+        uint8[256] memory counts;
+        _countProps(uint32(house), props, counts);
+        // Update each distinct paid SKU once, including the ones removed.
+        uint256 seen;
+        uint256 previous = current ? scene.props.length : 0;
+        for (uint256 i; i < props.length + previous; ++i) {
+            uint32 word = i < props.length ? props[i] : scene.props[i - props.length];
+            if (word >> 31 != 0) continue;
+            uint8 catalog = uint8(word);
+            uint256 bit = uint256(1) << catalog;
+            if ((seen & bit) != 0) continue;
+            seen |= bit;
+            _place(houses, 1000 + uint256(catalog), house, departure, counts[catalog]);
+        }
+        scene.author = msg.sender;
+        scene.departure = departure;
+        scene.props = props;
+        emit Arranged(msg.sender, house, ++scene.version);
     }
 
     // The order is GenesisPlan.raceName. Race is always read from identity,
@@ -126,12 +286,12 @@ contract Wardrobe is ERC1155, ReentrancyGuard {
     }
 
     function _release(address player, Look memory value) private {
-        if (value.outfit != 0) --worn[player][value.outfit];
-        if (value.headwear != 0) --worn[player][100 + value.headwear];
+        if (value.outfit != 0) --equipped[player][value.outfit];
+        if (value.headwear != 0) --equipped[player][100 + value.headwear];
     }
 
     function _reserve(address player, uint256 item) private {
-        if (++worn[player][item] > balanceOf(player, item)) revert Unavailable();
+        if (++equipped[player][item] > balanceOf(player, item)) revert Unavailable();
     }
 
     function transition(address from, address to, uint256 id) external nonReentrant {
@@ -161,7 +321,7 @@ contract Wardrobe is ERC1155, ReentrancyGuard {
         if (value.outfit != 0) items[0] = value.outfit;
         if (value.headwear != 0) items[n - 1] = 100 + value.headwear;
         for (uint256 i; i < n; ++i) {
-            ++worn[to][items[i]];
+            ++equipped[to][items[i]];
             amounts[i] = 1;
         }
         if (from == address(0)) _mintBatch(to, items, amounts, "");
@@ -175,7 +335,7 @@ contract Wardrobe is ERC1155, ReentrancyGuard {
         // Test final balances, including when a batch repeats one token ID.
         if (from != address(0)) {
             for (uint256 i; i < ids.length; ++i) {
-                if (balanceOf(from, ids[i]) < worn[from][ids[i]]) revert Unavailable();
+                if (balanceOf(from, ids[i]) < worn(from, ids[i])) revert Unavailable();
             }
         }
     }
@@ -193,6 +353,14 @@ contract Wardrobe is ERC1155, ReentrancyGuard {
 
     function uri(uint256 item) public pure override returns (string memory) {
         if (!_valid(item)) revert InvalidLook();
+        if (item > 1000) {
+            bytes memory furniture = abi.encodePacked('{"name":"BlockShire Furniture #', Strings.toString(item),
+                '","image":"https://kkaqua.github.io/Blockshire/ver-004/play/furniture-items/', Strings.toString(item),
+                '.png","description":"Placeable furniture. No gameplay bonuses.",',
+                '"attributes":[{"trait_type":"Slot","value":"Furniture"},{"trait_type":"Design","value":',
+                Strings.toString(item - 1000), '}]}');
+            return string.concat("data:application/json;base64,", Base64.encode(furniture));
+        }
         bytes memory json = abi.encodePacked('{"name":"', _name(item),
             '","image":"https://kkaqua.github.io/Blockshire/ver-004/play/wardrobe-items/', Strings.toString(item),
             '.svg","description":"BlockShire cosmetic. No gameplay effects.","attributes":[{"trait_type":"Slot","value":"',

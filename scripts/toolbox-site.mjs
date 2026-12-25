@@ -5,6 +5,7 @@ import {resolve,join,dirname} from 'node:path'
 import {createHash} from 'node:crypto'
 import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
+import {stageInteriors} from './toolbox-interiors.mjs'
 
 const [buildDir,siteDir]=process.argv.slice(2)
 assert(buildDir&&siteDir,'Supply the completed toolbox build and a separate Pages checkout')
@@ -103,9 +104,12 @@ for(const path of changed){
   }else if(path==='toolbox/economy-ui.mjs'||path==='toolbox/assets/assets.mjs'){
     write(at(path),pin(read(src),p=>p))
   }else if(path==='editor/workspace.mjs'){
-    write(at(path),read(src).replace(/ver-004\/play\/editor\.html\?v=[\w.-]+/g,'ver-004/play/editor.html?v='+revision))
+    write(at(path),read(src)
+      .replace(/ver-004\/play\/editor\.html\?v=[\w.-]+/g,'ver-004/play/editor.html?v='+revision)
+      .replace('new URLSearchParams({v: release.build})',"new URLSearchParams({v:candidate?'"+revision+"':release.build})"))
   }else copy(src,at(path))
 }
+stageInteriors(site,revision)
 for(const p of ['toolbox/studio/index.html','toolbox/assets/index.html','editor/index.html','ver-004/index.html']){
   assert(read(at(p)).includes('bridge.js?v='+revision),'Missing shared bridge at '+p)
 }

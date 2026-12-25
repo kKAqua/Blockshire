@@ -5,6 +5,48 @@ const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',hea
 const context=await browser.newContext()
 const pages=[],errors=[]
 
+async function checkInteriors(){
+  const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'})
+  try{
+    const loaded=new Set()
+    page.on('response',r=>{if(r.ok())loaded.add(new URL(r.url()).pathname)})
+    await page.goto(base+'/editor/?version=004&scene=room-0-0',{waitUntil:'domcontentloaded'})
+    const design=page.frameLocator('#design iframe[src*="app-004.html"]')
+    const link=design.locator('#arrange-room[href*="interior=0-0"]')
+    await link.waitFor({timeout:45000})
+    await design.locator('#loading').waitFor({state:'hidden'})
+    for(const name of ['interiors/hearth-room.webp','furniture-items/1001.png','furniture-items/1002.png']){
+      assert(loaded.has('/ver-004/play/'+name),'Editor DESIGN did not load '+name)
+    }
+    const href=await link.evaluate(el=>el.href)
+    assert.equal(new URL(href).origin,new URL(base).origin)
+    await page.goto(href,{waitUntil:'domcontentloaded'})
+    const game=page.frameLocator('iframe[src*="ver-004/play/editor.html"]')
+    const scene=game.frameLocator('iframe[src*="world/scene.html"]')
+    const button=(root,name)=>root.getByRole('button',{name,exact:true})
+    await button(scene,'Dressing Room').click({timeout:45000})
+    const wardrobe=game.locator('#panel[open][data-section=wardrobe]')
+    await wardrobe.locator('.wd-room').waitFor()
+    await wardrobe.locator('#dismiss').click()
+    await wardrobe.waitFor({state:'hidden'})
+    await button(scene,'Decorate').click()
+    const decorate=game.locator('#panel[open][data-section=decorate]')
+    const count=async n=>{
+      const stage=decorate.locator('.home-stage')
+      await stage.waitFor()
+      const pieces=stage.locator('.home-piece')
+      await pieces.nth(1).waitFor({state:n?'attached':'detached'})
+      assert.equal(await pieces.count(),n)
+    }
+    await count(2)
+    await button(decorate,'Clear room').click()
+    await count(0)
+    await button(decorate,'Restore basics').click()
+    await count(2)
+    console.log('Editor DESIGN → cabin → curtain wardrobe → clear and restore starter furniture verified')
+  }finally{await page.close()}
+}
+
 // Each entry gets a fresh context: no saved Editor draw, game or toolbox draft.
 async function checkGrove(editor){
   const path=editor?'/editor/?view=play&version=004':'/ver-004/play/'
@@ -145,6 +187,7 @@ async function checkGrove(editor){
 try{
   await checkGrove(false)
   await checkGrove(true)
+  await checkInteriors()
   for(const path of ['/ver-004/?asset=Farm%2F1%2F5000#nfts','/toolbox/assets/?asset=Farm%2F1%2F5000','/editor/?view=play&version=004&plaza=1&spot=fishery','/toolbox/studio/']){
     const page=await context.newPage()
     pages.push(page)
@@ -218,6 +261,34 @@ try{
   assert.deepEqual(await studio.locator('#wardrobeItems li').evaluateAll(list=>list.map(el=>[
     el.querySelector('small').textContent.slice(1),el.querySelector('canvas').toDataURL()])),catalog)
   console.log('All 16 wardrobe IDs and pixel tiles agree in Dashboard and NFT Studio')
+  const prop=admin.locator('img[data-prop="1002"]')
+  await prop.evaluate(img=>img.decode())
+  const furnitureCount=await admin.locator('img[data-prop]').count()
+  assert.ok(furnitureCount>2)
+  assert.equal(await admin.locator('[data-act=offerGoods]').count(),16+furnitureCount)
+  await studio.goto(base+'/toolbox/studio/?studio=shops&item=1002',{waitUntil:'domcontentloaded'})
+  const article=studio.locator('.shop-stage img')
+  await article.evaluate(img=>img.decode())
+  assert.equal(await article.getAttribute('src'),await prop.getAttribute('src'))
+  assert.equal(await studio.locator('.shop-pieces button').count(),furnitureCount)
+  await admin.evaluate(()=>BS.saveBoutique('1002',{price:73,cap:5,sold:1,active:true},0))
+  await studio.getByText(/Editor listing.*73 SEED/).waitFor({timeout:12000})
+  for(const [spot,shop] of [['tailor','Clothing Shop'],['furnisher','Furniture Shop']]){
+    await editor.goto(base+'/editor/?view=play&version=004&plaza=1&spot='+spot,{waitUntil:'domcontentloaded'})
+    const game=editor.frameLocator('iframe[src*="ver-004/play/editor.html"]')
+    const scene=game.frameLocator('iframe[src*="world/scene.html"]')
+    const talk=scene.locator('#talk').filter({hasText:shop})
+    await talk.waitFor({state:'visible',timeout:30000})
+    await talk.evaluate(el=>el.click())
+    const store=game.locator('#panel[open][data-section=boutique]')
+    await store.locator('.bt-card').first().waitFor({timeout:20000})
+    assert.equal(await store.locator('.bt-card').count(),spot==='tailor'?16:furnitureCount)
+    if(spot==='furnisher'){
+      const curtains=store.locator('.bt-card').filter({hasText:'Curtain wardrobe'})
+      assert.match(await curtains.textContent(),/73 SEED/)
+    }
+  }
+  console.log('Both plaza storefronts, furniture artwork and Dashboard listing sync verified')
   await editor.goto(base+'/editor/?view=play&version=004&wardrobe=1',{waitUntil:'domcontentloaded'})
   const fitting=editor.frameLocator('iframe[src*="ver-004/play/editor.html"]').locator('#panel[open][data-section=wardrobe]')
   await fitting.locator('.wd-room').waitFor({timeout:30000})

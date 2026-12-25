@@ -67,7 +67,11 @@ export function practiceWardrobe(source){
     for(const [id,look] of looks)result=applyLook(result,id,look)
     return result
   }
-  return {inventory:Object.freeze(inventory),characters,
+  return {get inventory(){return Object.freeze({...inventory})},characters,
+    acquire(id){
+      if(!Object.hasOwn(inventory,id))throw Error('Not a wardrobe item.')
+      inventory[id]++
+    },
     look(hero){
       const look=saved.get(Number(hero))
       if(!look)return

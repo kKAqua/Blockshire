@@ -81,7 +81,10 @@ export function extendPlaza(source){
     return [x+rx*Math.cos(a),y-ry*Math.sin(a)]
   })
   const market=${JSON.stringify(counter.map(([x,y])=>[x+tradeX,y+tradeY]))}
-  const islands=[oval(1156,680,238,132,32),market]`)
+  // Paired booths border the south lane. Keep the space below the signs
+  // open for keyboard arrivals and a clear path down to the farm exit.
+  const booth=x=>[[x-99,1172],[x-83,1158],[x+83,1158],[x+99,1172],[x+99,1216],[x+78,1224],[x-78,1224],[x-99,1216]]
+  const islands=[oval(1156,680,238,132,32),market,booth(892),booth(1310)]`)
   patch('const edge=rim.map(([x,y],i)=>{\n    const [u,v]=rim[(i+1)%n]',`const edges=loop=>loop.map(([x,y],i)=>{
     const [u,v]=loop[(i+1)%loop.length]`)
   patch('  function can(x,y){\n    if(!Number.isFinite(x)',`  const edge=edges(rim).concat(islands.flatMap(edges))
@@ -135,7 +138,7 @@ export function extendPlaza(source){
       const rise=dx&&player.y>=640&&(x>=2050||player.x>=2050)&&(x<=2470||player.x<=2470)
         ?bridgeHeight(x)-bridgeHeight(player.x):0
       const y=player.y+dy*step+rise`)
-  patch("const points={","const points={news:[466,656,'back'],")
+  patch("const points={","const points={tailor:[892,1265,'back'],furnisher:[1310,1265,'back'],news:[466,656,'back'],")
   patch("forge:[967,383,'right']", "forge:[1998,462,'back'],smith:[1928,654,'back']")
   patch(/forge:\[\[996,266\].*\]\],/,`smith:[[1759,531],[1784,480],[1883,435],[1887,400],[1935,381],[1939,409],[1951,410],[1989,451],[1976,492],[2020,518],[2023,554],[1914,612],[1804,609],[1758,571]],
   forge:[[1532,314],[1568,130],[1679,127],[1730,70],[1788,19],[1837,46],[1894,83],[1960,200],[2042,244],[2040,395],[2080,437],[2086,476],[2046,504],[1953,511],[1906,467],[1726,474],[1522,458]],`)
@@ -166,11 +169,14 @@ function hit(x,y,hosts){`)
   patch('  // Never mutate the shared NPC catalogue.',`  const original=plazaGround(board,woodland,smithy,quarter,streets.woodpath)
   const square=createSquare({scene,BS,people,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches})
   // Never mutate the shared NPC catalogue.`)
+  patch('  const square=createSquare({scene,BS,people,reduced:',`  const openMerchant=open
+  open=id=>id==='tailor'||id==='furnisher'?square.inspect(id):openMerchant(id)
+  const square=createSquare({scene,BS,people,reduced:`)
   patch('if(request===id)bg=image','if(request===id)bg=path?plazaGround(image,woodland,smithy,quarter,streets.woodpath):original')
   patch('if(!p.ambient)spots[id]=p.moved',`const shift=offsets[id]||[0,0]
       p.x+=shift[0];p.y+=shift[1]
       if(!p.ambient)spots[id]=p.moved`)
-  patch(/const caption=id=>id==='inn'\?[^\n]*/, `const caption=id=>id==='discard'?'Trash Bin':id==='wish'?'Wishing Pool':id.startsWith('player:')?'View character':id==='inn'||id==='forge'?'Enter '+tip(id):tip(id)`)
+  patch(/const caption=id=>id==='inn'\?[^\n]*/, `const caption=id=>id==='tailor'?'Clothing Shop':id==='furnisher'?'Furniture Shop':id==='discard'?'Trash Bin':id==='wish'?'Wishing Pool':id.startsWith('player:')?'View character':id==='inn'||id==='forge'?'Enter '+tip(id):tip(id)`)
   patch('const target=(x,y)=>state.pet>=0&&beasts[state.pet]&&hypot(x-pet.x,y-pet.y+21)<24?\'camp\':hit(x,y,hosts)',`const target=(x,y)=>square.pick(x,y,player,heroScale)||hit(x,y,hosts)`)
   patch('const sx=Number.isFinite(spawn?.x)?spawn.x:756,sy=Number.isFinite(spawn?.y)?spawn.y:668',`const [sx,sy]=square.arrival(spawn)`)
   // Fit a whole storefront on narrow screens, without shrinking the wide view.

@@ -523,6 +523,55 @@ function label(hit){
   }
   return farmLabels[hit.kind]||hit.destination||''
 }
+// Each iframe owns one transient room. Replace only the collider and light
+// lists of this room. Landings, native passages and camera stay authored.
+async function installFurniture(house){
+  const {scene}=BS,{plan,props}=scene.interior
+  const {homes}=use('estate/rooms.mjs')
+  const {roomUnit:u,roomLeft:x0}=use('estate/layout.mjs')
+  const room=homes[house][scene.room]
+  const point=([x,y])=>[x0+x*u,y*u]
+  room.walk=plan.walk.map(point)
+  room.front=plan.front.map(([y,poly])=>[y*u,poly.map(point)])
+  room.block=plan.block.map(poly=>poly.map(point))
+  room.lights=plan.lights.map(([x,y,r,k])=>[...point([x,y]),r*u,k])
+  const seen=new Map()
+  for(const p of props){
+    if(p.base)room.block.push(p.base.map(point))
+    if(p.glow)room.lights.push([...point([p.x,p.y-p.height*.68]),p.glow*u,'warm'])
+    if(!seen.has(p.art))seen.set(p.art,BS.raster(p.art))
+  }
+  const sprites=new Map(await Promise.all([...seen].map(async ([k,img])=>[k,await img])))
+  BS.paintFurniture=(c,s,front)=>{
+    if(s.customBG)return
+    c.save()
+    c.translate(x0,0);c.scale(u,u)
+    c.imageSmoothingEnabled=false
+    for(const p of props){
+      if((!s.heroHidden&&!!s.actor&&p.depth*u>s.actor.y)!==front)continue
+      c.save()
+      c.translate(p.x,p.y)
+      if(p.flip)c.scale(-1,1)
+      if(p.base){
+        c.fillStyle='#1d0c2940'
+        c.beginPath()
+        c.ellipse(0,-p.width*.085,p.width*.48,p.width*.13,0,0,Math.PI*2)
+        c.fill()
+      }
+      c.drawImage(sprites.get(p.art),-p.width/2,-p.height,p.width,p.height)
+      c.restore()
+    }
+    c.restore()
+  }
+  if(!BS.visiting&&!scene.interior.sleeping){
+    const button=document.createElement('button')
+    button.type='button'
+    button.textContent='Decorate'
+    button.style.cssText='position:absolute;right:14px;top:26%;z-index:3;box-shadow:0 3px #351e28'
+    button.onclick=()=>send({type:'link',id:'game:decorate'})
+    document.body.append(button)
+  }
+}
 async function estate(){
   const {createEstate}=use('estate/controller.mjs')
   const {kinds}=use('estate/geometry.mjs')
@@ -533,6 +582,7 @@ async function estate(){
       wet:!!plot?.used&&!plot?.dead&&isRaining(),kind:kinds[plot?.crop]??null,dead:!!plot?.dead,
       phase:!plot?.used?0:plot.dead?0:plot.mature?3:Number(plot.percent)>=35?2:1}
   })
+  if(BS.scene.interior)await installFurniture(house)
   const visitPass=hit=>!live.visiting||BS.scene.kind==='room'||['door','stairs','landing','ranch','farm'].includes(hit?.kind)
   const stick=$('#stick'),near=$('#near'),talk=$('#talk')
   const game=createEstate(canvas,{

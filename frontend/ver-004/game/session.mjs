@@ -1,3 +1,4 @@
+import {readInterior} from './interior.mjs'
 import {bindWardrobe,readWardrobe} from './wardrobe-wallet.mjs'
 import {readBeer} from './beer.mjs'
 import {readVitals} from './vitality.mjs'
@@ -170,6 +171,10 @@ export async function loadState(c,a,account,provider,rows,selection) {
   }
   if(c.Wardrobe)journey.wardrobe=await readWardrobe(c,account,journey,at)
   const farmRoster=await readFarmRoster(c,account,at,journey.draws?.[2],rows,selection,journey.draws)
+  const equippedHome=journey.draws?.[1]?.equippedToken
+  if(c.Wardrobe?.layout&&equippedHome!=null&&Number(journey.draws[1].equipped)<3){
+    journey.interior=await readInterior(c.Wardrobe,equippedHome,at)
+  }
   c=farmView(c,account,farmRoster?.active)
   const playing=farmRoster?.active!==undefined?await c.Homestead.canPlay(account,at):playingNow
   if(!playing) {

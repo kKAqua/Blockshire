@@ -26,6 +26,15 @@ node scripts/verify-wishing-pool.mjs --rpc "$BASE_SEPOLIA_RPC" --base-sha256 "$B
 
 复核 `wishingPool.address` 和 `wishingPool.codeHash` 后，再用扩展清单固定玩家端摘要。未通过核验时禁用许愿及垃圾箱相关签名。
 
+## 广场商店和室内布置验收
+
+服装店和家具店共用上述 Wardrobe 地址及 ERC-1155 余额。首次接入需要包含本次实现的新轮次，既有部署无法原地升级。用同一轮次的构建核对两家店、角色合集及许愿池。服装 ID 为 1–11，头饰为 101–105，家具为 1001–1255。家具图像按合约 ID 发布到 `play/furniture-items/<id>.png`。
+
+- 确认素材和目录后，由 Genesis 管理员调用 `configure(item, price, cap, active)`。每件定价为 1–240,000 的整数 SEED，累计销售上限为 1–4,294,967,295。合约初始没有开放任何款式。下架再上架保留已售计数，销售上限不能低于已售数。初始装备和管理员赠送单独统计，销售上限不代表 NFT 总供应上限。
+- 已激活钱包对已验证的 Wardrobe 地址授权本次应付的 SEED 最小单位，调用 `buy(item, expectedPrice)` 买一件。检查 `Purchased` 和 `TransferSingle`、钱包实收与金库实收。费用全额转入 Genesis Treasury，沿用日结归集。暂停模块 4、价格不符、售罄或收件合约拒收时整笔购买回滚。单独签署的代币授权不会随失败的购买撤回。
+- `layout(house)` 用完整房屋 token ID 读取版本和摆件，版本 0 表示默认房间，非零版本的空数组表示主动清空。仅持有人能调用 `arrange(house, props, expectedRevision)`。每座房屋最多 64 件。每个 uint32 从低到高为款式编号 8 位、横坐标 10 位、纵坐标 9 位、房间编号 3 位、镜像标志 1 位、基础家具标志 1 位。非基础家具对应合约 ID 为 1000 加款式编号。卧室各允许一张基础床和一个基础布帘衣柜，不产生 NFT。
+- 用同款不同序号的两间房验收。已摆放的 NFT 留在原钱包，`worn(wallet, item)` 汇总各房屋占用数量，收起后才能单独转出。转让房屋时依据房屋合约的 `outflow` 使原布局失效，家具立刻释放给原钱包。新持有人看到默认布局。买回房屋不会复活之前的摆放记录。
+
 ## Base Sepolia 测试部署
 
 目标网络为 **Base Sepolia（84532）**。本轮只启用 Circle 官方测试 USDC。清单角色统一为 `USDC`，用 `IERC20Metadata` 读取外部代币 `0x036CbD53842c5426634e7929541eC2318f3dCF7e`，确认精度为 6 位小数。默认激活价 1 USDC（1,000,000 个最小单位）。玩家从[Circle 测试币水龙头](https://faucet.circle.com/)领取。该网络不部署测试稳定币，不开放 USDT。

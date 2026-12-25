@@ -94,6 +94,7 @@ function beverageAsset(path){
   write('art/'+target,readFileSync('../../nft/ver-004/'+path))
   return artRoot+target
 }
+import {shopItems} from '../../../frontend/ver-004/game/boutique-catalog.mjs'
 import {outfits,headwear,paintItem} from '../../../tools/toolbox/studio/wardrobe-catalog.mjs'
 // Log full runtime fingerprints so pinned release readers can be checked
 // against this exact compiler revision after changes in imported metadata.
@@ -103,7 +104,8 @@ for(const name of ['FarmBalance','AnimalAppraisal','TalentLogic','Wardrobe']){
 }
 const closet = json('out/Wardrobe.sol/Wardrobe.json')
 const data = {
-  wardrobe:{items:[...outfits,...headwear.map(({id,name})=>({id:id+100,name}))],
+  wardrobe:{goods:shopItems(outfits,headwear).map(({id,name,price,kind})=>({id,name,price,kind})),
+    items:[...outfits,...headwear.map(({id,name})=>({id:id+100,name}))],
     abi:closet.abi,codeHash:keccak256(closet.deployedBytecode.object)},
   rows,
   beer:{collection:'Farm',id:'6100',category:'Product',name:'Wheat Beer',zh:'小麦啤酒',

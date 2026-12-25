@@ -1,4 +1,5 @@
 import {individual} from './pet-profile.mjs'
+import {readInterior} from './interior.mjs'
 import {readLook} from './wardrobe-wallet.mjs'
 
 const breeds=['chicken','cow','sheep','pig','duck','bee','peacock','buffalo','alpaca','yak','reindeer']
@@ -71,8 +72,14 @@ export async function readPlazaProfile({c,provider},wallet){
     home.worldAt(gear.farm,tick,at),Promise.all(Array.from(party,pet)),
     Promise.all(Array.from({length:9},plot)),Promise.all(Array.from({length:3},pen))
   ])
+  let decor
+  if(c.Wardrobe?.layout&&c.FarmRoster?.houseOf&&home.farmKey){
+    const token=await c.FarmRoster.houseOf(wallet,await home.farmKey(wallet,at),at)
+    requireView(Number(token&0xffffffffn)===house)
+    decor=(await readInterior(c.Wardrobe,token,at)).decor
+  }
   requireView((await provider.getBlock(blockTag))?.hash===header.hash)
-  return {wallet,hero,house,farm,characterId,characterProfile,name,pets:petDetails.map(p=>p.species-1),petDetails,
+  return {wallet,hero,house,farm,...(decor?{decor}:{}),characterId,characterProfile,name,pets:petDetails.map(p=>p.species-1),petDetails,
     ...(c.Wardrobe?{look:readLook(appearance)}:{}),
     repaired,blockTag,plots,livePens,weather:['fair','rain','thunder','snow'][Number(sky)],night:calendar.night}
 }

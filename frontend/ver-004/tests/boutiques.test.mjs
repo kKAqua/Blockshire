@@ -1,0 +1,143 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {shopItems,listing,practicePurchase,practiceOffer,purchasePlan,orderable} from '../game/boutique-catalog.mjs'
+import {validPlan} from '../game/actions.mjs'
+import {outfits,headwear} from '../game/wardrobe-art.mjs'
+import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
+
+const goods=shopItems(outfits,headwear),a={Seed:'coin',Wardrobe:'shop',Marketplace:'other'}
+const fixture=goods.find(r=>r.id===1002)
+const unit=10n**18n
+const at={blockTag:127}
+
+test('the clothing and furniture shops use disjoint authored IDs and positive whole SEED',()=>{
+  assert.equal(goods.filter(item=>item.id<1000).length,16)
+  assert.equal(new Set(goods.map(r=>r.id)).size,goods.length)
+  for(const item of goods){
+    assert(item.name&&item.kind)
+    if(item.id>1000)assert(item.art)
+    assert(item.price>0&&Number.isSafeInteger(item.price))
+  }
+  assert(fixture)
+})
+
+test('the wallet checks listing, funds and allowance together, then rechecks the reviewed purchase',async()=>{
+  let terms=[36n,20n,0n,true],allowance=0n,balance=100n*unit
+  const session={account:'player',a,provider:{getBlockNumber:()=>at.blockTag},c:{
+    Wardrobe:{listings:(id,pin)=>{assert.equal(id,1002n);assert.deepEqual(pin,at);return terms}},
+    Seed:{
+      balanceOf:(wallet,pin)=>{assert.equal(wallet,'player');assert.deepEqual(pin,at);return balance},
+      allowance:(wallet,spender,pin)=>{
+        assert.equal(wallet,'player');assert.equal(spender,'shop');assert.deepEqual(pin,at)
+        return allowance
+      }
+    }
+  }}
+  const offer=listing(terms)
+  const quote=()=>purchasePlan(session,fixture,offer)
+  const {steps,validate}=await quote()
+  assert.deepEqual(steps,[{target:'Seed',method:'approve',args:['shop',36n*unit]},
+    {target:'Wardrobe',method:'buy',args:[1002n,36n]}])
+  assert(validPlan(a,steps))
+  await validate()
+  allowance=36n*unit
+  await assert.rejects(validate,/changed/)
+  assert.equal((await quote()).steps.length,1)
+  balance=35n*unit
+  await assert.rejects(quote,/enough/)
+  balance=100n*unit
+  for(const bad of [[37n,20n,0n,true],[36n,20n,20n,true],[36n,20n,0n,false]]){
+    terms=bad
+    await assert.rejects(quote,/changed/)
+  }
+})
+
+test('no naked approvals, unreviewed quantities, administrator methods or cross-contract purchases',()=>{
+  const [grant,buy]=[{target:'Seed',method:'approve',args:['shop',36n*unit]},
+    {target:'Wardrobe',method:'buy',args:[1002n,36n]}]
+  for(const args of [[0n,36n],[106n,36n],[1000n,36n],[1256n,36n],[1n,0n],[1n,240001n],[1n,36n,2n]])assert(!validPlan(a,[{...buy,args}]))
+  for(const plan of [[grant],[grant,grant,buy],[buy,buy],[buy,grant],[{...grant,args:['other',36n*unit]},buy],
+    [{...grant,args:['shop',37n*unit]},buy],[{...buy,method:'configure'}]])assert(!validPlan(a,plan))
+  assert(validPlan(a,[buy]))
+  assert(!validPlan({...a,Wardrobe:null},[buy]))
+})
+
+test('arrangement checks house, starter fixtures, per-house room ranges and packet widths',()=>{
+  const arrange=(house,props)=>validPlan(a,[{target:'Wardrobe',method:'arrange',args:[house,props,0n]}])
+  assert(arrange(0n,[]))
+  assert(arrange(1n,[0x90000001n,0x90000002n,4n]))
+  assert(arrange(2n,[0x98000001,0x98000002,0x20000002]))
+  for(const props of [[0],[3<<27|1],[0x80000003],[0x80000001,0x80000001],[1<<18|768<<8|1],[-1],[1n<<32n],Array(65).fill(1)])
+    assert(!arrange(0n,props))
+  assert(!arrange(3n,[1]))
+})
+
+test('practice holds separate inventory and sale counts, honors live editor changes and never writes the listing',()=>{
+  const v={price:24,sold:0,cap:1,active:true}
+  const demo={state:{seed:80},bridge:{read:()=>v},wardrobe:{acquire(id){assert.equal(id,1)}}}
+  const offer=practiceOffer(demo,fixture)
+  practicePurchase(demo,fixture,offer)
+  assert.equal(demo.state.furniture[2],1)
+  assert.equal(demo.state.seed,56)
+  assert.equal(v.sold,0)
+  assert(!orderable(practiceOffer(demo,fixture)))
+  assert.throws(()=>practicePurchase(demo,fixture,offer))
+  v.active=false
+  assert.throws(()=>practicePurchase(demo,goods[0],offer))
+  v.active=true;v.price=90
+  assert.throws(()=>practicePurchase(demo,goods[0],offer))
+  assert.throws(()=>practicePurchase(demo,goods[0],practiceOffer(demo,goods[0])))
+  assert.equal(demo.state.seed,56)
+  v.price=24
+  practicePurchase(demo,goods[0],offer)
+  assert.equal(demo.state.shopReceipts,48)
+})
+
+test('both south storefronts handle taps and have solid counters, walkable signs and clear approaches',()=>{
+  const plaza=readFileSync(new URL('../game/world/plaza.js',import.meta.url),'utf8')
+  const runtime=readFileSync(new URL('../game/world/runtime.js',import.meta.url),'utf8')
+  const {can,route}=runInNewContext(runtime.match(/const streets=[\s\S]*?\n\}\)\(\);/)[0]+'\nstreets')
+  const square=runInNewContext(plaza+'\ncreateSquare({BS:{}})',{document:{body:{}},addEventListener(){},
+    makeWishingPool(){},makePlazaBin:()=>({contains:()=>false})})
+  for(const [id,x] of [['tailor',892],['furnisher',1310]]){
+    assert.equal(square.pick(x,1080),id)
+    assert.equal(square.pick(x,1200),id)
+    assert(!can(x,1200))
+    assert(can(x,1265))
+    assert(route(1100,880,x,1265).length>0)
+  }
+  assert.equal(route(1100,880,1100,1430).length,1)
+})
+
+test('practice panel confirms both item types and displays the new balance and inventory',async t=>{
+  const {showBoutique}=await import('../game/boutiques.mjs')
+  const {practiceWardrobe}=await import('../game/wardrobe.mjs')
+  class Node {
+    children=[]
+    isConnected=true
+    append(child){this.children.push(child)}
+    replaceChildren(){this.children=[]}
+    setAttribute(k,v){this[k]=v}
+    getContext(){return {fillRect(){}}}
+    all(){return [this,...this.children.flatMap(c=>c.all())]}
+    querySelector(selector){return this.all().find(el=>el.className===selector.slice(1))}
+  }
+  const host=new Node(),active=()=>true
+  const state={seed:200,market:{ops:0}}
+  const wardrobe=practiceWardrobe({rows:[]})
+  globalThis.document={createElement:()=>new Node()}
+  t.after(()=>{delete globalThis.document})
+  const view={sheet:()=>host,active,shopDemo:{state,wardrobe,changed(){}},toast(){},back(){}}
+  await showBoutique('tailor',view)
+  await host.querySelector('.bt-buy').onclick()
+  assert.equal(state.seed,164)
+  assert.equal(wardrobe.inventory[1],2)
+  await showBoutique('furnisher',view)
+  host.querySelector('.bt-grid').children[1].onclick()
+  await host.querySelector('.bt-buy').onclick()
+  assert.equal(state.seed,164-fixture.price)
+  assert.equal(state.market.ops,36+fixture.price)
+  assert.equal(state.furniture[2],1)
+  assert(host.all().some(el=>el.textContent?.includes('#1002')&&el.textContent.includes('Owned 1')))
+})
