@@ -12,7 +12,7 @@ const sites=[
  ['camp','旅商营地','Caravan',1775,1157,2.34,77,42,0,58,1,'保留大篷车的弧顶和轮毂，营火、行囊与车架仍是可分离的构件。'],
  ['smithyard','工坊货摊','Tool Merchant',1745,592,2.04,27,45,46,0,0,'工坊门前保留独立货摊。遮雨棚下摆放盾牌、铁器与成套工具。']
 ].map(([id,name,title,x,y,scale,a,b,dx,dz,flip,note],i)=>({
- id,name,title,x,y,scale,a,b,dx,dz,flip:!!flip,note,small:i>=5,index:i+1
+ id,name,title,x,y,scale,a,b,dx,dz,turn:0,flip:!!flip,note,small:i>=5,index:i+1
 }))
 const business=s=>s.id==='tailor'||s.id==='furnisher'
 const bedPlans={

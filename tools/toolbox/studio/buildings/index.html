@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101c24">
 <title>Building Studio · BlockShire</title>
-<link rel="icon" href="../brand.png"><link rel="stylesheet" href="studio.css">
+<link rel="icon" href="../brand.png"><link rel="stylesheet" href="studio.css?v=layout1">
 </head>
 <body>
 <header>
  <a href="../" id="home" aria-label="返回 NFT Studio"><img src="../brand.png" width="32" height="32" alt=""><span>BlockShire</span></a>
  <i></i><h1>Building Studio</h1><span class="tag">VER. 004</span>
- <div class="spacer"></div><button id="gallery">建筑目录</button><button id="showMap" class="hot">广场全景</button>
+ <div class="spacer"></div><button id="gallery">建筑目录</button><button id="arrange" disabled>布置广场</button><button id="cancelPlan" hidden>取消</button><button id="storePlan" class="hot" hidden>保存布局</button><button id="showMap" class="hot">广场全景</button>
 </header>
 <main>
  <aside id="drawer">
@@ -21,6 +21,13 @@
  <section id="stage">
   <div id="bar">
    <div id="maptools"><button id="wide">全景</button><button id="follow">跟随人物</button><button id="labels">地标</button><button id="grid">路网</button><button id="night">夜景</button></div>
+   <div id="placebar" hidden>
+    <button id="rotateLeft" title="逆时针旋转 90° · Shift + R">↶ 左转</button>
+    <button id="rotateRight" title="顺时针旋转 90° · R">↷ 右转</button>
+    <span id="heading"></span><i></i>
+    <button id="undoPlan" title="撤销 · Ctrl / ⌘ Z">撤销</button><button id="redoPlan" title="重做 · Ctrl / ⌘ Shift Z">重做</button>
+    <button id="snap" aria-pressed="false" title="对齐等距网格">吸附</button><button id="fitPlan">全景</button>
+   </div>
    <div id="views" hidden><button data-mode="outside">外观</button><button data-mode="exploded">拆分</button><button data-mode="ground">1F 营业</button><button data-mode="upper">2F 卧室</button></div>
    <div class="spacer"></div>
    <div id="options" hidden><button id="shell" hidden>空房</button><button id="clay">白模</button><button id="prev" aria-label="向左旋转">↶</button><span id="angle"></span><button id="next" aria-label="向右旋转">↷</button></div>
@@ -33,7 +40,15 @@
    <div id="controls"><button id="minus" aria-label="缩小">−</button><button id="plus" aria-label="放大">+</button></div>
    <div id="actions"><button id="back" hidden>回到广场</button><button id="act" hidden class="hot"></button></div>
   </div>
-  <footer>
+  <footer id="placefoot" hidden>
+    <div class="legend"><strong id="lotName">选择建筑</strong><span id="position"></span></div>
+    <p id="guidance" role="status"></p>
+    <div class="filebar">
+     <button id="resetPlan">还原默认</button><button id="readPlan">导入</button><input type="file" accept="application/json,.json" id="planFile" hidden>
+     <button id="writePlan">导出</button><button id="sharePlan" title="复制当前布局链接，对方可打开预览">复制布局链接</button>
+    </div>
+  </footer>
+  <footer id="regular">
    <div class="legend"><strong id="area">河畔广场</strong><span id="sub">RIVER MARKET</span></div>
    <p id="hint">点击地面行走，点击建筑前往。方向键移动，E 互动。</p>
    <div id="exports"><button id="notes" hidden>设计记录</button><button id="save">导出全景</button></div>
@@ -48,6 +63,6 @@
  <div id="history"></div>
  <div class="row"><button id="json">导出档案</button><div class="spacer"></div><button id="remember" class="hot">保存记录</button></div>
 </dialog>
-<script src="core.js"></script><script src="shops.js"></script><script src="stalls.js"></script><script src="smithyard.js"></script><script src="heritage.js"></script>
-<script src="inn.js"></script><script src="workshops.js"></script><script src="rooms.js"></script><script src="path.js"></script><script src="water.js"></script><script src="board.js"></script><script src="plaza.js"></script><script src="app.js"></script>
+<script src="core.js?v=layout1"></script><script src="shops.js?v=layout1"></script><script src="stalls.js?v=layout1"></script><script src="smithyard.js?v=layout1"></script><script src="heritage.js?v=layout1"></script>
+<script src="inn.js?v=layout1"></script><script src="workshops.js?v=layout1"></script><script src="rooms.js?v=layout1"></script><script src="path.js?v=layout1"></script><script src="water.js?v=layout1"></script><script src="board.js?v=layout1"></script><script src="plaza.js?v=layout1"></script><script src="plan.js?v=layout1"></script><script src="placement.js?v=layout1"></script><script src="arrange.js?v=layout1"></script><script src="app.js?v=layout1"></script>
 </body></html>

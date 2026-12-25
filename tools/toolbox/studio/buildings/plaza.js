@@ -16,6 +16,7 @@ const propAt=(lot,x,y)=>{
  return lot.depth[a+b*lot.w]
 }
 function buildingAt(x,y){
+ if(edit.active&&edit.selected&&propAt(lots.get(edit.selected),x,y)>-900)return edit.selected
  for(let i=facades.length-1;i>=0;i--){
    const s=facades[i],v=lots.get(s)
    if(v&&propAt(v,x,y)>-900)return s
@@ -90,7 +91,7 @@ function lampPass(c){
      if(propAt(l,a+l.left,b+l.top)>d+r*.55)continue
      glowSpot(c,a+l.left,b+l.top,Math.min(125,r*s.scale*1.64),'rgba(255,156,66,'+Math.min(.65,p*.5)+')')
    }
-   const [x,y]=door(s);glowSpot(c,x,y-21,98,'#ffbd5f67')
+   const [x,y]=edit.active?street(s,s.dx,s.dz):door(s);glowSpot(c,x,y-21,98,'#ffbd5f67')
  }
  for(const [x,y] of [[1554,754],[2078,610],[2429,615],[812,230],[1274,230]])glowSpot(c,x,y,92,'#ffb94294')
  c.restore()
@@ -144,17 +145,25 @@ function player(c,x,y,px,mask){
 function drawPlaza(c,time,way=[],hover=null,printing=false){
  const {night,grid,labels}=optState
  c.imageSmoothingEnabled=false
- c.drawImage(surface,...bounds)
+ const arranging=edit.active&&!printing
+ c.drawImage(arranging?textures.ground:surface,...bounds)
+ if(arranging){
+   for(const s of facades)shadeLot(c,s)
+   drawLots(c)
+ }
  plazaRipples(c,time,night?.9:0)
  pool.paint(c,time,'sprout')
  const [x,y]=hero.pos
  const hidden=[]
- for(const s of facades){
+ const selected=arranging&&edit.selected
+ const ordered=selected?[...facades.filter(s=>s!==selected),selected]:facades
+ for(const s of ordered){
    const l=lots.get(s)
    const z=(y-s.y)*2*Math.sqrt(.75)/s.scale
    const inLot=x>l.left-25&&x<l.left+l.w+25&&y>l.top&&y<l.top+l.h+85
    const behind=inLot&&propAt(l,x,y-31)>z+12
-   c.globalAlpha=grid&&!printing?.41:behind?.49:1
+   const tint=s===selected?(edit.problem ? .66 : .96):(selected ? .77 : 1)
+   c.globalAlpha=arranging?tint:(grid&&!printing ? .41 : behind ? .49 : 1)
    c.drawImage(l.canvas,l.left,l.top)
    if(hover===s&&!printing){
      c.save();c.globalAlpha=.19;c.globalCompositeOperation='screen'
@@ -163,12 +172,13 @@ function drawPlaza(c,time,way=[],hover=null,printing=false){
    if(inLot)hidden.push([l,z,s.scale])
  }
  c.globalAlpha=1
- if(grid&&!printing)mapGrid(c)
- if(!printing)drawPath(c,way,p=>p,2)
- player(c,x,y,2,(u,v,h)=>hidden.some(([lot,z,s])=>propAt(lot,u,v)>z+h/(2*s*Math.sqrt(.75))+4))
+ if(grid&&!printing&&!arranging)mapGrid(c)
+ if(!printing&&!arranging)drawPath(c,way,p=>p,2)
+ if(!arranging)player(c,x,y,2,(u,v,h)=>hidden.some(([lot,z,s])=>propAt(lot,u,v)>z+h/(2*s*Math.sqrt(.75))+4))
  c.drawImage(textures.rail,2010,575)
  if(night)lampPass(c)
  pool.lights(c,time,night?1:0)
+ if(arranging){highlightLot(c);return}
  if(!printing){
    if(!way.length)chevron(c,x,y-79+Math.sin(time*3)*3,1.75)
    for(const s of sites)if(labels||hover===s){
