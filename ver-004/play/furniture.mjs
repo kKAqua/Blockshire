@@ -33,8 +33,23 @@ const items=[
   ['Moon garland',16,107,55,'wall'],['Festival flags',8,122,55,'wall'],
   ['Watering can',8,31,25,'accent'],['Seedling',4,19,22,'accent']
 ]
+// Each cell projects to a 32 × 16 diamond. Dimensions describe the support
+// on the floor, independent of how tall the sprite rises above it.
+const spans=[
+  4,2,2,5,6,2,4,3,1,6,1,1,1,1,2,1,
+  4,2,4,3,2,1,1,3,7,3,2,1,2,1,2,3,
+  4,4,5,3,2,4,2,4,5,7,6,1,2,1,2,3,
+  1,3,4,3,1,1,1,1,1,1,1,1,4,5,1,1
+]
+const depths=[
+  2,1,1,5,2,1,2,2,1,4,1,1,1,1,1,1,
+  3,2,1,1,2,1,1,2,4,1,1,1,1,1,1,1,
+  3,2,2,1,2,2,2,2,5,6,4,1,1,1,1,1,
+  1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1
+]
 export const FURNITURE=items.map(([name,price,width,height,kind='floor'],i)=>({
-  id:i+1,name,price,width,height,kind,art:new URL('./furniture-items/'+(1001+i)+'.png',import.meta.url).href
+  id:i+1,name,price,width,height,kind,span:spans[i],deep:depths[i],sku:i+1,
+  art:new URL('./furniture-items/'+(1001+i)+'.png',import.meta.url).href
 }))
 export const HOMES=[['hearth-room'],['great-room','harvest-kitchen','canopy-suite'],
   ['root-hall','alchemy-study','garden-loft','bough-bedroom','observatory']]
@@ -42,29 +57,59 @@ export const bedroom=house=>[0,2,3][house]
 export const background=sheet=>new URL('./interiors/'+sheet+'.webp',import.meta.url).href
 export const stock=(id,house=0,starter=false)=>FURNITURE[starter&&id===1?house*16:id-1]
 export const elementary=({kind})=>kind==='wall'||kind==='shelf'
-export function pack({id,x,y,room,flip,starter}){
+// Keep the original 32-bit layout words readable. In the new format X
+// 800..991 is a 4 px column, Y is an even scanline plus a rear-view bit.
+// The 30th bit still selects the facing within a front or rear pair.
+export function pack({id,x,y,room,flip,starter,turn}){
+  if(turn!=null){
+    if(!Number.isInteger(turn)||turn<0||turn>3||!Number.isFinite(x)||x<0||x>764||!Number.isFinite(y)||y<0||y>510)throw RangeError('Invalid room anchor')
+    x=800+Math.round(x/4)
+    y=Math.round(y/2)|((turn&2)<<7)
+    flip=turn&1
+  }
   return (id|(x<<8)|(y<<18)|(room<<27)|(+!!flip<<30)|(+!!starter<<31))>>>0
 }
 export function unpack(value){
-  const n=Number(value)
-  return {id:n&255,x:n>>>8&1023,y:n>>>18&511,room:n>>>27&7,flip:!!(n&0x40000000),starter:n>=2**31}
+  const n=Number(value),x=n>>>8&1023,y=n>>>18&511,flip=!!(n&0x40000000)
+  const slot={id:n&255,x,y,room:n>>>27&7,flip,starter:n>=2**31}
+  return x>=800&&x<992?{...slot,x:(x-800)*4,y:(y&255)*2,turn:(y>>8)*2+Number(flip)}:slot
 }
 export function basics(house){
-  const coords=[[[248,300],[341,248]],[[199,316],[311,279]],[[568,306],[672,321]]][house]
-  return coords.map(([x,y],i)=>pack({id:i+1,x,y,room:bedroom(house),starter:true,flip:house>0&&i===1}))
+  const coords=[[[240,320],[344,256]],[[200,312],[312,280]],[[584,328],[664,328]]][house]
+  return coords.map(([x,y],i)=>pack({id:i+1,x,y,room:bedroom(house),starter:true,turn:house>0&&i===1?1:0}))
+}
+export function direction(p){return p.turn??Number(!!p.flip)}
+export function size(p){
+  const a=p.span??1,b=p.deep??1
+  return direction(p)%2?[b,a]:[a,b]
+}
+export function oriented(p){
+  const turn=direction(p),i=p.sku-1
+  const rear=turn>=2&&p.kind!=='rug'
+  return {...p,turn,flip:!!(turn&1),
+    art:rear?new URL('./furniture-items/reverse-'+(i>>4)+'.png',import.meta.url).href:FURNITURE[i].art,
+    cell:rear?i%16:null}
 }
 export function objects(words,house){
   return (words??basics(house)).slice(0,64).map((word,index)=>{
     const p=unpack(word),spec=stock(p.id,house,p.starter)
     if(!spec||!HOMES[house]?.[p.room]||p.x>=768||p.starter&&(p.id>2||p.room!==bedroom(house)))return null
-    return {...p,...spec,id:p.id,index}
+    return oriented({...p,...spec,id:p.id,index})
   }).filter(Boolean)
 }
-// The anchor is the centre of the bottom edge. Only the base blocks movement.
+export function tileBox(p,inset=0){
+  const [a,b]=size(p),x=p.x,y=p.y-4*(a+b)
+  const u=a*8-inset,v=b*8-inset
+  return [[x-u-v,y+(u-v)/2],[x+u-v,y-(u+v)/2],[x+u+v,y-(u-v)/2],[x-u+v,y+(u+v)/2]]
+}
 export function footprint(p){
   if(elementary(p)||p.kind==='rug'||p.kind==='accent')return null
-  const x=p.x,y=p.y-3,w=Math.round(p.width*.42),h=Math.max(6,Math.round(p.width*(p.kind==='bed'?.20:.21)))
-  return [[x-w,y-h],[x,y-2*h],[x+w,y-h],[x,y]]
+  return tileBox(p,1)
+}
+export function surface(q){return q.kind==='table'||q.kind==='shelf'}
+export function supports(q,p){
+  return p.kind==='accent'&&surface(q)&&Math.abs(p.x-q.x)<=q.width*.45&&
+    Math.abs(p.y-(q.y-q.height*.72))<q.height*.28
 }
 export function order(p){
   if(p.kind==='rug')return -4096+p.y
@@ -74,9 +119,7 @@ export function order(p){
 export function sortObjects(items){
   return items.map(p=>{
     if(p.kind!=='accent')return p
-    // A prop on a tabletop renders after its support, even behind its lower edge.
-    const support=items.find(q=>q.kind==='table'&&Math.abs(p.x-q.x)<=q.width*.45&&
-      Math.abs(p.y-(q.y-q.height*.72))<q.height*.28)
-    return {...p,depth:support?support.y+.5:p.y}
+    const support=items.find(q=>supports(q,p))
+    return {...p,depth:support?order(support)+.5:p.y}
   }).sort((a,b)=>(a.depth??order(a))-(b.depth??order(b)))
 }

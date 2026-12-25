@@ -1,12 +1,12 @@
 // Use the published Genesis recipes and Studio's own contact masks in every view.
 // Equipment IDs are local to each slot. Hair and iris are 1-based, dye is RGB24.
-import published from './design/published.mjs?v=d857e2212c9eb512'
-import {markLook} from './world/look.mjs?v=d857e2212c9eb512'
-import {dyeHex,normalize,describe} from './wardrobe-studio/model.mjs?v=d857e2212c9eb512'
-import {W,H,dirs,layers,paint} from './wardrobe-studio/human.mjs?v=d857e2212c9eb512'
-import {fixedPixels} from './wardrobe-studio/fixed-races.mjs?v=d857e2212c9eb512'
+import published from './design/published.mjs?v=17198e80dbb45e37'
+import {markLook} from './world/look.mjs?v=17198e80dbb45e37'
+import {dyeHex,normalize,describe} from './wardrobe-studio/model.mjs?v=17198e80dbb45e37'
+import {W,H,dirs,layers,pixels,paint} from './wardrobe-studio/human.mjs?v=17198e80dbb45e37'
+import {fixedPixels} from './wardrobe-studio/fixed-races.mjs?v=17198e80dbb45e37'
 
-import {outfits,headwear,hairStyles,hairColors,eyeColors,paintItem,colorOf} from './wardrobe-studio/wardrobe-catalog.mjs?v=d857e2212c9eb512'
+import {outfits,headwear,hairStyles,hairColors,eyeColors,paintItem,colorOf} from './wardrobe-studio/wardrobe-catalog.mjs?v=17198e80dbb45e37'
 export {outfits,headwear,hairStyles,hairColors,eyeColors,paintItem}
 
 const genesis=new Map(published.catalog.filter(r=>r.collection==='GenesisCharacters').map(r=>[r.id,r]))
@@ -41,25 +41,9 @@ function recipe(id,look){
   return t
 }
 
-const stack=layers=>{
-  const frame=Array(W*H)
-  for(const layer of layers)layer?.forEach((c,i)=>{if(c)frame[i]=c})
-  return frame
-}
-
-// The empty equipment slot uses a plain, fully dressed undersuit. It borrows
-// Farmer's sleeve and boot contacts but has no belt, buttons or item identity.
-const cotton={
-  '#a8a38c':'#697594','#cdc9c8':'#8d9ab8','#dfdacf':'#8d9ab8','#8e7e70':'#576582',
-  '#853f38':'#8d9ab8','#654535':'#48506c','#5d413b':'#48506c','#40272f':'#29283e',
-  '#716054':'#575c74','#301d28':'#29283e'
-}
 function frame(id,t,dir,phase,moving){
-  if(id!==automata){
-    const rig=layers(t.outfit?t:{...t,outfit:3},dir,phase,moving)
-    if(!t.outfit)rig.outfit=rig.outfit.map(c=>cotton[c]||c)
-    return stack(Object.values(rig))
-  }
+  // Studio already draws the original body for outfit 0 in every pose.
+  if(id!==automata)return pixels(t,dir,phase,moving)
   const robot=fixedPixels(id,dir,phase,moving)
   if(!t.outfit&&!t.hat)return robot
   // The fixed Automata rig shares the body and head contacts of the male rig.

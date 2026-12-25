@@ -1,7 +1,9 @@
-import {HOMES,objects,background,order,sortObjects,footprint} from '../furniture.mjs?v=d857e2212c9eb512'
-import {ROOM_PLANS} from '../room-plans.mjs?v=d857e2212c9eb512'
-import {roomId} from '../vitality.mjs?v=d857e2212c9eb512'
-import {spriteChange} from './look.mjs?v=d857e2212c9eb512'
+import {HOMES,objects,background,order,sortObjects,footprint} from '../furniture.mjs?v=17198e80dbb45e37'
+import {OUTLINES} from '../room-outlines.mjs?v=17198e80dbb45e37'
+import {inside} from '../interior.mjs?v=17198e80dbb45e37'
+import {ROOM_PLANS} from '../room-plans.mjs?v=17198e80dbb45e37'
+import {roomId} from '../vitality.mjs?v=17198e80dbb45e37'
+import {spriteChange} from './look.mjs?v=17198e80dbb45e37'
 // The read-only renderer has an opaque origin, no RPC access and no transaction API.
 // Only these interaction intents can open a panel in the wallet-owning shell.
 const channel='blockshire:world:3'
@@ -64,7 +66,7 @@ export function roomScene(scene,data){
       w:p.width*470/512,h:p.height*470/512})
     links.push({id,source:id,trigger:'click',to:'$stay'})
   }
-  return bedroomScene({...scene,room,layers,links,interior:{plan:ROOM_PLANS[sheet],props,sheet,
+  return bedroomScene({...scene,room,layers,links,interior:{plan:ROOM_PLANS[sheet],props,sheet,outline:OUTLINES[sheet],
     sleeping:!!data.sleeping}},data)
 }
 export function bedroomScene(scene,data){
@@ -73,9 +75,10 @@ export function bedroomScene(scene,data){
   if(!bed&&!data.sleeping)return scene
   const {bed:original,pillow,stand}=beds[data.house]
   const [x,y,w,h]=bed?[bed.x,bed.y,bed.width,bed.height*.76]:original
-  const px=bed?x+(bed.flip?-1:1)*(bed.art.endsWith('1001.png')?1:-1)*w*.12:pillow[0]
+  const rear=bed?.turn>=2
+  const px=bed?x+(bed.flip?-1:1)*(bed.sku===1?1:-1)*(rear?-1:1)*w*.12:pillow[0]
   const py=bed?y-bed.height*.46:pillow[1]
-  const rotation=bed?(bed.flip?-1:1)*(bed.art.endsWith('1001.png')?66:-64):pillow[2]
+  const rotation=bed?(bed.flip?-1:1)*(bed.sku===1?66:-64)+(rear?180:0):pillow[2]
   const [sx,sy]=stand
   const unit=470/512,place=(x,y)=>({x:65.5+x*unit,y:y*unit})
   const layers=[...(scene.layers||[])],links=[...(scene.links||[])]
@@ -96,7 +99,7 @@ export function bedroomScene(scene,data){
   return {...scene,layers,links,settings}
 }
 export function mountWorld(container,initial,interact) {
-  let data={},frame,scene,loaded=false,closed=false,timer,stamp='',flags,seen=new Set()
+  let data={},frame,scene,pose,loaded=false,closed=false,timer,stamp='',flags,seen=new Set()
   // The in-scene reading panel sits above the shell's HUD until dismissal.
   let priorLayer
   function bulletin(visible){
@@ -116,7 +119,7 @@ export function mountWorld(container,initial,interact) {
     if(![5,7,9,13,15].includes(n))return
     if(!clips.has(n)){
       clips.set(n,null)
-      import('../../../toolbox/pet-motion.mjs?v=d857e2212c9eb512').then(({study,cadence})=>{
+      import('../../../toolbox/pet-motion.mjs?v=17198e80dbb45e37').then(({study,cadence})=>{
         if(closed)return
         const art=study(n),data={ms:cadence(n,'walk')}
         for(const face of ['front','back','side'])data[face]=art[face+'-walk']
@@ -170,6 +173,7 @@ export function mountWorld(container,initial,interact) {
     bulletin(false)
     data.plaza?.leave()
     const prev=scene
+    if(prev?.id!==dest.id||data.sleeping||data.visiting)pose=null
     scene=dest;loaded=false;pendingLook=null
     clearTimeout(timer)
     frame=document.createElement('iframe')
@@ -177,7 +181,7 @@ export function mountWorld(container,initial,interact) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=interiors3',import.meta.url).href
+    frame.src=new URL('scene.html?v=interiors4',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return
@@ -192,6 +196,8 @@ export function mountWorld(container,initial,interact) {
       stamp=JSON.stringify(state)
       sentTick=lighting().dayBlock
       const view=roomScene(scene,data)
+      if(view.interior&&pose&&inside(view.interior.plan.walk,pose.x,pose.y)&&
+          !view.interior.props.some(p=>p.base&&inside(p.base,pose.x,pose.y)))view.interior.pose=pose
       const board=view.interior?.sheet
       const assets=board?{...art,['estate/'+board+'.webp']:background(board)}:art
       send({type:'boot',...lighting(),scene:view,arrival,fromRoom,flags,seen:[...seen],cast,art:assets,gear:{hero,house,region},state})
@@ -218,9 +224,9 @@ export function mountWorld(container,initial,interact) {
         button.className='wood'
         button.id='decorate-room'
         button.textContent='Decorate'
-        button.style.cssText='position:absolute;right:14px;top:26%;z-index:3;min-height:38px;padding:6px 12px'
+        button.title='Arrange furniture'
         button.onclick=()=>{
-          if(loaded&&!closed&&button.isConnected&&!container.closest?.('[inert]')&&scene.kind==='room'&&!data.visiting&&!data.sleeping)interact('decorate',{room:scene.room})
+          if(loaded&&!closed&&button.isConnected&&!container.closest?.('[inert]')&&scene.kind==='room'&&!data.visiting&&!data.sleeping)interact('decorate',{room:scene.room,pose})
         }
         container.append(button)
       }
@@ -230,6 +236,10 @@ export function mountWorld(container,initial,interact) {
       return
     }
     if(!loaded||container.closest?.('[inert]'))return
+    if(m.type==='pose'&&scene.kind==='room'&&!data.visiting&&valid(m.x,0,767)&&valid(m.y,0,511)){
+      pose={x:m.x,y:m.y}
+      return
+    }
     if(!data.visiting&&scene.kind==='market'&&m.type==='bulletin')return bulletin(m.visible===true)
     if(data.visiting&&m.type==='end-visit')return data.exitVisit?.()
     if(!data.visiting&&scene.kind==='market'&&m.type==='plaza')return data.plaza?.receive(m)

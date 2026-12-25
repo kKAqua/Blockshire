@@ -1,6 +1,6 @@
 // Public pricing suggestions. Neither the wallet nor the admin signer accepts
 // these as chain quotes. A listing always starts closed on the Wardrobe.
-import {FURNITURE} from './furniture.mjs?v=d857e2212c9eb512'
+import {FURNITURE} from './furniture.mjs?v=17198e80dbb45e37'
 const outfitPrices=[36,36,36,72,144,144,144,72,72,72,72]
 const hatPrices=[24,12,24,48,12]
 export function shopItems(outfits,headwear){
