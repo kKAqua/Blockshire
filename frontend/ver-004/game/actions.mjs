@@ -2,6 +2,7 @@ import {commodity} from './commodity.mjs'
 // Only the player's published contracts can be destinations or operators.
 // Display data, imported artwork and scene messages never describe calls.
 const actions={
+  Wardrobe:'claim save',
   Village:'eat sleep wake brew drinkBeer',
   Monetary:'trade buyMeal',
   PaidDraw:'buyDraw claimPaid settlePaid renameCharacter paidRename',
@@ -58,6 +59,16 @@ export function feedData(slot,revision,expectedMeals,portion){
 export function playerAction(a,{target,method,args,farmKey},account){
   if(!Object.hasOwn(actions,target)||!actions[target].split(' ').includes(method)||!Array.isArray(args))return false
   if(farmKey!==undefined&&(!a.FarmRoster||!Number.isSafeInteger(farmKey)||farmKey<0))return false
+  if(target==='Wardrobe'){
+    if(!a.Wardrobe||farmKey!==undefined||!validId(args[0]))return false
+    if(method==='claim')return args.length===1
+    if(args.length!==3||!Array.isArray(args[1])||args[1].length!==7||!validId(args[2]))return false
+    const [outfit,hat,hair,dye,iris,bindOutfit,bindHeadwear]=args[1]
+    const range=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max
+    return range(outfit,11)&&range(hat,5)&&range(hair,11)&&range(dye,0xffffff)&&range(iris,8)&&
+      (hair>0&&iris>0||hair===0&&iris===0&&dye===0)&&typeof bindOutfit==='boolean'&&
+      typeof bindHeadwear==='boolean'&&(!bindOutfit||!!outfit)&&(!bindHeadwear||!!hat)
+  }
   if(target==='Village'){
     if(!a.Village||!a.Monetary||farmKey!==undefined)return false
     if(method==='wake')return !args.length
@@ -234,7 +245,7 @@ function paired(a,{target,method,args:[operator,value]},next){
 }
 export function validPlan(a,steps,account){
   if(!Array.isArray(steps)||!steps.length||!steps.every(step=>playerAction(a,step,account)))return false
-  if(steps.length!==1&&steps.some(s=>s.method==='sellAnimalAt'||s.target==='FarmRoster'||s.target==='Village'))return false
+  if(steps.length!==1&&steps.some(s=>s.method==='sellAnimalAt'||s.target==='Wardrobe'||s.target==='FarmRoster'||s.target==='Village'))return false
   if(steps.some(s=>s.target==='Monetary')&&!(steps.length===1||
       steps.length===2&&['approve','setApprovalForAll'].includes(steps[0].method)&&steps[1].method==='trade'||
       steps.length===2&&steps[0].target==='Seed'&&steps[0].method==='approve'&&steps[1].method==='buyMeal'))return false
@@ -260,6 +271,7 @@ export async function verifyTargets(a,m,steps,provider,digest){
   const names=new Set(steps.map(s=>s.target))
   if(m.farmRoster){names.add('Homestead');names.add('FarmRoster')}
   if(steps.some(s=>s.method==='sellAnimalAt'))names.add('RoundPolicy')
+  if(names.has('Wardrobe')){names.add('Genesis');names.add('GenesisCharacters')}
   if(names.has('Village'))names.add('Monetary')
   if(names.has('Monetary')){names.add('Seed');names.add('Farm')}
   if(names.has('PaidDraw')||names.has('WishingPool'))names.add('Genesis')
@@ -274,7 +286,7 @@ export async function verifyTargets(a,m,steps,provider,digest){
     names.add(s.args[1]===a.RoundPolicy?'RoundPolicy':'FarmBalance')
   const block=await provider.getBlockNumber()
   await Promise.all([...names].map(async target=>{
-    const child=target==='Village'?m.monetary?.village:target==='Monetary'?m.monetary:target==='WishingPool'?m.wishingPool:target==='FarmRoster'?m.farmRoster:target==='PaidDraw'?m.paidDraw:null
+    const child=target==='Wardrobe'?m.wardrobe:target==='Village'?m.monetary?.village:target==='Monetary'?m.monetary:target==='WishingPool'?m.wishingPool:target==='FarmRoster'?m.farmRoster:target==='PaidDraw'?m.paidDraw:null
     const address=child?child.address:m.addresses[target]
     const hash=child?child.codeHash:m.codeHashes[target]
     if(!address||a[target]!==address||!hash)throw Error('No verified publication for '+target+'.')

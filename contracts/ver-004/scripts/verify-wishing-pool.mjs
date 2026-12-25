@@ -25,8 +25,8 @@ export function trustedBase(bytes, digest) {
   for(const key of ['abiSha256','buildSha256','genesisDigest','abiPath','randomness'])
     check(m[key]===plan[key], 'Base does not match the reviewed local build: '+key)
   const abi=JSON.parse(abiText)
-  check(abi.Seed.some(x=>x.name==='FIXED_SUPPLY') && abi.Genesis.some(x=>x.name==='wishingPool'),
-    'Expected fixed-supply SEED and a bindable pool')
+  check(abi.Seed.some(x=>x.name==='MAX_SUPPLY') && abi.Seed.some(x=>x.name==='monetary') && abi.Genesis.some(x=>x.name==='wishingPool'),
+    'Expected capped SEED and a bindable pool')
   return {m,abi}
 }
 
@@ -97,6 +97,13 @@ export async function candidate(provider, bytes, digest, creationHash) {
   const pool=new Contract(address,artifact.abi,pinned)
   for(const [getter,name] of Object.entries({game:'Genesis',home:'Homestead',store:'OfficialStore',seed:'Seed'}))
     check(await pool[getter]()===a[name],'WishingPool binding mismatch: '+getter)
+  const closet=json(artifactPath('src/Wardrobe.sol','Wardrobe'))
+  const roomAddress=getAddress(await pool.wardrobe())
+  const room=new Contract(roomAddress,closet.abi,pinned)
+  const collection=new Contract(a.GenesisCharacters,abi.GenesisCharacters,pinned)
+  check(roomAddress===await collection.wardrobe() && roomAddress===getCreateAddress({from:address,nonce:1}) &&
+    await pinned.getCode(roomAddress)===closet.deployedBytecode.object && await room.game()===a.Genesis &&
+    await room.characters()===a.GenesisCharacters,'Wardrobe binding mismatch')
   check(await pool.DISCARD_VERSION()===1n && (await provider.getBlock(blockTag))?.hash===final.hash,
     'Unexpected discard version or changed snapshot')
   return {...m,wishingPool:{address,codeHash}}

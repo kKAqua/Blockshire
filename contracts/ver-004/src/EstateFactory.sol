@@ -8,6 +8,10 @@ import {Traits} from "./Traits.sol";
 import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 
+interface IAppearance {
+    function extraTraits(uint256 tokenId) external view returns (string memory);
+}
+
 interface ICharacterRecord {
     function everEquipped(uint256 id) external view returns (bool);
     function characterName(uint256 id) external view returns (string memory);
@@ -67,6 +71,8 @@ contract EstateFactory {
                 ',{"trait_type":"Renamed","value":"', changed ? "Yes" : "No", '"}',
                 ',{"trait_type":"Name Status","value":"', changed ? "Named" : "Unnamed", '"}',
                 _number("Renames Remaining", changed ? 0 : 1));
+            address room = home.characters().wardrobe();
+            if (room != address(0)) attrs = string.concat(attrs, IAppearance(room).extraTraits(id));
             string memory base = g.baseURI(address(home.characters()));
             if (bytes(base).length != 0) link = string.concat(',"external_url":"', base, number, '.json"');
         }

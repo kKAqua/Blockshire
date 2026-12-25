@@ -5,8 +5,14 @@ import {poseAt} from './attendant.mjs'
 import {icon,decorate} from './icons.mjs'
 import {connectFinal} from './finalize.mjs?v=names1'
 import {buildExport,frameFor} from './export.mjs'
+import {renderWardrobeCatalog} from './wardrobe-catalog.mjs'
 
 const $=id=>document.getElementById(id)
+const wardrobeCatalog=$('wardrobeCatalog')
+wardrobeCatalog.hidden=false
+wardrobeCatalog.addEventListener('toggle',()=>{
+ if(wardrobeCatalog.open&&!$('wardrobeItems').childElementCount)renderWardrobeCatalog($('wardrobeItems'))
+})
 const title=s=>s[0].toUpperCase()+s.slice(1)
 const query=new URLSearchParams(location.search)
 const storageKey='blockshire:human:studio:3'

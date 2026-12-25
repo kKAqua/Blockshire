@@ -1,3 +1,4 @@
+import {bindWardrobe,readWardrobe} from './wardrobe-wallet.mjs'
 import {readBeer} from './beer.mjs'
 import {readVitals} from './vitality.mjs'
 import {bindMonetary,readMealEffect} from './commodity.mjs'
@@ -167,6 +168,7 @@ export async function loadState(c,a,account,provider,rows,selection) {
     journey.starterCounts=limits
     journey.starters=Object.fromEntries(ids.map((id,i)=>[id,records[i]]))
   }
+  if(c.Wardrobe)journey.wardrobe=await readWardrobe(c,account,journey,at)
   const farmRoster=await readFarmRoster(c,account,at,journey.draws?.[2],rows,selection,journey.draws)
   c=farmView(c,account,farmRoster?.active)
   const playing=farmRoster?.active!==undefined?await c.Homestead.canPlay(account,at):playingNow
@@ -321,6 +323,8 @@ export async function connect(wallet, assets, report, changed) {
     const selected=session?.state?.farmRoster
     const selection={key:key??selected?.active,strict:key!==undefined}
     if(selection.strict)check(c.FarmRoster&&Number.isSafeInteger(key)&&key>=0,'Unknown farm.')
+    if(!c.Wardrobe&&data.wardrobe)m.wardrobe=await bindWardrobe({c,a,provider},data.wardrobe,Contract,keccak256,
+      {blockTag:await provider.getBlockNumber()})
     const next=await loadState(c,a,account,provider,data.rows,selection)
     await identity()
     return next

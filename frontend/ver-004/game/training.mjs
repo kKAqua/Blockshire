@@ -13,6 +13,7 @@ import {allFields,talentNames,flatten,specialRow,petBase} from '../talents.mjs'
 import {practiceRelease} from './practice-release.mjs?v=multifarm1'
 import {practiceFarms,propertyCaps} from './practice-farms.mjs?v=multifarm1'
 import {renderCharacterName,characterStarter} from './admission.mjs?v=genesis1'
+import {renderWardrobe,practiceWardrobe} from './wardrobe.mjs'
 import {renderFarmBag} from './atlas.mjs?v=multifarm1'
 import {previewRules as petPreview} from './pet-profile.mjs'
 import {createPlaza,sharedProfile} from './plaza.mjs?v=multifarm1'
@@ -31,7 +32,7 @@ const time=ticks=>{
   if(seconds>=3600)return Math.floor(seconds/3600)+'h '+Math.floor(seconds%3600/60)+'m'
   return Math.floor(seconds/60)+'m '+String(seconds%60).padStart(2,'0')+'s'
 }
-const names={vitals:'Character status',paidRename:'Rename character',confirmRename:'Confirm paid rename',confirmName:'Confirm character name',release:'Genesis draw',mailbox:'Mailbox',propertyReview:'Review property trade',releaseFarm:'Unequip farm',journal:'Farm journal',profile:'Practice farm',restock:'Shop restocking',feeder:'Automatic feeding',forecast:'Time & rain',tasks:'First harvest',market:'Player market',animalOrder:'List a chicken',animalReview:'Review animal trade',camp:'Camp'}
+const names={wardrobe:'Dressing Room',vitals:'Character status',paidRename:'Rename character',confirmRename:'Confirm paid rename',confirmName:'Confirm character name',release:'Genesis draw',mailbox:'Mailbox',propertyReview:'Review property trade',releaseFarm:'Unequip farm',journal:'Farm journal',profile:'Practice farm',restock:'Shop restocking',feeder:'Automatic feeding',forecast:'Time & rain',tasks:'First harvest',market:'Player market',animalOrder:'List a chicken',animalReview:'Review animal trade',camp:'Camp'}
 const npc=['','The Blue Lantern','Workshop','Produce stall']
 const tools=['Watering can','Bucket','Hoe','Hammer','Sickle']
 const unit=10n**18n
@@ -50,6 +51,7 @@ import {practiceRoutes,mountPracticeGate,expedition} from './practice-trail.mjs?
 import {realms,trailBadge} from './scout.mjs'
 
 export function startPractice({attachWorld,design,previewRules,plan,startRegion,startPlaza=false,startWorkshop=false,plazaSpot,editorMode=false,editorVisible=true,sheet,close,toast,journalBadge,back,leave}){
+  const wardrobe=practiceWardrobe(design)
   let example=createShopExample(),lesson=createFeederExample()
   let site='',sceneId='',ended=false,world,hero=0,house=0,region=0,elapsed=0,last=performance.now()
   function selection(){
@@ -337,7 +339,7 @@ export function startPractice({attachWorld,design,previewRules,plan,startRegion,
   function open(section,detail={},notice=''){
     if(ended)return
     if(section==='wish')return openPool()
-    if(!farms.playable&&!['confirmName','release','bag','releaseFarm','profile','album','forecast','market','propertyReview','animalReview','animalOrder'].includes(section))
+    if(!farms.playable&&!['confirmName','release','bag','releaseFarm','profile','wardrobe','album','forecast','market','propertyReview','animalReview','animalOrder'].includes(section))
       return open('bag',{},'Equip a character, a farm and a house to resume.')
     if(section==='release'&&farms.playable&&site!=='market')return
     if(['paidRename','confirmRename'].includes(section)&&site!=='market')return
@@ -804,8 +806,27 @@ export function startPractice({attachWorld,design,previewRules,plan,startRegion,
       button(controls,'Reset example',()=>{lesson=createFeederExample();open('feeder')},'secondary')
       return
     }
+    if(section==='wardrobe'){
+      const onBack=()=>open('profile')
+      back(onBack)
+      node(host,'div','Demo inventory · 16 styles plus starter gear. Changes reset when you leave practice.','wd-caption')
+      return renderWardrobe(node(host,'div',null,'stack'),{
+        characters:wardrobe.characters(farms.characterName),inventory:wardrobe.inventory,
+        selected:detail.id??farms.character,practice:true,onBack,
+        onSave(character,look){
+          if(ended||!host.isConnected)return false
+          design=wardrobe.save(character.id,look)
+          if(character.id===farms.character)world.update(equipment())
+          if(farms.playable&&character.id===farms.character)close()
+          else open('wardrobe',{id:character.id})
+          toast('Saved in practice · '+character.name)
+        }
+      })
+    }
     if(section==='profile'){
-      if(farms.playable)see(nav(),'Food & rest','vitals')
+      const actions=nav()
+      button(actions,'Dressing Room',()=>open('wardrobe'))
+      if(farms.playable)see(actions,'Food & rest','vitals')
       if(editorMode&&farms.playable){
         const group=nav()
         button(group,'Plaza',()=>travel('market'))
@@ -1205,7 +1226,8 @@ export function startPractice({attachWorld,design,previewRules,plan,startRegion,
   const plaza=createPlaza({editorMode,sheet,back,close,toast,getDesign:()=>design,worldFocus:()=>world?.focus(),
     discard:()=>{if(!farms.playable)return;back(null);showDiscard({host:sheet('Trash Bin','discard'),practice:s,design,editorMode,repaint,toast,close})},
     wish:openPool,
-    profile:()=>({...sharedProfile({hero,house,region,plots:s.plots,pens:s.pens,repaired:!!paid(region)}),pets:farms.pets()})
+    profile:()=>({...sharedProfile({hero,house,region,plots:s.plots,pens:s.pens,repaired:!!paid(region)}),
+      pets:farms.pets(),look:wardrobe.look(hero)})
   })
   world=(attachWorld||mountWorld)($('world'),{...equipment(),...snapshot(),plaza,startPlaza,startWorkshop,plazaSpot},handle)
   if(!farms.playable){
@@ -1254,7 +1276,7 @@ export function startPractice({attachWorld,design,previewRules,plan,startRegion,
     const jump=JSON.stringify(design.selection)!==JSON.stringify(next.selection)
     const changeRegion=design.selection?.region!==next.selection?.region
     const changeHouse=design.selection?.house!==next.selection?.house
-    design=next
+    design=wardrobe.art(next)
     farms.sync(design.rows)
     const target=jump&&selection()
     if(target)farms.setCharacter(hero)

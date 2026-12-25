@@ -8,6 +8,7 @@ import {ERC1155Holder} from "@openzeppelin/contracts/token/ERC1155/utils/ERC1155
 import {ERC721Holder} from "@openzeppelin/contracts/token/ERC721/utils/ERC721Holder.sol";
 import {ReentrancyGuard} from "./ActionGuard.sol";
 import {RoundPolicy} from "./RoundPolicy.sol";
+import {Wardrobe} from "./Wardrobe.sol";
 import {Genesis} from "./Genesis.sol";
 import {Homestead} from "./Homestead.sol";
 import {IERC721Enumerable} from "@openzeppelin/contracts/token/ERC721/extensions/IERC721Enumerable.sol";
@@ -121,7 +122,12 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
     event SnapshotReady(uint256 indexed id, uint256 entries, uint256 deadline);
     event Discarded(address indexed player, address indexed asset, uint256 indexed id, uint256 units);
 
+    // Created here to keep the core creation transactions within their size budgets.
+    // This is not pool stock. The pool has no right to mint or withdraw cosmetics.
+    Wardrobe public wardrobe;
+
     constructor(Genesis g) {
+        wardrobe = new Wardrobe(address(g.characters()), address(g));
         game = g;
         home = g.homestead();
         seed = g.seed();

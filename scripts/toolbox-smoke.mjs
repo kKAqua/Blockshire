@@ -113,6 +113,27 @@ async function checkGrove(editor){
     await view.locator('body[data-arrival=playing] #game:not([inert]) #dock [data-open=album]').waitFor()
     await sameFarm()
     await farm.dispose()
+    const room=view.locator('dialog#panel[open][data-section=wardrobe]')
+    async function dress(){
+      await view.locator('#user').click()
+      await view.getByRole('button',{name:'Dressing Room',exact:true}).click()
+      await room.locator('.wd-sprite').waitFor()
+    }
+    await dress()
+    const origin=await room.locator('.wd-species').textContent()
+    assert.match(origin,/Fixed$/)
+    const hat=room.locator('[aria-label^="Golden Eggshell"]')
+    const selected=await hat.getAttribute('aria-pressed')==='true'
+    const choice=selected?room.locator('[aria-label="Remove headwear"]'):hat
+    await choice.click()
+    if(!selected)await room.locator('[aria-label="Bind headwear"]').click()
+    await room.locator('.wd-save').click()
+    await room.waitFor({state:'hidden'})
+    await dress()
+    assert.equal(await room.locator('.wd-species').textContent(),origin)
+    assert.equal(await choice.getAttribute('aria-pressed'),'true')
+    if(!selected)await room.locator('[aria-label="Unbind headwear"]').waitFor()
+    console.log(path,'Dressing room · preview, save, reopen and locked race verified')
     assert.deepEqual(await splash.evaluate(()=>window.walletCalls),[],path+' contacted a wallet during practice')
     console.log(path,'Collection, Grove, activation and three-pack entry on a single farm verified')
   }finally{await page.close()}

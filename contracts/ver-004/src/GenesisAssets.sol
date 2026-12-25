@@ -134,6 +134,10 @@ interface IPlannedGame {
     function seed() external view returns (Seed);
 }
 
+interface IOutfits {
+    function transition(address from, address to, uint256 id) external;
+}
+
 contract GenesisCharacters is ERC721, GenesisIssued, Outflow, ReadableAsset {
     struct Identity {
         uint32 generation;
@@ -146,6 +150,24 @@ contract GenesisCharacters is ERC721, GenesisIssued, Outflow, ReadableAsset {
     error InvalidIdentity();
 
     constructor(address game) ERC721("BlockShire Characters", "BSG") ReadableAsset(game) {}
+
+    address public wardrobe;
+    event MetadataUpdate(uint256 _tokenId);
+
+    function bindWardrobe(address room) external {
+        if (msg.sender != address(reader) || wardrobe != address(0) || room.code.length == 0) revert InvalidIdentity();
+        wardrobe = room;
+    }
+
+    function supportsInterface(bytes4 key) public view override returns (bool) {
+        return key == 0x49064906 || super.supportsInterface(key);
+    }
+
+    function appearanceChanged(uint256 id) external {
+        if (msg.sender != wardrobe) revert InvalidIdentity();
+        ++outflow[ownerOf(id)][id];
+        emit MetadataUpdate(id);
+    }
 
     function tokenURI(uint256 id) public view override returns (string memory) {
         return _metadata(id);
@@ -198,6 +220,10 @@ contract GenesisCharacters is ERC721, GenesisIssued, Outflow, ReadableAsset {
         if (from != address(0) && from != to) {
             ++outflow[from][id];
             IEquipmentHooks(issuer).characterDeparted(from, id);
+        }
+        if (from != to && wardrobe != address(0)) {
+            IOutfits(wardrobe).transition(from, to, id);
+            if (from != address(0)) emit MetadataUpdate(id);
         }
     }
 }

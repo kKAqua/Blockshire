@@ -1,0 +1,143 @@
+/* Shared with the indigo and amber palette of Character Studio. */
+#panel[data-section="wardrobe"]{
+  width:min(920px,96vw);max-width:96vw;max-height:94dvh;
+  background:#15182f;color:#f9f0da;font-family:var(--pixel);
+  border:3px solid #0b0d1e;border-radius:6px;
+  box-shadow:inset 0 0 0 2px #796278,inset 0 0 0 5px #10122a,0 6px #080913,0 18px 60px #040515ab;
+  scrollbar-color:#595f81 #181a33;overscroll-behavior:contain
+}
+#panel[data-section="wardrobe"]::backdrop{background:#080b20b8}
+#panel[data-section="wardrobe"]>header{background:#222642;border:2px solid #474d6d;border-bottom:3px solid #0c0e21;padding:7px 15px}
+#panel[data-section="wardrobe"] h2{color:#fff4d0}
+#panel[data-section="wardrobe"] #body{padding:16px clamp(14px,2vw,23px) 21px}
+#panel:where([data-section="wardrobe"]) button{
+  min-width:0;font:500 16px/1.15 var(--pixel);padding:6px 12px;border:2px solid #474e70;
+  color:#e3e5f6;border-radius:5px;background:linear-gradient(#2c304f,#20233e);
+  text-shadow:0 2px #101126;box-shadow:inset 0 2px #3c4265,0 2px #0a0c21
+}
+#panel[data-section="wardrobe"] #dismiss{font-size:22px;min-width:36px;padding:4px 9px;color:#ffdb8c}
+#panel .wd-room [aria-pressed=true]{
+  background:linear-gradient(#574044,#413344);border-color:#f3bc6a;color:#ffda8b;
+  text-shadow:0 2px #3a2232;box-shadow:inset 0 2px #825d4c,0 2px #090c1f
+}
+#panel .wd-room .wd-save{
+  border-color:#ffd589;background:linear-gradient(#ffd780,#efa54d);color:#352035;
+  text-shadow:0 1px #ffe891;box-shadow:inset 0 2px #ffeda9,inset 0 -3px #ce7841,0 2px #704242,0 4px #0c0e1f;
+  font-weight:700
+}
+#panel[data-section="wardrobe"] button:is(:enabled:hover,:focus-visible){border-color:#ffdd94}
+.wd-room{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:16px 22px;line-height:1.25}
+.wd-view,.wd-side{display:grid;gap:12px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.wd-view{grid-template-rows:auto 1fr auto}
+.wd-side{grid-template-rows:auto 1fr}
+.wd-identity{display:flex;align-items:center;justify-content:space-between;gap:9px;min-height:38px;font-size:17px;color:#ffdb8c}
+.wd-species{flex:none;color:#c4c9e5;font-size:14px}
+.wd-selector{width:100%;background:#222642;border:2px solid #474e70;border-radius:5px;padding:6px 8px;cursor:pointer}
+.wd-name{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.wd-stage{
+  position:relative;overflow:hidden;min-height:278px;isolation:isolate;
+  border:2px solid #0d0f22;box-shadow:0 0 0 2px #414668;
+  background:radial-gradient(ellipse at center 72%,#618593,#394b6b 48%,#1e2547 82%);
+}
+.wd-stage::after{
+  content:"";position:absolute;inset:5px;pointer-events:none;border:1px solid #fff4cd36;
+  box-shadow:0 0 0 7px #0a0c221a
+}
+.wd-glints,.wd-glints::before,.wd-glints::after{
+  position:absolute;width:3px;height:3px;background:#ffe4a5;
+  box-shadow:0 3px #f8dea7,0 -3px #f8dea7,3px 0 #fff4d3,-3px 0 #fff4d3,
+    0 6px #e3d6ac,0 -6px #e3d6ac,17px -17px #f8dea7,-10px 26px #d9e8ffab
+}
+.wd-glints{left:14%;top:36%}
+.wd-glints::before,.wd-glints::after{content:""}
+.wd-glints::before{left:clamp(120px,23vw,225px);top:-43px;transform:scale(.75)}
+.wd-glints::after{left:clamp(120px,22vw,225px);top:65px}
+.wd-platform{
+  position:absolute;bottom:49px;left:50%;transform:translateX(-50%);width:69%;max-width:245px;height:40px;
+  background:radial-gradient(ellipse at center 43%,#272338aa 0 27%,transparent 29%),
+    linear-gradient(#ffce80 0 9%,#ac7b62 9% 15%,#664864 15% 60%,#d49263 60% 67%,#724858 67% 82%,#44344a 82%);
+  clip-path:polygon(20% 0,80% 0,80% 7%,92% 7%,92% 16%,97% 16%,97% 28%,100% 28%,100% 70%,97% 70%,97% 80%,
+    92% 80%,92% 90%,80% 90%,80% 100%,20% 100%,20% 90%,8% 90%,8% 80%,3% 80%,3% 70%,0 70%,0 28%,3% 28%,3% 16%,8% 16%,8% 7%,20% 7%)
+}
+#body .wd-sprite{
+  position:absolute;left:50%;transform:translateX(-50%);bottom:61px;max-width:96%;
+  width:auto;height:calc(100% - 74px);object-fit:contain;object-position:center bottom;image-rendering:pixelated
+}
+.wd-turn{position:absolute;inset:auto 10px 9px;display:flex;align-items:center;justify-content:center;gap:10px}
+.wd-turn span{min-width:4.2em;text-align:center;text-shadow:0 2px #15182f}
+#panel .wd-turn button{min-height:32px;width:40px;padding:0;color:#ffda8b}
+.wd-turn button::before{
+  content:"";width:9px;height:15px;background:currentColor;
+  clip-path:polygon(0 40%,33% 40%,33% 20%,67% 20%,67% 0,100% 0,100% 100%,67% 100%,67% 80%,33% 80%,33% 60%,0 60%)
+}
+.wd-right::before{transform:scaleX(-1)}
+.wd-poses,.wd-tabs{display:grid;gap:7px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.wd-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+.wd-choices,.wd-section{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:13px}
+.wd-section{gap:8px}
+.wd-section+.wd-section{border-top:2px solid #333957;padding-top:11px}
+.wd-heading{display:flex;align-items:center;gap:10px;min-height:32px}
+.wd-label{color:#c1c6e2}
+.wd-heading strong{color:#ffda8b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#panel .wd-link,#body .wd-custom{
+  margin-left:auto;padding:3px 9px;min-height:32px;min-width:75px;flex-shrink:0;
+  font-size:15px;line-height:1.1
+}
+#panel .wd-link[data-bound=true]{color:#b8ebd8}
+.wd-caption,.wd-status{color:#c4c9e5;font-size:15px}
+.wd-rack,.wd-tones{display:grid;gap:7px;grid-template-columns:repeat(6,minmax(0,1fr))}
+#panel .wd-item{
+  position:relative;aspect-ratio:1;display:flex;flex-direction:column;width:100%;padding:0;
+  min-height:0;gap:4px;overflow:hidden
+}
+#panel .wd-item[aria-pressed=true]{
+  background:radial-gradient(ellipse at 50% 35%,#685279,#342c4c 68%);box-shadow:inset 0 2px #95615d,0 2px #090b1f
+}
+#body .wd-item canvas{width:92%;height:92%;object-fit:contain;image-rendering:pixelated}
+.wd-count,.wd-worn{position:absolute;background:#10122add;padding:2px 4px;font-size:13px;line-height:1}
+.wd-count{right:1px;bottom:1px}
+.wd-worn{top:1px;left:1px;color:#a1efd2}
+.wd-empty{width:30%;aspect-ratio:1;position:relative;border:2px solid currentColor;border-radius:50%}
+.wd-empty::before{content:"";position:absolute;inset:calc(50% - 1px) -1px auto;background:currentColor;height:2px;transform:rotate(-45deg)}
+.wd-none{font-size:14px}
+#body .wd-custom{display:flex;align-items:center;gap:6px;cursor:pointer;padding-inline:0;color:#ffda8b}
+.wd-custom input{width:34px;height:29px;padding:1px 3px;background:#222642;border:2px solid #474e70;border-radius:4px;cursor:pointer}
+.wd-iris .wd-tones{grid-template-columns:repeat(8,minmax(0,1fr))}
+#panel .wd-tones .wd-swatch{
+  background:var(--tone);padding:0;min-height:32px;box-shadow:inset 0 3px #ffffff27,inset 0 -3px #19112540,0 2px #090c1f
+}
+#panel .wd-tones .wd-swatch[aria-pressed=true]{outline:2px solid #f3bc6a;outline-offset:0;border-color:#14162c}
+#panel .wd-tones .wd-swatch[aria-pressed=true]::before{
+  content:"";width:12px;height:6px;border:solid white;border-width:0 0 3px 3px;
+  transform:rotate(-45deg) translateY(-2px);filter:drop-shadow(0 2px 1px #15182f)
+}
+.wd-footer{grid-column:1/-1;border-top:2px solid #393f60;padding-top:13px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.wd-actions{display:flex;gap:8px;flex-shrink:0}
+
+@media(max-width:720px){
+  #panel[data-section="wardrobe"]>header{padding:4px 10px}
+  #panel[data-section="wardrobe"] #body{padding:8px 12px 15px}
+  #panel:where([data-section="wardrobe"]) button{min-height:34px;padding:4px 6px;font-size:15px}
+  .wd-room{grid-template-columns:minmax(0,1fr);gap:10px}
+  .wd-view,.wd-side,.wd-choices{gap:8px}
+  .wd-identity{font-size:16px;min-height:22px}
+  .wd-selector{padding-block:3px}
+  .wd-stage{min-height:clamp(155px,24dvh,215px)}
+  .wd-platform{width:45%;height:24px;bottom:41px}
+  #body .wd-sprite{bottom:47px;height:calc(100% - 51px)}
+  .wd-turn{bottom:6px}
+  .wd-glints::before,.wd-glints::after{left:65vw}
+  .wd-section{gap:6px}
+  .wd-section+.wd-section{padding-top:7px}
+  .wd-heading{font-size:15px;gap:6px}
+  .wd-rack,.wd-tones{gap:5px}
+  .wd-caption,.wd-status{font-size:14px}
+  .wd-count,.wd-none{font-size:12px}
+  .wd-count,.wd-worn{padding:1px 2px;font-size:11px}
+  .wd-footer{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;text-align:center;padding-top:8px}
+  .wd-actions{display:grid;grid-template-columns:1fr 1fr 2.1fr;gap:5px}
+}
+@media(max-width:360px){
+  #panel .wd-actions button{font-size:14px;padding-inline:2px}
+  #panel .wd-item{gap:2px}
+}

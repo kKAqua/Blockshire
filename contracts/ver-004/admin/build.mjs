@@ -94,7 +94,17 @@ function beverageAsset(path){
   write('art/'+target,readFileSync('../../nft/ver-004/'+path))
   return artRoot+target
 }
+import {outfits,headwear} from '../../../tools/toolbox/studio/wardrobe-catalog.mjs'
+// Log full runtime fingerprints so pinned release readers can be checked
+// against this exact compiler revision after changes in imported metadata.
+for(const name of ['FarmBalance','AnimalAppraisal','TalentLogic','Wardrobe']){
+  const compiled=json('out/'+name+'.sol/'+name+'.json')
+  console.log('Release implementation',name,keccak256(compiled.deployedBytecode.object))
+}
+const closet = json('out/Wardrobe.sol/Wardrobe.json')
 const data = {
+  wardrobe:{items:[...outfits,...headwear.map(({id,name})=>({id:id+100,name}))],
+    abi:closet.abi,codeHash:keccak256(closet.deployedBytecode.object)},
   rows,
   beer:{collection:'Farm',id:'6100',category:'Product',name:'Wheat Beer',zh:'小麦啤酒',
     image:beverageAsset('items/6100.svg'),metadata:beverageAsset(beerPath),path:beerPath},
@@ -176,6 +186,21 @@ cpSync(client, join(out, 'play'), {
   recursive: true,
   filter: path => !['build.mjs','test.mjs','player.js'].some(name => path.endsWith(join('world',name))),
 })
+// Share Studio's actual pixel rigs. Ship only their local module graph.
+const rigFiles=new Set()
+function rig(source) {
+  for(const [,name] of source.matchAll(/(?:from\s*|import\s*)['"]\.\/([\w-]+\.mjs)(?:\?[^'"]*)?['"]/g)){
+    if(rigFiles.has(name))continue
+    rigFiles.add(name)
+    const module=readFileSync(join('../../tools/toolbox/studio',name),'utf8')
+    write('play/wardrobe-studio/'+name,module)
+    rig(module)
+  }
+}
+const artist=readFileSync(join(client,'wardrobe-art.mjs'),'utf8')
+const rigRoot='../../../tools/toolbox/studio/'
+rig(artist.split('\n').filter(line=>line.includes(rigRoot)).join('\n').replaceAll(rigRoot,'./'))
+write('play/wardrobe-art.mjs',artist.replaceAll(rigRoot,'./wardrobe-studio/'))
 // Release candidates share the public editor and game URLs. Refresh nested
 // imports as a unit, including lazy practice actions and the published CSS.
 // The HTML entry and the bound session already have content-specific pins.

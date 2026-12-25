@@ -93,6 +93,7 @@ function bag(host,ctx){
           else renderCharacterName(el,id,alias,equipped?ctx.renameCharacter:null)
         }
       }
+      if(el&&e.pool===0&&s.journey.wardrobe)button(el,'Dressing Room',()=>ctx.open('wardrobe',{selected:id}),'text')
       if(equipped&&el&&e.pool===0&&ctx.removeCharacter)button(el,'Unequip',ctx.removeCharacter,'text')
       if(!equipped&&el){
         const op=equipOp(e,id)
@@ -216,6 +217,7 @@ export async function renderPanel(host,ctx){
     if(s.active&&s.journey.draws){
       const {draws,adminSupply}=s.journey
       const id=draws[0]?.equipped
+      if(s.journey.wardrobe)button(host,'Dressing Room',()=>open('wardrobe'),'primary')
       if(id!=null)node(host,'p',characterStarter(s.journey,id),'muted')
       if(id!=null&&s.journey.characterNames?.[id]!=null){
         const card=node(host,'article')

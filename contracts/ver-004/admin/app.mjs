@@ -206,6 +206,7 @@ const pages = {
   world: ['settings', '游戏参数'],
   system: ['shield', '系统管理'],
   nfts: ['cube', 'NFT 管理'],
+  wardrobe: ['user', '换衣间'],
   talents: ['star', '天赋管理'],
   store: ['shop', '官方商城'],
   npcs: ['user', 'NPC 与任务'],
@@ -285,7 +286,7 @@ function show(t, html, action, actionText = '预览更改', alt = '', cl = 'prim
 const primary = {overview:['home','总览'],world:['settings','参数'],nfts:['cube','资产'],system:['shield','系统']}
 function owner(p) {
   if(p==='npcs')return 'world'
-  if(['farm','talents','store','metadata','presets'].includes(p))return 'nfts'
+  if(['farm','wardrobe','talents','store','metadata','presets'].includes(p))return 'nfts'
   return Object.hasOwn(primary,p)?p:'system'
 }
 const navlink = ([id,[glyph,name]]) => '<a href="#'+id+'"'+(owner(page)===id?' aria-current="page"':'')+'>'+icon(glyph,17)+name+'</a>'
@@ -324,6 +325,7 @@ function render() {
       presets: presetsPage,
       farm: farmPage,
       nfts: hubPage,
+      wardrobe: wardrobePage,
       talents: catalogPage,
       store: catalogPage,
       npcs: npcPage,
@@ -336,6 +338,7 @@ function render() {
     '</div></main>'
   if (page === 'genesis') updateDigest()
   if (page === 'nfts') scrollHub()
+  if (page === 'wardrobe') run(paintWardrobe)
 }
 function backLink(id) {
   return '<a class="backlink" href="#'+id+'">← '+pages[id][1]+'</a>'
@@ -654,7 +657,7 @@ function overview() {
 // The catalog, operation forms and comparisons all point at the same design key.
 // Only keep the key between renders. Never retain a stale row across wallet changes.
 const worldScope = () => ({s, live, editor, show, formOp, btn, title, head, label, field, sel, table, tr, tag, notice, esc, value, dl, icon, effects})
-const hubViews = {nfts:'按款式管理',farm:'农牧与道具对照',talents:'天赋对照',store:'商城与回购',metadata:'元数据与导出',presets:'机制预设'}
+const hubViews = {nfts:'按款式管理',wardrobe:'换衣间 · 装扮 NFT',farm:'农牧与道具对照',talents:'天赋对照',store:'商城与回购',metadata:'元数据与导出',presets:'机制预设'}
 const inHub = p => Object.hasOwn(hubViews,p)
 const hub = { selected:'', collection:'', tier:'', query:'' }
 function hubNav() {
@@ -709,7 +712,7 @@ function hubPage() {
   const view = hubData(hubRows())
   const generations = [...new Set(s.rows.map(r => r.g))].sort((a,b)=>a-b)
   return title('NFT 管理','选择款式，查看当前规则并调整参数。'+(live?'':'沙盒中的修改只在当前页面生效。'),
-    btn('edition',icon('layers')+'世代与容量')+btn('register',icon('plus')+'新增款式','primary')) +
+    btn('route',icon('user')+'换衣间','','wardrobe')+btn('edition',icon('layers')+'世代与容量')+btn('register',icon('plus')+'新增款式','primary')) +
     '<div class="hub">' +
     '<section class="panel hub-picker" aria-label="款式目录"><div class="hub-filters">' +
     '<div class="hub-search">'+icon('search',17)+input('query',hub.query,'type="search" autocomplete="off" placeholder="名称、种族或编号" aria-label="搜索 NFT"')+'</div>' +
@@ -718,6 +721,56 @@ function hubPage() {
     '<div class="row"><small id="hub-count" aria-live="polite">'+view.count+'</small>'+btn('clearHub','清空筛选','flat mini')+'</div></div>' +
     '<div class="hub-list" id="hub-list">'+view.list+'</div></section>' +
     '<div id="hub-detail" class="stack">'+view.detail+'</div></div>'
+}
+function canMintWardrobe(){
+  return !!(live?.contracts.Wardrobe&&s.wardrobeIssued&&s.account===s.owners.Genesis)
+}
+function wardrobePage(){
+  const available=!!(live?.contracts.Wardrobe&&s.wardrobeIssued)
+  const intro=title('换衣间','装扮只改变角色外观。保存上链后，人物属性会更新，原有角色挂单会失效。')
+  const items=data.wardrobe?.items
+  if(!items?.length)return intro+notice('当前版本未提供装扮目录，请刷新后重试。',true)
+  const section=(name,rows)=>hubSection(name+' · '+rows.length,
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,172px),1fr));gap:12px">'+
+    rows.map(({id,name})=>'<article class="panel" style="padding:14px">'+
+      '<div class="row"><canvas class="thumb big" width="32" height="32" data-garment="'+esc(id)+'" aria-hidden="true"></canvas>'+
+      tag('#'+esc(id),'grey')+'</div><p><b>'+esc(name)+'</b></p>'+
+      (available?'<small>累计发行 '+num(s.wardrobeIssued[id]??0)+' 件</small>':'')+
+      (canMintWardrobe()?btn('issueGarment','铸造到钱包','mini',id):'')+'</article>').join('')+'</div>')
+  const status=!live?'沙盒仅供查看。连接已绑定换衣间的轮次后，可核对发行量。':
+    !available?'本轮尚未连接已验证的装扮合约。请在许愿池绑定后刷新。':
+    '累计发行包含角色初始装扮和管理员铸造。'+(canMintWardrobe()?'可直接铸造给指定钱包。':'仅 Genesis 管理员可以铸造。')
+  return intro+'<div class="stack">'+
+    hubSection('角色外观',dl([
+      ['衣物与头饰','ERC-1155。每个穿戴位置占用一件。已绑定的装扮跟随角色转移，未绑定的留在原钱包。'],
+      ['发型、发色与瞳色','玩家可直接调整，无需持有 NFT。机械族保留原有外观特征。'],
+      ['种族特征','角色铸造时确定，换装与转让均无法更改。'],
+      ...(available?[['装扮合约',addresses().Wardrobe]]:[])
+    ])+notice(status),tag(available?'合约已核验':'只读目录',available?'':'grey'))+
+    section('衣物',items.filter(x=>x.id<100))+section('头饰',items.filter(x=>x.id>100))+'</div>'
+}
+async function paintWardrobe(){
+  const current=stillInspecting()
+  const {paintItem}=await import('./play/wardrobe-art.mjs?v=wardrobe1')
+  if(!current())return
+  for(const tile of $$('canvas[data-garment]')){
+    const id=Number(tile.dataset.garment)
+    paintItem(tile,id>100?'headwear':'outfit',id>100?id-100:id)
+  }
+}
+function issueGarment(id){
+  const item=data.wardrobe?.items.find(x=>x.id===id)
+  if(!canMintWardrobe()||!item)throw Error('请核对本轮装扮合约、款式与管理员钱包。')
+  const title='铸造装扮 · #'+id+' '+item.name
+  const impact='新铸造的装扮直接发给收件钱包，不会自动绑定角色。请仔细核对地址和数量，交易确认后无法撤回。'
+  editor(title,notice(impact,true)+field('recipient','收件钱包','','placeholder="0x…" autocomplete="off"')+
+    field('quantity','铸造数量 · 件','1','inputmode="numeric"'),()=>{
+      const to=addr(value('recipient')),quantity=decimal(value('quantity'))
+      if(quantity==='0')throw Error('请填写大于零的整数')
+      return formOp('Wardrobe','mint',[to,id,quantity],title,[
+        ['收件地址','—',to],['新增装扮','—',num(quantity)+' 件'],['款式','—',item.name+' · #'+id],
+      ],{impact,warning:true})
+    },'预览铸造')
 }
 function scrollHub() {
   const list = $('#hub-list'), el = $('#hub-list [aria-pressed="true"]')
@@ -761,6 +814,7 @@ function hubRules(r) {
     actions.push(btn('talent','款式天赋','mini',r.key))
     if(r.g===1)actions.push(btn('draftAsset','部署初值','mini',r.key))
     if (c === 0) actions.push(btn('race','种族天赋','mini',r.variant))
+    if (c === 0) actions.push(btn('route','装扮 NFT','mini','wardrobe'))
     if (c <= 1 && canViewVitality()) actions.push(btn('vitality',c===0?'人物状态':'睡眠与恢复','mini'))
     let content = '<div class="tools">'+(talents.join('') || '<small>当前没有额外加成</small>')+'</div>'
     if(s.farmLimits&&c===0)content+=notice('农场装配上限按钱包计算，持有多个角色不会叠加名额。')
@@ -1196,7 +1250,7 @@ async function review(next, restore) {
   try {
     // Public practice catalogs can predate new RoundPolicy setters. Validate the same
     // widths in sandbox previews, without adding a method to a wallet's ABI.
-    const abi = new Interface(next.target==='VillageEconomy'?villageAbi:next.target==='FarmRoster'?rosterAbi:next.target==='PaidDraw'?drawAbi:next.target==='WishingPool'?wishingAbi:data.abi[next.target])
+    const abi = new Interface(next.target==='Wardrobe'?data.wardrobe.abi:next.target==='VillageEconomy'?villageAbi:next.target==='FarmRoster'?rosterAbi:next.target==='PaidDraw'?drawAbi:next.target==='WishingPool'?wishingAbi:data.abi[next.target])
     const preview = !live && next.target==='OfficialStore' && next.method==='setAnimalTerms' && !abi.hasFunction(next.method)
       ? new Interface(['function setAnimalTerms(uint8,uint16[4],uint16,uint32,uint64)'])
       : !live && next.target === 'RoundPolicy' && ['setWishLimits','setMaxLifespan'].includes(next.method) &&
@@ -1270,6 +1324,12 @@ async function confirm() {
       if (session !== live) return
       const next = await session.reload()
       if (session !== live) return
+      if(action.target==='Wardrobe'){
+        const [recipient,item,quantity]=action.args
+        if(!next.history.some(e=>e.tx===hash&&e.contract==='Wardrobe'&&e.event==='TransferSingle'&&
+          e.operator===session.account&&e.recipient===recipient&&e.item===item&&e.quantity===quantity))
+          throw Error('未读回与本次装扮铸造一致的发行记录，请核对交易收据')
+      }
       if(['withdraw','withdraw721','withdraw1155'].includes(action.method)&&
         !next.history.some(e=>e.tx===hash&&e.contract===action.target&&['Withdrawn','AssetWithdrawn'].includes(e.event)))
         throw Error('未读回对应资产提取事件，请核对交易收据')
@@ -3906,6 +3966,8 @@ document.addEventListener('click', (e) => {
         return setPaused(+v)
       case 'stock':
         return stock(r)
+      case 'issueGarment':
+        return issueGarment(Number(v))
       case 'burnProduce': {
         const [k, id] = v.split('|')
         return burnStock(find(k), id)

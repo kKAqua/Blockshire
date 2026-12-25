@@ -14,6 +14,8 @@ export function describe({target,method,args},addresses){
     const operator=Object.entries(addresses||{}).find(([,address])=>address===args[0])?.[0]
     return (operator||'Contract')+' · '+args[0].slice(0,6)+'…'+args[0].slice(-4)
   }
+  if(target==='Wardrobe')return method==='claim'?'Claim original clothing · Character #'+args[0]:
+    'Character #'+args[0]+' · Hair '+(args[1][2]||'—')+' · Dye #'+args[1][3].toString(16).padStart(6,'0')+' · Eyes '+(args[1][4]||'—')
   if(target==='Village'){
     if(method==='brew')return 'Brew '+args[0]+' × Wheat Beer · Farm #6100'
     if(method==='drinkBeer')return 'Consume 1 × Wheat Beer · Farm #6100'

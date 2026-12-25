@@ -20,7 +20,13 @@ interface IRandomSource {
     function requestFounder(uint256 requestId) external;
 }
 
+interface IRoundWardrobe {
+    function game() external view returns (address);
+    function characters() external view returns (address);
+}
+
 interface IWishReceiver {
+    function wardrobe() external view returns (address);
     function game() external view returns (address);
     function fulfill(uint256 id, uint256 word) external;
 }
@@ -101,6 +107,11 @@ contract Genesis is Admission, Metadata {
     function bindWishingPool(address pool_) external onlyOwner {
         if (wishingPool != address(0) || IWishReceiver(pool_).game() != address(this)) revert Unavailable();
         wishingPool = pool_;
+        IRoundWardrobe room = IRoundWardrobe(IWishReceiver(pool_).wardrobe());
+        // Only the pool's first child, linked to this round and character collection.
+        if (address(room) != address(uint160(uint256(keccak256(abi.encodePacked(hex"d694", pool_, hex"01")))))
+            || room.game() != address(this) || room.characters() != address(characters)) revert Unavailable();
+        characters.bindWardrobe(address(room));
         emit WishingPoolBound(pool_);
     }
 
